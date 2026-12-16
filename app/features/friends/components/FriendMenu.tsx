@@ -1,6 +1,4 @@
-import { IdCard, Pin, Swords, Trash2, User } from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
+import { createSignal } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouDialog } from "~/components/elements/Dialog";
@@ -9,6 +7,7 @@ import {
 	SendouMenuItem,
 	SendouMenuSection,
 } from "~/components/elements/Menu";
+import { IdCard, Pin, Swords, Trash2, User } from "~/components/icons/lucide";
 import { ListButton } from "~/components/ListItem";
 import {
 	type FriendActivityBadge,
@@ -18,13 +17,14 @@ import {
 import { deleteFriendSchema } from "~/features/friends/friends-schemas";
 import type { FriendActivity } from "~/features/friends/friends-utils.server";
 import { StreamPlatformIcon } from "~/features/live-streams/components/StreamPlatformIcon";
-import { frontPageSchema } from "~/features/sendouq/q-action-schemas";
+import * as sendouqMutations from "~/features/sendouq/api/q-mutations";
 import { AnchoredUserCard } from "~/features/user-card/components/UserCard";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useActionSubmit } from "~/hooks/useActionSubmit";
+import { useMutation } from "~/hooks/useMutation";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import {
 	lobbyPage,
-	SENDOUQ_PAGE,
 	sendouQMatchPage,
 	tournamentMatchPage,
 	tournamentPage,
@@ -38,22 +38,7 @@ const ACTIVITY_BADGE_TRANSLATION_KEY = {
 	IN_LOBBY: "friends:friendsList.inLobby",
 } as const satisfies Record<FriendActivityBadge, string>;
 
-export function FriendMenu({
-	id,
-	avatar,
-	name,
-	subtitle,
-	badge,
-	url,
-	activityType,
-	matchId,
-	tournamentId,
-	lobbyId,
-	stream,
-	friendshipId,
-	friendshipCreatedAt,
-	showPinBadge = false,
-}: {
+export function FriendMenu(props: {
 	id: number;
 	avatar: string | null;
 	name: string;
@@ -76,55 +61,69 @@ export function FriendMenu({
 		month: "numeric",
 		year: "numeric",
 	});
-	const joinQueue = useActionSubmit(frontPageSchema, { action: SENDOUQ_PAGE });
+	const joinQueue = useMutation(sendouqMutations.joinQueue);
 	const deleteFriend = useActionSubmit(deleteFriendSchema);
-	const [confirmOpen, setConfirmOpen] = React.useState(false);
-	const rowRef = React.useRef<HTMLButtonElement>(null);
-	const [isUserCardMounted, setIsUserCardMounted] = React.useState(false);
-	const [isUserCardOpen, setIsUserCardOpen] = React.useState(false);
+	const [confirmOpen, setConfirmOpen] = createSignal(false);
+	let row: HTMLButtonElement | undefined;
+	const [isUserCardMounted, setIsUserCardMounted] = createSignal(false);
+	const [isUserCardOpen, setIsUserCardOpen] = createSignal(false);
 
-	const friendSinceText = friendshipCreatedAt
-		? t("friends:friendsList.friendSince", {
-				date: dateFormatter.format(friendshipCreatedAt) ?? "",
-			})
-		: null;
+	const friendSinceText = () =>
+		props.friendshipCreatedAt
+			? t("friends:friendsList.friendSince", {
+					date: dateFormatter().format(props.friendshipCreatedAt) ?? "",
+				})
+			: null;
 
-	const activityBadge = friendActivityBadge(activityType);
-	const activity = resolveActivity({
-		activityType,
-		matchId,
-		tournamentId,
-		lobbyId,
-	});
+	const badge = () => {
+		const activityBadge = friendActivityBadge(props.activityType);
 
-	const pinnedLabel = t("friends:friendsList.pinned");
+		return activityBadge
+			? t(ACTIVITY_BADGE_TRANSLATION_KEY[activityBadge])
+			: props.badge;
+	};
+	const activity = () =>
+		resolveActivity({
+			activityType: props.activityType,
+			matchId: props.matchId,
+			tournamentId: props.tournamentId,
+			lobbyId: props.lobbyId,
+		});
 
 	return (
 		<>
 			<SendouMenu
 				trigger={
 					<ListButton
-						ref={rowRef}
-						icon={<Avatar user={{ id, avatar }} size="xxsm" withStatus />}
+						ref={(element) => {
+							row = element;
+						}}
+						icon={
+							<Avatar
+								user={{ id: props.id, avatar: props.avatar }}
+								size="xxsm"
+								withStatus
+							/>
+						}
 						cornerIcon={
-							showPinBadge ? (
-								<span role="img" aria-label={pinnedLabel} title={pinnedLabel}>
+							props.showPinBadge ? (
+								<span
+									role="img"
+									aria-label={t("friends:friendsList.pinned")}
+									title={t("friends:friendsList.pinned")}
+								>
 									<Pin />
 								</span>
 							) : null
 						}
-						subtitle={subtitle}
-						badge={
-							activityBadge
-								? t(ACTIVITY_BADGE_TRANSLATION_KEY[activityBadge])
-								: badge
-						}
+						subtitle={props.subtitle}
+						badge={badge()}
 					>
-						{name}
+						{props.name}
 					</ListButton>
 				}
 			>
-				<SendouMenuSection headerText={friendSinceText ?? undefined}>
+				<SendouMenuSection headerText={friendSinceText() ?? undefined}>
 					<SendouMenuItem
 						icon={<IdCard />}
 						onAction={() => {
@@ -134,45 +133,43 @@ export function FriendMenu({
 					>
 						{t("friends:friendsList.viewUserCard")}
 					</SendouMenuItem>
-					<SendouMenuItem href={url} icon={<User />}>
+					<SendouMenuItem href={props.url} icon={<User />}>
 						{t("friends:friendsList.viewUserPage")}
 					</SendouMenuItem>
-					{stream ? (
+					{props.stream ? (
 						<SendouMenuItem
-							href={stream.url}
+							href={props.stream.url}
 							target="_blank"
 							rel="noreferrer"
-							icon={<StreamPlatformIcon platform={stream.platform} />}
+							icon={<StreamPlatformIcon platform={props.stream.platform} />}
 						>
 							{t("friends:friendsList.watchStream")}
 						</SendouMenuItem>
 					) : null}
-					{activity?.type === "join-sendouq" ? (
+					{activity()?.type === "join-sendouq" ? (
 						<SendouMenuItem
 							icon={<Swords />}
-							onAction={() =>
-								joinQueue.submit("JOIN_QUEUE", { direct: "true" })
-							}
+							onAction={() => void joinQueue({ direct: true })}
 						>
 							{t("friends:friendsList.joinSendouQ")}
 						</SendouMenuItem>
 					) : null}
-					{activity?.type === "view-match" ? (
-						<SendouMenuItem href={activity.url} icon={<Swords />}>
+					{activity()?.type === "view-match" ? (
+						<SendouMenuItem href={activityUrl(activity())} icon={<Swords />}>
 							{t("friends:friendsList.viewMatch")}
 						</SendouMenuItem>
 					) : null}
-					{activity?.type === "view-lobby" ? (
-						<SendouMenuItem href={activity.url} icon={<Swords />}>
+					{activity()?.type === "view-lobby" ? (
+						<SendouMenuItem href={activityUrl(activity())} icon={<Swords />}>
 							{t("friends:friendsList.viewLobby")}
 						</SendouMenuItem>
 					) : null}
-					{activity?.type === "view-tournament" ? (
-						<SendouMenuItem href={activity.url} icon={<Swords />}>
+					{activity()?.type === "view-tournament" ? (
+						<SendouMenuItem href={activityUrl(activity())} icon={<Swords />}>
 							{t("friends:friendsList.viewTournament")}
 						</SendouMenuItem>
 					) : null}
-					{friendshipId !== undefined ? (
+					{props.friendshipId !== undefined ? (
 						<SendouMenuItem
 							icon={<Trash2 />}
 							isDestructive
@@ -183,30 +180,34 @@ export function FriendMenu({
 					) : null}
 				</SendouMenuSection>
 			</SendouMenu>
-			{isUserCardMounted ? (
+			{isUserCardMounted() ? (
 				<AnchoredUserCard
-					userId={id}
-					isOpen={isUserCardOpen}
+					userId={props.id}
+					isOpen={isUserCardOpen()}
 					onOpenChange={setIsUserCardOpen}
-					triggerRef={rowRef}
+					triggerRef={() => row}
 				/>
 			) : null}
-			{friendshipId !== undefined ? (
+			{props.friendshipId !== undefined ? (
 				<SendouDialog
-					isOpen={confirmOpen}
+					isOpen={confirmOpen()}
 					onClose={() => setConfirmOpen(false)}
 					onOpenChange={() => setConfirmOpen(false)}
 					isDismissable
 				>
-					<div className="stack md">
-						<h2 className="text-md text-center">
-							{t("friends:friendsList.deleteConfirm", { name })}
+					<div class="stack md">
+						<h2 class="text-md text-center">
+							{t("friends:friendsList.deleteConfirm", { name: props.name })}
 						</h2>
-						<div className="stack horizontal md justify-center mt-2">
+						<div class="stack horizontal md justify-center mt-2">
 							<SendouButton
 								variant="destructive"
 								onClick={() => {
-									deleteFriend.submit("DELETE_FRIEND", { friendshipId });
+									if (props.friendshipId !== undefined) {
+										deleteFriend.submit("DELETE_FRIEND", {
+											friendshipId: props.friendshipId,
+										});
+									}
 									setConfirmOpen(false);
 								}}
 							>
@@ -218,6 +219,10 @@ export function FriendMenu({
 			) : null}
 		</>
 	);
+}
+
+function activityUrl(activity: ReturnType<typeof resolveActivity>) {
+	return activity && "url" in activity ? activity.url : undefined;
 }
 
 function resolveActivity(friend: {

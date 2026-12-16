@@ -1,18 +1,17 @@
+import { flush } from "solid-js";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { render } from "vitest-browser-react";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { render } from "~/utils/test-render";
 import { useShowUnseenDot } from "./notifications-hooks";
 
 const GRACE_MS = 10_000;
 
-function UnseenDot({
-	notifications,
-}: {
+function UnseenDot(props: {
 	notifications: Array<{ createdAt: number; seen: number }>;
 }) {
-	const showDot = useShowUnseenDot(notifications);
+	const showDot = useShowUnseenDot(() => props.notifications);
 
-	return <div data-testid="dot">{showDot ? "shown" : "hidden"}</div>;
+	return <div data-testid="dot">{showDot() ? "shown" : "hidden"}</div>;
 }
 
 const dotStatus = (screen: Awaited<ReturnType<typeof render>>) =>
@@ -22,15 +21,10 @@ const dotStatus = (screen: Awaited<ReturnType<typeof render>>) =>
 const createdAt = (offsetMs: number) =>
 	dateToDatabaseTimestamp(new Date(Date.now() + offsetMs));
 
-/** Runs the fake clock forward and lets React paint: renders go through a MessageChannel fake timers don't control, so a message of our own posted after signals the render happened. */
+/** Runs the fake clock forward and applies the updates it caused. */
 const advanceTimers = async (ms: number) => {
 	await vi.advanceTimersByTimeAsync(ms);
-
-	return new Promise<void>((resolve) => {
-		const channel = new MessageChannel();
-		channel.port1.onmessage = () => resolve();
-		channel.port2.postMessage(null);
-	});
+	flush();
 };
 
 describe("useShowUnseenDot", () => {
@@ -43,21 +37,17 @@ describe("useShowUnseenDot", () => {
 	});
 
 	test("shows the dot right away for a notification predating the session", async () => {
-		const screen = await render(
-			<UnseenDot
-				notifications={[{ createdAt: createdAt(-60_000), seen: 0 }]}
-			/>,
-		);
+		const screen = await render(() => (
+			<UnseenDot notifications={[{ createdAt: createdAt(-60_000), seen: 0 }]} />
+		));
 
 		expect(dotStatus(screen)).toBe("shown");
 	});
 
 	test("never shows the dot when every notification is seen", async () => {
-		const screen = await render(
-			<UnseenDot
-				notifications={[{ createdAt: createdAt(-60_000), seen: 1 }]}
-			/>,
-		);
+		const screen = await render(() => (
+			<UnseenDot notifications={[{ createdAt: createdAt(-60_000), seen: 1 }]} />
+		));
 
 		expect(dotStatus(screen)).toBe("hidden");
 
@@ -67,9 +57,9 @@ describe("useShowUnseenDot", () => {
 	});
 
 	test("holds the dot back until the grace period passes for one born mid-session", async () => {
-		const screen = await render(
-			<UnseenDot notifications={[{ createdAt: createdAt(1_000), seen: 0 }]} />,
-		);
+		const screen = await render(() => (
+			<UnseenDot notifications={[{ createdAt: createdAt(1_000), seen: 0 }]} />
+		));
 
 		expect(dotStatus(screen)).toBe("hidden");
 
@@ -83,14 +73,14 @@ describe("useShowUnseenDot", () => {
 	});
 
 	test("shows the dot as soon as the earliest of many notifications is past the grace period", async () => {
-		const screen = await render(
+		const screen = await render(() => (
 			<UnseenDot
 				notifications={[
 					{ createdAt: createdAt(30_000), seen: 0 },
 					{ createdAt: createdAt(1_000), seen: 0 },
 				]}
-			/>,
-		);
+			/>
+		));
 
 		expect(dotStatus(screen)).toBe("hidden");
 

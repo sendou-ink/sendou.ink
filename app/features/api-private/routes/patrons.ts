@@ -1,7 +1,7 @@
-import type { LoaderFunctionArgs } from "react-router";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { defineAction } from "~/form/define-action.server";
 import { updatePatreonData } from "~/modules/patreon";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import {
 	canAccessLohiEndpoint,
 	forbidden,

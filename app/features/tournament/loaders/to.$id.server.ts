@@ -1,5 +1,4 @@
 import { isAfter, subDays } from "date-fns";
-import type { LoaderFunctionArgs } from "react-router";
 import { getUser } from "~/features/auth/core/user.server";
 import * as TournamentHelpdesk from "~/features/helpdesk/core/TournamentHelpdesk";
 import * as HelpdeskInbox from "~/features/helpdesk/HelpdeskInbox.server";
@@ -16,6 +15,7 @@ import * as TournamentMatchVodRepository from "~/features/tournament-bracket/Tou
 import * as StreamQueue from "~/features/tournament-stream-queue/core/StreamQueue";
 import { hasPermission } from "~/modules/permissions/utils";
 import { databaseTimestampToDate } from "~/utils/dates";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import { parseParams } from "~/utils/remix.server";
 import { idObject } from "~/utils/schema";
 

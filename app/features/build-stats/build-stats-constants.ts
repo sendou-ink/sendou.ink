@@ -3,6 +3,10 @@ import { RECENT_PATCHES } from "~/features/builds/builds-constants";
 
 export const POPULAR_BUILDS_MAX_COUNT = 25;
 
+// xxx: some common cache control builder function
+/** The stats aggregate every build and move slowly: a client or the CDN may keep them for six hours. */
+export const BUILD_STATS_CACHE_CONTROL = "public, max-age=21600";
+
 export const STAPLES_COUNT = 7;
 
 /** Build variety tells how many players run one of this many most popular builds. */

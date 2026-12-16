@@ -7,8 +7,10 @@ import {
 } from "~/utils/dates";
 import {
 	expect,
+	fetchedText,
 	impersonate,
 	isNotVisible,
+	loaderDataUrls,
 	MACHINE_TIMEZONE,
 	navigate,
 	setTimezoneCookie,
@@ -517,29 +519,35 @@ test.describe("Tournament", () => {
 		const views = [...TOURNAMENT_TEAM_VIEWS, `teams/${team.id}`].map(
 			(view) => `/to/${tournament.id}/${view}`,
 		);
-		const scopedToTeamsLoader = `/to/${tournament.id}/teams.data?_routes=features/tournament/routes/to.$id.teams`;
+		const teamsRouteId = "features/tournament/routes/to.$id.teams";
+		const teamsUrl = `/to/${tournament.id}/teams`;
 
 		for (const url of views) {
 			const pageResponse = await page.request.fetch(url);
 			expect(pageResponse.status(), `${url} page`).toBe(404);
 
-			// each view's loader is also reachable on its own via single fetch
-			const dataResponse = await page.request.fetch(`${url}.data`);
-			expect(await dataResponse.text(), `${url}.data`).not.toContain(TEAM_NAME);
+			// each view's loaders are also reachable on their own, as a client navigation requests them
+			expect(
+				await fetchedText(page, await loaderDataUrls(page, url)),
+				`${url} loader data`,
+			).not.toContain(TEAM_NAME);
 		}
-		expect(
-			await (await page.request.fetch(scopedToTeamsLoader)).text(),
-		).not.toContain(TEAM_NAME);
+		const scopedToTeamsLoader = await loaderDataUrls(page, teamsUrl, {
+			routeId: teamsRouteId,
+		});
+		expect(await fetchedText(page, scopedToTeamsLoader)).not.toContain(
+			TEAM_NAME,
+		);
 
 		// the same requests do carry the team once made by the organizer
 		await impersonate(page);
 		for (const url of views) {
-			const dataResponse = await page.request.fetch(`${url}.data`);
-			expect(await dataResponse.text(), `${url}.data`).toContain(TEAM_NAME);
+			expect(
+				await fetchedText(page, await loaderDataUrls(page, url)),
+				`${url} loader data`,
+			).toContain(TEAM_NAME);
 		}
-		expect(
-			await (await page.request.fetch(scopedToTeamsLoader)).text(),
-		).toContain(TEAM_NAME);
+		expect(await fetchedText(page, scopedToTeamsLoader)).toContain(TEAM_NAME);
 	});
 });
 

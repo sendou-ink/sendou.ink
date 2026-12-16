@@ -1,25 +1,16 @@
-import type { ReactNode } from "react";
-import { createContext, useContext } from "react";
+import type { JSX } from "@solidjs/web";
+import { createContext, useContext } from "solid-js";
 import { useTierList } from "../hooks/useTierList";
 
-type TierListContextType = ReturnType<typeof useTierList>;
+const TierListContext = createContext<ReturnType<typeof useTierList>>();
 
-const TierListContext = createContext<TierListContextType | null>(null);
-
-export function TierListProvider({ children }: { children: ReactNode }) {
+export function TierListProvider(props: { children: JSX.Element }) {
 	const state = useTierList();
 
-	return (
-		<TierListContext.Provider value={state}>
-			{children}
-		</TierListContext.Provider>
-	);
+	return <TierListContext value={state}>{props.children}</TierListContext>;
 }
 
+/** The tier list maker's state, see `useTierList`. */
 export function useTierListState() {
-	const context = useContext(TierListContext);
-	if (!context) {
-		throw new Error("useTierListState must be used within TierListProvider");
-	}
-	return context;
+	return useContext(TierListContext);
 }

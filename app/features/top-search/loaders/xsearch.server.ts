@@ -1,7 +1,7 @@
 import { cachified } from "@epic-web/cachified";
 import { hoursToMilliseconds } from "date-fns";
-import type { LoaderFunctionArgs } from "react-router";
 import { cache, ttl } from "~/utils/cache.server";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import { paginateItems } from "~/utils/remix.server";
 import { PLACEMENTS_PAGE_SIZE } from "../top-search-constants";
 import { topSearchSearchParams } from "../top-search-search-params";

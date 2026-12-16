@@ -1,9 +1,9 @@
-import type * as React from "react";
-import { createMemoryRouter, RouterProvider, useFetcher } from "react-router";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { render } from "vitest-browser-react";
 import type { ServerEvent } from "~/features/events/events-types";
+import { useFetcher } from "~/glue/fetcher";
+import type { LoggedInUser } from "~/root-loader.server";
 import { getSessionId } from "~/utils/session-id";
+import { render } from "~/utils/test-render";
 import {
 	useHoldRevalidationsDuringSubmissions,
 	useLiveRevalidation,
@@ -15,19 +15,15 @@ const mocks = vi.hoisted(() => ({
 	releaseHold: vi.fn(),
 	revalidateWithScope: vi.fn(),
 	scheduleBroadcastRevalidation: vi.fn(),
-	user: undefined as { id: number } | undefined,
 	catchUpOptions: null as {
-		enabled: boolean;
+		enabled: () => boolean;
 		onCatchUp: () => void;
 	} | null,
 	serverEventListener: null as ((event: unknown) => void) | null,
 }));
 
-vi.mock("~/features/auth/core/user", () => ({
-	useUser: () => mocks.user,
-}));
-
-vi.mock("./revalidation-scope", () => ({
+vi.mock("./revalidation-scope", async (importOriginal) => ({
+	...(await importOriginal<typeof import("./revalidation-scope")>()),
 	holdRevalidations: mocks.holdRevalidations,
 	revalidateWithScope: mocks.revalidateWithScope,
 	scheduleBroadcastRevalidation: mocks.scheduleBroadcastRevalidation,
@@ -36,7 +32,7 @@ vi.mock("./revalidation-scope", () => ({
 vi.mock("~/features/events/events-hooks", () => ({
 	useEventsTopic: () => {},
 	useEventStreamCatchUp: (options: {
-		enabled: boolean;
+		enabled: () => boolean;
 		onCatchUp: () => void;
 	}) => {
 		mocks.catchUpOptions = options;
@@ -47,23 +43,21 @@ vi.mock("~/features/events/events-hooks", () => ({
 	},
 }));
 
-const renderWithRouter = (element: React.ReactElement) =>
-	render(
-		<RouterProvider router={createMemoryRouter([{ path: "/", element }])} />,
-	);
+const asUser = (user: { id: number } | undefined) =>
+	user as LoggedInUser | undefined;
 
 afterEach(() => {
 	mocks.holdRevalidations.mockReset();
 	mocks.releaseHold.mockClear();
 	mocks.revalidateWithScope.mockClear();
 	mocks.scheduleBroadcastRevalidation.mockClear();
-	mocks.user = undefined;
 	mocks.catchUpOptions = null;
 	mocks.serverEventListener = null;
+	vi.restoreAllMocks();
 });
 
-function LiveRevalidator({ enabled }: { enabled: boolean }) {
-	useLiveRevalidation(enabled);
+function LiveRevalidator(props: { enabled: boolean }) {
+	useLiveRevalidation(() => props.enabled);
 
 	return null;
 }
@@ -74,17 +68,17 @@ describe("useLiveRevalidation", () => {
 		{ why: "logged out visitor", user: undefined, enabled: true, on: false },
 		{ why: "explicitly disabled", user: { id: 1 }, enabled: false, on: false },
 	])("catching up is $on for a $why", async ({ user, enabled, on }) => {
-		mocks.user = user;
+		await render(() => <LiveRevalidator enabled={enabled} />, {
+			user: asUser(user),
+		});
 
-		await renderWithRouter(<LiveRevalidator enabled={enabled} />);
-
-		expect(mocks.catchUpOptions?.enabled).toBe(on);
+		expect(mocks.catchUpOptions?.enabled()).toBe(on);
 	});
 
 	test("a catch-up revalidates unscoped, without the broadcast jitter on top", async () => {
-		mocks.user = { id: 1 };
-
-		await renderWithRouter(<LiveRevalidator enabled />);
+		await render(() => <LiveRevalidator enabled />, {
+			user: asUser({ id: 1 }),
+		});
 		mocks.catchUpOptions?.onCatchUp();
 
 		expect(mocks.revalidateWithScope).toHaveBeenCalledWith(
@@ -96,7 +90,7 @@ describe("useLiveRevalidation", () => {
 });
 
 function RevalidationEvents() {
-	useServerRevalidationEvents(1);
+	useServerRevalidationEvents(() => 1);
 
 	return null;
 }
@@ -107,7 +101,7 @@ const emitServerEvent = (event: ServerEvent) => {
 
 describe("useServerRevalidationEvents", () => {
 	test("schedules a revalidation for another actor's broadcast", async () => {
-		await renderWithRouter(<RevalidationEvents />);
+		await render(() => <RevalidationEvents />);
 
 		emitServerEvent({
 			kind: "revalidate",
@@ -122,7 +116,7 @@ describe("useServerRevalidationEvents", () => {
 	});
 
 	test("skips a broadcast this tab's own submission caused", async () => {
-		await renderWithRouter(<RevalidationEvents />);
+		await render(() => <RevalidationEvents />);
 
 		emitServerEvent({
 			kind: "revalidate",
@@ -134,7 +128,7 @@ describe("useServerRevalidationEvents", () => {
 	});
 
 	test("schedules a revalidation for the current user's action in another tab", async () => {
-		await renderWithRouter(<RevalidationEvents />);
+		await render(() => <RevalidationEvents />);
 
 		emitServerEvent({
 			kind: "revalidate",
@@ -146,7 +140,7 @@ describe("useServerRevalidationEvents", () => {
 	});
 
 	test("ignores events of other kinds", async () => {
-		await renderWithRouter(<RevalidationEvents />);
+		await render(() => <RevalidationEvents />);
 
 		emitServerEvent({ kind: "notificationsChanged" });
 
@@ -154,56 +148,65 @@ describe("useServerRevalidationEvents", () => {
 	});
 });
 
-function SubmittingFetcher({ method }: { method: "get" | "post" }) {
+function SubmittingFetcher(props: { method: "get" | "post" }) {
 	useHoldRevalidationsDuringSubmissions();
 	const fetcher = useFetcher();
 
 	return (
-		<fetcher.Form method={method} action="/action">
+		<form
+			method={props.method}
+			action="/action"
+			onSubmit={(event) => {
+				event.preventDefault();
+				void fetcher.submit(event.currentTarget, {
+					method: props.method,
+					action: "/action",
+				});
+			}}
+		>
 			<button type="submit">Submit</button>
-		</fetcher.Form>
+			<output data-testid="fetcher-state">{fetcher.state()}</output>
+		</form>
 	);
+}
+
+/** Answers the fetcher's request to `/action` once `respond` is called, never when it isn't. */
+function mockActionRoute() {
+	let respond!: () => void;
+	vi.spyOn(window, "fetch").mockImplementation(
+		() =>
+			new Promise<Response>((resolve) => {
+				respond = () => resolve(new Response(null));
+			}),
+	);
+
+	return { respond: () => respond() };
 }
 
 describe("useHoldRevalidationsDuringSubmissions", () => {
 	test("holds revalidations while a fetcher submission is in flight", async () => {
 		mocks.holdRevalidations.mockReturnValue(mocks.releaseHold);
-		let resolveAction!: () => void;
-		const router = createMemoryRouter([
-			{ path: "/", element: <SubmittingFetcher method="post" /> },
-			{
-				path: "/action",
-				action: () =>
-					new Promise<null>((resolve) => {
-						resolveAction = () => resolve(null);
-					}),
-			},
-		]);
+		const action = mockActionRoute();
 
-		const screen = await render(<RouterProvider router={router} />);
+		const screen = await render(() => <SubmittingFetcher method="post" />);
 		await screen.getByRole("button", { name: "Submit" }).click();
 
 		await vi.waitFor(() => expect(mocks.holdRevalidations).toHaveBeenCalled());
 		expect(mocks.releaseHold).not.toHaveBeenCalled();
 
-		resolveAction();
+		action.respond();
 		await vi.waitFor(() => expect(mocks.releaseHold).toHaveBeenCalledTimes(1));
 	});
 
 	test("does not hold for a GET submission", async () => {
-		const router = createMemoryRouter([
-			{ path: "/", element: <SubmittingFetcher method="get" /> },
-			{ path: "/action", loader: () => new Promise<null>(() => {}) },
-		]);
+		mockActionRoute();
 
-		const screen = await render(<RouterProvider router={router} />);
+		const screen = await render(() => <SubmittingFetcher method="get" />);
 		await screen.getByRole("button", { name: "Submit" }).click();
 
-		await vi.waitFor(() =>
-			expect(router.state.fetchers.values().next().value?.state).toBe(
-				"loading",
-			),
-		);
+		await expect
+			.element(screen.getByTestId("fetcher-state"))
+			.toHaveTextContent("loading");
 		expect(mocks.holdRevalidations).not.toHaveBeenCalled();
 	});
 });

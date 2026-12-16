@@ -13,8 +13,9 @@
  * matches never upload: without a wall clock they can't be told apart from
  * someone else's games. A scan is all or nothing: leaving the page cancels it and nothing is saved.
  */
-import { useSyncExternalStore } from "react";
 import * as R from "remeda";
+import type { Accessor } from "solid-js";
+import { useExternalStore } from "~/hooks/useExternalStore";
 import { formatDuration } from "~/utils/duration";
 import { openSeekScan, probeWebCodecs } from "../capture/vod-frames";
 import {
@@ -134,8 +135,8 @@ let generation = 0;
 /** files scanned or opened this visit by name, so they can be played back */
 const visitFiles = new Map<string, File>();
 
-export function useVodScan(): VodScanSnapshot {
-	return useSyncExternalStore(
+export function useVodScan(): Accessor<VodScanSnapshot> {
+	return useExternalStore(
 		subscribe,
 		() => snapshot,
 		() => IDLE,
@@ -152,8 +153,8 @@ function set(patch: Partial<VodScanSnapshot>): void {
 	for (const listener of listeners) listener();
 }
 
-export function useVodScanProgress(): VodScanProgressSnapshot {
-	return useSyncExternalStore(
+export function useVodScanProgress(): Accessor<VodScanProgressSnapshot> {
+	return useExternalStore(
 		subscribeProgress,
 		() => progressSnapshot,
 		() => IDLE_PROGRESS,

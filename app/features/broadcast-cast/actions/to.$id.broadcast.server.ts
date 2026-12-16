@@ -1,9 +1,9 @@
-import { redirect } from "react-router";
 import * as R from "remeda";
 import { tournamentBroadcastsPage } from "~/features/broadcast/broadcast-urls";
 import * as LiveStream from "~/features/live-streams/core/LiveStream";
 import { tournamentFromParams } from "~/features/tournament-bracket/core/Tournament.server";
 import { defineAction } from "~/form/define-action.server";
+import { redirect } from "~/utils/http";
 import {
 	castAccountsBodySchema,
 	updateCastAccounts,

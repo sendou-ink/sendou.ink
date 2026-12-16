@@ -1,18 +1,4 @@
-import {
-	CircleSlash,
-	Flag,
-	Images,
-	LifeBuoy,
-	ScrollText,
-	Search,
-	Sticker,
-	Trash,
-	Wrench,
-} from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
-import type { MetaFunction, ShouldRevalidateFunction } from "react-router";
-import { Form, useLoaderData } from "react-router";
+import { createSignal, For, Show } from "solid-js";
 import type * as v from "valibot";
 import { Catcher } from "~/components/Catcher";
 import { SendouButton } from "~/components/elements/Button";
@@ -24,6 +10,17 @@ import {
 } from "~/components/elements/Tabs";
 import { UserSearch } from "~/components/elements/UserSearch";
 import { FormWithConfirm } from "~/components/FormWithConfirm";
+import {
+	CircleSlash,
+	Flag,
+	Images,
+	LifeBuoy,
+	ScrollText,
+	Search,
+	Sticker,
+	Trash,
+	Wrench,
+} from "~/components/icons/lucide";
 import { LocaleTime } from "~/components/LocaleTime";
 import { Main } from "~/components/Main";
 import { UserLink } from "~/components/UserLink";
@@ -33,16 +30,17 @@ import {
 	SITE_HELPDESK_CATEGORIES,
 	SITE_HELPDESK_INBOX_CHANNEL,
 } from "~/features/helpdesk/helpdesk-constants";
-import { helpdeskInboxSearchParams } from "~/features/helpdesk/helpdesk-search-params";
 import { ImageValidationQueue } from "~/features/img-upload/components/ImageValidationQueue";
 import { SendouForm } from "~/form/SendouForm";
+import { useLoaderData } from "~/glue/matches";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
 import { useSearchParam } from "~/modules/search-params/hooks";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { normalizeFriendCode } from "~/utils/schema";
 import { impersonateUrl, STOP_IMPERSONATING_URL } from "~/utils/urls";
-import { action } from "../actions/admin.server";
 import { ADMIN_TABS } from "../admin-constants";
 import {
 	banUserSchema,
@@ -66,20 +64,12 @@ import { adminSearchParams } from "../admin-search-params";
 import { AdminCancels, AdminReports } from "../components/AdminModeration";
 import { ModLog } from "../components/ModLog";
 import { DANGEROUS_CAN_ACCESS_DEV_CONTROLS } from "../core/dev-controls";
-import { loader } from "../loaders/admin.server";
+import type { loader } from "../loaders/admin.server";
 import styles from "./admin.module.css";
-
-export { action, loader };
 
 export const handle: SendouRouteHandle = {
 	i18n: ["helpdesk"],
 };
-
-// a tab switch navigates so forms post to a URL keeping the tab, but it changes no loader data
-export const shouldRevalidate: ShouldRevalidateFunction = (args) =>
-	adminSearchParams.shouldRevalidate(args) ||
-	helpdeskInboxSearchParams.shouldRevalidate(args) ||
-	opensHelpdeskWithoutPost(args);
 
 export const meta: MetaFunction = (args) => {
 	return metaTags({
@@ -92,18 +82,19 @@ export default function AdminPage() {
 	const isStaff = useHasRole("STAFF");
 
 	// is dev user or is someone impersonating another user (allow them to stop)
-	if (!isStaff && !DANGEROUS_CAN_ACCESS_DEV_CONTROLS) {
-		return (
-			<Main>
-				<Impersonate />
-			</Main>
-		);
-	}
-
 	return (
-		<Main bigger>
-			<AdminTabs />
-		</Main>
+		<Show
+			when={isStaff() || DANGEROUS_CAN_ACCESS_DEV_CONTROLS}
+			fallback={
+				<Main>
+					<Impersonate />
+				</Main>
+			}
+		>
+			<Main bigger>
+				<AdminTabs />
+			</Main>
+		</Show>
 	);
 }
 
@@ -114,12 +105,9 @@ function AdminTabs() {
 
 	return (
 		<SendouTabs
-			selectedKey={tab}
+			selectedKey={tab()}
 			onSelectionChange={(key) =>
-				setTab(
-					ADMIN_TABS.find((candidate) => candidate === key) ?? "HELPDESK",
-					{ loader: true },
-				)
+				setTab(ADMIN_TABS.find((candidate) => candidate === key) ?? "HELPDESK")
 			}
 		>
 			<SendouTabList>
@@ -158,38 +146,48 @@ function AdminTabs() {
 				</SendouTab>
 			</SendouTabList>
 			<SendouTabPanel id="HELPDESK">
-				{data.inbox ? (
-					<HelpdeskInbox
-						inbox={data.inbox}
-						categories={SITE_HELPDESK_CATEGORIES}
-						channel={SITE_HELPDESK_INBOX_CHANNEL}
-					/>
-				) : null}
+				<Show when={data.inbox}>
+					{(inbox) => (
+						<HelpdeskInbox
+							inbox={inbox()}
+							categories={SITE_HELPDESK_CATEGORIES}
+							channel={SITE_HELPDESK_INBOX_CHANNEL}
+						/>
+					)}
+				</Show>
 			</SendouTabPanel>
 			<SendouTabPanel id="IMAGES">
-				{data.images ? (
-					<ImageValidationQueue
-						images={data.images.unvalidated}
-						unvalidatedCount={data.images.unvalidatedCount}
-					/>
-				) : null}
+				<Show when={data.images}>
+					{(images) => (
+						<ImageValidationQueue
+							images={images().unvalidated}
+							unvalidatedCount={images().unvalidatedCount}
+						/>
+					)}
+				</Show>
 			</SendouTabPanel>
 			<SendouTabPanel id="CANCELS">
-				{data.cancels ? <AdminCancels cancels={data.cancels} /> : null}
+				<Show when={data.cancels}>
+					{(cancels) => <AdminCancels cancels={cancels()} />}
+				</Show>
 			</SendouTabPanel>
 			<SendouTabPanel id="REPORTS">
-				{data.reports ? <AdminReports reports={data.reports} /> : null}
+				<Show when={data.reports}>
+					{(reports) => <AdminReports reports={reports()} />}
+				</Show>
 			</SendouTabPanel>
 			<SendouTabPanel id="MOD_LOG">
-				{data.modLog ? <ModLog modLog={data.modLog} /> : null}
+				<Show when={data.modLog}>
+					{(modLog) => <ModLog modLog={modLog()} />}
+				</Show>
 			</SendouTabPanel>
-			<SendouTabPanel id="ACTIONS" className={styles.tools}>
+			<SendouTabPanel id="ACTIONS" class={styles.tools}>
 				<AdminActions />
 			</SendouTabPanel>
-			<SendouTabPanel id="FRIEND_CODE" className={styles.tools}>
+			<SendouTabPanel id="FRIEND_CODE" class={styles.tools}>
 				<FriendCodeLookUp />
 			</SendouTabPanel>
-			<SendouTabPanel id="CHAT_CUSTOM_IMAGES" className={styles.tools}>
+			<SendouTabPanel id="CHAT_CUSTOM_IMAGES" class={styles.tools}>
 				<ChatCustomImageLookUp />
 			</SendouTabPanel>
 		</SendouTabs>
@@ -204,10 +202,10 @@ function FriendCodeLookUp() {
 	);
 
 	return (
-		<div className="stack lg">
+		<div class="stack lg">
 			<SendouForm
 				schema={friendCodeSearchSchema}
-				defaultValues={{ friendCode: friendCode ?? "" }}
+				defaultValues={{ friendCode: friendCode() ?? "" }}
 				submitButtonText="Search"
 				onApply={({ friendCode: newFriendCode }) =>
 					setFriendCode(normalizeFriendCode(newFriendCode))
@@ -218,10 +216,13 @@ function FriendCodeLookUp() {
 			{data.friendCodeSearch?.users.length === 0 ? (
 				<p>No users with friend code SW-{data.friendCodeSearch.friendCode}</p>
 			) : (
-				<div className="stack lg">
-					{data.friendCodeSearch?.users.map((user) => (
-						<UserLink key={user.id} user={user} size="sm" />
-					))}
+				<div class="stack lg">
+					<For
+						each={data.friendCodeSearch?.users ?? []}
+						keyed={(user) => user.id}
+					>
+						{(user) => <UserLink user={user()} size="sm" />}
+					</For>
 				</div>
 			)}
 		</div>
@@ -234,59 +235,62 @@ const CUSTOM_IMAGE_DATE_OPTIONS: Intl.DateTimeFormatOptions = {
 };
 
 function ChatCustomImageLookUp() {
-	const { chatCustomImage } = useLoaderData<typeof loader>();
+	const data = useLoaderData<typeof loader>();
 	const [customImageId, setCustomImageId] = useSearchParam(
 		adminSearchParams,
 		"chatCustomImage",
 	);
 
 	return (
-		<div className="stack lg">
+		<div class="stack lg">
 			<SendouForm
 				schema={chatCustomImageSearchSchema}
 				title="Custom chat sticker or emote"
-				defaultValues={customImageId ? { customImageId } : undefined}
+				defaultValues={
+					customImageId() ? { customImageId: customImageId()! } : undefined
+				}
 				submitButtonText="Look up"
 				onApply={({ customImageId: newId }) => setCustomImageId(newId)}
 			>
 				{({ FormField }) => <FormField name="customImageId" />}
 			</SendouForm>
-			<p className="text-sm text-lighter">
+			<p class="text-sm text-lighter">
 				Copy a sticker or emote ID by clicking it in chat.
 			</p>
-			{customImageId === null ? null : chatCustomImage ? (
-				<ChatCustomImageDetails image={chatCustomImage} />
-			) : (
-				<p>No sticker or emote with id {customImageId}</p>
+			{customImageId() === null ? null : (
+				<Show
+					when={data.chatCustomImage}
+					fallback={<p>No sticker or emote with id {customImageId()}</p>}
+				>
+					{(image) => <ChatCustomImageDetails image={image()} />}
+				</Show>
 			)}
 		</div>
 	);
 }
 
-function ChatCustomImageDetails({
-	image,
-}: {
+function ChatCustomImageDetails(props: {
 	image: NonNullable<Awaited<ReturnType<typeof loader>>["chatCustomImage"]>;
 }) {
-	const isRemoved = image.moderatorRemovedAt !== null;
-	const kindName = image.kind === "EMOTE" ? "emote" : "sticker";
+	const isRemoved = () => props.image.moderatorRemovedAt !== null;
+	const kindName = () => (props.image.kind === "EMOTE" ? "emote" : "sticker");
 
 	return (
-		<div className="stack md items-start" data-testid="admin-chat-custom-image">
-			{isRemoved ? null : (
-				<div className={styles.customImageTile}>
+		<div class="stack md items-start" data-testid="admin-chat-custom-image">
+			{isRemoved() ? null : (
+				<div class={styles.customImageTile}>
 					<CustomImageTile
-						kind={image.kind}
-						name={image.name}
-						fileName={image.fileName}
+						kind={props.image.kind}
+						name={props.image.name}
+						fileName={props.image.fileName}
 					>
 						<FormWithConfirm
-							dialogHeading={`Remove ${kindName} "${image.name}"?`}
+							dialogHeading={`Remove ${kindName()} "${props.image.name}"?`}
 							description="Its file is deleted and old messages show a placeholder instead. This can't be undone."
 							submitButtonText="Remove"
 							fields={[
 								["_action", "REMOVE_CHAT_CUSTOM_IMAGE"],
-								["customImageId", image.id],
+								["customImageId", props.image.id],
 							]}
 						>
 							<SendouButton
@@ -300,40 +304,40 @@ function ChatCustomImageDetails({
 					</CustomImageTile>
 				</div>
 			)}
-			<dl className={styles.customImageFacts}>
+			<dl class={styles.customImageFacts}>
 				<dt>Id</dt>
-				<dd>{image.id}</dd>
+				<dd>{props.image.id}</dd>
 				<dt>Kind</dt>
-				<dd>{image.kind === "EMOTE" ? "Emote" : "Sticker"}</dd>
+				<dd>{props.image.kind === "EMOTE" ? "Emote" : "Sticker"}</dd>
 				<dt>Name</dt>
-				<dd>{image.name}</dd>
+				<dd>{props.image.name}</dd>
 				<dt>Owner</dt>
 				<dd>
-					<UserLink user={image.owner} size="xxs" />
+					<UserLink user={props.image.owner} size="xxs" />
 				</dd>
 				<dt>Uploaded</dt>
 				<dd>
 					<LocaleTime
-						date={image.createdAt}
+						date={props.image.createdAt}
 						options={CUSTOM_IMAGE_DATE_OPTIONS}
 					/>
 				</dd>
-				{isRemoved ? (
+				{isRemoved() ? (
 					<>
 						<dt>Removed by a moderator</dt>
 						<dd>
 							<LocaleTime
-								date={image.moderatorRemovedAt!}
+								date={props.image.moderatorRemovedAt!}
 								options={CUSTOM_IMAGE_DATE_OPTIONS}
 							/>
 						</dd>
 					</>
-				) : image.deletedAt !== null ? (
+				) : props.image.deletedAt !== null ? (
 					<>
 						<dt>Deleted by owner</dt>
 						<dd>
 							<LocaleTime
-								date={image.deletedAt}
+								date={props.image.deletedAt!}
 								options={CUSTOM_IMAGE_DATE_OPTIONS}
 							/>
 						</dd>
@@ -350,54 +354,49 @@ function AdminActions() {
 	const isDev = useHasRole("DEV");
 
 	return (
-		<div className="stack lg">
-			{isAdmin || isDev ? <Impersonate /> : null}
+		<div class="stack lg">
+			{isAdmin() || isDev() ? <Impersonate /> : null}
 
-			{isStaff ? <LinkPlayer /> : null}
-			{isStaff ? <GiveArtist /> : null}
-			{isStaff ? <GiveVideoAdder /> : null}
-			{isStaff ? <GivePublicMapNoteAdder /> : null}
-			{isAdmin ? <GiveTournamentOrganizer /> : null}
-			{isAdmin ? <GiveApiAccess /> : null}
-			{isStaff ? <UpdateFriendCode /> : null}
-			{isStaff ? <TurnOffNoScreen /> : null}
-			{isStaff ? <MigrateUser /> : null}
-			{isStaff ? <ClaimPlaceholder /> : null}
-			{isAdmin ? <ForcePatron /> : null}
-			{isStaff ? <BanUser /> : null}
-			{isStaff ? <UnbanUser /> : null}
-			{isAdmin ? <RefreshPlusTiers /> : null}
+			{isStaff() ? <LinkPlayer /> : null}
+			{isStaff() ? <GiveArtist /> : null}
+			{isStaff() ? <GiveVideoAdder /> : null}
+			{isStaff() ? <GivePublicMapNoteAdder /> : null}
+			{isAdmin() ? <GiveTournamentOrganizer /> : null}
+			{isAdmin() ? <GiveApiAccess /> : null}
+			{isStaff() ? <UpdateFriendCode /> : null}
+			{isStaff() ? <TurnOffNoScreen /> : null}
+			{isStaff() ? <MigrateUser /> : null}
+			{isStaff() ? <ClaimPlaceholder /> : null}
+			{isAdmin() ? <ForcePatron /> : null}
+			{isStaff() ? <BanUser /> : null}
+			{isStaff() ? <UnbanUser /> : null}
+			{isAdmin() ? <RefreshPlusTiers /> : null}
 		</div>
 	);
 }
 
 function Impersonate() {
-	const [userId, setUserId] = React.useState<number>();
-	const { isImpersonating } = useLoaderData<typeof loader>();
+	const [userId, setUserId] = createSignal<number>();
+	const data = useLoaderData<typeof loader>();
 
 	return (
-		<Form
-			method="post"
-			action={impersonateUrl(userId ?? 0)}
-			className="stack md"
-			reloadDocument
-		>
+		<form method="post" action={impersonateUrl(userId() ?? 0)} class="stack md">
 			<h2>Impersonate user</h2>
 			<UserSearch
 				label="User to log in as"
 				onChange={(newUser) => setUserId(newUser?.id)}
 			/>
-			<div className="stack horizontal md">
-				<SendouButton type="submit" isDisabled={!userId}>
+			<div class="stack horizontal md">
+				<SendouButton type="submit" isDisabled={!userId()}>
 					Go
 				</SendouButton>
-				{isImpersonating ? (
-					<SendouButton type="submit" formAction={STOP_IMPERSONATING_URL}>
+				{data.isImpersonating ? (
+					<SendouButton type="submit" formaction={STOP_IMPERSONATING_URL}>
 						Stop impersonating
 					</SendouButton>
 				) : null}
 			</div>
-		</Form>
+		</form>
 	);
 }
 
@@ -419,7 +418,7 @@ function MigrateUser() {
 }
 
 function ClaimPlaceholder() {
-	const [claim, setClaim] = React.useState<v.InferOutput<
+	const [claim, setClaim] = createSignal<v.InferOutput<
 		typeof claimPlaceholderSchema
 	> | null>(null);
 
@@ -429,7 +428,7 @@ function ClaimPlaceholder() {
 				schema={claimPlaceholderSchema}
 				title="Claim placeholder"
 				submitButtonText="Claim"
-				onApply={setClaim}
+				onApply={(values) => setClaim(values)}
 			>
 				{({ FormField }) => (
 					<>
@@ -439,19 +438,19 @@ function ClaimPlaceholder() {
 				)}
 			</SendouForm>
 			<FormWithConfirm
-				isOpen={claim !== null}
+				isOpen={claim() !== null}
 				onOpenChange={(isOpen) => {
 					if (!isOpen) setClaim(null);
 				}}
-				dialogHeading={`Claim placeholder player ${claim?.placeholderUserId}?`}
+				dialogHeading={`Claim placeholder player ${claim()?.placeholderUserId}?`}
 				description="Its tournament results, skill and stats move to the chosen user and the placeholder is deleted. This can't be undone."
 				submitButtonText="Claim"
 				fields={
-					claim
+					claim()
 						? [
 								["_action", "CLAIM_PLACEHOLDER"],
-								["placeholderUserId", claim.placeholderUserId],
-								["user", claim.user],
+								["placeholderUserId", claim()!.placeholderUserId],
+								["user", claim()!.user],
 							]
 						: []
 				}
@@ -584,7 +583,7 @@ function BanUser() {
 	return (
 		<SendouForm
 			schema={banUserSchema}
-			title={<span className="text-warning">Ban user</span>}
+			title={<span class="text-warning">Ban user</span>}
 			submitButtonText="Save"
 		>
 			{({ FormField }) => (
@@ -602,7 +601,7 @@ function UnbanUser() {
 	return (
 		<SendouForm
 			schema={unbanUserSchema}
-			title={<span className="text-warning">Unban user</span>}
+			title={<span class="text-warning">Unban user</span>}
 			submitButtonText="Save"
 		>
 			{({ FormField }) => <FormField name="user" />}
@@ -623,18 +622,3 @@ function RefreshPlusTiers() {
 }
 
 export const ErrorBoundary = Catcher;
-
-// the loader names the inbox's shown post in the URL only while its tab is open
-function opensHelpdeskWithoutPost({
-	currentUrl,
-	nextUrl,
-	formMethod,
-}: Parameters<ShouldRevalidateFunction>[0]) {
-	if (formMethod && formMethod !== "GET") return false;
-
-	return (
-		adminSearchParams.parse(currentUrl).tab !== "HELPDESK" &&
-		adminSearchParams.parse(nextUrl).tab === "HELPDESK" &&
-		helpdeskInboxSearchParams.parse(nextUrl).post === null
-	);
-}

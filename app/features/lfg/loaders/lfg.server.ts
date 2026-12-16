@@ -1,10 +1,10 @@
-import type { LoaderFunctionArgs } from "react-router";
 import * as R from "remeda";
 import * as Seasons from "~/features/mmr/core/Seasons";
 import type { TierName } from "~/features/mmr/mmr-constants";
 import { userSkills } from "~/features/mmr/tiered.server";
 import { getViewerTimezone } from "~/features/timezone/timezone-context.server";
 import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import { paginate } from "~/utils/remix.server";
 import * as LFGPost from "../core/LFGPost";
 import * as TimezoneDistance from "../core/TimezoneDistance";

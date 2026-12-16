@@ -1,6 +1,6 @@
-import type { LoaderFunctionArgs } from "react-router";
 import { getUser } from "~/features/auth/core/user.server";
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import type { SerializeFrom } from "~/utils/remix";
 import { tournamentSearchSearchParams } from "../tournament-search-params";
 

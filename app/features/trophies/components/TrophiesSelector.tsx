@@ -1,186 +1,144 @@
-import type { DragEndEvent } from "@dnd-kit/core";
-import {
-	closestCenter,
-	DndContext,
-	KeyboardSensor,
-	PointerSensor,
-	useSensor,
-	useSensors,
-} from "@dnd-kit/core";
-import {
-	SortableContext,
-	sortableKeyboardCoordinates,
-	useSortable,
-	verticalListSortingStrategy,
-} from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
-import clsx from "clsx";
-import { Trash } from "lucide-react";
-import { useTranslation } from "react-i18next";
+import type { JSX } from "@solidjs/web";
+import { createMemo, For } from "solid-js";
+import { createDndAccessibility } from "~/components/DragAndDrop";
 import { SendouButton } from "~/components/elements/Button";
+import { Trash } from "~/components/icons/lucide";
+import { createSortable } from "~/components/sortable";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import styles from "./TrophiesSelector.module.css";
 import { Trophy, TrophyContextProvider } from "./Trophy";
 import type { TrophyDisplayProps } from "./TrophyDisplay";
 
 type TrophyItem = TrophyDisplayProps["trophies"][number];
 
-export function TrophiesSelector({
-	id: selectId,
-	options,
-	selectedTrophies,
-	onChange,
-	onBlur,
-	maxCount,
-	...ariaProps
-}: {
-	/** Id of the trophy select, for an outside `<label htmlFor>`. */
-	id?: string;
-	options: TrophyDisplayProps["trophies"];
-	selectedTrophies: number[];
-	onChange: (newTrophies: number[]) => void;
-	onBlur?: () => void;
-	maxCount?: number;
-} & Pick<
-	React.AriaAttributes,
-	"aria-describedby" | "aria-invalid" | "aria-errormessage"
->) {
+export function TrophiesSelector(
+	props: {
+		/** Id of the trophy select, for an outside `<label for>`. */
+		id?: string;
+		options: TrophyDisplayProps["trophies"];
+		selectedTrophies: number[];
+		onChange: (newTrophies: number[]) => void;
+		onBlur?: () => void;
+		maxCount?: number;
+	} & Pick<
+		JSX.AriaAttributes,
+		"aria-describedby" | "aria-invalid" | "aria-errormessage"
+	>,
+) {
 	const { t } = useTranslation(["common"]);
+	const dndAccessibility = createDndAccessibility();
 
-	const selectedTrophiesInOrder = selectedTrophies
-		.map((id) => options.find((trophy) => trophy.id === id))
-		.filter((trophy): trophy is TrophyItem => trophy !== undefined);
+	const selectedTrophiesInOrder = createMemo(() =>
+		props.selectedTrophies
+			.map((id) => props.options.find((trophy) => trophy.id === id))
+			.filter((trophy): trophy is TrophyItem => trophy !== undefined),
+	);
 
-	const sensors = useSensors(
-		useSensor(PointerSensor),
-		useSensor(KeyboardSensor, {
-			coordinateGetter: sortableKeyboardCoordinates,
-		}),
+	const selectableTrophies = createMemo(() =>
+		props.options.filter(
+			(trophy) => !props.selectedTrophies.includes(trophy.id),
+		),
 	);
 
 	const handleRemove = (trophyId: number) => {
-		onChange(selectedTrophies.filter((id) => id !== trophyId));
+		props.onChange(props.selectedTrophies.filter((id) => id !== trophyId));
 	};
 
-	const handleDragEnd = (event: DragEndEvent) => {
-		const { active, over } = event;
-		if (!over || active.id === over.id) return;
-
-		const oldIndex = selectedTrophies.indexOf(active.id as number);
-		const newIndex = selectedTrophies.indexOf(over.id as number);
-		if (oldIndex === -1 || newIndex === -1) return;
-
-		const newOrder = [...selectedTrophies];
-		const [removed] = newOrder.splice(oldIndex, 1);
-		newOrder.splice(newIndex, 0, removed);
-		onChange(newOrder);
-	};
+	const sortable = createSortable({
+		ids: () => selectedTrophiesInOrder().map((trophy) => trophy.id),
+		onChange: (newOrder) => props.onChange(newOrder),
+	});
 
 	return (
-		<div className="stack md">
-			{selectedTrophiesInOrder.length > 0 ? (
+		<div class="stack md">
+			{selectedTrophiesInOrder().length > 0 ? (
 				<TrophyContextProvider>
-					<DndContext
-						sensors={sensors}
-						collisionDetection={closestCenter}
-						onDragEnd={handleDragEnd}
-					>
-						<SortableContext
-							items={selectedTrophiesInOrder.map((trophy) => trophy.id)}
-							strategy={verticalListSortingStrategy}
-						>
-							<ul className={styles.list}>
-								{selectedTrophiesInOrder.map((trophy) => (
-									<SortableTrophyItem
-										key={trophy.id}
-										trophy={trophy}
-										onRemove={handleRemove}
+					<ul ref={sortable.listRef} class={styles.list}>
+						<For each={selectedTrophiesInOrder()}>
+							{(trophy, index) => (
+								// biome-ignore lint/a11y/useSemanticElements: the sortable item attributes of @dnd-kit, which the React version renders
+								// biome-ignore lint/a11y/useFocusableInteractive: tabindex is set
+								<li
+									ref={(element) => sortable.itemRef(element, trophy.id)}
+									style={sortable.itemStyle(index())}
+									class={[
+										styles.item,
+										{ [styles.isDragging]: sortable.isDragging(trophy.id) },
+									]}
+									// biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: the sortable item attributes of @dnd-kit, which the React version renders
+									role="button"
+									tabindex={0}
+									aria-disabled="false"
+									aria-pressed={
+										sortable.isDragging(trophy.id) ? "true" : undefined
+									}
+									aria-roledescription="sortable"
+									aria-describedby={dndAccessibility.describedById}
+								>
+									<button
+										type="button"
+										class={styles.dragHandle}
+										aria-label="Drag to reorder"
+										onPointerDown={(event) =>
+											sortable.startPointerDrag(event, trophy.id)
+										}
+										onKeyDown={(event) =>
+											sortable.handleKeyDown(event, trophy.id)
+										}
+										onBlur={() => sortable.handleBlur()}
+									>
+										☰
+									</button>
+									<div class={styles.preview}>
+										<Trophy model={trophy.model} code={trophy.code} preview />
+									</div>
+									<span class={[styles.name, "truncate"]}>{trophy.name}</span>
+									<SendouButton
+										variant="minimal-destructive"
+										size="small"
+										icon={<Trash />}
+										aria-label="Remove"
+										onClick={() => handleRemove(trophy.id)}
 									/>
-								))}
-							</ul>
-						</SortableContext>
-					</DndContext>
+								</li>
+							)}
+						</For>
+					</ul>
+					<dndAccessibility.Markup />
 				</TrophyContextProvider>
 			) : (
-				<div className="text-lighter text-md font-bold">
+				<div class="text-lighter text-md font-bold">
 					{t("common:trophies.selector.none")}
 				</div>
 			)}
-			{options.length === 0 ? (
-				<div className="text-warning text-xs">
+			{props.options.length === 0 ? (
+				<div class="text-warning text-xs">
 					{t("common:trophies.selector.noneAvailable")}
 				</div>
 			) : (
 				<select
-					id={selectId}
-					{...ariaProps}
-					onBlur={() => onBlur?.()}
+					id={props.id}
+					aria-describedby={props["aria-describedby"]}
+					aria-invalid={props["aria-invalid"]}
+					aria-errormessage={props["aria-errormessage"]}
+					onBlur={() => props.onBlur?.()}
 					onChange={(e) =>
-						onChange([...selectedTrophies, Number(e.target.value)])
+						props.onChange([
+							...props.selectedTrophies,
+							Number(e.currentTarget.value),
+						])
 					}
-					disabled={Boolean(maxCount && selectedTrophies.length >= maxCount)}
+					disabled={Boolean(
+						props.maxCount && props.selectedTrophies.length >= props.maxCount,
+					)}
 					data-testid="trophies-selector"
 				>
 					<option>{t("common:trophies.selector.select")}</option>
-					{options
-						.filter((trophy) => !selectedTrophies.includes(trophy.id))
-						.map((trophy) => (
-							<option key={trophy.id} value={trophy.id}>
-								{trophy.name}
-							</option>
-						))}
+					<For each={selectableTrophies()}>
+						{(trophy) => <option value={trophy.id}>{trophy.name}</option>}
+					</For>
 				</select>
 			)}
 		</div>
-	);
-}
-
-function SortableTrophyItem({
-	trophy,
-	onRemove,
-}: {
-	trophy: TrophyItem;
-	onRemove: (id: number) => void;
-}) {
-	const {
-		attributes,
-		listeners,
-		setNodeRef,
-		transform,
-		transition,
-		isDragging,
-	} = useSortable({ id: trophy.id });
-
-	const style = {
-		transform: CSS.Transform.toString(transform),
-		transition,
-	};
-
-	return (
-		<li
-			ref={setNodeRef}
-			style={style}
-			className={clsx(styles.item, { [styles.isDragging]: isDragging })}
-			{...attributes}
-		>
-			<button
-				type="button"
-				className={styles.dragHandle}
-				aria-label="Drag to reorder"
-				{...listeners}
-			>
-				☰
-			</button>
-			<div className={styles.preview}>
-				<Trophy model={trophy.model} code={trophy.code} preview />
-			</div>
-			<span className={clsx(styles.name, "truncate")}>{trophy.name}</span>
-			<SendouButton
-				variant="minimal-destructive"
-				size="small"
-				icon={<Trash />}
-				aria-label="Remove"
-				onClick={() => onRemove(trophy.id)}
-			/>
-		</li>
 	);
 }

@@ -28,7 +28,7 @@ import * as TournamentDuration from "./TournamentDuration.server";
 
 const DAY_SECONDS = 24 * 60 * 60;
 
-/** The schedule editor's data as the events page loader hands it to the browser. */
+/** The schedule editor's data as the events page's `mySchedule` query hands it to the browser. */
 export type MyScheduleData = SerializeFrom<
 	Awaited<ReturnType<typeof myScheduleData>>
 >;

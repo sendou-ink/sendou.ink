@@ -1,5 +1,6 @@
-import clsx from "clsx";
-import { useTranslation } from "react-i18next";
+import { dynamic } from "@solidjs/web";
+import { isStatic } from "solid-js";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { AbilityWithUnknown } from "~/modules/in-game-lists/types";
 import { abilityImageUrl } from "~/utils/urls";
 import styles from "./Ability.module.css";
@@ -13,51 +14,44 @@ const sizeMap = {
 	TINY: 22,
 } as const;
 
-export function Ability({
-	ability,
-	size,
-	onClick,
-	className,
-}: {
+export function Ability(props: {
 	ability: AbilityWithUnknown;
 	size: keyof typeof sizeMap;
 	onClick?: () => void;
-	className?: string;
+	class?: string;
 }) {
 	const { t } = useTranslation(["game-misc", "builds"]);
-	const sizeNumber = sizeMap[size];
+	const sizeNumber = () => sizeMap[props.size];
 
-	const readonly = typeof onClick === "undefined" || ability === "UNKNOWN"; // Force "UNKNOWN" ability icons to be readonly
+	// Force "UNKNOWN" ability icons to be readonly
+	const readonly = () =>
+		typeof props.onClick === "undefined" || props.ability === "UNKNOWN";
 
-	const AbilityTag = readonly ? "div" : "button";
-
-	const altText =
-		ability !== "UNKNOWN"
-			? t(`game-misc:ABILITY_${ability}`)
+	const altText = () =>
+		props.ability !== "UNKNOWN"
+			? t(`game-misc:ABILITY_${props.ability}`)
 			: t("builds:emptyAbilitySlot");
 
+	const Root = dynamic(() => (readonly() ? "div" : "button"), {
+		static: isStatic(props, "onClick") && !props.onClick,
+	});
+
 	return (
-		<AbilityTag
-			className={clsx(
-				styles.ability,
-				{
-					[styles.readonly]: readonly,
-				},
-				className,
-			)}
+		<Root
+			class={[styles.ability, { [styles.readonly]: readonly() }, props.class]}
 			style={{
-				"--ability-size": `${sizeNumber}px`,
+				"--ability-size": `${sizeNumber()}px`,
 			}}
-			onClick={onClick}
-			data-testid={`${ability}-ability`}
-			type={readonly ? undefined : "button"}
+			onClick={() => props.onClick?.()}
+			data-testid={`${props.ability}-ability`}
+			type={readonly() ? undefined : "button"}
 		>
 			<Image
-				alt={altText}
-				title={altText}
-				path={abilityImageUrl(ability)}
-				size={sizeNumber}
+				alt={altText()}
+				title={altText()}
+				path={abilityImageUrl(props.ability)}
+				size={sizeNumber()}
 			/>
-		</AbilityTag>
+		</Root>
 	);
 }

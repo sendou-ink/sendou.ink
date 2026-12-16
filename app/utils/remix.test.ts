@@ -1,9 +1,8 @@
-import type { Location } from "react-router";
 import { describe, expect, test } from "vitest";
-import { metaTags, skipPlainRevalidation } from "./remix";
+import { metaTags } from "./remix";
 import { DEFAULT_OG_IMAGE } from "./urls";
 
-const location = { pathname: "/to/1/brackets" } as Location;
+const location = { pathname: "/to/1/brackets" };
 
 const contentOf = (tags: ReturnType<typeof metaTags>, property: string) =>
 	tags.find((tag) => "property" in tag && tag.property === property)?.content;
@@ -66,46 +65,4 @@ describe("metaTags()", () => {
 
 		expect(twitterCardOf(tags)).toBe(card);
 	});
-});
-
-describe("skipPlainRevalidation", () => {
-	const pageUrl = new URL("https://sendou.ink/to/1/matches/1");
-
-	test.each([
-		{
-			why: "a broadcast revalidating the page",
-			nextUrl: pageUrl,
-			formMethod: undefined,
-			defaultShouldRevalidate: true,
-			expected: false,
-		},
-		{
-			why: "an action of the page",
-			nextUrl: pageUrl,
-			formMethod: "POST" as const,
-			defaultShouldRevalidate: true,
-			expected: true,
-		},
-		{
-			why: "a navigation",
-			nextUrl: new URL("https://sendou.ink/to/1/brackets"),
-			formMethod: undefined,
-			defaultShouldRevalidate: false,
-			expected: false,
-		},
-	])(
-		"$why: $expected",
-		({ nextUrl, formMethod, defaultShouldRevalidate, expected }) => {
-			expect(
-				skipPlainRevalidation({
-					currentUrl: pageUrl,
-					currentParams: {},
-					nextUrl,
-					nextParams: {},
-					formMethod,
-					defaultShouldRevalidate,
-				}),
-			).toBe(expected);
-		},
-	);
 });

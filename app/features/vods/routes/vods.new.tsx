@@ -1,7 +1,11 @@
-import clsx from "clsx";
-import { useEffect, useState } from "react";
-import { Trans, useTranslation } from "react-i18next";
-import { Link, type MetaFunction, useLoaderData } from "react-router";
+import {
+	createEffect,
+	createMemo,
+	createSignal,
+	onSettled,
+	Repeat,
+	Show,
+} from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { UserSearch } from "~/components/elements/UserSearch";
 import { Image } from "~/components/Image";
@@ -11,30 +15,32 @@ import { WeaponSelect } from "~/components/WeaponSelect";
 import { YouTubeEmbed } from "~/components/YouTubeEmbed";
 import { helpdeskNewPage } from "~/features/helpdesk/helpdesk-urls";
 import type { ArrayItemRenderContext, CustomFieldRenderProps } from "~/form";
+import {
+	FormField as FormFieldComponent,
+	type TypedFormFieldComponent,
+} from "~/form/FormField";
 import { FormFieldMessages } from "~/form/fields/FormFieldWrapper";
 import type { WeaponPoolItem } from "~/form/fields/WeaponPoolFormField";
-import type { FormRenderProps } from "~/form/SendouForm";
 import {
 	SendouForm,
 	useFormValue,
 	useOptionalFormFieldContext,
 } from "~/form/SendouForm";
-import { useIsomorphicLayoutEffect } from "~/hooks/useIsomorphicLayoutEffect";
+import { useLoaderData } from "~/glue/matches";
 import { useRecentlyReportedWeapons } from "~/hooks/useRecentlyReportedWeapons";
+import { Trans, useTranslation } from "~/modules/i18n/useTranslation";
 import type { MainWeaponId, StageId } from "~/modules/in-game-lists/types";
 import { useHasRole } from "~/modules/permissions/hooks";
 import { formatDuration } from "~/utils/duration";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags, ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { navIconUrl, SCANNER_PAGE } from "~/utils/urls";
 import { Alert } from "../../../components/Alert";
-import { action } from "../actions/vods.new.server";
-import { loader } from "../loaders/vods.new.server";
+import type { loader } from "../loaders/vods.new.server";
 import { vodFormBaseSchema } from "../vods-schemas";
 import { extractYoutubeIdFromVideoUrl } from "../vods-utils";
 import styles from "./vods.new.module.css";
-
-export { action, loader };
 
 export const meta: MetaFunction = (args) => {
 	return metaTags({
@@ -52,82 +58,84 @@ export default function NewVodPage() {
 	const isVideoAdder = useHasRole("VIDEO_ADDER");
 	const data = useLoaderData<typeof loader>();
 	const { t } = useTranslation(["vods"]);
-	const [player, setPlayer] = useState<YT.Player | null>(null);
+	const [player, setPlayer] = createSignal<YT.Player | null>(null);
 
-	if (!isVideoAdder && !data.vodToEdit) {
-		return (
-			<Main className="stack items-center">
-				<Alert variation="WARNING">
-					<Trans
-						t={t}
-						i18nKey="vods:gainPerms"
-						components={{
-							helpdeskLink: (
-								<Link to={helpdeskNewPage({ category: "REQUEST_ROLE" })} />
-							),
-						}}
-					/>
-				</Alert>
-			</Main>
-		);
-	}
-
-	const defaultValues = data.vodToEdit
-		? vodToEditToFormValues(data.vodToEdit)
-		: data.vodPrefill
-			? vodPrefillToFormValues(data.vodPrefill)
-			: {
-					type: "TOURNAMENT" as const,
-					teamSize: "4" as const,
-					pov: { type: "USER" as const },
-					matches: [
-						{
-							mode: "SZ" as const,
-							stageId: 1 as StageId,
-							startsAt: "",
-							weapon: undefined as MainWeaponId | undefined,
-							weaponsTeamOne: [] as WeaponPoolItem[],
-							weaponsTeamTwo: [] as WeaponPoolItem[],
-						},
-					],
-				};
+	const defaultValues = () =>
+		data.vodToEdit
+			? vodToEditToFormValues(data.vodToEdit)
+			: data.vodPrefill
+				? vodPrefillToFormValues(data.vodPrefill)
+				: {
+						type: "TOURNAMENT" as const,
+						teamSize: "4" as const,
+						pov: { type: "USER" as const },
+						matches: [
+							{
+								mode: "SZ" as const,
+								stageId: 1 as StageId,
+								startsAt: "",
+								weapon: undefined as MainWeaponId | undefined,
+								weaponsTeamOne: [] as WeaponPoolItem[],
+								weaponsTeamTwo: [] as WeaponPoolItem[],
+							},
+						],
+					};
 
 	return (
-		<Main halfWidth className={styles.layout}>
-			{!data.vodToEdit && !data.vodPrefill ? (
-				<div className={styles.scannerBanner}>
-					<Image
-						path={navIconUrl("scanner")}
-						alt=""
-						size={24}
-						containerClassName={styles.scannerBannerIcon}
-					/>
-					<span>
+		<Show
+			when={isVideoAdder() || data.vodToEdit}
+			fallback={
+				<Main class="stack items-center">
+					<Alert variation="WARNING">
 						<Trans
-							t={t}
-							i18nKey="vods:scannerBanner"
-							components={{ scannerLink: <Link to={SCANNER_PAGE} /> }}
+							t={t as (key: string) => string}
+							i18nKey="vods:gainPerms"
+							components={{
+								helpdeskLink: (text) => (
+									<a href={helpdeskNewPage({ category: "REQUEST_ROLE" })}>
+										{text}
+									</a>
+								),
+							}}
 						/>
-					</span>
-				</div>
-			) : null}
-			<SendouForm
-				title={
-					data.vodToEdit
-						? t("vods:forms.title.edit")
-						: t("vods:forms.title.create")
-				}
-				schema={vodFormBaseSchema}
-				defaultValues={defaultValues}
-			>
-				{({ FormField }) => (
-					<>
-						<YouTubeEmbedWrapper onPlayerReady={setPlayer} />
-						<VodFormFields player={player} FormField={FormField} />
-					</>
-				)}
-			</SendouForm>
-		</Main>
+					</Alert>
+				</Main>
+			}
+		>
+			<Main halfWidth class={styles.layout}>
+				{!data.vodToEdit && !data.vodPrefill ? (
+					<div class={styles.scannerBanner}>
+						<Image
+							path={navIconUrl("scanner")}
+							alt=""
+							size={24}
+							containerClassName={styles.scannerBannerIcon}
+						/>
+						<span>
+							<Trans
+								t={t as (key: string) => string}
+								i18nKey="vods:scannerBanner"
+								components={{
+									scannerLink: (text) => <a href={SCANNER_PAGE}>{text}</a>,
+								}}
+							/>
+						</span>
+					</div>
+				) : null}
+				<SendouForm
+					title={
+						data.vodToEdit
+							? t("vods:forms.title.edit")
+							: t("vods:forms.title.create")
+					}
+					schema={vodFormBaseSchema}
+					defaultValues={defaultValues()}
+				>
+					<YouTubeEmbedWrapper onPlayerReady={(p) => setPlayer(() => p)} />
+					<VodFormFields player={player()} />
+				</SendouForm>
+			</Main>
+		</Show>
 	);
 }
 
@@ -204,28 +212,38 @@ function weaponPoolFromPrefill(
 		.map((id) => ({ id, isFavorite: false }));
 }
 
-function YouTubeEmbedWrapper({
-	onPlayerReady,
-}: {
+function YouTubeEmbedWrapper(props: {
 	onPlayerReady: (player: YT.Player) => void;
 }) {
 	const floatWidth = useFloatingEmbedWidth();
-	const youtubeUrl = useFormValue("youtubeUrl") as string | undefined;
+	const youtubeUrl = useFormValue("youtubeUrl");
+	const videoId = createMemo(() => {
+		const url = youtubeUrl() as string | undefined;
+		if (!url) return null;
 
-	if (!youtubeUrl) return null;
-
-	const videoId = extractYoutubeIdFromVideoUrl(youtubeUrl);
-	if (!videoId) return null;
+		return extractYoutubeIdFromVideoUrl(url);
+	});
 
 	return (
-		<div
-			className={clsx(styles.embedRail, { [styles.floating]: floatWidth })}
-			style={floatWidth ? { width: floatWidth } : undefined}
-		>
-			<div className={styles.embedContainer}>
-				<YouTubeEmbed id={videoId} enableApi onPlayerReady={onPlayerReady} />
-			</div>
-		</div>
+		<Show when={videoId()}>
+			{(id) => (
+				<div
+					class={[
+						styles.embedRail,
+						{ [styles.floating]: Boolean(floatWidth()) },
+					]}
+					style={floatWidth() ? { width: `${floatWidth()}px` } : undefined}
+				>
+					<div class={styles.embedContainer}>
+						<YouTubeEmbed
+							id={id()}
+							enableApi
+							onPlayerReady={props.onPlayerReady}
+						/>
+					</div>
+				</div>
+			)}
+		</Show>
 	);
 }
 
@@ -236,10 +254,10 @@ const EMBED_FLOAT_WIDTHS = [400, 320] as const;
  * Widest embed width the form's left margin fits, or `null` to leave it in flow. Measures the
  * actual margin since a media query can't see the collapsed side nav or open chat sidebar.
  */
-function useFloatingEmbedWidth(): number | null {
-	const [leftMargin, setLeftMargin] = useState(0);
+function useFloatingEmbedWidth() {
+	const [leftMargin, setLeftMargin] = createSignal(0);
 
-	useIsomorphicLayoutEffect(() => {
+	onSettled(() => {
 		const main = document.querySelector("main");
 		const container = main?.parentElement;
 		if (!main || !container) return;
@@ -256,26 +274,22 @@ function useFloatingEmbedWidth(): number | null {
 		observer.observe(container);
 
 		return () => observer.disconnect();
-	}, []);
+	});
 
-	return (
-		EMBED_FLOAT_WIDTHS.find((width) => leftMargin >= width + EMBED_RAIL_GAP) ??
-		null
-	);
+	return () =>
+		EMBED_FLOAT_WIDTHS.find(
+			(width) => leftMargin() >= width + EMBED_RAIL_GAP,
+		) ?? null;
 }
 
-type VodFormFieldComponent = FormRenderProps<
+/** The form's `FormField`, typed to the VoD schema (what the form's render function hands out). */
+const FormField = FormFieldComponent as TypedFormFieldComponent<
 	typeof vodFormBaseSchema.entries
->["FormField"];
+>;
 
-function VodFormFields({
-	player,
-	FormField,
-}: {
-	player: YT.Player | null;
-	FormField: VodFormFieldComponent;
-}) {
-	const videoType = useFormValue("type") as string;
+function VodFormFields(props: { player: YT.Player | null }) {
+	const videoType = useFormValue("type") as () => string;
+	const currentTime = usePlayerTime(() => props.player);
 
 	return (
 		<>
@@ -284,11 +298,7 @@ function VodFormFields({
 			<FormField name="date" />
 			<FormField name="type" />
 
-			{videoType === "CAST" ? (
-				<TeamSizeField FormField={FormField} />
-			) : (
-				<PovFormField FormField={FormField} />
-			)}
+			{videoType() === "CAST" ? <TeamSizeField /> : <PovFormField />}
 
 			<FormField name="matches">
 				{(ctx: ArrayItemRenderContext) => (
@@ -304,9 +314,8 @@ function VodFormFields({
 						}
 						canRemove={ctx.canRemove}
 						remove={ctx.remove}
-						player={player}
-						videoType={videoType}
-						FormField={FormField}
+						currentTime={currentTime()}
+						videoType={videoType()}
 					/>
 				)}
 			</FormField>
@@ -314,7 +323,7 @@ function VodFormFields({
 	);
 }
 
-function TeamSizeField({ FormField }: { FormField: VodFormFieldComponent }) {
+function TeamSizeField() {
 	const context = useOptionalFormFieldContext();
 
 	// the weapon count per match is tied to the team size
@@ -331,73 +340,78 @@ function TeamSizeField({ FormField }: { FormField: VodFormFieldComponent }) {
 	return <FormField name="teamSize" onValueChange={clearMatchWeapons} />;
 }
 
-function PovFormField({ FormField }: { FormField: VodFormFieldComponent }) {
-	const { t } = useTranslation(["vods", "calendar"]);
+type PovValue =
+	| { type: "USER"; userId?: number }
+	| { type: "NAME"; name?: string }
+	| undefined;
 
+function PovFormField() {
 	return (
 		<FormField name="pov">
-			{({ name, error, value, onChange }: CustomFieldRenderProps) => {
-				const povValue = value as
-					| { type: "USER"; userId?: number }
-					| { type: "NAME"; name?: string }
-					| undefined;
-
-				if (!povValue) return null;
-
-				const asPlainInput = povValue.type === "NAME";
-
-				const toggleInputType = () => {
-					if (asPlainInput) {
-						onChange({ type: "USER", userId: undefined });
-					} else {
-						onChange({ type: "NAME", name: "" });
-					}
-				};
-
-				return (
-					<div className={styles.povField}>
-						{asPlainInput ? (
-							<>
-								<Label required htmlFor={name}>
-									{t("vods:forms.title.pov")}
-								</Label>
-								<input
-									id={name}
-									value={povValue.name ?? ""}
-									onChange={(e) => {
-										onChange({ type: "NAME", name: e.target.value });
-									}}
-								/>
-							</>
-						) : (
-							<UserSearch
-								label={t("vods:forms.title.pov")}
-								isRequired
-								name="pov-user"
-								initialUserId={povValue.userId}
-								onChange={(newUser) =>
-									onChange({
-										type: "USER",
-										userId: newUser?.id,
-									})
-								}
-							/>
-						)}
-						<SendouButton
-							size="small"
-							variant="minimal"
-							onClick={toggleInputType}
-							className="mt-2"
-						>
-							{asPlainInput
-								? t("calendar:forms.team.player.addAsUser")
-								: t("calendar:forms.team.player.addAsText")}
-						</SendouButton>
-						<FormFieldMessages name={name} error={error} />
-					</div>
-				);
-			}}
+			{(fieldProps: CustomFieldRenderProps) => (
+				<PovFieldContent {...fieldProps} />
+			)}
 		</FormField>
+	);
+}
+
+function PovFieldContent(props: CustomFieldRenderProps) {
+	const { t } = useTranslation(["vods", "calendar"]);
+
+	const povValue = () => props.value as PovValue;
+	const asPlainInput = () => povValue()?.type === "NAME";
+
+	const toggleInputType = () => {
+		if (asPlainInput()) {
+			props.onChange({ type: "USER", userId: undefined });
+		} else {
+			props.onChange({ type: "NAME", name: "" });
+		}
+	};
+
+	return (
+		<Show when={povValue()}>
+			<div class={styles.povField}>
+				{asPlainInput() ? (
+					<>
+						<Label required for={props.name}>
+							{t("vods:forms.title.pov")}
+						</Label>
+						<input
+							id={props.name}
+							value={(povValue() as { name?: string }).name ?? ""}
+							onInput={(e) => {
+								props.onChange({ type: "NAME", name: e.currentTarget.value });
+							}}
+						/>
+					</>
+				) : (
+					<UserSearch
+						label={t("vods:forms.title.pov")}
+						isRequired
+						name="pov-user"
+						initialUserId={(povValue() as { userId?: number }).userId}
+						onChange={(newUser) =>
+							props.onChange({
+								type: "USER",
+								userId: newUser?.id,
+							})
+						}
+					/>
+				)}
+				<SendouButton
+					size="small"
+					variant="minimal"
+					onClick={toggleInputType}
+					class="mt-2"
+				>
+					{asPlainInput()
+						? t("calendar:forms.team.player.addAsUser")
+						: t("calendar:forms.team.player.addAsText")}
+				</SendouButton>
+				<FormFieldMessages name={props.name} error={props.error} />
+			</div>
+		</Show>
 	);
 }
 
@@ -411,101 +425,67 @@ interface MatchFieldValues {
 }
 
 type MatchFieldsetContentProps = ArrayItemRenderContext<MatchFieldValues> & {
-	player: YT.Player | null;
+	/** Where the embedded video is at, empty until known. */
+	currentTime: string;
 	videoType: string;
-	FormField: VodFormFieldComponent;
 };
 
-function MatchFieldsetContent({
-	index,
-	itemName,
-	values: matchValues,
-	setItemField,
-	canRemove,
-	remove,
-	player,
-	videoType,
-	FormField,
-}: MatchFieldsetContentProps) {
+function MatchFieldsetContent(props: MatchFieldsetContentProps) {
 	const { t } = useTranslation(["vods", "common"]);
-	const [currentTime, setCurrentTime] = useState<string>("");
-	const previousWeapons = (useFormValue(`matches[${index - 1}]`) ??
-		null) as MatchFieldValues | null;
-
-	useEffect(() => {
-		if (!player) return;
-
-		const interval = setInterval(() => {
-			try {
-				const time = player.getCurrentTime();
-				if (time) {
-					setCurrentTime(formatDuration(time));
-				}
-			} catch {
-				// Silently ignore errors when getting current time
-			}
-		}, 250);
-
-		return () => clearInterval(interval);
-	}, [player]);
+	const previousMatch = useFormValue(() => `matches[${props.index - 1}]`);
+	const previousWeapons = () =>
+		(previousMatch() ?? null) as MatchFieldValues | null;
 
 	return (
 		<>
-			<div className="stack horizontal sm items-center justify-between">
-				<div className="text-md font-semi-bold">
-					{t("vods:gameCount", { count: index + 1 })}
+			<div class="stack horizontal sm items-center justify-between">
+				<div class="text-md font-semi-bold">
+					{t("vods:gameCount", { count: props.index + 1 })}
 				</div>
-				{canRemove ? (
+				{props.canRemove ? (
 					<SendouButton
 						size="small"
 						variant="minimal-destructive"
-						onClick={remove}
+						onClick={() => props.remove()}
 					>
 						{t("common:actions.remove")}
 					</SendouButton>
 				) : null}
 			</div>
 
-			<div className="stack md mt-4">
+			<div class="stack md mt-4">
 				<div>
-					<FormField name={`${itemName}.startsAt`} />
-					{currentTime ? (
+					<FormField name={`${props.itemName}.startsAt`} />
+					{props.currentTime ? (
 						<SendouButton
 							variant="minimal"
 							size="miniscule"
-							onClick={() => setItemField("startsAt", currentTime)}
-							className="mt-2"
+							onClick={() => props.setItemField("startsAt", props.currentTime)}
+							class="mt-2"
 						>
-							{t("vods:forms.action.setAsCurrent", { time: currentTime })}
+							{t("vods:forms.action.setAsCurrent", { time: props.currentTime })}
 						</SendouButton>
 					) : null}
 				</div>
 
-				<FormField name={`${itemName}.mode`} />
+				<FormField name={`${props.itemName}.mode`} />
 
-				<FormField name={`${itemName}.stageId`} />
+				<FormField name={`${props.itemName}.stageId`} />
 
 				<WeaponsField
-					index={index}
-					itemName={itemName}
-					matchValues={matchValues}
-					setItemField={setItemField}
-					videoType={videoType}
-					previousWeapons={previousWeapons}
+					index={props.index}
+					itemName={props.itemName}
+					matchValues={props.values}
+					setItemField={props.setItemField}
+					videoType={props.videoType}
+					previousWeapons={previousWeapons()}
 				/>
 			</div>
 		</>
 	);
 }
 
-function WeaponsField({
-	index,
-	itemName,
-	matchValues,
-	setItemField,
-	videoType,
-	previousWeapons,
-}: {
+function WeaponsField(props: {
 	index: number;
 	itemName: string;
 	matchValues: MatchFieldValues;
@@ -517,16 +497,18 @@ function WeaponsField({
 	previousWeapons: MatchFieldValues | null;
 }) {
 	const { t } = useTranslation(["vods", "forms"]);
-	const teamSizeValue = useFormValue("teamSize") as string | undefined;
-	const teamSize = teamSizeValue ? Number(teamSizeValue) : 4;
+	const teamSizeValue = useFormValue("teamSize");
+	const teamSize = () =>
+		teamSizeValue() ? Number(teamSizeValue() as string) : 4;
 	const { recentlyReportedWeapons, addRecentlyReportedWeapon } =
 		useRecentlyReportedWeapons();
 	const context = useOptionalFormFieldContext();
-	const weaponFieldName = `${itemName}.weapon`;
+	const weaponFieldName = () => `${props.itemName}.weapon`;
+	const serverError = (name: string) => context?.serverErrors()[name];
 
 	const setWeapon = (value: MainWeaponId | null) => {
-		setItemField("weapon", value);
-		context?.clearServerError(weaponFieldName);
+		props.setItemField("weapon", value);
+		context?.clearServerError(weaponFieldName());
 		if (typeof value === "number") addRecentlyReportedWeapon(value);
 	};
 
@@ -535,65 +517,69 @@ function WeaponsField({
 		weaponIdx: number,
 		value: MainWeaponId | null,
 	) => {
-		const currentPool = [...(matchValues[team] || [])];
+		const currentPool = [...(props.matchValues[team] || [])];
 		if (typeof value === "number") {
 			currentPool[weaponIdx] = { id: value, isFavorite: false };
 		} else {
 			currentPool.splice(weaponIdx, 1);
 		}
-		setItemField(team, currentPool);
-		context?.clearServerError(`${itemName}.${team}`);
+		props.setItemField(team, currentPool);
+		context?.clearServerError(`${props.itemName}.${team}`);
 		if (typeof value === "number") addRecentlyReportedWeapon(value);
 	};
 
 	const copyFromPrevious = () => {
+		const previousWeapons = props.previousWeapons;
 		if (!previousWeapons) return;
 
-		if (videoType === "CAST") {
-			setItemField("weaponsTeamOne", [...previousWeapons.weaponsTeamOne]);
-			setItemField("weaponsTeamTwo", [...previousWeapons.weaponsTeamTwo]);
+		if (props.videoType === "CAST") {
+			props.setItemField("weaponsTeamOne", [...previousWeapons.weaponsTeamOne]);
+			props.setItemField("weaponsTeamTwo", [...previousWeapons.weaponsTeamTwo]);
 		} else {
-			setItemField("weapon", previousWeapons.weapon);
+			props.setItemField("weapon", previousWeapons.weapon);
 		}
 	};
 
-	const hasPreviousWeapons = previousWeapons
-		? videoType === "CAST"
+	const hasPreviousWeapons = () => {
+		const previousWeapons = props.previousWeapons;
+		if (!previousWeapons) return false;
+
+		return props.videoType === "CAST"
 			? previousWeapons.weaponsTeamOne.length > 0 ||
-				previousWeapons.weaponsTeamTwo.length > 0
-			: previousWeapons.weapon !== null
-		: false;
+					previousWeapons.weaponsTeamTwo.length > 0
+			: previousWeapons.weapon !== null;
+	};
 
 	return (
 		<div>
-			{videoType === "CAST" ? (
+			{props.videoType === "CAST" ? (
 				<div>
 					<TeamWeaponSelects
-						name={`${itemName}.weaponsTeamOne`}
-						error={context?.serverErrors[`${itemName}.weaponsTeamOne`]}
+						name={`${props.itemName}.weaponsTeamOne`}
+						error={serverError(`${props.itemName}.weaponsTeamOne`)}
 						label={t("forms:labels.vodWeaponsTeamOne")}
-						teamSize={teamSize}
-						matchIndex={index}
+						teamSize={teamSize()}
+						matchIndex={props.index}
 						teamNumber={1}
-						weapons={matchValues.weaponsTeamOne}
-						quickSelectWeaponsIds={recentlyReportedWeapons}
+						weapons={props.matchValues.weaponsTeamOne}
+						quickSelectWeaponsIds={recentlyReportedWeapons()}
 						onChange={(weaponIdx, weaponId) =>
 							setTeamWeapon("weaponsTeamOne", weaponIdx, weaponId)
 						}
 					/>
 					<TeamWeaponSelects
-						name={`${itemName}.weaponsTeamTwo`}
-						error={context?.serverErrors[`${itemName}.weaponsTeamTwo`]}
+						name={`${props.itemName}.weaponsTeamTwo`}
+						error={serverError(`${props.itemName}.weaponsTeamTwo`)}
 						label={t("forms:labels.vodWeaponsTeamTwo")}
-						teamSize={teamSize}
-						matchIndex={index}
+						teamSize={teamSize()}
+						matchIndex={props.index}
 						teamNumber={2}
-						weapons={matchValues.weaponsTeamTwo}
-						quickSelectWeaponsIds={recentlyReportedWeapons}
+						weapons={props.matchValues.weaponsTeamTwo}
+						quickSelectWeaponsIds={recentlyReportedWeapons()}
 						onChange={(weaponIdx, weaponId) =>
 							setTeamWeapon("weaponsTeamTwo", weaponIdx, weaponId)
 						}
-						className="mt-4"
+						class="mt-4"
 					/>
 				</div>
 			) : (
@@ -601,23 +587,23 @@ function WeaponsField({
 					<WeaponSelect
 						label={t("forms:labels.vodWeapon")}
 						isRequired
-						testId={`match-${index}-weapon`}
-						value={matchValues.weapon}
-						quickSelectWeaponsIds={recentlyReportedWeapons}
+						testId={`match-${props.index}-weapon`}
+						value={props.matchValues.weapon}
+						quickSelectWeaponsIds={recentlyReportedWeapons()}
 						onChange={setWeapon}
 					/>
 					<FormFieldMessages
-						name={weaponFieldName}
-						error={context?.serverErrors[weaponFieldName]}
+						name={weaponFieldName()}
+						error={serverError(weaponFieldName())}
 					/>
 				</div>
 			)}
-			{hasPreviousWeapons ? (
+			{hasPreviousWeapons() ? (
 				<SendouButton
 					variant="minimal"
 					size="miniscule"
 					onClick={copyFromPrevious}
-					className="mt-2"
+					class="mt-2"
 				>
 					{t("vods:forms.action.copyFromPrevious")}
 				</SendouButton>
@@ -626,18 +612,7 @@ function WeaponsField({
 	);
 }
 
-function TeamWeaponSelects({
-	name,
-	error,
-	label,
-	teamSize,
-	matchIndex,
-	teamNumber,
-	weapons,
-	quickSelectWeaponsIds,
-	onChange,
-	className,
-}: {
+function TeamWeaponSelects(props: {
 	name: string;
 	error: string | undefined;
 	label: string;
@@ -647,24 +622,49 @@ function TeamWeaponSelects({
 	weapons: WeaponPoolItem[];
 	quickSelectWeaponsIds: MainWeaponId[];
 	onChange: (weaponIdx: number, weaponId: MainWeaponId | null) => void;
-	className?: string;
+	class?: string;
 }) {
 	return (
-		<div className={className}>
-			<Label required>{label}</Label>
-			<div className="stack sm">
-				{new Array(teamSize).fill(null).map((_, i) => (
-					<WeaponSelect
-						key={i}
-						isRequired
-						testId={`match-${matchIndex}-team${teamNumber}-weapon-${i}`}
-						value={(weapons[i]?.id as MainWeaponId) ?? null}
-						quickSelectWeaponsIds={quickSelectWeaponsIds}
-						onChange={(weaponId) => onChange(i, weaponId)}
-					/>
-				))}
+		<div class={props.class}>
+			<Label required>{props.label}</Label>
+			<div class="stack sm">
+				<Repeat count={props.teamSize}>
+					{(i) => (
+						<WeaponSelect
+							isRequired
+							testId={`match-${props.matchIndex}-team${props.teamNumber}-weapon-${i}`}
+							value={(props.weapons[i]?.id as MainWeaponId) ?? null}
+							quickSelectWeaponsIds={props.quickSelectWeaponsIds}
+							onChange={(weaponId) => props.onChange(i, weaponId)}
+						/>
+					)}
+				</Repeat>
 			</div>
-			<FormFieldMessages name={name} error={error} />
+			<FormFieldMessages name={props.name} error={props.error} />
 		</div>
 	);
+}
+
+/** Where the player is at as `formatDuration` text, polled while there is a player. Empty until known. */
+function usePlayerTime(player: () => YT.Player | null) {
+	const [currentTime, setCurrentTime] = createSignal("");
+
+	createEffect(player, (current) => {
+		if (!current) return;
+
+		const interval = setInterval(() => {
+			try {
+				const time = current.getCurrentTime();
+				if (time) {
+					setCurrentTime(formatDuration(time));
+				}
+			} catch {
+				// Silently ignore errors when getting current time
+			}
+		}, 250);
+
+		return () => clearInterval(interval);
+	});
+
+	return currentTime;
 }

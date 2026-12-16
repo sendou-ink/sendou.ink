@@ -1,4 +1,4 @@
-import { type MiddlewareFunction, redirect } from "react-router";
+import { type MiddlewareFunction, redirect } from "~/utils/http";
 import * as Redirect from "./core/Redirect";
 
 /** Redirects moved pages for every kind of request (documents, data, resource routes), see {@link Redirect.resolve}. */

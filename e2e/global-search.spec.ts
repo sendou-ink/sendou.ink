@@ -160,10 +160,14 @@ async function holdPageData(page: Page) {
 	const released = new Promise<void>((resolve) => {
 		release = resolve;
 	});
-	await page.route(/\.data(\?|$)/, async (route) => {
-		await released;
-		await route.continue();
-	});
+	// the loaders' server function reads
+	await page.route(
+		(url) => url.pathname.startsWith("/_server/data/"),
+		async (route) => {
+			await released;
+			await route.continue();
+		},
+	);
 
 	return release;
 }

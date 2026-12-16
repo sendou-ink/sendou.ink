@@ -1,9 +1,9 @@
-import { redirect } from "react-router";
 import { createNewAssociationSchema } from "~/features/associations/associations-schemas";
 import { associationsPage } from "~/features/associations/associations-urls";
 import { requireUser } from "~/features/auth/core/user.server";
 import { defineAction } from "~/form/define-action.server";
 import { LimitReachedError } from "~/utils/errors";
+import { redirect } from "~/utils/http";
 import * as AssociationRepository from "../AssociationRepository.server";
 
 export const action = defineAction(

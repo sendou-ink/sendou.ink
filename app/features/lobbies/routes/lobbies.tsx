@@ -1,7 +1,5 @@
-import { CalendarClock, History, Play } from "lucide-react";
-import { useTranslation } from "react-i18next";
-import type { MetaFunction } from "react-router";
-import { useLoaderData } from "react-router";
+import type { JSX } from "@solidjs/web";
+import { For } from "solid-js";
 import { EmptyState } from "~/components/EmptyState";
 import {
 	SendouTab,
@@ -9,19 +7,31 @@ import {
 	SendouTabPanel,
 	SendouTabs,
 } from "~/components/elements/Tabs";
+import { CalendarClock, History, Play } from "~/components/icons/lucide";
 import { Main } from "~/components/Main";
 import { useTopicRevalidation } from "~/features/chat/chat-hooks";
+import { useLoaderData } from "~/glue/matches";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParam } from "~/modules/search-params/hooks";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags, ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { lobbiesPage, navIconUrl } from "~/utils/urls";
 import { LobbyCard } from "../components/LobbyCard";
-import { loader } from "../loaders/lobbies.server";
-import { LOBBIES_CHANNEL, type LobbyIndexTab } from "../lobbies-constants";
+import type { loader } from "../loaders/lobbies.server";
+import {
+	LOBBIES_CHANNEL,
+	LOBBY_INDEX_TABS,
+	type LobbyIndexTab,
+} from "../lobbies-constants";
 import { lobbiesSearchParams } from "../lobbies-search-params";
 import styles from "./lobbies.module.css";
 
-export { loader };
+const TAB_ICONS: Record<LobbyIndexTab, () => JSX.Element> = {
+	running: () => <Play />,
+	upcoming: () => <CalendarClock />,
+	ended: () => <History />,
+};
 
 export const meta: MetaFunction = (args) => {
 	return metaTags({
@@ -46,69 +56,58 @@ export default function LobbiesPage() {
 	const { t } = useTranslation(["lobbies"]);
 	const data = useLoaderData<typeof loader>();
 	const [tabFromUrl, setTab] = useSearchParam(lobbiesSearchParams, "tab");
-	useTopicRevalidation(LOBBIES_CHANNEL);
+	useTopicRevalidation(() => LOBBIES_CHANNEL);
 
-	const tabs = [
-		{
-			id: "running",
-			icon: <Play />,
-			lobbies: data.running,
-			empty: t("lobbies:index.empty.running"),
-		},
-		{
-			id: "upcoming",
-			icon: <CalendarClock />,
-			lobbies: data.upcoming,
-			empty: t("lobbies:index.empty.upcoming"),
-		},
-		{
-			id: "ended",
-			icon: <History />,
-			lobbies: data.ended,
-			empty: t("lobbies:index.empty.ended"),
-		},
-	] as const;
+	const lobbiesOf = (tab: LobbyIndexTab) => data[tab];
+	const emptyText = (tab: LobbyIndexTab) => {
+		switch (tab) {
+			case "running":
+				return t("lobbies:index.empty.running");
+			case "upcoming":
+				return t("lobbies:index.empty.upcoming");
+			case "ended":
+				return t("lobbies:index.empty.ended");
+		}
+	};
 
-	const selectedTab =
-		tabFromUrl ??
-		(
-			tabs.find(
-				(candidate) =>
-					candidate.id !== "ended" &&
-					candidate.lobbies.some((lobby) => lobby.viewerStatus),
-			) ?? tabs.find((candidate) => candidate.lobbies.length > 0)
-		)?.id ??
+	const selectedTab = () =>
+		tabFromUrl() ??
+		LOBBY_INDEX_TABS.find(
+			(candidate) =>
+				candidate !== "ended" &&
+				lobbiesOf(candidate).some((lobby) => lobby.viewerStatus),
+		) ??
+		LOBBY_INDEX_TABS.find((candidate) => lobbiesOf(candidate).length > 0) ??
 		"running";
 
 	return (
 		<Main>
 			<SendouTabs
-				selectedKey={selectedTab}
+				selectedKey={selectedTab()}
 				onSelectionChange={(key) => setTab(key as LobbyIndexTab)}
 			>
 				<SendouTabList sticky>
-					{tabs.map((tab) => (
+					{LOBBY_INDEX_TABS.map((tab) => (
 						<SendouTab
-							key={tab.id}
-							id={tab.id}
-							icon={tab.icon}
-							number={tab.lobbies.length}
-							data-testid={`lobbies-${tab.id}-tab`}
+							id={tab}
+							icon={TAB_ICONS[tab]()}
+							number={lobbiesOf(tab).length}
+							data-testid={`lobbies-${tab}-tab`}
 						>
-							{t(`lobbies:index.${tab.id}`)}
+							{t(`lobbies:index.${tab}`)}
 						</SendouTab>
 					))}
 				</SendouTabList>
-				{tabs.map((tab) => (
-					<SendouTabPanel key={tab.id} id={tab.id}>
-						{tab.lobbies.length > 0 ? (
-							<div className={styles.cards}>
-								{tab.lobbies.map((lobby) => (
-									<LobbyCard key={lobby.id} lobby={lobby} />
-								))}
+				{LOBBY_INDEX_TABS.map((tab) => (
+					<SendouTabPanel id={tab}>
+						{lobbiesOf(tab).length > 0 ? (
+							<div class={styles.cards}>
+								<For each={lobbiesOf(tab)} keyed={(lobby) => lobby.id}>
+									{(lobby) => <LobbyCard lobby={lobby()} />}
+								</For>
 							</div>
 						) : (
-							<EmptyState navItem="lobbies">{tab.empty}</EmptyState>
+							<EmptyState navItem="lobbies">{emptyText(tab)}</EmptyState>
 						)}
 					</SendouTabPanel>
 				))}

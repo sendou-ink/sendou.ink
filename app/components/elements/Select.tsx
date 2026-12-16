@@ -1,11 +1,24 @@
+import { isServer, type JSX } from "@solidjs/web";
 import clsx from "clsx";
-import { ChevronsUpDown, Search, X } from "lucide-react";
-import * as React from "react";
-import { flushSync } from "react-dom";
-import { useTranslation } from "react-i18next";
+import {
+	type Accessor,
+	children,
+	createContext,
+	createEffect,
+	createMemo,
+	createSignal,
+	createUniqueId,
+	For,
+	flush,
+	onCleanup,
+	Show,
+	untrack,
+	useContext,
+} from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
-import { useIsomorphicLayoutEffect } from "~/hooks/useIsomorphicLayoutEffect";
-import { useLatestRef } from "~/hooks/useLatestRef";
+import { ChevronsUpDown, Search, X } from "~/components/icons/lucide";
+import { createSeededSignal } from "~/hooks/seeded-signal";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { type FocusMove, rovingFocusIndex } from "~/utils/roving-focus";
 import {
 	focusLeftTo,
@@ -24,65 +37,49 @@ const TYPEAHEAD_RESET_MS = 1000;
 
 const normalizedTextCache = new Map<string, string>();
 
-interface RegisteredItem {
-	element: HTMLElement;
-	textValue: string;
-	disabled: boolean;
-	getContent: () => React.ReactNode;
+/** An item, registered with its select (and section) while rendering, also while it is filtered out. */
+interface ItemEntry {
+	id: () => SelectKey;
+	textValue: () => string;
+	disabled: () => boolean;
+	visible: () => boolean;
+	/** Creates the item's content anew, for the trigger to show the selection. */
+	content: () => JSX.Element;
 }
 
-/**
- * Focused option kept outside React state so hovering across options
- * re-renders only the two options whose focus changed, not the whole list.
- */
-interface FocusStore {
-	get: () => SelectKey | null;
-	set: (key: SelectKey | null) => void;
-	subscribe: (listener: () => void) => () => void;
-}
-
-interface RegisteredContent {
-	textValue: string;
-	getContent: () => React.ReactNode;
-}
-
-/** Content of every option ever registered, kept past unregistration so the trigger can render a filtered-out selection. */
-interface RegisteredContentStore {
-	get: (key: SelectKey) => RegisteredContent | undefined;
-	set: (key: SelectKey, content: RegisteredContent) => void;
-	subscribe: (listener: () => void) => () => void;
-}
-
-/** Stable-identity callbacks items use to wire themselves to the select. */
-interface SelectRegistry {
-	registerItem: (key: SelectKey, item: RegisteredItem) => () => void;
+interface SelectContextValue {
+	registerItem: (entry: ItemEntry) => () => void;
 	select: (key: SelectKey) => void;
-	focus: FocusStore;
-	registeredContent: RegisteredContentStore;
+	focusedKey: Accessor<SelectKey | null>;
+	setFocusedKey: (key: SelectKey | null) => void;
 	optionIdFor: (key: SelectKey) => string;
-}
-
-interface SelectState {
-	open: boolean;
-	selectedKey: SelectKey | null;
-	disabledKeys?: Set<SelectKey>;
+	elementEntries: WeakMap<Element, ItemEntry>;
+	open: Accessor<boolean>;
+	selectedKey: Accessor<SelectKey | null>;
+	disabledKeys: Accessor<Set<SelectKey> | undefined>;
 	matches: (textValue: string) => boolean;
+	/** Changes whenever an item registers or unregisters. */
+	itemsVersion: Accessor<number>;
 }
 
-const SelectRegistryContext = React.createContext<SelectRegistry | null>(null);
-const SelectStateContext = React.createContext<SelectState | null>(null);
-/** Inside the trigger an item renders only its content, standing in for the selection. */
-const SelectTriggerContext = React.createContext(false);
+const SelectContext = createContext<SelectContextValue>();
+const SelectSectionContext = createContext<{
+	add: (entry: ItemEntry) => () => void;
+} | null>(null);
+
+type AriaInvalid = boolean | "true" | "false" | "grammar" | "spelling";
 
 /** Ties the trigger to an outside label and to the error and help texts of the field it belongs to. */
-export type SelectFieldAriaProps = Pick<
-	React.AriaAttributes,
-	"aria-labelledby" | "aria-describedby" | "aria-invalid" | "aria-errormessage"
->;
+export interface SelectFieldAriaProps {
+	"aria-labelledby"?: string;
+	"aria-describedby"?: string;
+	"aria-invalid"?: AriaInvalid;
+	"aria-errormessage"?: string;
+}
 
 export interface SendouSelectProps<T extends object>
 	extends SelectFieldAriaProps {
-	/** Id of the trigger button, for an outside `<label htmlFor>`. */
+	/** Id of the trigger button, for an outside `<label for>`. */
 	id?: string;
 	label?: string;
 	/** Renders a required marker next to the label. */
@@ -100,7 +97,7 @@ export interface SendouSelectProps<T extends object>
 	name?: string;
 	"data-testid"?: string;
 	"aria-label"?: string;
-	className?: string;
+	class?: string;
 	popoverClassName?: string;
 	search?: { placeholder?: string; testId?: string; inputClassName?: string };
 	/** controlled search input value */
@@ -110,173 +107,228 @@ export interface SendouSelectProps<T extends object>
 	/** Custom search matcher, replacing the default textValue "contains" filter. */
 	filter?: (textValue: string, searchValue: string) => boolean;
 	onBlur?: () => void;
-	triggerRef?: React.Ref<HTMLButtonElement>;
+	triggerRef?: (element: HTMLButtonElement) => void;
 	items?: Iterable<T>;
-	children: React.ReactNode | ((item: T) => React.ReactNode);
+	children: JSX.Element | ((item: T) => JSX.Element);
 }
 
 /**
  * A customizable select component with optional search functionality,
  * rendered through the native popover API and placed by `useFloatingLayer`.
  *
- * Options mount only while the popover is open (plus the selected one, so the
- * trigger can show it); the trigger's content is read straight from the
- * `SendouSelectItem` element matching the selection, or from the element
- * keyed by the selection when a wrapper component renders the item, so it is
- * server rendered.
+ * Every `SendouSelectItem` is created (and registers itself) while the select renders, but options
+ * show only while the popover is open (plus the selected one, so the trigger can show it); the
+ * trigger renders the content of the item matching the selection anew, so it is server rendered.
  *
  * @example
  * ```tsx
  * <SendouSelect items={items} search={{ placeholder: "Search for items..." }}>
- *   {({ key, ...item }) => (
- *     <SendouSelectItem key={key} {...item}>
+ *   {(item) => (
+ *     <SendouSelectItem id={item.key} textValue={item.name}>
  *       {item.name}
  *     </SendouSelectItem>
  *   )}
  * </SendouSelect>
  * ```
  */
-export function SendouSelect<T extends object>({
-	label,
-	labelRequired,
-	placeholder,
-	selectedKey,
-	defaultSelectedKey,
-	onSelectionChange,
-	onOpenChange,
-	clearable = false,
-	disabledKeys,
-	isDisabled,
-	isRequired,
-	name,
-	"data-testid": testId,
-	"aria-label": ariaLabel,
-	"aria-labelledby": ariaLabelledBy,
-	"aria-describedby": ariaDescribedBy,
-	"aria-invalid": ariaInvalid,
-	"aria-errormessage": ariaErrorMessage,
-	id,
-	className,
-	popoverClassName,
-	search,
-	searchInputValue,
-	onSearchInputChange,
-	filter,
-	onBlur,
-	triggerRef,
-	items,
-	children,
-}: SendouSelectProps<T>) {
+export function SendouSelect<T extends object>(props: SendouSelectProps<T>) {
 	const { t } = useTranslation(["common"]);
-	const uid = React.useId();
+	const uid = createUniqueId();
 	const popoverId = `${uid}-select-popover`;
-	const popoverTriggerProps = usePopoverTriggerPropsOnceHydrated(popoverId);
+	const hydratedTriggerAttributes =
+		usePopoverTriggerPropsOnceHydrated(popoverId);
 	const listboxId = `${uid}-select-listbox`;
-	const labelId = label ? `${uid}-select-label` : undefined;
+	const labelId = () => (props.label ? `${uid}-select-label` : undefined);
 	const valueId = `${uid}-select-value`;
-	const triggerId = id ?? `${uid}-select-trigger`;
-	const hiddenAriaLabelId = ariaLabel ? `${uid}-select-aria-label` : undefined;
+	const triggerId = () => props.id ?? `${uid}-select-trigger`;
+	const hiddenAriaLabelId = () =>
+		props["aria-label"] ? `${uid}-select-aria-label` : undefined;
 
-	const [isControlled] = React.useState(selectedKey !== undefined);
+	const isControlled = () => props.selectedKey !== undefined;
 	const [uncontrolledKey, setUncontrolledKey] =
-		React.useState<SelectKey | null>(defaultSelectedKey ?? null);
-	const currentKey = isControlled ? (selectedKey ?? null) : uncontrolledKey;
+		createSeededSignal<SelectKey | null>(
+			() => props.defaultSelectedKey ?? null,
+		);
+	// a memo: every option reads it, and a caller's prop getter can be costly
+	const currentKey = createMemo(() =>
+		isControlled() ? (props.selectedKey ?? null) : uncontrolledKey(),
+	);
 
-	const isSearchControlled = !!onSearchInputChange;
-	const [uncontrolledSearch, setUncontrolledSearch] = React.useState("");
-	const searchValue = isSearchControlled
-		? (searchInputValue ?? "")
-		: uncontrolledSearch;
+	const isSearchControlled = () => !!props.onSearchInputChange;
+	const [uncontrolledSearch, setUncontrolledSearch] = createSignal("");
+	const searchValue = () =>
+		isSearchControlled()
+			? (props.searchInputValue ?? "")
+			: uncontrolledSearch();
 	const setSearchValue = (value: string) => {
-		if (isSearchControlled) {
-			onSearchInputChange(value);
+		if (props.onSearchInputChange) {
+			props.onSearchInputChange(value);
 		} else {
 			setUncontrolledSearch(value);
 		}
 	};
 
-	const [open, setOpenState] = React.useState(false);
+	const [open, setOpenState] = createSignal(false);
+	const [chosenFocusedKey, setFocusedKey] = createSignal<SelectKey | null>(
+		null,
+	);
 
-	const itemsMapRef = React.useRef(new Map<SelectKey, RegisteredItem>());
-	const keyByElementRef = React.useRef(new WeakMap<HTMLElement, SelectKey>());
-	const typeaheadRef = React.useRef({ query: "", at: 0 });
+	const items = new Set<ItemEntry>();
+	/** Content of every item ever registered, kept past unregistration so the trigger can render a filtered-out selection. */
+	const unregisteredContent = new Map<SelectKey, () => JSX.Element>();
+	const [itemsVersion, setItemsVersion] = createSignal(0, {
+		ownedWrite: true,
+	});
+	const elementEntries = new WeakMap<Element, ItemEntry>();
+	let typeahead = { query: "", at: 0 };
 
-	const triggerElementRef = React.useRef<HTMLButtonElement | null>(null);
-	const popoverRef = React.useRef<HTMLDivElement | null>(null);
-	const listboxRef = React.useRef<HTMLDivElement | null>(null);
-	const searchInputRef = React.useRef<HTMLInputElement | null>(null);
+	let triggerElement: HTMLButtonElement | undefined;
+	let popover: HTMLDivElement | undefined;
+	let listbox: HTMLDivElement | undefined;
+	let searchInput: HTMLInputElement | undefined;
 
 	const onPopoverBeforeToggle = useShowPopoverOnOpen({
-		popoverRef,
+		popover: () => popover,
 		open,
 		onOpen: () => setOpen(true),
 	});
-	useScrollIntoView(open, () => triggerElementRef.current);
+	useScrollIntoView(open, () => triggerElement ?? null);
 	useFloatingLayer({
 		isOpen: open,
-		floatingRef: popoverRef,
-		getAnchor: () => triggerElementRef.current,
+		floating: () => popover,
+		getAnchor: () => triggerElement ?? null,
 	});
 
 	const commitSelection = (key: SelectKey | null) => {
-		if (!isControlled) {
+		if (!isControlled()) {
 			setUncontrolledKey(key);
 		}
-		onSelectionChange?.(key);
+		props.onSelectionChange?.(key);
 		setOpen(false);
-		triggerElementRef.current?.focus();
+		triggerElement?.focus();
 	};
 
 	function setOpen(next: boolean) {
 		if (!next) {
-			popoverRef.current?.hidePopover();
+			popover?.hidePopover();
 			return;
 		}
-		if (open) return;
+		if (open()) return;
 		setOpenState(true);
-		onOpenChange?.(true);
-		focusStore.set(currentKey);
+		props.onOpenChange?.(true);
+		setFocusedKey(currentKey());
 	}
 
-	const commitSelectionRef = useLatestRef(commitSelection);
+	const disabledKeys = createMemo(() =>
+		props.disabledKeys ? new Set(props.disabledKeys) : undefined,
+	);
+	const normalizedSearchValue = createMemo(() =>
+		normalizeForSearch(searchValue()),
+	);
+	const matches = (textValue: string) => {
+		const value = searchValue();
+		if (value === "") return true;
+		if (props.filter) return props.filter(textValue, value);
+		if (isSearchControlled() || !props.search) return true;
+		return normalizeForSearchCached(textValue).includes(
+			normalizedSearchValue(),
+		);
+	};
 
-	const [registry] = React.useState<SelectRegistry>(() => {
-		const registeredContent = createRegisteredContentStore();
+	/** Keys of the shown, enabled options in list order: the order of `items` when given, else the one they rendered in. */
+	// lazy: only a search reads it, not every option registering as the list opens
+	const actionableKeys = createMemo(
+		() => {
+			itemsVersion();
+			const keys: SelectKey[] = [];
+			for (const entry of items) {
+				if (entry.visible() && !entry.disabled()) keys.push(entry.id());
+			}
+			if (!props.items) return keys;
 
-		return {
-			registerItem: (key, item) => {
-				itemsMapRef.current.set(key, item);
-				keyByElementRef.current.set(item.element, key);
-				registeredContent.set(key, {
-					textValue: item.textValue,
-					getContent: item.getContent,
-				});
-				return () => {
-					itemsMapRef.current.delete(key);
-				};
-			},
-			select: (key) => commitSelectionRef.current(key),
-			focus: createFocusStore(),
-			registeredContent,
-			optionIdFor: (key) => `${popoverId}-option-${key}`,
-		};
+			const order = new Map(
+				[...props.items].map((item, index) => [itemKey(item), index]),
+			);
+			return keys.sort(
+				(a, b) =>
+					(order.get(a) ?? Number.POSITIVE_INFINITY) -
+					(order.get(b) ?? Number.POSITIVE_INFINITY),
+			);
+		},
+		{ lazy: true },
+	);
+
+	// while searching, an actionable item stays focused so Enter commits the top
+	// result the moment it appears, also when controlled results arrive without
+	// the search value changing
+	const focusedKey = createMemo(() => {
+		const chosen = chosenFocusedKey();
+		const isSearching = open() && !!props.search && searchValue() !== "";
+		if (!isSearching) return chosen;
+
+		const keys = actionableKeys();
+		return chosen !== null && keys.includes(chosen)
+			? chosen
+			: (keys[0] ?? null);
 	});
-	const focusStore = registry.focus;
+
+	const context: SelectContextValue = {
+		registerItem: (entry) => {
+			items.add(entry);
+			// the server renders once, after the items have registered
+			if (!isServer) setItemsVersion((version) => version + 1);
+			return () => {
+				items.delete(entry);
+				unregisteredContent.set(entry.id(), entry.content);
+				if (!isServer) setItemsVersion((version) => version + 1);
+			};
+		},
+		select: (key) => commitSelection(key),
+		focusedKey,
+		setFocusedKey,
+		optionIdFor: (key) => `${popoverId}-option-${key}`,
+		elementEntries,
+		open,
+		selectedKey: currentKey,
+		disabledKeys,
+		matches,
+		itemsVersion,
+	};
+
+	// created right away (not when first inserted) so the items have registered before the trigger renders the selection
+	const options = children(() => (
+		<SelectContext value={context}>
+			<SelectChildren items={props.items}>{props.children}</SelectChildren>
+		</SelectContext>
+	));
+	const renderedOptions = createMemo(() => options());
+
+	const entryFor = (key: SelectKey) => {
+		for (const entry of items) {
+			if (entry.id() === key) return entry;
+		}
+		return undefined;
+	};
+
+	/** Creates the content of the selected item; `undefined` when nothing is selected. */
+	const selectedContent = createMemo(() => {
+		itemsVersion();
+		const key = currentKey();
+		if (key === null) return undefined;
+
+		const render = entryFor(key)?.content ?? unregisteredContent.get(key);
+		return render ? { render } : undefined;
+	});
 
 	/** Keys of the enabled options in DOM order. */
 	const orderedKeys = () => {
-		const listbox = listboxRef.current;
 		if (!listbox) return [];
 
 		const keys: SelectKey[] = [];
-		for (const element of listbox.querySelectorAll<HTMLElement>(
-			'[role="option"]',
-		)) {
-			const key = keyByElementRef.current.get(element);
-			if (key === undefined || itemsMapRef.current.get(key)?.disabled) {
-				continue;
-			}
-			keys.push(key);
+		for (const element of listbox.querySelectorAll('[role="option"]')) {
+			const entry = elementEntries.get(element);
+			if (!entry || entry.disabled()) continue;
+			keys.push(entry.id());
 		}
 		return keys;
 	};
@@ -284,58 +336,65 @@ export function SendouSelect<T extends object>({
 	const scrollIntoView = (key: SelectKey | null) => {
 		if (key === null) return;
 		document
-			.getElementById(registry.optionIdFor(key))
+			.getElementById(context.optionIdFor(key))
 			?.scrollIntoView({ block: "nearest" });
 	};
 
+	/** The selection as the select opened, `null` while closed; a selection made while open keeps the old value. */
+	const openedWith = createMemo(
+		() => (open() ? { key: currentKey(), search: !!props.search } : null),
+		{ equals: (previous, next) => (previous === null) === (next === null) },
+	);
+
 	// after positioning, so the selection scrolls into the space the list ends up with
-	useIsomorphicLayoutEffect(() => {
-		if (!open) return;
-		if (search) {
-			searchInputRef.current?.focus();
+	createEffect(openedWith, (opened) => {
+		if (!opened) return;
+		if (opened.search) {
+			searchInput?.focus();
 		} else {
-			listboxRef.current?.focus();
+			listbox?.focus();
 		}
-		scrollIntoView(currentKey);
-	}, [open]);
+		scrollIntoView(opened.key);
+	});
 
 	const moveFocus = (move: FocusMove) => {
 		const keys = orderedKeys();
 		if (keys.length === 0) return;
 
-		const focusedKey = focusStore.get();
-		const currentIndex = focusedKey === null ? -1 : keys.indexOf(focusedKey);
+		const current = focusedKey();
+		const currentIndex = current === null ? -1 : keys.indexOf(current);
 		const targetKey =
 			keys[rovingFocusIndex(move, currentIndex, keys.length, { wrap: false })];
 
-		focusStore.set(targetKey);
+		setFocusedKey(targetKey);
 		scrollIntoView(targetKey);
 	};
 
 	// iOS only brings up the keyboard for a focus inside the tap itself, but the native
 	// open is redone a frame later (useShowPopoverOnOpen), so a searchable select opens here
-	const onTriggerClick = (event: React.MouseEvent) => {
-		if (!search || open) return;
+	const onTriggerClick = (event: MouseEvent) => {
+		if (!props.search || open()) return;
 		event.preventDefault();
-		flushSync(() => setOpen(true));
+		setOpen(true);
+		flush();
 	};
 
-	const onTriggerKeyDown = (event: React.KeyboardEvent) => {
+	const onTriggerKeyDown = (event: KeyboardEvent) => {
 		if (event.key === "ArrowDown" || event.key === "ArrowUp") {
 			event.preventDefault();
 			setOpen(true);
 		}
 	};
 
-	const onPopoverKeyDown = (event: React.KeyboardEvent) => {
+	const onPopoverKeyDown = (event: KeyboardEvent) => {
 		if (event.key === "Escape") {
 			event.preventDefault();
 			setOpen(false);
-			triggerElementRef.current?.focus();
+			triggerElement?.focus();
 			return;
 		}
 		if (event.key === "Tab") {
-			triggerElementRef.current?.focus();
+			triggerElement?.focus();
 			setOpen(false);
 			return;
 		}
@@ -349,61 +408,57 @@ export function SendouSelect<T extends object>({
 			moveFocus("previous");
 			return;
 		}
-		if (event.key === "Home" && !search) {
+		if (event.key === "Home" && !props.search) {
 			event.preventDefault();
 			moveFocus("first");
 			return;
 		}
-		if (event.key === "End" && !search) {
+		if (event.key === "End" && !props.search) {
 			event.preventDefault();
 			moveFocus("last");
 			return;
 		}
 		if (
-			!search &&
+			!props.search &&
 			event.key.length === 1 &&
 			!event.ctrlKey &&
 			!event.metaKey &&
 			!event.altKey
 		) {
 			event.preventDefault();
-			typeahead(event.key);
+			typeaheadTo(event.key);
 			return;
 		}
 		if (event.key === "Enter") {
 			event.preventDefault();
-			const focusedKey = focusStore.get();
-			// registration is what proves the option is still in the list, the
+			const key = focusedKey();
+			// visibility is what proves the option is still in the list, the
 			// search can have filtered the focused one out from under the user
-			const focusedItem =
-				focusedKey !== null ? itemsMapRef.current.get(focusedKey) : undefined;
-			if (focusedKey !== null && focusedItem && !focusedItem.disabled) {
-				commitSelection(focusedKey);
+			const entry = key !== null ? entryFor(key) : undefined;
+			if (key !== null && entry?.visible() && !entry.disabled()) {
+				commitSelection(key);
 			}
 		}
 	};
 
-	const onPopoverToggle = (event: React.ToggleEvent<HTMLDivElement>) => {
-		if (!isOwnToggle(event) || event.newState === "open" || !open) return;
+	const onPopoverToggle = (event: ToggleEvent) => {
+		if (!isOwnToggle(event) || event.newState === "open" || !open()) return;
 
 		setOpenState(false);
-		onOpenChange?.(false);
+		props.onOpenChange?.(false);
 		setSearchValue("");
-		focusStore.set(null);
-		typeaheadRef.current = { query: "", at: 0 };
+		setFocusedKey(null);
+		typeahead = { query: "", at: 0 };
 	};
 
-	const normalizedSearchValue = normalizeForSearch(searchValue);
-
 	/** Focuses the next option starting with what was typed, like the native select. */
-	const typeahead = (character: string) => {
+	const typeaheadTo = (character: string) => {
 		const now = Date.now();
-		const previous = typeaheadRef.current;
 		const query =
-			now - previous.at > TYPEAHEAD_RESET_MS
+			now - typeahead.at > TYPEAHEAD_RESET_MS
 				? character
-				: previous.query + character;
-		typeaheadRef.current = { query, at: now };
+				: typeahead.query + character;
+		typeahead = { query, at: now };
 
 		// repeating a single character cycles through the options starting with it
 		const repeatedCharacter = [...query].every(
@@ -412,354 +467,270 @@ export function SendouSelect<T extends object>({
 		const needle = normalizeForSearch(repeatedCharacter ? query[0] : query);
 
 		const keys = orderedKeys();
-		const focusedKey = focusStore.get();
-		const focusedIndex = focusedKey === null ? -1 : keys.indexOf(focusedKey);
+		const current = focusedKey();
+		const focusedIndex = current === null ? -1 : keys.indexOf(current);
 		const startIndex =
 			focusedIndex === -1 ? 0 : focusedIndex + (repeatedCharacter ? 1 : 0);
 
 		for (let offset = 0; offset < keys.length; offset++) {
 			const key = keys[(startIndex + offset) % keys.length];
-			const textValue = itemsMapRef.current.get(key)?.textValue;
+			const textValue = entryFor(key)?.textValue();
 			if (textValue && normalizeForSearchCached(textValue).startsWith(needle)) {
-				focusStore.set(key);
+				setFocusedKey(key);
 				scrollIntoView(key);
 				return;
 			}
 		}
 	};
 
-	const matches = (textValue: string) => {
-		if (searchValue === "") return true;
-		if (filter) return filter(textValue, searchValue);
-		if (isSearchControlled || !search) return true;
-		return normalizeForSearchCached(textValue).includes(normalizedSearchValue);
-	};
-
-	// while searching, keep an actionable item focused so Enter commits the top
-	// result the moment it appears; deliberately runs after every render since
-	// controlled results can arrive without the search value changing
-	React.useEffect(() => {
-		if (!open || !search || searchValue === "") return;
-
-		const focusedKey = focusStore.get();
-		if (
-			focusedKey !== null &&
-			itemsMapRef.current.get(focusedKey)?.disabled === false
-		) {
-			return;
+	const visibleItemCount = () => {
+		itemsVersion();
+		let count = 0;
+		for (const entry of items) {
+			if (entry.visible()) count++;
 		}
-		focusStore.set(orderedKeys()[0] ?? null);
-	});
-
-	const state: SelectState = {
-		open,
-		selectedKey: currentKey,
-		disabledKeys: disabledKeys ? new Set(disabledKeys) : undefined,
-		matches,
+		return count;
 	};
-
-	const renderedChildren =
-		typeof children === "function"
-			? Array.from(items ?? []).map(children)
-			: children;
-
-	const { selectedItemContent, visibleItemCount } = scanItems(
-		renderedChildren,
-		state,
-	);
-
-	const unresolvedSelectionContent = () =>
-		selectedItemContent === undefined && currentKey !== null
-			? registry.registeredContent.get(currentKey)
-			: undefined;
-	const registeredSelection = React.useSyncExternalStore(
-		registry.registeredContent.subscribe,
-		unresolvedSelectionContent,
-		unresolvedSelectionContent,
-	);
-	const selectedContent =
-		selectedItemContent !== undefined
-			? selectedItemContent
-			: registeredSelection
-				? (registeredSelection.getContent() ?? registeredSelection.textValue)
-				: undefined;
 
 	// the name says what the select is for and what is picked (or the placeholder
 	// unless it repeats the aria-label), so a row of selects can be told apart
-	const nameIds = [labelId, ariaLabelledBy, hiddenAriaLabelId].filter(
-		(nameId) => nameId !== undefined,
-	);
-	const valueAddsToName =
-		selectedContent !== undefined ||
-		(placeholder !== undefined && placeholder !== ariaLabel);
-	if (nameIds.length > 0 && valueAddsToName) {
-		nameIds.push(valueId);
-	}
+	const triggerLabelledBy = () => {
+		const nameIds = [
+			labelId(),
+			props["aria-labelledby"],
+			hiddenAriaLabelId(),
+		].filter((nameId) => nameId !== undefined);
+		const valueAddsToName =
+			selectedContent() !== undefined ||
+			(props.placeholder !== undefined &&
+				props.placeholder !== props["aria-label"]);
+		if (nameIds.length > 0 && valueAddsToName) {
+			nameIds.push(valueId);
+		}
+		return nameIds.length > 0 ? nameIds.join(" ") : undefined;
+	};
+
+	const activeDescendant = () => {
+		const key = focusedKey();
+		return open() && key !== null ? context.optionIdFor(key) : undefined;
+	};
 
 	return (
-		// biome-ignore lint/a11y/noStaticElementInteractions: only observes focus leaving the select
 		<div
-			className={clsx(className, styles.select)}
-			data-testid={testId}
-			onBlur={(event) => {
-				if (event.currentTarget.contains(event.relatedTarget)) return;
+			class={[props.class, styles.select]}
+			data-testid={props["data-testid"]}
+			onFocusOut={(event) => {
+				const next = event.relatedTarget;
+				if (next instanceof Node && event.currentTarget.contains(next)) return;
 				if (focusLeftTo(event, [event.currentTarget])) {
 					setOpen(false);
 				}
-				onBlur?.();
+				props.onBlur?.();
 			}}
 		>
-			{label ? (
-				<label className={styles.label} id={labelId} htmlFor={triggerId}>
-					{label}
-					{labelRequired ? <span className="text-error"> *</span> : null}
+			{props.label ? (
+				<label class={styles.label} id={labelId()} for={triggerId()}>
+					{props.label}
+					{props.labelRequired ? <span class="text-error"> *</span> : null}
 				</label>
 			) : null}
-			{hiddenAriaLabelId ? (
-				<span id={hiddenAriaLabelId} hidden>
-					{ariaLabel}
+			{hiddenAriaLabelId() ? (
+				<span id={hiddenAriaLabelId()} hidden>
+					{props["aria-label"]}
 				</span>
 			) : null}
 			<button
 				type="button"
-				id={triggerId}
-				className={styles.button}
+				id={triggerId()}
+				class={styles.button}
 				ref={(element) => {
-					triggerElementRef.current = element;
-					assignRef(triggerRef, element);
+					triggerElement = element;
+					props.triggerRef?.(element);
 				}}
-				disabled={isDisabled}
+				disabled={props.isDisabled}
 				aria-haspopup="listbox"
-				aria-expanded={open}
-				aria-labelledby={nameIds.length > 0 ? nameIds.join(" ") : undefined}
-				aria-describedby={ariaDescribedBy}
-				aria-invalid={ariaInvalid}
-				aria-errormessage={ariaErrorMessage}
-				data-required={isRequired || undefined}
-				{...popoverTriggerProps}
+				aria-expanded={open() ? "true" : "false"}
+				aria-labelledby={triggerLabelledBy()}
+				aria-describedby={props["aria-describedby"]}
+				aria-invalid={ariaInvalid(props["aria-invalid"])}
+				aria-errormessage={props["aria-errormessage"]}
+				data-required={props.isRequired ? "true" : undefined}
+				popovertarget={hydratedTriggerAttributes.popovertarget}
+				form={hydratedTriggerAttributes.form}
 				onClick={onTriggerClick}
 				onKeyDown={onTriggerKeyDown}
 			>
 				<span
 					id={valueId}
-					className={clsx(styles.selectValue, "truncate")}
-					data-placeholder={selectedContent === undefined ? "true" : undefined}
+					class={[styles.selectValue, "truncate"]}
+					data-placeholder={
+						selectedContent() === undefined ? "true" : undefined
+					}
 				>
-					{selectedContent !== undefined ? selectedContent : placeholder}
+					<Show when={selectedContent()} keyed fallback={props.placeholder}>
+						{(content) => <>{content.render()}</>}
+					</Show>
 				</span>
 				<span aria-hidden="true">
-					<ChevronsUpDown className={styles.icon} />
+					<ChevronsUpDown class={styles.icon} />
 				</span>
 			</button>
-			{clearable && currentKey !== null ? (
+			{props.clearable && currentKey() !== null ? (
 				<SendouButton
 					variant="minimal-destructive"
 					size="miniscule"
 					icon={<X />}
 					onClick={() => commitSelection(null)}
-					className={styles.clearButton}
+					class={styles.clearButton}
 				>
 					Clear
 				</SendouButton>
 			) : null}
-			{name ? (
-				<input type="hidden" name={name} value={currentKey ?? ""} />
+			{props.name ? (
+				<input
+					type="hidden"
+					name={props.name}
+					value={String(currentKey() ?? "")}
+				/>
 			) : null}
 			{/* biome-ignore lint/a11y/noStaticElementInteractions: keydown steers the listbox inside */}
 			<div
-				ref={popoverRef}
+				ref={popover}
 				id={popoverId}
 				popover="auto"
-				className={clsx(styles.popover, popoverClassName)}
+				class={[styles.popover, props.popoverClassName]}
 				onBeforeToggle={onPopoverBeforeToggle}
 				onToggle={onPopoverToggle}
 				onKeyDown={onPopoverKeyDown}
-				tabIndex={-1}
+				tabindex={-1}
 			>
-				{search && open ? (
+				{props.search && open() ? (
 					<SearchField
-						registry={registry}
-						inputRef={searchInputRef}
-						value={searchValue}
+						inputRef={(element) => {
+							searchInput = element;
+						}}
+						value={searchValue()}
 						onChange={setSearchValue}
-						placeholder={search.placeholder}
+						placeholder={props.search.placeholder}
 						listboxId={listboxId}
-						testId={search.testId}
-						className={clsx(
-							search.inputClassName ?? "in-container",
+						activeDescendant={activeDescendant()}
+						testId={props.search.testId}
+						class={clsx(
+							props.search.inputClassName ?? "in-container",
 							styles.searchInput,
 						)}
 					/>
 				) : null}
-				<Listbox
-					registry={registry}
-					open={open}
-					listboxRef={listboxRef}
+				{/* labelled only while open so a closed select exposes exactly one
+				element under its label (the trigger) to queries */}
+				{/* biome-ignore lint/a11y/useAriaActivedescendantWithTabindex: tabindex is set, the rule reads only React's tabIndex */}
+				<div
+					ref={listbox}
 					id={listboxId}
-					labelId={labelId ?? ariaLabelledBy ?? hiddenAriaLabelId}
+					class={styles.listBox}
+					role="listbox"
+					tabindex={-1}
+					aria-labelledby={
+						open()
+							? (labelId() ?? props["aria-labelledby"] ?? hiddenAriaLabelId())
+							: undefined
+					}
+					aria-activedescendant={activeDescendant()}
 				>
-					<SelectRegistryContext value={registry}>
-						<SelectStateContext value={state}>
-							{renderedChildren}
-						</SelectStateContext>
-					</SelectRegistryContext>
-					{open && visibleItemCount === 0 ? (
-						<div className={styles.noResults}>{t("common:noResults")}</div>
+					{renderedOptions()}
+					{open() && visibleItemCount() === 0 ? (
+						<div class={styles.noResults}>{t("common:noResults")}</div>
 					) : null}
-				</Listbox>
+				</div>
 			</div>
 		</div>
 	);
 }
 
-function assignRef<T>(ref: React.Ref<T> | undefined, value: T | null) {
-	if (typeof ref === "function") {
-		ref(value);
-	} else if (ref) {
-		ref.current = value;
-	}
-}
+/** Renders the select's children, mapping `items` through them when they are a render function. */
+function SelectChildren<T>(props: {
+	items?: Iterable<T>;
+	children: JSX.Element | ((item: T) => JSX.Element);
+}) {
+	const rendered = createMemo(() => props.children);
+	const itemList = createMemo(() => [...(props.items ?? [])]);
 
-function createFocusStore(): FocusStore {
-	let focusedKey: SelectKey | null = null;
-	const listeners = new Set<() => void>();
-
-	return {
-		get: () => focusedKey,
-		set: (key) => {
-			if (key === focusedKey) return;
-			focusedKey = key;
-			for (const listener of listeners) {
-				listener();
-			}
-		},
-		subscribe: (listener) => {
-			listeners.add(listener);
-			return () => listeners.delete(listener);
-		},
-	};
-}
-
-function createRegisteredContentStore(): RegisteredContentStore {
-	const contentByKey = new Map<SelectKey, RegisteredContent>();
-	const listeners = new Set<() => void>();
-
-	return {
-		get: (key) => contentByKey.get(key),
-		set: (key, content) => {
-			contentByKey.set(key, content);
-			for (const listener of listeners) {
-				listener();
-			}
-		},
-		subscribe: (listener) => {
-			listeners.add(listener);
-			return () => listeners.delete(listener);
-		},
-	};
-}
-
-/** Subscribes only this component to focus changes, keeping the select root out of hover re-renders. */
-function useActiveDescendant(registry: SelectRegistry, open: boolean) {
-	const focusedKey = React.useSyncExternalStore(
-		registry.focus.subscribe,
-		registry.focus.get,
-		() => null,
+	return (
+		<>
+			{(() => {
+				const content = rendered();
+				return typeof content === "function" ? (
+					<For each={itemList()} keyed={itemKey}>
+						{(item) => <>{(content as (item: T) => JSX.Element)(item())}</>}
+					</For>
+				) : (
+					content
+				);
+			})()}
+		</>
 	);
-	return open && focusedKey !== null
-		? registry.optionIdFor(focusedKey)
-		: undefined;
 }
 
-function SearchField({
-	registry,
-	inputRef,
-	value,
-	onChange,
-	placeholder,
-	listboxId,
-	testId,
-	className,
-}: {
-	registry: SelectRegistry;
-	inputRef: React.RefObject<HTMLInputElement | null>;
+/** Items are keyed by their `id` (or `key`) as callers map them to fresh objects on every render. */
+function itemKey(item: unknown) {
+	if (typeof item !== "object" || item === null) return item;
+	const { id, key } = item as { id?: unknown; key?: unknown };
+	return id ?? key ?? item;
+}
+
+function ariaInvalid(value: AriaInvalid | undefined) {
+	return typeof value === "boolean" ? (value ? "true" : "false") : value;
+}
+
+function SearchField(props: {
+	inputRef: (element: HTMLInputElement) => void;
 	value: string;
 	onChange: (value: string) => void;
 	placeholder?: string;
 	listboxId: string;
+	activeDescendant?: string;
 	testId?: string;
-	className: string;
+	class: string;
 }) {
-	const activeDescendant = useActiveDescendant(registry, true);
+	let input: HTMLInputElement | undefined;
 
 	return (
 		<div
-			className={styles.searchField}
-			data-empty={value === "" ? "true" : undefined}
+			class={styles.searchField}
+			data-empty={props.value === "" ? "true" : undefined}
 		>
-			<Search aria-hidden className={styles.icon} />
+			<Search aria-hidden="true" class={styles.icon} />
 			<input
 				type="search"
-				ref={inputRef}
-				value={value}
-				onChange={(event) => onChange(event.target.value)}
-				placeholder={placeholder}
-				autoComplete="off"
+				ref={(element) => {
+					input = element;
+					props.inputRef(element);
+				}}
+				value={props.value}
+				onInput={(event) => props.onChange(event.currentTarget.value)}
+				placeholder={props.placeholder}
+				autocomplete="off"
 				role="combobox"
 				aria-label="Search"
-				aria-controls={listboxId}
-				aria-expanded
+				aria-controls={props.listboxId}
+				aria-expanded="true"
 				aria-autocomplete="list"
-				aria-activedescendant={activeDescendant}
-				data-testid={testId}
-				className={className}
+				aria-activedescendant={props.activeDescendant}
+				data-testid={props.testId}
+				class={props.class}
 			/>
 			<button
 				type="button"
-				className={styles.searchClearButton}
-				tabIndex={-1}
+				class={styles.searchClearButton}
+				tabindex={-1}
 				aria-label="Clear"
 				onClick={() => {
-					onChange("");
-					inputRef.current?.focus();
+					props.onChange("");
+					input?.focus();
 				}}
 			>
-				<X className={styles.icon} />
+				<X class={styles.icon} />
 			</button>
-		</div>
-	);
-}
-
-function Listbox({
-	registry,
-	open,
-	listboxRef,
-	id,
-	labelId,
-	children,
-}: {
-	registry: SelectRegistry;
-	open: boolean;
-	listboxRef: React.RefObject<HTMLDivElement | null>;
-	id: string;
-	labelId?: string;
-	children: React.ReactNode;
-}) {
-	const activeDescendant = useActiveDescendant(registry, open);
-
-	return (
-		// labelled only while open so a closed select exposes exactly one
-		// element under its label (the trigger) to queries
-		<div
-			ref={listboxRef}
-			id={id}
-			className={styles.listBox}
-			role="listbox"
-			tabIndex={-1}
-			aria-labelledby={open ? labelId : undefined}
-			aria-activedescendant={activeDescendant}
-		>
-			{children}
 		</div>
 	);
 }
@@ -790,208 +761,131 @@ export interface SendouSelectItemProps {
 	id: SelectKey;
 	textValue?: string;
 	isDisabled?: boolean;
-	className?: string;
+	class?: string;
 	"data-testid"?: string;
 	"data-status"?: string;
-	children: React.ReactNode;
+	children: JSX.Element;
 }
 
-function resolveTextValue({ textValue, children }: SendouSelectItemProps) {
-	return textValue ?? (typeof children === "string" ? children : "");
-}
-
-/** Closed selects keep only the selected option mounted, open ones the search matches. */
-function isItemVisible(state: SelectState, id: SelectKey, textValue: string) {
-	if (!state.open) return state.selectedKey === id;
-	return state.matches(textValue);
-}
-
-/**
- * Visits the `SendouSelectItem` elements reachable through arrays, fragments
- * and sections. Items hidden behind other components are opaque: `onOpaque`
- * lets callers treat them as present.
- */
-function forEachItemElement(
-	node: React.ReactNode,
-	visit: (props: SendouSelectItemProps) => void,
-	onOpaque: (element: React.ReactElement) => void,
-) {
-	if (Array.isArray(node)) {
-		for (const child of node) {
-			forEachItemElement(child, visit, onOpaque);
-		}
-		return;
-	}
-	if (!React.isValidElement(node)) return;
-
-	if (node.type === SendouSelectItem) {
-		visit(node.props as SendouSelectItemProps);
-	} else if (
-		node.type === React.Fragment ||
-		node.type === SendouSelectItemSection
-	) {
-		forEachItemElement(
-			(node.props as { children?: React.ReactNode }).children,
-			visit,
-			onOpaque,
-		);
-	} else {
-		onOpaque(node);
-	}
-}
-
-function scanItems(node: React.ReactNode, state: SelectState) {
-	let selectedItemContent: React.ReactNode | undefined;
-	let visibleItemCount = 0;
-	forEachItemElement(
-		node,
-		(itemProps) => {
-			if (itemProps.id === state.selectedKey) {
-				selectedItemContent = itemProps.children;
-			}
-			if (isItemVisible(state, itemProps.id, resolveTextValue(itemProps))) {
-				visibleItemCount++;
-			}
-		},
-		(element) => {
-			if (
-				state.selectedKey !== null &&
-				element.key === String(state.selectedKey)
-			) {
-				selectedItemContent = (
-					<SelectTriggerContext value>{element}</SelectTriggerContext>
-				);
-			}
-			visibleItemCount++;
-		},
-	);
-	return { selectedItemContent, visibleItemCount };
-}
-
-function hasVisibleItems(state: SelectState, node: React.ReactNode) {
-	let found = false;
-	forEachItemElement(
-		node,
-		(itemProps) => {
-			if (isItemVisible(state, itemProps.id, resolveTextValue(itemProps))) {
-				found = true;
-			}
-		},
-		() => {
-			found = true;
-		},
-	);
-	return found;
-}
-
+/** An option of `SendouSelect`; closed selects show only the selected option, open ones the search matches. */
 export function SendouSelectItem(props: SendouSelectItemProps) {
-	const inTrigger = React.use(SelectTriggerContext);
-	if (inTrigger) return props.children;
+	const select = useContext(SelectContext);
+	const section = useContext(SelectSectionContext);
 
-	return <SelectOption {...props} />;
-}
-
-function SelectOption(props: SendouSelectItemProps) {
-	const {
-		id,
-		isDisabled: isDisabledProp = false,
-		className,
-		"data-testid": testId,
-		"data-status": dataStatus,
-		children,
-	} = props;
-	const registry = React.use(SelectRegistryContext);
-	const state = React.use(SelectStateContext);
-	if (!registry || !state) {
-		throw new Error("SendouSelectItem must be inside SendouSelect");
-	}
-
-	const isDisabled = isDisabledProp || !!state.disabledKeys?.has(id);
-	const resolvedText = resolveTextValue(props);
-	const visible = isItemVisible(state, id, resolvedText);
-	const isFocused = React.useSyncExternalStore(
-		registry.focus.subscribe,
-		() => registry.focus.get() === id,
-		() => false,
+	// read only while searching, so the children are not created for hidden options
+	let childrenText: string | undefined;
+	const textValue = () => {
+		if (props.textValue !== undefined) return props.textValue;
+		if (childrenText === undefined) {
+			const content = untrack(() => props.children);
+			childrenText = typeof content === "string" ? content : "";
+		}
+		return childrenText;
+	};
+	const isDisabled = () =>
+		!!props.isDisabled || !!select.disabledKeys()?.has(props.id);
+	const visible = createMemo(() =>
+		select.open()
+			? select.matches(textValue())
+			: select.selectedKey() === props.id,
 	);
 
-	const childrenRef = React.useRef(children);
-	useIsomorphicLayoutEffect(() => {
-		childrenRef.current = children;
-	});
-	const elementRef = React.useRef<HTMLDivElement | null>(null);
+	const entry: ItemEntry = {
+		id: () => props.id,
+		textValue,
+		disabled: isDisabled,
+		visible,
+		content: () => props.children,
+	};
+	onCleanup(select.registerItem(entry));
+	if (section) onCleanup(section.add(entry));
 
-	React.useEffect(() => {
-		if (!visible) return;
-		const element = elementRef.current;
-		if (!element) return;
-		return registry.registerItem(id, {
-			element,
-			textValue: resolvedText,
-			disabled: isDisabled,
-			getContent: () => childrenRef.current,
-		});
-	}, [visible, id, resolvedText, isDisabled, registry]);
-
-	if (!visible) return null;
-
-	const isSelected = state.selectedKey === id;
+	const isSelected = () => select.selectedKey() === props.id;
+	const isFocused = () => select.focusedKey() === props.id;
 
 	return (
-		<div
-			ref={elementRef}
-			id={registry.optionIdFor(id)}
-			role="option"
-			tabIndex={-1}
-			aria-selected={isSelected}
-			aria-disabled={isDisabled || undefined}
-			data-disabled={isDisabled ? "true" : undefined}
-			data-testid={testId}
-			data-status={dataStatus}
-			className={clsx(styles.item, "truncate", className, {
-				[styles.itemFocused]: isFocused,
-				[styles.itemSelected]: isSelected,
-			})}
-			onClick={() => {
-				if (!isDisabled) registry.select(id);
-			}}
-			onPointerMove={() => {
-				if (!isDisabled) registry.focus.set(id);
-			}}
-		>
-			{children}
-		</div>
+		<Show when={visible()}>
+			{/* biome-ignore lint/a11y/useFocusableInteractive: tabindex is set, the rule reads only React's tabIndex */}
+			<div
+				ref={(element) => select.elementEntries.set(element, entry)}
+				id={select.optionIdFor(props.id)}
+				role="option"
+				tabindex={-1}
+				aria-selected={isSelected() ? "true" : "false"}
+				aria-disabled={isDisabled() ? "true" : undefined}
+				data-disabled={isDisabled() ? "true" : undefined}
+				data-testid={props["data-testid"]}
+				data-status={props["data-status"]}
+				// a string rebuilt in order, as `clsx` does: toggled classes would append in the order they changed
+				class={[
+					styles.item,
+					"truncate",
+					props.class,
+					isFocused() ? styles.itemFocused : null,
+					isSelected() ? styles.itemSelected : null,
+				]
+					.filter(Boolean)
+					.join(" ")}
+				onClick={() => {
+					if (!isDisabled()) select.select(props.id);
+				}}
+				onPointerMove={() => {
+					if (!isDisabled()) select.setFocusedKey(props.id);
+				}}
+			>
+				{props.children}
+			</div>
+		</Show>
 	);
 }
 
 interface SendouSelectItemSectionProps {
 	heading: string;
-	headingImg?: React.ReactNode;
-	children: React.ReactNode;
-	className?: string;
+	headingImg?: JSX.Element;
+	children: JSX.Element;
+	class?: string;
 }
 
-export function SendouSelectItemSection({
-	heading,
-	headingImg,
-	children,
-	className,
-}: SendouSelectItemSectionProps) {
-	const state = React.use(SelectStateContext);
-	if (!state) {
-		throw new Error("SendouSelectItemSection must be inside SendouSelect");
-	}
-	if (!hasVisibleItems(state, children)) return null;
+/** A group of `SendouSelectItem`s under a heading, hidden when none of them shows. */
+export function SendouSelectItemSection(props: SendouSelectItemSectionProps) {
+	const select = useContext(SelectContext);
+
+	const members = new Set<ItemEntry>();
+	const section = {
+		add: (entry: ItemEntry) => {
+			members.add(entry);
+			return () => {
+				members.delete(entry);
+			};
+		},
+	};
+	// created right away so the items have registered before the section decides whether to show
+	const content = children(() => (
+		<SelectSectionContext value={section}>
+			{props.children}
+		</SelectSectionContext>
+	));
+	const renderedContent = createMemo(() => content());
+
+	const hasVisibleItems = () => {
+		select.itemsVersion();
+		for (const entry of members) {
+			if (entry.visible()) return true;
+		}
+		return false;
+	};
 
 	return (
-		// biome-ignore lint/a11y/useSemanticElements: a fieldset would carry form semantics this listbox section does not have
-		<div role="group" aria-label={heading}>
-			<div className={clsx(className, styles.categoryHeading)}>
-				{headingImg}
-				{heading}
-				<div className={styles.categoryDivider} />
+		<Show when={hasVisibleItems()}>
+			{/* biome-ignore lint/a11y/useSemanticElements: a fieldset would carry form semantics this listbox section does not have */}
+			<div role="group" aria-label={props.heading}>
+				<div class={[props.class, styles.categoryHeading]}>
+					{props.headingImg}
+					{props.heading}
+					<div class={styles.categoryDivider} />
+				</div>
+				{renderedContent()}
 			</div>
-			{children}
-		</div>
+		</Show>
 	);
 }

@@ -1,6 +1,10 @@
 const config = {
 	tags: ["-lintignore"],
-	ignoreBinaries: ["ffmpeg", "ffprobe", "yt-dlp"],
+	ignoreBinaries: ["ffmpeg", "ffprobe", "yt-dlp", "diff", "openssl"],
+	ignoreDependencies: [
+		// the dev server's diagnostics endpoint, picked up by the Solid Vite plugin
+		"@solidjs/diagnostics",
+	],
 	astro: {
 		config: ["docs/site/astro.config.ts"],
 		entry: [
@@ -16,6 +20,9 @@ const config = {
 	// a `!` suffix marks the pattern as production, see https://knip.dev/features/production-mode
 	entry: [
 		"app/features/*/routes/**/*.{ts,tsx}!",
+		// the app's entries, named in vite.config.ts
+		"app/{App,Document,client-setup,middleware.server,server-setup.server,server-render-setup.server}.{ts,tsx}!",
+		"app/glue/server-functions-setup.server.ts!",
 		"migrations/**/*.ts!",
 		"scripts/**/*.{js,cjs,mjs,jsx,ts,cts,mts,tsx}!",
 		// runs the e2e suite (also excluded from the production project below)
@@ -43,6 +50,8 @@ const config = {
 		"!scripts/benchmark-db.ts!",
 		"!scripts/benchmark-db/**!",
 		"!vite-css-plugins.ts!",
+		"!vite-i18n-plugin.ts!",
+		"!app/utils/test-render.tsx!",
 		"!docs/site/src/plugins/**!",
 		// linked from html fixtures, which knip doesn't read
 		"!.claude/skills/*/selftest/**",

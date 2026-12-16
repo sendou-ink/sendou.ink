@@ -1,6 +1,6 @@
-import type { ShouldRevalidateFunction } from "react-router";
 import * as v from "valibot";
 import { describe, expect, test, vi } from "vitest";
+import type { ShouldRevalidateFunction } from "~/utils/http";
 import * as SearchParams from "./search-params";
 import { SP } from "./search-params";
 import {
@@ -447,33 +447,6 @@ describe("SearchParams.shouldRevalidate", () => {
 		).toBe(true);
 		expect(run("", "", { formMethod: "POST" })).toBe(true);
 		expect(run("?limit=50", "?limit=50")).toBe(true);
-	});
-});
-
-describe("SearchParams.skipSearchOnlyRevalidation", () => {
-	function run(
-		currentUrl: string,
-		nextUrl: string,
-		overrides?: Partial<Parameters<ShouldRevalidateFunction>[0]>,
-	) {
-		return SearchParams.skipSearchOnlyRevalidation({
-			currentUrl: new URL(`http://localhost${currentUrl}`),
-			nextUrl: new URL(`http://localhost${nextUrl}`),
-			currentParams: {},
-			nextParams: {},
-			defaultShouldRevalidate: true,
-			...overrides,
-		} as Parameters<ShouldRevalidateFunction>[0]);
-	}
-
-	test("does not revalidate when only the search changes", () => {
-		expect(run("/x?page=1", "/x?page=2")).toBe(false);
-	});
-
-	test("defers to the default for other pathnames, submissions and revalidations", () => {
-		expect(run("/x", "/y")).toBe(true);
-		expect(run("/x", "/x?page=2", { formMethod: "POST" })).toBe(true);
-		expect(run("/x?page=2", "/x?page=2")).toBe(true);
 	});
 });
 

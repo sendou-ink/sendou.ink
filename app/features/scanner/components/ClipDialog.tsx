@@ -4,18 +4,26 @@
  * buttons stepping through the list it was opened from.
  */
 import {
-	ChevronLeft,
-	ChevronRight,
-	Download,
-	Scissors,
-	Trash2,
-} from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+	type Accessor,
+	createEffect,
+	createSignal,
+	Match,
+	Show,
+	Switch,
+} from "solid-js";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
 import { SendouDialog } from "~/components/elements/Dialog";
 import { Spinner } from "~/components/elements/Spinner";
 import { SendouSwitch } from "~/components/elements/Switch";
 import { FormWithConfirm } from "~/components/FormWithConfirm";
+import {
+	ChevronLeft,
+	ChevronRight,
+	Download,
+	Scissors,
+	Trash2,
+} from "~/components/icons/lucide";
+import { createSeededSignal } from "~/hooks/seeded-signal";
 import { downloadBlob } from "~/utils/download";
 import { formatDuration } from "~/utils/duration";
 import { muteClipMusic } from "../capture/clip-music";
@@ -27,13 +35,7 @@ import { ClipTrimBar } from "./ClipTrimBar";
 import { ClipVideo } from "./ClipVideo";
 import { clipFileName, refreshClips } from "./clips-feed";
 
-export function ClipDialog({
-	clip,
-	clips,
-	onPlay,
-	onClose,
-	startTrimming = false,
-}: {
+export function ClipDialog(props: {
 	clip: ScannerClip;
 	/** the list back/forward step through, in the order it is shown */
 	clips: readonly ScannerClip[];
@@ -42,53 +44,65 @@ export function ClipDialog({
 	/** opens with the trim bar shown */
 	startTrimming?: boolean;
 }) {
-	const loaded = useClipBlob(clip.id);
-	const videoRef = useRef<HTMLVideoElement>(null);
-	const [media, setMedia] = useState<{
+	const loaded = useClipBlob(() => props.clip.id);
+	let video: HTMLVideoElement | undefined;
+	const [media, setMedia] = createSignal<{
 		clipId: number;
 		duration: number;
 	} | null>(null);
-	const duration = media?.clipId === clip.id ? media.duration : null;
-	const [trimmingClipId, setTrimmingClipId] = useState<number | null>(
-		startTrimming ? clip.id : null,
+	const duration = () => {
+		const current = media();
+		return current?.clipId === props.clip.id ? current.duration : null;
+	};
+	const [trimmingClipId, setTrimmingClipId] = createSeededSignal<number | null>(
+		() => (props.startTrimming ? props.clip.id : null),
 	);
-	const trimming = trimmingClipId === clip.id;
-	const [musicState, setMusicState] = useState<MusicState | null>(null);
-	const music = musicState?.clipId === clip.id ? musicState : null;
-	const musicFreeUrl = useObjectUrl(
-		music?.status === "removed" ? music.blob : null,
+	const trimming = () => trimmingClipId() === props.clip.id;
+	const [musicState, setMusicState] = createSignal<MusicState | null>(null);
+	const music = () => {
+		const current = musicState();
+		return current?.clipId === props.clip.id ? current : null;
+	};
+	const musicFreeUrl = useObjectUrl(() => {
+		const current = music();
+		return current?.status === "removed" ? current.blob : null;
+	});
+	const playMusicFree = () => Boolean(music()?.isMuted && musicFreeUrl());
+	const url = () => (playMusicFree() ? musicFreeUrl() : loaded()?.url) ?? null;
+	const [resume, setResume] = createSignal<{
+		clipId: number;
+		at: number;
+	} | null>(null);
+	createEffect(
+		() => props.clip.id,
+		() => {
+			setResume(null);
+		},
+		{ defer: true },
 	);
-	const playMusicFree = Boolean(music?.isMuted && musicFreeUrl);
-	const url = (playMusicFree ? musicFreeUrl : loaded?.url) ?? null;
-	const [resume, setResume] = useState<{ clipId: number; at: number } | null>(
-		null,
-	);
-	const [shownClipId, setShownClipId] = useState(clip.id);
-	if (shownClipId !== clip.id) {
-		setShownClipId(clip.id);
-		setResume(null);
-	}
 	const rememberPosition = (clipId: number) =>
-		setResume({ clipId, at: videoRef.current?.currentTime ?? 0 });
+		setResume({ clipId, at: video?.currentTime ?? 0 });
 
 	const setMusicMuted = (isMuted: boolean) => {
-		rememberPosition(clip.id);
-		if (!isMuted || music?.status === "removed") {
-			setMusicState(music ? { ...music, isMuted } : null);
+		rememberPosition(props.clip.id);
+		const current = music();
+		if (!isMuted || current?.status === "removed") {
+			setMusicState(current ? { ...current, isMuted } : null);
 			return;
 		}
-		if (!loaded) return;
-		const clipId = clip.id;
+		const currentLoaded = loaded();
+		if (!currentLoaded) return;
+		const clipId = props.clip.id;
 		setMusicState({ clipId, isMuted: true, status: "removing" });
 		const settle = (outcome: MusicState) => {
 			rememberPosition(clipId);
-			setMusicState((current) =>
-				current?.clipId === clipId
-					? { ...outcome, isMuted: current.isMuted && outcome.isMuted }
-					: current,
+			setMusicState((latest) =>
+				latest?.clipId === clipId
+					? { ...outcome, isMuted: latest.isMuted && outcome.isMuted }
+					: latest,
 			);
 		};
-		muteClipMusic(loaded.blob).then(
+		muteClipMusic(currentLoaded.blob).then(
 			(result) =>
 				settle(
 					result.kind === "removed"
@@ -98,92 +112,116 @@ export function ClipDialog({
 			() => settle({ clipId, isMuted: false, status: "failed" }),
 		);
 	};
-	const index = clips.findIndex((other) => other.id === clip.id);
-	const previous = index > 0 ? clips[index - 1] : undefined;
-	const next = index !== -1 ? clips[index + 1] : undefined;
-	const musicToggle = (
-		<span className={styles.music}>
+	const index = () =>
+		props.clips.findIndex((other) => other.id === props.clip.id);
+	const previous = () => (index() > 0 ? props.clips[index() - 1] : undefined);
+	const next = () => (index() !== -1 ? props.clips[index() + 1] : undefined);
+	const musicToggle = () => (
+		<span class={styles.music}>
 			<SendouSwitch
 				size="small"
-				isSelected={Boolean(music?.isMuted)}
-				isDisabled={!clip.hasAudio}
+				isSelected={Boolean(music()?.isMuted)}
+				isDisabled={!props.clip.hasAudio}
 				onChange={setMusicMuted}
 			>
 				Mute music
 			</SendouSwitch>
-			<MusicStatus music={music} />
+			<MusicStatus music={music()} />
 		</span>
 	);
-	const where = [modeLabel(clip.mode), stageLabel(clip.stage)]
-		.filter(Boolean)
-		.join(" · ");
+	const where = () =>
+		[modeLabel(props.clip.mode), stageLabel(props.clip.stage)]
+			.filter(Boolean)
+			.join(" · ");
+	const sourceBlob = () => {
+		const current = music();
+		return playMusicFree() && current?.status === "removed"
+			? current.blob
+			: loaded()?.blob;
+	};
 
 	return (
 		<SendouDialog
 			isDismissable
-			onClose={onClose}
-			className={styles.dialog}
-			heading={`${clipTitle(clip)}${where ? ` · ${where}` : ""}`}
+			onClose={props.onClose}
+			class={styles.dialog}
+			heading={`${clipTitle(props.clip)}${where() ? ` · ${where()}` : ""}`}
 		>
-			<div className={styles.body}>
-				{url ? (
-					<ClipVideo
-						ref={videoRef}
-						className={styles.video}
-						src={url}
-						controls={!trimming}
-						autoPlay={!trimming}
-						startAt={resume?.clipId === clip.id ? resume.at : undefined}
-						onDurationChange={(loadedDuration) =>
-							setMedia({ clipId: clip.id, duration: loadedDuration })
-						}
-					/>
-				) : (
-					<div className={styles.video} />
-				)}
-				{trimming ? (
-					loaded && duration !== null ? (
-						<ClipTrimBar
-							videoRef={videoRef}
-							blob={loaded.blob}
-							duration={duration}
-							isDownloadDisabled={Boolean(
-								music?.isMuted && music.status === "removing",
-							)}
-							onCancel={() => setTrimmingClipId(null)}
-							onDownload={async (range) => {
-								const source =
-									playMusicFree && music?.status === "removed"
-										? music.blob
-										: loaded.blob;
-								const trimmed = await trimClip(source, range);
-								downloadBlob(
-									clipFileName(clip).replace(
-										/\.mp4$/,
-										playMusicFree ? "-trimmed-no-music.mp4" : "-trimmed.mp4",
-									),
-									trimmed,
-								);
+			<div class={styles.body}>
+				<Show when={url()} fallback={<div class={styles.video} />}>
+					{(src) => (
+						<ClipVideo
+							ref={(element) => {
+								video = element;
 							}}
-						>
-							{musicToggle}
-						</ClipTrimBar>
-					) : null
+							class={styles.video}
+							src={src()}
+							controls={!trimming()}
+							autoPlay={!trimming()}
+							startAt={
+								resume()?.clipId === props.clip.id ? resume()?.at : undefined
+							}
+							onDurationChange={(loadedDuration) =>
+								setMedia({ clipId: props.clip.id, duration: loadedDuration })
+							}
+						/>
+					)}
+				</Show>
+				{trimming() ? (
+					<Show
+						when={(() => {
+							const current = loaded();
+							const currentDuration = duration();
+							return current && currentDuration !== null
+								? { blob: current.blob, duration: currentDuration }
+								: null;
+						})()}
+					>
+						{(trim) => (
+							<ClipTrimBar
+								videoRef={() => video}
+								blob={trim().blob}
+								duration={trim().duration}
+								isDownloadDisabled={Boolean(
+									music()?.isMuted && music()?.status === "removing",
+								)}
+								onCancel={() => setTrimmingClipId(null)}
+								onDownload={async (range) => {
+									const source = sourceBlob() ?? trim().blob;
+									const trimmed = await trimClip(source, range);
+									downloadBlob(
+										clipFileName(props.clip).replace(
+											/\.mp4$/,
+											playMusicFree()
+												? "-trimmed-no-music.mp4"
+												: "-trimmed.mp4",
+										),
+										trimmed,
+									);
+								}}
+							>
+								{musicToggle()}
+							</ClipTrimBar>
+						)}
+					</Show>
 				) : (
-					<div className={styles.actions}>
-						{index !== -1 && clips.length > 1 ? (
-							<span className={styles.nav}>
+					<div class={styles.actions}>
+						{index() !== -1 && props.clips.length > 1 ? (
+							<span class={styles.nav}>
 								<SendouButton
 									variant="minimal"
 									size="small"
 									shape="circle"
 									icon={<ChevronLeft />}
 									aria-label="Previous clip"
-									isDisabled={!previous}
-									onClick={previous ? () => onPlay(previous) : undefined}
+									isDisabled={!previous()}
+									onClick={() => {
+										const target = previous();
+										if (target) props.onPlay(target);
+									}}
 								/>
-								<span className={styles.position}>
-									{index + 1} / {clips.length}
+								<span class={styles.position}>
+									{index() + 1} / {props.clips.length}
 								</span>
 								<SendouButton
 									variant="minimal"
@@ -191,48 +229,53 @@ export function ClipDialog({
 									shape="circle"
 									icon={<ChevronRight />}
 									aria-label="Next clip"
-									isDisabled={!next}
-									onClick={next ? () => onPlay(next) : undefined}
+									isDisabled={!next()}
+									onClick={() => {
+										const target = next();
+										if (target) props.onPlay(target);
+									}}
 								/>
 							</span>
 						) : null}
-						<span className={styles.meta}>
-							{formatDuration(clip.end - clip.start)}
-							{clip.hasAudio ? null : " · no audio"}
+						<span class={styles.meta}>
+							{formatDuration(props.clip.end - props.clip.start)}
+							{props.clip.hasAudio ? null : " · no audio"}
 						</span>
-						{musicToggle}
-						{url ? (
-							<LinkButton
-								to={url}
-								isExternal
-								size="small"
-								variant="outlined"
-								icon={<Download />}
-								onClick={(e) => {
-									// a plain anchor with `download` saves instead of navigating
-									e.preventDefault();
-									const blob =
-										playMusicFree && music?.status === "removed"
-											? music.blob
-											: loaded?.blob;
-									if (!blob) return;
-									downloadBlob(
-										playMusicFree
-											? clipFileName(clip).replace(/\.mp4$/, "-no-music.mp4")
-											: clipFileName(clip),
-										blob,
-									);
-								}}
-							>
-								Download
-							</LinkButton>
-						) : null}
-						{url && duration !== null ? (
+						{musicToggle()}
+						<Show when={url()}>
+							{(href) => (
+								<LinkButton
+									to={href()}
+									isExternal
+									size="small"
+									variant="outlined"
+									icon={<Download />}
+									onClick={(e) => {
+										// a plain anchor with `download` saves instead of navigating
+										e.preventDefault();
+										const blob = sourceBlob();
+										if (!blob) return;
+										downloadBlob(
+											playMusicFree()
+												? clipFileName(props.clip).replace(
+														/\.mp4$/,
+														"-no-music.mp4",
+													)
+												: clipFileName(props.clip),
+											blob,
+										);
+									}}
+								>
+									Download
+								</LinkButton>
+							)}
+						</Show>
+						{url() && duration() !== null ? (
 							<SendouButton
 								variant="outlined"
 								size="small"
 								icon={<Scissors />}
-								onClick={() => setTrimmingClipId(clip.id)}
+								onClick={() => setTrimmingClipId(props.clip.id)}
 							>
 								Trim
 							</SendouButton>
@@ -240,11 +283,11 @@ export function ClipDialog({
 						<FormWithConfirm
 							dialogHeading="Delete this clip?"
 							onConfirm={() => {
-								void deleteClip(clip.id).then(() => {
+								const neighbor = next() ?? previous();
+								void deleteClip(props.clip.id).then(() => {
 									void refreshClips();
-									const neighbor = next ?? previous;
-									if (neighbor) onPlay(neighbor);
-									else onClose();
+									if (neighbor) props.onPlay(neighbor);
+									else props.onClose();
 								});
 							}}
 						>
@@ -270,61 +313,75 @@ type MusicState = { clipId: number; isMuted: boolean } & (
 	| { status: "failed" }
 );
 
-function MusicStatus({ music }: { music: MusicState | null }) {
-	if (!music) return null;
-	switch (music.status) {
-		case "removing":
-			return (
-				<span className={styles.musicNote}>
-					<Spinner className={styles.musicSpinner} />
+function MusicStatus(props: { music: MusicState | null }) {
+	const removedTitles = () =>
+		props.music?.status === "removed" && props.music.isMuted
+			? props.music.titles.join(", ")
+			: null;
+	return (
+		<Switch>
+			<Match when={props.music?.status === "removing"}>
+				<span class={styles.musicNote}>
+					<Spinner class={styles.musicSpinner} />
 					Removing music…
 				</span>
-			);
-		case "removed":
-			return music.isMuted ? (
-				<span className={styles.musicNote} title={music.titles.join(", ")}>
-					{music.titles.join(", ")}
-				</span>
-			) : null;
-		case "no-music":
-			return (
-				<span className={styles.musicNote}>No known music in this clip</span>
-			);
-		case "failed":
-			return <span className={styles.musicNote}>Couldn't mute the music</span>;
-	}
+			</Match>
+			<Match when={removedTitles()}>
+				{(titles) => (
+					<span class={styles.musicNote} title={titles()}>
+						{titles()}
+					</span>
+				)}
+			</Match>
+			<Match when={props.music?.status === "no-music"}>
+				<span class={styles.musicNote}>No known music in this clip</span>
+			</Match>
+			<Match when={props.music?.status === "failed"}>
+				<span class={styles.musicNote}>Couldn't mute the music</span>
+			</Match>
+		</Switch>
+	);
 }
 
 /** An object URL of `blob`, released when it changes or the component goes away. */
-function useObjectUrl(blob: Blob | null): string | null {
-	const [url, setUrl] = useState<{ blob: Blob; url: string } | null>(null);
-	useEffect(() => {
-		if (!blob) return;
-		const objectUrl = URL.createObjectURL(blob);
-		setUrl({ blob, url: objectUrl });
+function useObjectUrl(blob: Accessor<Blob | null>): Accessor<string | null> {
+	const [url, setUrl] = createSignal<{ blob: Blob; url: string } | null>(null);
+	createEffect(blob, (currentBlob) => {
+		if (!currentBlob) return;
+		const objectUrl = URL.createObjectURL(currentBlob);
+		setUrl({ blob: currentBlob, url: objectUrl });
 		return () => URL.revokeObjectURL(objectUrl);
-	}, [blob]);
-	return url && url.blob === blob ? url.url : null;
+	});
+	return () => {
+		const current = url();
+		return current && current.blob === blob() ? current.url : null;
+	};
 }
 
 /** The clip's blob and an object URL of it, released when the dialog goes away. */
-function useClipBlob(id: number): { blob: Blob; url: string } | null {
-	const [loaded, setLoaded] = useState<{ blob: Blob; url: string } | null>(
-		null,
-	);
-	useEffect(() => {
+function useClipBlob(
+	id: Accessor<number>,
+): Accessor<{ blob: Blob; url: string } | null> {
+	const [loaded, setLoaded] = createSignal<{
+		id: number;
+		blob: Blob;
+		url: string;
+	} | null>(null);
+	createEffect(id, (currentId) => {
 		let objectUrl: string | null = null;
 		let stale = false;
-		void loadClipBlob(id).then((blob) => {
+		void loadClipBlob(currentId).then((blob) => {
 			if (stale || !blob) return;
 			objectUrl = URL.createObjectURL(blob);
-			setLoaded({ blob, url: objectUrl });
+			setLoaded({ id: currentId, blob, url: objectUrl });
 		});
 		return () => {
 			stale = true;
 			if (objectUrl) URL.revokeObjectURL(objectUrl);
-			setLoaded(null);
 		};
-	}, [id]);
-	return loaded;
+	});
+	return () => {
+		const current = loaded();
+		return current && current.id === id() ? current : null;
+	};
 }

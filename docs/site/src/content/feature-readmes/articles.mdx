@@ -23,4 +23,4 @@ The newest article is also an item of the feed (`ARTICLE_NEW`).
 
 ## Where to start reading
 
-`core/Articles.server.ts` reads the files: the list for `/a` and the feed, one article for its page. The front matter is validated by `articles-schemas.server.ts`, an article with an invalid one being a 404 and failing the list (a unit test parses every article, so it fails before that happens). `core/Article.ts` is how the page shows an article: its authors and where their names link to, and the text without a title heading it starts with.
+`core/Articles.server.ts` reads the files: the list for `/a` and the feed, one article for its page. The front matter is validated by `articles-schemas.server.ts`, an article with an invalid one being a 404 and failing the list (a unit test parses every article, so it fails before that happens). `api/article-queries.ts` has the pages' two queries, which a browser may keep for four hours as articles change only with a deploy. `core/Article.ts` is how the page shows an article: its authors and where their names link to, and the text without a title heading it starts with.

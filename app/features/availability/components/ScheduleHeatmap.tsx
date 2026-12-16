@@ -1,11 +1,10 @@
-import clsx from "clsx";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
 import * as R from "remeda";
+import { createMemo, createSignal, For, Show } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import type { TeamLoaderData } from "~/features/team/loaders/t.$customUrl.server";
 import { getMemberRoleType } from "~/features/team/team-utils";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { databaseTimestampToDate } from "~/utils/dates";
 import { AVAILABILITY } from "../availability-constants";
 import type { DayTimeRange, TimeRange } from "../availability-types";
@@ -30,10 +29,7 @@ type MemberRow = WeekData["members"][number] & { member: TeamMember };
  * pick who counts, so pairing off for a duo or pulling a sub in is the same view with fewer
  * or different members; the playable windows below follow the pick.
  */
-export function ScheduleHeatmap({
-	week,
-	members,
-}: {
+export function ScheduleHeatmap(props: {
 	week: WeekData;
 	members: Array<TeamMember>;
 }) {
@@ -44,31 +40,34 @@ export function ScheduleHeatmap({
 		day: "numeric",
 	});
 
-	const rows: Array<MemberRow> = week.members.flatMap((row) => {
-		const member = members.find((candidate) => candidate.id === row.userId);
+	const rows = createMemo(
+		(): Array<MemberRow> =>
+			props.week.members.flatMap((row) => {
+				const member = props.members.find(
+					(candidate) => candidate.id === row.userId,
+				);
 
-		return member ? [{ ...row, member }] : [];
-	});
-	const orderedRows = [
-		...rows.filter(({ member }) => getMemberRoleType(member) !== "OTHER"),
-		...rows.filter(({ member }) => getMemberRoleType(member) === "OTHER"),
-	];
+				return member ? [{ ...row, member }] : [];
+			}),
+	);
+	const orderedRows = createMemo(() => [
+		...rows().filter(({ member }) => getMemberRoleType(member) !== "OTHER"),
+		...rows().filter(({ member }) => getMemberRoleType(member) === "OTHER"),
+	]);
 
-	const [selectedIds, setSelectedIds] = React.useState<Array<number>>(() =>
-		rows
+	const defaultSelectedIds = () =>
+		rows()
 			.filter(({ member }) => getMemberRoleType(member) !== "OTHER")
-			.map((row) => row.userId),
+			.map((row) => row.userId);
+	// the picked chips once toggled, until then the players
+	const [chosenIds, setChosenIds] = createSignal<Array<number> | null>(null);
+	const selectedIds = () => chosenIds() ?? defaultSelectedIds();
+	const selectedRows = createMemo(() =>
+		orderedRows().filter((row) => selectedIds().includes(row.userId)),
 	);
-	const selectedRows = orderedRows.filter((row) =>
-		selectedIds.includes(row.userId),
-	);
-	const [hoveredCell, setHoveredCell] = React.useState<HoveredCell | null>(
-		null,
-	);
-	const minPlayers = Math.min(
-		AVAILABILITY.DEFAULT_MIN_PLAYERS,
-		selectedRows.length,
-	);
+	const [hoveredCell, setHoveredCell] = createSignal<HoveredCell | null>(null);
+	const minPlayers = () =>
+		Math.min(AVAILABILITY.DEFAULT_MIN_PLAYERS, selectedRows().length);
 
 	const toDayRange = (
 		range: TimeRange,
@@ -77,74 +76,84 @@ export function ScheduleHeatmap({
 		start: DayTrack.timestampToDayMinutes({
 			date: day.date,
 			timestamp: range.startsAt,
-			timezone: week.timezone,
+			timezone: props.week.timezone,
 		}),
 		end: DayTrack.timestampToDayMinutes({
 			date: day.date,
 			timestamp: range.endsAt,
-			timezone: week.timezone,
+			timezone: props.week.timezone,
 		}),
 	});
 
 	const clockWindow = useClockWindow({
-		fitTo: rows.flatMap((row) =>
-			row.days.flatMap((day, dayIndex) =>
-				day.ranges.map((range) => toDayRange(range, week.days[dayIndex])),
+		fitTo: () =>
+			rows().flatMap((row) =>
+				row.days.flatMap((day, dayIndex) =>
+					day.ranges.map((range) =>
+						toDayRange(range, props.week.days[dayIndex]),
+					),
+				),
 			),
-		),
 	});
 
-	const cellStarts = R.range(
-		0,
-		(clockWindow.trackEnd - clockWindow.trackStart) / CELL_MINUTES,
-	).map((index) => clockWindow.trackStart + index * CELL_MINUTES);
+	const cellStarts = () =>
+		R.range(
+			0,
+			(clockWindow.trackEnd() - clockWindow.trackStart()) / CELL_MINUTES,
+		).map((index) => clockWindow.trackStart() + index * CELL_MINUTES);
 
-	const dayViews = week.days.map((day, dayIndex) => ({
-		day,
-		dayIndex,
-		cells: cellStarts.map((startMinutes) => {
-			const startsAt = DayTrack.dayMinutesToTimestamp({
-				date: day.date,
-				minutes: startMinutes,
-				timezone: week.timezone,
-			});
-			const endsAt = DayTrack.dayMinutesToTimestamp({
-				date: day.date,
-				minutes: startMinutes + CELL_MINUTES,
-				timezone: week.timezone,
-			});
+	const dayViews = createMemo(() =>
+		props.week.days.map((day, dayIndex) => ({
+			day,
+			dayIndex,
+			cells: cellStarts().map((startMinutes) => {
+				const startsAt = DayTrack.dayMinutesToTimestamp({
+					date: day.date,
+					minutes: startMinutes,
+					timezone: props.week.timezone,
+				});
+				const endsAt = DayTrack.dayMinutesToTimestamp({
+					date: day.date,
+					minutes: startMinutes + CELL_MINUTES,
+					timezone: props.week.timezone,
+				});
 
-			return {
-				startMinutes,
-				startsAt,
-				endsAt,
-				userIds: selectedRows
-					.filter((row) =>
-						row.days[dayIndex].ranges.some(
-							(range) => range.startsAt <= startsAt && range.endsAt >= endsAt,
-						),
-					)
-					.map((row) => row.userId),
-			};
-		}),
-		segments: Availability.availabilitySegments(
-			selectedRows.map((row) => ({
-				userId: row.userId,
-				ranges: row.days[dayIndex].ranges,
-			})),
-		).filter((segment) => segment.userIds.length > 0),
-	}));
-
-	const windows = Availability.playableWindows({
-		members: selectedRows.map((row) => ({
-			userId: row.userId,
-			ranges: row.days.flatMap((day) => day.ranges),
+				return {
+					startMinutes,
+					startsAt,
+					endsAt,
+					userIds: selectedRows()
+						.filter((row) =>
+							row.days[dayIndex].ranges.some(
+								(range) => range.startsAt <= startsAt && range.endsAt >= endsAt,
+							),
+						)
+						.map((row) => row.userId),
+				};
+			}),
+			segments: Availability.availabilitySegments(
+				selectedRows().map((row) => ({
+					userId: row.userId,
+					ranges: row.days[dayIndex].ranges,
+				})),
+			).filter((segment) => segment.userIds.length > 0),
 		})),
-		minPlayers,
-	});
+	);
+
+	const windows = createMemo(() =>
+		Availability.playableWindows({
+			members: selectedRows().map((row) => ({
+				userId: row.userId,
+				ranges: row.days.flatMap((day) => day.ranges),
+			})),
+			minPlayers: minPlayers(),
+		}),
+	);
 	const dayTier = (dayIndex: number) => {
-		const tiers = windows
-			.filter((window) => dayIndexOf(window.startsAt, week.days) === dayIndex)
+		const tiers = windows()
+			.filter(
+				(window) => dayIndexOf(window.startsAt, props.week.days) === dayIndex,
+			)
 			.map((window) => window.tier);
 
 		if (tiers.includes("FULL")) return "FULL";
@@ -153,13 +162,13 @@ export function ScheduleHeatmap({
 	};
 
 	const segmentTitle = (
-		segment: (typeof dayViews)[number]["segments"][number],
+		segment: ReturnType<typeof dayViews>[number]["segments"][number],
 	) =>
 		`${rangeText(segment)} · ${t("schedule:picker.free", {
 			amount: segment.userIds.length,
 		})} · ${segment.userIds
 			.flatMap((userId) => {
-				const username = rows.find((row) => row.userId === userId)?.member
+				const username = rows().find((row) => row.userId === userId)?.member
 					.username;
 
 				return username ? [username] : [];
@@ -168,215 +177,225 @@ export function ScheduleHeatmap({
 
 	const tierClass = (count: number) => {
 		if (count === 0) return undefined;
-		if (count >= minPlayers) return styles.tierFull;
-		if (count === minPlayers - 1) return styles.tierOneShort;
+		if (count >= minPlayers()) return styles.tierFull;
+		if (count === minPlayers() - 1) return styles.tierOneShort;
 		return styles.tierFew;
 	};
 
-	const unreportedNames = selectedRows
-		.filter((row) => !row.reported)
-		.map((row) => row.member.username);
+	const unreportedNames = () =>
+		selectedRows()
+			.filter((row) => !row.reported)
+			.map((row) => row.member.username);
 
 	// the list variant skips the test id so the hidden copy of a day never doubles it
-	const dayLabel = (dayIndex: number, { withTestId = false } = {}) => {
-		const tier = dayTier(dayIndex);
-
-		return (
-			<div className={trackStyles.dayLabel}>
-				<span className={styles.dotSlot}>
-					{tier ? (
+	const dayLabel = (dayIndex: number, { withTestId = false } = {}) => (
+		<div class={trackStyles.dayLabel}>
+			<span class={styles.dotSlot}>
+				<Show when={dayTier(dayIndex)}>
+					{(tier) => (
 						<TierDot
-							full={tier === "FULL"}
+							full={tier() === "FULL"}
 							testId={withTestId ? `schedule-day-dot-${dayIndex}` : undefined}
 						/>
-					) : null}
-				</span>
-				{dayFormatter.format(week.days[dayIndex].noonAt)}
-			</div>
-		);
-	};
+					)}
+				</Show>
+			</span>
+			{dayFormatter().format(props.week.days[dayIndex].noonAt)}
+		</div>
+	);
 
 	return (
-		<div
-			className={clsx("stack md", styles.heatmap)}
-			data-testid="schedule-heatmap"
-		>
-			<div className={styles.chips}>
-				{orderedRows.map((row) => (
-					<MemberChip
-						key={row.userId}
-						row={row}
-						selected={selectedIds.includes(row.userId)}
-						onToggle={() =>
-							setSelectedIds((ids) =>
-								ids.includes(row.userId)
-									? ids.filter((id) => id !== row.userId)
-									: [...ids, row.userId],
-							)
-						}
-					/>
-				))}
+		<div class={["stack md", styles.heatmap]} data-testid="schedule-heatmap">
+			<div class={styles.chips}>
+				<For each={orderedRows()} keyed={(row) => row.userId}>
+					{(row) => (
+						<MemberChip
+							row={row()}
+							selected={selectedIds().includes(row().userId)}
+							onToggle={() => {
+								const ids = selectedIds();
+								setChosenIds(
+									ids.includes(row().userId)
+										? ids.filter((id) => id !== row().userId)
+										: [...ids, row().userId],
+								);
+							}}
+						/>
+					)}
+				</For>
 			</div>
-			<div className={trackStyles.container}>
-				<div className={trackStyles.tracks}>
+			<div class={trackStyles.container}>
+				<div class={trackStyles.tracks}>
 					<ClockAxis
 						clockWindow={clockWindow}
-						dayStartsAt={databaseTimestampToDate(week.days[0].startsAt)}
+						dayStartsAt={databaseTimestampToDate(props.week.days[0].startsAt)}
 					/>
-					{dayViews.map(({ day, dayIndex, cells }) => (
-						<React.Fragment key={day.date}>
-							{dayLabel(dayIndex, { withTestId: true })}
-							{/** biome-ignore lint/a11y/noStaticElementInteractions: hover-only detail, the list view and summary carry the same info */}
-							<div
-								className={styles.cellRow}
-								style={{ "--cells": cells.length } as React.CSSProperties}
-								onMouseLeave={() => setHoveredCell(null)}
-							>
-								{cells.map((cell) => (
-									// biome-ignore lint/a11y/noStaticElementInteractions: hover-only detail, the list view and summary carry the same info
-									<div
-										key={cell.startMinutes}
-										className={clsx(
-											styles.cell,
-											tierClass(cell.userIds.length),
+					<For each={dayViews()} keyed={(view) => view.day.date}>
+						{(view) => (
+							<>
+								{dayLabel(view().dayIndex, { withTestId: true })}
+								{/** biome-ignore lint/a11y/noStaticElementInteractions: hover-only detail, the list view and summary carry the same info */}
+								<div
+									class={styles.cellRow}
+									style={{ "--cells": String(view().cells.length) }}
+									onMouseLeave={() => setHoveredCell(null)}
+								>
+									<For each={view().cells} keyed={(cell) => cell.startMinutes}>
+										{(cell) => (
+											// biome-ignore lint/a11y/noStaticElementInteractions: hover-only detail, the list view and summary carry the same info
+											<div
+												class={[styles.cell, tierClass(cell().userIds.length)]}
+												onMouseEnter={(event) =>
+													setHoveredCell({
+														cell: cell(),
+														anchor: tooltipAnchor(event.currentTarget),
+													})
+												}
+												data-testid="schedule-heatmap-cell"
+												data-count={cell().userIds.length}
+											>
+												{cell().userIds.length > 0
+													? cell().userIds.length
+													: null}
+											</div>
 										)}
-										onMouseEnter={(event) =>
-											setHoveredCell({
-												cell,
-												anchor: tooltipAnchor(event.currentTarget),
-											})
-										}
-										data-testid="schedule-heatmap-cell"
-										data-count={cell.userIds.length}
-									>
-										{cell.userIds.length > 0 ? cell.userIds.length : null}
-									</div>
-								))}
-							</div>
-							{/* keeps the day rows in step with the axis row's "later" expander */}
-							<div />
-						</React.Fragment>
-					))}
-				</div>
-				<div className={trackStyles.list}>
-					{dayViews.map(({ day, dayIndex, segments }) => (
-						<div key={day.date} className={trackStyles.listDay}>
-							<div className={trackStyles.listDayHeader}>
-								{dayLabel(dayIndex)}
-							</div>
-							{segments.length === 0 ? (
-								<span className="text-lighter text-xs">—</span>
-							) : (
-								<div className={trackStyles.listDayBody}>
-									{segments.map((segment) => (
-										<span
-											key={segment.startsAt}
-											className={styles.listChip}
-											title={segmentTitle(segment)}
-										>
-											<span
-												className={clsx(
-													styles.legendSwatch,
-													tierClass(segment.userIds.length),
-												)}
-											/>
-											{rangeText(segment)} ·{" "}
-											{t("schedule:picker.free", {
-												amount: segment.userIds.length,
-											})}
-										</span>
-									))}
+									</For>
 								</div>
-							)}
-						</div>
-					))}
+								{/* keeps the day rows in step with the axis row's "later" expander */}
+								<div />
+							</>
+						)}
+					</For>
+				</div>
+				<div class={trackStyles.list}>
+					<For each={dayViews()} keyed={(view) => view.day.date}>
+						{(view) => (
+							<div class={trackStyles.listDay}>
+								<div class={trackStyles.listDayHeader}>
+									{dayLabel(view().dayIndex)}
+								</div>
+								{view().segments.length === 0 ? (
+									<span class="text-lighter text-xs">—</span>
+								) : (
+									<div class={trackStyles.listDayBody}>
+										<For
+											each={view().segments}
+											keyed={(segment) => segment.startsAt}
+										>
+											{(segment) => (
+												<span
+													class={styles.listChip}
+													title={segmentTitle(segment())}
+												>
+													<span
+														class={[
+															styles.legendSwatch,
+															tierClass(segment().userIds.length),
+														]}
+													/>
+													{rangeText(segment())} ·{" "}
+													{t("schedule:picker.free", {
+														amount: segment().userIds.length,
+													})}
+												</span>
+											)}
+										</For>
+									</div>
+								)}
+							</div>
+						)}
+					</For>
 				</div>
 			</div>
-			{hoveredCell ? (
-				<div
-					className={clsx(styles.tooltip, {
-						[styles.tooltipBelow]: hoveredCell.anchor.below,
-					})}
-					style={{ left: hoveredCell.anchor.x, top: hoveredCell.anchor.y }}
-					data-testid="schedule-heatmap-tooltip"
-				>
-					<div className={styles.tooltipTime}>
-						{rangeText(hoveredCell.cell)}
+			<Show when={hoveredCell()}>
+				{(hovered) => (
+					<div
+						class={[
+							styles.tooltip,
+							{ [styles.tooltipBelow]: hovered().anchor.below },
+						]}
+						style={{
+							left: `${hovered().anchor.x}px`,
+							top: `${hovered().anchor.y}px`,
+						}}
+						data-testid="schedule-heatmap-tooltip"
+					>
+						<div class={styles.tooltipTime}>{rangeText(hovered().cell)}</div>
+						<div class={styles.tooltipCount}>
+							{t("schedule:scrims.availableOfRoster", {
+								amount: hovered().cell.userIds.length,
+								total: selectedRows().length,
+							})}
+						</div>
+						<ul class={styles.tooltipMembers}>
+							<For each={selectedRows()} keyed={(row) => row.userId}>
+								{(row) => (
+									<li
+										class={[
+											styles.tooltipMember,
+											{
+												[styles.tooltipMemberOff]:
+													!hovered().cell.userIds.includes(row().userId),
+											},
+										]}
+									>
+										<span
+											class={[
+												styles.tooltipDot,
+												{ [styles.tooltipDotUnknown]: !row().reported },
+											]}
+										/>
+										{row().member.username}
+										{!row().reported
+											? ` · ${t("schedule:team.noSchedule")}`
+											: null}
+									</li>
+								)}
+							</For>
+						</ul>
 					</div>
-					<div className={styles.tooltipCount}>
-						{t("schedule:scrims.availableOfRoster", {
-							amount: hoveredCell.cell.userIds.length,
-							total: selectedRows.length,
-						})}
-					</div>
-					<ul className={styles.tooltipMembers}>
-						{selectedRows.map((row) => (
-							<li
-								key={row.userId}
-								className={clsx(styles.tooltipMember, {
-									[styles.tooltipMemberOff]: !hoveredCell.cell.userIds.includes(
-										row.userId,
-									),
-								})}
-							>
-								<span
-									className={clsx(styles.tooltipDot, {
-										[styles.tooltipDotUnknown]: !row.reported,
-									})}
-								/>
-								{row.member.username}
-								{!row.reported ? ` · ${t("schedule:team.noSchedule")}` : null}
-							</li>
-						))}
-					</ul>
-				</div>
-			) : null}
-			{selectedRows.length > 0 ? (
-				<div className={styles.legend}>
-					<span className={styles.legendItem}>
-						<span className={clsx(styles.legendSwatch, styles.tierFull)} />
-						{t("schedule:picker.legend.full", { players: minPlayers })}
+				)}
+			</Show>
+			{selectedRows().length > 0 ? (
+				<div class={styles.legend}>
+					<span class={styles.legendItem}>
+						<span class={[styles.legendSwatch, styles.tierFull]} />
+						{t("schedule:picker.legend.full", { players: minPlayers() })}
 					</span>
-					{minPlayers > 1 ? (
-						<span className={styles.legendItem}>
-							<span
-								className={clsx(styles.legendSwatch, styles.tierOneShort)}
-							/>
+					{minPlayers() > 1 ? (
+						<span class={styles.legendItem}>
+							<span class={[styles.legendSwatch, styles.tierOneShort]} />
 							{t("schedule:picker.legend.oneShort", {
-								players: minPlayers - 1,
+								players: minPlayers() - 1,
 							})}
 						</span>
 					) : null}
-					{minPlayers > 2 ? (
-						<span className={styles.legendItem}>
-							<span className={clsx(styles.legendSwatch, styles.tierFew)} />
+					{minPlayers() > 2 ? (
+						<span class={styles.legendItem}>
+							<span class={[styles.legendSwatch, styles.tierFew]} />
 							{t("schedule:picker.free", {
-								amount: minPlayers === 3 ? "1" : `1–${minPlayers - 2}`,
+								amount: minPlayers() === 3 ? "1" : `1–${minPlayers() - 2}`,
 							})}
 						</span>
 					) : null}
 				</div>
 			) : null}
-			{unreportedNames.length > 0 ? (
+			{unreportedNames().length > 0 ? (
 				<div
-					className={styles.unreported}
+					class={styles.unreported}
 					data-testid="schedule-heatmap-unreported"
 				>
 					{t("schedule:picker.noSchedule", {
-						users: unreportedNames.join(", "),
+						users: unreportedNames().join(", "),
 					})}
 				</div>
 			) : null}
-			<PlayableWindowsSummary windows={windows} minPlayers={minPlayers} />
+			<PlayableWindowsSummary windows={windows()} minPlayers={minPlayers()} />
 		</div>
 	);
 }
 
-function MemberChip({
-	row,
-	selected,
-	onToggle,
-}: {
+function MemberChip(props: {
 	row: MemberRow;
 	selected: boolean;
 	onToggle: () => void;
@@ -386,18 +405,15 @@ function MemberChip({
 	return (
 		<button
 			type="button"
-			className={styles.chip}
-			aria-pressed={selected}
-			onClick={onToggle}
-			data-testid={`heatmap-member-${row.userId}`}
+			class={styles.chip}
+			aria-pressed={props.selected ? "true" : "false"}
+			onClick={() => props.onToggle()}
+			data-testid={`heatmap-member-${props.row.userId}`}
 		>
-			<Avatar user={row.member} size="xxxs" />
-			<span className="truncate">{row.member.username}</span>
-			{!row.reported ? (
-				<span
-					className={styles.chipUnknown}
-					title={t("schedule:team.noSchedule")}
-				>
+			<Avatar user={props.row.member} size="xxxs" />
+			<span class="truncate">{props.row.member.username}</span>
+			{!props.row.reported ? (
+				<span class={styles.chipUnknown} title={t("schedule:team.noSchedule")}>
 					?
 				</span>
 			) : null}

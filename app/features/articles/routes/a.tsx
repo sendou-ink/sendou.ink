@@ -1,15 +1,14 @@
-import { useTranslation } from "react-i18next";
-import type { MetaFunction } from "react-router";
-import { Link, useLoaderData } from "react-router";
+import { createMemo, For } from "solid-js";
 import { LocaleTime } from "~/components/LocaleTime";
 import { Main } from "~/components/Main";
+import { useMetaTags } from "~/hooks/useMetaTags";
+import { useTranslation } from "~/modules/i18n/useTranslation";
+import { ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { ARTICLES_MAIN_PAGE, articlePage, navIconUrl } from "~/utils/urls";
-import { metaTags, ogPageImage } from "../../../utils/remix";
-import { loader } from "../loaders/a.server";
+import * as queries from "../api/article-queries";
+import { ARTICLE_DATE_FORMAT } from "../articles-constants";
 import styles from "./a.module.css";
-
-export { loader };
 
 export const handle: SendouRouteHandle = {
 	breadcrumb: () => ({
@@ -19,51 +18,46 @@ export const handle: SendouRouteHandle = {
 	}),
 };
 
-export const meta: MetaFunction = (args) => {
-	return metaTags({
+export default function ArticlesMainPage() {
+	const { t, i18n } = useTranslation(["common"]);
+	const articles = createMemo(() => queries.newestArticles());
+	const authorList = createMemo(
+		() => new Intl.ListFormat(i18n.language, { style: "short" }),
+	);
+
+	useMetaTags(() => ({
 		title: "Articles",
 		ogTitle: "Splatoon articles",
 		description:
 			"Articles about the competitive side of Splatoon. Written by various community members.",
 		image: ogPageImage("articles"),
-		location: args.location,
-	});
-};
-
-export default function ArticlesMainPage() {
-	const { t, i18n } = useTranslation(["common"]);
-	const data = useLoaderData<typeof loader>();
+	}));
 
 	return (
-		<Main className="stack lg">
-			<ul className={styles.list}>
-				{data.articles.map((article) => (
-					<li key={article.title}>
-						<Link to={articlePage(article.slug)} className={styles.title}>
-							{article.title}
-						</Link>
-						<div className="text-xs text-lighter">
-							{t("common:articles.by", {
-								author: new Intl.ListFormat(i18n.language, {
-									style: "short",
-								}).format(article.authors.map((a) => a.name)),
-							})}{" "}
-							•{" "}
-							<LocaleTime
-								inline
-								date={new Date(article.date)}
-								options={{
-									day: "numeric",
-									month: "numeric",
-									year: "numeric",
-									// article dates are calendar dates parsed as UTC midnight;
-									// formatting in the viewer's zone would shift the day west of UTC
-									timeZone: "UTC",
-								}}
-							/>
-						</div>
-					</li>
-				))}
+		<Main class="stack lg">
+			<ul class={styles.list}>
+				<For each={articles()} keyed={(article) => article.slug}>
+					{(article) => (
+						<li>
+							<a href={articlePage(article().slug)} class={styles.title}>
+								{article().title}
+							</a>
+							<div class="text-xs text-lighter">
+								{t("common:articles.by", {
+									author: authorList().format(
+										article().authors.map((author) => author.name),
+									),
+								})}{" "}
+								•{" "}
+								<LocaleTime
+									inline
+									date={article().date}
+									options={ARTICLE_DATE_FORMAT}
+								/>
+							</div>
+						</li>
+					)}
+				</For>
 			</ul>
 		</Main>
 	);

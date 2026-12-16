@@ -1,6 +1,4 @@
-import { useTranslation } from "react-i18next";
-import type { MetaFunction } from "react-router";
-import { Link, useLoaderData } from "react-router";
+import { createMemo, For, Show } from "solid-js";
 import { TierImage, WeaponImage } from "~/components/Image";
 import { Main } from "~/components/Main";
 import {
@@ -8,16 +6,17 @@ import {
 	StreamCardUser,
 } from "~/features/live-streams/components/StreamCard";
 import { StreamsPage } from "~/features/live-streams/components/StreamsPage";
+import { useLoaderData } from "~/glue/matches";
 import { useAutoRerender } from "~/hooks/useAutoRerender";
 import { useHydrated } from "~/hooks/useHydrated";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { databaseTimestampToDate } from "~/utils/dates";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags, ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { sendouQMatchPage } from "~/utils/urls";
-import { loader } from "../loaders/q.streams.server";
+import type { loader } from "../loaders/q.streams.server";
 import styles from "./q.streams.module.css";
-
-export { loader };
 
 export const handle: SendouRouteHandle = {
 	i18n: ["q"],
@@ -39,70 +38,76 @@ export default function SendouQStreamsPage() {
 	return (
 		<Main>
 			<StreamsPage navItem="sendouq" emptyText={t("q:streams.noStreams")}>
-				{data.streams.map((streamedMatch) => (
-					<StreamCard
-						key={streamedMatch.user.id}
-						streamer={streamedMatch}
-						title={<StreamCardUser user={streamedMatch.user} />}
-						screenLegal={
-							data.showsScreenLegality
-								? !streamedMatch.match.noScreen
-								: undefined
-						}
-						aside={
-							<div className="stack horizontal sm">
-								{typeof streamedMatch.weaponSplId === "number" ? (
-									<div className={styles.infoCircle}>
-										<WeaponImage
-											weaponSplId={streamedMatch.weaponSplId}
-											size={24}
-											variant="build"
-										/>
-									</div>
-								) : null}
-								{streamedMatch.tier ? (
-									<div className={styles.infoCircle}>
-										<TierImage tier={streamedMatch.tier} width={24} />
-									</div>
-								) : null}
-							</div>
-						}
-						footer={
-							<div className="text-sm stack horizontal sm">
-								<Link to={sendouQMatchPage(streamedMatch.match.id)}>
-									#{streamedMatch.match.id}
-								</Link>
-								<RelativeStartTime
-									startedAt={databaseTimestampToDate(
-										streamedMatch.match.createdAt,
-									)}
-								/>
-							</div>
-						}
-					/>
-				))}
+				<For
+					each={data.streams}
+					keyed={(streamedMatch) => streamedMatch.user.id}
+				>
+					{(streamedMatch) => (
+						<StreamCard
+							streamer={streamedMatch()}
+							title={<StreamCardUser user={streamedMatch().user} />}
+							screenLegal={
+								data.showsScreenLegality
+									? !streamedMatch().match.noScreen
+									: undefined
+							}
+							aside={
+								<div class="stack horizontal sm">
+									{typeof streamedMatch().weaponSplId === "number" ? (
+										<div class={styles.infoCircle}>
+											<WeaponImage
+												weaponSplId={streamedMatch().weaponSplId!}
+												size={24}
+												variant="build"
+											/>
+										</div>
+									) : null}
+									{streamedMatch().tier ? (
+										<div class={styles.infoCircle}>
+											<TierImage tier={streamedMatch().tier!} width={24} />
+										</div>
+									) : null}
+								</div>
+							}
+							footer={
+								<div class="text-sm stack horizontal sm">
+									<a href={sendouQMatchPage(streamedMatch().match.id)}>
+										#{streamedMatch().match.id}
+									</a>
+									<RelativeStartTime
+										startedAt={databaseTimestampToDate(
+											streamedMatch().match.createdAt,
+										)}
+									/>
+								</div>
+							}
+						/>
+					)}
+				</For>
 			</StreamsPage>
 		</Main>
 	);
 }
 
-function RelativeStartTime({ startedAt }: { startedAt: Date }) {
+function RelativeStartTime(props: { startedAt: Date }) {
 	const { i18n } = useTranslation();
 	const isHydrated = useHydrated();
 	const now = useAutoRerender();
 
-	if (!isHydrated) return null;
-
-	const minutesAgo = Math.floor(
-		(startedAt.getTime() - now.getTime()) / 1000 / 60,
+	const minutesAgo = createMemo(() =>
+		Math.floor((props.startedAt.getTime() - now().getTime()) / 1000 / 60),
 	);
-	const formatter = new Intl.RelativeTimeFormat(i18n.language, {
-		style: "short",
-	});
+	const formatted = () => {
+		const formatter = new Intl.RelativeTimeFormat(i18n.language, {
+			style: "short",
+		});
+
+		return formatter.format(minutesAgo(), "minute");
+	};
 
 	return (
-		<span className="text-lighter">
-			{formatter.format(minutesAgo, "minute")}
-		</span>
+		<Show when={isHydrated()}>
+			<span class="text-lighter">{formatted()}</span>
+		</Show>
 	);
 }

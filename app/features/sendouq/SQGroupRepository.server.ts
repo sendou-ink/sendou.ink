@@ -522,21 +522,6 @@ export async function findAllSuggestionsByGroupId(groupId: number) {
 		.execute();
 }
 
-export function rechallenge({
-	likerGroupId,
-	targetGroupId,
-}: {
-	likerGroupId: number;
-	targetGroupId: number;
-}) {
-	return db
-		.updateTable("GroupLike")
-		.set({ isRechallenge: 1 })
-		.where("likerGroupId", "=", likerGroupId)
-		.where("targetGroupId", "=", targetGroupId)
-		.execute();
-}
-
 export async function findFriendsAndTeammates(userId: number) {
 	const teams = await db
 		.selectFrom("TeamMemberWithSecondary")

@@ -1,7 +1,7 @@
-import clsx from "clsx";
-import { FoldHorizontal, UnfoldHorizontal } from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
+import type { JSX } from "@solidjs/web";
+import { For, Show } from "solid-js";
+import { FoldHorizontal, UnfoldHorizontal } from "~/components/icons/lucide";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { IS_E2E_TEST_RUN } from "~/utils/e2e";
 import styles from "./BuildStack.module.css";
 
@@ -20,77 +20,92 @@ interface BuildStackProps {
 		onToggle: () => void;
 	};
 	/** Renders the card, `toggle` is the stack's expand/collapse button for the card to place. */
-	children: (toggle: React.ReactNode) => React.ReactNode;
+	children: (toggle: JSX.Element) => JSX.Element;
 }
 
 /**
  * Grid item of a build card, its `data-flip-id`s let a surrounding `Flipper` animate the stacked builds
  * out of the stack into their own cells and back.
  */
-export function BuildStack({ buildId, stack, children }: BuildStackProps) {
+export function BuildStack(props: BuildStackProps) {
 	const { t } = useTranslation(["builds", "common"]);
-	const ref = React.useRef<HTMLDivElement>(null);
-	const [isFanningOut, setIsFanningOut] = React.useState(false);
+	let ref!: HTMLDivElement;
+	let isFanningOut = false;
 
-	const stackedBuildIds = stack && !stack.isExpanded ? stack.buildIds : [];
+	const stackedBuildIds = () =>
+		props.stack && !props.stack.isExpanded ? props.stack.buildIds : [];
 
 	const expand = async () => {
+		const stack = props.stack;
 		if (!stack || isFanningOut) return;
 
-		setIsFanningOut(true);
-		await fanOutLayers(ref.current);
-		setIsFanningOut(false);
+		isFanningOut = true;
+		await fanOutLayers(ref);
+		isFanningOut = false;
 		stack.onToggle();
 	};
 
-	const toggleLabel = stack?.isExpanded
-		? t("common:actions.showLess")
-		: t("builds:stack.moreBuilds", { count: stack?.buildIds.length ?? 0 });
+	const toggleLabel = () =>
+		props.stack?.isExpanded
+			? t("common:actions.showLess")
+			: t("builds:stack.moreBuilds", {
+					count: props.stack?.buildIds.length ?? 0,
+				});
 
-	const toggle = stack ? (
-		<button
-			type="button"
-			className={clsx(styles.toggle, {
-				[styles.toggleWithCount]: !stack.isExpanded,
-			})}
-			onClick={stack.isExpanded ? stack.onToggle : expand}
-			aria-expanded={stack.isExpanded}
-			aria-label={toggleLabel}
-			title={toggleLabel}
-			data-testid={
-				stack.isExpanded ? "collapse-build-stack" : "expand-build-stack"
-			}
-		>
-			{stack.isExpanded ? (
-				<FoldHorizontal />
-			) : (
-				<>
-					<UnfoldHorizontal />+{stack.buildIds.length}
-				</>
+	const toggle = (
+		<Show when={props.stack}>
+			{(stack) => (
+				<button
+					type="button"
+					class={[
+						styles.toggle,
+						{ [styles.toggleWithCount]: !stack().isExpanded },
+					]}
+					onClick={() => {
+						if (stack().isExpanded) {
+							stack().onToggle();
+						} else {
+							void expand();
+						}
+					}}
+					aria-expanded={stack().isExpanded ? "true" : "false"}
+					aria-label={toggleLabel()}
+					title={toggleLabel()}
+					data-testid={
+						stack().isExpanded ? "collapse-build-stack" : "expand-build-stack"
+					}
+				>
+					{stack().isExpanded ? (
+						<FoldHorizontal />
+					) : (
+						<>
+							<UnfoldHorizontal />+{stack().buildIds.length}
+						</>
+					)}
+				</button>
 			)}
-		</button>
-	) : null;
+		</Show>
+	);
 
 	return (
 		<div
 			ref={ref}
-			className={clsx(styles.stack, { [styles.stackWithToggle]: stack })}
+			class={[styles.stack, { [styles.stackWithToggle]: Boolean(props.stack) }]}
 		>
-			{stackedBuildIds.map((id, i) => (
-				<div
-					key={id}
-					className={styles.layer}
-					data-flip-id={id}
-					style={
-						{
-							"--layer-offset": `${layerOffset(i)}px`,
-							zIndex: -1 - i,
-						} as React.CSSProperties
-					}
-				/>
-			))}
-			<div className={styles.card} data-flip-id={buildId}>
-				{children(toggle)}
+			<For each={stackedBuildIds()}>
+				{(id, i) => (
+					<div
+						class={styles.layer}
+						data-flip-id={id}
+						style={{
+							"--layer-offset": `${layerOffset(i())}px`,
+							"z-index": -1 - i(),
+						}}
+					/>
+				)}
+			</For>
+			<div class={styles.card} data-flip-id={props.buildId}>
+				{props.children(toggle)}
 			</div>
 		</div>
 	);
@@ -101,7 +116,7 @@ function layerOffset(index: number) {
 }
 
 /** Spreads the stacked layers out to the right, the Flipper then animates the cards on from where the layers ended up. */
-async function fanOutLayers(root: HTMLElement | null) {
+async function fanOutLayers(root: HTMLElement | undefined) {
 	if (!root || IS_E2E_TEST_RUN) return;
 	if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 

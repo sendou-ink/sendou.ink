@@ -13,8 +13,10 @@
  * ended `SESSION_COMPACT_AFTER_MS` ago (store/compacted-matches.ts) and apply
  * retention to the compacted ones.
  */
-import { useSyncExternalStore } from "react";
+
 import * as R from "remeda";
+import type { Accessor } from "solid-js";
+import { useExternalStore } from "~/hooks/useExternalStore";
 import {
 	type BuiltMatch,
 	buildScannerMatches,
@@ -176,8 +178,8 @@ export function newestSessionKey(): number {
 	return snapshot.loaded ? (snapshot.sessions.at(-1)?.key ?? 0) : 0;
 }
 
-export function useFeed(): FeedSnapshot {
-	return useSyncExternalStore(subscribe, getFeed, () => EMPTY);
+export function useFeed(): Accessor<FeedSnapshot> {
+	return useExternalStore(subscribe, getFeed, () => EMPTY);
 }
 
 export function getFeed(): FeedSnapshot {

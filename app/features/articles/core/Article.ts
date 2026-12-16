@@ -41,23 +41,13 @@ export function normalizeAuthors(
 	);
 }
 
-/**
- * Where an author's name links to, `null` for an author without a link. A sendou.ink link becomes
- * a path within the app (`isInternal`), anything else is kept as is.
- */
-export function authorHref(
-	author: ArticleAuthor,
-): { href: string; isInternal: boolean } | null {
+/** Where an author's name links to, `null` for an author without a link. A sendou.ink link becomes a path within the app. */
+export function authorHref(author: ArticleAuthor): string | null {
 	if (!author.link) return null;
 
-	if (author.link.includes(SENDOU_INK_BASE_URL)) {
-		return {
-			href: author.link.replace(SENDOU_INK_BASE_URL, ""),
-			isInternal: true,
-		};
-	}
-
-	return { href: author.link, isInternal: false };
+	return author.link.includes(SENDOU_INK_BASE_URL)
+		? author.link.replace(SENDOU_INK_BASE_URL, "")
+		: author.link;
 }
 
 /**

@@ -1,4 +1,4 @@
-import * as React from "react";
+import { createUniqueId } from "solid-js";
 import { IngameNameInput } from "~/components/IngameNameInput";
 import { inGameNameLength } from "~/features/user-page/in-game-name";
 import type { FormFieldProps } from "../types";
@@ -11,38 +11,41 @@ type InGameNameFormFieldProps = FormFieldProps<"in-game-name"> & {
 	onChange: (value: string) => void;
 };
 
-export function InGameNameFormField({
-	name,
-	label,
-	bottomText,
-	maxLength,
-	error,
-	onBlur,
-	required,
-	disabled,
-	value,
-	onChange,
-}: InGameNameFormFieldProps) {
-	const id = React.useId();
+export function InGameNameFormField(props: InGameNameFormFieldProps) {
+	const id = createUniqueId();
+
+	const aria = () =>
+		ariaAttributes({
+			name: props.name,
+			bottomText: props.bottomText,
+			error: props.error,
+			required: props.required,
+		});
 
 	return (
 		<FormFieldWrapper
 			id={id}
-			name={name}
-			label={label}
-			required={required}
-			error={error}
-			bottomText={bottomText}
-			valueLimits={{ current: inGameNameLength(value), max: maxLength }}
+			name={props.name}
+			label={props.label}
+			required={props.required}
+			error={props.error}
+			bottomText={props.bottomText}
+			valueLimits={{
+				current: inGameNameLength(props.value),
+				max: props.maxLength,
+			}}
 		>
 			<IngameNameInput
 				id={id}
-				name={name}
-				value={value}
-				onChange={onChange}
-				onBlur={() => onBlur?.()}
-				disabled={disabled}
-				{...ariaAttributes({ name, bottomText, error, required })}
+				name={props.name}
+				value={props.value}
+				onChange={props.onChange}
+				onBlur={() => props.onBlur?.()}
+				disabled={props.disabled}
+				aria-invalid={aria()["aria-invalid"]}
+				aria-describedby={aria()["aria-describedby"]}
+				aria-errormessage={aria()["aria-errormessage"]}
+				aria-required={aria()["aria-required"]}
 			/>
 		</FormFieldWrapper>
 	);

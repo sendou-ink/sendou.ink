@@ -1,4 +1,3 @@
-import { type Params, redirect } from "react-router";
 import type * as v from "valibot";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import * as ShowcaseTournaments from "~/features/front-page/core/ShowcaseTournaments.server";
@@ -18,6 +17,7 @@ import {
 import { tournamentLFGChannel } from "~/features/tournament-lfg/tournament-lfg-utils";
 import { defineAction } from "~/form/define-action.server";
 import type { ResolvedImages } from "~/form/parse.server";
+import { type Params, redirect } from "~/utils/http";
 import { invariant } from "~/utils/invariant";
 import { logger } from "~/utils/logger";
 import { errorToastIfFalsy } from "~/utils/remix.server";

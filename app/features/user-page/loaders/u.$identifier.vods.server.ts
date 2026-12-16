@@ -1,8 +1,8 @@
-import type { LoaderFunctionArgs } from "react-router";
 import { userPageUserId } from "~/features/user-page/user-page-context.server";
 import * as VodRepository from "~/features/vods/VodRepository.server";
 import { VODS_PAGE_BATCH_SIZE } from "~/features/vods/vods-constants";
 import { userVodsSearchParams } from "~/features/vods/vods-search-params";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import { paginate } from "~/utils/remix.server";
 
 export const loader = async ({ request, url }: LoaderFunctionArgs) => {

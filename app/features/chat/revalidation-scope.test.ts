@@ -1,24 +1,19 @@
-import type { ShouldRevalidateFunctionArgs } from "react-router";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import {
 	holdRevalidations,
 	holdRevalidationsDuring,
-	isBroadcastRevalidation,
-	isRevalidationWithinScope,
-	isSubmissionWithinScope,
 	revalidateWithScope,
 	scheduleBroadcastRevalidation,
+	skipsRevalidationInFlight,
+	skipsSubmissionRevalidation,
 } from "./revalidation-scope";
 
 const PENDING_REVALIDATION_STALE_MS = 30 * 1000;
 
-const revalidationArgs = () =>
-	({
-		currentUrl: new URL("https://sendou.ink/to/1/brackets"),
-		nextUrl: new URL("https://sendou.ink/to/1/brackets"),
-		defaultShouldRevalidate: true,
-		formMethod: undefined,
-	}) as unknown as ShouldRevalidateFunctionArgs;
+/** Skips revalidations within `BRACKET_PROGRESS`. */
+const TOURNAMENT_DATA_ROUTE = "features/tournament/routes/to.$id";
+/** Skips revalidations within `MATCH_RESULTS`. */
+const BRACKETS_STATE_ROUTE = "features/tournament/routes/to.$id.layout";
 
 const deferred = () => {
 	let resolve!: () => void;
@@ -35,24 +30,18 @@ describe("revalidateWithScope", () => {
 		const { promise, resolve } = deferred();
 
 		revalidateWithScope(() => promise, "MATCH_RESULTS");
-		expect(isRevalidationWithinScope(revalidationArgs(), "MATCH_RESULTS")).toBe(
-			true,
-		);
+		expect(skipsRevalidationInFlight(BRACKETS_STATE_ROUTE)).toBe(true);
 
 		resolve();
 		await flushMicrotasks();
-		expect(isRevalidationWithinScope(revalidationArgs(), "MATCH_RESULTS")).toBe(
-			false,
-		);
+		expect(skipsRevalidationInFlight(BRACKETS_STATE_ROUTE)).toBe(false);
 	});
 
 	test("no scope is active for an unscoped revalidation", async () => {
 		const { promise, resolve } = deferred();
 
 		revalidateWithScope(() => promise, undefined);
-		expect(isRevalidationWithinScope(revalidationArgs(), "MATCH_RESULTS")).toBe(
-			false,
-		);
+		expect(skipsRevalidationInFlight(BRACKETS_STATE_ROUTE)).toBe(false);
 
 		resolve();
 		await flushMicrotasks();
@@ -64,9 +53,7 @@ describe("revalidateWithScope", () => {
 
 		revalidateWithScope(() => unscoped.promise, undefined);
 		revalidateWithScope(() => scoped.promise, "MATCH_RESULTS");
-		expect(isRevalidationWithinScope(revalidationArgs(), "MATCH_RESULTS")).toBe(
-			false,
-		);
+		expect(skipsRevalidationInFlight(BRACKETS_STATE_ROUTE)).toBe(false);
 
 		unscoped.resolve();
 		scoped.resolve();
@@ -79,9 +66,7 @@ describe("revalidateWithScope", () => {
 
 		revalidateWithScope(() => scoped.promise, "MATCH_RESULTS");
 		revalidateWithScope(() => unscoped.promise, undefined);
-		expect(isRevalidationWithinScope(revalidationArgs(), "MATCH_RESULTS")).toBe(
-			false,
-		);
+		expect(skipsRevalidationInFlight(BRACKETS_STATE_ROUTE)).toBe(false);
 
 		scoped.resolve();
 		unscoped.resolve();
@@ -127,9 +112,7 @@ describe("scheduleBroadcastRevalidation", () => {
 		scheduleBroadcastRevalidation(() => promise, "MATCH_RESULTS");
 
 		vi.runAllTimers();
-		expect(isRevalidationWithinScope(revalidationArgs(), "MATCH_RESULTS")).toBe(
-			true,
-		);
+		expect(skipsRevalidationInFlight(BRACKETS_STATE_ROUTE)).toBe(true);
 
 		resolve();
 	});
@@ -141,9 +124,7 @@ describe("scheduleBroadcastRevalidation", () => {
 		scheduleBroadcastRevalidation(() => promise, undefined);
 
 		vi.runAllTimers();
-		expect(isRevalidationWithinScope(revalidationArgs(), "MATCH_RESULTS")).toBe(
-			false,
-		);
+		expect(skipsRevalidationInFlight(BRACKETS_STATE_ROUTE)).toBe(false);
 
 		resolve();
 	});
@@ -155,12 +136,8 @@ describe("scheduleBroadcastRevalidation", () => {
 		scheduleBroadcastRevalidation(() => promise, "BRACKET_PROGRESS");
 
 		vi.runAllTimers();
-		expect(
-			isRevalidationWithinScope(revalidationArgs(), "BRACKET_PROGRESS"),
-		).toBe(true);
-		expect(isRevalidationWithinScope(revalidationArgs(), "MATCH_RESULTS")).toBe(
-			false,
-		);
+		expect(skipsRevalidationInFlight(TOURNAMENT_DATA_ROUTE)).toBe(true);
+		expect(skipsRevalidationInFlight(BRACKETS_STATE_ROUTE)).toBe(false);
 
 		resolve();
 	});
@@ -172,12 +149,8 @@ describe("scheduleBroadcastRevalidation", () => {
 		revalidateWithScope(() => scoped.promise, "MATCH_RESULTS");
 		revalidateWithScope(() => Promise.resolve(), "BRACKET_PROGRESS");
 
-		expect(isRevalidationWithinScope(revalidationArgs(), "MATCH_RESULTS")).toBe(
-			false,
-		);
-		expect(
-			isRevalidationWithinScope(revalidationArgs(), "BRACKET_PROGRESS"),
-		).toBe(true);
+		expect(skipsRevalidationInFlight(BRACKETS_STATE_ROUTE)).toBe(false);
+		expect(skipsRevalidationInFlight(TOURNAMENT_DATA_ROUTE)).toBe(true);
 
 		scoped.resolve();
 		await vi.runAllTimersAsync();
@@ -192,9 +165,7 @@ describe("scheduleBroadcastRevalidation", () => {
 
 		scheduleBroadcastRevalidation(() => Promise.resolve(), "MATCH_RESULTS");
 		vi.runAllTimers();
-		expect(isRevalidationWithinScope(revalidationArgs(), "MATCH_RESULTS")).toBe(
-			false,
-		);
+		expect(skipsRevalidationInFlight(BRACKETS_STATE_ROUTE)).toBe(false);
 
 		unscoped.resolve();
 		await vi.runAllTimersAsync();
@@ -208,18 +179,14 @@ describe("scheduleBroadcastRevalidation", () => {
 
 		// a revalidation interrupted by a navigation never settles
 		revalidateWithScope(() => neverSettles, "MATCH_RESULTS");
-		expect(isRevalidationWithinScope(revalidationArgs(), "MATCH_RESULTS")).toBe(
-			true,
-		);
+		expect(skipsRevalidationInFlight(BRACKETS_STATE_ROUTE)).toBe(true);
 
 		await vi.advanceTimersByTimeAsync(PENDING_REVALIDATION_STALE_MS);
 
 		const unscoped = deferred();
 		scheduleBroadcastRevalidation(() => unscoped.promise, undefined);
 		vi.runAllTimers();
-		expect(isRevalidationWithinScope(revalidationArgs(), "MATCH_RESULTS")).toBe(
-			false,
-		);
+		expect(skipsRevalidationInFlight(BRACKETS_STATE_ROUTE)).toBe(false);
 
 		unscoped.resolve();
 		await vi.runAllTimersAsync();
@@ -227,15 +194,11 @@ describe("scheduleBroadcastRevalidation", () => {
 		const scoped = deferred();
 		scheduleBroadcastRevalidation(() => scoped.promise, "MATCH_RESULTS");
 		vi.runAllTimers();
-		expect(isRevalidationWithinScope(revalidationArgs(), "MATCH_RESULTS")).toBe(
-			true,
-		);
+		expect(skipsRevalidationInFlight(BRACKETS_STATE_ROUTE)).toBe(true);
 
 		scoped.resolve();
 		await vi.runAllTimersAsync();
-		expect(isRevalidationWithinScope(revalidationArgs(), "MATCH_RESULTS")).toBe(
-			false,
-		);
+		expect(skipsRevalidationInFlight(BRACKETS_STATE_ROUTE)).toBe(false);
 	});
 });
 
@@ -276,9 +239,7 @@ describe("holdRevalidationsDuring", () => {
 
 		submission.resolve();
 		await held;
-		expect(isRevalidationWithinScope(revalidationArgs(), "MATCH_RESULTS")).toBe(
-			false,
-		);
+		expect(skipsRevalidationInFlight(BRACKETS_STATE_ROUTE)).toBe(false);
 
 		revalidation.resolve();
 		await flushMicrotasks();
@@ -350,98 +311,51 @@ describe("holdRevalidations", () => {
 	});
 });
 
-describe("isBroadcastRevalidation", () => {
-	beforeEach(() => {
-		vi.useFakeTimers();
-	});
-
-	afterEach(() => {
-		vi.useRealTimers();
-	});
-
-	test.each([
-		{ why: "unscoped", scope: undefined },
-		{ why: "match results scoped", scope: "MATCH_RESULTS" as const },
-	])(
-		"is true while a $why broadcast revalidation is in flight and false after",
-		async ({ scope }) => {
-			const { promise, resolve } = deferred();
-
-			scheduleBroadcastRevalidation(() => promise, scope);
-			vi.runAllTimers();
-			expect(isBroadcastRevalidation(revalidationArgs())).toBe(true);
-
-			resolve();
-			await vi.runAllTimersAsync();
-			expect(isBroadcastRevalidation(revalidationArgs())).toBe(false);
-		},
-	);
-
+describe("skipsSubmissionRevalidation", () => {
 	test.each([
 		{
-			why: "a navigation",
-			args: { nextUrl: new URL("https://sendou.ink/to/1/teams") },
-		},
-		{ why: "a submission", args: { formMethod: "POST" as const } },
-	])("is false for $why during a broadcast revalidation", async ({ args }) => {
-		const { promise, resolve } = deferred();
-
-		revalidateWithScope(() => promise, undefined);
-		expect(isBroadcastRevalidation({ ...revalidationArgs(), ...args })).toBe(
-			false,
-		);
-
-		resolve();
-		await vi.runAllTimersAsync();
-	});
-
-	test("is false once a never settling broadcast revalidation is stale", async () => {
-		revalidateWithScope(() => new Promise<void>(() => {}), undefined);
-		expect(isBroadcastRevalidation(revalidationArgs())).toBe(true);
-
-		await vi.advanceTimersByTimeAsync(PENDING_REVALIDATION_STALE_MS);
-		expect(isBroadcastRevalidation(revalidationArgs())).toBe(false);
-	});
-});
-
-describe("isSubmissionWithinScope", () => {
-	test.each([
-		{
-			why: "match results answer within match results",
+			why: "match results leave the brackets' state",
 			actionResult: { revalidateScope: "MATCH_RESULTS" },
-			scope: "MATCH_RESULTS",
+			routeId: BRACKETS_STATE_ROUTE,
 			expected: true,
 		},
 		{
-			why: "match results answer within bracket progress",
+			why: "match results leave the tournament's data",
 			actionResult: { revalidateScope: "MATCH_RESULTS" },
-			scope: "BRACKET_PROGRESS",
+			routeId: TOURNAMENT_DATA_ROUTE,
 			expected: true,
 		},
 		{
-			why: "bracket progress answer within match results",
+			why: "bracket progress changes the brackets' state",
 			actionResult: { revalidateScope: "BRACKET_PROGRESS" },
-			scope: "MATCH_RESULTS",
+			routeId: BRACKETS_STATE_ROUTE,
 			expected: false,
+		},
+		{
+			why: "bracket progress leaves the tournament's data",
+			actionResult: { revalidateScope: "BRACKET_PROGRESS" },
+			routeId: TOURNAMENT_DATA_ROUTE,
+			expected: true,
 		},
 		{
 			why: "null answer",
 			actionResult: null,
-			scope: "BRACKET_PROGRESS",
+			routeId: TOURNAMENT_DATA_ROUTE,
 			expected: false,
 		},
 		{
-			why: "a revalidation",
-			actionResult: undefined,
-			scope: "BRACKET_PROGRESS",
+			why: "an answer without a scope",
+			actionResult: { ok: true },
+			routeId: TOURNAMENT_DATA_ROUTE,
 			expected: false,
 		},
-	] as const)("$why: $expected", ({ actionResult, scope, expected }) => {
-		expect(
-			isSubmissionWithinScope(
-				{ ...revalidationArgs(), formMethod: "POST", actionResult },
-				scope,
-			),
-		).toBe(expected);
+		{
+			why: "a route no scope leaves unchanged",
+			actionResult: { revalidateScope: "MATCH_RESULTS" },
+			routeId: "features/tournament-match/routes/to.$id.matches.$mid",
+			expected: false,
+		},
+	])("$why: $expected", ({ actionResult, routeId, expected }) => {
+		expect(skipsSubmissionRevalidation(routeId, actionResult)).toBe(expected);
 	});
 });

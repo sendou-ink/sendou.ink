@@ -1,6 +1,4 @@
-import type * as React from "react";
-import { useIsomorphicLayoutEffect } from "~/hooks/useIsomorphicLayoutEffect";
-import { useLatestRef } from "~/hooks/useLatestRef";
+import { type Accessor, createEffect } from "solid-js";
 import { visibleViewportRect } from "~/utils/visual-viewport";
 import * as FloatingLayer from "./floating-layer";
 
@@ -28,168 +26,174 @@ const UNCAPPED = "10000000px";
 
 export type FloatingPlacement = FloatingLayer.Placement;
 
-export function useFloatingLayer({
-	isOpen,
-	floatingRef,
-	getAnchor,
-	placement = "bottom",
-}: {
-	isOpen: boolean;
-	floatingRef: React.RefObject<HTMLElement | null>;
+/**
+ * Places the open `floating()` element (a native popover) next to `getAnchor()`, flipping to the other
+ * side when it does not fit and following scrolls and resizes. `isOpen` and `placement` are accessors.
+ */
+export function useFloatingLayer(options: {
+	isOpen: Accessor<boolean>;
+	floating: () => HTMLElement | undefined;
 	getAnchor: () => Element | null;
-	placement?: FloatingPlacement;
+	placement?: Accessor<FloatingPlacement | undefined>;
 }) {
-	const getAnchorRef = useLatestRef(getAnchor);
+	createEffect(
+		() => ({
+			isOpen: options.isOpen(),
+			placement: options.placement?.() ?? ("bottom" as FloatingPlacement),
+		}),
+		({ isOpen, placement }) => {
+			const floating = options.floating();
+			if (!isOpen || !floating) return;
 
-	useIsomorphicLayoutEffect(() => {
-		const floating = floatingRef.current;
-		if (!isOpen || !floating) return;
+			let natural: FloatingLayer.Size | null = null;
+			let lastBounds: FloatingLayer.Bounds | null = null;
+			let lastResolution: FloatingLayer.Resolution | null = null;
+			let viewportAnchored: boolean | null = null;
+			let frameId: number | null = null;
 
-		let natural: FloatingLayer.Size | null = null;
-		let lastBounds: FloatingLayer.Bounds | null = null;
-		let lastResolution: FloatingLayer.Resolution | null = null;
-		let viewportAnchored: boolean | null = null;
-		let frameId: number | null = null;
+			const update = () => {
+				const anchor = options.getAnchor();
+				if (!anchor || !floating.matches(":popover-open")) return;
 
-		const update = () => {
-			const anchor = getAnchorRef.current();
-			if (!anchor || !floating.matches(":popover-open")) return;
+				if (viewportAnchored === null) {
+					viewportAnchored = isViewportAnchored(anchor);
+					floating.style.position = viewportAnchored ? "fixed" : "absolute";
+				}
 
-			if (viewportAnchored === null) {
-				viewportAnchored = isViewportAnchored(anchor);
-				floating.style.position = viewportAnchored ? "fixed" : "absolute";
-			}
-
-			const computed = getComputedStyle(floating);
-			const gap = lengthOf(computed, GAP_PROPERTY);
-			const padding = lengthOf(computed, PADDING_PROPERTY);
-			const rtl = computed.direction === "rtl";
-			const bounds = floatingBounds(floating);
-			const anchorRect = anchor.getBoundingClientRect();
-			const detached = isAnchorDetached(
-				anchor,
-				anchorRect,
-				computed,
-				viewportAnchored,
-			);
-			floating.style.visibility = detached ? "hidden" : "";
-			if (detached) return;
-
-			floating.style.setProperty(ANCHOR_WIDTH_PROPERTY, px(anchorRect.width));
-			floating.style.setProperty(ANCHOR_HEIGHT_PROPERTY, px(anchorRect.height));
-
-			if (natural === null || !sameBounds(bounds, lastBounds)) {
-				lastBounds = bounds;
-				natural = naturalSize(floating, bounds, placement, padding);
-				lastResolution = null;
-			}
-
-			const resolution = FloatingLayer.resolve({
-				anchor: anchorRect,
-				floating: natural,
-				bounds,
-				placement,
-				gap,
-				padding,
-				rtl,
-			});
-			if (!sameResolution(resolution, lastResolution)) {
-				lastResolution = resolution;
-				floating.style.setProperty(
-					AVAILABLE_WIDTH_PROPERTY,
-					px(Math.floor(resolution.availableWidth)),
+				const computed = getComputedStyle(floating);
+				const gap = lengthOf(computed, GAP_PROPERTY);
+				const padding = lengthOf(computed, PADDING_PROPERTY);
+				const rtl = computed.direction === "rtl";
+				const bounds = floatingBounds(floating);
+				const anchorRect = anchor.getBoundingClientRect();
+				const detached = isAnchorDetached(
+					anchor,
+					anchorRect,
+					computed,
+					viewportAnchored,
 				);
-				floating.style.setProperty(
-					AVAILABLE_HEIGHT_PROPERTY,
-					px(Math.floor(resolution.availableHeight)),
-				);
-				floating.style.setProperty(
-					TRANSFORM_ORIGIN_PROPERTY,
-					resolution.transformOrigin,
-				);
-				floating.dataset.side = resolution.side;
-				floating.dataset.align = resolution.align;
-			}
+				floating.style.visibility = detached ? "hidden" : "";
+				if (detached) return;
 
-			const root = document.documentElement;
-			const viewportInsets = FloatingLayer.insets({
-				anchor: anchorRect,
-				floating: floating.getBoundingClientRect(),
-				bounds,
-				side: resolution.side,
-				align: resolution.align,
-				gap,
-				padding,
-				rtl,
-				viewport: { width: root.clientWidth, height: root.clientHeight },
-			});
-			const insets = viewportAnchored
-				? viewportInsets
-				: FloatingLayer.documentInsets(viewportInsets, {
-						x: window.scrollX,
-						y: window.scrollY,
-					});
-			for (const property of INSET_PROPERTIES) {
-				const value = insets[property];
+				floating.style.setProperty(ANCHOR_WIDTH_PROPERTY, px(anchorRect.width));
 				floating.style.setProperty(
-					property,
-					value === null ? "auto" : px(roundToCssPixels(value)),
+					ANCHOR_HEIGHT_PROPERTY,
+					px(anchorRect.height),
 				);
-			}
-		};
-		update();
 
-		const scheduleUpdate = () => {
-			if (frameId !== null) return;
-			frameId = requestAnimationFrame(() => {
-				frameId = null;
-				update();
-			});
-		};
-		const onScroll = (event: Event) => {
-			if (event.target instanceof Node && floating.contains(event.target)) {
-				return;
-			}
+				if (natural === null || !sameBounds(bounds, lastBounds)) {
+					lastBounds = bounds;
+					natural = naturalSize(floating, bounds, placement, padding);
+					lastResolution = null;
+				}
+
+				const resolution = FloatingLayer.resolve({
+					anchor: anchorRect,
+					floating: natural,
+					bounds,
+					placement,
+					gap,
+					padding,
+					rtl,
+				});
+				if (!sameResolution(resolution, lastResolution)) {
+					lastResolution = resolution;
+					floating.style.setProperty(
+						AVAILABLE_WIDTH_PROPERTY,
+						px(Math.floor(resolution.availableWidth)),
+					);
+					floating.style.setProperty(
+						AVAILABLE_HEIGHT_PROPERTY,
+						px(Math.floor(resolution.availableHeight)),
+					);
+					floating.style.setProperty(
+						TRANSFORM_ORIGIN_PROPERTY,
+						resolution.transformOrigin,
+					);
+					floating.dataset.side = resolution.side;
+					floating.dataset.align = resolution.align;
+				}
+
+				const root = document.documentElement;
+				const viewportInsets = FloatingLayer.insets({
+					anchor: anchorRect,
+					floating: floating.getBoundingClientRect(),
+					bounds,
+					side: resolution.side,
+					align: resolution.align,
+					gap,
+					padding,
+					rtl,
+					viewport: { width: root.clientWidth, height: root.clientHeight },
+				});
+				const insets = viewportAnchored
+					? viewportInsets
+					: FloatingLayer.documentInsets(viewportInsets, {
+							x: window.scrollX,
+							y: window.scrollY,
+						});
+				for (const property of INSET_PROPERTIES) {
+					const value = insets[property];
+					floating.style.setProperty(
+						property,
+						value === null ? "auto" : px(roundToCssPixels(value)),
+					);
+				}
+			};
 			update();
-		};
 
-		const resizeObserver = new ResizeObserver(scheduleUpdate);
-		resizeObserver.observe(floating);
-		const anchor = getAnchorRef.current();
-		if (anchor) {
-			resizeObserver.observe(anchor);
-		}
+			const scheduleUpdate = () => {
+				if (frameId !== null) return;
+				frameId = requestAnimationFrame(() => {
+					frameId = null;
+					update();
+				});
+			};
+			const onScroll = (event: Event) => {
+				if (event.target instanceof Node && floating.contains(event.target)) {
+					return;
+				}
+				update();
+			};
 
-		// released as it closes, not a render later: a popover shown while
-		// closed (the top nav preview) is never painted at its open place
-		const onBeforeToggle = (event: ToggleEvent) => {
-			if (event.newState === "closed") releasePlacement(floating);
-		};
-
-		floating.addEventListener("toggle", update);
-		floating.addEventListener("beforetoggle", onBeforeToggle);
-		window.addEventListener("scroll", onScroll, {
-			capture: true,
-			passive: true,
-		});
-		window.addEventListener("resize", scheduleUpdate);
-		window.visualViewport?.addEventListener("resize", scheduleUpdate);
-		window.visualViewport?.addEventListener("scroll", scheduleUpdate);
-
-		return () => {
-			resizeObserver.disconnect();
-			floating.removeEventListener("toggle", update);
-			floating.removeEventListener("beforetoggle", onBeforeToggle);
-			window.removeEventListener("scroll", onScroll, { capture: true });
-			window.removeEventListener("resize", scheduleUpdate);
-			window.visualViewport?.removeEventListener("resize", scheduleUpdate);
-			window.visualViewport?.removeEventListener("scroll", scheduleUpdate);
-			if (frameId !== null) {
-				cancelAnimationFrame(frameId);
+			const resizeObserver = new ResizeObserver(scheduleUpdate);
+			resizeObserver.observe(floating);
+			const anchor = options.getAnchor();
+			if (anchor) {
+				resizeObserver.observe(anchor);
 			}
-			releasePlacement(floating);
-		};
-	}, [isOpen, floatingRef, placement]);
+
+			// released as it closes, not a render later: a popover shown while
+			// closed (the top nav preview) is never painted at its open place
+			const onBeforeToggle = (event: ToggleEvent) => {
+				if (event.newState === "closed") releasePlacement(floating);
+			};
+
+			floating.addEventListener("toggle", update);
+			floating.addEventListener("beforetoggle", onBeforeToggle);
+			window.addEventListener("scroll", onScroll, {
+				capture: true,
+				passive: true,
+			});
+			window.addEventListener("resize", scheduleUpdate);
+			window.visualViewport?.addEventListener("resize", scheduleUpdate);
+			window.visualViewport?.addEventListener("scroll", scheduleUpdate);
+
+			return () => {
+				resizeObserver.disconnect();
+				floating.removeEventListener("toggle", update);
+				floating.removeEventListener("beforetoggle", onBeforeToggle);
+				window.removeEventListener("scroll", onScroll, { capture: true });
+				window.removeEventListener("resize", scheduleUpdate);
+				window.visualViewport?.removeEventListener("resize", scheduleUpdate);
+				window.visualViewport?.removeEventListener("scroll", scheduleUpdate);
+				if (frameId !== null) {
+					cancelAnimationFrame(frameId);
+				}
+				releasePlacement(floating);
+			};
+		},
+	);
 }
 
 function releasePlacement(floating: HTMLElement) {

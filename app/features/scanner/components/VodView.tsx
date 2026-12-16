@@ -6,10 +6,16 @@
  * vod-scan.ts, or a saved one from the store) shows its numbers, its clip
  * criteria (VodClipsPanel), Add to VoDs and Delete.
  */
-import { GraduationCap, Trash2, Video, VolumeX } from "lucide-react";
-import { useState } from "react";
+import type { JSX } from "@solidjs/web";
+import { createMemo, createSignal, For, Match, Show, Switch } from "solid-js";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
 import { FormWithConfirm } from "~/components/FormWithConfirm";
+import {
+	GraduationCap,
+	Trash2,
+	Video,
+	VolumeX,
+} from "~/components/icons/lucide";
 import { LogInPopover } from "~/components/LogInPopover";
 import { useUser } from "~/features/auth/core/user";
 import {
@@ -51,124 +57,157 @@ import { refreshVods } from "./vods-feed";
 export function VodView() {
 	const [name] = useSearchParam(scannerSearchParams, "name");
 	const scan = useVodScan();
-	if (name === null) return <NotFound>No file was picked.</NotFound>;
-	if (scan.name === name) return <ScanVodView name={name} />;
-	return <StoredVodView name={name} />;
+
+	return (
+		<Show
+			when={name()}
+			fallback={<NotFound>No file was picked.</NotFound>}
+			keyed
+		>
+			{(fileName) => (
+				<Show
+					when={scan().name === fileName}
+					fallback={<StoredVodView name={fileName} />}
+				>
+					<ScanVodView name={fileName} />
+				</Show>
+			)}
+		</Show>
+	);
 }
 
 /** The scan running (or finished) this visit. */
-function ScanVodView({ name }: { name: string }) {
+function ScanVodView(props: { name: string }) {
 	const scan = useVodScan();
 	const [telemetryOn] = useSearchParam(scannerSearchParams, "telemetry");
 	const debug = useDebug();
-	const scanning = scan.status === "scanning";
+	const scanning = () => scan().status === "scanning";
 
 	return (
 		<VodSessionView
-			name={name}
-			events={scan.events}
-			running={scanning}
+			name={props.name}
+			events={scan().events}
+			running={scanning()}
 			getFrame={vodScanFrame}
 			getScanLog={async () => vodScanLog()}
 			status={
-				scan.status === "error" ? (
-					<div className={styles.errorBox}>
-						<p className={styles.error}>{scan.error}</p>
-						<label className={styles.fileButton}>
-							Try another file
-							<input
-								type="file"
-								accept={VOD_FILE_ACCEPT}
-								onChange={(e) => {
-									const file = e.target.files?.[0];
-									e.target.value = "";
-									if (file) {
-										void startVodScan(file, { telemetry: telemetryOn });
-									}
-								}}
-							/>
-						</label>
-					</div>
-				) : scanning ? (
-					<ScanWorkers events={scan.events}>
-						{scan.error ? (
-							<div className={styles.error}>{scan.error}</div>
-						) : null}
-					</ScanWorkers>
-				) : (
-					<div className={styles.afterScan}>
-						{scan.tookSeconds !== null ? (
-							<>
-								<StatusPill tone="success">Done</StatusPill>
-								<span>Scanned in {Math.round(scan.tookSeconds)}s</span>
-							</>
-						) : null}
-						{scan.error ? (
-							<span className={styles.error}>{scan.error}</span>
-						) : null}
-					</div>
-				)
+				<Switch
+					fallback={
+						<div class={styles.afterScan}>
+							{scan().tookSeconds !== null ? (
+								<>
+									<StatusPill tone="success">Done</StatusPill>
+									<span>Scanned in {Math.round(scan().tookSeconds!)}s</span>
+								</>
+							) : null}
+							{scan().error ? (
+								<span class={styles.error}>{scan().error}</span>
+							) : null}
+						</div>
+					}
+				>
+					<Match when={scan().status === "error"}>
+						<div class={styles.errorBox}>
+							<p class={styles.error}>{scan().error}</p>
+							<label class={styles.fileButton}>
+								Try another file
+								<input
+									type="file"
+									accept={VOD_FILE_ACCEPT}
+									onChange={(e) => {
+										const file = e.currentTarget.files?.[0];
+										e.currentTarget.value = "";
+										if (file) {
+											void startVodScan(file, { telemetry: telemetryOn() });
+										}
+									}}
+								/>
+							</label>
+						</div>
+					</Match>
+					<Match when={scanning()}>
+						<ScanWorkers events={scan().events}>
+							{scan().error ? (
+								<div class={styles.error}>{scan().error}</div>
+							) : null}
+						</ScanWorkers>
+					</Match>
+				</Switch>
 			}
-			telemetry={debug && telemetryOn ? <ScanTelemetryPanel /> : null}
+			telemetry={
+				<Show when={debug() && telemetryOn()}>
+					<ScanTelemetryPanel />
+				</Show>
+			}
 		/>
 	);
 }
 
 function ScanTelemetryPanel() {
-	const { telemetry } = useVodScanProgress();
-	return telemetry ? <TelemetryPanel telemetry={telemetry} /> : null;
-}
-
-/** A saved scan reopened from the landing. */
-function StoredVodView({ name }: { name: string }) {
-	const stored = useStoredVod(name);
-	if (stored.state === "loading") return null;
-	if (stored.state === "missing") {
-		return <NotFound>This VoD is no longer saved.</NotFound>;
-	}
+	const progress = useVodScanProgress();
 	return (
-		<VodSessionView
-			name={name}
-			events={stored.events}
-			running={false}
-			getFrame={(event) =>
-				event.hasFrame && event.id !== undefined
-					? () => loadVodEventFrame(event.id!)
-					: undefined
-			}
-			getScanLog={() => loadVodScanLog(name)}
-			status={null}
-			telemetry={null}
-		/>
+		<Show when={progress().telemetry}>
+			{(telemetry) => <TelemetryPanel telemetry={telemetry()} />}
+		</Show>
 	);
 }
 
-function VodSessionView({
-	name,
-	events,
-	running,
-	getFrame,
-	getScanLog,
-	status,
-	telemetry,
-}: {
+/** A saved scan reopened from the landing. */
+function StoredVodView(props: { name: string }) {
+	const stored = useStoredVod(() => props.name);
+	return (
+		<Switch>
+			<Match when={stored().state === "missing"}>
+				<NotFound>This VoD is no longer saved.</NotFound>
+			</Match>
+			<Match
+				when={(() => {
+					const current = stored();
+					return current.state === "ready" ? current : null;
+				})()}
+			>
+				{(ready) => (
+					<VodSessionView
+						name={props.name}
+						events={ready().events}
+						running={false}
+						getFrame={(event) =>
+							event.hasFrame && event.id !== undefined
+								? () => loadVodEventFrame(event.id!)
+								: undefined
+						}
+						getScanLog={() => loadVodScanLog(props.name)}
+						status={null}
+						telemetry={null}
+					/>
+				)}
+			</Match>
+		</Switch>
+	);
+}
+
+function VodSessionView(props: {
 	name: string;
 	events: ScanEvent[];
 	running: boolean;
 	getFrame: (event: ScanEvent) => (() => Promise<Blob | undefined>) | undefined;
 	getScanLog: GetScanLog;
-	status: React.ReactNode;
-	telemetry: React.ReactNode;
+	status: JSX.Element;
+	telemetry: JSX.Element;
 }) {
 	const [, setParams] = useSearchParamsTyped(scannerSearchParams);
 	const clips = useClips();
 	const user = useUser();
-	const vodClips = clips.filter((clip) => isThisVisitsVodClip(clip, name));
-	const upload = running ? null : sendouUpload(events);
-	const built = cachedBuild(events);
-	const [isRemovingMusic, setIsRemovingMusic] = useState(false);
+	const vodClips = () =>
+		clips().filter((clip) => isThisVisitsVodClip(clip, props.name));
+	const upload = createMemo(() =>
+		props.running ? null : sendouUpload(props.events),
+	);
+	const built = () => cachedBuild(props.events);
+	const [isRemovingMusic, setIsRemovingMusic] = createSignal(false);
 
 	const remove = async () => {
+		const name = props.name;
 		await cancelVodClips();
 		await deleteVod(name);
 		await deleteVodClips((clip) => isThisVisitsVodClip(clip, name));
@@ -179,25 +218,25 @@ function VodSessionView({
 	return (
 		<SessionView
 			kind="vod"
-			built={built}
-			events={events}
+			built={built()}
+			events={props.events}
 			originT={0}
-			clips={vodClips}
+			clips={vodClips()}
 			clipsTitle="Clips"
-			running={running}
-			getFrame={getFrame}
-			getScanLog={getScanLog}
+			running={props.running}
+			getFrame={props.getFrame}
+			getScanLog={props.getScanLog}
 			emptyText={
-				running
+				props.running
 					? "Games appear here as their results screens are found."
 					: "No games were found in this file."
 			}
 			coachHref={(b) =>
-				running || isHistoryOnly(b) || b.match.startsAt === null
+				props.running || isHistoryOnly(b) || b.match.startsAt === null
 					? null
 					: scannerSearchParams.href(SCANNER_PAGE, {
 							view: "coach",
-							name,
+							name: props.name,
 							t: Math.floor(b.match.startsAt),
 						})
 			}
@@ -205,11 +244,11 @@ function VodSessionView({
 				<SessionHeader
 					actions={
 						<>
-							{!running && built.length > 0 ? (
+							{!props.running && built().length > 0 ? (
 								<LinkButton
 									to={scannerSearchParams.href(SCANNER_PAGE, {
 										view: "coach",
-										name,
+										name: props.name,
 									})}
 									size="small"
 									icon={<GraduationCap />}
@@ -217,29 +256,34 @@ function VodSessionView({
 									Coach mode
 								</LinkButton>
 							) : null}
-							{upload?.url ? (
-								user ? (
-									<LinkButton
-										to={upload.url}
-										size="small"
-										variant="outlined"
-										icon={<Video />}
+							<Show when={upload()?.url}>
+								{(url) => (
+									<Show
+										when={user()}
+										fallback={
+											<LogInPopover>
+												<SendouButton
+													size="small"
+													variant="outlined"
+													icon={<Video />}
+												>
+													Add to VoDs
+												</SendouButton>
+											</LogInPopover>
+										}
 									>
-										Add to VoDs
-									</LinkButton>
-								) : (
-									<LogInPopover>
-										<SendouButton
+										<LinkButton
+											to={url()}
 											size="small"
 											variant="outlined"
 											icon={<Video />}
 										>
 											Add to VoDs
-										</SendouButton>
-									</LogInPopover>
-								)
-							) : null}
-							{!running ? (
+										</LinkButton>
+									</Show>
+								)}
+							</Show>
+							{!props.running ? (
 								<SendouButton
 									size="small"
 									variant="outlined"
@@ -251,14 +295,14 @@ function VodSessionView({
 							) : null}
 							<ExportMenu
 								built={info.built}
-								events={events}
-								source={{ label: name, originT: 0 }}
+								events={props.events}
+								source={{ label: props.name, originT: 0 }}
 								clipsByMatch={info.clipsByMatch}
-								fileBase={name.replace(/\.[^.]+$/, "")}
+								fileBase={props.name.replace(/\.[^.]+$/, "")}
 							/>
-							{!running ? (
+							{!props.running ? (
 								<FormWithConfirm
-									dialogHeading={`Delete the scan of "${name}"?`}
+									dialogHeading={`Delete the scan of "${props.name}"?`}
 									description="Its games, frames and clips are removed from this browser. The file itself is untouched."
 									onConfirm={() => void remove()}
 								>
@@ -274,23 +318,31 @@ function VodSessionView({
 						</>
 					}
 				>
-					<div className={styles.title}>{name}</div>
-					{upload?.problem ? (
-						<div className={styles.partial}>
-							Add to VoDs unavailable: {upload.problem}
-						</div>
-					) : null}
+					<div class={styles.title}>{props.name}</div>
+					<Show when={upload()?.problem}>
+						{(problem) => (
+							<div class={styles.partial}>
+								Add to VoDs unavailable: {problem()}
+							</div>
+						)}
+					</Show>
 				</SessionHeader>
 			)}
 		>
-			{status}
-			{!running && events.length > 0 ? (
-				<VodClipsPanel key={name} name={name} events={events} />
-			) : null}
-			{telemetry}
-			{isRemovingMusic ? (
-				<VodMusicDialog name={name} onClose={() => setIsRemovingMusic(false)} />
-			) : null}
+			{props.status}
+			<Show
+				when={!props.running && props.events.length > 0 ? props.name : null}
+				keyed
+			>
+				{(name) => <VodClipsPanel name={name} events={props.events} />}
+			</Show>
+			{props.telemetry}
+			<Show when={isRemovingMusic()}>
+				<VodMusicDialog
+					name={props.name}
+					onClose={() => setIsRemovingMusic(false)}
+				/>
+			</Show>
 		</SessionView>
 	);
 }
@@ -299,30 +351,32 @@ function seconds(ms: number) {
 	return `${(ms / 1000).toFixed(1)} s`;
 }
 
-function TelemetryPanel({ telemetry }: { telemetry: ScanTelemetry }) {
-	const detectors = Object.entries(telemetry.detectors).sort(([a], [b]) =>
-		a.localeCompare(b),
-	);
-	const coveredS = telemetry.activeVideoS + telemetry.skimVideoS;
+function TelemetryPanel(props: { telemetry: ScanTelemetry }) {
+	const detectors = () =>
+		Object.entries(props.telemetry.detectors).sort(([a], [b]) =>
+			a.localeCompare(b),
+		);
+	const coveredS = () =>
+		props.telemetry.activeVideoS + props.telemetry.skimVideoS;
 	return (
-		<details className={styles.telemetry}>
+		<details class={styles.telemetry}>
 			<summary>
-				telemetry · analyzed {telemetry.analyzedFrames}/
-				{telemetry.decodedFrames} decoded frames
-				{telemetry.undecodedFrames > 0
-					? ` (${telemetry.undecodedFrames} samples left undecoded)`
+				telemetry · analyzed {props.telemetry.analyzedFrames}/
+				{props.telemetry.decodedFrames} decoded frames
+				{props.telemetry.undecodedFrames > 0
+					? ` (${props.telemetry.undecodedFrames} samples left undecoded)`
 					: null}
-				{coveredS > 0
-					? ` · skimmed ${formatTime(telemetry.skimVideoS)} of ${formatTime(coveredS)}`
+				{coveredS() > 0
+					? ` · skimmed ${formatTime(props.telemetry.skimVideoS)} of ${formatTime(coveredS())}`
 					: null}
-				{telemetry.wallMs > 0
-					? ` · ${formatTime(telemetry.wallMs / 1000)} cpu`
+				{props.telemetry.wallMs > 0
+					? ` · ${formatTime(props.telemetry.wallMs / 1000)} cpu`
 					: null}
-				{telemetry.gpuScans > 0
-					? ` · WebGPU in ${telemetry.gpuScans} workers, ${formatTime(telemetry.gpuWaitMs / 1000)} waited`
+				{props.telemetry.gpuScans > 0
+					? ` · WebGPU in ${props.telemetry.gpuScans} workers, ${formatTime(props.telemetry.gpuWaitMs / 1000)} waited`
 					: null}
-				{telemetry.readbacks > 0
-					? ` · ${telemetry.readbacks} frames read back (${telemetry.gateReads} as gate ROIs, ${telemetry.gateReadsWhole} of them then whole) in ${seconds(telemetry.readbackMs)}, ${seconds(telemetry.readbackWaitMs)} waited on readback, ${seconds(telemetry.decodeWaitMs)} on decode`
+				{props.telemetry.readbacks > 0
+					? ` · ${props.telemetry.readbacks} frames read back (${props.telemetry.gateReads} as gate ROIs, ${props.telemetry.gateReadsWhole} of them then whole) in ${seconds(props.telemetry.readbackMs)}, ${seconds(props.telemetry.readbackWaitMs)} waited on readback, ${seconds(props.telemetry.decodeWaitMs)} on decode`
 					: null}
 			</summary>
 			<table>
@@ -338,17 +392,19 @@ function TelemetryPanel({ telemetry }: { telemetry: ScanTelemetry }) {
 					</tr>
 				</thead>
 				<tbody>
-					{detectors.map(([id, d]) => (
-						<tr key={id}>
-							<td>{id}</td>
-							<td>{d.checks}</td>
-							<td>{d.gatePasses}</td>
-							<td>{Math.round(d.gateMs)}</td>
-							<td>{d.parses}</td>
-							<td>{Math.round(d.parseMs)}</td>
-							<td>{d.suppressedParses}</td>
-						</tr>
-					))}
+					<For each={detectors()} keyed={([id]) => id}>
+						{(entry) => (
+							<tr>
+								<td>{entry()[0]}</td>
+								<td>{entry()[1].checks}</td>
+								<td>{entry()[1].gatePasses}</td>
+								<td>{Math.round(entry()[1].gateMs)}</td>
+								<td>{entry()[1].parses}</td>
+								<td>{Math.round(entry()[1].parseMs)}</td>
+								<td>{entry()[1].suppressedParses}</td>
+							</tr>
+						)}
+					</For>
 				</tbody>
 			</table>
 		</details>

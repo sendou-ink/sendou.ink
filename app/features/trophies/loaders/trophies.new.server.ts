@@ -1,8 +1,8 @@
-import type { LoaderFunctionArgs } from "react-router";
 import * as R from "remeda";
 import { requireUser } from "~/features/auth/core/user.server";
 import * as TournamentOrganizationRepository from "~/features/tournament-organization/TournamentOrganizationRepository.server";
 import { hasPermission } from "~/modules/permissions/utils";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import type { SerializeFrom } from "~/utils/remix";
 import * as TrophyRepository from "../TrophyRepository.server";
 import { canBackfillTrophies, canReviewTrophies } from "../trophies-utils";

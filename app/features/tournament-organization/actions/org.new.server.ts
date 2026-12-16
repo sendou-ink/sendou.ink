@@ -1,8 +1,8 @@
-import { redirect } from "react-router";
 import { requireUser } from "~/features/auth/core/user.server";
 import { tournamentOrganizationPage } from "~/features/tournament-organization/tournament-organization-urls";
 import { defineAction } from "~/form/define-action.server";
 import { requireRole } from "~/modules/permissions/guards.server";
+import { redirect } from "~/utils/http";
 import { errorToastIfFalsy } from "~/utils/remix.server";
 import * as TournamentOrganizationRepository from "../TournamentOrganizationRepository.server";
 import { TOURNAMENT_ORGANIZATION } from "../tournament-organization-constants";

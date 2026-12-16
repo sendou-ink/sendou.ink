@@ -1,4 +1,3 @@
-import { redirect } from "react-router";
 import * as R from "remeda";
 import { notify } from "~/features/notifications/core/notify.server";
 import { defineAction } from "~/form/define-action.server";
@@ -6,6 +5,7 @@ import {
 	requirePermission,
 	requireRole,
 } from "~/modules/permissions/guards.server";
+import { redirect } from "~/utils/http";
 import { notFoundIfNullish } from "~/utils/remix.server";
 import { idObject } from "~/utils/schema";
 import { assertUnreachable } from "~/utils/types";

@@ -1,4 +1,3 @@
-import { redirect } from "react-router";
 import { requireUser } from "~/features/auth/core/user.server";
 import * as Badges from "~/features/badges/core/Badges.server";
 import * as ShowcaseTournaments from "~/features/front-page/core/ShowcaseTournaments.server";
@@ -7,6 +6,7 @@ import { tournamentOrganizationPage } from "~/features/tournament-organization/t
 import { defineAction } from "~/form/define-action.server";
 import { getServerTFunction } from "~/modules/i18n/i18next.server";
 import { requirePermission } from "~/modules/permissions/guards.server";
+import { redirect } from "~/utils/http";
 import { errorToastIfFalsy } from "~/utils/remix.server";
 import { mySlugify } from "~/utils/urls";
 import { refreshTentativeTiersCache } from "../core/tentativeTiers.server";

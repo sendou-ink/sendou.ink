@@ -1,10 +1,16 @@
 import type { TFunction } from "i18next";
-import { ChevronsLeft, ListOrdered, ListPlus } from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
+import {
+	type Accessor,
+	createEffect,
+	createMemo,
+	createSignal,
+	useContext,
+} from "solid-js";
+import { ChevronsLeft, ListOrdered, ListPlus } from "~/components/icons/lucide";
 import { BroadcastObsAudioContext } from "~/features/broadcast/broadcast-obs-audio-context";
 import { formatClock } from "~/features/broadcast/broadcast-utils";
 import * as ObsWebSocket from "~/features/broadcast/core/ObsWebSocket";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import type * as StreamDeck from "~/modules/stream-deck/stream-deck";
 import { BROADCAST_VOLUME_SAVE_INTERVAL_MS } from "./broadcast-cast-constants";
 import { ADVANCE_ICONS, SCENE_ICONS } from "./broadcast-cast-icons";
@@ -16,85 +22,96 @@ const RELEASED_VOLUME_HOLD_MS = 3000;
 /**
  * Mutes the capture card in OBS through its WebSocket server while the scene on screen covers the game footage, and
  * unmutes it once the footage is back (or the setting is turned off). Only the page opened from a user's OBS URL does
- * (see `BroadcastObsAudioContext`), not the dashboard's previews or the designer.
+ * (see `BroadcastObsAudioContext`), not the dashboard's previews or the designer. `isFootageShown` is an accessor.
  */
-export function useObsCaptureMute(isFootageShown: boolean) {
-	const obsAudio = React.useContext(BroadcastObsAudioContext);
-	const connectionRef = React.useRef<ObsWebSocket.ObsConnection | null>(null);
-	const isFootageShownRef = React.useRef(isFootageShown);
-	const inputName = obsAudio?.inputName;
-	const port = obsAudio?.port;
-	const password = obsAudio?.password ?? null;
+export function useObsCaptureMute(isFootageShown: Accessor<boolean>) {
+	const obsAudio = useContext(BroadcastObsAudioContext);
+	let connection: ObsWebSocket.ObsConnection | null = null;
+	// effects run on every change of what they read, these only change with the values themselves
+	const isFootageShownMemo = createMemo(isFootageShown);
+	const inputName = createMemo(() => obsAudio()?.inputName);
+	const port = createMemo(() => obsAudio()?.port);
+	const password = createMemo(() => obsAudio()?.password ?? null);
 
-	React.useEffect(() => {
-		isFootageShownRef.current = isFootageShown;
-		connectionRef.current?.request("SetInputMute", {
-			inputName,
-			inputMuted: !isFootageShown,
-		});
-	}, [isFootageShown, inputName]);
+	createEffect(
+		() => ({ isShown: isFootageShownMemo(), name: inputName() }),
+		({ isShown, name }) => {
+			connection?.request("SetInputMute", {
+				inputName: name,
+				inputMuted: !isShown,
+			});
+		},
+	);
 
-	React.useEffect(() => {
-		if (!inputName || !port) return;
+	createEffect(
+		() => ({ name: inputName(), obsPort: port(), obsPassword: password() }),
+		({ name, obsPort, obsPassword }) => {
+			if (!name || !obsPort) return;
 
-		const connection = ObsWebSocket.connect({
-			port,
-			password,
-			onIdentified: () =>
-				connection.request("SetInputMute", {
-					inputName,
-					inputMuted: !isFootageShownRef.current,
-				}),
-		});
-		connectionRef.current = connection;
+			const connected = ObsWebSocket.connect({
+				port: obsPort,
+				password: obsPassword,
+				onIdentified: () =>
+					connected.request("SetInputMute", {
+						inputName: name,
+						inputMuted: !isFootageShownMemo(),
+					}),
+			});
+			connection = connected;
 
-		return () => {
-			connection.request("SetInputMute", { inputName, inputMuted: false });
-			connection.close();
-			connectionRef.current = null;
-		};
-	}, [inputName, port, password]);
+			return () => {
+				connected.request("SetInputMute", {
+					inputName: name,
+					inputMuted: false,
+				});
+				connected.close();
+				connection = null;
+			};
+		},
+	);
 }
 
 /**
  * A volume fader saved as it moves, at most every so often, showing the value it's moved to until the state with it
- * saved arrives. Pass `change` to the fader's input and `release` to it being let go.
+ * saved arrives. Pass `change` to the fader's input and `release` to it being let go. `saved` is an accessor, so is
+ * `volume` of the result.
  */
-export function useVolumeFader({
-	saved,
-	save,
-}: {
+export function useVolumeFader(options: {
 	/** The volume as saved, 0-100. */
-	saved: number;
+	saved: () => number;
 	save: (volume: number) => void;
 }) {
-	const [draft, setDraft] = React.useState<{
+	const [draft, setDraft] = createSignal<{
 		volume: number;
 		isReleased: boolean;
 	} | null>(null);
-	const lastSaveAt = React.useRef(0);
-	const pendingSave = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-	const volume =
-		draft && (!draft.isReleased || draft.volume !== saved)
-			? draft.volume
-			: saved;
+	let lastSaveAt = 0;
+	let pendingSave: ReturnType<typeof setTimeout> | null = null;
+	const volume = () => {
+		const current = draft();
+
+		return current &&
+			(!current.isReleased || current.volume !== options.saved())
+			? current.volume
+			: options.saved();
+	};
 
 	const saveNow = (newVolume: number) => {
-		if (pendingSave.current) clearTimeout(pendingSave.current);
-		pendingSave.current = null;
-		lastSaveAt.current = Date.now();
-		save(newVolume);
+		if (pendingSave) clearTimeout(pendingSave);
+		pendingSave = null;
+		lastSaveAt = Date.now();
+		options.save(newVolume);
 	};
 
 	const change = (newVolume: number) => {
 		setDraft({ volume: newVolume, isReleased: false });
 
-		const sinceLastSave = Date.now() - lastSaveAt.current;
+		const sinceLastSave = Date.now() - lastSaveAt;
 		if (sinceLastSave >= BROADCAST_VOLUME_SAVE_INTERVAL_MS) {
 			saveNow(newVolume);
 		} else {
-			if (pendingSave.current) clearTimeout(pendingSave.current);
-			pendingSave.current = setTimeout(
+			if (pendingSave) clearTimeout(pendingSave);
+			pendingSave = setTimeout(
 				() => saveNow(newVolume),
 				BROADCAST_VOLUME_SAVE_INTERVAL_MS - sinceLastSave,
 			);
@@ -102,14 +119,15 @@ export function useVolumeFader({
 	};
 
 	const release = () => {
-		if (!draft || draft.isReleased) return;
+		const current = draft();
+		if (!current || current.isReleased) return;
 
-		if (pendingSave.current) saveNow(draft.volume);
-		const released = { ...draft, isReleased: true };
+		if (pendingSave) saveNow(current.volume);
+		const released = { ...current, isReleased: true };
 		setDraft(released);
 		// a save that never comes back (or a volume changed by someone else since) shows the saved volume after all
 		setTimeout(
-			() => setDraft((current) => (current === released ? null : current)),
+			() => setDraft((latest) => (latest === released ? null : latest)),
 			RELEASED_VOLUME_HOLD_MS,
 		);
 	};
@@ -120,14 +138,14 @@ export function useVolumeFader({
 /**
  * What the dashboard's Stream Deck keys look like: the scene on air red, the scene edited and the queue item key
  * (with the item's scene) bordered, the advance key blue while the item goes on air by itself, Take green (orange in
- * its last seconds) with its countdown or game cue.
+ * its last seconds) with its countdown or game cue. `keys` is an accessor, so is the result.
  */
 export function useStreamDeckFaces(
-	keys: CastStreamDeck.Key[],
-): StreamDeck.KeyFace[] {
+	keys: Accessor<CastStreamDeck.Key[]>,
+): Accessor<StreamDeck.KeyFace[]> {
 	const { t } = useTranslation(["broadcast"]);
 
-	return keys.map((key) => keyFace(key, t));
+	return () => keys().map((key) => keyFace(key, t));
 }
 
 function keyFace(

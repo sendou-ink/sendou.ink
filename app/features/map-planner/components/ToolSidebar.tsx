@@ -1,4 +1,6 @@
-import clsx from "clsx";
+import { dynamic } from "@solidjs/web";
+import { createSignal } from "solid-js";
+import { SendouButton } from "~/components/elements/Button";
 import {
 	Circle,
 	Eraser,
@@ -13,10 +15,9 @@ import {
 	Trash2,
 	Type,
 	Undo2,
-} from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
-import { SendouButton } from "~/components/elements/Button";
+} from "~/components/icons/lucide";
+import { useExternalStore } from "~/hooks/useExternalStore";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import * as Hotkeys from "../canvas/Hotkeys";
 import * as PlanChrome from "../core/PlanChrome";
 import * as PlanCommands from "../core/PlanCommands";
@@ -68,69 +69,79 @@ const INK_CHOICES = [
  * when they differ). On narrow screens the tools and styles fold away behind a button showing
  * the tool in hand.
  */
-export function ToolSidebar({
-	editor,
-	selection,
-	tools,
-	className,
-}: {
+export function ToolSidebar(props: {
 	editor: PlanEditor;
 	selection: PlanSelection.PlanSelection;
 	tools: PlanTools.PlanTools;
-	className?: string;
+	class?: string;
 }) {
 	const { t } = useTranslation(["plans", "common"]);
-	const [isExpanded, setIsExpanded] = React.useState(false);
-	const [isMac] = React.useState(Hotkeys.isMac);
-	const canUndo = React.useSyncExternalStore(editor.subscribe, editor.canUndo);
-	const canRedo = React.useSyncExternalStore(editor.subscribe, editor.canRedo);
+	const editor = props.editor;
+	const selection = props.selection;
+	const tools = props.tools;
+	const [isExpanded, setIsExpanded] = createSignal(false);
+	const isMac = Hotkeys.isMac();
+	const canUndo = useExternalStore(
+		editor.subscribe,
+		editor.canUndo,
+		editor.canUndo,
+	);
+	const canRedo = useExternalStore(
+		editor.subscribe,
+		editor.canRedo,
+		editor.canRedo,
+	);
 	const teamColors = useDerived(() => PlanChrome.teamColors(editor));
 	const shown = useDerived(() =>
 		PlanChrome.drawingStyle({ editor, selection, tools }),
 	);
-	const toolState = React.useSyncExternalStore(tools.subscribe, tools.get);
-	const currentSelection = React.useSyncExternalStore(
+	const toolState = useExternalStore(tools.subscribe, tools.get, tools.get);
+	const currentSelection = useExternalStore(
 		selection.subscribe,
+		selection.get,
 		selection.get,
 	);
 
-	const selectedIds = PlanSelection.selectedDrawingIds(currentSelection);
+	const selectedIds = () =>
+		PlanSelection.selectedDrawingIds(currentSelection());
 
 	const applyStyle = (style: {
 		color?: string;
 		size?: DrawingSize;
 		lineStyle?: LineStyle;
 	}) => PlanTools.applyStyle({ tools, editor, selection }, style);
-	const ToolInHandIcon = TOOL_ICONS[toolState.tool];
-	const isInkTool = toolState.tool === "ink";
+	const ToolInHandIcon = dynamic(() => TOOL_ICONS[toolState().tool]);
+	const isInkTool = () => toolState().tool === "ink";
 
 	return (
-		<div className={clsx(styles.sidebar, className)} data-expanded={isExpanded}>
+		<div
+			class={[styles.sidebar, props.class]}
+			data-expanded={String(isExpanded())}
+		>
 			<SendouButton
 				variant="minimal"
 				shape="square"
 				icon={<ToolInHandIcon />}
 				aria-label={t("plans:drawingTools")}
 				title={t("plans:drawingTools")}
-				aria-expanded={isExpanded}
-				className={styles.expandButton}
-				onClick={() => setIsExpanded(!isExpanded)}
+				aria-expanded={isExpanded() ? "true" : "false"}
+				class={styles.expandButton}
+				onClick={() => setIsExpanded(!isExpanded())}
 				testId="plan-tools-expand-button"
 			/>
-			<div className={clsx(styles.group, styles.collapsible)}>
+			<div class={`${styles.group} ${styles.collapsible}`}>
 				{PlanTools.TOOLS.map((tool) => {
 					const Icon = TOOL_ICONS[tool];
-					const name = t(`plans:tool.${tool}`);
+					const name = () => t(`plans:tool.${tool}`);
 					return (
 						<SendouButton
-							key={tool}
 							variant="minimal"
 							shape="square"
 							icon={<Icon />}
-							aria-label={name}
-							title={`${name} (${PlanHotkeys.hint({ type: "tool", tool }, { isMac })})`}
-							aria-pressed={toolState.tool === tool}
-							className={styles.toggle}
+							aria-label={name()}
+							title={`${name()} (${PlanHotkeys.hint({ type: "tool", tool }, { isMac })})`}
+							aria-pressed={toolState().tool === tool ? "true" : "false"}
+							class={styles.toggle}
 							onClick={() => {
 								tools.set({ tool });
 								setIsExpanded(false);
@@ -141,74 +152,68 @@ export function ToolSidebar({
 				})}
 			</div>
 			{/* both stay laid out, so switching to or from the ink tool doesn't resize the sidebar */}
-			<div className={clsx(styles.styleSlot, styles.collapsible)}>
-				<div className={styles.styleChoices} inert={!isInkTool}>
-					<div className={clsx(styles.group, styles.inks)}>
+			<div class={`${styles.styleSlot} ${styles.collapsible}`}>
+				<div class={styles.styleChoices} inert={!isInkTool()}>
+					<div class={`${styles.group} ${styles.inks}`}>
 						{INK_CHOICES.map(({ value, name }) => (
 							<button
-								key={name}
 								type="button"
-								className={clsx(styles.swatch, {
-									[styles.neutralSwatch]: value === 0,
-								})}
-								style={
-									{
-										"--swatch-color":
-											value === 0 ? undefined : teamColors[value - 1],
-									} as React.CSSProperties
-								}
+								class={[styles.swatch, { [styles.neutralSwatch]: value === 0 }]}
+								style={{
+									"--swatch-color":
+										value === 0 ? undefined : teamColors()[value - 1],
+								}}
 								aria-label={t(`plans:ink.${name}`)}
 								title={`${t(`plans:ink.${name}`)} (${PlanHotkeys.hint({ type: "nextInk" }, { isMac })})`}
-								aria-pressed={toolState.ink === value}
+								aria-pressed={toolState().ink === value ? "true" : "false"}
 								onClick={() => tools.set({ ink: value })}
 								data-testid={`plan-ink-${name}`}
 							/>
 						))}
 					</div>
 				</div>
-				<div className={styles.styleChoices} inert={isInkTool}>
-					<div className={styles.group}>
+				<div class={styles.styleChoices} inert={isInkTool()}>
+					<div class={styles.group}>
 						{PlanTools.DRAWING_COLORS.map((color) => (
 							<button
-								key={color}
 								type="button"
-								className={styles.swatch}
-								style={{ "--swatch-color": color } as React.CSSProperties}
+								class={styles.swatch}
+								style={{ "--swatch-color": color }}
 								aria-label={t(`plans:color.${COLOR_NAMES[color]}`)}
 								title={t(`plans:color.${COLOR_NAMES[color]}`)}
-								aria-pressed={shown.color === color}
+								aria-pressed={shown().color === color ? "true" : "false"}
 								onMouseDown={keepFocus}
 								onClick={() => applyStyle({ color })}
 								data-testid={`plan-color-${COLOR_NAMES[color]}`}
 							/>
 						))}
 					</div>
-					<div className={clsx(styles.group, styles.sizes)}>
+					<div class={`${styles.group} ${styles.sizes}`}>
 						{DRAWING_SIZES.map((size) => (
 							<button
-								key={size}
 								type="button"
-								className={styles.size}
+								class={styles.size}
 								data-size={size}
 								aria-label={t(`plans:size.${size}`)}
 								title={t(`plans:size.${size}`)}
-								aria-pressed={shown.size === size}
+								aria-pressed={shown().size === size ? "true" : "false"}
 								onMouseDown={keepFocus}
 								onClick={() => applyStyle({ size })}
 								data-testid={`plan-size-${size}`}
 							/>
 						))}
 					</div>
-					<div className={clsx(styles.group, styles.lineStyles)}>
+					<div class={`${styles.group} ${styles.lineStyles}`}>
 						{LINE_STYLES.map((lineStyle) => (
 							<button
-								key={lineStyle}
 								type="button"
-								className={styles.lineStyle}
+								class={styles.lineStyle}
 								data-line-style={lineStyle}
 								aria-label={t(`plans:lineStyle.${lineStyle}`)}
 								title={`${t(`plans:lineStyle.${lineStyle}`)} (${PlanHotkeys.hint({ type: "nextLineStyle" }, { isMac })})`}
-								aria-pressed={shown.lineStyle === lineStyle}
+								aria-pressed={
+									shown().lineStyle === lineStyle ? "true" : "false"
+								}
 								onMouseDown={keepFocus}
 								onClick={() => applyStyle({ lineStyle })}
 								data-testid={`plan-line-style-${lineStyle}`}
@@ -217,15 +222,15 @@ export function ToolSidebar({
 					</div>
 				</div>
 			</div>
-			<div className={styles.group}>
+			<div class={styles.group}>
 				<SendouButton
 					variant="minimal"
 					shape="square"
 					icon={<Undo2 />}
 					aria-label={t("plans:undo")}
 					title={`${t("plans:undo")} (${PlanHotkeys.hint({ type: "undo" }, { isMac })})`}
-					isDisabled={!canUndo}
-					onClick={editor.undo}
+					isDisabled={!canUndo()}
+					onClick={() => editor.undo()}
 					testId="plan-undo-button"
 				/>
 				<SendouButton
@@ -234,8 +239,8 @@ export function ToolSidebar({
 					icon={<Redo2 />}
 					aria-label={t("plans:redo")}
 					title={`${t("plans:redo")} (${PlanHotkeys.hint({ type: "redo" }, { isMac })})`}
-					isDisabled={!canRedo}
-					onClick={editor.redo}
+					isDisabled={!canRedo()}
+					onClick={() => editor.redo()}
 					testId="plan-redo-button"
 				/>
 				<SendouButton
@@ -244,10 +249,10 @@ export function ToolSidebar({
 					icon={<Trash2 />}
 					aria-label={t("plans:deleteSelected")}
 					title={t("plans:deleteSelected")}
-					isDisabled={selectedIds.length === 0}
+					isDisabled={selectedIds().length === 0}
 					onClick={() =>
 						editor.apply(
-							PlanCommands.removeDrawings(editor.getDocument(), selectedIds),
+							PlanCommands.removeDrawings(editor.getDocument(), selectedIds()),
 						)
 					}
 					testId="plan-delete-button"
@@ -258,6 +263,6 @@ export function ToolSidebar({
 }
 
 /** Keeps the focus where it is, e.g. in a label being typed, which the style then applies to. */
-function keepFocus(event: React.MouseEvent) {
+function keepFocus(event: MouseEvent) {
 	event.preventDefault();
 }

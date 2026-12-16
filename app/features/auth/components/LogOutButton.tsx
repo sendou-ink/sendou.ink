@@ -1,14 +1,16 @@
-import { LogOut } from "lucide-react";
-import { useTranslation } from "react-i18next";
 import { SendouButton } from "~/components/elements/Button";
+import { LogOut } from "~/components/icons/lucide";
 import { unsubscribeFromPush } from "~/features/notifications/core/pushSubscription";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { LOG_OUT_URL } from "~/utils/urls";
 
 /** Logs the user out, first unsubscribing this browser from their push notifications. */
-export function LogOutButton({ className }: { className?: string }) {
+export function LogOutButton(props: { class?: string }) {
 	const { t } = useTranslation(["common"]);
 
-	const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+	const handleSubmit = async (
+		event: SubmitEvent & { currentTarget: HTMLFormElement },
+	) => {
 		event.preventDefault();
 		const form = event.currentTarget;
 		await unsubscribeFromPush();
@@ -19,7 +21,7 @@ export function LogOutButton({ className }: { className?: string }) {
 		<form
 			method="post"
 			action={LOG_OUT_URL}
-			className={className}
+			class={props.class}
 			onSubmit={handleSubmit}
 		>
 			<SendouButton

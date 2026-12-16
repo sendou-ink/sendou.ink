@@ -1,8 +1,8 @@
-import type { LoaderFunctionArgs } from "react-router";
 import { broadcastParamsSchema } from "~/features/broadcast/broadcast-schemas";
 import { requireBroadcastProducer } from "~/features/broadcast/broadcast-utils.server";
 import * as BroadcastHub from "~/features/broadcast/core/BroadcastHub.server";
 import { tournamentFromParams } from "~/features/tournament-bracket/core/Tournament.server";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import { notFoundIfNullish, parseParams } from "~/utils/remix.server";
 import { CAST_LAYOUT } from "../broadcast-cast-layout.server";
 

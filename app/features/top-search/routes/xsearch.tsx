@@ -1,6 +1,4 @@
-import { useTranslation } from "react-i18next";
-import type { MetaFunction } from "react-router";
-import { useLoaderData } from "react-router";
+import { For } from "solid-js";
 import {
 	SendouChipRadio,
 	SendouChipRadioGroup,
@@ -15,19 +13,20 @@ import { LocaleTimeRange } from "~/components/LocaleTimeRange";
 import { Main } from "~/components/Main";
 import { Pagination } from "~/components/Pagination";
 import { topSearchPage } from "~/features/top-search/top-search-urls";
+import { useLoaderData } from "~/glue/matches";
 import { useSearchParamPagination } from "~/hooks/useSearchParamPagination";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { rankedModesShort } from "~/modules/in-game-lists/modes";
 import { useSearchParamsTyped } from "~/modules/search-params/hooks";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags, ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { navIconUrl } from "~/utils/urls";
 import { DivisionImage } from "../components/DivisionImage";
 import { LeaderboardPlacementsTable } from "../components/Placements";
-import { loader } from "../loaders/xsearch.server";
+import type { loader } from "../loaders/xsearch.server";
 import { topSearchSearchParams } from "../top-search-search-params";
 import { type MonthYear, monthYearToSpan } from "../top-search-utils";
-
-export { loader };
 
 const DIVISIONS = ["WEST", "JPN"] as const;
 
@@ -54,19 +53,27 @@ export default function XSearchPage() {
 	const data = useLoaderData<typeof loader>();
 	const pagination = useSearchParamPagination({
 		definition: topSearchSearchParams,
-		currentPage: data.currentPage,
-		pagesCount: data.pagesCount,
+		currentPage: () => data.currentPage,
+		pagesCount: () => data.pagesCount,
 	});
 
 	return (
-		<Main halfWidth className="stack lg">
-			<div className="stack md">
+		<Main halfWidth class="stack lg">
+			<div class="stack md">
 				<SeasonMonthsSelect />
 				<ModeFilter />
 				<DivisionFilter />
 			</div>
 			<LeaderboardPlacementsTable placements={data.placements} />
-			{data.pagesCount > 1 ? <Pagination {...pagination} /> : null}
+			{data.pagesCount > 1 ? (
+				<Pagination
+					currentPage={pagination.currentPage()}
+					pagesCount={pagination.pagesCount()}
+					nextPage={pagination.nextPage}
+					previousPage={pagination.previousPage}
+					setPage={pagination.setPage}
+				/>
+			) : null}
 		</Main>
 	);
 }
@@ -76,51 +83,48 @@ function SeasonMonthsSelect() {
 	const data = useLoaderData<typeof loader>();
 	const [params, setParams] = useSearchParamsTyped(topSearchSearchParams);
 
-	const selected = {
-		month: params.month ?? data.availableMonthYears[0].month,
-		year: params.year ?? data.availableMonthYears[0].year,
-	};
+	const selected = () => ({
+		month: params().month ?? data.availableMonthYears[0].month,
+		year: params().year ?? data.availableMonthYears[0].year,
+	});
 
 	return (
 		<SendouSelect
 			label={t("common:leaderboard.season")}
-			selectedKey={monthYearToKey(selected)}
+			selectedKey={monthYearToKey(selected())}
 			onSelectionChange={(key) => setParams(keyToMonthYear(String(key)))}
 			items={monthYearsGroupedByYear(data.availableMonthYears)}
 			data-testid="xsearch-select"
 		>
-			{({ year, monthYears }) => (
-				<SendouSelectItemSection heading={year} key={year}>
-					{monthYears.map((monthYear) => (
-						<SendouSelectItem
-							key={monthYearToKey(monthYear)}
-							id={monthYearToKey(monthYear)}
-							textValue={monthYearSpanTextValue(monthYear)}
-						>
-							<MonthYearSpan monthYear={monthYear} />
-						</SendouSelectItem>
-					))}
+			{(group: MonthYearsOfYear) => (
+				<SendouSelectItemSection heading={group.year}>
+					<For each={group.monthYears} keyed={monthYearToKey}>
+						{(monthYear) => (
+							<SendouSelectItem
+								id={monthYearToKey(monthYear())}
+								textValue={monthYearSpanTextValue(monthYear())}
+							>
+								<MonthYearSpan monthYear={monthYear()} />
+							</SendouSelectItem>
+						)}
+					</For>
 				</SendouSelectItemSection>
 			)}
 		</SendouSelect>
 	);
 }
 
-/**
- * Its own component because React Aria snapshots item content when building the collection,
- * before hydration and thus before locale aware formatting is available.
- */
-function MonthYearSpan({ monthYear }: { monthYear: MonthYear }) {
-	const span = monthYearToSpan(monthYear);
+function MonthYearSpan(props: { monthYear: MonthYear }) {
+	const span = () => monthYearToSpan(props.monthYear);
 
 	return (
 		<LocaleTimeRange
-			from={span.from}
-			to={span.to}
+			from={span().from}
+			to={span().to}
 			options={{ month: "numeric", year: "numeric" }}
 			inline
 			wallClock
-			data-testid={`xsearch-select-option-${monthYearToKey(monthYear)}`}
+			data-testid={`xsearch-select-option-${monthYearToKey(props.monthYear)}`}
 		/>
 	);
 }
@@ -133,13 +137,12 @@ function ModeFilter() {
 		<SendouChipRadioGroup wrap>
 			{rankedModesShort.map((mode) => (
 				<SendouChipRadio
-					key={mode}
 					name="mode"
 					value={mode}
-					checked={params.mode === mode}
+					checked={params().mode === mode}
 					onChange={() => setParams({ mode })}
 				>
-					<span className="stack horizontal xs items-center">
+					<span class="stack horizontal xs items-center">
 						<ModeImage mode={mode} size={18} />
 						{t(`game-misc:MODE_LONG_${mode}`)}
 					</span>
@@ -157,18 +160,17 @@ function DivisionFilter() {
 		<SendouChipRadioGroup>
 			{DIVISIONS.map((region) => (
 				<SendouChipRadio
-					key={region}
 					name="region"
 					value={region}
-					checked={params.region === region}
+					checked={params().region === region}
 					onChange={() => setParams({ region })}
 				>
-					<span className="stack horizontal xs items-center">
+					<span class="stack horizontal xs items-center">
 						<DivisionImage
 							region={region}
 							size={18}
 							alt=""
-							inverted={params.region === region}
+							inverted={params().region === region}
 						/>
 						{t(`common:divisions.${region}`)}
 					</span>
@@ -177,6 +179,8 @@ function DivisionFilter() {
 		</SendouChipRadioGroup>
 	);
 }
+
+type MonthYearsOfYear = ReturnType<typeof monthYearsGroupedByYear>[number];
 
 function monthYearToKey({ month, year }: MonthYear) {
 	return `${month}-${year}`;
@@ -206,6 +210,7 @@ function monthYearsGroupedByYear(monthYears: Array<MonthYear>) {
 		.sort(([yearA], [yearB]) => Number(yearB) - Number(yearA))
 		.map(([year, monthYearsOfYear]) => ({
 			year,
+			key: year,
 			monthYears: (monthYearsOfYear ?? []).sort((a, b) => b.month - a.month),
 		}));
 }

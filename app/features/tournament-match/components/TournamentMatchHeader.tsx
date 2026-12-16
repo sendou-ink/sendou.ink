@@ -5,32 +5,30 @@ import type { BracketsPageState } from "~/features/tournament-bracket/routes/to.
 import { tournamentBracketsPage } from "~/features/tournament-bracket/tournament-bracket-urls";
 import type { TournamentMatchLoaderData } from "../loaders/to.$id.matches.$mid.server";
 
-export function TournamentMatchHeader({
-	data,
-}: {
+export function TournamentMatchHeader(props: {
 	data: TournamentMatchLoaderData;
 }) {
 	const tournament = useTournament();
 
-	const { bracketName, roundName } = data.bracketContext.names;
-
 	return (
 		<MatchPageHeader
-			subtitle={bracketName}
+			subtitle={props.data.bracketContext.names.bracketName}
 			topRight={
 				<BackLink
 					to={tournamentBracketsPage({
-						tournamentId: tournament.ctx.id,
-						bracketIdx: data.bracketContext.bracketIdx,
-						groupId: data.bracketContext.bracketsPageGroupId ?? undefined,
+						tournamentId: tournament().ctx.id,
+						bracketIdx: props.data.bracketContext.bracketIdx,
+						groupId: props.data.bracketContext.bracketsPageGroupId ?? undefined,
 					})}
-					state={{ scrollToMatchId: data.match.id } satisfies BracketsPageState}
-					preventScrollReset
+					state={JSON.stringify({
+						scrollToMatchId: props.data.match.id,
+					} satisfies BracketsPageState)}
+					noscroll=""
 					data-testid="back-to-bracket-button"
 				/>
 			}
 		>
-			{roundName}
+			{props.data.bracketContext.names.roundName}
 		</MatchPageHeader>
 	);
 }

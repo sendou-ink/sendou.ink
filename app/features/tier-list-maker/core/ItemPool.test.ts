@@ -3,7 +3,7 @@ import { stageIds } from "~/modules/in-game-lists/stage-ids";
 import { mainWeaponIds } from "~/modules/in-game-lists/weapon-ids";
 import type { TierListItem } from "../tier-list-maker-schemas";
 import * as ItemPool from "./ItemPool";
-import * as TierList from "./TierList";
+import { TierList } from "./TierList";
 
 const SPLATTERSHOT_ID = 40;
 const TENTATEK_SPLATTERSHOT_ID = 41;
@@ -12,7 +12,7 @@ const HERO_SHOT_REPLICA_ID = 45;
 const splattershot: TierListItem = { type: "main-weapon", id: SPLATTERSHOT_ID };
 
 const DEFAULTS = {
-	state: TierList.empty(),
+	state: new TierList(),
 	type: "main-weapon",
 	canAddDuplicates: false,
 	hideAltKits: false,
@@ -28,7 +28,7 @@ describe("ItemPool.items", () => {
 	});
 
 	test("leaves out a placed item", () => {
-		const state = TierList.addItem(TierList.empty(), "tier-s", splattershot);
+		const state = listWith(splattershot);
 
 		const items = ItemPool.items({ ...DEFAULTS, state });
 
@@ -36,7 +36,7 @@ describe("ItemPool.items", () => {
 	});
 
 	test("offers a placed item again as a new copy when duplicates are allowed", () => {
-		const state = TierList.addItem(TierList.empty(), "tier-s", splattershot);
+		const state = listWith(splattershot);
 
 		const items = ItemPool.items({
 			...DEFAULTS,
@@ -48,8 +48,7 @@ describe("ItemPool.items", () => {
 	});
 
 	test("numbers a new copy after the highest copy in any tier", () => {
-		let state = TierList.addItem(TierList.empty(), "tier-s", splattershot);
-		state = TierList.addItem(state, "tier-s", { ...splattershot, nth: 2 });
+		const state = listWith(splattershot, { ...splattershot, nth: 2 });
 
 		const items = ItemPool.items({
 			...DEFAULTS,
@@ -86,7 +85,7 @@ describe("ItemPool.items", () => {
 			type: "main-weapon",
 			id: TENTATEK_SPLATTERSHOT_ID,
 		};
-		const state = TierList.addItem(TierList.empty(), "tier-s", tentatek);
+		const state = listWith(tentatek);
 
 		const items = ItemPool.items({
 			...DEFAULTS,
@@ -168,4 +167,11 @@ describe("ItemPool.matchesSearch", () => {
 
 function itemIds(items: TierListItem[]) {
 	return items.map((item) => item.id);
+}
+
+function listWith(...items: TierListItem[]) {
+	const list = new TierList();
+	for (const item of items) list.addItem("tier-s", item);
+
+	return list;
 }

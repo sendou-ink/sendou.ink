@@ -3,7 +3,6 @@
  * of each tab and the post shown beside the list, plus the live channel that keeps it fresh.
  */
 
-import { redirect } from "react-router";
 import * as R from "remeda";
 import * as Bans from "~/features/ban/core/Bans.server";
 import * as ChatRepository from "~/features/chat/ChatRepository.server";
@@ -14,6 +13,7 @@ import type { Role } from "~/modules/permissions/types";
 import { isAdmin, isSupporter } from "~/modules/permissions/utils";
 import type { SearchParamsValues } from "~/modules/search-params/search-params";
 import * as SearchParams from "~/modules/search-params/search-params";
+import { redirect } from "~/utils/http";
 import { isDocumentRequest, paginate } from "~/utils/remix.server";
 import * as HelpdeskPost from "./core/HelpdeskPost";
 import * as HelpdeskPostDetail from "./HelpdeskPostDetail.server";

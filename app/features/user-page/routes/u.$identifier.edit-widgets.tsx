@@ -1,14 +1,10 @@
-import { arrayMove } from "@dnd-kit/sortable";
-import { Search as SearchIcon } from "lucide-react";
-import { useState } from "react";
-import { flushSync } from "react-dom";
-import { useTranslation } from "react-i18next";
-import { Link, useFetcher, useLoaderData } from "react-router";
 import * as R from "remeda";
+import { createMemo, createSignal, For, flush, Show } from "solid-js";
 import * as v from "valibot";
 import { SendouButton } from "~/components/elements/Button";
 import { FormMessage } from "~/components/FormMessage";
 import { Input } from "~/components/Input";
+import { Search as SearchIcon } from "~/components/icons/lucide";
 import { MainSlotIcon } from "~/components/icons/MainSlot";
 import { SideSlotIcon } from "~/components/icons/SideSlot";
 import { Placeholder } from "~/components/Placeholder";
@@ -24,20 +20,23 @@ import { getWidgetFormSchema } from "~/features/user-page/core/widgets/widget-fo
 import { USER } from "~/features/user-page/user-page-constants";
 import { useUnsavedChangesChecker } from "~/form/UnsavedChangesGuard";
 import { RENDERS_FIELD_ERRORS_KEY } from "~/form/utils";
+import { useFetcher } from "~/glue/fetcher";
+import { useLoaderData } from "~/glue/matches";
+import { createSeededSignal } from "~/hooks/seeded-signal";
 import { useHydrated } from "~/hooks/useHydrated";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
+import { arrayMove } from "~/utils/arrays";
 import { SUPPORT_PAGE } from "~/utils/urls";
-import { action } from "../actions/u.$identifier.edit-widgets.server";
 import { SelectedWidgetsEditor } from "../components/SelectedWidgetsEditor";
 import { SubPageHeader } from "../components/SubPageHeader";
 import { WidgetNavIcon } from "../components/WidgetNavIcon";
-import { loader } from "../loaders/u.$identifier.edit-widgets.server";
+import type { loader } from "../loaders/u.$identifier.edit-widgets.server";
 import { useUserPageLayoutData } from "../user-page-hooks";
 import styles from "./u.$identifier.edit-widgets.module.css";
 
-export { action, loader };
-
 type MaxWidgets = ReturnType<typeof maxWidgetsPerSlot>;
+type StoredWidget = Tables["UserWidget"]["widget"];
 
 export default function EditWidgetsPage() {
 	const { t } = useTranslation(["user", "common"]);
@@ -48,40 +47,48 @@ export default function EditWidgetsPage() {
 	const layoutData = useUserPageLayoutData();
 
 	const isSupporter = useHasRole("SUPPORTER");
-	const maxWidgets = maxWidgetsPerSlot(isSupporter);
+	const maxWidgets = () => maxWidgetsPerSlot(isSupporter());
 
 	// countdown dates are ISO strings in the db, typed as the form's Date output
-	const currentWidgets = data.currentWidgets as unknown as Array<
-		Tables["UserWidget"]["widget"]
-	>;
-	const [selectedWidgets, setSelectedWidgets] = useState(currentWidgets);
-	const [expandedWidgetId, setExpandedWidgetId] = useState<string | null>(null);
-	const [saveAttempted, setSaveAttempted] = useState(false);
+	const currentWidgets = () =>
+		data.currentWidgets as unknown as Array<StoredWidget>;
+	const [selectedWidgets, setSelectedWidgets] = createSeededSignal(() =>
+		currentWidgets(),
+	);
+	const [expandedWidgetId, setExpandedWidgetId] = createSignal<string | null>(
+		null,
+	);
+	const [saveAttempted, setSaveAttempted] = createSignal(false);
 
 	useUnsavedChangesChecker(
 		() =>
-			fetcher.state === "idle" &&
-			!R.isDeepEqual(selectedWidgets, currentWidgets),
+			fetcher.state() === "idle" &&
+			!R.isDeepEqual(selectedWidgets(), currentWidgets()),
 	);
 
-	const mainWidgets = selectedWidgets.filter((w) => {
-		const def = findWidgetById(w.id);
-		return def?.slot === "main";
-	});
+	const mainWidgets = createMemo(() =>
+		selectedWidgets().filter((w) => {
+			const def = findWidgetById(w.id);
+			return def?.slot === "main";
+		}),
+	);
 
-	const sideWidgets = selectedWidgets.filter((w) => {
-		const def = findWidgetById(w.id);
-		return def?.slot === "side";
-	});
+	const sideWidgets = createMemo(() =>
+		selectedWidgets().filter((w) => {
+			const def = findWidgetById(w.id);
+			return def?.slot === "side";
+		}),
+	);
 
-	const saveRejected =
-		fetcher.state === "idle" && Boolean(fetcher.data?.fieldErrors);
+	const saveRejected = () =>
+		fetcher.state() === "idle" && Boolean(fetcher.data()?.fieldErrors);
 
 	const moveWidget = (widgetId: string, targetWidgetId: string) => {
-		const oldIndex = selectedWidgets.findIndex((w) => w.id === widgetId);
-		const newIndex = selectedWidgets.findIndex((w) => w.id === targetWidgetId);
+		const widgets = selectedWidgets();
+		const oldIndex = widgets.findIndex((w) => w.id === widgetId);
+		const newIndex = widgets.findIndex((w) => w.id === targetWidgetId);
 
-		setSelectedWidgets(arrayMove(selectedWidgets, oldIndex, newIndex));
+		setSelectedWidgets(arrayMove(widgets, oldIndex, newIndex));
 	};
 
 	const addWidget = (widgetId: string) => {
@@ -89,37 +96,37 @@ export default function EditWidgetsPage() {
 		if (!widget) return;
 
 		const currentCount =
-			widget.slot === "main" ? mainWidgets.length : sideWidgets.length;
-		const maxCount = widget.slot === "main" ? maxWidgets.main : maxWidgets.side;
+			widget.slot === "main" ? mainWidgets().length : sideWidgets().length;
+		const maxCount =
+			widget.slot === "main" ? maxWidgets().main : maxWidgets().side;
 
 		if (currentCount >= maxCount) return;
 
 		const newWidget = defaultStoredWidget(widgetId);
 
-		setSelectedWidgets([...selectedWidgets, newWidget]);
+		setSelectedWidgets([...selectedWidgets(), newWidget]);
 
-		const widgetDef = findWidgetById(widgetId);
-		if (widgetDef && "schema" in widgetDef) {
+		if ("schema" in widget) {
 			setSaveAttempted(false);
 			setExpandedWidgetId(widgetId);
 		}
 	};
 
 	const removeWidget = (widgetId: string) => {
-		setSelectedWidgets(selectedWidgets.filter((w) => w.id !== widgetId));
+		setSelectedWidgets(selectedWidgets().filter((w) => w.id !== widgetId));
 		setExpandedWidgetId((prev) => (prev === widgetId ? null : prev));
 	};
 
 	const handleSubmit = () => {
 		setSaveAttempted(true);
-		if (selectedWidgets.length === 0) return;
+		const widgets = selectedWidgets();
+		if (widgets.length === 0) return;
 
-		const invalidWidgetIds = computeInvalidWidgetIds(selectedWidgets);
-		const firstInvalid = selectedWidgets.find((w) =>
-			invalidWidgetIds.has(w.id),
-		);
+		const invalidWidgetIds = computeInvalidWidgetIds(widgets);
+		const firstInvalid = widgets.find((w) => invalidWidgetIds.has(w.id));
 		if (firstInvalid) {
-			flushSync(() => setExpandedWidgetId(firstInvalid.id));
+			setExpandedWidgetId(firstInvalid.id);
+			flush();
 			scrollToFirstWidgetError(
 				document.querySelector<HTMLDivElement>(
 					`[data-widget-settings="${firstInvalid.id}"]`,
@@ -128,9 +135,9 @@ export default function EditWidgetsPage() {
 			return;
 		}
 
-		fetcher.submit(
+		void fetcher.submit(
 			{
-				widgets: selectedWidgets,
+				widgets,
 				[RENDERS_FIELD_ERRORS_KEY]: true,
 			} as unknown as Record<string, string>,
 			{ method: "post", encType: "application/json" },
@@ -139,7 +146,9 @@ export default function EditWidgetsPage() {
 
 	const handleSettingsChange = (widgetId: string, settings: any) => {
 		setSelectedWidgets(
-			selectedWidgets.map((w) => (w.id === widgetId ? { ...w, settings } : w)),
+			selectedWidgets().map((w) =>
+				w.id === widgetId ? { ...w, settings } : w,
+			),
 		);
 	};
 
@@ -147,103 +156,101 @@ export default function EditWidgetsPage() {
 		setExpandedWidgetId((prev) => (prev === widgetId ? null : widgetId));
 	};
 
-	if (!isHydrated) {
-		return (
-			<div className={styles.container}>
-				<SubPageHeader
-					user={layoutData.user}
-					title={t("user:widgets.editTitle")}
-				/>
-				<Placeholder />
-			</div>
-		);
-	}
-
 	return (
-		<div className={styles.container}>
-			<SubPageHeader user={layoutData.user} title={t("user:widgets.editTitle")}>
-				<div className={styles.actions}>
-					<SendouButton onClick={handleSubmit}>
-						{t("common:actions.save")}
-					</SendouButton>
-					{saveAttempted && selectedWidgets.length === 0 ? (
-						<FormMessage type="error" spaced={false}>
-							{t("user:widgets.emptyError")}
-						</FormMessage>
-					) : saveRejected ? (
-						<FormMessage type="error" spaced={false}>
-							{t("user:widgets.saveError")}
-						</FormMessage>
-					) : null}
+		<Show
+			when={isHydrated()}
+			fallback={
+				<div class={styles.container}>
+					<SubPageHeader
+						user={layoutData().user}
+						title={t("user:widgets.editTitle")}
+					/>
+					<Placeholder />
 				</div>
-			</SubPageHeader>
+			}
+		>
+			<div class={styles.container}>
+				<SubPageHeader
+					user={layoutData().user}
+					title={t("user:widgets.editTitle")}
+				>
+					<div class={styles.actions}>
+						<SendouButton onClick={handleSubmit}>
+							{t("common:actions.save")}
+						</SendouButton>
+						{saveAttempted() && selectedWidgets().length === 0 ? (
+							<FormMessage type="error" spaced={false}>
+								{t("user:widgets.emptyError")}
+							</FormMessage>
+						) : saveRejected() ? (
+							<FormMessage type="error" spaced={false}>
+								{t("user:widgets.saveError")}
+							</FormMessage>
+						) : null}
+					</div>
+				</SubPageHeader>
 
-			<div className={styles.content}>
-				<div className={styles.grid}>
-					<section className={styles.selected}>
-						<SelectedWidgetsEditor
-							mainWidgets={mainWidgets}
-							sideWidgets={sideWidgets}
-							maxWidgets={maxWidgets}
-							onMoveWidget={moveWidget}
-							onDragStart={() => setExpandedWidgetId(null)}
-							onRemoveWidget={removeWidget}
-							onSettingsChange={handleSettingsChange}
-							expandedWidgetId={expandedWidgetId}
-							onToggleExpanded={toggleExpanded}
-							saveAttempted={saveAttempted}
-						/>
-					</section>
+				<div class={styles.content}>
+					<div class={styles.grid}>
+						<section class={styles.selected}>
+							<SelectedWidgetsEditor
+								mainWidgets={mainWidgets()}
+								sideWidgets={sideWidgets()}
+								maxWidgets={maxWidgets()}
+								onMoveWidget={moveWidget}
+								onDragStart={() => setExpandedWidgetId(null)}
+								onRemoveWidget={removeWidget}
+								onSettingsChange={handleSettingsChange}
+								expandedWidgetId={expandedWidgetId()}
+								onToggleExpanded={toggleExpanded}
+								saveAttempted={saveAttempted()}
+							/>
+						</section>
 
-					<section className={styles.available}>
-						<h2>{t("user:widgets.available")}</h2>
-						<AvailableWidgetsList
-							selectedWidgets={selectedWidgets}
-							mainWidgets={mainWidgets}
-							sideWidgets={sideWidgets}
-							maxWidgets={maxWidgets}
-							isSupporter={isSupporter}
-							onAddWidget={addWidget}
-						/>
-					</section>
+						<section class={styles.available}>
+							<h2>{t("user:widgets.available")}</h2>
+							<AvailableWidgetsList
+								selectedWidgets={selectedWidgets()}
+								mainWidgets={mainWidgets()}
+								sideWidgets={sideWidgets()}
+								maxWidgets={maxWidgets()}
+								isSupporter={isSupporter()}
+								onAddWidget={addWidget}
+							/>
+						</section>
+					</div>
 				</div>
 			</div>
-		</div>
+		</Show>
 	);
 }
 
 interface AvailableWidgetsListProps {
-	selectedWidgets: Array<Tables["UserWidget"]["widget"]>;
-	mainWidgets: Array<Tables["UserWidget"]["widget"]>;
-	sideWidgets: Array<Tables["UserWidget"]["widget"]>;
+	selectedWidgets: Array<StoredWidget>;
+	mainWidgets: Array<StoredWidget>;
+	sideWidgets: Array<StoredWidget>;
 	maxWidgets: MaxWidgets;
 	isSupporter: boolean;
 	onAddWidget: (widgetId: string) => void;
 }
 
-function AvailableWidgetsList({
-	selectedWidgets,
-	mainWidgets,
-	sideWidgets,
-	maxWidgets,
-	isSupporter,
-	onAddWidget,
-}: AvailableWidgetsListProps) {
+type AvailableWidget = (typeof ALL_WIDGETS)[keyof typeof ALL_WIDGETS][number];
+
+const CATEGORY_KEYS = (
+	Object.keys(ALL_WIDGETS) as Array<keyof typeof ALL_WIDGETS>
+).sort((a, b) => a.localeCompare(b));
+
+function AvailableWidgetsList(props: AvailableWidgetsListProps) {
 	const { t } = useTranslation(["user"]);
-	const [searchValue, setSearchValue] = useState("");
+	const [searchValue, setSearchValue] = createSignal("");
 
-	const widgetsByCategory = ALL_WIDGETS;
-	const categoryKeys = (
-		Object.keys(widgetsByCategory) as Array<keyof typeof widgetsByCategory>
-	).sort((a, b) => a.localeCompare(b));
-
-	const searchLower = searchValue.trim().toLowerCase();
+	const searchLower = () => searchValue().trim().toLowerCase();
 
 	const widgetMatchesSearch = (
-		widget: (typeof ALL_WIDGETS)[keyof typeof ALL_WIDGETS][number],
+		widget: AvailableWidget,
 		categoryName: string,
 	) => {
-		if (!searchLower) return true;
+		if (!searchLower()) return true;
 
 		return [
 			t(widgetNameKey(widget.id)),
@@ -252,102 +259,126 @@ function AvailableWidgetsList({
 				widgetDescriptionParams(widget.id),
 			),
 			categoryName,
-		].some((text) => text.toLowerCase().includes(searchLower));
+		].some((text) => text.toLowerCase().includes(searchLower()));
 	};
 
 	return (
 		<div>
 			<Input
 				type="search"
-				className={styles.searchInput}
-				icon={<SearchIcon className={styles.searchIcon} />}
-				value={searchValue}
-				onChange={(e) => setSearchValue(e.target.value)}
+				class={styles.searchInput}
+				icon={<SearchIcon class={styles.searchIcon} />}
+				value={searchValue()}
+				onChange={(e) => setSearchValue(e.currentTarget.value)}
 				placeholder={t("user:widgets.search")}
 			/>
-			{categoryKeys.map((category) => {
-				const categoryName = t(`user:widgets.category.${category}`);
-				const filteredWidgets = widgetsByCategory[category]!.filter((widget) =>
-					widgetMatchesSearch(widget, categoryName),
-				);
+			<For each={CATEGORY_KEYS}>
+				{(category) => {
+					const categoryName = () => t(`user:widgets.category.${category}`);
+					const filteredWidgets = () =>
+						(ALL_WIDGETS[category] as ReadonlyArray<AvailableWidget>).filter(
+							(widget) => widgetMatchesSearch(widget, categoryName()),
+						);
 
-				if (filteredWidgets.length === 0) return null;
-
-				return (
-					<div key={category} className={styles.categoryGroup}>
-						<div className={styles.categoryTitle}>{categoryName}</div>
-						{filteredWidgets.map((widget) => {
-							const isSelected = selectedWidgets.some(
-								(w) => w.id === widget.id,
-							);
-							const currentCount =
-								widget.slot === "main"
-									? mainWidgets.length
-									: sideWidgets.length;
-							const maxCount =
-								widget.slot === "main" ? maxWidgets.main : maxWidgets.side;
-							const isMaxReached = currentCount >= maxCount;
-							const isLocked = Boolean(widget.supporterOnly) && !isSupporter;
-
-							return (
-								<div key={widget.id} className={styles.widgetCard}>
-									<div className={styles.widgetHeader}>
-										<span className={styles.widgetName}>
-											<WidgetNavIcon navItem={widget.navItem} />
-											{t(widgetNameKey(widget.id))}
-										</span>
-										{isLocked ? (
-											<Link
-												to={SUPPORT_PAGE}
-												className={styles.supporterOnly}
-												data-testid={`supporter-only-${widget.id}`}
-											>
-												{t("user:widgets.supporterOnly")}
-											</Link>
-										) : (
-											<SendouButton
-												size="miniscule"
-												variant="outlined"
-												onClick={() => onAddWidget(widget.id)}
-												isDisabled={isSelected || isMaxReached}
-												testId={`add-widget-${widget.id}`}
-											>
-												{isSelected
-													? t("user:widgets.added")
-													: isMaxReached
-														? t("user:widgets.maxReached")
-														: t("user:widgets.add")}
-											</SendouButton>
+					return (
+						<>
+							{filteredWidgets().length === 0 ? null : (
+								<div class={styles.categoryGroup}>
+									<div class={styles.categoryTitle}>{categoryName()}</div>
+									<For each={filteredWidgets()}>
+										{(widget) => (
+											<AvailableWidgetCard
+												widget={widget}
+												isSelected={props.selectedWidgets.some(
+													(w) => w.id === widget.id,
+												)}
+												isMaxReached={
+													(widget.slot === "main"
+														? props.mainWidgets.length
+														: props.sideWidgets.length) >=
+													(widget.slot === "main"
+														? props.maxWidgets.main
+														: props.maxWidgets.side)
+												}
+												isLocked={
+													Boolean(widget.supporterOnly) && !props.isSupporter
+												}
+												onAddWidget={props.onAddWidget}
+											/>
 										)}
-									</div>
-									<div className={styles.widgetFooter}>
-										<div className={styles.widgetSlot}>
-											{widget.slot === "main" ? (
-												<>
-													<MainSlotIcon size={16} />
-													<span>{t("user:widgets.main")}</span>
-												</>
-											) : (
-												<>
-													<SideSlotIcon size={16} />
-													<span>{t("user:widgets.side")}</span>
-												</>
-											)}
-										</div>
-										<div className="text-xs font-bold">{"//"}</div>
-										<div className={styles.widgetDescription}>
-											{t(
-												`user:widgets.description.${widget.id}` as const,
-												widgetDescriptionParams(widget.id),
-											)}
-										</div>
-									</div>
+									</For>
 								</div>
-							);
-						})}
-					</div>
-				);
-			})}
+							)}
+						</>
+					);
+				}}
+			</For>
+		</div>
+	);
+}
+
+function AvailableWidgetCard(props: {
+	widget: AvailableWidget;
+	isSelected: boolean;
+	isMaxReached: boolean;
+	isLocked: boolean;
+	onAddWidget: (widgetId: string) => void;
+}) {
+	const { t } = useTranslation(["user"]);
+
+	return (
+		<div class={styles.widgetCard}>
+			<div class={styles.widgetHeader}>
+				<span class={styles.widgetName}>
+					<WidgetNavIcon navItem={props.widget.navItem} />
+					{t(widgetNameKey(props.widget.id))}
+				</span>
+				{props.isLocked ? (
+					<a
+						href={SUPPORT_PAGE}
+						class={styles.supporterOnly}
+						data-testid={`supporter-only-${props.widget.id}`}
+					>
+						{t("user:widgets.supporterOnly")}
+					</a>
+				) : (
+					<SendouButton
+						size="miniscule"
+						variant="outlined"
+						onClick={() => props.onAddWidget(props.widget.id)}
+						isDisabled={props.isSelected || props.isMaxReached}
+						testId={`add-widget-${props.widget.id}`}
+					>
+						{props.isSelected
+							? t("user:widgets.added")
+							: props.isMaxReached
+								? t("user:widgets.maxReached")
+								: t("user:widgets.add")}
+					</SendouButton>
+				)}
+			</div>
+			<div class={styles.widgetFooter}>
+				<div class={styles.widgetSlot}>
+					{props.widget.slot === "main" ? (
+						<>
+							<MainSlotIcon size={16} />
+							<span>{t("user:widgets.main")}</span>
+						</>
+					) : (
+						<>
+							<SideSlotIcon size={16} />
+							<span>{t("user:widgets.side")}</span>
+						</>
+					)}
+				</div>
+				<div class="text-xs font-bold">{"//"}</div>
+				<div class={styles.widgetDescription}>
+					{t(
+						`user:widgets.description.${props.widget.id}` as const,
+						widgetDescriptionParams(props.widget.id),
+					)}
+				</div>
+			</div>
 		</div>
 	);
 }
@@ -366,9 +397,7 @@ function scrollToFirstWidgetError(container: HTMLDivElement | null) {
 	target?.scrollIntoView({ behavior: "smooth", block: "center" });
 }
 
-function computeInvalidWidgetIds(
-	widgets: Array<Tables["UserWidget"]["widget"]>,
-): Set<string> {
+function computeInvalidWidgetIds(widgets: Array<StoredWidget>): Set<string> {
 	const invalid = new Set<string>();
 	for (const widget of widgets) {
 		const schema = getWidgetFormSchema(widget.id);

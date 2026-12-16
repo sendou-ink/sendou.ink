@@ -29,6 +29,15 @@ export interface LoggedRequest {
 	queries: LoggedQuery[];
 	/** Queries past `MAX_QUERIES_PER_REQUEST`, counted but not kept. */
 	droppedQueryCount: number;
+	/** The route whose loader or action the request ran, known for the Solid build's server function calls. */
+	routeId: string | null;
+}
+
+/** What to log a request as when its URL doesn't say, e.g. a Solid server function call as the page it loaded. */
+export interface RequestDescription {
+	path: string;
+	kind: RequestKind;
+	routeId: string | null;
 }
 
 // created on first use, a module level `new` would keep this module in the production build
@@ -41,6 +50,7 @@ let nextId = 1;
 export async function track(
 	request: Request,
 	handle: () => Promise<Response>,
+	description?: RequestDescription | null,
 ): Promise<Response> {
 	const url = new URL(request.url);
 	if (
@@ -52,13 +62,14 @@ export async function track(
 	const entry: LoggedRequest = {
 		id: nextId++,
 		method: request.method,
-		path: displayPath(url),
-		kind: requestKind(request, url),
+		path: description?.path ?? displayPath(url),
+		kind: description?.kind ?? requestKind(request, url),
 		status: null,
 		startedAt: Date.now(),
 		durationMs: null,
 		queries: [],
 		droppedQueryCount: 0,
+		routeId: description?.routeId ?? null,
 	};
 	requests = [entry, ...requests].slice(0, MAX_REQUESTS);
 

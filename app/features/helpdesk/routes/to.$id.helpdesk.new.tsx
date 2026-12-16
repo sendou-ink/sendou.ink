@@ -1,19 +1,16 @@
-import { useTranslation } from "react-i18next";
-import { type MetaFunction, useLoaderData } from "react-router";
 import { containerClassName } from "~/components/Main";
 import { useTournament } from "~/features/tournament/tournament-context";
+import { useLoaderData } from "~/glue/matches";
+import { useTranslation } from "~/modules/i18n/useTranslation";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
-import { action } from "../actions/to.$id.helpdesk.new.server";
 import { HelpdeskNewPost } from "../components/HelpdeskNewPost";
-import { helpdeskNewSearchParams } from "../helpdesk-search-params";
 import {
 	tournamentHelpdeskNewPage,
 	tournamentHelpdeskPage,
 } from "../helpdesk-urls";
-import { loader } from "../loaders/to.$id.helpdesk.new.server";
-
-export { action, loader };
+import type { loader } from "../loaders/to.$id.helpdesk.new.server";
 
 export const meta: MetaFunction = (args) => {
 	return metaTags({ title: "New helpdesk request", location: args.location });
@@ -23,49 +20,49 @@ export const handle: SendouRouteHandle = {
 	i18n: ["helpdesk"],
 };
 
-export const shouldRevalidate = helpdeskNewSearchParams.shouldRevalidate;
-
 export default function TournamentHelpdeskNewPage() {
 	const { t } = useTranslation(["helpdesk"]);
 	const data = useLoaderData<typeof loader>();
 	const tournament = useTournament();
-	const tournamentId = tournament.ctx.id;
+	const tournamentId = () => tournament().ctx.id;
+
+	const note = () =>
+		data.note
+			? {
+					...data.note,
+					from: t("helpdesk:tournament.noteFrom", {
+						tournament: tournament().ctx.name,
+					}),
+					readKey: String(tournamentId()),
+				}
+			: null;
+	const fieldOptions = () => ({
+		member: data.teamMembers.map((member) => ({
+			value: String(member.id),
+			label: member.username,
+		})),
+		newCaptain: data.teamMembers
+			.filter((member) => member.id !== data.teamCaptainId)
+			.map((member) => ({
+				value: String(member.id),
+				label: member.username,
+			})),
+	});
 
 	return (
-		<div className={containerClassName("normal")}>
+		<div class={containerClassName("normal")}>
 			<HelpdeskNewPost
-				note={
-					data.note
-						? {
-								...data.note,
-								from: t("helpdesk:tournament.noteFrom", {
-									tournament: tournament.ctx.name,
-								}),
-								readKey: String(tournamentId),
-							}
-						: null
-				}
+				note={note()}
 				blockReason={data.blockReason}
 				entries={data.categories}
-				newPage={(values) => tournamentHelpdeskNewPage(tournamentId, values)}
-				listPage={tournamentHelpdeskPage(tournamentId)}
+				newPage={(values) => tournamentHelpdeskNewPage(tournamentId(), values)}
+				listPage={tournamentHelpdeskPage(tournamentId())}
 				formNote={
 					data.teamMembers.length > 0
 						? t("helpdesk:tournament.teamSees")
 						: undefined
 				}
-				fieldOptions={{
-					member: data.teamMembers.map((member) => ({
-						value: String(member.id),
-						label: member.username,
-					})),
-					newCaptain: data.teamMembers
-						.filter((member) => member.id !== data.teamCaptainId)
-						.map((member) => ({
-							value: String(member.id),
-							label: member.username,
-						})),
-				}}
+				fieldOptions={fieldOptions()}
 			/>
 		</div>
 	);

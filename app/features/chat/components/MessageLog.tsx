@@ -1,10 +1,7 @@
-import clsx from "clsx";
-import { ArrowDown, Check } from "lucide-react";
-import * as React from "react";
-import { browser } from "react-dom";
-import { useTranslation } from "react-i18next";
 import * as R from "remeda";
-import { useLatestRef } from "~/hooks/useLatestRef";
+import { createMemo, createSignal, For, onSettled } from "solid-js";
+import { ArrowDown, Check } from "~/components/icons/lucide";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useVirtualizer } from "~/modules/virtualizer/react";
 import { useChatAutoScroll } from "../chat-hooks";
 import type { ClientChatMessage } from "../chat-types";
@@ -15,49 +12,58 @@ import styles from "./MessageLog.module.css";
 
 const ESTIMATED_MESSAGE_HEIGHT = 44;
 
-export function MessageLog({
-	messages,
-	labelByUserId,
-	firstUnreadMessageId = null,
-	onRetry,
-	onMarkRead,
-	jumpToMessageRef,
-	className,
-}: Pick<
-	ChatProps,
-	| "messages"
-	| "labelByUserId"
-	| "firstUnreadMessageId"
-	| "onRetry"
-	| "onMarkRead"
-> & {
-	jumpToMessageRef: React.Ref<(messageId: number) => void>;
-	className?: string;
-}) {
-	React.use(browser("the chat log opens scrolled to its end"));
-
+/** The virtualized message log. Renders in the browser only, the server and the hydration render have {@link MessageLogFallback} in its place. */
+export function MessageLog(
+	props: Pick<
+		ChatProps,
+		| "messages"
+		| "labelByUserId"
+		| "firstUnreadMessageId"
+		| "onRetry"
+		| "onMarkRead"
+	> & {
+		/** Receives the function scrolling to a message and flashing it, e.g. for a reply's reference. */
+		jumpToMessageRef: (jumpToMessage: (messageId: number) => void) => void;
+		class?: string;
+	},
+) {
 	const { t } = useTranslation(["common"]);
-	const messagesContainerRef = React.useRef<HTMLDivElement>(null);
+	let messagesContainer: HTMLDivElement | undefined;
 
-	const firstUnreadIndex =
-		firstUnreadMessageId === null
+	const firstUnreadIndex = createMemo(() => {
+		const firstUnreadMessageId = props.firstUnreadMessageId ?? null;
+		return firstUnreadMessageId === null
 			? -1
-			: messages.findIndex((msg) => msg.id === firstUnreadMessageId);
-	const [flashingMessageId, setFlashingMessageId] = React.useState<
-		number | null
-	>(null);
+			: props.messages.findIndex((msg) => msg.id === firstUnreadMessageId);
+	});
+	// before the auto scroll, which reads row offsets as soon as it is created
+	const virtualizer = useVirtualizer({
+		count: () => props.messages.length,
+		scrollRef: () => messagesContainer,
+		estimatedSize: ESTIMATED_MESSAGE_HEIGHT,
+	});
+
+	const [flashingMessageId, setFlashingMessageId] = createSignal<number | null>(
+		null,
+	);
 	const {
 		firstUnseenMessageId,
 		dismissUnseenMessages,
 		scrollToBottom,
 		scrollToOffset,
 		holdRowInView,
-	} = useChatAutoScroll(messages, messagesContainerRef, {
-		firstUnreadMessageId: firstUnreadIndex === -1 ? null : firstUnreadMessageId,
-
-		firstUnreadOffset: () =>
-			firstUnreadIndex === -1 ? null : virtualizer.startOf(firstUnreadIndex),
-	});
+	} = useChatAutoScroll(
+		() => props.messages,
+		() => messagesContainer,
+		{
+			firstUnreadMessageId: () =>
+				firstUnreadIndex() === -1 ? null : (props.firstUnreadMessageId ?? null),
+			firstUnreadOffset: () =>
+				firstUnreadIndex() === -1
+					? null
+					: virtualizer.startOf(firstUnreadIndex()),
+		},
+	);
 
 	const systemMessageText = (msg: ClientChatMessage) => {
 		const name = msg.author?.username ?? "";
@@ -176,49 +182,43 @@ export function MessageLog({
 		}
 	};
 
-	const virtualizer = useVirtualizer({
-		count: messages.length,
-		scrollRef: messagesContainerRef,
-		estimatedSize: ESTIMATED_MESSAGE_HEIGHT,
-	});
-
-	const messagesRef = useLatestRef(messages);
 	const jumpToMessage = (messageId: number) => {
 		const indexOfMessage = () =>
-			messagesRef.current.findIndex((msg) => msg.id === messageId);
+			props.messages.findIndex((msg) => msg.id === messageId);
 		if (indexOfMessage() === -1) return;
 
 		scrollToOffset(() => {
 			const index = indexOfMessage();
-			const container = messagesContainerRef.current;
-			if (index === -1 || !container) return null;
+			if (index === -1 || !messagesContainer) return null;
 
-			return virtualizer.startOf(index) - container.clientHeight / 3;
+			return virtualizer.startOf(index) - messagesContainer.clientHeight / 3;
 		});
 		setFlashingMessageId(messageId);
 	};
 
-	React.useImperativeHandle(jumpToMessageRef, () => jumpToMessage);
+	onSettled(() => {
+		props.jumpToMessageRef(jumpToMessage);
+	});
 
 	const startOfMessage = (publicId: string) => () => {
-		const index = messagesRef.current.findIndex(
-			(msg) => msg.publicId === publicId,
-		);
+		const index = props.messages.findIndex((msg) => msg.publicId === publicId);
 		return index === -1 ? null : virtualizer.startOf(index);
 	};
 
 	// the first unread message when it is still below the view, else the first one that arrived while scrolled up
 	const jumpToNewMessages = () => {
+		const unseenMessageId = firstUnseenMessageId();
 		dismissUnseenMessages();
 
-		const container = messagesContainerRef.current;
+		const messages = props.messages;
+		const container = messagesContainer;
 		const firstUnseenIndex = messages.findIndex(
-			(msg) => msg.id === firstUnseenMessageId,
+			(msg) => msg.id === unseenMessageId,
 		);
-		const targetIndex = [firstUnreadIndex, firstUnseenIndex].find(
+		const targetIndex = [firstUnreadIndex(), firstUnseenIndex].find(
 			(index) =>
 				index !== -1 &&
-				container !== null &&
+				container !== undefined &&
 				virtualizer.startOf(index) >=
 					container.scrollTop + container.clientHeight,
 		);
@@ -234,110 +234,124 @@ export function MessageLog({
 		dismissUnseenMessages();
 
 		// the divider going away would otherwise pull the messages below it up when it is above the view
-		const container = messagesContainerRef.current;
-		const topRowIndex = virtualizer.items.find(
-			({ start }) => container !== null && start >= container.scrollTop,
-		)?.index;
+		const container = messagesContainer;
+		const topRowIndex = virtualizer
+			.items()
+			.find(
+				({ start }) => container !== undefined && start >= container.scrollTop,
+			)?.index;
 		if (
-			firstUnreadIndex !== -1 &&
+			firstUnreadIndex() !== -1 &&
 			topRowIndex !== undefined &&
-			topRowIndex > firstUnreadIndex
+			topRowIndex > firstUnreadIndex()
 		) {
-			holdRowInView(startOfMessage(messages[topRowIndex].publicId));
+			holdRowInView(startOfMessage(props.messages[topRowIndex].publicId));
 		}
 
-		onMarkRead?.();
+		props.onMarkRead?.();
 	};
 
 	return (
 		<>
 			<div
-				ref={messagesContainerRef}
+				ref={messagesContainer}
 				role="log"
 				aria-label="Chat messages"
-				className={clsx(styles.messages, className)}
+				class={[styles.messages, props.class]}
 			>
 				<div
-					className={styles.messagesSizer}
-					style={{ height: virtualizer.totalSize }}
+					class={styles.messagesSizer}
+					style={{ height: `${virtualizer.totalSize()}px` }}
 				>
-					{virtualizer.items.map(({ index, start }) => {
-						const msg = messages[index];
-						const systemMessage = systemMessageText(msg);
-						const isFirstUnread = index === firstUnreadIndex;
-						const continuation = LogLayout.continuesBatch(
-							messages[index - 1],
-							msg,
-						);
+					<For
+						each={virtualizer.items()}
+						keyed={(item) => props.messages[item.index]?.publicId}
+					>
+						{(item) => {
+							const msg = createMemo(() => props.messages[item().index]);
+							const systemMessage = () => systemMessageText(msg());
+							const label = () => {
+								const authorUserId = msg().authorUserId;
+								return R.isNonNullish(authorUserId)
+									? props.labelByUserId?.[authorUserId]
+									: undefined;
+							};
+							const continuation = () =>
+								LogLayout.continuesBatch(
+									props.messages[item().index - 1],
+									msg(),
+								);
 
-						return (
-							<div
-								key={msg.publicId}
-								ref={virtualizer.measureElement(index)}
-								className={clsx(styles.messageRow, {
-									[styles.messageRowFirst]: index === 0,
-									[styles.messageRowContinuation]: continuation,
-									[styles.messageRowFirstUnread]: isFirstUnread,
-								})}
-								data-testid="chat-message-row"
-								style={{ transform: `translateY(${start}px)` }}
-							>
-								{isFirstUnread ? (
-									<div
-										className={styles.unreadDivider}
-										data-testid="chat-unread-divider"
-									>
-										<span aria-hidden className={styles.unreadDividerLabel}>
-											{t("common:chat.newLabel")}
-										</span>
-										<hr
-											aria-label={t("common:chat.newMessages")}
-											className={styles.unreadDividerLine}
+							return (
+								<div
+									ref={virtualizer.measureElement(() => item().index)}
+									class={[
+										styles.messageRow,
+										{
+											[styles.messageRowFirst]: item().index === 0,
+											[styles.messageRowContinuation]: continuation(),
+											[styles.messageRowFirstUnread]:
+												item().index === firstUnreadIndex(),
+										},
+									]}
+									data-testid="chat-message-row"
+									style={{ transform: `translateY(${item().start}px)` }}
+								>
+									{item().index === firstUnreadIndex() ? (
+										<div
+											class={styles.unreadDivider}
+											data-testid="chat-unread-divider"
+										>
+											<span
+												aria-hidden="true"
+												class={styles.unreadDividerLabel}
+											>
+												{t("common:chat.newLabel")}
+											</span>
+											<hr
+												aria-label={t("common:chat.newMessages")}
+												class={styles.unreadDividerLine}
+											/>
+										</div>
+									) : null}
+									{systemMessage() ? (
+										<SystemMessage message={msg()} text={systemMessage()!} />
+									) : (
+										<Message
+											message={msg()}
+											label={label()}
+											onRetry={props.onRetry}
+											continuation={continuation()}
+											flashing={
+												!msg().pending && msg().id === flashingMessageId()
+											}
+											onFlashEnd={() => setFlashingMessageId(null)}
 										/>
-									</div>
-								) : null}
-								{systemMessage ? (
-									<SystemMessage message={msg} text={systemMessage} />
-								) : (
-									<Message
-										message={msg}
-										label={
-											R.isNonNullish(msg.authorUserId)
-												? labelByUserId?.[msg.authorUserId]
-												: undefined
-										}
-										onRetry={onRetry}
-										continuation={continuation}
-										flashing={!msg.pending && msg.id === flashingMessageId}
-										onFlashEnd={() => setFlashingMessageId(null)}
-									/>
-								)}
-							</div>
-						);
-					})}
+									)}
+								</div>
+							);
+						}}
+					</For>
 				</div>
 			</div>
-			{firstUnseenMessageId !== null ? (
-				<div
-					className={styles.newMessagesBar}
-					data-testid="chat-new-messages-bar"
-				>
+			{firstUnseenMessageId() !== null ? (
+				<div class={styles.newMessagesBar} data-testid="chat-new-messages-bar">
 					<button
 						type="button"
-						className={styles.newMessagesJump}
+						class={styles.newMessagesJump}
 						onClick={jumpToNewMessages}
 					>
 						{t("common:chat.newMessages")}
-						<ArrowDown size={14} aria-hidden />
+						<ArrowDown size={14} aria-hidden="true" />
 					</button>
 					<button
 						type="button"
-						className={styles.newMessagesMarkRead}
+						class={styles.newMessagesMarkRead}
 						onClick={markAllRead}
 						aria-label={t("common:chat.markAsRead")}
 						title={t("common:chat.markAsRead")}
 					>
-						<Check size={16} aria-hidden />
+						<Check size={16} aria-hidden="true" />
 					</button>
 				</div>
 			) : null}
@@ -345,12 +359,12 @@ export function MessageLog({
 	);
 }
 
-export function MessageLogFallback({ className }: { className?: string }) {
+export function MessageLogFallback(props: { class?: string }) {
 	return (
 		<div
 			role="log"
 			aria-label="Chat messages"
-			className={clsx(styles.messages, className)}
+			class={[styles.messages, props.class]}
 		/>
 	);
 }

@@ -1,11 +1,22 @@
-import { createMemoryRouter, RouterProvider } from "react-router";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { render } from "vitest-browser-react";
 import { SendouForm } from "~/form/SendouForm";
+import { render } from "~/utils/test-render";
 import type { TournamentOrganizationRole } from "../tournament-organization-constants";
 import { organizationEditFormSchema } from "../tournament-organization-schemas";
 
-const submitAction = vi.fn(() => null);
+const submitAction = vi.fn();
+
+// the member user searches load their preselected users through a fetcher too
+vi.mock("~/glue/fetcher", () => ({
+	useFetcher: () => ({
+		data: () => undefined,
+		state: () => "idle",
+		submit: submitAction,
+		load: vi.fn(),
+	}),
+	pendingFetchers: () => 0,
+	pendingSubmissions: () => 0,
+}));
 
 interface Member {
 	userId: number;
@@ -14,43 +25,27 @@ interface Member {
 }
 
 function renderEditForm(members: Member[]) {
-	const router = createMemoryRouter(
-		[
-			{
-				path: "/",
-				action: submitAction,
-				element: (
-					<SendouForm
-						schema={organizationEditFormSchema}
-						defaultValues={{
-							name: "Test Organization",
-							logo: null,
-							description: "",
-							members,
-							socials: [],
-							series: [],
-							badges: [],
-						}}
-					>
-						{({ FormField }) => (
-							<>
-								<FormField name="name" />
-								<FormField name="members" />
-							</>
-						)}
-					</SendouForm>
-				),
-			},
-			{
-				// the member user searches load their preselected users from here
-				path: "/search",
-				loader: () => ({ query: "", results: [] }),
-			},
-		],
-		{ initialEntries: ["/"] },
-	);
-
-	return render(<RouterProvider router={router} />);
+	return render(() => (
+		<SendouForm
+			schema={organizationEditFormSchema}
+			defaultValues={{
+				name: "Test Organization",
+				logo: null,
+				description: "",
+				members,
+				socials: [],
+				series: [],
+				badges: [],
+			}}
+		>
+			{({ FormField }) => (
+				<>
+					<FormField name="name" />
+					<FormField name="members" />
+				</>
+			)}
+		</SendouForm>
+	));
 }
 
 describe("organization edit form members", () => {

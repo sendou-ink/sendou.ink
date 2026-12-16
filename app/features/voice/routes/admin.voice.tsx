@@ -1,19 +1,17 @@
-import type { MetaFunction } from "react-router";
-import { useLoaderData } from "react-router";
 import * as R from "remeda";
+import { For } from "solid-js";
 import { ActionButton } from "~/components/ActionButton";
 import { LineChart } from "~/components/LineChart";
 import { LocaleTime } from "~/components/LocaleTime";
 import { Main } from "~/components/Main";
 import { UserLink } from "~/components/UserLink";
+import { useLoaderData } from "~/glue/matches";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags } from "~/utils/remix";
-import { action } from "../actions/admin.voice.server";
-import { loader } from "../loaders/admin.voice.server";
+import type { loader } from "../loaders/admin.voice.server";
 import { VOICE_PLATFORMS } from "../voice-constants";
 import { voiceDashboardActionSchema } from "../voice-schemas";
 import styles from "./admin.voice.module.css";
-
-export { action, loader };
 
 export const meta: MetaFunction = (args) => {
 	return metaTags({
@@ -28,13 +26,13 @@ export default function AdminVoicePage() {
 	const data = useLoaderData<typeof loader>();
 
 	return (
-		<Main className="stack xl">
+		<Main class="stack xl">
 			<h1>Voice beta</h1>
 			<Status data={data} />
 			<Cost cost={data.cost} />
 			<Features features={data.features} cost={data.cost} />
 			<LiveRooms liveRooms={data.liveRooms} />
-			<p className="text-lighter text-sm">
+			<p class="text-lighter text-sm">
 				The panels below cover the last {data.statsDays} days.
 			</p>
 			<PlayerAdoption playerAdoption={data.playerAdoption} />
@@ -51,20 +49,20 @@ export default function AdminVoicePage() {
 	);
 }
 
-function Status({ data }: { data: LoaderData }) {
+function Status(props: { data: LoaderData }) {
 	return (
-		<section className="stack sm">
+		<section class="stack sm">
 			<h2>Status</h2>
-			<dl className={styles.facts}>
+			<dl class={styles.facts}>
 				<dt>Daily configured</dt>
-				<dd>{data.isConfigured ? "Yes" : "No"}</dd>
+				<dd>{props.data.isConfigured ? "Yes" : "No"}</dd>
 				<dt>Kill switch</dt>
-				<dd>{data.isDisabled ? "On (voice disabled)" : "Off"}</dd>
+				<dd>{props.data.isDisabled ? "On (voice disabled)" : "Off"}</dd>
 				<dt>Available to users</dt>
-				<dd>{data.available ? "Yes" : "No"}</dd>
+				<dd>{props.data.available ? "Yes" : "No"}</dd>
 			</dl>
 			<div>
-				{data.isDisabled ? (
+				{props.data.isDisabled ? (
 					<ActionButton schema={voiceDashboardActionSchema} action="ENABLE">
 						Enable voice
 					</ActionButton>
@@ -89,33 +87,34 @@ function Status({ data }: { data: LoaderData }) {
 	);
 }
 
-function Cost({ cost }: { cost: LoaderData["cost"] }) {
-	const usedShare = Math.min(1, cost.monthCostUsd / cost.budgetUsd);
+function Cost(props: { cost: LoaderData["cost"] }) {
+	const usedShare = () =>
+		Math.min(1, props.cost.monthCostUsd / props.cost.budgetUsd);
 
 	return (
-		<section className="stack sm">
+		<section class="stack sm">
 			<h2>Cost this month</h2>
-			<dl className={styles.facts}>
+			<dl class={styles.facts}>
 				<dt>Participant-minutes</dt>
 				<dd>
-					{formatNumber(cost.monthMinutes)} ({formatNumber(cost.freeMinutes)}{" "}
-					free)
+					{formatNumber(props.cost.monthMinutes)} (
+					{formatNumber(props.cost.freeMinutes)} free)
 				</dd>
 				<dt>Cost so far</dt>
-				<dd>{formatUsd(cost.monthCostUsd)}</dd>
+				<dd>{formatUsd(props.cost.monthCostUsd)}</dd>
 				<dt>Projected month end</dt>
-				<dd>{formatUsd(cost.projectedCostUsd)}</dd>
+				<dd>{formatUsd(props.cost.projectedCostUsd)}</dd>
 				<dt>Budget</dt>
-				<dd>{formatUsd(cost.budgetUsd)}, voice turns off once reached</dd>
+				<dd>{formatUsd(props.cost.budgetUsd)}, voice turns off once reached</dd>
 			</dl>
 			<meter
-				className={styles.budgetMeter}
+				class={styles.budgetMeter}
 				min={0}
 				max={1}
 				low={0.6}
 				high={0.85}
 				optimum={0}
-				value={usedShare}
+				value={usedShare()}
 				aria-label="Share of the monthly budget used"
 			/>
 		</section>
@@ -129,21 +128,18 @@ const FEATURE_NAMES = {
 	LFG: "Tournament LFG",
 } as const;
 
-function Features({
-	features,
-	cost,
-}: {
+function Features(props: {
 	features: LoaderData["features"];
 	cost: LoaderData["cost"];
 }) {
 	return (
-		<section className="stack sm">
+		<section class="stack sm">
 			<h2>Features</h2>
-			<p className="text-lighter text-sm">
+			<p class="text-lighter text-sm">
 				Participant-minutes this month and the share of the monthly budget each
 				feature has used.
 			</p>
-			<table className={styles.table}>
+			<table class={styles.table}>
 				<thead>
 					<tr>
 						<th>Feature</th>
@@ -153,68 +149,73 @@ function Features({
 					</tr>
 				</thead>
 				<tbody>
-					{features.map(({ feature, isDisabled, monthMinutes }) => (
-						<tr key={feature}>
-							<td>{FEATURE_NAMES[feature]}</td>
-							<td>{formatNumber(monthMinutes)}</td>
-							<td>
-								<meter
-									className={styles.featureMeter}
-									min={0}
-									max={1}
-									low={0.3}
-									high={0.6}
-									optimum={0}
-									value={Math.min(1, monthMinutes / cost.budgetMinutes)}
-									aria-label={`Share of the monthly budget used by ${FEATURE_NAMES[feature]}`}
-								/>{" "}
-								{percent(monthMinutes, cost.budgetMinutes)}
-							</td>
-							<td>
-								{isDisabled ? (
-									<ActionButton
-										schema={voiceDashboardActionSchema}
-										action="ENABLE_FEATURE"
-										fields={{ feature }}
-										size="small"
-									>
-										Enable
-									</ActionButton>
-								) : (
-									<ActionButton
-										schema={voiceDashboardActionSchema}
-										action="DISABLE_FEATURE"
-										fields={{ feature }}
-										size="small"
-										variant="destructive"
-										confirm={{
-											dialogHeading: `Disable voice in ${FEATURE_NAMES[feature]}?`,
-											description:
-												"Nobody can join its calls until it is enabled again. People already in a call stay until they leave.",
-											submitButtonText: "Disable",
-											submitButtonVariant: "destructive",
-										}}
-									>
-										Disable
-									</ActionButton>
-								)}
-							</td>
-						</tr>
-					))}
+					<For each={props.features} keyed={(row) => row.feature}>
+						{(row) => (
+							<tr>
+								<td>{FEATURE_NAMES[row().feature]}</td>
+								<td>{formatNumber(row().monthMinutes)}</td>
+								<td>
+									<meter
+										class={styles.featureMeter}
+										min={0}
+										max={1}
+										low={0.3}
+										high={0.6}
+										optimum={0}
+										value={Math.min(
+											1,
+											row().monthMinutes / props.cost.budgetMinutes,
+										)}
+										aria-label={`Share of the monthly budget used by ${FEATURE_NAMES[row().feature]}`}
+									/>{" "}
+									{percent(row().monthMinutes, props.cost.budgetMinutes)}
+								</td>
+								<td>
+									{row().isDisabled ? (
+										<ActionButton
+											schema={voiceDashboardActionSchema}
+											action="ENABLE_FEATURE"
+											fields={{ feature: row().feature }}
+											size="small"
+										>
+											Enable
+										</ActionButton>
+									) : (
+										<ActionButton
+											schema={voiceDashboardActionSchema}
+											action="DISABLE_FEATURE"
+											fields={{ feature: row().feature }}
+											size="small"
+											variant="destructive"
+											confirm={{
+												dialogHeading: `Disable voice in ${FEATURE_NAMES[row().feature]}?`,
+												description:
+													"Nobody can join its calls until it is enabled again. People already in a call stay until they leave.",
+												submitButtonText: "Disable",
+												submitButtonVariant: "destructive",
+											}}
+										>
+											Disable
+										</ActionButton>
+									)}
+								</td>
+							</tr>
+						)}
+					</For>
 				</tbody>
 			</table>
 		</section>
 	);
 }
 
-function LiveRooms({ liveRooms }: { liveRooms: LoaderData["liveRooms"] }) {
+function LiveRooms(props: { liveRooms: LoaderData["liveRooms"] }) {
 	return (
-		<section className="stack sm">
+		<section class="stack sm">
 			<h2>Live now</h2>
-			{liveRooms.length === 0 ? (
-				<p className="text-lighter">Nobody is in a voice call.</p>
+			{props.liveRooms.length === 0 ? (
+				<p class="text-lighter">Nobody is in a voice call.</p>
 			) : (
-				<table className={styles.table}>
+				<table class={styles.table}>
 					<thead>
 						<tr>
 							<th>Room</th>
@@ -223,13 +224,15 @@ function LiveRooms({ liveRooms }: { liveRooms: LoaderData["liveRooms"] }) {
 						</tr>
 					</thead>
 					<tbody>
-						{liveRooms.map((room) => (
-							<tr key={room.roomId}>
-								<td>{room.roomId}</td>
-								<td>{room.type ?? "?"}</td>
-								<td>{room.userIds.length}</td>
-							</tr>
-						))}
+						<For each={props.liveRooms} keyed={(room) => room.roomId}>
+							{(room) => (
+								<tr>
+									<td>{room().roomId}</td>
+									<td>{room().type ?? "?"}</td>
+									<td>{room().userIds.length}</td>
+								</tr>
+							)}
+						</For>
 					</tbody>
 				</table>
 			)}
@@ -237,33 +240,35 @@ function LiveRooms({ liveRooms }: { liveRooms: LoaderData["liveRooms"] }) {
 	);
 }
 
-function Adoption({ adoption }: { adoption: LoaderData["adoption"] }) {
-	const byType = R.groupBy(adoption, (row) => row.type);
-	const series = Object.entries(byType).map(([type, rows]) => ({
-		label: type,
-		points: rows.map((row) => ({
-			x: new Date(`${row.day}T00:00:00Z`).getTime(),
-			y: Math.round((row.voiceRoomCount / row.roomCount) * 100),
-		})),
-	}));
-	const canChart = series.some((entry) => entry.points.length >= 2);
+function Adoption(props: { adoption: LoaderData["adoption"] }) {
+	const series = () =>
+		Object.entries(R.groupBy(props.adoption, (row) => row.type)).map(
+			([type, rows]) => ({
+				label: type,
+				points: rows.map((row) => ({
+					x: new Date(`${row.day}T00:00:00Z`).getTime(),
+					y: Math.round((row.voiceRoomCount / row.roomCount) * 100),
+				})),
+			}),
+		);
+	const canChart = () => series().some((entry) => entry.points.length >= 2);
 
 	return (
-		<section className="stack sm">
+		<section class="stack sm">
 			<h2>Room adoption</h2>
-			<p className="text-lighter text-sm">
+			<p class="text-lighter text-sm">
 				Share of new rooms where at least one person connected to voice.
 			</p>
-			{canChart ? (
+			{canChart() ? (
 				<LineChart
-					series={series}
+					series={series()}
 					xAxis={{ type: "date" }}
 					formatValue={(value) => `${value}%`}
 					interactive
 					ariaLabel="Share of rooms with voice per day"
 				/>
 			) : null}
-			<table className={styles.table}>
+			<table class={styles.table}>
 				<thead>
 					<tr>
 						<th>Day</th>
@@ -274,76 +279,84 @@ function Adoption({ adoption }: { adoption: LoaderData["adoption"] }) {
 					</tr>
 				</thead>
 				<tbody>
-					{adoption.map((row) => (
-						<tr key={`${row.day}-${row.type}`}>
-							<td>{row.day}</td>
-							<td>{row.type}</td>
-							<td>{row.roomCount}</td>
-							<td>
-								{row.voiceRoomCount} (
-								{percent(row.voiceRoomCount, row.roomCount)})
-							</td>
-							<td>
-								{row.conversationRoomCount} (
-								{percent(row.conversationRoomCount, row.roomCount)})
-							</td>
-						</tr>
-					))}
+					<For each={props.adoption} keyed={(row) => `${row.day}-${row.type}`}>
+						{(row) => (
+							<tr>
+								<td>{row().day}</td>
+								<td>{row().type}</td>
+								<td>{row().roomCount}</td>
+								<td>
+									{row().voiceRoomCount} (
+									{percent(row().voiceRoomCount, row().roomCount)})
+								</td>
+								<td>
+									{row().conversationRoomCount} (
+									{percent(row().conversationRoomCount, row().roomCount)})
+								</td>
+							</tr>
+						)}
+					</For>
 				</tbody>
 			</table>
 		</section>
 	);
 }
 
-function PlayerAdoption({
-	playerAdoption,
-}: {
+function PlayerAdoption(props: {
 	playerAdoption: LoaderData["playerAdoption"];
 }) {
-	const willing = playerAdoption.filter((row) => row.vc !== "NO");
-	const series = Object.entries(R.groupBy(willing, (row) => row.roomType)).map(
-		([type, rows]) => ({
-			label: type,
-			points: Object.entries(R.groupBy(rows, (row) => row.day)).map(
-				([day, dayRows]) => ({
-					x: new Date(`${day}T00:00:00Z`).getTime(),
-					y: Math.round(
-						(R.sumBy(dayRows, (row) => row.connectedCount) /
-							R.sumBy(dayRows, (row) => row.playerCount)) *
-							100,
-					),
-				}),
-			),
-		}),
-	);
-	const canChart = series.some((entry) => entry.points.length >= 2);
-	const totals = Object.values(
-		R.groupBy(playerAdoption, (row) => `${row.roomType}-${row.vc}`),
-	).map((rows) => ({
-		roomType: rows[0].roomType,
-		vc: rows[0].vc,
-		playerCount: R.sumBy(rows, (row) => row.playerCount),
-		connectedCount: R.sumBy(rows, (row) => row.connectedCount),
-	}));
+	const series = () => {
+		const willing = props.playerAdoption.filter((row) => row.vc !== "NO");
+
+		return Object.entries(R.groupBy(willing, (row) => row.roomType)).map(
+			([type, rows]) => ({
+				label: type,
+				points: Object.entries(R.groupBy(rows, (row) => row.day)).map(
+					([day, dayRows]) => ({
+						x: new Date(`${day}T00:00:00Z`).getTime(),
+						y: Math.round(
+							(R.sumBy(dayRows, (row) => row.connectedCount) /
+								R.sumBy(dayRows, (row) => row.playerCount)) *
+								100,
+						),
+					}),
+				),
+			}),
+		);
+	};
+	const canChart = () => series().some((entry) => entry.points.length >= 2);
+	const totals = () =>
+		R.sortBy(
+			Object.values(
+				R.groupBy(props.playerAdoption, (row) => `${row.roomType}-${row.vc}`),
+			).map((rows) => ({
+				roomType: rows[0].roomType,
+				vc: rows[0].vc,
+				playerCount: R.sumBy(rows, (row) => row.playerCount),
+				connectedCount: R.sumBy(rows, (row) => row.connectedCount),
+			})),
+			(row) => row.roomType,
+			(row) => row.vc,
+		);
 
 	return (
-		<section className="stack sm">
+		<section class="stack sm">
 			<h2>Player adoption</h2>
-			<p className="text-lighter text-sm">
+			<p class="text-lighter text-sm">
 				Share of players in new rooms who connected to voice, counting only
 				those whose voice chat setting is "yes" or "listen only". Uses the
 				players' current setting, which may have changed since the match.
 			</p>
-			{canChart ? (
+			{canChart() ? (
 				<LineChart
-					series={series}
+					series={series()}
 					xAxis={{ type: "date" }}
 					formatValue={(value) => `${value}%`}
 					interactive
 					ariaLabel="Share of willing players who connected to voice per day"
 				/>
 			) : null}
-			<table className={styles.table}>
+			<table class={styles.table}>
 				<thead>
 					<tr>
 						<th>Type</th>
@@ -353,39 +366,35 @@ function PlayerAdoption({
 					</tr>
 				</thead>
 				<tbody>
-					{R.sortBy(
-						totals,
-						(row) => row.roomType,
-						(row) => row.vc,
-					).map((row) => (
-						<tr key={`${row.roomType}-${row.vc}`}>
-							<td>{row.roomType}</td>
-							<td>{row.vc}</td>
-							<td>{row.playerCount}</td>
-							<td>
-								{row.connectedCount} (
-								{percent(row.connectedCount, row.playerCount)})
-							</td>
-						</tr>
-					))}
+					<For each={totals()} keyed={(row) => `${row.roomType}-${row.vc}`}>
+						{(row) => (
+							<tr>
+								<td>{row().roomType}</td>
+								<td>{row().vc}</td>
+								<td>{row().playerCount}</td>
+								<td>
+									{row().connectedCount} (
+									{percent(row().connectedCount, row().playerCount)})
+								</td>
+							</tr>
+						)}
+					</For>
 				</tbody>
 			</table>
 		</section>
 	);
 }
 
-function VoiceChatPreferences({
-	voiceChatPreferences,
-}: {
+function VoiceChatPreferences(props: {
 	voiceChatPreferences: LoaderData["voiceChatPreferences"];
 }) {
 	return (
-		<section className="stack sm">
+		<section class="stack sm">
 			<h2>Joins by voice chat setting</h2>
-			<p className="text-lighter text-sm">
+			<p class="text-lighter text-sm">
 				The joiner's own setting at the time they joined.
 			</p>
-			<table className={styles.table}>
+			<table class={styles.table}>
 				<thead>
 					<tr>
 						<th>Setting</th>
@@ -397,28 +406,33 @@ function VoiceChatPreferences({
 					</tr>
 				</thead>
 				<tbody>
-					{voiceChatPreferences.map((row) => (
-						<tr key={row.vcPreference}>
-							<td>{row.vcPreference}</td>
-							<td>{row.joinCount}</td>
-							<td>{percent(row.connectedCount, row.joinCount)}</td>
-							<td>{row.uniqueUserCount}</td>
-							<td>{percent(row.talkedCount, row.connectedCount)}</td>
-							<td>{formatMinutes(row.talkSeconds)}</td>
-						</tr>
-					))}
+					<For
+						each={props.voiceChatPreferences}
+						keyed={(row) => row.vcPreference}
+					>
+						{(row) => (
+							<tr>
+								<td>{row().vcPreference}</td>
+								<td>{row().joinCount}</td>
+								<td>{percent(row().connectedCount, row().joinCount)}</td>
+								<td>{row().uniqueUserCount}</td>
+								<td>{percent(row().talkedCount, row().connectedCount)}</td>
+								<td>{formatMinutes(row().talkSeconds)}</td>
+							</tr>
+						)}
+					</For>
 				</tbody>
 			</table>
 		</section>
 	);
 }
 
-function Platforms({ platforms }: { platforms: LoaderData["platforms"] }) {
+function Platforms(props: { platforms: LoaderData["platforms"] }) {
 	return (
-		<section className="stack sm">
+		<section class="stack sm">
 			<h2>Join funnel and quality</h2>
-			<div className="overflow-x-auto">
-				<table className={styles.table}>
+			<div class="overflow-x-auto">
+				<table class={styles.table}>
 					<thead>
 						<tr>
 							<th>Platform</th>
@@ -433,19 +447,25 @@ function Platforms({ platforms }: { platforms: LoaderData["platforms"] }) {
 						</tr>
 					</thead>
 					<tbody>
-						{platforms.map((row) => (
-							<tr key={row.platform}>
-								<td>{row.platform}</td>
-								<td>{row.joinCount}</td>
-								<td>{percent(row.connectedCount, row.joinCount)}</td>
-								<td>{percent(row.stayedCount, row.joinCount)}</td>
-								<td>{row.uniqueUserCount}</td>
-								<td>{formatMinutes(row.averageSeconds)}</td>
-								<td>{formatMinutes(row.lowQualitySeconds)}</td>
-								<td>{percent(row.badNetworkCount, row.connectedCount)}</td>
-								<td>{percent(row.pushToTalkCount, row.connectedCount)}</td>
-							</tr>
-						))}
+						<For each={props.platforms} keyed={(row) => row.platform}>
+							{(row) => (
+								<tr>
+									<td>{row().platform}</td>
+									<td>{row().joinCount}</td>
+									<td>{percent(row().connectedCount, row().joinCount)}</td>
+									<td>{percent(row().stayedCount, row().joinCount)}</td>
+									<td>{row().uniqueUserCount}</td>
+									<td>{formatMinutes(row().averageSeconds)}</td>
+									<td>{formatMinutes(row().lowQualitySeconds)}</td>
+									<td>
+										{percent(row().badNetworkCount, row().connectedCount)}
+									</td>
+									<td>
+										{percent(row().pushToTalkCount, row().connectedCount)}
+									</td>
+								</tr>
+							)}
+						</For>
 					</tbody>
 				</table>
 			</div>
@@ -453,55 +473,51 @@ function Platforms({ platforms }: { platforms: LoaderData["platforms"] }) {
 	);
 }
 
-function LeaveReasons({
-	leaveReasons,
-}: {
-	leaveReasons: LoaderData["leaveReasons"];
-}) {
-	const reasons = R.unique(leaveReasons.map((row) => row.leaveReason));
+function LeaveReasons(props: { leaveReasons: LoaderData["leaveReasons"] }) {
+	const reasons = () =>
+		R.unique(props.leaveReasons.map((row) => row.leaveReason));
 	const countOf = (reason: string | null, platform: string) =>
-		leaveReasons.find(
+		props.leaveReasons.find(
 			(row) => row.leaveReason === reason && row.platform === platform,
 		)?.count ?? 0;
 
 	return (
-		<section className="stack sm">
+		<section class="stack sm">
 			<h2>Leave reasons</h2>
-			<table className={styles.table}>
+			<table class={styles.table}>
 				<thead>
 					<tr>
 						<th>Reason</th>
 						{VOICE_PLATFORMS.map((platform) => (
-							<th key={platform}>{platform}</th>
+							<th>{platform}</th>
 						))}
 					</tr>
 				</thead>
 				<tbody>
-					{reasons.map((reason) => (
-						<tr key={reason}>
-							<td>{reason}</td>
-							{VOICE_PLATFORMS.map((platform) => (
-								<td key={platform}>{countOf(reason, platform)}</td>
-							))}
-						</tr>
-					))}
+					<For each={reasons()}>
+						{(reason) => (
+							<tr>
+								<td>{reason}</td>
+								{VOICE_PLATFORMS.map((platform) => (
+									<td>{countOf(reason, platform)}</td>
+								))}
+							</tr>
+						)}
+					</For>
 				</tbody>
 			</table>
 		</section>
 	);
 }
 
-function Errors({
-	errorCounts,
-	latestErrors,
-}: {
+function Errors(props: {
 	errorCounts: LoaderData["errorCounts"];
 	latestErrors: LoaderData["latestErrors"];
 }) {
 	return (
-		<section className="stack sm">
+		<section class="stack sm">
 			<h2>Client errors</h2>
-			<table className={styles.table}>
+			<table class={styles.table}>
 				<thead>
 					<tr>
 						<th>Kind</th>
@@ -510,66 +526,70 @@ function Errors({
 					</tr>
 				</thead>
 				<tbody>
-					{errorCounts.map((row) => (
-						<tr key={`${row.kind}-${row.platform}`}>
-							<td>{row.kind}</td>
-							<td>{row.platform}</td>
-							<td>{row.count}</td>
-						</tr>
-					))}
+					<For
+						each={props.errorCounts}
+						keyed={(row) => `${row.kind}-${row.platform}`}
+					>
+						{(row) => (
+							<tr>
+								<td>{row().kind}</td>
+								<td>{row().platform}</td>
+								<td>{row().count}</td>
+							</tr>
+						)}
+					</For>
 				</tbody>
 			</table>
 			<h3>Latest</h3>
-			<ul className="stack sm">
-				{latestErrors.map((error) => (
-					<li key={error.id} className={styles.listRow}>
-						<UserLink user={error.user} />
-						<span>
-							{error.kind} · {error.platform}
-						</span>
-						<span className="text-lighter text-xs">
-							<LocaleTime
-								date={error.createdAt}
-								inline
-								options={{
-									month: "numeric",
-									day: "numeric",
-									hour: "numeric",
-									minute: "numeric",
-								}}
-							/>
-						</span>
-						{error.detail ? (
-							<span className="text-lighter text-xs">{error.detail}</span>
-						) : null}
-					</li>
-				))}
+			<ul class="stack sm">
+				<For each={props.latestErrors} keyed={(error) => error.id}>
+					{(error) => (
+						<li class={styles.listRow}>
+							<UserLink user={error().user} />
+							<span>
+								{error().kind} · {error().platform}
+							</span>
+							<span class="text-lighter text-xs">
+								<LocaleTime
+									date={error().createdAt}
+									inline
+									options={{
+										month: "numeric",
+										day: "numeric",
+										hour: "numeric",
+										minute: "numeric",
+									}}
+								/>
+							</span>
+							{error().detail ? (
+								<span class="text-lighter text-xs">{error().detail}</span>
+							) : null}
+						</li>
+					)}
+				</For>
 			</ul>
 		</section>
 	);
 }
 
-function Feedback({
-	ratings,
-	feedbackComments,
-}: {
+function Feedback(props: {
 	ratings: LoaderData["ratings"];
 	feedbackComments: LoaderData["feedbackComments"];
 }) {
-	const total = R.sumBy(ratings, (row) => row.count);
-	const average =
-		total === 0
+	const total = () => R.sumBy(props.ratings, (row) => row.count);
+	const averageText = () =>
+		total() === 0
 			? null
-			: R.sumBy(ratings, (row) => row.rating * row.count) / total;
+			: `, average ${(R.sumBy(props.ratings, (row) => row.rating * row.count) / total()).toFixed(2)} / 5`;
 
 	return (
-		<section className="stack sm">
+		<section class="stack sm">
 			<h2>Feedback</h2>
 			<p>
-				{total} answers
-				{average === null ? null : `, average ${average.toFixed(2)} / 5`}
+				{total()} answers
+				{averageText()}
 			</p>
-			<table className={styles.table}>
+			<table class={styles.table}>
 				<thead>
 					<tr>
 						<th>Rating</th>
@@ -577,28 +597,32 @@ function Feedback({
 					</tr>
 				</thead>
 				<tbody>
-					{ratings.map((row) => (
-						<tr key={row.rating}>
-							<td>{row.rating}</td>
-							<td>{row.count}</td>
-						</tr>
-					))}
+					<For each={props.ratings} keyed={(row) => row.rating}>
+						{(row) => (
+							<tr>
+								<td>{row().rating}</td>
+								<td>{row().count}</td>
+							</tr>
+						)}
+					</For>
 				</tbody>
 			</table>
 			<h3>Latest comments</h3>
-			<ul className="stack sm">
-				{feedbackComments.map((feedback) => (
-					<li key={feedback.id} className="stack xs">
-						<div className={styles.listRow}>
-							<UserLink user={feedback.user} />
-							<span>
-								{feedback.rating} / 5 · {feedback.roomType} ·{" "}
-								{feedback.platform}
-							</span>
-						</div>
-						<p className="whitespace-pre-wrap">{feedback.comment}</p>
-					</li>
-				))}
+			<ul class="stack sm">
+				<For each={props.feedbackComments} keyed={(feedback) => feedback.id}>
+					{(feedback) => (
+						<li class="stack xs">
+							<div class={styles.listRow}>
+								<UserLink user={feedback().user} />
+								<span>
+									{feedback().rating} / 5 · {feedback().roomType} ·{" "}
+									{feedback().platform}
+								</span>
+							</div>
+							<p class="whitespace-pre-wrap">{feedback().comment}</p>
+						</li>
+					)}
+				</For>
 			</ul>
 		</section>
 	);

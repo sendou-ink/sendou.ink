@@ -1,14 +1,8 @@
-import type {
-	LoaderFunctionArgs,
-	ShouldRevalidateFunction,
-} from "react-router";
 import { getUser } from "~/features/auth/core/user.server";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import type { LinkEmbedData } from "../chat-types";
 import * as LinkEmbeds from "../core/LinkEmbeds";
 import { resolveLinkEmbed } from "../link-embeds.server";
-
-/** Never revalidated: nothing the page does changes the linked page, and `LinkEmbedCards` refetches a stale card when it mounts again. */
-export const shouldRevalidate: ShouldRevalidateFunction = () => false;
 
 /**
  * The card a chat message shows for a link to this site, the path after `/link-embed` being the

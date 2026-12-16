@@ -1,55 +1,48 @@
-import clsx from "clsx";
-import { CalendarPlus, X } from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
+import { createSignal, Show } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
-import { useActionSubmit } from "~/hooks/useActionSubmit";
+import { CalendarPlus, X } from "~/components/icons/lucide";
+import { useMutation } from "~/hooks/useMutation";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { EVENTS_PAGE } from "~/utils/urls";
-import { dismissScheduleNudgeSchema } from "../availability-schemas";
+import * as mutations from "../api/schedule-mutations";
 import { scheduleWeekSearchParams } from "../availability-search-params";
 import styles from "./ScheduleNudge.module.css";
 
 /** Band under the events header on the last day of the week while next week is empty; dismissal is remembered for the week. */
-export function ScheduleNudge({
-	panel,
-}: {
+export function ScheduleNudge(props: {
 	/** Bleeds past the mobile events panel's padding rather than the sidebar's. */
 	panel?: boolean;
 }) {
 	const { t } = useTranslation(["front"]);
-	const [dismissed, setDismissed] = React.useState(false);
-	const { submit } = useActionSubmit(dismissScheduleNudgeSchema, {
-		action: EVENTS_PAGE,
-		encType: "application/json",
-	});
-
-	if (dismissed) return null;
+	const [dismissed, setDismissed] = createSignal(false);
+	const dismissScheduleNudge = useMutation(mutations.dismissScheduleNudge);
 
 	const dismiss = () => {
 		setDismissed(true);
-		submit("DISMISS_SCHEDULE_NUDGE", { revalidateRoot: true });
+		void dismissScheduleNudge();
 	};
 
 	return (
-		<div
-			className={clsx(styles.container, panel ? styles.panel : styles.sidebar)}
-		>
-			<Link
-				to={scheduleWeekSearchParams.href(EVENTS_PAGE, { week: "next" })}
-				className={styles.link}
+		<Show when={!dismissed()}>
+			<div
+				class={[styles.container, props.panel ? styles.panel : styles.sidebar]}
 			>
-				<CalendarPlus size={14} />
-				{t("front:sideNav.scheduleNudge")}
-			</Link>
-			<SendouButton
-				icon={<X size={14} />}
-				variant="minimal"
-				size="miniscule"
-				className={styles.dismissButton}
-				aria-label={t("front:sideNav.scheduleNudge.dismiss")}
-				onClick={dismiss}
-			/>
-		</div>
+				<a
+					href={scheduleWeekSearchParams.href(EVENTS_PAGE, { week: "next" })}
+					class={styles.link}
+				>
+					<CalendarPlus size={14} />
+					{t("front:sideNav.scheduleNudge")}
+				</a>
+				<SendouButton
+					icon={<X size={14} />}
+					variant="minimal"
+					size="miniscule"
+					class={styles.dismissButton}
+					aria-label={t("front:sideNav.scheduleNudge.dismiss")}
+					onClick={dismiss}
+				/>
+			</div>
+		</Show>
 	);
 }

@@ -14,7 +14,9 @@ export async function holdRequests(
 	let heldCount = 0;
 
 	await page.route(
-		(url) => url.pathname.endsWith(".data") || url.pathname === "/__manifest",
+		(url) =>
+			url.pathname.startsWith("/_server/") ||
+			url.pathname.startsWith("/assets/"),
 		async (route) => {
 			const request = route.request();
 			if (!holding || !matches(request, new URL(request.url()))) {
@@ -46,4 +48,17 @@ export async function routerInFlight(page: Page) {
 		.getAttribute("data-router-busy");
 
 	return busy ?? "";
+}
+
+/** A reload of the front page's loader data: a server function read. */
+export function isFrontPageDataReload(_request: Request, url: URL) {
+	return url.pathname.startsWith("/_server/data/");
+}
+
+/** The client looking up a route it has not loaded yet: it loads the route's module (`routeFile` as built, e.g. `badges._id`). */
+export function isRouteLookup(url: URL, { routeFile }: { routeFile: string }) {
+	return (
+		url.pathname.startsWith(`/assets/${routeFile}-`) &&
+		url.pathname.endsWith(".js")
+	);
 }

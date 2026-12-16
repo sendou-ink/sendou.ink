@@ -1,6 +1,6 @@
-import { useTranslation } from "react-i18next";
 import type { UserPreferences } from "~/db/tables-json";
 import { useUser } from "~/features/auth/core/user";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHydrated } from "../useHydrated";
 import { useServerIntl } from "./ServerIntl";
 
@@ -9,7 +9,7 @@ import { useServerIntl } from "./ServerIntl";
  * base tag (`en-GB` over `en`). Until hydration the browser's languages and time zone are the ones it reported to
  * the server, so the server render and the hydration render format the same as the browser does afterwards.
  * `isLoaded` is `false` while the time zone is unknown (a device's first visit, before hydration); gate
- * locale-dependent output on it.
+ * locale-dependent output on it. Every field is an accessor.
  */
 export function useUserIntlPreference() {
 	const { i18n } = useTranslation();
@@ -17,20 +17,24 @@ export function useUserIntlPreference() {
 	const hydrated = useHydrated();
 	const serverIntl = useServerIntl();
 
-	const browserLanguages = hydrated
-		? navigator.languages
-		: (serverIntl?.acceptedLanguages ?? []);
+	const language = () => {
+		const browserLanguages = hydrated()
+			? navigator.languages
+			: (serverIntl()?.acceptedLanguages ?? []);
 
-	const language =
-		browserLanguages.find((lang) => compareLanguages(lang, i18n.language)) ??
-		i18n.language;
+		return (
+			browserLanguages.find((lang) => compareLanguages(lang, i18n.language)) ??
+			i18n.language
+		);
+	};
 
 	return {
 		language,
-		hourCycle: resolveHourCycle(user?.preferences?.clockFormat),
+		hourCycle: () => resolveHourCycle(user()?.preferences?.clockFormat),
 		/** `undefined` once hydrated: the browser's own zone */
-		timeZone: hydrated ? undefined : (serverIntl?.timezone ?? undefined),
-		isLoaded: hydrated || Boolean(serverIntl?.timezone),
+		timeZone: () =>
+			hydrated() ? undefined : (serverIntl()?.timezone ?? undefined),
+		isLoaded: () => hydrated() || Boolean(serverIntl()?.timezone),
 	};
 }
 

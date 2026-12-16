@@ -4,9 +4,12 @@
  * shortcode dataset the picker uses. Every emoji glyph of a message becomes a token on send.
  */
 
+import * as R from "remeda";
+
 const EMOJI_TOKEN_REGEX = /<emoji-([0-9a-f]{1,6}(?:-[0-9a-f]{1,6})*)>/g;
-const EMOJI_REGEX = regexOrNull("\\p{RGI_Emoji}", "gv");
-const SINGLE_EMOJI_REGEX = regexOrNull("^\\p{RGI_Emoji}$", "v");
+// built on first use: constructing one takes milliseconds, which every page load paid on import
+const emojiRegex = R.once(() => regexOrNull("\\p{RGI_Emoji}", "gv"));
+const singleEmojiRegex = R.once(() => regexOrNull("^\\p{RGI_Emoji}$", "v"));
 const MAX_CODE_POINT = 0x10ffff;
 
 type MessagePart =
@@ -67,12 +70,14 @@ export function hasValid(contents: string) {
 
 /** Turns every emoji glyph of the text into an emoji token. */
 export function encode(text: string) {
-	return EMOJI_REGEX ? text.replace(EMOJI_REGEX, token) : text;
+	const regex = emojiRegex();
+
+	return regex ? text.replace(regex, token) : text;
 }
 
 /** Whether the text is a single emoji known to the running platform's Unicode data. */
 export function isEmoji(text: string) {
-	return SINGLE_EMOJI_REGEX?.test(text) ?? false;
+	return singleEmojiRegex()?.test(text) ?? false;
 }
 
 function decode(payload: string) {

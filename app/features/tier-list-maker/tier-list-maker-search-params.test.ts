@@ -4,28 +4,27 @@ import {
 	assertDecodesToDefault,
 	assertRoundTrips,
 } from "~/modules/search-params/search-params-test-utils";
-import { DEFAULT_TIERS } from "./tier-list-maker-constants";
-import type { TierListState } from "./tier-list-maker-schemas";
+import { TierList } from "./core/TierList";
 import { tierListMakerSearchParams } from "./tier-list-maker-search-params";
 
-const FILLED_STATE: TierListState = {
+const FILLED_STATE = new TierList({
 	tiers: [
 		{ id: "tier-a", name: "A", color: "#ffffff" },
 		{ id: "tier-b", name: "B", color: "#000000" },
 	],
-	tierItems: new Map([
-		["tier-a", [{ type: "main-weapon" as const, id: 40 }]],
-		["tier-b", [{ type: "main-weapon" as const, id: 1010, nth: 2 }]],
-	]),
-};
+	tierItems: {
+		"tier-a": [{ type: "main-weapon", id: 40 }],
+		"tier-b": [{ type: "main-weapon", id: 1010, nth: 2 }],
+	},
+});
 
 describe("tierListMakerSearchParams", () => {
 	test("round-trips", () => {
 		assertRoundTrips(tierListMakerSearchParams, {
 			state: [
-				{ tiers: DEFAULT_TIERS, tierItems: new Map() },
+				new TierList(),
 				FILLED_STATE,
-				{ tiers: [], tierItems: new Map() },
+				new TierList({ tiers: [], tierItems: {} }),
 			],
 			type: ["main-weapon", "stage", "ability"],
 			title: ["", "Weapons ranked & sorted"],

@@ -1,9 +1,21 @@
-import clsx from "clsx";
+import { useLocation } from "@solidjs/router";
+import { dynamic } from "@solidjs/web";
+import {
+	type Accessor,
+	createEffect,
+	createMemo,
+	createSignal,
+	For,
+} from "solid-js";
+import { Avatar } from "~/components/Avatar";
+import { SendouButton } from "~/components/elements/Button";
+import { SendouPopover } from "~/components/elements/Popover";
 import {
 	CalendarClock,
 	ClipboardCheck,
 	LayoutGrid,
 	LifeBuoy,
+	type LucideIcon,
 	Medal,
 	Menu,
 	RadioTower,
@@ -13,13 +25,7 @@ import {
 	Tv,
 	UserPlus,
 	Users,
-} from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
-import { NavLink } from "react-router";
-import { Avatar } from "~/components/Avatar";
-import { SendouButton } from "~/components/elements/Button";
-import { SendouPopover } from "~/components/elements/Popover";
+} from "~/components/icons/lucide";
 import { NotificationDot } from "~/components/NotificationDot";
 import { DANGEROUS_CAN_ACCESS_DEV_CONTROLS } from "~/features/admin/core/dev-controls";
 import { useUser } from "~/features/auth/core/user";
@@ -28,7 +34,8 @@ import * as TournamentHelpdesk from "~/features/helpdesk/core/TournamentHelpdesk
 import { tournamentHelpdeskPage } from "~/features/helpdesk/helpdesk-urls";
 import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import { tournamentBracketsPage } from "~/features/tournament-bracket/tournament-bracket-urls";
-import { useIsomorphicLayoutEffect } from "~/hooks/useIsomorphicLayoutEffect";
+import { isNavLinkActive } from "~/glue/nav-link";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import {
 	tournamentAdminPage,
 	tournamentDivisionsPage,
@@ -62,7 +69,7 @@ interface NavItem {
 	key: NavItemKey;
 	label: string;
 	to: string;
-	icon: React.ReactNode;
+	icon: LucideIcon;
 	end?: boolean;
 	testId?: string;
 	/** Something waits for the user behind the item, told on the hamburger while the item is collapsed into it. */
@@ -84,98 +91,107 @@ const PRIORITY_ORDER: NavItemKey[] = [
 	"admin",
 ];
 
-export function TournamentNav({
-	tournament,
-	streamsCount,
-	helpdeskWaitingCount = 0,
-}: {
+export function TournamentNav(props: {
 	tournament: Tournament;
 	streamsCount: number;
 	/** Requests waiting for a handler, told on the helpdesk tab to the organizers. */
 	helpdeskWaitingCount?: number;
 }) {
 	const { t } = useTranslation(["tournament"]);
-	const navItems = useNavItems({
-		tournament,
-		streamsCount,
-		helpdeskWaitingCount,
-	});
-	const { visibleCount, containerRef, measureRef } = useNavOverflow(
-		navItems.map((item) => item.key).join(),
+	const navItems = useNavItems(
+		() => props.tournament,
+		() => props.streamsCount,
+		() => props.helpdeskWaitingCount ?? 0,
 	);
-	const [overflowOpen, setOverflowOpen] = React.useState(false);
+	const { visibleCount, containerRef, measureRef } = useNavOverflow(() =>
+		navItems()
+			.map((item) => item.key)
+			.join(),
+	);
+	const [overflowOpen, setOverflowOpen] = createSignal(false);
 
-	const overflowItems =
-		visibleCount === null ? [] : navItems.slice(visibleCount);
+	const overflowItems = () => {
+		const count = visibleCount();
+		return count === null ? [] : navItems().slice(count);
+	};
 
-	const { name, subtext } = tournamentNameParts(tournament);
+	const nameParts = () => tournamentNameParts(props.tournament);
 
-	const homeHref = tournamentInfoPage(tournament.ctx.id);
+	const homeHref = () => tournamentInfoPage(props.tournament.ctx.id);
+	const location = useLocation();
 
 	return (
-		<nav className={styles.nav} aria-label={t("tournament:nav.label")}>
-			<NavLink
-				to={homeHref}
-				className={styles.identity}
-				end
-				prefetch="intent"
-				preventScrollReset
+		<nav class={styles.nav} aria-label={t("tournament:nav.label")}>
+			<a
+				href={homeHref()}
+				class={[
+					styles.identity,
+					{ active: isNavLinkActive(location.pathname, homeHref()) },
+				]}
+				aria-current={
+					isNavLinkActive(location.pathname, homeHref()) ? "page" : undefined
+				}
+				noscroll=""
 			>
-				<Avatar url={tournament.ctx.logoUrl} size="sm" alt="" />
-				<div className={styles.identityText}>
-					<span className={clsx(styles.identityName, "truncate")}>{name}</span>
-					{subtext ? (
-						<span className={styles.identitySubtext}>
-							<span className="truncate">{subtext}</span>
+				<Avatar url={props.tournament.ctx.logoUrl} size="sm" alt="" />
+				<div class={styles.identityText}>
+					<span class={[styles.identityName, "truncate"]}>
+						{nameParts().name}
+					</span>
+					{nameParts().subtext ? (
+						<span class={styles.identitySubtext}>
+							<span class="truncate">{nameParts().subtext}</span>
 						</span>
 					) : null}
 				</div>
-			</NavLink>
+			</a>
 
-			<div className={styles.separator} aria-hidden="true" />
+			<div class={styles.separator} aria-hidden="true" />
 
-			<div className={styles.itemsWrapper} ref={containerRef}>
+			<div class={styles.itemsWrapper} ref={containerRef}>
 				<ul
-					className={clsx(styles.items, {
-						[styles.itemsUnmeasured]: visibleCount === null,
-					})}
+					class={[
+						styles.items,
+						{ [styles.itemsUnmeasured]: visibleCount() === null },
+					]}
 					ref={measureRef}
 				>
-					{navItems.map((item, index) => (
-						<li
-							key={item.key}
-							className={styles.itemSlot}
-							data-hidden={
-								visibleCount !== null && index >= visibleCount
-									? "true"
-									: undefined
-							}
-						>
-							<NavItemLink item={item} />
-							{visibleCount === null ? (
-								<SendouButton
-									variant="minimal"
-									size="big"
-									icon={<Menu />}
-									aria-hidden="true"
-									tabIndex={-1}
-									className={styles.overflowHint}
-								/>
-							) : null}
-						</li>
-					))}
+					<For each={navItems()} keyed={(item) => item.key}>
+						{(item, index) => (
+							<li
+								class={styles.itemSlot}
+								data-hidden={
+									visibleCount() !== null && index() >= visibleCount()!
+										? "true"
+										: undefined
+								}
+							>
+								<NavItemLink item={item()} />
+								{visibleCount() === null ? (
+									<SendouButton
+										variant="minimal"
+										size="big"
+										icon={<Menu />}
+										aria-hidden="true"
+										tabindex={-1}
+										class={styles.overflowHint}
+									/>
+								) : null}
+							</li>
+						)}
+					</For>
 				</ul>
 
-				{overflowItems.some((item) => item.hasNotification) ? (
+				{overflowItems().some((item) => item.hasNotification) ? (
 					<NotificationDot
-						className={styles.hamburgerDot}
+						class={styles.hamburgerDot}
 						testId="tournament-nav-more-dot"
 					/>
 				) : null}
-				{overflowItems.length > 0 ? (
+				{overflowItems().length > 0 ? (
 					<SendouPopover
 						placement="bottom end"
-						isOpen={overflowOpen}
+						isOpen={overflowOpen()}
 						onOpenChange={setOverflowOpen}
 						trigger={
 							<SendouButton
@@ -183,20 +199,22 @@ export function TournamentNav({
 								size="big"
 								icon={<Menu />}
 								aria-label={t("tournament:nav.moreItems")}
-								className={styles.hamburger}
+								class={styles.hamburger}
 							/>
 						}
 					>
-						<ul className={styles.overflowList}>
-							{overflowItems.map((item) => (
-								<li key={item.key}>
-									<NavItemLink
-										item={item}
-										overflow
-										onNavigate={() => setOverflowOpen(false)}
-									/>
-								</li>
-							))}
+						<ul class={styles.overflowList}>
+							<For each={overflowItems()} keyed={(item) => item.key}>
+								{(item) => (
+									<li>
+										<NavItemLink
+											item={item()}
+											overflow
+											onNavigate={() => setOverflowOpen(false)}
+										/>
+									</li>
+								)}
+							</For>
 						</ul>
 					</SendouPopover>
 				) : null}
@@ -205,210 +223,218 @@ export function TournamentNav({
 	);
 }
 
-function useNavItems({
-	tournament,
-	streamsCount,
-	helpdeskWaitingCount,
-}: {
-	tournament: Tournament;
-	streamsCount: number;
-	helpdeskWaitingCount: number;
-}): NavItem[] {
+function useNavItems(
+	tournament: Accessor<Tournament>,
+	streamsCount: Accessor<number>,
+	helpdeskWaitingCount: Accessor<number>,
+): Accessor<NavItem[]> {
 	const { t } = useTranslation(["tournament"]);
 	const user = useUser();
 
-	const items: Partial<Record<NavItemKey, NavItem>> = {};
+	return createMemo(() => {
+		const tournamentValue = tournament();
+		const items: Partial<Record<NavItemKey, NavItem>> = {};
 
-	// invitational registration is never "open", but captains still need the page for roster & map pool
-	const showRegisterForInvitationalCaptain =
-		tournament.isInvitational &&
-		!tournament.hasStarted &&
-		Boolean(tournament.ownedTeamByUser(user));
+		// invitational registration is never "open", but captains still need the page for roster & map pool
+		const showRegisterForInvitationalCaptain =
+			tournamentValue.isInvitational &&
+			!tournamentValue.hasStarted &&
+			Boolean(tournamentValue.ownedTeamByUser(user()));
 
-	if (tournament.registrationOpen || showRegisterForInvitationalCaptain) {
-		items.register = {
-			key: "register",
-			label: t("tournament:nav.register"),
-			to: tournamentRegisterPage(tournament.ctx.id),
-			icon: <ClipboardCheck />,
-			testId: "register-tab",
-		};
-	}
+		if (
+			tournamentValue.registrationOpen ||
+			showRegisterForInvitationalCaptain
+		) {
+			items.register = {
+				key: "register",
+				label: t("tournament:nav.register"),
+				to: tournamentRegisterPage(tournamentValue.ctx.id),
+				icon: ClipboardCheck,
+				testId: "register-tab",
+			};
+		}
 
-	// a league with several divisions reaches its brackets through the divisions page, one division at a time
-	if (tournament.leagueDivisions.length > 1) {
-		items.divisions = {
-			key: "divisions",
-			label: t("tournament:nav.divisions"),
-			to: tournamentDivisionsPage(tournament.ctx.id),
-			icon: <LayoutGrid />,
-			testId: "divisions-tab",
-		};
-	} else {
-		items.brackets = {
-			key: "brackets",
-			label: t("tournament:nav.brackets"),
-			to: tournamentBracketsPage({ tournamentId: tournament.ctx.id }),
-			icon: <Trophy />,
-			testId: "brackets-tab",
-		};
-	}
+		// a league with several divisions reaches its brackets through the divisions page, one division at a time
+		if (tournamentValue.leagueDivisions.length > 1) {
+			items.divisions = {
+				key: "divisions",
+				label: t("tournament:nav.divisions"),
+				to: tournamentDivisionsPage(tournamentValue.ctx.id),
+				icon: LayoutGrid,
+				testId: "divisions-tab",
+			};
+		} else {
+			items.brackets = {
+				key: "brackets",
+				label: t("tournament:nav.brackets"),
+				to: tournamentBracketsPage({ tournamentId: tournamentValue.ctx.id }),
+				icon: Trophy,
+				testId: "brackets-tab",
+			};
+		}
 
-	if (tournament.isLeague && tournament.hasStarted) {
-		items.matches = {
-			key: "matches",
-			label: t("tournament:nav.matches"),
-			to: tournamentMatchesPage(tournament.ctx.id),
-			icon: <CalendarClock />,
-			testId: "matches-tab",
-		};
-	}
+		if (tournamentValue.isLeague && tournamentValue.hasStarted) {
+			items.matches = {
+				key: "matches",
+				label: t("tournament:nav.matches"),
+				to: tournamentMatchesPage(tournamentValue.ctx.id),
+				icon: CalendarClock,
+				testId: "matches-tab",
+			};
+		}
 
-	items.teams = {
-		key: "teams",
-		label: t("tournament:nav.teams", {
-			count: tournament.ctx.teams.length,
-		}),
-		to: tournamentTeamsPage(tournament.ctx.id),
-		icon: <Users />,
-		end: false,
-		testId: "teams-tab",
-	};
-
-	if (tournament.hasStarted && !tournament.everyBracketOver) {
-		items.streams = {
-			key: "streams",
-			label: t("tournament:nav.streams", {
-				count: streamsCount,
+		items.teams = {
+			key: "teams",
+			label: t("tournament:nav.teams", {
+				count: tournamentValue.ctx.teams.length,
 			}),
-			to: tournamentStreamsPage(tournament.ctx.id),
-			icon: <Tv />,
-		};
-	}
-
-	if (tournament.hasStarted) {
-		items.results = {
-			key: "results",
-			label: t("tournament:nav.results"),
-			to: tournamentResultsPage(tournament.ctx.id),
-			icon: <Medal />,
-			testId: "results-tab",
-		};
-	}
-
-	if (tournament.hasRulesPage) {
-		items.rules = {
-			key: "rules",
-			label: t("tournament:nav.rules"),
-			to: tournamentRulesPage(tournament.ctx.id),
-			icon: <ScrollText />,
-		};
-	}
-
-	const showLfg =
-		!tournament.isInvitational &&
-		!tournament.everyBracketOver &&
-		tournament.lfgEnabled;
-	if (showLfg) {
-		items.lfg = {
-			key: "lfg",
-			label: tournament.registrationOpen
-				? t("tournament:nav.looking")
-				: t("tournament:nav.subs"),
-			to: tournamentSubsPage(tournament.ctx.id),
-			icon: <UserPlus />,
-		};
-	}
-
-	if (user && TournamentHelpdesk.settingsOf(tournament.ctx.settings).enabled) {
-		items.helpdesk = {
-			key: "helpdesk",
-			label:
-				helpdeskWaitingCount > 0
-					? t("tournament:nav.helpdeskWaiting", {
-							count: helpdeskWaitingCount,
-						})
-					: t("tournament:nav.helpdesk"),
-			to: tournamentHelpdeskPage(tournament.ctx.id),
-			icon: <LifeBuoy />,
+			to: tournamentTeamsPage(tournamentValue.ctx.id),
+			icon: Users,
 			end: false,
-			testId: "helpdesk-tab",
-			hasNotification: helpdeskWaitingCount > 0,
+			testId: "teams-tab",
 		};
-	}
 
-	// the outro (results, bracket, thanks for watching) runs after the last match
-	if (tournament.isOrganizerOrStreamer(user) && !tournament.ctx.isFinalized) {
-		items.broadcast = {
-			key: "broadcast",
-			label: t("tournament:nav.broadcast"),
-			to: tournamentBroadcastsPage(tournament.ctx.id),
-			icon: <RadioTower />,
-			end: false,
-			testId: "broadcast-tab",
-		};
-	}
+		if (tournamentValue.hasStarted && !tournamentValue.everyBracketOver) {
+			items.streams = {
+				key: "streams",
+				label: t("tournament:nav.streams", {
+					count: streamsCount(),
+				}),
+				to: tournamentStreamsPage(tournamentValue.ctx.id),
+				icon: Tv,
+			};
+		}
 
-	const showAdmin =
-		tournament.isOrganizer(user) &&
-		(!tournament.ctx.isFinalized || DANGEROUS_CAN_ACCESS_DEV_CONTROLS);
-	// streamers and pool captains of a LAN get the stations board only
-	const showStationsBoardOnly =
-		!showAdmin &&
-		tournament.isLan &&
-		!tournament.ctx.isFinalized &&
-		tournament.canSeeStationsBoard(user);
-	const showStreamOnly =
-		!showAdmin &&
-		!showStationsBoardOnly &&
-		!tournament.ctx.isFinalized &&
-		tournament.isOrganizerOrStreamer(user);
-	if (showAdmin || showStationsBoardOnly || showStreamOnly) {
-		items.admin = {
-			key: "admin",
-			label: t("tournament:nav.admin"),
-			to: showStationsBoardOnly
-				? `${tournamentAdminPage(tournament.ctx.id)}/board`
-				: showStreamOnly
-					? `${tournamentAdminPage(tournament.ctx.id)}/stream`
-					: tournamentAdminPage(tournament.ctx.id),
-			icon: <Settings />,
-			end: false,
-			testId: "admin-tab",
-		};
-	}
+		if (tournamentValue.hasStarted) {
+			items.results = {
+				key: "results",
+				label: t("tournament:nav.results"),
+				to: tournamentResultsPage(tournamentValue.ctx.id),
+				icon: Medal,
+				testId: "results-tab",
+			};
+		}
 
-	return PRIORITY_ORDER.flatMap((key) => (items[key] ? [items[key]!] : []));
+		if (tournamentValue.hasRulesPage) {
+			items.rules = {
+				key: "rules",
+				label: t("tournament:nav.rules"),
+				to: tournamentRulesPage(tournamentValue.ctx.id),
+				icon: ScrollText,
+			};
+		}
+
+		const showLfg =
+			!tournamentValue.isInvitational &&
+			!tournamentValue.everyBracketOver &&
+			tournamentValue.lfgEnabled;
+		if (showLfg) {
+			items.lfg = {
+				key: "lfg",
+				label: tournamentValue.registrationOpen
+					? t("tournament:nav.looking")
+					: t("tournament:nav.subs"),
+				to: tournamentSubsPage(tournamentValue.ctx.id),
+				icon: UserPlus,
+			};
+		}
+
+		if (
+			user() &&
+			TournamentHelpdesk.settingsOf(tournamentValue.ctx.settings).enabled
+		) {
+			items.helpdesk = {
+				key: "helpdesk",
+				label:
+					helpdeskWaitingCount() > 0
+						? t("tournament:nav.helpdeskWaiting", {
+								count: helpdeskWaitingCount(),
+							})
+						: t("tournament:nav.helpdesk"),
+				to: tournamentHelpdeskPage(tournamentValue.ctx.id),
+				icon: LifeBuoy,
+				end: false,
+				testId: "helpdesk-tab",
+				hasNotification: helpdeskWaitingCount() > 0,
+			};
+		}
+
+		// the outro (results, bracket, thanks for watching) runs after the last match
+		if (
+			tournamentValue.isOrganizerOrStreamer(user()) &&
+			!tournamentValue.ctx.isFinalized
+		) {
+			items.broadcast = {
+				key: "broadcast",
+				label: t("tournament:nav.broadcast"),
+				to: tournamentBroadcastsPage(tournamentValue.ctx.id),
+				icon: RadioTower,
+				end: false,
+				testId: "broadcast-tab",
+			};
+		}
+
+		const showAdmin =
+			tournamentValue.isOrganizer(user()) &&
+			(!tournamentValue.ctx.isFinalized || DANGEROUS_CAN_ACCESS_DEV_CONTROLS);
+		// streamers and pool captains of a LAN get the stations board only
+		const showStationsBoardOnly =
+			!showAdmin &&
+			tournamentValue.isLan &&
+			!tournamentValue.ctx.isFinalized &&
+			tournamentValue.canSeeStationsBoard(user());
+		const showStreamOnly =
+			!showAdmin &&
+			!showStationsBoardOnly &&
+			!tournamentValue.ctx.isFinalized &&
+			tournamentValue.isOrganizerOrStreamer(user());
+		if (showAdmin || showStationsBoardOnly || showStreamOnly) {
+			items.admin = {
+				key: "admin",
+				label: t("tournament:nav.admin"),
+				to: showStationsBoardOnly
+					? `${tournamentAdminPage(tournamentValue.ctx.id)}/board`
+					: showStreamOnly
+						? `${tournamentAdminPage(tournamentValue.ctx.id)}/stream`
+						: tournamentAdminPage(tournamentValue.ctx.id),
+				icon: Settings,
+				end: false,
+				testId: "admin-tab",
+			};
+		}
+
+		return PRIORITY_ORDER.flatMap((key) => (items[key] ? [items[key]!] : []));
+	});
 }
 
-function NavItemLink({
-	item,
-	overflow = false,
-	onNavigate,
-}: {
+function NavItemLink(props: {
 	item: NavItem;
 	overflow?: boolean;
 	onNavigate?: () => void;
 }) {
+	const location = useLocation();
+	const Icon = dynamic(() => props.item.icon);
+
+	const isActive = () =>
+		isNavLinkActive(location.pathname, props.item.to, props.item.end);
+
 	return (
-		<NavLink
-			to={item.to}
-			end={item.end ?? true}
-			prefetch="intent"
-			preventScrollReset
-			className={({ isActive }) =>
-				clsx(overflow ? styles.overflowLink : styles.link, {
-					[styles.linkActive]: isActive,
-				})
-			}
-			onClick={onNavigate}
-			data-testid={item.testId}
+		<a
+			href={props.item.to}
+			noscroll=""
+			class={[
+				props.overflow ? styles.overflowLink : styles.link,
+				{ [styles.linkActive]: isActive() },
+			]}
+			aria-current={isActive() ? "page" : undefined}
+			onClick={() => props.onNavigate?.()}
+			data-testid={props.item.testId}
 		>
-			<span className={styles.icon} aria-hidden="true">
-				{item.icon}
+			<span class={styles.icon} aria-hidden="true">
+				<Icon />
 			</span>
-			<span className={styles.label}>{item.label}</span>
-		</NavLink>
+			<span class={styles.label}>{props.item.label}</span>
+		</a>
 	);
 }
 
@@ -420,21 +446,22 @@ const HAMBURGER_WIDTH = 36;
  * the browser) leaves it to CSS, which wraps what does not fit out of view and shows a stand-in hamburger.
  * Measured again whenever the set of items (`itemKeys`) changes, the nav or an item resizes or fonts load.
  */
-function useNavOverflow(itemKeys: string) {
-	const containerRef = React.useRef<HTMLDivElement>(null);
-	const measureRef = React.useRef<HTMLUListElement>(null);
-	const [visibleCount, setVisibleCount] = React.useState<number | null>(null);
+function useNavOverflow(itemKeys: Accessor<string>) {
+	let container: HTMLDivElement | undefined;
+	let list: HTMLUListElement | undefined;
+	const [visibleCount, setVisibleCount] = createSignal<number | null>(null);
 
-	useIsomorphicLayoutEffect(() => {
-		const container = containerRef.current;
-		const list = measureRef.current;
+	createEffect(createMemo(itemKeys), () => {
 		if (!container || !list) return;
+		const measuredContainer = container;
+		const measuredList = list;
 
 		const computeVisible = () => {
 			// read fresh: items swapped for others (another tournament, same count) are new elements
-			const slots = Array.from(list.children) as HTMLElement[];
-			const containerWidth = container.getBoundingClientRect().width;
-			const gap = Number.parseFloat(getComputedStyle(list).columnGap) || 0;
+			const slots = Array.from(measuredList.children) as HTMLElement[];
+			const containerWidth = measuredContainer.getBoundingClientRect().width;
+			const gap =
+				Number.parseFloat(getComputedStyle(measuredList).columnGap) || 0;
 			// summed from widths, the unmeasured list wraps so the slots' positions can't be used
 			let rightEdge = -gap;
 			const rightEdges = slots.map((slot) => {
@@ -463,8 +490,8 @@ function useNavOverflow(itemKeys: string) {
 		computeVisible();
 
 		const observer = new ResizeObserver(() => computeVisible());
-		observer.observe(container);
-		for (const slot of Array.from(list.children)) {
+		observer.observe(measuredContainer);
+		for (const slot of Array.from(measuredList.children)) {
 			observer.observe(slot);
 		}
 
@@ -474,7 +501,15 @@ function useNavOverflow(itemKeys: string) {
 			observer.disconnect();
 			document.fonts.removeEventListener("loadingdone", computeVisible);
 		};
-	}, [itemKeys]);
+	});
 
-	return { visibleCount, containerRef, measureRef };
+	return {
+		visibleCount,
+		containerRef: (element: HTMLDivElement) => {
+			container = element;
+		},
+		measureRef: (element: HTMLUListElement) => {
+			list = element;
+		},
+	};
 }

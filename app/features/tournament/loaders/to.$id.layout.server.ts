@@ -1,4 +1,3 @@
-import type { LoaderFunctionArgs } from "react-router";
 import { getUser } from "~/features/auth/core/user.server";
 import type { BracketDerivedMeta } from "~/features/tournament-bracket/core/Tournament";
 import {
@@ -6,6 +5,7 @@ import {
 	requireTournamentVisible,
 	tournamentDataCached,
 } from "~/features/tournament-bracket/core/Tournament.server";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import { parseParams } from "~/utils/remix.server";
 import { idObject } from "~/utils/schema";
 

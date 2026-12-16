@@ -1,5 +1,5 @@
-import clsx from "clsx";
-import * as React from "react";
+import type { JSX } from "@solidjs/web";
+import { createMemo, createUniqueId, For, Show } from "solid-js";
 import styles from "./WaveLogo.module.css";
 import * as WaveLogoSinking from "./WaveLogoSinking";
 import type { WaveLogoGeometry } from "./wave-logo-types";
@@ -41,224 +41,254 @@ export interface WaveLogoDress {
  * its wave travelling to the right, then slowly turns darker. Leaving snaps it back at once. A `dress` changes
  * its inks and can have snow fall over it.
  */
-export function WaveLogo({
-	geometry,
-	size,
-	heightWithoutTile,
-	isStatic = false,
-	dress,
-	className,
-	style,
-}: {
+export function WaveLogo(props: {
 	geometry: WaveLogoGeometry;
 	size?: number;
 	heightWithoutTile?: number;
 	isStatic?: boolean;
-	dress?: WaveLogoDress;
-	className?: string;
-	style?: React.CSSProperties;
+	dress?: WaveLogoDress | null;
+	class?: JSX.ClassValue;
+	style?: JSX.CSSProperties;
 }) {
-	const svgRef = React.useRef<SVGSVGElement>(null);
-	const textClipId = React.useId();
-	const inkTextClipId = React.useId();
-	const linesId = React.useId();
-	const repeatClipId = React.useId();
-	const sinkingRef = React.useRef<Animation[]>([]);
+	let svg: SVGSVGElement | undefined;
+	const textClipId = createUniqueId();
+	const inkTextClipId = createUniqueId();
+	const linesId = createUniqueId();
+	const repeatClipId = createUniqueId();
+	let sinkingAnimations: Animation[] = [];
 
-	const { min, side } = geometry.viewBox;
-	const { glyph, inkText, inkTextCover } = geometry;
-	const inks = dress?.inks ?? geometry.inks;
-	const inksOnLight = dress?.inksOnLight ?? geometry.inksOnLight;
-	const markBox = heightWithoutTile === undefined ? null : geometry.markBox;
-	const linesClipPath = geometry.isWavesInText
-		? `url(#${textClipId})`
-		: undefined;
-	const marks = [
-		{
-			key: "s",
-			d: glyph.d,
-			transform: `translate(${glyph.x} ${glyph.y}) scale(${glyph.scale})`,
-			scale: glyph.scale,
-		},
-		...(inkText
-			? [
-					{
-						key: "ink",
-						d: inkText.d,
-						transform: `translate(${inkText.x} ${inkText.y}) scale(${inkText.scale})`,
-						scale: inkText.scale,
-					},
-				]
-			: []),
-	];
+	const inks = () => props.dress?.inks ?? props.geometry.inks;
+	const inksOnLight = () =>
+		props.dress?.inksOnLight ?? props.geometry.inksOnLight;
+	const markBox = () =>
+		props.heightWithoutTile === undefined ? null : props.geometry.markBox;
+	const marks = () => {
+		const { glyph, inkText, gapStrokeWidth } = props.geometry;
 
-	const sinking = isStatic ? null : WaveLogoSinking.motion(geometry);
-	const snowflakes = dress?.hasSnowfall
-		? snowflakesOver(markBox ?? { x: min, y: min, width: side, height: side })
-		: [];
+		return [
+			{
+				d: glyph.d,
+				transform: `translate(${glyph.x} ${glyph.y}) scale(${glyph.scale})`,
+				gapStrokeWidth: gapStrokeWidth / glyph.scale,
+				isS: true,
+			},
+			...(inkText
+				? [
+						{
+							d: inkText.d,
+							transform: `translate(${inkText.x} ${inkText.y}) scale(${inkText.scale})`,
+							gapStrokeWidth: gapStrokeWidth / inkText.scale,
+							isS: false,
+						},
+					]
+				: []),
+		];
+	};
+	const sinking = createMemo(() =>
+		props.isStatic ? null : WaveLogoSinking.motion(props.geometry),
+	);
+	const snowflakes = () => {
+		if (!props.dress?.hasSnowfall) return [];
+
+		const { min, side } = props.geometry.viewBox;
+		return snowflakesOver(
+			markBox() ?? { x: min, y: min, width: side, height: side },
+		);
+	};
+	const sizeStyle = (): JSX.CSSProperties => {
+		const box = markBox();
+		if (box && props.heightWithoutTile) {
+			return {
+				width: `${(props.heightWithoutTile * box.width) / box.height}px`,
+			};
+		}
+
+		return {
+			"--wave-tile-radius": `${props.geometry.tileRadius}%`,
+			"--wave-tile-background": props.geometry.background,
+			width: props.size === undefined ? undefined : `${props.size}px`,
+		};
+	};
 
 	const handlePointerEnter = () => {
-		if (!svgRef.current || !sinking) return;
+		const motion = sinking();
+		if (!svg || !motion) return;
 
-		cancelSinking(sinkingRef.current);
-		sinkingRef.current = startSinking(svgRef.current, sinking);
+		cancelSinking(sinkingAnimations);
+		sinkingAnimations = startSinking(svg, motion);
 	};
 
 	const handlePointerLeave = () => {
-		cancelSinking(sinkingRef.current);
-		sinkingRef.current = [];
+		cancelSinking(sinkingAnimations);
+		sinkingAnimations = [];
 	};
 
 	return (
 		<span
-			className={clsx(markBox ? styles.mark : styles.tile, className)}
-			style={
-				{
-					"--wave-ink-a": inks.a,
-					"--wave-ink-b": inks.b,
-					"--wave-ink-a-on-light": inksOnLight.a,
-					"--wave-ink-b-on-light": inksOnLight.b,
-					"--wave-ink-deep-toward": dress?.deepInk,
-					...(markBox && heightWithoutTile
-						? { width: (heightWithoutTile * markBox.width) / markBox.height }
-						: {
-								"--wave-tile-radius": `${geometry.tileRadius}%`,
-								"--wave-tile-background": geometry.background,
-								width: size,
-							}),
-					...style,
-				} as React.CSSProperties
-			}
-			data-without-tile={markBox ? "" : undefined}
-			onPointerEnter={isStatic ? undefined : handlePointerEnter}
-			onPointerLeave={isStatic ? undefined : handlePointerLeave}
+			class={[markBox() ? styles.mark : styles.tile, props.class]}
+			style={{
+				"--wave-ink-a": inks().a,
+				"--wave-ink-b": inks().b,
+				"--wave-ink-a-on-light": inksOnLight().a,
+				"--wave-ink-b-on-light": inksOnLight().b,
+				"--wave-ink-deep-toward": props.dress?.deepInk,
+				...sizeStyle(),
+				...props.style,
+			}}
+			data-without-tile={markBox() ? "" : undefined}
+			onPointerEnter={handlePointerEnter}
+			onPointerLeave={handlePointerLeave}
 		>
 			<svg
-				ref={svgRef}
-				className={styles.svg}
+				ref={svg}
+				class={styles.svg}
 				viewBox={
-					markBox
-						? `${markBox.x} ${markBox.y} ${markBox.width} ${markBox.height}`
-						: `${min} ${min} ${side} ${side}`
+					markBox()
+						? `${markBox()!.x} ${markBox()!.y} ${markBox()!.width} ${markBox()!.height}`
+						: `${props.geometry.viewBox.min} ${props.geometry.viewBox.min} ${props.geometry.viewBox.side} ${props.geometry.viewBox.side}`
 				}
 				aria-hidden="true"
 			>
-				{geometry.isWavesInText ? (
+				{props.geometry.isWavesInText ? (
 					<clipPath id={textClipId}>
-						{marks
-							.filter((mark) => mark.key === "s" || !inkTextCover)
-							.map((mark) => (
-								<path key={mark.key} d={mark.d} transform={mark.transform} />
-							))}
+						<For
+							each={marks().filter(
+								(mark) => mark.isS || !props.geometry.inkTextCover,
+							)}
+							keyed={(mark) => mark.isS}
+						>
+							{(mark) => <path d={mark().d} transform={mark().transform} />}
+						</For>
 					</clipPath>
 				) : null}
-				{sinking ? (
-					<clipPath id={repeatClipId}>
-						<rect
-							x={sinking.repeat.x}
-							y={min - side}
-							width={sinking.repeat.width}
-							height={3 * side}
-						/>
-					</clipPath>
-				) : null}
+				<Show when={sinking()}>
+					{(motion) => (
+						<clipPath id={repeatClipId}>
+							<rect
+								x={motion().repeat.x}
+								y={props.geometry.viewBox.min - props.geometry.viewBox.side}
+								width={motion().repeat.width}
+								height={3 * props.geometry.viewBox.side}
+							/>
+						</clipPath>
+					)}
+				</Show>
 				<g
 					fill="none"
-					strokeWidth={geometry.strokeWidth}
-					strokeLinecap="round"
-					strokeMiterlimit={geometry.miterLimit}
-					clipPath={linesClipPath}
+					stroke-width={props.geometry.strokeWidth}
+					stroke-linecap="round"
+					stroke-miterlimit={props.geometry.miterLimit}
+					clip-path={
+						props.geometry.isWavesInText ? `url(#${textClipId})` : undefined
+					}
 				>
 					<g data-sinking="rise">
 						<g data-sinking="drift">
 							<g id={linesId}>
-								{geometry.segments.map((segment) => (
-									<path
-										key={segment.key}
-										className={INK_CLASS_NAMES[segment.ink]}
-										d={segment.d}
-										strokeWidth={segment.strokeWidth}
-									/>
-								))}
+								<For each={props.geometry.segments}>
+									{(segment) => (
+										<path
+											class={INK_CLASS_NAMES[segment.ink]}
+											d={segment.d}
+											stroke-width={segment.strokeWidth}
+										/>
+									)}
+								</For>
 							</g>
-							{sinking ? (
-								<>
-									{sinking.repeat.offsets.map((offset) => (
-										<g key={offset} transform={`translate(${offset})`}>
-											<use
-												href={`#${linesId}`}
-												clipPath={`url(#${repeatClipId})`}
-											/>
-										</g>
-									))}
-									<path
-										className={INK_CLASS_NAMES.b}
-										d={sinking.flood.d}
-										strokeWidth={sinking.flood.strokeWidth}
-										strokeLinecap="butt"
-									/>
-								</>
-							) : null}
+							<Show when={sinking()}>
+								{(motion) => (
+									<>
+										<For each={motion().repeat.offsets}>
+											{(offset) => (
+												<g transform={`translate(${offset})`}>
+													<use
+														href={`#${linesId}`}
+														clip-path={`url(#${repeatClipId})`}
+													/>
+												</g>
+											)}
+										</For>
+										<path
+											class={INK_CLASS_NAMES.b}
+											d={motion().flood.d}
+											stroke-width={motion().flood.strokeWidth}
+											stroke-linecap="butt"
+										/>
+									</>
+								)}
+							</Show>
 						</g>
 					</g>
 				</g>
-				{inkText && inkTextCover ? (
-					<>
-						<clipPath id={inkTextClipId}>
+				<Show
+					when={
+						props.geometry.inkText && props.geometry.inkTextCover
+							? {
+									inkText: props.geometry.inkText,
+									inkTextCover: props.geometry.inkTextCover,
+								}
+							: null
+					}
+				>
+					{(cover) => (
+						<>
+							<clipPath id={inkTextClipId}>
+								<path
+									d={cover().inkText.d}
+									transform={`translate(${cover().inkText.x} ${cover().inkText.y}) scale(${cover().inkText.scale})`}
+								/>
+							</clipPath>
+							<g clip-path={`url(#${inkTextClipId})`} fill="none">
+								<path
+									class={INK_CLASS_NAMES.b}
+									d={cover().inkTextCover.d}
+									stroke-width={cover().inkTextCover.strokeWidth}
+								/>
+							</g>
+						</>
+					)}
+				</Show>
+				{props.geometry.isWavesInText ? null : (
+					<For each={marks()} keyed={(mark) => mark.isS}>
+						{(mark) => (
 							<path
-								d={inkText.d}
-								transform={`translate(${inkText.x} ${inkText.y}) scale(${inkText.scale})`}
-							/>
-						</clipPath>
-						<g clipPath={`url(#${inkTextClipId})`} fill="none">
-							<path
-								className={INK_CLASS_NAMES.b}
-								d={inkTextCover.d}
-								strokeWidth={inkTextCover.strokeWidth}
-							/>
-						</g>
-					</>
-				) : null}
-				{geometry.isWavesInText
-					? null
-					: marks.map((mark) => (
-							<path
-								key={mark.key}
-								d={mark.d}
-								transform={mark.transform}
+								d={mark().d}
+								transform={mark().transform}
 								fill="none"
-								stroke={geometry.background}
-								strokeWidth={geometry.gapStrokeWidth / mark.scale}
-								strokeLinejoin="round"
+								stroke={props.geometry.background}
+								stroke-width={mark().gapStrokeWidth}
+								stroke-linejoin="round"
 							/>
-						))}
-				{geometry.isWavesInText
-					? null
-					: marks.map((mark) => (
+						)}
+					</For>
+				)}
+				{props.geometry.isWavesInText ? null : (
+					<For each={marks()} keyed={(mark) => mark.isS}>
+						{(mark) => (
 							<path
-								key={mark.key}
-								d={mark.d}
-								transform={mark.transform}
-								fill={geometry.sColor}
+								d={mark().d}
+								transform={mark().transform}
+								fill={props.geometry.sColor}
 							/>
-						))}
-				{snowflakes.map((flake) => (
-					<circle
-						key={flake.cx}
-						className={styles.snowflake}
-						cx={flake.cx}
-						cy={flake.cy}
-						r={flake.radius}
-						style={
-							{
-								"--wave-snowflake-fall": `${flake.fallBy}px`,
-								"--wave-snowflake-sway": `${flake.swayBy}px`,
-								animationDuration: `${flake.fallMs}ms`,
-								animationDelay: `${-flake.phase * flake.fallMs}ms`,
-							} as React.CSSProperties
-						}
-					/>
-				))}
+						)}
+					</For>
+				)}
+				<For each={snowflakes()} keyed={(flake) => flake.cx}>
+					{(flake) => (
+						<circle
+							class={styles.snowflake}
+							cx={flake().cx}
+							cy={flake().cy}
+							r={flake().radius}
+							style={{
+								"--wave-snowflake-fall": `${flake().fallBy}px`,
+								"--wave-snowflake-sway": `${flake().swayBy}px`,
+								"animation-duration": `${flake().fallMs}ms`,
+								"animation-delay": `${-flake().phase * flake().fallMs}ms`,
+							}}
+						/>
+					)}
+				</For>
 			</svg>
 		</span>
 	);

@@ -1,7 +1,7 @@
-import type { LoaderFunctionArgs } from "react-router";
 import * as v from "valibot";
 import type { Bracket } from "~/features/tournament-bracket/core/Bracket";
 import { requireVisibleTournament } from "~/features/tournament-bracket/core/Tournament.server";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import { notFoundIfNullish, parseParams } from "~/utils/remix.server";
 import { coerceNumber, id } from "~/utils/schema";
 import type { GetTournamentBracketResponse } from "../schema";

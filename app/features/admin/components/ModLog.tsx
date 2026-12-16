@@ -1,4 +1,4 @@
-import { Link } from "react-router";
+import { For, Match, Show, Switch } from "solid-js";
 import { Label } from "~/components/Label";
 import { LocaleTime } from "~/components/LocaleTime";
 import { Pagination } from "~/components/Pagination";
@@ -26,6 +26,12 @@ const DATE_FORMAT_OPTIONS = {
 	day: "numeric",
 	month: "numeric",
 	year: "numeric",
+} as const;
+
+const MONTH_FORMAT_OPTIONS = {
+	month: "long",
+	year: "numeric",
+	timeZone: "UTC",
 } as const;
 
 const TYPE_LABELS: Record<ModActionLogType, string> = {
@@ -58,188 +64,210 @@ type ModLogData = NonNullable<AdminLoaderData["modLog"]>;
 type ModLogEntry = ModLogData["entries"][number];
 
 /** What site staff did on the site, by month (the last 30 days by default), a page at a time. */
-export function ModLog({ modLog }: { modLog: ModLogData }) {
+export function ModLog(props: { modLog: ModLogData }) {
 	const pagination = useSearchParamPagination({
 		definition: adminSearchParams,
 		param: "modLogPage",
-		currentPage: modLog.currentPage,
-		pagesCount: modLog.pagesCount,
+		currentPage: () => props.modLog.currentPage,
+		pagesCount: () => props.modLog.pagesCount,
 	});
 
 	return (
-		<div className="stack md">
-			<PeriodSelect months={modLog.months} />
-			{modLog.entries.length === 0 ? (
-				<p className="text-lighter text-sm">Nothing logged in this period</p>
-			) : (
-				<>
-					<Table>
-						<thead>
-							<tr>
-								<th>When</th>
-								<th>Moderator</th>
-								<th>Action</th>
-								<th>User</th>
-								<th>Details</th>
-							</tr>
-						</thead>
-						<tbody>
-							{modLog.entries.map((entry) => (
-								<ModLogRow key={entry.id} entry={entry} />
-							))}
-						</tbody>
-					</Table>
-					{modLog.pagesCount > 1 ? <Pagination {...pagination} /> : null}
-				</>
-			)}
+		<div class="stack md">
+			<PeriodSelect months={props.modLog.months} />
+			<Show
+				when={props.modLog.entries.length > 0}
+				fallback={
+					<p class="text-lighter text-sm">Nothing logged in this period</p>
+				}
+			>
+				<Table>
+					<thead>
+						<tr>
+							<th>When</th>
+							<th>Moderator</th>
+							<th>Action</th>
+							<th>User</th>
+							<th>Details</th>
+						</tr>
+					</thead>
+					<tbody>
+						<For each={props.modLog.entries} keyed={(entry) => entry.id}>
+							{(entry) => <ModLogRow entry={entry()} />}
+						</For>
+					</tbody>
+				</Table>
+				{props.modLog.pagesCount > 1 ? (
+					<Pagination
+						currentPage={pagination.currentPage()}
+						pagesCount={pagination.pagesCount()}
+						nextPage={pagination.nextPage}
+						previousPage={pagination.previousPage}
+						setPage={pagination.setPage}
+					/>
+				) : null}
+			</Show>
 		</div>
 	);
 }
 
-function PeriodSelect({ months }: { months: string[] }) {
+function PeriodSelect(props: { months: string[] }) {
 	const [month, setMonth] = useSearchParam(adminSearchParams, "modLogMonth");
-	const { formatter } = useDateTimeFormat({
-		month: "long",
-		year: "numeric",
-		timeZone: "UTC",
-	});
-	const options =
-		month && !months.includes(month)
-			? [...months, month].sort((a, b) => b.localeCompare(a))
-			: months;
+	const { formatter } = useDateTimeFormat(MONTH_FORMAT_OPTIONS);
+	const options = () => {
+		const selected = month();
+
+		return selected && !props.months.includes(selected)
+			? [...props.months, selected].sort((a, b) => b.localeCompare(a))
+			: props.months;
+	};
 
 	return (
 		<div>
-			<Label htmlFor="modLogMonth">Period</Label>
+			<Label for="modLogMonth">Period</Label>
 			<select
 				id="modLogMonth"
-				className={styles.periodSelect}
-				value={month ?? ""}
-				onChange={(e) => setMonth(e.target.value || null)}
+				class={styles.periodSelect}
+				value={month() ?? ""}
+				onChange={(e) => setMonth(e.currentTarget.value || null)}
 			>
-				<option value="">Last 30 days</option>
-				{options.map((value) => {
-					const [year, monthNumber] = value.split("-").map(Number);
-
-					return (
-						<option key={value} value={value}>
-							{formatter.format(new Date(Date.UTC(year, monthNumber - 1, 15)))}
+				<option value="" selected={!month()}>
+					Last 30 days
+				</option>
+				<For each={options()}>
+					{(value) => (
+						<option value={value} selected={month() === value}>
+							{formatter().format(monthMidpoint(value))}
 						</option>
-					);
-				})}
+					)}
+				</For>
 			</select>
 		</div>
 	);
 }
 
-function ModLogRow({ entry }: { entry: ModLogEntry }) {
+function monthMidpoint(yearMonth: string) {
+	const [year, monthNumber] = yearMonth.split("-").map(Number);
+
+	return new Date(Date.UTC(year, monthNumber - 1, 15));
+}
+
+function ModLogRow(props: { entry: ModLogEntry }) {
 	return (
 		<tr>
 			<td>
 				<LocaleTime
-					date={entry.createdAt}
+					date={props.entry.createdAt}
 					options={WHEN_FORMAT_OPTIONS}
 					inline
 				/>
 			</td>
 			<td>
-				{entry.actor ? (
-					<UserLink user={entry.actor} className="whitespace-nowrap" />
-				) : (
-					"-"
-				)}
+				<Show when={props.entry.actor} fallback="-">
+					{(actor) => <UserLink user={actor()} class="whitespace-nowrap" />}
+				</Show>
 			</td>
-			<td>{TYPE_LABELS[entry.type]}</td>
+			<td>{TYPE_LABELS[props.entry.type]}</td>
 			<td>
-				{entry.target ? (
-					<UserLink
-						user={entry.target}
-						to={userAdminPage(entry.target)}
-						className="whitespace-nowrap"
-					/>
-				) : (
-					"-"
-				)}
+				<Show when={props.entry.target} fallback="-">
+					{(target) => (
+						<UserLink
+							user={target()}
+							to={userAdminPage(target())}
+							class="whitespace-nowrap"
+						/>
+					)}
+				</Show>
 			</td>
 			<td>
-				<div className={styles.details}>
-					<ModLogDetails entry={entry} />
+				<div class={styles.details}>
+					<ModLogDetails entry={props.entry} />
 				</div>
 			</td>
 		</tr>
 	);
 }
 
-function ModLogDetails({ entry }: { entry: ModLogEntry }) {
-	const metadata = entry.metadata;
+function ModLogDetails(props: { entry: ModLogEntry }) {
+	const metadata = () => props.entry.metadata;
 
-	switch (entry.type) {
-		case "BAN_USER":
-			return (
-				<>
-					<div>
-						{metadata?.expiresAt ? (
+	return (
+		<Switch>
+			<Match when={props.entry.type === "BAN_USER"}>
+				<div>
+					<Show when={metadata()?.expiresAt} fallback="No end date">
+						{(expiresAt) => (
 							<>
 								Until{" "}
 								<LocaleTime
-									date={metadata.expiresAt}
+									date={expiresAt()}
 									options={WHEN_FORMAT_OPTIONS}
 									inline
 								/>
 							</>
-						) : (
-							"No end date"
 						)}
-					</div>
-					{metadata?.reason ? (
-						<div className="text-lighter">{metadata.reason}</div>
-					) : null}
-				</>
-			);
-		case "FORCE_PATRON":
-			return (
-				<>
-					Tier {metadata?.patronTier}
-					{metadata?.expiresAt ? (
+					</Show>
+				</div>
+				<Show when={metadata()?.reason}>
+					{(reason) => <div class="text-lighter">{reason()}</div>}
+				</Show>
+			</Match>
+			<Match when={props.entry.type === "FORCE_PATRON"}>
+				Tier {metadata()?.patronTier}
+				<Show when={metadata()?.expiresAt}>
+					{(expiresAt) => (
 						<>
 							{" "}
 							until{" "}
 							<LocaleTime
-								date={metadata.expiresAt}
+								date={expiresAt()}
 								options={DATE_FORMAT_OPTIONS}
 								inline
 							/>
 						</>
-					) : null}
-				</>
-			);
-		case "GIVE_ROLE":
-			return metadata?.role ? ROLE_LABELS[metadata.role] : null;
-		case "UPDATE_FRIEND_CODE":
-			return metadata?.friendCode ?? null;
-		case "MIGRATE_ACCOUNT":
-			return <>Merged in {metadata?.mergedUsername}</>;
-		case "CLAIM_PLACEHOLDER":
-			return <>Placeholder {metadata?.mergedUsername}</>;
-		case "LINK_PLAYER":
-			return metadata?.playerId ? (
-				<Link to={topSearchPlayerPage(metadata.playerId)}>
-					Player #{metadata.playerId}
-				</Link>
-			) : null;
-		case "REMOVE_CHAT_CUSTOM_IMAGE":
-			return metadata?.customImage ? (
-				<>
-					{metadata.customImage.kind === "EMOTE" ? "Emote" : "Sticker"} "
-					{metadata.customImage.name}" (#{metadata.customImage.id})
-				</>
-			) : (
-				(metadata?.text ?? null)
-			);
-		case "ADD_MOD_NOTE":
-		case "DELETE_MOD_NOTE":
-			return <div className={styles.clamped}>{metadata?.text}</div>;
-		default:
-			return null;
-	}
+					)}
+				</Show>
+			</Match>
+			<Match when={props.entry.type === "GIVE_ROLE"}>
+				<Show when={metadata()?.role}>{(role) => ROLE_LABELS[role()]}</Show>
+			</Match>
+			<Match when={props.entry.type === "UPDATE_FRIEND_CODE"}>
+				{metadata()?.friendCode ?? null}
+			</Match>
+			<Match when={props.entry.type === "MIGRATE_ACCOUNT"}>
+				Merged in {metadata()?.mergedUsername}
+			</Match>
+			<Match when={props.entry.type === "CLAIM_PLACEHOLDER"}>
+				Placeholder {metadata()?.mergedUsername}
+			</Match>
+			<Match when={props.entry.type === "LINK_PLAYER"}>
+				<Show when={metadata()?.playerId}>
+					{(playerId) => (
+						<a href={topSearchPlayerPage(playerId())}>Player #{playerId()}</a>
+					)}
+				</Show>
+			</Match>
+			<Match when={props.entry.type === "REMOVE_CHAT_CUSTOM_IMAGE"}>
+				<Show
+					when={metadata()?.customImage}
+					fallback={metadata()?.text ?? null}
+				>
+					{(customImage) => (
+						<>
+							{customImage().kind === "EMOTE" ? "Emote" : "Sticker"} "
+							{customImage().name}" (#{customImage().id})
+						</>
+					)}
+				</Show>
+			</Match>
+			<Match
+				when={
+					props.entry.type === "ADD_MOD_NOTE" ||
+					props.entry.type === "DELETE_MOD_NOTE"
+				}
+			>
+				<div class={styles.clamped}>{metadata()?.text}</div>
+			</Match>
+		</Switch>
+	);
 }

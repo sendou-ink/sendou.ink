@@ -1,8 +1,5 @@
-import clsx from "clsx";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
-import type { MetaFunction } from "react-router";
-import { useLoaderData } from "react-router";
+import type { RouteProps } from "@solidjs/router";
+import { createMemo, For, Show } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
 import { SendouSection } from "~/components/elements/Section";
@@ -19,297 +16,297 @@ import { calendarEditPage } from "~/features/calendar/calendar-urls";
 import { VenueInfo } from "~/features/calendar/components/VenueInfo";
 import { MapPool } from "~/features/map-list-generator/core/map-pool";
 import { mapsPageWithMapPool } from "~/features/map-list-generator/map-list-generator-urls";
+import { useMetaTags } from "~/hooks/useMetaTags";
+import { useMutation } from "~/hooks/useMutation";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasPermission } from "~/modules/permissions/hooks";
+import { ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import {
 	CALENDAR_PAGE,
-	calendarEventPage,
 	calendarReportWinnersPage,
 	navIconUrl,
 	resolveBaseUrl,
 } from "~/utils/urls";
-import {
-	metaTags,
-	ogPageImage,
-	type SerializeFrom,
-} from "../../../utils/remix";
-import { action } from "../actions/calendar.$id.server";
+import * as mutations from "../api/calendar-event-mutations";
+import type { CalendarEventData } from "../api/calendar-event-queries";
+import * as queries from "../api/calendar-event-queries";
 import styles from "../calendar-event.module.css";
 import { Tags } from "../components/Tags";
-import { loader } from "../loaders/calendar.$id.server";
-
-export { action, loader };
-
-export const meta: MetaFunction = (args) => {
-	const data = args.loaderData as SerializeFrom<typeof loader>;
-
-	if (!data) return [];
-
-	return metaTags({
-		title: data.event.name,
-		image: ogPageImage("calendar"),
-		location: args.location,
-		description:
-			data.event.description ??
-			`Splatoon competitive event hosted on ${resolveBaseUrl(data.event.bracketUrl)}`,
-	});
-};
 
 export const handle: SendouRouteHandle = {
 	i18n: ["badges", "calendar", "game-misc"],
-	breadcrumb: ({ match }) => {
-		const data = match.loaderData as SerializeFrom<typeof loader> | undefined;
-
-		if (!data) return [];
-
-		return [
-			{
-				imgPath: navIconUrl("calendar"),
-				href: CALENDAR_PAGE,
-				type: "IMAGE",
-			},
-			{
-				text: data.event.name,
-				href: calendarEventPage(data.event.eventId),
-				type: "TEXT",
-			},
-		];
-	},
+	// xxx: breadcrumb lost the event name crumb, a handle can't read query data
+	breadcrumb: () => ({
+		imgPath: navIconUrl("calendar"),
+		href: CALENDAR_PAGE,
+		type: "IMAGE",
+	}),
 };
 
-export default function CalendarEventPage() {
-	const data = useLoaderData<typeof loader>();
+export default function CalendarEventPage(props: RouteProps<"/calendar/:id">) {
+	const data = createMemo(() => queries.calendarEvent(props.params.id));
 	const { t } = useTranslation(["common", "calendar"]);
-	const canEdit = useHasPermission(data.event, "EDIT");
-	const canReportWinners = useHasPermission(data.event, "REPORT_WINNERS");
-	const canDelete = useHasPermission(data.event, "DELETE");
+	const canEdit = useHasPermission(() => data().event, "EDIT");
+	const canReportWinners = useHasPermission(
+		() => data().event,
+		"REPORT_WINNERS",
+	);
+	const canDelete = useHasPermission(() => data().event, "DELETE");
+	const deleteEvent = useMutation(mutations.deleteEvent);
+
+	useMetaTags(() => ({
+		title: data().event.name,
+		image: ogPageImage("calendar"),
+		description:
+			data().event.description ??
+			`Splatoon competitive event hosted on ${resolveBaseUrl(data().event.bracketUrl)}`,
+	}));
 
 	return (
-		<Main className="stack lg">
-			<section className="stack sm">
-				<div className={styles.times}>
-					{data.event.startTimes.map((startTime, i) => (
-						<React.Fragment key={startTime}>
-							<span
-								className={clsx(styles.day, {
-									hidden: data.event.startTimes.length === 1,
-								})}
-							>
-								{t("calendar:day", {
-									number: i + 1,
-								})}
-							</span>
-							<VenueLocaleTime
-								date={startTime}
-								venueTimezone={data.event.venue?.timezone}
-								options={{
-									hour: "numeric",
-									minute: "numeric",
-									day: "numeric",
-									month: "numeric",
-									weekday: "long",
-									year: "numeric",
-								}}
-							/>
-						</React.Fragment>
-					))}
+		<Main class="stack lg">
+			<section class="stack sm">
+				<div class={styles.times}>
+					<For each={data().event.startTimes}>
+						{(startTime, i) => (
+							<>
+								<span
+									class={[
+										styles.day,
+										{
+											hidden: data().event.startTimes.length === 1,
+										},
+									]}
+								>
+									{t("calendar:day", {
+										number: i() + 1,
+									})}
+								</span>
+								<VenueLocaleTime
+									date={startTime}
+									venueTimezone={data().event.venue?.timezone}
+									options={{
+										hour: "numeric",
+										minute: "numeric",
+										day: "numeric",
+										month: "numeric",
+										weekday: "long",
+										year: "numeric",
+									}}
+								/>
+							</>
+						)}
+					</For>
 				</div>
-				<div className="stack md">
-					<div className="stack xs">
-						<h2>{data.event.name}</h2>
-						<Tags tags={data.event.tags} />
+				<div class="stack md">
+					<div class="stack xs">
+						<h2>{data().event.name}</h2>
+						<Tags tags={data().event.tags} />
 					</div>
-					{data.event.venue ? <VenueInfo venue={data.event.venue} /> : null}
-					<div className="stack horizontal sm flex-wrap">
-						{data.event.discordUrl ? (
-							<LinkButton
-								to={data.event.discordUrl}
-								variant="outlined"
-								size="small"
-								isExternal
-							>
-								Discord
-							</LinkButton>
-						) : null}
+					<Show when={data().event.venue}>
+						{(venue) => <VenueInfo venue={venue()} />}
+					</Show>
+					<div class="stack horizontal sm flex-wrap">
+						<Show when={data().event.discordUrl}>
+							{(discordUrl) => (
+								<LinkButton
+									to={discordUrl()}
+									variant="outlined"
+									size="small"
+									isExternal
+								>
+									Discord
+								</LinkButton>
+							)}
+						</Show>
 						<LinkButton
-							to={data.event.bracketUrl}
+							to={data().event.bracketUrl}
 							variant="outlined"
 							size="small"
 							isExternal
 						>
-							{resolveBaseUrl(data.event.bracketUrl)}
+							{resolveBaseUrl(data().event.bracketUrl)}
 						</LinkButton>
-						{canEdit ? (
+						<Show when={canEdit()}>
 							<LinkButton
 								size="small"
-								to={calendarEditPage(data.event.eventId)}
+								to={calendarEditPage(data().event.eventId)}
 							>
 								{t("common:actions.edit")}
 							</LinkButton>
-						) : null}
-						{canReportWinners ? (
+						</Show>
+						<Show when={canReportWinners()}>
 							<LinkButton
 								size="small"
-								to={calendarReportWinnersPage(data.event.eventId)}
+								to={calendarReportWinnersPage(data().event.eventId)}
 							>
 								{t("calendar:actions.reportWinners")}
 							</LinkButton>
-						) : null}
+						</Show>
 					</div>
 				</div>
 			</section>
-			<Results />
-			<BadgePrizes />
-			<MapPoolInfo />
-			<div className="stack md">
-				<Description />
-				{canDelete ? (
+			<Results data={data()} />
+			<BadgePrizes data={data()} />
+			<MapPoolInfo data={data()} />
+			<div class="stack md">
+				<Description data={data()} />
+				<Show when={canDelete()}>
 					<FormWithConfirm
 						dialogHeading={t("calendar:actions.delete.confirm", {
-							name: data.event.name,
+							name: data().event.name,
 						})}
+						onConfirm={() => void deleteEvent(data().event.eventId)}
 					>
 						<SendouButton
-							className="ml-auto"
+							class="ml-auto"
 							size="small"
 							variant="minimal-destructive"
-							type="submit"
+							isPending={deleteEvent.pending()}
 						>
 							{t("calendar:actions.delete")}
 						</SendouButton>
 					</FormWithConfirm>
-				) : null}
+				</Show>
 			</div>
 		</Main>
 	);
 }
 
-function Results() {
+function Results(props: { data: CalendarEventData }) {
 	const { t } = useTranslation(["common", "calendar"]);
-	const data = useLoaderData<typeof loader>();
 
-	if (!data.results.length) return null;
-
-	const isTeamResults = data.results.some(
-		(result) => result.players.length > 1,
-	);
+	const isTeamResults = () =>
+		props.data.results.some((result) => result.players.length > 1);
 
 	return (
-		<SendouSection title={t("calendar:results")}>
-			<div className={styles.resultsSection}>
-				{data.event.participantCount ? (
-					<div className={styles.resultsParticipantCount}>
-						{isTeamResults
-							? t("calendar:participatedCount", {
-									count: data.event.participantCount,
-								})
-							: t("calendar:participatedPlayerCount", {
-									count: data.event.participantCount,
-								})}
-					</div>
-				) : null}
-				<Table>
-					<thead>
-						<tr>
-							<th>{t("calendar:forms.team.placing")}</th>
-							<th>{t("common:forms.name")}</th>
-							<th>{t("calendar:members")}</th>
-						</tr>
-					</thead>
-					<tbody>
-						{data.results.map((result, i) => (
-							<tr key={i}>
-								<td className="pl-4">
-									<Placement placement={result.placement} />
-								</td>
-								<td>
-									<div className={styles.resultsTeamName}>
-										{result.teamName}
-									</div>
-								</td>
-								<td>
-									<ul className={styles.resultsPlayers}>
-										{result.players.map((player) => {
-											return (
-												<li
-													key={player.name ? player.name : player.id}
-													className="flex items-center"
-												>
-													<UserLink user={player} />
-												</li>
-											);
+		<Show when={props.data.results.length}>
+			<SendouSection title={t("calendar:results")}>
+				<div class={styles.resultsSection}>
+					<Show when={props.data.event.participantCount}>
+						{(participantCount) => (
+							<div class={styles.resultsParticipantCount}>
+								{isTeamResults()
+									? t("calendar:participatedCount", {
+											count: participantCount(),
+										})
+									: t("calendar:participatedPlayerCount", {
+											count: participantCount(),
 										})}
-									</ul>
-								</td>
+							</div>
+						)}
+					</Show>
+					<Table>
+						<thead>
+							<tr>
+								<th>{t("calendar:forms.team.placing")}</th>
+								<th>{t("common:forms.name")}</th>
+								<th>{t("calendar:members")}</th>
 							</tr>
-						))}
-					</tbody>
-				</Table>
-			</div>
-		</SendouSection>
+						</thead>
+						<tbody>
+							<For each={props.data.results}>
+								{(result) => (
+									<tr>
+										<td class="pl-4">
+											<Placement placement={result.placement} />
+										</td>
+										<td>
+											<div class={styles.resultsTeamName}>
+												{result.teamName}
+											</div>
+										</td>
+										<td>
+											<ul class={styles.resultsPlayers}>
+												<For each={result.players}>
+													{(player) => (
+														<li class="flex items-center">
+															<UserLink user={player} />
+														</li>
+													)}
+												</For>
+											</ul>
+										</td>
+									</tr>
+								)}
+							</For>
+						</tbody>
+					</Table>
+				</div>
+			</SendouSection>
+		</Show>
 	);
 }
 
-function BadgePrizes() {
+function BadgePrizes(props: { data: CalendarEventData }) {
 	const { t } = useTranslation(["calendar"]);
-	const data = useLoaderData<typeof loader>();
-
-	if (!data.event.badgePrizes || data.event.badgePrizes.length === 0) {
-		return null;
-	}
 
 	return (
-		<SendouSection title={t("calendar:badgePrizes")}>
-			<div className={styles.badgePrizesSection}>
-				<BadgeDisplay badges={data.event.badgePrizes} compact />
-			</div>
-		</SendouSection>
+		<Show
+			when={
+				props.data.event.badgePrizes && props.data.event.badgePrizes.length > 0
+			}
+		>
+			<SendouSection title={t("calendar:badgePrizes")}>
+				<div class={styles.badgePrizesSection}>
+					<BadgeDisplay badges={props.data.event.badgePrizes ?? []} compact />
+				</div>
+			</SendouSection>
+		</Show>
 	);
 }
 
-function MapPoolInfo() {
+function MapPoolInfo(props: { data: CalendarEventData }) {
 	const { t } = useTranslation(["calendar"]);
-	const data = useLoaderData<typeof loader>();
 
-	if (!data.event.mapPool || data.event.mapPool.length === 0) return null;
-
-	const mapPool = new MapPool(data.event.mapPool);
+	const mapPool = () =>
+		props.data.event.mapPool && props.data.event.mapPool.length > 0
+			? new MapPool(props.data.event.mapPool)
+			: null;
 
 	return (
-		<SendouSection title={t("calendar:forms.mapPool")}>
-			<div className={styles.mapPoolSection}>
-				<MapPoolStages mapPool={mapPool} />
-				<LinkButton
-					className={styles.createMapListLink}
-					to={mapsPageWithMapPool(mapPool)}
-					variant="outlined"
-					size="small"
-				>
-					<Image alt="" path={navIconUrl("maps")} width={22} height={22} />
-					{t("calendar:createMapList")}
-				</LinkButton>
-			</div>
-		</SendouSection>
+		<Show when={mapPool()}>
+			{(shownMapPool) => (
+				<SendouSection title={t("calendar:forms.mapPool")}>
+					<div class={styles.mapPoolSection}>
+						<MapPoolStages mapPool={shownMapPool()} />
+						<LinkButton
+							class={styles.createMapListLink}
+							to={mapsPageWithMapPool(shownMapPool())}
+							variant="outlined"
+							size="small"
+						>
+							<Image alt="" path={navIconUrl("maps")} width={22} height={22} />
+							{t("calendar:createMapList")}
+						</LinkButton>
+					</div>
+				</SendouSection>
+			)}
+		</Show>
 	);
 }
 
-function Description() {
+function Description(props: { data: CalendarEventData }) {
 	const { t } = useTranslation();
-	const data = useLoaderData<typeof loader>();
 
 	return (
 		<SendouSection title={t("forms.description")}>
-			<div className="stack sm">
-				<div className={styles.author}>
+			<div class="stack sm">
+				<div class={styles.author}>
 					<Avatar
-						user={{ id: data.event.authorId, avatar: data.event.avatar }}
+						user={{
+							id: props.data.event.authorId,
+							avatar: props.data.event.avatar,
+						}}
 						size="xs"
 					/>
-					<span className="truncate">{data.event.username}</span>
+					<span class="truncate">{props.data.event.username}</span>
 				</div>
-				{data.event.description ? (
-					<div className="whitespace-pre-wrap">{data.event.description}</div>
-				) : null}
+				<Show when={props.data.event.description}>
+					{(description) => (
+						<div class="whitespace-pre-wrap">{description()}</div>
+					)}
+				</Show>
 			</div>
 		</SendouSection>
 	);

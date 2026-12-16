@@ -1,6 +1,6 @@
 ---
 name: search-params
-description: Work with URL search param state via the unified app/modules/search-params system. Use when reading or writing query strings, URL-backed state, filters-in-URL, pagination, share links, or shouldRevalidate related to search params.
+description: Work with URL search param state via the unified app/modules/search-params system. Use when reading or writing query strings, URL-backed state, filters-in-URL, pagination, share links, or which loaders a search param change refetches (a route's `search` in app/routes.ts).
 ---
 
 # Search params

@@ -1,7 +1,6 @@
-import { createBrowserRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { render } from "vitest-browser-react";
+import { render } from "~/utils/test-render";
 import { GlobalSearch } from "./GlobalSearch";
 
 let hrefBefore = window.location.href;
@@ -28,10 +27,7 @@ describe("GlobalSearch", () => {
 	test("opens from the search param and closes when navigating back pops it", async () => {
 		pushSearchParamOpen();
 
-		const router = createBrowserRouter([
-			{ path: "*", element: <GlobalSearch /> },
-		]);
-		await render(<RouterProvider router={router} />);
+		await render(() => <GlobalSearch />, { history: "browser" });
 		await expect.element(page.getByRole("dialog")).toBeVisible();
 
 		window.history.back();
@@ -44,10 +40,7 @@ describe("GlobalSearch", () => {
 		url.searchParams.set("mode", "SZ");
 		window.history.replaceState(null, "", url);
 
-		const router = createBrowserRouter([
-			{ path: "*", element: <GlobalSearch /> },
-		]);
-		await render(<RouterProvider router={router} />);
+		await render(() => <GlobalSearch />, { history: "browser" });
 		await page.getByRole("link", { name: /search/i }).click();
 		await expect.element(page.getByRole("dialog")).toBeVisible();
 		expect(currentSearchParams().get("mode")).toBe("SZ");
@@ -62,10 +55,7 @@ describe("GlobalSearch", () => {
 		await page.viewport(375, 812);
 		pushSearchParamOpen();
 
-		const router = createBrowserRouter([
-			{ path: "*", element: <GlobalSearch /> },
-		]);
-		await render(<RouterProvider router={router} />);
+		await render(() => <GlobalSearch />, { history: "browser" });
 		await page.getByRole("button", { name: "Close" }).click();
 
 		await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
@@ -75,10 +65,7 @@ describe("GlobalSearch", () => {
 	test("picking a weapon with a tap keeps the focus, and a phone's keyboard, in the search field", async () => {
 		pushSearchParamOpen();
 
-		const router = createBrowserRouter([
-			{ path: "*", element: <GlobalSearch /> },
-		]);
-		await render(<RouterProvider router={router} />);
+		await render(() => <GlobalSearch />, { history: "browser" });
 		await userEvent.type(page.getByRole("searchbox"), "w.splattershot");
 		await page
 			.getByRole("option", { name: "Splattershot", exact: true })
@@ -93,10 +80,7 @@ describe("GlobalSearch", () => {
 	test("picking a weapon with the keyboard focuses its first page", async () => {
 		pushSearchParamOpen();
 
-		const router = createBrowserRouter([
-			{ path: "*", element: <GlobalSearch /> },
-		]);
-		await render(<RouterProvider router={router} />);
+		await render(() => <GlobalSearch />, { history: "browser" });
 		await userEvent.type(page.getByRole("searchbox"), "w.splattershot");
 		await userEvent.keyboard("{ArrowDown}{Enter}");
 
@@ -108,10 +92,7 @@ describe("GlobalSearch", () => {
 	test("typing in a weapon's menu searches again", async () => {
 		pushSearchParamOpen();
 
-		const router = createBrowserRouter([
-			{ path: "*", element: <GlobalSearch /> },
-		]);
-		await render(<RouterProvider router={router} />);
+		await render(() => <GlobalSearch />, { history: "browser" });
 		await userEvent.type(page.getByRole("searchbox"), "w.splattershot");
 		await page
 			.getByRole("option", { name: "Splattershot", exact: true })

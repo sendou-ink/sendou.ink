@@ -1,9 +1,9 @@
-import { useOutletContext } from "react-router";
+import { useContext } from "solid-js";
 import { Bracket } from "~/features/tournament-bracket/components/Bracket";
-import type { Bracket as BracketType } from "~/features/tournament-bracket/core/Bracket";
+import { BracketTestContext } from "./bracket-test";
 
 export default function BracketTestIndex() {
-	const { bracket } = useOutletContext<{ bracket: BracketType }>();
+	const bracket = useContext(BracketTestContext);
 
-	return <Bracket bracket={bracket} bracketIdx={0} />;
+	return <Bracket bracket={bracket()} bracketIdx={0} />;
 }

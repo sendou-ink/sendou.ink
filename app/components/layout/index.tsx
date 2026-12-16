@@ -1,16 +1,19 @@
+import { useLocation } from "@solidjs/router";
+import type { JSX } from "@solidjs/web";
 import clsx from "clsx";
 import {
-	Calendar,
-	ChevronRight,
-	LogIn,
-	PanelLeft,
-	Settings,
-	Tv,
-	Users,
-} from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
-import { Link, useFetcher, useLocation, useMatches } from "react-router";
+	type Accessor,
+	createEffect,
+	createMemo,
+	createSignal,
+	createUniqueId,
+	For,
+	Loading,
+	lazy,
+	omit,
+	onSettled,
+	Show,
+} from "solid-js";
 import { useUser } from "~/features/auth/core/user";
 import { ScheduleNudge } from "~/features/availability/components/ScheduleNudge";
 import { useChatContext } from "~/features/chat/ChatProvider";
@@ -20,6 +23,8 @@ import { useLiveFriendOrder } from "~/features/friends/friends-hooks";
 import { useGlobalStatus } from "~/features/global-status/GlobalStatusProvider";
 import { useLayoutData } from "~/features/layout/LayoutDataProvider";
 import { OwnPresencePopover } from "~/features/presence/components/OwnPresencePopover";
+import { useFetcher } from "~/glue/fetcher";
+import { useMatches } from "~/glue/matches";
 import { useRelativeDayFormat } from "~/hooks/intl/useRelativeDayFormat";
 import { useClosePopoversOnNavigation } from "~/hooks/useClosePopoversOnNavigation";
 import { MOBILE_LAYOUT_QUERY, useLayoutSize } from "~/hooks/useLayoutSize";
@@ -27,8 +32,9 @@ import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { useScrollLock } from "~/hooks/useScrollLock";
 import { useUnseenFriendRequests } from "~/hooks/useUnseenFriendRequests";
 import { useVisualViewport } from "~/hooks/useVisualViewport";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParam } from "~/modules/search-params/hooks";
-import type { RootLoaderData } from "~/root";
+import type { RootLoaderData } from "~/root-loader.server";
 import { generateIdenticon } from "~/utils/identicon";
 import type { Breadcrumb, SendouRouteHandle } from "~/utils/remix.server";
 import {
@@ -39,11 +45,20 @@ import {
 	smallImageUrl,
 	teamPage,
 } from "~/utils/urls";
-import { SendouButton, type SendouButtonProps } from "../elements/Button";
+import { SendouButton } from "../elements/Button";
 import { isOwnToggle } from "../elements/Popover";
 import { Flipper } from "../Flipper";
 import { FuseZone, useAdsShown } from "../fuse/Fuse";
 import { Image } from "../Image";
+import {
+	Calendar,
+	ChevronRight,
+	LogIn,
+	PanelLeft,
+	Settings,
+	Tv,
+	Users,
+} from "../icons/lucide";
 import { ListLink } from "../ListItem";
 import { MobileNav } from "../MobileNav";
 import { NotificationDot } from "../NotificationDot";
@@ -64,11 +79,9 @@ import { TopRightButtons } from "./TopRightButtons";
 const SIDENAV_ACTION = "/sidenav";
 
 // lazy loaded to stay out of the eager bundle
-const AuthErrorDialog = React.lazy(() =>
-	import("./AuthErrorDialog").then((module) => ({
-		default: module.AuthErrorDialog,
-	})),
-);
+const AuthErrorDialog = lazy(() => import("./AuthErrorDialog"), {
+	export: "AuthErrorDialog",
+});
 
 /** Loading-bar track inside the header that NProgress mounts into; styled in common.css. */
 export const NPROGRESS_ANCHOR_ID = "nprogress-anchor";
@@ -77,32 +90,39 @@ function useBreadcrumbData() {
 	const { t } = useTranslation();
 	const matches = useMatches();
 
-	const breadcrumbs: Breadcrumb[] = [];
+	const breadcrumbs = createMemo(() => {
+		const result: Breadcrumb[] = [];
 
-	for (const match of [...matches].reverse()) {
-		const handle = match.handle as SendouRouteHandle | undefined;
-		const resolved = handle?.breadcrumb?.({ match, t });
-		if (resolved) {
-			const items = Array.isArray(resolved) ? resolved : [resolved];
-			breadcrumbs.push(...items);
+		for (const match of [...matches()].reverse()) {
+			const handle = match.handle as SendouRouteHandle | undefined;
+			const resolved = handle?.breadcrumb?.({
+				match: match as never,
+				t: t as never,
+			});
+			if (resolved) {
+				const items = Array.isArray(resolved) ? resolved : [resolved];
+				result.push(...items);
+			}
 		}
-	}
+
+		return result;
+	});
 
 	return {
 		breadcrumbs,
-		currentPageText: breadcrumbs.at(-1)?.text,
+		currentPageText: () => breadcrumbs().at(-1)?.text,
 	};
 }
 
-function useSideNavCollapsed(initialCollapsed: boolean) {
-	const [collapsed, setCollapsed] = React.useState(initialCollapsed);
+function useSideNavCollapsed(initialCollapsed: Accessor<boolean>) {
+	const [collapsed, setCollapsed] = createSignal(() => initialCollapsed());
 	const fetcher = useFetcher();
 
 	const setCollapsedAndPersist = (value: boolean) => {
 		setCollapsed(value);
-		fetcher.submit(
+		void fetcher.submit(
 			{ collapsed: String(value) },
-			{ method: "POST", action: SIDENAV_ACTION },
+			{ method: "post", action: SIDENAV_ACTION },
 		);
 	};
 
@@ -110,62 +130,59 @@ function useSideNavCollapsed(initialCollapsed: boolean) {
 }
 
 /** Hides the mobile header while scrolling down and brings it back on scrolling up; always `0` outside the mobile layout. */
-function useNavOffset(headerRef: React.RefObject<HTMLElement | null>) {
-	const [navOffset, setNavOffset] = React.useState(0);
-	const lastScrollY = React.useRef(0);
+function useNavOffset(header: () => HTMLElement | undefined) {
+	const [navOffset, setNavOffset] = createSignal(0);
+	let lastScrollY = 0;
 	const isMobileLayout = useMediaQuery(MOBILE_LAYOUT_QUERY);
 
 	const NAV_HEIGHT_FALLBACK = 55;
 	const SCROLL_THRESHOLD_PX = 200;
 
-	const scrollAccumulator = React.useRef(0);
+	let scrollAccumulator = 0;
 
-	// stable so the effect revealing the nav on a status change can depend on it
-	const revealNav = React.useCallback(() => {
+	const revealNav = () => {
 		setNavOffset(0);
-		scrollAccumulator.current = 0;
-		lastScrollY.current = window.scrollY;
-	}, []);
+		scrollAccumulator = 0;
+		lastScrollY = window.scrollY;
+	};
 
-	React.useEffect(() => {
-		if (!isMobileLayout) return;
+	createEffect(isMobileLayout, (isMobile) => {
+		if (!isMobile) return;
 
-		lastScrollY.current = window.scrollY;
-		scrollAccumulator.current = 0;
+		lastScrollY = window.scrollY;
+		scrollAccumulator = 0;
 
 		const handleScroll = () => {
-			const navHeight = headerRef.current?.offsetHeight ?? NAV_HEIGHT_FALLBACK;
+			const navHeight = header()?.offsetHeight ?? NAV_HEIGHT_FALLBACK;
 			const currentScrollY = window.scrollY;
-			const scrollDelta = currentScrollY - lastScrollY.current;
+			const scrollDelta = currentScrollY - lastScrollY;
 
 			const directionChanged =
-				(scrollDelta > 0 && scrollAccumulator.current < 0) ||
-				(scrollDelta < 0 && scrollAccumulator.current > 0);
+				(scrollDelta > 0 && scrollAccumulator < 0) ||
+				(scrollDelta < 0 && scrollAccumulator > 0);
 
 			if (directionChanged) {
-				scrollAccumulator.current = 0;
+				scrollAccumulator = 0;
 			}
 
-			scrollAccumulator.current += scrollDelta;
+			scrollAccumulator += scrollDelta;
 
-			if (Math.abs(scrollAccumulator.current) >= SCROLL_THRESHOLD_PX) {
+			if (Math.abs(scrollAccumulator) >= SCROLL_THRESHOLD_PX) {
 				const overflow =
-					scrollAccumulator.current > 0
-						? scrollAccumulator.current - SCROLL_THRESHOLD_PX
-						: scrollAccumulator.current + SCROLL_THRESHOLD_PX;
+					scrollAccumulator > 0
+						? scrollAccumulator - SCROLL_THRESHOLD_PX
+						: scrollAccumulator + SCROLL_THRESHOLD_PX;
 
 				setNavOffset((prevOffset) => {
 					const newOffset = prevOffset - overflow;
 					return Math.max(-navHeight, Math.min(0, newOffset));
 				});
 
-				scrollAccumulator.current =
-					scrollAccumulator.current > 0
-						? SCROLL_THRESHOLD_PX
-						: -SCROLL_THRESHOLD_PX;
+				scrollAccumulator =
+					scrollAccumulator > 0 ? SCROLL_THRESHOLD_PX : -SCROLL_THRESHOLD_PX;
 			}
 
-			lastScrollY.current = currentScrollY;
+			lastScrollY = currentScrollY;
 		};
 
 		window.addEventListener("scroll", handleScroll, { passive: true });
@@ -174,7 +191,7 @@ function useNavOffset(headerRef: React.RefObject<HTMLElement | null>) {
 			window.removeEventListener("scroll", handleScroll);
 			setNavOffset(0);
 		};
-	}, [headerRef, isMobileLayout]);
+	});
 
 	return { navOffset, revealNav };
 }
@@ -185,267 +202,250 @@ function useNavOffset(headerRef: React.RefObject<HTMLElement | null>) {
  */
 function useRevealNavOnStatusChange(revealNav: () => void) {
 	const { status } = useGlobalStatus();
-	const statusKey = status ? `${status.state}:${status.count ?? ""}` : null;
-	const prevKeyRef = React.useRef(statusKey);
+	const statusKey = createMemo(() => {
+		const current = status();
+		return current ? `${current.state}:${current.count ?? ""}` : null;
+	});
 
-	React.useEffect(() => {
-		if (prevKeyRef.current === statusKey) return;
-
-		prevKeyRef.current = statusKey;
-		revealNav();
-	}, [statusKey, revealNav]);
+	createEffect(statusKey, () => revealNav(), { defer: true });
 }
 
-export function Layout({
-	children,
-	data,
-}: {
-	children: React.ReactNode;
+export function Layout(props: {
+	children: JSX.Element;
 	data?: RootLoaderData;
 }) {
 	const [sideNavCollapsed, setSideNavCollapsed] = useSideNavCollapsed(
-		data?.sidenavCollapsed ?? false,
+		() => props.data?.sidenavCollapsed ?? false,
 	);
-	const logoSeason = data?.logoSeason ?? null;
-	const sideNavId = React.useId();
-	const sideNavRef = React.useRef<HTMLElement>(null);
-	const [sideNavDrawerOpen, setSideNavDrawerOpen] = React.useState(false);
-	useClosePopoversOnNavigation(sideNavRef);
+	const logoSeason = () => props.data?.logoSeason ?? null;
+	const sideNavId = createUniqueId();
+	let sideNavElement: HTMLElement | undefined;
+	const [sideNavDrawerOpen, setSideNavDrawerOpen] = createSignal(false);
+	useClosePopoversOnNavigation(() => sideNavElement);
 	useScrollLock(sideNavDrawerOpen);
 	useVisualViewport();
 
 	const { t } = useTranslation(["front", "common", "friends"]);
 	const location = useLocation();
 	const [authError] = useSearchParam(authErrorSearchParams, "authError");
-	const headerRef = React.useRef<HTMLElement>(null);
-	const { navOffset, revealNav } = useNavOffset(headerRef);
+	let headerElement: HTMLElement | undefined;
+	const { navOffset, revealNav } = useNavOffset(() => headerElement);
 	useRevealNavOnStatusChange(revealNav);
 
 	const user = useUser();
-	const { sidebar: sidebarData } = useLayoutData();
-	const events = sidebarData?.events ?? [];
+	const layoutData = useLayoutData();
+	const sidebarData = () => layoutData.sidebar();
+	const events = () => sidebarData()?.events ?? [];
 	const friends = useLiveFriendOrder(
-		sidebarData?.friends ?? [],
+		() => sidebarData()?.friends ?? [],
 		FriendOrder.sidebar,
 	);
 	const unseenFriendRequests = useUnseenFriendRequests(
-		sidebarData?.incomingFriendRequestIds ?? [],
+		() => sidebarData()?.incomingFriendRequestIds ?? [],
 	);
-	const streams = sidebarData?.streams ?? [];
-	const showScheduleNudge = sidebarData?.scheduleNudge ?? false;
+	const streams = () => sidebarData()?.streams ?? [];
+	const memberships = createMemo(() => [
+		...(sidebarData()?.teams ?? []),
+		...(sidebarData()?.organizations ?? []),
+	]);
+	const showScheduleNudge = () => sidebarData()?.scheduleNudge ?? false;
 
-	const isFrontPage = location.pathname === "/";
+	const isFrontPage = () => location.pathname === "/";
 
-	const showLeaderboard =
-		useAdsShown(data?.user) && !location.pathname.includes("plans");
-
-	const sideNavFooterContent = (
-		<SideNavFooter>
-			<SideNavUserPanel />
-		</SideNavFooter>
-	);
-
-	const sideNavChildren = (
-		<>
-			<SideNavHeader
-				icon={<Calendar />}
-				action={
-					user ? (
-						<Link
-							to={EVENTS_PAGE}
-							prefetch="intent"
-							className={styles.viewAllLink}
-						>
-							{t("common:actions.viewAll")}
-							<ChevronRight size={14} />
-						</Link>
-					) : null
-				}
-			>
-				{t("front:sideNav.myCalendar")}
-			</SideNavHeader>
-			{showScheduleNudge ? <ScheduleNudge /> : null}
-			{events.length > 0 ? (
-				events.map((event) => (
-					<ListLink
-						key={`${event.type}-${event.id}`}
-						to={event.url}
-						imageUrl={event.logoUrl ?? undefined}
-						user={event.user ?? undefined}
-						subtitle={<EventStartTime startsAt={event.startsAt} />}
-					>
-						{event.scrimStatus === "booked"
-							? t("front:sideNav.scrimVs", { opponent: event.name })
-							: event.scrimStatus === "looking"
-								? t("front:sideNav.lookingForScrim")
-								: event.scrimStatus === "requestPending"
-									? t("front:sideNav.scrimRequestPending")
-									: event.name}
-					</ListLink>
-				))
-			) : (
-				<div className={styles.sideNavEmpty}>{t("front:sideNav.noEvents")}</div>
-			)}
-
-			<SideNavHeader
-				icon={<Users />}
-				action={
-					user ? (
-						<>
-							{unseenFriendRequests > 0 ? (
-								<span
-									className={styles.friendRequestsBadge}
-									role="status"
-									aria-label={t("friends:unseenRequests", {
-										count: unseenFriendRequests,
-									})}
-								>
-									{unseenFriendRequests}
-								</span>
-							) : null}
-							<Link
-								to={FRIENDS_PAGE}
-								prefetch="intent"
-								className={styles.viewAllLink}
-							>
-								{t("common:actions.manage")}
-								<ChevronRight size={14} />
-							</Link>
-						</>
-					) : null
-				}
-			>
-				{t("front:sideNav.friends")}
-			</SideNavHeader>
-			{friends.length > 0 ? (
-				<div className={styles.sideNavFriends}>
-					{friends.map((friend) => (
-						<FriendMenu
-							key={friend.id}
-							{...friend}
-							showPinBadge={friend.isPinned}
-						/>
-					))}
-				</div>
-			) : (
-				<div className={styles.sideNavEmpty}>
-					{user
-						? t("front:sideNav.friends.noFriends")
-						: t("front:sideNav.friends.notLoggedIn")}
-				</div>
-			)}
-
-			<SideNavHeader icon={<Tv />}>{t("front:sideNav.streams")}</SideNavHeader>
-			{streams.length === 0 ? (
-				<div className={styles.sideNavEmpty}>
-					{t("front:sideNav.noStreams")}
-				</div>
-			) : null}
-			<StreamListItems
-				streams={streams}
-				isLoggedIn={Boolean(user)}
-				savedTournamentIds={sidebarData?.savedTournamentIds}
-			/>
-		</>
-	);
+	const adsShown = useAdsShown(() => props.data?.user);
+	const showLeaderboard = () =>
+		adsShown() && !location.pathname.includes("plans");
 
 	return (
 		<>
 			<SideNav
-				ref={sideNavRef}
+				ref={(element: HTMLElement) => {
+					sideNavElement = element;
+				}}
 				id={sideNavId}
 				popover="auto"
-				tabIndex={-1}
+				tabindex={-1}
 				onToggle={(event) => {
 					if (!isOwnToggle(event)) return;
 					const open = event.newState === "open";
 					setSideNavDrawerOpen(open);
 					if (open) event.currentTarget.focus();
 				}}
-				className={clsx(
+				class={clsx(
 					styles.sideNavDrawer,
-					showLeaderboard && styles.sidebarFuseSpace,
+					showLeaderboard() && styles.sidebarFuseSpace,
 				)}
-				collapsed={sideNavCollapsed}
-				footer={sideNavFooterContent}
-				top={<SiteTitle logoSeason={logoSeason} />}
-				topClassName={styles.sideNavDrawerTop}
+				collapsed={sideNavCollapsed()}
+				footer={
+					<SideNavFooter>
+						<SideNavUserPanel />
+					</SideNavFooter>
+				}
+				top={<SiteTitle logoSeason={logoSeason()} />}
+				topClass={styles.sideNavDrawerTop}
 				topAction={
 					<SideNavCollapseForm
 						collapsed={false}
 						onToggle={() => setSideNavCollapsed(true)}
-						unseenFriendRequests={unseenFriendRequests}
+						unseenFriendRequests={unseenFriendRequests()}
 					/>
 				}
-				topCentered={isFrontPage}
+				topCentered={isFrontPage()}
 			>
-				{sideNavChildren}
+				<SideNavHeader
+					icon={<Calendar />}
+					action={
+						user() ? (
+							<a href={EVENTS_PAGE} class={styles.viewAllLink}>
+								{t("common:actions.viewAll")}
+								<ChevronRight size={14} />
+							</a>
+						) : null
+					}
+				>
+					{t("front:sideNav.myCalendar")}
+				</SideNavHeader>
+				{showScheduleNudge() ? <ScheduleNudge /> : null}
+				<For
+					each={events()}
+					keyed={false}
+					fallback={
+						<div class={styles.sideNavEmpty}>{t("front:sideNav.noEvents")}</div>
+					}
+				>
+					{(event) => (
+						<ListLink
+							to={event().url}
+							imageUrl={event().logoUrl ?? undefined}
+							user={event().user ?? undefined}
+							subtitle={<EventStartTime startsAt={event().startsAt} />}
+						>
+							{event().scrimStatus === "booked"
+								? t("front:sideNav.scrimVs", { opponent: event().name })
+								: event().scrimStatus === "looking"
+									? t("front:sideNav.lookingForScrim")
+									: event().scrimStatus === "requestPending"
+										? t("front:sideNav.scrimRequestPending")
+										: event().name}
+						</ListLink>
+					)}
+				</For>
+
+				<SideNavHeader
+					icon={<Users />}
+					action={
+						user() ? (
+							<>
+								{unseenFriendRequests() > 0 ? (
+									<span
+										class={styles.friendRequestsBadge}
+										role="status"
+										aria-label={t("friends:unseenRequests", {
+											count: unseenFriendRequests(),
+										})}
+									>
+										{unseenFriendRequests()}
+									</span>
+								) : null}
+								<a href={FRIENDS_PAGE} class={styles.viewAllLink}>
+									{t("common:actions.manage")}
+									<ChevronRight size={14} />
+								</a>
+							</>
+						) : null
+					}
+				>
+					{t("front:sideNav.friends")}
+				</SideNavHeader>
+				{friends().length > 0 ? (
+					<div class={styles.sideNavFriends}>
+						<For each={friends()} keyed={(friend) => friend.id}>
+							{(friend) => (
+								<FriendMenu {...friend()} showPinBadge={friend().isPinned} />
+							)}
+						</For>
+					</div>
+				) : (
+					<div class={styles.sideNavEmpty}>
+						{user()
+							? t("front:sideNav.friends.noFriends")
+							: t("front:sideNav.friends.notLoggedIn")}
+					</div>
+				)}
+
+				<SideNavHeader icon={<Tv />}>
+					{t("front:sideNav.streams")}
+				</SideNavHeader>
+				{streams().length === 0 ? (
+					<div class={styles.sideNavEmpty}>{t("front:sideNav.noStreams")}</div>
+				) : null}
+				<StreamListItems
+					streams={streams()}
+					isLoggedIn={Boolean(user())}
+					savedTournamentIds={sidebarData()?.savedTournamentIds}
+				/>
 			</SideNav>
-			<MobileNav sidebarData={sidebarData} />
-			<div className={styles.container}>
+			<MobileNav sidebarData={sidebarData()} />
+			<div class={styles.container}>
 				<header
-					ref={headerRef}
-					className={styles.header}
+					ref={headerElement}
+					class={styles.header}
 					style={{
-						transform: `translateY(${navOffset}px)`,
+						transform: `translateY(${navOffset()}px)`,
 					}}
 				>
-					<Link
-						to="/"
-						prefetch="intent"
-						className={clsx(
+					<a
+						href="/"
+						class={[
 							styles.siteLogo,
 							styles.headerLogo,
-							!sideNavCollapsed && styles.headerLogoBesideSideNav,
-						)}
+							!sideNavCollapsed() && styles.headerLogoBesideSideNav,
+						]}
 						aria-label="sendou.ink"
 					>
-						<SiteLogoContent season={logoSeason} />
-					</Link>
+						<SiteLogoContent season={logoSeason()} />
+					</a>
 					<SideNavCollapseButton
-						popoverTarget={sideNavId}
-						className={styles.sideNavModalTrigger}
-						showNotificationDotIfUnseen={!sideNavDrawerOpen}
-						badgeCount={!sideNavDrawerOpen ? unseenFriendRequests : 0}
+						popovertarget={sideNavId}
+						class={styles.sideNavModalTrigger}
+						showNotificationDotIfUnseen={!sideNavDrawerOpen()}
+						badgeCount={!sideNavDrawerOpen() ? unseenFriendRequests() : 0}
 						testId="sidenav-modal-trigger"
 					/>
-					{sideNavCollapsed ? (
+					{sideNavCollapsed() ? (
 						<SideNavCollapseForm
 							collapsed
 							onToggle={() => setSideNavCollapsed(false)}
-							unseenFriendRequests={unseenFriendRequests}
+							unseenFriendRequests={unseenFriendRequests()}
 						/>
 					) : null}
 					<TopNavMenus
-						memberships={[
-							...(sidebarData?.teams ?? []),
-							...(sidebarData?.organizations ?? []),
-						]}
-						hoverPreviewDisabled={sideNavDrawerOpen}
+						memberships={memberships()}
+						hoverPreviewDisabled={sideNavDrawerOpen()}
 					/>
 					<TopRightButtons
 						showSupport={Boolean(
-							data && !data?.user?.roles.includes("MINOR_SUPPORT"),
+							props.data && !props.data?.user?.roles.includes("MINOR_SUPPORT"),
 						)}
-						isLoggedIn={Boolean(data?.user)}
+						isLoggedIn={Boolean(props.data?.user)}
 					/>
-					<div id={NPROGRESS_ANCHOR_ID} aria-hidden />
+					<div id={NPROGRESS_ANCHOR_ID} aria-hidden="true" />
 				</header>
-				{showLeaderboard ? (
+				{showLeaderboard() ? (
 					<FuseZone
 						id="fuse-header"
 						fuseSlot="header"
-						className="top-leaderboard"
+						class="top-leaderboard"
 					/>
 				) : null}
-				{children}
+				{props.children}
 				<Footer />
 			</div>
-			<DesktopChatSidebar showLeaderboard={showLeaderboard} />
-			{typeof authError === "string" ? (
-				<React.Suspense>
+			<DesktopChatSidebar showLeaderboard={showLeaderboard()} />
+			{typeof authError() === "string" ? (
+				<Loading>
 					<AuthErrorDialog />
-				</React.Suspense>
+				</Loading>
 			) : null}
 		</>
 	);
@@ -453,51 +453,45 @@ export function Layout({
 
 type LogoSeason = RootLoaderData["logoSeason"] | null;
 
-function SiteTitle({ logoSeason }: { logoSeason: LogoSeason }) {
+function SiteTitle(props: { logoSeason: LogoSeason }) {
 	const location = useLocation();
 	const { breadcrumbs, currentPageText } = useBreadcrumbData();
 
-	const isFrontPage = location.pathname === "/";
-	const hasBreadcrumbs = breadcrumbs.length > 0;
+	const isFrontPage = () => location.pathname === "/";
+	const hasBreadcrumbs = () => breadcrumbs().length > 0;
 
 	return (
-		<Flipper flipKey={isFrontPage} className={styles.siteTitle}>
-			<Link
-				to="/"
-				prefetch="intent"
-				className={styles.siteLogo}
+		<Flipper flipKey={isFrontPage()} class={styles.siteTitle}>
+			<a
+				href="/"
+				class={styles.siteLogo}
 				aria-label="sendou.ink"
 				data-flip-id="site-logo"
 			>
-				<SiteLogoContent season={logoSeason} />
-			</Link>
+				<SiteLogoContent season={props.logoSeason} />
+			</a>
 
-			{hasBreadcrumbs ? (
+			{hasBreadcrumbs() ? (
 				<>
-					{breadcrumbs.map((crumb) => {
-						const isCurrentPage = location.pathname === crumb.href;
-
-						return (
-							<React.Fragment key={crumb.href}>
-								<span className={styles.separator}>/</span>
-								{isCurrentPage || crumb.type !== "IMAGE" ? (
-									<PageIcon crumb={crumb} />
+					<For each={breadcrumbs()} keyed={false}>
+						{(crumb) => (
+							<>
+								<span class={styles.separator}>/</span>
+								{location.pathname === crumb().href ||
+								crumb().type !== "IMAGE" ? (
+									<PageIcon crumb={crumb()} />
 								) : (
-									<Link
-										to={crumb.href}
-										prefetch="intent"
-										className={styles.breadcrumbLink}
-									>
-										<PageIcon crumb={crumb} />
-									</Link>
+									<a href={crumb().href} class={styles.breadcrumbLink}>
+										<PageIcon crumb={crumb()} />
+									</a>
 								)}
-							</React.Fragment>
-						);
-					})}
+							</>
+						)}
+					</For>
 
-					{currentPageText ? (
-						<span className={clsx(styles.pageName, "truncate")}>
-							{currentPageText}
+					{currentPageText() ? (
+						<span class={[styles.pageName, "truncate"]}>
+							{currentPageText()}
 						</span>
 					) : null}
 				</>
@@ -506,68 +500,67 @@ function SiteTitle({ logoSeason }: { logoSeason: LogoSeason }) {
 	);
 }
 
-function SiteLogoContent({ season }: { season: LogoSeason }) {
+function SiteLogoContent(props: { season: LogoSeason }) {
 	return (
 		<>
 			<WaveLogo
 				geometry={SITE_LOGO_GEOMETRY}
 				size={HEADER_LOGO_SIZE}
 				heightWithoutTile={HEADER_MARK_HEIGHT}
-				dress={season?.dress}
+				dress={props.season?.dress}
 			/>
-			{season?.badge ? (
-				<span
-					className={styles.siteLogoBadge}
-					style={
-						{
-							"--site-logo-badge-ink": season.dress.inks.a,
-							"--site-logo-badge-ink-on-light": season.dress.inksOnLight.a,
-						} as React.CSSProperties
-					}
-					aria-hidden="true"
-				>
-					{season.badge}
-				</span>
-			) : null}
+			<Show when={props.season?.badge ? props.season : null}>
+				{(season) => (
+					<span
+						class={styles.siteLogoBadge}
+						style={{
+							"--site-logo-badge-ink": season().dress.inks.a,
+							"--site-logo-badge-ink-on-light": season().dress.inksOnLight.a,
+						}}
+						aria-hidden="true"
+					>
+						{season().badge}
+					</span>
+				)}
+			</Show>
 		</>
 	);
 }
 
-// own component so that hydration re-renders just the time instead of the whole layout
-function EventStartTime({ startsAt }: { startsAt: number }) {
+// own component so that only the time updates once the formatter has loaded
+function EventStartTime(props: { startsAt: number }) {
 	const { formatRelativeDate, isLoaded } = useRelativeDayFormat();
 
-	if (!isLoaded) {
-		return <span className="invisible">Placeholder</span>;
-	}
-
-	return formatRelativeDate(startsAt);
+	return (
+		<Show
+			when={isLoaded()}
+			fallback={<span class="invisible">Placeholder</span>}
+		>
+			{formatRelativeDate(props.startsAt)}
+		</Show>
+	);
 }
 
-function DesktopChatSidebar({ showLeaderboard }: { showLeaderboard: boolean }) {
+function DesktopChatSidebar(props: { showLeaderboard: boolean }) {
 	const chatContext = useChatContext();
 	const layoutSize = useLayoutSize();
 
-	if (!chatContext?.chatOpen || layoutSize !== "desktop") return null;
-
 	return (
-		<div
-			className={clsx(
-				styles.chatSidebar,
-				showLeaderboard && styles.sidebarFuseSpace,
-			)}
-		>
-			<ChatSidebar onClose={() => chatContext.setChatOpen(false)} />
-		</div>
+		<Show when={chatContext?.chatOpen() && layoutSize() === "desktop"}>
+			<div
+				class={[
+					styles.chatSidebar,
+					{ [styles.sidebarFuseSpace]: props.showLeaderboard },
+				]}
+			>
+				<ChatSidebar onClose={() => chatContext?.setChatOpen(false)} />
+			</div>
+		</Show>
 	);
 }
 
 /** Collapses the side nav from its top strip, or expands it again from the header; a form so it works without JavaScript too */
-function SideNavCollapseForm({
-	collapsed,
-	onToggle,
-	unseenFriendRequests,
-}: {
+function SideNavCollapseForm(props: {
 	collapsed: boolean;
 	onToggle: () => void;
 	unseenFriendRequests: number;
@@ -578,13 +571,13 @@ function SideNavCollapseForm({
 		<form
 			method="post"
 			action={SIDENAV_ACTION}
-			className={styles.sideNavCollapseForm}
+			class={styles.sideNavCollapseForm}
 			onSubmit={(event) => {
 				event.preventDefault();
-				onToggle();
+				props.onToggle();
 			}}
 		>
-			<input type="hidden" name="collapsed" value={String(!collapsed)} />
+			<input type="hidden" name="collapsed" value={String(!props.collapsed)} />
 			<input
 				type="hidden"
 				name="returnTo"
@@ -592,94 +585,112 @@ function SideNavCollapseForm({
 			/>
 			<SideNavCollapseButton
 				type="submit"
-				className={styles.sideNavCollapseButton}
-				showNotificationDotIfUnseen={collapsed}
-				badgeCount={collapsed ? unseenFriendRequests : 0}
+				class={styles.sideNavCollapseButton}
+				showNotificationDotIfUnseen={props.collapsed}
+				badgeCount={props.collapsed ? props.unseenFriendRequests : 0}
 				testId="sidenav-collapse-button"
 			/>
 		</form>
 	);
 }
 
-function SideNavCollapseButton({
-	className,
-	showNotificationDotIfUnseen,
-	badgeCount,
-	testId,
-	...buttonProps
-}: {
-	className?: string;
+function SideNavCollapseButton(props: {
+	class?: string;
 	showNotificationDotIfUnseen: boolean;
 	badgeCount?: number;
 	testId?: string;
-} & Pick<SendouButtonProps, "type" | "popoverTarget">) {
+	type?: "submit" | "button";
+	popovertarget?: string;
+}) {
 	const { t } = useTranslation(["friends"]);
 	const { showUnseenDot } = useNotifications();
-	const showNotificationDot = showNotificationDotIfUnseen && showUnseenDot;
+	const showNotificationDot = () =>
+		props.showNotificationDotIfUnseen && showUnseenDot();
+	const buttonProps = omit(
+		props,
+		"class",
+		"showNotificationDotIfUnseen",
+		"badgeCount",
+		"testId",
+	);
 
 	return (
-		<div className={styles.sideNavCollapseButtonContainer} data-testid={testId}>
+		<div
+			class={styles.sideNavCollapseButtonContainer}
+			data-testid={props.testId}
+		>
 			<SendouButton
-				className={className}
+				class={props.class}
 				variant="minimal"
 				size="small"
 				shape="square"
 				icon={<PanelLeft />}
 				{...buttonProps}
 			/>
-			{showNotificationDot ? <NotificationDot /> : null}
-			{badgeCount ? (
+			{showNotificationDot() ? <NotificationDot /> : null}
+			{props.badgeCount ? (
 				<span
-					className={clsx(styles.sideNavCollapseBadge, {
-						[styles.sideNavCollapseBadgeLeft]: showNotificationDot,
-					})}
+					class={[
+						styles.sideNavCollapseBadge,
+						{ [styles.sideNavCollapseBadgeLeft]: showNotificationDot() },
+					]}
 					role="status"
-					aria-label={t("friends:unseenRequests", { count: badgeCount })}
+					aria-label={t("friends:unseenRequests", { count: props.badgeCount })}
 				>
-					{badgeCount}
+					{props.badgeCount}
 				</span>
 			) : null}
 		</div>
 	);
 }
 
-function PageIcon({ crumb }: { crumb: Breadcrumb }) {
-	const [isErrored, setIsErrored] = React.useState(false);
+function PageIcon(props: { crumb: Breadcrumb }) {
+	return (
+		<Show when={props.crumb.type === "IMAGE" ? props.crumb : null}>
+			{(crumb) => <ImagePageIcon crumb={crumb()} />}
+		</Show>
+	);
+}
 
-	if (crumb.type !== "IMAGE") {
-		return null;
-	}
+function ImagePageIcon(props: {
+	crumb: Extract<Breadcrumb, { type: "IMAGE" }>;
+}) {
+	const [isErrored, setIsErrored] = createSignal(false);
+	let imageElement: HTMLImageElement | undefined;
 
-	const lastPathSegment = crumb.imgPath.split("/").pop() ?? "";
-	const isExternal = lastPathSegment.includes(".");
-	// an <img> can finish loading (and fail) before React hydrates and attaches onError, so that
-	// error is missed — re-check on mount and fall back manually so SSR'd icons still heal
-	const checkAlreadyErrored = (img: HTMLImageElement | null) => {
-		if (img?.complete && img.naturalWidth === 0) setIsErrored(true);
-	};
+	const isExternal = () =>
+		(props.crumb.imgPath.split("/").pop() ?? "").includes(".");
 
-	const identiconSrc =
-		isErrored && crumb.identiconInput
-			? generateIdenticon(crumb.identiconInput)
+	// an <img> can finish loading (and fail) before hydration attaches onError, so that
+	// error is missed — re-check once settled and fall back manually so SSR'd icons still heal
+	onSettled(() => {
+		if (imageElement?.complete && imageElement.naturalWidth === 0) {
+			setIsErrored(true);
+		}
+	});
+
+	const identiconSrc = () =>
+		isErrored() && props.crumb.identiconInput
+			? generateIdenticon(props.crumb.identiconInput)
 			: null;
 
 	return (
-		<div className={styles.pageIconWrapper}>
-			{isExternal ? (
+		<div class={styles.pageIconWrapper}>
+			{isExternal() ? (
 				<img
-					ref={checkAlreadyErrored}
-					src={identiconSrc ?? smallImageUrl(crumb.imgPath)}
+					ref={imageElement}
+					src={identiconSrc() ?? smallImageUrl(props.crumb.imgPath)}
 					alt=""
-					className={clsx(styles.pageIcon, "rounded")}
+					class={[styles.pageIcon, "rounded"]}
 					width={28}
 					height={28}
 					onError={() => setIsErrored(true)}
 				/>
 			) : (
 				<Image
-					path={crumb.imgPath}
+					path={props.crumb.imgPath}
 					alt=""
-					className={styles.pageIcon}
+					class={styles.pageIcon}
 					width={20}
 					height={20}
 				/>
@@ -694,77 +705,85 @@ function SideNavUserPanel() {
 	const user = useUser();
 	const { notifications, unseenIds, showUnseenDot } = useNotifications();
 
-	if (user) {
-		return (
-			<>
-				<OwnPresencePopover triggerClassName={styles.sideNavFooterUser} />
-				<div className={styles.sideNavFooterActions}>
-					{user.team ? (
-						<Link
-							to={teamPage(user.team.customUrl)}
-							prefetch="intent"
-							className={styles.sideNavFooterButton}
-							aria-label={t("header.myTeam")}
-							title={t("header.myTeam")}
-						>
-							{user.team.avatarUrl ? (
-								<img
-									src={smallImageUrl(user.team.avatarUrl)}
-									alt=""
-									className={styles.sideNavFooterTeamAvatar}
-									width={22}
-									height={22}
-									loading="lazy"
-								/>
-							) : (
-								<Image path={navIconUrl("t")} alt="" width={22} height={22} />
-							)}
-						</Link>
-					) : null}
-					<div
-						className={styles.sideNavFooterNotification}
-						key={location.pathname}
-					>
-						{showUnseenDot ? (
-							<NotificationDot
-								className={styles.sideNavFooterUnseenDot}
-								testId="notifications-bell-dot"
-							/>
-						) : null}
-						<NotificationPopover
-							notifications={notifications}
-							unseenIds={unseenIds}
-							triggerClassName={styles.sideNavFooterButton}
-						/>
-					</div>
-					<Link
-						to={SETTINGS_PAGE}
-						prefetch="intent"
-						className={styles.sideNavFooterButton}
-					>
-						<Settings />
-					</Link>
-				</div>
-			</>
-		);
-	}
-
 	return (
-		<>
-			<LogInButtonContainer>
-				<SendouButton type="submit" size="small" icon={<LogIn />}>
-					{t("header.login.discord")}
-				</SendouButton>
-			</LogInButtonContainer>
-			<div className={styles.sideNavFooterActions}>
-				<Link
-					to={SETTINGS_PAGE}
-					prefetch="intent"
-					className={styles.sideNavFooterButton}
-				>
-					<Settings />
-				</Link>
-			</div>
-		</>
+		<Show
+			when={user()}
+			fallback={
+				<>
+					<LogInButtonContainer>
+						<SendouButton type="submit" size="small" icon={<LogIn />}>
+							{t("header.login.discord")}
+						</SendouButton>
+					</LogInButtonContainer>
+					<div class={styles.sideNavFooterActions}>
+						<a href={SETTINGS_PAGE} class={styles.sideNavFooterButton}>
+							<Settings />
+						</a>
+					</div>
+				</>
+			}
+		>
+			{(loggedInUser) => (
+				<>
+					<OwnPresencePopover triggerClassName={styles.sideNavFooterUser} />
+					<div class={styles.sideNavFooterActions}>
+						<Show when={loggedInUser().team}>
+							{(team) => (
+								<a
+									href={teamPage(team().customUrl)}
+									class={styles.sideNavFooterButton}
+									aria-label={t("header.myTeam")}
+									title={t("header.myTeam")}
+								>
+									<Show
+										when={team().avatarUrl}
+										fallback={
+											<Image
+												path={navIconUrl("t")}
+												alt=""
+												width={22}
+												height={22}
+											/>
+										}
+									>
+										{(avatarUrl) => (
+											<img
+												src={smallImageUrl(avatarUrl())}
+												alt=""
+												class={styles.sideNavFooterTeamAvatar}
+												width={22}
+												height={22}
+												loading="lazy"
+											/>
+										)}
+									</Show>
+								</a>
+							)}
+						</Show>
+						{/* re-created on navigation like React's `key={location.pathname}`, closing the popover */}
+						<Show when={location.pathname} keyed>
+							{(_pathname) => (
+								<div class={styles.sideNavFooterNotification}>
+									{showUnseenDot() ? (
+										<NotificationDot
+											class={styles.sideNavFooterUnseenDot}
+											testId="notifications-bell-dot"
+										/>
+									) : null}
+									<NotificationPopover
+										notifications={notifications()}
+										unseenIds={unseenIds()}
+										triggerClassName={styles.sideNavFooterButton}
+									/>
+								</div>
+							)}
+						</Show>
+						<a href={SETTINGS_PAGE} class={styles.sideNavFooterButton}>
+							<Settings />
+						</a>
+					</div>
+				</>
+			)}
+		</Show>
 	);
 }

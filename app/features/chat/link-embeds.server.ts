@@ -473,7 +473,7 @@ function resolveArticle(slug: string): LinkEmbedData | null {
 		title: article.title,
 		description: article.description,
 		authors: article.authors.map((author) => author.name),
-		date: article.date,
+		date: article.date.getTime(),
 	};
 }
 

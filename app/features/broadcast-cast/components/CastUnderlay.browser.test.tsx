@@ -1,8 +1,9 @@
+import { createSignal, flush } from "solid-js";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { render } from "vitest-browser-react";
 import { BroadcastObsAudioContext } from "~/features/broadcast/broadcast-obs-audio-context";
 import type { BroadcastObsAudio } from "~/features/broadcast/broadcast-types";
 import type { BroadcastSceneLayer } from "~/features/broadcast/components/BroadcastOverlay";
+import { render } from "~/utils/test-render";
 import { DEFAULT_CAST_BROADCAST_SETTINGS } from "../broadcast-cast-constants";
 import type { CastBroadcastState, CastScene } from "../broadcast-cast-types";
 import * as DesignScenario from "../core/DesignScenario";
@@ -101,16 +102,16 @@ describe("CastUnderlay", () => {
 	test("mutes and unmutes as the scene on screen changes", async () => {
 		const screen = await renderUnderlay({ layers: [layer("game")] });
 
-		await screen.rerender(underlay({ layers: [layer("casters")] }));
+		await screen.rerender({ layers: [layer("casters")] });
 		expect(lastMute()).toBe(true);
 
-		await screen.rerender(underlay({ layers: [layer("game")] }));
+		await screen.rerender({ layers: [layer("game")] });
 		expect(lastMute()).toBe(false);
 	});
 
 	test("sends the scene on screen now after connecting again", async () => {
 		const screen = await renderUnderlay({ layers: [layer("game")] });
-		await screen.rerender(underlay({ layers: [layer("casters")] }));
+		await screen.rerender({ layers: [layer("casters")] });
 
 		lastConnection().onIdentified();
 
@@ -121,9 +122,7 @@ describe("CastUnderlay", () => {
 		const screen = await renderUnderlay({ layers: [layer("casters")] });
 		const connection = lastConnection();
 
-		await screen.rerender(
-			underlay({ layers: [layer("casters")], obsAudio: null }),
-		);
+		await screen.rerender({ layers: [layer("casters")], obsAudio: null });
 
 		expect(lastMute()).toBe(false);
 		expect(connection.close).toHaveBeenCalledOnce();
@@ -137,22 +136,37 @@ describe("CastUnderlay", () => {
 	});
 });
 
-function renderUnderlay(args: Parameters<typeof underlay>[0]) {
-	return render(underlay(args));
-}
-
-function underlay({
-	layers,
-	obsAudio = OBS_AUDIO,
-}: {
+type UnderlayArgs = {
 	layers: BroadcastSceneLayer<CastBroadcastState>[];
 	obsAudio?: BroadcastObsAudio | null;
-}) {
-	return (
-		<BroadcastObsAudioContext.Provider value={obsAudio}>
-			<Underlay state={layers[0].state} view="live" layers={layers} />
-		</BroadcastObsAudioContext.Provider>
-	);
+};
+
+/** Renders the underlay, `rerender` giving it new props as React's rerender did. */
+async function renderUnderlay(args: UnderlayArgs) {
+	const [current, setCurrent] = createSignal(args);
+	const obsAudio = () => {
+		const value = current().obsAudio;
+		return value === undefined ? OBS_AUDIO : value;
+	};
+	const screen = await render(() => (
+		<BroadcastObsAudioContext value={obsAudio}>
+			<Underlay
+				state={current().layers[0].state}
+				view="live"
+				layers={current().layers}
+			/>
+		</BroadcastObsAudioContext>
+	));
+
+	return {
+		...screen,
+		rerender: async (next: UnderlayArgs) => {
+			setCurrent(next);
+			flush();
+			await Promise.resolve();
+			flush();
+		},
+	};
 }
 
 function layer(

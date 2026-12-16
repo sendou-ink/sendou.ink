@@ -1,6 +1,6 @@
 import type { NotNull } from "kysely";
-import type { LoaderFunctionArgs } from "react-router";
 import * as v from "valibot";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import { userByIdentifierQuery } from "~/utils/kysely.server";
 import { notFoundIfNullish, parseParams } from "~/utils/remix.server";
 import type { GetUserIdsResponse } from "../schema";

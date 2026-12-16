@@ -1,4 +1,3 @@
-import type { LoaderFunctionArgs } from "react-router";
 import { requireUser } from "~/features/auth/core/user.server";
 import * as LeaderboardRepository from "~/features/leaderboards/LeaderboardRepository.server";
 import * as SQMatchRepository from "~/features/sendouq-match/SQMatchRepository.server";
@@ -8,6 +7,7 @@ import {
 	databaseTimestampToDate,
 	dateToYYYYMMDDInTimeZone,
 } from "~/utils/dates";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import { invariant } from "~/utils/invariant";
 import type { SerializeFrom } from "~/utils/remix";
 import type { SeasonResultSource } from "../user-page-constants";

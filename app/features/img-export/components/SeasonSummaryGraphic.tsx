@@ -1,6 +1,5 @@
-import clsx from "clsx";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
+import type { JSX } from "@solidjs/web";
+import { For, useContext } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { Flag } from "~/components/Flag";
 import { TierImage, WeaponImage } from "~/components/Image";
@@ -13,6 +12,7 @@ import {
 import { SeasonSpChart } from "~/features/mmr/components/SeasonSpChart";
 import type { TierName } from "~/features/mmr/mmr-constants";
 import { userSeasonsPage } from "~/features/user-page/user-page-urls";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { MainWeaponId, StageId } from "~/modules/in-game-lists/types";
 import {
 	GraphicBoxLabel,
@@ -94,12 +94,7 @@ export interface SeasonSummaryGraphicStats {
 	topWeapons: Array<{ weaponSplId: MainWeaponId; usagePercentage: number }>;
 }
 
-export function SeasonSummaryGraphic({
-	user,
-	season,
-	seasonDateRange,
-	stats,
-}: {
+export function SeasonSummaryGraphic(props: {
 	user: {
 		id: number;
 		name: string;
@@ -112,329 +107,338 @@ export function SeasonSummaryGraphic({
 	stats: SeasonSummaryGraphicStats;
 }) {
 	const { t } = useTranslation(["user", "calendar", "game-misc"]);
-	const qrCodeUrl = React.useContext(GraphicQrCodeContext);
+	const qrCodeUrl = useContext(GraphicQrCodeContext);
 
-	const {
-		tier,
-		sp,
-		setsWon,
-		setsLost,
-		mapsWon,
-		mapsLost,
-		longestWinStreak,
-		clutch,
-		soloRank,
-		teamRank,
-		topMates,
-		bestStage,
-		peakSp,
-		spProgression,
-		activeDays,
-		bestSets,
-		bestTournament,
-		topWeapons,
-	} = stats;
-
-	const shownMates = topMates.slice(
-		0,
-		topWeapons.length > 0 ? TOP_MATES_COUNT : TOP_MATES_COUNT_WITHOUT_WEAPONS,
-	);
+	const stats = () => props.stats;
+	const shownMates = () =>
+		stats().topMates.slice(
+			0,
+			stats().topWeapons.length > 0
+				? TOP_MATES_COUNT
+				: TOP_MATES_COUNT_WITHOUT_WEAPONS,
+		);
 
 	return (
 		<GraphicContainer>
 			<GraphicHeader
-				avatarUrl={user.avatarUrl}
-				identiconInput={String(user.id)}
+				avatarUrl={props.user.avatarUrl}
+				identiconInput={String(props.user.id)}
 				titleRow={
 					<>
-						{user.countryCode ? (
-							<Flag countryCode={user.countryCode} tiny />
+						{props.user.countryCode ? (
+							<Flag countryCode={props.user.countryCode} tiny />
 						) : null}
-						<GraphicTitle>{user.name}</GraphicTitle>
+						<GraphicTitle>{props.user.name}</GraphicTitle>
 					</>
 				}
 				subtitle={
 					<GraphicDateRangeSubtitle
-						from={seasonDateRange.starts}
-						to={seasonDateRange.ends}
+						from={props.seasonDateRange.starts}
+						to={props.seasonDateRange.ends}
 					/>
 				}
 				trailing={
-					<div className={styles.seasonBadge}>
-						{t("user:seasons.season")} {season}
+					<div class={styles.seasonBadge}>
+						{t("user:seasons.season")} {props.season}
 					</div>
 				}
 			/>
-			<SummaryBox className={styles.hero}>
-				<TierImage tier={tier} width={92} />
+			<SummaryBox class={styles.hero}>
+				<TierImage tier={stats().tier} width={92} />
 				<div>
-					<div className={styles.heroTierName}>
-						{tier.name}
-						{tier.isPlus ? "+" : ""}
+					<div class={styles.heroTierName}>
+						{stats().tier.name}
+						{stats().tier.isPlus ? "+" : ""}
 					</div>
-					<div className={styles.heroSp}>{sp.toFixed(1)}SP</div>
-					{peakSp.toFixed(1) === sp.toFixed(1) ? null : (
-						<div className={styles.heroPeak}>
-							{t("user:seasons.peak")} {peakSp.toFixed(1)}SP
+					<div class={styles.heroSp}>{stats().sp.toFixed(1)}SP</div>
+					{stats().peakSp.toFixed(1) === stats().sp.toFixed(1) ? null : (
+						<div class={styles.heroPeak}>
+							{t("user:seasons.peak")} {stats().peakSp.toFixed(1)}SP
 						</div>
 					)}
 				</div>
-				{typeof soloRank === "number" ? (
-					<div className={styles.rankBlock}>
-						<div className={styles.rankValue}>#{soloRank}</div>
+				{typeof stats().soloRank === "number" ? (
+					<div class={styles.rankBlock}>
+						<div class={styles.rankValue}>#{stats().soloRank}</div>
 						<GraphicBoxLabel>
 							{t("user:seasons.summary.soloRank")}
 						</GraphicBoxLabel>
 					</div>
 				) : null}
 			</SummaryBox>
-			{teamRank ? (
-				<SummaryBox className={styles.teamRankRow}>
-					{teamRank.team ? (
-						<Avatar
-							url={teamRank.team.logoUrl}
-							identiconInput={teamRank.team.name}
-							size="sm"
-							alt=""
-						/>
-					) : null}
-					<div className={styles.teamRankInfo}>
-						<div className={styles.teamRankTitle}>
-							{teamRank.team ? (
-								<span className={clsx(styles.teamRankName, "truncate")}>
-									{teamRank.team.name}
-								</span>
-							) : null}
-							<div
-								className={clsx(styles.teamRankSp, {
-									[styles.teamRankSpSecondary]: Boolean(teamRank.team),
-								})}
-							>
-								{teamRank.sp.toFixed(1)}SP
-							</div>
-						</div>
-						<div
-							className={clsx(styles.playersInline, styles.playersInlineStart)}
-						>
-							{teamRank.mates.map((mate) => (
-								<GraphicPlayerChip key={mate.name} player={mate} />
-							))}
-						</div>
-					</div>
-					{typeof teamRank.rank === "number" ? (
-						<div className={styles.rankBlock}>
-							<div className={styles.rankValue}>#{teamRank.rank}</div>
-							<GraphicBoxLabel>
-								{t("user:seasons.summary.teamRank")}
-							</GraphicBoxLabel>
-						</div>
-					) : null}
-				</SummaryBox>
-			) : null}
+			{stats().teamRank ? <TeamRankRow teamRank={stats().teamRank!} /> : null}
 			<GraphicStatsRow>
 				<GraphicStat label={t("user:seasons.summary.sets")}>
-					<GraphicWonLost won={setsWon} lost={setsLost} />
+					<GraphicWonLost won={stats().setsWon} lost={stats().setsLost} />
 				</GraphicStat>
 				<GraphicStat label={t("user:seasons.summary.maps")}>
-					<GraphicWonLost won={mapsWon} lost={mapsLost} />
+					<GraphicWonLost won={stats().mapsWon} lost={stats().mapsLost} />
 				</GraphicStat>
-				{clutch && clutch.total > 0 ? (
+				{stats().clutch && stats().clutch!.total > 0 ? (
 					<GraphicStat label={t("user:seasons.summary.clutch")}>
-						<GraphicWonLost won={clutch.won} lost={clutch.total - clutch.won} />
+						<GraphicWonLost
+							won={stats().clutch!.won}
+							lost={stats().clutch!.total - stats().clutch!.won}
+						/>
 					</GraphicStat>
 				) : null}
 				<GraphicStat label={t("user:seasons.summary.winStreak")}>
-					{longestWinStreak}
+					{stats().longestWinStreak}
 				</GraphicStat>
 			</GraphicStatsRow>
-			{spProgression.length >= CHART_POINTS_NEEDED ? (
+			{stats().spProgression.length >= CHART_POINTS_NEEDED ? (
 				<SummaryBox>
-					<SeasonSpChart points={spProgression} />
+					<SeasonSpChart points={stats().spProgression} />
 				</SummaryBox>
 			) : null}
-			{bestStage ? (
+			{stats().bestStage ? (
 				<StageBannerBox
-					stageId={bestStage.stageId}
-					className={clsx(styles.box, styles.bestStageRow)}
+					stageId={stats().bestStage!.stageId}
+					class={`${styles.box} ${styles.bestStageRow}`}
 				>
 					<GraphicBoxLabel>
 						{t("user:seasons.summary.bestStage")}
 					</GraphicBoxLabel>
-					<div className={styles.bestStageName}>
-						{t(`game-misc:STAGE_${bestStage.stageId}`)}{" "}
-						<span className={styles.bestStageWinrate}>
-							{Math.round(bestStage.winratePercentage)}%
+					<div class={styles.bestStageName}>
+						{t(`game-misc:STAGE_${stats().bestStage!.stageId}`)}{" "}
+						<span class={styles.bestStageWinrate}>
+							{Math.round(stats().bestStage!.winratePercentage)}%
 						</span>
 					</div>
 				</StageBannerBox>
 			) : null}
-			<div className={styles.middleGrid}>
+			<div class={styles.middleGrid}>
 				<SummaryBox>
 					<GraphicBoxLabel>
 						{t("user:seasons.summary.activity")}
 					</GraphicBoxLabel>
 					<SeasonActivityCalendar
-						seasonDateRange={seasonDateRange}
-						activeDays={activeDays}
-						className={styles.activityCalendar}
+						seasonDateRange={props.seasonDateRange}
+						activeDays={stats().activeDays}
+						class={styles.activityCalendar}
 					/>
 				</SummaryBox>
-				<div className={styles.sideStack}>
-					{topWeapons.length > 0 ? (
+				<div class={styles.sideStack}>
+					{stats().topWeapons.length > 0 ? (
 						<SummaryBox>
 							<GraphicBoxLabel>
 								{t("user:seasons.summary.topWeapons")}
 							</GraphicBoxLabel>
-							<div className={styles.weaponsRow}>
-								{topWeapons.map((weapon) => (
-									<div key={weapon.weaponSplId} className={styles.weaponUsage}>
-										<WeaponImage
-											weaponSplId={weapon.weaponSplId}
-											variant="badge"
-											size={52}
-										/>
-										<GraphicBoxLabel>
-											{Math.round(weapon.usagePercentage)}%
-										</GraphicBoxLabel>
-									</div>
-								))}
+							<div class={styles.weaponsRow}>
+								<For
+									each={stats().topWeapons}
+									keyed={(weapon) => weapon.weaponSplId}
+								>
+									{(weapon) => (
+										<div class={styles.weaponUsage}>
+											<WeaponImage
+												weaponSplId={weapon().weaponSplId}
+												variant="badge"
+												size={52}
+											/>
+											<GraphicBoxLabel>
+												{Math.round(weapon().usagePercentage)}%
+											</GraphicBoxLabel>
+										</div>
+									)}
+								</For>
 							</div>
 						</SummaryBox>
 					) : null}
-					{shownMates.length > 0 ? (
+					{shownMates().length > 0 ? (
 						<SummaryBox
-							className={clsx({
-								[styles.matesBoxExpanded]: topWeapons.length === 0,
-							})}
+							class={
+								stats().topWeapons.length === 0
+									? styles.matesBoxExpanded
+									: undefined
+							}
 						>
 							<GraphicBoxLabel>
 								{t("user:seasons.summary.topMates")}
 							</GraphicBoxLabel>
-							<div className={styles.matesList}>
-								{shownMates.map((mate) => (
-									<div key={mate.player.name} className={styles.mateRow}>
-										<Avatar
-											url={mate.avatarUrl}
-											identiconInput={String(mate.userId)}
-											size="xxs"
-											alt=""
-										/>
-										<div className={styles.mateName}>
-											{mate.player.countryCode ? (
-												<Flag countryCode={mate.player.countryCode} tiny />
-											) : null}
-											<span className={clsx(styles.mateNameText, "truncate")}>
-												{mate.player.name}
-											</span>
+							<div class={styles.matesList}>
+								<For each={shownMates()} keyed={(mate) => mate.player.name}>
+									{(mate) => (
+										<div class={styles.mateRow}>
+											<Avatar
+												url={mate().avatarUrl}
+												identiconInput={String(mate().userId)}
+												size="xxs"
+												alt=""
+											/>
+											<div class={styles.mateName}>
+												{mate().player.countryCode ? (
+													<Flag countryCode={mate().player.countryCode!} tiny />
+												) : null}
+												<span class={[styles.mateNameText, "truncate"]}>
+													{mate().player.name}
+												</span>
+											</div>
+											<GraphicBoxLabel class={styles.mateSets}>
+												{t("user:seasons.summary.count.sets", {
+													count: mate().setsCount,
+												})}
+											</GraphicBoxLabel>
 										</div>
-										<GraphicBoxLabel className={styles.mateSets}>
-											{t("user:seasons.summary.count.sets", {
-												count: mate.setsCount,
-											})}
-										</GraphicBoxLabel>
-									</div>
-								))}
+									)}
+								</For>
 							</div>
 						</SummaryBox>
 					) : null}
 				</div>
 			</div>
-			{bestSets.length > 0 ? (
+			{stats().bestSets.length > 0 ? (
 				<>
 					<GraphicSectionDivider>
 						{t("user:seasons.summary.bestWins")}
 					</GraphicSectionDivider>
-					<ol className={styles.bestSetsList}>
-						{bestSets.map((set, index) => (
-							<li
-								key={`${index}-${set.context}`}
-								className={clsx(styles.box, styles.bestSetRow)}
-							>
-								<GraphicScore
-									ownScore={set.ownScore}
-									opponentScore={set.opponentScore}
-								/>
-								<div className={styles.setInfo}>
-									<GraphicBoxLabel className="truncate">
-										{set.context}
-									</GraphicBoxLabel>
-									<div
-										className={clsx(
-											styles.playersInline,
-											styles.playersInlineStart,
-										)}
-									>
-										{set.opponentPlayers.map((player) => (
-											<GraphicPlayerChip key={player.name} player={player} />
-										))}
+					<ol class={styles.bestSetsList}>
+						<For each={stats().bestSets}>
+							{(set) => (
+								<li class={[styles.box, styles.bestSetRow]}>
+									<GraphicScore
+										ownScore={set.ownScore}
+										opponentScore={set.opponentScore}
+									/>
+									<div class={styles.setInfo}>
+										<GraphicBoxLabel class="truncate">
+											{set.context}
+										</GraphicBoxLabel>
+										<div
+											class={[styles.playersInline, styles.playersInlineStart]}
+										>
+											<For
+												each={set.opponentPlayers}
+												keyed={(player) => player.name}
+											>
+												{(player) => <GraphicPlayerChip player={player()} />}
+											</For>
+										</div>
 									</div>
-								</div>
-								<div className={styles.setSp}>
-									<div className={styles.setSpValue}>
-										{set.opponentSp.toFixed(1)}
+									<div class={styles.setSp}>
+										<div class={styles.setSpValue}>
+											{set.opponentSp.toFixed(1)}
+										</div>
+										<GraphicBoxLabel>
+											{t("user:seasons.summary.opponentSp")}
+										</GraphicBoxLabel>
 									</div>
-									<GraphicBoxLabel>
-										{t("user:seasons.summary.opponentSp")}
-									</GraphicBoxLabel>
-								</div>
-							</li>
-						))}
+								</li>
+							)}
+						</For>
 					</ol>
 				</>
 			) : null}
-			{bestTournament ? (
-				<>
-					<GraphicSectionDivider>
-						{t("user:seasons.summary.bestTournament")}
-					</GraphicSectionDivider>
-					<SummaryBox className={styles.tournamentRow}>
-						<GraphicPlacementCell placement={bestTournament.placement} />
-						<Avatar
-							url={bestTournament.logoUrl}
-							identiconInput={bestTournament.name}
-							size="sm"
-							alt=""
-						/>
-						<div className={styles.tournamentInfo}>
-							<div className={clsx(styles.tournamentName, "truncate")}>
-								{bestTournament.name}
-							</div>
-							<div className={styles.tournamentMeta}>
-								{t("calendar:count.teams", {
-									count: bestTournament.teamsCount,
-								})}
-							</div>
-						</div>
-						{typeof bestTournament.tier === "number" ? (
-							<TierPill tier={bestTournament.tier} withoutAnimation />
-						) : null}
-					</SummaryBox>
-				</>
+			{stats().bestTournament ? (
+				<BestTournament bestTournament={stats().bestTournament!} />
 			) : null}
-			{qrCodeUrl ? null : (
+			{qrCodeUrl() ? null : (
 				<GraphicFooter>
 					<div>
 						{t("user:seasons.summary.count.sets", {
-							count: setsWon + setsLost,
+							count: stats().setsWon + stats().setsLost,
 						})}{" "}
 						·{" "}
 						{t("user:seasons.summary.count.maps", {
-							count: mapsWon + mapsLost,
+							count: stats().mapsWon + stats().mapsLost,
 						})}
 					</div>
-					<GraphicSiteUrl path={userSeasonsPage({ user, season })} />
+					<GraphicSiteUrl
+						path={userSeasonsPage({ user: props.user, season: props.season })}
+					/>
 				</GraphicFooter>
 			)}
 		</GraphicContainer>
 	);
 }
 
-function SummaryBox({
-	className,
-	children,
-}: {
-	className?: string;
-	children: React.ReactNode;
+function TeamRankRow(props: {
+	teamRank: NonNullable<SeasonSummaryGraphicStats["teamRank"]>;
 }) {
-	return <div className={clsx(styles.box, className)}>{children}</div>;
+	const { t } = useTranslation(["user"]);
+
+	return (
+		<SummaryBox class={styles.teamRankRow}>
+			{props.teamRank.team ? (
+				<Avatar
+					url={props.teamRank.team.logoUrl}
+					identiconInput={props.teamRank.team.name}
+					size="sm"
+					alt=""
+				/>
+			) : null}
+			<div class={styles.teamRankInfo}>
+				<div class={styles.teamRankTitle}>
+					{props.teamRank.team ? (
+						<span class={[styles.teamRankName, "truncate"]}>
+							{props.teamRank.team.name}
+						</span>
+					) : null}
+					<div
+						class={[
+							styles.teamRankSp,
+							{
+								[styles.teamRankSpSecondary]: Boolean(props.teamRank.team),
+							},
+						]}
+					>
+						{props.teamRank.sp.toFixed(1)}SP
+					</div>
+				</div>
+				<div class={[styles.playersInline, styles.playersInlineStart]}>
+					<For each={props.teamRank.mates} keyed={(mate) => mate.name}>
+						{(mate) => <GraphicPlayerChip player={mate()} />}
+					</For>
+				</div>
+			</div>
+			{typeof props.teamRank.rank === "number" ? (
+				<div class={styles.rankBlock}>
+					<div class={styles.rankValue}>#{props.teamRank.rank}</div>
+					<GraphicBoxLabel>
+						{t("user:seasons.summary.teamRank")}
+					</GraphicBoxLabel>
+				</div>
+			) : null}
+		</SummaryBox>
+	);
+}
+
+function BestTournament(props: {
+	bestTournament: NonNullable<SeasonSummaryGraphicStats["bestTournament"]>;
+}) {
+	const { t } = useTranslation(["user", "calendar"]);
+
+	return (
+		<>
+			<GraphicSectionDivider>
+				{t("user:seasons.summary.bestTournament")}
+			</GraphicSectionDivider>
+			<SummaryBox class={styles.tournamentRow}>
+				<GraphicPlacementCell placement={props.bestTournament.placement} />
+				<Avatar
+					url={props.bestTournament.logoUrl}
+					identiconInput={props.bestTournament.name}
+					size="sm"
+					alt=""
+				/>
+				<div class={styles.tournamentInfo}>
+					<div class={[styles.tournamentName, "truncate"]}>
+						{props.bestTournament.name}
+					</div>
+					<div class={styles.tournamentMeta}>
+						{t("calendar:count.teams", {
+							count: props.bestTournament.teamsCount,
+						})}
+					</div>
+				</div>
+				{typeof props.bestTournament.tier === "number" ? (
+					<TierPill tier={props.bestTournament.tier} withoutAnimation />
+				) : null}
+			</SummaryBox>
+		</>
+	);
+}
+
+function SummaryBox(props: { class?: string; children: JSX.Element }) {
+	return <div class={[styles.box, props.class]}>{props.children}</div>;
 }

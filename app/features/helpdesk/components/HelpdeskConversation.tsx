@@ -1,13 +1,11 @@
-import clsx from "clsx";
-import { Lock } from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
+import { createEffect, createMemo, createSignal, Show } from "solid-js";
 import {
 	SendouTab,
 	SendouTabList,
 	SendouTabPanel,
 	SendouTabs,
 } from "~/components/elements/Tabs";
+import { Lock } from "~/components/icons/lucide";
 import { useUser } from "~/features/auth/core/user";
 import {
 	useChatContext,
@@ -22,21 +20,13 @@ import type { ClientChatMessage } from "~/features/chat/chat-types";
 import { Chat } from "~/features/chat/components/Chat";
 import * as LogLayout from "~/features/chat/core/LogLayout";
 import { useActionSubmit } from "~/hooks/useActionSubmit";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { helpdeskPostActionSchema } from "../helpdesk-schemas";
 import { helpdeskPostPage } from "../helpdesk-urls";
 import styles from "./HelpdeskConversation.module.css";
 
 /** A helpdesk post's thread with its requester and, for the handlers, the internal notes behind a switch. */
-export function HelpdeskConversation({
-	postId,
-	threadRoomId,
-	notesRoomId,
-	requesterUsername,
-	canHandle,
-	canAnswer,
-	isResolved,
-	isOutOfSight = false,
-}: {
+export function HelpdeskConversation(props: {
 	postId: number;
 	threadRoomId: number;
 	/** `null` until the first note, and for viewers who aren't handlers. */
@@ -50,56 +40,53 @@ export function HelpdeskConversation({
 	isOutOfSight?: boolean;
 }) {
 	const { t } = useTranslation(["helpdesk", "common"]);
-	const [selectedTab, setSelectedTab] = React.useState<"REPLY" | "NOTE">(
-		"REPLY",
-	);
+	const [selectedTab, setSelectedTab] = createSignal<"REPLY" | "NOTE">("REPLY");
 	const chatContext = useChatContext();
-	const setHiddenRoomIds = chatContext?.setHiddenRoomIds;
 	const unreadCountOf = (roomId: number | null) =>
 		roomId === null ? 0 : (chatContext?.roomForId(roomId)?.unreadCount ?? 0);
 
 	// a room out of sight (the other tab's, or both while the whole conversation
 	// is) counts unread rather than being read on arrival
-	const hiddenRoomIdsKey = (
-		isOutOfSight
-			? [threadRoomId, notesRoomId]
-			: canHandle
-				? [selectedTab === "REPLY" ? notesRoomId : threadRoomId]
+	const hiddenRoomIdsKey = createMemo(() =>
+		(props.isOutOfSight
+			? [props.threadRoomId, props.notesRoomId]
+			: props.canHandle
+				? [selectedTab() === "REPLY" ? props.notesRoomId : props.threadRoomId]
 				: []
-	)
-		.filter((roomId) => roomId !== null)
-		.join(",");
-	React.useEffect(() => {
-		if (!setHiddenRoomIds) return;
+		)
+			.filter((roomId) => roomId !== null)
+			.join(","),
+	);
+	createEffect(hiddenRoomIdsKey, (key) => {
+		if (!chatContext) return;
 
-		setHiddenRoomIds(
-			hiddenRoomIdsKey === "" ? [] : hiddenRoomIdsKey.split(",").map(Number),
-		);
-		return () => setHiddenRoomIds([]);
-	}, [hiddenRoomIdsKey, setHiddenRoomIds]);
+		chatContext.setHiddenRoomIds(key === "" ? [] : key.split(",").map(Number));
+		return () => chatContext.setHiddenRoomIds([]);
+	});
 
-	const thread = (
+	const threadClosedNote = () =>
+		props.canHandle && !props.canAnswer && !props.isResolved
+			? t("helpdesk:handler.adminOnly")
+			: props.canHandle
+				? t("helpdesk:thread.resolved")
+				: t("common:chat.helpdeskResolved");
+
+	const thread = () => (
 		<RoomConversation
-			postId={postId}
-			roomId={threadRoomId}
-			isResolved={isResolved}
-			closedNote={
-				canHandle && !canAnswer && !isResolved
-					? t("helpdesk:handler.adminOnly")
-					: canHandle
-						? t("helpdesk:thread.resolved")
-						: t("common:chat.helpdeskResolved")
-			}
+			postId={props.postId}
+			roomId={props.threadRoomId}
+			isResolved={props.isResolved}
+			closedNote={threadClosedNote()}
 		/>
 	);
 
 	return (
-		<section className={styles.conversation}>
-			{canHandle ? (
+		<section class={styles.conversation}>
+			{props.canHandle ? (
 				<SendouTabs
 					padded={false}
 					keepPanelsMounted
-					selectedKey={selectedTab}
+					selectedKey={selectedTab()}
 					onSelectionChange={(key) =>
 						setSelectedTab(key === "NOTE" ? "NOTE" : "REPLY")
 					}
@@ -107,37 +94,39 @@ export function HelpdeskConversation({
 					<SendouTabList>
 						<SendouTab
 							id="REPLY"
-							number={unreadCountOf(threadRoomId)}
+							number={unreadCountOf(props.threadRoomId)}
 							data-testid="helpdesk-reply-tab"
 						>
-							<span className={styles.replyTabLabel}>
-								{t("helpdesk:thread.reply", { username: requesterUsername })}
+							<span class={styles.replyTabLabel}>
+								{t("helpdesk:thread.reply", {
+									username: props.requesterUsername,
+								})}
 							</span>
 						</SendouTab>
 						<SendouTab
 							id="NOTE"
-							icon={<Lock className={styles.noteTabIcon} />}
-							number={unreadCountOf(notesRoomId)}
+							icon={<Lock class={styles.noteTabIcon} />}
+							number={unreadCountOf(props.notesRoomId)}
 							data-testid="helpdesk-note-tab"
 						>
 							{t("helpdesk:thread.note")}
 						</SendouTab>
 					</SendouTabList>
-					<SendouTabPanel id="REPLY" className={styles.panel}>
-						{thread}
+					<SendouTabPanel id="REPLY" class={styles.panel}>
+						{thread()}
 					</SendouTabPanel>
-					<SendouTabPanel id="NOTE" className={styles.panel}>
+					<SendouTabPanel id="NOTE" class={styles.panel}>
 						<RoomConversation
-							postId={postId}
-							roomId={notesRoomId}
+							postId={props.postId}
+							roomId={props.notesRoomId}
 							closedNote={t("helpdesk:thread.resolved")}
-							isResolved={isResolved}
+							isResolved={props.isResolved}
 							isInternal
 						/>
 					</SendouTabPanel>
 				</SendouTabs>
 			) : (
-				thread
+				thread()
 			)}
 		</section>
 	);
@@ -147,13 +136,7 @@ export function HelpdeskConversation({
  * A room's chat, or for the notes before the first one (`roomId` `null`) a chat whose send creates the
  * room. Both are the same `Chat` so the composer keeps its focus as the first note creates the room.
  */
-function RoomConversation({
-	postId,
-	roomId,
-	closedNote,
-	isResolved,
-	isInternal = false,
-}: {
+function RoomConversation(props: {
 	postId: number;
 	roomId: number | null;
 	/** Shown in place of the composer once the room takes no messages. */
@@ -164,86 +147,97 @@ function RoomConversation({
 }) {
 	const chatContext = useChatContext();
 	const user = useUser();
-	const firstNote = useFirstNote(postId);
+	const firstNote = useFirstNote(() => props.postId);
+	const routeChatRooms = useCurrentRouteChatRooms();
 	// the route's copy over the chat's: it is refetched with the post, so it follows its status
-	const room = useCurrentRouteChatRooms().find(
-		(entry) => entry.room.id === roomId,
-	)?.room;
-
-	if (!chatContext || (roomId !== null && !room)) return null;
-
-	const messages =
-		roomId === null ? firstNote.sent : chatContext.messagesForRoom(roomId);
+	const room = () =>
+		routeChatRooms().find((entry) => entry.room.id === props.roomId)?.room;
+	const messages = createMemo(() =>
+		props.roomId === null
+			? firstNote.sent()
+			: (chatContext?.messagesForRoom(props.roomId) ?? []),
+	);
+	const firstUnreadMessageId = () =>
+		props.roomId === null || !chatContext
+			? null
+			: LogLayout.firstUnreadMessageId({
+					messages: messages(),
+					divider: chatContext.unreadDividerForRoom(props.roomId),
+					ownUserId: user()?.id ?? 0,
+				});
+	const isReadOnly = () => {
+		const shownRoom = room();
+		return shownRoom ? !shownRoom.canPost : props.isResolved;
+	};
+	const chatClass = () =>
+		props.isInternal ? `${styles.chat} ${styles.chatInternal}` : styles.chat;
+	const logClass = () =>
+		messages().length === 0 ? `${styles.log} ${styles.logEmpty}` : styles.log;
 
 	return (
-		<Chat
-			messages={messages}
-			firstUnreadMessageId={
-				roomId === null
-					? null
-					: LogLayout.firstUnreadMessageId({
-							messages,
-							divider: chatContext.unreadDividerForRoom(roomId),
-							ownUserId: user?.id ?? 0,
-						})
-			}
-			onSend={(message) =>
-				roomId === null
-					? firstNote.send(message)
-					: chatContext.sendMessage(roomId, message)
-			}
-			onRetry={(publicId) =>
-				roomId === null
-					? firstNote.retry(publicId)
-					: chatContext.retryMessage(roomId, publicId)
-			}
-			labelByUserId={room?.labelByUserId}
-			mentionableUsers={room?.participants}
-			messageMaxLength={HELPDESK_MESSAGE_MAX_LENGTH}
-			readOnly={room ? !room.canPost : isResolved}
-			readOnlyNote={closedNote}
-			hideComposerSeparator={messages.length === 0}
-			className={clsx(styles.chat, isInternal && styles.chatInternal)}
-			messagesContainerClassName={clsx(
-				styles.log,
-				messages.length === 0 && styles.logEmpty,
-			)}
-		/>
+		<>
+			{chatContext ? (
+				<Show when={props.roomId === null || room()}>
+					<Chat
+						messages={messages()}
+						firstUnreadMessageId={firstUnreadMessageId()}
+						onSend={(message) =>
+							props.roomId === null
+								? firstNote.send(message)
+								: chatContext.sendMessage(props.roomId, message)
+						}
+						onRetry={(publicId) =>
+							props.roomId === null
+								? firstNote.retry(publicId)
+								: chatContext.retryMessage(props.roomId, publicId)
+						}
+						labelByUserId={room()?.labelByUserId}
+						mentionableUsers={room()?.participants}
+						messageMaxLength={HELPDESK_MESSAGE_MAX_LENGTH}
+						readOnly={isReadOnly()}
+						readOnlyNote={props.closedNote}
+						hideComposerSeparator={messages().length === 0}
+						class={chatClass()}
+						messagesContainerClassName={logClass()}
+					/>
+				</Show>
+			) : null}
+		</>
 	);
 }
 
 /** Sends the first note through the post's action, showing it pending until the notes room arrives and failed if it doesn't. */
-function useFirstNote(postId: number) {
+function useFirstNote(postId: () => number) {
 	const user = useUser();
-	const { submit, fetcher } = useActionSubmit(helpdeskPostActionSchema, {
-		action: helpdeskPostPage(postId),
+	const { submit, state } = useActionSubmit(helpdeskPostActionSchema, {
+		action: () => helpdeskPostPage(postId()),
 	});
-	const [sent, setSent] = React.useState<ClientChatMessage[]>([]);
+	const [sent, setSent] = createSignal<ClientChatMessage[]>([]);
 
 	const send = (note: { publicId: string; contents: string }) => {
-		if (!user) return;
+		const author = user();
+		if (!author) return;
 
 		setSent((previous) => [
 			...previous,
-			pendingMessage({ ...note, roomId: 0, author: pendingAuthor(user) }),
+			pendingMessage({ ...note, roomId: 0, author: pendingAuthor(author) }),
 		]);
 		submit("ADD_FIRST_NOTE", note);
 	};
 
 	const retry = (publicId: string) => {
-		const failed = sent.find((message) => message.publicId === publicId);
+		const failed = sent().find((message) => message.publicId === publicId);
 		if (!failed?.contents) return;
 
 		submit("ADD_FIRST_NOTE", { publicId, contents: failed.contents });
 	};
 
-	// the notes room arriving replaces these, so any still shown once the submission settled didn't land
-	const settled = fetcher.state === "idle";
-
 	return {
-		sent: settled
-			? sent.map((message) => ({ ...message, failed: true }))
-			: sent,
+		// the notes room arriving replaces these, so any still shown once the submission settled didn't land
+		sent: () =>
+			state() === "idle"
+				? sent().map((message) => ({ ...message, failed: true }))
+				: sent(),
 		send,
 		retry,
 	};

@@ -1,19 +1,18 @@
-import clsx from "clsx";
-import { Trans, useTranslation } from "react-i18next";
-import type { MetaFunction } from "react-router";
-import { Link, Outlet, useLoaderData } from "react-router";
+import type { JSX } from "@solidjs/web";
+import { For, Show } from "solid-js";
 import { Badge } from "~/components/Badge";
 import { LinkButton } from "~/components/elements/Button";
+import { useLoaderData } from "~/glue/matches";
+import { Trans, useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasPermission, useHasRole } from "~/modules/permissions/hooks";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags, type SerializeFrom } from "~/utils/remix";
 import { badgeEditPage, badgeUrl, userPage } from "~/utils/urls";
 import { BadgeExplanation } from "../components/BadgeExplanation";
 import * as BadgeOrigin from "../core/BadgeOrigin";
 import * as BadgeOwners from "../core/BadgeOwners";
-import { loader } from "../loaders/badges.$id.server";
+import type { loader } from "../loaders/badges.$id.server";
 import styles from "./badges.$id.module.css";
-
-export { loader };
 
 export const meta: MetaFunction = (args) => {
 	const data = args.loaderData as SerializeFrom<typeof loader> | null;
@@ -38,39 +37,37 @@ export interface BadgeDetailsContext {
 	badge: SerializeFrom<typeof loader>["badge"];
 }
 
-export default function BadgeDetailsPage() {
+export default function BadgeDetailsPage(props: { children?: JSX.Element }) {
 	const isStaff = useHasRole("STAFF");
 	const data = useLoaderData<typeof loader>();
 	const { t } = useTranslation("badges");
 
-	const canManageBadge = useHasPermission(data.badge, "MANAGE");
-
-	const context: BadgeDetailsContext = { badge: data.badge };
+	const canManageBadge = useHasPermission(() => data.badge, "MANAGE");
 
 	return (
-		<div className="stack md items-center">
-			<Outlet context={context} />
+		<div class="stack md items-center">
+			{props.children}
 			<Badge badge={data.badge} isAnimated size={200} />
 			<div>
-				<div className={styles.explanation} data-testid="badge-explanation">
+				<div class={styles.explanation} data-testid="badge-explanation">
 					<BadgeExplanation badge={data.badge} />
 				</div>
-				<div className={styles.managers} data-testid="badge-credits">
+				<div class={styles.managers} data-testid="badge-credits">
 					<Trans
-						t={t}
+						t={t as (key: string) => string}
 						i18nKey="managedBy"
-						components={[<BadgeManagers key="managers" badge={data.badge} />]}
+						components={[() => <BadgeManagers badge={data.badge} />]}
 					/>{" "}
 					(
 					<Trans
-						t={t}
+						t={t as (key: string) => string}
 						i18nKey="madeBy"
-						components={[<BadgeMaker key="maker" badge={data.badge} />]}
+						components={[() => <BadgeMaker badge={data.badge} />]}
 					/>
 					)
 				</div>
 			</div>
-			{isStaff || canManageBadge ? (
+			{isStaff() || canManageBadge() ? (
 				<LinkButton
 					to={badgeEditPage(data.badge.id)}
 					variant="outlined"
@@ -79,53 +76,57 @@ export default function BadgeDetailsPage() {
 					Edit
 				</LinkButton>
 			) : null}
-			<div className={styles.ownersContainer}>
-				<ul className={styles.owners} data-testid="badge-owners">
-					{data.badge.owners.map((owner) => (
-						<li key={owner.id}>
-							<span
-								className={clsx(styles.count, {
-									invisible: owner.count <= 1,
-								})}
-							>
-								×{owner.count}
-							</span>
-							<span>{owner.username}</span>
-						</li>
-					))}
+			<div class={styles.ownersContainer}>
+				<ul class={styles.owners} data-testid="badge-owners">
+					<For each={data.badge.owners}>
+						{(owner) => (
+							<li>
+								<span
+									class={[
+										styles.count,
+										{
+											invisible: owner.count <= 1,
+										},
+									]}
+								>
+									×{owner.count}
+								</span>
+								<span>{owner.username}</span>
+							</li>
+						)}
+					</For>
 				</ul>
 			</div>
 		</div>
 	);
 }
 
-function BadgeManagers({
-	badge,
-}: {
+function BadgeManagers(props: {
 	badge: SerializeFrom<typeof loader>["badge"];
 }) {
-	if (badge.managers.length === 0) return <span>???</span>;
-
 	return (
-		<span>
-			{badge.managers.map((manager, idx) => (
-				<span key={manager.userId}>
-					<Link to={userPage(manager)}>{manager.username}</Link>
-					{idx < badge.managers.length - 1 ? ", " : ""}
-				</span>
-			))}
-		</span>
+		<Show when={props.badge.managers.length > 0} fallback={<span>???</span>}>
+			<span>
+				<For each={props.badge.managers}>
+					{(manager, idx) => (
+						<span>
+							<a href={userPage(manager)}>{manager.username}</a>
+							{idx() < props.badge.managers.length - 1 ? ", " : ""}
+						</span>
+					)}
+				</For>
+			</span>
+		</Show>
 	);
 }
 
-function BadgeMaker({
-	badge,
-}: {
-	badge: SerializeFrom<typeof loader>["badge"];
-}) {
-	if (badge.author) {
-		return <Link to={userPage(badge.author)}>{badge.author.username}</Link>;
-	}
-
-	return <span>{BadgeOrigin.legacyMakerName(badge)}</span>;
+function BadgeMaker(props: { badge: SerializeFrom<typeof loader>["badge"] }) {
+	return (
+		<Show
+			when={props.badge.author}
+			fallback={<span>{BadgeOrigin.legacyMakerName(props.badge)}</span>}
+		>
+			{(author) => <a href={userPage(author())}>{author().username}</a>}
+		</Show>
+	);
 }

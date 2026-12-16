@@ -1,5 +1,5 @@
-import * as React from "react";
-import { useRevalidator } from "react-router";
+import { revalidate } from "@solidjs/router";
+import { type Accessor, onSettled } from "solid-js";
 import { localTimeZone } from "~/utils/dates";
 import { writeViewerTimezoneCookie } from "./timezone-cookie";
 
@@ -8,23 +8,22 @@ let hasRevalidated = false;
 /**
  * Loads the page's data again, once after hydration, when the server rendered it for a logged-in
  * viewer in another timezone than the browser's: the cookie was missing (falling back to UTC) or
- * held the zone of before a timezone change.
+ * held the zone of before a timezone change. Both arguments are accessors.
  */
-export function useRevalidateOnStaleTimezone({
-	isLoggedIn,
-	serverTimezone,
-}: {
-	isLoggedIn: boolean;
-	serverTimezone: string | null | undefined;
+export function useRevalidateOnStaleTimezone(args: {
+	isLoggedIn: Accessor<boolean>;
+	serverTimezone: Accessor<string | null | undefined>;
 }) {
-	const revalidator = useRevalidator();
-
-	React.useEffect(() => {
-		if (hasRevalidated || !isLoggedIn || serverTimezone === localTimeZone()) {
+	onSettled(() => {
+		if (
+			hasRevalidated ||
+			!args.isLoggedIn() ||
+			args.serverTimezone() === localTimeZone()
+		) {
 			return;
 		}
 
 		hasRevalidated = true;
-		void writeViewerTimezoneCookie().then(() => revalidator.revalidate());
-	}, []);
+		void writeViewerTimezoneCookie().then(() => revalidate());
+	});
 }

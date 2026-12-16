@@ -1,16 +1,16 @@
-import * as React from "react";
-import {
-	createMemoryRouter,
-	type RouteObject,
-	RouterProvider,
-} from "react-router";
+import { useLocation } from "@solidjs/router";
+import type { JSX } from "@solidjs/web";
+import { type ComponentProps, createSignal, Show } from "solid-js";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { type Locator, userEvent } from "vitest/browser";
-import { render } from "vitest-browser-react";
 import avatarStyles from "~/components/Avatar.module.css";
 import { Config } from "~/config";
 import type { EventsReadyState } from "~/features/events/events-client";
 import type { UserCardData } from "~/features/user-card/user-card-types";
+import * as PersistedState from "~/modules/persisted-state/persisted-state";
+import type { LoggedInUser } from "~/root-loader.server";
+import { render } from "~/utils/test-render";
+import { cooldownsPersisted } from "../chat-persisted";
 import type {
 	ChatMessageAuthor,
 	ClientChatMessage,
@@ -22,17 +22,10 @@ import styles from "./Message.module.css";
 
 const CONNECTION_STATUS_GRACE_MS = 1_500;
 
-const currentUser = vi.hoisted(() => ({
+const currentUser = {
 	id: null as number | null,
 	roles: [] as string[],
-}));
-
-vi.mock("~/features/auth/core/user", () => ({
-	useUser: () =>
-		currentUser.id === null
-			? undefined
-			: { id: currentUser.id, roles: currentUser.roles },
-}));
+};
 
 // the composer only sends over a live event stream, which the tests have none of
 const readyStateStore = vi.hoisted(() => {
@@ -47,21 +40,24 @@ const readyStateStore = vi.hoisted(() => {
 		},
 		subscribe: (listener: () => void) => {
 			listeners.add(listener);
-			return () => listeners.delete(listener);
+			return () => {
+				listeners.delete(listener);
+			};
 		},
 	};
 });
 
 vi.mock("~/features/events/events-hooks", async (importOriginal) => {
-	const react = await import("react");
+	const { useExternalStore } = await import("~/hooks/useExternalStore");
 
 	return {
 		...(await importOriginal<
 			typeof import("~/features/events/events-hooks")
 		>()),
 		useEventsReadyState: () =>
-			react.useSyncExternalStore(
+			useExternalStore(
 				readyStateStore.subscribe,
+				readyStateStore.get,
 				readyStateStore.get,
 			),
 	};
@@ -84,7 +80,7 @@ afterEach(() => {
 	setReadyState("CONNECTED");
 	currentUser.id = null;
 	currentUser.roles = [];
-	localStorage.removeItem("chat__cooldowns");
+	PersistedState.write(cooldownsPersisted, {});
 	vi.restoreAllMocks();
 });
 
@@ -135,11 +131,21 @@ function userCardData(
 	};
 }
 
+/** A resource route the components fetch, answered by a stubbed `fetch`; or a page the router renders by `element`. */
+type TestRoute = {
+	path: string;
+	loader?: (args: { params: Record<string, string> }) => unknown;
+	element?: JSX.Element;
+};
+
 // stand-ins for the `/user-card/:id` resource routes a `loadOnOpen` user card fetches
-const userCardRoutes = (cards: UserCardData[], onLoad?: () => void) => [
+const userCardRoutes = (
+	cards: UserCardData[],
+	onLoad?: () => void,
+): TestRoute[] => [
 	{
 		path: "/user-card/:id",
-		loader: ({ params }: { params: { id?: string } }) => {
+		loader: ({ params }) => {
 			onLoad?.();
 			return {
 				card: cards.find((card) => card.id === Number(params.id)) ?? null,
@@ -157,9 +163,11 @@ const userCardRoutes = (cards: UserCardData[], onLoad?: () => void) => [
 	},
 ];
 
+type ChatTestProps = Partial<ComponentProps<typeof Chat>>;
+
 function renderChat(
 	messages: ClientChatMessage[],
-	props: Partial<React.ComponentProps<typeof Chat>> = {},
+	props: ChatTestProps = {},
 	{
 		userCards = [],
 		onUserCardLoad,
@@ -167,50 +175,46 @@ function renderChat(
 	}: {
 		userCards?: UserCardData[];
 		onUserCardLoad?: () => void;
-		extraRoutes?: RouteObject[];
+		extraRoutes?: TestRoute[];
 	} = {},
 ) {
-	const router = createMemoryRouter(
-		[
-			{
-				path: "/",
-				element: (
-					<div style={{ width: 400 }}>
-						<Chat messages={messages} onSend={() => {}} {...props} />
-					</div>
-				),
-			},
-			...userCardRoutes(userCards, onUserCardLoad),
-			...extraRoutes,
-		],
-		{ initialEntries: ["/"] },
-	);
+	const routes = [...userCardRoutes(userCards, onUserCardLoad), ...extraRoutes];
+	stubResourceRoutes(routes);
 
-	return render(<RouterProvider router={router} />);
+	return render(
+		() => (
+			<WithPages routes={routes}>
+				<div style={{ width: "400px" }}>
+					<Chat messages={messages} onSend={() => {}} {...props} />
+				</div>
+			</WithPages>
+		),
+		{ user: viewer() },
+	);
 }
 
 async function renderChatWithControls(
 	initialMessages: ClientChatMessage[],
-	props: Partial<React.ComponentProps<typeof Chat>> = {},
+	props: ChatTestProps = {},
 ) {
 	const controls = {
 		addMessage: (_msg: ClientChatMessage) => {},
 	};
 
 	function ChatHarness() {
-		const [messages, setMessages] = React.useState(initialMessages);
-		const [firstUnreadMessageId, setFirstUnreadMessageId] = React.useState(
+		const [messages, setMessages] = createSignal(initialMessages);
+		const [firstUnreadMessageId, setFirstUnreadMessageId] = createSignal(
 			props.firstUnreadMessageId ?? null,
 		);
 		controls.addMessage = (msg) => setMessages((prev) => [...prev, msg]);
 
 		return (
-			<div style={{ width: 400 }}>
+			<div style={{ width: "400px" }}>
 				<Chat
-					messages={messages}
+					messages={messages()}
 					onSend={() => {}}
 					{...props}
-					firstUnreadMessageId={firstUnreadMessageId}
+					firstUnreadMessageId={firstUnreadMessageId()}
 					onMarkRead={() => {
 						setFirstUnreadMessageId(null);
 						props.onMarkRead?.();
@@ -220,11 +224,68 @@ async function renderChatWithControls(
 		);
 	}
 
-	const router = createMemoryRouter([{ path: "/", element: <ChatHarness /> }], {
-		initialEntries: ["/"],
-	});
+	stubResourceRoutes(userCardRoutes([]));
 
-	return { screen: await render(<RouterProvider router={router} />), controls };
+	return {
+		screen: await render(() => <ChatHarness />, { user: viewer() }),
+		controls,
+	};
+}
+
+function viewer() {
+	return currentUser.id === null
+		? undefined
+		: ({ id: currentUser.id, roles: currentUser.roles } as LoggedInUser);
+}
+
+/** Renders the page of the route matching the current path, the children elsewhere. */
+function WithPages(props: { routes: TestRoute[]; children: JSX.Element }) {
+	const location = useLocation();
+	const page = () =>
+		props.routes.find(
+			(route) =>
+				route.element !== undefined && matchPath(route.path, location.pathname),
+		)?.element;
+
+	return (
+		<Show when={page()} fallback={props.children}>
+			{(element) => <>{element()}</>}
+		</Show>
+	);
+}
+
+function stubResourceRoutes(routes: TestRoute[]) {
+	const originalFetch = window.fetch.bind(window);
+	vi.spyOn(window, "fetch").mockImplementation(async (input, init) => {
+		const url = new URL(
+			input instanceof Request ? input.url : String(input),
+			window.location.href,
+		);
+		for (const route of routes) {
+			const params = route.loader ? matchPath(route.path, url.pathname) : null;
+			if (params) {
+				return Response.json(await route.loader!({ params }));
+			}
+		}
+		return originalFetch(input, init);
+	});
+}
+
+function matchPath(pattern: string, pathname: string) {
+	const patternSegments = pattern.split("/");
+	const pathSegments = pathname.split("/");
+	const params: Record<string, string> = {};
+	for (const [idx, segment] of patternSegments.entries()) {
+		if (segment === "*") return params;
+		const pathSegment = pathSegments[idx];
+		if (pathSegment === undefined) return null;
+		if (segment.startsWith(":")) {
+			params[segment.slice(1)] = pathSegment;
+		} else if (segment !== pathSegment) {
+			return null;
+		}
+	}
+	return patternSegments.length === pathSegments.length ? params : null;
 }
 
 function manyMessages(count: number) {
@@ -253,7 +314,7 @@ function distanceFromLogTop(element: Element, log: HTMLElement) {
 
 async function renderScrolledAwayFromUnread(
 	scrollBy: number,
-	props: Partial<React.ComponentProps<typeof Chat>> = {},
+	props: ChatTestProps = {},
 ) {
 	const { screen, controls } = await renderChatWithControls(manyMessages(100), {
 		firstUnreadMessageId: 31,
@@ -1792,7 +1853,7 @@ describe("Chat", () => {
 		const embedRoute = (
 			embed: LinkEmbedData | null,
 			{ onLoad, until }: { onLoad?: () => void; until?: Promise<void> } = {},
-		): RouteObject => ({
+		): TestRoute => ({
 			path: "/link-embed/*",
 			loader: async () => {
 				onLoad?.();
@@ -1996,20 +2057,11 @@ describe("Chat", () => {
 	});
 
 	test("a long log mounted while hidden lays out its rows once shown", async () => {
-		const router = createMemoryRouter(
-			[
-				{
-					path: "/",
-					element: (
-						<div data-testid="chat-wrapper" style={{ display: "none" }}>
-							<Chat messages={manyMessages(400)} onSend={() => {}} />
-						</div>
-					),
-				},
-			],
-			{ initialEntries: ["/"] },
-		);
-		const screen = await render(<RouterProvider router={router} />);
+		const screen = await render(() => (
+			<div data-testid="chat-wrapper" style={{ display: "none" }}>
+				<Chat messages={manyMessages(400)} onSend={() => {}} />
+			</div>
+		));
 
 		const log = screen.getByRole("log", { includeHidden: true });
 		await expect.element(log).toBeInTheDocument();
@@ -2029,20 +2081,11 @@ describe("Chat", () => {
 	});
 
 	test("a log hidden and shown again keeps its row sizes", async () => {
-		const router = createMemoryRouter(
-			[
-				{
-					path: "/",
-					element: (
-						<div data-testid="chat-wrapper" style={{ width: 400 }}>
-							<Chat messages={manyMessages(400)} onSend={() => {}} />
-						</div>
-					),
-				},
-			],
-			{ initialEntries: ["/"] },
-		);
-		const screen = await render(<RouterProvider router={router} />);
+		const screen = await render(() => (
+			<div data-testid="chat-wrapper" style={{ width: "400px" }}>
+				<Chat messages={manyMessages(400)} onSend={() => {}} />
+			</div>
+		));
 
 		const log = screen.getByRole("log", { includeHidden: true });
 		await vi.waitFor(() => {

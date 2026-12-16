@@ -1,4 +1,5 @@
-import * as React from "react";
+import type { JSX } from "@solidjs/web";
+import { createUniqueId } from "solid-js";
 import { SendouSwitch } from "~/components/elements/Switch";
 import type { FormFieldProps } from "../types";
 import { ariaAttributes } from "../utils";
@@ -8,37 +9,41 @@ type SwitchFormFieldProps = Omit<FormFieldProps<"switch">, "onBlur"> & {
 	checked: boolean;
 	onChange: (checked: boolean) => void;
 	isDisabled?: boolean;
-	labelPopover?: React.ReactNode;
+	labelPopover?: JSX.Element;
 };
 
-export function SwitchFormField({
-	name,
-	label,
-	bottomText,
-	error,
-	checked,
-	onChange,
-	isDisabled,
-	labelPopover,
-}: SwitchFormFieldProps) {
-	const id = React.useId();
-	const { translatedLabel } = useTranslatedTexts({ label });
+export function SwitchFormField(props: SwitchFormFieldProps) {
+	const id = createUniqueId();
+	const { translatedLabel } = useTranslatedTexts({ label: () => props.label });
+
+	const aria = () =>
+		ariaAttributes({
+			name: props.name,
+			error: props.error,
+			bottomText: props.bottomText,
+		});
 
 	return (
-		<div className="stack xs">
-			<div className="stack horizontal sm items-center">
+		<div class="stack xs">
+			<div class="stack horizontal sm items-center">
 				<SendouSwitch
 					id={id}
-					isSelected={checked}
-					onChange={onChange}
-					isDisabled={isDisabled}
-					{...ariaAttributes({ name, error, bottomText })}
+					isSelected={props.checked}
+					onChange={(checked) => props.onChange(checked)}
+					isDisabled={props.isDisabled}
+					aria-invalid={aria()["aria-invalid"]}
+					aria-describedby={aria()["aria-describedby"]}
+					aria-errormessage={aria()["aria-errormessage"]}
 				>
-					{translatedLabel}
+					{translatedLabel()}
 				</SendouSwitch>
-				{labelPopover}
+				{props.labelPopover}
 			</div>
-			<FormFieldMessages name={name} error={error} bottomText={bottomText} />
+			<FormFieldMessages
+				name={props.name}
+				error={props.error}
+				bottomText={props.bottomText}
+			/>
 		</div>
 	);
 }

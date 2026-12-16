@@ -1,12 +1,12 @@
-import { Volume2 } from "lucide-react";
-import type * as React from "react";
-import { useTranslation } from "react-i18next";
+import { For } from "solid-js";
+import { Volume2 } from "~/components/icons/lucide";
 import {
 	soundEnabledPersisted,
 	soundVolumePersisted,
 } from "~/features/chat/chat-persisted";
 import * as Sounds from "~/features/chat/core/Sounds";
 import { useHydrated } from "~/hooks/useHydrated";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import {
 	usePersistedMapState,
 	usePersistedState,
@@ -18,9 +18,9 @@ export function SoundsTab() {
 	const isHydrated = useHydrated();
 
 	return (
-		<div className="stack md">
-			{isHydrated ? <SoundSlider /> : null}
-			{isHydrated ? <SoundCheckboxes /> : null}
+		<div class="stack md">
+			{isHydrated() ? <SoundSlider /> : null}
+			{isHydrated() ? <SoundCheckboxes /> : null}
 		</div>
 	);
 }
@@ -28,7 +28,7 @@ export function SoundsTab() {
 function SoundCheckboxes() {
 	const { t } = useTranslation(["settings"]);
 
-	const sounds = [
+	const sounds = () => [
 		{ code: "sq_like", name: t("settings:sounds.likeReceived") },
 		{ code: "sq_ready-check", name: t("settings:sounds.readyCheckStarted") },
 		{ code: "sq_match", name: t("settings:sounds.matchStarted") },
@@ -40,25 +40,27 @@ function SoundCheckboxes() {
 
 	const soundEnabled = usePersistedMapState(soundEnabledPersisted);
 	const isEnabled = (code: string) =>
-		soundEnabled[code] ?? soundEnabledPersisted.default;
+		soundEnabled()[code] ?? soundEnabledPersisted.default;
 
 	const toggleSound = (code: string) =>
 		PersistedState.writeMapEntry(soundEnabledPersisted, code, !isEnabled(code));
 
 	return (
-		<div className="stack sm">
-			{sounds.map((sound) => (
-				<div key={sound.code}>
-					<label className="stack horizontal xs items-center">
-						<input
-							type="checkbox"
-							checked={isEnabled(sound.code)}
-							onChange={() => toggleSound(sound.code)}
-						/>
-						{sound.name}
-					</label>
-				</div>
-			))}
+		<div class="stack sm">
+			<For each={sounds()} keyed={(sound) => sound.code}>
+				{(sound) => (
+					<div>
+						<label class="stack horizontal xs items-center">
+							<input
+								type="checkbox"
+								checked={isEnabled(sound().code)}
+								onChange={() => toggleSound(sound().code)}
+							/>
+							{sound().name}
+						</label>
+					</div>
+				)}
+			</For>
 		</div>
 	);
 }
@@ -66,19 +68,19 @@ function SoundCheckboxes() {
 function SoundSlider() {
 	const [volume, setVolume] = usePersistedState(soundVolumePersisted);
 
-	const changeVolume = (event: React.ChangeEvent<HTMLInputElement>) =>
-		setVolume(Math.floor(Number.parseFloat(event.target.value)));
+	const changeVolume = (event: Event & { currentTarget: HTMLInputElement }) =>
+		setVolume(Math.floor(Number.parseFloat(event.currentTarget.value)));
 
 	const previewVolume = () => Sounds.playIgnoringSetting("sq_like");
 
 	return (
-		<div className="stack horizontal xs items-center">
-			<Volume2 className={styles.volumeSliderIcon} />
+		<div class="stack horizontal xs items-center">
+			<Volume2 class={styles.volumeSliderIcon} />
 			<input
-				className={styles.volumeSliderInput}
+				class={styles.volumeSliderInput}
 				type="range"
-				value={volume}
-				onChange={changeVolume}
+				value={volume()}
+				onInput={changeVolume}
 				onTouchEnd={previewVolume}
 				onMouseUp={previewVolume}
 			/>

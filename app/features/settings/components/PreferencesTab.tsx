@@ -1,5 +1,4 @@
-import * as React from "react";
-import { useTranslation } from "react-i18next";
+import { createEffect, createSignal, Show } from "solid-js";
 import { Divider } from "~/components/Divider";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouPopover } from "~/components/elements/Popover";
@@ -13,6 +12,7 @@ import {
 } from "~/features/notifications/core/pushSubscription";
 import { SendouForm } from "~/form/SendouForm";
 import { useHydrated } from "~/hooks/useHydrated";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
 import { logger } from "~/utils/logger";
 import {
@@ -26,73 +26,79 @@ import {
 export function PreferencesTab() {
 	const user = useUser();
 	const isFeedTester = useHasRole("FEED_TESTER");
-	if (!user) return null;
 
 	return (
-		<div className="stack md">
-			<PushNotificationsEnabler />
-			<Divider className="my-2" />
-			<div className="stack md">
-				<SendouForm
-					schema={disableBuildAbilitySortingSchema}
-					defaultValues={{
-						newValue: user.preferences.disableBuildAbilitySorting ?? false,
-					}}
-					mode="autoSubmit"
-					revalidateRoot
-					fullWidth
-				>
-					{({ FormField }) => <FormField name="newValue" />}
-				</SendouForm>
-				<SendouForm
-					schema={disallowScrimPickupsFromUntrustedSchema}
-					defaultValues={{
-						newValue:
-							user.preferences.disallowScrimPickupsFromUntrusted ?? false,
-					}}
-					mode="autoSubmit"
-					revalidateRoot
-					fullWidth
-				>
-					{({ FormField }) => <FormField name="newValue" />}
-				</SendouForm>
-				<SendouForm
-					schema={spoilerFreeModeSchema}
-					defaultValues={{
-						newValue: user.preferences.spoilerFreeMode ?? false,
-					}}
-					mode="autoSubmit"
-					revalidateRoot
-					fullWidth
-				>
-					{({ FormField }) => <FormField name="newValue" />}
-				</SendouForm>
-				<SendouForm
-					schema={voicePushToTalkSchema}
-					defaultValues={{
-						newValue: user.preferences.voicePushToTalk ?? false,
-					}}
-					mode="autoSubmit"
-					revalidateRoot
-					fullWidth
-				>
-					{({ FormField }) => <FormField name="newValue" />}
-				</SendouForm>
-				{isFeedTester ? (
-					<SendouForm
-						schema={newHomePageSchema}
-						defaultValues={{
-							newValue: user.preferences.newHomePage ?? false,
-						}}
-						mode="autoSubmit"
-						revalidateRoot
-						fullWidth
-					>
-						{({ FormField }) => <FormField name="newValue" />}
-					</SendouForm>
-				) : null}
-			</div>
-		</div>
+		<Show when={user()}>
+			{(loggedInUser) => (
+				<div class="stack md">
+					<PushNotificationsEnabler />
+					<Divider class="my-2" />
+					<div class="stack md">
+						<SendouForm
+							schema={disableBuildAbilitySortingSchema}
+							defaultValues={{
+								newValue:
+									loggedInUser().preferences.disableBuildAbilitySorting ??
+									false,
+							}}
+							mode="autoSubmit"
+							revalidateRoot
+							fullWidth
+						>
+							{({ FormField }) => <FormField name="newValue" />}
+						</SendouForm>
+						<SendouForm
+							schema={disallowScrimPickupsFromUntrustedSchema}
+							defaultValues={{
+								newValue:
+									loggedInUser().preferences
+										.disallowScrimPickupsFromUntrusted ?? false,
+							}}
+							mode="autoSubmit"
+							revalidateRoot
+							fullWidth
+						>
+							{({ FormField }) => <FormField name="newValue" />}
+						</SendouForm>
+						<SendouForm
+							schema={spoilerFreeModeSchema}
+							defaultValues={{
+								newValue: loggedInUser().preferences.spoilerFreeMode ?? false,
+							}}
+							mode="autoSubmit"
+							revalidateRoot
+							fullWidth
+						>
+							{({ FormField }) => <FormField name="newValue" />}
+						</SendouForm>
+						<SendouForm
+							schema={voicePushToTalkSchema}
+							defaultValues={{
+								newValue: loggedInUser().preferences.voicePushToTalk ?? false,
+							}}
+							mode="autoSubmit"
+							revalidateRoot
+							fullWidth
+						>
+							{({ FormField }) => <FormField name="newValue" />}
+						</SendouForm>
+						{isFeedTester() ? (
+							<SendouForm
+								schema={newHomePageSchema}
+								defaultValues={{
+									newValue: loggedInUser().preferences.newHomePage ?? false,
+								}}
+								mode="autoSubmit"
+								revalidateRoot
+								fullWidth
+							>
+								{({ FormField }) => <FormField name="newValue" />}
+							</SendouForm>
+						) : null}
+					</div>
+				</div>
+			)}
+		</Show>
 	);
 }
 
@@ -100,44 +106,46 @@ function PushNotificationsEnabler() {
 	const { t } = useTranslation(["common"]);
 	const isHydrated = useHydrated();
 	const [requestedPermission, setRequestedPermission] =
-		React.useState<NotificationPermission | null>(null);
-	const [subscribeFailed, setSubscribeFailed] = React.useState(false);
-	const [hasSubscription, setHasSubscription] = React.useState<boolean | null>(
+		createSignal<NotificationPermission | null>(null);
+	const [subscribeFailed, setSubscribeFailed] = createSignal(false);
+	const [hasSubscription, setHasSubscription] = createSignal<boolean | null>(
 		null,
 	);
-	const subscribeInFlight = React.useRef(false);
+	let subscribeInFlight = false;
 
-	const notificationsPermsGranted: NotificationPermission | "not-supported" =
-		requestedPermission ??
-		(!isHydrated
+	const notificationsPermsGranted = ():
+		| NotificationPermission
+		| "not-supported" =>
+		requestedPermission() ??
+		(!isHydrated()
 			? "default"
 			: !isPushSupported()
 				? "not-supported"
 				: Notification.permission);
 
-	React.useEffect(() => {
-		if (notificationsPermsGranted !== "granted") return;
+	createEffect(notificationsPermsGranted, (permission) => {
+		if (permission !== "granted") return;
 
 		let cancelled = false;
 		findPushSubscription().then((subscription) => {
-			if (!cancelled && !subscribeInFlight.current) {
+			if (!cancelled && !subscribeInFlight) {
 				setHasSubscription(Boolean(subscription));
 			}
 		});
 		return () => {
 			cancelled = true;
 		};
-	}, [notificationsPermsGranted]);
+	});
 
 	async function askPermission() {
 		const permission = await Notification.requestPermission();
 		setRequestedPermission(permission);
 		if (permission !== "granted") return;
 
-		subscribeInFlight.current = true;
+		subscribeInFlight = true;
 		setSubscribeFailed(false);
 		const subscribed = await trySubscribeToPush();
-		subscribeInFlight.current = false;
+		subscribeInFlight = false;
 		if (subscribed) {
 			setHasSubscription(true);
 		} else {
@@ -145,19 +153,17 @@ function PushNotificationsEnabler() {
 		}
 	}
 
+	const needsResubscribe = () =>
+		notificationsPermsGranted() === "granted" && hasSubscription() === false;
+
 	return (
 		<div>
 			<Label>{t("common:settings.notifications.title")}</Label>
-			{subscribeFailed ? (
+			{subscribeFailed() || needsResubscribe() ? (
 				<SendouButton size="small" variant="minimal" onClick={askPermission}>
 					{t("common:actions.enable")}
 				</SendouButton>
-			) : notificationsPermsGranted === "granted" &&
-				hasSubscription === false ? (
-				<SendouButton size="small" variant="minimal" onClick={askPermission}>
-					{t("common:actions.enable")}
-				</SendouButton>
-			) : notificationsPermsGranted === "granted" ? (
+			) : notificationsPermsGranted() === "granted" ? (
 				<SendouPopover
 					trigger={
 						<SendouButton size="small" variant="minimal">
@@ -167,8 +173,8 @@ function PushNotificationsEnabler() {
 				>
 					{t("common:settings.notifications.disableInfo")}
 				</SendouPopover>
-			) : notificationsPermsGranted === "not-supported" ||
-				notificationsPermsGranted === "denied" ? (
+			) : notificationsPermsGranted() === "not-supported" ||
+				notificationsPermsGranted() === "denied" ? (
 				<SendouPopover
 					trigger={
 						<SendouButton size="small" variant="minimal">
@@ -176,7 +182,7 @@ function PushNotificationsEnabler() {
 						</SendouButton>
 					}
 				>
-					{notificationsPermsGranted === "not-supported"
+					{notificationsPermsGranted() === "not-supported"
 						? t("common:settings.notifications.browserNotSupported")
 						: t("common:settings.notifications.permissionDenied")}
 				</SendouPopover>
@@ -185,12 +191,11 @@ function PushNotificationsEnabler() {
 					{t("common:actions.enable")}
 				</SendouButton>
 			)}
-			{subscribeFailed ? (
+			{subscribeFailed() ? (
 				<FormMessage type="error">
 					{t("common:settings.notifications.subscribeFailed")}
 				</FormMessage>
-			) : notificationsPermsGranted === "granted" &&
-				hasSubscription === false ? (
+			) : needsResubscribe() ? (
 				<FormMessage type="info">
 					{t("common:settings.notifications.resubscribeNeeded")}
 				</FormMessage>

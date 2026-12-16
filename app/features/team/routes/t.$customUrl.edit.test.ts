@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { wrappedAction } from "~/utils/Test";
-import { action as _editTeamAction } from "../routes/t.$customUrl.edit";
+import { action as _editTeamAction } from "../actions/t.$customUrl.edit.server";
 import type { editTeamFormSchema } from "../team-schemas";
 import { createTeamOwnedByRegular } from "../tests/fixtures";
 

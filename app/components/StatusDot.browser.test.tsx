@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { render } from "vitest-browser-react";
 import type { PresenceStatus } from "~/features/presence/presence-types";
+import { render } from "~/utils/test-render";
 import { StatusDot } from "./StatusDot";
 
 const STATUSES: Array<{ status: PresenceStatus; label: string }> = [
@@ -15,7 +15,7 @@ describe("StatusDot", () => {
 	test.each(STATUSES)(
 		"$status is labeled and titled $label",
 		async ({ status, label }) => {
-			const screen = await render(<StatusDot status={status} />);
+			const screen = await render(() => <StatusDot status={status} />);
 
 			const dot = screen.getByRole("img", { name: label });
 			await expect.element(dot).toBeVisible();
@@ -24,13 +24,13 @@ describe("StatusDot", () => {
 	);
 
 	test("every status has a shape of its own", async () => {
-		const screen = await render(
+		const screen = await render(() => (
 			<div>
 				{STATUSES.map(({ status }) => (
-					<StatusDot key={status} status={status} />
+					<StatusDot status={status} />
 				))}
-			</div>,
-		);
+			</div>
+		));
 
 		const shapes = STATUSES.map(({ label }) =>
 			screen
@@ -44,13 +44,13 @@ describe("StatusDot", () => {
 	});
 
 	test("every status has a color of its own", async () => {
-		const screen = await render(
+		const screen = await render(() => (
 			<div>
 				{STATUSES.map(({ status }) => (
-					<StatusDot key={status} status={status} />
+					<StatusDot status={status} />
 				))}
-			</div>,
-		);
+			</div>
+		));
 
 		const colors = STATUSES.map(
 			({ label }) =>
@@ -62,7 +62,7 @@ describe("StatusDot", () => {
 	});
 
 	test("cut out parts of a shape show the background", async () => {
-		const screen = await render(<StatusDot status="OFFLINE" />);
+		const screen = await render(() => <StatusDot status="OFFLINE" />);
 
 		const dot = screen.getByRole("img", { name: "Offline" }).element();
 		const background = getComputedStyle(dot).backgroundColor;

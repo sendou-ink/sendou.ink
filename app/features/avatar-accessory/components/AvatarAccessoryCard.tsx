@@ -1,9 +1,9 @@
-import { Download } from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
+import { createSignal, For, Show } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
+import { Download } from "~/components/icons/lucide";
 import { useActionSubmit } from "~/hooks/useActionSubmit";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import {
 	AVATAR_ACCESSORY_DOWNLOAD_URL,
 	AVATAR_ACCESSORY_URL,
@@ -28,120 +28,128 @@ interface AvatarAccessoryCardProps {
 }
 
 /** Lets the user put on, adjust and take off the avatar accessories that are in season. */
-export function AvatarAccessoryCard({
-	available,
-	avatar,
-	wearing,
-}: AvatarAccessoryCardProps) {
+export function AvatarAccessoryCard(props: AvatarAccessoryCardProps) {
 	const { t } = useTranslation(["user"]);
 	const [editing, setEditing] =
-		React.useState<AvatarAccessory.AvatarAccessoryId | null>(null);
+		createSignal<AvatarAccessory.AvatarAccessoryId | null>(null);
 	const { submit, state } = useActionSubmit(avatarAccessoryActionSchema, {
 		action: AVATAR_ACCESSORY_URL,
 		encType: "application/json",
 	});
 
-	const isSubmitting = state !== "idle";
+	const isSubmitting = () => state() !== "idle";
 
 	return (
-		<section className={styles.card} data-testid="avatar-accessory-card">
-			{available.map((accessory) => {
-				const isWearing = wearing?.accessory === accessory;
-				const isShown = isWearing && wearing.isShown;
+		<section class={styles.card} data-testid="avatar-accessory-card">
+			<For each={props.available}>
+				{(accessory) => {
+					const wearingThis = () =>
+						props.wearing?.accessory === accessory ? props.wearing : null;
+					const shownPlacement = () => {
+						const wearing = wearingThis();
+						return wearing?.isShown ? wearing.placement : null;
+					};
 
-				return (
-					<div key={accessory} className={styles.row}>
-						<div className={styles.preview}>
-							{avatar ? (
-								<img
-									src={avatarUrl(avatar, "sm")}
-									alt=""
-									className={styles.previewImage}
-								/>
-							) : (
-								<Avatar size={PREVIEW_SIZE} />
-							)}
-							{isShown ? (
-								<AccessoryLayer
-									accessory={accessory}
-									placement={wearing.placement}
-								/>
-							) : null}
-						</div>
-						<div className={styles.text}>
-							<h2 className={styles.title}>
-								{t(`user:avatarAccessory.names.${accessory}`)}
-							</h2>
-							<p className={styles.description}>
-								{t(`user:avatarAccessory.descriptions.${accessory}`)}
-							</p>
-							{isWearing && !isShown ? (
-								<p className={styles.notice}>
-									{t("user:avatarAccessory.avatarChanged")}
+					return (
+						<div class={styles.row}>
+							<div class={styles.preview}>
+								{props.avatar ? (
+									<img
+										src={avatarUrl(props.avatar, "sm")}
+										alt=""
+										class={styles.previewImage}
+									/>
+								) : (
+									<Avatar size={PREVIEW_SIZE} />
+								)}
+								<Show when={shownPlacement()}>
+									{(placement) => (
+										<AccessoryLayer
+											accessory={accessory}
+											placement={placement()}
+										/>
+									)}
+								</Show>
+							</div>
+							<div class={styles.text}>
+								<h2 class={styles.title}>
+									{t(`user:avatarAccessory.names.${accessory}`)}
+								</h2>
+								<p class={styles.description}>
+									{t(`user:avatarAccessory.descriptions.${accessory}`)}
 								</p>
-							) : null}
-							{!avatar ? (
-								<p className={styles.notice}>
-									{t("user:avatarAccessory.noAvatar")}
-								</p>
-							) : null}
-							<div className={styles.actions}>
-								<SendouButton
-									size="miniscule"
-									isDisabled={!avatar}
-									isPending={isSubmitting}
-									onClick={() => setEditing(accessory)}
-								>
-									{isWearing
-										? t("user:avatarAccessory.adjust")
-										: t("user:avatarAccessory.putOn")}
-								</SendouButton>
-								{isWearing ? (
+								{wearingThis() && !shownPlacement() ? (
+									<p class={styles.notice}>
+										{t("user:avatarAccessory.avatarChanged")}
+									</p>
+								) : null}
+								{!props.avatar ? (
+									<p class={styles.notice}>
+										{t("user:avatarAccessory.noAvatar")}
+									</p>
+								) : null}
+								<div class={styles.actions}>
 									<SendouButton
 										size="miniscule"
-										variant="outlined"
-										isPending={isSubmitting}
-										onClick={() => submit("TAKE_OFF", { revalidateRoot: true })}
+										isDisabled={!props.avatar}
+										isPending={isSubmitting()}
+										onClick={() => setEditing(accessory)}
 									>
-										{t("user:avatarAccessory.takeOff")}
+										{wearingThis()
+											? t("user:avatarAccessory.adjust")
+											: t("user:avatarAccessory.putOn")}
 									</SendouButton>
-								) : null}
-								{isShown ? (
-									<LinkButton
-										to={AVATAR_ACCESSORY_DOWNLOAD_URL}
-										isDownload
-										size="miniscule"
-										variant="outlined"
-										icon={<Download />}
-									>
-										{t("user:avatarAccessory.download")}
-									</LinkButton>
-								) : null}
+									{wearingThis() ? (
+										<SendouButton
+											size="miniscule"
+											variant="outlined"
+											isPending={isSubmitting()}
+											onClick={() =>
+												submit("TAKE_OFF", { revalidateRoot: true })
+											}
+										>
+											{t("user:avatarAccessory.takeOff")}
+										</SendouButton>
+									) : null}
+									{shownPlacement() ? (
+										<LinkButton
+											to={AVATAR_ACCESSORY_DOWNLOAD_URL}
+											isDownload
+											size="miniscule"
+											variant="outlined"
+											icon={<Download />}
+										>
+											{t("user:avatarAccessory.download")}
+										</LinkButton>
+									) : null}
+								</div>
 							</div>
 						</div>
-					</div>
-				);
-			})}
-			{editing && avatar ? (
-				<AvatarAccessoryEditor
-					accessory={editing}
-					avatar={avatar}
-					initialPlacement={
-						wearing?.accessory === editing
-							? wearing.placement
-							: AvatarAccessory.defaultPlacement(editing)
-					}
-					onSave={(placement) => {
-						submit("WEAR", {
-							accessory: editing,
-							placement,
-							revalidateRoot: true,
-						});
-						setEditing(null);
-					}}
-					onClose={() => setEditing(null)}
-				/>
-			) : null}
+					);
+				}}
+			</For>
+			<Show when={props.avatar ? editing() : null}>
+				{(accessory) => (
+					<AvatarAccessoryEditor
+						accessory={accessory()}
+						avatar={props.avatar ?? ""}
+						initialPlacement={
+							props.wearing?.accessory === accessory()
+								? props.wearing.placement
+								: AvatarAccessory.defaultPlacement(accessory())
+						}
+						onSave={(placement) => {
+							submit("WEAR", {
+								accessory: accessory(),
+								placement,
+								revalidateRoot: true,
+							});
+							setEditing(null);
+						}}
+						onClose={() => setEditing(null)}
+					/>
+				)}
+			</Show>
 		</section>
 	);
 }

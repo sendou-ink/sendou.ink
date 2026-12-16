@@ -1,7 +1,7 @@
-import type { MiddlewareFunction } from "react-router";
 import { userAsyncLocalStorage } from "~/features/auth/core/user-context.server";
 import * as Bans from "~/features/ban/core/Bans.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
+import type { MiddlewareFunction } from "~/utils/http";
 import { getTokenInfo } from "./api-public-utils.server";
 
 const USER_IDS_PATTERN = /^\/api\/user\/[^/]+\/ids$/;

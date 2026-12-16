@@ -1,5 +1,5 @@
-import type { LoaderFunctionArgs } from "react-router";
 import * as ReportedWeaponRepository from "~/features/sendouq-match/ReportedWeaponRepository.server";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import type { SerializeFrom } from "~/utils/remix";
 import { badRequest, badRequestIfFalsy } from "~/utils/remix.server";
 import { weaponUsageSearchParams } from "../q-search-params";

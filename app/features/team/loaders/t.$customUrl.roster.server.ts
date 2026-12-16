@@ -1,5 +1,5 @@
-import type { LoaderFunctionArgs } from "react-router";
 import { requirePermission } from "~/modules/permissions/guards.server";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import { notFoundIfNullish, parseParams } from "~/utils/remix.server";
 import * as TeamRepository from "../TeamRepository.server";
 import { teamParamsSchema } from "../team-schemas.server";

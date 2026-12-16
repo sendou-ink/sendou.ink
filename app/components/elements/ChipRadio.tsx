@@ -1,19 +1,20 @@
+import type { JSX } from "@solidjs/web";
+import { initialCheckedAttribute } from "~/glue/form-controls";
 import styles from "./ChipRadio.module.css";
 
-interface SendouChipRadioGroupProps
-	extends Pick<
-		React.AriaAttributes,
-		| "aria-label"
-		| "aria-labelledby"
-		| "aria-describedby"
-		| "aria-invalid"
-		| "aria-errormessage"
-		| "aria-required"
-	> {
-	children: React.ReactNode;
+type AriaBoolean = boolean | "true" | "false";
+
+interface SendouChipRadioGroupProps {
+	"aria-label"?: string;
+	"aria-labelledby"?: string;
+	"aria-describedby"?: string;
+	"aria-invalid"?: AriaBoolean | "grammar" | "spelling";
+	"aria-errormessage"?: string;
+	"aria-required"?: AriaBoolean;
+	children: JSX.Element;
 	orientation?: "horizontal" | "vertical";
 	wrap?: boolean;
-	className?: string;
+	class?: string;
 }
 
 interface SendouChipRadioProps {
@@ -23,53 +24,52 @@ interface SendouChipRadioProps {
 	onChange: (value: string) => void;
 	/** Tooltip of the chip, for one showing only an icon. */
 	title?: string;
-	children: React.ReactNode;
+	children: JSX.Element;
 }
 
-export function SendouChipRadioGroup({
-	children,
-	orientation = "horizontal",
-	wrap = false,
-	className,
-	...ariaProps
-}: SendouChipRadioGroupProps) {
+export function SendouChipRadioGroup(props: SendouChipRadioGroupProps) {
 	return (
 		<div
-			className={className ? `${styles.group} ${className}` : styles.group}
-			data-orientation={orientation}
-			data-wrap={wrap}
+			class={[styles.group, props.class]}
+			data-orientation={props.orientation ?? "horizontal"}
+			data-wrap={String(props.wrap ?? false)}
 			role="radiogroup"
-			{...ariaProps}
+			aria-label={props["aria-label"]}
+			aria-labelledby={props["aria-labelledby"]}
+			aria-describedby={props["aria-describedby"]}
+			aria-invalid={ariaString(props["aria-invalid"])}
+			aria-errormessage={props["aria-errormessage"]}
+			aria-required={ariaString(props["aria-required"])}
 		>
-			{children}
+			{props.children}
 		</div>
 	);
 }
 
-export function SendouChipRadio({
-	name,
-	value,
-	checked,
-	onChange,
-	title,
-	children,
-}: SendouChipRadioProps) {
-	const id = `chip-radio-${name}-${value}`;
+export function SendouChipRadio(props: SendouChipRadioProps) {
+	const id = () => `chip-radio-${props.name}-${props.value}`;
 
 	return (
 		<>
 			<input
 				type="radio"
-				id={id}
-				name={name}
-				value={value}
-				checked={checked}
-				onChange={() => onChange(value)}
-				className={styles.radio}
+				id={id()}
+				name={props.name}
+				value={props.value}
+				checked={props.checked}
+				ref={initialCheckedAttribute(() => props.checked)}
+				onChange={() => props.onChange(props.value)}
+				class={styles.radio}
 			/>
-			<label htmlFor={id} className={styles.label} title={title}>
-				{children}
+			<label for={id()} class={styles.label} title={props.title}>
+				{props.children}
 			</label>
 		</>
 	);
+}
+
+function ariaString<T extends string>(value: boolean | T | undefined) {
+	return typeof value === "boolean"
+		? (String(value) as "true" | "false")
+		: value;
 }

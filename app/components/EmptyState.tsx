@@ -1,4 +1,4 @@
-import type * as React from "react";
+import type { JSX } from "@solidjs/web";
 import { navIconUrl } from "~/utils/urls";
 import styles from "./EmptyState.module.css";
 import { Image } from "./Image";
@@ -6,25 +6,25 @@ import { Image } from "./Image";
 interface EmptyStateProps {
 	/** Name of a nav icon (see nav-items.ts) shown faded above the text, left out for a feature without one */
 	navItem?: string;
-	children: React.ReactNode;
+	children: JSX.Element;
 	/** E.g. a button to create the first item or to clear the filters. */
-	action?: React.ReactNode;
+	action?: JSX.Element;
 }
 
 /** Message for a page or tab with no content, with the feature's nav icon above it when it has one. */
-export function EmptyState({ navItem, children, action }: EmptyStateProps) {
+export function EmptyState(props: EmptyStateProps) {
 	return (
-		<div className={styles.container}>
-			{navItem ? (
+		<div class={styles.container}>
+			{props.navItem ? (
 				<Image
 					alt=""
-					className={styles.icon}
+					class={styles.icon}
 					containerClassName={styles.iconContainer}
-					path={navIconUrl(navItem)}
+					path={navIconUrl(props.navItem)}
 				/>
 			) : null}
-			<div className={styles.text}>{children}</div>
-			{action}
+			<div class={styles.text}>{props.children}</div>
+			{props.action}
 		</div>
 	);
 }

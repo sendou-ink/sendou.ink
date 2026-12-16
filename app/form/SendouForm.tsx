@@ -1,32 +1,48 @@
-import clsx from "clsx";
-import { ArrowLeft, ArrowRight, Check } from "lucide-react";
-import * as React from "react";
-import { flushSync } from "react-dom";
-import { useTranslation } from "react-i18next";
-import type { FetcherWithComponents } from "react-router";
-import { useFetcher, useLocation } from "react-router";
+import { useLocation } from "@solidjs/router";
+import type { JSX } from "@solidjs/web";
 import { isPlainObject } from "remeda";
+import {
+	type Accessor,
+	createContext,
+	createEffect,
+	createMemo,
+	createSignal,
+	For,
+	flush,
+	latest,
+	onSettled,
+	children as resolveChildren,
+	Show,
+	untrack,
+	useContext,
+} from "solid-js";
 import * as v from "valibot";
 import {
 	SendouButton,
 	type SendouButtonProps,
 } from "~/components/elements/Button";
 import { FormMessage } from "~/components/FormMessage";
+import { ArrowLeft, ArrowRight, Check } from "~/components/icons/lucide";
 import { SubmitButton } from "~/components/SubmitButton";
 import { holdRevalidationsDuring } from "~/features/chat/revalidation-scope";
-import { useLatestRef } from "~/hooks/useLatestRef";
+import { type FetcherState, useFetcher } from "~/glue/fetcher";
+import { useMutation } from "~/hooks/useMutation";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParam } from "~/modules/search-params/hooks";
 import * as SearchParams from "~/modules/search-params/search-params";
 import { WALL_CLOCK_TIME_ZONE } from "~/utils/dates";
-import { FormField as FormFieldComponent } from "./FormField";
+import {
+	FormField as FormFieldComponent,
+	type TypedFormFieldComponent,
+} from "./FormField";
 import { getFormFieldMetadata } from "./fields";
 import { formSearchParams } from "./form-search-params";
+import type { FormMutation, MutationInput } from "./mutation.server";
 import styles from "./SendouForm.module.css";
 import type {
 	FormObjectSchema,
 	FormStepDefinition,
 	FormTimeZone,
-	TypedFormFieldComponent,
 } from "./types";
 import {
 	type UnsavedChangesChecker,
@@ -55,55 +71,65 @@ type RequiredDefaultKeys<T extends v.ObjectEntries> = {
 type HasRequiredDefaults<T extends v.ObjectEntries> =
 	RequiredDefaultKeys<T> extends never ? false : true;
 
+type FieldErrors = Partial<Record<string, string>>;
+
+/** What the action or mutation answers a submit with: the field errors when the values were invalid. */
+type SubmissionResult = { fieldErrors?: Record<string, string> } | undefined;
+
+/**
+ * What `useFormFieldContext` returns. Values that change are accessors; `values` and `clientErrors`
+ * always return the latest state, also right after a write in the same event handler.
+ */
 export interface FormContextValue<T extends v.ObjectEntries = v.ObjectEntries> {
 	schema: FormObjectSchema<T>;
 	defaultValues?: Partial<v.InferInput<v.ObjectSchema<T, undefined>>> | null;
-	serverErrors: Partial<
-		Record<keyof v.InferOutput<v.ObjectSchema<T, undefined>>, string>
-	>;
-	clientErrors: Partial<Record<string, string>>;
-	hasSubmitted: boolean;
+	serverErrors: Accessor<FieldErrors>;
+	clientErrors: Accessor<FieldErrors>;
+	hasSubmitted: Accessor<boolean>;
 	setClientError: (name: string, error: string | undefined) => void;
 	clearServerError: (name: string) => void;
-	onFieldChange?: (name: string, newValue: unknown) => void;
-	readOnly: boolean;
-	values: Record<string, unknown>;
+	/** Runs the `autoSubmit` and `client` modes' reaction to a changed field, a no-op in `submit` mode. */
+	onFieldChange: (name: string, newValue: unknown) => void;
+	readOnly: Accessor<boolean>;
+	values: Accessor<Record<string, unknown>>;
 	setValue: (name: string, value: unknown) => void;
 	setValueFromPrev: (name: string, updater: (prev: unknown) => unknown) => void;
 	revalidateAll: (updatedValues: Record<string, unknown>) => void;
 	submitToServer: (values: Record<string, unknown>) => void;
-	fetcherState: "idle" | "loading" | "submitting";
+	fetcherState: Accessor<FetcherState>;
 }
 
-/** Values and client errors live outside React state; fields subscribe to their own slice via `useSyncExternalStore`. */
-interface FormStore {
-	values: Record<string, unknown>;
-	clientErrors: Partial<Record<string, string>>;
-	/** Has the user edited any field since mount / the last successful submit? */
-	dirty: boolean;
-	subscribe: (listener: () => void) => () => void;
+/**
+ * Values and client errors are plain immutable objects behind one signal each: a write replaces the
+ * object, and every field reads its own slice through a memo, so only fields whose slice changed update.
+ * The plain copy (`latest`) is what handlers read, as signal reads lag writes until the next flush.
+ */
+interface FormState {
+	values: Accessor<Record<string, unknown>>;
+	clientErrors: Accessor<FieldErrors>;
+	latest: {
+		values: Record<string, unknown>;
+		clientErrors: FieldErrors;
+		/** Has the user edited any field since mount / the last successful submit? */
+		dirty: boolean;
+	};
 	setValues: (values: Record<string, unknown>) => void;
-	setClientErrors: (errors: Partial<Record<string, string>>) => void;
-	setDirty: (dirty: boolean) => void;
+	setClientErrors: (errors: FieldErrors) => void;
 }
 
 type FieldRevealer = (fieldName: string) => void;
 
-type FormFieldContextValue = Omit<
-	FormContextValue,
-	"values" | "clientErrors"
-> & {
-	store: FormStore;
-	timeZone: FormTimeZone | undefined;
-	steps: ReadonlyArray<FormStepDefinition> | undefined;
-	currentStepIdx: number;
+interface FormFieldContextValue
+	extends Omit<FormContextValue, "values" | "clientErrors"> {
+	state: FormState;
+	timeZone: Accessor<FormTimeZone | undefined>;
+	steps: Accessor<ReadonlyArray<FormStepDefinition> | undefined>;
+	currentStepIdx: Accessor<number>;
 	goToStep: (stepIdx: number) => void;
 	registerFieldRevealer: (revealer: FieldRevealer) => () => void;
-};
+}
 
-const FormContext = React.createContext<FormFieldContextValue | null>(null);
-
-export const EMPTY_FORM_STORE = createFormStore({}, {});
+const FormContext = createContext<FormFieldContextValue | null>(null);
 
 const SUBMIT_ROW_CLASS_NAME =
 	"mt-4 stack horizontal md mx-auto justify-center items-center";
@@ -115,23 +141,28 @@ export interface FormRenderProps<T extends v.ObjectEntries> {
 type FormMode = "submit" | "autoSubmit" | "client";
 
 type BaseFormProps<T extends v.ObjectEntries> = {
-	children: React.ReactNode | ((props: FormRenderProps<T>) => React.ReactNode);
+	children: JSX.Element | ((props: FormRenderProps<T>) => JSX.Element);
 	schema: FormObjectSchema<T>;
-	title?: React.ReactNode;
-	submitButtonText?: React.ReactNode;
+	title?: JSX.Element;
+	submitButtonText?: JSX.Element;
 	action?: string;
+	/**
+	 * The mutation a submit calls with the values, in place of the route's action: one defined with
+	 * `defineFormMutation` (`~/form/mutation.server`), whose field errors the form shows.
+	 */
+	mutation?: FormMutation<MutationInput<v.ObjectSchema<T, undefined>>>;
 	submitButtonTestId?: string;
 	/** Styling of the submit button, for forms embedded somewhere the default button is too heavy. */
 	submitButtonVariant?: SendouButtonProps["variant"];
 	submitButtonSize?: SendouButtonProps["size"];
 	revalidateRoot?: boolean;
 	/** Replaces the default layout classes entirely, so `fullWidth` has no effect when set. */
-	className?: string;
+	class?: string;
 	/** Opts out of the default centered max-width layout to fill the parent. */
 	fullWidth?: boolean;
 	/** Every field disabled and the submit button hidden. */
 	readOnly?: boolean;
-	secondarySubmit?: React.ReactNode;
+	secondarySubmit?: JSX.Element;
 	/** Hides the submit button while the values match, for branches with nothing to submit. */
 	hideSubmitButtonWhen?: (
 		values: Partial<v.InferInput<v.ObjectSchema<T, undefined>>>,
@@ -186,365 +217,372 @@ type SendouFormProps<T extends v.ObjectEntries> = BaseFormProps<T> &
 			}
 		: { defaultValues?: FormDefaultValues<T> | null });
 
-interface LatestFormProps {
-	schema: FormObjectSchema;
-	onApply: ((values: Record<string, unknown>) => void) | undefined;
-	action: string | undefined;
-	revalidateRoot: boolean | undefined;
-	mode: FormMode;
-	fetcher: FetcherWithComponents<{ fieldErrors?: Record<string, string> }>;
-	t: (key: string) => string;
-	steps: ReadonlyArray<FormStepDefinition> | undefined;
-	currentStepIdx: number;
-	hasSubmitted: boolean;
-	pushStepToUrl: (stepIdx: number) => void;
-	timeZone: FormTimeZone | undefined;
-}
+type AnyFormProps = Omit<BaseFormProps<v.ObjectEntries>, "mutation"> & {
+	mutation?: FormMutation<Record<string, unknown>>;
+	mode?: FormMode;
+	onApply?: (values: Record<string, unknown>) => void;
+	saveAttempted?: boolean;
+	defaultValues?: Record<string, unknown> | null;
+};
 
 export function SendouForm<T extends v.ObjectEntries>(
 	props: SendouFormProps<T>,
 ) {
 	// remount on URL change resets form state (edit → new transitions)
 	const location = useLocation();
-	const formIdentitySearch = SearchParams.omitFromSearch(
-		SEARCH_PARAMS_KEEPING_FORM,
-		location.search,
+	const formKey = createMemo(
+		() =>
+			`${location.pathname}?${SearchParams.omitFromSearch(SEARCH_PARAMS_KEEPING_FORM, location.search)}`,
 	);
 
 	return (
-		<SendouFormInner
-			key={`${location.pathname}?${formIdentitySearch}`}
-			{...props}
-		/>
+		<Show when={formKey()} keyed>
+			{(_formKey) => (
+				<SendouFormInner {...(props as unknown as AnyFormProps)} />
+			)}
+		</Show>
 	);
 }
 
-function SendouFormInner<T extends v.ObjectEntries>({
-	children,
-	schema,
-	defaultValues,
-	title,
-	submitButtonText,
-	action,
-	submitButtonTestId,
-	submitButtonVariant,
-	submitButtonSize,
-	revalidateRoot,
-	className,
-	fullWidth,
-	readOnly = false,
-	mode = "submit",
-	onApply,
-	saveAttempted = false,
-	secondarySubmit,
-	hideSubmitButtonWhen,
-	onSuccess,
-	steps,
-	submitOnEveryStep = false,
-	timeZone,
-}: SendouFormProps<T>) {
+function SendouFormInner(props: AnyFormProps) {
 	const { t } = useTranslation(["forms"]);
-	const fetcher = useFetcher<{ fieldErrors?: Record<string, string> }>();
-	const [hasSubmitted, setHasSubmitted] = React.useState(saveAttempted);
-	const [visibleServerErrors, setVisibleServerErrors] = React.useState<
-		Partial<Record<string, string>>
-	>(fetcher.data?.fieldErrors ?? {});
-	const [fallbackError, setFallbackError] = React.useState<string | null>(null);
-	const [stepInUrl, setStepInUrl] = useSearchParam(formSearchParams, "step");
-	const [currentStepIdx, setCurrentStepIdx] = React.useState(() =>
-		stepIdxByName(steps, stepInUrl),
+	const fetcher = useFetcher<SubmissionResult>();
+	const [mutationResult, setMutationResult] = createSignal<SubmissionResult>();
+	const formMutation = useMutation(
+		(values: Record<string, unknown>) => props.mutation!(values),
+		{
+			onResult: (result) => setMutationResult(() => result as SubmissionResult),
+		},
 	);
-	const { pathname, search } = useLocation();
-	const isOnLastStep = steps ? currentStepIdx === steps.length - 1 : false;
-	const [hasReachedLastStep, setHasReachedLastStep] =
-		React.useState(isOnLastStep);
-	if (isOnLastStep && !hasReachedLastStep) {
-		setHasReachedLastStep(true);
-	}
-	const formRef = React.useRef<HTMLElement | null>(null);
+	const submissionState = (): FetcherState => {
+		if (!props.mutation) return fetcher.state();
 
-	const [store] = React.useState(() => {
+		return formMutation.pending() ? "submitting" : "idle";
+	};
+	const submissionResult = () =>
+		props.mutation ? mutationResult() : fetcher.data();
+	const submit = async (values: Record<string, unknown>) => {
+		if (props.mutation) {
+			// as the action's JSON submit: `undefined` fields dropped, dates as strings
+			await formMutation(JSON.parse(JSON.stringify(values)));
+			return;
+		}
+
+		await fetcher.submit(
+			{
+				...values,
+				[RENDERS_FIELD_ERRORS_KEY]: true,
+				...(props.revalidateRoot ? { revalidateRoot: true } : {}),
+			},
+			{
+				method: "post",
+				action: props.action,
+				encType: "application/json",
+			},
+		);
+	};
+	const mode = () => props.mode ?? "submit";
+	const readOnly = () => props.readOnly ?? false;
+	const steps = () =>
+		props.steps as ReadonlyArray<FormStepDefinition> | undefined;
+	const schema = () => props.schema as FormObjectSchema;
+
+	// a one-time snapshot, like React's state initializers: later default values (a revalidation) must not reset typed input
+	const initial = untrack(() => {
 		const initialValues = instantsToWallClocks(
-			schema as FormObjectSchema,
-			buildInitialValues(schema, defaultValues),
-			timeZone,
+			schema(),
+			buildInitialValues(schema(), props.defaultValues),
+			props.timeZone,
 		);
-		return createFormStore(
-			initialValues,
-			saveAttempted ? computeTopLevelFieldErrors(schema, initialValues) : {},
-		);
-	});
+		const saveAttempted = props.saveAttempted ?? false;
 
-	const latestProps: LatestFormProps = {
-		schema: schema as FormObjectSchema,
-		onApply: onApply as unknown as LatestFormProps["onApply"],
-		action,
-		revalidateRoot,
+		return {
+			values: initialValues,
+			clientErrors: saveAttempted
+				? computeTopLevelFieldErrors(schema(), initialValues)
+				: {},
+			saveAttempted,
+		};
+	});
+	const state = createFormState(initial.values, initial.clientErrors);
+
+	const [hasSubmitted, setHasSubmitted] = createSignal(initial.saveAttempted);
+	// follows the action's latest field errors, an edit clears its own
+	const [visibleServerErrors, setVisibleServerErrors] =
+		createSignal<FieldErrors>(() => submissionResult()?.fieldErrors ?? {});
+	const [fallbackError, setFallbackError] = createSignal<string | null>(null);
+	const [stepInUrl, setStepInUrl] = useSearchParam(formSearchParams, "step");
+	// follows the URL, so browser back/forward moves between steps
+	const [currentStepIdx, setCurrentStepIdx] = createSignal(() =>
+		stepIdxByName(steps(), stepInUrl()),
+	);
+	const isOnLastStep = () => {
+		const formSteps = steps();
+		return formSteps ? currentStepIdx() === formSteps.length - 1 : false;
+	};
+	const hasReachedLastStep = createMemo<boolean>(
+		(reached) => Boolean(reached) || isOnLastStep(),
+	);
+	let formElement: HTMLFormElement | undefined;
+	let isSubmitInFlight = false;
+
+	const pushStepToUrl = (stepIdx: number) =>
+		setStepInUrl(stepIdx === 0 ? null : (steps()?.[stepIdx]?.name ?? null), {
+			// a navigation, not a replace, so browser back goes to the previous step
+			loader: true,
+			replace: false,
+		});
+
+	const actions = createFormActions({
+		state,
+		props,
 		mode,
-		fetcher,
-		t: t as unknown as LatestFormProps["t"],
+		schema,
 		steps,
 		currentStepIdx,
 		hasSubmitted,
-		timeZone,
-		// in a microtask: the navigation's transition, if started within the submit event, makes React treat the form as running an action
-		pushStepToUrl: (stepIdx) =>
-			queueMicrotask(() =>
-				setStepInUrl(stepIdx === 0 ? null : (steps?.[stepIdx]?.name ?? null), {
-					// a navigation, not a replace, so browser back goes to the previous step
-					loader: true,
-					replace: false,
-				}),
-			),
-	};
-	const latest = useLatestRef(latestProps);
-	// browser back/forward changes the step in the URL. Not derived from `stepInUrl` during render: a step push popped before React rendered it never shows up there
-	React.useEffect(() => {
-		const followStepInUrl = () => {
-			if (window.location.pathname !== pathname) return;
-
-			const { step } = formSearchParams.parse(
-				new URLSearchParams(window.location.search),
-			);
-			setCurrentStepIdx(stepIdxByName(latest.current.steps, step));
-		};
-
-		window.addEventListener("popstate", followStepInUrl);
-		return () => window.removeEventListener("popstate", followStepInUrl);
-	}, [pathname]);
-
-	const actions = useFormActions({
-		store,
-		latest,
-		formRef,
+		submit,
+		t: (key) => t(key as never),
+		getForm: () => formElement,
 		setHasSubmitted,
 		setVisibleServerErrors,
 		setFallbackError,
 		setCurrentStepIdx,
+		pushStepToUrl,
+		setSubmitInFlight: (inFlight) => {
+			isSubmitInFlight = inFlight;
+		},
 	});
 
-	const [shownActionData, setShownActionData] = React.useState(fetcher.data);
-	if (fetcher.data !== shownActionData) {
-		setShownActionData(fetcher.data);
-		setVisibleServerErrors(fetcher.data?.fieldErrors ?? {});
-	}
+	const location = useLocation();
+	// an error toast's redirect can land and be cleaned off the URL again before the submission settles
+	let sawErrorToastWhileSubmitting = false;
+	createEffect(
+		() => ({
+			state: submissionState(),
+			data: submissionResult(),
+			isErrorToastRedirect:
+				SearchParams.pickRelevantSearch(
+					["__error"],
+					latest(() => location.search),
+				) !== "",
+		}),
+		(current, previous) => {
+			const hasSettled =
+				previous !== undefined &&
+				previous.state !== "idle" &&
+				current.state === "idle";
+			const failedWithToast =
+				current.isErrorToastRedirect || sawErrorToastWhileSubmitting;
+			sawErrorToastWhileSubmitting =
+				current.state !== "idle" && failedWithToast;
 
-	React.useLayoutEffect(() => {
-		const serverFieldErrors = fetcher.data?.fieldErrors ?? {};
-		const errorEntries = Object.entries(serverFieldErrors);
-		if (errorEntries.length === 0) {
-			setFallbackError(null);
-			return;
-		}
+			if (hasSettled && !current.data?.fieldErrors && !failedWithToast) {
+				state.latest.dirty = false;
+				props.onSuccess?.();
+			}
+		},
+	);
 
-		// revealing the field (e.g. switching to its step) updates state, which can't be flushed mid-commit
-		queueMicrotask(() => actions.focusServerErrors(errorEntries));
-	}, [fetcher.data, actions]);
+	createEffect(
+		() => submissionResult(),
+		(data) => {
+			const errorEntries = Object.entries(data?.fieldErrors ?? {});
+			if (errorEntries.length === 0) {
+				setFallbackError(null);
+				return;
+			}
+
+			onSettled(() => actions.focusServerErrors(errorEntries));
+		},
+	);
 
 	useUnsavedChangesChecker(
 		(navigation) =>
-			mode === "submit" &&
-			!readOnly &&
-			store.dirty &&
-			fetcher.state === "idle" &&
+			mode() === "submit" &&
+			!readOnly() &&
+			state.latest.dirty &&
+			!isSubmitInFlight &&
+			submissionState() === "idle" &&
 			!(navigation && isStepChangeOnly(navigation)),
 	);
 
-	const previousFetcherStateRef = React.useRef(fetcher.state);
-	const isErrorToastRedirect =
-		SearchParams.pickRelevantSearch(["__error"], search) !== "";
-	React.useEffect(() => {
-		if (
-			previousFetcherStateRef.current !== "idle" &&
-			fetcher.state === "idle" &&
-			!fetcher.data?.fieldErrors &&
-			!isErrorToastRedirect
-		) {
-			store.setDirty(false);
-			onSuccess?.();
-		}
-		previousFetcherStateRef.current = fetcher.state;
-	}, [fetcher.state, fetcher.data, onSuccess, store, isErrorToastRedirect]);
+	const contextValue: FormFieldContextValue = {
+		get schema() {
+			return schema();
+		},
+		get defaultValues() {
+			return props.defaultValues as FormFieldContextValue["defaultValues"];
+		},
+		serverErrors: visibleServerErrors,
+		hasSubmitted,
+		setClientError: actions.setClientError,
+		clearServerError: actions.clearServerError,
+		onFieldChange: actions.onFieldChange,
+		readOnly,
+		setValue: actions.setValue,
+		setValueFromPrev: actions.setValueFromPrev,
+		revalidateAll: actions.revalidateAll,
+		submitToServer: actions.submitToServer,
+		fetcherState: submissionState,
+		state,
+		timeZone: () => props.timeZone,
+		steps,
+		currentStepIdx,
+		goToStep: actions.goToStep,
+		registerFieldRevealer: actions.registerFieldRevealer,
+	};
 
-	const contextValue = React.useMemo<FormFieldContextValue>(
-		() => ({
-			schema: schema as FormObjectSchema,
-			defaultValues: defaultValues as FormFieldContextValue["defaultValues"],
-			serverErrors: visibleServerErrors,
-			hasSubmitted,
-			setClientError: actions.setClientError,
-			clearServerError: actions.clearServerError,
-			onFieldChange: mode !== "submit" ? actions.onFieldChange : undefined,
-			readOnly,
-			setValue: actions.setValue,
-			setValueFromPrev: actions.setValueFromPrev,
-			revalidateAll: actions.revalidateAll,
-			submitToServer: actions.submitToServer,
-			fetcherState: fetcher.state,
-			store,
-			timeZone,
-			steps: steps as ReadonlyArray<FormStepDefinition> | undefined,
-			currentStepIdx,
-			goToStep: actions.goToStep,
-			registerFieldRevealer: actions.registerFieldRevealer,
-		}),
-		[
-			schema,
-			defaultValues,
-			visibleServerErrors,
-			hasSubmitted,
-			mode,
-			readOnly,
-			fetcher.state,
-			store,
-			timeZone,
-			actions,
-			steps,
-			currentStepIdx,
-		],
-	);
-
-	const resolvedChildren =
-		typeof children === "function"
-			? children({
-					FormField: FormFieldComponent as TypedFormFieldComponent<T>,
-				})
-			: children;
-
-	const submitButton = (
+	const submitButton = () => (
 		<SubmitButton
-			testId={submitButtonTestId}
-			state={fetcher.state}
+			testId={props.submitButtonTestId}
+			state={submissionState()}
 			data-form-submit=""
-			variant={submitButtonVariant}
-			size={submitButtonSize}
+			variant={props.submitButtonVariant}
+			size={props.submitButtonSize}
 		>
-			{submitButtonText ?? t("submit")}
+			{props.submitButtonText ?? t("submit")}
 		</SubmitButton>
 	);
 
-	const formContent = (
+	const formContent = () => (
 		<>
-			{title ? <h2 className={styles.title}>{title}</h2> : null}
-			{steps ? <FormStepper /> : null}
-			{resolvedChildren}
-			{steps ? (
+			{/* read once without a children() memo: its owner nodes shift the hydration keys of the form */}
+			{(() => {
+				const title = props.title;
+				return title ? <h2 class={styles.title}>{title}</h2> : null;
+			})()}
+			{steps() ? <FormStepper /> : null}
+			<FormChildren>{props.children}</FormChildren>
+			{steps() ? (
 				<FormStepFooter
-					submitButton={readOnly ? null : submitButton}
-					secondarySubmit={secondarySubmit}
-					isSubmitShownOnEveryStep={submitOnEveryStep || hasReachedLastStep}
+					submitButton={readOnly() ? null : submitButton()}
+					secondarySubmit={props.secondarySubmit}
+					isSubmitShownOnEveryStep={
+						(props.submitOnEveryStep ?? false) || hasReachedLastStep()
+					}
 				/>
-			) : mode !== "submit" || readOnly ? null : (
+			) : mode() !== "submit" || readOnly() ? null : (
 				<SubmitRow
 					hideWhen={
-						hideSubmitButtonWhen as ((values: unknown) => boolean) | undefined
+						props.hideSubmitButtonWhen as
+							| ((values: unknown) => boolean)
+							| undefined
 					}
 				>
-					{submitButton}
-					{secondarySubmit}
+					{submitButton()}
+					{props.secondarySubmit}
 				</SubmitRow>
 			)}
-			{fallbackError ? (
-				<div className="mt-4 mx-auto" data-testid="fallback-form-error">
-					<FormMessage type="error">{fallbackError}</FormMessage>
+			{fallbackError() ? (
+				<div class="mt-4 mx-auto" data-testid="fallback-form-error">
+					<FormMessage type="error">{fallbackError()}</FormMessage>
 				</div>
 			) : null}
 		</>
 	);
 
-	const resolvedClassName =
-		className ?? clsx(styles.form, { [styles.fullWidth]: fullWidth });
+	const resolvedClass = () =>
+		props.class ?? [
+			styles.form,
+			{ [styles.fullWidth]: props.fullWidth ?? false },
+		];
 
 	return (
-		<FormContext.Provider value={contextValue}>
-			{mode === "client" ? (
-				<div className={resolvedClassName}>{formContent}</div>
+		<FormContext value={contextValue}>
+			{mode() === "client" ? (
+				<div class={resolvedClass()}>{formContent()}</div>
 			) : (
 				<form
-					ref={(element) => {
-						formRef.current = element;
-					}}
+					ref={formElement}
 					method="post"
-					action={action}
-					className={resolvedClassName}
-					noValidate
+					action={props.action}
+					class={resolvedClass()}
+					novalidate
 					onSubmit={actions.handleSubmit}
 				>
-					{formContent}
+					{formContent()}
 				</form>
 			)}
-		</FormContext.Provider>
+		</FormContext>
 	);
 }
 
-function SubmitRow({
-	hideWhen,
-	children,
-}: {
+/** Runs a render function child once with the form's `FormField`; a plain child renders as is. */
+function FormChildren(props: {
+	children: AnyFormProps["children"];
+}): JSX.Element {
+	const content = resolveChildren(() => {
+		const child = props.children;
+		return typeof child === "function"
+			? child({
+					FormField:
+						FormFieldComponent as TypedFormFieldComponent<v.ObjectEntries>,
+				})
+			: child;
+	});
+
+	return <>{content()}</>;
+}
+
+function SubmitRow(props: {
 	hideWhen: ((values: unknown) => boolean) | undefined;
-	children: React.ReactNode;
+	children: JSX.Element;
 }) {
-	return hideWhen ? (
-		<ConditionalSubmitRow hideWhen={hideWhen}>{children}</ConditionalSubmitRow>
-	) : (
-		<div className={SUBMIT_ROW_CLASS_NAME}>{children}</div>
+	const context = useContext(FormContext);
+	const isHidden = () => {
+		const hideWhen = props.hideWhen;
+		if (!hideWhen || !context) return false;
+
+		return hideWhen(context.state.values());
+	};
+
+	return (
+		<Show when={!isHidden()}>
+			<div class={SUBMIT_ROW_CLASS_NAME}>{props.children}</div>
+		</Show>
 	);
-}
-
-/** Split out of {@link SubmitRow} so only forms that opt in subscribe to the values (re-rendering on every edit). */
-function ConditionalSubmitRow({
-	hideWhen,
-	children,
-}: {
-	hideWhen: (values: unknown) => boolean;
-	children: React.ReactNode;
-}) {
-	const context = React.useContext(FormContext);
-	const store = context?.store ?? EMPTY_FORM_STORE;
-	const getValues = () => store.values;
-	const values = React.useSyncExternalStore(
-		store.subscribe,
-		getValues,
-		getValues,
-	);
-
-	if (hideWhen(values)) return null;
-
-	return <div className={SUBMIT_ROW_CLASS_NAME}>{children}</div>;
 }
 
 /** One step of a multi-step form (see the `steps` prop of `SendouForm`). Kept mounted while hidden so its fields keep their local state. */
-export function FormStep({
-	name,
-	children,
-}: {
-	name: string;
-	children: React.ReactNode;
-}) {
-	const context = React.useContext(FormContext);
-	const isCurrent = context?.steps?.[context.currentStepIdx]?.name === name;
+export function FormStep(props: { name: string; children: JSX.Element }) {
+	const context = useContext(FormContext);
+	const isCurrent = () =>
+		context?.steps()?.[context.currentStepIdx()]?.name === props.name;
 
 	return (
-		<div className={styles.step} hidden={!isCurrent} data-form-step={name}>
-			{children}
+		<div class={styles.step} hidden={!isCurrent()} data-form-step={props.name}>
+			{props.children}
 		</div>
 	);
 }
 
-/** Steps of the surrounding multi-step `SendouForm`. `goToStep` validates the steps passed when moving forward. */
+/**
+ * Steps of the surrounding multi-step `SendouForm`: `steps` and `currentStep` are accessors,
+ * `goToStep` validates the steps passed when moving forward.
+ */
 export function useFormSteps() {
-	const context = React.useContext(FormContext);
-	if (!context?.steps) {
+	const context = useContext(FormContext);
+	if (!context) {
 		throw new Error("useFormSteps must be used within a SendouForm with steps");
 	}
 
-	const { steps, currentStepIdx, goToStep } = context;
+	const steps = () => {
+		const formSteps = context.steps();
+		if (!formSteps) {
+			throw new Error(
+				"useFormSteps must be used within a SendouForm with steps",
+			);
+		}
+
+		return formSteps;
+	};
 
 	return {
 		steps,
-		currentStep: steps[currentStepIdx],
+		currentStep: () => steps()[context.currentStepIdx()],
 		goToStep: (stepName: string) =>
-			goToStep(steps.findIndex((step) => step.name === stepName)),
+			context.goToStep(steps().findIndex((step) => step.name === stepName)),
 	};
 }
 
@@ -553,196 +591,216 @@ export function useFormSteps() {
  * the form focuses that field's error. Called with the field name, e.g. `brackets[2].name`.
  */
 export function useFieldRevealer(reveal: (fieldName: string) => void) {
-	const context = React.useContext(FormContext);
-	const revealRef = useLatestRef(reveal);
+	const context = useContext(FormContext);
 
-	const register = context?.registerFieldRevealer;
-	React.useEffect(
-		() => register?.((fieldName) => revealRef.current(fieldName)),
-		[register],
-	);
+	onSettled(() => context?.registerFieldRevealer(reveal));
 }
 
 function FormStepper() {
 	const { t } = useTranslation(["forms"]);
-	const context = React.useContext(FormContext);
-	const store = context?.store ?? EMPTY_FORM_STORE;
-	const getClientErrors = () => store.clientErrors;
-	const clientErrors = React.useSyncExternalStore(
-		store.subscribe,
-		getClientErrors,
-		getClientErrors,
-	);
+	const context = useContext(FormContext);
 
-	if (!context?.steps) return null;
-	const { steps, currentStepIdx, goToStep, serverErrors } = context;
-
-	const erroredStepIdxs = new Set(
-		[...Object.keys(clientErrors), ...Object.keys(serverErrors)].map(
-			(fieldName) => stepIdxOfField(steps, fieldName),
-		),
-	);
+	const erroredStepIdxs = createMemo(() => {
+		if (!context) return new Set<number>();
+		const fieldNames = [
+			...Object.keys(context.state.clientErrors()),
+			...Object.keys(context.serverErrors()),
+		];
+		return new Set(
+			fieldNames.map((fieldName) => stepIdxOfField(context.steps(), fieldName)),
+		);
+	});
 
 	return (
-		<ol className={styles.stepper}>
-			{steps.map((step, stepIdx) => {
-				const isCurrent = stepIdx === currentStepIdx;
-				const hasErrors = erroredStepIdxs.has(stepIdx);
-				const isDone = stepIdx < currentStepIdx && !hasErrors;
+		<Show when={context?.steps()}>
+			{(steps) => (
+				<ol class={styles.stepper}>
+					<For each={steps()}>
+						{(step, stepIdx) => {
+							const isCurrent = () => stepIdx() === context?.currentStepIdx();
+							const hasErrors = () => erroredStepIdxs().has(stepIdx());
+							const isDone = () =>
+								stepIdx() < (context?.currentStepIdx() ?? 0) && !hasErrors();
 
-				return (
-					<li
-						key={step.name}
-						className={clsx(styles.stepperItem, {
-							[styles.stepperItemCurrent]: isCurrent,
-						})}
-					>
-						<button
-							type="button"
-							className={clsx(styles.stepperButton, {
-								[styles.stepperButtonCurrent]: isCurrent,
-								[styles.stepperButtonError]: hasErrors,
-							})}
-							aria-current={isCurrent ? "step" : undefined}
-							onClick={() => goToStep(stepIdx)}
-							data-testid={`form-step-button-${step.name}`}
-						>
-							<span className={styles.stepperNumber} aria-hidden="true">
-								{hasErrors ? "!" : isDone ? <Check size={14} /> : stepIdx + 1}
-							</span>
-							<span className={styles.stepperLabel}>{t(step.label)}</span>
-						</button>
-					</li>
-				);
-			})}
-		</ol>
+							return (
+								<li
+									class={[
+										styles.stepperItem,
+										{ [styles.stepperItemCurrent]: isCurrent() },
+									]}
+								>
+									<button
+										type="button"
+										class={[
+											styles.stepperButton,
+											{
+												[styles.stepperButtonCurrent]: isCurrent(),
+												[styles.stepperButtonError]: hasErrors(),
+											},
+										]}
+										aria-current={isCurrent() ? "step" : undefined}
+										onClick={() => context?.goToStep(stepIdx())}
+										data-testid={`form-step-button-${step.name}`}
+									>
+										<span class={styles.stepperNumber} aria-hidden="true">
+											{hasErrors() ? (
+												"!"
+											) : isDone() ? (
+												<Check size={14} />
+											) : (
+												stepIdx() + 1
+											)}
+										</span>
+										<span class={styles.stepperLabel}>
+											{t(step.label as never)}
+										</span>
+									</button>
+								</li>
+							);
+						}}
+					</For>
+				</ol>
+			)}
+		</Show>
 	);
 }
 
-function FormStepFooter({
-	submitButton,
-	secondarySubmit,
-	isSubmitShownOnEveryStep,
-}: {
-	submitButton: React.ReactNode;
-	secondarySubmit: React.ReactNode;
+function FormStepFooter(props: {
+	submitButton: JSX.Element;
+	secondarySubmit: JSX.Element;
 	isSubmitShownOnEveryStep: boolean;
 }) {
 	const { t } = useTranslation(["forms", "common"]);
-	const context = React.useContext(FormContext);
-	if (!context?.steps) return null;
-
-	const { steps, currentStepIdx, goToStep } = context;
-	const isLastStep = currentStepIdx === steps.length - 1;
+	const context = useContext(FormContext);
+	const steps = () => context?.steps() ?? [];
+	const currentStepIdx = () => context?.currentStepIdx() ?? 0;
+	const isLastStep = () => currentStepIdx() === steps().length - 1;
 
 	return (
-		<div className={styles.stepFooter}>
-			{currentStepIdx > 0 ? (
-				<SendouButton
-					variant="outlined"
-					icon={<ArrowLeft />}
-					onClick={() => goToStep(currentStepIdx - 1)}
-				>
-					{t("common:actions.back")}
-				</SendouButton>
-			) : null}
-			<span className={styles.stepFooterProgress}>
-				{t("forms:steps.progress", {
-					current: currentStepIdx + 1,
-					total: steps.length,
-					step: t(steps[currentStepIdx].label),
-				})}
-			</span>
-			{isLastStep ? null : (
-				// a submit button so pressing enter in a field moves on, see `handleSubmit`
-				<SendouButton
-					type="submit"
-					variant={isSubmitShownOnEveryStep ? "outlined" : undefined}
-					icon={<ArrowRight />}
-					testId="form-next-step-button"
-				>
-					{t("common:actions.next")}
-				</SendouButton>
-			)}
-			{isLastStep || isSubmitShownOnEveryStep ? (
-				<>
-					{submitButton}
-					{secondarySubmit}
-				</>
-			) : null}
-		</div>
+		<Show when={context?.steps()}>
+			<div class={styles.stepFooter}>
+				{currentStepIdx() > 0 ? (
+					<SendouButton
+						variant="outlined"
+						icon={<ArrowLeft />}
+						onClick={() => context?.goToStep(currentStepIdx() - 1)}
+					>
+						{t("common:actions.back")}
+					</SendouButton>
+				) : null}
+				<span class={styles.stepFooterProgress}>
+					{t("forms:steps.progress", {
+						current: currentStepIdx() + 1,
+						total: steps().length,
+						step: t(steps()[currentStepIdx()]?.label as never),
+					})}
+				</span>
+				{isLastStep() ? null : (
+					// a submit button so pressing enter in a field moves on, see `handleSubmit`
+					<SendouButton
+						type="submit"
+						variant={props.isSubmitShownOnEveryStep ? "outlined" : undefined}
+						icon={<ArrowRight />}
+						testId="form-next-step-button"
+					>
+						{t("common:actions.next")}
+					</SendouButton>
+				)}
+				{isLastStep() || props.isSubmitShownOnEveryStep ? (
+					<>
+						{props.submitButton}
+						{props.secondarySubmit}
+					</>
+				) : null}
+			</div>
+		</Show>
 	);
 }
 
-function createFormStore(
+function createFormState(
 	initialValues: Record<string, unknown>,
-	initialClientErrors: Partial<Record<string, string>>,
-): FormStore {
-	const listeners = new Set<() => void>();
-	const notify = () => {
-		for (const listener of listeners) {
-			listener();
-		}
+	initialClientErrors: FieldErrors,
+): FormState {
+	const [values, setValuesSignal] = createSignal(initialValues);
+	const [clientErrors, setClientErrorsSignal] =
+		createSignal(initialClientErrors);
+
+	const state: FormState = {
+		values: () => {
+			values();
+			return state.latest.values;
+		},
+		clientErrors: () => {
+			clientErrors();
+			return state.latest.clientErrors;
+		},
+		latest: {
+			values: initialValues,
+			clientErrors: initialClientErrors,
+			dirty: false,
+		},
+		setValues(next) {
+			state.latest.values = next;
+			setValuesSignal(() => next);
+		},
+		setClientErrors(next) {
+			state.latest.clientErrors = next;
+			setClientErrorsSignal(() => next);
+		},
 	};
 
-	const store: FormStore = {
-		values: initialValues,
-		clientErrors: initialClientErrors,
-		dirty: false,
-		subscribe(listener) {
-			listeners.add(listener);
-			return () => listeners.delete(listener);
-		},
-		setValues(values) {
-			store.values = values;
-			notify();
-		},
-		setClientErrors(errors) {
-			store.clientErrors = errors;
-			notify();
-		},
-		// Read only at navigation time (unsaved-changes guard), so no notify.
-		setDirty(dirty) {
-			store.dirty = dirty;
-		},
-	};
-
-	return store;
+	return state;
 }
 
 interface FormActionDeps {
-	store: FormStore;
-	latest: React.RefObject<LatestFormProps>;
-	formRef: React.RefObject<HTMLElement | null>;
-	setHasSubmitted: React.Dispatch<React.SetStateAction<boolean>>;
-	setVisibleServerErrors: React.Dispatch<
-		React.SetStateAction<Partial<Record<string, string>>>
-	>;
-	setFallbackError: React.Dispatch<React.SetStateAction<string | null>>;
-	setCurrentStepIdx: React.Dispatch<React.SetStateAction<number>>;
+	state: FormState;
+	props: AnyFormProps;
+	mode: Accessor<FormMode>;
+	schema: Accessor<FormObjectSchema>;
+	steps: Accessor<ReadonlyArray<FormStepDefinition> | undefined>;
+	currentStepIdx: Accessor<number>;
+	hasSubmitted: Accessor<boolean>;
+	/** Sends the values to the form's mutation or the route's action. */
+	submit: (values: Record<string, unknown>) => Promise<void>;
+	t: (key: string) => string;
+	getForm: () => HTMLElement | undefined;
+	setHasSubmitted: (value: boolean) => void;
+	setVisibleServerErrors: (updater: (prev: FieldErrors) => FieldErrors) => void;
+	setFallbackError: (error: string | null) => void;
+	setCurrentStepIdx: (stepIdx: number) => void;
+	pushStepToUrl: (stepIdx: number) => void;
+	/** Marks a submission in flight, so the unsaved changes guard lets its redirect through. */
+	setSubmitInFlight: (inFlight: boolean) => void;
 }
 
-function useFormActions(deps: FormActionDeps) {
-	const [actions] = React.useState(() => createFormActions(deps));
-	return actions;
-}
-
-/**
- * Created once per form instance, reading current values/props through the store and `latest` ref,
- * so the form context stays referentially stable and fields skip re-rendering on unrelated changes.
- */
+/** Created once per form instance; reads props and state when called, so handlers always act on the latest. */
 function createFormActions({
-	store,
-	latest,
-	formRef,
+	state,
+	props,
+	mode,
+	schema,
+	steps,
+	currentStepIdx,
+	hasSubmitted,
+	submit,
+	t,
+	getForm,
 	setHasSubmitted,
 	setVisibleServerErrors,
 	setFallbackError,
 	setCurrentStepIdx,
+	pushStepToUrl,
+	setSubmitInFlight,
 }: FormActionDeps) {
 	// steps the user has tried to leave (or submitted), only their errors are shown so later steps don't greet the user with errors
 	const validatedStepIdxs = new Set<number>();
 	const fieldRevealers = new Set<FieldRevealer>();
+	// `hasSubmitted()` lags its write until the next flush, handlers in the same event read this
+	let hasSubmittedNow = untrack(hasSubmitted);
+	const markSubmitted = () => {
+		hasSubmittedNow = true;
+		setHasSubmitted(true);
+	};
 
 	const registerFieldRevealer = (revealer: FieldRevealer) => {
 		fieldRevealers.add(revealer);
@@ -752,29 +810,28 @@ function createFormActions({
 	};
 
 	registerFieldRevealer((fieldName) => {
-		const stepIdx = stepIdxOfField(latest.current.steps, fieldName);
+		const stepIdx = stepIdxOfField(steps(), fieldName);
 		if (stepIdx === -1) return;
 
 		setCurrentStepIdx(stepIdx);
-		latest.current.pushStepToUrl(stepIdx);
+		pushStepToUrl(stepIdx);
 	});
 
 	const revealField = (fieldName: string) => {
-		flushSync(() => {
-			for (const reveal of fieldRevealers) {
-				reveal(fieldName);
-			}
-		});
+		for (const reveal of fieldRevealers) {
+			reveal(fieldName);
+		}
+		flush();
 	};
 
 	const errorsOfValidatedSteps = (errors: Record<string, string>) => {
-		const { steps } = latest.current;
-		if (!steps) return errors;
+		const formSteps = steps();
+		if (!formSteps) return errors;
 
-		const allStepsValidated = validatedStepIdxs.size === steps.length;
+		const allStepsValidated = validatedStepIdxs.size === formSteps.length;
 		const result: Record<string, string> = {};
 		for (const [fieldName, error] of Object.entries(errors)) {
-			const stepIdx = stepIdxOfField(steps, fieldName);
+			const stepIdx = stepIdxOfField(formSteps, fieldName);
 			const isShown =
 				stepIdx === -1 ? allStepsValidated : validatedStepIdxs.has(stepIdx);
 			if (isShown) result[fieldName] = error;
@@ -783,45 +840,46 @@ function createFormActions({
 	};
 
 	const changeStep = (stepIdx: number) => {
-		flushSync(() => setCurrentStepIdx(stepIdx));
-		latest.current.pushStepToUrl(stepIdx);
+		setCurrentStepIdx(stepIdx);
+		flush();
+		pushStepToUrl(stepIdx);
 
-		const form = formRef.current;
+		const form = getForm();
 		if (form && form.getBoundingClientRect().top < 0) {
 			form.scrollIntoView({ block: "start" });
 		}
 	};
 
 	const goToStep = (targetIdx: number) => {
-		const { steps, currentStepIdx, schema } = latest.current;
-		if (!steps || targetIdx === currentStepIdx) return;
-		if (targetIdx < 0 || targetIdx >= steps.length) return;
+		const formSteps = steps();
+		const fromIdx = untrack(currentStepIdx);
+		if (!formSteps || targetIdx === fromIdx) return;
+		if (targetIdx < 0 || targetIdx >= formSteps.length) return;
 
-		if (targetIdx < currentStepIdx) {
+		if (targetIdx < fromIdx) {
 			changeStep(targetIdx);
 			return;
 		}
 
-		const errors = computeFieldErrors(schema, store.values);
-		for (let stepIdx = currentStepIdx; stepIdx < targetIdx; stepIdx++) {
+		const errors = computeFieldErrors(schema(), state.latest.values);
+		for (let stepIdx = fromIdx; stepIdx < targetIdx; stepIdx++) {
 			validatedStepIdxs.add(stepIdx);
 
 			const stepErrors = Object.fromEntries(
 				Object.entries(errors).filter(
-					([fieldName]) => stepIdxOfField(steps, fieldName) === stepIdx,
+					([fieldName]) => stepIdxOfField(formSteps, fieldName) === stepIdx,
 				),
 			);
 			if (Object.keys(stepErrors).length > 0) {
-				setHasSubmitted(true);
-				flushSync(() => {
-					store.setClientErrors(errorsOfValidatedSteps(errors));
-				});
+				markSubmitted();
+				state.setClientErrors(errorsOfValidatedSteps(errors));
+				flush();
 				scrollToFirstError(stepErrors);
 				return;
 			}
 		}
 
-		store.setClientErrors(errorsOfValidatedSteps(errors));
+		state.setClientErrors(errorsOfValidatedSteps(errors));
 		changeStep(targetIdx);
 	};
 
@@ -829,7 +887,7 @@ function createFormActions({
 		const errorFieldNames = Object.keys(errors);
 		if (errorFieldNames.length === 0) return;
 
-		revealField(firstErrorFieldName(latest.current, errorFieldNames));
+		revealField(firstErrorFieldName(steps(), schema(), errorFieldNames));
 
 		const firstError = findFirstErrorElementInDomOrder(errorFieldNames);
 		if (firstError) {
@@ -840,7 +898,7 @@ function createFormActions({
 			const firstErrorMessage = errors[firstErrorField];
 			setFallbackError(
 				firstErrorMessage
-					? `${latest.current.t(firstErrorMessage)} (${firstErrorField})`
+					? `${t(firstErrorMessage)} (${firstErrorField})`
 					: null,
 			);
 		}
@@ -848,12 +906,12 @@ function createFormActions({
 
 	const focusServerErrors = (errorEntries: Array<[string, string]>) => {
 		const errorFieldNames = errorEntries.map(([fieldName]) => fieldName);
-		revealField(firstErrorFieldName(latest.current, errorFieldNames));
+		revealField(firstErrorFieldName(steps(), schema(), errorFieldNames));
 
 		for (const [fieldName, errorMessage] of errorEntries) {
 			const errorElement = document.getElementById(errorMessageId(fieldName));
 			if (!errorElement) {
-				setFallbackError(`${latest.current.t(errorMessage)} (${fieldName})`);
+				setFallbackError(`${t(errorMessage)} (${fieldName})`);
 				return;
 			}
 		}
@@ -865,19 +923,18 @@ function createFormActions({
 	};
 
 	const validateAndPrepare = (): boolean => {
-		setHasSubmitted(true);
-		setVisibleServerErrors({});
+		markSubmitted();
+		setVisibleServerErrors(() => ({}));
 
-		for (const stepIdx of (latest.current.steps ?? []).keys()) {
+		for (const stepIdx of (steps() ?? []).keys()) {
 			validatedStepIdxs.add(stepIdx);
 		}
 
-		const newErrors = computeFieldErrors(latest.current.schema, store.values);
+		const newErrors = computeFieldErrors(schema(), state.latest.values);
 
 		if (Object.keys(newErrors).length > 0) {
-			flushSync(() => {
-				store.setClientErrors(newErrors);
-			});
+			state.setClientErrors(newErrors);
+			flush();
 			scrollToFirstError(newErrors);
 			return false;
 		}
@@ -886,37 +943,26 @@ function createFormActions({
 	};
 
 	const toInstants = (values: Record<string, unknown>) =>
-		wallClocksToInstants(
-			latest.current.schema,
-			values,
-			latest.current.timeZone,
-		);
+		wallClocksToInstants(schema(), values, props.timeZone);
 
 	const submitValues = (values: Record<string, unknown>) => {
-		const { fetcher, action, revalidateRoot } = latest.current;
-		const submitted = {
-			...toInstants(values),
-			[RENDERS_FIELD_ERRORS_KEY]: true,
-			...(revalidateRoot ? { revalidateRoot: true } : {}),
-		};
-		void holdRevalidationsDuring(() =>
-			fetcher.submit(submitted as unknown as Record<string, string>, {
-				method: "post",
-				action,
-				encType: "application/json",
-			}),
+		setSubmitInFlight(true);
+		void holdRevalidationsDuring(() => submit(toInstants(values))).finally(() =>
+			setSubmitInFlight(false),
 		);
 	};
 
 	const setClientError = (name: string, error: string | undefined) => {
+		const current = state.latest.clientErrors;
 		if (error === undefined) {
-			if (!(name in store.clientErrors)) return;
-			const next = { ...store.clientErrors };
+			if (!(name in current)) return;
+			const next = { ...current };
 			delete next[name];
-			store.setClientErrors(next);
+			state.setClientErrors(next);
 			return;
 		}
-		store.setClientErrors({ ...store.clientErrors, [name]: error });
+		if (current[name] === error) return;
+		state.setClientErrors({ ...current, [name]: error });
 	};
 
 	// server errors are keyed by positional path (e.g. `members[2].userId`); an edit makes the verdict for
@@ -930,7 +976,7 @@ function createFormActions({
 				key.startsWith(`${name}[`);
 			if (!Object.keys(prev).some(isStale)) return prev;
 
-			const next: Partial<Record<string, string>> = {};
+			const next: FieldErrors = {};
 			for (const [key, value] of Object.entries(prev)) {
 				if (!isStale(key)) next[key] = value;
 			}
@@ -939,17 +985,18 @@ function createFormActions({
 	};
 
 	const setValue = (name: string, newValue: unknown) => {
-		store.setDirty(true);
+		state.latest.dirty = true;
+		const values = state.latest.values;
 		if (name.includes(".") || name.includes("[")) {
-			store.setValues(
+			state.setValues(
 				setNestedValue(
-					seedArrayItemDefaults(latest.current.schema, store.values, name),
+					seedArrayItemDefaults(schema(), values, name),
 					name,
 					newValue,
 				),
 			);
 		} else {
-			store.setValues({ ...store.values, [name]: newValue });
+			state.setValues({ ...values, [name]: newValue });
 		}
 	};
 
@@ -957,15 +1004,14 @@ function createFormActions({
 		name: string,
 		updater: (prev: unknown) => unknown,
 	) => {
-		store.setDirty(true);
-		store.setValues({ ...store.values, [name]: updater(store.values[name]) });
+		state.latest.dirty = true;
+		const values = state.latest.values;
+		state.setValues({ ...values, [name]: updater(values[name]) });
 	};
 
 	const revalidateAll = (updatedValues: Record<string, unknown>) => {
-		store.setClientErrors(
-			errorsOfValidatedSteps(
-				computeFieldErrors(latest.current.schema, updatedValues),
-			),
+		state.setClientErrors(
+			errorsOfValidatedSteps(computeFieldErrors(schema(), updatedValues)),
 		);
 	};
 
@@ -974,57 +1020,60 @@ function createFormActions({
 
 		// before `onApply` since it may navigate synchronously (e.g. calendar filters) and the blocker
 		// would still see the form as dirty
-		store.setDirty(false);
-		latest.current.onApply?.(toInstants(store.values));
+		state.latest.dirty = false;
+		props.onApply?.(toInstants(state.latest.values));
 
 		submitValues(valuesToSubmit);
 	};
 
 	const onFieldChange = (changedName: string, changedValue: unknown) => {
-		const { schema, mode, onApply, hasSubmitted } = latest.current;
+		const formMode = mode();
+		if (formMode === "submit") return;
+
+		const values = state.latest.values;
 		const isNestedPath = changedName.includes(".") || changedName.includes("[");
 		const updatedValues = isNestedPath
-			? setNestedValue(store.values, changedName, changedValue)
-			: { ...store.values, [changedName]: changedValue };
+			? setNestedValue(values, changedName, changedValue)
+			: { ...values, [changedName]: changedValue };
 
-		const newErrors = computeTopLevelFieldErrors(schema, updatedValues);
-		store.setClientErrors(
-			mode === "client" && !hasSubmitted
-				? errorsAlreadyShown(newErrors, store.clientErrors)
+		const newErrors = computeTopLevelFieldErrors(schema(), updatedValues);
+		state.setClientErrors(
+			formMode === "client" && !hasSubmittedNow
+				? errorsAlreadyShown(newErrors, state.latest.clientErrors)
 				: newErrors,
 		);
 		const hasFieldErrors = Object.keys(newErrors).length > 0;
 
-		if (mode === "client") {
-			onApply?.(toInstants(updatedValues));
-		} else if (mode === "autoSubmit" && !hasFieldErrors) {
+		if (formMode === "client") {
+			props.onApply?.(toInstants(updatedValues));
+		} else if (formMode === "autoSubmit" && !hasFieldErrors) {
 			submitValues(updatedValues);
 		}
 	};
 
-	const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+	const handleSubmit = (e: SubmitEvent) => {
 		e.preventDefault();
 
 		// pressing enter in a text input submits implicitly, before the last step that means moving on
-		const { steps, currentStepIdx } = latest.current;
-		const submitter = (e.nativeEvent as SubmitEvent).submitter;
+		const formSteps = steps();
+		const stepIdx = untrack(currentStepIdx);
+		const submitter = e.submitter;
 		const isSubmitButtonPressed =
 			submitter instanceof HTMLElement &&
 			submitter.dataset.formSubmit !== undefined;
-		if (steps && currentStepIdx < steps.length - 1 && !isSubmitButtonPressed) {
-			goToStep(currentStepIdx + 1);
+		if (formSteps && stepIdx < formSteps.length - 1 && !isSubmitButtonPressed) {
+			goToStep(stepIdx + 1);
 			return;
 		}
 
 		if (!validateAndPrepare()) return;
 
-		const { onApply } = latest.current;
-		if (onApply) {
-			// see the same note in autoSubmit above
-			store.setDirty(false);
-			onApply(toInstants(store.values));
+		if (props.onApply) {
+			// see the same note in submitToServer above
+			state.latest.dirty = false;
+			props.onApply(toInstants(state.latest.values));
 		} else {
-			submitValues(store.values);
+			submitValues(state.latest.values);
 		}
 	};
 
@@ -1077,7 +1126,8 @@ function stepIdxOfField(
 
 /** The error to bring into view: of the earliest step, then by schema order. Field order on the page is only known once rendered. */
 function firstErrorFieldName(
-	{ steps, schema }: Pick<LatestFormProps, "steps" | "schema">,
+	steps: ReadonlyArray<FormStepDefinition> | undefined,
+	schema: FormObjectSchema,
 	errorFieldNames: string[],
 ) {
 	const schemaKeys = Object.keys(schema.entries);
@@ -1136,7 +1186,7 @@ function computeFieldErrors(
 // a change only updates errors already shown, new ones surface on blur
 function errorsAlreadyShown(
 	errors: Record<string, string>,
-	previousErrors: Partial<Record<string, string>>,
+	previousErrors: FieldErrors,
 ) {
 	return Object.fromEntries(
 		Object.entries(errors).filter(([name]) => name in previousErrors),
@@ -1155,16 +1205,16 @@ function computeTopLevelFieldErrors(
 	return errors;
 }
 
-function buildInitialValues<T extends v.ObjectEntries>(
-	schema: FormObjectSchema<T>,
-	defaultValues?: Partial<v.InferInput<v.ObjectSchema<T, undefined>>> | null,
+function buildInitialValues(
+	schema: FormObjectSchema,
+	defaultValues?: Record<string, unknown> | null,
 ): Record<string, unknown> {
 	const result: Record<string, unknown> = {};
 
 	for (const [key, fieldSchema] of Object.entries(schema.entries)) {
 		const formField = getFormFieldMetadata(fieldSchema);
 
-		const defaultValue = defaultValues?.[key as keyof typeof defaultValues];
+		const defaultValue = defaultValues?.[key];
 		if (defaultValue !== undefined) {
 			if (formField?.type === "array" && Array.isArray(defaultValue)) {
 				// only fieldset items get a `_key`; spreading would collapse e.g. `Date` into `{}`
@@ -1187,38 +1237,31 @@ function buildInitialValues<T extends v.ObjectEntries>(
 	return result;
 }
 
+/**
+ * The surrounding form's state and actions, see {@link FormContextValue}. Reading `values()` tracks
+ * every value, prefer {@link useFormValue} in a tracking scope that needs one.
+ */
 export function useFormFieldContext(): FormContextValue {
-	const context = React.useContext(FormContext);
-	const store = context?.store ?? EMPTY_FORM_STORE;
-
-	const getValues = () => store.values;
-	const values = React.useSyncExternalStore(
-		store.subscribe,
-		getValues,
-		getValues,
-	);
-	const getClientErrors = () => store.clientErrors;
-	const clientErrors = React.useSyncExternalStore(
-		store.subscribe,
-		getClientErrors,
-		getClientErrors,
-	);
-
+	const context = useContext(FormContext);
 	if (!context) {
 		throw new Error("useFormFieldContext must be used within a FormProvider");
 	}
 
 	return {
-		schema: context.schema,
-		defaultValues: context.defaultValues,
+		get schema() {
+			return context.schema;
+		},
+		get defaultValues() {
+			return context.defaultValues;
+		},
 		serverErrors: context.serverErrors,
-		clientErrors,
+		clientErrors: context.state.clientErrors,
 		hasSubmitted: context.hasSubmitted,
 		setClientError: context.setClientError,
 		clearServerError: context.clearServerError,
 		onFieldChange: context.onFieldChange,
 		readOnly: context.readOnly,
-		values,
+		values: context.state.values,
 		setValue: context.setValue,
 		setValueFromPrev: context.setValueFromPrev,
 		revalidateAll: context.revalidateAll,
@@ -1231,23 +1274,26 @@ export function useFormFieldContext(): FormContextValue {
  * Zone to read the form's `datetime` values in when showing them: `WALL_CLOCK_TIME_ZONE` when the form has a
  * `timeZone`, `undefined` (local time) otherwise.
  */
-export function useFormWallClockZone(): string | undefined {
-	const context = React.useContext(FormContext);
+export function useFormWallClockZone(): Accessor<string | undefined> {
+	const context = useContext(FormContext);
 
-	return context?.timeZone === undefined ? undefined : WALL_CLOCK_TIME_ZONE;
+	return () =>
+		context?.timeZone() === undefined ? undefined : WALL_CLOCK_TIME_ZONE;
 }
 
+/** The surrounding form's internals, `null` outside a form (a `FormField` given its `field` schema). */
 export function useOptionalFormFieldContext() {
-	return React.useContext(FormContext);
+	return useContext(FormContext);
 }
 
-/** Subscribes to one value by path (e.g. `"matches[2].mode"`), re-rendering only when it changes, unlike `useFormFieldContext`. */
-export function useFormValue(name: string): unknown {
-	const context = React.useContext(FormContext);
-	const store = context?.store ?? EMPTY_FORM_STORE;
+/** One value by path (e.g. `"matches[2].mode"`), updating only when it changes, unlike `useFormFieldContext().values`. */
+export function useFormValue(name: string | (() => string)): Accessor<unknown> {
+	const context = useContext(FormContext);
+	const path = typeof name === "function" ? name : () => name;
 
-	const getValue = () => getNestedValue(store.values, name);
-	return React.useSyncExternalStore(store.subscribe, getValue, getValue);
+	return createMemo(() =>
+		context ? getNestedValue(context.state.values(), path()) : undefined,
+	);
 }
 
 /** DOM order, not error-map order: schema order need not match rendered order. */

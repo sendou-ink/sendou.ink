@@ -1,6 +1,5 @@
-import * as React from "react";
-import { useTranslation } from "react-i18next";
-import { type MetaFunction, useLoaderData } from "react-router";
+import type { RouteProps } from "@solidjs/router";
+import { createMemo, createUniqueId, For, Show } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { UserSearch } from "~/components/elements/UserSearch";
 import { FormMessage } from "~/components/FormMessage";
@@ -11,47 +10,48 @@ import { useTranslatedTexts } from "~/form/fields/FormFieldWrapper";
 import { SendouForm } from "~/form/SendouForm";
 import type { ArrayItemRenderContext } from "~/form/types";
 import { errorMessageId } from "~/form/utils";
-import type { SerializeFrom } from "~/utils/remix";
-import { metaTags, ogPageImage } from "~/utils/remix";
+import { useMetaTags } from "~/hooks/useMetaTags";
+import { useTranslation } from "~/modules/i18n/useTranslation";
+import { ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import type { Unpacked } from "~/utils/types";
-import { action } from "../actions/calendar.$id.report-winners.server";
+import * as mutations from "../api/calendar-event-mutations";
+import type { EventResultsFormData } from "../api/calendar-event-queries";
+import * as queries from "../api/calendar-event-queries";
 import { CALENDAR_EVENT_RESULT } from "../calendar-constants";
 import {
 	EMPTY_REPORTED_PLAYER,
 	type ReportedPlayer,
 	reportWinnersFormSchema,
 } from "../calendar-report-winners-schemas";
-import { loader } from "../loaders/calendar.$id.report-winners.server";
-
-export { action, loader };
-
-export const meta: MetaFunction = (args) => {
-	return metaTags({
-		title: "Report winners",
-		image: ogPageImage("calendar"),
-		location: args.location,
-	});
-};
 
 export const handle: SendouRouteHandle = {
 	i18n: "calendar",
 };
 
-export default function ReportWinnersPage() {
+export default function ReportWinnersPage(
+	props: RouteProps<"/calendar/:id/report-winners">,
+) {
 	const { t } = useTranslation(["calendar"]);
-	const data = useLoaderData<typeof loader>();
+	const data = createMemo(() => queries.eventResultsForm(props.params.id));
+
+	useMetaTags(() => ({
+		title: "Report winners",
+		image: ogPageImage("calendar"),
+	}));
 
 	return (
 		<Main halfWidth>
 			<SendouForm
 				schema={reportWinnersFormSchema}
+				mutation={mutations.reportWinners}
 				title={t("calendar:forms.reportResultsHeader", {
-					eventName: data.name,
+					eventName: data().name,
 				})}
 				defaultValues={{
-					participantCount: data.participantCount ?? undefined,
-					teams: data.winners.map((team) => ({
+					eventId: data().eventId,
+					participantCount: data().participantCount ?? undefined,
+					teams: data().winners.map((team) => ({
 						teamName: team.teamName,
 						placement: team.placement,
 						players: team.players.map(playerToFormValue),
@@ -65,13 +65,13 @@ export default function ReportWinnersPage() {
 							{t("calendar:forms.reportResultsInfo")}
 						</FormMessage>
 						<FormField name="teams">
-							{({ itemName }: ArrayItemRenderContext) => (
-								<div className="stack md">
-									<FormField name={`${itemName}.teamName`} />
-									<FormField name={`${itemName}.placement`} />
-									<FormField name={`${itemName}.players`}>
-										{(props: CustomFieldRenderProps) => (
-											<PlayersFormField {...props} />
+							{(item: ArrayItemRenderContext) => (
+								<div class="stack md">
+									<FormField name={`${item.itemName}.teamName`} />
+									<FormField name={`${item.itemName}.placement`} />
+									<FormField name={`${item.itemName}.players`}>
+										{(fieldProps: CustomFieldRenderProps) => (
+											<PlayersFormField {...fieldProps} />
 										)}
 									</FormField>
 								</div>
@@ -85,7 +85,7 @@ export default function ReportWinnersPage() {
 }
 
 type LoadedPlayer = Unpacked<
-	Unpacked<SerializeFrom<typeof loader>["winners"]>["players"]
+	Unpacked<EventResultsFormData["winners"]>["players"]
 >;
 
 function playerToFormValue(player: LoadedPlayer): ReportedPlayer {
@@ -94,42 +94,42 @@ function playerToFormValue(player: LoadedPlayer): ReportedPlayer {
 		: { type: "NAME", name: player.name };
 }
 
-function PlayersFormField({
-	name,
-	value,
-	onChange,
-	error,
-}: CustomFieldRenderProps) {
+function PlayersFormField(props: CustomFieldRenderProps) {
 	const { t } = useTranslation(["calendar"]);
-	const { translatedError } = useTranslatedTexts({ error });
-	const players = value as Array<ReportedPlayer>;
+	const { translatedError } = useTranslatedTexts({ error: () => props.error });
+	const players = () => props.value as Array<ReportedPlayer>;
 
 	const handlePlayerChange = (index: number, newPlayer: ReportedPlayer) => {
-		onChange(players.map((player, i) => (i === index ? newPlayer : player)));
+		props.onChange(
+			players().map((player, i) => (i === index ? newPlayer : player)),
+		);
 	};
 
 	return (
-		<div className="stack md">
-			{players.map((player, i) => (
-				<PlayerInput
-					key={i}
-					index={i}
-					player={player}
-					onPlayerChange={handlePlayerChange}
-				/>
-			))}
-			{translatedError ? (
-				<FormMessage type="error" id={errorMessageId(name)}>
-					{translatedError}
-				</FormMessage>
-			) : null}
-			<div className="stack horizontal sm mt-2">
+		<div class="stack md">
+			<For each={players()} keyed={false}>
+				{(player, i) => (
+					<PlayerInput
+						index={i}
+						player={player()}
+						onPlayerChange={handlePlayerChange}
+					/>
+				)}
+			</For>
+			<Show when={translatedError()}>
+				{(error) => (
+					<FormMessage type="error" id={errorMessageId(props.name)}>
+						{error()}
+					</FormMessage>
+				)}
+			</Show>
+			<div class="stack horizontal sm mt-2">
 				<SendouButton
 					size="small"
 					variant="outlined"
-					onClick={() => onChange([...players, EMPTY_REPORTED_PLAYER])}
+					onClick={() => props.onChange([...players(), EMPTY_REPORTED_PLAYER])}
 					isDisabled={
-						players.length === CALENDAR_EVENT_RESULT.MAX_PLAYERS_LENGTH
+						players().length === CALENDAR_EVENT_RESULT.MAX_PLAYERS_LENGTH
 					}
 				>
 					{t("calendar:forms.team.player.add")}
@@ -137,8 +137,8 @@ function PlayersFormField({
 				<SendouButton
 					size="small"
 					variant="destructive"
-					onClick={() => onChange(players.slice(0, -1))}
-					isDisabled={players.length === 1}
+					onClick={() => props.onChange(players().slice(0, -1))}
+					isDisabled={players().length === 1}
 				>
 					{t("calendar:forms.team.player.remove")}
 				</SendouButton>
@@ -147,57 +147,67 @@ function PlayersFormField({
 	);
 }
 
-function PlayerInput({
-	index,
-	player,
-	onPlayerChange,
-}: {
+function PlayerInput(props: {
 	index: number;
 	player: ReportedPlayer;
 	onPlayerChange: (index: number, newPlayer: ReportedPlayer) => void;
 }) {
 	const { t } = useTranslation(["calendar"]);
-	const id = React.useId();
+	const id = createUniqueId();
 
-	const asPlainInput = player.type === "NAME";
-	const label = t("calendar:forms.team.player.header", { number: index + 1 });
+	const asPlainInput = () => props.player.type === "NAME";
+	const label = () =>
+		t("calendar:forms.team.player.header", { number: props.index + 1 });
 
 	return (
-		<div className="stack horizontal sm items-end">
-			<div className="w-full">
-				{player.type === "NAME" ? (
-					<>
-						<Label htmlFor={id}>{label}</Label>
-						<input
-							id={id}
-							value={player.name ?? ""}
-							onChange={(e) =>
-								onPlayerChange(index, { type: "NAME", name: e.target.value })
+		<div class="stack horizontal sm items-end">
+			<div class="w-full">
+				<Show
+					when={asPlainInput()}
+					fallback={
+						<UserSearch
+							label={label()}
+							initialUserId={
+								props.player.type === "USER"
+									? (props.player.id ?? undefined)
+									: undefined
 							}
-							maxLength={CALENDAR_EVENT_RESULT.MAX_PLAYER_NAME_LENGTH}
+							onChange={(user) =>
+								props.onPlayerChange(props.index, {
+									type: "USER",
+									id: user?.id ?? null,
+								})
+							}
 						/>
-					</>
-				) : (
-					<UserSearch
-						label={label}
-						initialUserId={player.id ?? undefined}
-						onChange={(user) =>
-							onPlayerChange(index, { type: "USER", id: user?.id ?? null })
+					}
+				>
+					<Label for={id}>{label()}</Label>
+					<input
+						id={id}
+						value={
+							props.player.type === "NAME" ? (props.player.name ?? "") : ""
 						}
+						onInput={(e) =>
+							props.onPlayerChange(props.index, {
+								type: "NAME",
+								name: e.currentTarget.value,
+							})
+						}
+						maxlength={CALENDAR_EVENT_RESULT.MAX_PLAYER_NAME_LENGTH}
 					/>
-				)}
+				</Show>
 			</div>
 			<SendouButton
 				size="small"
 				variant="minimal"
 				onClick={() =>
-					onPlayerChange(
-						index,
-						asPlainInput ? EMPTY_REPORTED_PLAYER : { type: "NAME", name: "" },
+					props.onPlayerChange(
+						props.index,
+						asPlainInput() ? EMPTY_REPORTED_PLAYER : { type: "NAME", name: "" },
 					)
 				}
 			>
-				{asPlainInput
+				{asPlainInput()
 					? t("calendar:forms.team.player.addAsUser")
 					: t("calendar:forms.team.player.addAsText")}
 			</SendouButton>

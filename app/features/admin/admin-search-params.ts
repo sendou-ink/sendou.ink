@@ -7,10 +7,10 @@ import * as ModLogPeriod from "./core/ModLogPeriod";
 
 export const adminSearchParams = SearchParams.define({
 	/** The page's tab: the helpdesk inbox, a moderation list or one of the staff tools. */
-	// read by the loader only to leave the helpdesk inbox's URL alone on the other tabs, see the route's `shouldRevalidate`
+	// read by the loader only to leave the helpdesk inbox's URL alone on the other tabs
 	tab: SP.param(v.picklist(ADMIN_TABS), {
 		default: "HELPDESK",
-		loader: false,
+		loader: true,
 		resets: ["modLogPage"],
 	}),
 	/** The mod log's month as `YYYY-MM`, `null` = the last 30 days. */

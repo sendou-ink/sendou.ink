@@ -1,4 +1,4 @@
-import * as React from "react";
+import { createMemo, createSignal, createUniqueId } from "solid-js";
 import { SendouDatePicker } from "~/components/elements/DatePicker";
 import { useFormWallClockZone } from "../SendouForm";
 import type { FormFieldProps } from "../types";
@@ -16,55 +16,51 @@ type DatetimeFormFieldProps = Omit<
 	disabled?: boolean;
 };
 
-export function DatetimeFormField({
-	name,
-	label,
-	bottomText,
-	error,
-	required,
-	onBlur,
-	value,
-	onChange,
-	granularity = "minute",
-	disabled,
-}: DatetimeFormFieldProps) {
-	const id = React.useId();
+export function DatetimeFormField(props: DatetimeFormFieldProps) {
+	const id = createUniqueId();
 	const wallClockZone = useFormWallClockZone();
-	const [hasBadInput, setHasBadInput] = React.useState(false);
-	const displayedError =
-		error && hasBadInput ? "forms:errors.invalidDate" : error;
+	const [hasBadInput, setHasBadInput] = createSignal(false);
+	const displayedError = () =>
+		props.error && hasBadInput() ? "forms:errors.invalidDate" : props.error;
+
+	const aria = createMemo(() =>
+		ariaAttributes({
+			name: props.name,
+			bottomText: props.bottomText,
+			error: displayedError(),
+			required: props.required,
+		}),
+	);
 
 	const handleChange = (
 		val: Date | null,
 		{ isBadInput }: { isBadInput: boolean },
 	) => {
 		setHasBadInput(isBadInput);
-		onChange(val ?? undefined);
+		props.onChange(val ?? undefined);
 	};
 
 	return (
 		<FormFieldWrapper
 			id={id}
-			name={name}
-			label={label}
-			required={required}
-			error={displayedError}
-			bottomText={bottomText}
+			name={props.name}
+			label={props.label}
+			required={props.required}
+			error={displayedError()}
+			bottomText={props.bottomText}
 		>
 			<SendouDatePicker
 				id={id}
-				granularity={granularity}
-				disabled={disabled}
-				value={value ?? null}
+				granularity={props.granularity ?? "minute"}
+				disabled={props.disabled}
+				value={props.value ?? null}
 				onChange={handleChange}
-				timeZone={wallClockZone}
-				onBlur={() => onBlur?.()}
-				{...ariaAttributes({
-					name,
-					bottomText,
-					error: displayedError,
-					required,
-				})}
+				timeZone={wallClockZone()}
+				onBlur={() => props.onBlur?.()}
+				aria-invalid={aria()["aria-invalid"]}
+				aria-describedby={aria()["aria-describedby"]}
+				aria-errormessage={aria()["aria-errormessage"]}
+				aria-required={aria()["aria-required"]}
 			/>
 		</FormFieldWrapper>
 	);

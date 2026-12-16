@@ -1,9 +1,22 @@
-import { createMemoryRouter, RouterProvider } from "react-router";
-import { describe, expect, test } from "vitest";
+import { createSignal } from "solid-js";
+import { describe, expect, test, vi } from "vitest";
 import { page } from "vitest/browser";
-import { render } from "vitest-browser-react";
+import type { BroadcastMusicTrack } from "~/features/broadcast/broadcast-types";
+import type { ClipSource } from "~/features/broadcast/core/ClipTransfer";
 import * as MusicPlayback from "~/features/broadcast/core/MusicPlayback";
+import { render } from "~/utils/test-render";
 import { MusicControls } from "./MusicDashboard";
+
+vi.mock("~/glue/fetcher", () => ({
+	useFetcher: () => ({
+		data: () => undefined,
+		state: () => "idle",
+		submit: vi.fn(),
+		load: vi.fn(),
+	}),
+	pendingFetchers: () => 0,
+	pendingSubmissions: () => 0,
+}));
 
 const TRACK = {
 	id: "0".repeat(32),
@@ -50,30 +63,26 @@ function renderControls({
 	volumeUnderCasters: number | undefined;
 }) {
 	const tracks = [TRACK];
-	const router = createMemoryRouter([
-		{
-			path: "*",
-			element: (
-				<MusicControls
-					music={{
-						...MusicPlayback.start({ tracks, volume: 80, now: 0 }),
-						volumeUnderCasters,
-					}}
-					library={{
-						tracks,
-						files: [],
-						add: async () => ({ tracks, problems: [] }),
-						update: async () => tracks,
-						move: async () => tracks,
-						remove: async () => tracks,
-					}}
-					hasCasters={hasCasters}
-					now={0}
-					onShowLibrary={() => {}}
-				/>
-			),
-		},
-	]);
+	const [libraryTracks] = createSignal<BroadcastMusicTrack[] | null>(tracks);
+	const [libraryFiles] = createSignal<ClipSource[]>([]);
 
-	return render(<RouterProvider router={router} />);
+	return render(() => (
+		<MusicControls
+			music={{
+				...MusicPlayback.start({ tracks, volume: 80, now: 0 }),
+				volumeUnderCasters,
+			}}
+			library={{
+				tracks: libraryTracks,
+				files: libraryFiles,
+				add: async () => ({ tracks, problems: [] }),
+				update: async () => tracks,
+				move: async () => tracks,
+				remove: async () => tracks,
+			}}
+			hasCasters={hasCasters}
+			now={0}
+			onShowLibrary={() => {}}
+		/>
+	));
 }

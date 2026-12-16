@@ -1,4 +1,3 @@
-import type { LoaderFunctionArgs } from "react-router";
 import { MapPool } from "~/features/map-list-generator/core/map-pool";
 import * as TeamPick from "~/features/tournament/core/TeamPick";
 import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
@@ -9,6 +8,7 @@ import {
 	tournamentFromParams,
 	tournamentTeamsFullCached,
 } from "~/features/tournament-bracket/core/Tournament.server";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import type { SerializeFrom } from "~/utils/remix";
 import { badRequestIfFalsy } from "~/utils/remix.server";
 import { tournamentImportTeamsSearchParams } from "../tournament-admin-search-params";

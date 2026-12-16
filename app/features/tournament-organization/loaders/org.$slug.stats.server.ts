@@ -1,8 +1,8 @@
 import { addMonths, format, startOfMonth, subMonths } from "date-fns";
-import type { LoaderFunctionArgs } from "react-router";
 import * as R from "remeda";
 import { requirePermission } from "~/modules/permissions/guards.server";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import * as TournamentOrganizationRepository from "../TournamentOrganizationRepository.server";
 import {
 	ESTABLISHED_ORG,

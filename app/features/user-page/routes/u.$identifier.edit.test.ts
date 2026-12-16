@@ -5,8 +5,8 @@ import { db } from "~/db/sql";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import type { ImageFieldValue } from "~/form/image-field";
 import { wrappedAction } from "~/utils/Test";
+import { action as editUserProfileAction } from "../actions/u.$identifier.edit.server";
 import type { userEditProfileBaseSchema } from "../user-page-schemas";
-import { action as editUserProfileAction } from "./u.$identifier.edit";
 
 const action = wrappedAction<typeof userEditProfileBaseSchema>({
 	action: editUserProfileAction,

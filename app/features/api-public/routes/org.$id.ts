@@ -1,7 +1,7 @@
 import type { NotNull } from "kysely";
-import type { LoaderFunctionArgs } from "react-router";
 import { db } from "~/db/sql";
 import { tournamentOrganizationPage } from "~/features/tournament-organization/tournament-organization-urls";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import {
 	concatUserSubmittedImagePrefix,
 	jsonArrayFrom,

@@ -1,9 +1,9 @@
-import { lazy } from "react";
-import type { MetaFunction } from "react-router";
+import { Loading, lazy, Show } from "solid-js";
 import { Main } from "~/components/Main";
 import { Placeholder } from "~/components/Placeholder";
 import { useHydrated } from "~/hooks/useHydrated";
 import { useSearchParam } from "~/modules/search-params/hooks";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { navIconUrl, SCANNER_PAGE } from "~/utils/urls";
@@ -32,10 +32,9 @@ export const meta: MetaFunction = (args) => {
 // Everything below the shell assumes a browser (analyzer worker, IndexedDB,
 // WebCodecs, getUserMedia): nothing from core/worker/capture/store may be
 // imported at route-module top level — only inside this lazy client tree.
-const ScannerApp = lazy(() =>
-	import("~/features/scanner/components/ScannerApp").then((m) => ({
-		default: m.ScannerApp,
-	})),
+const ScannerApp = lazy(
+	() => import("~/features/scanner/components/ScannerApp"),
+	{ export: "ScannerApp" },
 );
 
 export default function ScannerPage() {
@@ -43,8 +42,12 @@ export default function ScannerPage() {
 	const [view] = useSearchParam(scannerSearchParams, "view");
 
 	return (
-		<Main bigger breakoutContainer={view === "coach"}>
-			{isHydrated ? <ScannerApp /> : <Placeholder />}
+		<Main bigger breakoutContainer={view() === "coach"}>
+			<Show when={isHydrated()} fallback={<Placeholder />}>
+				<Loading fallback={<Placeholder />}>
+					<ScannerApp />
+				</Loading>
+			</Show>
 		</Main>
 	);
 }

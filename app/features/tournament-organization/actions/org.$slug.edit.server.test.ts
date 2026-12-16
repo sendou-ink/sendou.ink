@@ -1,9 +1,12 @@
-import { type ActionFunctionArgs, RouterContextProvider } from "react-router";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as BadgeFactory from "~/db/seed/factories/BadgeFactory";
 import * as TournamentOrganizationFactory from "~/db/seed/factories/TournamentOrganizationFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { i18nMiddleware } from "~/modules/i18n/i18next.server";
+import {
+	type ActionFunctionArgs,
+	createRouterContextProvider,
+} from "~/utils/http";
 import { invariant } from "~/utils/invariant";
 import { wrappedAction } from "~/utils/Test";
 import * as TournamentOrganizationRepository from "../TournamentOrganizationRepository.server";
@@ -317,7 +320,7 @@ describe("action", () => {
 async function actionWithI18n(args: ActionFunctionArgs) {
 	let result: unknown;
 	await i18nMiddleware(
-		{ ...args, context: new RouterContextProvider() } as any,
+		{ ...args, context: createRouterContextProvider() } as any,
 		async () => {
 			result = await action(args);
 			return new Response();

@@ -1,6 +1,3 @@
-import clsx from "clsx";
-import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
 import { Avatar } from "~/components/Avatar";
 import {
 	Image,
@@ -11,6 +8,7 @@ import {
 } from "~/components/Image";
 import { LocaleTime } from "~/components/LocaleTime";
 import { SiteLogoMark } from "~/components/SiteLogoMark";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import type {
 	MainWeaponId,
 	ModeShort,
@@ -27,132 +25,112 @@ import {
 } from "~/utils/urls";
 import styles from "./FeedParts.module.css";
 
-export function UserName({
-	user,
-}: {
+export function UserName(props: {
 	user: Pick<CommonUser, "id" | "username" | "customUrl">;
 }) {
 	return (
-		<Link to={userPage(user)} className={styles.userName}>
-			{user.username}
-		</Link>
+		<a href={userPage(props.user)} class={styles.userName}>
+			{props.user.username}
+		</a>
 	);
 }
 
-export function UserStack({
-	users,
-	max = 5,
-}: {
+export function UserStack(props: {
 	users: Array<Pick<CommonUser, "id" | "avatar">>;
 	max?: number;
 }) {
-	const { shown, hiddenCount } = truncateWithOverflow(users, max);
+	const truncated = () => truncateWithOverflow(props.users, props.max ?? 5);
 
 	return (
-		<span className={styles.stack}>
-			{shown.map((user) => (
-				<Avatar
-					key={user.id}
-					user={user}
-					size="xxs"
-					className={styles.stackAvatar}
-				/>
+		<span class={styles.stack}>
+			{truncated().shown.map((user) => (
+				<Avatar user={user} size="xxs" class={styles.stackAvatar} />
 			))}
-			{hiddenCount > 0 ? (
-				<span className={styles.stackMore}>+{hiddenCount}</span>
+			{truncated().hiddenCount > 0 ? (
+				<span class={styles.stackMore}>+{truncated().hiddenCount}</span>
 			) : null}
 		</span>
 	);
 }
 
-export function LogoAvatar({
-	url,
-	name,
-	size = "xs",
-}: {
+export function LogoAvatar(props: {
 	url: string | null;
 	name: string;
 	size?: "xxs" | "xs" | "sm" | "xsm";
 }) {
 	return (
 		<Avatar
-			url={url}
-			identiconInput={name}
-			size={size}
-			className={styles.logo}
+			url={props.url}
+			identiconInput={props.name}
+			size={props.size ?? "xs"}
+			class={styles.logo}
 		/>
 	);
 }
 
 /** Post avatar of sendou.ink itself */
 export function SiteLogoAvatar() {
-	return <SiteLogoMark className={styles.siteLogo} />;
+	return <SiteLogoMark class={styles.siteLogo} />;
 }
 
 /** Post avatar of a site feature, for posts not about any one user */
-export function NavIconAvatar({ navIcon }: { navIcon: NavIcon }) {
-	return <Image path={navIconUrl(navIcon)} alt="" size={36} />;
+export function NavIconAvatar(props: { navIcon: NavIcon }) {
+	return <Image path={navIconUrl(props.navIcon)} alt="" size={36} />;
 }
 
-export function WinLoss({ isWin }: { isWin: boolean }) {
+export function WinLoss(props: { isWin: boolean }) {
 	return (
-		<span className={clsx(styles.winLoss, isWin ? styles.win : styles.loss)}>
-			{isWin ? "W" : "L"}
+		<span class={[styles.winLoss, props.isWin ? styles.win : styles.loss]}>
+			{props.isWin ? "W" : "L"}
 		</span>
 	);
 }
 
-export function MapTiles({
-	maps,
-	max = 6,
-}: {
+export function MapTiles(props: {
 	maps: Array<{ mode: ModeShort; stageId: StageId; isWin?: boolean }>;
 	max?: number;
 }) {
+	const max = () => props.max ?? 6;
+
 	return (
 		<>
-			<div className={styles.maps}>
-				{maps.slice(0, max).map((map, i) => (
-					<div
-						key={i}
-						className={clsx(styles.map, {
-							[styles.mapLost]: map.isWin === false,
-						})}
-					>
+			<div class={styles.maps}>
+				{props.maps.slice(0, max()).map((map) => (
+					<div class={[styles.map, { [styles.mapLost]: map.isWin === false }]}>
 						<StageImage
 							stageId={map.stageId}
-							className={styles.mapStage}
+							class={styles.mapStage}
 							containerClassName={styles.mapStageContainer}
 							width={160}
 						/>
-						<span className={styles.mapOverlay} />
-						<ModeImage mode={map.mode} size={16} className={styles.mapMode} />
+						<span class={styles.mapOverlay} />
+						<ModeImage mode={map.mode} size={16} class={styles.mapMode} />
 						{map.isWin !== undefined ? (
-							<span className={styles.mapResult}>
+							<span class={styles.mapResult}>
 								<WinLoss isWin={map.isWin} />
 							</span>
 						) : null}
 					</div>
 				))}
 			</div>
-			{maps.length > max ? (
-				<div className="text-xs text-lighter">
-					+{maps.length - max} more maps
+			{props.maps.length > max() ? (
+				<div class="text-xs text-lighter">
+					+{props.maps.length - max()} more maps
 				</div>
 			) : null}
 		</>
 	);
 }
 
-export function WeaponSlot({
-	weaponSplId,
-}: {
-	weaponSplId: MainWeaponId | null;
-}) {
+export function WeaponSlot(props: { weaponSplId: MainWeaponId | null }) {
 	return (
-		<span className={styles.weaponSlot}>
-			{weaponSplId !== null ? (
-				<WeaponImage weaponSplId={weaponSplId} variant="build" size={24} />
+		<span class={styles.weaponSlot}>
+			{props.weaponSplId !== null ? (
+				<WeaponImage
+					weaponSplId={props.weaponSplId}
+					variant="build"
+					size={24}
+				/>
 			) : (
 				<UnknownWeaponImage size={24} />
 			)}
@@ -160,31 +138,29 @@ export function WeaponSlot({
 	);
 }
 
-export function UnknownWeaponImage({ size }: { size: number }) {
+export function UnknownWeaponImage(props: { size: number }) {
 	return (
 		<OutlinedImage
 			path={abilityImageUrl("UNKNOWN")}
 			alt="Unknown weapon"
-			size={size}
+			size={props.size}
 		/>
 	);
 }
 
-export function WeaponName({ weaponSplId }: { weaponSplId: MainWeaponId }) {
+export function WeaponName(props: { weaponSplId: MainWeaponId }) {
 	const { t } = useTranslation(["weapons"]);
 
-	return <>{t(`weapons:MAIN_${weaponSplId}`)}</>;
+	return <>{t(`weapons:MAIN_${props.weaponSplId}`)}</>;
 }
 
-export function StageName({ stageId }: { stageId: StageId }) {
+export function StageName(props: { stageId: StageId }) {
 	const { t } = useTranslation(["game-misc"]);
 
-	return <>{t(`game-misc:STAGE_${stageId}`)}</>;
+	return <>{t(`game-misc:STAGE_${props.stageId}`)}</>;
 }
 
-export function TournamentRow({
-	tournament,
-}: {
+export function TournamentRow(props: {
 	tournament?: {
 		tournamentId: number | null;
 		name: string;
@@ -193,55 +169,65 @@ export function TournamentRow({
 		startsAt: number | null;
 	};
 }) {
-	if (!tournament?.tournamentId) return null;
-
 	return (
-		<div className={styles.tournamentRow}>
-			<LogoAvatar url={tournament.logoUrl} name={tournament.name} size="xs" />
-			<div className={styles.grow}>
-				<Link
-					to={tournamentPage(tournament.tournamentId)}
-					className={styles.strongLink}
-				>
-					{tournament.name}
-				</Link>
-				<div className="text-xs text-lighter">
-					{tournament.organizationName && tournament.startsAt
-						? `${tournament.organizationName}\u00a0· `
-						: tournament.organizationName}
-					{tournament.startsAt ? (
-						<span className="whitespace-nowrap">
-							<LocaleTime
-								inline
-								date={tournament.startsAt}
-								options={{ weekday: "short", month: "short", day: "numeric" }}
-							/>
-						</span>
-					) : null}
+		<>
+			{props.tournament?.tournamentId ? (
+				<div class={styles.tournamentRow}>
+					<LogoAvatar
+						url={props.tournament.logoUrl}
+						name={props.tournament.name}
+						size="xs"
+					/>
+					<div class={styles.grow}>
+						<a
+							href={tournamentPage(props.tournament.tournamentId)}
+							class={styles.strongLink}
+						>
+							{props.tournament.name}
+						</a>
+						<div class="text-xs text-lighter">
+							{props.tournament.organizationName && props.tournament.startsAt
+								? `${props.tournament.organizationName} · `
+								: props.tournament.organizationName}
+							{props.tournament.startsAt ? (
+								<span class="whitespace-nowrap">
+									<LocaleTime
+										inline
+										date={props.tournament.startsAt}
+										options={{
+											weekday: "short",
+											month: "short",
+											day: "numeric",
+										}}
+									/>
+								</span>
+							) : null}
+						</div>
+					</div>
 				</div>
-			</div>
-		</div>
+			) : null}
+		</>
 	);
 }
 
-export function DateBlock({ at }: { at: number }) {
+export function DateBlock(props: { at: number }) {
 	return (
-		<div className={styles.dateBlock}>
-			<div className={styles.dateBlockTop}>
-				<LocaleTime date={at} options={{ month: "short" }} />
+		<div class={styles.dateBlock}>
+			<div class={styles.dateBlockTop}>
+				<LocaleTime date={props.at} options={{ month: "short" }} />
 			</div>
-			<div className={styles.dateBlockDay}>
-				<LocaleTime date={at} options={{ day: "numeric" }} />
+			<div class={styles.dateBlockDay}>
+				<LocaleTime date={props.at} options={{ day: "numeric" }} />
 			</div>
 		</div>
 	);
 }
 
-export function DayTime({ at }: { at: number }) {
+export function DayTime(props: { at: number }) {
 	return (
 		<LocaleTime
 			inline
-			date={at}
+			date={props.at}
 			options={{
 				weekday: "short",
 				month: "short",

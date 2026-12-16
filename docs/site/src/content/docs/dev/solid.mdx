@@ -1,0 +1,146 @@
+---
+title: "Solid"
+description: "Writing UI on Solid 2.0, the glue that keeps loaders and actions, and moving routes off it."
+---
+
+// xxx: remove at the end of migration, but update other docs
+
+The UI runs on Solid 2.0: `solid-js`, `@solidjs/web` (DOM, SSR, server functions) and `@solidjs/router`. `@solidjs/vite-plugin` in start mode renders on the server and serves the app, there is no SolidStart. The app was ported from React 19 + React Router, which explains the shape of the glue described below.
+
+Solid 2.0 is not React and it is not Solid 1.x, and code pattern-matched from either is the most common source of bugs. Before writing Solid code read `node_modules/solid-js/CHEATSHEET.md` and `node_modules/solid-js/skills/solid-2.0/SKILL.md`. They are short and authoritative: `createResource`, `onMount`, `Suspense`, `<Index>`, `mergeProps`, `splitProps`, `classList`, `batch`, one-argument `createEffect` and path-style store setters don't exist in 2.0.
+
+## Diagnostics
+
+Dev builds print reactivity defects and hydration problems to the console as `[CODE] message` (`STRICT_READ_UNTRACKED`, `UNSTABLE_LIST_IDENTITY`, `SERVER_WRITE`, "Hydration key miss"…). Each one is a bug: fix the cause, the code's section in `node_modules/solid-js/skills/reactivity-diagnostics/SKILL.md` explains it. Never silence one with `untrack`, the value still goes stale and the warning was the only sign of it. Browser tests fail on any diagnostic printed while they run (`app/browser-test-setup.ts`). Check the console of the pages you touched on the dev server too.
+
+## Components
+
+- **Props are never destructured.** Write `function C(props: Props)` and read `props.x` where it is used. A default goes where the prop is read (`props.size ?? "medium"`), the rest of the props come from `omit(props, "class", "children")`. Avoid `merge({ size: "medium" }, props)` for defaults: a caller passing `size={undefined}` overrides the default.
+- **A component body runs once.** Nothing reactive is read at its top: `const x = props.a + 1` becomes `const x = () => props.a + 1`, or a `createMemo` when the derivation is expensive or shared. Props, signals, stores and loader data are read in JSX, memos, effect computes and handlers.
+- **No early returns that depend on props, state or data.** `if (!user()) return null` would freeze the first branch. Use `<Show>`, `<Switch>`/`<Match>` or a ternary in the JSX, and `<Show when={x()}>{(x) => …}</Show>` when the branch needs the narrowed value.
+- **Pass values to JSX props, not accessors**: `<Counter value={count()} />`.
+- **An inline conditional as a component prop with a dynamic branch** (`team={isAlpha() ? props.alpha : props.bravo}`, a `t()` call or JSX in a branch, `a() && b()`) compiles to a getter that creates a memo on every read. In hot lists, and for props read in several places, hoist it into a function (`const team = () => …`) and pass `team={team()}`. Where server and client read it in different places it shifts hydration ids. A conditional whose branches are literals or plain variables (`theme={dark() ? "dark" : "light"}`), a `??`, a comparison and an object or array literal create no memo, and neither does any attribute of a native element.
+- **Read a JSX-valued prop once.** Every read of `props.icon` creates new elements, so `props.icon ? <span>{props.icon}</span> : null` makes an orphan that steals a hydration key. Resolve it with `const icon = children(() => props.icon)` and read `icon()`. The same goes for `typeof props.children === "function"` checks.
+- **Context**: `<Ctx value={v}>` is the provider. `createContext<T>()` without a default throws when no provider is mounted, use `createContext<T | null>(null)` when the provider is optional. Values that change go through context as accessors or stores, never snapshots.
+- **No `cloneElement` or `Children`**: use context, a render prop or `children()`. An overlay hands its trigger the attributes it needs through `TriggerContext` (see [overlays.md](/dev/overlays/#triggers)).
+- **Refs**: `let el!: HTMLDivElement` with `ref={el}`, or `ref={(el) => …}` for DOM wiring. A component forwarding a ref takes a `ref` prop. Mutable instance values are plain `let`s.
+- **Lazy components**: `lazy(() => import("./X"), { export: "X" })` for a named export. The `.then((m) => ({ default: m.X }))` form breaks the hydration of a server-rendered lazy component.
+- **Portals**: `<Portal>` throws on the server. Render it only after hydration (`<Show when={hydrated()}>`) or from client-only state.
+
+### JSX
+
+- `class`, `for` and lowercase HTML attribute names (`tabindex`, `autocomplete`, `readonly`, `maxlength`, `popovertarget`, `commandfor`…). SVG attributes are kebab-case (`stroke-width`), `viewBox` keeps its case. Our own components take `class` too, never `className`.
+- `class` takes a string, an array and an object, so conditional classes are written `class={[styles.row, isActive() && styles.active, { [styles.wide]: wide() }]}`. When every entry can be falsy give the element a base class: the server renders `class=""` where the client renders none.
+- `style` takes kebab-case keys and explicit units: `style={{ "background-color": c, width: "10px" }}`.
+- An `aria-*` or `data-*` attribute that would be `false` is removed and `true` renders empty, so write `aria-expanded={open() ? "true" : "false"}`. Real boolean attributes (`disabled`, `hidden`, `checked`…) take booleans.
+- `innerHTML={html}`, never with user content.
+- Events are native: `e.currentTarget`, `onDblClick`. `onFocus`/`onBlur` don't bubble, on a container use `onFocusIn`/`onFocusOut`. A text input or textarea listens to `onInput`, checkboxes, radios and selects to `onChange`.
+- An event binding is not reactive: `onClick={cond() ? a : b}` is bound once. Decide inside one handler.
+- `createUniqueId()` for ids.
+
+### Lists
+
+- Data that can change (loader data, state) is rendered with `<For each={…}>`. A constant array may keep `.map`.
+- A list rebuilt from fresh objects (a `.map` in a memo, translated options) needs `<For keyed={(item) => item.id}>`. Otherwise every row is recreated whenever the array is rebuilt (`UNSTABLE_LIST_IDENTITY`).
+- In `<For>` the item is a plain value and the index an accessor; with `keyed={false}` or a key function the item is an accessor. Flow callbacks (`<For>`, `<Show>`, `<Match>`) are owners, not tracking scopes: read their accessor arguments in JSX, not at the top of the callback.
+
+## State and effects
+
+- `createSignal` for a value, `createStore` for an object, written through its draft: `setStore((s) => { s.user.name = "B"; })`.
+- State seeded from a prop and edited locally afterwards is `createSeededSignal(() => props.x)` (`~/hooks/seeded-signal`). Not `createSignal(() => props.x)`: that is a writable derived signal, which recomputes and drops the local writes whenever `props.x` changes (after a revalidation, say). Use the derived form only where the state should reset when its source changes.
+- Most effects are derivations in disguise: derive the value, or do the work in the event handler.
+- What remains is `createEffect(compute, apply)` with two functions: the compute tracks, the apply runs the side effect and may return its cleanup. Effects never compare, so read a memo in the compute to skip unchanged values.
+- `onSettled(() => { …; return cleanup; })` for setup once mounted (subscriptions, timers, measuring the DOM). It never runs on the server.
+- Never write a signal or store in a component body, a memo or an effect's compute. Writes go in handlers, `onSettled` and an effect's apply. Reads lag writes until the next microtask; `flush()` applies them now (tests mostly).
+- To land a write on its own before something that starts async work (closing a menu before `props.onSelect` navigates), wrap it in `onFlush(() => setOpen(false))`.
+- An input bound with `value={draft()}` keeps the typing in a draft signal written from `onInput` (`UNCOMMITTED_INPUT_OVERWRITTEN` otherwise).
+- Hand plain objects to non-reactive code (a class constructor, `JSON.stringify`, a worker) with `snapshot()`.
+
+## Server rendering and hydration
+
+The server renders every request in the same process and the client hydrates the result, so the first client render must produce exactly what the server did.
+
+- No `window`, `document` or storage at module scope or in a component body.
+- No module-scope signals or stores for request-dependent state, and no writes to signals during the server render (`SERVER_WRITE`). State belongs in a component or a provider.
+- A value only the browser knows (the viewport, storage, a subscription) starts as what the server rendered and switches in `onSettled`: `useHydrated()`, `useMediaQuery()`, `useExternalStore()` and `usePersistedState()` do this already. Render a `<Placeholder />` until hydrated when the server can't know the content.
+- Text derived from "now" (a countdown, "x minutes ago") reads the clock through `renderTimeNow()` (`~/glue/render-time`, used by `useAutoRerender`), so it hydrates to what the server rendered.
+- Data fetched only on the client lands in a signal filled from `onSettled`, so the server and the hydration render show the same loading state.
+- Don't read `useParams()` keys lazily in shared code: each first read creates a router memo that shifts hydration ids. Params come from the loader data or `useMatches()`.
+- An element made with `dynamic()` gets no `children` when it has none (`<Element {...attrs} />`, not `<Element>{list.length > 0 ? … : undefined}</Element>`): the server never reads the children of a void element (`<br>`, `<img>`), the client does, and the conditional's memo shifts every hydration id after it. Production prints nothing for the miss, the elements after it are orphaned or claimed by the wrong component.
+- Server output with nothing interactive in it that is costly to build again (rendered markdown) goes inside `<NoHydration>`, in an element the component owns and replaces whole when the input changes (`<Show keyed>`): hydration then leaves the server's elements as they are, and nothing tracks them afterwards. See `~/components/Markdown.tsx`.
+- JSX elements are cloned from a template's inert document: moving a live `<video>` or `<audio>` into one resets it. A holder for live media is made with `document.createElement`.
+
+## Primitives and hooks
+
+Shared primitives (`app/hooks/`, the modules' hooks) take accessors for arguments that can change (`useThing(() => props.id)`, constant arguments stay plain) and return accessors:
+
+- one value: `useUser()` returns `Accessor<LoggedInUser | undefined>`, called as `user()?.id`
+- an object: the fields that can change are accessors, functions stay functions, documented in the JSDoc
+- a tuple: `[Accessor<T>, setter]`, as `useSearchParamsTyped()` and `usePersistedState()` return
+
+Translations come from `useTranslation()` (`~/modules/i18n/useTranslation`), which returns `{ t, i18n }`. Call `t` in JSX or a memo so it follows a language switch. `Trans` from the same module takes its tag components as an array or record of `(text) => JSX` functions.
+
+Lucide icons are components in `~/components/icons/lucide`, under Lucide's own names: a new one is added by hand, its SVG children copied from lucide.dev into a `createIcon` entry. A button styles the icon it is given through `IconClassContext` (`~/components/icons/Icon`) rather than by cloning it; an icon component of our own reads `useIconClass()` and merges it into its class.
+
+## The glue
+
+`app/glue/` keeps React Router's route contract on top of Solid's router and server functions, so feature code kept its loaders, `defineAction` actions, `handle`, `meta` and the hooks reading them. The request side is followed end to end in [request-flow.md](/dev/request-flow/).
+
+| Piece | What it does |
+| --- | --- |
+| `page()` in `app/routes.ts` | A route definition: the lazy route module, the route's remote module, which search params its loader reads (`search`) and whether the module exports an `ErrorBoundary` |
+| `routes/x.remote.ts` | A `"use server"` module exposing `load` and `act`, which run the route's unchanged loader and action through `runLoader`/`runAction` (`~/glue/remote.server`) |
+| `useLoaderData<typeof loader>()` | The closest route's loader data (`~/glue/matches`). Top-level reads track the loader, the values are plain. Never destructure it |
+| `useRouteLoaderData(id)`, `useMatches()` | Another matched route's data (`"root"` for the root loader's), and every matched route root first with its `handle`, params and data |
+| `useFetcher()` | Submits to a route's action or loads a route's data (`~/glue/fetcher`). `useActionSubmit`, `<ActionButton>` and `SendouForm` submit through it |
+| `ErrorBoundary`, `clientAction`, `meta`, `handle` | Route module exports, as in React Router |
+| `useLocationKey`, `useNavigationType`, `useFormAction`, `isNavLinkActive` | React Router behaviour Solid's router lacks, kept for the code ported with it |
+
+After a submission the glue revalidates the loaders of the matched routes (the root's only when the submission sends `revalidateRoot`), and an SSE `revalidate` event does the same on other viewers' pages (`useTopicRevalidation`). Both leave out a loader the change can't have touched: when the action answers with a `revalidateScope`, or the event carries one, the routes listed for that scope in `~/features/chat/revalidation-scope` are skipped. A submission the server never answered (connection dropped, proxy error) reloads nothing and shows an error toast, with the page and what was typed on it left as they are.
+
+Plain anchors are links: the router intercepts every same-origin `<a href>`, and an `href` is always an absolute path from a URL builder. Navigations to resource routes (the public API, auth, downloads) become document loads on their own; `rel="external"` makes any other link one. `useNavigate`, `useLocation`, `useIsRouting`, `useBeforeLeave` and `revalidate` come straight from `@solidjs/router`.
+
+### Don't grow the glue
+
+The glue exists so the port could keep loaders and actions. It reimplements React Router behaviour on Solid and costs server time on every request. Don't add glue that reimplements what Solid's router or server functions provide natively: single-flight mutations, query caching, preloading and revalidation keys come free with server functions once a route leaves the glue. A hand-rolled single-flight was built and removed for this reason. New code moves toward native Solid primitives.
+
+## Leaving the glue, route by route
+
+A route can be at any of three levels, and the app works with a mix of them:
+
+| Level | Data | Mutations | Code |
+| --- | --- | --- | --- |
+| 1, the glue | One `load` per route calling its loader, read with `useLoaderData()` | One `act` per route calling the `defineAction` with its `_action` switch | `routes/x.remote.ts`, `loaders/x.server.ts`, `actions/x.server.ts` |
+| 2, idiomatic | Several `query()` server functions, each read where it is shown through `createMemo` or `createStore(fn)`, started by the route's `preload` | One server function per mutation, called from `action()`, with narrow revalidation keys and optimistic stores where they help | the feature's `api/` folder |
+| 3, streaming | `<Loading>` boundaries so slow regions stream | | per route |
+
+The article pages (`/a`, `/a/:slug`) are the first at level 2 and the worked example: `app/features/articles/api/article-queries.ts` holds their queries, `routes/a.$slug.tsx` reads one. The builds pages (`/builds`, `/builds/:slug` and its stats tabs) followed, the example of a query keyed by search params. The user builds pages (`/u/:identifier/builds` and `/new`) are the first with mutations: `app/features/user-page/api/user-build-mutations.ts`. The scrims pages (`/scrims`, `/scrims/new`, `/scrims/:id`) are the first kept live by SSE and with a chat room: `app/features/scrims/api/`. The calendar pages (`/calendar` and its event, form, report winners and LAN map pages, `/events`) followed, the event form the first with image uploads (`resolveImageFields` called in the mutation): `app/features/calendar/api/`. The SendouQ pages (`/q`, `/q/looking`, `/q/preparing`, `/q/ready`, `/tiers`) followed, the example of pages whose queries redirect between each other as the viewer's group changes state: `app/features/sendouq/api/`. Every other route is at level 1.
+
+What a level 2 page is made of:
+
+- **Queries** are `query(async (…args) => { "use server"; … }, "name")` in a file of the feature's `api/` folder, e.g. `api/article-queries.ts` (no JSDoc block at the top of the file, unlike a core module: what `*-queries.ts` and `*-mutations.ts` files are is said here, so it would only be noise), imported as `import * as queries from "../api/article-queries"` so the names leave out "query" (`queries.article(slug)`) (the server file boundary lets only `features/*/api/*.ts` modules and the glue's `.remote.ts` import `.server` code; the client build keeps the query and drops the body and its imports). A query is a GET request when read over HTTP, its arguments in the URL: anyone can call it with any values, whatever their TypeScript types say, so check them before they reach a file path, a size limit, a pattern or raw SQL, and never put a secret in them.
+- **Cache headers**: a query whose answer is the same for everyone returns `respond(value, { headers: { "Cache-Control": "public, max-age=…" } })` (`@solidjs/web`), so the browser and a CDN keep it. A cached answer outlives a deploy: the URL of a call is only its function id and arguments, so the new code may read the previous build's answer, whose shape may differ, until it expires (see the `xxx` in `api/article-queries.ts`). The router copies those headers onto the document when the server render reads the query; `cacheControlMiddleware` keeps documents and responses setting a cookie private whatever the query said.
+- **Preload and read**: the `page()` entry's `preload` starts the queries (`preload: ({ params }) => void articleQueries.article(params.slug as string)`, `routes.ts` naming the import after its feature) together with the module, on navigation and link intent. The page gets the router's route props (`props: RouteProps<"/a/:slug">`) and reads with `createMemo(() => queries.article(props.params.slug))`. With no `<Loading>` above it the navigation, and the server render, wait for it as for loader data.
+- **Head tags**: `useMetaTags(() => ({ title, description, image }))` (`~/hooks/useMetaTags`, `metaTags()`' arguments, the location filled in) in the page, instead of a `meta` export. It goes through Solid's head registry (`useHead`), where the glue puts the `meta` exports too, so the page's tags override the root's. Set them where the data is known.
+- **Not found**: a query throws for what doesn't exist (`notFoundIfNullish()`, `notFound()` of `~/utils/remix.server`), so the page reads a value that is always there. The thrown `Response` reaches the error page: in the server render with its status, which also answers the document, and on the client as the server function's failure carrying the same status. These helpers mark it with `markSafeError`, or production would hand the client a generic `Error` and the hydrating page would lose the error page; a query throwing anything else meant for the client marks it too.
+- **Search params**: a query reading the page's search params takes their parsed values, `definition.parse(new URLSearchParams(location.search))` in `preload` and `useLocationSearchParams(definition)` in the page (not the values of `useSearchParamsTyped`, which show a write ahead of its navigation), so both read the same cache entry (and CDN URL). Values that differ per viewer (a preference) stay off the arguments of a shared query, applied on the client instead (`routes/builds.$slug.tsx` sorts the abilities).
+- A `handle` (breadcrumbs) can't see the data: it gets none, only the match's params.
+- **Sharing a query's value** with the components of a page: the page reads it once and hands the accessor down in a context (`ScrimMatchContext` of `scrims-hooks.ts`, read with `useScrimMatch()`), the counterpart of `useLoaderData()` reading the closest loader. A query's type is `Awaited<ReturnType<typeof queries.x>>`, except for a query taking no arguments, which `ReturnType` makes `any` (it is typed `(...args: never[])`): infer it instead, `typeof queries.x extends (...args: never[]) => Promise<infer T> ? T : never`.
+- **User cards**: a query spreading `UserCardRepository.findAllByUserIds` into its value hands its `userCards` to the `UserCard`s below through `<UserCardsContext value={() => data().userCards}>` (`~/features/user-card/components/UserCard`), which they look in before the loaders.
+- **Kept live by SSE**: `useLiveQueries([queries.x.key])` (`~/features/chat/chat-hooks`) in the page has a broadcast revalidation refresh those queries, as it reruns the loaders on screen. It also refetches them after the event stream reconnects, as the broadcasts sent meanwhile are lost. The event still has to reach the page: through a topic subscribed with `useEventsTopic` (`~/features/events/events-hooks`) or its chat room. `useTopicRevalidation` is the level 1 counterpart, subscribing to a topic for the loaders on screen. While a mutation is in flight broadcasts wait, as they do for a submission.
+- **Chat rooms**: the `page()` entry's `chatRooms: (params) => queries.xChatRooms(params.id)` gives the global chat the rooms the page surfaces, a loader's `chatRooms` for a page with none. It is read outside the page, so the query answers `[]` rather than throwing.
+- **Mutations** are the exports of the feature's `api/*-mutations.ts`, a module starting with `"use server"`, imported as `* as mutations`. Each is `export const x = defineMutation(schema, async (input, { user }) => …)` (`~/form/mutation.server`), the counterpart of `defineAction`: like a query, anyone can call it with anything, so the wrapper requires a logged in user and parses the one argument with the schema (a 400 when it doesn't fit), and the argument's type comes from the schema. The directive has to be the module's: a function-level `"use server"` can't capture the schema and handler of a wrapper around it, so the check would run in the browser. Every export of such a module is a server function, so its helpers stay unexported. A mutation returns `reload({ revalidate: [...] })` or `redirect(url, { revalidate: [...] })` (`@solidjs/web`) naming the query keys it changed (`queries.userBuilds.key` refreshes every call of it); only those of the page shown next (the calling page or the redirect target), not of other pages whose data it also changed: a link back to such a page refetches it (the router reuses a kept result for 5 seconds only), and browser back may show the router's kept result until a broadcast or catch-up refreshes it, which we accept (a redirect replaces the history entry, so back from its target skips the page it came from); a level 1 route's loader data, such as a layout's, is named with `loaderRevalidationKey(routeId)` (`~/glue/route-table`). A redirect target's routes are collected in full whatever the keys, so a mutation never redirects to a level 1 page whose loader redirects in turn (`/to/:id` does, to its info, brackets or results page): the client gets an error, so it names the final page (`saveEvent` goes to `/to/:id/info`). `errorToastIfFalsy()` and the other toast helpers work as in an action: the toast goes to the calling page. A mutation racing other requests wraps its work in `refreshedOnConflict(run, refreshed)` (`~/form/mutation.server`): a `ConcurrentModificationError` (`~/utils/errors`, which `SendouQError` extends) answers with `refreshed()`, typically a `reload()` of the page's queries, so the user sees the current state instead of an error, as an action returning `null` did. The queries refreshed into its response run in the same request, which read the logged in user at its start: a mutation changing the user's own row (a preference) calls `refreshUser()` (`~/features/auth/core/user-context.server`) after the write, or they show the user as it was.
+- **Calling a mutation**: `useMutation(mutations.x)` (`~/hooks/useMutation`) wraps it in an `action()`, which is what makes it single-flight: the response carries the refreshed data of the named queries for the page shown next (the redirect target included, collected by `app/glue/server-functions-setup.server.ts`), so the page updates once and reads nothing again. It has a `pending()` accessor, shows an error toast when the call fails, and is created in the component that outlives the call (a dialog that closes on submit calls a mutation of its page). A write made just before the call joins the action's transaction and waits with it: `onFlush(() => close())` lands it now. `FormWithConfirm` takes the call as `onConfirm` and closes its dialog that way.
+- **Forms**: `SendouForm` takes `mutation={mutations.x}` in place of the route action, a mutation defined with `defineFormMutation(schemaServer, handler)`, which answers invalid values with the field errors the form shows (the prop takes no other kind). The handler returns `fieldErrors({ field: "ns:key" })` for its own; both revalidate nothing.
+
+The recipe for one route:
+
+1. **Split the loader into queries** along its return object: the guards (`requireUser`, params parsing) first, then one query per independent piece of data, split along what the mutations change so each can name only that (the scrim match page's maps are a query of their own, refreshed by every reported map, apart from the scrim). Each query is a `"use server"` function calling repositories and core modules exactly as the loader did and validating its arguments with the existing valibot schemas. A guard throws a redirect or an error status as the loader's did.
+2. **Preload and read.** The route's `preload` calls every query the page needs, which is what a mutation refreshes in the same response. Components read the query they display, the route stops using `useLoaderData`.
+3. **Split the action**: each `_action` case becomes its own mutation taking what the body held, defined with `defineMutation` or `defineFormMutation`, called through `useMutation` or `SendouForm`'s `mutation` (`<ActionButton>` takes no mutation yet: a button calls one in its `onClick`).
+4. **Pick the revalidation keys** of each mutation. Add optimistic updates only where the user benefits.
+5. **Move the tests** off `wrappedLoader`/`wrappedAction` to calling the server functions, a query through `readQuery(() => queries.x(…), { user })` and a mutation through `callMutation(() => mutations.x(…), { user })` (`~/utils/Test`).
+6. **Delete** the route's `.remote.ts`, loader and action files, and the `remote` and `search` of its `page()` entry.
+7. **Stream a slow region** with `<Loading>` if the page has one (level 3). The document waits for all route data until the whole app is at level 2, so a streaming region has to sit below guards that settle before the shell.
+
+Routes worth converting early are the ones where it pays off: one slow region, many independent mutations, or revalidated by SSE (the tournament match, tournament teams, the SendouQ match, lobbies). `app/glue/` is deleted once no route uses it.

@@ -1,10 +1,12 @@
 import { describe, expect, test, vi } from "vitest";
-import { render } from "vitest-browser-react";
+import { render } from "~/utils/test-render";
 import { SendouButton } from "./Button";
 
 describe("SendouButton", () => {
 	test("keeps its accessible name and focus while pending", async () => {
-		const screen = await render(<SendouButton isPending>Save</SendouButton>);
+		const screen = await render(() => (
+			<SendouButton isPending>Save</SendouButton>
+		));
 
 		const button = screen.getByRole("button", { name: "Save" });
 		await expect.element(button).toHaveAttribute("aria-busy", "true");
@@ -15,11 +17,11 @@ describe("SendouButton", () => {
 
 	test("ignores clicks while pending", async () => {
 		const onClick = vi.fn();
-		const screen = await render(
+		const screen = await render(() => (
 			<SendouButton isPending onClick={onClick}>
 				Save
-			</SendouButton>,
-		);
+			</SendouButton>
+		));
 
 		await screen.getByRole("button").click({ force: true });
 

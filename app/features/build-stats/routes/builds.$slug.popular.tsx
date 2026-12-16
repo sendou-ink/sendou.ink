@@ -1,11 +1,16 @@
-import { Layers, Shapes } from "lucide-react";
-import { useTranslation } from "react-i18next";
-import type { MetaFunction } from "react-router";
-import { useLoaderData } from "react-router";
+import type { RouteProps } from "@solidjs/router";
+import { createMemo, For, Show } from "solid-js";
 import { Ability } from "~/components/Ability";
 import { EmptyState } from "~/components/EmptyState";
 import { SendouSection } from "~/components/elements/Section";
+import { Layers, Shapes } from "~/components/icons/lucide";
 import { WeaponBuildsLayout } from "~/features/builds/components/WeaponBuildsLayout";
+import { useMetaTags } from "~/hooks/useMetaTags";
+import { useTranslation } from "~/modules/i18n/useTranslation";
+import type { MainWeaponId } from "~/modules/in-game-lists/types";
+import { useLocationSearchParams } from "~/modules/search-params/hooks";
+import { weaponNameSlugToId, weaponSlug } from "~/utils/english-weapon-names";
+import { ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import {
 	BUILDS_PAGE,
@@ -13,40 +18,17 @@ import {
 	outlinedMainWeaponImageUrl,
 	weaponBuildPage,
 } from "~/utils/urls";
-import {
-	metaTags,
-	ogPageImage,
-	type SerializeFrom,
-} from "../../../utils/remix";
+import * as queries from "../api/build-stats-queries";
 import { ANY_TIME } from "../build-stats-constants";
 import { buildStatsSearchParams } from "../build-stats-search-params";
 import { BuildStatsDateFilter } from "../components/BuildStatsDateFilter";
 import { PopularBuildCard } from "../components/PopularBuildCard";
-import { loader } from "../loaders/builds.$slug.popular.server";
 import styles from "./builds.$slug.popular.module.css";
-
-export { loader };
-
-export const shouldRevalidate = buildStatsSearchParams.shouldRevalidate;
-
-export const meta: MetaFunction<typeof loader> = (args) => {
-	if (!args.loaderData) return [];
-
-	return metaTags({
-		title: `${args.loaderData.weaponName} popular builds`,
-		ogTitle: `${args.loaderData.weaponName} Splatoon 3 popular builds`,
-		description: `List of most popular ability combinations for ${args.loaderData.weaponName}.`,
-		image: ogPageImage("builds"),
-		location: args.location,
-	});
-};
 
 export const handle: SendouRouteHandle = {
 	i18n: ["weapons", "builds"],
 	breadcrumb: ({ match }) => {
-		const data = match.loaderData as SerializeFrom<typeof loader> | undefined;
-
-		if (!data) return [];
+		const weaponId = weaponNameSlugToId(match.params.slug);
 
 		return [
 			{
@@ -54,144 +36,174 @@ export const handle: SendouRouteHandle = {
 				href: BUILDS_PAGE,
 				type: "IMAGE",
 			},
-			{
-				imgPath: outlinedMainWeaponImageUrl(data.weaponId),
-				href: weaponBuildPage(data.slug),
-				type: "IMAGE",
-			},
+			...(weaponId === null
+				? []
+				: [
+						{
+							imgPath: outlinedMainWeaponImageUrl(weaponId),
+							href: weaponBuildPage(match.params.slug!),
+							type: "IMAGE" as const,
+						},
+					]),
 		];
 	},
 };
 
-type PopularData = SerializeFrom<typeof loader>["popular"];
+type PopularData = Awaited<
+	ReturnType<typeof queries.weaponPopularBuilds>
+>["popular"];
 
-export default function PopularBuildsPage() {
-	const { t } = useTranslation(["builds"]);
-	const data = useLoaderData<typeof loader>();
+export default function PopularBuildsPage(
+	props: RouteProps<"/builds/:slug/popular">,
+) {
+	const { t } = useTranslation(["builds", "weapons"]);
+	const params = useLocationSearchParams(buildStatsSearchParams);
+	const data = createMemo(() =>
+		queries.weaponPopularBuilds(props.params.slug, params().date),
+	);
+	const weaponName = () => t(`weapons:MAIN_${data().weaponId}`);
+
+	useMetaTags(() => ({
+		title: `${weaponName()} popular builds`,
+		ogTitle: `${weaponName()} Splatoon 3 popular builds`,
+		description: `List of most popular ability combinations for ${weaponName()}.`,
+		image: ogPageImage("builds"),
+	}));
 
 	return (
-		<WeaponBuildsLayout
-			weaponId={data.weaponId}
-			weaponName={data.weaponName}
-			slug={data.slug}
-			buildsCount={data.buildsCount}
-			selectedTab="popular"
-		>
-			<div className="stack md-plus">
-				<BuildStatsDateFilter loaderDate={data.date} />
-				{data.popular.builds.length === 0 ? (
-					<EmptyState navItem="builds">
-						{data.popular.playersCount > 0
-							? t("builds:popular.noSharedBuilds")
-							: data.date === ANY_TIME
-								? t("builds:noBuildsForWeapon")
-								: t("builds:noBuildsMatchingFilters")}
-					</EmptyState>
-				) : (
-					<div className={styles.columns}>
-						<PopularBuilds popular={data.popular} />
-						<aside className="stack md-plus">
-							<Staples popular={data.popular} />
-							<BuildVariety popular={data.popular} />
+		<WeaponBuildsLayout weaponId={data().weaponId} selectedTab="popular">
+			<div class="stack md-plus">
+				<BuildStatsDateFilter resolvedDate={data().date} />
+				<Show
+					when={data().popular.builds.length !== 0}
+					fallback={
+						<EmptyState navItem="builds">
+							{data().popular.playersCount > 0
+								? t("builds:popular.noSharedBuilds")
+								: data().date === ANY_TIME
+									? t("builds:noBuildsForWeapon")
+									: t("builds:noBuildsMatchingFilters")}
+						</EmptyState>
+					}
+				>
+					<div class={styles.columns}>
+						<PopularBuilds
+							popular={data().popular}
+							weaponId={data().weaponId}
+							weaponName={weaponName()}
+						/>
+						<aside class="stack md-plus">
+							<Staples popular={data().popular} />
+							<BuildVariety popular={data().popular} />
 						</aside>
 					</div>
-				)}
+				</Show>
 			</div>
 		</WeaponBuildsLayout>
 	);
 }
 
-function PopularBuilds({ popular }: { popular: PopularData }) {
+function PopularBuilds(props: {
+	popular: PopularData;
+	weaponId: MainWeaponId;
+	weaponName: string;
+}) {
 	const { t } = useTranslation(["builds"]);
-	const data = useLoaderData<typeof loader>();
+	const slug = () => weaponSlug({ type: "MAIN", id: props.weaponId });
 
 	return (
-		<div className="stack md">
-			<ol className={styles.builds}>
-				{popular.builds.map((build) => (
-					<PopularBuildCard
-						key={build.id}
-						build={build}
-						mostPopularPlayersCount={popular.builds[0].playersCount}
-						weaponId={data.weaponId}
-						slug={data.slug}
-					/>
-				))}
+		<div class="stack md">
+			<ol class={styles.builds}>
+				{/* ranked, kept by position */}
+				<For each={props.popular.builds} keyed={false}>
+					{(build) => (
+						<PopularBuildCard
+							build={build()}
+							mostPopularPlayersCount={props.popular.builds[0].playersCount}
+							weaponId={props.weaponId}
+							slug={slug()}
+						/>
+					)}
+				</For>
 			</ol>
-			<p className="text-xs text-lighter text-center">
-				{t("builds:popular.explanation", { weapon: data.weaponName })}
+			<p class="text-xs text-lighter text-center">
+				{t("builds:popular.explanation", { weapon: props.weaponName })}
 			</p>
 		</div>
 	);
 }
 
-function Staples({ popular }: { popular: PopularData }) {
+function Staples(props: { popular: PopularData }) {
 	const { t } = useTranslation(["builds", "game-misc"]);
 
 	return (
 		<SendouSection title={t("builds:popular.staples.title")} icon={Layers}>
-			<p className="text-xs text-lighter">
+			<p class="text-xs text-lighter">
 				{t("builds:popular.staples.explanation", {
-					count: popular.builds.length,
+					count: props.popular.builds.length,
 				})}
 			</p>
-			<ul className={styles.staples}>
-				{popular.staples.map((staple) => (
-					<li key={staple.ability} className={styles.staple}>
-						<Ability ability={staple.ability} size="SUBTINY" />
-						<div className="stack xxs">
-							<div className="stack horizontal sm justify-between text-xs">
-								<span className="truncate">
-									{t(`game-misc:ABILITY_${staple.ability}`)}
-								</span>
-								<span className="font-semi-bold">
-									{staple.buildsCount}/{popular.builds.length}
-								</span>
+			<ul class={styles.staples}>
+				<For each={props.popular.staples} keyed={(staple) => staple.ability}>
+					{(staple) => (
+						<li class={styles.staple}>
+							<Ability ability={staple().ability} size="SUBTINY" />
+							<div class="stack xxs">
+								<div class="stack horizontal sm justify-between text-xs">
+									<span class="truncate">
+										{t(`game-misc:ABILITY_${staple().ability}`)}
+									</span>
+									<span class="font-semi-bold">
+										{staple().buildsCount}/{props.popular.builds.length}
+									</span>
+								</div>
+								<progress
+									class={styles.bar}
+									value={staple().buildsCount}
+									max={props.popular.builds.length}
+									aria-label={t(`game-misc:ABILITY_${staple().ability}`)}
+								/>
 							</div>
-							<progress
-								className={styles.bar}
-								value={staple.buildsCount}
-								max={popular.builds.length}
-								aria-label={t(`game-misc:ABILITY_${staple.ability}`)}
-							/>
-						</div>
-					</li>
-				))}
+						</li>
+					)}
+				</For>
 			</ul>
 		</SendouSection>
 	);
 }
 
-function BuildVariety({ popular }: { popular: PopularData }) {
+function BuildVariety(props: { popular: PopularData }) {
 	const { t } = useTranslation(["builds"]);
 
 	return (
 		<SendouSection title={t("builds:popular.variety.title")} icon={Shapes}>
-			<dl className={styles.varietyNumbers}>
+			<dl class={styles.varietyNumbers}>
 				<div>
-					<dt className="text-xs text-lighter">
+					<dt class="text-xs text-lighter">
 						{t("builds:popular.variety.players")}
 					</dt>
-					<dd className={styles.varietyNumber}>{popular.playersCount}</dd>
+					<dd class={styles.varietyNumber}>{props.popular.playersCount}</dd>
 				</div>
 				<div>
-					<dt className="text-xs text-lighter">
+					<dt class="text-xs text-lighter">
 						{t("builds:popular.variety.uniqueBuilds")}
 					</dt>
-					<dd className={styles.varietyNumber}>{popular.uniqueBuildsCount}</dd>
+					<dd class={styles.varietyNumber}>
+						{props.popular.uniqueBuildsCount}
+					</dd>
 				</div>
 			</dl>
-			<div className="stack xs">
+			<div class="stack xs">
 				<progress
-					className={styles.bar}
-					value={popular.topBuildsPercentage}
+					class={styles.bar}
+					value={props.popular.topBuildsPercentage}
 					max={100}
-					aria-label={`${popular.topBuildsPercentage}%`}
+					aria-label={`${props.popular.topBuildsPercentage}%`}
 				/>
-				<p className="text-xs">
+				<p class="text-xs">
 					{t("builds:popular.variety.topBuildsShare", {
-						percentage: popular.topBuildsPercentage,
-						count: popular.topBuildsCount,
+						percentage: props.popular.topBuildsPercentage,
+						count: props.popular.topBuildsCount,
 					})}
 				</p>
 			</div>

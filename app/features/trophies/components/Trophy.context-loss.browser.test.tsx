@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
-import { render } from "vitest-browser-react";
+import { render } from "~/utils/test-render";
 import { compressTrophyModel } from "../trophies-utils";
 import { Trophy, TrophyContextProvider } from "./Trophy";
 
@@ -44,7 +44,7 @@ vi.mock("picocad2-web", () => ({
 }));
 
 vi.mock("~/features/theme/core/provider", () => ({
-	useTheme: () => ({ userTheme: "auto", htmlThemeClass: "" }),
+	useTheme: () => ({ userTheme: () => "auto", htmlThemeClass: () => "" }),
 }));
 
 const MODEL = compressTrophyModel("{}");
@@ -72,7 +72,7 @@ function TwoTrophies() {
 
 describe("Trophy", () => {
 	test("redraws every trophy on a new context after the WebGL context is lost", async () => {
-		await render(<TwoTrophies />);
+		await render(() => <TwoTrophies />);
 		const lostContext = latestContext();
 		await expect.poll(() => liveViewersOn(lostContext)).toHaveLength(2);
 
@@ -85,7 +85,7 @@ describe("Trophy", () => {
 	});
 
 	test("shows the placeholder once the context keeps getting lost", async () => {
-		const screen = await render(<TwoTrophies />);
+		const screen = await render(() => <TwoTrophies />);
 
 		for (let i = 0; i < 5; i++) {
 			const contextCount = created.contexts.length;

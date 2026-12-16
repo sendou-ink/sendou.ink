@@ -1,21 +1,18 @@
-import { LogIn } from "lucide-react";
-import { useTranslation } from "react-i18next";
+import type { JSX } from "@solidjs/web";
+import { LogIn } from "~/components/icons/lucide";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { SendouButton } from "./elements/Button";
 import { SendouPopover } from "./elements/Popover";
 import styles from "./LogInPopover.module.css";
 import { LogInButtonContainer } from "./layout/LogInButtonContainer";
 
 /** Wraps a trigger a logged out user can't use, prompting them to log in instead. */
-export function LogInPopover({
-	children,
-}: {
-	children: React.ReactElement<Record<string, unknown>>;
-}) {
+export function LogInPopover(props: { children: JSX.Element }) {
 	const { t } = useTranslation(["common"]);
 
 	return (
-		<SendouPopover trigger={children} popoverClassName={styles.popover}>
-			<div className={styles.text}>{t("common:logInPrompt")}</div>
+		<SendouPopover trigger={props.children} popoverClassName={styles.popover}>
+			<div class={styles.text}>{t("common:logInPrompt")}</div>
 			<LogInButtonContainer>
 				<SendouButton
 					type="submit"

@@ -1,36 +1,34 @@
-import clsx from "clsx";
+import { revalidate } from "@solidjs/router";
 import { differenceInSeconds } from "date-fns";
-import { Check, Hourglass } from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
-import type { MetaFunction } from "react-router";
-import { useLoaderData, useRevalidator } from "react-router";
-import * as R from "remeda";
-import { ActionButton } from "~/components/ActionButton";
+import { createEffect, createMemo, For, Repeat } from "solid-js";
 import { Avatar } from "~/components/Avatar";
+import { SendouButton } from "~/components/elements/Button";
+import { Check, Hourglass } from "~/components/icons/lucide";
 import { Main } from "~/components/Main";
 import { useUser } from "~/features/auth/core/user";
-import { useTopicRevalidation } from "~/features/chat/chat-hooks";
+import { useLiveQueries } from "~/features/chat/chat-hooks";
+import { useEventsTopic } from "~/features/events/events-hooks";
 import {
 	UserCard,
+	UserCardsContext,
 	useUserCardData,
 } from "~/features/user-card/components/UserCard";
 import { useAutoRerender } from "~/hooks/useAutoRerender";
+import { useMetaTags } from "~/hooks/useMetaTags";
+import { useMutation } from "~/hooks/useMutation";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { databaseTimestampToDate } from "~/utils/dates";
 import { formatMinutesSeconds } from "~/utils/duration";
-import { metaTags, ogPageImage } from "~/utils/remix";
+import { ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { inGameNameWithoutDiscriminator } from "~/utils/strings";
 import { navIconUrl, SENDOUQ_READY_PAGE } from "~/utils/urls";
-import { action } from "../actions/q.ready.server";
+import * as mutations from "../api/q-mutations";
+import * as queries from "../api/q-queries";
 import { GroupLeaver } from "../components/GroupLeaver";
 import type { SQOwnGroup } from "../core/SendouQ.server";
-import { loader } from "../loaders/q.ready.server";
-import { readySchema } from "../q-action-schemas";
 import { SENDOUQ, sqGroupChannel } from "../q-constants";
 import styles from "./q.ready.module.css";
-
-export { action, loader };
 
 const EXPIRED_REVALIDATION_RETRY_MS = 5000;
 const READY_CHECK_SECONDS = SENDOUQ.READY_CHECK_MINUTES * 60;
@@ -46,217 +44,223 @@ export const handle: SendouRouteHandle = {
 	}),
 };
 
-export const meta: MetaFunction = (args) => {
-	return metaTags({
-		title: "SendouQ - Ready Check",
-		image: ogPageImage("sendouq"),
-		location: args.location,
-	});
-};
-
 export default function QReadyPage() {
 	const { t } = useTranslation(["q"]);
 	const user = useUser();
-	const data = useLoaderData<typeof loader>();
+	const data = createMemo(() => queries.sqReadyCheck());
+	const confirmReady = useMutation(mutations.confirmReady);
 
-	useTopicRevalidation(sqGroupChannel(data.group.id));
+	useEventsTopic(() => sqGroupChannel(data().group.id));
+	useLiveQueries([queries.sqReadyCheck.key]);
 
-	const ownIsReady = user ? data.readyUserIds.includes(user.id) : false;
+	useMetaTags(() => ({
+		title: "SendouQ - Ready Check",
+		image: ogPageImage("sendouq"),
+	}));
+
+	const ownIsReady = () => {
+		const userId = user()?.id;
+		return typeof userId === "number"
+			? data().readyUserIds.includes(userId)
+			: false;
+	};
 
 	return (
-		<Main className={styles.page}>
-			<div className="stack md items-center">
-				<Countdown expiresAt={data.expiresAt} />
-				<h2 className={styles.header}>{t("q:ready.header")}</h2>
-			</div>
-			<div className="stack md items-center">
-				{!ownIsReady ? (
-					<ActionButton schema={readySchema} action="CONFIRM_READY" size="big">
-						{t("q:ready.actions.ready")}
-					</ActionButton>
-				) : null}
-				<GroupLeaver type="LEAVE_GROUP" />
-			</div>
-			<div className={styles.sides}>
-				<OwnGroupRoster
-					members={data.group.members}
-					readyUserIds={data.readyUserIds}
-				/>
-				<div className={styles.versus} aria-hidden>
-					VS
+		<UserCardsContext value={() => data().userCards}>
+			<Main class={styles.page}>
+				<div class="stack md items-center">
+					<Countdown expiresAt={data().expiresAt} />
+					<h2 class={styles.header}>{t("q:ready.header")}</h2>
 				</div>
-				<OpponentStatus
-					memberCount={data.theirGroup.memberCount}
-					readyCount={data.theirGroup.readyCount}
-				/>
-			</div>
-		</Main>
+				<div class="stack md items-center">
+					{!ownIsReady() ? (
+						<SendouButton
+							size="big"
+							isPending={confirmReady.pending()}
+							onClick={() => void confirmReady()}
+						>
+							{t("q:ready.actions.ready")}
+						</SendouButton>
+					) : null}
+					<GroupLeaver type="LEAVE_GROUP" />
+				</div>
+				<div class={styles.sides}>
+					<OwnGroupRoster
+						members={data().group.members}
+						readyUserIds={data().readyUserIds}
+					/>
+					<div class={styles.versus} aria-hidden="true">
+						VS
+					</div>
+					<OpponentStatus
+						memberCount={data().theirGroup.memberCount}
+						readyCount={data().theirGroup.readyCount}
+					/>
+				</div>
+			</Main>
+		</UserCardsContext>
 	);
 }
 
-function Countdown({ expiresAt }: { expiresAt: number }) {
+function Countdown(props: { expiresAt: number }) {
 	const now = useAutoRerender("second");
-	const revalidator = useRevalidator();
 
-	const secondsLeft = Math.max(
-		0,
-		differenceInSeconds(databaseTimestampToDate(expiresAt), now),
+	const secondsLeft = () =>
+		Math.max(
+			0,
+			differenceInSeconds(databaseTimestampToDate(props.expiresAt), now()),
+		);
+
+	let lastRevalidatedAt: number | null = null;
+	let isRevalidating = false;
+	createEffect(
+		() => ({ isOver: secondsLeft() === 0, nowMs: now().getTime() }),
+		({ isOver, nowMs }) => {
+			// the ready check is resolved when someone asks for its state, so being
+			// the one who ran out of time we ask
+			if (!isOver || isRevalidating) return;
+
+			// a device clock running ahead of the server's sees the countdown end before it actually does
+			if (
+				lastRevalidatedAt !== null &&
+				nowMs - lastRevalidatedAt < EXPIRED_REVALIDATION_RETRY_MS
+			) {
+				return;
+			}
+
+			lastRevalidatedAt = nowMs;
+			isRevalidating = true;
+			void Promise.resolve(revalidate(queries.sqReadyCheck.key)).finally(() => {
+				isRevalidating = false;
+			});
+		},
 	);
 
-	const isOver = secondsLeft === 0;
-	const nowMs = now.getTime();
-	const lastRevalidatedAtRef = React.useRef<number | null>(null);
-	React.useEffect(() => {
-		// the ready check is resolved when someone asks for its state, so being
-		// the one who ran out of time we ask
-		if (!isOver || revalidator.state !== "idle") return;
-
-		// a device clock running ahead of the server's sees the countdown end before it actually does
-		const lastRevalidatedAt = lastRevalidatedAtRef.current;
-		if (
-			lastRevalidatedAt !== null &&
-			nowMs - lastRevalidatedAt < EXPIRED_REVALIDATION_RETRY_MS
-		) {
-			return;
-		}
-
-		lastRevalidatedAtRef.current = nowMs;
-		revalidator.revalidate();
-	}, [isOver, revalidator, nowMs]);
-
-	const timeLeftRatio = secondsLeft / READY_CHECK_SECONDS;
+	const timeLeftRatio = () => secondsLeft() / READY_CHECK_SECONDS;
 
 	return (
 		<div
-			className={clsx(styles.countdown, {
-				[styles.countdownUrgent]: secondsLeft <= 60,
-			})}
+			class={[
+				styles.countdown,
+				{ [styles.countdownUrgent]: secondsLeft() <= 60 },
+			]}
 			data-testid="ready-check-countdown"
 		>
-			<svg viewBox="0 0 120 120" className={styles.countdownRing} aria-hidden>
+			<svg
+				viewBox="0 0 120 120"
+				class={styles.countdownRing}
+				aria-hidden="true"
+			>
 				<circle
 					cx="60"
 					cy="60"
 					r={COUNTDOWN_RING_RADIUS}
-					className={styles.countdownRingTrack}
+					class={styles.countdownRingTrack}
 				/>
 				<circle
 					cx="60"
 					cy="60"
 					r={COUNTDOWN_RING_RADIUS}
-					className={styles.countdownRingLeft}
-					strokeDasharray={COUNTDOWN_RING_CIRCUMFERENCE}
-					strokeDashoffset={COUNTDOWN_RING_CIRCUMFERENCE * (1 - timeLeftRatio)}
-					// the clock has moved on since the server rendered
-					suppressHydrationWarning
+					class={styles.countdownRingLeft}
+					stroke-dasharray={String(COUNTDOWN_RING_CIRCUMFERENCE)}
+					stroke-dashoffset={
+						COUNTDOWN_RING_CIRCUMFERENCE * (1 - timeLeftRatio())
+					}
 				/>
 			</svg>
-			<span
-				className={styles.countdownTime}
-				// the clock has moved on since the server rendered
-				suppressHydrationWarning
-			>
-				{formatMinutesSeconds(secondsLeft)}
+			<span class={styles.countdownTime}>
+				{formatMinutesSeconds(secondsLeft())}
 			</span>
 		</div>
 	);
 }
 
-function OwnGroupRoster({
-	members,
-	readyUserIds,
-}: {
+function OwnGroupRoster(props: {
 	members: SQOwnGroup["members"];
 	readyUserIds: number[];
 }) {
 	return (
-		<section className={styles.side} data-testid="ready-check-own-group">
-			<ul className={styles.roster}>
-				{members.map((member) => (
-					<RosterMember
-						key={member.id}
-						member={member}
-						isReady={readyUserIds.includes(member.id)}
-					/>
-				))}
+		<section class={styles.side} data-testid="ready-check-own-group">
+			<ul class={styles.roster}>
+				<For each={props.members} keyed={(member) => member.id}>
+					{(member) => (
+						<RosterMember
+							member={member()}
+							isReady={props.readyUserIds.includes(member().id)}
+						/>
+					)}
+				</For>
 			</ul>
 		</section>
 	);
 }
 
-function RosterMember({
-	member,
-	isReady,
-}: {
+function RosterMember(props: {
 	member: SQOwnGroup["members"][number];
 	isReady: boolean;
 }) {
 	const { t } = useTranslation(["q"]);
-	const cardData = useUserCardData(member.id);
-
-	const StateIcon = isReady ? Check : Hourglass;
+	const cardData = useUserCardData(() => props.member.id);
 
 	return (
 		<li
-			className={clsx(styles.member, { [styles.memberReady]: isReady })}
-			data-testid={isReady ? "member-ready" : "member-not-ready"}
+			class={[styles.member, { [styles.memberReady]: props.isReady }]}
+			data-testid={props.isReady ? "member-ready" : "member-not-ready"}
 		>
 			<UserCard
-				userId={member.id}
+				userId={props.member.id}
 				withMutualFriends
-				className={styles.memberIdentity}
+				class={styles.memberIdentity}
 			>
-				<span className={styles.memberAvatar}>
+				<span class={styles.memberAvatar}>
 					<Avatar
-						user={member}
+						user={props.member}
 						size="sm"
-						sentiment={cardData?.privateNote?.sentiment}
+						sentiment={cardData()?.privateNote?.sentiment}
 					/>
-					<span className={styles.memberStateIcon}>
-						<StateIcon
-							aria-label={t(
-								isReady ? "q:ready.member.ready" : "q:ready.member.waiting",
-							)}
-						/>
+					<span class={styles.memberStateIcon}>
+						{props.isReady ? (
+							<Check aria-label={t("q:ready.member.ready")} />
+						) : (
+							<Hourglass aria-label={t("q:ready.member.waiting")} />
+						)}
 					</span>
 				</span>
-				<span className={clsx(styles.memberName, "truncate")}>
-					{member.inGameName
-						? inGameNameWithoutDiscriminator(member.inGameName)
-						: member.username}
+				<span class={[styles.memberName, "truncate"]}>
+					{props.member.inGameName
+						? inGameNameWithoutDiscriminator(props.member.inGameName)
+						: props.member.username}
 				</span>
 			</UserCard>
 		</li>
 	);
 }
 
-function OpponentStatus({
-	memberCount,
-	readyCount,
-}: {
-	memberCount: number;
-	readyCount: number;
-}) {
+function OpponentStatus(props: { memberCount: number; readyCount: number }) {
 	const { t } = useTranslation(["q"]);
 
 	return (
 		<section
-			className={clsx(styles.side, styles.opponent)}
+			class={[styles.side, styles.opponent]}
 			data-testid="ready-check-opponent"
 		>
-			<div className={styles.opponentHeading}>
-				<h3 className={styles.opponentLabel}>{t("q:ready.opponent")}</h3>
-				<span className={styles.opponentCount}>
-					{t("q:ready.readyCount", { ready: readyCount, total: memberCount })}
+			<div class={styles.opponentHeading}>
+				<h3 class={styles.opponentLabel}>{t("q:ready.opponent")}</h3>
+				<span class={styles.opponentCount}>
+					{t("q:ready.readyCount", {
+						ready: props.readyCount,
+						total: props.memberCount,
+					})}
 				</span>
 			</div>
-			<div className={styles.pips} aria-hidden>
-				{R.times(memberCount, (i) => (
-					<span
-						key={i}
-						className={clsx(styles.pip, { [styles.pipReady]: i < readyCount })}
-					/>
-				))}
+			<div class={styles.pips} aria-hidden="true">
+				<Repeat count={props.memberCount}>
+					{(i) => (
+						<span
+							class={[styles.pip, { [styles.pipReady]: i < props.readyCount }]}
+						/>
+					)}
+				</Repeat>
 			</div>
 		</section>
 	);

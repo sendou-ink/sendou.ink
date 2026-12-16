@@ -1,18 +1,18 @@
-import clsx from "clsx";
-import { CalendarDays, Pin } from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
-import { Link, type MetaFunction, useLoaderData } from "react-router";
+import { createEffect, createMemo, createSignal, For } from "solid-js";
 import { ActionButton } from "~/components/ActionButton";
 import { Avatar } from "~/components/Avatar";
 import { Divider } from "~/components/Divider";
 import { SendouButton } from "~/components/elements/Button";
+import { CalendarDays, Pin } from "~/components/icons/lucide";
 import { Main } from "~/components/Main";
 import { SubNav, SubNavLink } from "~/components/SubNav";
 import { ScheduleWeekDialog } from "~/features/availability/components/ScheduleWeekDialog";
 import { SendouForm } from "~/form/SendouForm";
+import { useLoaderData } from "~/glue/matches";
 import { markFriendRequestsSeen } from "~/hooks/useUnseenFriendRequests";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParam } from "~/modules/search-params/hooks";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { FRIENDS_PAGE } from "~/utils/urls";
@@ -35,11 +35,6 @@ import {
 import type { FriendsLoaderData } from "../loaders/friends.server";
 import styles from "./friends.module.css";
 
-export { action } from "../actions/friends.server";
-export { loader } from "../loaders/friends.server";
-
-export const shouldRevalidate = friendsSearchParams.shouldRevalidate;
-
 export const meta: MetaFunction = (args) => {
 	return metaTags({
 		title: "Friends",
@@ -54,17 +49,18 @@ export const handle: SendouRouteHandle = {
 export default function FriendsPage() {
 	const data = useLoaderData<FriendsLoaderData>();
 
-	const incomingRequestIds = data.incomingRequests
-		.map((request) => request.id)
-		.join(",");
+	const incomingRequestIds = createMemo(
+		() => data.incomingRequests.map((request) => request.id),
+		{ equals: (a, b) => a.join(",") === b.join(",") },
+	);
 
-	React.useEffect(() => {
-		markFriendRequestsSeen(data.incomingRequests.map((request) => request.id));
-	}, [incomingRequestIds]);
+	createEffect(incomingRequestIds, (ids) => {
+		markFriendRequestsSeen(ids);
+	});
 
 	return (
 		<Main halfWidth>
-			<div className="stack lg">
+			<div class="stack lg">
 				<SendFriendRequestSection />
 				<Divider />
 				{data.incomingRequests.length > 0 ? <IncomingRequestsSection /> : null}
@@ -80,7 +76,7 @@ function SendFriendRequestSection() {
 
 	return (
 		<section>
-			<h2 className="text-lg mb-2">{t("friends:sendRequest.title")}</h2>
+			<h2 class="text-lg mb-2">{t("friends:sendRequest.title")}</h2>
 			<SendouForm
 				schema={sendFriendRequestBaseSchema}
 				submitButtonText={t("friends:sendRequest.submit")}
@@ -97,44 +93,46 @@ function IncomingRequestsSection() {
 
 	return (
 		<section>
-			<h2 className="text-lg">{t("friends:incomingRequests.title")}</h2>
-			<div className="stack sm">
-				{data.incomingRequests.map((request) => (
-					<div key={request.id} className={styles.pendingRow}>
-						<Link to={request.sender.url} className={styles.pendingUser}>
-							<Avatar
-								user={{
-									id: request.sender.id,
-									avatar: request.sender.avatar,
-								}}
-								size="xxsm"
-							/>
-							<span className={clsx(styles.userName, "truncate")}>
-								{request.sender.username}
-							</span>
-						</Link>
-						<div className="stack horizontal sm">
-							<ActionButton
-								schema={acceptFriendRequestSchema}
-								action="ACCEPT_REQUEST"
-								fields={{ friendRequestId: request.id }}
-								variant="outlined"
-								size="miniscule"
-							>
-								{t("common:actions.accept")}
-							</ActionButton>
-							<ActionButton
-								schema={declineFriendRequestSchema}
-								action="DECLINE_REQUEST"
-								fields={{ friendRequestId: request.id }}
-								variant="minimal-destructive"
-								size="miniscule"
-							>
-								{t("common:actions.decline")}
-							</ActionButton>
+			<h2 class="text-lg">{t("friends:incomingRequests.title")}</h2>
+			<div class="stack sm">
+				<For each={data.incomingRequests} keyed={(request) => request.id}>
+					{(request) => (
+						<div class={styles.pendingRow}>
+							<a href={request().sender.url} class={styles.pendingUser}>
+								<Avatar
+									user={{
+										id: request().sender.id,
+										avatar: request().sender.avatar,
+									}}
+									size="xxsm"
+								/>
+								<span class={[styles.userName, "truncate"]}>
+									{request().sender.username}
+								</span>
+							</a>
+							<div class="stack horizontal sm">
+								<ActionButton
+									schema={acceptFriendRequestSchema}
+									action="ACCEPT_REQUEST"
+									fields={{ friendRequestId: request().id }}
+									variant="outlined"
+									size="miniscule"
+								>
+									{t("common:actions.accept")}
+								</ActionButton>
+								<ActionButton
+									schema={declineFriendRequestSchema}
+									action="DECLINE_REQUEST"
+									fields={{ friendRequestId: request().id }}
+									variant="minimal-destructive"
+									size="miniscule"
+								>
+									{t("common:actions.decline")}
+								</ActionButton>
+							</div>
 						</div>
-					</div>
-				))}
+					)}
+				</For>
 			</div>
 		</section>
 	);
@@ -146,33 +144,35 @@ function PendingRequestsSection() {
 
 	return (
 		<section>
-			<h2 className="text-lg">{t("friends:pendingRequests.title")}</h2>
-			<div className="stack sm">
-				{data.pendingRequests.map((request) => (
-					<div key={request.id} className={styles.pendingRow}>
-						<Link to={request.receiver.url} className={styles.pendingUser}>
-							<Avatar
-								user={{
-									id: request.receiver.id,
-									avatar: request.receiver.avatar,
-								}}
-								size="xxsm"
-							/>
-							<span className={clsx(styles.userName, "truncate")}>
-								{request.receiver.username}
-							</span>
-						</Link>
-						<ActionButton
-							schema={cancelFriendRequestSchema}
-							action="CANCEL_REQUEST"
-							fields={{ friendRequestId: request.id }}
-							variant="minimal-destructive"
-							size="miniscule"
-						>
-							{t("common:actions.cancel")}
-						</ActionButton>
-					</div>
-				))}
+			<h2 class="text-lg">{t("friends:pendingRequests.title")}</h2>
+			<div class="stack sm">
+				<For each={data.pendingRequests} keyed={(request) => request.id}>
+					{(request) => (
+						<div class={styles.pendingRow}>
+							<a href={request().receiver.url} class={styles.pendingUser}>
+								<Avatar
+									user={{
+										id: request().receiver.id,
+										avatar: request().receiver.avatar,
+									}}
+									size="xxsm"
+								/>
+								<span class={[styles.userName, "truncate"]}>
+									{request().receiver.username}
+								</span>
+							</a>
+							<ActionButton
+								schema={cancelFriendRequestSchema}
+								action="CANCEL_REQUEST"
+								fields={{ friendRequestId: request().id }}
+								variant="minimal-destructive"
+								size="miniscule"
+							>
+								{t("common:actions.cancel")}
+							</ActionButton>
+						</div>
+					)}
+				</For>
 			</div>
 		</section>
 	);
@@ -183,59 +183,65 @@ function FriendsListSection() {
 	const data = useLoaderData<FriendsLoaderData>();
 	const [viewParam] = useSearchParam(friendsSearchParams, "view");
 
-	const allCount = resolveShownItems("all", data).length;
-	const filterCounts: Record<ViewFilter, number> = {
-		friends: data.friends.length,
-		team: data.teamMembers.length,
-		all: allCount,
-	};
+	const filterCounts = createMemo(
+		(): Record<ViewFilter, number> => ({
+			friends: data.friends.length,
+			team: data.teamMembers.length,
+			all: resolveShownItems("all", data).length,
+		}),
+	);
 
-	const defaultFilter =
-		VIEW_FILTERS.find((key) => filterCounts[key] > 0) ?? "friends";
-	const filter = viewParam ?? defaultFilter;
+	const filter = () =>
+		viewParam() ??
+		VIEW_FILTERS.find((key) => filterCounts()[key] > 0) ??
+		"friends";
 
-	const viewLabels: Record<ViewFilter, string> = {
-		friends: `${t("friends:view.friends")} (${filterCounts.friends})`,
-		team: `${t("friends:view.teamMembers")} (${filterCounts.team})`,
-		all: `${t("friends:view.all")} (${filterCounts.all})`,
+	const viewLabel = (value: ViewFilter) => {
+		switch (value) {
+			case "friends":
+				return `${t("friends:view.friends")} (${filterCounts().friends})`;
+			case "team":
+				return `${t("friends:view.teamMembers")} (${filterCounts().team})`;
+			case "all":
+				return `${t("friends:view.all")} (${filterCounts().all})`;
+		}
 	};
 
 	const shownItems = useLiveFriendOrder(
-		resolveShownItems(filter, data),
+		() => resolveShownItems(filter(), data),
 		FriendOrder.friendsPage,
 	);
-	const emptyKey =
-		filter === "team"
+	const emptyKey = () =>
+		filter() === "team"
 			? "friends:teamMembers.empty"
 			: "friends:friendsList.empty";
 
 	return (
-		<section className="stack md">
-			<div className={styles.friendsListHeader}>
-				<h2 className="text-lg">{t("friends:friendsList.title")}</h2>
+		<section class="stack md">
+			<div class={styles.friendsListHeader}>
+				<h2 class="text-lg">{t("friends:friendsList.title")}</h2>
 				<SubNav secondary>
 					{VIEW_FILTERS.map((value) => (
 						<SubNavLink
-							key={value}
 							to={friendsSearchParams.href(FRIENDS_PAGE, { view: value })}
 							secondary
 							controlled
-							active={filter === value}
+							active={filter() === value}
 							preventScrollReset
 						>
-							{viewLabels[value]}
+							{viewLabel(value)}
 						</SubNavLink>
 					))}
 				</SubNav>
 			</div>
 			<div>
-				{shownItems.length === 0 ? (
-					<p className="no-results">{t(emptyKey)}</p>
+				{shownItems().length === 0 ? (
+					<p class="no-results">{t(emptyKey())}</p>
 				) : (
-					<div className="stack xs">
-						{shownItems.map((item) => (
-							<FriendRow key={item.id} item={item} />
-						))}
+					<div class="stack xs">
+						<For each={shownItems()} keyed={(item) => item.id}>
+							{(item) => <FriendRow item={item()} />}
+						</For>
 					</div>
 				)}
 			</div>
@@ -243,32 +249,32 @@ function FriendsListSection() {
 	);
 }
 
-function FriendRow({ item }: { item: ShownItem }) {
-	const friendshipId =
-		"friendshipId" in item && typeof item.friendshipId === "number"
-			? item.friendshipId
+function FriendRow(props: { item: ShownItem }) {
+	const friendshipId = () =>
+		"friendshipId" in props.item && typeof props.item.friendshipId === "number"
+			? props.item.friendshipId
 			: null;
 
 	return (
-		<div className={styles.friendRow} data-testid={`friend-row-${item.id}`}>
-			<FriendMenu name={item.username} {...item} />
-			<div className={styles.rowActions}>
-				<div className={styles.actionSlot}>
-					{item.schedule ? (
+		<div class={styles.friendRow} data-testid={`friend-row-${props.item.id}`}>
+			<FriendMenu name={props.item.username} {...props.item} />
+			<div class={styles.rowActions}>
+				<div class={styles.actionSlot}>
+					{props.item.schedule ? (
 						<ScheduleButton
-							userId={item.id}
-							username={item.username}
-							weeks={item.schedule}
+							userId={props.item.id}
+							username={props.item.username}
+							weeks={props.item.schedule}
 						/>
 					) : null}
 				</div>
-				<div className={styles.actionSlot}>
-					{typeof friendshipId === "number" ? (
+				<div class={styles.actionSlot}>
+					{typeof friendshipId() === "number" ? (
 						<PinButton
-							userId={item.id}
-							username={item.username}
-							friendshipId={friendshipId}
-							isPinned={item.isPinned}
+							userId={props.item.id}
+							username={props.item.username}
+							friendshipId={friendshipId()!}
+							isPinned={props.item.isPinned}
 						/>
 					) : null}
 				</div>
@@ -277,12 +283,7 @@ function FriendRow({ item }: { item: ShownItem }) {
 	);
 }
 
-function PinButton({
-	userId,
-	username,
-	friendshipId,
-	isPinned,
-}: {
+function PinButton(props: {
 	userId: number;
 	username: string;
 	friendshipId: number;
@@ -292,34 +293,32 @@ function PinButton({
 
 	return (
 		<ActionButton
-			schema={isPinned ? unpinFriendSchema : pinFriendSchema}
-			action={isPinned ? "UNPIN_FRIEND" : "PIN_FRIEND"}
-			fields={{ friendshipId, revalidateRoot: true }}
+			schema={props.isPinned ? unpinFriendSchema : pinFriendSchema}
+			action={props.isPinned ? "UNPIN_FRIEND" : "PIN_FRIEND"}
+			fields={{ friendshipId: props.friendshipId, revalidateRoot: true }}
 			formClassName={styles.pinForm}
 			variant="minimal"
 			size="small"
-			icon={<Pin size={18} fill={isPinned ? "currentColor" : "none"} />}
+			icon={<Pin size={18} fill={props.isPinned ? "currentColor" : "none"} />}
 			aria-label={t(
-				isPinned ? "friends:friendsList.unpin" : "friends:friendsList.pin",
-				{ name: username },
+				props.isPinned
+					? "friends:friendsList.unpin"
+					: "friends:friendsList.pin",
+				{ name: props.username },
 			)}
-			aria-pressed={isPinned}
-			testId={`friend-pin-button-${userId}`}
+			aria-pressed={props.isPinned ? "true" : "false"}
+			testId={`friend-pin-button-${props.userId}`}
 		/>
 	);
 }
 
-function ScheduleButton({
-	userId,
-	username,
-	weeks,
-}: {
+function ScheduleButton(props: {
 	userId: number;
 	username: string;
 	weeks: NonNullable<ShownItem["schedule"]>;
 }) {
 	const { t } = useTranslation(["schedule"]);
-	const [dialogOpen, setDialogOpen] = React.useState(false);
+	const [dialogOpen, setDialogOpen] = createSignal(false);
 
 	return (
 		<>
@@ -327,14 +326,16 @@ function ScheduleButton({
 				variant="minimal"
 				size="small"
 				icon={<CalendarDays size={18} />}
-				aria-label={t("schedule:friends.availabilityOf", { name: username })}
-				testId={`friend-schedule-button-${userId}`}
+				aria-label={t("schedule:friends.availabilityOf", {
+					name: props.username,
+				})}
+				testId={`friend-schedule-button-${props.userId}`}
 				onClick={() => setDialogOpen(true)}
 			/>
-			{dialogOpen ? (
+			{dialogOpen() ? (
 				<ScheduleWeekDialog
-					username={username}
-					weeks={weeks}
+					username={props.username}
+					weeks={props.weeks}
 					onClose={() => setDialogOpen(false)}
 				/>
 			) : null}

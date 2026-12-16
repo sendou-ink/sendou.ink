@@ -1,7 +1,7 @@
-import * as React from "react";
-import { useFetcher } from "react-router";
+import { type Accessor, createEffect, omit } from "solid-js";
 import type { SearchLoaderData } from "~/features/search/routes/search";
 import { searchSearchParams } from "~/features/search/search-search-params";
+import { useFetcher } from "~/glue/fetcher";
 import { Avatar } from "../Avatar";
 import {
 	SearchSelect,
@@ -19,16 +19,12 @@ export type UserSearchResult = Extract<
 interface UserSearchProps extends SearchSelectFieldProps {
 	initialUserId?: number;
 	onChange?: (user: UserSearchResult | null) => void;
-	ref?: React.Ref<HTMLButtonElement>;
+	ref?: (element: HTMLButtonElement) => void;
 }
 
-export function UserSearch({
-	initialUserId,
-	onChange,
-	ref,
-	...rest
-}: UserSearchProps) {
-	const initialUser = useInitialUser(initialUserId);
+export function UserSearch(props: UserSearchProps) {
+	const rest = omit(props, "initialUserId", "onChange", "ref");
+	const initialUser = useInitialUser(() => props.initialUserId);
 
 	const search = useEntitySearch<UserSearchResult>({
 		buildUrl: (query) =>
@@ -39,8 +35,8 @@ export function UserSearch({
 			}),
 		parseResults: parseUserResults,
 		initialItem: initialUser,
-		initialSelectedId: initialUserId,
-		onChange,
+		initialSelectedId: () => props.initialUserId,
+		onChange: (user) => props.onChange?.(user),
 	});
 
 	return (
@@ -51,7 +47,7 @@ export function UserSearch({
 			inputClassName="in-container"
 			i18nKey="userSearch"
 			search={search}
-			buttonRef={ref}
+			buttonRef={props.ref}
 			renderItem={(item) => <UserItem item={item} />}
 		/>
 	);
@@ -69,28 +65,32 @@ function parseUserResults(
 }
 
 /** Loads the preselected id's user once; later changes come from picked results which carry the full user. */
-function useInitialUser(initialUserId?: number) {
+function useInitialUser(
+	initialUserId: Accessor<number | undefined>,
+): Accessor<UserSearchResult | undefined> {
 	const fetcher = useFetcher<SearchLoaderData>();
-	const { load } = fetcher;
-	const hasLoadedRef = React.useRef(false);
+	let hasLoaded = false;
 
-	React.useEffect(() => {
-		if (!initialUserId || hasLoadedRef.current) {
+	createEffect(initialUserId, (userId) => {
+		if (!userId || hasLoaded) {
 			return;
 		}
-		hasLoadedRef.current = true;
-		load(`/search?q=${initialUserId}&type=users&limit=1`);
-	}, [initialUserId, load]);
+		hasLoaded = true;
+		void fetcher.load(`/search?q=${userId}&type=users&limit=1`);
+	});
 
-	return fetcher.data?.results.find(
-		(result): result is UserSearchResult => result.type === "user",
-	);
+	return () =>
+		fetcher
+			.data()
+			?.results.find(
+				(result): result is UserSearchResult => result.type === "user",
+			);
 }
 
-function UserItem({ item }: { item: UserSearchResult }) {
+function UserItem(props: { item: UserSearchResult }) {
 	const additionalText = () => {
-		const plusServer = item.plusTier ? `+${item.plusTier}` : "";
-		const profileUrl = item.customUrl ? `/u/${item.customUrl}` : "";
+		const plusServer = props.item.plusTier ? `+${props.item.plusTier}` : "";
+		const profileUrl = props.item.customUrl ? `/u/${props.item.customUrl}` : "";
 
 		if (plusServer && profileUrl) {
 			return `${plusServer} • ${profileUrl}`;
@@ -109,12 +109,12 @@ function UserItem({ item }: { item: UserSearchResult }) {
 
 	return (
 		<SearchSelectItem
-			id={item.id}
-			textValue={item.name}
+			id={props.item.id}
+			textValue={props.item.name}
 			testId="user-search-item"
-			leading={<Avatar user={item} size="xxs" />}
+			leading={<Avatar user={props.item} size="xxs" />}
 		>
-			<span>{item.name}</span>
+			<span>{props.item.name}</span>
 			{additionalText() ? (
 				<SearchSelectItemAdditionalText>
 					{additionalText()}

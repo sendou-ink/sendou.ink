@@ -1,9 +1,9 @@
-import { type Params, redirect } from "react-router";
 import { requireUser } from "~/features/auth/core/user.server";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import { isBannedByOrganization } from "~/features/tournament/tournament-utils.server";
 import { tournamentFromParams } from "~/features/tournament-bracket/core/Tournament.server";
 import { defineAction } from "~/form/define-action.server";
+import { type Params, redirect } from "~/utils/http";
 import { errorToastIfFalsy } from "~/utils/remix.server";
 import * as HelpdeskCategory from "../core/HelpdeskCategory";
 import * as HelpdeskPost from "../core/HelpdeskPost";

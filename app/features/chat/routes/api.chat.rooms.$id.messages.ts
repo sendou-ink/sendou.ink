@@ -1,9 +1,9 @@
-import type { LoaderFunctionArgs } from "react-router";
 import * as v from "valibot";
 import { requireUser } from "~/features/auth/core/user.server";
 import * as HelpdeskThread from "~/features/helpdesk/HelpdeskThread.server";
 import * as TournamentMatchToRequest from "~/features/tournament-match/TournamentMatchToRequest.server";
 import { defineAction } from "~/form/define-action.server";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import { badRequestIfFalsy, parseParams } from "~/utils/remix.server";
 import { idObject } from "~/utils/schema";
 import * as ChatMessageSend from "../ChatMessageSend.server";

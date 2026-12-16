@@ -1,4 +1,4 @@
-import * as React from "react";
+import { createUniqueId } from "solid-js";
 import { TrophiesSelector } from "~/features/trophies/components/TrophiesSelector";
 import type { FormFieldProps, TrophyOption } from "../types";
 import { ariaAttributes } from "../utils";
@@ -11,35 +11,29 @@ type TrophiesFormFieldProps = Omit<FormFieldProps<"trophies">, "onBlur"> & {
 	options: TrophyOption[];
 };
 
-export function TrophiesFormField({
-	name,
-	label,
-	bottomText,
-	error,
-	maxCount,
-	value,
-	onChange,
-	onBlur,
-	options,
-}: TrophiesFormFieldProps) {
-	const id = React.useId();
+export function TrophiesFormField(props: TrophiesFormFieldProps) {
+	const id = createUniqueId();
 
 	return (
 		<FormFieldWrapper
 			id={id}
-			name={name}
-			label={label}
-			error={error}
-			bottomText={bottomText}
+			name={props.name}
+			label={props.label}
+			error={props.error}
+			bottomText={props.bottomText}
 		>
 			<TrophiesSelector
 				id={id}
-				{...ariaAttributes({ name, error, bottomText })}
-				options={options}
-				selectedTrophies={value}
-				onChange={onChange}
-				onBlur={onBlur}
-				maxCount={maxCount}
+				{...ariaAttributes({
+					name: props.name,
+					error: props.error,
+					bottomText: props.bottomText,
+				})}
+				options={props.options}
+				selectedTrophies={props.value}
+				onChange={props.onChange}
+				onBlur={props.onBlur}
+				maxCount={props.maxCount}
 			/>
 		</FormFieldWrapper>
 	);

@@ -1,8 +1,8 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { redirect } from "react-router";
 import * as BannedAccess from "~/features/ban/core/BannedAccess";
 import * as Bans from "~/features/ban/core/Bans.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
+import { redirect } from "~/utils/http";
 import { SUSPENDED_PAGE } from "~/utils/urls";
 import {
 	authSessionStorage,
@@ -26,6 +26,20 @@ export function getUserContext(): UserContext {
 		throw new Error("getUserContext called outside of user middleware context");
 	}
 	return context;
+}
+
+// xxx: might become redundant when we have proper remote functions for user data and split
+/**
+ * Reads the logged in user of the request again: the user middleware read them once, at the request's start. Called
+ * by a mutation that changed them (their preferences, say), as the queries refreshed into its response run in the same
+ * request and would read the user from before the change.
+ */
+export async function refreshUser() {
+	const context = userAsyncLocalStorage.getStore();
+	if (!context?.user) return;
+
+	context.user =
+		(await UserRepository.findLeanById(context.user.id)) ?? context.user;
 }
 
 /** `staleSessionCookie` is set when the session points at a user that no longer exists (e.g. merged away by an account migration) and clears it. */

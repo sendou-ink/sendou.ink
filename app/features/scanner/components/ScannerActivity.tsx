@@ -1,6 +1,5 @@
-import * as React from "react";
-import { useTranslation } from "react-i18next";
-import { useMatches } from "react-router";
+import type { JSX } from "@solidjs/web";
+import { Loading, lazy, Show } from "solid-js";
 import { Spinner } from "~/components/elements/Spinner";
 import { Image } from "~/components/Image";
 import {
@@ -8,10 +7,12 @@ import {
 	ActivityButton,
 	RecDot,
 } from "~/components/layout/ActivityButton";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import { useMatches } from "~/glue/matches";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { navIconUrl } from "~/utils/urls";
 import {
 	SCANNER_OVERRIDE_ACTIONS,
+	type ScannerCaptureStatus,
 	useCapturedBefore,
 	useCaptureStatus,
 	useScannerActivityOverride,
@@ -19,11 +20,9 @@ import {
 import styles from "./ScannerActivity.module.css";
 import { ScannerActivityPanel } from "./ScannerActivityPanel";
 
-const ScannerActivityLive = React.lazy(() =>
-	import("./ScannerActivityLive").then((module) => ({
-		default: module.ScannerActivityLive,
-	})),
-);
+const ScannerActivityLive = lazy(() => import("./ScannerActivityLive"), {
+	export: "ScannerActivityLive",
+});
 
 /**
  * The scanner's capture in the header: shown while one runs or failed, and
@@ -36,45 +35,56 @@ export function ScannerActivity() {
 	const captureStatus = useCaptureStatus();
 	const capturedBefore = useCapturedBefore();
 	const matches = useMatches();
-	const isScannerRoute = matches.some(
-		(match) => (match.handle as SendouRouteHandle | undefined)?.showScanner,
-	);
+	const isScannerRoute = () =>
+		matches().some((match) => match.handle?.showScanner);
 
-	const status =
-		overridden === undefined ? captureStatus : (overridden?.status ?? null);
+	const status = () =>
+		overridden() === undefined
+			? captureStatus()
+			: (overridden()?.status ?? null);
+	const shownStatus = () => {
+		const current = status();
+		if (current === null) return null;
+		if (
+			current === "idle" &&
+			overridden() === undefined &&
+			!capturedBefore() &&
+			!isScannerRoute()
+		) {
+			return null;
+		}
 
-	if (status === null) return null;
-	if (
-		status === "idle" &&
-		overridden === undefined &&
-		!capturedBefore &&
-		!isScannerRoute
-	) {
-		return null;
-	}
+		return current;
+	};
 
 	return (
-		<ScannerButton status={status}>
-			{overridden ? (
-				<ScannerActivityPanel
-					activity={overridden}
-					actions={SCANNER_OVERRIDE_ACTIONS}
-				/>
-			) : (
-				<React.Suspense fallback={<Spinner className={styles.spinner} />}>
-					<ScannerActivityLive />
-				</React.Suspense>
+		<Show when={shownStatus()}>
+			{(shown) => (
+				<ScannerButton status={shown()}>
+					<Show
+						when={overridden()}
+						fallback={
+							<Loading fallback={<Spinner class={styles.spinner} />}>
+								<ScannerActivityLive />
+							</Loading>
+						}
+					>
+						{(activity) => (
+							<ScannerActivityPanel
+								activity={activity()}
+								actions={SCANNER_OVERRIDE_ACTIONS}
+							/>
+						)}
+					</Show>
+				</ScannerButton>
 			)}
-		</ScannerButton>
+		</Show>
 	);
 }
 
-function ScannerButton({
-	status,
-	children,
-}: {
-	status: NonNullable<ReturnType<typeof useCaptureStatus>>;
-	children: React.ReactNode;
+function ScannerButton(props: {
+	status: ScannerCaptureStatus;
+	children: JSX.Element;
 }) {
 	const { t } = useTranslation(["common"]);
 
@@ -83,15 +93,15 @@ function ScannerButton({
 			label={t("common:pages.scanner")}
 			icon={<Image path={navIconUrl("scanner")} size={20} alt="" />}
 			corner={
-				status === "running" ? (
+				props.status === "running" ? (
 					<RecDot />
-				) : status === "error" ? (
+				) : props.status === "error" ? (
 					<ActivityBadge kind="error" />
 				) : null
 			}
-			className={status === "idle" ? styles.idle : undefined}
+			class={props.status === "idle" ? styles.idle : undefined}
 		>
-			{children}
+			{props.children}
 		</ActivityButton>
 	);
 }

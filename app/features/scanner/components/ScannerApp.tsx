@@ -5,7 +5,7 @@
  * switch, so moving between views never stops them; only leaving the page
  * cancels a scan, while a capture keeps running until Stop.
  */
-import { useEffect } from "react";
+import { createEffect, Match, onSettled, Switch } from "solid-js";
 import { useUser } from "~/features/auth/core/user";
 import { useSearchParam } from "~/modules/search-params/hooks";
 import { scannerSearchParams } from "../scanner-search-params";
@@ -32,44 +32,54 @@ export function ScannerApp() {
 	const user = useUser();
 	const live = useLiveSession();
 
-	// the controllers run outside React and need the login to decide on uploads
-	useEffect(() => {
-		setUploadUser(user ? { id: user.id } : null);
-	}, [user]);
-
-	useEffect(() => retryUploadsWhileOpen(), []);
-
-	useEffect(() => settleClipStore(), []);
-
-	// a file scan has no Cancel button: leaving the page is how it is stopped
-	useEffect(
-		() => () => {
-			cancelMontageScan();
-			cancelVodScan();
+	// the controllers run outside Solid and need the login to decide on uploads
+	createEffect(
+		() => user()?.id,
+		(userId) => {
+			setUploadUser(userId !== undefined ? { id: userId } : null);
 		},
-		[],
 	);
 
-	const capturing = live.status === "running" || live.status === "starting";
+	onSettled(() => retryUploadsWhileOpen());
 
-	const page =
-		view === "live" && capturing ? (
-			<LiveView />
-		) : view === "session" ? (
-			<PastSessionView />
-		) : view === "vod" ? (
-			<VodView />
-		) : view === "coach" ? (
-			<CoachView />
-		) : view === "clips" ? (
-			<ClipsView />
-		) : view === "debug" ? (
-			<ScreenshotPage />
-		) : view === "montage" && process.env.NODE_ENV === "development" ? (
-			<MontageView />
-		) : (
-			<LandingView />
-		);
+	onSettled(() => settleClipStore());
 
-	return <div className={styles.app}>{page}</div>;
+	// a file scan has no Cancel button: leaving the page is how it is stopped
+	onSettled(() => () => {
+		cancelMontageScan();
+		cancelVodScan();
+	});
+
+	const capturing = () =>
+		live().status === "running" || live().status === "starting";
+
+	return (
+		<div class={styles.app}>
+			<Switch fallback={<LandingView />}>
+				<Match when={view() === "live" && capturing()}>
+					<LiveView />
+				</Match>
+				<Match when={view() === "session"}>
+					<PastSessionView />
+				</Match>
+				<Match when={view() === "vod"}>
+					<VodView />
+				</Match>
+				<Match when={view() === "coach"}>
+					<CoachView />
+				</Match>
+				<Match when={view() === "clips"}>
+					<ClipsView />
+				</Match>
+				<Match when={view() === "debug"}>
+					<ScreenshotPage />
+				</Match>
+				<Match
+					when={view() === "montage" && process.env.NODE_ENV === "development"}
+				>
+					<MontageView />
+				</Match>
+			</Switch>
+		</div>
+	);
 }

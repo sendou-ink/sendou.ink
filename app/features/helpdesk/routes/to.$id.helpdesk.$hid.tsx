@@ -1,17 +1,15 @@
-import clsx from "clsx";
-import { useTranslation } from "react-i18next";
-import { type MetaFunction, useLoaderData } from "react-router";
 import { BackLink } from "~/components/BackLink";
 import { containerClassName } from "~/components/Main";
 import { PageHeader } from "~/components/PageHeader";
 import { useTournament } from "~/features/tournament/tournament-context";
+import { useLoaderData } from "~/glue/matches";
+import { useTranslation } from "~/modules/i18n/useTranslation";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { HelpdeskPostDetail } from "../components/HelpdeskPostDetail";
 import { tournamentHelpdeskPage } from "../helpdesk-urls";
-import { loader } from "../loaders/to.$id.helpdesk.$hid.server";
-
-export { loader };
+import type { loader } from "../loaders/to.$id.helpdesk.$hid.server";
 
 export const meta: MetaFunction = (args) => {
 	return metaTags({ title: "Helpdesk request", location: args.location });
@@ -27,10 +25,10 @@ export default function TournamentHelpdeskPostPage() {
 	const tournament = useTournament();
 
 	return (
-		<div className={clsx("stack lg", containerClassName("normal"))}>
+		<div class={["stack lg", containerClassName("normal")]}>
 			<PageHeader
 				title={t("helpdesk:title")}
-				back={<BackLink to={tournamentHelpdeskPage(tournament.ctx.id)} />}
+				back={<BackLink to={tournamentHelpdeskPage(tournament().ctx.id)} />}
 			/>
 			<HelpdeskPostDetail detail={data} />
 		</div>

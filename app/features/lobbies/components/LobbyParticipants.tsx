@@ -1,5 +1,5 @@
-import { useTranslation } from "react-i18next";
 import { WeaponPool } from "~/components/match-page/WeaponPool";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import * as LobbyState from "../core/LobbyState";
 import type { LobbyParticipantStatus } from "../lobbies-constants";
 import { useLobbyView } from "../lobbies-hooks";
@@ -20,13 +20,11 @@ export function LobbyParticipants() {
 			(participant) => participant.status === status,
 		);
 
-	const spotsTaken = LobbyState.signedUpCount(data.lobby.participants);
-
 	return (
-		<div className={styles.root}>
-			<div className={styles.summary}>
+		<div class={styles.root}>
+			<div class={styles.summary}>
 				{t("lobbies:participants.count", {
-					count: spotsTaken,
+					count: LobbyState.signedUpCount(data.lobby.participants),
 					cap: data.lobby.roomSize,
 				})}
 			</div>
@@ -48,11 +46,7 @@ export function LobbyParticipants() {
 }
 
 /** Participants of the lobby a row each, with their weapon pool. */
-export function LobbyParticipantTable({
-	title,
-	participants,
-	isNumbered,
-}: {
+export function LobbyParticipantTable(props: {
 	title: string;
 	participants: Participant[];
 	isNumbered?: boolean;
@@ -61,9 +55,9 @@ export function LobbyParticipantTable({
 
 	return (
 		<LobbyPlayerTable
-			title={title}
-			rows={participants.map((participant) => ({ user: participant }))}
-			isNumbered={isNumbered}
+			title={props.title}
+			rows={props.participants.map((participant) => ({ user: participant }))}
+			isNumbered={props.isNumbered}
 			rowTestId="lobby-participant"
 			columns={[
 				{

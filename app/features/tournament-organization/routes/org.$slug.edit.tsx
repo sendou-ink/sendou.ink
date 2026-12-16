@@ -1,14 +1,13 @@
-import { useTranslation } from "react-i18next";
-import { useLoaderData } from "react-router";
 import { Main } from "~/components/Main";
 import { existingImage } from "~/form/image-field";
 import { SendouForm } from "~/form/SendouForm";
-import { action } from "../actions/org.$slug.edit.server";
-import { loader } from "../loaders/org.$slug.edit.server";
+import { useLoaderData } from "~/glue/matches";
+import { useTranslation } from "~/modules/i18n/useTranslation";
+import type { loader } from "../loaders/org.$slug.edit.server";
 import { handle, meta } from "../routes/org.$slug";
 import { organizationEditFormSchema } from "../tournament-organization-schemas";
 
-export { action, handle, loader, meta };
+export { handle, meta };
 
 export default function TournamentOrganizationEditPage() {
 	const data = useLoaderData<typeof loader>();

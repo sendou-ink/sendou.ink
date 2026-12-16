@@ -1,15 +1,21 @@
-import * as React from "react";
-import { useTranslation } from "react-i18next";
-import type { MetaFunction } from "react-router";
-import { useLoaderData } from "react-router";
+import type { RouteProps } from "@solidjs/router";
+import type { JSX } from "@solidjs/web";
+import { createMemo, createSignal, For, Show } from "solid-js";
 import { BuildCard } from "~/components/BuildCard";
 import { EmptyState } from "~/components/EmptyState";
 import { Flipper } from "~/components/Flipper";
+import { useUser } from "~/features/auth/core/user";
+import { useMetaTags } from "~/hooks/useMetaTags";
 import { useSearchParamPagination } from "~/hooks/useSearchParamPagination";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import { canonicalWeaponSplId } from "~/modules/in-game-lists/weapon-ids";
-import { useSearchParamsTyped } from "~/modules/search-params/hooks";
-import { metaTags, ogPageImage, type SerializeFrom } from "~/utils/remix";
+import {
+	useLocationSearchParams,
+	useSearchParamsTyped,
+} from "~/modules/search-params/hooks";
+import { weaponNameSlugToId } from "~/utils/english-weapon-names";
+import { ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import {
 	BUILDS_PAGE,
@@ -17,6 +23,7 @@ import {
 	outlinedMainWeaponImageUrl,
 	weaponBuildPage,
 } from "~/utils/urls";
+import * as queries from "../api/build-queries";
 import { buildsSearchParams } from "../builds-search-params";
 import type { BuildWeaponWithTop500Info } from "../builds-types";
 import {
@@ -25,31 +32,14 @@ import {
 } from "../components/BuildFilters";
 import { BuildStack } from "../components/BuildStack";
 import { WeaponBuildsLayout } from "../components/WeaponBuildsLayout";
-import { loader } from "../loaders/builds.$slug.server";
+import * as BuildAbilities from "../core/BuildAbilities";
 import styles from "./builds.$slug.module.css";
 
-export { loader };
-
-export const shouldRevalidate = buildsSearchParams.shouldRevalidate;
-
-export const meta: MetaFunction<typeof loader> = (args) => {
-	if (!args.loaderData) return [];
-
-	return metaTags({
-		title: `${args.loaderData.weaponName} builds`,
-		ogTitle: `${args.loaderData.weaponName} Splatoon 3 builds`,
-		description: `Collection of ${args.loaderData.weaponName} builds from the top competitive players. Find the best combination of abilities and level up your gameplay.`,
-		image: ogPageImage("builds"),
-		location: args.location,
-	});
-};
-
+// xxx: do we want something different for the handle stuff?
 export const handle: SendouRouteHandle = {
 	i18n: ["weapons", "builds", "gear", "analyzer"],
 	breadcrumb: ({ match }) => {
-		const data = match.loaderData as SerializeFrom<typeof loader> | undefined;
-
-		if (!data) return [];
+		const weaponId = weaponNameSlugToId(match.params.slug);
 
 		return [
 			{
@@ -57,17 +47,26 @@ export const handle: SendouRouteHandle = {
 				href: BUILDS_PAGE,
 				type: "IMAGE",
 			},
-			{
-				imgPath: outlinedMainWeaponImageUrl(data.weaponId),
-				href: weaponBuildPage(data.slug),
-				type: "IMAGE",
-			},
+			...(weaponId === null
+				? []
+				: [
+						{
+							imgPath: outlinedMainWeaponImageUrl(weaponId),
+							href: weaponBuildPage(match.params.slug!),
+							type: "IMAGE" as const,
+						},
+					]),
 		];
 	},
 };
 
-function BuildCards({ data }: { data: SerializeFrom<typeof loader> }) {
-	const [expandedOwnerIds, setExpandedOwnerIds] = React.useState<
+type WeaponBuild = Awaited<
+	ReturnType<typeof queries.weaponBuilds>
+>["builds"][number];
+
+function BuildCards(props: { builds: WeaponBuild[]; weaponId: MainWeaponId }) {
+	const user = useUser();
+	const [expandedOwnerIds, setExpandedOwnerIds] = createSignal<
 		ReadonlySet<number>
 	>(new Set());
 
@@ -83,100 +82,140 @@ function BuildCards({ data }: { data: SerializeFrom<typeof loader> }) {
 			return newOwnerIds;
 		});
 
-	const card =
-		(build: SerializeFrom<typeof loader>["builds"][number]) =>
-		(stackToggle: React.ReactNode) => (
+	const groups = createMemo(() => groupByOwner(props.builds));
+	const sortAbilities = () => !user()?.preferences.disableBuildAbilitySorting;
+
+	const card = (build: () => WeaponBuild) => (stackToggle: JSX.Element) => {
+		// spread once per change: an inline literal is rebuilt on every prop read
+		const cardBuild = createMemo(() => ({
+			...build(),
+			abilities: sortAbilities()
+				? BuildAbilities.sort(build().abilities)
+				: build().abilities,
+			weapons: viewedWeaponFirst(build().weapons, props.weaponId),
+		}));
+		const owner = createMemo(() => ({
+			...build().owner,
+			plusTier: build().plusTier,
+		}));
+
+		return (
 			<BuildCard
-				build={{
-					...build,
-					weapons: viewedWeaponFirst(build.weapons, data.weaponId),
-				}}
-				owner={{ ...build.owner, plusTier: build.plusTier }}
+				build={cardBuild()}
+				owner={owner()}
 				ownerAction={stackToggle}
 				canEdit={false}
 			/>
 		);
+	};
 
 	return (
-		<Flipper flipKey={expandedOwnerIds} className={styles.buildsContainer}>
-			{groupByOwner(data.builds).flatMap(([build, ...otherBuilds]) => {
-				const isExpanded = expandedOwnerIds.has(build.owner.id);
+		<Flipper flipKey={expandedOwnerIds()} class={styles.buildsContainer}>
+			<For each={groups()} keyed={(group) => group[0].id}>
+				{(group) => {
+					const build = () => group()[0];
+					const otherBuilds = () => group().slice(1);
+					const isExpanded = () => expandedOwnerIds().has(build().owner.id);
+					const stack = createMemo(() =>
+						otherBuilds().length > 0
+							? {
+									buildIds: otherBuilds().map((b) => b.id),
+									isExpanded: isExpanded(),
+									onToggle: () => toggleExpanded(build().owner.id),
+								}
+							: undefined,
+					);
 
-				return [
-					<BuildStack
-						key={build.id}
-						buildId={build.id}
-						stack={
-							otherBuilds.length > 0
-								? {
-										buildIds: otherBuilds.map((b) => b.id),
-										isExpanded,
-										onToggle: () => toggleExpanded(build.owner.id),
-									}
-								: undefined
-						}
-					>
-						{card(build)}
-					</BuildStack>,
-					...(isExpanded
-						? otherBuilds.map((otherBuild) => (
-								<BuildStack key={otherBuild.id} buildId={otherBuild.id}>
-									{card(otherBuild)}
-								</BuildStack>
-							))
-						: []),
-				];
-			})}
+					return (
+						<>
+							<BuildStack buildId={build().id} stack={stack()}>
+								{card(build)}
+							</BuildStack>
+							<Show when={isExpanded()}>
+								<For each={otherBuilds()} keyed={(otherBuild) => otherBuild.id}>
+									{(otherBuild) => (
+										<BuildStack buildId={otherBuild().id}>
+											{card(otherBuild)}
+										</BuildStack>
+									)}
+								</For>
+							</Show>
+						</>
+					);
+				}}
+			</For>
 		</Flipper>
 	);
 }
 
-export default function WeaponsBuildsPage() {
-	const data = useLoaderData<typeof loader>();
-	const { t } = useTranslation(["common", "builds"]);
-	const [{ abilities: abilityConditions, mode, date }, setParams] =
-		useSearchParamsTyped(buildsSearchParams);
+export default function WeaponsBuildsPage(props: RouteProps<"/builds/:slug">) {
+	const { t } = useTranslation(["common", "builds", "weapons"]);
+	const [params, setParams] = useSearchParamsTyped(buildsSearchParams);
+	const locationParams = useLocationSearchParams(buildsSearchParams);
+	const page = createMemo(() =>
+		queries.weaponBuilds(props.params.slug, locationParams()),
+	);
+	const weaponId = () => page().weaponId;
+	const weaponName = () => t(`weapons:MAIN_${weaponId()}`);
+
+	useMetaTags(() => ({
+		title: `${weaponName()} builds`,
+		ogTitle: `${weaponName()} Splatoon 3 builds`,
+		description: `Collection of ${weaponName()} builds from the top competitive players. Find the best combination of abilities and level up your gameplay.`,
+		image: ogPageImage("builds"),
+	}));
 
 	const pagination = useSearchParamPagination({
 		definition: buildsSearchParams,
-		currentPage: data.currentPage,
-		pagesCount: data.pagesCount,
+		currentPage: () => page().currentPage,
+		pagesCount: () => page().pagesCount,
 	});
 
-	const hasFilters =
-		abilityConditions.length > 0 || mode !== null || date !== null;
+	const hasFilters = () =>
+		params().abilities.length > 0 ||
+		params().mode !== null ||
+		params().date !== null;
 	const clearFilters = () =>
 		setParams({ abilities: [], mode: null, date: null });
 
 	return (
-		<WeaponBuildsLayout
-			weaponId={data.weaponId}
-			weaponName={data.weaponName}
-			slug={data.slug}
-			buildsCount={data.buildsCount}
-			selectedTab="builds"
-		>
+		<WeaponBuildsLayout weaponId={weaponId()} selectedTab="builds">
 			<BuildFiltersLayout
-				values={{ abilities: abilityConditions, mode, date }}
+				values={{
+					abilities: params().abilities,
+					mode: params().mode,
+					date: params().date,
+				}}
 				onChange={setParams}
 				onClearAll={clearFilters}
-				filteredBuildsCount={data.filteredBuildsCount}
-				pagination={pagination}
+				filteredBuildsCount={page().filteredBuildsCount}
+				pagination={{
+					currentPage: pagination.currentPage(),
+					pagesCount: pagination.pagesCount(),
+					setPage: pagination.setPage,
+					nextPage: pagination.nextPage,
+					previousPage: pagination.previousPage,
+				}}
 			>
-				{data.builds.length > 0 ? (
-					<BuildCards data={data} />
-				) : (
-					<EmptyState
-						navItem="builds"
-						action={
-							hasFilters ? <ClearFiltersButton onClick={clearFilters} /> : null
-						}
-					>
-						{hasFilters
-							? t("builds:noBuildsMatchingFilters")
-							: t("builds:noBuildsForWeapon")}
-					</EmptyState>
-				)}
+				<Show
+					when={page().builds.length > 0}
+					fallback={
+						<EmptyState
+							navItem="builds"
+							action={
+								hasFilters() ? (
+									<ClearFiltersButton onClick={clearFilters} />
+								) : null
+							}
+						>
+							{hasFilters()
+								? t("builds:noBuildsMatchingFilters")
+								: t("builds:noBuildsForWeapon")}
+						</EmptyState>
+					}
+				>
+					<BuildCards builds={page().builds} weaponId={weaponId()} />
+				</Show>
 			</BuildFiltersLayout>
 		</WeaponBuildsLayout>
 	);

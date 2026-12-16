@@ -1,3 +1,4 @@
+import { Portal } from "@solidjs/web";
 import {
 	type GeoJSONSource,
 	LngLatBounds,
@@ -8,17 +9,14 @@ import {
 	setWorkerUrl,
 } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
-import * as React from "react";
-import { createPortal } from "react-dom";
-import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
+import { createEffect, createSignal, onSettled, Show } from "solid-js";
 import { Alert } from "~/components/Alert";
 import { Flag } from "~/components/Flag";
 import { VenueLocaleTime } from "~/components/VenueLocaleTime";
 import { useTheme } from "~/features/theme/core/provider";
-import type { SerializeFrom } from "~/utils/remix";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { smallImageUrl } from "~/utils/urls";
-import type { LanMapLoaderData } from "../loaders/calendar.lan-map.server";
+import type { LanMapData } from "../api/calendar-queries";
 import styles from "./LanMap.module.css";
 
 import "../lan-map-global.css";
@@ -44,26 +42,26 @@ const CARD_DATE_OPTIONS: Intl.DateTimeFormatOptions = {
 
 setWorkerUrl(workerUrl);
 
-type Lan = SerializeFrom<LanMapLoaderData>["lans"][number];
+type Lan = LanMapData["lans"][number];
 
 /** Upcoming LANs on a world map: clustered markers and a card per LAN. */
-export function LanMap({ lans }: { lans: Lan[] }) {
+export function LanMap(props: { lans: Lan[] }) {
 	const { t } = useTranslation(["calendar"]);
 	const { htmlThemeClass } = useTheme();
-	const containerRef = React.useRef<HTMLDivElement>(null);
-	const mapRef = React.useRef<MapLibreMap | null>(null);
-	const popupRef = React.useRef<Popup | null>(null);
-	const [popupContent] = React.useState(() => document.createElement("div"));
-	const [selected, setSelected] = React.useState<Lan | null>(null);
-	const [isMapUnsupported, setIsMapUnsupported] = React.useState(false);
+	let container!: HTMLDivElement;
+	let mapInstance: MapLibreMap | null = null;
+	let popupInstance: Popup | null = null;
+	const popupContent = document.createElement("div");
+	const [selected, setSelected] = createSignal<Lan | null>(null);
+	const [isMapUnsupported, setIsMapUnsupported] = createSignal(false);
 
-	const styleUrl =
-		htmlThemeClass === "light" ? STYLE_URLS.light : STYLE_URLS.dark;
-	const appliedStyleUrlRef = React.useRef(styleUrl);
+	const styleUrl = () =>
+		htmlThemeClass() === "light" ? STYLE_URLS.light : STYLE_URLS.dark;
+	let appliedStyleUrl: string | null = null;
 
 	const openCard = (lan: Lan) => {
-		const map = mapRef.current;
-		const popup = popupRef.current;
+		const map = mapInstance;
+		const popup = popupInstance;
 		if (!map || !popup) return;
 
 		popup
@@ -71,17 +69,18 @@ export function LanMap({ lans }: { lans: Lan[] }) {
 			.setDOMContent(popupContent)
 			.addTo(map);
 		// after, as moving an open popup closes it first
-		setSelected(lan);
+		setSelected(() => lan);
 	};
 
-	React.useEffect(() => {
-		if (!containerRef.current) return;
+	onSettled(() => {
+		const lans = props.lans;
+		appliedStyleUrl = styleUrl();
 
 		let map: MapLibreMap;
 		try {
 			map = new MapLibreMap({
-				container: containerRef.current,
-				style: appliedStyleUrlRef.current,
+				container,
+				style: appliedStyleUrl,
 				center: [0, 30],
 				zoom: 1,
 				attributionControl: { compact: true },
@@ -92,7 +91,7 @@ export function LanMap({ lans }: { lans: Lan[] }) {
 			return;
 		}
 		map.addControl(new NavigationControl({ showCompass: false }));
-		mapRef.current = map;
+		mapInstance = map;
 
 		const popup = new Popup({
 			closeButton: false,
@@ -102,7 +101,7 @@ export function LanMap({ lans }: { lans: Lan[] }) {
 			className: styles.popup,
 		});
 		popup.on("close", () => setSelected(null));
-		popupRef.current = popup;
+		popupInstance = popup;
 
 		const lansById = new Map(lans.map((lan) => [lan.id, lan]));
 
@@ -233,55 +232,61 @@ export function LanMap({ lans }: { lans: Lan[] }) {
 		return () => {
 			popup.remove();
 			map.remove();
-			mapRef.current = null;
-			popupRef.current = null;
+			mapInstance = null;
+			popupInstance = null;
 		};
-	}, []);
+	});
 
-	React.useEffect(() => {
-		const map = mapRef.current;
-		if (!map || appliedStyleUrlRef.current === styleUrl) return;
+	createEffect(styleUrl, (url) => {
+		const map = mapInstance;
+		if (!map || appliedStyleUrl === url) return;
 
-		appliedStyleUrlRef.current = styleUrl;
-		map.setStyle(styleUrl, { diff: false });
-	}, [styleUrl]);
+		appliedStyleUrl = url;
+		map.setStyle(url, { diff: false });
+	});
 
 	return (
-		<div className="stack sm">
-			{isMapUnsupported ? (
+		<div class="stack sm">
+			{isMapUnsupported() ? (
 				<Alert variation="ERROR" tiny>
 					{t("calendar:lanMap.unsupported")}
 				</Alert>
 			) : null}
-			<div ref={containerRef} className={styles.map} data-testid="lan-map" />
-			{selected ? createPortal(<LanCard lan={selected} />, popupContent) : null}
+			<div ref={container} class={styles.map} data-testid="lan-map" />
+			<Show when={selected()}>
+				{(lan) => (
+					<Portal mount={popupContent}>
+						<LanCard lan={lan()} />
+					</Portal>
+				)}
+			</Show>
 		</div>
 	);
 }
 
-function LanCard({ lan }: { lan: Lan }) {
+function LanCard(props: { lan: Lan }) {
 	return (
-		<div className={styles.card} data-testid="lan-card">
+		<div class={styles.card} data-testid="lan-card">
 			<img
-				src={smallImageUrl(lan.logoUrl)}
+				src={smallImageUrl(props.lan.logoUrl)}
 				width={40}
 				height={40}
-				className={styles.cardImg}
+				class={styles.cardImg}
 				alt=""
 			/>
-			<div className={styles.cardBody}>
-				<Link to={lan.url} className={styles.cardName}>
-					{lan.name}
-				</Link>
+			<div class={styles.cardBody}>
+				<a href={props.lan.url} class={styles.cardName}>
+					{props.lan.name}
+				</a>
 				<VenueLocaleTime
-					date={lan.startsAt}
+					date={props.lan.startsAt}
 					options={CARD_DATE_OPTIONS}
-					venueTimezone={lan.venue.timezone}
-					className={styles.cardTime}
+					venueTimezone={props.lan.venue.timezone}
+					class={styles.cardTime}
 				/>
-				<div className={styles.cardPlace}>
-					<span>{lan.venue.city ?? lan.venue.name}</span>
-					<Flag tiny countryCode={lan.venue.countryCode} />
+				<div class={styles.cardPlace}>
+					<span>{props.lan.venue.city ?? props.lan.venue.name}</span>
+					<Flag tiny countryCode={props.lan.venue.countryCode} />
 				</div>
 			</div>
 		</div>

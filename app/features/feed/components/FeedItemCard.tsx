@@ -1,22 +1,25 @@
-import clsx from "clsx";
+import { useNavigate } from "@solidjs/router";
+import type { JSX } from "@solidjs/web";
+import { isDeepEqual } from "remeda";
+import { children, createMemo, createSignal, Show } from "solid-js";
+import { SendouButton } from "~/components/elements/Button";
+import { SendouMenu, SendouMenuItem } from "~/components/elements/Menu";
+import { SendouPopover } from "~/components/elements/Popover";
+import { toastQueue } from "~/components/elements/Toast";
+import { WithTriggerProps } from "~/components/elements/Trigger";
+import { Image } from "~/components/Image";
 import {
 	Calculator,
 	EyeOff,
 	Heart,
+	type LucideIcon,
 	MessageCircle,
 	MessageSquareHeart,
 	Repeat,
 	Share,
 	ThumbsUp,
 	TriangleAlert,
-} from "lucide-react";
-import * as React from "react";
-import { Link, useNavigate } from "react-router";
-import { SendouButton } from "~/components/elements/Button";
-import { SendouMenu, SendouMenuItem } from "~/components/elements/Menu";
-import { SendouPopover } from "~/components/elements/Popover";
-import { toastQueue } from "~/components/elements/Toast";
-import { Image } from "~/components/Image";
+} from "~/components/icons/lucide";
 import { useUser } from "~/features/auth/core/user";
 import { sendFriendRequestBaseSchema } from "~/features/friends/friends-schemas";
 import { useIsStandalone } from "~/features/front-page/components/PWAInstallBanner";
@@ -45,9 +48,9 @@ import { teamItemContent } from "./TeamItems";
 import { tournamentItemContent } from "./TournamentItems";
 
 export interface FeedItemContent {
-	avatar: React.ReactNode;
-	line: React.ReactNode;
-	body: React.ReactNode;
+	avatar: JSX.Element;
+	line: JSX.Element;
+	body: JSX.Element;
 	/** What a notice post opens when clicked, see `isNotice` */
 	href?: string;
 	/** Something the viewer can do right from the post */
@@ -68,44 +71,37 @@ const POST_ACTION_LABELS: Record<
 
 const FEED_FEEDBACK_OPTIONS: Record<
 	FeedFeedbackKind,
-	{ label: string; icon: React.ReactNode; thanks: (typeName: string) => string }
+	{ label: string; icon: LucideIcon; thanks: (typeName: string) => string }
 > = {
 	NOT_INTERESTING: {
 		label: "Not interesting",
-		icon: <EyeOff />,
+		icon: EyeOff,
 		thanks: (typeName) => `You'll see fewer "${typeName}" posts.`,
 	},
 	TOO_OFTEN: {
 		label: "Shows up too often",
-		icon: <Repeat />,
+		icon: Repeat,
 		thanks: (typeName) => `"${typeName}" posts will show up less often.`,
 	},
 	MORE_LIKE_THIS: {
 		label: "More like this",
-		icon: <ThumbsUp />,
+		icon: ThumbsUp,
 		thanks: (typeName) => `You'll see more "${typeName}" posts.`,
 	},
 	WRONG: {
 		label: "Something's wrong with it",
-		icon: <TriangleAlert />,
+		icon: TriangleAlert,
 		thanks: () => "We'll take a look at what went wrong.",
 	},
 };
 
 const FROM_FEED_STATE: FeedItemPageState = { fromFeed: true };
+const FROM_FEED_STATE_ATTRIBUTE = JSON.stringify(FROM_FEED_STATE);
 
 const INTERACTIVE_SELECTOR =
 	"a, button, input, label, [role='menuitem'], [role='dialog']";
 
-export function FeedItemCard({
-	item,
-	now,
-	interactions,
-	sharerId,
-	href,
-	headerAction,
-	score,
-}: {
+export function FeedItemCard(props: {
 	item: FeedItem;
 	now: number;
 	interactions: FeedItemInteractions;
@@ -114,50 +110,43 @@ export function FeedItemCard({
 	/** Post page the card opens when clicked, none when already on it */
 	href?: string;
 	/** Shown at the end of the header line, e.g. a back link on the post page */
-	headerAction?: React.ReactNode;
+	headerAction?: JSX.Element;
 	/** Ranking score breakdown, shown in a popover */
 	score?: ScoreBreakdown | null;
 }) {
 	const navigate = useNavigate();
-	const definition: FeedItemTypeDefinition = FEED_ITEM_TYPES[item.type];
-	const source =
-		definition.feature ??
-		FEED_CATEGORIES.find((c) => c.id === definition.category)!;
-	const content = itemContent(item, now);
-	const [feedback, setFeedback] = React.useState<FeedFeedbackKind | null>(null);
-	const [isDismissed, setIsDismissed] = React.useState(false);
+	const definition = (): FeedItemTypeDefinition =>
+		FEED_ITEM_TYPES[props.item.type];
+	const source = () =>
+		definition().feature ??
+		FEED_CATEGORIES.find((c) => c.id === definition().category)!;
+	// a revalidation hands over equal but new item objects, rebuilding the post only when the data changed
+	const item = createMemo(() => props.item, { equals: isDeepEqual });
+	const content = createMemo(() => itemContent(item(), () => props.now));
+	const headerAction = children(() => props.headerAction);
+	const [feedback, setFeedback] = createSignal<FeedFeedbackKind | null>(null);
+	const [isDismissed, setIsDismissed] = createSignal(false);
 	const isStandalone = useIsStandalone();
 	const { submit } = useActionSubmit(feedItemActionSchema, {
-		action: feedItemPage(item.id),
+		get action() {
+			return feedItemPage(props.item.id);
+		},
 	});
 
-	const openHref = definition.isNotice ? content.href : href;
-	const openState = definition.isNotice ? undefined : FROM_FEED_STATE;
+	const openHref = () => (definition().isNotice ? content().href : props.href);
+	const isOpenedFromFeed = () => !definition().isNotice;
 
-	if (definition.isHiddenInPwa && isStandalone) return null;
-	if (isDismissed) return null;
+	const isShown = () =>
+		!(definition().isHiddenInPwa && isStandalone()) && !isDismissed();
 
 	const sendFeedback = (kind: FeedFeedbackKind, comment: string | null) => {
 		setFeedback(kind);
-		submit("FEEDBACK", { itemAt: item.at, kind, comment });
+		submit("FEEDBACK", { itemAt: props.item.at, kind, comment });
 	};
 
-	if (feedback) {
-		return (
-			<FeedbackPanel
-				thanks={FEED_FEEDBACK_OPTIONS[feedback].thanks(definition.name)}
-				onSendComment={(comment) => sendFeedback(feedback, comment)}
-				onUndo={() => {
-					setFeedback(null);
-					submit("DELETE_FEEDBACK", { itemAt: item.at });
-				}}
-				onDismiss={() => setIsDismissed(true)}
-			/>
-		);
-	}
-
-	const openPost = (event: React.MouseEvent<HTMLElement>) => {
-		if (!openHref) return;
+	const openPost = (event: MouseEvent & { currentTarget: HTMLElement }) => {
+		const href = openHref();
+		if (!href) return;
 
 		const target = event.target as HTMLElement;
 		const isOwnClick =
@@ -166,124 +155,160 @@ export function FeedItemCard({
 		const isSelectingText = Boolean(window.getSelection()?.toString());
 		if (!isOwnClick || isSelectingText) return;
 
-		navigate(openHref, { state: openState });
+		navigate(href, {
+			state: isOpenedFromFeed() ? FROM_FEED_STATE : undefined,
+		});
 	};
 
 	return (
-		<article
-			className={clsx(styles.post, {
-				[styles.postLinked]: Boolean(openHref),
-				[styles.postNotice]: definition.isNotice,
-			})}
-			onClick={openPost}
-		>
-			<div className={styles.avatar}>{content.avatar}</div>
-			<div className={styles.main}>
-				<div className={styles.meta}>
-					<Image
-						path={navIconUrl(source.navIcon)}
-						alt=""
-						size={16}
-						containerClassName={styles.metaIcon}
-					/>
-					<span className={styles.community}>{source.label}</span>
-					<span aria-hidden>·</span>
-					{openHref ? (
-						<Link to={openHref} state={openState} className={styles.time}>
-							{relativeTime(item.at, now)}
-						</Link>
-					) : (
-						<span>{relativeTime(item.at, now)}</span>
-					)}
-					<div className={styles.metaEnd}>
-						{score ? (
-							<ScorePopover
-								score={score}
-								definition={definition}
-								relation={item.relation}
-							/>
-						) : null}
-						<FeedbackMenu onFeedback={(kind) => sendFeedback(kind, null)} />
-						{headerAction ? (
-							<div className={styles.headerAction}>{headerAction}</div>
-						) : null}
-					</div>
-				</div>
-				<p className={styles.text}>{content.line}</p>
-				{content.body ? (
-					<div className={styles.body}>{content.body}</div>
-				) : null}
-				{content.action ? <PostAction action={content.action} /> : null}
-				{definition.isNotice ? null : (
-					<PostActions
-						itemId={item.id}
-						interactions={interactions}
-						sharerId={sharerId}
-						href={href}
+		<Show when={isShown()}>
+			<Show
+				when={feedback()}
+				fallback={
+					<article
+						class={[
+							styles.post,
+							{
+								[styles.postLinked]: Boolean(openHref()),
+								[styles.postNotice]: definition().isNotice,
+							},
+						]}
+						onClick={openPost}
+					>
+						<div class={styles.avatar}>{content().avatar}</div>
+						<div class={styles.main}>
+							<div class={styles.meta}>
+								<Image
+									path={navIconUrl(source().navIcon)}
+									alt=""
+									size={16}
+									containerClassName={styles.metaIcon}
+								/>
+								<span class={styles.community}>{source().label}</span>
+								<span aria-hidden="true">·</span>
+								{openHref() ? (
+									<a
+										href={openHref()}
+										state={
+											isOpenedFromFeed() ? FROM_FEED_STATE_ATTRIBUTE : undefined
+										}
+										class={styles.time}
+									>
+										{relativeTime(props.item.at, props.now)}
+									</a>
+								) : (
+									<span>{relativeTime(props.item.at, props.now)}</span>
+								)}
+								<div class={styles.metaEnd}>
+									{props.score ? (
+										<ScorePopover
+											score={props.score}
+											definition={definition()}
+											relation={props.item.relation}
+										/>
+									) : null}
+									<FeedbackMenu
+										onFeedback={(kind) => sendFeedback(kind, null)}
+									/>
+									{headerAction() ? (
+										<div class={styles.headerAction}>{headerAction()}</div>
+									) : null}
+								</div>
+							</div>
+							<p class={styles.text}>{content().line}</p>
+							{content().body ? (
+								<div class={styles.body}>{content().body}</div>
+							) : null}
+							{content().action ? (
+								<PostAction action={content().action!} />
+							) : null}
+							{definition().isNotice ? null : (
+								<PostActions
+									itemId={props.item.id}
+									interactions={props.interactions}
+									sharerId={props.sharerId}
+									href={props.href}
+								/>
+							)}
+						</div>
+					</article>
+				}
+			>
+				{(kind) => (
+					<FeedbackPanel
+						thanks={FEED_FEEDBACK_OPTIONS[kind()].thanks(definition().name)}
+						onSendComment={(comment) => sendFeedback(kind(), comment)}
+						onUndo={() => {
+							setFeedback(null);
+							submit("DELETE_FEEDBACK", { itemAt: props.item.at });
+						}}
+						onDismiss={() => setIsDismissed(true)}
 					/>
 				)}
-			</div>
-		</article>
+			</Show>
+		</Show>
 	);
 }
 
-function PostAction({ action }: { action: FeedPostAction }) {
+function PostAction(props: { action: FeedPostAction }) {
 	const user = useUser();
 	const { submit, state } = useActionSubmit(sendFriendRequestBaseSchema, {
 		action: FRIENDS_PAGE,
 	});
-	const [isSent, setIsSent] = React.useState(false);
-	const isDone = isSent && state === "idle";
-	const labels = POST_ACTION_LABELS[action.type];
-
-	if (!user) return null;
+	const [isSent, setIsSent] = createSignal(false);
+	const isDone = () => isSent() && state() === "idle";
+	const labels = () => POST_ACTION_LABELS[props.action.type];
 
 	return (
-		<SendouButton
-			size="small"
-			variant={isDone ? "outlined" : undefined}
-			isDisabled={isSent}
-			onClick={() => {
-				setIsSent(true);
-				submit("SEND_REQUEST", { userId: action.userId });
-			}}
-			className={styles.postAction}
-		>
-			{isDone ? labels.doneLabel : labels.label}
-		</SendouButton>
+		<Show when={user()}>
+			<SendouButton
+				size="small"
+				variant={isDone() ? "outlined" : undefined}
+				isDisabled={isSent()}
+				onClick={() => {
+					setIsSent(true);
+					submit("SEND_REQUEST", { userId: props.action.userId });
+				}}
+				class={styles.postAction}
+			>
+				{isDone() ? labels().doneLabel : labels().label}
+			</SendouButton>
+		</Show>
 	);
 }
 
-function PostActions({
-	itemId,
-	interactions,
-	sharerId,
-	href,
-}: {
+function PostActions(props: {
 	itemId: string;
 	interactions: FeedItemInteractions;
 	sharerId: number;
 	href?: string;
 }) {
 	const user = useUser();
-	const { submit, fetcher } = useActionSubmit(feedItemActionSchema, {
-		action: feedItemPage(itemId),
+	const { submit, state } = useActionSubmit(feedItemActionSchema, {
+		get action() {
+			return feedItemPage(props.itemId);
+		},
 	});
-	const pendingAction = fetcher.formData?.get("_action");
-	const isReacted = pendingAction
-		? pendingAction === "REACT"
-		: interactions.isReacted;
-	const count =
-		interactions.reactionCount -
-		(interactions.isReacted ? 1 : 0) +
-		(isReacted ? 1 : 0);
-	const { commentCount } = interactions;
+	const [submittedAction, setSubmittedAction] = createSignal<
+		"REACT" | "UNREACT" | null
+	>(null);
+	const pendingAction = () => (state() === "idle" ? null : submittedAction());
+
+	const isReacted = () => {
+		const pending = pendingAction();
+		return pending ? pending === "REACT" : props.interactions.isReacted;
+	};
+	const count = () =>
+		props.interactions.reactionCount -
+		(props.interactions.isReacted ? 1 : 0) +
+		(isReacted() ? 1 : 0);
+	const commentCount = () => props.interactions.commentCount;
 
 	const share = async () => {
 		const url = new URL(
-			feedItemPage(itemId, {
-				sharedBy: sharerId,
-				token: interactions.shareToken,
+			feedItemPage(props.itemId, {
+				sharedBy: props.sharerId,
+				token: props.interactions.shareToken,
 			}),
 			window.location.origin,
 		).toString();
@@ -305,39 +330,41 @@ function PostActions({
 	};
 
 	return (
-		<footer className={styles.actions}>
-			{href ? (
-				<Link
-					to={href}
-					state={FROM_FEED_STATE}
-					className={styles.action}
+		<footer class={styles.actions}>
+			{props.href ? (
+				<a
+					href={props.href}
+					state={FROM_FEED_STATE_ATTRIBUTE}
+					class={styles.action}
 					aria-label="Comments"
 				>
 					<MessageCircle size={17} />
-					{commentCount > 0 ? commentCount : null}
-				</Link>
+					{commentCount() > 0 ? commentCount() : null}
+				</a>
 			) : (
-				<span className={clsx(styles.action, styles.actionStatic)}>
+				<span class={[styles.action, styles.actionStatic]}>
 					<MessageCircle size={17} />
-					{commentCount > 0 ? commentCount : null}
+					{commentCount() > 0 ? commentCount() : null}
 				</span>
 			)}
 			<button
 				type="button"
-				className={clsx(styles.action, {
-					[styles.reacted]: isReacted,
-				})}
+				class={[styles.action, { [styles.reacted]: isReacted() }]}
 				aria-label="Booyah"
-				aria-pressed={isReacted}
-				disabled={!user}
-				onClick={() => submit(isReacted ? "UNREACT" : "REACT")}
+				aria-pressed={isReacted() ? "true" : "false"}
+				disabled={!user()}
+				onClick={() => {
+					const action = isReacted() ? "UNREACT" : "REACT";
+					setSubmittedAction(action);
+					submit(action);
+				}}
 			>
-				<Heart size={17} fill={isReacted ? "currentColor" : "none"} />
-				{count > 0 ? count : null}
+				<Heart size={17} fill={isReacted() ? "currentColor" : "none"} />
+				{count() > 0 ? count() : null}
 			</button>
 			<button
 				type="button"
-				className={styles.action}
+				class={styles.action}
 				aria-label="Share"
 				onClick={share}
 			>
@@ -347,90 +374,93 @@ function PostActions({
 	);
 }
 
-function FeedbackMenu({
-	onFeedback,
-}: {
-	onFeedback: (kind: FeedFeedbackKind) => void;
-}) {
+function FeedbackMenu(props: { onFeedback: (kind: FeedFeedbackKind) => void }) {
 	return (
 		<SendouMenu
 			placement="bottom end"
 			trigger={
-				<button
-					type="button"
-					className={styles.feedbackTrigger}
-					aria-label="Feedback"
-				>
-					<MessageSquareHeart size={14} />
-					<span className={styles.feedbackLabel}>Feedback</span>
-				</button>
+				<WithTriggerProps>
+					{(trigger) => (
+						<button
+							type="button"
+							class={styles.feedbackTrigger}
+							aria-label="Feedback"
+							{...trigger}
+						>
+							<MessageSquareHeart size={14} />
+							<span class={styles.feedbackLabel}>Feedback</span>
+						</button>
+					)}
+				</WithTriggerProps>
 			}
 		>
-			{FEED_FEEDBACK_KINDS.map((kind) => (
-				<SendouMenuItem
-					key={kind}
-					icon={FEED_FEEDBACK_OPTIONS[kind].icon}
-					onAction={() => onFeedback(kind)}
-				>
-					{FEED_FEEDBACK_OPTIONS[kind].label}
-				</SendouMenuItem>
-			))}
+			{FEED_FEEDBACK_KINDS.map((kind) => {
+				const Icon = FEED_FEEDBACK_OPTIONS[kind].icon;
+
+				return (
+					<SendouMenuItem
+						icon={<Icon />}
+						onAction={() => props.onFeedback(kind)}
+					>
+						{FEED_FEEDBACK_OPTIONS[kind].label}
+					</SendouMenuItem>
+				);
+			})}
 		</SendouMenu>
 	);
 }
 
-function FeedbackPanel({
-	thanks,
-	onSendComment,
-	onUndo,
-	onDismiss,
-}: {
+function FeedbackPanel(props: {
 	thanks: string;
 	onSendComment: (comment: string) => void;
 	onUndo: () => void;
 	onDismiss: () => void;
 }) {
-	const [comment, setComment] = React.useState("");
-	const [isSent, setIsSent] = React.useState(false);
+	const [comment, setComment] = createSignal("");
+	const [isSent, setIsSent] = createSignal(false);
 
 	return (
-		<article className={clsx(styles.post, styles.postFeedback)}>
-			<MessageSquareHeart size={20} className={styles.feedbackIcon} />
-			<div className={styles.feedbackText}>
-				<b>Thanks for the feedback.</b> {thanks}
+		<article class={[styles.post, styles.postFeedback]}>
+			<MessageSquareHeart size={20} class={styles.feedbackIcon} />
+			<div class={styles.feedbackText}>
+				<b>Thanks for the feedback.</b> {props.thanks}
 			</div>
-			<SendouButton size="small" variant="outlined" onClick={onUndo}>
+			<SendouButton size="small" variant="outlined" onClick={props.onUndo}>
 				Undo
 			</SendouButton>
-			<div className={styles.feedbackComment}>
-				{isSent ? (
-					<p className={styles.feedbackSent}>
+			<div class={styles.feedbackComment}>
+				{isSent() ? (
+					<p class={styles.feedbackSent}>
 						Comment sent. It helps us make the feed better!
 					</p>
 				) : (
 					<textarea
-						className={styles.feedbackCommentInput}
-						value={comment}
-						maxLength={FEED_FEEDBACK_COMMENT_MAX_LENGTH}
+						class={styles.feedbackCommentInput}
+						value={comment()}
+						maxlength={FEED_FEEDBACK_COMMENT_MAX_LENGTH}
 						placeholder="Anything else? Tell us what you think about this post or the feed in general (optional)"
 						aria-label="Feedback comment"
-						onChange={(event) => setComment(event.target.value)}
+						onInput={(event) => setComment(event.currentTarget.value)}
 					/>
 				)}
-				<div className={styles.feedbackActions}>
-					{isSent ? null : (
+				<div class={styles.feedbackActions}>
+					{isSent() ? null : (
 						<SendouButton
 							size="small"
-							isDisabled={!comment.trim()}
+							isDisabled={!comment().trim()}
 							onClick={() => {
-								onSendComment(comment.trim());
+								props.onSendComment(comment().trim());
 								setIsSent(true);
 							}}
 						>
 							Send
 						</SendouButton>
 					)}
-					<SendouButton size="small" variant="outlined" onClick={onDismiss}>
+					<SendouButton
+						size="small"
+						variant="outlined"
+						onClick={props.onDismiss}
+					>
 						Dismiss
 					</SendouButton>
 				</div>
@@ -439,61 +469,61 @@ function FeedbackPanel({
 	);
 }
 
-function ScorePopover({
-	score,
-	definition,
-	relation,
-}: {
+function ScorePopover(props: {
 	score: ScoreBreakdown;
 	definition: FeedItemTypeDefinition;
 	relation: FeedRelation | null;
 }) {
-	const rows = [
-		{ label: "base", value: score.base, note: null },
-		{ label: "weight", value: score.weight.toFixed(2), note: null },
+	const rows = () => [
+		{ label: "base", value: props.score.base, note: null },
+		{ label: "weight", value: props.score.weight.toFixed(2), note: null },
 		{
 			label: "affinity",
-			value: score.affinity,
-			note: relation ? relation.toLowerCase() : "no relation",
+			value: props.score.affinity,
+			note: props.relation ? props.relation.toLowerCase() : "no relation",
 		},
-		{ label: "weapon", value: score.weaponAffinity, note: null },
+		{ label: "weapon", value: props.score.weaponAffinity, note: null },
 		{
 			label: "recency",
-			value: score.recency.toFixed(2),
-			note: `${durationText(score.ageHours * 3600)} old, half-life ${definition.halfLifeHours}h`,
+			value: props.score.recency.toFixed(2),
+			note: `${durationText(props.score.ageHours * 3600)} old, half-life ${props.definition.halfLifeHours}h`,
 		},
-		{ label: "diversity", value: score.diversity.toFixed(2), note: null },
+		{ label: "diversity", value: props.score.diversity.toFixed(2), note: null },
 	];
 
 	return (
 		<SendouPopover
 			placement="bottom end"
 			trigger={
-				<button type="button" className={styles.feedbackTrigger}>
-					<Calculator size={14} />
-					{score.total.toFixed(3)}
-				</button>
+				<WithTriggerProps>
+					{(trigger) => (
+						<button type="button" class={styles.feedbackTrigger} {...trigger}>
+							<Calculator size={14} />
+							{props.score.total.toFixed(3)}
+						</button>
+					)}
+				</WithTriggerProps>
 			}
 		>
-			<div className={styles.math}>
-				<b>{definition.name}</b>
-				<table className={styles.mathTable}>
+			<div class={styles.math}>
+				<b>{props.definition.name}</b>
+				<table class={styles.mathTable}>
 					<tbody>
-						{rows.map((row, i) => (
-							<tr key={row.label}>
+						{rows().map((row, i) => (
+							<tr>
 								<td>{i === 0 ? null : "×"}</td>
 								<td>{row.label}</td>
 								<td>
 									<b>{row.value}</b>
 								</td>
-								<td className="text-lighter">{row.note}</td>
+								<td class="text-lighter">{row.note}</td>
 							</tr>
 						))}
 						<tr>
 							<td>=</td>
 							<td>total</td>
 							<td>
-								<b>{score.total.toFixed(3)}</b>
+								<b>{props.score.total.toFixed(3)}</b>
 							</td>
 							<td />
 						</tr>
@@ -504,13 +534,13 @@ function ScorePopover({
 	);
 }
 
-function itemContent(item: FeedItem, now: number): FeedItemContent {
+function itemContent(item: FeedItem, now: () => number): FeedItemContent {
 	return (
 		playItemContent(item) ??
 		tournamentItemContent(item, now) ??
 		teamItemContent(item) ??
 		creatorItemContent(item) ??
-		communityItemContent(item, now) ?? {
+		communityItemContent(item) ?? {
 			avatar: null,
 			line: item.type,
 			body: null,

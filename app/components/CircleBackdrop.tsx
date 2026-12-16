@@ -1,4 +1,4 @@
-import clsx from "clsx";
+import type { JSX } from "@solidjs/web";
 import styles from "./CircleBackdrop.module.css";
 
 /**
@@ -7,22 +7,20 @@ import styles from "./CircleBackdrop.module.css";
  * content's layout size (so it lines up with e.g. avatars of the same size)
  * and the content is scaled up visually to overflow its edge.
  */
-export function CircleBackdrop({
-	children,
-	bordered = false,
-	className,
-}: {
-	children: React.ReactNode;
+export function CircleBackdrop(props: {
+	children: JSX.Element;
 	bordered?: boolean;
-	className?: string;
+	class?: string;
 }) {
 	return (
 		<div
-			className={clsx(styles.circleBackdrop, className, {
-				[styles.bordered]: bordered,
-			})}
+			class={[
+				styles.circleBackdrop,
+				props.class,
+				{ [styles.bordered]: props.bordered },
+			]}
 		>
-			{children}
+			{props.children}
 		</div>
 	);
 }

@@ -1,33 +1,20 @@
-import type * as React from "react";
-import { createMemoryRouter, Outlet, RouterProvider } from "react-router";
+import type { ParentProps } from "solid-js";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { render } from "vitest-browser-react";
-import type { PresenceChoice } from "~/features/presence/presence-types";
+import { type LazyRouteModule, page as pageRoute } from "~/glue/route-table";
+import type { LoggedInUser } from "~/root-loader.server";
+import { render, renderRoutes } from "~/utils/test-render";
 import { PRESENCE_CHOICE_ROUTE } from "~/utils/urls";
 import { MobileNav } from "./MobileNav";
 
-const loggedInUser = vi.hoisted(() => ({
-	current: null as {
-		id: number;
-		username: string;
-		roles: string[];
-		presenceChoice?: PresenceChoice;
-	} | null,
-}));
-
-vi.mock("~/features/auth/core/user", () => ({
-	useUser: () => loggedInUser.current,
-}));
-
 let cleanupFns: Array<() => void> = [];
+let routeCount = 0;
 
 beforeEach(async () => {
 	await page.viewport(375, 667);
 });
 
 afterEach(() => {
-	loggedInUser.current = null;
 	vi.restoreAllMocks();
 	for (const cleanup of cleanupFns) {
 		cleanup();
@@ -37,7 +24,7 @@ afterEach(() => {
 
 describe("MobileNav", () => {
 	test("does not cover the consent dialog's buttons", async () => {
-		await render(withRouter(<MobileNav sidebarData={undefined} />));
+		await render(() => <MobileNav sidebarData={undefined} />);
 		const bar = mobileNav();
 		await vi.waitFor(() => expect(bar.matches(":popover-open")).toBe(true));
 
@@ -47,7 +34,7 @@ describe("MobileNav", () => {
 	});
 
 	test("a panel keeps covering the whole page under an open keyboard, its content starting where the visible part does", async () => {
-		await render(withRouter(<MobileNav sidebarData={undefined} />));
+		await render(() => <MobileNav sidebarData={undefined} />);
 
 		await page.getByRole("button", { name: "Menu" }).click();
 		const panel = page.getByRole("dialog", { name: "Menu" });
@@ -70,7 +57,7 @@ describe("MobileNav", () => {
 			pageContent.remove();
 			window.scrollTo(0, 0);
 		});
-		await render(withRouter(<MobileNav sidebarData={undefined} />));
+		await render(() => <MobileNav sidebarData={undefined} />);
 
 		await page.getByRole("button", { name: "Menu" }).click();
 		const panel = page.getByRole("dialog", { name: "Menu" });
@@ -86,8 +73,9 @@ describe("MobileNav", () => {
 	});
 
 	test("the chat panel focuses a tapped text field itself, so iOS doesn't scroll the page", async () => {
-		loggedInUser.current = { id: 1, username: "Sendou", roles: [] };
-		await render(withRouter(<MobileNav sidebarData={undefined} />));
+		await render(() => <MobileNav sidebarData={undefined} />, {
+			user: { id: 1, username: "Sendou", roles: [] } as unknown as LoggedInUser,
+		});
 
 		await page.getByRole("button", { name: "Chat" }).click();
 		const panel = page.getByRole("dialog", { name: "Chat" });
@@ -103,16 +91,17 @@ describe("MobileNav", () => {
 	});
 
 	test("the You panel shows the own status on the avatar and saves a picked one", async () => {
-		loggedInUser.current = {
-			id: 1,
-			username: "Sendou",
-			roles: [],
-			presenceChoice: "ONLINE",
-		};
 		const fetchSpy = vi
 			.spyOn(window, "fetch")
 			.mockResolvedValue(new Response(null, { status: 200 }));
-		await render(withRouter(<MobileNav sidebarData={undefined} />));
+		await render(() => <MobileNav sidebarData={undefined} />, {
+			user: {
+				id: 1,
+				username: "Sendou",
+				roles: [],
+				presenceChoice: "ONLINE",
+			} as unknown as LoggedInUser,
+		});
 
 		await page.getByRole("button", { name: "You" }).click();
 		const panel = page.getByRole("dialog", { name: "You" });
@@ -140,31 +129,31 @@ describe("MobileNav", () => {
 	});
 
 	test("a picked page's item shows a spinner and the menu closes once the page is shown", async () => {
+		const suffix = ++routeCount;
 		const { promise: buildsLoaded, resolve: finishLoadingBuilds } =
-			Promise.withResolvers<null>();
-		const router = createMemoryRouter(
-			[
-				{
-					path: "/",
-					element: (
-						<>
-							<MobileNav sidebarData={undefined} />
-							<Outlet />
-						</>
-					),
-					children: [
-						{ index: true, element: null },
-						{
-							path: "builds",
-							loader: () => buildsLoaded,
-							element: <p>Builds page</p>,
-						},
-					],
-				},
-			],
-			{ initialEntries: ["/"] },
-		);
-		await render(<RouterProvider router={router} />);
+			Promise.withResolvers<Record<string, never>>();
+		await renderRoutes([
+			{
+				path: "/",
+				component: (props: ParentProps) => (
+					<>
+						<MobileNav sidebarData={undefined} />
+						{props.children}
+					</>
+				),
+				children: [
+					{ path: "/" },
+					pageRoute({
+						id: `mobile-nav-builds-${suffix}`,
+						path: "/builds",
+						pattern: "/builds",
+						module: routeModule(BuildsPage),
+						component: BuildsPage,
+						remote: { load: () => buildsLoaded },
+					}),
+				],
+			},
+		]);
 
 		await page.getByRole("button", { name: "Menu" }).click();
 		const panel = page.getByRole("dialog", { name: "Menu" });
@@ -174,13 +163,26 @@ describe("MobileNav", () => {
 		await expect.element(buildsLink).toHaveAttribute("aria-busy", "true");
 		await expect.element(panel).toBeVisible();
 
-		finishLoadingBuilds(null);
+		finishLoadingBuilds({});
 
 		await expect.element(page.getByText("Builds page")).toBeVisible();
 		await expect.element(panel).not.toBeInTheDocument();
 		expect(document.querySelector("[aria-busy]")).toBeNull();
 	});
 });
+
+function BuildsPage() {
+	return <p>Builds page</p>;
+}
+
+function routeModule(component: () => unknown): LazyRouteModule {
+	const module = { default: component } as Awaited<ReturnType<LazyRouteModule>>;
+
+	return Object.assign(async () => module, {
+		preload: async () => module,
+		peek: () => module,
+	});
+}
 
 function simulateOpenKeyboard({
 	offsetTop,
@@ -199,13 +201,6 @@ function simulateOpenKeyboard({
 		root.style.removeProperty("--visual-viewport-offset-top");
 		root.style.removeProperty("--visual-viewport-height");
 	});
-}
-
-function withRouter(element: React.ReactElement) {
-	const router = createMemoryRouter([{ path: "*", element }], {
-		initialEntries: ["/"],
-	});
-	return <RouterProvider router={router} />;
 }
 
 function mobileNav() {

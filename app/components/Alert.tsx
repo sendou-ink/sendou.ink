@@ -1,64 +1,71 @@
-import clsx from "clsx";
-import { Check, createLucideIcon, ExclamationMark, X } from "lucide-react";
-import type * as React from "react";
-import { assertUnreachable } from "~/utils/types";
+import type { JSX } from "@solidjs/web";
+import { children, Match, Switch } from "solid-js";
+import { createIcon } from "~/components/icons/Icon";
+import { Check, ExclamationMark, X } from "~/components/icons/lucide";
 import styles from "./Alert.module.css";
 
-const InfoMark = createLucideIcon("info-mark", [
-	["path", { d: "M12 20V10", key: "stem" }],
-	["path", { d: "M12 4h.01", key: "dot" }],
-]);
+const InfoMark = createIcon({
+	name: "info-mark",
+	node: [
+		["path", { d: "M12 20V10" }],
+		["path", { d: "M12 4h.01" }],
+	],
+});
 
 export type AlertVariation = "INFO" | "WARNING" | "ERROR" | "SUCCESS";
 
-export function Alert({
-	children,
-	action,
-	textClassName,
-	alertClassName,
-	variation = "INFO",
-	tiny = false,
-}: {
-	children: React.ReactNode;
+export function Alert(props: {
+	children: JSX.Element;
 	/** Button(s) shown next to the text, or under it when there is no room. Recolored to match the alert. */
-	action?: React.ReactNode;
+	action?: JSX.Element;
 	textClassName?: string;
 	alertClassName?: string;
 	variation?: AlertVariation;
 	tiny?: boolean;
 }) {
+	const variation = () => props.variation ?? "INFO";
+	const action = children(() => props.action);
+
 	return (
 		<div
-			className={clsx(styles.alert, alertClassName, {
-				[styles.tiny]: tiny,
-				[styles.info]: variation === "INFO",
-				[styles.warning]: variation === "WARNING",
-				[styles.error]: variation === "ERROR",
-				[styles.success]: variation === "SUCCESS",
-			})}
+			class={[
+				styles.alert,
+				props.alertClassName,
+				{
+					[styles.tiny]: props.tiny,
+					[styles.info]: variation() === "INFO",
+					[styles.warning]: variation() === "WARNING",
+					[styles.error]: variation() === "ERROR",
+					[styles.success]: variation() === "SUCCESS",
+				},
+			]}
 		>
-			<span className={styles.icon}>
-				<Icon variation={variation} />
+			<span class={styles.icon}>
+				<Icon variation={variation()} />
 			</span>
-			<div className={styles.body}>
-				<div className={clsx(styles.text, textClassName)}>{children}</div>
-				{action ? <div className={styles.action}>{action}</div> : null}
+			<div class={styles.body}>
+				<div class={[styles.text, props.textClassName]}>{props.children}</div>
+				{action() ? <div class={styles.action}>{action()}</div> : null}
 			</div>
 		</div>
 	);
 }
 
-function Icon({ variation }: { variation: AlertVariation }) {
-	switch (variation) {
-		case "INFO":
-			return <InfoMark aria-hidden />;
-		case "WARNING":
-			return <ExclamationMark aria-hidden />;
-		case "ERROR":
-			return <X aria-hidden />;
-		case "SUCCESS":
-			return <Check aria-hidden />;
-		default:
-			assertUnreachable(variation);
-	}
+function Icon(props: { variation: AlertVariation }) {
+	return (
+		<Switch>
+			<Match when={props.variation === "INFO"}>
+				<InfoMark aria-hidden="true" />
+			</Match>
+			<Match when={props.variation === "WARNING"}>
+				<ExclamationMark aria-hidden="true" />
+			</Match>
+			<Match when={props.variation === "ERROR"}>
+				<X aria-hidden="true" />
+			</Match>
+			<Match when={props.variation === "SUCCESS"}>
+				<Check aria-hidden="true" />
+			</Match>
+		</Switch>
+	);
 }

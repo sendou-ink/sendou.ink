@@ -1,7 +1,7 @@
-import * as React from "react";
-import { useFetcher } from "react-router";
+import { type Accessor, createEffect, omit } from "solid-js";
 import type { SearchLoaderData } from "~/features/search/routes/search";
 import { searchSearchParams } from "~/features/search/search-search-params";
+import { useFetcher } from "~/glue/fetcher";
 import {
 	SearchSelect,
 	type SearchSelectFieldProps,
@@ -18,16 +18,14 @@ export type OrganizationSearchResult = Extract<
 interface OrganizationSearchProps extends SearchSelectFieldProps {
 	initialOrganizationId?: number;
 	onChange?: (organization: OrganizationSearchResult | null) => void;
-	ref?: React.Ref<HTMLButtonElement>;
+	ref?: (element: HTMLButtonElement) => void;
 }
 
-export function OrganizationSearch({
-	initialOrganizationId,
-	onChange,
-	ref,
-	...rest
-}: OrganizationSearchProps) {
-	const initialOrganization = useInitialOrganization(initialOrganizationId);
+export function OrganizationSearch(props: OrganizationSearchProps) {
+	const rest = omit(props, "initialOrganizationId", "onChange", "ref");
+	const initialOrganization = useInitialOrganization(
+		() => props.initialOrganizationId,
+	);
 
 	const search = useEntitySearch<OrganizationSearchResult>({
 		buildUrl: (query) =>
@@ -38,8 +36,8 @@ export function OrganizationSearch({
 			}),
 		parseResults: parseOrganizationResults,
 		initialItem: initialOrganization,
-		initialSelectedId: initialOrganizationId,
-		onChange,
+		initialSelectedId: () => props.initialOrganizationId,
+		onChange: (organization) => props.onChange?.(organization),
 	});
 
 	return (
@@ -49,7 +47,7 @@ export function OrganizationSearch({
 			inputTestId="organization-search-input"
 			i18nKey="organizationSearch"
 			search={search}
-			buttonRef={ref}
+			buttonRef={props.ref}
 			renderItem={(item) => <OrganizationItem item={item} />}
 		/>
 	);
@@ -67,34 +65,43 @@ function parseOrganizationResults(
 	);
 }
 
-function useInitialOrganization(initialOrganizationId?: number) {
+function useInitialOrganization(
+	initialOrganizationId: Accessor<number | undefined>,
+): Accessor<OrganizationSearchResult | undefined> {
 	const fetcher = useFetcher<SearchLoaderData>();
 
-	React.useEffect(() => {
-		if (!initialOrganizationId || fetcher.state !== "idle" || fetcher.data) {
-			return;
-		}
-		fetcher.load(
-			`/search?q=${initialOrganizationId}&type=organizations&limit=1`,
-		);
-	}, [initialOrganizationId, fetcher]);
+	createEffect(
+		() => ({
+			id: initialOrganizationId(),
+			isIdle: fetcher.state() === "idle",
+			hasData: Boolean(fetcher.data()),
+		}),
+		({ id, isIdle, hasData }) => {
+			if (!id || !isIdle || hasData) return;
 
-	return fetcher.data?.results.find(
-		(result): result is OrganizationSearchResult =>
-			result.type === "organization",
+			void fetcher.load(`/search?q=${id}&type=organizations&limit=1`);
+		},
 	);
+
+	return () =>
+		fetcher
+			.data()
+			?.results.find(
+				(result): result is OrganizationSearchResult =>
+					result.type === "organization",
+			);
 }
 
-function OrganizationItem({ item }: { item: OrganizationSearchResult }) {
+function OrganizationItem(props: { item: OrganizationSearchResult }) {
 	return (
 		<SearchSelectItem
-			id={item.id}
-			textValue={item.name}
+			id={props.item.id}
+			textValue={props.item.name}
 			testId="organization-search-item"
 		>
-			<span>{item.name}</span>
+			<span>{props.item.name}</span>
 			<SearchSelectItemAdditionalText>
-				/{item.slug}
+				/{props.item.slug}
 			</SearchSelectItemAdditionalText>
 		</SearchSelectItem>
 	);

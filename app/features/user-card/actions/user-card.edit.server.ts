@@ -1,8 +1,8 @@
-import { redirect } from "react-router";
 import type { PeakXP } from "~/db/tables-json";
 import { requireUser } from "~/features/auth/core/user.server";
 import type { XRankPlacementRegion } from "~/features/top-search/top-search-types";
 import { defineAction } from "~/form/define-action.server";
+import { redirect } from "~/utils/http";
 import { userPage } from "~/utils/urls";
 import * as UserCardRepository from "../UserCardRepository.server";
 import { updateUserCardSchema } from "../user-card-schemas";

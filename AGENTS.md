@@ -9,11 +9,11 @@
 - note: any formatting issue (such as tabs vs. spaces) can be resolved by running the `pnpm run biome:fix` command
 - typical way to structure pure logic is into Modules divided by logical domains which are imported with the "* as Module" import and then used like so "Module.foo()". A module file starts with a JSDoc block above its imports explaining what the module is about as a whole (see `app/features/scrims/core/Scrim.ts`), and its exported functions always need JSDoc.
 - non-exported functions typically do not need JSDoc or at least it can be kept short
-- more topic docs live in `docs/site/src/content/docs/dev/` — notably [architecture.mdx](./docs/site/src/content/docs/dev/architecture.mdx) (feature folder layout), [request-flow.mdx](./docs/site/src/content/docs/dev/request-flow.mdx) (one request followed through every layer), [permissions.mdx](./docs/site/src/content/docs/dev/permissions.mdx) (authorization: global roles via `requireRole()`/`useHasRole()`, per-object `permissions` computed in repositories) and [overlays.mdx](./docs/site/src/content/docs/dev/overlays.mdx) (popovers, menus, selects and dialogs: the floating layer, scroll lock and mobile keyboard handling)
+- more topic docs live in `docs/site/src/content/docs/dev/` — notably [architecture.mdx](./docs/site/src/content/docs/dev/architecture.mdx) (feature folder layout), [request-flow.mdx](./docs/site/src/content/docs/dev/request-flow.mdx) (one request followed through every layer), [permissions.mdx](./docs/site/src/content/docs/dev/permissions.mdx) (authorization: global roles via `requireRole()`/`useHasRole()`, per-object `permissions` computed in repositories), [overlays.mdx](./docs/site/src/content/docs/dev/overlays.mdx) (popovers, menus, selects and dialogs: the floating layer, scroll lock and mobile keyboard handling) and [solid.mdx](./docs/site/src/content/docs/dev/solid.mdx) (Solid rules for this codebase, the glue and leaving it route by route)
 
 ## Commands
 
-- `pnpm run checks` ([scripts/checks.ts](./scripts/checks.ts)) first runs the steps that write files (biome:fix without the GritQL plugins, translation json format, route typegen), then in parallel: unit tests, typecheck (app and scripts, started already next to the writing steps), knip, the Biome GritQL plugins (only over the files that changed since they last passed, [scripts/check-biome-plugins.ts](./scripts/check-biome-plugins.ts)) and the translation (plural collapse, sync with English, unused keys) and CSS custom property checks. `pnpm run checks:push` runs the slow ones it leaves out, the browser tests and the docs site build (with its internal link check) and type check, and writes no tracked file; `pnpm run checks:all` runs both sets, which is what CI covers. Only a failing check's output is printed — knip means unused exports fail checks, so remove exports nothing imports. It also runs in production mode (`knip --production`, test code left out): an export only tests use is reported too, so delete it if production code doesn't need it, or tag it `@internal` in its JSDoc if it is a helper exported for testing (on a line of its own: `/** @internal */`, or ` * @internal` as the last line of a multi-line block)
+- `pnpm run checks` ([scripts/checks.ts](./scripts/checks.ts)) first runs the steps that write files (biome:fix without the GritQL plugins, translation json format), then in parallel: unit tests, typecheck (app and scripts, started already next to the writing steps), knip, the Biome GritQL plugins (only over the files that changed since they last passed, [scripts/check-biome-plugins.ts](./scripts/check-biome-plugins.ts)) and the translation (plural collapse, sync with English, unused keys) and CSS custom property checks. `pnpm run checks:push` runs the slow ones it leaves out, the browser tests and the docs site build (with its internal link check) and type check, and writes no tracked file; `pnpm run checks:all` runs both sets, which is what CI covers. Only a failing check's output is printed — knip means unused exports fail checks, so remove exports nothing imports. It also runs in production mode (`knip --production`, test code left out): an export only tests use is reported too, so delete it if production code doesn't need it, or tag it `@internal` in its JSDoc if it is a helper exported for testing (on a line of its own: `/** @internal */`, or ` * @internal` as the last line of a multi-line block)
 - `pnpm run dev:docs` serves the docs site (`docs/site/`, Astro Starlight, live at https://docs.sendou.ink): the MDX docs of `docs/site/src/content/docs/` plus the living docs generated from the core modules, e2e specs and routes; `pnpm run docs:capture` refreshes its route coverage and screenshots from an e2e run, see [living-docs.mdx](./docs/site/src/content/docs/dev/living-docs.mdx)
 - `pnpm run typecheck` runs TypeScript type checking
 - `pnpm run biome:fix` runs Biome code formatter and linter
@@ -35,12 +35,25 @@
 - date-fns should be used for date related logic
 - do not use `forEach`, prefer `for...of`
 
-## React
+## Solid
 
-- do not use `useMemo`, `useCallback` unless it is to stabilize a `useEffect` dependency array value
-- state management is done via plain `useState` and React Context API
-- avoid using `useEffect`
-- all texts should be provided translations via the react-i18next library's `useTranslation` hook's `t` function
+- the UI is Solid 2.0 (`solid-js`, `@solidjs/web`, `@solidjs/router`), which is neither React nor Solid 1.x: read `node_modules/solid-js/CHEATSHEET.md` and `node_modules/solid-js/skills/solid-2.0/SKILL.md` before writing Solid code. The rules for this codebase are in [solid.mdx](./docs/site/src/content/docs/dev/solid.mdx)
+- a `[CODE]` diagnostic or hydration warning in the console is a bug: fix its cause (`node_modules/solid-js/skills/reactivity-diagnostics/SKILL.md`), never silence it with `untrack`
+- never destructure props: `function C(props: Props)`, read `props.x` where it is used. Defaults where read (`props.size ?? "medium"`), the rest with `omit(props, "class")`
+- a component body runs once: no reactive reads at its top (`const label = () => props.a + 1`), and no early returns that depend on props, state or data; use `<Show>`, `<Switch>`/`<Match>` or a ternary in the JSX
+- state is `createSignal`, `createStore` (written through its draft) and context (holding accessors or stores, not snapshots). State seeded from a prop and edited locally is `createSeededSignal(() => props.x)` (`~/hooks/seeded-signal`), never `createSignal(() => props.x)`, which drops local writes whenever the prop changes
+- avoid effects: derive the value or do the work in the event handler. When one is needed it is `createEffect(compute, apply)` with two functions, or `onSettled(() => { …; return cleanup; })` for setup once mounted. Never write a signal in a component body, a memo or an effect's compute
+- `createMemo` only when a derivation is expensive or shared, a plain function otherwise
+- lists that can change render with `<For>`; a list rebuilt from fresh objects (a mapped or translated array) needs `<For keyed={(item) => item.id}>`
+- an inline conditional passed as a component prop creates a memo on every read when one of its branches is itself dynamic (`team={isAlpha() ? props.alpha : props.bravo}`, a `t()` call or JSX in a branch, `a() && b()`): in hot lists hoist it into a function and pass `team={team()}`. Literal or plain-variable branches (`size={big() ? "lg" : "sm"}`) create none
+- read a JSX-valued prop once, through `children(() => props.icon)`
+- lazy load a named export with `lazy(() => import("./X"), { export: "X" })`
+- JSX uses HTML names: `class` (our own components' props too, never `className`), `for`, `tabindex`, kebab-case `style` keys with units. Conditional classes go in an array or object (`class={[styles.row, active() && styles.active]}`), and `aria-*` values are `"true"`/`"false"` strings
+- text inputs listen to `onInput`; an event binding is not reactive, decide inside one handler instead of `onClick={cond() ? a : b}`
+- everything renders on the server first: no `window`/`document`/storage at module scope or in a component body, no module-scope signals for request-dependent state. Browser-only values start as the server rendered them and switch once hydrated (`useHydrated`, `useMediaQuery`, `usePersistedState`)
+- shared hooks take accessors for arguments that can change (`useThing(() => props.id)`) and return accessors
+- links are plain `<a href>` with an absolute path from a URL builder; `rel="external"` forces a document load
+- all texts should be provided translations via the `t` function of `useTranslation` (`~/modules/i18n/useTranslation`), called in JSX or a memo
 - instead of `&&` operator for conditional rendering, use the ternary operator; enforced by the `no-and-conditional-rendering` Biome plugin
 - for localized user-readable time strings use `<LocaleTime />`, `<LocaleTimeRange>` or `useFormatDistanceToNow`. If needed use `useDateTimeFormat` directly. NEVER use e.g. `toLocaleString` directly as it does not include users' language selection.
 
@@ -57,9 +70,14 @@
 - actions are defined with `defineAction` (`~/form/define-action.server`), which parses route params (404 on failure) and the body (`fieldErrors` for SendouForm, error toast otherwise) before the handler runs, see [forms.mdx](./docs/site/src/content/docs/dev/forms.mdx); enforced by the `no-raw-actions` Biome plugin
 - fixed-field mutations (an `_action` plus hidden inputs) use `<ActionButton>` which type checks the action and fields against the route's action schema; real multi-input forms instead pass `schema` alongside `_action` to `SubmitButton`; enforced by the `no-raw-action-forms` Biome plugin
 
-## Remix/React Router
+## Routing
 
-- new routes need to be added to `routes.ts`
+- page routes are `page()` entries in `app/routes.ts`. A route module (`routes/x.tsx`) default exports the page (rendering `props.children` where child routes go) and may export `handle`, `meta` and `ErrorBoundary`; it never exports a loader or action
+- its loader (`loaders/x.server.ts`) and action (`actions/x.server.ts`) are reached through the route's `"use server"` module `routes/x.remote.ts`, whose `load`/`act` call them via `runLoader`/`runAction` (`~/glue/remote.server`). The `search` of the `page()` entry names the search params the loader reads (`"none"`, `"all"` or `searchKeys(definition)`), so other params change without refetching it
+- components read the data with `useLoaderData<typeof loader>()` / `useRouteLoaderData()` / `useMatches()` and submit with `<ActionButton>`, `useActionSubmit` or `useFetcher()` (all `~/glue/*`); never destructure loader data
+- server code takes `redirect`, `data` and the loader/action/middleware types from `~/utils/http`, never from a router package
+- resource routes (modules exporting only `loader`/`action`: the public API, `/sse`, auth callbacks…) are entries of `resourceRoutes` in `app/resource-routes.server.ts`, with their pattern also listed in `RESOURCE_PATTERNS` (or `DEV_RESOURCE_PATTERNS`) of `app/routes.ts` (the type check catches a mismatch); the same file's `pageMiddleware` lists the middleware of page routes that need one. The resource route middleware (`app/glue/resource-routes.server.ts`) serves them
+- `app/glue/` emulates React Router's loader/action model on Solid server functions: don't add glue that reimplements what Solid's router or server functions provide natively (single-flight etc.); new code moves toward native Solid primitives, see "Leaving the glue" in [solid.mdx](./docs/site/src/content/docs/dev/solid.mdx)
 
 ## Search params
 
@@ -75,7 +93,7 @@
 ## Styling
 
 - use CSS modules
-- one file containing React code should have a matching CSS module file e.g. `Component.tsx` should have a file with the same root name i.e. `Component.module.css`
+- one file containing JSX should have a matching CSS module file e.g. `Component.tsx` should have a file with the same root name i.e. `Component.module.css`
 - prefer using [CSS variables](./app/styles/vars.css) for theming
 - for any CSS variable used, make sure it is defined either locally or in the `vars.css` file
 - for simple styling, prefer [utility classes](./app/styles/utils.css) over creating a new class
@@ -101,7 +119,7 @@
 ## Unit testing
 
 - library used for unit testing is Vitest
-- Vitest browser mode can be used to write tests for components
+- Vitest browser mode can be used to write tests for components: `*.browser.test.tsx` files mount with `render(() => <C />, { loaderData, user, path, rootData, wrapper })` (or `renderRoutes` for a route tree) from `~/utils/test-render` and query through the Vitest locators it returns. Reads lag writes, so `flush()` after a synchronous interaction before asserting. A Solid diagnostic printed during a test fails it
 - name a test after the behaviour it establishes, with no `"should "` prefix (`test("returns null for an unknown id")`)
 - `describe` takes the bare function name, except for files consumed through a `* as Module` import, where it takes `Module.fn` — the way callers write it
 - when a test is `input -> expected output` with no setup, make it a `test.each` table rather than a run of near-identical `test` blocks; give every row a short label (`$why`, `%s`) so a failure names the case

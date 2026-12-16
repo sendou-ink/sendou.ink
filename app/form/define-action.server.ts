@@ -1,5 +1,5 @@
-import type { ActionFunctionArgs, Params } from "react-router";
 import * as v from "valibot";
+import type { ActionFunctionArgs, Params } from "~/utils/http";
 import { logger } from "~/utils/logger";
 import { badRequest, errorToast, parseParams } from "~/utils/remix.server";
 import type { AnySchema, AnySyncSchema } from "~/utils/schema";
@@ -68,7 +68,7 @@ type DefinedActionArgs<TParams extends AnySyncSchema | undefined, TBody> = Omit<
  *
  * @example
  * export const action = defineAction(
- * 	{ params: idObject, body: scrimIdActionSchema },
+ * 	{ params: idObject, body: lobbyActionSchema },
  * 	async ({ params, body }) => { ... },
  * );
  */

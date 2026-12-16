@@ -1,9 +1,6 @@
-import clsx from "clsx";
+import type { JSX } from "@solidjs/web";
 import { differenceInDays } from "date-fns";
-import { ShieldMinus } from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
-import { Link, useLoaderData } from "react-router";
+import { createMemo, For, Match, Show, Switch } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { SendouButton } from "~/components/elements/Button";
 import {
@@ -14,10 +11,13 @@ import {
 } from "~/components/elements/Tabs";
 import { Flag } from "~/components/Flag";
 import { InfoPopover } from "~/components/InfoPopover";
+import { ShieldMinus } from "~/components/icons/lucide";
 import { Placement } from "~/components/Placement";
 import { Table } from "~/components/Table";
 import { useTournament } from "~/features/tournament/tournament-context";
+import { useLoaderData } from "~/glue/matches";
 import { useSpoilerFree } from "~/hooks/useSpoilerFree";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import {
 	SPR_INFO_URL,
 	tournamentMatchPage,
@@ -27,8 +27,6 @@ import type { TournamentResultsLoaderData } from "../loaders/to.$id.results.serv
 import { TOURNAMENT } from "../tournament-constants";
 import styles from "./to.$id.results.module.css";
 
-export { loader } from "../loaders/to.$id.results.server";
-
 type ResultsStanding =
 	TournamentResultsLoaderData["standings"]["standings"] extends Array<infer T>
 		? T extends { standings: Array<infer U> }
@@ -36,78 +34,97 @@ type ResultsStanding =
 			: T
 		: never;
 
+type DivisionStandings = Exclude<
+	TournamentResultsLoaderData["standings"],
+	{ type: "single" }
+>["standings"];
+
 export default function TournamentResultsPage() {
 	const { t } = useTranslation(["common", "tournament"]);
-	const { standings: standingsResult } =
-		useLoaderData<TournamentResultsLoaderData>();
+	const data = useLoaderData<TournamentResultsLoaderData>();
 	const tournament = useTournament();
 	const { isCensored, reveal } = useSpoilerFree();
 
-	const withinSpoilerWindow =
-		differenceInDays(new Date(), tournament.ctx.startsAt) <
-		TOURNAMENT.VOD_VISIBILITY_DAYS;
-	const censored = withinSpoilerWindow && isCensored(tournament.ctx.id);
+	const censored = () => {
+		const withinSpoilerWindow =
+			differenceInDays(new Date(), tournament().ctx.startsAt) <
+			TOURNAMENT.VOD_VISIBILITY_DAYS;
 
-	if (censored) {
-		return (
-			<div className={styles.spoilerRevealContainer}>
-				<SendouButton
-					variant="outlined"
-					size="big"
-					onClick={() => reveal(tournament.ctx.id)}
-					icon={<ShieldMinus />}
-				>
-					{t("common:spoilerFree.showResults")}
-				</SendouButton>
-			</div>
-		);
-	}
+		return withinSpoilerWindow && isCensored(tournament().ctx.id);
+	};
 
-	if (standingsResult.type === "single") {
-		if (standingsResult.standings.length === 0) {
-			return (
-				<div className="text-center text-lg font-semi-bold text-lighter">
-					{t("tournament:results.empty")}
-				</div>
-			);
-		}
-
-		return (
-			<div>
-				<ResultsTable standings={standingsResult.standings} />
-			</div>
-		);
-	}
+	const singleStandings = () =>
+		data.standings.type === "single"
+			? (data.standings.standings as ResultsStanding[])
+			: null;
 
 	return (
-		<SendouTabs>
-			<SendouTabList>
-				{standingsResult.standings.map(({ div }) => (
-					<SendouTab key={div} id={div}>
-						{div}
-					</SendouTab>
-				))}
-			</SendouTabList>
-			{standingsResult.standings.map(({ div, standings }) => (
-				<SendouTabPanel key={div} id={div}>
-					{standings.length === 0 ? (
-						<div className="text-center text-lg font-semi-bold text-lighter">
-							{t("tournament:results.empty")}
+		<Switch>
+			<Match when={censored()}>
+				<div class={styles.spoilerRevealContainer}>
+					<SendouButton
+						variant="outlined"
+						size="big"
+						onClick={() => reveal(tournament().ctx.id)}
+						icon={<ShieldMinus />}
+					>
+						{t("common:spoilerFree.showResults")}
+					</SendouButton>
+				</div>
+			</Match>
+			<Match when={singleStandings()}>
+				{(standings) => (
+					<Show
+						when={standings().length > 0}
+						fallback={
+							<div class="text-center text-lg font-semi-bold text-lighter">
+								{t("tournament:results.empty")}
+							</div>
+						}
+					>
+						<div>
+							<ResultsTable standings={standings()} />
 						</div>
-					) : (
-						<ResultsTable standings={standings} />
-					)}
-				</SendouTabPanel>
-			))}
-		</SendouTabs>
+					</Show>
+				)}
+			</Match>
+			<Match when={data.standings.standings as DivisionStandings}>
+				{(divisions) => (
+					<SendouTabs>
+						<SendouTabList>
+							<For each={divisions()} keyed={(division) => division.div}>
+								{(division) => (
+									<SendouTab id={division().div}>{division().div}</SendouTab>
+								)}
+							</For>
+						</SendouTabList>
+						<For each={divisions()} keyed={(division) => division.div}>
+							{(division) => (
+								<SendouTabPanel id={division().div}>
+									{division().standings.length === 0 ? (
+										<div class="text-center text-lg font-semi-bold text-lighter">
+											{t("tournament:results.empty")}
+										</div>
+									) : (
+										<ResultsTable standings={division().standings} />
+									)}
+								</SendouTabPanel>
+							)}
+						</For>
+					</SendouTabs>
+				)}
+			</Match>
+		</Switch>
 	);
 }
 
-function ResultsTable({ standings }: { standings: ResultsStanding[] }) {
+function ResultsTable(props: { standings: ResultsStanding[] }) {
 	const { t } = useTranslation(["tournament"]);
 	const tournament = useTournament();
 
-	const darkerBgByRow = alternatingPlacementGroups(standings);
+	const darkerBgByRow = createMemo(() =>
+		alternatingPlacementGroups(props.standings),
+	);
 
 	return (
 		<Table noRowHover>
@@ -117,9 +134,9 @@ function ResultsTable({ standings }: { standings: ResultsStanding[] }) {
 					<th>{t("tournament:team.label")}</th>
 					<th>{t("tournament:results.column.roster")}</th>
 					<th>{t("tournament:team.seed")}</th>
-					{tournament.ctx.isFinalized ? (
+					{tournament().ctx.isFinalized ? (
 						<th
-							className="stack horizontal sm items-center"
+							class="stack horizontal sm items-center"
 							data-testid="spr-header"
 						>
 							{t("tournament:results.column.spr")}{" "}
@@ -138,126 +155,121 @@ function ResultsTable({ standings }: { standings: ResultsStanding[] }) {
 				</tr>
 			</thead>
 			<tbody>
-				{standings.map((standing, i) => {
-					const placement =
-						standing.placement === standings[i - 1]?.placement
-							? null
-							: standing.placement;
-					const rowDarkerBg = darkerBgByRow[i];
+				<For each={props.standings} keyed={(standing) => standing.team.id}>
+					{(standing, i) => {
+						const placement = () =>
+							standing().placement === props.standings[i() - 1]?.placement
+								? null
+								: standing().placement;
 
-					const teamLogoSrc = standing.team.logoUrl;
-
-					return (
-						<tr
-							key={standing.team.id}
-							className={rowDarkerBg ? styles.standingsRowAlt : undefined}
-						>
-							<td className="text-md">
-								{typeof placement === "number" ? (
-									<Placement placement={placement} size={36} />
-								) : null}{" "}
-							</td>
-							<td>
-								<Link
-									to={tournamentTeamPage({
-										tournamentId: tournament.ctx.id,
-										tournamentTeamId: standing.team.id,
-									})}
-									className={styles.standingsTeamName}
-									data-testid="result-team-name"
-									title={standing.team.name}
-								>
-									<Avatar
-										size="xs"
-										url={teamLogoSrc}
-										identiconInput={standing.team.name}
-									/>
-									<span className={styles.standingsTeamNameText}>
-										{standing.team.name}
-									</span>
-								</Link>
-							</td>
-							<td>
-								{standing.roster.map((player) => (
-									<div
-										key={player.userId}
-										className="stack xxs horizontal items-center"
-									>
-										{player.country ? (
-											<Flag countryCode={player.country} tiny />
-										) : null}
-										{player.username}
-									</div>
-								))}
-							</td>
-							<td className="text-sm">{standing.team.seed}</td>
-							{tournament.ctx.isFinalized ? (
-								<td className="text-sm">
-									{standing.spr > 0 ? "+" : ""}
-									{standing.spr}
+						return (
+							<tr
+								class={
+									darkerBgByRow()[i()] ? styles.standingsRowAlt : undefined
+								}
+							>
+								<td class="text-md">
+									{typeof placement() === "number" ? (
+										<Placement placement={placement()!} size={36} />
+									) : null}{" "}
 								</td>
-							) : null}
-							<td>
-								<MatchHistoryRow matches={standing.matches} />
-							</td>
-						</tr>
-					);
-				})}
+								<td>
+									<a
+										href={tournamentTeamPage({
+											tournamentId: tournament().ctx.id,
+											tournamentTeamId: standing().team.id,
+										})}
+										class={styles.standingsTeamName}
+										data-testid="result-team-name"
+										title={standing().team.name}
+									>
+										<Avatar
+											size="xs"
+											url={standing().team.logoUrl}
+											identiconInput={standing().team.name}
+										/>
+										<span class={styles.standingsTeamNameText}>
+											{standing().team.name}
+										</span>
+									</a>
+								</td>
+								<td>
+									<For
+										each={standing().roster}
+										keyed={(player) => player.userId}
+									>
+										{(player) => (
+											<div class="stack xxs horizontal items-center">
+												{player().country ? (
+													<Flag countryCode={player().country!} tiny />
+												) : null}
+												{player().username}
+											</div>
+										)}
+									</For>
+								</td>
+								<td class="text-sm">{standing().team.seed}</td>
+								{tournament().ctx.isFinalized ? (
+									<td class="text-sm">
+										{standing().spr > 0 ? "+" : ""}
+										{standing().spr}
+									</td>
+								) : null}
+								<td>
+									<MatchHistoryRow matches={standing().matches} />
+								</td>
+							</tr>
+						);
+					}}
+				</For>
 			</tbody>
 		</Table>
 	);
 }
 
-function MatchHistoryRow({
-	matches: teamMatches,
-}: {
-	matches: ResultsStanding["matches"];
-}) {
+function MatchHistoryRow(props: { matches: ResultsStanding["matches"] }) {
 	return (
-		<div className="stack horizontal xs">
-			{teamMatches.map((match, i) => {
-				const bracketChanged =
-					i !== 0 && teamMatches[i - 1].bracketIdx !== match.bracketIdx;
-
-				return (
-					<React.Fragment key={match.id}>
-						{bracketChanged ? (
-							<div className={styles.standingsDivider} />
+		<div class="stack horizontal xs">
+			<For each={props.matches} keyed={(match) => match.id}>
+				{(match, i) => (
+					<>
+						{i() !== 0 &&
+						props.matches[i() - 1].bracketIdx !== match().bracketIdx ? (
+							<div class={styles.standingsDivider} />
 						) : null}
-						<MatchResultSquare result={match.result} matchId={match.id}>
-							{match.vsSeed}
+						<MatchResultSquare result={match().result} matchId={match().id}>
+							{match().vsSeed}
 						</MatchResultSquare>
-					</React.Fragment>
-				);
-			})}
+					</>
+				)}
+			</For>
 		</div>
 	);
 }
 
-function MatchResultSquare({
-	result,
-	matchId,
-	children,
-}: {
+function MatchResultSquare(props: {
 	result: "win" | "loss";
 	matchId: number;
-	children: React.ReactNode;
+	children: JSX.Element;
 }) {
 	const tournament = useTournament();
 
 	return (
-		<Link
-			to={tournamentMatchPage({
-				matchId,
-				tournamentId: tournament.ctx.id,
+		<a
+			href={tournamentMatchPage({
+				matchId: props.matchId,
+				tournamentId: tournament().ctx.id,
 			})}
-			className={clsx(styles.standingsMatchResultSquare, {
-				[styles.standingsMatchResultSquareWin]: result === "win",
-				[styles.standingsMatchResultSquareLoss]: result === "loss",
-			})}
+			class={[
+				styles.standingsMatchResultSquare,
+				{
+					[styles.standingsMatchResultSquareWin]: props.result === "win",
+					[styles.standingsMatchResultSquareLoss]: props.result === "loss",
+				},
+			]}
 		>
-			{children}
-		</Link>
+			{props.children}
+		</a>
 	);
 }
 

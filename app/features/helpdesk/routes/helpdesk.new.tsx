@@ -1,17 +1,14 @@
-import { type MetaFunction, useLoaderData } from "react-router";
 import { Main } from "~/components/Main";
+import { useLoaderData } from "~/glue/matches";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { HELPDESK_PAGE } from "~/utils/urls";
-import { action } from "../actions/helpdesk.new.server";
 import type { HelpdeskPickerEntry } from "../components/HelpdeskCategoryIcon";
 import { HelpdeskNewPost } from "../components/HelpdeskNewPost";
 import { SITE_HELPDESK_CATEGORIES } from "../helpdesk-constants";
-import { helpdeskNewSearchParams } from "../helpdesk-search-params";
 import { helpdeskNewPage } from "../helpdesk-urls";
-import { loader } from "../loaders/helpdesk.new.server";
-
-export { action, loader };
+import type { loader } from "../loaders/helpdesk.new.server";
 
 export const meta: MetaFunction = (args) => {
 	return metaTags({ title: "New helpdesk request", location: args.location });
@@ -20,8 +17,6 @@ export const meta: MetaFunction = (args) => {
 export const handle: SendouRouteHandle = {
 	i18n: ["helpdesk", "user"],
 };
-
-export const shouldRevalidate = helpdeskNewSearchParams.shouldRevalidate;
 
 const NOT_BANNED_CATEGORIES = SITE_HELPDESK_CATEGORIES.filter(
 	(category) => category !== "BAN_APPEAL",

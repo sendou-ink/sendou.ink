@@ -1,62 +1,76 @@
+import type { RouteDefinition } from "@solidjs/router";
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { pagePatternsOf } from "./glue/route-match";
+
+// the route table imports every route's remote module and so all of the server code
+const IMPORTS_ALL_ROUTES_TIMEOUT_MS = 120_000;
 
 afterEach(() => {
 	vi.unstubAllEnvs();
 	vi.resetModules();
 });
 
-const routeEntries = async () => {
-	const { default: routes } = await import("./routes");
+const routePatterns = async () => {
+	const { routes, resourcePatterns } = await import("./routes");
 
-	const result: Array<{
-		pattern: string;
-		path?: string;
-		parentPattern: string;
-	}> = [];
-	const collect = (
-		entries: Array<{ path?: string; children?: unknown[] }>,
-		parentPattern: string,
-	) => {
-		for (const entry of entries) {
-			const pattern = entry.path
-				? `${parentPattern}/${entry.path}`.replace(/\/+/g, "/")
-				: parentPattern;
-			result.push({ pattern, path: entry.path, parentPattern });
-			collect((entry.children ?? []) as typeof entries, pattern);
-		}
-	};
-	collect(routes, "");
-
-	return result;
+	return [...pagePatternsOf(routes), ...resourcePatterns];
 };
 
-const routePaths = async () =>
-	(await routeEntries()).map((entry) => entry.pattern);
-
 describe("routes", () => {
-	test("registers no dev tools route outside development", async () => {
-		vi.stubEnv("NODE_ENV", "production");
+	test(
+		"registers no dev tools route outside development",
+		async () => {
+			vi.stubEnv("DEV", false);
 
-		const devPaths = (await routePaths()).filter((path) =>
-			path.startsWith("/dev"),
-		);
+			const devPatterns = (await routePatterns()).filter((pattern) =>
+				pattern.startsWith("/dev"),
+			);
 
-		expect(devPaths).toEqual([]);
-	});
+			expect(devPatterns).toEqual([]);
+		},
+		IMPORTS_ALL_ROUTES_TIMEOUT_MS,
+	);
 
-	test("registers the dev tools routes in development", async () => {
-		vi.stubEnv("NODE_ENV", "development");
+	test(
+		"registers the dev tools routes in development",
+		async () => {
+			vi.stubEnv("DEV", true);
 
-		expect(await routePaths()).toContain("/dev/scenarios");
-	});
+			expect(await routePatterns()).toContain("/dev/scenarios");
+		},
+		IMPORTS_ALL_ROUTES_TIMEOUT_MS,
+	);
 
-	test("nests no route with an absolute path under a route with a path, which would repeat the parent in its pattern", async () => {
-		vi.stubEnv("NODE_ENV", "development");
+	test(
+		"every route's pattern is its parent's pattern followed by its own path, without repeating the parent",
+		async () => {
+			vi.stubEnv("DEV", true);
+			const { routes } = await import("./routes");
 
-		const absoluteNested = (await routeEntries()).filter(
-			(entry) => entry.parentPattern !== "" && entry.path?.startsWith("/"),
-		);
-
-		expect(absoluteNested.map((entry) => entry.pattern)).toEqual([]);
-	});
+			expect(mismatchedPatternsOf(routes)).toEqual([]);
+		},
+		IMPORTS_ALL_ROUTES_TIMEOUT_MS,
+	);
 });
+
+function mismatchedPatternsOf(
+	routes: RouteDefinition[],
+	parentPattern = "",
+): string[] {
+	return routes.flatMap((route) => {
+		const info = route.info?.page;
+		const pattern = `${parentPattern}/${route.path ?? ""}`
+			.replace(/\/+/g, "/")
+			.replace(/(.)\/$/, "$1");
+		const mismatched =
+			info && !info.notFound && info.pattern !== pattern ? [info.pattern] : [];
+
+		return [
+			...mismatched,
+			...mismatchedPatternsOf(
+				(route.children ?? []) as RouteDefinition[],
+				pattern,
+			),
+		];
+	});
+}

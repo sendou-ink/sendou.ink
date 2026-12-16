@@ -1,4 +1,4 @@
-import type { LoaderFunctionArgs } from "react-router";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import { paginateItems, parseParams } from "~/utils/remix.server";
 import * as TranslationCatalog from "../core/TranslationCatalog.server";
 import * as TranslationEntries from "../core/TranslationEntries.server";

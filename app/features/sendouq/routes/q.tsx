@@ -1,16 +1,13 @@
-import { User, Users } from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
-import type { MetaFunction } from "react-router";
-import { Link, useLoaderData } from "react-router";
-import { ActionButton } from "~/components/ActionButton";
+import { createMemo, createSignal, Show } from "solid-js";
 import { Alert } from "~/components/Alert";
-import { LinkButton } from "~/components/elements/Button";
+import { LinkButton, SendouButton } from "~/components/elements/Button";
 import { SendouDialog } from "~/components/elements/Dialog";
+import { SendouPopover } from "~/components/elements/Popover";
 import { Flag } from "~/components/Flag";
 import { FormMessage } from "~/components/FormMessage";
 import { FriendCodePopover } from "~/components/FriendCodePopover";
 import { Image } from "~/components/Image";
+import { User, Users } from "~/components/icons/lucide";
 import { LocaleTime } from "~/components/LocaleTime";
 import { LocaleTimeRange } from "~/components/LocaleTimeRange";
 import { LogInButtonContainer } from "~/components/layout/LogInButtonContainer";
@@ -19,8 +16,12 @@ import { useUser } from "~/features/auth/core/user";
 import { userSeasonsPage } from "~/features/user-page/user-page-urls";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useAutoRerender } from "~/hooks/useAutoRerender";
+import { useMetaTags } from "~/hooks/useMetaTags";
+import { useMutation } from "~/hooks/useMutation";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
-import { metaTags, ogPageImage, type SerializeFrom } from "~/utils/remix";
+import { useLocationSearchParams } from "~/modules/search-params/hooks";
+import { ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import {
 	LEADERBOARDS_PAGE,
@@ -32,15 +33,11 @@ import {
 	SENDOUQ_RULES_PAGE,
 	SENDOUQ_STREAMS_PAGE,
 } from "~/utils/urls";
-import { SendouButton } from "../../../components/elements/Button";
-import { SendouPopover } from "../../../components/elements/Popover";
-import { action } from "../actions/q.server";
-import { loader } from "../loaders/q.server";
-import { frontPageSchema } from "../q-action-schemas";
+import * as mutations from "../api/q-mutations";
+import * as queries from "../api/q-queries";
 import { FULL_GROUP_SIZE } from "../q-constants";
+import { qSearchParams } from "../q-search-params";
 import styles from "./q.module.css";
-
-export { action, loader };
 
 export const handle: SendouRouteHandle = {
 	i18n: ["q"],
@@ -51,21 +48,16 @@ export const handle: SendouRouteHandle = {
 	}),
 };
 
-export const meta: MetaFunction = (args) => {
-	return metaTags({
-		title: "SendouQ",
-		description:
-			"Splatoon 3 competitive ladder. Join by yourself or with your team and play ranked matches.",
-		image: ogPageImage("sendouq"),
-		location: args.location,
-	});
-};
+type SeasonData = NonNullable<queries.SendouQFrontPageData["season"]>;
 
 export default function QPage() {
 	const { t } = useTranslation(["q"]);
-	const [dialogOpen, setDialogOpen] = React.useState(true);
+	const [dialogOpen, setDialogOpen] = createSignal(true);
 	const user = useUser();
-	const data = useLoaderData<typeof loader>();
+	const searchParams = useLocationSearchParams(qSearchParams);
+	const data = createMemo(() => queries.sqFrontPage(searchParams().join));
+	const joinWithGroup = useMutation(mutations.joinQueue);
+	const joinSolo = useMutation(mutations.joinQueue);
 	const { formatter: joinTimeFormatter } = useDateTimeFormat({
 		day: "numeric",
 		month: "numeric",
@@ -73,85 +65,108 @@ export default function QPage() {
 		minute: "numeric",
 	});
 
-	const { queueJoinStatus } = data;
+	useMetaTags(() => ({
+		title: "SendouQ",
+		description:
+			"Splatoon 3 competitive ladder. Join by yourself or with your team and play ranked matches.",
+		image: ogPageImage("sendouq"),
+	}));
+
+	const queueJoinStatus = () => data().queueJoinStatus;
+	const isInvitedToFullGroup = () =>
+		(data().groupInvitedTo?.members.length ?? 0) >= FULL_GROUP_SIZE;
+	const invitedToNotFullGroup = () => {
+		const groupInvitedTo = data().groupInvitedTo;
+
+		return groupInvitedTo && groupInvitedTo.members.length < FULL_GROUP_SIZE
+			? groupInvitedTo
+			: null;
+	};
 
 	return (
-		<Main halfWidth className="stack lg">
-			<div className="stack md">
-				{data.season ? (
-					<ActiveSeasonInfo season={data.season} />
-				) : data.upcomingSeason ? (
-					<UpcomingSeasonInfo season={data.upcomingSeason} />
-				) : (
-					<NoUpcomingSeasonInfo />
-				)}
+		<Main halfWidth class="stack lg">
+			<div class="stack md">
+				<Show
+					when={data().season}
+					fallback={
+						<Show
+							when={data().upcomingSeason}
+							fallback={<NoUpcomingSeasonInfo />}
+						>
+							{(season) => <UpcomingSeasonInfo season={season()} />}
+						</Show>
+					}
+				>
+					{(season) => <ActiveSeasonInfo season={season()} />}
+				</Show>
 				<Clocks />
 			</div>
-			{data.season ? (
+			{data().season ? (
 				<>
-					{data.groupInvitedTo === null ? (
+					{data().groupInvitedTo === null ? (
 						<Alert variation="WARNING">{t("q:front.inviteCodeWrong")}</Alert>
 					) : null}
-					{data.groupInvitedTo &&
-					data.groupInvitedTo.members.length >= FULL_GROUP_SIZE ? (
+					{isInvitedToFullGroup() ? (
 						<Alert variation="WARNING">{t("q:front.inviteGroupFull")}</Alert>
 					) : null}
-					{!user?.friendCode &&
-					data.groupInvitedTo &&
-					data.groupInvitedTo.members.length < FULL_GROUP_SIZE ? (
+					{!user()?.friendCode && invitedToNotFullGroup() ? (
 						<Alert variation="WARNING">{t("q:front.noFriendCode")}</Alert>
 					) : null}
-					{queueJoinStatus === "NOW" &&
-					data.groupInvitedTo &&
-					data.groupInvitedTo.members.length < FULL_GROUP_SIZE ? (
-						<JoinTeamDialog
-							open={dialogOpen}
-							close={() => setDialogOpen(false)}
-							members={data.groupInvitedTo.members}
-						/>
-					) : null}
-					{user?.friendCode ? (
-						<div className="stack md">
-							<div className="stack horizontal md items-center mt-4 mx-auto">
-								<ActionButton
-									schema={frontPageSchema}
-									action="JOIN_QUEUE"
+					<Show
+						when={queueJoinStatus() === "NOW" ? invitedToNotFullGroup() : null}
+					>
+						{(group) => (
+							<JoinTeamDialog
+								open={dialogOpen()}
+								close={() => setDialogOpen(false)}
+								members={group().members}
+								inviteCode={searchParams().join ?? ""}
+							/>
+						)}
+					</Show>
+					{user()?.friendCode ? (
+						<div class="stack md">
+							<div class="stack horizontal md items-center mt-4 mx-auto">
+								<SendouButton
 									icon={<Users />}
-									isDisabled={queueJoinStatus !== "NOW"}
+									isDisabled={queueJoinStatus() !== "NOW"}
+									isPending={joinWithGroup.pending()}
+									onClick={() => void joinWithGroup({ direct: false })}
 								>
 									{t("q:front.actions.joinWithGroup")}
-								</ActionButton>
-								<ActionButton
-									schema={frontPageSchema}
-									action="JOIN_QUEUE"
-									fields={{ direct: "true" }}
+								</SendouButton>
+								<SendouButton
 									icon={<User />}
 									variant="outlined"
-									isDisabled={queueJoinStatus !== "NOW"}
+									isDisabled={queueJoinStatus() !== "NOW"}
+									isPending={joinSolo.pending()}
+									onClick={() => void joinSolo({ direct: true })}
 									testId="join-solo-button"
 								>
 									{t("q:front.actions.joinSolo")}
-								</ActionButton>
+								</SendouButton>
 							</div>
-							{typeof queueJoinStatus === "number" ? (
-								<div className="text-lighter text-xs text-center text-warning">
+							{typeof queueJoinStatus() === "number" ? (
+								<div class="text-lighter text-xs text-center text-warning">
 									{t("q:front.freshAccountWait", {
-										time: joinTimeFormatter.format(queueJoinStatus) ?? "",
+										time:
+											joinTimeFormatter().format(queueJoinStatus() as number) ??
+											"",
 									})}
 								</div>
 							) : (
 								<PreviewQueueButton />
 							)}
 						</div>
-					) : user ? (
-						<div className="stack md items-center">
+					) : user() ? (
+						<div class="stack md items-center">
 							<FriendCodePopover />
-							<div className="text-lighter text-xs text-center">
+							<div class="text-lighter text-xs text-center">
 								{t("q:front.noFriendCodeHelp")}
 							</div>
 						</div>
 					) : (
-						<LogInButtonContainer className="stack md items-center">
+						<LogInButtonContainer class="stack md items-center">
 							<SendouButton size="big" type="submit">
 								{t("q:front.actions.logIn")}
 							</SendouButton>
@@ -159,8 +174,8 @@ export default function QPage() {
 					)}
 				</>
 			) : null}
-			{user?.friendCode ? (
-				<div className="stack items-center">
+			{user()?.friendCode ? (
+				<div class="stack items-center">
 					<FriendCodePopover size="small" />
 				</div>
 			) : null}
@@ -185,23 +200,23 @@ function Clocks() {
 	const now = useAutoRerender();
 
 	return (
-		<div className={styles.clocksContainer}>
+		<div class={styles.clocksContainer}>
 			{countries.map((country) => {
 				return (
-					<div key={country.id} className={styles.clock}>
-						<div className={styles.clockCountry}>
+					<div class={styles.clock}>
+						<div class={styles.clockCountry}>
 							{t(`q:front.cities.${country.city}`)}
 						</div>
 						<Flag countryCode={country.countryCode} />
 						<LocaleTime
-							date={now}
+							date={now()}
 							options={{
 								timeZone: country.timeZone,
 								weekday: "long",
 							}}
 						/>
 						<LocaleTime
-							date={now}
+							date={now()}
 							options={{
 								timeZone: country.timeZone,
 								hour: "numeric",
@@ -215,35 +230,36 @@ function Clocks() {
 	);
 }
 
-function JoinTeamDialog({
-	open,
-	close,
-	members,
-}: {
+function JoinTeamDialog(props: {
 	open: boolean;
 	close: () => void;
 	members: {
 		username: string;
 	}[];
+	inviteCode: string;
 }) {
 	const { t, i18n } = useTranslation(["q"]);
+	const joinGroup = useMutation(mutations.joinGroup);
 
 	return (
 		<SendouDialog
-			isOpen={open}
-			onClose={close}
+			isOpen={props.open}
+			onClose={props.close}
 			isDismissable
-			className="text-center"
+			class="text-center"
 			heading={t("q:front.join.header", {
 				members: new Intl.ListFormat(i18n.language).format(
-					members.map((m) => m.username),
+					props.members.map((m) => m.username),
 				),
 			})}
 		>
-			<div className="stack horizontal justify-center md mt-6 flex-wrap">
-				<ActionButton schema={frontPageSchema} action="JOIN_TEAM">
+			<div class="stack horizontal justify-center md mt-6 flex-wrap">
+				<SendouButton
+					isPending={joinGroup.pending()}
+					onClick={() => void joinGroup(props.inviteCode)}
+				>
 					{t("q:front.join.joinAction")}
-				</ActionButton>
+				</SendouButton>
 				<FormMessage type="info">
 					{t("q:front.join.friendSuggestion")}
 				</FormMessage>
@@ -252,11 +268,7 @@ function JoinTeamDialog({
 	);
 }
 
-function ActiveSeasonInfo({
-	season,
-}: {
-	season: NonNullable<SerializeFrom<typeof loader>["season"]>;
-}) {
+function ActiveSeasonInfo(props: { season: SeasonData }) {
 	const { t } = useTranslation(["q"]);
 
 	const dateOptions: Intl.DateTimeFormatOptions = {
@@ -267,12 +279,12 @@ function ActiveSeasonInfo({
 	};
 
 	return (
-		<div className="text-lighter text-xs text-center">
-			{t("q:front.seasonOpen", { nth: season.nth })}{" "}
+		<div class="text-lighter text-xs text-center">
+			{t("q:front.seasonOpen", { nth: props.season.nth })}{" "}
 			<b>
 				<LocaleTimeRange
-					from={new Date(season.starts)}
-					to={new Date(season.ends)}
+					from={new Date(props.season.starts)}
+					to={new Date(props.season.ends)}
 					options={dateOptions}
 					inline
 				/>
@@ -286,14 +298,14 @@ function QLinks() {
 	const user = useUser();
 
 	return (
-		<div className="stack sm">
+		<div class="stack sm">
 			<QLink
 				navIcon="articles"
 				url={SENDOUQ_INFO_PAGE}
 				title={t("q:front.nav.info.title")}
 				subText={t("q:front.nav.info.description")}
 			/>
-			{user ? (
+			{user() ? (
 				<QLink
 					navIcon="settings"
 					url={MATCH_PROFILE_PAGE}
@@ -313,14 +325,16 @@ function QLinks() {
 				title={t("q:front.nav.leaderboards.title")}
 				subText={t("q:front.nav.leaderboards.description")}
 			/>
-			{user ? (
-				<QLink
-					navIcon="u"
-					url={userSeasonsPage({ user })}
-					title={t("q:front.nav.mySeason.title")}
-					subText={t("q:front.nav.mySeason.description")}
-				/>
-			) : null}
+			<Show when={user()}>
+				{(loggedInUser) => (
+					<QLink
+						navIcon="u"
+						url={userSeasonsPage({ user: loggedInUser() })}
+						title={t("q:front.nav.mySeason.title")}
+						subText={t("q:front.nav.mySeason.description")}
+					/>
+				)}
+			</Show>
 			<QLink
 				navIcon="articles"
 				url={SENDOUQ_RULES_PAGE}
@@ -331,33 +345,24 @@ function QLinks() {
 	);
 }
 
-function QLink({
-	url,
-	navIcon,
-	title,
-	subText,
-}: {
+function QLink(props: {
 	url: string;
 	navIcon: string;
 	title: string;
 	subText: string;
 }) {
 	return (
-		<Link to={url} className={styles.frontPageLink}>
-			<Image path={navIconUrl(navIcon)} alt="" width={32} />
+		<a href={props.url} class={styles.frontPageLink}>
+			<Image path={navIconUrl(props.navIcon)} alt="" width={32} />
 			<div>
-				{title}
-				<div className={styles.linkSubText}>{subText}</div>
+				{props.title}
+				<div class={styles.linkSubText}>{props.subText}</div>
 			</div>
-		</Link>
+		</a>
 	);
 }
 
-function UpcomingSeasonInfo({
-	season,
-}: {
-	season: NonNullable<SerializeFrom<typeof loader>["season"]>;
-}) {
+function UpcomingSeasonInfo(props: { season: SeasonData }) {
 	const { t } = useTranslation(["q"]);
 	const { formatter } = useDateTimeFormat({
 		month: "numeric",
@@ -367,12 +372,12 @@ function UpcomingSeasonInfo({
 	});
 
 	return (
-		<div className="font-semi-bold text-center text-sm">
+		<div class="font-semi-bold text-center text-sm">
 			{t("q:front.upcomingSeason.header")}
 			<br />
 			{t("q:front.upcomingSeason.date", {
-				nth: season.nth,
-				date: formatter.format(new Date(season.starts)) ?? "",
+				nth: props.season.nth,
+				date: formatter().format(new Date(props.season.starts)) ?? "",
 			})}
 		</div>
 	);
@@ -382,7 +387,7 @@ function NoUpcomingSeasonInfo() {
 	const { t } = useTranslation(["q"]);
 
 	return (
-		<div className="font-semi-bold text-center text-sm">
+		<div class="font-semi-bold text-center text-sm">
 			{t("q:front.upcomingSeason.header")}
 			<br />
 			{t("q:front.noUpcomingSeason")}
@@ -394,27 +399,28 @@ function PreviewQueueButton() {
 	const isSupporter = useHasRole("SUPPORTER");
 	const { t } = useTranslation(["q"]);
 
-	if (!isSupporter) {
-		return (
-			<SendouPopover
-				trigger={
-					<SendouButton className="mx-auto text-xs" variant="minimal">
-						{t("q:front.preview")}
-					</SendouButton>
-				}
-			>
-				{t("q:front.preview.explanation")}
-			</SendouPopover>
-		);
-	}
-
 	return (
-		<LinkButton
-			to={SENDOUQ_LOOKING_PREVIEW_PAGE}
-			variant="minimal"
-			size="small"
+		<Show
+			when={isSupporter()}
+			fallback={
+				<SendouPopover
+					trigger={
+						<SendouButton class="mx-auto text-xs" variant="minimal">
+							{t("q:front.preview")}
+						</SendouButton>
+					}
+				>
+					{t("q:front.preview.explanation")}
+				</SendouPopover>
+			}
 		>
-			{t("q:front.preview")}
-		</LinkButton>
+			<LinkButton
+				to={SENDOUQ_LOOKING_PREVIEW_PAGE}
+				variant="minimal"
+				size="small"
+			>
+				{t("q:front.preview")}
+			</LinkButton>
+		</Show>
 	);
 }

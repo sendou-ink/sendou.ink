@@ -1,15 +1,5 @@
-import clsx from "clsx";
-import {
-	ArrowLeft,
-	ChartLine,
-	Crosshair,
-	Handshake,
-	MapIcon,
-	Swords,
-} from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
-import { useLoaderData } from "react-router";
+import type { JSX } from "@solidjs/web";
+import { children, createSignal, For, Match, Show, Switch } from "solid-js";
 import { CircleBackdrop } from "~/components/CircleBackdrop";
 import { EmptyState } from "~/components/EmptyState";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
@@ -22,37 +12,42 @@ import {
 	SendouTabs,
 } from "~/components/elements/Tabs";
 import { ModeImage, StageImage, WeaponImage } from "~/components/Image";
+import {
+	ArrowLeft,
+	ChartLine,
+	Crosshair,
+	Handshake,
+	MapIcon,
+	Swords,
+} from "~/components/icons/lucide";
 import { Placement } from "~/components/Placement";
 import { SeasonSelect } from "~/features/mmr/components/SeasonSelect";
 import { SeasonSpChart } from "~/features/mmr/components/SeasonSpChart";
 import { ordinalToSp } from "~/features/mmr/mmr-utils";
 import { userSeasonsPage } from "~/features/user-page/user-page-urls";
+import { useLoaderData } from "~/glue/matches";
 import { useWeaponUsage } from "~/hooks/swr";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { modesShort } from "~/modules/in-game-lists/modes";
 import { stageIds } from "~/modules/in-game-lists/stage-ids";
 import type { ModeShort, StageId } from "~/modules/in-game-lists/types";
 import { useSearchParam } from "~/modules/search-params/hooks";
-import { invariant } from "~/utils/invariant";
 import { cutToNDecimalPlaces, winPercentage } from "~/utils/number";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { SeasonPlayersTable } from "../components/SeasonPlayersTable";
 import { SubPageHeader } from "../components/SubPageHeader";
-import {
+import type {
 	loader,
-	type UserSeasonsStatsLoaderData,
+	UserSeasonsStatsLoaderData,
 } from "../loaders/u.$identifier.seasons.stats.server";
 import { SEASON_STATS_TABS, type SeasonStatsTab } from "../user-page-constants";
 import { useUserPageLayoutData } from "../user-page-hooks";
 import { userSeasonsStatsSearchParams } from "../user-page-search-params";
 import styles from "./u.$identifier.seasons.stats.module.css";
 
-export { loader };
-
 export const handle: SendouRouteHandle = {
 	i18n: ["user", "weapons", "game-misc"],
 };
-
-export const shouldRevalidate = userSeasonsStatsSearchParams.shouldRevalidate;
 
 const TAB_LABEL_KEYS = {
 	overview: "overview",
@@ -71,100 +66,117 @@ const HEATMAP_FEW_MAPS_THRESHOLD = 5;
 
 export default function UserSeasonsStatsPage() {
 	const { t } = useTranslation(["user"]);
-	const data = useLoaderData<typeof loader>();
+	const loaderData = useLoaderData<typeof loader>();
 	const layoutData = useUserPageLayoutData();
 	const [, setSeason] = useSearchParam(userSeasonsStatsSearchParams, "season");
 
-	if (!data) {
-		return (
-			<div>
-				<SubPageHeader user={layoutData.user} title={t("user:seasons")} />
-				<EmptyState navItem="sendouq">{t("user:seasons.noSeasons")}</EmptyState>
-			</div>
-		);
-	}
+	// the loader returns null for a user without seasons
+	const loadedData = () =>
+		loaderData && "season" in loaderData
+			? (loaderData as UserSeasonsStatsLoaderData)
+			: null;
 
 	return (
-		<div className={clsx(styles.container, "stack lg")}>
-			<SubPageHeader
-				user={layoutData.user}
-				title={t("user:seasons.stats.title", { season: data.season })}
-				subtitle={
-					<LinkButton
-						to={userSeasonsPage({ user: layoutData.user, season: data.season })}
-						variant="minimal"
-						size="small"
-						icon={<ArrowLeft />}
-						className={styles.historyLink}
-					>
-						{t("user:seasons.history")}
-					</LinkButton>
-				}
-			>
-				<div className={styles.seasonSelect}>
-					<SeasonSelect
-						label={t("user:seasons.season")}
-						season={data.season}
-						onChange={setSeason}
-						isSeasonDisabled={(seasonNth) =>
-							!data.seasonsParticipatedIn.includes(seasonNth)
-						}
-					/>
+		<Show
+			when={loadedData()}
+			fallback={
+				<div>
+					<SubPageHeader user={layoutData().user} title={t("user:seasons")} />
+					<EmptyState navItem="sendouq">
+						{t("user:seasons.noSeasons")}
+					</EmptyState>
 				</div>
-			</SubPageHeader>
-			{data.seasonsParticipatedIn.includes(data.season) ? (
-				<SeasonStatsTabs />
-			) : (
-				<EmptyState navItem="sendouq">{t("user:seasons.noQ")}</EmptyState>
+			}
+		>
+			{(data) => (
+				<div class={[styles.container, "stack lg"]}>
+					<SubPageHeader
+						user={layoutData().user}
+						title={t("user:seasons.stats.title", { season: data().season })}
+						subtitle={
+							<LinkButton
+								to={userSeasonsPage({
+									user: layoutData().user,
+									season: data().season,
+								})}
+								variant="minimal"
+								size="small"
+								icon={<ArrowLeft />}
+								class={styles.historyLink}
+							>
+								{t("user:seasons.history")}
+							</LinkButton>
+						}
+					>
+						<div class={styles.seasonSelect}>
+							<SeasonSelect
+								label={t("user:seasons.season")}
+								season={data().season}
+								onChange={setSeason}
+								isSeasonDisabled={(seasonNth) =>
+									!data().seasonsParticipatedIn.includes(seasonNth)
+								}
+							/>
+						</div>
+					</SubPageHeader>
+					{data().seasonsParticipatedIn.includes(data().season) ? (
+						<SeasonStatsTabs data={data()} />
+					) : (
+						<EmptyState navItem="sendouq">{t("user:seasons.noQ")}</EmptyState>
+					)}
+				</div>
 			)}
-		</div>
+		</Show>
 	);
 }
 
-function SeasonStatsTabs() {
+function SeasonStatsTabs(props: { data: UserSeasonsStatsLoaderData }) {
 	const { t } = useTranslation(["user"]);
-	const data = useStatsLoaderData();
 	const [, setTab] = useSearchParam(userSeasonsStatsSearchParams, "tab");
 
 	return (
 		<SendouTabs
-			selectedKey={data.tab}
+			selectedKey={props.data.tab}
 			onSelectionChange={(key) => setTab(key as SeasonStatsTab)}
 		>
 			<SendouTabList>
 				{SEASON_STATS_TABS.map((tabKey) => (
-					<SendouTab key={tabKey} id={tabKey}>
+					<SendouTab id={tabKey}>
 						{t(`user:seasons.tabs.${TAB_LABEL_KEYS[tabKey]}`)}
 					</SendouTab>
 				))}
 			</SendouTabList>
 			<SendouTabPanel id="overview">
-				{data.overview ? (
-					<Overview overview={data.overview} onShowAll={setTab} />
+				{props.data.overview ? (
+					<Overview
+						data={props.data}
+						overview={props.data.overview}
+						onShowAll={setTab}
+					/>
 				) : null}
 			</SendouTabPanel>
 			<SendouTabPanel id="stages">
-				{data.stages ? (
+				{props.data.stages ? (
 					<SendouSection>
-						<StageModeHeatmap stages={data.stages} />
+						<StageModeHeatmap data={props.data} stages={props.data.stages} />
 					</SendouSection>
 				) : null}
 			</SendouTabPanel>
 			<SendouTabPanel id="weapons">
-				{data.weapons ? (
+				{props.data.weapons ? (
 					<SendouSection>
-						<MostPlayedWeapons weapons={data.weapons} showCounts />
+						<MostPlayedWeapons weapons={props.data.weapons} showCounts />
 					</SendouSection>
 				) : null}
 			</SendouTabPanel>
 			{(["mates", "enemies"] as const).map((playersTab) => (
-				<SendouTabPanel key={playersTab} id={playersTab}>
-					{data.players ? (
+				<SendouTabPanel id={playersTab}>
+					{props.data.players ? (
 						<SendouSection>
 							<SeasonPlayersTable
-								players={data.players.list}
-								activityWeeks={data.players.activityWeeks}
-								season={data.season}
+								players={props.data.players.list}
+								activityWeeks={props.data.players.activityWeeks}
+								season={props.data.season}
 								variant="full"
 							/>
 						</SendouSection>
@@ -175,36 +187,31 @@ function SeasonStatsTabs() {
 	);
 }
 
-function useStatsLoaderData() {
-	const data = useLoaderData<typeof loader>();
-	invariant(data);
-	return data;
-}
-
-function Overview({
-	overview,
-	onShowAll,
-}: {
+function Overview(props: {
+	data: UserSeasonsStatsLoaderData;
 	overview: OverviewData;
 	onShowAll: (tab: SeasonStatsTab) => void;
 }) {
 	const { t } = useTranslation(["user", "common"]);
-	const data = useStatsLoaderData();
 
 	const showAllButton = (tab: SeasonStatsTab) => (
-		<SendouButton variant="minimal" size="small" onClick={() => onShowAll(tab)}>
+		<SendouButton
+			variant="minimal"
+			size="small"
+			onClick={() => props.onShowAll(tab)}
+		>
 			{t("common:actions.showAll")}
 		</SendouButton>
 	);
 
 	return (
-		<div className="stack lg">
-			<KeyStats overview={overview} />
-			<div className={styles.chartAndWeapons}>
+		<div class="stack lg">
+			<KeyStats overview={props.overview} />
+			<div class={styles.chartAndWeapons}>
 				<SendouSection title={t("user:seasons.stats.spChart")} icon={ChartLine}>
-					{overview.skills.length >=
+					{props.overview.skills.length >=
 					DAYS_WITH_SKILL_NEEDED_TO_SHOW_POWER_CHART ? (
-						<PowerChart skills={overview.skills} />
+						<PowerChart skills={props.overview.skills} />
 					) : (
 						<NotEnoughData />
 					)}
@@ -212,10 +219,12 @@ function Overview({
 				<SendouSection
 					title={t("user:seasons.stats.mostPlayedWeapons")}
 					icon={Crosshair}
-					action={overview.weapons.length > 0 ? showAllButton("weapons") : null}
+					action={
+						props.overview.weapons.length > 0 ? showAllButton("weapons") : null
+					}
 				>
 					<MostPlayedWeapons
-						weapons={overview.weapons}
+						weapons={props.overview.weapons}
 						limit={OVERVIEW_WEAPONS_COUNT}
 					/>
 				</SendouSection>
@@ -226,19 +235,20 @@ function Overview({
 				action={showAllButton("stages")}
 			>
 				<StageModeHeatmap
-					stages={overview.stages}
+					data={props.data}
+					stages={props.overview.stages}
 					limit={OVERVIEW_STAGES_COUNT}
 				/>
 			</SendouSection>
-			<div className={styles.playerCards}>
+			<div class={styles.playerCards}>
 				<SendouSection
 					title={t("user:seasons.stats.frequentTeammates")}
 					icon={Handshake}
 					action={showAllButton("mates")}
 				>
 					<SeasonPlayersTable
-						players={overview.mates}
-						season={data.season}
+						players={props.overview.mates}
+						season={props.data.season}
 						variant="compact"
 					/>
 				</SendouSection>
@@ -248,8 +258,8 @@ function Overview({
 					action={showAllButton("enemies")}
 				>
 					<SeasonPlayersTable
-						players={overview.enemies}
-						season={data.season}
+						players={props.overview.enemies}
+						season={props.data.season}
 						variant="compact"
 					/>
 				</SendouSection>
@@ -262,51 +272,56 @@ function NotEnoughData() {
 	const { t } = useTranslation(["user"]);
 
 	return (
-		<div className="text-sm text-lighter text-center italic my-4">
+		<div class="text-sm text-lighter text-center italic my-4">
 			{t("user:seasons.stats.notEnoughData")}
 		</div>
 	);
 }
 
-function KeyStats({ overview }: { overview: OverviewData }) {
+function KeyStats(props: { overview: OverviewData }) {
 	const { t } = useTranslation(["user"]);
 
-	const { sets, maps } = overview.winrates;
+	const sets = () => props.overview.winrates.sets;
+	const maps = () => props.overview.winrates.maps;
 
 	return (
-		<div className={styles.keyStats}>
+		<div class={styles.keyStats}>
 			<KeyStat
 				label={t("user:seasons.stats.rank")}
 				value={
-					overview.skill
-						? `${overview.skill.tier.name}${overview.skill.tier.isPlus ? "+" : ""}`
+					props.overview.skill
+						? `${props.overview.skill.tier.name}${props.overview.skill.tier.isPlus ? "+" : ""}`
 						: "–"
 				}
 				sub={
-					overview.skill
-						? `${ordinalToSp(overview.skill.ordinal).toFixed(2)}SP · #${overview.skill.leaderboardPlacement}`
+					props.overview.skill
+						? `${ordinalToSp(props.overview.skill.ordinal).toFixed(2)}SP · #${props.overview.skill.leaderboardPlacement}`
 						: null
 				}
 			/>
 			<KeyStat
 				label={t("user:seasons.summary.sets")}
-				value={`${sets.wins}–${sets.losses}`}
-				sub={<WinRateSub wins={sets.wins} losses={sets.losses} unit="sets" />}
+				value={`${sets().wins}–${sets().losses}`}
+				sub={
+					<WinRateSub wins={sets().wins} losses={sets().losses} unit="sets" />
+				}
 			/>
 			<KeyStat
 				label={t("user:seasons.summary.maps")}
-				value={`${maps.wins}–${maps.losses}`}
-				sub={<WinRateSub wins={maps.wins} losses={maps.losses} unit="maps" />}
+				value={`${maps().wins}–${maps().losses}`}
+				sub={
+					<WinRateSub wins={maps().wins} losses={maps().losses} unit="maps" />
+				}
 			/>
 			<KeyStat
 				label={t("user:seasons.tournaments")}
-				value={String(overview.tournaments.count)}
+				value={String(props.overview.tournaments.count)}
 				sub={
-					overview.tournaments.bestPlacement ? (
+					props.overview.tournaments.bestPlacement ? (
 						<>
 							{t("user:seasons.bestFinish")}:{" "}
 							<Placement
-								placement={overview.tournaments.bestPlacement}
+								placement={props.overview.tournaments.bestPlacement}
 								textOnly
 								showAsSuperscript={false}
 							/>
@@ -318,215 +333,210 @@ function KeyStats({ overview }: { overview: OverviewData }) {
 	);
 }
 
-function KeyStat({
-	label,
-	value,
-	sub,
-}: {
-	label: string;
-	value: string;
-	sub: React.ReactNode;
-}) {
+function KeyStat(props: { label: string; value: string; sub: JSX.Element }) {
+	const sub = children(() => props.sub);
+
 	return (
-		<SendouSection title={label}>
-			<div className={styles.keyStat}>
-				<div className={styles.keyStatValue}>{value}</div>
-				{sub ? <div className="text-sm text-lighter">{sub}</div> : null}
+		<SendouSection title={props.label}>
+			<div class={styles.keyStat}>
+				<div class={styles.keyStatValue}>{props.value}</div>
+				{/* an empty string is a sub rendering nothing, React still rendered its container */}
+				{sub() !== null && sub() !== undefined ? (
+					<div class="text-sm text-lighter">{sub()}</div>
+				) : null}
 			</div>
 		</SendouSection>
 	);
 }
 
-function WinRateSub({
-	wins,
-	losses,
-	unit,
-}: {
+function WinRateSub(props: {
 	wins: number;
 	losses: number;
 	unit: "sets" | "maps";
 }) {
 	const { t } = useTranslation(["user"]);
 
-	const winRate = winPercentage(wins, losses);
-	if (typeof winRate !== "number") return null;
+	const winRate = () => winPercentage(props.wins, props.losses);
 
 	return (
 		<>
-			{t("user:seasons.stats.winRate", { percent: Math.round(winRate) })} ·{" "}
-			{t(`user:seasons.summary.count.${unit}`, { count: wins + losses })}
+			{typeof winRate() === "number" ? (
+				<>
+					{t("user:seasons.stats.winRate", {
+						percent: Math.round(winRate()!),
+					})}{" "}
+					·{" "}
+					{t(`user:seasons.summary.count.${props.unit}`, {
+						count: props.wins + props.losses,
+					})}
+				</>
+			) : (
+				""
+			)}
 		</>
 	);
 }
 
-function PowerChart({ skills }: { skills: OverviewData["skills"] }) {
+function PowerChart(props: { skills: OverviewData["skills"] }) {
 	return (
 		<SeasonSpChart
-			points={skills.map((skill) => ({
+			points={props.skills.map((skill) => ({
 				date: skill.date,
 				sp: ordinalToSp(skill.ordinal),
 			}))}
-			className={styles.powerChart}
+			class={styles.powerChart}
 			interactive
 		/>
 	);
 }
 
-function MostPlayedWeapons({
-	weapons,
-	limit,
-	showCounts = false,
-}: {
+function MostPlayedWeapons(props: {
 	weapons: OverviewData["weapons"];
 	limit?: number;
 	showCounts?: boolean;
 }) {
 	const { t } = useTranslation(["user", "weapons"]);
 
-	if (weapons.length === 0) {
-		return (
-			<div className="text-sm text-lighter text-center italic my-4">
-				{t("user:seasons.noReportedWeapons")}
-			</div>
-		);
-	}
-
-	const totalCount = weapons.reduce((acc, cur) => cur.count + acc, 0);
+	const totalCount = () =>
+		props.weapons.reduce((acc, cur) => cur.count + acc, 0);
 
 	return (
-		<div className="stack md">
-			<div
-				className={clsx(styles.weaponShares, {
-					[styles.weaponSharesGrid]: !limit,
-				})}
-			>
-				{weapons.slice(0, limit).map(({ weaponSplId, count }) => {
-					const share = Math.round((count / totalCount) * 100);
+		<Show
+			when={props.weapons.length > 0}
+			fallback={
+				<div class="text-sm text-lighter text-center italic my-4">
+					{t("user:seasons.noReportedWeapons")}
+				</div>
+			}
+		>
+			<div class="stack md">
+				<div
+					class={[
+						styles.weaponShares,
+						{ [styles.weaponSharesGrid]: !props.limit },
+					]}
+				>
+					<For
+						each={props.weapons.slice(0, props.limit)}
+						keyed={(weapon) => weapon.weaponSplId}
+					>
+						{(weapon) => {
+							const share = () =>
+								Math.round((weapon().count / totalCount()) * 100);
 
-					return (
-						<div key={weaponSplId} className={styles.weaponShare}>
-							<CircleBackdrop>
-								<WeaponImage
-									weaponSplId={weaponSplId}
-									variant="badge"
-									size={36}
-								/>
-							</CircleBackdrop>
-							<div className="stack xxs">
-								<div className="stack horizontal sm justify-between text-sm">
-									<span>{t(`weapons:MAIN_${weaponSplId}`)}</span>
-									<span className="text-lighter whitespace-nowrap">
-										{showCounts
-											? `${t("user:seasons.summary.count.maps", { count })} · `
-											: null}
-										{share}%
-									</span>
+							return (
+								<div class={styles.weaponShare}>
+									<CircleBackdrop>
+										<WeaponImage
+											weaponSplId={weapon().weaponSplId}
+											variant="badge"
+											size={36}
+										/>
+									</CircleBackdrop>
+									<div class="stack xxs">
+										<div class="stack horizontal sm justify-between text-sm">
+											<span>{t(`weapons:MAIN_${weapon().weaponSplId}`)}</span>
+											<span class="text-lighter whitespace-nowrap">
+												{props.showCounts
+													? `${t("user:seasons.summary.count.maps", { count: weapon().count })} · `
+													: null}
+												{share()}%
+											</span>
+										</div>
+										<div class={styles.bar}>
+											<div style={{ width: `${share()}%` }} />
+										</div>
+									</div>
 								</div>
-								<div className={styles.bar}>
-									<div style={{ width: `${share}%` }} />
-								</div>
-							</div>
-						</div>
-					);
-				})}
+							);
+						}}
+					</For>
+				</div>
+				<div class="text-xs text-lighter">
+					{t("user:seasons.stats.weaponsShare")}
+				</div>
 			</div>
-			<div className="text-xs text-lighter">
-				{t("user:seasons.stats.weaponsShare")}
-			</div>
-		</div>
+		</Show>
 	);
 }
 
-function StageModeHeatmap({
-	stages,
-	limit,
-}: {
+function StageModeHeatmap(props: {
+	data: UserSeasonsStatsLoaderData;
 	stages: OverviewData["stages"];
 	limit?: number;
 }) {
 	const { t } = useTranslation(["user", "game-misc", "common"]);
-	const data = useStatsLoaderData();
 	const layoutData = useUserPageLayoutData();
 
 	const mapsPlayed = (stageId: StageId) =>
-		Object.values(stages[stageId] ?? {}).reduce(
+		Object.values(props.stages[stageId] ?? {}).reduce(
 			(acc, cur) => acc + cur.wins + cur.losses,
 			0,
 		);
 
-	const playedStageIds = stageIds
-		.filter((stageId) => mapsPlayed(stageId) > 0)
-		.sort((a, b) => mapsPlayed(b) - mapsPlayed(a))
-		.slice(0, limit);
-
-	if (playedStageIds.length === 0) {
-		return <NotEnoughData />;
-	}
+	const playedStageIds = () =>
+		stageIds
+			.filter((stageId) => mapsPlayed(stageId) > 0)
+			.sort((a, b) => mapsPlayed(b) - mapsPlayed(a))
+			.slice(0, props.limit);
 
 	return (
-		<div className="stack md">
-			<div className={styles.heatmap}>
-				<div />
-				{modesShort.map((mode) => (
-					<div key={mode} className={styles.heatmapModeHeader}>
-						<ModeImage mode={mode} size={20} />
-						<span>{t(`common:modes.short.${mode}`)}</span>
-					</div>
-				))}
-				{playedStageIds.map((stageId) => (
-					<React.Fragment key={stageId}>
-						<div className={styles.heatmapStage}>
-							<StageImage
-								stageId={stageId}
-								width={48}
-								className="rounded"
-								containerClassName={styles.heatmapStageImage}
-							/>
-							<span>{t(`game-misc:STAGE_${stageId}`)}</span>
+		<Show when={playedStageIds().length > 0} fallback={<NotEnoughData />}>
+			<div class="stack md">
+				<div class={styles.heatmap}>
+					<div />
+					{modesShort.map((mode) => (
+						<div class={styles.heatmapModeHeader}>
+							<ModeImage mode={mode} size={20} />
+							<span>{t(`common:modes.short.${mode}`)}</span>
 						</div>
-						{modesShort.map((mode) => (
-							<HeatmapCell
-								key={mode}
-								stageId={stageId}
-								mode={mode}
-								stats={stages[stageId]?.[mode]}
-								season={data.season}
-								userId={layoutData.user.id}
-							/>
-						))}
-					</React.Fragment>
-				))}
-			</div>
-			<div className="stack horizontal md justify-between flex-wrap text-xs text-lighter">
-				<span>{t("user:seasons.stats.clickACell")}</span>
-				<span className="stack horizontal sm items-center">
-					{t("user:seasons.stats.lower")}
-					{(["low", "even", "high"] as const).map((bucket) => (
-						<span
-							key={bucket}
-							className={styles.heatmapLegendSwatch}
-							data-bucket={bucket}
-						/>
 					))}
-					{t("user:seasons.stats.higher")}
-					<span className="ml-2">
-						{t("user:seasons.stats.fewMaps", {
-							count: HEATMAP_FEW_MAPS_THRESHOLD,
-						})}
+					<For each={playedStageIds()}>
+						{(stageId) => (
+							<>
+								<div class={styles.heatmapStage}>
+									<StageImage
+										stageId={stageId}
+										width={48}
+										class="rounded"
+										containerClassName={styles.heatmapStageImage}
+									/>
+									<span>{t(`game-misc:STAGE_${stageId}`)}</span>
+								</div>
+								{modesShort.map((mode) => (
+									<HeatmapCell
+										stageId={stageId}
+										mode={mode}
+										stats={props.stages[stageId]?.[mode]}
+										season={props.data.season}
+										userId={layoutData().user.id}
+									/>
+								))}
+							</>
+						)}
+					</For>
+				</div>
+				<div class="stack horizontal md justify-between flex-wrap text-xs text-lighter">
+					<span>{t("user:seasons.stats.clickACell")}</span>
+					<span class="stack horizontal sm items-center">
+						{t("user:seasons.stats.lower")}
+						{(["low", "even", "high"] as const).map((bucket) => (
+							<span class={styles.heatmapLegendSwatch} data-bucket={bucket} />
+						))}
+						{t("user:seasons.stats.higher")}
+						<span class="ml-2">
+							{t("user:seasons.stats.fewMaps", {
+								count: HEATMAP_FEW_MAPS_THRESHOLD,
+							})}
+						</span>
 					</span>
-				</span>
+				</div>
 			</div>
-		</div>
+		</Show>
 	);
 }
 
-function HeatmapCell({
-	stageId,
-	mode,
-	stats,
-	season,
-	userId,
-}: {
+function HeatmapCell(props: {
 	stageId: StageId;
 	mode: ModeShort;
 	stats?: { wins: number; losses: number };
@@ -535,40 +545,44 @@ function HeatmapCell({
 }) {
 	const { t } = useTranslation(["user", "game-misc", "common"]);
 
-	const winRate = stats ? winPercentage(stats.wins, stats.losses) : null;
-
-	if (!stats || typeof winRate !== "number") {
-		return (
-			<div className={clsx(styles.heatmapCell, styles.heatmapCellEmpty)}>–</div>
-		);
-	}
+	const winRate = () =>
+		props.stats ? winPercentage(props.stats.wins, props.stats.losses) : null;
 
 	return (
-		<SendouPopover
-			trigger={
-				<SendouButton
-					variant="minimal"
-					className={styles.heatmapCell}
-					data-bucket={winRateBucket(winRate)}
-					data-few={String(
-						stats.wins + stats.losses < HEATMAP_FEW_MAPS_THRESHOLD,
-					)}
-					aria-label={`${t(`common:modes.short.${mode}`)} ${t(`game-misc:STAGE_${stageId}`)}`}
-				>
-					<span className="font-bold">{Math.round(winRate)}%</span>
-					<span className="text-xxs">
-						{stats.wins}–{stats.losses}
-					</span>
-				</SendouButton>
+		<Show
+			when={props.stats && typeof winRate() === "number" ? props.stats : null}
+			fallback={
+				<div class={[styles.heatmapCell, styles.heatmapCellEmpty]}>–</div>
 			}
 		>
-			<StageWeaponUsageStats
-				modeShort={mode}
-				season={season}
-				stageId={stageId}
-				userId={userId}
-			/>
-		</SendouPopover>
+			{(stats) => (
+				<SendouPopover
+					trigger={
+						<SendouButton
+							variant="minimal"
+							class={styles.heatmapCell}
+							data-bucket={winRateBucket(winRate()!)}
+							data-few={String(
+								stats().wins + stats().losses < HEATMAP_FEW_MAPS_THRESHOLD,
+							)}
+							aria-label={`${t(`common:modes.short.${props.mode}`)} ${t(`game-misc:STAGE_${props.stageId}`)}`}
+						>
+							<span class="font-bold">{Math.round(winRate()!)}%</span>
+							<span class="text-xxs">
+								{stats().wins}–{stats().losses}
+							</span>
+						</SendouButton>
+					}
+				>
+					<StageWeaponUsageStats
+						modeShort={props.mode}
+						season={props.season}
+						stageId={props.stageId}
+						userId={props.userId}
+					/>
+				</SendouPopover>
+			)}
+		</Show>
 	);
 }
 
@@ -582,6 +596,8 @@ function winRateBucket(winRate: number) {
 	return "even";
 }
 
+type WeaponUsageTab = "SELF" | "MATE" | "ENEMY";
+
 function StageWeaponUsageStats(props: {
 	userId: number;
 	season: number;
@@ -589,90 +605,103 @@ function StageWeaponUsageStats(props: {
 	stageId: StageId;
 }) {
 	const { t } = useTranslation(["user", "game-misc"]);
-	const [tab, setTab] = React.useState<"SELF" | "MATE" | "ENEMY">("SELF");
-	const { weaponUsage, isLoading } = useWeaponUsage(props);
+	const [tab, setTab] = createSignal<WeaponUsageTab>("SELF");
+	const { weaponUsage, isLoading } = useWeaponUsage(() => ({
+		userId: props.userId,
+		season: props.season,
+		modeShort: props.modeShort,
+		stageId: props.stageId,
+	}));
 
-	if (isLoading) {
-		return (
-			<div
-				className={clsx(
-					styles.seasonWeaponUsageContainer,
-					"items-center justify-center text-lighter p-2",
-				)}
-			>
-				{t("user:seasons.loading")}
-			</div>
-		);
-	}
-
-	const usages = (weaponUsage ?? []).filter((u) => u.type === tab);
-
-	if (usages.length === 0) {
-		return (
-			<div
-				className={clsx(
-					styles.seasonWeaponUsageContainer,
-					"items-center justify-center text-lighter p-2",
-				)}
-			>
-				{t("user:seasons.noReportedWeapons")}
-			</div>
-		);
-	}
+	const usages = () => (weaponUsage() ?? []).filter((u) => u.type === tab());
 
 	return (
-		<div className={styles.seasonWeaponUsageContainer}>
-			<div className="stack horizontal sm text-xs items-center justify-center">
-				<ModeImage mode={props.modeShort} width={18} />
-				{t(`game-misc:STAGE_${props.stageId}`)}
-			</div>
-			<SendouTabs
-				selectedKey={tab}
-				onSelectionChange={(id) => setTab(id as "SELF" | "MATE" | "ENEMY")}
-			>
-				<SendouTabList>
-					<SendouTab id="SELF">{t("user:seasons.tabs.self")}</SendouTab>
-					<SendouTab id="MATE">{t("user:seasons.tabs.teammates")}</SendouTab>
-					<SendouTab id="ENEMY">{t("user:seasons.tabs.opponents")}</SendouTab>
-				</SendouTabList>
-				{["SELF", "MATE", "ENEMY"].map((id) => (
-					<SendouTabPanel id={id} key={id}>
-						<div className={styles.seasonWeaponUsageWeaponsContainer}>
-							{usages.map((u) => {
-								const winrate = cutToNDecimalPlaces(
-									(u.wins / (u.wins + u.losses)) * 100,
-								);
+		<Switch>
+			<Match when={isLoading()}>
+				<div
+					class={[
+						styles.seasonWeaponUsageContainer,
+						"items-center justify-center text-lighter p-2",
+					]}
+				>
+					{t("user:seasons.loading")}
+				</div>
+			</Match>
+			<Match when={usages().length === 0}>
+				<div
+					class={[
+						styles.seasonWeaponUsageContainer,
+						"items-center justify-center text-lighter p-2",
+					]}
+				>
+					{t("user:seasons.noReportedWeapons")}
+				</div>
+			</Match>
+			<Match when={true}>
+				<div class={styles.seasonWeaponUsageContainer}>
+					<div class="stack horizontal sm text-xs items-center justify-center">
+						<ModeImage mode={props.modeShort} width={18} />
+						{t(`game-misc:STAGE_${props.stageId}`)}
+					</div>
+					<SendouTabs
+						selectedKey={tab()}
+						onSelectionChange={(id) => setTab(id as WeaponUsageTab)}
+					>
+						<SendouTabList>
+							<SendouTab id="SELF">{t("user:seasons.tabs.self")}</SendouTab>
+							<SendouTab id="MATE">
+								{t("user:seasons.tabs.teammates")}
+							</SendouTab>
+							<SendouTab id="ENEMY">
+								{t("user:seasons.tabs.opponents")}
+							</SendouTab>
+						</SendouTabList>
+						{(["SELF", "MATE", "ENEMY"] as const).map((id) => (
+							<SendouTabPanel id={id}>
+								<div class={styles.seasonWeaponUsageWeaponsContainer}>
+									<For each={usages()} keyed={(u) => u.weaponSplId}>
+										{(u) => {
+											const winrate = () =>
+												cutToNDecimalPlaces(
+													(u().wins / (u().wins + u().losses)) * 100,
+												);
 
-								return (
-									<div key={u.weaponSplId}>
-										<CircleBackdrop>
-											<WeaponImage
-												weaponSplId={u.weaponSplId}
-												variant="badge"
-												size={54}
-											/>
-										</CircleBackdrop>
-										<div
-											className={clsx("text-xs font-bold", {
-												"text-success": winrate >= 50,
-												"text-warning": winrate < 50,
-											})}
-										>
-											{winrate}%
-										</div>
-										<div className="text-xs">
-											{u.wins} {t("user:seasons.win.short")}
-										</div>
-										<div className="text-xs">
-											{u.losses} {t("user:seasons.loss.short")}
-										</div>
-									</div>
-								);
-							})}
-						</div>
-					</SendouTabPanel>
-				))}
-			</SendouTabs>
-		</div>
+											return (
+												<div>
+													<CircleBackdrop>
+														<WeaponImage
+															weaponSplId={u().weaponSplId}
+															variant="badge"
+															size={54}
+														/>
+													</CircleBackdrop>
+													<div
+														class={[
+															"text-xs font-bold",
+															{
+																"text-success": winrate() >= 50,
+																"text-warning": winrate() < 50,
+															},
+														]}
+													>
+														{winrate()}%
+													</div>
+													<div class="text-xs">
+														{u().wins} {t("user:seasons.win.short")}
+													</div>
+													<div class="text-xs">
+														{u().losses} {t("user:seasons.loss.short")}
+													</div>
+												</div>
+											);
+										}}
+									</For>
+								</div>
+							</SendouTabPanel>
+						))}
+					</SendouTabs>
+				</div>
+			</Match>
+		</Switch>
 	);
 }

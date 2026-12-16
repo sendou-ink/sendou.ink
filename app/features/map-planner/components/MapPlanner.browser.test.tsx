@@ -1,12 +1,12 @@
-import { createBrowserRouter, RouterProvider } from "react-router";
+import type { ComponentProps } from "solid-js";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { render } from "vitest-browser-react";
 import { toastQueue } from "~/components/elements/Toast";
-import { UserProvider } from "~/features/auth/core/user";
 import type { MapNoteTabDraft } from "~/features/map-notes/core/MapNote";
 import { MAP_NOTES_URL } from "~/features/map-notes/map-notes-urls";
 import * as PersistedState from "~/modules/persisted-state/persisted-state";
+import type { LoggedInUser } from "~/root-loader.server";
+import { render } from "~/utils/test-render";
 import * as PlanDocument from "../core/PlanDocument";
 import * as PlanEncoding from "../core/PlanEncoding";
 import { autosavedPlanPersisted } from "../plans-persisted";
@@ -22,11 +22,8 @@ afterEach(() => {
 
 async function renderPlanner(search = "") {
 	window.history.replaceState(null, "", `${window.location.pathname}${search}`);
-	const router = createBrowserRouter([
-		{ path: "*", element: <MapPlanner noteTeams={[]} /> },
-	]);
 
-	return render(<RouterProvider router={router} />);
+	return render(() => <MapPlanner noteTeams={[]} />, { history: "browser" });
 }
 
 /** The tabs of the autosaved plan. */
@@ -665,35 +662,26 @@ describe("MapPlanner note saving", () => {
 	/** The planner as a logged in user sees it, with what gets sent to be saved. */
 	async function renderLoggedIn(
 		boards: PlanDocument.PlanDocument[],
-		noteTeams: React.ComponentProps<typeof MapPlanner>["noteTeams"] = [],
+		noteTeams: ComponentProps<typeof MapPlanner>["noteTeams"] = [],
 	) {
 		PersistedState.write(
 			autosavedPlanPersisted,
 			PlanEncoding.encode(planOf(...boards)),
 		);
 		const saved: unknown[] = [];
-		const router = createBrowserRouter([
-			{ path: "*", element: <MapPlanner noteTeams={noteTeams} /> },
-			{
-				path: MAP_NOTES_URL,
-				action: async ({ request }) => {
-					// biome-ignore lint/plugin: stub action standing in for the route's, recording what is sent
-					saved.push(await request.json());
-					return { noteId: 1 };
-				},
-			},
-		]);
-		const screen = await render(
-			<UserProvider
-				user={
-					{ id: 1, roles: [] } as unknown as React.ComponentProps<
-						typeof UserProvider
-					>["user"]
-				}
-			>
-				<RouterProvider router={router} />
-			</UserProvider>,
-		);
+		const fetchMock = vi.spyOn(window, "fetch");
+		fetchMock.mockImplementation(async (input, init) => {
+			if (String(input).endsWith(MAP_NOTES_URL) && init?.method === "POST") {
+				// stub action standing in for the route's, recording what is sent
+				saved.push(JSON.parse(String(init.body)));
+				return Response.json({ noteId: 1 });
+			}
+			throw new Error(`Unexpected fetch of ${String(input)}`);
+		});
+		const screen = await render(() => <MapPlanner noteTeams={noteTeams} />, {
+			history: "browser",
+			user: { id: 1, roles: [] } as unknown as LoggedInUser,
+		});
 
 		return { screen, saved };
 	}

@@ -1,16 +1,14 @@
-import clsx from "clsx";
-import {
-	Link as LinkIcon,
-	Minus,
-	MousePointerClick,
-	Plus,
-	RefreshCcw,
-	Unlink,
-} from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
-import { type FetcherWithComponents, Link, useFetcher } from "react-router";
 import * as R from "remeda";
+import {
+	type Accessor,
+	createMemo,
+	createSignal,
+	createUniqueId,
+	For,
+	Repeat,
+	Show,
+	untrack,
+} from "solid-js";
 import { SendouDatePicker } from "~/components/elements/DatePicker";
 import { SendouDialog } from "~/components/elements/Dialog";
 import {
@@ -23,20 +21,33 @@ import { SendouSwitch } from "~/components/elements/Switch";
 import { ModeImage, StageImage } from "~/components/Image";
 import { InfoPopover } from "~/components/InfoPopover";
 import { Input } from "~/components/Input";
+import {
+	Link as LinkIcon,
+	Minus,
+	MousePointerClick,
+	Plus,
+	RefreshCcw,
+	Unlink,
+} from "~/components/icons/lucide";
 import { Label } from "~/components/Label";
 import { LocaleTime } from "~/components/LocaleTime";
 import { SubmitButton } from "~/components/SubmitButton";
 import type { CustomPickBanFlow, TournamentRoundMaps } from "~/db/tables-json";
 import { calendarEditPage } from "~/features/calendar/calendar-urls";
-import { useTournamentPreparedMaps } from "~/features/tournament/routes/to.$id";
 import { TOURNAMENT } from "~/features/tournament/tournament-constants";
-import { useTournament } from "~/features/tournament/tournament-context";
+import {
+	useTournament,
+	useTournamentPreparedMaps,
+} from "~/features/tournament/tournament-context";
 import type {
 	BracketData,
 	RoundData,
 } from "~/features/tournament-bracket/core/engine/types";
 import * as PickBan from "~/features/tournament-bracket/core/PickBan";
 import * as LeagueScheduling from "~/features/tournament-match/core/LeagueScheduling";
+import { useFetcher } from "~/glue/fetcher";
+import { useFormAction } from "~/glue/form-action";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { modesShort } from "~/modules/in-game-lists/modes";
 import type { ModeShort, StageId } from "~/modules/in-game-lists/types";
 import { invariant } from "~/utils/invariant";
@@ -59,12 +70,7 @@ import { isEliminationType } from "../tournament-bracket-utils";
 import styles from "./BracketMapListDialog.module.css";
 import { CustomFlowBuilder } from "./CustomFlowBuilder";
 
-export function BracketMapListDialog({
-	close,
-	bracket,
-	bracketIdx,
-	isPreparing,
-}: {
+export function BracketMapListDialog(props: {
 	close: () => void;
 	bracket: Bracket;
 	bracketIdx: number;
@@ -72,70 +78,72 @@ export function BracketMapListDialog({
 }) {
 	const { t } = useTranslation(["common", "tournament"]);
 	const fetcher = useFetcher();
+	const formAction = useFormAction(() => undefined);
 	const tournament = useTournament();
-	const untrimmedPreparedMaps = useBracketPreparedMaps(bracketIdx);
+	const untrimmedPreparedMaps = useBracketPreparedMaps(() => props.bracketIdx);
 
-	useCloseModalOnSubmit(fetcher, close);
+	const bracketTeamsCount = () =>
+		props.bracket.participantTournamentTeamIds.length;
 
-	const bracketTeamsCount = bracket.participantTournamentTeamIds.length;
-
-	const preparedMaps =
-		!isPreparing && isEliminationType(bracket.type)
+	const preparedMaps = () =>
+		!props.isPreparing && isEliminationType(props.bracket.type)
 			? // we are about to start bracket, "trim" prepared map for actual
 				PreparedMaps.trimPreparedEliminationMaps({
-					preparedMaps: untrimmedPreparedMaps,
-					teamCount: bracketTeamsCount,
-					bracket,
+					preparedMaps: untrimmedPreparedMaps(),
+					teamCount: bracketTeamsCount(),
+					bracket: props.bracket,
 				})
-			: untrimmedPreparedMaps;
+			: untrimmedPreparedMaps();
 
-	const [eliminationTeamCount, setEliminationTeamCount] = React.useState<
-		number | null
-	>(() => {
-		if (preparedMaps?.eliminationTeamCount) {
-			return preparedMaps.eliminationTeamCount;
-		}
+	// a one-time snapshot like React's state initializers: the tournament revalidating must not reset the selections
+	const initial = untrack(() => {
+		const initialPreparedMaps = preparedMaps();
 
-		if (isPreparing) {
-			return PreparedMaps.eliminationTeamCountPrefill({
-				tournament,
-				bracketIdx,
-			});
-		}
+		const eliminationTeamCount = (() => {
+			if (initialPreparedMaps?.eliminationTeamCount) {
+				return initialPreparedMaps.eliminationTeamCount;
+			}
 
-		if (
-			bracket.type !== "single_elimination" &&
-			bracket.type !== "double_elimination"
-		) {
-			return null;
-		}
+			if (props.isPreparing) {
+				return PreparedMaps.eliminationTeamCountPrefill({
+					tournament: tournament(),
+					bracketIdx: props.bracketIdx,
+				});
+			}
 
-		return PreparedMaps.eliminationTeamCountOptions({
-			type: bracket.type,
-			currentCount: bracketTeamsCount,
-		})[0].max;
-	});
-	const [thirdPlaceMatchLinked, setThirdPlaceMatchLinked] = React.useState(
-		() => {
+			if (
+				props.bracket.type !== "single_elimination" &&
+				props.bracket.type !== "double_elimination"
+			) {
+				return null;
+			}
+
+			return PreparedMaps.eliminationTeamCountOptions({
+				type: props.bracket.type,
+				currentCount: bracketTeamsCount(),
+			})[0].max;
+		})();
+
+		const thirdPlaceMatchLinked = (() => {
 			if (
 				!Engine.thirdPlaceMatchLinkable({
-					type: bracket.type,
-					settings: bracket.settings,
+					type: props.bracket.type,
+					settings: props.bracket.settings,
 					participantsCount: eliminationTeamCount ?? 2,
 				})
 			) {
 				return true; // default to true if not applicable or elimination team count not yet set (initial state)
 			}
 
-			if (!preparedMaps?.maps) {
+			if (!initialPreparedMaps?.maps) {
 				return true;
 			}
 
 			// infer default from whether finals and third place match have different maps
-			const finalsMaps = preparedMaps.maps
+			const finalsMaps = initialPreparedMaps.maps
 				.filter((map) => map.section === "winners")
 				.sort((a, b) => b.roundId - a.roundId)[0];
-			const thirdPlaceMaps = preparedMaps.maps.find(
+			const thirdPlaceMaps = initialPreparedMaps.maps.find(
 				(map) => map.section === "finals",
 			);
 
@@ -155,80 +163,112 @@ export function BracketMapListDialog({
 						map.stageId === thirdPlaceMaps.list![i].stageId,
 				)
 			);
-		},
-	);
-	const [patterns, setPatterns] = React.useState(new Map<number, string>());
+		})();
 
-	const bracketData = isPreparing
-		? teamCountAdjustedBracketData({
-				bracket,
-				teamCount: eliminationTeamCount ?? 2,
-			})
-		: PreparedMaps.mapListData(bracket.data);
-	const rounds = bracketData.round;
-	const defaultRoundBestOfs = bracket.defaultRoundBestOfs(bracketData);
+		const patterns = new Map<number, string>();
+		const countType: TournamentRoundMaps["type"] =
+			initialPreparedMaps?.maps[0].type ?? "BEST_OF";
 
-	const [countType, setCountType] = React.useState<TournamentRoundMaps["type"]>(
-		preparedMaps?.maps[0].type ?? "BEST_OF",
-	);
+		const initialBracketData = props.isPreparing
+			? teamCountAdjustedBracketData({
+					bracket: props.bracket,
+					teamCount: eliminationTeamCount ?? 2,
+				})
+			: PreparedMaps.mapListData(props.bracket.data);
 
-	const [maps, setMaps] = React.useState(() => {
-		if (preparedMaps) {
-			return new Map(preparedMaps.maps.map((map) => [map.roundId, map]));
-		}
+		const maps: TournamentRoundMapList = initialPreparedMaps
+			? new Map(initialPreparedMaps.maps.map((map) => [map.roundId, map]))
+			: generateTournamentRoundMaplist({
+					mapCounts: props.bracket.defaultRoundBestOfs(initialBracketData),
+					roundsWithPickBan: new Set(),
+					pool: tournament().mapPool.dbList,
+					teamsPickMaps: tournament().teamsPrePickMaps,
+					rounds: initialBracketData.round,
+					type: props.bracket.type,
+					pickBanStyle: null,
+					patterns,
+					countType,
+				});
 
-		return generateTournamentRoundMaplist({
-			mapCounts: defaultRoundBestOfs,
-			roundsWithPickBan: new Set(),
-			pool: tournament.mapPool.dbList,
-			teamsPickMaps: tournament.teamsPrePickMaps,
-			rounds,
-			type: bracket.type,
-			pickBanStyle: null,
+		return {
+			eliminationTeamCount,
+			thirdPlaceMatchLinked,
 			patterns,
 			countType,
-		});
-	});
-	// leagues: when each round's sets become playable, entered next to its maps
-	const [playableAts, setPlayableAts] = React.useState<
-		Map<number, number | null>
-	>(
-		() =>
-			new Map(
-				preparedMaps?.maps.map((map) => [
+			maps,
+			playableAts: new Map(
+				initialPreparedMaps?.maps.map((map) => [
 					map.roundId,
 					map.isPlayableAt ?? null,
 				]) ?? [],
 			),
-	);
-	const [isRealtime, setIsRealtime] = React.useState(false);
-	const [isSettingRoundsIndividually, setIsSettingRoundsIndividually] =
-		React.useState(
-			() =>
-				bracket.type === "swiss" &&
+			isSettingRoundsIndividually:
+				props.bracket.type === "swiss" &&
 				!roundsShareSettings(Array.from(maps.values())),
-		);
-	const hasPlayableAts = tournament.isLeague && !isRealtime;
-	const [pickBanStyle, setPickBanStyle] = React.useState(
-		Array.from(maps.values()).find((round) => round.pickBan)?.pickBan ??
-			"COUNTERPICK",
-	);
-	const [customFlow, setCustomFlow] = React.useState<CustomPickBanFlow | null>(
-		preparedMaps?.maps.find((m) => m.customFlow)?.customFlow ?? null,
-	);
-	const [hoveredMap, setHoveredMap] = React.useState<string | null>(null);
-
-	const roundsWithPickBan = new Set(
-		Array.from(maps.entries())
-			.filter(([, round]) => round.pickBan)
-			.map(([roundId]) => roundId),
-	);
-
-	const mapCounts = inferMapCounts({
-		bracket,
-		data: bracketData,
-		tournamentRoundMapList: maps,
+			pickBanStyle:
+				Array.from(maps.values()).find((round) => round.pickBan)?.pickBan ??
+				"COUNTERPICK",
+			customFlow:
+				initialPreparedMaps?.maps.find((m) => m.customFlow)?.customFlow ?? null,
+		};
 	});
+
+	const [eliminationTeamCount, setEliminationTeamCount] = createSignal<
+		number | null
+	>(initial.eliminationTeamCount);
+	const [thirdPlaceMatchLinked, setThirdPlaceMatchLinked] = createSignal(
+		initial.thirdPlaceMatchLinked,
+	);
+	const [patterns, setPatterns] = createSignal(initial.patterns);
+	const [countType, setCountType] = createSignal<TournamentRoundMaps["type"]>(
+		initial.countType,
+	);
+	const [maps, setMaps] = createSignal<TournamentRoundMapList>(initial.maps);
+	// leagues: when each round's sets become playable, entered next to its maps
+	const [playableAts, setPlayableAts] = createSignal<
+		Map<number, number | null>
+	>(initial.playableAts);
+	const [isRealtime, setIsRealtime] = createSignal(false);
+	const [isSettingRoundsIndividually, setIsSettingRoundsIndividually] =
+		createSignal(initial.isSettingRoundsIndividually);
+	const [pickBanStyle, setPickBanStyle] = createSignal<
+		NonNullable<TournamentRoundMaps["pickBan"]>
+	>(initial.pickBanStyle);
+	const [customFlow, setCustomFlow] = createSignal<CustomPickBanFlow | null>(
+		initial.customFlow,
+	);
+	const [hoveredMap, setHoveredMap] = createSignal<string | null>(null);
+
+	const bracketData = createMemo(() =>
+		props.isPreparing
+			? teamCountAdjustedBracketData({
+					bracket: props.bracket,
+					teamCount: eliminationTeamCount() ?? 2,
+				})
+			: PreparedMaps.mapListData(props.bracket.data),
+	);
+	const rounds = () => bracketData().round;
+	const defaultRoundBestOfs = createMemo(() =>
+		props.bracket.defaultRoundBestOfs(bracketData()),
+	);
+	const hasPlayableAts = () => tournament().isLeague && !isRealtime();
+
+	const roundsWithPickBan = createMemo(
+		() =>
+			new Set(
+				Array.from(maps().entries())
+					.filter(([, round]) => round.pickBan)
+					.map(([roundId]) => roundId),
+			),
+	);
+
+	const mapCounts = createMemo(() =>
+		inferMapCounts({
+			bracket: props.bracket,
+			data: bracketData(),
+			tournamentRoundMapList: maps(),
+		}),
+	);
 
 	const regenerate = (
 		overrides: Partial<
@@ -236,27 +276,29 @@ export function BracketMapListDialog({
 		> = {},
 	) =>
 		generateTournamentRoundMaplist({
-			mapCounts,
-			rounds,
-			roundsWithPickBan,
-			pickBanStyle,
-			patterns,
-			countType,
-			pool: tournament.mapPool.dbList,
-			teamsPickMaps: tournament.teamsPrePickMaps,
-			type: bracket.type,
+			mapCounts: mapCounts(),
+			rounds: rounds(),
+			roundsWithPickBan: roundsWithPickBan(),
+			pickBanStyle: pickBanStyle(),
+			patterns: patterns(),
+			countType: countType(),
+			pool: tournament().mapPool.dbList,
+			teamsPickMaps: tournament().teamsPrePickMaps,
+			type: props.bracket.type,
 			...overrides,
 		});
 
-	const roundsWithNames = roundsWithNamesFor({
-		bracketType: bracket.type,
-		bracketData,
-		roundIds: Array.from(maps.keys()),
-		thirdPlaceMatchLinked,
-	});
+	const roundsWithNames = createMemo(() =>
+		roundsWithNamesFor({
+			bracketType: props.bracket.type,
+			bracketData: bracketData(),
+			roundIds: Array.from(maps().keys()),
+			thirdPlaceMatchLinked: thirdPlaceMatchLinked(),
+		}),
+	);
 
 	const mapCountsWithGlobalCount = (newCount: number) => {
-		const newMap = new Map(defaultRoundBestOfs);
+		const newMap = new Map(defaultRoundBestOfs());
 
 		for (const [roundSet, value] of newMap.entries()) {
 			const newRoundSetMap: typeof value = new Map(value);
@@ -277,9 +319,9 @@ export function BracketMapListDialog({
 			return new Set();
 		}
 
-		const newRoundsWithPickBan = new Set(roundsWithPickBan);
+		const newRoundsWithPickBan = new Set(roundsWithPickBan());
 
-		for (const round of roundsWithNames) {
+		for (const round of roundsWithNames()) {
 			newRoundsWithPickBan.add(round.id);
 		}
 
@@ -288,9 +330,9 @@ export function BracketMapListDialog({
 
 	const validateNoDecreasingCount = () => {
 		// swiss rounds are not a progression, each round's count is the TO's call
-		if (bracket.type === "swiss") return true;
+		if (props.bracket.type === "swiss") return true;
 
-		for (const roundSetCounts of mapCounts.values()) {
+		for (const roundSetCounts of mapCounts().values()) {
 			let roundPreviousValue = 0;
 			for (const [, roundValue] of Array.from(roundSetCounts.entries()).sort(
 				(a, b) => a[0] - b[0],
@@ -304,13 +346,13 @@ export function BracketMapListDialog({
 		}
 
 		// grands need at least as many maps as winners final (different sections)
-		if (bracket.type === "double_elimination") {
+		if (props.bracket.type === "double_elimination") {
 			const sectionCounts = (section: RoundData["section"]) =>
-				rounds
+				rounds()
 					.filter((round) => round.section === section)
 					.flatMap(
 						(round) =>
-							mapCounts.get(roundSetKey(round))?.get(round.number) ?? [],
+							mapCounts().get(roundSetKey(round))?.get(round.number) ?? [],
 					);
 			const grandsCounts = sectionCounts("finals");
 			const winnersCounts = sectionCounts("winners");
@@ -325,260 +367,348 @@ export function BracketMapListDialog({
 	};
 
 	const validateCustomFlow = () => {
-		if (pickBanStyle !== "CUSTOM") return true;
-		if (roundsWithPickBan.size === 0) return true;
-		if (!customFlow) return false;
+		if (pickBanStyle() !== "CUSTOM") return true;
+		if (roundsWithPickBan().size === 0) return true;
+		const flow = customFlow();
+		if (!flow) return false;
 
 		return (
-			PickBan.validateCustomFlowSection(customFlow.preSet, "preSet").length ===
-				0 &&
-			PickBan.validateCustomFlowSection(customFlow.postGame, "postGame")
-				.length === 0
+			PickBan.validateCustomFlowSection(flow.preSet, "preSet").length === 0 &&
+			PickBan.validateCustomFlowSection(flow.postGame, "postGame").length === 0
 		);
 	};
 
+	const lacksToSetMapPool = () =>
+		tournament().ctx.toSetMapPool.length === 0 &&
+		tournament().ctx.mapPickingStyle === "TO";
+
+	const isGroupFormat = () =>
+		props.bracket.type === "round_robin" || props.bracket.type === "swiss";
+	const globalSelections = () =>
+		isGroupFormat() && !isSettingRoundsIndividually();
+
 	const validateCustomFlowRoundsSelected = () => {
-		if (globalSelections) return true;
-		if (pickBanStyle !== "CUSTOM") return true;
-		if (!customFlow) return true;
+		if (globalSelections()) return true;
+		if (pickBanStyle() !== "CUSTOM") return true;
+		if (!customFlow()) return true;
 
-		return roundsWithPickBan.size > 0;
+		return roundsWithPickBan().size > 0;
 	};
-
-	const lacksToSetMapPool =
-		tournament.ctx.toSetMapPool.length === 0 &&
-		tournament.ctx.mapPickingStyle === "TO";
-
-	const isGroupFormat =
-		bracket.type === "round_robin" || bracket.type === "swiss";
-	const globalSelections = isGroupFormat && !isSettingRoundsIndividually;
 
 	const handleSettingRoundsIndividuallyChange = (isSelected: boolean) => {
 		setIsSettingRoundsIndividually(isSelected);
-		if (isSelected || roundsShareSettings(Array.from(maps.values()))) return;
+		if (isSelected || roundsShareSettings(Array.from(maps().values()))) return;
 
-		const firstRound = maps.get(roundsWithNames[0].id);
+		const firstRound = maps().get(roundsWithNames()[0].id);
 		invariant(firstRound, "Expected first round maps to be defined");
 
 		setMaps(
 			regenerate({
 				mapCounts: mapCountsWithGlobalCount(firstRound.count),
 				roundsWithPickBan: firstRound.pickBan
-					? mapCountsWithGlobalPickBanStyle(pickBanStyle)
+					? mapCountsWithGlobalPickBanStyle(pickBanStyle())
 					: new Set(),
 			}),
 		);
 	};
 
-	const needsToPickEliminationTeamCount =
-		isEliminationType(bracket.type) && !eliminationTeamCount;
+	const needsToPickEliminationTeamCount = () =>
+		isEliminationType(props.bracket.type) && !eliminationTeamCount();
 
-	const roundMapsInput = Array.from(maps.entries()).map(([key, value]) => ({
-		...value,
-		roundId: key,
-		section: rounds.find((r) => r.id === key)?.section ?? null,
-		type: countType,
-		customFlow: value.pickBan === "CUSTOM" ? customFlow : undefined,
-		isPlayableAt: hasPlayableAts ? (playableAts.get(key) ?? null) : undefined,
-	}));
+	const roundMapsInput = () =>
+		Array.from(maps().entries()).map(([key, value]) => ({
+			...value,
+			roundId: key,
+			section: rounds().find((r) => r.id === key)?.section ?? null,
+			type: countType(),
+			customFlow: value.pickBan === "CUSTOM" ? customFlow() : undefined,
+			isPlayableAt: hasPlayableAts()
+				? (playableAts().get(key) ?? null)
+				: undefined,
+		}));
+
+	const roundMapsOf = (roundId: number) => {
+		const roundMaps = maps().get(roundId);
+		invariant(roundMaps, "Expected maps to be defined");
+
+		return roundMaps;
+	};
+
+	const onPickBanStyleChange = (
+		newPickBanStyle: NonNullable<TournamentRoundMaps["pickBan"]>,
+	) => {
+		const previousPickBanStyle = pickBanStyle();
+		let newRoundsWithPickBan = roundsWithPickBan();
+		if (globalSelections()) {
+			newRoundsWithPickBan = mapCountsWithGlobalPickBanStyle(newPickBanStyle);
+		}
+
+		setPickBanStyle(newPickBanStyle);
+
+		const noPickBanSetBeforeOrAfter =
+			!roundsWithPickBan().size && !newRoundsWithPickBan.size;
+		const switchedFromCounterpickToAnother =
+			(previousPickBanStyle === "COUNTERPICK" &&
+				newPickBanStyle === "COUNTERPICK_MODE_REPEAT_OK") ||
+			(previousPickBanStyle === "COUNTERPICK_MODE_REPEAT_OK" &&
+				newPickBanStyle === "COUNTERPICK");
+
+		// both counterpick styles generate the same map list, so the
+		// TO's maps are kept — but the rounds still have to carry the
+		// new style, as that is what gets submitted
+		if (switchedFromCounterpickToAnother) {
+			setMaps(
+				new Map(
+					Array.from(maps().entries()).map(([roundId, round]) => [
+						roundId,
+						round.pickBan ? { ...round, pickBan: newPickBanStyle } : round,
+					]),
+				),
+			);
+			return;
+		}
+
+		if (!noPickBanSetBeforeOrAfter) {
+			setMaps(
+				regenerate({
+					roundsWithPickBan: newRoundsWithPickBan,
+					pickBanStyle: newPickBanStyle,
+				}),
+			);
+		}
+	};
+
+	const onCountChange = (roundId: number, newCount: number) => {
+		if (globalSelections()) {
+			const newMapCounts = mapCountsWithGlobalCount(newCount);
+			setMaps(regenerate({ mapCounts: newMapCounts }));
+			return;
+		}
+
+		const newMapCounts = new Map(mapCounts());
+		const bracketRound = rounds().find((r) => r.id === roundId);
+		invariant(bracketRound, "Expected round to be defined");
+
+		const roundSetInfo = newMapCounts.get(roundSetKey(bracketRound));
+		invariant(roundSetInfo, "Expected round set info to be defined");
+		const oldMapInfo = roundSetInfo.get(bracketRound.number);
+		invariant(oldMapInfo, "Expected map info to be defined");
+
+		roundSetInfo.set(bracketRound.number, {
+			...oldMapInfo,
+			count: newCount,
+		});
+
+		const newMap = regenerate({
+			mapCounts: newMapCounts,
+		}).get(roundId);
+
+		setMaps(new Map(maps()).set(roundId, newMap!));
+	};
+
+	const onPickBanChange = (roundId: number, hasPickBan: boolean) => {
+		if (globalSelections()) {
+			const newRoundsWithPickBan = hasPickBan
+				? mapCountsWithGlobalPickBanStyle(pickBanStyle())
+				: new Set<number>();
+
+			setMaps(
+				regenerate({
+					roundsWithPickBan: newRoundsWithPickBan,
+				}),
+			);
+			return;
+		}
+
+		const newRoundsWithPickBan = new Set(roundsWithPickBan());
+		if (hasPickBan) {
+			newRoundsWithPickBan.add(roundId);
+		} else {
+			newRoundsWithPickBan.delete(roundId);
+		}
+
+		const newMap = regenerate({
+			roundsWithPickBan: newRoundsWithPickBan,
+		}).get(roundId);
+
+		setMaps(new Map(maps()).set(roundId, newMap!));
+	};
+
+	const setEliminationCount = (newCount: number | null) => {
+		if (!newCount) {
+			setEliminationTeamCount(null);
+			return;
+		}
+
+		const newBracketData = teamCountAdjustedBracketData({
+			bracket: props.bracket,
+			teamCount: newCount,
+		});
+
+		setMaps(
+			regenerate({
+				mapCounts: props.bracket.defaultRoundBestOfs(newBracketData),
+				rounds: newBracketData.round,
+			}),
+		);
+		setEliminationTeamCount(newCount);
+	};
 
 	return (
 		<SendouDialog
-			heading={`Maplist selection (${bracket.name})`}
+			heading={`Maplist selection (${props.bracket.name})`}
 			isOpen
-			onClose={close}
+			onClose={props.close}
 			isFullScreen
 		>
-			<fetcher.Form method="post" className={styles.container}>
-				<input type="hidden" name="bracketIdx" value={bracketIdx} />
+			<form
+				method="post"
+				action={formAction()}
+				class={styles.container}
+				onSubmit={(event) => {
+					event.preventDefault();
+					// React Router's fetcher went to "loading" once the action was done, which closed the dialog
+					void fetcher
+						.submit(new FormData(event.currentTarget, event.submitter), {
+							method: "post",
+						})
+						.finally(() => props.close());
+				}}
+			>
+				<input type="hidden" name="bracketIdx" value={props.bracketIdx} />
 				<input
 					type="hidden"
 					name="thirdPlaceMatchLinked"
-					value={thirdPlaceMatchLinked ? "on" : "off"}
+					value={thirdPlaceMatchLinked() ? "on" : "off"}
 				/>
 				<input
 					type="hidden"
 					name="isRealtime"
-					value={isRealtime ? "on" : "off"}
+					value={isRealtime() ? "on" : "off"}
 				/>
 				<input
 					type="hidden"
 					name="maps"
-					value={JSON.stringify(roundMapsInput)}
+					value={JSON.stringify(roundMapsInput())}
 				/>
-				{isPreparing && isEliminationType(bracket.type) ? (
+				{props.isPreparing && isEliminationType(props.bracket.type) ? (
 					<input
 						type="hidden"
 						name="eliminationTeamCount"
-						value={eliminationTeamCount ?? -1}
+						value={eliminationTeamCount() ?? -1}
 					/>
 				) : null}
 				<div>
-					{preparedMaps ? (
-						<div className="text-xs text-center text-lighter">
-							Prepared by{" "}
-							{authorIdToUsername(tournament, preparedMaps.authorId)} @{" "}
-							<LocaleTime
-								date={preparedMaps.createdAt}
-								options={{
-									day: "numeric",
-									month: "numeric",
-									year: "numeric",
-									hour: "numeric",
-									minute: "2-digit",
-								}}
-								inline
-							/>
-						</div>
-					) : null}
+					<Show when={preparedMaps()}>
+						{(prepared) => (
+							<div class="text-xs text-center text-lighter">
+								Prepared by{" "}
+								{authorIdToUsername(tournament(), prepared().authorId)} @{" "}
+								<LocaleTime
+									date={prepared().createdAt}
+									options={{
+										day: "numeric",
+										month: "numeric",
+										year: "numeric",
+										hour: "numeric",
+										minute: "2-digit",
+									}}
+									inline
+								/>
+							</div>
+						)}
+					</Show>
 				</div>
-				{lacksToSetMapPool ? (
+				{lacksToSetMapPool() ? (
 					<div>
 						You need to select map pool in the{" "}
-						<Link to={calendarEditPage(tournament.ctx.eventId)}>
+						<a href={calendarEditPage(tournament().ctx.eventId)}>
 							tournament settings
-						</Link>{" "}
+						</a>{" "}
 						before bracket can be started
 					</div>
 				) : (
 					<>
-						<div className="stack horizontal items-start justify-between">
-							<div className="stack horizontal lg flex-wrap">
-								{isPreparing && isEliminationType(bracket.type) ? (
+						<div class="stack horizontal items-start justify-between">
+							<div class="stack horizontal lg flex-wrap">
+								{props.isPreparing && isEliminationType(props.bracket.type) ? (
 									<EliminationTeamCountSelect
-										type={bracket.type}
-										count={eliminationTeamCount}
-										realCount={bracketTeamsCount}
-										setCount={(newCount) => {
-											if (!newCount) {
-												setEliminationTeamCount(null);
-												return;
-											}
-
-											const newBracketData = teamCountAdjustedBracketData({
-												bracket,
-												teamCount: newCount,
-											});
-
-											setMaps(
-												regenerate({
-													mapCounts:
-														bracket.defaultRoundBestOfs(newBracketData),
-													rounds: newBracketData.round,
-												}),
-											);
-											setEliminationTeamCount(newCount);
-										}}
+										type={
+											props.bracket.type as PreparedMaps.EliminationBracketType
+										}
+										count={eliminationTeamCount()}
+										realCount={bracketTeamsCount()}
+										setCount={setEliminationCount}
 									/>
 								) : null}
-								{!needsToPickEliminationTeamCount ? (
+								{!needsToPickEliminationTeamCount() ? (
 									<PickBanSelect
-										pickBanStyle={pickBanStyle}
-										isOneModeOnly={tournament.modesIncluded.length === 1}
-										onPickBanStyleChange={(newPickBanStyle) => {
-											let newRoundsWithPickBan = roundsWithPickBan;
-											if (globalSelections) {
-												newRoundsWithPickBan =
-													mapCountsWithGlobalPickBanStyle(newPickBanStyle);
-											}
-
-											setPickBanStyle(newPickBanStyle);
-
-											const noPickBanSetBeforeOrAfter =
-												!roundsWithPickBan.size && !newRoundsWithPickBan.size;
-											const switchedFromCounterpickToAnother =
-												(pickBanStyle === "COUNTERPICK" &&
-													newPickBanStyle === "COUNTERPICK_MODE_REPEAT_OK") ||
-												(pickBanStyle === "COUNTERPICK_MODE_REPEAT_OK" &&
-													newPickBanStyle === "COUNTERPICK");
-
-											// both counterpick styles generate the same map list, so the
-											// TO's maps are kept — but the rounds still have to carry the
-											// new style, as that is what gets submitted
-											if (switchedFromCounterpickToAnother) {
-												setMaps(
-													new Map(
-														Array.from(maps.entries()).map(
-															([roundId, round]) => [
-																roundId,
-																round.pickBan
-																	? { ...round, pickBan: newPickBanStyle }
-																	: round,
-															],
-														),
-													),
-												);
-												return;
-											}
-
-											if (!noPickBanSetBeforeOrAfter) {
-												setMaps(
-													regenerate({
-														roundsWithPickBan: newRoundsWithPickBan,
-														pickBanStyle: newPickBanStyle,
-													}),
-												);
-											}
-										}}
+										pickBanStyle={pickBanStyle()}
+										isOneModeOnly={tournament().modesIncluded.length === 1}
+										onPickBanStyleChange={onPickBanStyleChange}
 									/>
 								) : null}
-								{isGroupFormat ? (
+								{isGroupFormat() ? (
 									<GlobalCountTypeSelect
-										defaultValue={countType}
+										defaultValue={countType()}
 										onSetCountType={setCountType}
 									/>
 								) : null}
-								{bracket.type === "swiss" ? (
+								{props.bracket.type === "swiss" ? (
 									<InfoSwitch
 										id="set-rounds-individually"
 										label={t("tournament:mapList.setRoundsIndividually")}
 										info={t("tournament:mapList.setRoundsIndividuallyInfo")}
-										isSelected={isSettingRoundsIndividually}
+										isSelected={isSettingRoundsIndividually()}
 										onChange={handleSettingRoundsIndividuallyChange}
 										testId="set-rounds-individually-switch"
 									/>
 								) : null}
-								{tournament.modesIncluded.length > 1 &&
-								!needsToPickEliminationTeamCount ? (
+								{tournament().modesIncluded.length > 1 &&
+								!needsToPickEliminationTeamCount() ? (
 									<PatternInputs
-										patterns={patterns}
-										mapCounts={mapCounts}
+										patterns={patterns()}
+										mapCounts={mapCounts()}
 										onPatternsChange={setPatterns}
 									/>
 								) : null}
-								{tournament.isLeague && !isPreparing ? (
+								{tournament().isLeague && !props.isPreparing ? (
 									<InfoSwitch
 										id="is-realtime"
 										label={t("tournament:mapList.realtime")}
 										info={t("tournament:mapList.realtimeInfo")}
-										isSelected={isRealtime}
+										isSelected={isRealtime()}
 										onChange={setIsRealtime}
 										testId="realtime-switch"
 									/>
 								) : null}
 							</div>
-							{tournament.mapPool.length > 0 &&
-							!needsToPickEliminationTeamCount ? (
+							{tournament().mapPool.length > 0 &&
+							!needsToPickEliminationTeamCount() ? (
 								<SendouButton
 									size="small"
 									icon={<RefreshCcw />}
 									variant="outlined"
-									className={styles.rerollButton}
+									class={styles.rerollButton}
 									onClick={() => setMaps(regenerate())}
 								>
-									{tournament.teamsPrePickMaps
+									{tournament().teamsPrePickMaps
 										? t("tournament:mapList.rerollModeOrder")
 										: t("tournament:mapList.rerollAllMaps")}
 								</SendouButton>
 							) : null}
 						</div>
-						{pickBanStyle === "CUSTOM" && !needsToPickEliminationTeamCount ? (
-							<CustomFlowBuilder value={customFlow} onChange={setCustomFlow} />
+						{pickBanStyle() === "CUSTOM" &&
+						!needsToPickEliminationTeamCount() ? (
+							<CustomFlowBuilder
+								value={customFlow()}
+								onChange={setCustomFlow}
+							/>
 						) : null}
-						{needsToPickEliminationTeamCount ? (
-							<div className="text-center text-lg font-bold my-24">
+						{needsToPickEliminationTeamCount() ? (
+							<div class="text-center text-lg font-bold my-24">
 								Pick the expected teams count above to prepare maps
-								<div className="text-lighter text-sm">
+								<div class="text-lighter text-sm">
 									Tip: if uncertain, overestimate the team count. <br /> The
 									system can remove unnecessary rounds, but if you choose too
 									few, you'll need to repick all the maps.
@@ -586,148 +716,78 @@ export function BracketMapListDialog({
 							</div>
 						) : (
 							<>
-								<div className={styles.roundsGrid}>
-									{roundsWithNames.map((round) => {
-										const roundMaps = maps.get(round.id);
-										invariant(roundMaps, "Expected maps to be defined");
-
-										const showUnlinkButton =
-											bracket.type === "single_elimination" &&
-											thirdPlaceMatchLinked === true &&
-											round.name ===
-												TOURNAMENT.ROUND_NAMES.FINALS_THIRD_PLACE_MATCH_UNIFIED;
-										const showLinkButton =
-											bracket.type === "single_elimination" &&
-											thirdPlaceMatchLinked === false &&
-											round.name === TOURNAMENT.ROUND_NAMES.THIRD_PLACE_MATCH;
-
-										return (
+								<div class={styles.roundsGrid}>
+									<For each={roundsWithNames()} keyed={(round) => round.id}>
+										{(round) => (
 											<RoundMapList
-												key={round.id}
-												name={round.name}
-												maps={roundMaps}
+												name={round().name}
+												maps={roundMapsOf(round().id)}
 												playableAt={
-													hasPlayableAts
+													hasPlayableAts()
 														? {
-																value: playableAts.get(round.id) ?? null,
+																value: playableAts().get(round().id) ?? null,
 																onChange: (value) =>
 																	setPlayableAts(
-																		new Map(playableAts).set(round.id, value),
+																		new Map(playableAts()).set(
+																			round().id,
+																			value,
+																		),
 																	),
 															}
 														: undefined
 												}
 												onHoverMap={setHoveredMap}
 												unlink={
-													showUnlinkButton
+													props.bracket.type === "single_elimination" &&
+													thirdPlaceMatchLinked() === true &&
+													round().name ===
+														TOURNAMENT.ROUND_NAMES
+															.FINALS_THIRD_PLACE_MATCH_UNIFIED
 														? () => setThirdPlaceMatchLinked(false)
 														: undefined
 												}
 												link={
-													showLinkButton
+													props.bracket.type === "single_elimination" &&
+													thirdPlaceMatchLinked() === false &&
+													round().name ===
+														TOURNAMENT.ROUND_NAMES.THIRD_PLACE_MATCH
 														? () => setThirdPlaceMatchLinked(true)
 														: undefined
 												}
-												hoveredMap={hoveredMap}
-												onCountChange={(newCount) => {
-													if (globalSelections) {
-														const newMapCounts =
-															mapCountsWithGlobalCount(newCount);
-														setMaps(regenerate({ mapCounts: newMapCounts }));
-														return;
-													}
-
-													const newMapCounts = new Map(mapCounts);
-													const bracketRound = rounds.find(
-														(r) => r.id === round.id,
-													);
-													invariant(
-														bracketRound,
-														"Expected round to be defined",
-													);
-
-													const roundSetInfo = newMapCounts.get(
-														roundSetKey(bracketRound),
-													);
-													invariant(
-														roundSetInfo,
-														"Expected round set info to be defined",
-													);
-													const oldMapInfo = roundSetInfo.get(
-														bracketRound.number,
-													);
-													invariant(
-														oldMapInfo,
-														"Expected map info to be defined",
-													);
-
-													roundSetInfo.set(bracketRound.number, {
-														...oldMapInfo,
-														count: newCount,
-													});
-
-													const newMap = regenerate({
-														mapCounts: newMapCounts,
-													}).get(round.id);
-
-													setMaps(new Map(maps).set(round.id, newMap!));
-												}}
-												onPickBanChange={(hasPickBan) => {
-													if (globalSelections) {
-														const newRoundsWithPickBan = hasPickBan
-															? mapCountsWithGlobalPickBanStyle(pickBanStyle)
-															: new Set<number>();
-
-														setMaps(
-															regenerate({
-																roundsWithPickBan: newRoundsWithPickBan,
-															}),
-														);
-														return;
-													}
-
-													const newRoundsWithPickBan = new Set(
-														roundsWithPickBan,
-													);
-													if (hasPickBan) {
-														newRoundsWithPickBan.add(round.id);
-													} else {
-														newRoundsWithPickBan.delete(round.id);
-													}
-
-													const newMap = regenerate({
-														roundsWithPickBan: newRoundsWithPickBan,
-													}).get(round.id);
-
-													setMaps(new Map(maps).set(round.id, newMap!));
-												}}
+												hoveredMap={hoveredMap()}
+												onCountChange={(newCount) =>
+													onCountChange(round().id, newCount)
+												}
+												onPickBanChange={(hasPickBan) =>
+													onPickBanChange(round().id, hasPickBan)
+												}
 												onRoundMapListChange={(newRoundMaps) => {
-													const newMaps = new Map(maps);
-													newMaps.set(round.id, newRoundMaps);
+													const newMaps = new Map(maps());
+													newMaps.set(round().id, newRoundMaps);
 													setMaps(newMaps);
 												}}
 											/>
-										);
-									})}
+										)}
+									</For>
 								</div>
 								{!validateNoDecreasingCount() ? (
-									<div className="mt-4 text-warning text-center">
+									<div class="mt-4 text-warning text-center">
 										Invalid selection: tournament progression decreases in map
 										count
 									</div>
 								) : !LeagueScheduling.playableAtsAreAscending(
-										roundMapsInput,
+										roundMapsInput(),
 									) ? (
-									<div className="mt-4 text-warning text-center">
+									<div class="mt-4 text-warning text-center">
 										Invalid selection: a round is playable before the round
 										preceding it
 									</div>
 								) : !validateCustomFlow() ? (
-									<div className="mt-4 text-warning text-center">
+									<div class="mt-4 text-warning text-center">
 										Invalid selection: custom pick/ban flow is invalid
 									</div>
 								) : !validateCustomFlowRoundsSelected() ? (
-									<div className="mt-4 text-warning text-center">
+									<div class="mt-4 text-warning text-center">
 										Custom flow is configured but no rounds have pick/ban
 										enabled
 									</div>
@@ -735,10 +795,12 @@ export function BracketMapListDialog({
 									<SubmitButton
 										testId="confirm-finalize-bracket-button"
 										schema={bracketSchema}
-										_action={isPreparing ? "PREPARE_MAPS" : "START_BRACKET"}
-										className="mx-auto mt-4"
+										_action={
+											props.isPreparing ? "PREPARE_MAPS" : "START_BRACKET"
+										}
+										class="mx-auto mt-4"
 									>
-										{isPreparing
+										{props.isPreparing
 											? t("common:actions.save")
 											: "Start the bracket"}
 									</SubmitButton>
@@ -747,20 +809,9 @@ export function BracketMapListDialog({
 						)}
 					</>
 				)}
-			</fetcher.Form>
+			</form>
 		</SendouDialog>
 	);
-}
-
-function useCloseModalOnSubmit(
-	fetcher: FetcherWithComponents<unknown>,
-	close: () => void,
-) {
-	React.useEffect(() => {
-		if (fetcher.state !== "loading") return;
-
-		close();
-	}, [fetcher.state, close]);
 }
 
 function inferMapCounts({
@@ -808,15 +859,16 @@ function roundsShareSettings(rounds: Array<Omit<TournamentRoundMaps, "type">>) {
 	);
 }
 
-function useBracketPreparedMaps(bracketIdx: number) {
+function useBracketPreparedMaps(bracketIdx: Accessor<number>) {
 	const prepared = useTournamentPreparedMaps();
 	const tournament = useTournament();
 
-	return PreparedMaps.resolvePreparedForTheBracket({
-		bracketIdx,
-		preparedByBracket: prepared,
-		tournament,
-	});
+	return () =>
+		PreparedMaps.resolvePreparedForTheBracket({
+			bracketIdx: bracketIdx(),
+			preparedByBracket: prepared(),
+			tournament: tournament(),
+		});
 }
 
 function authorIdToUsername(tournament: Tournament, authorId: number) {
@@ -862,57 +914,51 @@ function teamCountAdjustedBracketData({
 	}
 }
 
-function EliminationTeamCountSelect({
-	type,
-	count,
-	realCount,
-	setCount,
-}: {
+function EliminationTeamCountSelect(props: {
 	type: PreparedMaps.EliminationBracketType;
 	count: number | null;
 	realCount: number;
 	setCount: (count: number | null) => void;
 }) {
+	const options = () =>
+		PreparedMaps.eliminationTeamCountOptions({
+			type: props.type,
+			// prepared for count can be below the current team count e.g. when some registered teams are not expected to play
+			currentCount: Math.min(props.realCount, props.count ?? props.realCount),
+		});
+
 	return (
 		<div>
-			<Label htmlFor="elimination-team-count">Expected teams</Label>
+			<Label for="elimination-team-count">Expected teams</Label>
 			<select
 				id="elimination-team-count"
 				onChange={(e) =>
-					setCount(e.target.value === "" ? null : Number(e.target.value))
+					props.setCount(
+						e.currentTarget.value === "" ? null : Number(e.currentTarget.value),
+					)
 				}
-				defaultValue={count ?? ""}
 			>
-				<option value="">Select count</option>
-				{PreparedMaps.eliminationTeamCountOptions({
-					type,
-					// prepared for count can be below the current team count e.g. when some registered teams are not expected to play
-					currentCount: Math.min(realCount, count ?? realCount),
-				}).map((teamCountRange) => {
-					const label =
-						teamCountRange.min === teamCountRange.max
-							? teamCountRange.min
-							: `${teamCountRange.min}-${teamCountRange.max}`;
-
-					return (
-						<option key={teamCountRange.max} value={teamCountRange.max}>
-							{label}
+				<option value="" selected={props.count === null}>
+					Select count
+				</option>
+				<For each={options()} keyed={(teamCountRange) => teamCountRange.max}>
+					{(teamCountRange) => (
+						<option
+							value={teamCountRange().max}
+							selected={teamCountRange().max === props.count}
+						>
+							{teamCountRange().min === teamCountRange().max
+								? teamCountRange().min
+								: `${teamCountRange().min}-${teamCountRange().max}`}
 						</option>
-					);
-				})}
+					)}
+				</For>
 			</select>
 		</div>
 	);
 }
 
-function InfoSwitch({
-	id,
-	label,
-	info,
-	isSelected,
-	onChange,
-	testId,
-}: {
+function InfoSwitch(props: {
 	id: string;
 	label: string;
 	info: string;
@@ -922,90 +968,92 @@ function InfoSwitch({
 }) {
 	return (
 		<div>
-			<div className="stack horizontal xs items-center">
-				<Label htmlFor={id}>{label}</Label>
-				<InfoPopover tiny className={styles.infoPopover}>
-					{info}
+			<div class="stack horizontal xs items-center">
+				<Label for={props.id}>{props.label}</Label>
+				<InfoPopover tiny class={styles.infoPopover}>
+					{props.info}
 				</InfoPopover>
 			</div>
 			<SendouSwitch
-				id={id}
-				isSelected={isSelected}
-				onChange={onChange}
-				data-testid={testId}
+				id={props.id}
+				isSelected={props.isSelected}
+				onChange={props.onChange}
+				data-testid={props.testId}
 			/>
 		</div>
 	);
 }
 
-function GlobalCountTypeSelect({
-	defaultValue,
-	onSetCountType,
-}: {
+function GlobalCountTypeSelect(props: {
 	defaultValue: TournamentRoundMaps["type"];
 	onSetCountType: (type: TournamentRoundMaps["type"]) => void;
 }) {
 	return (
 		<div>
-			<Label htmlFor="count-type">Count type</Label>
+			<Label for="count-type">Count type</Label>
 			<select
 				id="count-type"
 				onChange={(e) =>
-					onSetCountType(e.target.value as TournamentRoundMaps["type"])
+					props.onSetCountType(
+						e.currentTarget.value as TournamentRoundMaps["type"],
+					)
 				}
-				defaultValue={defaultValue}
 			>
-				<option value="BEST_OF">Best of</option>
-				<option value="PLAY_ALL">Play all</option>
+				<option value="BEST_OF" selected={props.defaultValue === "BEST_OF"}>
+					Best of
+				</option>
+				<option value="PLAY_ALL" selected={props.defaultValue === "PLAY_ALL"}>
+					Play all
+				</option>
 			</select>
 		</div>
 	);
 }
 
-function PickBanSelect({
-	pickBanStyle,
-	isOneModeOnly,
-	onPickBanStyleChange,
-}: {
+const PICK_BAN_SELECT_TEXT: Record<PickBan.Type, string> = {
+	COUNTERPICK: "Counterpick",
+	COUNTERPICK_MODE_REPEAT_OK: "Counterpick (mode repeat allowed)",
+	BAN_2: "Ban 2",
+	CUSTOM: "Custom",
+};
+
+function PickBanSelect(props: {
 	pickBanStyle: NonNullable<TournamentRoundMaps["pickBan"]>;
 	isOneModeOnly: boolean;
 	onPickBanStyleChange: (
 		pickBanStyle: NonNullable<TournamentRoundMaps["pickBan"]>,
 	) => void;
 }) {
-	const pickBanSelectText: Record<PickBan.Type, string> = {
-		COUNTERPICK: "Counterpick",
-		COUNTERPICK_MODE_REPEAT_OK: "Counterpick (mode repeat allowed)",
-		BAN_2: "Ban 2",
-		CUSTOM: "Custom",
-	};
-
 	// selection doesn't make sense for one mode only tournaments as you have to repeat the mode
-	const availableTypes = PickBan.types.filter(
-		(type) => !isOneModeOnly || type !== "COUNTERPICK_MODE_REPEAT_OK",
-	);
+	const availableTypes = () =>
+		PickBan.types.filter(
+			(type) => !props.isOneModeOnly || type !== "COUNTERPICK_MODE_REPEAT_OK",
+		);
 
 	return (
 		<div>
-			<div className="stack horizontal xs items-center">
-				<MousePointerClick className="w-4" />
-				<Label htmlFor="pick-ban-style">Pick/ban style</Label>
+			<div class="stack horizontal xs items-center">
+				<MousePointerClick class="w-4" />
+				<Label for="pick-ban-style">Pick/ban style</Label>
 			</div>
 			<select
-				className={styles.pickBanSelect}
+				class={styles.pickBanSelect}
 				id="pick-ban-style"
-				value={pickBanStyle}
 				onChange={(e) =>
-					onPickBanStyleChange(
-						e.target.value as NonNullable<TournamentRoundMaps["pickBan"]>,
+					props.onPickBanStyleChange(
+						e.currentTarget.value as NonNullable<
+							TournamentRoundMaps["pickBan"]
+						>,
 					)
 				}
 			>
-				{availableTypes.map((type) => (
-					<option key={type} value={type}>
-						{pickBanSelectText[type]}
-					</option>
-				))}
+				<For each={availableTypes()}>
+					{(type) => (
+						<option value={type} selected={type === props.pickBanStyle}>
+							{PICK_BAN_SELECT_TEXT[type]}
+						</option>
+					)}
+				</For>
 			</select>
 		</div>
 	);
@@ -1015,18 +1063,7 @@ const serializedMapMode = (
 	map: NonNullable<TournamentRoundMaps["list"]>[number],
 ) => `${map.mode}-${map.stageId}`;
 
-function RoundMapList({
-	name,
-	maps,
-	playableAt,
-	onHoverMap,
-	onCountChange,
-	onPickBanChange,
-	onRoundMapListChange,
-	unlink,
-	link,
-	hoveredMap,
-}: {
+function RoundMapList(props: {
 	name: string;
 	maps: Omit<TournamentRoundMaps, "type">;
 	/** Leagues: when the round's sets become playable. */
@@ -1043,85 +1080,95 @@ function RoundMapList({
 	hoveredMap: string | null;
 }) {
 	const { t } = useTranslation(["forms"]);
-	const playableAtId = React.useId();
+	const playableAtId = createUniqueId();
 	const minCount = TOURNAMENT.AVAILABLE_BEST_OF[0];
 	const maxCount = TOURNAMENT.AVAILABLE_BEST_OF.at(-1)!;
 
+	const rowCount = () =>
+		props.maps.pickBan === "BAN_2" ? props.maps.count + 2 : props.maps.count;
+
 	return (
 		<div>
-			<h3>{name}</h3>
-			{playableAt ? (
-				<div className={styles.playableAt}>
-					<Label htmlFor={playableAtId}>
-						{t("forms:labels.roundPlayableFrom")}
-					</Label>
-					<SendouDatePicker
-						id={playableAtId}
-						granularity="day"
-						value={
-							playableAt.value !== null
-								? LeagueScheduling.playableDate(playableAt.value)
-								: null
-						}
-						onChange={(value) =>
-							playableAt.onChange(
-								value ? LeagueScheduling.playableAtFromDate(value) : null,
-							)
-						}
-					/>
-				</div>
-			) : null}
-			<div className={styles.roundControls}>
+			<h3>{props.name}</h3>
+			<Show when={props.playableAt}>
+				{(playableAt) => (
+					<div class={styles.playableAt}>
+						<Label for={playableAtId}>
+							{t("forms:labels.roundPlayableFrom")}
+						</Label>
+						<SendouDatePicker
+							id={playableAtId}
+							granularity="day"
+							value={
+								playableAt().value !== null
+									? LeagueScheduling.playableDate(playableAt().value!)
+									: null
+							}
+							onChange={(value) =>
+								playableAt().onChange(
+									value ? LeagueScheduling.playableAtFromDate(value) : null,
+								)
+							}
+						/>
+					</div>
+				)}
+			</Show>
+			<div class={styles.roundControls}>
 				<button
 					type="button"
-					className={styles.roundButton}
-					onClick={() => onCountChange(Math.max(minCount, maps.count - 2))}
-					disabled={maps.count <= minCount}
+					class={styles.roundButton}
+					onClick={() =>
+						props.onCountChange(Math.max(minCount, props.maps.count - 2))
+					}
+					disabled={props.maps.count <= minCount}
 				>
 					<Minus />
 				</button>
 				<div
-					className={clsx(styles.roundButton, styles.roundButtonNumber)}
+					class={[styles.roundButton, styles.roundButtonNumber]}
 					data-testid="round-map-count"
 				>
-					{maps.count}
+					{props.maps.count}
 				</div>
 				<button
 					type="button"
-					className={styles.roundButton}
-					onClick={() => onCountChange(Math.min(maxCount, maps.count + 2))}
-					disabled={maps.count >= maxCount}
+					class={styles.roundButton}
+					onClick={() =>
+						props.onCountChange(Math.min(maxCount, props.maps.count + 2))
+					}
+					disabled={props.maps.count >= maxCount}
 					data-testid="increase-map-count-button"
 				>
 					<Plus />
 				</button>
-				<div className={styles.roundControlsDivider} />
+				<div class={styles.roundControlsDivider} />
 				<button
 					type="button"
-					className={clsx(styles.roundButton, {
-						[styles.roundButtonActive]: maps.pickBan,
-					})}
-					onClick={() => onPickBanChange(!maps.pickBan)}
+					class={[
+						styles.roundButton,
+						{ [styles.roundButtonActive]: Boolean(props.maps.pickBan) },
+					]}
+					onClick={() => props.onPickBanChange(!props.maps.pickBan)}
 					title="Toggle counterpick/ban"
 				>
 					<MousePointerClick />
 				</button>
-				{unlink ? (
+				{props.unlink ? (
 					<button
 						type="button"
-						className={styles.roundButton}
-						onClick={unlink}
+						class={styles.roundButton}
+						onClick={() => props.unlink?.()}
 						title="Enter finals and 3rd place match separately"
 						data-testid="unlink-finals-3rd-place-match-button"
 					>
 						<Unlink />
 					</button>
 				) : null}
-				{link ? (
+				{props.link ? (
 					<button
 						type="button"
-						className={styles.roundButton}
-						onClick={link}
+						class={styles.roundButton}
+						onClick={() => props.link?.()}
 						title="Link finals and 3rd place match to use the same maps"
 						data-testid="link-finals-3rd-place-match-button"
 					>
@@ -1129,86 +1176,95 @@ function RoundMapList({
 					</button>
 				) : null}
 			</div>
-			<ol className="pl-0">
-				{maps.pickBan === "CUSTOM"
-					? R.times(maps.count, (i) => (
-							<MysteryRow
-								key={i}
-								number={i + 1}
-								isCounterpicks={false}
-								isCustomFlow
-							/>
-						))
-					: R.times(
-							maps.pickBan === "BAN_2" ? maps.count + 2 : maps.count,
-							(i) => {
-								const map = maps.list?.[i];
-
-								if (map) {
-									return (
-										<MapListRow
-											key={i}
-											map={map}
-											number={i + 1}
-											onHoverMap={onHoverMap}
-											hoveredMap={hoveredMap}
-											onMapChange={(newMap) => {
-												onRoundMapListChange({
-													...maps,
-													list: maps.list?.map((m, j) =>
-														i === j ? newMap : m,
-													),
-												});
-											}}
-										/>
-									);
-								}
-
-								const isTeamsPick = !maps.list && i === 0;
-								const isCounterpicks =
-									!isTeamsPick && maps.pickBan === "COUNTERPICK";
-								const mode = maps.modes?.[i];
-
-								if (mode) {
-									return (
-										<ModeListRow
-											key={i}
-											mode={mode}
-											number={i + 1}
-											isCounterpicks={isCounterpicks}
-											onModeChange={(newMode) => {
-												onRoundMapListChange({
-													...maps,
-													modes: maps.modes?.map((m, j) =>
-														i === j ? newMode : m,
-													),
-												});
-											}}
-										/>
-									);
-								}
-
-								return (
-									<MysteryRow
-										key={i}
-										number={i + 1}
-										isCounterpicks={isCounterpicks}
-									/>
-								);
-							},
+			<ol class="pl-0">
+				{props.maps.pickBan === "CUSTOM" ? (
+					<Repeat count={props.maps.count}>
+						{(i) => (
+							<MysteryRow number={i + 1} isCounterpicks={false} isCustomFlow />
 						)}
+					</Repeat>
+				) : (
+					<Repeat count={rowCount()}>
+						{(i) => (
+							<RoundMapListRow
+								index={i}
+								maps={props.maps}
+								onHoverMap={props.onHoverMap}
+								hoveredMap={props.hoveredMap}
+								onRoundMapListChange={props.onRoundMapListChange}
+							/>
+						)}
+					</Repeat>
+				)}
 			</ol>
 		</div>
 	);
 }
 
-function MapListRow({
-	map,
-	number,
-	onHoverMap,
-	hoveredMap,
-	onMapChange,
-}: {
+/** The `index`th row of a round's map list: a set map, a mode the teams pick the map of, or what is decided later. */
+function RoundMapListRow(props: {
+	index: number;
+	maps: Omit<TournamentRoundMaps, "type">;
+	onHoverMap: (map: string | null) => void;
+	hoveredMap: string | null;
+	onRoundMapListChange: (maps: Omit<TournamentRoundMaps, "type">) => void;
+}) {
+	const isTeamsPick = () => !props.maps.list && props.index === 0;
+	const isCounterpicks = () =>
+		!isTeamsPick() && props.maps.pickBan === "COUNTERPICK";
+
+	return (
+		<Show
+			when={props.maps.list?.[props.index]}
+			fallback={
+				<Show
+					when={props.maps.modes?.[props.index]}
+					fallback={
+						<MysteryRow
+							number={props.index + 1}
+							isCounterpicks={isCounterpicks()}
+						/>
+					}
+				>
+					{(mode) => (
+						<ModeListRow
+							mode={mode()}
+							number={props.index + 1}
+							isCounterpicks={isCounterpicks()}
+							onModeChange={(newMode) => {
+								props.onRoundMapListChange({
+									...props.maps,
+									modes: props.maps.modes?.map((m, j) =>
+										props.index === j ? newMode : m,
+									),
+								});
+							}}
+						/>
+					)}
+				</Show>
+			}
+		>
+			{(map) => (
+				<MapListRow
+					map={map()}
+					number={props.index + 1}
+					onHoverMap={props.onHoverMap}
+					hoveredMap={props.hoveredMap}
+					onMapChange={(newMap) => {
+						props.onRoundMapListChange({
+							...props.maps,
+							list: props.maps.list?.map((m, j) =>
+								props.index === j ? newMap : m,
+							),
+						});
+					}}
+				/>
+			)}
+		</Show>
+	);
+}
+
+function MapListRow(props: {
 	map: NonNullable<TournamentRoundMaps["list"]>[number];
 	number: number;
 	onHoverMap: (map: string | null) => void;
@@ -1218,53 +1274,56 @@ function MapListRow({
 	const { t } = useTranslation(["common", "game-misc"]);
 	const tournament = useTournament();
 
-	const items = modesShort.flatMap((mode) => {
-		const mapsForMode = tournament.ctx.toSetMapPool.filter(
-			(m) => m.mode === mode,
-		);
+	const items = createMemo(() =>
+		modesShort.flatMap((mode) => {
+			const mapsForMode = tournament().ctx.toSetMapPool.filter(
+				(m) => m.mode === mode,
+			);
 
-		if (mapsForMode.length === 0) return [];
+			if (mapsForMode.length === 0) return [];
 
-		return [
-			{
-				key: mode,
-				modeLabel: t(`game-misc:MODE_LONG_${mode}`),
-				maps: mapsForMode.map((m) => ({
-					id: serializedMapMode(m),
-					mode,
-					stageId: m.stageId,
-					name: t(`game-misc:STAGE_${m.stageId}`),
-				})),
-			},
-		];
-	});
+			return [
+				{
+					key: mode,
+					modeLabel: t(`game-misc:MODE_LONG_${mode}`),
+					maps: mapsForMode.map((m) => ({
+						id: serializedMapMode(m),
+						mode,
+						stageId: m.stageId,
+						name: t(`game-misc:STAGE_${m.stageId}`),
+					})),
+				},
+			];
+		}),
+	);
 
-	const isHighlighted = serializedMapMode(map) === hoveredMap;
+	const isHighlighted = () => serializedMapMode(props.map) === props.hoveredMap;
 
 	return (
 		<li
-			className={clsx(styles.mapListRow, {
-				[styles.mapListRowHighlighted]: isHighlighted,
-			})}
-			onMouseEnter={() => onHoverMap(serializedMapMode(map))}
-			onMouseLeave={() => onHoverMap(null)}
+			class={[
+				styles.mapListRow,
+				{ [styles.mapListRowHighlighted]: isHighlighted() },
+			]}
+			onMouseEnter={() => props.onHoverMap(serializedMapMode(props.map))}
+			onMouseLeave={() => props.onHoverMap(null)}
 		>
 			<span
-				className={clsx(
+				class={[
 					"text-sm font-semi-bold",
-					isHighlighted ? "text-theme" : "text-lighter",
-				)}
+					isHighlighted() ? "text-theme" : "text-lighter",
+				]}
 			>
-				{number}.
+				{props.number}.
 			</span>
 			<SendouSelect
 				aria-label="Map"
-				items={items}
-				selectedKey={serializedMapMode(map)}
+				items={items()}
+				selectedKey={serializedMapMode(props.map)}
 				onSelectionChange={(key) => {
 					if (key === null) return;
 					const [mode, stageId] = String(key).split("-");
-					onMapChange({
+					props.onMapChange({
 						mode: mode as ModeShort,
 						stageId: Number(stageId) as StageId,
 					});
@@ -1275,28 +1334,29 @@ function MapListRow({
 				filter={(textValue, inputValue) =>
 					mapSearchFilter(textValue, inputValue, searchContains)
 				}
-				className={styles.mapRowSelect}
+				class={styles.mapRowSelect}
 				popoverClassName={styles.mapRowSelectPopover}
 			>
-				{(group) => (
-					<SendouSelectItemSection key={group.key} heading={group.modeLabel}>
-						{group.maps.map((m) => (
-							<SendouSelectItem
-								key={m.id}
-								id={m.id}
-								textValue={`${m.mode} ${m.name}`}
-							>
-								<div className={styles.mapSelectItem}>
-									<ModeImage mode={m.mode} size={20} />
-									<StageImage
-										stageId={m.stageId}
-										height={20}
-										className="rounded-sm"
-									/>
-									<span>{m.name}</span>
-								</div>
-							</SendouSelectItem>
-						))}
+				{(group: ReturnType<typeof items>[number]) => (
+					<SendouSelectItemSection heading={group.modeLabel}>
+						<For each={group.maps} keyed={(m) => m.id}>
+							{(m) => (
+								<SendouSelectItem
+									id={m().id}
+									textValue={`${m().mode} ${m().name}`}
+								>
+									<div class={styles.mapSelectItem}>
+										<ModeImage mode={m().mode} size={20} />
+										<StageImage
+											stageId={m().stageId}
+											height={20}
+											class="rounded-sm"
+										/>
+										<span>{m().name}</span>
+									</div>
+								</SendouSelectItem>
+							)}
+						</For>
 					</SendouSelectItemSection>
 				)}
 			</SendouSelect>
@@ -1346,12 +1406,7 @@ export function mapSearchFilter(
 }
 
 /** A team picked slot: the mode is fixed here, the map comes from the teams' picks at match time. */
-function ModeListRow({
-	mode,
-	number,
-	isCounterpicks,
-	onModeChange,
-}: {
+function ModeListRow(props: {
 	mode: ModeShort;
 	number: number;
 	isCounterpicks: boolean;
@@ -1360,31 +1415,33 @@ function ModeListRow({
 	const { t } = useTranslation(["game-misc", "tournament"]);
 	const tournament = useTournament();
 
-	const items = tournament.modesIncluded.map((m) => ({
-		id: m,
-		name: t(`game-misc:MODE_LONG_${m}`),
-	}));
+	const items = createMemo(() =>
+		tournament().modesIncluded.map((m) => ({
+			id: m,
+			name: t(`game-misc:MODE_LONG_${m}`),
+		})),
+	);
 
 	return (
-		<li className={styles.mapListRow}>
-			<span className="text-sm text-lighter font-semi-bold">{number}.</span>
+		<li class={styles.mapListRow}>
+			<span class="text-sm text-lighter font-semi-bold">{props.number}.</span>
 			<SendouSelect
 				aria-label="Mode"
-				items={items}
-				selectedKey={mode}
+				items={items()}
+				selectedKey={props.mode}
 				onSelectionChange={(key) => {
 					if (key === null) return;
-					onModeChange(String(key) as ModeShort);
+					props.onModeChange(String(key) as ModeShort);
 				}}
-				className={styles.mapRowSelect}
+				class={styles.mapRowSelect}
 			>
-				{(item) => (
-					<SendouSelectItem key={item.id} id={item.id} textValue={item.name}>
-						<div className={styles.mapSelectItem}>
+				{(item: ReturnType<typeof items>[number]) => (
+					<SendouSelectItem id={item.id} textValue={item.name}>
+						<div class={styles.mapSelectItem}>
 							<ModeImage mode={item.id} size={20} title={item.name} />
-							<div className={styles.stagePlaceholder}>?</div>
-							<span className={clsx({ "text-accent": isCounterpicks })}>
-								{isCounterpicks
+							<div class={styles.stagePlaceholder}>?</div>
+							<span class={{ "text-accent": props.isCounterpicks }}>
+								{props.isCounterpicks
 									? t("tournament:pickInfo.counterpick")
 									: t("tournament:mapList.teamsPick")}
 							</span>
@@ -1396,11 +1453,7 @@ function ModeListRow({
 	);
 }
 
-function MysteryRow({
-	number,
-	isCounterpicks,
-	isCustomFlow,
-}: {
+function MysteryRow(props: {
 	number: number;
 	isCounterpicks: boolean;
 	isCustomFlow?: boolean;
@@ -1408,16 +1461,17 @@ function MysteryRow({
 	const { t } = useTranslation(["tournament"]);
 
 	return (
-		<li className={styles.mapListRow}>
+		<li class={styles.mapListRow}>
 			<div
-				className={clsx("stack horizontal items-center xs text-lighter", {
-					"text-accent": isCounterpicks,
-				})}
+				class={[
+					"stack horizontal items-center xs text-lighter",
+					{ "text-accent": props.isCounterpicks },
+				]}
 			>
-				<span className="text-lg">{number}.</span>
-				{isCustomFlow
+				<span class="text-lg">{props.number}.</span>
+				{props.isCustomFlow
 					? t("tournament:mapList.customFlow")
-					: isCounterpicks
+					: props.isCounterpicks
 						? t("tournament:pickInfo.counterpick")
 						: t("tournament:mapList.teamsPick")}
 			</div>
@@ -1425,75 +1479,74 @@ function MysteryRow({
 	);
 }
 
-function PatternInputs({
-	patterns,
-	mapCounts,
-	onPatternsChange,
-}: {
+function PatternInputs(props: {
 	patterns: Map<number, string>;
 	mapCounts: BracketMapCounts;
 	onPatternsChange: (patterns: Map<number, string>) => void;
 }) {
-	const uniqueCounts = new Set<number>();
-	for (const roundSetCounts of mapCounts.values()) {
-		for (const { count } of roundSetCounts.values()) {
-			uniqueCounts.add(count);
+	const sortedCounts = () => {
+		const uniqueCounts = new Set<number>();
+		for (const roundSetCounts of props.mapCounts.values()) {
+			for (const { count } of roundSetCounts.values()) {
+				uniqueCounts.add(count);
+			}
 		}
-	}
 
-	const sortedCounts = Array.from(uniqueCounts).sort((a, b) => a - b);
+		return Array.from(uniqueCounts).sort((a, b) => a - b);
+	};
 
 	return (
 		<div>
-			<div className="stack horizontal xs items-center">
+			<div class="stack horizontal xs items-center">
 				<Label>Mode patterns</Label>
-				<InfoPopover tiny className={styles.infoPopover}>
+				<InfoPopover tiny class={styles.infoPopover}>
 					<div>Control the mode selection with a pattern. Examples:</div>
-					<div className={styles.patternExample}>
-						<code className={styles.patternCode}>*SZ*</code>
-						<span className={styles.patternExplanation}>Any, SZ, any mode</span>
+					<div class={styles.patternExample}>
+						<code class={styles.patternCode}>*SZ*</code>
+						<span class={styles.patternExplanation}>Any, SZ, any mode</span>
 					</div>
-					<div className={styles.patternExample}>
-						<code className={styles.patternCode}>SZ*RM</code>
-						<span className={styles.patternExplanation}>SZ, any, RM</span>
+					<div class={styles.patternExample}>
+						<code class={styles.patternCode}>SZ*RM</code>
+						<span class={styles.patternExplanation}>SZ, any, RM</span>
 					</div>
-					<div className={styles.patternExample}>
-						<code className={styles.patternCode}>[TC]</code>
-						<span className={styles.patternExplanation}>Must include TC</span>
+					<div class={styles.patternExample}>
+						<code class={styles.patternCode}>[TC]</code>
+						<span class={styles.patternExplanation}>Must include TC</span>
 					</div>
-					<div className={styles.patternExample}>
-						<code className={styles.patternCode}>[RM!]</code>
-						<span className={styles.patternExplanation}>
+					<div class={styles.patternExample}>
+						<code class={styles.patternCode}>[RM!]</code>
+						<span class={styles.patternExplanation}>
 							RM in guaranteed spots
 						</span>
 					</div>
-					<div className={styles.patternExample}>
-						<code className={styles.patternCode}>[TC]*SZ*</code>
-						<span className={styles.patternExplanation}>
+					<div class={styles.patternExample}>
+						<code class={styles.patternCode}>[TC]*SZ*</code>
+						<span class={styles.patternExplanation}>
 							TC once + every 2nd is SZ
 						</span>
 					</div>
 				</InfoPopover>
 			</div>
-			<div className="stack horizontal xs">
-				{sortedCounts.map((count) => (
-					<Input
-						key={count}
-						className={styles.patternInput}
-						leftAddon={`Bo${count}`}
-						value={patterns.get(count) ?? ""}
-						placeholder="[TC]*SZ*"
-						onChange={(e) => {
-							const newPatterns = new Map(patterns);
-							if (e.target.value) {
-								newPatterns.set(count, e.target.value);
-							} else {
-								newPatterns.delete(count);
-							}
-							onPatternsChange(newPatterns);
-						}}
-					/>
-				))}
+			<div class="stack horizontal xs">
+				<For each={sortedCounts()}>
+					{(count) => (
+						<Input
+							class={styles.patternInput}
+							leftAddon={`Bo${count}`}
+							value={props.patterns.get(count) ?? ""}
+							placeholder="[TC]*SZ*"
+							onChange={(e) => {
+								const newPatterns = new Map(props.patterns);
+								if (e.currentTarget.value) {
+									newPatterns.set(count, e.currentTarget.value);
+								} else {
+									newPatterns.delete(count);
+								}
+								props.onPatternsChange(newPatterns);
+							}}
+						/>
+					)}
+				</For>
 			</div>
 		</div>
 	);

@@ -1,9 +1,8 @@
-import { createMemoryRouter, RouterProvider } from "react-router";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { render } from "vitest-browser-react";
 import type * as ObsWebSocket from "~/features/broadcast/core/ObsWebSocket";
 import { FormField } from "~/form/FormField";
 import { SendouForm, useFormValue } from "~/form/SendouForm";
+import { render } from "~/utils/test-render";
 import { broadcastObsAudioFormSchema } from "../broadcast-cast-schemas";
 import { ObsCaptureCardField } from "./ObsCaptureCardField";
 
@@ -33,13 +32,16 @@ vi.mock("~/features/broadcast/core/ObsWebSocket", () => ({
 	},
 }));
 
-vi.mock("react-router", async () => {
-	const actual = await vi.importActual("react-router");
-	return {
-		...actual,
-		useFetcher: () => ({ data: undefined, state: "idle", submit: vi.fn() }),
-	};
-});
+vi.mock("~/glue/fetcher", () => ({
+	useFetcher: () => ({
+		data: () => undefined,
+		state: () => "idle",
+		submit: vi.fn(),
+		load: vi.fn(),
+	}),
+	pendingFetchers: () => 0,
+	pendingSubmissions: () => 0,
+}));
 
 beforeEach(() => {
 	obs.calls.length = 0;
@@ -161,35 +163,25 @@ function renderField(
 		inputName?: string | null;
 	} = {},
 ) {
-	const router = createMemoryRouter(
-		[
-			{
-				path: "/",
-				element: (
-					<SendouForm
-						schema={broadcastObsAudioFormSchema}
-						defaultValues={{
-							port: defaults.port ?? 4455,
-							password: defaults.password ?? null,
-							inputName: defaults.inputName ?? null,
-						}}
-					>
-						<FormField name="port" />
-						<FormField name="password" />
-						<ObsCaptureCardField />
-						<InputNameValue />
-					</SendouForm>
-				),
-			},
-		],
-		{ initialEntries: ["/"] },
-	);
-
-	return render(<RouterProvider router={router} />);
+	return render(() => (
+		<SendouForm
+			schema={broadcastObsAudioFormSchema}
+			defaultValues={{
+				port: defaults.port ?? 4455,
+				password: defaults.password ?? null,
+				inputName: defaults.inputName ?? null,
+			}}
+		>
+			<FormField name="port" />
+			<FormField name="password" />
+			<ObsCaptureCardField />
+			<InputNameValue />
+		</SendouForm>
+	));
 }
 
 function InputNameValue() {
-	return (
-		<span data-testid="input-name">{String(useFormValue("inputName"))}</span>
-	);
+	const inputName = useFormValue("inputName");
+
+	return <span data-testid="input-name">{String(inputName())}</span>;
 }

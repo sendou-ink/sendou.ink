@@ -1,4 +1,5 @@
-import * as React from "react";
+import type { Accessor } from "solid-js";
+import { useExternalStore } from "./useExternalStore";
 
 const listeners = new Set<() => void>();
 let observer: ResizeObserver | null = null;
@@ -50,6 +51,7 @@ function getSnapshot() {
 	return mainWidth;
 }
 
-export function useMainContentWidth() {
-	return React.useSyncExternalStore(subscribe, getSnapshot, () => 0);
+/** Width of the page's `<main>`, 0 on the server and the hydration render. */
+export function useMainContentWidth(): Accessor<number> {
+	return useExternalStore(subscribe, getSnapshot, () => 0);
 }

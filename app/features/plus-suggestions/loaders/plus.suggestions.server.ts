@@ -1,4 +1,3 @@
-import type { LoaderFunctionArgs } from "react-router";
 import * as R from "remeda";
 import { getUser } from "~/features/auth/core/user.server";
 import { resolveNotifications } from "~/features/notifications/core/resolve.server";
@@ -8,6 +7,7 @@ import {
 	rangeToMonthYear,
 } from "~/features/plus-voting/core";
 import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import { ZERO_SUGGESTION_COUNTS } from "../plus-suggestions-constants";
 import { plusSuggestionsSearchParams } from "../plus-suggestions-search-params";
 

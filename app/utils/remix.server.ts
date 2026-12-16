@@ -1,32 +1,33 @@
+import { markSafeError } from "@solidjs/web";
 import type { Namespace, TFunction } from "i18next";
-import type { Params, UIMatch } from "react-router";
-import { redirect } from "react-router";
 import * as v from "valibot";
 import type { navItems } from "~/components/layout/nav-items";
 import { ServerConfig } from "~/config.server";
 import type { Ok, Result } from "~/utils/result";
 import type { AnySyncSchema } from "~/utils/schema";
+import type { Params, UIMatch } from "./http";
+import { redirect } from "./http";
 import { currentRequestPath } from "./request-context.server";
 import { isSameSitePath } from "./urls";
 
 /** Throws a HTTP 404 (Not Found) response, ending execution of the loader/action early */
 export function notFound(): never {
-	throw new Response(null, { status: 404 });
+	throw statusResponse(404);
 }
 
 /** Throws a HTTP 400 (Bad Request) response, ending execution of the loader/action early */
 export function badRequest(): never {
-	throw new Response(null, { status: 400 });
+	throw statusResponse(400);
 }
 
 /** Throws a HTTP 401 (Unauthorized) response, ending execution of the loader/action early */
 export function unauthorized(): never {
-	throw new Response(null, { status: 401 });
+	throw statusResponse(401);
 }
 
 /** Throws a HTTP 403 (Forbidden) response, ending execution of the loader/action early */
 export function forbidden(): never {
-	throw new Response(null, { status: 403 });
+	throw statusResponse(403);
 }
 
 export function notFoundIfNullish<T>(value: T | null | undefined): T {
@@ -282,3 +283,8 @@ export type SendouRouteHandle = {
 	/** The header offers the scanner's capture on this route even if this browser never captured before. */
 	showScanner?: boolean;
 };
+
+/** A bodiless response of `status`, marked safe so production keeps it when it reaches the client (a query's 404 for the error page) instead of a generic `Error`. */
+function statusResponse(status: number) {
+	return markSafeError(new Response(null, { status }));
+}

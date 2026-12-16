@@ -1,5 +1,5 @@
-import type { LoaderFunctionArgs } from "react-router";
 import { db } from "~/db/sql";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import { concatUserSubmittedImagePrefix } from "~/utils/kysely.server";
 import { notFoundIfNullish, parseParams } from "~/utils/remix.server";
 import { idObject } from "~/utils/schema";

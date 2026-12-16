@@ -1,14 +1,12 @@
-import clsx from "clsx";
-import { SquarePen, Trash } from "lucide-react";
-import { useTranslation } from "react-i18next";
-import type { MetaFunction } from "react-router";
-import { Outlet, useLoaderData } from "react-router";
+import type { JSX } from "@solidjs/web";
+import { For, Show } from "solid-js";
 import { Alert } from "~/components/Alert";
 import { Avatar } from "~/components/Avatar";
 import { Catcher } from "~/components/Catcher";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
 import { SendouDialog } from "~/components/elements/Dialog";
 import { FormWithConfirm } from "~/components/FormWithConfirm";
+import { SquarePen, Trash } from "~/components/icons/lucide";
 import { RelativeTime } from "~/components/RelativeTime";
 import type { Tables } from "~/db/tables";
 import { useUser } from "~/features/auth/core/user";
@@ -23,15 +21,17 @@ import {
 	useUserCardData,
 } from "~/features/user-card/components/UserCard";
 import { SendouForm } from "~/form/SendouForm";
+import { useLoaderData } from "~/glue/matches";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { hasPermission } from "~/modules/permissions/utils";
 import {
 	useSearchParam,
 	useSearchParamsTyped,
 } from "~/modules/search-params/hooks";
 import { databaseTimestampToDate } from "~/utils/dates";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags, ogPageImage, type SerializeFrom } from "~/utils/remix";
-import { action } from "../actions/plus.suggestions.server";
-import { loader } from "../loaders/plus.suggestions.server";
+import type { loader } from "../loaders/plus.suggestions.server";
 import type { PlusTier } from "../plus-suggestions-constants";
 import { editSuggestionFormSchema } from "../plus-suggestions-schemas";
 import {
@@ -44,8 +44,6 @@ import {
 	canSuggestNewUser,
 } from "../plus-suggestions-utils";
 import styles from "./plus.suggestions.module.css";
-
-export { action, loader };
 
 export const meta: MetaFunction = (args) => {
 	return metaTags({
@@ -60,69 +58,73 @@ export const meta: MetaFunction = (args) => {
 
 export type PlusSuggestionsLoaderData = SerializeFrom<typeof loader>;
 
-export const shouldRevalidate = plusSuggestionsSearchParams.shouldRevalidate;
-
-export default function PlusSuggestionsPage() {
+export default function PlusSuggestionsPage(props: { children?: JSX.Element }) {
 	const data = useLoaderData<PlusSuggestionsLoaderData>();
-	const [{ alert }, setSearchParams] = useSearchParamsTyped(
+	const [params, setSearchParams] = useSearchParamsTyped(
 		plusSuggestionsSearchParams,
 	);
 	const user = useUser();
-	const tierVisible = data.tier;
+	const tierVisible = () => data.tier;
 
 	const handleTierChange = (tier: PlusTierParam) => {
 		setSearchParams({ tier });
 	};
 
-	if (!nextNonCompletedVoting(new Date())) {
-		return (
-			<div className="text-center text-lighter text-sm">
-				Suggestions can't be made till next voting date is announced
-			</div>
-		);
-	}
-
 	return (
-		<>
-			<Outlet />
+		<Show
+			when={nextNonCompletedVoting(new Date())}
+			fallback={
+				<div class="text-center text-lighter text-sm">
+					Suggestions can't be made till next voting date is announced
+				</div>
+			}
+		>
+			{props.children}
 			<EditSuggestionDialog suggestions={data.suggestions} />
-			<div className={styles.container}>
-				<div className="stack md">
+			<div class={styles.container}>
+				<div class="stack md">
 					<SuggestedForInfo />
-					{alert ? (
+					{params().alert ? (
 						<Alert variation="WARNING">
 							You do not have permissions to suggest or suggesting is not
 							possible right now
 						</Alert>
 					) : null}
-					<div className="stack lg">
+					<div class="stack lg">
 						<div
-							className={clsx(styles.topContainer, {
-								[styles.topContainerCentered]: !canSuggestNewUser({
-									user,
-									hasSuggestedThisMonth: data.summary.hasSuggested,
-								}),
-							})}
+							class={[
+								styles.topContainer,
+								{
+									[styles.topContainerCentered]: !canSuggestNewUser({
+										user: user(),
+										hasSuggestedThisMonth: data.summary.hasSuggested,
+									}),
+								},
+							]}
 						>
-							<div className={styles.radios}>
+							<div class={styles.radios}>
 								{PLUS_TIER_PARAMS.map((tierParam) => {
 									const tier = Number(tierParam);
-									const suggestionsCount =
-										data.summary.suggestionCountsByTier[tier as PlusTier];
 
 									return (
-										<div key={tierParam} className={styles.radioContainer}>
-											<label htmlFor={tierParam} className={styles.radioLabel}>
+										<div class={styles.radioContainer}>
+											<label for={tierParam} class={styles.radioLabel}>
 												+{tier}{" "}
-												<span className={styles.usersCount}>
-													({suggestionsCount})
+												<span class={styles.usersCount}>
+													(
+													{
+														data.summary.suggestionCountsByTier[
+															tier as PlusTier
+														]
+													}
+													)
 												</span>
 											</label>
 											<input
 												id={tierParam}
 												name="tier"
 												type="radio"
-												checked={tierVisible === tier}
+												checked={tierVisible() === tier}
 												onChange={() => handleTierChange(tierParam)}
 												data-cy={`plus${tier}-radio`}
 											/>
@@ -131,16 +133,22 @@ export default function PlusSuggestionsPage() {
 								})}
 							</div>
 						</div>
-						<div className="stack lg">
-							{data.suggestions.map((suggestion) => (
-								<SuggestedUser
-									key={`${suggestion.suggested.id}-${tierVisible}`}
-									suggestion={suggestion}
-									tier={tierVisible}
-								/>
-							))}
+						<div class="stack lg">
+							<For
+								each={data.suggestions}
+								keyed={(suggestion) =>
+									`${suggestion.suggested.id}-${tierVisible()}`
+								}
+							>
+								{(suggestion) => (
+									<SuggestedUser
+										suggestion={suggestion()}
+										tier={tierVisible()}
+									/>
+								)}
+							</For>
 							{data.suggestions.length === 0 ? (
-								<div className={clsx(styles.suggestedInfoText, "text-center")}>
+								<div class={[styles.suggestedInfoText, "text-center"]}>
 									No suggestions yet
 								</div>
 							) : null}
@@ -148,85 +156,84 @@ export default function PlusSuggestionsPage() {
 					</div>
 				</div>
 			</div>
-		</>
+		</Show>
 	);
 }
 
 function SuggestedForInfo() {
 	const data = useLoaderData<PlusSuggestionsLoaderData>();
 
-	const suggestedForTiers = data.summary.suggestedForTiers;
-
-	if (suggestedForTiers.length === 0) return null;
-
 	return (
-		<div className="stack md">
-			{!isVotingActive() ? (
-				<div className="stack horizontal md">
-					{suggestedForTiers.map((tier) => (
-						<FormWithConfirm
-							key={tier}
-							fields={[
-								["_action", "DELETE_SUGGESTION_OF_THEMSELVES"],
-								["tier", tier],
-							]}
-							dialogHeading={`Delete your suggestion to +${tier}? You won't appear in next voting.`}
-						>
-							<SendouButton
-								key={tier}
-								size="small"
-								variant="destructive"
-								type="submit"
-							>
-								Delete
-							</SendouButton>
-						</FormWithConfirm>
-					))}
-				</div>
-			) : null}
-		</div>
+		<Show when={data.summary.suggestedForTiers.length > 0}>
+			<div class="stack md">
+				{!isVotingActive() ? (
+					<div class="stack horizontal md">
+						<For each={data.summary.suggestedForTiers}>
+							{(tier) => (
+								<FormWithConfirm
+									fields={[
+										["_action", "DELETE_SUGGESTION_OF_THEMSELVES"],
+										["tier", tier],
+									]}
+									dialogHeading={`Delete your suggestion to +${tier}? You won't appear in next voting.`}
+								>
+									<SendouButton
+										size="small"
+										variant="destructive"
+										type="submit"
+									>
+										Delete
+									</SendouButton>
+								</FormWithConfirm>
+							)}
+						</For>
+					</div>
+				) : null}
+			</div>
+		</Show>
 	);
 }
 
-function SuggestedUser({
-	suggestion,
-	tier,
-}: {
+function SuggestedUser(props: {
 	suggestion: PlusSuggestionRepository.FindAllByMonthItem;
 	tier: number;
 }) {
 	const data = useLoaderData<PlusSuggestionsLoaderData>();
 	const user = useUser();
-	const suggestedUserCard = useUserCardData(suggestion.suggested.id);
+	const suggestedUserCard = useUserCardData(
+		() => props.suggestion.suggested.id,
+	);
 
 	return (
-		<div className="stack md">
-			<div className={styles.suggestedUserInfo}>
-				<h2 className={styles.suggestedUserHeading}>
-					<UserCard userId={suggestion.suggested.id}>
-						<span className={styles.suggestedUserTrigger}>
+		<div class="stack md">
+			<div class={styles.suggestedUserInfo}>
+				<h2 class={styles.suggestedUserHeading}>
+					<UserCard userId={props.suggestion.suggested.id}>
+						<span class={styles.suggestedUserTrigger}>
 							<Avatar
-								user={suggestion.suggested}
+								user={props.suggestion.suggested}
 								size="md"
-								sentiment={suggestedUserCard?.privateNote?.sentiment}
+								sentiment={suggestedUserCard()?.privateNote?.sentiment}
 							/>
-							<span className="truncate">{suggestion.suggested.username}</span>
+							<span class="truncate">
+								{props.suggestion.suggested.username}
+							</span>
 						</span>
 					</UserCard>
 				</h2>
 				{canAddCommentToSuggestionFE({
-					user,
+					user: user(),
 					suggestions: data.suggestions,
-					suggested: { id: suggestion.suggested.id },
-					targetPlusTier: Number(tier),
+					suggested: { id: props.suggestion.suggested.id },
+					targetPlusTier: Number(props.tier),
 				}) ? (
 					<LinkButton
-						className={styles.commentButton}
+						class={styles.commentButton}
 						size="small"
 						variant="outlined"
 						to={plusSuggestionCommentPage({
-							tier,
-							userId: suggestion.suggested.id,
+							tier: props.tier,
+							userId: props.suggestion.suggested.id,
 						})}
 						prefetch="intent"
 					>
@@ -235,21 +242,17 @@ function SuggestedUser({
 				) : null}
 			</div>
 			<PlusSuggestionComments
-				suggestion={suggestion}
+				suggestion={props.suggestion}
 				deleteButtonArgs={{
-					suggested: suggestion.suggested,
-					tier: String(tier),
+					suggested: props.suggestion.suggested,
+					tier: String(props.tier),
 				}}
 			/>
 		</div>
 	);
 }
 
-export function PlusSuggestionComments({
-	suggestion,
-	deleteButtonArgs,
-	defaultOpen,
-}: {
+export function PlusSuggestionComments(props: {
 	suggestion: PlusSuggestionRepository.FindAllByMonthItem;
 	deleteButtonArgs?: {
 		tier: string;
@@ -265,36 +268,36 @@ export function PlusSuggestionComments({
 	);
 
 	return (
-		<details open={defaultOpen} className="w-full">
-			<summary className={styles.viewCommentsAction}>
-				Comments ({suggestion.entries.length})
+		<details open={props.defaultOpen} class="w-full">
+			<summary class={styles.viewCommentsAction}>
+				Comments ({props.suggestion.entries.length})
 			</summary>
-			<div className="stack sm mt-2">
-				{suggestion.entries.map((entry) => {
-					return (
-						<fieldset key={entry.id} className={styles.comment}>
+			<div class="stack sm mt-2">
+				<For each={props.suggestion.entries} keyed={(entry) => entry.id}>
+					{(entry) => (
+						<fieldset class={styles.comment}>
 							<legend>
-								<UserCard userId={entry.author.id}>
-									{entry.author.username}
+								<UserCard userId={entry().author.id}>
+									{entry().author.username}
 								</UserCard>
 							</legend>
-							{entry.text}
-							<div className="stack horizontal xs items-center">
-								<span className={styles.commentTime}>
+							{entry().text}
+							<div class="stack horizontal xs items-center">
+								<span class={styles.commentTime}>
 									<RelativeTime
 										timestamp={databaseTimestampToDate(
-											entry.createdAt,
+											entry().createdAt,
 										).getTime()}
 									>
-										{entry.createdAtRelative}
+										{entry().createdAtRelative}
 									</RelativeTime>
 								</span>
-								{entry.updatedAt ? (
-									<span className="plus__edited-indicator">
+								{entry().updatedAt ? (
+									<span class="plus__edited-indicator">
 										(
 										<RelativeTime
 											timestamp={databaseTimestampToDate(
-												entry.updatedAt,
+												entry().updatedAt!,
 											).getTime()}
 										>
 											edited
@@ -302,38 +305,39 @@ export function PlusSuggestionComments({
 										)
 									</span>
 								) : null}
-								{deleteButtonArgs && hasPermission(entry, "EDIT", user) ? (
+								{props.deleteButtonArgs &&
+								hasPermission(entry(), "EDIT", user()) ? (
 									<SendouButton
-										className="plus__edit-button"
+										class="plus__edit-button"
 										icon={<SquarePen />}
 										variant="minimal"
 										aria-label={t("common:actions.edit")}
-										onClick={() => setEditingSuggestionId(entry.id)}
+										onClick={() => setEditingSuggestionId(entry().id)}
 									/>
 								) : null}
-								{deleteButtonArgs && hasPermission(entry, "DELETE", user) ? (
+								{props.deleteButtonArgs &&
+								hasPermission(entry(), "DELETE", user()) ? (
 									<CommentDeleteButton
-										suggestionId={entry.id}
-										tier={deleteButtonArgs.tier}
-										suggestedUsername={deleteButtonArgs.suggested.username}
-										isFirstSuggestion={suggestion.entries[0].id === entry.id}
+										suggestionId={entry().id}
+										tier={props.deleteButtonArgs.tier}
+										suggestedUsername={
+											props.deleteButtonArgs.suggested.username
+										}
+										isFirstSuggestion={
+											props.suggestion.entries[0].id === entry().id
+										}
 									/>
 								) : null}
 							</div>
 						</fieldset>
-					);
-				})}
+					)}
+				</For>
 			</div>
 		</details>
 	);
 }
 
-function CommentDeleteButton({
-	suggestionId,
-	tier,
-	suggestedUsername,
-	isFirstSuggestion = false,
-}: {
+function CommentDeleteButton(props: {
 	suggestionId: Tables["PlusSuggestion"]["id"];
 	tier: string;
 	suggestedUsername: string;
@@ -342,17 +346,17 @@ function CommentDeleteButton({
 	return (
 		<FormWithConfirm
 			fields={[
-				["suggestionId", suggestionId],
+				["suggestionId", props.suggestionId],
 				["_action", "DELETE_COMMENT"],
 			]}
 			dialogHeading={
-				isFirstSuggestion
-					? `Delete your suggestion of ${suggestedUsername} to +${tier}?`
-					: `Delete your comment to ${suggestedUsername}'s +${tier} suggestion?`
+				props.isFirstSuggestion
+					? `Delete your suggestion of ${props.suggestedUsername} to +${props.tier}?`
+					: `Delete your comment to ${props.suggestedUsername}'s +${props.tier} suggestion?`
 			}
 		>
 			<SendouButton
-				className={styles.deleteButton}
+				class={styles.deleteButton}
 				icon={<Trash />}
 				variant="minimal-destructive"
 				aria-label="Delete comment"
@@ -361,9 +365,7 @@ function CommentDeleteButton({
 	);
 }
 
-function EditSuggestionDialog({
-	suggestions,
-}: {
+function EditSuggestionDialog(props: {
 	suggestions: PlusSuggestionRepository.FindAllByMonthItem[];
 }) {
 	const { t } = useTranslation(["common"]);
@@ -372,10 +374,10 @@ function EditSuggestionDialog({
 		"editingSuggestionId",
 	);
 
-	const entry =
-		typeof editingSuggestionId === "number"
-			? findEntryById(suggestions, editingSuggestionId)
-			: null;
+	const entry = () => {
+		const id = editingSuggestionId();
+		return typeof id === "number" ? findEntryById(props.suggestions, id) : null;
+	};
 
 	const handleClose = () => {
 		setEditingSuggestionId(null);
@@ -383,21 +385,23 @@ function EditSuggestionDialog({
 
 	return (
 		<SendouDialog
-			isOpen={Boolean(entry)}
+			isOpen={Boolean(entry())}
 			onClose={handleClose}
 			heading={t("common:actions.edit")}
 		>
-			{entry ? (
-				<SendouForm
-					schema={editSuggestionFormSchema}
-					defaultValues={{
-						suggestionId: entry.id,
-						comment: entry.text,
-					}}
-				>
-					{({ FormField }) => <FormField name="comment" />}
-				</SendouForm>
-			) : null}
+			<Show when={entry()}>
+				{(editedEntry) => (
+					<SendouForm
+						schema={editSuggestionFormSchema}
+						defaultValues={{
+							suggestionId: editedEntry().id,
+							comment: editedEntry().text,
+						}}
+					>
+						{({ FormField }) => <FormField name="comment" />}
+					</SendouForm>
+				)}
+			</Show>
 		</SendouDialog>
 	);
 }

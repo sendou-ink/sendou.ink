@@ -1,4 +1,4 @@
-import * as React from "react";
+import { createEffect, createMemo } from "solid-js";
 import { useChatContext } from "~/features/chat/ChatProvider";
 import { useNotificationsData } from "~/features/notifications/NotificationsProvider";
 
@@ -9,22 +9,55 @@ const BADGE_COLOR = "#e5484d";
 const BADGE_TEXT_COLOR = "#ffffff";
 
 /**
- * The page's `<link rel="icon">` (hoisted into `<head>` by React), with the user's unread chat
- * messages and unseen notifications drawn as a badge over `baseHref`: 1-9, then "9+".
+ * Draws the user's unread chat messages and unseen notifications as a badge over `baseHref` onto the
+ * page's `<link rel="icon">`: 1-9, then "9+". Solid doesn't hoist a `<link>` into `<head>` as React
+ * does, so the root renders the link (with `baseHref`) and this only swaps its `href` on the client.
  */
-export function UnreadFavicon({ baseHref }: { baseHref: string }) {
+export function UnreadFavicon(props: { baseHref: string }) {
 	const chatContext = useChatContext();
-	const { notifications } = useNotificationsData();
+	const notificationsData = useNotificationsData();
 
-	const unseenNotificationCount =
-		notifications?.filter((notification) => !notification.seen).length ?? 0;
-	const badgeText = faviconBadgeText(
-		(chatContext?.totalUnreadCount ?? 0) + unseenNotificationCount,
+	// memos: the link is only redrawn when what it shows changed, not on every
+	// root revalidation or chat update
+	const baseHref = createMemo(() => props.baseHref);
+	const badgeText = createMemo(() => {
+		const unseenNotificationCount =
+			notificationsData
+				.notifications()
+				?.filter((notification) => !notification.seen).length ?? 0;
+
+		return faviconBadgeText(
+			(chatContext?.totalUnreadCount() ?? 0) + unseenNotificationCount,
+		);
+	});
+
+	createEffect(
+		() => ({ baseHref: baseHref(), badgeText: badgeText() }),
+		(current) => {
+			const link =
+				document.head.querySelector<HTMLLinkElement>('link[rel="icon"]');
+			if (!link) return;
+
+			if (!current.badgeText) {
+				link.href = current.baseHref;
+				return;
+			}
+
+			// the previous count's badge stays until the new one is drawn
+			let cancelled = false;
+			drawBadgedFavicon(current.baseHref, current.badgeText)
+				.then((href) => {
+					if (!cancelled) link.href = href;
+				})
+				.catch(() => {});
+
+			return () => {
+				cancelled = true;
+			};
+		},
 	);
 
-	const badgedHref = useBadgedFaviconHref(baseHref, badgeText);
-
-	return <link rel="icon" href={badgedHref ?? baseHref} />;
+	return null;
 }
 
 /** @internal */
@@ -33,33 +66,6 @@ export function faviconBadgeText(count: number) {
 	if (count > MAX_SHOWN_COUNT) return `${MAX_SHOWN_COUNT}+`;
 
 	return String(count);
-}
-
-function useBadgedFaviconHref(baseHref: string, badgeText: string | null) {
-	const [badged, setBadged] = React.useState<{
-		baseHref: string;
-		href: string;
-	} | null>(null);
-
-	React.useEffect(() => {
-		if (!badgeText) return;
-
-		let cancelled = false;
-		drawBadgedFavicon(baseHref, badgeText)
-			.then((href) => {
-				if (!cancelled) setBadged({ baseHref, href });
-			})
-			.catch(() => {});
-
-		return () => {
-			cancelled = true;
-		};
-	}, [baseHref, badgeText]);
-
-	if (!badgeText || badged?.baseHref !== baseHref) return null;
-
-	// the previous count's badge stays until the new one is drawn
-	return badged.href;
 }
 
 const loadedImages = new Map<string, Promise<HTMLImageElement>>();

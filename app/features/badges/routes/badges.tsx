@@ -1,14 +1,15 @@
-import { Search } from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
-import type { MetaFunction } from "react-router";
-import { Link, Outlet, useLoaderData } from "react-router";
+import type { JSX } from "@solidjs/web";
+import { createMemo, createSignal, For } from "solid-js";
 import { Badge } from "~/components/Badge";
 import { Divider } from "~/components/Divider";
 import { EmptyState } from "~/components/EmptyState";
 import { Input } from "~/components/Input";
+import { Search } from "~/components/icons/lucide";
 import { Main } from "~/components/Main";
 import { useUser } from "~/features/auth/core/user";
+import { useLoaderData } from "~/glue/matches";
+import { useTranslation } from "~/modules/i18n/useTranslation";
+import type { MetaFunction } from "~/utils/http";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import {
 	BADGES_DOC_LINK,
@@ -18,10 +19,8 @@ import {
 } from "~/utils/urls";
 import { metaTags } from "../../../utils/remix";
 import * as BadgeListing from "../core/BadgeListing";
-import { loader } from "../loaders/badges.server";
+import type { loader } from "../loaders/badges.server";
 import styles from "./badges.module.css";
-
-export { loader };
 
 export const handle: SendouRouteHandle = {
 	i18n: "badges",
@@ -42,59 +41,67 @@ export const meta: MetaFunction = (args) => {
 	});
 };
 
-export default function BadgesPageLayout() {
+export default function BadgesPageLayout(props: { children?: JSX.Element }) {
 	const { t } = useTranslation(["badges", "common"]);
 	const data = useLoaderData<typeof loader>();
 	const user = useUser();
-	const [inputValue, setInputValue] = React.useState("");
+	const [inputValue, setInputValue] = createSignal("");
 
-	const { managed: ownBadges, other: otherBadges } = BadgeListing.split(
-		data.badges,
-		{ viewerId: user?.id, search: inputValue },
+	const badges = createMemo(() =>
+		BadgeListing.split(data.badges, {
+			viewerId: user()?.id,
+			search: inputValue(),
+		}),
 	);
+	const ownBadges = () => badges().managed;
+	const otherBadges = () => badges().other;
 
 	return (
 		<Main>
-			<div className={styles.container} data-theme="dark">
-				<Outlet />
+			<div class={styles.container} data-theme="dark">
+				{props.children}
 				<Input
 					type="search"
-					className={styles.searchInput}
+					class={styles.searchInput}
 					icon={<Search />}
 					aria-label={t("common:actions.search")}
-					value={inputValue}
-					onChange={(e) => setInputValue(e.target.value)}
+					value={inputValue()}
+					onChange={(e) => setInputValue(e.currentTarget.value)}
 				/>
-				{ownBadges.length > 0 ? (
-					<div className="w-full" data-testid="managed-badges">
+				{ownBadges().length > 0 ? (
+					<div class="w-full" data-testid="managed-badges">
 						<Divider smallText>{t("badges:own.divider")}</Divider>
-						<div className={styles.smallBadges}>
-							{ownBadges.map((badge) => (
-								<Link key={badge.id} to={badgePage(badge.id)} prefetch="intent">
-									<Badge badge={badge} size={64} isAnimated={false} />
-								</Link>
-							))}
+						<div class={styles.smallBadges}>
+							<For each={ownBadges()}>
+								{(badge) => (
+									<a href={badgePage(badge.id)}>
+										<Badge badge={badge} size={64} isAnimated={false} />
+									</a>
+								)}
+							</For>
 						</div>
 					</div>
 				) : null}
-				{ownBadges.length > 0 || otherBadges.length > 0 ? (
-					<div className="w-full" data-testid="other-badges">
-						<div className={styles.smallBadges}>
-							{ownBadges.length > 0 ? (
+				{ownBadges().length > 0 || otherBadges().length > 0 ? (
+					<div class="w-full" data-testid="other-badges">
+						<div class={styles.smallBadges}>
+							{ownBadges().length > 0 ? (
 								<Divider smallText>{t("badges:other.divider")}</Divider>
 							) : null}
-							{otherBadges.map((badge) => (
-								<Link key={badge.id} to={badgePage(badge.id)} prefetch="intent">
-									<Badge badge={badge} size={64} isAnimated={false} />
-								</Link>
-							))}
+							<For each={otherBadges()}>
+								{(badge) => (
+									<a href={badgePage(badge.id)}>
+										<Badge badge={badge} size={64} isAnimated={false} />
+									</a>
+								)}
+							</For>
 						</div>
 					</div>
 				) : (
 					<EmptyState navItem="badges">{t("badges:noBadgesFound")}</EmptyState>
 				)}
 			</div>
-			<div className={styles.generalInfoTexts}>
+			<div class={styles.generalInfoTexts}>
 				<p>
 					<a href={BADGES_DOC_LINK} target="_blank" rel="noopener noreferrer">
 						{t("forYourEvent")}

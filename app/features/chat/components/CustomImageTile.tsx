@@ -1,4 +1,5 @@
-import clsx from "clsx";
+import type { JSX } from "@solidjs/web";
+import { children as resolveChildren } from "solid-js";
 import type { ChatCustomImageKind } from "~/db/tables";
 import { customChatImageUrl } from "~/utils/urls";
 import styles from "./CustomImageTile.module.css";
@@ -7,36 +8,35 @@ import styles from "./CustomImageTile.module.css";
  * A custom sticker or emote as a card: its name (an emote's as `:shortcode:`) over its image, with what
  * can be done to it (`children`) below.
  */
-export function CustomImageTile({
-	kind,
-	name,
-	fileName,
-	children,
-	"data-testid": testId,
-}: {
+export function CustomImageTile(props: {
 	kind: ChatCustomImageKind;
 	name: string;
 	fileName: string;
-	children?: React.ReactNode;
+	children?: JSX.Element;
 	"data-testid"?: string;
 }) {
-	const shownName = kind === "EMOTE" ? `:${name}:` : name;
+	const shownName = () =>
+		props.kind === "EMOTE" ? `:${props.name}:` : props.name;
+	const actions = resolveChildren(() => props.children);
 
 	return (
-		<div className={styles.tile} data-testid={testId}>
-			<span className={styles.name} title={shownName}>
-				{shownName}
+		<div class={styles.tile} data-testid={props["data-testid"]}>
+			<span class={styles.name} title={shownName()}>
+				{shownName()}
 			</span>
-			<div className={styles.imageBox}>
+			<div class={styles.imageBox}>
 				<img
-					src={customChatImageUrl(fileName)}
+					src={customChatImageUrl(props.fileName)}
 					alt=""
-					className={clsx(styles.image, {
-						[styles.emoteImage]: kind === "EMOTE",
-					})}
+					class={[
+						styles.image,
+						{ [styles.emoteImage]: props.kind === "EMOTE" },
+					]}
 				/>
 			</div>
-			{children ? <div className={styles.actions}>{children}</div> : null}
+			{actions.toArray().length > 0 ? (
+				<div class={styles.actions}>{actions()}</div>
+			) : null}
 		</div>
 	);
 }

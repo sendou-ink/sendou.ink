@@ -1,6 +1,6 @@
 import { isbot } from "isbot";
-import type { MiddlewareFunction } from "react-router";
 import { getUserContext } from "~/features/auth/core/user-context.server";
+import type { MiddlewareFunction } from "~/utils/http";
 import { PAGE_VIEW_HEADER } from "./analytics-constants";
 import * as DailyCounters from "./core/DailyCounters.server";
 

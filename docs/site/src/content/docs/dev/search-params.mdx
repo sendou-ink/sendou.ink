@@ -3,7 +3,7 @@ title: "Search params"
 description: "Declaring URL search params once for loaders, client state and links."
 ---
 
-All URL search param handling goes through `app/modules/search-params/`. One declaration per param drives loader parsing, client state, href building and revalidation. Raw `useSearchParams`, `searchParams.get(...)` and hand-rolled query strings are not used outside the module.
+All URL search param handling goes through `app/modules/search-params/`. One declaration per param drives loader parsing, client state, href building and which loaders a change refetches. Raw `useSearchParams`, `searchParams.get(...)` and hand-rolled query strings are not used outside the module.
 
 ## Principles
 
@@ -34,7 +34,7 @@ export const buildsSearchParams = SearchParams.define({
 Options accepted by every declaration:
 
 - `default` (required, except for `.nullable()` schemas — those default to `null`, the only default they are allowed, so declaring it is noise) — used when the param is missing or fails to decode. Must be a static value; data-dependent defaults ("latest season the user played") use a static sentinel such as `null` and are resolved downstream in the loader/component.
-- `loader` (required) — whether changing this param must run loaders. `loader: true` params write through react-router navigation; `loader: false` params write through `history.replaceState` and never trigger loaders, revalidation or full-page rerenders.
+- `loader` (required) — whether changing this param must run loaders. `loader: true` params are part of the input of the loaders reading them (see [Revalidation](#revalidation)), so a change refetches those loaders; writing only `loader: false` params refetches no loader and doesn't reset the scroll.
 - `resets` — param keys reset to their defaults whenever this param is written (the "filter change resets `page`" idiom, declared once).
 - `compress` (default `false`) — the canonical encoding is the compressed form. Only for params whose values are inherently large.
 - `timeDependent` (default `false`) — the value schema reads the clock (`?season=13` only validating once season 13 has started, say). Decode results are cached per raw value, so without this the first decode's verdict would be served to every later request in the process, long after the clock moved past it.
@@ -86,19 +86,35 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 ```ts
 const [params, setParams] = useSearchParamsTyped(buildsSearchParams);
 
+params().f;                        // an accessor, read it in JSX or a memo
 setParams({ f: newFilters });      // merge write: other params preserved; `resets` applied
-setParams({ focused: "2" });       // loader:false only → history.replaceState, no navigation
+setParams({ focused: "2" });       // loader:false only → no loader refetched
 setParams({ f: x, focused: "2" }); // mixed batch → one navigation carrying both changes
 ```
 
 - Writes are merges: params not mentioned are preserved. A param written in the same batch is never reset by another param's `resets`.
-- The write channel is decided per batch: if any written param is `loader: true` the whole batch goes through one navigation, otherwise `history.replaceState`. `setParams(values, { loader: false })` forces the `replaceState` channel for a write known not to change loader data (adding an inert filter placeholder, say).
-- `history.replaceState` writes are invisible to react-router: `useLocation()` keeps returning the search of the last navigation, so `loader: false` params are only readable through this module.
-- While a write's navigation is still loading, the values this module returns and any further writes already build on its URL, so quick successive changes stack instead of replacing each other. Derive filter UI from these values, not from loader data that echoes the params back, which stays a navigation behind.
+- Every write is one router navigation, replacing the history entry. Whether it refetches loaders is decided per batch: if any written param is `loader: true` the loaders reading it rerun, otherwise none does. `setParams(values, { loader: false })` refetches nothing for a write known not to change loader data (adding an inert filter placeholder, say).
+- While a write's navigation is still loading, the values already show it (an optimistic write, gone on its own once the navigation lands) and any further write builds on the URL the router is heading to, so quick successive changes stack instead of replacing each other. Derive filter UI from these values, not from loader data that echoes the params back, which stays a navigation behind.
+- A `query()` fetching the page's data is keyed on `useLocationSearchParams(definition)` instead: the values straight from the router's location, which change with the navigation. The fetch is then part of the navigation and lands with it. Keyed on the values shown ahead it would start over outside the navigation for every write.
 - Values equal to their default are removed from the URL on write.
-- Default navigation options are `{ replace: true, preventScrollReset: true }`, overridable per call: `setParams(values, { replace: false, preventScrollReset: false })`.
-- For a focused subscription to one param: `const [focused, setFocused] = useSearchParam(buildsSearchParams, "focused")` — rerenders only when that param changes.
-- Setter identities are stable; safe in dependency arrays.
+- Default navigation options are `{ replace: true, preventScrollReset: true }`, overridable per call for `loader: true` writes: `setParams(values, { replace: false, preventScrollReset: false })`.
+- For a focused subscription to one param: `const [focused, setFocused] = useSearchParam(buildsSearchParams, "focused")` — `focused()` updates only when that param changes.
+
+### A page whose state is its URL
+
+A page that edits a document kept in its URL (the tier list maker, say) reads the URL once and keeps the document in a store instead:
+
+```ts
+const [params, setParams] = useSearchParamsStore(tierListMakerSearchParams);
+
+params.title;                                            // a store, read it in JSX or a memo
+setParams((draft) => draft.state.addItem(tierId, item)); // changes the store and writes the URL
+setParams((draft) => draft.state.moveItem(move), { writeUrl: false }); // the store only (a drag in progress)
+```
+
+- The store is the source of truth: the URL is written from it and never read back, except when a navigation brings values the store did not write itself (a link to the page with another list), which seeds the store again.
+- A change shows at once. The URL write is throttled: the first one goes out right away, the ones following it at most every 250ms, each encoding the store as it is then. Browsers throttle `history.replaceState` too, Safari throwing past about 100 calls in 10 seconds, which typing into a text field otherwise reaches. A write still waiting is written before the page navigates away.
+- Only `loader: false` params belong in such a definition.
 
 Pagination goes through `useSearchParamPagination({ definition, currentPage, pagesCount })` where the definition declares a numeric `page` param.
 
@@ -109,42 +125,34 @@ buildsSearchParams.href(weaponBuildPage(slug), { f: filters });
 // → "/builds/splattershot?f=%5B…%5D"   (defaults omitted)
 ```
 
-Used by `<Link to>` and by query-building helpers. Those helpers live in `app/features/<feature>/<feature>-urls.ts`, next to the definition they encode with — never in `app/utils/urls.ts`, which is imported by the root and so must stay free of feature schemas. `urls.ts` keeps the plain path constants and builders that carry no search params.
+Used as link `href`s and by query-building helpers. Those helpers live in `app/features/<feature>/<feature>-urls.ts`, next to the definition they encode with — never in `app/utils/urls.ts`, which is imported by the root and so must stay free of feature schemas. `urls.ts` keeps the plain path constants and builders that carry no search params.
 
-A `<Link>` still navigates, so an href that only changes `loader: false` params would run loaders anyway. Those links opt out with react-router's `defaultShouldRevalidate`:
-
-```tsx
-<Link
-	to={globalSearchSearchParams.href("", { search: "open" })}
-	defaultShouldRevalidate={false}
-/>
-```
-
-Routes without a `shouldRevalidate` then skip their loader; routes with one get it as `args.defaultShouldRevalidate` and make the final call (`definition.shouldRevalidate` skips too, since only a param outside its definition changed).
+A link navigating to such an href refetches only the loaders whose input changed (see below), so a link that only changes `loader: false` params runs no loader.
 
 ## Revalidation
 
-`loader: false` params bypass the router entirely, which removes the need for most custom `shouldRevalidate` implementations. For routes where loader params should be compared by value:
+A route's loader result is cached under the route and its input: its params and the search params it reads. Which search params those are is the `search` of its `page()` entry in `app/routes.ts`:
 
 ```ts
-export const shouldRevalidate = buildsSearchParams.shouldRevalidate;
-// revalidates only when a loader:true param's decoded canonical value changed
+page({
+	id: "features/builds/routes/builds.$slug",
+	// ...
+	search: searchKeys(buildsSearchParams), // the definition's loader:true params
+}),
 ```
 
-Params outside the definition are ignored, so a route's loader must read search params only through the definition its `shouldRevalidate` comes from. Submissions, revalidator calls and pathname changes defer to the router default.
+- `searchKeys(definition)`: the `loader: true` params of the definition. Any other param changes without refetching the loader, so the loader must read search params only through this definition.
+- `"none"`: the loader reads no search params (a layout, say), so its child routes' param changes never rerun it.
+- `"all"` (the default): every search param is part of the input.
 
-A route whose loader reads no search params at all (a layout, say) uses `SearchParams.skipSearchOnlyRevalidation`, so its child routes' param changes never rerun it:
-
-```ts
-export const shouldRevalidate = SearchParams.skipSearchOnlyRevalidation;
-```
+Submissions and revalidations rerun the loader whatever its `search`.
 
 Splitting a page into a layout route (data depending on few params, with its own definition) and an index route (a paginated list, say) this way keeps pagination from refetching the rest of the page.
 
-A route with a loader and child routes should export one of the two, otherwise every param a child writes reruns the parent's loader too. Leaf routes can leave it out: nearly every search change there touches their own params, so the router default does the same.
+A route with a loader and child routes should set `search` to one of the narrower two, otherwise every param a child writes reruns the parent's loader too. Leaf routes can leave it out: nearly every search change there touches their own params.
 
 ## Enforcement
 
-The `no-raw-search-params` Biome plugin fails the lint on `useSearchParams()` and on `…searchParams.get/getAll/has(…)` anywhere in `app/` outside this module.
+The `no-raw-search-params` Biome plugin fails the lint on `useSearchParams()` (the router's included) and on `…searchParams.get/getAll/has(…)` anywhere in `app/` outside this module.
 
 The escape hatch is `// biome-ignore lint/plugin: <reason>`, for the cases the convention genuinely does not cover: URLs this app did not route to (an OAuth provider's callback params, a URL pasted by a user), and reads where the total-decoding guarantee is wrong — a param whose absence must fail the request rather than resolve to a default.

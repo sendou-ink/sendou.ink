@@ -1,14 +1,13 @@
-import { useTranslation } from "react-i18next";
-import { type MetaFunction, useLoaderData } from "react-router";
 import { EmptyState } from "~/components/EmptyState";
 import { Main } from "~/components/Main";
 import { PageHeader } from "~/components/PageHeader";
+import { useLoaderData } from "~/glue/matches";
+import { useTranslation } from "~/modules/i18n/useTranslation";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { HelpdeskPostList } from "../components/HelpdeskPostList";
-import { loader } from "../loaders/helpdesk.server";
-
-export { loader };
+import type { loader } from "../loaders/helpdesk.server";
 
 export const meta: MetaFunction = (args) => {
 	return metaTags({ title: "Helpdesk", location: args.location });
@@ -23,7 +22,7 @@ export default function HelpdeskPage() {
 	const data = useLoaderData<typeof loader>();
 
 	return (
-		<Main className="stack lg">
+		<Main class="stack lg">
 			<PageHeader title={t("helpdesk:title")} />
 			{data.posts.length === 0 ? (
 				<EmptyState>{t("helpdesk:list.empty")}</EmptyState>

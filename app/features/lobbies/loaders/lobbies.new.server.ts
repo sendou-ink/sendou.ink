@@ -1,9 +1,9 @@
-import type { LoaderFunctionArgs } from "react-router";
 import * as AssociationRepository from "~/features/associations/AssociationRepository.server";
 import * as Visibility from "~/features/associations/core/Visibility";
 import { requireUser } from "~/features/auth/core/user.server";
 import { requirePermission } from "~/modules/permissions/guards.server";
 import { databaseTimestampNow } from "~/utils/dates";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import { notFoundIfNullish } from "~/utils/remix.server";
 import * as LobbyRepository from "../LobbyRepository.server";
 import { newLobbySearchParams } from "../lobbies-search-params";

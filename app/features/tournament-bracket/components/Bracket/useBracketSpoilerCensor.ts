@@ -1,22 +1,26 @@
 import { differenceInDays } from "date-fns";
+import { createMemo } from "solid-js";
 import { TOURNAMENT } from "~/features/tournament/tournament-constants";
 import { useTournament } from "~/features/tournament/tournament-context";
 import { useSpoilerFree } from "~/hooks/useSpoilerFree";
 
 export type SpoilerCensor = "full" | "score-only" | undefined;
 
+/** `censored` and `canToggle` are accessors, `matchCensorLevel` reads reactively when called in JSX or a memo. */
 export function useBracketSpoilerCensor() {
 	const tournament = useTournament();
 	const { isEnabled, isCensored, reveal, hide } = useSpoilerFree();
 
-	const withinSpoilerWindow =
-		tournament.ctx.isFinalized &&
-		differenceInDays(new Date(), tournament.ctx.startsAt) <
+	const withinSpoilerWindow = () =>
+		tournament().ctx.isFinalized &&
+		differenceInDays(new Date(), tournament().ctx.startsAt) <
 			TOURNAMENT.VOD_VISIBILITY_DAYS;
 
-	const censored = withinSpoilerWindow && isCensored(tournament.ctx.id);
+	const censored = createMemo(
+		() => withinSpoilerWindow() && isCensored(tournament().ctx.id),
+	);
 
-	const canToggle = isEnabled && withinSpoilerWindow;
+	const canToggle = () => isEnabled() && withinSpoilerWindow();
 
 	return {
 		censored,
@@ -24,9 +28,9 @@ export function useBracketSpoilerCensor() {
 		matchCensorLevel: (
 			args: Omit<MatchCensorLevelArgs, "censored">,
 		): SpoilerCensor =>
-			matchCensorLevel({ ...args, censored: Boolean(censored) }),
-		reveal: () => reveal(tournament.ctx.id),
-		hide: () => hide(tournament.ctx.id),
+			matchCensorLevel({ ...args, censored: Boolean(censored()) }),
+		reveal: () => reveal(tournament().ctx.id),
+		hide: () => hide(tournament().ctx.id),
 	};
 }
 

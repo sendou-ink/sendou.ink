@@ -1,14 +1,12 @@
-import { arrayMove } from "@dnd-kit/sortable";
-import * as React from "react";
-import { createMemoryRouter, RouterProvider } from "react-router";
+import { createSignal } from "solid-js";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { render } from "vitest-browser-react";
 import type { Tables } from "~/db/tables";
 import {
 	DEFAULT_WIDGETS,
 	findWidgetById,
 	maxWidgetsPerSlot,
 } from "~/features/user-page/core/widgets/portfolio";
+import { render } from "~/utils/test-render";
 import { SelectedWidgetsEditor } from "./SelectedWidgetsEditor";
 
 /** Scrolled into the page's tall content, where the editor sticks to the top as on the edit widgets page. */
@@ -80,16 +78,16 @@ describe("SelectedWidgetsEditor", () => {
 
 async function renderStickyEditor() {
 	function Harness() {
-		const [widgets, setWidgets] = React.useState(
+		const [widgets, setWidgets] = createSignal(
 			DEFAULT_WIDGETS as Array<Tables["UserWidget"]["widget"]>,
 		);
 
 		const widgetsOfSlot = (slot: "main" | "side") =>
-			widgets.filter((widget) => findWidgetById(widget.id)?.slot === slot);
+			widgets().filter((widget) => findWidgetById(widget.id)?.slot === slot);
 
 		return (
-			<div style={{ height: 5000 }}>
-				<div style={{ position: "sticky", top: 0, width: 500 }}>
+			<div style={{ height: "5000px" }}>
+				<div style={{ position: "sticky", top: "0px", width: "500px" }}>
 					<SelectedWidgetsEditor
 						mainWidgets={widgetsOfSlot("main")}
 						sideWidgets={widgetsOfSlot("side")}
@@ -97,9 +95,9 @@ async function renderStickyEditor() {
 						onMoveWidget={(widgetId, targetWidgetId) =>
 							setWidgets(
 								arrayMove(
-									widgets,
-									widgets.findIndex((widget) => widget.id === widgetId),
-									widgets.findIndex((widget) => widget.id === targetWidgetId),
+									widgets(),
+									widgets().findIndex((widget) => widget.id === widgetId),
+									widgets().findIndex((widget) => widget.id === targetWidgetId),
 								),
 							)
 						}
@@ -115,13 +113,17 @@ async function renderStickyEditor() {
 		);
 	}
 
-	const router = createMemoryRouter([{ path: "*", element: <Harness /> }], {
-		initialEntries: ["/"],
-	});
-	await render(<RouterProvider router={router} />);
+	await render(() => <Harness />);
 
 	window.scrollTo(0, SCROLLED_Y);
 	await nextFrame();
+}
+
+function arrayMove<T>(items: T[], from: number, to: number) {
+	const result = [...items];
+	const [moved] = result.splice(from, 1);
+	result.splice(to, 0, moved);
+	return result;
 }
 
 /** Presses a widget's drag handle; the pointer then moves and lifts on it, the way dnd-kit listens to a drag. */

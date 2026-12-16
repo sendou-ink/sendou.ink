@@ -123,9 +123,9 @@ function callSiteLabel(site: CallSite) {
 	<p>
 		What the server does without a user clicking anything, and what it is called by apart from
 		the browser. Generated from the cron schedules of{" "}
-		<a href={githubUrl("app/entry.server.tsx", 1)}><code>app/entry.server.tsx</code></a>, the
+		<a href={githubUrl("app/server-setup.server.ts", 1)}><code>app/server-setup.server.ts</code></a>, the
 		routines of <a href={githubUrl("app/routines/list.server.ts", 1)}><code>app/routines/</code></a>,
-		the routes of <code>app/routes.ts</code> and the <code>Notification</code> type.
+		the routes of <code>app/routes.ts</code> and <code>app/resource-routes.server.ts</code> and the <code>Notification</code> type.
 	</p>
 
 	<h2 id="scheduled-routines">Scheduled routines</h2>
@@ -150,7 +150,7 @@ function callSiteLabel(site: CallSite) {
 						"in the server's time zone"
 					)}
 					, runs <code>{schedule.list}</code>{" "}
-					<FileLink file="app/entry.server.tsx" line={schedule.line} label="entry.server.tsx" />
+					<FileLink file="app/server-setup.server.ts" line={schedule.line} label="server-setup.server.ts" />
 				</p>
 				{schedule.comment ? <Fragment set:html={markdown(schedule.comment)} /> : null}
 				<div class="living routes">

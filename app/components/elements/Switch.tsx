@@ -1,12 +1,9 @@
-import clsx from "clsx";
-import type * as React from "react";
+import type { JSX } from "@solidjs/web";
+import { initialCheckedAttribute } from "~/glue/form-controls";
+import { createSeededSignal } from "~/hooks/seeded-signal";
 import styles from "./Switch.module.css";
 
-interface SendouSwitchProps
-	extends Pick<
-		React.AriaAttributes,
-		"aria-describedby" | "aria-invalid" | "aria-errormessage"
-	> {
+interface SendouSwitchProps {
 	id?: string;
 	isSelected?: boolean;
 	defaultSelected?: boolean;
@@ -14,45 +11,62 @@ interface SendouSwitchProps
 	isDisabled?: boolean;
 	size?: "small" | "large";
 	"aria-label"?: string;
+	"aria-describedby"?: string;
+	"aria-invalid"?: boolean | "true" | "false" | "grammar" | "spelling";
+	"aria-errormessage"?: string;
 	"data-testid"?: string;
-	children?: React.ReactNode;
+	children?: JSX.Element;
 }
 
-export function SendouSwitch({
-	id,
-	isSelected,
-	defaultSelected,
-	onChange,
-	isDisabled,
-	size,
-	"aria-label": ariaLabel,
-	"data-testid": testId,
-	children,
-	...ariaProps
-}: SendouSwitchProps) {
+export function SendouSwitch(props: SendouSwitchProps) {
+	const [uncontrolledSelected, setUncontrolledSelected] = createSeededSignal(
+		() => props.defaultSelected ?? false,
+	);
+
 	return (
 		<label
-			className={clsx(styles.root, {
-				[styles.small]: size === "small",
-				[styles.large]: size === "large",
-			})}
-			data-testid={testId}
+			class={[
+				styles.root,
+				{
+					[styles.small]: props.size === "small",
+					[styles.large]: props.size === "large",
+				},
+			]}
+			data-testid={props["data-testid"]}
 		>
 			<input
-				id={id}
+				id={props.id}
 				type="checkbox"
 				// biome-ignore lint/a11y/useAriaPropsForRole: the native checked attribute supplies the switch state
 				role="switch"
-				className={styles.input}
-				checked={isSelected}
-				defaultChecked={isSelected === undefined ? defaultSelected : undefined}
-				disabled={isDisabled}
-				aria-label={ariaLabel}
-				{...ariaProps}
-				onChange={(event) => onChange?.(event.currentTarget.checked)}
+				class={styles.input}
+				checked={props.isSelected ?? uncontrolledSelected()}
+				ref={initialCheckedAttribute(
+					() => props.isSelected ?? uncontrolledSelected(),
+				)}
+				disabled={props.isDisabled}
+				aria-label={props["aria-label"]}
+				aria-describedby={props["aria-describedby"]}
+				aria-invalid={
+					typeof props["aria-invalid"] === "boolean"
+						? props["aria-invalid"]
+							? "true"
+							: "false"
+						: props["aria-invalid"]
+				}
+				aria-errormessage={props["aria-errormessage"]}
+				onChange={(event) => {
+					const checked = event.currentTarget.checked;
+					setUncontrolledSelected(checked);
+					// a controlled switch shows `isSelected` until the parent changes it, as React does
+					if (props.isSelected !== undefined) {
+						event.currentTarget.checked = props.isSelected;
+					}
+					props.onChange?.(checked);
+				}}
 			/>
-			<div className={styles.indicator} />
-			{children}
+			<div class={styles.indicator} />
+			{props.children}
 		</label>
 	);
 }

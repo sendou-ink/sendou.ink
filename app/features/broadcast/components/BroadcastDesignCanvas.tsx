@@ -1,5 +1,4 @@
-import { useEffect, useState } from "react";
-import { ErrorBoundary as ClientErrorBoundary } from "react-error-boundary";
+import { createSignal, Errored, onSettled, Show } from "solid-js";
 import {
 	BROADCAST_DESIGN_MESSAGE,
 	BROADCAST_DESIGN_READY_MESSAGE,
@@ -9,18 +8,16 @@ import type {
 	BroadcastState,
 } from "../broadcast-types";
 import { BroadcastOverlay, type BroadcastSceneSet } from "./BroadcastOverlay";
+import { ResetOnChange } from "./BroadcastProgram";
 
 /** The designer's preview: the scene set drawing the mock state the designer embedding it posts. */
-export function BroadcastDesignCanvas<State extends BroadcastState>({
-	sceneSet,
-}: {
+export function BroadcastDesignCanvas<State extends BroadcastState>(props: {
 	sceneSet: BroadcastSceneSet<State>;
 }) {
-	const [design, setDesign] = useState<BroadcastDesignMessage<State> | null>(
-		null,
-	);
+	const [design, setDesign] =
+		createSignal<BroadcastDesignMessage<State> | null>(null);
 
-	useEffect(() => {
+	onSettled(() => {
 		const onMessage = (event: MessageEvent) => {
 			if (
 				event.origin !== window.location.origin ||
@@ -30,7 +27,7 @@ export function BroadcastDesignCanvas<State extends BroadcastState>({
 				return;
 			}
 
-			setDesign(event.data as BroadcastDesignMessage<State>);
+			setDesign(() => event.data as BroadcastDesignMessage<State>);
 		};
 
 		window.addEventListener("message", onMessage);
@@ -39,20 +36,26 @@ export function BroadcastDesignCanvas<State extends BroadcastState>({
 			window.location.origin,
 		);
 		return () => window.removeEventListener("message", onMessage);
-	}, []);
-
-	if (!design) return null;
+	});
 
 	return (
-		// a crash (e.g. on a half typed edit) shows nothing, tried again with the next state
-		<ClientErrorBoundary fallback={null} resetKeys={[design.state]}>
-			<BroadcastOverlay
-				sceneSet={sceneSet}
-				state={design.state}
-				view="live"
-				rehearsals={design.rehearsals}
-				stinger={design.stinger}
-			/>
-		</ClientErrorBoundary>
+		<Show when={design()}>
+			{(shownDesign) => (
+				// a crash (e.g. on a half typed edit) shows nothing, tried again with the next state
+				<Errored
+					fallback={(_error, reset) => (
+						<ResetOnChange value={shownDesign().state} reset={reset} />
+					)}
+				>
+					<BroadcastOverlay
+						sceneSet={props.sceneSet}
+						state={shownDesign().state}
+						view="live"
+						rehearsals={shownDesign().rehearsals}
+						stinger={shownDesign().stinger}
+					/>
+				</Errored>
+			)}
+		</Show>
 	);
 }

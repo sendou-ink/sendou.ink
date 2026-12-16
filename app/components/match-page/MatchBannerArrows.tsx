@@ -1,40 +1,37 @@
-import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useTranslation } from "react-i18next";
+import type { JSX } from "@solidjs/web";
+import { ChevronLeft, ChevronRight } from "~/components/icons/lucide";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import styles from "./MatchBannerArrows.module.css";
 
 /** Arrows on the sides of a match banner for stepping through the match's maps; one without a handler is left out. */
-export function MatchBannerArrows({
-	onPrevious,
-	onNext,
-	children,
-}: {
+export function MatchBannerArrows(props: {
 	onPrevious?: () => void;
 	onNext?: () => void;
-	children: React.ReactNode;
+	children: JSX.Element;
 }) {
 	const { t } = useTranslation(["common"]);
 
 	return (
-		<div className={styles.root}>
-			{children}
-			{onPrevious ? (
+		<div class={styles.root}>
+			{props.children}
+			{props.onPrevious ? (
 				<button
 					type="button"
-					className={styles.arrow}
+					class={styles.arrow}
 					data-side="previous"
-					onClick={onPrevious}
+					onClick={() => props.onPrevious?.()}
 					aria-label={t("common:actions.previous")}
 					data-testid="banner-previous-map"
 				>
 					<ChevronLeft />
 				</button>
 			) : null}
-			{onNext ? (
+			{props.onNext ? (
 				<button
 					type="button"
-					className={styles.arrow}
+					class={styles.arrow}
 					data-side="next"
-					onClick={onNext}
+					onClick={() => props.onNext?.()}
 					aria-label={t("common:actions.next")}
 					data-testid="banner-next-map"
 				>

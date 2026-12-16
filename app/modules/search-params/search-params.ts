@@ -1,8 +1,8 @@
-import type { ShouldRevalidateFunction } from "react-router";
 import { isDeepEqual } from "remeda";
 import * as v from "valibot";
 import { compressToBase64, decompressFromBase64 } from "~/utils/compression";
 import { IS_DEV_BUILD } from "~/utils/dev-build";
+import type { ShouldRevalidateFunction } from "~/utils/http";
 
 type AnySchema = v.GenericSchema<any, any>;
 
@@ -208,10 +208,6 @@ function registerForDevTools(
 			: null,
 	});
 }
-
-/** `shouldRevalidate` for a route whose loader reads no search params: search-only navigations never rerun it. */
-export const skipSearchOnlyRevalidation: ShouldRevalidateFunction =
-	createShouldRevalidate({});
 
 /**
  * Decodes raw URL values, resolving to the default when missing or malformed. Cached per raw values

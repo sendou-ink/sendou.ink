@@ -1,8 +1,6 @@
-import clsx from "clsx";
+import type { JSX } from "@solidjs/web";
 import { subMonths } from "date-fns";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
-import { Link, useLoaderData } from "react-router";
+import { For, Show } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { Divider } from "~/components/Divider";
 import { SendouSwitch } from "~/components/elements/Switch";
@@ -29,6 +27,8 @@ import type * as Changelog from "~/features/front-page/core/Changelog.server";
 import { useFrontPageData } from "~/features/front-page/front-page-hooks";
 import { leaderboardsPage } from "~/features/leaderboards/leaderboards-urls";
 import * as Seasons from "~/features/mmr/core/Seasons";
+import { useLoaderData } from "~/glue/matches";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParam } from "~/modules/search-params/hooks";
 import styles from "~/styles/front.module.css";
 import { databaseTimestampToDate } from "~/utils/dates";
@@ -41,47 +41,46 @@ import {
 	sqHeaderGuyImageUrl,
 	WELCOME_PAGE,
 } from "~/utils/urls";
-import { type LeaderboardEntry, loader } from "../loaders/index.server";
-
-export { loader };
+import type { LeaderboardEntry, loader } from "../loaders/index.server";
 
 export const handle: SendouRouteHandle = {
 	i18n: ["front", "game-misc", "art", "builds", "gear", "trophies"],
 };
 
-export const shouldRevalidate = feedSearchParams.shouldRevalidate;
-
 export default function FrontPage() {
 	const data = useLoaderData<typeof loader>();
 
-	if (data.feed) {
-		return <FeedFrontPage data={data.feed} />;
-	}
-
 	return (
-		<Main className={styles.frontPageContainer}>
-			<LeagueBanner />
-			<SeasonBanner />
-			<SplatoonRotations />
-			<TournamentShowcase />
-			<ResultHighlights />
-			<DiscoverFeatures />
-			<ChangelogList />
-		</Main>
+		<Show
+			when={data.feed}
+			fallback={
+				<Main class={styles.frontPageContainer}>
+					<LeagueBanner />
+					<SeasonBanner />
+					<SplatoonRotations />
+					<TournamentShowcase />
+					<ResultHighlights />
+					<DiscoverFeatures />
+					<ChangelogList />
+				</Main>
+			}
+		>
+			{(feed) => <FeedFrontPage data={feed()} />}
+		</Show>
 	);
 }
 
-function FeedFrontPage({ data }: { data: FeedPageData }) {
+function FeedFrontPage(props: { data: FeedPageData }) {
 	const [test, setTest] = useSearchParam(feedSearchParams, "test");
 
 	return (
 		<Main bigger>
 			<Feed
-				data={data}
+				data={props.data}
 				canViewAs
 				headerEnd={
 					<SendouSwitch
-						isSelected={test}
+						isSelected={test()}
 						onChange={(isSelected) =>
 							setTest(isSelected, { preventScrollReset: true })
 						}
@@ -91,14 +90,14 @@ function FeedFrontPage({ data }: { data: FeedPageData }) {
 					</SendouSwitch>
 				}
 				footer={
-					test ? (
-						<p className="text-xs text-lighter">
+					test() ? (
+						<p class="text-xs text-lighter">
 							Test items: every item type with matching rows in the database,
-							seen as {data.viewer.username} with {data.friendCount} friends,
-							falling back to anyone's rows when there are none for them. Times
-							are relative to shortly after the latest SendouQ match. For
-							production data run the dev server with DB_PATH=db-sandbox.sqlite3
-							and VITE_PROD_MODE=true.
+							seen as {props.data.viewer.username} with {props.data.friendCount}{" "}
+							friends, falling back to anyone's rows when there are none for
+							them. Times are relative to shortly after the latest SendouQ
+							match. For production data run the dev server with
+							DB_PATH=db-sandbox.sqlite3 and VITE_PROD_MODE=true.
 						</p>
 					) : null
 				}
@@ -117,18 +116,15 @@ function useSeasonData() {
 	return { season, isInFuture, isShowingPreviousSeason };
 }
 
-function SeasonDates({
-	season,
-	className,
-}: {
+function SeasonDates(props: {
 	season: ReturnType<typeof useSeasonData>["season"];
-	className: string;
+	class: string;
 }) {
 	return (
-		<div className={className}>
+		<div class={props.class}>
 			<LocaleTimeRange
-				from={season.starts}
-				to={season.ends}
+				from={props.season.starts}
+				to={props.season.ends}
 				options={{ month: "numeric", day: "numeric" }}
 				inline
 			/>
@@ -143,26 +139,26 @@ function SeasonBanner() {
 	if (isShowingPreviousSeason) return null;
 
 	return (
-		<div className={styles.seasonBannerMobileOnly}>
-			<Link to={SENDOUQ_PAGE} className={styles.seasonBanner}>
-				<div className={styles.seasonBannerHeader}>
+		<div class={styles.seasonBannerMobileOnly}>
+			<a href={SENDOUQ_PAGE} class={styles.seasonBanner}>
+				<div class={styles.seasonBannerHeader}>
 					{t("front:sq.season", { nth: season.nth })}
 				</div>
-				<SeasonDates season={season} className={styles.seasonBannerDates} />
+				<SeasonDates season={season} class={styles.seasonBannerDates} />
 				<Image
-					className={styles.seasonBannerImg}
+					class={styles.seasonBannerImg}
 					path={sqHeaderGuyImageUrl(season.nth)}
 					alt=""
 					loading="eager"
 				/>
-			</Link>
-			<Link to={SENDOUQ_PAGE} className={styles.seasonBannerLink}>
-				<div className="stack horizontal xs items-center">
+			</a>
+			<a href={SENDOUQ_PAGE} class={styles.seasonBannerLink}>
+				<div class="stack horizontal xs items-center">
 					<Image path={navIconUrl("sendouq")} width={24} alt="" />
 					{isInFuture ? t("front:sq.prepare") : t("front:sq.participate")}
 					<ArrowRightIcon />
 				</div>
-			</Link>
+			</a>
 		</div>
 	);
 }
@@ -174,26 +170,24 @@ function SeasonCard() {
 	if (isShowingPreviousSeason) return null;
 
 	return (
-		<div className={styles.seasonCardDesktopOnly}>
-			<h2 className={styles.resultHighlightsTitle}>
-				{t("common:pages.sendouq")}
-			</h2>
-			<Link to={SENDOUQ_PAGE} className={styles.seasonCard}>
-				<div className={styles.seasonCardHeader}>
+		<div class={styles.seasonCardDesktopOnly}>
+			<h2 class={styles.resultHighlightsTitle}>{t("common:pages.sendouq")}</h2>
+			<a href={SENDOUQ_PAGE} class={styles.seasonCard}>
+				<div class={styles.seasonCardHeader}>
 					{t("front:sq.season", { nth: season.nth })}
 				</div>
-				<SeasonDates season={season} className={styles.seasonCardDates} />
+				<SeasonDates season={season} class={styles.seasonCardDates} />
 				<Image
-					className={styles.seasonCardImg}
+					class={styles.seasonCardImg}
 					path={sqHeaderGuyImageUrl(season.nth)}
 					alt=""
 					loading="eager"
 				/>
-			</Link>
-			<Link to={SENDOUQ_PAGE} className={styles.seasonCardButton}>
+			</a>
+			<a href={SENDOUQ_PAGE} class={styles.seasonCardButton}>
 				<Image path={navIconUrl("sendouq")} size={16} alt="" />
 				{isInFuture ? t("front:sq.prepare") : t("front:sq.participate")}
-			</Link>
+			</a>
 		</div>
 	);
 }
@@ -202,17 +196,22 @@ function WelcomeBanner() {
 	const { t } = useTranslation(["front"]);
 	const user = useUser();
 
-	const isNewUser =
-		typeof user?.createdAt === "number" &&
-		databaseTimestampToDate(user.createdAt) > subMonths(new Date(), 6);
+	const isShown = () => {
+		const createdAt = user()?.createdAt;
+		const isNewUser =
+			typeof createdAt === "number" &&
+			databaseTimestampToDate(createdAt) > subMonths(new Date(), 6);
 
-	if (user && !isNewUser) return null;
+		return !user() || isNewUser;
+	};
 
 	return (
-		<Link to={WELCOME_PAGE} className={styles.welcomeBanner}>
-			{t("front:welcomeBanner")}
-			<ArrowRightIcon />
-		</Link>
+		<Show when={isShown()}>
+			<a href={WELCOME_PAGE} class={styles.welcomeBanner}>
+				{t("front:welcomeBanner")}
+				<ArrowRightIcon />
+			</a>
+		</Show>
 	);
 }
 
@@ -221,11 +220,11 @@ function LeagueBanner() {
 	if (!showBannerFor) return null;
 
 	return (
-		<Link to={LUTI_PAGE} className={styles.lutiBanner}>
+		<a href={LUTI_PAGE} class={styles.lutiBanner}>
 			<Image path={navIconUrl("luti")} size={24} alt="" />
 			Registration now open for Leagues Under The Ink (LUTI) Season{" "}
 			{showBannerFor}!
-		</Link>
+		</a>
 	);
 }
 
@@ -233,44 +232,45 @@ function TournamentShowcase() {
 	const { t } = useTranslation(["front"]);
 	const data = useFrontPageData();
 
-	if (data.tournaments.showcase.length === 0) return null;
-
 	return (
-		<div className={styles.tournamentCards}>
-			<div className={styles.tournamentCardsSpacer}>
-				{data.tournaments.showcase.map((tournament) => (
-					<TournamentCard
-						key={tournament.id}
-						tournament={tournament}
-						timeFormat="absolute"
-					/>
-				))}
+		<Show when={data.tournaments.showcase.length > 0}>
+			<div class={styles.tournamentCards}>
+				<div class={styles.tournamentCardsSpacer}>
+					<For
+						each={data.tournaments.showcase}
+						keyed={(tournament) => tournament.id}
+					>
+						{(tournament) => (
+							<TournamentCard tournament={tournament()} timeFormat="absolute" />
+						)}
+					</For>
+				</div>
+				<a href={CALENDAR_PAGE} class={styles.tournamentCardsViewAllCard}>
+					<Image path={navIconUrl("medal")} size={36} alt="" />
+					{t("front:showcase.viewAll")}
+				</a>
 			</div>
-			<Link to={CALENDAR_PAGE} className={styles.tournamentCardsViewAllCard}>
-				<Image path={navIconUrl("medal")} size={36} alt="" />
-				{t("front:showcase.viewAll")}
-			</Link>
-		</div>
+		</Show>
 	);
 }
 
 function ResultHighlights() {
 	const data = useFrontPageData();
 
-	const hasLeaderboards =
+	const hasLeaderboards = () =>
 		data.leaderboards.user.length > 0 && data.leaderboards.team.length > 0;
 
 	return (
 		<>
 			<div
-				className={clsx(
+				class={[
 					styles.resultHighlights,
 					styles.resultHighlightsTop,
 					"overflow-x-auto",
-				)}
+				]}
 			>
 				<SeasonCard />
-				{hasLeaderboards ? <Leaderboards /> : null}
+				{hasLeaderboards() ? <Leaderboards /> : null}
 			</div>
 			{data.tournaments.results.length > 0 ? <TournamentResults /> : null}
 		</>
@@ -285,8 +285,8 @@ function Leaderboards() {
 
 	return (
 		<>
-			<div className="stack sm text-center">
-				<h2 className={styles.resultHighlightsTitle}>
+			<div class="stack sm text-center">
+				<h2 class={styles.resultHighlightsTitle}>
 					{t("front:leaderboards.topPlayers")}
 				</h2>
 				<Leaderboard
@@ -297,8 +297,8 @@ function Leaderboards() {
 					})}
 				/>
 			</div>
-			<div className="stack sm text-center">
-				<h2 className={styles.resultHighlightsTitle}>
+			<div class="stack sm text-center">
+				<h2 class={styles.resultHighlightsTitle}>
 					{t("front:leaderboards.topTeams")}
 				</h2>
 				<Leaderboard
@@ -318,65 +318,66 @@ function TournamentResults() {
 	const data = useFrontPageData();
 
 	return (
-		<div className={styles.resultHighlights}>
-			<div className="stack sm text-center">
+		<div class={styles.resultHighlights}>
+			<div class="stack sm text-center">
 				<h2
-					className={clsx(
+					class={[
 						styles.resultHighlightsTitle,
 						styles.resultHighlightsTitleTournaments,
-					)}
+					]}
 				>
 					{t("front:showcase.results")}
 				</h2>
-				<div className={styles.tournamentCardsSpacer}>
-					{data.tournaments.results.map((tournament) => (
-						<TournamentCard key={tournament.id} tournament={tournament} />
-					))}
+				<div class={styles.tournamentCardsSpacer}>
+					<For
+						each={data.tournaments.results}
+						keyed={(tournament) => tournament.id}
+					>
+						{(tournament) => <TournamentCard tournament={tournament()} />}
+					</For>
 				</div>
 			</div>
 		</div>
 	);
 }
 
-function Leaderboard({
-	entries,
-	fullLeaderboardUrl,
-}: {
+function Leaderboard(props: {
 	entries: LeaderboardEntry[];
 	fullLeaderboardUrl: string;
 }) {
 	const { t } = useTranslation(["front"]);
 
 	return (
-		<div className="stack xs items-center">
-			<div className={styles.leaderboard}>
-				{entries.map((entry, index) => (
-					<Link
-						to={entry.url}
-						key={entry.url}
-						className="stack sm horizontal items-center text-main-forced"
-					>
-						<div className="mx-1">{index + 1}</div>
-						<Avatar
-							url={entry.avatarUrl}
-							identiconInput={entry.name}
-							size="xs"
-						/>
-						<div className="stack items-start">
-							<div className={clsx(styles.leaderboardName, "truncate")}>
-								{entry.name}
+		<div class="stack xs items-center">
+			<div class={styles.leaderboard}>
+				<For each={props.entries} keyed={(entry) => entry.url}>
+					{(entry, index) => (
+						<a
+							href={entry().url}
+							class="stack sm horizontal items-center text-main-forced"
+						>
+							<div class="mx-1">{index() + 1}</div>
+							<Avatar
+								url={entry().avatarUrl}
+								identiconInput={entry().name}
+								size="xs"
+							/>
+							<div class="stack items-start">
+								<div class={[styles.leaderboardName, "truncate"]}>
+									{entry().name}
+								</div>
+								<div class="text-xs font-semi-bold text-lighter">
+									{entry().power.toFixed(2)}
+								</div>
 							</div>
-							<div className="text-xs font-semi-bold text-lighter">
-								{entry.power.toFixed(2)}
-							</div>
-						</div>
-					</Link>
-				))}
+						</a>
+					)}
+				</For>
 			</div>
-			<Link to={fullLeaderboardUrl} className={styles.leaderboardViewAll}>
+			<a href={props.fullLeaderboardUrl} class={styles.leaderboardViewAll}>
 				<Image path={navIconUrl("leaderboards")} size={16} alt="" />
 				{t("front:leaderboards.viewFull")}
-			</Link>
+			</a>
 		</div>
 	);
 }
@@ -392,8 +393,8 @@ function DiscoverFeatures() {
 	);
 
 	return (
-		<div className="stack md">
-			<Divider smallText className="text-uppercase text-xs font-bold">
+		<div class="stack md">
+			<Divider smallText class="text-uppercase text-xs font-bold">
 				{t("front:discover.header")}
 			</Divider>
 			{data.weaponPool && data.weaponPool.length > 0 ? (
@@ -406,19 +407,13 @@ function DiscoverFeatures() {
 							weapon: weaponId,
 						})
 					}
-					defaultShouldRevalidate={false}
 					preventScrollReset
 				/>
 			) : null}
-			<nav className={styles.discoverGrid}>
+			<nav class={styles.discoverGrid}>
 				{filteredNavItems.map((item) => (
-					<Link
-						key={item.name}
-						to={`/${item.url}`}
-						prefetch="intent"
-						className={styles.discoverGridItem}
-					>
-						<div className={styles.discoverGridItemImage}>
+					<a href={`/${item.url}`} class={styles.discoverGridItem}>
+						<div class={styles.discoverGridItemImage}>
 							<Image
 								path={navIconUrl(item.name)}
 								height={32}
@@ -427,7 +422,7 @@ function DiscoverFeatures() {
 							/>
 						</div>
 						<span>{t(`common:pages.${item.name}` as any)}</span>
-					</Link>
+					</a>
 				))}
 			</nav>
 			<WelcomeBanner />
@@ -440,66 +435,80 @@ function ChangelogList() {
 	const { t } = useTranslation(["front"]);
 	const data = useFrontPageData();
 
-	if (data.changelog.length === 0) return null;
-
 	return (
-		<div className="stack md">
-			<Divider smallText className="text-uppercase text-xs font-bold">
-				{t("front:updates.header")}
-			</Divider>
-			{data.changelog.map((item) => (
-				<React.Fragment key={item.id}>
-					<ChangelogItem item={item} />
-					<br />
-				</React.Fragment>
-			))}
-			<a
-				href="https://bsky.app/hashtag/sendouink?author=sendou.ink"
-				target="_blank"
-				rel="noopener noreferrer"
-				className="stack horizontal sm mx-auto text-xs font-bold"
-			>
-				{t("front:updates.viewPast")}{" "}
-				<ExternalIcon className={styles.externalLinkIcon} />
-			</a>
-		</div>
+		<Show when={data.changelog.length > 0}>
+			<div class="stack md">
+				<Divider smallText class="text-uppercase text-xs font-bold">
+					{t("front:updates.header")}
+				</Divider>
+				<For each={data.changelog} keyed={(item) => item.id}>
+					{(item) => (
+						<>
+							<ChangelogItem item={item()} />
+							<br />
+						</>
+					)}
+				</For>
+				<a
+					href="https://bsky.app/hashtag/sendouink?author=sendou.ink"
+					target="_blank"
+					rel="noopener noreferrer"
+					class="stack horizontal sm mx-auto text-xs font-bold"
+				>
+					{t("front:updates.viewPast")}{" "}
+					<ExternalIcon class={styles.externalLinkIcon} />
+				</a>
+			</div>
+		</Show>
 	);
 }
 
 const ADMIN_PFP_URL =
 	"https://cdn.discordapp.com/avatars/79237403620945920/6fc41a44b069a0d2152ac06d1e496c6c.webp?size=80";
 
-function ChangelogItem({ item }: { item: Changelog.ChangelogItem }) {
+function ChangelogItem(props: { item: Changelog.ChangelogItem }) {
 	return (
-		<div className="stack sm horizontal">
+		<div class="stack sm horizontal">
 			<Avatar size="sm" url={ADMIN_PFP_URL} />
-			<div className="whitespace-pre-wrap">
-				<div className="font-bold">
+			<div class="whitespace-pre-wrap">
+				<div class="font-bold">
 					Sendou{" "}
-					<span className="text-xs text-lighter">{item.createdAtRelative}</span>
+					<span class="text-xs text-lighter">
+						{props.item.createdAtRelative}
+					</span>
 				</div>
-				{item.text}
-				{item.images.length > 0 ? (
-					<div className="mt-4 stack horizontal sm flex-wrap">
-						{item.images.map((image) => (
-							<img
-								key={image.thumb}
-								src={image.thumb}
-								alt=""
-								className={styles.changeLogImg}
-								loading="lazy"
-							/>
-						))}
+				{props.item.text}
+				{props.item.images.length > 0 ? (
+					<div class="mt-4 stack horizontal sm flex-wrap">
+						<For each={props.item.images} keyed={(image) => image.thumb}>
+							{(image) => (
+								<img
+									src={image().thumb}
+									alt=""
+									class={styles.changeLogImg}
+									loading="lazy"
+								/>
+							)}
+						</For>
 					</div>
 				) : null}
-				<div className="mt-4 stack xxl horizontal">
-					<BSKYIconLink count={item.stats.replies} postUrl={item.postUrl}>
+				<div class="mt-4 stack xxl horizontal">
+					<BSKYIconLink
+						count={props.item.stats.replies}
+						postUrl={props.item.postUrl}
+					>
 						<BSKYReplyIcon />
 					</BSKYIconLink>
-					<BSKYIconLink count={item.stats.reposts} postUrl={item.postUrl}>
+					<BSKYIconLink
+						count={props.item.stats.reposts}
+						postUrl={props.item.postUrl}
+					>
 						<BSKYRepostIcon />
 					</BSKYIconLink>
-					<BSKYIconLink count={item.stats.likes} postUrl={item.postUrl}>
+					<BSKYIconLink
+						count={props.item.stats.likes}
+						postUrl={props.item.postUrl}
+					>
 						<BSKYLikeIcon />
 					</BSKYIconLink>
 				</div>
@@ -508,30 +517,20 @@ function ChangelogItem({ item }: { item: Changelog.ChangelogItem }) {
 	);
 }
 
-function BSKYIconLink({
-	children,
-	count,
-	postUrl,
-}: {
-	children: React.ReactNode;
+function BSKYIconLink(props: {
+	children: JSX.Element;
 	count: number;
 	postUrl: string;
 }) {
 	return (
 		<a
-			href={postUrl}
+			href={props.postUrl}
 			target="_blank"
 			rel="noopener noreferrer"
-			className={styles.changeLogIconButton}
+			class={styles.changeLogIconButton}
 		>
-			{children}
-			<span
-				className={clsx({
-					invisible: count === 0,
-				})}
-			>
-				{count}
-			</span>
+			{props.children}
+			<span class={props.count === 0 ? "invisible" : ""}>{props.count}</span>
 		</a>
 	);
 }

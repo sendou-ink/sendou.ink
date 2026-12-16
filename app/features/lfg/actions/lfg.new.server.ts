@@ -1,9 +1,9 @@
-import { redirect } from "react-router";
 import type { Tables } from "~/db/tables";
 import { requireUser } from "~/features/auth/core/user.server";
 import * as TeamRepository from "~/features/team/TeamRepository.server";
 import { defineAction } from "~/form/define-action.server";
 import { requirePermission } from "~/modules/permissions/guards.server";
+import { redirect } from "~/utils/http";
 import { errorToastIfFalsy } from "~/utils/remix.server";
 import { LFG_PAGE } from "~/utils/urls";
 import * as LFGPost from "../core/LFGPost";

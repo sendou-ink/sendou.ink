@@ -1,4 +1,11 @@
-import clsx from "clsx";
+import { dynamic, type JSX } from "@solidjs/web";
+import { createSignal, For, Match, Show, Switch } from "solid-js";
+import { ActionButton } from "~/components/ActionButton";
+import { Avatar } from "~/components/Avatar";
+import { SendouButton } from "~/components/elements/Button";
+import { SendouDialog } from "~/components/elements/Dialog";
+import { SendouMenu, SendouMenuItem } from "~/components/elements/Menu";
+import { FormWithConfirm } from "~/components/FormWithConfirm";
 import {
 	ArrowDownToLine,
 	ArrowUpFromLine,
@@ -8,6 +15,7 @@ import {
 	CircleCheck,
 	CircleX,
 	Heart,
+	type LucideIcon,
 	MoreHorizontal,
 	RotateCcw,
 	UserCheck,
@@ -15,21 +23,13 @@ import {
 	UserPlus,
 	X,
 	Zap,
-} from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
-import { ActionButton } from "~/components/ActionButton";
-import { Avatar } from "~/components/Avatar";
-import { SendouButton } from "~/components/elements/Button";
-import { SendouDialog } from "~/components/elements/Dialog";
-import { SendouMenu, SendouMenuItem } from "~/components/elements/Menu";
-import { FormWithConfirm } from "~/components/FormWithConfirm";
+} from "~/components/icons/lucide";
 import { LocaleTime } from "~/components/LocaleTime";
 import { UserLink } from "~/components/UserLink";
 import { useUser } from "~/features/auth/core/user";
 import { SendouForm } from "~/form/SendouForm";
 import { useActionSubmit } from "~/hooks/useActionSubmit";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasPermission, useHasRole } from "~/modules/permissions/hooks";
 import { tournamentMatchPage } from "~/utils/urls";
 import type { HelpdeskPostFact } from "../core/HelpdeskCategory";
@@ -53,18 +53,17 @@ import styles from "./HelpdeskPostDetail.module.css";
 import { HelpdeskPostImages } from "./HelpdeskPostImages";
 import { HelpdeskPostStatusBadge } from "./HelpdeskPostStatusBadge";
 
-const HANDLER_ACTION_ICONS: Record<HelpdeskHandlerAction, React.ReactElement> =
-	{
-		ASSIGN_TO_ME: <UserCheck />,
-		UNASSIGN: <UserMinus />,
-		RESOLVE: <Check />,
-		RESOLVE_AND_REVOKE_HELPDESK: <Ban />,
-		REVOKE_HELPDESK: <Ban />,
-		REOPEN: <RotateCcw />,
-		ADD_PARTICIPANT: <UserPlus />,
-		ESCALATE: <ArrowUpFromLine />,
-		DEESCALATE: <ArrowDownToLine />,
-	};
+const HANDLER_ACTION_ICONS: Record<HelpdeskHandlerAction, LucideIcon> = {
+	ASSIGN_TO_ME: UserCheck,
+	UNASSIGN: UserMinus,
+	RESOLVE: Check,
+	RESOLVE_AND_REVOKE_HELPDESK: Ban,
+	REVOKE_HELPDESK: Ban,
+	REOPEN: RotateCcw,
+	ADD_PARTICIPANT: UserPlus,
+	ESCALATE: ArrowUpFromLine,
+	DEESCALATE: ArrowDownToLine,
+};
 
 /** Handler actions shown as their own button, the first one offered: the rest go in the menu next to it. */
 const PRIMARY_HANDLER_ACTIONS: HelpdeskHandlerAction[] = ["RESOLVE", "REOPEN"];
@@ -74,98 +73,104 @@ const REVOKE_ACTIONS: HelpdeskHandlerAction[] = [
 	"REVOKE_HELPDESK",
 ];
 
-const CHECK_ICONS: Record<OneClickCheck["status"], React.ReactElement> = {
-	OK: <CircleCheck size={16} aria-hidden />,
-	WARNING: <CircleAlert size={16} aria-hidden />,
-	BLOCKER: <CircleX size={16} aria-hidden />,
+const CHECK_ICONS: Record<OneClickCheck["status"], LucideIcon> = {
+	OK: CircleCheck,
+	WARNING: CircleAlert,
+	BLOCKER: CircleX,
 };
 
+const DATE_OPTIONS = {
+	day: "numeric",
+	month: "short",
+	year: "numeric",
+	hour: "numeric",
+	minute: "numeric",
+} as const;
+
 /** A helpdesk post with its conversation: what its requester sees, and for a handler also what they can do to it. */
-export function HelpdeskPostDetail({
-	detail,
-	isOutOfSight,
-}: {
+export function HelpdeskPostDetail(props: {
 	detail: HelpdeskPostDetailData;
 	/** Whether the page has it mounted but hidden, see `HelpdeskConversation`. */
 	isOutOfSight?: boolean;
 }) {
 	const { t } = useTranslation(["helpdesk"]);
 	const user = useUser();
-	const { post } = detail;
-	const isRequester = post.author.id === user?.id;
+	const post = () => props.detail.post;
+	const isRequester = () => post().author.id === user()?.id;
+	const hasCancelPermission = useHasPermission(post, "CANCEL");
 	// the admin holds every permission, but canceling is the requester's alone
-	const canCancel = useHasPermission(post, "CANCEL") && isRequester;
+	const canCancel = () => hasCancelPermission() && isRequester();
 	const canHandle = useHasPermission(post, "HANDLE");
 	const canAnswer = useHasPermission(post, "ANSWER");
+	const hasAddImagesPermission = useHasPermission(post, "ADD_IMAGES");
 	// like canceling, adding images is the requesters', not the handlers' who hold the permission too
-	const canAddImages =
-		useHasPermission(post, "ADD_IMAGES") &&
-		(isRequester || !canHandle) &&
-		post.images.length < HELPDESK_POST.IMAGES_MAX_COUNT;
+	const canAddImages = () =>
+		hasAddImagesPermission() &&
+		(isRequester() || !canHandle()) &&
+		post().images.length < HELPDESK_POST.IMAGES_MAX_COUNT;
 	const isSupporter = useHasRole("SUPPORTER");
-	const postPage = helpdeskPostPage(post.id);
-	const hasSupporterPriority =
-		isSupporter &&
-		isRequester &&
-		post.tournamentId === null &&
-		post.status !== "RESOLVED";
+	const hasSupporterPriority = () =>
+		isSupporter() &&
+		isRequester() &&
+		post().tournamentId === null &&
+		post().status !== "RESOLVED";
 
 	return (
-		<div className={styles.detail}>
-			{isRequester && post.status !== "RESOLVED" ? (
+		<div class={styles.detail}>
+			{isRequester() && post().status !== "RESOLVED" ? (
 				<HelpdeskNotificationsPrompt />
 			) : null}
-			<article className={styles.post}>
-				<header className={styles.header}>
-					<HelpdeskCategoryIcon category={post.category} />
-					<h2 className={styles.title}>
-						{t(`helpdesk:categories.${post.category}.name`)}
+			<article class={styles.post}>
+				<header class={styles.header}>
+					<HelpdeskCategoryIcon category={post().category} />
+					<h2 class={styles.title}>
+						{t(`helpdesk:categories.${post().category}.name`)}
 					</h2>
-					<div className={styles.badges}>
-						{post.isEscalated ? (
-							<span className={styles.escalated}>
-								<ArrowUpFromLine size={14} aria-hidden />
+					<div class={styles.badges}>
+						{post().isEscalated ? (
+							<span class={styles.escalated}>
+								<ArrowUpFromLine size={14} aria-hidden="true" />
 								{t("helpdesk:post.escalated")}
 							</span>
 						) : null}
-						{hasSupporterPriority ? (
+						{hasSupporterPriority() ? (
 							<span
-								className={styles.priority}
+								class={styles.priority}
 								title={t("helpdesk:supporterPriority")}
 								data-testid="helpdesk-supporter-priority"
 							>
-								<Heart size={14} fill="currentColor" aria-hidden />
+								<Heart size={14} fill="currentColor" aria-hidden="true" />
 								{t("helpdesk:post.priority")}
 							</span>
 						) : null}
 						<HelpdeskPostStatusBadge
-							status={post.status}
-							outcome={post.outcome}
-							isTournament={post.tournamentId !== null}
+							status={post().status}
+							outcome={post().outcome}
+							isTournament={post().tournamentId !== null}
 						/>
 					</div>
 				</header>
-				{canHandle ? (
-					<HandlerBar detail={detail} />
-				) : post.status === "ASSIGNED" && post.assignedUser ? (
-					<div className={styles.handledBy}>
+				{canHandle() ? (
+					<HandlerBar detail={props.detail} />
+				) : post().status === "ASSIGNED" && post().assignedUser ? (
+					<div class={styles.handledBy}>
 						{t("helpdesk:post.handledBy", {
-							user: post.assignedUser.username,
+							user: post().assignedUser?.username,
 						})}
 					</div>
 				) : null}
-				<dl className={styles.facts}>
-					{!isRequester ? (
+				<dl class={styles.facts}>
+					{!isRequester() ? (
 						<Fact label={t("helpdesk:post.requestedBy")}>
-							<span className={styles.requester}>
-								<UserLink user={post.author} />
-								{post.authorBanStatus !== "NOT_BANNED" ? (
+							<span class={styles.requester}>
+								<UserLink user={post().author} />
+								{post().authorBanStatus !== "NOT_BANNED" ? (
 									<span
-										className={styles.authorBanned}
+										class={styles.authorBanned}
 										data-testid="helpdesk-author-banned"
 									>
-										<Ban size={14} aria-hidden />
-										{post.authorBanStatus === "HELPDESK_REVOKED"
+										<Ban size={14} aria-hidden="true" />
+										{post().authorBanStatus === "HELPDESK_REVOKED"
 											? t("helpdesk:post.authorHelpdeskRevoked")
 											: t("helpdesk:post.authorBanned")}
 									</span>
@@ -173,43 +178,46 @@ export function HelpdeskPostDetail({
 							</span>
 						</Fact>
 					) : null}
-					{post.addedUsers.length > 0 ? (
-						<AddedUsersFact detail={detail} />
+					{post().addedUsers.length > 0 ? (
+						<AddedUsersFact detail={props.detail} />
 					) : null}
-					{detail.banAppeal ? <BanFacts ban={detail.banAppeal} /> : null}
-					{detail.tournament?.team ? (
+					{props.detail.banAppeal ? (
+						<BanFacts ban={props.detail.banAppeal} />
+					) : null}
+					{props.detail.tournament?.team ? (
 						<Fact label={t("helpdesk:post.team")}>
 							{t("helpdesk:post.teamRoster", {
-								team: detail.tournament.team.name,
-								count: detail.tournament.team.memberCount,
-								max: detail.tournament.team.maxMembers,
+								team: props.detail.tournament.team.name,
+								count: props.detail.tournament.team.memberCount,
+								max: props.detail.tournament.team.maxMembers,
 							})}
 						</Fact>
 					) : null}
-					{post.tournamentId !== null && detail.tournament?.currentMatch ? (
+					{post().tournamentId !== null &&
+					props.detail.tournament?.currentMatch ? (
 						<Fact label={t("helpdesk:post.currentMatch")}>
 							<MatchLink
-								tournamentId={post.tournamentId}
-								match={detail.tournament.currentMatch}
+								tournamentId={post().tournamentId ?? 0}
+								match={props.detail.tournament.currentMatch}
 							/>
 						</Fact>
 					) : null}
-					{detail.facts.map((fact) => (
-						<PostFact key={fact.label} fact={fact} detail={detail} />
-					))}
-					{post.message ? (
+					<For each={props.detail.facts} keyed={(fact) => fact.label}>
+						{(fact) => <PostFact fact={fact()} detail={props.detail} />}
+					</For>
+					{post().message ? (
 						<Fact label={t("helpdesk:post.message")}>
-							<span className={styles.message}>{post.message}</span>
+							<span class={styles.message}>{post().message}</span>
 						</Fact>
 					) : null}
-					{post.images.length > 0 || canAddImages ? (
+					{post().images.length > 0 || canAddImages() ? (
 						<Fact label={t("helpdesk:post.images")}>
-							<HelpdeskPostImages images={post.images}>
-								{canAddImages ? (
+							<HelpdeskPostImages images={post().images}>
+								{canAddImages() ? (
 									<HelpdeskAddPostImages
-										postId={post.id}
+										postId={post().id}
 										maxCount={
-											HELPDESK_POST.IMAGES_MAX_COUNT - post.images.length
+											HELPDESK_POST.IMAGES_MAX_COUNT - post().images.length
 										}
 									/>
 								) : null}
@@ -217,37 +225,27 @@ export function HelpdeskPostDetail({
 						</Fact>
 					) : null}
 					<Fact label={t("helpdesk:post.opened")}>
-						<LocaleTime
-							date={post.createdAt}
-							options={{
-								day: "numeric",
-								month: "short",
-								year: "numeric",
-								hour: "numeric",
-								minute: "numeric",
-							}}
-							inline
-						/>
+						<LocaleTime date={post().createdAt} options={DATE_OPTIONS} inline />
 					</Fact>
 				</dl>
 			</article>
-			{detail.threadRoomId !== null ? (
+			{props.detail.threadRoomId !== null ? (
 				<HelpdeskConversation
-					postId={post.id}
-					threadRoomId={detail.threadRoomId}
-					notesRoomId={detail.notesRoomId}
-					requesterUsername={post.author.username}
-					canHandle={canHandle}
-					canAnswer={canAnswer}
-					isResolved={post.status === "RESOLVED"}
-					isOutOfSight={isOutOfSight}
+					postId={post().id}
+					threadRoomId={props.detail.threadRoomId}
+					notesRoomId={props.detail.notesRoomId}
+					requesterUsername={post().author.username}
+					canHandle={canHandle()}
+					canAnswer={canAnswer()}
+					isResolved={post().status === "RESOLVED"}
+					isOutOfSight={props.isOutOfSight}
 				/>
 			) : null}
-			{canCancel ? (
+			{canCancel() ? (
 				<ActionButton
 					schema={helpdeskPostActionSchema}
 					action="CANCEL"
-					formAction={postPage}
+					formAction={helpdeskPostPage(post().id)}
 					variant="minimal-destructive"
 					size="small"
 					formClassName="self-center"
@@ -266,95 +264,107 @@ export function HelpdeskPostDetail({
 	);
 }
 
-function HandlerBar({ detail }: { detail: HelpdeskPostDetailData }) {
+function HandlerBar(props: { detail: HelpdeskPostDetailData }) {
 	const { t } = useTranslation(["helpdesk"]);
 	const user = useUser();
-	const { post } = detail;
+	const post = () => props.detail.post;
 	const canAnswer = useHasPermission(post, "ANSWER");
-	const oneClickChecks = detail.oneClickAction
-		? (detail.tournament?.oneClickChecks ?? [])
-		: [];
-	const primaryAction = detail.handlerActions.find((action) =>
-		PRIMARY_HANDLER_ACTIONS.includes(action),
-	);
-	const menuActions = detail.handlerActions.filter(
-		(action) =>
-			action !== primaryAction ||
-			(action === "RESOLVE" && detail.oneClickAction !== null),
-	);
+	const oneClickChecks = () =>
+		props.detail.oneClickAction
+			? (props.detail.tournament?.oneClickChecks ?? [])
+			: [];
+
+	const primaryAction = () =>
+		props.detail.handlerActions.find((action) =>
+			PRIMARY_HANDLER_ACTIONS.includes(action),
+		);
+	const menuActions = () =>
+		props.detail.handlerActions.filter(
+			(action) =>
+				action !== primaryAction() ||
+				(action === "RESOLVE" && props.detail.oneClickAction !== null),
+		);
 
 	return (
-		<div className={styles.handlerBar} data-testid="helpdesk-handler-bar">
-			<div className={styles.handlerRow}>
-				<span className={styles.assignee} data-testid="helpdesk-assignee">
-					{post.assignedUser ? (
+		<div class={styles.handlerBar} data-testid="helpdesk-handler-bar">
+			<div class={styles.handlerRow}>
+				<span class={styles.assignee} data-testid="helpdesk-assignee">
+					{post().assignedUser ? (
 						<>
 							{t("helpdesk:handler.assignedTo")}
-							<Avatar user={post.assignedUser} size="xxxs" />
+							<Avatar user={post().assignedUser ?? undefined} size="xxxs" />
 							<strong>
-								{post.assignedUser.id === user?.id
+								{post().assignedUser?.id === user()?.id
 									? t("helpdesk:handler.you")
-									: post.assignedUser.username}
+									: post().assignedUser?.username}
 							</strong>
 						</>
 					) : (
 						t("helpdesk:handler.unassigned")
 					)}
 				</span>
-				<div className={styles.buttons}>
-					{primaryAction === "RESOLVE" && detail.oneClickAction ? (
-						<OneClickButton
-							postId={post.id}
-							action={detail.oneClickAction}
-							isDisabled={oneClickChecks.some(
-								(check) => check.status === "BLOCKER",
-							)}
-						/>
-					) : primaryAction ? (
-						<ActionButton
-							schema={helpdeskPostActionSchema}
-							action={primaryAction}
-							formAction={helpdeskPostPage(post.id)}
-							formClassName={styles.primaryButton}
-							size="small"
-							icon={HANDLER_ACTION_ICONS[primaryAction]}
-							variant={
-								primaryAction === "RESOLVE" ? "outlined-success" : "outlined"
+				<div class={styles.buttons}>
+					<Switch>
+						<Match
+							when={
+								primaryAction() === "RESOLVE"
+									? props.detail.oneClickAction
+									: null
 							}
-							testId={handlerActionTestId(primaryAction)}
 						>
-							{t(`helpdesk:handler.actions.${primaryAction}`)}
-						</ActionButton>
-					) : null}
-					{menuActions.length > 0 ? (
+							{(oneClickAction) => (
+								<OneClickButton
+									postId={post().id}
+									action={oneClickAction()}
+									isDisabled={oneClickChecks().some(
+										(check) => check.status === "BLOCKER",
+									)}
+								/>
+							)}
+						</Match>
+						<Match when={primaryAction()}>
+							{(action) => (
+								<ActionButton
+									schema={helpdeskPostActionSchema}
+									action={action()}
+									formAction={helpdeskPostPage(post().id)}
+									formClassName={styles.primaryButton}
+									size="small"
+									icon={<HandlerActionIcon action={action()} />}
+									variant={
+										action() === "RESOLVE" ? "outlined-success" : "outlined"
+									}
+									testId={handlerActionTestId(action())}
+								>
+									{t(`helpdesk:handler.actions.${action()}`)}
+								</ActionButton>
+							)}
+						</Match>
+					</Switch>
+					{menuActions().length > 0 ? (
 						<HandlerActionsMenu
-							postId={post.id}
-							actions={menuActions}
-							hasOneClickAction={detail.oneClickAction !== null}
-							requesterUsername={post.author.username}
+							postId={post().id}
+							actions={menuActions()}
+							hasOneClickAction={props.detail.oneClickAction !== null}
+							requesterUsername={post().author.username}
 						/>
 					) : null}
 				</div>
 			</div>
-			{!canAnswer ? (
-				<p className={styles.adminOnly} data-testid="helpdesk-admin-only">
+			{!canAnswer() ? (
+				<p class={styles.adminOnly} data-testid="helpdesk-admin-only">
 					{t("helpdesk:handler.adminOnly")}
 				</p>
 			) : null}
-			{oneClickChecks.length > 0 ? (
-				<OneClickChecks checks={oneClickChecks} />
+			{oneClickChecks().length > 0 ? (
+				<OneClickChecks checks={oneClickChecks()} />
 			) : null}
 		</div>
 	);
 }
 
 /** The handler's actions besides the post's main one, behind a three-dot button. */
-function HandlerActionsMenu({
-	postId,
-	actions,
-	hasOneClickAction,
-	requesterUsername,
-}: {
+function HandlerActionsMenu(props: {
 	postId: number;
 	actions: HelpdeskHandlerAction[];
 	/** Resolving next to a one-click action is what turns the request down, so it is labeled declining. */
@@ -363,14 +373,14 @@ function HandlerActionsMenu({
 }) {
 	const { t } = useTranslation(["helpdesk"]);
 	const { submit } = useActionSubmit(helpdeskPostActionSchema, {
-		action: helpdeskPostPage(postId),
+		action: () => helpdeskPostPage(props.postId),
 	});
 	const [confirmingAction, setConfirmingAction] =
-		React.useState<HelpdeskHandlerAction | null>(null);
-	const [isAddingParticipant, setIsAddingParticipant] = React.useState(false);
+		createSignal<HelpdeskHandlerAction | null>(null);
+	const [isAddingParticipant, setIsAddingParticipant] = createSignal(false);
 
 	const isDecline = (action: HelpdeskHandlerAction) =>
-		action === "RESOLVE" && hasOneClickAction;
+		action === "RESOLVE" && props.hasOneClickAction;
 	const labelOf = (action: HelpdeskHandlerAction) =>
 		isDecline(action)
 			? t("helpdesk:handler.declineAndResolve")
@@ -400,47 +410,55 @@ function HandlerActionsMenu({
 					/>
 				}
 			>
-				{actions.map((action) => (
-					<SendouMenuItem
-						key={action}
-						icon={isDecline(action) ? <X /> : HANDLER_ACTION_ICONS[action]}
-						isDestructive={isDecline(action) || REVOKE_ACTIONS.includes(action)}
-						onAction={() => onAction(action)}
-						data-testid={handlerActionTestId(action)}
-					>
-						{labelOf(action)}
-					</SendouMenuItem>
-				))}
-			</SendouMenu>
-			{confirmingAction ? (
-				<FormWithConfirm
-					isOpen
-					onOpenChange={(isOpen) => {
-						if (!isOpen) setConfirmingAction(null);
-					}}
-					dialogHeading={t("helpdesk:handler.revokeHelpdesk.confirm", {
-						user: requesterUsername,
-					})}
-					description={t(
-						confirmingAction === "REVOKE_HELPDESK"
-							? "helpdesk:handler.revokeHelpdesk.descriptionWithoutResolving"
-							: "helpdesk:handler.revokeHelpdesk.description",
-						{ user: requesterUsername },
+				<For each={props.actions}>
+					{(action) => (
+						<SendouMenuItem
+							icon={
+								<HandlerActionIcon
+									action={action}
+									isDecline={isDecline(action)}
+								/>
+							}
+							isDestructive={
+								isDecline(action) || REVOKE_ACTIONS.includes(action)
+							}
+							onAction={() => onAction(action)}
+							data-testid={handlerActionTestId(action)}
+						>
+							{labelOf(action)}
+						</SendouMenuItem>
 					)}
-					submitButtonText={labelOf(confirmingAction)}
-					submitButtonVariant="destructive"
-					onConfirm={() =>
-						submit(
-							confirmingAction as
-								| "RESOLVE_AND_REVOKE_HELPDESK"
-								| "REVOKE_HELPDESK",
-						)
-					}
-				/>
-			) : null}
-			{isAddingParticipant ? (
+				</For>
+			</SendouMenu>
+			<Show when={confirmingAction()}>
+				{(action) => (
+					<FormWithConfirm
+						isOpen
+						onOpenChange={(isOpen) => {
+							if (!isOpen) setConfirmingAction(null);
+						}}
+						dialogHeading={t("helpdesk:handler.revokeHelpdesk.confirm", {
+							user: props.requesterUsername,
+						})}
+						description={t(
+							action() === "REVOKE_HELPDESK"
+								? "helpdesk:handler.revokeHelpdesk.descriptionWithoutResolving"
+								: "helpdesk:handler.revokeHelpdesk.description",
+							{ user: props.requesterUsername },
+						)}
+						submitButtonText={labelOf(action())}
+						submitButtonVariant="destructive"
+						onConfirm={() =>
+							submit(
+								action() as "RESOLVE_AND_REVOKE_HELPDESK" | "REVOKE_HELPDESK",
+							)
+						}
+					/>
+				)}
+			</Show>
+			{isAddingParticipant() ? (
 				<AddParticipantDialog
-					postId={postId}
+					postId={props.postId}
 					onClose={() => setIsAddingParticipant(false)}
 				/>
 			) : null}
@@ -448,26 +466,31 @@ function HandlerActionsMenu({
 	);
 }
 
-function AddParticipantDialog({
-	postId,
-	onClose,
-}: {
-	postId: number;
-	onClose: () => void;
+function HandlerActionIcon(props: {
+	action: HelpdeskHandlerAction;
+	isDecline?: boolean;
 }) {
+	const Icon = dynamic(() =>
+		props.isDecline ? X : HANDLER_ACTION_ICONS[props.action],
+	);
+
+	return <Icon />;
+}
+
+function AddParticipantDialog(props: { postId: number; onClose: () => void }) {
 	const { t } = useTranslation(["helpdesk", "common"]);
 
 	return (
 		<SendouDialog
 			heading={t("helpdesk:handler.addParticipant.heading")}
-			onClose={onClose}
+			onClose={props.onClose}
 		>
 			<SendouForm
 				schema={addParticipantActionSchema}
-				action={helpdeskPostPage(postId)}
+				action={helpdeskPostPage(props.postId)}
 				submitButtonText={t("common:actions.add")}
 				submitButtonTestId="helpdesk-add-participant-submit"
-				onSuccess={onClose}
+				onSuccess={props.onClose}
 			>
 				{({ FormField }) => <FormField name="userId" />}
 			</SendouForm>
@@ -476,34 +499,36 @@ function AddParticipantDialog({
 }
 
 /** The users a handler added to the thread, with a button for a handler to take each out again. */
-function AddedUsersFact({ detail }: { detail: HelpdeskPostDetailData }) {
+function AddedUsersFact(props: { detail: HelpdeskPostDetailData }) {
 	const { t } = useTranslation(["helpdesk"]);
-	const { post } = detail;
+	const post = () => props.detail.post;
 	const canAnswer = useHasPermission(post, "ANSWER");
 
 	return (
 		<Fact label={t("helpdesk:post.addedUsers")}>
-			<ul className={styles.addedUsers} data-testid="helpdesk-added-users">
-				{post.addedUsers.map((addedUser) => (
-					<li key={addedUser.id} className={styles.addedUser}>
-						<UserLink user={addedUser} />
-						{canAnswer ? (
-							<ActionButton
-								schema={helpdeskPostActionSchema}
-								action="REMOVE_PARTICIPANT"
-								fields={{ userId: addedUser.id }}
-								formAction={helpdeskPostPage(post.id)}
-								size="miniscule"
-								variant="minimal-destructive"
-								icon={<X />}
-								aria-label={t("helpdesk:handler.removeParticipant", {
-									user: addedUser.username,
-								})}
-								testId={`helpdesk-remove-participant-${addedUser.id}`}
-							/>
-						) : null}
-					</li>
-				))}
+			<ul class={styles.addedUsers} data-testid="helpdesk-added-users">
+				<For each={post().addedUsers} keyed={(addedUser) => addedUser.id}>
+					{(addedUser) => (
+						<li class={styles.addedUser}>
+							<UserLink user={addedUser()} />
+							{canAnswer() ? (
+								<ActionButton
+									schema={helpdeskPostActionSchema}
+									action="REMOVE_PARTICIPANT"
+									fields={{ userId: addedUser().id }}
+									formAction={helpdeskPostPage(post().id)}
+									size="miniscule"
+									variant="minimal-destructive"
+									icon={<X />}
+									aria-label={t("helpdesk:handler.removeParticipant", {
+										user: addedUser().username,
+									})}
+									testId={`helpdesk-remove-participant-${addedUser().id}`}
+								/>
+							) : null}
+						</li>
+					)}
+				</For>
 			</ul>
 		</Fact>
 	);
@@ -513,32 +538,39 @@ function handlerActionTestId(action: HelpdeskHandlerAction) {
 	return `helpdesk-${action.toLowerCase().replaceAll("_", "-")}-button`;
 }
 
-function OneClickChecks({ checks }: { checks: OneClickCheck[] }) {
+function OneClickChecks(props: { checks: OneClickCheck[] }) {
 	const { t } = useTranslation(["helpdesk"]);
 
 	return (
-		<ul className={styles.checks} data-testid="helpdesk-one-click-checks">
-			{checks.map((check) => (
-				<li
-					key={check.key}
-					className={clsx(styles.check, {
-						[styles.checkWarning]: check.status === "WARNING",
-						[styles.checkBlocker]: check.status === "BLOCKER",
-					})}
-				>
-					{CHECK_ICONS[check.status]}
-					{t(`helpdesk:oneClick.check.${check.key}`, check.values ?? {})}
-				</li>
-			))}
+		<ul class={styles.checks} data-testid="helpdesk-one-click-checks">
+			<For each={props.checks} keyed={(check) => check.key}>
+				{(check) => {
+					const Icon = dynamic(() => CHECK_ICONS[check().status]);
+
+					return (
+						<li
+							class={[
+								styles.check,
+								{
+									[styles.checkWarning]: check().status === "WARNING",
+									[styles.checkBlocker]: check().status === "BLOCKER",
+								},
+							]}
+						>
+							<Icon size={16} aria-hidden="true" />
+							{t(
+								`helpdesk:oneClick.check.${check().key}`,
+								check().values ?? {},
+							)}
+						</li>
+					);
+				}}
+			</For>
 		</ul>
 	);
 }
 
-function OneClickButton({
-	postId,
-	action,
-	isDisabled,
-}: {
+function OneClickButton(props: {
 	postId: number;
 	action: HelpdeskOneClickAction;
 	isDisabled: boolean;
@@ -549,67 +581,70 @@ function OneClickButton({
 		<ActionButton
 			schema={helpdeskPostActionSchema}
 			action="RUN_ONE_CLICK"
-			formAction={helpdeskPostPage(postId)}
+			formAction={helpdeskPostPage(props.postId)}
 			size="small"
 			variant="outlined-success"
 			icon={<Zap />}
 			formClassName={styles.primaryButton}
-			isDisabled={isDisabled}
+			isDisabled={props.isDisabled}
 			testId="helpdesk-one-click-button"
 		>
-			{t(`helpdesk:oneClick.action.${action}`)}
+			{t(`helpdesk:oneClick.action.${props.action}`)}
 		</ActionButton>
 	);
 }
 
-function PostFact({
-	fact,
-	detail,
-}: {
+function PostFact(props: {
 	fact: HelpdeskPostFact;
 	detail: HelpdeskPostDetailData;
 }) {
 	const { t } = useTranslation(["forms"]);
 
-	const label = t(fact.label as never);
+	const label = () => t(props.fact.label as never);
 
-	switch (fact.type) {
-		case "USER": {
-			const user = detail.users.find(
-				(candidate) => candidate.id === fact.userId,
-			);
-			return (
-				<Fact label={label}>
-					{user ? <UserLink user={user} /> : `#${fact.userId}`}
-				</Fact>
-			);
-		}
-		case "OPTION":
-			return <Fact label={label}>{t(fact.labelKey as never)}</Fact>;
-		case "URL":
-			return (
-				<Fact label={label}>
-					<a href={fact.value} target="_blank" rel="noreferrer nofollow">
-						{fact.value}
-					</a>
-				</Fact>
-			);
-		case "TEXT":
-			return <Fact label={label}>{fact.value}</Fact>;
-	}
+	return (
+		<Switch>
+			<Match when={props.fact.type === "USER" ? props.fact : null}>
+				{(fact) => (
+					<Fact label={label()}>
+						<FactUser userId={fact().userId} users={props.detail.users} />
+					</Fact>
+				)}
+			</Match>
+			<Match when={props.fact.type === "OPTION" ? props.fact : null}>
+				{(fact) => <Fact label={label()}>{t(fact().labelKey as never)}</Fact>}
+			</Match>
+			<Match when={props.fact.type === "URL" ? props.fact : null}>
+				{(fact) => (
+					<Fact label={label()}>
+						<a href={fact().value} target="_blank" rel="noreferrer nofollow">
+							{fact().value}
+						</a>
+					</Fact>
+				)}
+			</Match>
+			<Match when={props.fact.type === "TEXT" ? props.fact : null}>
+				{(fact) => <Fact label={label()}>{fact().value}</Fact>}
+			</Match>
+		</Switch>
+	);
 }
 
-const BAN_DATE_OPTIONS = {
-	day: "numeric",
-	month: "short",
-	year: "numeric",
-	hour: "numeric",
-	minute: "numeric",
-} as const;
+function FactUser(props: {
+	userId: number;
+	users: HelpdeskPostDetailData["users"];
+}) {
+	const user = () =>
+		props.users.find((candidate) => candidate.id === props.userId);
 
-function BanFacts({
-	ban,
-}: {
+	return (
+		<Show when={user()} fallback={`#${props.userId}`}>
+			{(shownUser) => <UserLink user={shownUser()} />}
+		</Show>
+	);
+}
+
+function BanFacts(props: {
 	ban: NonNullable<HelpdeskPostDetailData["banAppeal"]>;
 }) {
 	const { t } = useTranslation(["helpdesk"]);
@@ -617,25 +652,25 @@ function BanFacts({
 	return (
 		<>
 			<Fact label={t("helpdesk:post.ban.reason")}>
-				{ban.reason ?? <i>{t("helpdesk:post.ban.noReason")}</i>}
+				{props.ban.reason ?? <i>{t("helpdesk:post.ban.noReason")}</i>}
 			</Fact>
 			<Fact label={t("helpdesk:post.ban.by")}>
-				{ban.bannedBy ? (
-					<UserLink user={ban.bannedBy} />
+				{props.ban.bannedBy ? (
+					<UserLink user={props.ban.bannedBy} />
 				) : (
 					t("helpdesk:post.ban.automatic")
 				)}
 			</Fact>
-			{ban.bannedAt !== null ? (
+			{props.ban.bannedAt !== null ? (
 				<Fact label={t("helpdesk:post.ban.at")}>
-					<LocaleTime date={ban.bannedAt} options={BAN_DATE_OPTIONS} inline />
+					<LocaleTime date={props.ban.bannedAt} options={DATE_OPTIONS} inline />
 				</Fact>
 			) : null}
 			<Fact label={t("helpdesk:post.ban.ends")}>
-				{!ban.isActive ? (
+				{!props.ban.isActive ? (
 					t("helpdesk:post.ban.lifted")
-				) : ban.endsAt ? (
-					<LocaleTime date={ban.endsAt} options={BAN_DATE_OPTIONS} inline />
+				) : props.ban.endsAt ? (
+					<LocaleTime date={props.ban.endsAt} options={DATE_OPTIONS} inline />
 				) : (
 					t("helpdesk:post.ban.permanent")
 				)}
@@ -644,38 +679,33 @@ function BanFacts({
 	);
 }
 
-function MatchLink({
-	tournamentId,
-	match,
-}: {
-	tournamentId: number;
-	match: TeamMatch;
-}) {
+function MatchLink(props: { tournamentId: number; match: TeamMatch }) {
 	const { t } = useTranslation(["helpdesk"]);
 
 	return (
-		<Link to={tournamentMatchPage({ tournamentId, matchId: match.matchId })}>
-			{match.roundName
+		<a
+			href={tournamentMatchPage({
+				tournamentId: props.tournamentId,
+				matchId: props.match.matchId,
+			})}
+		>
+			{props.match.roundName
 				? t("helpdesk:post.matchVs", {
-						round: match.roundName,
-						opponent: match.opponentName,
+						round: props.match.roundName,
+						opponent: props.match.opponentName,
 					})
-				: t("helpdesk:post.matchVsNoRound", { opponent: match.opponentName })}
-		</Link>
+				: t("helpdesk:post.matchVsNoRound", {
+						opponent: props.match.opponentName,
+					})}
+		</a>
 	);
 }
 
-function Fact({
-	label,
-	children,
-}: {
-	label: string;
-	children: React.ReactNode;
-}) {
+function Fact(props: { label: string; children: JSX.Element }) {
 	return (
-		<div className={styles.fact}>
-			<dt>{label}</dt>
-			<dd>{children}</dd>
+		<div class={styles.fact}>
+			<dt>{props.label}</dt>
+			<dd>{props.children}</dd>
 		</div>
 	);
 }

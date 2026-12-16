@@ -1,5 +1,5 @@
-import type { LoaderFunctionArgs } from "react-router";
 import { requireUser } from "~/features/auth/core/user.server";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import * as ArtRepository from "../ArtRepository.server";
 import { artNewSearchParams } from "../art-search-params";
 

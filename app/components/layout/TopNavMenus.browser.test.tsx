@@ -1,15 +1,9 @@
-import type * as React from "react";
-import {
-	createMemoryRouter,
-	Outlet,
-	RouterProvider,
-	redirect,
-} from "react-router";
+import type { ParentProps } from "solid-js";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { render } from "vitest-browser-react";
-import { UserProvider } from "~/features/auth/core/user";
-import type { RootLoaderData } from "~/root";
+import { type LazyRouteModule, page as pageRoute } from "~/glue/route-table";
+import type { LoggedInUser } from "~/root-loader.server";
+import { render, renderRoutes } from "~/utils/test-render";
 import { TopNavMenus } from "./TopNavMenus";
 
 const TEST_USER = {
@@ -19,9 +13,10 @@ const TEST_USER = {
 	customUrl: null,
 	discordAvatar: null,
 	roles: [],
-} as unknown as RootLoaderData["user"];
+} as unknown as LoggedInUser;
 
 const viewportBefore = { width: window.innerWidth, height: window.innerHeight };
+let routeCount = 0;
 
 // the top nav is the desktop navigation, shown from the tablet breakpoint up
 beforeEach(async () => {
@@ -32,42 +27,48 @@ afterEach(async () => {
 	await page.viewport(viewportBefore.width, viewportBefore.height);
 });
 
-function withRouter(element: React.ReactElement) {
-	const router = createMemoryRouter([{ path: "*", element }], {
-		initialEntries: ["/"],
-	});
-	return <RouterProvider router={router} />;
-}
-
 /** The top nav with a Builds page whose loader waits until `finishLoadingBuilds` is called. */
 async function renderWithHeldBackBuilds() {
+	const suffix = ++routeCount;
 	const { promise: buildsLoaded, resolve: finishLoadingBuilds } =
-		Promise.withResolvers<Response | null>();
-	const router = createMemoryRouter(
-		[
-			{
-				path: "/",
-				element: (
-					<>
-						<TopNavMenus />
-						<Outlet />
-					</>
-				),
-				children: [
-					{ index: true, element: null },
-					{
-						path: "builds",
-						loader: () => buildsLoaded,
-						element: <p>Builds page</p>,
-					},
-				],
-			},
-		],
-		{ initialEntries: ["/"] },
-	);
-	const screen = await render(<RouterProvider router={router} />);
+		Promise.withResolvers<Response | Record<string, never>>();
+	const screen = await renderRoutes([
+		{
+			path: "/",
+			component: (props: ParentProps) => (
+				<>
+					<TopNavMenus />
+					{props.children}
+				</>
+			),
+			children: [
+				{ path: "/" },
+				pageRoute({
+					id: `top-nav-builds-${suffix}`,
+					path: "/builds",
+					pattern: "/builds",
+					module: routeModule(BuildsPage),
+					component: BuildsPage,
+					remote: { load: () => buildsLoaded },
+				}),
+			],
+		},
+	]);
 
 	return { screen, finishLoadingBuilds };
+}
+
+function BuildsPage() {
+	return <p>Builds page</p>;
+}
+
+function routeModule(component: () => unknown): LazyRouteModule {
+	const module = { default: component } as Awaited<ReturnType<LazyRouteModule>>;
+
+	return Object.assign(async () => module, {
+		preload: async () => module,
+		peek: () => module,
+	});
 }
 
 async function openMenuAndClickBuilds(
@@ -96,7 +97,7 @@ function quickAccessLinks() {
 
 describe("TopNavMenus", () => {
 	test("the Menu opens with every group's pages", async () => {
-		const screen = await render(withRouter(<TopNavMenus />));
+		const screen = await render(() => <TopNavMenus />);
 
 		await screen.getByRole("button", { name: "Menu" }).click();
 
@@ -110,16 +111,15 @@ describe("TopNavMenus", () => {
 
 	test("logged in, the Menu ends with a You group of the user's profile, teams and organizations", async () => {
 		const screen = await render(
-			withRouter(
-				<UserProvider user={TEST_USER}>
-					<TopNavMenus
-						memberships={[
-							{ name: "Team Olive", url: "/t/team-olive", logoUrl: null },
-							{ name: "Kraken Org", url: "/org/kraken-org", logoUrl: null },
-						]}
-					/>
-				</UserProvider>,
+			() => (
+				<TopNavMenus
+					memberships={[
+						{ name: "Team Olive", url: "/t/team-olive", logoUrl: null },
+						{ name: "Kraken Org", url: "/org/kraken-org", logoUrl: null },
+					]}
+				/>
 			),
+			{ user: TEST_USER },
 		);
 
 		await screen.getByRole("button", { name: "Menu" }).click();
@@ -141,7 +141,7 @@ describe("TopNavMenus", () => {
 	});
 
 	test("logged out, the Menu has no You group", async () => {
-		const screen = await render(withRouter(<TopNavMenus />));
+		const screen = await render(() => <TopNavMenus />);
 
 		await screen.getByRole("button", { name: "Menu" }).click();
 
@@ -159,11 +159,13 @@ describe("TopNavMenus", () => {
 			expect(menuLink("/builds")?.getAttribute("aria-busy")).toBe("true");
 		});
 
-		finishLoadingBuilds(null);
+		finishLoadingBuilds({});
 
 		await expect.element(screen.getByText("Builds page")).toBeVisible();
-		expect(document.querySelector("[popover]:popover-open")).toBeNull();
-		expect(document.querySelector("[aria-busy]")).toBeNull();
+		await vi.waitFor(() => {
+			expect(document.querySelector("[popover]:popover-open")).toBeNull();
+			expect(document.querySelector("[aria-busy]")).toBeNull();
+		});
 	});
 
 	test("closing the menu while the picked page loads clears its spinner", async () => {
@@ -188,7 +190,9 @@ describe("TopNavMenus", () => {
 			expect(menuLink("/builds")?.getAttribute("aria-busy")).toBe("true");
 		});
 
-		finishLoadingBuilds(redirect("/"));
+		finishLoadingBuilds(
+			new Response(null, { status: 302, headers: { Location: "/" } }),
+		);
 
 		await vi.waitFor(() => {
 			expect(document.querySelector("[aria-busy]")).toBeNull();
@@ -230,17 +234,17 @@ describe("TopNavMenus", () => {
 		});
 
 		await screen.getByRole("link", { name: "Builds" }).first().click();
-		finishLoadingBuilds(null);
+		finishLoadingBuilds({});
 		await expect.element(screen.getByText("Builds page")).toBeVisible();
 
-		expect(popover()?.matches(":popover-open")).toBe(false);
-		expect(getComputedStyle(popover()!).display).toBe("none");
+		await vi.waitFor(() => {
+			expect(popover()?.matches(":popover-open")).toBe(false);
+			expect(getComputedStyle(popover()!).display).toBe("none");
+		});
 	});
 
 	test("with the hover preview disabled, hovering Menu shows nothing but clicking still opens it", async () => {
-		const screen = await render(
-			withRouter(<TopNavMenus hoverPreviewDisabled />),
-		);
+		const screen = await render(() => <TopNavMenus hoverPreviewDisabled />);
 		const popover = () =>
 			document.querySelector<HTMLElement>("[data-testid='top-nav'] [popover]");
 
@@ -254,13 +258,11 @@ describe("TopNavMenus", () => {
 	});
 
 	test("quick access icons that don't fit are taken out of the tab order", async () => {
-		await render(
-			withRouter(
-				<div style={{ display: "flex", width: 300 }}>
-					<TopNavMenus />
-				</div>,
-			),
-		);
+		await render(() => (
+			<div style={{ display: "flex", width: "300px" }}>
+				<TopNavMenus />
+			</div>
+		));
 
 		await vi.waitFor(() => {
 			const links = quickAccessLinks();

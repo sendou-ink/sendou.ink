@@ -1,11 +1,11 @@
-import { useTranslation } from "react-i18next";
-import { useMatches } from "react-router";
 import { SendouDialog } from "~/components/elements/Dialog";
 import { toastQueue } from "~/components/elements/Toast";
 import { FormMessage } from "~/components/FormMessage";
 import { SendouForm } from "~/form";
 import type { FormRenderProps } from "~/form/SendouForm";
 import { useFormValue } from "~/form/SendouForm";
+import { useMatches } from "~/glue/matches";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { userReportPage } from "~/utils/urls";
 import { INAPPROPRIATE_NICKNAME_CATEGORY } from "../user-report-constants";
 import { reportUserSchema } from "../user-report-schemas";
@@ -18,11 +18,7 @@ type ReportFormFieldComponent = FormRenderProps<
 >["FormField"];
 
 /** Posts to the `/user-report/:id` resource route; re-reporting the same user overwrites the previous report. */
-export function ReportUserDialog({
-	userId,
-	username,
-	onClose,
-}: {
+export function ReportUserDialog(props: {
 	userId: number;
 	username: string;
 	onClose: () => void;
@@ -32,13 +28,13 @@ export function ReportUserDialog({
 
 	return (
 		<SendouDialog
-			heading={t("user:card.report.header", { name: username })}
-			onClose={onClose}
+			heading={t("user:card.report.header", { name: props.username })}
+			onClose={props.onClose}
 		>
 			<SendouForm
 				schema={reportUserSchema}
-				action={userReportPage(userId)}
-				defaultValues={{ matchId: prefilledMatchId }}
+				action={userReportPage(props.userId)}
+				defaultValues={{ matchId: prefilledMatchId() }}
 				hideSubmitButtonWhen={(values) =>
 					values.category === INAPPROPRIATE_NICKNAME_CATEGORY
 				}
@@ -47,7 +43,7 @@ export function ReportUserDialog({
 						{ message: t("user:card.report.sent"), variant: "success" },
 						{ timeout: 5000 },
 					);
-					onClose();
+					props.onClose();
 				}}
 			>
 				{({ FormField }) => (
@@ -62,21 +58,23 @@ export function ReportUserDialog({
 }
 
 /** Replaced by instructions when the selected category is one the staff can't act on. */
-function ReportFields({ FormField }: { FormField: ReportFormFieldComponent }) {
+function ReportFields(props: { FormField: ReportFormFieldComponent }) {
 	const { t } = useTranslation(["user"]);
 	const category = useFormValue("category");
 
-	if (category === INAPPROPRIATE_NICKNAME_CATEGORY) {
-		return <InappropriateNicknameInstructions />;
-	}
-
 	return (
 		<>
-			<FormField name="description" />
-			<FormField name="matchId" />
-			<FormMessage type="info">
-				{t("user:card.report.falseReportsWarning")}
-			</FormMessage>
+			{category() === INAPPROPRIATE_NICKNAME_CATEGORY ? (
+				<InappropriateNicknameInstructions />
+			) : (
+				<>
+					<props.FormField name="description" />
+					<props.FormField name="matchId" />
+					<FormMessage type="info">
+						{t("user:card.report.falseReportsWarning")}
+					</FormMessage>
+				</>
+			)}
 		</>
 	);
 }
@@ -88,7 +86,7 @@ function InappropriateNicknameInstructions() {
 		<FormMessage type="info">
 			{t("user:card.report.nickname.explanation")}
 			<ul
-				className={styles.instructions}
+				class={styles.instructions}
 				data-testid="nickname-report-instructions"
 			>
 				<li>{t("user:card.report.nickname.inGame")}</li>
@@ -102,9 +100,6 @@ function InappropriateNicknameInstructions() {
 function useSendouQMatchIdFromRoute() {
 	const matches = useMatches();
 
-	const matchRoute = matches.find(
-		(match) => match.id === SENDOUQ_MATCH_ROUTE_ID,
-	);
-
-	return matchRoute?.params.id;
+	return () =>
+		matches().find((match) => match.id === SENDOUQ_MATCH_ROUTE_ID)?.params.id;
 }

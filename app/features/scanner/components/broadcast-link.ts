@@ -13,7 +13,7 @@
  * every other upload goes on as without a link. While capturing, the link holds the
  * broadcast's stream open, which is how the dashboard knows a scanner is on.
  */
-import { useSyncExternalStore } from "react";
+import type { Accessor } from "solid-js";
 import type {
 	BroadcastGameEvent,
 	BroadcastGameSummary,
@@ -25,6 +25,7 @@ import {
 	broadcastStreamUrl,
 } from "~/features/broadcast/broadcast-urls";
 import type { BroadcastScannerLoaderData } from "~/features/broadcast-cast/routes/broadcast.scanner";
+import { useExternalStore } from "~/hooks/useExternalStore";
 import { gameSummary } from "../core/broadcast-summary";
 import type { DetectedEvent } from "../core/events";
 import * as GameCues from "../core/GameCues";
@@ -73,8 +74,8 @@ let currentGameId: number | null = null;
 /** What was read of the game that ended last, which each moment of its end carries (see `endedGameSummary`). */
 let endedSummary: Promise<BroadcastGameSummary | null> = Promise.resolve(null);
 
-export function useBroadcastLink(): BroadcastLinkSnapshot {
-	return useSyncExternalStore(
+export function useBroadcastLink(): Accessor<BroadcastLinkSnapshot> {
+	return useExternalStore(
 		subscribe,
 		() => snapshot,
 		() => UNLINKED,

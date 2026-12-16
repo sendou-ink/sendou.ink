@@ -1,7 +1,7 @@
-import type { LoaderFunctionArgs } from "react-router";
 import * as R from "remeda";
 import * as v from "valibot";
 import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import type { SerializeFrom } from "~/utils/remix";
 import { parseParams } from "~/utils/remix.server";
 import { id } from "~/utils/schema";

@@ -1,4 +1,3 @@
-import { redirect } from "react-router";
 import type * as v from "valibot";
 import * as Visibility from "~/features/associations/core/Visibility";
 import { requireUser } from "~/features/auth/core/user.server";
@@ -11,6 +10,7 @@ import { defineAction } from "~/form/define-action.server";
 import { requirePermission } from "~/modules/permissions/guards.server";
 import { hasPermission } from "~/modules/permissions/utils";
 import { databaseTimestampNow, databaseTimestampToDate } from "~/utils/dates";
+import { redirect } from "~/utils/http";
 import {
 	errorToast,
 	errorToastIfFalsy,

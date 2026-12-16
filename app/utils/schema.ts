@@ -570,13 +570,13 @@ export function checkboxValueToBoolean(value: unknown) {
 export const _action = <T extends string>(value: T) =>
 	preprocess(deduplicate, v.literal(value));
 
-/** Marker field asking the root loader to revalidate too (see `shouldRevalidate` in root.tsx), `true` in a JSON body and `"true"` in form data. */
+/** Marker field asking the root loader to revalidate too (see `revalidateAfterSubmission` in `glue/fetcher.ts`), `true` in a JSON body and `"true"` in form data. */
 export const revalidateRoot = v.optional(
 	v.nullable(v.union([v.literal(true), v.literal("true")])),
 );
 
 /** Works around a bug at least in Safari 15 where a SubmitButton value might get sent twice */
-export function deduplicate(value: unknown) {
+function deduplicate(value: unknown) {
 	if (Array.isArray(value)) {
 		const [one, two, ...rest] = value;
 		if (rest.length > 0) return value;

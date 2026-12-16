@@ -3,7 +3,6 @@ import * as v from "valibot";
 import { ART_SOURCES } from "~/features/art/art-types";
 import { BADGE } from "~/features/badges/badges-constants";
 import { TIMEZONES } from "~/features/lfg/lfg-constants";
-import * as TierList from "~/features/tier-list-maker/core/TierList";
 import { tierListMakerSearchParams } from "~/features/tier-list-maker/tier-list-maker-search-params";
 import { SMALL_TROPHIES_PER_DISPLAY_PAGE } from "~/features/trophies/trophies-constants";
 import {
@@ -186,11 +185,9 @@ export const tierListSchema = v.object({
 		transformValue: pastedTierListUrlToSearchParams,
 		validate: {
 			func: (value) =>
-				TierList.hasItems(
-					tierListMakerSearchParams.parse(
-						new URLSearchParams(pastedTierListUrlToSearchParams(value)),
-					).state,
-				),
+				tierListMakerSearchParams
+					.parse(new URLSearchParams(pastedTierListUrlToSearchParams(value)))
+					.state.hasItems(),
 			message: "forms:errors.tierListUrlIncomplete",
 		},
 	}),

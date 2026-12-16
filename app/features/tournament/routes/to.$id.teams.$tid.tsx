@@ -1,14 +1,11 @@
-import clsx from "clsx";
-import { HardDriveDownload, UserPlus } from "lucide-react";
-import { useTranslation } from "react-i18next";
-import type { MetaFunction } from "react-router";
-import { Link, useFetcher, useLoaderData } from "react-router";
+import { createMemo, For, Show } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { Divider } from "~/components/Divider";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouPopover } from "~/components/elements/Popover";
 import { ModeImage, StageImage } from "~/components/Image";
 import { InviteLinkInput } from "~/components/InviteLinkInput";
+import { HardDriveDownload, UserPlus } from "~/components/icons/lucide";
 import { Placement } from "~/components/Placement";
 import { useUser } from "~/features/auth/core/user";
 import { ImageExportDialog } from "~/features/img-export/components/ImageExportDialog";
@@ -24,8 +21,12 @@ import {
 	UserCard,
 	useUserCardData,
 } from "~/features/user-card/components/UserCard";
+import { useFetcher } from "~/glue/fetcher";
+import { useLoaderData } from "~/glue/matches";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { TournamentMaplistSource } from "~/modules/tournament-map-list-generator/types";
 import { databaseTimestampToDate } from "~/utils/dates";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags } from "~/utils/remix";
 import {
 	SENDOU_INK_BASE_URL,
@@ -37,13 +38,11 @@ import {
 import { TeamWithRoster } from "../components/TeamWithRoster";
 import type * as Standings from "../core/Standings";
 import type { TournamentTeamCompsLoaderData } from "../loaders/to.$id.teams.$tid.comps.server";
-import {
+import type {
 	loader,
-	type TournamentTeamLoaderData,
+	TournamentTeamLoaderData,
 } from "../loaders/to.$id.teams.$tid.server";
 import styles from "./to.$id.teams.$tid.module.css";
-
-export { loader };
 
 export const meta: MetaFunction<typeof loader> = (args) => {
 	if (!args.loaderData) return [];
@@ -67,47 +66,54 @@ export default function TournamentTeamPage() {
 	const { t } = useTranslation(["tournament"]);
 	const data = useLoaderData<typeof loader>();
 	const tournament = useTournament();
-	const seedInfo = divisionSeedInfo(tournament, data.tournamentTeamId);
-	const team = data.team;
+	const statSquares = () => {
+		const seedInfo = divisionSeedInfo(tournament(), data.tournamentTeamId);
+
+		return data.record && seedInfo
+			? { record: data.record, ...seedInfo }
+			: null;
+	};
 
 	return (
-		<div className="stack lg">
-			<div className="stack sm">
+		<div class="stack lg">
+			<div class="stack sm">
 				<TeamWithRoster
-					team={team}
-					mapPool={team.mapPool}
+					team={data.team}
+					mapPool={data.team.mapPool}
 					activePlayers={data.activePlayers}
 				/>
-				{team.team && !team.team.deletedAt ? (
-					<Link
-						to={teamPage(team.team.customUrl)}
-						className="text-xxs text-center"
+				{data.team.team && !data.team.team.deletedAt ? (
+					<a
+						href={teamPage(data.team.team.customUrl)}
+						class="text-xxs text-center"
 					>
 						{t("tournament:team.teamPage")}
-					</Link>
+					</a>
 				) : null}
-				{data.subInviteCode ? (
-					<AddSubPopover inviteCode={data.subInviteCode} />
-				) : null}
+				<Show when={data.subInviteCode}>
+					{(inviteCode) => <AddSubPopover inviteCode={inviteCode()} />}
+				</Show>
 			</div>
-			{data.record && seedInfo ? (
-				<StatSquares record={data.record} {...seedInfo} />
-			) : null}
+			<Show when={statSquares()}>
+				{(squares) => (
+					<StatSquares
+						record={squares().record}
+						seed={squares().seed}
+						teamsCount={squares().teamsCount}
+					/>
+				)}
+			</Show>
 			<RunImageExport />
-			<div className={styles.teamSets}>
-				{data.sets.map((set) => {
-					return <SetInfo key={set.tournamentMatchId} set={set} team={team} />;
-				})}
+			<div class={styles.teamSets}>
+				<For each={data.sets} keyed={(set) => set.tournamentMatchId}>
+					{(set) => <SetInfo set={set()} team={data.team} />}
+				</For>
 			</div>
 		</div>
 	);
 }
 
-function StatSquares({
-	record,
-	seed,
-	teamsCount,
-}: {
+function StatSquares(props: {
 	record: Standings.TeamRecord;
 	seed: number;
 	teamsCount: number;
@@ -115,102 +121,87 @@ function StatSquares({
 	const { t } = useTranslation(["tournament"]);
 	const data = useLoaderData<typeof loader>();
 
-	const { placement, undergroundPlacement, division } = data;
-	const setsTotal = record.setWins + record.setLosses;
-	const mapsTotal = record.mapWins + record.mapLosses;
+	const setsTotal = () => props.record.setWins + props.record.setLosses;
+	const mapsTotal = () => props.record.mapWins + props.record.mapLosses;
 
 	return (
-		<div className={styles.teamStats}>
-			<div className={styles.teamStat}>
-				<div className={styles.teamStatTitle}>
-					{t("tournament:team.setWins")}
+		<div class={styles.teamStats}>
+			<div class={styles.teamStat}>
+				<div class={styles.teamStatTitle}>{t("tournament:team.setWins")}</div>
+				<div class={styles.teamStatMain}>
+					{props.record.setWins} / {setsTotal()}
 				</div>
-				<div className={styles.teamStatMain}>
-					{record.setWins} / {setsTotal}
-				</div>
-				<div className={styles.teamStatSub}>
-					{winPercentage(record.setWins, setsTotal)}%
+				<div class={styles.teamStatSub}>
+					{winPercentage(props.record.setWins, setsTotal())}%
 				</div>
 			</div>
 
-			<div className={styles.teamStat}>
-				<div className={styles.teamStatTitle}>
-					{t("tournament:team.mapWins")}
+			<div class={styles.teamStat}>
+				<div class={styles.teamStatTitle}>{t("tournament:team.mapWins")}</div>
+				<div class={styles.teamStatMain}>
+					{props.record.mapWins} / {mapsTotal()}
 				</div>
-				<div className={styles.teamStatMain}>
-					{record.mapWins} / {mapsTotal}
-				</div>
-				<div className={styles.teamStatSub}>
-					{winPercentage(record.mapWins, mapsTotal)}%
+				<div class={styles.teamStatSub}>
+					{winPercentage(props.record.mapWins, mapsTotal())}%
 				</div>
 			</div>
 
-			<div className={styles.teamStat}>
-				<div className={styles.teamStatTitle}>{t("tournament:team.seed")}</div>
-				<div className={styles.teamStatMain}>{seed}</div>
-				<div className={styles.teamStatSub}>
-					{t("tournament:team.seed.footer", { count: teamsCount })}
+			<div class={styles.teamStat}>
+				<div class={styles.teamStatTitle}>{t("tournament:team.seed")}</div>
+				<div class={styles.teamStatMain}>{props.seed}</div>
+				<div class={styles.teamStatSub}>
+					{t("tournament:team.seed.footer", { count: props.teamsCount })}
 				</div>
 			</div>
 
-			<div className={styles.teamStat}>
-				<div className={styles.teamStatTitle}>
-					{t("tournament:team.placement")}
-				</div>
-				<div className={styles.teamStatMain}>
-					{placement ? <Placement placement={placement} textOnly /> : "-"}
-					{undergroundPlacement ? (
+			<div class={styles.teamStat}>
+				<div class={styles.teamStatTitle}>{t("tournament:team.placement")}</div>
+				<div class={styles.teamStatMain}>
+					{data.placement ? (
+						<Placement placement={data.placement} textOnly />
+					) : (
+						"-"
+					)}
+					{data.undergroundPlacement ? (
 						<>
 							{" "}
-							/ <Placement placement={undergroundPlacement} textOnly />
+							/ <Placement placement={data.undergroundPlacement} textOnly />
 						</>
 					) : null}
 				</div>
-				{undergroundPlacement ? (
-					<div className={styles.teamStatSub}>
+				{data.undergroundPlacement ? (
+					<div class={styles.teamStatSub}>
 						{t("tournament:team.placement.footer")}
 					</div>
 				) : null}
-				{division ? <div className={styles.teamStatSub}>{division}</div> : null}
+				{data.division ? (
+					<div class={styles.teamStatSub}>{data.division}</div>
+				) : null}
 			</div>
 		</div>
 	);
 }
 
-/** Seeds count within the team's division (starting bracket), as on the teams list and in the bracket, the placement square names the division. */
-function divisionSeedInfo(tournament: Tournament, tournamentTeamId: number) {
-	const team = tournament.teamById(tournamentTeamId);
-	if (!team) return null;
-
-	const startingBracketIdx = team.startingBracketIdx ?? 0;
-
-	return {
-		seed: team.seed,
-		teamsCount: tournament.ctx.teams.filter(
-			(candidate) => (candidate.startingBracketIdx ?? 0) === startingBracketIdx,
-		).length,
-	};
-}
-
-function AddSubPopover({ inviteCode }: { inviteCode: string }) {
+function AddSubPopover(props: { inviteCode: string }) {
 	const { t } = useTranslation(["tournament"]);
 	const tournament = useTournament();
 	const data = useLoaderData<typeof loader>();
 
-	const subsAvailableToAdd =
-		tournament.maxMembersPerTeam - data.team.members.length;
+	const subsAvailableToAdd = () =>
+		tournament().maxMembersPerTeam - data.team.members.length;
 
-	const inviteLink = `${SENDOU_INK_BASE_URL}${tournamentJoinPage({
-		tournamentId: tournament.ctx.id,
-		inviteCode,
-	})}`;
+	const inviteLink = () =>
+		`${SENDOU_INK_BASE_URL}${tournamentJoinPage({
+			tournamentId: tournament().ctx.id,
+			inviteCode: props.inviteCode,
+		})}`;
 
 	return (
 		<SendouPopover
 			popoverClassName="text-xs"
 			trigger={
 				<SendouButton
-					className="mx-auto"
+					class="mx-auto"
 					variant="outlined"
 					size="small"
 					icon={<UserPlus />}
@@ -220,11 +211,11 @@ function AddSubPopover({ inviteCode }: { inviteCode: string }) {
 				</SendouButton>
 			}
 		>
-			{t("tournament:actions.sub.prompt", { count: subsAvailableToAdd })}
-			{subsAvailableToAdd > 0 ? (
+			{t("tournament:actions.sub.prompt", { count: subsAvailableToAdd() })}
+			{subsAvailableToAdd() > 0 ? (
 				<>
-					<Divider className="my-2" />
-					<InviteLinkInput link={inviteLink} />
+					<Divider class="my-2" />
+					<InviteLinkInput link={inviteLink()} />
 				</>
 			) : null}
 		</SendouPopover>
@@ -242,129 +233,133 @@ function RunImageExport() {
 	const tournament = useTournament();
 	const fetcher = useFetcher<TournamentTeamCompsLoaderData>();
 
-	const isOwnTeam = data.team.members.some(
-		(member) => member.userId === user?.id,
-	);
-
-	if (!isOwnTeam || typeof data.placement !== "number") return null;
+	const isOwnTeam = () =>
+		data.team.members.some((member) => member.userId === user()?.id);
 
 	const handleOpen = () => {
-		if (fetcher.state === "idle" && !fetcher.data) {
-			fetcher.load(
+		if (fetcher.state() === "idle" && !fetcher.data()) {
+			void fetcher.load(
 				tournamentTeamCompsPage({
-					tournamentId: tournament.ctx.id,
+					tournamentId: tournament().ctx.id,
 					tournamentTeamId: data.tournamentTeamId,
 				}),
 			);
 		}
 	};
 
-	const compByMatchId = new Map(
-		fetcher.data?.opponentComps.map((opponentComp) => [
-			opponentComp.tournamentMatchId,
-			opponentComp.comp,
-		]),
-	);
+	const graphicProps = createMemo(() => {
+		const placement = data.placement!;
+		const compByMatchId = new Map(
+			fetcher
+				.data()
+				?.opponentComps.map((opponentComp) => [
+					opponentComp.tournamentMatchId,
+					opponentComp.comp,
+				]),
+		);
 
-	const seriesWins = seriesWinsForGraphic({
-		placement: data.placement,
-		previousWins: fetcher.data?.previousSeriesWins,
-		currentWin: {
-			name: tournament.ctx.name,
-			startTime: tournament.ctx.startsAt,
-		},
-	});
-
-	const activePlayers = data.activePlayers ?? [];
-	const ownPlayers =
-		activePlayers.length > 0
-			? data.team.members.filter((member) =>
-					activePlayers.includes(member.userId),
-				)
-			: data.team.members;
-
-	const graphicTeam = {
-		placement: data.placement,
-		name: data.team.name,
-		logoUrl: data.team.logoUrl ?? undefined,
-		players: ownPlayers.map((player) => ({
-			name: player.username,
-			countryCode: player.country ?? undefined,
-		})),
-		weapons: fetcher.data?.ownComp ?? [],
-	};
-
-	const matches = data.sets.map((set) => {
-		const { bracketName, roundNameWithoutMatchIdentifier } =
-			set.matchContextNames;
-		const opponentTeam = tournament.teamById(set.opponent.id);
-
-		return {
-			opponent: {
-				name: set.opponent.name,
-				logoUrl: opponentTeam?.logoUrl ?? undefined,
-				seed: opponentTeam?.seed,
-				players: set.opponent.roster.map((rosterUser) => ({
-					name: rosterUser.username,
-					countryCode: rosterUser.country ?? undefined,
-				})),
-				weapons: compByMatchId.get(set.tournamentMatchId) ?? [],
+		const seriesWins = seriesWinsForGraphic({
+			placement,
+			previousWins: fetcher.data()?.previousSeriesWins,
+			currentWin: {
+				name: tournament().ctx.name,
+				startTime: tournament().ctx.startsAt,
 			},
-			ownScore: set.score[0],
-			opponentScore: set.score[1],
-			roundName: roundNameWithoutMatchIdentifier ?? "",
-			bracketName: bracketName ?? "",
+		});
+
+		const activePlayers = data.activePlayers ?? [];
+		const ownPlayers =
+			activePlayers.length > 0
+				? data.team.members.filter((member) =>
+						activePlayers.includes(member.userId),
+					)
+				: data.team.members;
+
+		const graphicTeam = {
+			placement,
+			name: data.team.name,
+			logoUrl: data.team.logoUrl ?? undefined,
+			players: ownPlayers.map((player) => ({
+				name: player.username,
+				countryCode: player.country ?? undefined,
+			})),
+			weapons: fetcher.data()?.ownComp ?? [],
 		};
+
+		const matches = data.sets.map((set) => {
+			const { bracketName, roundNameWithoutMatchIdentifier } =
+				set.matchContextNames;
+			const opponentTeam = tournament().teamById(set.opponent.id);
+
+			return {
+				opponent: {
+					name: set.opponent.name,
+					logoUrl: opponentTeam?.logoUrl ?? undefined,
+					seed: opponentTeam?.seed,
+					players: set.opponent.roster.map((rosterUser) => ({
+						name: rosterUser.username,
+						countryCode: rosterUser.country ?? undefined,
+					})),
+					weapons: compByMatchId.get(set.tournamentMatchId) ?? [],
+				},
+				ownScore: set.score[0],
+				opponentScore: set.score[1],
+				roundName: roundNameWithoutMatchIdentifier ?? "",
+				bracketName: bracketName ?? "",
+			};
+		});
+
+		return { seriesWins, graphicTeam, matches };
 	});
 
 	return (
-		<ImageExportDialog
-			trigger={
-				<SendouButton
-					size="small"
-					variant="outlined"
-					icon={<HardDriveDownload />}
-					onClick={handleOpen}
-					className="mx-auto"
-				>
-					{t("common:imageExport.export")}
-				</SendouButton>
-			}
-			heading={t("common:imageExport.export")}
-			filename={`tournament-${tournament.ctx.id}-run`}
-		>
-			{fetcher.data ? (
-				<TournamentRunGraphic
-					tournamentId={tournament.ctx.id}
-					tournamentTeamId={data.tournamentTeamId}
-					tournamentName={tournament.ctx.name}
-					startTime={tournament.ctx.startsAt}
-					logoUrl={tournament.ctx.logoUrl ?? undefined}
-					tier={tournament.ctx.tier ?? undefined}
-					organization={
-						tournament.ctx.organization
-							? {
-									name: tournament.ctx.organization.name,
-									avatarUrl: tournament.ctx.organization.logoUrl ?? undefined,
-								}
-							: undefined
-					}
-					team={graphicTeam}
-					seed={tournament.teamById(data.tournamentTeamId)?.seed}
-					matches={matches}
-					teamsCount={tournament.ctx.teams.length}
-					playersCount={data.participatedUsersCount}
-					seriesWins={seriesWins}
-				/>
-			) : null}
-		</ImageExportDialog>
+		<Show when={isOwnTeam() && typeof data.placement === "number"}>
+			<ImageExportDialog
+				trigger={
+					<SendouButton
+						size="small"
+						variant="outlined"
+						icon={<HardDriveDownload />}
+						onClick={handleOpen}
+						class="mx-auto"
+					>
+						{t("common:imageExport.export")}
+					</SendouButton>
+				}
+				heading={t("common:imageExport.export")}
+				filename={`tournament-${tournament().ctx.id}-run`}
+			>
+				{fetcher.data() ? (
+					<TournamentRunGraphic
+						tournamentId={tournament().ctx.id}
+						tournamentTeamId={data.tournamentTeamId}
+						tournamentName={tournament().ctx.name}
+						startTime={tournament().ctx.startsAt}
+						logoUrl={tournament().ctx.logoUrl ?? undefined}
+						tier={tournament().ctx.tier ?? undefined}
+						organization={
+							tournament().ctx.organization
+								? {
+										name: tournament().ctx.organization!.name,
+										avatarUrl:
+											tournament().ctx.organization!.logoUrl ?? undefined,
+									}
+								: undefined
+						}
+						team={graphicProps().graphicTeam}
+						seed={tournament().teamById(data.tournamentTeamId)?.seed}
+						matches={graphicProps().matches}
+						teamsCount={tournament().ctx.teams.length}
+						playersCount={data.participatedUsersCount}
+						seriesWins={graphicProps().seriesWins}
+					/>
+				) : null}
+			</ImageExportDialog>
+		</Show>
 	);
 }
 
-function SetInfo({
-	set,
-	team,
-}: {
+function SetInfo(props: {
 	set: TournamentTeamLoaderData["sets"][number];
 	team: TournamentTeamFull;
 }) {
@@ -381,9 +376,11 @@ function SetInfo({
 				return t("tournament:pickInfo.random");
 			case "COUNTERPICK": {
 				if (mapIndex > 0) {
-					const previousMap = set.maps[mapIndex - 1];
+					const previousMap = props.set.maps[mapIndex - 1];
 					const counterpickerName =
-						previousMap.result === "win" ? set.opponent.name : team.name;
+						previousMap.result === "win"
+							? props.set.opponent.name
+							: props.team.name;
 					return t("tournament:pickInfo.team.counterpick", {
 						team: counterpickerName,
 					});
@@ -394,104 +391,100 @@ function SetInfo({
 				return null;
 			default: {
 				const teamName =
-					source === set.opponent.id ? set.opponent.name : team.name;
+					source === props.set.opponent.id
+						? props.set.opponent.name
+						: props.team.name;
 
 				return t("tournament:pickInfo.team.specific", { team: teamName });
 			}
 		}
 	};
 
-	const { bracketName, roundNameWithoutMatchIdentifier } =
-		set.matchContextNames;
-
 	return (
-		<div className={styles.teamSet}>
-			<div className={styles.teamSetTopContainer}>
-				<div className={styles.teamSetScore}>{set.score.join("-")}</div>
-				<Link
-					to={tournamentMatchPage({
-						matchId: set.tournamentMatchId,
-						tournamentId: tournament.ctx.id,
+		<div class={styles.teamSet}>
+			<div class={styles.teamSetTopContainer}>
+				<div class={styles.teamSetScore}>{props.set.score.join("-")}</div>
+				<a
+					href={tournamentMatchPage({
+						matchId: props.set.tournamentMatchId,
+						tournamentId: tournament().ctx.id,
 					})}
-					className={styles.teamSetRoundName}
+					class={styles.teamSetRoundName}
 				>
-					{roundNameWithoutMatchIdentifier}{" "}
-					{tournament.ctx.settings.bracketProgression.length > 1 ? (
-						<>- {bracketName}</>
+					{props.set.matchContextNames.roundNameWithoutMatchIdentifier}{" "}
+					{tournament().ctx.settings.bracketProgression.length > 1 ? (
+						<>- {props.set.matchContextNames.bracketName}</>
 					) : null}
-				</Link>
+				</a>
 			</div>
-			<div className={styles.overlapDivider}>
-				<div className="stack horizontal sm">
-					{set.maps.map(({ stageId, modeShort, result, source }, i) => {
-						return (
+			<div class={styles.overlapDivider}>
+				<div class="stack horizontal sm">
+					<For each={props.set.maps} keyed={false}>
+						{(map, i) => (
 							<SendouPopover
-								key={i}
 								trigger={
 									<SendouButton variant="minimal">
 										<ModeImage
-											mode={modeShort}
+											mode={map().modeShort}
 											size={20}
-											containerClassName={clsx(styles.teamSetMode, {
-												[styles.teamSetModeLoss]: result === "loss",
-											})}
+											containerClassName={
+												map().result === "loss"
+													? `${styles.teamSetMode} ${styles.teamSetModeLoss}`
+													: styles.teamSetMode
+											}
 										/>
 									</SendouButton>
 								}
 								placement="top"
 							>
-								<div className={styles.teamSetStageContainer}>
+								<div class={styles.teamSetStageContainer}>
 									<StageImage
-										stageId={stageId}
+										stageId={map().stageId}
 										width={125}
-										className="rounded-sm"
+										class="rounded-sm"
 									/>
-									{sourceToText(source, i)}
+									{sourceToText(map().source, i)}
 								</div>
 							</SendouPopover>
-						);
-					})}
+						)}
+					</For>
 				</div>
 			</div>
-			<div className={styles.teamSetOpponent}>
-				<div className={styles.teamSetOpponentVs}>
-					{t("tournament:team.vs")}
-				</div>
-				<Link
-					to={tournamentTeamPage({
-						tournamentTeamId: set.opponent.id,
-						tournamentId: tournament.ctx.id,
+			<div class={styles.teamSetOpponent}>
+				<div class={styles.teamSetOpponentVs}>{t("tournament:team.vs")}</div>
+				<a
+					href={tournamentTeamPage({
+						tournamentTeamId: props.set.opponent.id,
+						tournamentId: tournament().ctx.id,
 					})}
-					className={styles.teamSetOpponentTeam}
+					class={styles.teamSetOpponentTeam}
 				>
-					{set.opponent.name}
-				</Link>
-				<div className={styles.teamSetOpponentMembers}>
-					{set.opponent.roster.map((user) => (
-						<OpponentMember key={user.id} user={user} />
-					))}
+					{props.set.opponent.name}
+				</a>
+				<div class={styles.teamSetOpponentMembers}>
+					<For each={props.set.opponent.roster} keyed={(user) => user.id}>
+						{(user) => <OpponentMember user={user()} />}
+					</For>
 				</div>
 			</div>
 		</div>
 	);
 }
 
-function OpponentMember({
-	user,
-}: {
+function OpponentMember(props: {
 	user: TournamentTeamLoaderData["sets"][number]["opponent"]["roster"][number];
 }) {
-	const cardData = useUserCardData(user.id);
+	const cardData = useUserCardData(() => props.user.id);
 
 	return (
-		<UserCard userId={user.id}>
-			<span className={styles.teamSetOpponentMember}>
+		<UserCard userId={props.user.id}>
+			<span class={styles.teamSetOpponentMember}>
 				<Avatar
-					user={user}
+					user={props.user}
 					size="xxs"
-					sentiment={cardData?.privateNote?.sentiment}
+					sentiment={cardData()?.privateNote?.sentiment}
 				/>
-				{user.username}
+				{props.user.username}
 			</span>
 		</UserCard>
 	);
@@ -521,5 +514,20 @@ function seriesWinsForGraphic({
 			previousWinsWithDates.length > 1
 				? previousWinsWithDates.at(-1)
 				: undefined,
+	};
+}
+
+/** Seeds count within the team's division (starting bracket), as on the teams list and in the bracket, the placement square names the division. */
+function divisionSeedInfo(tournament: Tournament, tournamentTeamId: number) {
+	const team = tournament.teamById(tournamentTeamId);
+	if (!team) return null;
+
+	const startingBracketIdx = team.startingBracketIdx ?? 0;
+
+	return {
+		seed: team.seed,
+		teamsCount: tournament.ctx.teams.filter(
+			(candidate) => (candidate.startingBracketIdx ?? 0) === startingBracketIdx,
+		).length,
 	};
 }

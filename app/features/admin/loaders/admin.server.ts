@@ -1,4 +1,3 @@
-import type { LoaderFunctionArgs } from "react-router";
 import {
 	getRealUserId,
 	getUser,
@@ -15,6 +14,7 @@ import * as UserRepository from "~/features/user-page/UserRepository.server";
 import * as UserReportRepository from "~/features/user-report/UserReportRepository.server";
 import { isAdmin, isDev, isStaff } from "~/modules/permissions/utils";
 import { databaseTimestampToDate } from "~/utils/dates";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import type { SerializeFrom } from "~/utils/remix";
 import { forbidden, paginate } from "~/utils/remix.server";
 import { normalizeFriendCode } from "~/utils/schema";

@@ -1,17 +1,18 @@
-import { Check, Clipboard } from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
-import type { MetaFunction } from "react-router";
+import { createSignal, For } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouSwitch } from "~/components/elements/Switch";
+import { Check, Clipboard } from "~/components/icons/lucide";
 import { Label } from "~/components/Label";
 import { Main } from "~/components/Main";
 import { MapPoolPicker, useMapPoolQuickFill } from "~/components/MapPoolPicker";
 import { MapPoolStages } from "~/components/MapPoolStages";
+import { createSeededSignal } from "~/hooks/seeded-signal";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { stageIds } from "~/modules/in-game-lists/stage-ids";
 import type { ModeWithStage } from "~/modules/in-game-lists/types";
 import { useSearchParamsTyped } from "~/modules/search-params/hooks";
+import type { MetaFunction } from "~/utils/http";
 import { invariant } from "~/utils/invariant";
 import { metaTags, ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
@@ -51,36 +52,39 @@ export default function MapListPage() {
 	const quickFill = useMapPoolQuickFill();
 
 	return (
-		<Main className={`${styles.container} stack lg`}>
-			{readonly ? (
-				<MapPoolStages mapPool={mapPool} />
+		<Main class={`${styles.container} stack lg`}>
+			{readonly() ? (
+				<MapPoolStages mapPool={mapPool()} />
 			) : (
 				<MapPoolPicker
-					mapPool={mapPool}
+					mapPool={mapPool()}
 					onChange={handleMapPoolChange}
-					quickFill={quickFill}
+					quickFill={quickFill()}
 					aria-label={t("common:maps.mapPool")}
 				/>
 			)}
 			<a
-				href={ipLabsMaps(mapPool.serialized)}
+				href={ipLabsMaps(mapPool().serialized)}
 				target="_blank"
 				rel="noreferrer"
-				className={styles.tournamentMapListLink}
+				class={styles.tournamentMapListLink}
 			>
 				{t("common:maps.tournamentMaplist")}
 			</a>
-			<MapListCreator mapPool={mapPool} />
+			<MapListCreator mapPool={mapPool()} />
 		</Main>
 	);
 }
 
+/** The map pool seeded from the `pool` search param, its changes written back to it. `mapPool` and `readonly` are accessors. */
 export function useSearchParamPersistedMapPool() {
 	const [params, setParams] = useSearchParamsTyped(
 		mapListGeneratorSearchParams,
 	);
 
-	const [mapPool, setMapPool] = React.useState(() => new MapPool(params.pool));
+	const [mapPool, setMapPool] = createSeededSignal(
+		() => new MapPool(params().pool),
+	);
 
 	const handleMapPoolChange = (newMapPool: MapPool) => {
 		setMapPool(newMapPool);
@@ -89,24 +93,28 @@ export function useSearchParamPersistedMapPool() {
 
 	return {
 		mapPool,
-		readonly: params.readonly,
+		readonly: () => params().readonly,
 		handleMapPoolChange,
 	};
 }
 
-function MapListCreator({ mapPool }: { mapPool: MapPool }) {
+function MapListCreator(props: { mapPool: MapPool }) {
 	const { t } = useTranslation(["game-misc", "common"]);
-	const [mapList, setMapList] = React.useState<ModeWithStage[]>();
-	const [szEveryOther, setSzEveryOther] = React.useState(false);
+	const [mapList, setMapList] = createSignal<ModeWithStage[]>();
+	const [szEveryOther, setSzEveryOther] = createSignal(false);
 	const { copyToClipboard, copySuccess } = useCopyToClipboard();
 
 	const handleCreateMaplist = () => {
-		const generator = MapList.generate({ mapPool });
+		const generator = MapList.generate({ mapPool: props.mapPool });
 		generator.next();
 
 		const list = generator.next({
 			amount: AMOUNT_OF_MAPS_IN_MAP_LIST,
-			pattern: szEveryOther ? (Math.random() > 0.5 ? "SZ*" : "*SZ") : undefined,
+			pattern: szEveryOther()
+				? Math.random() > 0.5
+					? "SZ*"
+					: "*SZ"
+				: undefined,
 		}).value;
 
 		invariant(list);
@@ -114,40 +122,42 @@ function MapListCreator({ mapPool }: { mapPool: MapPool }) {
 		setMapList(list);
 	};
 
-	const disabled =
-		mapPool.isEmpty() || (szEveryOther && !mapPool.hasMode("SZ"));
+	const disabled = () =>
+		props.mapPool.isEmpty() || (szEveryOther() && !props.mapPool.hasMode("SZ"));
 
 	return (
-		<div className={styles.mapListCreator}>
-			<div className={styles.toggleContainer}>
+		<div class={styles.mapListCreator}>
+			<div class={styles.toggleContainer}>
 				<Label>{t("common:maps.halfSz")}</Label>
-				<SendouSwitch isSelected={szEveryOther} onChange={setSzEveryOther} />
+				<SendouSwitch isSelected={szEveryOther()} onChange={setSzEveryOther} />
 			</div>
-			<SendouButton onClick={handleCreateMaplist} isDisabled={disabled}>
+			<SendouButton onClick={handleCreateMaplist} isDisabled={disabled()}>
 				{t("common:maps.createMapList")}
 			</SendouButton>
-			{mapList ? (
+			{mapList() ? (
 				<>
-					<ol className={styles.mapList}>
-						{mapList.map(({ mode, stageId }, i) => (
-							<li key={i} className={styles.mapListItem}>
-								<abbr
-									className={styles.modeAbbr}
-									title={t(`game-misc:MODE_LONG_${mode}`)}
-								>
-									{t(`common:modes.short.${mode}`)}
-								</abbr>{" "}
-								<span>{t(`game-misc:STAGE_${stageId}`)}</span>
-							</li>
-						))}
+					<ol class={styles.mapList}>
+						<For each={mapList()}>
+							{(item) => (
+								<li class={styles.mapListItem}>
+									<abbr
+										class={styles.modeAbbr}
+										title={t(`game-misc:MODE_LONG_${item.mode}`)}
+									>
+										{t(`common:modes.short.${item.mode}`)}
+									</abbr>{" "}
+									<span>{t(`game-misc:STAGE_${item.stageId}`)}</span>
+								</li>
+							)}
+						</For>
 					</ol>
 					<SendouButton
 						size="small"
 						variant="outlined"
-						icon={copySuccess ? <Check /> : <Clipboard />}
+						icon={copySuccess() ? <Check /> : <Clipboard />}
 						onClick={() =>
 							copyToClipboard(
-								mapList
+								mapList()!
 									.map(
 										({ mode, stageId }, i) =>
 											`${i + 1}) ${t(`common:modes.short.${mode}`)} ${t(

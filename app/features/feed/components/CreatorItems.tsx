@@ -1,10 +1,8 @@
-import clsx from "clsx";
-import { Play } from "lucide-react";
-import * as React from "react";
-import { Link } from "react-router";
+import { createSignal, Show } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { BuildCard } from "~/components/BuildCard";
 import { ModeImage, StageImage, WeaponImage } from "~/components/Image";
+import { Play } from "~/components/icons/lucide";
 import { userArtPage } from "~/features/art/art-urls";
 import { BigImageDialog } from "~/features/art/components/ArtGrid";
 import {
@@ -27,16 +25,16 @@ export function creatorItemContent(item: FeedItem): FeedItemContent | null {
 				line: (
 					<>
 						<UserName user={data.actor} /> posted{" "}
-						<Link to={userArtPage(data.actor)}>
+						<a href={userArtPage(data.actor)}>
 							{data.count} new {data.count === 1 ? "piece" : "pieces"}
-						</Link>
+						</a>
 					</>
 				),
 				body: (
 					<>
 						<ArtGallery pieces={data.pieces} />
 						{data.description ? (
-							<div className="text-sm">{data.description}</div>
+							<div class="text-sm">{data.description}</div>
 						) : null}
 					</>
 				),
@@ -56,7 +54,7 @@ export function creatorItemContent(item: FeedItem): FeedItemContent | null {
 					<>
 						<ArtGallery pieces={data.pieces} isSmall={false} />
 						{data.description ? (
-							<div className="text-sm">{data.description}</div>
+							<div class="text-sm">{data.description}</div>
 						) : null}
 					</>
 				),
@@ -74,9 +72,7 @@ export function creatorItemContent(item: FeedItem): FeedItemContent | null {
 				body: (
 					<>
 						<ArtGallery pieces={data.pieces} />
-						<div className={clsx(partsStyles.quote, "text-xs")}>
-							{data.text}
-						</div>
+						<div class={[partsStyles.quote, "text-xs"]}>{data.text}</div>
 					</>
 				),
 			};
@@ -99,7 +95,7 @@ export function creatorItemContent(item: FeedItem): FeedItemContent | null {
 						</>
 					),
 				body: (
-					<div className={styles.buildCard}>
+					<div class={styles.buildCard}>
 						<BuildCard
 							build={data.build}
 							owner={{ ...data.actor, plusTier: null }}
@@ -116,34 +112,34 @@ export function creatorItemContent(item: FeedItem): FeedItemContent | null {
 				line: (
 					<>
 						New {data.type.toLowerCase()} VoD:{" "}
-						<Link to={vodVideoPage(data.videoId)} className="font-bold">
+						<a href={vodVideoPage(data.videoId)} class="font-bold">
 							{data.title}
-						</Link>
+						</a>
 					</>
 				),
 				body: (
 					<>
-						<div className={partsStyles.thumb}>
+						<div class={partsStyles.thumb}>
 							<img
 								src={youtubeThumbnailUrl(data.youtubeId, "mqdefault")}
 								alt=""
 								loading="lazy"
 							/>
-							<span className={partsStyles.thumbPlay}>
+							<span class={partsStyles.thumbPlay}>
 								<Play size={22} fill="currentColor" />
 							</span>
-							<span className={clsx(partsStyles.thumbTag, partsStyles.pill)}>
+							<span class={[partsStyles.thumbTag, partsStyles.pill]}>
 								{countText(data.matchCount, "game")}
 							</span>
 						</div>
-						<div className={clsx(partsStyles.row, partsStyles.between)}>
-							<div className={partsStyles.row}>
-								{data.players.map((player, i) => (
-									<span key={i} className={partsStyles.rowNoWrap}>
+						<div class={[partsStyles.row, partsStyles.between]}>
+							<div class={partsStyles.row}>
+								{data.players.map((player) => (
+									<span class={partsStyles.rowNoWrap}>
 										{player.user ? (
 											<Avatar user={player.user} size="xxxsm" />
 										) : null}
-										<span className="text-xs">
+										<span class="text-xs">
 											{player.user?.username ?? player.name}
 										</span>
 										<WeaponImage
@@ -154,9 +150,9 @@ export function creatorItemContent(item: FeedItem): FeedItemContent | null {
 									</span>
 								))}
 							</div>
-							<div className={partsStyles.rowNoWrap}>
+							<div class={partsStyles.rowNoWrap}>
 								{data.modes.map((mode) => (
-									<ModeImage key={mode} mode={mode} size={18} />
+									<ModeImage mode={mode} size={18} />
 								))}
 							</div>
 						</div>
@@ -176,27 +172,27 @@ export function creatorItemContent(item: FeedItem): FeedItemContent | null {
 				),
 				body: (
 					<div
-						className={clsx(
+						class={[
 							partsStyles.hero,
 							partsStyles.heroAccent,
 							partsStyles.heroRow,
-						)}
+						]}
 					>
 						<WeaponImage
 							weaponSplId={data.weaponSplId}
 							variant="build"
 							size={44}
 						/>
-						<div className={partsStyles.grow}>
-							<div className={partsStyles.bigScore}>#{data.rank}</div>
-							<div className="text-xs text-lighter">
+						<div class={partsStyles.grow}>
+							<div class={partsStyles.bigScore}>#{data.rank}</div>
+							<div class="text-xs text-lighter">
 								{data.region === "WEST" ? "Takoroka" : "Tentatek"} ·{" "}
 								{data.month}/{data.year}
 							</div>
 						</div>
 						<div>
-							<div className="font-bold">{data.power.toFixed(1)}</div>
-							<div className="text-xs text-lighter">X Power</div>
+							<div class="font-bold">{data.power.toFixed(1)}</div>
+							<div class="text-xs text-lighter">X Power</div>
 						</div>
 						<ModeImage mode={data.mode} size={24} />
 					</div>
@@ -214,48 +210,43 @@ export function creatorItemContent(item: FeedItem): FeedItemContent | null {
 				),
 				body: (
 					<>
-						<div className={clsx(partsStyles.row, partsStyles.between)}>
-							<span className={styles.code}>{data.replayCode}</span>
-							<span className={partsStyles.rowNoWrap}>
+						<div class={[partsStyles.row, partsStyles.between]}>
+							<span class={styles.code}>{data.replayCode}</span>
+							<span class={partsStyles.rowNoWrap}>
 								{data.mode ? <ModeImage mode={data.mode} size={20} /> : null}
 								{data.stageId !== null ? (
 									<StageImage
 										stageId={data.stageId}
 										width={64}
-										className={partsStyles.logo}
+										class={partsStyles.logo}
 									/>
 								) : null}
 								<span
-									className={clsx(
+									class={[
 										partsStyles.pill,
 										data.isWin ? "text-success" : "text-error",
-									)}
+									]}
 								>
 									{data.isWin ? "WIN" : "LOSS"}
 								</span>
 							</span>
 						</div>
-						<div className={styles.tableWrap}>
-							<table className={partsStyles.table}>
+						<div class={styles.tableWrap}>
+							<table class={partsStyles.table}>
 								<thead>
 									<tr>
 										<th />
 										<th>Player</th>
-										<th className={partsStyles.numeric}>K/A</th>
-										<th className={partsStyles.numeric}>D</th>
-										<th className={partsStyles.numeric}>Sp</th>
-										<th className={partsStyles.numeric}>Paint</th>
+										<th class={partsStyles.numeric}>K/A</th>
+										<th class={partsStyles.numeric}>D</th>
+										<th class={partsStyles.numeric}>Sp</th>
+										<th class={partsStyles.numeric}>Paint</th>
 									</tr>
 								</thead>
 								<tbody>
-									{data.teams.flatMap((team, teamIndex) =>
-										team.map((player, i) => (
-											<tr
-												key={`${teamIndex}-${i}`}
-												className={clsx({
-													[partsStyles.highlightRow]: player.isPov,
-												})}
-											>
+									{data.teams.flatMap((team) =>
+										team.map((player) => (
+											<tr class={player.isPov ? partsStyles.highlightRow : ""}>
 												<td>
 													{player.weaponId !== null ? (
 														<WeaponImage
@@ -268,23 +259,14 @@ export function creatorItemContent(item: FeedItem): FeedItemContent | null {
 													)}
 												</td>
 												<td
-													className={clsx(
-														partsStyles.ellipsis,
-														partsStyles.fillCell,
-													)}
+													class={[partsStyles.ellipsis, partsStyles.fillCell]}
 												>
 													{player.name ?? "?"}
 												</td>
-												<td className={partsStyles.numeric}>
-													{player.ka ?? "–"}
-												</td>
-												<td className={partsStyles.numeric}>
-													{player.d ?? "–"}
-												</td>
-												<td className={partsStyles.numeric}>
-													{player.s ?? "–"}
-												</td>
-												<td className={partsStyles.numeric}>
+												<td class={partsStyles.numeric}>{player.ka ?? "–"}</td>
+												<td class={partsStyles.numeric}>{player.d ?? "–"}</td>
+												<td class={partsStyles.numeric}>{player.s ?? "–"}</td>
+												<td class={partsStyles.numeric}>
 													{player.paint ?? "–"}
 												</td>
 											</tr>
@@ -302,48 +284,54 @@ export function creatorItemContent(item: FeedItem): FeedItemContent | null {
 	}
 }
 
-function ArtGallery({
-	pieces,
-	isSmall = true,
-}: {
+function ArtGallery(props: {
 	pieces: Array<{ url: string; description: string | null; createdAt: number }>;
 	isSmall?: boolean;
 }) {
-	const [bigIndex, setBigIndex] = React.useState<number | null>(null);
-	const bigPiece = bigIndex !== null ? pieces[bigIndex] : null;
+	const [bigIndex, setBigIndex] = createSignal<number | null>(null);
+	const bigPiece = () => {
+		const index = bigIndex();
+		return index !== null ? props.pieces[index] : null;
+	};
 
 	return (
 		<div
-			className={clsx(styles.gallery, {
-				[styles.galleryOne]: pieces.length === 1,
-			})}
+			class={[
+				styles.gallery,
+				{ [styles.galleryOne]: props.pieces.length === 1 },
+			]}
 		>
-			{pieces.map((piece, i) => (
+			{props.pieces.map((piece, i) => (
 				<button
-					key={piece.url}
 					type="button"
-					className={styles.galleryButton}
+					class={styles.galleryButton}
 					onClick={() => setBigIndex(i)}
 					aria-label="Open art"
 				>
 					<img
-						src={isSmall ? smallImageFileName(piece.url) : piece.url}
+						src={
+							(props.isSmall ?? true)
+								? smallImageFileName(piece.url)
+								: piece.url
+						}
 						alt=""
 						loading="lazy"
 					/>
 				</button>
 			))}
-			{bigPiece && bigIndex !== null ? (
-				<BigImageDialog
-					art={bigPiece}
-					close={() => setBigIndex(null)}
-					navigation={{
-						index: bigIndex,
-						count: pieces.length,
-						onChange: setBigIndex,
-					}}
-				/>
-			) : null}
+			<Show when={bigPiece()}>
+				{(piece) => (
+					<BigImageDialog
+						art={piece()}
+						close={() => setBigIndex(null)}
+						navigation={{
+							index: bigIndex() ?? 0,
+							count: props.pieces.length,
+							onChange: (index) => setBigIndex(index),
+						}}
+					/>
+				)}
+			</Show>
 		</div>
 	);
 }

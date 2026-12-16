@@ -1,9 +1,9 @@
-import { type LoaderFunctionArgs, redirect } from "react-router";
 import {
 	authSessionStorage,
 	IMPERSONATED_SESSION_KEY,
 	SESSION_KEY,
 } from "~/features/auth/core/session.server";
+import { type LoaderFunctionArgs, redirect } from "~/utils/http";
 import { safeReturnTo } from "~/utils/remix.server";
 import { logInAsSearchParams } from "../dev-tools-search-params";
 import { requireDevTools } from "../dev-tools-utils.server";

@@ -1,4 +1,4 @@
-import type { MiddlewareFunction } from "react-router";
+import type { MiddlewareFunction } from "~/utils/http";
 
 const CORS_HEADERS = {
 	"Access-Control-Allow-Origin": "*",

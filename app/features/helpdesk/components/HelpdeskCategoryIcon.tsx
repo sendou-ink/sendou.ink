@@ -1,9 +1,9 @@
-import clsx from "clsx";
+import { dynamic } from "@solidjs/web";
 import {
 	BookOpen,
 	Bug,
 	CircleCheck,
-	CircleQuestionMark,
+	CircleHelp,
 	Crown,
 	Flag,
 	Gavel,
@@ -16,7 +16,7 @@ import {
 	UserMinus,
 	UserPen,
 	UserPlus,
-} from "lucide-react";
+} from "~/components/icons/lucide";
 import type { HelpdeskCategory } from "../helpdesk-constants";
 import styles from "./HelpdeskCategoryIcon.module.css";
 
@@ -32,7 +32,7 @@ const ICONS: Record<HelpdeskIconKey, LucideIcon> = {
 	LINK_X_RANK: Trophy,
 	MERGE_ACCOUNTS: GitMerge,
 	BUG_REPORT: Bug,
-	QUESTION: CircleQuestionMark,
+	QUESTION: CircleHelp,
 	ADD_PLAYER: UserPlus,
 	REMOVE_PLAYER: UserMinus,
 	CHANGE_CAPTAIN: Crown,
@@ -55,23 +55,23 @@ const TONES: Partial<Record<HelpdeskIconKey, string>> = {
 };
 
 /** The category's icon on a tinted square. */
-export function HelpdeskCategoryIcon({
-	category,
-	size = "md",
-}: {
+export function HelpdeskCategoryIcon(props: {
 	category: HelpdeskIconKey;
 	size?: "sm" | "md";
 }) {
-	const Icon = ICONS[category];
+	const Icon = dynamic(() => ICONS[props.category]);
+	const isSmall = () => props.size === "sm";
 
 	return (
 		<span
-			className={clsx(styles.icon, TONES[category], {
-				[styles.small]: size === "sm",
-			})}
-			aria-hidden
+			class={[
+				styles.icon,
+				TONES[props.category],
+				{ [styles.small]: isSmall() },
+			]}
+			aria-hidden="true"
 		>
-			<Icon size={size === "sm" ? 16 : 20} />
+			<Icon size={isSmall() ? 16 : 20} />
 		</span>
 	);
 }

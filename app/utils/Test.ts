@@ -1,8 +1,5 @@
-import type {
-	ActionFunctionArgs,
-	LoaderFunctionArgs,
-	Params,
-} from "react-router";
+import { createRequestEvent, isResponseEnvelope } from "@solidjs/web";
+import { provideRequestEvent } from "@solidjs/web/storage";
 import type * as v from "valibot";
 import { expect } from "vitest";
 import { REGULAR_USER_TEST_ID } from "~/db/seed/constants";
@@ -18,6 +15,7 @@ import {
 } from "~/features/auth/core/user-context.server";
 import { RENDERS_FIELD_ERRORS_KEY } from "~/form/utils";
 import type { AnySchema } from "~/utils/schema";
+import type { ActionFunctionArgs, LoaderFunctionArgs, Params } from "./http";
 import { logger } from "./logger";
 
 /** User a wrapped action/loader runs as: a pinned seed user or any user id (e.g. one the test created). */
@@ -113,6 +111,65 @@ export function wrappedAction<T extends AnySchema>({
 			}
 		});
 	};
+}
+
+/**
+ * Reads a router query of a feature's `api` folder (`read` calls it) as a request of `user` would, outside a router:
+ * its server function runs in place. What it throws is thrown on, a redirect (which the query itself only records
+ * on the request's response) as a `Response` carrying its `Location`.
+ */
+export async function readQuery<T>(
+	read: () => Promise<T>,
+	{ user }: { user?: TestUser } = {},
+): Promise<T> {
+	const request = new Request("http://app.com/path", {
+		headers: await authHeader(user),
+	});
+	const { user: userFromRequest } = await getUserFromRequest(
+		request,
+		new URL(request.url),
+	);
+
+	const event = createRequestEvent(request);
+	const value = await userAsyncLocalStorage.run({ user: userFromRequest }, () =>
+		provideRequestEvent(event, read),
+	);
+
+	const location = event.response.headers.get("Location");
+	if (location !== null) {
+		throw new Response(null, {
+			status: event.response.status,
+			headers: { Location: location },
+		});
+	}
+
+	return value;
+}
+
+/**
+ * Calls a mutation server function of a feature's `api` folder (`call` calls it) as a request of `user` would,
+ * outside a router: it runs in place and its answer is returned as its caller gets it, the value of a `respond()`
+ * and a `reload()` or `redirect()` as the `Response` it is.
+ */
+export async function callMutation<T>(
+	call: () => Promise<T>,
+	{ user }: { user?: TestUser } = {},
+): Promise<T> {
+	const request = new Request("http://app.com/_server", {
+		method: "POST",
+		headers: await authHeader(user),
+	});
+	const { user: userFromRequest } = await getUserFromRequest(
+		request,
+		new URL(request.url),
+	);
+
+	const result = await userAsyncLocalStorage.run(
+		{ user: userFromRequest },
+		() => provideRequestEvent(createRequestEvent(request), call),
+	);
+
+	return isResponseEnvelope(result) ? (result.value as T) : result;
 }
 
 export function wrappedLoader<T>({

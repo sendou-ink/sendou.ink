@@ -1,4 +1,3 @@
-import type { LoaderFunctionArgs } from "react-router";
 import * as LiveStream from "~/features/live-streams/core/LiveStream";
 import * as MatchProfileRepository from "~/features/match-profile/MatchProfileRepository.server";
 import type {
@@ -11,6 +10,7 @@ import {
 } from "~/features/tournament-bracket/core/Tournament.server";
 import * as TournamentMatchRepository from "~/features/tournament-match/TournamentMatchRepository.server";
 import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import type { SerializeFrom } from "~/utils/remix";
 
 export type TournamentStreamsLoaderData = SerializeFrom<typeof loader>;

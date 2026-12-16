@@ -1,11 +1,11 @@
-import clsx from "clsx";
-import { Check, User, X } from "lucide-react";
-import type * as React from "react";
-import { useTranslation } from "react-i18next";
+import type { JSX } from "@solidjs/web";
 import * as R from "remeda";
+import { type ComponentProps, children, For } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { SpecialWeaponImage } from "~/components/Image";
+import { Check, User, X } from "~/components/icons/lucide";
 import { UserCard } from "~/features/user-card/components/UserCard";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { SPLATTERCOLOR_SCREEN_ID } from "~/modules/in-game-lists/weapon-ids";
 import * as LiveStream from "../core/LiveStream";
 import {
@@ -34,80 +34,83 @@ type CardStream = StreamAccount & {
  * over it, `title` and `aside` side by side below. Without the thumbnail the links and viewer count go below.
  * `screenLegal` marks the thumbnail with whether Splattercolor Screen can be played in the streamed match.
  */
-export function StreamCard({
-	streamer,
-	title,
-	aside,
-	footer,
-	withThumbnail = true,
-	screenLegal,
-	testId,
-}: {
+export function StreamCard(props: {
 	streamer: LiveStream.StreamerStreams<CardStream>;
-	title: React.ReactNode;
-	aside?: React.ReactNode;
-	footer?: React.ReactNode;
+	title: JSX.Element;
+	aside?: JSX.Element;
+	footer?: JSX.Element;
 	withThumbnail?: boolean;
 	screenLegal?: boolean;
 	testId?: string;
 }) {
-	const mostViewed = streamer.streams[0];
-	const streamsInPlatformOrder = R.sortBy(streamer.streams, (stream) =>
-		STREAM_PLATFORMS.indexOf(stream.platform),
-	);
+	const aside = children(() => props.aside);
+	const withThumbnail = () => props.withThumbnail ?? true;
+	const mostViewed = () => props.streamer.streams[0];
+	const streamsInPlatformOrder = () =>
+		R.sortBy(props.streamer.streams, (stream) =>
+			STREAM_PLATFORMS.indexOf(stream.platform),
+		);
 
 	return (
-		<div className={styles.card} data-testid={testId}>
-			{withThumbnail ? (
-				<div className={styles.thumbnailContainer}>
-					<a href={LiveStream.url(mostViewed)} target="_blank" rel="noreferrer">
+		<div class={styles.card} data-testid={props.testId}>
+			{withThumbnail() ? (
+				<div class={styles.thumbnailContainer}>
+					<a
+						href={LiveStream.url(mostViewed())}
+						target="_blank"
+						rel="noreferrer"
+					>
 						<img
 							alt=""
-							src={LiveStream.thumbnailSrc(mostViewed)}
+							src={LiveStream.thumbnailSrc(mostViewed())}
 							width={320}
 							height={180}
-							className={styles.thumbnail}
+							class={styles.thumbnail}
 						/>
 					</a>
-					<div className={clsx(styles.overlay, styles.platforms)}>
-						{streamsInPlatformOrder.map((stream) => (
-							<a
-								key={LiveStream.key(stream)}
-								href={LiveStream.url(stream)}
-								target="_blank"
-								rel="noreferrer"
-								aria-label={STREAM_PLATFORM_NAMES[stream.platform]}
-								title={STREAM_PLATFORM_NAMES[stream.platform]}
-								className={clsx(
-									styles.platformLink,
-									PLATFORM_CLASS_NAMES[stream.platform],
-								)}
-							>
-								<StreamPlatformIcon
-									platform={stream.platform}
-									className={styles.platformIcon}
-								/>
-							</a>
-						))}
+					<div class={[styles.overlay, styles.platforms]}>
+						<For
+							each={streamsInPlatformOrder()}
+							keyed={(stream) => LiveStream.key(stream)}
+						>
+							{(stream) => (
+								<a
+									href={LiveStream.url(stream())}
+									target="_blank"
+									rel="noreferrer"
+									aria-label={STREAM_PLATFORM_NAMES[stream().platform]}
+									title={STREAM_PLATFORM_NAMES[stream().platform]}
+									class={[
+										styles.platformLink,
+										PLATFORM_CLASS_NAMES[stream().platform],
+									]}
+								>
+									<StreamPlatformIcon
+										platform={stream().platform}
+										class={styles.platformIcon}
+									/>
+								</a>
+							)}
+						</For>
 					</div>
 					<ViewerCount
-						count={streamer.viewerCount}
-						className={clsx(styles.overlay, styles.overlayViewerCount)}
+						count={props.streamer.viewerCount}
+						class={`${styles.overlay} ${styles.overlayViewerCount}`}
 					/>
-					{screenLegal !== undefined ? (
-						<ScreenLegality screenLegal={screenLegal} />
+					{props.screenLegal !== undefined ? (
+						<ScreenLegality screenLegal={props.screenLegal} />
 					) : null}
 				</div>
 			) : null}
-			<div className={styles.info}>
-				<div className={styles.title}>{title}</div>
-				{aside ? <div className={styles.aside}>{aside}</div> : null}
+			<div class={styles.info}>
+				<div class={styles.title}>{props.title}</div>
+				{aside() ? <div class={styles.aside}>{aside()}</div> : null}
 			</div>
-			{footer}
-			{withThumbnail ? null : (
-				<div className={styles.compactLinks}>
-					<StreamWatchLinks streams={streamsInPlatformOrder} />
-					<ViewerCount count={streamer.viewerCount} />
+			{props.footer}
+			{withThumbnail() ? null : (
+				<div class={styles.compactLinks}>
+					<StreamWatchLinks streams={streamsInPlatformOrder()} />
+					<ViewerCount count={props.streamer.viewerCount} />
 				</div>
 			)}
 		</div>
@@ -115,67 +118,60 @@ export function StreamCard({
 }
 
 /** Avatar and name of the streamer, opening their user card. */
-export function StreamCardUser({
-	user,
-}: {
-	user: React.ComponentProps<typeof Avatar>["user"] & {
+export function StreamCardUser(props: {
+	user: ComponentProps<typeof Avatar>["user"] & {
 		id: number;
 		username: string;
 	};
 }) {
 	return (
-		<UserCard userId={user.id}>
-			<span className={styles.user}>
-				<Avatar size="xxs" user={user} />
-				<span className="truncate">{user.username}</span>
+		<UserCard userId={props.user.id}>
+			<span class={styles.user}>
+				<Avatar size="xxs" user={props.user} />
+				<span class="truncate">{props.user.username}</span>
 			</span>
 		</UserCard>
 	);
 }
 
-function ScreenLegality({ screenLegal }: { screenLegal: boolean }) {
+function ScreenLegality(props: { screenLegal: boolean }) {
 	const { t } = useTranslation(["common", "weapons"]);
 
-	const label = t(
-		screenLegal
-			? "common:streams.screen.allowed"
-			: "common:streams.screen.banned",
-		{ special: t("weapons:SPECIAL_19") },
-	);
-	const Icon = screenLegal ? Check : X;
+	const label = () =>
+		t(
+			props.screenLegal
+				? "common:streams.screen.allowed"
+				: "common:streams.screen.banned",
+			{ special: t("weapons:SPECIAL_19") },
+		);
 
 	return (
 		<span
-			className={clsx(styles.overlay, styles.screenLegality)}
-			title={label}
+			class={[styles.overlay, styles.screenLegality]}
+			title={label()}
 			data-testid={
-				screenLegal ? "stream-screen-allowed" : "stream-screen-banned"
+				props.screenLegal ? "stream-screen-allowed" : "stream-screen-banned"
 			}
 		>
 			<SpecialWeaponImage
 				specialWeaponId={SPLATTERCOLOR_SCREEN_ID}
 				size={18}
-				alt={label}
+				alt={label()}
 			/>
-			<Icon
-				className={screenLegal ? styles.screenLegal : styles.screenBanned}
-				aria-hidden
-			/>
+			{props.screenLegal ? (
+				<Check class={styles.screenLegal} aria-hidden="true" />
+			) : (
+				<X class={styles.screenBanned} aria-hidden="true" />
+			)}
 		</span>
 	);
 }
 
-function ViewerCount({
-	count,
-	className,
-}: {
-	count: number;
-	className?: string;
-}) {
+function ViewerCount(props: { count: number; class?: string }) {
 	return (
-		<span className={clsx(styles.viewerCount, className)}>
+		<span class={[styles.viewerCount, props.class]}>
 			<User />
-			{count}
+			{props.count}
 		</span>
 	);
 }

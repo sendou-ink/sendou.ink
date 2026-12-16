@@ -1,10 +1,11 @@
-import { ChevronDown, ChevronUp, Plus, Trash } from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
+import type { JSX } from "@solidjs/web";
 import { isDeepEqual, omit } from "remeda";
+import { type Accessor, createMemo, createUniqueId, For } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouLabel } from "~/components/elements/Label";
 import { FormMessage } from "~/components/FormMessage";
+import { ChevronDown, ChevronUp, Plus, Trash } from "~/components/icons/lucide";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { FormFieldProps } from "../types";
 import { errorMessageId, infoMessageId } from "../utils";
 import styles from "./ArrayFormField.module.css";
@@ -14,7 +15,8 @@ type ArrayFormFieldProps = Omit<FormFieldProps<"array">, "field"> & {
 	name: string;
 	value: unknown[];
 	onChange: (value: unknown[]) => void;
-	renderItem: (index: number, name: string) => React.ReactNode;
+	/** Renders the item at `index`; both are accessors as an item keeps its row when items move. */
+	renderItem: (index: Accessor<number>, name: Accessor<string>) => JSX.Element;
 	isObjectArray?: boolean;
 	sortable?: boolean;
 	itemInitialValue?: unknown;
@@ -23,38 +25,27 @@ type ArrayFormFieldProps = Omit<FormFieldProps<"array">, "field"> & {
 	disabled?: boolean;
 };
 
-export function ArrayFormField({
-	label,
-	name,
-	bottomText,
-	error,
-	min = 0,
-	max,
-	value,
-	onChange,
-	renderItem,
-	isObjectArray,
-	sortable,
-	itemInitialValue,
-	addable = true,
-	canRemoveItem,
-	disabled,
-}: ArrayFormFieldProps) {
+export function ArrayFormField(props: ArrayFormFieldProps) {
 	const { t } = useTranslation(["common"]);
-	const labelId = React.useId();
+	const labelId = createUniqueId();
 	const { translatedLabel, translatedBottomText, translatedError } =
-		useTranslatedTexts({ label, bottomText, error });
+		useTranslatedTexts({
+			label: () => props.label,
+			bottomText: () => props.bottomText,
+			error: () => props.error,
+		});
 
-	const count = value.length;
+	const min = () => props.min ?? 0;
+	const count = () => props.value.length;
 	// an empty array still shows one input; the value stays empty until edited
-	const minVisible = Math.max(min, 1);
-	const visibleCount = Math.max(count, minVisible);
+	const minVisible = () => Math.max(min(), 1);
+	const visibleCount = () => Math.max(count(), minVisible());
 
 	const makeNewItem = () => {
 		const baseValue =
-			itemInitialValue !== undefined
-				? itemInitialValue
-				: isObjectArray
+			props.itemInitialValue !== undefined
+				? props.itemInitialValue
+				: props.isObjectArray
 					? {}
 					: undefined;
 		return typeof baseValue === "object" && baseValue !== null
@@ -67,16 +58,16 @@ export function ArrayFormField({
 
 	const handleAdd = () => {
 		// pad up to the visible rows first so the added item appears below the placeholder row
-		const padded = [...value];
-		while (padded.length < visibleCount) {
+		const padded = [...props.value];
+		while (padded.length < visibleCount()) {
 			padded.push(makeNewItem());
 		}
-		onChange([...padded, makeNewItem()]);
+		props.onChange([...padded, makeNewItem()]);
 	};
 
 	// an untouched item still equals the template, like the empty-array placeholder
 	const isPristineItem = (item: unknown) => {
-		const template = itemInitialValue;
+		const template = props.itemInitialValue;
 		if (typeof template === "object" && template !== null) {
 			if (typeof item !== "object" || item === null) return true;
 			return isDeepEqual(
@@ -91,107 +82,122 @@ export function ArrayFormField({
 
 	// a single pristine row is the placeholder, so no remove button; a lone edited row stays removable
 	const canRemoveAt = (index: number) =>
-		!disabled &&
-		(canRemoveItem ? canRemoveItem(value[index], index) : true) &&
-		count > min &&
-		(count > minVisible || !isPristineItem(value[index]));
+		!props.disabled &&
+		(props.canRemoveItem
+			? props.canRemoveItem(props.value[index], index)
+			: true) &&
+		count() > min() &&
+		(count() > minVisible() || !isPristineItem(props.value[index]));
 
 	const handleRemoveAt = (index: number) => {
-		const next = value.filter((_, i) => i !== index);
+		const next = props.value.filter((_, i) => i !== index);
 		// a lone pristine row would still fail validation on submit, so collapse to empty
-		onChange(next.length === 1 && isPristineItem(next[0]) ? [] : next);
+		props.onChange(next.length === 1 && isPristineItem(next[0]) ? [] : next);
 	};
 
-	const itemKey = (idx: number) => {
-		if (!isObjectArray) return idx;
-		return ((value[idx] as Record<string, unknown>)?._key as string) ?? idx;
-	};
+	const rows = createMemo(() =>
+		Array.from({ length: visibleCount() }, (_, idx) => ({
+			key: props.isObjectArray
+				? (((props.value[idx] as Record<string, unknown> | undefined)?._key as
+						| string
+						| undefined) ?? idx)
+				: idx,
+		})),
+	);
 
 	// primitive arrays render inline without the fieldset header that carries the reorder controls
-	const isSortable = Boolean(sortable) && isObjectArray && !disabled;
+	const isSortable = () =>
+		Boolean(props.sortable) && Boolean(props.isObjectArray) && !props.disabled;
 
 	const handleMoveAt = (index: number, direction: 1 | -1) => {
 		const target = index + direction;
-		if (target < 0 || target >= count) return;
+		if (target < 0 || target >= count()) return;
 
-		const next = [...value];
+		const next = [...props.value];
 		[next[index], next[target]] = [next[target], next[index]];
-		onChange(next);
+		props.onChange(next);
 	};
 
 	return (
 		<FormFieldGroup
-			labelledBy={translatedLabel ? labelId : undefined}
-			name={name}
-			error={translatedError}
-			bottomText={translatedError ? undefined : translatedBottomText}
-			className="stack md w-full"
+			labelledBy={translatedLabel() ? labelId : undefined}
+			name={props.name}
+			error={translatedError()}
+			bottomText={translatedError() ? undefined : translatedBottomText()}
+			class="stack md w-full"
 		>
-			{translatedLabel ? (
-				<div id={labelId} className="text-xs font-semi-bold">
-					{translatedLabel}
+			{translatedLabel() ? (
+				<div id={labelId} class="text-xs font-semi-bold">
+					{translatedLabel()}
 				</div>
 			) : null}
-			{isObjectArray
-				? Array.from({ length: visibleCount }).map((_, idx) => (
-						<ArrayItemFieldset
-							key={itemKey(idx)}
-							index={idx}
-							canRemove={canRemoveAt(idx)}
-							removeButtonTestId={`${name}-remove-item-button`}
-							onRemove={() => handleRemoveAt(idx)}
-							sortable={isSortable}
-							canMoveUp={idx > 0}
-							canMoveDown={idx < count - 1}
-							onMoveUp={() => handleMoveAt(idx, -1)}
-							onMoveDown={() => handleMoveAt(idx, 1)}
-						>
-							{renderItem(idx, `${name}[${idx}]`)}
-						</ArrayItemFieldset>
-					))
-				: Array.from({ length: visibleCount }).map((_, idx) => (
-						<div key={itemKey(idx)} className={styles.itemRow}>
-							<div className={styles.itemInput}>
-								{renderItem(idx, `${name}[${idx}]`)}
-							</div>
-							{canRemoveAt(idx) ? (
-								<div className={styles.removeButtonColumn}>
-									{/* same height as the item's label so the button lines up with the input, not the error below it */}
-									<span aria-hidden className={styles.labelSpacer}>
-										<SendouLabel>&nbsp;</SendouLabel>
-									</span>
-									<SendouButton
-										icon={<Trash />}
-										aria-label="Remove item"
-										size="small"
-										variant="minimal-destructive"
-										onClick={() => handleRemoveAt(idx)}
-										className={styles.removeButton}
-										data-testid={`${name}-remove-item-button`}
-									/>
+			<For each={rows()} keyed={(row) => row.key}>
+				{(_, index) => {
+					const itemName = () => `${props.name}[${index()}]`;
+
+					return (
+						<>
+							{props.isObjectArray ? (
+								<ArrayItemFieldset
+									index={index()}
+									canRemove={canRemoveAt(index())}
+									removeButtonTestId={`${props.name}-remove-item-button`}
+									onRemove={() => handleRemoveAt(index())}
+									sortable={isSortable()}
+									canMoveUp={index() > 0}
+									canMoveDown={index() < count() - 1}
+									onMoveUp={() => handleMoveAt(index(), -1)}
+									onMoveDown={() => handleMoveAt(index(), 1)}
+								>
+									{props.renderItem(index, itemName)}
+								</ArrayItemFieldset>
+							) : (
+								<div class={styles.itemRow}>
+									<div class={styles.itemInput}>
+										{props.renderItem(index, itemName)}
+									</div>
+									{canRemoveAt(index()) ? (
+										<div class={styles.removeButtonColumn}>
+											{/* same height as the item's label so the button lines up with the input, not the error below it */}
+											<span aria-hidden="true" class={styles.labelSpacer}>
+												<SendouLabel>{" "}</SendouLabel>
+											</span>
+											<SendouButton
+												icon={<Trash />}
+												aria-label="Remove item"
+												size="small"
+												variant="minimal-destructive"
+												onClick={() => handleRemoveAt(index())}
+												class={styles.removeButton}
+												data-testid={`${props.name}-remove-item-button`}
+											/>
+										</div>
+									) : null}
 								</div>
-							) : null}
-						</div>
-					))}
-			{translatedError ? (
-				<FormMessage type="error" id={errorMessageId(name)}>
-					{translatedError}
+							)}
+						</>
+					);
+				}}
+			</For>
+			{translatedError() ? (
+				<FormMessage type="error" id={errorMessageId(props.name)}>
+					{translatedError()}
 				</FormMessage>
 			) : null}
-			{translatedBottomText && !translatedError ? (
-				<FormMessage type="info" id={infoMessageId(name)}>
-					{translatedBottomText}
+			{translatedBottomText() && !translatedError() ? (
+				<FormMessage type="info" id={infoMessageId(props.name)}>
+					{translatedBottomText()}
 				</FormMessage>
 			) : null}
-			{addable ? (
+			{(props.addable ?? true) ? (
 				<SendouButton
 					size="small"
 					variant="outlined"
 					icon={<Plus />}
 					onClick={handleAdd}
-					isDisabled={count >= max || disabled}
-					className="m-0-auto"
-					data-testid={`${name}-add-item-button`}
+					isDisabled={count() >= props.max || props.disabled}
+					class="m-0-auto"
+					data-testid={`${props.name}-add-item-button`}
 				>
 					{t("common:actions.add")}
 				</SendouButton>
@@ -200,20 +206,9 @@ export function ArrayFormField({
 	);
 }
 
-function ArrayItemFieldset({
-	index,
-	children,
-	canRemove,
-	removeButtonTestId,
-	onRemove,
-	sortable,
-	canMoveUp,
-	canMoveDown,
-	onMoveUp,
-	onMoveDown,
-}: {
+function ArrayItemFieldset(props: {
 	index: number;
-	children: React.ReactNode;
+	children: JSX.Element;
 	canRemove: boolean;
 	removeButtonTestId?: string;
 	onRemove: () => void;
@@ -224,10 +219,10 @@ function ArrayItemFieldset({
 	onMoveDown?: () => void;
 }) {
 	return (
-		<fieldset className={styles.card}>
-			<div className={styles.header}>
-				<legend className={styles.headerLabel}>#{index + 1}</legend>
-				{sortable ? (
+		<fieldset class={styles.card}>
+			<div class={styles.header}>
+				<legend class={styles.headerLabel}>#{props.index + 1}</legend>
+				{props.sortable ? (
 					<>
 						<SendouButton
 							shape="circle"
@@ -235,8 +230,8 @@ function ArrayItemFieldset({
 							aria-label="Move down"
 							size="small"
 							variant="minimal"
-							onClick={onMoveDown}
-							isDisabled={!canMoveDown}
+							onClick={() => props.onMoveDown?.()}
+							isDisabled={!props.canMoveDown}
 						/>
 						<SendouButton
 							shape="circle"
@@ -244,24 +239,24 @@ function ArrayItemFieldset({
 							aria-label="Move up"
 							size="small"
 							variant="minimal"
-							onClick={onMoveUp}
-							isDisabled={!canMoveUp}
+							onClick={() => props.onMoveUp?.()}
+							isDisabled={!props.canMoveUp}
 						/>
 					</>
 				) : null}
 				<SendouButton
-					className={canRemove ? undefined : "invisible"}
+					class={props.canRemove ? undefined : "invisible"}
 					shape="circle"
 					icon={<Trash />}
 					aria-label="Remove item"
 					size="small"
 					variant="minimal-destructive"
-					onClick={onRemove}
-					isDisabled={!canRemove}
-					data-testid={removeButtonTestId}
+					onClick={() => props.onRemove()}
+					isDisabled={!props.canRemove}
+					data-testid={props.removeButtonTestId}
 				/>
 			</div>
-			<div className={styles.content}>{children}</div>
+			<div class={styles.content}>{props.children}</div>
 		</fieldset>
 	);
 }

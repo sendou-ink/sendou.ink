@@ -5,9 +5,10 @@ export class LimitReachedError extends Error {
 	}
 }
 
+/** Another request changed what this one was working on first: the user acted on state that is no longer current. */
 export class ConcurrentModificationError extends Error {
-	constructor(message: string) {
-		super(message);
+	constructor(message: string, options?: ErrorOptions) {
+		super(message, options);
 		this.name = "ConcurrentModificationError";
 	}
 }

@@ -176,15 +176,16 @@ export class BroadcastDashboardPage {
 
 	/** Presses Take while the server can't be reached: the request fails on the network. */
 	async takeUnreachable() {
-		const isAction = (url: URL) =>
-			url.pathname === `${broadcastDashboardPage(this.pageArgs)}.data`;
+		const isAction = (url: URL) => url.pathname.startsWith("/_server/");
 		await this.page.route(isAction, (route) =>
 			route.request().method() === "POST"
 				? route.abort("connectionrefused")
 				: route.continue(),
 		);
-		const failed = this.page.waitForEvent("requestfailed", (request) =>
-			isAction(new URL(request.url())),
+		const failed = this.page.waitForEvent(
+			"requestfailed",
+			(request) =>
+				request.method() === "POST" && isAction(new URL(request.url())),
 		);
 		await this.locators.takeButton.click();
 		await failed;

@@ -1,4 +1,3 @@
-import { redirect } from "react-router";
 import { requireUser } from "~/features/auth/core/user.server";
 import { notify } from "~/features/notifications/core/notify.server";
 import * as PlusSuggestionRepository from "~/features/plus-suggestions/PlusSuggestionRepository.server";
@@ -9,6 +8,7 @@ import {
 } from "~/features/plus-voting/core";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { defineAction } from "~/form/define-action.server";
+import { redirect } from "~/utils/http";
 import { badRequestIfFalsy, errorToastIfFalsy } from "~/utils/remix.server";
 import { PLUS_TIERS } from "../plus-suggestions-constants";
 import { newSuggestionFormSchemaServer } from "../plus-suggestions-schemas.server";

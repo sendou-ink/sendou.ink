@@ -1,4 +1,3 @@
-import { redirect } from "react-router";
 import * as R from "remeda";
 import * as ArtRepository from "~/features/art/ArtRepository.server";
 import { userArtPage } from "~/features/art/art-urls";
@@ -10,6 +9,7 @@ import {
 	requireRole,
 } from "~/modules/permissions/guards.server";
 import { databaseTimestampNow } from "~/utils/dates";
+import { redirect } from "~/utils/http";
 import { badRequestIfFalsy, errorToastIfFalsy } from "~/utils/remix.server";
 import { ART_FORM_MAX_BODY_BYTES } from "../art-image";
 import { uploadArtImage } from "../art-image.server";

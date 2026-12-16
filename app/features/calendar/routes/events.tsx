@@ -1,45 +1,36 @@
-import { Check, Clipboard, Link as LinkIcon, RefreshCcw } from "lucide-react";
-import { useTranslation } from "react-i18next";
-import { Link, type MetaFunction, useLoaderData } from "react-router";
-import { ActionButton } from "~/components/ActionButton";
+import { createMemo, Show } from "solid-js";
 import { EmptyState } from "~/components/EmptyState";
 import { EventsList } from "~/components/EventsList";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouPopover } from "~/components/elements/Popover";
+import {
+	Check,
+	Clipboard,
+	Link as LinkIcon,
+	RefreshCcw,
+} from "~/components/icons/lucide";
 import { Main } from "~/components/Main";
 import { SubNav, SubNavLink } from "~/components/SubNav";
-import { action } from "~/features/availability/actions/events.server";
-import { eventsActionSchema } from "~/features/availability/availability-schemas";
+import * as scheduleQueries from "~/features/availability/api/schedule-queries";
 import { scheduleWeekSearchParams } from "~/features/availability/availability-search-params";
 import { MySchedule } from "~/features/availability/components/MySchedule";
-import { timezoneMiddleware } from "~/features/timezone/timezone-middleware.server";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
+import { useMetaTags } from "~/hooks/useMetaTags";
+import { useMutation } from "~/hooks/useMutation";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParam } from "~/modules/search-params/hooks";
-import { metaTags, ogPageImage } from "~/utils/remix";
+import { ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { CALENDAR_PAGE, EVENTS_PAGE } from "~/utils/urls";
+import * as mutations from "../api/events-mutations";
+import * as queries from "../api/events-queries";
 import {
 	calendarEventsSearchParams,
 	VIEW_FILTERS,
 	type ViewFilter,
 } from "../calendar-search-params";
 import { eventsIcalFeed } from "../calendar-urls";
-import type { EventsLoaderData } from "../loaders/events.server";
-import { loader } from "../loaders/events.server";
-import type { Route } from "./+types/events";
 import styles from "./events.module.css";
-
-export { action, loader };
-
-export const middleware: Route.MiddlewareFunction[] = [timezoneMiddleware];
-
-export const meta: MetaFunction = (args) => {
-	return metaTags({
-		title: "Events",
-		image: ogPageImage("calendar"),
-		location: args.location,
-	});
-};
 
 export const handle: SendouRouteHandle = {
 	i18n: ["calendar", "schedule"],
@@ -47,89 +38,97 @@ export const handle: SendouRouteHandle = {
 
 export default function EventsPage() {
 	const { t } = useTranslation(["calendar"]);
-	const data = useLoaderData<EventsLoaderData>();
+	const events = createMemo(() => queries.userEvents());
+	const mySchedule = createMemo(() => scheduleQueries.mySchedule());
+	const calendarFeedToken = createMemo(() => queries.calendarFeedToken());
 	const [viewParam] = useSearchParam(calendarEventsSearchParams, "view");
 	const [week] = useSearchParam(scheduleWeekSearchParams, "week");
 
-	const defaultFilter =
-		VIEW_FILTERS.find((key) => data[key].length > 0) ?? "registered";
-	const filter = viewParam ?? defaultFilter;
+	useMetaTags(() => ({
+		title: "Events",
+		image: ogPageImage("calendar"),
+	}));
 
-	const viewLabels: Record<ViewFilter, string> = {
-		registered: `${t("calendar:events.view.registered")} (${data.registered.length})`,
-		hosting: `${t("calendar:events.view.hosting")} (${data.hosting.length})`,
-		scrims: `${t("calendar:events.view.scrims")} (${data.scrims.length})`,
-		team: `${t("calendar:events.view.team")} (${data.team.length})`,
-		saved: `${t("calendar:events.view.saved")} (${data.saved.length})`,
-		organization: `${t("calendar:events.view.organization")} (${data.organization.length})`,
-	};
+	const defaultFilter = () =>
+		VIEW_FILTERS.find((key) => events()[key].length > 0) ?? "registered";
+	const filter = () => viewParam() ?? defaultFilter();
 
-	const shownEvents = data[filter];
+	const viewLabels = (): Record<ViewFilter, string> => ({
+		registered: `${t("calendar:events.view.registered")} (${events().registered.length})`,
+		hosting: `${t("calendar:events.view.hosting")} (${events().hosting.length})`,
+		scrims: `${t("calendar:events.view.scrims")} (${events().scrims.length})`,
+		team: `${t("calendar:events.view.team")} (${events().team.length})`,
+		saved: `${t("calendar:events.view.saved")} (${events().saved.length})`,
+		organization: `${t("calendar:events.view.organization")} (${events().organization.length})`,
+	});
 
-	const hasNoEventsAtAll = VIEW_FILTERS.every((key) => data[key].length === 0);
+	const shownEvents = () => events()[filter()];
+
+	const hasNoEventsAtAll = () =>
+		VIEW_FILTERS.every((key) => events()[key].length === 0);
 
 	return (
-		<Main className="stack lg">
+		<Main class="stack lg">
 			{/* keyed on the week and timezone so a revalidation across Monday midnight or into
 			    another timezone resets the editor instead of leaving it holding the old days */}
-			<MySchedule
-				key={`${data.mySchedule.timezone}-${data.mySchedule.weeks[0].weekStartsAt}`}
-				data={data.mySchedule}
-				teams={data.myTeams}
-			/>
+			<Show
+				when={`${mySchedule().schedule.timezone}-${mySchedule().schedule.weeks[0].weekStartsAt}`}
+				keyed
+			>
+				{(_scheduleKey) => (
+					<MySchedule data={mySchedule().schedule} teams={mySchedule().teams} />
+				)}
+			</Show>
 			<div>
-				<div className={styles.eventsListHeader}>
-					<div className="stack horizontal sm items-center">
-						<h2 className="text-lg mx-2">{t("calendar:events.title")}</h2>
-						<CalendarFeedPopover token={data.calendarFeedToken} />
+				<div class={styles.eventsListHeader}>
+					<div class="stack horizontal sm items-center">
+						<h2 class="text-lg mx-2">{t("calendar:events.title")}</h2>
+						<CalendarFeedPopover token={calendarFeedToken()} />
 					</div>
-					{hasNoEventsAtAll ? null : (
-						<SubNav secondary className={styles.subNav}>
+					{hasNoEventsAtAll() ? null : (
+						<SubNav secondary class={styles.subNav}>
 							{VIEW_FILTERS.map((value) => (
 								<SubNavLink
-									key={value}
 									to={scheduleWeekSearchParams.href(
 										calendarEventsSearchParams.href(EVENTS_PAGE, {
 											view: value,
 										}),
-										{ week },
+										{ week: week() },
 									)}
 									secondary
 									controlled
-									active={filter === value}
-									defaultShouldRevalidate={false}
+									active={filter() === value}
 									preventScrollReset
 								>
-									{viewLabels[value]}
+									{viewLabels()[value]}
 								</SubNavLink>
 							))}
 						</SubNav>
 					)}
 				</div>
-				{hasNoEventsAtAll ? (
+				{hasNoEventsAtAll() ? (
 					<EmptyState navItem="calendar">
 						{t("calendar:events.emptyAll")}{" "}
-						<Link to={CALENDAR_PAGE}>
-							{t("calendar:events.findOnCalendar")}
-						</Link>
+						<a href={CALENDAR_PAGE}>{t("calendar:events.findOnCalendar")}</a>
 					</EmptyState>
-				) : shownEvents.length === 0 ? (
+				) : shownEvents().length === 0 ? (
 					<EmptyState navItem="calendar">
 						{t("calendar:events.empty")}
 					</EmptyState>
 				) : (
-					<EventsList events={shownEvents} />
+					<EventsList events={shownEvents()} />
 				)}
 			</div>
 		</Main>
 	);
 }
 
-function CalendarFeedPopover({ token }: { token: string | null }) {
+function CalendarFeedPopover(props: { token: string | null }) {
 	const { t } = useTranslation(["calendar", "common"]);
 	const { copyToClipboard, copySuccess } = useCopyToClipboard();
+	const generateToken = useMutation(mutations.generateCalendarFeedToken);
 
-	const url = token ? eventsIcalFeed(token) : null;
+	const url = () => (props.token ? eventsIcalFeed(props.token) : null);
 
 	return (
 		<SendouPopover
@@ -140,48 +139,53 @@ function CalendarFeedPopover({ token }: { token: string | null }) {
 			}
 			popoverClassName={styles.feedPopover}
 		>
-			<div className="stack sm">
-				<p className="text-xs text-lighter">
+			<div class="stack sm">
+				<p class="text-xs text-lighter">
 					{t("calendar:events.feed.explanation")}
 				</p>
-				{url ? (
-					<>
-						<input
-							key={url}
-							defaultValue={url}
-							readOnly
-							aria-label={t("calendar:icalFeed")}
-						/>
+				<Show
+					when={url()}
+					keyed
+					fallback={
 						<SendouButton
-							size="miniscule"
-							variant="minimal"
-							onClick={() => copyToClipboard(url)}
-							icon={copySuccess ? <Check /> : <Clipboard />}
+							size="small"
+							isPending={generateToken.pending()}
+							onClick={() => void generateToken()}
 						>
-							{t("common:actions.copyToClipboard")}
+							{t("calendar:events.feed.create")}
 						</SendouButton>
-						<p className="text-xs text-lighter">
-							{t("calendar:events.feed.resetExplanation")}
-						</p>
-						<ActionButton
-							schema={eventsActionSchema}
-							action="GENERATE_CALENDAR_FEED_TOKEN"
-							size="miniscule"
-							variant="minimal-destructive"
-							icon={<RefreshCcw />}
-						>
-							{t("calendar:events.feed.reset")}
-						</ActionButton>
-					</>
-				) : (
-					<ActionButton
-						schema={eventsActionSchema}
-						action="GENERATE_CALENDAR_FEED_TOKEN"
-						size="small"
-					>
-						{t("calendar:events.feed.create")}
-					</ActionButton>
-				)}
+					}
+				>
+					{(feedUrl) => (
+						<>
+							<input
+								value={feedUrl}
+								readonly
+								aria-label={t("calendar:icalFeed")}
+							/>
+							<SendouButton
+								size="miniscule"
+								variant="minimal"
+								onClick={() => copyToClipboard(feedUrl)}
+								icon={copySuccess() ? <Check /> : <Clipboard />}
+							>
+								{t("common:actions.copyToClipboard")}
+							</SendouButton>
+							<p class="text-xs text-lighter">
+								{t("calendar:events.feed.resetExplanation")}
+							</p>
+							<SendouButton
+								size="miniscule"
+								variant="minimal-destructive"
+								icon={<RefreshCcw />}
+								isPending={generateToken.pending()}
+								onClick={() => void generateToken()}
+							>
+								{t("calendar:events.feed.reset")}
+							</SendouButton>
+						</>
+					)}
+				</Show>
 			</div>
 		</SendouPopover>
 	);

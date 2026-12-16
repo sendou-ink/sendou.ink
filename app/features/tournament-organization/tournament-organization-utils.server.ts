@@ -1,5 +1,5 @@
-import type { LoaderFunctionArgs } from "react-router";
 import * as v from "valibot";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import { notFoundIfNullish, parseParams } from "~/utils/remix.server";
 import * as TournamentOrganizationRepository from "./TournamentOrganizationRepository.server";
 

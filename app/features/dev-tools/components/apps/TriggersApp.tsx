@@ -1,12 +1,13 @@
-import { Bell, Clapperboard, Zap } from "lucide-react";
-import * as React from "react";
-import { useFetcher, useLocation } from "react-router";
+import { useLocation } from "@solidjs/router";
+import { createSignal, For, onSettled, Show } from "solid-js";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
 import { SendouSection } from "~/components/elements/Section";
 import { SendouSwitch } from "~/components/elements/Switch";
 import { toastQueue } from "~/components/elements/Toast";
+import { Bell, Clapperboard, Zap } from "~/components/icons/lucide";
 import { useUser } from "~/features/auth/core/user";
 import { scannerSearchParams } from "~/features/scanner/scanner-search-params";
+import { useFetcher } from "~/glue/fetcher";
 import { usePersistedState } from "~/modules/persisted-state/hooks";
 import { SCANNER_PAGE } from "~/utils/urls";
 import { postDev } from "../../core/dev-api";
@@ -21,7 +22,7 @@ export const triggersDevApp: DevApp = {
 	title: "Triggers",
 	description:
 		"Toasts, error pages, notifications, ads and scanner clips on demand",
-	icon: <Zap />,
+	icon: () => <Zap />,
 	size: "md",
 	Component: TriggersApp,
 };
@@ -39,7 +40,7 @@ const ERROR_PAGES: Array<{
 
 function TriggersApp() {
 	return (
-		<div className="stack md">
+		<div class="stack md">
 			<ToastsSection />
 			<ErrorPagesSection />
 			<NotificationsSection />
@@ -52,7 +53,7 @@ function TriggersApp() {
 function ToastsSection() {
 	const location = useLocation();
 
-	// the redirect toast params belong to no search params definition, root.tsx reads them by hand too
+	// the redirect toast params belong to no search params definition, the root layout reads them by hand too
 	const redirectToastHref = () => {
 		const search = new URLSearchParams(location.search);
 		search.set("__success", "Toast set by a server redirect");
@@ -61,10 +62,10 @@ function ToastsSection() {
 
 	return (
 		<SendouSection title="Toasts">
-			<p className="text-xs text-lighter">
+			<p class="text-xs text-lighter">
 				The client queue directly, or the way an action's redirect asks for one
 			</p>
-			<div className="stack horizontal sm flex-wrap">
+			<div class="stack horizontal sm flex-wrap">
 				<SendouButton
 					variant="outlined-success"
 					size="small"
@@ -112,14 +113,13 @@ function ToastsSection() {
 function ErrorPagesSection() {
 	return (
 		<SendouSection title="Error pages">
-			<p className="text-xs text-lighter">
+			<p class="text-xs text-lighter">
 				Opens a page whose loader throws, or whose component throws while
 				rendering
 			</p>
-			<div className="stack horizontal sm flex-wrap">
+			<div class="stack horizontal sm flex-wrap">
 				{ERROR_PAGES.map((errorPage) => (
 					<LinkButton
-						key={errorPage.kind}
 						to={devErrorUrl(errorPage.kind)}
 						variant="outlined"
 						size="small"
@@ -134,14 +134,14 @@ function ErrorPagesSection() {
 
 function NotificationsSection() {
 	const user = useUser();
-	const { load, data } = useFetcher<DevNotificationsLoaderData>();
-	const [type, setType] = React.useState("SQ_NEW_MATCH");
-	const [pending, setPending] = React.useState<"one" | "all" | null>(null);
-	const [result, setResult] = React.useState<string | null>(null);
+	const fetcher = useFetcher<DevNotificationsLoaderData>();
+	const [type, setType] = createSignal("SQ_NEW_MATCH");
+	const [pending, setPending] = createSignal<"one" | "all" | null>(null);
+	const [result, setResult] = createSignal<string | null>(null);
 
-	React.useEffect(() => {
-		load(DEV_NOTIFICATIONS_URL);
-	}, [load]);
+	onSettled(() => {
+		void fetcher.load(DEV_NOTIFICATIONS_URL);
+	});
 
 	const send = async (sentType: string, which: "one" | "all") => {
 		setPending(which);
@@ -159,48 +159,56 @@ function NotificationsSection() {
 
 	return (
 		<SendouSection title="Notifications">
-			<p className="text-xs text-lighter">
+			<p class="text-xs text-lighter">
 				Sample data of each type to you, in-app only. Never a web push.
 			</p>
-			{user ? (
-				<div className="stack horizontal sm flex-wrap items-center">
+			<Show
+				when={user()}
+				fallback={
+					<p class="text-xs text-lighter">
+						Log in first, notifications go to you
+					</p>
+				}
+			>
+				<div class="stack horizontal sm flex-wrap items-center">
 					<select
-						className="w-max"
-						value={type}
-						onChange={(event) => setType(event.target.value)}
+						class="w-max"
+						value={type()}
+						onChange={(event) => setType(event.currentTarget.value)}
 						aria-label="Notification type"
 					>
-						{data?.types.map((notificationType) => (
-							<option key={notificationType} value={notificationType}>
-								{notificationType}
-							</option>
-						))}
+						<For each={fetcher.data()?.types ?? []}>
+							{(notificationType) => (
+								<option
+									value={notificationType}
+									selected={notificationType === type()}
+								>
+									{notificationType}
+								</option>
+							)}
+						</For>
 					</select>
 					<SendouButton
 						size="small"
 						icon={<Bell />}
-						isPending={pending === "one"}
-						onClick={() => send(type, "one")}
+						isPending={pending() === "one"}
+						onClick={() => send(type(), "one")}
 					>
 						Send to me
 					</SendouButton>
 					<SendouButton
 						variant="outlined"
 						size="small"
-						isPending={pending === "all"}
+						isPending={pending() === "all"}
 						onClick={() => send("ALL", "all")}
 					>
 						Send every type
 					</SendouButton>
-					{result ? (
-						<span className="text-xs text-lighter">{result}</span>
+					{result() ? (
+						<span class="text-xs text-lighter">{result()}</span>
 					) : null}
 				</div>
-			) : (
-				<p className="text-xs text-lighter">
-					Log in first, notifications go to you
-				</p>
-			)}
+			</Show>
 		</SendouSection>
 	);
 }
@@ -210,12 +218,12 @@ function AdsSection() {
 
 	return (
 		<SendouSection title="Ads">
-			<p className="text-xs text-lighter">
+			<p class="text-xs text-lighter">
 				Grey boxes in the header and sticky footer ad slots, reserving the same
 				space real ads do. Hidden for supporters, like real ads.
 			</p>
 			<SendouSwitch
-				isSelected={simulateAds}
+				isSelected={simulateAds()}
 				onChange={setSimulateAds}
 				size="small"
 			>
@@ -228,8 +236,8 @@ function AdsSection() {
 const SCANNER_CLIP_COUNTS = [1, 5, 20];
 
 function ScannerClipsSection() {
-	const [pendingCount, setPendingCount] = React.useState<number | null>(null);
-	const [result, setResult] = React.useState<string | null>(null);
+	const [pendingCount, setPendingCount] = createSignal<number | null>(null);
+	const [result, setResult] = createSignal<string | null>(null);
 
 	const add = async (count: number) => {
 		setPendingCount(count);
@@ -249,20 +257,19 @@ function ScannerClipsSection() {
 
 	return (
 		<SendouSection title="Scanner clips">
-			<p className="text-xs text-lighter">
+			<p class="text-xs text-lighter">
 				Playable random clips into this browser's clip history, the lowest
 				scoring evicted past the cap like ending a live session does (a running
 				session's clips roll in too)
 			</p>
-			<div className="stack horizontal sm flex-wrap items-center">
+			<div class="stack horizontal sm flex-wrap items-center">
 				{SCANNER_CLIP_COUNTS.map((count) => (
 					<SendouButton
-						key={count}
 						variant="outlined"
 						size="small"
 						icon={<Clapperboard />}
-						isPending={pendingCount === count}
-						isDisabled={pendingCount !== null && pendingCount !== count}
+						isPending={pendingCount() === count}
+						isDisabled={pendingCount() !== null && pendingCount() !== count}
 						onClick={() => void add(count)}
 					>
 						Add {count}
@@ -275,7 +282,7 @@ function ScannerClipsSection() {
 				>
 					Clip history
 				</LinkButton>
-				{result ? <span className="text-xs text-lighter">{result}</span> : null}
+				{result() ? <span class="text-xs text-lighter">{result()}</span> : null}
 			</div>
 		</SendouSection>
 	);

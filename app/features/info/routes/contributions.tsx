@@ -1,8 +1,7 @@
-import * as React from "react";
-import { Trans, useTranslation } from "react-i18next";
-import { Link, type MetaFunction } from "react-router";
 import { Main } from "~/components/Main";
 import { type LanguageCode, languages } from "~/modules/i18n/config";
+import { useTranslation } from "~/modules/i18n/useTranslation";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import {
@@ -84,12 +83,8 @@ export default function ContributionsPage() {
 
 	return (
 		<Main>
-			<p>
-				<Trans i18nKey={"contributions:project"} t={t}>
-					Sendou.ink is a project by Sendou with help from contributors:
-				</Trans>
-			</p>
-			<ul className="mt-2">
+			<p>{t("contributions:project")}</p>
+			<ul class="mt-2">
 				<li>
 					{PROGRAMMERS.join(", ")} -{" "}
 					<a href={GITHUB_CONTRIBUTORS_URL} target="_blank" rel="noreferrer">
@@ -113,12 +108,12 @@ export default function ContributionsPage() {
 					- {t("contributions:splatoon3ink")}
 				</li>
 				{TRANSLATORS.map(({ translators, language }) => (
-					<li key={language}>
+					<li>
 						{translators.map((element, i, arr) => (
-							<React.Fragment key={i}>
+							<>
 								{element}
 								{i !== arr.length - 1 ? ", " : null}
-							</React.Fragment>
+							</>
 						))}{" "}
 						- {t("contributions:translation")} (
 						{languages.find((lang) => lang.code === language)!.name})
@@ -135,10 +130,10 @@ export default function ContributionsPage() {
 					- {t("contributions:sounds")}
 				</li>
 			</ul>
-			<p className="mt-4">
-				<Link to={TRANSLATE_PAGE}>
+			<p class="mt-4">
+				<a href={TRANSLATE_PAGE}>
 					Want to see sendou.ink in your language? Help translate it!
-				</Link>
+				</a>
 			</p>
 		</Main>
 	);

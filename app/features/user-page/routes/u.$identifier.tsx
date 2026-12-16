@@ -1,26 +1,20 @@
-import { useTranslation } from "react-i18next";
-import type { MetaFunction } from "react-router";
-import { Outlet, useLoaderData, useLocation } from "react-router";
+import { useLocation } from "@solidjs/router";
+import type { JSX } from "@solidjs/web";
 import { Main } from "~/components/Main";
 import { useUser } from "~/features/auth/core/user";
-import { userPageMiddleware } from "~/features/user-page/user-page-middleware.server";
+import { useLoaderData } from "~/glue/matches";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
-import * as SearchParams from "~/modules/search-params/search-params";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { avatarUrl, userPage } from "~/utils/urls";
-import {
+import type {
 	loader,
-	type UserPageLoaderData,
+	UserPageLoaderData,
 } from "../loaders/u.$identifier.server";
+import { UserPageNavItemsContext } from "../user-page-hooks";
 import { userPageNavItems } from "../user-page-nav";
-import type { Route } from "./+types/u.$identifier";
-
-export { loader };
-
-export const middleware: Route.MiddlewareFunction[] = [userPageMiddleware];
-
-export const shouldRevalidate = SearchParams.skipSearchOnlyRevalidation;
 
 export const meta: MetaFunction<typeof loader> = (args) => {
 	if (!args.loaderData) return [];
@@ -61,31 +55,31 @@ export const handle: SendouRouteHandle = {
 
 const WIDE_LAYOUT_SUB_PAGES = ["results", "edit-widgets", "seasons"];
 
-export default function UserPageLayout() {
+export default function UserPageLayout(props: { children?: JSX.Element }) {
 	const data = useLoaderData<typeof loader>();
 	const user = useUser();
 	const isStaff = useHasRole("STAFF");
 	const location = useLocation();
 	const { t } = useTranslation(["common"]);
 
-	const isOwnPage = data.user.id === user?.id;
+	const navItems = () => {
+		const allResultsCount =
+			data.user.calendarEventResultsCount + data.user.tournamentResultsCount;
 
-	const allResultsCount =
-		data.user.calendarEventResultsCount + data.user.tournamentResultsCount;
-
-	const navItems = userPageNavItems({
-		user: data.user,
-		t,
-		isOwnPage,
-		isStaff,
-		hasResults: allResultsCount > 0,
-		counts: {
-			results: allResultsCount,
-			builds: data.user.buildsCount,
-			vods: data.user.vodsCount,
-			art: data.user.artCount,
-		},
-	});
+		return userPageNavItems({
+			user: data.user,
+			t,
+			isOwnPage: data.user.id === user()?.id,
+			isStaff: isStaff(),
+			hasResults: allResultsCount > 0,
+			counts: {
+				results: allResultsCount,
+				builds: data.user.buildsCount,
+				vods: data.user.vodsCount,
+				art: data.user.artCount,
+			},
+		});
+	};
 
 	return (
 		<Main
@@ -95,7 +89,9 @@ export default function UserPageLayout() {
 				) || location.pathname.endsWith("/builds")
 			}
 		>
-			<Outlet context={{ navItems }} />
+			<UserPageNavItemsContext value={navItems}>
+				{props.children}
+			</UserPageNavItemsContext>
 		</Main>
 	);
 }

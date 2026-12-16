@@ -1,6 +1,3 @@
-import * as React from "react";
-import { useTranslation } from "react-i18next";
-import { useLoaderData } from "react-router";
 import {
 	type SelectKey,
 	SendouSelect,
@@ -18,7 +15,10 @@ import {
 	WORST_TIER_NUMBER,
 } from "~/features/tournament/core/tiering";
 import { RadioGroupFormField } from "~/form/fields/InputGroupFormField";
+import { useLoaderData } from "~/glue/matches";
+import { createSeededSignal } from "~/hooks/seeded-signal";
 import { useDebounce } from "~/hooks/useDebounce";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParamsTyped } from "~/modules/search-params/hooks";
 import type { UserResultsLoaderData } from "../loaders/u.$identifier.results.server";
 import {
@@ -50,14 +50,14 @@ export function ResultsFiltersBar() {
 
 	const tierFormatted = () => {
 		if (
-			filters.minTier === DEFAULT_FILTERS.minTier &&
-			filters.maxTier === DEFAULT_FILTERS.maxTier
+			filters().minTier === DEFAULT_FILTERS.minTier &&
+			filters().maxTier === DEFAULT_FILTERS.maxTier
 		) {
 			return null;
 		}
 
-		const bestTier = tierNumberToName(filters.minTier);
-		const worstTier = tierNumberToName(filters.maxTier);
+		const bestTier = tierNumberToName(filters().minTier);
+		const worstTier = tierNumberToName(filters().maxTier);
 
 		return bestTier === worstTier ? bestTier : `${bestTier}–${worstTier}`;
 	};
@@ -68,257 +68,318 @@ export function ResultsFiltersBar() {
 			: t("results.filter.placement.top", { count: maxPlacement });
 
 	const yearsFormatted = () => {
-		if (!filters.fromYear && !filters.toYear) return null;
-		if (filters.fromYear === filters.toYear) return String(filters.fromYear);
+		if (!filters().fromYear && !filters().toYear) return null;
+		if (filters().fromYear === filters().toYear) {
+			return String(filters().fromYear);
+		}
 
-		return `${filters.fromYear ?? ""}–${filters.toYear ?? ""}`;
+		return `${filters().fromYear ?? ""}–${filters().toYear ?? ""}`;
 	};
 
+	// the pills are kept stable, their changing values read through getters
 	const highlightsPill: FilterBarPill = {
 		key: "highlights",
-		name: t("results.highlights"),
-		formattedValue: filters.highlightsOnly ? t("results.filter.only") : null,
+		get name() {
+			return t("results.highlights");
+		},
+		get formattedValue() {
+			return filters().highlightsOnly ? t("results.filter.only") : null;
+		},
 		onRemove: () => setFilters({ highlightsOnly: false }),
 		onAdd: () => setFilters({ highlightsOnly: true }),
 		usableLoggedOut: true,
 		testId: "highlights-filter",
-		popover: (
-			<SendouSwitch
-				isSelected={filters.highlightsOnly}
-				onChange={(highlightsOnly) => setFilters({ highlightsOnly })}
-			>
-				{t("results.filter.highlightsOnly")}
-			</SendouSwitch>
-		),
+		get popover() {
+			return (
+				<SendouSwitch
+					isSelected={filters().highlightsOnly}
+					onChange={(highlightsOnly) => setFilters({ highlightsOnly })}
+				>
+					{t("results.filter.highlightsOnly")}
+				</SendouSwitch>
+			);
+		},
 	};
 
-	const pills: FilterBarPill[] = [
-		...(data.hasHighlightedResults ? [highlightsPill] : []),
+	const otherPills: FilterBarPill[] = [
 		{
 			key: "tournament",
-			name: t("results.filter.tournament"),
-			formattedValue: filters.tournament,
+			get name() {
+				return t("results.filter.tournament");
+			},
+			get formattedValue() {
+				return filters().tournament;
+			},
 			onRemove: () => setFilters({ tournament: null }),
 			testId: "tournament-filter",
-			popover: (
-				<DebouncedNameFilter
-					label={t("results.filter.tournament")}
-					value={filters.tournament}
-					onChange={(tournament) => setFilters({ tournament })}
-				/>
-			),
+			get popover() {
+				return (
+					<DebouncedNameFilter
+						label={t("results.filter.tournament")}
+						value={filters().tournament}
+						onChange={(tournament) => setFilters({ tournament })}
+					/>
+				);
+			},
 		},
 		{
 			key: "mate",
-			name: t("results.filter.mate"),
-			formattedValue: filters.mate ? (data.mateUsername ?? "?") : null,
+			get name() {
+				return t("results.filter.mate");
+			},
+			get formattedValue() {
+				return filters().mate ? (data.mateUsername ?? "?") : null;
+			},
 			onRemove: () => setFilters({ mate: null }),
 			testId: "mate-filter",
-			popover: (
-				<UserSearch
-					label={t("results.filter.mate")}
-					initialUserId={filters.mate ?? undefined}
-					onChange={(user) => setFilters({ mate: user?.id ?? null })}
-				/>
-			),
+			get popover() {
+				return (
+					<UserSearch
+						label={t("results.filter.mate")}
+						initialUserId={filters().mate ?? undefined}
+						onChange={(user) => setFilters({ mate: user?.id ?? null })}
+					/>
+				);
+			},
 		},
 		{
 			key: "team",
-			name: t("results.filter.team"),
-			formattedValue: filters.team,
+			get name() {
+				return t("results.filter.team");
+			},
+			get formattedValue() {
+				return filters().team;
+			},
 			onRemove: () => setFilters({ team: null }),
 			testId: "team-filter",
-			popover: (
-				<DebouncedNameFilter
-					label={t("results.filter.team")}
-					value={filters.team}
-					onChange={(team) => setFilters({ team })}
-				/>
-			),
+			get popover() {
+				return (
+					<DebouncedNameFilter
+						label={t("results.filter.team")}
+						value={filters().team}
+						onChange={(team) => setFilters({ team })}
+					/>
+				);
+			},
 		},
 		{
 			key: "tier",
-			name: t("results.filter.tier"),
-			formattedValue: tierFormatted(),
+			get name() {
+				return t("results.filter.tier");
+			},
+			get formattedValue() {
+				return tierFormatted();
+			},
 			onRemove: () =>
 				setFilters({
 					minTier: DEFAULT_FILTERS.minTier,
 					maxTier: DEFAULT_FILTERS.maxTier,
 				}),
 			testId: "tier-filter",
-			popover: (
-				<div className="stack md">
-					<SendouSelect
-						label={t("results.filter.tier.min")}
-						items={TIER_NUMBERS.map((tier) => ({ id: tier }))}
-						selectedKey={filters.minTier}
-						onSelectionChange={(key) => {
-							const minTier = toTierNumber(key);
-							setFilters({
-								minTier,
-								maxTier: Math.max(
+			get popover() {
+				return (
+					<div class="stack md">
+						<SendouSelect
+							label={t("results.filter.tier.min")}
+							items={TIER_NUMBERS.map((tier) => ({ id: tier }))}
+							selectedKey={filters().minTier}
+							onSelectionChange={(key) => {
+								const minTier = toTierNumber(key);
+								setFilters({
 									minTier,
-									filters.maxTier,
-								) as TournamentTierNumber,
-							});
-						}}
-					>
-						{({ id }) => (
-							<SendouSelectItem key={id} id={id}>
-								{tierNumberToName(id)}
-							</SendouSelectItem>
-						)}
-					</SendouSelect>
-					<SendouSelect
-						label={t("results.filter.tier.max")}
-						items={TIER_NUMBERS.map((tier) => ({ id: tier }))}
-						selectedKey={filters.maxTier}
-						onSelectionChange={(key) => {
-							const maxTier = toTierNumber(key);
-							setFilters({
-								maxTier,
-								minTier: Math.min(
+									maxTier: Math.max(
+										minTier,
+										filters().maxTier,
+									) as TournamentTierNumber,
+								});
+							}}
+						>
+							{(item) => (
+								<SendouSelectItem id={item.id}>
+									{tierNumberToName(item.id)}
+								</SendouSelectItem>
+							)}
+						</SendouSelect>
+						<SendouSelect
+							label={t("results.filter.tier.max")}
+							items={TIER_NUMBERS.map((tier) => ({ id: tier }))}
+							selectedKey={filters().maxTier}
+							onSelectionChange={(key) => {
+								const maxTier = toTierNumber(key);
+								setFilters({
 									maxTier,
-									filters.minTier,
-								) as TournamentTierNumber,
-							});
-						}}
-					>
-						{({ id }) => (
-							<SendouSelectItem key={id} id={id}>
-								{tierNumberToName(id)}
-							</SendouSelectItem>
-						)}
-					</SendouSelect>
-				</div>
-			),
+									minTier: Math.min(
+										maxTier,
+										filters().minTier,
+									) as TournamentTierNumber,
+								});
+							}}
+						>
+							{(item) => (
+								<SendouSelectItem id={item.id}>
+									{tierNumberToName(item.id)}
+								</SendouSelectItem>
+							)}
+						</SendouSelect>
+					</div>
+				);
+			},
 		},
 		{
 			key: "placement",
-			name: t("results.filter.placement"),
-			formattedValue: filters.maxPlacement
-				? placementName(filters.maxPlacement)
-				: null,
+			get name() {
+				return t("results.filter.placement");
+			},
+			get formattedValue() {
+				const maxPlacement = filters().maxPlacement;
+				return maxPlacement ? placementName(maxPlacement) : null;
+			},
 			onRemove: () => setFilters({ maxPlacement: null }),
 			testId: "placement-filter",
-			popover: (
-				<SendouSelect
-					label={t("results.filter.placement")}
-					items={RESULT_PLACEMENT_FILTERS.map((placement) => ({
-						id: placement,
-					}))}
-					selectedKey={filters.maxPlacement}
-					clearable
-					onSelectionChange={(key) =>
-						setFilters({
-							maxPlacement:
-								key === null ? null : (Number(key) as ResultPlacementFilter),
-						})
-					}
-				>
-					{({ id }) => (
-						<SendouSelectItem key={id} id={id}>
-							{placementName(id)}
-						</SendouSelectItem>
-					)}
-				</SendouSelect>
-			),
+			get popover() {
+				return (
+					<SendouSelect
+						label={t("results.filter.placement")}
+						items={RESULT_PLACEMENT_FILTERS.map((placement) => ({
+							id: placement,
+						}))}
+						selectedKey={filters().maxPlacement}
+						clearable
+						onSelectionChange={(key) =>
+							setFilters({
+								maxPlacement:
+									key === null ? null : (Number(key) as ResultPlacementFilter),
+							})
+						}
+					>
+						{(item) => (
+							<SendouSelectItem id={item.id}>
+								{placementName(item.id)}
+							</SendouSelectItem>
+						)}
+					</SendouSelect>
+				);
+			},
 		},
 		{
 			key: "years",
-			name: t("results.filter.years"),
-			formattedValue: yearsFormatted(),
+			get name() {
+				return t("results.filter.years");
+			},
+			get formattedValue() {
+				return yearsFormatted();
+			},
 			onRemove: () => setFilters({ fromYear: null, toYear: null }),
 			testId: "years-filter",
-			popover: (
-				<div className="stack md">
-					<YearSelect
-						label={t("results.filter.years.from")}
-						value={filters.fromYear}
-						onChange={(fromYear) =>
-							setFilters({
-								fromYear,
-								toYear:
-									fromYear && filters.toYear
-										? Math.max(fromYear, filters.toYear)
-										: filters.toYear,
-							})
-						}
-					/>
-					<YearSelect
-						label={t("results.filter.years.to")}
-						value={filters.toYear}
-						onChange={(toYear) =>
-							setFilters({
-								toYear,
-								fromYear:
-									toYear && filters.fromYear
-										? Math.min(toYear, filters.fromYear)
-										: filters.fromYear,
-							})
-						}
-					/>
-				</div>
-			),
+			get popover() {
+				return (
+					<div class="stack md">
+						<YearSelect
+							label={t("results.filter.years.from")}
+							value={filters().fromYear}
+							onChange={(fromYear) =>
+								setFilters({
+									fromYear,
+									toYear:
+										fromYear && filters().toYear
+											? Math.max(fromYear, filters().toYear!)
+											: filters().toYear,
+								})
+							}
+						/>
+						<YearSelect
+							label={t("results.filter.years.to")}
+							value={filters().toYear}
+							onChange={(toYear) =>
+								setFilters({
+									toYear,
+									fromYear:
+										toYear && filters().fromYear
+											? Math.min(toYear, filters().fromYear!)
+											: filters().fromYear,
+								})
+							}
+						/>
+					</div>
+				);
+			},
 		},
 		{
 			key: "source",
-			name: t("results.filter.source"),
-			formattedValue:
-				filters.source === DEFAULT_FILTERS.source
+			get name() {
+				return t("results.filter.source");
+			},
+			get formattedValue() {
+				return filters().source === DEFAULT_FILTERS.source
 					? null
-					: t(`results.filter.source.${filters.source}`),
+					: t(`results.filter.source.${filters().source}`);
+			},
 			onRemove: () => setFilters({ source: DEFAULT_FILTERS.source }),
 			testId: "source-filter",
-			popover: (
-				<RadioGroupFormField
-					name="source"
-					label={t("results.filter.source")}
-					items={RESULT_SOURCES.map((source) => ({
-						label: t(`results.filter.source.${source}`),
-						value: source,
-					}))}
-					value={filters.source}
-					onChange={(source) => setFilters({ source })}
-					onBlur={() => {}}
-				/>
-			),
+			get popover() {
+				return (
+					<RadioGroupFormField
+						name="source"
+						label={t("results.filter.source")}
+						items={RESULT_SOURCES.map((source) => ({
+							label: t(`results.filter.source.${source}`),
+							value: source,
+						}))}
+						value={filters().source}
+						onChange={(source) => setFilters({ source })}
+						onBlur={() => {}}
+					/>
+				);
+			},
 		},
 		{
 			key: "size",
-			name: t("results.filter.size"),
-			formattedValue:
-				filters.minParticipantCount > 0
-					? `${filters.minParticipantCount}+`
-					: null,
+			get name() {
+				return t("results.filter.size");
+			},
+			get formattedValue() {
+				return filters().minParticipantCount > 0
+					? `${filters().minParticipantCount}+`
+					: null;
+			},
 			onRemove: () => setFilters({ minParticipantCount: 0 }),
 			testId: "size-filter",
-			popover: (
-				<label className="stack xs mb-0">
-					{t("results.filter.size.min")}
-					<input
-						className="w-full"
-						type="number"
-						min={0}
-						value={
-							filters.minParticipantCount > 0 ? filters.minParticipantCount : ""
-						}
-						onChange={(e) =>
-							setFilters({
-								minParticipantCount: Math.max(0, Number(e.target.value) || 0),
-							})
-						}
-					/>
-				</label>
-			),
+			get popover() {
+				return (
+					<label class="stack xs mb-0">
+						{t("results.filter.size.min")}
+						<input
+							class="w-full"
+							type="number"
+							min={0}
+							value={
+								filters().minParticipantCount > 0
+									? filters().minParticipantCount
+									: ""
+							}
+							onInput={(e) =>
+								setFilters({
+									minParticipantCount: Math.max(
+										0,
+										Number(e.currentTarget.value) || 0,
+									),
+								})
+							}
+						/>
+					</label>
+				);
+			},
 		},
 	];
 
+	const pills = () =>
+		data.hasHighlightedResults ? [highlightsPill, ...otherPills] : otherPills;
+
 	return (
 		<FilterBar
-			pills={pills}
+			pills={pills()}
 			onReset={
-				isDefaultFilters(filters)
+				isDefaultFilters(filters())
 					? undefined
 					: () => setFilters(DEFAULT_FILTERS)
 			}
@@ -326,63 +387,52 @@ export function ResultsFiltersBar() {
 	);
 }
 
-function DebouncedNameFilter({
-	label,
-	value,
-	onChange,
-}: {
+function DebouncedNameFilter(props: {
 	label: string;
 	value: string | null;
 	onChange: (value: string | null) => void;
 }) {
-	const [draft, setDraft] = React.useState(value ?? "");
+	// seeded once: a later value is the draft's own trimmed write, re-seeding would drop typed spaces
+	const [draft, setDraft] = createSeededSignal(() => props.value ?? "");
 
 	useDebounce(
 		() => {
-			if ((value ?? "") === draft.trim()) return;
-			onChange(draft.trim() || null);
+			if ((props.value ?? "") === draft().trim()) return;
+			props.onChange(draft().trim() || null);
 		},
 		300,
-		[draft],
+		() => draft(),
 	);
 
 	return (
-		<label className="stack xs mb-0">
-			{label}
+		<label class="stack xs mb-0">
+			{props.label}
 			<input
-				className="w-full"
-				value={draft}
-				maxLength={100}
-				onChange={(e) => setDraft(e.target.value)}
+				class="w-full"
+				value={draft()}
+				maxlength={100}
+				onInput={(e) => setDraft(e.currentTarget.value)}
 			/>
 		</label>
 	);
 }
 
-function YearSelect({
-	label,
-	value,
-	onChange,
-}: {
+function YearSelect(props: {
 	label: string;
 	value: number | null;
 	onChange: (value: number | null) => void;
 }) {
-	const years = selectableYears();
-
 	return (
 		<SendouSelect
-			label={label}
-			items={years.map((year) => ({ id: year }))}
-			selectedKey={value}
+			label={props.label}
+			items={selectableYears().map((year) => ({ id: year }))}
+			selectedKey={props.value}
 			clearable
-			onSelectionChange={(key) => onChange(key === null ? null : Number(key))}
+			onSelectionChange={(key) =>
+				props.onChange(key === null ? null : Number(key))
+			}
 		>
-			{({ id }) => (
-				<SendouSelectItem key={id} id={id}>
-					{id}
-				</SendouSelectItem>
-			)}
+			{(item) => <SendouSelectItem id={item.id}>{item.id}</SendouSelectItem>}
 		</SendouSelect>
 	);
 }

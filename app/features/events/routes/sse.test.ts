@@ -1,4 +1,3 @@
-import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import {
@@ -12,6 +11,7 @@ import * as PresenceWatchers from "~/features/presence/core/PresenceWatchers.ser
 import { PRESENCE } from "~/features/presence/presence-constants";
 import type { PresenceChoice } from "~/features/presence/presence-types";
 import { action as watchAction } from "~/features/presence/routes/sse.$connectionId.presence";
+import type { ActionFunctionArgs, LoaderFunctionArgs } from "~/utils/http";
 import { withUserId } from "~/utils/Test";
 import * as EventBus from "../core/EventBus.server";
 import { HEARTBEAT_INTERVAL_MS, userChannel } from "../events-types";

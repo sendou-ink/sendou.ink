@@ -1,5 +1,5 @@
-import type { LoaderFunctionArgs } from "react-router";
 import { defineAction } from "~/form/define-action.server";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import * as RequestLog from "../core/RequestLog.server";
 import { requireDevTools } from "../dev-tools-utils.server";
 

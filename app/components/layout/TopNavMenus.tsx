@@ -1,17 +1,25 @@
-import clsx from "clsx";
-import { LayoutGrid } from "lucide-react";
-import { useId, useState } from "react";
-import { flushSync } from "react-dom";
-import { useTranslation } from "react-i18next";
-import { Link, NavLink } from "react-router";
+import { useLocation } from "@solidjs/router";
+import type { JSX } from "@solidjs/web";
+import {
+	createSignal,
+	createUniqueId,
+	For,
+	flush,
+	onFlush,
+	onSettled,
+	Show,
+} from "solid-js";
 import { Config } from "~/config";
 import { useUser } from "~/features/auth/core/user";
-import type { RootLoaderData } from "~/root";
+import { isNavLinkActive } from "~/glue/nav-link";
+import { useTranslation } from "~/modules/i18n/useTranslation";
+import type { RootLoaderData } from "~/root-loader.server";
 import { navIconUrl, userPage } from "~/utils/urls";
 import { Avatar } from "../Avatar";
 import { SendouPopover } from "../elements/Popover";
 import { Spinner } from "../elements/Spinner";
 import { Image } from "../Image";
+import { LayoutGrid } from "../icons/lucide";
 import { ADMIN_NAV_ITEM, showsStaffOnlyNavItems } from "./nav-items";
 import styles from "./TopNavMenus.module.css";
 import { usePendingNavigation } from "./usePendingNavigation";
@@ -131,37 +139,36 @@ const QUICK_ACCESS_PAGES: NavPage[] = [
 /** A team or organization of the logged in user */
 type Membership = NonNullable<RootLoaderData["sidebar"]>["teams"][number];
 
-export function TopNavMenus({
-	memberships = [],
-	hoverPreviewDisabled = false,
-}: {
+type ItemClickHandler = (
+	event: MouseEvent & { currentTarget: HTMLAnchorElement },
+	key: string,
+) => void;
+
+export function TopNavMenus(props: {
 	/** the logged in user's teams and organizations, listed in the Menu's You group */
 	memberships?: Membership[];
 	/** e.g. while the side nav drawer is open, whose backdrop would cover the preview (clicking still opens the Menu) */
 	hoverPreviewDisabled?: boolean;
 }) {
 	return (
-		<nav className={styles.container} data-testid="top-nav">
+		<nav class={styles.container} data-testid="top-nav">
 			<NavMenu
-				memberships={memberships}
-				hoverPreviewDisabled={hoverPreviewDisabled}
+				memberships={props.memberships ?? []}
+				hoverPreviewDisabled={props.hoverPreviewDisabled ?? false}
 			/>
 			<QuickAccessIcons />
 		</nav>
 	);
 }
 
-function NavMenu({
-	memberships,
-	hoverPreviewDisabled,
-}: {
+function NavMenu(props: {
 	memberships: Membership[];
 	hoverPreviewDisabled: boolean;
 }) {
 	const { t } = useTranslation(["common", "front"]);
-	const id = useId();
-	const [isOpen, setIsOpen] = useState(false);
-	const [isPreviewSuppressed, setIsPreviewSuppressed] = useState(false);
+	const id = createUniqueId();
+	const [isOpen, setIsOpen] = createSignal(false);
+	const [isPreviewSuppressed, setIsPreviewSuppressed] = createSignal(false);
 	const user = useUser();
 	const pendingNavigation = usePendingNavigation({
 		onShown: () => {
@@ -169,202 +176,246 @@ function NavMenu({
 			setIsPreviewSuppressed(true);
 		},
 	});
-	const { pendingKey } = pendingNavigation;
 
 	const handleOpenChange = (open: boolean) => {
 		setIsOpen(open);
 		if (!open) pendingNavigation.cancel();
 	};
 
-	const handleItemClick = (event: React.MouseEvent, key: string) => {
-		// a click in the hover preview pins it, so it stays while the page loads
-		if (pendingNavigation.start(event, key)) setIsOpen(true);
+	const handleItemClick: ItemClickHandler = (event, key) => {
+		// a click in the hover preview pins it, so it stays while the page loads.
+		// Lands on its own, not held until the navigation is done
+		if (pendingNavigation.start(event, key)) onFlush(() => setIsOpen(true));
 	};
-	const showStaffOnly = showsStaffOnlyNavItems(user);
 
-	const pageGroups: MenuGroup[] = NAV_GROUPS.map((group) => ({
-		name: group.name,
-		heading: t(`front:nav.${group.name}`),
-		items: group.pages
-			.filter((page) => !("staffOnly" in page) || showStaffOnly)
-			.map((page) => ({
-				key: page.url,
-				to: `/${page.url}`,
-				image: (
-					<Image
-						path={navIconUrl(iconOf(page))}
-						alt=""
-						size={ICON_SIZE}
-						className={styles.menuItemImage}
-					/>
-				),
-				label: t(`common:pages.${page.name}`),
-			})),
-	}));
-	const ownGroup: MenuGroup | null = user
-		? {
-				name: "you",
-				heading: t("front:mobileNav.you"),
-				items: [
-					{
-						key: "user",
-						to: userPage(user),
-						image: (
-							<Avatar user={user} size="xxs" className={styles.menuItemImage} />
-						),
-						label: user.username,
-					},
-					...memberships.map((membership) => ({
-						key: membership.url,
-						to: membership.url,
-						image: (
-							<Avatar
-								url={membership.logoUrl}
-								identiconInput={membership.name}
-								size="xxs"
-								className={styles.menuItemImage}
-							/>
-						),
-						label: membership.name,
-					})),
-				],
-			}
-		: null;
-	const menuGroups = ownGroup ? [...pageGroups, ownGroup] : pageGroups;
+	const showStaffOnly = () => showsStaffOnlyNavItems(user());
+	const visiblePages = (pages: NavPage[]) =>
+		pages.filter((page) => !("staffOnly" in page) || showStaffOnly());
+	const groupCount = () => NAV_GROUPS.length + (user() ? 1 : 0);
+
+	// closed by the browser (click outside, Escape) away from the pointer,
+	// the menu disappears at once instead of lingering as the hover preview.
+	// `beforetoggle` does not bubble, so it is caught on the way down
+	const onBeforeToggle = (event: Event) => {
+		if (
+			(event as ToggleEvent).newState === "closed" &&
+			isOpen() &&
+			!(event.currentTarget as HTMLElement).matches(":hover")
+		) {
+			setIsPreviewSuppressed(true);
+			flush();
+		}
+	};
 
 	return (
 		<div
-			className={clsx(styles.menuWrapper, {
-				[styles.previewSuppressed]: isPreviewSuppressed || hoverPreviewDisabled,
-			})}
-			onBeforeToggle={(event) => {
-				// closed by the browser (click outside, Escape) away from the pointer,
-				// the menu disappears at once instead of lingering as the hover preview
-				if (
-					event.newState === "closed" &&
-					isOpen &&
-					!event.currentTarget.matches(":hover")
-				) {
-					flushSync(() => setIsPreviewSuppressed(true));
-				}
-			}}
+			ref={(el) =>
+				el.addEventListener("beforetoggle", onBeforeToggle, { capture: true })
+			}
+			class={[
+				styles.menuWrapper,
+				{
+					[styles.previewSuppressed]:
+						isPreviewSuppressed() || props.hoverPreviewDisabled,
+				},
+			]}
 		>
 			<SendouPopover
 				trigger={
 					<button
 						type="button"
-						className={styles.menuButton}
+						class={styles.menuButton}
 						onPointerEnter={() => setIsPreviewSuppressed(false)}
 					>
-						<LayoutGrid className={styles.menuButtonIcon} />
+						<LayoutGrid class={styles.menuButtonIcon} />
 						{t("front:mobileNav.menu")}
 					</button>
 				}
 				popoverClassName={styles.menuPopover}
 				placement="bottom start"
-				isOpen={isOpen}
+				isOpen={isOpen()}
 				onOpenChange={handleOpenChange}
 				keepContentMounted
 			>
-				<div
-					className={styles.menuContent}
-					data-group-count={menuGroups.length}
-				>
-					{menuGroups.map((group) => (
-						<section
-							key={group.name}
-							className={styles.menuGroup}
-							aria-labelledby={`${id}-${group.name}`}
+				<div class={styles.menuContent} data-group-count={groupCount()}>
+					{NAV_GROUPS.map((group) => (
+						<MenuGroup
+							id={`${id}-${group.name}`}
+							heading={t(`front:nav.${group.name}`)}
 						>
-							<h2
-								id={`${id}-${group.name}`}
-								className={styles.menuGroupHeading}
-							>
-								{group.heading}
-							</h2>
-							{group.items.map((item) => (
-								<Link
-									key={item.key}
-									to={item.to}
-									prefetch="intent"
-									className={styles.menuItem}
-									aria-busy={pendingKey === item.key || undefined}
-									onClick={(event) => handleItemClick(event, item.key)}
-								>
-									{item.image}
-									<span
-										className="truncate"
-										title={group.name === "you" ? item.label : undefined}
-									>
-										{item.label}
-									</span>
-									{pendingKey === item.key ? (
-										<Spinner className={styles.pendingSpinner} />
-									) : null}
-								</Link>
-							))}
-						</section>
+							<For each={visiblePages(group.pages)}>
+								{(page) => (
+									<MenuItem
+										itemKey={page.url}
+										href={`/${page.url}`}
+										label={t(`common:pages.${page.name}`)}
+										image={
+											<Image
+												path={navIconUrl(iconOf(page))}
+												alt=""
+												size={ICON_SIZE}
+												class={styles.menuItemImage}
+											/>
+										}
+										pendingKey={pendingNavigation.pendingKey()}
+										onClick={handleItemClick}
+									/>
+								)}
+							</For>
+						</MenuGroup>
 					))}
+					<Show when={user()}>
+						{(loggedInUser) => (
+							<MenuGroup id={`${id}-you`} heading={t("front:mobileNav.you")}>
+								<MenuItem
+									itemKey="user"
+									href={userPage(loggedInUser())}
+									label={loggedInUser().username}
+									hasTitle
+									image={
+										<Avatar
+											user={loggedInUser()}
+											size="xxs"
+											class={styles.menuItemImage}
+										/>
+									}
+									pendingKey={pendingNavigation.pendingKey()}
+									onClick={handleItemClick}
+								/>
+								<For
+									each={props.memberships}
+									keyed={(membership) => membership.url}
+								>
+									{(membership) => (
+										<MenuItem
+											itemKey={membership().url}
+											href={membership().url}
+											label={membership().name}
+											hasTitle
+											image={
+												<Avatar
+													url={membership().logoUrl}
+													identiconInput={membership().name}
+													size="xxs"
+													class={styles.menuItemImage}
+												/>
+											}
+											pendingKey={pendingNavigation.pendingKey()}
+											onClick={handleItemClick}
+										/>
+									)}
+								</For>
+							</MenuGroup>
+						)}
+					</Show>
 				</div>
 			</SendouPopover>
 		</div>
 	);
 }
 
+function MenuGroup(props: {
+	id: string;
+	heading: string;
+	children: JSX.Element;
+}) {
+	return (
+		<section class={styles.menuGroup} aria-labelledby={props.id}>
+			<h2 id={props.id} class={styles.menuGroupHeading}>
+				{props.heading}
+			</h2>
+			{props.children}
+		</section>
+	);
+}
+
+function MenuItem(props: {
+	/** identifies the item to `pendingKey` */
+	itemKey: string;
+	href: string;
+	label: string;
+	/** for a user made name, which can be cut off */
+	hasTitle?: boolean;
+	image: JSX.Element;
+	/** The item whose page is loading, it shows a spinner. */
+	pendingKey: string | null;
+	onClick: ItemClickHandler;
+}) {
+	const isPending = () => props.pendingKey === props.itemKey;
+
+	return (
+		<a
+			href={props.href}
+			class={styles.menuItem}
+			aria-busy={isPending() ? "true" : undefined}
+			onClick={(event) => props.onClick(event, props.itemKey)}
+		>
+			{props.image}
+			<span class="truncate" title={props.hasTitle ? props.label : undefined}>
+				{props.label}
+			</span>
+			{isPending() ? <Spinner class={styles.pendingSpinner} /> : null}
+		</a>
+	);
+}
+
 /** Icons that don't fit wrap onto a cut off second line, and are taken out of the tab order once measured. */
 function QuickAccessIcons() {
-	const { t } = useTranslation(["common"]);
-	const [fittingCount, setFittingCount] = useState(QUICK_ACCESS_PAGES.length);
+	const [fittingCount, setFittingCount] = createSignal(
+		QUICK_ACCESS_PAGES.length,
+	);
+	let row!: HTMLDivElement;
+
+	onSettled(() => {
+		const observer = new ResizeObserver(() => {
+			const icons = [...row.children] as HTMLElement[];
+			const firstLineTop = icons[0]?.offsetTop;
+			setFittingCount(
+				icons.filter((icon) => icon.offsetTop === firstLineTop).length,
+			);
+		});
+		observer.observe(row);
+
+		return () => observer.disconnect();
+	});
 
 	return (
 		<div
-			className={styles.quickAccess}
+			class={styles.quickAccess}
 			data-testid="top-nav-quick-access"
-			ref={(row) => {
-				if (!row) return;
-				const observer = new ResizeObserver(() => {
-					const icons = [...row.children] as HTMLElement[];
-					const firstLineTop = icons[0]?.offsetTop;
-					setFittingCount(
-						icons.filter((icon) => icon.offsetTop === firstLineTop).length,
-					);
-				});
-				observer.observe(row);
-				return () => observer.disconnect();
-			}}
+			ref={row}
 		>
-			{QUICK_ACCESS_PAGES.map((page, i) => {
-				const pageName = t(`common:pages.${page.name}`);
-				const isCutOff = i >= fittingCount;
-
-				return (
-					<NavLink
-						key={page.url}
-						to={`/${page.url}`}
-						prefetch="intent"
-						className={styles.quickAccessLink}
-						title={pageName}
-						aria-label={pageName}
-						tabIndex={isCutOff ? -1 : undefined}
-						aria-hidden={isCutOff ? true : undefined}
-					>
-						<Image path={navIconUrl(iconOf(page))} alt="" size={ICON_SIZE} />
-					</NavLink>
-				);
-			})}
+			{QUICK_ACCESS_PAGES.map((page, i) => (
+				<QuickAccessLink page={page} isCutOff={i >= fittingCount()} />
+			))}
 		</div>
 	);
 }
 
-interface MenuGroup {
-	name: string;
-	heading: string;
-	items: Array<{
-		key: string;
-		to: string;
-		image: React.ReactNode;
-		label: string;
-	}>;
+function QuickAccessLink(props: { page: NavPage; isCutOff: boolean }) {
+	const { t } = useTranslation(["common"]);
+	const location = useLocation();
+	const pageName = () => t(`common:pages.${props.page.name}`);
+	const href = () => `/${props.page.url}`;
+
+	return (
+		<>
+			{/* biome-ignore lint/a11y/useAnchorContent: hidden only while cut off from view */}
+			<a
+				href={href()}
+				class={styles.quickAccessLink}
+				title={pageName()}
+				aria-label={pageName()}
+				aria-current={
+					isNavLinkActive(location.pathname, href(), false) ? "page" : undefined
+				}
+				tabindex={props.isCutOff ? -1 : undefined}
+				aria-hidden={props.isCutOff ? "true" : undefined}
+			>
+				<Image path={navIconUrl(iconOf(props.page))} alt="" size={ICON_SIZE} />
+			</a>
+		</>
+	);
 }
 
 function iconOf(page: NavPage) {

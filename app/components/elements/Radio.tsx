@@ -1,4 +1,11 @@
-import * as React from "react";
+import type { JSX } from "@solidjs/web";
+import {
+	createContext,
+	createSignal,
+	createUniqueId,
+	useContext,
+} from "solid-js";
+import { initialCheckedAttribute } from "~/glue/form-controls";
 import styles from "./Radio.module.css";
 
 interface RadioGroupContextValue {
@@ -8,100 +15,104 @@ interface RadioGroupContextValue {
 	onChange: (value: string) => void;
 }
 
-const RadioGroupContext = React.createContext<RadioGroupContextValue | null>(
-	null,
-);
+const RadioGroupContext = createContext<RadioGroupContextValue>();
 
-export function SendouRadioGroup({
-	value,
-	onChange,
-	isDisabled,
-	className,
-	"aria-label": ariaLabel,
-	onMouseDown,
-	children,
-}: {
+export function SendouRadioGroup(props: {
 	value: string | null;
 	onChange: (value: string) => void;
 	isDisabled?: boolean;
-	className?: string;
+	class?: string;
 	"aria-label"?: string;
-	onMouseDown?: (e: React.MouseEvent) => void;
-	children: React.ReactNode;
+	onMouseDown?: (event: MouseEvent) => void;
+	children: JSX.Element;
 }) {
-	const name = React.useId();
+	const name = createUniqueId();
+	const group: RadioGroupContextValue = {
+		name,
+		get value() {
+			return props.value;
+		},
+		get isDisabled() {
+			return props.isDisabled;
+		},
+		onChange: (value) => props.onChange(value),
+	};
 
 	return (
 		<div
 			role="radiogroup"
-			aria-label={ariaLabel}
-			className={className}
-			onMouseDown={onMouseDown}
+			aria-label={props["aria-label"]}
+			class={props.class}
+			onMouseDown={(event) => props.onMouseDown?.(event)}
 		>
-			<RadioGroupContext value={{ name, value, isDisabled, onChange }}>
-				{children}
-			</RadioGroupContext>
+			<RadioGroupContext value={group}>{props.children}</RadioGroupContext>
 		</div>
 	);
 }
 
+/** Passed to a render function child; its fields are getters, read them where they are used. */
 interface SendouRadioRenderProps {
 	isSelected: boolean;
 	isFocusVisible: boolean;
 	isHovered: boolean;
 }
 
-export function SendouRadio({
-	value,
-	className,
-	"aria-label": ariaLabel,
-	"data-testid": testId,
-	onClick,
-	children,
-}: {
+export function SendouRadio(props: {
 	value: string;
-	className?: string;
+	class?: string;
 	"aria-label"?: string;
 	"data-testid"?: string;
 	onClick?: () => void;
 	children:
-		| React.ReactNode
-		| ((renderProps: SendouRadioRenderProps) => React.ReactNode);
+		| JSX.Element
+		| ((renderProps: SendouRadioRenderProps) => JSX.Element);
 }) {
-	const group = React.use(RadioGroupContext);
-	if (!group) throw new Error("SendouRadio must be inside SendouRadioGroup");
+	const group = useContext(RadioGroupContext);
 
-	const [isFocusVisible, setFocusVisible] = React.useState(false);
-	const [isHovered, setHovered] = React.useState(false);
+	const [isFocusVisible, setFocusVisible] = createSignal(false);
+	const [isHovered, setHovered] = createSignal(false);
 
-	const isSelected = group.value === value;
+	const isSelected = () => group.value === props.value;
+	const renderProps: SendouRadioRenderProps = {
+		get isSelected() {
+			return isSelected();
+		},
+		get isFocusVisible() {
+			return isFocusVisible();
+		},
+		get isHovered() {
+			return isHovered();
+		},
+	};
 
 	return (
 		<label
-			className={className}
-			data-testid={testId}
-			data-selected={isSelected ? "true" : undefined}
+			class={props.class}
+			data-testid={props["data-testid"]}
+			data-selected={isSelected() ? "true" : undefined}
 			onPointerEnter={() => setHovered(true)}
 			onPointerLeave={() => setHovered(false)}
 		>
 			<input
 				type="radio"
-				className={styles.input}
+				class={styles.input}
 				name={group.name}
-				value={value}
-				checked={isSelected}
+				value={props.value}
+				checked={isSelected()}
+				ref={initialCheckedAttribute(isSelected)}
 				disabled={group.isDisabled}
-				aria-label={ariaLabel}
-				onChange={() => group.onChange(value)}
-				onClick={onClick}
+				aria-label={props["aria-label"]}
+				onChange={() => group.onChange(props.value)}
+				onClick={() => props.onClick?.()}
 				onFocus={(event) =>
 					setFocusVisible(event.currentTarget.matches(":focus-visible"))
 				}
 				onBlur={() => setFocusVisible(false)}
 			/>
-			{typeof children === "function"
-				? children({ isSelected, isFocusVisible, isHovered })
-				: children}
+			{(() => {
+				const content = props.children;
+				return typeof content === "function" ? content(renderProps) : content;
+			})()}
 		</label>
 	);
 }

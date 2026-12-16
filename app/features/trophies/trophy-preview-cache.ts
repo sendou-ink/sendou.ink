@@ -3,8 +3,16 @@
  * it can be a plain image instead of a WebGL viewer, which is slow to build (especially on Firefox).
  * Images are kept in memory for the session and in the Cache API across visits.
  */
+
+import { isServer } from "@solidjs/web";
 import type { ColorScheme } from "picocad2-web";
-import { useSyncExternalStore } from "react";
+import {
+	type Accessor,
+	createMemo,
+	createSignal,
+	isHydrating,
+	onSettled,
+} from "solid-js";
 import xpTrophiesMasterUrl from "./data/xp-trophies-master.txt?url";
 
 /** Bump when trophies start rendering differently (a picocad2-web update, the viewer settings in `Trophy.tsx`) */
@@ -41,13 +49,27 @@ export function trophyPreviewKey({
 /**
  * The cached image of a trophy as an object URL: `null` when there is none, `undefined` while the
  * images of earlier visits are still being checked (always on the server and while hydrating).
+ * `key` is an accessor, and so is the returned image.
  */
-export function useTrophyPreviewImage(key: string | null) {
-	return useSyncExternalStore(
-		subscribe,
-		() => (key ? imageUrlOf(key) : null),
-		() => (key ? undefined : null),
-	);
+export function useTrophyPreviewImage(
+	key: Accessor<string | null>,
+): Accessor<string | null | undefined> {
+	const [isLive, setIsLive] = createSignal(!isServer && !isHydrating());
+	const [version, setVersion] = createSignal(0);
+
+	onSettled(() => {
+		setIsLive(true);
+		return subscribe(() => setVersion((current) => current + 1));
+	});
+
+	return createMemo(() => {
+		const currentKey = key();
+		if (!currentKey) return null;
+		if (!isLive()) return undefined;
+
+		version();
+		return imageUrlOf(currentKey);
+	});
 }
 
 /**

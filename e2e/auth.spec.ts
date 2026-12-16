@@ -7,6 +7,7 @@ import {
 	isNotVisible,
 	navigate,
 	test,
+	waitForLoaderDataResponse,
 } from "./helpers/playwright";
 import { AdminActionsPage } from "./pages/admin/admin-actions-page";
 import { DiscordAuthorizeInterceptor } from "./pages/auth/discord-authorize";
@@ -145,8 +146,11 @@ test.describe("Auth", () => {
 			"private, no-cache",
 		);
 
-		const loaderData = await page.request.get("/settings.data");
+		await new SettingsPage(page).goto();
+		const loaderDataResponse = waitForLoaderDataResponse(page);
+		await new SideNav(page).goHome();
+		const loaderData = await loaderDataResponse;
 		expect(loaderData.ok()).toBe(true);
-		expect(loaderData.headers()["cache-control"]).toBe("private, no-cache");
+		expect(loaderData.headers()["cache-control"]).toBe("no-store");
 	});
 });

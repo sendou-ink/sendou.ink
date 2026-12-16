@@ -2,7 +2,7 @@
  * A saved scan's events off the store and the match builds of a file's events,
  * shared by the views that open a scanned file (`view=vod`, `view=coach`).
  */
-import { useEffect, useState } from "react";
+import { type Accessor, createEffect, createSignal } from "solid-js";
 import { type BuiltMatch, buildScannerMatches } from "../core/match-builder";
 import {
 	loadVod,
@@ -28,29 +28,32 @@ type StoredVod =
 	  };
 
 /** Loads a saved VoD's events; `missing` when no VoD of `name` is saved. */
-export function useStoredVod(name: string): StoredVod {
-	const [loaded, setLoaded] = useState<{
+export function useStoredVod(name: Accessor<string>): Accessor<StoredVod> {
+	const [loaded, setLoaded] = createSignal<{
 		name: string;
 		summary: VodSummary | undefined;
 		events: ScanEvent[];
 	} | null>(null);
 
-	// the store is outside React: read it when the name changes
-	useEffect(() => {
+	// the store is outside Solid: read it when the name changes
+	createEffect(name, (currentName) => {
 		let stale = false;
-		void Promise.all([loadVod(name), loadVodEvents(name)]).then(
+		void Promise.all([loadVod(currentName), loadVodEvents(currentName)]).then(
 			([summary, events]) => {
-				if (!stale) setLoaded({ name, summary, events });
+				if (!stale) setLoaded({ name: currentName, summary, events });
 			},
 		);
 		return () => {
 			stale = true;
 		};
-	}, [name]);
+	});
 
-	if (!loaded || loaded.name !== name) return { state: "loading" };
-	if (!loaded.summary) return { state: "missing" };
-	return { state: "ready", events: loaded.events };
+	return () => {
+		const current = loaded();
+		if (!current || current.name !== name()) return { state: "loading" };
+		if (!current.summary) return { state: "missing" };
+		return { state: "ready", events: current.events };
+	};
 }
 
 /** A saved map-open frame, loaded as an object URL. */
@@ -62,32 +65,37 @@ export interface VodMinimapUrl {
 }
 
 /** A saved VoD's minimaps, chronological; their URLs are released when the name changes or the view goes away. */
-export function useVodMinimaps(name: string): VodMinimapUrl[] {
-	const [loaded, setLoaded] = useState<{
+export function useVodMinimaps(
+	name: Accessor<string>,
+): Accessor<VodMinimapUrl[]> {
+	const [loaded, setLoaded] = createSignal<{
 		name: string;
 		minimaps: VodMinimapUrl[];
 	} | null>(null);
 
-	// the store is outside React, and object URLs a resource kept until released
-	useEffect(() => {
+	// the store is outside Solid, and object URLs a resource kept until released
+	createEffect(name, (currentName) => {
 		let stale = false;
 		let urls: string[] = [];
-		void loadVodMinimaps(name).then((minimaps) => {
+		void loadVodMinimaps(currentName).then((minimaps) => {
 			if (stale) return;
 			const withUrls = minimaps.map((minimap) => ({
 				...minimap,
 				url: URL.createObjectURL(minimap.image),
 			}));
 			urls = withUrls.map((minimap) => minimap.url);
-			setLoaded({ name, minimaps: withUrls });
+			setLoaded({ name: currentName, minimaps: withUrls });
 		});
 		return () => {
 			stale = true;
 			for (const url of urls) URL.revokeObjectURL(url);
 		};
-	}, [name]);
+	});
 
-	return loaded?.name === name ? loaded.minimaps : [];
+	return () => {
+		const current = loaded();
+		return current?.name === name() ? current.minimaps : [];
+	};
 }
 
 /** `events` built into matches, the same objects for the same array. */

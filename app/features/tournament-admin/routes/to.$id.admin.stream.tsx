@@ -1,29 +1,26 @@
-import { Pencil } from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
-import { useLoaderData } from "react-router";
+import { createSignal, For, Show } from "solid-js";
 import { Alert } from "~/components/Alert";
 import { SendouButton } from "~/components/elements/Button";
+import { Pencil } from "~/components/icons/lucide";
 import type { CastAccount } from "~/db/tables-json";
 import { StreamPlatformIcon } from "~/features/live-streams/components/StreamPlatformIcon";
 import * as LiveStream from "~/features/live-streams/core/LiveStream";
 import { useTournament } from "~/features/tournament/tournament-context";
 import { StreamQueueManager } from "~/features/tournament-stream-queue/components/StreamQueues";
 import { SendouForm } from "~/form/SendouForm";
+import { useLoaderData } from "~/glue/matches";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { youtubeUrl } from "~/utils/urls";
 import type { TournamentAdminStreamLoaderData } from "../loaders/to.$id.admin.stream.server";
 import { adminStreamFormSchema } from "../tournament-admin-staff-schemas";
 import styles from "./to.$id.admin.stream.module.css";
-
-export { action } from "../actions/to.$id.admin.stream.server";
-export { loader } from "../loaders/to.$id.admin.stream.server";
 
 export default function TournamentAdminStreamPage() {
 	const { t } = useTranslation(["tournament"]);
 	const data = useLoaderData<TournamentAdminStreamLoaderData>();
 
 	return (
-		<div className="stack xl">
+		<div class="stack xl">
 			{data.channels.length > 0 ? (
 				<StreamQueueManager
 					channels={data.channels}
@@ -43,62 +40,63 @@ export default function TournamentAdminStreamPage() {
 function Channels() {
 	const { t } = useTranslation(["forms", "common"]);
 	const tournament = useTournament();
-	const castAccounts = tournament.ctx.castAccounts ?? [];
-	const [isEditing, setIsEditing] = React.useState(false);
+	const castAccounts = () => tournament().ctx.castAccounts ?? [];
+	const [isEditing, setIsEditing] = createSignal(false);
 
-	if (castAccounts.length > 0 && !isEditing) {
-		return (
-			<section className={styles.channels} data-testid="cast-accounts">
-				<h2 className={styles.channelsHeading}>
-					{t("forms:labels.castAccounts")}
-				</h2>
-				<ul className={styles.channelList}>
-					{castAccounts.map((castAccount) => (
-						<li key={LiveStream.key(castAccount)} className={styles.channel}>
-							<StreamPlatformIcon
-								platform={castAccount.platform}
-								className={styles.platformIcon}
-							/>
-							{castAccount.name}
-						</li>
-					))}
+	return (
+		<Show
+			when={castAccounts().length > 0 && !isEditing()}
+			fallback={
+				<SendouForm
+					schema={adminStreamFormSchema}
+					fullWidth
+					submitButtonTestId="save-cast-accounts-button"
+					onSuccess={() => setIsEditing(false)}
+					secondarySubmit={
+						castAccounts().length > 0 ? (
+							<SendouButton
+								variant="minimal-destructive"
+								onClick={() => setIsEditing(false)}
+							>
+								{t("common:actions.cancel")}
+							</SendouButton>
+						) : null
+					}
+					defaultValues={{
+						castAccounts: castAccounts().map(castAccountInput),
+					}}
+				>
+					{({ FormField }) => <FormField name="castAccounts" />}
+				</SendouForm>
+			}
+		>
+			<section class={styles.channels} data-testid="cast-accounts">
+				<h2 class={styles.channelsHeading}>{t("forms:labels.castAccounts")}</h2>
+				<ul class={styles.channelList}>
+					<For each={castAccounts()} keyed={LiveStream.key}>
+						{(castAccount) => (
+							<li class={styles.channel}>
+								<StreamPlatformIcon
+									platform={castAccount().platform}
+									class={styles.platformIcon}
+								/>
+								{castAccount().name}
+							</li>
+						)}
+					</For>
 				</ul>
 				<SendouButton
 					variant="outlined"
 					size="small"
 					icon={<Pencil />}
 					onClick={() => setIsEditing(true)}
-					className={styles.editButton}
+					class={styles.editButton}
 					testId="edit-cast-accounts-button"
 				>
 					{t("common:actions.edit")}
 				</SendouButton>
 			</section>
-		);
-	}
-
-	return (
-		<SendouForm
-			schema={adminStreamFormSchema}
-			fullWidth
-			submitButtonTestId="save-cast-accounts-button"
-			onSuccess={() => setIsEditing(false)}
-			secondarySubmit={
-				castAccounts.length > 0 ? (
-					<SendouButton
-						variant="minimal-destructive"
-						onClick={() => setIsEditing(false)}
-					>
-						{t("common:actions.cancel")}
-					</SendouButton>
-				) : null
-			}
-			defaultValues={{
-				castAccounts: castAccounts.map(castAccountInput),
-			}}
-		>
-			{({ FormField }) => <FormField name="castAccounts" />}
-		</SendouForm>
+		</Show>
 	);
 }
 

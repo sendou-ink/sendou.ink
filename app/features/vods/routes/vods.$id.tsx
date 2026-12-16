@@ -1,23 +1,28 @@
-import clsx from "clsx";
-import { Check, ClipboardCopy, Copy, SquarePen, Trash } from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
-import type { MetaFunction } from "react-router";
-import { useLoaderData } from "react-router";
-import { LinkButton } from "~/components/elements/Button";
+import { createSignal, For } from "solid-js";
+import { LinkButton, SendouButton } from "~/components/elements/Button";
 import { SendouDialog } from "~/components/elements/Dialog";
 import { FormWithConfirm } from "~/components/FormWithConfirm";
 import { Image, WeaponImage } from "~/components/Image";
+import {
+	Check,
+	ClipboardCopy,
+	Copy,
+	SquarePen,
+	Trash,
+} from "~/components/icons/lucide";
 import { LocaleTime } from "~/components/LocaleTime";
 import { Main } from "~/components/Main";
 import { YouTubeEmbed } from "~/components/YouTubeEmbed";
 import { useUser } from "~/features/auth/core/user";
 import { newVodPage } from "~/features/vods/vods-urls";
+import { useLoaderData } from "~/glue/matches";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { shortStageName } from "~/modules/in-game-lists/stage-ids";
 import { useHasPermission } from "~/modules/permissions/hooks";
 import { useSearchParam } from "~/modules/search-params/hooks";
 import { formatDuration } from "~/utils/duration";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags, ogPageImage, type SerializeFrom } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import type { Unpacked } from "~/utils/types";
@@ -28,16 +33,12 @@ import {
 	VODS_PAGE,
 	vodVideoPage,
 } from "~/utils/urls";
-import { SendouButton } from "../../../components/elements/Button";
-import { action } from "../actions/vods.$id.server";
 import { PovUser } from "../components/VodPov";
-import { loader } from "../loaders/vods.$id.server";
+import type { loader } from "../loaders/vods.$id.server";
 import { vodsVodSearchParams } from "../vods-search-params";
 import type { Vod } from "../vods-types";
 import { generateYoutubeTimestamps } from "../vods-utils";
 import styles from "./vods.$id.module.css";
-
-export { action, loader };
 
 export const handle: SendouRouteHandle = {
 	i18n: ["vods"],
@@ -75,24 +76,28 @@ export const meta: MetaFunction<typeof loader> = (args) => {
 
 export default function VodPage() {
 	const [start, setStart] = useSearchParam(vodsVodSearchParams, "start");
-	const [autoplay, setAutoplay] = React.useState(false);
+	const [autoplay, setAutoplay] = createSignal(false);
 	const data = useLoaderData<typeof loader>();
 	const { t } = useTranslation(["common", "vods"]);
 	const user = useUser();
-	const canEdit = useHasPermission(data.vod, "EDIT");
+	const canEdit = useHasPermission(() => data.vod, "EDIT");
 
 	return (
-		<Main className="stack lg">
-			<div className="stack sm">
-				<YouTubeEmbed
-					key={start}
-					id={data.vod.youtubeId}
-					start={start}
-					autoplay={autoplay}
-				/>
-				<h2 className="text-sm">{data.vod.title}</h2>
-				<div className="stack horizontal justify-between sm">
-					<div className="stack horizontal sm items-center min-w-0">
+		<Main class="stack lg">
+			<div class="stack sm">
+				{/* a new start remounts the embed */}
+				<For each={[start()]}>
+					{(embedStart) => (
+						<YouTubeEmbed
+							id={data.vod.youtubeId}
+							start={embedStart}
+							autoplay={autoplay()}
+						/>
+					)}
+				</For>
+				<h2 class="text-sm">{data.vod.title}</h2>
+				<div class="stack horizontal justify-between sm">
+					<div class="stack horizontal sm items-center min-w-0">
 						<PovUser pov={data.vod.pov} />
 						<LocaleTime
 							date={data.vod.youtubePublishedAt}
@@ -101,13 +106,13 @@ export default function VodPage() {
 								month: "numeric",
 								year: "numeric",
 							}}
-							className="text-lighter text-xs"
+							class="text-lighter text-xs"
 						/>
 					</div>
 
-					{canEdit ? (
-						<div className="stack horizontal md">
-							{user?.id === data.vod.submitterUserId ? (
+					{canEdit() ? (
+						<div class="stack horizontal md">
+							{user()?.id === data.vod.submitterUserId ? (
 								<CopyTimestampsButton
 									matches={data.vod.matches}
 									type={data.vod.type}
@@ -139,131 +144,129 @@ export default function VodPage() {
 					) : null}
 				</div>
 			</div>
-			<div className={styles.matches}>
-				{data.vod.matches.map((match) => (
-					<Match
-						key={match.id}
-						match={match}
-						setStart={(newStart) => {
-							setStart(newStart);
-							setAutoplay(true);
-							window.scrollTo(0, 0);
-						}}
-					/>
-				))}
+			<div class={styles.matches}>
+				<For each={data.vod.matches} keyed={(match) => match.id}>
+					{(match) => (
+						<Match
+							match={match()}
+							setStart={(newStart) => {
+								setStart(newStart);
+								setAutoplay(true);
+								window.scrollTo(0, 0);
+							}}
+						/>
+					)}
+				</For>
 			</div>
 		</Main>
 	);
 }
 
-function Match({
-	match,
-	setStart,
-}: {
+function Match(props: {
 	match: Unpacked<Vod["matches"]>;
 	setStart: (start: number) => void;
 }) {
 	const { t } = useTranslation(["game-misc", "weapons"]);
 
-	const weapon = match.weapons.length === 1 ? match.weapons[0] : null;
-	const weapons = match.weapons.length > 1 ? match.weapons : null;
+	const weapon = () =>
+		props.match.weapons.length === 1 ? props.match.weapons[0] : null;
+	const weapons = () =>
+		props.match.weapons.length > 1 ? props.match.weapons : null;
 
-	const teamSize = weapons ? weapons.length / 2 : 0;
+	const teamSize = () => {
+		const allWeapons = weapons();
+		return allWeapons ? allWeapons.length / 2 : 0;
+	};
 
 	return (
-		<div className={styles.match}>
+		<div class={styles.match}>
 			<Image
 				alt=""
-				path={stageImageUrl(match.stageId)}
+				path={stageImageUrl(props.match.stageId)}
 				width={120}
-				className="rounded"
+				class="rounded"
 			/>
-			{typeof weapon === "number" ? (
+			{typeof weapon() === "number" ? (
 				<WeaponImage
-					weaponSplId={weapon}
+					weaponSplId={weapon()!}
 					variant="badge"
 					width={42}
-					className={styles.matchWeapon}
-					testId={`weapon-img-${weapon}`}
+					class={styles.matchWeapon}
+					testId={`weapon-img-${weapon()}`}
 				/>
 			) : null}
 			<Image
-				path={modeImageUrl(match.mode)}
+				path={modeImageUrl(props.match.mode)}
 				width={32}
-				className={clsx(styles.matchMode, { [styles.cast]: Boolean(weapons) })}
-				alt={t(`game-misc:MODE_LONG_${match.mode}`)}
-				title={t(`game-misc:MODE_LONG_${match.mode}`)}
+				class={
+					weapons() ? `${styles.matchMode} ${styles.cast}` : styles.matchMode
+				}
+				alt={t(`game-misc:MODE_LONG_${props.match.mode}`)}
+				title={t(`game-misc:MODE_LONG_${props.match.mode}`)}
 			/>
-			{weapons ? (
-				<div className="stack horizontal md">
-					<div className={styles.matchWeapons}>
-						{weapons.slice(0, teamSize).map((weaponSplId, i) => {
-							return (
+			{weapons() ? (
+				<div class="stack horizontal md">
+					<div class={styles.matchWeapons}>
+						<For each={weapons()!.slice(0, teamSize())} keyed={false}>
+							{(weaponSplId, i) => (
 								<WeaponImage
-									key={i}
-									testId={`weapon-img-${weaponSplId}-${i}`}
-									weaponSplId={weaponSplId}
+									testId={`weapon-img-${weaponSplId()}-${i}`}
+									weaponSplId={weaponSplId()}
 									variant="badge"
 									width={30}
 								/>
-							);
-						})}
+							)}
+						</For>
 					</div>
-					<div className={styles.matchWeapons}>
-						{weapons.slice(teamSize).map((weaponSplId, i) => {
-							const adjustedI = i + teamSize;
-							return (
+					<div class={styles.matchWeapons}>
+						<For each={weapons()!.slice(teamSize())} keyed={false}>
+							{(weaponSplId, i) => (
 								<WeaponImage
-									key={i}
-									testId={`weapon-img-${weaponSplId}-${adjustedI}`}
-									weaponSplId={weaponSplId}
+									testId={`weapon-img-${weaponSplId()}-${i + teamSize()}`}
+									weaponSplId={weaponSplId()}
 									variant="badge"
 									width={30}
 								/>
-							);
-						})}
+							)}
+						</For>
 					</div>
 				</div>
 			) : null}
 			<SendouButton
 				size="small"
-				onClick={() => setStart(match.startsAt)}
+				onClick={() => props.setStart(props.match.startsAt)}
 				variant="outlined"
 			>
-				{formatDuration(match.startsAt)}
+				{formatDuration(props.match.startsAt)}
 			</SendouButton>
 		</div>
 	);
 }
 
-function CopyTimestampsButton({
-	matches,
-	type,
-}: {
+function CopyTimestampsButton(props: {
 	matches: Vod["matches"];
 	type: Vod["type"];
 }) {
 	const { t } = useTranslation(["vods", "weapons", "game-misc", "common"]);
-	const [dialogOpen, setDialogOpen] = React.useState(false);
+	const [dialogOpen, setDialogOpen] = createSignal(false);
 	const { copyToClipboard, copySuccess, reset } = useCopyToClipboard();
-	const [modeFormat, setModeFormat] = React.useState<"short" | "long">("short");
-	const [stageFormat, setStageFormat] = React.useState<"short" | "long">(
-		"long",
-	);
+	const [modeFormat, setModeFormat] = createSignal<"short" | "long">("short");
+	const [stageFormat, setStageFormat] = createSignal<"short" | "long">("long");
 
-	const timestamps = generateYoutubeTimestamps(matches, type, {
-		weaponName: (id) => t(`weapons:MAIN_${id}` as "weapons:MAIN_0"),
-		stageName: (id) => {
-			const fullName = t(`game-misc:STAGE_${id}` as "game-misc:STAGE_0");
-			return stageFormat === "short" ? shortStageName(fullName) : fullName;
-		},
-		modeName: (mode) =>
-			modeFormat === "long"
-				? t(`game-misc:MODE_LONG_${mode}` as "game-misc:MODE_LONG_SZ")
-				: mode,
-	});
+	const timestamps = () =>
+		generateYoutubeTimestamps(props.matches, props.type, {
+			weaponName: (id) => t(`weapons:MAIN_${id}` as "weapons:MAIN_0"),
+			stageName: (id) => {
+				const fullName = t(`game-misc:STAGE_${id}` as "game-misc:STAGE_0");
+				return stageFormat() === "short" ? shortStageName(fullName) : fullName;
+			},
+			modeName: (mode) =>
+				modeFormat() === "long"
+					? t(`game-misc:MODE_LONG_${mode}` as "game-misc:MODE_LONG_SZ")
+					: mode,
+		});
 
-	const handleCopy = () => copyToClipboard(timestamps);
+	const handleCopy = () => copyToClipboard(timestamps());
 
 	return (
 		<>
@@ -280,64 +283,61 @@ function CopyTimestampsButton({
 				{t("vods:copyTimestamps")}
 			</SendouButton>
 			<SendouDialog
-				isOpen={dialogOpen}
+				isOpen={dialogOpen()}
 				onClose={() => setDialogOpen(false)}
 				heading={t("vods:copyTimestamps")}
 			>
-				<div className="stack md">
-					<div className="stack horizontal md w-full">
-						<label className="flex-same-size">
+				<div class="stack md">
+					<div class="stack horizontal md w-full">
+						<label class="flex-same-size">
 							{t("vods:copyTimestamps.modeFormat")}
-							<select
-								value={modeFormat}
-								onChange={(e) =>
-									setModeFormat(e.target.value as "short" | "long")
-								}
-							>
-								<option value="short">
-									{t("vods:copyTimestamps.format.short")}
-								</option>
-								<option value="long">
-									{t("vods:copyTimestamps.format.long")}
-								</option>
-							</select>
+							<FormatSelect value={modeFormat()} onChange={setModeFormat} />
 						</label>
-						<label className="flex-same-size">
+						<label class="flex-same-size">
 							{t("vods:copyTimestamps.stageFormat")}
-							<select
-								value={stageFormat}
-								onChange={(e) =>
-									setStageFormat(e.target.value as "short" | "long")
-								}
-							>
-								<option value="short">
-									{t("vods:copyTimestamps.format.short")}
-								</option>
-								<option value="long">
-									{t("vods:copyTimestamps.format.long")}
-								</option>
-							</select>
+							<FormatSelect value={stageFormat()} onChange={setStageFormat} />
 						</label>
 					</div>
 					<textarea
-						readOnly
-						value={timestamps}
-						rows={Math.min(matches.length + 2, 15)}
-						className="w-full"
+						readonly
+						value={timestamps()}
+						rows={Math.min(props.matches.length + 2, 15)}
+						class="w-full"
 					/>
-					<p className="text-lighter text-xs">
-						{t("vods:copyTimestamps.help")}
-					</p>
+					<p class="text-lighter text-xs">{t("vods:copyTimestamps.help")}</p>
 					<SendouButton
 						onClick={handleCopy}
-						icon={copySuccess ? <Check /> : <Copy />}
+						icon={copySuccess() ? <Check /> : <Copy />}
 					>
-						{copySuccess
+						{copySuccess()
 							? t("common:actions.copied")
 							: t("common:actions.copyToClipboard")}
 					</SendouButton>
 				</div>
 			</SendouDialog>
 		</>
+	);
+}
+
+function FormatSelect(props: {
+	value: "short" | "long";
+	onChange: (value: "short" | "long") => void;
+}) {
+	const { t } = useTranslation(["vods"]);
+
+	return (
+		<select
+			value={props.value}
+			onChange={(e) =>
+				props.onChange(e.currentTarget.value as "short" | "long")
+			}
+		>
+			<option value="short" selected={props.value === "short"}>
+				{t("vods:copyTimestamps.format.short")}
+			</option>
+			<option value="long" selected={props.value === "long"}>
+				{t("vods:copyTimestamps.format.long")}
+			</option>
+		</select>
 	);
 }

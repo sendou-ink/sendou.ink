@@ -1,12 +1,11 @@
-import { ArrowLeft, Ban, Undo2 } from "lucide-react";
-import { useState } from "react";
-import { useTranslation } from "react-i18next";
+import { createSignal } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import {
 	SendouTab,
 	SendouTabList,
 	SendouTabs,
 } from "~/components/elements/Tabs";
+import { ArrowLeft, Ban, Undo2 } from "~/components/icons/lucide";
 import { Main } from "~/components/Main";
 import { MatchActionPickBanTab } from "~/components/match-page/MatchActionPickBanTab";
 import { MatchActionTab } from "~/components/match-page/MatchActionTab";
@@ -24,6 +23,7 @@ import { MatchRosterTab } from "~/components/match-page/MatchRosterTab";
 import { MatchTabs } from "~/components/match-page/MatchTabs";
 import type { ObjectiveTimelineEvent } from "~/components/ObjectiveTimeline";
 import type { PlayerStatusTimelineSample } from "~/components/PlayerStatusTimeline";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { logger } from "~/utils/logger";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 
@@ -47,7 +47,8 @@ export const handle: SendouRouteHandle = {
 
 export default function MatchPageTestRoute() {
 	const { t } = useTranslation(["q"]);
-	const [actionVariant, setActionVariant] = useState<ActionVariant>("winner");
+	const [actionVariant, setActionVariant] =
+		createSignal<ActionVariant>("winner");
 
 	return (
 		<Main>
@@ -64,7 +65,7 @@ export default function MatchPageTestRoute() {
 				</MatchPageHeader>
 
 				<SendouTabs
-					selectedKey={actionVariant}
+					selectedKey={actionVariant()}
 					onSelectionChange={(key) => setActionVariant(key as ActionVariant)}
 					disappearing={false}
 					padded={false}
@@ -255,7 +256,7 @@ export default function MatchPageTestRoute() {
 							},
 						]}
 					/>
-					{actionVariant === "winner" ? (
+					{actionVariant() === "winner" ? (
 						<MatchActionTab
 							teams={[
 								{ id: 1, name: "Chimera" },
@@ -275,7 +276,7 @@ export default function MatchPageTestRoute() {
 								</SendouButton>
 							}
 						/>
-					) : actionVariant === "counterpick-stage" ? (
+					) : actionVariant() === "counterpick-stage" ? (
 						<MatchActionPickBanTab
 							type="PICK"
 							options={[
@@ -289,7 +290,7 @@ export default function MatchPageTestRoute() {
 							]}
 							onSubmit={(data) => logger.info("pick submit", data)}
 						/>
-					) : actionVariant === "ban-stage" ? (
+					) : actionVariant() === "ban-stage" ? (
 						<MatchActionPickBanTab
 							type="BAN"
 							options={[
@@ -304,7 +305,7 @@ export default function MatchPageTestRoute() {
 							]}
 							onSubmit={(data) => logger.info("ban submit", data)}
 						/>
-					) : actionVariant === "ban-stage-only" ? (
+					) : actionVariant() === "ban-stage-only" ? (
 						<MatchActionPickBanTab
 							type="BAN"
 							options={[
@@ -320,7 +321,7 @@ export default function MatchPageTestRoute() {
 							]}
 							onSubmit={(data) => logger.info("ban stage-only submit", data)}
 						/>
-					) : actionVariant === "pick-mode" ? (
+					) : actionVariant() === "pick-mode" ? (
 						<MatchActionPickBanTab
 							type="PICK"
 							options={[

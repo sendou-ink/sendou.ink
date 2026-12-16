@@ -3,7 +3,7 @@
  * before, closing it, and drawing key faces onto its 15 keys.
  */
 import type { StreamDeckWeb } from "@elgato-stream-deck/webhid";
-import type { LucideIcon } from "lucide-react";
+import type { LucideIcon } from "~/components/icons/lucide";
 import * as PersistedState from "~/modules/persisted-state/persisted-state";
 import { streamDeckAutoConnectPersisted } from "./stream-deck-persisted";
 

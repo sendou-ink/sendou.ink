@@ -1,6 +1,6 @@
-import type { LoaderFunctionArgs } from "react-router";
 import * as v from "valibot";
 import * as XRankPlacementRepository from "~/features/top-search/XRankPlacementRepository.server";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import type { SerializeFrom } from "~/utils/remix";
 import { notFoundIfNullish, parseParams } from "~/utils/remix.server";
 import { id } from "~/utils/schema";

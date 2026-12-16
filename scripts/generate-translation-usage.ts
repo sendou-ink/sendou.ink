@@ -1,9 +1,10 @@
 /** biome-ignore-all lint/suspicious/noConsole: script */
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { API, type Type } from "typescript/unstable/sync";
 import { parseSync } from "vite";
+import { appRoutes } from "./living-docs/app-routes.ts";
 
 // Generates the index of where each translation key is used (source files and the routes rendering them)
 // shown on the /translate page. Literal keys are matched exactly, template literals (t(`sorts.${x}`)) by
@@ -17,7 +18,7 @@ const ROOT = path.join(__dirname, "..");
 const APP = path.join(ROOT, "app");
 const OUTPUT_PATH = path.join(ROOT, "translation-usage.json");
 const ENGLISH_LOCALES_PATH = path.join(ROOT, "locales", "en");
-const ROOT_MODULE = "root.tsx";
+const ROOT_MODULE = "App.tsx";
 const DEFAULT_NAMESPACE = "common";
 // keyed by in-game ids that are listed in app/modules/in-game-lists and translated as t(`game-badges:${id}`)
 const GAME_DATA_NAMESPACES = ["game-badges"];
@@ -26,13 +27,6 @@ const SOURCE_EXTENSIONS = [".ts", ".tsx"];
 const NAMESPACE_DECLARING_FUNCTIONS = ["useTranslation", "getServerTFunction"];
 const PLURAL_SUFFIXES = ["_zero", "_one", "_two", "_few", "_many", "_other"];
 const MIN_TEMPLATE_STATIC_LENGTH = 3;
-
-type RouteEntry = {
-	file: string;
-	path?: string;
-	index?: boolean;
-	children?: RouteEntry[];
-};
 
 type ParsedFile = {
 	imports: string[];
@@ -59,10 +53,13 @@ const isCheckingUnused = process.argv.includes("--check-unused");
 // costs seconds of type checking, the usage index can live with a few extra files listed for a key
 if (isCheckingUnused) resolveTemplateExpressionValues();
 
-const routes = flattenRoutes(
-	(await import(pathToFileURL(path.join(APP, "routes.ts")).href))
-		.default as RouteEntry[],
-);
+const routes = appRoutes().map((route) => ({
+	file: path
+		.relative(APP, path.join(ROOT, route.file))
+		.split(path.sep)
+		.join("/"),
+	path: route.path,
+}));
 const siteWideFiles = reachableFrom(ROOT_MODULE);
 // a layout route and its index route share a path
 const routePaths = [...new Set(routes.map((route) => route.path))];
@@ -480,19 +477,4 @@ function resolveImport(fromFile: string, specifier: string) {
 	];
 
 	return candidates.find((candidate) => parsed.has(candidate)) ?? null;
-}
-
-function flattenRoutes(entries: RouteEntry[], parentPath = "") {
-	const result: Array<{ file: string; path: string }> = [];
-
-	for (const entry of entries) {
-		const fullPath = entry.path
-			? path.posix.join(parentPath || "/", entry.path)
-			: parentPath || "/";
-
-		result.push({ file: entry.file, path: fullPath });
-		result.push(...flattenRoutes(entry.children ?? [], fullPath));
-	}
-
-	return result;
 }

@@ -1,4 +1,3 @@
-import type { LoaderFunctionArgs } from "react-router";
 import { mainWeaponParams } from "~/features/build-analyzer/core/utils";
 import type {
 	MainWeaponId,
@@ -12,12 +11,16 @@ import {
 	weaponIdToBaseWeaponId,
 	weaponIdToType,
 } from "~/modules/in-game-lists/weapon-ids";
-import { englishWeaponName, weaponSlug } from "~/utils/english-weapon-names";
+import {
+	englishWeaponName,
+	weaponNameSlugToId,
+	weaponSlug,
+} from "~/utils/english-weapon-names";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import { notFound } from "~/utils/remix.server";
 import {
 	specialWeaponNameSlugToId,
 	subWeaponNameSlugToId,
-	weaponNameSlugToId,
 } from "~/utils/unslugify.server";
 import * as WeaponParams from "../core/WeaponParams";
 import specialWeaponParamsData from "../data/all-version-special-params.json";

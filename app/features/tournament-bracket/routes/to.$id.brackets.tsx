@@ -1,23 +1,16 @@
+import { revalidate, useLocation } from "@solidjs/router";
+import type { JSX } from "@solidjs/web";
 import {
-	Check,
-	Eye,
-	EyeOff,
-	Map as MapIcon,
-	ShieldMinus,
-	ShieldPlus,
-	Stamp,
-} from "lucide-react";
-import * as React from "react";
-import { ErrorBoundary } from "react-error-boundary";
-import { useTranslation } from "react-i18next";
-import {
-	Outlet,
-	useLoaderData,
-	useLocation,
-	useNavigationType,
-	useOutletContext,
-	useRevalidator,
-} from "react-router";
+	children,
+	createEffect,
+	createMemo,
+	createSignal,
+	Errored,
+	For,
+	Loading,
+	lazy,
+	Show,
+} from "solid-js";
 import { Alert } from "~/components/Alert";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
 import { SendouPopover } from "~/components/elements/Popover";
@@ -27,26 +20,35 @@ import {
 	SendouTabPanel,
 	SendouTabs,
 } from "~/components/elements/Tabs";
+import {
+	Check,
+	Eye,
+	EyeOff,
+	Map as MapIcon,
+	ShieldMinus,
+	ShieldPlus,
+	Stamp,
+} from "~/components/icons/lucide";
 import { VenueLocaleTime } from "~/components/VenueLocaleTime";
 import { useUser } from "~/features/auth/core/user";
 import { useTopicRevalidation } from "~/features/chat/chat-hooks";
 import { TOURNAMENT } from "~/features/tournament/tournament-constants";
 import {
 	TournamentProvider,
+	useBracketExpanded,
 	useTournament,
+	useTournamentPreparedMaps,
 } from "~/features/tournament/tournament-context";
 import { MatchStationsProvider } from "~/features/tournament-stations/match-stations-context";
 import { tournamentStationsChannel } from "~/features/tournament-stations/tournament-stations-utils";
+import { useLocationKey } from "~/glue/location-key";
+import { useLoaderData } from "~/glue/matches";
+import { useNavigationType } from "~/glue/navigation-type";
 import { useHydrated } from "~/hooks/useHydrated";
-import { useIsomorphicLayoutEffect } from "~/hooks/useIsomorphicLayoutEffect";
 import { MOBILE_LAYOUT_QUERY } from "~/hooks/useLayoutSize";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParam } from "~/modules/search-params/hooks";
 import type { SendouRouteHandle } from "~/utils/remix.server";
-import {
-	useBracketExpanded,
-	useTournamentPreparedMaps,
-} from "../../tournament/routes/to.$id";
-import { action } from "../actions/to.$id.brackets.server";
 import { Bracket } from "../components/Bracket";
 import { useBracketSpoilerCensor } from "../components/Bracket/useBracketSpoilerCensor";
 import { BracketCheckIn } from "../components/BracketCheckIn";
@@ -56,10 +58,7 @@ import type { MatchExitGroupsById } from "../core/Bracket/Bracket";
 import * as PreparedMaps from "../core/PreparedMaps";
 import * as Progression from "../core/Progression";
 import type { Tournament } from "../core/Tournament";
-import {
-	loader,
-	type TournamentBracketsLoaderData,
-} from "../loaders/to.$id.brackets.server";
+import type { TournamentBracketsLoaderData } from "../loaders/to.$id.brackets.server";
 import { tournamentBracketsSearchParams } from "../tournament-bracket-search-params";
 import {
 	bracketCheckInIdxOfStatus,
@@ -68,72 +67,68 @@ import {
 } from "../tournament-bracket-utils";
 import styles from "./to.$id.brackets.module.css";
 
-export { action, loader };
-
-const BracketMapListDialog = React.lazy(() =>
-	import("../components/BracketMapListDialog").then((module) => ({
-		default: module.BracketMapListDialog,
-	})),
+const BracketMapListDialog = lazy(
+	() => import("../components/BracketMapListDialog"),
+	{ export: "BracketMapListDialog" },
 );
 
 export const handle: SendouRouteHandle = {
 	mainBreakout: true,
 };
 
-export default function TournamentBracketsPage() {
+export default function TournamentBracketsPage(props: {
+	children?: JSX.Element;
+}) {
 	const data = useLoaderData<TournamentBracketsLoaderData>();
 	const layoutTournament = useTournament();
 
-	const tournament = React.useMemo(
-		() =>
-			data.bracket
-				? layoutTournament.withBrackets([data.bracket], {
-						participatedUsers: data.participatedUserIds,
-						streams: data.streams,
-					})
-				: layoutTournament,
-		[layoutTournament, data.bracket, data.participatedUserIds, data.streams],
+	const tournament = createMemo(() =>
+		data.bracket
+			? layoutTournament().withBrackets([data.bracket], {
+					participatedUsers: data.participatedUserIds,
+					streams: data.streams,
+				})
+			: layoutTournament(),
 	);
 
 	return (
-		<TournamentProvider tournament={tournament}>
+		<TournamentProvider tournament={tournament()}>
 			<MatchStationsProvider value={data.matchStations}>
-				<TournamentBracketsView />
+				<TournamentBracketsView>{props.children}</TournamentBracketsView>
 			</MatchStationsProvider>
 		</TournamentProvider>
 	);
 }
 
-function TournamentBracketsView() {
+function TournamentBracketsView(props: { children?: JSX.Element }) {
 	const { t } = useTranslation(["common", "tournament"]);
 	const tournament = useTournament();
 	const data = useLoaderData<TournamentBracketsLoaderData>();
-	const ctx = useOutletContext();
 
-	useScrollToMatchOnLoad();
-
-	const bracket = tournament.bracketByIdx(data.bracketIdx);
+	const bracket = () => tournament().bracketByIdx(data.bracketIdx);
 	useRevalidateOnUnknownTeams(bracket);
 
 	useTopicRevalidation(
-		tournamentChannel(tournament.ctx.id),
-		!tournament.ctx.isFinalized,
+		() => tournamentChannel(tournament().ctx.id),
+		() => !tournament().ctx.isFinalized,
 	);
 	// own room per bracket (and group) so another's live scores do not make this view refetch
 	useTopicRevalidation(
-		tournamentBracketChannel({
-			tournamentId: tournament.ctx.id,
-			bracketIdx: data.bracketIdx,
-			groupId: data.groupId,
-		}),
-		!tournament.ctx.isFinalized,
+		() =>
+			tournamentBracketChannel({
+				tournamentId: tournament().ctx.id,
+				bracketIdx: data.bracketIdx,
+				groupId: data.groupId,
+			}),
+		() => !tournament().ctx.isFinalized,
 	);
 	useTopicRevalidation(
-		tournamentStationsChannel(tournament.ctx.id),
-		tournament.isLan && !tournament.ctx.isFinalized,
+		() => tournamentStationsChannel(tournament().ctx.id),
+		() => tournament().isLan && !tournament().ctx.isFinalized,
 	);
 
-	const bracketCheckInIdx = bracketCheckInIdxOfStatus(data.teamProgressStatus);
+	const bracketCheckInIdx = () =>
+		bracketCheckInIdxOfStatus(data.teamProgressStatus);
 
 	const {
 		censored,
@@ -156,7 +151,7 @@ function TournamentBracketsView() {
 					});
 		}
 
-		if (tournament.regularCheckInStartInThePast) {
+		if (tournament().regularCheckInStartInThePast) {
 			return t("tournament:bracket.waiting.checkin", {
 				count: TOURNAMENT.ENOUGH_TEAMS_TO_START,
 			});
@@ -168,7 +163,7 @@ function TournamentBracketsView() {
 	};
 
 	const teamsSourceText = (bracketToDescribe: BracketType) => {
-		const progression = tournament.ctx.settings.bracketProgression;
+		const progression = tournament().ctx.settings.bracketProgression;
 		const sources = progression[bracketToDescribe.idx].sources;
 		if (!sources || sources.length === 0) return null;
 
@@ -219,10 +214,10 @@ function TournamentBracketsView() {
 
 	return (
 		<div>
-			<Outlet context={ctx} />
-			{bracketCheckInIdx !== null ? (
-				<div className="stack horizontal mb-4 items-center">
-					<BracketCheckIn bracketIdx={bracketCheckInIdx} />
+			{props.children}
+			{bracketCheckInIdx() !== null ? (
+				<div class="stack horizontal mb-4 items-center">
+					<BracketCheckIn bracketIdx={bracketCheckInIdx()!} />
 				</div>
 			) : null}
 			<BracketTabs
@@ -230,10 +225,10 @@ function TournamentBracketsView() {
 				divisionIdx={data.divisionIdx}
 				actions={
 					<BracketToolbar
-						bracket={bracket}
+						bracket={bracket()}
 						bracketIdx={data.bracketIdx}
 						spoilerToggle={
-							censored ? (
+							censored() ? (
 								<SendouButton
 									onClick={revealSpoiler}
 									icon={<ShieldMinus />}
@@ -242,7 +237,7 @@ function TournamentBracketsView() {
 								>
 									{t("common:spoilerFree.showResults")}
 								</SendouButton>
-							) : canToggle ? (
+							) : canToggle() ? (
 								<SendouButton
 									onClick={hideSpoiler}
 									icon={<ShieldPlus />}
@@ -256,17 +251,20 @@ function TournamentBracketsView() {
 					/>
 				}
 			>
-				{bracket ? (
-					<BracketTabContent
-						bracket={bracket}
-						bracketIdx={data.bracketIdx}
-						groupId={data.groupId}
-						exitGroups={data.exitGroups}
-						waitingForTeamsText={waitingForTeamsText}
-						teamsSourceText={teamsSourceText}
-					/>
-				) : null}
+				<Show when={bracket()}>
+					{(shownBracket) => (
+						<BracketTabContent
+							bracket={shownBracket()}
+							bracketIdx={data.bracketIdx}
+							groupId={data.groupId}
+							exitGroups={data.exitGroups}
+							waitingForTeamsText={waitingForTeamsText}
+							teamsSourceText={teamsSourceText}
+						/>
+					)}
+				</Show>
 			</BracketTabs>
+			<ScrollToMatchOnLoad />
 		</div>
 	);
 }
@@ -277,57 +275,69 @@ export interface BracketsPageState {
 	scrollToMatchId?: number;
 }
 
-/** Returning from a match page (or following the header status indicator) lands at that match's spot in the bracket instead of the top: where the bracket was left if the match shows there, otherwise centered on the match. */
-function useScrollToMatchOnLoad() {
+/**
+ * Returning from a match page (or following the header status indicator) lands at that match's spot in the bracket instead of the top: where the bracket was left if the match shows there, otherwise centered on the match.
+ * Rendered after the bracket, so it runs once the bracket has restored the spot it was left at.
+ */
+function ScrollToMatchOnLoad() {
 	const location = useLocation();
 	const navigationType = useNavigationType();
-	const scrollToMatchId = (location.state as BracketsPageState | null)
-		?.scrollToMatchId;
+	const locationKey = useLocationKey();
 
-	// location.key: following the same link again while on the page scrolls again
-	useIsomorphicLayoutEffect(() => {
-		// back/forward and reload restore where the user left off instead
-		if (navigationType === "POP") return;
-		if (typeof scrollToMatchId !== "number") return;
+	// location key: following the same link again while on the page scrolls again
+	createEffect(
+		() => ({
+			scrollToMatchId: (location.state as BracketsPageState | null)
+				?.scrollToMatchId,
+			key: locationKey(),
+			navigationType: navigationType(),
+		}),
+		({ scrollToMatchId, navigationType: type }) => {
+			// back/forward and reload restore where the user left off instead
+			if (type === "POP") return;
+			if (typeof scrollToMatchId !== "number") return;
 
-		// links carrying the state set `preventScrollReset`, the window is ours to position
-		const match = document.querySelector(
-			`[data-match-id="${scrollToMatchId}"]`,
-		);
-		if (!match) {
-			window.scrollTo(0, 0);
-			return;
-		}
+			// links carrying the state set `preventScrollReset`, the window is ours to position
+			const match = document.querySelector(
+				`[data-match-id="${scrollToMatchId}"]`,
+			);
+			if (!match) {
+				window.scrollTo(0, 0);
+				return;
+			}
 
-		// the bracket restored the spot it was left at (see `useBracketScrollMemory`), which shows the match when coming from it
-		if (isInView(match)) return;
+			// the bracket restored the spot it was left at (see `useBracketScrollMemory`), which shows the match when coming from it
+			if (isInView(match)) return;
 
-		const isMobile = window.matchMedia(MOBILE_LAYOUT_QUERY).matches;
-		const canvas = isMobile
-			? null
-			: match.closest<HTMLElement>("[data-bracket-scroller]");
-		if (!canvas) {
-			// below 600px the side already opened at the match's round, its strip snapping a round at a time
-			match.scrollIntoView({
-				block: "center",
-				inline: isMobile ? "nearest" : "center",
-			});
-			return;
-		}
+			const isMobile = window.matchMedia(MOBILE_LAYOUT_QUERY).matches;
+			const canvas = isMobile
+				? null
+				: match.closest<HTMLElement>("[data-bracket-scroller]");
+			if (!canvas) {
+				// below 600px the side already opened at the match's round, its strip snapping a round at a time
+				match.scrollIntoView({
+					block: "center",
+					inline: isMobile ? "nearest" : "center",
+				});
+				return;
+			}
 
-		// the match centered in the bracket canvas, the page scrolled as far as it takes to show all of the canvas
-		const matchRect = match.getBoundingClientRect();
-		const canvasRect = canvas.getBoundingClientRect();
-		canvas.scrollLeft +=
-			matchRect.left +
-			matchRect.width / 2 -
-			(canvasRect.left + canvas.clientLeft + canvas.clientWidth / 2);
-		canvas.scrollTop +=
-			matchRect.top +
-			matchRect.height / 2 -
-			(canvasRect.top + canvas.clientTop + canvas.clientHeight / 2);
-		canvas.scrollIntoView({ block: "nearest", inline: "nearest" });
-	}, [scrollToMatchId, location.key, navigationType]);
+			// the match centered in the bracket canvas, the page scrolled as far as it takes to show all of the canvas
+			const matchRect = match.getBoundingClientRect();
+			const canvasRect = canvas.getBoundingClientRect();
+			canvas.scrollLeft +=
+				matchRect.left +
+				matchRect.width / 2 -
+				(canvasRect.left + canvas.clientLeft + canvas.clientWidth / 2);
+			canvas.scrollTop +=
+				matchRect.top +
+				matchRect.height / 2 -
+				(canvasRect.top + canvas.clientTop + canvas.clientHeight / 2);
+			canvas.scrollIntoView({ block: "nearest", inline: "nearest" });
+		},
+	);
+
+	return null;
 }
 
 function isInView(element: Element) {
@@ -346,16 +356,23 @@ function isInView(element: Element) {
 }
 
 /** The layout does not revalidate on navigations within the tournament, so it can lack teams registered since it loaded. */
-function useRevalidateOnUnknownTeams(bracket: BracketType | null) {
-	const { revalidate } = useRevalidator();
-	const hasUnknownTeams =
-		bracket?.participantTournamentTeamIds.some(
-			(teamId) => !bracket.tournament.teamById(teamId),
-		) ?? false;
+function useRevalidateOnUnknownTeams(bracket: () => BracketType | null) {
+	const hasUnknownTeams = createMemo(() => {
+		const shown = bracket();
 
-	React.useEffect(() => {
-		if (hasUnknownTeams) revalidate();
-	}, [hasUnknownTeams, revalidate]);
+		return (
+			shown?.participantTournamentTeamIds.some(
+				(teamId) => !shown.tournament.teamById(teamId),
+			) ?? false
+		);
+	});
+
+	createEffect(
+		() => hasUnknownTeams(),
+		(hasUnknown) => {
+			if (hasUnknown) void revalidate();
+		},
+	);
 }
 
 function getAbDivisionsStartError(
@@ -385,39 +402,35 @@ function getAbDivisionsStartError(
 	return result.ok ? null : result.error;
 }
 
-function BracketStarter({
-	bracket,
-	bracketIdx,
-	isDisabled,
-}: {
+function BracketStarter(props: {
 	bracket: BracketType;
 	bracketIdx: number;
 	isDisabled?: boolean;
 }) {
-	const [dialogOpen, setDialogOpen] = React.useState(false);
+	const [dialogOpen, setDialogOpen] = createSignal(false);
 	const isHydrated = useHydrated();
 
-	const close = React.useCallback(() => {
+	const close = () => {
 		setDialogOpen(false);
-	}, []);
+	};
 
 	return (
 		<>
-			{isHydrated && dialogOpen ? (
-				<React.Suspense fallback={null}>
+			{isHydrated() && dialogOpen() ? (
+				<Loading fallback={null}>
 					<BracketMapListDialog
 						close={close}
-						bracket={bracket}
-						bracketIdx={bracketIdx}
+						bracket={props.bracket}
+						bracketIdx={props.bracketIdx}
 					/>
-				</React.Suspense>
+				</Loading>
 			) : null}
 			<SendouButton
 				variant="outlined"
 				size="small"
 				data-testid="finalize-bracket-button"
 				onClick={() => setDialogOpen(true)}
-				isDisabled={isDisabled}
+				isDisabled={props.isDisabled}
 			>
 				Start the bracket
 			</SendouButton>
@@ -446,46 +459,41 @@ function DraftBracketStartPopover() {
 	);
 }
 
-function MapPreparer({
-	bracket,
-	bracketIdx,
-}: {
-	bracket: BracketType;
-	bracketIdx: number;
-}) {
-	const [dialogOpen, setDialogOpen] = React.useState(false);
+function MapPreparer(props: { bracket: BracketType; bracketIdx: number }) {
+	const [dialogOpen, setDialogOpen] = createSignal(false);
 	const isHydrated = useHydrated();
 	const prepared = useTournamentPreparedMaps();
 	const tournament = useTournament();
 
-	const hasPreparedMaps = Boolean(
-		PreparedMaps.resolvePreparedForTheBracket({
-			bracketIdx,
-			preparedByBracket: prepared,
-			tournament,
-		}),
-	);
+	const hasPreparedMaps = () =>
+		Boolean(
+			PreparedMaps.resolvePreparedForTheBracket({
+				bracketIdx: props.bracketIdx,
+				preparedByBracket: prepared(),
+				tournament: tournament(),
+			}),
+		);
 
-	const close = React.useCallback(() => {
+	const close = () => {
 		setDialogOpen(false);
-	}, []);
+	};
 
 	return (
 		<>
-			{isHydrated && dialogOpen ? (
-				<React.Suspense fallback={null}>
+			{isHydrated() && dialogOpen() ? (
+				<Loading fallback={null}>
 					<BracketMapListDialog
 						close={close}
-						bracket={bracket}
-						bracketIdx={bracketIdx}
+						bracket={props.bracket}
+						bracketIdx={props.bracketIdx}
 						isPreparing
 					/>
-				</React.Suspense>
+				</Loading>
 			) : null}
-			<div className="stack sm horizontal items-center">
-				{hasPreparedMaps ? (
+			<div class="stack sm horizontal items-center">
+				{hasPreparedMaps() ? (
 					<Check
-						className="color-success w-6"
+						class="color-success w-6"
 						data-testid="prepared-maps-check-icon"
 					/>
 				) : null}
@@ -507,57 +515,49 @@ function MapPreparer({
  * Only the bracket the loader shipped is rendered; switching navigates to load the new one, the previous
  * staying up until it arrives. A league switches only within the loader's division.
  */
-function BracketTabs({
-	loadedBracketIdx,
-	divisionIdx,
-	actions,
-	children,
-}: {
+function BracketTabs(props: {
 	loadedBracketIdx: number;
 	divisionIdx: number | null;
-	actions: React.ReactNode;
-	children: React.ReactNode;
+	actions: JSX.Element;
+	children: JSX.Element;
 }) {
 	const tournament = useTournament();
 	const [, setIdxParam] = useSearchParam(tournamentBracketsSearchParams, "idx");
 
-	const visibleBrackets = tournament.visibleBracketsMetaOfDivision(divisionIdx);
+	const visibleBrackets = () =>
+		tournament().visibleBracketsMetaOfDivision(props.divisionIdx);
 
 	const bracketNameForTab = (name: string) => name.replace("bracket", "");
 
 	return (
 		<SendouTabs
-			selectedKey={String(loadedBracketIdx)}
+			selectedKey={String(props.loadedBracketIdx)}
 			onSelectionChange={(key) => setIdxParam(Number(key))}
 		>
-			<SendouTabList actions={actions}>
-				{visibleBrackets.map((bracket) => (
-					<SendouTab
-						key={bracket.name}
-						id={String(bracket.idx)}
-						number={tournament.teamsCountOfBracket(bracket.idx)}
-					>
-						{bracketNameForTab(bracket.name)}
-					</SendouTab>
-				))}
+			<SendouTabList actions={props.actions}>
+				<For each={visibleBrackets()} keyed={(bracket) => bracket.name}>
+					{(bracket) => (
+						<SendouTab
+							id={String(bracket().idx)}
+							number={tournament().teamsCountOfBracket(bracket().idx)}
+						>
+							{bracketNameForTab(bracket().name)}
+						</SendouTab>
+					)}
+				</For>
 			</SendouTabList>
-			{visibleBrackets.map((bracket) => (
-				<SendouTabPanel key={bracket.idx} id={String(bracket.idx)}>
-					{children}
-				</SendouTabPanel>
-			))}
+			<For each={visibleBrackets()} keyed={(bracket) => bracket.idx}>
+				{(bracket) => (
+					<SendouTabPanel id={String(bracket().idx)}>
+						{props.children}
+					</SendouTabPanel>
+				)}
+			</For>
 		</SendouTabs>
 	);
 }
 
-function BracketTabContent({
-	bracket,
-	bracketIdx,
-	groupId,
-	exitGroups,
-	waitingForTeamsText,
-	teamsSourceText,
-}: {
+function BracketTabContent(props: {
 	bracket: BracketType;
 	bracketIdx: number;
 	groupId: number | null;
@@ -569,40 +569,45 @@ function BracketTabContent({
 
 	return (
 		<>
-			<AbDivisionsImbalanceAlert bracket={bracket} />
-			<OrganizerBracketBar bracket={bracket} bracketIdx={bracketIdx} />
-			{tournament.bracketsMeta[bracketIdx].enoughTeams ? (
+			<AbDivisionsImbalanceAlert bracket={props.bracket} />
+			<OrganizerBracketBar
+				bracket={props.bracket}
+				bracketIdx={props.bracketIdx}
+			/>
+			{tournament().bracketsMeta[props.bracketIdx].enoughTeams ? (
 				<Bracket
-					bracket={bracket}
-					bracketIdx={bracketIdx}
-					groupId={groupId}
-					exitGroups={exitGroups}
+					bracket={props.bracket}
+					bracketIdx={props.bracketIdx}
+					groupId={props.groupId}
+					exitGroups={props.exitGroups}
 				/>
 			) : (
 				<div>
-					<div className="text-center text-lg font-semi-bold text-lighter mt-6">
-						{waitingForTeamsText(bracket, bracketIdx)}
+					<div class="text-center text-lg font-semi-bold text-lighter mt-6">
+						{props.waitingForTeamsText(props.bracket, props.bracketIdx)}
 					</div>
-					{bracket.sources ? (
-						<div className="text-center text-sm font-semi-bold text-lighter mt-2">
-							{teamsSourceText(bracket)}
+					{props.bracket.sources ? (
+						<div class="text-center text-sm font-semi-bold text-lighter mt-2">
+							{props.teamsSourceText(props.bracket)}
 						</div>
 					) : null}
-					{bracket.requiresCheckIn ? (
-						<div className="text-center text-sm font-semi-bold text-lighter mt-2 text-warning">
+					{props.bracket.requiresCheckIn ? (
+						<div class="text-center text-sm font-semi-bold text-lighter mt-2 text-warning">
 							Bracket requires check-in{" "}
-							{bracket.startTime ? (
+							{props.bracket.startTime ? (
 								<span>
 									(open{" "}
 									<VenueLocaleTime
-										date={tournament.bracketCheckInStartsAt(bracketIdx)!}
-										to={bracket.startTime}
+										date={
+											tournament().bracketCheckInStartsAt(props.bracketIdx)!
+										}
+										to={props.bracket.startTime}
 										options={{
 											hour: "numeric",
 											minute: "numeric",
 											weekday: "long",
 										}}
-										venueTimezone={tournament.venue?.timezone}
+										venueTimezone={tournament().venue?.timezone}
 										inline
 									/>
 									)
@@ -616,31 +621,32 @@ function BracketTabContent({
 	);
 }
 
-function AbDivisionsImbalanceAlert({ bracket }: { bracket: BracketType }) {
+function AbDivisionsImbalanceAlert(props: { bracket: BracketType }) {
 	const tournament = useTournament();
 	const user = useUser();
 
-	if (
-		!bracket.preview ||
-		!tournament.isOrganizer(user) ||
-		!tournament.regularCheckInHasEnded
-	) {
-		return null;
-	}
+	const abDivisionsStartError = () => {
+		if (
+			!props.bracket.preview ||
+			!tournament().isOrganizer(user()) ||
+			!tournament().regularCheckInHasEnded
+		) {
+			return null;
+		}
 
-	const abDivisionsStartError = getAbDivisionsStartError(bracket, tournament);
-	if (!abDivisionsStartError) {
-		return null;
-	}
+		return getAbDivisionsStartError(props.bracket, tournament());
+	};
 
 	return (
-		<div className="stack items-center mb-4">
-			<Alert variation="WARNING">
-				<div data-testid="ab-divisions-imbalance-alert">
-					{abDivisionsStartError}
+		<Show when={abDivisionsStartError()}>
+			{(error) => (
+				<div class="stack items-center mb-4">
+					<Alert variation="WARNING">
+						<div data-testid="ab-divisions-imbalance-alert">{error()}</div>
+					</Alert>
 				</div>
-			</Alert>
-		</div>
+			)}
+		</Show>
 	);
 }
 
@@ -648,60 +654,56 @@ function AbDivisionsImbalanceAlert({ bracket }: { bracket: BracketType }) {
  * Controls of the shown bracket in the tab row, so they take no room from it: finalizing,
  * the spoiler toggle and hiding the finished rounds.
  */
-function BracketToolbar({
-	bracket,
-	bracketIdx,
-	spoilerToggle,
-}: {
+function BracketToolbar(props: {
 	bracket: BracketType | null;
 	bracketIdx: number;
-	spoilerToggle: React.ReactNode;
+	spoilerToggle: JSX.Element;
 }) {
 	const { t } = useTranslation(["tournament"]);
 	const tournament = useTournament();
 	const user = useUser();
 	const location = useLocation();
+	const spoilerToggle = children(() => props.spoilerToggle);
 
-	const canFinalize = tournament.canFinalize(user);
-	const canCompactify =
-		bracket &&
-		bracket.type !== "round_robin" &&
-		!bracket.preview &&
-		tournament.bracketsMeta[bracketIdx].enoughTeams;
-
-	if (!bracket || (!canFinalize && !spoilerToggle && !canCompactify)) {
-		return null;
-	}
+	const canFinalize = () => tournament().canFinalize(user());
+	const canCompactify = () =>
+		props.bracket &&
+		props.bracket.type !== "round_robin" &&
+		!props.bracket.preview &&
+		tournament().bracketsMeta[props.bracketIdx].enoughTeams;
 
 	return (
-		<div className={styles.toolbar}>
-			{canFinalize ? (
-				<LinkButton
-					// keeps the selected bracket, which the loader reads from the search params
-					to={{ pathname: "finalize", search: location.search }}
-					testId="finalize-tournament-button"
-					icon={<Stamp />}
-					size="small"
-				>
-					<span className={styles.finalizeLabelLong}>
-						{t("tournament:actions.finalize.button")}
-					</span>
-					<span className={styles.finalizeLabelShort}>
-						{t("tournament:actions.finalize.action")}
-					</span>
-				</LinkButton>
-			) : null}
-			{spoilerToggle}
-			{canCompactify ? <CompactifyButton /> : null}
-		</div>
+		<Show
+			when={
+				props.bracket && (canFinalize() || spoilerToggle() || canCompactify())
+			}
+		>
+			<div class={styles.toolbar}>
+				{canFinalize() ? (
+					<LinkButton
+						// keeps the selected bracket, which the loader reads from the search params
+						to={`/to/${tournament().ctx.id}/brackets/finalize${location.search}`}
+						testId="finalize-tournament-button"
+						icon={<Stamp />}
+						size="small"
+					>
+						<span class={styles.finalizeLabelLong}>
+							{t("tournament:actions.finalize.button")}
+						</span>
+						<span class={styles.finalizeLabelShort}>
+							{t("tournament:actions.finalize.action")}
+						</span>
+					</LinkButton>
+				) : null}
+				{spoilerToggle()}
+				{canCompactify() ? <CompactifyButton /> : null}
+			</div>
+		</Show>
 	);
 }
 
 /** Organizer's controls of an unstarted bracket: how many teams are in and what blocks starting it, next to preparing maps and starting. */
-function OrganizerBracketBar({
-	bracket,
-	bracketIdx,
-}: {
+function OrganizerBracketBar(props: {
 	bracket: BracketType;
 	bracketIdx: number;
 }) {
@@ -709,61 +711,76 @@ function OrganizerBracketBar({
 	const user = useUser();
 	const isHydrated = useHydrated();
 
-	if (!bracket.preview || !tournament.isOrganizer(user)) return null;
+	const showsStatus = () =>
+		tournament().regularCheckInStartInThePast &&
+		tournament().bracketsMeta[props.bracketIdx].enoughTeams;
+	const showsMapPreparer = () => !props.bracket.canBeStarted && isHydrated();
 
-	const showsStatus =
-		tournament.regularCheckInStartInThePast &&
-		tournament.bracketsMeta[bracketIdx].enoughTeams;
-	const showsMapPreparer = !bracket.canBeStarted && isHydrated;
-
-	if (!showsStatus && !showsMapPreparer) return null;
-
-	const abDivisionsStartError = getAbDivisionsStartError(bracket, tournament);
-	const participantsCount = bracket.participantTournamentTeamIds.length;
-	const totalTeamsAvailableForTheBracket =
-		tournament.eligibleTeamsCountOfBracket(bracketIdx);
-	const checkedOutCount = totalTeamsAvailableForTheBracket - participantsCount;
-	const hasCheckIn = bracket.isStartingBracket || bracket.requiresCheckIn;
-	const checkedInTeamsCount = bracket.participantTournamentTeamIds.filter(
-		(teamId) => !bracket.teamsPendingCheckIn?.includes(teamId),
-	).length;
+	const abDivisionsStartError = () =>
+		getAbDivisionsStartError(props.bracket, tournament());
+	const participantsCount = () =>
+		props.bracket.participantTournamentTeamIds.length;
+	const totalTeamsAvailableForTheBracket = () =>
+		tournament().eligibleTeamsCountOfBracket(props.bracketIdx);
+	const checkedOutCount = () =>
+		totalTeamsAvailableForTheBracket() - participantsCount();
+	const hasCheckIn = () =>
+		props.bracket.isStartingBracket || props.bracket.requiresCheckIn;
+	const checkedInTeamsCount = () =>
+		props.bracket.participantTournamentTeamIds.filter(
+			(teamId) => !props.bracket.teamsPendingCheckIn?.includes(teamId),
+		).length;
 
 	return (
-		<div className={styles.organizerBar}>
-			{showsStatus ? (
-				<div className={styles.organizerBarStatus}>
-					<div className="font-semi-bold">
-						{hasCheckIn
-							? `${checkedInTeamsCount}/${totalTeamsAvailableForTheBracket} teams checked in`
-							: checkedOutCount > 0
-								? `${participantsCount} teams (${checkedOutCount} checked out)`
-								: `${participantsCount} teams`}
+		<Show
+			when={
+				props.bracket.preview &&
+				tournament().isOrganizer(user()) &&
+				(showsStatus() || showsMapPreparer())
+			}
+		>
+			<div class={styles.organizerBar}>
+				{showsStatus() ? (
+					<div class={styles.organizerBarStatus}>
+						<div class="font-semi-bold">
+							{hasCheckIn()
+								? `${checkedInTeamsCount()}/${totalTeamsAvailableForTheBracket()} teams checked in`
+								: checkedOutCount() > 0
+									? `${participantsCount()} teams (${checkedOutCount()} checked out)`
+									: `${participantsCount()} teams`}
+						</div>
+						{!props.bracket.canBeStarted ? (
+							<BracketStartSchedule
+								bracket={props.bracket}
+								bracketIdx={props.bracketIdx}
+							/>
+						) : null}
 					</div>
-					{!bracket.canBeStarted ? (
-						<BracketStartSchedule bracket={bracket} bracketIdx={bracketIdx} />
+				) : null}
+				<div class={styles.organizerBarActions}>
+					{showsMapPreparer() ? (
+						// Error Boundary because preparing maps is optional, so no need to make the whole page inaccessible if it fails
+						<Errored fallback={null}>
+							<MapPreparer
+								bracket={props.bracket}
+								bracketIdx={props.bracketIdx}
+							/>
+						</Errored>
+					) : null}
+					{showsStatus() && props.bracket.canBeStarted ? (
+						tournament().isDraft ? (
+							<DraftBracketStartPopover />
+						) : (
+							<BracketStarter
+								bracket={props.bracket}
+								bracketIdx={props.bracketIdx}
+								isDisabled={Boolean(abDivisionsStartError())}
+							/>
+						)
 					) : null}
 				</div>
-			) : null}
-			<div className={styles.organizerBarActions}>
-				{showsMapPreparer ? (
-					// Error Boundary because preparing maps is optional, so no need to make the whole page inaccessible if it fails
-					<ErrorBoundary fallback={null}>
-						<MapPreparer bracket={bracket} bracketIdx={bracketIdx} />
-					</ErrorBoundary>
-				) : null}
-				{showsStatus && bracket.canBeStarted ? (
-					tournament.isDraft ? (
-						<DraftBracketStartPopover />
-					) : (
-						<BracketStarter
-							bracket={bracket}
-							bracketIdx={bracketIdx}
-							isDisabled={Boolean(abDivisionsStartError)}
-						/>
-					)
-				) : null}
 			</div>
-		</div>
+		</Show>
 	);
 }
 
@@ -774,56 +791,57 @@ const ORGANIZER_BAR_TIME_OPTIONS: Intl.DateTimeFormatOptions = {
 };
 
 /** When the bracket's check-in opens and when it can be started, or that it waits for teams from its source brackets. */
-function BracketStartSchedule({
-	bracket,
-	bracketIdx,
-}: {
+function BracketStartSchedule(props: {
 	bracket: BracketType;
 	bracketIdx: number;
 }) {
 	const tournament = useTournament();
 
-	const now = new Date();
-	const startTime = bracket.isStartingBracket
-		? tournament.ctx.startsAt
-		: bracket.startTime;
+	const now = () => new Date();
+	const startTime = () =>
+		props.bracket.isStartingBracket
+			? tournament().ctx.startsAt
+			: props.bracket.startTime;
 
-	if (!startTime || startTime <= now) {
-		return (
-			<div className={styles.organizerBarSchedule}>
-				Teams pending from the source brackets
-			</div>
-		);
-	}
-
-	const checkInStartsAt =
-		!bracket.isStartingBracket && bracket.requiresCheckIn
-			? tournament.bracketCheckInStartsAt(bracketIdx)
+	const checkInStartsAt = () =>
+		!props.bracket.isStartingBracket && props.bracket.requiresCheckIn
+			? tournament().bracketCheckInStartsAt(props.bracketIdx)
 			: null;
 
 	return (
-		<div className={styles.organizerBarSchedule}>
-			{checkInStartsAt && checkInStartsAt > now ? (
-				<span>
-					Check-in opens{" "}
-					<VenueLocaleTime
-						date={checkInStartsAt}
-						options={ORGANIZER_BAR_TIME_OPTIONS}
-						venueTimezone={tournament.venue?.timezone}
-						inline
-					/>
-				</span>
-			) : null}
-			<span>
-				Can be started{" "}
-				<VenueLocaleTime
-					date={startTime}
-					options={ORGANIZER_BAR_TIME_OPTIONS}
-					venueTimezone={tournament.venue?.timezone}
-					inline
-				/>
-			</span>
-		</div>
+		<Show
+			when={startTime() && startTime()! > now() ? startTime() : null}
+			fallback={
+				<div class={styles.organizerBarSchedule}>
+					Teams pending from the source brackets
+				</div>
+			}
+		>
+			{(shownStartTime) => (
+				<div class={styles.organizerBarSchedule}>
+					{checkInStartsAt() && checkInStartsAt()! > now() ? (
+						<span>
+							Check-in opens{" "}
+							<VenueLocaleTime
+								date={checkInStartsAt()!}
+								options={ORGANIZER_BAR_TIME_OPTIONS}
+								venueTimezone={tournament().venue?.timezone}
+								inline
+							/>
+						</span>
+					) : null}
+					<span>
+						Can be started{" "}
+						<VenueLocaleTime
+							date={shownStartTime()}
+							options={ORGANIZER_BAR_TIME_OPTIONS}
+							venueTimezone={tournament().venue?.timezone}
+							inline
+						/>
+					</span>
+				</div>
+			)}
+		</Show>
 	);
 }
 
@@ -834,14 +852,14 @@ function CompactifyButton() {
 	return (
 		<SendouButton
 			onClick={() => {
-				setBracketExpanded(!bracketExpanded);
+				setBracketExpanded(!bracketExpanded());
 			}}
 			variant="minimal"
 			size="miniscule"
-			className={styles.compactifyButton}
-			icon={bracketExpanded ? <EyeOff /> : <Eye />}
+			class={styles.compactifyButton}
+			icon={bracketExpanded() ? <EyeOff /> : <Eye />}
 		>
-			{bracketExpanded
+			{bracketExpanded()
 				? t("tournament:bracket.compactify")
 				: t("common:actions.showAll")}
 		</SendouButton>

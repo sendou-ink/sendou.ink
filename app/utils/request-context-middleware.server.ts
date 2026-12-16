@@ -1,12 +1,22 @@
-import type { MiddlewareFunction, Params } from "react-router";
+import type { MiddlewareFunction, Params } from "./http";
 import { safeReturnTo } from "./remix.server";
 import { runWithRequestContext } from "./request-context.server";
 
 // TODO: this is only needed for our current hacky toast setup, once a proper one in place this middleware can be deleted
+/** A mutation server function call's toast redirects go back to the page it was called from (its same-site `Referer`). */
 export const requestContextMiddleware: MiddlewareFunction<Response> = (
-	{ url },
+	{ request, url },
 	next,
-) => runWithRequestContext({ url }, () => next());
+) => {
+	const isMutationCall =
+		request.method === "POST" && url.pathname.startsWith("/_server");
+	const pagePath = isMutationCall ? submitterPath(request, url) : null;
+
+	return runWithRequestContext(
+		{ url: pagePath ? new URL(pagePath, url.origin) : url },
+		() => next(),
+	);
+};
 
 /**
  * For a route of actions with no page of its own, submitted to from other pages: the toast redirects of a submission

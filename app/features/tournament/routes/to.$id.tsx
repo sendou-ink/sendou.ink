@@ -1,45 +1,12 @@
-import type { MetaFunction } from "react-router";
-import {
-	Outlet,
-	type ShouldRevalidateFunction,
-	useOutletContext,
-} from "react-router";
-import type { RevalidateScope } from "~/features/chat/chat-types";
-import {
-	isRevalidationWithinScope,
-	isSubmissionWithinScope,
-} from "~/features/chat/revalidation-scope";
-import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
+import type { JSX } from "@solidjs/web";
+import type { MetaFunction } from "~/utils/http";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { tournamentPage } from "~/utils/urls";
-import { isRevalidation, metaTags } from "../../../utils/remix";
-import { loader, type TournamentLoaderData } from "../loaders/to.$id.server";
-
-export { loader };
+import { metaTags } from "../../../utils/remix";
+import type { TournamentLoaderData } from "../loaders/to.$id.server";
 
 /** Route id of this route, for its child layout reading the data. */
 export const TOURNAMENT_ROUTE_ID = "features/tournament/routes/to.$id";
-
-/** Everything but the brackets' state, which a set ending or reopening (`BRACKET_PROGRESS`) leaves as it was, see the child layout `to.$id.layout`. */
-export const shouldRevalidate =
-	tournamentLayoutShouldRevalidate("BRACKET_PROGRESS");
-
-/** `shouldRevalidate` of the tournament's layouts, skipping navigations within the tournament and broadcasts and submissions whose changes lie within `scope`. */
-export function tournamentLayoutShouldRevalidate(
-	scope: RevalidateScope,
-): ShouldRevalidateFunction {
-	return (args) => {
-		if (isRevalidationWithinScope(args, scope)) return false;
-		if (isSubmissionWithinScope(args, scope)) return false;
-		if (isRevalidation(args)) return args.defaultShouldRevalidate;
-		if (args.formMethod === "POST") return args.defaultShouldRevalidate;
-		if (args.currentParams.id !== args.nextParams.id) {
-			return args.defaultShouldRevalidate;
-		}
-
-		return false;
-	};
-}
 
 export const meta: MetaFunction = (args) => {
 	const data = args.loaderData as TournamentLoaderData | undefined;
@@ -75,35 +42,9 @@ export const handle: SendouRouteHandle = {
 	},
 };
 
-export default function TournamentDataLayout() {
-	return <Outlet />;
-}
-
-export type TournamentContext = {
-	tournament: Tournament;
-	bracketExpanded: boolean;
-	setBracketExpanded: (expanded: boolean) => void;
-	friendCode?: string;
-	friendCodes?: TournamentLoaderData["friendCodes"];
-	preparedMaps: TournamentLoaderData["preparedMaps"];
-	vods: NonNullable<TournamentLoaderData["vods"]>;
-};
-
-export function useBracketExpanded() {
-	const { bracketExpanded, setBracketExpanded } =
-		useOutletContext<TournamentContext>();
-
-	return { bracketExpanded, setBracketExpanded };
-}
-
-export function useTournamentFriendCodes() {
-	return useOutletContext<TournamentContext>().friendCodes;
-}
-
-export function useTournamentPreparedMaps() {
-	return useOutletContext<TournamentContext>().preparedMaps;
-}
-
-export function useTournamentVods() {
-	return useOutletContext<TournamentContext>().vods;
+/** Loads everything but the brackets' state, which the child layout `to.$id.layout` loads apart and renders the tournament with. */
+export default function TournamentDataLayout(props: {
+	children?: JSX.Element;
+}) {
+	return <>{props.children}</>;
 }

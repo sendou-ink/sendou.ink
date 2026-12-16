@@ -1,7 +1,6 @@
-import type { ComponentProps } from "react";
-import { createMemoryRouter, RouterProvider } from "react-router";
+import type { ComponentProps } from "solid-js";
 import { describe, expect, test, vi } from "vitest";
-import { render } from "vitest-browser-react";
+import { render } from "~/utils/test-render";
 import { MAX_WEAPONS } from "../comp-analyzer-constants";
 import { SelectedWeapons } from "./SelectedWeapons";
 
@@ -14,17 +13,7 @@ const defaultProps: ComponentProps<typeof SelectedWeapons> = {
 function renderSelectedWeapons(
 	props: Partial<ComponentProps<typeof SelectedWeapons>> = {},
 ) {
-	const router = createMemoryRouter(
-		[
-			{
-				path: "/",
-				element: <SelectedWeapons {...defaultProps} {...props} />,
-			},
-		],
-		{ initialEntries: ["/"] },
-	);
-
-	return render(<RouterProvider router={router} />);
+	return render(() => <SelectedWeapons {...defaultProps} {...props} />);
 }
 
 describe("SelectedWeapons", () => {

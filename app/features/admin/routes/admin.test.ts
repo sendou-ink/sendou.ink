@@ -13,8 +13,8 @@ import { userSkills } from "~/features/mmr/tiered.server";
 import * as TeamRepository from "~/features/team/TeamRepository.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { assertResponseErrored, wrappedAction } from "~/utils/Test";
+import { action } from "../actions/admin.server";
 import type { adminActionSchema } from "../admin-schemas";
-import { action } from "./admin";
 
 const adminAction = wrappedAction<typeof adminActionSchema>({
 	action,

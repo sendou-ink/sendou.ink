@@ -1,5 +1,5 @@
-import { createCookieSessionStorage } from "react-router";
 import { ServerConfig } from "~/config.server";
+import { createCookieSessionStorage } from "~/utils/cookies.server";
 import { IS_E2E_TEST_RUN } from "~/utils/e2e";
 
 const TEN_YEARS_IN_SECONDS = 315_360_000;

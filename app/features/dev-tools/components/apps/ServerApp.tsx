@@ -1,10 +1,11 @@
-import { Database, Play, RefreshCw, Server } from "lucide-react";
-import * as React from "react";
-import { useFetcher, useRevalidator } from "react-router";
+import { revalidate } from "@solidjs/router";
+import { createSignal, For, onFlush, onSettled, Show } from "solid-js";
 import { Alert } from "~/components/Alert";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouSection } from "~/components/elements/Section";
 import { SendouSwitch } from "~/components/elements/Switch";
+import { Database, Play, RefreshCw, Server } from "~/components/icons/lucide";
+import { useFetcher } from "~/glue/fetcher";
 import { postDev } from "../../core/dev-api";
 import type { DEV_SWITCHES } from "../../dev-tools-schemas";
 import type { DevApp } from "../../dev-tools-types";
@@ -20,7 +21,7 @@ export const serverDevApp: DevApp = {
 	id: "server",
 	title: "Server",
 	description: "Database, switches, caches and routines of this dev server",
-	icon: <Server />,
+	icon: () => <Server />,
 	size: "md",
 	Component: ServerApp,
 };
@@ -56,21 +57,20 @@ const SWITCHES: Array<{
 ];
 
 function ServerApp() {
-	const { load, data } = useFetcher<DevServerLoaderData>();
-	const revalidator = useRevalidator();
-	const [pending, setPending] = React.useState<string | null>(null);
-	const [message, setMessage] = React.useState<{
+	const fetcher = useFetcher<DevServerLoaderData>();
+	const [pending, setPending] = createSignal<string | null>(null);
+	const [message, setMessage] = createSignal<{
 		isError: boolean;
 		text: string;
 	}>();
-	const [isConfirmingReseed, setIsConfirmingReseed] = React.useState(false);
-	const [routineResults, setRoutineResults] = React.useState<
+	const [isConfirmingReseed, setIsConfirmingReseed] = createSignal(false);
+	const [routineResults, setRoutineResults] = createSignal<
 		Record<string, RoutineResult>
 	>({});
 
-	React.useEffect(() => {
-		load(DEV_SERVER_URL);
-	}, [load]);
+	onSettled(() => {
+		void fetcher.load(DEV_SERVER_URL);
+	});
 
 	const act = async (
 		key: string,
@@ -80,16 +80,20 @@ function ServerApp() {
 		setPending(key);
 		setMessage(undefined);
 		const result = await postDev<DevServerActionData>(DEV_SERVER_URL, body);
-		setPending(null);
-		load(DEV_SERVER_URL);
+		// shown now, not held until the page's revalidation below lands
+		onFlush(() => {
+			setPending(null);
+			setMessage(
+				result.ok
+					? { isError: false, text: describeSuccess(result.data) }
+					: { isError: true, text: result.error },
+			);
+		});
+		void fetcher.load(DEV_SERVER_URL);
 
-		if (!result.ok) {
-			setMessage({ isError: true, text: result.error });
-			return false;
-		}
-		setMessage({ isError: false, text: describeSuccess(result.data) });
+		if (!result.ok) return false;
 		// what the page shows may depend on what just changed
-		void revalidator.revalidate();
+		void revalidate();
 		return true;
 	};
 
@@ -102,189 +106,210 @@ function ServerApp() {
 			_action: "RUN_ROUTINE",
 			name,
 		});
-		setRoutineResults((results) => ({
-			...results,
-			[name]: result.ok
-				? {
-						status: "done",
-						ok: result.data.ok,
-						durationMs: result.data.durationMs ?? 0,
-					}
-				: { status: "failed", error: result.error },
-		}));
-		if (result.ok) void revalidator.revalidate();
+		onFlush(() =>
+			setRoutineResults((results) => ({
+				...results,
+				[name]: result.ok
+					? {
+							status: "done",
+							ok: result.data.ok,
+							durationMs: result.data.durationMs ?? 0,
+						}
+					: { status: "failed", error: result.error },
+			})),
+		);
+		if (result.ok) void revalidate();
 	};
 
-	if (!data) return null;
-
 	return (
-		<div className="stack md">
-			{message ? (
-				<Alert variation={message.isError ? "ERROR" : "SUCCESS"} tiny>
-					{message.text}
-				</Alert>
-			) : null}
-
-			<SendouSection
-				title="Database"
-				icon={Database}
-				action={
-					isConfirmingReseed ? (
-						<div className="stack horizontal xs items-center">
-							<span className="text-xs text-error">Wipes every row, sure?</span>
-							<SendouButton
-								variant="minimal"
-								size="miniscule"
-								onClick={() => setIsConfirmingReseed(false)}
+		<Show when={fetcher.data()}>
+			{(data) => (
+				<div class="stack md">
+					<Show when={message()}>
+						{(shownMessage) => (
+							<Alert
+								variation={shownMessage().isError ? "ERROR" : "SUCCESS"}
+								tiny
 							>
-								Cancel
-							</SendouButton>
-							<SendouButton
-								variant="destructive"
-								size="miniscule"
-								isPending={pending === "reseed"}
-								onClick={async () => {
-									const ok = await act(
-										"reseed",
-										{ _action: "RESEED" },
-										(result) => `Reseeded in ${seconds(result.durationMs)}`,
-									);
-									setIsConfirmingReseed(false);
-									// the users and ids of the old data are gone
-									if (ok) window.location.assign("/");
-								}}
-							>
-								Wipe & reseed
-							</SendouButton>
-						</div>
-					) : (
-						<SendouButton
-							variant="outlined-destructive"
-							size="miniscule"
-							isDisabled={!data.database.isReseedable}
-							title={
-								data.database.isReseedable
-									? "Replaces all data with a fresh dev seed"
-									: "Only db.sqlite3 can be reseeded from here"
-							}
-							onClick={() => setIsConfirmingReseed(true)}
-						>
-							Reseed
-						</SendouButton>
-					)
-				}
-			>
-				<div className="stack horizontal sm items-center">
-					<code className="font-bold">{data.database.file}</code>
-					{data.database.isReseedable ? (
-						<DevChip tone="success">dev database</DevChip>
-					) : (
-						<DevChip tone="warning">not the dev database</DevChip>
-					)}
-				</div>
-				<p className="text-xs text-lighter">
-					Web push is {data.webPushEnabled ? "configured" : "not configured"}.
-					Nothing started from the dev tools ever sends one, so real devices
-					can't be notified even on a copy of production data.
-				</p>
-			</SendouSection>
+								{shownMessage().text}
+							</Alert>
+						)}
+					</Show>
 
-			<SendouSection title="Switches">
-				<p className="text-xs text-lighter">
-					In-memory overrides of this server process, gone on restart
-				</p>
-				{SWITCHES.map((devSwitch) => (
-					<div key={devSwitch.key} className={styles.switchRow}>
-						<SendouSwitch
-							isSelected={data.switches[devSwitch.key]}
-							isDisabled={pending === devSwitch.key}
-							onChange={(value) =>
-								act(
-									devSwitch.key,
-									{ _action: "SET_SWITCH", switch: devSwitch.key, value },
-									() => `${devSwitch.label} ${value ? "on" : "off"}`,
-								)
-							}
-							size="small"
-						>
-							{devSwitch.label}
-						</SendouSwitch>
-						<p className="text-xs text-lighter">{devSwitch.description}</p>
-					</div>
-				))}
-			</SendouSection>
-
-			<SendouSection
-				title="Caches"
-				action={
-					<SendouButton
-						variant="outlined"
-						size="miniscule"
-						icon={<RefreshCw />}
-						isPending={pending === "caches"}
-						onClick={() =>
-							act(
-								"caches",
-								{ _action: "REFRESH_CACHES" },
-								(result) => `Caches refreshed in ${seconds(result.durationMs)}`,
-							)
-						}
-					>
-						Refresh
-					</SendouButton>
-				}
-			>
-				<p className="text-xs text-lighter">
-					In-process caches (tournaments, SendouQ, user cards, banned users…).
-					Refresh after editing the database by hand.
-				</p>
-			</SendouSection>
-
-			<SendouSection title="Routines">
-				<p className="text-xs text-lighter">
-					Cron jobs, run now instead of waiting for their schedule. Failures are
-					logged in the terminal.
-				</p>
-				{data.routineSchedules.map((schedule) => (
-					<div key={schedule.schedule} className="stack xxs">
-						<h4 className="text-xxs text-lighter text-uppercase font-semi-bold">
-							{schedule.schedule}
-						</h4>
-						{schedule.names.map((name) => {
-							const result = routineResults[name];
-
-							return (
-								<div key={name} className={styles.routine}>
-									<code className="text-xs">{name}</code>
-									<RoutineResultChip result={result} />
+					<SendouSection
+						title="Database"
+						icon={Database}
+						action={
+							isConfirmingReseed() ? (
+								<div class="stack horizontal xs items-center">
+									<span class="text-xs text-error">Wipes every row, sure?</span>
 									<SendouButton
 										variant="minimal"
 										size="miniscule"
-										icon={<Play />}
-										aria-label={`Run ${name}`}
-										isPending={result?.status === "running"}
-										onClick={() => runRoutine(name)}
-									/>
+										onClick={() => setIsConfirmingReseed(false)}
+									>
+										Cancel
+									</SendouButton>
+									<SendouButton
+										variant="destructive"
+										size="miniscule"
+										isPending={pending() === "reseed"}
+										onClick={async () => {
+											const ok = await act(
+												"reseed",
+												{ _action: "RESEED" },
+												(result) => `Reseeded in ${seconds(result.durationMs)}`,
+											);
+											setIsConfirmingReseed(false);
+											// the users and ids of the old data are gone
+											if (ok) window.location.assign("/");
+										}}
+									>
+										Wipe & reseed
+									</SendouButton>
 								</div>
-							);
-						})}
-					</div>
-				))}
-			</SendouSection>
-		</div>
+							) : (
+								<SendouButton
+									variant="outlined-destructive"
+									size="miniscule"
+									isDisabled={!data().database.isReseedable}
+									title={
+										data().database.isReseedable
+											? "Replaces all data with a fresh dev seed"
+											: "Only db.sqlite3 can be reseeded from here"
+									}
+									onClick={() => setIsConfirmingReseed(true)}
+								>
+									Reseed
+								</SendouButton>
+							)
+						}
+					>
+						<div class="stack horizontal sm items-center">
+							<code class="font-bold">{data().database.file}</code>
+							{data().database.isReseedable ? (
+								<DevChip tone="success">dev database</DevChip>
+							) : (
+								<DevChip tone="warning">not the dev database</DevChip>
+							)}
+						</div>
+						<p class="text-xs text-lighter">
+							Web push is{" "}
+							{data().webPushEnabled ? "configured" : "not configured"}. Nothing
+							started from the dev tools ever sends one, so real devices can't
+							be notified even on a copy of production data.
+						</p>
+					</SendouSection>
+
+					<SendouSection title="Switches">
+						<p class="text-xs text-lighter">
+							In-memory overrides of this server process, gone on restart
+						</p>
+						<For each={SWITCHES}>
+							{(devSwitch) => (
+								<div class={styles.switchRow}>
+									<SendouSwitch
+										isSelected={data().switches[devSwitch.key]}
+										isDisabled={pending() === devSwitch.key}
+										onChange={(value) =>
+											act(
+												devSwitch.key,
+												{ _action: "SET_SWITCH", switch: devSwitch.key, value },
+												() => `${devSwitch.label} ${value ? "on" : "off"}`,
+											)
+										}
+										size="small"
+									>
+										{devSwitch.label}
+									</SendouSwitch>
+									<p class="text-xs text-lighter">{devSwitch.description}</p>
+								</div>
+							)}
+						</For>
+					</SendouSection>
+
+					<SendouSection
+						title="Caches"
+						action={
+							<SendouButton
+								variant="outlined"
+								size="miniscule"
+								icon={<RefreshCw />}
+								isPending={pending() === "caches"}
+								onClick={() =>
+									act(
+										"caches",
+										{ _action: "REFRESH_CACHES" },
+										(result) =>
+											`Caches refreshed in ${seconds(result.durationMs)}`,
+									)
+								}
+							>
+								Refresh
+							</SendouButton>
+						}
+					>
+						<p class="text-xs text-lighter">
+							In-process caches (tournaments, SendouQ, user cards, banned
+							users…). Refresh after editing the database by hand.
+						</p>
+					</SendouSection>
+
+					<SendouSection title="Routines">
+						<p class="text-xs text-lighter">
+							Cron jobs, run now instead of waiting for their schedule. Failures
+							are logged in the terminal.
+						</p>
+						<For each={data().routineSchedules}>
+							{(schedule) => (
+								<div class="stack xxs">
+									<h4 class="text-xxs text-lighter text-uppercase font-semi-bold">
+										{schedule.schedule}
+									</h4>
+									<For each={schedule.names}>
+										{(name) => (
+											<div class={styles.routine}>
+												<code class="text-xs">{name}</code>
+												<RoutineResultChip result={routineResults()[name]} />
+												<SendouButton
+													variant="minimal"
+													size="miniscule"
+													icon={<Play />}
+													aria-label={`Run ${name}`}
+													isPending={
+														routineResults()[name]?.status === "running"
+													}
+													onClick={() => runRoutine(name)}
+												/>
+											</div>
+										)}
+									</For>
+								</div>
+							)}
+						</For>
+					</SendouSection>
+				</div>
+			)}
+		</Show>
 	);
 }
 
-function RoutineResultChip({ result }: { result?: RoutineResult }) {
-	if (!result || result.status === "running") return null;
-	if (result.status === "failed") {
-		return <DevChip tone="error">{result.error}</DevChip>;
-	}
+function RoutineResultChip(props: { result?: RoutineResult }) {
+	const finished = () =>
+		props.result && props.result.status !== "running" ? props.result : null;
 
-	return result.ok ? (
-		<DevChip tone="success">ok · {seconds(result.durationMs)}</DevChip>
-	) : (
-		<DevChip tone="error">threw, see terminal</DevChip>
+	return (
+		<Show when={finished()} keyed>
+			{(result) =>
+				result.status === "failed" ? (
+					<DevChip tone="error">{result.error}</DevChip>
+				) : result.status === "done" && result.ok ? (
+					<DevChip tone="success">ok · {seconds(result.durationMs)}</DevChip>
+				) : (
+					<DevChip tone="error">threw, see terminal</DevChip>
+				)
+			}
+		</Show>
 	);
 }
 

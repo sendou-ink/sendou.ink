@@ -1,6 +1,6 @@
+import { type ComponentProps, createSignal, flush } from "solid-js";
 import { beforeAll, describe, expect, test, vi } from "vitest";
 import { page } from "vitest/browser";
-import { render } from "vitest-browser-react";
 import {
 	type BroadcastClips,
 	BroadcastClipsContext,
@@ -17,6 +17,7 @@ import { CALENDAR_EVENT } from "~/features/calendar/calendar-constants";
 import { TEAM } from "~/features/team/team-constants";
 import { TOURNAMENT } from "~/features/tournament/tournament-constants";
 import { USER } from "~/features/user-page/user-page-constants";
+import { render } from "~/utils/test-render";
 import {
 	BROADCAST_DESIGN_BRACKET_FOCUSES,
 	BROADCAST_DESIGN_BRACKETS,
@@ -274,13 +275,13 @@ describe("CastScene", () => {
 	test("shows the track playing over the producer's text", async () => {
 		const state = stateOf({ ...SCENARIO, scene: "break" });
 
-		await render(
+		await render(() => (
 			<BroadcastOverlay
 				sceneSet={CAST_SCENE_SET}
 				state={withNowPlayingText(state, "Back in 5")}
 				view="live"
-			/>,
-		);
+			/>
+		));
 
 		expect(nowPlayingLine()?.getAttribute("data-source")).toBe("track");
 		expect(nowPlayingPart("now-playing-title")?.textContent).toBe(
@@ -291,7 +292,7 @@ describe("CastScene", () => {
 	test("shows the producer's text while the music is paused", async () => {
 		const state = stateOf({ ...SCENARIO, scene: "casters" });
 
-		await render(
+		await render(() => (
 			<BroadcastOverlay
 				sceneSet={CAST_SCENE_SET}
 				state={{
@@ -299,8 +300,8 @@ describe("CastScene", () => {
 					music: MusicPlayback.pause(state.music!, Date.now()),
 				}}
 				view="live"
-			/>,
-		);
+			/>
+		));
 
 		expect(nowPlayingLine()?.getAttribute("data-source")).toBe("text");
 		expect(nowPlayingPart("now-playing-text")?.textContent).toBe("Back in 5");
@@ -309,15 +310,15 @@ describe("CastScene", () => {
 	test.each([1, 2, 3])(
 		"keeps the now playing line off the camera frames with %i casters",
 		async (casters) => {
-			await render(
+			await render(() => (
 				<BroadcastOverlay
 					sceneSet={CAST_SCENE_SET}
 					state={withLongestTexts(
 						stateOf({ ...SCENARIO, scene: "casters", casters }),
 					)}
 					view="live"
-				/>,
-			);
+				/>
+			));
 			await settle();
 
 			const line = nowPlayingLine()!.getBoundingClientRect();
@@ -342,13 +343,13 @@ describe("CastScene", () => {
 	test.each(["starting", "break", "technical", "ending"] as const)(
 		"shows the now playing line in the %s scene's left column",
 		async (scene) => {
-			await render(
+			await render(() => (
 				<BroadcastOverlay
 					sceneSet={CAST_SCENE_SET}
 					state={stateOf({ ...SCENARIO, scene })}
 					view="live"
-				/>,
-			);
+				/>
+			));
 
 			expect(nowPlayingLine()?.closest('[data-part="content"]')).not.toBeNull();
 		},
@@ -367,25 +368,21 @@ describe("CastScene", () => {
 		});
 		// NowPlaying's clock ticks in whole seconds, a skip between them would show only at the next tick
 		const skippedAt = Math.floor(Date.now() / 1000) * 1000;
-		const screen = await render(
-			<BroadcastOverlay
-				sceneSet={CAST_SCENE_SET}
-				state={{ ...state, music: twoTracks }}
-				view="live"
-			/>,
-		);
+		const screen = await renderOverlay({
+			sceneSet: CAST_SCENE_SET,
+			state: { ...state, music: twoTracks },
+			view: "live",
+		});
 		const line = nowPlayingLine();
 
-		await screen.rerender(
-			<BroadcastOverlay
-				sceneSet={CAST_SCENE_SET}
-				state={{
-					...state,
-					music: MusicPlayback.skip(twoTracks, skippedAt, "next"),
-				}}
-				view="live"
-			/>,
-		);
+		await screen.rerender({
+			sceneSet: CAST_SCENE_SET,
+			state: {
+				...state,
+				music: MusicPlayback.skip(twoTracks, skippedAt, "next"),
+			},
+			view: "live",
+		});
 
 		await vi.waitFor(() =>
 			expect(nowPlayingPart("now-playing-title")?.textContent).toBe("Second"),
@@ -394,10 +391,10 @@ describe("CastScene", () => {
 	});
 
 	test("fades the music between its volumes as the casters are unmuted and muted", async () => {
-		const screen = await render(musicOverlay({ areCastersMuted: true }));
+		const screen = await renderMusicOverlay({ areCastersMuted: true });
 		await expect.poll(musicVolume, FADE_POLL).toBeCloseTo(0.8);
 
-		await screen.rerender(musicOverlay({ areCastersMuted: false }));
+		await screen.rerender({ areCastersMuted: false });
 
 		await expect
 			.poll(() => musicVolume() > 0.25 && musicVolume() < 0.75, {
@@ -407,7 +404,7 @@ describe("CastScene", () => {
 			.toBe(true);
 		await expect.poll(musicVolume, FADE_POLL).toBeCloseTo(0.2);
 
-		await screen.rerender(musicOverlay({ areCastersMuted: true }));
+		await screen.rerender({ areCastersMuted: true });
 
 		await expect.poll(musicVolume, FADE_POLL).toBeCloseTo(0.8);
 	});
@@ -418,7 +415,7 @@ describe("CastScene", () => {
 	])(
 		"plays the music at its volume with $why",
 		async ({ hasCasters, expected }) => {
-			await render(musicOverlay({ areCastersMuted: false, hasCasters }));
+			await renderMusicOverlay({ areCastersMuted: false, hasCasters });
 
 			await expect.poll(musicVolume, FADE_POLL).toBeCloseTo(expected);
 			// stays there once faded in
@@ -429,7 +426,7 @@ describe("CastScene", () => {
 
 	test("shows nothing of a scene it doesn't know, e.g. one a deploy added after the page loaded", async () => {
 		const state = stateOf({ ...SCENARIO, scene: "break" });
-		const screen = await render(
+		const screen = await render(() => (
 			<BroadcastOverlay
 				sceneSet={CAST_SCENE_SET}
 				state={{
@@ -437,21 +434,21 @@ describe("CastScene", () => {
 					live: { ...state.live, scene: "futureScene" as CastScene },
 				}}
 				view="live"
-			/>,
-		);
+			/>
+		));
 
 		expect(screen.container.querySelector('[data-part="title"]')).toBeNull();
 		expect(screen.container.textContent).not.toMatch(/futureScene/i);
 	});
 
 	test("shows no now playing line without music or text", async () => {
-		await render(
+		await render(() => (
 			<BroadcastOverlay
 				sceneSet={CAST_SCENE_SET}
 				state={stateOf({ ...SCENARIO, scene: "break", nowPlaying: "none" })}
 				view="live"
-			/>,
-		);
+			/>
+		));
 
 		expect(nowPlayingLine()).toBeNull();
 	});
@@ -483,7 +480,7 @@ describe("CastScene", () => {
 	);
 
 	test("shows the members' latest series results with who of them got each", async () => {
-		await render(
+		await render(() => (
 			<BroadcastOverlay
 				sceneSet={CAST_SCENE_SET}
 				state={stateOf({
@@ -493,8 +490,8 @@ describe("CastScene", () => {
 					teamShowcase: "seriesResults",
 				})}
 				view="live"
-			/>,
-		);
+			/>
+		));
 
 		const results = Array.from(
 			canvas().querySelectorAll('[data-scene="team"] [data-part="result"]'),
@@ -515,26 +512,26 @@ describe("CastScene", () => {
 	});
 
 	test("shows VS between the rosters before the set started", async () => {
-		await render(
+		await render(() => (
 			<BroadcastOverlay
 				sceneSet={CAST_SCENE_SET}
 				state={stateOf({ ...SCENARIO, scene: "rosters", set: "start" })}
 				view="live"
-			/>,
-		);
+			/>
+		));
 
 		expect(rostersPart("versus")?.textContent).toBe("VS");
 		expect(rostersPart("score")).toBeNull();
 	});
 
 	test("shows the set score between the rosters in place of VS once the set started", async () => {
-		await render(
+		await render(() => (
 			<BroadcastOverlay
 				sceneSet={CAST_SCENE_SET}
 				state={stateOf({ ...SCENARIO, scene: "rosters", set: "ongoing" })}
 				view="live"
-			/>,
-		);
+			/>
+		));
 
 		expect(rostersPart("score")?.textContent).toBe("2–1");
 		expect(rostersPart("versus")).toBeNull();
@@ -543,7 +540,7 @@ describe("CastScene", () => {
 	test.each(["versus", "score"] as const)(
 		"keeps the rosters' headers level with the %s on their line when one name wraps",
 		async (middle) => {
-			await render(
+			await render(() => (
 				<BroadcastOverlay
 					sceneSet={CAST_SCENE_SET}
 					state={stateOf({
@@ -553,8 +550,8 @@ describe("CastScene", () => {
 						set: middle === "versus" ? "start" : "ongoing",
 					})}
 					view="live"
-				/>,
-			);
+				/>
+			));
 			await settle();
 
 			const names = canvas().querySelectorAll<HTMLElement>(
@@ -597,7 +594,7 @@ describe("CastScene", () => {
 				),
 			};
 
-			await render(
+			await render(() => (
 				<BroadcastOverlay
 					sceneSet={CAST_SCENE_SET}
 					state={{
@@ -609,8 +606,8 @@ describe("CastScene", () => {
 						},
 					}}
 					view="live"
-				/>,
-			);
+				/>
+			));
 
 			const unknown = Array.from(
 				canvas().querySelectorAll('[data-part="game"][data-unknown]'),
@@ -628,9 +625,9 @@ describe("CastScene", () => {
 			swapSides: true,
 		});
 
-		await render(
-			<BroadcastOverlay sceneSet={CAST_SCENE_SET} state={state} view="live" />,
-		);
+		await render(() => (
+			<BroadcastOverlay sceneSet={CAST_SCENE_SET} state={state} view="live" />
+		));
 
 		const left = canvas().querySelector<HTMLElement>(
 			'[data-scene="game"] [data-part="team"][data-team="a"]',
@@ -644,13 +641,13 @@ describe("CastScene", () => {
 	});
 
 	test("shows a placeholder in place of a caster's camera outside OBS and an audio only caster's avatar", async () => {
-		await render(
+		await render(() => (
 			<BroadcastOverlay
 				sceneSet={CAST_SCENE_SET}
 				state={stateOf({ ...SCENARIO, scene: "casters", casters: 2 })}
 				view="live"
-			/>,
-		);
+			/>
+		));
 
 		const cameras = canvas().querySelectorAll('[data-part="caster-camera"]');
 		expect(canvas().querySelectorAll("iframe")).toHaveLength(0);
@@ -668,13 +665,13 @@ describe("CastScene", () => {
 	] as const)(
 		"alternates a caster's pronouns and user page URL only when they have both in the $scene scene",
 		async ({ scene, plate: platePart }) => {
-			await render(
+			await render(() => (
 				<BroadcastOverlay
 					sceneSet={CAST_SCENE_SET}
 					state={stateOf({ ...SCENARIO, scene, casters: 3 })}
 					view="live"
-				/>,
-			);
+				/>
+			));
 
 			const [bothPlate, urlOnlyPlate, pronounsOnlyPlate] = Array.from(
 				canvas().querySelectorAll<HTMLElement>(`[data-part="${platePart}"]`),
@@ -706,8 +703,8 @@ describe("CastScene", () => {
 	test("shows the avatar of a caster without a VDO.ninja link", async () => {
 		const state = stateOf({ ...SCENARIO, scene: "casters", casters: 1 });
 
-		await render(
-			<BroadcastClipsContext.Provider
+		await render(() => (
+			<BroadcastClipsContext
 				value={{
 					...NO_BROADCAST_CLIPS,
 					isMuted: false,
@@ -726,8 +723,8 @@ describe("CastScene", () => {
 					}}
 					view="live"
 				/>
-			</BroadcastClipsContext.Provider>,
-		);
+			</BroadcastClipsContext>
+		));
 
 		expect(canvas().querySelectorAll("iframe")).toHaveLength(0);
 		expect(
@@ -738,8 +735,8 @@ describe("CastScene", () => {
 	test("keeps the casters' cameras on the program on another scene, out of sight", async () => {
 		const state = stateOf({ ...SCENARIO, scene: "game", casters: 2 });
 
-		await render(
-			<BroadcastClipsContext.Provider
+		await render(() => (
+			<BroadcastClipsContext
 				value={{
 					...NO_BROADCAST_CLIPS,
 					isMuted: false,
@@ -759,8 +756,8 @@ describe("CastScene", () => {
 					}}
 					view="live"
 				/>
-			</BroadcastClipsContext.Provider>,
-		);
+			</BroadcastClipsContext>
+		));
 
 		const cameras = canvas().querySelectorAll<HTMLElement>(
 			'[data-part="caster-camera"]',
@@ -887,8 +884,8 @@ async function renderCasterCameras(
 ) {
 	const state = stateOf({ ...SCENARIO, scene: "game", casters: 2 });
 
-	await render(
-		<BroadcastClipsContext.Provider value={{ ...NO_BROADCAST_CLIPS, ...clips }}>
+	await render(() => (
+		<BroadcastClipsContext value={{ ...NO_BROADCAST_CLIPS, ...clips }}>
 			<BroadcastOverlay
 				sceneSet={CAST_SCENE_SET}
 				state={{
@@ -901,8 +898,8 @@ async function renderCasterCameras(
 				}}
 				view="live"
 			/>
-		</BroadcastClipsContext.Provider>,
-	);
+		</BroadcastClipsContext>
+	));
 
 	return state.casters.map((caster) => ({
 		userId: caster.userId,
@@ -915,19 +912,31 @@ async function renderCasterCameras(
 /** Waits out the music's fades. */
 const FADE_POLL = { timeout: 5_000 };
 
-/** The program on a music scene, its music at 80% and at 20% under the casters. */
-function musicOverlay({
-	areCastersMuted,
-	hasCasters = true,
-}: {
+interface MusicOverlayOptions {
 	areCastersMuted: boolean;
 	hasCasters?: boolean;
-}) {
+}
+
+/** Renders the program on a music scene, its music at 80% and at 20% under the casters, `rerender` giving it new options. */
+async function renderMusicOverlay(options: MusicOverlayOptions) {
 	const state = stateOf({ ...SCENARIO, scene: "break", casters: 1 });
 	const music = { ...state.music!, volume: 80, volumeUnderCasters: 20 };
-
-	return (
-		<BroadcastClipsContext.Provider
+	const castersOnFeed = state.casters.map((caster) => ({
+		...caster,
+		vdoNinjaUrl: `https://vdo.invalid/?view=${caster.userId}`,
+	}));
+	const [current, setCurrent] = createSignal(options);
+	const overlayState = (): CastBroadcastState => ({
+		...state,
+		music,
+		settings: {
+			...state.settings,
+			areCastersMuted: current().areCastersMuted,
+		},
+		casters: (current().hasCasters ?? true) ? castersOnFeed : [],
+	});
+	const screen = await render(() => (
+		<BroadcastClipsContext
 			value={{
 				...NO_BROADCAST_CLIPS,
 				isMuted: false,
@@ -939,21 +948,21 @@ function musicOverlay({
 		>
 			<BroadcastOverlay
 				sceneSet={CAST_SCENE_SET}
-				state={{
-					...state,
-					music,
-					settings: { ...state.settings, areCastersMuted },
-					casters: hasCasters
-						? state.casters.map((caster) => ({
-								...caster,
-								vdoNinjaUrl: `https://vdo.invalid/?view=${caster.userId}`,
-							}))
-						: [],
-				}}
+				state={overlayState()}
 				view="live"
 			/>
-		</BroadcastClipsContext.Provider>
-	);
+		</BroadcastClipsContext>
+	));
+
+	return {
+		...screen,
+		rerender: async (next: MusicOverlayOptions) => {
+			setCurrent(() => next);
+			flush();
+			await Promise.resolve();
+			flush();
+		},
+	};
 }
 
 function musicVolume() {
@@ -1125,9 +1134,9 @@ function withTeams(
 }
 
 async function overflowsOnAir(state: CastBroadcastState) {
-	await render(
-		<BroadcastOverlay sceneSet={CAST_SCENE_SET} state={state} view="live" />,
-	);
+	await render(() => (
+		<BroadcastOverlay sceneSet={CAST_SCENE_SET} state={state} view="live" />
+	));
 	const marquees = await settle();
 
 	return overflows({ root: canvas(), marquees });
@@ -1163,22 +1172,43 @@ async function playStinger(
 		stinger,
 	}: { from?: CastScene; stinger?: BroadcastStingerVariant } = {},
 ) {
-	const screen = await render(
+	const screen = await renderOverlay({
+		sceneSet: CAST_SCENE_SET,
+		state: { ...state, live: { ...state.live, scene: from } },
+		view: "live",
+		stinger,
+	});
+	await screen.rerender({
+		sceneSet: CAST_SCENE_SET,
+		state: { ...state, takeId: state.takeId + 1 },
+		view: "live",
+		stinger,
+	});
+}
+
+type OverlayProps = ComponentProps<typeof BroadcastOverlay<CastBroadcastState>>;
+
+/** Renders the overlay, `rerender` giving it new props as React's rerender did. */
+async function renderOverlay(props: OverlayProps) {
+	const [current, setCurrent] = createSignal(props);
+	const screen = await render(() => (
 		<BroadcastOverlay
-			sceneSet={CAST_SCENE_SET}
-			state={{ ...state, live: { ...state.live, scene: from } }}
-			view="live"
-			stinger={stinger}
-		/>,
-	);
-	await screen.rerender(
-		<BroadcastOverlay
-			sceneSet={CAST_SCENE_SET}
-			state={{ ...state, takeId: state.takeId + 1 }}
-			view="live"
-			stinger={stinger}
-		/>,
-	);
+			sceneSet={current().sceneSet}
+			state={current().state}
+			view={current().view}
+			stinger={current().stinger}
+		/>
+	));
+
+	return {
+		...screen,
+		rerender: async (next: OverlayProps) => {
+			setCurrent(() => next);
+			flush();
+			await Promise.resolve();
+			flush();
+		},
+	};
 }
 
 function stingerOnScreen() {

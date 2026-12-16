@@ -1,7 +1,7 @@
-import clsx from "clsx";
-import { useTranslation } from "react-i18next";
+import { createMemo, For } from "solid-js";
 import { SpecialWeaponImage, SubWeaponImage } from "~/components/Image";
 import { mainWeaponParams } from "~/features/build-analyzer/core/utils";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import type {
 	MainWeaponId,
 	SpecialWeaponId,
@@ -33,92 +33,102 @@ interface SpecialWeaponItem {
 	weaponIndex: number;
 }
 
-export function WeaponCategories({ selectedWeaponIds }: WeaponCategoriesProps) {
+export function WeaponCategories(props: WeaponCategoriesProps) {
 	const { t } = useTranslation(["weapons", "analyzer"]);
 
-	const subItems: SubWeaponItem[] = [];
-	const specialItems: SpecialWeaponItem[] = [];
+	const items = createMemo(() => {
+		const subItems: SubWeaponItem[] = [];
+		const specialItems: SpecialWeaponItem[] = [];
 
-	for (const [index, weaponId] of selectedWeaponIds.entries()) {
-		const params = mainWeaponParams(weaponId);
+		for (const [index, weaponId] of props.selectedWeaponIds.entries()) {
+			const params = mainWeaponParams(weaponId);
 
-		subItems.push({
-			subId: params.subWeaponId,
-			category: SUB_WEAPON_CATEGORIES[params.subWeaponId],
-			weaponIndex: index,
+			subItems.push({
+				subId: params.subWeaponId,
+				category: SUB_WEAPON_CATEGORIES[params.subWeaponId],
+				weaponIndex: index,
+			});
+
+			specialItems.push({
+				specialId: params.specialWeaponId,
+				category: SPECIAL_WEAPON_CATEGORIES[params.specialWeaponId],
+				weaponIndex: index,
+			});
+		}
+
+		const sortedSubItems = [...subItems].sort((a, b) => {
+			const aIndex = SUB_CATEGORY_ORDER.indexOf(a.category);
+			const bIndex = SUB_CATEGORY_ORDER.indexOf(b.category);
+			if (aIndex !== bIndex) return aIndex - bIndex;
+			return a.weaponIndex - b.weaponIndex;
 		});
 
-		specialItems.push({
-			specialId: params.specialWeaponId,
-			category: SPECIAL_WEAPON_CATEGORIES[params.specialWeaponId],
-			weaponIndex: index,
+		const sortedSpecialItems = [...specialItems].sort((a, b) => {
+			const aIndex = SPECIAL_CATEGORY_ORDER.indexOf(a.category);
+			const bIndex = SPECIAL_CATEGORY_ORDER.indexOf(b.category);
+			if (aIndex !== bIndex) return aIndex - bIndex;
+			return a.weaponIndex - b.weaponIndex;
 		});
-	}
 
-	const sortedSubItems = [...subItems].sort((a, b) => {
-		const aIndex = SUB_CATEGORY_ORDER.indexOf(a.category);
-		const bIndex = SUB_CATEGORY_ORDER.indexOf(b.category);
-		if (aIndex !== bIndex) return aIndex - bIndex;
-		return a.weaponIndex - b.weaponIndex;
+		return { sortedSubItems, sortedSpecialItems };
 	});
 
-	const sortedSpecialItems = [...specialItems].sort((a, b) => {
-		const aIndex = SPECIAL_CATEGORY_ORDER.indexOf(a.category);
-		const bIndex = SPECIAL_CATEGORY_ORDER.indexOf(b.category);
-		if (aIndex !== bIndex) return aIndex - bIndex;
-		return a.weaponIndex - b.weaponIndex;
-	});
-
-	const isEmpty = selectedWeaponIds.length === 0;
+	const isEmpty = () => props.selectedWeaponIds.length === 0;
 
 	return (
-		<div className={styles.container}>
-			<div className={styles.categorySection}>
-				<div className={styles.categoryLabel}>
-					{t("analyzer:comp.subRoles")}
-				</div>
-				{isEmpty ? (
+		<div class={styles.container}>
+			<div class={styles.categorySection}>
+				<div class={styles.categoryLabel}>{t("analyzer:comp.subRoles")}</div>
+				{isEmpty() ? (
 					<EmptyPill />
 				) : (
-					<div className={styles.categoryPill}>
-						{sortedSubItems.map((item, index) => (
-							<div
-								key={`${item.weaponIndex}-${item.subId}`}
-								className={styles.categoryItem}
-								data-first={index === 0}
-							>
-								<SubWeaponImage subWeaponId={item.subId} size={20} />
-								<span className={styles.categoryName}>
-									{t(`analyzer:comp.subCategory.${item.category}`)}
-								</span>
-							</div>
-						))}
+					<div class={styles.categoryPill}>
+						<For
+							each={items().sortedSubItems}
+							keyed={(item) => `${item.weaponIndex}-${item.subId}`}
+						>
+							{(item, index) => (
+								<div
+									class={styles.categoryItem}
+									data-first={String(index() === 0)}
+								>
+									<SubWeaponImage subWeaponId={item().subId} size={20} />
+									<span class={styles.categoryName}>
+										{t(`analyzer:comp.subCategory.${item().category}`)}
+									</span>
+								</div>
+							)}
+						</For>
 					</div>
 				)}
 			</div>
-			<div className={styles.categorySection}>
-				<div className={styles.categoryLabel}>
+			<div class={styles.categorySection}>
+				<div class={styles.categoryLabel}>
 					{t("analyzer:comp.specialRoles")}
 				</div>
-				{isEmpty ? (
+				{isEmpty() ? (
 					<EmptyPill />
 				) : (
-					<div className={styles.categoryPill}>
-						{sortedSpecialItems.map((item, index) => (
-							<div
-								key={`${item.weaponIndex}-${item.specialId}`}
-								className={styles.categoryItem}
-								data-first={index === 0}
-							>
-								<SpecialWeaponImage
-									specialWeaponId={item.specialId}
-									size={20}
-								/>
-								<span className={styles.categoryName}>
-									{t(`analyzer:comp.specialCategory.${item.category}`)}
-								</span>
-							</div>
-						))}
+					<div class={styles.categoryPill}>
+						<For
+							each={items().sortedSpecialItems}
+							keyed={(item) => `${item.weaponIndex}-${item.specialId}`}
+						>
+							{(item, index) => (
+								<div
+									class={styles.categoryItem}
+									data-first={String(index() === 0)}
+								>
+									<SpecialWeaponImage
+										specialWeaponId={item().specialId}
+										size={20}
+									/>
+									<span class={styles.categoryName}>
+										{t(`analyzer:comp.specialCategory.${item().category}`)}
+									</span>
+								</div>
+							)}
+						</For>
 					</div>
 				)}
 			</div>
@@ -128,12 +138,12 @@ export function WeaponCategories({ selectedWeaponIds }: WeaponCategoriesProps) {
 
 function EmptyPill() {
 	return (
-		<div className={clsx(styles.categoryPill, styles.categoryPillEmpty)}>
-			<div className={styles.emptyPillSizer} aria-hidden="true">
-				<div className={styles.emptyPillSizerIcon} />
-				<span className={styles.categoryName}>&nbsp;</span>
+		<div class={[styles.categoryPill, styles.categoryPillEmpty]}>
+			<div class={styles.emptyPillSizer} aria-hidden="true">
+				<div class={styles.emptyPillSizerIcon} />
+				<span class={styles.categoryName}>&nbsp;</span>
 			</div>
-			<span className={styles.emptyPillText} aria-hidden="true">
+			<span class={styles.emptyPillText} aria-hidden="true">
 				—
 			</span>
 		</div>

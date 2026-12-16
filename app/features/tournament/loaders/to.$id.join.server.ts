@@ -1,5 +1,5 @@
-import type { LoaderFunctionArgs } from "react-router";
 import * as TournamentTeamRepository from "~/features/tournament/TournamentTeamRepository.server";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import { tournamentJoinSearchParams } from "../tournament-search-params";
 
 export const loader = async ({ url }: LoaderFunctionArgs) => {

@@ -1,4 +1,3 @@
-import type { LoaderFunctionArgs } from "react-router";
 import type { CastAccount } from "~/db/tables-json";
 import * as BroadcastRepository from "~/features/broadcast/BroadcastRepository.server";
 import { broadcastParamsSchema } from "~/features/broadcast/broadcast-schemas";
@@ -11,6 +10,7 @@ import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import { tournamentFromParams } from "~/features/tournament-bracket/core/Tournament.server";
 import * as TournamentMatchRepository from "~/features/tournament-match/TournamentMatchRepository.server";
 import { resolveJoinInfo } from "~/features/tournament-match/tournament-match-utils";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import { notFoundIfNullish, parseParams } from "~/utils/remix.server";
 import { CAST_LAYOUT } from "../broadcast-cast-layout.server";
 import { presetKeyOf } from "../broadcast-cast-theme-presets";

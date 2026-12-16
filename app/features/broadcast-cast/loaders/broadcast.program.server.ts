@@ -1,6 +1,6 @@
-import type { LoaderFunctionArgs } from "react-router";
 import { broadcastProgramSearchParams } from "~/features/broadcast/broadcast-search-params";
 import * as BroadcastHub from "~/features/broadcast/core/BroadcastHub.server";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import { notFoundIfNullish } from "~/utils/remix.server";
 import { CAST_LAYOUT } from "../broadcast-cast-layout.server";
 import { findCastProgram } from "../broadcast-cast-utils.server";

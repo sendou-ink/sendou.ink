@@ -1,9 +1,9 @@
-import type { LoaderFunctionArgs } from "react-router";
 import * as v from "valibot";
 import {
 	tournamentFromParams,
 	tournamentTeamsFullCached,
 } from "~/features/tournament-bracket/core/Tournament.server";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import type { SerializeFrom } from "~/utils/remix";
 import { parseParams } from "~/utils/remix.server";
 import { id } from "~/utils/schema";

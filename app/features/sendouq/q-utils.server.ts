@@ -1,6 +1,8 @@
 import * as SkillRepository from "~/features/mmr/SkillRepository.server";
+import { ConcurrentModificationError } from "~/utils/errors";
 
-export class SendouQError extends Error {
+/** A SendouQ group or match no longer being in the state a request expected, typically two requests racing. */
+export class SendouQError extends ConcurrentModificationError {
 	constructor(message: string, options?: ErrorOptions) {
 		super(message, options);
 		this.name = "SendouQError";

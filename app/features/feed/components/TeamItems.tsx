@@ -1,5 +1,3 @@
-import clsx from "clsx";
-import { Link } from "react-router";
 import { Avatar } from "~/components/Avatar";
 import { WeaponImage } from "~/components/Image";
 import { LocaleTime } from "~/components/LocaleTime";
@@ -46,15 +44,15 @@ export function teamItemContent(item: FeedItem): FeedItemContent | null {
 					</>
 				),
 				body: (
-					<div className={clsx(partsStyles.inset, partsStyles.rowNoWrap)}>
+					<div class={[partsStyles.inset, partsStyles.rowNoWrap]}>
 						<LogoAvatar
 							url={data.team.avatarUrl}
 							name={data.team.name}
 							size="sm"
 						/>
-						<div className={partsStyles.grow}>
-							<div className="font-semi-bold">{data.team.name}</div>
-							<div className="text-xs text-lighter">
+						<div class={partsStyles.grow}>
+							<div class="font-semi-bold">{data.team.name}</div>
+							<div class="text-xs text-lighter">
 								{countText(data.team.members.length, "member")}
 								{data.role ? ` · joined as ${data.role.toLowerCase()}` : ""}
 							</div>
@@ -74,23 +72,23 @@ export function teamItemContent(item: FeedItem): FeedItemContent | null {
 					</>
 				),
 				body: (
-					<div className={partsStyles.inset}>
-						<div className={partsStyles.rowNoWrap}>
+					<div class={partsStyles.inset}>
+						<div class={partsStyles.rowNoWrap}>
 							<LogoAvatar
 								url={data.team.avatarUrl}
 								name={data.team.name}
 								size="sm"
 							/>
-							<div className={partsStyles.grow}>
-								<div className="font-bold">{data.team.name}</div>
-								<div className="text-xs text-lighter">
+							<div class={partsStyles.grow}>
+								<div class="font-bold">{data.team.name}</div>
+								<div class="text-xs text-lighter">
 									{countText(data.team.members.length, "member")}
 								</div>
 							</div>
 							<UserStack users={data.team.members} />
 						</div>
 						{data.team.bio ? (
-							<blockquote className={styles.bio}>{data.team.bio}</blockquote>
+							<blockquote class={styles.bio}>{data.team.bio}</blockquote>
 						) : null}
 					</div>
 				),
@@ -107,13 +105,13 @@ export function teamItemContent(item: FeedItem): FeedItemContent | null {
 					</>
 				),
 				body: (
-					<div className={clsx(partsStyles.inset, partsStyles.rowNoWrap)}>
-						<span className={partsStyles.bigScore}>{data.years}</span>
-						<div className={partsStyles.grow}>
-							<div className="font-semi-bold">
+					<div class={[partsStyles.inset, partsStyles.rowNoWrap]}>
+						<span class={partsStyles.bigScore}>{data.years}</span>
+						<div class={partsStyles.grow}>
+							<div class="font-semi-bold">
 								{data.years === 1 ? "year" : "years"} together
 							</div>
-							<div className="text-xs text-lighter">
+							<div class="text-xs text-lighter">
 								{countText(data.tournamentCount, "tournament")} played as a team
 							</div>
 						</div>
@@ -142,16 +140,15 @@ export function teamItemContent(item: FeedItem): FeedItemContent | null {
 				),
 				body: (
 					<>
-						<div className={styles.heat}>
+						<div class={styles.heat}>
 							{data.days.map((day) => (
 								<div
-									key={day.startsAt}
-									className={clsx(
+									class={[
 										styles.heatDay,
 										day.tier ? HEAT_TIER_CLASSES[day.tier] : undefined,
-									)}
+									]}
 								>
-									<div className={styles.heatBar}>
+									<div class={styles.heatBar}>
 										<i
 											style={{
 												height: `${Math.round((day.maxFree / Math.max(1, data.team.members.length)) * 100)}%`,
@@ -166,9 +163,9 @@ export function teamItemContent(item: FeedItem): FeedItemContent | null {
 								</div>
 							))}
 						</div>
-						<div className={partsStyles.rowNoWrap}>
-							<span className={clsx("text-xs", styles.tierCounts)}>
-								<span className={styles.tierCount}>
+						<div class={partsStyles.rowNoWrap}>
+							<span class={["text-xs", styles.tierCounts]}>
+								<span class={styles.tierCount}>
 									<TierDot full />
 									<span>
 										<b>{countText(fullDayCount, "day")}</b> with{" "}
@@ -176,7 +173,7 @@ export function teamItemContent(item: FeedItem): FeedItemContent | null {
 									</span>
 								</span>
 								{oneShortDayCount > 0 ? (
-									<span className={styles.tierCount}>
+									<span class={styles.tierCount}>
 										<TierDot full={false} />
 										<span>
 											<b>{countText(oneShortDayCount, "day")}</b> with{" "}
@@ -185,7 +182,7 @@ export function teamItemContent(item: FeedItem): FeedItemContent | null {
 									</span>
 								) : null}
 							</span>
-							<span className="ml-auto">
+							<span class="ml-auto">
 								<UserStack users={data.freeUsers} />
 							</span>
 						</div>
@@ -201,21 +198,18 @@ export function teamItemContent(item: FeedItem): FeedItemContent | null {
 				line: (
 					<>
 						<UserName user={data.actor} /> added{" "}
-						<Link
-							to={teamSchedulePage(data.team.customUrl)}
-							className="font-bold"
-						>
+						<a href={teamSchedulePage(data.team.customUrl)} class="font-bold">
 							{data.name}
-						</Link>{" "}
+						</a>{" "}
 						to <TeamLink team={data.team} />
 					</>
 				),
 				body: (
-					<div className={clsx(partsStyles.inset, partsStyles.rowNoWrap)}>
+					<div class={[partsStyles.inset, partsStyles.rowNoWrap]}>
 						<DateBlock at={data.startsAt} />
-						<div className={partsStyles.grow}>
-							<div className="font-semi-bold">{data.name}</div>
-							<div className="text-xs text-lighter">
+						<div class={partsStyles.grow}>
+							<div class="font-semi-bold">{data.name}</div>
+							<div class="text-xs text-lighter">
 								<DayTime at={data.startsAt} /> –{" "}
 								<LocaleTime
 									inline
@@ -242,11 +236,11 @@ export function teamItemContent(item: FeedItem): FeedItemContent | null {
 				),
 				body: (
 					<>
-						<div className={partsStyles.inset}>
-							<div className="font-semi-bold">
+						<div class={partsStyles.inset}>
+							<div class="font-semi-bold">
 								{data.isLookingNow ? "Now" : <DayTime at={data.startsAt} />}
 							</div>
-							<div className="text-xs text-lighter">
+							<div class="text-xs text-lighter">
 								{data.reason && SCRIM_POST_REASON_TEXTS[data.reason]
 									? `${SCRIM_POST_REASON_TEXTS[data.reason]} · `
 									: ""}
@@ -255,7 +249,7 @@ export function teamItemContent(item: FeedItem): FeedItemContent | null {
 							</div>
 						</div>
 						{data.text ? (
-							<div className={clsx(partsStyles.quote, "text-xs text-lighter")}>
+							<div class={[partsStyles.quote, "text-xs text-lighter"]}>
 								{data.text}
 							</div>
 						) : null}
@@ -292,19 +286,18 @@ export function teamItemContent(item: FeedItem): FeedItemContent | null {
 				),
 				body: (
 					<>
-						<div className={partsStyles.quote}>{data.text}</div>
-						<div className={clsx(partsStyles.row, partsStyles.between)}>
-							<div className={partsStyles.row}>
+						<div class={partsStyles.quote}>{data.text}</div>
+						<div class={[partsStyles.row, partsStyles.between]}>
+							<div class={partsStyles.row}>
 								{data.weaponSplIds.map((weaponSplId) => (
 									<WeaponImage
-										key={weaponSplId}
 										weaponSplId={weaponSplId}
 										variant="build"
 										size={26}
 									/>
 								))}
 							</div>
-							<span className="text-xs text-lighter">{data.timezone}</span>
+							<span class="text-xs text-lighter">{data.timezone}</span>
 						</div>
 					</>
 				),
@@ -322,8 +315,8 @@ export function teamItemContent(item: FeedItem): FeedItemContent | null {
 				),
 				body: (
 					<>
-						<div className={partsStyles.quote}>{data.text}</div>
-						<span className="text-xs text-lighter">
+						<div class={partsStyles.quote}>{data.text}</div>
+						<span class="text-xs text-lighter">
 							Posted by <UserName user={data.actor} /> · {data.timezone}
 						</span>
 					</>
@@ -336,10 +329,10 @@ export function teamItemContent(item: FeedItem): FeedItemContent | null {
 	}
 }
 
-function TeamLink({ team }: { team: { name: string; customUrl: string } }) {
+function TeamLink(props: { team: { name: string; customUrl: string } }) {
 	return (
-		<Link to={teamPage(team.customUrl)} className="font-bold">
-			{team.name}
-		</Link>
+		<a href={teamPage(props.team.customUrl)} class="font-bold">
+			{props.team.name}
+		</a>
 	);
 }

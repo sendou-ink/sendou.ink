@@ -1,7 +1,7 @@
-import * as React from "react";
+import { createSignal } from "solid-js";
 import { describe, expect, test } from "vitest";
-import { render } from "vitest-browser-react";
 import type { BuildAbilitiesTupleWithUnknown } from "~/modules/in-game-lists/types";
+import { render } from "~/utils/test-render";
 import { AbilitiesSelector } from "./AbilitiesSelector";
 import styles from "./AbilitiesSelector.module.css";
 
@@ -12,10 +12,13 @@ const BUILD: BuildAbilitiesTupleWithUnknown = [
 ];
 
 function Selector() {
-	const [abilities, setAbilities] = React.useState(BUILD);
+	const [abilities, setAbilities] = createSignal(BUILD);
 
 	return (
-		<AbilitiesSelector selectedAbilities={abilities} onChange={setAbilities} />
+		<AbilitiesSelector
+			selectedAbilities={abilities()}
+			onChange={setAbilities}
+		/>
 	);
 }
 
@@ -39,15 +42,17 @@ function dragOverlay() {
 	return document.querySelector(`.${styles.dragOverlay}`);
 }
 
-function mouse(type: string, target: EventTarget, x: number, y: number) {
+function pointer(type: string, target: EventTarget, x: number, y: number) {
 	target.dispatchEvent(
-		new MouseEvent(type, {
+		new PointerEvent(type, {
+			isPrimary: true,
+			pointerType: "mouse",
 			bubbles: true,
 			cancelable: true,
 			clientX: x,
 			clientY: y,
 			button: 0,
-			buttons: type === "mouseup" ? 0 : 1,
+			buttons: type === "pointerup" ? 0 : 1,
 		}),
 	);
 }
@@ -62,13 +67,13 @@ const nextFrame = () =>
 
 describe("AbilitiesSelector", () => {
 	test("leaves no slot dimmed when a drag is released before its start has rendered", async () => {
-		await render(<Selector />);
+		render(() => <Selector />);
 		const source = slotOf("RSU");
 		const { x, y } = centerOf(source);
 
-		mouse("mousedown", source, x, y);
-		mouse("mousemove", document, x + 6, y);
-		mouse("mouseup", document, x + 6, y);
+		pointer("pointerdown", source, x, y);
+		pointer("pointermove", document, x + 6, y);
+		pointer("pointerup", document, x + 6, y);
 		await nextFrame();
 		await nextFrame();
 
@@ -76,19 +81,19 @@ describe("AbilitiesSelector", () => {
 	});
 
 	test("swaps two slots by dragging one onto the other and undims afterwards", async () => {
-		await render(<Selector />);
+		render(() => <Selector />);
 		const from = centerOf(slotOf("RSU"));
 		const to = centerOf(slotOf("SSU"));
 
-		mouse("mousedown", slotOf("RSU"), from.x, from.y);
-		mouse("mousemove", document, from.x + 6, from.y);
+		pointer("pointerdown", slotOf("RSU"), from.x, from.y);
+		pointer("pointermove", document, from.x + 6, from.y);
 		await expect.poll(highlightedSlots).toHaveLength(1);
-		mouse("mousemove", document, to.x, to.y);
+		pointer("pointermove", document, to.x, to.y);
 		await expect
 			.poll(() => slotOf("SSU").classList.contains(styles.highlighted))
 			.toBe(true);
 		expect(slotOf("RSU").classList.contains(styles.dragSource)).toBe(true);
-		mouse("mouseup", document, to.x, to.y);
+		pointer("pointerup", document, to.x, to.y);
 
 		await expect
 			.poll(() =>
@@ -105,16 +110,16 @@ describe("AbilitiesSelector", () => {
 	});
 
 	test("removes an ability dragged out of the slots", async () => {
-		await render(<Selector />);
+		render(() => <Selector />);
 		const from = centerOf(slotOf("RSU"));
 
-		mouse("mousedown", slotOf("RSU"), from.x, from.y);
-		mouse("mousemove", document, from.x + 6, from.y);
+		pointer("pointerdown", slotOf("RSU"), from.x, from.y);
+		pointer("pointermove", document, from.x + 6, from.y);
 		await expect.poll(highlightedSlots).toHaveLength(1);
-		mouse("mousemove", document, from.x, from.y - 300);
+		pointer("pointermove", document, from.x, from.y - 300);
 		await expect.poll(highlightedSlots).toHaveLength(0);
 		expect(dragOverlay()?.classList.contains(styles.dropRemoves)).toBe(true);
-		mouse("mouseup", document, from.x, from.y - 300);
+		pointer("pointerup", document, from.x, from.y - 300);
 
 		await expect
 			.poll(() =>
@@ -127,7 +132,7 @@ describe("AbilitiesSelector", () => {
 	});
 
 	test("does not show the drop as removing when a drag from a slot starts", async () => {
-		await render(<Selector />);
+		render(() => <Selector />);
 		const { x, y } = centerOf(slotOf("RSU"));
 		const records: MutationRecord[] = [];
 		const observer = new MutationObserver((batch) => records.push(...batch));
@@ -137,8 +142,8 @@ describe("AbilitiesSelector", () => {
 			subtree: true,
 		});
 
-		mouse("mousedown", slotOf("RSU"), x, y);
-		mouse("mousemove", document, x + 6, y);
+		pointer("pointerdown", slotOf("RSU"), x, y);
+		pointer("pointermove", document, x + 6, y);
 		await expect.poll(highlightedSlots).toHaveLength(1);
 		observer.disconnect();
 		const overlayClassNames = [
@@ -147,7 +152,7 @@ describe("AbilitiesSelector", () => {
 				.filter((record) => record.target === dragOverlay())
 				.map((record) => record.oldValue),
 		];
-		mouse("mouseup", document, x + 6, y);
+		pointer("pointerup", document, x + 6, y);
 
 		expect(overlayClassNames).toEqual([styles.dragOverlay]);
 	});

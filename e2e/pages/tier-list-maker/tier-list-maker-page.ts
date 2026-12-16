@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import type { TierListState } from "~/features/tier-list-maker/tier-list-maker-schemas";
+import type { TierList } from "~/features/tier-list-maker/core/TierList";
 import { tierListMakerSearchParams } from "~/features/tier-list-maker/tier-list-maker-search-params";
 import { TIER_LIST_MAKER_URL } from "~/utils/urls";
 import {
@@ -74,7 +74,7 @@ export class TierListMakerPage {
 	}
 
 	/** Opens the link of a tier list, which carries the whole list in its `state` search param. */
-	async openLinkTo(state: TierListState) {
+	async openLinkTo(state: TierList) {
 		await navigate({
 			page: this.page,
 			url: tierListMakerSearchParams.href(TIER_LIST_MAKER_URL, { state }),

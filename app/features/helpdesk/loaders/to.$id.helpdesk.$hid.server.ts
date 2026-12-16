@@ -1,8 +1,8 @@
-import { type LoaderFunctionArgs, redirect } from "react-router";
 import * as v from "valibot";
 import { getUser } from "~/features/auth/core/user.server";
 import * as RouteChatRooms from "~/features/chat/RouteChatRooms.server";
 import { tournamentFromParams } from "~/features/tournament-bracket/core/Tournament.server";
+import { type LoaderFunctionArgs, redirect } from "~/utils/http";
 import { notFoundIfNullish, parseParams } from "~/utils/remix.server";
 import { id } from "~/utils/schema";
 import * as HelpdeskPostDetail from "../HelpdeskPostDetail.server";

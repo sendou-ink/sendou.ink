@@ -1,15 +1,20 @@
-import * as React from "react";
-import { useTranslation } from "react-i18next";
 import * as R from "remeda";
+import {
+	type Accessor,
+	createEffect,
+	createMemo,
+	createSignal,
+	onSettled,
+} from "solid-js";
 import { toastQueue } from "~/components/elements/Toast";
 import { useUser } from "~/features/auth/core/user";
+import { useExternalStore } from "~/hooks/useExternalStore";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { logger } from "~/utils/logger";
 import { PRESENCE_ACTIVITY_ROUTE, PRESENCE_CHOICE_ROUTE } from "~/utils/urls";
 import { presenceClient } from "./presence-client";
 import { PRESENCE } from "./presence-constants";
 import type { PresenceChoice, PresenceStatus } from "./presence-types";
-
-const NO_STATUSES: ReadonlyMap<number, PresenceStatus> = new Map();
 
 const INPUT_EVENTS = [
 	"pointerdown",
@@ -20,12 +25,14 @@ const INPUT_EVENTS = [
 	"scroll",
 ] as const;
 
+const NO_STATUSES: ReadonlyMap<number, PresenceStatus> = new Map();
+
 /**
  * Tells the server the user is active while they give input on a visible tab or come back to it,
  * so their presence doesn't go idle. Throttled, and a plain `fetch` so nothing revalidates.
  */
 export function usePresenceActivityPings() {
-	React.useEffect(() => {
+	onSettled(() => {
 		let lastPingAt = 0;
 
 		const ping = () => {
@@ -51,74 +58,80 @@ export function usePresenceActivityPings() {
 			}
 			document.removeEventListener("visibilitychange", ping);
 		};
-	}, []);
+	});
 }
 
 /**
- * Live status of the user, watched while mounted and `watch` is on. With `watch` off the last known
- * status is still returned, just not kept current. `undefined` until the server has told it, and
- * always for a logged out viewer, who gets no statuses.
+ * Live status of the user `userId()` returns, watched while mounted and `watch()` is on. With `watch()` off the
+ * last known status is still returned, just not kept current. An accessor: `undefined` until the server has told
+ * it (so on the server and the hydration render too), and always for a logged out viewer, who gets no statuses.
  */
 export function usePresence(
-	userId: number | undefined,
-	{ watch = true }: { watch?: boolean } = {},
-): PresenceStatus | undefined {
-	const isLoggedIn = Boolean(useUser());
-	const shownUserId = isLoggedIn ? userId : undefined;
-	const watchedUserId = watch ? shownUserId : undefined;
-
-	React.useEffect(() => {
-		if (watchedUserId === undefined) return;
-
-		return presenceClient.watch(watchedUserId);
-	}, [watchedUserId]);
-
-	return React.useSyncExternalStore(
-		presenceClient.subscribe,
-		() =>
-			shownUserId === undefined
-				? undefined
-				: presenceClient.getSnapshot().statuses.get(shownUserId),
-		() => undefined,
+	userId: Accessor<number | undefined>,
+	options: { watch?: Accessor<boolean> } = {},
+): Accessor<PresenceStatus | undefined> {
+	const user = useUser();
+	const shownUserId = createMemo(() => (user() ? userId() : undefined));
+	const watchedUserId = createMemo(() =>
+		(options.watch?.() ?? true) ? shownUserId() : undefined,
 	);
+
+	createEffect(watchedUserId, (id) => {
+		if (id === undefined) return;
+
+		return presenceClient.watch(id);
+	});
+
+	const statuses = useExternalStore(
+		presenceClient.subscribe,
+		() => presenceClient.getSnapshot().statuses,
+		() => NO_STATUSES,
+	);
+
+	return () => {
+		const id = shownUserId();
+
+		return id === undefined ? undefined : statuses().get(id);
+	};
 }
 
 /**
- * Live statuses of the users, all of them watched while mounted (not only those on screen), e.g. to order a list by
- * them. A user is missing until the server has told their status, and all are for a logged out viewer.
+ * Live statuses of the users `userIds()` returns, all of them watched while mounted (not only those on screen),
+ * e.g. to order a list by them. An accessor: a user is missing until the server has told their status, and all
+ * are for a logged out viewer.
  */
 export function useLivePresences(
-	userIds: number[],
-): ReadonlyMap<number, PresenceStatus> {
-	const isLoggedIn = Boolean(useUser());
-	const watchedKey = isLoggedIn
-		? R.sort(R.unique(userIds), (a, b) => a - b).join(",")
-		: "";
+	userIds: Accessor<number[]>,
+): Accessor<ReadonlyMap<number, PresenceStatus>> {
+	const user = useUser();
+	const watchedKey = createMemo(() =>
+		user() ? R.sort(R.unique(userIds()), (a, b) => a - b).join(",") : "",
+	);
 
-	React.useEffect(() => {
-		if (!watchedKey) return;
+	createEffect(watchedKey, (key) => {
+		if (!key) return;
 
-		const unwatches = watchedKey
+		const unwatches = key
 			.split(",")
 			.map((userId) => presenceClient.watch(Number(userId)));
 
 		return () => {
 			for (const unwatch of unwatches) unwatch();
 		};
-	}, [watchedKey]);
+	});
 
-	const statuses = React.useSyncExternalStore(
+	const statuses = useExternalStore(
 		presenceClient.subscribe,
 		() => presenceClient.getSnapshot().statuses,
 		() => NO_STATUSES,
 	);
 
-	return isLoggedIn ? statuses : NO_STATUSES;
+	return () => (user() ? statuses() : NO_STATUSES);
 }
 
-/** The logged in user's own status and choice as the server sees them, `null` until it has told them. */
+/** The logged in user's own status and choice as the server sees them, `null` until it has told them. An accessor. */
 export function useOwnPresence() {
-	return React.useSyncExternalStore(
+	return useExternalStore(
 		presenceClient.subscribe,
 		() => presenceClient.getSnapshot().own,
 		() => null,
@@ -126,37 +139,39 @@ export function useOwnPresence() {
 }
 
 /**
- * The user's choice and the status shown on their own dot. A picked choice shows at once and is
- * saved with a plain `fetch`, so no loader revalidates: the server then tells the change over the
- * events connection, which wins from there on.
+ * The user's choice and the status shown on their own dot, both accessors. A picked choice shows at
+ * once and is saved with a plain `fetch`, so no loader revalidates: the server then tells the change
+ * over the events connection, which wins from there on.
  */
 export function useOwnPresenceChoice() {
 	const { t } = useTranslation(["common"]);
 	const user = useUser();
 	const own = useOwnPresence();
-	const [pending, setPending] = React.useState<{
-		choice: PresenceChoice;
-		ownAtPick: typeof own;
-	} | null>(null);
-	const [savedChoice, setSavedChoice] = React.useState<PresenceChoice | null>(
+	// reset whenever the server tells something: anything told after the pick already includes it
+	const [pendingChoice, setPendingChoice] = createSignal<PresenceChoice | null>(
+		() => {
+			own();
+			return null;
+		},
+	);
+	const [savedChoice, setSavedChoice] = createSignal<PresenceChoice | null>(
 		null,
 	);
 
-	// anything the server told after the pick already includes it
-	if (pending && own !== pending.ownAtPick) {
-		setPending(null);
-	}
-
-	const choice =
-		pending?.choice ??
-		own?.choice ??
-		savedChoice ??
-		user?.presenceChoice ??
+	const choice = (): PresenceChoice =>
+		pendingChoice() ??
+		own()?.choice ??
+		savedChoice() ??
+		user()?.presenceChoice ??
 		"ONLINE";
-	const status = pending || !own ? choice : own.status;
+	const status = (): PresenceStatus => {
+		const told = own();
+
+		return pendingChoice() || !told ? choice() : told.status;
+	};
 
 	const pickChoice = (next: PresenceChoice) => {
-		setPending({ choice: next, ownAtPick: own });
+		setPendingChoice(next);
 
 		fetch(PRESENCE_CHOICE_ROUTE, {
 			method: "POST",
@@ -169,7 +184,7 @@ export function useOwnPresenceChoice() {
 			})
 			.catch((error) => {
 				logger.error("Changing presence choice failed", error);
-				setPending(null);
+				setPendingChoice(null);
 				toastQueue.add({
 					message: t("common:presence.choiceFailed"),
 					variant: "error",

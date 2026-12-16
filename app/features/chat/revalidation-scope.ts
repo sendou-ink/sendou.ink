@@ -1,12 +1,21 @@
-import type { ShouldRevalidateFunctionArgs } from "react-router";
 import { IS_E2E_TEST_RUN } from "~/utils/e2e";
-import { isRevalidation } from "~/utils/remix";
 import type { RevalidateScope } from "./chat-types";
 import * as RevalidateScopes from "./core/RevalidateScopes";
 
 const BROADCAST_REVALIDATE_MAX_JITTER_MS = IS_E2E_TEST_RUN ? 250 : 1_500;
 // past this a revalidation still counted as in flight is taken to be orphaned, not slow
 const PENDING_REVALIDATION_STALE_MS = 30 * 1000;
+
+/**
+ * By route id, the scope whose changes can't touch the route's loader data: revalidations of a
+ * broadcast or an own submission within it skip the loader (React Router's `shouldRevalidate` of the route).
+ */
+const UNCHANGED_WITHIN_SCOPE: Record<string, RevalidateScope> = {
+	// everything but the brackets' state, which a set ending or reopening leaves as it was
+	"features/tournament/routes/to.$id": "BRACKET_PROGRESS",
+	// the brackets' state, which only match results leave as it was
+	"features/tournament/routes/to.$id.layout": "MATCH_RESULTS",
+};
 
 let activeScope: RevalidateScope | null = null;
 let pendingRevalidations = 0;
@@ -52,7 +61,7 @@ export function holdRevalidations() {
 	};
 }
 
-/** Runs a broadcast triggered revalidation, remembering its scope while in flight so `shouldRevalidate` can skip loaders the broadcast cannot have changed. */
+/** Runs a broadcast triggered revalidation, remembering its scope while in flight so loaders the broadcast cannot have changed are skipped. */
 export function revalidateWithScope(
 	revalidate: () => Promise<void>,
 	scope: RevalidateScope | undefined,
@@ -115,44 +124,29 @@ export function scheduleBroadcastRevalidation(
 }
 
 /**
- * Whether the pending revalidation was triggered by a broadcast whose scope lies within `scope`, see
- * `RevalidateScopes`. A loader the scope's changes can't touch returns `false` from `shouldRevalidate`
- * for these, e.g. the tournament layout for match results, the most frequent broadcast of a live tournament.
+ * Whether the route's loader is left out of the broadcast revalidation in flight: the broadcast's scope
+ * lies within the one that can't touch the loader's data (see {@link UNCHANGED_WITHIN_SCOPE}), e.g. the
+ * tournament's data for match results, the most frequent broadcast of a live tournament.
  */
-export function isRevalidationWithinScope(
-	args: ShouldRevalidateFunctionArgs,
-	scope: RevalidateScope,
-) {
-	return (
-		isRevalidation(args) &&
-		RevalidateScopes.isWithin(activeScope ?? undefined, scope)
+export function skipsRevalidationInFlight(routeId: string) {
+	const scope = UNCHANGED_WITHIN_SCOPE[routeId];
+
+	return Boolean(
+		scope && RevalidateScopes.isWithin(activeScope ?? undefined, scope),
 	);
 }
 
-/** The submitter's counterpart of {@link isRevalidationWithinScope}: whether the action answered with a `revalidateScope` within `scope`. */
-export function isSubmissionWithinScope(
-	args: ShouldRevalidateFunctionArgs,
-	scope: RevalidateScope,
+/** The submitter's counterpart of {@link skipsRevalidationInFlight}: whether the action answered with a `revalidateScope` that can't touch the route's loader data. */
+export function skipsSubmissionRevalidation(
+	routeId: string,
+	actionResult: unknown,
 ) {
-	const actionResult = args.actionResult as
-		| { revalidateScope?: RevalidateScope }
-		| null
-		| undefined;
+	const scope = UNCHANGED_WITHIN_SCOPE[routeId];
+	const answered = (
+		actionResult as { revalidateScope?: RevalidateScope } | null | undefined
+	)?.revalidateScope;
 
-	return RevalidateScopes.isWithin(actionResult?.revalidateScope, scope);
-}
-
-/**
- * Whether the pending revalidation was triggered by a broadcast or an event stream catch-up,
- * whatever its scope. The app shell's data (sidebar, header status, chat room list) is kept fresh
- * by its own events and polling, so the root loader skips these instead of being rebuilt for
- * every viewer of the channel.
- */
-export function isBroadcastRevalidation(args: ShouldRevalidateFunctionArgs) {
-	if (!isRevalidation(args)) return false;
-
-	forgetStalePendingRevalidations();
-	return pendingRevalidations > 0;
+	return Boolean(scope && RevalidateScopes.isWithin(answered, scope));
 }
 
 /**

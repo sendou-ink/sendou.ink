@@ -1,23 +1,21 @@
-import { createMemoryRouter, RouterProvider } from "react-router";
 import { describe, expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
-import { render } from "vitest-browser-react";
+import { render } from "~/utils/test-render";
 import { SendouTab, SendouTabList, SendouTabPanel, SendouTabs } from "./Tabs";
 
-function Tabs({
-	orientation,
-	linkTabs,
-}: {
+interface TabsProps {
 	orientation?: "horizontal" | "vertical";
 	linkTabs?: boolean;
-}) {
+}
+
+function Tabs(props: TabsProps) {
 	return (
-		<SendouTabs orientation={orientation}>
+		<SendouTabs orientation={props.orientation}>
 			<SendouTabList>
-				<SendouTab id="one" href={linkTabs ? "/one" : undefined}>
+				<SendouTab id="one" href={props.linkTabs ? "/one" : undefined}>
 					One
 				</SendouTab>
-				<SendouTab id="two" href={linkTabs ? "/two" : undefined}>
+				<SendouTab id="two" href={props.linkTabs ? "/two" : undefined}>
 					Two
 				</SendouTab>
 				<SendouTab id="three">Three</SendouTab>
@@ -29,12 +27,8 @@ function Tabs({
 	);
 }
 
-async function renderTabs(props: React.ComponentProps<typeof Tabs> = {}) {
-	const router = createMemoryRouter(
-		[{ path: "*", element: <Tabs {...props} /> }],
-		{ initialEntries: ["/"] },
-	);
-	return render(<RouterProvider router={router} />);
+async function renderTabs(props: TabsProps = {}) {
+	return render(() => <Tabs {...props} />);
 }
 
 describe("SendouTabs", () => {

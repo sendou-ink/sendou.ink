@@ -1,8 +1,8 @@
-import type { LoaderFunctionArgs } from "react-router";
 import { db } from "~/db/sql";
 import { requireVisibleTournament } from "~/features/tournament-bracket/core/Tournament.server";
 import { tournamentBracketsPage } from "~/features/tournament-bracket/tournament-bracket-urls";
 import { databaseTimestampToDate } from "~/utils/dates";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import {
 	concatUserSubmittedImagePrefix,
 	jsonArrayFrom,

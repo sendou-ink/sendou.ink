@@ -1,11 +1,13 @@
-import * as React from "react";
-import { useTranslation } from "react-i18next";
+import type { JSX } from "@solidjs/web";
+import { createSignal, Show } from "solid-js";
 import {
 	AddressSearch,
 	type AddressSearchResult,
 } from "~/components/elements/AddressSearch";
 import { SendouButton } from "~/components/elements/Button";
+import { createSeededSignal } from "~/hooks/seeded-signal";
 import { useCountryOptions } from "~/hooks/useCountryOptions";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { parseCoordinates } from "~/utils/coordinates";
 import type {
 	AddressFieldValue,
@@ -39,99 +41,97 @@ interface ManualAddress {
 	coordinates: string;
 }
 
-export function AddressSearchFormField({
-	name,
-	label,
-	bottomText,
-	error,
-	required,
-	value,
-	onChange,
-	onBlur,
-	onAddressSelected,
-	tournamentId,
-	disabled,
-}: AddressSearchFormFieldProps) {
+export function AddressSearchFormField(props: AddressSearchFormFieldProps) {
 	const { t } = useTranslation(["common"]);
-	const { translatedLabel } = useTranslatedTexts({ label });
-	const [isManual, setIsManual] = React.useState(false);
-	// the stored value lacks a result's extras, the search only needs it to render the selection
-	const [initialAddress, setInitialAddress] = React.useState(() =>
-		valueToSearchResult(value),
+	const { translatedLabel } = useTranslatedTexts({ label: () => props.label });
+	const [isManual, setIsManual] = createSignal(false);
+	// the stored value lacks a result's extras, the search only needs it to render the selection;
+	// seeded once, a picked address must not replace it
+	const [initialAddress, setInitialAddress] = createSeededSignal(() =>
+		valueToSearchResult(props.value),
 	);
 
 	const switchToSearch = () => {
-		setInitialAddress(valueToSearchResult(value));
+		setInitialAddress(valueToSearchResult(props.value));
 		setIsManual(false);
 	};
 
-	const entryModeFooter = (
+	const aria = () =>
+		ariaAttributes({
+			name: props.name,
+			error: props.error,
+			bottomText: props.bottomText,
+		});
+
+	const entryModeFooter = () => (
 		<>
-			<FormFieldMessages name={name} error={error} bottomText={bottomText} />
+			<FormFieldMessages
+				name={props.name}
+				error={props.error}
+				bottomText={props.bottomText}
+			/>
 			<SendouButton
 				variant="minimal"
 				size="miniscule"
-				className="self-start"
-				onClick={isManual ? switchToSearch : () => setIsManual(true)}
-				isDisabled={disabled}
+				class="self-start"
+				onClick={() => {
+					if (isManual()) {
+						switchToSearch();
+					} else {
+						setIsManual(true);
+					}
+				}}
+				isDisabled={props.disabled}
 				testId="address-entry-mode-button"
 			>
-				{isManual
+				{isManual()
 					? t("common:forms.addressSearch.searchInstead")
 					: t("common:forms.addressSearch.enterManually")}
 			</SendouButton>
 		</>
 	);
 
-	if (isManual) {
-		return (
-			<ManualAddressFields
-				name={name}
-				error={error}
-				bottomText={bottomText}
-				label={translatedLabel}
-				required={required}
-				disabled={disabled}
-				value={value}
-				onChange={onChange}
-				onBlur={() => onBlur?.()}
-				footer={entryModeFooter}
-			/>
-		);
-	}
-
 	return (
-		<SearchFormFieldWrapper>
-			<AddressSearch
-				initialAddress={initialAddress}
-				tournamentId={tournamentId}
-				onChange={(address) => {
-					onChange(address ? searchResultToValue(address) : null);
-					onAddressSelected?.(address);
-				}}
-				onBlur={() => onBlur?.()}
-				label={translatedLabel}
-				isRequired={required}
-				isDisabled={disabled}
-				{...ariaAttributes({ name, error, bottomText })}
+		<Show
+			when={isManual()}
+			fallback={
+				<SearchFormFieldWrapper>
+					<AddressSearch
+						initialAddress={initialAddress()}
+						tournamentId={props.tournamentId}
+						onChange={(address) => {
+							props.onChange(address ? searchResultToValue(address) : null);
+							props.onAddressSelected?.(address);
+						}}
+						onBlur={() => props.onBlur?.()}
+						label={translatedLabel()}
+						isRequired={props.required}
+						isDisabled={props.disabled}
+						aria-invalid={aria()["aria-invalid"]}
+						aria-describedby={aria()["aria-describedby"]}
+						aria-errormessage={aria()["aria-errormessage"]}
+					/>
+					{entryModeFooter()}
+				</SearchFormFieldWrapper>
+			}
+		>
+			<ManualAddressFields
+				name={props.name}
+				error={props.error}
+				bottomText={props.bottomText}
+				label={translatedLabel()}
+				required={props.required}
+				disabled={props.disabled}
+				value={props.value}
+				onChange={props.onChange}
+				onBlur={() => props.onBlur?.()}
+				footer={entryModeFooter()}
 			/>
-			{entryModeFooter}
-		</SearchFormFieldWrapper>
+		</Show>
 	);
 }
 
-function ManualAddressFields({
-	name,
-	error,
-	bottomText,
-	label,
-	required,
-	disabled,
-	value,
-	onChange,
-	onBlur,
-	footer,
-}: {
+function ManualAddressFields(props: {
 	name: string;
 	/** Error of the address as a whole, rendered in `footer`. */
 	error?: string;
@@ -143,88 +143,94 @@ function ManualAddressFields({
 	onChange: (value: AddressFieldValue | null) => void;
 	onBlur: () => void;
 	/** Rendered right under the last field, e.g. the field's messages. */
-	footer: React.ReactNode;
+	footer: JSX.Element;
 }) {
 	const { t } = useTranslation(["common"]);
 	const countryOptions = useCountryOptions();
-	const [manualAddress, setManualAddress] = React.useState<ManualAddress>(() =>
-		valueToManualAddress(value),
+	// seeded once, the typed fields are the source of truth
+	const [manualAddress, setManualAddress] = createSeededSignal(() =>
+		valueToManualAddress(props.value),
 	);
 
 	const update = (changes: Partial<ManualAddress>) => {
-		const updated = { ...manualAddress, ...changes };
+		const updated = { ...manualAddress(), ...changes };
 		setManualAddress(updated);
-		onChange(manualAddressToValue(updated));
+		props.onChange(manualAddressToValue(updated));
 	};
 
-	const addressInfo = t("common:forms.addressSearch.manual.addressInfo");
-	const addressAria = withFieldMessages(
-		ariaAttributes({
-			name: `${name}.address`,
-			bottomText: addressInfo,
-			required: required ?? false,
-		}),
-		ariaAttributes({ name, error, bottomText }),
-	);
+	const addressInfo = () => t("common:forms.addressSearch.manual.addressInfo");
+	const addressAria = () =>
+		withFieldMessages(
+			ariaAttributes({
+				name: `${props.name}.address`,
+				bottomText: addressInfo(),
+				required: props.required ?? false,
+			}),
+			ariaAttributes({
+				name: props.name,
+				error: props.error,
+				bottomText: props.bottomText,
+			}),
+		);
 
-	const hasInvalidCoordinates =
-		manualAddress.coordinates.trim() !== "" &&
-		!parseCoordinates(manualAddress.coordinates);
+	const hasInvalidCoordinates = () =>
+		manualAddress().coordinates.trim() !== "" &&
+		!parseCoordinates(manualAddress().coordinates);
 
 	return (
-		<div className="stack md-plus">
+		<div class="stack md-plus">
 			<InputFormField
-				name={`${name}.address`}
-				label={label}
-				bottomText={addressInfo}
-				required={required ?? false}
+				name={`${props.name}.address`}
+				label={props.label}
+				bottomText={addressInfo()}
+				required={props.required ?? false}
 				maxLength={ADDRESS_MAX_LENGTH}
-				aria={addressAria}
-				disabled={disabled}
-				value={manualAddress.address}
+				aria={addressAria()}
+				disabled={props.disabled}
+				value={manualAddress().address}
 				onChange={(address) => update({ address })}
-				onBlur={onBlur}
+				onBlur={props.onBlur}
 			/>
 			<InputFormField
-				name={`${name}.city`}
+				name={`${props.name}.city`}
 				label={t("common:forms.addressSearch.manual.city")}
 				required={false}
 				maxLength={CITY_MAX_LENGTH}
-				disabled={disabled}
-				value={manualAddress.city}
+				disabled={props.disabled}
+				value={manualAddress().city}
 				onChange={(city) => update({ city })}
-				onBlur={onBlur}
+				onBlur={props.onBlur}
 			/>
 			<SelectFormField
-				name={`${name}.countryCode`}
+				name={`${props.name}.countryCode`}
 				label={t("common:forms.addressSearch.manual.country")}
-				items={countryOptions}
+				items={countryOptions()}
 				clearable={false}
 				searchable
-				disabled={disabled}
-				value={manualAddress.countryCode}
+				disabled={props.disabled}
+				value={manualAddress().countryCode}
 				onChange={(countryCode) => update({ countryCode })}
-				onBlur={onBlur}
+				onBlur={props.onBlur}
 			/>
-			<div className="stack xs">
+			<div class="stack xs">
 				<InputFormField
-					name={`${name}.coordinates`}
+					name={`${props.name}.coordinates`}
 					label={t("common:forms.addressSearch.manual.coordinates")}
 					bottomText={t("common:forms.addressSearch.manual.coordinatesInfo")}
 					error={
-						hasInvalidCoordinates
+						hasInvalidCoordinates()
 							? t("common:forms.addressSearch.manual.coordinatesInvalid")
 							: undefined
 					}
 					placeholder="30.2636, -97.7397"
-					required={required ?? false}
+					required={props.required ?? false}
 					maxLength={100}
-					disabled={disabled}
-					value={manualAddress.coordinates}
+					disabled={props.disabled}
+					value={manualAddress().coordinates}
 					onChange={(coordinates) => update({ coordinates })}
-					onBlur={onBlur}
+					onBlur={props.onBlur}
 				/>
-				{footer}
+				{props.footer}
 			</div>
 		</div>
 	);

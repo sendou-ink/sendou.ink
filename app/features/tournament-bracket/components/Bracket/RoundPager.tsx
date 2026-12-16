@@ -1,8 +1,12 @@
-import * as React from "react";
-import { flushSync } from "react-dom";
 import { clamp } from "remeda";
-import { useIsomorphicLayoutEffect } from "~/hooks/useIsomorphicLayoutEffect";
-import { useLatestRef } from "~/hooks/useLatestRef";
+import {
+	type Accessor,
+	createEffect,
+	createMemo,
+	createSignal,
+	flush,
+} from "solid-js";
+import { createSeededSignal } from "~/hooks/seeded-signal";
 import { MOBILE_LAYOUT_QUERY } from "~/hooks/useLayoutSize";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { usePrefersReducedMotion } from "~/hooks/usePrefersReducedMotion";
@@ -17,58 +21,58 @@ const HEIGHT_ANIMATION_ID = "round-pager-height";
  * scroll snapping (see `BracketColumns.module.css`). The round at the left edge once a swipe settles is the one in
  * focus: the tree lines up from it, packed tight, the matches gliding to their new spots and the side's height along
  * with them, so what is below it slides too. If the page was scrolled past the start of the side, it goes back there.
- * Opens at `initialIdx`.
+ * Opens at `initialIdx`. Returns accessors `isEnabled` and `focusIdx`.
  */
-export function useRoundPager({
-	sideRef,
-	stripRef,
-	roundIds,
-	initialIdx,
-}: {
-	sideRef: React.RefObject<HTMLElement | null>;
-	stripRef: React.RefObject<HTMLElement | null>;
+export function useRoundPager(args: {
+	sideRef: Accessor<HTMLElement | undefined>;
+	stripRef: Accessor<HTMLElement | undefined>;
 	/** The rounds shown in order, the strip going back to the first when they change (e.g. finished rounds hidden or shown again). */
-	roundIds: number[];
-	initialIdx: number;
+	roundIds: Accessor<number[]>;
+	initialIdx: Accessor<number>;
 }) {
 	const isEnabled = useMediaQuery(MOBILE_LAYOUT_QUERY);
 	const prefersReducedMotion = usePrefersReducedMotion();
-	const [focusIdx, setFocusIdx] = React.useState(initialIdx);
-	const lastIdx = Math.max(0, roundIds.length - 1);
-	const shownFocusIdx = clamp(focusIdx, { min: 0, max: lastIdx });
+	const roundsKey = createMemo(() => args.roundIds().join(","));
+	const [initialRoundsKey] = createSeededSignal(() => roundsKey());
+	const [seededIdx] = createSeededSignal(() => args.initialIdx());
+	// back to the first round when the rounds change
+	const [focusIdx, setFocusIdx] = createSignal(() =>
+		roundsKey() === initialRoundsKey() ? seededIdx() : 0,
+	);
+	const lastIdx = createMemo(() => Math.max(0, args.roundIds().length - 1));
+	const shownFocusIdx = () => clamp(focusIdx(), { min: 0, max: lastIdx() });
 
-	const roundsKey = roundIds.join(",");
-	const [focusedRoundsKey, setFocusedRoundsKey] = React.useState(roundsKey);
-	if (roundsKey !== focusedRoundsKey) {
-		setFocusedRoundsKey(roundsKey);
-		setFocusIdx(0);
-	}
+	// on the pager turning on or off only, the focus moving with the strip's own scroll
+	createEffect(
+		() => ({ enabled: isEnabled(), idx: shownFocusIdx() }),
+		(current, previous) => {
+			if (previous && previous.enabled === current.enabled) return;
 
-	useIsomorphicLayoutEffect(() => {
-		const strip = stripRef.current;
-		if (!isEnabled || !strip) return;
+			const strip = args.stripRef();
+			if (!current.enabled || !strip) return;
 
-		strip.scrollLeft = shownFocusIdx * roundWidth(strip);
-	}, [isEnabled]);
+			strip.scrollLeft = current.idx * roundWidth(strip);
+		},
+	);
 
-	const isFirstRoundsRef = React.useRef(true);
-	useIsomorphicLayoutEffect(() => {
-		if (isFirstRoundsRef.current) {
-			isFirstRoundsRef.current = false;
-			return;
-		}
+	createEffect(
+		() => ({ roundsKey: roundsKey(), enabled: isEnabled() }),
+		(current, previous) => {
+			if (!previous || previous.roundsKey === current.roundsKey) return;
 
-		const strip = stripRef.current;
-		if (isEnabled && strip) strip.scrollLeft = 0;
-	}, [roundsKey]);
+			const strip = args.stripRef();
+			if (current.enabled && strip) strip.scrollLeft = 0;
+		},
+	);
 
 	const focusOn = (idx: number) => {
-		if (idx === shownFocusIdx) return;
+		if (idx === shownFocusIdx()) return;
 
-		const side = sideRef.current;
-		const strip = stripRef.current;
-		if (prefersReducedMotion || !side || !strip) {
-			flushSync(() => setFocusIdx(idx));
+		const side = args.sideRef();
+		const strip = args.stripRef();
+		if (prefersReducedMotion() || !side || !strip) {
+			setFocusIdx(idx);
+			flush();
 			revealStartOf(side, "instant");
 			return;
 		}
@@ -76,60 +80,63 @@ export function useRoundPager({
 		// in-page animations, unlike a view transition, stay under the sticky ad and nav and leave the rest of the page as is
 		const matchesBefore = Flip.snapshot(side);
 		const heightBefore = strip.getBoundingClientRect().height;
-		flushSync(() => setFocusIdx(idx));
+		setFocusIdx(idx);
+		flush();
 		Flip.play(side, matchesBefore);
 		glideHeight(strip, heightBefore);
 		revealStartOf(side, "smooth");
 	};
 
-	const latestFocusOn = useLatestRef(focusOn);
-	React.useEffect(() => {
-		const strip = stripRef.current;
-		if (!isEnabled || !strip) return;
+	createEffect(
+		() => ({ enabled: isEnabled(), lastIdx: lastIdx() }),
+		({ enabled, lastIdx: maxIdx }) => {
+			const strip = args.stripRef();
+			if (!enabled || !strip) return;
 
-		let isTouching = false;
-		let settleTimeout = 0;
+			let isTouching = false;
+			let settleTimeout = 0;
 
-		const settle = () => {
-			window.clearTimeout(settleTimeout);
-			if (isTouching) return;
+			const settle = () => {
+				window.clearTimeout(settleTimeout);
+				if (isTouching) return;
 
-			const width = roundWidth(strip);
-			if (!width) return;
+				const width = roundWidth(strip);
+				if (!width) return;
 
-			latestFocusOn.current(
-				clamp(Math.round(strip.scrollLeft / width), {
-					min: 0,
-					max: lastIdx,
-				}),
-			);
-		};
-		const onScroll = () => {
-			window.clearTimeout(settleTimeout);
-			settleTimeout = window.setTimeout(settle, SETTLE_DELAY_MS);
-		};
-		const onTouchStart = () => {
-			isTouching = true;
-		};
-		const onTouchEnd = () => {
-			isTouching = false;
-			onScroll();
-		};
+				focusOn(
+					clamp(Math.round(strip.scrollLeft / width), {
+						min: 0,
+						max: maxIdx,
+					}),
+				);
+			};
+			const onScroll = () => {
+				window.clearTimeout(settleTimeout);
+				settleTimeout = window.setTimeout(settle, SETTLE_DELAY_MS);
+			};
+			const onTouchStart = () => {
+				isTouching = true;
+			};
+			const onTouchEnd = () => {
+				isTouching = false;
+				onScroll();
+			};
 
-		strip.addEventListener("scroll", onScroll, { passive: true });
-		strip.addEventListener("scrollend", settle);
-		strip.addEventListener("touchstart", onTouchStart, { passive: true });
-		strip.addEventListener("touchend", onTouchEnd, { passive: true });
-		strip.addEventListener("touchcancel", onTouchEnd, { passive: true });
-		return () => {
-			window.clearTimeout(settleTimeout);
-			strip.removeEventListener("scroll", onScroll);
-			strip.removeEventListener("scrollend", settle);
-			strip.removeEventListener("touchstart", onTouchStart);
-			strip.removeEventListener("touchend", onTouchEnd);
-			strip.removeEventListener("touchcancel", onTouchEnd);
-		};
-	}, [isEnabled, stripRef, lastIdx, latestFocusOn]);
+			strip.addEventListener("scroll", onScroll, { passive: true });
+			strip.addEventListener("scrollend", settle);
+			strip.addEventListener("touchstart", onTouchStart, { passive: true });
+			strip.addEventListener("touchend", onTouchEnd, { passive: true });
+			strip.addEventListener("touchcancel", onTouchEnd, { passive: true });
+			return () => {
+				window.clearTimeout(settleTimeout);
+				strip.removeEventListener("scroll", onScroll);
+				strip.removeEventListener("scrollend", settle);
+				strip.removeEventListener("touchstart", onTouchStart);
+				strip.removeEventListener("touchend", onTouchEnd);
+				strip.removeEventListener("touchcancel", onTouchEnd);
+			};
+		},
+	);
 
 	return { isEnabled, focusIdx: shownFocusIdx };
 }
@@ -138,7 +145,10 @@ function roundWidth(strip: HTMLElement) {
 	return strip.querySelector<HTMLElement>("[data-round-id]")?.offsetWidth ?? 0;
 }
 
-function revealStartOf(side: HTMLElement | null, behavior: ScrollBehavior) {
+function revealStartOf(
+	side: HTMLElement | undefined,
+	behavior: ScrollBehavior,
+) {
 	if (!side) return;
 
 	const top = side.getBoundingClientRect().top;

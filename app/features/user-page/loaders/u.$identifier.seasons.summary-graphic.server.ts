@@ -1,4 +1,3 @@
-import type { LoaderFunctionArgs } from "react-router";
 import { requireUser } from "~/features/auth/core/user.server";
 import * as SeasonSummary from "~/features/img-export/core/SeasonSummary";
 import { findUserTeamEntry } from "~/features/leaderboards/core/leaderboards.server";
@@ -12,6 +11,7 @@ import * as ReportedWeaponRepository from "~/features/sendouq-match/ReportedWeap
 import { getViewerTimezone } from "~/features/timezone/timezone-context.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { userPageUserId } from "~/features/user-page/user-page-context.server";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import type { SerializeFrom } from "~/utils/remix";
 import { badRequest, forbidden } from "~/utils/remix.server";
 import { avatarUrl } from "~/utils/urls";

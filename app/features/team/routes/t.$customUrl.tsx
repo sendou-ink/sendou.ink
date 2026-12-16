@@ -1,17 +1,16 @@
-import clsx from "clsx";
-import type { MetaFunction } from "react-router";
-import { Outlet, useLoaderData } from "react-router";
+import type { JSX } from "@solidjs/web";
 import * as R from "remeda";
+import { For } from "solid-js";
 import { Flag } from "~/components/Flag";
 import { BskyIcon } from "~/components/icons/Bsky";
 import { containerClassName, Main } from "~/components/Main";
+import { useLoaderData } from "~/glue/matches";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags, type SerializeFrom } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { bskyUrl, navIconUrl, TEAM_SEARCH_PAGE, teamPage } from "~/utils/urls";
-import { loader } from "../loaders/t.$customUrl.server";
+import type { loader } from "../loaders/t.$customUrl.server";
 import styles from "./t.$customUrl.module.css";
-
-export { loader };
 
 export const meta: MetaFunction<typeof loader> = (args) => {
 	if (!args.loaderData) return [];
@@ -54,91 +53,96 @@ export const handle: SendouRouteHandle = {
 	},
 };
 
-export default function TeamPage() {
+export default function TeamPage(props: { children?: JSX.Element }) {
 	// breakout container so the schedule tab's table can use the full content area
 	return (
 		<Main breakoutContainer>
-			<div className={clsx(containerClassName("normal"), "stack sm")}>
-				<div className="stack sm">
+			<div class={`${containerClassName("normal")} stack sm`}>
+				<div class="stack sm">
 					<TeamBanner />
 				</div>
 				<MobileTeamNameCountry />
-				<Outlet />
+				{props.children}
 			</div>
 		</Main>
 	);
 }
 
+function useMemberCountries() {
+	const data = useLoaderData<typeof loader>();
+
+	return () =>
+		R.unique(
+			data.team.members
+				.map((member) => member.country)
+				.filter((country) => country !== null),
+		);
+}
+
 function TeamBanner() {
-	const { team } = useLoaderData<typeof loader>();
+	const data = useLoaderData<typeof loader>();
+	const countries = useMemberCountries();
 
 	return (
 		<>
 			<div
-				className={clsx(
+				class={[
 					styles.banner,
-					!team.bannerUrl && styles.bannerPlaceholder,
-				)}
-				style={{
-					"--team-banner-img": team.bannerUrl
-						? `url("${team.bannerUrl}")`
-						: undefined,
-				}}
+					{ [styles.bannerPlaceholder]: !data.team.bannerUrl },
+				]}
+				style={
+					data.team.bannerUrl
+						? { "--team-banner-img": `url("${data.team.bannerUrl}")` }
+						: undefined
+				}
 			>
-				{team.avatarUrl ? (
-					<div className={styles.bannerAvatar}>
+				{data.team.avatarUrl ? (
+					<div class={styles.bannerAvatar}>
 						<div>
-							<img src={team.avatarUrl} alt="" />
+							<img src={data.team.avatarUrl} alt="" />
 						</div>
 					</div>
 				) : null}
-				<div className={styles.bannerFlags}>
-					{R.unique(
-						team.members
-							.map((member) => member.country)
-							.filter((country) => country !== null),
-					).map((country) => {
-						return <Flag key={country} countryCode={country} />;
-					})}
+				<div class={styles.bannerFlags}>
+					<For each={countries()}>
+						{(country) => <Flag countryCode={country} />}
+					</For>
 				</div>
-				<div className={styles.bannerName}>
-					{team.tag ? (
-						<div className={`${styles.bannerTag} ${styles.bannerTagDesktop}`}>
-							{team.tag}
+				<div class={styles.bannerName}>
+					{data.team.tag ? (
+						<div class={`${styles.bannerTag} ${styles.bannerTagDesktop}`}>
+							{data.team.tag}
 						</div>
 					) : null}
-					<div className={styles.bannerNameRow}>
-						<span className={styles.bannerNameText}>{team.name}</span>
+					<div class={styles.bannerNameRow}>
+						<span class={styles.bannerNameText}>{data.team.name}</span>
 						<BskyLink />
 					</div>
 				</div>
 			</div>
-			{team.avatarUrl ? <div className={styles.bannerAvatarSpacer} /> : null}
+			{data.team.avatarUrl ? <div class={styles.bannerAvatarSpacer} /> : null}
 		</>
 	);
 }
 
 function MobileTeamNameCountry() {
-	const { team } = useLoaderData<typeof loader>();
+	const data = useLoaderData<typeof loader>();
+	const countries = useMemberCountries();
 
 	return (
-		<div className={styles.mobileNameCountry}>
-			<div className="stack horizontal sm">
-				{R.unique(
-					team.members
-						.map((member) => member.country)
-						.filter((country) => country !== null),
-				).map((country) => {
-					return <Flag key={country} countryCode={country} tiny />;
-				})}
+		<div class={styles.mobileNameCountry}>
+			<div class="stack horizontal sm">
+				<For each={countries()}>
+					{(country) => <Flag countryCode={country} tiny />}
+				</For>
 			</div>
-			<div className={styles.mobileTeamName}>
-				{team.name}
+			<div class={styles.mobileTeamName}>
+				{data.team.name}
 				<BskyLink />
 			</div>
-			{team.tag ? (
-				<div className={`${styles.bannerTag} ${styles.bannerTagMobile}`}>
-					{team.tag}
+			{data.team.tag ? (
+				<div class={`${styles.bannerTag} ${styles.bannerTagMobile}`}>
+					{data.team.tag}
 				</div>
 			) : null}
 		</div>
@@ -146,19 +150,21 @@ function MobileTeamNameCountry() {
 }
 
 function BskyLink() {
-	const { team } = useLoaderData<typeof loader>();
-
-	if (!team.bsky) return null;
+	const data = useLoaderData<typeof loader>();
 
 	return (
-		<a
-			className={styles.bskyLink}
-			data-testid="bsky-link"
-			href={bskyUrl(team.bsky)}
-			target="_blank"
-			rel="noreferrer"
-		>
-			<BskyIcon />
-		</a>
+		<>
+			{data.team.bsky ? (
+				<a
+					class={styles.bskyLink}
+					data-testid="bsky-link"
+					href={bskyUrl(data.team.bsky)}
+					target="_blank"
+					rel="noreferrer"
+				>
+					<BskyIcon />
+				</a>
+			) : null}
+		</>
 	);
 }

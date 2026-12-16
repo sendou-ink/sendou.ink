@@ -1,5 +1,4 @@
 import path from "node:path";
-import type { LoaderFunctionArgs } from "react-router";
 import { ServerConfig } from "~/config.server";
 import { refreshCaches } from "~/features/api-private/core/refresh-caches.server";
 import * as Seasons from "~/features/mmr/core/Seasons";
@@ -18,6 +17,7 @@ import {
 	everyTenMinutes,
 	everyTwoMinutes,
 } from "~/routines/list.server";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import { assertUnreachable } from "~/utils/types";
 import * as SlowLoaders from "../core/SlowLoaders.server";
 import { RESEEDABLE_DATABASE_FILE } from "../dev-tools-constants";

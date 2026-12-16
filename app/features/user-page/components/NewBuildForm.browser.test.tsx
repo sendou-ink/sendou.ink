@@ -1,48 +1,34 @@
-import { createMemoryRouter, RouterProvider } from "react-router";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import { render } from "vitest-browser-react";
 import type { BuildAbilitiesTupleWithUnknown } from "~/modules/in-game-lists/types";
+import { render } from "~/utils/test-render";
 import { NewBuildForm } from "./NewBuildForm";
 
 let mockFetcherData: { fieldErrors?: Record<string, string> } | undefined;
 
-vi.mock("react-router", async () => {
-	const actual = await vi.importActual("react-router");
-	return {
-		...actual,
-		useFetcher: () => ({
-			get data() {
-				return mockFetcherData;
-			},
-			state: "idle",
-			submit: vi.fn(),
-		}),
-	};
-});
+vi.mock("~/glue/fetcher", () => ({
+	useFetcher: () => ({
+		data: () => mockFetcherData,
+		state: () => "idle",
+		submit: vi.fn(),
+		load: vi.fn(),
+	}),
+	pendingFetchers: () => 0,
+	pendingSubmissions: () => 0,
+}));
 
 function renderForm(options?: {
 	defaultValues?: Record<string, unknown>;
 	gearIdToAbilities?: Record<string, BuildAbilitiesTupleWithUnknown[number]>;
 	isEditing?: boolean;
 }) {
-	const router = createMemoryRouter(
-		[
-			{
-				path: "/",
-				element: (
-					<NewBuildForm
-						defaultValues={options?.defaultValues}
-						gearIdToAbilities={options?.gearIdToAbilities ?? {}}
-						isEditing={options?.isEditing}
-					/>
-				),
-			},
-		],
-		{ initialEntries: ["/"] },
-	);
-
-	return render(<RouterProvider router={router} />);
+	return render(() => (
+		<NewBuildForm
+			defaultValues={options?.defaultValues}
+			gearIdToAbilities={options?.gearIdToAbilities ?? {}}
+			isEditing={options?.isEditing}
+		/>
+	));
 }
 
 const GEAR_ERROR_MESSAGE = "Fill all gear slots or leave all empty";

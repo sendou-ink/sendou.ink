@@ -1,7 +1,7 @@
-import { type LoaderFunctionArgs, redirect } from "react-router";
 import { resolveNotifications } from "~/features/notifications/core/resolve.server";
 import type * as MatchStations from "~/features/tournament-stations/core/MatchStations";
 import { tournamentStationsState } from "~/features/tournament-stations/core/tournamentStationsState.server";
+import { type LoaderFunctionArgs, redirect } from "~/utils/http";
 import type { SerializeFrom } from "~/utils/remix";
 import { tournamentDivisionsPage } from "~/utils/urls";
 import type { Bracket } from "../core/Bracket";

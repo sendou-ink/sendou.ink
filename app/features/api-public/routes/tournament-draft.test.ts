@@ -1,8 +1,8 @@
-import type { LoaderFunctionArgs } from "react-router";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as TournamentTeamFactory from "~/db/seed/factories/TournamentTeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import { wrappedLoader } from "~/utils/Test";
 import { loader as tournamentLoader } from "./tournament.$id";
 import { loader as bracketLoader } from "./tournament.$id.brackets.$bidx";

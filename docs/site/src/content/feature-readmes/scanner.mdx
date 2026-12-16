@@ -559,7 +559,7 @@ scripts/scanner/<script>.ts` for the ones without a package script).
   latter only resolves after the fact, so a live scan may already have sent
   the game).
 - The route (`routes/scanner.tsx`) is SSR-guarded: the client tree loads via
-  `React.lazy` after `useHydrated`; nothing from `core/worker/capture/store`
+  `lazy` after `useHydrated`; nothing from `core/worker/capture/store`
   may be imported at route-module top level. There is no feature flag: the
   page and `/ingest` are open to everyone (ingest still requires a login).
 - Fourteen detectors: `scoreboard` (results screen),

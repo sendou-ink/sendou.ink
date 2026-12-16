@@ -1,8 +1,7 @@
+import { useLocation } from "@solidjs/router";
+import type { JSX } from "@solidjs/web";
 import clsx from "clsx";
-import { Search as SearchIcon } from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
-import { Link, useLocation } from "react-router";
+import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import { BackLink } from "~/components/BackLink";
 import { CircleBackdrop } from "~/components/CircleBackdrop";
 import { EmptyState } from "~/components/EmptyState";
@@ -13,10 +12,12 @@ import {
 	SubWeaponImage,
 } from "~/components/Image";
 import { Input } from "~/components/Input";
+import { Search as SearchIcon } from "~/components/icons/lucide";
 import { PageHeader } from "~/components/PageHeader";
 import { WeaponPoolBanner } from "~/components/WeaponPoolBanner";
 import type { AnyWeapon } from "~/features/build-analyzer/analyzer-types";
 import { DESKTOP_LAYOUT_QUERY } from "~/hooks/useLayoutSize";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import type {
 	MainWeaponId,
 	SpecialWeaponId,
@@ -60,18 +61,8 @@ interface WeaponLandingWeapon {
 }
 
 /** Weapon picker page: header, search, browse by category and quick links to the user's weapon pool. Selected category lives in the `category` search param. */
-export function WeaponLanding<W extends WeaponLandingWeapon>({
-	title,
-	backTo,
-	weapons,
-	weaponPoolIds,
-	weaponHref,
-	categoryHref,
-	weaponSuffix,
-	subSpecial,
-	navItem,
-}: {
-	title: React.ReactNode;
+export function WeaponLanding<W extends WeaponLandingWeapon>(props: {
+	title: JSX.Element;
 	/** Where the header's back link leads, on narrow screens inside a category it leads back to the category list instead */
 	backTo: string;
 	/** Weapons to pick from, alt skins excluded */
@@ -81,7 +72,7 @@ export function WeaponLanding<W extends WeaponLandingWeapon>({
 	/** Href of the current page with the `category` search param set to the given value */
 	categoryHref: (category: WeaponLandingCategory | null) => string;
 	/** Extra info shown after the sub & special of each weapon */
-	weaponSuffix?: (weapon: W) => React.ReactNode;
+	weaponSuffix?: (weapon: W) => JSX.Element;
 	/** Sub & special weapons to pick from, each shown in a category of their own */
 	subSpecial?: {
 		subWeaponIds: readonly SubWeaponId[];
@@ -93,318 +84,364 @@ export function WeaponLanding<W extends WeaponLandingWeapon>({
 }) {
 	const { t } = useTranslation(["common", "weapons"]);
 	const [rawCategory] = useSearchParam(weaponLandingSearchParams, "category");
-	const [searchTerm, setSearchTerm] = React.useState("");
-	const searchInputRef = React.useRef<HTMLInputElement>(null);
-	useFocusSearchOnReturn(searchInputRef);
+	const [searchTerm, setSearchTerm] = createSignal("");
+	let searchInput: HTMLInputElement | undefined;
+	useFocusSearchOnReturn(() => searchInput);
 
-	const categories: WeaponLandingCategory[] = [
+	const categories = (): WeaponLandingCategory[] => [
 		...weaponCategories.map((weaponCategory) => weaponCategory.name),
-		...(subSpecial ? (["SUBS", "SPECIALS"] as const) : []),
+		...(props.subSpecial ? (["SUBS", "SPECIALS"] as const) : []),
 	];
-	const selectedCategory =
-		rawCategory && categories.includes(rawCategory) ? rawCategory : null;
+	const selectedCategory = () => {
+		const category = rawCategory();
 
-	const isSearching = searchTerm.trim().length > 0;
-	const category = selectedCategory ?? DEFAULT_CATEGORY;
-	const isPickingCategory = !isSearching && !selectedCategory;
-	const isInCategory = !isSearching && selectedCategory !== null;
+		return category && categories().includes(category) ? category : null;
+	};
+
+	const isSearching = () => searchTerm().trim().length > 0;
+	const category = () => selectedCategory() ?? DEFAULT_CATEGORY;
+	const isPickingCategory = () => !isSearching() && !selectedCategory();
+	const isInCategory = () => !isSearching() && selectedCategory() !== null;
 
 	const matchesSearch = (weapon: AnyWeapon) =>
 		filterWeapon({
 			weapon,
 			weaponName: t(`weapons:${weapon.type}_${weapon.id}` as never),
-			searchTerm: searchTerm.trim(),
+			searchTerm: searchTerm().trim(),
 		});
 	const isShown = (weaponCategory: WeaponLandingCategory) =>
-		isSearching || weaponCategory === category;
+		isSearching() || weaponCategory === category();
 
-	const weaponsById = new Map(weapons.map((weapon) => [weapon.id, weapon]));
-	const shownWeapons = weaponCategories
-		.filter((c) => isShown(c.name))
-		.flatMap((c) => c.weaponIds)
-		.filter(
-			(weaponId) =>
-				!isSearching ||
-				weaponIdToArrayWithAlts(weaponId).some((id) =>
-					matchesSearch({ type: "MAIN", id }),
-				),
-		)
-		.flatMap((weaponId) => weaponsById.get(weaponId) ?? []);
-	const shownSubSpecialFamilies: SubOrSpecialWeapon[][] = subSpecial
-		? [
-				isShown("SUBS")
-					? subSpecial.subWeaponIds.map((id) => ({
-							type: "SUB" as const,
-							id,
-						}))
-					: [],
-				isShown("SPECIALS")
-					? subSpecial.specialWeaponIds.map((id) => ({
-							type: "SPECIAL" as const,
-							id,
-						}))
-					: [],
-			]
-				.map((family) =>
-					family.filter((weapon) => !isSearching || matchesSearch(weapon)),
-				)
-				.filter((family) => family.length > 0)
-		: [];
+	const shownWeapons = createMemo(() => {
+		const weaponsById = new Map(
+			props.weapons.map((weapon) => [weapon.id, weapon]),
+		);
 
-	const pageImage = (
+		return weaponCategories
+			.filter((c) => isShown(c.name))
+			.flatMap((c) => c.weaponIds)
+			.filter(
+				(weaponId) =>
+					!isSearching() ||
+					weaponIdToArrayWithAlts(weaponId).some((id) =>
+						matchesSearch({ type: "MAIN", id }),
+					),
+			)
+			.flatMap((weaponId) => weaponsById.get(weaponId) ?? []);
+	});
+	const shownSubSpecialFamilies = createMemo((): SubOrSpecialWeapon[][] => {
+		const subSpecial = props.subSpecial;
+		if (!subSpecial) return [];
+
+		return [
+			isShown("SUBS")
+				? subSpecial.subWeaponIds.map((id) => ({
+						type: "SUB" as const,
+						id,
+					}))
+				: [],
+			isShown("SPECIALS")
+				? subSpecial.specialWeaponIds.map((id) => ({
+						type: "SPECIAL" as const,
+						id,
+					}))
+				: [],
+		]
+			.map((family) =>
+				family.filter((weapon) => !isSearching() || matchesSearch(weapon)),
+			)
+			.filter((family) => family.length > 0);
+	});
+
+	const pageImage = () => (
 		<CircleBackdrop>
-			<Image path={navIconUrl(navItem)} size={36} alt="" />
+			<Image path={navIconUrl(props.navItem)} size={36} alt="" />
 		</CircleBackdrop>
 	);
 
 	return (
-		<div className={styles.container} data-testid="weapon-landing">
-			{isInCategory ? (
-				<>
-					<div className={styles.narrowOnly}>
-						<PageHeader
-							image={
-								<CircleBackdrop
-									className={clsx({
-										[styles.subSpecialImageBackdrop]:
-											selectedCategory === "SUBS" ||
-											selectedCategory === "SPECIALS",
-									})}
-								>
-									<CategoryImage category={selectedCategory} size={36} />
-								</CircleBackdrop>
-							}
-							title={<CategoryName category={selectedCategory} />}
-							subtitle={
-								<>
-									<Image path={navIconUrl(navItem)} size={16} alt="" />
-									{title}
-								</>
-							}
-							back={
-								<BackLink
-									to={categoryHref(null)}
-									replace
-									defaultShouldRevalidate={false}
-								/>
-							}
-						/>
-					</div>
-					<div className={styles.wideOnly}>
-						<PageHeader
-							image={pageImage}
-							title={title}
-							back={<BackLink to={backTo} />}
-						/>
-					</div>
-				</>
-			) : (
-				<PageHeader
-					image={pageImage}
-					title={title}
-					back={<BackLink to={backTo} />}
-				/>
-			)}
+		<div class={styles.container} data-testid="weapon-landing">
+			<Show
+				when={isInCategory() ? selectedCategory() : null}
+				fallback={
+					<PageHeader
+						image={pageImage()}
+						title={props.title}
+						back={<BackLink to={props.backTo} />}
+					/>
+				}
+			>
+				{(selected) => (
+					<>
+						<div class={styles.narrowOnly}>
+							<PageHeader
+								image={
+									<CircleBackdrop
+										class={
+											selected() === "SUBS" || selected() === "SPECIALS"
+												? styles.subSpecialImageBackdrop
+												: undefined
+										}
+									>
+										<CategoryImage category={selected()} size={36} />
+									</CircleBackdrop>
+								}
+								title={<CategoryName category={selected()} />}
+								subtitle={
+									<>
+										<Image path={navIconUrl(props.navItem)} size={16} alt="" />
+										{props.title}
+									</>
+								}
+								back={<BackLink to={props.categoryHref(null)} replace />}
+							/>
+						</div>
+						<div class={styles.wideOnly}>
+							<PageHeader
+								image={pageImage()}
+								title={props.title}
+								back={<BackLink to={props.backTo} />}
+							/>
+						</div>
+					</>
+				)}
+			</Show>
 			<div
-				className={clsx(styles.layout, {
-					[styles.pickingCategory]: isPickingCategory,
-					[styles.inCategory]: isInCategory,
-				})}
+				class={[
+					styles.layout,
+					{
+						[styles.pickingCategory]: isPickingCategory(),
+						[styles.inCategory]: isInCategory(),
+					},
+				]}
 			>
 				<Input
 					type="search"
-					ref={searchInputRef}
-					className={styles.search}
+					ref={(el: HTMLInputElement) => {
+						searchInput = el;
+					}}
+					class={styles.search}
 					icon={<SearchIcon />}
-					value={searchTerm}
-					onChange={(e) => setSearchTerm(e.target.value)}
+					value={searchTerm()}
+					onChange={(e: { currentTarget: HTMLInputElement }) =>
+						setSearchTerm(e.currentTarget.value)
+					}
 					placeholder={t("common:forms.weaponSearch.search.placeholder")}
 					aria-label={t("common:forms.weaponSearch.search.placeholder")}
 				/>
-				<div className={styles.weapons}>
-					{shownWeapons.length === 0 && shownSubSpecialFamilies.length === 0 ? (
-						<div className={styles.noResults}>
-							<EmptyState navItem={navItem}>{t("common:noResults")}</EmptyState>
-						</div>
-					) : (
-						<>
-							{groupByFamily(shownWeapons).map((family) => (
-								<div key={family[0].id} className={styles.family}>
-									{family.map((weapon) => (
-										<WeaponRow
-											key={weapon.id}
-											weapon={weapon}
-											href={weaponHref(weapon.id)}
-											suffix={weaponSuffix?.(weapon)}
-										/>
-									))}
+				<div class={styles.weapons}>
+					<Show
+						when={
+							shownWeapons().length > 0 || shownSubSpecialFamilies().length > 0
+						}
+						fallback={
+							<div class={styles.noResults}>
+								<EmptyState navItem={props.navItem}>
+									{t("common:noResults")}
+								</EmptyState>
+							</div>
+						}
+					>
+						<For
+							each={groupByFamily(shownWeapons())}
+							keyed={(family) => family[0].id}
+						>
+							{(family) => (
+								<div class={styles.family}>
+									<For each={family()}>
+										{(weapon) => (
+											<WeaponRow
+												weapon={weapon}
+												href={props.weaponHref(weapon.id)}
+												suffix={props.weaponSuffix?.(weapon)}
+											/>
+										)}
+									</For>
 								</div>
-							))}
-							{subSpecial
-								? shownSubSpecialFamilies.map((family) => (
-										<div key={family[0].type} className={styles.family}>
-											{family.map((weapon) => (
-												<SubSpecialRow
-													key={`${weapon.type}_${weapon.id}`}
-													weapon={weapon}
-													href={subSpecial.href(weapon)}
-												/>
-											))}
+							)}
+						</For>
+						<Show when={props.subSpecial}>
+							{(subSpecial) => (
+								<For
+									each={shownSubSpecialFamilies()}
+									keyed={(family) => family[0].type}
+								>
+									{(family) => (
+										<div class={styles.family}>
+											<For each={family()} keyed={(weapon) => weapon.id}>
+												{(weapon) => (
+													<SubSpecialRow
+														weapon={weapon()}
+														href={subSpecial().href(weapon())}
+													/>
+												)}
+											</For>
 										</div>
-									))
-								: null}
-						</>
-					)}
+									)}
+								</For>
+							)}
+						</Show>
+					</Show>
 				</div>
-				<nav className={styles.categories}>
-					{categories.map((weaponCategory) => {
-						const isActive = !isSearching && weaponCategory === category;
+				<nav class={styles.categories}>
+					<For each={categories()}>
+						{(weaponCategory) => {
+							const isActive = () =>
+								!isSearching() && weaponCategory === category();
 
-						return (
-							<Link
-								key={weaponCategory}
-								to={categoryHref(weaponCategory)}
-								defaultShouldRevalidate={false}
-								className={clsx(styles.category, {
-									[styles.categoryActive]: isActive,
-								})}
-								aria-current={isActive ? "true" : undefined}
-								onClick={() => setSearchTerm("")}
-							>
-								<CategoryImage category={weaponCategory} size={32} />
-								<span className={styles.categoryName}>
-									<CategoryName category={weaponCategory} />
-								</span>
-							</Link>
-						);
-					})}
+							return (
+								<a
+									href={props.categoryHref(weaponCategory)}
+									class={[
+										styles.category,
+										{ [styles.categoryActive]: isActive() },
+									]}
+									aria-current={isActive() ? "true" : undefined}
+									onClick={() => setSearchTerm("")}
+								>
+									<CategoryImage category={weaponCategory} size={32} />
+									<span class={styles.categoryName}>
+										<CategoryName category={weaponCategory} />
+									</span>
+								</a>
+							);
+						}}
+					</For>
 				</nav>
-				{weaponPoolIds.length > 0 ? (
-					<div className={styles.weaponPool}>
+				<Show when={props.weaponPoolIds.length > 0}>
+					<div class={styles.weaponPool}>
 						<WeaponPoolBanner
-							weaponIds={weaponPoolIds}
-							weaponHref={weaponHref}
+							weaponIds={props.weaponPoolIds}
+							weaponHref={props.weaponHref}
 						/>
 					</div>
-				) : null}
+				</Show>
 			</div>
 		</div>
 	);
 }
 
 /** Returning from a weapon page on desktop lets the user search for the next weapon right away. */
-function useFocusSearchOnReturn(ref: React.RefObject<HTMLInputElement | null>) {
+function useFocusSearchOnReturn(input: () => HTMLInputElement | undefined) {
 	const location = useLocation();
-	const focusSearch = (location.state as WeaponLandingState | null)
-		?.focusSearch;
 
-	React.useEffect(() => {
-		if (!focusSearch || !window.matchMedia(DESKTOP_LAYOUT_QUERY).matches) {
-			return;
-		}
+	createEffect(
+		() => (location.state as WeaponLandingState | null)?.focusSearch,
+		(focusSearch) => {
+			if (!focusSearch || !window.matchMedia(DESKTOP_LAYOUT_QUERY).matches) {
+				return;
+			}
 
-		ref.current?.focus();
-	}, [focusSearch, ref]);
+			input()?.focus();
+		},
+	);
 }
 
-function WeaponRow({
-	weapon,
-	href,
-	suffix,
-}: {
+function WeaponRow(props: {
 	weapon: WeaponLandingWeapon;
 	href: string;
-	suffix: React.ReactNode;
+	suffix: JSX.Element;
 }) {
 	const { t } = useTranslation(["weapons"]);
 
 	return (
-		<Link
-			to={href}
-			className={styles.weapon}
-			data-testid={`weapon-${weapon.id}-link`}
+		<a
+			href={props.href}
+			class={styles.weapon}
+			data-testid={`weapon-${props.weapon.id}-link`}
 		>
-			<CircleBackdrop className={styles.weaponImageBackdrop}>
-				<OutlinedImage path={mainWeaponImageUrl(weapon.id)} size={46} alt="" />
+			<CircleBackdrop class={styles.weaponImageBackdrop}>
+				<OutlinedImage
+					path={mainWeaponImageUrl(props.weapon.id)}
+					size={46}
+					alt=""
+				/>
 			</CircleBackdrop>
-			<span className={styles.weaponInfo}>
-				<span>{t(`weapons:MAIN_${weapon.id}`)}</span>
-				<span className={styles.weaponDetails}>
-					<SubWeaponImage subWeaponId={weapon.subWeaponId} size={20} />
+			<span class={styles.weaponInfo}>
+				<span>{t(`weapons:MAIN_${props.weapon.id}`)}</span>
+				<span class={styles.weaponDetails}>
+					<SubWeaponImage subWeaponId={props.weapon.subWeaponId} size={20} />
 					<SpecialWeaponImage
-						specialWeaponId={weapon.specialWeaponId}
+						specialWeaponId={props.weapon.specialWeaponId}
 						size={20}
 					/>
-					{suffix ? <span className={styles.suffix}>{suffix}</span> : null}
+					<Show when={props.suffix}>
+						{(suffix) => <span class={styles.suffix}>{suffix()}</span>}
+					</Show>
 				</span>
 			</span>
-		</Link>
+		</a>
 	);
 }
 
-function SubSpecialRow({
-	weapon,
-	href,
-}: {
-	weapon: SubOrSpecialWeapon;
-	href: string;
-}) {
+function SubSpecialRow(props: { weapon: SubOrSpecialWeapon; href: string }) {
 	const { t } = useTranslation(["weapons"]);
 
 	return (
-		<Link
-			to={href}
-			className={styles.weapon}
-			data-testid={`weapon-${weapon.type}_${weapon.id}-link`}
+		<a
+			href={props.href}
+			class={styles.weapon}
+			data-testid={`weapon-${props.weapon.type}_${props.weapon.id}-link`}
 		>
 			<CircleBackdrop
-				className={clsx(
-					styles.weaponImageBackdrop,
-					styles.subSpecialImageBackdrop,
-				)}
+				class={clsx(styles.weaponImageBackdrop, styles.subSpecialImageBackdrop)}
 			>
-				{weapon.type === "SUB" ? (
-					<SubWeaponImage subWeaponId={weapon.id} size={46} />
+				{props.weapon.type === "SUB" ? (
+					<SubWeaponImage
+						subWeaponId={props.weapon.id as SubWeaponId}
+						size={46}
+					/>
 				) : (
-					<SpecialWeaponImage specialWeaponId={weapon.id} size={46} />
+					<SpecialWeaponImage
+						specialWeaponId={props.weapon.id as SpecialWeaponId}
+						size={46}
+					/>
 				)}
 			</CircleBackdrop>
-			<span className={styles.weaponInfo}>
-				{t(`weapons:${weapon.type}_${weapon.id}` as never)}
+			<span class={styles.weaponInfo}>
+				{t(`weapons:${props.weapon.type}_${props.weapon.id}` as never)}
 			</span>
-		</Link>
+		</a>
 	);
 }
 
-function CategoryImage({
-	category,
-	size,
-}: {
+function CategoryImage(props: {
 	category: WeaponLandingCategory;
 	size: number;
 }) {
-	if (category === "SUBS") {
-		return <SubWeaponImage subWeaponId={SPLAT_BOMB_ID} size={size} alt="" />;
-	}
-
-	if (category === "SPECIALS") {
-		return (
-			<SpecialWeaponImage specialWeaponId={TRIZOOKA_ID} size={size} alt="" />
-		);
-	}
-
 	return (
-		<OutlinedImage path={weaponCategoryUrl(category)} size={size} alt="" />
+		<>
+			{props.category === "SUBS" ? (
+				<SubWeaponImage subWeaponId={SPLAT_BOMB_ID} size={props.size} alt="" />
+			) : props.category === "SPECIALS" ? (
+				<SpecialWeaponImage
+					specialWeaponId={TRIZOOKA_ID}
+					size={props.size}
+					alt=""
+				/>
+			) : (
+				<OutlinedImage
+					path={weaponCategoryUrl(props.category)}
+					size={props.size}
+					alt=""
+				/>
+			)}
+		</>
 	);
 }
 
-function CategoryName({ category }: { category: WeaponLandingCategory }) {
+function CategoryName(props: { category: WeaponLandingCategory }) {
 	const { t } = useTranslation(["common"]);
 
-	if (category === "SUBS") return t("common:weapon.category.subs");
-	if (category === "SPECIALS") return t("common:weapon.category.specials");
-
-	return t(`common:weapon.category.${category}`);
+	return (
+		<>
+			{props.category === "SUBS"
+				? t("common:weapon.category.subs")
+				: props.category === "SPECIALS"
+					? t("common:weapon.category.specials")
+					: t(`common:weapon.category.${props.category}`)}
+		</>
+	);
 }
 
 function groupByFamily<W extends WeaponLandingWeapon>(weapons: W[]) {

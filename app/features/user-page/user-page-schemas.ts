@@ -27,7 +27,6 @@ import {
 } from "~/modules/in-game-lists/gear-ids";
 import {
 	_action,
-	actualNumber,
 	clothesMainSlotAbility,
 	emptyArrayToNull,
 	headMainSlotAbility,
@@ -314,17 +313,8 @@ export const newBuildSchema = v.pipe(
 	}),
 );
 
-export const buildsActionSchema = v.union([
-	v.object({
-		_action: _action("DELETE_BUILD"),
-		buildToDeleteId: preprocess(actualNumber, id),
-	}),
-
-	v.object({
-		_action: _action("UPDATE_SORTING"),
-		buildSorting: preprocess(
-			processMany(safeJSONParse, removeDuplicates, emptyArrayToNull),
-			v.nullable(v.array(v.picklist(BUILD_SORT_IDENTIFIERS))),
-		),
-	}),
-]);
+/** The order of a user's builds, `null` for the default order. */
+export const buildSortingSchema = preprocess(
+	processMany(removeDuplicates, emptyArrayToNull),
+	v.nullable(v.array(v.picklist(BUILD_SORT_IDENTIFIERS))),
+);

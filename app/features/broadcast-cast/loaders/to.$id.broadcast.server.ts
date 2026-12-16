@@ -1,9 +1,9 @@
-import { type LoaderFunctionArgs, redirect } from "react-router";
 import * as BroadcastRepository from "~/features/broadcast/BroadcastRepository.server";
 import { broadcastDashboardPage } from "~/features/broadcast/broadcast-urls";
 import { requireBroadcastProducer } from "~/features/broadcast/broadcast-utils.server";
 import * as LiveStream from "~/features/live-streams/core/LiveStream";
 import { tournamentFromParams } from "~/features/tournament-bracket/core/Tournament.server";
+import { type LoaderFunctionArgs, redirect } from "~/utils/http";
 import * as CastChannel from "../core/CastChannel";
 
 export const loader = async ({ params }: LoaderFunctionArgs) => {

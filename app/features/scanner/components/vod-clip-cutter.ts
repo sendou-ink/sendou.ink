@@ -6,7 +6,8 @@
  * running one at its next clip. The file itself is needed, so a scan from an
  * earlier visit asks for it again.
  */
-import { useSyncExternalStore } from "react";
+import { type Accessor, createMemo } from "solid-js";
+import { useExternalStore } from "~/hooks/useExternalStore";
 import { usePersistedState } from "~/modules/persisted-state/hooks";
 import * as PersistedState from "~/modules/persisted-state/persisted-state";
 import { extractVodClip, vodFrameThumbnail } from "../capture/vod-clips";
@@ -50,19 +51,22 @@ let latestRun = 0;
 let queue: Promise<void> = Promise.resolve();
 
 /** How cutting the file named `name` goes; null before its first cut this visit. */
-export function useVodClipsWork(name: string): VodClipsWork | null {
-	return useSyncExternalStore(
+export function useVodClipsWork(
+	name: Accessor<string>,
+): Accessor<VodClipsWork | null> {
+	const allWorks = useExternalStore(
 		subscribe,
-		() => works.get(name) ?? null,
-		() => null,
+		() => works,
+		() => new Map<string, VodClipsWork>(),
 	);
+	return () => allWorks().get(name()) ?? null;
 }
 
 /** The criteria a file's clips are cut by. */
-export function useVodClipCriteria(): ClipCriteria {
-	return withDefaultCaps(
-		usePersistedState(vodClipCriteriaPersisted)[0],
-		DEFAULT_VOD_CLIP_CRITERIA,
+export function useVodClipCriteria(): Accessor<ClipCriteria> {
+	const [criteria] = usePersistedState(vodClipCriteriaPersisted);
+	return createMemo(() =>
+		withDefaultCaps(criteria(), DEFAULT_VOD_CLIP_CRITERIA),
 	);
 }
 

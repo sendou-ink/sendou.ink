@@ -19,12 +19,12 @@ const visitedPages = pages.filter(({ visitedBy }) => visitedBy.length > 0);
 <StarlightPage
 	frontmatter={{
 		title: "Routes",
-		description: "Every route of app/routes.ts and the e2e tests that render it.",
+		description: "Every page and resource route and the e2e tests that render it.",
 		editUrl: false,
 	}}
 >
 	<p>
-		Every route of <code>app/routes.ts</code>.{" "}
+		Every page route of <code>app/routes.ts</code> and resource route of <code>app/resource-routes.server.ts</code>.{" "}
 		{
 			hasCapture ? (
 				<>

@@ -1,5 +1,5 @@
-import { RouterContextProvider } from "react-router";
 import { describe, expect, test } from "vitest";
+import { createRouterContextProvider } from "./http";
 import { invariant } from "./invariant";
 import { errorToast } from "./remix.server";
 import { submitterPageContextMiddleware } from "./request-context-middleware.server";
@@ -17,7 +17,7 @@ const toastLocationOf = async (request: Request) => {
 			url: new URL(request.url),
 			params: { id: "1" },
 			pattern: "/to/:id/stream-queue",
-			context: new RouterContextProvider(),
+			context: createRouterContextProvider(),
 		},
 		async () => {
 			try {

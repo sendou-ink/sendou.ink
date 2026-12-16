@@ -9,7 +9,7 @@ import { SpecialRangeVisualization } from "../components/SpecialRangeVisualizati
 
 export default function AllRangesPage() {
 	return (
-		<Main className="stack lg">
+		<Main class="stack lg">
 			<h1>All Weapon Ranges (Dev)</h1>
 			{weaponCategories.map((category) => {
 				const baseWeaponIds: MainWeaponId[] = category.weaponIds.flatMap(
@@ -24,8 +24,8 @@ export default function AllRangesPage() {
 				}
 
 				return (
-					<section key={category.name}>
-						<h2 style={{ textTransform: "capitalize" }}>
+					<section>
+						<h2 style={{ "text-transform": "capitalize" }}>
 							{category.name.toLowerCase()}
 						</h2>
 						<RangeVisualization weaponIds={baseWeaponIds} />
@@ -33,7 +33,7 @@ export default function AllRangesPage() {
 				);
 			})}
 			<section>
-				<h2 style={{ textTransform: "capitalize" }}>specials</h2>
+				<h2 style={{ "text-transform": "capitalize" }}>specials</h2>
 				<SpecialRangeVisualization />
 			</section>
 		</Main>

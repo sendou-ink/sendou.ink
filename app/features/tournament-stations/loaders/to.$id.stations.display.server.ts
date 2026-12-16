@@ -1,5 +1,5 @@
-import type { LoaderFunctionArgs } from "react-router";
 import { tournamentFromParams } from "~/features/tournament-bracket/core/Tournament.server";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import { notFound } from "~/utils/remix.server";
 import * as StationsBoard from "../core/StationsBoard";
 import * as StationsDisplay from "../core/StationsDisplay";

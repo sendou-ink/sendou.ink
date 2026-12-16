@@ -41,7 +41,7 @@ Greppable rules — run them yourself against `$M/review.patch` (added lines sta
 1. **Typecheck**: `pnpm run typecheck`. Errors in changed files → pre-confirmed findings the review should lead with. Continue regardless.
 2. **Leftover debug code**: `grep -nE '^\+.*(console\.log|test\.only|describe\.only|it\.only)' $M/review.patch`.
 3. **Undefined CSS variables**: extract `var(--...)` names from added lines (`grep -oE` on the patch), check each is defined in `app/styles/vars.css` or locally in a changed file (grep, don't read). Undefined → finding.
-4. **Unregistered routes**: for each new file under a `routes/` directory, grep `app/routes.ts` for its path. Not referenced → finding.
+4. **Unregistered routes**: for each new route module under a `routes/` directory (not its `.remote.ts`), grep `app/routes.ts` for its path. Not referenced → finding.
 5. **Missing CSS module pairing**: a new `.tsx` file with non-trivial styling but no matching `.module.css`. Use judgement — files with no styling needs are fine.
 6. **Mutation run on rule modules**: `pnpm mutate --list` prints the modules kept under mutation testing (a directory covers every source file in it). Skip this check when the changed-file list touches none of them. For each changed file among them, take the new-file line ranges of its hunks (`git diff BASE -U0 -- <file> | grep '^@@'`, the `+c,d` part — do not read the diff) and run `pnpm mutate <file> --lines <from-to>,<from-to>` (drop `--lines` when most of the file changed). It runs the unit tests against small deliberate breakages of those lines and lists the ones no test noticed; a few minutes at most per file. A survivor on an added or changed line is a finding only when you can state in one sentence what a player or organizer would see go wrong if that breakage shipped — that sentence is the claim (category "test-coverage", severity "warning", suggestion = the behaviour a test should assert through the module's public functions). Not findings: survivors in tuning constants and heuristic weights, loop bounds, defensive guards that cannot trigger, or lines the diff did not touch. Which survivors count is spelled out in `docs/site/src/content/docs/dev/mutation-testing.mdx`. Do not add tests or `mutation-ignore` comments yourself.
 
@@ -105,7 +105,7 @@ B) Modernization — environment: Node.js {node_version}, today is {current_date
 - Old JS patterns with modern replacements (`.indexOf() !== -1` → `.includes()`, `var` → `const`/`let`, string concat → template literals, Promise chains → async/await, optional chaining / nullish coalescing / destructuring opportunities)
 - Old CSS patterns (obsolete vendor prefixes, workarounds for native features like `:has()`, flexbox `gap`, logical properties, `color-mix()`)
 - Old HTML (missing semantic elements, unnecessary ARIA where native elements suffice)
-- Old React patterns (e.g. useEffect where useSyncExternalStore would work)
+- Non-idiomatic Solid 2.0 (an effect where a derivation or the event handler would do, `createMemo` for a cheap derivation, React or Solid 1.x idioms such as one-argument `createEffect`, `onMount`, `classList`; `docs/site/src/content/docs/dev/solid.mdx` has the project's rules)
 - Manual operations that existing Remeda functions cover (Remeda is the project's utility library)
 
 Only flag modernizations that are clearly better (more readable, shorter, or faster), not stylistic washes. category: "modernization", severity: "info", claim = current pattern, suggestion = modern replacement.
@@ -114,13 +114,15 @@ Only flag modernizations that are clearly better (more readable, shorter, or fas
 ### Agent 3: Bug Finder — client lens
 
 ```
-You are reviewing code changes for bugs, focused on the CLIENT side: React components, hooks, state, data flow, UI logic. Look for (not exhaustive):
+You are reviewing code changes for bugs, focused on the CLIENT side: Solid 2.0 components, hooks, state, data flow, UI logic. Solid is neither React nor Solid 1.x; `docs/site/src/content/docs/dev/solid.mdx` has the project's rules. Look for (not exhaustive):
 - Logic errors in components/hooks (wrong conditions, off-by-one, incorrect comparisons)
 - Null/undefined access that could crash at render time
-- State bugs (stale closures, state incorrectly derived from props, missing dependency arrays — note this project doesn't use useMemo/useCallback)
+- Lost reactivity that leaves the UI stale: destructured props or loader data, a reactive read at the top of a component body or a `<For>`/`<Show>` callback, an early return that depends on props or state, an accessor passed where a value belongs, `untrack` hiding a stale read
+- State bugs (`createSignal(() => props.x)` dropping local edits where `createSeededSignal` was meant, writes inside a memo, effect compute or component body, one-argument `createEffect`)
 - Broken data flow (props passed but ignored, wrong prop, stale loader data)
 - Form handling and optimistic UI mistakes
-- Rendering bugs (wrong list keys, conditional rendering that hides errors)
+- Rendering bugs (a list rebuilt from fresh objects in a `<For>` without `keyed`, conditional rendering that hides errors)
+- Server render and hydration mismatches (`window`/storage read in a component body or at module scope, browser-only values not starting from what the server rendered, a JSX-valued prop read twice)
 
 Focus on bugs that would actually manifest. Do not flag theoretical issues prevented by surrounding code or the type system. category: "bug".
 ```
@@ -157,7 +159,7 @@ Do NOT flag: similar-looking one-liners (e.g. `if (!user) return null`), idiomat
 ### Agent 6: Security
 
 ```
-You are reviewing code changes for security vulnerabilities in a Remix/React Router app with SQLite (Kysely).
+You are reviewing code changes for security vulnerabilities in a Solid 2.0 app (server rendered, loaders and actions reached through `"use server"` server functions) with SQLite (Kysely).
 
 Project auth conventions — check against these real patterns, not generic boilerplate:
 - Server-side auth: `requireUser()` from `app/features/auth/core/user.server.ts` returns the authenticated user or throws.
@@ -166,13 +168,14 @@ Project auth conventions — check against these real patterns, not generic boil
 
 Check for:
 - Loaders/actions reading or mutating without the appropriate guard, or guarding with the wrong scope (IDOR — can user A touch user B's data by changing an id?)
+- Server functions (every export of a `"use server"` module, e.g. a route's `.remote.ts`) are public HTTP endpoints: their arguments are claims, so identity and permissions must come from the session, never from an argument
 - SQL injection (raw queries or string interpolation in SQL, even with Kysely)
-- XSS (unescaped user input as HTML, dangerouslySetInnerHTML with user data)
+- XSS (unescaped user input as HTML, `innerHTML` with user data)
 - Sensitive data exposure (tokens/passwords/PII in logs, loader responses, or client code — everything a loader returns is visible to the client)
 - Path traversal, open redirects via user-controlled URLs
 - Missing input validation at system boundaries
 
-Only real, exploitable vulnerabilities in the new code. Do not flag generic best-practice advice, things the framework already handles (React escaping, framework CSRF), or pre-existing issues. category: "security", claim = vulnerability type + summary, detail = attack scenario.
+Only real, exploitable vulnerabilities in the new code. Do not flag generic best-practice advice, things the framework already handles (JSX escaping, framework CSRF), or pre-existing issues. category: "security", claim = vulnerability type + summary, detail = attack scenario.
 ```
 
 ### Agent 7: DB Query Performance (skip if the diff touches no Repository/Kysely code; `subagent_type: "general-purpose"`)

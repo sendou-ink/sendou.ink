@@ -1,7 +1,7 @@
-import type { LoaderFunctionArgs } from "react-router";
 import { requireUser } from "~/features/auth/core/user.server";
 import { tournamentFromParams } from "~/features/tournament-bracket/core/Tournament.server";
 import * as TournamentMatchRepository from "~/features/tournament-match/TournamentMatchRepository.server";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import { notFound } from "~/utils/remix.server";
 import * as HelpdeskPost from "../core/HelpdeskPost";
 import * as TournamentHelpdesk from "../core/TournamentHelpdesk";

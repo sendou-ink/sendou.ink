@@ -1,10 +1,10 @@
-import * as React from "react";
-import { useTranslation } from "react-i18next";
+import { createSignal } from "solid-js";
 import { FormMessage } from "~/components/FormMessage";
 import * as ObsWebSocket from "~/features/broadcast/core/ObsWebSocket";
 import { FormField } from "~/form/FormField";
 import { useFormValue } from "~/form/SendouForm";
 import { useDebounce } from "~/hooks/useDebounce";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { broadcastObsInputNameSelectField } from "../broadcast-cast-schemas";
 
 /** How long the port and password stay unchanged before the sources are read from OBS with them. */
@@ -24,18 +24,22 @@ export function ObsCaptureCardField() {
 	const port = useFormValue("port");
 	const password = useFormValue("password");
 	const inputName = useFormValue("inputName");
-	const [sourceNames, setSourceNames] = React.useState<string[] | null>(null);
-	const [problem, setProblem] = React.useState<LoadProblem | null>(null);
-	const latestLoadRef = React.useRef(0);
+	const [sourceNames, setSourceNames] = createSignal<string[] | null>(null);
+	const [problem, setProblem] = createSignal<LoadProblem | null>(null);
+	let latestLoad = 0;
 
 	useDebounce(
 		async () => {
-			const load = ++latestLoadRef.current;
+			const load = ++latestLoad;
+			const currentPassword = password();
 			const result = await ObsWebSocket.listCaptureCardSources({
-				port: Number(port),
-				password: typeof password === "string" && password ? password : null,
+				port: Number(port()),
+				password:
+					typeof currentPassword === "string" && currentPassword
+						? currentPassword
+						: null,
 			});
-			if (load !== latestLoadRef.current) return;
+			if (load !== latestLoad) return;
 
 			const names = result.type === "sources" ? result.names : [];
 			setSourceNames(names.length > 0 ? names : null);
@@ -48,38 +52,42 @@ export function ObsCaptureCardField() {
 			);
 		},
 		LOAD_SOURCES_DEBOUNCE_MS,
-		[port, password],
+		() => [port(), password()],
 	);
 
-	const savedName =
-		typeof inputName === "string" && inputName ? inputName : null;
-	const options = sourceNames
-		? [
-				...sourceNames,
-				...(savedName && !sourceNames.includes(savedName) ? [savedName] : []),
-			].map((name) => ({ value: name, label: name }))
-		: null;
+	const options = () => {
+		const names = sourceNames();
+		if (!names) return null;
+
+		const saved = inputName();
+		const savedName = typeof saved === "string" && saved ? saved : null;
+
+		return [
+			...names,
+			...(savedName && !names.includes(savedName) ? [savedName] : []),
+		].map((name) => ({ value: name, label: name }));
+	};
 
 	return (
-		<div className="stack sm">
-			{options ? (
+		<div class="stack sm">
+			{options() ? (
 				<FormField
 					name="inputName"
 					field={broadcastObsInputNameSelectField}
-					options={options}
+					options={options()}
 				/>
 			) : (
 				<FormField name="inputName" />
 			)}
-			{problem === "unreachable" ? (
+			{problem() === "unreachable" ? (
 				<FormMessage type="info" spaced={false}>
 					{t("broadcast:dashboard.setup.obsSources.unreachable")}
 				</FormMessage>
-			) : problem === "wrong-password" ? (
+			) : problem() === "wrong-password" ? (
 				<FormMessage type="error" spaced={false}>
 					{t("broadcast:dashboard.setup.obsSources.wrongPassword")}
 				</FormMessage>
-			) : problem === "no-sources" ? (
+			) : problem() === "no-sources" ? (
 				<FormMessage type="info" spaced={false}>
 					{t("broadcast:dashboard.setup.obsSources.none")}
 				</FormMessage>

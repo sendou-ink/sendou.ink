@@ -1,24 +1,21 @@
-import { Unlink } from "lucide-react";
-import { useTranslation } from "react-i18next";
-import type { MetaFunction } from "react-router";
-import { Link, useLoaderData } from "react-router";
 import { SendouButton } from "~/components/elements/Button";
 import { FormWithConfirm } from "~/components/FormWithConfirm";
+import { Unlink } from "~/components/icons/lucide";
 import { Main } from "~/components/Main";
 import { useUser } from "~/features/auth/core/user";
 import {
 	topSearchPage,
 	topSearchPlayerPage,
 } from "~/features/top-search/top-search-urls";
+import { useLoaderData } from "~/glue/matches";
+import { useTranslation } from "~/modules/i18n/useTranslation";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags, ogPageImage, type SerializeFrom } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { navIconUrl, userPage } from "~/utils/urls";
-import { action } from "../actions/xsearch.player.$id.server";
 import { HowToLinkPopover } from "../components/HowToLinkPopover";
 import { PlayerPlacementsTable } from "../components/Placements";
-import { loader } from "../loaders/xsearch.player.$id.server";
-
-export { action, loader };
+import type { loader } from "../loaders/xsearch.player.$id.server";
 
 export const handle: SendouRouteHandle = {
 	breadcrumb: ({ match }) => {
@@ -59,50 +56,49 @@ export const meta: MetaFunction<typeof loader> = (args) => {
 	});
 };
 
-function hasUserLinked<T extends { userId: number | null }>(
-	user: T,
-): user is T & { userId: number } {
-	return user.userId !== null;
-}
-
 export default function XSearchPlayerPage() {
 	const { t } = useTranslation(["common"]);
 	const data = useLoaderData<typeof loader>();
 	const user = useUser();
 
-	const placementUser = data.placements[0];
+	const placementUser = () => data.placements[0];
 
-	const isLinkedToCurrentUser = user && user?.id === placementUser.userId;
+	const isLinkedToCurrentUser = () => {
+		const currentUser = user();
+		return currentUser && currentUser.id === placementUser().userId;
+	};
+
+	const linkedUserId = () => placementUser().userId;
 
 	return (
-		<Main halfWidth className="stack lg">
+		<Main halfWidth class="stack lg">
 			<div>
 				<div>
-					<h2 className="text-lg">
-						{hasUserLinked(placementUser) ? (
-							<Link
-								to={userPage({
-									id: placementUser.userId,
-									customUrl: placementUser.customUrl,
+					<h2 class="text-lg">
+						{linkedUserId() !== null ? (
+							<a
+								href={userPage({
+									id: linkedUserId()!,
+									customUrl: placementUser().customUrl,
 								})}
 							>
 								{data.names.primary}
-							</Link>
+							</a>
 						) : (
 							data.names.primary
 						)}{" "}
 						{t("common:xsearch.placements")}
 					</h2>
 					{data.names.aliases.length > 0 ? (
-						<div className="text-lighter text-sm">
+						<div class="text-lighter text-sm">
 							{t("common:xsearch.aliases")} {data.names.aliases.join(", ")}
 						</div>
 					) : null}
 				</div>
-				{!hasUserLinked(placementUser) ? <HowToLinkPopover /> : null}
+				{linkedUserId() === null ? <HowToLinkPopover /> : null}
 			</div>
 			<PlayerPlacementsTable placements={data.placements} />
-			{isLinkedToCurrentUser ? <UnlinkFormWithButton /> : null}
+			{isLinkedToCurrentUser() ? <UnlinkFormWithButton /> : null}
 		</Main>
 	);
 }
@@ -119,7 +115,7 @@ function UnlinkFormWithButton() {
 				icon={<Unlink />}
 				variant="destructive"
 				size="miniscule"
-				className="mt-2 self-start"
+				class="mt-2 self-start"
 			>
 				{t("common:xsearch.unlink.action.long")}
 			</SendouButton>

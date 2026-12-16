@@ -1,8 +1,7 @@
-import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
 import { Avatar } from "~/components/Avatar";
 import { useTournament } from "~/features/tournament/tournament-context";
 import { useFormatDistanceToNow } from "~/hooks/intl/useFormatDistanceToNow";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { CommonUser } from "~/utils/kysely.server";
 import { tournamentMatchPage } from "~/utils/urls";
 import type { TeamMatch } from "../core/TournamentHelpdesk";
@@ -10,9 +9,7 @@ import { HelpdeskCategoryIcon } from "./HelpdeskCategoryIcon";
 import styles from "./HelpdeskToRequestCard.module.css";
 
 /** A match where a team asked for a TO, as a card among the inbox's open posts, linking to its match page. */
-export function HelpdeskToRequestCard({
-	request,
-}: {
+export function HelpdeskToRequestCard(props: {
 	request: {
 		matchId: number;
 		createdAt: number;
@@ -25,44 +22,45 @@ export function HelpdeskToRequestCard({
 	const tournament = useTournament();
 	const formatDistanceToNow = useFormatDistanceToNow();
 
+	const matchText = () =>
+		[
+			props.request.match?.roundName,
+			props.request.match
+				? t("helpdesk:toRequest.teams", {
+						team: props.request.teamName,
+						opponent: props.request.match.opponentName,
+					})
+				: props.request.teamName,
+		]
+			.filter(Boolean)
+			.join(" · ");
+
 	return (
-		<Link
-			to={tournamentMatchPage({
-				tournamentId: tournament.ctx.id,
-				matchId: request.matchId,
+		<a
+			href={tournamentMatchPage({
+				tournamentId: tournament().ctx.id,
+				matchId: props.request.matchId,
 			})}
-			className={styles.card}
+			class={styles.card}
 			data-testid="helpdesk-to-request"
 		>
-			<div className={styles.header}>
+			<div class={styles.header}>
 				<HelpdeskCategoryIcon category="TO_REQUEST" size="sm" />
-				<span className={styles.title}>{t("helpdesk:toRequest.title")}</span>
-				<span className={styles.age}>
-					{formatDistanceToNow(request.createdAt, { addSuffix: true })}
+				<span class={styles.title}>{t("helpdesk:toRequest.title")}</span>
+				<span class={styles.age}>
+					{formatDistanceToNow(props.request.createdAt, { addSuffix: true })}
 				</span>
 			</div>
-			<div className={styles.match}>
-				{[
-					request.match?.roundName,
-					request.match
-						? t("helpdesk:toRequest.teams", {
-								team: request.teamName,
-								opponent: request.match.opponentName,
-							})
-						: request.teamName,
-				]
-					.filter(Boolean)
-					.join(" · ")}
-			</div>
-			<div className={styles.requester}>
-				<Avatar user={request.requestedBy} size="xxxs" />
-				<span className={styles.username}>
+			<div class={styles.match}>{matchText()}</div>
+			<div class={styles.requester}>
+				<Avatar user={props.request.requestedBy} size="xxxs" />
+				<span class={styles.username}>
 					{t("helpdesk:toRequest.requestedBy", {
-						user: request.requestedBy.username,
-						team: request.teamName,
+						user: props.request.requestedBy.username,
+						team: props.request.teamName,
 					})}
 				</span>
 			</div>
-		</Link>
+		</a>
 	);
 }

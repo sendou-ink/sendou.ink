@@ -1,9 +1,5 @@
-import type {
-	Location,
-	ShouldRevalidateFunction,
-	ShouldRevalidateFunctionArgs,
-	useLoaderData,
-} from "react-router";
+import type { HeadTag } from "@solidjs/web";
+import type { DataWithResponseInit } from "./http";
 import { truncateBySentence } from "./strings";
 import {
 	DEFAULT_OG_IMAGE,
@@ -12,29 +8,70 @@ import {
 	SENDOU_INK_BASE_URL,
 } from "./urls";
 
-export function isRevalidation(args: ShouldRevalidateFunctionArgs) {
-	return (
-		args.defaultShouldRevalidate &&
-		args.nextUrl.href === args.currentUrl.href &&
-		!args.formMethod
-	);
-}
+// xxx: rename file
 
-/** `shouldRevalidate` for a resource route a fetcher loads on demand (a user card, a search): a plain revalidation, like a live page's broadcast, can't have changed it, so only actions rerun it. */
-export const skipPlainRevalidation: ShouldRevalidateFunction = (args) =>
-	isRevalidation(args) ? false : args.defaultShouldRevalidate;
+/**
+ * A loader's (or action's) data as the page receives it: `data()`'s value unwrapped and passed through
+ * JSON (dates as strings, functions and `undefined` fields dropped), as React Router's patched types had it.
+ */
+export type SerializeFrom<T> = T extends (...args: any[]) => unknown
+	? SerializedData<DataFrom<T>>
+	: T;
 
-// https://remix.run/docs/en/main/start/future-flags#serializefrom
-export type SerializeFrom<T> = ReturnType<typeof useLoaderData<T>>;
+type DataFrom<T> = 0 extends 1 & T
+	? undefined
+	: T extends (...args: any[]) => unknown
+		? VoidToUndefined<Awaited<ReturnType<T>>>
+		: undefined;
 
-interface OpenGraphArgs {
+type VoidToUndefined<T> = IsVoid<T> extends true ? undefined : T;
+
+type IsVoid<T> =
+	(<U>() => U extends T ? 1 : 2) extends <U>() => U extends void ? 1 : 2
+		? true
+		: false;
+
+type SerializedData<T> = T extends Response
+	? never
+	: T extends DataWithResponseInit<infer U>
+		? Serialize<U>
+		: Serialize<T>;
+
+type Serialize<T> = T extends string | number | boolean | null | undefined
+	? T
+	: T extends Date | URL
+		? string
+		: T extends ((...args: any[]) => unknown) | symbol
+			? undefined
+			: T extends Promise<unknown> | bigint
+				? never
+				: T extends
+							| ReadonlyMap<unknown, unknown>
+							| ReadonlySet<unknown>
+							| RegExp
+							| Error
+					? Record<string, never>
+					: T extends []
+						? []
+						: T extends readonly [infer F, ...infer R]
+							? [Serialize<F>, ...Serialize<R>]
+							: T extends Array<infer U>
+								? Array<Serialize<U>>
+								: T extends readonly unknown[]
+									? readonly Serialize<T[number]>[]
+									: T extends Record<any, any>
+										? { [K in keyof T]: Serialize<T[K]> }
+										: undefined;
+
+/** What {@link metaTags} builds a page's tags from. */
+export interface MetaTagsArgs {
 	/** Browser tab title, appended with "| sendou.ink" */
 	title: string;
 	/** Title for link previews and search results, defaults to `title` */
 	ogTitle?: string;
 	/** Truncated past 300 characters */
 	description?: string;
-	location: Location;
+	location: { pathname: string };
 	/** overrides location pathname */
 	url?: string;
 	image?: OpenGraphImage;
@@ -59,7 +96,7 @@ export function ogPageImage(page: OgImagePage): OpenGraphImage {
 	return { url: ogImageUrl(page), dimensions: OG_IMAGE_DIMENSIONS };
 }
 
-export function metaTitle(args: Pick<OpenGraphArgs, "title" | "ogTitle">) {
+export function metaTitle(args: Pick<MetaTagsArgs, "title" | "ogTitle">) {
 	return [
 		{
 			title:
@@ -72,7 +109,7 @@ export function metaTitle(args: Pick<OpenGraphArgs, "title" | "ogTitle">) {
 	];
 }
 
-export function metaTags(args: OpenGraphArgs) {
+export function metaTags(args: MetaTagsArgs) {
 	const image = args.image ?? {
 		url: DEFAULT_OG_IMAGE,
 		dimensions: OG_IMAGE_DIMENSIONS,
@@ -137,4 +174,24 @@ function isLargeImage(image: OpenGraphImage) {
 	if (!image.dimensions) return true;
 
 	return image.dimensions.width >= LARGE_IMAGE_MIN_WIDTH;
+}
+
+// xxx: seems like we can get rid of this?
+/** Meta descriptors (`{ title }`, `{ name, content }`, `{ property, content }`) as Solid head tags; `tagName` descriptors are dropped. */
+export function metaTagsToHeadTags(
+	descriptors: Array<Record<string, unknown>>,
+): HeadTag[] {
+	return descriptors.flatMap((descriptor): HeadTag[] => {
+		if ("title" in descriptor) {
+			return [{ tag: "title", props: { children: String(descriptor.title) } }];
+		}
+		if ("tagName" in descriptor) return [];
+
+		const props: Record<string, string> = {};
+		for (const key of ["name", "property", "content"] as const) {
+			if (typeof descriptor[key] === "string") props[key] = descriptor[key];
+		}
+
+		return [{ tag: "meta", props }];
+	});
 }

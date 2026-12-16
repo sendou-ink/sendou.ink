@@ -1,6 +1,6 @@
-import type { LoaderFunctionArgs } from "react-router";
 import { requireUser } from "~/features/auth/core/user.server";
 import { tournamentFromParams } from "~/features/tournament-bracket/core/Tournament.server";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import { forbidden } from "~/utils/remix.server";
 import { streamQueueBoardData } from "../tournament-stream-queue-utils.server";
 

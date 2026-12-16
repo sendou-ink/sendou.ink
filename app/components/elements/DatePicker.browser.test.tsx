@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
-import { render } from "vitest-browser-react";
+import { render } from "~/utils/test-render";
 import { SendouDatePicker } from "./DatePicker";
 
 describe("SendouDatePicker", () => {
@@ -24,14 +24,14 @@ describe("SendouDatePicker", () => {
 		},
 	] as const)("parses $why", async ({ granularity, input, expected }) => {
 		const onChange = vi.fn();
-		const screen = await render(
+		const screen = await render(() => (
 			<SendouDatePicker
 				aria-label="When"
 				granularity={granularity}
 				value={null}
 				onChange={onChange}
-			/>,
-		);
+			/>
+		));
 
 		await screen.getByLabelText("When").fill(input);
 
@@ -40,14 +40,14 @@ describe("SendouDatePicker", () => {
 
 	test("clearing the input reports null", async () => {
 		const onChange = vi.fn();
-		const screen = await render(
+		const screen = await render(() => (
 			<SendouDatePicker
 				aria-label="When"
 				granularity="day"
 				value={new Date(2024, 1, 15)}
 				onChange={onChange}
-			/>,
-		);
+			/>
+		));
 
 		await screen.getByLabelText("When").fill("");
 
@@ -56,14 +56,14 @@ describe("SendouDatePicker", () => {
 
 	test("reads and writes the value in the given zone", async () => {
 		const onChange = vi.fn();
-		const screen = await render(
+		const screen = await render(() => (
 			<SendouDatePicker
 				aria-label="When"
 				value={new Date("2026-03-29T03:30:00.000Z")}
 				onChange={onChange}
 				timeZone="UTC"
-			/>,
-		);
+			/>
+		));
 
 		await expect
 			.element(screen.getByLabelText("When"))

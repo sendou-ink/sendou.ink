@@ -6,8 +6,9 @@
  * nothing but its status transitions here, so a running capture never
  * re-renders the header per frame or per detection.
  */
-import * as React from "react";
+import type { Accessor } from "solid-js";
 import * as v from "valibot";
+import { useExternalStore } from "~/hooks/useExternalStore";
 import type { ModeShort, StageId } from "~/modules/in-game-lists/types";
 import { usePersistedState } from "~/modules/persisted-state/hooks";
 import * as PersistedState from "~/modules/persisted-state/persisted-state";
@@ -91,8 +92,8 @@ export function publishCaptureFinishing(finishing: boolean) {
  * Whether reloading the page now would end a capture or cut its Stop work
  * short: the capture lives in this page, so a reload ends it with no error.
  */
-export function useCaptureHoldsPage() {
-	return React.useSyncExternalStore(
+export function useCaptureHoldsPage(): Accessor<boolean> {
+	return useExternalStore(
 		(listener) => subscribe(statusListeners, listener),
 		() =>
 			captureStatus === "starting" ||
@@ -102,15 +103,15 @@ export function useCaptureHoldsPage() {
 	);
 }
 
-export function useCaptureStatus() {
-	return React.useSyncExternalStore(
+export function useCaptureStatus(): Accessor<ScannerCaptureStatus> {
+	return useExternalStore(
 		(listener) => subscribe(statusListeners, listener),
 		() => captureStatus,
 		() => "idle" as const,
 	);
 }
 
-export function useCapturedBefore() {
+export function useCapturedBefore(): Accessor<boolean> {
 	return usePersistedState(capturedBeforePersisted)[0];
 }
 
@@ -125,8 +126,10 @@ export function setScannerActivityOverride(
 	for (const listener of overrideListeners) listener();
 }
 
-export function useScannerActivityOverride() {
-	return React.useSyncExternalStore(
+export function useScannerActivityOverride(): Accessor<
+	ScannerActivityState | null | undefined
+> {
+	return useExternalStore(
 		(listener) => subscribe(overrideListeners, listener),
 		() => override,
 		() => undefined,

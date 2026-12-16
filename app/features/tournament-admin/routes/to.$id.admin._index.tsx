@@ -1,4 +1,12 @@
-import clsx from "clsx";
+import { createMemo, createSignal, For, Repeat, Show } from "solid-js";
+import { Avatar } from "~/components/Avatar";
+import { Divider } from "~/components/Divider";
+import { LinkButton, SendouButton } from "~/components/elements/Button";
+import { SendouDialog } from "~/components/elements/Dialog";
+import { SendouMenu, SendouMenuItem } from "~/components/elements/Menu";
+import { SendouPopover } from "~/components/elements/Popover";
+import { FormWithConfirm } from "~/components/FormWithConfirm";
+import { Input } from "~/components/Input";
 import {
 	Check,
 	Download,
@@ -12,17 +20,7 @@ import {
 	Trash2,
 	UserPlus,
 	X,
-} from "lucide-react";
-import * as React from "react";
-import { Link, useLoaderData } from "react-router";
-import { Avatar } from "~/components/Avatar";
-import { Divider } from "~/components/Divider";
-import { LinkButton, SendouButton } from "~/components/elements/Button";
-import { SendouDialog } from "~/components/elements/Dialog";
-import { SendouMenu, SendouMenuItem } from "~/components/elements/Menu";
-import { SendouPopover } from "~/components/elements/Popover";
-import { FormWithConfirm } from "~/components/FormWithConfirm";
-import { Input } from "~/components/Input";
+} from "~/components/icons/lucide";
 import {
 	SortableTableHeader,
 	type SortState,
@@ -41,6 +39,7 @@ import type { TournamentTeamFull } from "~/features/tournament-bracket/core/Tour
 import { tournamentChannel } from "~/features/tournament-bracket/tournament-bracket-utils";
 import { addSubForUserFormSchema } from "~/features/tournament-lfg/tournament-lfg-schemas";
 import { SendouForm } from "~/form/SendouForm";
+import { useLoaderData } from "~/glue/matches";
 import { useActionSubmit } from "~/hooks/useActionSubmit";
 import {
 	tournamentAdminRegistrationEditPage,
@@ -59,40 +58,43 @@ import {
 
 import styles from "./to.$id.admin._index.module.css";
 
-export { action } from "../actions/to.$id.admin.index.server";
-export { loader } from "../loaders/to.$id.admin.index.server";
-
 type SortKey = "name" | "checkIn";
 
 export default function TournamentAdminTeamsPage() {
 	const tournament = useTournament();
-	const { teams, memberDiscordIds } =
-		useLoaderData<TournamentAdminTeamsLoaderData>();
+	const data = useLoaderData<TournamentAdminTeamsLoaderData>();
 
-	const [search, setSearch] = React.useState("");
-	const [sort, setSort] = React.useState<SortState<SortKey>>(null);
-	const [exportOpen, setExportOpen] = React.useState(false);
+	const [search, setSearch] = createSignal("");
+	const [sort, setSort] = createSignal<SortState<SortKey>>(null);
+	const [exportOpen, setExportOpen] = createSignal(false);
 
 	// check-ins and registrations, after the start the room fills with bracket changes
 	useTopicRevalidation(
-		tournamentChannel(tournament.ctx.id),
-		!tournament.hasStarted,
+		() => tournamentChannel(tournament().ctx.id),
+		() => !tournament().hasStarted,
 	);
 
-	const maxRosterSize = Math.max(
-		1,
-		...teams.map((team) => team.members.length),
+	const maxRosterSize = createMemo(() =>
+		Math.max(1, ...data.teams.map((team) => team.members.length)),
 	);
 
-	const filteredTeams = teams.filter((team) =>
-		teamMatchesQuery({ team, search, memberDiscordIds }),
+	const sortedTeams = createMemo(() =>
+		sortTeams(
+			data.teams.filter((team) =>
+				teamMatchesQuery({
+					team,
+					search: search(),
+					memberDiscordIds: data.memberDiscordIds,
+				}),
+			),
+			sort(),
+		),
 	);
-	const sortedTeams = sortTeams(filteredTeams, sort);
 
 	return (
-		<div className="stack md">
-			<div className={styles.toolbar}>
-				<div className={styles.toolbarActions}>
+		<div class="stack md">
+			<div class={styles.toolbar}>
+				<div class={styles.toolbarActions}>
 					<SendouButton
 						size="small"
 						variant="outlined"
@@ -101,33 +103,33 @@ export default function TournamentAdminTeamsPage() {
 					>
 						Export
 					</SendouButton>
-					{tournament.isTest && !tournament.hasStarted ? (
+					{tournament().isTest && !tournament().hasStarted ? (
 						<AddTeamPopover
 							fakeTeamCount={
-								teams.filter((team) =>
+								data.teams.filter((team) =>
 									team.members.every((member) => member.isFakePlayer),
 								).length
 							}
 						/>
-					) : !tournament.hasStarted ? (
+					) : !tournament().hasStarted ? (
 						<LinkButton
 							size="small"
 							icon={<Plus />}
-							to={tournamentAdminRegistrationPage(tournament.ctx.id)}
+							to={tournamentAdminRegistrationPage(tournament().ctx.id)}
 						>
 							Add new team
 						</LinkButton>
 					) : null}
-					{tournament.canAddNewSubPostAsOrganizer ? <AddSubButton /> : null}
+					{tournament().canAddNewSubPostAsOrganizer ? <AddSubButton /> : null}
 				</div>
 				<Input
-					className={styles.searchInput}
-					value={search}
-					onChange={(e) => setSearch(e.target.value)}
+					class={styles.searchInput}
+					value={search()}
+					onChange={(e) => setSearch(e.currentTarget.value)}
 					aria-label="Search teams"
 					placeholder="Search teams"
 					type="search"
-					icon={<Search aria-hidden />}
+					icon={<Search aria-hidden="true" />}
 				/>
 			</div>
 
@@ -137,40 +139,43 @@ export default function TournamentAdminTeamsPage() {
 						<SortableTableHeader
 							label="Team"
 							sortKey="name"
-							sort={sort}
+							sort={sort()}
 							onChange={setSort}
 						/>
-						{!tournament.ctx.isFinalized ? <th>Actions</th> : null}
+						{!tournament().ctx.isFinalized ? <th>Actions</th> : null}
 						<SortableTableHeader
 							label="Check-in"
 							sortKey="checkIn"
-							sort={sort}
+							sort={sort()}
 							onChange={setSort}
 						/>
-						{Array.from({ length: maxRosterSize }).map((_, i) => (
-							<th key={`player-${i}`}>Player {i + 1}</th>
-						))}
+						<Repeat count={maxRosterSize()}>
+							{(i) => <th>Player {i + 1}</th>}
+						</Repeat>
 					</tr>
 				</thead>
 				<tbody>
-					{sortedTeams.map((team) => (
-						<TeamRow
-							key={team.id}
-							team={team}
-							maxRosterSize={maxRosterSize}
-							editPage={tournamentAdminRegistrationEditPage(
-								tournament.ctx.id,
-								team.id,
-							)}
-						/>
-					))}
-					{sortedTeams.length === 0 ? (
+					<For each={sortedTeams()} keyed={(team) => team.id}>
+						{(team) => (
+							<TeamRow
+								team={team()}
+								maxRosterSize={maxRosterSize()}
+								editPage={tournamentAdminRegistrationEditPage(
+									tournament().ctx.id,
+									team().id,
+								)}
+							/>
+						)}
+					</For>
+					{sortedTeams().length === 0 ? (
 						<tr>
 							<td
-								colSpan={maxRosterSize + (tournament.ctx.isFinalized ? 2 : 3)}
-								className={styles.noResults}
+								colspan={
+									maxRosterSize() + (tournament().ctx.isFinalized ? 2 : 3)
+								}
+								class={styles.noResults}
 							>
-								{teams.length === 0
+								{data.teams.length === 0
 									? "No registrations yet"
 									: "No registrations match your search"}
 							</td>
@@ -179,30 +184,30 @@ export default function TournamentAdminTeamsPage() {
 				</tbody>
 			</Table>
 
-			{exportOpen ? (
+			<Show when={exportOpen()}>
 				<ExportDialog
-					teams={teams}
-					memberDiscordIds={memberDiscordIds}
+					teams={data.teams}
+					memberDiscordIds={data.memberDiscordIds}
 					close={() => setExportOpen(false)}
 				/>
-			) : null}
+			</Show>
 		</div>
 	);
 }
 
 /** Test tournaments only: adding a real team or fake ones, and deleting the fake ones (every member a fake player). */
-function AddTeamPopover({ fakeTeamCount }: { fakeTeamCount: number }) {
+function AddTeamPopover(props: { fakeTeamCount: number }) {
 	const tournament = useTournament();
-	const [popoverOpen, setPopoverOpen] = React.useState(false);
-	const [confirmingDelete, setConfirmingDelete] = React.useState(false);
-	const addableCount = tournament.fakeTeamsAddableCount;
+	const [popoverOpen, setPopoverOpen] = createSignal(false);
+	const [confirmingDelete, setConfirmingDelete] = createSignal(false);
+	const addableCount = () => tournament().fakeTeamsAddableCount;
 
 	return (
 		<>
 			<SendouPopover
 				placement="bottom end"
 				popoverClassName={styles.addTeamPopover}
-				isOpen={popoverOpen}
+				isOpen={popoverOpen()}
 				onOpenChange={setPopoverOpen}
 				trigger={
 					<SendouButton size="small" icon={<Plus />}>
@@ -210,16 +215,16 @@ function AddTeamPopover({ fakeTeamCount }: { fakeTeamCount: number }) {
 					</SendouButton>
 				}
 			>
-				<div className="stack md">
+				<div class="stack md">
 					<LinkButton
 						size="small"
 						variant="outlined"
 						icon={<UserPlus />}
-						to={tournamentAdminRegistrationPage(tournament.ctx.id)}
+						to={tournamentAdminRegistrationPage(tournament().ctx.id)}
 					>
 						Add real team
 					</LinkButton>
-					{addableCount > 0 ? (
+					{addableCount() > 0 ? (
 						<>
 							<Divider />
 							<SendouForm
@@ -227,19 +232,19 @@ function AddTeamPopover({ fakeTeamCount }: { fakeTeamCount: number }) {
 								defaultValues={{
 									count: Math.min(
 										TOURNAMENT.FAKE_TEAMS_DEFAULT_COUNT,
-										addableCount,
+										addableCount(),
 									),
 								}}
-								className={styles.fakeTeamsForm}
+								class={styles.fakeTeamsForm}
 								submitButtonText="Add"
 								submitButtonTestId="add-fake-teams-button"
 								onSuccess={() => setPopoverOpen(false)}
 							>
-								{({ FormField }) => <FormField name="count" />}
+								{(form) => <form.FormField name="count" />}
 							</SendouForm>
 						</>
 					) : null}
-					{fakeTeamCount > 0 ? (
+					{props.fakeTeamCount > 0 ? (
 						<SendouButton
 							size="small"
 							variant="minimal-destructive"
@@ -255,10 +260,10 @@ function AddTeamPopover({ fakeTeamCount }: { fakeTeamCount: number }) {
 				</div>
 			</SendouPopover>
 			<FormWithConfirm
-				isOpen={confirmingDelete}
+				isOpen={confirmingDelete()}
 				onOpenChange={setConfirmingDelete}
 				fields={[["_action", "DELETE_FAKE_TEAMS"]]}
-				dialogHeading={`Delete all ${fakeTeamCount} fake teams?`}
+				dialogHeading={`Delete all ${props.fakeTeamCount} fake teams?`}
 				submitButtonText="Delete"
 			/>
 		</>
@@ -267,7 +272,7 @@ function AddTeamPopover({ fakeTeamCount }: { fakeTeamCount: number }) {
 
 function AddSubButton() {
 	const tournament = useTournament();
-	const [dialogOpen, setDialogOpen] = React.useState(false);
+	const [dialogOpen, setDialogOpen] = createSignal(false);
 
 	return (
 		<>
@@ -279,95 +284,96 @@ function AddSubButton() {
 			>
 				Add sub
 			</SendouButton>
-			{dialogOpen ? (
+			<Show when={dialogOpen()}>
 				<SendouDialog
 					heading="Add sub post on behalf of a user"
 					onClose={() => setDialogOpen(false)}
 				>
 					<SendouForm
 						schema={addSubForUserFormSchema}
-						action={tournamentSubsPage(tournament.ctx.id)}
+						action={tournamentSubsPage(tournament().ctx.id)}
 						onSuccess={() => setDialogOpen(false)}
 					>
-						{({ FormField }) => (
+						{(form) => (
 							<>
-								<FormField name="userId" />
-								<FormField name="message" />
+								<form.FormField name="userId" />
+								<form.FormField name="message" />
 							</>
 						)}
 					</SendouForm>
 				</SendouDialog>
-			) : null}
+			</Show>
 		</>
 	);
 }
 
-function TeamRow({
-	team,
-	maxRosterSize,
-	editPage,
-}: {
+function TeamRow(props: {
 	team: TournamentTeamFull;
 	maxRosterSize: number;
 	editPage: string;
 }) {
 	const tournament = useTournament();
 
-	const members = sortedMembers(team);
-	const logoSrc = team.logoUrl;
+	const members = () => sortedMembers(props.team);
 
 	return (
-		<tr data-testid="team-row" data-team-id={team.id}>
+		<tr data-testid="team-row" data-team-id={props.team.id}>
 			<td>
-				<div className="stack horizontal sm items-center">
-					<Avatar size="xxs" url={logoSrc} identiconInput={team.name} />
-					<Link
-						to={tournamentTeamPage({
-							tournamentId: tournament.ctx.id,
-							tournamentTeamId: team.id,
+				<div class="stack horizontal sm items-center">
+					<Avatar
+						size="xxs"
+						url={props.team.logoUrl}
+						identiconInput={props.team.name}
+					/>
+					<a
+						href={tournamentTeamPage({
+							tournamentId: tournament().ctx.id,
+							tournamentTeamId: props.team.id,
 						})}
-						className={clsx(styles.teamName, "truncate")}
+						class={[styles.teamName, "truncate"]}
 						data-testid="team-name"
 					>
-						{team.name}
-					</Link>
-					{team.droppedOut ? <DroppedOutPopover /> : null}
+						{props.team.name}
+					</a>
+					{props.team.droppedOut ? <DroppedOutPopover /> : null}
 				</div>
 			</td>
-			{!tournament.ctx.isFinalized ? (
+			{!tournament().ctx.isFinalized ? (
 				<td>
-					<TeamRowMenu team={team} editPage={editPage} />
+					<TeamRowMenu team={props.team} editPage={props.editPage} />
 				</td>
 			) : null}
 			<td>
-				<CheckInCell team={team} />
+				<CheckInCell team={props.team} />
 			</td>
-			{Array.from({ length: maxRosterSize }).map((_, i) => {
-				const member = members[i];
-				return (
-					<td key={`player-${i}`}>
-						{member ? (
-							<Link
-								to={userPage({ ...member, id: member.userId })}
-								className={clsx("stack horizontal xxs items-center", {
-									"font-bold": member.role === "OWNER",
-								})}
-							>
-								{member.role === "OWNER" ? "(C) " : null}
-								{member.username}
-							</Link>
-						) : null}
+			<Repeat count={props.maxRosterSize}>
+				{(i) => (
+					<td>
+						<Show when={members()[i]}>
+							{(member) => (
+								<a
+									href={userPage({ ...member(), id: member().userId })}
+									class={[
+										"stack horizontal xxs items-center",
+										{ "font-bold": member().role === "OWNER" },
+									]}
+								>
+									{member().role === "OWNER" ? "(C) " : null}
+									{member().username}
+								</a>
+							)}
+						</Show>
 					</td>
-				);
-			})}
+				)}
+			</Repeat>
 		</tr>
 	);
 }
 
-function CheckInCell({ team }: { team: TournamentTeamFull }) {
+function CheckInCell(props: { team: TournamentTeamFull }) {
 	const tournament = useTournament();
 
-	const scopes = checkInScopes(tournament, team);
+	const scopes = () => checkInScopes(tournament(), props.team);
 
 	return (
 		<SendouPopover
@@ -375,55 +381,54 @@ function CheckInCell({ team }: { team: TournamentTeamFull }) {
 			trigger={
 				<SendouButton
 					variant="minimal"
-					className={styles.checkInTrigger}
+					class={styles.checkInTrigger}
 					aria-label="Check-in status"
 				>
-					{scopes.map((scope) =>
-						scope.checkedIn ? (
-							<Check
-								key={scope.label}
-								className={styles.checkInMark}
-								aria-label={`${scope.label}: checked in`}
-							/>
-						) : (
-							<X
-								key={scope.label}
-								className={styles.checkInCross}
-								aria-label={`${scope.label}: not checked in`}
-							/>
-						),
-					)}
+					<For each={scopes()} keyed={(scope) => scope.label}>
+						{(scope) => (
+							<Show
+								when={scope().checkedIn}
+								fallback={
+									<X
+										class={styles.checkInCross}
+										aria-label={`${scope().label}: not checked in`}
+									/>
+								}
+							>
+								<Check
+									class={styles.checkInMark}
+									aria-label={`${scope().label}: checked in`}
+								/>
+							</Show>
+						)}
+					</For>
 				</SendouButton>
 			}
 		>
-			<ul className={styles.checkInScopes}>
-				{scopes.map((scope) => (
-					<li key={scope.label} className={styles.checkInScope}>
-						{scope.checkedIn ? (
-							<Check className={styles.checkInMark} aria-hidden />
-						) : (
-							<X className={styles.checkInCross} aria-hidden />
-						)}
-						<span className={styles.checkInScopeLabel}>{scope.label}</span>
-						<span className={styles.checkInScopeStatus}>
-							{scope.checkedIn ? "Checked in" : "Not checked in"}
-						</span>
-					</li>
-				))}
+			<ul class={styles.checkInScopes}>
+				<For each={scopes()} keyed={(scope) => scope.label}>
+					{(scope) => (
+						<li class={styles.checkInScope}>
+							{scope().checkedIn ? (
+								<Check class={styles.checkInMark} aria-hidden="true" />
+							) : (
+								<X class={styles.checkInCross} aria-hidden="true" />
+							)}
+							<span class={styles.checkInScopeLabel}>{scope().label}</span>
+							<span class={styles.checkInScopeStatus}>
+								{scope().checkedIn ? "Checked in" : "Not checked in"}
+							</span>
+						</li>
+					)}
+				</For>
 			</ul>
 		</SendouPopover>
 	);
 }
 
-function TeamRowMenu({
-	team,
-	editPage,
-}: {
-	team: TournamentTeamFull;
-	editPage: string;
-}) {
+function TeamRowMenu(props: { team: TournamentTeamFull; editPage: string }) {
 	const tournament = useTournament();
-	const [confirming, setConfirming] = React.useState<
+	const [confirming, setConfirming] = createSignal<
 		"CHECK_OUT" | "DELETE_TEAM" | "DROP_TEAM_OUT" | null
 	>(null);
 
@@ -431,21 +436,25 @@ function TeamRowMenu({
 		encType: "application/json",
 	});
 
-	const checkInOpen = tournament.regularCheckInStartInThePast;
-	const checkedIn = isTournamentCheckedIn(team);
-	const startingBracketStarted =
-		!tournament.bracketsMeta[tournament.startingBracketIdxOfTeam(team)].preview;
-	const bracketsRequiringCheckIn = checkInBracketsForTeam(tournament, team);
-	const eventLabelSuffix = tournament.bracketsMeta.some(isCheckInBracket)
-		? " (event)"
-		: "";
+	const checkInOpen = () => tournament().regularCheckInStartInThePast;
+	const checkedIn = () => isTournamentCheckedIn(props.team);
+	const startingBracketStarted = () =>
+		!tournament().bracketsMeta[
+			tournament().startingBracketIdxOfTeam(props.team)
+		].preview;
+	const bracketsRequiringCheckIn = () =>
+		checkInBracketsForTeam(tournament(), props.team).filter(
+			(bracket) => bracket.preview,
+		);
+	const eventLabelSuffix = () =>
+		tournament().bracketsMeta.some(isCheckInBracket) ? " (event)" : "";
 
 	return (
-		<div className="stack horizontal xs items-center">
+		<div class="stack horizontal xs items-center">
 			<LinkButton
 				size="miniscule"
 				icon={<Pencil />}
-				to={editPage}
+				to={props.editPage}
 				aria-label="Edit registration"
 			/>
 			<SendouMenu
@@ -458,78 +467,87 @@ function TeamRowMenu({
 					/>
 				}
 			>
-				{checkInOpen && checkedIn && !startingBracketStarted ? (
+				{checkInOpen() && checkedIn() && !startingBracketStarted() ? (
 					<SendouMenuItem
 						icon={<LogOut />}
 						onAction={() =>
-							tournament.hasStarted
+							tournament().hasStarted
 								? setConfirming("CHECK_OUT")
-								: submit("CHECK_OUT", { teamId: team.id, bracketIdx: 0 })
+								: submit("CHECK_OUT", { teamId: props.team.id, bracketIdx: 0 })
 						}
 					>
-						{`Check out${eventLabelSuffix}`}
+						{`Check out${eventLabelSuffix()}`}
 					</SendouMenuItem>
 				) : null}
-				{checkInOpen && !checkedIn && !tournament.hasStarted ? (
+				{checkInOpen() && !checkedIn() && !tournament().hasStarted ? (
 					<SendouMenuItem
 						icon={<LogIn />}
 						onAction={() =>
-							submit("CHECK_IN", { teamId: team.id, bracketIdx: 0 })
+							submit("CHECK_IN", { teamId: props.team.id, bracketIdx: 0 })
 						}
 					>
-						{`Check in${eventLabelSuffix}`}
+						{`Check in${eventLabelSuffix()}`}
 					</SendouMenuItem>
 				) : null}
-				{team.checkIns.length > 0
-					? bracketsRequiringCheckIn.map((bracket) => {
-							if (!bracket.preview) return null;
+				{props.team.checkIns.length > 0 ? (
+					<For
+						each={bracketsRequiringCheckIn()}
+						keyed={(bracket) => bracket.idx}
+					>
+						{(bracket) => {
+							const bracketCheckedIn = () =>
+								CheckIn.isCheckedInToBrackets(
+									props.team.checkIns,
+									CheckIn.sharedBracketIdxs(
+										bracket().idx,
+										tournament().ctx.settings.bracketProgression,
+									),
+								);
 
-							const bracketCheckedIn = CheckIn.isCheckedInToBrackets(
-								team.checkIns,
-								CheckIn.sharedBracketIdxs(
-									bracket.idx,
-									tournament.ctx.settings.bracketProgression,
-								),
-							);
-
-							return bracketCheckedIn ? (
-								<SendouMenuItem
-									key={bracket.idx}
-									icon={<LogOut />}
-									onAction={() =>
-										submit("CHECK_OUT", {
-											teamId: team.id,
-											bracketIdx: bracket.idx,
-										})
+							return (
+								<Show
+									when={bracketCheckedIn()}
+									fallback={
+										<SendouMenuItem
+											icon={<LogIn />}
+											onAction={() =>
+												submit("CHECK_IN", {
+													teamId: props.team.id,
+													bracketIdx: bracket().idx,
+												})
+											}
+										>
+											{`Check in (${bracket().name})`}
+										</SendouMenuItem>
 									}
 								>
-									{`Check out (${bracket.name})`}
-								</SendouMenuItem>
-							) : (
-								<SendouMenuItem
-									key={bracket.idx}
-									icon={<LogIn />}
-									onAction={() =>
-										submit("CHECK_IN", {
-											teamId: team.id,
-											bracketIdx: bracket.idx,
-										})
-									}
-								>
-									{`Check in (${bracket.name})`}
-								</SendouMenuItem>
+									<SendouMenuItem
+										icon={<LogOut />}
+										onAction={() =>
+											submit("CHECK_OUT", {
+												teamId: props.team.id,
+												bracketIdx: bracket().idx,
+											})
+										}
+									>
+										{`Check out (${bracket().name})`}
+									</SendouMenuItem>
+								</Show>
 							);
-						})
-					: null}
-				{tournament.hasStarted ? (
-					team.droppedOut ? (
+						}}
+					</For>
+				) : null}
+				{tournament().hasStarted ? (
+					props.team.droppedOut ? (
 						<SendouMenuItem
 							icon={<RotateCcw />}
-							onAction={() => submit("UNDO_DROP_TEAM_OUT", { teamId: team.id })}
+							onAction={() =>
+								submit("UNDO_DROP_TEAM_OUT", { teamId: props.team.id })
+							}
 						>
 							Undo drop out
 						</SendouMenuItem>
-					) : startingBracketStarted ? (
+					) : startingBracketStarted() ? (
 						<SendouMenuItem
 							icon={<LogOut />}
 							isDestructive
@@ -549,34 +567,40 @@ function TeamRowMenu({
 				)}
 			</SendouMenu>
 			<FormWithConfirm
-				isOpen={confirming === "CHECK_OUT"}
-				onOpenChange={(isOpen) => !isOpen && setConfirming(null)}
+				isOpen={confirming() === "CHECK_OUT"}
+				onOpenChange={(isOpen) => {
+					if (!isOpen) setConfirming(null);
+				}}
 				fields={[
 					["_action", "CHECK_OUT"],
-					["teamId", team.id],
+					["teamId", props.team.id],
 					["bracketIdx", 0],
 				]}
-				dialogHeading={`Check out "${team.name}"? The tournament has started so they can't be checked back in.`}
+				dialogHeading={`Check out "${props.team.name}"? The tournament has started so they can't be checked back in.`}
 				submitButtonText="Check out"
 			/>
 			<FormWithConfirm
-				isOpen={confirming === "DELETE_TEAM"}
-				onOpenChange={(isOpen) => !isOpen && setConfirming(null)}
+				isOpen={confirming() === "DELETE_TEAM"}
+				onOpenChange={(isOpen) => {
+					if (!isOpen) setConfirming(null);
+				}}
 				fields={[
 					["_action", "DELETE_TEAM"],
-					["teamId", team.id],
+					["teamId", props.team.id],
 				]}
-				dialogHeading={`Unregister "${team.name}" and delete its registration info?`}
+				dialogHeading={`Unregister "${props.team.name}" and delete its registration info?`}
 				submitButtonText="Unregister"
 			/>
 			<FormWithConfirm
-				isOpen={confirming === "DROP_TEAM_OUT"}
-				onOpenChange={(isOpen) => !isOpen && setConfirming(null)}
+				isOpen={confirming() === "DROP_TEAM_OUT"}
+				onOpenChange={(isOpen) => {
+					if (!isOpen) setConfirming(null);
+				}}
 				fields={[
 					["_action", "DROP_TEAM_OUT"],
-					["teamId", team.id],
+					["teamId", props.team.id],
 				]}
-				dialogHeading={`Drop "${team.name}" out of the tournament?`}
+				dialogHeading={`Drop "${props.team.name}" out of the tournament?`}
 				submitButtonText="Drop out"
 			/>
 		</div>

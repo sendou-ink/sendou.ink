@@ -1,6 +1,7 @@
-import * as React from "react";
+import { type Accessor, createEffect, createMemo } from "solid-js";
 import type { ChatRoomType } from "~/features/chat/chat-types";
 import { useEventStreamCatchUp } from "~/features/events/events-hooks";
+import { useExternalStore } from "~/hooks/useExternalStore";
 import {
 	type VoiceRoomState,
 	type VoiceSnapshot,
@@ -16,8 +17,8 @@ const SERVER_SNAPSHOT: VoiceSnapshot = {
 };
 const getServerSnapshot = () => SERVER_SNAPSHOT;
 
-export function useVoiceSnapshot(): VoiceSnapshot {
-	return React.useSyncExternalStore(
+export function useVoiceSnapshot(): Accessor<VoiceSnapshot> {
+	return useExternalStore(
 		voiceClient.subscribe,
 		voiceClient.getSnapshot,
 		getServerSnapshot,
@@ -25,36 +26,40 @@ export function useVoiceSnapshot(): VoiceSnapshot {
 }
 
 export function useVoiceRooms(
-	rooms: Array<{
-		id: number;
-		type: ChatRoomType;
-	}>,
-): Map<number, VoiceRoomState> {
+	rooms: Accessor<
+		Array<{
+			id: number;
+			type: ChatRoomType;
+		}>
+	>,
+): Accessor<Map<number, VoiceRoomState>> {
 	const snapshot = useVoiceSnapshot();
-	const voiceRoomIds = rooms.map((room) => room.id);
-	const voiceRoomIdsKey = voiceRoomIds.join(",");
+	const voiceRoomIds = () => rooms().map((room) => room.id);
+	const voiceRoomIdsKey = createMemo(() => voiceRoomIds().join(","));
 
-	React.useEffect(() => {
-		if (!voiceRoomIdsKey) return;
-		for (const roomId of voiceRoomIdsKey.split(",")) {
+	createEffect(voiceRoomIdsKey, (key) => {
+		if (!key) return;
+		for (const roomId of key.split(",")) {
 			void voiceClient.loadRoom(Number(roomId));
 		}
-	}, [voiceRoomIdsKey]);
+	});
 
 	useEventStreamCatchUp({
-		enabled: voiceRoomIds.length > 0,
+		enabled: () => voiceRoomIdsKey() !== "",
 		onCatchUp: () => {
-			for (const roomId of voiceRoomIds) void voiceClient.loadRoom(roomId);
+			for (const roomId of voiceRoomIds()) void voiceClient.loadRoom(roomId);
 		},
 	});
 
-	const roomsById = new Map<number, VoiceRoomState>();
-	for (const roomId of voiceRoomIds) {
-		const room = snapshot.roomsById.get(roomId);
-		if (room) roomsById.set(roomId, room);
-	}
+	return createMemo(() => {
+		const roomsById = new Map<number, VoiceRoomState>();
+		for (const roomId of voiceRoomIds()) {
+			const room = snapshot().roomsById.get(roomId);
+			if (room) roomsById.set(roomId, room);
+		}
 
-	return roomsById;
+		return roomsById;
+	});
 }
 
 /**
@@ -62,22 +67,25 @@ export function useVoiceRooms(
  * of `roomIds`, like their team chats of the earlier sets. A call in any other room stays put and `null` (e.g. between
  * sets) moves nothing, so joining a room or switching to another stays the user's choice.
  */
-export function useVoiceFollow({
-	roomIds,
-	targetRoomId,
-}: {
-	roomIds: number[];
-	targetRoomId: number | null;
-}) {
-	const roomIdsKey = roomIds.join(",");
+export function useVoiceFollow(
+	options: Accessor<{
+		roomIds: number[];
+		targetRoomId: number | null;
+	}>,
+) {
+	const roomIdsKey = createMemo(() => options().roomIds.join(","));
+	const targetRoomId = createMemo(() => options().targetRoomId);
 
 	// syncs the external call with the room the loader says the user belongs in
-	React.useEffect(() => {
-		if (targetRoomId === null || !roomIdsKey) return;
+	createEffect(
+		() => ({ key: roomIdsKey(), target: targetRoomId() }),
+		({ key, target }) => {
+			if (target === null || !key) return;
 
-		void voiceClient.follow({
-			roomIds: roomIdsKey.split(",").map(Number),
-			targetRoomId,
-		});
-	}, [roomIdsKey, targetRoomId]);
+			void voiceClient.follow({
+				roomIds: key.split(",").map(Number),
+				targetRoomId: target,
+			});
+		},
+	);
 }

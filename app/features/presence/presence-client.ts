@@ -45,7 +45,7 @@ export interface PresenceClient {
 	/** Adds the user to the watched set (reference counted, replayed on every reconnect). Returns an unwatch function. */
 	watch: (userId: number) => () => void;
 	getSnapshot: () => PresenceSnapshot;
-	/** Subscribes to snapshot changes, for `useSyncExternalStore`. Returns an unsubscribe function. */
+	/** Subscribes to snapshot changes, for `useExternalStore`. Returns an unsubscribe function. */
 	subscribe: (listener: () => void) => () => void;
 }
 

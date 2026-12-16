@@ -1,7 +1,5 @@
-import { createMemoryRouter, RouterProvider } from "react-router";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import { render } from "vitest-browser-react";
 import { FormField } from "~/form/FormField";
 import type { WeaponPoolItem } from "~/form/fields/WeaponPoolFormField";
 import { SendouForm, useFormFieldContext } from "~/form/SendouForm";
@@ -11,23 +9,21 @@ import type {
 	StageId,
 } from "~/modules/in-game-lists/types";
 import { localDateToDayMonthYear } from "~/utils/dates";
+import { render } from "~/utils/test-render";
 import { vodFormBaseSchema } from "../vods-schemas";
 
 let mockFetcherData: { fieldErrors?: Record<string, string> } | undefined;
 
-vi.mock("react-router", async () => {
-	const actual = await vi.importActual("react-router");
-	return {
-		...actual,
-		useFetcher: () => ({
-			get data() {
-				return mockFetcherData;
-			},
-			state: "idle",
-			submit: vi.fn(),
-		}),
-	};
-});
+vi.mock("~/glue/fetcher", () => ({
+	useFetcher: () => ({
+		data: () => mockFetcherData,
+		state: () => "idle",
+		submit: vi.fn(),
+		load: vi.fn(),
+	}),
+	pendingFetchers: () => 0,
+	pendingSubmissions: () => 0,
+}));
 
 interface MatchDefaults {
 	startsAt?: string;
@@ -71,29 +67,19 @@ function createDefaultValues(overrides?: {
 function renderForm(options?: {
 	defaultValues?: { matches?: MatchDefaults[]; [key: string]: unknown };
 }) {
-	const router = createMemoryRouter(
-		[
-			{
-				path: "/",
-				element: (
-					<SendouForm
-						title="Test VOD Form"
-						schema={vodFormBaseSchema}
-						defaultValues={createDefaultValues(options?.defaultValues)}
-					>
-						{Object.keys(vodFormBaseSchema.entries)
-							.filter((name) => name !== "pov")
-							.map((name) => (
-								<FormField key={name} name={name} />
-							))}
-					</SendouForm>
-				),
-			},
-		],
-		{ initialEntries: ["/"] },
-	);
-
-	return render(<RouterProvider router={router} />);
+	return render(() => (
+		<SendouForm
+			title="Test VOD Form"
+			schema={vodFormBaseSchema}
+			defaultValues={createDefaultValues(options?.defaultValues)}
+		>
+			{Object.keys(vodFormBaseSchema.entries)
+				.filter((name) => name !== "pov")
+				.map((name) => (
+					<FormField name={name} />
+				))}
+		</SendouForm>
+	));
 }
 
 describe("VodForm", () => {
@@ -234,7 +220,8 @@ describe("VodForm", () => {
 
 			function CaptureSetItemField() {
 				const { values, setValueFromPrev } = useFormFieldContext();
-				const matches = values.matches as Array<Record<string, unknown>>;
+				const matches = () =>
+					values().matches as Array<Record<string, unknown>>;
 
 				setItemFieldRef = (field: string, value: unknown) => {
 					setValueFromPrev("matches", (prev) => {
@@ -248,39 +235,29 @@ describe("VodForm", () => {
 				return (
 					<div data-testid="values">
 						{JSON.stringify({
-							weaponsTeamOne: matches[0]?.weaponsTeamOne,
-							weaponsTeamTwo: matches[0]?.weaponsTeamTwo,
+							weaponsTeamOne: matches()[0]?.weaponsTeamOne,
+							weaponsTeamTwo: matches()[0]?.weaponsTeamTwo,
 						})}
 					</div>
 				);
 			}
 
-			const router = createMemoryRouter(
-				[
-					{
-						path: "/",
-						element: (
-							<SendouForm
-								title="Test VOD Form"
-								schema={vodFormBaseSchema}
-								defaultValues={createDefaultValues({
-									matches: [
-										{
-											weaponsTeamOne: [],
-											weaponsTeamTwo: [],
-										},
-									],
-								})}
-							>
-								{() => <CaptureSetItemField />}
-							</SendouForm>
-						),
-					},
-				],
-				{ initialEntries: ["/"] },
-			);
-
-			const screen = await render(<RouterProvider router={router} />);
+			const screen = await render(() => (
+				<SendouForm
+					title="Test VOD Form"
+					schema={vodFormBaseSchema}
+					defaultValues={createDefaultValues({
+						matches: [
+							{
+								weaponsTeamOne: [],
+								weaponsTeamTwo: [],
+							},
+						],
+					})}
+				>
+					{() => <CaptureSetItemField />}
+				</SendouForm>
+			));
 
 			const teamOneWeapons = [
 				{ id: 0 as MainWeaponId, isFavorite: false },

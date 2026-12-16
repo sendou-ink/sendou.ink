@@ -1,12 +1,13 @@
-import clsx from "clsx";
-import { Mic, MicOff, TriangleAlert } from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
+import type { JSX } from "@solidjs/web";
 import * as R from "remeda";
+import { For, Show } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
+import { Mic, MicOff, TriangleAlert } from "~/components/icons/lucide";
 import type { BroadcastAudioFeed } from "~/features/broadcast/broadcast-types";
 import type * as AudioFeeds from "~/features/broadcast/core/AudioFeeds";
 import { useActionSubmit } from "~/hooks/useActionSubmit";
+import { useExternalStore } from "~/hooks/useExternalStore";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useVolumeFader } from "../broadcast-cast-hooks";
 import { broadcastActionSchema } from "../broadcast-cast-schemas";
 import type { BroadcastCaster } from "../broadcast-cast-types";
@@ -25,133 +26,126 @@ type FeedStatus = "connected" | "disconnected" | "unknown";
  * stands out, so a dropped caster is noticed before going back on air. All of them can be muted at once, their
  * volumes staying as they are and their meters turning gray.
  */
-export function CasterMixer({
-	casters,
-	areCastersMuted,
-	feedStore,
-	ref,
-}: {
+export function CasterMixer(props: {
 	casters: BroadcastCaster[];
 	areCastersMuted: boolean;
 	feedStore: AudioFeeds.Store;
-	ref?: React.Ref<HTMLElement>;
+	ref?: (element: HTMLElement) => void;
 }) {
 	const { t } = useTranslation(["broadcast"]);
-	const feeds = useFeeds(feedStore);
-	const mixedCasters = castersOnFeed(casters);
-
-	if (mixedCasters.length === 0) return null;
+	const feeds = useFeeds(() => props.feedStore);
+	const mixedCasters = () => castersOnFeed(props.casters);
 
 	return (
-		<section
-			ref={ref}
-			className="stack sm"
-			aria-label={t("broadcast:dashboard.mixer.header")}
-		>
-			<div className="stack horizontal sm items-center justify-between">
-				<span className="text-sm font-semi-bold">
-					{t("broadcast:dashboard.mixer.header")}
-				</span>
-				<MuteAllButton areCastersMuted={areCastersMuted} />
-			</div>
-			<div className={styles.mixer}>
-				{mixedCasters.map((caster) => (
-					<CasterStrip
-						key={caster.userId}
-						caster={caster}
-						isMuted={areCastersMuted}
-						feed={feeds.get(caster.userId) ?? null}
-					/>
-				))}
-			</div>
-		</section>
+		<Show when={mixedCasters().length > 0}>
+			<section
+				ref={(element) => props.ref?.(element)}
+				class="stack sm"
+				aria-label={t("broadcast:dashboard.mixer.header")}
+			>
+				<div class="stack horizontal sm items-center justify-between">
+					<span class="text-sm font-semi-bold">
+						{t("broadcast:dashboard.mixer.header")}
+					</span>
+					<MuteAllButton areCastersMuted={props.areCastersMuted} />
+				</div>
+				<div class={styles.mixer}>
+					<For each={mixedCasters()} keyed={(caster) => caster.userId}>
+						{(caster) => (
+							<CasterStrip
+								caster={caster()}
+								isMuted={props.areCastersMuted}
+								feed={feeds().get(caster().userId) ?? null}
+							/>
+						)}
+					</For>
+				</div>
+			</section>
+		</Show>
 	);
 }
 
 /** Warns of the casters whose VDO.ninja stream OBS hears as down, nothing while every one is connected. */
-export function CasterFeedsHealth({
-	casters,
-	feedStore,
-	onClick,
-}: {
+export function CasterFeedsHealth(props: {
 	casters: BroadcastCaster[];
 	feedStore: AudioFeeds.Store;
 	onClick: () => void;
 }) {
 	const { t } = useTranslation(["broadcast"]);
-	const feeds = useFeeds(feedStore);
-	const disconnected = casters.filter(
-		(caster) =>
-			caster.vdoNinjaUrl &&
-			feedStatus(feeds.get(caster.userId)) === "disconnected",
-	);
-
-	if (disconnected.length === 0) return null;
+	const feeds = useFeeds(() => props.feedStore);
+	const disconnected = () =>
+		props.casters.filter(
+			(caster) =>
+				caster.vdoNinjaUrl &&
+				feedStatus(feeds().get(caster.userId)) === "disconnected",
+		);
 
 	return (
-		<SendouButton
-			size="small"
-			variant="outlined-destructive"
-			icon={<TriangleAlert />}
-			onClick={onClick}
-			testId="broadcast-casters-disconnected"
-		>
-			{t("broadcast:dashboard.health.castersDisconnected", {
-				names: disconnected.map((caster) => caster.name).join(", "),
-			})}
-		</SendouButton>
+		<Show when={disconnected().length > 0}>
+			<SendouButton
+				size="small"
+				variant="outlined-destructive"
+				icon={<TriangleAlert />}
+				onClick={() => props.onClick()}
+				testId="broadcast-casters-disconnected"
+			>
+				{t("broadcast:dashboard.health.castersDisconnected", {
+					names: disconnected()
+						.map((caster) => caster.name)
+						.join(", "),
+				})}
+			</SendouButton>
+		</Show>
 	);
 }
 
-function MuteAllButton({ areCastersMuted }: { areCastersMuted: boolean }) {
+function MuteAllButton(props: { areCastersMuted: boolean }) {
 	const { t } = useTranslation(["broadcast"]);
 	const { submit } = useActionSubmit(broadcastActionSchema);
 
 	return (
 		<SendouButton
 			size="small"
-			variant={areCastersMuted ? "destructive" : "outlined"}
-			icon={areCastersMuted ? <MicOff /> : <Mic />}
+			variant={props.areCastersMuted ? "destructive" : "outlined"}
+			icon={props.areCastersMuted ? <MicOff /> : <Mic />}
 			onClick={() =>
-				submit("SET_CASTERS_MUTED", { areCastersMuted: !areCastersMuted })
+				submit("SET_CASTERS_MUTED", {
+					areCastersMuted: !props.areCastersMuted,
+				})
 			}
 			testId="broadcast-mute-casters"
 		>
-			{areCastersMuted
+			{props.areCastersMuted
 				? t("broadcast:dashboard.mixer.unmuteAll")
 				: t("broadcast:dashboard.mixer.muteAll")}
 		</SendouButton>
 	);
 }
 
-function CasterStrip({
-	caster,
-	isMuted,
-	feed,
-}: {
+function CasterStrip(props: {
 	caster: BroadcastCaster;
 	isMuted: boolean;
 	feed: BroadcastAudioFeed | null;
 }) {
 	const { t } = useTranslation(["broadcast"]);
-	const status = feedStatus(feed);
+	const status = () => feedStatus(props.feed);
 
 	return (
 		<div
-			className={styles.strip}
-			data-status={status}
-			data-testid={`broadcast-caster-strip-${caster.userId}`}
+			class={styles.strip}
+			data-status={status()}
+			data-testid={`broadcast-caster-strip-${props.caster.userId}`}
 		>
 			<Fader
-				caster={caster}
-				isMuted={isMuted}
-				loudness={feed?.isConnected ? feed.loudness : 0}
+				caster={props.caster}
+				isMuted={props.isMuted}
+				loudness={props.feed?.isConnected ? props.feed.loudness : 0}
 			/>
-			<span className={clsx(styles.name, "truncate")} title={caster.name}>
-				{caster.name}
+			<span class={[styles.name, "truncate"]} title={props.caster.name}>
+				{props.caster.name}
 			</span>
-			<span className={styles.status}>
-				{t(`broadcast:dashboard.mixer.${status}`)}
+			<span class={styles.status}>
+				{t(`broadcast:dashboard.mixer.${status()}`)}
 			</span>
 		</div>
 	);
@@ -162,11 +156,7 @@ function CasterStrip({
  * casters form. VDO.ninja measures the caster before the volume, so the meter applies the fader itself, following it
  * as it moves.
  */
-function Fader({
-	caster,
-	isMuted,
-	loudness,
-}: {
+function Fader(props: {
 	caster: BroadcastCaster;
 	isMuted: boolean;
 	loudness: number;
@@ -174,52 +164,57 @@ function Fader({
 	const { t } = useTranslation(["broadcast"]);
 	const { submit } = useActionSubmit(broadcastActionSchema);
 	const { volume, change, release } = useVolumeFader({
-		saved: caster.volume,
+		saved: () => props.caster.volume,
 		save: (newVolume) =>
-			submit("SET_CASTER_VOLUME", { userId: caster.userId, volume: newVolume }),
+			submit("SET_CASTER_VOLUME", {
+				userId: props.caster.userId,
+				volume: newVolume,
+			}),
 	});
-	const level = R.clamp((loudness * volume) / 100 / FULL_METER_LOUDNESS, {
-		min: 0,
-		max: 1,
-	});
+	const level = () =>
+		R.clamp((props.loudness * volume()) / 100 / FULL_METER_LOUDNESS, {
+			min: 0,
+			max: 1,
+		});
 
 	return (
 		<>
-			<div className={styles.channels}>
+			<div class={styles.channels}>
 				<div
-					className={styles.meter}
-					data-muted={isMuted || undefined}
-					style={{ "--level": level } as React.CSSProperties}
-					data-testid={`broadcast-caster-meter-${caster.userId}`}
-					aria-hidden
+					class={styles.meter}
+					data-muted={props.isMuted ? "true" : undefined}
+					style={{ "--level": level() } as JSX.CSSProperties}
+					data-testid={`broadcast-caster-meter-${props.caster.userId}`}
+					aria-hidden="true"
 				>
-					<div className={styles.meterLevel} />
+					<div class={styles.meterLevel} />
 				</div>
 				<input
 					type="range"
-					className={styles.fader}
+					class={styles.fader}
 					min={0}
 					max={100}
-					value={volume}
-					onChange={(event) => change(Number(event.target.value))}
+					value={volume()}
+					onInput={(event) => change(Number(event.currentTarget.value))}
 					onPointerUp={release}
 					onKeyUp={release}
 					onBlur={release}
 					aria-label={t("broadcast:dashboard.mixer.volume", {
-						name: caster.name,
+						name: props.caster.name,
 					})}
-					data-testid={`broadcast-caster-volume-${caster.userId}`}
+					data-testid={`broadcast-caster-volume-${props.caster.userId}`}
 				/>
 			</div>
-			<span className={styles.volume}>{volume}%</span>
+			<span class={styles.volume}>{volume()}%</span>
 		</>
 	);
 }
 
-function useFeeds(feedStore: AudioFeeds.Store) {
-	return React.useSyncExternalStore(
-		feedStore.subscribe,
-		feedStore.getSnapshot,
+/** The store's feeds, none on the server and as the page hydrates. */
+function useFeeds(feedStore: () => AudioFeeds.Store) {
+	return useExternalStore(
+		(listener) => feedStore().subscribe(listener),
+		() => feedStore().getSnapshot(),
 		() => NO_FEEDS,
 	);
 }

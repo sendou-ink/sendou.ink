@@ -1,17 +1,15 @@
-import { Check } from "lucide-react";
-import * as React from "react";
-import { Trans, useTranslation } from "react-i18next";
-import type { MetaFunction } from "react-router";
 import { Badge } from "~/components/Badge";
-import { LinkButton } from "~/components/elements/Button";
+import { LinkButton, SendouButton } from "~/components/elements/Button";
+import { SendouPopover } from "~/components/elements/Popover";
+import { Check } from "~/components/icons/lucide";
 import { Main } from "~/components/Main";
+import { Trans, useTranslation } from "~/modules/i18n/useTranslation";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags } from "~/utils/remix";
 import {
 	PATREON_HOW_TO_CONNECT_DISCORD_URL,
 	SENDOU_INK_PATREON_URL,
 } from "~/utils/urls";
-import { SendouButton } from "../../../components/elements/Button";
-import { SendouPopover } from "../../../components/elements/Popover";
 import styles from "./support.module.css";
 
 export const meta: MetaFunction = (args) => {
@@ -162,8 +160,8 @@ export default function SupportPage() {
 	const { t } = useTranslation();
 
 	return (
-		<Main className="stack lg">
-			<div className="stack md">
+		<Main class="stack lg">
+			<div class="stack md">
 				<p>{t("support.intro.first")}</p>
 				<p>{t("support.intro.second")}</p>
 				<SupportTable />
@@ -172,23 +170,28 @@ export default function SupportPage() {
 				size="big"
 				to={SENDOU_INK_PATREON_URL}
 				isExternal
-				className="mx-auto"
+				class="mx-auto"
 			>
 				{t("support.action")}
 			</LinkButton>
-			<p className="text-sm text-lighter">
-				<Trans t={t} i18nKey="support.footer">
-					After becoming a new patron you should connect{" "}
-					<a
-						href={PATREON_HOW_TO_CONNECT_DISCORD_URL}
-						target="_blank"
-						rel="noreferrer"
-					>
-						your Discord on Patreon.com
-					</a>
-					. Afterwards the perks will take effect within an hour. If any
-					questions or problems contact Sendou for support.
-				</Trans>
+			<p class="text-sm text-lighter">
+				<Trans
+					t={t as (key: string) => string}
+					i18nKey="support.footer"
+					components={[
+						(text) => text,
+						(text) => text,
+						(text) => (
+							<a
+								href={PATREON_HOW_TO_CONNECT_DISCORD_URL}
+								target="_blank"
+								rel="noreferrer"
+							>
+								{text}
+							</a>
+						),
+					]}
+				/>
 			</p>
 		</Main>
 	);
@@ -197,22 +200,22 @@ export default function SupportPage() {
 function SupportTable() {
 	const { t } = useTranslation();
 	return (
-		<div className={styles.table}>
+		<div class={styles.table}>
 			<div />
 			<div>Support</div>
 			<div>Supporter</div>
 			<div>Supporter+</div>
 			{PERKS.map((perk) => {
 				return (
-					<React.Fragment key={perk.name}>
-						<div className="justify-self-start">
+					<>
+						<div class="justify-self-start">
 							{t(`support.perk.${perk.name}`)}
 							{perk.extraInfo ? (
 								<>
 									{" "}
 									<SendouPopover
 										trigger={
-											<SendouButton className={styles.popoverTrigger}>
+											<SendouButton class={styles.popoverTrigger}>
 												?
 											</SendouButton>
 										}
@@ -223,7 +226,7 @@ function SupportTable() {
 							) : null}
 						</div>
 						<div>
-							{perk.tier === 1 ? <Check className={styles.checkmark} /> : null}
+							{perk.tier === 1 ? <Check class={styles.checkmark} /> : null}
 						</div>
 						{perk.name === "badge" ? (
 							<div>
@@ -235,7 +238,7 @@ function SupportTable() {
 							</div>
 						) : (
 							<div>
-								{perk.tier <= 2 ? <Check className={styles.checkmark} /> : null}
+								{perk.tier <= 2 ? <Check class={styles.checkmark} /> : null}
 							</div>
 						)}
 						{perk.name === "badge" ? (
@@ -251,10 +254,10 @@ function SupportTable() {
 							</div>
 						) : (
 							<div>
-								{perk.tier <= 3 ? <Check className={styles.checkmark} /> : null}
+								{perk.tier <= 3 ? <Check class={styles.checkmark} /> : null}
 							</div>
 						)}
-					</React.Fragment>
+					</>
 				);
 			})}
 		</div>

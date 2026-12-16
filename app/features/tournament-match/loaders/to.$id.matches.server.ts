@@ -1,9 +1,9 @@
-import { type LoaderFunctionArgs, redirect } from "react-router";
 import * as R from "remeda";
 import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import { tournamentFromParams } from "~/features/tournament-bracket/core/Tournament.server";
 import { tournamentBracketsPage } from "~/features/tournament-bracket/tournament-bracket-urls";
 import { databaseTimestampNow } from "~/utils/dates";
+import { type LoaderFunctionArgs, redirect } from "~/utils/http";
 import type { SerializeFrom } from "~/utils/remix";
 import * as LeagueScheduling from "../core/LeagueScheduling";
 import * as TournamentMatchRepository from "../TournamentMatchRepository.server";

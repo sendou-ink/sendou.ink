@@ -1,14 +1,8 @@
-import type { MetaFunction } from "react-router";
 import { BroadcastDesignCanvas } from "~/features/broadcast/components/BroadcastDesignCanvas";
-import { fixedLanguageMiddleware } from "~/modules/i18n/i18next.server";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { CAST_SCENE_SET } from "../components/CastScene";
-import type { Route } from "./+types/to.$id.broadcast.$channel.design.canvas";
-
-export const middleware: Route.MiddlewareFunction[] = [
-	fixedLanguageMiddleware("en"),
-];
 
 export const handle: SendouRouteHandle = {
 	i18n: ["broadcast"],

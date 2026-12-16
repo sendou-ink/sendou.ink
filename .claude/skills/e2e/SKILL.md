@@ -88,11 +88,11 @@ Live events run on an in-process event bus per worker server (SSE, see `app/feat
 
 Other known sources, each handled once in the helpers or page objects:
 - YouTube is stubbed (a fake `window.YT` init script, its hosts cut off at DNS): the real player loads from the internet at its own pace and, arriving mid-test, closed an open select on the VoD form
-- Never block or stub with a context-wide `context.route`: any route turns off the browser's HTTP cache, so every navigation refetches all ~200 script chunks and hydration crawls under load. Keep routes to the page and test that needs them
-- dnd-kit stops every click in the document for 50ms after a drop; drag helpers end with `waitForDropToSettle` so the next click lands
+- Never block or stub with a context-wide `context.route`: any route turns off the browser's HTTP cache, so every navigation refetches every script chunk and hydration crawls under load. Keep routes to the page and test that needs them
+- the drag and drop (`app/components/DragAndDrop.tsx`) stops every click in the document for 50ms after a drop; drag helpers end with `waitForDropToSettle` so the next click lands
 - A tab or link clicked before hydration (after a raw `page.reload()`, say) loads the target as a new document and the click after it is lost; reload through the page object's `reload()` which waits for hydration
 - Popovers close on navigation in a passive effect, so for a frame the old panel and the new page both show the same names; scope locators to `main` where a name can appear in both
-- React Router drops a fetcher's redirect when a navigation (a revalidation included) started after the submission; broadcast revalidations are jittered up to 1.5s after a live event, so one could land mid-submission and the action silently did nothing. `holdRevalidationsDuring` (used by `useActionSubmit` and `SendouForm`) defers them until the submission settles, and `useHoldRevalidationsDuringSubmissions` (mounted in `ChatProvider`) does the same for any other submission, e.g. a plain `<fetcher.Form>`
+- A revalidation landing mid-submission could drop the submission's redirect, and broadcast revalidations are jittered up to 1.5s after a live event, so one could land mid-submission and the action silently did nothing. `holdRevalidationsDuring` (used by `useActionSubmit` and `SendouForm`) defers them until the submission settles, and `useHoldRevalidationsDuringSubmissions` (mounted in `ChatProvider`) does the same for any other submission, e.g. a plain `<fetcher.Form>`
 
 ## Test pattern reference
 
@@ -121,13 +121,13 @@ Key rules:
 - Use `navigate()` instead of `page.goto()` — it waits for hydration (page objects' `goto()` methods wrap it)
 - Use `submit()` instead of clicking submit buttons directly — it waits for the POST response. The form helper's `form.submit()` (`createFormHelpers`) does the same
 - A second logged in browser (live updates between two users) comes from the `secondUser` fixture: `const other = await secondUser(userId)` gives `other.page`, closed when the test ends. A context with no session and its own options (another locale, an OBS browser source) comes from the `openContext` fixture. Never `browser.newContext()` directly: the fixtures close the context when the test fails and check it like the test's own
-- Besides its own assertions a test fails on a React hydration error, an uncaught error in the page and a request the server answered with a 5xx, in any of its contexts
+- Besides its own assertions a test fails on a hydration error, an uncaught error in the page and a request the server answered with a 5xx, in any of its contexts
 - A lobby in a started or played state comes from `progressLobby` (`e2e/helpers/lobby.ts`), which has the server run the progression; clicking a lobby forward is for the tests that are about those clicks
 - No calendar dates in specs (`new Date(2027, …)` turns into the past): build times relative to now (`inHours`, `inDays`, `upcomingTournamentTimes`), and open the calendar on the event's own day (`calendarSlot` in `e2e/helpers/calendar-slot.ts` with `CalendarPage.goto(day)`), as `/calendar` shows only the current Mon–Sun week
 - An assertion that something is absent needs one before it proving the page or section had rendered, and a URL assertion needs one on what the target page shows: the URL changes a commit before the page does
 - Switches are set with `setSwitch(locator, checked)`, which fails if the switch does not take the state — never `click({ force: true })`
 - Use `impersonate(page, userId?)` to authenticate. Default is admin (ADMIN_ID); prefer N-ZAP (`NZAP_TEST_ID`) when the flow doesn't need admin rights
-- Avoid `page.waitForTimeout` — use assertions or `waitFor` patterns instead (the one exception is `waitForDropToSettle`, dnd-kit's post-drop window has nothing observable to wait on)
+- Avoid `page.waitForTimeout` — use assertions or `waitFor` patterns instead (the one exception is `waitForDropToSettle`, the post-drop click suppression has nothing observable to wait on)
 - Import `test` from `./helpers/playwright` (not from `@playwright/test`) — it includes worker port fixtures and the database reset
 - Factory writes must be followed by a helper that talks to the server (`navigate`, `impersonate`, `submit`) or the test fails with "writes the server never saw"
 

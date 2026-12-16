@@ -1,5 +1,4 @@
-import clsx from "clsx";
-import { Link } from "react-router";
+import { Show } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { Image, ModeImage, StageImage } from "~/components/Image";
 import { LocaleTime } from "~/components/LocaleTime";
@@ -27,10 +26,7 @@ import {
 } from "./FeedParts";
 import partsStyles from "./FeedParts.module.css";
 
-export function communityItemContent(
-	item: FeedItem,
-	_now: number,
-): FeedItemContent | null {
+export function communityItemContent(item: FeedItem): FeedItemContent | null {
 	switch (item.type) {
 		case "FRIEND_NEW": {
 			const { data } = item;
@@ -57,11 +53,11 @@ export function communityItemContent(
 					</>
 				),
 				body: (
-					<div className={clsx(partsStyles.inset, partsStyles.rowNoWrap)}>
+					<div class={[partsStyles.inset, partsStyles.rowNoWrap]}>
 						<Avatar user={data.actor} size="sm" />
 						<div>
-							<div className="font-semi-bold">{data.actor.username}</div>
-							<div className="text-xs text-lighter">
+							<div class="font-semi-bold">{data.actor.username}</div>
+							<div class="text-xs text-lighter">
 								{data.setWins}–{data.setLosses} as teammates · not friends yet
 							</div>
 						</div>
@@ -92,15 +88,12 @@ export function communityItemContent(
 					</>
 				),
 				body: (
-					<div className={partsStyles.row}>
+					<div class={partsStyles.row}>
 						{data.rows.map((row) => (
-							<span
-								key={row.user.id}
-								className={clsx(partsStyles.inset, partsStyles.rowNoWrap)}
-							>
+							<span class={[partsStyles.inset, partsStyles.rowNoWrap]}>
 								<Avatar user={row.user} size="xxs" />
 								<UserName user={row.user} />
-								<span className={styles.plusTier}>
+								<span class={styles.plusTier}>
 									<Image
 										path={navIconUrl("plus")}
 										alt="Plus Server"
@@ -127,28 +120,20 @@ export function communityItemContent(
 							<b>{data.count} players</b>
 						)}{" "}
 						{data.count === 1 ? "was" : "were"} suggested to{" "}
-						<Link
-							to={plusSuggestionPage({ tier: data.tier })}
-							className="font-bold"
-						>
+						<a href={plusSuggestionPage({ tier: data.tier })} class="font-bold">
 							+{data.tier}
-						</Link>
+						</a>
 					</>
 				),
 				body: (
 					<>
-						<div className={partsStyles.list}>
+						<div class={partsStyles.list}>
 							{data.rows.map((row) => (
-								<div key={row.user.id} className={partsStyles.digestRow}>
+								<div class={partsStyles.digestRow}>
 									<Avatar user={row.user} size="xxs" />
-									<div className={partsStyles.grow}>
+									<div class={partsStyles.grow}>
 										<UserName user={row.user} />
-										<div
-											className={clsx(
-												partsStyles.ellipsis,
-												"text-xs text-lighter",
-											)}
-										>
+										<div class={[partsStyles.ellipsis, "text-xs text-lighter"]}>
 											{row.text}
 										</div>
 									</div>
@@ -156,7 +141,7 @@ export function communityItemContent(
 							))}
 						</div>
 						{moreCount > 0 ? (
-							<div className="text-xs text-lighter">
+							<div class="text-xs text-lighter">
 								+{moreCount} more suggested
 							</div>
 						) : null}
@@ -172,15 +157,13 @@ export function communityItemContent(
 				line: (
 					<>
 						New article:{" "}
-						<Link to={articlePage(data.slug)} className="font-bold">
+						<a href={articlePage(data.slug)} class="font-bold">
 							{data.title}
-						</Link>
+						</a>
 					</>
 				),
 				body: (
-					<div className="text-xs text-lighter">
-						by {data.authors.join(", ")}
-					</div>
+					<div class="text-xs text-lighter">by {data.authors.join(", ")}</div>
 				),
 			};
 		}
@@ -194,10 +177,10 @@ export function communityItemContent(
 					</>
 				),
 				body: (
-					<div className="stack sm">
+					<div class="stack sm">
 						{data.entries.map((entry) => (
-							<div key={entry.headline} className={partsStyles.inset}>
-								<div className={partsStyles.rowNoWrap}>
+							<div class={partsStyles.inset}>
+								<div class={partsStyles.rowNoWrap}>
 									{entry.navItems?.[0] ? (
 										<Image
 											path={navIconUrl(entry.navItems[0])}
@@ -206,14 +189,14 @@ export function communityItemContent(
 											containerClassName={partsStyles.noShrink}
 										/>
 									) : null}
-									<span className="font-semi-bold">
+									<span class="font-semi-bold">
 										{entry.headline.replaceAll("**", "")}
 									</span>
 								</div>
 								{entry.bullets && entry.bullets.length > 0 ? (
-									<ul className="text-xs text-lighter">
+									<ul class="text-xs text-lighter">
 										{entry.bullets.slice(0, 3).map((bullet) => (
-											<li key={bullet}>{bullet.replaceAll("**", "")}</li>
+											<li>{bullet.replaceAll("**", "")}</li>
 										))}
 									</ul>
 								) : null}
@@ -238,16 +221,13 @@ export function communityItemContent(
 				),
 				body: (
 					<>
-						<div className={partsStyles.list}>
+						<div class={partsStyles.list}>
 							{data.rotations
 								.slice(0, FEED_ROTATION_MAX_LISTED)
 								.map((rotation) => (
-									<div
-										key={`${rotation.type}-${rotation.startsAt}`}
-										className={styles.rotationRow}
-									>
-										<div className="whitespace-nowrap">
-											<div className="text-sm font-semi-bold">
+									<div class={styles.rotationRow}>
+										<div class="whitespace-nowrap">
+											<div class="text-sm font-semi-bold">
 												<LocaleTime
 													inline
 													date={rotation.startsAt}
@@ -259,10 +239,7 @@ export function communityItemContent(
 												/>
 											</div>
 											<div
-												className={clsx(
-													partsStyles.rowNoWrap,
-													"text-xs text-lighter",
-												)}
+												class={[partsStyles.rowNoWrap, "text-xs text-lighter"]}
 											>
 												<ModeImage
 													mode={rotation.mode}
@@ -272,16 +249,16 @@ export function communityItemContent(
 												{rotationTypeLabel(rotation.type)}
 											</div>
 										</div>
-										<div className={styles.rotationStages}>
+										<div class={styles.rotationStages}>
 											{rotation.stageIds.map((stageId) => (
 												<StageImage
-													key={stageId}
 													stageId={stageId}
 													width={96}
-													className={clsx(styles.rotationStage, {
-														[styles.rotationStageOff]:
-															!rotation.matchingStageIds.includes(stageId),
-													})}
+													class={
+														rotation.matchingStageIds.includes(stageId)
+															? styles.rotationStage
+															: `${styles.rotationStage} ${styles.rotationStageOff}`
+													}
 												/>
 											))}
 										</div>
@@ -289,7 +266,7 @@ export function communityItemContent(
 								))}
 						</div>
 						{data.rotations.length > FEED_ROTATION_MAX_LISTED ? (
-							<div className="text-xs text-lighter">
+							<div class="text-xs text-lighter">
 								+{data.rotations.length - FEED_ROTATION_MAX_LISTED} more later
 							</div>
 						) : null}
@@ -309,18 +286,16 @@ export function communityItemContent(
 				),
 				body: (
 					<>
-						<div className={clsx(partsStyles.inset, partsStyles.rowNoWrap)}>
+						<div class={[partsStyles.inset, partsStyles.rowNoWrap]}>
 							<TournamentRow tournament={data.tournament} />
-							<span className={partsStyles.placing}>
+							<span class={partsStyles.placing}>
 								{ordinalPlacement(data.placement)}
-								<span className="text-xs text-lighter">
+								<span class="text-xs text-lighter">
 									/{data.participantCount}
 								</span>
 							</span>
 						</div>
-						<div
-							className={clsx(partsStyles.rowNoWrap, "text-xs text-lighter")}
-						>
+						<div class={[partsStyles.rowNoWrap, "text-xs text-lighter"]}>
 							<UserStack users={data.team.members} />
 							{data.team.name}
 						</div>
@@ -334,26 +309,24 @@ export function communityItemContent(
 				avatar: <Avatar user={data.actor} size="xs" />,
 				line: (
 					<>
-						<Link to={`/calendar/${data.eventId}`} className="font-bold">
+						<a href={`/calendar/${data.eventId}`} class="font-bold">
 							{data.name}
-						</Link>{" "}
+						</a>{" "}
 						was added to the calendar
 					</>
 				),
 				body: (
-					<div className={clsx(partsStyles.inset, partsStyles.rowNoWrap)}>
+					<div class={[partsStyles.inset, partsStyles.rowNoWrap]}>
 						<DateBlock at={data.startsAt} />
-						<div className={partsStyles.grow}>
-							<div className="font-semi-bold">{data.name}</div>
-							<div className="text-xs text-lighter">
+						<div class={partsStyles.grow}>
+							<div class="font-semi-bold">{data.name}</div>
+							<div class="text-xs text-lighter">
 								<DayTime at={data.startsAt} /> · by {data.actor.username}
 							</div>
 						</div>
-						<div className={partsStyles.row}>
+						<div class={partsStyles.row}>
 							{data.tags.map((tag) => (
-								<span key={tag} className={partsStyles.pill}>
-									{tag}
-								</span>
+								<span class={partsStyles.pill}>{tag}</span>
 							))}
 						</div>
 					</div>
@@ -371,11 +344,11 @@ export function communityItemContent(
 					</>
 				),
 				body: (
-					<div className={partsStyles.inset}>
+					<div class={partsStyles.inset}>
 						{data.tournament ? (
 							<TournamentRow tournament={data.tournament} />
 						) : null}
-						<div className="text-xs text-lighter">
+						<div class="text-xs text-lighter">
 							{[
 								data.setCount > 0
 									? `${data.setCount} SendouQ ${data.setCount === 1 ? "set" : "sets"}`
@@ -410,21 +383,21 @@ export function communityItemContent(
 					),
 				body:
 					data.source === "TOURNAMENT" ? (
-						<div className={clsx(partsStyles.inset, partsStyles.rowNoWrap)}>
+						<div class={[partsStyles.inset, partsStyles.rowNoWrap]}>
 							<TournamentRow tournament={data.tournament ?? undefined} />
 							{data.placement !== null ? (
-								<span className={partsStyles.placing}>
+								<span class={partsStyles.placing}>
 									{ordinalPlacement(data.placement)}
-									<span className="text-xs text-lighter">
+									<span class="text-xs text-lighter">
 										/{data.participantCount}
 									</span>
 								</span>
 							) : null}
 						</div>
 					) : (
-						<div className={clsx(partsStyles.inset, partsStyles.rowNoWrap)}>
-							<span className={partsStyles.bigScore}>{data.setCount}</span>
-							<span className="text-xs text-lighter">
+						<div class={[partsStyles.inset, partsStyles.rowNoWrap]}>
+							<span class={partsStyles.bigScore}>{data.setCount}</span>
+							<span class="text-xs text-lighter">
 								{data.setCount === 1 ? "set" : "sets"} played so far
 							</span>
 						</div>
@@ -436,7 +409,7 @@ export function communityItemContent(
 			return {
 				avatar: <NavIconAvatar navIcon={data.navIcon} />,
 				line: <b>{data.title}</b>,
-				body: <div className="text-sm">{data.text}</div>,
+				body: <div class="text-sm">{data.text}</div>,
 				href: data.href,
 			};
 		}
@@ -456,18 +429,18 @@ export function communityItemContent(
 						<>{milestone} art pieces have been shared on sendou.ink</>
 					),
 				body: (
-					<div className={clsx(partsStyles.hero, partsStyles.heroAccent)}>
-						<div className={partsStyles.rowNoWrap}>
+					<div class={[partsStyles.hero, partsStyles.heroAccent]}>
+						<div class={partsStyles.rowNoWrap}>
 							<Image
 								path={navIconUrl(SITE_MILESTONE_ICONS[data.total])}
 								alt=""
 								size={40}
 							/>
-							<span className={partsStyles.bigScore}>
+							<span class={partsStyles.bigScore}>
 								{groupedNumber(data.milestone)}
 							</span>
 						</div>
-						<div className="text-xs text-lighter">Thanks for being here!</div>
+						<div class="text-xs text-lighter">Thanks for being here!</div>
 					</div>
 				),
 			};
@@ -481,7 +454,7 @@ export function communityItemContent(
 						<b>Did you know?</b> {data.title}
 					</>
 				),
-				body: <div className="text-sm">{data.text}</div>,
+				body: <div class="text-sm">{data.text}</div>,
 				href: data.href,
 			};
 		}
@@ -529,17 +502,21 @@ function breakText(days: number) {
 
 function InstallAppBody() {
 	const installState = usePromptInstallState();
+	const promptableState = () => {
+		const state = installState();
+		return state === "hidden" ? null : state;
+	};
 
 	return (
-		<div className={partsStyles.inset}>
-			<div className="text-sm">
+		<div class={partsStyles.inset}>
+			<div class="text-sm">
 				Add sendou.ink to your home screen
-				{installState === "hidden" ? " from your browser's menu" : ""} for quick
-				access.
+				{installState() === "hidden" ? " from your browser's menu" : ""} for
+				quick access.
 			</div>
-			{installState !== "hidden" ? (
-				<InstallAction installState={installState} />
-			) : null}
+			<Show when={promptableState()}>
+				{(state) => <InstallAction installState={state()} />}
+			</Show>
 		</div>
 	);
 }

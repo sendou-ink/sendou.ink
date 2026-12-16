@@ -26,7 +26,7 @@ const listeners = new Set<() => void>();
 
 /**
  * Starts recording console errors & warnings and uncaught errors for the dev toolbar. Installed from
- * `entry.client.tsx` before hydration, so that hydration mismatches are caught too. Idempotent.
+ * `client-setup.ts` before hydration, so that hydration mismatches are caught too. Idempotent.
  */
 export function install() {
 	if (isInstalled || typeof window === "undefined") return;

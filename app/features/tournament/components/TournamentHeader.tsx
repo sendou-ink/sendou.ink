@@ -1,13 +1,12 @@
 import { tz } from "@date-fns/tz";
 import { isThisYear } from "date-fns";
-import { Bookmark, BookmarkCheck } from "lucide-react";
-import { useTranslation } from "react-i18next";
-import { Link, useFetcher } from "react-router";
 import * as R from "remeda";
+import { createSignal, For, Show } from "solid-js";
 import { ActionButton } from "~/components/ActionButton";
 import { Avatar } from "~/components/Avatar";
 import { LinkButton } from "~/components/elements/Button";
 import { DiscordIcon } from "~/components/icons/Discord";
+import { Bookmark, BookmarkCheck } from "~/components/icons/lucide";
 import { LocaleTime } from "~/components/LocaleTime";
 import { ShareUrlButton } from "~/components/ShareUrlButton";
 import { TimePopover } from "~/components/TimePopover";
@@ -15,106 +14,110 @@ import { UserLink } from "~/components/UserLink";
 import { useUser } from "~/features/auth/core/user";
 import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import { tournamentOrganizationPage } from "~/features/tournament-organization/tournament-organization-urls";
+import { useFetcher } from "~/glue/fetcher";
 import { useUserIntlPreference } from "~/hooks/intl/useUserIntlPreference";
 import { useVenueTimeFormat } from "~/hooks/intl/useVenueTimeFormat";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { databaseTimestampToDate } from "~/utils/dates";
 import { SENDOU_INK_BASE_URL, tournamentPage } from "~/utils/urls";
 import { saveTournamentSchema } from "../tournament-schemas";
 import { tournamentNameParts } from "../tournament-utils";
 import styles from "./TournamentHeader.module.css";
 
-export function TournamentHeader({
-	tournament,
-	estimatedEndsAt,
-}: {
+export function TournamentHeader(props: {
 	tournament: Tournament;
 	/** `null` when the tournament has no estimate. */
 	estimatedEndsAt: number | null;
 }) {
-	const { name, subtext } = tournamentNameParts(tournament);
+	const nameParts = () => tournamentNameParts(props.tournament);
 
-	const startTimes = R.uniqueBy(
-		[
-			tournament.ctx.startsAt,
-			...tournament.ctx.settings.bracketProgression
-				.filter((b) => b.startTime)
-				.map((b) => databaseTimestampToDate(b.startTime!)),
-		],
-		(date) => date.getTime(),
-	);
+	const startTimes = () =>
+		R.uniqueBy(
+			[
+				props.tournament.ctx.startsAt,
+				...props.tournament.ctx.settings.bracketProgression
+					.filter((b) => b.startTime)
+					.map((b) => databaseTimestampToDate(b.startTime!)),
+			],
+			(date) => date.getTime(),
+		);
 
 	return (
-		<header className={styles.header}>
-			<div className={styles.identity}>
+		<header class={styles.header}>
+			<div class={styles.identity}>
 				<img
-					src={tournament.ctx.logoUrl}
+					src={props.tournament.ctx.logoUrl}
 					alt=""
-					className={styles.logo}
+					class={styles.logo}
 					width={125}
 					height={125}
 				/>
-				<div className={styles.titleBlock}>
-					<div className={styles.nameBlock}>
-						<h1 className={styles.name}>{name}</h1>
-						{subtext ? <div className={styles.subtext}>{subtext}</div> : null}
+				<div class={styles.titleBlock}>
+					<div class={styles.nameBlock}>
+						<h1 class={styles.name}>{nameParts().name}</h1>
+						{nameParts().subtext ? (
+							<div class={styles.subtext}>{nameParts().subtext}</div>
+						) : null}
 					</div>
-					<OrganizerLink tournament={tournament} />
+					<OrganizerLink tournament={props.tournament} />
 				</div>
 			</div>
-			<div className={styles.dates}>
-				{startTimes.map((date) => (
-					<StartTime
-						key={date.getTime()}
-						date={date}
-						estimatedEndsAt={estimatedEndsAt}
-						venueTimezone={tournament.venue?.timezone ?? null}
-					/>
-				))}
+			<div class={styles.dates}>
+				<For each={startTimes()} keyed={(date) => date.getTime()}>
+					{(date) => (
+						<StartTime
+							date={date()}
+							estimatedEndsAt={props.estimatedEndsAt}
+							venueTimezone={props.tournament.venue?.timezone ?? null}
+						/>
+					)}
+				</For>
 			</div>
 		</header>
 	);
 }
 
-function StartTime({
-	date,
-	estimatedEndsAt,
-	venueTimezone,
-}: {
+function StartTime(props: {
 	date: Date;
 	estimatedEndsAt: number | null;
 	venueTimezone: string | null;
 }) {
 	const { timeZone } = useUserIntlPreference();
-	const options: Intl.DateTimeFormatOptions = {
-		weekday: "long",
-		day: "numeric",
-		month: "long",
-		year: isThisYear(date, { in: timeZone ? tz(timeZone) : undefined })
-			? undefined
-			: "numeric",
-		hour: "numeric",
-		minute: "numeric",
+	const options = (): Intl.DateTimeFormatOptions => {
+		const zone = timeZone();
+
+		return {
+			weekday: "long",
+			day: "numeric",
+			month: "long",
+			year: isThisYear(props.date, { in: zone ? tz(zone) : undefined })
+				? undefined
+				: "numeric",
+			hour: "numeric",
+			minute: "numeric",
+		};
 	};
-	const { format } = useVenueTimeFormat(options, venueTimezone);
-	const viewerTime = venueTimezone ? format(date).viewer : null;
+	const { format } = useVenueTimeFormat(options, () => props.venueTimezone);
+	const viewerTime = () =>
+		props.venueTimezone ? format(props.date).viewer : null;
 
 	return (
 		<div>
-			<div className={styles.date}>
+			<div class={styles.date}>
 				<TimePopover
-					date={date}
-					options={options}
-					venueTimezone={venueTimezone}
+					date={props.date}
+					options={options()}
+					venueTimezone={props.venueTimezone}
 				/>
-				{estimatedEndsAt ? (
-					<span className={styles.estimatedEnd}>
+				{props.estimatedEndsAt ? (
+					<span class={styles.estimatedEnd}>
 						~
 						<LocaleTime
-							date={estimatedEndsAt}
+							date={props.estimatedEndsAt}
 							options={{
 								hour: "numeric",
 								minute: "numeric",
-								timeZone: venueTimezone ?? undefined,
+								timeZone: props.venueTimezone ?? undefined,
 							}}
 							data-testid="estimated-end"
 							inline
@@ -122,26 +125,26 @@ function StartTime({
 					</span>
 				) : null}
 			</div>
-			{viewerTime ? (
-				<div className={styles.viewerTime}>{viewerTime}</div>
+			{viewerTime() ? (
+				<div class={styles.viewerTime}>{viewerTime()}</div>
 			) : null}
 		</div>
 	);
 }
 
-export function TournamentHeaderActions({
-	tournament,
-	isSaved,
-}: {
+export function TournamentHeaderActions(props: {
 	tournament: Tournament;
 	isSaved: boolean;
 }) {
 	return (
-		<div className={styles.actions}>
-			<SaveTournamentButton tournament={tournament} isSaved={isSaved} />
-			{tournament.ctx.discordUrl ? (
+		<div class={styles.actions}>
+			<SaveTournamentButton
+				tournament={props.tournament}
+				isSaved={props.isSaved}
+			/>
+			{props.tournament.ctx.discordUrl ? (
 				<LinkButton
-					to={tournament.ctx.discordUrl}
+					to={props.tournament.ctx.discordUrl}
 					variant="outlined"
 					size="small"
 					shape="circle"
@@ -151,72 +154,87 @@ export function TournamentHeaderActions({
 				/>
 			) : null}
 			<ShareUrlButton
-				url={`${SENDOU_INK_BASE_URL}${tournamentPage(tournament.ctx.id)}`}
+				url={`${SENDOU_INK_BASE_URL}${tournamentPage(props.tournament.ctx.id)}`}
 			/>
 		</div>
 	);
 }
 
-function SaveTournamentButton({
-	tournament,
-	isSaved,
-}: {
+function SaveTournamentButton(props: {
 	tournament: Tournament;
 	isSaved: boolean;
 }) {
 	const { t } = useTranslation(["common"]);
 	const user = useUser();
 	const fetcher = useFetcher();
+	const [submittedAction, setSubmittedAction] = createSignal<
+		"SAVE_TOURNAMENT" | "UNSAVE_TOURNAMENT" | null
+	>(null);
 
-	const teamMemberOf = tournament.teamMemberOfByUser(user);
-	if (!user || tournament.hasStarted || teamMemberOf) return null;
+	const isVisible = () =>
+		Boolean(user()) &&
+		!props.tournament.hasStarted &&
+		!props.tournament.teamMemberOfByUser(user());
 
-	const pending = fetcher.formData?.get("_action");
-	const displayedSaved =
-		pending === "SAVE_TOURNAMENT"
+	const displayedSaved = () => {
+		const pending = fetcher.state() === "idle" ? null : submittedAction();
+		return pending === "SAVE_TOURNAMENT"
 			? true
 			: pending === "UNSAVE_TOURNAMENT"
 				? false
-				: isSaved;
+				: props.isSaved;
+	};
 
 	return (
-		<ActionButton
-			schema={saveTournamentSchema}
-			action={displayedSaved ? "UNSAVE_TOURNAMENT" : "SAVE_TOURNAMENT"}
-			fetcher={fetcher}
-			variant="outlined"
-			size="small"
-			shape="circle"
-			icon={displayedSaved ? <BookmarkCheck /> : <Bookmark />}
-			aria-label={
-				displayedSaved ? t("common:actions.unsave") : t("common:actions.save")
-			}
-		/>
+		<Show when={isVisible()}>
+			<ActionButton
+				schema={saveTournamentSchema}
+				action={displayedSaved() ? "UNSAVE_TOURNAMENT" : "SAVE_TOURNAMENT"}
+				fetcher={fetcher}
+				variant="outlined"
+				size="small"
+				shape="circle"
+				icon={displayedSaved() ? <BookmarkCheck /> : <Bookmark />}
+				aria-label={
+					displayedSaved()
+						? t("common:actions.unsave")
+						: t("common:actions.save")
+				}
+				onClick={() =>
+					setSubmittedAction(
+						displayedSaved() ? "UNSAVE_TOURNAMENT" : "SAVE_TOURNAMENT",
+					)
+				}
+			/>
+		</Show>
 	);
 }
 
-function OrganizerLink({ tournament }: { tournament: Tournament }) {
-	if (tournament.ctx.organization) {
-		return (
-			<Link
-				to={tournamentOrganizationPage({
-					organizationSlug: tournament.ctx.organization.slug,
-					tournamentName: tournament.ctx.name,
-				})}
-				className={styles.organizer}
-			>
-				<Avatar
-					url={tournament.ctx.organization.logoUrl ?? undefined}
-					size="xxs"
-				/>
-				<span className="truncate">{tournament.ctx.organization.name}</span>
-			</Link>
-		);
-	}
-
+function OrganizerLink(props: { tournament: Tournament }) {
 	return (
-		<UserLink user={tournament.ctx.author} className={styles.organizerUser}>
-			<span className="truncate">{tournament.ctx.author.username}</span>
-		</UserLink>
+		<Show
+			when={props.tournament.ctx.organization}
+			fallback={
+				<UserLink
+					user={props.tournament.ctx.author}
+					class={styles.organizerUser}
+				>
+					<span class="truncate">{props.tournament.ctx.author.username}</span>
+				</UserLink>
+			}
+		>
+			{(organization) => (
+				<a
+					href={tournamentOrganizationPage({
+						organizationSlug: organization().slug,
+						tournamentName: props.tournament.ctx.name,
+					})}
+					class={styles.organizer}
+				>
+					<Avatar url={organization().logoUrl ?? undefined} size="xxs" />
+					<span class="truncate">{organization().name}</span>
+				</a>
+			)}
+		</Show>
 	);
 }

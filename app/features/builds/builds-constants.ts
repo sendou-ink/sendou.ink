@@ -67,6 +67,9 @@ export const BUILD = {
 
 export const BUILDS_PAGE_SIZE = 24;
 
+/** The build count of every weapon moves slowly: a client or the CDN may keep it for twelve hours. */
+export const BUILD_COUNTS_CACHE_CONTROL = "public, max-age=43200";
+
 export const EMPTY_BUILD: BuildAbilitiesTupleWithUnknown = [
 	["UNKNOWN", "UNKNOWN", "UNKNOWN", "UNKNOWN"],
 	["UNKNOWN", "UNKNOWN", "UNKNOWN", "UNKNOWN"],

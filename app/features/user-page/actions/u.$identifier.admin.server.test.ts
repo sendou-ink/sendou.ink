@@ -1,8 +1,8 @@
-import type { ActionFunctionArgs } from "react-router";
 import { beforeEach, describe, expect, test } from "vitest";
 import { STAFF_TEST_ID } from "~/db/seed/constants";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { db } from "~/db/sql";
+import type { ActionFunctionArgs } from "~/utils/http";
 import { invariant } from "~/utils/invariant";
 import type { TestUser } from "~/utils/Test";
 import { wrappedAction } from "~/utils/Test";

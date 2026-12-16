@@ -1,16 +1,16 @@
-import clsx from "clsx";
-import { ArrowDown, ArrowUp } from "lucide-react";
-import { Fragment, type ReactNode, useState } from "react";
-import { useTranslation } from "react-i18next";
+import type { JSX } from "@solidjs/web";
 import * as R from "remeda";
+import { createSignal, For, Show } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import {
 	SendouChipRadio,
 	SendouChipRadioGroup,
 } from "~/components/elements/ChipRadio";
 import { ModeImage, SpecialWeaponImage, WeaponImage } from "~/components/Image";
+import { ArrowDown, ArrowUp } from "~/components/icons/lucide";
 import { Main } from "~/components/Main";
 import { WeaponSelect } from "~/components/WeaponSelect";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { modesShort, rankedModesShort } from "~/modules/in-game-lists/modes";
 import type {
 	MainWeaponId,
@@ -108,15 +108,15 @@ const SLIDERS: Array<{
 ];
 
 export default function WeaponRollTestPage() {
-	const [options, setOptions] = useState(
+	const [options, setOptions] = createSignal(
 		WeaponRoll.DEFAULT_WEAPON_ROLL_OPTIONS,
 	);
-	const [teams, setTeams] = useState<Teams | null>(null);
-	const [history, setHistory] = useState<Teams[]>([]);
+	const [teams, setTeams] = createSignal<Teams | null>(null);
+	const [history, setHistory] = createSignal<Teams[]>([]);
 
 	const handleRoll = () => {
-		const result = WeaponRoll.roll(options, {
-			recentRolls: history.map((previous) => [
+		const result = WeaponRoll.roll(options(), {
+			recentRolls: history().map((previous) => [
 				...previous.alpha,
 				...previous.bravo,
 			]),
@@ -128,10 +128,10 @@ export default function WeaponRollTestPage() {
 	};
 
 	return (
-		<Main bigger className="stack lg">
-			<div className="stack xs">
+		<Main bigger class="stack lg">
+			<div class="stack xs">
 				<h1>Weapon roll test (Dev)</h1>
-				<div className="text-xs text-lighter">
+				<div class="text-xs text-lighter">
 					Data from {WeaponRoll.WEAPON_ROLL_DATA.mapCount} SendouQ maps,
 					generated {WeaponRoll.WEAPON_ROLL_DATA.generatedAt.slice(0, 10)} (
 					<code>pnpm run weapon-roll:data</code>). Strength is shown as the
@@ -139,65 +139,75 @@ export default function WeaponRollTestPage() {
 					one.
 				</div>
 			</div>
-			<OptionsPanel options={options} setOptions={setOptions} />
-			<div className="stack md">
-				<div className="stack horizontal sm items-center">
+			<OptionsPanel options={options()} setOptions={setOptions} />
+			<div class="stack md">
+				<div class="stack horizontal sm items-center">
 					<SendouButton onClick={handleRoll}>Roll</SendouButton>
-					{teams ? (
-						<SendouButton
-							variant="outlined"
-							onClick={() =>
-								setTeams({ alpha: teams.bravo, bravo: teams.alpha })
-							}
-						>
-							Swap sides
-						</SendouButton>
-					) : null}
+					<Show when={teams()}>
+						{(shownTeams) => (
+							<SendouButton
+								variant="outlined"
+								onClick={() =>
+									setTeams({
+										alpha: shownTeams().bravo,
+										bravo: shownTeams().alpha,
+									})
+								}
+							>
+								Swap sides
+							</SendouButton>
+						)}
+					</Show>
 				</div>
-				{teams ? (
-					<Matchup teams={teams} options={options} setTeams={setTeams} />
-				) : (
-					<div className="text-lighter text-sm">
-						Roll to see a matchup, any weapon of it can then be swapped by hand
-						to see how the cost reacts.
-					</div>
-				)}
-				{history.length > 1 ? (
-					<History history={history} options={options} onPick={setTeams} />
+				<Show
+					when={teams()}
+					fallback={
+						<div class="text-lighter text-sm">
+							Roll to see a matchup, any weapon of it can then be swapped by
+							hand to see how the cost reacts.
+						</div>
+					}
+				>
+					{(shownTeams) => (
+						<Matchup
+							teams={shownTeams()}
+							options={options()}
+							setTeams={setTeams}
+						/>
+					)}
+				</Show>
+				{history().length > 1 ? (
+					<History history={history()} options={options()} onPick={setTeams} />
 				) : null}
 			</div>
-			<BatchPanel options={options} />
-			<WeaponTable mode={options.mode} />
+			<BatchPanel options={options()} />
+			<WeaponTable mode={options().mode} />
 		</Main>
 	);
 }
 
-function OptionsPanel({
-	options,
-	setOptions,
-}: {
+function OptionsPanel(props: {
 	options: WeaponRoll.WeaponRollOptions;
 	setOptions: (options: WeaponRoll.WeaponRollOptions) => void;
 }) {
 	return (
-		<section className={clsx(styles.panel, "stack md")}>
-			<div className="stack horizontal md items-center justify-between flex-wrap">
+		<section class={[styles.panel, "stack md"]}>
+			<div class="stack horizontal md items-center justify-between flex-wrap">
 				<SendouChipRadioGroup aria-label="Mode" wrap>
 					<SendouChipRadio
 						name="mode"
 						value="ALL"
-						checked={options.mode === null}
-						onChange={() => setOptions({ ...options, mode: null })}
+						checked={props.options.mode === null}
+						onChange={() => props.setOptions({ ...props.options, mode: null })}
 					>
 						All modes
 					</SendouChipRadio>
 					{modesShort.map((mode) => (
 						<SendouChipRadio
-							key={mode}
 							name="mode"
 							value={mode}
-							checked={options.mode === mode}
-							onChange={() => setOptions({ ...options, mode })}
+							checked={props.options.mode === mode}
+							onChange={() => props.setOptions({ ...props.options, mode })}
 						>
 							<ModeImage mode={mode} size={20} />
 						</SendouChipRadio>
@@ -207,184 +217,181 @@ function OptionsPanel({
 					variant="minimal"
 					size="small"
 					onClick={() =>
-						setOptions({
+						props.setOptions({
 							...WeaponRoll.DEFAULT_WEAPON_ROLL_OPTIONS,
-							mode: options.mode,
+							mode: props.options.mode,
 						})
 					}
 				>
 					Reset to defaults
 				</SendouButton>
 			</div>
-			<div className={styles.sliders}>
+			<div class={styles.sliders}>
 				{SLIDERS.map((slider) => (
-					<label key={slider.key} className="stack xxs">
-						<span className="stack horizontal justify-between text-sm font-semi-bold">
+					<label class="stack xxs">
+						<span class="stack horizontal justify-between text-sm font-semi-bold">
 							<span>{slider.label}</span>
-							<span>{options[slider.key]}</span>
+							<span>{props.options[slider.key]}</span>
 						</span>
 						<input
 							type="range"
 							min={slider.min}
 							max={slider.max}
 							step={slider.step}
-							value={options[slider.key]}
-							onChange={(event) =>
-								setOptions({
-									...options,
-									[slider.key]: Number(event.target.value),
+							value={props.options[slider.key]}
+							onInput={(event) =>
+								props.setOptions({
+									...props.options,
+									[slider.key]: Number(event.currentTarget.value),
 								})
 							}
 						/>
-						<span className="text-xxs text-lighter">{slider.help}</span>
+						<span class="text-xxs text-lighter">{slider.help}</span>
 					</label>
 				))}
 			</div>
-			<pre className={styles.optionsJson}>
-				{JSON.stringify(R.omit(options, ["mode"]))}
+			<pre class={styles.optionsJson}>
+				{JSON.stringify(R.omit(props.options, ["mode"]))}
 			</pre>
 		</section>
 	);
 }
 
-function Matchup({
-	teams,
-	options,
-	setTeams,
-}: {
+function Matchup(props: {
 	teams: Teams;
 	options: WeaponRoll.WeaponRollOptions;
 	setTeams: (teams: Teams) => void;
 }) {
-	const result = WeaponRoll.evaluate(teams, options);
+	const result = () => WeaponRoll.evaluate(props.teams, props.options);
 
 	const replaceWeapon = (
 		side: keyof Teams,
 		index: number,
 		weaponId: MainWeaponId,
 	) =>
-		setTeams({
-			...teams,
-			[side]: teams[side].map((id, i) => (i === index ? weaponId : id)),
+		props.setTeams({
+			...props.teams,
+			[side]: props.teams[side].map((id, i) => (i === index ? weaponId : id)),
 		});
 
 	return (
-		<div className="stack md">
-			<div className={styles.matchup}>
+		<div class="stack md">
+			<div class={styles.matchup}>
 				{(["alpha", "bravo"] as const).map((side) => (
-					<div key={side} className={clsx(styles.team, "stack sm")}>
-						<div className="stack horizontal justify-between items-center">
-							<h2 className="text-md text-capitalize">{side}</h2>
-							<ShapeLabel team={teams[side]} />
+					<div class={[styles.team, "stack sm"]}>
+						<div class="stack horizontal justify-between items-center">
+							<h2 class="text-md text-capitalize">{side}</h2>
+							<ShapeLabel team={props.teams[side]} />
 						</div>
-						{teams[side].map((weaponId, i) => (
-							<div key={i} className={styles.slot}>
-								<WeaponSelect
-									value={weaponId}
-									onChange={(newWeaponId) =>
-										replaceWeapon(side, i, newWeaponId)
-									}
-									testId={`${side}-weapon-${i}`}
-								/>
-								<WeaponFacts weaponId={weaponId} mode={options.mode} />
-							</div>
-						))}
+						<For each={props.teams[side]} keyed={false}>
+							{(weaponId, i) => (
+								<div class={styles.slot}>
+									<WeaponSelect
+										value={weaponId()}
+										onChange={(newWeaponId) =>
+											replaceWeapon(side, i, newWeaponId)
+										}
+										testId={`${side}-weapon-${i}`}
+									/>
+									<WeaponFacts
+										weaponId={weaponId()}
+										mode={props.options.mode}
+									/>
+								</div>
+							)}
+						</For>
 					</div>
 				))}
 			</div>
-			<div className={styles.costs}>
+			<div class={styles.costs}>
 				<Stat
 					label="Alpha win% from weapons"
-					value={`${(result.alphaWinProbability * 100).toFixed(1)}%`}
+					value={`${(result().alphaWinProbability * 100).toFixed(1)}%`}
 				/>
-				<Stat label="Strength cost" value={result.cost.strength.toFixed(2)} />
-				<Stat label="Shape cost" value={result.cost.shape.toFixed(2)} />
+				<Stat label="Strength cost" value={result().cost.strength.toFixed(2)} />
+				<Stat label="Shape cost" value={result().cost.shape.toFixed(2)} />
 				<Stat
 					label="Shape mismatch cost"
-					value={result.cost.shapeMismatch.toFixed(2)}
+					value={result().cost.shapeMismatch.toFixed(2)}
 				/>
 				<Stat
 					label="Special stack cost"
-					value={result.cost.specialStack.toFixed(2)}
+					value={result().cost.specialStack.toFixed(2)}
 				/>
-				<Stat label="Total cost" value={result.cost.total.toFixed(2)} />
+				<Stat label="Total cost" value={result().cost.total.toFixed(2)} />
 			</div>
 		</div>
 	);
 }
 
-function WeaponFacts({
-	weaponId,
-	mode,
-}: {
+function WeaponFacts(props: {
 	weaponId: MainWeaponId;
 	mode: ModeShort | null;
 }) {
-	const { strength, strengthSe } = WeaponRoll.strengthOf(weaponId, mode);
+	const strength = () => WeaponRoll.strengthOf(props.weaponId, props.mode);
 
 	return (
-		<div className="stack horizontal sm items-center text-xs">
-			<TierLabel tier={WeaponRoll.tierOf(weaponId)} />
+		<div class="stack horizontal sm items-center text-xs">
+			<TierLabel tier={WeaponRoll.tierOf(props.weaponId)} />
 			<SpecialWeaponImage
-				specialWeaponId={WeaponRoll.specialOf(weaponId)}
+				specialWeaponId={WeaponRoll.specialOf(props.weaponId)}
 				size={20}
 			/>
-			<span className={strengthClassName(strength)}>{formatPp(strength)}</span>
-			<span className="text-lighter">±{formatPp(strengthSe, false)}</span>
+			<span class={strengthClassName(strength().strength)}>
+				{formatPp(strength().strength)}
+			</span>
+			<span class="text-lighter">
+				±{formatPp(strength().strengthSe, false)}
+			</span>
 		</div>
 	);
 }
 
-function History({
-	history,
-	options,
-	onPick,
-}: {
+function History(props: {
 	history: Teams[];
 	options: WeaponRoll.WeaponRollOptions;
 	onPick: (teams: Teams) => void;
 }) {
 	return (
-		<div className="stack xs">
-			<h2 className="text-sm">Recent rolls</h2>
-			{history.map((teams, i) => {
-				const result = WeaponRoll.evaluate(teams, options);
+		<div class="stack xs">
+			<h2 class="text-sm">Recent rolls</h2>
+			<For each={props.history}>
+				{(teams) => {
+					const result = () => WeaponRoll.evaluate(teams, props.options);
 
-				return (
-					<button
-						key={i}
-						type="button"
-						className={styles.historyRow}
-						onClick={() => onPick(teams)}
-					>
-						<span className="stack horizontal xxs">
-							{teams.alpha.map((weaponId) => (
-								<WeaponImage
-									key={weaponId}
-									weaponSplId={weaponId}
-									variant="badge"
-									size={28}
-								/>
-							))}
-						</span>
-						<span className="text-xs text-lighter">vs</span>
-						<span className="stack horizontal xxs">
-							{teams.bravo.map((weaponId) => (
-								<WeaponImage
-									key={weaponId}
-									weaponSplId={weaponId}
-									variant="badge"
-									size={28}
-								/>
-							))}
-						</span>
-						<span className="text-xs">
-							{(result.alphaWinProbability * 100).toFixed(1)}% · cost{" "}
-							{result.cost.total.toFixed(2)}
-						</span>
-					</button>
-				);
-			})}
+					return (
+						<button
+							type="button"
+							class={styles.historyRow}
+							onClick={() => props.onPick(teams)}
+						>
+							<span class="stack horizontal xxs">
+								{teams.alpha.map((weaponId) => (
+									<WeaponImage
+										weaponSplId={weaponId}
+										variant="badge"
+										size={28}
+									/>
+								))}
+							</span>
+							<span class="text-xs text-lighter">vs</span>
+							<span class="stack horizontal xxs">
+								{teams.bravo.map((weaponId) => (
+									<WeaponImage
+										weaponSplId={weaponId}
+										variant="badge"
+										size={28}
+									/>
+								))}
+							</span>
+							<span class="text-xs">
+								{(result().alphaWinProbability * 100).toFixed(1)}% · cost{" "}
+								{result().cost.total.toFixed(2)}
+							</span>
+						</button>
+					);
+				}}
+			</For>
 		</div>
 	);
 }
@@ -404,20 +411,22 @@ interface BatchStats {
 	msPerRoll: number;
 }
 
-function BatchPanel({ options }: { options: WeaponRoll.WeaponRollOptions }) {
-	const [size, setSize] = useState<(typeof BATCH_SIZES)[number]>(500);
-	const [stats, setStats] = useState<{
+function BatchPanel(props: { options: WeaponRoll.WeaponRollOptions }) {
+	const [size, setSize] = createSignal<(typeof BATCH_SIZES)[number]>(500);
+	const [stats, setStats] = createSignal<{
 		tuned: BatchStats;
 		plain: BatchStats;
 	} | null>(null);
-	const [isRunning, setIsRunning] = useState(false);
+	const [isRunning, setIsRunning] = createSignal(false);
 
 	const handleRun = () => {
+		const options = props.options;
+		const batchSize = size();
 		setIsRunning(true);
 		// lets the pending state paint before the main thread is busy
 		setTimeout(() => {
 			setStats({
-				tuned: runBatch(options, size),
+				tuned: runBatch(options, batchSize),
 				plain: runBatch(
 					{
 						...options,
@@ -428,7 +437,7 @@ function BatchPanel({ options }: { options: WeaponRoll.WeaponRollOptions }) {
 						specialStackWeight: 0,
 						repeatWeight: 1,
 					},
-					size,
+					batchSize,
 				),
 			});
 			setIsRunning(false);
@@ -436,39 +445,38 @@ function BatchPanel({ options }: { options: WeaponRoll.WeaponRollOptions }) {
 	};
 
 	return (
-		<section className={clsx(styles.panel, "stack md")}>
-			<div className="stack horizontal md items-center flex-wrap">
-				<h2 className="text-md">Batch</h2>
+		<section class={[styles.panel, "stack md"]}>
+			<div class="stack horizontal md items-center flex-wrap">
+				<h2 class="text-md">Batch</h2>
 				<SendouChipRadioGroup aria-label="Batch size">
 					{BATCH_SIZES.map((batchSize) => (
 						<SendouChipRadio
-							key={batchSize}
 							name="batch-size"
 							value={String(batchSize)}
-							checked={size === batchSize}
+							checked={size() === batchSize}
 							onChange={() => setSize(batchSize)}
 						>
 							{batchSize} rolls
 						</SendouChipRadio>
 					))}
 				</SendouChipRadioGroup>
-				<SendouButton onClick={handleRun} isPending={isRunning}>
+				<SendouButton onClick={handleRun} isPending={isRunning()}>
 					Run
 				</SendouButton>
 			</div>
-			<div className="text-xs text-lighter">
+			<div class="text-xs text-lighter">
 				Rolls with the current options compared to plain random rolls (1
 				candidate, every weight 0, no repeat penalty, same popularity exponent),
 				in lobbies of {SESSION_LENGTH} sets.
 			</div>
-			{stats ? <BatchResults stats={stats} /> : null}
+			<Show when={stats()}>
+				{(shownStats) => <BatchResults stats={shownStats()} />}
+			</Show>
 		</section>
 	);
 }
 
-function BatchResults({
-	stats,
-}: {
+function BatchResults(props: {
 	stats: { tuned: BatchStats; plain: BatchStats };
 }) {
 	const rows: Array<{ label: string; value: (stats: BatchStats) => string }> = [
@@ -515,17 +523,20 @@ function BatchResults({
 		},
 	];
 
-	const ratios = WeaponRoll.ROLLABLE_WEAPON_IDS.map((weaponId) => ({
-		weaponId,
-		ratio:
-			(stats.tuned.appearances.get(weaponId) ?? 0) /
-			(stats.plain.appearances.get(weaponId) ?? Number.EPSILON),
-	})).filter(({ weaponId }) => stats.plain.appearances.has(weaponId));
-	const sortedRatios = R.sortBy(ratios, [({ ratio }) => ratio, "desc"]);
+	const sortedRatios = () => {
+		const ratios = WeaponRoll.ROLLABLE_WEAPON_IDS.map((weaponId) => ({
+			weaponId,
+			ratio:
+				(props.stats.tuned.appearances.get(weaponId) ?? 0) /
+				(props.stats.plain.appearances.get(weaponId) ?? Number.EPSILON),
+		})).filter(({ weaponId }) => props.stats.plain.appearances.has(weaponId));
+
+		return R.sortBy(ratios, [({ ratio }) => ratio, "desc"]);
+	};
 
 	return (
-		<div className="stack md">
-			<table className={styles.table}>
+		<div class="stack md">
+			<table class={styles.table}>
 				<thead>
 					<tr>
 						<th />
@@ -535,39 +546,43 @@ function BatchResults({
 				</thead>
 				<tbody>
 					{rows.map((row) => (
-						<tr key={row.label}>
+						<tr>
 							<td>{row.label}</td>
-							<td>{row.value(stats.tuned)}</td>
-							<td>{row.value(stats.plain)}</td>
+							<td>{row.value(props.stats.tuned)}</td>
+							<td>{row.value(props.stats.plain)}</td>
 						</tr>
 					))}
 				</tbody>
 			</table>
-			<div className="stack sm">
-				<h3 className="text-sm">
+			<div class="stack sm">
+				<h3 class="text-sm">
 					Rolled more often than plain random (appearance ratio)
 				</h3>
-				<RatioStrip ratios={sortedRatios.slice(0, 16)} />
-				<h3 className="text-sm">Rolled less often than plain random</h3>
-				<RatioStrip ratios={sortedRatios.slice(-16).reverse()} />
+				<RatioStrip ratios={sortedRatios().slice(0, 16)} />
+				<h3 class="text-sm">Rolled less often than plain random</h3>
+				<RatioStrip ratios={sortedRatios().slice(-16).reverse()} />
 			</div>
 		</div>
 	);
 }
 
-function RatioStrip({
-	ratios,
-}: {
+function RatioStrip(props: {
 	ratios: Array<{ weaponId: MainWeaponId; ratio: number }>;
 }) {
 	return (
-		<div className={styles.ratioStrip}>
-			{ratios.map(({ weaponId, ratio }) => (
-				<div key={weaponId} className="stack xxs items-center text-xs">
-					<WeaponImage weaponSplId={weaponId} variant="badge" size={32} />
-					<span>×{ratio.toFixed(2)}</span>
-				</div>
-			))}
+		<div class={styles.ratioStrip}>
+			<For each={props.ratios} keyed={({ weaponId }) => weaponId}>
+				{(entry) => (
+					<div class="stack xxs items-center text-xs">
+						<WeaponImage
+							weaponSplId={entry().weaponId}
+							variant="badge"
+							size={32}
+						/>
+						<span>×{entry().ratio.toFixed(2)}</span>
+					</div>
+				)}
+			</For>
 		</div>
 	);
 }
@@ -608,29 +623,34 @@ const SORT_VALUES: Record<SortKey, (row: WeaponRow) => string | number> = {
 	CB: (row) => row.strengthByMode.CB,
 };
 
-function WeaponTable({ mode }: { mode: ModeShort | null }) {
+function WeaponTable(props: { mode: ModeShort | null }) {
 	const { t } = useTranslation(["weapons"]);
-	const [sort, setSort] = useState<{ key: SortKey; direction: SortDirection }>({
+	const [sort, setSort] = createSignal<{
+		key: SortKey;
+		direction: SortDirection;
+	}>({
 		key: "strength",
 		direction: "desc",
 	});
 
-	const rows: WeaponRow[] = WeaponRoll.ROLLABLE_WEAPON_IDS.map((weaponId) => ({
-		weaponId,
-		name: t(`weapons:MAIN_${weaponId}`),
-		tier: WeaponRoll.tierOf(weaponId),
-		range: WeaponRoll.rangeOf(weaponId),
-		specialWeaponId: WeaponRoll.specialOf(weaponId),
-		usage: WeaponRoll.usageOf(weaponId),
-		...WeaponRoll.strengthOf(weaponId, mode),
-		strengthByMode: Object.fromEntries(
-			rankedModesShort.map((tableMode) => [
-				tableMode,
-				WeaponRoll.strengthOf(weaponId, tableMode).strength,
-			]),
-		) as Record<RankedModeShort, number>,
-	}));
-	const sorted = R.sortBy(rows, [SORT_VALUES[sort.key], sort.direction]);
+	const rows = (): WeaponRow[] =>
+		WeaponRoll.ROLLABLE_WEAPON_IDS.map((weaponId) => ({
+			weaponId,
+			name: t(`weapons:MAIN_${weaponId}`),
+			tier: WeaponRoll.tierOf(weaponId),
+			range: WeaponRoll.rangeOf(weaponId),
+			specialWeaponId: WeaponRoll.specialOf(weaponId),
+			usage: WeaponRoll.usageOf(weaponId),
+			...WeaponRoll.strengthOf(weaponId, props.mode),
+			strengthByMode: Object.fromEntries(
+				rankedModesShort.map((tableMode) => [
+					tableMode,
+					WeaponRoll.strengthOf(weaponId, tableMode).strength,
+				]),
+			) as Record<RankedModeShort, number>,
+		}));
+	const sorted = () =>
+		R.sortBy(rows(), [SORT_VALUES[sort().key], sort().direction]);
 
 	const handleSort = (key: SortKey) =>
 		setSort((current) => ({
@@ -645,17 +665,17 @@ function WeaponTable({ mode }: { mode: ModeShort | null }) {
 						: "desc",
 		}));
 
-	const header = (key: SortKey, children: ReactNode) => (
-		<SortableHeader sortKey={key} sort={sort} onSort={() => handleSort(key)}>
+	const header = (key: SortKey, children: JSX.Element) => (
+		<SortableHeader sortKey={key} sort={sort()} onSort={() => handleSort(key)}>
 			{children}
 		</SortableHeader>
 	);
 
 	return (
-		<section className="stack md">
-			<h2 className="text-md">Weapons</h2>
-			<div className="overflow-x-auto">
-				<table className={styles.table}>
+		<section class="stack md">
+			<h2 class="text-md">Weapons</h2>
+			<div class="overflow-x-auto">
+				<table class={styles.table}>
 					<thead>
 						<tr>
 							{header("name", "Weapon")}
@@ -663,56 +683,55 @@ function WeaponTable({ mode }: { mode: ModeShort | null }) {
 							{header("range", "Range")}
 							{header("special", "Special")}
 							{header("usage", "Usage")}
-							{header("strength", `Strength (${mode ?? "all modes"})`)}
-							{rankedModesShort.map((tableMode) => (
-								<Fragment key={tableMode}>
-									{header(tableMode, <ModeImage mode={tableMode} size={18} />)}
-								</Fragment>
-							))}
+							{header("strength", `Strength (${props.mode ?? "all modes"})`)}
+							{rankedModesShort.map((tableMode) =>
+								header(tableMode, <ModeImage mode={tableMode} size={18} />),
+							)}
 						</tr>
 					</thead>
 					<tbody>
-						{sorted.map((row) => (
-							<tr key={row.weaponId}>
-								<td>
-									<span className="stack horizontal sm items-center">
-										<WeaponImage
-											weaponSplId={row.weaponId}
-											variant="badge"
-											size={28}
-										/>
-										{row.name}
-									</span>
-								</td>
-								<td>
-									<TierLabel tier={row.tier} />
-								</td>
-								<td>{row.range.toFixed(1)}</td>
-								<td>
-									<SpecialWeaponImage
-										specialWeaponId={WeaponRoll.specialOf(row.weaponId)}
-										size={22}
-									/>
-								</td>
-								<td>{(row.usage * 100).toFixed(2)}%</td>
-								<td>
-									<span className={strengthClassName(row.strength)}>
-										{formatPp(row.strength)}
-									</span>{" "}
-									<span className="text-lighter text-xs">
-										±{formatPp(row.strengthSe, false)}
-									</span>
-								</td>
-								{rankedModesShort.map((tableMode) => (
-									<td
-										key={tableMode}
-										className={strengthClassName(row.strengthByMode[tableMode])}
-									>
-										{formatPp(row.strengthByMode[tableMode])}
+						<For each={sorted()} keyed={(row) => row.weaponId}>
+							{(row) => (
+								<tr>
+									<td>
+										<span class="stack horizontal sm items-center">
+											<WeaponImage
+												weaponSplId={row().weaponId}
+												variant="badge"
+												size={28}
+											/>
+											{row().name}
+										</span>
 									</td>
-								))}
-							</tr>
-						))}
+									<td>
+										<TierLabel tier={row().tier} />
+									</td>
+									<td>{row().range.toFixed(1)}</td>
+									<td>
+										<SpecialWeaponImage
+											specialWeaponId={WeaponRoll.specialOf(row().weaponId)}
+											size={22}
+										/>
+									</td>
+									<td>{(row().usage * 100).toFixed(2)}%</td>
+									<td>
+										<span class={strengthClassName(row().strength)}>
+											{formatPp(row().strength)}
+										</span>{" "}
+										<span class="text-lighter text-xs">
+											±{formatPp(row().strengthSe, false)}
+										</span>
+									</td>
+									{rankedModesShort.map((tableMode) => (
+										<td
+											class={strengthClassName(row().strengthByMode[tableMode])}
+										>
+											{formatPp(row().strengthByMode[tableMode])}
+										</td>
+									))}
+								</tr>
+							)}
+						</For>
 					</tbody>
 				</table>
 			</div>
@@ -720,33 +739,28 @@ function WeaponTable({ mode }: { mode: ModeShort | null }) {
 	);
 }
 
-function SortableHeader({
-	sortKey,
-	sort,
-	onSort,
-	children,
-}: {
+function SortableHeader(props: {
 	sortKey: SortKey;
 	sort: { key: SortKey; direction: SortDirection };
 	onSort: () => void;
-	children: ReactNode;
+	children: JSX.Element;
 }) {
-	const isSorted = sort.key === sortKey;
+	const isSorted = () => props.sort.key === props.sortKey;
 
 	return (
 		<th
 			aria-sort={
-				isSorted
-					? sort.direction === "asc"
+				isSorted()
+					? props.sort.direction === "asc"
 						? "ascending"
 						: "descending"
 					: undefined
 			}
 		>
-			<button type="button" className={styles.sortButton} onClick={onSort}>
-				{children}
-				{isSorted ? (
-					sort.direction === "asc" ? (
+			<button type="button" class={styles.sortButton} onClick={props.onSort}>
+				{props.children}
+				{isSorted() ? (
+					props.sort.direction === "asc" ? (
 						<ArrowUp size={14} />
 					) : (
 						<ArrowDown size={14} />
@@ -757,30 +771,30 @@ function SortableHeader({
 	);
 }
 
-function ShapeLabel({ team }: { team: MainWeaponId[] }) {
-	const key = WeaponRoll.shapeKey(team);
+function ShapeLabel(props: { team: MainWeaponId[] }) {
+	const key = () => WeaponRoll.shapeKey(props.team);
 
 	return (
-		<span className="text-xs text-lighter">
-			F-M-B {key} · {(WeaponRoll.shapeShare(key) * 100).toFixed(1)}% of real
+		<span class="text-xs text-lighter">
+			F-M-B {key()} · {(WeaponRoll.shapeShare(key()) * 100).toFixed(1)}% of real
 			teams
 		</span>
 	);
 }
 
-function TierLabel({ tier }: { tier: WeaponRoll.WeaponTier }) {
+function TierLabel(props: { tier: WeaponRoll.WeaponTier }) {
 	return (
-		<span className={clsx(styles.tier, styles[`tier${tier}`])}>
-			{tier.slice(0, 1)}
+		<span class={[styles.tier, styles[`tier${props.tier}`]]}>
+			{props.tier.slice(0, 1)}
 		</span>
 	);
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function Stat(props: { label: string; value: string }) {
 	return (
-		<div className="stack xxs">
-			<span className="text-xxs text-lighter">{label}</span>
-			<span className="font-semi-bold">{value}</span>
+		<div class="stack xxs">
+			<span class="text-xxs text-lighter">{props.label}</span>
+			<span class="font-semi-bold">{props.value}</span>
 		</div>
 	);
 }

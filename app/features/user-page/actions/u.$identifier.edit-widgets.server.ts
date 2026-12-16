@@ -1,9 +1,9 @@
-import { redirect } from "react-router";
 import { requireUser } from "~/features/auth/core/user.server";
 import type { StoredWidget } from "~/features/user-page/core/widgets/types";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { defineAction } from "~/form/define-action.server";
 import { isSupporter } from "~/modules/permissions/utils";
+import { redirect } from "~/utils/http";
 import { userPage } from "~/utils/urls";
 import { widgetsEditSchema } from "../user-page-schemas";
 

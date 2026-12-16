@@ -1,4 +1,17 @@
-import clsx from "clsx";
+import type { JSX } from "@solidjs/web";
+import {
+	createEffect,
+	createSignal,
+	For,
+	Match,
+	onSettled,
+	Show,
+	Switch,
+} from "solid-js";
+import { Avatar } from "~/components/Avatar";
+import { LinkButton, SendouButton } from "~/components/elements/Button";
+import { SendouModal } from "~/components/elements/Dialog";
+import { FormWithConfirm } from "~/components/FormWithConfirm";
 import {
 	ChevronLeft,
 	ChevronRight,
@@ -6,21 +19,14 @@ import {
 	SquarePen,
 	Trash,
 	Unlink,
-} from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
-import { Avatar } from "~/components/Avatar";
-import { LinkButton, SendouButton } from "~/components/elements/Button";
-import { SendouModal } from "~/components/elements/Dialog";
-import { FormWithConfirm } from "~/components/FormWithConfirm";
+} from "~/components/icons/lucide";
 import { Pagination } from "~/components/Pagination";
 import { artPage, newArtPage, userArtPage } from "~/features/art/art-urls";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useFormatDistanceToNow } from "~/hooks/intl/useFormatDistanceToNow";
 import { useHydrated } from "~/hooks/useHydrated";
-import { useLatestRef } from "~/hooks/useLatestRef";
 import { usePagination } from "~/hooks/usePagination";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasPermission } from "~/modules/permissions/hooks";
 import { useSearchParam } from "~/modules/search-params/hooks";
 import { databaseTimestampToDate } from "~/utils/dates";
@@ -36,102 +42,97 @@ const preloadedImageUrls = new Set<string>();
 
 const SWIPE_MIN_DISTANCE_PX = 50;
 
+type PaginationProps = Parameters<typeof Pagination>[0];
+
 /** The art grid of a whole list, paginated on the client. A shared `?big=` link opens the page holding that art. */
-export function ArtGrid({
-	arts,
-	enablePreview = false,
-	showUploadDate = false,
-}: {
+export function ArtGrid(props: {
 	arts: ListedArt[];
 	enablePreview?: boolean;
 	showUploadDate?: boolean;
 }) {
 	const [bigArtId, setBigArtId] = useSearchParam(artGridSearchParams, "big");
-	const {
-		itemsToDisplay,
-		everythingVisible,
-		currentPage,
-		pagesCount,
-		nextPage,
-		previousPage,
-		setPage,
-	} = usePagination({
-		items: arts,
-		pageSize: ART_PER_PAGE,
-		initialPage: ArtListing.pageOf(arts, bigArtId),
+	const pagination = usePagination({
+		items: () => props.arts,
+		pageSize: () => ART_PER_PAGE,
+		// read once, when the pagination starts
+		get initialPage() {
+			return ArtListing.pageOf(props.arts, bigArtId());
+		},
 	});
 	const isHydrated = useHydrated();
 
-	if (!isHydrated) return null;
-
-	const bigArt = arts.find((art) => art.id === bigArtId);
+	const enablePreview = () => props.enablePreview ?? false;
+	const bigArt = () => props.arts.find((art) => art.id === bigArtId());
 
 	return (
-		<>
-			{bigArt ? (
-				<BigImageDialog close={() => setBigArtId(null)} art={bigArt} />
-			) : null}
+		<Show when={isHydrated()}>
+			<Show when={bigArt()}>
+				{(art) => (
+					<BigImageDialog close={() => setBigArtId(null)} art={art()} />
+				)}
+			</Show>
 			<ArtGridPage
-				arts={itemsToDisplay}
-				enablePreview={enablePreview}
-				showUploadDate={showUploadDate}
-				onArtClick={enablePreview ? setBigArtId : undefined}
+				arts={pagination.itemsToDisplay()}
+				enablePreview={enablePreview()}
+				showUploadDate={props.showUploadDate}
+				onArtClick={enablePreview() ? setBigArtId : undefined}
 				pagination={
-					everythingVisible
+					pagination.everythingVisible()
 						? null
-						: { currentPage, pagesCount, nextPage, previousPage, setPage }
+						: {
+								currentPage: pagination.currentPage(),
+								pagesCount: pagination.pagesCount(),
+								nextPage: pagination.nextPage,
+								previousPage: pagination.previousPage,
+								setPage: pagination.setPage,
+							}
 				}
 			/>
-		</>
+		</Show>
 	);
 }
 
 /** One page of art, already sliced (by the loader, say), with `pagination` leading to the other pages. */
-export function ArtGridPage({
-	arts,
-	pagination,
-	enablePreview = false,
-	showUploadDate = false,
-	onArtClick,
-}: {
+export function ArtGridPage(props: {
 	arts: ListedArt[];
 	/** `null` when there are no other pages */
-	pagination: React.ComponentProps<typeof Pagination> | null;
+	pagination: PaginationProps | null;
 	enablePreview?: boolean;
 	showUploadDate?: boolean;
 	onArtClick?: (artId: number) => void;
 }) {
 	const isHydrated = useHydrated();
 
-	if (!isHydrated) return null;
-
 	return (
-		<>
+		<Show when={isHydrated()}>
 			<ResponsiveMasonry>
-				{arts.map((art) => (
-					<ImagePreview
-						key={art.id}
-						art={art}
-						enablePreview={enablePreview}
-						showUploadDate={showUploadDate}
-						onClick={onArtClick ? () => onArtClick(art.id) : undefined}
-					/>
-				))}
+				<For each={props.arts} keyed={(art) => art.id}>
+					{(art) => (
+						<ImagePreview
+							art={art()}
+							enablePreview={props.enablePreview}
+							showUploadDate={props.showUploadDate}
+							onClick={
+								props.onArtClick
+									? () => props.onArtClick?.(art().id)
+									: undefined
+							}
+						/>
+					)}
+				</For>
 			</ResponsiveMasonry>
-			{pagination ? (
-				<div className="mt-6">
-					<Pagination {...pagination} />
-				</div>
-			) : null}
-		</>
+			<Show when={props.pagination}>
+				{(pagination) => (
+					<div class="mt-6">
+						<Pagination {...pagination()} />
+					</div>
+				)}
+			</Show>
+		</Show>
 	);
 }
 
-export function BigImageDialog({
-	close,
-	art,
-	navigation,
-}: {
+export function BigImageDialog(props: {
 	close: () => void;
 	art: Pick<
 		ListedArt,
@@ -144,19 +145,21 @@ export function BigImageDialog({
 		onChange: (index: number) => void;
 	};
 }) {
-	const dialogRef = React.useRef<HTMLDialogElement>(null);
-	const swipeStartRef = React.useRef<{ x: number; y: number } | null>(null);
-	const wasSwipeRef = React.useRef(false);
-	const [infoVisible, setInfoVisible] = React.useState(true);
+	let dialog: HTMLDialogElement | undefined;
+	let swipeStart: { x: number; y: number } | null = null;
+	let wasSwipe = false;
+	const [infoVisible, setInfoVisible] = createSignal(true);
 	const { formatter } = useDateTimeFormat({
 		year: "numeric",
 		month: "numeric",
 		day: "numeric",
 	});
 
-	const dateText = formatter.format(databaseTimestampToDate(art.createdAt));
+	const dateText = () =>
+		formatter().format(databaseTimestampToDate(props.art.createdAt));
 
 	const goTo = (offset: -1 | 1) => {
+		const navigation = props.navigation;
 		if (!navigation) return;
 
 		const index = navigation.index + offset;
@@ -164,24 +167,23 @@ export function BigImageDialog({
 
 		navigation.onChange(index);
 	};
-	const latestGoTo = useLatestRef(goTo);
-	const hasNavigation = Boolean(navigation);
+	const hasNavigation = () => Boolean(props.navigation);
 
-	React.useEffect(() => {
-		if (!hasNavigation) return;
+	createEffect(hasNavigation, (isNavigable) => {
+		if (!isNavigable) return;
 
 		const onKeyDown = (event: KeyboardEvent) => {
-			if (event.key === "ArrowLeft") latestGoTo.current(-1);
-			if (event.key === "ArrowRight") latestGoTo.current(1);
+			if (event.key === "ArrowLeft") goTo(-1);
+			if (event.key === "ArrowRight") goTo(1);
 		};
 		window.addEventListener("keydown", onKeyDown);
 
 		return () => window.removeEventListener("keydown", onKeyDown);
-	}, [hasNavigation, latestGoTo]);
+	});
 
-	const handleClick = (event: React.MouseEvent<HTMLDivElement>) => {
-		if (wasSwipeRef.current) {
-			wasSwipeRef.current = false;
+	const handleClick = (event: MouseEvent) => {
+		if (wasSwipe) {
+			wasSwipe = false;
 			return;
 		}
 
@@ -191,12 +193,21 @@ export function BigImageDialog({
 			setInfoVisible((visible) => !visible);
 			return;
 		}
-		dialogRef.current?.close();
+		dialog?.close();
 	};
 
-	const handlePointerUp = (event: React.PointerEvent<HTMLDivElement>) => {
-		const start = swipeStartRef.current;
-		swipeStartRef.current = null;
+	const handlePointerDown = (event: PointerEvent) => {
+		if (!props.navigation) return;
+
+		wasSwipe = false;
+		swipeStart = { x: event.clientX, y: event.clientY };
+	};
+
+	const handlePointerUp = (event: PointerEvent) => {
+		if (!props.navigation) return;
+
+		const start = swipeStart;
+		swipeStart = null;
 		if (!start) return;
 
 		const deltaX = event.clientX - start.x;
@@ -208,77 +219,80 @@ export function BigImageDialog({
 			return;
 		}
 
-		wasSwipeRef.current = true;
+		wasSwipe = true;
 		goTo(deltaX < 0 ? 1 : -1);
 	};
 
 	return (
 		<SendouModal
-			ref={dialogRef}
-			className={styles.lightbox}
+			ref={(element) => {
+				dialog = element;
+			}}
+			class={styles.lightbox}
 			blurredBackdrop
-			onClose={close}
-			aria-label={art.description || dateText}
+			onClose={() => props.close()}
+			aria-label={props.art.description || dateText()}
 		>
 			{/* biome-ignore lint/a11y/noStaticElementInteractions: click-anywhere to close, Escape is handled by the dialog */}
 			<div
-				className={clsx(styles.lightboxBody, {
-					[styles.lightboxBodySwipeable]: navigation,
-				})}
+				class={[
+					styles.lightboxBody,
+					{ [styles.lightboxBodySwipeable]: hasNavigation() },
+				]}
 				onClick={handleClick}
-				onPointerDown={
-					navigation
-						? (event) => {
-								wasSwipeRef.current = false;
-								swipeStartRef.current = { x: event.clientX, y: event.clientY };
-							}
-						: undefined
-				}
-				onPointerUp={navigation ? handlePointerUp : undefined}
+				onPointerDown={handlePointerDown}
+				onPointerUp={handlePointerUp}
 			>
-				<LightboxFigure
-					key={art.url}
-					art={art}
-					dateText={dateText}
-					infoVisible={infoVisible}
-				/>
-				{navigation && navigation.count > 1 ? (
-					<>
-						<span className={styles.lightboxCounter}>
-							{navigation.index + 1} / {navigation.count}
-						</span>
-						{navigation.index > 0 ? (
-							<button
-								type="button"
-								className={clsx(styles.lightboxNav, styles.lightboxNavPrevious)}
-								onClick={() => goTo(-1)}
-								aria-label="Previous image"
-							>
-								<ChevronLeft />
-							</button>
-						) : null}
-						{navigation.index < navigation.count - 1 ? (
-							<button
-								type="button"
-								className={clsx(styles.lightboxNav, styles.lightboxNavNext)}
-								onClick={() => goTo(1)}
-								aria-label="Next image"
-							>
-								<ChevronRight />
-							</button>
-						) : null}
-					</>
-				) : null}
+				<For each={[props.art]} keyed={(art) => art.url}>
+					{(art) => (
+						<LightboxFigure
+							art={art()}
+							dateText={dateText()}
+							infoVisible={infoVisible()}
+						/>
+					)}
+				</For>
+				<Show
+					when={
+						props.navigation && props.navigation.count > 1
+							? props.navigation
+							: undefined
+					}
+				>
+					{(navigation) => (
+						<>
+							<span class={styles.lightboxCounter}>
+								{navigation().index + 1} / {navigation().count}
+							</span>
+							{navigation().index > 0 ? (
+								<button
+									type="button"
+									class={[styles.lightboxNav, styles.lightboxNavPrevious]}
+									onClick={() => goTo(-1)}
+									aria-label="Previous image"
+								>
+									<ChevronLeft />
+								</button>
+							) : null}
+							{navigation().index < navigation().count - 1 ? (
+								<button
+									type="button"
+									class={[styles.lightboxNav, styles.lightboxNavNext]}
+									onClick={() => goTo(1)}
+									aria-label="Next image"
+								>
+									<ChevronRight />
+								</button>
+							) : null}
+						</>
+					)}
+				</Show>
 			</div>
 		</SendouModal>
 	);
 }
 
-function LightboxFigure({
-	art,
-	dateText,
-	infoVisible,
-}: {
+function LightboxFigure(props: {
 	art: Pick<ListedArt, "url" | "description" | "tags" | "linkedUsers">;
 	dateText: string;
 	infoVisible: boolean;
@@ -287,72 +301,76 @@ function LightboxFigure({
 	const [aspectRatio, placeholderRef] = useImageAspectRatio();
 	const { t } = useTranslation(["art"]);
 
-	const imageFailed = aspectRatio === "FAILED";
+	const imageFailed = () => aspectRatio() === "FAILED";
+	const figureStyle = (): JSX.CSSProperties | undefined => {
+		const ratio = aspectRatio();
+		return typeof ratio === "number" ? { "--aspect-ratio": ratio } : undefined;
+	};
 
 	return (
 		<figure
-			className={clsx(styles.lightboxFigure, {
-				[styles.lightboxFigureSized]: typeof aspectRatio === "number",
-				[styles.lightboxFigureFailed]: imageFailed,
-			})}
-			style={
-				typeof aspectRatio === "number"
-					? ({ "--aspect-ratio": aspectRatio } as React.CSSProperties)
-					: undefined
-			}
+			class={[
+				styles.lightboxFigure,
+				{
+					[styles.lightboxFigureSized]: typeof aspectRatio() === "number",
+					[styles.lightboxFigureFailed]: imageFailed(),
+				},
+			]}
+			style={figureStyle()}
 		>
 			<img
 				alt=""
-				src={smallImageFileName(art.url)}
-				className={styles.lightboxPlaceholder}
+				src={smallImageFileName(props.art.url)}
+				class={styles.lightboxPlaceholder}
 				ref={placeholderRef}
 				draggable={false}
 			/>
-			{imageFailed ? (
-				<div className={styles.lightboxFailed}>
+			{imageFailed() ? (
+				<div class={styles.lightboxFailed}>
 					<ImageOff />
 					{t("art:imageFailed")}
 				</div>
 			) : (
 				<img
 					alt=""
-					src={art.url}
-					className={clsx(styles.lightboxImg, {
-						[styles.lightboxImgSettled]: imageSettled,
-					})}
+					src={props.art.url}
+					class={[
+						styles.lightboxImg,
+						{ [styles.lightboxImgSettled]: imageSettled() },
+					]}
 					ref={imageRef}
 					draggable={false}
 				/>
 			)}
 			<figcaption
-				className={clsx(styles.lightboxInfo, {
-					[styles.lightboxInfoHidden]: !infoVisible,
-				})}
+				class={[
+					styles.lightboxInfo,
+					{ [styles.lightboxInfoHidden]: !props.infoVisible },
+				]}
 			>
-				<time className={styles.lightboxDate}>{dateText}</time>
-				{art.description ? (
-					<div className={styles.lightboxDescription}>{art.description}</div>
+				<time class={styles.lightboxDate}>{props.dateText}</time>
+				{props.art.description ? (
+					<div class={styles.lightboxDescription}>{props.art.description}</div>
 				) : null}
-				{art.tags || art.linkedUsers ? (
-					<div className={styles.tagsContainer}>
-						{art.linkedUsers?.map((user) => (
-							<Link
-								to={userPage(user)}
-								key={user.id}
-								className={clsx(styles.dialogTag, styles.dialogTagUser)}
-							>
-								{user.username}
-							</Link>
-						))}
-						{art.tags?.map((tag) => (
-							<Link
-								to={artPage(tag.name)}
-								key={tag.id}
-								className={styles.dialogTag}
-							>
-								#{tag.name}
-							</Link>
-						))}
+				{props.art.tags || props.art.linkedUsers ? (
+					<div class={styles.tagsContainer}>
+						<For each={props.art.linkedUsers ?? []} keyed={(user) => user.id}>
+							{(user) => (
+								<a
+									href={userPage(user())}
+									class={[styles.dialogTag, styles.dialogTagUser]}
+								>
+									{user().username}
+								</a>
+							)}
+						</For>
+						<For each={props.art.tags ?? []} keyed={(tag) => tag.id}>
+							{(tag) => (
+								<a href={artPage(tag().name)} class={styles.dialogTag}>
+									#{tag().name}
+								</a>
+							)}
+						</For>
 					</div>
 				) : null}
 			</figcaption>
@@ -360,201 +378,213 @@ function LightboxFigure({
 	);
 }
 
-function ImagePreview({
-	art,
-	onClick,
-	enablePreview = false,
-	showUploadDate = false,
-}: {
+function ImagePreview(props: {
 	art: ListedArt;
 	onClick?: () => void;
 	enablePreview?: boolean;
 	showUploadDate?: boolean;
 }) {
-	const canEdit = useHasPermission(art, "EDIT");
-	const canUnlink = useHasPermission(art, "UNLINK");
+	const canEdit = useHasPermission(() => props.art, "EDIT");
+	const canUnlink = useHasPermission(() => props.art, "UNLINK");
 	const [imageSettled, imageRef] = useImageSettled();
 	const { t } = useTranslation(["common", "art"]);
 	const formatDistanceToNow = useFormatDistanceToNow();
 
-	const image = (
+	const uploadDateText = () =>
+		props.showUploadDate
+			? formatDistanceToNow(databaseTimestampToDate(props.art.createdAt), {
+					addSuffix: true,
+				})
+			: null;
+
+	const thumbnail = () => (
+		<Thumbnail
+			art={props.art}
+			enablePreview={props.enablePreview}
+			onClick={props.onClick}
+			imageRef={imageRef}
+		/>
+	);
+
+	return (
+		<Switch>
+			<Match when={!props.art.author && canEdit()}>
+				<div>
+					{thumbnail()}
+					<div
+						class={[
+							"stack horizontal justify-between mt-2",
+							{ invisible: !imageSettled() },
+						]}
+					>
+						<LinkButton
+							to={newArtPage(props.art.id)}
+							size="small"
+							variant="outlined"
+							icon={<SquarePen />}
+						>
+							{t("common:actions.edit")}
+						</LinkButton>
+						<FormWithConfirm
+							dialogHeading={t("art:delete.title")}
+							fields={[
+								["id", props.art.id],
+								["_action", "DELETE_ART"],
+							]}
+						>
+							<SendouButton
+								icon={<Trash />}
+								variant="destructive"
+								size="small"
+								testId="delete-art-button"
+							/>
+						</FormWithConfirm>
+					</div>
+				</div>
+			</Match>
+			<Match when={!props.art.author}>{thumbnail()}</Match>
+			<Match when={props.enablePreview ? props.art.author : undefined}>
+				{(author) => (
+					// whole thing is not a link so we can preview the image
+					<div class="min-w-0">
+						{thumbnail()}
+						<div
+							class={[
+								"stack horizontal justify-between items-center",
+								canUnlink() ? "mt-2" : "mt-1",
+							]}
+						>
+							<a
+								href={userArtPage(author(), "MADE-BY")}
+								class={[
+									"stack sm horizontal text-xs items-center min-w-0",
+									{ invisible: !imageSettled() },
+								]}
+							>
+								<Avatar user={author()} size="xxs" />
+								<span class="truncate">
+									{t("art:madeBy")} {author().username}
+								</span>
+							</a>
+							{uploadDateText() ? (
+								<div
+									class={[
+										"text-xs text-lighter whitespace-nowrap",
+										{ invisible: !imageSettled() },
+									]}
+								>
+									{uploadDateText()}
+								</div>
+							) : null}
+							{canUnlink() ? (
+								<FormWithConfirm
+									dialogHeading={t("art:unlink.title", {
+										username: author().username,
+									})}
+									fields={[
+										["id", props.art.id],
+										["_action", "UNLINK_ART"],
+									]}
+									submitButtonText={t("common:actions.remove")}
+								>
+									<SendouButton
+										icon={<Unlink />}
+										variant="destructive"
+										size="small"
+										testId="unlink-art-button"
+									/>
+								</FormWithConfirm>
+							) : null}
+						</div>
+					</div>
+				)}
+			</Match>
+			<Match when={props.art.author}>
+				{(author) => (
+					<a href={userArtPage(author(), "MADE-BY")} class="min-w-0">
+						{thumbnail()}
+						<div class="stack horizontal sm justify-between items-center mt-1">
+							<div
+								class={[
+									"stack sm horizontal text-xs items-center min-w-0",
+									{ invisible: !imageSettled() },
+								]}
+							>
+								<Avatar user={author()} size="xxs" />
+								<span class="truncate">{author().username}</span>
+							</div>
+							{uploadDateText() ? (
+								<div
+									class={[
+										"text-xxs text-lighter whitespace-nowrap",
+										{ invisible: !imageSettled() },
+									]}
+								>
+									{uploadDateText()}
+								</div>
+							) : null}
+						</div>
+					</a>
+				)}
+			</Match>
+		</Switch>
+	);
+}
+
+function Thumbnail(props: {
+	art: ListedArt;
+	enablePreview?: boolean;
+	onClick?: () => void;
+	imageRef: (image: HTMLImageElement) => void;
+}) {
+	const { t } = useTranslation(["art"]);
+
+	const image = () => (
 		<img
 			alt=""
-			src={smallImageFileName(art.url)}
+			src={smallImageFileName(props.art.url)}
 			loading="lazy"
-			ref={imageRef}
-			className={enablePreview ? styles.thumbnail : undefined}
+			ref={props.imageRef}
+			class={props.enablePreview ? styles.thumbnail : undefined}
 			data-testid="art-image"
 		/>
 	);
 
-	const img = onClick ? (
-		<button
-			type="button"
-			onClick={onClick}
-			onPointerEnter={() => preloadImage(art.url)}
-			className={styles.thumbnailButton}
-			aria-label={art.description || t("art:openImage")}
-		>
-			{image}
-		</button>
-	) : (
-		image
-	);
-
-	if (!art.author && canEdit) {
-		return (
-			<div>
-				{img}
-				<div
-					className={clsx("stack horizontal justify-between mt-2", {
-						invisible: !imageSettled,
-					})}
-				>
-					<LinkButton
-						to={newArtPage(art.id)}
-						size="small"
-						variant="outlined"
-						icon={<SquarePen />}
-					>
-						{t("common:actions.edit")}
-					</LinkButton>
-					<FormWithConfirm
-						dialogHeading={t("art:delete.title")}
-						fields={[
-							["id", art.id],
-							["_action", "DELETE_ART"],
-						]}
-					>
-						<SendouButton
-							icon={<Trash />}
-							variant="destructive"
-							size="small"
-							testId="delete-art-button"
-						/>
-					</FormWithConfirm>
-				</div>
-			</div>
-		);
-	}
-	if (!art.author) return img;
-
-	const uploadDateText = showUploadDate
-		? formatDistanceToNow(databaseTimestampToDate(art.createdAt), {
-				addSuffix: true,
-			})
-		: null;
-
-	// whole thing is not a link so we can preview the image
-	if (enablePreview) {
-		return (
-			<div className="min-w-0">
-				{img}
-				<div
-					className={clsx(
-						"stack horizontal justify-between items-center",
-						canUnlink ? "mt-2" : "mt-1",
-					)}
-				>
-					<Link
-						to={userArtPage(art.author, "MADE-BY")}
-						className={clsx(
-							"stack sm horizontal text-xs items-center min-w-0",
-							{
-								invisible: !imageSettled,
-							},
-						)}
-					>
-						<Avatar user={art.author} size="xxs" />
-						<span className="truncate">
-							{t("art:madeBy")} {art.author.username}
-						</span>
-					</Link>
-					{uploadDateText ? (
-						<div
-							className={clsx("text-xs text-lighter whitespace-nowrap", {
-								invisible: !imageSettled,
-							})}
-						>
-							{uploadDateText}
-						</div>
-					) : null}
-					{canUnlink ? (
-						<FormWithConfirm
-							dialogHeading={t("art:unlink.title", {
-								username: art.author.username,
-							})}
-							fields={[
-								["id", art.id],
-								["_action", "UNLINK_ART"],
-							]}
-							submitButtonText={t("common:actions.remove")}
-						>
-							<SendouButton
-								icon={<Unlink />}
-								variant="destructive"
-								size="small"
-								testId="unlink-art-button"
-							/>
-						</FormWithConfirm>
-					) : null}
-				</div>
-			</div>
-		);
-	}
-
 	return (
-		<Link to={userArtPage(art.author, "MADE-BY")} className="min-w-0">
-			{img}
-			<div className="stack horizontal sm justify-between items-center mt-1">
-				<div
-					className={clsx("stack sm horizontal text-xs items-center min-w-0", {
-						invisible: !imageSettled,
-					})}
-				>
-					<Avatar user={art.author} size="xxs" />
-					<span className="truncate">{art.author.username}</span>
-				</div>
-				{uploadDateText ? (
-					<div
-						className={clsx("text-xxs text-lighter whitespace-nowrap", {
-							invisible: !imageSettled,
-						})}
-					>
-						{uploadDateText}
-					</div>
-				) : null}
-			</div>
-		</Link>
+		<Show when={props.onClick} fallback={image()}>
+			<button
+				type="button"
+				onClick={() => props.onClick?.()}
+				onPointerEnter={() => preloadImage(props.art.url)}
+				class={styles.thumbnailButton}
+				aria-label={props.art.description || t("art:openImage")}
+			>
+				{image()}
+			</button>
+		</Show>
 	);
 }
 
 /**
  * Whether the image has finished loading (or failed to), and the ref to give it.
  *
- * Native listeners rather than `onLoad`/`onError` because React drops those
- * events when the image settles right after mounting, e.g. when it comes from
- * the browser cache.
+ * Listeners from the ref on, plus a look at `complete` once mounted, as an image from the
+ * browser cache can settle before anything is listening.
  */
 function useImageSettled() {
-	const [imageSettled, setImageSettled] = React.useState(false);
+	const [imageSettled, setImageSettled] = createSignal(false);
+	let image: HTMLImageElement | undefined;
 
-	const imageRef = (image: HTMLImageElement | null) => {
-		if (!image) return;
-		if (image.complete) {
-			setImageSettled(true);
-			return;
-		}
-
+	const imageRef = (element: HTMLImageElement) => {
+		image = element;
 		const settle = () => setImageSettled(true);
-		image.addEventListener("load", settle);
-		image.addEventListener("error", settle);
-
-		return () => {
-			image.removeEventListener("load", settle);
-			image.removeEventListener("error", settle);
-		};
+		element.addEventListener("load", settle);
+		element.addEventListener("error", settle);
 	};
+
+	onSettled(() => {
+		if (image?.complete) setImageSettled(true);
+	});
 
 	return [imageSettled, imageRef] as const;
 }
@@ -564,33 +594,30 @@ function useImageSettled() {
  * and the ref to give it.
  */
 function useImageAspectRatio() {
-	const [aspectRatio, setAspectRatio] = React.useState<
-		number | "FAILED" | null
-	>(null);
+	const [aspectRatio, setAspectRatio] = createSignal<number | "FAILED" | null>(
+		null,
+	);
+	let image: HTMLImageElement | undefined;
 
-	const imageRef = (image: HTMLImageElement | null) => {
+	const measure = () => {
 		if (!image) return;
 
-		const measure = () => {
-			setAspectRatio(
-				image.naturalWidth > 0 && image.naturalHeight > 0
-					? image.naturalWidth / image.naturalHeight
-					: "FAILED",
-			);
-		};
-		if (image.complete) {
-			measure();
-			return;
-		}
-
-		image.addEventListener("load", measure);
-		image.addEventListener("error", measure);
-
-		return () => {
-			image.removeEventListener("load", measure);
-			image.removeEventListener("error", measure);
-		};
+		setAspectRatio(
+			image.naturalWidth > 0 && image.naturalHeight > 0
+				? image.naturalWidth / image.naturalHeight
+				: "FAILED",
+		);
 	};
+
+	const imageRef = (element: HTMLImageElement) => {
+		image = element;
+		element.addEventListener("load", measure);
+		element.addEventListener("error", measure);
+	};
+
+	onSettled(() => {
+		if (image?.complete) measure();
+	});
 
 	return [aspectRatio, imageRef] as const;
 }

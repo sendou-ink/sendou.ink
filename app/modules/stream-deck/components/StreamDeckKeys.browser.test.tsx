@@ -1,7 +1,8 @@
-import { Clock } from "lucide-react";
+import { createSignal } from "solid-js";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { render } from "vitest-browser-react";
+import { Clock } from "~/components/icons/lucide";
 import * as PersistedState from "~/modules/persisted-state/persisted-state";
+import { render } from "~/utils/test-render";
 import type * as StreamDeck from "../stream-deck";
 import { streamDeckAutoConnectPersisted } from "../stream-deck-persisted";
 import { StreamDeckKeys } from "./StreamDeckKeys";
@@ -104,7 +105,7 @@ describe("StreamDeckKeys", () => {
 	});
 
 	test("connects a deck allowed before and draws every key", async () => {
-		const screen = await render(<Page />);
+		const screen = await render(() => <Page />);
 
 		await expectEveryKeyDrawn();
 		await expect
@@ -113,13 +114,13 @@ describe("StreamDeckKeys", () => {
 	});
 
 	test("draws the keys again on coming back to the page, keeping the deck open", async () => {
-		const first = await render(<Page />);
+		const first = await render(() => <Page />);
 		await expect.poll(() => device.opened).toBe(true);
 		await first.unmount();
 
 		const openCount = device.openCount;
 		device.forgetDrawn();
-		await render(<Page />);
+		await render(() => <Page />);
 
 		await expectEveryKeyDrawn();
 		expect(device.opened).toBe(true);
@@ -127,7 +128,7 @@ describe("StreamDeckKeys", () => {
 	});
 
 	test("does what the pressed key does", async () => {
-		await render(<Page />);
+		await render(() => <Page />);
 		await expectEveryKeyDrawn();
 
 		device.press(14);
@@ -137,7 +138,7 @@ describe("StreamDeckKeys", () => {
 	});
 
 	test("pressing a disabled key does nothing", async () => {
-		await render(<Page disabledKeyIndex={0} />);
+		await render(() => <Page disabledKeyIndex={0} />);
 		await expectEveryKeyDrawn();
 
 		device.press(0);
@@ -147,7 +148,8 @@ describe("StreamDeckKeys", () => {
 
 	test("tells a failed draw and draws the key again once writing works", async () => {
 		device.isFailingWrites = true;
-		const screen = await render(<Page />);
+		const [faces, setFaces] = createSignal(keyFaces());
+		const screen = await render(() => <Page faces={faces()} />);
 
 		await expect
 			.element(screen.getByText(/Couldn't draw on the Stream Deck/))
@@ -155,7 +157,8 @@ describe("StreamDeckKeys", () => {
 		expect(device.drawnKeyCount()).toBe(0);
 
 		device.isFailingWrites = false;
-		await screen.rerender(<Page />);
+		// a re-render with equal faces, as React's rerender did
+		setFaces(keyFaces());
 
 		await expectEveryKeyDrawn();
 		await expect
@@ -164,7 +167,7 @@ describe("StreamDeckKeys", () => {
 	});
 
 	test("disconnecting closes the deck until connected again", async () => {
-		const screen = await render(<Page />);
+		const screen = await render(() => <Page />);
 		await expectEveryKeyDrawn();
 
 		device.forgetDrawn();
@@ -172,7 +175,7 @@ describe("StreamDeckKeys", () => {
 		await expect.poll(() => device.opened).toBe(false);
 		await screen.unmount();
 
-		const later = await render(<Page />);
+		const later = await render(() => <Page />);
 		await expect
 			.element(later.getByRole("button", { name: "Connect Stream Deck" }))
 			.toBeVisible();
@@ -184,26 +187,33 @@ describe("StreamDeckKeys", () => {
 	});
 });
 
-function Page({ disabledKeyIndex }: { disabledKeyIndex?: number }) {
-	const faces = Array.from(
+function Page(props: {
+	disabledKeyIndex?: number;
+	faces?: StreamDeck.KeyFace[];
+}) {
+	const faces = () => props.faces ?? keyFaces(props.disabledKeyIndex);
+
+	return (
+		<>
+			<StreamDeckKeys
+				faces={faces()}
+				onPress={(keyIndex) => pressed.push(keyIndex)}
+			/>
+			<StreamDeckSetup faces={faces()}>
+				Run things from a Stream Deck.
+			</StreamDeckSetup>
+		</>
+	);
+}
+
+function keyFaces(disabledKeyIndex?: number) {
+	return Array.from(
 		{ length: KEY_COUNT },
 		(_, idx): StreamDeck.KeyFace => ({
 			icon: Clock,
 			label: `Key ${idx}`,
 			isDisabled: idx === disabledKeyIndex,
 		}),
-	);
-
-	return (
-		<>
-			<StreamDeckKeys
-				faces={faces}
-				onPress={(keyIndex) => pressed.push(keyIndex)}
-			/>
-			<StreamDeckSetup faces={faces}>
-				Run things from a Stream Deck.
-			</StreamDeckSetup>
-		</>
 	);
 }
 

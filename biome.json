@@ -11,12 +11,13 @@
 			"!translation-usage.json",
 			"!app/db/seed/data/placements.json",
 			"!build/**/*",
+			"!dist/**/*",
 			"!app/features/scanner/tests/fixtures",
 			"!app/features/scanner/tests/tapes",
 			"!test-results/**/*",
 			"!playwright-report/**/*",
-			"!.react-router/**/*",
-			"!**/*.svg"
+			"!**/*.svg",
+			"!app/components/qrcodegen.ts"
 		]
 	},
 	"linter": {
@@ -220,6 +221,17 @@
 	},
 	"overrides": [
 		{
+			"includes": ["app/**/*.tsx", "app/**/*.ts"],
+			"linter": {
+				"rules": {
+					"suspicious": {
+						"noUnknownAttribute": "off",
+						"noUnassignedVariables": "off"
+					}
+				}
+			}
+		},
+		{
 			"includes": [
 				"app/features/*/routes/**",
 				"app/modules/*/routes/**",
@@ -286,9 +298,10 @@
 			"includes": [
 				"app/features/*/routes/**",
 				"app/modules/*/routes/**",
-				"app/root.tsx",
-				"app/routes.ts",
-				"app/entry.server.tsx",
+				"app/App.tsx",
+				"app/Document.tsx",
+				"app/middleware.server.ts",
+				"app/server-render-setup.server.tsx",
 				"*.config.ts",
 				"docs/site/astro.config.ts",
 				"knip.ts",

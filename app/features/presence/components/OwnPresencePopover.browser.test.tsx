@@ -1,38 +1,29 @@
-import type * as React from "react";
-import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { page } from "vitest/browser";
-import { render } from "vitest-browser-react";
+import type { LoggedInUser } from "~/root-loader.server";
+import { render } from "~/utils/test-render";
 import { PRESENCE_CHOICE_ROUTE } from "~/utils/urls";
 import type { PresenceChoice } from "../presence-types";
 import { OwnPresencePopover } from "./OwnPresencePopover";
 
-const loggedInUser = vi.hoisted(() => ({
-	current: null as {
-		id: number;
-		username: string;
-		customUrl: string | null;
-		discordId: string;
-		avatar: string | null;
-		roles: string[];
-		presenceChoice: PresenceChoice;
-		hasResults: boolean;
-	} | null,
-}));
-
-vi.mock("~/features/auth/core/user", () => ({
-	useUser: () => loggedInUser.current,
-}));
+interface TestUser {
+	id: number;
+	username: string;
+	customUrl: string | null;
+	discordId: string;
+	avatar: string | null;
+	roles: string[];
+	presenceChoice: PresenceChoice;
+	hasResults: boolean;
+}
 
 afterEach(() => {
-	loggedInUser.current = null;
 	vi.restoreAllMocks();
 });
 
 describe("OwnPresencePopover", () => {
 	test("marks the saved choice and shows it on the own dot", async () => {
-		logIn({ presenceChoice: "FREE_TO_PLAY" });
-		await renderPopover();
+		await renderPopover({ presenceChoice: "FREE_TO_PLAY" });
 
 		await expect
 			.element(page.getByRole("img", { name: "Free to play" }))
@@ -44,11 +35,10 @@ describe("OwnPresencePopover", () => {
 	});
 
 	test("picking a choice saves it and shows it right away", async () => {
-		logIn({ presenceChoice: "ONLINE" });
 		const fetchSpy = vi
 			.spyOn(window, "fetch")
 			.mockResolvedValue(new Response(null, { status: 200 }));
-		await renderPopover();
+		await renderPopover({ presenceChoice: "ONLINE" });
 		await openPopover();
 
 		await page.getByTestId("presence-choice-FREE_TO_PLAY").click();
@@ -71,11 +61,10 @@ describe("OwnPresencePopover", () => {
 	});
 
 	test("goes back to the previous choice when saving fails", async () => {
-		logIn({ presenceChoice: "ONLINE" });
 		vi.spyOn(window, "fetch").mockResolvedValue(
 			new Response(null, { status: 500 }),
 		);
-		await renderPopover();
+		await renderPopover({ presenceChoice: "ONLINE" });
 		await openPopover();
 
 		await page.getByTestId("presence-choice-FREE_TO_PLAY").click();
@@ -84,8 +73,7 @@ describe("OwnPresencePopover", () => {
 	});
 
 	test("links to the profile and its always shown pages, without Results or Admin for a user with neither", async () => {
-		logIn({ hasResults: false, roles: [] });
-		await renderPopover();
+		await renderPopover({ hasResults: false, roles: [] });
 		await openPopover();
 
 		await expect
@@ -95,8 +83,7 @@ describe("OwnPresencePopover", () => {
 	});
 
 	test("adds Results for a user with results and Admin for staff", async () => {
-		logIn({ hasResults: true, roles: ["STAFF"] });
-		await renderPopover();
+		await renderPopover({ hasResults: true, roles: ["STAFF"] });
 		await openPopover();
 
 		await expect
@@ -113,8 +100,8 @@ describe("OwnPresencePopover", () => {
 	});
 });
 
-function logIn(overrides: Partial<NonNullable<typeof loggedInUser.current>>) {
-	loggedInUser.current = {
+function testUser(overrides: Partial<TestUser>) {
+	const user: TestUser = {
 		id: 1,
 		username: "Tester",
 		customUrl: "tester",
@@ -125,10 +112,12 @@ function logIn(overrides: Partial<NonNullable<typeof loggedInUser.current>>) {
 		hasResults: false,
 		...overrides,
 	};
+
+	return user as unknown as LoggedInUser;
 }
 
-async function renderPopover() {
-	await render(withRouter(<OwnPresencePopover />));
+async function renderPopover(overrides: Partial<TestUser>) {
+	await render(() => <OwnPresencePopover />, { user: testUser(overrides) });
 }
 
 async function openPopover() {
@@ -146,11 +135,4 @@ function quickLinkNames() {
 		.getByRole("link")
 		.elements()
 		.map((link) => link.getAttribute("aria-label"));
-}
-
-function withRouter(element: React.ReactElement) {
-	const router = createMemoryRouter([{ path: "*", element }], {
-		initialEntries: ["/"],
-	});
-	return <RouterProvider router={router} />;
 }

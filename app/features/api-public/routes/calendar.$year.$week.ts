@@ -1,4 +1,3 @@
-import type { LoaderFunctionArgs } from "react-router";
 import * as v from "valibot";
 import { db } from "~/db/sql";
 import { tournamentBracketsPage } from "~/features/tournament-bracket/tournament-bracket-urls";
@@ -7,6 +6,7 @@ import {
 	dateToDatabaseTimestamp,
 	weekNumberToDateRange,
 } from "~/utils/dates";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import { parseParams } from "~/utils/remix.server";
 import { coerceNumber } from "~/utils/schema";
 import { SENDOU_INK_BASE_URL } from "~/utils/urls";

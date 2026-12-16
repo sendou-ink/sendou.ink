@@ -1,9 +1,24 @@
-import * as React from "react";
+import {
+	type Accessor,
+	createContext,
+	createMemo,
+	createSignal,
+	useContext,
+} from "solid-js";
+import type { EventFormData } from "~/features/calendar/api/calendar-event-queries";
+import type { CalendarWeekData } from "~/features/calendar/api/calendar-queries";
 import * as CalendarEvent from "~/features/calendar/core/CalendarEvent";
-import type { CalendarLoaderData } from "~/features/calendar/loaders/calendar.server";
+
+/** The event form of `/calendar/new` (`queries.eventForm`), for the page's fields and steps. */
+export const EventFormContext = createContext<Accessor<EventFormData>>();
+
+/** What the event form of `/calendar/new` offers, an accessor. */
+export function useEventForm() {
+	return useContext(EventFormContext);
+}
 
 interface CollapsedEvents {
-	eventsShown: CalendarLoaderData["eventTimes"][number]["events"]["shown"];
+	eventsShown: CalendarWeekData["eventTimes"][number]["events"]["shown"];
 	date: {
 		from: Date;
 		to?: Date;
@@ -15,80 +30,81 @@ interface CollapsedEvents {
 
 /** Hiding/showing calendar events, collapsing adjacent times with only hidden events into one section (10pm - 11pm). */
 export function useCollapsableEvents(
-	eventTimes: CalendarLoaderData["eventTimes"],
-) {
-	const [collapsingDisabled, setCollapsingDisabled] = React.useState(false);
-	const [shownEventTimes, setShownEventTimes] = React.useState(
-		new Set<number>(),
-	);
+	eventTimes: Accessor<CalendarWeekData["eventTimes"]>,
+): Accessor<Array<CollapsedEvents>> {
+	const [collapsingDisabled, setCollapsingDisabled] = createSignal(false);
+	const [shownEventTimes, setShownEventTimes] = createSignal(new Set<number>());
 
-	const eventsResult: Array<CollapsedEvents> = [];
-	const hiddenTimes: Set<number> = new Set();
+	return createMemo(() => {
+		const times = eventTimes();
+		const eventsResult: Array<CollapsedEvents> = [];
+		const hiddenTimes: Set<number> = new Set();
 
-	for (const [i, eventTime] of eventTimes.entries()) {
-		if (hiddenTimes.has(eventTime.at)) {
-			continue;
-		}
+		for (const [i, eventTime] of times.entries()) {
+			if (hiddenTimes.has(eventTime.at)) {
+				continue;
+			}
 
-		const { containedTimes, date } = !collapsingDisabled
-			? resolveCollapsedDateRange(eventTimes, i)
-			: {
-					containedTimes: new Set<number>().add(eventTime.at),
-					date: {
-						from: new Date(eventTime.at),
-						to: undefined,
-					},
-				};
+			const { containedTimes, date } = !collapsingDisabled()
+				? resolveCollapsedDateRange(times, i)
+				: {
+						containedTimes: new Set<number>().add(eventTime.at),
+						date: {
+							from: new Date(eventTime.at),
+							to: undefined,
+						},
+					};
 
-		for (const time of containedTimes) {
-			hiddenTimes.add(time);
-		}
+			for (const time of containedTimes) {
+				hiddenTimes.add(time);
+			}
 
-		const hiddenShown = shownEventTimes.has(eventTime.at);
+			const hiddenShown = shownEventTimes().has(eventTime.at);
 
-		eventsResult.push({
-			eventsShown: hiddenShown
-				? [...eventTime.events.shown, ...eventTime.events.hidden].sort(
-						CalendarEvent.compareByTeamCount,
-					)
-				: eventTime.events.shown,
-			date,
-			hiddenShown,
-			onToggleHidden: () => {
-				// a range section uncollapses
-				if (containedTimes.size > 1) {
-					setCollapsingDisabled(true);
-				}
-				setShownEventTimes((prev) => {
-					const newSet = new Set(prev);
-					if (newSet.has(eventTime.at)) {
-						for (const time of containedTimes) {
-							newSet.delete(time);
-						}
-					} else {
-						for (const time of containedTimes) {
-							newSet.add(time);
-						}
+			eventsResult.push({
+				eventsShown: hiddenShown
+					? [...eventTime.events.shown, ...eventTime.events.hidden].sort(
+							CalendarEvent.compareByTeamCount,
+						)
+					: eventTime.events.shown,
+				date,
+				hiddenShown,
+				onToggleHidden: () => {
+					// a range section uncollapses
+					if (containedTimes.size > 1) {
+						setCollapsingDisabled(true);
 					}
-					return newSet;
-				});
-			},
-			hiddenCount: !date.to
-				? eventTime.events.hidden.length
-				: eventTimes.reduce((acc, cur) => {
-						if (cur.at < eventTime.at || cur.at > date.to.getTime()) {
-							return acc;
+					setShownEventTimes((prev) => {
+						const newSet = new Set(prev);
+						if (newSet.has(eventTime.at)) {
+							for (const time of containedTimes) {
+								newSet.delete(time);
+							}
+						} else {
+							for (const time of containedTimes) {
+								newSet.add(time);
+							}
 						}
-						return acc + cur.events.hidden.length;
-					}, 0),
-		});
-	}
+						return newSet;
+					});
+				},
+				hiddenCount: !date.to
+					? eventTime.events.hidden.length
+					: times.reduce((acc, cur) => {
+							if (cur.at < eventTime.at || cur.at > date.to.getTime()) {
+								return acc;
+							}
+							return acc + cur.events.hidden.length;
+						}, 0),
+			});
+		}
 
-	return eventsResult;
+		return eventsResult;
+	});
 }
 
 function resolveCollapsedDateRange(
-	eventTimes: CalendarLoaderData["eventTimes"],
+	eventTimes: CalendarWeekData["eventTimes"],
 	forIndex: number,
 ) {
 	if (eventTimes[forIndex].events.shown.length > 0) {
