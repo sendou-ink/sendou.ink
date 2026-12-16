@@ -229,7 +229,9 @@ function ModLogDetails(props: { entry: ModLogEntry }) {
 				</Show>
 			</Match>
 			<Match when={props.entry.type === "GIVE_ROLE"}>
-				<Show when={metadata()?.role}>{(role) => ROLE_LABELS[role()]}</Show>
+				<Show when={metadata()?.role}>
+					{(role) => <>{ROLE_LABELS[role()]}</>}
+				</Show>
 			</Match>
 			<Match when={props.entry.type === "UPDATE_FRIEND_CODE"}>
 				{metadata()?.friendCode ?? null}

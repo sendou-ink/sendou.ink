@@ -16,6 +16,7 @@ import { useLiveQueries } from "~/features/chat/chat-hooks";
 import { useEventsTopic } from "~/features/events/events-hooks";
 import { useGlobalStatus } from "~/features/global-status/GlobalStatusProvider";
 import { useMarkSqLikesSeen } from "~/features/global-status/global-status-likes-seen";
+import { UserCardsContext } from "~/features/user-card/components/UserCard";
 import type { UserCardsById } from "~/features/user-card/user-card-types";
 import { privateNoteSentimentScore } from "~/features/user-card/user-card-utils";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
@@ -119,18 +120,20 @@ export default function QLookingPage() {
 	};
 
 	return (
-		<Main class="stack md">
-			<InfoText data={data()} />
-			{wasTryingToJoinAnotherTeam() ? (
-				<div class="text-warning text-center">
-					{t("q:looking.joiningGroupError")}
-				</div>
-			) : null}
-			{showGoToSettingPrompt() ? (
-				<Alert variation="INFO">{t("q:looking.goToSettingsPrompt")}</Alert>
-			) : null}
-			<Groups data={data()} />
-		</Main>
+		<UserCardsContext value={() => data().userCards}>
+			<Main class="stack md">
+				<InfoText data={data()} />
+				{wasTryingToJoinAnotherTeam() ? (
+					<div class="text-warning text-center">
+						{t("q:looking.joiningGroupError")}
+					</div>
+				) : null}
+				{showGoToSettingPrompt() ? (
+					<Alert variation="INFO">{t("q:looking.goToSettingsPrompt")}</Alert>
+				) : null}
+				<Groups data={data()} />
+			</Main>
+		</UserCardsContext>
 	);
 }
 
