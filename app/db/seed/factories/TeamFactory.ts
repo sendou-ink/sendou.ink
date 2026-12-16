@@ -23,6 +23,10 @@ type Options = {
 	hasAvatar?: boolean;
 	/** Filename of the logo; one seeded to the local image storage renders in dev. */
 	avatarUrl?: string;
+	/** An existing image as the logo, e.g. an unvalidated one waiting for approval. */
+	avatarImgId?: number;
+	/** An existing image as the banner. */
+	bannerImgId?: number;
 	/** SendouQ map & mode preferences, saved as the team edit page saves them. */
 	mapModePreferences?: UserMapModePreferences;
 	/** Roles of the members, keyed by user id, saved as the roster page saves them. Members left out keep none. */
@@ -65,6 +69,8 @@ export const { create } = defineFactory({
 		{
 			hasAvatar,
 			avatarUrl,
+			avatarImgId,
+			bannerImgId,
 			mapModePreferences,
 			roles,
 			managerUserIds,
@@ -91,7 +97,9 @@ export const { create } = defineFactory({
 			});
 		}
 
-		if (!hasAvatar && !avatarUrl && !profile) return;
+		if (!hasAvatar && !avatarUrl && !avatarImgId && !bannerImgId && !profile) {
+			return;
+		}
 
 		const image =
 			hasAvatar || avatarUrl
@@ -110,8 +118,8 @@ export const { create } = defineFactory({
 			bio: profile?.bio ?? null,
 			bsky: profile?.bsky ?? null,
 			tag: profile?.tag ?? null,
-			avatarImgId: image?.id ?? null,
-			bannerImgId: null,
+			avatarImgId: image?.id ?? avatarImgId ?? null,
+			bannerImgId: bannerImgId ?? null,
 		});
 	},
 });

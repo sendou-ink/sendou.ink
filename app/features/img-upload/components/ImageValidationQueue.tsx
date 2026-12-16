@@ -2,12 +2,22 @@ import { Check, Trash } from "lucide-react";
 import { ActionButton } from "~/components/ActionButton";
 import { UserLink } from "~/components/UserLink";
 import type { CommonUser } from "~/utils/kysely.server";
+import type { ImageUsage } from "../upload-constants";
 import { validateImageSchema } from "../upload-schemas";
 import styles from "./ImageValidationQueue.module.css";
+
+const USAGE_LABELS: Record<ImageUsage, string> = {
+	ART: "Art",
+	TEAM_AVATAR: "Team avatar",
+	TEAM_BANNER: "Team banner",
+	TOURNAMENT_LOGO: "Tournament logo",
+	EVENT_LOGO: "Event logo",
+};
 
 interface ImageToValidate {
 	id: number;
 	url: string;
+	usage: ImageUsage;
 	submitter: CommonUser | null;
 }
 
@@ -31,6 +41,9 @@ export function ImageValidationQueue({
 			<div className={styles.grid}>
 				{images.map((image) => (
 					<div key={image.id} className={styles.card}>
+						<span className={styles.usage} data-testid="image-usage">
+							{USAGE_LABELS[image.usage]}
+						</span>
 						<a href={image.url} target="_blank" rel="noreferrer">
 							<img
 								src={image.url}

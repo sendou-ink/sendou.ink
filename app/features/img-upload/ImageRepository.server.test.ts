@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, test } from "vitest";
 import * as ArtFactory from "~/db/seed/factories/ArtFactory";
 import * as CalendarEventFactory from "~/db/seed/factories/CalendarEventFactory";
 import * as ImageFactory from "~/db/seed/factories/ImageFactory";
+import * as TeamFactory from "~/db/seed/factories/TeamFactory";
+import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as ArtRepository from "../art/ArtRepository.server";
 import * as ImageRepository from "./ImageRepository.server";
@@ -302,6 +304,44 @@ describe("findAllUnvalidated", () => {
 		const result = await ImageRepository.findAllUnvalidated();
 
 		expect(result).toHaveLength(3);
+	});
+
+	test("tells what each image is used for", async () => {
+		const art = await createUnvalidatedArt(users.id(1));
+		const teamAvatar = await ImageFactory.create({
+			submitterUserId: users.id(1),
+		});
+		const teamBanner = await ImageFactory.create({
+			submitterUserId: users.id(1),
+		});
+		await TeamFactory.create(
+			{ memberUserIds: [users.id(1)] },
+			{ avatarImgId: teamAvatar.id, bannerImgId: teamBanner.id },
+		);
+		const tournamentLogo = await ImageFactory.create({
+			submitterUserId: users.id(2),
+		});
+		await TournamentFactory.create({
+			authorId: users.id(2),
+			avatarImgId: tournamentLogo.id,
+		});
+		const eventLogo = await ImageFactory.create({
+			submitterUserId: users.id(3),
+		});
+		await CalendarEventFactory.create({
+			authorId: users.id(3),
+			avatarImgId: eventLogo.id,
+		});
+
+		const result = await ImageRepository.findAllUnvalidated();
+
+		expect(result.map(({ id, usage }) => ({ id, usage }))).toEqual([
+			{ id: art.imgId, usage: "ART" },
+			{ id: teamAvatar.id, usage: "TEAM_AVATAR" },
+			{ id: teamBanner.id, usage: "TEAM_BANNER" },
+			{ id: tournamentLogo.id, usage: "TOURNAMENT_LOGO" },
+			{ id: eventLogo.id, usage: "EVENT_LOGO" },
+		]);
 	});
 
 	test("respects the max unvalidated images to show at once for approval limit constant", async () => {

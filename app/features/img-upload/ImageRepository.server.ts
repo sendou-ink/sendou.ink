@@ -1,4 +1,4 @@
-import type { Transaction } from "kysely";
+import { sql, type Transaction } from "kysely";
 import { db } from "~/db/sql";
 import type { DB, TablesInsertable } from "~/db/tables";
 import { databaseTimestampNow } from "~/utils/dates";
@@ -7,7 +7,10 @@ import {
 	concatUserSubmittedImagePrefix,
 	jsonObjectFrom,
 } from "~/utils/kysely.server";
-import { IMAGES_TO_VALIDATE_AT_ONCE } from "./upload-constants";
+import {
+	IMAGES_TO_VALIDATE_AT_ONCE,
+	type ImageUsage,
+} from "./upload-constants";
 
 /** Any image's submitter (validated or not) with the tournament whose calendar event uses it as its avatar. */
 export function findById(id: number) {
@@ -100,11 +103,65 @@ export async function countAllUnvalidated() {
 	return result.count;
 }
 
-/** The oldest unvalidated images for admin review, with their submitter (null once deleted). */
+/** The oldest unvalidated images for admin review, with what each is used for and their submitter (null once deleted). */
 export function findAllUnvalidated() {
 	return unvalidatedImagesBaseQuery
 		.select((eb) => [
 			"UnvalidatedUserSubmittedImage.id",
+			eb
+				.case()
+				.when(
+					eb.exists(
+						eb
+							.selectFrom("Art")
+							.select("Art.id")
+							.whereRef("Art.imgId", "=", "UnvalidatedUserSubmittedImage.id"),
+					),
+				)
+				.then(sql.lit<ImageUsage>("ART"))
+				.when(
+					eb.exists(
+						eb
+							.selectFrom("Team")
+							.select("Team.id")
+							.whereRef(
+								"Team.avatarImgId",
+								"=",
+								"UnvalidatedUserSubmittedImage.id",
+							),
+					),
+				)
+				.then(sql.lit<ImageUsage>("TEAM_AVATAR"))
+				.when(
+					eb.exists(
+						eb
+							.selectFrom("Team")
+							.select("Team.id")
+							.whereRef(
+								"Team.bannerImgId",
+								"=",
+								"UnvalidatedUserSubmittedImage.id",
+							),
+					),
+				)
+				.then(sql.lit<ImageUsage>("TEAM_BANNER"))
+				.when(
+					eb.exists(
+						eb
+							.selectFrom("CalendarEvent")
+							.select("CalendarEvent.id")
+							.whereRef(
+								"CalendarEvent.avatarImgId",
+								"=",
+								"UnvalidatedUserSubmittedImage.id",
+							)
+							.where("CalendarEvent.tournamentId", "is not", null),
+					),
+				)
+				.then(sql.lit<ImageUsage>("TOURNAMENT_LOGO"))
+				.else(sql.lit<ImageUsage>("EVENT_LOGO"))
+				.end()
+				.as("usage"),
 			concatUserSubmittedImagePrefix(
 				eb.ref("UnvalidatedUserSubmittedImage.url"),
 			).as("url"),
