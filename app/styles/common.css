@@ -708,13 +708,24 @@ html[data-keyboard-open] body {
 	}
 }
 
-.publift-widget-sticky_footer-container:not(.closed) {
+/* Fuse replaces the sticky footer on every navigation with one that is collapsed until the new ad arrives and then
+ * grows in, so the bar keeps its full height while waiting and doesn't animate. `html` outranks Fuse's later styles. */
+html .publift-widget-sticky_footer-container {
+	box-sizing: content-box;
 	border-top: 1.5px solid var(--color-border);
-}
+	transition: none;
 
-.publift-widget-sticky_footer-container:not(.closed)
-	.publift-widget-sticky_footer-container-background {
-	background-color: color-mix(in oklab, var(--color-bg-nav) 30%, transparent);
-	backdrop-filter: blur(6px);
-	opacity: 1;
+	&.closed {
+		height: auto !important;
+	}
+
+	& .publift-widget-sticky_footer {
+		transition: none;
+	}
+
+	& .publift-widget-sticky_footer-container-background {
+		background-color: color-mix(in oklab, var(--color-bg-nav) 30%, transparent);
+		backdrop-filter: blur(6px);
+		opacity: 1;
+	}
 }
