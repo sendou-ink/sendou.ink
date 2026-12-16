@@ -75,7 +75,7 @@ export function answererIdsOf(
 /**
  * What a handler can do to the post: take it (also over from another handler) or hand it back while it
  * is unresolved, resolve it, on a site post by a banned user also resolve it revoking their helpdesk access,
- * escalate a site post to the admin unless they are the admin, and reopen it once resolved. A handler who
+ * add a user to its thread, escalate a site post to the admin unless they are the admin, and reopen it once resolved. A handler who
  * doesn't answer the post (see {@link answererIdsOf}) can only revoke a banned requester's helpdesk access.
  */
 export function handlerActionsOf(
@@ -103,6 +103,7 @@ export function handlerActionsOf(
 	if (post.assignedUserId !== null) result.push("UNASSIGN");
 	result.push("RESOLVE");
 	if (canRevokeHelpdesk) result.push("RESOLVE_AND_REVOKE_HELPDESK");
+	result.push("ADD_PARTICIPANT");
 	if (post.isEscalated) {
 		result.push("DEESCALATE");
 	} else if (

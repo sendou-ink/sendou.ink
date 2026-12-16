@@ -15,7 +15,11 @@ import { action as readRoomAction } from "~/features/chat/routes/api.chat.rooms.
 import { clearSentNotificationsForTesting } from "~/features/notifications/core/notify.server";
 import * as NotificationRepository from "~/features/notifications/NotificationRepository.server";
 import { id as idSchema } from "~/utils/schema";
-import { wrappedAction, wrappedLoader } from "~/utils/Test";
+import {
+	assertResponseErrored,
+	wrappedAction,
+	wrappedLoader,
+} from "~/utils/Test";
 import { SUSPENDED_PAGE } from "~/utils/urls";
 import * as HelpdeskRepository from "../HelpdeskRepository.server";
 import type { helpdeskPostActionSchema } from "../helpdesk-schemas";
@@ -504,6 +508,7 @@ describe("handling a helpdesk post", () => {
 		expect(asStaff.handlerActions).toEqual([
 			"ASSIGN_TO_ME",
 			"RESOLVE",
+			"ADD_PARTICIPANT",
 			"ESCALATE",
 		]);
 		expect(asRequester.handlerActions).toEqual([]);
@@ -892,3 +897,137 @@ function errorToastOf(response: unknown) {
 		response.headers.get("location")?.split("?")[1],
 	).get("__error");
 }
+
+describe("adding people to a helpdesk post's thread", () => {
+	const addedId = () => users.id(3);
+	const params = () => ({ id: String(postId) });
+	const add = (userId: number, by: number) =>
+		postAction(
+			{ _action: "ADD_PARTICIPANT", userId },
+			{ user: by, params: params() },
+		);
+	const remove = (userId: number, by: number) =>
+		postAction(
+			{ _action: "REMOVE_PARTICIPANT", userId },
+			{ user: by, params: params() },
+		);
+	const threadLines = async () =>
+		(await ChatRepository.findAllMessagesByRoomId(threadRoomId))
+			.filter((message) => message.type !== null)
+			.map((message) => [message.type, message.authorUserId]);
+	const unseenTypesOf = async (userId: number) =>
+		(await NotificationRepository.findByUserId(userId))
+			.filter((notification) => !notification.seen)
+			.map((notification) => notification.type);
+
+	beforeEach(() => {
+		clearSentNotificationsForTesting();
+	});
+
+	test("the added user sees the post and writes in its thread", async () => {
+		const staff = await UserFactory.createStaff();
+
+		await add(addedId(), staff.id);
+
+		const data = await loadPost({ user: addedId(), params: params() });
+		expect(data.post.addedUsers.map((user) => user.id)).toEqual([addedId()]);
+		await sendChatMessage(
+			{ publicId: "aaaaaaaaaa", contents: "It's my old account" },
+			{ user: addedId(), params: { id: String(threadRoomId) } },
+		);
+		expect(
+			(await ChatRepository.findAllMessagesByRoomId(threadRoomId)).at(-1)
+				?.contents,
+		).toBe("It's my old account");
+	});
+
+	test("adding writes a line naming the user, notifies them and lists the thread in their chats", async () => {
+		const staff = await UserFactory.createStaff();
+
+		await add(addedId(), staff.id);
+
+		expect((await threadLines()).at(-1)).toEqual([
+			"HELPDESK_PARTICIPANT_ADDED",
+			addedId(),
+		]);
+		expect(await unseenTypesOf(addedId())).toEqual(["HELPDESK_ADDED"]);
+		expect(
+			await ChatRepository.findAllOpenRoomIdsByUserId(addedId()),
+		).toContain(threadRoomId);
+	});
+
+	test("the added user hears about handler replies like the requester", async () => {
+		const staff = await UserFactory.createStaff();
+		await add(addedId(), staff.id);
+		clearSentNotificationsForTesting();
+
+		await sendChatMessage(
+			{ publicId: "bbbbbbbbbb", contents: "Can you confirm?" },
+			{ user: staff.id, params: { id: String(threadRoomId) } },
+		);
+
+		expect(await unseenTypesOf(addedId())).toContain("HELPDESK_REPLY");
+	});
+
+	test("the added user can't cancel the post or add others", async () => {
+		const staff = await UserFactory.createStaff();
+		await add(addedId(), staff.id);
+
+		await expect(
+			postAction({ _action: "CANCEL" }, { user: addedId(), params: params() }),
+		).rejects.toThrow("403");
+		await expect(add(staff.id, addedId())).rejects.toThrow("403");
+	});
+
+	test("the requester can't add anyone", async () => {
+		await expect(add(addedId(), requesterId())).rejects.toThrow("403");
+	});
+
+	test("someone already in the conversation isn't added", async () => {
+		const staff = await UserFactory.createStaff();
+
+		const response = await add(requesterId(), staff.id);
+
+		assertResponseErrored(response, "already in the conversation");
+	});
+
+	test("nobody is added to a resolved post", async () => {
+		const staff = await UserFactory.createStaff();
+		await postAction(
+			{ _action: "RESOLVE" },
+			{ user: staff.id, params: params() },
+		);
+
+		const response = await add(addedId(), staff.id);
+
+		assertResponseErrored(response, "reopen it");
+	});
+
+	test("a handler removes the added user, who loses the post and its thread", async () => {
+		const staff = await UserFactory.createStaff();
+		await add(addedId(), staff.id);
+
+		await remove(addedId(), staff.id);
+
+		expect((await threadLines()).at(-1)).toEqual([
+			"HELPDESK_PARTICIPANT_REMOVED",
+			addedId(),
+		]);
+		await expect(
+			loadPost({ user: addedId(), params: params() }),
+		).rejects.toThrow("404");
+		expect(
+			await ChatRepository.findAllOpenRoomIdsByUserId(addedId()),
+		).not.toContain(threadRoomId);
+		expect(await unseenTypesOf(addedId())).toEqual([]);
+	});
+
+	test("removing someone who wasn't added writes nothing", async () => {
+		const staff = await UserFactory.createStaff();
+		const linesBefore = await threadLines();
+
+		await remove(addedId(), staff.id);
+
+		expect(await threadLines()).toEqual(linesBefore);
+	});
+});

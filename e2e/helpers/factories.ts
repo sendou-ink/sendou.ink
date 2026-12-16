@@ -57,6 +57,9 @@ export async function loadFactories(parallelIndex: number) {
 		GroupMatchContinueVoteFactory: await import(
 			"~/db/seed/factories/GroupMatchContinueVoteFactory"
 		),
+		HelpdeskPostFactory: await import(
+			"~/db/seed/factories/HelpdeskPostFactory"
+		),
 		ImageFactory: await import("~/db/seed/factories/ImageFactory"),
 		LFGPostFactory: await import("~/db/seed/factories/LFGPostFactory"),
 		LiveStreamFactory: await import("~/db/seed/factories/LiveStreamFactory"),

@@ -253,7 +253,7 @@ const openRoomQueries = [
 				),
 			),
 	),
-	// the requester's (and their tournament team's) threads, until a while after the post was
+	// the requester's (their tournament team's, and the added users') threads, until a while after the post was
 	// resolved, or filed if nobody ever resolves it
 	precompileSelect(
 		({
@@ -275,6 +275,14 @@ const openRoomQueries = [
 								.selectFrom("TournamentTeamMember")
 								.select("TournamentTeamMember.tournamentTeamId")
 								.where("TournamentTeamMember.userId", "=", userId),
+						),
+						eb(
+							"HelpdeskPost.id",
+							"in",
+							eb
+								.selectFrom("HelpdeskPostParticipant")
+								.select("HelpdeskPostParticipant.postId")
+								.where("HelpdeskPostParticipant.userId", "=", userId),
 						),
 					]),
 				)

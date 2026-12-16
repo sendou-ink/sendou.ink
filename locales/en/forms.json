@@ -623,6 +623,8 @@
 	"bottomTexts.helpdeskImages": "Up to {{count}} images, such as screenshots. They are only shown on this request.",
 	"labels.helpdeskPlayerToAdd": "Player to add",
 	"bottomTexts.helpdeskPlayerToAdd": "They need a sendou.ink account. The organizers approve the request and the player is added.",
+	"labels.helpdeskParticipant": "User",
+	"bottomTexts.helpdeskParticipant": "They can read and reply in the conversation and get a notification. They don't see the internal notes.",
 	"labels.helpdeskPlayerToRemove": "Player to remove",
 	"labels.helpdeskNewCaptain": "New captain",
 	"labels.helpdeskEnabled": "Helpdesk",

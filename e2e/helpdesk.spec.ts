@@ -6,7 +6,7 @@ import { NewHelpdeskPostPage } from "./pages/helpdesk/new-helpdesk-post-page";
 /**
  * Users ask site staff for help with a post on `/helpdesk`; staff answer from the inbox on `/admin`.
  * A handler's first reply in the post's thread assigns it to them, and a resolved post's thread takes
- * no more messages.
+ * no more messages. Staff can add someone else to a post's thread, who then reads and replies in it.
  */
 test.describe("Helpdesk", () => {
 	test("a user's question is answered and resolved by staff", async ({
@@ -50,5 +50,35 @@ test.describe("Helpdesk", () => {
 		await expect(postPage.detail.locators.status).toHaveText("Resolved");
 		await expect(postPage.detail.message(answer)).toBeVisible();
 		await expect(postPage.detail.locators.resolvedNote).toBeVisible();
+	});
+
+	test("staff add someone to a request, who can then reply in it", async ({
+		page,
+		factories,
+	}) => {
+		const requester = await factories.UserFactory.create({
+			defaultName: "Kiriko",
+		});
+		const voucher = await factories.UserFactory.create({
+			defaultName: "Lumi",
+		});
+		const post = await factories.HelpdeskPostFactory.create({
+			authorId: requester.id,
+			category: "MERGE_ACCOUNTS",
+			fields: { oldUser: voucher.id },
+		});
+
+		await impersonate(page);
+		const postPage = new HelpdeskPostPage(page);
+		await postPage.goto(post.id);
+		await postPage.detail.addParticipant("Lumi");
+		await expect(postPage.detail.locators.addedUsers).toContainText("Lumi");
+		await expect(
+			postPage.detail.message("Lumi was added to the request"),
+		).toBeVisible();
+
+		await impersonate(page, voucher.id);
+		await postPage.goto(post.id);
+		await postPage.detail.reply("Yes, the old account is mine");
 	});
 });

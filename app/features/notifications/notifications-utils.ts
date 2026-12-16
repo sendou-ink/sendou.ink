@@ -101,6 +101,7 @@ export const notificationNavIcon = (type: Notification["type"]) => {
 			return "u";
 		case "HELPDESK_REPLY":
 		case "HELPDESK_RESOLVED":
+		case "HELPDESK_ADDED":
 			return "u";
 		case "NO_SCREEN_REENABLE":
 		case "HELPDESK_REQUESTER_REPLY":
@@ -226,7 +227,8 @@ export const notificationLink = (
 		}
 		case "HELPDESK_REPLY":
 		case "HELPDESK_RESOLVED":
-		case "HELPDESK_REQUESTER_REPLY": {
+		case "HELPDESK_REQUESTER_REPLY":
+		case "HELPDESK_ADDED": {
 			return helpdeskPostPage(notification.meta.postId);
 		}
 		default:

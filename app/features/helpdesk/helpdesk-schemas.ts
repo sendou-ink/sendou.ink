@@ -13,7 +13,7 @@ import {
 	textFieldOptional,
 	userSearch,
 } from "~/form/fields";
-import { _action } from "~/utils/schema";
+import { _action, id } from "~/utils/schema";
 import { HELPDESK_POST, type HelpdeskCategory } from "./helpdesk-constants";
 
 const X_RANK_PLAYER_PAGE_URL = "https://sendou.ink/xsearch/player/";
@@ -239,6 +239,15 @@ export type NewPost =
 	| v.InferOutput<typeof newSitePostSchema>
 	| v.InferOutput<typeof newTournamentPostSchema>;
 
+/** A handler adding a user to the post's thread. */
+export const addParticipantActionSchema = v.object({
+	_action: stringConstant("ADD_PARTICIPANT"),
+	userId: userSearch({
+		label: "labels.helpdeskParticipant",
+		bottomText: "bottomTexts.helpdeskParticipant",
+	}),
+});
+
 export const helpdeskPostActionSchema = v.union([
 	v.object({ _action: _action("CANCEL") }),
 	v.object({ _action: _action("ASSIGN_TO_ME") }),
@@ -250,6 +259,8 @@ export const helpdeskPostActionSchema = v.union([
 	v.object({ _action: _action("ESCALATE") }),
 	v.object({ _action: _action("DEESCALATE") }),
 	v.object({ _action: _action("RUN_ONE_CLICK") }),
+	addParticipantActionSchema,
+	v.object({ _action: _action("REMOVE_PARTICIPANT"), userId: id }),
 	v.object({
 		_action: _action("ADD_FIRST_NOTE"),
 		...sendChatMessageSchema.entries,

@@ -8,9 +8,11 @@ import {
 	CircleCheck,
 	CircleX,
 	Heart,
+	MoreHorizontal,
 	RotateCcw,
 	UserCheck,
 	UserMinus,
+	UserPlus,
 	X,
 	Zap,
 } from "lucide-react";
@@ -19,10 +21,15 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { ActionButton } from "~/components/ActionButton";
 import { Avatar } from "~/components/Avatar";
-import type { SendouButtonProps } from "~/components/elements/Button";
+import { SendouButton } from "~/components/elements/Button";
+import { SendouDialog } from "~/components/elements/Dialog";
+import { SendouMenu, SendouMenuItem } from "~/components/elements/Menu";
+import { FormWithConfirm } from "~/components/FormWithConfirm";
 import { LocaleTime } from "~/components/LocaleTime";
 import { UserLink } from "~/components/UserLink";
 import { useUser } from "~/features/auth/core/user";
+import { SendouForm } from "~/form/SendouForm";
+import { useActionSubmit } from "~/hooks/useActionSubmit";
 import { useHasPermission, useHasRole } from "~/modules/permissions/hooks";
 import { tournamentMatchPage } from "~/utils/urls";
 import type { HelpdeskPostFact } from "../core/HelpdeskCategory";
@@ -32,7 +39,10 @@ import type {
 	HelpdeskHandlerAction,
 	HelpdeskOneClickAction,
 } from "../helpdesk-constants";
-import { helpdeskPostActionSchema } from "../helpdesk-schemas";
+import {
+	addParticipantActionSchema,
+	helpdeskPostActionSchema,
+} from "../helpdesk-schemas";
 import { helpdeskPostPage } from "../helpdesk-urls";
 import { HelpdeskCategoryIcon } from "./HelpdeskCategoryIcon";
 import { HelpdeskConversation } from "./HelpdeskConversation";
@@ -41,22 +51,26 @@ import styles from "./HelpdeskPostDetail.module.css";
 import { HelpdeskPostImages } from "./HelpdeskPostImages";
 import { HelpdeskPostStatusBadge } from "./HelpdeskPostStatusBadge";
 
-const HANDLER_ACTION_BUTTONS: Record<
-	HelpdeskHandlerAction,
-	{ icon: React.ReactElement; variant: SendouButtonProps["variant"] }
-> = {
-	ASSIGN_TO_ME: { icon: <UserCheck />, variant: "outlined" },
-	UNASSIGN: { icon: <UserMinus />, variant: "minimal" },
-	RESOLVE: { icon: <Check />, variant: "outlined-success" },
-	RESOLVE_AND_REVOKE_HELPDESK: {
-		icon: <Ban />,
-		variant: "outlined-destructive",
-	},
-	REVOKE_HELPDESK: { icon: <Ban />, variant: "outlined-destructive" },
-	REOPEN: { icon: <RotateCcw />, variant: "outlined" },
-	ESCALATE: { icon: <ArrowUpFromLine />, variant: "minimal" },
-	DEESCALATE: { icon: <ArrowDownToLine />, variant: "minimal" },
-};
+const HANDLER_ACTION_ICONS: Record<HelpdeskHandlerAction, React.ReactElement> =
+	{
+		ASSIGN_TO_ME: <UserCheck />,
+		UNASSIGN: <UserMinus />,
+		RESOLVE: <Check />,
+		RESOLVE_AND_REVOKE_HELPDESK: <Ban />,
+		REVOKE_HELPDESK: <Ban />,
+		REOPEN: <RotateCcw />,
+		ADD_PARTICIPANT: <UserPlus />,
+		ESCALATE: <ArrowUpFromLine />,
+		DEESCALATE: <ArrowDownToLine />,
+	};
+
+/** Handler actions shown as their own button, the first one offered: the rest go in the menu next to it. */
+const PRIMARY_HANDLER_ACTIONS: HelpdeskHandlerAction[] = ["RESOLVE", "REOPEN"];
+
+const REVOKE_ACTIONS: HelpdeskHandlerAction[] = [
+	"RESOLVE_AND_REVOKE_HELPDESK",
+	"REVOKE_HELPDESK",
+];
 
 const CHECK_ICONS: Record<OneClickCheck["status"], React.ReactElement> = {
 	OK: <CircleCheck size={16} aria-hidden />,
@@ -152,6 +166,9 @@ export function HelpdeskPostDetail({
 							</span>
 						</Fact>
 					) : null}
+					{post.addedUsers.length > 0 ? (
+						<AddedUsersFact detail={detail} />
+					) : null}
 					{detail.banAppeal ? <BanFacts ban={detail.banAppeal} /> : null}
 					{detail.tournament?.team ? (
 						<Fact label={t("helpdesk:post.team")}>
@@ -241,51 +258,67 @@ function HandlerBar({ detail }: { detail: HelpdeskPostDetailData }) {
 	const oneClickChecks = detail.oneClickAction
 		? (detail.tournament?.oneClickChecks ?? [])
 		: [];
+	const primaryAction = detail.handlerActions.find((action) =>
+		PRIMARY_HANDLER_ACTIONS.includes(action),
+	);
+	const menuActions = detail.handlerActions.filter(
+		(action) =>
+			action !== primaryAction ||
+			(action === "RESOLVE" && detail.oneClickAction !== null),
+	);
 
 	return (
 		<div className={styles.handlerBar} data-testid="helpdesk-handler-bar">
-			<span className={styles.assignee} data-testid="helpdesk-assignee">
-				{post.assignedUser ? (
-					<>
-						{t("helpdesk:handler.assignedTo")}
-						<Avatar user={post.assignedUser} size="xxxs" />
-						<strong>
-							{post.assignedUser.id === user?.id
-								? t("helpdesk:handler.you")
-								: post.assignedUser.username}
-						</strong>
-					</>
-				) : (
-					t("helpdesk:handler.unassigned")
-				)}
-			</span>
-			<div className={styles.buttons}>
-				{detail.handlerActions.map((action) =>
-					action === "RESOLVE" && detail.oneClickAction ? (
-						<React.Fragment key={action}>
-							<OneClickButton
-								postId={post.id}
-								action={detail.oneClickAction}
-								isDisabled={oneClickChecks.some(
-									(check) => check.status === "BLOCKER",
-								)}
-							/>
-							<HandlerActionButton
-								postId={post.id}
-								action={action}
-								requesterUsername={post.author.username}
-								isDecline
-							/>
-						</React.Fragment>
+			<div className={styles.handlerRow}>
+				<span className={styles.assignee} data-testid="helpdesk-assignee">
+					{post.assignedUser ? (
+						<>
+							{t("helpdesk:handler.assignedTo")}
+							<Avatar user={post.assignedUser} size="xxxs" />
+							<strong>
+								{post.assignedUser.id === user?.id
+									? t("helpdesk:handler.you")
+									: post.assignedUser.username}
+							</strong>
+						</>
 					) : (
-						<HandlerActionButton
-							key={action}
+						t("helpdesk:handler.unassigned")
+					)}
+				</span>
+				<div className={styles.buttons}>
+					{primaryAction === "RESOLVE" && detail.oneClickAction ? (
+						<OneClickButton
 							postId={post.id}
-							action={action}
+							action={detail.oneClickAction}
+							isDisabled={oneClickChecks.some(
+								(check) => check.status === "BLOCKER",
+							)}
+						/>
+					) : primaryAction ? (
+						<ActionButton
+							schema={helpdeskPostActionSchema}
+							action={primaryAction}
+							formAction={helpdeskPostPage(post.id)}
+							formClassName={styles.primaryButton}
+							size="small"
+							icon={HANDLER_ACTION_ICONS[primaryAction]}
+							variant={
+								primaryAction === "RESOLVE" ? "outlined-success" : "outlined"
+							}
+							testId={handlerActionTestId(primaryAction)}
+						>
+							{t(`helpdesk:handler.actions.${primaryAction}`)}
+						</ActionButton>
+					) : null}
+					{menuActions.length > 0 ? (
+						<HandlerActionsMenu
+							postId={post.id}
+							actions={menuActions}
+							hasOneClickAction={detail.oneClickAction !== null}
 							requesterUsername={post.author.username}
 						/>
-					),
-				)}
+					) : null}
+				</div>
 			</div>
 			{!canAnswer ? (
 				<p className={styles.adminOnly} data-testid="helpdesk-admin-only">
@@ -297,6 +330,171 @@ function HandlerBar({ detail }: { detail: HelpdeskPostDetailData }) {
 			) : null}
 		</div>
 	);
+}
+
+/** The handler's actions besides the post's main one, behind a three-dot button. */
+function HandlerActionsMenu({
+	postId,
+	actions,
+	hasOneClickAction,
+	requesterUsername,
+}: {
+	postId: number;
+	actions: HelpdeskHandlerAction[];
+	/** Resolving next to a one-click action is what turns the request down, so it is labeled declining. */
+	hasOneClickAction: boolean;
+	requesterUsername: string;
+}) {
+	const { t } = useTranslation(["helpdesk"]);
+	const { submit } = useActionSubmit(helpdeskPostActionSchema, {
+		action: helpdeskPostPage(postId),
+	});
+	const [confirmingAction, setConfirmingAction] =
+		React.useState<HelpdeskHandlerAction | null>(null);
+	const [isAddingParticipant, setIsAddingParticipant] = React.useState(false);
+
+	const isDecline = (action: HelpdeskHandlerAction) =>
+		action === "RESOLVE" && hasOneClickAction;
+	const labelOf = (action: HelpdeskHandlerAction) =>
+		isDecline(action)
+			? t("helpdesk:handler.declineAndResolve")
+			: t(`helpdesk:handler.actions.${action}`);
+
+	const onAction = (action: HelpdeskHandlerAction) => {
+		if (action === "ADD_PARTICIPANT") {
+			setIsAddingParticipant(true);
+		} else if (REVOKE_ACTIONS.includes(action)) {
+			setConfirmingAction(action);
+		} else {
+			submit(action as Exclude<HelpdeskHandlerAction, "ADD_PARTICIPANT">);
+		}
+	};
+
+	return (
+		<>
+			<SendouMenu
+				opensLeft
+				trigger={
+					<SendouButton
+						size="small"
+						variant="outlined"
+						icon={<MoreHorizontal />}
+						aria-label={t("helpdesk:handler.moreActions")}
+						testId="helpdesk-more-actions-button"
+					/>
+				}
+			>
+				{actions.map((action) => (
+					<SendouMenuItem
+						key={action}
+						icon={isDecline(action) ? <X /> : HANDLER_ACTION_ICONS[action]}
+						isDestructive={isDecline(action) || REVOKE_ACTIONS.includes(action)}
+						onAction={() => onAction(action)}
+						data-testid={handlerActionTestId(action)}
+					>
+						{labelOf(action)}
+					</SendouMenuItem>
+				))}
+			</SendouMenu>
+			{confirmingAction ? (
+				<FormWithConfirm
+					isOpen
+					onOpenChange={(isOpen) => {
+						if (!isOpen) setConfirmingAction(null);
+					}}
+					dialogHeading={t("helpdesk:handler.revokeHelpdesk.confirm", {
+						user: requesterUsername,
+					})}
+					description={t(
+						confirmingAction === "REVOKE_HELPDESK"
+							? "helpdesk:handler.revokeHelpdesk.descriptionWithoutResolving"
+							: "helpdesk:handler.revokeHelpdesk.description",
+						{ user: requesterUsername },
+					)}
+					submitButtonText={labelOf(confirmingAction)}
+					submitButtonVariant="destructive"
+					onConfirm={() =>
+						submit(
+							confirmingAction as
+								| "RESOLVE_AND_REVOKE_HELPDESK"
+								| "REVOKE_HELPDESK",
+						)
+					}
+				/>
+			) : null}
+			{isAddingParticipant ? (
+				<AddParticipantDialog
+					postId={postId}
+					onClose={() => setIsAddingParticipant(false)}
+				/>
+			) : null}
+		</>
+	);
+}
+
+function AddParticipantDialog({
+	postId,
+	onClose,
+}: {
+	postId: number;
+	onClose: () => void;
+}) {
+	const { t } = useTranslation(["helpdesk", "common"]);
+
+	return (
+		<SendouDialog
+			heading={t("helpdesk:handler.addParticipant.heading")}
+			onClose={onClose}
+		>
+			<SendouForm
+				schema={addParticipantActionSchema}
+				action={helpdeskPostPage(postId)}
+				submitButtonText={t("common:actions.add")}
+				submitButtonTestId="helpdesk-add-participant-submit"
+				onSuccess={onClose}
+			>
+				{({ FormField }) => <FormField name="userId" />}
+			</SendouForm>
+		</SendouDialog>
+	);
+}
+
+/** The users a handler added to the thread, with a button for a handler to take each out again. */
+function AddedUsersFact({ detail }: { detail: HelpdeskPostDetailData }) {
+	const { t } = useTranslation(["helpdesk"]);
+	const { post } = detail;
+	const canAnswer = useHasPermission(post, "ANSWER");
+
+	return (
+		<Fact label={t("helpdesk:post.addedUsers")}>
+			<ul className={styles.addedUsers} data-testid="helpdesk-added-users">
+				{post.addedUsers.map((addedUser) => (
+					<li key={addedUser.id} className={styles.addedUser}>
+						<UserLink user={addedUser} />
+						{canAnswer ? (
+							<ActionButton
+								schema={helpdeskPostActionSchema}
+								action="REMOVE_PARTICIPANT"
+								fields={{ userId: addedUser.id }}
+								formAction={helpdeskPostPage(post.id)}
+								size="miniscule"
+								variant="minimal-destructive"
+								icon={<X />}
+								aria-label={t("helpdesk:handler.removeParticipant", {
+									user: addedUser.username,
+								})}
+								testId={`helpdesk-remove-participant-${addedUser.id}`}
+							/>
+						) : null}
+					</li>
+				))}
+			</ul>
+		</Fact>
+	);
+}
+
+function handlerActionTestId(action: HelpdeskHandlerAction) {
+	return `helpdesk-${action.toLowerCase().replaceAll("_", "-")}-button`;
 }
 
 function OneClickChecks({ checks }: { checks: OneClickCheck[] }) {
@@ -320,59 +518,6 @@ function OneClickChecks({ checks }: { checks: OneClickCheck[] }) {
 	);
 }
 
-function HandlerActionButton({
-	postId,
-	action,
-	requesterUsername,
-	isDecline = false,
-}: {
-	postId: number;
-	action: HelpdeskHandlerAction;
-	requesterUsername: string;
-	/** Shown as declining: resolving next to a one-click action is what turns the request down. */
-	isDecline?: boolean;
-}) {
-	const { t } = useTranslation(["helpdesk"]);
-	const label = isDecline
-		? t("helpdesk:handler.declineAndResolve")
-		: t(`helpdesk:handler.actions.${action}`);
-
-	return (
-		<ActionButton
-			schema={helpdeskPostActionSchema}
-			action={action}
-			formAction={helpdeskPostPage(postId)}
-			size="small"
-			icon={isDecline ? <X /> : HANDLER_ACTION_BUTTONS[action].icon}
-			variant={
-				isDecline
-					? "outlined-destructive"
-					: HANDLER_ACTION_BUTTONS[action].variant
-			}
-			testId={`helpdesk-${action.toLowerCase().replaceAll("_", "-")}-button`}
-			confirm={
-				action === "RESOLVE_AND_REVOKE_HELPDESK" || action === "REVOKE_HELPDESK"
-					? {
-							dialogHeading: t("helpdesk:handler.revokeHelpdesk.confirm", {
-								user: requesterUsername,
-							}),
-							description: t(
-								action === "REVOKE_HELPDESK"
-									? "helpdesk:handler.revokeHelpdesk.descriptionWithoutResolving"
-									: "helpdesk:handler.revokeHelpdesk.description",
-								{ user: requesterUsername },
-							),
-							submitButtonText: label,
-							submitButtonVariant: "destructive",
-						}
-					: undefined
-			}
-		>
-			{label}
-		</ActionButton>
-	);
-}
-
 function OneClickButton({
 	postId,
 	action,
@@ -392,6 +537,7 @@ function OneClickButton({
 			size="small"
 			variant="outlined-success"
 			icon={<Zap />}
+			formClassName={styles.primaryButton}
 			isDisabled={isDisabled}
 			testId="helpdesk-one-click-button"
 		>

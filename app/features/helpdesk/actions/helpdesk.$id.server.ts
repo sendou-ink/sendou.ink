@@ -121,6 +121,32 @@ export const action = defineAction(
 				}
 				break;
 			}
+			case "ADD_PARTICIPANT": {
+				requirePermission(post, "ANSWER");
+				errorToastIfFalsy(
+					post.resolvedAt === null,
+					"The request is resolved, reopen it to add someone",
+				);
+				errorToastIfFalsy(
+					!post.permissions.VIEW.includes(body.userId),
+					"They are already in the conversation",
+				);
+				const [user] = await HelpdeskRepository.findAllUsersByIds([
+					body.userId,
+				]);
+				errorToastIfFalsy(user, "User not found");
+
+				await HelpdeskThread.addParticipant({ post, userId: user.id });
+				break;
+			}
+			case "REMOVE_PARTICIPANT": {
+				requirePermission(post, "ANSWER");
+				await HelpdeskThread.removeParticipant({
+					post,
+					userId: body.userId,
+				});
+				break;
+			}
 			case "ESCALATE":
 			case "DEESCALATE": {
 				requirePermission(post, "ANSWER");

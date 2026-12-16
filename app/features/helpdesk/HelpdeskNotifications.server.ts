@@ -1,7 +1,7 @@
 /**
  * In-app (and web push) notifications about helpdesk posts: the requesters hear about handler replies
- * and resolves, the assignee about requester replies. Each comes with a new message in the post's
- * thread and is resolved once its recipient reads the thread. Escalations notify nobody, the daily
+ * and resolves, the assignee about requester replies and a user a handler adds to a thread about being
+ * added. Each comes with a new message in the post's thread and is resolved once its recipient reads the thread. Escalations notify nobody, the daily
  * staff recap lists them.
  */
 import * as ChatRoomResolver from "~/features/chat/ChatRoomResolver.server";
@@ -15,6 +15,7 @@ const HELPDESK_NOTIFICATION_TYPES = [
 	"HELPDESK_REPLY",
 	"HELPDESK_RESOLVED",
 	"HELPDESK_REQUESTER_REPLY",
+	"HELPDESK_ADDED",
 ] as const;
 
 interface Actor {
@@ -99,6 +100,26 @@ export async function notifyResolved({
 			type: "HELPDESK_RESOLVED",
 			meta: { postId: post.id, resolverUsername: resolver.username },
 			pictureUrl: pictureUrlOf(resolver),
+		},
+	});
+}
+
+/** Tells the user a handler added them to the post's thread. */
+export async function notifyAdded({
+	postId,
+	userId,
+	adder,
+}: {
+	postId: number;
+	userId: number;
+	adder: Actor;
+}) {
+	await notify({
+		userIds: [userId],
+		notification: {
+			type: "HELPDESK_ADDED",
+			meta: { postId, adderUsername: adder.username },
+			pictureUrl: pictureUrlOf(adder),
 		},
 	});
 }

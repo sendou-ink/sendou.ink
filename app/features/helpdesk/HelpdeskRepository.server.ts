@@ -27,9 +27,10 @@ const AUTHOR_POSTS_LIMIT = 100;
 export const INBOX_RESOLVED_PAGE_SIZE = 12;
 
 /**
- * The post with its requester, assignee and images. Its handlers are the site staff for a site post and
- * the tournament's organizers for a tournament post. Its requester (and on a tournament post their team),
- * its handlers and the site staff may view it, and the requester may cancel it while it is unresolved.
+ * The post with its requester, assignee, images and the users a handler added to its thread. Its handlers
+ * are the site staff for a site post and the tournament's organizers for a tournament post. Its requesters
+ * (the author, on a tournament post their team, and the added users), its handlers and the site staff may
+ * view it, and the author may cancel it while it is unresolved.
  * `ANSWER` (replying, taking, resolving and reopening it) is every handler's but on a ban appeal only the
  * admin's, see `HelpdeskPost.answererIdsOf`.
  * The images are never validated, so only show them to who may view the post.
@@ -81,6 +82,15 @@ export async function findById(id: number) {
 					.whereRef("HelpdeskPostImage.postId", "=", "HelpdeskPost.id")
 					.orderBy("HelpdeskPostImage.imgId", "asc"),
 			).as("images"),
+			jsonArrayFrom(
+				eb
+					.selectFrom("HelpdeskPostParticipant")
+					.innerJoin("User", "User.id", "HelpdeskPostParticipant.userId")
+					.select((userEb) => commonUserSelect(userEb))
+					.whereRef("HelpdeskPostParticipant.postId", "=", "HelpdeskPost.id")
+					.orderBy("HelpdeskPostParticipant.createdAt", "asc")
+					.orderBy("HelpdeskPostParticipant.userId", "asc"),
+			).as("addedUsers"),
 			teamMemberIdsQuery(eb).as("teamMemberIds"),
 		])
 		.where("HelpdeskPost.id", "=", id)
@@ -97,10 +107,11 @@ export async function findById(id: number) {
 						post.tournamentId,
 					])
 				).get(post.tournamentId)?.ORGANIZE ?? []);
-	const requesterIds = R.unique([
-		post.authorId,
-		...teamMemberIds.map((member) => member.userId),
-	]);
+	const requesterIds = requesterIdsOf({
+		authorId: post.authorId,
+		teamMemberIds,
+		addedUserIds: post.addedUsers,
+	});
 
 	return {
 		...post,
@@ -430,22 +441,24 @@ export async function findAllByChatRoomIds(
 			"HelpdeskPost.resolvedAt",
 			`HelpdeskPost.${column} as roomId`,
 			teamMemberIdsQuery(eb).as("teamMemberIds"),
+			addedUserIdsQuery(eb).as("addedUserIds"),
 		])
 		.where(`HelpdeskPost.${column}`, "in", roomIds)
 		.execute();
 
-	return rows.flatMap(({ roomId, teamMemberIds, ...row }) =>
+	return rows.flatMap(({ roomId, teamMemberIds, addedUserIds, ...row }) =>
 		roomId === null
 			? []
 			: [
 					{
 						...row,
 						chatRoomId: roomId,
-						/** The requester and, on a tournament post, the members of their team. */
-						requesterIds: R.unique([
-							row.authorId,
-							...teamMemberIds.map((member) => member.userId),
-						]),
+						/** The author, on a tournament post the members of their team, and the users a handler added. */
+						requesterIds: requesterIdsOf({
+							authorId: row.authorId,
+							teamMemberIds,
+							addedUserIds,
+						}),
 					},
 				],
 	);
@@ -641,6 +654,66 @@ export async function updateIsEscalated({
 		.set({ isEscalated: isEscalated ? 1 : 0 })
 		.where("HelpdeskPost.id", "=", id)
 		.execute();
+}
+
+/** Adds the user to the post's thread, returning `false` when they already were added. */
+export async function insertParticipant({
+	postId,
+	userId,
+}: {
+	postId: number;
+	userId: number;
+}) {
+	const inserted = await db
+		.insertInto("HelpdeskPostParticipant")
+		.values({ postId, userId })
+		.onConflict((oc) => oc.columns(["postId", "userId"]).doNothing())
+		.returning("HelpdeskPostParticipant.userId")
+		.executeTakeFirst();
+
+	return inserted !== undefined;
+}
+
+/** Takes the user a handler added out of the post's thread, returning `false` when they weren't added. */
+export async function deleteParticipant({
+	postId,
+	userId,
+}: {
+	postId: number;
+	userId: number;
+}) {
+	const result = await db
+		.deleteFrom("HelpdeskPostParticipant")
+		.where("HelpdeskPostParticipant.postId", "=", postId)
+		.where("HelpdeskPostParticipant.userId", "=", userId)
+		.executeTakeFirst();
+
+	return result.numDeletedRows > 0n;
+}
+
+function requesterIdsOf({
+	authorId,
+	teamMemberIds,
+	addedUserIds,
+}: {
+	authorId: number;
+	teamMemberIds: Array<{ userId: number }>;
+	addedUserIds: Array<{ id: number }>;
+}) {
+	return R.unique([
+		authorId,
+		...teamMemberIds.map((member) => member.userId),
+		...addedUserIds.map((user) => user.id),
+	]);
+}
+
+function addedUserIdsQuery(eb: ExpressionBuilder<DB, "HelpdeskPost">) {
+	return jsonArrayFrom(
+		eb
+			.selectFrom("HelpdeskPostParticipant")
+			.select("HelpdeskPostParticipant.userId as id")
+			.whereRef("HelpdeskPostParticipant.postId", "=", "HelpdeskPost.id"),
+	);
 }
 
 function teamMemberIdsQuery(eb: ExpressionBuilder<DB, "HelpdeskPost">) {

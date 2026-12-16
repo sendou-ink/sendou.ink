@@ -182,6 +182,10 @@ export type Notification =
 	| NotificationItem<
 			"HELPDESK_REQUESTER_REPLY",
 			{ postId: number; requesterUsername: string }
+	  >
+	| NotificationItem<
+			"HELPDESK_ADDED",
+			{ postId: number; adderUsername: string }
 	  >;
 
 type StationNotificationMeta = {

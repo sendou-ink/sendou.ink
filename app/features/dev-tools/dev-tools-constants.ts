@@ -198,6 +198,10 @@ export const SAMPLE_NOTIFICATIONS: {
 		type: "HELPDESK_REQUESTER_REPLY",
 		meta: { postId: 1, requesterUsername: "Sendou" },
 	},
+	HELPDESK_ADDED: {
+		type: "HELPDESK_ADDED",
+		meta: { postId: 1, adderUsername: "Sendou" },
+	},
 };
 
 export const SAMPLE_NOTIFICATION_TYPES = Object.keys(

@@ -68,6 +68,7 @@ const NOTIFICATION_URGENCY: Record<Notification["type"], Urgency> = {
 	HELPDESK_REPLY: "normal",
 	HELPDESK_RESOLVED: "normal",
 	HELPDESK_REQUESTER_REPLY: "normal",
+	HELPDESK_ADDED: "normal",
 };
 
 /**

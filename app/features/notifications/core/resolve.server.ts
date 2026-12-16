@@ -74,6 +74,8 @@ const RESOLUTION_TRIGGERS = {
 		"reads the post's thread (on its page, in the inbox or the chat sidebar)",
 	HELPDESK_REQUESTER_REPLY:
 		"reads the post's thread (on its page, in the inbox or the chat sidebar)",
+	HELPDESK_ADDED:
+		"reads the post's thread (on its page, in the inbox or the chat sidebar)",
 } as const satisfies Record<Notification["type"], string | null>;
 
 type ResolvableNotificationType = {

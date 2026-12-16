@@ -112,6 +112,59 @@ export async function afterMessage(
 	});
 }
 
+/**
+ * Adds the user to the post's thread as the current user, who handles it: they read and write in it like
+ * its requester from then on. The thread says who was added, the user is notified and their chat list
+ * gets the thread. Nothing happens when they were added already.
+ */
+export async function addParticipant({
+	post,
+	userId,
+}: {
+	post: { id: number; chatRoomId: number | null; tournamentId: number | null };
+	userId: number;
+}) {
+	const added = await HelpdeskRepository.insertParticipant({
+		postId: post.id,
+		userId,
+	});
+	if (!added) return;
+
+	await announceParticipantChange({
+		post,
+		userId,
+		type: "HELPDESK_PARTICIPANT_ADDED",
+	});
+	await HelpdeskNotifications.notifyAdded({
+		postId: post.id,
+		userId,
+		adder: requireUser(),
+	});
+}
+
+/** Takes a user a handler added out of the post's thread, the thread saying so and their chat list dropping it. */
+export async function removeParticipant({
+	post,
+	userId,
+}: {
+	post: { id: number; chatRoomId: number | null; tournamentId: number | null };
+	userId: number;
+}) {
+	const removed = await HelpdeskRepository.deleteParticipant({
+		postId: post.id,
+		userId,
+	});
+	if (!removed) return;
+
+	await announceParticipantChange({
+		post,
+		userId,
+		type: "HELPDESK_PARTICIPANT_REMOVED",
+	});
+	ChatSystemMessage.notifyRoomsChanged([userId]);
+	await HelpdeskNotifications.resolveForViewer({ postId: post.id, userId });
+}
+
 /** Follows up the user reading a helpdesk thread: their notifications about its post are seen. */
 export async function afterRead(
 	room: ChatRoomResolver.ResolvedRoom,
@@ -153,4 +206,24 @@ export async function addFirstNote({
 		ChatSystemMessage.send({ channel: chatRoomChannel(post.chatRoomId) });
 	}
 	HelpdeskInbox.notifyChanged(post);
+}
+
+async function announceParticipantChange({
+	post,
+	userId,
+	type,
+}: {
+	post: { chatRoomId: number | null; tournamentId: number | null };
+	userId: number;
+	type: "HELPDESK_PARTICIPANT_ADDED" | "HELPDESK_PARTICIPANT_REMOVED";
+}) {
+	HelpdeskInbox.notifyChanged(post);
+	if (post.chatRoomId === null) return;
+
+	await ChatSystemMessage.sendPersisted({
+		roomId: post.chatRoomId,
+		type,
+		authorUserId: userId,
+	});
+	await ChatSystemMessage.notifyRoomsChangedByRoomIds([post.chatRoomId]);
 }

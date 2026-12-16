@@ -153,6 +153,14 @@ export function MessageLog({
 			case "HELPDESK_TOURNAMENT_OVER": {
 				return t("common:chat.systemMsg.helpdeskTournamentOver");
 			}
+			case "HELPDESK_PARTICIPANT_ADDED": {
+				return t("common:chat.systemMsg.helpdeskParticipantAdded", { name });
+			}
+			case "HELPDESK_PARTICIPANT_REMOVED": {
+				return t("common:chat.systemMsg.helpdeskParticipantRemoved", {
+					name,
+				});
+			}
 			case "TO_REQUESTED": {
 				return t("common:chat.systemMsg.toRequested", { name });
 			}

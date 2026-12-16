@@ -662,6 +662,13 @@ interface HelpdeskPostImage {
 	imgId: number;
 }
 
+/** A user a handler added to a helpdesk post's thread, who reads and writes in it like its requester. */
+interface HelpdeskPostParticipant {
+	postId: number;
+	userId: number;
+	createdAt: Generated<number>;
+}
+
 interface LFGPost {
 	id: GeneratedAlways<number>;
 	type: LFGType;
@@ -2053,6 +2060,7 @@ export interface DB {
 	LogInLink: LogInLink;
 	HelpdeskPost: HelpdeskPost;
 	HelpdeskPostImage: HelpdeskPostImage;
+	HelpdeskPostParticipant: HelpdeskPostParticipant;
 	LFGPost: LFGPost;
 	MapPoolMap: MapPoolMap;
 	MapResult: MapResult;

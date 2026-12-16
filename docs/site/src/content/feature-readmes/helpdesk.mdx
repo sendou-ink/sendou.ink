@@ -6,6 +6,7 @@ The helpdesk is where users ask for help on the site instead of on Discord. The 
 
 - **Post** (`HelpdeskPost`): one request. It has a **category** (`HelpdeskCategory`, defined in code, each with its own form fields stored in `fields`), an optional message and up to three images (`HelpdeskPostImage`, never validated and never in the image queue). `tournamentId` is `null` for a site post.
 - **Requester**: the post's author. On a tournament post the requester's team (`tournamentTeamId`) sees it and can reply too.
+- **Added people**: users a handler added to the thread (`HelpdeskPostParticipant`), e.g. the owner of the old account of an account merge. They read and reply in the thread and are notified like the requester, but don't cancel it or see the internal notes.
 - **Handler**: who answers a post: the site staff for a site post, the tournament's organizers (`ORGANIZE`, not streamers) for a tournament post. Site staff can open a tournament post by link but it isn't in their inbox.
 - **Thread**: the post's chat room (`HELPDESK_POST`), shown full page on the post. Handlers have a second room per post, the **internal notes** (`HELPDESK_NOTES`), which the requester never sees.
 - **One-click action**: a button that does what a post asks and resolves it in the same press (grant a role, change the friend code, link the X Rank player, add or remove a player, change the captain, check the team in). Picked by `HelpdeskCategory.oneClickActionOf`.
@@ -32,7 +33,7 @@ A tournament's helpdesk is off by default. Turning it on in the tournament form 
 
 ## Notifications and Discord
 
-The requester (and their team) is notified when a handler replies and when a handler resolves the post, the assignee when the requester replies (`HelpdeskNotifications.server.ts`). The site staff get a daily recap on Discord at 15:00 UTC (`HELPDESK_DISCORD_WEBHOOK_URL`), which also counts the user reports and lists the SendouQ matches canceled in the last 24 hours (`core/HelpdeskRecap.ts`, `routines/helpdeskRecap.ts`), and a supporter's new request is posted right away to a channel of its own (`HELPDESK_SUPPORTER_DISCORD_WEBHOOK_URL`), as supporters' requests are handled first (`HelpdeskSupporterWebhook.server.ts`). A tournament's new posts and TO requests go to the Discord webhook of its organization's series, else the organization's (`core/HelpdeskWebhook.ts`, set on the organization's edit page).
+The requester (and their team and the added people) is notified when a handler replies and when a handler resolves the post, an added person also when they are added, the assignee when the requester replies (`HelpdeskNotifications.server.ts`). The site staff get a daily recap on Discord at 15:00 UTC (`HELPDESK_DISCORD_WEBHOOK_URL`), which also counts the user reports and lists the SendouQ matches canceled in the last 24 hours (`core/HelpdeskRecap.ts`, `routines/helpdeskRecap.ts`), and a supporter's new request is posted right away to a channel of its own (`HELPDESK_SUPPORTER_DISCORD_WEBHOOK_URL`), as supporters' requests are handled first (`HelpdeskSupporterWebhook.server.ts`). A tournament's new posts and TO requests go to the Discord webhook of its organization's series, else the organization's (`core/HelpdeskWebhook.ts`, set on the organization's edit page).
 
 ## Where to start reading
 
