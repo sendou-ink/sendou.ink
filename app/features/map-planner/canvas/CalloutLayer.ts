@@ -78,7 +78,13 @@ export function create({
 
 	const load = () => {
 		const stageId = editor.getDocument().stageId;
-		if (loaded?.stageId === stageId || loading?.stageId === stageId) return;
+		if (
+			stageId === null ||
+			loaded?.stageId === stageId ||
+			loading?.stageId === stageId
+		) {
+			return;
+		}
 
 		const promise = PlanCallouts.load(stageId)
 			.catch(() => [])

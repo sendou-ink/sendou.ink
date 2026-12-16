@@ -104,8 +104,6 @@ export interface PlanCanvas {
 		weaponId: MainWeaponId;
 		clientPoint: Point;
 	}) => void;
-	/** Shows or hides the map image, e.g. hidden until the user picked a map. */
-	setMapShown: (shown: boolean) => void;
 	/** Shows or hides the stage's callouts, which start hidden. */
 	setCalloutsShown: (shown: boolean) => void;
 	/** Shows the Rainmaker count a team's carrier would have all over the map, `null` hiding it as it starts. */
@@ -133,7 +131,6 @@ export function create({
 	editor,
 	selection,
 	tools,
-	isMapShown: initialIsMapShown = true,
 	isInteractive = true,
 	onContextMenu,
 }: {
@@ -141,8 +138,6 @@ export function create({
 	editor: PlanEditor;
 	selection: PlanSelection.PlanSelection;
 	tools: PlanTools;
-	/** `false` leaves the map blank (and its image unloaded) until {@link PlanCanvas.setMapShown}. */
-	isMapShown?: boolean;
 	/** `false` makes it a picture to look at: no press, wheel or key reaches the canvas, e.g. a saved note played back. */
 	isInteractive?: boolean;
 	/** A token, marker, drawing or zone was right clicked or long pressed at a point of the page. */
@@ -231,16 +226,19 @@ export function create({
 		textEditor?.reposition();
 	};
 
-	let isMapShown = initialIsMapShown;
-	mapImage.visible(isMapShown);
-	zones.setShown(isMapShown);
-	marks.setShown(isMapShown);
-	tower.setShown(isMapShown);
-	rainmakerCount.setShown(isMapShown);
-	rainmaker.setShown(isMapShown);
-	clams.setShown(isMapShown);
+	/** Shows the stage's picture and the objective layers over it, none of them on a blank map. */
+	const setPictured = (isPictured: boolean) => {
+		mapImage.visible(isPictured);
+		zones.setShown(isPictured);
+		marks.setShown(isPictured);
+		tower.setShown(isPictured);
+		rainmakerCount.setShown(isPictured);
+		rainmaker.setShown(isPictured);
+		clams.setShown(isPictured);
+	};
+	setPictured(editor.getDocument().stageId !== null);
 
-	/** The map asked for last: its key and, while the map is shown, its image. */
+	/** The map asked for last: its key and image. */
 	let wantedMap = "";
 	/** The map whose data the layers hold. */
 	let dataKey: PlanMap.MapKey | null = null;
@@ -255,7 +253,7 @@ export function create({
 	const loadMap = () => {
 		const document = editor.getDocument();
 		const key = PlanMap.keyOfPlan(document);
-		const pictured = isMapShown ? mapImageOf(document) : null;
+		const pictured = mapImageOf(document);
 		const wanted = `${key} ${pictured?.url ?? ""}`;
 		if (wanted === wantedMap) return;
 		wantedMap = wanted;
@@ -278,10 +276,11 @@ export function create({
 		]).then(([image, inkMask, loaded]) => {
 			if (isDestroyed || wanted !== wantedMap) return;
 
-			if (pictured) {
-				if (image) mapImage.setAttrs({ image, ...pictured.box });
-				ink.setInkable(inkMask ? { image: inkMask, box: pictured.box } : null);
-			}
+			setPictured(pictured !== null);
+			if (pictured && image) mapImage.setAttrs({ image, ...pictured.box });
+			ink.setInkable(
+				pictured && inkMask ? { image: inkMask, box: pictured.box } : null,
+			);
 			if (loaded) {
 				const { data, hatchings } = loaded;
 				const projection = data?.projection ?? null;
@@ -684,17 +683,6 @@ export function create({
 		cancelGesture: pointerInput.cancelToolGesture,
 		editText: (id) => textEditor?.openExisting(id),
 		dragNewPlayer,
-		setMapShown: (shown) => {
-			isMapShown = shown;
-			mapImage.visible(shown);
-			zones.setShown(shown);
-			marks.setShown(shown);
-			tower.setShown(shown);
-			rainmakerCount.setShown(shown);
-			rainmaker.setShown(shown);
-			clams.setShown(shown);
-			loadMap();
-		},
 		setCalloutsShown: callouts.setShown,
 		setRainmakerCountTeam: rainmakerCount.setTeam,
 		towerPoint: tower.towerPoint,
@@ -824,6 +812,8 @@ function loadImage(url: string) {
  */
 function preloadPhases(document: PlanDocument) {
 	const { stageId, objective } = document;
+	if (stageId === null) return;
+
 	const phases = [undefined, ...PlanMap.variantsOf(stageId, objective.mode)];
 	for (const variant of phases) {
 		if (variant === document.variant) continue;
@@ -843,8 +833,13 @@ function preloadPhases(document: PlanDocument) {
 	}
 }
 
-/** The map's cutout, where it goes and its mask of what ink can colour; the whole MINI render and no mask for a map without a cutout. */
+/**
+ * The map's cutout, where it goes and its mask of what ink can colour; the whole MINI render and
+ * no mask for a map without a cutout. `null` for a blank map.
+ */
 function mapImageOf(document: PlanDocument) {
+	if (document.stageId === null) return null;
+
 	const key = PlanMap.keyOfPlan(document);
 	const cutout = PlanMap.cutoutOf(key);
 	if (cutout) {

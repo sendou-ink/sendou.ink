@@ -76,6 +76,29 @@ describe("MapPlanner", () => {
 			.toBeInTheDocument();
 	});
 
+	test("the stage picker makes the map blank, one undo step", async () => {
+		PersistedState.write(
+			autosavedPlanPersisted,
+			PlanEncoding.encode(planOf(typicalPlan())),
+		);
+		const screen = await renderPlanner();
+
+		await screen.getByTestId("plan-stage-picker-button").click();
+		await screen.getByTestId("plan-stage-blank").click();
+
+		await vi.waitFor(() => expect(autosavedPlan()?.stageId).toBeNull());
+		await expect
+			.element(
+				screen
+					.getByTestId("plan-stage-picker-button")
+					.getByRole("img", { name: "Sturgeon Shipyard" }),
+			)
+			.not.toBeInTheDocument();
+
+		await screen.getByTestId("plan-undo-button").click();
+		await vi.waitFor(() => expect(autosavedPlan()).toEqual(typicalPlan()));
+	});
+
 	test("autosaves after a change once a map is picked", async () => {
 		const screen = await renderPlanner();
 		expect(autosavedPlan()).toBeNull();
@@ -515,20 +538,26 @@ describe("MapPlanner tabs", () => {
 		await expect.element(screen.getByTestId("plan-tab-2")).toBeVisible();
 	});
 
-	test("a fresh planner gets no tab until its map is picked", async () => {
+	test("a fresh planner whose stage picker is dismissed is a blank plan to work on", async () => {
 		// the planner of the test before saves once more as it is taken down
 		window.localStorage.removeItem(autosavedPlanPersisted.key);
 		const screen = await renderPlanner();
-		const addButton = screen.getByTestId("plan-add-tab-button");
-		await expect.element(addButton).toBeDisabled();
-
-		await userEvent.keyboard("{Shift>}T{/Shift}");
-		await screen.getByTestId("plan-stage-3").click();
-
-		await expect.element(addButton).toBeEnabled();
 		await expect
-			.element(screen.getByTestId("plan-tab-2"))
+			.element(screen.getByTestId("plan-stage-blank"))
+			.toHaveAttribute("aria-pressed", "true");
+		expect(autosavedPlan()).toBeNull();
+
+		await userEvent.keyboard("{Escape}");
+		await expect
+			.element(screen.getByTestId("plan-stage-blank"))
 			.not.toBeInTheDocument();
+		await screen.getByTestId("plan-add-tab-button").click();
+
+		await vi.waitFor(() => expect(autosavedTabs()).toHaveLength(2));
+		expect(autosavedTabs()?.map((tab) => tab.board.stageId)).toEqual([
+			null,
+			null,
+		]);
 	});
 
 	test("a plan with the most tabs can't get another", async () => {
@@ -707,6 +736,17 @@ describe("MapPlanner note saving", () => {
 			typicalPlan().stageId,
 			7,
 		]);
+	});
+
+	test("can't save a plan with a tab on a blank map", async () => {
+		const { screen } = await renderLoggedIn([
+			typicalPlan(),
+			PlanDocument.empty({ stageId: null, mode: "SZ" }),
+		]);
+
+		await expect
+			.element(screen.getByTestId("plan-notes-button"))
+			.toBeDisabled();
 	});
 
 	test("saves the note shared with the team picked", async () => {

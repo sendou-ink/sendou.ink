@@ -64,8 +64,6 @@ const RAINMAKER_COUNT_LABELS = {
 /** Map choice, view controls, sharing and files, on the right of the map. */
 export function ActionBar({
 	editor,
-	isMapShown,
-	onMapPicked,
 	isStagePickerOpen,
 	onStagePickerOpenChange,
 	onFitView,
@@ -82,9 +80,6 @@ export function ActionBar({
 	className,
 }: {
 	editor: PlanEditor;
-	/** `false` while no map has been picked yet: the map is blank and the stage picker starts open. */
-	isMapShown: boolean;
-	onMapPicked: () => void;
 	isStagePickerOpen: boolean;
 	onStagePickerOpenChange: (isOpen: boolean) => void;
 	onFitView: () => void;
@@ -96,8 +91,15 @@ export function ActionBar({
 	onRainmakerCountTeamChange: (team: TeamIndex | null) => void;
 	areClamSpawnsShown: boolean;
 	onClamSpawnsShownChange: (shown: boolean) => void;
-	/** The mode saving the tabs as notes, `null` for a user who can't save any (not logged in). */
-	noteMode: { isOn: boolean; onChange: (isOn: boolean) => void } | null;
+	/**
+	 * The mode saving the tabs as notes, `null` for a user who can't save any (not logged in).
+	 * `isBlocked` while a tab is on a blank map, which a note can't be of.
+	 */
+	noteMode: {
+		isOn: boolean;
+		onChange: (isOn: boolean) => void;
+		isBlocked: boolean;
+	} | null;
 	/** Opens the cheat sheet of the keyboard shortcuts. */
 	onShowHotkeys: () => void;
 	fileActions: PlanFileActions;
@@ -110,7 +112,9 @@ export function ActionBar({
 		? t("plans:exitFullScreen")
 		: t("plans:fullScreen");
 	const map = useDerived(() => PlanChrome.map(editor));
-	const hasCallouts = PlanCallouts.hasCallouts(map.stageId);
+	const isBlank = map.stageId === null;
+	const hasCallouts =
+		map.stageId !== null && PlanCallouts.hasCallouts(map.stageId);
 	const calloutsLabel = hasCallouts
 		? t("plans:callouts.toggle")
 		: t("plans:callouts.none");
@@ -127,8 +131,6 @@ export function ActionBar({
 			<StagePicker
 				editor={editor}
 				map={map}
-				isMapShown={isMapShown}
-				onMapPicked={onMapPicked}
 				isOpen={isStagePickerOpen}
 				onOpenChange={onStagePickerOpenChange}
 			/>
@@ -181,7 +183,7 @@ export function ActionBar({
 					aria-pressed={areCalloutsShown && hasCallouts}
 					className={clsx(styles.action, styles.toggle)}
 					onClick={() => onCalloutsShownChange(!areCalloutsShown)}
-					isDisabled={!isMapShown || !hasCallouts}
+					isDisabled={!hasCallouts}
 					testId="plan-callouts-button"
 				>
 					<span className={styles.label}>
@@ -199,7 +201,6 @@ export function ActionBar({
 						onClick={() =>
 							editor.apply(PlanCommands.switchPhase(editor.getDocument()))
 						}
-						isDisabled={!isMapShown}
 						testId="plan-next-phase-button"
 					>
 						<span className={styles.label}>
@@ -225,7 +226,7 @@ export function ActionBar({
 										: null,
 							)
 						}
-						isDisabled={!isMapShown}
+						isDisabled={isBlank}
 						testId="plan-rainmaker-count-button"
 					>
 						<span className={styles.label}>
@@ -243,7 +244,7 @@ export function ActionBar({
 						aria-pressed={areClamSpawnsShown}
 						className={clsx(styles.action, styles.toggle)}
 						onClick={() => onClamSpawnsShownChange(!areClamSpawnsShown)}
-						isDisabled={!isMapShown}
+						isDisabled={isBlank}
 						testId="plan-clam-spawns-button"
 					>
 						<span className={styles.label}>
@@ -259,23 +260,26 @@ export function ActionBar({
 					title={t("plans:link.copy")}
 					className={styles.action}
 					onClick={fileActions.copyLink}
-					isDisabled={!isMapShown}
 					testId="plan-copy-link-button"
 				>
 					<span className={styles.label}>{t("plans:actionLabel.link")}</span>
 				</SendouButton>
-				<PlanFileMenu isMapShown={isMapShown} fileActions={fileActions} />
+				<PlanFileMenu fileActions={fileActions} />
 				{noteMode ? (
 					<SendouButton
 						variant="minimal"
 						shape="square"
 						icon={<NotebookPen />}
 						aria-label={t("common:mapNotes.title")}
-						title={t("common:mapNotes.title")}
-						aria-pressed={noteMode.isOn}
+						title={
+							noteMode.isBlocked
+								? t("plans:notes.needsMap")
+								: t("common:mapNotes.title")
+						}
+						aria-pressed={noteMode.isOn && !noteMode.isBlocked}
 						className={clsx(styles.action, styles.toggle)}
 						onClick={() => noteMode.onChange(!noteMode.isOn)}
-						isDisabled={!isMapShown}
+						isDisabled={noteMode.isBlocked}
 						testId="plan-notes-button"
 					>
 						<span className={styles.label}>{t("plans:actionLabel.notes")}</span>
@@ -301,7 +305,6 @@ export function ActionBar({
 					title={t("plans:clear.title")}
 					className={styles.action}
 					onClick={() => setIsConfirmingClear(true)}
-					isDisabled={!isMapShown}
 					testId="plan-clear-button"
 				>
 					<span className={styles.label}>{t("plans:actionLabel.clear")}</span>
@@ -447,13 +450,7 @@ export function usePlanFileActions({
 	};
 }
 
-function PlanFileMenu({
-	isMapShown,
-	fileActions,
-}: {
-	isMapShown: boolean;
-	fileActions: PlanFileActions;
-}) {
+function PlanFileMenu({ fileActions }: { fileActions: PlanFileActions }) {
 	const { t } = useTranslation(["plans", "common"]);
 
 	return (
@@ -477,7 +474,6 @@ function PlanFileMenu({
 				<SendouMenuItem
 					icon={<ImageDown />}
 					onAction={fileActions.downloadImage}
-					isDisabled={!isMapShown}
 					data-testid="plan-download-image"
 				>
 					{t("plans:file.downloadImage")}
@@ -485,7 +481,6 @@ function PlanFileMenu({
 				<SendouMenuItem
 					icon={<FileDown />}
 					onAction={fileActions.downloadFile}
-					isDisabled={!isMapShown}
 					data-testid="plan-download-file"
 				>
 					{t("plans:file.downloadFile")}

@@ -66,14 +66,14 @@ const RAINMAKER_STATUSES: PlayerStatus[] = ["normal", "sharking"];
 const STRAIGHT_ARROW_SNAP = 12;
 
 /**
- * Moves the plan to another map, or another layout of the same stage. The players stay in their
- * slots with their tokens back on their team's side (hidden ones staying hidden), and everything
- * drawn on the old map goes: markers, drawings, ink and the objective's state. Nothing when the
- * map doesn't change.
+ * Moves the plan to another map (`stageId: null` for a blank one), or another layout of the same
+ * stage. The players stay in their slots with their tokens back on their team's side (hidden ones
+ * staying hidden), and everything drawn on the old map goes: markers, drawings, ink and the
+ * objective's state. Nothing when the map doesn't change.
  */
 export function switchMap(
 	document: PlanDocument,
-	{ stageId, variant }: { stageId: StageId; variant?: MapVariant },
+	{ stageId, variant }: { stageId: StageId | null; variant?: MapVariant },
 ): PlanOperation[] {
 	const nextVariant =
 		variant &&
@@ -83,13 +83,11 @@ export function switchMap(
 	if (document.stageId === stageId && document.variant === nextVariant) {
 		return [];
 	}
-	const nextBounds = PlanMap.boundsOf(
-		PlanMap.keyOf({
-			stageId,
-			mode: document.objective.mode,
-			variant: nextVariant,
-		}),
-	);
+	const nextBounds = PlanMap.boundsOfPlan({
+		stageId,
+		variant: nextVariant,
+		objective: document.objective,
+	});
 
 	return [
 		{ type: "updateBoard", patch: { stageId, variant: nextVariant } },

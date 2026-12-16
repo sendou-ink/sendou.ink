@@ -125,6 +125,49 @@ describe("PlanCommands.switchMap", () => {
 			expect(editor.getDocument().drawings).toEqual([]);
 		},
 	);
+
+	test("makes the map blank, clearing the board and keeping the low tide off it", () => {
+		const editor = PlanEditor.create({
+			...typicalPlan(),
+			stageId: 7,
+			variant: "lowTide",
+		});
+
+		editor.apply(
+			PlanCommands.switchMap(editor.getDocument(), { stageId: null }),
+		);
+
+		const document = editor.getDocument();
+		expect(document.stageId).toBeNull();
+		expect(document.variant).toBeUndefined();
+		expect(document.drawings).toEqual([]);
+		expect(document.slots.every((player) => player !== null)).toBe(true);
+	});
+
+	test("puts the tokens on the team sides of the whole render on a blank map", () => {
+		const editor = PlanEditor.create({
+			...typicalPlan(),
+			stageId: CUTOUT_STAGE_ID,
+		});
+
+		editor.apply(
+			PlanCommands.switchMap(editor.getDocument(), { stageId: null }),
+		);
+
+		const blank = PlanDocument.empty({ stageId: null, mode: "SZ" });
+		const added = PlanEditor.create(blank);
+		added.apply(PlanCommands.setWeapon(blank, 0, 40));
+		expect(editor.getDocument().slots[0]?.position).toEqual(
+			added.getDocument().slots[0]?.position,
+		);
+		expect(editor.getDocument().slots[0]?.position?.[0]).toBeLessThan(400);
+	});
+
+	test("changes nothing for a blank map made blank", () => {
+		const plan = { ...typicalPlan(), stageId: null };
+
+		expect(PlanCommands.switchMap(plan, { stageId: null })).toEqual([]);
+	});
 });
 
 describe("PlanCommands.clearBoard", () => {

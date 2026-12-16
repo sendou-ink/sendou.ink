@@ -88,7 +88,7 @@ afterEach(() => {
 
 function setUp(
 	plan: PlanDocument.Plan | PlanDocument.PlanDocument = PlanDocument.empty({
-		stageId: 0,
+		stageId: null,
 		mode: "SZ",
 	}),
 ) {
@@ -109,7 +109,6 @@ function setUp(
 		editor,
 		selection,
 		tools,
-		isMapShown: false,
 		onContextMenu,
 	});
 	cleanup = () => {
@@ -274,7 +273,7 @@ describe("PlanCanvas drawing tools", () => {
 	});
 
 	test("the pen draws over a token without moving or selecting it", async () => {
-		const plan = PlanDocument.empty({ stageId: 0, mode: "SZ" });
+		const plan = PlanDocument.empty({ stageId: null, mode: "SZ" });
 		plan.slots[0] = { ...PlanDocument.newPlayer(40), position: [600, 600] };
 		const { editor, selection, tools, drag } = setUp(plan);
 		tools.set({ tool: "pen" });
@@ -290,7 +289,7 @@ describe("PlanCanvas drawing tools", () => {
 	});
 
 	test("another tool than select takes the selected player out of the selection", async () => {
-		const plan = PlanDocument.empty({ stageId: 0, mode: "SZ" });
+		const plan = PlanDocument.empty({ stageId: null, mode: "SZ" });
 		plan.slots[0] = { ...PlanDocument.newPlayer(40), position: [600, 600] };
 		const { selection, tools } = setUp(plan);
 		selection.set({ type: "player", slot: 0 });
@@ -301,7 +300,7 @@ describe("PlanCanvas drawing tools", () => {
 	});
 
 	test("selecting a player takes the select tool", async () => {
-		const plan = PlanDocument.empty({ stageId: 0, mode: "SZ" });
+		const plan = PlanDocument.empty({ stageId: null, mode: "SZ" });
 		plan.slots[0] = { ...PlanDocument.newPlayer(40), position: [600, 600] };
 		const { selection, tools } = setUp(plan);
 		tools.set({ tool: "pen" });
@@ -312,7 +311,7 @@ describe("PlanCanvas drawing tools", () => {
 	});
 
 	test("a right click on a token with the pen opens its menu without selecting it", async () => {
-		const plan = PlanDocument.empty({ stageId: 0, mode: "SZ" });
+		const plan = PlanDocument.empty({ stageId: null, mode: "SZ" });
 		plan.slots[0] = { ...PlanDocument.newPlayer(40), position: [600, 600] };
 		const { selection, tools, rightClick, onContextMenu } = setUp(plan);
 		tools.set({ tool: "pen" });
@@ -328,7 +327,7 @@ describe("PlanCanvas drawing tools", () => {
 	});
 
 	test("the eraser removes every drawing it passes over, one undo step", async () => {
-		const plan = PlanDocument.empty({ stageId: 0, mode: "SZ" });
+		const plan = PlanDocument.empty({ stageId: null, mode: "SZ" });
 		plan.drawings = [RECTANGLE, LINE];
 		const { editor, tools, drag } = setUp(plan);
 		tools.set({ tool: "eraser" });
@@ -375,7 +374,9 @@ describe("PlanCanvas ink", () => {
 		];
 
 	test("the ink tool paints a stroke inside the map's outline, one undo step", async () => {
-		const { editor, tools, drag } = setUp();
+		const { editor, tools, drag } = setUp(
+			PlanDocument.empty({ stageId: 0, mode: "SZ" }),
+		);
 		await mapLoaded();
 		tools.set({ tool: "ink", ink: 2 });
 
@@ -385,6 +386,17 @@ describe("PlanCanvas ink", () => {
 		expect(inkAt(editor.getDocument(), OUTSIDE_MAP)).toBe(0);
 		editor.undo();
 		expect(editor.getDocument().ink.every((cell) => cell === 0)).toBe(true);
+	});
+
+	test("the ink tool paints anywhere on a blank map", async () => {
+		const { editor, tools, drag } = setUp();
+		await mapLoaded();
+		tools.set({ tool: "ink", ink: 2 });
+
+		await drag([OUTSIDE_MAP, [500, 540], INSIDE_MAP]);
+
+		expect(inkAt(editor.getDocument(), INSIDE_MAP)).toBe(2);
+		expect(inkAt(editor.getDocument(), OUTSIDE_MAP)).toBe(2);
 	});
 
 	test("neutral ink erases", async () => {
@@ -416,7 +428,7 @@ describe("PlanCanvas ink", () => {
 
 	test("is drawn in the team's colour, under the drawings, in the exported image", async () => {
 		const { canvas, editor, tools, drag } = setUp({
-			...PlanDocument.empty({ stageId: 0, mode: "SZ" }),
+			...PlanDocument.empty({ stageId: null, mode: "SZ" }),
 			drawings: [{ ...LINE, from: [900, 540], to: [1020, 540] }],
 		});
 		await mapLoaded();
@@ -445,7 +457,6 @@ describe("PlanCanvas ink", () => {
 describe("PlanCanvas objectives", () => {
 	const setUpWithMap = async (mode: "TC" | "RM" | "CB") => {
 		const context = setUp(PlanDocument.empty({ stageId: 0, mode }));
-		context.canvas.setMapShown(true);
 		await mapLoaded();
 		const data = (await PlanMap.loadData(`0-${mode}`))!;
 		const toRender = (point: MapProjection.WorldPoint) =>
@@ -542,10 +553,9 @@ describe("PlanCanvas objectives", () => {
 	});
 
 	test("a skip to the stage's next phase keeps the map's marks until the next map has loaded", async () => {
-		const { canvas, editor, fire } = setUp(
+		const { editor, fire } = setUp(
 			PlanDocument.empty({ stageId: 7, mode: "RM" }),
 		);
-		canvas.setMapShown(true);
 		await mapLoaded();
 		const data = (await PlanMap.loadData("7-RM"))!;
 		const index = MapMarks.checkpointIds(data.marks!).indexOf("1-0");
@@ -638,7 +648,7 @@ describe("PlanCanvas objectives", () => {
 describe("PlanCanvas special aim", () => {
 	test("dragging the aim's handle aims the special within its reach, one undo step", async () => {
 		// Splattershot: Trizooka
-		const plan = PlanDocument.empty({ stageId: 0, mode: "SZ" });
+		const plan = PlanDocument.empty({ stageId: null, mode: "SZ" });
 		plan.slots[0] = {
 			...PlanDocument.newPlayer(40),
 			position: [600, 500],
@@ -665,20 +675,22 @@ describe("PlanCanvas zones", () => {
 	const OUTSIDE_ZONE: PlanDocument.Point = [600, 540];
 	const zonesOf = (plan: PlanDocument.PlanDocument) =>
 		plan.objective.mode === "SZ" ? plan.objective.zones : null;
-	/** Zones only show, and take clicks, on a map that is shown. */
+	/** Zones only show, and take clicks, on a stage's map, not a blank one. */
 	const setUpWithMap = (
-		plan?: PlanDocument.Plan | PlanDocument.PlanDocument,
-	) => {
-		const context = setUp(plan);
-		context.canvas.setMapShown(true);
-		return context;
-	};
+		plan: PlanDocument.Plan | PlanDocument.PlanDocument = PlanDocument.empty({
+			stageId: 0,
+			mode: "SZ",
+		}),
+	) => setUp(plan);
 
-	test("is gone again, and takes no clicks, once the map is hidden", async () => {
+	test("is gone, and takes no clicks, once the map is made blank", async () => {
 		const { canvas, editor, drag } = setUpWithMap();
 		await mapLoaded();
 
-		canvas.setMapShown(false);
+		editor.apply(
+			PlanCommands.switchMap(editor.getDocument(), { stageId: null }),
+		);
+		await mapLoaded();
 		await drag([IN_ZONE]);
 		const pixels = await pixelsOf(await canvas.exportImage());
 
@@ -686,7 +698,7 @@ describe("PlanCanvas zones", () => {
 		expect(pixels.at(IN_ZONE)[3]).toBe(0);
 	});
 
-	test("is not there until the map is shown", async () => {
+	test("is not there on a blank map", async () => {
 		const { canvas, editor, drag, rightClick, onContextMenu } = setUp();
 		await mapLoaded();
 
@@ -863,7 +875,7 @@ describe("PlanCanvas text labels", () => {
 	});
 
 	test("a label opened with the text tool is selected while edited, so its style can be picked", async () => {
-		const plan = PlanDocument.empty({ stageId: 0, mode: "SZ" });
+		const plan = PlanDocument.empty({ stageId: null, mode: "SZ" });
 		plan.drawings = [LABEL];
 		const { container, editor, selection, tools, drag } = setUp(plan);
 		tools.set({ tool: "text" });
@@ -891,7 +903,7 @@ describe("PlanCanvas text labels", () => {
 describe("PlanCanvas text field", () => {
 	/** Opens the label for editing the way the select tool does, by double clicking it. */
 	async function openLabel() {
-		const plan = PlanDocument.empty({ stageId: 0, mode: "SZ" });
+		const plan = PlanDocument.empty({ stageId: null, mode: "SZ" });
 		plan.drawings = [LABEL];
 		const context = setUp(plan);
 		await nextFrame();
@@ -969,7 +981,7 @@ describe("PlanCanvas text field", () => {
 
 describe("PlanCanvas resize handles", () => {
 	test("dragging a rectangle's corner resizes it, one undo step", async () => {
-		const plan = PlanDocument.empty({ stageId: 0, mode: "SZ" });
+		const plan = PlanDocument.empty({ stageId: null, mode: "SZ" });
 		plan.drawings = [RECTANGLE];
 		const { editor, selection, dragHandle } = setUp(plan);
 		selection.set({ type: "drawings", ids: ["rect"] });
@@ -992,7 +1004,7 @@ describe("PlanCanvas resize handles", () => {
 	});
 
 	test("dragging a label's corner scales it from the opposite corner, one undo step", async () => {
-		const plan = PlanDocument.empty({ stageId: 0, mode: "SZ" });
+		const plan = PlanDocument.empty({ stageId: null, mode: "SZ" });
 		plan.drawings = [LABEL];
 		const { editor, selection, dragHandle } = setUp(plan);
 		selection.set({ type: "drawings", ids: ["label"] });
@@ -1026,7 +1038,7 @@ describe("PlanCanvas arrows", () => {
 	};
 
 	test("an arrow drawn from one token onto another is attached to both and follows them", async () => {
-		const plan = PlanDocument.empty({ stageId: 0, mode: "SZ" });
+		const plan = PlanDocument.empty({ stageId: null, mode: "SZ" });
 		plan.slots[0] = { ...PlanDocument.newPlayer(40), position: [600, 600] };
 		plan.slots[4] = { ...PlanDocument.newPlayer(40), position: [1200, 600] };
 		const { editor, selection, tools, drag, fire } = setUp(plan);
@@ -1063,7 +1075,7 @@ describe("PlanCanvas arrows", () => {
 	});
 
 	test("dragging a selected arrow's middle bends it, one undo step", async () => {
-		const plan = PlanDocument.empty({ stageId: 0, mode: "SZ" });
+		const plan = PlanDocument.empty({ stageId: null, mode: "SZ" });
 		plan.drawings = [ARROW];
 		const { editor, selection, dragHandle } = setUp(plan);
 		selection.set({ type: "drawings", ids: ["arrow"] });
@@ -1077,7 +1089,7 @@ describe("PlanCanvas arrows", () => {
 	});
 
 	test("dragging an arrow's end onto a token attaches it", async () => {
-		const plan = PlanDocument.empty({ stageId: 0, mode: "SZ" });
+		const plan = PlanDocument.empty({ stageId: null, mode: "SZ" });
 		plan.slots[0] = { ...PlanDocument.newPlayer(40), position: [1000, 800] };
 		plan.drawings = [ARROW];
 		const { editor, selection, dragHandle } = setUp(plan);
@@ -1098,7 +1110,7 @@ describe("PlanCanvas arrows", () => {
 
 describe("PlanCanvas select tool", () => {
 	test("a click selects a drawing, Shift+click adds another", async () => {
-		const plan = PlanDocument.empty({ stageId: 0, mode: "SZ" });
+		const plan = PlanDocument.empty({ stageId: null, mode: "SZ" });
 		plan.drawings = [RECTANGLE, LINE];
 		const { selection, drag } = setUp(plan);
 
@@ -1118,7 +1130,7 @@ describe("PlanCanvas select tool", () => {
 	])(
 		"a $type is selected by its line, not by a click in its middle",
 		async (shape) => {
-			const plan = PlanDocument.empty({ stageId: 0, mode: "SZ" });
+			const plan = PlanDocument.empty({ stageId: null, mode: "SZ" });
 			plan.drawings = [shape];
 			const { selection, drag } = setUp(plan);
 
@@ -1134,7 +1146,7 @@ describe("PlanCanvas select tool", () => {
 	);
 
 	test("a box selects the drawings it touches", async () => {
-		const plan = PlanDocument.empty({ stageId: 0, mode: "SZ" });
+		const plan = PlanDocument.empty({ stageId: null, mode: "SZ" });
 		plan.drawings = [RECTANGLE, LINE];
 		const { selection, drag } = setUp(plan);
 
@@ -1154,7 +1166,7 @@ describe("PlanCanvas select tool", () => {
 	});
 
 	test("dragging a selected drawing moves the selection, one undo step", async () => {
-		const plan = PlanDocument.empty({ stageId: 0, mode: "SZ" });
+		const plan = PlanDocument.empty({ stageId: null, mode: "SZ" });
 		plan.drawings = [RECTANGLE, LINE];
 		const { editor, selection, drag } = setUp(plan);
 		selection.set({ type: "drawings", ids: ["rect", "line"] });
@@ -1174,7 +1186,7 @@ describe("PlanCanvas select tool", () => {
 	});
 
 	test("a right click on a drawing selects it and opens its menu", async () => {
-		const plan = PlanDocument.empty({ stageId: 0, mode: "SZ" });
+		const plan = PlanDocument.empty({ stageId: null, mode: "SZ" });
 		plan.drawings = [RECTANGLE, LINE];
 		const { selection, rightClick, onContextMenu } = setUp(plan);
 
@@ -1188,7 +1200,7 @@ describe("PlanCanvas select tool", () => {
 	});
 
 	test("a right click on a selected drawing opens the menu of the whole selection", async () => {
-		const plan = PlanDocument.empty({ stageId: 0, mode: "SZ" });
+		const plan = PlanDocument.empty({ stageId: null, mode: "SZ" });
 		plan.drawings = [RECTANGLE, LINE];
 		const { selection, rightClick, onContextMenu } = setUp(plan);
 		selection.set({ type: "drawings", ids: ["rect", "line"] });
@@ -1202,7 +1214,7 @@ describe("PlanCanvas select tool", () => {
 	});
 
 	test("a long press on a drawing opens its menu instead of moving it", async () => {
-		const plan = PlanDocument.empty({ stageId: 0, mode: "SZ" });
+		const plan = PlanDocument.empty({ stageId: null, mode: "SZ" });
 		plan.drawings = [RECTANGLE];
 		const { editor, selection, fire, onContextMenu } = setUp(plan);
 		const touch = { pointerType: "touch" };
@@ -1222,7 +1234,7 @@ describe("PlanCanvas select tool", () => {
 	});
 
 	test("a slow touch drag moves a token without opening its menu", async () => {
-		const plan = PlanDocument.empty({ stageId: 0, mode: "SZ" });
+		const plan = PlanDocument.empty({ stageId: null, mode: "SZ" });
 		plan.slots[0] = { ...PlanDocument.newPlayer(40), position: [600, 600] };
 		const { editor, onContextMenu } = setUp(plan);
 
@@ -1233,7 +1245,7 @@ describe("PlanCanvas select tool", () => {
 	});
 
 	test("a second finger landing cancels the long press", async () => {
-		const plan = PlanDocument.empty({ stageId: 0, mode: "SZ" });
+		const plan = PlanDocument.empty({ stageId: null, mode: "SZ" });
 		plan.drawings = [RECTANGLE];
 		const { fire, onContextMenu } = setUp(plan);
 		await nextFrame();
@@ -1246,7 +1258,7 @@ describe("PlanCanvas select tool", () => {
 	});
 
 	test("a right click on the empty map opens no menu", async () => {
-		const plan = PlanDocument.empty({ stageId: 0, mode: "SZ" });
+		const plan = PlanDocument.empty({ stageId: null, mode: "SZ" });
 		plan.drawings = [RECTANGLE];
 		const { rightClick, onContextMenu } = setUp(plan);
 
@@ -1256,7 +1268,7 @@ describe("PlanCanvas select tool", () => {
 	});
 
 	test("a double click on a token over a label doesn't edit the label", async () => {
-		const plan = PlanDocument.empty({ stageId: 0, mode: "SZ" });
+		const plan = PlanDocument.empty({ stageId: null, mode: "SZ" });
 		plan.drawings = [LABEL];
 		plan.slots[0] = { ...PlanDocument.newPlayer(40), position: [420, 320] };
 		const { container } = setUp(plan);
@@ -1275,7 +1287,7 @@ describe("PlanCanvas select tool", () => {
 	});
 
 	test("taking another tool clears the selected drawings", () => {
-		const plan = PlanDocument.empty({ stageId: 0, mode: "SZ" });
+		const plan = PlanDocument.empty({ stageId: null, mode: "SZ" });
 		plan.drawings = [RECTANGLE];
 		const { selection, tools } = setUp(plan);
 		selection.set({ type: "drawings", ids: ["rect"] });
@@ -1397,7 +1409,7 @@ describe("PlanCanvas callouts", () => {
 	};
 
 	test("are hidden until shown, then drawn where they are", async () => {
-		const { canvas } = setUp();
+		const { canvas } = setUp(PlanDocument.empty({ stageId: 0, mode: "SZ" }));
 
 		expect(
 			isDrawnAround(await pixelsOf(await canvas.exportImage()), [300, 900]),
@@ -1415,7 +1427,9 @@ describe("PlanCanvas callouts", () => {
 	});
 
 	test("one limited to other modes shows only in them", async () => {
-		const { canvas, editor } = setUp();
+		const { canvas, editor } = setUp(
+			PlanDocument.empty({ stageId: 0, mode: "SZ" }),
+		);
 		canvas.setCalloutsShown(true);
 
 		expect(
@@ -1427,6 +1441,15 @@ describe("PlanCanvas callouts", () => {
 			isDrawnAround(await pixelsOf(await canvas.exportImage()), [400, 300]),
 		).toBe(true);
 	});
+
+	test("aren't there on a blank map", async () => {
+		const { canvas } = setUp();
+		canvas.setCalloutsShown(true);
+
+		expect(
+			isDrawnAround(await pixelsOf(await canvas.exportImage()), [300, 900]),
+		).toBe(false);
+	});
 });
 
 describe("PlanCanvas tabs", () => {
@@ -1434,9 +1457,9 @@ describe("PlanCanvas tabs", () => {
 	const INKED_POINT: PlanDocument.Point = [960, 540];
 
 	const inkedThenBlank = () => {
-		const inked = PlanDocument.empty({ stageId: 0, mode: "TW" });
+		const inked = PlanDocument.empty({ stageId: null, mode: "TW" });
 		inked.ink = inked.ink.map(() => 1);
-		return planOf(inked, PlanDocument.empty({ stageId: 0, mode: "TW" }));
+		return planOf(inked, PlanDocument.empty({ stageId: null, mode: "TW" }));
 	};
 
 	/** How opaque the ink layer is on screen at a map point, 0–255. */
@@ -1550,7 +1573,7 @@ describe("PlanCanvas tabs", () => {
 			kept: false,
 		},
 	])("a switch $why", ({ selected, kept }) => {
-		const first = PlanDocument.empty({ stageId: 0, mode: "SZ" });
+		const first = PlanDocument.empty({ stageId: null, mode: "SZ" });
 		first.slots[0] = { ...PlanDocument.newPlayer(40), position: [300, 300] };
 		first.slots[1] = { ...PlanDocument.newPlayer(50), position: [300, 500] };
 		first.drawings = [RECTANGLE];
@@ -1567,7 +1590,7 @@ describe("PlanCanvas tabs", () => {
 describe("PlanCanvas.exportImage", () => {
 	test("is the whole map at the render's size, whatever the zoom", async () => {
 		const { canvas, container } = setUp({
-			...PlanDocument.empty({ stageId: 0, mode: "SZ" }),
+			...PlanDocument.empty({ stageId: null, mode: "SZ" }),
 			drawings: [LINE],
 		});
 		await nextFrame();

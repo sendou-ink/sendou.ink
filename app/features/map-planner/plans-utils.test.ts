@@ -19,6 +19,11 @@ describe("planFileName", () => {
 			mode: "TW",
 			expected: "plan-urchin-underpass-TW-2026-11-21",
 		},
+		{
+			stageId: null,
+			mode: "SZ",
+			expected: "plan-blank-SZ-2026-11-21",
+		},
 	] as const)("$expected", ({ stageId, mode, expected }) => {
 		expect(
 			planFileName(

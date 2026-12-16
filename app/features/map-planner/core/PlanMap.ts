@@ -53,10 +53,14 @@ const VARIANT_MODES: Partial<Record<MapVariant, ModeShort[]>> = {
 	centreRight: ["SZ"],
 };
 
-/** Identifies a map, e.g. `0-SZ` or `7-TC-low-tide`, also the name of its files. */
+/** The key of a blank map: no picture, no data, the whole render. */
+const BLANK_MAP_KEY = "blank";
+
+/** Identifies a map, e.g. `0-SZ` or `7-TC-low-tide`, also the name of its files. {@link BLANK_MAP_KEY} for a blank map, which has none. */
 export type MapKey =
 	| `${StageId}-${ModeShort}`
-	| `${StageId}-${ModeShort}-${(typeof VARIANT_KEY_SUFFIXES)[MapVariant]}`;
+	| `${StageId}-${ModeShort}-${(typeof VARIANT_KEY_SUFFIXES)[MapVariant]}`
+	| typeof BLANK_MAP_KEY;
 
 const pointSchema = v.tuple([v.number(), v.number()]);
 const polygonSchema = v.pipe(v.array(pointSchema), v.minLength(3));
@@ -227,10 +231,12 @@ export function keyOf({ stageId, mode, variant }: MapOf): MapKey {
 		: `${stageId}-${mode}`;
 }
 
-/** The map a plan is on. */
+/** The map a plan is on, {@link BLANK_MAP_KEY} for a blank one. */
 export function keyOfPlan(
 	document: Pick<PlanDocument, "stageId" | "variant" | "objective">,
 ): MapKey {
+	if (document.stageId === null) return BLANK_MAP_KEY;
+
 	return keyOf({
 		stageId: document.stageId,
 		mode: document.objective.mode,
@@ -238,18 +244,23 @@ export function keyOfPlan(
 	});
 }
 
-/** Stage, mode and variant of a key, `null` for anything that isn't one. */
+/** Stage, mode and variant of a key, `null` for anything that isn't one (a blank map's too). */
 export function parseKey(key: string): MapOf | null {
 	return mapsByKey().get(key as MapKey) ?? null;
 }
 
-/** Every map there is: each stage in each mode, plus its layout variants. */
+/** Every map there is: each stage in each mode, plus its layout variants. The blank map isn't one of them. */
 export function allKeys(): MapKey[] {
 	return [...mapsByKey().keys()];
 }
 
-/** The layout variants a stage has in a mode besides its standard one. */
-export function variantsOf(stageId: StageId, mode: ModeShort): MapVariant[] {
+/** The layout variants a stage has in a mode besides its standard one, none for a blank map (`null`). */
+export function variantsOf(
+	stageId: StageId | null,
+	mode: ModeShort,
+): MapVariant[] {
+	if (stageId === null) return [];
+
 	return (STAGE_VARIANTS[stageId] ?? []).filter(
 		(variant) => VARIANT_MODES[variant]?.includes(mode) ?? true,
 	);
@@ -285,10 +296,14 @@ export function cutoutOf(key: MapKey): Box | null {
  * The map's part of the render: the box around the cutouts of its stage in every mode and layout
  * variant, which differ by a few pieces (e.g. MakoMart's Rainmaker platforms, Mahi-Mahi Resort's
  * floor at low tide). Shared by them all, so a change of mode or a skip to the stage's next phase
- * keeps everything placed on the map inside it. The whole render without cutouts yet.
+ * keeps everything placed on the map inside it. The whole render without cutouts yet, and for a
+ * blank map.
  */
 export function boundsOf(key: MapKey): Box {
-	const { stageId } = parseKey(key)!;
+	const map = parseKey(key);
+	if (!map) return RENDER_BOX;
+
+	const { stageId } = map;
 	const boxes = modesShort.flatMap((mode) =>
 		[undefined, ...variantsOf(stageId, mode)].flatMap((variant) => {
 			const box = cutoutOf(keyOf({ stageId, mode, variant }));

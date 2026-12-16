@@ -1,48 +1,40 @@
-import { Map as MapIcon } from "lucide-react";
+import { Map as MapIcon, SquareDashed } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { SendouPopover } from "~/components/elements/Popover";
 import { Image, ModeImage, StageImage } from "~/components/Image";
 import { modesShort } from "~/modules/in-game-lists/modes";
 import { stageIds } from "~/modules/in-game-lists/stage-ids";
+import type { StageId } from "~/modules/in-game-lists/types";
 import { modeImageUrl } from "~/utils/urls";
 import type * as PlanChrome from "../core/PlanChrome";
 import * as PlanCommands from "../core/PlanCommands";
-import type { MapVariant } from "../core/PlanDocument";
 import type { PlanEditor } from "../core/PlanEditor";
-import * as PlanMap from "../core/PlanMap";
 import styles from "./StagePicker.module.css";
 
-const WATER_LEVELS = [
-	{ variant: undefined, labelKey: "plans:waterLevel.up" },
-	{ variant: "lowTide", labelKey: "plans:waterLevel.down" },
-] as const satisfies Array<{
-	variant: MapVariant | undefined;
-	labelKey: string;
-}>;
-
 /**
- * Picks the map: a row of modes, the water level where a stage has one and a grid of stages.
- * Picking a stage closes it, picking only a mode leaves it open.
+ * Picks the map: a row of modes with a blank map beside it and a grid of stages. Picking a stage
+ * closes it, picking only a mode leaves it open. The layouts of a stage that changes during a game
+ * (e.g. Mahi-Mahi Resort's water level) are gone through with the action bar's next phase button.
  */
 export function StagePicker({
 	editor,
 	map,
-	isMapShown,
-	onMapPicked,
 	isOpen,
 	onOpenChange,
 }: {
 	editor: PlanEditor;
 	/** The map of the tab shown. */
 	map: PlanChrome.MapShown;
-	/** `false` while no map has been picked yet. */
-	isMapShown: boolean;
-	onMapPicked: () => void;
 	isOpen: boolean;
 	onOpenChange: (isOpen: boolean) => void;
 }) {
 	const { t } = useTranslation(["plans", "common", "game-misc"]);
 	const { mode } = map;
+
+	const pickStage = (stageId: StageId | null) => {
+		editor.apply(PlanCommands.switchMap(editor.getDocument(), { stageId }));
+		onOpenChange(false);
+	};
 
 	return (
 		<SendouPopover
@@ -57,7 +49,7 @@ export function StagePicker({
 					aria-label={t("plans:changeMap")}
 					data-testid="plan-stage-picker-button"
 				>
-					{isMapShown ? (
+					{map.stageId !== null ? (
 						<StageImage stageId={map.stageId} width={64} />
 					) : (
 						<span className={styles.triggerPlaceholder}>
@@ -69,69 +61,54 @@ export function StagePicker({
 			}
 		>
 			<div className={styles.picker}>
-				<div className={styles.segments}>
-					{modesShort.map((optionMode) => (
-						<button
-							key={optionMode}
-							type="button"
-							className={styles.segment}
-							title={t(`game-misc:MODE_LONG_${optionMode}`)}
-							aria-pressed={optionMode === mode}
-							onClick={() =>
-								editor.apply(
-									PlanCommands.switchMode(editor.getDocument(), optionMode),
-								)
-							}
-							data-testid={`plan-mode-${optionMode}`}
-						>
-							<Image
-								path={modeImageUrl(optionMode)}
-								alt=""
-								size={20}
-								className={styles.segmentIcon}
-							/>
-							<span className={styles.modeName}>
-								{t(`game-misc:MODE_LONG_${optionMode}`)}
-							</span>
-						</button>
-					))}
-				</div>
-				{PlanMap.variantsOf(map.stageId, mode).includes("lowTide") ? (
+				<div className={styles.header}>
 					<div className={styles.segments}>
-						{WATER_LEVELS.map(({ variant, labelKey }) => (
+						{modesShort.map((optionMode) => (
 							<button
-								key={labelKey}
+								key={optionMode}
 								type="button"
 								className={styles.segment}
-								aria-pressed={map.variant === variant}
+								title={t(`game-misc:MODE_LONG_${optionMode}`)}
+								aria-pressed={optionMode === mode}
 								onClick={() =>
 									editor.apply(
-										PlanCommands.switchMap(editor.getDocument(), {
-											stageId: map.stageId,
-											variant,
-										}),
+										PlanCommands.switchMode(editor.getDocument(), optionMode),
 									)
 								}
+								data-testid={`plan-mode-${optionMode}`}
 							>
-								{t(labelKey)}
+								<Image
+									path={modeImageUrl(optionMode)}
+									alt=""
+									size={20}
+									className={styles.segmentIcon}
+								/>
+								<span className={styles.modeName}>
+									{t(`game-misc:MODE_LONG_${optionMode}`)}
+								</span>
 							</button>
 						))}
 					</div>
-				) : null}
+					<button
+						type="button"
+						className={styles.blank}
+						title={t("plans:blankMap")}
+						aria-pressed={map.stageId === null}
+						onClick={() => pickStage(null)}
+						data-testid="plan-stage-blank"
+					>
+						<SquareDashed />
+						<span className={styles.blankLabel}>{t("plans:blankMap")}</span>
+					</button>
+				</div>
 				<div className={styles.stages}>
 					{stageIds.map((stageId) => (
 						<button
 							key={stageId}
 							type="button"
 							className={styles.stage}
-							aria-pressed={isMapShown && stageId === map.stageId}
-							onClick={() => {
-								editor.apply(
-									PlanCommands.switchMap(editor.getDocument(), { stageId }),
-								);
-								onMapPicked();
-								onOpenChange(false);
-							}}
+							aria-pressed={stageId === map.stageId}
+							onClick={() => pickStage(stageId)}
 							data-testid={`plan-stage-${stageId}`}
 						>
 							<StageImage

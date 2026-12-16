@@ -251,7 +251,8 @@ export type MapVariant = (typeof MAP_VARIANTS)[number];
 
 /** The board of one tab, see the top of this file. */
 export interface PlanDocument {
-	stageId: StageId;
+	/** `null` for a blank map: no stage pictured, the whole render to plan on. */
+	stageId: StageId | null;
 	/** Left out for the stage's standard layout, e.g. Mahi-Mahi Resort at high tide. */
 	variant?: MapVariant;
 	teams: [PlanTeam, PlanTeam];
@@ -279,12 +280,12 @@ export interface Plan {
 	tabs: PlanTab[];
 }
 
-/** An empty board of the given map: no players, drawings or ink. */
+/** An empty board of the given map (`stageId: null` for a blank one): no players, drawings or ink. */
 export function empty({
 	stageId,
 	mode,
 }: {
-	stageId: StageId;
+	stageId: StageId | null;
 	mode: ModeShort;
 }): PlanDocument {
 	return {

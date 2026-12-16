@@ -184,7 +184,8 @@ const storedDrawingSchema = v.variant("t", [
 ]);
 
 const storedBoardObjectSchema = v.object({
-	s: numericEnum(stageIds),
+	/** stage, `null` for a blank map */
+	s: v.nullable(numericEnum(stageIds)),
 	m: modeShort,
 	/** map variant, left out for the standard layout */
 	a: v.optional(v.picklist(MAP_VARIANTS)),

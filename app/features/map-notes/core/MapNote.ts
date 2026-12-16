@@ -55,10 +55,13 @@ export function fits(draft: MapNoteTabDraft) {
 	);
 }
 
-/** What to keep of a draft, its plan encoded anew. `null` when it isn't one tab of a plan this code reads. */
+/**
+ * What to keep of a draft, its plan encoded anew. `null` when it isn't one tab of a plan this code
+ * reads, or the tab's map is blank: a note is found by its stage.
+ */
 export function contentOf(draft: MapNoteTabDraft): MapNoteTabContent | null {
 	const tab = tabOf(draft.plan);
-	if (!tab) return null;
+	if (!tab || tab.board.stageId === null) return null;
 
 	return {
 		stageId: tab.board.stageId,

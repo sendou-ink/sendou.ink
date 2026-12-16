@@ -35,7 +35,8 @@ export interface SlotsShown {
 
 /** The map of the tab shown. */
 export interface MapShown {
-	stageId: StageId;
+	/** `null` for a blank map. */
+	stageId: StageId | null;
 	mode: ModeShort;
 	variant?: MapVariant;
 }
@@ -44,7 +45,8 @@ export interface MapShown {
 export interface TabShown {
 	id: string;
 	name: string;
-	stageId: StageId;
+	/** `null` for a blank map. */
+	stageId: StageId | null;
 	mode: ModeShort;
 }
 

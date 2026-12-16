@@ -26,6 +26,15 @@ describe("PlanEncoding.encode", () => {
 		});
 	});
 
+	test("round trips a plan on a blank map", () => {
+		const plan = { ...typicalPlan(), stageId: null };
+
+		expect(PlanEncoding.decode(encodedBoard(plan))).toEqual({
+			ok: true,
+			plan: planOf(plan),
+		});
+	});
+
 	test.each<PlanDocument.PlanObjective>([
 		{ mode: "TW" },
 		{ mode: "SZ", zones: { a: 0, b: 1 } },

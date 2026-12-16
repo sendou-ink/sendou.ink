@@ -38,7 +38,7 @@ import { SlotBar } from "./SlotBar";
 import { TabBar } from "./TabBar";
 import { ToolSidebar } from "./ToolSidebar";
 
-const INITIAL_MAP = { stageId: 0, mode: "SZ" } as const;
+const INITIAL_MAP = { stageId: null, mode: "SZ" } as const;
 
 const LINK_ERROR_KEYS = {
 	invalid: "plans:link.invalid",
@@ -60,11 +60,19 @@ export function MapPlanner({
 	const [selection] = React.useState(() => PlanSelection.create());
 	const [tools] = React.useState(() => PlanTools.create());
 	const { stageId } = useDerived(() => PlanChrome.map(editor));
-	const [renamingTabId, setRenamingTabId] = React.useState<string | null>(null);
-	const [isMapShown, setIsMapShown] = React.useState(opened.isMapShown);
-	const [isStagePickerOpen, setIsStagePickerOpen] = React.useState(
-		!opened.isMapShown,
+	const hasBlankTab = useDerived(() => PlanChrome.tabs(editor)).some(
+		(tab) => tab.stageId === null,
 	);
+	const [renamingTabId, setRenamingTabId] = React.useState<string | null>(null);
+	/** `false` while a fresh plan's stage picker hasn't been closed yet, by picking or dismissing it. */
+	const [isStarted, setIsStarted] = React.useState(opened.isStarted);
+	const [isStagePickerOpen, setIsStagePickerOpen] = React.useState(
+		!opened.isStarted,
+	);
+	const changeStagePickerOpen = (isOpen: boolean) => {
+		setIsStagePickerOpen(isOpen);
+		if (!isOpen) setIsStarted(true);
+	};
 	const [isHotkeySheetOpen, setIsHotkeySheetOpen] = React.useState(false);
 	const [areCalloutsShown, setAreCalloutsShown] = React.useState(false);
 	const [rainmakerCountTeam, setRainmakerCountTeam] =
@@ -101,8 +109,7 @@ export function MapPlanner({
 		},
 		onPlanOpened: () => {
 			selection.set(null);
-			setIsMapShown(true);
-			setIsStagePickerOpen(false);
+			changeStagePickerOpen(false);
 		},
 	});
 
@@ -115,7 +122,6 @@ export function MapPlanner({
 	};
 
 	const runHotkey = (command: PlanHotkeys.HotkeyCommand) => {
-		if (command.type === "addTab" && !isMapShown) return;
 		if (PlanHotkeys.runOnPlan(command, { editor, selection, tools })) return;
 
 		const canvas = canvasRef.current;
@@ -166,7 +172,7 @@ export function MapPlanner({
 				setRenamingTabId(editor.getActiveTabId());
 				return;
 			case "stagePicker":
-				setIsStagePickerOpen(!isStagePickerOpen);
+				changeStagePickerOpen(!isStagePickerOpen);
 				return;
 			case "fitView":
 				canvas?.fitView();
@@ -178,13 +184,13 @@ export function MapPlanner({
 				setAreCalloutsShown(!areCalloutsShown);
 				return;
 			case "copyLink":
-				if (isMapShown) fileActions.copyLink();
+				fileActions.copyLink();
 				return;
 			case "downloadImage":
-				if (isMapShown) fileActions.downloadImage();
+				fileActions.downloadImage();
 				return;
 			case "downloadFile":
-				if (isMapShown) fileActions.downloadFile();
+				fileActions.downloadFile();
 				return;
 			case "openFile":
 				fileActions.openFile();
@@ -201,7 +207,6 @@ export function MapPlanner({
 			editor,
 			selection,
 			tools,
-			isMapShown: false,
 			onContextMenu: (target, clientPoint) =>
 				setContextMenu({ target, clientPoint }),
 		});
@@ -212,10 +217,6 @@ export function MapPlanner({
 			canvasRef.current = null;
 		};
 	}, [editor, selection, tools]);
-
-	React.useEffect(() => {
-		canvasRef.current?.setMapShown(isMapShown);
-	}, [isMapShown]);
 
 	React.useEffect(() => {
 		canvasRef.current?.setCalloutsShown(areCalloutsShown);
@@ -253,10 +254,11 @@ export function MapPlanner({
 	}, [opened, setLinkParams, t]);
 
 	React.useEffect(() => {
-		if (!isMapShown) return;
+		if (!isStarted) return;
 
 		return startAutosave(editor);
-	}, [editor, isMapShown]);
+	}, [editor, isStarted]);
+	const isNoteShown = isNoteMode && !hasBlankTab;
 
 	return (
 		<PlannerFrame
@@ -264,7 +266,7 @@ export function MapPlanner({
 				if (!isTextField(event.target)) event.preventDefault();
 			}}
 		>
-			<div className={styles.layout} data-note-mode={isNoteMode && isMapShown}>
+			<div className={styles.layout} data-note-mode={isNoteShown}>
 				<SlotBar
 					editor={editor}
 					selection={selection}
@@ -294,7 +296,9 @@ export function MapPlanner({
 					className={styles.canvas}
 					data-testid="plan-canvas"
 				/>
-				{areCalloutsShown && isMapShown && PlanCallouts.hasCallouts(stageId) ? (
+				{areCalloutsShown &&
+				stageId !== null &&
+				PlanCallouts.hasCallouts(stageId) ? (
 					<p className={styles.calloutsCredit}>
 						{t("plans:callouts.credit")}{" "}
 						<a href={PlanCallouts.CREDIT.url} target="_blank" rel="noreferrer">
@@ -304,10 +308,8 @@ export function MapPlanner({
 				) : null}
 				<ActionBar
 					editor={editor}
-					isMapShown={isMapShown}
-					onMapPicked={() => setIsMapShown(true)}
 					isStagePickerOpen={isStagePickerOpen}
-					onStagePickerOpenChange={setIsStagePickerOpen}
+					onStagePickerOpenChange={changeStagePickerOpen}
 					onFitView={() => canvasRef.current?.fitView()}
 					fullScreen={fullScreen}
 					areCalloutsShown={areCalloutsShown}
@@ -316,12 +318,20 @@ export function MapPlanner({
 					onRainmakerCountTeamChange={setRainmakerCountTeam}
 					areClamSpawnsShown={areClamSpawnsShown}
 					onClamSpawnsShownChange={setAreClamSpawnsShown}
-					noteMode={user ? { isOn: isNoteMode, onChange: setIsNoteMode } : null}
+					noteMode={
+						user
+							? {
+									isOn: isNoteMode,
+									onChange: setIsNoteMode,
+									isBlocked: hasBlankTab,
+								}
+							: null
+					}
 					onShowHotkeys={() => setIsHotkeySheetOpen(true)}
 					fileActions={fileActions}
 					className={styles.actionBar}
 				/>
-				{isNoteMode && isMapShown ? (
+				{isNoteShown ? (
 					<NotePanel
 						editor={editor}
 						texts={noteTexts}
@@ -334,7 +344,6 @@ export function MapPlanner({
 				) : null}
 				<TabBar
 					editor={editor}
-					isMapShown={isMapShown}
 					renamingTabId={renamingTabId}
 					onRenamingTabIdChange={setRenamingTabId}
 					onTabContextMenu={(id, clientPoint) =>
@@ -363,8 +372,8 @@ export function MapPlanner({
 
 /**
  * The editor of the plan the planner opens with: the autosaved one, replaced by the plan of the
- * link that opened the planner, if any, as an undoable step. The map shows right away unless it
- * is a fresh empty plan whose map is still to be picked.
+ * link that opened the planner, if any, as an undoable step. A fresh plan starts on a blank map
+ * with the stage picker open (`isStarted: false`).
  */
 function openPlan(link: SearchParamsValues<typeof plansSearchParams.shape>) {
 	const autosaved = PersistedState.read(autosavedPlanPersisted);
@@ -380,7 +389,7 @@ function openPlan(link: SearchParamsValues<typeof plansSearchParams.shape>) {
 
 	return {
 		editor,
-		isMapShown:
+		isStarted:
 			Boolean(restored?.ok) ||
 			(Boolean(linked?.ok) && (link.plan !== null || link.stage !== null)),
 		isFromLink: linked !== null,

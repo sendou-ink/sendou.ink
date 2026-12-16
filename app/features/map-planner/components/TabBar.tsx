@@ -25,15 +25,12 @@ import styles from "./TabBar.module.css";
  */
 export function TabBar({
 	editor,
-	isMapShown,
 	renamingTabId,
 	onRenamingTabIdChange,
 	onTabContextMenu,
 	className,
 }: {
 	editor: PlanEditor;
-	/** `false` while no map has been picked yet, when there is nothing to copy into a new tab. */
-	isMapShown: boolean;
 	/** The tab whose name is being typed. */
 	renamingTabId: string | null;
 	onRenamingTabIdChange: (id: string | null) => void;
@@ -91,7 +88,7 @@ export function TabBar({
 					icon={<Plus />}
 					aria-label={addLabel}
 					title={addLabel}
-					isDisabled={isFull || !isMapShown}
+					isDisabled={isFull}
 					onClick={() =>
 						editor.applyToPlan(
 							PlanTabs.addTab(editor.getPlan(), editor.getActiveTabId()),

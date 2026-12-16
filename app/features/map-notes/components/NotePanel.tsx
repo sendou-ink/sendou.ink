@@ -235,7 +235,7 @@ function TabNote({
 	onTextChange: (text: string) => void;
 	onSelect: () => void;
 }) {
-	const { t } = useTranslation(["common", "game-misc"]);
+	const { t } = useTranslation(["common", "game-misc", "plans"]);
 	const tabLabel = tab.name
 		? t("common:tabNamed", { number, name: tab.name })
 		: t("common:tabNumbered", { number });
@@ -251,7 +251,9 @@ function TabNote({
 				<span className={styles.noteTabName}>{tabLabel}</span>
 				<span className={styles.noteMap}>
 					<ModeImage mode={tab.mode} size={16} />
-					{t(`game-misc:STAGE_${tab.stageId}`)}
+					{tab.stageId === null
+						? t("plans:blankMap")
+						: t(`game-misc:STAGE_${tab.stageId}`)}
 				</span>
 			</button>
 			<textarea

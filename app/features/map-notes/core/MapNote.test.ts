@@ -104,6 +104,10 @@ describe("MapNote.contentOf", () => {
 		{ why: "not JSON", plan: "plan" },
 		{ why: "not a plan", plan: JSON.stringify({ v: 2, t: [] }) },
 		{ why: "a plan of two tabs", plan: PlanEncoding.encode(twoTabs()) },
+		{
+			why: "a tab on a blank map",
+			plan: PlanEncoding.encode(planOf({ ...typicalPlan(), stageId: null })),
+		},
 	])("nothing for $why", ({ plan }) => {
 		expect(MapNote.contentOf({ plan, text: null })).toBeNull();
 	});

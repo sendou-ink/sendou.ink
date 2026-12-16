@@ -1,6 +1,4 @@
 {
-	"waterLevel.up": "Water up",
-	"waterLevel.down": "Water down",
 	"file.menu": "Download or open plan",
 	"file.downloadImage": "Download as image",
 	"file.downloadFile": "Download plan file",
@@ -17,6 +15,7 @@
 	"redo": "Redo",
 	"fitView": "Fit map to view",
 	"changeMap": "Change map",
+	"blankMap": "Blank map",
 	"leave": "Leave planner",
 	"clear.title": "Clear the map",
 	"clear.heading": "Clear the map?",
@@ -86,6 +85,7 @@
 	"actionLabel.link": "Link",
 	"actionLabel.file": "File",
 	"actionLabel.notes": "Notes",
+	"notes.needsMap": "Tabs on a blank map can't be saved as notes",
 	"actionLabel.hotkeys": "Hotkeys",
 	"actionLabel.clear": "Clear",
 	"actionLabel.leave": "Leave",

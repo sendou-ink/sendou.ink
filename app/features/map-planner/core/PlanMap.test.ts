@@ -95,6 +95,22 @@ describe("PlanMap.boundsOf", () => {
 	test("is shared by the layout variants of a stage too", () => {
 		expect(PlanMap.boundsOf("7-SZ-low-tide")).toEqual(PlanMap.boundsOf("7-SZ"));
 	});
+
+	test("is the whole render for a blank map", () => {
+		const blankKey = PlanMap.keyOfPlan({
+			stageId: null,
+			objective: { mode: "SZ", zones: {} },
+		});
+
+		expect(PlanMap.boundsOf(blankKey)).toEqual({
+			x: 0,
+			y: 0,
+			width: 1920,
+			height: 1080,
+		});
+		expect(PlanMap.cutoutOf(blankKey)).toBeNull();
+		expect(PlanMap.parseKey(blankKey)).toBeNull();
+	});
 });
 
 describe("PlanMap.variantsOf", () => {
@@ -106,6 +122,7 @@ describe("PlanMap.variantsOf", () => {
 		{ stageId: 20, mode: "SZ", variants: ["centreLeft", "centreRight"] },
 		{ stageId: 20, mode: "TW", variants: [] },
 		{ stageId: 0, mode: "SZ", variants: [] },
+		{ stageId: null, mode: "SZ", variants: [] },
 	] as const)(
 		"stage $stageId has $variants in $mode",
 		({ stageId, mode, variants }) => {
