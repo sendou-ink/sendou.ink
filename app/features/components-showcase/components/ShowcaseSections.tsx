@@ -3233,6 +3233,17 @@ const GLOBAL_STATUS_EXAMPLES: Array<{
 		},
 	},
 	{
+		id: "to-waiting-for-bracket",
+		name: "Tournament waiting for a follow-up bracket",
+		status: {
+			state: "TO_WAITING_FOR_BRACKET",
+			url: tournamentPage(1),
+			bracketName: "Top cut",
+			bracketStartsAt: Date.now() + 2 * 60 * 60 * 1000,
+			...SEED_TOURNAMENT,
+		},
+	},
+	{
 		id: "to-match",
 		name: "Tournament match",
 		status: {

@@ -609,3 +609,101 @@ describe("resolveGlobalStatus in a LAN tournament", () => {
 		expect(status?.station).toBeUndefined();
 	});
 });
+
+const followUpUsers = UserFactory.pool();
+
+describe("resolveGlobalStatus waiting for a follow-up bracket", () => {
+	beforeEach(async () => {
+		await followUpUsers.create(17);
+		RunningTournaments.clear();
+		PendingCheckIns.clearCache();
+		await refreshSendouQInstance();
+	});
+
+	/** Round robin group of four teams played out, their top two through to a top cut yet to start. */
+	const groupsPlayedOutWaitingForTopCut = async ({
+		topCutStartsAt,
+	}: {
+		topCutStartsAt?: Date;
+	}) => {
+		const { id: tournamentId } = await TournamentFactory.create({
+			authorId: followUpUsers.id(1),
+			name: "Groups Cup",
+			startTimes: [dateToDatabaseTimestamp(subHours(new Date(), 1))],
+			bracketProgression: [
+				{
+					name: "Groups",
+					type: "round_robin",
+					requiresCheckIn: false,
+					settings: { teamsPerGroup: 4 },
+				},
+				{
+					name: "Top cut",
+					type: "single_elimination",
+					requiresCheckIn: false,
+					settings: {},
+					sources: [{ bracketIdx: 0, placements: [1, 2] }],
+					startTime: topCutStartsAt
+						? dateToDatabaseTimestamp(topCutStartsAt)
+						: undefined,
+				},
+			],
+		});
+		for (const memberUserIds of R.chunk(followUpUsers.ids().slice(1), 4)) {
+			await TournamentTeamFactory.create(
+				{ tournamentId, memberUserIds },
+				{ isCheckedIn: true },
+			);
+		}
+		await TournamentFactory.playOut(tournamentId, 0);
+
+		const tournament = await tournamentFromDB(tournamentId);
+		RunningTournaments.add(tournament);
+		const topCutTeamId =
+			tournament.bracketByIdx(1)!.participantTournamentTeamIds[0];
+
+		return {
+			tournamentId,
+			topCutPlayerId: tournament.teamById(topCutTeamId)!.memberUserIds[0],
+		};
+	};
+
+	test("resolves waiting for a follow-up bracket the organizer starts, linking to it", async () => {
+		const { tournamentId, topCutPlayerId } =
+			await groupsPlayedOutWaitingForTopCut({});
+
+		const status = await resolveGlobalStatus(topCutPlayerId);
+
+		expect(status).toMatchObject({
+			state: "TO_WAITING_FOR_BRACKET",
+			url: tournamentBracketsPage({ tournamentId, bracketIdx: 1 }),
+			tournamentName: "Groups Cup",
+			bracketName: "Top cut",
+		});
+		expect(status?.bracketStartsAt).toBeUndefined();
+	});
+
+	test("resolves waiting for a follow-up bracket starting later the same day, with its start time", async () => {
+		const topCutStartsAt = addHours(new Date(), 3);
+		const { topCutPlayerId } = await groupsPlayedOutWaitingForTopCut({
+			topCutStartsAt,
+		});
+
+		const status = await resolveGlobalStatus(topCutPlayerId);
+
+		expect(status?.state).toBe("TO_WAITING_FOR_BRACKET");
+		expect(status?.bracketStartsAt).toBe(
+			databaseTimestampToDate(
+				dateToDatabaseTimestamp(topCutStartsAt),
+			).getTime(),
+		);
+	});
+
+	test("resolves nothing while waiting for a follow-up bracket of the next day", async () => {
+		const { topCutPlayerId } = await groupsPlayedOutWaitingForTopCut({
+			topCutStartsAt: addHours(new Date(), 22),
+		});
+
+		expect(await resolveGlobalStatus(topCutPlayerId)).toBeNull();
+	});
+});

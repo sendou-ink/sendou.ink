@@ -9,6 +9,7 @@ export type GlobalStatusState =
 	| "TO_WAITING_FOR_MATCH"
 	| "TO_WAITING_FOR_CAST"
 	| "TO_WAITING_FOR_STATION"
+	| "TO_WAITING_FOR_BRACKET"
 	| "LOBBY_WAITING"
 	| "LOBBY_READY_CHECK"
 	| "LOBBY_IN_ROOM"
@@ -36,6 +37,10 @@ export interface GlobalStatus {
 	tournamentName?: string;
 	/** Round of the tournament match being played or waited on, e.g. "Winners Round 3". */
 	roundName?: string;
+	/** Bracket of the tournament the team waits on to start, e.g. "Top cut". */
+	bracketName?: string;
+	/** When the waited on bracket starts (ms timestamp), known when it has a start time of its own. */
+	bracketStartsAt?: number;
 	/** Station of a LAN tournament the match is queued on. */
 	station?: { name: string; locationNote: string | null };
 	/** Estimated start of the match (ms timestamps) when it's not played yet, LAN tournaments only. */

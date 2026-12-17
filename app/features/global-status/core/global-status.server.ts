@@ -43,7 +43,7 @@ const TOURNAMENT_STATUS_URGENCY: Record<
 /**
  * Resolves the status shown in the app header, or null when the user has
  * nothing ongoing. SendouQ states always beat tournament states; leagues are
- * excluded. A tournament the user has yet to check in to comes last: it is the
+ * excluded, as is waiting for a follow-up bracket that starts another day. A tournament the user has yet to check in to comes last: it is the
  * only one resolved outside the in-memory activity, as a tournament that has
  * not started is not running.
  */
@@ -154,7 +154,10 @@ async function resolveTournamentStatus(
 	activity: UserActivity.UserActivity,
 ): Promise<GlobalStatus | null> {
 	const relevant = activity.tournaments.filter(
-		(entry) => UserActivity.TOURNAMENT_STATUS_IS_IN_PROGRESS[entry.status.type],
+		(entry) =>
+			UserActivity.TOURNAMENT_STATUS_IS_IN_PROGRESS[entry.status.type] ||
+			(entry.status.type === "WAITING_FOR_BRACKET" &&
+				entry.tournament.followUpBracketStartsSameDay(entry.status.bracketIdx)),
 	);
 
 	const mostUrgent = R.firstBy(
@@ -222,6 +225,21 @@ async function resolveTournamentStatus(
 				roundName: roundName(status.matchId),
 				...lan(status.matchId),
 			};
+		case "WAITING_FOR_BRACKET": {
+			const bracket = tournament.bracketMetaByIdx(status.bracketIdx);
+
+			return {
+				state: "TO_WAITING_FOR_BRACKET",
+				url: tournamentBracketsPage({
+					tournamentId,
+					bracketIdx: status.bracketIdx,
+				}),
+				logoUrl,
+				tournamentName,
+				bracketName: bracket?.name,
+				bracketStartsAt: bracket?.startTime?.getTime(),
+			};
+		}
 		default:
 			return {
 				state: "TO_WAITING_FOR_MATCH",

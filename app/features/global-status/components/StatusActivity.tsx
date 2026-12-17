@@ -29,6 +29,7 @@ const STATE_NAV_ICON: Record<GlobalStatusState, string> = {
 	TO_WAITING_FOR_MATCH: "medal",
 	TO_WAITING_FOR_CAST: "medal",
 	TO_WAITING_FOR_STATION: "medal",
+	TO_WAITING_FOR_BRACKET: "medal",
 	LOBBY_WAITING: "lobbies",
 	LOBBY_READY_CHECK: "lobbies",
 	LOBBY_IN_ROOM: "lobbies",
@@ -48,6 +49,7 @@ const WAITING_STATES: GlobalStatusState[] = [
 	"TO_WAITING_FOR_MATCH",
 	"TO_WAITING_FOR_CAST",
 	"TO_WAITING_FOR_STATION",
+	"TO_WAITING_FOR_BRACKET",
 	"LOBBY_WAITING",
 ];
 
@@ -193,6 +195,20 @@ function StatusSubtitle({ status }: { status: GlobalStatus }) {
 				return [
 					status.tournamentName,
 					t("common:globalStatus.subtitle.heldForStream"),
+				];
+			case "TO_WAITING_FOR_BRACKET":
+				return [
+					status.tournamentName,
+					status.bracketName,
+					// past its start time it waits on the organizer starting it by hand
+					status.bracketStartsAt && status.bracketStartsAt > Date.now()
+						? t("common:globalStatus.subtitle.bracketStarts", {
+								distance: formatDistanceToNow(
+									new Date(status.bracketStartsAt),
+									{ addSuffix: true },
+								),
+							})
+						: null,
 				];
 			case "TO_MATCH":
 			case "TO_WAITING_FOR_MATCH":

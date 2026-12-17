@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
+	bracketCheckInIdxOfStatus,
 	groupNumberToLetters,
 	tournamentBracketChannel,
 	tournamentChannel,
@@ -16,6 +17,38 @@ const groupNumberToLettersParamsToResult = [
 	{ groupNumber: 702, expected: "ZZ" },
 	{ groupNumber: 703, expected: "AAA" },
 ];
+
+describe("bracketCheckInIdxOfStatus", () => {
+	test.each([
+		{
+			why: "follow-up bracket check-in open",
+			status: { type: "CHECKIN", bracketIdx: 1 } as const,
+			expected: 1,
+		},
+		{
+			why: "follow-up bracket check-in yet to open",
+			status: {
+				type: "WAITING_FOR_BRACKET",
+				bracketIdx: 1,
+				awaitsCheckIn: true,
+			} as const,
+			expected: 1,
+		},
+		{
+			why: "waiting for a follow-up bracket without check-in",
+			status: { type: "WAITING_FOR_BRACKET", bracketIdx: 1 } as const,
+			expected: null,
+		},
+		{
+			why: "regular check-in",
+			status: { type: "CHECKIN", canCheckIn: true } as const,
+			expected: null,
+		},
+		{ why: "not participating", status: null, expected: null },
+	])("$why -> $expected", ({ status, expected }) => {
+		expect(bracketCheckInIdxOfStatus(status)).toBe(expected);
+	});
+});
 
 describe("groupNumberToLetters()", () => {
 	for (const { groupNumber, expected } of groupNumberToLettersParamsToResult) {

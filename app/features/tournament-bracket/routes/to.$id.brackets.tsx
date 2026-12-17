@@ -62,6 +62,7 @@ import {
 } from "../loaders/to.$id.brackets.server";
 import { tournamentBracketsSearchParams } from "../tournament-bracket-search-params";
 import {
+	bracketCheckInIdxOfStatus,
 	tournamentBracketChannel,
 	tournamentChannel,
 } from "../tournament-bracket-utils";
@@ -132,13 +133,7 @@ function TournamentBracketsView() {
 		tournament.isLan && !tournament.ctx.isFinalized,
 	);
 
-	// "WAITING_FOR_BRACKET" so that the team is also told ahead of time when the check-in opens
-	const bracketCheckInIdx =
-		(data.teamProgressStatus?.type === "CHECKIN" ||
-			data.teamProgressStatus?.type === "WAITING_FOR_BRACKET") &&
-		typeof data.teamProgressStatus.bracketIdx === "number"
-			? data.teamProgressStatus.bracketIdx
-			: null;
+	const bracketCheckInIdx = bracketCheckInIdxOfStatus(data.teamProgressStatus);
 
 	const {
 		censored,

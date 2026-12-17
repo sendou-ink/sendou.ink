@@ -41,6 +41,8 @@ import {
 import { runWithoutWebPush } from "~/features/notifications/core/push-suppression.server";
 import { FULL_GROUP_SIZE } from "~/features/sendouq/q-constants";
 import * as SQMatchRepository from "~/features/sendouq-match/SQMatchRepository.server";
+import { tournamentFromDB } from "~/features/tournament-bracket/core/Tournament.server";
+import { tournamentBracketsPage } from "~/features/tournament-bracket/tournament-bracket-urls";
 import { databaseTimestampNow, dateToDatabaseTimestamp } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import { toDBBoolean } from "~/utils/sql";
@@ -347,6 +349,71 @@ const SCENARIOS: Scenario[] = [
 				path: tournamentMatchPage({
 					tournamentId: tournament.id,
 					matchId: match.matchId,
+				}),
+			};
+		},
+	}),
+	defineScenario({
+		id: "tournament-waiting-for-bracket",
+		title: "Waiting for a follow-up bracket",
+		description:
+			"The groups stage is played out. You captain a team through to the top cut, which has yet to start.",
+		category: "Tournaments",
+		params: {
+			start: selectParam(
+				"Top cut start",
+				[
+					{ value: "organizer", label: "When the organizer starts it" },
+					{ value: "later-today", label: "In 3 hours" },
+					{ value: "tomorrow", label: "Tomorrow" },
+				],
+				"organizer",
+			),
+		},
+		run: async ({ start }) => {
+			const [organizerId] = await freshUserIds(1);
+			const topCutStartTime =
+				start === "later-today"
+					? addHours(new Date(), 3)
+					: start === "tomorrow"
+						? addDays(new Date(), 1)
+						: null;
+
+			const tournament = await TournamentFactory.create({
+				authorId: organizerId,
+				bracketProgression: [
+					...BRACKET_FORMATS.round_robin,
+					{
+						name: "Top cut",
+						type: "single_elimination",
+						requiresCheckIn: false,
+						settings: {},
+						sources: [{ bracketIdx: 0, placements: [1, 2] }],
+						startTime: topCutStartTime
+							? dateToDatabaseTimestamp(topCutStartTime)
+							: undefined,
+					},
+				],
+				startTimes: [dateToDatabaseTimestamp(subMinutes(new Date(), 90))],
+			});
+			const registeredTeams = await registerTeams(tournament.id, 8, {
+				isCheckedIn: true,
+			});
+			await TournamentFactory.playOut(tournament.id, 0);
+
+			const topCutTeamId = (await tournamentFromDB(tournament.id)).bracketByIdx(
+				1,
+			)?.participantTournamentTeamIds[0];
+			const team = registeredTeams.find(
+				(registeredTeam) => registeredTeam.id === topCutTeamId,
+			);
+			invariant(team, "No team made it to the top cut");
+
+			return {
+				userId: team.ownerUserId,
+				path: tournamentBracketsPage({
+					tournamentId: tournament.id,
+					bracketIdx: 1,
 				}),
 			};
 		},

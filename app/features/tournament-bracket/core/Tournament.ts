@@ -1284,6 +1284,29 @@ export class Tournament {
 		return Boolean(checkInStartsAt && checkInStartsAt > new Date());
 	}
 
+	/**
+	 * Whether a follow-up bracket is played the same day as the brackets before it: it has no start time of its own
+	 * (the organizer starts it once ready) or starts within hours of the latest bracket started, unlike a next day
+	 * bracket of a multi-day tournament. False for a starting bracket.
+	 */
+	followUpBracketStartsSameDay(bracketIdx: number) {
+		const bracket = this.bracketMetaByIdx(bracketIdx);
+		if (!bracket || bracket.isStartingBracket) return false;
+		if (!bracket.startTime) return true;
+
+		const startedAts = this.bracketsMeta.flatMap((meta) =>
+			!meta.preview && meta.createdAt ? [meta.createdAt] : [],
+		);
+		if (startedAts.length === 0) return false;
+
+		const latestStartedAt = databaseTimestampToDate(Math.max(...startedAts));
+
+		return (
+			bracket.startTime.getTime() - latestStartedAt.getTime() <=
+			TOURNAMENT.SAME_DAY_FOLLOW_UP_BRACKET_MAX_GAP_MS
+		);
+	}
+
 	canCheckInToBracket(bracketIdx: number, user: OptionalIdObject) {
 		const bracket = this.bracketMetaByIdx(bracketIdx);
 		// using regular check-in
@@ -1545,7 +1568,11 @@ export class Tournament {
 			// a follow-up bracket's check-in only opens an hour before it starts
 			return this.canCheckInToBracket(bracketIdx, user)
 				? ({ type: "CHECKIN", bracketIdx } as const)
-				: ({ type: "WAITING_FOR_BRACKET", bracketIdx } as const);
+				: ({
+						type: "WAITING_FOR_BRACKET",
+						bracketIdx,
+						awaitsCheckIn: true,
+					} as const);
 		}
 
 		for (const bracket of startedBrackets) {
@@ -1586,7 +1613,10 @@ export class Tournament {
 			);
 
 			if (isParticipant) {
-				return { type: "WAITING_FOR_BRACKET" } as const;
+				return {
+					type: "WAITING_FOR_BRACKET",
+					bracketIdx: bracket.idx,
+				} as const;
 			}
 		}
 

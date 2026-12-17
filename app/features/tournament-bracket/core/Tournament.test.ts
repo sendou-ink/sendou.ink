@@ -1,4 +1,4 @@
-import { addMinutes } from "date-fns";
+import { addHours, addMinutes } from "date-fns";
 import { describe, expect, test } from "vitest";
 import type {
 	BracketData,
@@ -793,7 +793,80 @@ describe("teamMemberOfProgressStatus with a follow-up bracket check-in", () => {
 		expect(progressStatusWithFollowUpIn(3 * 60)).toEqual({
 			type: "WAITING_FOR_BRACKET",
 			bracketIdx: 1,
+			awaitsCheckIn: true,
 		});
+	});
+});
+
+describe("followUpBracketStartsSameDay", () => {
+	const teamsWithMembers = [1, 2, 3, 4].map((teamId) =>
+		tournamentCtxTeam(teamId, { memberUserIds: [100 + teamId] }),
+	);
+
+	/** Swiss played out, started `startedHoursAgo` hours ago, the early advanced team 1 waiting for B1. */
+	const tournamentWaitingForB1 = ({
+		b1StartsInHours,
+		startedHoursAgo = 2,
+	}: {
+		b1StartsInHours: number | null;
+		startedHoursAgo?: number;
+	}) => {
+		const bracketProgression: Progression.ParsedBracket[] = [
+			progressions.swissEarlyAdvance[0],
+			{
+				...progressions.swissEarlyAdvance[1],
+				startTime:
+					b1StartsInHours === null
+						? undefined
+						: dateToDatabaseTimestamp(addHours(new Date(), b1StartsInHours)),
+			},
+		];
+		const data = playOutEarlyAdvanceSwiss(bracketProgression);
+		data.stage[0].createdAt = dateToDatabaseTimestamp(
+			addHours(new Date(), -startedHoursAgo),
+		);
+
+		return testTournament({
+			data,
+			ctx: { settings: { bracketProgression }, teams: teamsWithMembers },
+		});
+	};
+
+	test.each([
+		{ why: "no start time of its own", b1StartsInHours: null, expected: true },
+		{ why: "starts later the same day", b1StartsInHours: 3, expected: true },
+		{ why: "starts the next day", b1StartsInHours: 20, expected: false },
+	])("$why -> $expected", ({ b1StartsInHours, expected }) => {
+		expect(
+			tournamentWaitingForB1({ b1StartsInHours }).followUpBracketStartsSameDay(
+				1,
+			),
+		).toBe(expected);
+	});
+
+	test("measures the gap from the latest bracket start, not from now", () => {
+		expect(
+			tournamentWaitingForB1({
+				b1StartsInHours: 8,
+				startedHoursAgo: 6,
+			}).followUpBracketStartsSameDay(1),
+		).toBe(false);
+	});
+
+	test("is false for a starting bracket", () => {
+		expect(
+			tournamentWaitingForB1({
+				b1StartsInHours: null,
+			}).followUpBracketStartsSameDay(0),
+		).toBe(false);
+	});
+
+	test("the waited on bracket is part of the waiting status", () => {
+		expect(
+			tournamentWaitingForB1({
+				b1StartsInHours: null,
+			}).teamMemberOfProgressStatus({ id: 101 }),
+		).toEqual({ type: "WAITING_FOR_BRACKET", bracketIdx: 1 });
 	});
 });
 

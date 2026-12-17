@@ -7,7 +7,10 @@ import type {
 } from "~/features/tournament-bracket/tournament-bracket-schemas";
 import type { TournamentLoaderData } from "../tournament/loaders/to.$id.server";
 import type { Standing } from "./core/Bracket";
-import type { Tournament } from "./core/Tournament";
+import type {
+	Tournament,
+	TournamentTeamMemberProgressStatus,
+} from "./core/Tournament";
 
 export const tournamentChannel = (tournamentId: number) =>
 	`${CHANNEL_PREFIX.tournament}${tournamentId}`;
@@ -78,6 +81,24 @@ export const isEliminationType = (
 	type === "single_elimination" || type === "double_elimination";
 
 /** One-based group number to Excel column style letters: 1 -> 'A', 26 -> 'Z', 27 -> 'AA'. */
+/**
+ * Follow-up bracket whose check-in the brackets page tells the team about: open now, or yet to open (so the team is
+ * told ahead of time when it opens). Null when the team has no follow-up bracket check-in coming, e.g. it waits for a
+ * bracket that has none.
+ */
+export function bracketCheckInIdxOfStatus(
+	status: TournamentTeamMemberProgressStatus | null,
+): number | null {
+	if (status?.type === "CHECKIN" && typeof status.bracketIdx === "number") {
+		return status.bracketIdx;
+	}
+	if (status?.type === "WAITING_FOR_BRACKET" && status.awaitsCheckIn) {
+		return status.bracketIdx;
+	}
+
+	return null;
+}
+
 export function groupNumberToLetters(groupNumber: number) {
 	let letters = "";
 	let num = groupNumber - 1;
