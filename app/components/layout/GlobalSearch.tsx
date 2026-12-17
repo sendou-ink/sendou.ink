@@ -18,7 +18,6 @@ import { tournamentOrganizationPage } from "~/features/tournament-organization/t
 import { useDebounce } from "~/hooks/useDebounce";
 import { useHydrated } from "~/hooks/useHydrated";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
-import * as PersistedState from "~/modules/persisted-state/persisted-state";
 import { useSearchParamsTyped } from "~/modules/search-params/hooks";
 import * as SearchParams from "~/modules/search-params/search-params";
 import {
@@ -29,11 +28,7 @@ import {
 	weaponCategoryUrl,
 } from "~/utils/urls";
 import styles from "./GlobalSearch.module.css";
-import {
-	saveRecentWeapon,
-	searchTypePersisted,
-	useRecentWeapons,
-} from "./global-search-persisted";
+import { saveRecentWeapon, useRecentWeapons } from "./global-search-persisted";
 import {
 	globalSearchSearchParams,
 	GLOBAL_SEARCH_TYPES as SEARCH_TYPES,
@@ -270,7 +265,7 @@ function GlobalSearchContent({
 	const { t } = useTranslation(["common", "weapons"]);
 	const [query, setQuery] = React.useState("");
 	const [searchType, setSearchType] = React.useState<SearchType>(
-		() => initialSearchType ?? PersistedState.read(searchTypePersisted),
+		initialSearchType ?? "all",
 	);
 	const [selectedWeapon, setSelectedWeapon] =
 		React.useState<SelectedWeapon | null>(
@@ -364,7 +359,6 @@ function GlobalSearchContent({
 	const handleSearchTypeChange = (value: SearchType) => {
 		if (isFrozen) return;
 		setSearchType(value);
-		PersistedState.write(searchTypePersisted, value);
 		setSelectedWeapon(null);
 	};
 
