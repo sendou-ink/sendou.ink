@@ -4,20 +4,24 @@ import type * as React from "react";
 import { useTranslation } from "react-i18next";
 import styles from "./BracketColumns.module.css";
 
-/** Rounds side by side, below 600px a strip swiped through a round at a time, see `useRoundPager`. */
+/** Rounds side by side, with `paged` below 600px a strip swiped through a round at a time, see `useRoundPager`. */
 export function BracketColumns({
 	roundCount,
+	paged = false,
 	children,
 	ref,
 }: {
 	roundCount: number;
+	paged?: boolean;
 	children: React.ReactNode;
 	ref?: React.Ref<HTMLDivElement>;
 }) {
 	return (
 		<div
 			ref={ref}
-			className={styles.elimContainer}
+			className={clsx(styles.elimContainer, {
+				[styles.elimContainerPaged]: paged,
+			})}
 			style={{ "--round-count": roundCount } as React.CSSProperties}
 		>
 			{children}

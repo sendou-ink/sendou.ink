@@ -118,6 +118,7 @@ export function EliminationBracketSide(props: EliminationBracketSideProps) {
 		<div ref={sideRef}>
 			<BracketColumns
 				ref={stripRef}
+				paged
 				roundCount={visibleRounds.length + (collapsedRoundCount > 0 ? 1 : 0)}
 			>
 				{collapsedRoundCount > 0 ? (

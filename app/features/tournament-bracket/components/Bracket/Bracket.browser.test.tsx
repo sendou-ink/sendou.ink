@@ -1497,6 +1497,24 @@ describe("Round Robin Bracket", () => {
 		);
 		expect(tables.length).toBe(2);
 	});
+
+	test("below 600px the rounds keep their full width instead of a round pager strip", async () => {
+		await page.viewport(375, 800);
+		const bracket = createMockBracket("round_robin", createRoundRobinData());
+
+		const screen = await renderWithRouter(
+			<MainLikeContainer>
+				<Bracket bracket={bracket} bracketIdx={0} />
+			</MainLikeContainer>,
+		);
+
+		await expect.element(screen.getByText("Group A")).toBeVisible();
+		const strip = roundStrip(screen.container);
+		expect(getComputedStyle(strip).overflowX).toBe("visible");
+		for (const column of pagerRoundColumns(screen.container)) {
+			expect(column.getBoundingClientRect().width).toBe(170);
+		}
+	});
 });
 
 describe("Swiss Bracket", () => {

@@ -76,7 +76,7 @@
    labels of where teams leave to. The rounds before the one in focus are plain lists taking up no height, cut
    off at the bottom of the tree. */
 @media screen and (max-width: 599.98px) {
-	.elimContainer {
+	.elimContainerPaged {
 		--line-width: var(--s-5);
 		--match-width: calc(50cqw - var(--line-width));
 		overflow: auto hidden;
