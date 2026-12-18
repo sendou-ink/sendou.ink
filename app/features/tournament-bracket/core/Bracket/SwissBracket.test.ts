@@ -1,5 +1,8 @@
 import { describe, expect, test } from "vitest";
-import type { TournamentRoundMaps } from "~/db/tables-json";
+import type {
+	TournamentRoundMaps,
+	TournamentTiebreaker,
+} from "~/db/tables-json";
 import type { BracketData } from "../engine/types";
 import { participantIds } from "../tests/bracket-fixtures";
 import {
@@ -146,6 +149,18 @@ describe("SwissBracket.standings", () => {
 			opponentSetWinPercentage: 100,
 			opponentMapWinPercentage: 100,
 		});
+	});
+
+	test("uses the configured tiebreaker order for standings", () => {
+		const standings = swissTournament(FINISHED_FOUR_TEAMS(), undefined, [
+			"OPPONENT_SET_WIN_PERCENTAGE",
+			"SET_RECORD",
+			"LOSSES_AGAINST_TIED",
+			"MAP_RECORD",
+			"OPPONENT_MAP_WIN_PERCENTAGE",
+		]).bracketByIdx(0)!.standings;
+
+		expect(standings.map((standing) => standing.team.id)).toEqual([2, 4, 1, 3]);
 	});
 
 	test("orders teams tied on every tiebreaker by seed", () => {
@@ -435,11 +450,20 @@ function swissData({
 function swissTournament(
 	data: BracketData,
 	teams = participantIds(data).map((id) => tournamentCtxTeam(id, { seed: id })),
+	tiebreakers?: TournamentTiebreaker[],
 ) {
 	return testTournament({
 		data,
 		ctx: {
-			settings: { bracketProgression: progressions.swissOneGroup },
+			settings: {
+				bracketProgression: progressions.swissOneGroup.map((bracket) => ({
+					...bracket,
+					settings: {
+						...bracket.settings,
+						...(tiebreakers ? { tiebreakers } : {}),
+					},
+				})),
+			},
 			teams,
 		},
 	});

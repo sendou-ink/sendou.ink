@@ -11,7 +11,6 @@ import { calculateTeamStatus } from "../engine/swiss/team-status";
 import * as Progression from "../Progression";
 import { bestOfThreeForEveryRound } from "../toMapList";
 import { Bracket, type Standing, type TeamTrackRecord } from "./Bracket";
-import * as Tiebreakers from "./Tiebreakers";
 
 export class SwissBracket extends Bracket {
 	source({ placements, rest }: { placements: number[]; rest?: boolean }): {
@@ -406,10 +405,6 @@ export class SwissBracket extends Bracket {
 
 	get type(): Tables["TournamentStage"]["type"] {
 		return "swiss";
-	}
-
-	override get tiebreakers() {
-		return Tiebreakers.SWISS;
 	}
 
 	defaultRoundBestOfs(data: BracketData) {

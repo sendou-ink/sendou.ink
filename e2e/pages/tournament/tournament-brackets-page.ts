@@ -238,6 +238,17 @@ export class TournamentBracketsPage {
 		);
 	}
 
+	/** Tiebreaker column labels for every group's standings table, in configured order. */
+	groupStandingsTiebreakerLabels(): Promise<string[][]> {
+		return this.locators.rrStandingsTables.evaluateAll((tables) =>
+			tables.map((table) =>
+				[...table.querySelectorAll("thead abbr")].map(
+					(label) => label.textContent ?? "",
+				),
+			),
+		);
+	}
+
 	participantInRound(roundId: number, tournamentTeamId: number) {
 		return this.page.locator(
 			`[data-round-id="${roundId}"] [data-participant-id="${tournamentTeamId}"]`,

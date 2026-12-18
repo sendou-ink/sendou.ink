@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import type { TournamentStageSettings } from "~/db/tables-json";
 import type { BracketData } from "../engine/types";
 import { participantIds } from "../tests/bracket-fixtures";
 import {
@@ -97,6 +98,61 @@ describe("RoundRobinBracket.standings", () => {
 		const standings = roundRobinTournament(data).bracketByIdx(0)!.standings;
 
 		expect(standings.map((s) => s.team.id)).toEqual([1, 2, 4, 3]);
+	});
+
+	test("uses the configured tiebreaker order for standings", () => {
+		const data = roundRobinData([
+			[
+				[1, 2, 2, 1],
+				[2, 3, 2, 0],
+				[2, 4, 2, 0],
+				[1, 3, 1, 2],
+				[1, 4, 2, 1],
+				[3, 4, 1, 2],
+			],
+		]);
+
+		const standings = roundRobinTournament(data, undefined, {
+			tiebreakers: [
+				"SET_RECORD",
+				"MAP_RECORD",
+				"WINS_AGAINST_TIED",
+				"KNOCKOUTS",
+			],
+		}).bracketByIdx(0)!.standings;
+
+		expect(standings.map((standing) => standing.team.id)).toEqual([2, 1, 4, 3]);
+	});
+
+	test("ranks by map record ahead of head-to-head when configured first", () => {
+		const data = roundRobinData([
+			[
+				[1, 4, 2, 0],
+				[3, 2, 0, 2],
+				[2, 4, 3, 0],
+				[1, 3, 0, 3],
+				[2, 1, 0, 2],
+				[3, 4, 0, 2],
+			],
+		]);
+
+		const defaultStandings =
+			roundRobinTournament(data).bracketByIdx(0)!.standings;
+		const customStandings = roundRobinTournament(data, undefined, {
+			tiebreakers: [
+				"MAP_RECORD",
+				"SET_RECORD",
+				"WINS_AGAINST_TIED",
+				"KNOCKOUTS",
+			],
+		}).bracketByIdx(0)!.standings;
+
+		expect(defaultStandings.map((standing) => standing.team.id)).toEqual([
+			1, 2, 4, 3,
+		]);
+		expect(customStandings.map((standing) => standing.team.id)).toEqual([
+			2, 1, 3, 4,
+		]);
 	});
 
 	test("orders teams tied on every tiebreaker by seed", () => {
@@ -417,7 +473,7 @@ function withKos(
 function roundRobinTournament(
 	data: BracketData,
 	teams = participantIds(data).map((id) => tournamentCtxTeam(id, { seed: id })),
-	settings = {},
+	settings: TournamentStageSettings = {},
 ) {
 	return testTournament({
 		data,

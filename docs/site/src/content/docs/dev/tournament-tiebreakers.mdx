@@ -1,0 +1,15 @@
+---
+title: "Tournament tiebreakers"
+description: "How stage-specific tiebreaker ordering works and how to add a new tiebreaker."
+---
+
+Tournament tiebreakers are defined in [`Tiebreakers.ts`](https://github.com/sendou-ink/sendou.ink/blob/main/app/features/tournament-bracket/core/Bracket/Tiebreakers.ts). Round-robin and Swiss stages each provide an ordered list of definitions. A stage may persist a different order in its settings; when comparing two teams, the first definition that separates their stats decides their order. The standings table uses the same list for its columns.
+
+## Adding a tiebreaker
+
+1. Add a stable ID to the `TournamentTiebreaker` union in [`tables-json.ts`](https://github.com/sendou-ink/sendou.ink/blob/main/app/db/tables-json.ts), then add it to `ALL_IDS` in `Tiebreakers.ts`. The latter is also the form schema's allowlist.
+2. Add a definition with `defineTiebreaker` to each supported format's list in `Tiebreakers.ts`. Give it a short column label, a tooltip description, a comparison function, and a formatter. Keep comparisons negative when the first team's stats rank higher, positive when lower, and zero when this criterion does not separate them. The generic comparison loop handles order and fallback; avoid adding format-specific branching to it.
+3. If the criterion needs a stat not already available, calculate it in the relevant standings implementation: [`RoundRobinBracket.ts`](https://github.com/sendou-ink/sendou.ink/blob/main/app/features/tournament-bracket/core/Bracket/RoundRobinBracket.ts) and/or [`SwissBracket.ts`](https://github.com/sendou-ink/sendou.ink/blob/main/app/features/tournament-bracket/core/Bracket/SwissBracket.ts). Extend the standing stats type in [`Bracket.ts`](https://github.com/sendou-ink/sendou.ink/blob/main/app/features/tournament-bracket/core/Bracket/Bracket.ts) as needed.
+4. Add focused tests in `Tiebreakers.test.ts` for comparison/formatting and in the relevant bracket test for a standings result that changes when the order changes. Update the progression form round-trip/validation coverage if the supported list or form representation changes. The bracket progression browser test covers reordering controls; the round-robin e2e test covers persisted settings affecting rendered standings and column order.
+
+The organizer form obtains its stage-specific choices from `forStage()`. The default-order checkbox is checked when no custom order is saved; unchecking it opens the current format's editor. Resetting the list restores the default sequence while leaving custom-order mode enabled; checking the checkbox switches back to the default mode. The form validates that a custom order contains every supported ID exactly once, while `forStage()` keeps older saved stages usable by appending any missing definitions in their default order.

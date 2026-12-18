@@ -107,6 +107,7 @@ export abstract class Bracket {
 	startTime;
 	private _matchStatuses: Map<number, Engine.MatchStatus> | undefined;
 	private _simulatedData: { value: BracketData | undefined } | undefined;
+	private _tiebreakers: Tiebreakers.Tiebreaker[] | undefined;
 	private _standings: Standing[] | undefined;
 	private _liveStandings: Standing[] | undefined;
 
@@ -310,7 +311,14 @@ export abstract class Bracket {
 
 	/** Stats teams with equal placement-deciding results are ranked by, in order. Also the standings table's columns. */
 	get tiebreakers(): Tiebreakers.Tiebreaker[] {
-		return [];
+		if (!this._tiebreakers) {
+			this._tiebreakers = Tiebreakers.forStage(
+				this.type,
+				this.settings?.tiebreakers,
+			);
+		}
+
+		return this._tiebreakers;
 	}
 
 	/** Settled standings, teams still playing left out. Safe for deciding who advances. */
