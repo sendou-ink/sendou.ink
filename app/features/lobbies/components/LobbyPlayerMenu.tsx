@@ -9,32 +9,36 @@ import {
 	Play,
 	UserX,
 } from "~/components/icons/lucide";
-import { useActionSubmit } from "~/hooks/useActionSubmit";
+import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasPermission } from "~/modules/permissions/hooks";
+import * as mutations from "../api/lobby-mutations";
 import { useLobbyView } from "../lobbies-hooks";
-import { lobbyActionSchema } from "../lobbies-schemas";
 
 /** The host's actions for a participant: sitting them out of the next set, making them the host and kicking them. One who left can only be kicked. */
 export function LobbyPlayerMenu(props: { userId: number }) {
 	const { t } = useTranslation(["lobbies"]);
-	const { data } = useLobbyView();
-	const isHost = useHasPermission(() => data.lobby, "MANAGE");
+	const { data, lobbyRef } = useLobbyView();
+	const isHost = useHasPermission(() => data().lobby, "MANAGE");
 	const [isConfirmingKick, setIsConfirmingKick] = createSignal(false);
 	const [isConfirmingMakeHost, setIsConfirmingMakeHost] = createSignal(false);
-	const { submit } = useActionSubmit(lobbyActionSchema);
+	const toggleSitOut = useMutation(mutations.toggleSitOut);
+	const makeHost = useMutation(mutations.makeHost);
+	const kick = useMutation(mutations.kick);
 
 	const participant = () =>
-		data.lobby.participants.find((candidate) => candidate.id === props.userId);
+		data().lobby.participants.find(
+			(candidate) => candidate.id === props.userId,
+		);
 	const user = () =>
 		participant() ??
-		data.lobby.leftUsers.find((leftUser) => leftUser.id === props.userId);
+		data().lobby.leftUsers.find((leftUser) => leftUser.id === props.userId);
 	const canSitOut = () => participant()?.status === "IN_ROOM";
-	const isOtherThanHost = () => user()?.id !== data.lobby.hostUserId;
+	const isOtherThanHost = () => user()?.id !== data().lobby.hostUserId;
 
 	const menuUser = () => {
 		const shownUser = user();
-		if (!isHost() || !shownUser || data.lobby.endedAt !== null) return null;
+		if (!isHost() || !shownUser || data().lobby.endedAt !== null) return null;
 		if (!canSitOut() && !isOtherThanHost()) return null;
 
 		return shownUser;
@@ -59,7 +63,7 @@ export function LobbyPlayerMenu(props: { userId: number }) {
 							<SendouMenuItem
 								icon={participant()?.isSittingOut ? <Play /> : <Pause />}
 								onAction={() =>
-									submit("TOGGLE_SIT_OUT", { userId: shownUser().id })
+									toggleSitOut({ ...lobbyRef(), userId: shownUser().id })
 								}
 							>
 								{participant()?.isSittingOut
@@ -93,7 +97,9 @@ export function LobbyPlayerMenu(props: { userId: number }) {
 						})}
 						description={t("lobbies:admin.makeHost.explanation")}
 						submitButtonText={t("lobbies:admin.makeHost")}
-						onConfirm={() => submit("MAKE_HOST", { userId: shownUser().id })}
+						onConfirm={() =>
+							void makeHost({ ...lobbyRef(), userId: shownUser().id })
+						}
 					/>
 					<FormWithConfirm
 						isOpen={isConfirmingKick()}
@@ -103,7 +109,9 @@ export function LobbyPlayerMenu(props: { userId: number }) {
 						})}
 						description={t("lobbies:admin.kick.explanation")}
 						submitButtonText={t("lobbies:admin.kick")}
-						onConfirm={() => submit("KICK", { userId: shownUser().id })}
+						onConfirm={() =>
+							void kick({ ...lobbyRef(), userId: shownUser().id })
+						}
 					/>
 				</>
 			)}

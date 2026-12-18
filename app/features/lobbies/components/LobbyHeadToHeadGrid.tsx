@@ -15,7 +15,7 @@ export function LobbyHeadToHeadGrid(props: {
 	const { t } = useTranslation(["lobbies"]);
 	const { data } = useLobbyView();
 
-	const records = createMemo(() => Leaderboard.headToHead(data.sets));
+	const records = createMemo(() => Leaderboard.headToHead(data().sets));
 
 	return (
 		<section class={styles.root}>

@@ -42,7 +42,7 @@ export function LobbyMatchBanner() {
 
 	preloadStageBanners(() => {
 		const set = ongoingSet();
-		if (data.lobby.endedAt !== null || !set || !currentGame()) return [];
+		if (data().lobby.endedAt !== null || !set || !currentGame()) return [];
 
 		return set.games
 			.filter((game) => game.winnerSide === null)
@@ -51,7 +51,7 @@ export function LobbyMatchBanner() {
 
 	return (
 		<Switch>
-			<Match when={data.lobby.endedAt !== null}>
+			<Match when={data().lobby.endedAt !== null}>
 				<MatchBannerContainer>
 					<Show when={currentSet()}>{(set) => <SetTopRow set={set()} />}</Show>
 					<IconBanner
@@ -109,7 +109,7 @@ export function LobbyMatchBanner() {
 								>
 									<MatchBannerVotersBadge
 										voters={set().participants.filter((participant) =>
-											data.currentMapVoterIds.includes(participant.userId),
+											data().currentMapVoterIds.includes(participant.userId),
 										)}
 									/>
 								</MatchBanner>

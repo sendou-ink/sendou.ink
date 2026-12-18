@@ -1,5 +1,5 @@
 import type { JSX } from "@solidjs/web";
-import { For } from "solid-js";
+import { For, Show } from "solid-js";
 import { ModeImage } from "~/components/Image";
 import { LocaleTime } from "~/components/LocaleTime";
 import { MapPool } from "~/features/map-list-generator/core/map-pool";
@@ -15,13 +15,24 @@ export function LobbyDetails() {
 	const { t } = useTranslation(["lobbies"]);
 	const { data } = useLobbyView();
 
+	const mapsTournament = () => {
+		const { mapsTournamentId: id, mapsTournamentName: name } = data().lobby;
+
+		return id && name ? { id, name } : null;
+	};
+	const weaponRandomizer = () => {
+		const randomizer = data().lobby.weaponRandomizer;
+
+		return randomizer === "OFF" ? null : randomizer;
+	};
+
 	return (
 		<div class={styles.root} data-testid="lobby-details">
 			<div class={styles.infoRow}>
 				<DetailsItem label={t("lobbies:card.start")}>
 					<LocaleTime
 						inline
-						date={data.lobby.startsAt}
+						date={data().lobby.startsAt}
 						options={{
 							weekday: "short",
 							month: "short",
@@ -32,39 +43,33 @@ export function LobbyDetails() {
 					/>
 				</DetailsItem>
 				<DetailsItem label={t("lobbies:details.bestOf")}>
-					Bo{data.lobby.bestOf}
+					Bo{data().lobby.bestOf}
 				</DetailsItem>
 				<DetailsItem label={t("lobbies:details.modes")}>
-					<For each={data.lobby.modes}>
+					<For each={data().lobby.modes}>
 						{(mode) => <ModeImage mode={mode} size={20} />}
 					</For>
 				</DetailsItem>
-				{data.lobby.mapPool ? (
-					<DetailsItem label={t("lobbies:details.mapPool")}>
-						<MapPoolLink
-							mapPool={data.lobby.mapPool}
-							tournament={
-								data.lobby.mapsTournamentId && data.lobby.mapsTournamentName
-									? {
-											id: data.lobby.mapsTournamentId,
-											name: data.lobby.mapsTournamentName,
-										}
-									: null
-							}
-						/>
-					</DetailsItem>
-				) : null}
+				<Show when={data().lobby.mapPool}>
+					{(mapPool) => (
+						<DetailsItem label={t("lobbies:details.mapPool")}>
+							<MapPoolLink mapPool={mapPool()} tournament={mapsTournament()} />
+						</DetailsItem>
+					)}
+				</Show>
 				<DetailsItem label={t("lobbies:details.roomSize")}>
-					{data.lobby.roomSize}
+					{data().lobby.roomSize}
 				</DetailsItem>
-				{data.lobby.weaponRandomizer !== "OFF" ? (
-					<DetailsItem label={t("lobbies:details.weaponRandomizer")}>
-						<span data-testid="lobby-weapon-randomizer">
-							{t(`lobbies:weaponRandomizer.${data.lobby.weaponRandomizer}`)}
-						</span>
-					</DetailsItem>
-				) : null}
-				{data.lobby.isApplicationRequired ? (
+				<Show when={weaponRandomizer()}>
+					{(randomizer) => (
+						<DetailsItem label={t("lobbies:details.weaponRandomizer")}>
+							<span data-testid="lobby-weapon-randomizer">
+								{t(`lobbies:weaponRandomizer.${randomizer()}`)}
+							</span>
+						</DetailsItem>
+					)}
+				</Show>
+				{data().lobby.isApplicationRequired ? (
 					<DetailsItem label={t("lobbies:details.joining")}>
 						<span data-testid="lobby-application-required">
 							{t("lobbies:details.joining.application")}
@@ -72,9 +77,9 @@ export function LobbyDetails() {
 					</DetailsItem>
 				) : null}
 			</div>
-			{data.lobby.description ? (
+			{data().lobby.description ? (
 				<p class={styles.description} data-testid="lobby-description">
-					{data.lobby.description}
+					{data().lobby.description}
 				</p>
 			) : null}
 		</div>

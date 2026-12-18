@@ -1,5 +1,5 @@
 import type { RouteProps } from "@solidjs/router";
-import { createMemo, createOptimisticStore } from "solid-js";
+import { createMemo, createStore } from "solid-js";
 import { Main } from "~/components/Main";
 import { MatchPage } from "~/components/match-page/MatchPage";
 import { useLiveQueries } from "~/features/chat/chat-hooks";
@@ -30,9 +30,7 @@ export const handle: SendouRouteHandle = {
 };
 
 export default function SendouQMatchPage(props: RouteProps<"/q/match/:id">) {
-	const [data, guess] = createOptimisticStore(() =>
-		queries.sqMatch(props.params.id),
-	);
+	const [data] = createStore(() => queries.sqMatch(props.params.id));
 	const reportedWeapons = createMemo(() =>
 		queries.sqMatchReportedWeapons(props.params.id),
 	);
@@ -55,7 +53,7 @@ export default function SendouQMatchPage(props: RouteProps<"/q/match/:id">) {
 	}));
 
 	return (
-		<SendouQMatchContext value={{ data, guess }}>
+		<SendouQMatchContext value={data}>
 			<SendouQMatchReportedWeaponsContext value={reportedWeapons}>
 				<UserCardsContext value={userCards}>
 					<Main>

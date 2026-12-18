@@ -74,20 +74,6 @@ export function MatchBanner(props: MatchBannerProps) {
 		};
 	});
 
-	// an optimistic guess of the next map settling rebuilds the keyed banner once more: the rebuilt one resumes
-	// the swap animations where they were instead of playing them again
-	let lastSwap: { stageKey: string; startedAt: number } | null = null;
-	const swapStyle = (current: ShownStage) => {
-		if (current.previousStageId === null) return undefined;
-		if (lastSwap?.stageKey !== current.stageKey) {
-			lastSwap = { stageKey: current.stageKey, startedAt: performance.now() };
-		}
-
-		return {
-			"--swap-elapsed": `${Math.round(performance.now() - lastSwap.startedAt)}ms`,
-		};
-	};
-
 	return (
 		// keyed so a map change remounts it and plays the swap animations once
 		<Show when={shown()} keyed>
@@ -97,7 +83,6 @@ export function MatchBanner(props: MatchBannerProps) {
 						styles.banner,
 						{ [styles.previewed]: Boolean(props.preview) },
 					]}
-					style={swapStyle(current)}
 					data-testid="stage-banner"
 				>
 					<div class={styles.backdrop}>

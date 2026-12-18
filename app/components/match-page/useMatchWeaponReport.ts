@@ -33,7 +33,7 @@ export function useMatchWeaponReport(
 ): WeaponReporterProps {
 	const reportWeapon = mutations ? useMutation(mutations.report) : undefined;
 	const undoWeaponReport = mutations ? useMutation(mutations.undo) : undefined;
-	// XXX: drop the route action once the lobby and tournament match pages pass their mutations
+	// XXX: drop the route action once the tournament match page passes its mutations
 	const weaponReport = mutations
 		? undefined
 		: useActionSubmit(weaponReportActionSchema);

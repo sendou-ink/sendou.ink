@@ -21,17 +21,19 @@ type View = (typeof VIEWS)[number];
 
 export function LobbyLeaderboardTab() {
 	const { t } = useTranslation(["lobbies"]);
-	const { data, waitlist } = useLobbyView();
+	const { data, weapons, waitlist } = useLobbyView();
 	const [view, setView] = createSignal<View>("TABLE");
 
 	const userOf = (userId: number) =>
-		data.lobby.participants.find((participant) => participant.id === userId) ??
-		data.sets
-			.flatMap((set) => set.participants)
+		data().lobby.participants.find(
+			(participant) => participant.id === userId,
+		) ??
+		data()
+			.sets.flatMap((set) => set.participants)
 			.find((participant) => participant.id === userId);
 
 	const rows = () =>
-		data.leaderboard.flatMap((row) => {
+		weapons().leaderboard.flatMap((row) => {
 			const user = userOf(row.userId);
 			return user ? [{ ...row, user }] : [];
 		});
@@ -128,13 +130,13 @@ export function LobbyLeaderboardTab() {
 function LobbyLeftUserTable() {
 	const { t } = useTranslation(["lobbies"]);
 	const { data } = useLobbyView();
-	const isHost = useHasPermission(() => data.lobby, "MANAGE");
+	const isHost = useHasPermission(() => data().lobby, "MANAGE");
 
 	return (
-		<Show when={isHost() && data.lobby.endedAt === null}>
+		<Show when={isHost() && data().lobby.endedAt === null}>
 			<LobbyPlayerTable
 				title={t("lobbies:leaderboard.left")}
-				rows={data.lobby.leftUsers.map((user) => ({ user }))}
+				rows={data().lobby.leftUsers.map((user) => ({ user }))}
 				rowTestId="lobby-left-user"
 				columns={[]}
 			/>

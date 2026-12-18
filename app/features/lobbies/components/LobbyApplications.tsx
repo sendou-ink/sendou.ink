@@ -1,21 +1,24 @@
 import { For, Show } from "solid-js";
-import { ActionButton } from "~/components/ActionButton";
+import { SendouButton } from "~/components/elements/Button";
 import { Check, X } from "~/components/icons/lucide";
 import { WeaponPool } from "~/components/match-page/WeaponPool";
 import { Table } from "~/components/Table";
+import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import * as mutations from "../api/lobby-mutations";
 import { useLobbyView } from "../lobbies-hooks";
-import { lobbyActionSchema } from "../lobbies-schemas";
 import styles from "./LobbyApplications.module.css";
 import { LobbyPlayer } from "./LobbyPlayer";
 
 /** The host's pending applications to the lobby, each accepted (signing the applicant up) or declined. */
 export function LobbyApplications() {
 	const { t } = useTranslation(["lobbies", "common"]);
-	const { data } = useLobbyView();
+	const { data, lobbyRef } = useLobbyView();
+	const approveApplication = useMutation(mutations.approveApplication);
+	const denyApplication = useMutation(mutations.denyApplication);
 
 	return (
-		<Show when={data.lobby.applications.length > 0}>
+		<Show when={data().lobby.applications.length > 0}>
 			<section class={styles.root} data-testid="lobby-applications">
 				<h3 class={styles.title}>{t("lobbies:applications.title")}</h3>
 				<Table>
@@ -28,7 +31,7 @@ export function LobbyApplications() {
 					</thead>
 					<tbody>
 						<For
-							each={data.lobby.applications}
+							each={data().lobby.applications}
 							keyed={(application) => application.id}
 						>
 							{(application) => (
@@ -46,27 +49,33 @@ export function LobbyApplications() {
 									</td>
 									<td>
 										<div class={styles.buttons}>
-											<ActionButton
-												schema={lobbyActionSchema}
-												action="APPROVE_APPLICATION"
-												fields={{ userId: application().id }}
+											<SendouButton
 												size="small"
 												icon={<Check />}
+												onClick={() =>
+													approveApplication({
+														...lobbyRef(),
+														userId: application().id,
+													})
+												}
 												testId={`lobby-accept-application-${application().id}`}
 											>
 												{t("common:actions.accept")}
-											</ActionButton>
-											<ActionButton
-												schema={lobbyActionSchema}
-												action="DENY_APPLICATION"
-												fields={{ userId: application().id }}
+											</SendouButton>
+											<SendouButton
 												size="small"
 												variant="outlined-destructive"
 												icon={<X />}
+												onClick={() =>
+													denyApplication({
+														...lobbyRef(),
+														userId: application().id,
+													})
+												}
 												testId={`lobby-decline-application-${application().id}`}
 											>
 												{t("common:actions.decline")}
-											</ActionButton>
+											</SendouButton>
 										</div>
 									</td>
 								</tr>

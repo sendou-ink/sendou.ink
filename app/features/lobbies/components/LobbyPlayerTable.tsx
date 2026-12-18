@@ -32,7 +32,7 @@ export function LobbyPlayerTable<
 }) {
 	const { t } = useTranslation(["lobbies"]);
 	const { data } = useLobbyView();
-	const isHost = useHasPermission(() => data.lobby, "MANAGE");
+	const isHost = useHasPermission(() => data().lobby, "MANAGE");
 
 	return (
 		<Show when={props.rows.length > 0}>
@@ -102,7 +102,7 @@ function HostIndicator(props: { userId: number }) {
 	const { data } = useLobbyView();
 
 	return (
-		<Show when={props.userId === data.lobby.hostUserId}>
+		<Show when={props.userId === data().lobby.hostUserId}>
 			<SendouPopover
 				trigger={
 					<SendouButton
@@ -124,12 +124,12 @@ function LeftIndicator(props: { userId: number }) {
 	const { data } = useLobbyView();
 
 	const hasLeft = () =>
-		data.lobby.participants.every(
+		data().lobby.participants.every(
 			(participant) => participant.id !== props.userId,
 		);
 
 	return (
-		<Show when={hasLeft() && data.lobby.endedAt === null}>
+		<Show when={hasLeft() && data().lobby.endedAt === null}>
 			<SendouPopover
 				trigger={
 					<SendouButton
@@ -153,7 +153,7 @@ function SittingOutIndicator(props: { userId: number }) {
 	const { data } = useLobbyView();
 
 	const isSittingOut = () =>
-		data.lobby.participants.some(
+		data().lobby.participants.some(
 			(participant) =>
 				participant.id === props.userId && participant.isSittingOut,
 		);

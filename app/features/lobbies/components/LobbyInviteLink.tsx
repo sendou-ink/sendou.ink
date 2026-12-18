@@ -1,13 +1,15 @@
-import { createEffect, createSignal } from "solid-js";
-import { ActionButton } from "~/components/ActionButton";
+import { createSignal } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouDialog } from "~/components/elements/Dialog";
 import { toastQueue } from "~/components/elements/Toast";
 import { Check, Link, RefreshCw } from "~/components/icons/lucide";
-import { useFetcher } from "~/glue/fetcher";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
+import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { lobbyActionSchema } from "../lobbies-schemas";
+import { useSearchParam } from "~/modules/search-params/hooks";
+import * as mutations from "../api/lobby-mutations";
+import { useLobbyView } from "../lobbies-hooks";
+import { lobbySearchParams } from "../lobbies-search-params";
 
 /** The lobby's invite link to copy, for the host in a dialog that also resets it. */
 export function LobbyInviteLink(props: { link: string; isHost: boolean }) {
@@ -25,22 +27,23 @@ export function LobbyInviteLink(props: { link: string; isHost: boolean }) {
 function HostInviteLinkDialog(props: { link: string }) {
 	const { t } = useTranslation(["lobbies", "common"]);
 	const [isOpen, setIsOpen] = createSignal(false);
-	const resetFetcher = useFetcher();
-	let previousResetState = "idle";
+	const { lobbyRef } = useLobbyView();
+	const [, setShareKey] = useSearchParam(lobbySearchParams, "key");
+	const resetShareKey = useMutation(mutations.resetShareKey, {
+		onResult: (result) => {
+			// a rejected reset redirects with an error toast instead
+			if (!result) return;
 
-	// a rejected reset redirects with an error toast instead, leaving its data unset
-	createEffect(
-		() => ({ state: resetFetcher.state(), data: resetFetcher.data() }),
-		({ state, data }) => {
-			if (previousResetState !== "idle" && state === "idle" && data === null) {
-				toastQueue.add(
-					{ message: t("lobbies:shareLink.resetSuccess"), variant: "success" },
-					{ timeout: 5000 },
-				);
+			toastQueue.add(
+				{ message: t("lobbies:shareLink.resetSuccess"), variant: "success" },
+				{ timeout: 5000 },
+			);
+			// a link-only lobby's address carries its share key, the old one no longer opening it
+			if (result.linkOnlyShareKey) {
+				setShareKey(result.linkOnlyShareKey, { replace: true });
 			}
-			previousResetState = state;
 		},
-	);
+	});
 
 	return (
 		<>
@@ -64,17 +67,16 @@ function HostInviteLinkDialog(props: { link: string }) {
 						</p>
 						<div class="stack horizontal sm">
 							<CopyInviteLinkButton link={props.link} />
-							<ActionButton
-								schema={lobbyActionSchema}
-								action="RESET_SHARE_KEY"
-								fetcher={resetFetcher}
+							<SendouButton
 								variant="outlined"
 								size="small"
 								icon={<RefreshCw />}
+								isPending={resetShareKey.pending()}
+								onClick={() => resetShareKey(lobbyRef())}
 								testId="lobby-reset-share-link-button"
 							>
 								{t("lobbies:shareLink.reset")}
-							</ActionButton>
+							</SendouButton>
 						</div>
 					</div>
 				</SendouDialog>

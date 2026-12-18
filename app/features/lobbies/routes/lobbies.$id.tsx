@@ -1,17 +1,23 @@
+import type { RouteProps } from "@solidjs/router";
+import { createMemo } from "solid-js";
 import { Catcher } from "~/components/Catcher";
 import { LinkButton } from "~/components/elements/Button";
 import { Lock } from "~/components/icons/lucide";
 import { Main } from "~/components/Main";
 import { MatchPage } from "~/components/match-page/MatchPage";
-import { useTopicRevalidation } from "~/features/chat/chat-hooks";
+import { useLiveQueries } from "~/features/chat/chat-hooks";
+import { useEventsTopic } from "~/features/events/events-hooks";
+import { UserCardsContext } from "~/features/user-card/components/UserCard";
 import { useVoiceFollow } from "~/features/voice/voice-hooks";
-import { isRouteErrorResponse } from "~/glue/types";
+import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import { useLocationSearchParams } from "~/modules/search-params/hooks";
 import { databaseTimestampToDate } from "~/utils/dates";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags, ogPageImage } from "~/utils/remix";
+import { ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { lobbiesPage, navIconUrl } from "~/utils/urls";
+import type { LobbyData } from "../api/lobby-queries";
+import * as queries from "../api/lobby-queries";
 import { LobbyApplications } from "../components/LobbyApplications";
 import { LobbyDetails } from "../components/LobbyDetails";
 import { LobbyMatchBanner } from "../components/LobbyMatchBanner";
@@ -20,21 +26,16 @@ import { LobbyMatchTabs } from "../components/LobbyMatchTabs";
 import { LobbyParticipants } from "../components/LobbyParticipants";
 import { LobbyStartBanner } from "../components/LobbyStartBanner";
 import { LobbyViewerPanel } from "../components/LobbyViewerPanel";
-import type { LobbyLoaderData, loader } from "../loaders/lobbies.$id.server";
-import { LOBBY_LINK_ONLY_ERROR } from "../lobbies-constants";
-import { useLobbyView, useRevalidateOnStatusChange } from "../lobbies-hooks";
+import {
+	LobbyContext,
+	useLobbyView,
+	useRevalidateOnStatusChange,
+} from "../lobbies-hooks";
+import { lobbySearchParams } from "../lobbies-search-params";
 import { lobbyChannel } from "../lobbies-utils";
 
-export const meta: MetaFunction<typeof loader> = (args) => {
-	const lobby = args.loaderData?.lobby;
-
-	return metaTags({
-		title: lobby?.name ?? "Lobby",
-		description: lobby ? metaDescription(lobby) : undefined,
-		image: ogPageImage("lobbies"),
-		location: args.location,
-	});
-};
+// what `queries.lobbyView` answers for a link-only lobby opened without its link
+const LINK_ONLY_STATUS = 403;
 
 export const handle: SendouRouteHandle = {
 	i18n: ["lobbies", "q", "scrims", "user"],
@@ -45,21 +46,50 @@ export const handle: SendouRouteHandle = {
 	}),
 };
 
-export default function LobbyPage() {
-	const { data, hasStarted } = useLobbyView();
-	const isEnded = () => data.lobby.endedAt !== null;
+export default function LobbyPage(props: RouteProps<"/lobbies/:id">) {
+	const searchParams = useLocationSearchParams(lobbySearchParams);
+	const data = createMemo(() =>
+		queries.lobbyView(props.params.id, searchParams().key),
+	);
+	const weapons = createMemo(() =>
+		queries.lobbyWeapons(props.params.id, searchParams().key),
+	);
+	const lobbyRef = () => ({
+		lobbyId: data().lobby.id,
+		shareKey: searchParams().key,
+	});
 
-	useTopicRevalidation(
-		() => lobbyChannel(data.lobby.id),
+	useMetaTags(() => ({
+		title: data().lobby.name,
+		description: metaDescription(data().lobby),
+		image: ogPageImage("lobbies"),
+	}));
+
+	return (
+		<LobbyContext value={{ data, weapons, lobbyRef }}>
+			<UserCardsContext value={() => data().userCards}>
+				<LobbyPageContent />
+			</UserCardsContext>
+		</LobbyContext>
+	);
+}
+
+function LobbyPageContent() {
+	const { data, hasStarted } = useLobbyView();
+	const isEnded = () => data().lobby.endedAt !== null;
+
+	useEventsTopic(
+		() => lobbyChannel(data().lobby.id),
 		() => !isEnded(),
 	);
+	useLiveQueries(queries.LOBBY_PAGE_KEYS);
 	useVoiceFollow(() => ({
-		roomIds: data.sets.flatMap((set) =>
+		roomIds: data().sets.flatMap((set) =>
 			[set.alphaChatRoomId, set.bravoChatRoomId].filter(
 				(roomId) => roomId !== null,
 			),
 		),
-		targetRoomId: data.teamChatRoomId,
+		targetRoomId: data().teamChatRoomId,
 	}));
 	useRevalidateOnStatusChange();
 
@@ -85,8 +115,7 @@ export default function LobbyPage() {
 export function ErrorBoundary(props: { error: unknown }) {
 	return (
 		<>
-			{isRouteErrorResponse(props.error) &&
-			props.error.data === LOBBY_LINK_ONLY_ERROR ? (
+			{errorStatus(props.error) === LINK_ONLY_STATUS ? (
 				<LinkOnlyLobby />
 			) : (
 				<Catcher error={props.error} />
@@ -110,7 +139,21 @@ function LinkOnlyLobby() {
 	);
 }
 
-function metaDescription(lobby: LobbyLoaderData["lobby"]) {
+/** The status the lobby's query failed with: the thrown response's in the server render, the server function call's on the client. */
+function errorStatus(error: unknown) {
+	if (error instanceof Response) return error.status;
+	if (
+		error instanceof Error &&
+		"status" in error &&
+		typeof error.status === "number"
+	) {
+		return error.status;
+	}
+
+	return null;
+}
+
+function metaDescription(lobby: LobbyData["lobby"]) {
 	// link previews (e.g. Discord) are rendered without the reader's time zone
 	const startsAt = new Intl.DateTimeFormat("en-US", {
 		timeZone: "UTC",

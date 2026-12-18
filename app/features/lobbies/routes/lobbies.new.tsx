@@ -1,4 +1,4 @@
-import { Match, Switch } from "solid-js";
+import { createMemo, Match, Switch } from "solid-js";
 import { Alert } from "~/components/Alert";
 import { FormMessage } from "~/components/FormMessage";
 import { FriendCodePopover } from "~/components/FriendCodePopover";
@@ -10,26 +10,20 @@ import {
 import { useUser } from "~/features/auth/core/user";
 import type { CustomFieldRenderProps } from "~/form";
 import { SendouForm } from "~/form/SendouForm";
-import { useLoaderData } from "~/glue/matches";
+import { useMetaTags } from "~/hooks/useMetaTags";
 import { Trans, useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
+import { useLocationSearchParams } from "~/modules/search-params/hooks";
 import { databaseTimestampToDate } from "~/utils/dates";
-import type { MetaFunction } from "~/utils/http";
-import type { SerializeFrom } from "~/utils/remix";
-import { metaTags, ogPageImage } from "~/utils/remix";
+import { ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
-import { lobbiesPage, lobbyPage, navIconUrl, SUPPORT_PAGE } from "~/utils/urls";
+import { lobbiesPage, navIconUrl, SUPPORT_PAGE } from "~/utils/urls";
+import * as mutations from "../api/lobby-mutations";
+import type { LobbyFormData } from "../api/lobby-queries";
+import * as queries from "../api/lobby-queries";
 import { LobbyMapsFormFields } from "../components/LobbyMapsFormFields";
-import type { loader } from "../loaders/lobbies.new.server";
 import { editLobbySchema, newLobbySchema } from "../lobbies-schemas";
-
-export const meta: MetaFunction<typeof loader> = (args) => {
-	return metaTags({
-		title: args.loaderData?.lobbyToEdit ? "Edit lobby" : "New lobby",
-		image: ogPageImage("lobbies"),
-		location: args.location,
-	});
-};
+import { newLobbySearchParams } from "../lobbies-search-params";
 
 export const handle: SendouRouteHandle = {
 	i18n: ["lobbies", "scrims"],
@@ -42,18 +36,24 @@ export const handle: SendouRouteHandle = {
 
 export default function NewLobbyPage() {
 	const { t } = useTranslation(["lobbies"]);
-	const data = useLoaderData<typeof loader>();
+	const searchParams = useLocationSearchParams(newLobbySearchParams);
+	const data = createMemo(() => queries.lobbyForm(searchParams().lobbyId));
 	const user = useUser();
 	const isLobbyAdder = useHasRole("LOBBY_ADDER");
 
+	useMetaTags(() => ({
+		title: data().lobbyToEdit ? "Edit lobby" : "New lobby",
+		image: ogPageImage("lobbies"),
+	}));
+
 	return (
 		<Switch>
-			<Match when={data.lobbyToEdit}>
+			<Match when={data().lobbyToEdit}>
 				{(lobbyToEdit) => (
 					<Main>
 						<EditLobbyForm
 							lobby={lobbyToEdit()}
-							associations={data.associations}
+							associations={data().associations}
 						/>
 					</Main>
 				)}
@@ -85,6 +85,7 @@ export default function NewLobbyPage() {
 				<Main>
 					<SendouForm
 						schema={newLobbySchema}
+						mutation={mutations.createLobby}
 						title={t("lobbies:new.title")}
 						defaultValues={{
 							name: null,
@@ -116,14 +117,16 @@ export default function NewLobbyPage() {
 								<FormField name="baseVisibility">
 									{(props: CustomFieldRenderProps) => (
 										<BaseVisibilityFormField
-											associations={data.associations}
+											associations={data().associations}
 											isLinkOnlyAvailable
 											bottomText="forms:bottomTexts.lobbyVisibility"
 											{...props}
 										/>
 									)}
 								</FormField>
-								<NotFoundVisibilityFormField associations={data.associations} />
+								<NotFoundVisibilityFormField
+									associations={data().associations}
+								/>
 							</>
 						)}
 					</SendouForm>
@@ -133,11 +136,9 @@ export default function NewLobbyPage() {
 	);
 }
 
-type NewLobbyLoaderData = SerializeFrom<typeof loader>;
-
 function EditLobbyForm(props: {
-	lobby: NonNullable<NewLobbyLoaderData["lobbyToEdit"]>;
-	associations: NewLobbyLoaderData["associations"];
+	lobby: NonNullable<LobbyFormData["lobbyToEdit"]>;
+	associations: LobbyFormData["associations"];
 }) {
 	const { t } = useTranslation(["lobbies", "common"]);
 
@@ -153,10 +154,11 @@ function EditLobbyForm(props: {
 	return (
 		<SendouForm
 			schema={editLobbySchema}
-			action={lobbyPage(props.lobby.id)}
+			mutation={mutations.editLobby}
 			title={t("lobbies:edit.title")}
 			submitButtonText={t("common:actions.save")}
 			defaultValues={{
+				lobbyId: props.lobby.id,
 				name: props.lobby.name,
 				description: props.lobby.description,
 				label: props.lobby.label,

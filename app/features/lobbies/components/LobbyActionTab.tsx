@@ -1,5 +1,4 @@
 import { type Accessor, createMemo, createSignal, Show } from "solid-js";
-import { ActionButton } from "~/components/ActionButton";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouMenu, SendouMenuItem } from "~/components/elements/Menu";
 import { SendouTabPanel } from "~/components/elements/Tabs";
@@ -18,11 +17,12 @@ import { useMatchWeaponReport } from "~/components/match-page/useMatchWeaponRepo
 import { WeaponReporter } from "~/components/match-page/WeaponReporter";
 import { cooldownsPersisted } from "~/features/chat/chat-persisted";
 import * as Cooldowns from "~/features/chat/core/Cooldowns";
-import { useActionSubmit } from "~/hooks/useActionSubmit";
 import { useCooldown } from "~/hooks/useCooldown";
+import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasPermission } from "~/modules/permissions/hooks";
 import { usePersistedState } from "~/modules/persisted-state/hooks";
+import * as mutations from "../api/lobby-mutations";
 import * as LobbySet from "../core/LobbySet";
 import {
 	DROP_AFTER_SET_COOLDOWN_KEY,
@@ -31,7 +31,6 @@ import {
 	type LobbySide,
 } from "../lobbies-constants";
 import { type LobbySetData, useLobbyView } from "../lobbies-hooks";
-import { lobbyActionSchema } from "../lobbies-schemas";
 import styles from "./LobbyActionTab.module.css";
 import { usersOf } from "./LobbyMatchBanner";
 import { LobbyRolledWeapons } from "./LobbyRolledWeapons";
@@ -60,8 +59,9 @@ export function LobbyActionTab() {
 
 function ReportingTab(props: { set: LobbySetData; viewerSide: LobbySide }) {
 	const { t } = useTranslation(["lobbies", "q"]);
-	const reportMap = useActionSubmit(lobbyActionSchema);
-	const undoReport = useActionSubmit(lobbyActionSchema);
+	const { lobbyRef } = useLobbyView();
+	const reportMap = useMutation(mutations.reportMap);
+	const undoReport = useMutation(mutations.undoMapReport);
 	const weaponReport = useLobbyWeaponReport(() => props.set);
 	const teams = useSideTeams();
 
@@ -96,7 +96,7 @@ function ReportingTab(props: { set: LobbySetData; viewerSide: LobbySide }) {
 					stageId={currentGame().stageId}
 					mode={currentGame().mode}
 					withKo={false}
-					isSubmitting={reportMap.state() !== "idle"}
+					isSubmitting={reportMap.pending()}
 					setEnding={
 						setEndingTeamIds().length > 0
 							? {
@@ -120,7 +120,8 @@ function ReportingTab(props: { set: LobbySetData; viewerSide: LobbySide }) {
 							: undefined
 					}
 					onSubmit={({ winnerId }) =>
-						reportMap.submit("REPORT_MAP", {
+						reportMap({
+							...lobbyRef(),
 							setId: props.set.id,
 							winnerSide: sideOfTeamId(winnerId),
 							reportedCount: reportedCount(),
@@ -149,10 +150,11 @@ function ReportingTab(props: { set: LobbySetData; viewerSide: LobbySide }) {
 								variant="minimal-destructive"
 								size="miniscule"
 								icon={<Undo2 size={16} />}
-								isPending={undoReport.state() !== "idle"}
+								isPending={undoReport.pending()}
 								isDisabled={reportedCount() === 0}
 								onClick={() =>
-									undoReport.submit("UNDO_MAP_REPORT", {
+									undoReport({
+										...lobbyRef(),
 										setId: props.set.id,
 										reportedCount: reportedCount(),
 									})
@@ -171,15 +173,16 @@ function ReportingTab(props: { set: LobbySetData; viewerSide: LobbySide }) {
 
 function ConfirmationTab(props: { set: LobbySetData; viewerSide: LobbySide }) {
 	const { t } = useTranslation(["lobbies", "q", "common"]);
-	const { data } = useLobbyView();
-	const confirmSet = useActionSubmit(lobbyActionSchema);
-	const disputeSet = useActionSubmit(lobbyActionSchema);
-	const undoReport = useActionSubmit(lobbyActionSchema);
+	const { data, lobbyRef } = useLobbyView();
+	const confirmSet = useMutation(mutations.confirmSet);
+	const disputeSet = useMutation(mutations.disputeSet);
+	const undoReport = useMutation(mutations.undoMapReport);
+	const hostConfirmSet = useMutation(mutations.hostConfirmSet);
 	const weaponReport = useLobbyWeaponReport(() => props.set);
 	const teams = useSideTeams();
-	const isHost = useHasPermission(() => data.lobby, "MANAGE");
+	const isHost = useHasPermission(() => data().lobby, "MANAGE");
 
-	const viewerId = () => data.viewer?.id ?? -1;
+	const viewerId = () => data().viewer?.id ?? -1;
 	const score = () => LobbySet.score(props.set);
 	const winner = () => LobbySet.winnerSide(props.set);
 	const ownScore = () =>
@@ -226,9 +229,10 @@ function ConfirmationTab(props: { set: LobbySetData; viewerSide: LobbySide }) {
 							variant={
 								winner() === props.viewerSide ? "success" : "destructive"
 							}
-							isPending={confirmSet.state() !== "idle"}
+							isPending={confirmSet.pending()}
 							onClick={() =>
-								confirmSet.submit("CONFIRM_SET", {
+								confirmSet({
+									...lobbyRef(),
 									setId: props.set.id,
 									...shownResult(),
 								})
@@ -243,9 +247,10 @@ function ConfirmationTab(props: { set: LobbySetData; viewerSide: LobbySide }) {
 					{canUndo() ? (
 						<SendouButton
 							variant="outlined"
-							isPending={undoReport.state() !== "idle"}
+							isPending={undoReport.pending()}
 							onClick={() =>
-								undoReport.submit("UNDO_MAP_REPORT", {
+								undoReport({
+									...lobbyRef(),
 									setId: props.set.id,
 									reportedCount: LobbySet.reportedCount(props.set),
 								})
@@ -255,25 +260,31 @@ function ConfirmationTab(props: { set: LobbySetData; viewerSide: LobbySide }) {
 						</SendouButton>
 					) : null}
 					{canHostConfirm() ? (
-						<ActionButton
-							schema={lobbyActionSchema}
-							action="HOST_CONFIRM_SET"
-							fields={{ setId: props.set.id, ...shownResult() }}
-							testId="lobby-host-confirm-set-button"
-							confirm={{
-								dialogHeading: t("lobbies:hostDispute.heading", {
-									side: t(`lobbies:side.${winner()!}`),
-									score:
-										winner() === "ALPHA"
-											? `${score().alpha}-${score().bravo}`
-											: `${score().bravo}-${score().alpha}`,
-								}),
-								description: t("lobbies:hostDispute.explanation"),
-								submitButtonText: t("common:actions.confirm"),
-							}}
+						<FormWithConfirm
+							dialogHeading={t("lobbies:hostDispute.heading", {
+								side: t(`lobbies:side.${winner()!}`),
+								score:
+									winner() === "ALPHA"
+										? `${score().alpha}-${score().bravo}`
+										: `${score().bravo}-${score().alpha}`,
+							})}
+							description={t("lobbies:hostDispute.explanation")}
+							submitButtonText={t("common:actions.confirm")}
+							onConfirm={() =>
+								void hostConfirmSet({
+									...lobbyRef(),
+									setId: props.set.id,
+									...shownResult(),
+								})
+							}
 						>
-							{t("lobbies:hostDispute.confirm")}
-						</ActionButton>
+							<SendouButton
+								isPending={hostConfirmSet.pending()}
+								testId="lobby-host-confirm-set-button"
+							>
+								{t("lobbies:hostDispute.confirm")}
+							</SendouButton>
+						</FormWithConfirm>
 					) : null}
 				</div>
 				{LobbySet.canDispute(props.set, viewerId()) ? (
@@ -281,9 +292,10 @@ function ConfirmationTab(props: { set: LobbySetData; viewerSide: LobbySide }) {
 						<SendouButton
 							variant="minimal-destructive"
 							size="small"
-							isPending={disputeSet.state() !== "idle"}
+							isPending={disputeSet.pending()}
 							onClick={() =>
-								disputeSet.submit("DISPUTE_SET", {
+								disputeSet({
+									...lobbyRef(),
 									setId: props.set.id,
 									...shownResult(),
 								})
@@ -304,8 +316,9 @@ function ConfirmationTab(props: { set: LobbySetData; viewerSide: LobbySide }) {
 
 function LeaveActions(props: { set: LobbySetData }) {
 	const { t } = useTranslation(["lobbies"]);
-	const { data } = useLobbyView();
-	const isDroppingAfterSet = () => data.viewer?.isDroppingAfterSet ?? false;
+	const { data, lobbyRef } = useLobbyView();
+	const toggleDropAfterSet = useMutation(mutations.toggleDropAfterSet);
+	const isDroppingAfterSet = () => data().viewer?.isDroppingAfterSet ?? false;
 	const [cooldowns] = usePersistedState(cooldownsPersisted);
 	const cooldownSecondsLeft = useCooldown(
 		() => cooldowns()[DROP_AFTER_SET_COOLDOWN_KEY] ?? null,
@@ -314,9 +327,7 @@ function LeaveActions(props: { set: LobbySetData }) {
 
 	return (
 		<>
-			<ActionButton
-				schema={lobbyActionSchema}
-				action="TOGGLE_DROP_AFTER_SET"
+			<SendouButton
 				size="miniscule"
 				variant="minimal"
 				icon={
@@ -328,12 +339,15 @@ function LeaveActions(props: { set: LobbySetData }) {
 				}
 				testId="lobby-drop-after-set-button"
 				isDisabled={isOnCooldown()}
+				isPending={toggleDropAfterSet.pending()}
 				onClick={() => {
-					if (!isDroppingAfterSet()) return;
-					Cooldowns.start(
-						[DROP_AFTER_SET_COOLDOWN_KEY],
-						DROP_AFTER_SET_COOLDOWN_MS,
-					);
+					if (isDroppingAfterSet()) {
+						Cooldowns.start(
+							[DROP_AFTER_SET_COOLDOWN_KEY],
+							DROP_AFTER_SET_COOLDOWN_MS,
+						);
+					}
+					void toggleDropAfterSet(lobbyRef());
 				}}
 			>
 				{isDroppingAfterSet()
@@ -343,7 +357,7 @@ function LeaveActions(props: { set: LobbySetData }) {
 								seconds: cooldownSecondsLeft(),
 							})
 						: t("lobbies:actions.dropAfterSet")}
-			</ActionButton>
+			</SendouButton>
 			<LeaveNowMenu isForfeiting={LobbySet.reportedCount(props.set) > 0} />
 		</>
 	);
@@ -353,7 +367,8 @@ function LeaveActions(props: { set: LobbySetData }) {
 function LeaveNowMenu(props: { isForfeiting: boolean }) {
 	const { t } = useTranslation(["lobbies"]);
 	const [isConfirming, setIsConfirming] = createSignal(false);
-	const { submit } = useActionSubmit(lobbyActionSchema);
+	const { lobbyRef } = useLobbyView();
+	const leave = useMutation(mutations.leave);
 
 	const leaveNowText = () =>
 		props.isForfeiting
@@ -396,7 +411,7 @@ function LeaveNowMenu(props: { isForfeiting: boolean }) {
 						: t("lobbies:leave.callOffWarning")
 				}
 				submitButtonText={leaveNowText()}
-				onConfirm={() => submit("LEAVE")}
+				onConfirm={() => void leave(lobbyRef())}
 			/>
 		</>
 	);
@@ -412,33 +427,39 @@ function useSideTeams() {
 }
 
 function useLobbyWeaponReport(set: Accessor<LobbySetData>) {
-	const { data } = useLobbyView();
+	const { data, weapons, lobbyRef } = useLobbyView();
 
-	return useMatchWeaponReport(() => {
-		const viewerId = data.viewer?.id;
-		const playableCount = Math.min(
-			set().games.length,
-			LobbySet.reportedCount(set()) + (LobbySet.winnerSide(set()) ? 0 : 1),
-		);
+	return useMatchWeaponReport(
+		() => {
+			const viewerId = data().viewer?.id;
+			const playableCount = Math.min(
+				set().games.length,
+				LobbySet.reportedCount(set()) + (LobbySet.winnerSide(set()) ? 0 : 1),
+			);
 
-		return {
-			maps: set()
-				.games.slice(0, playableCount)
-				.map((game) => ({
-					mapIndex: game.index,
-					stageId: game.stageId,
-					mode: game.mode,
-				})),
-			pastReported: data.reportedWeapons
-				.filter(
-					(weapon) =>
-						weapon.lobbySetId === set().id && weapon.userId === viewerId,
-				)
-				.map((weapon) => ({
-					mapIndex: weapon.mapIndex,
-					weaponSplId: weapon.weaponSplId,
-				})),
-			weaponPoolIds: data.viewer?.weaponPool,
-		};
-	});
+			return {
+				maps: set()
+					.games.slice(0, playableCount)
+					.map((game) => ({
+						mapIndex: game.index,
+						stageId: game.stageId,
+						mode: game.mode,
+					})),
+				pastReported: weapons()
+					.reportedWeapons.filter(
+						(weapon) =>
+							weapon.lobbySetId === set().id && weapon.userId === viewerId,
+					)
+					.map((weapon) => ({
+						mapIndex: weapon.mapIndex,
+						weaponSplId: weapon.weaponSplId,
+					})),
+				weaponPoolIds: data().viewer?.weaponPool,
+			};
+		},
+		{
+			report: (report) => mutations.reportWeapon({ ...lobbyRef(), ...report }),
+			undo: (undo) => mutations.undoWeaponReport({ ...lobbyRef(), ...undo }),
+		},
+	);
 }

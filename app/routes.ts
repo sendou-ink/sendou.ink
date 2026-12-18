@@ -50,9 +50,11 @@ import * as remote_features_helpdesk_routes_to__id_helpdesk from "./features/hel
 import * as remote_features_leaderboards_routes_leaderboards from "./features/leaderboards/routes/leaderboards.remote";
 import * as remote_features_lfg_routes_lfg_new from "./features/lfg/routes/lfg.new.remote";
 import * as remote_features_lfg_routes_lfg from "./features/lfg/routes/lfg.remote";
-import * as remote_features_lobbies_routes_lobbies__id from "./features/lobbies/routes/lobbies.$id.remote";
-import * as remote_features_lobbies_routes_lobbies_new from "./features/lobbies/routes/lobbies.new.remote";
-import * as remote_features_lobbies_routes_lobbies from "./features/lobbies/routes/lobbies.remote";
+import * as lobbyQueries from "./features/lobbies/api/lobby-queries";
+import {
+	lobbySearchParams,
+	newLobbySearchParams,
+} from "./features/lobbies/lobbies-search-params";
 import * as remote_features_map_planner_routes_plans_map_gallery from "./features/map-planner/routes/plans.map-gallery.remote";
 import * as remote_features_map_planner_routes_plans_map_tool from "./features/map-planner/routes/plans.map-tool.remote";
 import * as remote_features_map_planner_routes_plans from "./features/map-planner/routes/plans.remote";
@@ -1904,8 +1906,9 @@ export const routes = [
 		pattern: "/lobbies",
 		module: lazyModule(() => import("./features/lobbies/routes/lobbies.tsx")),
 		component: lazy(() => import("./features/lobbies/routes/lobbies.tsx")),
-		remote: remote_features_lobbies_routes_lobbies,
-		search: "all",
+		preload: () => {
+			void lobbyQueries.lobbies();
+		},
 		index: true,
 	}),
 	page({
@@ -1916,8 +1919,12 @@ export const routes = [
 			() => import("./features/lobbies/routes/lobbies.new.tsx"),
 		),
 		component: lazy(() => import("./features/lobbies/routes/lobbies.new.tsx")),
-		remote: remote_features_lobbies_routes_lobbies_new,
-		search: "all",
+		preload: ({ location }) => {
+			void lobbyQueries.lobbyForm(
+				newLobbySearchParams.parse(new URLSearchParams(location.search))
+					.lobbyId,
+			);
+		},
 	}),
 	page({
 		id: "features/lobbies/routes/lobbies.$id",
@@ -1927,8 +1934,14 @@ export const routes = [
 			() => import("./features/lobbies/routes/lobbies.$id.tsx"),
 		),
 		component: lazy(() => import("./features/lobbies/routes/lobbies.$id.tsx")),
-		remote: remote_features_lobbies_routes_lobbies__id,
-		search: "all",
+		preload: ({ params, location }) => {
+			const { key } = lobbySearchParams.parse(
+				new URLSearchParams(location.search),
+			);
+			void lobbyQueries.lobbyView(params.id as string, key);
+			void lobbyQueries.lobbyWeapons(params.id as string, key);
+		},
+		chatRooms: (params) => lobbyQueries.lobbyChatRooms(params.id),
 		errorBoundary: true,
 	}),
 	page({

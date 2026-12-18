@@ -37,12 +37,13 @@ export function LobbyStartBanner() {
 	});
 
 	const secondsLeft = () =>
-		differenceInSeconds(databaseTimestampToDate(data.lobby.startsAt), now());
+		differenceInSeconds(databaseTimestampToDate(data().lobby.startsAt), now());
 	const checkedInCount = () =>
-		data.lobby.participants.filter(
+		data().lobby.participants.filter(
 			(participant) => participant.status === "CHECKED_IN",
 		).length;
-	const signedUpCount = () => LobbyState.signedUpCount(data.lobby.participants);
+	const signedUpCount = () =>
+		LobbyState.signedUpCount(data().lobby.participants);
 
 	return (
 		<MatchBannerContainer>
@@ -55,16 +56,16 @@ export function LobbyStartBanner() {
 							? t("lobbies:start.countdown", {
 									time:
 										secondsLeft() >= SECONDS_PER_DAY
-											? formatDistanceToNow(data.lobby.startsAt)
+											? formatDistanceToNow(data().lobby.startsAt)
 											: formatDuration(secondsLeft()),
 								})
-							: data.isCheckInOpen
+							: data().isCheckInOpen
 								? t("lobbies:start.waitingForCheckIns")
 								: t("lobbies:start.waitingForSignUps")}
 					</span>
 				}
 				subtitle={
-					data.isCheckInOpen
+					data().isCheckInOpen
 						? t("lobbies:start.checkedIn", {
 								count: checkedInCount(),
 								needed: PLAYERS_PER_SET,
@@ -74,7 +75,7 @@ export function LobbyStartBanner() {
 									time: (secondsLeft() >= SECONDS_PER_DAY
 										? dayTimeFormatter()
 										: timeFormatter()
-									).format(LobbyState.checkInOpensAt(data.lobby.startsAt)),
+									).format(LobbyState.checkInOpensAt(data().lobby.startsAt)),
 								})
 							: t("lobbies:start.signedUp", {
 									count: signedUpCount(),

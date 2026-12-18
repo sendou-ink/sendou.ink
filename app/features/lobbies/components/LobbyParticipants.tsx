@@ -1,14 +1,13 @@
 import { WeaponPool } from "~/components/match-page/WeaponPool";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import type { LobbyData } from "../api/lobby-queries";
 import * as LobbyState from "../core/LobbyState";
 import type { LobbyParticipantStatus } from "../lobbies-constants";
 import { useLobbyView } from "../lobbies-hooks";
 import styles from "./LobbyParticipants.module.css";
 import { LobbyPlayerTable } from "./LobbyPlayerTable";
 
-type Participant = ReturnType<
-	typeof useLobbyView
->["data"]["lobby"]["participants"][number];
+type Participant = LobbyData["lobby"]["participants"][number];
 
 /** Everyone in the lobby before the room forms: who checked in, who signed up and the waitlist. */
 export function LobbyParticipants() {
@@ -16,7 +15,7 @@ export function LobbyParticipants() {
 	const { data } = useLobbyView();
 
 	const withStatus = (status: LobbyParticipantStatus) =>
-		data.lobby.participants.filter(
+		data().lobby.participants.filter(
 			(participant) => participant.status === status,
 		);
 
@@ -24,8 +23,8 @@ export function LobbyParticipants() {
 		<div class={styles.root}>
 			<div class={styles.summary}>
 				{t("lobbies:participants.count", {
-					count: LobbyState.signedUpCount(data.lobby.participants),
-					cap: data.lobby.roomSize,
+					count: LobbyState.signedUpCount(data().lobby.participants),
+					cap: data().lobby.roomSize,
 				})}
 			</div>
 			<LobbyParticipantTable

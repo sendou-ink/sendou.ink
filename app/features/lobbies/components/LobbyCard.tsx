@@ -1,21 +1,21 @@
 import type { JSX } from "@solidjs/web";
 import { For } from "solid-js";
-import { ActionButton } from "~/components/ActionButton";
 import { Avatar } from "~/components/Avatar";
 import { ExpandableText } from "~/components/ExpandableText";
-import { LinkButton } from "~/components/elements/Button";
+import { LinkButton, SendouButton } from "~/components/elements/Button";
+import { FormWithConfirm } from "~/components/FormWithConfirm";
 import { ModeImage } from "~/components/Image";
 import { Lock, LogOut } from "~/components/icons/lucide";
 import { LocaleTime } from "~/components/LocaleTime";
 import { useUser } from "~/features/auth/core/user";
+import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import type { SerializeFrom } from "~/utils/remix";
 import { lobbyPage } from "~/utils/urls";
-import type { loader } from "../loaders/lobbies.server";
-import { lobbyActionSchema } from "../lobbies-schemas";
+import * as mutations from "../api/lobby-mutations";
+import type { LobbiesData } from "../api/lobby-queries";
 import styles from "./LobbyCard.module.css";
 
-type LobbyListItem = SerializeFrom<typeof loader>["running"][number];
+type LobbyListItem = LobbiesData["running"][number];
 
 export function LobbyCard(props: { lobby: LobbyListItem }) {
 	const { t } = useTranslation(["lobbies"]);
@@ -126,6 +126,10 @@ function LobbyInfoItem(props: { label: string; children: JSX.Element }) {
 function LobbyCardActions(props: { lobby: LobbyListItem }) {
 	const { t } = useTranslation(["lobbies", "common"]);
 	const user = useUser();
+	const signUp = useMutation(mutations.signUp);
+	const leave = useMutation(mutations.leave);
+	// the list shows only lobbies the viewer sees without their link
+	const lobbyRef = () => ({ lobbyId: props.lobby.id, shareKey: null });
 
 	const isOpen = () => props.lobby.endedAt === null;
 	const canJoin = () =>
@@ -152,35 +156,34 @@ function LobbyCardActions(props: { lobby: LobbyListItem }) {
 				{t("common:actions.view")}
 			</LinkButton>
 			{canJoin() ? (
-				<ActionButton
-					schema={lobbyActionSchema}
-					action="SIGN_UP"
-					formAction={lobbyPage(props.lobby.id)}
+				<SendouButton
 					size="small"
+					isPending={signUp.pending()}
+					onClick={() => signUp(lobbyRef())}
 					testId="lobby-join-button"
 				>
 					{props.lobby.isApplicationRequired
 						? t("common:actions.apply")
 						: t("common:actions.join")}
-				</ActionButton>
+				</SendouButton>
 			) : null}
 			{canLeave() ? (
-				<ActionButton
-					schema={lobbyActionSchema}
-					action="LEAVE"
-					formAction={lobbyPage(props.lobby.id)}
-					size="small"
-					variant="outlined-destructive"
-					icon={<LogOut />}
-					testId="lobby-leave-button"
-					confirm={{
-						dialogHeading: t("lobbies:leave.heading"),
-						submitButtonText: t("lobbies:actions.leave"),
-						submitButtonVariant: "destructive",
-					}}
+				<FormWithConfirm
+					dialogHeading={t("lobbies:leave.heading")}
+					submitButtonText={t("lobbies:actions.leave")}
+					submitButtonVariant="destructive"
+					onConfirm={() => void leave(lobbyRef())}
 				>
-					{t("lobbies:actions.leave")}
-				</ActionButton>
+					<SendouButton
+						size="small"
+						variant="outlined-destructive"
+						icon={<LogOut />}
+						isPending={leave.pending()}
+						testId="lobby-leave-button"
+					>
+						{t("lobbies:actions.leave")}
+					</SendouButton>
+				</FormWithConfirm>
 			) : null}
 		</>
 	);

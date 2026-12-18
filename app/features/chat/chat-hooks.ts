@@ -14,6 +14,7 @@ import {
 } from "~/features/events/events-hooks";
 import { pendingSubmissions, useFetcher } from "~/glue/fetcher";
 import { useMatches } from "~/glue/matches";
+import { useNavigationType } from "~/glue/navigation-type";
 import { useExternalStore } from "~/hooks/useExternalStore";
 import { pendingMutations } from "~/hooks/useMutation";
 import { getSessionId } from "~/utils/session-id";
@@ -37,6 +38,8 @@ const ANCHOR_MARGIN = 8;
 
 /** The keys of {@link useLiveQueries}, by how many mounted components named each. Browser only. */
 const liveQueryKeys = new Map<string, number>();
+/** Live query keys no page listens to anymore, whose cached results may have missed broadcasts since. */
+const leftLiveQueryKeys = new Set<string>();
 
 /** Keeps a chat log scrolled to its end (or the given anchor) as messages arrive and rows are measured. `firstUnseenMessageId` is an accessor. */
 export function useChatAutoScroll(
@@ -287,22 +290,33 @@ export function useTopicRevalidation(
 /**
  * Has broadcast revalidations refresh the queries of these keys (`queries.x.key`) while the calling component is
  * mounted, as they refresh the loaders of the routes on screen: for a page whose data comes from queries. Also
- * refetches them when the event stream reconnects, as broadcasts sent meanwhile are lost. The broadcasts still have
- * to reach the page: through a topic (`useEventsTopic`) or its chat room.
+ * refetches them when the event stream reconnects, and when a back/forward navigation comes back to them (the router
+ * serves those from its cache at any age), as broadcasts sent meanwhile are lost. The broadcasts still have to reach
+ * the page: through a topic (`useEventsTopic`) or its chat room.
  */
 export function useLiveQueries(keys: string[]) {
 	useLiveRevalidation();
+	const navigationType = useNavigationType();
 
 	onSettled(() => {
+		const missedKeys = keys.filter((key) => leftLiveQueryKeys.has(key));
 		for (const key of keys) {
 			liveQueryKeys.set(key, (liveQueryKeys.get(key) ?? 0) + 1);
+			leftLiveQueryKeys.delete(key);
+		}
+		if (navigationType() === "POP" && missedKeys.length > 0) {
+			void revalidate(missedKeys);
 		}
 
 		return () => {
 			for (const key of keys) {
 				const count = (liveQueryKeys.get(key) ?? 1) - 1;
-				if (count > 0) liveQueryKeys.set(key, count);
-				else liveQueryKeys.delete(key);
+				if (count > 0) {
+					liveQueryKeys.set(key, count);
+				} else {
+					liveQueryKeys.delete(key);
+					leftLiveQueryKeys.add(key);
+				}
 			}
 		};
 	});

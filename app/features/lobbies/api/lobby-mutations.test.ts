@@ -10,16 +10,15 @@ import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import { notify } from "~/features/notifications/core/notify.server";
 import { refreshSendouQInstance } from "~/features/sendouq/core/SendouQ.server";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
-import { withUserId, wrappedAction } from "~/utils/Test";
+import { assertResponseErrored, callMutation, withUserId } from "~/utils/Test";
 import { lobbiesPage, lobbyPage } from "~/utils/urls";
 import * as LobbyActivity from "../core/LobbyActivity.server";
 import * as LobbySet from "../core/LobbySet";
 import * as LobbyMatchRepository from "../LobbyMatchRepository.server";
 import * as LobbyRepository from "../LobbyRepository.server";
 import { LOBBIES_CHANNEL } from "../lobbies-constants";
-import type { lobbyActionSchema } from "../lobbies-schemas";
-import { lobbySearchParams } from "../lobbies-search-params";
-import { action } from "./lobbies.$id.server";
+import type { editLobbySchema } from "../lobbies-schemas";
+import * as mutations from "./lobby-mutations";
 
 vi.mock("~/features/chat/ChatSystemMessage.server", async (importOriginal) => ({
 	...(await importOriginal<
@@ -33,24 +32,33 @@ vi.mock("~/features/notifications/core/notify.server", () => ({
 	notify: vi.fn(),
 }));
 
-const lobbyAction = wrappedAction<typeof lobbyActionSchema>({ action });
-const lobbyFormAction = wrappedAction<typeof lobbyActionSchema>({
-	action,
-	isJsonSubmission: true,
-});
-
 const users = UserFactory.pool();
 
 const hostId = () => users.id(1);
 const visitorId = () => users.id(2);
 
-type EditBody = Extract<
-	v.InferOutput<typeof lobbyActionSchema>,
-	{ _action: "EDIT" }
->;
+type EditValues = v.InferOutput<typeof editLobbySchema>;
 
-const editBody = (overrides: Partial<EditBody> = {}): EditBody => ({
-	_action: "EDIT",
+const lobbyRef = (lobbyId: number, shareKey: string | null = null) => ({
+	lobbyId,
+	shareKey,
+});
+
+/** The mutation's answer, an error toast it throws included. */
+const answerOf = (call: Promise<unknown>) =>
+	call.then(
+		(response) => response as Response,
+		(error: Response) => error,
+	);
+
+const actAs = <T>(user: number, call: () => Promise<T>) =>
+	callMutation(call, { user });
+
+const editBody = (
+	lobbyId: number,
+	overrides: Partial<EditValues> = {},
+): EditValues => ({
+	lobbyId,
 	name: "Lobby",
 	description: null,
 	label: "CASUAL",
@@ -64,10 +72,13 @@ const editBody = (overrides: Partial<EditBody> = {}): EditBody => ({
 	...overrides,
 });
 
+const locationOf = (response: unknown) =>
+	response instanceof Response ? response.headers.get("Location") : null;
+
 const participantsOf = async (lobbyId: number) =>
 	(await LobbyRepository.findProgressionStateById(lobbyId))?.participants ?? [];
 
-describe("lobby action", () => {
+describe("lobby mutations", () => {
 	beforeEach(async () => {
 		await users.create(10);
 	});
@@ -75,10 +86,7 @@ describe("lobby action", () => {
 	test("signs up", async () => {
 		const lobby = await LobbyFactory.create({ hostUserId: hostId() });
 
-		await lobbyAction(
-			{ _action: "SIGN_UP" },
-			{ user: visitorId(), params: { id: String(lobby.id) } },
-		);
+		await actAs(visitorId(), () => mutations.signUp(lobbyRef(lobby.id)));
 
 		expect(
 			(await participantsOf(lobby.id)).find((p) => p.userId === visitorId())
@@ -92,10 +100,7 @@ describe("lobby action", () => {
 			{ signedUpUserIds: users.ids(9).slice(2) },
 		);
 
-		await lobbyAction(
-			{ _action: "SIGN_UP" },
-			{ user: visitorId(), params: { id: String(lobby.id) } },
-		);
+		await actAs(visitorId(), () => mutations.signUp(lobbyRef(lobby.id)));
 
 		expect(
 			(await participantsOf(lobby.id)).find((p) => p.userId === visitorId())
@@ -106,9 +111,10 @@ describe("lobby action", () => {
 	test("check-in isn't open long before the start", async () => {
 		const lobby = await LobbyFactory.create({ hostUserId: hostId() });
 
-		await lobbyAction(
-			{ _action: "CHECK_IN" },
-			{ user: hostId(), params: { id: String(lobby.id) } },
+		assertResponseErrored(
+			await answerOf(
+				actAs(hostId(), () => mutations.checkIn(lobbyRef(lobby.id))),
+			),
 		);
 
 		expect((await participantsOf(lobby.id))[0].status).toBe("REGISTERED");
@@ -126,10 +132,7 @@ describe("lobby action", () => {
 			},
 		);
 
-		await lobbyAction(
-			{ _action: "CHECK_IN" },
-			{ user: users.id(8), params: { id: String(lobby.id) } },
-		);
+		await actAs(users.id(8), () => mutations.checkIn(lobbyRef(lobby.id)));
 
 		expect(
 			(await participantsOf(lobby.id)).every((p) => p.status === "IN_ROOM"),
@@ -142,9 +145,10 @@ describe("lobby action", () => {
 			{ signedUpUserIds: users.ids(9).slice(1) },
 		);
 
-		await lobbyAction(
-			{ _action: "CONFIRM_READY" },
-			{ user: users.id(9), params: { id: String(lobby.id) } },
+		assertResponseErrored(
+			await answerOf(
+				actAs(users.id(9), () => mutations.confirmReady(lobbyRef(lobby.id))),
+			),
 		);
 
 		expect(
@@ -162,10 +166,7 @@ describe("lobby action", () => {
 			{ signedUpUserIds: users.ids(7).slice(2) },
 		);
 
-		await lobbyAction(
-			{ _action: "SIGN_UP" },
-			{ user: visitorId(), params: { id: String(lobby.id) } },
-		);
+		await actAs(visitorId(), () => mutations.signUp(lobbyRef(lobby.id)));
 
 		expect(
 			(await participantsOf(lobby.id)).find((p) => p.userId === visitorId())
@@ -182,10 +183,7 @@ describe("lobby action", () => {
 			{ signedUpUserIds: users.ids(8).slice(2) },
 		);
 
-		await lobbyAction(
-			{ _action: "SIGN_UP" },
-			{ user: visitorId(), params: { id: String(lobby.id) } },
-		);
+		await actAs(visitorId(), () => mutations.signUp(lobbyRef(lobby.id)));
 
 		const state = await LobbyRepository.findProgressionStateById(lobby.id);
 		expect(state?.checkInOpenedAt).not.toBeNull();
@@ -206,10 +204,7 @@ describe("lobby action", () => {
 			},
 		);
 
-		await lobbyAction(
-			{ _action: "SIGN_UP" },
-			{ user: visitorId(), params: { id: String(lobby.id) } },
-		);
+		await actAs(visitorId(), () => mutations.signUp(lobbyRef(lobby.id)));
 
 		expect(
 			(await participantsOf(lobby.id)).find((p) => p.userId === visitorId())
@@ -229,10 +224,7 @@ describe("lobby action", () => {
 			},
 		);
 
-		await lobbyAction(
-			{ _action: "SIGN_UP" },
-			{ user: users.id(9), params: { id: String(lobby.id) } },
-		);
+		await actAs(users.id(9), () => mutations.signUp(lobbyRef(lobby.id)));
 
 		expect(
 			(await participantsOf(lobby.id)).find((p) => p.userId === users.id(9))
@@ -251,9 +243,10 @@ describe("lobby action", () => {
 		await SQGroupFactory.create({ memberUserIds: [visitorId()] });
 		await refreshSendouQInstance();
 
-		await lobbyAction(
-			{ _action: "SIGN_UP" },
-			{ user: visitorId(), params: { id: String(lobby.id) } },
+		assertResponseErrored(
+			await answerOf(
+				actAs(visitorId(), () => mutations.signUp(lobbyRef(lobby.id))),
+			),
 		);
 
 		expect(
@@ -273,9 +266,10 @@ describe("lobby action", () => {
 		);
 		await LobbyActivity.refresh();
 
-		await lobbyAction(
-			{ _action: "SIGN_UP" },
-			{ user: visitorId(), params: { id: String(lobby.id) } },
+		assertResponseErrored(
+			await answerOf(
+				actAs(visitorId(), () => mutations.signUp(lobbyRef(lobby.id))),
+			),
 		);
 
 		expect(
@@ -288,14 +282,14 @@ describe("lobby action", () => {
 			{ hostUserId: hostId() },
 			{ signedUpUserIds: [visitorId()] },
 		);
-		await lobbyAction(
-			{ _action: "KICK", userId: visitorId() },
-			{ user: hostId(), params: { id: String(lobby.id) } },
+		await actAs(hostId(), () =>
+			mutations.kick({ ...lobbyRef(lobby.id), userId: visitorId() }),
 		);
 
-		await lobbyAction(
-			{ _action: "SIGN_UP" },
-			{ user: visitorId(), params: { id: String(lobby.id) } },
+		assertResponseErrored(
+			await answerOf(
+				actAs(visitorId(), () => mutations.signUp(lobbyRef(lobby.id))),
+			),
 		);
 
 		expect(
@@ -316,17 +310,13 @@ describe("lobby action", () => {
 				playedSetCount: 1,
 			},
 		);
-		await lobbyAction(
-			{ _action: "LEAVE" },
-			{ user: visitorId(), params: { id: String(lobby.id) } },
-		);
+		await actAs(visitorId(), () => mutations.leave(lobbyRef(lobby.id)));
 		const leftUserIds = (
 			await withUserId(hostId(), () => LobbyRepository.findById(lobby.id))
 		)?.leftUsers.map((user) => user.id);
 
-		await lobbyAction(
-			{ _action: "KICK", userId: visitorId() },
-			{ user: hostId(), params: { id: String(lobby.id) } },
+		await actAs(hostId(), () =>
+			mutations.kick({ ...lobbyRef(lobby.id), userId: visitorId() }),
 		);
 
 		const found = await withUserId(visitorId(), () =>
@@ -340,13 +330,11 @@ describe("lobby action", () => {
 	test("the last one leaving before the start deletes the lobby", async () => {
 		const lobby = await LobbyFactory.create({ hostUserId: hostId() });
 
-		const response = await lobbyAction(
-			{ _action: "LEAVE" },
-			{ user: hostId(), params: { id: String(lobby.id) } },
+		const response = await actAs(hostId(), () =>
+			mutations.leave(lobbyRef(lobby.id)),
 		);
 
-		expect(response.status).toBe(302);
-		expect(response.headers.get("Location")).toBe(lobbiesPage());
+		expect(locationOf(response)).toBe(lobbiesPage());
 		expect(
 			await LobbyRepository.findProgressionStateById(lobby.id),
 		).toBeUndefined();
@@ -361,10 +349,7 @@ describe("lobby action", () => {
 			{ checkedInUserIds: [hostId()] },
 		);
 
-		await lobbyAction(
-			{ _action: "LEAVE" },
-			{ user: hostId(), params: { id: String(lobby.id) } },
-		);
+		await actAs(hostId(), () => mutations.leave(lobbyRef(lobby.id)));
 
 		expect(
 			(await LobbyRepository.findProgressionStateById(lobby.id))?.endedAt,
@@ -378,10 +363,7 @@ describe("lobby action", () => {
 		);
 		vi.mocked(ChatSystemMessage.sendPersisted).mockClear();
 
-		await lobbyAction(
-			{ _action: "LEAVE" },
-			{ user: visitorId(), params: { id: String(lobby.id) } },
-		);
+		await actAs(visitorId(), () => mutations.leave(lobbyRef(lobby.id)));
 
 		expect(ChatSystemMessage.sendPersisted).toHaveBeenCalledWith(
 			expect.objectContaining({
@@ -409,23 +391,21 @@ describe("lobby action", () => {
 		const nonHostId = playerIds[1];
 
 		await expect(
-			lobbyAction(
-				{
-					_action: "HOST_CONFIRM_SET",
+			actAs(nonHostId, () =>
+				mutations.hostConfirmSet({
+					...lobbyRef(lobby.id),
 					setId: set.id,
 					...LobbySet.shownResult(set),
-				},
-				{ user: nonHostId, params: { id: String(lobby.id) } },
+				}),
 			),
 		).rejects.toBeTruthy();
 
-		await lobbyAction(
-			{
-				_action: "HOST_CONFIRM_SET",
+		await actAs(playerIds[0], () =>
+			mutations.hostConfirmSet({
+				...lobbyRef(lobby.id),
 				setId: set.id,
 				...LobbySet.shownResult(set),
-			},
-			{ user: playerIds[0], params: { id: String(lobby.id) } },
+			}),
 		);
 		const [confirmed] = await LobbyMatchRepository.findAllSetsByLobbyId(
 			lobby.id,
@@ -452,19 +432,18 @@ describe("lobby action", () => {
 			"ALPHA",
 		);
 		const report = (userId: number) =>
-			lobbyAction(
-				{
-					_action: "REPORT_MAP",
+			actAs(userId, () =>
+				mutations.reportMap({
+					...lobbyRef(lobby.id),
 					setId: set.id,
 					winnerSide: "ALPHA",
 					reportedCount: 1,
-				},
-				{ user: userId, params: { id: String(lobby.id) } },
+				}),
 			);
 
 		await report(firstReporterId);
 
-		await expect(report(secondReporterId)).resolves.toBeNull();
+		await report(secondReporterId);
 		const [decided] = await LobbyMatchRepository.findAllSetsByLobbyId(lobby.id);
 		expect(LobbySet.reportedCount(decided)).toBe(2);
 	});
@@ -488,14 +467,17 @@ describe("lobby action", () => {
 			"BRAVO",
 		);
 		const confirm = (userId: number) =>
-			lobbyAction(
-				{ _action: "CONFIRM_SET", setId: set.id, ...LobbySet.shownResult(set) },
-				{ user: userId, params: { id: String(lobby.id) } },
+			actAs(userId, () =>
+				mutations.confirmSet({
+					...lobbyRef(lobby.id),
+					setId: set.id,
+					...LobbySet.shownResult(set),
+				}),
 			);
 
 		await confirm(firstConfirmerId);
 
-		await expect(confirm(secondConfirmerId)).resolves.toBeNull();
+		await expect(confirm(secondConfirmerId)).resolves.toBeInstanceOf(Response);
 	});
 
 	test("confirming a result that changed since the page showed it changes nothing", async () => {
@@ -515,33 +497,36 @@ describe("lobby action", () => {
 		const shownToConfirmer = LobbySet.shownResult(set);
 		const [reporterId] = LobbySet.playersOf(set, "ALPHA");
 		const [confirmerId] = LobbySet.playersOf(set, "BRAVO");
-		const actAs = (userId: number, body: Parameters<typeof lobbyAction>[0]) =>
-			lobbyAction(body, { user: userId, params: { id: String(lobby.id) } });
 
-		await actAs(reporterId, {
-			_action: "UNDO_MAP_REPORT",
-			setId: set.id,
-			reportedCount: 2,
-		});
+		await actAs(reporterId, () =>
+			mutations.undoMapReport({
+				...lobbyRef(lobby.id),
+				setId: set.id,
+				reportedCount: 2,
+			}),
+		);
 		for (const [reportedCount, winnerSide] of [
 			[1, "BRAVO"],
 			[2, "ALPHA"],
 		] as const) {
-			await actAs(reporterId, {
-				_action: "REPORT_MAP",
-				setId: set.id,
-				winnerSide,
-				reportedCount,
-			});
+			await actAs(reporterId, () =>
+				mutations.reportMap({
+					...lobbyRef(lobby.id),
+					setId: set.id,
+					winnerSide,
+					reportedCount,
+				}),
+			);
 		}
 
-		const response = await actAs(confirmerId, {
-			_action: "CONFIRM_SET",
-			setId: set.id,
-			...shownToConfirmer,
-		});
+		await actAs(confirmerId, () =>
+			mutations.confirmSet({
+				...lobbyRef(lobby.id),
+				setId: set.id,
+				...shownToConfirmer,
+			}),
+		);
 
-		expect(response).toBeNull();
 		const [unconfirmed] = await LobbyMatchRepository.findAllSetsByLobbyId(
 			lobby.id,
 		);
@@ -555,16 +540,10 @@ describe("lobby action", () => {
 		);
 
 		await expect(
-			lobbyAction(
-				{ _action: "END_LOBBY" },
-				{ user: visitorId(), params: { id: String(lobby.id) } },
-			),
+			actAs(visitorId(), () => mutations.endLobby(lobbyRef(lobby.id))),
 		).rejects.toBeTruthy();
 
-		await lobbyAction(
-			{ _action: "END_LOBBY" },
-			{ user: hostId(), params: { id: String(lobby.id) } },
-		);
+		await actAs(hostId(), () => mutations.endLobby(lobbyRef(lobby.id)));
 		expect(
 			(await LobbyRepository.findProgressionStateById(lobby.id))?.endedAt,
 		).not.toBeNull();
@@ -577,9 +556,8 @@ describe("lobby action", () => {
 		);
 
 		await expect(
-			lobbyAction(
-				{ _action: "MAKE_HOST", userId: visitorId() },
-				{ user: visitorId(), params: { id: String(lobby.id) } },
+			actAs(visitorId(), () =>
+				mutations.makeHost({ ...lobbyRef(lobby.id), userId: visitorId() }),
 			),
 		).rejects.toBeTruthy();
 		expect(
@@ -597,13 +575,8 @@ describe("lobby action", () => {
 			await withUserId(hostId(), () => LobbyRepository.findById(lobby.id))
 		)?.shareKey;
 
-		await lobbyAction(
-			{ _action: "SIGN_UP" },
-			{
-				user: visitorId(),
-				params: { id: String(lobby.id) },
-				url: lobbySearchParams.href("/path", { key: shareKey ?? null }),
-			},
+		await actAs(visitorId(), () =>
+			mutations.signUp(lobbyRef(lobby.id, shareKey ?? null)),
 		);
 
 		expect(
@@ -614,19 +587,20 @@ describe("lobby action", () => {
 	test("the host edits the lobby's settings and is taken back to it", async () => {
 		const lobby = await LobbyFactory.create({ hostUserId: hostId() });
 
-		const response = await lobbyFormAction(
-			editBody({
-				name: "Edited lobby",
-				description: "New description",
-				label: "TRYHARD",
-				bestOf: "5",
-				maps: "SZ",
-				weaponRandomizer: "CHAOTIC",
-			}),
-			{ user: hostId(), params: { id: String(lobby.id) } },
+		const response = await actAs(hostId(), () =>
+			mutations.editLobby(
+				editBody(lobby.id, {
+					name: "Edited lobby",
+					description: "New description",
+					label: "TRYHARD",
+					bestOf: "5",
+					maps: "SZ",
+					weaponRandomizer: "CHAOTIC",
+				}),
+			),
 		);
 
-		expect(response.headers.get("Location")).toBe(lobbyPage(lobby.id));
+		expect(locationOf(response)).toBe(lobbyPage(lobby.id));
 		expect(
 			await withUserId(hostId(), () => LobbyRepository.findById(lobby.id)),
 		).toMatchObject({
@@ -644,15 +618,13 @@ describe("lobby action", () => {
 			{ hostUserId: hostId() },
 			{ signedUpUserIds: [visitorId()] },
 		);
-		await lobbyAction(
-			{ _action: "MAKE_HOST", userId: visitorId() },
-			{ user: hostId(), params: { id: String(lobby.id) } },
+		await actAs(hostId(), () =>
+			mutations.makeHost({ ...lobbyRef(lobby.id), userId: visitorId() }),
 		);
 
-		await lobbyFormAction(editBody({ name: null }), {
-			user: visitorId(),
-			params: { id: String(lobby.id) },
-		});
+		await actAs(visitorId(), () =>
+			mutations.editLobby(editBody(lobby.id, { name: null })),
+		);
 
 		const edited = await withUserId(visitorId(), () =>
 			LobbyRepository.findById(lobby.id),
@@ -687,10 +659,9 @@ describe("lobby action", () => {
 		);
 
 		await expect(
-			lobbyFormAction(editBody({ name: "Hijacked" }), {
-				user: visitorId(),
-				params: { id: String(lobby.id) },
-			}),
+			actAs(visitorId(), () =>
+				mutations.editLobby(editBody(lobby.id, { name: "Hijacked" })),
+			),
 		).rejects.toBeTruthy();
 		expect(
 			(await withUserId(hostId(), () => LobbyRepository.findById(lobby.id)))
@@ -705,10 +676,9 @@ describe("lobby action", () => {
 			visibility: { forAssociation: association.id },
 		});
 
-		await lobbyFormAction(editBody({ baseVisibility: "PUBLIC" }), {
-			user: hostId(),
-			params: { id: String(lobby.id) },
-		});
+		await actAs(hostId(), () =>
+			mutations.editLobby(editBody(lobby.id, { baseVisibility: "PUBLIC" })),
+		);
 
 		expect(
 			await withUserId(visitorId(), () => LobbyRepository.findById(lobby.id)),
@@ -719,15 +689,16 @@ describe("lobby action", () => {
 		const association = await AssociationFactory.create({ userId: hostId() });
 		const lobby = await LobbyFactory.create({ hostUserId: hostId() });
 
-		const result = await lobbyFormAction(
-			editBody({
-				baseVisibility: association.id,
-				notFoundVisibility: {
-					at: addHours(new Date(), 2),
-					forAssociation: "PUBLIC",
-				},
-			}),
-			{ user: hostId(), params: { id: String(lobby.id) } },
+		const result = await actAs(hostId(), () =>
+			mutations.editLobby(
+				editBody(lobby.id, {
+					baseVisibility: association.id,
+					notFoundVisibility: {
+						at: addHours(new Date(), 2),
+						forAssociation: "PUBLIC",
+					},
+				}),
+			),
 		);
 
 		expect(result).toEqual({
@@ -749,13 +720,14 @@ describe("lobby action", () => {
 			},
 		});
 
-		const result = await lobbyFormAction(
-			editBody({
-				description: "Bring snacks",
-				baseVisibility: association.id,
-				notFoundVisibility: { at: stagedAt, forAssociation: "PUBLIC" },
-			}),
-			{ user: hostId(), params: { id: String(lobby.id) } },
+		const result = await actAs(hostId(), () =>
+			mutations.editLobby(
+				editBody(lobby.id, {
+					description: "Bring snacks",
+					baseVisibility: association.id,
+					notFoundVisibility: { at: stagedAt, forAssociation: "PUBLIC" },
+				}),
+			),
 		).catch((error) => error);
 
 		expect(result).not.toHaveProperty("fieldErrors");
@@ -776,22 +748,38 @@ describe("lobby action", () => {
 		const oldShareKey = await shareKeyOf();
 
 		await expect(
-			lobbyAction(
-				{ _action: "RESET_SHARE_KEY" },
-				{ user: visitorId(), params: { id: String(lobby.id) } },
-			),
+			actAs(visitorId(), () => mutations.resetShareKey(lobbyRef(lobby.id))),
 		).rejects.toBeTruthy();
 		expect(await shareKeyOf()).toBe(oldShareKey);
 
-		await lobbyAction(
-			{ _action: "RESET_SHARE_KEY" },
-			{ user: hostId(), params: { id: String(lobby.id) } },
-		);
+		await actAs(hostId(), () => mutations.resetShareKey(lobbyRef(lobby.id)));
 		expect(await shareKeyOf()).not.toBe(oldShareKey);
+	});
+
+	test.each([
+		{ why: "a link-only lobby answers with its new key", isLinkOnly: true },
+		{ why: "any other lobby answers with no key", isLinkOnly: false },
+	])("resetting the invite link of $why", async ({ isLinkOnly }) => {
+		const lobby = await LobbyFactory.create({
+			hostUserId: hostId(),
+			visibility: isLinkOnly ? "LINK_ONLY" : null,
+		});
+
+		const result = await actAs(hostId(), () =>
+			mutations.resetShareKey(lobbyRef(lobby.id)),
+		);
+
+		const newShareKey = (
+			await withUserId(hostId(), () => LobbyRepository.findById(lobby.id))
+		)?.shareKey;
+		expect(newShareKey).toBeTruthy();
+		expect(result).toEqual({
+			linkOnlyShareKey: isLinkOnly ? newShareKey : null,
+		});
 	});
 });
 
-describe("lobby action applications", () => {
+describe("lobby mutations: applications", () => {
 	beforeEach(async () => {
 		await users.create(10);
 		vi.mocked(notify).mockClear();
@@ -811,10 +799,7 @@ describe("lobby action applications", () => {
 	test("signing up to a lobby requiring it applies, notifying the host", async () => {
 		const lobby = await applicationLobby();
 
-		await lobbyAction(
-			{ _action: "SIGN_UP" },
-			{ user: visitorId(), params: { id: String(lobby.id) } },
-		);
+		await actAs(visitorId(), () => mutations.signUp(lobbyRef(lobby.id)));
 
 		expect(
 			(await participantsOf(lobby.id)).some((p) => p.userId === visitorId()),
@@ -847,9 +832,11 @@ describe("lobby action applications", () => {
 	test("the host accepting an application signs the applicant up, notifying them", async () => {
 		const lobby = await applicationLobby({ appliedUserIds: [visitorId()] });
 
-		await lobbyAction(
-			{ _action: "APPROVE_APPLICATION", userId: visitorId() },
-			{ user: hostId(), params: { id: String(lobby.id) } },
+		await actAs(hostId(), () =>
+			mutations.approveApplication({
+				...lobbyRef(lobby.id),
+				userId: visitorId(),
+			}),
 		);
 
 		expect(
@@ -873,9 +860,11 @@ describe("lobby action applications", () => {
 			appliedUserIds: [visitorId()],
 		});
 
-		await lobbyAction(
-			{ _action: "APPROVE_APPLICATION", userId: visitorId() },
-			{ user: hostId(), params: { id: String(lobby.id) } },
+		await actAs(hostId(), () =>
+			mutations.approveApplication({
+				...lobbyRef(lobby.id),
+				userId: visitorId(),
+			}),
 		);
 
 		expect(
@@ -892,9 +881,11 @@ describe("lobby action applications", () => {
 		await SQGroupFactory.create({ memberUserIds: [visitorId()] });
 		await refreshSendouQInstance();
 
-		await lobbyAction(
-			{ _action: "APPROVE_APPLICATION", userId: visitorId() },
-			{ user: hostId(), params: { id: String(lobby.id) } },
+		await actAs(hostId(), () =>
+			mutations.approveApplication({
+				...lobbyRef(lobby.id),
+				userId: visitorId(),
+			}),
 		);
 
 		expect(
@@ -910,9 +901,11 @@ describe("lobby action applications", () => {
 		});
 
 		await expect(
-			lobbyAction(
-				{ _action: "APPROVE_APPLICATION", userId: visitorId() },
-				{ user: users.id(3), params: { id: String(lobby.id) } },
+			actAs(users.id(3), () =>
+				mutations.approveApplication({
+					...lobbyRef(lobby.id),
+					userId: visitorId(),
+				}),
 			),
 		).rejects.toBeTruthy();
 
@@ -923,14 +916,14 @@ describe("lobby action applications", () => {
 
 	test("a declined applicant can't apply again", async () => {
 		const lobby = await applicationLobby({ appliedUserIds: [visitorId()] });
-		await lobbyAction(
-			{ _action: "DENY_APPLICATION", userId: visitorId() },
-			{ user: hostId(), params: { id: String(lobby.id) } },
+		await actAs(hostId(), () =>
+			mutations.denyApplication({ ...lobbyRef(lobby.id), userId: visitorId() }),
 		);
 
-		await lobbyAction(
-			{ _action: "SIGN_UP" },
-			{ user: visitorId(), params: { id: String(lobby.id) } },
+		assertResponseErrored(
+			await answerOf(
+				actAs(visitorId(), () => mutations.signUp(lobbyRef(lobby.id))),
+			),
 		);
 
 		expect((await viewOf(lobby.id, visitorId()))?.viewerApplication).toBe(
@@ -941,14 +934,14 @@ describe("lobby action applications", () => {
 
 	test("a kicked player can't apply", async () => {
 		const lobby = await applicationLobby({ signedUpUserIds: [visitorId()] });
-		await lobbyAction(
-			{ _action: "KICK", userId: visitorId() },
-			{ user: hostId(), params: { id: String(lobby.id) } },
+		await actAs(hostId(), () =>
+			mutations.kick({ ...lobbyRef(lobby.id), userId: visitorId() }),
 		);
 
-		await lobbyAction(
-			{ _action: "SIGN_UP" },
-			{ user: visitorId(), params: { id: String(lobby.id) } },
+		assertResponseErrored(
+			await answerOf(
+				actAs(visitorId(), () => mutations.signUp(lobbyRef(lobby.id))),
+			),
 		);
 
 		expect((await viewOf(lobby.id, visitorId()))?.viewerApplication).toBeNull();
@@ -957,9 +950,8 @@ describe("lobby action applications", () => {
 	test("withdrawing an application removes it", async () => {
 		const lobby = await applicationLobby({ appliedUserIds: [visitorId()] });
 
-		await lobbyAction(
-			{ _action: "WITHDRAW_APPLICATION" },
-			{ user: visitorId(), params: { id: String(lobby.id) } },
+		await actAs(visitorId(), () =>
+			mutations.withdrawApplication(lobbyRef(lobby.id)),
 		);
 
 		expect((await viewOf(lobby.id, visitorId()))?.viewerApplication).toBeNull();
@@ -971,10 +963,9 @@ describe("lobby action applications", () => {
 			appliedUserIds: applicantIds,
 		});
 
-		await lobbyFormAction(editBody({ isApplicationRequired: false }), {
-			user: hostId(),
-			params: { id: String(lobby.id) },
-		});
+		await actAs(hostId(), () =>
+			mutations.editLobby(editBody(lobby.id, { isApplicationRequired: false })),
+		);
 
 		const participants = await participantsOf(lobby.id);
 		expect(participants.map((p) => p.status)).toEqual([
@@ -995,18 +986,14 @@ describe("lobby action applications", () => {
 
 	test("no longer requiring applying lets a declined applicant sign up", async () => {
 		const lobby = await applicationLobby({ deniedUserIds: [visitorId()] });
-		await lobbyFormAction(editBody({ isApplicationRequired: false }), {
-			user: hostId(),
-			params: { id: String(lobby.id) },
-		});
+		await actAs(hostId(), () =>
+			mutations.editLobby(editBody(lobby.id, { isApplicationRequired: false })),
+		);
 		expect(
 			(await participantsOf(lobby.id)).some((p) => p.userId === visitorId()),
 		).toBe(false);
 
-		await lobbyAction(
-			{ _action: "SIGN_UP" },
-			{ user: visitorId(), params: { id: String(lobby.id) } },
-		);
+		await actAs(visitorId(), () => mutations.signUp(lobbyRef(lobby.id)));
 
 		expect(
 			(await participantsOf(lobby.id)).find((p) => p.userId === visitorId())
@@ -1017,16 +1004,13 @@ describe("lobby action applications", () => {
 	test("ending the lobby drops its applications", async () => {
 		const lobby = await applicationLobby({ appliedUserIds: [visitorId()] });
 
-		await lobbyAction(
-			{ _action: "END_LOBBY" },
-			{ user: hostId(), params: { id: String(lobby.id) } },
-		);
+		await actAs(hostId(), () => mutations.endLobby(lobbyRef(lobby.id)));
 
 		expect((await viewOf(lobby.id, visitorId()))?.viewerApplication).toBeNull();
 	});
 });
 
-describe("lobby action lobbies list broadcast", () => {
+describe("lobby mutations: lobbies list broadcast", () => {
 	beforeEach(async () => {
 		await users.create(10);
 	});
@@ -1041,10 +1025,7 @@ describe("lobby action lobbies list broadcast", () => {
 		const lobby = await LobbyFactory.create({ hostUserId: hostId() });
 		vi.mocked(ChatSystemMessage.send).mockClear();
 
-		await lobbyAction(
-			{ _action: "SIGN_UP" },
-			{ user: visitorId(), params: { id: String(lobby.id) } },
-		);
+		await actAs(visitorId(), () => mutations.signUp(lobbyRef(lobby.id)));
 
 		expect(sentChannels()).toContain(LOBBIES_CHANNEL);
 	});
@@ -1053,10 +1034,7 @@ describe("lobby action lobbies list broadcast", () => {
 		const lobby = await LobbyFactory.create({ hostUserId: hostId() });
 		vi.mocked(ChatSystemMessage.send).mockClear();
 
-		await lobbyAction(
-			{ _action: "RESET_SHARE_KEY" },
-			{ user: hostId(), params: { id: String(lobby.id) } },
-		);
+		await actAs(hostId(), () => mutations.resetShareKey(lobbyRef(lobby.id)));
 
 		expect(sentChannels()).not.toContain(LOBBIES_CHANNEL);
 	});

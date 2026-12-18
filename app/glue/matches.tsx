@@ -258,7 +258,6 @@ export function RouteMatchesProvider(props: {
 
 	const matches = createMemo(() => [rootMatch, ...pageMatches()]);
 	if (IS_E2E_TEST_RUN && !isServer) {
-		exposeLoaderDataToE2E(matches);
 		exposeLoaderDataUrlsToE2E();
 	}
 	useFreshLoadersOnBackForward(matches);
@@ -540,12 +539,4 @@ function isRedirectResponse() {
 	const status = event?.response?.status;
 
 	return status !== undefined && status >= 300 && status < 400;
-}
-
-/** `window.__e2eLoaderData()`: the loader data by route id, which e2e helpers read like React Router's `__reactRouterDataRouter.state.loaderData`. */
-function exposeLoaderDataToE2E(matches: Accessor<Match[]>) {
-	(
-		window as unknown as { __e2eLoaderData: () => Record<string, unknown> }
-	).__e2eLoaderData = () =>
-		Object.fromEntries(matches().map((match) => [match.id, match.data]));
 }

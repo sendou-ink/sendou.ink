@@ -1,5 +1,5 @@
 import type { JSX } from "@solidjs/web";
-import { For } from "solid-js";
+import { createMemo, For } from "solid-js";
 import { EmptyState } from "~/components/EmptyState";
 import {
 	SendouTab,
@@ -9,16 +9,16 @@ import {
 } from "~/components/elements/Tabs";
 import { CalendarClock, History, Play } from "~/components/icons/lucide";
 import { Main } from "~/components/Main";
-import { useTopicRevalidation } from "~/features/chat/chat-hooks";
-import { useLoaderData } from "~/glue/matches";
+import { useLiveQueries } from "~/features/chat/chat-hooks";
+import { useEventsTopic } from "~/features/events/events-hooks";
+import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParam } from "~/modules/search-params/hooks";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags, ogPageImage } from "~/utils/remix";
+import { ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { lobbiesPage, navIconUrl } from "~/utils/urls";
+import * as queries from "../api/lobby-queries";
 import { LobbyCard } from "../components/LobbyCard";
-import type { loader } from "../loaders/lobbies.server";
 import {
 	LOBBIES_CHANNEL,
 	LOBBY_INDEX_TABS,
@@ -33,16 +33,6 @@ const TAB_ICONS: Record<LobbyIndexTab, () => JSX.Element> = {
 	ended: () => <History />,
 };
 
-export const meta: MetaFunction = (args) => {
-	return metaTags({
-		title: "Lobbies",
-		description:
-			"Play 8s: sign up, check in and play best-ofs with teams reshuffled after every set.",
-		image: ogPageImage("lobbies"),
-		location: args.location,
-	});
-};
-
 export const handle: SendouRouteHandle = {
 	i18n: ["lobbies"],
 	breadcrumb: () => ({
@@ -54,11 +44,19 @@ export const handle: SendouRouteHandle = {
 
 export default function LobbiesPage() {
 	const { t } = useTranslation(["lobbies"]);
-	const data = useLoaderData<typeof loader>();
+	const data = createMemo(() => queries.lobbies());
 	const [tabFromUrl, setTab] = useSearchParam(lobbiesSearchParams, "tab");
-	useTopicRevalidation(() => LOBBIES_CHANNEL);
+	useEventsTopic(() => LOBBIES_CHANNEL);
+	useLiveQueries([queries.lobbies.key]);
 
-	const lobbiesOf = (tab: LobbyIndexTab) => data[tab];
+	useMetaTags(() => ({
+		title: "Lobbies",
+		description:
+			"Play 8s: sign up, check in and play best-ofs with teams reshuffled after every set.",
+		image: ogPageImage("lobbies"),
+	}));
+
+	const lobbiesOf = (tab: LobbyIndexTab) => data()[tab];
 	const emptyText = (tab: LobbyIndexTab) => {
 		switch (tab) {
 			case "running":

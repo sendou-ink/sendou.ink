@@ -919,17 +919,6 @@ export async function expectNoErrorPage(page: Page) {
 	await expect(page.getByTestId("error-page")).toHaveCount(0);
 }
 
-/** The loader data of every route rendered on the page, as JSON, e.g. to assert a secret never reaches the client. Reads what the app exposes in e2e runs. */
-export function loaderDataJson(page: Page): Promise<string> {
-	return page.evaluate(() => {
-		const appWindow = window as unknown as {
-			__e2eLoaderData?: () => unknown;
-		};
-
-		return JSON.stringify(appWindow.__e2eLoaderData?.());
-	});
-}
-
 /**
  * URLs requesting a page's loader data on its own, as a client navigation does: the server function read
  * of each of the page's loaders. Only the loader of `routeId` when given. Computed on the app page `page`

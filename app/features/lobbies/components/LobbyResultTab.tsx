@@ -15,13 +15,12 @@ import {
 } from "~/components/match-page/MatchTimeline";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { databaseTimestampToJavascriptTimestamp } from "~/utils/dates";
+import type { LobbyData, LobbyWeaponsData } from "../api/lobby-queries";
 import * as LobbySet from "../core/LobbySet";
 import { LOBBY_SIDE_TEAM_ID, type LobbySide } from "../lobbies-constants";
 import { type LobbySetData, useLobbyView } from "../lobbies-hooks";
 import { usersOf } from "./LobbyMatchBanner";
 import styles from "./LobbyResultTab.module.css";
-
-type LobbyData = ReturnType<typeof useLobbyView>["data"];
 
 /** Timeline of the latest played set, earlier sets selectable. */
 export function LobbyResultTab() {
@@ -30,8 +29,8 @@ export function LobbyResultTab() {
 	const [selectedSetId, setSelectedSetId] = createSignal<number | null>(null);
 
 	const playedSets = () =>
-		data.sets
-			.map((set, i) => ({ set, number: i + 1 }))
+		data()
+			.sets.map((set, i) => ({ set, number: i + 1 }))
 			.filter(
 				({ set }) =>
 					set.forfeitingSide !== null ||
@@ -71,7 +70,7 @@ export function LobbyResultTab() {
 
 function SetTimeline(props: { set: LobbySetData }) {
 	const { t } = useTranslation(["lobbies"]);
-	const { data } = useLobbyView();
+	const { data, weapons } = useLobbyView();
 	const score = () => LobbySet.score(props.set);
 	const winner = () => LobbySet.winnerSide(props.set);
 
@@ -96,12 +95,12 @@ function SetTimeline(props: { set: LobbySetData }) {
 				}}
 				score={{ alpha: score().alpha, bravo: score().bravo }}
 				isOngoing={
-					!LobbySet.isFinished(props.set) && data.lobby.endedAt === null
+					!LobbySet.isFinished(props.set) && data().lobby.endedAt === null
 				}
 				maps={timelineMaps({
 					set: props.set,
-					reportedWeapons: data.reportedWeapons,
-					ingestedScoreboards: data.ingestedScoreboards,
+					reportedWeapons: weapons().reportedWeapons,
+					ingestedScoreboards: data().ingestedScoreboards,
 				})}
 			/>
 		</>
@@ -114,7 +113,7 @@ function timelineMaps({
 	ingestedScoreboards,
 }: {
 	set: LobbySetData;
-	reportedWeapons: LobbyData["reportedWeapons"];
+	reportedWeapons: LobbyWeaponsData["reportedWeapons"];
 	ingestedScoreboards: LobbyData["ingestedScoreboards"];
 }): TimelineMap[] {
 	const rosters = {

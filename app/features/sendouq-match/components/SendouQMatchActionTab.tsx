@@ -28,7 +28,6 @@ import { useCooldown } from "~/hooks/useCooldown";
 import { type Mutation, useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { ModeShort, StageId } from "~/modules/in-game-lists/types";
-import { databaseTimestampNow } from "~/utils/dates";
 import * as mutations from "../api/q-match-mutations";
 import type { SendouQMatchData } from "../api/q-match-queries";
 import {
@@ -39,7 +38,6 @@ import {
 import * as SendouQMatch from "../core/SendouQMatch";
 import {
 	useSendouQMatch,
-	useSendouQMatchGuess,
 	useSendouQMatchReportedWeapons,
 } from "../q-match-hooks";
 import { cancelMatchFormSchema } from "../q-match-schemas";
@@ -66,48 +64,13 @@ export function SendouQMatchActionTab(props: {
 }) {
 	const user = useUser();
 	const data = useSendouQMatch();
-	const guess = useSendouQMatchGuess();
 
 	const match = () => data.match;
 	const isStaffOnly = () => props.ownTeamId === null;
 
-	// created here, not in the tabs calling them: a guess ending the set (or an undo reopening it) swaps those tabs
-	const reportMap = useMutation(mutations.reportScore, {
-		optimistic: ({ winnerId, reportedCount }) => {
-			const reporter = user();
-			// staff ending the set finalize it, which can't be guessed
-			if (!reporter || isStaffOnly()) return;
-
-			guess((draft) =>
-				SendouQMatch.guessMapReport(draft.match, {
-					winnerId,
-					reportedCount,
-					reportedByUserId: reporter.id,
-					reportedAt: databaseTimestampNow(),
-				}),
-			);
-		},
-	});
-	const undoMapReport = useMutation(mutations.undoMapReport, {
-		optimistic: ({ mapIndex }) =>
-			guess((draft) =>
-				SendouQMatch.guessMapReportUndo(draft.match, {
-					mapIndex,
-					clearsReport: false,
-				}),
-			),
-	});
-	const undoMatchReport = useMutation(mutations.undoMatchReport, {
-		optimistic: () =>
-			guess((draft) =>
-				SendouQMatch.guessMapReportUndo(draft.match, {
-					mapIndex: draft.match.mapList.findLastIndex(
-						(map) => map.winnerGroupId !== null,
-					),
-					clearsReport: true,
-				}),
-			),
-	});
+	const reportMap = useMutation(mutations.reportScore);
+	const undoMapReport = useMutation(mutations.undoMapReport);
+	const undoMatchReport = useMutation(mutations.undoMatchReport);
 
 	const awaitingConfirmation = () =>
 		!match().isLocked && SendouQMatch.score(match()).isDecisive;
@@ -591,8 +554,8 @@ function InProgressTab(props: {
 
 	const reportedCount = createMemo(() => props.reportedCount);
 
-	// the reported counts this viewer's own report or undo in flight moves the match to: its guess, the server's
-	// answer, and back again when it fails; a change to any other count came from someone else
+	// the reported counts this viewer's own report or undo in flight can leave the match at; a change to any other
+	// count came from someone else
 	const ownReportedCounts = new Set<number>();
 	const isOwnChangePending = () =>
 		props.reportMap.pending() || props.undoMapReport.pending();

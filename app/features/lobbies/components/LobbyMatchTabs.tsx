@@ -16,33 +16,34 @@ type TabKey = (typeof TAB_KEYS)[keyof typeof TAB_KEYS];
 
 export function LobbyMatchTabs() {
 	const { t } = useTranslation(["lobbies"]);
-	const { data, currentSet, viewerSide } = useLobbyView();
+	const { data, weapons, currentSet, viewerSide } = useLobbyView();
 	useShowRostersOnNewSet(() => currentSet()?.id ?? null);
 
 	const isPlaying = () => {
 		const set = currentSet();
 
 		return (
-			data.lobby.endedAt === null &&
+			data().lobby.endedAt === null &&
 			set !== null &&
 			viewerSide() !== null &&
 			!LobbySet.isFinished(set)
 		);
 	};
 	const hasPlayedSets = () =>
-		data.sets.some(
+		data().sets.some(
 			(set) =>
 				set.forfeitingSide !== null ||
 				set.games.some((game) => game.winnerSide !== null),
 		);
 	const viewerMustConfirm = () => {
 		const set = currentSet();
+		const viewer = data().viewer;
 
 		return (
 			isPlaying() &&
 			set !== null &&
-			data.viewer !== null &&
-			LobbySet.canConfirm(set, data.viewer.id)
+			viewer !== null &&
+			LobbySet.canConfirm(set, viewer.id)
 		);
 	};
 	const isSetOngoing = () => {
@@ -56,7 +57,7 @@ export function LobbyMatchTabs() {
 		if (isSetOngoing()) result.push(TAB_KEYS.ROSTERS);
 		if (isPlaying()) result.push(TAB_KEYS.ACTION);
 		if (hasPlayedSets()) result.push(TAB_KEYS.RESULT);
-		if (data.leaderboard.length > 0) result.push(TAB_KEYS.LEADERBOARD);
+		if (weapons().leaderboard.length > 0) result.push(TAB_KEYS.LEADERBOARD);
 
 		return result;
 	};
@@ -65,7 +66,7 @@ export function LobbyMatchTabs() {
 		(currentSet()?.participants ?? [])
 			.filter((participant) => participant.side === side)
 			.map((participant) => {
-				const lobbyParticipant = data.lobby.participants.find(
+				const lobbyParticipant = data().lobby.participants.find(
 					(p) => p.id === participant.id,
 				);
 
@@ -127,7 +128,7 @@ export function LobbyMatchTabs() {
 				) : null}
 				{isPlaying() ? <LobbyActionTab /> : null}
 				{hasPlayedSets() ? <LobbyResultTab /> : null}
-				{data.leaderboard.length > 0 ? <LobbyLeaderboardTab /> : null}
+				{weapons().leaderboard.length > 0 ? <LobbyLeaderboardTab /> : null}
 			</MatchTabs>
 		</Show>
 	);

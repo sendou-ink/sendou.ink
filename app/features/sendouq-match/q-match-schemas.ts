@@ -4,7 +4,7 @@ import { id, weaponSplId } from "~/utils/schema";
 import { SENDOUQ } from "../sendouq/q-constants";
 
 const mapIndex = v.pipe(v.number(), v.integer(), v.minValue(0));
-/** An id as the page passes it, typed so a mutation's guess can read it. */
+/** An id as the page passes it, a number, so the mutations' inputs are typed. */
 const numericId = v.pipe(v.number(), v.integer(), v.minValue(1));
 
 export const matchIdSchema = v.object({

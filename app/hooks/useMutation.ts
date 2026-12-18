@@ -24,27 +24,19 @@ export interface Mutation<TArgs extends unknown[], TResult> {
  * makes it single-flight: its response carries the fresh data of the queries it names for the page shown next,
  * redirects included, and the page updates once with all of it. `onResult` runs in the same update.
  *
- * `optimistic` writes the page's guess of the outcome (to a `createOptimisticStore` or `createOptimistic`) as the
- * call starts, so it shows at once; the guess reverts when the call settles, onto the fresh data or, when it
- * failed, the old.
- *
  * @example
  * const deleteBuild = useMutation(mutations.deleteBuild);
  * <SendouButton onClick={() => deleteBuild(build.id)} isPending={deleteBuild.pending()} />
  */
 export function useMutation<TArgs extends unknown[], TResult>(
 	mutation: (...args: TArgs) => Promise<TResult>,
-	options?: {
-		onResult?: (result: TResult) => void;
-		optimistic?: (...args: TArgs) => void;
-	},
+	options?: { onResult?: (result: TResult) => void },
 ): Mutation<TArgs, TResult> {
 	const [pending, setPending] = createOptimistic(false);
 
 	const run = action(function* (...args: TArgs) {
 		setPending(true);
 		setPendingMutationCount((count) => count + 1);
-		options?.optimistic?.(...args);
 
 		try {
 			const result: TResult = yield mutation(...args);
