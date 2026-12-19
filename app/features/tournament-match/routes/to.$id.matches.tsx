@@ -1,6 +1,7 @@
+import type { RouteProps } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
 import * as R from "remeda";
-import { children, For, Show } from "solid-js";
+import { children, createMemo, For, Show } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { SendouSelect, SendouSelectItem } from "~/components/elements/Select";
 import {
@@ -12,14 +13,14 @@ import {
 import { Tv } from "~/components/icons/lucide";
 import { LocaleTime } from "~/components/LocaleTime";
 import { useTournament } from "~/features/tournament/tournament-context";
-import { useLoaderData } from "~/glue/matches";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { useSearchParamsTyped } from "~/modules/search-params/hooks";
+import {
+	useLocationSearchParams,
+	useSearchParamsTyped,
+} from "~/modules/search-params/hooks";
 import { tournamentMatchPage } from "~/utils/urls";
-import type {
-	TournamentMatchesLoaderData,
-	TournamentMatchesLoaderMatch,
-} from "../loaders/to.$id.matches.server";
+import type { TournamentMatchesMatch } from "../api/tournament-match-queries";
+import * as queries from "../api/tournament-match-queries";
 import {
 	ALL_DIVISIONS,
 	TOURNAMENT_MATCHES_TABS,
@@ -36,12 +37,17 @@ const TIME_FORMAT: Intl.DateTimeFormatOptions = {
 	minute: "2-digit",
 };
 
-export default function TournamentMatchesPage() {
+export default function TournamentMatchesPage(
+	props: RouteProps<"/to/:id/matches">,
+) {
 	const { t } = useTranslation(["tournament"]);
 	const tournament = useTournament();
-	const data = useLoaderData<TournamentMatchesLoaderData>();
 	const [params, setParams] = useSearchParamsTyped(
 		tournamentMatchesSearchParams,
+	);
+	const locationParams = useLocationSearchParams(tournamentMatchesSearchParams);
+	const data = createMemo(() =>
+		queries.tournamentMatches(props.params.id, locationParams().division),
 	);
 
 	const isTab = (value: unknown): value is TournamentMatchesTab =>
@@ -65,7 +71,9 @@ export default function TournamentMatchesPage() {
 					aria-label={t("tournament:matches.division")}
 					items={divisionItems()}
 					selectedKey={
-						data.divisionIdx === null ? ALL_DIVISIONS : String(data.divisionIdx)
+						data().divisionIdx === null
+							? ALL_DIVISIONS
+							: String(data().divisionIdx)
 					}
 					onSelectionChange={(key) =>
 						setParams({
@@ -94,22 +102,20 @@ export default function TournamentMatchesPage() {
 					))}
 				</SendouTabList>
 				<SendouTabPanel id="scheduled">
-					<ScheduledSets matches={data.matches} />
+					<ScheduledSets matches={data().matches} />
 				</SendouTabPanel>
 				<SendouTabPanel id="unscheduled">
-					<UnscheduledSets matches={data.matches} />
+					<UnscheduledSets matches={data().matches} />
 				</SendouTabPanel>
 				<SendouTabPanel id="past">
-					<PastSets matches={data.matches} />
+					<PastSets matches={data().matches} />
 				</SendouTabPanel>
 			</SendouTabs>
 		</div>
 	);
 }
 
-function ScheduledSets(props: {
-	matches: Array<TournamentMatchesLoaderMatch>;
-}) {
+function ScheduledSets(props: { matches: Array<TournamentMatchesMatch> }) {
 	const { t } = useTranslation(["tournament"]);
 
 	const scheduled = () =>
@@ -149,9 +155,7 @@ function ScheduledSets(props: {
 	);
 }
 
-function UnscheduledSets(props: {
-	matches: Array<TournamentMatchesLoaderMatch>;
-}) {
+function UnscheduledSets(props: { matches: Array<TournamentMatchesMatch> }) {
 	const { t } = useTranslation(["tournament"]);
 
 	const sorted = () =>
@@ -178,7 +182,7 @@ function UnscheduledSets(props: {
 	);
 }
 
-function PastSets(props: { matches: Array<TournamentMatchesLoaderMatch> }) {
+function PastSets(props: { matches: Array<TournamentMatchesMatch> }) {
 	const { t } = useTranslation(["tournament"]);
 
 	const past = () =>
@@ -215,7 +219,7 @@ function PastSets(props: { matches: Array<TournamentMatchesLoaderMatch> }) {
 }
 
 function SetRow(props: {
-	match: TournamentMatchesLoaderMatch;
+	match: TournamentMatchesMatch;
 	showScore?: boolean;
 	badges?: JSX.Element;
 	children?: JSX.Element;
@@ -275,7 +279,7 @@ function SetRow(props: {
 	);
 }
 
-function SetBadges(props: { match: TournamentMatchesLoaderMatch }) {
+function SetBadges(props: { match: TournamentMatchesMatch }) {
 	const { t } = useTranslation(["tournament"]);
 
 	return (

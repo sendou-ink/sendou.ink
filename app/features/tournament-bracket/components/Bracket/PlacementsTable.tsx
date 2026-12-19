@@ -3,17 +3,17 @@ import { Check, SquarePen, X } from "~/components/icons/lucide";
 import { DroppedOutPopover } from "~/features/tournament/components/DroppedOutPopover";
 import { tournamentBracketsPage } from "~/features/tournament-bracket/tournament-bracket-urls";
 import { createSeededSignal } from "~/hooks/seeded-signal";
-import { useActionSubmit } from "~/hooks/useActionSubmit";
+import { useMutation } from "~/hooks/useMutation";
 import { invariant } from "~/utils/invariant";
 import { SendouButton } from "../../../../components/elements/Button";
 import { logger } from "../../../../utils/logger";
 import { tournamentTeamPage } from "../../../../utils/urls";
 import { useUser } from "../../../auth/core/user";
+import * as mutations from "../../api/tournament-bracket-mutations";
 import type { Bracket, Standing } from "../../core/Bracket";
 import * as Swiss from "../../core/engine/swiss/team-status";
 import * as Progression from "../../core/Progression";
 import type { BracketMeta } from "../../core/Tournament";
-import { bracketSchema } from "../../tournament-bracket-schemas";
 import styles from "./PlacementsTable.module.css";
 
 export function PlacementsTable(props: {
@@ -319,9 +319,7 @@ function EditableDestination(props: {
 	tournamentTeamId: number;
 	droppedOut: boolean;
 }) {
-	const overrideProgression = useActionSubmit(bracketSchema, {
-		encType: "application/json",
-	});
+	const overrideProgression = useMutation(mutations.overrideBracketProgression);
 	const [editingDestination, setEditingDestination] = createSignal(false);
 	const [newDestinationIdx, setNewDestinationIdx] = createSeededSignal<
 		number | null
@@ -330,7 +328,8 @@ function EditableDestination(props: {
 	const handleSubmit = () => {
 		const destinationBracketIdx = newDestinationIdx();
 		if (destinationBracketIdx === null) return;
-		overrideProgression.submit("OVERRIDE_BRACKET_PROGRESSION", {
+		void overrideProgression({
+			tournamentId: props.source.tournament.ctx.id,
 			tournamentTeamId: props.tournamentTeamId,
 			sourceBracketIdx: props.source.idx,
 			destinationBracketIdx,
@@ -429,6 +428,7 @@ function EditableDestination(props: {
 						variant="minimal"
 						icon={<Check />}
 						size="small"
+						isPending={overrideProgression.pending()}
 						onClick={handleSubmit}
 					/>
 					<SendouButton

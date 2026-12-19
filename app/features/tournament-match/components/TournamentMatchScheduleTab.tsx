@@ -1,8 +1,9 @@
 import { roundToNearestHours } from "date-fns";
 import { createMemo, For, Show } from "solid-js";
-import { ActionButton } from "~/components/ActionButton";
 import { Alert } from "~/components/Alert";
+import { SendouButton } from "~/components/elements/Button";
 import { SendouTabPanel } from "~/components/elements/Tabs";
+import { FormWithConfirm } from "~/components/FormWithConfirm";
 import { Check, Lock, X } from "~/components/icons/lucide";
 import { LocaleTime } from "~/components/LocaleTime";
 import { TAB_KEYS } from "~/components/match-page/MatchTabs";
@@ -25,15 +26,18 @@ import {
 } from "~/features/availability/components/RegistrationAvailabilityPanel";
 import * as Availability from "~/features/availability/core/Availability";
 import { useTournament } from "~/features/tournament/tournament-context";
-import { matchSchema } from "~/features/tournament-bracket/tournament-bracket-schemas";
 import { SendouForm } from "~/form/SendouForm";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParam } from "~/modules/search-params/hooks";
 import { databaseTimestampToDate } from "~/utils/dates";
+import * as mutations from "../api/tournament-match-mutations";
 import * as LeagueScheduling from "../core/LeagueScheduling";
-import type { TournamentMatchLoaderData } from "../loaders/to.$id.matches.$mid.server";
-import { type MatchPageTeam, useMatch } from "../match-page-context";
+import {
+	type MatchPageTeam,
+	type TournamentMatchData,
+	useMatch,
+} from "../match-page-context";
 import { proposeLeagueTimesSchema } from "../tournament-match-schemas";
 import styles from "./TournamentMatchScheduleTab.module.css";
 
@@ -45,7 +49,7 @@ const CANDIDATE_TIME_FORMAT: Intl.DateTimeFormatOptions = {
 	minute: "2-digit",
 };
 
-type Schedule = TournamentMatchLoaderData["schedule"];
+type Schedule = TournamentMatchData["schedule"];
 type Proposal = Schedule["proposals"][number];
 
 /**
@@ -53,7 +57,7 @@ type Proposal = Schedule["proposals"][number];
  * the other side's can be picked, and how the candidates fit the viewer's own roster.
  */
 export function TournamentMatchScheduleTab(props: {
-	data: TournamentMatchLoaderData;
+	data: TournamentMatchData;
 }) {
 	const match = useMatch();
 
@@ -71,7 +75,7 @@ export function TournamentMatchScheduleTab(props: {
 }
 
 function ScheduleBoard(props: {
-	data: TournamentMatchLoaderData;
+	data: TournamentMatchData;
 	teams: [MatchPageTeam, MatchPageTeam];
 }) {
 	const { t } = useTranslation(["tournament"]);
@@ -229,6 +233,7 @@ function CandidateColumn(props: {
 	candidateTier: (proposedAt: number) => PlayableWindowTier | null;
 }) {
 	const { t } = useTranslation(["tournament"]);
+	const match = useMatch();
 	const [, setTab] = useSearchParam(matchPageSearchParams, "tab");
 	// the tab is the default one only while the set has no time, so acting pins it in the URL
 	const stayOnTab = () => setTab(TAB_KEYS.SCHEDULE);
@@ -289,29 +294,34 @@ function CandidateColumn(props: {
 										/>
 									</span>
 									{props.canPick && !passed() ? (
-										<ActionButton
-											schema={matchSchema}
-											action="ACCEPT_PROPOSAL"
-											fields={{ proposalId: proposal().id }}
-											size="small"
-											icon={<Check />}
-											testId="pick-candidate-button"
-											confirm={{
-												dialogHeading: t(
-													"tournament:match.schedule.pickConfirm",
-													{
-														time: candidateTimeFormatter().format(
-															proposal().proposedAt,
-														),
-													},
-												),
-												submitButtonText: t("tournament:match.schedule.pick"),
-												submitButtonVariant: "primary",
-											}}
-											onClick={stayOnTab}
+										<FormWithConfirm
+											dialogHeading={t(
+												"tournament:match.schedule.pickConfirm",
+												{
+													time: candidateTimeFormatter().format(
+														proposal().proposedAt,
+													),
+												},
+											)}
+											submitButtonText={t("tournament:match.schedule.pick")}
+											submitButtonVariant="primary"
+											onConfirm={() =>
+												void match.mutations.acceptProposal({
+													...match.ref(),
+													proposalId: proposal().id,
+												})
+											}
 										>
-											{t("tournament:match.schedule.pick")}
-										</ActionButton>
+											<SendouButton
+												size="small"
+												icon={<Check />}
+												isPending={match.mutations.acceptProposal.pending()}
+												testId="pick-candidate-button"
+												onClick={stayOnTab}
+											>
+												{t("tournament:match.schedule.pick")}
+											</SendouButton>
+										</FormWithConfirm>
 									) : null}
 								</li>
 							);
@@ -320,18 +330,20 @@ function CandidateColumn(props: {
 				</ul>
 			</Show>
 			{props.canReject && props.proposals.length > 0 ? (
-				<ActionButton
-					schema={matchSchema}
-					action="REJECT_RESCHEDULE"
+				<SendouButton
 					variant="minimal-destructive"
 					size="small"
 					icon={<X />}
 					class="mt-2"
+					isPending={match.mutations.rejectReschedule.pending()}
 					testId="reject-reschedule-button"
-					onClick={stayOnTab}
+					onClick={() => {
+						stayOnTab();
+						void match.mutations.rejectReschedule(match.ref());
+					}}
 				>
 					{t("tournament:match.schedule.keepCurrentTime")}
-				</ActionButton>
+				</SendouButton>
 			) : null}
 		</section>
 	);
@@ -344,6 +356,7 @@ function ProposeTimesForm(props: {
 	ownProposedAts: Array<number>;
 }) {
 	const { t } = useTranslation(["tournament"]);
+	const match = useMatch();
 
 	const earliest = () =>
 		Math.max(
@@ -363,7 +376,9 @@ function ProposeTimesForm(props: {
 			</h3>
 			<SendouForm
 				schema={proposeLeagueTimesSchema}
+				mutation={mutations.proposeTimes}
 				defaultValues={{
+					...match.ref(),
 					times: hasProposed()
 						? props.ownProposedAts.map(databaseTimestampToDate)
 						: [new Date(earliest())],

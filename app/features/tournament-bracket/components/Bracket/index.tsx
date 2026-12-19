@@ -17,6 +17,7 @@ import { useNavigationType } from "~/glue/navigation-type";
 import { useDragToScroll } from "~/hooks/useDragToScroll";
 import { MOBILE_LAYOUT_QUERY } from "~/hooks/useLayoutSize";
 import * as PersistedState from "~/modules/persisted-state/persisted-state";
+import { whenAttached } from "~/utils/when-attached";
 import type { Bracket as BracketType } from "../../core/Bracket";
 import type { MatchExitGroupsById } from "../../core/Bracket/Bracket";
 import * as BracketViewport from "../../core/BracketViewport";
@@ -320,33 +321,35 @@ function useBracketZoom(args: {
 			const content = args.contentRef();
 			if (!scroller || !content) return;
 
-			if (window.matchMedia(MOBILE_LAYOUT_QUERY).matches) {
-				apply(1);
-				sizedAtZoom = null;
-				return;
-			}
+			return whenAttached(args.scrollerRef, () => {
+				if (window.matchMedia(MOBILE_LAYOUT_QUERY).matches) {
+					apply(1);
+					sizedAtZoom = null;
+					return;
+				}
 
-			// a first load is a "POP" too, with nothing to restore
-			const saved = PersistedState.readMap(bracketScrollPositionPersisted)[
-				scrollMemoryKey
-			];
-			if (isRestoring && saved) {
-				applySizingBox(saved.zoom ?? 1);
-				return;
-			}
+				// a first load is a "POP" too, with nothing to restore
+				const saved = PersistedState.readMap(bracketScrollPositionPersisted)[
+					scrollMemoryKey
+				];
+				if (isRestoring && saved) {
+					applySizingBox(saved.zoom ?? 1);
+					return;
+				}
 
-			content.style.zoom = "1";
-			const zoom = fitZoomOf(scroller, content);
-			if (zoom >= BracketViewport.MIN_FIT_ZOOM) {
-				applySizingBox(zoom);
-				return;
-			}
+				content.style.zoom = "1";
+				const zoom = fitZoomOf(scroller, content);
+				if (zoom >= BracketViewport.MIN_FIT_ZOOM) {
+					applySizingBox(zoom);
+					return;
+				}
 
-			applySizingBox(1);
-			// scrolled to by the page, see `useScrollToMatchOnLoad`
-			if (opening.hasScrollToMatch) return;
+				applySizingBox(1);
+				// scrolled to by the page, see `useScrollToMatchOnLoad`
+				if (opening.hasScrollToMatch) return;
 
-			scrollToFocus(scroller, content, focus);
+				scrollToFocus(scroller, content, focus);
+			});
 		},
 	);
 
@@ -595,7 +598,9 @@ function useBracketScrollMemory(
 				memoryKey
 			];
 			let restoreFrame = 0;
-			if (saved && isRestoring) {
+			const cancelRestore = whenAttached(ref, () => {
+				if (!saved || !isRestoring) return;
+
 				el.scrollLeft = saved.left;
 				el.scrollTop = saved.top;
 				if (isBackFromMatch) window.scrollTo(0, saved.windowY);
@@ -607,7 +612,7 @@ function useBracketScrollMemory(
 						el.scrollTop = saved.top;
 					});
 				}
-			}
+			});
 
 			// tracked as it happens: by the time of unmount the element no longer reports its scroll
 			const read = () => ({
@@ -636,6 +641,7 @@ function useBracketScrollMemory(
 			window.addEventListener("scroll", track, { passive: true });
 			window.addEventListener("pagehide", save);
 			return () => {
+				cancelRestore();
 				cancelAnimationFrame(restoreFrame);
 				el.removeEventListener("scroll", track);
 				window.removeEventListener("scroll", track);

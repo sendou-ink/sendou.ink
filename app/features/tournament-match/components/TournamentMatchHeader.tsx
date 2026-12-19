@@ -3,11 +3,9 @@ import { MatchPageHeader } from "~/components/match-page/MatchPageHeader";
 import { useTournament } from "~/features/tournament/tournament-context";
 import type { BracketsPageState } from "~/features/tournament-bracket/routes/to.$id.brackets";
 import { tournamentBracketsPage } from "~/features/tournament-bracket/tournament-bracket-urls";
-import type { TournamentMatchLoaderData } from "../loaders/to.$id.matches.$mid.server";
+import type { TournamentMatchData } from "../match-page-context";
 
-export function TournamentMatchHeader(props: {
-	data: TournamentMatchLoaderData;
-}) {
+export function TournamentMatchHeader(props: { data: TournamentMatchData }) {
 	const tournament = useTournament();
 
 	return (

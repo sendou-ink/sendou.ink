@@ -9,19 +9,19 @@ import type { TournamentSettings } from "~/db/tables-json";
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
 import type { RoundData } from "~/features/tournament-bracket/core/engine/types";
 import { tournamentFromDB } from "~/features/tournament-bracket/core/Tournament.server";
-import type { bracketSchema } from "~/features/tournament-bracket/tournament-bracket-schemas";
 import * as TournamentStationRepository from "~/features/tournament-stations/TournamentStationRepository.server";
 import * as StreamQueue from "~/features/tournament-stream-queue/core/StreamQueue";
 import * as StreamQueueBoard from "~/features/tournament-stream-queue/core/StreamQueueBoard";
 import type { ModeShort } from "~/modules/in-game-lists/types";
 import { invariant } from "~/utils/invariant";
-import { assertResponseErrored, wrappedAction } from "~/utils/Test";
-import { action } from "./to.$id.brackets.server";
+import { assertResponseErrored, callMutationAnswer } from "~/utils/Test";
+import { tournamentDivisionsPage } from "~/utils/urls";
+import { createTwoDivisionLeague } from "../tests/fixtures";
+import { tournamentBracketsPage } from "../tournament-bracket-urls";
+import * as mutations from "./tournament-bracket-mutations";
 
-const bracketsAction = wrappedAction<typeof bracketSchema>({
-	action,
-	isJsonSubmission: true,
-});
+const locationOf = (answer: unknown) =>
+	answer instanceof Response ? answer.headers.get("Location") : null;
 
 const TEAM_COUNT = 8;
 
@@ -55,7 +55,7 @@ const users = UserFactory.pool();
 const organizerId = () => users.id(1);
 const otherOrganizerId = () => users.id(TEAM_COUNT + 1);
 
-describe("Brackets action UNADVANCE_BRACKET", () => {
+describe("unadvanceBracket", () => {
 	beforeEach(async () => {
 		await users.create(TEAM_COUNT + 1);
 	});
@@ -87,19 +87,18 @@ describe("Brackets action UNADVANCE_BRACKET", () => {
 				.length,
 		).toBeGreaterThan(0);
 
-		const response = await bracketsAction(
-			{
-				_action: "UNADVANCE_BRACKET",
-				bracketIdx: 1,
-				groupId: group.id,
-				roundId: firstRound.id,
-			},
-			{ user: organizerId(), params: { id: String(tournament.id) } },
+		const response = await callMutationAnswer(
+			() =>
+				mutations.unadvanceBracket({
+					tournamentId: tournament.id,
+					bracketIdx: 1,
+					groupId: group.id,
+					roundId: firstRound.id,
+				}),
+			{ user: organizerId() },
 		);
 
-		expect(
-			response instanceof Response ? response.headers.get("Location") : null,
-		).toBeNull();
+		expect(locationOf(response)).toBeNull();
 
 		const after = await tournamentFromDB(tournament.id);
 		const swissAfter = after.bracketByIdx(1);
@@ -113,19 +112,18 @@ describe("Brackets action UNADVANCE_BRACKET", () => {
 		const tournament = await createStartedSwissTournament(organizerId());
 		const { group, firstRound } = await startedSwissFirstRound(tournament.id);
 
-		const response = await bracketsAction(
-			{
-				_action: "UNADVANCE_BRACKET",
-				bracketIdx: 0,
-				groupId: group.id,
-				roundId: firstRound.id,
-			},
-			{ user: organizerId(), params: { id: String(tournament.id) } },
+		const response = await callMutationAnswer(
+			() =>
+				mutations.unadvanceBracket({
+					tournamentId: tournament.id,
+					bracketIdx: 0,
+					groupId: group.id,
+					roundId: firstRound.id,
+				}),
+			{ user: organizerId() },
 		);
 
-		expect(
-			response instanceof Response ? response.headers.get("Location") : null,
-		).toBeNull();
+		expect(locationOf(response)).toBeNull();
 	});
 
 	test("organizer of one tournament cannot delete a round of another tournament", async () => {
@@ -135,14 +133,15 @@ describe("Brackets action UNADVANCE_BRACKET", () => {
 		const otherMatchCount = otherRound.matchCount;
 		expect(otherMatchCount).toBeGreaterThan(0);
 
-		const response = await bracketsAction(
-			{
-				_action: "UNADVANCE_BRACKET",
-				bracketIdx: 0,
-				groupId: otherRound.group.id,
-				roundId: otherRound.firstRound.id,
-			},
-			{ user: organizerId(), params: { id: String(own.id) } },
+		const response = await callMutationAnswer(
+			() =>
+				mutations.unadvanceBracket({
+					tournamentId: own.id,
+					bracketIdx: 0,
+					groupId: otherRound.group.id,
+					roundId: otherRound.firstRound.id,
+				}),
+			{ user: organizerId() },
 		);
 
 		assertResponseErrored(response as Response);
@@ -188,17 +187,13 @@ async function startedSwissFirstRound(tournamentId: number) {
 	};
 }
 
-/** The dialog submits its switches as checkbox values, the schema turns them into booleans. */
-const checkboxValue = (isChecked: boolean) =>
-	(isChecked ? "on" : "off") as unknown as boolean;
-
 const RANKED_MODE_ORDER: ModeShort[] = ["SZ", "TC", "RM"];
 /** Any fixed point in time works. */
 const PLAYABLE_AT = 1_800_000_000;
 /** Turf War is not among the ranked modes a default team picked tournament plays. */
 const MODE_ORDER_WITH_UNPLAYED_MODE: ModeShort[] = ["SZ", "TW", "TC"];
 
-describe("Brackets action START_BRACKET", () => {
+describe("startBracket", () => {
 	beforeEach(async () => {
 		await users.create(TEAM_COUNT);
 	});
@@ -207,17 +202,18 @@ describe("Brackets action START_BRACKET", () => {
 		const tournament = await createTeamPickedTournament(organizerId());
 		const rounds = await previewRounds(tournament.id);
 
-		const response = await bracketsAction(
-			{
-				_action: "START_BRACKET",
-				bracketIdx: 0,
-				thirdPlaceMatchLinked: false,
-				isRealtime: false,
-				maps: rounds.map((round) =>
-					teamPickedRoundMaps(round, MODE_ORDER_WITH_UNPLAYED_MODE),
-				),
-			},
-			{ user: organizerId(), params: { id: String(tournament.id) } },
+		const response = await callMutationAnswer(
+			() =>
+				mutations.startBracket({
+					tournamentId: tournament.id,
+					bracketIdx: 0,
+					thirdPlaceMatchLinked: false,
+					isRealtime: false,
+					maps: rounds.map((round) =>
+						teamPickedRoundMaps(round, MODE_ORDER_WITH_UNPLAYED_MODE),
+					),
+				}),
+			{ user: organizerId() },
 		);
 
 		assertResponseErrored(
@@ -233,22 +229,21 @@ describe("Brackets action START_BRACKET", () => {
 		const tournament = await createTeamPickedTournament(organizerId());
 		const rounds = await previewRounds(tournament.id);
 
-		const response = await bracketsAction(
-			{
-				_action: "START_BRACKET",
-				bracketIdx: 0,
-				thirdPlaceMatchLinked: false,
-				isRealtime: false,
-				maps: rounds.map((round) =>
-					teamPickedRoundMaps(round, RANKED_MODE_ORDER),
-				),
-			},
-			{ user: organizerId(), params: { id: String(tournament.id) } },
+		const response = await callMutationAnswer(
+			() =>
+				mutations.startBracket({
+					tournamentId: tournament.id,
+					bracketIdx: 0,
+					thirdPlaceMatchLinked: false,
+					isRealtime: false,
+					maps: rounds.map((round) =>
+						teamPickedRoundMaps(round, RANKED_MODE_ORDER),
+					),
+				}),
+			{ user: organizerId() },
 		);
 
-		expect(
-			response instanceof Response ? response.headers.get("Location") : null,
-		).toBeNull();
+		expect(locationOf(response)).toBeNull();
 
 		const after = await tournamentFromDB(tournament.id);
 		const bracket = after.bracketByIdx(0);
@@ -269,17 +264,18 @@ describe("Brackets action START_BRACKET", () => {
 		}));
 		const rounds = await previewRounds(tournament.id);
 
-		await bracketsAction(
-			{
-				_action: "START_BRACKET",
-				bracketIdx: 0,
-				thirdPlaceMatchLinked: false,
-				isRealtime: false,
-				maps: rounds.map((round) =>
-					teamPickedRoundMaps(round, RANKED_MODE_ORDER),
-				),
-			},
-			{ user: organizerId(), params: { id: String(tournament.id) } },
+		await callMutationAnswer(
+			() =>
+				mutations.startBracket({
+					tournamentId: tournament.id,
+					bracketIdx: 0,
+					thirdPlaceMatchLinked: false,
+					isRealtime: false,
+					maps: rounds.map((round) =>
+						teamPickedRoundMaps(round, RANKED_MODE_ORDER),
+					),
+				}),
+			{ user: organizerId() },
 		);
 
 		const placements =
@@ -302,18 +298,19 @@ describe("Brackets action START_BRACKET", () => {
 			});
 			const rounds = await previewRounds(tournament.id);
 
-			await bracketsAction(
-				{
-					_action: "START_BRACKET",
-					bracketIdx: 0,
-					thirdPlaceMatchLinked: false,
-					isRealtime: checkboxValue(isRealtime),
-					maps: rounds.map((round) => ({
-						...teamPickedRoundMaps(round, RANKED_MODE_ORDER),
-						isPlayableAt: PLAYABLE_AT,
-					})),
-				},
-				{ user: organizerId(), params: { id: String(tournament.id) } },
+			await callMutationAnswer(
+				() =>
+					mutations.startBracket({
+						tournamentId: tournament.id,
+						bracketIdx: 0,
+						thirdPlaceMatchLinked: false,
+						isRealtime,
+						maps: rounds.map((round) => ({
+							...teamPickedRoundMaps(round, RANKED_MODE_ORDER),
+							isPlayableAt: PLAYABLE_AT,
+						})),
+					}),
+				{ user: organizerId() },
 			);
 
 			const bracket = (await tournamentFromDB(tournament.id)).bracketByIdx(0);
@@ -326,7 +323,7 @@ describe("Brackets action START_BRACKET", () => {
 	);
 });
 
-describe("Brackets action stream queue pairs", () => {
+describe("stream queue pairs", () => {
 	beforeEach(async () => {
 		await users.create(TEAM_COUNT);
 	});
@@ -380,13 +377,14 @@ describe("Brackets action stream queue pairs", () => {
 
 		const swiss = (await tournamentFromDB(tournament.id)).bracketByIdx(0);
 		invariant(swiss && !swiss.preview);
-		await bracketsAction(
-			{
-				_action: "ADVANCE_BRACKET",
-				bracketIdx: 0,
-				groupId: swiss.data.group[0].id,
-			},
-			{ user: organizerId(), params: { id: String(tournament.id) } },
+		await callMutationAnswer(
+			() =>
+				mutations.advanceBracket({
+					tournamentId: tournament.id,
+					bracketIdx: 0,
+					groupId: swiss.data.group[0].id,
+				}),
+			{ user: organizerId() },
 		);
 
 		await expectEveryPairResolvedToItsMatch(tournament.id, 0);
@@ -407,13 +405,14 @@ describe("Brackets action stream queue pairs", () => {
 
 		const swiss = (await tournamentFromDB(tournament.id)).bracketByIdx(0);
 		invariant(swiss && !swiss.preview);
-		await bracketsAction(
-			{
-				_action: "ADVANCE_BRACKET",
-				bracketIdx: 0,
-				groupId: swiss.data.group[0].id,
-			},
-			{ user: organizerId(), params: { id: String(tournament.id) } },
+		await callMutationAnswer(
+			() =>
+				mutations.advanceBracket({
+					tournamentId: tournament.id,
+					bracketIdx: 0,
+					groupId: swiss.data.group[0].id,
+				}),
+			{ user: organizerId() },
 		);
 
 		const advanced = await tournamentFromDB(tournament.id);
@@ -437,7 +436,7 @@ describe("Brackets action stream queue pairs", () => {
 			});
 		}
 
-		await startBracketWithAction(tournament.id, 0);
+		await startBracketWithMutation(tournament.id, 0);
 
 		const started = await tournamentFromDB(tournament.id);
 		expect(started.bracketByIdx(0)?.preview).toBe(false);
@@ -449,17 +448,17 @@ describe("Brackets action stream queue pairs", () => {
 	test("a queued swiss match turns back into its pair on unadvance and links to the round created again", async () => {
 		const tournament = await createStartedSwissTournament(organizerId());
 		await TournamentFactory.playMatches(tournament.id);
-		const params = { id: String(tournament.id) };
 		const advance = async () => {
 			const swiss = (await tournamentFromDB(tournament.id)).bracketByIdx(0);
 			invariant(swiss && !swiss.preview);
-			await bracketsAction(
-				{
-					_action: "ADVANCE_BRACKET",
-					bracketIdx: 0,
-					groupId: swiss.data.group[0].id,
-				},
-				{ user: organizerId(), params },
+			await callMutationAnswer(
+				() =>
+					mutations.advanceBracket({
+						tournamentId: tournament.id,
+						bracketIdx: 0,
+						groupId: swiss.data.group[0].id,
+					}),
+				{ user: organizerId() },
 			);
 		};
 		const secondRoundMatches = async () => {
@@ -485,14 +484,15 @@ describe("Brackets action stream queue pairs", () => {
 			twitchAccount: CAST_ACCOUNT,
 		});
 		const { swiss, secondRound } = await secondRoundMatches();
-		await bracketsAction(
-			{
-				_action: "UNADVANCE_BRACKET",
-				bracketIdx: 0,
-				groupId: swiss.data.group[0].id,
-				roundId: secondRound.id,
-			},
-			{ user: organizerId(), params },
+		await callMutationAnswer(
+			() =>
+				mutations.unadvanceBracket({
+					tournamentId: tournament.id,
+					bracketIdx: 0,
+					groupId: swiss.data.group[0].id,
+					roundId: secondRound.id,
+				}),
+			{ user: organizerId() },
 		);
 
 		const [unadvanced] = (await tournamentFromDB(tournament.id)).ctx
@@ -546,7 +546,7 @@ describe("Brackets action stream queue pairs", () => {
 			twitchAccount: CAST_ACCOUNT,
 		});
 
-		await startBracketWithAction(tournament.id, 0);
+		await startBracketWithMutation(tournament.id, 0);
 
 		const started = await tournamentFromDB(tournament.id);
 		expect(started.ctx.streamQueue).toMatchObject([{ matchId: null }]);
@@ -581,10 +581,10 @@ describe("Brackets action stream queue pairs", () => {
 		const pairs = await queueEveryPair(tournamentId);
 		expect(pairs.length).toBeGreaterThan(0);
 
-		await startBracketWithAction(tournamentId, bracketIdx);
+		await startBracketWithMutation(tournamentId, bracketIdx);
 	}
 
-	async function startBracketWithAction(
+	async function startBracketWithMutation(
 		tournamentId: number,
 		bracketIdx: number,
 	) {
@@ -597,21 +597,20 @@ describe("Brackets action stream queue pairs", () => {
 				? R.uniqueBy(bracket.data.round, (round) => round.number)
 				: bracket.data.round;
 
-		const response = await bracketsAction(
-			{
-				_action: "START_BRACKET",
-				bracketIdx,
-				thirdPlaceMatchLinked: false,
-				isRealtime: false,
-				maps: rounds.map((round) =>
-					teamPickedRoundMaps(round, RANKED_MODE_ORDER),
-				),
-			},
-			{ user: organizerId(), params: { id: String(tournamentId) } },
+		const response = await callMutationAnswer(
+			() =>
+				mutations.startBracket({
+					tournamentId,
+					bracketIdx,
+					thirdPlaceMatchLinked: false,
+					isRealtime: false,
+					maps: rounds.map((round) =>
+						teamPickedRoundMaps(round, RANKED_MODE_ORDER),
+					),
+				}),
+			{ user: organizerId() },
 		);
-		expect(
-			response instanceof Response ? response.headers.get("Location") : null,
-		).toBeNull();
+		expect(locationOf(response)).toBeNull();
 	}
 
 	/** Every queued pair is linked to the bracket's match of its two teams and held, and every playable match of the bracket was queued. */
@@ -657,7 +656,7 @@ describe("Brackets action stream queue pairs", () => {
 	}
 });
 
-describe("Brackets action PREPARE_MAPS", () => {
+describe("prepareMaps", () => {
 	beforeEach(async () => {
 		await users.create(TEAM_COUNT);
 	});
@@ -666,17 +665,18 @@ describe("Brackets action PREPARE_MAPS", () => {
 		const tournament = await createTeamPickedTournament(organizerId());
 		const rounds = await previewRounds(tournament.id);
 
-		const response = await bracketsAction(
-			{
-				_action: "PREPARE_MAPS",
-				bracketIdx: 0,
-				thirdPlaceMatchLinked: false,
-				eliminationTeamCount: undefined,
-				maps: rounds.map((round) =>
-					teamPickedRoundMaps(round, MODE_ORDER_WITH_UNPLAYED_MODE),
-				),
-			},
-			{ user: organizerId(), params: { id: String(tournament.id) } },
+		const response = await callMutationAnswer(
+			() =>
+				mutations.prepareMaps({
+					tournamentId: tournament.id,
+					bracketIdx: 0,
+					thirdPlaceMatchLinked: false,
+					eliminationTeamCount: undefined,
+					maps: rounds.map((round) =>
+						teamPickedRoundMaps(round, MODE_ORDER_WITH_UNPLAYED_MODE),
+					),
+				}),
+			{ user: organizerId() },
 		);
 
 		assertResponseErrored(
@@ -692,22 +692,21 @@ describe("Brackets action PREPARE_MAPS", () => {
 		const tournament = await createTeamPickedTournament(organizerId());
 		const rounds = await previewRounds(tournament.id);
 
-		const response = await bracketsAction(
-			{
-				_action: "PREPARE_MAPS",
-				bracketIdx: 0,
-				thirdPlaceMatchLinked: false,
-				eliminationTeamCount: undefined,
-				maps: rounds.map((round) =>
-					teamPickedRoundMaps(round, RANKED_MODE_ORDER),
-				),
-			},
-			{ user: organizerId(), params: { id: String(tournament.id) } },
+		const response = await callMutationAnswer(
+			() =>
+				mutations.prepareMaps({
+					tournamentId: tournament.id,
+					bracketIdx: 0,
+					thirdPlaceMatchLinked: false,
+					eliminationTeamCount: undefined,
+					maps: rounds.map((round) =>
+						teamPickedRoundMaps(round, RANKED_MODE_ORDER),
+					),
+				}),
+			{ user: organizerId() },
 		);
 
-		expect(
-			response instanceof Response ? response.headers.get("Location") : null,
-		).toBeNull();
+		expect(locationOf(response)).toBeNull();
 
 		const prepared = await TournamentRepository.findPreparedMapsById(
 			tournament.id,
@@ -718,7 +717,62 @@ describe("Brackets action PREPARE_MAPS", () => {
 	});
 });
 
-describe("Brackets action OVERRIDE_BRACKET_PROGRESSION", () => {
+describe("finalizeTournament", () => {
+	beforeEach(async () => {
+		await users.create(5);
+	});
+
+	const finalize = (tournamentId: number) =>
+		callMutationAnswer(
+			() =>
+				mutations.finalizeTournament({
+					tournamentId,
+					badgeReceivers: null,
+					trophyReceiver: null,
+				}),
+			{ user: organizerId() },
+		);
+
+	const pathOf = (answer: unknown) => {
+		const location = locationOf(answer);
+		invariant(location, "Expected a redirect");
+
+		return new URL(location, "http://localhost").pathname;
+	};
+
+	test("lands the organizer on the brackets page", async () => {
+		const tournament = await TournamentFactory.createPlayed(
+			{ authorId: organizerId(), minMembersPerTeam: 1 },
+			{ teamRosters: users.ids(4).map((userId) => [userId]) },
+		);
+
+		const answer = await finalize(tournament.id);
+
+		expect(pathOf(answer)).toBe(
+			tournamentBracketsPage({ tournamentId: tournament.id }),
+		);
+		expect(
+			(await tournamentFromDB(tournament.id)).ctx.isFinalized,
+		).toBeTruthy();
+	});
+
+	test("lands the organizer of a league with several divisions on the divisions page", async () => {
+		const tournament = await createTwoDivisionLeague({
+			authorId: organizerId(),
+			teamUserIds: users.ids(4),
+			isPlayedOut: true,
+		});
+
+		const answer = await finalize(tournament.id);
+
+		expect(pathOf(answer)).toBe(tournamentDivisionsPage(tournament.id));
+		expect(
+			(await tournamentFromDB(tournament.id)).ctx.isFinalized,
+		).toBeTruthy();
+	});
+});
+
+describe("overrideBracketProgression", () => {
 	beforeEach(async () => {
 		await users.create(TEAM_COUNT + 1);
 	});
@@ -743,19 +797,24 @@ describe("Brackets action OVERRIDE_BRACKET_PROGRESSION", () => {
 			sourceBracketIdx: 0,
 			destinationBracketIdx: 1,
 		};
-		await bracketsAction(
-			{ _action: "OVERRIDE_BRACKET_PROGRESSION", ...otherOverride },
-			{ user: otherOrganizerId(), params: { id: String(other.id) } },
+		await callMutationAnswer(
+			() =>
+				mutations.overrideBracketProgression({
+					tournamentId: other.id,
+					...otherOverride,
+				}),
+			{ user: otherOrganizerId() },
 		);
 
-		const response = await bracketsAction(
-			{
-				_action: "OVERRIDE_BRACKET_PROGRESSION",
-				tournamentTeamId: otherTeam.id,
-				sourceBracketIdx: 0,
-				destinationBracketIdx: -1,
-			},
-			{ user: organizerId(), params: { id: String(own.id) } },
+		const response = await callMutationAnswer(
+			() =>
+				mutations.overrideBracketProgression({
+					tournamentId: own.id,
+					tournamentTeamId: otherTeam.id,
+					sourceBracketIdx: 0,
+					destinationBracketIdx: -1,
+				}),
+			{ user: organizerId() },
 		);
 
 		assertResponseErrored(response as Response, "Invalid team id");

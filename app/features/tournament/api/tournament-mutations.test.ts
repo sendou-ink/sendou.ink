@@ -20,7 +20,7 @@ import {
 import * as TournamentLFGRepository from "~/features/tournament-lfg/TournamentLFGRepository.server";
 import { tournamentLFGChannel } from "~/features/tournament-lfg/tournament-lfg-utils";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
-import { callMutation, type TestUser } from "~/utils/Test";
+import { callMutation, callMutationAnswer } from "~/utils/Test";
 import * as SavedCalendarEventRepository from "../SavedCalendarEventRepository.server";
 import { TOURNAMENT } from "../tournament-constants";
 import * as mutations from "./tournament-mutations";
@@ -35,13 +35,6 @@ vi.mock("~/features/chat/ChatSystemMessage.server", () => ({
 
 /** `maxMembersPerTeam` of a regular 4v4 tournament that sets no limit of its own. */
 const MAX_ROSTER_SIZE = 6;
-
-/** The mutation's answer, a redirect or error toast it throws included. */
-const answerOf = (call: () => Promise<unknown>, user: TestUser) =>
-	callMutation(call, { user }).then(
-		(response) => response,
-		(error: unknown) => error,
-	);
 
 /** The message of the error toast a mutation answered with, `null` when it answered with none. */
 const errorToastOf = (answer: unknown) =>
@@ -112,7 +105,9 @@ async function saveTournamentStartingAt(startTime: Date) {
 }
 
 function save(tournamentId: number) {
-	return answerOf(() => mutations.saveTournament(tournamentId), saverId());
+	return callMutationAnswer(() => mutations.saveTournament(tournamentId), {
+		user: saverId(),
+	});
 }
 
 function isSaved(tournamentId: number) {
@@ -137,9 +132,9 @@ const joinWithInviteOf = async ({
 		.where("id", "=", teamId)
 		.executeTakeFirstOrThrow();
 
-	return answerOf(
+	return callMutationAnswer(
 		() => mutations.joinTeam({ tournamentId, inviteCode }),
-		userId,
+		{ user: userId },
 	);
 };
 
@@ -338,13 +333,13 @@ const scenario = async ({
 		tournamentId: tournament.id,
 		teamId: team.id,
 		addFriend: () =>
-			answerOf(
+			callMutationAnswer(
 				() =>
 					mutations.addPlayer({
 						tournamentId: tournament.id,
 						userId: friend.id,
 					}),
-				"regular",
+				{ user: "regular" },
 			),
 	};
 };

@@ -6,19 +6,29 @@ import { useTournament } from "~/features/tournament/tournament-context";
 import * as PickBan from "~/features/tournament-bracket/core/PickBan";
 import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import { tournamentTeamToActiveRosterUserIds } from "~/features/tournament-bracket/tournament-bracket-utils";
+import { useMutation } from "~/hooks/useMutation";
 import type { LoggedInUser } from "~/root-loader.server";
+import * as mutations from "./api/tournament-match-mutations";
+import type {
+	TournamentMatchQueryData,
+	TournamentMatchReportedWeapons,
+} from "./api/tournament-match-queries";
 import * as LeagueScheduling from "./core/LeagueScheduling";
-import type { TournamentMatchLoaderData } from "./loaders/to.$id.matches.$mid.server";
 import { matchIsLocked, resolveJoinInfo } from "./tournament-match-utils";
 
-/** The tournament wide lite team (resolved seed) plus the roster and map pool the match loader ships for its two teams. */
+/** The set of the match page (`queries.tournamentMatch`) with its reported weapons (`queries.tournamentMatchReportedWeapons`). */
+export type TournamentMatchData = TournamentMatchQueryData & {
+	reportedWeapons: TournamentMatchReportedWeapons;
+};
+
+/** The tournament wide lite team (resolved seed) plus the roster and map pool the match query ships for its two teams. */
 export type MatchPageTeam = NonNullable<ReturnType<Tournament["teamById"]>> &
-	Pick<TournamentMatchLoaderData["teams"][number], "members" | "mapPool">;
+	Pick<TournamentMatchData["teams"][number], "members" | "mapPool">;
 
 type MatchTabKey = (typeof TAB_KEYS)[keyof typeof TAB_KEYS];
 
 type MatchPageMapListEntry = NonNullable<
-	TournamentMatchLoaderData["mapList"]
+	TournamentMatchData["mapList"]
 >[number];
 
 interface MatchPageState {
@@ -41,17 +51,24 @@ interface MatchPageState {
 }
 
 type MatchPageContextValue = {
-	data: TournamentMatchLoaderData;
+	data: TournamentMatchData;
+	/** The tournament and set the mutations act on. */
+	ref: Accessor<{ tournamentId: number; matchId: number }>;
+	mutations: MatchPageMutations;
 } & { [K in keyof MatchPageState]: Accessor<MatchPageState[K]> };
+
+type MatchPageMutations = ReturnType<typeof useMatchPageMutations>;
 
 const MatchPageContext = createContext<MatchPageContextValue | null>(null);
 
 export function MatchPageProvider(props: {
-	data: TournamentMatchLoaderData;
+	data: TournamentMatchData;
 	children: JSX.Element;
 }) {
 	const tournament = useTournament();
 	const user = useUser();
+	// created here, as most of them change the tabs they are called from
+	const pageMutations = useMatchPageMutations();
 
 	const state = createMemo(() =>
 		resolveMatchPageState({
@@ -65,6 +82,11 @@ export function MatchPageProvider(props: {
 		get data() {
 			return props.data;
 		},
+		ref: () => ({
+			tournamentId: tournament().ctx.id,
+			matchId: props.data.match.id,
+		}),
+		mutations: pageMutations,
 		teams: () => state().teams,
 		scores: () => state().scores,
 		scoreSum: () => state().scoreSum,
@@ -84,7 +106,7 @@ export function MatchPageProvider(props: {
 	return <MatchPageContext value={value}>{props.children}</MatchPageContext>;
 }
 
-/** The match page's derived state; every field but `data` is an accessor. */
+/** The match page's derived state; every field but `data` and `mutations` is an accessor. */
 export function useMatch() {
 	const ctx = useContext(MatchPageContext);
 	if (!ctx) {
@@ -93,12 +115,28 @@ export function useMatch() {
 	return ctx;
 }
 
+function useMatchPageMutations() {
+	return {
+		reportScore: useMutation(mutations.reportScore),
+		undoReportScore: useMutation(mutations.undoReportScore),
+		setActiveRoster: useMutation(mutations.setActiveRoster),
+		updateReportedScore: useMutation(mutations.updateReportedScore),
+		banPick: useMutation(mutations.banPick),
+		reopenMatch: useMutation(mutations.reopenMatch),
+		endSet: useMutation(mutations.endSet),
+		acceptProposal: useMutation(mutations.acceptProposal),
+		rejectReschedule: useMutation(mutations.rejectReschedule),
+		requestTo: useMutation(mutations.requestTo),
+		clearToRequest: useMutation(mutations.clearToRequest),
+	};
+}
+
 function resolveMatchPageState({
 	data,
 	tournament,
 	user,
 }: {
-	data: TournamentMatchLoaderData;
+	data: TournamentMatchData;
 	tournament: Tournament;
 	user: LoggedInUser | undefined;
 }): MatchPageState {
@@ -309,7 +347,7 @@ function resolveMatchJoinInfo({
 	teams,
 }: {
 	tournament: Tournament;
-	data: TournamentMatchLoaderData;
+	data: TournamentMatchData;
 	teams: [MatchPageTeam | null, MatchPageTeam | null];
 }): { pool: string; pass: string } | null {
 	if (!data.canJoin) return null;

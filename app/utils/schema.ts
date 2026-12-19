@@ -504,12 +504,6 @@ export function falsyToNull(value: unknown): unknown {
 	return null;
 }
 
-export function nullLiteraltoNull(value: unknown): unknown {
-	if (value === "null") return null;
-
-	return value;
-}
-
 function undefinedToNull(value: unknown): unknown {
 	if (value === undefined) return null;
 
@@ -555,16 +549,6 @@ export function emptyArrayToNull(value: unknown) {
 	if (Array.isArray(value) && value.length === 0) return null;
 
 	return value;
-}
-
-export function checkboxValueToBoolean(value: unknown) {
-	if (!value) return false;
-
-	if (typeof value !== "string") {
-		throw new Error("Expected string checkbox value");
-	}
-
-	return value === "on";
 }
 
 export const _action = <T extends string>(value: T) =>

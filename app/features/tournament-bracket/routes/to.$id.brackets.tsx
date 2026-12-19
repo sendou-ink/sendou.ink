@@ -1,4 +1,4 @@
-import { revalidate, useLocation } from "@solidjs/router";
+import { type RouteProps, revalidate, useLocation } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
 import {
 	children,
@@ -31,7 +31,9 @@ import {
 } from "~/components/icons/lucide";
 import { VenueLocaleTime } from "~/components/VenueLocaleTime";
 import { useUser } from "~/features/auth/core/user";
-import { useTopicRevalidation } from "~/features/chat/chat-hooks";
+import { useLiveQueries } from "~/features/chat/chat-hooks";
+import { useEventsTopic } from "~/features/events/events-hooks";
+import * as tournamentQueries from "~/features/tournament/api/tournament-queries";
 import { TOURNAMENT } from "~/features/tournament/tournament-constants";
 import {
 	TournamentProvider,
@@ -42,13 +44,22 @@ import {
 import { MatchStationsProvider } from "~/features/tournament-stations/match-stations-context";
 import { tournamentStationsChannel } from "~/features/tournament-stations/tournament-stations-utils";
 import { useLocationKey } from "~/glue/location-key";
-import { useLoaderData } from "~/glue/matches";
 import { useNavigationType } from "~/glue/navigation-type";
 import { useHydrated } from "~/hooks/useHydrated";
 import { MOBILE_LAYOUT_QUERY } from "~/hooks/useLayoutSize";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { useSearchParam } from "~/modules/search-params/hooks";
+import {
+	useLocationSearchParams,
+	useSearchParam,
+} from "~/modules/search-params/hooks";
 import type { SendouRouteHandle } from "~/utils/remix.server";
+import { whenAttached } from "~/utils/when-attached";
+import type { TournamentBracketData } from "../api/tournament-bracket-queries";
+import * as queries from "../api/tournament-bracket-queries";
+import {
+	BracketsPageMutationsContext,
+	useBracketsPageMutations,
+} from "../brackets-page-context";
 import { Bracket } from "../components/Bracket";
 import { useBracketSpoilerCensor } from "../components/Bracket/useBracketSpoilerCensor";
 import { BracketCheckIn } from "../components/BracketCheckIn";
@@ -58,7 +69,6 @@ import type { MatchExitGroupsById } from "../core/Bracket/Bracket";
 import * as PreparedMaps from "../core/PreparedMaps";
 import * as Progression from "../core/Progression";
 import type { Tournament } from "../core/Tournament";
-import type { TournamentBracketsLoaderData } from "../loaders/to.$id.brackets.server";
 import { tournamentBracketsSearchParams } from "../tournament-bracket-search-params";
 import {
 	bracketCheckInIdxOfStatus,
@@ -76,59 +86,73 @@ export const handle: SendouRouteHandle = {
 	mainBreakout: true,
 };
 
-export default function TournamentBracketsPage(props: {
-	children?: JSX.Element;
-}) {
-	const data = useLoaderData<TournamentBracketsLoaderData>();
-	const layoutTournament = useTournament();
-
-	const tournament = createMemo(() =>
-		data.bracket
-			? layoutTournament().withBrackets([data.bracket], {
-					participatedUsers: data.participatedUserIds,
-					streams: data.streams,
-				})
-			: layoutTournament(),
+export default function TournamentBracketsPage(
+	props: RouteProps<"/to/:id/brackets"> & { children?: JSX.Element },
+) {
+	const view = useLocationSearchParams(tournamentBracketsSearchParams);
+	const data = createMemo(() =>
+		queries.tournamentBracket(props.params.id, view()),
 	);
+	const layoutTournament = useTournament();
+	const pageMutations = useBracketsPageMutations();
+
+	const tournament = createMemo(() => {
+		const bracketData = data();
+
+		return bracketData.bracket
+			? layoutTournament().withBrackets([bracketData.bracket], {
+					participatedUsers: bracketData.participatedUserIds,
+					streams: bracketData.streams,
+				})
+			: layoutTournament();
+	});
+
+	useLiveQueries([queries.tournamentBracket.key]);
 
 	return (
 		<TournamentProvider tournament={tournament()}>
-			<MatchStationsProvider value={data.matchStations}>
-				<TournamentBracketsView>{props.children}</TournamentBracketsView>
+			<MatchStationsProvider value={data().matchStations}>
+				<BracketsPageMutationsContext value={pageMutations}>
+					<TournamentBracketsView data={data()}>
+						{props.children}
+					</TournamentBracketsView>
+				</BracketsPageMutationsContext>
 			</MatchStationsProvider>
 		</TournamentProvider>
 	);
 }
 
-function TournamentBracketsView(props: { children?: JSX.Element }) {
+function TournamentBracketsView(props: {
+	data: TournamentBracketData;
+	children?: JSX.Element;
+}) {
 	const { t } = useTranslation(["common", "tournament"]);
 	const tournament = useTournament();
-	const data = useLoaderData<TournamentBracketsLoaderData>();
 
-	const bracket = () => tournament().bracketByIdx(data.bracketIdx);
+	const bracket = () => tournament().bracketByIdx(props.data.bracketIdx);
 	useRevalidateOnUnknownTeams(bracket);
 
-	useTopicRevalidation(
+	useEventsTopic(
 		() => tournamentChannel(tournament().ctx.id),
 		() => !tournament().ctx.isFinalized,
 	);
 	// own room per bracket (and group) so another's live scores do not make this view refetch
-	useTopicRevalidation(
+	useEventsTopic(
 		() =>
 			tournamentBracketChannel({
 				tournamentId: tournament().ctx.id,
-				bracketIdx: data.bracketIdx,
-				groupId: data.groupId,
+				bracketIdx: props.data.bracketIdx,
+				groupId: props.data.groupId,
 			}),
 		() => !tournament().ctx.isFinalized,
 	);
-	useTopicRevalidation(
+	useEventsTopic(
 		() => tournamentStationsChannel(tournament().ctx.id),
 		() => tournament().isLan && !tournament().ctx.isFinalized,
 	);
 
 	const bracketCheckInIdx = () =>
-		bracketCheckInIdxOfStatus(data.teamProgressStatus);
+		bracketCheckInIdxOfStatus(props.data.teamProgressStatus);
 
 	const {
 		censored,
@@ -212,8 +236,10 @@ function TournamentBracketsView(props: { children?: JSX.Element }) {
 		});
 	};
 
+	let viewElement: HTMLDivElement | undefined;
+
 	return (
-		<div>
+		<div ref={viewElement}>
 			{props.children}
 			{bracketCheckInIdx() !== null ? (
 				<div class="stack horizontal mb-4 items-center">
@@ -221,12 +247,12 @@ function TournamentBracketsView(props: { children?: JSX.Element }) {
 				</div>
 			) : null}
 			<BracketTabs
-				loadedBracketIdx={data.bracketIdx}
-				divisionIdx={data.divisionIdx}
+				loadedBracketIdx={props.data.bracketIdx}
+				divisionIdx={props.data.divisionIdx}
 				actions={
 					<BracketToolbar
 						bracket={bracket()}
-						bracketIdx={data.bracketIdx}
+						bracketIdx={props.data.bracketIdx}
 						spoilerToggle={
 							censored() ? (
 								<SendouButton
@@ -255,16 +281,16 @@ function TournamentBracketsView(props: { children?: JSX.Element }) {
 					{(shownBracket) => (
 						<BracketTabContent
 							bracket={shownBracket()}
-							bracketIdx={data.bracketIdx}
-							groupId={data.groupId}
-							exitGroups={data.exitGroups}
+							bracketIdx={props.data.bracketIdx}
+							groupId={props.data.groupId}
+							exitGroups={props.data.exitGroups}
 							waitingForTeamsText={waitingForTeamsText}
 							teamsSourceText={teamsSourceText}
 						/>
 					)}
 				</Show>
 			</BracketTabs>
-			<ScrollToMatchOnLoad />
+			<ScrollToMatchOnLoad viewElement={() => viewElement} />
 		</div>
 	);
 }
@@ -277,9 +303,10 @@ export interface BracketsPageState {
 
 /**
  * Returning from a match page (or following the header status indicator) lands at that match's spot in the bracket instead of the top: where the bracket was left if the match shows there, otherwise centered on the match.
- * Rendered after the bracket, so it runs once the bracket has restored the spot it was left at.
  */
-function ScrollToMatchOnLoad() {
+function ScrollToMatchOnLoad(props: {
+	viewElement: () => HTMLElement | undefined;
+}) {
 	const location = useLocation();
 	const navigationType = useNavigationType();
 	const locationKey = useLocationKey();
@@ -297,47 +324,58 @@ function ScrollToMatchOnLoad() {
 			if (type === "POP") return;
 			if (typeof scrollToMatchId !== "number") return;
 
-			// links carrying the state set `preventScrollReset`, the window is ours to position
-			const match = document.querySelector(
-				`[data-match-id="${scrollToMatchId}"]`,
-			);
-			if (!match) {
-				window.scrollTo(0, 0);
-				return;
-			}
+			let frame = 0;
+			// a frame after the page is in, so the bracket has restored the spot it was left at
+			const cancel = whenAttached(props.viewElement, () => {
+				frame = requestAnimationFrame(() => scrollToMatch(scrollToMatchId));
+			});
 
-			// the bracket restored the spot it was left at (see `useBracketScrollMemory`), which shows the match when coming from it
-			if (isInView(match)) return;
-
-			const isMobile = window.matchMedia(MOBILE_LAYOUT_QUERY).matches;
-			const canvas = isMobile
-				? null
-				: match.closest<HTMLElement>("[data-bracket-scroller]");
-			if (!canvas) {
-				// below 600px the side already opened at the match's round, its strip snapping a round at a time
-				match.scrollIntoView({
-					block: "center",
-					inline: isMobile ? "nearest" : "center",
-				});
-				return;
-			}
-
-			// the match centered in the bracket canvas, the page scrolled as far as it takes to show all of the canvas
-			const matchRect = match.getBoundingClientRect();
-			const canvasRect = canvas.getBoundingClientRect();
-			canvas.scrollLeft +=
-				matchRect.left +
-				matchRect.width / 2 -
-				(canvasRect.left + canvas.clientLeft + canvas.clientWidth / 2);
-			canvas.scrollTop +=
-				matchRect.top +
-				matchRect.height / 2 -
-				(canvasRect.top + canvas.clientTop + canvas.clientHeight / 2);
-			canvas.scrollIntoView({ block: "nearest", inline: "nearest" });
+			return () => {
+				cancel();
+				cancelAnimationFrame(frame);
+			};
 		},
 	);
 
 	return null;
+}
+
+function scrollToMatch(scrollToMatchId: number) {
+	// links carrying the state set `preventScrollReset`, the window is ours to position
+	const match = document.querySelector(`[data-match-id="${scrollToMatchId}"]`);
+	if (!match) {
+		window.scrollTo(0, 0);
+		return;
+	}
+
+	// the bracket restored the spot it was left at (see `useBracketScrollMemory`), which shows the match when coming from it
+	if (isInView(match)) return;
+
+	const isMobile = window.matchMedia(MOBILE_LAYOUT_QUERY).matches;
+	const canvas = isMobile
+		? null
+		: match.closest<HTMLElement>("[data-bracket-scroller]");
+	if (!canvas) {
+		// below 600px the side already opened at the match's round, its strip snapping a round at a time
+		match.scrollIntoView({
+			block: "center",
+			inline: isMobile ? "nearest" : "center",
+		});
+		return;
+	}
+
+	// the match centered in the bracket canvas, the page scrolled as far as it takes to show all of the canvas
+	const matchRect = match.getBoundingClientRect();
+	const canvasRect = canvas.getBoundingClientRect();
+	canvas.scrollLeft +=
+		matchRect.left +
+		matchRect.width / 2 -
+		(canvasRect.left + canvas.clientLeft + canvas.clientWidth / 2);
+	canvas.scrollTop +=
+		matchRect.top +
+		matchRect.height / 2 -
+		(canvasRect.top + canvas.clientTop + canvas.clientHeight / 2);
+	canvas.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 
 function isInView(element: Element) {
@@ -370,7 +408,7 @@ function useRevalidateOnUnknownTeams(bracket: () => BracketType | null) {
 	createEffect(
 		() => hasUnknownTeams(),
 		(hasUnknown) => {
-			if (hasUnknown) void revalidate();
+			if (hasUnknown) void revalidate(tournamentQueries.TOURNAMENT_LAYOUT_KEYS);
 		},
 	);
 }

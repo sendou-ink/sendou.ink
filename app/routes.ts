@@ -102,11 +102,11 @@ import * as remote_features_tournament_admin_routes_to__id_admin_seeds from "./f
 import * as remote_features_tournament_admin_routes_to__id_admin_staff from "./features/tournament-admin/routes/to.$id.admin.staff.remote";
 import * as remote_features_tournament_admin_routes_to__id_admin_stations from "./features/tournament-admin/routes/to.$id.admin.stations.remote";
 import * as remote_features_tournament_admin_routes_to__id_admin_stream from "./features/tournament-admin/routes/to.$id.admin.stream.remote";
-import * as remote_features_tournament_bracket_routes_to__id_brackets_finalize from "./features/tournament-bracket/routes/to.$id.brackets.finalize.remote";
-import * as remote_features_tournament_bracket_routes_to__id_brackets from "./features/tournament-bracket/routes/to.$id.brackets.remote";
+import * as tournamentBracketQueries from "./features/tournament-bracket/api/tournament-bracket-queries";
+import { tournamentBracketsSearchParams } from "./features/tournament-bracket/tournament-bracket-search-params";
 import * as remote_features_tournament_lfg_routes_to__id_looking from "./features/tournament-lfg/routes/to.$id.looking.remote";
-import * as remote_features_tournament_match_routes_to__id_matches__mid from "./features/tournament-match/routes/to.$id.matches.$mid.remote";
-import * as remote_features_tournament_match_routes_to__id_matches from "./features/tournament-match/routes/to.$id.matches.remote";
+import * as tournamentMatchQueries from "./features/tournament-match/api/tournament-match-queries";
+import { tournamentMatchesSearchParams } from "./features/tournament-match/tournament-matches-search-params";
 import * as remote_features_tournament_organization_routes_org__slug_edit from "./features/tournament-organization/routes/org.$slug.edit.remote";
 import * as remote_features_tournament_organization_routes_org__slug from "./features/tournament-organization/routes/org.$slug.remote";
 import * as remote_features_tournament_organization_routes_org__slug_stats from "./features/tournament-organization/routes/org.$slug.stats.remote";
@@ -1264,8 +1264,13 @@ export const routes = [
 									"./features/tournament-bracket/routes/to.$id.brackets.tsx"
 								),
 						),
-						remote: remote_features_tournament_bracket_routes_to__id_brackets,
-						search: "all",
+						preload: ({ params, location }) =>
+							void tournamentBracketQueries.tournamentBracket(
+								params.id as string,
+								tournamentBracketsSearchParams.parse(
+									new URLSearchParams(location.search),
+								),
+							),
 						children: [
 							page({
 								id: "features/tournament-bracket/routes/to.$id.brackets.finalize",
@@ -1283,9 +1288,10 @@ export const routes = [
 											"./features/tournament-bracket/routes/to.$id.brackets.finalize.tsx"
 										),
 								),
-								remote:
-									remote_features_tournament_bracket_routes_to__id_brackets_finalize,
-								search: "all",
+								preload: ({ params }) =>
+									void tournamentBracketQueries.tournamentFinalize(
+										params.id as string,
+									),
 							}),
 							{ path: "/" },
 						],
@@ -1302,8 +1308,13 @@ export const routes = [
 							() =>
 								import("./features/tournament-match/routes/to.$id.matches.tsx"),
 						),
-						remote: remote_features_tournament_match_routes_to__id_matches,
-						search: "all",
+						preload: ({ params, location }) =>
+							void tournamentMatchQueries.tournamentMatches(
+								params.id as string,
+								tournamentMatchesSearchParams.parse(
+									new URLSearchParams(location.search),
+								).division,
+							),
 					}),
 					page({
 						id: "features/tournament-match/routes/to.$id.matches.$mid",
@@ -1321,8 +1332,21 @@ export const routes = [
 									"./features/tournament-match/routes/to.$id.matches.$mid.tsx"
 								),
 						),
-						remote: remote_features_tournament_match_routes_to__id_matches__mid,
-						search: "all",
+						preload: ({ params }) => {
+							void tournamentMatchQueries.tournamentMatch(
+								params.id as string,
+								params.mid as string,
+							);
+							void tournamentMatchQueries.tournamentMatchReportedWeapons(
+								params.id as string,
+								params.mid as string,
+							);
+						},
+						chatRooms: (params) =>
+							tournamentMatchQueries.tournamentMatchChatRooms(
+								params.id,
+								params.mid,
+							),
 					}),
 				],
 			}),

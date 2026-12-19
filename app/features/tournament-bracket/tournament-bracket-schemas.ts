@@ -1,24 +1,14 @@
 import * as v from "valibot";
 import {
-	reportWeaponSchema,
-	undoWeaponReportSchema,
-} from "~/components/match-page/match-page-schemas";
-import {
 	ACTION_TYPES,
 	WHO_SIDES,
 } from "~/features/tournament-bracket/tournament-bracket-constants";
 import * as LeagueScheduling from "~/features/tournament-match/core/LeagueScheduling";
-import { leagueScheduleSchemas } from "~/features/tournament-match/tournament-match-schemas";
 import {
-	_action,
-	checkboxValueToBoolean,
 	coerceNumber,
 	id,
 	modeShort,
-	nullLiteraltoNull,
 	numericEnum,
-	preprocess,
-	safeJSONParse,
 	stageId,
 } from "~/utils/schema";
 import {
@@ -27,75 +17,6 @@ import {
 } from "../tournament/tournament-constants";
 import * as PickBan from "./core/PickBan";
 import * as PreparedMaps from "./core/PreparedMaps";
-
-const activeRosterPlayerIds = preprocess(safeJSONParse, v.array(id));
-
-const bothTeamPlayerIds = preprocess(
-	safeJSONParse,
-	v.tuple([v.array(id), v.array(id)]),
-);
-
-const reportedMatchPosition = preprocess(
-	Number,
-	v.pipe(
-		v.number(),
-		v.integer(),
-		v.minValue(0),
-		v.maxValue(Math.max(...TOURNAMENT.AVAILABLE_BEST_OF) - 1),
-	),
-);
-
-const ko = v.optional(preprocess(safeJSONParse, v.nullish(v.boolean())));
-
-export const matchSchema = v.union([
-	v.object({
-		_action: _action("REPORT_SCORE"),
-		winnerTeamId: id,
-		position: reportedMatchPosition,
-		ko,
-	}),
-	v.object({
-		_action: _action("SET_ACTIVE_ROSTER"),
-		roster: activeRosterPlayerIds,
-		teamId: id,
-	}),
-	v.object({
-		_action: _action("BAN_PICK"),
-		/** How many picks/bans the page showed, a mismatch means it was out of date */
-		pickBanEventCount: v.pipe(coerceNumber(), v.integer(), v.minValue(0)),
-		stageId: v.optional(stageId),
-		mode: v.optional(modeShort),
-		mapListIndex: v.optional(
-			v.pipe(coerceNumber(), v.integer(), v.minValue(0)),
-		),
-	}),
-	v.object({
-		_action: _action("UNDO_REPORT_SCORE"),
-		position: reportedMatchPosition,
-	}),
-	v.object({
-		_action: _action("UPDATE_REPORTED_SCORE"),
-		rosters: bothTeamPlayerIds,
-		resultId: id,
-		ko,
-	}),
-	v.object({
-		_action: _action("REOPEN_MATCH"),
-	}),
-	v.object({
-		_action: _action("END_SET"),
-		winnerTeamId: preprocess(nullLiteraltoNull, v.nullable(id)),
-	}),
-	v.object({
-		_action: _action("REQUEST_TO"),
-	}),
-	v.object({
-		_action: _action("CLEAR_TO_REQUEST"),
-	}),
-	reportWeaponSchema,
-	undoWeaponReportSchema,
-	...leagueScheduleSchemas,
-]);
 
 export const bracketIdx = v.pipe(
 	coerceNumber(),
@@ -138,67 +59,82 @@ const tournamentRoundMaps = v.object({
 	customFlow: customPickBanFlow,
 	isPlayableAt: v.nullish(v.pipe(v.number(), v.integer(), v.minValue(0))),
 });
-const tournamentRoundMapsList = preprocess(
-	safeJSONParse,
-	v.pipe(
-		v.array(tournamentRoundMaps),
-		v.check(
-			(maps) => LeagueScheduling.playableAtsAreAscending(maps),
-			"A round can't be playable before the round preceding it",
-		),
+const tournamentRoundMapsList = v.pipe(
+	v.array(tournamentRoundMaps),
+	v.check(
+		(maps) => LeagueScheduling.playableAtsAreAscending(maps),
+		"A round can't be playable before the round preceding it",
 	),
 );
-export const bracketSchema = v.union([
-	v.object({
-		_action: _action("START_BRACKET"),
-		bracketIdx,
-		thirdPlaceMatchLinked: v.optional(
-			preprocess(checkboxValueToBoolean, v.boolean()),
-			false,
-		),
-		isRealtime: v.optional(
-			preprocess(checkboxValueToBoolean, v.boolean()),
-			false,
-		),
-		maps: tournamentRoundMapsList,
-	}),
-	v.object({
-		_action: _action("PREPARE_MAPS"),
-		bracketIdx,
-		maps: tournamentRoundMapsList,
-		thirdPlaceMatchLinked: v.optional(
-			preprocess(checkboxValueToBoolean, v.boolean()),
-			false,
-		),
-		eliminationTeamCount: v.pipe(
-			v.optional(coerceNumber()),
+
+/** An index of a bracket as the page passes it, a number, so the mutations' inputs are typed. */
+const numericBracketIdx = v.pipe(
+	v.number(),
+	v.integer(),
+	v.minValue(0),
+	v.maxValue(100),
+);
+/** An id as the page passes it, a number, so the mutations' inputs are typed. */
+const numericId = v.pipe(v.number(), v.integer(), v.minValue(1));
+
+/** Which bracket (and group, and league division) the brackets page shows, as its search params name them. */
+export const tournamentBracketsViewSchema = v.object({
+	idx: v.nullable(v.pipe(v.number(), v.integer(), v.minValue(0))),
+	group: v.nullable(v.pipe(v.number(), v.integer())),
+	division: v.nullable(v.pipe(v.number(), v.integer(), v.minValue(0))),
+});
+
+export type TournamentBracketsView = v.InferOutput<
+	typeof tournamentBracketsViewSchema
+>;
+
+export const startBracketSchema = v.object({
+	tournamentId: numericId,
+	bracketIdx: numericBracketIdx,
+	thirdPlaceMatchLinked: v.boolean(),
+	isRealtime: v.boolean(),
+	maps: tournamentRoundMapsList,
+});
+
+export const prepareMapsSchema = v.object({
+	tournamentId: numericId,
+	bracketIdx: numericBracketIdx,
+	maps: tournamentRoundMapsList,
+	thirdPlaceMatchLinked: v.boolean(),
+	eliminationTeamCount: v.optional(
+		v.pipe(
+			v.number(),
 			v.check(
 				(val) => !val || PreparedMaps.isValidMaxEliminationTeamCount(val),
 			),
 		),
-	}),
-	v.object({
-		_action: _action("ADVANCE_BRACKET"),
-		groupId: id,
-		bracketIdx,
-	}),
-	v.object({
-		_action: _action("UNADVANCE_BRACKET"),
-		groupId: id,
-		roundId: id,
-		bracketIdx,
-	}),
-	v.object({
-		_action: _action("BRACKET_CHECK_IN"),
-		bracketIdx,
-	}),
-	v.object({
-		_action: _action("OVERRIDE_BRACKET_PROGRESSION"),
-		tournamentTeamId: id,
-		sourceBracketIdx: bracketIdx,
-		destinationBracketIdx: v.union([bracketIdx, v.literal(-1)]),
-	}),
-]);
+	),
+});
+
+export const advanceBracketSchema = v.object({
+	tournamentId: numericId,
+	groupId: numericId,
+	bracketIdx: numericBracketIdx,
+});
+
+export const unadvanceBracketSchema = v.object({
+	tournamentId: numericId,
+	groupId: numericId,
+	roundId: numericId,
+	bracketIdx: numericBracketIdx,
+});
+
+export const bracketCheckInSchema = v.object({
+	tournamentId: numericId,
+	bracketIdx: numericBracketIdx,
+});
+
+export const overrideBracketProgressionSchema = v.object({
+	tournamentId: numericId,
+	tournamentTeamId: numericId,
+	sourceBracketIdx: numericBracketIdx,
+	destinationBracketIdx: v.union([numericBracketIdx, v.literal(-1)]),
+});
 
 export const matchPageParamsSchema = v.object({ id, mid: id });
 
@@ -224,12 +160,8 @@ const trophyReceiver = v.object({
 	userIds: v.pipe(v.array(id), v.minLength(1), v.maxLength(50)),
 });
 
-export const finalizeTournamentActionSchema = v.object({
-	_action: _action("FINALIZE_TOURNAMENT"),
-	badgeReceivers: v.optional(
-		preprocess(safeJSONParse, v.nullish(badgeReceivers)),
-	),
-	trophyReceiver: v.optional(
-		preprocess(safeJSONParse, v.nullish(trophyReceiver)),
-	),
+export const finalizeTournamentSchema = v.object({
+	tournamentId: numericId,
+	badgeReceivers: v.nullish(badgeReceivers),
+	trophyReceiver: v.nullish(trophyReceiver),
 });

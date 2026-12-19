@@ -1,20 +1,19 @@
-import { useLocation } from "@solidjs/router";
+import { type RouteProps, useLocation } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
 import * as R from "remeda";
-import { createSignal, createUniqueId, For } from "solid-js";
-import { ActionButton } from "~/components/ActionButton";
+import { createMemo, createSignal, createUniqueId, For } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { Badge } from "~/components/Badge";
 import { Divider } from "~/components/Divider";
+import { SendouButton } from "~/components/elements/Button";
 import { SendouDialog } from "~/components/elements/Dialog";
 import { SendouSwitch } from "~/components/elements/Switch";
 import { FormMessage } from "~/components/FormMessage";
 import { Placement } from "~/components/Placement";
 import { useTournament } from "~/features/tournament/tournament-context";
-import {
-	finalizeTournamentActionSchema,
-	type TournamentBadgeReceivers,
-	type TournamentTrophyReceiver,
+import type {
+	TournamentBadgeReceivers,
+	TournamentTrophyReceiver,
 } from "~/features/tournament-bracket/tournament-bracket-schemas";
 import {
 	validateBadgeReceivers,
@@ -22,23 +21,28 @@ import {
 } from "~/features/tournament-bracket/tournament-bracket-utils";
 import { Trophy } from "~/features/trophies/components/Trophy";
 import { ParticipationPill } from "~/features/user-page/components/ParticipationPill";
-import { useLoaderData } from "~/glue/matches";
 import { createSeededSignal } from "~/hooks/seeded-signal";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { invariant } from "~/utils/invariant";
-import type { FinalizeTournamentLoaderData } from "../loaders/to.$id.brackets.finalize.server";
+import {
+	type TournamentFinalizeData,
+	tournamentFinalize,
+} from "../api/tournament-bracket-queries";
+import { useBracketsPage } from "../brackets-page-context";
 
-export default function TournamentFinalizePage() {
-	const data = useLoaderData<FinalizeTournamentLoaderData>();
+export default function TournamentFinalizePage(
+	props: RouteProps<"/to/:id/brackets/finalize">,
+) {
+	const data = createMemo(() => tournamentFinalize(props.params.id));
 	const { t } = useTranslation(["tournament"]);
 	const location = useLocation();
 	const tournament = useTournament();
 	const winnerStandings = () =>
-		data.standings.filter((standing) =>
-			data.winnerTournamentTeamIds.includes(standing.tournamentTeamId),
+		data().standings.filter((standing) =>
+			data().winnerTournamentTeamIds.includes(standing.tournamentTeamId),
 		);
 	const trophyDefaultUserIds = () =>
-		data.trophy
+		data().trophy
 			? R.unique(
 					winnerStandings().flatMap((standing) =>
 						tournament().minMembersPerTeam === standing.members.length
@@ -58,19 +62,22 @@ export default function TournamentFinalizePage() {
 
 	const bracketUrl = () => location.pathname.replace(/\/finalize$/, "");
 
-	const tournamentHasBadges = () => data.badges.length > 0;
-	const tournamentHasTrophy = () => Boolean(data.trophy);
+	const tournamentHasBadges = () => data().badges.length > 0;
+	const tournamentHasTrophy = () => Boolean(data().trophy);
 
-	const trophyReceiver = (): TournamentTrophyReceiver | null =>
-		data.trophy && winnerStandings().length > 0
-			? { trophyId: data.trophy.id, userIds: trophyReceiverUserIds() }
+	const trophyReceiver = (): TournamentTrophyReceiver | null => {
+		const trophy = data().trophy;
+
+		return trophy && winnerStandings().length > 0
+			? { trophyId: trophy.id, userIds: trophyReceiverUserIds() }
 			: null;
+	};
 
 	const badgesError = () =>
 		!isAssignBadgesLaterSelected() && !tournamentHasTrophy()
 			? validateBadgeReceivers({
 					badgeReceivers: badgeReceivers(),
-					badges: data.badges,
+					badges: data().badges,
 				})
 			: null;
 
@@ -78,7 +85,7 @@ export default function TournamentFinalizePage() {
 		tournamentHasTrophy()
 			? validateTrophyReceiver({
 					trophyReceiver: trophyReceiver(),
-					trophy: data.trophy ?? null,
+					trophy: data().trophy ?? null,
 					firstPlaceTeams: winnerStandings().map((standing) => ({
 						memberUserIds: standing.members.map((member) => member.userId),
 					})),
@@ -110,10 +117,10 @@ export default function TournamentFinalizePage() {
 				}
 			>
 				{tournamentHasTrophy() &&
-				data.trophy &&
+				data().trophy &&
 				winnerStandings().length > 0 ? (
 					<NewTrophyReceiversSelector
-						trophy={data.trophy}
+						trophy={data().trophy!}
 						winnerStandings={winnerStandings()}
 						trophyReceiverUserIds={trophyReceiverUserIds()}
 						setTrophyReceiverUserIds={setTrophyReceiverUserIds}
@@ -129,8 +136,8 @@ export default function TournamentFinalizePage() {
 						</SendouSwitch>
 						{!isAssignBadgesLaterSelected() ? (
 							<NewBadgeReceiversSelector
-								badges={data.badges}
-								standings={data.standings}
+								badges={data().badges}
+								standings={data().standings}
 								badgeReceivers={badgeReceivers()}
 								setBadgeReceivers={setBadgeReceivers}
 							/>
@@ -152,27 +159,31 @@ function FinalizeForm(props: {
 	badgeReceivers: TournamentBadgeReceivers | null;
 }) {
 	const { t } = useTranslation(["tournament"]);
+	const tournament = useTournament();
+	const { finalizeTournament } = useBracketsPage();
 
 	return (
 		<div class="stack md">
 			<div class="stack md">{props.children}</div>
 			<div class="stack horizontal md justify-center mt-2">
-				<ActionButton
-					schema={finalizeTournamentActionSchema}
-					action="FINALIZE_TOURNAMENT"
-					fields={{
-						trophyReceiver: props.trophyReceiver,
-						badgeReceivers: props.badgeReceivers,
-					}}
+				<SendouButton
 					testId="confirm-button"
 					isDisabled={Boolean(props.error)}
+					isPending={finalizeTournament.pending()}
+					onClick={() =>
+						void finalizeTournament({
+							tournamentId: tournament().ctx.id,
+							trophyReceiver: props.trophyReceiver,
+							badgeReceivers: props.badgeReceivers,
+						})
+					}
 				>
 					{t(
 						props.isAssigningBadges
 							? "tournament:actions.finalize.action.withBadges"
 							: "tournament:actions.finalize.action",
 					)}
-				</ActionButton>
+				</SendouButton>
 			</div>
 			{props.error ? (
 				<FormMessage type="error" class="text-center">
@@ -188,8 +199,8 @@ function FinalizeForm(props: {
 }
 
 function NewBadgeReceiversSelector(props: {
-	badges: FinalizeTournamentLoaderData["badges"];
-	standings: FinalizeTournamentLoaderData["standings"];
+	badges: TournamentFinalizeData["badges"];
+	standings: TournamentFinalizeData["standings"];
 	badgeReceivers: TournamentBadgeReceivers;
 	setBadgeReceivers: (owners: TournamentBadgeReceivers) => void;
 }) {
@@ -339,8 +350,8 @@ function NewBadgeReceiversSelector(props: {
 }
 
 function NewTrophyReceiversSelector(props: {
-	trophy: NonNullable<FinalizeTournamentLoaderData["trophy"]>;
-	winnerStandings: FinalizeTournamentLoaderData["standings"];
+	trophy: NonNullable<TournamentFinalizeData["trophy"]>;
+	winnerStandings: TournamentFinalizeData["standings"];
 	trophyReceiverUserIds: Array<number>;
 	setTrophyReceiverUserIds: (userIds: Array<number>) => void;
 }) {

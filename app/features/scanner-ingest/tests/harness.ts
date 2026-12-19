@@ -15,10 +15,7 @@ import * as sendouqMatchQueries from "~/features/sendouq-match/api/q-match-queri
 import * as SQMatchRepository from "~/features/sendouq-match/SQMatchRepository.server";
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
 import { clearAllTournamentDataCache } from "~/features/tournament-bracket/core/Tournament.server";
-import {
-	type TournamentMatchLoaderData,
-	loader as tournamentMatchLoader,
-} from "~/features/tournament-match/loaders/to.$id.matches.$mid.server";
+import * as tournamentMatchQueries from "~/features/tournament-match/api/tournament-match-queries";
 import type {
 	MainWeaponId,
 	ModeShort,
@@ -29,12 +26,7 @@ import {
 	dateToDatabaseTimestamp,
 } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
-import {
-	readQuery,
-	withUserId,
-	wrappedAction,
-	wrappedLoader,
-} from "~/utils/Test";
+import { readQuery, withUserId, wrappedAction } from "~/utils/Test";
 import { action } from "../actions/scanner-ingest.server";
 import * as StoredMatches from "../core/StoredMatches.server";
 import type {
@@ -415,10 +407,6 @@ export function ingest(
 	return ingestAction({ matches }, { user: user.id });
 }
 
-const tournamentMatchLoaderWrapped = wrappedLoader<TournamentMatchLoaderData>({
-	loader: tournamentMatchLoader,
-});
-
 /** The real `/q/match/:id` page's match and reported weapons, as an anonymous visitor sees them. */
 export async function qMatchPage(matchId: number) {
 	const id = String(matchId);
@@ -431,11 +419,20 @@ export async function qMatchPage(matchId: number) {
 	};
 }
 
-/** The real `/to/:id/matches/:mid` loader's data, as an anonymous visitor sees it. */
-export function tournamentMatchPage(tournamentId: number, matchId: number) {
-	return tournamentMatchLoaderWrapped({
-		params: { id: String(tournamentId), mid: String(matchId) },
-	});
+/** The real `/to/:id/matches/:mid` page's match and reported weapons, as an anonymous visitor sees them. */
+export async function tournamentMatchPage(
+	tournamentId: number,
+	matchId: number,
+) {
+	const id = String(tournamentId);
+	const mid = String(matchId);
+
+	return {
+		...(await readQuery(() => tournamentMatchQueries.tournamentMatch(id, mid))),
+		reportedWeapons: await readQuery(() =>
+			tournamentMatchQueries.tournamentMatchReportedWeapons(id, mid),
+		),
+	};
 }
 
 /** Every stored match, timelines decompressed back into `data`. */

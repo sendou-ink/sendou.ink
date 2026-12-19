@@ -17,7 +17,11 @@ import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { stageIds } from "~/modules/in-game-lists/stage-ids";
 import { databaseTimestampNow } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
-import { assertResponseErrored, callMutation } from "~/utils/Test";
+import {
+	assertResponseErrored,
+	callMutation,
+	callMutationAnswer,
+} from "~/utils/Test";
 import {
 	SENDOUQ_LOOKING_PAGE,
 	SENDOUQ_PREPARING_PAGE,
@@ -48,13 +52,6 @@ const SZ_ONLY_PREFERENCE: UserMapModePreferences["modes"] = [
 	{ mode: "CB", preference: "AVOID" },
 ];
 
-/** The mutation's answer, a redirect or error toast it throws included. */
-const answerOf = (call: Promise<unknown>) =>
-	call.then(
-		(response) => response as Response,
-		(error: Response) => error,
-	);
-
 const users = UserFactory.pool();
 const actorId = () => users.id(1);
 const friendId = () => users.id(2);
@@ -71,8 +68,9 @@ describe("joinGroup", () => {
 		await refreshSendouQInstance();
 		const inviteCode = SendouQ.findOwnGroup(admin.id)!.inviteCode;
 
-		const response = await answerOf(
-			callMutation(() => mutations.joinGroup(inviteCode), { user: "admin" }),
+		const response = await callMutationAnswer(
+			() => mutations.joinGroup(inviteCode),
+			{ user: "admin" },
 		);
 
 		expect(response.headers.get("Location")).toBe(SENDOUQ_PREPARING_PAGE);
@@ -268,10 +266,11 @@ describe("addFriend", () => {
 		await LobbyActivity.refresh();
 		await actorPreparingAlone();
 
-		const response = await answerOf(
-			callMutation(() => mutations.addFriend(friendId()), {
+		const response = await callMutationAnswer(
+			() => mutations.addFriend(friendId()),
+			{
 				user: actorId(),
-			}),
+			},
 		);
 
 		assertResponseErrored(response, "is in a lobby");
@@ -288,10 +287,11 @@ describe("addFriend", () => {
 		});
 		await actorPreparingAlone();
 
-		const response = await answerOf(
-			callMutation(() => mutations.addFriend(newAccountFriend.id), {
+		const response = await callMutationAnswer(
+			() => mutations.addFriend(newAccountFriend.id),
+			{
 				user: actorId(),
-			}),
+			},
 		);
 
 		assertResponseErrored(response, "can't join the queue yet");
@@ -313,9 +313,9 @@ describe("confirmReady", () => {
 			createdAt: subMinutes(new Date(), SENDOUQ.READY_CHECK_MINUTES + 1),
 		});
 
-		const response = await answerOf(
-			callMutation(() => mutations.confirmReady(), { user: "admin" }),
-		);
+		const response = await callMutationAnswer(() => mutations.confirmReady(), {
+			user: "admin",
+		});
 
 		expect(response.headers.get("Location")).toBe(SENDOUQ_LOOKING_PAGE);
 		// the check is over, not confirmed
@@ -353,13 +353,12 @@ describe("addFriendCode", () => {
 		await UserFactory.setFriendCode(actorId(), "1234-5678-9012");
 		await UserFactory.createRegular({ friendCode: null });
 
-		const response = await answerOf(
-			callMutation(
-				() => mutations.addFriendCode({ friendCode: "1234-5678-9012" }),
-				{ user: "regular" },
-			),
+		const response = await callMutationAnswer(
+			() => mutations.addFriendCode({ friendCode: "1234-5678-9012" }),
+			{ user: "regular" },
 		);
 
+		invariant(response instanceof Response, "Expected a redirect");
 		expect(response.headers.get("Location")).toBe(SUSPENDED_PAGE);
 		expect(Bans.isBanned(REGULAR_USER_TEST_ID)).toBe(true);
 	});

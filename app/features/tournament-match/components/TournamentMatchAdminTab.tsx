@@ -1,5 +1,5 @@
 import { roundToNearestHours } from "date-fns";
-import { createEffect, createSignal, For, Show } from "solid-js";
+import { createSignal, For, Show } from "solid-js";
 import { ActionButton } from "~/components/ActionButton";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouPopover } from "~/components/elements/Popover";
@@ -16,29 +16,27 @@ import {
 } from "~/components/icons/lucide";
 import { Label } from "~/components/Label";
 import { TAB_KEYS } from "~/components/match-page/MatchTabs";
-import { SubmitButton } from "~/components/SubmitButton";
 import { useUser } from "~/features/auth/core/user";
 import * as LiveStream from "~/features/live-streams/core/LiveStream";
 import { useTournament } from "~/features/tournament/tournament-context";
-import { matchSchema } from "~/features/tournament-bracket/tournament-bracket-schemas";
 import { streamQueueActionSchema } from "~/features/tournament-stream-queue/tournament-stream-queue-schemas";
 import { tournamentStreamQueueRoute } from "~/features/tournament-stream-queue/tournament-stream-queue-urls";
 import { SendouForm } from "~/form/SendouForm";
-import { type Fetcher, useFetcher } from "~/glue/fetcher";
-import { useFormAction } from "~/glue/form-action";
 import { createSeededSignal } from "~/hooks/seeded-signal";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { databaseTimestampToDate } from "~/utils/dates";
-import type { TournamentMatchLoaderData } from "../loaders/to.$id.matches.$mid.server";
-import { type MatchPageTeam, useMatch } from "../match-page-context";
+import * as mutations from "../api/tournament-match-mutations";
+import {
+	type MatchPageTeam,
+	type TournamentMatchData,
+	useMatch,
+} from "../match-page-context";
 import { organizerSetLeagueTimeSchema } from "../tournament-match-schemas";
 import { OrganizerMatchMapListDialog } from "./OrganizerMatchMapListDialog";
 import styles from "./TournamentMatchAdminTab.module.css";
 import { TournamentMatchToRequest } from "./TournamentMatchToRequest";
 
-export function TournamentMatchAdminTab(props: {
-	data: TournamentMatchLoaderData;
-}) {
+export function TournamentMatchAdminTab(props: { data: TournamentMatchData }) {
 	const user = useUser();
 	const tournament = useTournament();
 	const match = useMatch();
@@ -103,9 +101,10 @@ export function TournamentMatchAdminTab(props: {
 
 /** The organizer's final say on when the set is played; a set time closes the candidate board for the teams. */
 function AdminScheduleSection(props: {
-	schedule: TournamentMatchLoaderData["schedule"];
+	schedule: TournamentMatchData["schedule"];
 }) {
 	const { t } = useTranslation(["tournament"]);
+	const match = useMatch();
 
 	return (
 		<section class={styles.castSection}>
@@ -117,7 +116,9 @@ function AdminScheduleSection(props: {
 			</div>
 			<SendouForm
 				schema={organizerSetLeagueTimeSchema}
+				mutation={mutations.organizerSetTime}
 				defaultValues={{
+					...match.ref(),
 					scheduledAt: props.schedule.scheduledAt
 						? databaseTimestampToDate(props.schedule.scheduledAt)
 						: roundToNearestHours(new Date(), { roundingMethod: "ceil" }),
@@ -135,7 +136,7 @@ function AdminScheduleSection(props: {
 
 function AdminCastSection(props: {
 	matchId: number;
-	streamStation: TournamentMatchLoaderData["streamStation"];
+	streamStation: TournamentMatchData["streamStation"];
 }) {
 	const { t } = useTranslation(["tournament"]);
 	const user = useUser();
@@ -293,25 +294,25 @@ function AdminCastSection(props: {
 
 function ReopenMatchButton() {
 	const { t } = useTranslation(["tournament"]);
+	const match = useMatch();
 
 	return (
-		<ActionButton
-			schema={matchSchema}
-			action="REOPEN_MATCH"
+		<SendouButton
 			variant="destructive"
 			size="small"
 			icon={<RotateCcw size={16} />}
+			isPending={match.mutations.reopenMatch.pending()}
+			onClick={() => void match.mutations.reopenMatch(match.ref())}
 			testId="reopen-match-button"
 		>
 			{t("tournament:match.action.reopenMatch")}
-		</ActionButton>
+		</SendouButton>
 	);
 }
 
 function EndSetPopover(props: { teams: [MatchPageTeam, MatchPageTeam] }) {
 	const { t } = useTranslation(["tournament"]);
-	const fetcher = useFetcher();
-	const formAction = useFormAction(() => undefined);
+	const match = useMatch();
 	const [selectedWinner, setSelectedWinner] = createSignal<
 		number | null | undefined
 	>(undefined);
@@ -330,15 +331,13 @@ function EndSetPopover(props: { teams: [MatchPageTeam, MatchPageTeam] }) {
 			}
 		>
 			<form
-				method="post"
-				action={formAction()}
 				class="stack md"
 				onSubmit={(event) => {
 					event.preventDefault();
-					void fetcher.submit(
-						new FormData(event.currentTarget, event.submitter),
-						{ method: "post" },
-					);
+					const winnerTeamId = selectedWinner();
+					if (winnerTeamId === undefined) return;
+
+					void match.mutations.endSet({ ...match.ref(), winnerTeamId });
 				}}
 			>
 				<div class="stack sm">
@@ -380,31 +379,23 @@ function EndSetPopover(props: { teams: [MatchPageTeam, MatchPageTeam] }) {
 					</label>
 				</div>
 
-				<input
-					type="hidden"
-					name="winnerTeamId"
-					value={
-						selectedWinner() === null ? "null" : String(selectedWinner() ?? "")
-					}
-				/>
-
-				<SubmitButton
-					schema={matchSchema}
-					_action="END_SET"
+				<SendouButton
+					type="submit"
 					testId="end-set-button"
 					size="small"
 					class="mx-auto"
+					isPending={match.mutations.endSet.pending()}
 					isDisabled={selectedWinner() === undefined}
 				>
 					{t("tournament:match.action.confirmEndSet")}
-				</SubmitButton>
+				</SendouButton>
 			</form>
 		</SendouPopover>
 	);
 }
 
 function EditReportedScoresSection(props: {
-	data: TournamentMatchLoaderData;
+	data: TournamentMatchData;
 	teams: [MatchPageTeam, MatchPageTeam];
 }) {
 	const { t } = useTranslation(["tournament"]);
@@ -430,26 +421,13 @@ function EditReportedScoresSection(props: {
 
 function EditReportedScoreRow(props: {
 	index: number;
-	result: TournamentMatchLoaderData["results"][number];
+	result: TournamentMatchData["results"][number];
 	teams: [MatchPageTeam, MatchPageTeam];
 	withKo: boolean;
 }) {
 	const { t } = useTranslation(["common", "game-misc", "tournament"]);
 	const tournament = useTournament();
-	const fetcher = useFetcher();
 	const [editing, setEditing] = createSignal(false);
-
-	// close once our own submit succeeds (action returns null); on failure the action redirects
-	// with an error toast and data stays unset, keeping the form open
-	createEffect(
-		() => ({ state: fetcher.state(), data: fetcher.data() }),
-		(current, previous) => {
-			if (!previous || previous.state === current.state) return;
-			if (current.state === "idle" && current.data === null) {
-				setEditing(false);
-			}
-		},
-	);
 
 	const isKo = () => Boolean(props.result.ko);
 
@@ -483,12 +461,12 @@ function EditReportedScoreRow(props: {
 			}
 		>
 			<EditReportedScoreForm
-				fetcher={fetcher}
 				result={props.result}
 				teams={props.teams}
 				withKo={props.withKo}
 				minMembersPerTeam={tournament().minMembersPerTeam}
 				onCancel={() => setEditing(false)}
+				onSaved={() => setEditing(false)}
 				index={props.index}
 			/>
 		</Show>
@@ -496,16 +474,16 @@ function EditReportedScoreRow(props: {
 }
 
 function EditReportedScoreForm(props: {
-	fetcher: Fetcher<unknown>;
-	result: TournamentMatchLoaderData["results"][number];
+	result: TournamentMatchData["results"][number];
 	teams: [MatchPageTeam, MatchPageTeam];
 	withKo: boolean;
 	minMembersPerTeam: number;
 	onCancel: () => void;
+	onSaved: () => void;
 	index: number;
 }) {
 	const { t } = useTranslation(["common", "q"]);
-	const formAction = useFormAction(() => undefined);
+	const match = useMatch();
 	const [checkedPlayers, setCheckedPlayers] = createSeededSignal<
 		[number[], number[]]
 	>((): [number[], number[]] => [
@@ -535,15 +513,17 @@ function EditReportedScoreForm(props: {
 
 	return (
 		<form
-			method="post"
-			action={formAction()}
 			class={styles.resultRowEditing}
-			onSubmit={(event) => {
+			onSubmit={async (event) => {
 				event.preventDefault();
-				void props.fetcher.submit(
-					new FormData(event.currentTarget, event.submitter),
-					{ method: "post" },
-				);
+				const result = await match.mutations.updateReportedScore({
+					...match.ref(),
+					resultId: props.result.id,
+					rosters: checkedPlayers(),
+					...(props.withKo ? { ko: isKO() } : {}),
+				});
+				// a rejected edit redirects with an error toast instead, keeping the form open
+				if (result?.saved) props.onSaved();
 			}}
 		>
 			<div class={styles.rosterColumns}>
@@ -574,36 +554,26 @@ function EditReportedScoreForm(props: {
 					)}
 				</For>
 			</div>
-			<input type="hidden" name="resultId" value={props.result.id} />
-			<input
-				type="hidden"
-				name="rosters"
-				value={JSON.stringify(checkedPlayers())}
-			/>
 			{props.withKo ? (
-				<>
-					<input type="hidden" name="ko" value={String(isKO())} />
-					<label class="stack horizontal sm items-center mx-auto">
-						<input
-							type="checkbox"
-							checked={isKO()}
-							onChange={(e) => setIsKO(e.currentTarget.checked)}
-						/>
-						<span>{t("q:match.action.ko")}</span>
-					</label>
-				</>
+				<label class="stack horizontal sm items-center mx-auto">
+					<input
+						type="checkbox"
+						checked={isKO()}
+						onChange={(e) => setIsKO(e.currentTarget.checked)}
+					/>
+					<span>{t("q:match.action.ko")}</span>
+				</label>
 			) : null}
 			<div class={styles.buttonRow}>
-				<SubmitButton
+				<SendouButton
+					type="submit"
 					size="small"
-					state={props.fetcher.state()}
-					schema={matchSchema}
-					_action="UPDATE_REPORTED_SCORE"
+					isPending={match.mutations.updateReportedScore.pending()}
 					isDisabled={!formValid()}
 					testId={`save-result-${props.index}-button`}
 				>
 					{t("common:actions.save")}
-				</SubmitButton>
+				</SendouButton>
 				<SendouButton
 					variant="destructive"
 					size="small"

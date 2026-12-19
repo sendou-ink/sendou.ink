@@ -10,7 +10,12 @@ import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import { notify } from "~/features/notifications/core/notify.server";
 import { refreshSendouQInstance } from "~/features/sendouq/core/SendouQ.server";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
-import { assertResponseErrored, callMutation, withUserId } from "~/utils/Test";
+import {
+	assertResponseErrored,
+	callMutation,
+	callMutationAnswer,
+	withUserId,
+} from "~/utils/Test";
 import { lobbiesPage, lobbyPage } from "~/utils/urls";
 import * as LobbyActivity from "../core/LobbyActivity.server";
 import * as LobbySet from "../core/LobbySet";
@@ -43,13 +48,6 @@ const lobbyRef = (lobbyId: number, shareKey: string | null = null) => ({
 	lobbyId,
 	shareKey,
 });
-
-/** The mutation's answer, an error toast it throws included. */
-const answerOf = (call: Promise<unknown>) =>
-	call.then(
-		(response) => response as Response,
-		(error: Response) => error,
-	);
 
 const actAs = <T>(user: number, call: () => Promise<T>) =>
 	callMutation(call, { user });
@@ -112,9 +110,9 @@ describe("lobby mutations", () => {
 		const lobby = await LobbyFactory.create({ hostUserId: hostId() });
 
 		assertResponseErrored(
-			await answerOf(
-				actAs(hostId(), () => mutations.checkIn(lobbyRef(lobby.id))),
-			),
+			await callMutationAnswer(() => mutations.checkIn(lobbyRef(lobby.id)), {
+				user: hostId(),
+			}),
 		);
 
 		expect((await participantsOf(lobby.id))[0].status).toBe("REGISTERED");
@@ -146,8 +144,9 @@ describe("lobby mutations", () => {
 		);
 
 		assertResponseErrored(
-			await answerOf(
-				actAs(users.id(9), () => mutations.confirmReady(lobbyRef(lobby.id))),
+			await callMutationAnswer(
+				() => mutations.confirmReady(lobbyRef(lobby.id)),
+				{ user: users.id(9) },
 			),
 		);
 
@@ -244,9 +243,9 @@ describe("lobby mutations", () => {
 		await refreshSendouQInstance();
 
 		assertResponseErrored(
-			await answerOf(
-				actAs(visitorId(), () => mutations.signUp(lobbyRef(lobby.id))),
-			),
+			await callMutationAnswer(() => mutations.signUp(lobbyRef(lobby.id)), {
+				user: visitorId(),
+			}),
 		);
 
 		expect(
@@ -267,9 +266,9 @@ describe("lobby mutations", () => {
 		await LobbyActivity.refresh();
 
 		assertResponseErrored(
-			await answerOf(
-				actAs(visitorId(), () => mutations.signUp(lobbyRef(lobby.id))),
-			),
+			await callMutationAnswer(() => mutations.signUp(lobbyRef(lobby.id)), {
+				user: visitorId(),
+			}),
 		);
 
 		expect(
@@ -287,9 +286,9 @@ describe("lobby mutations", () => {
 		);
 
 		assertResponseErrored(
-			await answerOf(
-				actAs(visitorId(), () => mutations.signUp(lobbyRef(lobby.id))),
-			),
+			await callMutationAnswer(() => mutations.signUp(lobbyRef(lobby.id)), {
+				user: visitorId(),
+			}),
 		);
 
 		expect(
@@ -925,9 +924,9 @@ describe("lobby mutations: applications", () => {
 		);
 
 		assertResponseErrored(
-			await answerOf(
-				actAs(visitorId(), () => mutations.signUp(lobbyRef(lobby.id))),
-			),
+			await callMutationAnswer(() => mutations.signUp(lobbyRef(lobby.id)), {
+				user: visitorId(),
+			}),
 		);
 
 		expect((await viewOf(lobby.id, visitorId()))?.viewerApplication).toBe(
@@ -943,9 +942,9 @@ describe("lobby mutations: applications", () => {
 		);
 
 		assertResponseErrored(
-			await answerOf(
-				actAs(visitorId(), () => mutations.signUp(lobbyRef(lobby.id))),
-			),
+			await callMutationAnswer(() => mutations.signUp(lobbyRef(lobby.id)), {
+				user: visitorId(),
+			}),
 		);
 
 		expect((await viewOf(lobby.id, visitorId()))?.viewerApplication).toBeNull();

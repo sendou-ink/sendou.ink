@@ -13,24 +13,25 @@ import {
 import { useUser } from "~/features/auth/core/user";
 import { useTournament } from "~/features/tournament/tournament-context";
 import { isSetOverByScore } from "~/features/tournament-bracket/core/engine";
-import { matchSchema } from "~/features/tournament-bracket/tournament-bracket-schemas";
 import { tournamentTeamToActiveRosterUserIds } from "~/features/tournament-bracket/tournament-bracket-utils";
-import { useActionSubmit } from "~/hooks/useActionSubmit";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParam } from "~/modules/search-params/hooks";
 import { databaseTimestampToJavascriptTimestamp } from "~/utils/dates";
 import type { CommonUser } from "~/utils/kysely.server";
-import type { TournamentMatchLoaderData } from "../loaders/to.$id.matches.$mid.server";
-import { type MatchPageTeam, useMatch } from "../match-page-context";
+import * as mutations from "../api/tournament-match-mutations";
+import {
+	type MatchPageTeam,
+	type TournamentMatchData,
+	useMatch,
+} from "../match-page-context";
 import { RequestToButton } from "./TournamentMatchToRequest";
 
 export function TournamentMatchActionTab(props: {
-	data: TournamentMatchLoaderData;
+	data: TournamentMatchData;
 	ownTeamId: number | null;
 }) {
 	const tournament = useTournament();
 	const user = useUser();
-	const reportScore = useActionSubmit(matchSchema);
 	const match = useMatch();
 
 	const weaponReport = useTournamentWeaponReport({
@@ -136,12 +137,13 @@ export function TournamentMatchActionTab(props: {
 								mode={ready().currentMap.mode}
 								withKo={props.data.bracketContext.collectsKos}
 								setEnding={setEnding()}
-								isSubmitting={reportScore.state() !== "idle"}
+								isSubmitting={match.mutations.reportScore.pending()}
 								onSubmit={({ winnerId, ko }) => {
-									reportScore.submit("REPORT_SCORE", {
+									void match.mutations.reportScore({
+										...match.ref(),
 										winnerTeamId: winnerId,
 										position: match.scoreSum(),
-										ko: typeof ko === "boolean" ? ko : undefined,
+										...(typeof ko === "boolean" ? { ko } : {}),
 									});
 								}}
 								actionButtons={
@@ -187,17 +189,18 @@ function RescheduleButton() {
 
 export function UndoReportButton(props: { scoreSum: number }) {
 	const { t } = useTranslation(["q"]);
-	const undoReport = useActionSubmit(matchSchema);
+	const match = useMatch();
 
 	return (
 		<SendouButton
 			variant="minimal-destructive"
 			size="miniscule"
 			icon={<Undo2 size={16} />}
-			isPending={undoReport.state() !== "idle"}
+			isPending={match.mutations.undoReportScore.pending()}
 			isDisabled={props.scoreSum === 0}
 			onClick={() => {
-				undoReport.submit("UNDO_REPORT_SCORE", {
+				void match.mutations.undoReportScore({
+					...match.ref(),
 					position: props.scoreSum - 1,
 				});
 			}}
@@ -210,11 +213,12 @@ export function UndoReportButton(props: { scoreSum: number }) {
 
 /** The weapon reporter's props, `null` when the viewer has nothing to report. */
 function useTournamentWeaponReport(args: {
-	data: Accessor<TournamentMatchLoaderData>;
+	data: Accessor<TournamentMatchData>;
 	viewerUserId: Accessor<number | undefined>;
 	weaponReportingOpen: Accessor<boolean>;
 }): Accessor<WeaponReporterProps | null> {
 	const tournament = useTournament();
+	const match = useMatch();
 
 	function viewerPlayedMap(mapIndex: number) {
 		const viewerUserId = args.viewerUserId();
@@ -262,11 +266,17 @@ function useTournamentWeaponReport(args: {
 			: [];
 	};
 
-	const weaponReport = useMatchWeaponReport(() => ({
-		maps: weaponReportMaps(),
-		pastReported: pastReported(),
-		weaponPoolIds: args.data().viewerWeaponPoolIds ?? undefined,
-	}));
+	const weaponReport = useMatchWeaponReport(
+		() => ({
+			maps: weaponReportMaps(),
+			pastReported: pastReported(),
+			weaponPoolIds: args.data().viewerWeaponPoolIds ?? undefined,
+		}),
+		{
+			report: (report) => mutations.reportWeapon({ ...match.ref(), ...report }),
+			undo: (undo) => mutations.undoWeaponReport({ ...match.ref(), ...undo }),
+		},
+	);
 
 	const isVisible = () => {
 		const viewerUserId = args.viewerUserId();
@@ -292,7 +302,7 @@ function buildSetEndingData({
 }: {
 	teams: [MatchPageTeam, MatchPageTeam];
 	scores: [number, number];
-	results: TournamentMatchLoaderData["results"];
+	results: TournamentMatchData["results"];
 	opponentOneId: number;
 }) {
 	const [teamOne, teamTwo] = teams;

@@ -1,9 +1,7 @@
 import type { Accessor } from "solid-js";
-import { useActionSubmit } from "~/hooks/useActionSubmit";
 import { useMutation } from "~/hooks/useMutation";
 import { useRecentlyReportedWeapons } from "~/hooks/useRecentlyReportedWeapons";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
-import { weaponReportActionSchema } from "./match-page-schemas";
 import type { WeaponReporterMap, WeaponReporterProps } from "./WeaponReporter";
 
 /** Calls of the page's weapon report mutations (`api/*-mutations.ts`), with the map's index in the match's map list. */
@@ -16,8 +14,8 @@ export interface WeaponReportMutations {
 }
 
 /**
- * Wires `<WeaponReporter />` to the page's weapon report mutations (`mutations`) or else its route's
- * `REPORT_WEAPON` / `UNDO_WEAPON_REPORT` actions, and the locally persisted recently-reported list. `maps` are the
+ * Wires `<WeaponReporter />` to the page's weapon report mutations (`mutations`) and the locally persisted
+ * recently-reported list. `maps` are the
  * maps the viewer can report for, in play order with their `mapIndex` in the match's map list (sat out maps have no
  * entry).
  *
@@ -29,14 +27,10 @@ export function useMatchWeaponReport(
 		pastReported: { mapIndex: number; weaponSplId: MainWeaponId }[];
 		weaponPoolIds?: MainWeaponId[];
 	}>,
-	mutations?: WeaponReportMutations,
+	mutations: WeaponReportMutations,
 ): WeaponReporterProps {
-	const reportWeapon = mutations ? useMutation(mutations.report) : undefined;
-	const undoWeaponReport = mutations ? useMutation(mutations.undo) : undefined;
-	// XXX: drop the route action once the tournament match page passes its mutations
-	const weaponReport = mutations
-		? undefined
-		: useActionSubmit(weaponReportActionSchema);
+	const reportWeapon = useMutation(mutations.report);
+	const undoWeaponReport = useMutation(mutations.undo);
 	const { recentlyReportedWeapons, addRecentlyReportedWeapon } =
 		useRecentlyReportedWeapons();
 
@@ -72,31 +66,18 @@ export function useMatchWeaponReport(
 			return args().weaponPoolIds;
 		},
 		get isSubmitting() {
-			return weaponReport
-				? weaponReport.state() !== "idle"
-				: reportWeapon!.pending() || undoWeaponReport!.pending();
+			return reportWeapon.pending() || undoWeaponReport.pending();
 		},
 		onSubmit: (weaponSplId) => {
 			addRecentlyReportedWeapon(weaponSplId);
 			const mapIndex = nextMapIndex();
 			if (mapIndex < 0) return;
-			if (reportWeapon) {
-				void reportWeapon({ weaponSplId, mapIndex });
-				return;
-			}
-			weaponReport!.submit("REPORT_WEAPON", {
-				weaponSplId,
-				mapIndex,
-			});
+			void reportWeapon({ weaponSplId, mapIndex });
 		},
 		onUndo: () => {
 			const mapIndex = undoMapIndex();
 			if (mapIndex < 0) return;
-			if (undoWeaponReport) {
-				void undoWeaponReport({ mapIndex });
-				return;
-			}
-			weaponReport!.submit("UNDO_WEAPON_REPORT", { mapIndex });
+			void undoWeaponReport({ mapIndex });
 		},
 	};
 }

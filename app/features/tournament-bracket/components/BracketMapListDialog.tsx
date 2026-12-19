@@ -31,7 +31,6 @@ import {
 } from "~/components/icons/lucide";
 import { Label } from "~/components/Label";
 import { LocaleTime } from "~/components/LocaleTime";
-import { SubmitButton } from "~/components/SubmitButton";
 import type { CustomPickBanFlow, TournamentRoundMaps } from "~/db/tables-json";
 import { calendarEditPage } from "~/features/calendar/calendar-urls";
 import { TOURNAMENT } from "~/features/tournament/tournament-constants";
@@ -45,8 +44,6 @@ import type {
 } from "~/features/tournament-bracket/core/engine/types";
 import * as PickBan from "~/features/tournament-bracket/core/PickBan";
 import * as LeagueScheduling from "~/features/tournament-match/core/LeagueScheduling";
-import { useFetcher } from "~/glue/fetcher";
-import { useFormAction } from "~/glue/form-action";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { modesShort } from "~/modules/in-game-lists/modes";
 import type { ModeShort, StageId } from "~/modules/in-game-lists/types";
@@ -54,6 +51,7 @@ import { invariant } from "~/utils/invariant";
 import { assertUnreachable } from "~/utils/types";
 import { SendouButton } from "../../../components/elements/Button";
 import { logger } from "../../../utils/logger";
+import { useBracketsPage } from "../brackets-page-context";
 import type { Bracket } from "../core/Bracket";
 import * as Engine from "../core/engine";
 import * as PreparedMaps from "../core/PreparedMaps";
@@ -65,7 +63,6 @@ import {
 	roundSetKey,
 	type TournamentRoundMapList,
 } from "../core/toMapList";
-import { bracketSchema } from "../tournament-bracket-schemas";
 import { isEliminationType } from "../tournament-bracket-utils";
 import styles from "./BracketMapListDialog.module.css";
 import { CustomFlowBuilder } from "./CustomFlowBuilder";
@@ -77,8 +74,7 @@ export function BracketMapListDialog(props: {
 	isPreparing?: boolean;
 }) {
 	const { t } = useTranslation(["common", "tournament"]);
-	const fetcher = useFetcher();
-	const formAction = useFormAction(() => undefined);
+	const pageMutations = useBracketsPage();
 	const tournament = useTournament();
 	const untrimmedPreparedMaps = useBracketPreparedMaps(() => props.bracketIdx);
 
@@ -427,6 +423,34 @@ export function BracketMapListDialog(props: {
 				: undefined,
 		}));
 
+	const isSubmitting = () =>
+		pageMutations.startBracket.pending() || pageMutations.prepareMaps.pending();
+
+	const submit = () => {
+		const base = {
+			tournamentId: tournament().ctx.id,
+			bracketIdx: props.bracketIdx,
+			thirdPlaceMatchLinked: thirdPlaceMatchLinked(),
+			// server function arguments can't hold `undefined`, which the rounds' optional fields are left as
+			maps: JSON.parse(JSON.stringify(roundMapsInput())) as ReturnType<
+				typeof roundMapsInput
+			>,
+		};
+
+		if (props.isPreparing) {
+			const teamCount = isEliminationType(props.bracket.type)
+				? eliminationTeamCount()
+				: null;
+
+			return pageMutations.prepareMaps({
+				...base,
+				...(teamCount ? { eliminationTeamCount: teamCount } : {}),
+			});
+		}
+
+		return pageMutations.startBracket({ ...base, isRealtime: isRealtime() });
+	};
+
 	const roundMapsOf = (roundId: number) => {
 		const roundMaps = maps().get(roundId);
 		invariant(roundMaps, "Expected maps to be defined");
@@ -562,42 +586,12 @@ export function BracketMapListDialog(props: {
 			isFullScreen
 		>
 			<form
-				method="post"
-				action={formAction()}
 				class={styles.container}
 				onSubmit={(event) => {
 					event.preventDefault();
-					// React Router's fetcher went to "loading" once the action was done, which closed the dialog
-					void fetcher
-						.submit(new FormData(event.currentTarget, event.submitter), {
-							method: "post",
-						})
-						.finally(() => props.close());
+					void submit().finally(() => props.close());
 				}}
 			>
-				<input type="hidden" name="bracketIdx" value={props.bracketIdx} />
-				<input
-					type="hidden"
-					name="thirdPlaceMatchLinked"
-					value={thirdPlaceMatchLinked() ? "on" : "off"}
-				/>
-				<input
-					type="hidden"
-					name="isRealtime"
-					value={isRealtime() ? "on" : "off"}
-				/>
-				<input
-					type="hidden"
-					name="maps"
-					value={JSON.stringify(roundMapsInput())}
-				/>
-				{props.isPreparing && isEliminationType(props.bracket.type) ? (
-					<input
-						type="hidden"
-						name="eliminationTeamCount"
-						value={eliminationTeamCount() ?? -1}
-					/>
-				) : null}
 				<div>
 					<Show when={preparedMaps()}>
 						{(prepared) => (
@@ -792,18 +786,16 @@ export function BracketMapListDialog(props: {
 										enabled
 									</div>
 								) : (
-									<SubmitButton
+									<SendouButton
+										type="submit"
 										testId="confirm-finalize-bracket-button"
-										schema={bracketSchema}
-										_action={
-											props.isPreparing ? "PREPARE_MAPS" : "START_BRACKET"
-										}
+										isPending={isSubmitting()}
 										class="mx-auto mt-4"
 									>
 										{props.isPreparing
 											? t("common:actions.save")
 											: "Start the bracket"}
-									</SubmitButton>
+									</SendouButton>
 								)}
 							</>
 						)}

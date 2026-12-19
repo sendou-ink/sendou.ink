@@ -5,25 +5,25 @@ import {
 import { useUser } from "~/features/auth/core/user";
 import { useTournament } from "~/features/tournament/tournament-context";
 import * as PickBan from "~/features/tournament-bracket/core/PickBan";
-import { matchSchema } from "~/features/tournament-bracket/tournament-bracket-schemas";
-import { useActionSubmit } from "~/hooks/useActionSubmit";
 import { modesShort } from "~/modules/in-game-lists/modes";
 import type { ModeShort, StageId } from "~/modules/in-game-lists/types";
-import type { TournamentMatchLoaderData } from "../loaders/to.$id.matches.$mid.server";
-import { type MatchPageTeam, useMatch } from "../match-page-context";
+import {
+	type MatchPageTeam,
+	type TournamentMatchData,
+	useMatch,
+} from "../match-page-context";
 import { UndoReportButton } from "./TournamentMatchActionTab";
 import { RequestToButton } from "./TournamentMatchToRequest";
 
 type FromIndicator = NonNullable<PickBanMapOption["picker"]>;
 
 export function TournamentMatchActionPickBanTab(props: {
-	data: TournamentMatchLoaderData;
+	data: TournamentMatchData;
 	teams: [MatchPageTeam, MatchPageTeam];
 	turnOfResult: PickBan.TurnOfResult;
 }) {
 	const user = useUser();
 	const tournament = useTournament();
-	const banPick = useActionSubmit(matchSchema);
 	const match = useMatch();
 
 	const pickingTeam = () =>
@@ -108,7 +108,7 @@ export function TournamentMatchActionPickBanTab(props: {
 		<MatchActionPickBanTab
 			options={options()}
 			type={sharedActionType()}
-			isSubmitting={banPick.state() !== "idle"}
+			isSubmitting={match.mutations.banPick.pending()}
 			waitingFor={canPickBan() ? undefined : pickingTeam().name}
 			actionButtons={
 				<>
@@ -119,11 +119,12 @@ export function TournamentMatchActionPickBanTab(props: {
 				</>
 			}
 			onSubmit={({ map }) => {
-				banPick.submit("BAN_PICK", {
+				void match.mutations.banPick({
+					...match.ref(),
 					pickBanEventCount: props.data.pickBanEvents.length,
-					mode: map.mode ?? undefined,
-					stageId: map.stageId ?? undefined,
-					mapListIndex: map.nth !== undefined ? map.nth - 1 : undefined,
+					...(map.mode ? { mode: map.mode } : {}),
+					...(typeof map.stageId === "number" ? { stageId: map.stageId } : {}),
+					...(map.nth !== undefined ? { mapListIndex: map.nth - 1 } : {}),
 				});
 			}}
 		/>

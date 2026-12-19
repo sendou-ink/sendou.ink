@@ -2,19 +2,12 @@ import { beforeEach, describe, expect, test } from "vitest";
 import * as SQMatchFactory from "~/db/seed/factories/SQMatchFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { FULL_GROUP_SIZE } from "~/features/sendouq/q-constants";
-import { assertResponseErrored, callMutation } from "~/utils/Test";
+import { assertResponseErrored, callMutationAnswer } from "~/utils/Test";
 import * as ReportedWeaponRepository from "../ReportedWeaponRepository.server";
 import * as SQMatchRepository from "../SQMatchRepository.server";
 import * as mutations from "./q-match-mutations";
 
 const WEAPON_SPL_ID = 40;
-
-/** The mutation's answer, an error toast it throws included. */
-const answerOf = (call: Promise<unknown>) =>
-	call.then(
-		(response) => response as Response,
-		(error: Response) => error,
-	);
 
 const users = UserFactory.pool();
 const playerId = () => users.id(1);
@@ -35,16 +28,14 @@ describe("reportWeapon", () => {
 	});
 
 	const reportWeapon = (user = playerId()) =>
-		answerOf(
-			callMutation(
-				() =>
-					mutations.reportWeapon({
-						matchId,
-						mapIndex: 0,
-						weaponSplId: WEAPON_SPL_ID,
-					}),
-				{ user },
-			),
+		callMutationAnswer(
+			() =>
+				mutations.reportWeapon({
+					matchId,
+					mapIndex: 0,
+					weaponSplId: WEAPON_SPL_ID,
+				}),
+			{ user },
 		);
 
 	test("saves the weapon of a match in progress", async () => {

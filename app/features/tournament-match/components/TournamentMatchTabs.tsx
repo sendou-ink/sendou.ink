@@ -17,14 +17,15 @@ import { useUser } from "~/features/auth/core/user";
 import { useTournament } from "~/features/tournament/tournament-context";
 import * as PickBan from "~/features/tournament-bracket/core/PickBan";
 import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
-import { matchSchema } from "~/features/tournament-bracket/tournament-bracket-schemas";
 import { tournamentTeamToActiveRosterUserIds } from "~/features/tournament-bracket/tournament-bracket-utils";
-import { useActionSubmit } from "~/hooks/useActionSubmit";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { databaseTimestampToJavascriptTimestamp } from "~/utils/dates";
 import { tournamentTeamPage } from "~/utils/urls";
-import type { TournamentMatchLoaderData } from "../loaders/to.$id.matches.$mid.server";
-import { type MatchPageTeam, useMatch } from "../match-page-context";
+import {
+	type MatchPageTeam,
+	type TournamentMatchData,
+	useMatch,
+} from "../match-page-context";
 import { TournamentMatchActionPickBanTab } from "./TournamentMatchActionPickBanTab";
 import { TournamentMatchActionTab } from "./TournamentMatchActionTab";
 import { TournamentMatchAdminTab } from "./TournamentMatchAdminTab";
@@ -33,9 +34,7 @@ import { RequestToButton } from "./TournamentMatchToRequest";
 
 type MatchTabKey = (typeof TAB_KEYS)[keyof typeof TAB_KEYS];
 
-export function TournamentMatchTabs(props: {
-	data: TournamentMatchLoaderData;
-}) {
+export function TournamentMatchTabs(props: { data: TournamentMatchData }) {
 	const tournament = useTournament();
 	const user = useUser();
 	const match = useMatch();
@@ -80,7 +79,7 @@ export function TournamentMatchTabs(props: {
 }
 
 function BothTeamsTabs(props: {
-	data: TournamentMatchLoaderData;
+	data: TournamentMatchData;
 	teams: [MatchPageTeam, MatchPageTeam];
 	alertTabs: MatchTabKey[] | undefined;
 }) {
@@ -243,7 +242,7 @@ function resolveTimelineTeams(
 }
 
 function resolveTimelineMaps(
-	data: TournamentMatchLoaderData,
+	data: TournamentMatchData,
 	opponentOneId: number,
 	opponentTwoId: number,
 ): TimelineMap[] {
@@ -316,7 +315,7 @@ function resolveTimelineMaps(
 }
 
 function resolveTimelinePickBanData(
-	data: TournamentMatchLoaderData,
+	data: TournamentMatchData,
 	opponentOneId: number,
 	pickBanTeams:
 		| [ReturnType<Tournament["teamById"]>, ReturnType<Tournament["teamById"]>]
@@ -395,7 +394,7 @@ function slotOfEvent({
 	maps,
 }: {
 	eventIndex: number;
-	maps: NonNullable<TournamentMatchLoaderData["match"]["roundMaps"]>;
+	maps: NonNullable<TournamentMatchData["match"]["roundMaps"]>;
 }): number {
 	switch (maps.pickBan) {
 		case "BAN_2":
@@ -424,13 +423,12 @@ function slotOfEvent({
 }
 
 function TournamentMatchRosterTab(props: {
-	data: TournamentMatchLoaderData;
+	data: TournamentMatchData;
 	children?: JSX.Element;
 }) {
 	const { t } = useTranslation(["tournament"]);
 	const tournament = useTournament();
 	const user = useUser();
-	const setActiveRoster = useActionSubmit(matchSchema);
 	const match = useMatch();
 
 	function rosterTeamData(team: MatchPageTeam) {
@@ -494,7 +492,8 @@ function TournamentMatchRosterTab(props: {
 			(userId) => !subbedOut.includes(userId),
 		);
 
-		setActiveRoster.submit("SET_ACTIVE_ROSTER", {
+		void match.mutations.setActiveRoster({
+			...match.ref(),
 			roster: activeRoster,
 			teamId,
 		});
@@ -521,7 +520,7 @@ function TournamentMatchRosterTab(props: {
 					: false,
 			]}
 			onSubbedOutChange={handleSubbedOutChange}
-			isSubmitting={setActiveRoster.state() !== "idle"}
+			isSubmitting={match.mutations.setActiveRoster.pending()}
 			teams={[
 				match.teams()[0] ? rosterTeamData(match.teams()[0]!) : tbdTeam(),
 				match.teams()[1] ? rosterTeamData(match.teams()[1]!) : tbdTeam(),

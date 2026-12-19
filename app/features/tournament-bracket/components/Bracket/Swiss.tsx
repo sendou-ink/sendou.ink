@@ -1,5 +1,6 @@
 import { createMemo, For, Show } from "solid-js";
-import { ActionButton } from "~/components/ActionButton";
+import { SendouButton } from "~/components/elements/Button";
+import { FormWithConfirm } from "~/components/FormWithConfirm";
 import { useUser } from "~/features/auth/core/user";
 import {
 	useBracketExpanded,
@@ -7,8 +8,9 @@ import {
 } from "~/features/tournament/tournament-context";
 import * as Engine from "~/features/tournament-bracket/core/engine";
 import type { MatchData as MatchType } from "~/features/tournament-bracket/core/engine/types";
+import { useMutation } from "~/hooks/useMutation";
+import * as mutations from "../../api/tournament-bracket-mutations";
 import type { Bracket as BracketType } from "../../core/Bracket";
-import { bracketSchema } from "../../tournament-bracket-schemas";
 import { bracketGroups, GroupTabs } from "./GroupTabs";
 import { Match } from "./Match";
 import { PlacementsTable } from "./PlacementsTable";
@@ -27,6 +29,8 @@ export function SwissBracket(props: {
 	const tournament = useTournament();
 	const { bracketExpanded } = useBracketExpanded();
 	const { censored, matchCensorLevel } = useBracketSpoilerCensor();
+	const advanceBracket = useMutation(mutations.advanceBracket);
+	const unadvanceBracket = useMutation(mutations.unadvanceBracket);
 
 	const groups = () => bracketGroups(props.bracket);
 	// group of the shipped matches rather than the search param's, so a switch shows once its matches loaded
@@ -154,39 +158,43 @@ export function SwissBracket(props: {
 												matches={ongoingMatches()}
 											/>
 											{roundThatCanBeStartedId() === round().id ? (
-												<ActionButton
-													schema={bracketSchema}
-													action="ADVANCE_BRACKET"
-													fields={{
-														groupId: selectedGroupId(),
-														bracketIdx: props.bracketIdx,
-													}}
+												<SendouButton
 													testId="start-round-button"
+													isPending={advanceBracket.pending()}
+													onClick={() =>
+														void advanceBracket({
+															tournamentId: tournament().ctx.id,
+															groupId: selectedGroupId(),
+															bracketIdx: props.bracketIdx,
+														})
+													}
 												>
 													Start round
-												</ActionButton>
+												</SendouButton>
 											) : null}
 											{someMatchOngoing(matches()) &&
 											tournament().isOrganizer(user()) &&
 											roundI() > 0 ? (
-												<ActionButton
-													schema={bracketSchema}
-													action="UNADVANCE_BRACKET"
-													fields={{
-														groupId: selectedGroupId(),
-														roundId: round().id,
-														bracketIdx: props.bracketIdx,
-													}}
-													confirm={{
-														dialogHeading: `Delete all matches of round ${round().number}?`,
-													}}
-													variant="minimal-destructive"
-													class="small-text mb-4"
-													size="small"
-													testId="reset-round-button"
+												<FormWithConfirm
+													dialogHeading={`Delete all matches of round ${round().number}?`}
+													onConfirm={() =>
+														void unadvanceBracket({
+															tournamentId: tournament().ctx.id,
+															groupId: selectedGroupId(),
+															roundId: round().id,
+															bracketIdx: props.bracketIdx,
+														})
+													}
 												>
-													Reset round
-												</ActionButton>
+													<SendouButton
+														variant="minimal-destructive"
+														class="small-text mb-4"
+														size="small"
+														testId="reset-round-button"
+													>
+														Reset round
+													</SendouButton>
+												</FormWithConfirm>
 											) : null}
 										</div>
 										<div class="stack horizontal md lg-row flex-wrap">

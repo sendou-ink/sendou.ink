@@ -172,6 +172,22 @@ export async function callMutation<T>(
 	return isResponseEnvelope(result) ? (result.value as T) : result;
 }
 
+/**
+ * {@link callMutation} for asserting on how a mutation answered: the `Response` of an error toast or a redirect it
+ * threw resolves like one it returned. Anything else it throws still fails the test.
+ */
+export async function callMutationAnswer<T>(
+	call: () => Promise<T>,
+	options: { user?: TestUser } = {},
+): Promise<T | Response> {
+	try {
+		return await callMutation(call, options);
+	} catch (error) {
+		if (error instanceof Response) return error;
+		throw error;
+	}
+}
+
 export function wrappedLoader<T>({
 	loader,
 }: {
@@ -228,8 +244,8 @@ export function wrappedLoader<T>({
 }
 
 /** Asserts the response is an error toast redirect (via `errorToastIfFalsy` etc.), optionally with the given message. */
-export function assertResponseErrored(response: Response, message?: string) {
-	if (!response) {
+export function assertResponseErrored(response: unknown, message?: string) {
+	if (!(response instanceof Response)) {
 		throw new Error(`Expected a Response, got: ${response}`);
 	}
 

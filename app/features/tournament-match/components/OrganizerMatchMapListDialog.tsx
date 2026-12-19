@@ -6,12 +6,15 @@ import { SendouDialog } from "~/components/elements/Dialog";
 import { Map as MapIcon } from "~/components/icons/lucide";
 import { useTournament } from "~/features/tournament/tournament-context";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import type { TournamentMatchLoaderData } from "../loaders/to.$id.matches.$mid.server";
-import { type MatchPageTeam, useMatch } from "../match-page-context";
+import {
+	type MatchPageTeam,
+	type TournamentMatchData,
+	useMatch,
+} from "../match-page-context";
 import { pickInfoText } from "../tournament-match-utils";
 
 export function OrganizerMatchMapListDialog(props: {
-	data: TournamentMatchLoaderData;
+	data: TournamentMatchData;
 }) {
 	const match = useMatch();
 
@@ -29,7 +32,7 @@ export function OrganizerMatchMapListDialog(props: {
 }
 
 function MapListDialog(props: {
-	data: TournamentMatchLoaderData;
+	data: TournamentMatchData;
 	teams: [MatchPageTeam, MatchPageTeam];
 }) {
 	const { t } = useTranslation(["game-misc", "tournament"]);

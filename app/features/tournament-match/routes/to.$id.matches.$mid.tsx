@@ -1,15 +1,16 @@
-import { Show } from "solid-js";
+import type { RouteProps } from "@solidjs/router";
+import { createMemo, Show } from "solid-js";
 import { containerClassName } from "~/components/Main";
 import { MatchPage } from "~/components/match-page/MatchPage";
-import { useTopicRevalidation } from "~/features/chat/chat-hooks";
+import { useLiveQueries } from "~/features/chat/chat-hooks";
+import { useEventsTopic } from "~/features/events/events-hooks";
 import { useTournament } from "~/features/tournament/tournament-context";
 import { tournamentStationsChannel } from "~/features/tournament-stations/tournament-stations-utils";
-import { useLoaderData } from "~/glue/matches";
 import type { SendouRouteHandle } from "~/utils/remix.server";
+import * as queries from "../api/tournament-match-queries";
 import { TournamentMatchBanner } from "../components/TournamentMatchBanner";
 import { TournamentMatchHeader } from "../components/TournamentMatchHeader";
 import { TournamentMatchTabs } from "../components/TournamentMatchTabs";
-import type { loader } from "../loaders/to.$id.matches.$mid.server";
 import { MatchPageProvider } from "../match-page-context";
 import { tournamentMatchChannel } from "../tournament-match-utils";
 
@@ -17,28 +18,47 @@ export const handle: SendouRouteHandle = {
 	i18n: ["q", "user", "schedule"],
 };
 
-export default function TournamentMatchPage() {
-	const data = useLoaderData<typeof loader>();
+export default function TournamentMatchPage(
+	props: RouteProps<"/to/:id/matches/:mid">,
+) {
 	const tournament = useTournament();
+	const matchData = createMemo(() =>
+		queries.tournamentMatch(props.params.id, props.params.mid),
+	);
+	const reportedWeapons = createMemo(() =>
+		queries.tournamentMatchReportedWeapons(props.params.id, props.params.mid),
+	);
+	const data = createMemo(() => ({
+		...matchData(),
+		reportedWeapons: reportedWeapons(),
+	}));
 
-	useTopicRevalidation(
-		() => tournamentMatchChannel(data.match.id),
+	// the chat rooms too: the set's opens once both of its teams are known
+	useLiveQueries([
+		queries.tournamentMatch.key,
+		queries.tournamentMatchReportedWeapons.key,
+		queries.tournamentMatchChatRooms.key,
+	]);
+	useEventsTopic(
+		() => tournamentMatchChannel(data().match.id),
 		() => !tournament().ctx.isFinalized,
 	);
-	useTopicRevalidation(
+	useEventsTopic(
 		() => tournamentStationsChannel(tournament().ctx.id),
 		() =>
-			tournament().isLan && !tournament().ctx.isFinalized && !data.matchIsOver,
+			tournament().isLan &&
+			!tournament().ctx.isFinalized &&
+			!data().matchIsOver,
 	);
 
 	return (
-		<MatchPageProvider data={data}>
+		<MatchPageProvider data={data()}>
 			<MatchPage class={containerClassName("normal")}>
-				<TournamentMatchHeader data={data} />
-				<Show when={data.match.id} keyed>
-					{(_matchId) => <TournamentMatchBanner data={data} />}
+				<TournamentMatchHeader data={data()} />
+				<Show when={data().match.id} keyed>
+					{(_matchId) => <TournamentMatchBanner data={data()} />}
 				</Show>
-				<TournamentMatchTabs data={data} />
+				<TournamentMatchTabs data={data()} />
 			</MatchPage>
 		</MatchPageProvider>
 	);

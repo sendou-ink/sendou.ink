@@ -48,21 +48,18 @@ import type { TournamentMaplistSource } from "~/modules/tournament-map-list-gene
 import { databaseTimestampToDate } from "~/utils/dates";
 import * as LeagueScheduling from "../core/LeagueScheduling";
 import * as MatchMapPreview from "../core/MatchMapPreview";
-import type { TournamentMatchLoaderData } from "../loaders/to.$id.matches.$mid.server";
-import { useMatch } from "../match-page-context";
+import { type TournamentMatchData, useMatch } from "../match-page-context";
 import { resolveHostingTeam } from "../tournament-match-utils";
 
 interface BannerJoinInfo {
-	station?: TournamentMatchLoaderData["station"];
+	station?: TournamentMatchData["station"];
 	startsIn?: string | null;
 	joinPool?: string | null;
 	joinPass?: string | null;
 	host?: { name: string; avatarUrl?: string } | null;
 }
 
-export function TournamentMatchBanner(props: {
-	data: TournamentMatchLoaderData;
-}) {
+export function TournamentMatchBanner(props: { data: TournamentMatchData }) {
 	const { t } = useTranslation(["tournament"]);
 	const { formatter: leagueRoundDateFormatter } = useDateTimeFormat(
 		{
@@ -415,9 +412,7 @@ export function TournamentMatchBanner(props: {
 	);
 }
 
-function TournamentMatchBannerTopRow(props: {
-	data: TournamentMatchLoaderData;
-}) {
+function TournamentMatchBannerTopRow(props: { data: TournamentMatchData }) {
 	const tournament = useTournament();
 	const currentTime = useAutoRerender("ten seconds");
 	const match = useMatch();
@@ -596,7 +591,7 @@ function resolveCurrentMinutes({
 	tournament,
 	currentTime,
 }: {
-	data: TournamentMatchLoaderData;
+	data: TournamentMatchData;
 	tournament: Tournament;
 	currentTime: Date;
 }): number {
@@ -616,7 +611,7 @@ function resolveCurrentSessionStartedAt({
 	data,
 	tournament,
 }: {
-	data: TournamentMatchLoaderData;
+	data: TournamentMatchData;
 	tournament: Tournament;
 }): number | null {
 	const lastGameStartedAt =
@@ -660,7 +655,7 @@ function resolveCurrentSessionStartedAt({
 }
 
 function resolvePickBanBanner(
-	data: TournamentMatchLoaderData,
+	data: TournamentMatchData,
 	tournament: Tournament,
 	t: TFunction<["tournament"]>,
 ): { isBan: boolean; header: string; subtitle: string } | null {
@@ -732,7 +727,7 @@ function resolveDroppedOutTeamName({
 	data,
 	tournament,
 }: {
-	data: TournamentMatchLoaderData;
+	data: TournamentMatchData;
 	tournament: Tournament;
 }): string | null {
 	if (!data.matchIsOver || data.results.length > 0) return null;
@@ -755,7 +750,7 @@ function resolveBannerGames({
 	data,
 	upcomingMaps,
 }: {
-	data: TournamentMatchLoaderData;
+	data: TournamentMatchData;
 	/** Without a map list yet, these are every game from the first one with a settled map. */
 	upcomingMaps?: Array<{ map: { mode: ModeShort } }>;
 }): Array<{ mode: ModeShort | null }> {
@@ -782,7 +777,7 @@ function resolveBannerGames({
 
 /** LAN matches: the banner's arrows step through the maps of the match's upcoming games. */
 function useMapPreview(args: {
-	data: () => TournamentMatchLoaderData;
+	data: () => TournamentMatchData;
 	current: () => { gameIndex: number; isMapShown: boolean };
 }) {
 	const tournament = useTournament();
