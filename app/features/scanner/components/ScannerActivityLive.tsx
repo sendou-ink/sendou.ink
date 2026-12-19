@@ -3,7 +3,10 @@
  * header the first time its popover opens: this is what pulls the capture's
  * code in on pages other than the scanner's own.
  */
+import { useLocation } from "react-router";
+import { reportPageView } from "~/features/analytics/usePageViewReporting";
 import { useUser } from "~/features/auth/core/user";
+import { SCANNER_PAGE } from "~/utils/urls";
 import type { ScannerActivityState } from "../scanner-activity";
 import { useBroadcastLink } from "./broadcast-link";
 import { useClips } from "./clips-feed";
@@ -29,6 +32,7 @@ export function ScannerActivityLive() {
 	const clips = useClips();
 	const user = useUser();
 	const broadcastLink = useBroadcastLink();
+	const { pathname } = useLocation();
 
 	const session = live.status === "running" ? currentSession(feed) : null;
 	const built = session?.built ?? [];
@@ -86,6 +90,7 @@ export function ScannerActivityLive() {
 					setUploadUser(user ? { id: user.id } : null);
 					settleClipStore();
 					void startCapture();
+					if (pathname !== SCANNER_PAGE) reportPageView(SCANNER_PAGE);
 				},
 				stop: stopCapture,
 			}}

@@ -7,9 +7,14 @@ export function usePageViewReporting() {
 	const { pathname } = useLocation();
 
 	React.useEffect(() => {
-		fetch(pathname, {
-			headers: { [PAGE_VIEW_HEADER]: "1" },
-			keepalive: true,
-		}).catch(() => {});
+		reportPageView(pathname);
 	}, [pathname]);
+}
+
+/** Counts a view of the page at `pathname` (`pageViewMiddleware`), also for a feature used without visiting its page, e.g. the scanner started from the header. */
+export function reportPageView(pathname: string) {
+	fetch(pathname, {
+		headers: { [PAGE_VIEW_HEADER]: "1" },
+		keepalive: true,
+	}).catch(() => {});
 }
