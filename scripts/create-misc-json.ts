@@ -20,19 +20,15 @@ const __dirname = path.dirname(__filename);
 const BADGE_DIR = path.join(__dirname, "badge");
 const OUTPUT_DIR = path.join(__dirname, "output");
 
+/** Pair and Underground Salmon Run grade badges only exist in the 1.0.0 files, no player can own them */
+const UNOBTAINABLE_BADGE_ID_PREFIXES = [
+	"CoopGrade_Pair_",
+	"CoopGrade_Underground_",
+];
+
 const BADGE_TEMPLATE_RULES = [
 	{
 		prefix: "CoopGrade_Normal_",
-		templateKey: "CoopGrade_Normal_",
-		lookupDict: "CommonMsg/Coop/CoopStageName",
-	},
-	{
-		prefix: "CoopGrade_Pair_",
-		templateKey: "CoopGrade_Normal_",
-		lookupDict: "CommonMsg/Coop/CoopStageName",
-	},
-	{
-		prefix: "CoopGrade_Underground_",
 		templateKey: "CoopGrade_Normal_",
 		lookupDict: "CommonMsg/Coop/CoopStageName",
 	},
@@ -236,6 +232,10 @@ function generateBadgeData(langDicts: LangDicts) {
 		.filter((f) => f.endsWith(".png"));
 	const badgeIds = badgeFiles
 		.map((f) => f.replace("Badge_", "").replace(".png", ""))
+		.filter(
+			(id) =>
+				!UNOBTAINABLE_BADGE_ID_PREFIXES.some((prefix) => id.startsWith(prefix)),
+		)
 		.sort();
 
 	for (const langCode of LANG_JSONS_TO_CREATE) {
