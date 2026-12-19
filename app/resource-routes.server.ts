@@ -29,11 +29,6 @@ const userPage = async () => [
 	(await import("./features/user-page/user-page-middleware.server"))
 		.userPageMiddleware,
 ];
-const streamQueueSubmitter = async () => [
-	(
-		await import("./utils/request-context-middleware.server")
-	).submitterPageContextMiddleware((params) => `/to/${params.id}/admin/stream`),
-];
 const timezone = async () => [
 	(await import("./features/timezone/timezone-middleware.server"))
 		.timezoneMiddleware,
@@ -127,15 +122,6 @@ export const resourceRoutes: Record<ResourcePattern, ResourceRouteEntry> = {
 			import(
 				"./features/tournament-stations/routes/to.$id.stations.display.stream"
 			),
-	},
-	"/to/:id/stream-queue": {
-		load: () =>
-			import("./features/tournament-stream-queue/routes/to.$id.stream-queue"),
-		middleware: streamQueueSubmitter,
-	},
-	"/to/:id/admin/import-teams": {
-		load: () =>
-			import("./features/tournament-admin/routes/to.$id.admin.import-teams"),
 	},
 	"/to/:id/subs": {
 		load: () => import("./features/tournament-subs/routes/to.$id.subs"),

@@ -1,8 +1,7 @@
-import { useIsRouting } from "@solidjs/router";
+import { type RouteProps, useIsRouting } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
 import * as R from "remeda";
 import { createMemo, createSignal, For, Show } from "solid-js";
-import { ActionButton } from "~/components/ActionButton";
 import { Alert } from "~/components/Alert";
 import { Avatar } from "~/components/Avatar";
 import { sortableAttributes } from "~/components/DragAndDrop";
@@ -20,14 +19,17 @@ import { useTournament } from "~/features/tournament/tournament-context";
 import * as AbDivisions from "~/features/tournament-bracket/core/AbDivisions";
 import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import type { TournamentTeamFull } from "~/features/tournament-bracket/core/Tournament.server";
-import { UserCard } from "~/features/user-card/components/UserCard";
-import { useLoaderData } from "~/glue/matches";
+import {
+	UserCard,
+	UserCardsContext,
+} from "~/features/user-card/components/UserCard";
 import { createSeededSignal } from "~/hooks/seeded-signal";
+import { type Mutation, useMutation } from "~/hooks/useMutation";
 import { arrayMove } from "~/utils/arrays";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { ordinalToRoundedSp } from "../../mmr/mmr-utils";
-import type { loader } from "../loaders/to.$id.admin.seeds.server";
-import { adminSeedsActionSchema } from "../tournament-admin-schemas";
+import * as mutations from "../api/tournament-admin-mutations";
+import * as queries from "../api/tournament-admin-queries";
 import { createVerticalSort } from "../vertical-sort";
 import styles from "./to.$id.admin.seeds.module.css";
 
@@ -41,19 +43,34 @@ const AB_DIVISION_RADIO_OPTIONS = [
 	{ value: "1", label: "B" },
 ] as const;
 
-export default function TournamentAdminSeedsPage() {
+export default function TournamentAdminSeedsPage(
+	props: RouteProps<"/to/:id/admin/seeds">,
+) {
+	const data = createMemo(() => queries.tournamentAdminSeeds(props.params.id));
+
+	return (
+		<UserCardsContext value={() => data().userCards}>
+			<SeedsView data={data()} />
+		</UserCardsContext>
+	);
+}
+
+function SeedsView(props: { data: queries.TournamentAdminSeedsData }) {
 	const tournament = useTournament();
-	const data = useLoaderData<typeof loader>();
+	const data = () => props.data;
+	// the page's, as the dialogs remount once what they saved lands
+	const updateStartingBrackets = useMutation(mutations.updateStartingBrackets);
+	const updateAbDivisions = useMutation(mutations.updateAbDivisions);
 	const isRouting = useIsRouting();
 	// initialised once, as React's useState: later loader data does not reset the order being edited
 	const [localTeamOrder, setTeamOrder] = createSeededSignal<number[]>(() =>
-		data.teams.map((t) => t.id),
+		data().teams.map((t) => t.id),
 	);
 	const teamOrder = createMemo(
 		() =>
 			reconcileTeamOrder(
 				localTeamOrder(),
-				data.teams.map((t) => t.id),
+				data().teams.map((t) => t.id),
 			),
 		{ equals: R.isDeepEqual },
 	);
@@ -80,25 +97,25 @@ export default function TournamentAdminSeedsPage() {
 	});
 
 	const newTeamIds = createMemo(() =>
-		computeNewTeamIds(data.teams, data.seedingSnapshot),
+		computeNewTeamIds(data().teams, data().seedingSnapshot),
 	);
 	const newPlayersByTeam = createMemo(() =>
-		computeNewPlayers(data.teams, data.seedingSnapshot),
+		computeNewPlayers(data().teams, data().seedingSnapshot),
 	);
 	const removedPlayersByTeam = createMemo(() =>
-		computeRemovedPlayers(data.teams, data.seedingSnapshot),
+		computeRemovedPlayers(data().teams, data().seedingSnapshot),
 	);
 
 	const teamsSorted = createMemo(() => {
 		const order = teamOrder();
 
-		return [...data.teams].sort(
+		return [...data().teams].sort(
 			(a, b) => order.indexOf(a.id) - order.indexOf(b.id),
 		);
 	});
 
 	const activeTeam = () =>
-		data.teams.find((team) => team.id === activeTeamId()) ?? null;
+		data().teams.find((team) => team.id === activeTeamId()) ?? null;
 
 	const isOutOfOrder = (
 		team: TournamentTeamFull,
@@ -116,7 +133,7 @@ export default function TournamentAdminSeedsPage() {
 		return Boolean(previousTeam.avgSeedingSkillOrdinal);
 	};
 
-	const noOrganizerSetSeeding = () => data.teams.every((team) => !team.seed);
+	const noOrganizerSetSeeding = () => data().teams.every((team) => !team.seed);
 
 	const handleSeedChange = (teamId: number, newSeed: number) => {
 		if (newSeed < 1) return;
@@ -135,7 +152,7 @@ export default function TournamentAdminSeedsPage() {
 	};
 
 	const sortAllBySp = () => {
-		const sortedTeams = [...data.teams].sort((a, b) => {
+		const sortedTeams = [...data().teams].sort((a, b) => {
 			if (
 				a.avgSeedingSkillOrdinal !== null &&
 				b.avgSeedingSkillOrdinal !== null
@@ -152,15 +169,17 @@ export default function TournamentAdminSeedsPage() {
 
 	// remounts the dialogs (dropping their unsaved edits) when the saved values change, as React's `key`
 	const startingBracketsKey = () =>
-		`starting:${data.teams
-			.map((team) => `${team.id}-${team.startingBracketIdx ?? 0}`)
+		`starting:${data()
+			.teams.map((team) => `${team.id}-${team.startingBracketIdx ?? 0}`)
 			.join()}`;
 	const abDivisionsKey = () =>
-		`ab:${data.teams.map((team) => `${team.id}-${team.abDivision ?? -1}`).join()}`;
+		`ab:${data()
+			.teams.map((team) => `${team.id}-${team.abDivision ?? -1}`)
+			.join()}`;
 
 	return (
 		<div class="stack lg">
-			<SeedAlert teamOrder={teamOrder()} teams={data.teams} />
+			<SeedAlert teamOrder={teamOrder()} teams={data().teams} />
 			<div>
 				{noOrganizerSetSeeding() ? (
 					<div class="text-lighter text-xs">
@@ -182,13 +201,23 @@ export default function TournamentAdminSeedsPage() {
 			</div>
 			{tournament().isMultiStartingBracket ? (
 				<Show when={startingBracketsKey()} keyed>
-					{(_key) => <StartingBracketDialog teams={data.teams} />}
+					{(_key) => (
+						<StartingBracketDialog
+							teams={data().teams}
+							save={updateStartingBrackets}
+						/>
+					)}
 				</Show>
 			) : null}
 			{hasAbDivisionsStartingBracket(tournament()) ? (
 				<>
 					<Show when={abDivisionsKey()} keyed>
-						{(_key) => <AbDivisionsDialog teams={data.teams} />}
+						{(_key) => (
+							<AbDivisionsDialog
+								teams={data().teams}
+								save={updateAbDivisions}
+							/>
+						)}
 					</Show>
 					<AbDivisionImbalanceWarning />
 				</>
@@ -319,7 +348,10 @@ function SeedingDraggable(props: {
 	);
 }
 
-function StartingBracketDialog(props: { teams: TournamentTeamFull[] }) {
+function StartingBracketDialog(props: {
+	teams: TournamentTeamFull[];
+	save: Mutation<Parameters<typeof mutations.updateStartingBrackets>, unknown>;
+}) {
 	const tournament = useTournament();
 
 	const [isOpen, setIsOpen] = createSignal(false);
@@ -424,15 +456,19 @@ function StartingBracketDialog(props: { teams: TournamentTeamFull[] }) {
 							</For>
 						</tbody>
 					</Table>
-					<ActionButton
-						schema={adminSeedsActionSchema}
-						action="UPDATE_STARTING_BRACKETS"
-						fields={{ startingBrackets: teamStartingBrackets() }}
+					<SendouButton
 						size="big"
 						testId="set-starting-brackets-submit-button"
+						isPending={props.save.pending()}
+						onClick={() =>
+							void props.save({
+								tournamentId: tournament().ctx.id,
+								startingBrackets: teamStartingBrackets(),
+							})
+						}
 					>
 						Save
-					</ActionButton>
+					</SendouButton>
 				</div>
 			</SendouDialog>
 		</div>
@@ -499,7 +535,11 @@ function AbDivisionImbalanceWarning() {
 
 type AbDivisionValue = 0 | 1 | null;
 
-function AbDivisionsDialog(props: { teams: TournamentTeamFull[] }) {
+function AbDivisionsDialog(props: {
+	teams: TournamentTeamFull[];
+	save: Mutation<Parameters<typeof mutations.updateAbDivisions>, unknown>;
+}) {
+	const tournament = useTournament();
 	const [isOpen, setIsOpen] = createSignal(false);
 	// initialised once, the parent remounts this dialog when the saved divisions change
 	const [teamAbDivisions, setTeamAbDivisions] = createSeededSignal<
@@ -590,15 +630,19 @@ function AbDivisionsDialog(props: { teams: TournamentTeamFull[] }) {
 							</For>
 						</tbody>
 					</Table>
-					<ActionButton
-						schema={adminSeedsActionSchema}
-						action="UPDATE_AB_DIVISIONS"
-						fields={{ abDivisions: teamAbDivisions() }}
+					<SendouButton
 						size="big"
 						testId="set-ab-divisions-submit-button"
+						isPending={props.save.pending()}
+						onClick={() =>
+							void props.save({
+								tournamentId: tournament().ctx.id,
+								abDivisions: teamAbDivisions(),
+							})
+						}
 					>
 						Save
-					</ActionButton>
+					</SendouButton>
 				</div>
 			</SendouDialog>
 		</div>
@@ -609,6 +653,8 @@ function SeedAlert(props: {
 	teamOrder: number[];
 	teams: TournamentTeamFull[];
 }) {
+	const tournament = useTournament();
+	const updateSeeds = useMutation(mutations.updateSeeds);
 	const teamOrderChanged = createMemo(() => {
 		const bracketIdxById = new Map(
 			props.teams.map((team) => [team.id, team.startingBracketIdx ?? 0]),
@@ -633,15 +679,20 @@ function SeedAlert(props: {
 			<Alert
 				variation={teamOrderChanged() ? "WARNING" : "INFO"}
 				action={
-					<ActionButton
-						schema={adminSeedsActionSchema}
-						action="UPDATE_SEEDS"
-						fields={{ seeds: props.teamOrder }}
+					<SendouButton
 						isDisabled={!teamOrderChanged()}
+						isPending={updateSeeds.pending()}
 						size="small"
+						testId="submit-button"
+						onClick={() =>
+							void updateSeeds({
+								tournamentId: tournament().ctx.id,
+								seeds: props.teamOrder,
+							})
+						}
 					>
 						Save seeds
-					</ActionButton>
+					</SendouButton>
 				}
 			>
 				{teamOrderChanged()

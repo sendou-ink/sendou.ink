@@ -1,4 +1,4 @@
-import { createSignal } from "solid-js";
+import { createSignal, Loading } from "solid-js";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { TournamentProvider } from "~/features/tournament/tournament-context";
@@ -6,7 +6,16 @@ import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import { render } from "~/utils/test-render";
 import TournamentAdminRegistrationPage from "./to.$id.admin.registration.$tid";
 
-// the action and the search route are stood in for by the fetcher: a load answers the search
+vi.mock("../api/tournament-admin-mutations", () => ({
+	upsertRegistration: async () => {},
+}));
+// no team -> "add new team" flow, where the roster is built via user search
+vi.mock("../api/tournament-admin-queries", () => ({
+	tournamentAdminRegistration: async () => ({ team: null }),
+	tournamentImportableTeams: async () => ({ teams: [] }),
+}));
+
+// the search route is stood in for by the fetcher: a load answers the search
 vi.mock("~/glue/fetcher", () => ({
 	useFetcher: () => {
 		const [data, setData] = createSignal<unknown>(undefined);
@@ -29,9 +38,6 @@ const tournament = {
 	canEditTournamentNames: (): boolean => false,
 } as unknown as Tournament;
 
-// no team -> "add new team" flow, where the roster is built via user search
-const LOADER_DATA = { team: null };
-
 const GREY = {
 	type: "user" as const,
 	id: 5,
@@ -53,12 +59,15 @@ function searchResponse(href: string) {
 	};
 }
 
+const pageProps = {
+	params: { id: "1" },
+} as unknown as Parameters<typeof TournamentAdminRegistrationPage>[0];
+
 function renderPage() {
-	return render(() => <TournamentAdminRegistrationPage />, {
-		loaderData: LOADER_DATA,
+	return render(() => <TournamentAdminRegistrationPage {...pageProps} />, {
 		wrapper: (props) => (
 			<TournamentProvider tournament={tournament}>
-				{props.children}
+				<Loading>{props.children}</Loading>
 			</TournamentProvider>
 		),
 	});

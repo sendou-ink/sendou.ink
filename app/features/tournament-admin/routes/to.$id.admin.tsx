@@ -24,14 +24,12 @@ import { containerClassName } from "~/components/Main";
 import { Redirect } from "~/components/Redirect";
 import { DANGEROUS_CAN_ACCESS_DEV_CONTROLS } from "~/features/admin/core/dev-controls";
 import { useUser } from "~/features/auth/core/user";
+import * as calendarMutations from "~/features/calendar/api/calendar-event-mutations";
 import { tournamentEditPage } from "~/features/calendar/calendar-urls";
 import { useTournament } from "~/features/tournament/tournament-context";
+import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import {
-	calendarEventPage,
-	tournamentAdminPage,
-	tournamentPage,
-} from "~/utils/urls";
+import { tournamentAdminPage, tournamentPage } from "~/utils/urls";
 import styles from "./to.$id.admin.module.css";
 
 type AdminTab =
@@ -51,6 +49,7 @@ export default function TournamentAdminLayout(props: {
 	const tournament = useTournament();
 	const user = useUser();
 	const location = useLocation();
+	const deleteEvent = useMutation(calendarMutations.deleteEvent);
 
 	const isOrganizer = () => tournament().isOrganizer(user());
 	const showReopen = () =>
@@ -109,14 +108,14 @@ export default function TournamentAdminLayout(props: {
 							dialogHeading={t("calendar:actions.delete.confirm", {
 								name: tournament().ctx.name,
 							})}
-							action={calendarEventPage(tournament().ctx.eventId)}
+							onConfirm={() => void deleteEvent(tournament().ctx.eventId)}
 							submitButtonTestId="delete-submit-button"
 						>
 							<SendouButton
 								class="ml-auto"
 								size="small"
 								variant="minimal-destructive"
-								type="submit"
+								isPending={deleteEvent.pending()}
 							>
 								{t("calendar:actions.delete")}
 							</SendouButton>

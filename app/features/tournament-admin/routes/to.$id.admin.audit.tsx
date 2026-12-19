@@ -1,4 +1,5 @@
-import { For, Show } from "solid-js";
+import type { RouteProps } from "@solidjs/router";
+import { createMemo, For, Show } from "solid-js";
 import { Label } from "~/components/Label";
 import { LocaleTime } from "~/components/LocaleTime";
 import { Pagination } from "~/components/Pagination";
@@ -9,14 +10,15 @@ import {
 	type TournamentAuditLogType,
 } from "~/features/tournament/tournament-constants";
 import { useTournament } from "~/features/tournament/tournament-context";
-import { useLoaderData } from "~/glue/matches";
 import { useSearchParamPagination } from "~/hooks/useSearchParamPagination";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { useSearchParamsTyped } from "~/modules/search-params/hooks";
+import {
+	useLocationSearchParams,
+	useSearchParamsTyped,
+} from "~/modules/search-params/hooks";
 import type { CommonUser } from "~/utils/kysely.server";
-import type { SerializeFrom } from "~/utils/remix";
 import { tournamentTeamPage } from "~/utils/urls";
-import type { TournamentAdminAuditLoader } from "../loaders/to.$id.admin.audit.server";
+import * as queries from "../api/tournament-admin-queries";
 import { tournamentAuditSearchParams } from "../tournament-admin-search-params";
 import styles from "./to.$id.admin.audit.module.css";
 
@@ -28,64 +30,62 @@ const WHEN_FORMAT_OPTIONS = {
 	minute: "numeric",
 } as const;
 
-export default function TournamentAdminAuditLog() {
+export default function TournamentAdminAuditLog(
+	props: RouteProps<"/to/:id/admin/audit">,
+) {
 	const { t } = useTranslation(["tournament"]);
-	const data = useLoaderData<TournamentAdminAuditLoader>();
-	const auditLog = () => data?.auditLog;
+	const filters = useLocationSearchParams(tournamentAuditSearchParams);
+	const log = createMemo(() =>
+		queries.tournamentAuditLog(props.params.id, filters()),
+	);
 
 	const pagination = useSearchParamPagination({
 		definition: tournamentAuditSearchParams,
-		currentPage: () => auditLog()?.currentPage ?? 1,
-		pagesCount: () => auditLog()?.pagesCount ?? 1,
+		currentPage: () => log().currentPage,
+		pagesCount: () => log().pagesCount,
 	});
 
 	return (
-		<Show when={auditLog()}>
-			{(log) => (
-				<div class="stack md">
-					<AuditLogFilters teams={log().teams} />
-					{log().events.length === 0 ? (
-						<div class="text-lighter text-sm">
-							{t("tournament:admin.audit.empty")}
-						</div>
-					) : (
-						<>
-							<Table>
-								<thead>
-									<tr>
-										<th>{t("tournament:admin.audit.column.when")}</th>
-										<th>{t("tournament:admin.audit.column.event")}</th>
-										<th>{t("tournament:admin.audit.column.team")}</th>
-										<th>{t("tournament:admin.audit.column.actor")}</th>
-										<th>{t("tournament:admin.audit.column.subject")}</th>
-									</tr>
-								</thead>
-								<tbody>
-									<For each={log().events} keyed={(event) => event.id}>
-										{(event) => <AuditLogRow event={event()} />}
-									</For>
-								</tbody>
-							</Table>
-							{log().pagesCount > 1 ? (
-								<Pagination
-									currentPage={pagination.currentPage()}
-									pagesCount={pagination.pagesCount()}
-									nextPage={pagination.nextPage}
-									previousPage={pagination.previousPage}
-									setPage={pagination.setPage}
-								/>
-							) : null}
-						</>
-					)}
+		<div class="stack md">
+			<AuditLogFilters teams={log().teams} />
+			{log().events.length === 0 ? (
+				<div class="text-lighter text-sm">
+					{t("tournament:admin.audit.empty")}
 				</div>
+			) : (
+				<>
+					<Table>
+						<thead>
+							<tr>
+								<th>{t("tournament:admin.audit.column.when")}</th>
+								<th>{t("tournament:admin.audit.column.event")}</th>
+								<th>{t("tournament:admin.audit.column.team")}</th>
+								<th>{t("tournament:admin.audit.column.actor")}</th>
+								<th>{t("tournament:admin.audit.column.subject")}</th>
+							</tr>
+						</thead>
+						<tbody>
+							<For each={log().events} keyed={(event) => event.id}>
+								{(event) => <AuditLogRow event={event()} />}
+							</For>
+						</tbody>
+					</Table>
+					{log().pagesCount > 1 ? (
+						<Pagination
+							currentPage={pagination.currentPage()}
+							pagesCount={pagination.pagesCount()}
+							nextPage={pagination.nextPage}
+							previousPage={pagination.previousPage}
+							setPage={pagination.setPage}
+						/>
+					) : null}
+				</>
 			)}
-		</Show>
+		</div>
 	);
 }
 
-type AuditLogEvent = NonNullable<
-	SerializeFrom<TournamentAdminAuditLoader>["auditLog"]
->["events"][number];
+type AuditLogEvent = queries.TournamentAuditLogData["events"][number];
 
 function AuditLogRow(props: { event: AuditLogEvent }) {
 	const { t } = useTranslation(["tournament"]);

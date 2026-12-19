@@ -1,4 +1,4 @@
-import { createSignal } from "solid-js";
+import { createSignal, Loading } from "solid-js";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { TournamentProvider } from "~/features/tournament/tournament-context";
@@ -6,9 +6,22 @@ import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import { render } from "~/utils/test-render";
 import TournamentAdminRegistrationPage from "./to.$id.admin.registration.$tid";
 
-const fetcherMock = vi.hoisted(() => ({ actionCallCount: 0 }));
+const registrationMock = vi.hoisted(() => ({
+	actionCallCount: 0,
+	data: { team: null } as { team: unknown },
+}));
 
-// the action and the search route are stood in for by the fetcher: a submit is counted, a load answers the search
+vi.mock("../api/tournament-admin-mutations", () => ({
+	upsertRegistration: async () => {
+		registrationMock.actionCallCount += 1;
+	},
+}));
+vi.mock("../api/tournament-admin-queries", () => ({
+	tournamentAdminRegistration: async () => registrationMock.data,
+	tournamentImportableTeams: async () => ({ teams: [] }),
+}));
+
+// the search route is stood in for by the fetcher: a load answers the search
 vi.mock("~/glue/fetcher", () => ({
 	useFetcher: () => {
 		const [data, setData] = createSignal<unknown>(undefined);
@@ -16,9 +29,7 @@ vi.mock("~/glue/fetcher", () => ({
 		return {
 			state: () => "idle",
 			data,
-			submit: async () => {
-				fetcherMock.actionCallCount += 1;
-			},
+			submit: async () => {},
 			load: async (href: string) => {
 				setData(() => searchResponse(href));
 			},
@@ -68,21 +79,22 @@ function searchResponse(href: string) {
 	};
 }
 
-let loaderData: { team: unknown };
+const pageProps = {
+	params: { id: "1" },
+} as unknown as Parameters<typeof TournamentAdminRegistrationPage>[0];
 
 function renderPage() {
-	return render(() => <TournamentAdminRegistrationPage />, {
-		loaderData,
+	return render(() => <TournamentAdminRegistrationPage {...pageProps} />, {
 		wrapper: (props) => (
 			<TournamentProvider tournament={tournament}>
-				{props.children}
+				<Loading>{props.children}</Loading>
 			</TournamentProvider>
 		),
 	});
 }
 
 beforeEach(() => {
-	fetcherMock.actionCallCount = 0;
+	registrationMock.actionCallCount = 0;
 	vi.stubGlobal("fetch", async (input: RequestInfo | URL) =>
 		Response.json(searchResponse(String(input))),
 	);
@@ -97,7 +109,7 @@ const CAPTAIN_NOT_A_MEMBER_ERROR = "The captain must be one of the players";
 describe("tournament admin registration - captain field", () => {
 	test("removing the captain's roster row does not leave a stale captain that fails validation", async () => {
 		// captain (OWNER) is the first roster member
-		loaderData = {
+		registrationMock.data = {
 			team: {
 				id: 10,
 				name: "low ink buddies",
@@ -125,7 +137,7 @@ describe("tournament admin registration - captain field", () => {
 		await screen.getByRole("button", { name: "Submit" }).click();
 
 		// the shown captain IS a current player, so "the captain must be one of the players" must not block the submit
-		await expect.poll(() => fetcherMock.actionCallCount).toBe(1);
+		await expect.poll(() => registrationMock.actionCallCount).toBe(1);
 		await expect
 			.element(screen.getByText(CAPTAIN_NOT_A_MEMBER_ERROR))
 			.not.toBeInTheDocument();
@@ -134,7 +146,7 @@ describe("tournament admin registration - captain field", () => {
 
 describe("tournament admin registration - tournament name field", () => {
 	beforeEach(() => {
-		loaderData = {
+		registrationMock.data = {
 			team: {
 				id: 10,
 				name: "low ink buddies",
@@ -185,7 +197,7 @@ describe("tournament admin registration - players without an account", () => {
 	});
 
 	test("a LAN team can be made of a new one, who becomes the captain", async () => {
-		loaderData = { team: null };
+		registrationMock.data = { team: null };
 
 		const screen = await renderPage();
 
@@ -201,11 +213,11 @@ describe("tournament admin registration - players without an account", () => {
 
 		await screen.getByRole("button", { name: "Submit" }).click();
 
-		await expect.poll(() => fetcherMock.actionCallCount).toBe(1);
+		await expect.poll(() => registrationMock.actionCallCount).toBe(1);
 	});
 
 	test("a new one made captain by default gives way to a player with an account added after", async () => {
-		loaderData = { team: null };
+		registrationMock.data = { team: null };
 
 		const screen = await renderPage();
 
@@ -231,7 +243,7 @@ describe("tournament admin registration - players without an account", () => {
 	});
 
 	test("a new one picked back as captain by hand stays captain when a player with an account is added", async () => {
-		loaderData = { team: null };
+		registrationMock.data = { team: null };
 
 		const screen = await renderPage();
 
@@ -264,7 +276,7 @@ describe("tournament admin registration - players without an account", () => {
 	});
 
 	test("a new one picked as captain stays captain when their name is edited", async () => {
-		loaderData = {
+		registrationMock.data = {
 			team: {
 				id: 10,
 				name: "Walk-ins",
@@ -293,7 +305,7 @@ describe("tournament admin registration - players without an account", () => {
 	});
 
 	test("a row added after one stays a user search", async () => {
-		loaderData = { team: null };
+		registrationMock.data = { team: null };
 
 		const screen = await renderPage();
 
@@ -311,7 +323,7 @@ describe("tournament admin registration - players without an account", () => {
 	});
 
 	test("one on the roster shows their name for editing instead of a user search", async () => {
-		loaderData = {
+		registrationMock.data = {
 			team: {
 				id: 10,
 				name: "Walk-ins",
@@ -342,7 +354,7 @@ describe("tournament admin registration - players without an account", () => {
 
 	test("can't be added to an online tournament", async () => {
 		Object.assign(tournament, { isLan: false });
-		loaderData = { team: null };
+		registrationMock.data = { team: null };
 
 		const screen = await renderPage();
 

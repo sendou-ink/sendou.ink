@@ -1,22 +1,19 @@
 import type { JSX } from "@solidjs/web";
 import { createSignal, For, Show } from "solid-js";
-import { ActionButton } from "~/components/ActionButton";
 import { Divider } from "~/components/Divider";
 import { sortableAttributes } from "~/components/DragAndDrop";
+import { SendouButton } from "~/components/elements/Button";
 import { FormMessage } from "~/components/FormMessage";
 import { Input } from "~/components/Input";
 import { GripVertical } from "~/components/icons/lucide";
 import { Redirect } from "~/components/Redirect";
-import { SubmitButton } from "~/components/SubmitButton";
 import { DANGEROUS_CAN_ACCESS_DEV_CONTROLS } from "~/features/admin/core/dev-controls";
 import { useUser } from "~/features/auth/core/user";
 import { useTournament } from "~/features/tournament/tournament-context";
 import * as Progression from "~/features/tournament-bracket/core/Progression";
 import { SendouForm } from "~/form/SendouForm";
-import { useFetcher } from "~/glue/fetcher";
-import { useFormAction } from "~/glue/form-action";
 import { createSeededSignal } from "~/hooks/seeded-signal";
-import { useActionSubmit } from "~/hooks/useActionSubmit";
+import { type Mutation, useMutation } from "~/hooks/useMutation";
 import { arrayMove } from "~/utils/arrays";
 import { invariant } from "~/utils/invariant";
 import { tournamentAdminPage } from "~/utils/urls";
@@ -27,13 +24,15 @@ import {
 } from "../../calendar/calendar-progression-form";
 import { BracketProgressionFormFields } from "../../calendar/components/BracketProgressionFormFields";
 import { VenueTimeNotice } from "../../calendar/components/VenueTimeNotice";
-import { adminBracketsActionSchema } from "../tournament-admin-schemas";
+import * as mutations from "../api/tournament-admin-mutations";
 import { createVerticalSort } from "../vertical-sort";
 import styles from "./to.$id.admin.brackets.module.css";
 
 export default function TournamentAdminBracketsPage() {
 	const tournament = useTournament();
 	const user = useUser();
+	// the page's, as its section unmounts once the tournament is reopened
+	const reopenTournament = useMutation(mutations.reopenTournament);
 
 	const showReopen = () =>
 		Boolean(
@@ -71,7 +70,7 @@ export default function TournamentAdminBracketsPage() {
 				{showReopen() ? (
 					<>
 						<Divider smallText>Reopen tournament (dev only)</Divider>
-						<ReopenTournament />
+						<ReopenTournament reopen={reopenTournament} />
 					</>
 				) : null}
 			</div>
@@ -81,6 +80,8 @@ export default function TournamentAdminBracketsPage() {
 
 function BracketOrder() {
 	const tournament = useTournament();
+	// here, as the list remounts once the saved order lands
+	const updateBracketOrder = useMutation(mutations.updateBracketOrder);
 	const savedOrder = () =>
 		Progression.bracketIdxsInOrder(
 			tournament().ctx.settings.bracketOrder,
@@ -90,12 +91,17 @@ function BracketOrder() {
 	// remounts the list (dropping an unsaved order) when the saved order changes, as React's `key`
 	return (
 		<Show when={`order:${savedOrder().join()}`} keyed>
-			{(_key) => <BracketOrderList savedOrder={savedOrder()} />}
+			{(_key) => (
+				<BracketOrderList savedOrder={savedOrder()} save={updateBracketOrder} />
+			)}
 		</Show>
 	);
 }
 
-function BracketOrderList(props: { savedOrder: number[] }) {
+function BracketOrderList(props: {
+	savedOrder: number[];
+	save: Mutation<Parameters<typeof mutations.updateBracketOrder>, unknown>;
+}) {
 	const tournament = useTournament();
 	// initialised once, the parent remounts the list when the saved order changes
 	const [order, setOrder] = createSeededSignal<number[]>(
@@ -139,16 +145,20 @@ function BracketOrderList(props: { savedOrder: number[] }) {
 					Drag to change the order the brackets are shown in on the brackets
 					page. Teams progress between brackets the same as before.
 				</FormMessage>
-				<ActionButton
-					schema={adminBracketsActionSchema}
-					action="UPDATE_BRACKET_ORDER"
-					fields={{ bracketOrder: order() }}
+				<SendouButton
 					isDisabled={!isChanged()}
+					isPending={props.save.pending()}
 					size="small"
 					testId="save-bracket-order-button"
+					onClick={() =>
+						void props.save({
+							tournamentId: tournament().ctx.id,
+							bracketOrder: order(),
+						})
+					}
 				>
 					Save order
-				</ActionButton>
+				</SendouButton>
 			</div>
 		</div>
 	);
@@ -187,8 +197,7 @@ function SortableBracket(props: {
 
 function BracketReset() {
 	const tournament = useTournament();
-	const fetcher = useFetcher();
-	const formAction = useFormAction(() => undefined);
+	const resetBracket = useMutation(mutations.resetBracket);
 	const inProgressBrackets = () =>
 		tournament().bracketsMeta.filter((b) => !b.preview);
 	const [selectedBracketId, setSelectedBracketId] = createSignal<
@@ -210,18 +219,16 @@ function BracketReset() {
 		>
 			<div>
 				<form
-					method="post"
-					action={formAction()}
 					class="stack horizontal sm items-end"
 					onSubmit={(event) => {
 						event.preventDefault();
-						void fetcher.submit(
-							new FormData(event.currentTarget, event.submitter),
-							{
-								method: "post",
-								action: formAction(),
-							},
-						);
+						const stageId = bracketToDelete();
+						if (stageId === undefined) return;
+
+						void resetBracket({
+							tournamentId: tournament().ctx.id,
+							stageId,
+						});
 					}}
 				>
 					<div class="flex-same-size">
@@ -257,15 +264,14 @@ function BracketReset() {
 							disableAutoComplete
 						/>
 					</div>
-					<SubmitButton
-						schema={adminBracketsActionSchema}
-						_action="RESET_BRACKET"
-						state={fetcher.state()}
+					<SendouButton
+						type="submit"
+						isPending={resetBracket.pending()}
 						isDisabled={confirmText() !== bracketToDeleteName()}
 						testId="reset-bracket-button"
 					>
 						Reset
-					</SubmitButton>
+					</SendouButton>
 				</form>
 				<FormMessage type="error" class="mt-2">
 					Resetting a bracket will delete all the match results in it (but not
@@ -279,7 +285,9 @@ function BracketReset() {
 
 function BracketProgressionEdit() {
 	const tournament = useTournament();
-	const { submit } = useActionSubmit(adminBracketsActionSchema);
+	const updateTournamentProgression = useMutation(
+		mutations.updateTournamentProgression,
+	);
 
 	const disabledBracketIdxs = () =>
 		tournament()
@@ -317,8 +325,12 @@ function BracketProgressionEdit() {
 				const validated = Progression.validatedBrackets(inputBrackets);
 				invariant(Progression.isBrackets(validated), "Invalid progression");
 
-				submit("UPDATE_TOURNAMENT_PROGRESSION", {
-					bracketProgression: validated,
+				void updateTournamentProgression({
+					tournamentId: tournament().ctx.id,
+					// server function arguments can't hold `undefined`, which the brackets' optional fields are left as
+					bracketProgression: JSON.parse(
+						JSON.stringify(validated),
+					) as typeof validated,
 				});
 			}}
 		>
@@ -332,7 +344,9 @@ function BracketProgressionEdit() {
 	);
 }
 
-function ReopenTournament() {
+function ReopenTournament(props: {
+	reopen: Mutation<Parameters<typeof mutations.reopenTournament>, unknown>;
+}) {
 	const tournament = useTournament();
 	const [confirmText, setConfirmText] = createSignal("");
 
@@ -351,15 +365,15 @@ function ReopenTournament() {
 						disableAutoComplete
 					/>
 				</div>
-				<ActionButton
-					schema={adminBracketsActionSchema}
-					action="REOPEN_TOURNAMENT"
+				<SendouButton
 					isDisabled={confirmText() !== tournament().ctx.name}
+					isPending={props.reopen.pending()}
 					variant="destructive"
 					testId="reopen-tournament-button"
+					onClick={() => void props.reopen(tournament().ctx.id)}
 				>
 					Reopen
-				</ActionButton>
+				</SendouButton>
 			</div>
 			<FormMessage type="error" class="mt-2">
 				Reopening a tournament will delete all results, skill calculations, and

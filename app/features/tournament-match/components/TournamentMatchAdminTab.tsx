@@ -1,6 +1,5 @@
 import { roundToNearestHours } from "date-fns";
 import { createSignal, For, Show } from "solid-js";
-import { ActionButton } from "~/components/ActionButton";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouPopover } from "~/components/elements/Popover";
 import { SendouTabPanel } from "~/components/elements/Tabs";
@@ -19,10 +18,10 @@ import { TAB_KEYS } from "~/components/match-page/MatchTabs";
 import { useUser } from "~/features/auth/core/user";
 import * as LiveStream from "~/features/live-streams/core/LiveStream";
 import { useTournament } from "~/features/tournament/tournament-context";
-import { streamQueueActionSchema } from "~/features/tournament-stream-queue/tournament-stream-queue-schemas";
-import { tournamentStreamQueueRoute } from "~/features/tournament-stream-queue/tournament-stream-queue-urls";
+import * as streamQueueMutations from "~/features/tournament-stream-queue/api/tournament-stream-queue-mutations";
 import { SendouForm } from "~/form/SendouForm";
 import { createSeededSignal } from "~/hooks/seeded-signal";
+import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { databaseTimestampToDate } from "~/utils/dates";
 import * as mutations from "../api/tournament-match-mutations";
@@ -153,8 +152,12 @@ function AdminCastSection(props: {
 				)
 			: undefined;
 	};
-	const streamQueueRoute = () =>
-		tournamentStreamQueueRoute(tournament().ctx.id);
+	// created here as the buttons calling them go once their change lands
+	const addToQueue = useMutation(streamQueueMutations.addToQueue);
+	const putOnStream = useMutation(streamQueueMutations.putOnStream);
+	const release = useMutation(streamQueueMutations.release);
+	const removeFromQueue = useMutation(streamQueueMutations.removeFromQueue);
+	let addingAccount: string | null = null;
 	const isHeld = () => tournament().isMatchHeldForCast(props.matchId);
 
 	return (
@@ -186,20 +189,25 @@ function AdminCastSection(props: {
 								keyed={(castAccount) => LiveStream.key(castAccount)}
 							>
 								{(castAccount) => (
-									<ActionButton
-										schema={streamQueueActionSchema}
-										action="ADD_TO_QUEUE"
-										fields={{
-											matchId: props.matchId,
-											channel: {
-												platform: castAccount().platform,
-												account: castAccount().account,
-											},
-										}}
-										formAction={streamQueueRoute()}
+									<SendouButton
 										size="small"
 										variant="outlined"
 										icon={<ListPlus size={16} />}
+										isPending={
+											addToQueue.pending() &&
+											addingAccount === LiveStream.key(castAccount())
+										}
+										onClick={() => {
+											addingAccount = LiveStream.key(castAccount());
+											void addToQueue({
+												tournamentId: tournament().ctx.id,
+												matchId: props.matchId,
+												channel: {
+													platform: castAccount().platform,
+													account: castAccount().account,
+												},
+											});
+										}}
 										testId={`add-to-queue-${castAccount().account}-button`}
 									>
 										{castAccounts().length === 1
@@ -207,7 +215,7 @@ function AdminCastSection(props: {
 											: t("tournament:match.admin.addToChannelQueue", {
 													channel: castAccount().name,
 												})}
-									</ActionButton>
+									</SendouButton>
 								)}
 							</For>
 						</div>
@@ -245,43 +253,52 @@ function AdminCastSection(props: {
 									currentEntry().status !== "FLAGGED" &&
 									currentEntry().status !== "WAITING_FOR_TEAMS" &&
 									!props.streamStation ? (
-										<ActionButton
-											schema={streamQueueActionSchema}
-											action="PUT_ON_STREAM"
-											fields={{ entryId: currentEntry().id }}
-											formAction={streamQueueRoute()}
+										<SendouButton
 											size="small"
 											icon={<CirclePlay size={16} />}
+											isPending={putOnStream.pending()}
+											onClick={() =>
+												void putOnStream({
+													tournamentId: tournament().ctx.id,
+													entryId: currentEntry().id,
+												})
+											}
 											testId="put-on-stream-button"
 										>
 											{t("tournament:streamQueue.putOnStream")}
-										</ActionButton>
+										</SendouButton>
 									) : null}
 									{isHeld() ? (
-										<ActionButton
-											schema={streamQueueActionSchema}
-											action="RELEASE"
-											fields={{ entryId: currentEntry().id }}
-											formAction={streamQueueRoute()}
+										<SendouButton
 											size="small"
 											icon={<LockOpen size={16} />}
+											isPending={release.pending()}
+											onClick={() =>
+												void release({
+													tournamentId: tournament().ctx.id,
+													entryId: currentEntry().id,
+												})
+											}
 											testId="release-match-button"
 										>
 											{t("tournament:streamQueue.letThemPlay")}
-										</ActionButton>
+										</SendouButton>
 									) : null}
-									<ActionButton
-										schema={streamQueueActionSchema}
-										action="REMOVE_FROM_QUEUE"
-										fields={{ entryId: currentEntry().id }}
-										formAction={streamQueueRoute()}
+									<SendouButton
 										size="small"
 										variant="minimal-destructive"
 										icon={<X size={16} />}
+										isPending={removeFromQueue.pending()}
+										onClick={() =>
+											void removeFromQueue({
+												tournamentId: tournament().ctx.id,
+												entryId: currentEntry().id,
+											})
+										}
 										testId="remove-from-queue-button"
 									>
 										{t("tournament:streamQueue.remove")}
-									</ActionButton>
+									</SendouButton>
 								</div>
 							)}
 						</>

@@ -1,6 +1,7 @@
 import type { JSX } from "@solidjs/web";
 import * as R from "remeda";
 import {
+	createContext,
 	createMemo,
 	createSignal,
 	createUniqueId,
@@ -8,8 +9,8 @@ import {
 	Match,
 	Show,
 	Switch,
+	useContext,
 } from "solid-js";
-import { ActionButton } from "~/components/ActionButton";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouMenu, SendouMenuItem } from "~/components/elements/Menu";
 import { SendouPopover } from "~/components/elements/Popover";
@@ -39,7 +40,6 @@ import {
 	Trash2,
 	Tv,
 } from "~/components/icons/lucide";
-import { useLiveRevalidation } from "~/features/chat/chat-hooks";
 import { useEventsTopic } from "~/features/events/events-hooks";
 import { StreamPlatformIcon } from "~/features/live-streams/components/StreamPlatformIcon";
 import * as LiveStream from "~/features/live-streams/core/LiveStream";
@@ -50,11 +50,12 @@ import {
 	useFormatStartsIn,
 	useStartsInMinutes,
 } from "~/features/tournament-stations/tournament-stations-hooks";
-import { useActionSubmit } from "~/hooks/useActionSubmit";
 import { useHydrated } from "~/hooks/useHydrated";
+import { useKeyedMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParamsTyped } from "~/modules/search-params/hooks";
 import { tournamentMatchPage } from "~/utils/urls";
+import * as mutations from "../api/tournament-stream-queue-mutations";
 import type * as MatchRating from "../core/MatchRating";
 import * as StreamQueue from "../core/StreamQueue";
 import type {
@@ -65,12 +66,10 @@ import type {
 	StreamQueueUpcomingRound,
 } from "../core/StreamQueueBoard";
 import * as UpcomingMatchesView from "../core/UpcomingMatches";
-import { streamQueueActionSchema } from "../tournament-stream-queue-schemas";
 import {
 	UPCOMING_MATCH_SORTS,
 	upcomingMatchesSearchParams,
 } from "../tournament-stream-queue-search-params";
-import { tournamentStreamQueueRoute } from "../tournament-stream-queue-urls";
 import styles from "./StreamQueues.module.css";
 
 const ALL_ROUNDS_KEY = "all";
@@ -83,6 +82,10 @@ const READY_FOR_STREAM_STATUSES: StreamQueue.EntryStatus[] = [
 
 type Channel = Pick<StreamQueueBoardChannel, "platform" | "account" | "name">;
 
+type StreamQueueMutations = ReturnType<typeof useStreamQueueMutations>;
+
+const StreamQueueMutationsContext = createContext<StreamQueueMutations>();
+
 /** The channels' stream queues side by side over the ongoing and upcoming matches to add to them. */
 export function StreamQueueManager(props: {
 	channels: StreamQueueBoardChannel[];
@@ -92,21 +95,62 @@ export function StreamQueueManager(props: {
 	/** Event topics whose events change what is shown, followed live. */
 	topics: string[];
 }) {
-	useLiveRevalidation();
+	const streamQueueMutations = useStreamQueueMutations();
 
 	return (
-		<div class="stack xl">
-			<For each={props.topics}>
-				{(topic) => <TopicSubscription topic={topic} />}
-			</For>
-			<StreamQueues channels={props.channels} />
-			<UpcomingMatches
-				rounds={props.upcoming}
-				channels={props.channels}
-				now={props.now}
-			/>
-		</div>
+		<StreamQueueMutationsContext value={streamQueueMutations}>
+			<div class="stack xl">
+				<For each={props.topics}>
+					{(topic) => <TopicSubscription topic={topic} />}
+				</For>
+				<StreamQueues channels={props.channels} />
+				<UpcomingMatches
+					rounds={props.upcoming}
+					channels={props.channels}
+					now={props.now}
+				/>
+			</div>
+		</StreamQueueMutationsContext>
 	);
+}
+
+/**
+ * The stream queue mutations, created by the manager as the rows calling them go once their change lands. Each knows
+ * the key (an entry, a match) of its call in flight, so only the button of that row shows it pending.
+ */
+function useStreamQueueMutations() {
+	return {
+		addToQueue: useStreamQueueMutation(mutations.addToQueue),
+		addPairToQueue: useStreamQueueMutation(mutations.addPairToQueue),
+		removeFromQueue: useStreamQueueMutation(mutations.removeFromQueue),
+		moveInQueue: useStreamQueueMutation(mutations.moveInQueue),
+		nextMatch: useStreamQueueMutation(mutations.nextMatch),
+		putOnStream: useStreamQueueMutation(mutations.putOnStream),
+		release: useStreamQueueMutation(mutations.release),
+	};
+}
+
+function useStreamQueueMutation<TInput extends { tournamentId: unknown }>(
+	mutation: (input: TInput) => Promise<unknown>,
+) {
+	const tournament = useTournament();
+	const run = useKeyedMutation(mutation);
+
+	return {
+		call: (key: string, input: Omit<TInput, "tournamentId">) => {
+			void run(key, { ...input, tournamentId: tournament().ctx.id } as TInput);
+		},
+		isPendingFor: run.isPendingFor,
+	};
+}
+
+function useStreamQueueMutationsContext() {
+	const value = useContext(StreamQueueMutationsContext);
+	if (!value) {
+		throw new Error("Stream queue rows must be rendered in StreamQueueManager");
+	}
+
+	return value;
 }
 
 function TopicSubscription(props: { topic: string }) {
@@ -125,16 +169,9 @@ function StreamQueues(props: { channels: StreamQueueBoardChannel[] }) {
 	);
 }
 
-/** The stream queue route of the tournament in context, for forms and submits. */
-function useStreamQueueRoute() {
-	const tournament = useTournament();
-
-	return () => tournamentStreamQueueRoute(tournament().ctx.id);
-}
-
 function ChannelQueue(props: { channel: StreamQueueBoardChannel }) {
 	const { t } = useTranslation(["tournament"]);
-	const formAction = useStreamQueueRoute();
+	const streamQueueMutations = useStreamQueueMutationsContext();
 	const nextMatchId = () =>
 		props.channel.nextBlockedReason ? null : props.channel.nextMatchId;
 	const hasStation = () => props.channel.stationName !== null;
@@ -176,20 +213,25 @@ function ChannelQueue(props: { channel: StreamQueueBoardChannel }) {
 						</p>
 					</SendouPopover>
 				) : (
-					<ActionButton
-						schema={streamQueueActionSchema}
-						action="NEXT_MATCH"
-						fields={{
-							channel: channelFieldsOf(props.channel),
-							matchId: nextMatchId()!,
-						}}
-						formAction={formAction()}
+					<SendouButton
 						size="small"
 						icon={<SkipForward />}
+						isPending={streamQueueMutations.nextMatch.isPendingFor(
+							LiveStream.key(props.channel),
+						)}
+						onClick={() =>
+							streamQueueMutations.nextMatch.call(
+								LiveStream.key(props.channel),
+								{
+									channel: channelFieldsOf(props.channel),
+									matchId: nextMatchId()!,
+								},
+							)
+						}
 						testId={`next-match-${props.channel.account}-button`}
 					>
 						{t("tournament:streamQueue.next")}
-					</ActionButton>
+					</SendouButton>
 				)}
 			</header>
 			{props.channel.stationName ? (
@@ -256,12 +298,7 @@ function ChannelQueue(props: { channel: StreamQueueBoardChannel }) {
 /** Takes the match off stream without putting another one on, e.g. after the last match of the day. */
 function OnStreamEntryActions(props: { entryId: number }) {
 	const { t } = useTranslation(["tournament"]);
-	const formAction = useStreamQueueRoute();
-	const { submit, state } = useActionSubmit(streamQueueActionSchema, {
-		get action() {
-			return formAction();
-		},
-	});
+	const streamQueueMutations = useStreamQueueMutationsContext();
 
 	return (
 		<div class={styles.rowActions}>
@@ -274,7 +311,9 @@ function OnStreamEntryActions(props: { entryId: number }) {
 						shape="square"
 						icon={<MoreHorizontal />}
 						class={styles.rowActionButton}
-						isPending={state() !== "idle"}
+						isPending={streamQueueMutations.removeFromQueue.isPendingFor(
+							String(props.entryId),
+						)}
 						aria-label={t("tournament:streamQueue.moreActions")}
 						testId="on-stream-actions-button"
 					/>
@@ -284,7 +323,9 @@ function OnStreamEntryActions(props: { entryId: number }) {
 					icon={<CircleStop />}
 					isDestructive
 					onAction={() =>
-						submit("REMOVE_FROM_QUEUE", { entryId: props.entryId })
+						streamQueueMutations.removeFromQueue.call(String(props.entryId), {
+							entryId: props.entryId,
+						})
 					}
 					data-testid="take-off-stream-button"
 				>
@@ -305,12 +346,15 @@ function QueuedEntryActions(props: {
 	canRemove: boolean;
 }) {
 	const { t } = useTranslation(["tournament"]);
-	const formAction = useStreamQueueRoute();
-	const { submit, state } = useActionSubmit(streamQueueActionSchema, {
-		get action() {
-			return formAction();
-		},
-	});
+	const streamQueueMutations = useStreamQueueMutationsContext();
+	const entryKey = () => String(props.entry.id);
+	const moveKey = (direction: "UP" | "DOWN") =>
+		`${props.entry.id}-${direction}`;
+	const move = (direction: "UP" | "DOWN") =>
+		streamQueueMutations.moveInQueue.call(moveKey(direction), {
+			entryId: props.entry.id,
+			direction,
+		});
 	const showPutOnStream = () =>
 		props.canPutOnStream &&
 		typeof props.entry.match?.id === "number" &&
@@ -319,31 +363,29 @@ function QueuedEntryActions(props: {
 
 	return (
 		<div class={styles.rowActions}>
-			<ActionButton
-				schema={streamQueueActionSchema}
-				action="MOVE_IN_QUEUE"
-				fields={{ entryId: props.entry.id, direction: "UP" }}
-				formAction={formAction()}
+			<SendouButton
 				size="miniscule"
 				variant="minimal"
 				shape="square"
 				icon={<ArrowUp />}
 				class={styles.rowActionButton}
 				isDisabled={!props.canMoveUp}
+				isPending={streamQueueMutations.moveInQueue.isPendingFor(moveKey("UP"))}
+				onClick={() => move("UP")}
 				aria-label={t("tournament:streamQueue.moveUp")}
 				testId="move-up-button"
 			/>
-			<ActionButton
-				schema={streamQueueActionSchema}
-				action="MOVE_IN_QUEUE"
-				fields={{ entryId: props.entry.id, direction: "DOWN" }}
-				formAction={formAction()}
+			<SendouButton
 				size="miniscule"
 				variant="minimal"
 				shape="square"
 				icon={<ArrowDown />}
 				class={styles.rowActionButton}
 				isDisabled={!props.canMoveDown}
+				isPending={streamQueueMutations.moveInQueue.isPendingFor(
+					moveKey("DOWN"),
+				)}
+				onClick={() => move("DOWN")}
 				aria-label={t("tournament:streamQueue.moveDown")}
 				testId="move-down-button"
 			/>
@@ -357,7 +399,10 @@ function QueuedEntryActions(props: {
 							shape="square"
 							icon={<MoreHorizontal />}
 							class={styles.rowActionButton}
-							isPending={state() !== "idle"}
+							isPending={
+								streamQueueMutations.putOnStream.isPendingFor(entryKey()) ||
+								streamQueueMutations.removeFromQueue.isPendingFor(entryKey())
+							}
 							aria-label={t("tournament:streamQueue.moreActions")}
 							testId="entry-actions-button"
 						/>
@@ -367,7 +412,9 @@ function QueuedEntryActions(props: {
 						<SendouMenuItem
 							icon={<CirclePlay />}
 							onAction={() =>
-								submit("PUT_ON_STREAM", { entryId: props.entry.id })
+								streamQueueMutations.putOnStream.call(entryKey(), {
+									entryId: props.entry.id,
+								})
 							}
 							data-testid="put-on-stream-button"
 						>
@@ -379,7 +426,9 @@ function QueuedEntryActions(props: {
 							icon={<Trash2 />}
 							isDestructive
 							onAction={() =>
-								submit("REMOVE_FROM_QUEUE", { entryId: props.entry.id })
+								streamQueueMutations.removeFromQueue.call(entryKey(), {
+									entryId: props.entry.id,
+								})
 							}
 							data-testid="remove-from-queue-button"
 						>
@@ -564,7 +613,7 @@ function StreamEta(props: {
 /** Says why the match can't be started yet and lets its teams play it anyway. */
 function HeldBadge(props: { entryId: number }) {
 	const { t } = useTranslation(["tournament"]);
-	const formAction = useStreamQueueRoute();
+	const streamQueueMutations = useStreamQueueMutationsContext();
 
 	return (
 		<SendouPopover
@@ -582,17 +631,21 @@ function HeldBadge(props: { entryId: number }) {
 		>
 			<div class={styles.heldPopover}>
 				<p>{t("tournament:streamQueue.heldInfo")}</p>
-				<ActionButton
-					schema={streamQueueActionSchema}
-					action="RELEASE"
-					fields={{ entryId: props.entryId }}
-					formAction={formAction()}
+				<SendouButton
 					size="small"
 					icon={<LockOpen />}
+					isPending={streamQueueMutations.release.isPendingFor(
+						String(props.entryId),
+					)}
+					onClick={() =>
+						streamQueueMutations.release.call(String(props.entryId), {
+							entryId: props.entryId,
+						})
+					}
 					testId="release-button"
 				>
 					{t("tournament:streamQueue.letThemPlay")}
-				</ActionButton>
+				</SendouButton>
 			</div>
 		</SendouPopover>
 	);
@@ -884,7 +937,7 @@ function AddToQueue(props: {
 	channels: Channel[];
 }) {
 	const { t } = useTranslation(["tournament"]);
-	const formAction = useStreamQueueRoute();
+	const streamQueueMutations = useStreamQueueMutationsContext();
 
 	return (
 		<Show
@@ -897,36 +950,46 @@ function AddToQueue(props: {
 				<Show
 					when={props.match.pair}
 					fallback={
-						<ActionButton
-							schema={streamQueueActionSchema}
-							formAction={formAction()}
+						<SendouButton
 							size="miniscule"
 							variant="minimal"
 							icon={<Plus />}
-							action="ADD_TO_QUEUE"
-							fields={{
-								matchId: props.match.id!,
-								channel: channelFieldsOf(channel()),
-							}}
+							isPending={streamQueueMutations.addToQueue.isPendingFor(
+								upcomingMatchKey(props.match),
+							)}
+							onClick={() =>
+								streamQueueMutations.addToQueue.call(
+									upcomingMatchKey(props.match),
+									{
+										matchId: props.match.id!,
+										channel: channelFieldsOf(channel()),
+									},
+								)
+							}
 							testId={`add-to-queue-${channel().account}-button`}
 						>
 							{t("tournament:streamQueue.add")}
-						</ActionButton>
+						</SendouButton>
 					}
 				>
 					{(pair) => (
-						<ActionButton
-							schema={streamQueueActionSchema}
-							formAction={formAction()}
+						<SendouButton
 							size="miniscule"
 							variant="minimal"
 							icon={<Plus />}
-							action="ADD_PAIR_TO_QUEUE"
-							fields={{ ...pair(), channel: channelFieldsOf(channel()) }}
+							isPending={streamQueueMutations.addPairToQueue.isPendingFor(
+								upcomingMatchKey(props.match),
+							)}
+							onClick={() =>
+								streamQueueMutations.addPairToQueue.call(
+									upcomingMatchKey(props.match),
+									{ ...pair(), channel: channelFieldsOf(channel()) },
+								)
+							}
 							testId={`add-to-queue-${channel().account}-button`}
 						>
 							{t("tournament:streamQueue.add")}
-						</ActionButton>
+						</SendouButton>
 					)}
 				</Show>
 			)}
@@ -940,21 +1003,17 @@ function AddToQueueMenu(props: {
 	channels: Channel[];
 }) {
 	const { t } = useTranslation(["tournament"]);
-	const formAction = useStreamQueueRoute();
-	const { submit, state } = useActionSubmit(streamQueueActionSchema, {
-		get action() {
-			return formAction();
-		},
-	});
+	const streamQueueMutations = useStreamQueueMutationsContext();
+	const matchKey = () => upcomingMatchKey(props.match);
 
 	const add = (channel: Channel) => {
 		if (props.match.pair) {
-			submit("ADD_PAIR_TO_QUEUE", {
+			streamQueueMutations.addPairToQueue.call(matchKey(), {
 				...props.match.pair,
 				channel: channelFieldsOf(channel),
 			});
 		} else if (props.match.id !== null) {
-			submit("ADD_TO_QUEUE", {
+			streamQueueMutations.addToQueue.call(matchKey(), {
 				matchId: props.match.id,
 				channel: channelFieldsOf(channel),
 			});
@@ -969,7 +1028,10 @@ function AddToQueueMenu(props: {
 					size="miniscule"
 					variant="minimal"
 					icon={<Plus />}
-					isPending={state() !== "idle"}
+					isPending={
+						streamQueueMutations.addToQueue.isPendingFor(matchKey()) ||
+						streamQueueMutations.addPairToQueue.isPendingFor(matchKey())
+					}
 					testId="add-to-queue-button"
 				>
 					{t("tournament:streamQueue.add")}
@@ -1239,6 +1301,10 @@ function PlayableEta(props: { eta: EtaRange | null }) {
 
 function hasScore(match: StreamQueueMatch) {
 	return match.score[0] + match.score[1] > 0;
+}
+
+function upcomingMatchKey(match: StreamQueueUpcomingMatch) {
+	return match.pair ? JSON.stringify(match.pair) : String(match.id);
 }
 
 function channelFieldsOf(channel: Channel) {

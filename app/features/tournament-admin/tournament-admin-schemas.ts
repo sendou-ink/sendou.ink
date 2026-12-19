@@ -7,31 +7,37 @@ import * as Swiss from "~/features/tournament-bracket/core/engine/swiss/team-sta
 import * as Progression from "~/features/tournament-bracket/core/Progression";
 import * as SkippedRounds from "~/features/tournament-bracket/core/SkippedRounds";
 import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
-import { numberField, stringConstant } from "~/form/fields";
-import {
-	_action,
-	id,
-	preprocess,
-	safeJSONParse,
-	superRefine,
-} from "~/utils/schema";
+import { idConstant, numberField } from "~/form/fields";
+import { id, preprocess, safeJSONParse, superRefine } from "~/utils/schema";
 import { bracketIdx } from "../tournament-bracket/tournament-bracket-schemas";
-import { adminStaffFormSchema } from "./tournament-admin-staff-schemas";
+import {
+	type AdminStaffFormValues,
+	LAN_ONLY_STAFF_ROLES,
+} from "./tournament-admin-staff-schemas";
 
-/** {@link adminStaffFormSchema} plus the server-only rule that the author (always shown as organizer) can't be added as staff. */
-export function adminStaffFormSchemaServer({
+/**
+ * The rules of the staff form (`adminStaffFormSchema`) needing the tournament, over the values it parsed: the author (always
+ * shown as organizer) can't be added as staff and LAN only roles are for LANs only.
+ */
+export function adminStaffRulesServer({
 	tournament,
 }: {
 	tournament: Tournament;
 }) {
 	return v.pipe(
-		adminStaffFormSchema({ isLan: tournament.isLan }),
+		v.custom<AdminStaffFormValues>(() => true),
 		superRefine((data, ctx) => {
 			for (const [index, staffer] of data.staff.entries()) {
 				if (staffer.userId === tournament.ctx.author.id) {
 					ctx.addIssue({
 						message: "forms:errors.staffCannotBeAuthor",
 						path: ["staff", index, "userId"],
+					});
+				}
+				if (!tournament.isLan && LAN_ONLY_STAFF_ROLES.includes(staffer.role)) {
+					ctx.addIssue({
+						message: "Invalid role",
+						path: ["staff", index, "role"],
 					});
 				}
 			}
@@ -41,7 +47,7 @@ export function adminStaffFormSchemaServer({
 
 /** Test tournaments' "Add fake teams" form of the admin teams page. */
 export const addFakeTeamsFormSchema = v.object({
-	_action: stringConstant("ADD_FAKE_TEAMS"),
+	tournamentId: idConstant(),
 	count: numberField({
 		label: "labels.fakeTeamCount",
 		min: 1,
@@ -49,34 +55,18 @@ export const addFakeTeamsFormSchema = v.object({
 	}),
 });
 
-export const adminTeamsActionSchema = v.union([
-	v.object({
-		_action: _action("CHECK_IN"),
-		teamId: id,
-		bracketIdx,
-	}),
-	v.object({
-		_action: _action("CHECK_OUT"),
-		teamId: id,
-		bracketIdx,
-	}),
-	v.object({
-		_action: _action("DELETE_TEAM"),
-		teamId: id,
-	}),
-	v.object({
-		_action: _action("DROP_TEAM_OUT"),
-		teamId: id,
-	}),
-	v.object({
-		_action: _action("UNDO_DROP_TEAM_OUT"),
-		teamId: id,
-	}),
-	addFakeTeamsFormSchema,
-	v.object({
-		_action: _action("DELETE_FAKE_TEAMS"),
-	}),
-]);
+/** A team of the tournament an admin teams page mutation acts on. */
+export const adminTeamSchema = v.object({
+	tournamentId: id,
+	teamId: id,
+});
+
+/** Checking a team in or out of the event (`bracketIdx` 0) or of a bracket with its own check-in. */
+export const adminTeamCheckInSchema = v.object({
+	tournamentId: id,
+	teamId: id,
+	bracketIdx,
+});
 
 const bracketProgressionSchema = preprocess(
 	safeJSONParse,
@@ -137,51 +127,42 @@ const bracketProgressionSchema = preprocess(
 	),
 );
 
-export const adminBracketsActionSchema = v.union([
-	v.object({
-		_action: _action("RESET_BRACKET"),
-		stageId: id,
-	}),
-	v.object({
-		_action: _action("UPDATE_TOURNAMENT_PROGRESSION"),
-		bracketProgression: bracketProgressionSchema,
-	}),
-	v.object({
-		_action: _action("UPDATE_BRACKET_ORDER"),
-		bracketOrder: preprocess(safeJSONParse, v.array(bracketIdx)),
-	}),
-	v.object({
-		_action: _action("REOPEN_TOURNAMENT"),
-	}),
-]);
+export const resetBracketSchema = v.object({
+	tournamentId: id,
+	stageId: id,
+});
 
-export const adminSeedsActionSchema = v.union([
-	v.object({
-		_action: _action("UPDATE_SEEDS"),
-		seeds: preprocess(safeJSONParse, v.array(id)),
-	}),
-	v.object({
-		_action: _action("UPDATE_STARTING_BRACKETS"),
-		startingBrackets: preprocess(
-			safeJSONParse,
-			v.array(
-				v.object({
-					tournamentTeamId: id,
-					startingBracketIdx: bracketIdx,
-				}),
-			),
-		),
-	}),
-	v.object({
-		_action: _action("UPDATE_AB_DIVISIONS"),
-		abDivisions: preprocess(
-			safeJSONParse,
-			v.array(
-				v.object({
-					tournamentTeamId: id,
-					abDivision: v.union([v.literal(0), v.literal(1), v.null()]),
-				}),
-			),
-		),
-	}),
-]);
+export const updateTournamentProgressionSchema = v.object({
+	tournamentId: id,
+	bracketProgression: bracketProgressionSchema,
+});
+
+export const updateBracketOrderSchema = v.object({
+	tournamentId: id,
+	bracketOrder: v.array(bracketIdx),
+});
+
+export const updateSeedsSchema = v.object({
+	tournamentId: id,
+	seeds: v.array(id),
+});
+
+export const updateStartingBracketsSchema = v.object({
+	tournamentId: id,
+	startingBrackets: v.array(
+		v.object({
+			tournamentTeamId: id,
+			startingBracketIdx: bracketIdx,
+		}),
+	),
+});
+
+export const updateAbDivisionsSchema = v.object({
+	tournamentId: id,
+	abDivisions: v.array(
+		v.object({
+			tournamentTeamId: id,
+			abDivision: v.union([v.literal(0), v.literal(1), v.null()]),
+		}),
+	),
+});

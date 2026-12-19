@@ -1,3 +1,4 @@
+import type { RouteProps } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
 import {
 	type Accessor,
@@ -34,7 +35,7 @@ import {
 	WandSparkles,
 } from "~/components/icons/lucide";
 import { useUser } from "~/features/auth/core/user";
-import { useLiveRevalidation } from "~/features/chat/chat-hooks";
+import { useLiveQueries } from "~/features/chat/chat-hooks";
 import { useEventsTopic } from "~/features/events/events-hooks";
 import { useTournament } from "~/features/tournament/tournament-context";
 import type {
@@ -42,9 +43,7 @@ import type {
 	StationsBoardStation,
 } from "~/features/tournament-stations/core/StationsBoard";
 import { useFormatStartsIn } from "~/features/tournament-stations/tournament-stations-hooks";
-import { stationsBoardActionSchema } from "~/features/tournament-stations/tournament-stations-schemas";
-import { useLoaderData } from "~/glue/matches";
-import { useActionSubmit } from "~/hooks/useActionSubmit";
+import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { arrayMove } from "~/utils/arrays";
 import {
@@ -52,7 +51,8 @@ import {
 	tournamentMatchPage,
 	tournamentStationsDisplayPage,
 } from "~/utils/urls";
-import type { TournamentAdminBoardLoaderData } from "../loaders/to.$id.admin.board.server";
+import * as mutations from "../api/tournament-admin-mutations";
+import * as queries from "../api/tournament-admin-queries";
 import styles from "./to.$id.admin.board.module.css";
 
 const WAITING_LANE = "waiting";
@@ -74,20 +74,24 @@ interface Rect {
 	height: number;
 }
 
-export default function TournamentAdminBoardPage() {
+export default function TournamentAdminBoardPage(
+	props: RouteProps<"/to/:id/admin/board">,
+) {
 	const { t } = useTranslation(["tournament"]);
-	const data = useLoaderData<TournamentAdminBoardLoaderData>();
+	const data = createMemo(() =>
+		queries.tournamentStationsBoard(props.params.id),
+	);
 	const tournament = useTournament();
 	const user = useUser();
 
-	useLiveRevalidation();
+	useLiveQueries([queries.tournamentStationsBoard.key]);
 
 	return (
 		<div class="stack md">
-			<For each={data.topics}>
+			<For each={data().topics}>
 				{(topic) => <TopicSubscription topic={topic} />}
 			</For>
-			{data.stations.length === 0 ? (
+			{data().stations.length === 0 ? (
 				<Alert
 					action={
 						tournament().isOrganizer(user()) ? (
@@ -107,7 +111,7 @@ export default function TournamentAdminBoardPage() {
 					{!tournament().hasStarted ? (
 						<Alert>{t("tournament:stations.board.notStarted")}</Alert>
 					) : null}
-					{!data.canEdit ? (
+					{!data().canEdit ? (
 						<Alert tiny>{t("tournament:stations.board.readOnly")}</Alert>
 					) : null}
 					<LinkButton
@@ -120,7 +124,7 @@ export default function TournamentAdminBoardPage() {
 					>
 						{t("tournament:stations.board.openDisplay")}
 					</LinkButton>
-					<Board data={data} />
+					<Board data={data()} />
 				</>
 			)}
 		</div>
@@ -158,9 +162,11 @@ interface LanesBasis {
 	waiting: StationsBoardMatch[];
 }
 
-function Board(props: { data: TournamentAdminBoardLoaderData }) {
+function Board(props: { data: queries.TournamentStationsBoardData }) {
 	const { t } = useTranslation(["tournament"]);
-	const { submit, state } = useActionSubmit(stationsBoardActionSchema);
+	const tournament = useTournament();
+	const moveBoardMatch = useMutation(mutations.moveBoardMatch);
+	const state = () => (moveBoardMatch.pending() ? "submitting" : "idle");
 	const accessibility = createDndAccessibility({ id: DND_CONTEXT_ID });
 	const [unconfirmedMove, setUnconfirmedMove] = createSignal<{
 		matchId: number;
@@ -303,9 +309,10 @@ function Board(props: { data: TournamentAdminBoardLoaderData }) {
 			return;
 		}
 
-		submit("MOVE_MATCH", {
+		void moveBoardMatch({
+			tournamentId: tournament().ctx.id,
 			matchId,
-			stationId: stationIdOfLane(lane),
+			...optionalStationId(lane),
 			index,
 		});
 	};
@@ -821,9 +828,10 @@ function Board(props: { data: TournamentAdminBoardLoaderData }) {
 
 					// closing the dialog put the match back, as cancelling does
 					setLanes(pendingMove.lanes);
-					submit("MOVE_MATCH", {
+					void moveBoardMatch({
+						tournamentId: tournament().ctx.id,
 						matchId: pendingMove.matchId,
-						stationId: stationIdOfLane(pendingMove.lane),
+						...optionalStationId(pendingMove.lane),
 						index: pendingMove.index,
 						isConfirmed: true,
 					});
@@ -1132,6 +1140,13 @@ function stationIdOfLane(lane: LaneId) {
 	if (lane === WAITING_LANE) return undefined;
 
 	return Number(lane.replace("station-", ""));
+}
+
+/** A move's station, left out for the Waiting lane: a server function's argument can't hold `undefined`. */
+function optionalStationId(lane: LaneId) {
+	const stationId = stationIdOfLane(lane);
+
+	return stationId === undefined ? {} : { stationId };
 }
 
 /** The element's rect without the transform it is displaced by while sorting, as dnd-kit measures droppables. */

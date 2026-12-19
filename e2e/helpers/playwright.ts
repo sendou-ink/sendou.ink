@@ -919,45 +919,6 @@ export async function expectNoErrorPage(page: Page) {
 	await expect(page.getByTestId("error-page")).toHaveCount(0);
 }
 
-/**
- * URLs requesting a page's loader data on its own, as a client navigation does: the server function read
- * of each of the page's loaders. Only the loader of `routeId` when given. Computed on the app page `page`
- * has open.
- */
-export async function loaderDataUrls(
-	page: Page,
-	pathname: string,
-	options: { routeId?: string } = {},
-): Promise<string[]> {
-	const byRouteId = await page.evaluate(
-		(targetPath) =>
-			(
-				window as unknown as {
-					__e2eLoaderDataUrls: (
-						pathname: string,
-					) => Promise<Record<string, string>>;
-				}
-			).__e2eLoaderDataUrls(targetPath),
-		pathname,
-	);
-	if (!options.routeId) return Object.values(byRouteId);
-
-	const url = byRouteId[options.routeId];
-	if (!url) throw new Error(`No loader of ${options.routeId} on ${pathname}`);
-
-	return [url];
-}
-
-/** The bodies of the responses to the URLs, joined, e.g. to assert none of them carries a secret. */
-export async function fetchedText(page: Page, urls: string[]) {
-	const texts: string[] = [];
-	for (const url of urls) {
-		texts.push(await (await page.request.fetch(url)).text());
-	}
-
-	return texts.join("\n");
-}
-
 const SMALL_IMAGE_COPY_WIDTH_PX = 80;
 
 /** Asserts the `<img>` shows the downscaled (`-small`) or the full copy of an uploaded image, and that it really loaded. */

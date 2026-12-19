@@ -1,4 +1,5 @@
-import { Show } from "solid-js";
+import type { RouteProps } from "@solidjs/router";
+import { createMemo, Show } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { FormWithConfirm } from "~/components/FormWithConfirm";
 import { InfoPopover } from "~/components/InfoPopover";
@@ -8,15 +9,19 @@ import { useTournament } from "~/features/tournament/tournament-context";
 import { stationsFormSchema } from "~/features/tournament-stations/tournament-stations-schemas";
 import { SendouForm, useFormFieldContext } from "~/form/SendouForm";
 import type { ArrayItemRenderContext, SelectOption } from "~/form/types";
-import { useLoaderData } from "~/glue/matches";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import type { loader } from "../loaders/to.$id.admin.stations.server";
+import * as mutations from "../api/tournament-admin-mutations";
+import * as queries from "../api/tournament-admin-queries";
 
-type LoadedStation = Awaited<ReturnType<typeof loader>>["stations"][number];
+type LoadedStation = queries.TournamentAdminStationsData["stations"][number];
 
-export default function TournamentAdminStationsPage() {
+export default function TournamentAdminStationsPage(
+	props: RouteProps<"/to/:id/admin/stations">,
+) {
 	const { t } = useTranslation(["tournament"]);
-	const data = useLoaderData<typeof loader>();
+	const data = createMemo(() =>
+		queries.tournamentAdminStations(props.params.id),
+	);
 	const tournament = useTournament();
 
 	const castAccountOptions = (): SelectOption[] =>
@@ -27,7 +32,9 @@ export default function TournamentAdminStationsPage() {
 
 	// new stations get their ids on save, a stale form would recreate them on the next one
 	const formKey = () =>
-		`stations-${data.stations.map((station) => station.id).join(",")}`;
+		`stations-${data()
+			.stations.map((station) => station.id)
+			.join(",")}`;
 
 	return (
 		<div class="stack md">
@@ -36,17 +43,19 @@ export default function TournamentAdminStationsPage() {
 				{(_formKey) => (
 					<SendouForm
 						schema={stationsFormSchema}
+						mutation={mutations.saveStations}
 						fullWidth
 						submitButtonTestId="save-stations-button"
 						// deleting a station with queued matches asks first, see SubmitWithDeleteConfirm
 						hideSubmitButtonWhen={(values) =>
-							deletedStationsWithMatches(data.stations, values.stations)
+							deletedStationsWithMatches(data().stations, values.stations)
 								.length > 0
 						}
 						defaultValues={{
-							loadedStationIds: data.stations.map((station) => station.id),
+							tournamentId: tournament().ctx.id,
+							loadedStationIds: data().stations.map((station) => station.id),
 							autoAssign: tournament().autoAssignsStations,
-							stations: data.stations.map((station) => {
+							stations: data().stations.map((station) => {
 								const castAccountKey = station.castAccount
 									? LiveStream.key(station.castAccount)
 									: null;
@@ -84,7 +93,7 @@ export default function TournamentAdminStationsPage() {
 										</div>
 									)}
 								</FormField>
-								<SubmitWithDeleteConfirm stations={data.stations} />
+								<SubmitWithDeleteConfirm stations={data().stations} />
 							</>
 						)}
 					</SendouForm>

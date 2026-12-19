@@ -113,9 +113,8 @@ import { useCapturedBefore } from "~/features/scanner/scanner-activity";
 import type { ScannerClip } from "~/features/scanner/store/clips";
 import { useTournament } from "~/features/tournament/tournament-context";
 import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
+import * as streamQueueMutations from "~/features/tournament-stream-queue/api/tournament-stream-queue-mutations";
 import { StreamQueueDialog } from "~/features/tournament-stream-queue/components/StreamQueueDialog";
-import { streamQueueActionSchema } from "~/features/tournament-stream-queue/tournament-stream-queue-schemas";
-import { tournamentStreamQueueRoute } from "~/features/tournament-stream-queue/tournament-stream-queue-urls";
 import { SendouForm } from "~/form/SendouForm";
 import {
 	type ClientActionArgs,
@@ -125,6 +124,7 @@ import { useLoaderData } from "~/glue/matches";
 import { isRouteErrorResponse } from "~/glue/types";
 import { useActionSubmit } from "~/hooks/useActionSubmit";
 import { useAutoRerender } from "~/hooks/useAutoRerender";
+import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParam } from "~/modules/search-params/hooks";
 import { StreamDeckKeys } from "~/modules/stream-deck/components/StreamDeckKeys";
@@ -876,6 +876,7 @@ function StreamQueueControls(props: { state: CastBroadcastState }) {
 	const { t } = useTranslation(["broadcast", "tournament"]);
 	const tournament = useTournament();
 	const data = useLoaderData<typeof loader>();
+	const nextMatch = useMutation(streamQueueMutations.nextMatch);
 	const queue = () => props.state.streamQueue;
 	const queuedAfterUpNext = () => queue().queuedCount - 1;
 	const blockedReason = () => {
@@ -969,24 +970,25 @@ function StreamQueueControls(props: { state: CastBroadcastState }) {
 					</Match>
 					<Match when={!queue().nextBlockedReason && queue().upNext}>
 						{(upNext) => (
-							<ActionButton
-								schema={streamQueueActionSchema}
-								action="NEXT_MATCH"
-								fields={{
-									channel: {
-										platform: data.channel.platform,
-										account: data.channel.account,
-									},
-									matchId: upNext().id,
-								}}
-								formAction={tournamentStreamQueueRoute(tournament().ctx.id)}
+							<SendouButton
 								size="small"
 								variant="minimal"
 								icon={<SkipForward />}
+								isPending={nextMatch.pending()}
+								onClick={() =>
+									void nextMatch({
+										tournamentId: tournament().ctx.id,
+										channel: {
+											platform: data.channel.platform,
+											account: data.channel.account,
+										},
+										matchId: upNext().id,
+									})
+								}
 								testId="broadcast-next-match-button"
 							>
 								{t("tournament:streamQueue.next")}
-							</ActionButton>
+							</SendouButton>
 						)}
 					</Match>
 				</Switch>

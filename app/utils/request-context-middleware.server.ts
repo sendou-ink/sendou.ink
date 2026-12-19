@@ -1,4 +1,4 @@
-import type { MiddlewareFunction, Params } from "./http";
+import type { MiddlewareFunction } from "./http";
 import { safeReturnTo } from "./remix.server";
 import { runWithRequestContext } from "./request-context.server";
 
@@ -17,28 +17,6 @@ export const requestContextMiddleware: MiddlewareFunction<Response> = (
 		() => next(),
 	);
 };
-
-/**
- * For a route of actions with no page of its own, submitted to from other pages: the toast redirects of a submission
- * go back to the page it came from (its same-site `Referer`), to `fallbackPath` without one.
- */
-export function submitterPageContextMiddleware(
-	fallbackPath: (params: Params<string>) => string,
-): MiddlewareFunction<Response> {
-	return ({ request, url, params }, next) => {
-		if (request.method === "GET") return next();
-
-		return runWithRequestContext(
-			{
-				url: new URL(
-					submitterPath(request, url) ?? fallbackPath(params),
-					url.origin,
-				),
-			},
-			() => next(),
-		);
-	};
-}
 
 function submitterPath(request: Request, url: URL) {
 	const referer = request.headers.get("Referer");

@@ -1,37 +1,45 @@
-import { createSignal, For, Show } from "solid-js";
+import type { RouteProps } from "@solidjs/router";
+import { createMemo, createSignal, For, Show } from "solid-js";
 import { Alert } from "~/components/Alert";
 import { SendouButton } from "~/components/elements/Button";
 import { Pencil } from "~/components/icons/lucide";
 import type { CastAccount } from "~/db/tables-json";
+import { useLiveQueries } from "~/features/chat/chat-hooks";
 import { StreamPlatformIcon } from "~/features/live-streams/components/StreamPlatformIcon";
 import * as LiveStream from "~/features/live-streams/core/LiveStream";
 import { useTournament } from "~/features/tournament/tournament-context";
+import * as streamQueueMutations from "~/features/tournament-stream-queue/api/tournament-stream-queue-mutations";
+import * as streamQueueQueries from "~/features/tournament-stream-queue/api/tournament-stream-queue-queries";
 import { StreamQueueManager } from "~/features/tournament-stream-queue/components/StreamQueues";
 import { SendouForm } from "~/form/SendouForm";
-import { useLoaderData } from "~/glue/matches";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { youtubeUrl } from "~/utils/urls";
-import type { TournamentAdminStreamLoaderData } from "../loaders/to.$id.admin.stream.server";
-import { adminStreamFormSchema } from "../tournament-admin-staff-schemas";
+import { castAccountsFormSchema } from "../tournament-admin-staff-schemas";
 import styles from "./to.$id.admin.stream.module.css";
 
-export default function TournamentAdminStreamPage() {
+export default function TournamentAdminStreamPage(
+	props: RouteProps<"/to/:id/admin/stream">,
+) {
 	const { t } = useTranslation(["tournament"]);
-	const data = useLoaderData<TournamentAdminStreamLoaderData>();
+	const data = createMemo(() =>
+		streamQueueQueries.tournamentAdminStream(props.params.id),
+	);
+
+	useLiveQueries([streamQueueQueries.tournamentAdminStream.key]);
 
 	return (
 		<div class="stack xl">
-			{data.channels.length > 0 ? (
+			{data().channels.length > 0 ? (
 				<StreamQueueManager
-					channels={data.channels}
-					upcoming={data.upcoming}
-					now={data.now}
-					topics={data.topics}
+					channels={data().channels}
+					upcoming={data().upcoming}
+					now={data().now}
+					topics={data().topics}
 				/>
-			) : !data.canEditChannels ? (
+			) : !data().canEditChannels ? (
 				<Alert>{t("tournament:streamQueue.noChannels.askOrganizer")}</Alert>
 			) : null}
-			{data.canEditChannels ? <Channels /> : null}
+			{data().canEditChannels ? <Channels /> : null}
 		</div>
 	);
 }
@@ -48,7 +56,8 @@ function Channels() {
 			when={castAccounts().length > 0 && !isEditing()}
 			fallback={
 				<SendouForm
-					schema={adminStreamFormSchema}
+					schema={castAccountsFormSchema}
+					mutation={streamQueueMutations.updateCastAccounts}
 					fullWidth
 					submitButtonTestId="save-cast-accounts-button"
 					onSuccess={() => setIsEditing(false)}
@@ -63,6 +72,7 @@ function Channels() {
 						) : null
 					}
 					defaultValues={{
+						tournamentId: tournament().ctx.id,
 						castAccounts: castAccounts().map(castAccountInput),
 					}}
 				>

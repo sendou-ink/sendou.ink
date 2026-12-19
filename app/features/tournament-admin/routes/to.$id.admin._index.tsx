@@ -1,3 +1,4 @@
+import type { RouteProps } from "@solidjs/router";
 import { createMemo, createSignal, For, Repeat, Show } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { Divider } from "~/components/Divider";
@@ -26,7 +27,8 @@ import {
 	type SortState,
 } from "~/components/SortableTableHeader";
 import { Table } from "~/components/Table";
-import { useTopicRevalidation } from "~/features/chat/chat-hooks";
+import { useLiveQueries } from "~/features/chat/chat-hooks";
+import { useEventsTopic } from "~/features/events/events-hooks";
 import { DroppedOutPopover } from "~/features/tournament/components/DroppedOutPopover";
 import { TOURNAMENT } from "~/features/tournament/tournament-constants";
 import { useTournament } from "~/features/tournament/tournament-context";
@@ -37,54 +39,73 @@ import type {
 } from "~/features/tournament-bracket/core/Tournament";
 import type { TournamentTeamFull } from "~/features/tournament-bracket/core/Tournament.server";
 import { tournamentChannel } from "~/features/tournament-bracket/tournament-bracket-utils";
+import * as lfgMutations from "~/features/tournament-lfg/api/tournament-lfg-mutations";
 import { addSubForUserFormSchema } from "~/features/tournament-lfg/tournament-lfg-schemas";
 import { SendouForm } from "~/form/SendouForm";
-import { useLoaderData } from "~/glue/matches";
-import { useActionSubmit } from "~/hooks/useActionSubmit";
+import { type Mutation, useMutation } from "~/hooks/useMutation";
 import {
 	tournamentAdminRegistrationEditPage,
 	tournamentAdminRegistrationPage,
-	tournamentSubsPage,
 	tournamentTeamPage,
 	userPage,
 } from "~/utils/urls";
 import { queryToUserIdentifier } from "~/utils/users";
+import * as mutations from "../api/tournament-admin-mutations";
+import * as queries from "../api/tournament-admin-queries";
 import { ExportDialog } from "../components/ExportDialog";
-import type { TournamentAdminTeamsLoaderData } from "../loaders/to.$id.admin.index.server";
-import {
-	addFakeTeamsFormSchema,
-	adminTeamsActionSchema,
-} from "../tournament-admin-schemas";
+import { addFakeTeamsFormSchema } from "../tournament-admin-schemas";
 
 import styles from "./to.$id.admin._index.module.css";
 
 type SortKey = "name" | "checkIn";
 
-export default function TournamentAdminTeamsPage() {
+interface TeamMutations {
+	checkIn: Mutation<Parameters<typeof mutations.checkIn>, unknown>;
+	checkOut: Mutation<Parameters<typeof mutations.checkOut>, unknown>;
+	deleteTeam: Mutation<Parameters<typeof mutations.deleteTeam>, unknown>;
+	dropTeamOut: Mutation<Parameters<typeof mutations.dropTeamOut>, unknown>;
+	undoDropTeamOut: Mutation<
+		Parameters<typeof mutations.undoDropTeamOut>,
+		unknown
+	>;
+}
+
+export default function TournamentAdminTeamsPage(
+	props: RouteProps<"/to/:id/admin">,
+) {
 	const tournament = useTournament();
-	const data = useLoaderData<TournamentAdminTeamsLoaderData>();
+	const data = createMemo(() => queries.tournamentAdminTeams(props.params.id));
 
 	const [search, setSearch] = createSignal("");
 	const [sort, setSort] = createSignal<SortState<SortKey>>(null);
 	const [exportOpen, setExportOpen] = createSignal(false);
+	// the page's, as a row unmounts once its team is unregistered
+	const teamMutations: TeamMutations = {
+		checkIn: useMutation(mutations.checkIn),
+		checkOut: useMutation(mutations.checkOut),
+		deleteTeam: useMutation(mutations.deleteTeam),
+		dropTeamOut: useMutation(mutations.dropTeamOut),
+		undoDropTeamOut: useMutation(mutations.undoDropTeamOut),
+	};
 
+	useLiveQueries([queries.tournamentAdminTeams.key]);
 	// check-ins and registrations, after the start the room fills with bracket changes
-	useTopicRevalidation(
+	useEventsTopic(
 		() => tournamentChannel(tournament().ctx.id),
 		() => !tournament().hasStarted,
 	);
 
 	const maxRosterSize = createMemo(() =>
-		Math.max(1, ...data.teams.map((team) => team.members.length)),
+		Math.max(1, ...data().teams.map((team) => team.members.length)),
 	);
 
 	const sortedTeams = createMemo(() =>
 		sortTeams(
-			data.teams.filter((team) =>
+			data().teams.filter((team) =>
 				teamMatchesQuery({
 					team,
 					search: search(),
-					memberDiscordIds: data.memberDiscordIds,
+					memberDiscordIds: data().memberDiscordIds,
 				}),
 			),
 			sort(),
@@ -106,7 +127,7 @@ export default function TournamentAdminTeamsPage() {
 					{tournament().isTest && !tournament().hasStarted ? (
 						<AddTeamPopover
 							fakeTeamCount={
-								data.teams.filter((team) =>
+								data().teams.filter((team) =>
 									team.members.every((member) => member.isFakePlayer),
 								).length
 							}
@@ -160,6 +181,7 @@ export default function TournamentAdminTeamsPage() {
 							<TeamRow
 								team={team()}
 								maxRosterSize={maxRosterSize()}
+								teamMutations={teamMutations}
 								editPage={tournamentAdminRegistrationEditPage(
 									tournament().ctx.id,
 									team().id,
@@ -175,7 +197,7 @@ export default function TournamentAdminTeamsPage() {
 								}
 								class={styles.noResults}
 							>
-								{data.teams.length === 0
+								{data().teams.length === 0
 									? "No registrations yet"
 									: "No registrations match your search"}
 							</td>
@@ -186,8 +208,8 @@ export default function TournamentAdminTeamsPage() {
 
 			<Show when={exportOpen()}>
 				<ExportDialog
-					teams={data.teams}
-					memberDiscordIds={data.memberDiscordIds}
+					teams={data().teams}
+					memberDiscordIds={data().memberDiscordIds}
 					close={() => setExportOpen(false)}
 				/>
 			</Show>
@@ -201,6 +223,7 @@ function AddTeamPopover(props: { fakeTeamCount: number }) {
 	const [popoverOpen, setPopoverOpen] = createSignal(false);
 	const [confirmingDelete, setConfirmingDelete] = createSignal(false);
 	const addableCount = () => tournament().fakeTeamsAddableCount;
+	const deleteFakeTeams = useMutation(mutations.deleteFakeTeams);
 
 	return (
 		<>
@@ -229,7 +252,9 @@ function AddTeamPopover(props: { fakeTeamCount: number }) {
 							<Divider />
 							<SendouForm
 								schema={addFakeTeamsFormSchema}
+								mutation={mutations.addFakeTeams}
 								defaultValues={{
+									tournamentId: tournament().ctx.id,
 									count: Math.min(
 										TOURNAMENT.FAKE_TEAMS_DEFAULT_COUNT,
 										addableCount(),
@@ -262,7 +287,7 @@ function AddTeamPopover(props: { fakeTeamCount: number }) {
 			<FormWithConfirm
 				isOpen={confirmingDelete()}
 				onOpenChange={setConfirmingDelete}
-				fields={[["_action", "DELETE_FAKE_TEAMS"]]}
+				onConfirm={() => void deleteFakeTeams(tournament().ctx.id)}
 				dialogHeading={`Delete all ${props.fakeTeamCount} fake teams?`}
 				submitButtonText="Delete"
 			/>
@@ -291,7 +316,8 @@ function AddSubButton() {
 				>
 					<SendouForm
 						schema={addSubForUserFormSchema}
-						action={tournamentSubsPage(tournament().ctx.id)}
+						mutation={lfgMutations.addSubForUser}
+						defaultValues={{ tournamentId: tournament().ctx.id }}
 						onSuccess={() => setDialogOpen(false)}
 					>
 						{(form) => (
@@ -311,6 +337,7 @@ function TeamRow(props: {
 	team: TournamentTeamFull;
 	maxRosterSize: number;
 	editPage: string;
+	teamMutations: TeamMutations;
 }) {
 	const tournament = useTournament();
 
@@ -340,7 +367,11 @@ function TeamRow(props: {
 			</td>
 			{!tournament().ctx.isFinalized ? (
 				<td>
-					<TeamRowMenu team={props.team} editPage={props.editPage} />
+					<TeamRowMenu
+						team={props.team}
+						editPage={props.editPage}
+						teamMutations={props.teamMutations}
+					/>
 				</td>
 			) : null}
 			<td>
@@ -426,14 +457,21 @@ function CheckInCell(props: { team: TournamentTeamFull }) {
 	);
 }
 
-function TeamRowMenu(props: { team: TournamentTeamFull; editPage: string }) {
+function TeamRowMenu(props: {
+	team: TournamentTeamFull;
+	editPage: string;
+	teamMutations: TeamMutations;
+}) {
 	const tournament = useTournament();
 	const [confirming, setConfirming] = createSignal<
 		"CHECK_OUT" | "DELETE_TEAM" | "DROP_TEAM_OUT" | null
 	>(null);
 
-	const { submit } = useActionSubmit(adminTeamsActionSchema, {
-		encType: "application/json",
+	const { checkIn, checkOut, deleteTeam, dropTeamOut, undoDropTeamOut } =
+		props.teamMutations;
+	const teamRef = () => ({
+		tournamentId: tournament().ctx.id,
+		teamId: props.team.id,
 	});
 
 	const checkInOpen = () => tournament().regularCheckInStartInThePast;
@@ -473,7 +511,7 @@ function TeamRowMenu(props: { team: TournamentTeamFull; editPage: string }) {
 						onAction={() =>
 							tournament().hasStarted
 								? setConfirming("CHECK_OUT")
-								: submit("CHECK_OUT", { teamId: props.team.id, bracketIdx: 0 })
+								: void checkOut({ ...teamRef(), bracketIdx: 0 })
 						}
 					>
 						{`Check out${eventLabelSuffix()}`}
@@ -482,9 +520,7 @@ function TeamRowMenu(props: { team: TournamentTeamFull; editPage: string }) {
 				{checkInOpen() && !checkedIn() && !tournament().hasStarted ? (
 					<SendouMenuItem
 						icon={<LogIn />}
-						onAction={() =>
-							submit("CHECK_IN", { teamId: props.team.id, bracketIdx: 0 })
-						}
+						onAction={() => void checkIn({ ...teamRef(), bracketIdx: 0 })}
 					>
 						{`Check in${eventLabelSuffix()}`}
 					</SendouMenuItem>
@@ -511,8 +547,8 @@ function TeamRowMenu(props: { team: TournamentTeamFull; editPage: string }) {
 										<SendouMenuItem
 											icon={<LogIn />}
 											onAction={() =>
-												submit("CHECK_IN", {
-													teamId: props.team.id,
+												void checkIn({
+													...teamRef(),
 													bracketIdx: bracket().idx,
 												})
 											}
@@ -524,8 +560,8 @@ function TeamRowMenu(props: { team: TournamentTeamFull; editPage: string }) {
 									<SendouMenuItem
 										icon={<LogOut />}
 										onAction={() =>
-											submit("CHECK_OUT", {
-												teamId: props.team.id,
+											void checkOut({
+												...teamRef(),
 												bracketIdx: bracket().idx,
 											})
 										}
@@ -541,9 +577,7 @@ function TeamRowMenu(props: { team: TournamentTeamFull; editPage: string }) {
 					props.team.droppedOut ? (
 						<SendouMenuItem
 							icon={<RotateCcw />}
-							onAction={() =>
-								submit("UNDO_DROP_TEAM_OUT", { teamId: props.team.id })
-							}
+							onAction={() => void undoDropTeamOut(teamRef())}
 						>
 							Undo drop out
 						</SendouMenuItem>
@@ -571,11 +605,7 @@ function TeamRowMenu(props: { team: TournamentTeamFull; editPage: string }) {
 				onOpenChange={(isOpen) => {
 					if (!isOpen) setConfirming(null);
 				}}
-				fields={[
-					["_action", "CHECK_OUT"],
-					["teamId", props.team.id],
-					["bracketIdx", 0],
-				]}
+				onConfirm={() => void checkOut({ ...teamRef(), bracketIdx: 0 })}
 				dialogHeading={`Check out "${props.team.name}"? The tournament has started so they can't be checked back in.`}
 				submitButtonText="Check out"
 			/>
@@ -584,10 +614,7 @@ function TeamRowMenu(props: { team: TournamentTeamFull; editPage: string }) {
 				onOpenChange={(isOpen) => {
 					if (!isOpen) setConfirming(null);
 				}}
-				fields={[
-					["_action", "DELETE_TEAM"],
-					["teamId", props.team.id],
-				]}
+				onConfirm={() => void deleteTeam(teamRef())}
 				dialogHeading={`Unregister "${props.team.name}" and delete its registration info?`}
 				submitButtonText="Unregister"
 			/>
@@ -596,10 +623,7 @@ function TeamRowMenu(props: { team: TournamentTeamFull; editPage: string }) {
 				onOpenChange={(isOpen) => {
 					if (!isOpen) setConfirming(null);
 				}}
-				fields={[
-					["_action", "DROP_TEAM_OUT"],
-					["teamId", props.team.id],
-				]}
+				onConfirm={() => void dropTeamOut(teamRef())}
 				dialogHeading={`Drop "${props.team.name}" out of the tournament?`}
 				submitButtonText="Drop out"
 			/>

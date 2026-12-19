@@ -17,12 +17,3 @@ export const tournamentAuditSearchParams = SearchParams.define({
 		},
 	),
 });
-
-export const tournamentImportTeamsSearchParams = SearchParams.define({
-	fromTournamentId: SP.param(
-		v.nullable(v.pipe(v.number(), v.integer(), v.gtValue(0))),
-		{
-			loader: true,
-		},
-	),
-});

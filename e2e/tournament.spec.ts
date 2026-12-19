@@ -7,10 +7,8 @@ import {
 } from "~/utils/dates";
 import {
 	expect,
-	fetchedText,
 	impersonate,
 	isNotVisible,
-	loaderDataUrls,
 	MACHINE_TIMEZONE,
 	navigate,
 	setTimezoneCookie,
@@ -37,8 +35,6 @@ const HOUR_SECONDS = 60 * 60;
 
 /** Views of a tournament whose loaders each ship some of its teams' data. */
 const TOURNAMENT_TEAM_VIEWS = ["teams", "results", "brackets", "admin/seeds"];
-// XXX: drop once the bracket and admin pages read queries
-const LOADER_TEAM_VIEWS = ["brackets", "admin/seeds"];
 
 test.describe("Tournament", () => {
 	test("registers for tournament", async ({ page, factories }) => {
@@ -499,7 +495,7 @@ test.describe("Tournament", () => {
 		await isNotVisible(teamsPage.teamNamed(TEAM_NAME));
 	});
 
-	test("hides a draft tournament from non-organizers, including its loaders", async ({
+	test("hides a draft tournament from non-organizers", async ({
 		page,
 		factories,
 	}) => {
@@ -525,25 +521,6 @@ test.describe("Tournament", () => {
 			const pageResponse = await page.request.fetch(url);
 			expect(pageResponse.status(), `${url} page`).toBe(404);
 		}
-
-		// the loaders of the views still on them are also reachable on their own, as a client navigation
-		// requests them (the tournament's queries are covered by tournament-queries.test.ts)
-		const loaderViews = LOADER_TEAM_VIEWS.map(
-			(view) => `/to/${tournament.id}/${view}`,
-		);
-		for (const url of loaderViews) {
-			expect(
-				await fetchedText(page, await loaderDataUrls(page, url)),
-				`${url} loader data`,
-			).not.toContain(TEAM_NAME);
-		}
-
-		// the same request does carry the team once made by the organizer
-		await impersonate(page);
-		const seedsUrl = `/to/${tournament.id}/admin/seeds`;
-		expect(
-			await fetchedText(page, await loaderDataUrls(page, seedsUrl)),
-		).toContain(TEAM_NAME);
 	});
 });
 

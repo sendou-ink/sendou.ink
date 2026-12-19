@@ -1,6 +1,5 @@
 import { dynamic } from "@solidjs/web";
 import { createEffect, createSignal, For, Show } from "solid-js";
-import { ActionButton } from "~/components/ActionButton";
 import { Avatar } from "~/components/Avatar";
 import { Divider } from "~/components/Divider";
 import { SendouButton } from "~/components/elements/Button";
@@ -23,17 +22,15 @@ import {
 	useUserCardData,
 } from "~/features/user-card/components/UserCard";
 import { SendouForm } from "~/form/SendouForm";
-import { useActionSubmit } from "~/hooks/useActionSubmit";
 import type { UnifiedLanguageCode } from "~/modules/i18n/config";
 import { languagesUnified } from "~/modules/i18n/config";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import { useHasPermission } from "~/modules/permissions/hooks";
 import { navIconUrl } from "~/utils/urls";
-import {
-	lookingSchema,
-	updateGroupFormSchema,
-} from "../tournament-lfg-schemas";
+import * as mutations from "../api/tournament-lfg-mutations";
+import { useLfgPage } from "../tournament-lfg-context";
+import { updateGroupFormSchema } from "../tournament-lfg-schemas";
 import styles from "./LFGGroupCard.module.css";
 
 export type LFGGroupMember = {
@@ -82,6 +79,7 @@ export function LFGGroupCard(props: {
 	const { t } = useTranslation(["common", "q"]);
 	const user = useUser();
 	const tournament = useTournament();
+	const { mutations: pageMutations } = useLfgPage();
 
 	const isOwnGroup = () => props.group.id === props.ownGroup?.id;
 	const canManageInvitations = useHasPermission(
@@ -140,22 +138,36 @@ export function LFGGroupCard(props: {
 				</div>
 			) : null}
 			<Show when={canManageInvitations() ? props.action : undefined}>
-				{(action) => (
-					<ActionButton
-						schema={lookingSchema}
-						action={action()}
-						fields={{ targetTeamId: props.group.id }}
-						formClassName="stack items-center"
-						size="small"
-						variant={action() === "UNLIKE" ? "destructive" : "outlined"}
-					>
-						{action() === "LIKE"
-							? t("q:looking.groups.actions.invite")
+				{(action) => {
+					const mutation = () =>
+						action() === "LIKE"
+							? pageMutations.likeGroup
 							: action() === "ACCEPT"
-								? t("common:actions.accept")
-								: t("q:looking.groups.actions.undo")}
-					</ActionButton>
-				)}
+								? pageMutations.acceptGroup
+								: pageMutations.unlikeGroup;
+
+					return (
+						<div class="stack items-center">
+							<SendouButton
+								size="small"
+								variant={action() === "UNLIKE" ? "destructive" : "outlined"}
+								isPending={mutation().isPendingFor(props.group.id)}
+								onClick={() =>
+									void mutation()(props.group.id, {
+										tournamentId: tournament().ctx.id,
+										targetTeamId: props.group.id,
+									})
+								}
+							>
+								{action() === "LIKE"
+									? t("q:looking.groups.actions.invite")
+									: action() === "ACCEPT"
+										? t("common:actions.accept")
+										: t("q:looking.groups.actions.undo")}
+							</SendouButton>
+						</div>
+					);
+				}}
 			</Show>
 			{showOrganizerDelete() ? (
 				<LFGOrganizerGroupRemover group={props.group} />
@@ -166,6 +178,8 @@ export function LFGGroupCard(props: {
 
 function LFGOrganizerGroupRemover(props: { group: LFGGroup | LFGOwnTeam }) {
 	const { t } = useTranslation(["common", "q"]);
+	const tournament = useTournament();
+	const { mutations: pageMutations } = useLfgPage();
 
 	const targetUserId = () =>
 		(
@@ -185,10 +199,12 @@ function LFGOrganizerGroupRemover(props: { group: LFGGroup | LFGOwnTeam }) {
 							},
 						)}
 						submitButtonText={t("common:actions.delete")}
-						fields={[
-							["_action", "DELETE_GROUP"],
-							["userId", userId()],
-						]}
+						onConfirm={() =>
+							void pageMutations.deleteGroup({
+								tournamentId: tournament().ctx.id,
+								userId: userId(),
+							})
+						}
 					>
 						<SendouButton
 							variant="minimal-destructive"
@@ -328,11 +344,10 @@ function LFGOwnGroupControls(props: {
 /** Changes the sub preference in place so the group keeps its spot in the list. */
 function LFGStayAsSubSwitch(props: { isStayAsSub: boolean }) {
 	const { t } = useTranslation(["forms"]);
-	const { submit } = useActionSubmit(lookingSchema, {
-		encType: "application/json",
-	});
+	const tournament = useTournament();
+	const { mutations: pageMutations } = useLfgPage();
 
-	// the submitted value until the revalidated loader data brings the saved one (React's `fetcher.json`)
+	// the submitted value until the refreshed query brings the saved one
 	const [shownStayAsSub, setShownStayAsSub] = createSignal(
 		() => props.isStayAsSub,
 	);
@@ -344,7 +359,10 @@ function LFGStayAsSubSwitch(props: { isStayAsSub: boolean }) {
 			isSelected={shownStayAsSub()}
 			onChange={(stayAsSub) => {
 				setShownStayAsSub(stayAsSub);
-				submit("SET_STAY_AS_SUB", { stayAsSub });
+				void pageMutations.setStayAsSub({
+					tournamentId: tournament().ctx.id,
+					stayAsSub,
+				});
 			}}
 		>
 			{t("forms:labels.stayAsSub")}
@@ -357,11 +375,16 @@ function LFGEditGroupForm(props: {
 	stopEditing: () => void;
 }) {
 	const { t } = useTranslation(["common"]);
+	const tournament = useTournament();
 
 	return (
 		<SendouForm
 			schema={updateGroupFormSchema}
-			defaultValues={{ note: props.note ?? undefined }}
+			mutation={mutations.updateGroupNote}
+			defaultValues={{
+				tournamentId: tournament().ctx.id,
+				note: props.note ?? undefined,
+			}}
 			submitButtonText={t("common:actions.save")}
 			secondarySubmit={
 				<SendouButton
@@ -383,6 +406,8 @@ function LFGMemberRoleManager(props: {
 	showActions: boolean;
 }) {
 	const { t } = useTranslation(["q"]);
+	const tournament = useTournament();
+	const { mutations: pageMutations } = useLfgPage();
 	const isFilled = () => props.member.role === "OWNER";
 
 	return (
@@ -410,26 +435,38 @@ function LFGMemberRoleManager(props: {
 					{props.member.role !== "OWNER" && props.showActions ? (
 						<div class="stack md items-center">
 							{props.member.role === "REGULAR" ? (
-								<ActionButton
-									schema={lookingSchema}
-									action="GIVE_MANAGER"
-									fields={{ userId: props.member.id }}
+								<SendouButton
 									variant="outlined"
 									size="small"
+									isPending={pageMutations.giveManager.isPendingFor(
+										props.member.id,
+									)}
+									onClick={() =>
+										void pageMutations.giveManager(props.member.id, {
+											tournamentId: tournament().ctx.id,
+											userId: props.member.id,
+										})
+									}
 								>
 									{t("q:looking.groups.actions.giveManager")}
-								</ActionButton>
+								</SendouButton>
 							) : null}
 							{props.member.role === "MANAGER" ? (
-								<ActionButton
-									schema={lookingSchema}
-									action="REMOVE_MANAGER"
-									fields={{ userId: props.member.id }}
+								<SendouButton
 									variant="destructive"
 									size="small"
+									isPending={pageMutations.removeManager.isPendingFor(
+										props.member.id,
+									)}
+									onClick={() =>
+										void pageMutations.removeManager(props.member.id, {
+											tournamentId: tournament().ctx.id,
+											userId: props.member.id,
+										})
+									}
 								>
 									{t("q:looking.groups.actions.removeManager")}
-								</ActionButton>
+								</SendouButton>
 							) : null}
 						</div>
 					) : null}

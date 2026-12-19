@@ -305,6 +305,7 @@ export function useLiveQueries(keys: string[]) {
 	});
 }
 
+/** @internal */
 export function useLiveRevalidation(enabled: Accessor<boolean> = () => true) {
 	const user = useUser();
 	const revalidateLoaders = useRevalidateLoaders();

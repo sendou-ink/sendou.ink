@@ -29,14 +29,12 @@ import {
 	Show,
 	useContext,
 } from "solid-js";
-import { IS_E2E_TEST_RUN } from "~/utils/e2e";
 import type { SerializeFrom } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import {
 	useDropLoaderResultsOfLeftPages,
 	useFreshLoadersOnBackForward,
 } from "./back-forward";
-import { exposeLoaderDataUrlsToE2E } from "./e2e-loader-urls";
 import { loadForPage } from "./page-path";
 import {
 	loaderInput,
@@ -257,9 +255,6 @@ export function RouteMatchesProvider(props: {
 	};
 
 	const matches = createMemo(() => [rootMatch, ...pageMatches()]);
-	if (IS_E2E_TEST_RUN && !isServer) {
-		exposeLoaderDataUrlsToE2E();
-	}
 	useFreshLoadersOnBackForward(matches);
 	useDropLoaderResultsOfLeftPages(matches);
 

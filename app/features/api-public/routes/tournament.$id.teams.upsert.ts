@@ -1,12 +1,17 @@
 import * as v from "valibot";
 import * as OrganizerRoster from "~/features/tournament/core/OrganizerRoster";
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
+import * as TournamentTeamRepository from "~/features/tournament/TournamentTeamRepository.server";
 import { TOURNAMENT } from "~/features/tournament/tournament-constants";
-import { apiUpsertRegistrationAction } from "~/features/tournament-admin/actions/to.$id.admin.registration.server";
+import * as Registration from "~/features/tournament-admin/core/Registration.server";
+import { adminRegistrationFormSchemaServer } from "~/features/tournament-admin/tournament-admin-registration-schemas.server";
+import { tournamentFromParams } from "~/features/tournament-bracket/core/Tournament.server";
 import { defineAction } from "~/form/define-action.server";
 import { existingImage } from "~/form/image-field";
 import { RENDERS_FIELD_ERRORS_KEY } from "~/form/utils";
+import { type Params, redirect } from "~/utils/http";
 import { id, idObject } from "~/utils/schema";
+import { tournamentAdminPage } from "~/utils/urls";
 import { wrapActionForApi } from "../api-action-wrapper.server";
 import { publishedBodySchema } from "../published-body-schema";
 import type { TournamentUpsertTeamBody } from "../schema";
@@ -61,7 +66,7 @@ export const action = defineAction(
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify({
-				_action: "UPSERT_REGISTRATION",
+				tournamentId,
 				tournamentTeamId: body.tournamentTeamId,
 				linkedTeam,
 				pickUpName: body.name ?? null,
@@ -87,3 +92,35 @@ export const action = defineAction(
 		);
 	},
 );
+
+/** The admin registration form's submission, which may not change tournament names. */
+const apiUpsertRegistrationAction = defineAction(
+	{ body: registrationBodySchema },
+	async ({ params, resolveImages }) => {
+		const { tournament, user } = await tournamentFromParams(params, {
+			for: "organizer",
+		});
+
+		const data = await resolveImages({
+			// the team's own logo, or one imported along with a team of another tournament
+			isCurrentImgId: TournamentTeamRepository.isPickupAvatarImgId,
+		});
+
+		await Registration.upsert({
+			tournament,
+			user,
+			data,
+			allowTournamentNameUpdates: false,
+		});
+
+		return redirect(tournamentAdminPage(tournament.ctx.id));
+	},
+);
+
+async function registrationBodySchema({ params }: { params: Params<string> }) {
+	const { tournament } = await tournamentFromParams(params, {
+		for: "organizer",
+	});
+
+	return adminRegistrationFormSchemaServer({ tournament });
+}

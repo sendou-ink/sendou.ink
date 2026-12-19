@@ -53,6 +53,38 @@ export function useMutation<TArgs extends unknown[], TResult>(
 	return Object.assign(run, { pending });
 }
 
+type MutationKey = string | number;
+
+export interface KeyedMutation<TArgs extends unknown[], TResult> {
+	/** Calls the mutation for the row `key` names, see {@link Mutation}. */
+	(key: MutationKey, ...args: TArgs): Promise<TResult | undefined>;
+	/** Whether a call for `key` is in flight. */
+	isPendingFor: (key: MutationKey) => boolean;
+}
+
+/**
+ * {@link useMutation} for a mutation called from many rows of a list, each showing only its own call as pending.
+ *
+ * @example
+ * const removeMember = useKeyedMutation(mutations.removeMember);
+ * <SendouButton onClick={() => removeMember(member.id, { userId: member.id })} isPending={removeMember.isPendingFor(member.id)} />
+ */
+export function useKeyedMutation<TArgs extends unknown[], TResult>(
+	mutation: (...args: TArgs) => Promise<TResult>,
+): KeyedMutation<TArgs, TResult> {
+	const [pendingKeys, setPendingKeys] = createOptimistic<MutationKey[]>([]);
+
+	const run = useMutation((key: MutationKey, ...args: TArgs) => {
+		setPendingKeys((keys) => [...keys, key]);
+
+		return mutation(...args);
+	});
+
+	return Object.assign(run, {
+		isPendingFor: (key: MutationKey) => pendingKeys().includes(key),
+	});
+}
+
 function showFailure(error: unknown) {
 	// a tab left open across a deploy: `useReloadOnNewDeploy` loads the page again
 	if (isServerFunctionError(error) && error.unknownFunction) return;

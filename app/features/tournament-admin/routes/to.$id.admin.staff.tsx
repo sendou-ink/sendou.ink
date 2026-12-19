@@ -11,6 +11,7 @@ import { tournamentOrganizationEditPage } from "~/features/tournament-organizati
 import { SendouForm } from "~/form/SendouForm";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { CommonUser } from "~/utils/kysely.server";
+import * as mutations from "../api/tournament-admin-mutations";
 import { adminStaffFormSchema } from "../tournament-admin-staff-schemas";
 
 export default function TournamentAdminStaffPage() {
@@ -55,6 +56,7 @@ function AddedForEventForm(props: {
 	return (
 		<SendouForm
 			schema={adminStaffFormSchema({ isLan: tournament().isLan })}
+			mutation={mutations.saveStaff}
 			fullWidth
 			submitButtonText={t("common:actions.save")}
 			onSuccess={() => props.onSuccess()}
@@ -64,6 +66,7 @@ function AddedForEventForm(props: {
 				</SendouButton>
 			}
 			defaultValues={{
+				tournamentId: tournament().ctx.id,
 				staff: props.staff.map((staffer) => ({
 					userId: staffer.id,
 					role: staffer.role,

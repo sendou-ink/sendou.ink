@@ -5,10 +5,10 @@ import {
 	array,
 	customField,
 	fieldset,
+	idConstant,
 	idConstantOptional,
 	image,
 	selectDynamic,
-	stringConstant,
 	teamSearchOptional,
 	textFieldOptional,
 	toggle,
@@ -52,7 +52,7 @@ const memberFieldset = fieldset({
 
 export const adminRegistrationFormSchema = v.pipe(
 	v.object({
-		_action: stringConstant("UPSERT_REGISTRATION"),
+		tournamentId: idConstant(),
 		/** Present when editing an existing registration, absent when adding a new team. */
 		tournamentTeamId: idConstantOptional(),
 		/** false = pickup team (typed name), true = linked sendou.ink team. */
@@ -146,6 +146,10 @@ export const adminRegistrationFormSchema = v.pipe(
 );
 
 export type AdminRegistrationFormValues = v.InferInput<
+	typeof adminRegistrationFormSchema
+>;
+
+export type AdminRegistrationFormData = v.InferOutput<
 	typeof adminRegistrationFormSchema
 >;
 

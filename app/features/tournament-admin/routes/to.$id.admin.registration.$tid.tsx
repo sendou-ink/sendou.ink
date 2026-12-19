@@ -1,3 +1,4 @@
+import type { RouteProps } from "@solidjs/router";
 import { createEffect, createMemo, createSignal, Show } from "solid-js";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
 import { SendouDialog } from "~/components/elements/Dialog";
@@ -12,7 +13,6 @@ import {
 } from "~/features/tournament/components/CounterPickMapPoolPicker";
 import * as OrganizerRoster from "~/features/tournament/core/OrganizerRoster";
 import { useTournament } from "~/features/tournament/tournament-context";
-import { tournamentAdminImportTeamsPage } from "~/features/tournament-admin/tournament-admin-urls";
 import type { TournamentTeamFull } from "~/features/tournament-bracket/core/Tournament.server";
 import { FormField } from "~/form/FormField";
 import { FormFieldMessages } from "~/form/fields/FormFieldWrapper";
@@ -25,12 +25,11 @@ import type {
 	TournamentSearchFieldOptions,
 	UserSearchFieldOptions,
 } from "~/form/types";
-import { useFetcher } from "~/glue/fetcher";
-import { useLoaderData } from "~/glue/matches";
 import { createSeededSignal } from "~/hooks/seeded-signal";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { tournamentAdminPage } from "~/utils/urls";
-import type { TournamentAdminRegistrationLoaderData } from "../loaders/to.$id.admin.registration.$tid.server";
+import * as mutations from "../api/tournament-admin-mutations";
+import * as queries from "../api/tournament-admin-queries";
 import {
 	type AdminRegistrationFormValues,
 	adminRegistrationFormSchema,
@@ -38,7 +37,6 @@ import {
 	importTeamFormSchema,
 	newPlaceholderOwnerId,
 } from "../tournament-admin-registration-schemas";
-import type { ImportTeamsLoaderData } from "./to.$id.admin.import-teams";
 
 type RosterMemberValue = {
 	_key?: string;
@@ -49,7 +47,7 @@ type RosterMemberValue = {
 	tournamentName?: string | null;
 };
 
-type ImportableTeam = ImportTeamsLoaderData["teams"][number];
+type ImportableTeam = queries.ImportableTeamsData["teams"][number];
 
 type LinkedTeamPrefill = {
 	id: number;
@@ -59,21 +57,26 @@ type LinkedTeamPrefill = {
 
 type OwnerOption = SelectOption & { rowKey?: string; isPlaceholder: boolean };
 
-export default function TournamentAdminRegistrationPage() {
+export default function TournamentAdminRegistrationPage(
+	props: RouteProps<"/to/:id/admin/registration/:tid?">,
+) {
 	const { t } = useTranslation(["common"]);
 	const tournament = useTournament();
-	const data = useLoaderData<TournamentAdminRegistrationLoaderData>();
+	const data = createMemo(() =>
+		queries.tournamentAdminRegistration(props.params.id, props.params.tid),
+	);
 
-	const defaultValues = ():
-		| Partial<AdminRegistrationFormValues>
-		| undefined => {
-		const team = data.team;
-		if (!team) return undefined;
+	const defaultValues = (): Partial<AdminRegistrationFormValues> & {
+		tournamentId: number;
+	} => {
+		const team = data().team;
+		if (!team) return { tournamentId: tournament().ctx.id };
 
 		const owner = team.members.find((member) => member.role === "OWNER");
 		const requireInGameNames = tournament().ctx.settings.requireInGameNames;
 
 		return {
+			tournamentId: tournament().ctx.id,
 			tournamentTeamId: team.id,
 			linkedTeam: Boolean(team.team),
 			pickUpName: team.team ? null : team.name,
@@ -127,10 +130,11 @@ export default function TournamentAdminRegistrationPage() {
 			</LinkButton>
 			<SendouForm
 				schema={adminRegistrationFormSchema}
-				title={data.team ? "Edit registration" : "Add new team"}
+				mutation={mutations.upsertRegistration}
+				title={data().team ? "Edit registration" : "Add new team"}
 				defaultValues={defaultValues()}
 			>
-				<RegistrationFields team={data.team} />
+				<RegistrationFields team={data().team} />
 			</SendouForm>
 		</div>
 	);
@@ -572,9 +576,7 @@ function ImportTeamFields(props: {
 	teamsRef: { current: ImportableTeam[] };
 }) {
 	const form = useFormFieldContext();
-	const fetcher = useFetcher<ImportTeamsLoaderData>();
-
-	const teams = () => fetcher.data()?.teams ?? [];
+	const [teams, setTeams] = createSignal<ImportableTeam[]>([]);
 
 	// the non-clearable native select shows the first option, so keep the form value in sync:
 	// default to the first team, reset when the loaded teams change
@@ -618,12 +620,12 @@ function ImportTeamFields(props: {
 						onTournamentSelected: (tournament) => {
 							if (!tournament) return;
 
-							void fetcher.load(
-								tournamentAdminImportTeamsPage({
-									tournamentId: props.currentTournamentId,
-									fromTournamentId: tournament.id,
-								}),
-							);
+							void queries
+								.tournamentImportableTeams(
+									String(props.currentTournamentId),
+									tournament.id,
+								)
+								.then((data) => setTeams(data.teams));
 						},
 					} satisfies TournamentSearchFieldOptions
 				}

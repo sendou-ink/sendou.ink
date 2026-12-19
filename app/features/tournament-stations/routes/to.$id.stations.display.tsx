@@ -1,4 +1,5 @@
-import { revalidate } from "@solidjs/router";
+import { type RouteProps, revalidate } from "@solidjs/router";
+import { useHead } from "@solidjs/web";
 import {
 	createEffect,
 	createMemo,
@@ -10,21 +11,22 @@ import {
 import { Clock } from "~/components/icons/lucide";
 import { scheduleBroadcastRevalidation } from "~/features/chat/revalidation-scope";
 import { HEARTBEAT_INTERVAL_MS } from "~/features/events/events-types";
-import { useLoaderData } from "~/glue/matches";
 import { useFormatDistanceToNow } from "~/hooks/intl/useFormatDistanceToNow";
 import { useAutoRerender } from "~/hooks/useAutoRerender";
 import { useHydrated } from "~/hooks/useHydrated";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import type { MetaFunction } from "~/utils/http";
-import { metaTitle } from "~/utils/remix";
+import { metaTagsToHeadTags, metaTitle } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { tournamentStationsDisplayPage } from "~/utils/urls";
+import {
+	type TournamentStationsDisplayData,
+	tournamentStationsDisplay,
+} from "../api/tournament-stations-queries";
 import type {
 	StationsDisplayMatch,
 	StationsDisplaySide,
 	StationsDisplayStation,
 } from "../core/StationsDisplay";
-import type { TournamentStationsDisplayLoaderData } from "../loaders/to.$id.stations.display.server";
 import { useStartsInText } from "../tournament-stations-hooks";
 import type { StationsDisplayStreamMessage } from "../tournament-stations-types";
 import styles from "./to.$id.stations.display.module.css";
@@ -37,42 +39,41 @@ export const handle: SendouRouteHandle = {
 	bare: true,
 };
 
-export const meta: MetaFunction = (args) => {
-	const data = args.loaderData as
-		| TournamentStationsDisplayLoaderData
-		| undefined;
-	if (!data) return [];
+export default function TournamentStationsDisplayPage(
+	props: RouteProps<"/to/:id/stations/display">,
+) {
+	const data = createMemo(() => tournamentStationsDisplay(props.params.id));
 
-	return metaTitle({ title: `Stations · ${data.tournamentName}` });
-};
-
-export default function TournamentStationsDisplayPage() {
-	const data = useLoaderData<TournamentStationsDisplayLoaderData>();
+	useHead(() =>
+		metaTagsToHeadTags(
+			metaTitle({ title: `Stations · ${data().tournamentName}` }),
+		),
+	);
 
 	useStationsDisplayStream(() => ({
-		tournamentId: data.tournamentId,
-		topicsKey: data.topicsKey,
+		tournamentId: data().tournamentId,
+		topicsKey: data().topicsKey,
 	}));
 
 	return (
 		<div class={styles.screen} data-theme="dark">
 			<header class={styles.header}>
 				<img
-					src={data.logoUrl}
+					src={data().logoUrl}
 					alt=""
 					class={styles.logo}
 					width={125}
 					height={125}
 				/>
-				<h1 class={styles.tournamentName}>{data.tournamentName}</h1>
-				<LastUpdated loadedAt={data.loadedAt} />
+				<h1 class={styles.tournamentName}>{data().tournamentName}</h1>
+				<LastUpdated loadedAt={data().loadedAt} />
 			</header>
-			<DisplayContent data={data} />
+			<DisplayContent data={data()} />
 		</div>
 	);
 }
 
-function DisplayContent(props: { data: TournamentStationsDisplayLoaderData }) {
+function DisplayContent(props: { data: TournamentStationsDisplayData }) {
 	const { t } = useTranslation(["tournament"]);
 
 	return (
@@ -357,13 +358,13 @@ function useVisibleGridCells(element: () => HTMLElement | undefined) {
  */
 function useStationsDisplayStream(
 	stream: () => Pick<
-		TournamentStationsDisplayLoaderData,
+		TournamentStationsDisplayData,
 		"tournamentId" | "topicsKey"
 	>,
 ) {
 	const onChanged = () =>
 		scheduleBroadcastRevalidation(async () => {
-			await revalidate();
+			await revalidate(tournamentStationsDisplay.key);
 		}, undefined);
 
 	const streamTournamentId = createMemo(() => stream().tournamentId);

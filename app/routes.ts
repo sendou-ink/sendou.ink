@@ -92,26 +92,19 @@ import {
 	tournamentJoinSearchParams,
 	tournamentTeamsSearchParams,
 } from "./features/tournament/tournament-search-params";
-import * as remote_features_tournament_admin_routes_to__id_admin__index from "./features/tournament-admin/routes/to.$id.admin._index.remote";
-import * as remote_features_tournament_admin_routes_to__id_admin_audit from "./features/tournament-admin/routes/to.$id.admin.audit.remote";
-import * as remote_features_tournament_admin_routes_to__id_admin_board from "./features/tournament-admin/routes/to.$id.admin.board.remote";
-import * as remote_features_tournament_admin_routes_to__id_admin_brackets from "./features/tournament-admin/routes/to.$id.admin.brackets.remote";
-import * as remote_features_tournament_admin_routes_to__id_admin_registration__tid from "./features/tournament-admin/routes/to.$id.admin.registration.$tid.remote";
-import * as remote_features_tournament_admin_routes_to__id_admin from "./features/tournament-admin/routes/to.$id.admin.remote";
-import * as remote_features_tournament_admin_routes_to__id_admin_seeds from "./features/tournament-admin/routes/to.$id.admin.seeds.remote";
-import * as remote_features_tournament_admin_routes_to__id_admin_staff from "./features/tournament-admin/routes/to.$id.admin.staff.remote";
-import * as remote_features_tournament_admin_routes_to__id_admin_stations from "./features/tournament-admin/routes/to.$id.admin.stations.remote";
-import * as remote_features_tournament_admin_routes_to__id_admin_stream from "./features/tournament-admin/routes/to.$id.admin.stream.remote";
+import * as tournamentAdminQueries from "./features/tournament-admin/api/tournament-admin-queries";
+import { tournamentAuditSearchParams } from "./features/tournament-admin/tournament-admin-search-params";
 import * as tournamentBracketQueries from "./features/tournament-bracket/api/tournament-bracket-queries";
 import { tournamentBracketsSearchParams } from "./features/tournament-bracket/tournament-bracket-search-params";
-import * as remote_features_tournament_lfg_routes_to__id_looking from "./features/tournament-lfg/routes/to.$id.looking.remote";
+import * as tournamentLfgQueries from "./features/tournament-lfg/api/tournament-lfg-queries";
 import * as tournamentMatchQueries from "./features/tournament-match/api/tournament-match-queries";
 import { tournamentMatchesSearchParams } from "./features/tournament-match/tournament-matches-search-params";
 import * as remote_features_tournament_organization_routes_org__slug_edit from "./features/tournament-organization/routes/org.$slug.edit.remote";
 import * as remote_features_tournament_organization_routes_org__slug from "./features/tournament-organization/routes/org.$slug.remote";
 import * as remote_features_tournament_organization_routes_org__slug_stats from "./features/tournament-organization/routes/org.$slug.stats.remote";
 import * as remote_features_tournament_organization_routes_org_new from "./features/tournament-organization/routes/org.new.remote";
-import * as remote_features_tournament_stations_routes_to__id_stations_display from "./features/tournament-stations/routes/to.$id.stations.display.remote";
+import * as tournamentStationsQueries from "./features/tournament-stations/api/tournament-stations-queries";
+import * as tournamentStreamQueueQueries from "./features/tournament-stream-queue/api/tournament-stream-queue-queries";
 import * as remote_features_translate_routes_translate__language_index from "./features/translate/routes/translate.$language.index.remote";
 import * as remote_features_translate_routes_translate__language from "./features/translate/routes/translate.$language.remote";
 import * as remote_features_translate_routes_translate from "./features/translate/routes/translate.remote";
@@ -733,8 +726,10 @@ export const routes = [
 					"./features/tournament-stations/routes/to.$id.stations.display.tsx"
 				),
 		),
-		remote: remote_features_tournament_stations_routes_to__id_stations_display,
-		search: "all",
+		preload: ({ params }) =>
+			void tournamentStationsQueries.tournamentStationsDisplay(
+				params.id as string,
+			),
 	}),
 	page({
 		id: "features/tournament/routes/to.$id",
@@ -928,8 +923,6 @@ export const routes = [
 							() =>
 								import("./features/tournament-admin/routes/to.$id.admin.tsx"),
 						),
-						remote: remote_features_tournament_admin_routes_to__id_admin,
-						search: "all",
 						children: [
 							page({
 								id: "features/tournament-admin/routes/to.$id.admin.index",
@@ -946,7 +939,6 @@ export const routes = [
 											"./features/tournament-admin/routes/to.$id.admin.index.tsx"
 										),
 								),
-								search: "all",
 								children: [
 									page({
 										id: "features/tournament-admin/routes/to.$id.admin._index",
@@ -964,9 +956,10 @@ export const routes = [
 													"./features/tournament-admin/routes/to.$id.admin._index.tsx"
 												),
 										),
-										remote:
-											remote_features_tournament_admin_routes_to__id_admin__index,
-										search: "all",
+										preload: ({ params }) =>
+											void tournamentAdminQueries.tournamentAdminTeams(
+												params.id as string,
+											),
 										index: true,
 									}),
 									page({
@@ -985,9 +978,11 @@ export const routes = [
 													"./features/tournament-admin/routes/to.$id.admin.registration.$tid.tsx"
 												),
 										),
-										remote:
-											remote_features_tournament_admin_routes_to__id_admin_registration__tid,
-										search: "all",
+										preload: ({ params }) =>
+											void tournamentAdminQueries.tournamentAdminRegistration(
+												params.id as string,
+												params.tid,
+											),
 									}),
 								],
 							}),
@@ -1007,9 +1002,10 @@ export const routes = [
 											"./features/tournament-admin/routes/to.$id.admin.seeds.tsx"
 										),
 								),
-								remote:
-									remote_features_tournament_admin_routes_to__id_admin_seeds,
-								search: "all",
+								preload: ({ params }) =>
+									void tournamentAdminQueries.tournamentAdminSeeds(
+										params.id as string,
+									),
 							}),
 							page({
 								id: "features/tournament-admin/routes/to.$id.admin.staff",
@@ -1027,9 +1023,6 @@ export const routes = [
 											"./features/tournament-admin/routes/to.$id.admin.staff.tsx"
 										),
 								),
-								remote:
-									remote_features_tournament_admin_routes_to__id_admin_staff,
-								search: "all",
 							}),
 							page({
 								id: "features/tournament-admin/routes/to.$id.admin.stream",
@@ -1047,9 +1040,10 @@ export const routes = [
 											"./features/tournament-admin/routes/to.$id.admin.stream.tsx"
 										),
 								),
-								remote:
-									remote_features_tournament_admin_routes_to__id_admin_stream,
-								search: "all",
+								preload: ({ params }) =>
+									void tournamentStreamQueueQueries.tournamentAdminStream(
+										params.id as string,
+									),
 							}),
 							page({
 								id: "features/tournament-admin/routes/to.$id.admin.brackets",
@@ -1067,9 +1061,6 @@ export const routes = [
 											"./features/tournament-admin/routes/to.$id.admin.brackets.tsx"
 										),
 								),
-								remote:
-									remote_features_tournament_admin_routes_to__id_admin_brackets,
-								search: "all",
 							}),
 							page({
 								id: "features/tournament-admin/routes/to.$id.admin.stations",
@@ -1087,9 +1078,10 @@ export const routes = [
 											"./features/tournament-admin/routes/to.$id.admin.stations.tsx"
 										),
 								),
-								remote:
-									remote_features_tournament_admin_routes_to__id_admin_stations,
-								search: "all",
+								preload: ({ params }) =>
+									void tournamentAdminQueries.tournamentAdminStations(
+										params.id as string,
+									),
 							}),
 							page({
 								id: "features/tournament-admin/routes/to.$id.admin.board",
@@ -1107,9 +1099,10 @@ export const routes = [
 											"./features/tournament-admin/routes/to.$id.admin.board.tsx"
 										),
 								),
-								remote:
-									remote_features_tournament_admin_routes_to__id_admin_board,
-								search: "all",
+								preload: ({ params }) =>
+									void tournamentAdminQueries.tournamentStationsBoard(
+										params.id as string,
+									),
 							}),
 							page({
 								id: "features/tournament-admin/routes/to.$id.admin.audit",
@@ -1127,9 +1120,13 @@ export const routes = [
 											"./features/tournament-admin/routes/to.$id.admin.audit.tsx"
 										),
 								),
-								remote:
-									remote_features_tournament_admin_routes_to__id_admin_audit,
-								search: "all",
+								preload: ({ params, location }) =>
+									void tournamentAdminQueries.tournamentAuditLog(
+										params.id as string,
+										tournamentAuditSearchParams.parse(
+											new URLSearchParams(location.search),
+										),
+									),
 							}),
 							{ path: "/" },
 						],
@@ -1227,8 +1224,8 @@ export const routes = [
 							() =>
 								import("./features/tournament-lfg/routes/to.$id.looking.tsx"),
 						),
-						remote: remote_features_tournament_lfg_routes_to__id_looking,
-						search: "all",
+						preload: ({ params }) =>
+							void tournamentLfgQueries.tournamentLfg(params.id as string),
 					}),
 					page({
 						id: "features/tournament-bracket/routes/to.$id.divisions",
@@ -2471,8 +2468,6 @@ export const RESOURCE_PATTERNS = [
 	"/map-notes",
 	"/to/search",
 	"/to/:id/stations/display/stream",
-	"/to/:id/stream-queue",
-	"/to/:id/admin/import-teams",
 	"/to/:id/subs",
 	"/to/:id/broadcast/:channel/stream",
 	"/to/:id/broadcast/:channel/signal",

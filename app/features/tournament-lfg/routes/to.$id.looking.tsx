@@ -1,5 +1,5 @@
+import type { RouteProps } from "@solidjs/router";
 import { createMemo, For, Match, Show, Switch } from "solid-js";
-import { ActionButton } from "~/components/ActionButton";
 import { Alert } from "~/components/Alert";
 import { Avatar } from "~/components/Avatar";
 import { EmptyState } from "~/components/EmptyState";
@@ -12,7 +12,8 @@ import { WeaponImage } from "~/components/Image";
 import { LogIn, Trash } from "~/components/icons/lucide";
 import { LogInButtonContainer } from "~/components/layout/LogInButtonContainer";
 import { useUser } from "~/features/auth/core/user";
-import { useTopicRevalidation } from "~/features/chat/chat-hooks";
+import { useLiveQueries } from "~/features/chat/chat-hooks";
+import { useEventsTopic } from "~/features/events/events-hooks";
 import {
 	MatchProfileSummary,
 	VcStatus,
@@ -24,26 +25,31 @@ import {
 import { useTournament } from "~/features/tournament/tournament-context";
 import {
 	UserCard,
+	UserCardsContext,
 	useUserCardData,
 } from "~/features/user-card/components/UserCard";
 import { privateNoteSentimentScore } from "~/features/user-card/user-card-utils";
 import { SendouForm } from "~/form/SendouForm";
-import { useLoaderData } from "~/glue/matches";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasPermission } from "~/modules/permissions/hooks";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { userEditProfilePage } from "~/utils/urls";
+import * as mutations from "../api/tournament-lfg-mutations";
+import type {
+	SubEntry,
+	TournamentLfgData,
+} from "../api/tournament-lfg-queries";
+import * as queries from "../api/tournament-lfg-queries";
 import { LFGGroupCard } from "../components/LFGGroupCard";
 import * as TournamentLFG from "../core/TournamentLFG";
-import type {
-	LookingLoaderData,
-	loader,
-	SubEntry,
-} from "../loaders/to.$id.looking.server";
+import {
+	LfgPageContext,
+	useLfgPage,
+	useLfgPageMutations,
+} from "../tournament-lfg-context";
 import {
 	addSubFormSchema,
 	joinQueueFormSchema,
-	lookingSchema,
 } from "../tournament-lfg-schemas";
 import {
 	tournamentLFGChannel,
@@ -51,58 +57,72 @@ import {
 } from "../tournament-lfg-utils";
 import styles from "./to.$id.looking.module.css";
 
-type GroupsData = Extract<LookingLoaderData, { mode: "looking" }>;
-type SubsData = Extract<LookingLoaderData, { mode: "subs" }>;
+type GroupsData = Extract<TournamentLfgData, { mode: "looking" }>;
+type SubsData = Extract<TournamentLfgData, { mode: "subs" }>;
 
 export const handle: SendouRouteHandle = {
 	i18n: ["q", "tournament", "forms", "common", "user"],
 };
 
-export default function TournamentLFGPage() {
-	const data = useLoaderData<typeof loader>();
+export default function TournamentLFGPage(
+	props: RouteProps<"/to/:id/looking">,
+) {
+	const data = createMemo(() => queries.tournamentLfg(props.params.id));
 	const tournament = useTournament();
+	const pageMutations = useLfgPageMutations();
 
+	useLiveQueries([queries.tournamentLfg.key]);
 	// queue-shape changes (a group joining/leaving, a merge, a note edit, a sub post)
-	useTopicRevalidation(() => tournamentLFGChannel(tournament().ctx.id));
+	useEventsTopic(() => tournamentLFGChannel(tournament().ctx.id));
 
 	return (
-		<Show when={data.mode === "subs"} fallback={<GroupsView />}>
-			<SubsView />
-		</Show>
+		<LfgPageContext value={{ data, mutations: pageMutations }}>
+			<UserCardsContext value={() => data().userCards}>
+				<Show when={data().mode === "subs"} fallback={<GroupsView />}>
+					<SubsView />
+				</Show>
+			</UserCardsContext>
+		</LfgPageContext>
 	);
 }
 
 function GroupsView() {
 	const { t } = useTranslation(["tournament"]);
-	const data = useLoaderData<typeof loader>() as GroupsData;
+	const page = useLfgPage();
+	const data = () => page.data() as GroupsData;
 	const user = useUser();
 	const tournament = useTournament();
-	const canStopLooking = useHasPermission(() => data.ownGroup, "STOP_LOOKING");
+	const canStopLooking = useHasPermission(
+		() => data().ownGroup,
+		"STOP_LOOKING",
+	);
 
 	// group-specific updates (e.g. a received invitation)
-	useTopicRevalidation(
-		() =>
-			data.ownGroup
+	useEventsTopic(
+		() => {
+			const ownGroup = data().ownGroup;
+			return ownGroup
 				? tournamentLFGGroupChannel({
 						tournamentId: tournament().ctx.id,
-						groupId: data.ownGroup.id,
+						groupId: ownGroup.id,
 					})
-				: "",
-		() => Boolean(data.ownGroup),
+				: "";
+		},
+		() => Boolean(data().ownGroup),
 	);
 
 	const ownMemberCount = () =>
-		data.ownGroup?.members.length ?? data.ownTeam?.members.length ?? 0;
+		data().ownGroup?.members.length ?? data().ownTeam?.members.length ?? 0;
 
 	const compatibleGroups = createMemo(() => {
 		const availableSlots = tournament().maxMembersPerTeam - ownMemberCount();
 
-		return data.groups
-			.filter((group) => group.members.length <= availableSlots)
+		return data()
+			.groups.filter((group) => group.members.length <= availableSlots)
 			.toSorted(
 				(a, b) =>
-					privateNoteSentimentScore(b.members, data.userCards) -
-					privateNoteSentimentScore(a.members, data.userCards),
+					privateNoteSentimentScore(b.members, data().userCards) -
+					privateNoteSentimentScore(a.members, data().userCards),
 			);
 	});
 	const sortIndexes = createMemo(
@@ -110,10 +130,10 @@ function GroupsView() {
 	);
 
 	const likedGroupIds = createMemo(
-		() => new Set(data.likes.given.map((like) => like.teamId)),
+		() => new Set(data().likes.given.map((like) => like.teamId)),
 	);
 	const receivedLikeGroupIds = createMemo(
-		() => new Set(data.likes.received.map((like) => like.teamId)),
+		() => new Set(data().likes.received.map((like) => like.teamId)),
 	);
 
 	const neutralGroups = () =>
@@ -141,7 +161,7 @@ function GroupsView() {
 					<LFGGroupCard
 						group={group()}
 						action={action}
-						ownGroup={data.ownGroup ?? undefined}
+						ownGroup={data().ownGroup ?? undefined}
 					/>
 				</SortedCard>
 			)}
@@ -149,9 +169,9 @@ function GroupsView() {
 	);
 
 	const ownKind = createMemo(() =>
-		data.ownGroup
+		data().ownGroup
 			? "group"
-			: data.ownTeam
+			: data().ownTeam
 				? "team"
 				: user()
 					? "none"
@@ -162,7 +182,10 @@ function GroupsView() {
 			case "group":
 				return (
 					<div class="stack md">
-						<LFGGroupCard group={data.ownGroup!} ownGroup={data.ownGroup!} />
+						<LFGGroupCard
+							group={data().ownGroup!}
+							ownGroup={data().ownGroup!}
+						/>
 						{canStopLooking() ? <LFGGroupLeaver /> : null}
 					</div>
 				);
@@ -182,7 +205,7 @@ function GroupsView() {
 
 	return (
 		<LookingColumns
-			flipKey={data.groups}
+			flipKey={data().groups}
 			own={{
 				memberCount: ownMemberCount(),
 				content: ownContent(),
@@ -208,7 +231,7 @@ function GroupsView() {
 							<LFGGroupCard
 								group={group()}
 								action="ACCEPT"
-								ownGroup={data.ownGroup ?? undefined}
+								ownGroup={data().ownGroup ?? undefined}
 							/>
 						)}
 					</For>
@@ -221,7 +244,8 @@ function GroupsView() {
 
 function SubsView() {
 	const { t } = useTranslation(["tournament"]);
-	const data = useLoaderData<typeof loader>() as SubsData;
+	const page = useLfgPage();
+	const data = () => page.data() as SubsData;
 	const user = useUser();
 	const tournament = useTournament();
 
@@ -230,13 +254,13 @@ function SubsView() {
 	return (
 		<div class={styles.subsContainer}>
 			{tournament().canAddNewSubPost &&
-			!data.hasOwnSubPost &&
+			!data().hasOwnSubPost &&
 			user() &&
 			!isOnTeam() ? (
 				<AddSubForm />
 			) : null}
 			<For
-				each={data.subs}
+				each={data().subs}
 				keyed={(sub) => sub.userId}
 				fallback={
 					<EmptyState navItem="lfg">{t("tournament:subs.noPosts")}</EmptyState>
@@ -250,6 +274,7 @@ function SubsView() {
 
 function AddSubForm() {
 	const { t } = useTranslation(["tournament"]);
+	const tournament = useTournament();
 
 	return (
 		<div class="stack items-end">
@@ -262,7 +287,11 @@ function AddSubForm() {
 					</SendouButton>
 				}
 			>
-				<SendouForm schema={addSubFormSchema}>
+				<SendouForm
+					schema={addSubFormSchema}
+					mutation={mutations.addSub}
+					defaultValues={{ tournamentId: tournament().ctx.id }}
+				>
 					{({ FormField }) => (
 						<>
 							<OwnMatchProfileSummary />
@@ -280,6 +309,7 @@ function SubCard(props: { sub: SubEntry }) {
 	const user = useUser();
 	const tournament = useTournament();
 	const cardData = useUserCardData(() => props.sub.userId);
+	const { mutations: pageMutations } = useLfgPage();
 
 	const isOwnPost = () => user()?.id === props.sub.userId;
 
@@ -352,10 +382,12 @@ function SubCard(props: { sub: SubEntry }) {
 								? "Delete your sub post?"
 								: `Delete sub post by ${props.sub.username}?`
 						}
-						fields={[
-							["_action", "DELETE_SUB"],
-							["userId", props.sub.userId],
-						]}
+						onConfirm={() =>
+							void pageMutations.deleteSub({
+								tournamentId: tournament().ctx.id,
+								userId: props.sub.userId,
+							})
+						}
 					>
 						<SendouButton
 							variant="minimal-destructive"
@@ -374,14 +406,18 @@ function SubCard(props: { sub: SubEntry }) {
 
 function JoinQueueForm() {
 	const { t } = useTranslation(["q", "tournament"]);
-	const data = useLoaderData<typeof loader>() as GroupsData;
+	const page = useLfgPage();
+	const data = () => page.data() as GroupsData;
 	const user = useUser();
+	const tournament = useTournament();
 
 	return (
 		<Switch
 			fallback={
 				<SendouForm
 					schema={joinQueueFormSchema}
+					mutation={mutations.joinQueue}
+					defaultValues={{ tournamentId: tournament().ctx.id }}
 					submitButtonText={t("q:looking.joinQPromptTeam")}
 				>
 					{({ FormField }) => (
@@ -394,14 +430,14 @@ function JoinQueueForm() {
 				</SendouForm>
 			}
 		>
-			<Match when={data.joinQueueIneligibleReason === "NO_FRIEND_CODE"}>
+			<Match when={data().joinQueueIneligibleReason === "NO_FRIEND_CODE"}>
 				<Alert variation="WARNING" action={<FriendCodePopover size="small" />}>
 					{t("tournament:pre.friendCode.needed")}
 				</Alert>
 			</Match>
 			<Match
 				when={
-					data.joinQueueIneligibleReason === "NO_IN_GAME_NAME" ? user() : null
+					data().joinQueueIneligibleReason === "NO_IN_GAME_NAME" ? user() : null
 				}
 			>
 				{(loggedInUser) => (
@@ -437,10 +473,10 @@ function LogInPrompt() {
 }
 
 function OwnMatchProfileSummary() {
-	const data = useLoaderData<typeof loader>();
+	const { data } = useLfgPage();
 
 	return (
-		<Show when={data.matchProfile}>
+		<Show when={data().matchProfile}>
 			{(matchProfile) => (
 				<MatchProfileSummary
 					vc={matchProfile().vc}
@@ -454,24 +490,32 @@ function OwnMatchProfileSummary() {
 
 function TeamQueueSection() {
 	const { t } = useTranslation(["q", "tournament"]);
-	const data = useLoaderData<typeof loader>() as GroupsData;
+	const page = useLfgPage();
+	const data = () => page.data() as GroupsData;
 	const tournament = useTournament();
 
 	return (
-		<Show when={data.ownTeam}>
+		<Show when={data().ownTeam}>
 			{(ownTeam) => (
 				<div class="stack md">
 					<LFGGroupCard group={ownTeam()} />
 					{ownTeam().members.length < tournament().maxMembersPerTeam ? (
 						TournamentLFG.canPutTeamInQueue(ownTeam().usersRole) ? (
-							<ActionButton
-								schema={lookingSchema}
-								action="JOIN_QUEUE"
-								formClassName="stack items-center"
-								variant="outlined"
-							>
-								{t("q:looking.joinQPromptMembers")}
-							</ActionButton>
+							<div class="stack items-center">
+								<SendouButton
+									variant="outlined"
+									isPending={page.mutations.joinQueue.pending()}
+									onClick={() =>
+										void page.mutations.joinQueue({
+											tournamentId: tournament().ctx.id,
+											note: null,
+											stayAsSub: false,
+										})
+									}
+								>
+									{t("q:looking.joinQPromptMembers")}
+								</SendouButton>
+							</div>
 						) : (
 							<div class="stack items-center">
 								<SendouPopover
@@ -494,11 +538,15 @@ function TeamQueueSection() {
 
 function LFGGroupLeaver() {
 	const { t } = useTranslation(["q"]);
+	const { mutations: pageMutations } = useLfgPage();
+	const tournament = useTournament();
 
 	return (
 		<FormWithConfirm
 			dialogHeading={t("q:looking.groups.actions.stopLooking.confirm")}
-			fields={[["_action", "LEAVE_GROUP"]]}
+			onConfirm={() =>
+				void pageMutations.leaveGroup({ tournamentId: tournament().ctx.id })
+			}
 			submitButtonText={t("q:looking.groups.actions.stopLooking")}
 		>
 			<SendouButton variant="minimal-destructive" size="small">
