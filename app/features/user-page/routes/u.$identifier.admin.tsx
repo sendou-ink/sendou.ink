@@ -1,4 +1,12 @@
-import { For, Show } from "solid-js";
+import type { RouteProps } from "@solidjs/router";
+import {
+	type Accessor,
+	createContext,
+	createMemo,
+	For,
+	Show,
+	useContext,
+} from "solid-js";
 import { Divider } from "~/components/Divider";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouDialog } from "~/components/elements/Dialog";
@@ -10,50 +18,68 @@ import { addModNoteSchema } from "~/features/user-page/user-page-schemas";
 import { ReportsBarChart } from "~/features/user-report/components/ReportsBarChart";
 import { USER_REPORT_CATEGORY_LABELS } from "~/features/user-report/user-report-constants";
 import { SendouForm } from "~/form";
-import { useLoaderData } from "~/glue/matches";
 import { useFormatDistanceToNow } from "~/hooks/intl/useFormatDistanceToNow";
+import { useMutation } from "~/hooks/useMutation";
+import { invariant } from "~/utils/invariant";
 import { sendouQMatchPage, userPage } from "~/utils/urls";
+import * as mutations from "../api/user-page-mutations";
+import * as queries from "../api/user-page-queries";
 import { SubPageHeader } from "../components/SubPageHeader";
-import type { loader } from "../loaders/u.$identifier.admin.server";
 import { useUserPageLayoutData } from "../user-page-hooks";
 
-export default function UserAdminPage() {
+type UserAdminInfo = Awaited<ReturnType<typeof queries.userAdminInfo>>;
+
+const UserAdminInfoContext = createContext<Accessor<UserAdminInfo>>();
+
+export default function UserAdminPage(
+	props: RouteProps<"/u/:identifier/admin">,
+) {
 	const layoutData = useUserPageLayoutData();
+	const data = createMemo(() => queries.userAdminInfo(props.params.identifier));
 
 	return (
-		<div class="stack xl">
-			<SubPageHeader user={layoutData().user} title={"Admin"} />
-			<AccountInfos />
+		<UserAdminInfoContext value={data}>
+			<div class="stack xl">
+				<SubPageHeader user={layoutData().user} title={"Admin"} />
+				<AccountInfos />
 
-			<div class="stack sm">
-				<Divider smallText class="font-bold">
-					Friend codes
-				</Divider>
-				<FriendCodes />
-			</div>
+				<div class="stack sm">
+					<Divider smallText class="font-bold">
+						Friend codes
+					</Divider>
+					<FriendCodes />
+				</div>
 
-			<div class="stack sm">
-				<Divider smallText class="font-bold">
-					Mod notes
-				</Divider>
-				<ModNotes />
-			</div>
+				<div class="stack sm">
+					<Divider smallText class="font-bold">
+						Mod notes
+					</Divider>
+					<ModNotes />
+				</div>
 
-			<div class="stack sm">
-				<Divider smallText class="font-bold">
-					Reports
-				</Divider>
-				<Reports />
-			</div>
+				<div class="stack sm">
+					<Divider smallText class="font-bold">
+						Reports
+					</Divider>
+					<Reports />
+				</div>
 
-			<div class="stack sm">
-				<Divider smallText class="font-bold">
-					Ban log
-				</Divider>
-				<BanLog />
+				<div class="stack sm">
+					<Divider smallText class="font-bold">
+						Ban log
+					</Divider>
+					<BanLog />
+				</div>
 			</div>
-		</div>
+		</UserAdminInfoContext>
 	);
+}
+
+function useUserAdminInfo() {
+	const data = useContext(UserAdminInfoContext);
+	invariant(data, "useUserAdminInfo used outside of the admin tab");
+
+	return data;
 }
 
 const DATE_TIME_OPTIONS: Intl.DateTimeFormatOptions = {
@@ -65,15 +91,15 @@ const DATE_TIME_OPTIONS: Intl.DateTimeFormatOptions = {
 };
 
 function AccountInfos() {
-	const data = useLoaderData<typeof loader>();
+	const data = useUserAdminInfo();
 
 	return (
 		<dl>
 			<dt>User account created at</dt>
 			<dd>
-				{data.createdAt ? (
+				{data().createdAt ? (
 					<LocaleTime
-						date={data.createdAt}
+						date={data().createdAt!}
 						options={{
 							year: "numeric",
 							month: "numeric",
@@ -89,9 +115,9 @@ function AccountInfos() {
 
 			<dt>Discord account created at</dt>
 			<dd>
-				{data.discordAccountCreatedAt ? (
+				{data().discordAccountCreatedAt ? (
 					<LocaleTime
-						date={new Date(data.discordAccountCreatedAt)}
+						date={new Date(data().discordAccountCreatedAt!)}
 						options={{
 							year: "numeric",
 							month: "numeric",
@@ -106,24 +132,24 @@ function AccountInfos() {
 			</dd>
 
 			<dt>Discord ID</dt>
-			<dd>{data.discordId ?? "―"}</dd>
+			<dd>{data().discordId ?? "―"}</dd>
 
 			<dt>Discord name</dt>
-			<dd>{data.discordUniqueName}</dd>
+			<dd>{data().discordUniqueName}</dd>
 
 			<dt>Artist role</dt>
-			<dd>{data.isArtist ? "Yes" : "No"}</dd>
+			<dd>{data().isArtist ? "Yes" : "No"}</dd>
 
 			<dt>Video adder role</dt>
-			<dd>{data.isVideoAdder ? "Yes" : "No"}</dd>
+			<dd>{data().isVideoAdder ? "Yes" : "No"}</dd>
 
 			<dt>Tournament adder role</dt>
-			<dd>{data.isTournamentOrganizer ? "Yes" : "No"}</dd>
+			<dd>{data().isTournamentOrganizer ? "Yes" : "No"}</dd>
 
 			<dt>SQ leaderboard Plus Server admission skipped</dt>
 			<dd>
-				{data.plusSkippedForSeasonNth
-					? `For season ${data.plusSkippedForSeasonNth}`
+				{data().plusSkippedForSeasonNth
+					? `For season ${data().plusSkippedForSeasonNth}`
 					: "No"}
 			</dd>
 		</dl>
@@ -132,20 +158,23 @@ function AccountInfos() {
 
 function ModNotes() {
 	const user = useUser();
-	const data = useLoaderData<typeof loader>();
+	const layoutData = useUserPageLayoutData();
+	// here as a deleted note's row unmounts once the call lands
+	const deleteModNote = useMutation(mutations.deleteModNote);
+	const data = useUserAdminInfo();
 
 	return (
 		<Show
-			when={data.modNotes && data.modNotes.length > 0}
+			when={data().modNotes && data().modNotes.length > 0}
 			fallback={
 				<div>
 					<p class="text-center text-lighter italic">No mod notes</p>
-					<NewModNoteDialog />
+					<NewModNoteDialog userId={layoutData().user.id} />
 				</div>
 			}
 		>
 			<div class="stack lg">
-				<For each={data.modNotes}>
+				<For each={data().modNotes}>
 					{(note) => (
 						<div>
 							<LocaleTime
@@ -158,10 +187,7 @@ function ModNotes() {
 							{note.id === user()?.id ? (
 								<FormWithConfirm
 									dialogHeading="Delete mod note?"
-									fields={[
-										["_action", "DELETE_MOD_NOTE"],
-										["noteId", note.noteId],
-									]}
+									onConfirm={() => void deleteModNote(note.noteId)}
 								>
 									<SendouButton
 										variant="minimal-destructive"
@@ -177,15 +203,15 @@ function ModNotes() {
 					)}
 				</For>
 				{/* remounted (closing it) when a note is added */}
-				<Show when={String(data.modNotes?.length)} keyed>
-					{(_notesCount) => <NewModNoteDialog />}
+				<Show when={String(data().modNotes?.length)} keyed>
+					{(_notesCount) => <NewModNoteDialog userId={layoutData().user.id} />}
 				</Show>
 			</div>
 		</Show>
 	);
 }
 
-function NewModNoteDialog() {
+function NewModNoteDialog(props: { userId: number }) {
 	return (
 		<SendouDialog
 			heading="Adding a new mod note"
@@ -196,7 +222,11 @@ function NewModNoteDialog() {
 				</SendouButton>
 			}
 		>
-			<SendouForm schema={addModNoteSchema}>
+			<SendouForm
+				schema={addModNoteSchema}
+				mutation={mutations.addModNote}
+				defaultValues={{ userId: props.userId }}
+			>
 				{({ FormField }) => <FormField name="value" />}
 			</SendouForm>
 		</SendouDialog>
@@ -204,19 +234,19 @@ function NewModNoteDialog() {
 }
 
 function Reports() {
-	const data = useLoaderData<typeof loader>();
+	const data = useUserAdminInfo();
 	const formatDistanceToNow = useFormatDistanceToNow();
 
 	return (
 		<Show
-			when={data.reports.length > 0}
+			when={data().reports.length > 0}
 			fallback={<p class="text-center text-lighter italic">No reports</p>}
 		>
 			<div class="stack md">
-				<p class="font-bold">{data.reports.length} total</p>
-				<ReportsBarChart monthlyCounts={data.reportsMonthlyCounts} />
+				<p class="font-bold">{data().reports.length} total</p>
+				<ReportsBarChart monthlyCounts={data().reportsMonthlyCounts} />
 				<div class="stack sm" data-testid="user-reports-list">
-					<For each={data.reports}>
+					<For each={data().reports}>
 						{(report) => (
 							<details>
 								<summary>
@@ -253,15 +283,15 @@ function Reports() {
 }
 
 function BanLog() {
-	const data = useLoaderData<typeof loader>();
+	const data = useUserAdminInfo();
 
 	return (
 		<Show
-			when={data.banLogs && data.banLogs.length > 0}
+			when={data().banLogs && data().banLogs.length > 0}
 			fallback={<p class="text-center text-lighter italic">No bans</p>}
 		>
 			<div class="stack lg" data-testid="ban-log">
-				<For each={data.banLogs}>
+				<For each={data().banLogs}>
 					{(ban) => (
 						<div>
 							<LocaleTime
@@ -306,15 +336,15 @@ function BanLog() {
 }
 
 function FriendCodes() {
-	const data = useLoaderData<typeof loader>();
+	const data = useUserAdminInfo();
 
 	return (
 		<Show
-			when={data.friendCodes && data.friendCodes.length > 0}
+			when={data().friendCodes && data().friendCodes.length > 0}
 			fallback={<p class="text-center text-lighter italic">No friend codes</p>}
 		>
 			<div class="stack lg">
-				<For each={data.friendCodes}>
+				<For each={data().friendCodes}>
 					{(fc, index) => (
 						<div>
 							<p class="font-bold">{fc.friendCode}</p>

@@ -25,10 +25,6 @@ const publicApi = async () => [
 	(await import("./features/api-public/api-auth-middleware.server"))
 		.apiAuthMiddleware,
 ];
-const userPage = async () => [
-	(await import("./features/user-page/user-page-middleware.server"))
-		.userPageMiddleware,
-];
 const timezone = async () => [
 	(await import("./features/timezone/timezone-middleware.server"))
 		.timezoneMiddleware,
@@ -70,12 +66,6 @@ export const resourceRoutes: Record<ResourcePattern, ResourceRouteEntry> = {
 		load: () =>
 			import("./features/notifications/routes/notifications.subscribe"),
 	},
-	"/user-card/:id/friendship": {
-		load: () => import("./features/user-card/routes/user-card.$id.friendship"),
-	},
-	"/user-card/:id/note": {
-		load: () => import("./features/user-card/routes/user-card.$id.note"),
-	},
 	"/user-report/:id": {
 		load: () => import("./features/user-report/routes/user-report.$id"),
 	},
@@ -83,13 +73,6 @@ export const resourceRoutes: Record<ResourcePattern, ResourceRouteEntry> = {
 		load: () => import("./features/calendar/routes/events.ics"),
 	},
 	"/search": { load: () => import("./features/search/routes/search") },
-	"/u/:identifier/seasons/summary-graphic": {
-		load: () =>
-			import(
-				"./features/user-page/routes/u.$identifier.seasons.summary-graphic"
-			),
-		middleware: userPage,
-	},
 	"/trophies/:id/wins/:userId": {
 		load: () => import("./features/trophies/routes/trophies.$id.wins.$userId"),
 	},
@@ -390,20 +373,7 @@ export const resourceRoutes: Record<ResourcePattern, ResourceRouteEntry> = {
  */
 export const pageMiddleware: Record<string, () => Promise<unknown[]>> = {
 	"/lfg": timezone,
-	"/t/:customUrl/schedule": timezone,
 	"/to/:id/register": timezone,
-	"/u/:identifier": userPage,
-	"/u/:identifier/admin": userPage,
-	"/u/:identifier/art": userPage,
-	"/u/:identifier/builds": userPage,
-	"/u/:identifier/builds/new": userPage,
-	"/u/:identifier/edit": userPage,
-	"/u/:identifier/edit-widgets": userPage,
-	"/u/:identifier/results": userPage,
-	"/u/:identifier/results/highlights": userPage,
-	"/u/:identifier/seasons": userPage,
-	"/u/:identifier/seasons/stats": userPage,
-	"/u/:identifier/vods": userPage,
 	"/broadcast/program": englishOnly,
 	"/to/:id/broadcast/:channel/design/canvas": englishOnly,
 	"/to/:id/broadcast/:channel/program": englishOnly,

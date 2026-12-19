@@ -1,10 +1,6 @@
 import * as v from "valibot";
 import * as TeamRepository from "./TeamRepository.server";
-import {
-	createTeamSchema,
-	resetInviteLinkSchema,
-	updateRosterSchema,
-} from "./team-schemas";
+import { createTeamSchema } from "./team-schemas";
 import { teamCustomUrl } from "./team-utils";
 
 export const createTeamSchemaServer = v.objectAsync({
@@ -20,10 +16,3 @@ export const createTeamSchemaServer = v.objectAsync({
 		}, "forms:errors.duplicateName"),
 	),
 });
-
-export const teamParamsSchema = v.object({ customUrl: v.string() });
-
-export const manageRosterSchema = v.union([
-	updateRosterSchema,
-	resetInviteLinkSchema,
-]);

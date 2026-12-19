@@ -4,15 +4,15 @@ import { LineChart } from "~/components/LineChart";
 import { userSeasonsPage } from "~/features/user-page/user-page-urls";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { winPercentage } from "~/utils/number";
+import type { UserSeasonStatsData } from "../api/user-season-queries";
 import * as SeasonPlayerActivity from "../core/SeasonPlayerActivity";
-import type { UserSeasonsStatsLoaderData } from "../loaders/u.$identifier.seasons.stats.server";
 import styles from "./SeasonPlayersTable.module.css";
 
 type SeasonPlayer = NonNullable<
-	UserSeasonsStatsLoaderData["overview"]
+	UserSeasonStatsData["overview"]
 >["mates"][number] & {
 	setsPerWeek?: NonNullable<
-		UserSeasonsStatsLoaderData["players"]
+		UserSeasonStatsData["players"]
 	>["list"][number]["setsPerWeek"];
 };
 

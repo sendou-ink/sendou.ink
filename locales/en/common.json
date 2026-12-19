@@ -303,7 +303,6 @@
 	"results": "Results",
 	"forms.name": "Name",
 	"forms.description": "Description",
-	"forms.errors.title": "Following errors need to be fixed",
 	"forms.userSearch.placeholder": "Search users by username, profile URL or Discord ID...",
 	"forms.userSearch.noResults": "No users matching your search found",
 	"forms.addressSearch.placeholder": "Search by address or place name...",

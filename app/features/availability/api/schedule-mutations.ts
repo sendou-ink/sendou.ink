@@ -4,16 +4,22 @@ import { reload, respond } from "@solidjs/web";
 import * as R from "remeda";
 import * as v from "valibot";
 import { refreshUser } from "~/features/auth/core/user-context.server";
+import { notify } from "~/features/notifications/core/notify.server";
 import { resolveNotifications } from "~/features/notifications/core/resolve.server";
 import * as TeamRepository from "~/features/team/TeamRepository.server";
 import { getViewerTimezone } from "~/features/timezone/timezone-context.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { defineFormMutation, defineMutation } from "~/form/mutation.server";
 import { loaderRevalidationKey } from "~/glue/route-table";
-import { errorToastIfFalsy } from "~/utils/remix.server";
+import { requirePermission } from "~/modules/permissions/guards.server";
+import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { errorToastIfFalsy, notFoundIfNullish } from "~/utils/remix.server";
 import * as AvailabilityRepository from "../AvailabilityRepository.server";
 import { AVAILABILITY } from "../availability-constants";
 import {
+	addTeamEventSchema,
+	deleteTeamEventSchema,
+	editTeamEventSchema,
 	saveScheduleVisibilitySchema,
 	saveWeekSchema,
 } from "../availability-schemas";
@@ -125,3 +131,122 @@ export const saveScheduleVisibility = defineFormMutation(
 		return reload({ revalidate: [loaderRevalidationKey("root")] });
 	},
 );
+
+/** Adds an event to the team's schedule, by one who can edit the team, notifying its other participants. */
+export const addTeamEvent = defineFormMutation(
+	addTeamEventSchema,
+	async (event, { user }) => {
+		const team = await editableTeam(event.customUrl);
+
+		const startsAt = dateToDatabaseTimestamp(event.startsAt);
+		const participantUserIds = validatedParticipantUserIds(event, team);
+
+		await AvailabilityRepository.insertTeamEvent({
+			teamId: team.id,
+			name: event.name,
+			startsAt,
+			endsAt: startsAt + Number(event.duration) * 60,
+			participantUserIds,
+		});
+
+		await notify({
+			userIds: team.members
+				.filter(
+					(member) =>
+						member.id !== user.id &&
+						(!participantUserIds || participantUserIds.includes(member.id)),
+				)
+				.map((member) => member.id),
+			notification: {
+				type: "TEAM_EVENT_ADDED",
+				meta: {
+					eventName: event.name,
+					teamName: team.name,
+					teamCustomUrl: team.customUrl,
+				},
+				pictureUrl: team.avatarUrl ?? undefined,
+			},
+		});
+
+		return reload({ revalidate: [queries.teamSchedule.key] });
+	},
+);
+
+/** Saves the edited event of the team's schedule. */
+export const editTeamEvent = defineFormMutation(
+	editTeamEventSchema,
+	async (values) => {
+		const team = await editableTeam(values.customUrl);
+		const event = await teamEvent(values.eventId, team.id);
+
+		const startsAt = dateToDatabaseTimestamp(values.startsAt);
+
+		await AvailabilityRepository.updateTeamEvent({
+			id: event.id,
+			name: values.name,
+			startsAt,
+			endsAt: startsAt + Number(values.duration) * 60,
+			participantUserIds: validatedParticipantUserIds(values, team),
+		});
+
+		return reload({ revalidate: [queries.teamSchedule.key] });
+	},
+);
+
+/** Deletes an event of the team's schedule. */
+export const deleteTeamEvent = defineMutation(
+	deleteTeamEventSchema,
+	async ({ customUrl, eventId }) => {
+		const team = await editableTeam(customUrl);
+		const event = await teamEvent(eventId, team.id);
+
+		await AvailabilityRepository.deleteTeamEvent(event.id);
+
+		return reload({ revalidate: [queries.teamSchedule.key] });
+	},
+);
+
+type Team = NonNullable<
+	Awaited<ReturnType<typeof TeamRepository.findByCustomUrl>>
+>;
+
+async function editableTeam(customUrl: string) {
+	const team = notFoundIfNullish(
+		await TeamRepository.findByCustomUrl(customUrl),
+	);
+	requirePermission(team, "EDIT");
+
+	return team;
+}
+
+async function teamEvent(eventId: number, teamId: number) {
+	const event = notFoundIfNullish(
+		await AvailabilityRepository.findTeamEventById(eventId),
+	);
+	errorToastIfFalsy(
+		event.teamId === teamId,
+		"Event does not belong to the team",
+	);
+
+	return event;
+}
+
+function validatedParticipantUserIds(
+	data: {
+		participants: "ALL" | "SELECTED";
+		participantUserIds: Array<string>;
+	},
+	team: Team,
+) {
+	if (data.participants !== "SELECTED") return undefined;
+
+	const userIds = data.participantUserIds.map(Number);
+	errorToastIfFalsy(
+		userIds.every((userId) =>
+			team.members.some((member) => member.id === userId),
+		),
+		"Participants must be members of the team",
+	);
+
+	return userIds;
+}

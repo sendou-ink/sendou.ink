@@ -7,7 +7,6 @@ import {
 	defineMutation,
 	fieldErrors,
 } from "~/form/mutation.server";
-import { loaderRevalidationKey } from "~/glue/route-table";
 import type { BuildAbilitiesTuple } from "~/modules/in-game-lists/types";
 import { LimitReachedError } from "~/utils/errors";
 import { errorToastIfFalsy } from "~/utils/remix.server";
@@ -18,6 +17,7 @@ import * as UserRepository from "../UserRepository.server";
 import { buildSortingSchema } from "../user-page-schemas";
 import { newBuildSchemaServer } from "../user-page-schemas.server";
 import * as queries from "./user-build-queries";
+import * as userPageQueries from "./user-page-queries";
 
 /** Deletes one of the viewer's builds. */
 export const deleteBuild = defineMutation(id, async (buildId, { user }) => {
@@ -78,8 +78,5 @@ export const saveBuild = defineFormMutation(
 
 /** What a build added or removed changes: the builds and the user page's builds count (its tab and the build form's limit). */
 function buildsChangedKeys() {
-	return [
-		queries.userBuilds.key,
-		loaderRevalidationKey("features/user-page/routes/u.$identifier"),
-	];
+	return [queries.userBuilds.key, userPageQueries.userPageLayout.key];
 }

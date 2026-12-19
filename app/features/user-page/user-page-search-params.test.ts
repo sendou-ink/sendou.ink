@@ -22,7 +22,6 @@ import {
 	userBuildsSearchParams,
 	userResultsSearchParams,
 	userSeasonResultsSearchParams,
-	userSeasonSummaryGraphicSearchParams,
 	userSeasonsSearchParams,
 	userSeasonsStatsSearchParams,
 } from "./user-page-search-params";
@@ -163,21 +162,6 @@ describe("userSeasonsStatsSearchParams", () => {
 	test("malformed values decode to defaults", () => {
 		assertDecodesToDefault(userSeasonsStatsSearchParams, "tab", [["INVALID"]]);
 		assertDecodesToDefault(userSeasonsStatsSearchParams, "season", [
-			[String(notStartedSeason)],
-			["abc"],
-		]);
-	});
-});
-
-describe("userSeasonSummaryGraphicSearchParams", () => {
-	test("round-trips", () => {
-		assertRoundTrips(userSeasonSummaryGraphicSearchParams, {
-			season: [null, newestSeason, oldestSeason],
-		});
-	});
-
-	test("malformed values decode to defaults", () => {
-		assertDecodesToDefault(userSeasonSummaryGraphicSearchParams, "season", [
 			[String(notStartedSeason)],
 			["abc"],
 		]);

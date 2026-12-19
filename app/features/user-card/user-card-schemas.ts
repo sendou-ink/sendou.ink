@@ -2,20 +2,25 @@ import * as v from "valibot";
 import { SENDOUQ } from "~/features/sendouq/q-constants";
 import {
 	customField,
+	hidden,
+	idConstant,
 	image,
 	numberFieldOptional,
 	radioGroup,
 	select,
 	selectOptional,
 	stageSelect,
-	stringConstant,
 	textAreaOptional,
 	toggle,
 } from "~/form/fields";
-import { _action } from "~/utils/schema";
-import { preferenceEmojiUrl } from "~/utils/urls";
+import { isSameSitePath, preferenceEmojiUrl } from "~/utils/urls";
 import { PRESET_COLORS } from "../tier-list-maker/tier-list-maker-constants";
 import { USER_CARD } from "./user-card-constants";
+
+/** A path of this site to go back to after the card is edited, never an outside URL. */
+export const returnToSchema = v.nullable(
+	v.pipe(v.string(), v.check(isSameSitePath)),
+);
 
 export const updateUserCardSchema = v.object({
 	shortBio: textAreaOptional({
@@ -54,10 +59,11 @@ export const updateUserCardSchema = v.object({
 	}),
 	hideXp: toggle({ label: "labels.hideXp" }),
 	hideDiv: toggle({ label: "labels.hideDiv" }),
+	returnTo: hidden(returnToSchema, null),
 });
 
 export const userCardNoteSaveSchema = v.object({
-	_action: stringConstant("SAVE"),
+	targetUserId: idConstant(),
 	comment: textAreaOptional({
 		label: "labels.comment",
 		maxLength: SENDOUQ.PRIVATE_USER_NOTE_MAX_LENGTH,
@@ -84,10 +90,3 @@ export const userCardNoteSaveSchema = v.object({
 		],
 	}),
 });
-
-export const userCardNoteSchema = v.union([
-	userCardNoteSaveSchema,
-	v.object({
-		_action: _action("DELETE"),
-	}),
-]);

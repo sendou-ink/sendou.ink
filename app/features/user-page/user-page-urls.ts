@@ -12,7 +12,6 @@ import {
 import type { SeasonStatsTab } from "./user-page-constants";
 import {
 	userBuildsNewSearchParams,
-	userSeasonSummaryGraphicSearchParams,
 	userSeasonsSearchParams,
 	userSeasonsStatsSearchParams,
 } from "./user-page-search-params";
@@ -40,18 +39,6 @@ export const userSeasonCanceledMatchesPage = ({
 		season,
 		staffDialog: "canceled-matches",
 	});
-
-export const userSeasonSummaryGraphicPage = ({
-	user,
-	season,
-}: {
-	user: UserLinkArgs;
-	season: number;
-}) =>
-	userSeasonSummaryGraphicSearchParams.href(
-		`${userPage(user)}/seasons/summary-graphic`,
-		{ season },
-	);
 
 export const userSeasonsStatsPage = ({
 	user,
@@ -85,12 +72,12 @@ export const userEditBuildPage = (user: UserLinkArgs, buildId: number) =>
 const PLACEHOLDER_SUB_PAGES = ["results", "admin"];
 
 /**
- * Path the given user page URL should redirect to, or `null` if it already uses the user's
+ * Path the given user page URL (a `URL` or the router's location) should redirect to, or `null` if it already uses the user's
  * preferred identifier (custom URL, falling back to their user id). A placeholder player's
  * page only has results, its other pages redirect there.
  */
 export function userPageRedirectPath(
-	url: URL,
+	url: { pathname: string; search: string },
 	user: UserLinkArgs & { isPlaceholder?: DBBoolean },
 ) {
 	if (user.isPlaceholder) {

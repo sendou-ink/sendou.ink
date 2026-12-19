@@ -68,7 +68,7 @@ describe("addTeamEventSchema", () => {
 	});
 
 	const eventStartingAt = (startsAt: Date) => ({
-		_action: "ADD_EVENT",
+		customUrl: "team-1",
 		name: "Practice",
 		startsAt: startsAt.getTime(),
 		duration: "60",

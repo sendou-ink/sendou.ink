@@ -1,9 +1,9 @@
 import { tz } from "@date-fns/tz";
+import type { RouteProps } from "@solidjs/router";
 import { isSameDay } from "date-fns";
 import * as R from "remeda";
-import { createSignal, For, Show } from "solid-js";
+import { createMemo, createSignal, For, Show } from "solid-js";
 import type * as v from "valibot";
-import { ActionButton } from "~/components/ActionButton";
 import { Alert } from "~/components/Alert";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
 import { SendouDialog } from "~/components/elements/Dialog";
@@ -14,6 +14,7 @@ import {
 	SendouTabs,
 } from "~/components/elements/Tabs";
 import { FormMessage } from "~/components/FormMessage";
+import { FormWithConfirm } from "~/components/FormWithConfirm";
 import {
 	CalendarClock,
 	Flag,
@@ -24,24 +25,26 @@ import {
 	Trash,
 } from "~/components/icons/lucide";
 import { UserLink } from "~/components/UserLink";
+import type { TeamData } from "~/features/team/api/team-queries";
 import { TeamGoBackButton } from "~/features/team/components/TeamGoBackButton";
-import type { TeamLoaderData } from "~/features/team/loaders/t.$customUrl.server";
+import { useTeamData } from "~/features/team/team-hooks";
 import { getMemberRoleType } from "~/features/team/team-utils";
 import { FormField } from "~/form/FormField";
 import { SendouForm, useFormFieldContext } from "~/form/SendouForm";
-import { useLoaderData, useMatches } from "~/glue/matches";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
+import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasPermission } from "~/modules/permissions/hooks";
 import { useSearchParamsTyped } from "~/modules/search-params/hooks";
 import { databaseTimestampToDate } from "~/utils/dates";
-import { invariant } from "~/utils/invariant";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { EVENTS_PAGE } from "~/utils/urls";
+import * as mutations from "../api/schedule-mutations";
+import type { TeamScheduleData } from "../api/schedule-queries";
+import * as queries from "../api/schedule-queries";
 import {
 	addTeamEventSchema,
 	editTeamEventSchema,
-	teamScheduleActionSchema,
 } from "../availability-schemas";
 import { scheduleWeekSearchParams } from "../availability-search-params";
 import {
@@ -51,31 +54,29 @@ import {
 import { ScheduleDayCell } from "../components/ScheduleDayCell";
 import { ScheduleHeatmap } from "../components/ScheduleHeatmap";
 import { WeekToggle } from "../components/WeekToggle";
-import type {
-	loader,
-	TeamScheduleLoaderData,
-} from "../loaders/t.$customUrl.schedule.server";
 import styles from "./t.$customUrl.schedule.module.css";
 
 export const handle: SendouRouteHandle = {
 	i18n: ["schedule"],
 };
 
-type WeekData = NonNullable<TeamScheduleLoaderData["weeks"]>[number];
+type WeekData = NonNullable<TeamScheduleData["weeks"]>[number];
 type TeamEventData = WeekData["teamEvents"][number];
 type TeamEventDuration = v.InferOutput<typeof editTeamEventSchema>["duration"];
 type MemberWeekRow = WeekData["members"][number];
-type TeamMember = TeamLoaderData["team"]["members"][number];
+type TeamMember = TeamData["team"]["members"][number];
 
-export default function TeamSchedulePage() {
+export default function TeamSchedulePage(
+	props: RouteProps<"/t/:customUrl/schedule">,
+) {
 	const { t } = useTranslation(["schedule"]);
-	const data = useLoaderData<typeof loader>();
+	const data = createMemo(() => queries.teamSchedule(props.params.customUrl));
 
 	return (
 		<div class="stack md">
 			<TeamGoBackButton />
 			<Show
-				when={data.weeks}
+				when={data().weeks}
 				fallback={
 					<div data-testid="schedule-hidden">
 						<Alert variation="INFO">{t("schedule:team.hidden")}</Alert>
@@ -302,6 +303,7 @@ function TeamEvents(props: { week: WeekData }) {
 	const [editedEvent, setEditedEvent] = createSignal<TeamEventData | null>(
 		null,
 	);
+	const deleteTeamEvent = useMutation(mutations.deleteTeamEvent);
 	const { formatter: dayFormatter } = useDateTimeFormat({
 		weekday: "short",
 		day: "numeric",
@@ -383,22 +385,26 @@ function TeamEvents(props: { week: WeekData }) {
 										/>
 									) : null}
 									{canEdit() ? (
-										<ActionButton
-											schema={teamScheduleActionSchema}
-											action="DELETE_EVENT"
-											fields={{ eventId: event().id }}
-											variant="minimal-destructive"
-											size="miniscule"
-											shape="square"
-											icon={<Trash />}
-											aria-label={t("schedule:events.delete")}
-											testId={`delete-team-event-${event().id}`}
-											confirm={{
-												dialogHeading: t("schedule:events.deleteConfirm", {
-													name: event().name,
-												}),
-											}}
-										/>
+										<FormWithConfirm
+											dialogHeading={t("schedule:events.deleteConfirm", {
+												name: event().name,
+											})}
+											onConfirm={() =>
+												void deleteTeamEvent({
+													customUrl: team().customUrl,
+													eventId: event().id,
+												})
+											}
+										>
+											<SendouButton
+												variant="minimal-destructive"
+												size="miniscule"
+												shape="square"
+												icon={<Trash />}
+												aria-label={t("schedule:events.delete")}
+												testId={`delete-team-event-${event().id}`}
+											/>
+										</FormWithConfirm>
 									) : null}
 								</li>
 							)}
@@ -423,13 +429,19 @@ function TeamEvents(props: { week: WeekData }) {
 
 function AddTeamEventDialog(props: { close: () => void }) {
 	const { t } = useTranslation(["schedule"]);
+	const team = useTeam();
 
 	return (
 		<SendouDialog
 			heading={t("schedule:events.addDialogTitle")}
 			onClose={props.close}
 		>
-			<SendouForm schema={addTeamEventSchema} onSuccess={props.close}>
+			<SendouForm
+				schema={addTeamEventSchema}
+				mutation={mutations.addTeamEvent}
+				defaultValues={{ customUrl: team().customUrl }}
+				onSuccess={props.close}
+			>
 				<TeamEventFormFields />
 			</SendouForm>
 		</SendouDialog>
@@ -441,6 +453,7 @@ function EditTeamEventDialog(props: {
 	close: () => void;
 }) {
 	const { t } = useTranslation(["schedule"]);
+	const team = useTeam();
 
 	return (
 		<SendouDialog
@@ -449,8 +462,10 @@ function EditTeamEventDialog(props: {
 		>
 			<SendouForm
 				schema={editTeamEventSchema}
+				mutation={mutations.editTeamEvent}
 				onSuccess={props.close}
 				defaultValues={{
+					customUrl: team().customUrl,
 					eventId: props.event.id,
 					name: props.event.name,
 					startsAt: databaseTimestampToDate(props.event.startsAt),
@@ -505,13 +520,9 @@ function ParticipantUserIdsFormField() {
 }
 
 function useTeam() {
-	const matches = useMatches();
+	const data = useTeamData();
 
-	return () => {
-		const parentRoute = matches()[1];
-		invariant(parentRoute);
-		return (parentRoute.loaderData as TeamLoaderData).team;
-	};
+	return () => data().team;
 }
 
 function useTeamMembers() {

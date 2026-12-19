@@ -15,12 +15,11 @@ import {
 	WORST_TIER_NUMBER,
 } from "~/features/tournament/core/tiering";
 import { RadioGroupFormField } from "~/form/fields/InputGroupFormField";
-import { useLoaderData } from "~/glue/matches";
 import { createSeededSignal } from "~/hooks/seeded-signal";
 import { useDebounce } from "~/hooks/useDebounce";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParamsTyped } from "~/modules/search-params/hooks";
-import type { UserResultsLoaderData } from "../loaders/u.$identifier.results.server";
+import type { UserResultsData } from "../api/user-page-queries";
 import {
 	RESULT_PLACEMENT_FILTERS,
 	RESULT_SOURCES,
@@ -43,9 +42,11 @@ const DEFAULT_FILTERS = {
 	minParticipantCount: 0,
 } as const;
 
-export function ResultsFiltersBar() {
+export function ResultsFiltersBar(props: {
+	mateUsername: UserResultsData["mateUsername"];
+	hasHighlightedResults: boolean;
+}) {
 	const { t } = useTranslation("user");
-	const data = useLoaderData<UserResultsLoaderData>();
 	const [filters, setFilters] = useSearchParamsTyped(userResultsSearchParams);
 
 	const tierFormatted = () => {
@@ -128,7 +129,7 @@ export function ResultsFiltersBar() {
 				return t("results.filter.mate");
 			},
 			get formattedValue() {
-				return filters().mate ? (data.mateUsername ?? "?") : null;
+				return filters().mate ? (props.mateUsername ?? "?") : null;
 			},
 			onRemove: () => setFilters({ mate: null }),
 			testId: "mate-filter",
@@ -373,7 +374,7 @@ export function ResultsFiltersBar() {
 	];
 
 	const pills = () =>
-		data.hasHighlightedResults ? [highlightsPill, ...otherPills] : otherPills;
+		props.hasHighlightedResults ? [highlightsPill, ...otherPills] : otherPills;
 
 	return (
 		<FilterBar

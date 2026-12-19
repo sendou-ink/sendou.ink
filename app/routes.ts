@@ -10,7 +10,6 @@ import * as articleQueries from "./features/articles/api/article-queries";
 import * as remote_features_associations_routes_associations_new from "./features/associations/routes/associations.new.remote";
 import * as remote_features_associations_routes_associations from "./features/associations/routes/associations.remote";
 import * as scheduleQueries from "./features/availability/api/schedule-queries";
-import * as remote_features_availability_routes_t__customUrl_schedule from "./features/availability/routes/t.$customUrl.schedule.remote";
 import * as remote_features_badges_routes_badges__id_edit from "./features/badges/routes/badges.$id.edit.remote";
 import * as remote_features_badges_routes_badges__id from "./features/badges/routes/badges.$id.remote";
 import * as remote_features_badges_routes_badges from "./features/badges/routes/badges.remote";
@@ -74,13 +73,8 @@ import {
 import * as sendouqMatchQueries from "./features/sendouq-match/api/q-match-queries";
 import * as remote_features_sendouq_streams_routes_q_streams from "./features/sendouq-streams/routes/q.streams.remote";
 import * as remote_features_settings_routes_settings from "./features/settings/routes/settings.remote";
-import * as remote_features_team_routes_t__customUrl_edit from "./features/team/routes/t.$customUrl.edit.remote";
-import * as remote_features_team_routes_t__customUrl_index from "./features/team/routes/t.$customUrl.index.remote";
-import * as remote_features_team_routes_t__customUrl_join from "./features/team/routes/t.$customUrl.join.remote";
-import * as remote_features_team_routes_t__customUrl from "./features/team/routes/t.$customUrl.remote";
-import * as remote_features_team_routes_t__customUrl_results from "./features/team/routes/t.$customUrl.results.remote";
-import * as remote_features_team_routes_t__customUrl_roster from "./features/team/routes/t.$customUrl.roster.remote";
-import * as remote_features_team_routes_t_new from "./features/team/routes/t.new.remote";
+import * as teamQueries from "./features/team/api/team-queries";
+import { teamJoinSearchParams } from "./features/team/team-search-params";
 import * as remote_features_top_search_routes_xsearch_player__id from "./features/top-search/routes/xsearch.player.$id.remote";
 import * as remote_features_top_search_routes_xsearch from "./features/top-search/routes/xsearch.remote";
 import * as tournamentQueries from "./features/tournament/api/tournament-queries";
@@ -106,23 +100,14 @@ import { translateLanguageSearchParams } from "./features/translate/translate-se
 import * as remote_features_trophies_routes_trophies__id from "./features/trophies/routes/trophies.$id.remote";
 import * as remote_features_trophies_routes_trophies_new from "./features/trophies/routes/trophies.new.remote";
 import * as remote_features_trophies_routes_trophies from "./features/trophies/routes/trophies.remote";
-import * as remote_features_user_card_routes_user_card_edit from "./features/user-card/routes/user-card.edit.remote";
+import * as userCardEditQueries from "./features/user-card/api/user-card-edit-queries";
 import * as userBuildQueries from "./features/user-page/api/user-build-queries";
-import * as remote_features_user_page_routes_u__identifier_admin from "./features/user-page/routes/u.$identifier.admin.remote";
-import * as remote_features_user_page_routes_u__identifier_art from "./features/user-page/routes/u.$identifier.art.remote";
-import * as remote_features_user_page_routes_u__identifier_edit from "./features/user-page/routes/u.$identifier.edit.remote";
-import * as remote_features_user_page_routes_u__identifier_edit_widgets from "./features/user-page/routes/u.$identifier.edit-widgets.remote";
-import * as remote_features_user_page_routes_u__identifier_index from "./features/user-page/routes/u.$identifier.index.remote";
-import * as remote_features_user_page_routes_u__identifier from "./features/user-page/routes/u.$identifier.remote";
-import * as remote_features_user_page_routes_u__identifier_results_highlights from "./features/user-page/routes/u.$identifier.results.highlights.remote";
-import * as remote_features_user_page_routes_u__identifier_results from "./features/user-page/routes/u.$identifier.results.remote";
-import * as remote_features_user_page_routes_u__identifier_seasons_index from "./features/user-page/routes/u.$identifier.seasons.index.remote";
-import * as remote_features_user_page_routes_u__identifier_seasons from "./features/user-page/routes/u.$identifier.seasons.remote";
-import * as remote_features_user_page_routes_u__identifier_seasons_stats from "./features/user-page/routes/u.$identifier.seasons.stats.remote";
-import * as remote_features_user_page_routes_u__identifier_vods from "./features/user-page/routes/u.$identifier.vods.remote";
+import * as userPageQueries from "./features/user-page/api/user-page-queries";
+import * as userSeasonQueries from "./features/user-page/api/user-season-queries";
 import {
 	userBuildsListSearchParams,
 	userBuildsNewSearchParams,
+	userResultsSearchParams,
 	userSeasonResultsSearchParams,
 	userSeasonsSearchParams,
 	userSeasonsStatsSearchParams,
@@ -130,6 +115,7 @@ import {
 import * as remote_features_vods_routes_vods__id from "./features/vods/routes/vods.$id.remote";
 import * as remote_features_vods_routes_vods_new from "./features/vods/routes/vods.new.remote";
 import * as remote_features_vods_routes_vods from "./features/vods/routes/vods.remote";
+import { userVodsSearchParams } from "./features/vods/vods-search-params";
 import * as remote_features_voice_routes_admin_voice from "./features/voice/routes/admin.voice.remote";
 import { notFound, page, searchKeys } from "./glue/route-table";
 
@@ -199,8 +185,7 @@ export const routes = [
 		component: lazy(
 			() => import("./features/user-card/routes/user-card.edit.tsx"),
 		),
-		remote: remote_features_user_card_routes_user_card_edit,
-		search: "all",
+		preload: () => void userCardEditQueries.userCardEditForm(),
 	}),
 	page({
 		id: "features/calendar/routes/events",
@@ -269,8 +254,13 @@ export const routes = [
 		component: lazy(
 			() => import("./features/user-page/routes/u.$identifier.tsx"),
 		),
-		remote: remote_features_user_page_routes_u__identifier,
-		search: "none",
+		preload: ({ params }) => {
+			void userPageQueries.userPageLayout(params.identifier as string);
+		},
+		customTheme: (params) =>
+			userPageQueries
+				.userPageLayout(params.identifier)
+				.then((data) => data.customTheme),
 		children: [
 			page({
 				id: "features/user-page/routes/u.$identifier.index",
@@ -282,8 +272,9 @@ export const routes = [
 				component: lazy(
 					() => import("./features/user-page/routes/u.$identifier.index.tsx"),
 				),
-				remote: remote_features_user_page_routes_u__identifier_index,
-				search: "all",
+				preload: ({ params }) => {
+					void userPageQueries.userWidgets(params.identifier as string);
+				},
 				index: true,
 			}),
 			page({
@@ -296,8 +287,9 @@ export const routes = [
 				component: lazy(
 					() => import("./features/user-page/routes/u.$identifier.art.tsx"),
 				),
-				remote: remote_features_user_page_routes_u__identifier_art,
-				search: "all",
+				preload: ({ params }) => {
+					void userPageQueries.userArt(params.identifier as string);
+				},
 			}),
 			page({
 				id: "features/user-page/routes/u.$identifier.edit",
@@ -309,8 +301,9 @@ export const routes = [
 				component: lazy(
 					() => import("./features/user-page/routes/u.$identifier.edit.tsx"),
 				),
-				remote: remote_features_user_page_routes_u__identifier_edit,
-				search: "all",
+				preload: ({ params }) => {
+					void userPageQueries.userProfileForm(params.identifier as string);
+				},
 			}),
 			page({
 				id: "features/user-page/routes/u.$identifier.edit-widgets",
@@ -328,8 +321,9 @@ export const routes = [
 							"./features/user-page/routes/u.$identifier.edit-widgets.tsx"
 						),
 				),
-				remote: remote_features_user_page_routes_u__identifier_edit_widgets,
-				search: "all",
+				preload: () => {
+					void userPageQueries.widgetsForm();
+				},
 			}),
 			page({
 				id: "features/user-page/routes/u.$identifier.seasons",
@@ -341,8 +335,12 @@ export const routes = [
 				component: lazy(
 					() => import("./features/user-page/routes/u.$identifier.seasons.tsx"),
 				),
-				remote: remote_features_user_page_routes_u__identifier_seasons,
-				search: searchKeys(userSeasonsSearchParams),
+				preload: ({ params, location }) => {
+					void userSeasonQueries.userSeasons(
+						params.identifier as string,
+						userSeasonsSearchParams.parse(new URLSearchParams(location.search)),
+					);
+				},
 				children: [
 					page({
 						id: "features/user-page/routes/u.$identifier.seasons.index",
@@ -360,9 +358,14 @@ export const routes = [
 									"./features/user-page/routes/u.$identifier.seasons.index.tsx"
 								),
 						),
-						remote:
-							remote_features_user_page_routes_u__identifier_seasons_index,
-						search: searchKeys(userSeasonResultsSearchParams),
+						preload: ({ params, location }) => {
+							void userSeasonQueries.userSeasonResults(
+								params.identifier as string,
+								userSeasonResultsSearchParams.parse(
+									new URLSearchParams(location.search),
+								),
+							);
+						},
 						index: true,
 					}),
 				],
@@ -383,8 +386,14 @@ export const routes = [
 							"./features/user-page/routes/u.$identifier.seasons.stats.tsx"
 						),
 				),
-				remote: remote_features_user_page_routes_u__identifier_seasons_stats,
-				search: searchKeys(userSeasonsStatsSearchParams),
+				preload: ({ params, location }) => {
+					void userSeasonQueries.userSeasonStats(
+						params.identifier as string,
+						userSeasonsStatsSearchParams.parse(
+							new URLSearchParams(location.search),
+						),
+					);
+				},
 			}),
 			page({
 				id: "features/user-page/routes/u.$identifier.vods",
@@ -396,8 +405,12 @@ export const routes = [
 				component: lazy(
 					() => import("./features/user-page/routes/u.$identifier.vods.tsx"),
 				),
-				remote: remote_features_user_page_routes_u__identifier_vods,
-				search: "all",
+				preload: ({ params, location }) => {
+					void userPageQueries.userVods(
+						params.identifier as string,
+						userVodsSearchParams.parse(new URLSearchParams(location.search)),
+					);
+				},
 			}),
 			page({
 				id: "features/user-page/routes/u.$identifier.builds",
@@ -448,8 +461,12 @@ export const routes = [
 				component: lazy(
 					() => import("./features/user-page/routes/u.$identifier.results.tsx"),
 				),
-				remote: remote_features_user_page_routes_u__identifier_results,
-				search: "all",
+				preload: ({ params, location }) => {
+					void userPageQueries.userResults(
+						params.identifier as string,
+						userResultsSearchParams.parse(new URLSearchParams(location.search)),
+					);
+				},
 			}),
 			page({
 				id: "features/user-page/routes/u.$identifier.results.highlights",
@@ -467,9 +484,12 @@ export const routes = [
 							"./features/user-page/routes/u.$identifier.results.highlights.tsx"
 						),
 				),
-				remote:
-					remote_features_user_page_routes_u__identifier_results_highlights,
-				search: "all",
+				preload: ({ params, location }) => {
+					void userPageQueries.userResultHighlights(
+						params.identifier as string,
+						userResultsSearchParams.parse(new URLSearchParams(location.search)),
+					);
+				},
 			}),
 			page({
 				id: "features/user-page/routes/u.$identifier.admin",
@@ -481,8 +501,9 @@ export const routes = [
 				component: lazy(
 					() => import("./features/user-page/routes/u.$identifier.admin.tsx"),
 				),
-				remote: remote_features_user_page_routes_u__identifier_admin,
-				search: "all",
+				preload: ({ params }) => {
+					void userPageQueries.userAdminInfo(params.identifier as string);
+				},
 			}),
 		],
 	}),
@@ -1561,8 +1582,7 @@ export const routes = [
 		pattern: "/t/new",
 		module: lazyModule(() => import("./features/team/routes/t.new.tsx")),
 		component: lazy(() => import("./features/team/routes/t.new.tsx")),
-		remote: remote_features_team_routes_t_new,
-		search: "all",
+		preload: () => void teamQueries.newTeam(),
 	}),
 	page({
 		id: "features/team/routes/t.$customUrl",
@@ -1570,8 +1590,10 @@ export const routes = [
 		pattern: "/t/:customUrl",
 		module: lazyModule(() => import("./features/team/routes/t.$customUrl.tsx")),
 		component: lazy(() => import("./features/team/routes/t.$customUrl.tsx")),
-		remote: remote_features_team_routes_t__customUrl,
-		search: "all",
+		preload: ({ params }) =>
+			void teamQueries.teamLayout(params.customUrl as string),
+		customTheme: (params) =>
+			teamQueries.teamLayout(params.customUrl).then((data) => data.customTheme),
 		children: [
 			page({
 				id: "features/team/routes/t.$customUrl.index",
@@ -1583,8 +1605,6 @@ export const routes = [
 				component: lazy(
 					() => import("./features/team/routes/t.$customUrl.index.tsx"),
 				),
-				remote: remote_features_team_routes_t__customUrl_index,
-				search: "all",
 				index: true,
 			}),
 			page({
@@ -1597,8 +1617,8 @@ export const routes = [
 				component: lazy(
 					() => import("./features/team/routes/t.$customUrl.edit.tsx"),
 				),
-				remote: remote_features_team_routes_t__customUrl_edit,
-				search: "all",
+				preload: ({ params }) =>
+					void teamQueries.teamEditForm(params.customUrl as string),
 			}),
 			page({
 				id: "features/team/routes/t.$customUrl.roster",
@@ -1610,8 +1630,8 @@ export const routes = [
 				component: lazy(
 					() => import("./features/team/routes/t.$customUrl.roster.tsx"),
 				),
-				remote: remote_features_team_routes_t__customUrl_roster,
-				search: "all",
+				preload: ({ params }) =>
+					void teamQueries.teamRoster(params.customUrl as string),
 			}),
 			page({
 				id: "features/team/routes/t.$customUrl.join",
@@ -1623,8 +1643,12 @@ export const routes = [
 				component: lazy(
 					() => import("./features/team/routes/t.$customUrl.join.tsx"),
 				),
-				remote: remote_features_team_routes_t__customUrl_join,
-				search: "all",
+				preload: ({ params, location }) =>
+					void teamQueries.teamJoin(
+						params.customUrl as string,
+						teamJoinSearchParams.parse(new URLSearchParams(location.search))
+							.code,
+					),
 			}),
 			page({
 				id: "features/team/routes/t.$customUrl.results",
@@ -1636,8 +1660,8 @@ export const routes = [
 				component: lazy(
 					() => import("./features/team/routes/t.$customUrl.results.tsx"),
 				),
-				remote: remote_features_team_routes_t__customUrl_results,
-				search: "all",
+				preload: ({ params }) =>
+					void teamQueries.teamResults(params.customUrl as string),
 			}),
 			page({
 				id: "features/availability/routes/t.$customUrl.schedule",
@@ -1651,8 +1675,8 @@ export const routes = [
 					() =>
 						import("./features/availability/routes/t.$customUrl.schedule.tsx"),
 				),
-				remote: remote_features_availability_routes_t__customUrl_schedule,
-				search: "all",
+				preload: ({ params }) =>
+					void scheduleQueries.teamSchedule(params.customUrl as string),
 			}),
 		],
 	}),
@@ -2471,12 +2495,9 @@ export const RESOURCE_PATTERNS = [
 	"/presence/choice",
 	"/notifications/seen",
 	"/notifications/subscribe",
-	"/user-card/:id/friendship",
-	"/user-card/:id/note",
 	"/user-report/:id",
 	"/events.ics",
 	"/search",
-	"/u/:identifier/seasons/summary-graphic",
 	"/trophies/:id/wins/:userId",
 	"/trophies/:id/model",
 	"/trophies/:id/tournaments",

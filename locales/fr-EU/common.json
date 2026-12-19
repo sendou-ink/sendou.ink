@@ -185,7 +185,6 @@
 	"results": "Résultats",
 	"forms.name": "Nom",
 	"forms.description": "Description",
-	"forms.errors.title": "Les erreurs ci-dessous doivent être réglées",
 	"forms.userSearch.placeholder": "Cherchez les utilisateurs par leur pseudo, l'URL de leur profil ou leur ID discord...",
 	"forms.userSearch.noResults": "Aucun utilisateur trouvé",
 	"forms.tournamentSearch.placeholder": "Chercher un tournoi par nom...",

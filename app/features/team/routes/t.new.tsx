@@ -1,22 +1,14 @@
-import { Show } from "solid-js";
+import { createMemo, Show } from "solid-js";
 import { Alert } from "~/components/Alert";
 import { Main } from "~/components/Main";
 import { SendouForm } from "~/form";
-import { useLoaderData } from "~/glue/matches";
+import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { NEW_TEAM_PAGE, navIconUrl } from "~/utils/urls";
-import type { loader } from "../loaders/t.new.server";
+import * as mutations from "../api/team-mutations";
+import * as queries from "../api/team-queries";
 import { createTeamSchema } from "../team-schemas";
-
-export const meta: MetaFunction = (args) => {
-	return metaTags({
-		title: "New team",
-		location: args.location,
-	});
-};
 
 export const handle: SendouRouteHandle = {
 	i18n: ["team", "forms"],
@@ -29,12 +21,14 @@ export const handle: SendouRouteHandle = {
 
 export default function NewTeamPage() {
 	const { t } = useTranslation(["team"]);
-	const data = useLoaderData<typeof loader>();
+	const data = createMemo(() => queries.newTeam());
+
+	useMetaTags(() => ({ title: "New team" }));
 
 	return (
 		<Main class="stack lg half-width">
 			<Show
-				when={data.canAddNewTeam}
+				when={data().canAddNewTeam}
 				fallback={
 					<Alert variation="WARNING">
 						You can't add another team (max 2 for non-supporters and 5 for
@@ -42,7 +36,11 @@ export default function NewTeamPage() {
 					</Alert>
 				}
 			>
-				<SendouForm schema={createTeamSchema} title={t("team:newTeam.header")}>
+				<SendouForm
+					schema={createTeamSchema}
+					mutation={mutations.createTeam}
+					title={t("team:newTeam.header")}
+				>
 					{({ FormField }) => <FormField name="name" />}
 				</SendouForm>
 			</Show>

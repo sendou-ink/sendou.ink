@@ -1,5 +1,4 @@
 import { type Accessor, createSignal, For, Show } from "solid-js";
-import { ActionButton } from "~/components/ActionButton";
 import { Avatar } from "~/components/Avatar";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
 import { SendouDialog } from "~/components/elements/Dialog";
@@ -27,13 +26,11 @@ import {
 } from "~/components/icons/lucide";
 import { Placement } from "~/components/Placement";
 import { useUser } from "~/features/auth/core/user";
-import type { TeamLoaderData } from "~/features/team/loaders/t.$customUrl.server";
 import {
 	UserCard,
 	useUserCardData,
 } from "~/features/user-card/components/UserCard";
-import { useMatches } from "~/glue/matches";
-import { useActionSubmit } from "~/hooks/useActionSubmit";
+import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasPermission } from "~/modules/permissions/hooks";
 import { invariant } from "~/utils/invariant";
@@ -43,8 +40,10 @@ import {
 	teamResultsPage,
 	teamSchedulePage,
 } from "~/utils/urls";
+import * as mutations from "../api/team-mutations";
+import type { TeamData } from "../api/team-queries";
 import type * as TeamRepository from "../TeamRepository.server";
-import { teamProfilePageActionSchema } from "../team-schemas";
+import { useTeamData } from "../team-hooks";
 import {
 	getMemberRoleType,
 	isTeamMember,
@@ -57,7 +56,8 @@ type Member = TeamRepository.findByCustomUrl["members"][number];
 
 export default function TeamIndexPage() {
 	const { t } = useTranslation(["team"]);
-	const layoutData = useLayoutData();
+	const layoutData = useTeamData();
+	const teamMutations = useTeamMutations();
 
 	const members = () => layoutData().team.members;
 	const playerMembers = () =>
@@ -83,7 +83,7 @@ export default function TeamIndexPage() {
 
 	return (
 		<div class="stack lg">
-			<ActionButtons />
+			<ActionButtons mutations={teamMutations} />
 			{layoutData().results ? (
 				<ResultsBanner
 					customUrl={layoutData().team.customUrl}
@@ -126,20 +126,22 @@ export default function TeamIndexPage() {
 	);
 }
 
-function useLayoutData() {
-	const matches = useMatches();
-
-	return () => {
-		const parentRoute = matches()[1];
-		invariant(parentRoute);
-		return parentRoute.loaderData as TeamLoaderData;
+// created by the page: leaving or transferring the team can unmount the menu once the data lands
+function useTeamMutations() {
+	return {
+		leaveTeam: useMutation(mutations.leaveTeam),
+		makeMainTeam: useMutation(mutations.makeMainTeam),
+		deleteTeam: useMutation(mutations.deleteTeam),
+		transferOwnership: useMutation(mutations.transferOwnership),
 	};
 }
 
-function ActionButtons() {
+type TeamMutations = ReturnType<typeof useTeamMutations>;
+
+function ActionButtons(props: { mutations: TeamMutations }) {
 	const { t } = useTranslation(["team"]);
 	const user = useUser();
-	const layoutData = useLayoutData();
+	const layoutData = useTeamData();
 	const team = () => layoutData().team;
 	const canManageRoster = useHasPermission(team, "MANAGE_ROSTER");
 	const canEditTeam = useHasPermission(team, "EDIT");
@@ -192,16 +194,18 @@ function ActionButtons() {
 						{t("team:actionButtons.editTeam")}
 					</LinkButton>
 				) : null}
-				<TeamActionsMenu team={team()} />
+				<TeamActionsMenu team={team()} mutations={props.mutations} />
 			</div>
 		</Show>
 	);
 }
 
-function TeamActionsMenu(props: { team: TeamLoaderData["team"] }) {
+function TeamActionsMenu(props: {
+	team: TeamData["team"];
+	mutations: TeamMutations;
+}) {
 	const { t } = useTranslation(["common", "team"]);
 	const user = useUser();
-	const { submit } = useActionSubmit(teamProfilePageActionSchema);
 	const [confirming, setConfirming] = createSignal<
 		"LEAVE" | "DELETE" | "TRANSFER" | null
 	>(null);
@@ -220,9 +224,12 @@ function TeamActionsMenu(props: { team: TeamLoaderData["team"] }) {
 	const canDeleteTeam = useHasPermission(() => props.team, "DELETE");
 
 	const submitAction = (
-		actionToSubmit: "LEAVE_TEAM" | "MAKE_MAIN_TEAM" | "DELETE_TEAM",
+		mutation:
+			| TeamMutations["leaveTeam"]
+			| TeamMutations["makeMainTeam"]
+			| TeamMutations["deleteTeam"],
 	) => {
-		submit(actionToSubmit);
+		void mutation({ customUrl: props.team.customUrl });
 		setConfirming(null);
 	};
 
@@ -259,7 +266,7 @@ function TeamActionsMenu(props: { team: TeamLoaderData["team"] }) {
 				{canMakeMainTeam() ? (
 					<SendouMenuItem
 						icon={<Star />}
-						onAction={() => submitAction("MAKE_MAIN_TEAM")}
+						onAction={() => submitAction(props.mutations.makeMainTeam)}
 						data-testid="make-main-team-button"
 					>
 						{t("team:actionButtons.makeMainTeam")}
@@ -311,7 +318,7 @@ function TeamActionsMenu(props: { team: TeamLoaderData["team"] }) {
 						},
 					)}
 					buttonText={t("team:actionButtons.leaveTeam.confirm")}
-					onConfirm={() => submitAction("LEAVE_TEAM")}
+					onConfirm={() => submitAction(props.mutations.leaveTeam)}
 				/>
 			</SendouDialog>
 			<SendouDialog
@@ -323,7 +330,7 @@ function TeamActionsMenu(props: { team: TeamLoaderData["team"] }) {
 				<ConfirmActionContent
 					heading={t("team:deleteTeam.header", { teamName: props.team.name })}
 					buttonText={t("common:actions.delete")}
-					onConfirm={() => submitAction("DELETE_TEAM")}
+					onConfirm={() => submitAction(props.mutations.deleteTeam)}
 				/>
 			</SendouDialog>
 			{canTransferOwnership() ? (
@@ -333,7 +340,10 @@ function TeamActionsMenu(props: { team: TeamLoaderData["team"] }) {
 					onOpenChange={() => setConfirming(null)}
 					isDismissable
 				>
-					<TransferOwnershipContent team={props.team} />
+					<TransferOwnershipContent
+						team={props.team}
+						mutations={props.mutations}
+					/>
 				</SendouDialog>
 			) : null}
 		</Show>
@@ -361,7 +371,10 @@ function ConfirmActionContent(props: {
 	);
 }
 
-function TransferOwnershipContent(props: { team: TeamLoaderData["team"] }) {
+function TransferOwnershipContent(props: {
+	team: TeamData["team"];
+	mutations: TeamMutations;
+}) {
 	const { t } = useTranslation(["team"]);
 	const candidates = () =>
 		props.team.members.filter((member) => !member.isOwner);
@@ -396,15 +409,19 @@ function TransferOwnershipContent(props: { team: TeamLoaderData["team"] }) {
 				)}
 			</SendouSelect>
 			<div class="stack horizontal md justify-center mt-2">
-				<ActionButton
-					schema={teamProfilePageActionSchema}
-					action="TRANSFER_OWNERSHIP"
-					fields={{ newOwnerUserId: newOwnerUserId() }}
+				<SendouButton
 					variant="destructive"
+					onClick={() =>
+						void props.mutations.transferOwnership({
+							customUrl: props.team.customUrl,
+							newOwnerUserId: newOwnerUserId(),
+						})
+					}
+					isPending={props.mutations.transferOwnership.pending()}
 					testId="confirm-transfer-ownership-button"
 				>
 					{t("team:transferOwnership.confirm")}
-				</ActionButton>
+				</SendouButton>
 			</div>
 		</div>
 	);
@@ -412,7 +429,7 @@ function TransferOwnershipContent(props: { team: TeamLoaderData["team"] }) {
 
 function ResultsBanner(props: {
 	customUrl: string;
-	results: NonNullable<TeamLoaderData["results"]>;
+	results: NonNullable<TeamData["results"]>;
 }) {
 	const { t } = useTranslation(["team"]);
 

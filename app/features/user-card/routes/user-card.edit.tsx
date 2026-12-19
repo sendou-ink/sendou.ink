@@ -1,18 +1,16 @@
-import { For } from "solid-js";
+import { createMemo, For } from "solid-js";
 import { Main } from "~/components/Main";
 import { HowToLinkPopover } from "~/features/top-search/components/HowToLinkPopover";
-import { userCardEditPage } from "~/features/user-card/user-card-urls";
 import { type CustomFieldRenderProps, FormField } from "~/form/FormField";
 import { existingImage } from "~/form/image-field";
 import { SendouForm, useFormFieldContext } from "~/form/SendouForm";
-import { useLoaderData } from "~/glue/matches";
+import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParam } from "~/modules/search-params/hooks";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { PRESET_COLORS } from "../../tier-list-maker/tier-list-maker-constants";
-import type { loader } from "../loaders/user-card.edit.server";
+import * as queries from "../api/user-card-edit-queries";
+import * as mutations from "../api/user-card-mutations";
 import { updateUserCardSchema } from "../user-card-schemas";
 import { userCardEditSearchParams } from "../user-card-search-params";
 import { isValidUnverifiedXp } from "../user-card-utils";
@@ -22,44 +20,42 @@ export const handle: SendouRouteHandle = {
 	i18n: ["user"],
 };
 
-export const meta: MetaFunction = (args) => {
-	return metaTags({
-		title: "Edit user card",
-		location: args.location,
-	});
-};
+type UserCardEditFormData = typeof queries.userCardEditForm extends (
+	...args: never[]
+) => Promise<infer T>
+	? T
+	: never;
 
 export default function UserCardEditPage() {
 	const { t } = useTranslation(["user"]);
-	const data = useLoaderData<typeof loader>();
+	const data = createMemo(() => queries.userCardEditForm());
 	const [returnTo] = useSearchParam(userCardEditSearchParams, "returnTo");
-	const formAction = () => {
-		const returnToValue = returnTo();
-		return returnToValue
-			? userCardEditPage({ returnTo: returnToValue })
-			: undefined;
-	};
+
+	useMetaTags(() => ({ title: "Edit user card" }));
 
 	return (
 		<Main halfWidth>
 			<div class="stack md">
 				<div>
 					<h2 class="text-lg">{t("user:card.edit.title")}</h2>
-					{!data.hasLinkedPlayer ? <HowToLinkPopover /> : null}
+					{!data().hasLinkedPlayer ? <HowToLinkPopover /> : null}
 				</div>
 				<SendouForm
 					schema={updateUserCardSchema}
-					action={formAction()}
-					defaultValues={defaultValues(data)}
+					mutation={mutations.updateUserCard}
+					defaultValues={{ ...defaultValues(data()), returnTo: returnTo() }}
 				>
-					<CardEditFields />
+					<CardEditFields
+						isSupporter={data().isSupporter}
+						presentStats={data().presentStats}
+					/>
 				</SendouForm>
 			</div>
 		</Main>
 	);
 }
 
-function defaultValues(data: Awaited<ReturnType<typeof loader>>) {
+function defaultValues(data: UserCardEditFormData) {
 	const banner = data.card.banner;
 	// a stored self-reported peak XP is only autofilled while it's still a valid (submittable) claim
 	const peakXp =
@@ -87,9 +83,11 @@ function defaultValues(data: Awaited<ReturnType<typeof loader>>) {
 	};
 }
 
-function CardEditFields() {
+function CardEditFields(props: {
+	isSupporter: boolean;
+	presentStats: UserCardEditFormData["presentStats"];
+}) {
 	const { t } = useTranslation(["user"]);
-	const data = useLoaderData<typeof loader>();
 	const { values } = useFormFieldContext();
 
 	const bannerType = () => values().bannerType as "COLOR" | "STAGE" | "URL";
@@ -101,7 +99,7 @@ function CardEditFields() {
 			{bannerType() === "COLOR" ? <BannerColorField /> : null}
 			{bannerType() === "STAGE" ? <FormField name="bannerStageId" /> : null}
 			{bannerType() === "URL" ? (
-				data.isSupporter ? (
+				props.isSupporter ? (
 					<FormField name="bannerImage" />
 				) : (
 					<p class={styles.supporterOnly}>
@@ -111,8 +109,8 @@ function CardEditFields() {
 			) : null}
 			<FormField name="xpDivision" />
 			<FormField name="unverifiedXpPoints" />
-			{data.presentStats.includes("XP") ? <FormField name="hideXp" /> : null}
-			{data.presentStats.includes("DIV") ? <FormField name="hideDiv" /> : null}
+			{props.presentStats.includes("XP") ? <FormField name="hideXp" /> : null}
+			{props.presentStats.includes("DIV") ? <FormField name="hideDiv" /> : null}
 		</div>
 	);
 }

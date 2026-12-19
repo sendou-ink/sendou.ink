@@ -24,7 +24,6 @@ import {
 	Show,
 } from "solid-js";
 import { Config } from "~/config";
-import type { CustomTheme } from "~/db/tables-json";
 import { usePageViewReporting } from "~/features/analytics/usePageViewReporting";
 import {
 	isOnAirPath,
@@ -32,6 +31,7 @@ import {
 } from "~/features/broadcast/broadcast-urls";
 import { BroadcastOnAirGuard } from "~/features/broadcast/components/BroadcastOnAirGuard";
 import { useDebounce } from "~/hooks/useDebounce";
+import { useMatchedCustomThemes } from "~/hooks/useMatchedCustomThemes";
 import lexendLatinUrl from "~/styles/fonts/lexend-latin.woff2?url";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { Catcher } from "./components/Catcher";
@@ -454,23 +454,17 @@ function useLoadingIndicator() {
 }
 
 function useCustomThemeVars() {
-	const matches = useMatches();
+	const themes = useMatchedCustomThemes();
 
-	return createMemo(() => {
+	return () => {
 		const styles: Map<string, number> = new Map();
 
-		for (const match of matches()) {
-			const customTheme = (
-				match.loaderData as { customTheme?: CustomTheme } | undefined
-			)?.customTheme;
+		for (const { isRoot, customTheme } of themes()) {
 			if (!customTheme) continue;
 
 			for (const [key, value] of Object.entries(customTheme)) {
 				// Skips size and border variables for themes that arent the user's own
-				if (
-					match.id !== "root" &&
-					(key.includes("--_size") || key.includes("--_border"))
-				)
+				if (!isRoot && (key.includes("--_size") || key.includes("--_border")))
 					continue;
 				if (value === null) continue;
 
@@ -479,7 +473,7 @@ function useCustomThemeVars() {
 		}
 
 		return styles;
-	});
+	};
 }
 
 function useIsBareRoute() {

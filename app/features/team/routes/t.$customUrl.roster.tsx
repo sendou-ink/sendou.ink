@@ -1,5 +1,5 @@
-import { Show } from "solid-js";
-import { ActionButton } from "~/components/ActionButton";
+import type { RouteProps } from "@solidjs/router";
+import { type Accessor, createMemo, Show } from "solid-js";
 import { Alert } from "~/components/Alert";
 import { Avatar } from "~/components/Avatar";
 import { SendouButton } from "~/components/elements/Button";
@@ -12,34 +12,30 @@ import { TeamGoBackButton } from "~/features/team/components/TeamGoBackButton";
 import { joinTeamPage } from "~/features/team/team-urls";
 import { SendouForm } from "~/form/SendouForm";
 import type { ArrayItemRenderContext } from "~/form/types";
-import { useLoaderData } from "~/glue/matches";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
+import { useMetaTags } from "~/hooks/useMetaTags";
+import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags } from "~/utils/remix";
-import type { loader } from "../loaders/t.$customUrl.roster.server";
-import {
-	CUSTOM_ROLE_VALUE,
-	resetInviteLinkSchema,
-	updateRosterSchema,
-} from "../team-schemas";
+import * as mutations from "../api/team-mutations";
+import * as queries from "../api/team-queries";
+import { CUSTOM_ROLE_VALUE, updateRosterSchema } from "../team-schemas";
 import { isTeamFull } from "../team-utils";
 
-export const meta: MetaFunction = (args) => {
-	return metaTags({
-		title: "Managing team roster",
-		location: args.location,
-	});
-};
+type RosterData = Awaited<ReturnType<typeof queries.teamRoster>>;
 
-export default function ManageTeamRosterPage() {
+export default function ManageTeamRosterPage(
+	props: RouteProps<"/t/:customUrl/roster">,
+) {
 	const { t } = useTranslation(["team"]);
+	const data = createMemo(() => queries.teamRoster(props.params.customUrl));
+
+	useMetaTags(() => ({ title: "Managing team roster" }));
 
 	return (
 		<Main halfWidth class="stack lg">
 			<TeamGoBackButton />
-			<InviteCodeSection />
-			<MemberActions />
+			<InviteCodeSection data={data} />
+			<MemberActions data={data} />
 			<SendouPopover
 				trigger={
 					<SendouButton
@@ -57,20 +53,21 @@ export default function ManageTeamRosterPage() {
 	);
 }
 
-function InviteCodeSection() {
+function InviteCodeSection(props: { data: Accessor<RosterData> }) {
 	const { t } = useTranslation(["common", "team"]);
-	const data = useLoaderData<typeof loader>();
+	const data = () => props.data();
+	const resetInviteCode = useMutation(mutations.resetInviteCode);
 	const { copyToClipboard, copySuccess } = useCopyToClipboard();
 
 	const inviteLink = () =>
 		`${Config.siteDomain}${joinTeamPage({
-			customUrl: data.team.customUrl,
-			inviteCode: data.team.inviteCode!,
+			customUrl: data().team.customUrl,
+			inviteCode: data().team.inviteCode!,
 		})}`;
 
 	return (
 		<Show
-			when={!isTeamFull(data.team)}
+			when={!isTeamFull(data().team)}
 			fallback={
 				<Alert variation="INFO" alertClassName="mx-auto w-max">
 					{t("team:roster.teamFull")}
@@ -91,15 +88,17 @@ function InviteCodeSection() {
 						>
 							{t("common:actions.copyToClipboard")}
 						</SendouButton>
-						<ActionButton
-							schema={resetInviteLinkSchema}
-							action="RESET_INVITE_LINK"
+						<SendouButton
 							variant="minimal-destructive"
 							size="small"
+							onClick={() =>
+								void resetInviteCode({ customUrl: data().team.customUrl })
+							}
+							isPending={resetInviteCode.pending()}
 							testId="reset-invite-link-button"
 						>
 							{t("common:actions.reset")}
-						</ActionButton>
+						</SendouButton>
 					</div>
 				</div>
 			</div>
@@ -107,15 +106,15 @@ function InviteCodeSection() {
 	);
 }
 
-function MemberActions() {
+function MemberActions(props: { data: Accessor<RosterData> }) {
 	const { t } = useTranslation(["common", "team"]);
-	const data = useLoaderData<typeof loader>();
+	const data = () => props.data();
 	const user = useUser();
 
 	const isProtectedMember = (member: { id: number; isOwner: number }) =>
 		Boolean(member.isOwner) || member.id === user()!.id;
 	const memberById = (userId: number) =>
-		data.team.members.find((m) => m.id === userId);
+		data().team.members.find((m) => m.id === userId);
 
 	return (
 		<div class="stack md">
@@ -124,10 +123,12 @@ function MemberActions() {
 			<SendouForm
 				fullWidth
 				schema={updateRosterSchema}
+				mutation={mutations.updateRoster}
 				submitButtonText={t("common:actions.save")}
 				defaultValues={{
-					loadedMemberIds: data.team.members.map((member) => member.id),
-					members: data.team.members.map((member) => ({
+					customUrl: data().team.customUrl,
+					loadedMemberIds: data().team.members.map((member) => member.id),
+					members: data().team.members.map((member) => ({
 						userId: member.id,
 						role: member.customRole ? CUSTOM_ROLE_VALUE : (member.role ?? null),
 						customRole: member.customRole ?? null,

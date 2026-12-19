@@ -1,5 +1,6 @@
+import type { RouteProps } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
-import { For, Show } from "solid-js";
+import { createMemo, For, Loading, Show } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { EmptyState } from "~/components/EmptyState";
 import { SendouButton } from "~/components/elements/Button";
@@ -31,16 +32,16 @@ import { SeasonActivityCalendar } from "~/features/mmr/components/SeasonActivity
 import * as Seasons from "~/features/mmr/core/Seasons";
 import { CancelReportsSummary } from "~/features/sendouq-match/components/CancelReportsSummary";
 import {
-	userSeasonSummaryGraphicPage,
 	userSeasonsPage,
 	userSeasonsStatsPage,
 } from "~/features/user-page/user-page-urls";
-import { useFetcher } from "~/glue/fetcher";
-import { useLoaderData } from "~/glue/matches";
 import { useFormatDistanceToNow } from "~/hooks/intl/useFormatDistanceToNow";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
-import { useSearchParamsTyped } from "~/modules/search-params/hooks";
+import {
+	useLocationSearchParams,
+	useSearchParamsTyped,
+} from "~/modules/search-params/hooks";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import {
 	avatarUrl,
@@ -49,13 +50,10 @@ import {
 	tierImageUrl,
 	userPage,
 } from "~/utils/urls";
+import type { UserPageLayoutData } from "../api/user-page-queries";
+import type { UserSeasonsData } from "../api/user-season-queries";
+import * as queries from "../api/user-season-queries";
 import { SubPageHeader } from "../components/SubPageHeader";
-import type {
-	loader,
-	UserSeasonsPageLoaderData,
-} from "../loaders/u.$identifier.seasons.server";
-import type { UserSeasonSummaryGraphicLoaderData } from "../loaders/u.$identifier.seasons.summary-graphic.server";
-import type { UserPageLoaderData } from "../loaders/u.$identifier.server";
 import { useUserPageLayoutData } from "../user-page-hooks";
 import { userSeasonsSearchParams } from "../user-page-search-params";
 import styles from "./u.$identifier.seasons.module.css";
@@ -64,16 +62,16 @@ export const handle: SendouRouteHandle = {
 	i18n: ["user", "calendar"],
 };
 
-export default function UserSeasonsPage(props: { children?: JSX.Element }) {
+export default function UserSeasonsPage(
+	props: RouteProps<"/u/:identifier/seasons"> & { children?: JSX.Element },
+) {
 	const { t } = useTranslation(["user"]);
-	const loaderData = useLoaderData<typeof loader>();
+	const searchParams = useLocationSearchParams(userSeasonsSearchParams);
+	// null for a user without seasons
+	const loadedData = createMemo(() =>
+		queries.userSeasons(props.params.identifier, searchParams()),
+	);
 	const layoutData = useUserPageLayoutData();
-
-	// the loader returns null for a user without seasons
-	const loadedData = () =>
-		loaderData && "season" in loaderData
-			? (loaderData as UserSeasonsPageLoaderData)
-			: null;
 
 	return (
 		<Show
@@ -182,9 +180,9 @@ function SeasonDates(props: { season: number }) {
 }
 
 function SeasonPicker(props: {
-	user: UserPageLoaderData["user"];
+	user: UserPageLayoutData["user"];
 	seasonViewed: number;
-	seasonOverviews: UserSeasonsPageLoaderData["seasonOverviews"];
+	seasonOverviews: UserSeasonsData["seasonOverviews"];
 }) {
 	const { t } = useTranslation(["user"]);
 
@@ -256,7 +254,7 @@ function SeasonPicker(props: {
 	);
 }
 
-type SeasonOverview = UserSeasonsPageLoaderData["seasonOverviews"][number];
+type SeasonOverview = UserSeasonsData["seasonOverviews"][number];
 
 /** Played seasons newest first, with a cutoff marking each run of seasons not played in between */
 function seasonPickerItems(seasonOverviews: SeasonOverview[]) {
@@ -304,7 +302,7 @@ function SeasonCutoff() {
 
 function TeamRank(props: {
 	season: number;
-	teamEntry: NonNullable<UserSeasonsPageLoaderData["teamEntry"]>;
+	teamEntry: NonNullable<UserSeasonsData["teamEntry"]>;
 }) {
 	const { t } = useTranslation(["user"]);
 
@@ -364,9 +362,9 @@ function TeamRank(props: {
 }
 
 function StatsPeek(props: {
-	user: UserPageLoaderData["user"];
+	user: UserPageLayoutData["user"];
 	season: number;
-	peek: UserSeasonsPageLoaderData["statsPeek"];
+	peek: UserSeasonsData["statsPeek"];
 }) {
 	const { t } = useTranslation(["user", "game-misc", "weapons"]);
 
@@ -448,7 +446,7 @@ function StatsPeekItem(props: { label: string; children: JSX.Element }) {
 }
 
 function SeasonSummaryExport(props: {
-	profileUser: UserPageLoaderData["user"];
+	profileUser: UserPageLayoutData["user"];
 	season: number;
 	seasonsParticipatedIn: number[];
 	hasCalculatedSkill: boolean;
@@ -515,22 +513,10 @@ function SeasonSummaryExport(props: {
 }
 
 function SeasonSummaryExportDialog(props: {
-	profileUser: UserPageLoaderData["user"];
+	profileUser: UserPageLayoutData["user"];
 	season: number;
 }) {
 	const { t } = useTranslation(["user"]);
-	const fetcher = useFetcher<UserSeasonSummaryGraphicLoaderData>();
-
-	const handleOpen = () => {
-		if (fetcher.state() === "idle" && !fetcher.data()) {
-			void fetcher.load(
-				userSeasonSummaryGraphicPage({
-					user: props.profileUser,
-					season: props.season,
-				}),
-			);
-		}
-	};
 
 	return (
 		<ImageExportDialog
@@ -539,7 +525,6 @@ function SeasonSummaryExportDialog(props: {
 					size="small"
 					variant="outlined"
 					icon={<HardDriveDownload />}
-					onClick={handleOpen}
 				>
 					{t("user:seasons.summary.export")}
 				</SendouButton>
@@ -551,32 +536,50 @@ function SeasonSummaryExportDialog(props: {
 				season: props.season,
 			})}
 		>
-			<Show when={fetcher.data()}>
-				{(data) => (
-					<SeasonSummaryGraphic
-						user={{
-							id: props.profileUser.id,
-							name: props.profileUser.username,
-							customUrl: props.profileUser.customUrl ?? undefined,
-							countryCode: props.profileUser.country ?? undefined,
-							avatarUrl: props.profileUser.avatar
-								? avatarUrl(props.profileUser.avatar, "lg")
-								: undefined,
-						}}
-						season={data().season}
-						seasonDateRange={Seasons.nthToDateRange(data().season)}
-						stats={data()}
-					/>
-				)}
-			</Show>
+			{/* the dialog's content mounts as it opens, reading the graphic's data then */}
+			<Loading>
+				<LoadedSeasonSummaryGraphic
+					profileUser={props.profileUser}
+					season={props.season}
+				/>
+			</Loading>
 		</ImageExportDialog>
+	);
+}
+
+function LoadedSeasonSummaryGraphic(props: {
+	profileUser: UserPageLayoutData["user"];
+	season: number;
+}) {
+	const data = createMemo(() =>
+		queries.seasonSummaryGraphic(
+			props.profileUser.customUrl ?? String(props.profileUser.id),
+			props.season,
+		),
+	);
+
+	return (
+		<SeasonSummaryGraphic
+			user={{
+				id: props.profileUser.id,
+				name: props.profileUser.username,
+				customUrl: props.profileUser.customUrl ?? undefined,
+				countryCode: props.profileUser.country ?? undefined,
+				avatarUrl: props.profileUser.avatar
+					? avatarUrl(props.profileUser.avatar, "lg")
+					: undefined,
+			}}
+			season={data().season}
+			seasonDateRange={Seasons.nthToDateRange(data().season)}
+			stats={data()}
+		/>
 	);
 }
 
 /** Staff views of the user's season, each loaded only once its dialog is opened */
 function StaffDialogs(props: {
-	canceledMatches: UserSeasonsPageLoaderData["canceled"];
-	publicNotes: UserSeasonsPageLoaderData["publicNotes"];
+	canceledMatches: UserSeasonsData["canceled"];
+	publicNotes: UserSeasonsData["publicNotes"];
 }) {
 	const isStaff = useHasRole("STAFF");
 	const [, setParams] = useSearchParamsTyped(userSeasonsSearchParams);
@@ -624,7 +627,7 @@ const STAFF_DIALOG_TIME_OPTIONS: Intl.DateTimeFormatOptions = {
 };
 
 function CanceledMatchesDialog(props: {
-	canceledMatches: NonNullable<UserSeasonsPageLoaderData["canceled"]>;
+	canceledMatches: NonNullable<UserSeasonsData["canceled"]>;
 	onClose: () => void;
 }) {
 	return (
@@ -656,7 +659,7 @@ function CanceledMatchesDialog(props: {
 }
 
 function PublicNotesDialog(props: {
-	publicNotes: NonNullable<UserSeasonsPageLoaderData["publicNotes"]>;
+	publicNotes: NonNullable<UserSeasonsData["publicNotes"]>;
 	onClose: () => void;
 }) {
 	return (

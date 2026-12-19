@@ -1,56 +1,52 @@
-import { useLocation } from "@solidjs/router";
+import type { RouteProps } from "@solidjs/router";
+import { createMemo } from "solid-js";
+import { SendouButton } from "~/components/elements/Button";
 import { Main } from "~/components/Main";
-import { SubmitButton } from "~/components/SubmitButton";
-import { useFetcher } from "~/glue/fetcher";
-import { useLoaderData } from "~/glue/matches";
+import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import { useLocationSearchParams } from "~/modules/search-params/hooks";
 import type { SendouRouteHandle } from "~/utils/remix.server";
+import * as mutations from "../api/team-mutations";
+import * as queries from "../api/team-queries";
+import { teamJoinSearchParams } from "../team-search-params";
 import styles from "./t.$customUrl.join.module.css";
 
 export const handle: SendouRouteHandle = {
 	i18n: ["team"],
 };
 
-export default function JoinTeamPage() {
+export default function JoinTeamPage(props: RouteProps<"/t/:customUrl/join">) {
 	const { t } = useTranslation(["team", "common"]);
-	const data = useLoaderData<{
-		// not sure why using typeof loader here results validation in being typed as "string"
-		validation:
-			| "SHORT_CODE"
-			| "INVITE_CODE_WRONG"
-			| "TEAM_FULL"
-			| "REACHED_TEAM_COUNT_LIMIT"
-			| "VALID";
-		teamName: string;
-	}>();
-	const location = useLocation();
-	const fetcher = useFetcher();
+	const searchParams = useLocationSearchParams(teamJoinSearchParams);
+	const data = createMemo(() =>
+		queries.teamJoin(props.params.customUrl, searchParams().code),
+	);
+	const joinTeam = useMutation(mutations.joinTeam);
 
 	return (
 		<Main>
-			<form
-				method="post"
-				action={`${location.pathname}${location.search}`}
-				class={styles.inviteContainer}
-				onSubmit={(event) => {
-					event.preventDefault();
-					void fetcher.submit(event.currentTarget, {
-						method: "post",
-						action: `${location.pathname}${location.search}`,
-					});
-				}}
-			>
+			<div class={styles.inviteContainer}>
 				<div class="text-center">
-					{t(`team:validation.${data.validation}`, {
-						teamName: data.teamName,
+					{t(`team:validation.${data().validation}`, {
+						teamName: data().teamName,
 					})}
 				</div>
-				{data.validation === "VALID" ? (
-					<SubmitButton size="big" state={fetcher.state()}>
+				{data().validation === "VALID" ? (
+					<SendouButton
+						size="big"
+						onClick={() =>
+							void joinTeam({
+								customUrl: props.params.customUrl,
+								inviteCode: searchParams().code ?? "",
+							})
+						}
+						isPending={joinTeam.pending()}
+						testId="join-team-button"
+					>
 						{t("common:actions.join")}
-					</SubmitButton>
+					</SendouButton>
 				) : null}
-			</form>
+			</div>
 		</Main>
 	);
 }

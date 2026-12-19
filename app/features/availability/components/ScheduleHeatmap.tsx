@@ -1,16 +1,16 @@
 import * as R from "remeda";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { Avatar } from "~/components/Avatar";
-import type { TeamLoaderData } from "~/features/team/loaders/t.$customUrl.server";
+import type { TeamData } from "~/features/team/api/team-queries";
 import { getMemberRoleType } from "~/features/team/team-utils";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { databaseTimestampToDate } from "~/utils/dates";
+import type { TeamScheduleData } from "../api/schedule-queries";
 import { AVAILABILITY } from "../availability-constants";
 import type { DayTimeRange, TimeRange } from "../availability-types";
 import * as Availability from "../core/Availability";
 import * as DayTrack from "../core/DayTrack";
-import type { TeamScheduleLoaderData } from "../loaders/t.$customUrl.schedule.server";
 import { PlayableWindowsSummary, TierDot } from "./PlayableWindowsSummary";
 import { useRangeText } from "./ScheduleDayCell";
 import styles from "./ScheduleHeatmap.module.css";
@@ -20,8 +20,8 @@ import trackStyles from "./ScheduleTracks.module.css";
 /** One block per hour: a member counts in it when free for the whole hour. */
 const CELL_MINUTES = 60;
 
-type WeekData = NonNullable<TeamScheduleLoaderData["weeks"]>[number];
-type TeamMember = TeamLoaderData["team"]["members"][number];
+type WeekData = NonNullable<TeamScheduleData["weeks"]>[number];
+type TeamMember = TeamData["team"]["members"][number];
 type MemberRow = WeekData["members"][number] & { member: TeamMember };
 
 /**

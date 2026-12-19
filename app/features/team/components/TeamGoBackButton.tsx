@@ -1,20 +1,12 @@
 import { LinkButton } from "~/components/elements/Button";
 import { ChevronLeft } from "~/components/icons/lucide";
-import type { TeamLoaderData } from "~/features/team/loaders/t.$customUrl.server";
-import { useMatches } from "~/glue/matches";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { invariant } from "~/utils/invariant";
 import { teamPage } from "~/utils/urls";
+import { useTeamData } from "../team-hooks";
 
 export function TeamGoBackButton() {
 	const { t } = useTranslation(["common"]);
-	const matches = useMatches();
-
-	const layoutData = () => {
-		const parentRoute = matches()[1];
-		invariant(parentRoute);
-		return parentRoute.loaderData as TeamLoaderData;
-	};
+	const layoutData = useTeamData();
 
 	return (
 		<div class="stack">

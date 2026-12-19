@@ -4,7 +4,6 @@ import { BADGE } from "~/features/badges/badges-constants";
 import { SMALL_TROPHIES_PER_DISPLAY_PAGE } from "~/features/trophies/trophies-constants";
 import { type CustomFieldRenderProps, FormField } from "~/form/FormField";
 import { SendouForm, useFormFieldContext } from "~/form/SendouForm";
-import { useLoaderData } from "~/glue/matches";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
 import { rawSensToString } from "~/utils/strings";
@@ -12,8 +11,8 @@ import {
 	getWidgetFormSchema,
 	TIMEZONE_OPTIONS,
 } from "../core/widgets/widget-form-schemas";
-import type { loader } from "../loaders/u.$identifier.edit-widgets.server";
 import { SENS_OPTIONS, USER } from "../user-page-constants";
+import { useWidgetsFormData } from "../user-page-hooks";
 import { GameBadgeSelectField } from "./GameBadgeSelectField";
 
 export function WidgetSettingsForm(props: {
@@ -143,39 +142,39 @@ function WidgetFormFields(props: { widgetId: string }) {
 }
 
 function FavoriteBadgesField() {
-	const data = useLoaderData<typeof loader>();
+	const data = useWidgetsFormData();
 	const isSupporter = useHasRole("SUPPORTER");
 
 	return (
 		<FormField
 			name="favoriteBadgeIds"
-			options={data.ownedBadges}
+			options={data().ownedBadges}
 			maxCount={isSupporter() ? BADGE.SMALL_BADGES_PER_DISPLAY_PAGE + 1 : 1}
 		/>
 	);
 }
 
 function TrophySettingsFields() {
-	const data = useLoaderData<typeof loader>();
+	const data = useWidgetsFormData();
 	const isSupporter = useHasRole("SUPPORTER");
 
 	return (
 		<div class="stack md">
-			{isSupporter() && data.ownedTrophies.length >= 2 ? (
+			{isSupporter() && data().ownedTrophies.length >= 2 ? (
 				<FormField
 					name="favoriteTrophyIds"
-					options={data.ownedTrophies}
+					options={data().ownedTrophies}
 					maxCount={SMALL_TROPHIES_PER_DISPLAY_PAGE}
 				/>
 			) : null}
-			<FormField name="hiddenTrophyIds" options={data.ownedTrophies} />
+			<FormField name="hiddenTrophyIds" options={data().ownedTrophies} />
 		</div>
 	);
 }
 
 function FavoriteAuthoredTrophiesField() {
 	const { t } = useTranslation(["user"]);
-	const data = useLoaderData<typeof loader>();
+	const data = useWidgetsFormData();
 	const isSupporter = useHasRole("SUPPORTER");
 
 	return (
@@ -189,7 +188,7 @@ function FavoriteAuthoredTrophiesField() {
 		>
 			<FormField
 				name="favoriteTrophyIds"
-				options={data.authoredTrophies}
+				options={data().authoredTrophies}
 				maxCount={SMALL_TROPHIES_PER_DISPLAY_PAGE}
 			/>
 		</Show>

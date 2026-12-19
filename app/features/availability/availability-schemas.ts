@@ -1,16 +1,17 @@
 import { add, addWeeks, startOfWeek, sub } from "date-fns";
 import * as v from "valibot";
+import { teamCustomUrlSchema } from "~/features/team/team-schemas";
 import { ianaTimezone } from "~/features/timezone/timezone-cookie";
 import {
 	checkboxGroupDynamic,
 	datetime,
+	hidden,
 	idConstant,
 	radioGroup,
 	select,
-	stringConstant,
 	textField,
 } from "~/form/fields";
-import { _action, id, superRefine, type ValidationCtx } from "~/utils/schema";
+import { id, superRefine, type ValidationCtx } from "~/utils/schema";
 import { AVAILABILITY } from "./availability-constants";
 
 const DAY_MINUTES = 24 * 60;
@@ -130,9 +131,11 @@ const validateSelectedParticipants = (
 	}
 };
 
+const teamCustomUrlField = () => hidden(teamCustomUrlSchema);
+
 export const addTeamEventSchema = v.pipe(
 	v.object({
-		_action: stringConstant("ADD_EVENT"),
+		customUrl: teamCustomUrlField(),
 		...teamEventFields,
 	}),
 	superRefine((data, ctx) => validateSelectedParticipants(data, ctx)),
@@ -140,20 +143,14 @@ export const addTeamEventSchema = v.pipe(
 
 export const editTeamEventSchema = v.pipe(
 	v.object({
-		_action: stringConstant("EDIT_EVENT"),
+		customUrl: teamCustomUrlField(),
 		eventId: idConstant(),
 		...teamEventFields,
 	}),
 	superRefine((data, ctx) => validateSelectedParticipants(data, ctx)),
 );
 
-const deleteTeamEventSchema = v.object({
-	_action: _action("DELETE_EVENT"),
+export const deleteTeamEventSchema = v.object({
+	customUrl: teamCustomUrlSchema,
 	eventId: id,
 });
-
-export const teamScheduleActionSchema = v.union([
-	addTeamEventSchema,
-	editTeamEventSchema,
-	deleteTeamEventSchema,
-]);

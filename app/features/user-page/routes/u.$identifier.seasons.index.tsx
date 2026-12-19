@@ -1,6 +1,7 @@
+import type { RouteProps } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
 import * as R from "remeda";
-import { For, Show } from "solid-js";
+import { createMemo, For, Show } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { EmptyState } from "~/components/EmptyState";
 import {
@@ -17,10 +18,12 @@ import type {
 	SeasonGroupMatch,
 	SeasonTournamentResult,
 } from "~/features/sendouq-match/SQMatchRepository.server";
-import { useLoaderData } from "~/glue/matches";
 import { useSearchParamPagination } from "~/hooks/useSearchParamPagination";
 import { Trans, useTranslation } from "~/modules/i18n/useTranslation";
-import { useSearchParam } from "~/modules/search-params/hooks";
+import {
+	useLocationSearchParams,
+	useSearchParam,
+} from "~/modules/search-params/hooks";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import {
 	navIconUrl,
@@ -28,10 +31,8 @@ import {
 	smallImageUrl,
 	tournamentTeamPage,
 } from "~/utils/urls";
-import type {
-	loader,
-	UserSeasonResultsLoaderData,
-} from "../loaders/u.$identifier.seasons.index.server";
+import type { UserSeasonResultsData } from "../api/user-season-queries";
+import * as queries from "../api/user-season-queries";
 import {
 	SEASON_RESULT_SOURCES,
 	type SeasonResultSource,
@@ -44,20 +45,21 @@ export const handle: SendouRouteHandle = {
 	i18n: ["user"],
 };
 
-export default function UserSeasonResultsPage() {
+export default function UserSeasonResultsPage(
+	props: RouteProps<"/u/:identifier/seasons">,
+) {
 	const { t } = useTranslation(["user"]);
-	const loaderData = useLoaderData<typeof loader>();
+	const searchParams = useLocationSearchParams(userSeasonResultsSearchParams);
 	const [source, setSource] = useSearchParam(
 		userSeasonResultsSearchParams,
 		"source",
 	);
 	let section: HTMLElement | undefined;
 
-	// the loader returns null for a user without seasons
-	const loadedResults = () =>
-		loaderData && "days" in loaderData
-			? (loaderData as UserSeasonResultsLoaderData)
-			: null;
+	// null for a user without seasons
+	const loadedResults = createMemo(() =>
+		queries.userSeasonResults(props.params.identifier, searchParams()),
+	);
 
 	return (
 		<Show when={loadedResults()}>
@@ -91,7 +93,7 @@ export default function UserSeasonResultsPage() {
 	);
 }
 
-type SeasonResultsDay = UserSeasonResultsLoaderData["days"][number];
+type SeasonResultsDay = UserSeasonResultsData["days"][number];
 type SeasonResult = SeasonResultsDay["results"][number];
 
 const groupMatchResult = (result: SeasonResult) =>
@@ -101,7 +103,7 @@ const tournamentResult = (result: SeasonResult) =>
 	result.type === "GROUP_MATCH" ? null : result.tournamentResult;
 
 function Results(props: {
-	results: UserSeasonResultsLoaderData;
+	results: UserSeasonResultsData;
 	scrollTarget: () => HTMLElement | undefined;
 }) {
 	const layoutData = useUserPageLayoutData();

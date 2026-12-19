@@ -225,7 +225,6 @@
 	"results": "Resultados",
 	"forms.name": "Nombre",
 	"forms.description": "Descripción",
-	"forms.errors.title": "Deben corregirse los siguientes errores:",
 	"forms.userSearch.placeholder": "Buscar usuarios por nombre, URL de perfil o ID de Discord...",
 	"forms.userSearch.noResults": "No se encontraron usuarios que coincidan con tu búsqueda",
 	"forms.tournamentSearch.placeholder": "Buscar torneos por nombre...",

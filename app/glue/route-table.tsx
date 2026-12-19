@@ -11,6 +11,7 @@ import {
 	type RouteSectionProps,
 } from "@solidjs/router";
 import type { Component } from "solid-js";
+import type { CustomTheme } from "~/db/tables-json";
 import type { RouteChatRoom } from "~/features/chat/chat-types";
 import type { ClientAction } from "./client-action";
 import { RouteScope } from "./matches";
@@ -63,6 +64,7 @@ export interface PageRouteInfo {
 	/** The catch-all route of URLs no page matches, rendering the root's 404. */
 	notFound?: boolean;
 	chatRooms?: PageOptions["chatRooms"];
+	customTheme?: PageOptions["customTheme"];
 }
 
 declare module "@solidjs/router" {
@@ -87,6 +89,13 @@ interface PageOptions {
 	 * not throw.
 	 */
 	chatRooms?: (params: Record<string, string>) => Promise<RouteChatRoom[]>;
+	/**
+	 * Reads the custom theme of the user or team the page is about (`queries.x(params.id)`), the counterpart of a
+	 * loader's `customTheme` for a page whose data comes from queries. Read by the document outside the page.
+	 */
+	customTheme?: (
+		params: Record<string, string>,
+	) => Promise<CustomTheme | null | undefined>;
 	index?: boolean;
 	/** The module exports an `ErrorBoundary` (render errors of the route and below show in it). */
 	errorBoundary?: boolean;
@@ -107,6 +116,7 @@ export function page(options: PageOptions): RouteDefinition {
 		search: options.search ?? "all",
 		index: options.index,
 		chatRooms: options.chatRooms,
+		customTheme: options.customTheme,
 	};
 	registerLoaderQuery(options.remote?.load, options.id);
 	const RouteComponent = options.component;

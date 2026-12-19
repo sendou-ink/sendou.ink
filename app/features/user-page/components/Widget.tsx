@@ -51,7 +51,6 @@ import type {
 	ModeShort,
 	StageId,
 } from "~/modules/in-game-lists/types";
-import type { SerializeFrom } from "~/utils/remix";
 import { rawSensToString } from "~/utils/strings";
 import { assertUnreachable } from "~/utils/types";
 import {
@@ -83,10 +82,8 @@ const TrophyDisplay = lazy(
 	{ export: "TrophyDisplay" },
 );
 
-type SerializedWidget = SerializeFrom<() => LoadedWidget>;
-
 export function Widget(props: {
-	widget: SerializedWidget;
+	widget: LoadedWidget;
 	user: Pick<Tables["User"], "id" | "customUrl">;
 }) {
 	const { t } = useTranslation(["user", "badges", "team", "org", "lfg"]);
@@ -96,7 +93,7 @@ export function Widget(props: {
 		year: "numeric",
 	});
 
-	const content = (widget: SerializedWidget): JSX.Element => {
+	const content = (widget: LoadedWidget): JSX.Element => {
 		switch (widget.id) {
 			case "bio":
 				return <article>{widget.data.bio}</article>;
@@ -391,7 +388,7 @@ export function Widget(props: {
 }
 
 /** Whether the widget renders nothing, the React version's `null` content (the whole widget is then left out). */
-function isWidgetEmpty(widget: SerializedWidget) {
+function isWidgetEmpty(widget: LoadedWidget) {
 	switch (widget.id) {
 		case "bio":
 		case "bio-md":

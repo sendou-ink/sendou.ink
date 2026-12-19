@@ -1,33 +1,49 @@
-import { useLocation } from "@solidjs/router";
-import { FormErrors } from "~/components/FormErrors";
-import { SubmitButton } from "~/components/SubmitButton";
+import type { RouteProps } from "@solidjs/router";
+import { createMemo } from "solid-js";
+import { SendouButton } from "~/components/elements/Button";
 import { UserResultsTable } from "~/features/user-page/components/UserResultsTable";
-import { useFetcher } from "~/glue/fetcher";
-import { useLoaderData } from "~/glue/matches";
+import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import type { loader } from "../loaders/u.$identifier.results.server";
+import { useLocationSearchParams } from "~/modules/search-params/hooks";
+import * as mutations from "../api/user-page-mutations";
+import * as queries from "../api/user-page-queries";
+import {
+	HIGHLIGHT_CHECKBOX_NAME,
+	HIGHLIGHT_TOURNAMENT_CHECKBOX_NAME,
+} from "../user-page-constants";
+import { userResultsSearchParams } from "../user-page-search-params";
 import styles from "./u.$identifier.results.highlights.module.css";
 
-export default function ResultHighlightsEditPage() {
+export default function ResultHighlightsEditPage(
+	props: RouteProps<"/u/:identifier/results/highlights">,
+) {
 	const { t } = useTranslation(["common", "user"]);
-	const data = useLoaderData<typeof loader>();
-	const location = useLocation();
-	const fetcher = useFetcher<{ errors?: string[] }>();
+	const searchParams = useLocationSearchParams(userResultsSearchParams);
+	const data = createMemo(() =>
+		queries.userResultHighlights(props.params.identifier, searchParams()),
+	);
+	const updateHighlights = useMutation(mutations.updateResultHighlights);
 
-	const formAction = () => `${location.pathname}${location.search}`;
+	const checkedIds = (formData: FormData, name: string) =>
+		formData.getAll(name).map(Number);
 
 	return (
 		<div class={styles.highlightsContainer}>
 			<form
 				id="highlights-form"
-				method="post"
-				action={formAction()}
 				class="stack md items-start"
 				onSubmit={(event) => {
 					event.preventDefault();
-					void fetcher.submit(event.currentTarget, {
-						method: "post",
-						action: formAction(),
+					const formData = new FormData(event.currentTarget);
+					void updateHighlights({
+						[HIGHLIGHT_CHECKBOX_NAME]: checkedIds(
+							formData,
+							HIGHLIGHT_CHECKBOX_NAME,
+						),
+						[HIGHLIGHT_TOURNAMENT_CHECKBOX_NAME]: checkedIds(
+							formData,
+							HIGHLIGHT_TOURNAMENT_CHECKBOX_NAME,
+						),
 					});
 				}}
 			>
@@ -37,17 +53,21 @@ export default function ResultHighlightsEditPage() {
 						<legend>{t("user:results.highlights.explanation")}</legend>
 						<UserResultsTable
 							id="user-results-highlight-selection"
-							results={data.results.value}
+							results={data().results.value}
 							hasHighlightCheckboxes
 						/>
 					</fieldset>
 				</div>
 			</form>
 			<div class={styles.highlightsStickyButton}>
-				<FormErrors namespace="user" errors={fetcher.data()?.errors} />
-				<SubmitButton form="highlights-form" state={fetcher.state()}>
+				<SendouButton
+					type="submit"
+					form="highlights-form"
+					isPending={updateHighlights.pending()}
+					testId="submit-button"
+				>
 					{t("common:actions.save")}
-				</SubmitButton>
+				</SendouButton>
 			</div>
 		</div>
 	);

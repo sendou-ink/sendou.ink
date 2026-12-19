@@ -288,11 +288,6 @@ export const voiceRoomDataRoute = (roomId: number) =>
 	`/api/voice/rooms/${roomId}`;
 export const VOICE_TELEMETRY_ROUTE = "/api/voice/telemetry";
 
-export const userCardFriendshipPage = (userId: number) =>
-	`/user-card/${userId}/friendship`;
-
-export const userCardNotePage = (userId: number) => `/user-card/${userId}/note`;
-
 export const userReportPage = (userId: number) => `/user-report/${userId}`;
 
 export const trophyPage = (trophyId: number) => `${TROPHIES_PAGE}/${trophyId}`;

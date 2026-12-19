@@ -156,7 +156,6 @@
 	"results": "结果",
 	"forms.name": "名称",
 	"forms.description": "简介",
-	"forms.errors.title": "需要修正以下错误",
 	"forms.userSearch.placeholder": "按用户名、个人资料链接或 Discord ID 搜索用户...",
 	"forms.userSearch.noResults": "未找到符合搜索条件的用户",
 	"forms.tournamentSearch.placeholder": "按名称搜索赛事...",

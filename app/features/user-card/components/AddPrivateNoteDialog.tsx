@@ -1,17 +1,13 @@
-import { revalidate } from "@solidjs/router";
 import { SendouDialog } from "~/components/elements/Dialog";
 import type { Tables } from "~/db/tables";
 import { SendouForm } from "~/form/SendouForm";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { userCardNotePage } from "~/utils/urls";
+import * as mutations from "../api/user-card-mutations";
 import { userCardNoteSaveSchema } from "../user-card-schemas";
 
 type PrivateNote = Pick<Tables["PrivateUserNote"], "text" | "sentiment">;
 
-/**
- * Posts to the `/user-card/:id/note` resource route and closes on success. Saving empty text with
- * a neutral sentiment deletes the note (handled by the route).
- */
+/** Saves the viewer's private note on the user and closes on success. Saving empty text with a neutral sentiment deletes the note. */
 export function AddPrivateNoteDialog(props: {
 	userId: number;
 	username: string;
@@ -27,17 +23,14 @@ export function AddPrivateNoteDialog(props: {
 		>
 			<SendouForm
 				schema={userCardNoteSaveSchema}
-				action={userCardNotePage(props.userId)}
+				mutation={mutations.saveUserCardNote}
 				defaultValues={{
+					targetUserId: props.userId,
 					comment: props.note?.text ?? "",
 					sentiment: props.note?.sentiment ?? "NEUTRAL",
 				}}
 				submitButtonText={t("common:actions.save")}
-				onSuccess={() => {
-					// the loaders showing the note, as React Router revalidates them after an action
-					revalidate();
-					props.onClose();
-				}}
+				onSuccess={() => props.onClose()}
 			>
 				{({ FormField }) => (
 					<>

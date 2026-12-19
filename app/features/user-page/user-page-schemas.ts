@@ -8,11 +8,11 @@ import {
 	checkboxGroup,
 	customField,
 	dualSelectOptional,
+	idConstant,
 	idConstantOptional,
 	image,
 	inGameName,
 	selectDynamicOptional,
-	stringConstant,
 	textArea,
 	textAreaOptional,
 	textField,
@@ -26,7 +26,6 @@ import {
 	shoesGearIds,
 } from "~/modules/in-game-lists/gear-ids";
 import {
-	_action,
 	clothesMainSlotAbility,
 	emptyArrayToNull,
 	headMainSlotAbility,
@@ -130,23 +129,13 @@ export const editHighlightsActionSchema = v.object({
 });
 
 export const addModNoteSchema = v.object({
-	_action: stringConstant("ADD_MOD_NOTE"),
+	userId: idConstant(),
 	value: textArea({
 		label: "labels.text",
 		bottomText: "bottomTexts.modNote",
 		maxLength: USER.MOD_NOTE_MAX_LENGTH,
 	}),
 });
-
-const deleteModNoteSchema = v.object({
-	_action: _action("DELETE_MOD_NOTE"),
-	noteId: id,
-});
-
-export const adminTabActionSchema = v.union([
-	addModNoteSchema,
-	deleteModNoteSchema,
-]);
 
 const widgetSettingsSchemas = allWidgetsFlat().map((widget) => {
 	if ("schema" in widget && widget.schema) {

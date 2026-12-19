@@ -1,10 +1,8 @@
 import { requireUser } from "~/features/auth/core/user.server";
-import { notify } from "~/features/notifications/core/notify.server";
 import { resolveNotifications } from "~/features/notifications/core/resolve.server";
 import { defineAction } from "~/form/define-action.server";
-import { errorToastIfFalsy } from "~/utils/remix.server";
+import * as FriendRequests from "../core/FriendRequests.server";
 import * as FriendRepository from "../FriendRepository.server";
-import { FRIEND } from "../friends-constants";
 import { friendsActionSchema } from "../friends-schemas.server";
 
 export const action = defineAction(
@@ -14,26 +12,7 @@ export const action = defineAction(
 
 		switch (body._action) {
 			case "SEND_REQUEST": {
-				const pendingCount = await FriendRepository.countPendingSentRequests(
-					user.id,
-				);
-				errorToastIfFalsy(
-					pendingCount < FRIEND.MAX_PENDING_REQUESTS,
-					"Maximum pending friend requests reached",
-				);
-
-				await FriendRepository.insertFriendRequest({
-					senderId: user.id,
-					receiverId: body.userId,
-				});
-
-				await notify({
-					userIds: [body.userId],
-					notification: {
-						type: "FRIEND_REQUEST_RECEIVED",
-						meta: { senderId: user.id, senderUsername: user.username },
-					},
-				});
+				await FriendRequests.send(user, body.userId);
 
 				break;
 			}
@@ -76,23 +55,9 @@ export const action = defineAction(
 				break;
 			}
 			case "ACCEPT_REQUEST": {
-				const friendRequest =
-					await FriendRepository.findFriendRequestByIdAndReceiver({
-						id: body.friendRequestId,
-						receiverId: user.id,
-					});
-				if (!friendRequest) break;
-
-				await FriendRepository.insertFriendship({
-					userOneId: user.id,
-					userTwoId: friendRequest.senderId,
+				await FriendRequests.accept({
+					receiverId: user.id,
 					friendRequestId: body.friendRequestId,
-				});
-
-				await resolveNotifications({
-					userIds: [user.id],
-					type: "FRIEND_REQUEST_RECEIVED",
-					meta: { senderId: friendRequest.senderId },
 				});
 
 				break;

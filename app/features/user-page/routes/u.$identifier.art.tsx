@@ -1,12 +1,12 @@
-import { For } from "solid-js";
+import type { RouteProps } from "@solidjs/router";
+import { createMemo, For } from "solid-js";
 import { ArtGrid } from "~/features/art/components/ArtGrid";
 import * as ArtListing from "~/features/art/core/ArtListing";
-import { useLoaderData } from "~/glue/matches";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParam } from "~/modules/search-params/hooks";
 import type { SendouRouteHandle } from "~/utils/remix.server";
+import * as queries from "../api/user-page-queries";
 import { SubPageHeader } from "../components/SubPageHeader";
-import type { loader } from "../loaders/u.$identifier.art.server";
 import { useUserPageLayoutData } from "../user-page-hooks";
 import { userArtSearchParams } from "../user-page-search-params";
 
@@ -15,18 +15,20 @@ export const handle: SendouRouteHandle = {
 };
 
 const ALL_TAGS_KEY = "ALL";
-export default function UserArtPage() {
+export default function UserArtPage(props: RouteProps<"/u/:identifier/art">) {
 	const { t } = useTranslation(["art", "common"]);
-	const data = useLoaderData<typeof loader>();
+	const data = createMemo(() => queries.userArt(props.params.identifier));
 	const [type, setType] = useSearchParam(userArtSearchParams, "source");
 	const [tagParam, setFilteredTag] = useSearchParam(userArtSearchParams, "tag");
 	const filteredTag = () =>
-		data.tagCounts?.find((tagCount) => tagCount[0] === tagParam())?.[0] ?? null;
+		data().tagCounts?.find((tagCount) => tagCount[0] === tagParam())?.[0] ??
+		null;
 	const layoutData = useUserPageLayoutData();
 
-	const hasBothArtMadeByAndMadeOf = () => ArtListing.hasBothSources(data.arts);
+	const hasBothArtMadeByAndMadeOf = () =>
+		ArtListing.hasBothSources(data().arts);
 	const arts = () =>
-		ArtListing.filterUserArts(data.arts, {
+		ArtListing.filterUserArts(data().arts, {
 			source: type(),
 			tag: filteredTag(),
 		});
@@ -36,15 +38,15 @@ export default function UserArtPage() {
 			<SubPageHeader user={layoutData().user} title={t("common:pages.art")} />
 			<div class="stack horizontal justify-between items-start text-xs text-lighter">
 				<div>
-					{data.unvalidatedArtCount > 0
-						? t("art:pendingApproval", { count: data.unvalidatedArtCount })
+					{data().unvalidatedArtCount > 0
+						? t("art:pendingApproval", { count: data().unvalidatedArtCount })
 						: null}
 				</div>
 			</div>
 
-			{hasBothArtMadeByAndMadeOf() || data.tagCounts ? (
+			{hasBothArtMadeByAndMadeOf() || data().tagCounts ? (
 				<div class="stack md horizontal items-center flex-wrap">
-					{data.tagCounts ? (
+					{data().tagCounts ? (
 						<select
 							onChange={(e) =>
 								setFilteredTag(
@@ -59,9 +61,9 @@ export default function UserArtPage() {
 								value={ALL_TAGS_KEY}
 								selected={(filteredTag() ?? ALL_TAGS_KEY) === ALL_TAGS_KEY}
 							>
-								{t("art:radios.all")} ({data.arts.length})
+								{t("art:radios.all")} ({data().arts.length})
 							</option>
-							<For each={data.tagCounts} keyed={([tag]) => tag}>
+							<For each={data().tagCounts} keyed={([tag]) => tag}>
 								{(tagCount) => (
 									<option
 										value={tagCount()[0]}

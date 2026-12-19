@@ -15,9 +15,9 @@ import {
 	Share2,
 } from "~/components/icons/lucide";
 import { useTheme } from "~/features/theme/core/provider";
-import { useMatches } from "~/glue/matches";
 import { createSeededSignal } from "~/hooks/seeded-signal";
 import { useCopyPngToClipboard } from "~/hooks/useCopyToClipboard";
+import { useMatchedCustomThemes } from "~/hooks/useMatchedCustomThemes";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { downloadBlob } from "~/utils/download";
@@ -293,13 +293,7 @@ function useIsMobile() {
 }
 
 function usePageHasCustomTheme() {
-	const matches = useMatches();
+	const themes = useMatchedCustomThemes();
 
-	return () =>
-		matches().some((match) =>
-			Boolean(
-				(match.loaderData as { customTheme?: unknown } | undefined)
-					?.customTheme,
-			),
-		);
+	return () => themes().some(({ customTheme }) => Boolean(customTheme));
 }

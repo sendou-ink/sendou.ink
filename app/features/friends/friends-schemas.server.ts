@@ -13,7 +13,7 @@ import {
 	unpinFriendSchema,
 } from "./friends-schemas";
 
-const sendFriendRequestSchemaServer = v.pipeAsync(
+export const sendFriendRequestSchemaServer = v.pipeAsync(
 	sendFriendRequestBaseSchema,
 	superRefineAsync(async (data, ctx) => {
 		const user = requireUser();

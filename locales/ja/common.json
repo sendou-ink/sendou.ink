@@ -154,7 +154,6 @@
 	"results": "結果",
 	"forms.name": "名前",
 	"forms.description": "説明",
-	"forms.errors.title": "以下のエラーの修正が必要です",
 	"forms.userSearch.placeholder": "名前、プロファイル URL や Discord ID でユーザーを探す...",
 	"forms.userSearch.noResults": "一致するユーザーが見つかりませんでした",
 	"forms.tournamentSearch.placeholder": "大会名で探す...",

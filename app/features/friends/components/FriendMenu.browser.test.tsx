@@ -25,6 +25,15 @@ vi.mock("~/features/user-card/api/user-card-queries", () => ({
 	},
 }));
 
+vi.mock("~/features/user-card/api/user-card-friendship-queries", () => ({
+	userCardFriendship: async () => ({
+		isFriend: true,
+		sentFriendRequest: false,
+		incomingFriendRequestId: null,
+		mutualFriends: [],
+	}),
+}));
+
 afterEach(() => {
 	vi.restoreAllMocks();
 });
@@ -84,7 +93,7 @@ function renderFriendMenu(
 	onUserCardLoad?: () => void,
 	{ showPinBadge = false }: { showPinBadge?: boolean } = {},
 ) {
-	stubUserCardRoutes(onUserCardLoad);
+	userCardsServer.onLoad = onUserCardLoad;
 
 	return render(
 		() => (
@@ -105,28 +114,6 @@ function renderFriendMenu(
 		),
 		{ user: VIEWER },
 	);
-}
-
-// the card loads through `userCardsServer`, the friendship from a resource route stubbed here
-function stubUserCardRoutes(onUserCardLoad?: () => void) {
-	userCardsServer.onLoad = onUserCardLoad;
-	const originalFetch = window.fetch.bind(window);
-	vi.spyOn(window, "fetch").mockImplementation(async (input, init) => {
-		const { pathname } = new URL(
-			input instanceof Request ? input.url : String(input),
-			window.location.href,
-		);
-		if (pathname === `/user-card/${FRIEND.id}/friendship`) {
-			return Response.json({
-				isFriend: true,
-				sentFriendRequest: false,
-				incomingFriendRequestId: null,
-				mutualFriends: [],
-			});
-		}
-
-		return originalFetch(input, init);
-	});
 }
 
 function userCardData(): UserCardData {

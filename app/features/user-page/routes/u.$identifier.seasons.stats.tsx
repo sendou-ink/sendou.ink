@@ -1,5 +1,14 @@
+import type { RouteProps } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
-import { children, createSignal, For, Match, Show, Switch } from "solid-js";
+import {
+	children,
+	createMemo,
+	createSignal,
+	For,
+	Match,
+	Show,
+	Switch,
+} from "solid-js";
 import { CircleBackdrop } from "~/components/CircleBackdrop";
 import { EmptyState } from "~/components/EmptyState";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
@@ -25,21 +34,21 @@ import { SeasonSelect } from "~/features/mmr/components/SeasonSelect";
 import { SeasonSpChart } from "~/features/mmr/components/SeasonSpChart";
 import { ordinalToSp } from "~/features/mmr/mmr-utils";
 import { userSeasonsPage } from "~/features/user-page/user-page-urls";
-import { useLoaderData } from "~/glue/matches";
 import { useWeaponUsage } from "~/hooks/swr";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { modesShort } from "~/modules/in-game-lists/modes";
 import { stageIds } from "~/modules/in-game-lists/stage-ids";
 import type { ModeShort, StageId } from "~/modules/in-game-lists/types";
-import { useSearchParam } from "~/modules/search-params/hooks";
+import {
+	useLocationSearchParams,
+	useSearchParam,
+} from "~/modules/search-params/hooks";
 import { cutToNDecimalPlaces, winPercentage } from "~/utils/number";
 import type { SendouRouteHandle } from "~/utils/remix.server";
+import type { UserSeasonStatsData } from "../api/user-season-queries";
+import * as queries from "../api/user-season-queries";
 import { SeasonPlayersTable } from "../components/SeasonPlayersTable";
 import { SubPageHeader } from "../components/SubPageHeader";
-import type {
-	loader,
-	UserSeasonsStatsLoaderData,
-} from "../loaders/u.$identifier.seasons.stats.server";
 import { SEASON_STATS_TABS, type SeasonStatsTab } from "../user-page-constants";
 import { useUserPageLayoutData } from "../user-page-hooks";
 import { userSeasonsStatsSearchParams } from "../user-page-search-params";
@@ -57,24 +66,24 @@ const TAB_LABEL_KEYS = {
 	enemies: "opponents",
 } as const satisfies Record<SeasonStatsTab, string>;
 
-type OverviewData = NonNullable<UserSeasonsStatsLoaderData["overview"]>;
+type OverviewData = NonNullable<UserSeasonStatsData["overview"]>;
 
 const DAYS_WITH_SKILL_NEEDED_TO_SHOW_POWER_CHART = 2;
 const OVERVIEW_WEAPONS_COUNT = 4;
 const OVERVIEW_STAGES_COUNT = 8;
 const HEATMAP_FEW_MAPS_THRESHOLD = 5;
 
-export default function UserSeasonsStatsPage() {
+export default function UserSeasonsStatsPage(
+	props: RouteProps<"/u/:identifier/seasons/stats">,
+) {
 	const { t } = useTranslation(["user"]);
-	const loaderData = useLoaderData<typeof loader>();
+	const searchParams = useLocationSearchParams(userSeasonsStatsSearchParams);
+	// null for a user without seasons
+	const loadedData = createMemo(() =>
+		queries.userSeasonStats(props.params.identifier, searchParams()),
+	);
 	const layoutData = useUserPageLayoutData();
 	const [, setSeason] = useSearchParam(userSeasonsStatsSearchParams, "season");
-
-	// the loader returns null for a user without seasons
-	const loadedData = () =>
-		loaderData && "season" in loaderData
-			? (loaderData as UserSeasonsStatsLoaderData)
-			: null;
 
 	return (
 		<Show
@@ -130,7 +139,7 @@ export default function UserSeasonsStatsPage() {
 	);
 }
 
-function SeasonStatsTabs(props: { data: UserSeasonsStatsLoaderData }) {
+function SeasonStatsTabs(props: { data: UserSeasonStatsData }) {
 	const { t } = useTranslation(["user"]);
 	const [, setTab] = useSearchParam(userSeasonsStatsSearchParams, "tab");
 
@@ -188,7 +197,7 @@ function SeasonStatsTabs(props: { data: UserSeasonsStatsLoaderData }) {
 }
 
 function Overview(props: {
-	data: UserSeasonsStatsLoaderData;
+	data: UserSeasonStatsData;
 	overview: OverviewData;
 	onShowAll: (tab: SeasonStatsTab) => void;
 }) {
@@ -461,7 +470,7 @@ function MostPlayedWeapons(props: {
 }
 
 function StageModeHeatmap(props: {
-	data: UserSeasonsStatsLoaderData;
+	data: UserSeasonStatsData;
 	stages: OverviewData["stages"];
 	limit?: number;
 }) {

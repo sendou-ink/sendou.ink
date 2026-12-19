@@ -1,86 +1,92 @@
+import type { RouteProps } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
 import * as R from "remeda";
-import { For } from "solid-js";
+import { createMemo, For } from "solid-js";
 import { Flag } from "~/components/Flag";
 import { BskyIcon } from "~/components/icons/Bsky";
 import { containerClassName, Main } from "~/components/Main";
-import { useLoaderData } from "~/glue/matches";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags, type SerializeFrom } from "~/utils/remix";
+import { UserCardsContext } from "~/features/user-card/components/UserCard";
+import { useMetaTags } from "~/hooks/useMetaTags";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { bskyUrl, navIconUrl, TEAM_SEARCH_PAGE, teamPage } from "~/utils/urls";
-import type { loader } from "../loaders/t.$customUrl.server";
+import * as queries from "../api/team-queries";
+import { TeamContext, useTeamData } from "../team-hooks";
 import styles from "./t.$customUrl.module.css";
-
-export const meta: MetaFunction<typeof loader> = (args) => {
-	if (!args.loaderData) return [];
-
-	return metaTags({
-		title: args.loaderData.team.name,
-		description: args.loaderData.team.bio ?? undefined,
-		location: args.location,
-		image: args.loaderData.team.avatarUrl
-			? {
-					url: args.loaderData.team.avatarUrl,
-					dimensions: {
-						width: 124,
-						height: 124,
-					},
-				}
-			: undefined,
-	});
-};
 
 export const handle: SendouRouteHandle = {
 	i18n: ["team"],
-	breadcrumb: ({ match }) => {
-		const data = match.loaderData as SerializeFrom<typeof loader> | undefined;
-
+	breadcrumb: async ({ match }) => {
+		// the page shows the query's error (a missing team), the breadcrumb just leaves it out
+		const data = await queries
+			.teamLayout(match.params.customUrl as string)
+			.catch(() => null);
 		if (!data) return [];
 
 		return [
 			{
 				imgPath: navIconUrl("t"),
 				href: TEAM_SEARCH_PAGE,
-				type: "IMAGE",
+				type: "IMAGE" as const,
 			},
 			{
 				text: data.team.name,
 				href: teamPage(data.team.customUrl),
-				type: "TEXT",
+				type: "TEXT" as const,
 			},
 		];
 	},
 };
 
-export default function TeamPage(props: { children?: JSX.Element }) {
+export default function TeamPage(
+	props: RouteProps<"/t/:customUrl"> & { children?: JSX.Element },
+) {
+	const data = createMemo(() => queries.teamLayout(props.params.customUrl));
+
+	useMetaTags(() => ({
+		title: data().team.name,
+		description: data().team.bio ?? undefined,
+		image: data().team.avatarUrl
+			? {
+					url: data().team.avatarUrl!,
+					dimensions: {
+						width: 124,
+						height: 124,
+					},
+				}
+			: undefined,
+	}));
+
 	// breakout container so the schedule tab's table can use the full content area
 	return (
-		<Main breakoutContainer>
-			<div class={`${containerClassName("normal")} stack sm`}>
-				<div class="stack sm">
-					<TeamBanner />
-				</div>
-				<MobileTeamNameCountry />
-				{props.children}
-			</div>
-		</Main>
+		<TeamContext value={data}>
+			<UserCardsContext value={() => data().userCards}>
+				<Main breakoutContainer>
+					<div class={`${containerClassName("normal")} stack sm`}>
+						<div class="stack sm">
+							<TeamBanner />
+						</div>
+						<MobileTeamNameCountry />
+						{props.children}
+					</div>
+				</Main>
+			</UserCardsContext>
+		</TeamContext>
 	);
 }
 
 function useMemberCountries() {
-	const data = useLoaderData<typeof loader>();
+	const data = useTeamData();
 
 	return () =>
 		R.unique(
-			data.team.members
-				.map((member) => member.country)
+			data()
+				.team.members.map((member) => member.country)
 				.filter((country) => country !== null),
 		);
 }
 
 function TeamBanner() {
-	const data = useLoaderData<typeof loader>();
+	const data = useTeamData();
 	const countries = useMemberCountries();
 
 	return (
@@ -88,18 +94,18 @@ function TeamBanner() {
 			<div
 				class={[
 					styles.banner,
-					{ [styles.bannerPlaceholder]: !data.team.bannerUrl },
+					{ [styles.bannerPlaceholder]: !data().team.bannerUrl },
 				]}
 				style={
-					data.team.bannerUrl
-						? { "--team-banner-img": `url("${data.team.bannerUrl}")` }
+					data().team.bannerUrl
+						? { "--team-banner-img": `url("${data().team.bannerUrl}")` }
 						: undefined
 				}
 			>
-				{data.team.avatarUrl ? (
+				{data().team.avatarUrl ? (
 					<div class={styles.bannerAvatar}>
 						<div>
-							<img src={data.team.avatarUrl} alt="" />
+							<img src={data().team.avatarUrl!} alt="" />
 						</div>
 					</div>
 				) : null}
@@ -109,24 +115,24 @@ function TeamBanner() {
 					</For>
 				</div>
 				<div class={styles.bannerName}>
-					{data.team.tag ? (
+					{data().team.tag ? (
 						<div class={`${styles.bannerTag} ${styles.bannerTagDesktop}`}>
-							{data.team.tag}
+							{data().team.tag}
 						</div>
 					) : null}
 					<div class={styles.bannerNameRow}>
-						<span class={styles.bannerNameText}>{data.team.name}</span>
+						<span class={styles.bannerNameText}>{data().team.name}</span>
 						<BskyLink />
 					</div>
 				</div>
 			</div>
-			{data.team.avatarUrl ? <div class={styles.bannerAvatarSpacer} /> : null}
+			{data().team.avatarUrl ? <div class={styles.bannerAvatarSpacer} /> : null}
 		</>
 	);
 }
 
 function MobileTeamNameCountry() {
-	const data = useLoaderData<typeof loader>();
+	const data = useTeamData();
 	const countries = useMemberCountries();
 
 	return (
@@ -137,12 +143,12 @@ function MobileTeamNameCountry() {
 				</For>
 			</div>
 			<div class={styles.mobileTeamName}>
-				{data.team.name}
+				{data().team.name}
 				<BskyLink />
 			</div>
-			{data.team.tag ? (
+			{data().team.tag ? (
 				<div class={`${styles.bannerTag} ${styles.bannerTagMobile}`}>
-					{data.team.tag}
+					{data().team.tag}
 				</div>
 			) : null}
 		</div>
@@ -150,15 +156,15 @@ function MobileTeamNameCountry() {
 }
 
 function BskyLink() {
-	const data = useLoaderData<typeof loader>();
+	const data = useTeamData();
 
 	return (
 		<>
-			{data.team.bsky ? (
+			{data().team.bsky ? (
 				<a
 					class={styles.bskyLink}
 					data-testid="bsky-link"
-					href={bskyUrl(data.team.bsky)}
+					href={bskyUrl(data().team.bsky!)}
 					target="_blank"
 					rel="noreferrer"
 				>

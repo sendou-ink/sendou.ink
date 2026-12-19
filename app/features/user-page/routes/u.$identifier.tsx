@@ -1,37 +1,28 @@
-import { useLocation } from "@solidjs/router";
-import type { JSX } from "@solidjs/web";
+import { type RouteProps, useLocation } from "@solidjs/router";
+import { createMemo } from "solid-js";
 import { Main } from "~/components/Main";
 import { useUser } from "~/features/auth/core/user";
-import { useLoaderData } from "~/glue/matches";
+import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { avatarUrl, userPage } from "~/utils/urls";
-import type {
-	loader,
-	UserPageLoaderData,
-} from "../loaders/u.$identifier.server";
-import { UserPageNavItemsContext } from "../user-page-hooks";
+import * as queries from "../api/user-page-queries";
+import {
+	UserPageLayoutContext,
+	UserPageNavItemsContext,
+} from "../user-page-hooks";
 import { userPageNavItems } from "../user-page-nav";
-
-export const meta: MetaFunction<typeof loader> = (args) => {
-	if (!args.loaderData) return [];
-
-	return metaTags({
-		title: args.loaderData.user.username,
-		description: `${args.loaderData.user.username}'s profile on sendou.ink including builds, tournament results, art and more.`,
-		location: args.location,
-	});
-};
+import { userPageRedirectPath } from "../user-page-urls";
 
 export const handle: SendouRouteHandle = {
 	i18n: ["user", "badges", "game-badges"],
-	breadcrumb: ({ match }) => {
-		const data = match.loaderData as UserPageLoaderData | undefined;
-
-		if (!data) return [];
+	breadcrumb: async ({ match }) => {
+		// the page shows the query's error (a missing user), the breadcrumb just leaves it out
+		const data = await queries
+			.userPageLayout(match.params.identifier as string)
+			.catch(() => null);
+		if (!data) return;
 
 		const imgPath = data.user.avatar ? avatarUrl(data.user.avatar, "sm") : null;
 
@@ -39,14 +30,14 @@ export const handle: SendouRouteHandle = {
 			return {
 				text: data.user.username,
 				href: userPage(data.user),
-				type: "TEXT",
+				type: "TEXT" as const,
 			};
 		}
 
 		return {
 			imgPath,
 			href: userPage(data.user),
-			type: "IMAGE",
+			type: "IMAGE" as const,
 			text: data.user.username,
 			identiconInput: String(data.user.id),
 		};
@@ -55,28 +46,46 @@ export const handle: SendouRouteHandle = {
 
 const WIDE_LAYOUT_SUB_PAGES = ["results", "edit-widgets", "seasons"];
 
-export default function UserPageLayout(props: { children?: JSX.Element }) {
-	const data = useLoaderData<typeof loader>();
+export default function UserPageLayout(props: RouteProps<"/u/:identifier">) {
+	const data = createMemo(() =>
+		queries.userPageLayout(props.params.identifier),
+	);
 	const user = useUser();
 	const isStaff = useHasRole("STAFF");
 	const location = useLocation();
 	const { t } = useTranslation(["common"]);
 
+	// read only when the URL isn't the user's preferred one, the query throwing the redirect to it
+	const redirect = createMemo(() =>
+		userPageRedirectPath(location, data().user)
+			? queries.userPageRedirect(
+					props.params.identifier,
+					`${location.pathname}${location.search}`,
+				)
+			: null,
+	);
+
+	useMetaTags(() => ({
+		title: data().user.username,
+		description: `${data().user.username}'s profile on sendou.ink including builds, tournament results, art and more.`,
+	}));
+
 	const navItems = () => {
 		const allResultsCount =
-			data.user.calendarEventResultsCount + data.user.tournamentResultsCount;
+			data().user.calendarEventResultsCount +
+			data().user.tournamentResultsCount;
 
 		return userPageNavItems({
-			user: data.user,
+			user: data().user,
 			t,
-			isOwnPage: data.user.id === user()?.id,
+			isOwnPage: data().user.id === user()?.id,
 			isStaff: isStaff(),
 			hasResults: allResultsCount > 0,
 			counts: {
 				results: allResultsCount,
-				builds: data.user.buildsCount,
-				vods: data.user.vodsCount,
-				art: data.user.artCount,
+				builds: data().user.buildsCount,
+				vods: data().user.vodsCount,
+				art: data().user.artCount,
 			},
 		});
 	};
@@ -89,9 +98,11 @@ export default function UserPageLayout(props: { children?: JSX.Element }) {
 				) || location.pathname.endsWith("/builds")
 			}
 		>
-			<UserPageNavItemsContext value={navItems}>
-				{props.children}
-			</UserPageNavItemsContext>
+			<UserPageLayoutContext value={data}>
+				<UserPageNavItemsContext value={navItems}>
+					{redirect() === null ? props.children : null}
+				</UserPageNavItemsContext>
+			</UserPageLayoutContext>
 		</Main>
 	);
 }

@@ -25,6 +25,7 @@ import { artPage, newArtPage, userArtPage } from "~/features/art/art-urls";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useFormatDistanceToNow } from "~/hooks/intl/useFormatDistanceToNow";
 import { useHydrated } from "~/hooks/useHydrated";
+import { useMutation } from "~/hooks/useMutation";
 import { usePagination } from "~/hooks/usePagination";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasPermission } from "~/modules/permissions/hooks";
@@ -32,6 +33,7 @@ import { useSearchParam } from "~/modules/search-params/hooks";
 import { databaseTimestampToDate } from "~/utils/dates";
 import { smallImageFileName, userPage } from "~/utils/urls";
 import { ResponsiveMasonry } from "../../../modules/responsive-masonry/components/ResponsiveMasonry";
+import * as mutations from "../api/art-mutations";
 import { ART_PER_PAGE } from "../art-constants";
 import { artGridSearchParams } from "../art-search-params";
 import type { ListedArt } from "../art-types";
@@ -102,6 +104,9 @@ export function ArtGridPage(props: {
 	onArtClick?: (artId: number) => void;
 }) {
 	const isHydrated = useHydrated();
+	// here as the previews of deleted or unlinked art unmount once the call lands
+	const deleteArt = useMutation(mutations.deleteArt);
+	const unlinkArt = useMutation(mutations.unlinkArt);
 
 	return (
 		<Show when={isHydrated()}>
@@ -112,6 +117,8 @@ export function ArtGridPage(props: {
 							art={art()}
 							enablePreview={props.enablePreview}
 							showUploadDate={props.showUploadDate}
+							onDelete={() => void deleteArt(art().id)}
+							onUnlink={() => void unlinkArt(art().id)}
 							onClick={
 								props.onArtClick
 									? () => props.onArtClick?.(art().id)
@@ -381,6 +388,8 @@ function LightboxFigure(props: {
 function ImagePreview(props: {
 	art: ListedArt;
 	onClick?: () => void;
+	onDelete: () => void;
+	onUnlink: () => void;
 	enablePreview?: boolean;
 	showUploadDate?: boolean;
 }) {
@@ -427,10 +436,7 @@ function ImagePreview(props: {
 						</LinkButton>
 						<FormWithConfirm
 							dialogHeading={t("art:delete.title")}
-							fields={[
-								["id", props.art.id],
-								["_action", "DELETE_ART"],
-							]}
+							onConfirm={props.onDelete}
 						>
 							<SendouButton
 								icon={<Trash />}
@@ -481,10 +487,7 @@ function ImagePreview(props: {
 									dialogHeading={t("art:unlink.title", {
 										username: author().username,
 									})}
-									fields={[
-										["id", props.art.id],
-										["_action", "UNLINK_ART"],
-									]}
+									onConfirm={props.onUnlink}
 									submitButtonText={t("common:actions.remove")}
 								>
 									<SendouButton

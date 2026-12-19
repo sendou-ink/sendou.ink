@@ -14,7 +14,7 @@ import {
 	smallImageUrl,
 	tournamentTeamPage,
 } from "~/utils/urls";
-import type { UserResultsLoaderData } from "../loaders/u.$identifier.results.server";
+import type { UserResultsData } from "../api/user-page-queries";
 import {
 	HIGHLIGHT_CHECKBOX_NAME,
 	HIGHLIGHT_TOURNAMENT_CHECKBOX_NAME,
@@ -23,7 +23,7 @@ import { ParticipationPill } from "./ParticipationPill";
 import styles from "./UserResultsTable.module.css";
 
 export type UserResultsTableProps = {
-	results: UserResultsLoaderData["results"]["value"];
+	results: UserResultsData["results"]["value"];
 	id: string;
 	hasHighlightCheckboxes?: boolean;
 };

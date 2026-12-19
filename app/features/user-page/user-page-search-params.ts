@@ -129,10 +129,6 @@ export const userSeasonsStatsSearchParams = SearchParams.define({
 	season: startedSeasonParam,
 });
 
-export const userSeasonSummaryGraphicSearchParams = SearchParams.define({
-	season: startedSeasonParam,
-});
-
 /** The filters and page of a user's builds page, what its builds query is called with. */
 export const userBuildsListSearchParams = SearchParams.define({
 	...buildListParams,

@@ -81,6 +81,15 @@ vi.mock("~/features/user-card/api/user-card-queries", () => ({
 	},
 }));
 
+vi.mock("~/features/user-card/api/user-card-friendship-queries", () => ({
+	userCardFriendship: async () => ({
+		isFriend: false,
+		sentFriendRequest: false,
+		incomingFriendRequestId: null,
+		mutualFriends: [],
+	}),
+}));
+
 const setReadyState = (next: EventsReadyState) => readyStateStore.set(next);
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -156,25 +165,10 @@ type TestRoute = {
 	element?: JSX.Element;
 };
 
-// the cards a `loadOnOpen` user card loads, and a stand-in for the friendship resource route it fetches
-const userCardRoutes = (
-	cards: UserCardData[],
-	onLoad?: () => void,
-): TestRoute[] => {
+// the cards a `loadOnOpen` user card loads
+const stubUserCards = (cards: UserCardData[], onLoad?: () => void) => {
 	userCardsServer.cards = cards;
 	userCardsServer.onLoad = onLoad;
-
-	return [userCardFriendshipRoute];
-};
-
-const userCardFriendshipRoute: TestRoute = {
-	path: "/user-card/:id/friendship",
-	loader: () => ({
-		isFriend: false,
-		sentFriendRequest: false,
-		incomingFriendRequestId: null,
-		mutualFriends: [],
-	}),
 };
 
 type ChatTestProps = Partial<ComponentProps<typeof Chat>>;
@@ -192,7 +186,8 @@ function renderChat(
 		extraRoutes?: TestRoute[];
 	} = {},
 ) {
-	const routes = [...userCardRoutes(userCards, onUserCardLoad), ...extraRoutes];
+	stubUserCards(userCards, onUserCardLoad);
+	const routes = extraRoutes;
 	stubResourceRoutes(routes);
 
 	return render(
@@ -238,7 +233,8 @@ async function renderChatWithControls(
 		);
 	}
 
-	stubResourceRoutes(userCardRoutes([]));
+	stubUserCards([]);
+	stubResourceRoutes([]);
 
 	return {
 		screen: await render(() => <ChatHarness />, { user: viewer() }),

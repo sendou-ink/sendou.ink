@@ -21,7 +21,7 @@ export class JoinTeamPage {
 	}
 
 	async join() {
-		await submit(this.page);
+		await submit(this.page, this.locators.joinButton);
 		return new TeamPage(this.page);
 	}
 }

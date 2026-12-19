@@ -7,14 +7,14 @@ import { Placement } from "~/components/Placement";
 import { Table } from "~/components/Table";
 import { TierPill } from "~/components/TierPill";
 import { UserLink } from "~/components/UserLink";
-import type { TeamResultsLoaderData } from "~/features/team/loaders/t.$customUrl.results.server";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { smallImageUrl, tournamentTeamPage } from "~/utils/urls";
+import type { TeamResultsData } from "../api/team-queries";
 
 import styles from "./TeamResultsTable.module.css";
 
 interface TeamResultsTableProps {
-	results: TeamResultsLoaderData["results"];
+	results: TeamResultsData["results"];
 }
 
 export function TeamResultsTable(props: TeamResultsTableProps) {

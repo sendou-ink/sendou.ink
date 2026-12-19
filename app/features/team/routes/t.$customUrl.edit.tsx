@@ -1,7 +1,9 @@
-import { Show } from "solid-js";
-import { ActionButton } from "~/components/ActionButton";
+import type { RouteProps } from "@solidjs/router";
+import { type Accessor, createMemo, Show } from "solid-js";
 import { CustomThemeSelector } from "~/components/CustomThemeSelector";
 import { Divider } from "~/components/Divider";
+import { SendouButton } from "~/components/elements/Button";
+import { FormWithConfirm } from "~/components/FormWithConfirm";
 import { Trash2 } from "~/components/icons/lucide";
 import { Main, mainStyles } from "~/components/Main";
 import type { UserMapModePreferences } from "~/db/tables-json";
@@ -12,17 +14,14 @@ import type { ThemeInput } from "~/features/theme/core/ThemePalette";
 import type { CustomFieldRenderProps } from "~/form";
 import { existingImage } from "~/form/image-field";
 import { SendouForm } from "~/form/SendouForm";
-import { useLoaderData } from "~/glue/matches";
-import { useActionSubmit } from "~/hooks/useActionSubmit";
+import { useMetaTags } from "~/hooks/useMetaTags";
+import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
-import type { loader } from "../loaders/t.$customUrl.edit.server";
+import * as mutations from "../api/team-mutations";
+import * as queries from "../api/team-queries";
 import {
-	editTeamActionSchema,
 	editTeamFormSchema,
-	updateTeamCustomThemeSchema,
 	updateTeamMapModePreferencesSchema,
 } from "../team-schemas";
 import styles from "./t.$customUrl.edit.module.css";
@@ -31,16 +30,13 @@ export const handle: SendouRouteHandle = {
 	i18n: ["settings"],
 };
 
-export const meta: MetaFunction = (args) => {
-	return metaTags({
-		title: "Editing team",
-		location: args.location,
-	});
-};
+type EditData = Awaited<ReturnType<typeof queries.teamEditForm>>;
 
-export default function EditTeamPage() {
+export default function EditTeamPage(props: RouteProps<"/t/:customUrl/edit">) {
 	const { t } = useTranslation(["common", "team"]);
-	const data = useLoaderData<typeof loader>();
+	const data = createMemo(() => queries.teamEditForm(props.params.customUrl));
+
+	useMetaTags(() => ({ title: "Editing team" }));
 
 	return (
 		<Main class="stack lg">
@@ -48,14 +44,19 @@ export default function EditTeamPage() {
 			<div class={mainStyles.narrow}>
 				<SendouForm
 					schema={editTeamFormSchema}
-					title={t("team:editTeam.header", { teamName: data.team.name })}
+					mutation={mutations.editTeam}
+					title={t("team:editTeam.header", { teamName: data().team.name })}
 					defaultValues={{
-						name: data.team.name,
-						tag: data.team.tag ?? "",
-						bsky: data.team.bsky ?? "",
-						bio: data.team.bio ?? "",
-						logo: existingImage(data.team.avatarImgId, data.team.avatarUrl),
-						banner: existingImage(data.team.bannerImgId, data.team.bannerUrl),
+						customUrl: data().team.customUrl,
+						name: data().team.name,
+						tag: data().team.tag ?? "",
+						bsky: data().team.bsky ?? "",
+						bio: data().team.bio ?? "",
+						logo: existingImage(data().team.avatarImgId, data().team.avatarUrl),
+						banner: existingImage(
+							data().team.bannerImgId,
+							data().team.bannerUrl,
+						),
 					}}
 					submitButtonText={t("common:actions.submit")}
 					submitButtonTestId="edit-team-submit-button"
@@ -74,13 +75,13 @@ export default function EditTeamPage() {
 				<Divider class={styles.mapPreferencesDivider} smallText>
 					{t("team:mapPreferences.header")}
 				</Divider>
-				<TeamMapModePreferences />
-				{data.canAddCustomizedColors ? (
+				<TeamMapModePreferences data={data} />
+				{data().canAddCustomizedColors ? (
 					<>
 						<Divider class={styles.formDivider} smallText>
 							{t("team:forms.customTheme.header")}
 						</Divider>
-						<TeamCustomThemeSelector />
+						<TeamCustomThemeSelector data={data} />
 					</>
 				) : null}
 			</div>
@@ -88,41 +89,46 @@ export default function EditTeamPage() {
 	);
 }
 
-function TeamMapModePreferences() {
+function TeamMapModePreferences(props: { data: Accessor<EditData> }) {
 	const { t } = useTranslation(["common", "team"]);
-	const data = useLoaderData<typeof loader>();
+	const data = () => props.data();
+	const removePreferences = useMutation(mutations.removeTeamMapModePreferences);
 
 	return (
 		<div class="stack md">
-			{data.team.mapModePreferences ? (
-				<ActionButton
-					schema={editTeamActionSchema}
-					action="REMOVE_MAP_MODE_PREFERENCES"
-					variant="minimal-destructive"
-					size="small"
-					icon={<Trash2 />}
-					class="mx-auto"
-					aria-label="Remove team map preferences"
-					confirm={{
-						dialogHeading: t("team:mapPreferences.remove.header", {
-							teamName: data.team.name,
-						}),
-					}}
+			{data().team.mapModePreferences ? (
+				<FormWithConfirm
+					dialogHeading={t("team:mapPreferences.remove.header", {
+						teamName: data().team.name,
+					})}
+					onConfirm={() =>
+						void removePreferences({ customUrl: data().team.customUrl })
+					}
 				>
-					{t("common:actions.remove")}
-				</ActionButton>
+					<SendouButton
+						variant="minimal-destructive"
+						size="small"
+						icon={<Trash2 />}
+						class="mx-auto"
+						aria-label="Remove team map preferences"
+					>
+						{t("common:actions.remove")}
+					</SendouButton>
+				</FormWithConfirm>
 			) : null}
 			<div class="text-lighter text-sm text-center">
 				{t("team:mapPreferences.explanation")}
 			</div>
 			{/* saved preferences remount the form so its defaults follow them */}
-			<Show when={JSON.stringify(data.team.mapModePreferences ?? null)} keyed>
+			<Show when={JSON.stringify(data().team.mapModePreferences ?? null)} keyed>
 				{(_savedPreferences) => (
 					<SendouForm
 						schema={updateTeamMapModePreferencesSchema}
+						mutation={mutations.updateTeamMapModePreferences}
 						defaultValues={{
+							customUrl: data().team.customUrl,
 							mapModePreferences: preferencesFromRaw(
-								data.team.mapModePreferences,
+								data().team.mapModePreferences,
 							),
 						}}
 						submitButtonText={t("common:actions.save")}
@@ -145,28 +151,31 @@ function TeamMapModePreferences() {
 	);
 }
 
-function TeamCustomThemeSelector() {
-	const data = useLoaderData<typeof loader>();
-	const { submit, state } = useActionSubmit(updateTeamCustomThemeSchema, {
-		encType: "application/json",
-	});
+function TeamCustomThemeSelector(props: { data: Accessor<EditData> }) {
+	const updateTheme = useMutation(mutations.updateTeamCustomTheme);
 
 	const handleSave = (themeInput: ThemeInput) => {
-		submit("UPDATE_CUSTOM_THEME", { newValue: themeInput });
+		void updateTheme({
+			customUrl: props.data().team.customUrl,
+			newValue: themeInput,
+		});
 	};
 
 	const handleReset = () => {
-		submit("UPDATE_CUSTOM_THEME", { newValue: null });
+		void updateTheme({
+			customUrl: props.data().team.customUrl,
+			newValue: null,
+		});
 	};
 
 	return (
 		<CustomThemeSelector
-			initialTheme={data.customTheme}
-			isSupporter={data.canAddCustomizedColors}
+			initialTheme={props.data().customTheme}
+			isSupporter={props.data().canAddCustomizedColors}
 			isPersonalTheme={false}
 			onSave={handleSave}
 			onReset={handleReset}
-			fetcherState={state()}
+			fetcherState={updateTheme.pending() ? "submitting" : "idle"}
 		/>
 	);
 }

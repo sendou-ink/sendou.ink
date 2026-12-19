@@ -1,11 +1,10 @@
-import { revalidate, useLocation } from "@solidjs/router";
+import { useLocation } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
 import * as R from "remeda";
 import {
 	type Accessor,
 	children,
 	createContext,
-	createEffect,
 	createSignal,
 	For,
 	Loading,
@@ -41,37 +40,30 @@ import {
 import { LocaleTime } from "~/components/LocaleTime";
 import { Placement } from "~/components/Placement";
 import { useUser } from "~/features/auth/core/user";
-import {
-	acceptFriendRequestSchema,
-	sendFriendRequestBaseSchema,
-} from "~/features/friends/friends-schemas";
 import { lfgSearchParams } from "~/features/lfg/lfg-search-params";
 import { StreamPlatformIcon } from "~/features/live-streams/components/StreamPlatformIcon";
 import type { XRankPlacementRegion } from "~/features/top-search/top-search-types";
 import { userCardEditPage } from "~/features/user-card/user-card-urls";
 import { MutualFriends } from "~/features/user-page/components/MutualFriends";
-import { useFetcher } from "~/glue/fetcher";
 import { useMatches } from "~/glue/matches";
-import { useActionSubmit } from "~/hooks/useActionSubmit";
 import { useLayoutSize } from "~/hooks/useLayoutSize";
+import { useMutation } from "~/hooks/useMutation";
 import { useRomanizedName } from "~/hooks/useRomanizedName";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { BrandId } from "~/modules/in-game-lists/types";
+import { logger } from "~/utils/logger";
 import { assertUnreachable } from "~/utils/types";
 import {
 	brandImageUrl,
-	FRIENDS_PAGE,
 	impersonateUrl,
 	LFG_PAGE,
 	navIconUrl,
 	stageBannerImageUrl,
-	userCardFriendshipPage,
-	userCardNotePage,
 	userPage,
 } from "~/utils/urls";
-import type { UserCardFriendshipLoaderData } from "../routes/user-card.$id.friendship";
+import * as friendshipQueries from "../api/user-card-friendship-queries";
+import * as mutations from "../api/user-card-mutations";
 import { useUserCardsStore } from "../UserCardsProvider";
-import { userCardFriendshipSearchParams } from "../user-card-search-params";
 import type {
 	UserCardData,
 	UserCardFriendship,
@@ -110,7 +102,7 @@ export const UserCardsContext = createContext<
  * Popover trigger showing the user's card. Data is resolved by `userId` from the closest `UserCardsContext`, the
  * route tree (a parent loader spread `{ userCards }`) or the tab's `UserCardsProvider`, or passed as `data`; without
  * data `children` render plain, unless `loadOnOpen` loads it into the `UserCardsProvider` on the first press.
- * Friendship data is lazy-loaded from `/user-card/:id/friendship` on first open by a logged-in viewer.
+ * Friendship data is lazy-loaded on first open by a logged-in viewer.
  */
 export function UserCard(props: {
 	userId?: number;
@@ -160,7 +152,7 @@ function LazyUserCardPopover(props: {
 	const user = useUser();
 	const [isActivated, setIsActivated] = createSignal(false);
 	const [isOpen, setIsOpen] = createSignal(false);
-	const fetcher = useFetcher<UserCardFriendshipLoaderData>();
+	const friendship = useFriendship();
 	const cards = useUserCardsStore();
 	const data = () => props.data ?? cards.card(props.userId);
 
@@ -175,14 +167,7 @@ function LazyUserCardPopover(props: {
 		const viewer = user();
 		if (!viewer || viewer.id === props.userId || wasActivated) return;
 
-		void fetcher.load(
-			userCardFriendshipSearchParams.href(
-				userCardFriendshipPage(props.userId),
-				{
-					mutuals: props.withMutualFriends,
-				},
-			),
-		);
+		void friendship.load(props.userId, props.withMutualFriends);
 	};
 
 	// a card of the tab's store is not refreshed by the loaders' revalidation
@@ -206,7 +191,8 @@ function LazyUserCardPopover(props: {
 			{(cardData) => (
 				<UserCardPopover
 					data={cardData()}
-					friendship={fetcher.data()}
+					friendship={friendship.data()}
+					onFriendshipChange={friendship.reload}
 					withMutualFriends={props.withMutualFriends}
 					isOpen={isOpen()}
 					onOpenChange={setIsOpen}
@@ -265,17 +251,12 @@ export function AnchoredUserCard(props: {
 	const user = useUser();
 	const data = useUserCardData(() => props.userId);
 	const cards = useUserCardsStore();
-	const friendshipFetcher = useFetcher<UserCardFriendshipLoaderData>();
+	const friendship = useFriendship();
 
 	onSettled(() => {
 		if (!data()) cards.request([props.userId]);
 		if (user()?.id !== props.userId) {
-			void friendshipFetcher.load(
-				userCardFriendshipSearchParams.href(
-					userCardFriendshipPage(props.userId),
-					{ mutuals: false },
-				),
-			);
+			void friendship.load(props.userId, false);
 		}
 	});
 
@@ -287,7 +268,8 @@ export function AnchoredUserCard(props: {
 			{(cardData) => (
 				<UserCardPopover
 					data={cardData()}
-					friendship={friendshipFetcher.data()}
+					friendship={friendship.data()}
+					onFriendshipChange={friendship.reload}
 					withMutualFriends={false}
 					isOpen={props.isOpen}
 					onOpenChange={props.onOpenChange}
@@ -303,6 +285,8 @@ function UserCardPopover(props: {
 	data: UserCardData;
 	/** Lazy-loaded; `undefined` while the friendship fetch is in flight. */
 	friendship: UserCardFriendship | undefined;
+	/** Loads the friendship again after the viewer changed it. */
+	onFriendshipChange: () => void;
 	withMutualFriends: boolean;
 	isOpen: boolean;
 	onOpenChange: (isOpen: boolean) => void;
@@ -325,18 +309,7 @@ function UserCardPopover(props: {
 	const [isNoteDialogOpen, setIsNoteDialogOpen] = createSignal(false);
 	const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = createSignal(false);
 	const [isReportDialogOpen, setIsReportDialogOpen] = createSignal(false);
-	const deleteNoteFetcher = useFetcher();
-
-	createEffect(
-		() => deleteNoteFetcher.state(),
-		(state, previousState) => {
-			if (previousState === undefined || previousState === "idle") return;
-			if (state !== "idle") return;
-
-			revalidate();
-			props.onNoteChange();
-		},
-	);
+	const deleteNote = useMutation(mutations.deleteUserCardNote);
 
 	// close the popover so only the modal is shown
 	const openNoteDialog = () => {
@@ -358,6 +331,7 @@ function UserCardPopover(props: {
 		<CardContent
 			data={props.data}
 			friendship={props.friendship}
+			onFriendshipChange={props.onFriendshipChange}
 			isOwnCard={isOwnCard()}
 			withMutualFriends={props.withMutualFriends}
 			onEditNote={openNoteDialog}
@@ -415,13 +389,14 @@ function UserCardPopover(props: {
 			<FormWithConfirm
 				isOpen={isDeleteConfirmOpen()}
 				onOpenChange={setIsDeleteConfirmOpen}
-				action={userCardNotePage(props.data.id)}
-				fields={[["_action", "DELETE"]]}
+				onConfirm={async () => {
+					await deleteNote(props.data.id);
+					props.onNoteChange();
+				}}
 				dialogHeading={t("q:privateNote.delete.header", {
 					name: props.data.username,
 				})}
 				submitButtonText={t("common:actions.delete")}
-				fetcher={deleteNoteFetcher}
 			/>
 		</>
 	);
@@ -461,6 +436,7 @@ function CardContent(props: {
 	data: UserCardData;
 	/** Lazy-loaded; `undefined` while the friendship fetch is in flight. */
 	friendship: UserCardFriendship | undefined;
+	onFriendshipChange: () => void;
 	isOwnCard: boolean;
 	withMutualFriends: boolean;
 	onEditNote: () => void;
@@ -535,6 +511,7 @@ function CardContent(props: {
 								incomingFriendRequestId={
 									props.friendship.incomingFriendRequestId
 								}
+								onFriendshipChange={props.onFriendshipChange}
 							/>
 						) : null}
 						{isLoggedIn() ? (
@@ -707,46 +684,41 @@ function FriendRequestButton(props: {
 	targetUserId: number;
 	sentFriendRequest: boolean;
 	incomingFriendRequestId: number | null;
+	onFriendshipChange: () => void;
 }) {
 	const { t } = useTranslation(["user"]);
-	const fetcher = useFetcher();
-	const acceptRequest = useActionSubmit(acceptFriendRequestSchema, {
-		action: FRIENDS_PAGE,
-		fetcher,
-	});
-	const sendRequest = useActionSubmit(sendFriendRequestBaseSchema, {
-		action: FRIENDS_PAGE,
-		fetcher,
-	});
+	const sendRequest = useMutation(mutations.sendFriendRequest);
+	const acceptRequest = useMutation(mutations.acceptFriendRequest);
+	const [hasSentRequest, setHasSentRequest] = createSignal(false);
 	const acceptsIncomingRequest = () => props.incomingFriendRequestId !== null;
 
-	// the send toast waits for the round-trip (the action can still reject on the pending limit); the
-	// accept path unmounts this button on revalidation, so its toast fires from the press handler
-	createEffect(
-		() => ({
-			state: fetcher.state(),
-			data: fetcher.data(),
-			acceptsIncomingRequest: acceptsIncomingRequest(),
-		}),
-		(current, previous) => {
-			if (
-				!current.acceptsIncomingRequest &&
-				previous?.state === "submitting" &&
-				current.state !== "submitting" &&
-				current.data === null
-			) {
-				toastQueue.add(
-					{ message: t("user:card.friendRequestSent"), variant: "success" },
-					{ timeout: 5000 },
-				);
-			}
-		},
-	);
+	// the send toast waits for the round-trip (it can still be rejected on the pending limit); accepting unmounts
+	// this button once the friendship reloads, so its toast shows on the press
+	const send = async () => {
+		const sent = await sendRequest(props.targetUserId);
+		if (!sent) return;
+
+		setHasSentRequest(true);
+		toastQueue.add(
+			{ message: t("user:card.friendRequestSent"), variant: "success" },
+			{ timeout: 5000 },
+		);
+	};
+
+	const accept = async (friendRequestId: number) => {
+		toastQueue.add(
+			{
+				message: t("user:card.friendRequestAccepted"),
+				variant: "success",
+			},
+			{ timeout: 5000 },
+		);
+		await acceptRequest(friendRequestId);
+		props.onFriendshipChange();
+	};
 
 	const requestPending = () =>
-		props.sentFriendRequest ||
-		fetcher.state() !== "idle" ||
-		fetcher.data() === null;
+		props.sentFriendRequest || hasSentRequest() || sendRequest.pending();
 
 	return (
 		<Switch
@@ -756,9 +728,7 @@ function FriendRequestButton(props: {
 					shape="circle"
 					icon={<UserPlus />}
 					aria-label={t("user:card.sendFriendRequest")}
-					onClick={() =>
-						sendRequest.submit("SEND_REQUEST", { userId: props.targetUserId })
-					}
+					onClick={() => void send()}
 				/>
 			}
 		>
@@ -767,19 +737,12 @@ function FriendRequestButton(props: {
 					size="miniscule"
 					shape="circle"
 					icon={<UserPlus />}
-					isDisabled={fetcher.state() !== "idle" || fetcher.data() === null}
+					isDisabled={acceptRequest.pending()}
 					aria-label="Accept friend request"
 					onClick={() => {
 						const friendRequestId = props.incomingFriendRequestId;
 						if (friendRequestId === null) return;
-						toastQueue.add(
-							{
-								message: t("user:card.friendRequestAccepted"),
-								variant: "success",
-							},
-							{ timeout: 5000 },
-						);
-						acceptRequest.submit("ACCEPT_REQUEST", { friendRequestId });
+						void accept(friendRequestId);
 					}}
 				/>
 			</Match>
@@ -976,4 +939,29 @@ function customThemeStyle(
 		(value, key) =>
 			value !== null && !key.includes("--_size") && !key.includes("--_border"),
 	) as JSX.CSSProperties;
+}
+
+/** The viewer's friendship with a card's user, `undefined` until `load` (or `reload`, after the viewer changed it) lands. */
+function useFriendship() {
+	const [data, setData] = createSignal<UserCardFriendship>();
+	let lastLoad: { userId: number; withMutualFriends: boolean } | undefined;
+
+	const load = async (userId: number, withMutualFriends: boolean) => {
+		lastLoad = { userId, withMutualFriends };
+		try {
+			const friendship = await friendshipQueries.userCardFriendship(
+				userId,
+				withMutualFriends,
+			);
+			setData(friendship);
+		} catch (error) {
+			logger.warn("Loading the user card friendship failed", error);
+		}
+	};
+
+	const reload = () => {
+		if (lastLoad) void load(lastLoad.userId, lastLoad.withMutualFriends);
+	};
+
+	return { data, load, reload };
 }
