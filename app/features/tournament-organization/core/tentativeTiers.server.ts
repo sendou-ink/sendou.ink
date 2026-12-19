@@ -4,18 +4,18 @@ import * as Series from "./Series";
 
 interface SeriesMatch {
 	substringMatches: string[];
-	tentativeTier: number;
+	tentativeTier: number | null;
 }
 
 async function loadCache(): Promise<Map<number, SeriesMatch[]>> {
 	const rows = await TournamentOrganizationRepository.findAllSeries();
 
+	// series without a tier stay listed so their events don't fall back to a less specific series
 	const result = new Map<number, SeriesMatch[]>();
 	for (const row of rows) {
-		if (!row.tierHistory?.length) continue;
-
-		const tentativeTier = calculateTentativeTier(row.tierHistory);
-		if (tentativeTier === null) continue;
+		const tentativeTier = row.tierHistory?.length
+			? calculateTentativeTier(row.tierHistory)
+			: null;
 
 		const existing = result.get(row.organizationId) ?? [];
 		existing.push({

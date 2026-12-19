@@ -6,6 +6,7 @@ import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as TournamentOrganizationFactory from "~/db/seed/factories/TournamentOrganizationFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
+import * as Series from "./core/Series";
 import * as TournamentOrganizationRepository from "./TournamentOrganizationRepository.server";
 import { seedOrgEventWithParticipants } from "./test-utils";
 import { TOURNAMENT_SERIES_EVENTS_PER_PAGE } from "./tournament-organization-constants";
@@ -149,7 +150,7 @@ describe("findPaginatedEventsBySeries", () => {
 	const eventsOnPage = (organizationId: number, page: number) =>
 		TournamentOrganizationRepository.findPaginatedEventsBySeries({
 			organizationId,
-			substringMatches: ["Low Ink"],
+			eventNameFilter: { include: ["Low Ink"], exclude: [] },
 			page,
 		});
 
@@ -381,10 +382,59 @@ describe("findAllEventsBySeries", () => {
 			const events =
 				await TournamentOrganizationRepository.findAllEventsBySeries({
 					organizationId: org.id,
-					substringMatches: organization!.series[0].substringMatches,
+					eventNameFilter: {
+						include: organization!.series[0].substringMatches,
+						exclude: [],
+					},
 				});
 
 			expect(events).toHaveLength(1);
+		},
+	);
+
+	test.each([
+		{ seriesName: "Teacup", expected: ["Teacup #48"] },
+		{ seriesName: "Teacup Specials", expected: ["Teacup Specials #3"] },
+	])(
+		"leaves the events of a more specific series out of $seriesName",
+		async ({ seriesName, expected }) => {
+			const org = await TournamentOrganizationFactory.create(
+				{ ownerId: users.id(1) },
+				{
+					series: ["Teacup", "Teacup Specials"].map((name) => ({
+						name,
+						description: null,
+						showLeaderboard: true,
+					})),
+				},
+			);
+			const eventIdsByName = new Map<string, number>();
+			for (const name of ["Teacup #48", "Teacup Specials #3"]) {
+				const event = await CalendarEventFactory.create({
+					authorId: users.id(1),
+					organizationId: org.id,
+					name,
+					startTimes: [1_700_000_000],
+				});
+				eventIdsByName.set(name, event.id);
+			}
+			const organization = await TournamentOrganizationRepository.findBySlug(
+				org.slug,
+			);
+			const series = organization!.series.find((s) => s.name === seriesName)!;
+
+			const events =
+				await TournamentOrganizationRepository.findAllEventsBySeries({
+					organizationId: org.id,
+					eventNameFilter: Series.eventNameFilter({
+						series,
+						organizationSeries: organization!.series,
+					}),
+				});
+
+			expect(events.map((event) => event.eventId)).toEqual(
+				expected.map((name) => eventIdsByName.get(name)),
+			);
 		},
 	);
 
@@ -400,7 +450,10 @@ describe("findAllEventsBySeries", () => {
 		});
 
 		const events = await TournamentOrganizationRepository.findAllEventsBySeries(
-			{ organizationId: org.id, substringMatches: ["100% cup"] },
+			{
+				organizationId: org.id,
+				eventNameFilter: { include: ["100% cup"], exclude: [] },
+			},
 		);
 
 		expect(events).toEqual([]);
@@ -560,7 +613,7 @@ describe("findAllSeriesWinsByUserId", () => {
 	}) =>
 		TournamentOrganizationRepository.findAllSeriesWinsByUserId({
 			organizationId,
-			substringMatches: ["Low Ink"],
+			eventNameFilter: { include: ["Low Ink"], exclude: [] },
 			userId: winnerId(),
 			excludeTournamentId,
 		});
@@ -711,7 +764,7 @@ describe("findAllSeriesWinsByUserId", () => {
 
 describe("update", () => {
 	beforeEach(async () => {
-		await users.create(1);
+		await users.create(3);
 	});
 
 	const series = (name: string, id?: number) => ({
@@ -755,5 +808,50 @@ describe("update", () => {
 		]);
 		expect(saved.find((s) => s.name === "PICNIC")?.id).toBe(picnic.id);
 		expect(saved.find((s) => s.name === "Low Ink Weekly")?.id).toBe(lowInk.id);
+	});
+
+	test("rebuilds the tier history of a series a new, more specific series takes events from", async () => {
+		const org = await TournamentOrganizationFactory.create(
+			{ ownerId: users.id(1), name: "Sendou.ink" },
+			{ series: [series("Teacup")] },
+		);
+		for (const [name, tier] of [
+			["Teacup #47", 3],
+			["Teacup Specials #2", 1],
+		] as const) {
+			await TournamentFactory.createPlayed(
+				{
+					name,
+					authorId: users.id(1),
+					organizationId: org.id,
+					startTimes: [1_700_000_000],
+					minMembersPerTeam: 1,
+				},
+				{
+					teamRosters: [[users.id(2)], [users.id(3)]],
+					playedOut: "all",
+					tier,
+				},
+			);
+		}
+		const [teacup] = await seriesOf(org.slug);
+
+		await TournamentOrganizationRepository.update({
+			id: org.id,
+			name: "Sendou.ink",
+			description: null,
+			socials: null,
+			helpdeskWebhookUrl: null,
+			members: [{ userId: users.id(1), role: "ADMIN", roleDisplayName: null }],
+			series: [series("Teacup", teacup.id), series("Teacup Specials")],
+			badges: [],
+		});
+
+		const saved = await seriesOf(org.slug);
+		expect(teacup.tierHistory).toEqual([3, 1]);
+		expect(saved.find((s) => s.name === "Teacup")?.tierHistory).toEqual([3]);
+		expect(
+			saved.find((s) => s.name === "Teacup Specials")?.tierHistory,
+		).toEqual([1]);
 	});
 });

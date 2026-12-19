@@ -377,14 +377,28 @@ export const RESULT_TIER = sql<
 	Tables["Tournament"]["tier"]
 >`coalesce("TournamentDivisionTier"."tier", "Tournament"."tier")`;
 
-/** SQL counterpart of `Series.matchesEventName`: the event's name contains one of the substrings, ignoring case. */
-export function calendarEventNameMatchesSeries(substringMatches: string[]) {
+/**
+ * SQL counterpart of `Series.matchesEventName`: the event's name contains one of the `include` substrings and none of
+ * the `exclude` ones (see `Series.eventNameFilter`), ignoring case.
+ */
+export function calendarEventNameMatchesSeries({
+	include,
+	exclude,
+}: {
+	include: string[];
+	exclude: string[];
+}) {
 	return (eb: ExpressionBuilder<Tables, "CalendarEvent">) =>
-		eb.or(
-			substringMatches.map((match) =>
-				containsIgnoringCase(eb.ref("CalendarEvent.name"), match),
+		eb.and([
+			eb.or(
+				include.map((match) =>
+					containsIgnoringCase(eb.ref("CalendarEvent.name"), match),
+				),
 			),
-		);
+			...exclude.map((match) =>
+				eb.not(containsIgnoringCase(eb.ref("CalendarEvent.name"), match)),
+			),
+		]);
 }
 
 /**

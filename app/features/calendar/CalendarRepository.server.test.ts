@@ -144,6 +144,31 @@ describe("findRecentTournamentsByOrganizerUserId", () => {
 		expect(names).not.toContain("Low Ink January");
 	});
 
+	test("keeps the latest edition of a series whose name contains another series' name", async () => {
+		const org = await seedOrganizationWithSeries(["Teacup", "Teacup Specials"]);
+
+		await seedTournament({
+			name: "Teacup #48",
+			startedDaysAgo: 1,
+			organizationId: org.id,
+		});
+		await seedTournament({
+			name: "Teacup Specials #3",
+			startedDaysAgo: 2,
+			organizationId: org.id,
+		});
+		await seedStandaloneTournaments({
+			count: SPOTS_SHOWN,
+			organizationId: org.id,
+			oldestStartedDaysAgo: 12,
+		});
+
+		const names = await recentTournamentNames();
+
+		expect(names).toContain("Teacup #48");
+		expect(names).toContain("Teacup Specials #3");
+	});
+
 	test("fills the remaining spots with older editions of a series", async () => {
 		const org = await seedOrganizationWithSeries(["Low Ink"]);
 

@@ -347,18 +347,18 @@ export function findAllUnfinalizedEvents(organizationId: number) {
 
 export async function findPaginatedEventsBySeries({
 	organizationId,
-	substringMatches,
+	eventNameFilter,
 	page,
 }: {
 	organizationId: number;
-	substringMatches: string[];
+	eventNameFilter: Series.EventNameFilter;
 	page: number;
 }) {
 	// the page is resolved by id first: with the limit on the full read, the winners
 	// of every event of the series would be aggregated before it applies
 	const pageEventIds = organizationEventsQuery(organizationId)
 		.select("CalendarEvent.id")
-		.where(calendarEventNameMatchesSeries(substringMatches))
+		.where(calendarEventNameMatchesSeries(eventNameFilter))
 		.orderBy(({ fn }) => fn.min("CalendarEventDate.startsAt"), "desc")
 		.limit(TOURNAMENT_SERIES_EVENTS_PER_PAGE)
 		.offset((page - 1) * TOURNAMENT_SERIES_EVENTS_PER_PAGE);
@@ -377,10 +377,10 @@ export async function findPaginatedEventsBySeries({
  */
 export async function findAllEventsBySeries({
 	organizationId,
-	substringMatches,
+	eventNameFilter,
 }: {
 	organizationId: number;
-	substringMatches: string[];
+	eventNameFilter: Series.EventNameFilter;
 }) {
 	const events = await organizationEventsQuery(organizationId)
 		.select(({ eb }) => [
@@ -389,7 +389,7 @@ export async function findAllEventsBySeries({
 			eb.fn.min("CalendarEventDate.startsAt").as("startsAt"),
 			tournamentLogoWithDefault(eb).as("logoUrl"),
 		])
-		.where(calendarEventNameMatchesSeries(substringMatches))
+		.where(calendarEventNameMatchesSeries(eventNameFilter))
 		.orderBy("CalendarEventDate.startsAt", "desc")
 		.execute();
 
@@ -421,12 +421,12 @@ export async function findAllSeriesByOrganizationIds(
  */
 export async function findAllSeriesWinsByUserId({
 	organizationId,
-	substringMatches,
+	eventNameFilter,
 	userId,
 	excludeTournamentId,
 }: {
 	organizationId: number;
-	substringMatches: string[];
+	eventNameFilter: Series.EventNameFilter;
 	userId: number;
 	excludeTournamentId: number;
 }) {
@@ -434,7 +434,7 @@ export async function findAllSeriesWinsByUserId({
 		eb.and([
 			eb("CalendarEvent.organizationId", "=", organizationId),
 			eb("CalendarEvent.hidden", "=", 0),
-			calendarEventNameMatchesSeries(substringMatches)(eb),
+			calendarEventNameMatchesSeries(eventNameFilter)(eb),
 		]);
 
 	const tournamentWins = await db
@@ -621,7 +621,7 @@ export function update({
 
 		const currentSeries = await trx
 			.selectFrom("TournamentOrganizationSeries")
-			.select(["id", "name"])
+			.select(["id", "name", "substringMatches"])
 			.where("organizationId", "=", id)
 			.execute();
 
@@ -636,8 +636,7 @@ export function update({
 		}
 
 		// new and renamed series match events by their new name, so their tier history is rebuilt
-		const seriesToRebuild: Array<{ id: number; substringMatches: string[] }> =
-			[];
+		const seriesIdsToRebuild = new Set<number>();
 		for (const s of series) {
 			const current = currentSeries.find((c) => c.id === s.id);
 			const isRenamed = current ? current.name !== s.name : true;
@@ -659,9 +658,7 @@ export function update({
 					.set(values)
 					.where("id", "=", current.id)
 					.execute();
-				if (isRenamed) {
-					seriesToRebuild.push({ id: current.id, substringMatches });
-				}
+				if (isRenamed) seriesIdsToRebuild.add(current.id);
 				continue;
 			}
 
@@ -674,10 +671,31 @@ export function update({
 				})
 				.returning("id")
 				.executeTakeFirstOrThrow();
-			seriesToRebuild.push({ id: inserted.id, substringMatches });
+			seriesIdsToRebuild.add(inserted.id);
 		}
 
-		if (seriesToRebuild.length > 0) {
+		const updatedSeries = await trx
+			.selectFrom("TournamentOrganizationSeries")
+			.select(["id", "substringMatches"])
+			.where("organizationId", "=", id)
+			.execute();
+
+		// a series whose name another series' overlaps gains or loses events, see Series.eventNameFilter
+		for (const s of updatedSeries) {
+			const excludedBefore = Series.eventNameFilter({
+				series: s,
+				organizationSeries: currentSeries,
+			}).exclude.toSorted((a, b) => a.localeCompare(b));
+			const excludedAfter = Series.eventNameFilter({
+				series: s,
+				organizationSeries: updatedSeries,
+			}).exclude.toSorted((a, b) => a.localeCompare(b));
+			if (!R.isDeepEqual(excludedBefore, excludedAfter)) {
+				seriesIdsToRebuild.add(s.id);
+			}
+		}
+
+		if (seriesIdsToRebuild.size > 0) {
 			const finalizedTournaments = await trx
 				.selectFrom("Tournament")
 				.innerJoin(
@@ -702,10 +720,16 @@ export function update({
 				.orderBy("CalendarEventDate.startsAt", "asc")
 				.execute();
 
-			for (const s of seriesToRebuild) {
+			for (const s of updatedSeries) {
+				if (!seriesIdsToRebuild.has(s.id)) continue;
+
 				const matchingTiers = finalizedTournaments
 					.filter((t) =>
-						Series.matchesEventName({ series: s, eventName: t.name }),
+						Series.matchesEventName({
+							series: s,
+							organizationSeries: updatedSeries,
+							eventName: t.name,
+						}),
 					)
 					.filter((t) => t.tier !== null)
 					.map((t) => t.tier);

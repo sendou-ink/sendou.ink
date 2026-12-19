@@ -133,18 +133,19 @@ async function previousSeriesWins({
 }) {
 	if (!organizationId) return null;
 
+	const organizationSeries =
+		await TournamentOrganizationRepository.findAllSeriesByOrganizationIds([
+			organizationId,
+		]);
 	const series = Series.findByEventName({
-		series:
-			await TournamentOrganizationRepository.findAllSeriesByOrganizationIds([
-				organizationId,
-			]),
+		series: organizationSeries,
 		eventName: tournamentName,
 	});
 	if (!series) return null;
 
 	return TournamentOrganizationRepository.findAllSeriesWinsByUserId({
 		organizationId,
-		substringMatches: series.substringMatches,
+		eventNameFilter: Series.eventNameFilter({ series, organizationSeries }),
 		userId,
 		excludeTournamentId: tournamentId,
 	});

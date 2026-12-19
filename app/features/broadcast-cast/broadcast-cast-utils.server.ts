@@ -146,19 +146,10 @@ function castBroadcastOf(shows: ProgramShows) {
 
 /**
  * What the tournament's team scene can show next to a team's mode record (see `TeamShowcase.available`), along with
- * the series of its organization the tournament is an event of, `null` when none.
+ * the series of its organization the tournament is an event of (with which events belong to it), `null` when none.
  */
 export async function teamShowcases(tournament: Tournament) {
-	const organizationId = tournament.ctx.organization?.id;
-	const series = organizationId
-		? (Series.findByEventName({
-				series:
-					await TournamentOrganizationRepository.findAllSeriesByOrganizationIds(
-						[organizationId],
-					),
-				eventName: tournament.ctx.name,
-			}) ?? null)
-		: null;
+	const series = await seriesOfTournament(tournament);
 
 	return {
 		available: TeamShowcase.available({
@@ -166,5 +157,25 @@ export async function teamShowcases(tournament: Tournament) {
 			hasSeries: series !== null,
 		}),
 		series,
+	};
+}
+
+async function seriesOfTournament(tournament: Tournament) {
+	const organizationId = tournament.ctx.organization?.id;
+	if (!organizationId) return null;
+
+	const organizationSeries =
+		await TournamentOrganizationRepository.findAllSeriesByOrganizationIds([
+			organizationId,
+		]);
+	const series = Series.findByEventName({
+		series: organizationSeries,
+		eventName: tournament.ctx.name,
+	});
+	if (!series) return null;
+
+	return {
+		...series,
+		eventNameFilter: Series.eventNameFilter({ series, organizationSeries }),
 	};
 }

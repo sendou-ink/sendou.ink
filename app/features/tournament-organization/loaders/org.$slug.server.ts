@@ -62,7 +62,10 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
 		const { leaderboard, ...rest } =
 			(await seriesStuff({
 				organizationId: organization.id,
-				series,
+				eventNameFilter: Series.eventNameFilter({
+					series,
+					organizationSeries: organization.series,
+				}),
 				userId: user?.id,
 			})) ?? {};
 
@@ -92,7 +95,10 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
 		events: series
 			? await TournamentOrganizationRepository.findPaginatedEventsBySeries({
 					organizationId: organization.id,
-					substringMatches: series.substringMatches,
+					eventNameFilter: Series.eventNameFilter({
+						series,
+						organizationSeries: organization.series,
+					}),
 					page,
 				})
 			: await TournamentOrganizationRepository.findEventsByMonth({
@@ -116,18 +122,16 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
 
 async function seriesStuff({
 	organizationId,
-	series,
+	eventNameFilter,
 	userId,
 }: {
 	organizationId: number;
-	series: NonNullable<
-		Awaited<ReturnType<typeof TournamentOrganizationRepository.findBySlug>>
-	>["series"][number];
+	eventNameFilter: Series.EventNameFilter;
 	userId?: number;
 }) {
 	const events = await TournamentOrganizationRepository.findAllEventsBySeries({
 		organizationId,
-		substringMatches: series.substringMatches,
+		eventNameFilter,
 	});
 
 	if (events.length === 0) return null;

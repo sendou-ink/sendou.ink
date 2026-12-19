@@ -1548,7 +1548,12 @@ function seriesStandings(ctx: FeedContext) {
 			for (const series of allSeries) {
 				const events = await FeedRepository.findSeriesEventsWithResults({
 					organizationId: series.organizationId,
-					substringMatches: series.substringMatches,
+					eventNameFilter: Series.eventNameFilter({
+						series,
+						organizationSeries: await FeedRepository.findSeriesByOrganizationId(
+							series.organizationId,
+						),
+					}),
 					from: ctx.now - FEED_SERIES_STANDINGS_DAYS * DAY,
 					to: ctx.now,
 				});
@@ -3471,10 +3476,11 @@ async function seriesWinOf(result: {
 }) {
 	if (result.organizationId === null) return null;
 
+	const organizationSeries = await FeedRepository.findSeriesByOrganizationId(
+		result.organizationId,
+	);
 	const series = Series.findByEventName({
-		series: await FeedRepository.findSeriesByOrganizationId(
-			result.organizationId,
-		),
+		series: organizationSeries,
 		eventName: result.name,
 	});
 	if (!series) return null;
@@ -3484,7 +3490,7 @@ async function seriesWinOf(result: {
 		count: await FeedRepository.countSeriesWinsOfUser({
 			userId: result.userId,
 			organizationId: result.organizationId,
-			substringMatches: series.substringMatches,
+			eventNameFilter: Series.eventNameFilter({ series, organizationSeries }),
 			before: result.startsAt,
 		}),
 	};

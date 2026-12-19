@@ -4,6 +4,7 @@ import * as R from "remeda";
 import { db } from "~/db/sql";
 import type { DB } from "~/db/tables";
 import { DEV_IDS } from "~/features/admin/admin-constants";
+import type { EventNameFilter } from "~/features/tournament-organization/core/Series";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import { isSupporter } from "~/modules/permissions/utils";
 import { databaseTimestampNow, databaseTimestampToDate } from "~/utils/dates";
@@ -629,10 +630,10 @@ export async function findAllForEditing() {
 
 export function findAllBackfillableTournaments({
 	organizationId,
-	substringMatches,
+	eventNameFilter,
 }: {
 	organizationId: number;
-	substringMatches: string[];
+	eventNameFilter: EventNameFilter;
 }) {
 	return db
 		.selectFrom("CalendarEvent")
@@ -668,7 +669,7 @@ export function findAllBackfillableTournaments({
 		.where("CalendarEvent.hidden", "=", 0)
 		.where("CalendarEvent.trophyId", "is", null)
 		.where("Tournament.isFinalized", "=", 1)
-		.where(calendarEventNameMatchesSeries(substringMatches))
+		.where(calendarEventNameMatchesSeries(eventNameFilter))
 		.orderBy("startTime", "desc")
 		.execute();
 }

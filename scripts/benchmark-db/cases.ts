@@ -397,7 +397,7 @@ export function buildCases(fx: Fixtures): {
 			BroadcastCastRepository.findAllSeriesResultsByUserIds({
 				userIds,
 				organizationId: series.organizationId,
-				substringMatches: series.substringMatches,
+				eventNameFilter: { include: series.substringMatches, exclude: [] },
 				excludeTournamentId: 0,
 			}),
 	);
@@ -769,7 +769,8 @@ export function buildCases(fx: Fixtures): {
 		both(fx.heavySeries, fx.feedNow),
 		([series, now]) =>
 			FeedRepository.findSeriesEventsWithResults({
-				...series,
+				organizationId: series.organizationId,
+				eventNameFilter: { include: series.substringMatches, exclude: [] },
 				from: now - FEED_SERIES_STANDINGS_DAYS * DAY,
 				to: now,
 			}),
@@ -867,7 +868,8 @@ export function buildCases(fx: Fixtures): {
 		both(fx.heavySeries, both(fx.heavyUser, fx.feedNow)),
 		([series, [user, now]]) =>
 			FeedRepository.countSeriesWinsOfUser({
-				...series,
+				organizationId: series.organizationId,
+				eventNameFilter: { include: series.substringMatches, exclude: [] },
 				userId: user.id,
 				before: now,
 			}),
@@ -2286,7 +2288,7 @@ export function buildCases(fx: Fixtures): {
 		(org) =>
 			TournamentOrganizationRepository.findPaginatedEventsBySeries({
 				organizationId: org.id,
-				substringMatches: [org.seriesSubstring],
+				eventNameFilter: { include: [org.seriesSubstring], exclude: [] },
 				page: 1,
 			}),
 	);
@@ -2296,7 +2298,7 @@ export function buildCases(fx: Fixtures): {
 		(org) =>
 			TournamentOrganizationRepository.findAllEventsBySeries({
 				organizationId: org.id,
-				substringMatches: [org.seriesSubstring],
+				eventNameFilter: { include: [org.seriesSubstring], exclude: [] },
 			}),
 	);
 	add(

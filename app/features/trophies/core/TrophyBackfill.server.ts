@@ -1,6 +1,7 @@
 import * as R from "remeda";
 import { getBracketProgressionLabel } from "~/features/tournament/tournament-utils";
 import * as Progression from "~/features/tournament-bracket/core/Progression";
+import * as Series from "~/features/tournament-organization/core/Series";
 import * as TournamentOrganizationRepository from "~/features/tournament-organization/TournamentOrganizationRepository.server";
 import * as TrophyRepository from "../TrophyRepository.server";
 
@@ -11,16 +12,18 @@ export async function backfillableTournaments({
 	organizationId: number;
 	seriesId: number;
 }) {
-	const series = (
+	const organizationSeries =
 		await TournamentOrganizationRepository.findAllSeriesByOrganizationIds([
 			organizationId,
-		])
-	).find((candidate) => candidate.id === seriesId);
+		]);
+	const series = organizationSeries.find(
+		(candidate) => candidate.id === seriesId,
+	);
 	if (!series) return null;
 
 	const tournaments = await TrophyRepository.findAllBackfillableTournaments({
 		organizationId,
-		substringMatches: series.substringMatches,
+		eventNameFilter: Series.eventNameFilter({ series, organizationSeries }),
 	});
 
 	return tournaments.flatMap(({ settings, firstPlacers, ...tournament }) => {

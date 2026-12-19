@@ -67,18 +67,23 @@ async function seriesTeamCounts() {
 			},
 		);
 
+	const seriesByOrganizationId = R.groupBy(series, (row) => row.organizationId);
+
+	// series without editions stay listed so their events don't fall back to a less specific series
 	const result = new Map<number, Array<SeriesTeamCounts>>();
 	for (const row of series) {
 		const teamCounts = tournaments
 			.filter(
 				(tournament) =>
 					tournament.organizationId === row.organizationId &&
-					Series.matchesEventName({ series: row, eventName: tournament.name }),
+					Series.matchesEventName({
+						series: row,
+						organizationSeries: seriesByOrganizationId[row.organizationId],
+						eventName: tournament.name,
+					}),
 			)
 			.slice(-EDITIONS_CONSIDERED)
 			.map((tournament) => tournament.teamCount);
-
-		if (teamCounts.length === 0) continue;
 
 		const existing = result.get(row.organizationId) ?? [];
 		existing.push({ substringMatches: row.substringMatches, teamCounts });

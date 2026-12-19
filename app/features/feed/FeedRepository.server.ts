@@ -2,6 +2,7 @@ import { type ExpressionBuilder, sql } from "kysely";
 import { db } from "~/db/sql";
 import type { Tables } from "~/db/tables";
 import type { ChatMessageAuthor } from "~/features/chat/chat-types";
+import type { EventNameFilter } from "~/features/tournament-organization/core/Series";
 import {
 	calendarEventNameMatchesSeries,
 	calendarEventStartTime,
@@ -641,12 +642,12 @@ export function findSeriesWithLeaderboard() {
 /** An organization's visible events with results matching any of the series name substrings, started between `from` and `to`. */
 export function findSeriesEventsWithResults({
 	organizationId,
-	substringMatches,
+	eventNameFilter,
 	from,
 	to,
 }: {
 	organizationId: number;
-	substringMatches: string[];
+	eventNameFilter: EventNameFilter;
 	from: number;
 	to: number;
 }) {
@@ -659,7 +660,7 @@ export function findSeriesEventsWithResults({
 		])
 		.where("CalendarEvent.organizationId", "=", organizationId)
 		.where("CalendarEvent.hidden", "=", 0)
-		.where(calendarEventNameMatchesSeries(substringMatches))
+		.where(calendarEventNameMatchesSeries(eventNameFilter))
 		.where((eb) => eb.between(calendarEventStartTime(eb).$asScalar(), from, to))
 		.where((eb) =>
 			eb.or([
@@ -1017,12 +1018,12 @@ export function findSeriesByOrganizationId(organizationId: number) {
 export async function countSeriesWinsOfUser({
 	userId,
 	organizationId,
-	substringMatches,
+	eventNameFilter,
 	before,
 }: {
 	userId: number;
 	organizationId: number;
-	substringMatches: string[];
+	eventNameFilter: EventNameFilter;
 	before: number;
 }) {
 	const row = await db
@@ -1041,7 +1042,7 @@ export async function countSeriesWinsOfUser({
 		.where("TournamentResult.userId", "=", userId)
 		.where("TournamentResult.placement", "=", 1)
 		.where("CalendarEvent.organizationId", "=", organizationId)
-		.where(calendarEventNameMatchesSeries(substringMatches))
+		.where(calendarEventNameMatchesSeries(eventNameFilter))
 		.where((eb) => eb(calendarEventStartTime(eb).$asScalar(), "<=", before))
 		.executeTakeFirstOrThrow();
 

@@ -7,6 +7,7 @@ import {
 } from "kysely";
 import { db } from "~/db/sql";
 import type { DB } from "~/db/tables";
+import type { EventNameFilter } from "~/features/tournament-organization/core/Series";
 import { databaseTimestampToDate } from "~/utils/dates";
 import {
 	calendarEventNameMatchesSeries,
@@ -84,19 +85,19 @@ export function findMapPoolByTournamentTeamId(tournamentTeamId: number) {
 export function findAllSeriesResultsByUserIds({
 	userIds,
 	organizationId,
-	substringMatches,
+	eventNameFilter,
 	excludeTournamentId,
 }: {
 	userIds: number[];
 	organizationId: number;
-	substringMatches: string[];
+	eventNameFilter: EventNameFilter;
 	excludeTournamentId: number;
 }) {
 	const isEventOfTheSeries = (eb: ExpressionBuilder<DB, "CalendarEvent">) =>
 		eb.and([
 			eb("CalendarEvent.organizationId", "=", organizationId),
 			eb("CalendarEvent.hidden", "=", 0),
-			calendarEventNameMatchesSeries(substringMatches)(eb),
+			calendarEventNameMatchesSeries(eventNameFilter)(eb),
 		]);
 
 	return memberResults({

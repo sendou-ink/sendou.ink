@@ -550,7 +550,7 @@ async function teamShowcase({
 				results: await BroadcastCastRepository.findAllSeriesResultsByUserIds({
 					userIds,
 					organizationId: series.organizationId,
-					substringMatches: series.substringMatches,
+					eventNameFilter: series.eventNameFilter,
 					excludeTournamentId,
 				}),
 			}),

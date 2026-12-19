@@ -45,7 +45,7 @@ describe("BroadcastCastRepository.findAllSeriesResultsByUserIds", () => {
 			{
 				userIds: [playerId()],
 				organizationId,
-				substringMatches: ["zone cup"],
+				eventNameFilter: { include: ["zone cup"], exclude: [] },
 				excludeTournamentId: current.id,
 			},
 		);

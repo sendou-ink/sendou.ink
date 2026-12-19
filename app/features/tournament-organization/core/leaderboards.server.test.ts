@@ -65,7 +65,7 @@ describe("eventLeaderboards", () => {
 		eventLeaderboards(
 			await TournamentOrganizationRepository.findAllEventsBySeries({
 				organizationId,
-				substringMatches: [SERIES_SUBSTRING],
+				eventNameFilter: { include: [SERIES_SUBSTRING], exclude: [] },
 			}),
 		);
 
