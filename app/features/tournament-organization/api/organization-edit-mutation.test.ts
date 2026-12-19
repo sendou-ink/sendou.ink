@@ -2,21 +2,24 @@ import { beforeEach, describe, expect, test } from "vitest";
 import * as BadgeFactory from "~/db/seed/factories/BadgeFactory";
 import * as TournamentOrganizationFactory from "~/db/seed/factories/TournamentOrganizationFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
-import { i18nMiddleware } from "~/modules/i18n/i18next.server";
-import {
-	type ActionFunctionArgs,
-	createRouterContextProvider,
-} from "~/utils/http";
 import { invariant } from "~/utils/invariant";
-import { wrappedAction } from "~/utils/Test";
+import { callMutationAnswer, type TestUser } from "~/utils/Test";
 import * as TournamentOrganizationRepository from "../TournamentOrganizationRepository.server";
-import type { organizationEditFormSchema } from "../tournament-organization-schemas";
-import { action } from "./org.$slug.edit.server";
+import * as mutations from "./organization-mutations";
 
-const editOrgAction = wrappedAction<typeof organizationEditFormSchema>({
-	action: actionWithI18n,
-	isJsonSubmission: true,
-});
+/** Saves the edit form of the organization `slug` as `user`, its redirect returned as the `Response` it is. */
+const editOrgAction = (
+	values: Record<string, unknown>,
+	{ user, slug }: { user: TestUser | undefined; slug: string },
+) =>
+	callMutationAnswer(
+		() =>
+			mutations.editOrganization({
+				...values,
+				organizationSlug: slug,
+			} as never),
+		{ user },
+	) as Promise<Response & { fieldErrors?: Record<string, string> }>;
 
 const ORG_WEBHOOK_URL = "https://discord.com/api/webhooks/1/org";
 const SERIES_WEBHOOK_URL = "https://discord.com/api/webhooks/2/series";
@@ -27,10 +30,7 @@ const otherAdminId = () => users.id(2);
 const memberId = () => users.id(3);
 const outsiderId = () => users.id(4);
 
-const FORBIDDEN = "Response thrown with status code: 403";
-const UNAUTHORIZED = "Response thrown with status code: 401";
-
-describe("action", () => {
+describe("editOrganization", () => {
 	beforeEach(async () => {
 		await users.create(4);
 	});
@@ -47,7 +47,7 @@ describe("action", () => {
 
 		const response = await editOrgAction(editFields("Splat Zones Weekly!"), {
 			user: adminId(),
-			params: { slug: org.slug },
+			slug: org.slug,
 		});
 
 		expect(response.fieldErrors?.name).toBe("forms:errors.duplicateOrgName");
@@ -55,6 +55,40 @@ describe("action", () => {
 			(await TournamentOrganizationRepository.findBySlug(org.slug))?.name,
 		).toBe("My Org");
 	});
+
+	test.each([
+		{ why: "removes themselves", members: () => [] },
+		{
+			why: "demotes themselves",
+			members: () => [
+				{ userId: adminId(), role: "MEMBER", roleDisplayName: null },
+			],
+		},
+	])(
+		"returns a members field error when the admin $why",
+		async ({ members }) => {
+			const org = await TournamentOrganizationFactory.create({
+				ownerId: adminId(),
+				name: "My Org",
+			});
+
+			const response = await editOrgAction(
+				{ ...editFields("Renamed Org"), members: members() },
+				{ user: adminId(), slug: org.slug },
+			);
+
+			expect(response.fieldErrors?.members).toBe(
+				"org:edit.form.errors.noUnadmin",
+			);
+			const stored = await TournamentOrganizationRepository.findBySlug(
+				org.slug,
+			);
+			expect(stored?.name).toBe("My Org");
+			expect(
+				stored?.members.find((member) => member.id === adminId())?.role,
+			).toBe("ADMIN");
+		},
+	);
 
 	test("allows a new name that keeps the organization's own slug", async () => {
 		const org = await TournamentOrganizationFactory.create({
@@ -64,7 +98,7 @@ describe("action", () => {
 
 		const response = await editOrgAction(editFields("My Org!"), {
 			user: adminId(),
-			params: { slug: org.slug },
+			slug: org.slug,
 		});
 
 		expect(response.status).toBe(302);
@@ -88,7 +122,7 @@ describe("action", () => {
 						},
 					],
 				},
-				{ user: actorId, params: { slug } },
+				{ user: actorId, slug },
 			);
 
 		const organizationNow = async () => {
@@ -121,13 +155,13 @@ describe("action", () => {
 			{ why: "a plain member of the organization", actor: memberId },
 			{ why: "a user outside the organization", actor: outsiderId },
 		])("rejects $why", async ({ actor }) => {
-			await expect(takeOver(actor())).rejects.toThrow(FORBIDDEN);
+			expect((await takeOver(actor())).status).toBe(403);
 
 			expect(await organizationNow()).toEqual(untouchedOrganization());
 		});
 
 		test("rejects a logged-out visitor", async () => {
-			await expect(takeOver(undefined)).rejects.toThrow(UNAUTHORIZED);
+			expect((await takeOver(undefined)).status).toBe(401);
 
 			expect(await organizationNow()).toEqual(untouchedOrganization());
 		});
@@ -146,7 +180,7 @@ describe("action", () => {
 		) =>
 			editOrgAction(
 				{ ...editFields("My Org"), members, badges },
-				{ user: adminId(), params: { slug } },
+				{ user: adminId(), slug },
 			);
 
 		test("attaches a badge a member manages", async () => {
@@ -233,18 +267,18 @@ describe("action", () => {
 		});
 	});
 
-	test("throws 404 for an archived organization", async () => {
+	test("answers 404 for an archived organization", async () => {
 		const org = await TournamentOrganizationFactory.create(
 			{ ownerId: adminId(), name: "My Org" },
 			{ isArchived: true },
 		);
 
-		await expect(
-			editOrgAction(editFields("Renamed Org"), {
-				user: adminId(),
-				params: { slug: org.slug },
-			}),
-		).rejects.toThrow("Response thrown with status code: 404");
+		const response = await editOrgAction(editFields("Renamed Org"), {
+			user: adminId(),
+			slug: org.slug,
+		});
+
+		expect(response.status).toBe(404);
 		expect(
 			(await TournamentOrganizationRepository.findBySlug(org.slug))?.name,
 		).toBe("My Org");
@@ -275,7 +309,7 @@ describe("action", () => {
 					},
 				],
 			},
-			{ user: adminId(), params: { slug: org.slug } },
+			{ user: adminId(), slug: org.slug },
 		);
 
 		expect(response.status).toBe(302);
@@ -300,7 +334,7 @@ describe("action", () => {
 				...editFields("My Org"),
 				helpdeskWebhookUrl: "https://example.com/api/webhooks/1/abc",
 			},
-			{ user: adminId(), params: { slug: org.slug } },
+			{ user: adminId(), slug: org.slug },
 		);
 
 		expect(response.fieldErrors?.helpdeskWebhookUrl).toBe(
@@ -315,20 +349,6 @@ describe("action", () => {
 		).toBeNull();
 	});
 });
-
-// the action reads the request's i18n store, which the root middleware sets up in the app
-async function actionWithI18n(args: ActionFunctionArgs) {
-	let result: unknown;
-	await i18nMiddleware(
-		{ ...args, context: createRouterContextProvider() } as any,
-		async () => {
-			result = await action(args);
-			return new Response();
-		},
-	);
-
-	return result;
-}
 
 function editFields(name: string) {
 	return {

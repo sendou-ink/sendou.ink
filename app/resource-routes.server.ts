@@ -385,7 +385,7 @@ export const resourceRoutes: Record<ResourcePattern, ResourceRouteEntry> = {
 /**
  * The `middleware` of page routes (their own and their layouts'), by the page's full pattern. It wraps the
  * document render, the root loader included, e.g. `fixedLanguageMiddleware("en")` of the broadcast
- * overlays sets the document's language. The page's remote module passes the same middleware to its
+ * overlays sets the document's language. A level 1 page's remote module passes the same middleware to its
  * loader and action.
  */
 export const pageMiddleware: Record<string, () => Promise<unknown[]>> = {

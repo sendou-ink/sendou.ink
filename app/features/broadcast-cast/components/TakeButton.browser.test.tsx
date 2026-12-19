@@ -6,35 +6,29 @@ import { DEFAULT_CAST_BROADCAST_SETTINGS } from "../broadcast-cast-constants";
 import { broadcastDesignSearchParams } from "../broadcast-cast-search-params";
 import type { CastBroadcastState } from "../broadcast-cast-types";
 import * as DesignScenario from "../core/DesignScenario";
+import { CastChannelWrapper } from "../tests/CastChannelWrapper";
 import { TakeButton, useTakePress } from "./TakeButton";
 
-const posted = vi.hoisted(() => ({ forms: [] as FormData[] }));
+const posted = vi.hoisted(() => ({ takes: [] as Array<{ takeId: number }> }));
 
-// stub standing in for the dashboard's action, recording the Takes posted
-vi.mock("~/glue/fetcher", () => ({
-	useFetcher: () => ({
-		data: () => undefined,
-		state: () => "idle",
-		submit: async (payload: FormData) => {
-			if (payload.get("_action") === "TAKE") posted.forms.push(payload);
-		},
-		load: vi.fn(),
-	}),
-	pendingFetchers: () => 0,
-	pendingSubmissions: () => 0,
+// stub standing in for the dashboard's mutation, recording the Takes made
+vi.mock("../api/broadcast-cast-mutations", () => ({
+	take: async (input: { takeId: number }) => {
+		posted.takes.push(input);
+	},
 }));
 
 type StatePatch = Partial<
 	Pick<CastBroadcastState, "takenAt" | "takenBy" | "takeId">
 >;
 
-let takes: FormData[] = posted.forms;
+let takes = posted.takes;
 /** Pushes a new state to the rendered button, as the broadcast's stream does. */
 let pushState: (patch: StatePatch) => void = () => {};
 
 beforeEach(() => {
-	posted.forms.length = 0;
-	takes = posted.forms;
+	posted.takes.length = 0;
+	takes = posted.takes;
 });
 
 describe("TakeButton", () => {
@@ -69,7 +63,7 @@ describe("TakeButton", () => {
 		await takeButton().click();
 
 		await vi.waitFor(() => expect(takes).toHaveLength(1));
-		expect(takes[0]?.get("takeId")).toBe("4");
+		expect(takes[0]?.takeId).toBe(4);
 	});
 });
 
@@ -99,7 +93,7 @@ describe("TakeButton as Takes arrive", () => {
 		await takeButton().click();
 
 		await vi.waitFor(() => expect(takes).toHaveLength(2));
-		expect(takes[1]?.get("takeId")).toBe("5");
+		expect(takes[1]?.takeId).toBe(5);
 	});
 
 	test("ignores a press right after Next went on air by itself as its own press was refused", async () => {
@@ -124,7 +118,9 @@ function settle() {
 }
 
 async function renderButton(state: CastBroadcastState) {
-	await render(() => <Harness initialState={state} />);
+	await render(() => <Harness initialState={state} />, {
+		wrapper: CastChannelWrapper,
+	});
 }
 
 function Harness(props: { initialState: CastBroadcastState }) {

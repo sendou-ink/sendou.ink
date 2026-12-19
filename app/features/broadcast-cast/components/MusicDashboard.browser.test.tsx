@@ -5,17 +5,18 @@ import type { BroadcastMusicTrack } from "~/features/broadcast/broadcast-types";
 import type { ClipSource } from "~/features/broadcast/core/ClipTransfer";
 import * as MusicPlayback from "~/features/broadcast/core/MusicPlayback";
 import { render } from "~/utils/test-render";
+import { CastChannelWrapper } from "../tests/CastChannelWrapper";
 import { MusicControls } from "./MusicDashboard";
 
-vi.mock("~/glue/fetcher", () => ({
-	useFetcher: () => ({
-		data: () => undefined,
-		state: () => "idle",
-		submit: vi.fn(),
-		load: vi.fn(),
-	}),
-	pendingFetchers: () => 0,
-	pendingSubmissions: () => 0,
+vi.mock("../api/broadcast-cast-mutations", () => ({
+	pauseMusic: vi.fn(),
+	playMusic: vi.fn(),
+	setMusicShuffle: vi.fn(),
+	setMusicTracks: vi.fn(),
+	setMusicVolume: vi.fn(),
+	setMusicVolumeUnderCasters: vi.fn(),
+	skipMusic: vi.fn(),
+	stopMusic: vi.fn(),
 }));
 
 const TRACK = {
@@ -66,23 +67,26 @@ function renderControls({
 	const [libraryTracks] = createSignal<BroadcastMusicTrack[] | null>(tracks);
 	const [libraryFiles] = createSignal<ClipSource[]>([]);
 
-	return render(() => (
-		<MusicControls
-			music={{
-				...MusicPlayback.start({ tracks, volume: 80, now: 0 }),
-				volumeUnderCasters,
-			}}
-			library={{
-				tracks: libraryTracks,
-				files: libraryFiles,
-				add: async () => ({ tracks, problems: [] }),
-				update: async () => tracks,
-				move: async () => tracks,
-				remove: async () => tracks,
-			}}
-			hasCasters={hasCasters}
-			now={0}
-			onShowLibrary={() => {}}
-		/>
-	));
+	return render(
+		() => (
+			<MusicControls
+				music={{
+					...MusicPlayback.start({ tracks, volume: 80, now: 0 }),
+					volumeUnderCasters,
+				}}
+				library={{
+					tracks: libraryTracks,
+					files: libraryFiles,
+					add: async () => ({ tracks, problems: [] }),
+					update: async () => tracks,
+					move: async () => tracks,
+					remove: async () => tracks,
+				}}
+				hasCasters={hasCasters}
+				now={0}
+				onShowLibrary={() => {}}
+			/>
+		),
+		{ wrapper: CastChannelWrapper },
+	);
 }

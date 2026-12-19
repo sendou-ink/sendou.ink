@@ -1,49 +1,69 @@
+import type { RouteProps } from "@solidjs/router";
+import { createMemo } from "solid-js";
 import { Main } from "~/components/Main";
 import { existingImage } from "~/form/image-field";
 import { SendouForm } from "~/form/SendouForm";
-import { useLoaderData } from "~/glue/matches";
+import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import type { loader } from "../loaders/org.$slug.edit.server";
-import { handle, meta } from "../routes/org.$slug";
+import * as mutations from "../api/organization-mutations";
+import * as queries from "../api/organization-queries";
+import { handle } from "../routes/org.$slug";
 import { organizationEditFormSchema } from "../tournament-organization-schemas";
 
-export { handle, meta };
+export { handle };
 
-export default function TournamentOrganizationEditPage() {
-	const data = useLoaderData<typeof loader>();
+export default function TournamentOrganizationEditPage(
+	props: RouteProps<"/org/:slug/edit">,
+) {
+	const data = createMemo(() =>
+		queries.organizationEditForm(props.params.slug),
+	);
 	const { t } = useTranslation(["org"]);
+
+	useMetaTags(() => ({
+		title: data().organization.name,
+		description: data().organization.description ?? undefined,
+		image: data().organization.avatarUrl
+			? {
+					url: data().organization.avatarUrl!,
+					dimensions: { width: 124, height: 124 },
+				}
+			: undefined,
+	}));
 
 	return (
 		<Main>
 			<SendouForm
 				title={t("org:edit.form.title")}
 				schema={organizationEditFormSchema}
+				mutation={mutations.editOrganization}
 				defaultValues={{
-					name: data.organization.name,
+					organizationSlug: data().organization.slug,
+					name: data().organization.name,
 					logo: existingImage(
-						data.organization.avatarImgId,
-						data.organization.avatarUrl,
+						data().organization.avatarImgId,
+						data().organization.avatarUrl,
 					),
-					description: data.organization.description ?? "",
-					socials: data.organization.socials ?? [],
-					members: data.organization.members.map((member) => ({
+					description: data().organization.description ?? "",
+					socials: data().organization.socials ?? [],
+					members: data().organization.members.map((member) => ({
 						userId: member.id,
 						role: member.role,
 						roleDisplayName: member.roleDisplayName ?? "",
 					})),
-					series: data.organization.series.map((series) => ({
+					series: data().organization.series.map((series) => ({
 						seriesId: series.id,
 						name: series.name,
 						description: series.description ?? "",
 						showLeaderboard: Boolean(series.showLeaderboard),
 						helpdeskWebhookUrl:
-							data.helpdeskWebhookUrls?.series.find(
+							data().helpdeskWebhookUrls?.series.find(
 								(withUrl) => withUrl.id === series.id,
 							)?.helpdeskWebhookUrl ?? "",
 					})),
 					helpdeskWebhookUrl:
-						data.helpdeskWebhookUrls?.helpdeskWebhookUrl ?? "",
-					badges: data.organization.badges.map((badge) => badge.id),
+						data().helpdeskWebhookUrls?.helpdeskWebhookUrl ?? "",
+					badges: data().organization.badges.map((badge) => badge.id),
 				}}
 			>
 				{({ FormField }) => (
@@ -55,7 +75,7 @@ export default function TournamentOrganizationEditPage() {
 						<FormField name="socials" />
 						<FormField name="helpdeskWebhookUrl" />
 						<FormField name="series" />
-						<FormField name="badges" options={data.badgeOptions} />
+						<FormField name="badges" options={data().badgeOptions} />
 					</>
 				)}
 			</SendouForm>

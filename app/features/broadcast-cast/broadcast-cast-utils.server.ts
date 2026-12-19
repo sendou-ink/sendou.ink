@@ -7,12 +7,8 @@ import {
 } from "~/features/broadcast/broadcast-utils.server";
 import * as LiveStream from "~/features/live-streams/core/LiveStream";
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
-import { adminStreamFormSchemaServer } from "~/features/tournament-admin/tournament-admin-staff-schemas.server";
 import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
-import {
-	clearTournamentDataCache,
-	tournamentFromParams,
-} from "~/features/tournament-bracket/core/Tournament.server";
+import { clearTournamentDataCache } from "~/features/tournament-bracket/core/Tournament.server";
 import * as Series from "~/features/tournament-organization/core/Series";
 import * as TournamentOrganizationRepository from "~/features/tournament-organization/TournamentOrganizationRepository.server";
 import { autoAssignStations } from "~/features/tournament-stations/core/autoAssignStations.server";
@@ -20,7 +16,6 @@ import { notifyStationsChanged } from "~/features/tournament-stations/core/notif
 import * as TournamentStationRepository from "~/features/tournament-stations/TournamentStationRepository.server";
 import * as StreamQueue from "~/features/tournament-stream-queue/core/StreamQueue";
 import { notifyStreamQueueChanged } from "~/features/tournament-stream-queue/tournament-stream-queue-utils.server";
-import type { Params } from "~/utils/http";
 import { errorToastIfFalsy } from "~/utils/remix.server";
 import { CAST_PRODUCER_RULES } from "./broadcast-cast-constants";
 import * as CastChannel from "./core/CastChannel";
@@ -55,19 +50,35 @@ export async function findScannerBroadcast(userId: number) {
 	return castBroadcastOf(shows);
 }
 
-/** Body schema of the tournament's cast accounts form, for its organizers only. */
-export async function castAccountsBodySchema({
-	params,
+/**
+ * The cast channel whose dashboard `/to/:id/broadcast` opens for the user: the one their OBS URL shows, the first one
+ * otherwise. `null` while the tournament has no cast channels.
+ */
+export async function landingCastChannel({
+	tournamentId,
+	castAccounts,
+	userId,
 }: {
-	params: Params<string>;
+	tournamentId: number;
+	castAccounts: CastAccount[] | null;
+	userId: number;
 }) {
-	const { tournament } = await tournamentFromParams(params, {
-		for: "organizer",
-	});
+	const channels = CastChannel.list(castAccounts);
+	if (channels.length === 0) return null;
 
-	return adminStreamFormSchemaServer({
-		currentCastAccounts: tournament.ctx.castAccounts ?? [],
-	});
+	const producedChannel =
+		await BroadcastRepository.findProgramChannelByTournament({
+			userId,
+			tournamentId,
+		});
+
+	return (
+		(producedChannel
+			? channels.find((candidate) =>
+					LiveStream.isSameAccount(candidate, producedChannel),
+				)
+			: undefined) ?? channels[0]
+	);
 }
 
 /**

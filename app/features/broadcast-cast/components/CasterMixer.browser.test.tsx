@@ -3,17 +3,12 @@ import { page } from "vitest/browser";
 import * as AudioFeeds from "~/features/broadcast/core/AudioFeeds";
 import { render } from "~/utils/test-render";
 import type { BroadcastCaster } from "../broadcast-cast-types";
+import { CastChannelWrapper } from "../tests/CastChannelWrapper";
 import { CasterFeedsHealth, CasterMixer } from "./CasterMixer";
 
-vi.mock("~/glue/fetcher", () => ({
-	useFetcher: () => ({
-		data: () => undefined,
-		state: () => "idle",
-		submit: vi.fn(),
-		load: vi.fn(),
-	}),
-	pendingFetchers: () => 0,
-	pendingSubmissions: () => 0,
+vi.mock("../api/broadcast-cast-mutations", () => ({
+	setCasterVolume: vi.fn(),
+	setCastersMuted: vi.fn(),
 }));
 
 const CASTERS: BroadcastCaster[] = [
@@ -100,13 +95,16 @@ describe("CasterFeedsHealth", () => {
 			{ id: 2, isConnected: false, loudness: 0 },
 		]);
 
-		await render(() => (
-			<CasterFeedsHealth
-				casters={CASTERS}
-				feedStore={feedStore}
-				onClick={() => {}}
-			/>
-		));
+		await render(
+			() => (
+				<CasterFeedsHealth
+					casters={CASTERS}
+					feedStore={feedStore}
+					onClick={() => {}}
+				/>
+			),
+			{ wrapper: CastChannelWrapper },
+		);
 
 		await expect
 			.element(page.getByTestId("broadcast-casters-disconnected"))
@@ -116,13 +114,16 @@ describe("CasterFeedsHealth", () => {
 	test("warns of nothing once the caster is connected again", async () => {
 		const feedStore = AudioFeeds.createStore();
 		feedStore.report("obs", [{ id: 2, isConnected: false, loudness: 0 }]);
-		await render(() => (
-			<CasterFeedsHealth
-				casters={CASTERS}
-				feedStore={feedStore}
-				onClick={() => {}}
-			/>
-		));
+		await render(
+			() => (
+				<CasterFeedsHealth
+					casters={CASTERS}
+					feedStore={feedStore}
+					onClick={() => {}}
+				/>
+			),
+			{ wrapper: CastChannelWrapper },
+		);
 		await expect
 			.element(page.getByTestId("broadcast-casters-disconnected"))
 			.toBeInTheDocument();
@@ -139,13 +140,16 @@ function renderMixer(
 	feedStore: AudioFeeds.Store,
 	{ areCastersMuted = false } = {},
 ) {
-	return render(() => (
-		<CasterMixer
-			casters={CASTERS}
-			areCastersMuted={areCastersMuted}
-			feedStore={feedStore}
-		/>
-	));
+	return render(
+		() => (
+			<CasterMixer
+				casters={CASTERS}
+				areCastersMuted={areCastersMuted}
+				feedStore={feedStore}
+			/>
+		),
+		{ wrapper: CastChannelWrapper },
+	);
 }
 
 function meterLevel(userId: number) {

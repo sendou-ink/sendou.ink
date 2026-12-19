@@ -14,7 +14,7 @@ import {
 	routeErrorOf,
 } from "./types";
 
-export interface ClientActionArgs {
+interface ClientActionArgs {
 	/** Runs the route's action and returns its result. */
 	serverAction: <T = unknown>() => Promise<T>;
 	params: Record<string, string>;
@@ -28,7 +28,11 @@ interface DataWithResponseInit<T> {
 	init: ResponseInit | null;
 }
 
-/** React Router's `data()`: a client action's result with a status. */
+// XXX: no route exports a `clientAction` since the broadcast dashboard moved to mutations, delete with the glue
+/**
+ * React Router's `data()`: a client action's result with a status.
+ * @internal
+ */
 export function data<T>(
 	value: T,
 	init?: number | ResponseInit,

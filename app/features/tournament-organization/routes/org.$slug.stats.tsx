@@ -1,54 +1,51 @@
+import type { RouteProps } from "@solidjs/router";
 import { parse } from "date-fns";
-import { For } from "solid-js";
+import { createMemo, For } from "solid-js";
 import { SendouSection } from "~/components/elements/Section";
 import { Main } from "~/components/Main";
-import { useLoaderData } from "~/glue/matches";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
+import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
-import type { loader } from "../loaders/org.$slug.stats.server";
+import type { OrganizationStatsData } from "../api/organization-queries";
+import * as queries from "../api/organization-queries";
 import {
 	ESTABLISHED_ORG,
 	MONTH_PARAM_FORMAT,
 } from "../tournament-organization-constants";
 import styles from "./org.$slug.stats.module.css";
 
-export const meta: MetaFunction = (args) => {
-	return metaTags({
-		title: "Organization stats",
-		location: args.location,
-	});
-};
-
 export const handle: SendouRouteHandle = {
 	i18n: ["org"],
 };
 
-export default function OrganizationStatsPage() {
+export default function OrganizationStatsPage(
+	props: RouteProps<"/org/:slug/stats">,
+) {
+	const data = createMemo(() => queries.organizationStats(props.params.slug));
+
+	useMetaTags(() => ({ title: "Organization stats" }));
+
 	return (
 		<Main class="stack lg">
-			<EstablishedStatus />
+			<EstablishedStatus data={data()} />
 		</Main>
 	);
 }
 
-function EstablishedStatus() {
+function EstablishedStatus(props: { data: OrganizationStatsData }) {
 	const { t } = useTranslation(["org"]);
 	const { formatter } = useDateTimeFormat(
 		{ month: "short", year: "numeric" },
 		{ wallClock: true },
 	);
-	const data = useLoaderData<typeof loader>();
-
 	const meetsThreshold = () =>
-		data.averageMonthlyParticipants >= ESTABLISHED_ORG.GAIN_THRESHOLD;
+		props.data.averageMonthlyParticipants >= ESTABLISHED_ORG.GAIN_THRESHOLD;
 
 	const maxCount = () =>
 		Math.max(
 			ESTABLISHED_ORG.GAIN_THRESHOLD,
-			...data.monthlyStats.map((monthStat) => monthStat.count),
+			...props.data.monthlyStats.map((monthStat) => monthStat.count),
 		);
 
 	return (
@@ -56,7 +53,7 @@ function EstablishedStatus() {
 			<div class="stack md">
 				<div
 					role="progressbar"
-					aria-valuenow={data.averageMonthlyParticipants}
+					aria-valuenow={props.data.averageMonthlyParticipants}
 					aria-valuemin={0}
 					aria-valuemax={ESTABLISHED_ORG.GAIN_THRESHOLD}
 					aria-label={t("org:stats.established.title")}
@@ -64,7 +61,7 @@ function EstablishedStatus() {
 				>
 					<div class={styles.progressHeader}>
 						<span class={styles.statNumber}>
-							{data.averageMonthlyParticipants.toFixed(1)}
+							{props.data.averageMonthlyParticipants.toFixed(1)}
 						</span>
 						<span class="text-lighter">/ {ESTABLISHED_ORG.GAIN_THRESHOLD}</span>
 					</div>
@@ -75,7 +72,7 @@ function EstablishedStatus() {
 								{ [styles.progressBarMet]: meetsThreshold() },
 							]}
 							style={{
-								width: `${Math.min((data.averageMonthlyParticipants / ESTABLISHED_ORG.GAIN_THRESHOLD) * 100, 100)}%`,
+								width: `${Math.min((props.data.averageMonthlyParticipants / ESTABLISHED_ORG.GAIN_THRESHOLD) * 100, 100)}%`,
 							}}
 						/>
 					</div>
@@ -88,7 +85,10 @@ function EstablishedStatus() {
 					})}
 				</div>
 				<div class={styles.breakdown}>
-					<For each={data.monthlyStats} keyed={(monthStat) => monthStat.month}>
+					<For
+						each={props.data.monthlyStats}
+						keyed={(monthStat) => monthStat.month}
+					>
 						{(monthStat) => (
 							<div
 								role="progressbar"

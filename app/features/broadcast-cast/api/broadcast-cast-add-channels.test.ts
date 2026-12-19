@@ -3,14 +3,18 @@ import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as TournamentStaffFactory from "~/db/seed/factories/TournamentStaffFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
-import type { adminStreamFormSchema } from "~/features/tournament-admin/tournament-admin-staff-schemas";
-import { wrappedAction } from "~/utils/Test";
-import { action } from "./to.$id.broadcast.server";
+import { callMutationAnswer, type TestUser } from "~/utils/Test";
+import * as mutations from "./broadcast-cast-mutations";
 
-const addChannel = wrappedAction<typeof adminStreamFormSchema>({
-	action,
-	isJsonSubmission: true,
-});
+/** Adds the cast channels as `user`, its redirect returned as the `Response` it is. */
+const addChannel = (
+	values: { castAccounts: string[] },
+	{ user, tournamentId }: { user: TestUser; tournamentId: number },
+) =>
+	callMutationAnswer(
+		() => mutations.addCastChannels({ ...values, tournamentId }),
+		{ user },
+	) as Promise<Response>;
 
 const users = UserFactory.pool();
 const organizerId = () => users.id(1);
@@ -20,8 +24,8 @@ beforeEach(async () => {
 	await users.create(2);
 });
 
-describe("action", () => {
-	test("adds the cast channel to the tournament's ones", async () => {
+describe("addCastChannels", () => {
+	test("adds the cast channels to the tournament's ones and opens the first one's dashboard", async () => {
 		const { id } = await TournamentFactory.create(
 			{ authorId: organizerId() },
 			{
@@ -33,10 +37,12 @@ describe("action", () => {
 
 		const response = await addChannel(
 			{ castAccounts: ["SendouInk", "dappleproductions"] },
-			{ user: organizerId(), params: { id: String(id) } },
+			{ user: organizerId(), tournamentId: id },
 		);
 
-		expect(response.headers.get("Location")).toBe(`/to/${id}/broadcast`);
+		expect(response.headers.get("Location")).toBe(
+			`/to/${id}/broadcast/sendouink`,
+		);
 		const tournament = await TournamentRepository.findById(id);
 		expect(
 			tournament?.castAccounts?.map((castAccount) => castAccount.account),
@@ -53,7 +59,7 @@ describe("action", () => {
 
 		const response = await addChannel(
 			{ castAccounts: ["sendouink"] },
-			{ user: streamerId(), params: { id: String(id) } },
+			{ user: streamerId(), tournamentId: id },
 		);
 
 		expect(response.headers.get("Location")).toBe(`/to/${id}`);

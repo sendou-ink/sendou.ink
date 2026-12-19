@@ -1,8 +1,9 @@
-import { ActionButton } from "~/components/ActionButton";
+import { SendouButton } from "~/components/elements/Button";
 import { ChevronsLeft } from "~/components/icons/lucide";
 import { BROADCAST_TAKE_AFTER_AUTO_TAKE_MS } from "~/features/broadcast/broadcast-constants";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { broadcastActionSchema } from "../broadcast-cast-schemas";
+import * as mutations from "../api/broadcast-cast-mutations";
+import { useCastMutation } from "../broadcast-cast-hooks";
 import type { CastBroadcastState } from "../broadcast-cast-types";
 
 /**
@@ -14,30 +15,27 @@ export function TakeButton(props: {
 	/** From {@link useTakePress}, `false` when the press is ignored. */
 	onPress: () => boolean;
 	class?: string;
-	formClassName?: string;
 }) {
 	const { t } = useTranslation(["broadcast"]);
+	const take = useCastMutation(mutations.take);
 
 	return (
-		<ActionButton
-			schema={broadcastActionSchema}
-			action="TAKE"
-			fields={takeFields(props.state)}
+		<SendouButton
 			size="big"
 			icon={<ChevronsLeft />}
 			isDisabled={!props.canTake}
+			isPending={take.pending()}
 			class={props.class}
-			formClassName={props.formClassName}
 			testId="broadcast-take-button"
 			onKeyDown={(event) => {
 				if (event.repeat) event.preventDefault();
 			}}
-			onClick={(event) => {
-				if (!props.onPress()) event.preventDefault();
+			onClick={() => {
+				if (props.onPress()) void take(takeFields(props.state));
 			}}
 		>
 			{t("broadcast:dashboard.take")}
-		</ActionButton>
+		</SendouButton>
 	);
 }
 
@@ -74,7 +72,7 @@ export function useTakePress(options: {
 	};
 }
 
-/** What a Take posts besides its `_action`. */
+/** What a Take of the state sends besides its cast channel. */
 export function takeFields(state: CastBroadcastState) {
 	return {
 		takeId: state.takeId,

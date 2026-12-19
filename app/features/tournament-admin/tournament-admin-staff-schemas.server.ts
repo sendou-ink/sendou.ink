@@ -9,7 +9,10 @@ import { adminStreamFormSchema } from "./tournament-admin-staff-schemas";
 
 type AdminStreamFormValues = v.InferOutput<typeof adminStreamFormSchema>;
 
-/** {@link adminStreamFormSchema} with the inputs resolved to unique cast accounts, unknown YouTube channels surfacing as field errors. */
+/**
+ * {@link adminStreamFormSchema} with the inputs resolved to unique cast accounts, unknown YouTube channels surfacing as field errors.
+ * @internal
+ */
 export function adminStreamFormSchemaServer({
 	currentCastAccounts,
 }: {

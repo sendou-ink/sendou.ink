@@ -6,16 +6,20 @@ import { Table } from "~/components/Table";
 import { UserLink } from "~/components/UserLink";
 import { BanUserModal } from "~/features/tournament-organization/components/BanUserModal";
 import * as OrganizationBan from "~/features/tournament-organization/core/OrganizationBan";
-import type { OrganizationPageLoaderData } from "~/features/tournament-organization/loaders/org.$slug.server";
+import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import * as mutations from "../api/organization-mutations";
+import type { OrganizationBannedUsers } from "../api/organization-queries";
 import styles from "../components/BannedPlayersList.module.css";
 
 const MAX_NOTE_LENGTH = 30;
 
 export function BannedUsersList(props: {
-	bannedUsers: NonNullable<OrganizationPageLoaderData["bannedUsers"]>;
+	organizationSlug: string;
+	bannedUsers: OrganizationBannedUsers;
 }) {
 	const { t } = useTranslation(["org"]);
+	const unban = useMutation(mutations.unbanUser);
 
 	const bannedUsersKey = () =>
 		(props.bannedUsers ?? [])
@@ -25,7 +29,9 @@ export function BannedUsersList(props: {
 	// a new key remounts the modal, resetting its form after a ban
 	const banPlayerButton = () => (
 		<div class={styles.banPlayerButton}>
-			<For each={[bannedUsersKey()]}>{() => <BanUserModal />}</For>
+			<For each={[bannedUsersKey()]}>
+				{() => <BanUserModal organizationSlug={props.organizationSlug} />}
+			</For>
 		</div>
 	);
 
@@ -96,10 +102,12 @@ export function BannedUsersList(props: {
 											</td>
 											<td class={styles.actionsCell}>
 												<FormWithConfirm
-													fields={[
-														["_action", "UNBAN_USER"],
-														["userId", bannedUser().id],
-													]}
+													onConfirm={() =>
+														void unban({
+															organizationSlug: props.organizationSlug,
+															userId: bannedUser().id,
+														})
+													}
 													dialogHeading={t("org:banned.unbanConfirm", {
 														username: bannedUser().username,
 													})}

@@ -29,6 +29,7 @@ function renderEditForm(members: Member[]) {
 		<SendouForm
 			schema={organizationEditFormSchema}
 			defaultValues={{
+				organizationSlug: "test-organization",
 				name: "Test Organization",
 				logo: null,
 				description: "",

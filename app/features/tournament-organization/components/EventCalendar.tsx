@@ -5,7 +5,7 @@ import { useHydrated } from "~/hooks/useHydrated";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { databaseTimestampToDate, nullPaddedDatesOfMonth } from "~/utils/dates";
 import { smallImageUrl } from "~/utils/urls";
-import type { OrganizationPageLoaderData } from "../loaders/org.$slug.server";
+import type { OrganizationEventsData } from "../api/organization-queries";
 import { tournamentOrganizationPage } from "../tournament-organization-urls";
 import styles from "./EventCalendar.module.css";
 
@@ -13,7 +13,7 @@ interface EventCalendarProps {
 	organizationSlug: string;
 	month: number;
 	year: number;
-	events: OrganizationPageLoaderData["events"];
+	events: OrganizationEventsData["events"];
 	fallbackLogoUrl: string;
 }
 
@@ -69,7 +69,7 @@ export function EventCalendar(props: EventCalendarProps) {
 
 function EventCalendarCell(props: {
 	date: Date | null;
-	events: OrganizationPageLoaderData["events"];
+	events: OrganizationEventsData["events"];
 	fallbackLogoUrl: string;
 }) {
 	const isHydrated = useHydrated();

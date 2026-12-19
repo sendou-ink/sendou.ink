@@ -16,11 +16,7 @@ import * as remote_features_badges_routes_badges__id from "./features/badges/rou
 import * as remote_features_badges_routes_badges from "./features/badges/routes/badges.remote";
 import * as remote_features_ban_routes_suspended from "./features/ban/routes/suspended.remote";
 import { broadcastProgramSearchParams } from "./features/broadcast/broadcast-search-params";
-import * as remote_features_broadcast_cast_routes_broadcast_program from "./features/broadcast-cast/routes/broadcast.program.remote";
-import * as remote_features_broadcast_cast_routes_to__id_broadcast__channel_design from "./features/broadcast-cast/routes/to.$id.broadcast.$channel.design.remote";
-import * as remote_features_broadcast_cast_routes_to__id_broadcast__channel_program from "./features/broadcast-cast/routes/to.$id.broadcast.$channel.program.remote";
-import * as remote_features_broadcast_cast_routes_to__id_broadcast__channel from "./features/broadcast-cast/routes/to.$id.broadcast.$channel.remote";
-import * as remote_features_broadcast_cast_routes_to__id_broadcast from "./features/broadcast-cast/routes/to.$id.broadcast.remote";
+import * as broadcastCastQueries from "./features/broadcast-cast/api/broadcast-cast-queries";
 import * as remote_features_build_analyzer_routes_analyzer from "./features/build-analyzer/routes/analyzer.remote";
 import * as buildStatsQueries from "./features/build-stats/api/build-stats-queries";
 import { buildStatsSearchParams } from "./features/build-stats/build-stats-search-params";
@@ -99,10 +95,8 @@ import { tournamentBracketsSearchParams } from "./features/tournament-bracket/to
 import * as tournamentLfgQueries from "./features/tournament-lfg/api/tournament-lfg-queries";
 import * as tournamentMatchQueries from "./features/tournament-match/api/tournament-match-queries";
 import { tournamentMatchesSearchParams } from "./features/tournament-match/tournament-matches-search-params";
-import * as remote_features_tournament_organization_routes_org__slug_edit from "./features/tournament-organization/routes/org.$slug.edit.remote";
-import * as remote_features_tournament_organization_routes_org__slug from "./features/tournament-organization/routes/org.$slug.remote";
-import * as remote_features_tournament_organization_routes_org__slug_stats from "./features/tournament-organization/routes/org.$slug.stats.remote";
-import * as remote_features_tournament_organization_routes_org_new from "./features/tournament-organization/routes/org.new.remote";
+import * as organizationQueries from "./features/tournament-organization/api/organization-queries";
+import { tournamentOrganizationSearchParams } from "./features/tournament-organization/tournament-organization-search-params";
 import * as tournamentStationsQueries from "./features/tournament-stations/api/tournament-stations-queries";
 import * as tournamentStreamQueueQueries from "./features/tournament-stream-queue/api/tournament-stream-queue-queries";
 import * as remote_features_translate_routes_translate__language_index from "./features/translate/routes/translate.$language.index.remote";
@@ -1169,8 +1163,8 @@ export const routes = [
 							() =>
 								import("./features/broadcast-cast/routes/to.$id.broadcast.tsx"),
 						),
-						remote: remote_features_broadcast_cast_routes_to__id_broadcast,
-						search: "all",
+						preload: ({ params }) =>
+							void broadcastCastQueries.broadcastLanding(params.id as string),
 					}),
 					page({
 						id: "features/broadcast-cast/routes/to.$id.broadcast.$channel",
@@ -1188,9 +1182,21 @@ export const routes = [
 									"./features/broadcast-cast/routes/to.$id.broadcast.$channel.tsx"
 								),
 						),
-						remote:
-							remote_features_broadcast_cast_routes_to__id_broadcast__channel,
-						search: "all",
+						preload: ({ params }) => {
+							void broadcastCastQueries.broadcastDashboard(
+								params.id as string,
+								params.channel as string,
+							);
+							void broadcastCastQueries.broadcastOwnProgram(
+								params.id as string,
+								params.channel as string,
+							);
+						},
+						chatRooms: (params) =>
+							broadcastCastQueries.broadcastChatRooms(
+								params.id,
+								params.channel,
+							),
 					}),
 					page({
 						id: "features/broadcast-cast/routes/to.$id.broadcast.$channel.design",
@@ -1208,9 +1214,11 @@ export const routes = [
 									"./features/broadcast-cast/routes/to.$id.broadcast.$channel.design.tsx"
 								),
 						),
-						remote:
-							remote_features_broadcast_cast_routes_to__id_broadcast__channel_design,
-						search: "all",
+						preload: ({ params }) =>
+							void broadcastCastQueries.broadcastDesign(
+								params.id as string,
+								params.channel as string,
+							),
 					}),
 					page({
 						id: "features/tournament-lfg/routes/to.$id.looking",
@@ -1365,9 +1373,11 @@ export const routes = [
 					"./features/broadcast-cast/routes/to.$id.broadcast.$channel.program.tsx"
 				),
 		),
-		remote:
-			remote_features_broadcast_cast_routes_to__id_broadcast__channel_program,
-		search: "none",
+		preload: ({ params }) =>
+			void broadcastCastQueries.broadcastChannelProgram(
+				params.id as string,
+				params.channel as string,
+			),
 		errorBoundary: true,
 	}),
 	page({
@@ -1399,8 +1409,11 @@ export const routes = [
 		component: lazy(
 			() => import("./features/broadcast-cast/routes/broadcast.program.tsx"),
 		),
-		remote: remote_features_broadcast_cast_routes_broadcast_program,
-		search: searchKeys(broadcastProgramSearchParams),
+		preload: ({ location }) =>
+			void broadcastCastQueries.broadcastProgram(
+				broadcastProgramSearchParams.parse(new URLSearchParams(location.search))
+					.key,
+			),
 		errorBoundary: true,
 	}),
 	page({
@@ -1413,8 +1426,6 @@ export const routes = [
 		component: lazy(
 			() => import("./features/tournament-organization/routes/org.new.tsx"),
 		),
-		remote: remote_features_tournament_organization_routes_org_new,
-		search: "all",
 	}),
 	page({
 		id: "features/tournament-organization/routes/org.$slug",
@@ -1426,8 +1437,16 @@ export const routes = [
 		component: lazy(
 			() => import("./features/tournament-organization/routes/org.$slug.tsx"),
 		),
-		remote: remote_features_tournament_organization_routes_org__slug,
-		search: "all",
+		preload: ({ params, location }) => {
+			void organizationQueries.organization(params.slug as string);
+			void organizationQueries.organizationEvents(
+				params.slug as string,
+				tournamentOrganizationSearchParams.parse(
+					new URLSearchParams(location.search),
+				),
+			);
+			void organizationQueries.organizationBannedUsers(params.slug as string);
+		},
 		index: true,
 	}),
 	page({
@@ -1442,8 +1461,8 @@ export const routes = [
 			() =>
 				import("./features/tournament-organization/routes/org.$slug.edit.tsx"),
 		),
-		remote: remote_features_tournament_organization_routes_org__slug_edit,
-		search: "all",
+		preload: ({ params }) =>
+			void organizationQueries.organizationEditForm(params.slug as string),
 	}),
 	page({
 		id: "features/tournament-organization/routes/org.$slug.stats",
@@ -1457,8 +1476,8 @@ export const routes = [
 			() =>
 				import("./features/tournament-organization/routes/org.$slug.stats.tsx"),
 		),
-		remote: remote_features_tournament_organization_routes_org__slug_stats,
-		search: "all",
+		preload: ({ params }) =>
+			void organizationQueries.organizationStats(params.slug as string),
 	}),
 	page({
 		id: "features/info/routes/faq",

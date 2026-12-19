@@ -5,11 +5,10 @@ import { SendouButton } from "~/components/elements/Button";
 import { Mic, MicOff, TriangleAlert } from "~/components/icons/lucide";
 import type { BroadcastAudioFeed } from "~/features/broadcast/broadcast-types";
 import type * as AudioFeeds from "~/features/broadcast/core/AudioFeeds";
-import { useActionSubmit } from "~/hooks/useActionSubmit";
 import { useExternalStore } from "~/hooks/useExternalStore";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { useVolumeFader } from "../broadcast-cast-hooks";
-import { broadcastActionSchema } from "../broadcast-cast-schemas";
+import * as mutations from "../api/broadcast-cast-mutations";
+import { useCastMutation, useVolumeFader } from "../broadcast-cast-hooks";
 import type { BroadcastCaster } from "../broadcast-cast-types";
 import { castersOnFeed } from "../broadcast-cast-utils";
 import styles from "./CasterMixer.module.css";
@@ -101,7 +100,7 @@ export function CasterFeedsHealth(props: {
 
 function MuteAllButton(props: { areCastersMuted: boolean }) {
 	const { t } = useTranslation(["broadcast"]);
-	const { submit } = useActionSubmit(broadcastActionSchema);
+	const setCastersMuted = useCastMutation(mutations.setCastersMuted);
 
 	return (
 		<SendouButton
@@ -109,7 +108,7 @@ function MuteAllButton(props: { areCastersMuted: boolean }) {
 			variant={props.areCastersMuted ? "destructive" : "outlined"}
 			icon={props.areCastersMuted ? <MicOff /> : <Mic />}
 			onClick={() =>
-				submit("SET_CASTERS_MUTED", {
+				setCastersMuted({
 					areCastersMuted: !props.areCastersMuted,
 				})
 			}
@@ -162,11 +161,11 @@ function Fader(props: {
 	loudness: number;
 }) {
 	const { t } = useTranslation(["broadcast"]);
-	const { submit } = useActionSubmit(broadcastActionSchema);
+	const setCasterVolume = useCastMutation(mutations.setCasterVolume);
 	const { volume, change, release } = useVolumeFader({
 		saved: () => props.caster.volume,
 		save: (newVolume) =>
-			submit("SET_CASTER_VOLUME", {
+			setCasterVolume({
 				userId: props.caster.userId,
 				volume: newVolume,
 			}),

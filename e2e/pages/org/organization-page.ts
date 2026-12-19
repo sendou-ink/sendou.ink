@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import {
-	banUserActionSchema,
+	banUserFormSchema,
 	updateIsEstablishedSchema,
 } from "~/features/tournament-organization/tournament-organization-schemas";
 import { tournamentOrganizationPage } from "~/features/tournament-organization/tournament-organization-urls";
@@ -114,7 +114,7 @@ class BanUserDialog {
 
 	constructor(page: Page) {
 		this.page = page;
-		this.form = createFormHelpers(page, banUserActionSchema);
+		this.form = createFormHelpers(page, banUserFormSchema);
 		this.locators = {
 			dialog: page.getByRole("dialog"),
 		};

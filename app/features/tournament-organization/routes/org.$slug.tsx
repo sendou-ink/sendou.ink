@@ -1,6 +1,16 @@
 import { TZDate } from "@date-fns/tz";
+import type { RouteProps } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
-import { For, Loading, lazy, Show } from "solid-js";
+import {
+	type Accessor,
+	createContext,
+	createMemo,
+	For,
+	Loading,
+	lazy,
+	Show,
+	useContext,
+} from "solid-js";
 import { Alert } from "~/components/Alert";
 import { Avatar } from "~/components/Avatar";
 import { Divider } from "~/components/Divider";
@@ -37,14 +47,14 @@ import {
 	tournamentOrganizationStatsPage,
 } from "~/features/tournament-organization/tournament-organization-urls";
 import { SendouForm } from "~/form/SendouForm";
-import { useLoaderData } from "~/glue/matches";
 import { useUserIntlPreference } from "~/hooks/intl/useUserIntlPreference";
+import { useMetaTags } from "~/hooks/useMetaTags";
+import { type Mutation, useMutation } from "~/hooks/useMutation";
 import { useSearchParamPagination } from "~/hooks/useSearchParamPagination";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasPermission, useHasRole } from "~/modules/permissions/hooks";
+import { useLocationSearchParams } from "~/modules/search-params/hooks";
 import { databaseTimestampToDate } from "~/utils/dates";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags, type SerializeFrom } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import {
 	BLANK_IMAGE_URL,
@@ -53,19 +63,21 @@ import {
 	smallImageUrl,
 	tournamentPage,
 } from "~/utils/urls";
+import * as mutations from "../api/organization-mutations";
+import type {
+	ActiveOrganizationData,
+	OrganizationBannedUsers,
+	OrganizationEventsData,
+} from "../api/organization-queries";
+import * as queries from "../api/organization-queries";
 import { EventCalendar } from "../components/EventCalendar";
 import { SocialLinksList } from "../components/SocialLinksList";
-import type {
-	loader,
-	OrganizationPageLoaderData,
-} from "../loaders/org.$slug.server";
 import { TOURNAMENT_SERIES_EVENTS_PER_PAGE } from "../tournament-organization-constants";
 import { updateIsEstablishedSchema } from "../tournament-organization-schemas";
 import { tournamentOrganizationSearchParams } from "../tournament-organization-search-params";
 import styles from "./org.$slug.module.css";
 
-type LoaderData = OrganizationPageLoaderData;
-type SeriesData = NonNullable<LoaderData["series"]>;
+type SeriesData = NonNullable<OrganizationEventsData["series"]>;
 type LeaderboardEntry = NonNullable<SeriesData["leaderboard"]>[number];
 
 // lazy so the WebGL trophy renderer only loads for the few organizations with trophies
@@ -73,29 +85,13 @@ const OrgTrophyGrid = lazy(() => import("../components/OrgTrophyGrid"), {
 	export: "OrgTrophyGrid",
 });
 
-export const meta: MetaFunction<typeof loader> = (args) => {
-	if (!args.loaderData) return [];
-
-	return metaTags({
-		title: args.loaderData.organization.name,
-		location: args.location,
-		description: args.loaderData.isArchived
-			? undefined
-			: (args.loaderData.organization.description ?? undefined),
-		image: args.loaderData.organization.avatarUrl
-			? {
-					url: args.loaderData.organization.avatarUrl,
-					dimensions: { width: 124, height: 124 },
-				}
-			: undefined,
-	});
-};
-
 export const handle: SendouRouteHandle = {
 	i18n: ["badges", "org", "trophies"],
-	breadcrumb: ({ match }) => {
-		const data = match.loaderData as SerializeFrom<typeof loader> | undefined;
-
+	breadcrumb: async ({ match }) => {
+		// the page shows the query's error (a missing organization), the breadcrumb just leaves it out
+		const data = await queries
+			.organization(match.params.slug as string)
+			.catch(() => null);
 		if (!data) return [];
 
 		return [
@@ -119,26 +115,80 @@ export const handle: SendouRouteHandle = {
 	},
 };
 
-export default function TournamentOrganizationPage() {
-	const data = useLoaderData<typeof loader>();
+interface OrganizationPageValue {
+	organization: Accessor<ActiveOrganizationData>;
+	events: Accessor<OrganizationEventsData>;
+	bannedUsers: Accessor<OrganizationBannedUsers | null>;
+	archive: Mutation<[slug: string], unknown>;
+	delete: Mutation<[slug: string], unknown>;
+}
+
+const OrganizationPageContext = createContext<OrganizationPageValue>();
+
+export default function TournamentOrganizationPage(
+	props: RouteProps<"/org/:slug">,
+) {
+	const data = createMemo(() => queries.organization(props.params.slug));
+	// created here as the views calling them are gone once the data they change lands
+	const archive = useMutation(mutations.archiveOrganization);
+	const unarchive = useMutation(mutations.unarchiveOrganization);
+	const deleteOrganization = useMutation(mutations.deleteOrganization);
+
+	const activeOrganization = () => {
+		const value = data();
+
+		return value.isArchived ? null : value;
+	};
+
+	useMetaTags(() => {
+		const value = data();
+
+		return {
+			title: value.organization.name,
+			description: value.isArchived
+				? undefined
+				: (value.organization.description ?? undefined),
+			image: value.organization.avatarUrl
+				? {
+						url: value.organization.avatarUrl,
+						dimensions: { width: 124, height: 124 },
+					}
+				: undefined,
+		};
+	});
 
 	return (
 		<Show
-			when={data.isArchived ? data.organization : null}
-			fallback={<ActiveOrganization />}
+			when={activeOrganization()}
+			fallback={
+				<ArchivedOrganization
+					organization={data().organization}
+					onUnarchive={() => void unarchive(data().organization.slug)}
+				/>
+			}
 		>
-			{(organization) => <ArchivedOrganization organization={organization()} />}
+			{(organization) => (
+				<ActiveOrganization
+					organization={organization}
+					archive={archive}
+					delete={deleteOrganization}
+				/>
+			)}
 		</Show>
 	);
 }
 
-/** The loader data of an organization that isn't archived, for the components of its page. */
-function useActiveOrganizationData() {
-	return useLoaderData<typeof loader>() as LoaderData;
+/** The data and mutations of the page of an organization that isn't archived, for its components. */
+function useOrganizationPage() {
+	const value = useContext(OrganizationPageContext);
+	if (!value) throw new Error("useOrganizationPage outside of its page");
+
+	return value;
 }
 
 function ArchivedOrganization(props: {
 	organization: { name: string; avatarUrl: string | null };
+	onUnarchive: () => void;
 }) {
 	const { t } = useTranslation(["org"]);
 	const isAdmin = useHasRole("ADMIN");
@@ -153,7 +203,7 @@ function ArchivedOrganization(props: {
 			{isAdmin() ? (
 				<FormWithConfirm
 					dialogHeading={`Unarchive organization "${props.organization.name}"?`}
-					fields={[["_action", "UNARCHIVE_ORGANIZATION"]]}
+					onConfirm={props.onUnarchive}
 					submitButtonText="Unarchive"
 					submitButtonVariant="primary"
 				>
@@ -166,54 +216,93 @@ function ArchivedOrganization(props: {
 	);
 }
 
-function ActiveOrganization() {
-	const data = useActiveOrganizationData();
+function ActiveOrganization(props: {
+	organization: Accessor<ActiveOrganizationData>;
+	archive: OrganizationPageValue["archive"];
+	delete: OrganizationPageValue["delete"];
+}) {
+	const searchParams = useLocationSearchParams(
+		tournamentOrganizationSearchParams,
+	);
+	const slug = () => props.organization().organization.slug;
+	const events = createMemo(() =>
+		queries.organizationEvents(slug(), searchParams()),
+	);
+	const bannedUsers = createMemo(() => queries.organizationBannedUsers(slug()));
 
 	return (
-		<Main class="stack lg">
-			<LogoHeader />
-			<InfoTabs />
-			{data.organization.series.length > 0 ? (
-				<SeriesSelector series={data.organization.series} />
-			) : null}
-			<Show when={data.series} fallback={<AllTournamentsView />}>
-				{(series) => <SeriesView series={series()} />}
-			</Show>
-		</Main>
+		<Show when={events()}>
+			{(loadedEvents) => (
+				<OrganizationPageContext
+					value={{
+						organization: props.organization,
+						events: loadedEvents,
+						bannedUsers,
+						archive: props.archive,
+						delete: props.delete,
+					}}
+				>
+					<Main class="stack lg">
+						<LogoHeader />
+						<InfoTabs />
+						{props.organization().organization.series.length > 0 ? (
+							<SeriesSelector
+								series={props.organization().organization.series}
+							/>
+						) : null}
+						<Show
+							when={loadedEvents().series}
+							fallback={<AllTournamentsView />}
+						>
+							{(series) => <SeriesView series={series()} />}
+						</Show>
+					</Main>
+				</OrganizationPageContext>
+			)}
+		</Show>
 	);
 }
 
 function LogoHeader() {
 	const { t } = useTranslation(["common", "org"]);
-	const data = useActiveOrganizationData();
+	const page = useOrganizationPage();
 	const user = useUser();
-	const canEditOrganization = useHasPermission(() => data.organization, "EDIT");
+	const leave = useMutation(mutations.leaveOrganization);
+	const canEditOrganization = useHasPermission(
+		() => page.organization().organization,
+		"EDIT",
+	);
 
 	const currentMember = () => {
 		const userId = user()?.id;
 		return userId
-			? data.organization.members.find((m) => m.id === userId)
+			? page.organization().organization.members.find((m) => m.id === userId)
 			: undefined;
 	};
 	const isOrgAdmin = () => currentMember()?.role === "ADMIN";
 	const isSoleAdmin = () =>
 		isOrgAdmin() &&
-		data.organization.members.filter((m) => m.role === "ADMIN").length === 1;
+		page.organization().organization.members.filter((m) => m.role === "ADMIN")
+			.length === 1;
 
 	return (
 		<div class="stack horizontal md">
 			<Avatar
 				size="lg"
-				url={data.organization.avatarUrl ?? undefined}
+				url={page.organization().organization.avatarUrl ?? undefined}
 				loading="eager"
 			/>
 			<div class={["stack sm", styles.logoHeaderText]}>
-				<div class="text-xl font-bold">{data.organization.name}</div>
+				<div class="text-xl font-bold">
+					{page.organization().organization.name}
+				</div>
 				{canEditOrganization() || currentMember() ? (
 					<div class="stack horizontal sm items-start flex-wrap">
 						{canEditOrganization() ? (
 							<LinkButton
-								to={tournamentOrganizationEditPage(data.organization.slug)}
+								to={tournamentOrganizationEditPage(
+									page.organization().organization.slug,
+								)}
 								icon={<SquarePen />}
 								size="small"
 								variant="outlined"
@@ -224,7 +313,9 @@ function LogoHeader() {
 						) : null}
 						{isOrgAdmin() ? (
 							<LinkButton
-								to={tournamentOrganizationStatsPage(data.organization.slug)}
+								to={tournamentOrganizationStatsPage(
+									page.organization().organization.slug,
+								)}
 								icon={<ChartNoAxesColumn />}
 								size="small"
 								variant="outlined"
@@ -252,9 +343,11 @@ function LogoHeader() {
 							) : (
 								<FormWithConfirm
 									dialogHeading={t("org:leave.confirm", {
-										organizationName: data.organization.name,
+										organizationName: page.organization().organization.name,
 									})}
-									fields={[["_action", "LEAVE_ORGANIZATION"]]}
+									onConfirm={() =>
+										void leave(page.organization().organization.slug)
+									}
 									submitButtonText={t("org:leave.action")}
 								>
 									<SendouButton
@@ -270,7 +363,7 @@ function LogoHeader() {
 					</div>
 				) : null}
 				<div class="whitespace-pre-wrap text-sm text-lighter">
-					{data.organization.description}
+					{page.organization().organization.description}
 				</div>
 			</div>
 		</div>
@@ -279,14 +372,18 @@ function LogoHeader() {
 
 function InfoTabs() {
 	const { t } = useTranslation(["org", "trophies"]);
-	const data = useActiveOrganizationData();
+	const page = useOrganizationPage();
 	const isAdmin = useHasRole("ADMIN");
-	const canBanPlayers = useHasPermission(() => data.organization, "BAN");
+	const canBanPlayers = useHasPermission(
+		() => page.organization().organization,
+		"BAN",
+	);
 
 	const hasSocials = () =>
-		Boolean(data.organization.socials && data.organization.socials.length > 0);
+		(page.organization().organization.socials ?? []).length > 0;
 	const hasRewards = () =>
-		data.organization.badges.length > 0 || data.trophies.length > 0;
+		page.organization().organization.badges.length > 0 ||
+		page.organization().trophies.length > 0;
 
 	return (
 		<div>
@@ -309,7 +406,7 @@ function InfoTabs() {
 					>
 						{t("org:edit.form.rewards.title")}
 					</SendouTab>
-					{canBanPlayers() && data.bannedUsers ? (
+					{canBanPlayers() && page.bannedUsers() ? (
 						<SendouTab
 							id="banned-users"
 							icon={<Lock />}
@@ -325,21 +422,26 @@ function InfoTabs() {
 					) : null}
 				</SendouTabList>
 				<SendouTabPanel id="socials">
-					<SocialLinksList links={data.organization.socials ?? []} />
+					<SocialLinksList
+						links={page.organization().organization.socials ?? []}
+					/>
 				</SendouTabPanel>
 				<SendouTabPanel id="members">
 					<MembersList />
 				</SendouTabPanel>
 				<SendouTabPanel id="rewards">
 					<RewardsPanel
-						badges={data.organization.badges}
-						trophies={data.trophies}
+						badges={page.organization().organization.badges}
+						trophies={page.organization().trophies}
 					/>
 				</SendouTabPanel>
-				<Show when={data.bannedUsers}>
+				<Show when={page.bannedUsers()}>
 					{(bannedUsers) => (
 						<SendouTabPanel id="banned-users">
-							<BannedUsersList bannedUsers={bannedUsers()} />
+							<BannedUsersList
+								organizationSlug={page.organization().organization.slug}
+								bannedUsers={bannedUsers()}
+							/>
 						</SendouTabPanel>
 					)}
 				</Show>
@@ -354,8 +456,8 @@ function InfoTabs() {
 }
 
 function RewardsPanel(props: {
-	badges: LoaderData["organization"]["badges"];
-	trophies: LoaderData["trophies"];
+	badges: ActiveOrganizationData["organization"]["badges"];
+	trophies: ActiveOrganizationData["trophies"];
 }) {
 	const { t } = useTranslation(["org", "trophies"]);
 
@@ -384,7 +486,7 @@ function RewardsPanel(props: {
 }
 
 function AdminControls() {
-	const data = useActiveOrganizationData();
+	const page = useOrganizationPage();
 
 	return (
 		<div class="stack sm">
@@ -392,16 +494,22 @@ function AdminControls() {
 				class=""
 				schema={updateIsEstablishedSchema}
 				defaultValues={{
-					isEstablished: Boolean(data.organization.isEstablished),
+					organizationSlug: page.organization().organization.slug,
+					isEstablished: Boolean(
+						page.organization().organization.isEstablished,
+					),
 				}}
 				mode="autoSubmit"
+				mutation={mutations.updateIsEstablished}
 			>
 				{({ FormField }) => <FormField name="isEstablished" />}
 			</SendouForm>
-			{data.canBeArchived ? (
+			{page.organization().canBeArchived ? (
 				<FormWithConfirm
-					dialogHeading={`Archive organization "${data.organization.name}"?`}
-					fields={[["_action", "ARCHIVE_ORGANIZATION"]]}
+					dialogHeading={`Archive organization "${page.organization().organization.name}"?`}
+					onConfirm={() =>
+						void page.archive(page.organization().organization.slug)
+					}
 					submitButtonText="Archive"
 				>
 					<SendouButton variant="minimal-destructive">
@@ -414,8 +522,10 @@ function AdminControls() {
 				</div>
 			)}
 			<FormWithConfirm
-				dialogHeading={`Delete organization "${data.organization.name}"?`}
-				fields={[["_action", "DELETE_ORGANIZATION"]]}
+				dialogHeading={`Delete organization "${page.organization().organization.name}"?`}
+				onConfirm={() =>
+					void page.delete(page.organization().organization.slug)
+				}
 			>
 				<SendouButton variant="minimal-destructive">
 					Delete organization
@@ -427,11 +537,14 @@ function AdminControls() {
 
 function MembersList() {
 	const { t } = useTranslation(["org"]);
-	const data = useActiveOrganizationData();
+	const page = useOrganizationPage();
 
 	return (
 		<div class="stack sm text-sm">
-			<For each={data.organization.members} keyed={(member) => member.id}>
+			<For
+				each={page.organization().organization.members}
+				keyed={(member) => member.id}
+			>
 				{(member) => (
 					<UserLink user={member()} size="xs">
 						<div>
@@ -448,19 +561,17 @@ function MembersList() {
 }
 
 function AllTournamentsView() {
-	const data = useActiveOrganizationData();
+	const page = useOrganizationPage();
 
 	return (
 		<div class={styles.eventsContainer}>
 			<EventCalendar
-				organizationSlug={data.organization.slug}
-				month={data.month}
-				year={data.year}
-				events={data.events}
+				organizationSlug={page.organization().organization.slug}
+				month={page.events().month}
+				year={page.events().year}
+				events={page.events().events}
 				fallbackLogoUrl={
-					data.organization.avatarUrl
-						? data.organization.avatarUrl
-						: BLANK_IMAGE_URL
+					page.organization().organization.avatarUrl || BLANK_IMAGE_URL
 				}
 			/>
 			<EventsList filteredByMonth />
@@ -548,7 +659,7 @@ function SeriesHeader(props: { series: SeriesData }) {
 }
 
 function SeriesSelector(props: {
-	series: LoaderData["organization"]["series"];
+	series: ActiveOrganizationData["organization"]["series"];
 }) {
 	const { t } = useTranslation(["org"]);
 
@@ -567,7 +678,7 @@ function SeriesSelector(props: {
 }
 
 function SeriesButton(props: { children: JSX.Element; seriesId?: number }) {
-	const data = useActiveOrganizationData();
+	const page = useOrganizationPage();
 
 	return (
 		<LinkButton
@@ -575,7 +686,7 @@ function SeriesButton(props: { children: JSX.Element; seriesId?: number }) {
 			size="small"
 			preventScrollReset
 			to={tournamentOrganizationPage({
-				organizationSlug: data.organization.slug,
+				organizationSlug: page.organization().organization.slug,
 				seriesId: props.seriesId,
 			})}
 		>
@@ -586,7 +697,7 @@ function SeriesButton(props: { children: JSX.Element; seriesId?: number }) {
 
 function EventsList(props: { showYear?: boolean; filteredByMonth?: boolean }) {
 	const { t } = useTranslation(["org"]);
-	const data = useActiveOrganizationData();
+	const page = useOrganizationPage();
 	const { timeZone } = useUserIntlPreference();
 
 	const startMonth = (startsAt: number) => {
@@ -601,12 +712,16 @@ function EventsList(props: { showYear?: boolean; filteredByMonth?: boolean }) {
 
 	const events = () =>
 		props.filteredByMonth
-			? data.events.filter((event) => startMonth(event.startsAt) === data.month)
-			: data.events;
+			? page
+					.events()
+					.events.filter(
+						(event) => startMonth(event.startsAt) === page.events().month,
+					)
+			: page.events().events;
 	const pastEvents = () =>
-		events().filter((event) => event.startsAt < data.now);
+		events().filter((event) => event.startsAt < page.events().now);
 	const upcomingEvents = () =>
-		events().filter((event) => event.startsAt >= data.now);
+		events().filter((event) => event.startsAt >= page.events().now);
 
 	return (
 		<div class="w-full stack xs">
@@ -635,7 +750,7 @@ function SectionDivider(props: { children: JSX.Element }) {
 }
 
 function EventInfo(props: {
-	event: LoaderData["events"][number];
+	event: OrganizationEventsData["events"][number];
 	showYear?: boolean;
 }) {
 	return (
@@ -680,8 +795,8 @@ function EventInfo(props: {
 }
 
 function EventWinners(props: {
-	tournamentWinners: LoaderData["events"][number]["tournamentWinners"];
-	eventWinners: LoaderData["events"][number]["eventWinners"];
+	tournamentWinners: OrganizationEventsData["events"][number]["tournamentWinners"];
+	eventWinners: OrganizationEventsData["events"][number]["eventWinners"];
 }) {
 	const winners = () =>
 		props.tournamentWinners.length > 0

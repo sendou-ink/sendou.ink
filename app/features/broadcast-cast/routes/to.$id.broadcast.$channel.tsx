@@ -1,8 +1,9 @@
-import { revalidate, useNavigate } from "@solidjs/router";
+import { type RouteProps, revalidate, useNavigate } from "@solidjs/router";
 import { dynamic, type JSX } from "@solidjs/web";
 import * as R from "remeda";
 import {
 	type Accessor,
+	createContext,
 	createEffect,
 	createMemo,
 	createSignal,
@@ -11,8 +12,8 @@ import {
 	onSettled,
 	Show,
 	Switch,
+	useContext,
 } from "solid-js";
-import { ActionButton } from "~/components/ActionButton";
 import { Alert } from "~/components/Alert";
 import {
 	announcements,
@@ -38,7 +39,7 @@ import {
 	SendouTabPanel,
 	SendouTabs,
 } from "~/components/elements/Tabs";
-import { toastQueue } from "~/components/elements/Toast";
+import { FormWithConfirm } from "~/components/FormWithConfirm";
 import { InfoPopover } from "~/components/InfoPopover";
 import { InviteLinkInput } from "~/components/InviteLinkInput";
 import {
@@ -116,13 +117,6 @@ import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import * as streamQueueMutations from "~/features/tournament-stream-queue/api/tournament-stream-queue-mutations";
 import { StreamQueueDialog } from "~/features/tournament-stream-queue/components/StreamQueueDialog";
 import { SendouForm } from "~/form/SendouForm";
-import {
-	type ClientActionArgs,
-	data as withStatus,
-} from "~/glue/client-action";
-import { useLoaderData } from "~/glue/matches";
-import { isRouteErrorResponse } from "~/glue/types";
-import { useActionSubmit } from "~/hooks/useActionSubmit";
 import { useAutoRerender } from "~/hooks/useAutoRerender";
 import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
@@ -130,7 +124,6 @@ import { useSearchParam } from "~/modules/search-params/hooks";
 import { StreamDeckKeys } from "~/modules/stream-deck/components/StreamDeckKeys";
 import { StreamDeckSetup } from "~/modules/stream-deck/components/StreamDeckSetup";
 import type * as StreamDeck from "~/modules/stream-deck/stream-deck";
-import type { SerializeFrom } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import {
 	BROADCAST_OVERLAYS_DOC_LINK,
@@ -138,6 +131,12 @@ import {
 	tournamentAdminPage,
 	tournamentMatchPage,
 } from "~/utils/urls";
+import * as mutations from "../api/broadcast-cast-mutations";
+import type {
+	BroadcastDashboardData,
+	BroadcastOwnProgramData,
+} from "../api/broadcast-cast-queries";
+import * as queries from "../api/broadcast-cast-queries";
 import {
 	broadcastClipTitle,
 	useClipSources,
@@ -149,10 +148,14 @@ import {
 	BROADCAST_SCENE_DURATIONS_MS,
 	CAST_PRODUCER_RULES,
 } from "../broadcast-cast-constants";
-import { useStreamDeckFaces } from "../broadcast-cast-hooks";
+import {
+	CastChannelContext,
+	useCastChannel,
+	useCastMutation,
+	useStreamDeckFaces,
+} from "../broadcast-cast-hooks";
 import { ADVANCE_ICONS, SCENE_ICONS } from "../broadcast-cast-icons";
 import {
-	broadcastActionSchema,
 	broadcastCastersFormSchema,
 	broadcastHeadlineFormSchema,
 	broadcastNowPlayingFormSchema,
@@ -178,38 +181,9 @@ import * as CastChannel from "../core/CastChannel";
 import * as CastStreamDeck from "../core/CastStreamDeck";
 import * as CastTake from "../core/CastTake";
 import * as TeamShowcase from "../core/TeamShowcase";
-import type { loader } from "../loaders/to.$id.broadcast.$channel.server";
 import styles from "./to.$id.broadcast.$channel.module.css";
 
 const QUEUE_DRAG_DISTANCE_PX = 5;
-const NOT_DONE_TOAST_MS = 8_000;
-
-/**
- * An action the server can't be reached for (it is restarting for a deploy, the network dropped) is told as not done
- * instead of replacing the dashboard with an error page. Its error status also skips the revalidation, which would
- * fail the same way.
- */
-export async function clientAction({ serverAction }: ClientActionArgs) {
-	try {
-		return await serverAction();
-	} catch (error) {
-		// a redirect, e.g. the toast of a stale Take, or an answer such as not logged in anymore
-		if (
-			error instanceof Response ||
-			(isRouteErrorResponse(error) && error.status < 500)
-		) {
-			throw error;
-		}
-
-		const { t } = useTranslation(["broadcast"]);
-		toastQueue.add(
-			{ message: t("broadcast:dashboard.notDone"), variant: "error" },
-			{ timeout: NOT_DONE_TOAST_MS },
-		);
-		return withStatus(null, { status: 503 });
-	}
-}
-
 export const handle: SendouRouteHandle = {
 	i18n: ["broadcast", "q"],
 	showScanner: true,
@@ -223,15 +197,43 @@ const TAB_ICONS: Record<DashboardTab, LucideIcon> = {
 	theme: Palette,
 };
 
-export default function BroadcastDashboardPage() {
-	const data = useLoaderData<typeof loader>();
+/** The dashboard's data and the producer's own OBS URL, for its components. */
+const BroadcastDashboardContext = createContext<{
+	data: Accessor<BroadcastDashboardData>;
+	program: Accessor<BroadcastOwnProgramData>;
+}>();
+
+export default function BroadcastDashboardPage(
+	props: RouteProps<"/to/:id/broadcast/:channel">,
+) {
+	const tournament = useTournament();
+	const data = createMemo(() =>
+		queries.broadcastDashboard(props.params.id, props.params.channel),
+	);
+	const program = createMemo(() =>
+		queries.broadcastOwnProgram(props.params.id, props.params.channel),
+	);
 
 	// remounts per channel so a switch doesn't carry the previous channel's stream, selection and clips over
 	return (
-		<Show when={data.channel.slug} keyed>
-			{(_slug) => <BroadcastDashboard />}
-		</Show>
+		<BroadcastDashboardContext value={{ data, program }}>
+			<CastChannelContext
+				value={() => ({
+					tournamentId: tournament().ctx.id,
+					channel: data().channel.slug,
+				})}
+			>
+				<Show when={data().channel.slug} keyed>
+					{(_slug) => <BroadcastDashboard />}
+				</Show>
+			</CastChannelContext>
+		</BroadcastDashboardContext>
 	);
+}
+
+/** The dashboard's data (`queries.broadcastDashboard`), an accessor. */
+function useDashboardData() {
+	return useContext(BroadcastDashboardContext)!.data;
 }
 
 /**
@@ -242,10 +244,10 @@ export default function BroadcastDashboardPage() {
 function BroadcastDashboard() {
 	const { t } = useTranslation(["broadcast"]);
 	const tournament = useTournament();
-	const data = useLoaderData<typeof loader>();
+	const data = useDashboardData();
 	const pageArgs = () => ({
 		tournamentId: tournament().ctx.id,
-		slug: data.channel.slug,
+		slug: data().channel.slug,
 	});
 	const channels = () => CastChannel.list(tournament().ctx.castAccounts);
 	const feedStore = AudioFeeds.createStore();
@@ -253,7 +255,7 @@ function BroadcastDashboard() {
 	const { state, connection, isConnected, isOutdated, clockOffsetMs } =
 		useBroadcastStream({
 			url: () => broadcastStreamUrl({ ...pageArgs(), role: "dashboard" }),
-			initialState: () => data.state as CastBroadcastState,
+			initialState: () => data().state as CastBroadcastState,
 			onMessage: (message) => clipSender.onMessage(message),
 		});
 	const capturedBefore = useCapturedBefore();
@@ -285,12 +287,14 @@ function BroadcastDashboard() {
 	// elsewhere the OBS sources get the clips from the scanner's browser, out of this dashboard's sight
 	const isClipOnSources = (clipId: string) =>
 		!isClipSender() || isOnEverySource(clipSender.statuses(), clipId);
-	const { submit: submitScene } = useActionSubmit(broadcastActionSchema);
+	const setScene = useCastMutation(mutations.setScene);
+	const takeNext = useCastMutation(mutations.take);
+	const addToQueue = useCastMutation(mutations.addToQueue);
+	const setAdvance = useCastMutation(mutations.setAdvance);
 	useSceneHotkeys({
 		selected: () => selected().scene,
 		isDisabled: (scene) => isSceneMissingMatch(state(), scene),
-		onSelect: (scene) =>
-			submitScene("SET_SCENE", { itemId: selected().id, scene }),
+		onSelect: (scene) => setScene({ itemId: selected().id, scene }),
 	});
 	const pressTake = useTakePress({ state, clockOffsetMs });
 	const streamDeckKeys = () =>
@@ -303,7 +307,7 @@ function BroadcastDashboard() {
 		switch (key.type) {
 			case "scene":
 				if (key.scene !== selected().scene) {
-					submitScene("SET_SCENE", {
+					setScene({
 						itemId: selected().id,
 						scene: key.scene,
 					});
@@ -311,12 +315,12 @@ function BroadcastDashboard() {
 				return;
 			case "take":
 				if (canControl() && pressTake()) {
-					submitScene("TAKE", takeFields(state()));
+					takeNext(takeFields(state()));
 				}
 				return;
 			case "queueItem":
 				if (key.nextItemId === null) {
-					submitScene("ADD_TO_QUEUE");
+					addToQueue({});
 					// the item queued gets the id after the last one given
 					setSelectedItemId(state().lastItemId + 1);
 				} else {
@@ -324,7 +328,7 @@ function BroadcastDashboard() {
 				}
 				return;
 			case "advance":
-				submitScene("SET_ADVANCE", {
+				setAdvance({
 					itemId: key.itemId,
 					advance: key.nextAdvance,
 				});
@@ -358,7 +362,7 @@ function BroadcastDashboard() {
 							<h1 class="text-lg">
 								{channels().length > 1
 									? t("broadcast:title")
-									: `${t("broadcast:title")} · ${data.channel.name}`}
+									: `${t("broadcast:title")} · ${data().channel.name}`}
 							</h1>
 							<ChannelSwitcher channels={channels()} />
 						</div>
@@ -451,7 +455,6 @@ function BroadcastDashboard() {
 						canTake={take().canTake && canControl()}
 						onPress={pressTake}
 						class={styles.take}
-						formClassName={styles.takeForm}
 					/>
 					<AutoTake state={state()} take={take()} isDisabled={!canControl()} />
 					<SendouButton
@@ -529,7 +532,7 @@ function BroadcastDashboard() {
 					<SendouTabPanel id="setup">
 						<Setup
 							state={state()}
-							program={data.program}
+							program={useContext(BroadcastDashboardContext)!.program()}
 							statuses={clipSender.statuses()}
 							streamDeckFaces={streamDeckFaces()}
 						/>
@@ -554,7 +557,7 @@ function ChannelSwitcher(props: { channels: BroadcastChannel[] }) {
 	const { t } = useTranslation(["broadcast"]);
 	const tournament = useTournament();
 	const user = useUser();
-	const data = useLoaderData<typeof loader>();
+	const data = useDashboardData();
 	const navigate = useNavigate();
 	const canAddChannel = () =>
 		tournament().isOrganizer(user()) && !tournament().ctx.isFinalized;
@@ -568,7 +571,7 @@ function ChannelSwitcher(props: { channels: BroadcastChannel[] }) {
 							<SendouChipRadio
 								name="broadcast-channel"
 								value={channel().slug}
-								checked={channel().slug === data.channel.slug}
+								checked={channel().slug === data().channel.slug}
 								onChange={() =>
 									navigate(
 										broadcastDashboardPage({
@@ -598,15 +601,22 @@ function ChannelSwitcher(props: { channels: BroadcastChannel[] }) {
 	);
 }
 
-/** The chat of the featured match comes from the loader, so it reloads as another match gets featured. */
+/** The chat of the featured match comes from a query, so it reloads as another match gets featured. */
 function useRevalidateOnFeaturedMatchChange(
 	featuredMatchId: Accessor<number | null>,
 ) {
-	const data = useLoaderData<typeof loader>();
-	const isStale = createMemo(() => featuredMatchId() !== data.featuredMatchId);
+	const data = useDashboardData();
+	const isStale = createMemo(
+		() => featuredMatchId() !== data().featuredMatchId,
+	);
 
 	createEffect(isStale, (stale) => {
-		if (stale) void revalidate();
+		if (stale) {
+			void revalidate([
+				queries.broadcastDashboard.key,
+				queries.broadcastChatRooms.key,
+			]);
+		}
 	});
 }
 
@@ -766,7 +776,7 @@ function StatusIcon(props: {
 function FeaturedMatch(props: { state: CastBroadcastState }) {
 	const { t } = useTranslation(["broadcast", "q"]);
 	const tournament = useTournament();
-	const data = useLoaderData<typeof loader>();
+	const data = useDashboardData();
 
 	return (
 		<Show
@@ -789,7 +799,7 @@ function FeaturedMatch(props: { state: CastBroadcastState }) {
 			{(match) => {
 				const progress = () => match().progress.next;
 				const joinInfo = () =>
-					data.featuredMatchId === match().id ? data.joinInfo : null;
+					data().featuredMatchId === match().id ? data().joinInfo : null;
 				const teams = () =>
 					`${match().teams[0]?.name ?? t("broadcast:overlay.tbd")} ${progress().scores[0]}–${progress().scores[1]} ${match().teams[1]?.name ?? t("broadcast:overlay.tbd")}`;
 
@@ -875,7 +885,7 @@ function FeaturedMatchAlerts(props: { state: CastBroadcastState }) {
 function StreamQueueControls(props: { state: CastBroadcastState }) {
 	const { t } = useTranslation(["broadcast", "tournament"]);
 	const tournament = useTournament();
-	const data = useLoaderData<typeof loader>();
+	const data = useDashboardData();
 	const nextMatch = useMutation(streamQueueMutations.nextMatch);
 	const queue = () => props.state.streamQueue;
 	const queuedAfterUpNext = () => queue().queuedCount - 1;
@@ -888,7 +898,7 @@ function StreamQueueControls(props: { state: CastBroadcastState }) {
 	return (
 		<Show when={!tournament().ctx.isFinalized}>
 			<div class={styles.queueControls} data-testid="broadcast-up-next">
-				<StreamQueueDialog channel={data.channel}>
+				<StreamQueueDialog channel={data().channel}>
 					<Show
 						when={queue().upNext}
 						fallback={t("tournament:streamQueue.title")}
@@ -979,8 +989,8 @@ function StreamQueueControls(props: { state: CastBroadcastState }) {
 									void nextMatch({
 										tournamentId: tournament().ctx.id,
 										channel: {
-											platform: data.channel.platform,
-											account: data.channel.account,
+											platform: data().channel.platform,
+											account: data().channel.account,
 										},
 										matchId: upNext().id,
 									})
@@ -1080,35 +1090,35 @@ function InkColors(props: {
 		matchId: props.match.id,
 		resultCount: props.match.progress.live.resultCount,
 	});
+	const setSwapSides = useCastMutation(mutations.setSwapSides);
+	const setInk = useCastMutation(mutations.setInk);
 
 	return (
 		<div class="stack sm">
 			<div class={styles.inkTeams}>
 				<InkTeam side={sides()[0]} colors={colors()} />
-				<ActionButton
-					schema={broadcastActionSchema}
-					action="SET_SWAP_SIDES"
-					fields={{
-						swapSides: !props.state.swapSides,
-						matchId: props.match.id,
-					}}
+				<SendouButton
 					variant="outlined"
 					size="miniscule"
 					icon={<ArrowLeftRight />}
 					isDisabled={props.isDisabled}
+					isPending={setSwapSides.pending()}
 					testId="broadcast-swap-sides"
+					onClick={() =>
+						void setSwapSides({
+							swapSides: !props.state.swapSides,
+							matchId: props.match.id,
+						})
+					}
 				>
 					{t("broadcast:dashboard.sides.swap")}
-				</ActionButton>
+				</SendouButton>
 				<InkTeam side={sides()[1]} colors={colors()} />
 			</div>
 			<div class={styles.inkSwatches}>
 				{/* each swatch split the way the game's HUD has it, Alpha's color on the left */}
 				{BROADCAST_INK_COLORS.map((color) => (
-					<ActionButton
-						schema={broadcastActionSchema}
-						action="SET_INK"
-						fields={{ key: color.key, ...gameOnAir() }}
+					<SendouButton
 						variant="minimal"
 						class={[
 							styles.inkSwatch,
@@ -1116,20 +1126,17 @@ function InkColors(props: {
 						]
 							.filter(Boolean)
 							.join(" ")}
-						formClassName={styles.inkSwatchForm}
 						title={t(`broadcast:ink.${color.key}`)}
 						aria-label={t(`broadcast:ink.${color.key}`)}
 						isDisabled={props.isDisabled}
 						testId={`broadcast-ink-${color.key}`}
+						onClick={() => void setInk({ key: color.key, ...gameOnAir() })}
 					>
 						<span style={{ background: color.a }} />
 						<span style={{ background: color.b }} />
-					</ActionButton>
+					</SendouButton>
 				))}
-				<ActionButton
-					schema={broadcastActionSchema}
-					action="SET_INK"
-					fields={gameOnAir()}
+				<SendouButton
 					variant="minimal"
 					icon={<X />}
 					class={[
@@ -1139,11 +1146,11 @@ function InkColors(props: {
 					]
 						.filter(Boolean)
 						.join(" ")}
-					formClassName={styles.inkSwatchForm}
 					title={t("broadcast:dashboard.ink.clear")}
 					aria-label={t("broadcast:dashboard.ink.clear")}
 					isDisabled={props.isDisabled}
 					testId="broadcast-ink-clear"
+					onClick={() => void setInk(gameOnAir())}
 				/>
 			</div>
 		</div>
@@ -1179,6 +1186,7 @@ function ResultsNotOnAir(props: {
 	const notOnAirCount = () =>
 		props.match.progress.next.resultCount -
 		props.match.progress.live.resultCount;
+	const showResults = useCastMutation(mutations.showResults);
 	const scores = () => ({
 		count: notOnAirCount(),
 		live: props.match.progress.live.scores.join("–"),
@@ -1193,20 +1201,21 @@ function ResultsNotOnAir(props: {
 						? t("broadcast:dashboard.resultsNotOnAir", scores())
 						: t("broadcast:dashboard.resultsNotOnAirOfOnAirMatch", scores())}
 				</span>
-				<ActionButton
-					schema={broadcastActionSchema}
-					action="SHOW_RESULTS"
-					fields={{
-						matchId: props.match.id,
-						resultCount: props.match.progress.next.resultCount,
-					}}
+				<SendouButton
 					size="small"
 					variant="outlined"
 					isDisabled={props.isDisabled}
+					isPending={showResults.pending()}
 					testId="broadcast-show-results-button"
+					onClick={() =>
+						void showResults({
+							matchId: props.match.id,
+							resultCount: props.match.progress.next.resultCount,
+						})
+					}
 				>
 					{t("broadcast:dashboard.showResults")}
-				</ActionButton>
+				</SendouButton>
 			</div>
 		</Show>
 	);
@@ -1309,6 +1318,7 @@ function AutoTake(props: {
 	isDisabled: boolean;
 }) {
 	const { t } = useTranslation(["broadcast"]);
+	const setAdvance = useCastMutation(mutations.setAdvance);
 
 	return (
 		<Switch
@@ -1328,19 +1338,20 @@ function AutoTake(props: {
 								: t("broadcast:dashboard.onGameEnd")}
 						</span>
 					)}
-					<ActionButton
-						schema={broadcastActionSchema}
-						action="SET_ADVANCE"
-						fields={{ itemId: props.state.next.id, advance: "take" }}
+					<SendouButton
 						size="small"
 						variant="outlined-destructive"
 						icon={<Pause />}
 						title={t("broadcast:dashboard.holdHint")}
 						isDisabled={props.isDisabled}
+						isPending={setAdvance.pending()}
 						testId="broadcast-hold-button"
+						onClick={() =>
+							void setAdvance({ itemId: props.state.next.id, advance: "take" })
+						}
 					>
 						{t("broadcast:dashboard.hold")}
-					</ActionButton>
+					</SendouButton>
 				</div>
 			}
 		>
@@ -1378,7 +1389,8 @@ function Queue(props: {
 	isClipOnSources: (clipId: string) => boolean;
 }) {
 	const { t } = useTranslation(["broadcast"]);
-	const { submit } = useActionSubmit(broadcastActionSchema);
+	const moveInQueue = useCastMutation(mutations.moveInQueue);
+	const addToQueue = useCastMutation(mutations.addToQueue);
 	// shown until the state with the move applied arrives over the stream
 	const [move, setMove] = createSignal<{
 		state: CastBroadcastState;
@@ -1452,7 +1464,7 @@ function Queue(props: {
 
 		const toIndex = current.overIndex;
 		setMove({ state: props.state, itemId: current.itemId, toIndex });
-		submit("MOVE_IN_QUEUE", { itemId: current.itemId, toIndex });
+		moveInQueue({ itemId: current.itemId, toIndex });
 	};
 
 	const cancelDrag = () => {
@@ -1563,7 +1575,7 @@ function Queue(props: {
 				icon={<Plus />}
 				class={styles.queueAdd}
 				onClick={() => {
-					submit("ADD_TO_QUEUE");
+					addToQueue({});
 					// the item queued gets the id after the last one given
 					props.onSelect(props.state.lastItemId + 1);
 				}}
@@ -1640,6 +1652,7 @@ function QueueTab(props: {
 
 		return null;
 	};
+	const removeFromQueue = useCastMutation(mutations.removeFromQueue);
 	const detail = () => {
 		const item = props.item;
 
@@ -1721,16 +1734,15 @@ function QueueTab(props: {
 					</Show>
 				</button>
 				{props.isSelected ? (
-					<ActionButton
-						schema={broadcastActionSchema}
-						action="REMOVE_FROM_QUEUE"
-						fields={{ itemId: props.item.id }}
+					<SendouButton
 						variant="minimal-destructive"
 						size="miniscule"
 						shape="square"
 						icon={<X />}
 						aria-label={t("broadcast:dashboard.queue.remove")}
+						isPending={removeFromQueue.pending()}
 						testId={`broadcast-queue-remove-${props.idx}`}
+						onClick={() => void removeFromQueue({ itemId: props.item.id })}
 					/>
 				) : null}
 			</div>
@@ -1759,7 +1771,7 @@ function QueueGap(props: {
 	item: CastProducerState;
 }) {
 	const { t } = useTranslation(["broadcast"]);
-	const { submit } = useActionSubmit(broadcastActionSchema);
+	const setAdvance = useCastMutation(mutations.setAdvance);
 	const gameCue = () =>
 		Producer.gameCue(CAST_PRODUCER_RULES, props.before, props.item);
 	const options = () =>
@@ -1827,7 +1839,7 @@ function QueueGap(props: {
 									icon={<Icon size={16} />}
 									isActive={advance === current()}
 									onAction={() =>
-										submit("SET_ADVANCE", { itemId: props.item.id, advance })
+										setAdvance({ itemId: props.item.id, advance })
 									}
 								>
 									{hint(advance)}
@@ -1849,6 +1861,17 @@ function SceneEditor(props: {
 	scannerClips: ScannerClip[] | null;
 }) {
 	const { t } = useTranslation(["broadcast"]);
+	const setScene = useCastMutation(mutations.setScene);
+	const [pendingScene, setPendingScene] = createSignal<CastScene | null>(null);
+
+	const selectScene = async (scene: CastScene) => {
+		setPendingScene(scene);
+		try {
+			await setScene({ itemId: props.selected.id, scene });
+		} finally {
+			setPendingScene(null);
+		}
+	};
 
 	return (
 		<div class={styles.editor}>
@@ -1858,10 +1881,7 @@ function SceneEditor(props: {
 					liveScene={props.state.live.scene}
 					isDisabled={(scene) => isSceneMissingMatch(props.state, scene)}
 					renderTile={(scene, tile) => (
-						<ActionButton
-							schema={broadcastActionSchema}
-							action="SET_SCENE"
-							fields={{ itemId: props.selected.id, scene }}
+						<SendouButton
 							class={tile.class}
 							isDisabled={tile.isDisabled}
 							title={
@@ -1870,9 +1890,11 @@ function SceneEditor(props: {
 									: undefined
 							}
 							testId={`broadcast-scene-${scene}`}
+							isPending={pendingScene() === scene}
+							onClick={() => void selectScene(scene)}
 						>
 							{tile.children}
-						</ActionButton>
+						</SendouButton>
 					)}
 				/>
 				{props.state.match ? null : (
@@ -1915,7 +1937,7 @@ function Property(props: { label: string; children: JSX.Element }) {
 
 function TransitionProperty(props: { selected: CastProducerState }) {
 	const { t } = useTranslation(["broadcast"]);
-	const { submit } = useActionSubmit(broadcastActionSchema);
+	const setTransition = useCastMutation(mutations.setTransition);
 
 	return (
 		<Property label={t("broadcast:dashboard.transition")}>
@@ -1926,7 +1948,7 @@ function TransitionProperty(props: { selected: CastProducerState }) {
 						value={transition}
 						checked={props.selected.transition === transition}
 						onChange={() =>
-							submit("SET_TRANSITION", {
+							setTransition({
 								itemId: props.selected.id,
 								transition,
 							})
@@ -1945,23 +1967,23 @@ function BracketProperties(props: {
 	selected: CastProducerState;
 }) {
 	const { t } = useTranslation(["broadcast"]);
-	const data = useLoaderData<typeof loader>();
+	const data = useDashboardData();
 	const tournament = useTournament();
-	const { submit } = useActionSubmit(broadcastActionSchema);
+	const setBracket = useCastMutation(mutations.setBracket);
 	const showableIdxs = () => BracketFocus.showableBracketIdxs(tournament());
 	const shownIdx = () =>
 		BracketFocus.resolveBracketIdx({
 			pickedIdx: props.selected.bracketIdx,
 			featuredMatchBracketIdx:
-				props.state.match?.id === data.featuredMatchId
-					? data.featuredMatchBracketIdx
+				props.state.match?.id === data().featuredMatchId
+					? data().featuredMatchBracketIdx
 					: null,
 			showableIdxs: showableIdxs(),
 		});
 	const roundNames = () => {
 		const idx = shownIdx();
 
-		return idx === null ? undefined : data.eliminationRoundNames[idx];
+		return idx === null ? undefined : data().eliminationRoundNames[idx];
 	};
 	const eliminationType = () => {
 		const idx = shownIdx();
@@ -2000,9 +2022,7 @@ function BracketProperties(props: {
 							name="broadcast-bracket"
 							value="featured"
 							checked={props.selected.bracketIdx === null}
-							onChange={() =>
-								submit("SET_BRACKET", { itemId: props.selected.id })
-							}
+							onChange={() => setBracket({ itemId: props.selected.id })}
 						>
 							{t("broadcast:dashboard.bracket.followFeatured")}
 						</SendouChipRadio>
@@ -2013,7 +2033,7 @@ function BracketProperties(props: {
 									value={String(bracketIdx)}
 									checked={props.selected.bracketIdx === bracketIdx}
 									onChange={() =>
-										submit("SET_BRACKET", {
+										setBracket({
 											itemId: props.selected.id,
 											bracketIdx,
 										})
@@ -2059,7 +2079,7 @@ function BracketSideProperty(props: {
 	selected: CastProducerState;
 }) {
 	const { t } = useTranslation(["broadcast"]);
-	const { submit } = useActionSubmit(broadcastActionSchema);
+	const setBracketSide = useCastMutation(mutations.setBracketSide);
 	const items = (): Array<{ id: BroadcastBracketSideFocus; name: string }> => [
 		...(props.canHide
 			? [
@@ -2098,7 +2118,7 @@ function BracketSideProperty(props: {
 						key === "hidden" ||
 						key === "remaining"
 					) {
-						submit("SET_BRACKET_SIDE", {
+						setBracketSide({
 							itemId: props.selected.id,
 							side: props.side,
 							focus: key,
@@ -2127,7 +2147,7 @@ function ClipProperty(props: {
 	scannerClips: ScannerClip[] | null;
 }) {
 	const { t } = useTranslation(["broadcast"]);
-	const { submit } = useActionSubmit(broadcastActionSchema);
+	const setClip = useCastMutation(mutations.setClip);
 	const picked = () => props.selected.clip ?? null;
 
 	return (
@@ -2152,7 +2172,7 @@ function ClipProperty(props: {
 						picked={picked()}
 						clips={scannerClips()}
 						onPick={(clip) =>
-							submit("SET_CLIP", {
+							setClip({
 								itemId: props.selected.id,
 								clip: clip ?? undefined,
 							})
@@ -2173,7 +2193,7 @@ function TeamProperty(props: {
 }) {
 	const { t } = useTranslation(["broadcast"]);
 	const tournament = useTournament();
-	const { submit } = useActionSubmit(broadcastActionSchema);
+	const setTeam = useCastMutation(mutations.setTeam);
 	const items = () => {
 		const featuredSides = props.state.match
 			? matchSides(props.state.match, "next", props.state)
@@ -2204,7 +2224,7 @@ function TeamProperty(props: {
 				selectedKey={props.selected.teamPick}
 				onSelectionChange={(key) => {
 					if (typeof key === "number" || key === "left" || key === "right") {
-						submit("SET_TEAM", { itemId: props.selected.id, teamPick: key });
+						setTeam({ itemId: props.selected.id, teamPick: key });
 					}
 				}}
 				search={{ placeholder: t("broadcast:dashboard.team.search") }}
@@ -2225,28 +2245,28 @@ function TeamProperty(props: {
 
 function TeamShowcaseProperty(props: { selected: CastProducerState }) {
 	const { t } = useTranslation(["broadcast"]);
-	const data = useLoaderData<typeof loader>();
-	const { submit } = useActionSubmit(broadcastActionSchema);
+	const data = useDashboardData();
+	const setTeamShowcase = useCastMutation(mutations.setTeamShowcase);
 	const shown = () =>
 		TeamShowcase.resolve({
 			picked: props.selected.teamShowcase,
-			availableTypes: data.teamShowcases,
+			availableTypes: data().teamShowcases,
 		});
 
 	return (
-		<Show when={data.teamShowcases.length >= 2}>
+		<Show when={data().teamShowcases.length >= 2}>
 			<Property label={t("broadcast:dashboard.teamShowcase")}>
 				<SendouChipRadioGroup
 					aria-label={t("broadcast:dashboard.teamShowcase")}
 				>
-					<For each={data.teamShowcases}>
+					<For each={data().teamShowcases}>
 						{(teamShowcase) => (
 							<SendouChipRadio
 								name="broadcast-team-showcase"
 								value={teamShowcase}
 								checked={shown() === teamShowcase}
 								onChange={() =>
-									submit("SET_TEAM_SHOWCASE", {
+									setTeamShowcase({
 										itemId: props.selected.id,
 										teamShowcase,
 									})
@@ -2264,7 +2284,7 @@ function TeamShowcaseProperty(props: { selected: CastProducerState }) {
 
 function DurationProperty(props: { selected: CastProducerState }) {
 	const { t } = useTranslation(["broadcast"]);
-	const { submit } = useActionSubmit(broadcastActionSchema);
+	const setDuration = useCastMutation(mutations.setDuration);
 	const durations = () => BROADCAST_SCENE_DURATIONS_MS[props.selected.scene];
 
 	return (
@@ -2279,9 +2299,7 @@ function DurationProperty(props: { selected: CastProducerState }) {
 							name="broadcast-duration"
 							value="untilTake"
 							checked={props.selected.durationMs === null}
-							onChange={() =>
-								submit("SET_DURATION", { itemId: props.selected.id })
-							}
+							onChange={() => setDuration({ itemId: props.selected.id })}
 						>
 							{t("broadcast:dashboard.duration.untilTake")}
 						</SendouChipRadio>
@@ -2292,7 +2310,7 @@ function DurationProperty(props: { selected: CastProducerState }) {
 									value={String(durationMs)}
 									checked={props.selected.durationMs === durationMs}
 									onChange={() =>
-										submit("SET_DURATION", {
+										setDuration({
 											itemId: props.selected.id,
 											durationMs,
 										})
@@ -2318,7 +2336,11 @@ function HeadlineForm(props: { headline: string }) {
 	return (
 		<SendouForm
 			schema={broadcastHeadlineFormSchema}
-			defaultValues={{ headline: props.headline || null }}
+			mutation={mutations.updateHeadline}
+			defaultValues={{
+				...useCastChannel(),
+				headline: props.headline || null,
+			}}
 			submitButtonSize="small"
 			fullWidth
 		>
@@ -2331,7 +2353,11 @@ function NowPlayingForm(props: { nowPlaying: string }) {
 	return (
 		<SendouForm
 			schema={broadcastNowPlayingFormSchema}
-			defaultValues={{ nowPlaying: props.nowPlaying || null }}
+			mutation={mutations.updateNowPlaying}
+			defaultValues={{
+				...useCastChannel(),
+				nowPlaying: props.nowPlaying || null,
+			}}
 			submitButtonSize="small"
 			fullWidth
 		>
@@ -2345,7 +2371,9 @@ function CastersForm(props: { state: CastBroadcastState }) {
 	return (
 		<SendouForm
 			schema={broadcastCastersFormSchema}
+			mutation={mutations.updateCasters}
 			defaultValues={{
+				...useCastChannel(),
 				casters: props.state.settings.casters.map((caster) => ({
 					userId: caster.userId,
 					vdoNinjaUrl: caster.vdoNinjaUrl,
@@ -2364,7 +2392,9 @@ function ObsAudioForm(props: { obsAudio: BroadcastObsAudio | null }) {
 	return (
 		<SendouForm
 			schema={broadcastObsAudioFormSchema}
+			mutation={mutations.updateObsAudio}
 			defaultValues={{
+				...useCastChannel(),
 				inputName: props.obsAudio?.inputName ?? null,
 				port: props.obsAudio?.port ?? BROADCAST_OBS_WEBSOCKET_DEFAULT_PORT,
 				password: props.obsAudio?.password ?? null,
@@ -2386,11 +2416,13 @@ function ObsAudioForm(props: { obsAudio: BroadcastObsAudio | null }) {
 function Setup(props: {
 	state: CastBroadcastState;
 	/** The user's OBS URL for the channel, `null` until generated. */
-	program: SerializeFrom<typeof loader>["program"];
+	program: BroadcastOwnProgramData;
 	statuses: ClipTransfer.ClipPeerStatus[];
 	streamDeckFaces: StreamDeck.KeyFace[];
 }) {
 	const { t } = useTranslation(["broadcast", "common"]);
+	const pointProgram = useCastMutation(mutations.pointProgram);
+	const regenerateProgramKey = useCastMutation(mutations.regenerateProgramKey);
 	const sourceCount = () => props.state.health.sources;
 
 	return (
@@ -2414,15 +2446,15 @@ function Setup(props: {
 					when={props.program}
 					fallback={
 						<div class="stack sm items-start">
-							<ActionButton
-								schema={broadcastActionSchema}
-								action="POINT_PROGRAM"
+							<SendouButton
 								size="small"
 								icon={<KeyRound />}
+								isPending={pointProgram.pending()}
 								testId="broadcast-generate-key-button"
+								onClick={() => void pointProgram({})}
 							>
 								{t("broadcast:dashboard.setup.generateKey")}
-							</ActionButton>
+							</SendouButton>
 						</div>
 					}
 				>
@@ -2434,55 +2466,68 @@ function Setup(props: {
 							/>
 							<div class="stack horizontal sm flex-wrap">
 								{program().isShowingThis ? null : (
-									<ActionButton
-										schema={broadcastActionSchema}
-										action="POINT_PROGRAM"
-										size="small"
-										icon={<MonitorUp />}
-										confirm={
-											program().showing
-												? {
-														dialogHeading: t(
-															"broadcast:dashboard.setup.pointProgramHeading",
-															program().showing!,
-														),
-														description: t(
-															"broadcast:dashboard.setup.pointProgramDescription",
-															program().showing!,
-														),
-														submitButtonText: t(
-															"broadcast:dashboard.setup.pointProgram",
-														),
-													}
-												: undefined
+									<Show
+										when={program().showing}
+										fallback={
+											<SendouButton
+												size="small"
+												icon={<MonitorUp />}
+												isPending={pointProgram.pending()}
+												testId="broadcast-point-program-button"
+												onClick={() => void pointProgram({})}
+											>
+												{t("broadcast:dashboard.setup.pointProgram")}
+											</SendouButton>
 										}
-										testId="broadcast-point-program-button"
 									>
-										{t("broadcast:dashboard.setup.pointProgram")}
-									</ActionButton>
+										{(showing) => (
+											<FormWithConfirm
+												dialogHeading={t(
+													"broadcast:dashboard.setup.pointProgramHeading",
+													showing(),
+												)}
+												description={t(
+													"broadcast:dashboard.setup.pointProgramDescription",
+													showing(),
+												)}
+												submitButtonText={t(
+													"broadcast:dashboard.setup.pointProgram",
+												)}
+												onConfirm={() => void pointProgram({})}
+											>
+												<SendouButton
+													size="small"
+													icon={<MonitorUp />}
+													testId="broadcast-point-program-button"
+												>
+													{t("broadcast:dashboard.setup.pointProgram")}
+												</SendouButton>
+											</FormWithConfirm>
+										)}
+									</Show>
 								)}
-								<ActionButton
-									schema={broadcastActionSchema}
-									action="REGENERATE_PROGRAM_KEY"
-									size="small"
-									variant="minimal-destructive"
-									icon={<RefreshCw />}
-									confirm={{
-										dialogHeading: t(
-											"broadcast:dashboard.setup.regenerateKeyHeading",
-										),
-										description: t(
-											"broadcast:dashboard.setup.regenerateKeyDescription",
-										),
-										submitButtonText: t(
-											"broadcast:dashboard.setup.regenerateKey",
-										),
-										submitButtonVariant: "destructive",
-									}}
-									testId="broadcast-regenerate-key-button"
+								<FormWithConfirm
+									dialogHeading={t(
+										"broadcast:dashboard.setup.regenerateKeyHeading",
+									)}
+									description={t(
+										"broadcast:dashboard.setup.regenerateKeyDescription",
+									)}
+									submitButtonText={t(
+										"broadcast:dashboard.setup.regenerateKey",
+									)}
+									submitButtonVariant="destructive"
+									onConfirm={() => void regenerateProgramKey({})}
 								>
-									{t("broadcast:dashboard.setup.regenerateKey")}
-								</ActionButton>
+									<SendouButton
+										size="small"
+										variant="minimal-destructive"
+										icon={<RefreshCw />}
+										testId="broadcast-regenerate-key-button"
+									>
+										{t("broadcast:dashboard.setup.regenerateKey")}
+									</SendouButton>
+								</FormWithConfirm>
 							</div>
 						</div>
 					)}
@@ -2625,8 +2670,8 @@ function ClipOverlays(props: { statuses: ClipTransfer.ClipPeerStatus[] }) {
 /** What theme the overlays wear, its CSS and weapon images being set in the designer. */
 function Theme(props: { state: CastBroadcastState; designUrl: string }) {
 	const { t } = useTranslation(["broadcast", "forms"]);
-	const data = useLoaderData<typeof loader>();
-	const presetKey = () => data.themePresetKey;
+	const data = useDashboardData();
+	const presetKey = () => data().themePresetKey;
 	const isDefault = () =>
 		!props.state.settings.css &&
 		Object.keys(props.state.settings.variables).length === 0;

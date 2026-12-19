@@ -2,19 +2,12 @@ import { Show } from "solid-js";
 import { Alert } from "~/components/Alert";
 import { Main } from "~/components/Main";
 import { SendouForm } from "~/form/SendouForm";
+import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
+import * as mutations from "../api/organization-mutations";
 import { newOrganizationSchema } from "../tournament-organization-schemas";
-
-export const meta: MetaFunction = (args) => {
-	return metaTags({
-		title: "New organization",
-		location: args.location,
-	});
-};
 
 export const handle: SendouRouteHandle = {
 	i18n: ["org"],
@@ -23,6 +16,8 @@ export const handle: SendouRouteHandle = {
 export default function NewOrganizationPage() {
 	const isTournamentAdder = useHasRole("TOURNAMENT_ADDER");
 	const { t } = useTranslation(["org"]);
+
+	useMetaTags(() => ({ title: "New organization" }));
 
 	return (
 		<Show
@@ -34,7 +29,11 @@ export default function NewOrganizationPage() {
 			}
 		>
 			<Main halfWidth>
-				<SendouForm title={t("org:new.heading")} schema={newOrganizationSchema}>
+				<SendouForm
+					title={t("org:new.heading")}
+					schema={newOrganizationSchema}
+					mutation={mutations.createOrganization}
+				>
 					{({ FormField }) => <FormField name="name" />}
 				</SendouForm>
 			</Main>

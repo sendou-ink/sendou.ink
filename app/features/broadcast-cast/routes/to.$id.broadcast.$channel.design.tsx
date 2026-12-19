@@ -1,3 +1,4 @@
+import type { RouteProps } from "@solidjs/router";
 import { createEffect, createMemo, createSignal, onSettled } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouSwitch } from "~/components/elements/Switch";
@@ -29,13 +30,14 @@ import {
 } from "~/features/broadcast/components/ThemeEditor";
 import { useTournament } from "~/features/tournament/tournament-context";
 import { useUnsavedChangesChecker } from "~/form/UnsavedChangesGuard";
-import { useLoaderData } from "~/glue/matches";
 import { createSeededSignal } from "~/hooks/seeded-signal";
-import { useActionSubmit } from "~/hooks/useActionSubmit";
+import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParamsTyped } from "~/modules/search-params/hooks";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { BROADCAST_OVERLAYS_DOC_LINK } from "~/utils/urls";
+import * as mutations from "../api/broadcast-cast-mutations";
+import * as queries from "../api/broadcast-cast-queries";
 import {
 	BROADCAST_DESIGN_BEST_OF,
 	BROADCAST_DESIGN_BRACKET_FOCUSES,
@@ -52,7 +54,6 @@ import {
 	BROADCAST_THEME_FONTS,
 	type BROADCAST_THEME_STYLESHEETS,
 } from "../broadcast-cast-constants";
-import { broadcastActionSchema } from "../broadcast-cast-schemas";
 import { broadcastDesignSearchParams } from "../broadcast-cast-search-params";
 import {
 	BROADCAST_THEME_PRESETS,
@@ -65,7 +66,6 @@ import {
 import type { CastBroadcastState, CastScene } from "../broadcast-cast-types";
 import { ScenePicker, useSceneHotkeys } from "../components/ScenePicker";
 import * as DesignScenario from "../core/DesignScenario";
-import type { loader } from "../loaders/to.$id.broadcast.$channel.design.server";
 import styles from "./to.$id.broadcast.$channel.design.module.css";
 
 export const handle: SendouRouteHandle = {
@@ -106,13 +106,17 @@ const EVERYWHERE_STYLESHEETS: Stylesheet[] = ["Stinger"];
  * the search params (scene, name lengths, bracket type...): a preset to start from, settings of every scene and of the
  * scene previewed, and custom CSS for the rest.
  */
-export default function BroadcastDesignPage() {
+export default function BroadcastDesignPage(
+	props: RouteProps<"/to/:id/broadcast/:channel/design">,
+) {
 	const { t } = useTranslation(["broadcast", "common", "contributions"]);
 	const tournament = useTournament();
-	const data = useLoaderData<typeof loader>();
+	const data = createMemo(() =>
+		queries.broadcastDesign(props.params.id, props.params.channel),
+	);
 	const pageArgs = () => ({
 		tournamentId: tournament().ctx.id,
-		slug: data.channel.slug,
+		slug: data().channel.slug,
 	});
 	const [params, setScenario] = useSearchParamsTyped(
 		broadcastDesignSearchParams,
@@ -130,41 +134,38 @@ export default function BroadcastDesignPage() {
 	};
 	// the theme as the page loaded, what the draft is compared to
 	const [savedTheme] = createSeededSignal(() =>
-		withPresetSettings(data.settings),
+		withPresetSettings(data().settings),
 	);
 	const { draft, setDraft, isChanged, hasErrors } = useThemeDraft(savedTheme);
 	const [weaponImages, setWeaponImages] = createSeededSignal(
-		() => data.settings.weaponImages,
+		() => data().settings.weaponImages,
 	);
 	const takenAt = Date.now();
 	const [rehearsals, setRehearsals] = createSignal(0);
-	const { submit, state: submitState } = useActionSubmit(
-		broadcastActionSchema,
-		{ encType: "application/json" },
-	);
+	const updateTheme = useMutation(mutations.updateTheme);
 
 	const isDirty = () =>
-		isChanged() || weaponImages() !== data.settings.weaponImages;
+		isChanged() || weaponImages() !== data().settings.weaponImages;
 	const isTooLong = () => draft().text.length > BROADCAST_CSS_MAX_LENGTH;
 	useUnsavedChangesChecker(
 		(navigation) =>
 			isDirty() &&
 			// saving goes back to the dashboard
-			submitState() === "idle" &&
+			!updateTheme.pending() &&
 			(!navigation ||
 				navigation.currentLocation.pathname !==
 					navigation.nextLocation.pathname),
 	);
 
-	const isLogoBroken = useIsBrokenImage(() => data.tournament.logoUrl);
+	const isLogoBroken = useIsBrokenImage(() => data().tournament.logoUrl);
 	const state = createMemo(() =>
 		DesignScenario.build({
 			scenario: scenario(),
 			tournament: isLogoBroken()
-				? { ...data.tournament, logoUrl: "" }
-				: data.tournament,
+				? { ...data().tournament, logoUrl: "" }
+				: data().tournament,
 			settings: {
-				...data.settings,
+				...data().settings,
 				css: draft().css,
 				variables: draft().variables,
 				weaponImages: weaponImages(),
@@ -179,10 +180,12 @@ export default function BroadcastDesignPage() {
 	});
 
 	const save = () =>
-		submit("UPDATE_THEME", {
+		void updateTheme({
+			tournamentId: tournament().ctx.id,
+			channel: data().channel.slug,
 			weaponImages: weaponImages(),
 			variables: draft().variables,
-			css: draft().css || undefined,
+			...(draft().css ? { css: draft().css } : {}),
 		});
 
 	const sceneStylesheets = () => SCENE_STYLESHEETS[scenario().scene];
@@ -206,7 +209,7 @@ export default function BroadcastDesignPage() {
 						<ArrowLeft />
 					</a>
 					<h1 class="text-lg">
-						{t("broadcast:design.title")} · {data.channel.name}
+						{t("broadcast:design.title")} · {data().channel.name}
 					</h1>
 				</div>
 				<div class="stack horizontal sm items-center">
@@ -227,10 +230,7 @@ export default function BroadcastDesignPage() {
 					<SendouButton
 						onClick={save}
 						isDisabled={
-							!isDirty() ||
-							hasErrors() ||
-							isTooLong() ||
-							submitState() !== "idle"
+							!isDirty() || hasErrors() || isTooLong() || updateTheme.pending()
 						}
 						testId="broadcast-design-save"
 					>

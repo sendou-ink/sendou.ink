@@ -2,9 +2,10 @@ import { SendouButton } from "~/components/elements/Button";
 import { SendouDialog } from "~/components/elements/Dialog";
 import { SendouForm } from "~/form/SendouForm";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { banUserActionSchema } from "../tournament-organization-schemas";
+import * as mutations from "../api/organization-mutations";
+import { banUserFormSchema } from "../tournament-organization-schemas";
 
-export function BanUserModal() {
+export function BanUserModal(props: { organizationSlug: string }) {
 	const { t } = useTranslation(["org"]);
 
 	return (
@@ -17,7 +18,11 @@ export function BanUserModal() {
 			}
 			showCloseButton
 		>
-			<SendouForm schema={banUserActionSchema}>
+			<SendouForm
+				schema={banUserFormSchema}
+				defaultValues={{ organizationSlug: props.organizationSlug }}
+				mutation={mutations.banUser}
+			>
 				{({ FormField }) => (
 					<>
 						<FormField name="userId" />

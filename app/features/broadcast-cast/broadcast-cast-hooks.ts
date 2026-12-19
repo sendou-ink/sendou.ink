@@ -1,15 +1,18 @@
 import type { TFunction } from "i18next";
 import {
 	type Accessor,
+	createContext,
 	createEffect,
 	createMemo,
 	createSignal,
 	useContext,
 } from "solid-js";
+import { toastQueue } from "~/components/elements/Toast";
 import { ChevronsLeft, ListOrdered, ListPlus } from "~/components/icons/lucide";
 import { BroadcastObsAudioContext } from "~/features/broadcast/broadcast-obs-audio-context";
 import { formatClock } from "~/features/broadcast/broadcast-utils";
 import * as ObsWebSocket from "~/features/broadcast/core/ObsWebSocket";
+import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type * as StreamDeck from "~/modules/stream-deck/stream-deck";
 import { BROADCAST_VOLUME_SAVE_INTERVAL_MS } from "./broadcast-cast-constants";
@@ -18,6 +21,53 @@ import type * as CastStreamDeck from "./core/CastStreamDeck";
 
 /** How long a released fader keeps its value at most while waiting for the state with it saved. */
 const RELEASED_VOLUME_HOLD_MS = 3000;
+const NOT_DONE_TOAST_MS = 8_000;
+
+/** The cast channel a dashboard mutation acts on. */
+interface CastChannelRef {
+	tournamentId: number;
+	channel: string;
+}
+
+/** The cast channel the broadcast dashboard controls, for its mutations (see {@link useCastMutation}). */
+export const CastChannelContext = createContext<Accessor<CastChannelRef>>();
+
+/** The cast channel the dashboard controls, as the `tournamentId` and `channel` default values of its forms. */
+export function useCastChannel() {
+	return useContext(CastChannelContext)!();
+}
+
+/**
+ * A mutation of `api/broadcast-cast-mutations.ts` for the dashboard to call with its arguments but the cast channel,
+ * which comes from {@link CastChannelContext}. A call the server can't be reached for (it is restarting for a deploy,
+ * the network dropped) is told as not done, as what is live may not be what the dashboard shows.
+ */
+export function useCastMutation<
+	TInput extends { tournamentId: unknown; channel: unknown },
+	TResult,
+>(mutation: (input: TInput) => Promise<TResult>) {
+	const { t } = useTranslation(["broadcast"]);
+	const castChannel = useContext(CastChannelContext);
+
+	return useMutation(
+		async (input: Omit<TInput, "tournamentId" | "channel">) => {
+			try {
+				return await mutation({
+					...withoutUndefined(input),
+					...castChannel!(),
+				} as unknown as TInput);
+			} catch (error) {
+				if (isAnswerOfServer(error)) throw error;
+
+				toastQueue.add(
+					{ message: t("broadcast:dashboard.notDone"), variant: "error" },
+					{ timeout: NOT_DONE_TOAST_MS },
+				);
+				return undefined;
+			}
+		},
+	);
+}
 
 /**
  * Mutes the capture card in OBS through its WebSocket server while the scene on screen covers the game footage, and
@@ -204,4 +254,20 @@ function keyFace(
 				isDisabled: key.isDisabled,
 			};
 	}
+}
+
+// server function arguments can't hold `undefined`, an optional argument is left out instead
+function withoutUndefined<T extends object>(input: T) {
+	return Object.fromEntries(
+		Object.entries(input).filter(([, value]) => value !== undefined),
+	) as T;
+}
+
+/** A redirect (an error toast) or an answer such as not logged in anymore, rather than the server out of reach. */
+function isAnswerOfServer(error: unknown) {
+	if (error instanceof Response) return true;
+
+	const status = (error as { status?: unknown } | null)?.status;
+
+	return typeof status === "number" && status < 500;
 }

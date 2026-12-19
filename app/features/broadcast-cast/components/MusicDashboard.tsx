@@ -25,10 +25,9 @@ import type {
 } from "~/features/broadcast/broadcast-types";
 import { formatClock } from "~/features/broadcast/broadcast-utils";
 import * as MusicPlayback from "~/features/broadcast/core/MusicPlayback";
-import { useActionSubmit } from "~/hooks/useActionSubmit";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { useVolumeFader } from "../broadcast-cast-hooks";
-import { broadcastActionSchema } from "../broadcast-cast-schemas";
+import * as mutations from "../api/broadcast-cast-mutations";
+import { useCastMutation, useVolumeFader } from "../broadcast-cast-hooks";
 import styles from "./MusicDashboard.module.css";
 
 type MusicLibrary = ReturnType<typeof useMusicLibrary>;
@@ -48,7 +47,15 @@ export function MusicControls(props: {
 	onShowLibrary: () => void;
 }) {
 	const { t } = useTranslation(["broadcast"]);
-	const { submit } = useActionSubmit(broadcastActionSchema);
+	const skipMusic = useCastMutation(mutations.skipMusic);
+	const pauseMusic = useCastMutation(mutations.pauseMusic);
+	const playMusic = useCastMutation(mutations.playMusic);
+	const stopMusic = useCastMutation(mutations.stopMusic);
+	const setMusicShuffle = useCastMutation(mutations.setMusicShuffle);
+	const setMusicVolume = useCastMutation(mutations.setMusicVolume);
+	const setMusicVolumeUnderCasters = useCastMutation(
+		mutations.setMusicVolumeUnderCasters,
+	);
 	const libraryTracks = () => props.library.tracks() ?? [];
 	const playing = createMemo(() =>
 		props.now === null ? null : MusicPlayback.current(props.music, props.now),
@@ -133,7 +140,7 @@ export function MusicControls(props: {
 							onClick={() => {
 								const current = playing();
 								if (current) {
-									submit("SKIP_MUSIC", {
+									skipMusic({
 										direction: "previous",
 										trackId: current.track.id,
 									});
@@ -146,7 +153,7 @@ export function MusicControls(props: {
 								size="small"
 								shape="square"
 								icon={<Pause />}
-								onClick={() => submit("PAUSE_MUSIC")}
+								onClick={() => pauseMusic({})}
 								aria-label={t("broadcast:dashboard.music.pause")}
 								testId="broadcast-music-pause"
 							/>
@@ -156,7 +163,7 @@ export function MusicControls(props: {
 								shape="square"
 								icon={<Play />}
 								isDisabled={tracksToPlay().length === 0}
-								onClick={() => submit("PLAY_MUSIC", { tracks: tracksToPlay() })}
+								onClick={() => playMusic({ tracks: tracksToPlay() })}
 								aria-label={t("broadcast:dashboard.music.play")}
 								testId="broadcast-music-play"
 							/>
@@ -170,7 +177,7 @@ export function MusicControls(props: {
 							onClick={() => {
 								const current = playing();
 								if (current) {
-									submit("SKIP_MUSIC", {
+									skipMusic({
 										direction: "next",
 										trackId: current.track.id,
 									});
@@ -184,7 +191,7 @@ export function MusicControls(props: {
 							shape="square"
 							icon={<Square />}
 							isDisabled={!props.music}
-							onClick={() => submit("STOP_MUSIC")}
+							onClick={() => stopMusic({})}
 							aria-label={t("broadcast:dashboard.music.stop")}
 						/>
 						<SendouButton
@@ -193,9 +200,7 @@ export function MusicControls(props: {
 							shape="square"
 							icon={<Shuffle />}
 							isDisabled={!props.music}
-							onClick={() =>
-								submit("SET_MUSIC_SHUFFLE", { isShuffled: !isShuffled() })
-							}
+							onClick={() => setMusicShuffle({ isShuffled: !isShuffled() })}
 							aria-label={t("broadcast:dashboard.music.shuffle")}
 							aria-pressed={isShuffled() ? "true" : "false"}
 							title={t("broadcast:dashboard.music.shuffle")}
@@ -208,16 +213,14 @@ export function MusicControls(props: {
 								<VolumeSlider
 									label={volumeLabel()}
 									saved={music().volume}
-									save={(volume) => submit("SET_MUSIC_VOLUME", { volume })}
+									save={(volume) => setMusicVolume({ volume })}
 									testId="broadcast-music-volume"
 								/>
 								{props.hasCasters ? (
 									<VolumeSlider
 										label={t("broadcast:dashboard.music.volumeCastersUnmuted")}
 										saved={music().volumeUnderCasters ?? music().volume}
-										save={(volume) =>
-											submit("SET_MUSIC_VOLUME_UNDER_CASTERS", { volume })
-										}
+										save={(volume) => setMusicVolumeUnderCasters({ volume })}
 										testId="broadcast-music-volume-under-casters"
 									/>
 								) : null}
@@ -245,7 +248,8 @@ export function MusicLibraryPanel(props: {
 	library: MusicLibrary;
 }) {
 	const { t } = useTranslation(["broadcast"]);
-	const { submit } = useActionSubmit(broadcastActionSchema);
+	const stopMusic = useCastMutation(mutations.stopMusic);
+	const setMusicTracks = useCastMutation(mutations.setMusicTracks);
 	const [isAdding, setIsAdding] = createSignal(false);
 	const [problems, setProblems] = createSignal<
 		Array<{ name: string; problem: MusicFileProblem }>
@@ -262,8 +266,8 @@ export function MusicLibraryPanel(props: {
 		const changed = await change();
 		if (!wasPlaying) return;
 
-		if (changed.length === 0) submit("STOP_MUSIC");
-		else submit("SET_MUSIC_TRACKS", { tracks: changed });
+		if (changed.length === 0) stopMusic({});
+		else setMusicTracks({ tracks: changed });
 	};
 
 	const add = async (files: File[]) => {

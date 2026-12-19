@@ -1,31 +1,30 @@
+import type { RouteProps } from "@solidjs/router";
+import { createMemo } from "solid-js";
 import { BroadcastProgram } from "~/features/broadcast/components/BroadcastProgram";
-import { useLoaderData } from "~/glue/matches";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags } from "~/utils/remix";
+import { useMetaTags } from "~/hooks/useMetaTags";
 import type { SendouRouteHandle } from "~/utils/remix.server";
+import * as queries from "../api/broadcast-cast-queries";
 import { CAST_SCENE_SET } from "../components/CastScene";
-import type { loader } from "../loaders/to.$id.broadcast.$channel.program.server";
 
 export const handle: SendouRouteHandle = {
 	i18n: ["broadcast"],
 	bare: true,
 };
 
-export const meta: MetaFunction = (args) => {
-	return metaTags({
-		title: "Broadcast overlay",
-		location: args.location,
-	});
-};
+export default function BroadcastOverlayPage(
+	props: RouteProps<"/to/:id/broadcast/:channel/program">,
+) {
+	const data = createMemo(() =>
+		queries.broadcastChannelProgram(props.params.id, props.params.channel),
+	);
 
-export default function BroadcastOverlayPage() {
-	const data = useLoaderData<typeof loader>();
+	useMetaTags(() => ({ title: "Broadcast overlay" }));
 
 	return (
 		<BroadcastProgram
 			sceneSet={CAST_SCENE_SET}
-			broadcast={{ tournamentId: data.tournamentId, slug: data.slug }}
-			initialState={data.state}
+			broadcast={{ tournamentId: data().tournamentId, slug: data().slug }}
+			initialState={data().state}
 		/>
 	);
 }

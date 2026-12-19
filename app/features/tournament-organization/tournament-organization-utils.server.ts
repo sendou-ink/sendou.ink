@@ -1,18 +1,14 @@
 import * as v from "valibot";
-import type { LoaderFunctionArgs } from "~/utils/http";
-import { notFoundIfNullish, parseParams } from "~/utils/remix.server";
+import { badRequest, notFoundIfNullish } from "~/utils/remix.server";
 import * as TournamentOrganizationRepository from "./TournamentOrganizationRepository.server";
 
-const organizationParamsSchema = v.object({
-	slug: v.string(),
-});
-
-/** The organization of the route's `slug` param, 404 if there is none or it is archived (unless `allowArchived`). */
-export async function organizationFromParams(
-	params: LoaderFunctionArgs["params"],
+/** The organization with the `slug`, 404 if there is none or it is archived (unless `allowArchived`). */
+export async function organizationBySlug(
+	slug: string,
 	{ allowArchived = false }: { allowArchived?: boolean } = {},
 ) {
-	const { slug } = parseParams({ params, schema: organizationParamsSchema });
+	if (!v.is(v.string(), slug)) badRequest();
+
 	const organization = await TournamentOrganizationRepository.findBySlug(slug);
 
 	return notFoundIfNullish(

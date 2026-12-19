@@ -2,6 +2,7 @@
 
 import { reload } from "@solidjs/web";
 import * as v from "valibot";
+import * as broadcastCastQueries from "~/features/broadcast-cast/api/broadcast-cast-queries";
 import { updateCastAccounts as saveCastAccounts } from "~/features/broadcast-cast/broadcast-cast-utils.server";
 import * as LiveStream from "~/features/live-streams/core/LiveStream";
 import type { StreamAccount } from "~/features/live-streams/live-streams-constants";
@@ -23,7 +24,6 @@ import {
 	fieldErrors,
 } from "~/form/mutation.server";
 import { fieldErrorsFromIssues } from "~/form/parse.server";
-import { loaderRevalidationKey } from "~/glue/route-table";
 import { DuplicateEntryError } from "~/utils/errors";
 import { errorToast, errorToastIfFalsy } from "~/utils/remix.server";
 import * as StreamQueue from "../core/StreamQueue";
@@ -48,10 +48,7 @@ const STREAM_QUEUE_KEYS = [
 	queries.streamQueueBoard.key,
 	tournamentMatchQueries.tournamentMatch.key,
 	...tournamentQueries.TOURNAMENT_LAYOUT_KEYS,
-	// XXX: drop once the broadcast dashboard is on queries
-	loaderRevalidationKey(
-		"features/broadcast-cast/routes/to.$id.broadcast.$channel",
-	),
+	broadcastCastQueries.broadcastDashboard.key,
 ];
 
 /**

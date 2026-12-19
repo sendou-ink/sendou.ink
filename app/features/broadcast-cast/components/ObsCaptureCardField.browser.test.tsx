@@ -167,6 +167,8 @@ function renderField(
 		<SendouForm
 			schema={broadcastObsAudioFormSchema}
 			defaultValues={{
+				tournamentId: 1,
+				channel: "sendouink",
 				port: defaults.port ?? 4455,
 				password: defaults.password ?? null,
 				inputName: defaults.inputName ?? null,

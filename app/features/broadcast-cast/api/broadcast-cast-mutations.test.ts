@@ -8,23 +8,14 @@ import type { BroadcastMusicTrack } from "~/features/broadcast/broadcast-types";
 import * as BroadcastHub from "~/features/broadcast/core/BroadcastHub.server";
 import * as MusicPlayback from "~/features/broadcast/core/MusicPlayback";
 import { tournamentFromDB } from "~/features/tournament-bracket/core/Tournament.server";
-import { assertResponseErrored, wrappedAction } from "~/utils/Test";
-import type { broadcastActionSchema } from "../broadcast-cast-schemas";
+import { assertResponseErrored, callMutationAnswer } from "~/utils/Test";
 import type {
 	BroadcastClip,
 	CastBroadcastSettings,
 	CastProducerState,
 } from "../broadcast-cast-types";
 import * as CastChannel from "../core/CastChannel";
-import { action as broadcastAction } from "./to.$id.broadcast.$channel.server";
-
-const broadcast = wrappedAction<typeof broadcastActionSchema>({
-	action: broadcastAction,
-});
-const broadcastForm = wrappedAction<typeof broadcastActionSchema>({
-	action: broadcastAction,
-	isJsonSubmission: true,
-});
+import * as mutations from "./broadcast-cast-mutations";
 
 const users = UserFactory.pool();
 const players = UserFactory.pool();
@@ -55,156 +46,96 @@ const tracks: BroadcastMusicTrack[] = [
 
 const STARTED_AT = new Date("2026-11-21T12:00:00Z").getTime();
 
-type ActionBody = Parameters<typeof broadcast>[0];
+type DashboardMutationName = Exclude<keyof typeof mutations, "addCastChannels">;
+
+/** A dashboard mutation with a valid argument, called on a tournament's cast channel. */
+interface DashboardCall {
+	call: (tournamentId: number, user?: number) => Promise<unknown>;
+	isRefusedWhenStale: boolean;
+}
 
 /**
- * A valid body of each action, every one of them, `stale` the same based on a staged item gone on air (the first Take
- * puts item 2 on air) or a Take no longer the latest. Submitted as SendouForm does when `isForm`.
+ * Every dashboard mutation with a valid argument. `staleable` ones are refused the same based on a staged item gone on
+ * air (the first Take puts item 2 on air) or a Take no longer the latest.
  */
-const EVERY_ACTION: {
-	[Name in ActionBody["_action"]]: {
-		body: Extract<ActionBody, { _action: Name }>;
-		stale?: Extract<ActionBody, { _action: Name }>;
-		isForm?: boolean;
-	};
-} = {
-	SET_SCENE: {
-		body: { _action: "SET_SCENE", itemId: 2, scene: "bracket" },
-		stale: { _action: "SET_SCENE", itemId: 2, scene: "bracket" },
-	},
-	SET_TRANSITION: {
-		body: { _action: "SET_TRANSITION", itemId: 2, transition: "cut" },
-		stale: { _action: "SET_TRANSITION", itemId: 2, transition: "cut" },
-	},
-	SET_INK: {
-		body: {
-			_action: "SET_INK",
-			key: "greenPink",
-			matchId: 1,
-			resultCount: 0,
-		},
-	},
-	SET_SWAP_SIDES: {
-		body: { _action: "SET_SWAP_SIDES", swapSides: true, matchId: 1 },
-	},
-	SET_BRACKET: {
-		body: { _action: "SET_BRACKET", itemId: 2, bracketIdx: 0 },
-		stale: { _action: "SET_BRACKET", itemId: 2, bracketIdx: 0 },
-	},
-	SET_BRACKET_SIDE: {
-		body: {
-			_action: "SET_BRACKET_SIDE",
-			itemId: 2,
-			side: "winners",
-			focus: "hidden",
-		},
-		stale: {
-			_action: "SET_BRACKET_SIDE",
-			itemId: 2,
-			side: "winners",
-			focus: "hidden",
-		},
-	},
-	SET_TEAM: {
-		body: { _action: "SET_TEAM", itemId: 2, teamPick: "right" },
-		stale: { _action: "SET_TEAM", itemId: 2, teamPick: "right" },
-	},
-	SET_TEAM_SHOWCASE: {
-		body: {
-			_action: "SET_TEAM_SHOWCASE",
-			itemId: 2,
-			teamShowcase: "highlightedResults",
-		},
-		stale: {
-			_action: "SET_TEAM_SHOWCASE",
-			itemId: 2,
-			teamShowcase: "highlightedResults",
-		},
-	},
-	SET_CLIP: {
-		body: { _action: "SET_CLIP", itemId: 2 },
-		stale: { _action: "SET_CLIP", itemId: 2 },
-	},
-	SET_DURATION: {
-		body: { _action: "SET_DURATION", itemId: 2 },
-		stale: { _action: "SET_DURATION", itemId: 2 },
-	},
-	SET_ADVANCE: {
-		body: { _action: "SET_ADVANCE", itemId: 2, advance: "take" },
-		stale: { _action: "SET_ADVANCE", itemId: 2, advance: "take" },
-	},
-	SET_CASTER_VOLUME: {
-		body: { _action: "SET_CASTER_VOLUME", userId: 1, volume: 50 },
-	},
-	SET_CASTERS_MUTED: {
-		body: { _action: "SET_CASTERS_MUTED", areCastersMuted: true },
-	},
-	PLAY_MUSIC: { body: { _action: "PLAY_MUSIC", tracks }, isForm: true },
-	SET_MUSIC_TRACKS: {
-		body: { _action: "SET_MUSIC_TRACKS", tracks },
-		isForm: true,
-	},
-	PAUSE_MUSIC: { body: { _action: "PAUSE_MUSIC" }, isForm: true },
-	STOP_MUSIC: { body: { _action: "STOP_MUSIC" }, isForm: true },
-	SKIP_MUSIC: {
-		body: { _action: "SKIP_MUSIC", direction: "next", trackId: tracks[0]!.id },
-		isForm: true,
-	},
-	SET_MUSIC_VOLUME: {
-		body: { _action: "SET_MUSIC_VOLUME", volume: 20 },
-		isForm: true,
-	},
-	SET_MUSIC_VOLUME_UNDER_CASTERS: {
-		body: { _action: "SET_MUSIC_VOLUME_UNDER_CASTERS", volume: 20 },
-		isForm: true,
-	},
-	SET_MUSIC_SHUFFLE: {
-		body: { _action: "SET_MUSIC_SHUFFLE", isShuffled: true },
-	},
-	ADD_TO_QUEUE: { body: { _action: "ADD_TO_QUEUE" } },
-	POINT_PROGRAM: { body: { _action: "POINT_PROGRAM" } },
-	REGENERATE_PROGRAM_KEY: { body: { _action: "REGENERATE_PROGRAM_KEY" } },
-	REMOVE_FROM_QUEUE: {
-		body: { _action: "REMOVE_FROM_QUEUE", itemId: 2 },
-		stale: { _action: "REMOVE_FROM_QUEUE", itemId: 2 },
-	},
-	MOVE_IN_QUEUE: {
-		body: { _action: "MOVE_IN_QUEUE", itemId: 2, toIndex: 0 },
-		stale: { _action: "MOVE_IN_QUEUE", itemId: 2, toIndex: 0 },
-	},
-	TAKE: {
-		body: { _action: "TAKE", takeId: 0 },
-		stale: { _action: "TAKE", takeId: 0 },
-	},
-
-	SHOW_RESULTS: {
-		body: { _action: "SHOW_RESULTS", matchId: 1, resultCount: 0 },
-	},
-	UPDATE_THEME: {
-		body: { _action: "UPDATE_THEME", weaponImages: "default", variables: {} },
-		isForm: true,
-	},
-	UPDATE_NOW_PLAYING: {
-		body: { _action: "UPDATE_NOW_PLAYING", nowPlaying: "Lofi Squid Beats" },
-		isForm: true,
-	},
-	UPDATE_HEADLINE: {
-		body: { _action: "UPDATE_HEADLINE", headline: "Top 8" },
-		isForm: true,
-	},
-	UPDATE_CASTERS: {
-		body: { _action: "UPDATE_CASTERS", casters: [] },
-		isForm: true,
-	},
-	UPDATE_OBS_AUDIO: {
-		body: {
-			_action: "UPDATE_OBS_AUDIO",
-			port: 4455,
-			password: null,
-			inputName: null,
-		},
-		isForm: true,
-	},
+const EVERY_MUTATION: Record<DashboardMutationName, DashboardCall> = {
+	setScene: staleable(mutations.setScene, { itemId: 2, scene: "bracket" }),
+	setTransition: staleable(mutations.setTransition, {
+		itemId: 2,
+		transition: "cut",
+	}),
+	setInk: dashboardCall(mutations.setInk, {
+		key: "greenPink",
+		matchId: 1,
+		resultCount: 0,
+	}),
+	setSwapSides: dashboardCall(mutations.setSwapSides, {
+		swapSides: true,
+		matchId: 1,
+	}),
+	setBracket: staleable(mutations.setBracket, { itemId: 2, bracketIdx: 0 }),
+	setBracketSide: staleable(mutations.setBracketSide, {
+		itemId: 2,
+		side: "winners",
+		focus: "hidden",
+	}),
+	setTeam: staleable(mutations.setTeam, { itemId: 2, teamPick: "right" }),
+	setTeamShowcase: staleable(mutations.setTeamShowcase, {
+		itemId: 2,
+		teamShowcase: "highlightedResults",
+	}),
+	setClip: staleable(mutations.setClip, { itemId: 2 }),
+	setDuration: staleable(mutations.setDuration, { itemId: 2 }),
+	setAdvance: staleable(mutations.setAdvance, { itemId: 2, advance: "take" }),
+	setCasterVolume: dashboardCall(mutations.setCasterVolume, {
+		userId: 1,
+		volume: 50,
+	}),
+	setCastersMuted: dashboardCall(mutations.setCastersMuted, {
+		areCastersMuted: true,
+	}),
+	playMusic: dashboardCall(mutations.playMusic, { tracks }),
+	setMusicTracks: dashboardCall(mutations.setMusicTracks, { tracks }),
+	pauseMusic: dashboardCall(mutations.pauseMusic, {}),
+	stopMusic: dashboardCall(mutations.stopMusic, {}),
+	skipMusic: dashboardCall(mutations.skipMusic, {
+		direction: "next",
+		trackId: tracks[0]!.id,
+	}),
+	setMusicVolume: dashboardCall(mutations.setMusicVolume, { volume: 20 }),
+	setMusicVolumeUnderCasters: dashboardCall(
+		mutations.setMusicVolumeUnderCasters,
+		{ volume: 20 },
+	),
+	setMusicShuffle: dashboardCall(mutations.setMusicShuffle, {
+		isShuffled: true,
+	}),
+	addToQueue: dashboardCall(mutations.addToQueue, {}),
+	pointProgram: dashboardCall(mutations.pointProgram, {}),
+	regenerateProgramKey: dashboardCall(mutations.regenerateProgramKey, {}),
+	removeFromQueue: staleable(mutations.removeFromQueue, { itemId: 2 }),
+	moveInQueue: staleable(mutations.moveInQueue, { itemId: 2, toIndex: 0 }),
+	take: staleable(mutations.take, { takeId: 0 }),
+	showResults: dashboardCall(mutations.showResults, {
+		matchId: 1,
+		resultCount: 0,
+	}),
+	updateTheme: dashboardCall(mutations.updateTheme, {
+		weaponImages: "default",
+		variables: {},
+	}),
+	updateNowPlaying: dashboardCall(mutations.updateNowPlaying, {
+		nowPlaying: "Lofi Squid Beats",
+	}),
+	updateHeadline: dashboardCall(mutations.updateHeadline, {
+		headline: "Top 8",
+	}),
+	updateCasters: dashboardCall(mutations.updateCasters, { casters: [] }),
+	updateObsAudio: dashboardCall(mutations.updateObsAudio, {
+		port: 4455,
+		password: null,
+		inputName: null,
+	}),
 };
 
 beforeEach(async () => {
@@ -215,13 +146,13 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-describe("TAKE", () => {
+describe("take", () => {
 	test("puts the staged scene on air", async () => {
 		const tournamentId = await createTournament();
 
 		const response = await take(tournamentId, { takeId: 0 });
 
-		expect(response).toBeNull();
+		expect(response).toHaveProperty("status", 200);
 		const state = await storedState(tournamentId);
 		expect(state.takeId).toBe(1);
 		expect(state.live.scene).toBe("game");
@@ -258,7 +189,7 @@ describe("TAKE", () => {
 
 			const response = await take(tournamentId, { takeId: 1 });
 
-			expect(response).toBeNull();
+			expect(response).toHaveProperty("status", 200);
 			expect((await storedState(tournamentId)).takeId).toBe(2);
 		} finally {
 			vi.useRealTimers();
@@ -290,10 +221,10 @@ describe("TAKE", () => {
 
 	test("rejects a Take of a scene showing the match while none is cast", async () => {
 		const tournamentId = await createTournament();
-		await broadcast(
-			{ _action: "SET_SCENE", itemId: 2, scene: "rosters" },
-			{ user: organizerId(), params: params(tournamentId) },
-		);
+		await produce(mutations.setScene, tournamentId, {
+			itemId: 2,
+			scene: "rosters",
+		});
 
 		const response = await take(tournamentId, { takeId: 0 });
 
@@ -350,12 +281,13 @@ describe("results on air", () => {
 			const { tournamentId, matchId } = await takenWithResult();
 			vi.setSystemTime(Date.now() + 5_000);
 
-			const response = await broadcast(
-				{ _action: "TAKE", takeId: 1, matchId, resultCount: 0 },
-				{ user: organizerId(), params: params(tournamentId) },
-			);
+			const response = await produce(mutations.take, tournamentId, {
+				takeId: 1,
+				matchId,
+				resultCount: 0,
+			});
 
-			expect(response).toBeNull();
+			expect(response).toHaveProperty("status", 200);
 			const state = await storedState(tournamentId);
 			expect(state.takeId).toBe(2);
 			expect(state.liveResults).toEqual({ matchId, count: 1 });
@@ -370,10 +302,11 @@ describe("results on air", () => {
 			const { tournamentId, matchId } = await takenWithResult();
 			vi.setSystemTime(Date.now() + 5_000);
 
-			const response = await broadcast(
-				{ _action: "TAKE", takeId: 1, matchId: matchId + 1, resultCount: 0 },
-				{ user: organizerId(), params: params(tournamentId) },
-			);
+			const response = await produce(mutations.take, tournamentId, {
+				takeId: 1,
+				matchId: matchId + 1,
+				resultCount: 0,
+			});
 
 			assertResponseErrored(response, "match cast on this channel changed");
 			expect((await storedState(tournamentId)).takeId).toBe(1);
@@ -385,12 +318,12 @@ describe("results on air", () => {
 	test("Show now from a dashboard behind on the reports does not take the score on air back", async () => {
 		const { tournamentId, matchId } = await takenWithResult();
 
-		const response = await broadcast(
-			{ _action: "SHOW_RESULTS", matchId, resultCount: 0 },
-			{ user: organizerId(), params: params(tournamentId) },
-		);
+		const response = await produce(mutations.showResults, tournamentId, {
+			matchId,
+			resultCount: 0,
+		});
 
-		expect(response).toBeNull();
+		expect(response).toHaveProperty("status", 200);
 		expect((await storedState(tournamentId)).liveResults).toEqual({
 			matchId,
 			count: 1,
@@ -413,12 +346,12 @@ describe("results on air", () => {
 			twitchAccount: castAccount.account,
 		});
 		const showNow = (shownMatchId: number) =>
-			broadcast(
-				{ _action: "SHOW_RESULTS", matchId: shownMatchId, resultCount: 0 },
-				{ user: organizerId(), params: params(tournamentId) },
-			);
+			produce(mutations.showResults, tournamentId, {
+				matchId: shownMatchId,
+				resultCount: 0,
+			});
 
-		expect(await showNow(matchId)).toBeNull();
+		expect(await showNow(matchId)).toHaveProperty("status", 200);
 		assertResponseErrored(await showNow(otherMatchId), "isn't on air anymore");
 		expect((await storedState(tournamentId)).liveResults).toEqual({
 			matchId,
@@ -429,10 +362,10 @@ describe("results on air", () => {
 	test("Show now of a match not on air is refused", async () => {
 		const { tournamentId, matchId } = await takenWithResult();
 
-		const response = await broadcast(
-			{ _action: "SHOW_RESULTS", matchId: 999_999, resultCount: 50 },
-			{ user: organizerId(), params: params(tournamentId) },
-		);
+		const response = await produce(mutations.showResults, tournamentId, {
+			matchId: 999_999,
+			resultCount: 50,
+		});
 
 		assertResponseErrored(response, "isn't on air anymore");
 		expect((await storedState(tournamentId)).liveResults).toEqual({
@@ -442,32 +375,31 @@ describe("results on air", () => {
 	});
 });
 
-describe("every action", () => {
-	test.each(Object.entries(EVERY_ACTION))(
+describe("every dashboard mutation", () => {
+	test.each(Object.entries(EVERY_MUTATION))(
 		"%s is only for the broadcast's producers",
-		async (_name, { body, isForm }) => {
+		async (_name, { call }) => {
 			const tournamentId = await createTournament();
-			const submit = isForm ? broadcastForm : broadcast;
 
-			await expect(
-				submit(body, { user: casterId(), params: params(tournamentId) }),
-			).rejects.toThrow("404");
+			const response = await call(tournamentId, casterId());
+
+			expect(response).toBeInstanceOf(Response);
+			expect((response as Response).status).toBe(404);
 		},
 	);
 
 	test.each(
-		Object.entries(EVERY_ACTION).filter(([, { stale }]) => stale !== undefined),
+		Object.entries(EVERY_MUTATION).filter(
+			([, { isRefusedWhenStale }]) => isRefusedWhenStale,
+		),
 	)(
 		"%s is refused for a staged item or Take that's not current anymore",
-		async (_name, { stale }) => {
+		async (_name, { call }) => {
 			const tournamentId = await createTournament();
 			await take(tournamentId, { takeId: 0 });
 			const before = await storedState(tournamentId);
 
-			const response = await broadcast(stale!, {
-				user: organizerId(),
-				params: params(tournamentId),
-			});
+			const response = await call(tournamentId);
 
 			assertResponseErrored(response);
 			expect(await storedState(tournamentId)).toEqual(before);
@@ -475,7 +407,39 @@ describe("every action", () => {
 	);
 });
 
-describe("UPDATE_CASTERS", () => {
+describe("a channel not of the tournament", () => {
+	test.each([
+		{ name: "take", call: mutations.take, args: { takeId: 0 } },
+		{
+			name: "setCastersMuted",
+			call: mutations.setCastersMuted,
+			args: { areCastersMuted: true },
+		},
+		{
+			name: "updateHeadline",
+			call: mutations.updateHeadline,
+			args: { headline: "Top 8" },
+		},
+	] as const)("$name answers 404 for it", async ({ call, args }) => {
+		const tournamentId = await createTournament();
+		const before = await storedBroadcast(tournamentId);
+
+		const response = await callMutationAnswer(
+			() =>
+				(call as unknown as (input: object) => Promise<unknown>)({
+					tournamentId,
+					channel: "unknown",
+					...args,
+				}),
+			{ user: organizerId() },
+		);
+
+		expect((response as Response).status).toBe(404);
+		expect(await storedBroadcast(tournamentId)).toEqual(before);
+	});
+});
+
+describe("updateCasters", () => {
 	test("saves the casters with their VDO.ninja links, at full volume", async () => {
 		const tournamentId = await createTournament();
 
@@ -544,19 +508,19 @@ describe("UPDATE_CASTERS", () => {
 	});
 });
 
-describe("SET_CLIP", () => {
-	const clip = {
+describe("setClip", () => {
+	const clip: BroadcastClip = {
 		id: "7-1790000000000",
 		durationMs: 25_000,
 		kills: 3,
 		moments: ["splats", "lead"],
-	} as const;
+	};
 
 	test("stages the clip, which times the replays scene", async () => {
 		const tournamentId = await createTournament();
 		await setReplays(tournamentId);
 
-		await setClip(tournamentId, JSON.stringify(clip));
+		await setClip(tournamentId, clip);
 
 		expect(await stagedClip(tournamentId)).toEqual(clip);
 	});
@@ -564,7 +528,7 @@ describe("SET_CLIP", () => {
 	test("goes back to the OBS footage without a clip", async () => {
 		const tournamentId = await createTournament();
 		await setReplays(tournamentId);
-		await setClip(tournamentId, JSON.stringify(clip));
+		await setClip(tournamentId, clip);
 
 		await setClip(tournamentId, undefined);
 
@@ -575,34 +539,27 @@ describe("SET_CLIP", () => {
 		const tournamentId = await createTournament();
 		await setReplays(tournamentId);
 
-		const response = await setClip(
-			tournamentId,
-			JSON.stringify({ ...clip, moments: ["ace"] }),
-		);
+		const response = await setClip(tournamentId, {
+			...clip,
+			moments: ["ace"],
+		} as unknown as BroadcastClip);
 
-		assertResponseErrored(response);
+		expect((response as Response).status).toBe(400);
 		expect(await stagedClip(tournamentId)).toBeNull();
 	});
 
 	function setReplays(tournamentId: number) {
-		return broadcast(
-			{ _action: "SET_SCENE", itemId: 2, scene: "replays" },
-			{ user: organizerId(), params: params(tournamentId) },
-		);
+		return produce(mutations.setScene, tournamentId, {
+			itemId: 2,
+			scene: "replays",
+		});
 	}
 
-	function setClip(tournamentId: number, serializedClip: string | undefined) {
-		return broadcast(
-			{
-				_action: "SET_CLIP",
-				itemId: 2,
-				// the dashboard posts the clip as JSON
-				...(serializedClip
-					? { clip: serializedClip as unknown as BroadcastClip }
-					: {}),
-			},
-			{ user: organizerId(), params: params(tournamentId) },
-		);
+	function setClip(tournamentId: number, staged: BroadcastClip | undefined) {
+		return produce(mutations.setClip, tournamentId, {
+			itemId: 2,
+			...(staged ? { clip: staged } : {}),
+		});
 	}
 
 	async function stagedClip(tournamentId: number) {
@@ -612,7 +569,7 @@ describe("SET_CLIP", () => {
 	}
 });
 
-describe("SET_CASTER_VOLUME", () => {
+describe("setCasterVolume", () => {
 	test("changes only the caster's volume", async () => {
 		const tournamentId = await createTournament();
 		await updateCasters(tournamentId, [
@@ -653,7 +610,7 @@ describe("SET_CASTER_VOLUME", () => {
 	});
 });
 
-describe("SET_CASTERS_MUTED", () => {
+describe("setCastersMuted", () => {
 	test("mutes and unmutes the casters, keeping their volumes", async () => {
 		const tournamentId = await createTournament();
 		await updateCasters(tournamentId, [
@@ -689,10 +646,10 @@ describe("a change to an item no longer staged", () => {
 		const tournamentId = await createTournament();
 		const refresh = vi.spyOn(BroadcastHub, "refresh");
 
-		const response = await broadcast(
-			{ _action: "SET_TRANSITION", itemId: 999, transition: "cut" },
-			{ user: organizerId(), params: params(tournamentId) },
-		);
+		const response = await produce(mutations.setTransition, tournamentId, {
+			itemId: 999,
+			transition: "cut",
+		});
 
 		assertResponseErrored(response, "isn't staged anymore");
 		expect(refresh).toHaveBeenCalledWith({
@@ -702,7 +659,7 @@ describe("a change to an item no longer staged", () => {
 	});
 });
 
-describe("UPDATE_OBS_AUDIO", () => {
+describe("updateObsAudio", () => {
 	test("saves how to reach the capture card in OBS with the user's URL", async () => {
 		const tournamentId = await createTournament();
 		await generateUrl(tournamentId);
@@ -765,7 +722,7 @@ describe("UPDATE_OBS_AUDIO", () => {
 	});
 });
 
-describe("UPDATE_NOW_PLAYING", () => {
+describe("updateNowPlaying", () => {
 	test("saves the now playing text", async () => {
 		const tournamentId = await createTournament();
 
@@ -799,7 +756,7 @@ describe("music", () => {
 	test("plays the tracks from the start at the default volume", async () => {
 		const tournamentId = await createTournament();
 
-		await music(tournamentId, { _action: "PLAY_MUSIC", tracks });
+		await produce(mutations.playMusic, tournamentId, { tracks });
 
 		expect((await storedState(tournamentId)).music).toEqual({
 			tracks,
@@ -813,12 +770,12 @@ describe("music", () => {
 
 	test("plays on from where it was paused", async () => {
 		const tournamentId = await createTournament();
-		await music(tournamentId, { _action: "PLAY_MUSIC", tracks });
+		await produce(mutations.playMusic, tournamentId, { tracks });
 		vi.setSystemTime(STARTED_AT + 10_000);
-		await music(tournamentId, { _action: "PAUSE_MUSIC" });
+		await produce(mutations.pauseMusic, tournamentId, {});
 		vi.setSystemTime(STARTED_AT + 50_000);
 
-		await music(tournamentId, { _action: "PLAY_MUSIC", tracks });
+		await produce(mutations.playMusic, tournamentId, { tracks });
 
 		expect((await storedState(tournamentId)).music).toMatchObject({
 			startedAt: STARTED_AT + 40_000,
@@ -828,11 +785,10 @@ describe("music", () => {
 
 	test("skips to the next track", async () => {
 		const tournamentId = await createTournament();
-		await music(tournamentId, { _action: "PLAY_MUSIC", tracks });
+		await produce(mutations.playMusic, tournamentId, { tracks });
 		vi.setSystemTime(STARTED_AT + 10_000);
 
-		await music(tournamentId, {
-			_action: "SKIP_MUSIC",
+		await produce(mutations.skipMusic, tournamentId, {
 			direction: "next",
 			trackId: tracks[0].id,
 		});
@@ -844,11 +800,10 @@ describe("music", () => {
 
 	test("a skip pressed on a track no longer playing changes nothing", async () => {
 		const tournamentId = await createTournament();
-		await music(tournamentId, { _action: "PLAY_MUSIC", tracks });
+		await produce(mutations.playMusic, tournamentId, { tracks });
 		vi.setSystemTime(STARTED_AT + 70_000);
 
-		await music(tournamentId, {
-			_action: "SKIP_MUSIC",
+		await produce(mutations.skipMusic, tournamentId, {
 			direction: "next",
 			trackId: tracks[0].id,
 		});
@@ -860,9 +815,9 @@ describe("music", () => {
 
 	test("sets the volume", async () => {
 		const tournamentId = await createTournament();
-		await music(tournamentId, { _action: "PLAY_MUSIC", tracks });
+		await produce(mutations.playMusic, tournamentId, { tracks });
 
-		await music(tournamentId, { _action: "SET_MUSIC_VOLUME", volume: 20 });
+		await produce(mutations.setMusicVolume, tournamentId, { volume: 20 });
 
 		expect((await storedState(tournamentId)).music).toMatchObject({
 			volume: 20,
@@ -871,10 +826,9 @@ describe("music", () => {
 
 	test("sets the volume under the casters on its own", async () => {
 		const tournamentId = await createTournament();
-		await music(tournamentId, { _action: "PLAY_MUSIC", tracks });
+		await produce(mutations.playMusic, tournamentId, { tracks });
 
-		await music(tournamentId, {
-			_action: "SET_MUSIC_VOLUME_UNDER_CASTERS",
+		await produce(mutations.setMusicVolumeUnderCasters, tournamentId, {
 			volume: 20,
 		});
 
@@ -886,7 +840,7 @@ describe("music", () => {
 
 	test("shuffles the tracks, the track playing playing on", async () => {
 		const tournamentId = await createTournament();
-		await music(tournamentId, { _action: "PLAY_MUSIC", tracks });
+		await produce(mutations.playMusic, tournamentId, { tracks });
 		vi.setSystemTime(STARTED_AT + 70_000);
 
 		await setShuffle(tournamentId, true);
@@ -900,7 +854,7 @@ describe("music", () => {
 
 	test("plays the tracks in order again with shuffle turned off", async () => {
 		const tournamentId = await createTournament();
-		await music(tournamentId, { _action: "PLAY_MUSIC", tracks });
+		await produce(mutations.playMusic, tournamentId, { tracks });
 		await setShuffle(tournamentId, true);
 
 		await setShuffle(tournamentId, false);
@@ -910,9 +864,9 @@ describe("music", () => {
 
 	test("stops", async () => {
 		const tournamentId = await createTournament();
-		await music(tournamentId, { _action: "PLAY_MUSIC", tracks });
+		await produce(mutations.playMusic, tournamentId, { tracks });
 
-		await music(tournamentId, { _action: "STOP_MUSIC" });
+		await produce(mutations.stopMusic, tournamentId, {});
 
 		expect((await storedState(tournamentId)).music).toBeNull();
 	});
@@ -920,7 +874,7 @@ describe("music", () => {
 	test("changing the tracks of no music playing plays none", async () => {
 		const tournamentId = await createTournament();
 
-		await music(tournamentId, { _action: "SET_MUSIC_TRACKS", tracks });
+		await produce(mutations.setMusicTracks, tournamentId, { tracks });
 
 		expect((await storedState(tournamentId)).music ?? null).toBeNull();
 	});
@@ -928,12 +882,11 @@ describe("music", () => {
 	test("rejects a track id not of a file's contents", async () => {
 		const tournamentId = await createTournament();
 
-		const response = await music(tournamentId, {
-			_action: "PLAY_MUSIC",
+		const response = await produce(mutations.playMusic, tournamentId, {
 			tracks: [{ ...tracks[0], id: "../../etc" }],
 		});
 
-		expect(response).not.toBeNull();
+		expect((response as Response).status).toBe(400);
 		expect(
 			await BroadcastRepository.findByChannel({
 				tournamentId,
@@ -953,10 +906,7 @@ async function createTournament() {
 }
 
 function take(tournamentId: number, { takeId }: { takeId: number }) {
-	return broadcast(
-		{ _action: "TAKE", takeId },
-		{ user: organizerId(), params: params(tournamentId) },
-	);
+	return produce(mutations.take, tournamentId, { takeId });
 }
 
 function updateCasters(
@@ -967,23 +917,16 @@ function updateCasters(
 		isAudioOnly?: boolean;
 	}>,
 ) {
-	return broadcastForm(
-		{
-			_action: "UPDATE_CASTERS",
-			casters: casters.map((caster) => ({
-				isAudioOnly: false,
-				...caster,
-			})),
-		},
-		{ user: organizerId(), params: params(tournamentId) },
-	);
+	return produce(mutations.updateCasters, tournamentId, {
+		casters: casters.map((caster) => ({
+			isAudioOnly: false,
+			...caster,
+		})),
+	});
 }
 
 function generateUrl(tournamentId: number) {
-	return broadcast(
-		{ _action: "POINT_PROGRAM" },
-		{ user: organizerId(), params: params(tournamentId) },
-	);
+	return produce(mutations.pointProgram, tournamentId, {});
 }
 
 async function storedObsAudio() {
@@ -994,58 +937,70 @@ function updateObsAudio(
 	tournamentId: number,
 	obsAudio: { inputName: string | null; port: number; password: string | null },
 ) {
-	return broadcastForm(
-		{ _action: "UPDATE_OBS_AUDIO", ...obsAudio },
-		{ user: organizerId(), params: params(tournamentId) },
-	);
+	return produce(mutations.updateObsAudio, tournamentId, obsAudio);
 }
 
 function setCasterVolume(
 	tournamentId: number,
 	{ userId, volume }: { userId: number; volume: number },
 ) {
-	return broadcast(
-		{ _action: "SET_CASTER_VOLUME", userId, volume },
-		{ user: organizerId(), params: params(tournamentId) },
-	);
+	return produce(mutations.setCasterVolume, tournamentId, { userId, volume });
 }
 
 function setCastersMuted(tournamentId: number, areCastersMuted: boolean) {
-	return broadcast(
-		{ _action: "SET_CASTERS_MUTED", areCastersMuted },
-		{ user: organizerId(), params: params(tournamentId) },
-	);
+	return produce(mutations.setCastersMuted, tournamentId, { areCastersMuted });
 }
 
 function updateNowPlaying(tournamentId: number, nowPlaying: string | null) {
-	return broadcastForm(
-		{ _action: "UPDATE_NOW_PLAYING", nowPlaying },
-		{ user: organizerId(), params: params(tournamentId) },
-	);
+	return produce(mutations.updateNowPlaying, tournamentId, { nowPlaying });
 }
 
 function setShuffle(tournamentId: number, isShuffled: boolean) {
-	return broadcast(
-		{ _action: "SET_MUSIC_SHUFFLE", isShuffled },
-		{ user: organizerId(), params: params(tournamentId) },
+	return produce(mutations.setMusicShuffle, tournamentId, { isShuffled });
+}
+
+/** Calls a dashboard mutation on the tournament's cast channel, as its organizer unless `user` is given. */
+function produce<TInput extends { tournamentId: unknown; channel: string }>(
+	mutation: (input: TInput) => Promise<unknown>,
+	tournamentId: number,
+	args: Omit<TInput, "tournamentId" | "channel">,
+	user = organizerId(),
+) {
+	return callMutationAnswer(
+		() =>
+			mutation({
+				tournamentId,
+				channel: CastChannel.list([castAccount])[0].slug,
+				...args,
+			} as TInput),
+		{ user },
 	);
 }
 
-function music(
-	tournamentId: number,
-	body: Parameters<typeof broadcastForm>[0],
-) {
-	return broadcastForm(body, {
-		user: organizerId(),
-		params: params(tournamentId),
-	});
+function dashboardCall<
+	TInput extends { tournamentId: unknown; channel: string },
+>(
+	mutation: (input: TInput) => Promise<unknown>,
+	args: Omit<TInput, "tournamentId" | "channel">,
+): DashboardCall {
+	return {
+		call: (tournamentId, user) => produce(mutation, tournamentId, args, user),
+		isRefusedWhenStale: false,
+	};
 }
 
-function params(tournamentId: number) {
-	return {
-		id: String(tournamentId),
-		channel: CastChannel.list([castAccount])[0].slug,
-	};
+function staleable<TInput extends { tournamentId: unknown; channel: string }>(
+	mutation: (input: TInput) => Promise<unknown>,
+	args: Omit<TInput, "tournamentId" | "channel">,
+): DashboardCall {
+	return { ...dashboardCall(mutation, args), isRefusedWhenStale: true };
+}
+
+function storedBroadcast(tournamentId: number) {
+	return BroadcastRepository.findByChannel({
+		tournamentId,
+		channel: castAccount,
+	});
 }
 
 async function storedState(tournamentId: number) {
