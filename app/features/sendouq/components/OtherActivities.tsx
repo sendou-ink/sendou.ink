@@ -93,7 +93,7 @@ export function OtherActivities({
 					to={tournamentSubsPage(tournament.id)}
 					imageUrl={tournament.logoUrl}
 					subtitle={t("q:looking.otherActivities.tournament", {
-						count: tournament.lookingCount,
+						count: tournament.lookingPlayerCount,
 					})}
 					badge={startTime(tournament.startsAt)}
 				>

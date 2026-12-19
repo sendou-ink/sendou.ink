@@ -838,8 +838,15 @@ describe("findAllOpenLfgStartingBetween", () => {
 			})
 		).map((tournament) => tournament.id);
 
-	test("lists a tournament starting in the window with a group looking, with the count", async () => {
+	test("lists a tournament starting in the window with a group looking, counting the players looking", async () => {
 		const tournament = await tournamentWithLookingGroup();
+		await TournamentTeamFactory.create(
+			{
+				tournamentId: tournament.id,
+				memberUserIds: [users.id(4), users.id(5)],
+			},
+			{ isLooking: true },
+		);
 
 		const [listed] =
 			await TournamentLFGRepository.findAllOpenLfgStartingBetween({
@@ -850,7 +857,7 @@ describe("findAllOpenLfgStartingBetween", () => {
 			});
 
 		expect(listed.id).toBe(tournament.id);
-		expect(listed.lookingCount).toBe(1);
+		expect(listed.lookingPlayerCount).toBe(3);
 	});
 
 	test("lists a tournament whose registration closes exactly at the start", async () => {

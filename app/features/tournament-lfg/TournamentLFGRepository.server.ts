@@ -567,8 +567,8 @@ async function findMemberUserIds(
 
 /**
  * Tournaments whose first day starts in the window that take players through their LFG until the start: registration
- * open until then, LFG enabled, not invitational, with at least one group looking (`lookingCount`). Hidden, test,
- * draft and league tournaments and ones the user is registered to are left out. Soonest start first.
+ * open until then, LFG enabled, not invitational, with at least one group looking (`lookingPlayerCount` counts their
+ * players). Hidden, test, draft and league tournaments and ones the user is registered to are left out. Soonest start first.
  */
 export function findAllOpenLfgStartingBetween({
 	userId,
@@ -583,9 +583,14 @@ export function findAllOpenLfgStartingBetween({
 }) {
 	const setting = (key: string) =>
 		sql<number | null>`json_extract("Tournament"."settings", ${`$.${key}`})`;
-	const lookingCount = (eb: ExpressionBuilder<DB, "Tournament">) =>
+	const lookingPlayerCount = (eb: ExpressionBuilder<DB, "Tournament">) =>
 		eb
-			.selectFrom("TournamentTeam")
+			.selectFrom("TournamentTeamMember")
+			.innerJoin(
+				"TournamentTeam",
+				"TournamentTeam.id",
+				"TournamentTeamMember.tournamentTeamId",
+			)
 			.select((innerEb) => innerEb.fn.countAll<number>().as("count"))
 			.whereRef("TournamentTeam.tournamentId", "=", "Tournament.id")
 			.where("TournamentTeam.isLooking", "=", 1);
@@ -603,7 +608,7 @@ export function findAllOpenLfgStartingBetween({
 			"CalendarEvent.name",
 			"CalendarEventDate.startsAt",
 			tournamentLogoWithDefault(eb).as("logoUrl"),
-			lookingCount(eb).$asScalar().$notNull().as("lookingCount"),
+			lookingPlayerCount(eb).$asScalar().$notNull().as("lookingPlayerCount"),
 		])
 		.where("CalendarEventDate.startsAt", ">", startsAfter)
 		.where("CalendarEventDate.startsAt", "<=", startsBefore)
@@ -623,7 +628,7 @@ export function findAllOpenLfgStartingBetween({
 				eb(setting("regClosesAt"), "=", eb.ref("CalendarEventDate.startsAt")),
 			]),
 		)
-		.where((eb) => eb(lookingCount(eb), ">", 0))
+		.where((eb) => eb(lookingPlayerCount(eb), ">", 0))
 		.where((eb) =>
 			eb.not(
 				eb.exists(
