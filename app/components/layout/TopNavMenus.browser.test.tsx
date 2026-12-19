@@ -237,6 +237,22 @@ describe("TopNavMenus", () => {
 		expect(getComputedStyle(popover()!).display).toBe("none");
 	});
 
+	test("with the hover preview disabled, hovering Menu shows nothing but clicking still opens it", async () => {
+		const screen = await render(
+			withRouter(<TopNavMenus hoverPreviewDisabled />),
+		);
+		const popover = () =>
+			document.querySelector<HTMLElement>("[data-testid='top-nav'] [popover]");
+
+		await screen.getByRole("button", { name: "Menu" }).hover();
+		expect(getComputedStyle(popover()!).display).toBe("none");
+
+		await screen.getByRole("button", { name: "Menu" }).click();
+		await expect
+			.element(screen.getByRole("dialog").getByRole("link", { name: "Builds" }))
+			.toBeVisible();
+	});
+
 	test("quick access icons that don't fit are taken out of the tab order", async () => {
 		await render(
 			withRouter(

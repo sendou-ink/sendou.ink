@@ -9,6 +9,7 @@ export function SideNav({
 	className,
 	footer,
 	top,
+	topClassName,
 	topAction,
 	topCentered,
 	collapsed,
@@ -18,6 +19,7 @@ export function SideNav({
 	className?: string;
 	footer?: React.ReactNode;
 	top?: React.ReactNode;
+	topClassName?: string;
 	/** at the right end of the top strip, e.g. the button collapsing the side nav */
 	topAction?: React.ReactNode;
 	topCentered?: boolean;
@@ -31,7 +33,7 @@ export function SideNav({
 			{...rest}
 		>
 			<div
-				className={clsx(styles.sideNavTop, {
+				className={clsx(styles.sideNavTop, topClassName, {
 					[styles.sideNavTopCentered]: topCentered,
 				})}
 			>

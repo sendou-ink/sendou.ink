@@ -369,6 +369,7 @@ export function Layout({
 				collapsed={sideNavCollapsed}
 				footer={sideNavFooterContent}
 				top={<SiteTitle logoSeason={logoSeason} />}
+				topClassName={styles.sideNavDrawerTop}
 				topAction={
 					<SideNavCollapseForm
 						collapsed={false}
@@ -392,7 +393,11 @@ export function Layout({
 					<Link
 						to="/"
 						prefetch="intent"
-						className={clsx(styles.siteLogo, styles.mobileLogo)}
+						className={clsx(
+							styles.siteLogo,
+							styles.headerLogo,
+							!sideNavCollapsed && styles.headerLogoBesideSideNav,
+						)}
 						aria-label="sendou.ink"
 					>
 						<SiteLogoContent season={logoSeason} />
@@ -416,6 +421,7 @@ export function Layout({
 							...(sidebarData?.teams ?? []),
 							...(sidebarData?.organizations ?? []),
 						]}
+						hoverPreviewDisabled={sideNavDrawerOpen}
 					/>
 					<TopRightButtons
 						showSupport={Boolean(

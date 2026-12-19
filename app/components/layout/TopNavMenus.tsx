@@ -133,19 +133,31 @@ type Membership = NonNullable<RootLoaderData["sidebar"]>["teams"][number];
 
 export function TopNavMenus({
 	memberships = [],
+	hoverPreviewDisabled = false,
 }: {
 	/** the logged in user's teams and organizations, listed in the Menu's You group */
 	memberships?: Membership[];
+	/** e.g. while the side nav drawer is open, whose backdrop would cover the preview (clicking still opens the Menu) */
+	hoverPreviewDisabled?: boolean;
 }) {
 	return (
 		<nav className={styles.container} data-testid="top-nav">
-			<NavMenu memberships={memberships} />
+			<NavMenu
+				memberships={memberships}
+				hoverPreviewDisabled={hoverPreviewDisabled}
+			/>
 			<QuickAccessIcons />
 		</nav>
 	);
 }
 
-function NavMenu({ memberships }: { memberships: Membership[] }) {
+function NavMenu({
+	memberships,
+	hoverPreviewDisabled,
+}: {
+	memberships: Membership[];
+	hoverPreviewDisabled: boolean;
+}) {
 	const { t } = useTranslation(["common", "front"]);
 	const id = useId();
 	const [isOpen, setIsOpen] = useState(false);
@@ -223,7 +235,7 @@ function NavMenu({ memberships }: { memberships: Membership[] }) {
 	return (
 		<div
 			className={clsx(styles.menuWrapper, {
-				[styles.previewSuppressed]: isPreviewSuppressed,
+				[styles.previewSuppressed]: isPreviewSuppressed || hoverPreviewDisabled,
 			})}
 			onBeforeToggle={(event) => {
 				// closed by the browser (click outside, Escape) away from the pointer,

@@ -221,6 +221,11 @@
 	--dot-top: 2px;
 	--dot-right: 2px;
 
+	/* the buttons' own padding is room enough: as close to Menu as the quick access icons are to each other */
+	.header & {
+		margin-inline-end: calc(var(--s-1) - var(--s-2));
+	}
+
 	&:has(.sideNavCollapseButton) {
 		@media screen and (min-width: 1100px) {
 			display: flex;
@@ -317,10 +322,37 @@ shown, so the popover's user agent styles are reset here.
 	}
 }
 
-.mobileLogo {
-	display: flex;
+/* the header logo stands in for the drawer's: the breadcrumbs are left, centered, and on the front page nothing */
+.sideNavDrawerTop {
+	@media screen and (min-width: 600px) and (max-width: 1099px) {
+		justify-content: center;
+		/* the collapse button's room is not needed, it only shows on desktop */
+		padding-inline: var(--s-2);
 
-	@media screen and (min-width: 600px) {
+		& .siteLogo,
+		& .siteLogo + .separator {
+			display: none;
+		}
+
+		&:not(:has(.separator)) {
+			display: none;
+		}
+	}
+}
+
+/* as far from the button after it as the button icons and Menu are from each other */
+.headerLogo {
+	margin-inline-end: var(--s-1);
+
+	/* its padding reaching past the mark already is that room */
+	&:has(> [data-without-tile]) {
+		margin-inline-end: 0;
+	}
+}
+
+/* the side nav shows its own logo from 1100px, unless collapsed */
+.headerLogoBesideSideNav {
+	@media screen and (min-width: 1100px) {
 		display: none;
 	}
 }
