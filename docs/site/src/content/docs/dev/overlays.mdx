@@ -84,6 +84,8 @@ The browser hides a closed popover with its own `display: none`, and any `displa
 
 The lock goes on `body` and not `html`. Because we use `body { overflow-x: hidden }` in the global styles, a hidden `html` would stop the body's overflow from propagating which turns the body into a scroll container, which breaks the sticky header (and other sticky elements). The width that the scrollbar took is added as padding to the body, because of some quirk with Chromium's `scrollbar-gutter`. A fixed element like the toast or the mobile nav bar should use `--scrollbar-width` as right side padding.
 
+On iOS a hidden overflow page still scrolls under a touch drag while the keyboard is open, so the lock also cancels a drag that starts outside anything that can scroll (an element with `overflow: auto` or `scroll` that overflows, or a range slider). A pinch is let through. A scroll container in a locked overlay sets `overscroll-behavior: contain`, or a drag reaching its end carries on to the page.
+
 ## Scroll into view
 
 `useScrollIntoView(isOpen, getAnchor)` brings a popover's anchor back into the viewport when a mobile keyboard opens over it. It will not scroll a scroll locked page! Select and Popover use it.
@@ -94,4 +96,5 @@ iOS doesn't shrink the page for the keyboard. It moves the visible part down to 
 
 - keeps covering the whole page while the keyboard is open, and fits only its content to `--visual-viewport-height`, starting at `--visual-viewport-offset-top` (both written by `useVisualViewport`, along with `html[data-keyboard-open]`). The keyboard is translucent and starts a little below the visible part iOS reports, so anything not covered shows through
 - passes `focusWithoutPanning` as its `onTouchEnd`: a tap on a text field that isn't focused yet focuses it with `preventScroll`, so iOS doesn't move the page
-- sets `overscroll-behavior: contain` on itself and on every scroll container shown on it, popovers too (they chain to the page, not to the panel): with the keyboard open the scroll lock doesn't hold, so a scroll reaching their end would move the page
+- sets `overscroll-behavior: contain` on itself and on every scroll container shown on it, popovers too (they chain to the page, not to the panel): with the keyboard open the page's `overflow: hidden` doesn't hold, so a scroll reaching their end would move the page
+- has no `animation` of its own (the global search on phones): once a dialog has run its opening animation, iOS hands a drag on a scroll container inside it to the page while the keyboard is open, so the list doesn't scroll and the page does

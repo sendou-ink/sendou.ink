@@ -1,8 +1,16 @@
 .listBox {
 	min-height: 0;
 	overflow-y: auto;
+	overscroll-behavior: contain;
 	padding: var(--s-2);
 	outline: none;
+
+	/* on phones the list reads up from the search field at the bottom, the first result nearest to it */
+	@media (width < 600px) {
+		display: flex;
+		flex-direction: column-reverse;
+		flex-grow: 1;
+	}
 }
 
 .listBoxItem {

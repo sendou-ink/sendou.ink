@@ -74,11 +74,11 @@
 	min-width: 0;
 }
 
-/* gives up its keyboard hint before the status text starts truncating, the thresholds below switch it to an icon */
+/* the first to give up room: its keyboard hint, then its label (GlobalSearch.module.css) until only the icon is left */
 .searchWrapper {
 	container-type: inline-size;
 	width: 10rem;
-	min-width: 6rem;
+	min-width: var(--field-size-sm);
 	flex-shrink: 999999;
 }
 
@@ -90,34 +90,6 @@
 		border-inline-end: none;
 		border-start-end-radius: 0;
 		border-end-end-radius: 0;
-	}
-}
-
-@media screen and (max-width: 599px) {
-	@container (width < 371px) {
-		.container:has(.activities:not(:empty)) .searchWrapper {
-			width: var(--field-size-sm);
-			min-width: 0;
-			flex-shrink: 0;
-		}
-	}
-}
-
-@media screen and (min-width: 600px) {
-	@container (width < 296px) {
-		.searchWrapper {
-			width: var(--field-size-sm);
-			min-width: 0;
-			flex-shrink: 0;
-		}
-	}
-
-	@container (width < 470px) {
-		.container:has(.activities:not(:empty)) .searchWrapper {
-			width: var(--field-size-sm);
-			min-width: 0;
-			flex-shrink: 0;
-		}
 	}
 }
 

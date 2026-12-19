@@ -76,10 +76,18 @@ export class MobileNav {
 	private async settleAnimations() {
 		await this.page.evaluate(() =>
 			Promise.all(
-				document.getAnimations().map((animation) =>
-					// a cancelled animation (its element gone, or another taking its place) is as settled as a finished one
-					animation.finished.catch(() => {}),
-				),
+				document
+					.getAnimations()
+					// a looping one (e.g. the Christmas logo's snowfall) never finishes
+					.filter(
+						(animation) =>
+							animation.effect?.getComputedTiming().iterations !==
+							Number.POSITIVE_INFINITY,
+					)
+					.map((animation) =>
+						// a cancelled animation (its element gone, or another taking its place) is as settled as a finished one
+						animation.finished.catch(() => {}),
+					),
 			),
 		);
 	}

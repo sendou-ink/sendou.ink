@@ -142,12 +142,13 @@ export function WeaponDestinationMenu({
 
 	return (
 		// biome-ignore lint/a11y/noStaticElementInteractions: keyboard navigation for Escape to go back
-		<div onKeyDown={handleKeyDown}>
+		<div className={styles.weaponDestination} onKeyDown={handleKeyDown}>
 			<div className={styles.weaponDestinationHeader}>
 				<button
 					type="button"
 					className={styles.backButton}
 					onClick={onBack}
+					onMouseDown={(e) => e.preventDefault()}
 					aria-label={t("common:actions.back")}
 				>
 					<ChevronLeft size={16} />

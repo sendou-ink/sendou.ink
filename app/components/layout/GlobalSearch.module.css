@@ -128,18 +128,63 @@
 		backdrop-filter: blur(10px);
 		animation: fade-in 200ms ease-out;
 	}
+
+	/* covers the whole page, also under the translucent keyboard, the content fits what's visible */
+	@media (width < 600px) {
+		inset: 0;
+		width: 100%;
+		max-width: none;
+		height: 100dvh;
+		max-height: none;
+		margin: 0;
+		padding-block-start: env(safe-area-inset-top);
+		border: none;
+		border-radius: 0;
+		/* iOS doesn't scroll the results under a dialog that has animated while the keyboard is open, the page scrolls instead */
+		animation: none;
+	}
 }
 
 .content {
 	display: flex;
 	flex-direction: column;
 	min-height: 0;
+
+	/* on phones the search field is at the bottom within thumb reach, the results above it */
+	@media (width < 600px) {
+		flex-direction: column-reverse;
+		height: calc(
+			var(--visual-viewport-height, 100dvh) -
+			env(safe-area-inset-top)
+		);
+		margin-block-start: var(--visual-viewport-offset-top, 0px);
+		padding-block-end: env(safe-area-inset-bottom);
+
+		:global(html[data-keyboard-open]) & {
+			padding-block-end: 0;
+		}
+	}
+}
+
+.closeButton {
+	flex-shrink: 0;
+	margin-inline-start: auto;
+
+	@media (width >= 600px) {
+		display: none;
+	}
 }
 
 .inputContainer {
 	display: flex;
 	align-items: center;
 	border-bottom: 1px solid var(--color-border);
+
+	@media (width < 600px) {
+		padding-inline-end: var(--s-4);
+		border-bottom: none;
+		border-top: 1px solid var(--color-border);
+	}
 
 	&:focus-within {
 		border-color: var(--color-fg-accent);
@@ -191,16 +236,37 @@
 .searchTypeContainer {
 	padding: var(--s-4);
 	border-bottom: 1px solid var(--color-border);
+
+	@media (width < 600px) {
+		border-bottom: none;
+		border-top: 1px solid var(--color-border);
+	}
 }
 
 .searchTypeRadioGroup {
 	display: flex;
 	flex-wrap: wrap;
 	gap: var(--s-2);
+
+	@media (width < 600px) {
+		flex-wrap: nowrap;
+	}
 }
 
 .searchTypeRadioWrapper {
 	outline: none;
+
+	/* the icon only chips share the row evenly */
+	@media (width < 600px) {
+		display: flex;
+		flex: 1;
+		min-width: 0;
+
+		& > .searchTypeRadio {
+			flex: 1;
+			justify-content: center;
+		}
+	}
 }
 
 .searchTypeRadio {
@@ -221,6 +287,13 @@
 	& picture,
 	& img {
 		flex-shrink: 0;
+	}
+}
+
+/* phones show the icons only, so the chips fit on one row */
+.searchTypeLabel {
+	@media (width < 600px) {
+		display: none;
 	}
 }
 
@@ -275,6 +348,14 @@
 	}
 }
 
+/* on phones a section reads up too, its header staying on top */
+.section {
+	@media (width < 600px) {
+		display: flex;
+		flex-direction: column-reverse;
+	}
+}
+
 .sectionHeader {
 	display: flex;
 	align-items: center;
@@ -284,6 +365,10 @@
 	font-weight: var(--weight-bold);
 	color: var(--color-text-high);
 	text-transform: uppercase;
+
+	@media (width < 600px) {
+		order: 1;
+	}
 }
 
 .sectionTypeButton {

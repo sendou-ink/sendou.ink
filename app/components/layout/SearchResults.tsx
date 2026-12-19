@@ -81,7 +81,8 @@ export function SearchResultsListBox({
 				} else if (ref) {
 					ref.current = element;
 				}
-				if (element && autoFocus === "first") {
+				// a tap keeps the focus in the search field, and with it the phone's keyboard
+				if (element && autoFocus === "first" && !isTextFieldFocused()) {
 					// the parent dialog isn't open yet when this ref attaches, so a plain focus would scroll the page to it
 					element
 						.querySelector<HTMLElement>('[role="option"]')
@@ -136,6 +137,8 @@ export function SearchResultsItem({
 		"aria-label": textValue,
 		"aria-busy": isPending || undefined,
 		onClick: () => onAction?.(id),
+		// keeps the focus in the search field, so a phone's keyboard stays up while the picked page loads
+		onMouseDown: (event: React.MouseEvent) => event.preventDefault(),
 		onKeyDown: href
 			? undefined
 			: (event: React.KeyboardEvent) => {
@@ -179,4 +182,8 @@ export function SearchResultsItemName({
 	children: React.ReactNode;
 }) {
 	return <span className="truncate">{children}</span>;
+}
+
+function isTextFieldFocused() {
+	return document.activeElement instanceof HTMLInputElement;
 }

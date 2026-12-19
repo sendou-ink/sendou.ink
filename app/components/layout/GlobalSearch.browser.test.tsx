@@ -57,4 +57,71 @@ describe("GlobalSearch", () => {
 		await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
 		expect(currentSearchParams().get("mode")).toBe("SZ");
 	});
+
+	test("the close button closes the search on a phone", async () => {
+		await page.viewport(375, 812);
+		pushSearchParamOpen();
+
+		const router = createBrowserRouter([
+			{ path: "*", element: <GlobalSearch /> },
+		]);
+		await render(<RouterProvider router={router} />);
+		await page.getByRole("button", { name: "Close" }).click();
+
+		await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+		expect(currentSearchParams().get("search")).toBeNull();
+	});
+
+	test("picking a weapon with a tap keeps the focus, and a phone's keyboard, in the search field", async () => {
+		pushSearchParamOpen();
+
+		const router = createBrowserRouter([
+			{ path: "*", element: <GlobalSearch /> },
+		]);
+		await render(<RouterProvider router={router} />);
+		await userEvent.type(page.getByRole("searchbox"), "w.splattershot");
+		await page
+			.getByRole("option", { name: "Splattershot", exact: true })
+			.click();
+
+		await expect
+			.element(page.getByRole("option", { name: "Builds", exact: true }))
+			.toBeVisible();
+		await expect.element(page.getByRole("searchbox")).toHaveFocus();
+	});
+
+	test("picking a weapon with the keyboard focuses its first page", async () => {
+		pushSearchParamOpen();
+
+		const router = createBrowserRouter([
+			{ path: "*", element: <GlobalSearch /> },
+		]);
+		await render(<RouterProvider router={router} />);
+		await userEvent.type(page.getByRole("searchbox"), "w.splattershot");
+		await userEvent.keyboard("{ArrowDown}{Enter}");
+
+		await expect
+			.element(page.getByRole("option", { name: "Builds", exact: true }))
+			.toHaveFocus();
+	});
+
+	test("typing in a weapon's menu searches again", async () => {
+		pushSearchParamOpen();
+
+		const router = createBrowserRouter([
+			{ path: "*", element: <GlobalSearch /> },
+		]);
+		await render(<RouterProvider router={router} />);
+		await userEvent.type(page.getByRole("searchbox"), "w.splattershot");
+		await page
+			.getByRole("option", { name: "Splattershot", exact: true })
+			.click();
+		await userEvent.type(page.getByRole("searchbox"), "dualie");
+
+		await expect
+			.element(
+				page.getByRole("option", { name: "Dapple Dualies", exact: true }),
+			)
+			.toBeVisible();
+	});
 });

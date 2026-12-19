@@ -101,4 +101,88 @@ describe("lockScroll", () => {
 
 		expect(document.body.style.overflow).toBe("hidden");
 	});
+
+	test.each([
+		{ why: "outside anything scrollable", scrolls: false, cancelled: true },
+		{
+			why: "in a scroll container that overflows",
+			scrolls: true,
+			cancelled: false,
+		},
+	])(
+		"a touch drag that starts $why is cancelled: $cancelled",
+		({ scrolls, cancelled }) => {
+			const target = makeTouchTarget({ scrolls });
+
+			const release = lockScroll();
+			cleanupFns.push(release);
+
+			expect(touchDrag(target)).toBe(cancelled);
+		},
+	);
+
+	test("lets a pinch through", () => {
+		const target = makeTouchTarget({ scrolls: false });
+
+		const release = lockScroll();
+		cleanupFns.push(release);
+
+		expect(touchDrag(target, { fingers: 2 })).toBe(false);
+	});
+
+	test("leaves touch drags alone once released", async () => {
+		const target = makeTouchTarget({ scrolls: false });
+
+		const release = lockScroll();
+		release();
+		await vi.waitFor(() => expect(isScrollLocked()).toBe(false));
+
+		expect(touchDrag(target)).toBe(false);
+	});
 });
+
+/** A box inside a scroll container, whose content overflows it when `scrolls`. */
+function makeTouchTarget({ scrolls }: { scrolls: boolean }) {
+	const container = document.createElement("div");
+	container.style.height = "100px";
+	container.style.width = "100px";
+	container.style.overflowY = "auto";
+	const target = document.createElement("div");
+	target.style.height = scrolls ? "300px" : "50px";
+	container.appendChild(target);
+	document.body.appendChild(container);
+	cleanupFns.push(() => container.remove());
+	return target;
+}
+
+/** Touches the target and moves the fingers, returns whether the move was cancelled. */
+function touchDrag(target: Element, { fingers = 1 } = {}) {
+	const touches = Array.from(
+		{ length: fingers },
+		(_, identifier) =>
+			new Touch({
+				identifier,
+				target,
+				clientX: 10 + identifier * 20,
+				clientY: 10,
+			}),
+	);
+	target.dispatchEvent(
+		new TouchEvent("touchstart", { touches, bubbles: true, cancelable: true }),
+	);
+	const move = new TouchEvent("touchmove", {
+		touches,
+		bubbles: true,
+		cancelable: true,
+	});
+	target.dispatchEvent(move);
+	target.dispatchEvent(
+		new TouchEvent("touchend", {
+			touches: [],
+			bubbles: true,
+			cancelable: true,
+		}),
+	);
+
+	return move.defaultPrevented;
+}

@@ -1,13 +1,14 @@
 import clsx from "clsx";
 import type { TFunction } from "i18next";
-import { Search } from "lucide-react";
+import { Search, X } from "lucide-react";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useFetcher, useLocation, useNavigation } from "react-router";
 import { Avatar } from "~/components/Avatar";
+import { SendouButton } from "~/components/elements/Button";
 import { SendouModal } from "~/components/elements/Dialog";
 import { SendouRadio, SendouRadioGroup } from "~/components/elements/Radio";
-import { Image } from "~/components/Image";
+import { Image, OutlinedImage } from "~/components/Image";
 import { Input } from "~/components/Input";
 import { LocaleTime } from "~/components/LocaleTime";
 import { LogInPopover } from "~/components/LogInPopover";
@@ -27,6 +28,7 @@ import {
 	userPage,
 	weaponCategoryUrl,
 } from "~/utils/urls";
+import { focusWithoutPanning } from "~/utils/visual-viewport";
 import styles from "./GlobalSearch.module.css";
 import { saveRecentWeapon, useRecentWeapons } from "./global-search-persisted";
 import {
@@ -69,10 +71,18 @@ const SEARCH_TYPE_TO_PREFIX: Record<CategoryType, string> = {
 	tournaments: "to",
 };
 
-function searchTypeIconPath(type: CategoryType): string {
+/** The weapons icon gets an outline, its light art would get lost on a light background. */
+function SearchTypeIcon({ type, size }: { type: CategoryType; size: number }) {
 	if (type === "weapons") {
-		return weaponCategoryUrl("SHOOTERS");
+		return (
+			<OutlinedImage path={weaponCategoryUrl("SHOOTERS")} size={size} alt="" />
+		);
 	}
+
+	return <Image path={navIconPath(type)} size={size} alt="" />;
+}
+
+function navIconPath(type: Exclude<CategoryType, "weapons">): string {
 	const navIcons: Record<Exclude<CategoryType, "weapons">, string> = {
 		users: "u",
 		teams: "t",
@@ -212,6 +222,7 @@ export function GlobalSearch() {
 					onClose={() => handleOpenChange(false)}
 				>
 					<GlobalSearchContent
+						onClose={() => handleOpenChange(false)}
 						onNavigationStart={() => setIsNavigationPending(true)}
 						isNavigationPending={isNavigationPending}
 						initialSearchType={params.type}
@@ -250,11 +261,13 @@ function resolveInitialWeapon(
 }
 
 function GlobalSearchContent({
+	onClose,
 	onNavigationStart,
 	isNavigationPending,
 	initialSearchType,
 	initialWeaponId,
 }: {
+	onClose: () => void;
 	/** A result's page started loading, the search closes once it's shown. */
 	onNavigationStart: () => void;
 	/** The page picked here is loading, the search stays as it is meanwhile. */
@@ -289,8 +302,9 @@ function GlobalSearchContent({
 	const recentWeaponIds = useRecentWeapons();
 
 	React.useEffect(() => {
+		// on phones the field is at the bottom, where the keyboard comes up, iOS would move the page to reveal it
 		if (!selectedWeapon) {
-			inputRef.current?.focus();
+			inputRef.current?.focus({ preventScroll: true });
 		}
 	}, [selectedWeapon]);
 
@@ -367,12 +381,14 @@ function GlobalSearchContent({
 		if (type === searchType) {
 			handleSearchTypeChange("all");
 		}
-		inputRef.current?.focus();
+		inputRef.current?.focus({ preventScroll: true });
 	};
 
 	const handleQueryChange = (e: React.ChangeEvent<HTMLInputElement>) => {
 		if (isFrozen) return;
 		const value = e.target.value;
+		// typing in a weapon's menu searches again
+		setSelectedWeapon(null);
 		const separatorMatch = value.match(/^([a-zA-Z]+)\.$/);
 
 		if (separatorMatch) {
@@ -391,6 +407,10 @@ function GlobalSearchContent({
 	};
 
 	const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+		if (selectedWeapon) {
+			handleWeaponMenuInputKeyDown(e);
+			return;
+		}
 		const resultCount =
 			searchType === "weapons"
 				? weaponResults.length
@@ -424,22 +444,28 @@ function GlobalSearchContent({
 		setSelectedWeapon(null);
 	};
 
-	if (selectedWeapon) {
-		return (
-			<div className={styles.content} onClickCapture={handleClickCapture}>
-				<WeaponDestinationMenu
-					selectedWeapon={selectedWeapon}
-					onBack={handleBackToWeaponSearch}
-					onSelect={handleDestinationSelect}
-					listBoxRef={listBoxRef}
-					pendingKey={pendingKey}
-				/>
-			</div>
-		);
-	}
+	const handleWeaponMenuInputKeyDown = (
+		e: React.KeyboardEvent<HTMLInputElement>,
+	) => {
+		if (e.key === "ArrowDown") {
+			e.preventDefault();
+			listBoxRef.current?.focus();
+		}
+		if (e.key === "Escape" && !isFrozen) {
+			e.stopPropagation();
+			handleBackToWeaponSearch();
+		}
+		if (e.key === "Backspace" && query === "") {
+			handleBackToWeaponSearch();
+		}
+	};
 
 	return (
-		<div className={styles.content} onClickCapture={handleClickCapture}>
+		<div
+			className={styles.content}
+			onClickCapture={handleClickCapture}
+			onTouchEnd={focusWithoutPanning}
+		>
 			<div className={styles.inputContainer}>
 				{searchType !== "all" ? (
 					<p className={styles.inputPrefix}>
@@ -459,123 +485,156 @@ function GlobalSearchContent({
 					onKeyDown={handleInputKeyDown}
 					icon={<Search className={styles.inputIcon} />}
 				/>
+				<CloseButton onClose={onClose} />
 			</div>
-			<div className={styles.searchTypeContainer}>
-				<SendouRadioGroup
-					value={searchType === "all" ? null : searchType}
-					onChange={(value) => handleSearchTypeChange(value as SearchType)}
-					aria-label="Search type"
-					className={styles.searchTypeRadioGroup}
-					onMouseDown={preventFocusLeavingInput}
-				>
-					{CATEGORY_TYPES.map((type) => (
-						<SendouRadio
-							key={type}
-							value={type}
-							className={styles.searchTypeRadioWrapper}
-							onClick={() => handleSearchTypeClick(type)}
-						>
-							{({ isSelected, isHovered, isFocusVisible }) => (
-								<span
-									className={clsx(styles.searchTypeRadio, {
-										[styles.searchTypeRadioSelected]: isSelected,
-										[styles.searchTypeRadioHovered]: isHovered && !isSelected,
-										[styles.searchTypeRadioFocusVisible]: isFocusVisible,
-									})}
-								>
-									<Image path={searchTypeIconPath(type)} size={18} alt="" />
-									{t(`common:search.type.${type}`)}
-								</span>
-							)}
-						</SendouRadio>
-					))}
-				</SendouRadioGroup>
-			</div>
-			{searchType === "weapons" ? (
-				<WeaponResultsList
-					weaponResults={weaponResults}
-					recentWeapons={recentWeapons}
-					onSelect={handleSelect}
-					hasQuery={hasQuery}
+			{selectedWeapon ? (
+				<WeaponDestinationMenu
+					selectedWeapon={selectedWeapon}
+					onBack={handleBackToWeaponSearch}
+					onSelect={handleDestinationSelect}
 					listBoxRef={listBoxRef}
-					onArrowUpFromFirst={focusInputAtEnd}
+					pendingKey={pendingKey}
 				/>
 			) : (
-				<SearchResultsListBox
-					ref={listBoxRef}
-					aria-label={t("common:search")}
-					onAction={handleSelect}
-					onArrowUpFromFirst={focusInputAtEnd}
-					pendingKey={pendingKey}
-					renderEmptyState={() => {
-						if (!hasQuery) {
-							return (
-								<SearchResultsEmptyState>
-									{t("common:search.hint")}
-								</SearchResultsEmptyState>
-							);
-						}
-						if (!isCurrentFetch) {
-							return (
-								<SearchResultsEmptyState>
-									{t("common:search.searching")}
-								</SearchResultsEmptyState>
-							);
-						}
-						return (
-							<SearchResultsEmptyState>
-								{t("common:search.noResults")}
-							</SearchResultsEmptyState>
-						);
-					}}
-				>
-					{searchType === "all"
-						? CATEGORY_TYPES.flatMap((type) => {
-								const sectionResults = results.filter(
-									(result) => resultSearchType(result) === type,
-								);
-								const sectionWeapons =
-									type === "weapons" ? allWeaponResults : [];
-								if (
-									sectionResults.length === 0 &&
-									sectionWeapons.length === 0
-								) {
-									return [];
-								}
-
-								return (
-									<SearchResultsSection
-										key={type}
-										type={type}
-										onShowType={() => handleSearchTypeChange(type)}
-									>
-										{sectionWeapons.map((weapon) => (
-											<WeaponResultItem key={weapon.id} weapon={weapon} />
-										))}
-										{sectionResults.map((result) => (
-											<SearchResultsItem
-												key={getResultKey(result)}
-												id={getResultKey(result)}
-												href={getResultHref(result)}
-											>
-												<ResultItem result={result} />
-											</SearchResultsItem>
-										))}
-									</SearchResultsSection>
-								);
-							})
-						: results.map((result) => (
-								<SearchResultsItem
-									key={getResultKey(result)}
-									id={getResultKey(result)}
-									href={getResultHref(result)}
+				<>
+					<div className={styles.searchTypeContainer}>
+						<SendouRadioGroup
+							value={searchType === "all" ? null : searchType}
+							onChange={(value) => handleSearchTypeChange(value as SearchType)}
+							aria-label="Search type"
+							className={styles.searchTypeRadioGroup}
+							onMouseDown={preventFocusLeavingInput}
+						>
+							{CATEGORY_TYPES.map((type) => (
+								<SendouRadio
+									key={type}
+									value={type}
+									aria-label={t(`common:search.type.${type}`)}
+									className={styles.searchTypeRadioWrapper}
+									onClick={() => handleSearchTypeClick(type)}
 								>
-									<ResultItem result={result} />
-								</SearchResultsItem>
+									{({ isSelected, isHovered, isFocusVisible }) => (
+										<span
+											className={clsx(styles.searchTypeRadio, {
+												[styles.searchTypeRadioSelected]: isSelected,
+												[styles.searchTypeRadioHovered]:
+													isHovered && !isSelected,
+												[styles.searchTypeRadioFocusVisible]: isFocusVisible,
+											})}
+										>
+											<SearchTypeIcon type={type} size={18} />
+											<span className={styles.searchTypeLabel}>
+												{t(`common:search.type.${type}`)}
+											</span>
+										</span>
+									)}
+								</SendouRadio>
 							))}
-				</SearchResultsListBox>
+						</SendouRadioGroup>
+					</div>
+					{searchType === "weapons" ? (
+						<WeaponResultsList
+							weaponResults={weaponResults}
+							recentWeapons={recentWeapons}
+							onSelect={handleSelect}
+							hasQuery={hasQuery}
+							listBoxRef={listBoxRef}
+							onArrowUpFromFirst={focusInputAtEnd}
+						/>
+					) : (
+						<SearchResultsListBox
+							ref={listBoxRef}
+							aria-label={t("common:search")}
+							onAction={handleSelect}
+							onArrowUpFromFirst={focusInputAtEnd}
+							pendingKey={pendingKey}
+							renderEmptyState={() => {
+								if (!hasQuery) {
+									return (
+										<SearchResultsEmptyState>
+											{t("common:search.hint")}
+										</SearchResultsEmptyState>
+									);
+								}
+								if (!isCurrentFetch) {
+									return (
+										<SearchResultsEmptyState>
+											{t("common:search.searching")}
+										</SearchResultsEmptyState>
+									);
+								}
+								return (
+									<SearchResultsEmptyState>
+										{t("common:search.noResults")}
+									</SearchResultsEmptyState>
+								);
+							}}
+						>
+							{searchType === "all"
+								? CATEGORY_TYPES.flatMap((type) => {
+										const sectionResults = results.filter(
+											(result) => resultSearchType(result) === type,
+										);
+										const sectionWeapons =
+											type === "weapons" ? allWeaponResults : [];
+										if (
+											sectionResults.length === 0 &&
+											sectionWeapons.length === 0
+										) {
+											return [];
+										}
+
+										return (
+											<SearchResultsSection
+												key={type}
+												type={type}
+												onShowType={() => handleSearchTypeChange(type)}
+											>
+												{sectionWeapons.map((weapon) => (
+													<WeaponResultItem key={weapon.id} weapon={weapon} />
+												))}
+												{sectionResults.map((result) => (
+													<SearchResultsItem
+														key={getResultKey(result)}
+														id={getResultKey(result)}
+														href={getResultHref(result)}
+													>
+														<ResultItem result={result} />
+													</SearchResultsItem>
+												))}
+											</SearchResultsSection>
+										);
+									})
+								: results.map((result) => (
+										<SearchResultsItem
+											key={getResultKey(result)}
+											id={getResultKey(result)}
+											href={getResultHref(result)}
+										>
+											<ResultItem result={result} />
+										</SearchResultsItem>
+									))}
+						</SearchResultsListBox>
+					)}
+				</>
 			)}
 		</div>
+	);
+}
+
+/** Only on phones, where the search covers the whole screen and leaves no backdrop to tap. */
+function CloseButton({ onClose }: { onClose: () => void }) {
+	const { t } = useTranslation(["common"]);
+
+	return (
+		<SendouButton
+			icon={<X />}
+			shape="circle"
+			variant="minimal"
+			aria-label={t("common:actions.close")}
+			className={styles.closeButton}
+			onClick={onClose}
+		/>
 	);
 }
 
@@ -599,9 +658,9 @@ function SearchResultsSection({
 
 	return (
 		// biome-ignore lint/a11y/useSemanticElements: a fieldset would carry form semantics this listbox section does not have
-		<div role="group" aria-label={label}>
+		<div role="group" aria-label={label} className={styles.section}>
 			<div className={styles.sectionHeader}>
-				<Image path={searchTypeIconPath(type)} size={16} alt="" />
+				<SearchTypeIcon type={type} size={16} />
 				{label}
 				<button
 					type="button"
