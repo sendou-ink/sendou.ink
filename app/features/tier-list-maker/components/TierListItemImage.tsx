@@ -1,12 +1,15 @@
+import { useTranslation } from "react-i18next";
 import { Ability } from "~/components/Ability";
 import {
 	ModeImage,
+	OutlinedImage,
 	SpecialWeaponImage,
 	StageImage,
 	SubWeaponImage,
 	WeaponImage,
 } from "~/components/Image";
 import type { ModeShort, StageId } from "~/modules/in-game-lists/types";
+import { modeImageUrl } from "~/utils/urls";
 import type { TierListItem } from "../tier-list-maker-schemas";
 import styles from "./TierListItemImage.module.css";
 
@@ -15,6 +18,8 @@ interface TierListItemImageProps {
 }
 
 export function TierListItemImage({ item }: TierListItemImageProps) {
+	const { t } = useTranslation(["game-misc"]);
+
 	switch (item.type) {
 		case "main-weapon":
 			return (
@@ -43,7 +48,12 @@ export function TierListItemImage({ item }: TierListItemImageProps) {
 		case "mode":
 			return (
 				<div className={styles.imageWrapper}>
-					<ModeImage mode={item.id} width={48} height={48} />
+					<OutlinedImage
+						path={modeImageUrl(item.id)}
+						alt={t(`game-misc:MODE_LONG_${item.id}`)}
+						title={t(`game-misc:MODE_LONG_${item.id}`)}
+						size={48}
+					/>
 				</div>
 			);
 		case "ability":

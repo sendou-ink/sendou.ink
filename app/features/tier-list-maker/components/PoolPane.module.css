@@ -8,6 +8,8 @@
 	);
 	--pool-pane-collapsible-display: flex;
 	--pool-pane-collapse-button-display: grid;
+	/* distance from the top of the viewport, kept up to date by `PoolPane` */
+	--pool-pane-top: 0px;
 
 	position: sticky;
 	z-index: 2;
@@ -44,22 +46,19 @@
 	pointer-events: none;
 }
 
-/* a side panel as tall as the list next to it, sticky once that is more than the viewport; same width as in `tier-list-maker.module.css` */
+/* a sticky side panel as tall as the viewport above the bottom ad, past the end of a short list; same width as in `tier-list-maker.module.css` */
 @container (width >= 700px) {
 	.pane {
 		--pool-pane-collapsible-display: flex;
 		--pool-pane-collapse-button-display: none;
 
-		/* sized by the row the list makes, not by its own items */
-		contain: size;
-		align-self: stretch;
 		top: var(--layout-sticky-top);
 		bottom: auto;
-		height: auto;
 		min-height: 22rem;
-		max-height: calc(
+		/* from where it is in the viewport, its sticky top once it is stuck */
+		height: calc(
 			100dvh -
-			var(--layout-sticky-top) -
+			max(var(--layout-sticky-top), var(--pool-pane-top)) -
 			var(--layout-main-padding) -
 			var(--pool-pane-bottom-chrome)
 		);
@@ -150,16 +149,30 @@
 	}
 }
 
+/* every chip equally wide across the row, none narrower than its label */
 .filters {
 	display: flex;
 	flex-wrap: wrap;
 	gap: var(--s-1);
+
+	& > * {
+		flex: 1 1 0;
+	}
 }
 
 .modeFilters {
 	display: flex;
 	gap: var(--s-1);
 	margin-inline-start: var(--s-2);
+
+	/* one share per mode chip */
+	.filters > & {
+		flex-grow: 5;
+	}
+
+	& > * {
+		flex: 1 1 0;
+	}
 }
 
 .items {

@@ -7,7 +7,7 @@ import {
 	MousePointerClick,
 	Search,
 } from "lucide-react";
-import { useState } from "react";
+import { type RefObject, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
 	SendouChipRadio,
@@ -15,6 +15,7 @@ import {
 } from "~/components/elements/ChipRadio";
 import { SendouSelect, SendouSelectItem } from "~/components/elements/Select";
 import { Input } from "~/components/Input";
+import { useIsomorphicLayoutEffect } from "~/hooks/useIsomorphicLayoutEffect";
 import { modesShort } from "~/modules/in-game-lists/modes";
 import type { ModeShort, StageId } from "~/modules/in-game-lists/types";
 import { useTierListState } from "../contexts/TierListContext";
@@ -70,6 +71,8 @@ export function PoolPane() {
 		isReorderingTiers,
 	} = useTierListState();
 	const { setNodeRef, isOver } = useDroppable({ id: DragIds.POOL_ID });
+	const paneRef = useRef<HTMLElement | null>(null);
+	useTopInViewportVariable(paneRef);
 	const [searchText, setSearchText] = useState("");
 	const [isCollapsed, setIsCollapsed] = useState(false);
 	const itemName = useItemName();
@@ -87,7 +90,10 @@ export function PoolPane() {
 
 	return (
 		<section
-			ref={setNodeRef}
+			ref={(node) => {
+				setNodeRef(node);
+				paneRef.current = node;
+			}}
 			className={clsx(styles.pane, {
 				[styles.collapsed]: isCollapsed,
 				[styles.outOfTheWay]: isPlacingFromPool || isReorderingTiers,
@@ -249,4 +255,34 @@ function useItemName() {
 			}
 		}
 	};
+}
+
+/** Keeps `--pool-pane-top` at the pane's distance from the top of the viewport, so the side panel can reach down to the bottom ad from wherever it starts before it sticks. */
+function useTopInViewportVariable(paneRef: RefObject<HTMLElement | null>) {
+	useIsomorphicLayoutEffect(() => {
+		const pane = paneRef.current;
+		if (!pane) return;
+
+		let top: number | null = null;
+		const update = () => {
+			const nextTop = Math.round(pane.getBoundingClientRect().top);
+			if (nextTop === top) return;
+
+			top = nextTop;
+			pane.style.setProperty("--pool-pane-top", `${top}px`);
+		};
+
+		update();
+		window.addEventListener("scroll", update, { passive: true });
+		window.addEventListener("resize", update);
+		// an ad loading in above the workspace moves the pane without a scroll
+		const resizeObserver = new ResizeObserver(update);
+		resizeObserver.observe(document.body);
+
+		return () => {
+			window.removeEventListener("scroll", update);
+			window.removeEventListener("resize", update);
+			resizeObserver.disconnect();
+		};
+	}, [paneRef]);
 }
