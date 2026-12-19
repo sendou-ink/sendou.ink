@@ -3,6 +3,8 @@ import { requireUser } from "~/features/auth/core/user.server";
 import { clearTournamentDataCache } from "~/features/tournament-bracket/core/Tournament.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { defineAction } from "~/form/define-action.server";
+import type { ImageFieldValue } from "~/form/image-field";
+import { errorToastIfFalsy } from "~/utils/remix.server";
 import { toDBBoolean } from "~/utils/sql";
 import { userPage } from "~/utils/urls";
 import { userEditProfileBaseSchema } from "../user-page-schemas";
@@ -23,6 +25,15 @@ export const action = defineAction(
 			}
 		}
 
+		const isSupporter = user.roles?.includes("SUPPORTER");
+		if (!isSupporter) {
+			const current = await UserRepository.findEditableProfileById(user.id);
+			errorToastIfFalsy(
+				isKeptOrRemoved(body.customAvatar, current?.customAvatarImgId),
+				"Only supporters can set a new custom avatar",
+			);
+		}
+
 		const data = await resolveImages();
 
 		const [subjectPronoun, objectPronoun] = data.pronouns ?? [null, null];
@@ -31,7 +42,6 @@ export const action = defineAction(
 				? JSON.stringify({ subject: subjectPronoun, object: objectPronoun })
 				: null;
 
-		const isSupporter = user.roles?.includes("SUPPORTER");
 		const isArtist = user.roles?.includes("ARTIST");
 
 		const editedUser = await UserRepository.updateOwnProfile({
@@ -42,7 +52,7 @@ export const action = defineAction(
 			inGameName: data.inGameName,
 			commissionsOpen: toDBBoolean(Boolean(isArtist) && data.commissionsOpen),
 			commissionText: isArtist ? data.commissionText : null,
-			customAvatarImgId: isSupporter ? data.customAvatar : null,
+			customAvatarImgId: data.customAvatar,
 		});
 
 		for (const tournamentId of editedUser.inGameNameUpdatedTournamentIds) {
@@ -52,3 +62,13 @@ export const action = defineAction(
 		throw redirect(userPage(editedUser));
 	},
 );
+
+function isKeptOrRemoved(
+	avatar: ImageFieldValue,
+	currentImgId: number | null | undefined,
+) {
+	return (
+		avatar === null ||
+		(avatar.type === "EXISTING" && avatar.imgId === currentImgId)
+	);
+}

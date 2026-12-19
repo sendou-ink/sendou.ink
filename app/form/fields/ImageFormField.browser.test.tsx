@@ -9,6 +9,8 @@ import { ImageFormField } from "./ImageFormField";
 const RED = "rgb(255, 0, 0)";
 const GREEN = "rgb(0, 255, 0)";
 const BLUE = "rgb(0, 0, 255)";
+const EXISTING_IMAGE_URL =
+	"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==";
 
 describe("ImageFormField", () => {
 	test("crops a picked image to the field's exact dimensions", async () => {
@@ -95,7 +97,59 @@ describe("ImageFormField", () => {
 		await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
 		expect(result.value).toBeNull();
 	});
+
+	test("a disabled field still lets the existing image be removed but not replaced", async () => {
+		const result = await renderWithExistingImage({ disabled: true });
+
+		await page.getByRole("button", { name: "Remove" }).click();
+
+		expect(result.value).toBeNull();
+		await expect.element(page.getByLabelText("Image")).toBeDisabled();
+	});
+
+	test("a read-only field keeps the existing image", async () => {
+		await renderWithExistingImage({ disabled: true, readOnly: true });
+
+		await expect
+			.element(page.getByRole("button", { name: "Remove" }))
+			.toBeDisabled();
+	});
 });
+
+async function renderWithExistingImage({
+	disabled,
+	readOnly,
+}: {
+	disabled?: boolean;
+	readOnly?: boolean;
+}) {
+	const result: { value: ImageFieldValue } = {
+		value: { type: "EXISTING", imgId: 1, url: EXISTING_IMAGE_URL },
+	};
+
+	function Harness() {
+		const [value, setValue] = React.useState<ImageFieldValue>(result.value);
+		return (
+			<ImageFormField
+				name="image"
+				label="Image"
+				dimensions="logo"
+				disabled={disabled}
+				readOnly={readOnly}
+				value={value}
+				onChange={(newValue) => {
+					result.value = newValue;
+					setValue(newValue);
+				}}
+			/>
+		);
+	}
+
+	const router = createMemoryRouter([{ path: "*", element: <Harness /> }]);
+	await render(<RouterProvider router={router} />);
+
+	return result;
+}
 
 async function pickImage({
 	dimensions,

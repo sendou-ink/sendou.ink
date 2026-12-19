@@ -412,6 +412,7 @@ export function FormField({
 				{...commonProps}
 				{...formField}
 				disabled={isDisabled}
+				readOnly={context?.readOnly ?? false}
 				value={value as ImageFieldValue}
 				onChange={handleChange as (v: ImageFieldValue) => void}
 			/>

@@ -24,7 +24,9 @@ const IMAGE_QUALITY = 0.8;
 type ImageFormFieldProps = Omit<FormFieldProps<"image">, "onBlur"> & {
 	value: ImageFieldValue;
 	onChange: (value: ImageFieldValue) => void;
+	/** Blocks picking a new image. An image already there can still be removed, e.g. a lapsed supporter's custom avatar. */
 	disabled?: boolean;
+	readOnly?: boolean;
 };
 
 export function ImageFormField({
@@ -37,6 +39,7 @@ export function ImageFormField({
 	value,
 	onChange,
 	disabled,
+	readOnly,
 }: ImageFormFieldProps) {
 	const id = React.useId();
 	const [processingError, setProcessingError] = React.useState<string>();
@@ -140,7 +143,7 @@ export function ImageFormField({
 						variant="minimal-destructive"
 						size="small"
 						onClick={() => onChange(null)}
-						isDisabled={disabled}
+						isDisabled={readOnly}
 					>
 						{t("common:actions.remove")}
 					</SendouButton>
