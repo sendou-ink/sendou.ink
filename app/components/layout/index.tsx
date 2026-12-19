@@ -90,28 +90,36 @@ function useBreadcrumbData() {
 	const { t } = useTranslation();
 	const matches = useMatches();
 
+	// async only while a route's breadcrumb reads a query
 	const breadcrumbs = createMemo(() => {
-		const result: Breadcrumb[] = [];
-
-		for (const match of [...matches()].reverse()) {
+		const resolved = [...matches()].reverse().map((match) => {
 			const handle = match.handle as SendouRouteHandle | undefined;
-			const resolved = handle?.breadcrumb?.({
+
+			return handle?.breadcrumb?.({
 				match: match as never,
 				t: t as never,
 			});
-			if (resolved) {
-				const items = Array.isArray(resolved) ? resolved : [resolved];
-				result.push(...items);
-			}
-		}
+		});
 
-		return result;
+		return resolved.some((result) => result instanceof Promise)
+			? Promise.all(resolved).then(flattenBreadcrumbs)
+			: flattenBreadcrumbs(
+					resolved as Array<Breadcrumb | Breadcrumb[] | undefined>,
+				);
 	});
 
 	return {
 		breadcrumbs,
 		currentPageText: () => breadcrumbs().at(-1)?.text,
 	};
+}
+
+function flattenBreadcrumbs(
+	resolved: Array<Breadcrumb | Breadcrumb[] | undefined>,
+): Breadcrumb[] {
+	return resolved.flatMap((result) =>
+		result ? (Array.isArray(result) ? result : [result]) : [],
+	);
 }
 
 function useSideNavCollapsed(initialCollapsed: Accessor<boolean>) {

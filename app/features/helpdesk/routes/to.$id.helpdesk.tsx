@@ -5,9 +5,8 @@ import { Plus } from "~/components/icons/lucide";
 import { containerClassName } from "~/components/Main";
 import { useTournament } from "~/features/tournament/tournament-context";
 import { useLoaderData } from "~/glue/matches";
+import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { HelpdeskInbox } from "../components/HelpdeskInbox";
 import { HelpdeskPostList } from "../components/HelpdeskPostList";
@@ -20,15 +19,12 @@ import styles from "./to.$id.helpdesk.module.css";
 
 type TournamentHelpdeskData = ReturnType<typeof useLoaderData<typeof loader>>;
 
-export const meta: MetaFunction = (args) => {
-	return metaTags({ title: "Helpdesk", location: args.location });
-};
-
 export const handle: SendouRouteHandle = {
 	i18n: ["helpdesk"],
 };
 
 export default function TournamentHelpdeskPage() {
+	useMetaTags(() => ({ title: "Helpdesk" }));
 	const data = useLoaderData<typeof loader>();
 
 	return (

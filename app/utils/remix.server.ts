@@ -255,15 +255,18 @@ export type Breadcrumb =
 	  }
 	| { text: string; type: "TEXT"; href: string };
 
+type BreadcrumbResult = Breadcrumb | Array<Breadcrumb> | undefined;
+
 /** Route `handle` shape; read for all active routes via `useMatches()`. */
 export type SendouRouteHandle = {
 	/** i18n namespaces loaded for this route */
 	i18n?: Namespace;
 
+	/** A route reading its data from a query awaits it here (the query's cached value, the page having read it already). */
 	breadcrumb?: (args: {
 		match: UIMatch;
 		t: TFunction<"common", undefined>;
-	}) => Breadcrumb | Array<Breadcrumb> | undefined;
+	}) => BreadcrumbResult | Promise<BreadcrumbResult>;
 
 	/** navItem active on this route, see nav-items.ts */
 	navItemName?: (typeof navItems)[number]["name"];

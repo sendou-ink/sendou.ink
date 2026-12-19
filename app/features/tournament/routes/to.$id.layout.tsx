@@ -1,37 +1,47 @@
+import type { RouteProps } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
 import { createEffect, createMemo, createSignal } from "solid-js";
 import { containerClassName, Main } from "~/components/Main";
-import { useTopicRevalidation } from "~/features/chat/chat-hooks";
+import { useLiveQueries } from "~/features/chat/chat-hooks";
+import { useEventsTopic } from "~/features/events/events-hooks";
 import { tournamentHelpdeskInboxChannel } from "~/features/helpdesk/helpdesk-constants";
 import {
 	TournamentLayoutContext,
 	TournamentProvider,
 } from "~/features/tournament/tournament-context";
 import { Tournament } from "~/features/tournament-bracket/core/Tournament";
-import { useLoaderData, useRouteLoaderData } from "~/glue/matches";
-import type { SerializeFrom } from "~/utils/remix";
+import { useMetaTags } from "~/hooks/useMetaTags";
+import { tournamentPage } from "~/utils/urls";
+import * as queries from "../api/tournament-queries";
 import { TournamentNav } from "../components/TournamentNav";
-import type { loader } from "../loaders/to.$id.layout.server";
-import type { loader as tournamentLoader } from "../loaders/to.$id.server";
-import { TOURNAMENT_ROUTE_ID } from "./to.$id";
 
-export default function TournamentLayout(props: { children?: JSX.Element }) {
-	const data = useRouteLoaderData<typeof tournamentLoader>(
-		TOURNAMENT_ROUTE_ID,
-	) as SerializeFrom<typeof tournamentLoader>;
-	const layoutData = useLoaderData<typeof loader>();
-	// the loader data is plain and replaced on revalidation, rebuilding the tournament
-	const ctx = createMemo(() => data.tournament.ctx);
-	const bracketsMeta = createMemo(() => layoutData.bracketsMeta);
+export default function TournamentLayout(
+	props: RouteProps<"/to/:id"> & { children?: JSX.Element },
+) {
+	const data = createMemo(() => queries.tournamentLayout(props.params.id));
+	const bracketsMeta = createMemo(() =>
+		queries.tournamentBracketsState(props.params.id),
+	);
+	const ctx = createMemo(() => data().tournament.ctx);
 	const tournament = createMemo(
 		() => new Tournament({ ctx: ctx(), bracketsMeta: bracketsMeta() }),
 	);
 	const [bracketExpanded, setBracketExpanded] = createSignal(true);
 
+	useMetaTags(() => ({
+		title: ctx().name,
+		image: {
+			url: ctx().logoUrl,
+			dimensions: { width: 124, height: 124 },
+		},
+		url: tournamentPage(ctx().id),
+	}));
+
+	useLiveQueries(queries.TOURNAMENT_LAYOUT_KEYS);
 	// keeps the organizers' helpdesk tab count fresh on every page of the tournament
-	useTopicRevalidation(
+	useEventsTopic(
 		() => tournamentHelpdeskInboxChannel(ctx().id),
-		() => typeof data.helpdeskWaitingCount === "number" && !ctx().isFinalized,
+		() => typeof data().helpdeskWaitingCount === "number" && !ctx().isFinalized,
 	);
 
 	// for debugging in the browser console
@@ -50,17 +60,17 @@ export default function TournamentLayout(props: { children?: JSX.Element }) {
 			<div class={containerClassName("wide")}>
 				<TournamentNav
 					tournament={tournament()}
-					streamsCount={data.streamsCount}
-					helpdeskWaitingCount={data.helpdeskWaitingCount}
+					streamsCount={data().streamsCount}
+					helpdeskWaitingCount={data().helpdeskWaitingCount}
 				/>
 				<TournamentProvider tournament={tournament()}>
 					<TournamentLayoutContext
 						value={{
 							bracketExpanded,
 							setBracketExpanded,
-							friendCodes: () => data.friendCodes,
-							preparedMaps: () => data.preparedMaps,
-							vods: () => data.vods ?? [],
+							friendCodes: () => data().friendCodes,
+							preparedMaps: () => data().preparedMaps,
+							vods: () => data().vods ?? [],
 						}}
 					>
 						{props.children}

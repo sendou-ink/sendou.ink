@@ -7,6 +7,7 @@ import { resolveMatchMapList } from "~/features/tournament-match/core/mapList.se
 import { reportScore } from "~/features/tournament-match/core/reportScore.server";
 import * as TournamentMatchRepository from "~/features/tournament-match/TournamentMatchRepository.server";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { readQuery } from "~/utils/Test";
 import * as Engine from "./engine";
 import { RunningTournaments } from "./RunningTournaments.server";
 import {
@@ -15,6 +16,7 @@ import {
 	refreshTournamentCache,
 	serializeBracket,
 	tournamentFromDB,
+	tournamentFromParams,
 	tournamentPlayersCached,
 	tournamentSharedCached,
 	tournamentTeamsFullCached,
@@ -294,4 +296,45 @@ describe("clearTournamentDataCache", () => {
 			{ userId: users.id(3), matchIds: [final.id] },
 		]);
 	});
+});
+
+describe("tournamentFromParams", () => {
+	beforeEach(async () => {
+		await users.create(1);
+	});
+
+	const readLoggedOut = (
+		tournamentId: number,
+		purpose: "organizer" | "action",
+	) =>
+		readQuery(() =>
+			tournamentFromParams({ id: String(tournamentId) }, { for: purpose }),
+		);
+
+	test.each(["organizer", "action"] as const)(
+		"is not found for a logged out viewer of a draft (%s)",
+		async (purpose) => {
+			const { id } = await TournamentFactory.create({
+				authorId: users.id(1),
+				isDraft: true,
+			});
+
+			await expect(readLoggedOut(id, purpose)).rejects.toMatchObject({
+				status: 404,
+			});
+		},
+	);
+
+	test.each(["organizer", "action"] as const)(
+		"requires logging in for a visible tournament (%s)",
+		async (purpose) => {
+			const { id } = await TournamentFactory.create({
+				authorId: users.id(1),
+			});
+
+			await expect(readLoggedOut(id, purpose)).rejects.toMatchObject({
+				status: 401,
+			});
+		},
+	);
 });

@@ -37,6 +37,8 @@ const HOUR_SECONDS = 60 * 60;
 
 /** Views of a tournament whose loaders each ship some of its teams' data. */
 const TOURNAMENT_TEAM_VIEWS = ["teams", "results", "brackets", "admin/seeds"];
+// XXX: drop once the bracket and admin pages read queries
+const LOADER_TEAM_VIEWS = ["brackets", "admin/seeds"];
 
 test.describe("Tournament", () => {
 	test("registers for tournament", async ({ page, factories }) => {
@@ -519,35 +521,29 @@ test.describe("Tournament", () => {
 		const views = [...TOURNAMENT_TEAM_VIEWS, `teams/${team.id}`].map(
 			(view) => `/to/${tournament.id}/${view}`,
 		);
-		const teamsRouteId = "features/tournament/routes/to.$id.teams";
-		const teamsUrl = `/to/${tournament.id}/teams`;
-
 		for (const url of views) {
 			const pageResponse = await page.request.fetch(url);
 			expect(pageResponse.status(), `${url} page`).toBe(404);
+		}
 
-			// each view's loaders are also reachable on their own, as a client navigation requests them
+		// the loaders of the views still on them are also reachable on their own, as a client navigation
+		// requests them (the tournament's queries are covered by tournament-queries.test.ts)
+		const loaderViews = LOADER_TEAM_VIEWS.map(
+			(view) => `/to/${tournament.id}/${view}`,
+		);
+		for (const url of loaderViews) {
 			expect(
 				await fetchedText(page, await loaderDataUrls(page, url)),
 				`${url} loader data`,
 			).not.toContain(TEAM_NAME);
 		}
-		const scopedToTeamsLoader = await loaderDataUrls(page, teamsUrl, {
-			routeId: teamsRouteId,
-		});
-		expect(await fetchedText(page, scopedToTeamsLoader)).not.toContain(
-			TEAM_NAME,
-		);
 
-		// the same requests do carry the team once made by the organizer
+		// the same request does carry the team once made by the organizer
 		await impersonate(page);
-		for (const url of views) {
-			expect(
-				await fetchedText(page, await loaderDataUrls(page, url)),
-				`${url} loader data`,
-			).toContain(TEAM_NAME);
-		}
-		expect(await fetchedText(page, scopedToTeamsLoader)).toContain(TEAM_NAME);
+		const seedsUrl = `/to/${tournament.id}/admin/seeds`;
+		expect(
+			await fetchedText(page, await loaderDataUrls(page, seedsUrl)),
+		).toContain(TEAM_NAME);
 	});
 });
 

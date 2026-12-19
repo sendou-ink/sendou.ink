@@ -1,6 +1,6 @@
 import type { JSX } from "@solidjs/web";
 import { type Accessor, createContext, useContext } from "solid-js";
-import type { TournamentLoaderData } from "~/features/tournament/loaders/to.$id.server";
+import type { TournamentLayoutQueryData } from "~/features/tournament/api/tournament-queries";
 import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
 
 // outside the to.$id route module on purpose: HMR re-executing a route module gives a context
@@ -19,7 +19,7 @@ export function TournamentProvider(props: {
 	);
 }
 
-/** The tournament being viewed, rebuilt when the tournament layout's loader data revalidates. */
+/** The tournament being viewed, rebuilt when the tournament layout's queries refresh. */
 export function useTournament(): Accessor<Tournament> {
 	const tournament = useContext(TournamentContext);
 	if (!tournament) {
@@ -32,9 +32,9 @@ export function useTournament(): Accessor<Tournament> {
 export interface TournamentLayoutContextValue {
 	bracketExpanded: Accessor<boolean>;
 	setBracketExpanded: (expanded: boolean) => void;
-	friendCodes: Accessor<TournamentLoaderData["friendCodes"]>;
-	preparedMaps: Accessor<TournamentLoaderData["preparedMaps"]>;
-	vods: Accessor<NonNullable<TournamentLoaderData["vods"]>>;
+	friendCodes: Accessor<TournamentLayoutQueryData["friendCodes"]>;
+	preparedMaps: Accessor<TournamentLayoutQueryData["preparedMaps"]>;
+	vods: Accessor<NonNullable<TournamentLayoutQueryData["vods"]>>;
 }
 
 export const TournamentLayoutContext =

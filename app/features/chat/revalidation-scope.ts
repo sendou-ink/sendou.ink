@@ -7,15 +7,20 @@ const BROADCAST_REVALIDATE_MAX_JITTER_MS = IS_E2E_TEST_RUN ? 250 : 1_500;
 const PENDING_REVALIDATION_STALE_MS = 30 * 1000;
 
 /**
- * By route id, the scope whose changes can't touch the route's loader data: revalidations of a
- * broadcast or an own submission within it skip the loader (React Router's `shouldRevalidate` of the route).
+ * By query key, the scope whose changes can't touch the query's data: revalidations of a
+ * broadcast or an own submission within it skip the query (React Router's `shouldRevalidate`).
  */
 const UNCHANGED_WITHIN_SCOPE: Record<string, RevalidateScope> = {
 	// everything but the brackets' state, which a set ending or reopening leaves as it was
-	"features/tournament/routes/to.$id": "BRACKET_PROGRESS",
+	tournamentLayout: "BRACKET_PROGRESS",
 	// the brackets' state, which only match results leave as it was
-	"features/tournament/routes/to.$id.layout": "MATCH_RESULTS",
+	tournamentBracketsState: "MATCH_RESULTS",
 };
+
+/** The query keys of `useLiveQueries`, by how many mounted components named each. Browser only. */
+const liveQueryKeyCounts = new Map<string, number>();
+/** Live query keys no page listens to anymore, whose cached results may have missed broadcasts since. */
+const leftLiveQueryKeys = new Set<string>();
 
 let activeScope: RevalidateScope | null = null;
 let pendingRevalidations = 0;
@@ -124,24 +129,56 @@ export function scheduleBroadcastRevalidation(
 }
 
 /**
- * Whether the route's loader is left out of the broadcast revalidation in flight: the broadcast's scope
- * lies within the one that can't touch the loader's data (see {@link UNCHANGED_WITHIN_SCOPE}), e.g. the
+ * Counts the query keys as live (refreshed by broadcast revalidations and submissions) until the returned
+ * `release` is called. `missedKeys` are the ones live before that no page listened to since, whose cached
+ * results may have missed broadcasts.
+ */
+export function trackLiveQueryKeys(keys: string[]) {
+	const missedKeys = keys.filter((key) => leftLiveQueryKeys.has(key));
+	for (const key of keys) {
+		liveQueryKeyCounts.set(key, (liveQueryKeyCounts.get(key) ?? 0) + 1);
+		leftLiveQueryKeys.delete(key);
+	}
+
+	const release = () => {
+		for (const key of keys) {
+			const count = (liveQueryKeyCounts.get(key) ?? 1) - 1;
+			if (count > 0) {
+				liveQueryKeyCounts.set(key, count);
+			} else {
+				liveQueryKeyCounts.delete(key);
+				leftLiveQueryKeys.add(key);
+			}
+		}
+	};
+
+	return { missedKeys, release };
+}
+
+/** The query keys some mounted page keeps live, see {@link trackLiveQueryKeys}. */
+export function liveQueryKeys() {
+	return [...liveQueryKeyCounts.keys()];
+}
+
+/**
+ * Whether the query is left out of the broadcast revalidation in flight: the broadcast's scope
+ * lies within the one that can't touch the query's data (see {@link UNCHANGED_WITHIN_SCOPE}), e.g. the
  * tournament's data for match results, the most frequent broadcast of a live tournament.
  */
-export function skipsRevalidationInFlight(routeId: string) {
-	const scope = UNCHANGED_WITHIN_SCOPE[routeId];
+export function skipsRevalidationInFlight(queryKey: string) {
+	const scope = UNCHANGED_WITHIN_SCOPE[queryKey];
 
 	return Boolean(
 		scope && RevalidateScopes.isWithin(activeScope ?? undefined, scope),
 	);
 }
 
-/** The submitter's counterpart of {@link skipsRevalidationInFlight}: whether the action answered with a `revalidateScope` that can't touch the route's loader data. */
+/** The submitter's counterpart of {@link skipsRevalidationInFlight}: whether the action answered with a `revalidateScope` that can't touch the query's data. */
 export function skipsSubmissionRevalidation(
-	routeId: string,
+	queryKey: string,
 	actionResult: unknown,
 ) {
-	const scope = UNCHANGED_WITHIN_SCOPE[routeId];
+	const scope = UNCHANGED_WITHIN_SCOPE[queryKey];
 	const answered = (
 		actionResult as { revalidateScope?: RevalidateScope } | null | undefined
 	)?.revalidateScope;

@@ -1,9 +1,8 @@
 import { containerClassName } from "~/components/Main";
 import { useTournament } from "~/features/tournament/tournament-context";
 import { useLoaderData } from "~/glue/matches";
+import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { HelpdeskNewPost } from "../components/HelpdeskNewPost";
 import {
@@ -12,15 +11,12 @@ import {
 } from "../helpdesk-urls";
 import type { loader } from "../loaders/to.$id.helpdesk.new.server";
 
-export const meta: MetaFunction = (args) => {
-	return metaTags({ title: "New helpdesk request", location: args.location });
-};
-
 export const handle: SendouRouteHandle = {
 	i18n: ["helpdesk"],
 };
 
 export default function TournamentHelpdeskNewPage() {
+	useMetaTags(() => ({ title: "New helpdesk request" }));
 	const { t } = useTranslation(["helpdesk"]);
 	const data = useLoaderData<typeof loader>();
 	const tournament = useTournament();

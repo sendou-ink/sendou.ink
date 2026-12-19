@@ -145,26 +145,6 @@ export function page(options: PageOptions): RouteDefinition {
 	};
 }
 
-const EMPTY_ROUTE_MODULE: RouteModule = { default: () => null };
-const EMPTY_LAZY_ROUTE_MODULE: LazyRouteModule = Object.assign(
-	() => Promise.resolve(EMPTY_ROUTE_MODULE),
-	{
-		preload: () => Promise.resolve(EMPTY_ROUTE_MODULE),
-		peek: () => EMPTY_ROUTE_MODULE,
-	},
-);
-
-/** A component-less index route of a page whose loader redirects, navigated to in-app as React Router does; renders nothing. */
-export function loaderOnlyPage(
-	options: Omit<PageOptions, "module" | "component">,
-): RouteDefinition {
-	return page({
-		...options,
-		module: EMPTY_LAZY_ROUTE_MODULE,
-		component: () => null,
-	});
-}
-
 /** The search params a route's loader reads, the `loader: true` params of its definitions (several for a loader reading more than one). */
 export function searchKeys(
 	...definitions: Array<{

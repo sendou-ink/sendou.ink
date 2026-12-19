@@ -1,10 +1,9 @@
 import { tz } from "@date-fns/tz";
 import { isThisYear } from "date-fns";
 import * as R from "remeda";
-import { createSignal, For, Show } from "solid-js";
-import { ActionButton } from "~/components/ActionButton";
+import { For, Show } from "solid-js";
 import { Avatar } from "~/components/Avatar";
-import { LinkButton } from "~/components/elements/Button";
+import { LinkButton, SendouButton } from "~/components/elements/Button";
 import { DiscordIcon } from "~/components/icons/Discord";
 import { Bookmark, BookmarkCheck } from "~/components/icons/lucide";
 import { LocaleTime } from "~/components/LocaleTime";
@@ -14,13 +13,13 @@ import { UserLink } from "~/components/UserLink";
 import { useUser } from "~/features/auth/core/user";
 import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import { tournamentOrganizationPage } from "~/features/tournament-organization/tournament-organization-urls";
-import { useFetcher } from "~/glue/fetcher";
 import { useUserIntlPreference } from "~/hooks/intl/useUserIntlPreference";
 import { useVenueTimeFormat } from "~/hooks/intl/useVenueTimeFormat";
+import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { databaseTimestampToDate } from "~/utils/dates";
 import { SENDOU_INK_BASE_URL, tournamentPage } from "~/utils/urls";
-import { saveTournamentSchema } from "../tournament-schemas";
+import * as mutations from "../api/tournament-mutations";
 import { tournamentNameParts } from "../tournament-utils";
 import styles from "./TournamentHeader.module.css";
 
@@ -166,31 +165,20 @@ function SaveTournamentButton(props: {
 }) {
 	const { t } = useTranslation(["common"]);
 	const user = useUser();
-	const fetcher = useFetcher();
-	const [submittedAction, setSubmittedAction] = createSignal<
-		"SAVE_TOURNAMENT" | "UNSAVE_TOURNAMENT" | null
-	>(null);
+	const save = useMutation(mutations.saveTournament);
+	const unsave = useMutation(mutations.unsaveTournament);
 
 	const isVisible = () =>
 		Boolean(user()) &&
 		!props.tournament.hasStarted &&
 		!props.tournament.teamMemberOfByUser(user());
 
-	const displayedSaved = () => {
-		const pending = fetcher.state() === "idle" ? null : submittedAction();
-		return pending === "SAVE_TOURNAMENT"
-			? true
-			: pending === "UNSAVE_TOURNAMENT"
-				? false
-				: props.isSaved;
-	};
+	const displayedSaved = () =>
+		save.pending() ? true : unsave.pending() ? false : props.isSaved;
 
 	return (
 		<Show when={isVisible()}>
-			<ActionButton
-				schema={saveTournamentSchema}
-				action={displayedSaved() ? "UNSAVE_TOURNAMENT" : "SAVE_TOURNAMENT"}
-				fetcher={fetcher}
+			<SendouButton
 				variant="outlined"
 				size="small"
 				shape="circle"
@@ -200,11 +188,11 @@ function SaveTournamentButton(props: {
 						? t("common:actions.unsave")
 						: t("common:actions.save")
 				}
-				onClick={() =>
-					setSubmittedAction(
-						displayedSaved() ? "UNSAVE_TOURNAMENT" : "SAVE_TOURNAMENT",
-					)
-				}
+				isPending={save.pending() || unsave.pending()}
+				onClick={() => {
+					const toggle = displayedSaved() ? unsave : save;
+					void toggle(props.tournament.ctx.id);
+				}}
 			/>
 		</Show>
 	);

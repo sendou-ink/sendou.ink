@@ -1,3 +1,4 @@
+import type { RouteProps } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
 import { differenceInDays } from "date-fns";
 import { createMemo, For, Match, Show, Switch } from "solid-js";
@@ -15,7 +16,6 @@ import { ShieldMinus } from "~/components/icons/lucide";
 import { Placement } from "~/components/Placement";
 import { Table } from "~/components/Table";
 import { useTournament } from "~/features/tournament/tournament-context";
-import { useLoaderData } from "~/glue/matches";
 import { useSpoilerFree } from "~/hooks/useSpoilerFree";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import {
@@ -23,25 +23,31 @@ import {
 	tournamentMatchPage,
 	tournamentTeamPage,
 } from "~/utils/urls";
-import type { TournamentResultsLoaderData } from "../loaders/to.$id.results.server";
+import * as queries from "../api/tournament-queries";
 import { TOURNAMENT } from "../tournament-constants";
 import styles from "./to.$id.results.module.css";
 
+type TournamentResultsData = Awaited<
+	ReturnType<typeof queries.tournamentResults>
+>;
+
 type ResultsStanding =
-	TournamentResultsLoaderData["standings"]["standings"] extends Array<infer T>
+	TournamentResultsData["standings"]["standings"] extends Array<infer T>
 		? T extends { standings: Array<infer U> }
 			? U
 			: T
 		: never;
 
 type DivisionStandings = Exclude<
-	TournamentResultsLoaderData["standings"],
+	TournamentResultsData["standings"],
 	{ type: "single" }
 >["standings"];
 
-export default function TournamentResultsPage() {
+export default function TournamentResultsPage(
+	props: RouteProps<"/to/:id/results">,
+) {
 	const { t } = useTranslation(["common", "tournament"]);
-	const data = useLoaderData<TournamentResultsLoaderData>();
+	const data = createMemo(() => queries.tournamentResults(props.params.id));
 	const tournament = useTournament();
 	const { isCensored, reveal } = useSpoilerFree();
 
@@ -54,8 +60,8 @@ export default function TournamentResultsPage() {
 	};
 
 	const singleStandings = () =>
-		data.standings.type === "single"
-			? (data.standings.standings as ResultsStanding[])
+		data().standings.type === "single"
+			? (data().standings.standings as ResultsStanding[])
 			: null;
 
 	return (
@@ -88,7 +94,7 @@ export default function TournamentResultsPage() {
 					</Show>
 				)}
 			</Match>
-			<Match when={data.standings.standings as DivisionStandings}>
+			<Match when={data().standings.standings as DivisionStandings}>
 				{(divisions) => (
 					<SendouTabs>
 						<SendouTabList>

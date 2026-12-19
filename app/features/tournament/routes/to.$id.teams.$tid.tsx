@@ -1,4 +1,13 @@
-import { createMemo, For, Show } from "solid-js";
+import type { RouteProps } from "@solidjs/router";
+import {
+	type Accessor,
+	createContext,
+	createMemo,
+	createSignal,
+	For,
+	Show,
+	useContext,
+} from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { Divider } from "~/components/Divider";
 import { SendouButton } from "~/components/elements/Button";
@@ -19,78 +28,92 @@ import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import type { TournamentTeamFull } from "~/features/tournament-bracket/core/Tournament.server";
 import {
 	UserCard,
+	UserCardsContext,
 	useUserCardData,
 } from "~/features/user-card/components/UserCard";
-import { useFetcher } from "~/glue/fetcher";
-import { useLoaderData } from "~/glue/matches";
+import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { TournamentMaplistSource } from "~/modules/tournament-map-list-generator/types";
 import { databaseTimestampToDate } from "~/utils/dates";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags } from "~/utils/remix";
 import {
 	SENDOU_INK_BASE_URL,
 	teamPage,
 	tournamentMatchPage,
-	tournamentTeamCompsPage,
 	tournamentTeamPage,
 } from "~/utils/urls";
+import * as queries from "../api/tournament-queries";
 import { TeamWithRoster } from "../components/TeamWithRoster";
 import type * as Standings from "../core/Standings";
-import type { TournamentTeamCompsLoaderData } from "../loaders/to.$id.teams.$tid.comps.server";
-import type {
-	loader,
-	TournamentTeamLoaderData,
-} from "../loaders/to.$id.teams.$tid.server";
 import styles from "./to.$id.teams.$tid.module.css";
 
-export const meta: MetaFunction<typeof loader> = (args) => {
-	if (!args.loaderData) return [];
+const TeamPageContext =
+	createContext<Accessor<queries.TournamentTeamPageData>>();
 
-	const { team, tournamentName } = args.loaderData;
+const useTeamPageData = () => useContext(TeamPageContext)!;
 
-	return metaTags({
-		title: `${team.name} @ ${tournamentName}`,
-		description: `${team.name} roster (${team.members.map((m) => m.username).join(", ")}) and sets in ${tournamentName}.`,
-		image: team.logoUrl
+export default function TournamentTeamPage(
+	props: RouteProps<"/to/:id/teams/:tid">,
+) {
+	const data = createMemo(() =>
+		queries.tournamentTeamPage(props.params.id, props.params.tid),
+	);
+
+	useMetaTags(() => ({
+		title: `${data().team.name} @ ${data().tournamentName}`,
+		description: `${data().team.name} roster (${data()
+			.team.members.map((m) => m.username)
+			.join(", ")}) and sets in ${data().tournamentName}.`,
+		image: data().team.logoUrl
 			? {
-					url: team.logoUrl,
+					url: data().team.logoUrl!,
 					dimensions: { width: 124, height: 124 },
 				}
 			: undefined,
-		location: args.location,
-	});
-};
+	}));
 
-export default function TournamentTeamPage() {
+	return (
+		<TeamPageContext value={data}>
+			<UserCardsContext value={() => data().userCards}>
+				<TeamPageContent />
+			</UserCardsContext>
+		</TeamPageContext>
+	);
+}
+
+function TeamPageContent() {
 	const { t } = useTranslation(["tournament"]);
-	const data = useLoaderData<typeof loader>();
+	const data = useTeamPageData();
 	const tournament = useTournament();
 	const statSquares = () => {
-		const seedInfo = divisionSeedInfo(tournament(), data.tournamentTeamId);
+		const seedInfo = divisionSeedInfo(tournament(), data().tournamentTeamId);
 
-		return data.record && seedInfo
-			? { record: data.record, ...seedInfo }
-			: null;
+		const record = data().record;
+
+		return record && seedInfo ? { record, ...seedInfo } : null;
 	};
 
 	return (
 		<div class="stack lg">
 			<div class="stack sm">
 				<TeamWithRoster
-					team={data.team}
-					mapPool={data.team.mapPool}
-					activePlayers={data.activePlayers}
+					team={data().team}
+					mapPool={data().team.mapPool}
+					activePlayers={data().activePlayers}
 				/>
-				{data.team.team && !data.team.team.deletedAt ? (
-					<a
-						href={teamPage(data.team.team.customUrl)}
-						class="text-xxs text-center"
-					>
-						{t("tournament:team.teamPage")}
-					</a>
-				) : null}
-				<Show when={data.subInviteCode}>
+				<Show
+					when={
+						data().team.team && !data().team.team!.deletedAt
+							? data().team.team
+							: null
+					}
+				>
+					{(team) => (
+						<a href={teamPage(team().customUrl)} class="text-xxs text-center">
+							{t("tournament:team.teamPage")}
+						</a>
+					)}
+				</Show>
+				<Show when={data().subInviteCode}>
 					{(inviteCode) => <AddSubPopover inviteCode={inviteCode()} />}
 				</Show>
 			</div>
@@ -105,8 +128,8 @@ export default function TournamentTeamPage() {
 			</Show>
 			<RunImageExport />
 			<div class={styles.teamSets}>
-				<For each={data.sets} keyed={(set) => set.tournamentMatchId}>
-					{(set) => <SetInfo set={set()} team={data.team} />}
+				<For each={data().sets} keyed={(set) => set.tournamentMatchId}>
+					{(set) => <SetInfo set={set()} team={data().team} />}
 				</For>
 			</div>
 		</div>
@@ -119,7 +142,7 @@ function StatSquares(props: {
 	teamsCount: number;
 }) {
 	const { t } = useTranslation(["tournament"]);
-	const data = useLoaderData<typeof loader>();
+	const data = useTeamPageData();
 
 	const setsTotal = () => props.record.setWins + props.record.setLosses;
 	const mapsTotal = () => props.record.mapWins + props.record.mapLosses;
@@ -157,25 +180,25 @@ function StatSquares(props: {
 			<div class={styles.teamStat}>
 				<div class={styles.teamStatTitle}>{t("tournament:team.placement")}</div>
 				<div class={styles.teamStatMain}>
-					{data.placement ? (
-						<Placement placement={data.placement} textOnly />
+					{data().placement ? (
+						<Placement placement={data().placement!} textOnly />
 					) : (
 						"-"
 					)}
-					{data.undergroundPlacement ? (
+					{data().undergroundPlacement ? (
 						<>
 							{" "}
-							/ <Placement placement={data.undergroundPlacement} textOnly />
+							/ <Placement placement={data().undergroundPlacement!} textOnly />
 						</>
 					) : null}
 				</div>
-				{data.undergroundPlacement ? (
+				{data().undergroundPlacement ? (
 					<div class={styles.teamStatSub}>
 						{t("tournament:team.placement.footer")}
 					</div>
 				) : null}
-				{data.division ? (
-					<div class={styles.teamStatSub}>{data.division}</div>
+				{data().division ? (
+					<div class={styles.teamStatSub}>{data().division}</div>
 				) : null}
 			</div>
 		</div>
@@ -185,10 +208,10 @@ function StatSquares(props: {
 function AddSubPopover(props: { inviteCode: string }) {
 	const { t } = useTranslation(["tournament"]);
 	const tournament = useTournament();
-	const data = useLoaderData<typeof loader>();
+	const data = useTeamPageData();
 
 	const subsAvailableToAdd = () =>
-		tournament().maxMembersPerTeam - data.team.members.length;
+		tournament().maxMembersPerTeam - data().team.members.length;
 
 	const inviteLink = () =>
 		`${SENDOU_INK_BASE_URL}${tournamentJoinPage({
@@ -229,64 +252,66 @@ function winPercentage(won: number, total: number) {
 function RunImageExport() {
 	const { t } = useTranslation(["common"]);
 	const user = useUser();
-	const data = useLoaderData<typeof loader>();
+	const data = useTeamPageData();
 	const tournament = useTournament();
-	const fetcher = useFetcher<TournamentTeamCompsLoaderData>();
+	const [comps, setComps] = createSignal<queries.TournamentTeamCompsData>();
+	let compsRequested = false;
 
 	const isOwnTeam = () =>
-		data.team.members.some((member) => member.userId === user()?.id);
+		data().team.members.some((member) => member.userId === user()?.id);
 
 	const handleOpen = () => {
-		if (fetcher.state() === "idle" && !fetcher.data()) {
-			void fetcher.load(
-				tournamentTeamCompsPage({
-					tournamentId: tournament().ctx.id,
-					tournamentTeamId: data.tournamentTeamId,
-				}),
-			);
-		}
+		if (compsRequested) return;
+		compsRequested = true;
+
+		queries
+			.tournamentTeamComps(
+				String(tournament().ctx.id),
+				String(data().tournamentTeamId),
+			)
+			.then(setComps, () => {
+				compsRequested = false;
+			});
 	};
 
 	const graphicProps = createMemo(() => {
-		const placement = data.placement!;
+		const placement = data().placement!;
 		const compByMatchId = new Map(
-			fetcher
-				.data()
-				?.opponentComps.map((opponentComp) => [
-					opponentComp.tournamentMatchId,
-					opponentComp.comp,
-				]),
+			comps()?.opponentComps.map((opponentComp) => [
+				opponentComp.tournamentMatchId,
+				opponentComp.comp,
+			]),
 		);
 
 		const seriesWins = seriesWinsForGraphic({
 			placement,
-			previousWins: fetcher.data()?.previousSeriesWins,
+			previousWins: comps()?.previousSeriesWins,
 			currentWin: {
 				name: tournament().ctx.name,
 				startTime: tournament().ctx.startsAt,
 			},
 		});
 
-		const activePlayers = data.activePlayers ?? [];
+		const activePlayers = data().activePlayers ?? [];
 		const ownPlayers =
 			activePlayers.length > 0
-				? data.team.members.filter((member) =>
+				? data().team.members.filter((member) =>
 						activePlayers.includes(member.userId),
 					)
-				: data.team.members;
+				: data().team.members;
 
 		const graphicTeam = {
 			placement,
-			name: data.team.name,
-			logoUrl: data.team.logoUrl ?? undefined,
+			name: data().team.name,
+			logoUrl: data().team.logoUrl ?? undefined,
 			players: ownPlayers.map((player) => ({
 				name: player.username,
 				countryCode: player.country ?? undefined,
 			})),
-			weapons: fetcher.data()?.ownComp ?? [],
+			weapons: comps()?.ownComp ?? [],
 		};
 
-		const matches = data.sets.map((set) => {
+		const matches = data().sets.map((set) => {
 			const { bracketName, roundNameWithoutMatchIdentifier } =
 				set.matchContextNames;
 			const opponentTeam = tournament().teamById(set.opponent.id);
@@ -313,7 +338,7 @@ function RunImageExport() {
 	});
 
 	return (
-		<Show when={isOwnTeam() && typeof data.placement === "number"}>
+		<Show when={isOwnTeam() && typeof data().placement === "number"}>
 			<ImageExportDialog
 				trigger={
 					<SendouButton
@@ -329,10 +354,10 @@ function RunImageExport() {
 				heading={t("common:imageExport.export")}
 				filename={`tournament-${tournament().ctx.id}-run`}
 			>
-				{fetcher.data() ? (
+				{comps() ? (
 					<TournamentRunGraphic
 						tournamentId={tournament().ctx.id}
-						tournamentTeamId={data.tournamentTeamId}
+						tournamentTeamId={data().tournamentTeamId}
 						tournamentName={tournament().ctx.name}
 						startTime={tournament().ctx.startsAt}
 						logoUrl={tournament().ctx.logoUrl ?? undefined}
@@ -347,10 +372,10 @@ function RunImageExport() {
 								: undefined
 						}
 						team={graphicProps().graphicTeam}
-						seed={tournament().teamById(data.tournamentTeamId)?.seed}
+						seed={tournament().teamById(data().tournamentTeamId)?.seed}
 						matches={graphicProps().matches}
 						teamsCount={tournament().ctx.teams.length}
-						playersCount={data.participatedUsersCount}
+						playersCount={data().participatedUsersCount}
 						seriesWins={graphicProps().seriesWins}
 					/>
 				) : null}
@@ -360,7 +385,7 @@ function RunImageExport() {
 }
 
 function SetInfo(props: {
-	set: TournamentTeamLoaderData["sets"][number];
+	set: queries.TournamentTeamPageData["sets"][number];
 	team: TournamentTeamFull;
 }) {
 	const { t } = useTranslation(["tournament"]);
@@ -472,7 +497,7 @@ function SetInfo(props: {
 }
 
 function OpponentMember(props: {
-	user: TournamentTeamLoaderData["sets"][number]["opponent"]["roster"][number];
+	user: queries.TournamentTeamPageData["sets"][number]["opponent"]["roster"][number];
 }) {
 	const cardData = useUserCardData(() => props.user.id);
 

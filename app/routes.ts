@@ -87,17 +87,11 @@ import * as remote_features_team_routes_t__customUrl_roster from "./features/tea
 import * as remote_features_team_routes_t_new from "./features/team/routes/t.new.remote";
 import * as remote_features_top_search_routes_xsearch_player__id from "./features/top-search/routes/xsearch.player.$id.remote";
 import * as remote_features_top_search_routes_xsearch from "./features/top-search/routes/xsearch.remote";
-import * as remote_features_tournament_routes_to__id_index from "./features/tournament/routes/to.$id.index.remote";
-import * as remote_features_tournament_routes_to__id_info from "./features/tournament/routes/to.$id.info.remote";
-import * as remote_features_tournament_routes_to__id_join from "./features/tournament/routes/to.$id.join.remote";
-import * as remote_features_tournament_routes_to__id_layout from "./features/tournament/routes/to.$id.layout.remote";
-import * as remote_features_tournament_routes_to__id_register from "./features/tournament/routes/to.$id.register.remote";
-import * as remote_features_tournament_routes_to__id from "./features/tournament/routes/to.$id.remote";
-import * as remote_features_tournament_routes_to__id_results from "./features/tournament/routes/to.$id.results.remote";
-import * as remote_features_tournament_routes_to__id_rules from "./features/tournament/routes/to.$id.rules.remote";
-import * as remote_features_tournament_routes_to__id_streams from "./features/tournament/routes/to.$id.streams.remote";
-import * as remote_features_tournament_routes_to__id_teams__tid from "./features/tournament/routes/to.$id.teams.$tid.remote";
-import * as remote_features_tournament_routes_to__id_teams from "./features/tournament/routes/to.$id.teams.remote";
+import * as tournamentQueries from "./features/tournament/api/tournament-queries";
+import {
+	tournamentJoinSearchParams,
+	tournamentTeamsSearchParams,
+} from "./features/tournament/tournament-search-params";
 import * as remote_features_tournament_admin_routes_to__id_admin__index from "./features/tournament-admin/routes/to.$id.admin._index.remote";
 import * as remote_features_tournament_admin_routes_to__id_admin_audit from "./features/tournament-admin/routes/to.$id.admin.audit.remote";
 import * as remote_features_tournament_admin_routes_to__id_admin_board from "./features/tournament-admin/routes/to.$id.admin.board.remote";
@@ -150,7 +144,7 @@ import * as remote_features_vods_routes_vods__id from "./features/vods/routes/vo
 import * as remote_features_vods_routes_vods_new from "./features/vods/routes/vods.new.remote";
 import * as remote_features_vods_routes_vods from "./features/vods/routes/vods.remote";
 import * as remote_features_voice_routes_admin_voice from "./features/voice/routes/admin.voice.remote";
-import { loaderOnlyPage, notFound, page, searchKeys } from "./glue/route-table";
+import { notFound, page, searchKeys } from "./glue/route-table";
 
 const devOnly = import.meta.env.DEV;
 
@@ -748,8 +742,14 @@ export const routes = [
 		pattern: "/to/:id",
 		module: lazyModule(() => import("./features/tournament/routes/to.$id.tsx")),
 		component: lazy(() => import("./features/tournament/routes/to.$id.tsx")),
-		remote: remote_features_tournament_routes_to__id,
-		search: "none",
+		preload: ({ params }) => {
+			for (const read of [
+				tournamentQueries.tournamentLayout,
+				tournamentQueries.tournamentBracketsState,
+			]) {
+				void read(params.id as string);
+			}
+		},
 		children: [
 			page({
 				id: "features/tournament/routes/to.$id.layout",
@@ -760,15 +760,19 @@ export const routes = [
 				component: lazy(
 					() => import("./features/tournament/routes/to.$id.layout.tsx"),
 				),
-				remote: remote_features_tournament_routes_to__id_layout,
-				search: "none",
 				children: [
-					loaderOnlyPage({
+					page({
 						id: "features/tournament/routes/to.$id.index",
 						path: "/",
 						pattern: "/to/:id",
-						remote: remote_features_tournament_routes_to__id_index,
-						search: "none",
+						module: lazyModule(
+							() => import("./features/tournament/routes/to.$id.index.tsx"),
+						),
+						component: lazy(
+							() => import("./features/tournament/routes/to.$id.index.tsx"),
+						),
+						preload: ({ params }) =>
+							void tournamentQueries.tournamentLanding(params.id as string),
 						index: true,
 					}),
 					page({
@@ -781,8 +785,8 @@ export const routes = [
 						component: lazy(
 							() => import("./features/tournament/routes/to.$id.info.tsx"),
 						),
-						remote: remote_features_tournament_routes_to__id_info,
-						search: "all",
+						preload: ({ params }) =>
+							void tournamentQueries.tournamentInfo(params.id as string),
 					}),
 					page({
 						id: "features/tournament/routes/to.$id.register",
@@ -794,8 +798,10 @@ export const routes = [
 						component: lazy(
 							() => import("./features/tournament/routes/to.$id.register.tsx"),
 						),
-						remote: remote_features_tournament_routes_to__id_register,
-						search: "all",
+						preload: ({ params }) =>
+							void tournamentQueries.tournamentRegistration(
+								params.id as string,
+							),
 					}),
 					page({
 						id: "features/tournament/routes/to.$id.rules",
@@ -807,8 +813,8 @@ export const routes = [
 						component: lazy(
 							() => import("./features/tournament/routes/to.$id.rules.tsx"),
 						),
-						remote: remote_features_tournament_routes_to__id_rules,
-						search: "all",
+						preload: ({ params }) =>
+							void tournamentQueries.tournamentRules(params.id as string),
 					}),
 					page({
 						id: "features/tournament/routes/to.$id.teams",
@@ -820,8 +826,14 @@ export const routes = [
 						component: lazy(
 							() => import("./features/tournament/routes/to.$id.teams.tsx"),
 						),
-						remote: remote_features_tournament_routes_to__id_teams,
-						search: "all",
+						preload: ({ params, location }) => {
+							void tournamentQueries.tournamentTeamList(
+								params.id as string,
+								tournamentTeamsSearchParams.parse(
+									new URLSearchParams(location.search),
+								).page,
+							);
+						},
 					}),
 					page({
 						id: "features/tournament/routes/to.$id.teams.$tid",
@@ -835,8 +847,12 @@ export const routes = [
 							() =>
 								import("./features/tournament/routes/to.$id.teams.$tid.tsx"),
 						),
-						remote: remote_features_tournament_routes_to__id_teams__tid,
-						search: "all",
+						preload: ({ params }) => {
+							void tournamentQueries.tournamentTeamPage(
+								params.id as string,
+								params.tid as string,
+							);
+						},
 					}),
 					page({
 						id: "features/tournament/routes/to.$id.join",
@@ -848,8 +864,13 @@ export const routes = [
 						component: lazy(
 							() => import("./features/tournament/routes/to.$id.join.tsx"),
 						),
-						remote: remote_features_tournament_routes_to__id_join,
-						search: "all",
+						preload: ({ location }) => {
+							void tournamentQueries.tournamentJoinTeam(
+								tournamentJoinSearchParams.parse(
+									new URLSearchParams(location.search),
+								).code,
+							);
+						},
 					}),
 					page({
 						id: "features/helpdesk/routes/to.$id.helpdesk",
@@ -1123,8 +1144,8 @@ export const routes = [
 						component: lazy(
 							() => import("./features/tournament/routes/to.$id.results.tsx"),
 						),
-						remote: remote_features_tournament_routes_to__id_results,
-						search: "all",
+						preload: ({ params }) =>
+							void tournamentQueries.tournamentResults(params.id as string),
 					}),
 					page({
 						id: "features/tournament/routes/to.$id.streams",
@@ -1136,8 +1157,8 @@ export const routes = [
 						component: lazy(
 							() => import("./features/tournament/routes/to.$id.streams.tsx"),
 						),
-						remote: remote_features_tournament_routes_to__id_streams,
-						search: "all",
+						preload: ({ params }) =>
+							void tournamentQueries.tournamentStreams(params.id as string),
 					}),
 					page({
 						id: "features/broadcast-cast/routes/to.$id.broadcast",
@@ -2428,7 +2449,6 @@ export const RESOURCE_PATTERNS = [
 	"/to/:id/stations/display/stream",
 	"/to/:id/stream-queue",
 	"/to/:id/admin/import-teams",
-	"/to/:id/teams/:tid/comps",
 	"/to/:id/subs",
 	"/to/:id/broadcast/:channel/stream",
 	"/to/:id/broadcast/:channel/signal",

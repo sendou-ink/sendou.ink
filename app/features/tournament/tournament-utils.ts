@@ -3,14 +3,26 @@ import type { TeamPickSettings } from "~/db/tables-json";
 import { modesShort, rankedModesShort } from "~/modules/in-game-lists/modes";
 import type { ModeShort } from "~/modules/in-game-lists/types";
 import { SHORT_NANOID_LENGTH } from "~/utils/id";
+import { tournamentInfoPage, tournamentResultsPage } from "~/utils/urls";
 import type { Tables } from "../../db/tables";
 import * as Seasons from "../mmr/core/Seasons";
 import type { Bracket as BracketClass } from "../tournament-bracket/core/Bracket";
 import type { ParsedBracket } from "../tournament-bracket/core/Progression";
 import * as Progression from "../tournament-bracket/core/Progression";
 import type { Tournament as TournamentClass } from "../tournament-bracket/core/Tournament";
+import { tournamentBracketsPage } from "../tournament-bracket/tournament-bracket-urls";
 import * as LeagueScheduling from "../tournament-match/core/LeagueScheduling";
 import * as TeamPick from "./core/TeamPick";
+
+/** Where `/to/:id` leads: the info page before the start, the brackets while it runs and the results after. */
+export function tournamentLandingPage(tournament: TournamentClass) {
+	if (!tournament.hasStarted) return tournamentInfoPage(tournament.ctx.id);
+	if (!tournament.ctx.isFinalized) {
+		return tournamentBracketsPage({ tournamentId: tournament.ctx.id });
+	}
+
+	return tournamentResultsPage(tournament.ctx.id);
+}
 
 /**
  * Modes played in a tournament: the team pick modes when teams pick, otherwise the distinct modes

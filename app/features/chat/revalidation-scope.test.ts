@@ -11,9 +11,9 @@ import {
 const PENDING_REVALIDATION_STALE_MS = 30 * 1000;
 
 /** Skips revalidations within `BRACKET_PROGRESS`. */
-const TOURNAMENT_DATA_ROUTE = "features/tournament/routes/to.$id";
+const TOURNAMENT_LAYOUT_QUERY = "tournamentLayout";
 /** Skips revalidations within `MATCH_RESULTS`. */
-const BRACKETS_STATE_ROUTE = "features/tournament/routes/to.$id.layout";
+const BRACKETS_STATE_QUERY = "tournamentBracketsState";
 
 const deferred = () => {
 	let resolve!: () => void;
@@ -30,18 +30,18 @@ describe("revalidateWithScope", () => {
 		const { promise, resolve } = deferred();
 
 		revalidateWithScope(() => promise, "MATCH_RESULTS");
-		expect(skipsRevalidationInFlight(BRACKETS_STATE_ROUTE)).toBe(true);
+		expect(skipsRevalidationInFlight(BRACKETS_STATE_QUERY)).toBe(true);
 
 		resolve();
 		await flushMicrotasks();
-		expect(skipsRevalidationInFlight(BRACKETS_STATE_ROUTE)).toBe(false);
+		expect(skipsRevalidationInFlight(BRACKETS_STATE_QUERY)).toBe(false);
 	});
 
 	test("no scope is active for an unscoped revalidation", async () => {
 		const { promise, resolve } = deferred();
 
 		revalidateWithScope(() => promise, undefined);
-		expect(skipsRevalidationInFlight(BRACKETS_STATE_ROUTE)).toBe(false);
+		expect(skipsRevalidationInFlight(BRACKETS_STATE_QUERY)).toBe(false);
 
 		resolve();
 		await flushMicrotasks();
@@ -53,7 +53,7 @@ describe("revalidateWithScope", () => {
 
 		revalidateWithScope(() => unscoped.promise, undefined);
 		revalidateWithScope(() => scoped.promise, "MATCH_RESULTS");
-		expect(skipsRevalidationInFlight(BRACKETS_STATE_ROUTE)).toBe(false);
+		expect(skipsRevalidationInFlight(BRACKETS_STATE_QUERY)).toBe(false);
 
 		unscoped.resolve();
 		scoped.resolve();
@@ -66,7 +66,7 @@ describe("revalidateWithScope", () => {
 
 		revalidateWithScope(() => scoped.promise, "MATCH_RESULTS");
 		revalidateWithScope(() => unscoped.promise, undefined);
-		expect(skipsRevalidationInFlight(BRACKETS_STATE_ROUTE)).toBe(false);
+		expect(skipsRevalidationInFlight(BRACKETS_STATE_QUERY)).toBe(false);
 
 		scoped.resolve();
 		unscoped.resolve();
@@ -112,7 +112,7 @@ describe("scheduleBroadcastRevalidation", () => {
 		scheduleBroadcastRevalidation(() => promise, "MATCH_RESULTS");
 
 		vi.runAllTimers();
-		expect(skipsRevalidationInFlight(BRACKETS_STATE_ROUTE)).toBe(true);
+		expect(skipsRevalidationInFlight(BRACKETS_STATE_QUERY)).toBe(true);
 
 		resolve();
 	});
@@ -124,7 +124,7 @@ describe("scheduleBroadcastRevalidation", () => {
 		scheduleBroadcastRevalidation(() => promise, undefined);
 
 		vi.runAllTimers();
-		expect(skipsRevalidationInFlight(BRACKETS_STATE_ROUTE)).toBe(false);
+		expect(skipsRevalidationInFlight(BRACKETS_STATE_QUERY)).toBe(false);
 
 		resolve();
 	});
@@ -136,8 +136,8 @@ describe("scheduleBroadcastRevalidation", () => {
 		scheduleBroadcastRevalidation(() => promise, "BRACKET_PROGRESS");
 
 		vi.runAllTimers();
-		expect(skipsRevalidationInFlight(TOURNAMENT_DATA_ROUTE)).toBe(true);
-		expect(skipsRevalidationInFlight(BRACKETS_STATE_ROUTE)).toBe(false);
+		expect(skipsRevalidationInFlight(TOURNAMENT_LAYOUT_QUERY)).toBe(true);
+		expect(skipsRevalidationInFlight(BRACKETS_STATE_QUERY)).toBe(false);
 
 		resolve();
 	});
@@ -149,8 +149,8 @@ describe("scheduleBroadcastRevalidation", () => {
 		revalidateWithScope(() => scoped.promise, "MATCH_RESULTS");
 		revalidateWithScope(() => Promise.resolve(), "BRACKET_PROGRESS");
 
-		expect(skipsRevalidationInFlight(BRACKETS_STATE_ROUTE)).toBe(false);
-		expect(skipsRevalidationInFlight(TOURNAMENT_DATA_ROUTE)).toBe(true);
+		expect(skipsRevalidationInFlight(BRACKETS_STATE_QUERY)).toBe(false);
+		expect(skipsRevalidationInFlight(TOURNAMENT_LAYOUT_QUERY)).toBe(true);
 
 		scoped.resolve();
 		await vi.runAllTimersAsync();
@@ -165,7 +165,7 @@ describe("scheduleBroadcastRevalidation", () => {
 
 		scheduleBroadcastRevalidation(() => Promise.resolve(), "MATCH_RESULTS");
 		vi.runAllTimers();
-		expect(skipsRevalidationInFlight(BRACKETS_STATE_ROUTE)).toBe(false);
+		expect(skipsRevalidationInFlight(BRACKETS_STATE_QUERY)).toBe(false);
 
 		unscoped.resolve();
 		await vi.runAllTimersAsync();
@@ -179,14 +179,14 @@ describe("scheduleBroadcastRevalidation", () => {
 
 		// a revalidation interrupted by a navigation never settles
 		revalidateWithScope(() => neverSettles, "MATCH_RESULTS");
-		expect(skipsRevalidationInFlight(BRACKETS_STATE_ROUTE)).toBe(true);
+		expect(skipsRevalidationInFlight(BRACKETS_STATE_QUERY)).toBe(true);
 
 		await vi.advanceTimersByTimeAsync(PENDING_REVALIDATION_STALE_MS);
 
 		const unscoped = deferred();
 		scheduleBroadcastRevalidation(() => unscoped.promise, undefined);
 		vi.runAllTimers();
-		expect(skipsRevalidationInFlight(BRACKETS_STATE_ROUTE)).toBe(false);
+		expect(skipsRevalidationInFlight(BRACKETS_STATE_QUERY)).toBe(false);
 
 		unscoped.resolve();
 		await vi.runAllTimersAsync();
@@ -194,11 +194,11 @@ describe("scheduleBroadcastRevalidation", () => {
 		const scoped = deferred();
 		scheduleBroadcastRevalidation(() => scoped.promise, "MATCH_RESULTS");
 		vi.runAllTimers();
-		expect(skipsRevalidationInFlight(BRACKETS_STATE_ROUTE)).toBe(true);
+		expect(skipsRevalidationInFlight(BRACKETS_STATE_QUERY)).toBe(true);
 
 		scoped.resolve();
 		await vi.runAllTimersAsync();
-		expect(skipsRevalidationInFlight(BRACKETS_STATE_ROUTE)).toBe(false);
+		expect(skipsRevalidationInFlight(BRACKETS_STATE_QUERY)).toBe(false);
 	});
 });
 
@@ -239,7 +239,7 @@ describe("holdRevalidationsDuring", () => {
 
 		submission.resolve();
 		await held;
-		expect(skipsRevalidationInFlight(BRACKETS_STATE_ROUTE)).toBe(false);
+		expect(skipsRevalidationInFlight(BRACKETS_STATE_QUERY)).toBe(false);
 
 		revalidation.resolve();
 		await flushMicrotasks();
@@ -316,37 +316,37 @@ describe("skipsSubmissionRevalidation", () => {
 		{
 			why: "match results leave the brackets' state",
 			actionResult: { revalidateScope: "MATCH_RESULTS" },
-			routeId: BRACKETS_STATE_ROUTE,
+			routeId: BRACKETS_STATE_QUERY,
 			expected: true,
 		},
 		{
 			why: "match results leave the tournament's data",
 			actionResult: { revalidateScope: "MATCH_RESULTS" },
-			routeId: TOURNAMENT_DATA_ROUTE,
+			routeId: TOURNAMENT_LAYOUT_QUERY,
 			expected: true,
 		},
 		{
 			why: "bracket progress changes the brackets' state",
 			actionResult: { revalidateScope: "BRACKET_PROGRESS" },
-			routeId: BRACKETS_STATE_ROUTE,
+			routeId: BRACKETS_STATE_QUERY,
 			expected: false,
 		},
 		{
 			why: "bracket progress leaves the tournament's data",
 			actionResult: { revalidateScope: "BRACKET_PROGRESS" },
-			routeId: TOURNAMENT_DATA_ROUTE,
+			routeId: TOURNAMENT_LAYOUT_QUERY,
 			expected: true,
 		},
 		{
 			why: "null answer",
 			actionResult: null,
-			routeId: TOURNAMENT_DATA_ROUTE,
+			routeId: TOURNAMENT_LAYOUT_QUERY,
 			expected: false,
 		},
 		{
 			why: "an answer without a scope",
 			actionResult: { ok: true },
-			routeId: TOURNAMENT_DATA_ROUTE,
+			routeId: TOURNAMENT_LAYOUT_QUERY,
 			expected: false,
 		},
 		{

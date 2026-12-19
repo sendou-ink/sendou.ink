@@ -17,7 +17,7 @@ export class TournamentJoinPage {
 	}
 
 	async join() {
-		await submit(this.page);
+		await submit(this.page, "join-team-button");
 		return new TournamentBracketsPage(this.page);
 	}
 }

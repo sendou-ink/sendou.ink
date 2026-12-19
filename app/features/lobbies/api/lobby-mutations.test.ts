@@ -641,11 +641,15 @@ describe("lobby mutations", () => {
 		});
 
 		await expect(
-			lobbyFormAction(
-				editBody({ maps: "TOURNAMENT", mapsTournamentId: draft.id }),
-				{ user: hostId(), params: { id: String(lobby.id) } },
+			actAs(hostId(), () =>
+				mutations.editLobby(
+					editBody(lobby.id, {
+						maps: "TOURNAMENT",
+						mapsTournamentId: draft.id,
+					}),
+				),
 			),
-		).rejects.toThrow("404");
+		).rejects.toMatchObject({ status: 404 });
 		expect(
 			(await withUserId(hostId(), () => LobbyRepository.findById(lobby.id)))
 				?.mapsTournamentId,

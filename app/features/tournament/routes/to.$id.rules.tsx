@@ -1,4 +1,5 @@
-import { Show } from "solid-js";
+import type { RouteProps } from "@solidjs/router";
+import { createMemo, Show } from "solid-js";
 import { LinkButton } from "~/components/elements/Button";
 import { SendouSection } from "~/components/elements/Section";
 import { Image } from "~/components/Image";
@@ -7,23 +8,26 @@ import { MapPoolStages } from "~/components/MapPoolStages";
 import { MapPool } from "~/features/map-list-generator/core/map-pool";
 import { mapsPageWithMapPool } from "~/features/map-list-generator/map-list-generator-urls";
 import { useTournament } from "~/features/tournament/tournament-context";
-import { useLoaderData } from "~/glue/matches";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { navIconUrl } from "~/utils/urls";
+import * as queries from "../api/tournament-queries";
 import { MarkdownSection } from "../components/MarkdownSection";
-import type { loader } from "../loaders/to.$id.rules.server";
 
 export const handle: SendouRouteHandle = {
 	i18n: ["tournament", "calendar", "game-misc"],
 };
 
-export default function TournamentRulesPage() {
-	const data = useLoaderData<typeof loader>();
+export default function TournamentRulesPage(
+	props: RouteProps<"/to/:id/rules">,
+) {
+	const data = createMemo(() => queries.tournamentRules(props.params.id));
 
 	return (
 		<div class={["stack lg", containerClassName("normal")]}>
-			{data.rules ? <MarkdownSection>{data.rules}</MarkdownSection> : null}
+			<Show when={data().rules}>
+				{(rules) => <MarkdownSection>{rules()}</MarkdownSection>}
+			</Show>
 			<OrganizerMapPool />
 			<TeamPickRules />
 		</div>

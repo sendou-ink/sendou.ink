@@ -1,4 +1,12 @@
-import { type Accessor, createMemo, For, Show } from "solid-js";
+import type { RouteProps } from "@solidjs/router";
+import {
+	type Accessor,
+	createContext,
+	createMemo,
+	For,
+	Show,
+	useContext,
+} from "solid-js";
 import { ModeImage } from "~/components/Image";
 import { containerClassName } from "~/components/Main";
 import { TierPill } from "~/components/TierPill";
@@ -6,13 +14,12 @@ import { VenueInfo } from "~/features/calendar/components/VenueInfo";
 import * as Seasons from "~/features/mmr/core/Seasons";
 import { useTournament } from "~/features/tournament/tournament-context";
 import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
-import { useLoaderData } from "~/glue/matches";
+import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { removeMarkdown } from "~/utils/strings";
 import { tournamentPage } from "~/utils/urls";
+import * as queries from "../api/tournament-queries";
 import { DescriptionTrophy } from "../components/DescriptionTrophy";
 import { FactCardGrid, type FactCardItem } from "../components/FactCard";
 import { MarkdownSection } from "../components/MarkdownSection";
@@ -22,65 +29,62 @@ import {
 	TournamentHeaderActions,
 } from "../components/TournamentHeader";
 import * as TrophyMacro from "../core/TrophyMacro";
-import type { loader } from "../loaders/to.$id.info.server";
-import type { TournamentLoaderData } from "../loaders/to.$id.server";
 import { bracketProgressionLabel } from "../tournament-utils";
 import styles from "./to.$id.info.module.css";
 
-export const meta: MetaFunction<typeof loader> = (args) => {
-	const tournamentData = (
-		args.matches[1].loaderData as TournamentLoaderData | undefined
-	)?.tournament;
-	if (!tournamentData) return [];
-
-	return metaTags({
-		title: tournamentData.ctx.name,
-		description: args.loaderData?.description
-			? removeMarkdown(args.loaderData.description)
-			: undefined,
-		image: {
-			url: tournamentData.ctx.logoUrl,
-			dimensions: { width: 124, height: 124 },
-		},
-		location: args.location,
-		url: tournamentPage(tournamentData.ctx.id),
-	});
-};
-
 const DESCRIPTION_OVERRIDES = { trophy: { component: TrophyMacroTrophy } };
+
+const InfoContext =
+	createContext<Accessor<Awaited<ReturnType<typeof queries.tournamentInfo>>>>();
 
 export const handle: SendouRouteHandle = {
 	i18n: ["tournament"],
 };
 
-export default function TournamentInfoPage() {
+export default function TournamentInfoPage(props: RouteProps<"/to/:id/info">) {
 	const tournament = useTournament();
-	const data = useLoaderData<typeof loader>();
+	const data = createMemo(() => queries.tournamentInfo(props.params.id));
 	const facts = useFacts(tournament);
 
+	useMetaTags(() => ({
+		title: tournament().ctx.name,
+		description: data().description
+			? removeMarkdown(data().description!)
+			: undefined,
+		image: {
+			url: tournament().ctx.logoUrl,
+			dimensions: { width: 124, height: 124 },
+		},
+		url: tournamentPage(tournament().ctx.id),
+	}));
+
 	return (
-		<div class={["stack lg", containerClassName("normal")]}>
-			<TournamentHeader
-				tournament={tournament()}
-				estimatedEndsAt={data.endsAt}
-			/>
-			<Show when={tournament().venue}>
-				{(venue) => <VenueInfo venue={venue()} class="justify-center" />}
-			</Show>
-			<div class="stack md">
-				<FactCardGrid facts={facts()} />
-				<TournamentHeaderActions
+		<InfoContext value={data}>
+			<div class={["stack lg", containerClassName("normal")]}>
+				<TournamentHeader
 					tournament={tournament()}
-					isSaved={data.isSaved}
+					estimatedEndsAt={data().endsAt}
 				/>
+				<Show when={tournament().venue}>
+					{(venue) => <VenueInfo venue={venue()} class="justify-center" />}
+				</Show>
+				<div class="stack md">
+					<FactCardGrid facts={facts()} />
+					<TournamentHeaderActions
+						tournament={tournament()}
+						isSaved={data().isSaved}
+					/>
+				</div>
+				<RegistrationActions tournament={tournament()} />
+				<Show when={data().description}>
+					{(description) => (
+						<MarkdownSection overrides={DESCRIPTION_OVERRIDES}>
+							{TrophyMacro.asBlocks(description())}
+						</MarkdownSection>
+					)}
+				</Show>
 			</div>
-			<RegistrationActions tournament={tournament()} />
-			{data.description ? (
-				<MarkdownSection overrides={DESCRIPTION_OVERRIDES}>
-					{TrophyMacro.asBlocks(data.description)}
-				</MarkdownSection>
-			) : null}
-		</div>
+		</InfoContext>
 	);
 }
 
@@ -164,14 +168,14 @@ function useFacts(tournament: Accessor<Tournament>) {
 }
 
 function TrophyMacroTrophy() {
-	const data = useLoaderData<typeof loader>();
 	const tournament = useTournament();
+	const data = useContext(InfoContext)!;
 
 	const showsEstimatedTier = () =>
 		!tournament().ctx.tier && !tournament().hasStarted;
 
 	return (
-		<Show when={data.trophyModel}>
+		<Show when={data().trophyModel}>
 			{(trophyModel) => (
 				<DescriptionTrophy
 					model={trophyModel()}

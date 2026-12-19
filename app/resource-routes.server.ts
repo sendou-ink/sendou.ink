@@ -17,9 +17,7 @@ export interface ResourceRouteEntry {
 
 type ResourcePattern =
 	| (typeof RESOURCE_PATTERNS)[number]
-	| (typeof DEV_RESOURCE_PATTERNS)[number]
-	// the index of the tournament page: its loader redirects, links navigate to it in-app (`loaderOnlyPage`)
-	| "/to/:id";
+	| (typeof DEV_RESOURCE_PATTERNS)[number];
 
 const publicApi = async () => [
 	(await import("./features/api-public/api-cors-middleware.server"))
@@ -135,15 +133,9 @@ export const resourceRoutes: Record<ResourcePattern, ResourceRouteEntry> = {
 			import("./features/tournament-stream-queue/routes/to.$id.stream-queue"),
 		middleware: streamQueueSubmitter,
 	},
-	"/to/:id": {
-		load: () => import("./features/tournament/routes/to.$id.index"),
-	},
 	"/to/:id/admin/import-teams": {
 		load: () =>
 			import("./features/tournament-admin/routes/to.$id.admin.import-teams"),
-	},
-	"/to/:id/teams/:tid/comps": {
-		load: () => import("./features/tournament/routes/to.$id.teams.$tid.comps"),
 	},
 	"/to/:id/subs": {
 		load: () => import("./features/tournament-subs/routes/to.$id.subs"),

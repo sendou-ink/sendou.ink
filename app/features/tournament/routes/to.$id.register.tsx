@@ -1,5 +1,8 @@
+import type { RouteProps } from "@solidjs/router";
 import * as R from "remeda";
 import {
+	type Accessor,
+	createContext,
 	createMemo,
 	createSignal,
 	For,
@@ -7,8 +10,8 @@ import {
 	Repeat,
 	Show,
 	Switch,
+	useContext,
 } from "solid-js";
-import { ActionButton } from "~/components/ActionButton";
 import { Alert } from "~/components/Alert";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
 import { SendouPopover } from "~/components/elements/Popover";
@@ -23,7 +26,6 @@ import { InviteLinkInput } from "~/components/InviteLinkInput";
 import { Check, UserRound, UsersRound, X } from "~/components/icons/lucide";
 import { LogInButtonContainer } from "~/components/layout/LogInButtonContainer";
 import { containerClassName } from "~/components/Main";
-import { SubmitButton } from "~/components/SubmitButton";
 import { Config } from "~/config";
 import { useUser } from "~/features/auth/core/user";
 import {
@@ -38,7 +40,8 @@ import {
 	availabilityRowStatus,
 	RegistrationAvailabilityPanel,
 } from "~/features/availability/components/RegistrationAvailabilityPanel";
-import { useTopicRevalidation } from "~/features/chat/chat-hooks";
+import { useLiveQueries } from "~/features/chat/chat-hooks";
+import { useEventsTopic } from "~/features/events/events-hooks";
 import type {
 	MemberRole,
 	MemberRoleType,
@@ -58,27 +61,21 @@ import { tournamentTeamChannel } from "~/features/tournament-bracket/tournament-
 import { LUTI_ORGANIZATION_ID } from "~/features/tournament-organization/tournament-organization-constants";
 import { FormField } from "~/form/FormField";
 import { SendouForm, useFormFieldContext } from "~/form/SendouForm";
-import { useFetcher } from "~/glue/fetcher";
-import { useFormAction } from "~/glue/form-action";
-import { useLoaderData } from "~/glue/matches";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useVenueTimeFormat } from "~/hooks/intl/useVenueTimeFormat";
 import { useAutoRerender } from "~/hooks/useAutoRerender";
 import { useHydrated } from "~/hooks/useHydrated";
+import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { SENDOU_INK_BASE_URL, userEditProfilePage } from "~/utils/urls";
-import type { TournamentRegisterPageLoader } from "../loaders/to.$id.register.server";
+import * as mutations from "../api/tournament-mutations";
+import type { TournamentRegistrationData } from "../api/tournament-queries";
+import * as queries from "../api/tournament-queries";
 import {
 	type RegisterTeamFormValues,
 	registerTeamFormSchema,
 } from "../tournament-register-schemas";
-import {
-	addPlayerSchema,
-	addTeamPlayersSchema,
-	checkInSchema,
-	updateMapPoolSchema,
-} from "../tournament-schemas";
 import styles from "./to.$id.register.module.css";
 
 const QUICK_ADD_STATUS_ORDER: Record<AvailabilityRowStatus, number> = {
@@ -98,24 +95,45 @@ interface QuickAddPlayer {
 	roleType: MemberRoleType | null;
 }
 
-type RegisterPageData = ReturnType<
-	typeof useLoaderData<TournamentRegisterPageLoader>
->;
+type RegisterPageData = TournamentRegistrationData;
+
+interface RegistrationContextValue {
+	data: Accessor<RegisterPageData>;
+	leaveTeam: ReturnType<typeof useRegistrationMutations>["leaveTeam"];
+	unregister: ReturnType<typeof useRegistrationMutations>["unregister"];
+	deleteTeamMember: ReturnType<
+		typeof useRegistrationMutations
+	>["deleteTeamMember"];
+	checkIn: ReturnType<typeof useRegistrationMutations>["checkIn"];
+	addPlayer: ReturnType<typeof useRegistrationMutations>["addPlayer"];
+	addTeamPlayers: ReturnType<typeof useRegistrationMutations>["addTeamPlayers"];
+	updateMapPool: ReturnType<typeof useRegistrationMutations>["updateMapPool"];
+}
+
+const RegistrationContext = createContext<RegistrationContextValue>();
+
+const useRegistration = () => useContext(RegistrationContext)!;
 
 export const handle: SendouRouteHandle = {
 	i18n: ["schedule"],
 };
 
-export default function TournamentRegisterPage() {
+export default function TournamentRegisterPage(
+	props: RouteProps<"/to/:id/register">,
+) {
 	const user = useUser();
 	const tournament = useTournament();
 	const { t } = useTranslation(["tournament"]);
+	const data = createMemo(() =>
+		queries.tournamentRegistration(props.params.id),
+	);
 
 	const teamMemberOf = () => tournament().teamMemberOfByUser(user());
 	const teamOwned = () => tournament().ownedTeamByUser(user());
 
+	useLiveQueries([queries.tournamentRegistration.key]);
 	// own team's room only, refetching this page for every team's changes would be costly
-	useTopicRevalidation(
+	useEventsTopic(
 		() => {
 			const team = teamMemberOf();
 			return team
@@ -138,53 +156,67 @@ export default function TournamentRegisterPage() {
 		!user()?.inGameName;
 
 	return (
-		<div class={["stack lg", containerClassName("normal")]}>
-			<Switch fallback={<RegistrationForms />}>
-				<Match when={tournament().hasStarted && teamMemberOf()}>
-					<div class="stack md">
-						<Alert>{t("tournament:pre.startedNoEdit")}</Alert>
-						<RegistrationForms readOnly />
-					</div>
-				</Match>
-				<Match when={isRegularMemberOfATeam()}>
-					<div class="stack md">
-						<Alert>{t("tournament:pre.captainOnlyEdit")}</Alert>
-						<div class="stack md items-center">
-							<LeaveTeamControl />
+		<RegistrationContext value={{ data, ...useRegistrationMutations() }}>
+			<div class={["stack lg", containerClassName("normal")]}>
+				<Switch fallback={<RegistrationForms />}>
+					<Match when={tournament().hasStarted && teamMemberOf()}>
+						<div class="stack md">
+							<Alert>{t("tournament:pre.startedNoEdit")}</Alert>
+							<RegistrationForms readOnly />
 						</div>
-						<RegistrationForms readOnly />
-					</div>
-				</Match>
-				<Match when={registrationClosedForNonParticipant()}>
-					<Alert>{t("tournament:pre.registrationClosed")}</Alert>
-				</Match>
-				<Match when={showAddIGNAlert() ? user() : undefined}>
-					{(loggedInUser) => (
-						<div>
-							<Alert
-								variation="WARNING"
-								action={
-									<LinkButton
-										to={userEditProfilePage(loggedInUser())}
-										size="small"
-									>
-										{t("tournament:ign.editProfile")}
-									</LinkButton>
-								}
-							>
-								{t("tournament:ign.required")}
-							</Alert>
+					</Match>
+					<Match when={isRegularMemberOfATeam()}>
+						<div class="stack md">
+							<Alert>{t("tournament:pre.captainOnlyEdit")}</Alert>
+							<div class="stack md items-center">
+								<LeaveTeamControl />
+							</div>
+							<RegistrationForms readOnly />
 						</div>
-					)}
-				</Match>
-			</Switch>
-		</div>
+					</Match>
+					<Match when={registrationClosedForNonParticipant()}>
+						<Alert>{t("tournament:pre.registrationClosed")}</Alert>
+					</Match>
+					<Match when={showAddIGNAlert() ? user() : undefined}>
+						{(loggedInUser) => (
+							<div>
+								<Alert
+									variation="WARNING"
+									action={
+										<LinkButton
+											to={userEditProfilePage(loggedInUser())}
+											size="small"
+										>
+											{t("tournament:ign.editProfile")}
+										</LinkButton>
+									}
+								>
+									{t("tournament:ign.required")}
+								</Alert>
+							</div>
+						)}
+					</Match>
+				</Switch>
+			</div>
+		</RegistrationContext>
 	);
+}
+
+function useRegistrationMutations() {
+	return {
+		leaveTeam: useMutation(mutations.leaveTeam),
+		unregister: useMutation(mutations.unregister),
+		deleteTeamMember: useMutation(mutations.deleteTeamMember),
+		checkIn: useMutation(mutations.checkIn),
+		addPlayer: useMutation(mutations.addPlayer),
+		addTeamPlayers: useMutation(mutations.addTeamPlayers),
+		updateMapPool: useMutation(mutations.updateMapPool),
+	};
 }
 
 function LeaveTeamControl() {
 	const { t } = useTranslation(["tournament", "common"]);
-	const data = useLoaderData<TournamentRegisterPageLoader>();
+	const { data, leaveTeam } = useRegistration();
 	const user = useUser();
 	const tournament = useTournament();
 
@@ -193,7 +225,7 @@ function LeaveTeamControl() {
 	const checkedIn = () => (teamMemberOf()?.checkIns.length ?? 0) > 0;
 	const organizerAdded = () =>
 		Boolean(
-			data?.ownTeam?.members.some(
+			data()?.ownTeam?.members.some(
 				(member) => member.userId === user()?.id && member.isOrganizerAdded,
 			),
 		);
@@ -225,14 +257,10 @@ function LeaveTeamControl() {
 						dialogHeading={t("tournament:pre.leave.confirm", {
 							teamName: team().name,
 						})}
-						fields={[["_action", "LEAVE_TEAM"]]}
 						submitButtonText={t("common:actions.leave")}
+						onConfirm={() => void leaveTeam(tournament().ctx.id)}
 					>
-						<SendouButton
-							class="small-text"
-							variant="minimal-destructive"
-							type="submit"
-						>
+						<SendouButton class="small-text" variant="minimal-destructive">
 							{t("tournament:pre.leave.button")}
 						</SendouButton>
 					</FormWithConfirm>
@@ -255,12 +283,12 @@ function PleaseLogIn() {
 }
 
 function RegistrationForms(props: { readOnly?: boolean }) {
-	const data = useLoaderData<TournamentRegisterPageLoader>();
+	const { data } = useRegistration();
 	const user = useUser();
 	const tournament = useTournament();
 
 	const ownTeam = () =>
-		tournament().ownedTeamByUser(user()) ? (data?.ownTeam ?? null) : null;
+		tournament().ownedTeamByUser(user()) ? (data()?.ownTeam ?? null) : null;
 	const ownTeamCheckedIn = () =>
 		Boolean(ownTeam() && ownTeam()!.checkIns.length > 0);
 	const hasFriendCodeSet = () => Boolean(user()?.friendCode);
@@ -287,7 +315,7 @@ function RegistrationForms(props: { readOnly?: boolean }) {
 						<RegistrationProgress
 							checkedIn={ownTeamCheckedIn()}
 							name={ownTeam()?.name}
-							mapPool={data?.mapPool ?? undefined}
+							mapPool={data()?.mapPool ?? undefined}
 							members={ownTeam()?.members}
 						/>
 					) : null}
@@ -327,11 +355,11 @@ function RegistrationForms(props: { readOnly?: boolean }) {
 }
 
 function ReadOnlyRegistrationForms() {
-	const data = useLoaderData<TournamentRegisterPageLoader>();
+	const { data } = useRegistration();
 	const tournament = useTournament();
 
 	return (
-		<Show when={data?.ownTeam}>
+		<Show when={data()?.ownTeam}>
 			{(team) => {
 				const checkedIn = () => team().checkIns.length > 0;
 
@@ -486,6 +514,7 @@ function CheckIn(props: {
 	const { t } = useTranslation(["tournament"]);
 	const isHydrated = useHydrated();
 	const tournament = useTournament();
+	const { checkIn } = useRegistration();
 	const { format: formatCheckIn } = useVenueTimeFormat(
 		{
 			minute: "numeric",
@@ -517,15 +546,16 @@ function CheckIn(props: {
 	return (
 		<Switch
 			fallback={
-				<ActionButton
-					schema={checkInSchema}
-					action="CHECK_IN"
-					formClassName="stack items-center"
-					size="small"
-					testId="check-in-button"
-				>
-					{t("tournament:pre.checkIn.button")}
-				</ActionButton>
+				<div class="stack items-center">
+					<SendouButton
+						size="small"
+						testId="check-in-button"
+						isPending={checkIn.pending()}
+						onClick={() => void checkIn(tournament().ctx.id)}
+					>
+						{t("tournament:pre.checkIn.button")}
+					</SendouButton>
+				</div>
 			}
 		>
 			<Match when={status() === "UPCOMING"}>
@@ -567,12 +597,16 @@ function TeamInfo(props: {
 }) {
 	const { t } = useTranslation(["tournament", "common"]);
 	const tournament = useTournament();
+	const { unregister } = useRegistration();
 	const readOnly = () => props.readOnly ?? false;
 
-	const defaultValues = (): Partial<RegisterTeamFormValues> => {
+	const defaultValues = (): Partial<RegisterTeamFormValues> & {
+		tournamentId: number;
+	} => {
 		const ownTeam = props.ownTeam;
 
 		return {
+			tournamentId: tournament().ctx.id,
 			teamId: readOnly()
 				? null
 				: ownTeam?.team
@@ -623,7 +657,7 @@ function TeamInfo(props: {
 					<FormWithConfirm
 						dialogHeading={t("tournament:pre.info.unregister.confirm")}
 						submitButtonText={t("tournament:pre.info.unregister")}
-						fields={[["_action", "UNREGISTER"]]}
+						onConfirm={() => void unregister(tournament().ctx.id)}
 					>
 						<SendouButton
 							class="small-text"
@@ -638,6 +672,7 @@ function TeamInfo(props: {
 			<section class={styles.section}>
 				<SendouForm
 					schema={registerTeamFormSchema}
+					mutation={mutations.upsertTeam}
 					defaultValues={defaultValues()}
 					class={`stack md ${styles.sectionForm}`}
 					submitButtonText={t("common:actions.save")}
@@ -652,19 +687,19 @@ function TeamInfo(props: {
 }
 
 function RegisterTeamFields(props: { readOnly?: boolean }) {
-	const data = useLoaderData<TournamentRegisterPageLoader>();
+	const { data } = useRegistration();
 	const tournament = useTournament();
 	const { values } = useFormFieldContext();
 
 	const isLinked = () => Boolean(values().teamId);
 
 	const teamOptions = createMemo(() => {
-		const entryByUserId = availabilityEntryByUserId(data);
+		const entryByUserId = availabilityEntryByUserId(data());
 
-		return (data?.teams ?? []).map((team) => {
+		return (data()?.teams ?? []).map((team) => {
 			const statuses = (
 				entryByUserId
-					? teamMemberStatuses({ data, teamId: team.id, entryByUserId })
+					? teamMemberStatuses({ data: data(), teamId: team.id, entryByUserId })
 					: []
 			).filter((status) => status === "available" || status === "partial");
 
@@ -700,7 +735,7 @@ function RegisterTeamFields(props: { readOnly?: boolean }) {
 			{showTeamSelect() ? (
 				<FormField name="teamId" options={teamOptions()} />
 			) : null}
-			{!data?.ownTeam ? <SelectedTeamAvailability /> : null}
+			{!data()?.ownTeam ? <SelectedTeamAvailability /> : null}
 			{!isLinked() ? (
 				<>
 					<FormField
@@ -768,7 +803,7 @@ function FillRoster(props: {
 	ownTeamCheckedIn: boolean;
 	readOnly?: boolean;
 }) {
-	const data = useLoaderData<TournamentRegisterPageLoader>();
+	const { data } = useRegistration();
 	const tournament = useTournament();
 	const { t } = useTranslation(["common", "tournament", "schedule"]);
 	const { formatter: dateFormatter } = useDateTimeFormat({
@@ -805,7 +840,7 @@ function FillRoster(props: {
 
 	const quickAddPlayers = () => {
 		if (readOnly()) return [];
-		return (data?.friendPlayers?.friends ?? []).filter((user) => {
+		return (data()?.friendPlayers?.friends ?? []).filter((user) => {
 			const isNotInTeam = tournament().ctx.teams.every(
 				(team) => !team.memberUserIds.includes(user.id),
 			);
@@ -822,7 +857,7 @@ function FillRoster(props: {
 	const canAddMembers = () =>
 		!teamIsFull() && tournament().registrationOpen && !readOnly();
 
-	const entryByUserId = createMemo(() => availabilityEntryByUserId(data));
+	const entryByUserId = createMemo(() => availabilityEntryByUserId(data()));
 	const requireInGameNames = () => tournament().ctx.settings.requireInGameNames;
 
 	return (
@@ -831,12 +866,12 @@ function FillRoster(props: {
 				<h3 class={styles.sectionHeader}>
 					2. {t("tournament:pre.roster.header")}
 				</h3>
-				<Show when={data?.availability?.window}>
+				<Show when={data()?.availability?.window}>
 					{(window) => <AvailabilityWindowText window={window()} />}
 				</Show>
 			</div>
 			<section class={[styles.section, "stack sm"]}>
-				<Show when={data?.availability?.beyondHorizon}>
+				<Show when={data()?.availability?.beyondHorizon}>
 					{(beyondHorizon) => (
 						<div class={styles.rosterMutedNote}>
 							{t("schedule:registration.beyondHorizon", {
@@ -928,7 +963,7 @@ function FillRoster(props: {
 							{(_playerIds) => (
 								<QuickAddPlayers
 									players={quickAddPlayers()}
-									teams={data?.friendPlayers?.teams ?? []}
+									teams={data()?.friendPlayers?.teams ?? []}
 									spotsLeft={
 										tournament().maxMembersPerTeam - ownTeamMembers().length
 									}
@@ -967,8 +1002,8 @@ function QuickAddPlayers(props: {
 	entryByUserId: Map<number, AvailabilityPanelEntry> | null;
 }) {
 	const { t } = useTranslation(["tournament", "common"]);
-	const fetcher = useFetcher();
-	const formAction = useFormAction(() => undefined);
+	const tournament = useTournament();
+	const { addPlayer, addTeamPlayers } = useRegistration();
 
 	const statusOf = (playerId: number) =>
 		props.entryByUserId
@@ -1045,19 +1080,7 @@ function QuickAddPlayers(props: {
 
 	return (
 		<div class="stack sm">
-			<form
-				method="post"
-				action={formAction()}
-				onSubmit={(event) => {
-					event.preventDefault();
-					void fetcher.submit(
-						new FormData(event.currentTarget, event.submitter),
-						{
-							method: "post",
-						},
-					);
-				}}
-			>
+			<div>
 				<div class={styles.quickAddRow}>
 					<SendouSelect
 						label={t("tournament:pre.roster.quickAdd")}
@@ -1107,48 +1130,54 @@ function QuickAddPlayers(props: {
 							</SendouSelectItemSection>
 						)}
 					</SendouSelect>
-					{selectedUserId() ? (
-						<input type="hidden" name="userId" value={selectedUserId()!} />
-					) : null}
-					<SubmitButton
-						schema={addPlayerSchema}
-						_action="ADD_PLAYER"
-						state={fetcher.state()}
+					<SendouButton
 						testId="add-player-button"
 						isDisabled={!selectedUserId()}
+						isPending={addPlayer.pending()}
+						onClick={() => {
+							const userId = selectedUserId();
+							if (!userId) return;
+
+							void addPlayer({ tournamentId: tournament().ctx.id, userId });
+						}}
 					>
 						{t("common:actions.add")}
-					</SubmitButton>
+					</SendouButton>
 				</div>
-			</form>
+			</div>
 			{addAllByTeam().length > 0 ? (
 				<div class={styles.quickAddAllRow}>
 					<For each={addAllByTeam()} keyed={(entry) => entry.team.id}>
 						{(entry) => (
-							<ActionButton
-								schema={addTeamPlayersSchema}
-								action="ADD_TEAM_PLAYERS"
-								fields={{ teamId: entry().team.id }}
-								size="small"
-								variant="outlined"
-								icon={<UsersRound />}
-								testId={`add-team-players-button-${entry().team.id}`}
-								confirm={{
-									dialogHeading: t(
-										"tournament:pre.roster.quickAdd.addAll.confirm",
-										{ team: entry().team.name },
-									),
-									description: entry()
-										.playersToAdd.map((player) => player.username)
-										.join(", "),
-									submitButtonText: t("common:actions.add"),
-									submitButtonVariant: "primary",
-								}}
+							<FormWithConfirm
+								dialogHeading={t(
+									"tournament:pre.roster.quickAdd.addAll.confirm",
+									{ team: entry().team.name },
+								)}
+								description={entry()
+									.playersToAdd.map((player) => player.username)
+									.join(", ")}
+								submitButtonText={t("common:actions.add")}
+								submitButtonVariant="primary"
+								onConfirm={() =>
+									void addTeamPlayers({
+										tournamentId: tournament().ctx.id,
+										teamId: entry().team.id,
+									})
+								}
 							>
-								{t("tournament:pre.roster.quickAdd.addAll", {
-									team: entry().team.name,
-								})}
-							</ActionButton>
+								<SendouButton
+									size="small"
+									variant="outlined"
+									icon={<UsersRound />}
+									testId={`add-team-players-button-${entry().team.id}`}
+									isPending={addTeamPlayers.pending()}
+								>
+									{t("tournament:pre.roster.quickAdd.addAll", {
+										team: entry().team.name,
+									})}
+								</SendouButton>
+							</FormWithConfirm>
 						)}
 					</For>
 				</div>
@@ -1161,6 +1190,8 @@ function RemoveMemberButton(props: {
 	member: TournamentTeamFull["members"][number];
 }) {
 	const { t } = useTranslation(["tournament", "common"]);
+	const tournament = useTournament();
+	const { deleteTeamMember } = useRegistration();
 
 	return (
 		<FormWithConfirm
@@ -1168,10 +1199,12 @@ function RemoveMemberButton(props: {
 				name: props.member.username,
 			})}
 			submitButtonText={t("common:actions.remove")}
-			fields={[
-				["_action", "DELETE_TEAM_MEMBER"],
-				["userId", props.member.userId],
-			]}
+			onConfirm={() =>
+				void deleteTeamMember({
+					tournamentId: tournament().ctx.id,
+					userId: props.member.userId,
+				})
+			}
 		>
 			<SendouButton
 				size="small"
@@ -1189,15 +1222,14 @@ function TeamCounterPickMapPoolPicker(props: {
 	mapPool?: NonNullable<TournamentTeamFull["mapPool"]>;
 }) {
 	const { t } = useTranslation(["common", "game-misc", "tournament"]);
-	const fetcher = useFetcher();
-	const formAction = useFormAction(() => undefined);
-	const data = useLoaderData<TournamentRegisterPageLoader>();
+	const tournament = useTournament();
+	const { data, updateMapPool } = useRegistration();
 	// `null` until the user picks: the saved pool shows until then
 	const [pickedMaps, setPickedMaps] = createSignal<CounterPickMapPool | null>(
 		null,
 	);
 	const counterPickMaps = (): CounterPickMapPool =>
-		pickedMaps() ?? props.mapPool ?? data?.mapPool ?? [];
+		pickedMaps() ?? props.mapPool ?? data()?.mapPool ?? [];
 
 	const validationStatus =
 		useCounterPickMapPoolValidationStatus(counterPickMaps);
@@ -1206,49 +1238,37 @@ function TeamCounterPickMapPoolPicker(props: {
 		<div>
 			<h3 class={styles.sectionHeader}>3. {t("tournament:pre.pool.header")}</h3>
 			<section class={styles.section}>
-				<form
-					method="post"
-					action={formAction()}
-					class="stack lg"
-					onSubmit={(event) => {
-						event.preventDefault();
-						void fetcher.submit(
-							new FormData(event.currentTarget, event.submitter),
-							{ method: "post" },
-						);
-					}}
-				>
-					<input
-						type="hidden"
-						name="mapPool"
-						value={JSON.stringify(counterPickMaps())}
-					/>
+				<div class="stack lg">
 					<CounterPickMapPoolPicker
 						mapPool={counterPickMaps()}
 						onChange={(mapPool) => setPickedMaps(mapPool)}
 						disabled={props.readOnly}
 					/>
 					{props.readOnly ? null : validationStatus() === "VALID" ? (
-						<SubmitButton
-							schema={updateMapPoolSchema}
-							_action="UPDATE_MAP_POOL"
-							state={fetcher.state()}
+						<SendouButton
 							class="self-center mt-4"
 							testId="save-map-list-button"
+							isPending={updateMapPool.pending()}
+							onClick={() =>
+								void updateMapPool({
+									tournamentId: tournament().ctx.id,
+									mapPool: counterPickMaps(),
+								})
+							}
 						>
 							{t("common:actions.save")}
-						</SubmitButton>
+						</SendouButton>
 					) : (
 						<MapPoolValidationStatusMessage status={validationStatus()} />
 					)}
-				</form>
+				</div>
 			</section>
 		</div>
 	);
 }
 
 function SelectedTeamAvailability() {
-	const data = useLoaderData<TournamentRegisterPageLoader>();
+	const { data } = useRegistration();
 	const tournament = useTournament();
 	const { values } = useFormFieldContext();
 
@@ -1258,7 +1278,7 @@ function SelectedTeamAvailability() {
 		tournament().ctx.teams.some((team) => team.memberUserIds.includes(userId));
 
 	const roster = () => {
-		const entryByUserId = availabilityEntryByUserId(data);
+		const entryByUserId = availabilityEntryByUserId(data());
 		const isFree = (userId: number) => {
 			const status = availabilityRowStatus(entryByUserId?.get(userId));
 			return status === "available" || status === "partial";
@@ -1267,17 +1287,17 @@ function SelectedTeamAvailability() {
 		// with a team selected the panel shows its full roster; as a pickup it lists everyone the viewer
 		// could recruit (all their teams' members and friends) that is free during the event
 		return teamId()
-			? (data?.friendPlayers?.friends ?? []).filter(
+			? (data()?.friendPlayers?.friends ?? []).filter(
 					(friend) => friend.teamId === teamId(),
 				)
 			: R.uniqueBy(
-					data?.friendPlayers?.friends ?? [],
+					data()?.friendPlayers?.friends ?? [],
 					(friend) => friend.id,
 				).filter((friend) => !inTournament(friend.id) && isFree(friend.id));
 	};
 
 	return (
-		<Show when={data?.availability}>
+		<Show when={data()?.availability}>
 			{(availability) => (
 				<Show when={roster().length > 0 || availability().beyondHorizon}>
 					<RegistrationAvailabilityPanel
@@ -1286,7 +1306,7 @@ function SelectedTeamAvailability() {
 						subCandidates={
 							teamId()
 								? subCandidates({
-										data,
+										data: data(),
 										tournament: tournament(),
 										rosterUserIds: roster().map((rosterUser) => rosterUser.id),
 									})

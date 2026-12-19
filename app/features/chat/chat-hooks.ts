@@ -24,9 +24,11 @@ import { CHAT_CUSTOM_IMAGES_API_URL } from "./chat-urls";
 import * as Attention from "./core/Attention";
 import {
 	holdRevalidations,
+	liveQueryKeys,
 	revalidateWithScope,
 	scheduleBroadcastRevalidation,
 	skipsRevalidationInFlight,
+	trackLiveQueryKeys,
 } from "./revalidation-scope";
 
 // increasing this = scrolling happens even when scrolled more upwards
@@ -35,11 +37,6 @@ const THRESHOLD = 100;
 const USER_SCROLL_INTENT_MS = 150;
 // room left above the message the view is held at (the first unread, a jumped-to one)
 const ANCHOR_MARGIN = 8;
-
-/** The keys of {@link useLiveQueries}, by how many mounted components named each. Browser only. */
-const liveQueryKeys = new Map<string, number>();
-/** Live query keys no page listens to anymore, whose cached results may have missed broadcasts since. */
-const leftLiveQueryKeys = new Set<string>();
 
 /** Keeps a chat log scrolled to its end (or the given anchor) as messages arrive and rows are measured. `firstUnseenMessageId` is an accessor. */
 export function useChatAutoScroll(
@@ -299,26 +296,12 @@ export function useLiveQueries(keys: string[]) {
 	const navigationType = useNavigationType();
 
 	onSettled(() => {
-		const missedKeys = keys.filter((key) => leftLiveQueryKeys.has(key));
-		for (const key of keys) {
-			liveQueryKeys.set(key, (liveQueryKeys.get(key) ?? 0) + 1);
-			leftLiveQueryKeys.delete(key);
-		}
+		const { missedKeys, release } = trackLiveQueryKeys(keys);
 		if (navigationType() === "POP" && missedKeys.length > 0) {
 			void revalidate(missedKeys);
 		}
 
-		return () => {
-			for (const key of keys) {
-				const count = (liveQueryKeys.get(key) ?? 1) - 1;
-				if (count > 0) {
-					liveQueryKeys.set(key, count);
-				} else {
-					liveQueryKeys.delete(key);
-					leftLiveQueryKeys.add(key);
-				}
-			}
-		};
+		return release;
 	});
 }
 
@@ -412,16 +395,13 @@ function useRevalidateLoaders() {
 
 	return () => {
 		const keys = matches()
-			.filter(
-				(match) =>
-					match.id !== "root" &&
-					match.data !== undefined &&
-					!skipsRevalidationInFlight(match.id),
-			)
+			.filter((match) => match.id !== "root" && match.data !== undefined)
 			// a query's key is its name followed by its arguments, `[` keeps the
 			// prefix match from reaching the nested routes' queries
 			.map((match) => `${match.id}[`);
-		keys.push(...liveQueryKeys.keys());
+		keys.push(
+			...liveQueryKeys().filter((key) => !skipsRevalidationInFlight(key)),
+		);
 		if (keys.length > 0) revalidate(keys);
 
 		return Promise.resolve();

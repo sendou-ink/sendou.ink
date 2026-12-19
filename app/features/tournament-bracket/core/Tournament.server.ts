@@ -329,9 +329,10 @@ export async function tournamentFromParams(
 		return { tournament, tournamentId, user: getUser() };
 	}
 
-	const user = requireUser();
+	// a missing or hidden tournament is a 404 before a logged out viewer's 401, as for its pages' layout
 	const tournament = await tournamentFromDB(tournamentId);
-	requireTournamentVisible({ ctx: tournament.ctx, user });
+	requireTournamentVisible({ ctx: tournament.ctx, user: getUser() });
+	const user = requireUser();
 
 	const isAuthorized =
 		opts.for === "action" ||

@@ -11,10 +11,11 @@ import {
 	CAST_ACCOUNT,
 	createUnstartedTournament,
 } from "~/features/tournament-stream-queue/tests/fixtures";
-import { wrappedLoader } from "~/utils/Test";
-import { loader, type TournamentLoaderData } from "./to.$id.server";
+import { readQuery } from "~/utils/Test";
+import * as queries from "./tournament-queries";
 
-const tournamentLoader = wrappedLoader<TournamentLoaderData>({ loader });
+const tournamentLayoutOf = (tournamentId: string, user?: number) =>
+	readQuery(() => queries.tournamentLayout(tournamentId), { user });
 
 const users = UserFactory.pool();
 const organizerId = () => users.id(1);
@@ -34,18 +35,18 @@ const createTournamentWithQueuedPair = async () => {
 		twitchAccount: CAST_ACCOUNT,
 	});
 
-	return { params: { id: String(tournament.id) } };
+	return String(tournament.id);
 };
 
-describe("tournament layout loader stream queue", () => {
+describe("tournamentLayout stream queue", () => {
 	beforeEach(async () => {
 		await users.create(17);
 	});
 
 	test("gives the organizer the pairs queued before their matches exist", async () => {
-		const { params } = await createTournamentWithQueuedPair();
+		const tournamentId = await createTournamentWithQueuedPair();
 
-		const data = await tournamentLoader({ user: organizerId(), params });
+		const data = await tournamentLayoutOf(tournamentId, organizerId());
 
 		expect(data.tournament.ctx.streamQueue).toMatchObject([
 			{ matchId: null, status: "NOT_STARTED" },
@@ -56,15 +57,15 @@ describe("tournament layout loader stream queue", () => {
 		{ who: "a player", userId: playerId },
 		{ who: "a logged out visitor", userId: () => undefined },
 	])("leaves the queued pairs out for $who", async ({ userId }) => {
-		const { params } = await createTournamentWithQueuedPair();
+		const tournamentId = await createTournamentWithQueuedPair();
 
-		const data = await tournamentLoader({ user: userId(), params });
+		const data = await tournamentLayoutOf(tournamentId, userId());
 
 		expect(data.tournament.ctx.streamQueue).toEqual([]);
 	});
 });
 
-describe("tournament layout loader helpdesk waiting count", () => {
+describe("tournamentLayout helpdesk waiting count", () => {
 	beforeEach(async () => {
 		await users.create(9);
 	});
@@ -102,30 +103,114 @@ describe("tournament layout loader helpdesk waiting count", () => {
 			resolved: { outcome: "CANCELED" },
 		});
 
-		return { params: { id: String(tournament.id) } };
+		return String(tournament.id);
 	};
 
 	test("counts the open posts and TO requests for the organizer", async () => {
-		const { params } = await createTournamentWithRequests();
+		const tournamentId = await createTournamentWithRequests();
 
-		const data = await tournamentLoader({ user: organizerId(), params });
+		const data = await tournamentLayoutOf(tournamentId, organizerId());
 
 		expect(data.helpdeskWaitingCount).toBe(2);
 	});
 
 	test("is left out for a player", async () => {
-		const { params } = await createTournamentWithRequests();
+		const tournamentId = await createTournamentWithRequests();
 
-		const data = await tournamentLoader({ user: playerId(), params });
+		const data = await tournamentLayoutOf(tournamentId, playerId());
 
 		expect(data.helpdeskWaitingCount).toBeUndefined();
 	});
 
 	test("is left out while the helpdesk is off", async () => {
-		const { params } = await createTournamentWithRequests({ helpdesk: false });
+		const tournamentId = await createTournamentWithRequests({
+			helpdesk: false,
+		});
 
-		const data = await tournamentLoader({ user: organizerId(), params });
+		const data = await tournamentLayoutOf(tournamentId, organizerId());
 
 		expect(data.helpdeskWaitingCount).toBeUndefined();
 	});
+});
+
+describe("draft tournament", () => {
+	const TEAM_NAME = "Secret Squad";
+
+	beforeEach(async () => {
+		await users.create(2);
+	});
+
+	const createDraftWithTeam = async () => {
+		const tournament = await TournamentFactory.create({
+			authorId: organizerId(),
+			isDraft: true,
+		});
+		const team = await TournamentTeamFactory.create({
+			tournamentId: tournament.id,
+			team: {
+				name: TEAM_NAME,
+				prefersNotToHost: 0,
+				teamId: null,
+			},
+			memberUserIds: [playerId()],
+		});
+
+		return { tournamentId: String(tournament.id), teamId: String(team.id) };
+	};
+
+	type DraftIds = { tournamentId: string; teamId: string };
+	const reads: Array<{
+		query: string;
+		read: (ids: DraftIds) => Promise<unknown>;
+	}> = [
+		{
+			query: "tournamentLayout",
+			read: (ids: { tournamentId: string }) =>
+				queries.tournamentLayout(ids.tournamentId),
+		},
+		{
+			query: "tournamentTeamList",
+			read: (ids: { tournamentId: string }) =>
+				queries.tournamentTeamList(ids.tournamentId, 1),
+		},
+		{
+			query: "tournamentTeamPage",
+			read: (ids: { tournamentId: string; teamId: string }) =>
+				queries.tournamentTeamPage(ids.tournamentId, ids.teamId),
+		},
+	];
+	// no standings before the start, so nothing to tell the team is there from
+	const resultsRead: (typeof reads)[number] = {
+		query: "tournamentResults",
+		read: (ids: { tournamentId: string }) =>
+			queries.tournamentResults(ids.tournamentId),
+	};
+
+	const nonOrganizers = [
+		{ viewer: "a player", user: () => playerId() },
+		{ viewer: "a logged out viewer", user: () => undefined },
+	];
+
+	test.each(
+		[...reads, resultsRead].flatMap((read) =>
+			nonOrganizers.map((nonOrganizer) => ({ ...read, ...nonOrganizer })),
+		),
+	)("$query is not found for $viewer", async ({ read, user }) => {
+		const ids = await createDraftWithTeam();
+
+		await expect(
+			readQuery(() => read(ids), { user: user() }),
+		).rejects.toMatchObject({ status: 404 });
+	});
+
+	test.each(reads)(
+		"$query carries the team for the organizer",
+		async ({ read }) => {
+			const ids = await createDraftWithTeam();
+
+			const data = await readQuery(() => read(ids), { user: organizerId() });
+
+			expect(JSON.stringify(data)).toContain(TEAM_NAME);
+		},
+	);
 });

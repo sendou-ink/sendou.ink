@@ -1,15 +1,13 @@
-import { useLocation } from "@solidjs/router";
-import { Show } from "solid-js";
+import { createMemo, Show } from "solid-js";
 import { Alert } from "~/components/Alert";
-import { LinkButton } from "~/components/elements/Button";
+import { LinkButton, SendouButton } from "~/components/elements/Button";
 import { FriendCodeInput } from "~/components/FriendCodeInput";
 import { ClipboardList, DoorOpen, Users } from "~/components/icons/lucide";
-import { SubmitButton } from "~/components/SubmitButton";
 import { useUser } from "~/features/auth/core/user";
 import { useTournament } from "~/features/tournament/tournament-context";
-import { useFetcher } from "~/glue/fetcher";
-import { useLoaderData } from "~/glue/matches";
+import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import { useLocationSearchParams } from "~/modules/search-params/hooks";
 import { invariant } from "~/utils/invariant";
 import { assertUnreachable } from "~/utils/types";
 import {
@@ -17,7 +15,9 @@ import {
 	tournamentTeamPage,
 	userEditProfilePage,
 } from "~/utils/urls";
-import type { loader } from "../loaders/to.$id.join.server";
+import * as mutations from "../api/tournament-mutations";
+import * as queries from "../api/tournament-queries";
+import { tournamentJoinSearchParams } from "../tournament-search-params";
 import { validateCanJoinTeam } from "../tournament-utils";
 import styles from "./to.$id.join.module.css";
 
@@ -25,16 +25,20 @@ export default function JoinTeamPage() {
 	const { t } = useTranslation(["tournament", "common"]);
 	const user = useUser();
 	const tournament = useTournament();
-	const data = useLoaderData<typeof loader>();
-	const location = useLocation();
-	const fetcher = useFetcher();
+	const searchParams = useLocationSearchParams(tournamentJoinSearchParams);
+	const data = createMemo(() =>
+		queries.tournamentJoinTeam(searchParams().code),
+	);
+	const joinTeam = useMutation(mutations.joinTeam);
 
-	const teamToJoin = () =>
-		data.teamId ? tournament().teamById(data.teamId) : undefined;
+	const teamToJoin = () => {
+		const teamId = data().teamId;
+		return teamId ? tournament().teamById(teamId) : undefined;
+	};
 	const teamMemberOf = () => tournament().teamMemberOfByUser(user());
 	const validationStatus = () =>
 		validateCanJoinTeam({
-			inviteCode: data.inviteCode,
+			inviteCode: searchParams().code,
 			teamToJoin: teamToJoin(),
 			userId: user()?.id,
 			maxTeamSize: tournament().maxMembersPerTeam,
@@ -75,8 +79,6 @@ export default function JoinTeamPage() {
 			}
 		}
 	};
-
-	const formAction = () => `${location.pathname}${location.search}`;
 
 	return (
 		<Show
@@ -149,27 +151,23 @@ export default function JoinTeamPage() {
 						) : null}
 					</div>
 				) : null}
-				<form
-					method="post"
-					action={formAction()}
-					class={styles.inviteContainer}
-					onSubmit={(event) => {
-						event.preventDefault();
-						void fetcher.submit(event.currentTarget, {
-							method: "post",
-							action: formAction(),
-						});
-					}}
-				>
+				<div class={styles.inviteContainer}>
 					{canJoin() ? (
 						<div class="stack md items-center">
-							<SubmitButton
+							<SendouButton
 								isDisabled={!user()?.friendCode}
 								icon={<DoorOpen />}
-								state={fetcher.state()}
+								isPending={joinTeam.pending()}
+								testId="join-team-button"
+								onClick={() =>
+									void joinTeam({
+										tournamentId: tournament().ctx.id,
+										inviteCode: searchParams().code!,
+									})
+								}
 							>
 								{t("common:actions.join")}
-							</SubmitButton>
+							</SendouButton>
 							{!user()?.friendCode ? (
 								<div class="text-warning">
 									{t("tournament:join.noFriendCode")}
@@ -181,7 +179,7 @@ export default function JoinTeamPage() {
 							)}
 						</div>
 					) : null}
-				</form>
+				</div>
 			</div>
 		</Show>
 	);

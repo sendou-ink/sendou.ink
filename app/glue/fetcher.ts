@@ -27,7 +27,10 @@ import {
 	type Setter,
 	useContext,
 } from "solid-js";
-import { skipsSubmissionRevalidation } from "~/features/chat/revalidation-scope";
+import {
+	liveQueryKeys,
+	skipsSubmissionRevalidation,
+} from "~/features/chat/revalidation-scope";
 import { resourcePatterns, routes } from "~/routes";
 import { logger } from "~/utils/logger";
 import { runClientAction } from "./client-action";
@@ -420,14 +423,15 @@ async function revalidateAfterSubmission(
 
 	const pages = matches
 		.slice(1)
-		.filter(
-			(match) =>
-				match.info?.loaderQuery &&
-				match.input &&
-				!skipsSubmissionRevalidation(match.id, actionResult),
-		);
+		.filter((match) => match.info?.loaderQuery && match.input);
 	const keys = pages.map((match) => match.info!.loaderQuery!.key);
 	if (revalidateRoot) keys.push(rootQuery.key);
+	// the queries of a level 2 layout around level 1 pages (the tournament's), refreshed as its loader was
+	keys.push(
+		...liveQueryKeys().filter(
+			(key) => !skipsSubmissionRevalidation(key, actionResult),
+		),
+	);
 	if (keys.length > 0) revalidate(keys);
 
 	// the refetches revalidate() started (asking again joins them): done when they have landed

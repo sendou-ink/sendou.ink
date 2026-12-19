@@ -108,26 +108,22 @@ function describePage(
 	line: number,
 	parents: AppRoute[],
 ): AppRoute | null {
-	if (helper !== "page" && helper !== "loaderOnlyPage") return null;
+	if (helper !== "page") return null;
 
 	const pattern = stringOf(property(options, "pattern")) || "/";
 	const remoteFile = remoteFileOf(file, property(options, "remote"));
 	const remote = remoteFile ? readSource(remoteFile) : "";
-	const isLoaderOnly = helper === "loaderOnlyPage";
 	const componentFile = importPathOf(property(options, "component"));
 
 	return {
 		path: pattern,
-		file:
-			(isLoaderOnly ? loaderModuleOf(remoteFile) : componentFile) ??
-			remoteFile ??
-			ROUTES_FILE,
+		file: componentFile ?? remoteFile ?? ROUTES_FILE,
 		dataFile: remoteFile ?? ROUTES_FILE,
 		declarationFile: ROUTES_FILE,
 		line,
 		isIndex: property(options, "index")?.type === "Literal",
 		isLayout: property(options, "path") === undefined,
-		hasComponent: !isLoaderOnly,
+		hasComponent: true,
 		hasLoader: /export async function load\b/.test(remote),
 		hasAction: /export async function act\b/.test(remote),
 		parents,
@@ -226,19 +222,6 @@ function remoteFileOf(file: ParsedFile, node: Node | undefined) {
 	}
 
 	return null;
-}
-
-/** The module a loader-only page's remote module takes its `loader` from. */
-function loaderModuleOf(remoteFile: string | null) {
-	if (!remoteFile) return null;
-
-	const loaderImport = parseFile(remoteFile).imports.find((entry) =>
-		entry.entries.some((specifier) => specifier.localName.value === "loader"),
-	);
-
-	return loaderImport
-		? resolveImport(remoteFile, loaderImport.moduleRequest.value)
-		: null;
 }
 
 /** `lazy(() => import("./x.tsx"))` → `app/x.tsx`. */
