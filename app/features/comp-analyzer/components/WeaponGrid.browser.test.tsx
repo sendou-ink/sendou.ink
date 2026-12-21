@@ -111,15 +111,39 @@ describe("WeaponGrid", () => {
 			}
 		});
 
-		test("disables unselected weapons when max is reached", async () => {
+		test("disables every weapon, selected ones included, when max is reached", async () => {
 			const screen = await renderWeaponGrid({
 				selectedWeaponIds: [0, 10, 20, 30],
 			});
 
-			const disabledButtons = screen.container.querySelectorAll(
-				"button[title][disabled]",
+			const weaponButtons = screen.container.querySelectorAll(
+				'[data-testid^="weapon-button-"]',
 			);
-			expect(disabledButtons.length).toBeGreaterThan(0);
+			expect(weaponButtons.length).toBeGreaterThan(0);
+			for (const button of weaponButtons) {
+				expect(button).toBeDisabled();
+			}
+			await expect
+				.element(screen.getByTestId("weapon-button-0"))
+				.toBeDisabled();
+			await expect
+				.element(screen.getByTestId("weapon-grid-hint"))
+				.toHaveTextContent("All 4 weapons picked");
+		});
+
+		test("keeps selected weapons clickable while not at max", async () => {
+			const onWeaponClick = vi.fn();
+			const screen = await renderWeaponGrid({
+				selectedWeaponIds: [0, 10, 20],
+				onWeaponClick,
+			});
+
+			await screen.getByTestId("weapon-button-0").click();
+
+			expect(onWeaponClick).toHaveBeenCalledWith(0);
+			await expect
+				.element(screen.getByTestId("weapon-grid-hint"))
+				.toHaveTextContent("Pick up to 4 weapons");
 		});
 
 		test("shows selected weapons with selected style", async () => {

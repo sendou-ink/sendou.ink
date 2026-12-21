@@ -124,4 +124,12 @@
 .weaponButtonSelected {
 	background-color: var(--color-bg-high);
 	border: 2px solid var(--color-border);
+
+	&:disabled {
+		opacity: 1;
+
+		&:hover {
+			border-color: var(--color-border);
+		}
+	}
 }

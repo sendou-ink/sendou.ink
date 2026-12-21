@@ -268,5 +268,7 @@
 	"comp.addAll": "Add all",
 	"comp.singleWeaponCombos": "Single weapon combos",
 	"comp.graphicSubtitle": "Composition Analyzer",
-	"comp.exportHint": "Pick {{max}} weapons to export an image"
+	"comp.exportHint": "Pick {{max}} weapons to export an image",
+	"comp.pickUpTo": "Pick up to {{max}} weapons, the same one can be picked more than once",
+	"comp.rosterFull": "All {{max}} weapons picked. Remove one to pick another."
 }

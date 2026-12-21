@@ -155,6 +155,11 @@ export function WeaponGrid({
 						</div>
 					</div>
 
+					<p className="text-sm text-lighter" data-testid="weapon-grid-hint">
+						{isMaxSelected
+							? t("analyzer:comp.rosterFull", { max: MAX_WEAPONS })
+							: t("analyzer:comp.pickUpTo", { max: MAX_WEAPONS })}
+					</p>
 					{groupedWeapons.length === 0 ? (
 						<EmptyState navItem="comp-analyzer">
 							{t("common:noResults")}
@@ -175,15 +180,13 @@ export function WeaponGrid({
 								<div className={styles.categoryWeapons}>
 									{group.weaponIds.map((weaponId) => {
 										const isSelected = selectedWeaponIds.includes(weaponId);
-										const isDisabled = !isSelected && isMaxSelected;
-
 										return (
 											<button
 												key={weaponId}
 												type="button"
 												className={`${styles.weaponButton} ${isSelected ? styles.weaponButtonSelected : ""}`}
 												onClick={() => handleWeaponClick(weaponId)}
-												disabled={isDisabled}
+												disabled={isMaxSelected}
 												title={t(`weapons:MAIN_${weaponId}`)}
 												data-testid={`weapon-button-${weaponId}`}
 											>
