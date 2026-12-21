@@ -1,4 +1,4 @@
-import { createSignal } from "solid-js";
+import { createSignal, onFlush } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouDialog } from "~/components/elements/Dialog";
@@ -14,13 +14,11 @@ import {
 	type FriendActivityType,
 	friendActivityBadge,
 } from "~/features/friends/friends-constants";
-import { deleteFriendSchema } from "~/features/friends/friends-schemas";
 import type { FriendActivity } from "~/features/friends/friends-utils.server";
 import { StreamPlatformIcon } from "~/features/live-streams/components/StreamPlatformIcon";
 import * as sendouqMutations from "~/features/sendouq/api/q-mutations";
 import { AnchoredUserCard } from "~/features/user-card/components/UserCard";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
-import { useActionSubmit } from "~/hooks/useActionSubmit";
 import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import {
@@ -54,6 +52,8 @@ export function FriendMenu(props: {
 	friendshipCreatedAt?: number | null;
 	/** Marks the friend as pinned with a pin in the row's top right corner, for lists without a pin button. */
 	showPinBadge?: boolean;
+	/** Ends the friendship, called by the list (which outlives the row that goes with it). */
+	onDeleteFriend?: (friendshipId: number) => void;
 }) {
 	const { t } = useTranslation(["common", "friends"]);
 	const { formatter: dateFormatter } = useDateTimeFormat({
@@ -62,7 +62,6 @@ export function FriendMenu(props: {
 		year: "numeric",
 	});
 	const joinQueue = useMutation(sendouqMutations.joinQueue);
-	const deleteFriend = useActionSubmit(deleteFriendSchema);
 	const [confirmOpen, setConfirmOpen] = createSignal(false);
 	let row: HTMLButtonElement | undefined;
 	const [isUserCardMounted, setIsUserCardMounted] = createSignal(false);
@@ -203,12 +202,11 @@ export function FriendMenu(props: {
 							<SendouButton
 								variant="destructive"
 								onClick={() => {
+									// closes now, not once the deletion has landed
+									onFlush(() => setConfirmOpen(false));
 									if (props.friendshipId !== undefined) {
-										deleteFriend.submit("DELETE_FRIEND", {
-											friendshipId: props.friendshipId,
-										});
+										props.onDeleteFriend?.(props.friendshipId);
 									}
-									setConfirmOpen(false);
 								}}
 							>
 								{t("common:actions.delete")}

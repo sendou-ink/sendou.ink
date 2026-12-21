@@ -1,8 +1,8 @@
-import { Show } from "solid-js";
+import { createMemo, Show } from "solid-js";
 import { useUser } from "~/features/auth/core/user";
 import { SelectFormField } from "~/form/fields/SelectFormField";
 import { SendouForm } from "~/form/SendouForm";
-import { useLoaderData, useRouteLoaderData } from "~/glue/matches";
+import { useRouteLoaderData } from "~/glue/matches";
 import {
 	type GameLanguageCode,
 	gameLanguages,
@@ -14,7 +14,8 @@ import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParam } from "~/modules/search-params/hooks";
 import type { RootLoaderData } from "~/root-loader.server";
 import { TRANSLATE_PAGE, translatePage } from "~/utils/urls";
-import type { loader } from "../loaders/settings.server";
+import * as mutations from "../api/settings-mutations";
+import * as queries from "../api/settings-queries";
 import { clockFormatSchema } from "../settings-schemas";
 import styles from "./LocaleTab.module.css";
 
@@ -29,11 +30,11 @@ export function LocaleTab() {
 				{(loggedInUser) => (
 					<SendouForm
 						schema={clockFormatSchema}
+						mutation={mutations.updateClockFormat}
 						defaultValues={{
 							newValue: loggedInUser().preferences.clockFormat ?? "auto",
 						}}
 						mode="autoSubmit"
-						revalidateRoot
 						fullWidth
 					>
 						{({ FormField }) => <FormField name="newValue" />}
@@ -73,10 +74,10 @@ function LanguageSelector() {
 
 function TranslationProgress(props: { language: string }) {
 	const { t } = useTranslation(["settings"]);
-	const data = useLoaderData<typeof loader>();
+	const translationProgress = createMemo(() => queries.translationProgress());
 
 	const progress = () =>
-		data.translationProgress.find(
+		translationProgress().find(
 			(languageProgress) => languageProgress.language === props.language,
 		);
 

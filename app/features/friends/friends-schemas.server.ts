@@ -3,18 +3,10 @@ import { requireUser } from "~/features/auth/core/user.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { superRefineAsync } from "~/utils/schema";
 import * as FriendRepository from "./FriendRepository.server";
-import {
-	acceptFriendRequestSchema,
-	cancelFriendRequestSchema,
-	declineFriendRequestSchema,
-	deleteFriendSchema,
-	pinFriendSchema,
-	sendFriendRequestBaseSchema,
-	unpinFriendSchema,
-} from "./friends-schemas";
+import { sendFriendRequestFormSchema } from "./friends-schemas";
 
 export const sendFriendRequestSchemaServer = v.pipeAsync(
-	sendFriendRequestBaseSchema,
+	sendFriendRequestFormSchema,
 	superRefineAsync(async (data, ctx) => {
 		const user = requireUser();
 
@@ -59,13 +51,3 @@ export const sendFriendRequestSchemaServer = v.pipeAsync(
 		}
 	}),
 );
-
-export const friendsActionSchema = v.unionAsync([
-	sendFriendRequestSchemaServer,
-	cancelFriendRequestSchema,
-	deleteFriendSchema,
-	acceptFriendRequestSchema,
-	declineFriendRequestSchema,
-	pinFriendSchema,
-	unpinFriendSchema,
-]);

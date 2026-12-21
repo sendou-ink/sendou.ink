@@ -1,7 +1,14 @@
 import { useNavigate } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
 import { isDeepEqual } from "remeda";
-import { children, createMemo, createSignal, Show } from "solid-js";
+import {
+	children,
+	createMemo,
+	createOptimistic,
+	createSignal,
+	onFlush,
+	Show,
+} from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouMenu, SendouMenuItem } from "~/components/elements/Menu";
 import { SendouPopover } from "~/components/elements/Popover";
@@ -21,10 +28,11 @@ import {
 	TriangleAlert,
 } from "~/components/icons/lucide";
 import { useUser } from "~/features/auth/core/user";
-import { sendFriendRequestBaseSchema } from "~/features/friends/friends-schemas";
+import * as friendsMutations from "~/features/friends/api/friends-mutations";
 import { useIsStandalone } from "~/features/front-page/components/PWAInstallBanner";
-import { useActionSubmit } from "~/hooks/useActionSubmit";
-import { FRIENDS_PAGE, navIconUrl } from "~/utils/urls";
+import { useMutation } from "~/hooks/useMutation";
+import { navIconUrl } from "~/utils/urls";
+import * as mutations from "../api/feed-mutations";
 import type { FeedItem } from "../core/FeedItems.server";
 import type { FeedItemInteractions } from "../core/FeedPage.server";
 import type { ScoreBreakdown } from "../core/FeedRanking";
@@ -37,7 +45,6 @@ import {
 	type FeedItemTypeDefinition,
 	type FeedRelation,
 } from "../feed-constants";
-import { feedItemActionSchema } from "../feed-schemas";
 import { type FeedItemPageState, feedItemPage } from "../feed-urls";
 import { communityItemContent } from "./CommunityItems";
 import { creatorItemContent } from "./CreatorItems";
@@ -127,11 +134,8 @@ export function FeedItemCard(props: {
 	const [feedback, setFeedback] = createSignal<FeedFeedbackKind | null>(null);
 	const [isDismissed, setIsDismissed] = createSignal(false);
 	const isStandalone = useIsStandalone();
-	const { submit } = useActionSubmit(feedItemActionSchema, {
-		get action() {
-			return feedItemPage(props.item.id);
-		},
-	});
+	const sendFeedback = useMutation(mutations.sendFeedFeedback);
+	const deleteFeedback = useMutation(mutations.deleteFeedFeedback);
 
 	const openHref = () => (definition().isNotice ? content().href : props.href);
 	const isOpenedFromFeed = () => !definition().isNotice;
@@ -139,9 +143,15 @@ export function FeedItemCard(props: {
 	const isShown = () =>
 		!(definition().isHiddenInPwa && isStandalone()) && !isDismissed();
 
-	const sendFeedback = (kind: FeedFeedbackKind, comment: string | null) => {
-		setFeedback(kind);
-		submit("FEEDBACK", { itemAt: props.item.at, kind, comment });
+	const giveFeedback = (kind: FeedFeedbackKind, comment: string | null) => {
+		// shown now, not once the save has landed
+		onFlush(() => setFeedback(kind));
+		void sendFeedback({
+			itemId: props.item.id,
+			itemAt: props.item.at,
+			kind,
+			comment,
+		});
 	};
 
 	const openPost = (event: MouseEvent & { currentTarget: HTMLElement }) => {
@@ -208,7 +218,7 @@ export function FeedItemCard(props: {
 										/>
 									) : null}
 									<FeedbackMenu
-										onFeedback={(kind) => sendFeedback(kind, null)}
+										onFeedback={(kind) => giveFeedback(kind, null)}
 									/>
 									{headerAction() ? (
 										<div class={styles.headerAction}>{headerAction()}</div>
@@ -237,10 +247,13 @@ export function FeedItemCard(props: {
 				{(kind) => (
 					<FeedbackPanel
 						thanks={FEED_FEEDBACK_OPTIONS[kind()].thanks(definition().name)}
-						onSendComment={(comment) => sendFeedback(kind(), comment)}
+						onSendComment={(comment) => giveFeedback(kind(), comment)}
 						onUndo={() => {
-							setFeedback(null);
-							submit("DELETE_FEEDBACK", { itemAt: props.item.at });
+							onFlush(() => setFeedback(null));
+							void deleteFeedback({
+								itemId: props.item.id,
+								itemAt: props.item.at,
+							});
 						}}
 						onDismiss={() => setIsDismissed(true)}
 					/>
@@ -252,26 +265,22 @@ export function FeedItemCard(props: {
 
 function PostAction(props: { action: FeedPostAction }) {
 	const user = useUser();
-	const { submit, state } = useActionSubmit(sendFriendRequestBaseSchema, {
-		action: FRIENDS_PAGE,
-	});
+	const sendFriendRequest = useMutation(friendsMutations.sendFriendRequest);
 	const [isSent, setIsSent] = createSignal(false);
-	const isDone = () => isSent() && state() === "idle";
 	const labels = () => POST_ACTION_LABELS[props.action.type];
 
 	return (
 		<Show when={user()}>
 			<SendouButton
 				size="small"
-				variant={isDone() ? "outlined" : undefined}
-				isDisabled={isSent()}
-				onClick={() => {
-					setIsSent(true);
-					submit("SEND_REQUEST", { userId: props.action.userId });
+				variant={isSent() ? "outlined" : undefined}
+				isDisabled={isSent() || sendFriendRequest.pending()}
+				onClick={async () => {
+					if (await sendFriendRequest(props.action.userId)) setIsSent(true);
 				}}
 				class={styles.postAction}
 			>
-				{isDone() ? labels().doneLabel : labels().label}
+				{isSent() ? labels().doneLabel : labels().label}
 			</SendouButton>
 		</Show>
 	);
@@ -284,20 +293,19 @@ function PostActions(props: {
 	href?: string;
 }) {
 	const user = useUser();
-	const { submit, state } = useActionSubmit(feedItemActionSchema, {
-		get action() {
-			return feedItemPage(props.itemId);
-		},
-	});
-	const [submittedAction, setSubmittedAction] = createSignal<
-		"REACT" | "UNREACT" | null
+	const [optimisticIsReacted, setOptimisticIsReacted] = createOptimistic<
+		boolean | null
 	>(null);
-	const pendingAction = () => (state() === "idle" ? null : submittedAction());
+	const setReaction = useMutation((newIsReacted: boolean) => {
+		setOptimisticIsReacted(newIsReacted);
 
-	const isReacted = () => {
-		const pending = pendingAction();
-		return pending ? pending === "REACT" : props.interactions.isReacted;
-	};
+		return mutations.setFeedReaction({
+			itemId: props.itemId,
+			isReacted: newIsReacted,
+		});
+	});
+
+	const isReacted = () => optimisticIsReacted() ?? props.interactions.isReacted;
 	const count = () =>
 		props.interactions.reactionCount -
 		(props.interactions.isReacted ? 1 : 0) +
@@ -353,11 +361,7 @@ function PostActions(props: {
 				aria-label="Booyah"
 				aria-pressed={isReacted() ? "true" : "false"}
 				disabled={!user()}
-				onClick={() => {
-					const action = isReacted() ? "UNREACT" : "REACT";
-					setSubmittedAction(action);
-					submit(action);
-				}}
+				onClick={() => void setReaction(!isReacted())}
 			>
 				<Heart size={17} fill={isReacted() ? "currentColor" : "none"} />
 				{count() > 0 ? count() : null}

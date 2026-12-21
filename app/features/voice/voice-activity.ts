@@ -7,12 +7,11 @@ import {
 	useCurrentRouteChatRooms,
 } from "~/features/chat/ChatProvider";
 import type { ChatRoomListItem } from "~/features/chat/chat-types";
-import { voicePushToTalkSchema } from "~/features/settings/settings-schemas";
-import { useActionSubmit } from "~/hooks/useActionSubmit";
+import * as settingsMutations from "~/features/settings/api/settings-mutations";
 import { useExternalStore } from "~/hooks/useExternalStore";
+import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { CommonUser } from "~/utils/kysely.server";
-import { SETTINGS_PAGE } from "~/utils/urls";
 import {
 	type VoiceCall,
 	type VoiceCallStatus,
@@ -113,14 +112,10 @@ function useRealVoiceActivities(): Accessor<VoiceActivity[]> {
 	const chatContext = useChatContext();
 	const user = useUser();
 	const snapshot = useVoiceSnapshot();
-	const pushToTalkPreference = useActionSubmit(voicePushToTalkSchema, {
-		action: SETTINGS_PAGE,
-	});
+	const savePushToTalk = useMutation(settingsMutations.updateVoicePushToTalk);
 	const setInputMode = (mode: VoiceInputMode) => {
 		voiceClient.setInputMode(mode);
-		pushToTalkPreference.submit("UPDATE_VOICE_PUSH_TO_TALK", {
-			newValue: mode === "PUSH_TO_TALK",
-		});
+		void savePushToTalk({ newValue: mode === "PUSH_TO_TALK" });
 	};
 
 	const routeRooms = useCurrentRouteChatRooms();

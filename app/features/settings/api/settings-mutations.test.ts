@@ -13,9 +13,8 @@ import {
 } from "~/features/sendouq/core/SendouQ.server";
 import * as SQGroupRepository from "~/features/sendouq/SQGroupRepository.server";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
-import { wrappedAction } from "~/utils/Test";
-import type { settingsActionSchema } from "../settings-schemas.server";
-import { action } from "./settings.server";
+import { callMutationAnswer } from "~/utils/Test";
+import * as mutations from "./settings-mutations";
 
 vi.mock("~/features/img-upload/s3.server", () => ({
 	uploadImmutableToS3: vi.fn(),
@@ -24,24 +23,19 @@ vi.mock("~/features/img-upload/s3.server", () => ({
 const OLD_WEAPON_ID: MainWeaponId = 0;
 const NEW_WEAPON_ID: MainWeaponId = 40;
 
-const settingsAction = wrappedAction<typeof settingsActionSchema>({
-	action,
-	isJsonSubmission: true,
-});
-
 const users = UserFactory.pool();
 
 const actorId = () => users.id(1);
 
 const updateWeaponPool = (weaponId: MainWeaponId) =>
-	settingsAction(
-		{
-			_action: "UPDATE_MATCH_PROFILE",
-			mapModePreferences: { modes: [], pool: [] },
-			weaponPool: [{ id: weaponId, isFavorite: false }],
-			vc: "NO",
-			languages: [],
-		},
+	callMutationAnswer(
+		() =>
+			mutations.updateMatchProfile({
+				mapModePreferences: { modes: [], pool: [] },
+				weaponPool: [{ id: weaponId, isFavorite: false }],
+				vc: "NO",
+				languages: [],
+			}),
 		{ user: actorId() },
 	);
 
@@ -50,7 +44,7 @@ const ownWeaponsInQueue = () =>
 		?.members.find((member) => member.id === actorId())
 		?.weapons?.map((weapon) => weapon.weaponSplId);
 
-describe("settings action: UPDATE_MATCH_PROFILE", () => {
+describe("updateMatchProfile", () => {
 	beforeEach(async () => {
 		await users.create(1, null, {
 			matchProfile: { weaponPool: [{ id: OLD_WEAPON_ID, isFavorite: false }] },
@@ -79,12 +73,12 @@ describe("settings action: UPDATE_MATCH_PROFILE", () => {
 });
 
 const enableNoScreen = () =>
-	settingsAction({ _action: "ENABLE_NO_SCREEN" }, { user: actorId() });
+	callMutationAnswer(() => mutations.enableNoScreen(), { user: actorId() });
 
 const ownGroupNoScreenAsSeenBy = (viewerId: number) =>
 	SendouQ.lookingGroups(viewerId)[0]?.noScreen;
 
-describe("settings action: ENABLE_NO_SCREEN", () => {
+describe("enableNoScreen", () => {
 	beforeEach(async () => {
 		await users.create(8);
 	});
@@ -146,8 +140,8 @@ const dataUrl = (mimeType: string, bytes: Uint8Array) =>
 	`data:${mimeType};base64,${Buffer.from(bytes).toString("base64")}`;
 
 const addSticker = (image = dataUrl("image/gif", GIF_BYTES)) =>
-	settingsAction(
-		{ _action: "ADD_CHAT_STICKER", image, name: "Booyah" },
+	callMutationAnswer(
+		() => mutations.addChatSticker({ image, name: "Booyah" }),
 		{ user: actorId() },
 	);
 
@@ -155,7 +149,7 @@ const isErrorToast = (response: unknown) =>
 	response instanceof Response &&
 	Boolean(response.headers.get("Location")?.includes("__error"));
 
-describe("settings action: ADD_CHAT_STICKER", () => {
+describe("addChatSticker", () => {
 	beforeEach(() => {
 		vi.mocked(uploadImmutableToS3).mockClear();
 	});
@@ -227,10 +221,9 @@ describe("settings action: ADD_CHAT_STICKER", () => {
 			userId: actorId(),
 			kind: "STICKER",
 		});
-		await settingsAction(
-			{ _action: "DELETE_CHAT_STICKER", stickerId: oldest.id },
-			{ user: actorId() },
-		);
+		await callMutationAnswer(() => mutations.deleteChatSticker(oldest.id), {
+			user: actorId(),
+		});
 
 		expect(isErrorToast(await addSticker())).toBe(false);
 		expect(
@@ -242,7 +235,7 @@ describe("settings action: ADD_CHAT_STICKER", () => {
 	});
 });
 
-describe("settings action: RENAME_CHAT_STICKER & DELETE_CHAT_STICKER", () => {
+describe("renameChatSticker & deleteChatSticker", () => {
 	const ownerId = () => users.id(2);
 
 	beforeEach(async () => {
@@ -252,8 +245,8 @@ describe("settings action: RENAME_CHAT_STICKER & DELETE_CHAT_STICKER", () => {
 	test("a lapsed supporter can still rename and delete their stickers", async () => {
 		const sticker = await ChatCustomImageFactory.create({ userId: actorId() });
 
-		await settingsAction(
-			{ _action: "RENAME_CHAT_STICKER", stickerId: sticker.id, name: "GG" },
+		await callMutationAnswer(
+			() => mutations.renameChatSticker({ stickerId: sticker.id, name: "GG" }),
 			{ user: actorId() },
 		);
 		expect(
@@ -265,10 +258,9 @@ describe("settings action: RENAME_CHAT_STICKER & DELETE_CHAT_STICKER", () => {
 			)[0].name,
 		).toBe("GG");
 
-		await settingsAction(
-			{ _action: "DELETE_CHAT_STICKER", stickerId: sticker.id },
-			{ user: actorId() },
-		);
+		await callMutationAnswer(() => mutations.deleteChatSticker(sticker.id), {
+			user: actorId(),
+		});
 		expect(
 			await ChatCustomImageRepository.countByUserId({
 				userId: actorId(),
@@ -278,18 +270,24 @@ describe("settings action: RENAME_CHAT_STICKER & DELETE_CHAT_STICKER", () => {
 	});
 
 	test.each([
-		{ why: "rename", body: { _action: "RENAME_CHAT_STICKER", name: "GG" } },
-		{ why: "delete", body: { _action: "DELETE_CHAT_STICKER" } },
-	] as const)("can't $why another user's sticker", async ({ body }) => {
+		{
+			why: "rename",
+			call: (stickerId: number) =>
+				mutations.renameChatSticker({ stickerId, name: "GG" }),
+		},
+		{
+			why: "delete",
+			call: (stickerId: number) => mutations.deleteChatSticker(stickerId),
+		},
+	])("can't $why another user's sticker", async ({ call }) => {
 		const sticker = await ChatCustomImageFactory.create({
 			userId: ownerId(),
 			name: "Original",
 		});
 
-		const response = await settingsAction(
-			{ ...body, stickerId: sticker.id },
-			{ user: actorId() },
-		);
+		const response = await callMutationAnswer(() => call(sticker.id), {
+			user: actorId(),
+		});
 
 		expect(isErrorToast(response)).toBe(true);
 		expect(
@@ -302,10 +300,9 @@ describe("settings action: RENAME_CHAT_STICKER & DELETE_CHAT_STICKER", () => {
 });
 
 const addEmote = (name = "booyah", image = dataUrl("image/png", PNG_BYTES)) =>
-	settingsAction(
-		{ _action: "ADD_CHAT_EMOTE", image, name },
-		{ user: actorId() },
-	);
+	callMutationAnswer(() => mutations.addChatEmote({ image, name }), {
+		user: actorId(),
+	});
 
 const ownEmotes = () =>
 	ChatCustomImageRepository.findAllByUserId({
@@ -313,7 +310,7 @@ const ownEmotes = () =>
 		kind: "EMOTE",
 	});
 
-describe("settings action: ADD_CHAT_EMOTE", () => {
+describe("addChatEmote", () => {
 	beforeEach(() => {
 		vi.mocked(uploadImmutableToS3).mockClear();
 	});
@@ -427,7 +424,7 @@ describe("settings action: ADD_CHAT_EMOTE", () => {
 	});
 });
 
-describe("settings action: RENAME_CHAT_EMOTE & DELETE_CHAT_EMOTE", () => {
+describe("renameChatEmote & deleteChatEmote", () => {
 	test("renames and deletes the user's emote", async () => {
 		await users.create(1);
 		const emote = await ChatCustomImageFactory.create({
@@ -436,16 +433,15 @@ describe("settings action: RENAME_CHAT_EMOTE & DELETE_CHAT_EMOTE", () => {
 			name: "booyah",
 		});
 
-		await settingsAction(
-			{ _action: "RENAME_CHAT_EMOTE", emoteId: emote.id, name: "GG" },
+		await callMutationAnswer(
+			() => mutations.renameChatEmote({ emoteId: emote.id, name: "GG" }),
 			{ user: actorId() },
 		);
 		expect((await ownEmotes())[0].name).toBe("gg");
 
-		await settingsAction(
-			{ _action: "DELETE_CHAT_EMOTE", emoteId: emote.id },
-			{ user: actorId() },
-		);
+		await callMutationAnswer(() => mutations.deleteChatEmote(emote.id), {
+			user: actorId(),
+		});
 		expect(await ownEmotes()).toEqual([]);
 	});
 
@@ -463,31 +459,37 @@ describe("settings action: RENAME_CHAT_EMOTE & DELETE_CHAT_EMOTE", () => {
 		});
 
 		const renameTo = (name: string) =>
-			settingsAction(
-				{ _action: "RENAME_CHAT_EMOTE", emoteId: emote.id, name },
+			callMutationAnswer(
+				() => mutations.renameChatEmote({ emoteId: emote.id, name }),
 				{ user: actorId() },
 			);
 
-		expect(await renameTo("booyah")).toBeNull();
+		expect(await renameTo("booyah")).not.toHaveProperty("fieldErrors");
 		expect(await renameTo("gg")).toEqual({
 			fieldErrors: { name: "forms:errors.emoteNameTaken" },
 		});
 	});
 
 	test.each([
-		{ why: "rename", body: { _action: "RENAME_CHAT_EMOTE", name: "gg" } },
-		{ why: "delete", body: { _action: "DELETE_CHAT_EMOTE" } },
-	] as const)("can't $why a sticker as an emote", async ({ body }) => {
+		{
+			why: "rename",
+			call: (emoteId: number) =>
+				mutations.renameChatEmote({ emoteId, name: "gg" }),
+		},
+		{
+			why: "delete",
+			call: (emoteId: number) => mutations.deleteChatEmote(emoteId),
+		},
+	])("can't $why a sticker as an emote", async ({ call }) => {
 		await users.create(1);
 		const sticker = await ChatCustomImageFactory.create({
 			userId: actorId(),
 			name: "Original",
 		});
 
-		const response = await settingsAction(
-			{ ...body, emoteId: sticker.id },
-			{ user: actorId() },
-		);
+		const response = await callMutationAnswer(() => call(sticker.id), {
+			user: actorId(),
+		});
 
 		expect(isErrorToast(response)).toBe(true);
 		expect(

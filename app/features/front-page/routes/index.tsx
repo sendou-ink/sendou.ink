@@ -1,6 +1,6 @@
 import type { JSX } from "@solidjs/web";
 import { subMonths } from "date-fns";
-import { For, Show } from "solid-js";
+import { createMemo, For, Show } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { Divider } from "~/components/Divider";
 import { SendouSwitch } from "~/components/elements/Switch";
@@ -18,18 +18,20 @@ import { WeaponPoolBanner } from "~/components/WeaponPoolBanner";
 import { Config } from "~/config";
 import { useUser } from "~/features/auth/core/user";
 import { TournamentCard } from "~/features/calendar/components/TournamentCard";
+import * as feedQueries from "~/features/feed/api/feed-queries";
 import { Feed } from "~/features/feed/components/Feed";
 import type { FeedPageData } from "~/features/feed/core/FeedPage.server";
 import { feedSearchParams } from "~/features/feed/feed-search-params";
 import { PWAInstallBanner } from "~/features/front-page/components/PWAInstallBanner";
 import { SplatoonRotations } from "~/features/front-page/components/SplatoonRotations";
 import type * as Changelog from "~/features/front-page/core/Changelog.server";
-import { useFrontPageData } from "~/features/front-page/front-page-hooks";
 import { leaderboardsPage } from "~/features/leaderboards/leaderboards-urls";
 import * as Seasons from "~/features/mmr/core/Seasons";
-import { useLoaderData } from "~/glue/matches";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { useSearchParam } from "~/modules/search-params/hooks";
+import {
+	useLocationSearchParams,
+	useSearchParam,
+} from "~/modules/search-params/hooks";
 import styles from "~/styles/front.module.css";
 import { databaseTimestampToDate } from "~/utils/dates";
 import type { SendouRouteHandle } from "~/utils/remix.server";
@@ -41,18 +43,25 @@ import {
 	sqHeaderGuyImageUrl,
 	WELCOME_PAGE,
 } from "~/utils/urls";
-import type { LeaderboardEntry, loader } from "../loaders/index.server";
+import type { LeaderboardEntry } from "../api/front-page-queries";
+import * as queries from "../api/front-page-queries";
 
 export const handle: SendouRouteHandle = {
 	i18n: ["front", "game-misc", "art", "builds", "gear", "trophies"],
 };
 
 export default function FrontPage() {
-	const data = useLoaderData<typeof loader>();
+	const searchParams = useLocationSearchParams(feedSearchParams);
+	const feed = createMemo(() =>
+		feedQueries.feedPage({
+			viewAs: searchParams().viewAs,
+			test: searchParams().test,
+		}),
+	);
 
 	return (
 		<Show
-			when={data.feed}
+			when={feed()}
 			fallback={
 				<Main class={styles.frontPageContainer}>
 					<LeagueBanner />
@@ -65,7 +74,7 @@ export default function FrontPage() {
 				</Main>
 			}
 		>
-			{(feed) => <FeedFrontPage data={feed()} />}
+			{(feedPage) => <FeedFrontPage data={feedPage()} />}
 		</Show>
 	);
 }
@@ -230,14 +239,14 @@ function LeagueBanner() {
 
 function TournamentShowcase() {
 	const { t } = useTranslation(["front"]);
-	const data = useFrontPageData();
+	const tournaments = createMemo(() => queries.showcaseTournaments());
 
 	return (
-		<Show when={data.tournaments.showcase.length > 0}>
+		<Show when={tournaments().showcase.length > 0}>
 			<div class={styles.tournamentCards}>
 				<div class={styles.tournamentCardsSpacer}>
 					<For
-						each={data.tournaments.showcase}
+						each={tournaments().showcase}
 						keyed={(tournament) => tournament.id}
 					>
 						{(tournament) => (
@@ -255,10 +264,11 @@ function TournamentShowcase() {
 }
 
 function ResultHighlights() {
-	const data = useFrontPageData();
+	const leaderboards = createMemo(() => queries.topLeaderboards());
+	const tournaments = createMemo(() => queries.showcaseTournaments());
 
 	const hasLeaderboards = () =>
-		data.leaderboards.user.length > 0 && data.leaderboards.team.length > 0;
+		leaderboards().user.length > 0 && leaderboards().team.length > 0;
 
 	return (
 		<>
@@ -272,14 +282,14 @@ function ResultHighlights() {
 				<SeasonCard />
 				{hasLeaderboards() ? <Leaderboards /> : null}
 			</div>
-			{data.tournaments.results.length > 0 ? <TournamentResults /> : null}
+			{tournaments().results.length > 0 ? <TournamentResults /> : null}
 		</>
 	);
 }
 
 function Leaderboards() {
 	const { t } = useTranslation(["front"]);
-	const data = useFrontPageData();
+	const leaderboards = createMemo(() => queries.topLeaderboards());
 
 	const season = Seasons.currentOrPrevious()!;
 
@@ -290,7 +300,7 @@ function Leaderboards() {
 					{t("front:leaderboards.topPlayers")}
 				</h2>
 				<Leaderboard
-					entries={data.leaderboards.user}
+					entries={leaderboards().user}
 					fullLeaderboardUrl={leaderboardsPage({
 						season: season.nth,
 						type: "USER",
@@ -302,7 +312,7 @@ function Leaderboards() {
 					{t("front:leaderboards.topTeams")}
 				</h2>
 				<Leaderboard
-					entries={data.leaderboards.team}
+					entries={leaderboards().team}
 					fullLeaderboardUrl={leaderboardsPage({
 						season: season.nth,
 						type: "TEAM",
@@ -315,7 +325,7 @@ function Leaderboards() {
 
 function TournamentResults() {
 	const { t } = useTranslation(["front"]);
-	const data = useFrontPageData();
+	const tournaments = createMemo(() => queries.showcaseTournaments());
 
 	return (
 		<div class={styles.resultHighlights}>
@@ -330,7 +340,7 @@ function TournamentResults() {
 				</h2>
 				<div class={styles.tournamentCardsSpacer}>
 					<For
-						each={data.tournaments.results}
+						each={tournaments().results}
 						keyed={(tournament) => tournament.id}
 					>
 						{(tournament) => <TournamentCard tournament={tournament()} />}
@@ -386,7 +396,7 @@ const DISCOVER_EXCLUDED_ITEMS = new Set(["settings", "luti"]);
 
 function DiscoverFeatures() {
 	const { t } = useTranslation(["front", "common"]);
-	const data = useFrontPageData();
+	const weaponPool = createMemo(() => queries.viewerWeaponPool());
 
 	const filteredNavItems = navItems.filter(
 		(item) => !DISCOVER_EXCLUDED_ITEMS.has(item.name),
@@ -397,9 +407,9 @@ function DiscoverFeatures() {
 			<Divider smallText class="text-uppercase text-xs font-bold">
 				{t("front:discover.header")}
 			</Divider>
-			{data.weaponPool && data.weaponPool.length > 0 ? (
+			{weaponPool() && weaponPool()!.length > 0 ? (
 				<WeaponPoolBanner
-					weaponIds={data.weaponPool.map((weapon) => weapon.weaponSplId)}
+					weaponIds={weaponPool()!.map((weapon) => weapon.weaponSplId)}
 					weaponHref={(weaponId) =>
 						globalSearchSearchParams.href("/", {
 							search: "open",
@@ -433,15 +443,15 @@ function DiscoverFeatures() {
 
 function ChangelogList() {
 	const { t } = useTranslation(["front"]);
-	const data = useFrontPageData();
+	const changelog = createMemo(() => queries.changelog());
 
 	return (
-		<Show when={data.changelog.length > 0}>
+		<Show when={changelog().length > 0}>
 			<div class="stack md">
 				<Divider smallText class="text-uppercase text-xs font-bold">
 					{t("front:updates.header")}
 				</Divider>
-				<For each={data.changelog} keyed={(item) => item.id}>
+				<For each={changelog()} keyed={(item) => item.id}>
 					{(item) => (
 						<>
 							<ChangelogItem item={item()} />

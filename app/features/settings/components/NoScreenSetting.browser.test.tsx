@@ -5,18 +5,11 @@ import { NoScreenSetting } from "./NoScreenSetting";
 
 const submittedActions: string[] = [];
 
-// stub standing in for the settings route's action, recording what was posted
-vi.mock("~/glue/fetcher", () => ({
-	useFetcher: () => ({
-		data: () => undefined,
-		state: () => "idle",
-		submit: async (payload: FormData) => {
-			submittedActions.push(String(payload.get("_action")));
-		},
-		load: vi.fn(),
-	}),
-	pendingFetchers: () => 0,
-	pendingSubmissions: () => 0,
+// stub standing in for the settings mutations, recording what was called
+vi.mock("../api/settings-mutations", () => ({
+	enableNoScreen: async () => {
+		submittedActions.push("enableNoScreen");
+	},
 }));
 
 function renderSetting(state: "OFF" | "ENABLED") {
@@ -98,7 +91,7 @@ describe("NoScreenSetting", () => {
 			await acknowledgeCheckbox().click();
 			await confirmButton().click();
 
-			await expect.poll(() => submittedActions).toEqual(["ENABLE_NO_SCREEN"]);
+			await expect.poll(() => submittedActions).toEqual(["enableNoScreen"]);
 		});
 
 		test("dismissing the acknowledgement saves nothing", async () => {

@@ -17,6 +17,7 @@ import {
 import { useUser } from "~/features/auth/core/user";
 import { ScheduleNudge } from "~/features/availability/components/ScheduleNudge";
 import { useChatContext } from "~/features/chat/ChatProvider";
+import * as friendsMutations from "~/features/friends/api/friends-mutations";
 import { FriendMenu } from "~/features/friends/components/FriendMenu";
 import * as FriendOrder from "~/features/friends/core/FriendOrder";
 import { useLiveFriendOrder } from "~/features/friends/friends-hooks";
@@ -29,6 +30,7 @@ import { useRelativeDayFormat } from "~/hooks/intl/useRelativeDayFormat";
 import { useClosePopoversOnNavigation } from "~/hooks/useClosePopoversOnNavigation";
 import { MOBILE_LAYOUT_QUERY, useLayoutSize } from "~/hooks/useLayoutSize";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
+import { useMutation } from "~/hooks/useMutation";
 import { useScrollLock } from "~/hooks/useScrollLock";
 import { useUnseenFriendRequests } from "~/hooks/useUnseenFriendRequests";
 import { useVisualViewport } from "~/hooks/useVisualViewport";
@@ -248,6 +250,7 @@ export function Layout(props: {
 		() => sidebarData()?.friends ?? [],
 		FriendOrder.sidebar,
 	);
+	const deleteFriend = useMutation(friendsMutations.deleteFriend);
 	const unseenFriendRequests = useUnseenFriendRequests(
 		() => sidebarData()?.incomingFriendRequestIds ?? [],
 	);
@@ -369,7 +372,13 @@ export function Layout(props: {
 					<div class={styles.sideNavFriends}>
 						<For each={friends()} keyed={(friend) => friend.id}>
 							{(friend) => (
-								<FriendMenu {...friend()} showPinBadge={friend().isPinned} />
+								<FriendMenu
+									{...friend()}
+									showPinBadge={friend().isPinned}
+									onDeleteFriend={(friendshipId) =>
+										void deleteFriend(friendshipId)
+									}
+								/>
 							)}
 						</For>
 					</div>

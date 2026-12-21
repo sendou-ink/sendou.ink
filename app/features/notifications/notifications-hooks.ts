@@ -4,12 +4,12 @@ import {
 	createMemo,
 	createSignal,
 } from "solid-js";
-import { useFetcher } from "~/glue/fetcher";
-import { NOTIFICATIONS_MARK_AS_SEEN_ROUTE } from "~/utils/urls";
+import { useMutation } from "~/hooks/useMutation";
+import * as mutations from "./api/notification-mutations";
 import { useNotificationsData } from "./NotificationsProvider";
 
 export function useMarkNotificationsAsSeen(unseenIds: Accessor<number[]>) {
-	const fetcher = useFetcher();
+	const markSeen = useMutation(mutations.markNotificationsSeen);
 	const { refresh } = useNotificationsData();
 	const submittedIds = new Set<number>();
 	// submissions run one after another, ids arriving mid-flight go in the next one
@@ -24,17 +24,8 @@ export function useMarkNotificationsAsSeen(unseenIds: Accessor<number[]>) {
 		}
 
 		previousSubmission = previousSubmission
-			.then(() =>
-				fetcher.submit(
-					{ notificationIds: idsToSubmit },
-					{
-						method: "post",
-						encType: "application/json",
-						action: NOTIFICATIONS_MARK_AS_SEEN_ROUTE,
-					},
-				),
-			)
-			// the action's notificationsChanged event also triggers a refetch, but only
+			.then(() => markSeen(idsToSubmit))
+			// the mutation's notificationsChanged event also triggers a refetch, but only
 			// for clients with a live event stream; refetching here keeps the dot
 			// clearing promptly for the tab that did the marking either way
 			.then(refresh, refresh);

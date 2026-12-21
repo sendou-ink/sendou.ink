@@ -1,9 +1,9 @@
 import cachified from "@epic-web/cachified";
+import { query } from "@solidjs/router";
+import { respond } from "@solidjs/web";
 import { hoursToMilliseconds } from "date-fns";
 import type { Tables } from "~/db/tables";
 import { getUser } from "~/features/auth/core/user.server";
-import * as FeedPage from "~/features/feed/core/FeedPage.server";
-import { feedSearchParams } from "~/features/feed/feed-search-params";
 import * as Changelog from "~/features/front-page/core/Changelog.server";
 import { cachedFullUserLeaderboard } from "~/features/leaderboards/core/leaderboards.server";
 import * as LeaderboardRepository from "~/features/leaderboards/LeaderboardRepository.server";
@@ -12,35 +12,32 @@ import * as Seasons from "~/features/mmr/core/Seasons";
 import * as SplatoonRotationRepository from "~/features/splatoon-rotations/SplatoonRotationRepository.server";
 import { cache, ttl } from "~/utils/cache.server";
 import { databaseTimestampNow } from "~/utils/dates";
-import type { LoaderFunctionArgs } from "~/utils/http";
-import type { SerializeFrom } from "~/utils/remix";
 import { avatarUrl, teamPage, userPage } from "~/utils/urls";
 import * as ShowcaseTournaments from "../core/ShowcaseTournaments.server";
+import { FRONT_PAGE_CACHE_CONTROL } from "../front-page-constants";
 
-export type FrontPageLoaderData = Extract<
-	SerializeFrom<typeof loader>,
-	{ feed: null }
->;
+// xxx: the cached answers outlive a deploy: the URL of a call is only its function id and arguments, so after a deploy a browser feeds an older build's answer (possibly of another shape) to the new code until it expires
 
-export const loader = async ({ request }: LoaderFunctionArgs) => {
-	const user = getUser();
+export type SplatoonRotationsData = typeof splatoonRotations extends (
+	...args: never[]
+) => Promise<infer T>
+	? T
+	: never;
 
-	if (user?.roles.includes("FEED_TESTER") && user.preferences?.newHomePage) {
-		const { viewAs, test } = feedSearchParams.parse(request);
+/** The upcoming tournaments the front page showcases and the recent results. */
+export const showcaseTournaments = query(async () => {
+	"use server";
 
-		return {
-			feed: await FeedPage.load({
-				viewerId: viewAs ?? user.id,
-				userId: user.id,
-				mode: test ? "TEST" : "REAL",
-				isScoreShown:
-					user.roles.includes("ADMIN") || user.roles.includes("DEV"),
-			}),
-		};
-	}
+	return respond(await ShowcaseTournaments.frontPageTournaments(), {
+		headers: { "Cache-Control": FRONT_PAGE_CACHE_CONTROL },
+	});
+}, "showcaseTournaments");
 
-	const tournaments = await ShowcaseTournaments.frontPageTournaments();
-	const changelog = await cachified({
+/** The latest sendou.ink updates posted on Bluesky. */
+export const changelog = query(async () => {
+	"use server";
+
+	const items = await cachified({
 		key: "front-changelog",
 		cache,
 		ttl: ttl(hoursToMilliseconds(1)),
@@ -49,23 +46,43 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 			return Changelog.get();
 		},
 	});
-	const leaderboards = await cachedLeaderboards();
-	const rotations = await SplatoonRotationRepository.findAll();
-	const weaponPool = user
-		? ((await MatchProfileRepository.findSettingsByUserId(user.id))
-				.weaponPool ?? null)
-		: null;
+
+	return respond(items, {
+		headers: { "Cache-Control": FRONT_PAGE_CACHE_CONTROL },
+	});
+}, "changelog");
+
+/** The top players and teams of the current (or last) SendouQ season's leaderboards. */
+export const topLeaderboards = query(async () => {
+	"use server";
+
+	return respond(await cachedLeaderboards(), {
+		headers: { "Cache-Control": FRONT_PAGE_CACHE_CONTROL },
+	});
+}, "topLeaderboards");
+
+/** The Splatoon 3 rotations with the server's time, which the rotations are shown against until hydrated. */
+export const splatoonRotations = query(async () => {
+	"use server";
 
 	return {
-		feed: null,
-		tournaments,
-		changelog,
-		leaderboards,
-		rotations,
-		weaponPool,
+		rotations: await SplatoonRotationRepository.findAll(),
 		now: databaseTimestampNow(),
 	};
-};
+}, "splatoonRotations");
+
+/** The weapons of the viewer's match profile, `null` when logged out or none picked. */
+export const viewerWeaponPool = query(async () => {
+	"use server";
+
+	const user = getUser();
+	if (!user) return null;
+
+	return (
+		(await MatchProfileRepository.findSettingsByUserId(user.id)).weaponPool ??
+		null
+	);
+}, "viewerWeaponPool");
 
 export interface LeaderboardEntry {
 	name: string;

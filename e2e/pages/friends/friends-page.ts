@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { sendFriendRequestBaseSchema } from "~/features/friends/friends-schemas";
+import { sendFriendRequestFormSchema } from "~/features/friends/friends-schemas";
 import { FRIENDS_PAGE } from "~/utils/urls";
 import {
 	navigate,
@@ -17,7 +17,7 @@ export class FriendsPage {
 
 	constructor(page: Page) {
 		this.page = page;
-		this.form = createFormHelpers(page, sendFriendRequestBaseSchema);
+		this.form = createFormHelpers(page, sendFriendRequestFormSchema);
 		this.locators = {
 			acceptButton: this.page.getByRole("button", { name: "Accept" }),
 			cancelRequestButton: this.page.getByRole("button", { name: "Cancel" }),

@@ -7,7 +7,7 @@ import {
 	isNotVisible,
 	navigate,
 	test,
-	waitForLoaderDataResponse,
+	waitForServerFunctionResponse,
 } from "./helpers/playwright";
 import { AdminActionsPage } from "./pages/admin/admin-actions-page";
 import { DiscordAuthorizeInterceptor } from "./pages/auth/discord-authorize";
@@ -147,10 +147,13 @@ test.describe("Auth", () => {
 		);
 
 		await new SettingsPage(page).goto();
-		const loaderDataResponse = waitForLoaderDataResponse(page);
+		const viewerDataResponse = waitForServerFunctionResponse(
+			page,
+			"viewerWeaponPool",
+		);
 		await new SideNav(page).goHome();
-		const loaderData = await loaderDataResponse;
-		expect(loaderData.ok()).toBe(true);
-		expect(loaderData.headers()["cache-control"]).toBe("no-store");
+		const viewerData = await viewerDataResponse;
+		expect(viewerData.ok()).toBe(true);
+		expect(viewerData.headers()["cache-control"]).toBe("no-store");
 	});
 });

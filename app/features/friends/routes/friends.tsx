@@ -1,5 +1,12 @@
-import { createEffect, createMemo, createSignal, For } from "solid-js";
-import { ActionButton } from "~/components/ActionButton";
+import {
+	type Accessor,
+	createContext,
+	createEffect,
+	createMemo,
+	createSignal,
+	For,
+	useContext,
+} from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { Divider } from "~/components/Divider";
 import { SendouButton } from "~/components/elements/Button";
@@ -8,49 +15,40 @@ import { Main } from "~/components/Main";
 import { SubNav, SubNavLink } from "~/components/SubNav";
 import { ScheduleWeekDialog } from "~/features/availability/components/ScheduleWeekDialog";
 import { SendouForm } from "~/form/SendouForm";
-import { useLoaderData } from "~/glue/matches";
+import { useMetaTags } from "~/hooks/useMetaTags";
+import { useKeyedMutation, useMutation } from "~/hooks/useMutation";
 import { markFriendRequestsSeen } from "~/hooks/useUnseenFriendRequests";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParam } from "~/modules/search-params/hooks";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { FRIENDS_PAGE } from "~/utils/urls";
+import * as mutations from "../api/friends-mutations";
+import type { FriendsPageData } from "../api/friends-queries";
+import * as queries from "../api/friends-queries";
 import { FriendMenu } from "../components/FriendMenu";
 import * as FriendOrder from "../core/FriendOrder";
 import { useLiveFriendOrder } from "../friends-hooks";
-import {
-	acceptFriendRequestSchema,
-	cancelFriendRequestSchema,
-	declineFriendRequestSchema,
-	pinFriendSchema,
-	sendFriendRequestBaseSchema,
-	unpinFriendSchema,
-} from "../friends-schemas";
+import { sendFriendRequestFormSchema } from "../friends-schemas";
 import {
 	friendsSearchParams,
 	VIEW_FILTERS,
 	type ViewFilter,
 } from "../friends-search-params";
-import type { FriendsLoaderData } from "../loaders/friends.server";
 import styles from "./friends.module.css";
 
-export const meta: MetaFunction = (args) => {
-	return metaTags({
-		title: "Friends",
-		location: args.location,
-	});
-};
+const FriendsPageContext = createContext<Accessor<FriendsPageData>>();
 
 export const handle: SendouRouteHandle = {
 	i18n: ["friends", "schedule"],
 };
 
 export default function FriendsPage() {
-	const data = useLoaderData<FriendsLoaderData>();
+	const data = createMemo(() => queries.friendsPage());
+
+	useMetaTags(() => ({ title: "Friends" }));
 
 	const incomingRequestIds = createMemo(
-		() => data.incomingRequests.map((request) => request.id),
+		() => data().incomingRequests.map((request) => request.id),
 		{ equals: (a, b) => a.join(",") === b.join(",") },
 	);
 
@@ -59,15 +57,21 @@ export default function FriendsPage() {
 	});
 
 	return (
-		<Main halfWidth>
-			<div class="stack lg">
-				<SendFriendRequestSection />
-				<Divider />
-				{data.incomingRequests.length > 0 ? <IncomingRequestsSection /> : null}
-				{data.pendingRequests.length > 0 ? <PendingRequestsSection /> : null}
-				<FriendsListSection />
-			</div>
-		</Main>
+		<FriendsPageContext value={data}>
+			<Main halfWidth>
+				<div class="stack lg">
+					<SendFriendRequestSection />
+					<Divider />
+					{data().incomingRequests.length > 0 ? (
+						<IncomingRequestsSection />
+					) : null}
+					{data().pendingRequests.length > 0 ? (
+						<PendingRequestsSection />
+					) : null}
+					<FriendsListSection />
+				</div>
+			</Main>
+		</FriendsPageContext>
 	);
 }
 
@@ -78,7 +82,8 @@ function SendFriendRequestSection() {
 		<section>
 			<h2 class="text-lg mb-2">{t("friends:sendRequest.title")}</h2>
 			<SendouForm
-				schema={sendFriendRequestBaseSchema}
+				schema={sendFriendRequestFormSchema}
+				mutation={mutations.sendFriendRequestForm}
 				submitButtonText={t("friends:sendRequest.submit")}
 			>
 				{({ FormField }) => <FormField name="userId" />}
@@ -89,13 +94,15 @@ function SendFriendRequestSection() {
 
 function IncomingRequestsSection() {
 	const { t } = useTranslation(["common", "friends"]);
-	const data = useLoaderData<FriendsLoaderData>();
+	const data = useFriendsPageData();
+	const acceptRequest = useKeyedMutation(mutations.acceptFriendRequest);
+	const declineRequest = useKeyedMutation(mutations.declineFriendRequest);
 
 	return (
 		<section>
 			<h2 class="text-lg">{t("friends:incomingRequests.title")}</h2>
 			<div class="stack sm">
-				<For each={data.incomingRequests} keyed={(request) => request.id}>
+				<For each={data().incomingRequests} keyed={(request) => request.id}>
 					{(request) => (
 						<div class={styles.pendingRow}>
 							<a href={request().sender.url} class={styles.pendingUser}>
@@ -111,24 +118,24 @@ function IncomingRequestsSection() {
 								</span>
 							</a>
 							<div class="stack horizontal sm">
-								<ActionButton
-									schema={acceptFriendRequestSchema}
-									action="ACCEPT_REQUEST"
-									fields={{ friendRequestId: request().id }}
+								<SendouButton
 									variant="outlined"
 									size="miniscule"
+									isPending={acceptRequest.isPendingFor(request().id)}
+									onClick={() => void acceptRequest(request().id, request().id)}
 								>
 									{t("common:actions.accept")}
-								</ActionButton>
-								<ActionButton
-									schema={declineFriendRequestSchema}
-									action="DECLINE_REQUEST"
-									fields={{ friendRequestId: request().id }}
+								</SendouButton>
+								<SendouButton
 									variant="minimal-destructive"
 									size="miniscule"
+									isPending={declineRequest.isPendingFor(request().id)}
+									onClick={() =>
+										void declineRequest(request().id, request().id)
+									}
 								>
 									{t("common:actions.decline")}
-								</ActionButton>
+								</SendouButton>
 							</div>
 						</div>
 					)}
@@ -140,13 +147,14 @@ function IncomingRequestsSection() {
 
 function PendingRequestsSection() {
 	const { t } = useTranslation(["common", "friends"]);
-	const data = useLoaderData<FriendsLoaderData>();
+	const data = useFriendsPageData();
+	const cancelRequest = useKeyedMutation(mutations.cancelFriendRequest);
 
 	return (
 		<section>
 			<h2 class="text-lg">{t("friends:pendingRequests.title")}</h2>
 			<div class="stack sm">
-				<For each={data.pendingRequests} keyed={(request) => request.id}>
+				<For each={data().pendingRequests} keyed={(request) => request.id}>
 					{(request) => (
 						<div class={styles.pendingRow}>
 							<a href={request().receiver.url} class={styles.pendingUser}>
@@ -161,15 +169,14 @@ function PendingRequestsSection() {
 									{request().receiver.username}
 								</span>
 							</a>
-							<ActionButton
-								schema={cancelFriendRequestSchema}
-								action="CANCEL_REQUEST"
-								fields={{ friendRequestId: request().id }}
+							<SendouButton
 								variant="minimal-destructive"
 								size="miniscule"
+								isPending={cancelRequest.isPendingFor(request().id)}
+								onClick={() => void cancelRequest(request().id, request().id)}
 							>
 								{t("common:actions.cancel")}
-							</ActionButton>
+							</SendouButton>
 						</div>
 					)}
 				</For>
@@ -180,14 +187,14 @@ function PendingRequestsSection() {
 
 function FriendsListSection() {
 	const { t } = useTranslation(["common", "friends"]);
-	const data = useLoaderData<FriendsLoaderData>();
+	const data = useFriendsPageData();
 	const [viewParam] = useSearchParam(friendsSearchParams, "view");
 
 	const filterCounts = createMemo(
 		(): Record<ViewFilter, number> => ({
-			friends: data.friends.length,
-			team: data.teamMembers.length,
-			all: resolveShownItems("all", data).length,
+			friends: data().friends.length,
+			team: data().teamMembers.length,
+			all: resolveShownItems("all", data()).length,
 		}),
 	);
 
@@ -207,8 +214,10 @@ function FriendsListSection() {
 		}
 	};
 
+	const deleteFriend = useMutation(mutations.deleteFriend);
+
 	const shownItems = useLiveFriendOrder(
-		() => resolveShownItems(filter(), data),
+		() => resolveShownItems(filter(), data()),
 		FriendOrder.friendsPage,
 	);
 	const emptyKey = () =>
@@ -240,7 +249,14 @@ function FriendsListSection() {
 				) : (
 					<div class="stack xs">
 						<For each={shownItems()} keyed={(item) => item.id}>
-							{(item) => <FriendRow item={item()} />}
+							{(item) => (
+								<FriendRow
+									item={item()}
+									onDeleteFriend={(friendshipId) =>
+										void deleteFriend(friendshipId)
+									}
+								/>
+							)}
 						</For>
 					</div>
 				)}
@@ -249,7 +265,10 @@ function FriendsListSection() {
 	);
 }
 
-function FriendRow(props: { item: ShownItem }) {
+function FriendRow(props: {
+	item: ShownItem;
+	onDeleteFriend: (friendshipId: number) => void;
+}) {
 	const friendshipId = () =>
 		"friendshipId" in props.item && typeof props.item.friendshipId === "number"
 			? props.item.friendshipId
@@ -257,7 +276,11 @@ function FriendRow(props: { item: ShownItem }) {
 
 	return (
 		<div class={styles.friendRow} data-testid={`friend-row-${props.item.id}`}>
-			<FriendMenu name={props.item.username} {...props.item} />
+			<FriendMenu
+				name={props.item.username}
+				{...props.item}
+				onDeleteFriend={props.onDeleteFriend}
+			/>
 			<div class={styles.rowActions}>
 				<div class={styles.actionSlot}>
 					{props.item.schedule ? (
@@ -290,13 +313,17 @@ function PinButton(props: {
 	isPinned: boolean;
 }) {
 	const { t } = useTranslation(["friends"]);
+	const setPinned = useMutation(mutations.setFriendPinned);
 
 	return (
-		<ActionButton
-			schema={props.isPinned ? unpinFriendSchema : pinFriendSchema}
-			action={props.isPinned ? "UNPIN_FRIEND" : "PIN_FRIEND"}
-			fields={{ friendshipId: props.friendshipId, revalidateRoot: true }}
-			formClassName={styles.pinForm}
+		<SendouButton
+			onClick={() =>
+				void setPinned({
+					friendshipId: props.friendshipId,
+					isPinned: !props.isPinned,
+				})
+			}
+			isPending={setPinned.pending()}
 			variant="minimal"
 			size="small"
 			icon={<Pin size={18} fill={props.isPinned ? "currentColor" : "none"} />}
@@ -345,10 +372,11 @@ function ScheduleButton(props: {
 
 type ShownItem = ReturnType<typeof resolveShownItems>[number];
 
-function resolveShownItems(
-	filter: ViewFilter,
-	data: Awaited<ReturnType<FriendsLoaderData>>,
-) {
+function useFriendsPageData() {
+	return useContext(FriendsPageContext)!;
+}
+
+function resolveShownItems(filter: ViewFilter, data: FriendsPageData) {
 	if (filter === "friends") return data.friends;
 	if (filter === "team") return data.teamMembers;
 

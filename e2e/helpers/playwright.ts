@@ -758,9 +758,19 @@ function isResourceRoutePost(page: Page, request: Request) {
 	);
 }
 
-/** The next response to a request for page loader data (a server function call). */
-export function waitForLoaderDataResponse(page: Page) {
-	return page.waitForResponse((res) => isDataRequest(res.url()));
+/** The next response to a call of the server function exported as `functionName` (its id starts with the name). */
+export function waitForServerFunctionResponse(
+	page: Page,
+	functionName: string,
+) {
+	return page.waitForResponse((res) => {
+		if (!isDataRequest(res.url())) return false;
+
+		const { pathname } = new URL(res.url());
+		const id = decodeURIComponent(pathname.split("/").at(-1) ?? "");
+
+		return id.startsWith(`${functionName}-`);
+	});
 }
 
 function isDataRequest(url: string) {

@@ -4,7 +4,6 @@ import {
 	checkboxGroup,
 	customField,
 	radioGroup,
-	stringConstant,
 	weaponPool,
 } from "~/form/fields";
 import { languagesUnified } from "~/modules/i18n/config";
@@ -45,7 +44,6 @@ export const mapModePreferencesValueSchema = v.pipe(
 );
 
 export const updateMatchProfileSchema = v.object({
-	_action: stringConstant("UPDATE_MATCH_PROFILE"),
 	mapModePreferences: customField(
 		{ initialValue: { modes: [], pool: [] } satisfies UserMapModePreferences },
 		mapModePreferencesValueSchema,
@@ -66,9 +64,4 @@ export const updateMatchProfileSchema = v.object({
 		label: "labels.languages",
 		items: LANGUAGE_OPTIONS,
 	}),
-});
-
-/** Enables avoiding Splattercolor Screen. Sent by confirming the acknowledgement, after which only staff can turn it off. */
-export const enableNoScreenSchema = v.object({
-	_action: stringConstant("ENABLE_NO_SCREEN"),
 });

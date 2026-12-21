@@ -4,11 +4,11 @@ import { Theme, useTheme } from "~/features/theme/core/provider";
 import type { ThemeInput } from "~/features/theme/core/ThemePalette";
 import { SelectFormField } from "~/form/fields/SelectFormField";
 import { useRouteLoaderData } from "~/glue/matches";
-import { useActionSubmit } from "~/hooks/useActionSubmit";
+import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
 import type { RootLoaderData } from "~/root-loader.server";
-import { customThemeSchema } from "../settings-schemas";
+import * as mutations from "../api/settings-mutations";
 
 export function ThemeTab() {
 	const { t } = useTranslation(["common"]);
@@ -52,19 +52,14 @@ function CustomColorSelector() {
 		| RootLoaderData
 		| undefined;
 	const isSupporter = useHasRole("SUPPORTER");
-	const { submit, state } = useActionSubmit(customThemeSchema, {
-		encType: "application/json",
-	});
+	const updateCustomTheme = useMutation(mutations.updateCustomTheme);
 
 	const handleSave = (themeInput: ThemeInput) => {
-		submit("UPDATE_CUSTOM_THEME", {
-			newValue: themeInput,
-			revalidateRoot: true,
-		});
+		void updateCustomTheme(themeInput);
 	};
 
 	const handleReset = () => {
-		submit("UPDATE_CUSTOM_THEME", { newValue: null, revalidateRoot: true });
+		void updateCustomTheme(null);
 	};
 
 	return (
@@ -74,7 +69,7 @@ function CustomColorSelector() {
 			isSupporter={isSupporter()}
 			onSave={handleSave}
 			onReset={handleReset}
-			fetcherState={state()}
+			fetcherState={updateCustomTheme.pending() ? "submitting" : "idle"}
 		/>
 	);
 }

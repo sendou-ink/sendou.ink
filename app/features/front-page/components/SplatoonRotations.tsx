@@ -16,8 +16,8 @@ import {
 	dateToDatabaseTimestamp,
 } from "~/utils/dates";
 import { SPLATOON_3_INK } from "~/utils/urls";
-import { useFrontPageData } from "../front-page-hooks";
-import type { FrontPageLoaderData } from "../loaders/index.server";
+import type { SplatoonRotationsData } from "../api/front-page-queries";
+import * as queries from "../api/front-page-queries";
 import styles from "./SplatoonRotations.module.css";
 
 const ROTATION_MODE_FILTERS = ["ALL", "SZ", "TC", "RM", "CB"] as const;
@@ -29,7 +29,7 @@ const ROTATION_TYPE_LABELS: Record<string, string> = {
 	X: "rotations.x",
 };
 
-type RotationFromLoader = FrontPageLoaderData["rotations"][number];
+type RotationFromLoader = SplatoonRotationsData["rotations"][number];
 
 const TYPE_ORDER = ["X", "SERIES", "OPEN"];
 
@@ -37,15 +37,15 @@ const RELATIVE_TIME_CUTOFF_MINUTES = 120;
 
 export function SplatoonRotations() {
 	const { t } = useTranslation(["front"]);
-	const data = useFrontPageData();
+	const data = createMemo(() => queries.splatoonRotations());
 	const [activeFilter, setActiveFilter] =
 		createSignal<RotationModeFilter>("ALL");
 
-	const nowUnixLive = useNowUnix(() => data.now);
+	const nowUnixLive = useNowUnix(() => data().now);
 
 	const isShown = () =>
-		data.rotations.length > 0 &&
-		!data.rotations.every((rotation) => rotation.endsAt <= nowUnixLive());
+		data().rotations.length > 0 &&
+		!data().rotations.every((rotation) => rotation.endsAt <= nowUnixLive());
 
 	const sortedEntries = createMemo(() => {
 		const rotationsByType = new Map<
@@ -57,7 +57,7 @@ export function SplatoonRotations() {
 			}
 		>();
 
-		for (const rotation of data.rotations) {
+		for (const rotation of data().rotations) {
 			if (activeFilter() !== "ALL" && rotation.mode !== activeFilter()) {
 				continue;
 			}

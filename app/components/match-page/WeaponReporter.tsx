@@ -1,16 +1,16 @@
-import { createSignal, For, Repeat, Show } from "solid-js";
+import { createSignal, For, onFlush, Repeat, Show } from "solid-js";
 import { Crosshair } from "~/components/icons/lucide";
 import { useUser } from "~/features/auth/core/user";
-import { weaponReportDefaultOpenSchema } from "~/features/settings/settings-schemas";
+import * as settingsMutations from "~/features/settings/api/settings-mutations";
 import { createSeededSignal } from "~/hooks/seeded-signal";
-import { useActionSubmit } from "~/hooks/useActionSubmit";
+import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type {
 	MainWeaponId,
 	ModeShort,
 	StageId,
 } from "~/modules/in-game-lists/types";
-import { abilityImageUrl, SETTINGS_PAGE } from "~/utils/urls";
+import { abilityImageUrl } from "~/utils/urls";
 import { SendouButton } from "../elements/Button";
 import { Image, StageImage, WeaponImage } from "../Image";
 import { WeaponPoolBanner } from "../WeaponPoolBanner";
@@ -42,10 +42,9 @@ export interface WeaponReporterProps {
 export function WeaponReporter(props: WeaponReporterProps) {
 	const { t } = useTranslation(["q", "game-misc", "common"]);
 	const user = useUser();
-	const persistDefaultOpen = useActionSubmit(weaponReportDefaultOpenSchema, {
-		action: SETTINGS_PAGE,
-		encType: "application/json",
-	});
+	const persistDefaultOpen = useMutation(
+		settingsMutations.updateWeaponReportDefaultOpen,
+	);
 	const [isOpen, setIsOpen] = createSeededSignal(
 		() => user()?.preferences.weaponReportDefaultOpen ?? false,
 	);
@@ -62,10 +61,9 @@ export function WeaponReporter(props: WeaponReporterProps) {
 		unreportedCount() === 0;
 
 	const handleToggle = (newOpen: boolean) => {
-		setIsOpen(newOpen);
-		persistDefaultOpen.submit("UPDATE_WEAPON_REPORT_DEFAULT_OPEN", {
-			newValue: newOpen,
-		});
+		// opens now, not once the preference has saved
+		onFlush(() => setIsOpen(newOpen));
+		void persistDefaultOpen(newOpen);
 	};
 
 	return (

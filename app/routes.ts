@@ -30,11 +30,10 @@ import {
 } from "./features/calendar/calendar-search-params";
 import * as remote_features_changelog_routes_changelog_image from "./features/changelog/routes/changelog-image.remote";
 import * as remote_features_dev_tools_routes_dev_errors__kind from "./features/dev-tools/routes/dev.errors.$kind.remote";
+import * as feedQueries from "./features/feed/api/feed-queries";
 import { feedSearchParams } from "./features/feed/feed-search-params";
-import * as remote_features_feed_routes_feed__id from "./features/feed/routes/feed.$id.remote";
-import { friendsSearchParams } from "./features/friends/friends-search-params";
-import * as remote_features_friends_routes_friends from "./features/friends/routes/friends.remote";
-import * as remote_features_front_page_routes_index from "./features/front-page/routes/index.remote";
+import * as friendsQueries from "./features/friends/api/friends-queries";
+import * as frontPageQueries from "./features/front-page/api/front-page-queries";
 import { helpdeskInboxSearchParams } from "./features/helpdesk/helpdesk-search-params";
 import * as remote_features_helpdesk_routes_helpdesk__id from "./features/helpdesk/routes/helpdesk.$id.remote";
 import * as remote_features_helpdesk_routes_helpdesk_new from "./features/helpdesk/routes/helpdesk.new.remote";
@@ -53,7 +52,7 @@ import {
 import * as remote_features_map_planner_routes_plans_map_gallery from "./features/map-planner/routes/plans.map-gallery.remote";
 import * as remote_features_map_planner_routes_plans_map_tool from "./features/map-planner/routes/plans.map-tool.remote";
 import * as remote_features_map_planner_routes_plans from "./features/map-planner/routes/plans.remote";
-import * as remote_features_notifications_routes_notifications from "./features/notifications/routes/notifications.remote";
+import * as notificationQueries from "./features/notifications/api/notification-queries";
 import * as remote_features_object_damage_calculator_routes_object_damage_calculator from "./features/object-damage-calculator/routes/object-damage-calculator.remote";
 import * as remote_features_params_routes_params__slug from "./features/params/routes/params.$slug.remote";
 import { plusSuggestionsSearchParams } from "./features/plus-suggestions/plus-suggestions-search-params";
@@ -72,7 +71,7 @@ import {
 } from "./features/sendouq/q-search-params";
 import * as sendouqMatchQueries from "./features/sendouq-match/api/q-match-queries";
 import * as remote_features_sendouq_streams_routes_q_streams from "./features/sendouq-streams/routes/q.streams.remote";
-import * as remote_features_settings_routes_settings from "./features/settings/routes/settings.remote";
+import * as settingsQueries from "./features/settings/api/settings-queries";
 import * as teamQueries from "./features/team/api/team-queries";
 import { teamJoinSearchParams } from "./features/team/team-search-params";
 import * as remote_features_top_search_routes_xsearch_player__id from "./features/top-search/routes/xsearch.player.$id.remote";
@@ -131,8 +130,17 @@ export const routes = [
 		pattern: "/",
 		module: lazyModule(() => import("./features/front-page/routes/index.tsx")),
 		component: lazy(() => import("./features/front-page/routes/index.tsx")),
-		remote: remote_features_front_page_routes_index,
-		search: searchKeys(feedSearchParams),
+		preload: ({ location }) => {
+			const { viewAs, test } = feedSearchParams.parse(
+				new URLSearchParams(location.search),
+			);
+			void feedQueries.feedPage({ viewAs, test });
+			void frontPageQueries.showcaseTournaments();
+			void frontPageQueries.splatoonRotations();
+			void frontPageQueries.topLeaderboards();
+			void frontPageQueries.changelog();
+			void frontPageQueries.viewerWeaponPool();
+		},
 		index: true,
 	}),
 	page({
@@ -141,8 +149,17 @@ export const routes = [
 		pattern: "/feed/:id",
 		module: lazyModule(() => import("./features/feed/routes/feed.$id.tsx")),
 		component: lazy(() => import("./features/feed/routes/feed.$id.tsx")),
-		remote: remote_features_feed_routes_feed__id,
-		search: searchKeys(feedSearchParams),
+		preload: ({ params, location }) => {
+			const { viewAs, sharedBy, token } = feedSearchParams.parse(
+				new URLSearchParams(location.search),
+			);
+			void feedQueries.feedItem({
+				id: params.id as string,
+				viewAs,
+				sharedBy,
+				token,
+			});
+		},
 	}),
 	page({
 		id: "features/notifications/routes/notifications",
@@ -154,8 +171,7 @@ export const routes = [
 		component: lazy(
 			() => import("./features/notifications/routes/notifications.tsx"),
 		),
-		remote: remote_features_notifications_routes_notifications,
-		search: "all",
+		preload: () => void notificationQueries.notifications(),
 	}),
 	page({
 		id: "features/settings/routes/settings",
@@ -163,8 +179,11 @@ export const routes = [
 		pattern: "/settings",
 		module: lazyModule(() => import("./features/settings/routes/settings.tsx")),
 		component: lazy(() => import("./features/settings/routes/settings.tsx")),
-		remote: remote_features_settings_routes_settings,
-		search: "all",
+		preload: () => {
+			void settingsQueries.matchProfile();
+			void settingsQueries.ownChatImages();
+			void settingsQueries.translationProgress();
+		},
 	}),
 	page({
 		id: "features/friends/routes/friends",
@@ -172,8 +191,7 @@ export const routes = [
 		pattern: "/friends",
 		module: lazyModule(() => import("./features/friends/routes/friends.tsx")),
 		component: lazy(() => import("./features/friends/routes/friends.tsx")),
-		remote: remote_features_friends_routes_friends,
-		search: searchKeys(friendsSearchParams),
+		preload: () => void friendsQueries.friendsPage(),
 	}),
 	page({
 		id: "features/user-card/routes/user-card.edit",
@@ -2493,7 +2511,6 @@ export const RESOURCE_PATTERNS = [
 	"/sse/:connectionId/presence",
 	"/presence/activity",
 	"/presence/choice",
-	"/notifications/seen",
 	"/notifications/subscribe",
 	"/user-report/:id",
 	"/events.ics",

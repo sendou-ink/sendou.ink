@@ -1,6 +1,5 @@
 import type { JSX } from "@solidjs/web";
 import { createSignal } from "solid-js";
-import { ActionButton } from "~/components/ActionButton";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouPopover } from "~/components/elements/Popover";
 import { FormMessage } from "~/components/FormMessage";
@@ -11,10 +10,11 @@ import {
 	NO_SCREEN_RULES_ID,
 	SPLATTERCOLOR_SCREEN_WEAPON_IDS,
 } from "~/features/match-profile/match-profile-constants";
+import { useMutation } from "~/hooks/useMutation";
 import { Trans, useTranslation } from "~/modules/i18n/useTranslation";
 import { SPLATTERCOLOR_SCREEN_ID } from "~/modules/in-game-lists/weapon-ids";
 import { HELPDESK_PAGE, SENDOUQ_RULES_PAGE } from "~/utils/urls";
-import { enableNoScreenSchema } from "../match-profile-schemas";
+import * as mutations from "../api/settings-mutations";
 import styles from "./NoScreenSetting.module.css";
 
 const NOT_REASONS = ["teammate", "dislike", "weapon"] as const;
@@ -25,6 +25,8 @@ const NOT_REASONS = ["teammate", "dislike", "weapon"] as const;
  */
 export function NoScreenSetting(props: { isEnabled: boolean }) {
 	const { t } = useTranslation(["forms", "settings", "common"]);
+	// here, as the acknowledgement goes once the setting is enabled
+	const enableNoScreen = useMutation(mutations.enableNoScreen);
 
 	return (
 		<div class="stack sm">
@@ -41,6 +43,8 @@ export function NoScreenSetting(props: { isEnabled: boolean }) {
 				</div>
 			) : (
 				<AcknowledgementPopover
+					onConfirm={() => void enableNoScreen()}
+					isConfirming={enableNoScreen.pending()}
 					trigger={
 						<SendouButton
 							size="small"
@@ -68,19 +72,29 @@ export function NoScreenSetting(props: { isEnabled: boolean }) {
 	);
 }
 
-function AcknowledgementPopover(props: { trigger: JSX.Element }) {
+function AcknowledgementPopover(props: {
+	trigger: JSX.Element;
+	onConfirm: () => void;
+	isConfirming: boolean;
+}) {
 	return (
 		<SendouPopover
 			trigger={props.trigger}
 			placement="bottom start"
 			popoverClassName={styles.popover}
 		>
-			<NoScreenAcknowledgement />
+			<NoScreenAcknowledgement
+				onConfirm={props.onConfirm}
+				isConfirming={props.isConfirming}
+			/>
 		</SendouPopover>
 	);
 }
 
-function NoScreenAcknowledgement() {
+function NoScreenAcknowledgement(props: {
+	onConfirm: () => void;
+	isConfirming: boolean;
+}) {
 	const { t } = useTranslation(["settings", "common"]);
 	const [isAcknowledged, setIsAcknowledged] = createSignal(false);
 
@@ -152,14 +166,15 @@ function NoScreenAcknowledgement() {
 				/>
 				{t("settings:matchProfile.noScreen.acknowledge")}
 			</label>
-			<ActionButton
-				schema={enableNoScreenSchema}
-				action="ENABLE_NO_SCREEN"
+			<SendouButton
 				size="small"
+				class="self-start"
 				isDisabled={!isAcknowledged()}
+				isPending={props.isConfirming}
+				onClick={props.onConfirm}
 			>
 				{t("common:actions.confirm")}
-			</ActionButton>
+			</SendouButton>
 		</div>
 	);
 }

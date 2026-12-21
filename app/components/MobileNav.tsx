@@ -11,6 +11,7 @@ import {
 import { useUser } from "~/features/auth/core/user";
 import { ScheduleNudge } from "~/features/availability/components/ScheduleNudge";
 import { useChatContext } from "~/features/chat/ChatProvider";
+import * as friendsMutations from "~/features/friends/api/friends-mutations";
 import { FriendMenu } from "~/features/friends/components/FriendMenu";
 import * as FriendOrder from "~/features/friends/core/FriendOrder";
 import { useLiveFriendOrder } from "~/features/friends/friends-hooks";
@@ -19,6 +20,7 @@ import { useOwnPresenceChoice } from "~/features/presence/presence-hooks";
 import { useClosePopoversOnNavigation } from "~/hooks/useClosePopoversOnNavigation";
 import { useHydrated } from "~/hooks/useHydrated";
 import { useLayoutSize } from "~/hooks/useLayoutSize";
+import { useMutation } from "~/hooks/useMutation";
 import { useScrollLock } from "~/hooks/useScrollLock";
 import { useUnseenFriendRequests } from "~/hooks/useUnseenFriendRequests";
 import { useTranslation } from "~/modules/i18n/useTranslation";
@@ -511,6 +513,7 @@ function FriendsPanel(props: {
 		() => props.friends,
 		FriendOrder.sidebar,
 	);
+	const deleteFriend = useMutation(friendsMutations.deleteFriend);
 
 	return (
 		<SendouBottomSheet
@@ -536,7 +539,11 @@ function FriendsPanel(props: {
 				}
 			>
 				{(friend) => (
-					<FriendMenu {...friend()} showPinBadge={friend().isPinned} />
+					<FriendMenu
+						{...friend()}
+						showPinBadge={friend().isPinned}
+						onDeleteFriend={(friendshipId) => void deleteFriend(friendshipId)}
+					/>
 				)}
 			</For>
 		</SendouBottomSheet>

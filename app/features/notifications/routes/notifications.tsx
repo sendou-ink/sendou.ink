@@ -1,32 +1,23 @@
+import { createMemo } from "solid-js";
 import { Bell } from "~/components/icons/lucide";
 import { Main } from "~/components/Main";
-import { useLoaderData } from "~/glue/matches";
+import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags } from "../../../utils/remix";
-import { SETTINGS_PAGE } from "../../../utils/urls";
+import { SETTINGS_PAGE } from "~/utils/urls";
+import * as queries from "../api/notification-queries";
 import { NotificationsList } from "../components/NotificationList";
-import type { loader } from "../loaders/notifications.server";
 import {
 	useMarkNotificationsAsSeen,
 	useStickyUnseenIds,
 } from "../notifications-hooks";
 import styles from "./notifications.module.css";
 
-export const meta: MetaFunction = (args) => {
-	return metaTags({
-		title: "Notifications",
-		location: args.location,
-	});
-};
-
 export default function NotificationsPage() {
 	const { t } = useTranslation(["common"]);
-	const data = useLoaderData<typeof loader>();
-	const unseenIds = useStickyUnseenIds(
-		() => data.notifications,
-		() => true,
-	);
+	const notifications = createMemo(() => queries.notifications());
+	const unseenIds = useStickyUnseenIds(notifications, () => true);
+
+	useMetaTags(() => ({ title: "Notifications" }));
 
 	useMarkNotificationsAsSeen(() => Array.from(unseenIds()));
 
@@ -40,11 +31,11 @@ export default function NotificationsPage() {
 					{t("common:notifications.managePush")}
 				</a>
 			</div>
-			{data.notifications.length === 0 ? (
+			{notifications().length === 0 ? (
 				<div>{t("common:notifications.empty")}</div>
 			) : (
 				<NotificationsList
-					notifications={data.notifications}
+					notifications={notifications()}
 					unseenIds={unseenIds()}
 				/>
 			)}

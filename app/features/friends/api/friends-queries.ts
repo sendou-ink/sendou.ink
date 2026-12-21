@@ -1,3 +1,4 @@
+import { query } from "@solidjs/router";
 import * as R from "remeda";
 import { requireUser } from "~/features/auth/core/user.server";
 import * as ScheduleViews from "~/features/availability/core/ScheduleViews.server";
@@ -7,9 +8,16 @@ import { userPage } from "~/utils/urls";
 import * as FriendRepository from "../FriendRepository.server";
 import { friendActivityResolver } from "../friends-utils.server";
 
-export type FriendsLoaderData = typeof loader;
+export type FriendsPageData = typeof friendsPage extends (
+	...args: never[]
+) => Promise<infer T>
+	? T
+	: never;
 
-export const loader = async () => {
+/** The viewer's friends and teammates with what they are up to, and the friend requests sent and received, for `/friends`. */
+export const friendsPage = query(async () => {
+	"use server";
+
 	const user = requireUser();
 
 	const friendsWithActivity = await FriendRepository.findByUserIdWithActivity(
@@ -106,4 +114,4 @@ export const loader = async () => {
 			},
 		})),
 	};
-};
+}, "friendsPage");

@@ -1,5 +1,6 @@
 import {
 	type Accessor,
+	createMemo,
 	createSignal,
 	createUniqueId,
 	For,
@@ -22,12 +23,14 @@ import type { CustomFieldRenderProps } from "~/form/FormField";
 import { FormFieldWrapper } from "~/form/fields/FormFieldWrapper";
 import { SendouForm } from "~/form/SendouForm";
 import { ariaAttributes } from "~/form/utils";
-import { useLoaderData } from "~/glue/matches";
+import { useMutation } from "~/hooks/useMutation";
 import { Trans, useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
 import { logger } from "~/utils/logger";
 import { SUPPORT_PAGE } from "~/utils/urls";
-import type { loader } from "../loaders/settings.server";
+import * as mutations from "../api/settings-mutations";
+import type { OwnChatImagesData } from "../api/settings-queries";
+import * as queries from "../api/settings-queries";
 import {
 	addChatEmoteSchema,
 	addChatStickerSchema,
@@ -36,9 +39,7 @@ import {
 } from "../settings-schemas";
 import styles from "./ChatTab.module.css";
 
-type OwnCustomImage = Awaited<
-	ReturnType<typeof loader>
->["chatStickers"][number];
+type OwnCustomImage = OwnChatImagesData["stickers"][number];
 
 export function ChatTab() {
 	return (
@@ -51,12 +52,18 @@ export function ChatTab() {
 
 function CustomImages(props: { kind: ChatCustomImageKind }) {
 	const { t } = useTranslation(["common", "settings"]);
-	const data = useLoaderData<typeof loader>();
+	const data = createMemo(() => queries.ownChatImages());
 	const isSupporter = useHasRole("SUPPORTER");
 	const texts = useCustomImageTexts(() => props.kind);
+	// here, as an item goes once its deletion lands
+	const deleteImage = useMutation((imageId: number) =>
+		props.kind === "EMOTE"
+			? mutations.deleteChatEmote(imageId)
+			: mutations.deleteChatSticker(imageId),
+	);
 
 	const images = () =>
-		props.kind === "EMOTE" ? data.chatEmotes : data.chatStickers;
+		props.kind === "EMOTE" ? data().emotes : data().stickers;
 	const limits = () => CUSTOM_IMAGE_LIMITS[props.kind];
 	const isFull = () => images().length >= limits().maxCount;
 	const headingId = () => `custom-${props.kind.toLowerCase()}s-heading`;
@@ -96,7 +103,13 @@ function CustomImages(props: { kind: ChatCustomImageKind }) {
 			{images().length > 0 ? (
 				<ul class={styles.customImages}>
 					<For each={images()} keyed={(image) => image.id}>
-						{(image) => <CustomImageItem kind={props.kind} image={image()} />}
+						{(image) => (
+							<CustomImageItem
+								kind={props.kind}
+								image={image()}
+								onDelete={() => void deleteImage(image().id)}
+							/>
+						)}
 					</For>
 				</ul>
 			) : null}
@@ -112,6 +125,7 @@ function CustomImages(props: { kind: ChatCustomImageKind }) {
 function CustomImageItem(props: {
 	kind: ChatCustomImageKind;
 	image: OwnCustomImage;
+	onDelete: () => void;
 }) {
 	const { t } = useTranslation(["common", "settings"]);
 	const texts = useCustomImageTexts(() => props.kind);
@@ -137,17 +151,7 @@ function CustomImageItem(props: {
 					dialogHeading={texts.deleteConfirm(props.image.name)}
 					description={texts.deleteExplanation()}
 					submitButtonText={t("common:actions.delete")}
-					fields={
-						props.kind === "EMOTE"
-							? [
-									["_action", "DELETE_CHAT_EMOTE"],
-									["emoteId", props.image.id],
-								]
-							: [
-									["_action", "DELETE_CHAT_STICKER"],
-									["stickerId", props.image.id],
-								]
-					}
+					onConfirm={props.onDelete}
 				>
 					<SendouButton
 						icon={<Trash />}
@@ -166,6 +170,7 @@ function CustomImageItem(props: {
 					{props.kind === "EMOTE" ? (
 						<SendouForm
 							schema={renameChatEmoteSchema}
+							mutation={mutations.renameChatEmote}
 							defaultValues={{
 								emoteId: props.image.id,
 								name: props.image.name,
@@ -178,6 +183,7 @@ function CustomImageItem(props: {
 					) : (
 						<SendouForm
 							schema={renameChatStickerSchema}
+							mutation={mutations.renameChatSticker}
 							defaultValues={{
 								stickerId: props.image.id,
 								name: props.image.name,
@@ -218,6 +224,7 @@ function AddCustomImageForm(props: { kind: ChatCustomImageKind }) {
 						onSuccess={() => setFormKey((key) => key + 1)}
 						fullWidth
 						schema={addChatEmoteSchema}
+						mutation={mutations.addChatEmote}
 					>
 						{({ FormField }) => (
 							<>
@@ -232,6 +239,7 @@ function AddCustomImageForm(props: { kind: ChatCustomImageKind }) {
 						onSuccess={() => setFormKey((key) => key + 1)}
 						fullWidth
 						schema={addChatStickerSchema}
+						mutation={mutations.addChatSticker}
 					>
 						{({ FormField }) => (
 							<>

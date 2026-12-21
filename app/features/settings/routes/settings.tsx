@@ -17,10 +17,10 @@ import {
 import { Main } from "~/components/Main";
 import { LogOutButton } from "~/features/auth/components/LogOutButton";
 import { useUser } from "~/features/auth/core/user";
+import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParam } from "~/modules/search-params/hooks";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags, ogPageImage } from "~/utils/remix";
+import { ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { DISCORD_REFRESH_URL, navIconUrl, SETTINGS_PAGE } from "~/utils/urls";
 import { ChatTab } from "../components/ChatTab";
@@ -42,18 +42,15 @@ export const handle: SendouRouteHandle = {
 	}),
 };
 
-export const meta: MetaFunction = (args) => {
-	return metaTags({
-		title: "Settings",
-		image: ogPageImage("settings"),
-		location: args.location,
-	});
-};
-
 export default function SettingsPage() {
 	const user = useUser();
 	const { t } = useTranslation(["common", "settings"]);
 	const [tab, setTab] = useSearchParam(settingsSearchParams, "tab");
+
+	useMetaTags(() => ({
+		title: "Settings",
+		image: ogPageImage("settings"),
+	}));
 
 	const isLoggedIn = () => Boolean(user());
 	const activeTab = () => resolveActiveTab(tab(), isLoggedIn());

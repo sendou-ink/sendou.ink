@@ -1,14 +1,7 @@
 import { beforeEach, describe, expect, test } from "vitest";
-import * as FriendRequestFactory from "~/db/seed/factories/FriendRequestFactory";
 import * as PrivateUserNoteFactory from "~/db/seed/factories/PrivateUserNoteFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
-import * as FriendRepository from "~/features/friends/FriendRepository.server";
-import {
-	assertResponseErrored,
-	callMutation,
-	callMutationAnswer,
-	withUserId,
-} from "~/utils/Test";
+import { callMutation, callMutationAnswer, withUserId } from "~/utils/Test";
 import * as UserCardRepository from "../UserCardRepository.server";
 import * as mutations from "./user-card-mutations";
 
@@ -134,71 +127,5 @@ describe("deleteUserCardNote", () => {
 		});
 
 		expect((await cardOf(targetId(), viewerId()))?.privateNote).toBeNull();
-	});
-});
-
-describe("sendFriendRequest", () => {
-	test("sends the user a request", async () => {
-		const sent = await callMutation(
-			() => mutations.sendFriendRequest(targetId()),
-			{ user: viewerId() },
-		);
-
-		expect(sent).toBe(true);
-		expect(
-			await FriendRepository.findFriendRequestBetween({
-				senderId: viewerId(),
-				receiverId: targetId(),
-			}),
-		).toBeDefined();
-	});
-
-	test("answers with an error toast for a placeholder player", async () => {
-		const placeholder = await UserFactory.createPlaceholder();
-
-		const response = await callMutationAnswer(
-			() => mutations.sendFriendRequest(placeholder.id),
-			{ user: viewerId() },
-		);
-
-		assertResponseErrored(response, "forms:errors.userNotFound");
-	});
-});
-
-describe("acceptFriendRequest", () => {
-	test("makes the two friends", async () => {
-		const request = await FriendRequestFactory.create({
-			senderId: targetId(),
-			receiverId: viewerId(),
-		});
-
-		await callMutation(() => mutations.acceptFriendRequest(request.id), {
-			user: viewerId(),
-		});
-
-		expect(
-			await FriendRepository.findFriendship({
-				userOneId: viewerId(),
-				userTwoId: targetId(),
-			}),
-		).toBeDefined();
-	});
-
-	test("does nothing with a request sent to someone else", async () => {
-		const request = await FriendRequestFactory.create({
-			senderId: targetId(),
-			receiverId: viewerId(),
-		});
-
-		await callMutation(() => mutations.acceptFriendRequest(request.id), {
-			user: targetId(),
-		});
-
-		expect(
-			await FriendRepository.findFriendship({
-				userOneId: viewerId(),
-				userTwoId: targetId(),
-			}),
-		).toBeUndefined();
 	});
 });

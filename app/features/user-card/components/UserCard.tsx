@@ -40,6 +40,7 @@ import {
 import { LocaleTime } from "~/components/LocaleTime";
 import { Placement } from "~/components/Placement";
 import { useUser } from "~/features/auth/core/user";
+import * as friendsMutations from "~/features/friends/api/friends-mutations";
 import { lfgSearchParams } from "~/features/lfg/lfg-search-params";
 import { StreamPlatformIcon } from "~/features/live-streams/components/StreamPlatformIcon";
 import type { XRankPlacementRegion } from "~/features/top-search/top-search-types";
@@ -687,8 +688,8 @@ function FriendRequestButton(props: {
 	onFriendshipChange: () => void;
 }) {
 	const { t } = useTranslation(["user"]);
-	const sendRequest = useMutation(mutations.sendFriendRequest);
-	const acceptRequest = useMutation(mutations.acceptFriendRequest);
+	const sendRequest = useMutation(friendsMutations.sendFriendRequest);
+	const acceptRequest = useMutation(friendsMutations.acceptFriendRequest);
 	const [hasSentRequest, setHasSentRequest] = createSignal(false);
 	const acceptsIncomingRequest = () => props.incomingFriendRequestId !== null;
 

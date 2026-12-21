@@ -59,9 +59,6 @@ export const resourceRoutes: Record<ResourcePattern, ResourceRouteEntry> = {
 	"/presence/choice": {
 		load: () => import("./features/presence/routes/presence.choice"),
 	},
-	"/notifications/seen": {
-		load: () => import("./features/notifications/routes/notifications.seen"),
-	},
 	"/notifications/subscribe": {
 		load: () =>
 			import("./features/notifications/routes/notifications.subscribe"),

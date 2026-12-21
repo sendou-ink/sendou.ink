@@ -15,6 +15,7 @@ import { useHydrated } from "~/hooks/useHydrated";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
 import { logger } from "~/utils/logger";
+import * as mutations from "../api/settings-mutations";
 import {
 	disableBuildAbilitySortingSchema,
 	disallowScrimPickupsFromUntrustedSchema,
@@ -36,48 +37,48 @@ export function PreferencesTab() {
 					<div class="stack md">
 						<SendouForm
 							schema={disableBuildAbilitySortingSchema}
+							mutation={mutations.updateDisableBuildAbilitySorting}
 							defaultValues={{
 								newValue:
 									loggedInUser().preferences.disableBuildAbilitySorting ??
 									false,
 							}}
 							mode="autoSubmit"
-							revalidateRoot
 							fullWidth
 						>
 							{({ FormField }) => <FormField name="newValue" />}
 						</SendouForm>
 						<SendouForm
 							schema={disallowScrimPickupsFromUntrustedSchema}
+							mutation={mutations.updateDisallowScrimPickupsFromUntrusted}
 							defaultValues={{
 								newValue:
 									loggedInUser().preferences
 										.disallowScrimPickupsFromUntrusted ?? false,
 							}}
 							mode="autoSubmit"
-							revalidateRoot
 							fullWidth
 						>
 							{({ FormField }) => <FormField name="newValue" />}
 						</SendouForm>
 						<SendouForm
 							schema={spoilerFreeModeSchema}
+							mutation={mutations.updateSpoilerFreeMode}
 							defaultValues={{
 								newValue: loggedInUser().preferences.spoilerFreeMode ?? false,
 							}}
 							mode="autoSubmit"
-							revalidateRoot
 							fullWidth
 						>
 							{({ FormField }) => <FormField name="newValue" />}
 						</SendouForm>
 						<SendouForm
 							schema={voicePushToTalkSchema}
+							mutation={mutations.updateVoicePushToTalk}
 							defaultValues={{
 								newValue: loggedInUser().preferences.voicePushToTalk ?? false,
 							}}
 							mode="autoSubmit"
-							revalidateRoot
 							fullWidth
 						>
 							{({ FormField }) => <FormField name="newValue" />}
@@ -85,11 +86,11 @@ export function PreferencesTab() {
 						{isFeedTester() ? (
 							<SendouForm
 								schema={newHomePageSchema}
+								mutation={mutations.updateNewHomePage}
 								defaultValues={{
 									newValue: loggedInUser().preferences.newHomePage ?? false,
 								}}
 								mode="autoSubmit"
-								revalidateRoot
 								fullWidth
 							>
 								{({ FormField }) => <FormField name="newValue" />}

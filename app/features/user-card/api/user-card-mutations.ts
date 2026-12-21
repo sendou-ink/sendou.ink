@@ -1,10 +1,7 @@
 "use server";
 
-import { redirect, reload, respond } from "@solidjs/web";
-import * as v from "valibot";
+import { redirect, reload } from "@solidjs/web";
 import type { PeakXP } from "~/db/tables-json";
-import * as FriendRequests from "~/features/friends/core/FriendRequests.server";
-import { sendFriendRequestSchemaServer } from "~/features/friends/friends-schemas.server";
 import * as PrivateUserNoteRepository from "~/features/sendouq/PrivateUserNoteRepository.server";
 import type { XRankPlacementRegion } from "~/features/top-search/top-search-types";
 import {
@@ -13,8 +10,6 @@ import {
 	fieldErrors,
 } from "~/form/mutation.server";
 import { resolveImageFields } from "~/form/parse.server";
-import { loaderRevalidationKey } from "~/glue/route-table";
-import { errorToast } from "~/utils/remix.server";
 import { id } from "~/utils/schema";
 import { userPage } from "~/utils/urls";
 import * as UserCardRepository from "../UserCardRepository.server";
@@ -24,7 +19,6 @@ import {
 } from "../user-card-schemas";
 import type { HideableUserCardStat } from "../user-card-types";
 import { isValidUnverifiedXp } from "../user-card-utils";
-import * as friendshipQueries from "./user-card-friendship-queries";
 
 // the note and the edited card show on the cards of any page, wherever their data comes from
 const EVERY_QUERY = "*";
@@ -103,40 +97,6 @@ export const deleteUserCardNote = defineMutation(id, async (targetUserId) => {
 
 	return reload({ revalidate: EVERY_QUERY });
 });
-
-/** Sends the user a friend request from the viewer, answering `true` once sent. */
-export const sendFriendRequest = defineMutation(
-	id,
-	async (userId, { user }) => {
-		const parsed = await v.safeParseAsync(sendFriendRequestSchemaServer, {
-			_action: "SEND_REQUEST",
-			userId,
-		});
-		if (!parsed.success) errorToast(parsed.issues[0].message);
-
-		await FriendRequests.send(user, userId);
-
-		return respond(true as const, { revalidate: friendsPageKeys() });
-	},
-);
-
-/** Accepts the friend request the user sent to the viewer. */
-export const acceptFriendRequest = defineMutation(
-	id,
-	async (friendRequestId, { user }) => {
-		await FriendRequests.accept({ receiverId: user.id, friendRequestId });
-
-		return respond(true as const, { revalidate: friendsPageKeys() });
-	},
-);
-
-// the card reads its friendship again once the call lands, `/friends` lists the requests
-function friendsPageKeys() {
-	return [
-		friendshipQueries.userCardFriendship.key,
-		loaderRevalidationKey("features/friends/routes/friends"),
-	];
-}
 
 function peakXP(points: number, region: XRankPlacementRegion): PeakXP {
 	return {
