@@ -483,10 +483,7 @@ export default [
 	]),
 
 	route("/associations", "features/associations/routes/associations.tsx", [
-		route(
-			"/associations/new",
-			"features/associations/routes/associations.new.tsx",
-		),
+		route("new", "features/associations/routes/associations.new.tsx"),
 	]),
 
 	route("/admin", "features/admin/routes/admin.tsx"),
@@ -533,11 +530,11 @@ export default [
 			"features/plus-suggestions/routes/plus.suggestions.tsx",
 			[
 				route(
-					"/plus/suggestions/new",
+					"new",
 					"features/plus-suggestions/routes/plus.suggestions.new.tsx",
 				),
 				route(
-					"/plus/suggestions/comment/:tier/:userId",
+					"comment/:tier/:userId",
 					"features/plus-suggestions/routes/plus.suggestions.comment.$tier.$userId.tsx",
 				),
 			],
