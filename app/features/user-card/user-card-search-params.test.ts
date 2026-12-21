@@ -19,6 +19,10 @@ describe("userCardEditSearchParams", () => {
 		assertDecodesToDefault(userCardEditSearchParams, "returnTo", [
 			["https://evil.example"],
 			["//evil.example"],
+			["/\\evil.example"],
+			["/\t/evil.example"],
+			["/\r/evil.example"],
+			["/\n/evil.example"],
 			["evil"],
 		]);
 	});

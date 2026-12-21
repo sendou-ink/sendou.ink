@@ -35,6 +35,14 @@ export const USER_SUBMITTED_IMAGE_ROOT =
 const userSubmittedImageUrl = (fileName: string) =>
 	`${USER_SUBMITTED_IMAGE_ROOT}/${fileName}`;
 
+/** Whether a path stays on this site when redirected to (so it is safe to use as a `returnTo` target). */
+export function isSameSitePath(value: string) {
+	// a second slash or backslash makes it a protocol-relative URL to another host
+	if (!/^\/(?![\\/])/.test(value)) return false;
+	// browsers drop tabs and line breaks ("/\t/evil.com" is "//evil.com"), headers reject non-ASCII
+	return /^[\x21-\x7E]*$/.test(value);
+}
+
 /** File name of an image's downscaled copy, stored next to it (art thumbnails, avatars). */
 export function smallImageFileName(fileName: string) {
 	const lastDotIndex = fileName.lastIndexOf(".");

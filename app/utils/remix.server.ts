@@ -7,6 +7,7 @@ import { ServerConfig } from "~/config.server";
 import type { Ok, Result } from "~/utils/result";
 import type { AnySyncSchema } from "~/utils/schema";
 import { currentRequestPath } from "./request-context.server";
+import { isSameSitePath } from "./urls";
 
 /** Throws a HTTP 404 (Not Found) response, ending execution of the loader/action early */
 export function notFound(): never {
@@ -149,11 +150,7 @@ const LOHI_TOKEN_HEADER_NAME = "Lohi-Token";
 
 /** A `returnTo` form value narrowed to a same-site path, so that redirecting to it can not leave the site. */
 export function safeReturnTo(value: FormDataEntryValue | null) {
-	if (typeof value !== "string") return null;
-	// a second slash or backslash makes it a protocol-relative URL to another host
-	if (!/^\/(?![\\/])/.test(value)) return null;
-	// browsers drop tabs and line breaks ("/\t/evil.com" is "//evil.com"), headers reject non-ASCII
-	if (!/^[\x21-\x7E]*$/.test(value)) return null;
+	if (typeof value !== "string" || !isSameSitePath(value)) return null;
 
 	return value;
 }
