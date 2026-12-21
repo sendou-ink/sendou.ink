@@ -15,14 +15,16 @@ export interface Tiebreaker {
 	format: (stats: TiebreakerStats) => string;
 }
 
+const SET_RECORD = defineTiebreaker(
+	"SET_RECORD",
+	"W/L",
+	"Set wins and losses",
+	(a, b) =>
+		higherFirst(a.setWins, b.setWins) || lowerFirst(a.setLosses, b.setLosses),
+	(stats) => `${stats.setWins}/${stats.setLosses}`,
+);
+
 const ROUND_ROBIN: Tiebreaker[] = [
-	defineTiebreaker(
-		"SET_RECORD",
-		"W/L",
-		"Set wins and losses",
-		(a, b) => higherFirst(a.setWins, b.setWins),
-		(stats) => `${stats.setWins}/${stats.setLosses}`,
-	),
 	defineTiebreaker(
 		"WINS_AGAINST_TIED",
 		"TB",
@@ -47,15 +49,6 @@ const ROUND_ROBIN: Tiebreaker[] = [
 ];
 
 const SWISS: Tiebreaker[] = [
-	defineTiebreaker(
-		"SET_RECORD",
-		"W/L",
-		"Set wins and losses",
-		// also set losses because we want a team who dropped more sets ranked lower (early advance format)
-		(a, b) =>
-			higherFirst(a.setWins, b.setWins) || lowerFirst(a.setLosses, b.setLosses),
-		(stats) => `${stats.setWins}/${stats.setLosses}`,
-	),
 	defineTiebreaker(
 		"LOSSES_AGAINST_TIED",
 		"TB",
@@ -110,6 +103,17 @@ export const ALL_IDS = [
 
 /** Returns the selected stage order, falling back to defaults for missing or stale settings. */
 export function forStage(
+	type: string,
+	order?: readonly TournamentTiebreaker[] | null,
+) {
+	const defaults = definitionsFor(type);
+	if (defaults.length === 0) return [];
+
+	return [SET_RECORD, ...orderableForStage(type, order)];
+}
+
+/** Returns the selected stage order without the fixed set-record tiebreaker. */
+export function orderableForStage(
 	type: string,
 	order?: readonly TournamentTiebreaker[] | null,
 ) {

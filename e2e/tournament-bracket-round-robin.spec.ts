@@ -45,7 +45,6 @@ test.describe("Tournament bracket round robin", () => {
 	}) => {
 		const tiebreakers: TournamentTiebreaker[] = [
 			"MAP_RECORD",
-			"SET_RECORD",
 			"WINS_AGAINST_TIED",
 			"KNOCKOUTS",
 		];
@@ -91,7 +90,7 @@ test.describe("Tournament bracket round robin", () => {
 			.toEqual([["Team 2", "Team 1", "Team 3", "Team 4"]]);
 		await expect
 			.poll(() => brackets.groupStandingsTiebreakerLabels())
-			.toEqual([["W/L (M)", "W/L", "TB", "KOs"]]);
+			.toEqual([["W/L", "W/L (M)", "TB", "KOs"]]);
 	});
 
 	test("organizer edits a match after it is done", async ({

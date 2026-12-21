@@ -21,7 +21,6 @@ test.describe("Tournament bracket swiss", () => {
 	}) => {
 		const tiebreakers: TournamentTiebreaker[] = [
 			"OPPONENT_SET_WIN_PERCENTAGE",
-			"SET_RECORD",
 			"LOSSES_AGAINST_TIED",
 			"MAP_RECORD",
 			"OPPONENT_MAP_WIN_PERCENTAGE",
@@ -44,7 +43,7 @@ test.describe("Tournament bracket swiss", () => {
 
 		await expect
 			.poll(() => brackets.groupStandingsTiebreakerLabels())
-			.toEqual([["OW%", "W/L", "TB", "W/L (M)", "OW% (M)"]]);
+			.toEqual([["W/L", "OW%", "TB", "W/L (M)", "OW% (M)"]]);
 	});
 
 	test("swiss tournament with bracket advancing/unadvancing & dropping out a team", async ({

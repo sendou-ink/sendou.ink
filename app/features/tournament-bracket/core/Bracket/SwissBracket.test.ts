@@ -153,14 +153,13 @@ describe("SwissBracket.standings", () => {
 
 	test("uses the configured tiebreaker order for standings", () => {
 		const standings = swissTournament(FINISHED_FOUR_TEAMS(), undefined, [
-			"OPPONENT_SET_WIN_PERCENTAGE",
-			"SET_RECORD",
-			"LOSSES_AGAINST_TIED",
 			"MAP_RECORD",
+			"LOSSES_AGAINST_TIED",
+			"OPPONENT_SET_WIN_PERCENTAGE",
 			"OPPONENT_MAP_WIN_PERCENTAGE",
 		]).bracketByIdx(0)!.standings;
 
-		expect(standings.map((standing) => standing.team.id)).toEqual([2, 4, 1, 3]);
+		expect(standings.map((standing) => standing.team.id)).toEqual([1, 3, 2, 4]);
 	});
 
 	test("orders teams tied on every tiebreaker by seed", () => {

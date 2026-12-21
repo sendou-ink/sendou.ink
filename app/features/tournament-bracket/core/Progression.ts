@@ -1123,7 +1123,10 @@ export function changedFormatBracketIdxs(
 			!newBracket ||
 			newBracket.name !== oldBracket.name ||
 			newBracket.type !== oldBracket.type ||
-			!R.isDeepEqual(newBracket.settings, oldBracket.settings)
+			!R.isDeepEqual(
+				R.omit(newBracket.settings, ["tiebreakers"]),
+				R.omit(oldBracket.settings, ["tiebreakers"]),
+			)
 		) {
 			changed.push(i);
 		}

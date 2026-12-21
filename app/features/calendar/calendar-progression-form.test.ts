@@ -48,12 +48,7 @@ const CUSTOM_TIEBREAKER_ORDERS: Progression.ParsedBracket[] = [
 		type: "round_robin",
 		settings: {
 			teamsPerGroup: 4,
-			tiebreakers: [
-				"MAP_RECORD",
-				"SET_RECORD",
-				"WINS_AGAINST_TIED",
-				"KNOCKOUTS",
-			],
+			tiebreakers: ["MAP_RECORD", "WINS_AGAINST_TIED", "KNOCKOUTS"],
 		},
 		requiresCheckIn: false,
 	},
@@ -65,7 +60,6 @@ const CUSTOM_TIEBREAKER_ORDERS: Progression.ParsedBracket[] = [
 			roundCount: 4,
 			tiebreakers: [
 				"OPPONENT_SET_WIN_PERCENTAGE",
-				"SET_RECORD",
 				"LOSSES_AGAINST_TIED",
 				"MAP_RECORD",
 				"OPPONENT_MAP_WIN_PERCENTAGE",
@@ -165,12 +159,7 @@ describe("progressionToFormValues + formValuesToInputBrackets", () => {
 				type: "round_robin",
 				settings: {
 					teamsPerGroup: 4,
-					tiebreakers: [
-						"SET_RECORD",
-						"WINS_AGAINST_TIED",
-						"MAP_RECORD",
-						"KNOCKOUTS",
-					],
+					tiebreakers: ["WINS_AGAINST_TIED", "MAP_RECORD", "KNOCKOUTS"],
 				},
 				requiresCheckIn: false,
 			},
@@ -181,6 +170,38 @@ describe("progressionToFormValues + formValuesToInputBrackets", () => {
 			progression[0]?.settings.tiebreakers,
 		);
 		expect(roundTrip(progression)).toEqual(progression);
+	});
+
+	test("removes set record from a previously saved custom order", () => {
+		const progression: Progression.ParsedBracket[] = [
+			{
+				name: "Groups",
+				type: "round_robin",
+				settings: {
+					teamsPerGroup: 4,
+					tiebreakers: [
+						"MAP_RECORD",
+						"SET_RECORD",
+						"WINS_AGAINST_TIED",
+						"KNOCKOUTS",
+					],
+				},
+				requiresCheckIn: false,
+			},
+		];
+
+		expect(
+			progressionToFormValues(progression).brackets[0]?.tiebreakers,
+		).toEqual(["MAP_RECORD", "WINS_AGAINST_TIED", "KNOCKOUTS"]);
+		expect(roundTrip(progression)).toEqual([
+			{
+				...progression[0],
+				settings: {
+					teamsPerGroup: 4,
+					tiebreakers: ["MAP_RECORD", "WINS_AGAINST_TIED", "KNOCKOUTS"],
+				},
+			},
+		]);
 	});
 
 	test("round-trips the N+ rest placements syntax", () => {

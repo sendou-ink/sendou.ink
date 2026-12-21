@@ -504,7 +504,9 @@ function tiebreakerOrderSetting(
 ): Pick<TournamentStageSettings, "tiebreakers"> {
 	if (order.length === 0) return {};
 
-	const selected = Tiebreakers.forStage(type, order).map(({ id }) => id);
+	const selected = Tiebreakers.orderableForStage(type, order).map(
+		({ id }) => id,
+	);
 
 	return { tiebreakers: selected };
 }
@@ -515,7 +517,9 @@ function customTiebreakerOrder(
 ): TournamentTiebreaker[] {
 	if (!order?.length) return [];
 
-	const selected = Tiebreakers.forStage(type, order).map(({ id }) => id);
+	const selected = Tiebreakers.orderableForStage(type, order).map(
+		({ id }) => id,
+	);
 
 	return selected;
 }

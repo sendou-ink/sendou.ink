@@ -7,7 +7,6 @@ import type { TournamentTiebreaker } from "~/db/tables-json";
 import { TiebreakerOrderSettingField } from "./BracketProgressionFormFields";
 
 const ROUND_ROBIN_DEFAULT_ORDER: TournamentTiebreaker[] = [
-	"SET_RECORD",
 	"WINS_AGAINST_TIED",
 	"MAP_RECORD",
 	"KNOCKOUTS",
@@ -15,13 +14,11 @@ const ROUND_ROBIN_DEFAULT_ORDER: TournamentTiebreaker[] = [
 
 const CUSTOM_ROUND_ROBIN_ORDER: TournamentTiebreaker[] = [
 	"MAP_RECORD",
-	"SET_RECORD",
 	"WINS_AGAINST_TIED",
 	"KNOCKOUTS",
 ];
 
 const SWISS_DEFAULT_ORDER: TournamentTiebreaker[] = [
-	"SET_RECORD",
 	"LOSSES_AGAINST_TIED",
 	"OPPONENT_SET_WIN_PERCENTAGE",
 	"MAP_RECORD",
@@ -98,6 +95,13 @@ describe("TiebreakerOrderSettingField", () => {
 		await expect
 			.element(screen.getByRole("button", { name: /Move .* up/ }).first())
 			.toBeVisible();
+		await expect
+			.element(
+				screen.getByRole("button", {
+					name: "Drag to reorder Set wins and losses",
+				}),
+			)
+			.not.toBeInTheDocument();
 	});
 
 	test("round robin resets the list without enabling default-order mode", async () => {
@@ -191,7 +195,6 @@ describe("TiebreakerOrderSettingField", () => {
 
 		expect(onChange).toHaveBeenCalledWith([
 			"MAP_RECORD",
-			"SET_RECORD",
 			"KNOCKOUTS",
 			"WINS_AGAINST_TIED",
 		]);
@@ -217,13 +220,12 @@ describe("TiebreakerOrderSettingField", () => {
 		});
 
 		await screen
-			.getByRole("button", { name: "Move Set wins and losses up" })
+			.getByRole("button", { name: "Move Wins against tied opponents up" })
 			.click();
 
 		expect(onChange).toHaveBeenCalledWith([
-			"SET_RECORD",
-			"MAP_RECORD",
 			"WINS_AGAINST_TIED",
+			"MAP_RECORD",
 			"KNOCKOUTS",
 		]);
 	});

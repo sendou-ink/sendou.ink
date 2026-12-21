@@ -25,29 +25,51 @@ describe("Tiebreakers.compare", () => {
 		).toBeLessThan(0);
 	});
 
-	test("uses a custom order when comparing teams", () => {
+	test("keeps set record first when comparing teams with a custom order", () => {
 		const moreSetWins = statsWith({ setWins: 3, mapWins: 2 });
 		const moreMapWins = statsWith({ setWins: 2, mapWins: 5 });
 		const tiebreakers = Tiebreakers.forStage("round_robin", [
 			"MAP_RECORD",
-			"SET_RECORD",
 			"WINS_AGAINST_TIED",
 			"KNOCKOUTS",
 		]);
 
 		expect(
 			Tiebreakers.compare(tiebreakers, moreMapWins, moreSetWins),
-		).toBeLessThan(0);
+		).toBeGreaterThan(0);
+	});
+
+	test("uses fewer set losses as the primary tiebreaker when set wins are equal", () => {
+		const fewerLosses = statsWith({ setWins: 2, setLosses: 1, mapWins: 1 });
+		const moreLosses = statsWith({ setWins: 2, setLosses: 2, mapWins: 10 });
+
+		expect(
+			Tiebreakers.compare(
+				Tiebreakers.forStage("round_robin"),
+				moreLosses,
+				fewerLosses,
+			),
+		).toBeGreaterThan(0);
 	});
 
 	test("appends missing and skips unsupported or repeated tiebreakers", () => {
 		expect(
-			Tiebreakers.forStage("round_robin", [
+			Tiebreakers.orderableForStage("round_robin", [
 				"MAP_RECORD",
 				"MAP_RECORD",
+				"SET_RECORD",
 				"LOSSES_AGAINST_TIED",
 			]).map(({ id }) => id),
-		).toEqual(["MAP_RECORD", "SET_RECORD", "WINS_AGAINST_TIED", "KNOCKOUTS"]);
+		).toEqual(["MAP_RECORD", "WINS_AGAINST_TIED", "KNOCKOUTS"]);
+	});
+
+	test("always places set record before the configurable tiebreakers", () => {
+		expect(
+			Tiebreakers.forStage("round_robin", [
+				"MAP_RECORD",
+				"WINS_AGAINST_TIED",
+			]).map(({ id }) => id),
+		).toEqual(["SET_RECORD", "MAP_RECORD", "WINS_AGAINST_TIED", "KNOCKOUTS"]);
 	});
 });
 

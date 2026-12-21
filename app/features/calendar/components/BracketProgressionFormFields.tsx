@@ -309,9 +309,9 @@ export function TiebreakerOrderSettingField({
 	disabled?: boolean;
 }) {
 	const { t } = useTranslation(["forms"]);
-	const defaults = Tiebreakers.forStage(type).map(({ id }) => id);
+	const defaults = Tiebreakers.orderableForStage(type).map(({ id }) => id);
 	const isDefaultOrder = value.length === 0;
-	const order = Tiebreakers.forStage(type, value).map(({ id }) => id);
+	const order = Tiebreakers.orderableForStage(type, value).map(({ id }) => id);
 
 	const updateOrder = (nextOrder: TournamentTiebreaker[]) => {
 		onChange(nextOrder);
@@ -386,7 +386,7 @@ function TiebreakerOrderField({
 }) {
 	const { t } = useTranslation(["forms"]);
 	const groupId = React.useId();
-	const order = Tiebreakers.forStage(type, value).map(
+	const order = Tiebreakers.orderableForStage(type, value).map(
 		({ id: tiebreakerId }) => tiebreakerId,
 	);
 	const sensors = useSensors(

@@ -113,12 +113,7 @@ describe("RoundRobinBracket.standings", () => {
 		]);
 
 		const standings = roundRobinTournament(data, undefined, {
-			tiebreakers: [
-				"SET_RECORD",
-				"MAP_RECORD",
-				"WINS_AGAINST_TIED",
-				"KNOCKOUTS",
-			],
+			tiebreakers: ["MAP_RECORD", "WINS_AGAINST_TIED", "KNOCKOUTS"],
 		}).bracketByIdx(0)!.standings;
 
 		expect(standings.map((standing) => standing.team.id)).toEqual([2, 1, 4, 3]);
@@ -139,12 +134,7 @@ describe("RoundRobinBracket.standings", () => {
 		const defaultStandings =
 			roundRobinTournament(data).bracketByIdx(0)!.standings;
 		const customStandings = roundRobinTournament(data, undefined, {
-			tiebreakers: [
-				"MAP_RECORD",
-				"SET_RECORD",
-				"WINS_AGAINST_TIED",
-				"KNOCKOUTS",
-			],
+			tiebreakers: ["MAP_RECORD", "WINS_AGAINST_TIED", "KNOCKOUTS"],
 		}).bracketByIdx(0)!.standings;
 
 		expect(defaultStandings.map((standing) => standing.team.id)).toEqual([

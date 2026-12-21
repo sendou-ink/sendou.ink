@@ -89,6 +89,36 @@ describe("UPDATE_TOURNAMENT_PROGRESSION", () => {
 			bracketProgression,
 		);
 	});
+
+	test("saves a custom tiebreaker order", async () => {
+		const bracketProgression: TournamentSettings["bracketProgression"] = [
+			{
+				name: "Round robin",
+				type: "round_robin",
+				requiresCheckIn: false,
+				settings: { teamsPerGroup: 4 },
+			},
+		];
+		const tournament = await TournamentFactory.create({
+			authorId: organizerId(),
+			bracketProgression,
+		});
+		const updatedProgression: TournamentSettings["bracketProgression"] = [
+			{
+				...bracketProgression[0],
+				settings: {
+					...bracketProgression[0].settings,
+					tiebreakers: ["MAP_RECORD", "WINS_AGAINST_TIED"],
+				},
+			},
+		];
+
+		await updateProgression(tournament.id, updatedProgression);
+
+		expect(
+			(await tournamentFromDB(tournament.id)).ctx.settings.bracketProgression,
+		).toEqual(updatedProgression);
+	});
 });
 
 describe("UPDATE_BRACKET_ORDER", () => {
