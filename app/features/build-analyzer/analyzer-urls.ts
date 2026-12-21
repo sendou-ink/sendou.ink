@@ -1,5 +1,5 @@
 import type {
-	Ability,
+	AbilityWithUnknown,
 	BuildAbilitiesTupleWithUnknown,
 	MainWeaponId,
 } from "~/modules/in-game-lists/types";
@@ -7,7 +7,7 @@ import { analyzerSearchParams } from "./analyzer-search-params";
 
 export const analyzerPage = (args?: {
 	weaponId: MainWeaponId;
-	abilities: Ability[];
+	abilities: AbilityWithUnknown[];
 }) =>
 	args
 		? analyzerSearchParams.href("/analyzer", {

@@ -76,6 +76,14 @@
 	padding-inline: var(--s-2);
 }
 
+.buildActions {
+	display: flex;
+	width: 100%;
+	align-items: center;
+	justify-content: flex-end;
+	gap: var(--s-2);
+}
+
 .noticeableLink {
 	display: flex;
 	width: 100%;
@@ -87,6 +95,10 @@
 	gap: var(--s-2);
 	padding-block: var(--s-1);
 	padding-inline: var(--s-2);
+}
+
+.noticeableLinkIcon {
+	flex-shrink: 0;
 }
 
 .apText {

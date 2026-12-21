@@ -12,9 +12,8 @@ import { apFromMap } from "~/features/build-analyzer/core/utils";
 import type { BuildWeaponWithTop500Info } from "~/features/builds/builds-types";
 import * as Patches from "~/features/builds/core/Patches";
 import type {
-	Ability as AbilityType,
 	AbilityWithUnknown,
-	BuildAbilitiesTuple,
+	BuildAbilitiesTupleWithUnknown,
 	GearType,
 	ModeShort,
 } from "~/modules/in-game-lists/types";
@@ -39,6 +38,21 @@ export interface BuildGraphicOwner {
 	avatar?: string | null;
 }
 
+export type BuildGraphicBuild = Pick<
+	Tables["Build"],
+	| "description"
+	| "clothesGearSplId"
+	| "headGearSplId"
+	| "shoesGearSplId"
+	| "updatedAt"
+> & {
+	/** Without one the main weapon's name is the title */
+	title?: string;
+	abilities: BuildAbilitiesTupleWithUnknown;
+	modes: ModeShort[] | null;
+	weapons: Array<BuildWeaponWithTop500Info>;
+};
+
 export function BuildGraphic({
 	build,
 	owner,
@@ -46,20 +60,9 @@ export function BuildGraphic({
 	showAbilityPoints = true,
 	showAbilityChunks = false,
 }: {
-	build: Pick<
-		Tables["Build"],
-		| "title"
-		| "description"
-		| "clothesGearSplId"
-		| "headGearSplId"
-		| "shoesGearSplId"
-		| "updatedAt"
-	> & {
-		abilities: BuildAbilitiesTuple;
-		modes: ModeShort[] | null;
-		weapons: Array<BuildWeaponWithTop500Info>;
-	};
-	owner: BuildGraphicOwner;
+	build: BuildGraphicBuild;
+	/** Without one the owner row is left out */
+	owner?: BuildGraphicOwner;
 	showTitle?: boolean;
 	showAbilityPoints?: boolean;
 	showAbilityChunks?: boolean;
@@ -90,28 +93,30 @@ export function BuildGraphic({
 				<WeaponCircle weapon={mainWeapon} />
 				<div className={styles.titleBlock}>
 					<div className={styles.title}>
-						{showTitle
+						{showTitle && build.title
 							? build.title
 							: t(`weapons:MAIN_${mainWeapon.weaponSplId}`)}
 					</div>
-					<div className={styles.owner}>
-						<Avatar
-							user={{ id: owner.id, avatar: owner.avatar ?? null }}
-							size="xxxsm"
-							alt=""
-						/>
-						<span className={styles.username}>{owner.username}</span>
-						{owner.plusTier ? (
-							<span className={styles.plusTier}>
-								<Image
-									path={navIconUrl("plus")}
-									alt={t("common:pages.plus")}
-									size={16}
-								/>
-								{owner.plusTier}
-							</span>
-						) : null}
-					</div>
+					{owner ? (
+						<div className={styles.owner}>
+							<Avatar
+								user={{ id: owner.id, avatar: owner.avatar ?? null }}
+								size="xxxsm"
+								alt=""
+							/>
+							<span className={styles.username}>{owner.username}</span>
+							{owner.plusTier ? (
+								<span className={styles.plusTier}>
+									<Image
+										path={navIconUrl("plus")}
+										alt={t("common:pages.plus")}
+										size={16}
+									/>
+									{owner.plusTier}
+								</span>
+							) : null}
+						</div>
+					) : null}
 					{otherWeapons.length > 0 ? (
 						<div className={styles.otherWeapons}>
 							{otherWeapons.map((weapon) => (
@@ -194,7 +199,7 @@ function GearRow({
 	abilityPoints,
 }: {
 	gearType: GearType;
-	abilities: AbilityType[];
+	abilities: AbilityWithUnknown[];
 	gearId: number | null;
 	/** When null the ability point labels are hidden */
 	abilityPoints: AbilityPoints | null;
@@ -216,7 +221,7 @@ function GearRow({
 					{Array.from({ length: segment.count }, (_, index) => (
 						<AbilityIcon key={index} ability={segment.ability} />
 					))}
-					{abilityPoints ? (
+					{abilityPoints && segment.ability !== "UNKNOWN" ? (
 						<div className={styles.abilityPointsLabel}>
 							{apFromMap({ abilityPoints, ability: segment.ability })}
 							{t("analyzer:abilityPoints.short")}
@@ -253,7 +258,11 @@ function AbilityIcon({
 	);
 }
 
-function AbilityChunksRow({ abilities }: { abilities: BuildAbilitiesTuple }) {
+function AbilityChunksRow({
+	abilities,
+}: {
+	abilities: BuildAbilitiesTupleWithUnknown;
+}) {
 	const abilityChunks = getAbilityChunksMapAsArray(abilities);
 
 	if (abilityChunks.length === 0) return null;
@@ -278,8 +287,8 @@ function AbilityChunksRow({ abilities }: { abilities: BuildAbilitiesTuple }) {
 	);
 }
 
-function subAbilitySegments(subAbilities: AbilityType[]) {
-	const segments: Array<{ ability: AbilityType; count: number }> = [];
+function subAbilitySegments(subAbilities: AbilityWithUnknown[]) {
+	const segments: Array<{ ability: AbilityWithUnknown; count: number }> = [];
 
 	for (const ability of subAbilities) {
 		const previousSegment = segments.at(-1);

@@ -6,18 +6,15 @@ import {
 	Pencil,
 	Trash2,
 } from "lucide-react";
-import * as React from "react";
+import type * as React from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import type { Tables } from "~/db/tables";
 import { analyzerPage } from "~/features/build-analyzer/analyzer-urls";
 import type { BuildWeaponWithTop500Info } from "~/features/builds/builds-types";
 import * as Patches from "~/features/builds/core/Patches";
-import {
-	BuildGraphic,
-	type BuildGraphicOwner,
-} from "~/features/img-export/components/BuildGraphic";
-import { ImageExportDialog } from "~/features/img-export/components/ImageExportDialog";
+import type { BuildGraphicOwner } from "~/features/img-export/components/BuildGraphic";
+import { BuildImageExportDialog } from "~/features/img-export/components/BuildImageExportDialog";
 import { userEditBuildPage } from "~/features/user-page/user-page-urls";
 import type {
 	Ability as AbilityType,
@@ -33,7 +30,6 @@ import {
 	abilityImageUrl,
 	gearImageUrl,
 	modeImageUrl,
-	mySlugify,
 	navIconUrl,
 	userBuildsPage,
 	weaponBuildPage,
@@ -43,7 +39,6 @@ import styles from "./BuildCard.module.css";
 import { CircleBackdrop } from "./CircleBackdrop";
 import { LinkButton, SendouButton } from "./elements/Button";
 import { SendouPopover } from "./elements/Popover";
-import { SendouSwitch } from "./elements/Switch";
 import { FormWithConfirm } from "./FormWithConfirm";
 import { Image, WeaponImage } from "./Image";
 import { ListLink } from "./ListItem";
@@ -239,7 +234,21 @@ export function BuildCard({
 						path={navIconUrl("analyzer")}
 					/>
 				</LinkButton>
-				{owner ? <BuildImageExportDialog build={build} owner={owner} /> : null}
+				{owner ? (
+					<BuildImageExportDialog
+						build={build}
+						owner={owner}
+						trigger={
+							<SendouButton
+								shape="circle"
+								variant="minimal"
+								icon={<Download />}
+								className={styles.action}
+								aria-label={t("common:imageExport.export")}
+							/>
+						}
+					/>
+				) : null}
 				{description ? (
 					<SendouPopover
 						trigger={
@@ -285,66 +294,6 @@ export function BuildCard({
 				) : null}
 			</div>
 		</div>
-	);
-}
-
-function BuildImageExportDialog({
-	build,
-	owner,
-}: {
-	build: BuildCardProps["build"];
-	owner: BuildGraphicOwner;
-}) {
-	const { t } = useTranslation(["common"]);
-	const [showTitle, setShowTitle] = React.useState(true);
-	const [showAbilityPoints, setShowAbilityPoints] = React.useState(true);
-	const [showAbilityChunks, setShowAbilityChunks] = React.useState(false);
-
-	return (
-		<ImageExportDialog
-			trigger={
-				<SendouButton
-					shape="circle"
-					variant="minimal"
-					icon={<Download />}
-					className={styles.action}
-					aria-label={t("common:imageExport.export")}
-				/>
-			}
-			heading={t("common:imageExport.export")}
-			filename={`build-${mySlugify(build.title)}`}
-			qrCodePath={analyzerPage({
-				weaponId: build.weapons[0].weaponSplId,
-				abilities: build.abilities.flat(),
-			})}
-			settings={
-				<>
-					<SendouSwitch isSelected={showTitle} onChange={setShowTitle}>
-						{t("common:imageExport.buildTitle")}
-					</SendouSwitch>
-					<SendouSwitch
-						isSelected={showAbilityPoints}
-						onChange={setShowAbilityPoints}
-					>
-						{t("common:imageExport.abilityPoints")}
-					</SendouSwitch>
-					<SendouSwitch
-						isSelected={showAbilityChunks}
-						onChange={setShowAbilityChunks}
-					>
-						{t("common:imageExport.abilityChunks")}
-					</SendouSwitch>
-				</>
-			}
-		>
-			<BuildGraphic
-				build={build}
-				owner={owner}
-				showTitle={showTitle}
-				showAbilityPoints={showAbilityPoints}
-				showAbilityChunks={showAbilityChunks}
-			/>
-		</ImageExportDialog>
 	);
 }
 

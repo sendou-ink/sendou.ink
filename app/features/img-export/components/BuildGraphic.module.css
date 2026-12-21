@@ -64,6 +64,10 @@
 	align-items: flex-start;
 	margin-top: var(--s-2);
 	gap: var(--s-3);
+
+	&:not(:has(.owner, .otherWeapons)) {
+		align-items: center;
+	}
 }
 
 .titleBlock {

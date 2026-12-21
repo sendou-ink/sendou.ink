@@ -1,5 +1,9 @@
 import clsx from "clsx";
-import { ChartSpline, SlidersHorizontal } from "lucide-react";
+import {
+	ChartSpline,
+	HardDriveDownload,
+	SlidersHorizontal,
+} from "lucide-react";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import type { MetaFunction, ShouldRevalidateFunction } from "react-router";
@@ -35,6 +39,7 @@ import {
 } from "~/components/WeaponLanding";
 import { useUser } from "~/features/auth/core/user";
 import { CURRENT_PATCH } from "~/features/builds/builds-constants";
+import { BuildImageExportDialog } from "~/features/img-export/components/BuildImageExportDialog";
 import { objectDamageCalculatorPage } from "~/features/object-damage-calculator/calculator-urls";
 import { FULL_GROUP_SIZE } from "~/features/sendouq/q-constants";
 import { userNewBuildPage } from "~/features/user-page/user-page-urls";
@@ -62,6 +67,7 @@ import {
 	useSearchParam,
 	useSearchParamsTyped,
 } from "~/modules/search-params/hooks";
+import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import { logger } from "~/utils/logger";
 import type { SendouRouteHandle } from "~/utils/remix.server";
@@ -1173,27 +1179,37 @@ function BuildAnalyzerPage({ mainWeaponId }: { mainWeaponId: MainWeaponId }) {
 								width={24}
 								height={24}
 								alt=""
+								containerClassName={styles.noticeableLinkIcon}
 							/>
 							{t("analyzer:objCalcAd")}
 						</Link>
 					) : null}
-					{user && focusedBuild && !buildIsEmpty(focusedBuild) ? (
-						<Link
-							className={styles.noticeableLink}
-							to={userNewBuildPage(user, {
-								weapon: mainWeaponId,
-								build: focusedBuild,
-							})}
-							data-testid="new-build-prompt"
-						>
-							<Image
-								path={navIconUrl("builds")}
-								width={24}
-								height={24}
-								alt=""
+					{!buildIsEmpty(abilityChunksBuild) ? (
+						<div className={styles.buildActions}>
+							{user && focusedBuild ? (
+								<Link
+									className={styles.noticeableLink}
+									to={userNewBuildPage(user, {
+										weapon: mainWeaponId,
+										build: focusedBuild,
+									})}
+									data-testid="new-build-prompt"
+								>
+									<Image
+										path={navIconUrl("builds")}
+										width={24}
+										height={24}
+										alt=""
+										containerClassName={styles.noticeableLinkIcon}
+									/>
+									{t("analyzer:newBuildPrompt")}
+								</Link>
+							) : null}
+							<BuildExport
+								mainWeaponId={mainWeaponId}
+								build={abilityChunksBuild}
 							/>
-							{t("analyzer:newBuildPrompt")}
-						</Link>
+						</div>
 					) : null}
 					<div className="stack horizontal justify-between items-center w-full">
 						<LinkButton
@@ -1244,6 +1260,41 @@ function WeaponHeader({ mainWeaponId }: { mainWeaponId: MainWeaponId }) {
 					state={{ focusSearch: true } satisfies WeaponLandingState}
 				/>
 			}
+		/>
+	);
+}
+
+function BuildExport({
+	mainWeaponId,
+	build,
+}: {
+	mainWeaponId: MainWeaponId;
+	build: BuildAbilitiesTupleWithUnknown;
+}) {
+	const { t } = useTranslation(["common"]);
+
+	return (
+		<BuildImageExportDialog
+			trigger={
+				<SendouButton
+					size="small"
+					variant="outlined"
+					icon={<HardDriveDownload />}
+					testId="export-build-button"
+				>
+					{t("common:imageExport.export")}
+				</SendouButton>
+			}
+			build={{
+				abilities: build,
+				weapons: [{ weaponSplId: mainWeaponId, isTop500: 0 }],
+				modes: null,
+				description: null,
+				headGearSplId: null,
+				clothesGearSplId: null,
+				shoesGearSplId: null,
+				updatedAt: dateToDatabaseTimestamp(new Date()),
+			}}
 		/>
 	);
 }
