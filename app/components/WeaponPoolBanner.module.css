@@ -6,7 +6,8 @@
 	max-width: 100%;
 	min-height: var(--field-size);
 	padding: 0 0 0 var(--s-3);
-	border: 1px solid color-mix(in oklch, var(--color-warning) 25%, transparent);
+	border: var(--border-width) solid
+		color-mix(in oklch, var(--color-warning) 25%, transparent);
 	border-radius: var(--radius-field);
 	background-color: color-mix(in oklch, var(--color-warning) 8%, transparent);
 	gap: var(--s-1) var(--s-3);
@@ -56,8 +57,8 @@
 	border: none;
 	background: none;
 	cursor: pointer;
-	min-height: calc(var(--field-size) - 2px);
-	border-radius: calc(var(--radius-field) - 1px);
+	min-height: calc(var(--field-size) - 2 * var(--border-width));
+	border-radius: calc(var(--radius-field) - var(--border-width));
 	place-items: center;
 
 	&:hover {
