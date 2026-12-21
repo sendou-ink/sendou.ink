@@ -13,6 +13,7 @@ import {
 	useChatContext,
 	useCurrentRouteChatRooms,
 } from "~/features/chat/ChatProvider";
+import { HELPDESK_MESSAGE_MAX_LENGTH } from "~/features/chat/chat-constants";
 import {
 	pendingAuthor,
 	pendingMessage,
@@ -198,6 +199,7 @@ function RoomConversation({
 			}
 			labelByUserId={room?.labelByUserId}
 			mentionableUsers={room?.participants}
+			messageMaxLength={HELPDESK_MESSAGE_MAX_LENGTH}
 			readOnly={room ? !room.canPost : isResolved}
 			readOnlyNote={closedNote}
 			hideComposerSeparator={messages.length === 0}

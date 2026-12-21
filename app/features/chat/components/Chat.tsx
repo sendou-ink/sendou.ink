@@ -3,6 +3,7 @@ import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { useUser } from "~/features/auth/core/user";
 import type { CommonUser } from "~/utils/kysely.server";
+import { MESSAGE_MAX_LENGTH } from "../chat-constants";
 import type { ChatRoomListItem, ClientChatMessage } from "../chat-types";
 import styles from "./Chat.module.css";
 import { Composer } from "./Composer";
@@ -33,6 +34,8 @@ export interface ChatProps {
 	readOnlyNote?: string;
 	/** Leaves out the line above the composer, e.g. while a collapsed log has no messages above it. */
 	hideComposerSeparator?: boolean;
+	/** Most characters a message may count, see `messageMaxLength`. Defaults to the usual chat limit. */
+	messageMaxLength?: number;
 }
 
 export function Chat({
@@ -50,6 +53,7 @@ export function Chat({
 	readOnly,
 	readOnlyNote,
 	hideComposerSeparator = false,
+	messageMaxLength = MESSAGE_MAX_LENGTH,
 }: ChatProps) {
 	const { t } = useTranslation(["common"]);
 	const user = useUser();
@@ -123,6 +127,7 @@ export function Chat({
 							replyTo={replyTo}
 							onCancelReply={() => setReplyTo(null)}
 							inputRef={composerInputRef}
+							maxLength={messageMaxLength}
 							hideSeparator={hideComposerSeparator}
 						/>
 					)}

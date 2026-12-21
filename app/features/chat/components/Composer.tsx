@@ -14,9 +14,9 @@ import type { CommonUser } from "~/utils/kysely.server";
 import { chatStickerUrl, customChatImageUrl } from "~/utils/urls";
 import { Avatar } from "../../../components/Avatar";
 import { SendouButton } from "../../../components/elements/Button";
-import { MESSAGE_MAX_LENGTH, MESSAGE_MAX_RAW_LENGTH } from "../chat-constants";
+import { messageMaxRawLength } from "../chat-constants";
 import { useOwnCustomImages } from "../chat-hooks";
-import { sendChatMessageSchema } from "../chat-schemas";
+import { sendChatMessageSchemaOf } from "../chat-schemas";
 import type { ClientChatMessage, CustomChatImage } from "../chat-types";
 import * as Cooldowns from "../core/Cooldowns";
 import * as Emojis from "../core/Emojis";
@@ -40,7 +40,7 @@ import { MessagesContext } from "./MessagesContext";
 import { StickerImage } from "./StickerImage";
 
 const CONNECTION_STATUS_GRACE_MS = 1_500;
-const CHARACTER_COUNT_SHOWN_FROM = MESSAGE_MAX_LENGTH - 40;
+const CHARACTER_COUNT_SHOWN_BEFORE_MAX = 40;
 const STICKER_PREVIEW_SIZE = 32;
 const STICKER_SUGGESTION_SIZE = 24;
 const EMOTE_SUGGESTION_SIZE = 24;
@@ -57,6 +57,7 @@ export function Composer({
 	replyTo,
 	onCancelReply,
 	inputRef,
+	maxLength,
 	hideSeparator = false,
 }: {
 	onSend: ChatProps["onSend"];
@@ -64,6 +65,8 @@ export function Composer({
 	replyTo: ClientChatMessage | null;
 	onCancelReply: () => void;
 	inputRef: React.RefObject<ComposerInputHandle | null>;
+	/** Most characters a message may count, see `messageMaxLength`. */
+	maxLength: number;
 	hideSeparator?: boolean;
 }) {
 	const { t } = useTranslation(["common", "forms", "weapons", "game-misc"]);
@@ -137,8 +140,8 @@ export function Composer({
 		Math.max(
 			visibleLength(draft),
 			Math.ceil(
-				(messageContents(draft).length * MESSAGE_MAX_LENGTH) /
-					MESSAGE_MAX_RAW_LENGTH,
+				(messageContents(draft).length * maxLength) /
+					messageMaxRawLength(maxLength),
 			),
 		);
 
@@ -180,10 +183,10 @@ export function Composer({
 				? t("common:chat.status.stickerCooldown", {
 						seconds: stickerCooldownSecondsLeft,
 					})
-				: length >= CHARACTER_COUNT_SHOWN_FROM
+				: length >= maxLength - CHARACTER_COUNT_SHOWN_BEFORE_MAX
 					? t("common:chat.status.characterCount", {
 							used: length,
-							max: MESSAGE_MAX_LENGTH,
+							max: maxLength,
 						})
 					: null;
 
@@ -324,7 +327,7 @@ export function Composer({
 		event.preventDefault();
 		if (sendingDisabled || isEmpty || onCooldown) return;
 
-		const parsed = v.safeParse(sendChatMessageSchema, {
+		const parsed = v.safeParse(sendChatMessageSchemaOf(maxLength), {
 			publicId: shortNanoid(),
 			contents: messageContents(contents),
 		});
@@ -438,7 +441,7 @@ export function Composer({
 						customEmotes={ownImages.emotes ?? []}
 						onChange={handleChange}
 						onCaretChange={setCaret}
-						isAllowed={(draft) => usedLength(draft) <= MESSAGE_MAX_LENGTH}
+						isAllowed={(draft) => usedLength(draft) <= maxLength}
 						transformPasted={(text) =>
 							Shortcodes.encode(
 								Mentions.encode(text, mentionCandidates),

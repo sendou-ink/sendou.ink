@@ -20,6 +20,7 @@ import {
 	useChatContext,
 	useCurrentRouteChatRooms,
 } from "~/features/chat/ChatProvider";
+import { messageMaxLength } from "~/features/chat/chat-constants";
 import type { ChatRoomListItem } from "~/features/chat/chat-types";
 import { Chat } from "~/features/chat/components/Chat";
 import * as LogLayout from "~/features/chat/core/LogLayout";
@@ -682,6 +683,7 @@ function RoomChat({ room }: { room: ChatRoomListItem }) {
 			labelByUserId={room.labelByUserId}
 			noteSentimentByUserId={room.noteSentimentByUserId}
 			mentionableUsers={room.participants}
+			messageMaxLength={messageMaxLength(room.type)}
 			disabled={expired}
 			readOnly={!expired && !room.canPost}
 			readOnlyNote={

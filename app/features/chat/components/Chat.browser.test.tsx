@@ -466,6 +466,29 @@ describe("Chat", () => {
 			.toHaveTextContent("170/200 characters");
 	});
 
+	test("takes messages up to a longer limit of the room, e.g. a helpdesk thread", async () => {
+		const onSend = vi.fn();
+		const screen = await renderChat([createMessage()], {
+			onSend,
+			messageMaxLength: 500,
+		});
+		const composer = composerOf(screen);
+
+		await composer.fill("a".repeat(450));
+		expect(screen.getByRole("status").elements()).toHaveLength(0);
+
+		await composer.fill("a".repeat(480));
+		await expect
+			.element(screen.getByRole("status"))
+			.toHaveTextContent("480/500 characters");
+
+		await userEvent.keyboard("{Enter}");
+		expect(onSend).toHaveBeenCalledWith({
+			publicId: expect.any(String),
+			contents: "a".repeat(480),
+		});
+	});
+
 	test("counts emoji by the length they are sent as, so a full count is still sendable", async () => {
 		const onSend = vi.fn();
 		const screen = await renderChat([createMessage()], { onSend });

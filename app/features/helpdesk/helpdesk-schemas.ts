@@ -1,5 +1,5 @@
 import * as v from "valibot";
-import { sendChatMessageSchema } from "~/features/chat/chat-schemas";
+import { sendHelpdeskChatMessageSchema } from "~/features/chat/chat-schemas";
 import { maxDataUrlLength } from "~/features/img-upload/image-signature";
 import { friendCodeField } from "~/features/sendouq/q-schemas";
 import {
@@ -272,7 +272,7 @@ export const helpdeskPostActionSchema = v.union([
 	addPostImagesSchema,
 	v.object({
 		_action: _action("ADD_FIRST_NOTE"),
-		...sendChatMessageSchema.entries,
+		...sendHelpdeskChatMessageSchema.entries,
 	}),
 ]);
 

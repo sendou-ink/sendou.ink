@@ -136,6 +136,34 @@ describe("chat messages action", () => {
 	);
 
 	test.each([
+		{ room: "thread", textLength: 201, sent: true },
+		{ room: "thread", textLength: 500, sent: true },
+		{ room: "thread", textLength: 501, sent: false },
+		{ room: "notes", textLength: 201, sent: true },
+		{ room: "notes", textLength: 500, sent: true },
+		{ room: "notes", textLength: 501, sent: false },
+	] as const)(
+		"a $textLength character message in a helpdesk $room room is sent: $sent",
+		async ({ room, textLength, sent }) => {
+			const requesterId = users.id(2);
+			const post = await HelpdeskPostFactory.create(
+				{ authorId: requesterId },
+				{ notes: true },
+			);
+
+			const status = await statusOf(
+				sendMessage(
+					room === "thread" ? requesterId : adminId(),
+					room === "thread" ? post.chatRoomId : post.internalChatRoomId!,
+					{ publicId: "hhhhhhhhhh", contents: "a".repeat(textLength) },
+				),
+			);
+
+			expect(status).toBe(sent ? 200 : 400);
+		},
+	);
+
+	test.each([
 		{
 			why: "a sticker alone is sent",
 			contents: "<sticker-booyah>",
