@@ -174,6 +174,31 @@ describe("actuallyNonEmptyStringOrNull", () => {
 		},
 	);
 
+	test.each([
+		{ why: "two-dot shinnyo tsuji", value: "辻\u{E0100}" },
+		{ why: "katsuragi with variant kuzu", value: "葛\u{E0100}城" },
+	])(
+		"keeps the ideographic variation selector of a kanji ($why)",
+		({ value }) => {
+			expect(actuallyNonEmptyStringOrNull(value)).toBe(value);
+		},
+	);
+
+	test.each([
+		{ why: "alone", value: "\u{E0100}", expected: null },
+		{ why: "after a latin letter", value: "a\u{E0100}", expected: "a" },
+		{
+			why: "repeated after a kanji",
+			value: "辻\u{E0100}\u{E0101}",
+			expected: "辻\u{E0100}",
+		},
+	])(
+		"removes an ideographic variation selector that selects no kanji ($why)",
+		({ value, expected }) => {
+			expect(actuallyNonEmptyStringOrNull(value)).toBe(expected);
+		},
+	);
+
 	test("keeps tabs and line breaks", () => {
 		expect(actuallyNonEmptyStringOrNull("line 1\r\n\tline 2")).toBe(
 			"line 1\r\n\tline 2",

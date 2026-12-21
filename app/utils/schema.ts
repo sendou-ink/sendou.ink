@@ -426,9 +426,10 @@ export function safeJSONParse(value: unknown): unknown {
 	}
 }
 
+/** Ideographic variation selector picking a kanji's variant glyph (辻󠄀), which renders as part of it. */
+const KANJI_VARIANT_SELECTOR = "(?<=\\p{Script=Han})[\\u{E0100}-\\u{E01EF}]";
 /** Characters that render as nothing: invisible formatting and bidi controls, fillers, variation selectors, braille blank, interlinear annotation marks and control characters other than tab and line breaks. */
-const EMPTY_CHARACTER =
-	"\\p{Default_Ignorable_Code_Point}|\\u2800|[\\uFFF9-\\uFFFB]|(?![\\t\\n\\r])\\p{Cc}";
+const EMPTY_CHARACTER = `(?!${KANJI_VARIANT_SELECTOR})\\p{Default_Ignorable_Code_Point}|\\u2800|[\\uFFF9-\\uFFFB]|(?![\\t\\n\\r])\\p{Cc}`;
 const EMOJI_TAG_SEQUENCE = "[\\u{E0020}-\\u{E007E}]+\\u{E007F}";
 const EMOJI_PART = `\\p{Extended_Pictographic}(?:${EMOJI_TAG_SEQUENCE}|\\uFE0F|\\p{Emoji_Modifier})?`;
 const EMOJI_SEQUENCE = `${EMOJI_PART}(?:\\u200D${EMOJI_PART})*`;
