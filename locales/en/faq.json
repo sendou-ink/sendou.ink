@@ -12,5 +12,7 @@
 	"q6": "How can I upload art that I commissioned?",
 	"a6": "You can only upload art that you made yourself. It also has to be Splatoon related. For commissioned work please ask the artist to upload it themselves to the site. They are able to link your user profile and that will make it show on your profile.",
 	"q7": "What are established tournament organizations?",
-	"a7": "These are organizations that have permissions to host tournaments on sendou.ink. To become an established organization you need 150 monthly active users in your tournaments over 6 month period (checked in June and December). This can be either on sendou.ink or another platform. In addition patrons (of Supporter tier or above) have the tournament permissions."
+	"a7": "These are organizations that have permissions to host tournaments on sendou.ink. To become an established organization you need 150 monthly active users in your tournaments over 6 month period (checked in June and December). This can be either on sendou.ink or another platform. In addition patrons (of Supporter tier or above) have the tournament permissions.",
+	"q8": "Why can't I access sendou.ink from Spain?",
+	"a8": "sendou.ink is served through Cloudflare. During LaLiga football matches, Spanish internet providers are ordered to block Cloudflare IP addresses to stop illegal streams, which blocks sendou.ink along with them. To get around it, install Cloudflare's free <warpLink>1.1.1.1 app</warpLink> and turn it on."
 }

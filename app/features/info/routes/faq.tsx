@@ -7,7 +7,8 @@ import { HELPDESK_PAGE } from "~/utils/urls";
 
 import styles from "./faq.module.css";
 
-const AMOUNT_OF_QUESTIONS = 7;
+const AMOUNT_OF_QUESTIONS = 8;
+const CLOUDFLARE_WARP_URL = "https://one.one.one.one/";
 
 export const meta: MetaFunction = (args) => {
 	return metaTags({
@@ -37,7 +38,18 @@ export default function FAQPage() {
 							<Trans
 								t={t}
 								i18nKey={`faq:a${questionNumber}` as any}
-								components={{ helpdeskLink: <Link to={HELPDESK_PAGE} /> }}
+								components={{
+									helpdeskLink: <Link to={HELPDESK_PAGE} />,
+									warpLink: (
+										<a
+											href={CLOUDFLARE_WARP_URL}
+											target="_blank"
+											rel="noreferrer"
+										>
+											1.1.1.1
+										</a>
+									),
+								}}
 							/>
 						</p>
 					</details>
