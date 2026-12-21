@@ -161,8 +161,14 @@
 		justify-self: center;
 	}
 
+	/* still laid out at zero height, so the sidebar keeps its unfolded width */
 	.sidebar[data-expanded="false"] .collapsible {
-		display: none;
+		height: 0;
+		margin-top: calc(-1 * var(--s-1));
+		padding-block: 0;
+		border: none;
+		overflow: hidden;
+		visibility: hidden;
 	}
 
 	.sidebar[data-expanded="false"] .collapsible + .group {

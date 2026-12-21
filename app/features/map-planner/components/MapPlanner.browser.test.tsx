@@ -844,4 +844,17 @@ describe("MapPlanner on a narrow screen", () => {
 		await expect.element(pen).not.toBeVisible();
 		await expect.element(pen).toHaveAttribute("aria-pressed", "true");
 	});
+
+	test("the tools unfold without moving the button that unfolds them", async () => {
+		const screen = await renderWithPlan();
+		const expandButton = screen.getByTestId("plan-tools-expand-button");
+		const foldedBox = expandButton.element().getBoundingClientRect();
+
+		await expandButton.click();
+		await expect.element(screen.getByTestId("plan-tool-pen")).toBeVisible();
+
+		const unfoldedBox = expandButton.element().getBoundingClientRect();
+		expect(unfoldedBox.x).toBe(foldedBox.x);
+		expect(unfoldedBox.width).toBe(foldedBox.width);
+	});
 });
