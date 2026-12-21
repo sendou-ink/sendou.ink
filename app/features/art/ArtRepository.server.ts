@@ -14,6 +14,7 @@ import { db } from "~/db/sql";
 import type { DB, Tables } from "~/db/tables";
 import { actorId } from "~/features/auth/core/user.server";
 import * as ImageRepository from "~/features/img-upload/ImageRepository.server";
+import { dateToYYYYMMDD } from "~/utils/dates";
 import {
 	commonUserSelect,
 	concatUserSubmittedImagePrefix,
@@ -30,14 +31,6 @@ export function unlinkOwnFromArt(artId: number) {
 		.where("artId", "=", artId)
 		.where("userId", "=", actorId())
 		.execute();
-}
-
-function getDailySeed() {
-	const today = new Date();
-	const year = today.getFullYear();
-	const month = today.getMonth() + 1;
-	const day = today.getDate();
-	return `${year}-${month}-${day}`;
 }
 
 /**
@@ -62,13 +55,12 @@ export async function findShowcaseArts(): Promise<ListedArt[]> {
 
 	const arts = await listedArtsQuery()
 		.innerJoin(bestOfAuthor, "BestOfAuthor.artId", "Art.id")
-		.select((eb) => linkedUsersSubquery(eb).as("linkedUsers"))
 		.orderBy("Art.isShowcase", "desc")
 		.orderBy("Art.createdAt", "desc")
 		.orderBy("User.id", "asc")
 		.execute();
 
-	const { seededShuffle } = seededRandom(getDailySeed());
+	const { seededShuffle } = seededRandom(dateToYYYYMMDD(new Date()));
 	return seededShuffle(arts.map(mapListedArt));
 }
 
@@ -78,7 +70,6 @@ export async function findShowcaseArtsByTag(
 ): Promise<ListedArt[]> {
 	const arts = await listedArtsQuery()
 		.innerJoin("TaggedArt", "TaggedArt.artId", "Art.id")
-		.select((eb) => linkedUsersSubquery(eb).as("linkedUsers"))
 		.where("TaggedArt.tagId", "=", tagId)
 		.orderBy("Art.isShowcase", "desc")
 		.orderBy("Art.createdAt", "desc")
@@ -90,7 +81,6 @@ export async function findShowcaseArtsByTag(
 /** The 100 most recently uploaded art pieces, latest first. */
 export async function findRecentlyUploadedArts(): Promise<ListedArt[]> {
 	const arts = await listedArtsQuery()
-		.select((eb) => linkedUsersSubquery(eb).as("linkedUsers"))
 		.orderBy("Art.createdAt", "desc")
 		.limit(100)
 		.execute();
@@ -320,6 +310,12 @@ async function insertTags(
 }
 
 function listedArtsQuery() {
+	return artWithAuthorQuery().select((eb) =>
+		linkedUsersSubquery(eb).as("linkedUsers"),
+	);
+}
+
+function artWithAuthorQuery() {
 	return db
 		.selectFrom("Art")
 		.innerJoin("User", "User.id", "Art.authorId")
@@ -337,7 +333,7 @@ function listedArtsQuery() {
 }
 
 function userArtsQuery() {
-	return listedArtsQuery().select((eb) => [
+	return artWithAuthorQuery().select((eb) => [
 		"Art.description",
 		jsonArrayFrom(
 			eb
@@ -363,7 +359,7 @@ function userArtsQuery() {
 }
 
 function mapListedArt(
-	row: InferResult<ReturnType<typeof listedArtsQuery>>[number] & {
+	row: InferResult<ReturnType<typeof artWithAuthorQuery>>[number] & {
 		linkedUsers: Array<{ id: number }>;
 	},
 ): ListedArt {
