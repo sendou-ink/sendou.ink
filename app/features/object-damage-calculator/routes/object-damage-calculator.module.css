@@ -48,9 +48,13 @@
 	padding-inline: var(--s-2);
 	position: sticky;
 	text-align: center;
+	text-wrap: balance;
 	top: 0;
-	white-space: nowrap;
 	width: 100%;
+}
+
+.objectShredder {
+	flex-shrink: 0;
 }
 
 .weaponImage {

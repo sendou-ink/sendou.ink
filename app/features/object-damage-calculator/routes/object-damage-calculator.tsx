@@ -482,7 +482,11 @@ function DamageReceiversGrid({
 						<div className="stack horizontal sm justify-center items-center">
 							{t(`analyzer:damage.${damage.type}`)}
 							{damage.objectShredder ? (
-								<Ability ability="OS" size="TINY" />
+								<Ability
+									ability="OS"
+									size="TINY"
+									className={styles.objectShredder}
+								/>
 							) : null}
 						</div>
 					</div>
