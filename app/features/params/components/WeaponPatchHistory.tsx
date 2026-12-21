@@ -147,7 +147,7 @@ function KitFilter({
 	const { t } = useTranslation(["weapons"]);
 
 	return (
-		<SendouChipRadioGroup>
+		<SendouChipRadioGroup wrap>
 			{kits.map((kit) => (
 				<SendouChipRadio
 					key={kit.weaponId}
