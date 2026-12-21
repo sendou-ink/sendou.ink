@@ -1,4 +1,5 @@
 import { db } from "~/db/sql";
+import * as HelpdeskRepository from "~/features/helpdesk/HelpdeskRepository.server";
 import { invariant } from "~/utils/invariant";
 import { logger } from "~/utils/logger";
 
@@ -16,7 +17,18 @@ invariant(user, `user with discord id ${discordId} not found`);
 
 const userId = user.id;
 
-await db.deleteFrom("Build").where("ownerId", "=", userId).execute();
-await db.deleteFrom("User").where("id", "=", userId).execute();
+const unlinkedHelpdeskPostIds = await db.transaction().execute(async (trx) => {
+	const postIds = await HelpdeskRepository.unlinkUser(userId, trx);
 
+	await trx.deleteFrom("Build").where("ownerId", "=", userId).execute();
+	await trx.deleteFrom("User").where("id", "=", userId).execute();
+
+	return postIds;
+});
+
+if (unlinkedHelpdeskPostIds.length > 0) {
+	logger.info(
+		`Turned helpdesk posts about the user into "Something else" posts: ${unlinkedHelpdeskPostIds.join(", ")}`,
+	);
+}
 logger.info(`Deleted user with discord id: ${discordId}`);

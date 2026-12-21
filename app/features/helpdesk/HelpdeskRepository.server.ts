@@ -1,5 +1,5 @@
 import { subHours } from "date-fns";
-import type { ExpressionBuilder, Transaction } from "kysely";
+import { type ExpressionBuilder, sql, type Transaction } from "kysely";
 import * as R from "remeda";
 import { db } from "~/db/sql";
 import type { DB, Tables, TablesInsertable } from "~/db/tables";
@@ -16,10 +16,11 @@ import {
 	jsonArrayFrom,
 	jsonObjectFrom,
 } from "~/utils/kysely.server";
+import * as HelpdeskCategory from "./core/HelpdeskCategory";
 import * as HelpdeskPost from "./core/HelpdeskPost";
 import {
 	HELPDESK_CHAT_ROOM_EXPIRES_AT,
-	type HelpdeskCategory,
+	type HelpdeskCategory as HelpdeskCategoryName,
 	type HelpdeskOutcome,
 	type HelpdeskPostStatus,
 } from "./helpdesk-constants";
@@ -147,7 +148,7 @@ export async function findAllForInbox({
 }: {
 	tournamentId: number | null;
 	status: HelpdeskPostStatus;
-	category: HelpdeskCategory | null;
+	category: HelpdeskCategoryName | null;
 	/** Only pages the resolved posts. */
 	page?: number;
 }) {
@@ -239,7 +240,7 @@ export async function findResolvedPageOf({
 	category,
 }: {
 	post: { id: number; tournamentId: number | null; resolvedAt: number };
-	category: HelpdeskCategory | null;
+	category: HelpdeskCategoryName | null;
 }) {
 	let query = db
 		.selectFrom("HelpdeskPost")
@@ -270,7 +271,7 @@ export async function countAllForInboxByStatus({
 	category,
 }: {
 	tournamentId: number | null;
-	category: HelpdeskCategory | null;
+	category: HelpdeskCategoryName | null;
 }): Promise<Record<HelpdeskPostStatus, number>> {
 	let query = db
 		.selectFrom("HelpdeskPost")
@@ -755,6 +756,39 @@ export async function deleteParticipant({
 		.executeTakeFirst();
 
 	return result.numDeletedRows > 0n;
+}
+
+/**
+ * Turns the posts whose fields name the user (e.g. the old account of an account merge) into "Something else"
+ * posts without fields, so they no longer refer to the user, keeping their message, images, thread and status.
+ * For deleting the user. Returns the ids of the posts it changed.
+ */
+export async function unlinkUser(userId: number, trx?: Transaction<DB>) {
+	const executor = trx ?? db;
+
+	// fields is a JSON object and a user id in it is stored as a number or a string depending on the field
+	const candidates = await executor
+		.selectFrom("HelpdeskPost")
+		.select(["HelpdeskPost.id", "HelpdeskPost.category", "HelpdeskPost.fields"])
+		.where(
+			sql<boolean>`exists (select 1 from json_each("HelpdeskPost"."fields") where "value" in (${userId}, ${String(userId)}))`,
+		)
+		.execute();
+
+	const postIds = candidates
+		.filter((post) =>
+			HelpdeskCategory.userIdsOf(post.category, post.fields).includes(userId),
+		)
+		.map((post) => post.id);
+	if (postIds.length === 0) return [];
+
+	await executor
+		.updateTable("HelpdeskPost")
+		.set({ category: "OTHER", fields: JSON.stringify({}) })
+		.where("HelpdeskPost.id", "in", postIds)
+		.execute();
+
+	return postIds;
 }
 
 function requesterIdsOf({

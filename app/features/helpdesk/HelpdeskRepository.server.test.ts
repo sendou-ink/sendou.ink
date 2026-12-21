@@ -227,6 +227,74 @@ describe("HelpdeskRepository.findById", () => {
 	});
 });
 
+describe("HelpdeskRepository.unlinkUser", () => {
+	test("turns the posts naming the user into field-less 'Something else' posts, keeping their message", async () => {
+		const { id: tournamentId } = await TournamentFactory.create({
+			authorId: organizerId(),
+		});
+		const team = await TournamentTeamFactory.create({
+			tournamentId,
+			memberUserIds: [authorId(), otherUserId()],
+		});
+		const merge = await HelpdeskPostFactory.create({
+			authorId: authorId(),
+			category: "MERGE_ACCOUNTS",
+			fields: { oldUser: otherUserId() },
+			message: "my old account",
+		});
+		const removePlayer = await HelpdeskPostFactory.create({
+			authorId: authorId(),
+			tournamentId,
+			tournamentTeamId: team.id,
+			category: "REMOVE_PLAYER",
+			fields: { member: String(otherUserId()) },
+		});
+
+		const unlinkedIds = await HelpdeskRepository.unlinkUser(otherUserId());
+
+		expect(unlinkedIds).toEqual(
+			expect.arrayContaining([merge.id, removePlayer.id]),
+		);
+		expect(unlinkedIds).toHaveLength(2);
+		const mergeAfter = await HelpdeskRepository.findById(merge.id);
+		expect(mergeAfter).toMatchObject({
+			category: "OTHER",
+			fields: {},
+			message: "my old account",
+		});
+		const removePlayerAfter = await HelpdeskRepository.findById(
+			removePlayer.id,
+		);
+		expect(removePlayerAfter).toMatchObject({
+			category: "OTHER",
+			fields: {},
+			tournamentTeamId: team.id,
+		});
+	});
+
+	test("leaves posts naming someone else or having the user's id in a text field as they are", async () => {
+		const otherMerge = await HelpdeskPostFactory.create({
+			authorId: authorId(),
+			category: "MERGE_ACCOUNTS",
+			fields: { oldUser: teammateId() },
+		});
+		const xRank = await HelpdeskPostFactory.create({
+			authorId: authorId(),
+			category: "LINK_X_RANK",
+			fields: { playerId: String(otherUserId()) },
+		});
+
+		expect(await HelpdeskRepository.unlinkUser(otherUserId())).toEqual([]);
+		expect(await HelpdeskRepository.findById(otherMerge.id)).toMatchObject({
+			category: "MERGE_ACCOUNTS",
+			fields: { oldUser: teammateId() },
+		});
+		expect(await HelpdeskRepository.findById(xRank.id)).toMatchObject({
+			category: "LINK_X_RANK",
+		});
+	});
+});
+
 describe("HelpdeskRepository.resolve", () => {
 	test("records the outcome and who resolved it", async () => {
 		const { id } = await HelpdeskPostFactory.create({ authorId: authorId() });
