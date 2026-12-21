@@ -1,5 +1,4 @@
 import clsx from "clsx";
-import { isPast } from "date-fns";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { SendouButton } from "~/components/elements/Button";
@@ -8,8 +7,8 @@ import { LocaleTime } from "~/components/LocaleTime";
 import { Table } from "~/components/Table";
 import { UserLink } from "~/components/UserLink";
 import { BanUserModal } from "~/features/tournament-organization/components/BanUserModal";
+import * as OrganizationBan from "~/features/tournament-organization/core/OrganizationBan";
 import type { OrganizationPageLoaderData } from "~/features/tournament-organization/loaders/org.$slug.server";
-import { databaseTimestampToDate } from "~/utils/dates";
 import styles from "../components/BannedPlayersList.module.css";
 
 const MAX_NOTE_LENGTH = 30;
@@ -52,9 +51,7 @@ export function BannedUsersList({
 					</thead>
 					<tbody>
 						{bannedUsers.map((bannedUser) => {
-							const isExpired =
-								bannedUser.expiresAt &&
-								isPast(databaseTimestampToDate(bannedUser.expiresAt));
+							const isExpired = !OrganizationBan.isActive(bannedUser);
 
 							return (
 								<tr key={bannedUser.id}>

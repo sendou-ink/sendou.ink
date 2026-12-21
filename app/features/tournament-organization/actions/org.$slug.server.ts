@@ -1,4 +1,3 @@
-import { isFuture } from "date-fns";
 import { redirect } from "react-router";
 import { requireUser } from "~/features/auth/core/user.server";
 import { defineAction } from "~/form/define-action.server";
@@ -6,13 +5,11 @@ import {
 	requirePermission,
 	requireRole,
 } from "~/modules/permissions/guards.server";
-import {
-	databaseTimestampToDate,
-	dateToDatabaseTimestamp,
-} from "~/utils/dates";
+import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { logger } from "~/utils/logger";
 import { errorToast, errorToastIfFalsy } from "~/utils/remix.server";
 import { assertUnreachable } from "~/utils/types";
+import * as OrganizationBan from "../core/OrganizationBan";
 import * as TournamentOrganizationRepository from "../TournamentOrganizationRepository.server";
 import { TOURNAMENT_ORGANIZATION } from "../tournament-organization-constants";
 import { orgPageActionSchema } from "../tournament-organization-schemas";
@@ -38,9 +35,8 @@ export const action = defineAction(
 					await TournamentOrganizationRepository.findAllBannedUsersByOrganizationId(
 						organization.id,
 					);
-				const currentlyBannedUsers = allBannedUsers.filter(
-					(bu) =>
-						!bu.expiresAt || isFuture(databaseTimestampToDate(bu.expiresAt)),
+				const currentlyBannedUsers = allBannedUsers.filter((bannedUser) =>
+					OrganizationBan.isActive(bannedUser),
 				);
 
 				if (

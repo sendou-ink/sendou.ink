@@ -1,4 +1,3 @@
-import { isFuture } from "date-fns";
 import { type ExpressionBuilder, type NotNull, sql } from "kysely";
 import * as R from "remeda";
 import { db } from "~/db/sql";
@@ -9,11 +8,7 @@ import {
 	type TournamentTierNumber,
 	updateTierHistory,
 } from "~/features/tournament/core/tiering";
-import {
-	databaseTimestampNow,
-	databaseTimestampToDate,
-	dateToDatabaseTimestamp,
-} from "~/utils/dates";
+import { databaseTimestampNow, dateToDatabaseTimestamp } from "~/utils/dates";
 import {
 	calendarEventNameMatchesSeries,
 	commonUserSelect,
@@ -26,6 +21,7 @@ import {
 import { toDBBoolean } from "~/utils/sql";
 import { removeDiacritics } from "~/utils/strings";
 import { mySlugify } from "~/utils/urls";
+import * as OrganizationBan from "./core/OrganizationBan";
 import * as Series from "./core/Series";
 import { TOURNAMENT_SERIES_EVENTS_PER_PAGE } from "./tournament-organization-constants";
 
@@ -836,9 +832,7 @@ export async function isUserBannedByOrganization({
 
 	if (!result) return false;
 
-	if (!result.expiresAt) return true;
-
-	return isFuture(databaseTimestampToDate(result.expiresAt));
+	return OrganizationBan.isActive(result);
 }
 
 /** How many organizations the user is a member of, archived ones left out. */
