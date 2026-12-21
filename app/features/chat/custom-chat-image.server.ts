@@ -7,8 +7,7 @@ import * as ChatCustomImageRepository from "./ChatCustomImageRepository.server";
 import { CUSTOM_IMAGE_LIMITS } from "./chat-constants";
 import * as Emotes from "./core/Emotes";
 import * as Stickers from "./core/Stickers";
-
-const ALLOWED_CUSTOM_IMAGE_EXTENSIONS = ["gif", "png", "webp"] as const;
+import { CUSTOM_IMAGE_EXTENSIONS } from "./custom-chat-image";
 
 /**
  * Uploads a custom sticker's or emote's image as is (an animation stays animated) and returns its file name.
@@ -26,7 +25,7 @@ export async function uploadCustomChatImage({
 }) {
 	const { buffer, extension } = dataUrlToImageBuffer(
 		dataUrl,
-		ALLOWED_CUSTOM_IMAGE_EXTENSIONS,
+		CUSTOM_IMAGE_EXTENSIONS,
 	);
 	errorToastIfFalsy(
 		buffer.length <= CUSTOM_IMAGE_LIMITS[kind].maxBytes,

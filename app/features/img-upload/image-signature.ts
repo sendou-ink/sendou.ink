@@ -1,5 +1,9 @@
 export type ImageExtension = "webp" | "png" | "jpeg" | "gif";
 
+const BASE64_DATA_URL_PREFIX_REGEX = /^data:[^,]*;base64,/;
+/** Decodes to 18 bytes, enough for every magic byte check. */
+const LEADING_BASE64_LENGTH = 24;
+
 /** Resolves the image format from the file's leading magic bytes; `null` if it is none of the supported formats. */
 export function imageExtensionFromMagicBytes(
 	bytes: Uint8Array,
@@ -29,6 +33,24 @@ export function imageExtensionFromMagicBytes(
 	}
 
 	return null;
+}
+
+/** Resolves the image format of a base64 data URL from its leading bytes; its declared mime type is ignored, as browsers take that from the file name. */
+export function imageExtensionFromDataUrl(dataUrl: string) {
+	const prefix = BASE64_DATA_URL_PREFIX_REGEX.exec(dataUrl)?.[0];
+	if (!prefix) return null;
+
+	const leadingBase64 = dataUrl.slice(
+		prefix.length,
+		prefix.length + LEADING_BASE64_LENGTH,
+	);
+	try {
+		return imageExtensionFromMagicBytes(
+			Uint8Array.from(atob(leadingBase64), (char) => char.charCodeAt(0)),
+		);
+	} catch {
+		return null;
+	}
 }
 
 /** Max length of a base64 data URL for `bytes` decoded bytes, prefix included. */

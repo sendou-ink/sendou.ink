@@ -140,6 +140,7 @@ const GIF_BYTES = Uint8Array.from(
 const PNG_BYTES = Uint8Array.from([
 	0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0,
 ]);
+const JPEG_BYTES = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0]);
 
 const dataUrl = (mimeType: string, bytes: Uint8Array) =>
 	`data:${mimeType};base64,${Buffer.from(bytes).toString("base64")}`;
@@ -180,7 +181,7 @@ describe("settings action: ADD_CHAT_STICKER", () => {
 	test("takes the format from the file's bytes, not its declared type", async () => {
 		await users.create(1, null, { patronTier: 2 });
 
-		await addSticker(dataUrl("image/gif", PNG_BYTES));
+		await addSticker(dataUrl("image/jpeg", PNG_BYTES));
 
 		const [upload] = vi.mocked(uploadImmutableToS3).mock.calls[0];
 		expect(upload.contentType).toBe("image/png");
@@ -190,7 +191,7 @@ describe("settings action: ADD_CHAT_STICKER", () => {
 	test("rejects a JPEG", async () => {
 		await users.create(1, null, { patronTier: 2 });
 
-		const response = await addSticker(dataUrl("image/jpeg", PNG_BYTES));
+		const response = await addSticker(dataUrl("image/png", JPEG_BYTES));
 
 		expect(response).toEqual({
 			fieldErrors: { image: "forms:errors.stickerFormat" },
