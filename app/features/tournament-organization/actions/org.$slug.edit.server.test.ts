@@ -1,5 +1,6 @@
 import { type ActionFunctionArgs, RouterContextProvider } from "react-router";
 import { beforeEach, describe, expect, test } from "vitest";
+import * as BadgeFactory from "~/db/seed/factories/BadgeFactory";
 import * as TournamentOrganizationFactory from "~/db/seed/factories/TournamentOrganizationFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { i18nMiddleware } from "~/modules/i18n/i18next.server";
@@ -126,6 +127,106 @@ describe("action", () => {
 			await expect(takeOver(undefined)).rejects.toThrow(UNAUTHORIZED);
 
 			expect(await organizationNow()).toEqual(untouchedOrganization());
+		});
+	});
+
+	describe("badges", () => {
+		const attachedBadgeIds = async (slug: string) =>
+			(await TournamentOrganizationRepository.findBySlug(slug))?.badges.map(
+				(badge) => badge.id,
+			);
+
+		const saveBadges = (
+			slug: string,
+			badges: number[],
+			members = [{ userId: adminId(), role: "ADMIN", roleDisplayName: null }],
+		) =>
+			editOrgAction(
+				{ ...editFields("My Org"), members, badges },
+				{ user: adminId(), params: { slug } },
+			);
+
+		test("attaches a badge a member manages", async () => {
+			const org = await TournamentOrganizationFactory.create(
+				{ ownerId: adminId(), name: "My Org" },
+				{ members: [{ userId: memberId(), role: "MEMBER" }] },
+			);
+			const badge = await BadgeFactory.create(null, {
+				managerIds: [memberId()],
+			});
+
+			const response = await saveBadges(
+				org.slug,
+				[badge.id],
+				[
+					{ userId: adminId(), role: "ADMIN", roleDisplayName: null },
+					{ userId: memberId(), role: "MEMBER", roleDisplayName: null },
+				],
+			);
+
+			expect(response.headers.get("Location")).toBe(`/org/${org.slug}`);
+			expect(await attachedBadgeIds(org.slug)).toEqual([badge.id]);
+		});
+
+		test("refuses a badge no member manages", async () => {
+			const org = await TournamentOrganizationFactory.create({
+				ownerId: adminId(),
+				name: "My Org",
+			});
+			const foreignBadge = await BadgeFactory.create(null, {
+				managerIds: [outsiderId()],
+			});
+
+			const response = await saveBadges(org.slug, [foreignBadge.id]);
+
+			expect(response.headers.get("Location")).toContain("__error");
+
+			expect(await attachedBadgeIds(org.slug)).toEqual([]);
+		});
+
+		test("refuses a foreign badge sent alongside a managed one", async () => {
+			const org = await TournamentOrganizationFactory.create({
+				ownerId: adminId(),
+				name: "My Org",
+			});
+			const managedBadge = await BadgeFactory.create(null, {
+				managerIds: [adminId()],
+			});
+			const foreignBadge = await BadgeFactory.create(null, {
+				managerIds: [outsiderId()],
+			});
+
+			const response = await saveBadges(org.slug, [
+				managedBadge.id,
+				foreignBadge.id,
+			]);
+
+			expect(response.headers.get("Location")).toContain("__error");
+			expect(await attachedBadgeIds(org.slug)).toEqual([]);
+		});
+
+		test("keeps an attached badge after its manager leaves the organization", async () => {
+			const org = await TournamentOrganizationFactory.create(
+				{ ownerId: adminId(), name: "My Org" },
+				{ members: [{ userId: memberId(), role: "MEMBER" }] },
+			);
+			const badge = await BadgeFactory.create(null, {
+				managerIds: [memberId()],
+			});
+			await saveBadges(
+				org.slug,
+				[badge.id],
+				[
+					{ userId: adminId(), role: "ADMIN", roleDisplayName: null },
+					{ userId: memberId(), role: "MEMBER", roleDisplayName: null },
+				],
+			);
+			await saveBadges(org.slug, [badge.id]);
+
+			const response = await saveBadges(org.slug, [badge.id]);
+
+			expect(response.headers.get("Location")).toBe(`/org/${org.slug}`);
+			expect(await attachedBadgeIds(org.slug)).toEqual([badge.id]);
 		});
 	});
 

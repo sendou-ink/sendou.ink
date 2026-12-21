@@ -1,11 +1,13 @@
 import { redirect } from "react-router";
 import { requireUser } from "~/features/auth/core/user.server";
+import * as Badges from "~/features/badges/core/Badges.server";
 import * as ShowcaseTournaments from "~/features/front-page/core/ShowcaseTournaments.server";
 import { clearTournamentDataCache } from "~/features/tournament-bracket/core/Tournament.server";
 import { tournamentOrganizationPage } from "~/features/tournament-organization/tournament-organization-urls";
 import { defineAction } from "~/form/define-action.server";
 import { getServerTFunction } from "~/modules/i18n/i18next.server";
 import { requirePermission } from "~/modules/permissions/guards.server";
+import { errorToastIfFalsy } from "~/utils/remix.server";
 import { mySlugify } from "~/utils/urls";
 import * as TournamentOrganizationRepository from "../TournamentOrganizationRepository.server";
 import { organizationEditFormSchema } from "../tournament-organization-schemas";
@@ -40,6 +42,19 @@ export const action = defineAction(
 		if (duplicateOrganization && duplicateOrganization.id !== organization.id) {
 			return { fieldErrors: { name: "forms:errors.duplicateOrgName" } };
 		}
+
+		const attachableBadgeIds = new Set(
+			(
+				await Badges.attachable({
+					managerIds: organization.members.map((member) => member.id),
+					attached: organization.badges,
+				})
+			).map((badge) => badge.id),
+		);
+		errorToastIfFalsy(
+			data.badges.every((badgeId) => attachableBadgeIds.has(badgeId)),
+			"Only badges a member of the organization manages can be attached",
+		);
 
 		const socials = data.socials.filter((s) => s.length > 0);
 
