@@ -12,6 +12,7 @@ export const JSON_COLUMNS: ReadonlySet<string> = new Set([
 	"HelpdeskPost.fields",
 	"IngestedMatch.data",
 	"LFGPost.languages",
+	"LFGPost.teamMemberIds",
 	"Lobby.mapPool",
 	"Lobby.modes",
 	"LobbySet.rolledWeapons",

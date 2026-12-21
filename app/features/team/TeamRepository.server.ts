@@ -78,12 +78,28 @@ export function findById(teamId: number) {
 		.executeTakeFirst();
 }
 
-/** The team the user has set as their main team, if any. */
+/** The team the user has set as their main team, if any, with its members in team order. */
 export function findMainTeamByUserId(userId: number) {
 	return db
 		.selectFrom("TeamMemberWithSecondary")
 		.innerJoin("Team", "Team.id", "TeamMemberWithSecondary.teamId")
-		.select(["Team.id", "Team.name"])
+		.select((eb) => [
+			"Team.id",
+			"Team.name",
+			jsonArrayFrom(
+				eb
+					.selectFrom("TeamMemberWithSecondary as member")
+					.innerJoin("User", "User.id", "member.userId")
+					.select((memberEb) => [
+						...commonUserSelect(memberEb),
+						"member.role",
+						"member.customRole",
+						"member.roleType",
+					])
+					.whereRef("member.teamId", "=", "Team.id")
+					.orderBy("member.order", "asc"),
+			).as("members"),
+		])
 		.where("TeamMemberWithSecondary.userId", "=", userId)
 		.where("TeamMemberWithSecondary.isMainTeam", "=", 1)
 		.executeTakeFirst();

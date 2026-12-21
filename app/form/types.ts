@@ -71,6 +71,8 @@ interface FormFieldItem<V extends string> {
 interface FormFieldItemWithImage<V extends string> extends FormFieldItem<V> {
 	/** Full image url (including the file extension) shown next to the item's label. */
 	imgSrc?: string;
+	/** Can't be toggled, it keeps the value it has. Checkbox groups only. */
+	disabled?: boolean;
 }
 
 export type FormFieldItems<V extends string> = Array<FormFieldItem<V>>;

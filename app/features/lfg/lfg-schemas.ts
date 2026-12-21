@@ -3,6 +3,7 @@ import { PLUS_TIERS } from "~/features/plus-suggestions/plus-suggestions-constan
 import { LANGUAGE_OPTIONS } from "~/features/settings/match-profile-schemas";
 import {
 	checkboxGroup,
+	checkboxGroupDynamic,
 	idConstantOptional,
 	selectDynamic,
 	selectDynamicOptional,
@@ -21,6 +22,9 @@ export const lfgNewSchema = v.pipe(
 		postText: textArea({
 			label: "labels.text",
 			maxLength: LFG.MAX_TEXT_LENGTH,
+		}),
+		teamMemberIds: checkboxGroupDynamic({
+			label: "labels.lfgTeamMembers",
 		}),
 		plusTierVisibility: selectDynamicOptional({
 			label: "labels.visibility",

@@ -699,6 +699,8 @@ interface LFGPost {
 	timezone: string;
 	authorId: number;
 	teamId: number | null;
+	/** User ids of the team's members the post shows, `null` for the whole team. Members who have since left are not shown either way. */
+	teamMemberIds: JSONColumnTypeNullable<number[]>;
 	plusTierVisibility: number | null;
 	languages: JSONColumnTypeNullable<UnifiedLanguageCode[]>;
 	updatedAt: Generated<number>;

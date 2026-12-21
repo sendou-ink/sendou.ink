@@ -27,6 +27,17 @@ export const action = defineAction({ body: lfgNewSchema }, async ({ body }) => {
 		"Team needs to be set for this type of post",
 	);
 
+	const teamMemberIds =
+		shouldIncludeTeam && team
+			? JSON.stringify(
+					LFGPost.shownTeamMemberIds({
+						authorId: user.id,
+						pickedIds: body.teamMemberIds.map(Number),
+						teamMemberIds: team.members.map((member) => member.id),
+					}),
+				)
+			: null;
+
 	const plusTierVisibility = LFGPost.plusTierVisibility({
 		requested: body.plusTierVisibility ? Number(body.plusTierVisibility) : null,
 		authorPlusTier: user.plusTier,
@@ -39,6 +50,7 @@ export const action = defineAction({ body: lfgNewSchema }, async ({ body }) => {
 			timezone: body.timezone,
 			type,
 			teamId: shouldIncludeTeam ? team?.id : null,
+			teamMemberIds,
 			plusTierVisibility,
 			languages:
 				body.languages.length > 0 ? JSON.stringify(body.languages) : null,
@@ -55,6 +67,7 @@ export const action = defineAction({ body: lfgNewSchema }, async ({ body }) => {
 			timezone: body.timezone,
 			type,
 			teamId: shouldIncludeTeam ? team?.id : null,
+			teamMemberIds,
 			authorId: user.id,
 			plusTierVisibility,
 			languages:

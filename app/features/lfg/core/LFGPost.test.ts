@@ -15,6 +15,20 @@ describe("LFGPost.isTeamType", () => {
 	});
 });
 
+describe("LFGPost.shownTeamMemberIds", () => {
+	const teamMemberIds = [1, 2, 3, 4];
+
+	test.each([
+		{ why: "the author with nobody picked", pickedIds: [], expected: [2] },
+		{ why: "the picked in team order", pickedIds: [4, 1], expected: [1, 2, 4] },
+		{ why: "non-members dropped", pickedIds: [3, 99], expected: [2, 3] },
+	])("$why", ({ pickedIds, expected }) => {
+		expect(
+			LFGPost.shownTeamMemberIds({ authorId: 2, pickedIds, teamMemberIds }),
+		).toEqual(expected);
+	});
+});
+
 describe("LFGPost.isCoachingOffer", () => {
 	test("only a coach looking for a team offers coaching", () => {
 		expect(LFG.types.filter(LFGPost.isCoachingOffer)).toEqual([

@@ -1,6 +1,7 @@
 import { ChevronLeft } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { type MetaFunction, useLoaderData } from "react-router";
+import * as R from "remeda";
 import { LinkButton } from "~/components/elements/Button";
 import { Label } from "~/components/Label";
 import { Main } from "~/components/Main";
@@ -10,7 +11,7 @@ import { MatchProfileSummary } from "~/features/match-profile/components/MatchPr
 import { PLUS_TIERS } from "~/features/plus-suggestions/plus-suggestions-constants";
 import { FormField } from "~/form/FormField";
 import { SendouForm, useFormFieldContext } from "~/form/SendouForm";
-import type { SelectOption } from "~/form/types";
+import type { FormFieldItemsWithImage, SelectOption } from "~/form/types";
 import type { UnifiedLanguageCode } from "~/modules/i18n/config";
 import { useHasRole } from "~/modules/permissions/hooks";
 import { metaTags, ogPageImage } from "~/utils/remix";
@@ -33,7 +34,7 @@ export const meta: MetaFunction = (args) => {
 };
 
 export const handle: SendouRouteHandle = {
-	i18n: ["lfg"],
+	i18n: ["lfg", "team"],
 	breadcrumb: () => ({
 		imgPath: navIconUrl("lfg"),
 		href: LFG_PAGE,
@@ -96,6 +97,7 @@ export default function LFGNewPostPage() {
 					type: data.postToEdit?.type ?? availableTypes[0],
 					timezone: data.postToEdit?.timezone ?? browserTimezone(),
 					postText: data.postToEdit?.text ?? "",
+					teamMemberIds: defaultTeamMemberIds(data, user?.id),
 					plusTierVisibility: data.postToEdit?.plusTierVisibility
 						? String(data.postToEdit.plusTierVisibility)
 						: null,
@@ -109,6 +111,7 @@ export default function LFGNewPostPage() {
 				/>
 				<FormField name="timezone" options={timezoneOptions} />
 				<FormField name="postText" />
+				<ConditionalTeamMembers />
 				<ConditionalFields
 					isPlusServerMember={isPlusServerMember}
 					plusTierOptions={plusTierOptions}
@@ -135,6 +138,39 @@ function ConditionalFields({
 	) : null;
 }
 
+function ConditionalTeamMembers() {
+	const { t } = useTranslation(["team"]);
+	const data = useLoaderData<typeof loader>();
+	const user = useUser();
+	const { values } = useFormFieldContext();
+	const type = values.type as Tables["LFGPost"]["type"];
+
+	if (!data.team || !LFGPost.isTeamType(type)) {
+		return null;
+	}
+
+	const membersCurrentUserFirst = R.sortBy(
+		data.team.members,
+		(member) => member.id !== user?.id,
+	);
+
+	const options: FormFieldItemsWithImage<string> = membersCurrentUserFirst.map(
+		(member) => {
+			const role =
+				member.customRole ||
+				(member.role ? t(`team:roles.${member.role}`) : null);
+
+			return {
+				value: String(member.id),
+				label: role ? `${member.username} (${role})` : member.username,
+				disabled: member.id === user?.id,
+			};
+		},
+	);
+
+	return <FormField name="teamMemberIds" options={options} />;
+}
+
 function ConditionalWeaponPool() {
 	const { values } = useFormFieldContext();
 	const type = values.type as Tables["LFGPost"]["type"];
@@ -152,6 +188,23 @@ function WeaponPool() {
 			<MatchProfileSummary weaponPool={data.weaponPool} />
 		</div>
 	);
+}
+
+function defaultTeamMemberIds(
+	data: ReturnType<typeof useLoaderData<typeof loader>>,
+	userId: number | undefined,
+) {
+	const members = data.team?.members ?? [];
+	const editedPostIds = data.postToEdit?.teamMemberIds;
+
+	const isShown = (member: (typeof members)[number]) => {
+		if (member.id === userId) return true;
+		if (editedPostIds) return editedPostIds.includes(member.id);
+
+		return Boolean(data.postToEdit) || member.isOnRoster;
+	};
+
+	return members.filter(isShown).map((member) => String(member.id));
 }
 
 const useAvailablePostTypes = () => {

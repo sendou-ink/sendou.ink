@@ -219,6 +219,7 @@
 	"labels.start": "Start",
 	"labels.end": "End",
 	"labels.members": "Members",
+	"labels.lfgTeamMembers": "Team members shown on the post",
 	"labels.participants": "Participants",
 	"options.participants.all": "Everyone",
 	"options.participants.selected": "Selected members",

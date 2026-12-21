@@ -173,7 +173,7 @@ export function CheckboxGroupFormField<V extends string>({
 							value={item.value}
 							checked={value.includes(item.value)}
 							onChange={(e) => handleChange(item.value, e.target.checked)}
-							disabled={disabled}
+							disabled={disabled || item.disabled}
 							aria-invalid={ariaInvalid}
 						/>
 						<label

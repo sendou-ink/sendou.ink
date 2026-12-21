@@ -312,6 +312,7 @@ describe("findMainTeamByUserId", () => {
 		const team = await TeamRepository.findMainTeamByUserId(userId());
 
 		expect(team?.name).toBe("Main team");
+		expect(team?.members.map((member) => member.id)).toEqual([userId()]);
 	});
 
 	test("returns undefined for a user without a team", async () => {

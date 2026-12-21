@@ -2,6 +2,7 @@ import { type ExpressionBuilder, sql } from "kysely";
 import { db } from "~/db/sql";
 import type { Tables } from "~/db/tables";
 import type { ChatMessageAuthor } from "~/features/chat/chat-types";
+import * as LFGRepository from "~/features/lfg/LFGRepository.server";
 import type { EventNameFilter } from "~/features/tournament-organization/core/Series";
 import {
 	calendarEventNameMatchesSeries,
@@ -1561,24 +1562,27 @@ export function findLFGPostsByAuthorId({
 }
 
 function lfgPostsQuery() {
-	return db
-		.selectFrom("LFGPost")
-		.select((eb) => [
-			"LFGPost.id",
-			"LFGPost.type",
-			"LFGPost.authorId",
-			"LFGPost.teamId",
-			"LFGPost.text",
-			"LFGPost.timezone",
-			"LFGPost.languages",
-			"LFGPost.updatedAt",
-			jsonArrayFrom(
-				eb
-					.selectFrom("TeamMemberWithSecondary")
-					.select("TeamMemberWithSecondary.userId")
-					.whereRef("TeamMemberWithSecondary.teamId", "=", "LFGPost.teamId"),
-			).as("teamMembers"),
-		]);
+	return db.selectFrom("LFGPost").select((eb) => [
+		"LFGPost.id",
+		"LFGPost.type",
+		"LFGPost.authorId",
+		"LFGPost.teamId",
+		"LFGPost.text",
+		"LFGPost.timezone",
+		"LFGPost.languages",
+		"LFGPost.updatedAt",
+		jsonArrayFrom(
+			eb
+				.selectFrom("TeamMemberWithSecondary")
+				.select("TeamMemberWithSecondary.userId")
+				.whereRef("TeamMemberWithSecondary.teamId", "=", "LFGPost.teamId")
+				.where((memberEb) =>
+					LFGRepository.isShownTeamMember(
+						memberEb.ref("TeamMemberWithSecondary.userId"),
+					),
+				),
+		).as("teamMembers"),
+	]);
 }
 
 export function findWeaponPoolByUserId(userId: number) {

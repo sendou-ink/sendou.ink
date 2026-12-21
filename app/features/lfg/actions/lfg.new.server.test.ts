@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import * as LFGPostFactory from "~/db/seed/factories/LFGPostFactory";
+import * as TeamFactory from "~/db/seed/factories/TeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import type { Tables } from "~/db/tables";
 import { assertResponseErrored, withUserId, wrappedAction } from "~/utils/Test";
@@ -20,10 +21,12 @@ const submitPost = ({
 	type = "PLAYER_FOR_TEAM",
 	plusTierVisibility = null,
 	postId,
+	teamMemberIds = [],
 }: {
 	type?: Tables["LFGPost"]["type"];
 	plusTierVisibility?: string | null;
 	postId?: number;
+	teamMemberIds?: number[];
 }) =>
 	lfgNewAction(
 		{
@@ -31,6 +34,7 @@ const submitPost = ({
 			type,
 			timezone: "Europe/Helsinki",
 			postText: "Looking for a team",
+			teamMemberIds: teamMemberIds.map(String),
 			plusTierVisibility,
 			languages: [],
 		},
@@ -142,5 +146,63 @@ describe("lfg new action: post type", () => {
 		const editedPost = (await ownPosts()).find((post) => post.id === postId);
 		expect(editedPost?.type).toBe("PLAYER_FOR_TEAM");
 		expect(editedPost?.text).toBe("Looking for a team");
+	});
+});
+
+describe("lfg new action: team members shown", () => {
+	const teammateId = () => users.id(2);
+	const subId = () => users.id(3);
+	const outsiderId = () => users.id(4);
+
+	beforeEach(async () => {
+		await users.create(4);
+		await TeamFactory.create({
+			memberUserIds: [authorId(), teammateId(), subId()],
+		});
+	});
+
+	const storedTeamMemberIds = async () => {
+		const [post] = await ownPosts();
+
+		return post.teamMemberIds;
+	};
+
+	test("a team post stores the author and the picked teammates", async () => {
+		await submitPost({
+			type: "TEAM_FOR_PLAYER",
+			teamMemberIds: [teammateId()],
+		});
+
+		expect(await storedTeamMemberIds()).toEqual([authorId(), teammateId()]);
+	});
+
+	test("picked users who are not on the team are left out", async () => {
+		await submitPost({
+			type: "TEAM_FOR_PLAYER",
+			teamMemberIds: [outsiderId(), subId()],
+		});
+
+		expect(await storedTeamMemberIds()).toEqual([authorId(), subId()]);
+	});
+
+	test("editing a team post replaces the picked teammates", async () => {
+		await submitPost({
+			type: "TEAM_FOR_SCRIM",
+			teamMemberIds: [teammateId(), subId()],
+		});
+		const [post] = await ownPosts();
+
+		await submitPost({ postId: post.id, teamMemberIds: [teammateId()] });
+
+		expect(await storedTeamMemberIds()).toEqual([authorId(), teammateId()]);
+	});
+
+	test("a post that is not a team type stores no members", async () => {
+		await submitPost({
+			type: "PLAYER_FOR_TEAM",
+			teamMemberIds: [teammateId()],
+		});
+
+		expect(await storedTeamMemberIds()).toBeNull();
 	});
 });

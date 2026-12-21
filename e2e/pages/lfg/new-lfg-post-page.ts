@@ -34,6 +34,11 @@ export class NewLFGPostPage {
 		return this.page.getByLabel(name).uncheck();
 	}
 
+	/** A team member's checkbox of a team post, labeled by their name and role e.g. "Sendou (Flex)". */
+	teammate(label: string) {
+		return this.page.getByLabel(label, { exact: true });
+	}
+
 	async save() {
 		await submit(this.page);
 	}

@@ -1,6 +1,6 @@
 /**
  * The rules of an LFG post. Its type says who is looking for what: a post of a team type is made
- * for the author's main team, a coaching offer is about the author alone and leaves their play
+ * for the author's main team and shows the members the author picked, a coaching offer is about the author alone and leaves their play
  * out. A user keeps one post per type, and a post expires when its author has not bumped it for
  * `LFG.POST_FRESHNESS_DAYS`.
  */
@@ -20,6 +20,22 @@ const BUMP_REMINDER_DAYS = 7;
 /** Whether a post of the type is made for the author's main team, which is attached to it and shown with its members. */
 export function isTeamType(type: LFGType) {
 	return TEAM_TYPES.includes(type);
+}
+
+/** The team members a team post shows, in team order: its author, who is always shown as the team's contact, and the teammates they picked who are on the team. */
+export function shownTeamMemberIds({
+	authorId,
+	pickedIds,
+	teamMemberIds,
+}: {
+	authorId: number;
+	pickedIds: number[];
+	/** Every member of the team, in team order. */
+	teamMemberIds: number[];
+}) {
+	return teamMemberIds.filter(
+		(memberId) => memberId === authorId || pickedIds.includes(memberId),
+	);
 }
 
 /** Whether a post of the type offers coaching: the author's weapons and tier say nothing about it, so they are not shown, it can't be limited to a plus tier and the weapon and tier filters never match it. */

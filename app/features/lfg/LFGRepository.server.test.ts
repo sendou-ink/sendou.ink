@@ -513,3 +513,75 @@ describe("team posts", () => {
 		});
 	});
 });
+
+describe("team posts with picked members", () => {
+	const users = UserFactory.pool();
+	const authorId = () => users.id(1);
+	const pickedId = () => users.id(2);
+	const subId = () => users.id(3);
+
+	beforeEach(async () => {
+		await users.create(3);
+		await UserFactory.grant(subId(), {
+			plusTier: 1,
+			matchProfile: { weaponPool: [{ id: 40, isFavorite: false }] },
+		});
+	});
+
+	const createPost = async (teamMemberIds: number[] | null) => {
+		const team = await TeamFactory.create({
+			memberUserIds: [authorId(), subId(), pickedId()],
+		});
+
+		return LFGPostFactory.create({
+			type: "TEAM_FOR_PLAYER",
+			authorId: authorId(),
+			teamId: team.id,
+			teamMemberIds: teamMemberIds ? JSON.stringify(teamMemberIds) : null,
+		});
+	};
+
+	const shownMemberIds = async () => {
+		const { items } = await withNoUser(() =>
+			LFGRepository.findBoardPage({
+				filters: NO_FILTERS,
+				page: 1,
+				pageSize: 100,
+				containingPostId: null,
+			}),
+		);
+
+		return items[0].team?.members.map((member) => member.id);
+	};
+
+	test("shows only the picked members, in team order", async () => {
+		await createPost([pickedId(), authorId()]);
+
+		expect(await shownMemberIds()).toEqual([authorId(), pickedId()]);
+	});
+
+	test("shows the whole team when no members were picked", async () => {
+		await createPost(null);
+
+		expect(await shownMemberIds()).toEqual([authorId(), subId(), pickedId()]);
+	});
+
+	test("filters by the picked members only", async () => {
+		await createPost([authorId(), pickedId()]);
+
+		expect(await withNoUser(() => boardPostIds({ weapons: [40] }))).toEqual([]);
+		expect(await withNoUser(() => boardPostIds({ plusTier: 1 }))).toEqual([]);
+	});
+
+	test("participant ids leave out members who were not picked", async () => {
+		await createPost([authorId(), pickedId()]);
+
+		const [post] = await withNoUser(() =>
+			LFGRepository.findAllVisibleParticipantIds(),
+		);
+
+		expect(new Set(post.participantIds)).toEqual(
+			new Set([authorId(), pickedId()]),
+		);
+	});
+});

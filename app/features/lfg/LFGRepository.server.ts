@@ -1,7 +1,8 @@
 /**
  * Queries of LFG posts (`LFGPost`). Every read goes through the same visibility rule (see
- * `findBoardPage`), and a post carries its author and, for a team type, its team with the members,
- * each with their weapon pool and plus tier, the things the board shows and filters by.
+ * `findBoardPage`), and a post carries its author and, for a team type, its team with the members
+ * the post shows (`teamMemberIds`, see {@link isShownTeamMember}), each with their weapon pool and
+ * plus tier, the things the board shows and filters by.
  */
 
 import { sub } from "date-fns";
@@ -137,7 +138,10 @@ export async function findAllVisibleParticipantIds() {
 				eb
 					.selectFrom("TeamMemberWithSecondary")
 					.select("TeamMemberWithSecondary.userId")
-					.whereRef("TeamMemberWithSecondary.teamId", "=", "LFGPost.teamId"),
+					.whereRef("TeamMemberWithSecondary.teamId", "=", "LFGPost.teamId")
+					.where((memberEb) =>
+						isShownTeamMember(memberEb.ref("TeamMemberWithSecondary.userId")),
+					),
 			).as("teamMembers"),
 		])
 		.where((eb) => isVisibleTo(eb, viewerId))
@@ -173,6 +177,7 @@ export function updatePost(
 		.updateTable("LFGPost")
 		.set({
 			teamId: args.teamId,
+			teamMemberIds: args.teamMemberIds,
 			text: args.text,
 			timezone: args.timezone,
 			type: args.type,
@@ -220,6 +225,11 @@ export function deleteTeamPostsByAuthorId(
 		.execute();
 }
 
+/** Whether the team member is one the `LFGPost` in scope shows: the picked ones, or all of them when none were picked. */
+export function isShownTeamMember(userId: Expression<number>) {
+	return sql<SqlBool>`("LFGPost"."teamMemberIds" is null or ${userId} in (select "value" from json_each("LFGPost"."teamMemberIds")))`;
+}
+
 function postsQuery() {
 	return db
 		.selectFrom("LFGPost")
@@ -232,6 +242,7 @@ function postsQuery() {
 			"LFGPost.updatedAt",
 			"LFGPost.plusTierVisibility",
 			"LFGPost.languages",
+			"LFGPost.teamMemberIds",
 			jsonObjectFrom(
 				eb
 					.selectFrom("User")
@@ -271,7 +282,13 @@ function postsQuery() {
 									"PlusTier.tier as plusTier",
 									matchProfileWeapons(innestEb).as("weaponPool"),
 								])
-								.whereRef("TeamMemberWithSecondary.teamId", "=", "Team.id"),
+								.whereRef("TeamMemberWithSecondary.teamId", "=", "Team.id")
+								.where((memberEb) =>
+									isShownTeamMember(
+										memberEb.ref("TeamMemberWithSecondary.userId"),
+									),
+								)
+								.orderBy("TeamMemberWithSecondary.order", "asc"),
 						).as("members"),
 					])
 					.whereRef("Team.id", "=", "LFGPost.teamId"),
@@ -380,7 +397,7 @@ function filteredBoardPosts(filters: BoardFilters, viewerId: number | null) {
 	return query;
 }
 
-/** The author matches or the post's team has a member who does. */
+/** The author matches or one of the members the post shows does. */
 function hasParticipant(
 	eb: ExpressionBuilder<DB, "LFGPost">,
 	matches: (userId: Expression<number>) => Expression<SqlBool>,
@@ -393,7 +410,10 @@ function hasParticipant(
 				.select("TeamMemberWithSecondary.userId")
 				.whereRef("TeamMemberWithSecondary.teamId", "=", "LFGPost.teamId")
 				.where((memberEb) =>
-					matches(memberEb.ref("TeamMemberWithSecondary.userId")),
+					memberEb.and([
+						isShownTeamMember(memberEb.ref("TeamMemberWithSecondary.userId")),
+						matches(memberEb.ref("TeamMemberWithSecondary.userId")),
+					]),
 				),
 		),
 	]);

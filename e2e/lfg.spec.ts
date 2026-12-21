@@ -82,6 +82,47 @@ test.describe("LFG", () => {
 			).toBeVisible();
 		});
 
+		/** The author picks which teammates the post shows, the ones on the roster picked to begin with. The author is always shown. */
+		test("a team post shows only the teammates picked for it", async ({
+			page,
+			factories,
+		}) => {
+			const benchwarmer = await factories.UserFactory.create({
+				defaultName: "Benchwarmer",
+			});
+			await factories.TeamFactory.create(
+				{
+					name: TEAM_NAME,
+					memberUserIds: [NZAP_TEST_ID, ADMIN_ID, benchwarmer.id],
+				},
+				{ roles: { [benchwarmer.id]: "SUB" } },
+			);
+
+			await impersonate(page, NZAP_TEST_ID);
+			const newPost = new NewLFGPostPage(page);
+			await newPost.goto();
+			await newPost.form.select("type", "Looking for players (Alliance Rogue)");
+			await expect(newPost.teammate("N-ZAP")).toBeChecked();
+			await expect(newPost.teammate("N-ZAP")).toBeDisabled();
+			await expect(newPost.teammate("Sendou")).toBeChecked();
+			await expect(newPost.teammate("Benchwarmer (Sub)")).not.toBeChecked();
+
+			await newPost.teammate("Sendou").uncheck();
+			await newPost.form.fill("postText", "just the two of us");
+			await newPost.save();
+
+			const lfg = new LFGPage(page);
+			await expect(
+				lfg.postCardText("just the two of us", "N-ZAP"),
+			).toBeVisible();
+			await expect(
+				lfg.postCardText("just the two of us", "Sendou"),
+			).toHaveCount(0);
+			await expect(
+				lfg.postCardText("just the two of us", "Benchwarmer"),
+			).toHaveCount(0);
+		});
+
 		/** A user keeps one post per type, and the team types are only offered to a member of a team. */
 		test("offers only the types the user can still post", async ({
 			page,
