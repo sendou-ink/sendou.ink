@@ -4,6 +4,8 @@
  */
 
 import { redirect } from "react-router";
+import * as R from "remeda";
+import * as Bans from "~/features/ban/core/Bans.server";
 import * as ChatRepository from "~/features/chat/ChatRepository.server";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import * as RouteChatRooms from "~/features/chat/RouteChatRooms.server";
@@ -84,7 +86,13 @@ export async function load({
 	const posts =
 		status === "RESOLVED"
 			? rows
-			: HelpdeskPost.sortUnresolvedForViewer(rows, { isAdmin: isSiteAdmin });
+			: HelpdeskPost.sortUnresolvedForViewer(
+					rows.map((row) => ({
+						...row,
+						isAuthorBannedByStaff: Bans.isBannedByStaff(row.author.id),
+					})),
+					{ isAdmin: isSiteAdmin },
+				).map((post) => R.omit(post, ["isAuthorBannedByStaff"]));
 
 	const unreadCountByRoomId = new Map(
 		(

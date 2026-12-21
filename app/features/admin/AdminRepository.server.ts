@@ -987,22 +987,41 @@ export async function forcePatron(args: {
 		.execute();
 }
 
+/** The users with a `User.banned` value, by user id. `isBannedByStaff` tells a ban staff gave from an automatic one. */
 export async function findAllBannedUsers() {
 	const rows = await db
 		.selectFrom("User")
-		.select([
+		.select((eb) => [
 			"User.id as userId",
 			"User.banned",
 			"User.bannedReason",
 			"User.isHelpdeskRevoked",
+			eb
+				.selectFrom("BanLog")
+				.select("BanLog.banned")
+				.whereRef("BanLog.userId", "=", "User.id")
+				.orderBy("BanLog.createdAt", "desc")
+				.orderBy("BanLog.id", "desc")
+				.limit(1)
+				.as("latestLoggedBanned"),
 		])
 		.where("User.banned", "!=", 0)
 		.execute();
 
-	const result: Map<number, (typeof rows)[number]> = new Map();
+	const result = new Map<
+		number,
+		Omit<(typeof rows)[number], "latestLoggedBanned"> & {
+			isBannedByStaff: boolean;
+		}
+	>();
 
-	for (const row of rows) {
-		result.set(row.userId, row);
+	for (const { latestLoggedBanned, ...row } of rows) {
+		result.set(row.userId, {
+			...row,
+			isBannedByStaff:
+				BanStatus.sourceLogOf(row.banned, { banned: latestLoggedBanned }) !==
+				null,
+		});
 	}
 
 	return result;

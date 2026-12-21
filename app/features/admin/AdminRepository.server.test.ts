@@ -671,6 +671,36 @@ describe("findAllBannedUsers", () => {
 		expect(result.get(permanent.id)?.banned).toBe(1);
 		expect(result.get(temporary.id)?.banned).toBeGreaterThan(1);
 	});
+
+	test("tells a ban staff gave from an automatic one", async () => {
+		const byStaff = await createBannedUser("By staff");
+		const automatic = await UserFactory.create(null, {
+			ban: { banned: 1, bannedReason: null, bannedByUserId: null },
+		});
+
+		const result = await AdminRepository.findAllBannedUsers();
+
+		expect(result.get(byStaff.id)?.isBannedByStaff).toBe(true);
+		expect(result.get(automatic.id)?.isBannedByStaff).toBe(false);
+	});
+
+	test("an automatic ban after a staff ban was lifted isn't staff's", async () => {
+		const user = await createBannedUser("By staff");
+		await AdminRepository.unbanUser({
+			userId: user.id,
+			unbannedByUserId: admin.id,
+		});
+		await AdminRepository.banUser({
+			userId: user.id,
+			banned: 1,
+			bannedReason: null,
+			bannedByUserId: null,
+		});
+
+		const result = await AdminRepository.findAllBannedUsers();
+
+		expect(result.get(user.id)?.isBannedByStaff).toBe(false);
+	});
 });
 
 describe("banUser", () => {

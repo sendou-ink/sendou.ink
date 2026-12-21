@@ -85,7 +85,11 @@ export async function load(
 			handlerActions:
 				canHandle && user
 					? HelpdeskPost.handlerActionsOf(
-							{ ...post, authorBanStatus },
+							{
+								...post,
+								authorBanStatus,
+								isAuthorBannedByStaff: Bans.isBannedByStaff(post.authorId),
+							},
 							{ id: user.id, isAdmin: isAdmin(user) },
 						)
 					: [],

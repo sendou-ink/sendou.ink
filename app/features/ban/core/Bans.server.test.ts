@@ -45,6 +45,41 @@ describe("Bans.isBanned", () => {
 	});
 });
 
+describe("Bans.isBannedByStaff", () => {
+	beforeEach(async () => {
+		await users.create(2);
+	});
+
+	test("is false for a user who was never banned", async () => {
+		await Bans.refresh();
+
+		expect(Bans.isBannedByStaff(userId())).toBe(false);
+	});
+
+	test("is true for a ban staff gave", async () => {
+		await banUntil(1);
+		await Bans.refresh();
+
+		expect(Bans.isBannedByStaff(userId())).toBe(true);
+	});
+
+	test("is false for an automatic ban", async () => {
+		await UserFactory.grant(userId(), {
+			ban: { banned: 1, bannedReason: null, bannedByUserId: null },
+		});
+		await Bans.refresh();
+
+		expect(Bans.isBannedByStaff(userId())).toBe(false);
+	});
+
+	test("is false once a timed ban staff gave has lifted", async () => {
+		await banUntil(subDays(new Date(), 1));
+		await Bans.refresh();
+
+		expect(Bans.isBannedByStaff(userId())).toBe(false);
+	});
+});
+
 describe("Bans.refresh", () => {
 	beforeEach(async () => {
 		await users.create(2);

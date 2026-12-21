@@ -34,7 +34,7 @@ export const SITE_HELPDESK_CATEGORIES = [
 	"OTHER",
 ] as const;
 
-/** Site categories only the admin answers, resolves and reopens; the other staff keep to internal notes. */
+/** Site categories only the admin answers, resolves and reopens while staff banned the requester (see `HelpdeskPost.answererIdsOf`); the other staff keep to internal notes. */
 export const ADMIN_ANSWERED_CATEGORIES: HelpdeskCategory[] = ["BAN_APPEAL"];
 
 /** Categories of a tournament's helpdesk, in the order they are offered in the category picker. */

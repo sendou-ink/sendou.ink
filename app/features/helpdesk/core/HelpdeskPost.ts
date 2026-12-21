@@ -63,10 +63,11 @@ export function newPostBlockReason({
 
 /**
  * Who of the post's handlers answer it: reply in its thread, take it and resolve or reopen it. Every handler,
- * except on a site post of a category the admin answers (a ban appeal), where only the admin does.
+ * except on a site post of a category the admin answers (a ban appeal) while its author is under a ban staff
+ * gave, where only the admin does. An automatic ban (a friend code another account has) is every handler's.
  */
 export function answererIdsOf(
-	post: { tournamentId: number | null; category: HelpdeskCategory },
+	post: AdminAnsweredInput,
 	handlerIds: number[],
 ): number[] {
 	return isAdminAnswered(post) ? [ADMIN_ID] : handlerIds;
@@ -79,9 +80,7 @@ export function answererIdsOf(
  * doesn't answer the post (see {@link answererIdsOf}) can only revoke a banned requester's helpdesk access.
  */
 export function handlerActionsOf(
-	post: {
-		tournamentId: number | null;
-		category: HelpdeskCategory;
+	post: AdminAnsweredInput & {
 		resolvedAt: number | null;
 		assignedUserId: number | null;
 		isEscalated: number | boolean;
@@ -119,13 +118,11 @@ export function handlerActionsOf(
 
 /**
  * Orders an inbox's unresolved posts for the viewer, oldest first. The admin gets the posts escalated to
- * them or only they answer first, then the ones by supporters.
+ * them or only they answer (see {@link answererIdsOf}) first, then the ones by supporters.
  */
 export function sortUnresolvedForViewer<
-	T extends {
+	T extends AdminAnsweredInput & {
 		id: number;
-		tournamentId: number | null;
-		category: HelpdeskCategory;
 		createdAt: number;
 		isEscalated: number | boolean;
 		authorPatronTier: number | null;
@@ -146,12 +143,17 @@ export function sortUnresolvedForViewer<
 	);
 }
 
-function isAdminAnswered(post: {
+interface AdminAnsweredInput {
 	tournamentId: number | null;
 	category: HelpdeskCategory;
-}) {
+	/** Whether the author is banned right now by a ban staff gave, not an automatic one. */
+	isAuthorBannedByStaff: boolean;
+}
+
+function isAdminAnswered(post: AdminAnsweredInput) {
 	return (
 		post.tournamentId === null &&
-		ADMIN_ANSWERED_CATEGORIES.includes(post.category)
+		ADMIN_ANSWERED_CATEGORIES.includes(post.category) &&
+		post.isAuthorBannedByStaff
 	);
 }

@@ -134,7 +134,7 @@ test.describe("Ban", () => {
 
 	/**
 	 * A banned user can still reach the staff on the site helpdesk: filing requests (a ban appeal among them, which
-	 * only Sendou answers) and talking in their threads, while every other page keeps sending them to the suspended
+	 * only Sendou answers when staff gave the ban) and talking in their threads, while every other page keeps sending them to the suspended
 	 * page. Staff resolving a request with "Resolve & revoke access" takes that away until the ban ends.
 	 */
 	test.describe("Helpdesk while banned", () => {
@@ -227,7 +227,8 @@ test.describe("Ban", () => {
 
 	/**
 	 * A friend code can belong to only one account: a user submitting one another account already has is
-	 * banned without an end, to be sorted out (e.g. by merging the accounts) by staff.
+	 * banned without an end, to be sorted out (e.g. by merging the accounts) by staff. Any staff member answers
+	 * their ban appeal, not only Sendou.
 	 */
 	test.describe("Automatic ban", () => {
 		test("submitting a friend code another account already has bans the user", async ({
@@ -235,18 +236,48 @@ test.describe("Ban", () => {
 			factories,
 		}) => {
 			await factories.UserFactory.setFriendCode(ADMIN_ID, FRIEND_CODE);
+			const postPage = new HelpdeskPostPage(page);
+			let postId = 0;
 
-			await impersonate(page, NZAP_TEST_ID);
-			const editProfile = new UserEditProfilePage(page);
-			await editProfile.goto(NZAP_TEST_ID);
-			await editProfile.setFriendCode(FRIEND_CODE);
+			await test.step("N-ZAP is banned for the friend code", async () => {
+				await impersonate(page, NZAP_TEST_ID);
+				const editProfile = new UserEditProfilePage(page);
+				await editProfile.goto(NZAP_TEST_ID);
+				await editProfile.setFriendCode(FRIEND_CODE);
 
-			const suspended = new SuspendedPage(page);
-			await expect(page).toHaveURL(SUSPENDED_PAGE);
-			await expect(
-				suspended.reason(/^Reason: \[automatic ban\]/),
-			).toBeVisible();
-			await expect(suspended.locators.noEndTime).toBeVisible();
+				const suspended = new SuspendedPage(page);
+				await expect(page).toHaveURL(SUSPENDED_PAGE);
+				await expect(
+					suspended.reason(/^Reason: \[automatic ban\]/),
+				).toBeVisible();
+				await expect(suspended.locators.noEndTime).toBeVisible();
+			});
+
+			await test.step("N-ZAP appeals the ban on the helpdesk", async () => {
+				const newPost = new NewHelpdeskPostPage(page);
+				await newPost.goto();
+				await newPost.pickCategory("Ban appeal");
+				await newPost.banAppealForm.fill("message", "It is my old account");
+				await newPost.send();
+
+				await expect(postPage.detail.locators.status).toHaveText(
+					"Waiting for staff",
+				);
+				postId = postPage.postId();
+			});
+
+			await test.step("A staff member answers the appeal", async () => {
+				const staff = await factories.UserFactory.createStaff();
+				await impersonate(page, staff.id);
+				await postPage.goto(postId);
+
+				await expect(postPage.detail.fact("Banned by")).toHaveText(
+					"Automatic ban",
+				);
+				await postPage.detail.reply("Merging the accounts now");
+				await postPage.detail.resolve();
+				await expect(postPage.detail.locators.status).toHaveText("Resolved");
+			});
 		});
 	});
 });

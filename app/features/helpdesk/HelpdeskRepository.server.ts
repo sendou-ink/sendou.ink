@@ -5,6 +5,7 @@ import { db } from "~/db/sql";
 import type { DB, Tables, TablesInsertable } from "~/db/tables";
 import { SITE_STAFF_IDS } from "~/features/admin/admin-constants";
 import { actorId } from "~/features/auth/core/user.server";
+import * as Bans from "~/features/ban/core/Bans.server";
 import * as ChatRepository from "~/features/chat/ChatRepository.server";
 import * as ImageRepository from "~/features/img-upload/ImageRepository.server";
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
@@ -32,8 +33,8 @@ export const INBOX_RESOLVED_PAGE_SIZE = 12;
  * (the author, on a tournament post their team, and the added users), its handlers and the site staff may
  * view it, the author may cancel it while it is unresolved and the requesters may add images to it while it
  * is unresolved.
- * `ANSWER` (replying, taking, resolving and reopening it) is every handler's but on a ban appeal only the
- * admin's, see `HelpdeskPost.answererIdsOf`.
+ * `ANSWER` (replying, taking, resolving and reopening it) is every handler's but on a ban appeal of a user
+ * staff banned only the admin's, see `HelpdeskPost.answererIdsOf`.
  * The images are never validated, so only show them to who may view the post.
  */
 export async function findById(id: number) {
@@ -120,7 +121,13 @@ export async function findById(id: number) {
 		permissions: {
 			VIEW: R.unique([...requesterIds, ...handlerIds, ...SITE_STAFF_IDS]),
 			HANDLE: handlerIds,
-			ANSWER: HelpdeskPost.answererIdsOf(post, handlerIds),
+			ANSWER: HelpdeskPost.answererIdsOf(
+				{
+					...post,
+					isAuthorBannedByStaff: Bans.isBannedByStaff(post.authorId),
+				},
+				handlerIds,
+			),
 			CANCEL: post.resolvedAt === null ? [post.authorId] : [],
 			ADD_IMAGES: post.resolvedAt === null ? requesterIds : [],
 		},

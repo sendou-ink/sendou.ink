@@ -28,7 +28,10 @@ import {
 	broadcastDesignPage,
 	broadcastProgramPage,
 } from "~/features/broadcast/broadcast-urls";
-import { tournamentHelpdeskPage } from "~/features/helpdesk/helpdesk-urls";
+import {
+	helpdeskPostPage,
+	tournamentHelpdeskPage,
+} from "~/features/helpdesk/helpdesk-urls";
 import * as LobbyProgression from "~/features/lobbies/core/LobbyProgression.server";
 import * as LobbySet from "~/features/lobbies/core/LobbySet";
 import * as LobbyMatchRepository from "~/features/lobbies/LobbyMatchRepository.server";
@@ -1345,7 +1348,7 @@ const SCENARIOS: Scenario[] = [
 		id: "banned-user",
 		title: "Banned user",
 		description:
-			"Banned by an admin, so every page but the helpdesk sends you to the suspended page.",
+			"Banned by an admin or automatically (a friend code another account has), so every page but the helpdesk sends you to the suspended page. Optionally with a ban appeal filed.",
 		category: "Users & teams",
 		params: {
 			duration: selectParam(
@@ -1356,18 +1359,48 @@ const SCENARIOS: Scenario[] = [
 				],
 				"one-day",
 			),
+			bannedBy: selectParam(
+				"Banned by",
+				[
+					{ value: "admin", label: "Admin" },
+					{ value: "automatic", label: "Automatic ban" },
+				],
+				"admin",
+			),
+			appeal: selectParam(
+				"Ban appeal",
+				[
+					{ value: "none", label: "None" },
+					{ value: "filed", label: "Filed" },
+				],
+				"none",
+			),
 		},
-		run: async ({ duration }) => {
+		run: async ({ duration, bannedBy, appeal }) => {
 			const user = await UserFactory.create(
 				{ discordId: freshDiscordId() },
 				{
 					ban: {
 						banned: duration === "permanent" ? 1 : addDays(new Date(), 1),
-						bannedReason: "Made up by the dev tools",
-						bannedByUserId: ADMIN_ID,
+						bannedReason:
+							bannedBy === "automatic"
+								? "[automatic ban] This friend code is already in use by some other account."
+								: "Made up by the dev tools",
+						bannedByUserId: bannedBy === "automatic" ? null : ADMIN_ID,
 					},
 				},
 			);
+
+			if (appeal === "filed") {
+				const post = await HelpdeskPostFactory.create({
+					authorId: user.id,
+					category: "BAN_APPEAL",
+					message:
+						"I used to play on another account and added its friend code here, please merge them.",
+				});
+
+				return { userId: user.id, path: helpdeskPostPage(post.id) };
+			}
 
 			return { userId: user.id, path: "/" };
 		},

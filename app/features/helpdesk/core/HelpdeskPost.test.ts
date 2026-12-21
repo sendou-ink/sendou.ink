@@ -280,18 +280,46 @@ describe("HelpdeskPost.handlerActionsOf", () => {
 			isAdmin: false,
 			expected: [],
 		},
+		{
+			why: "other staff answer an appeal of an automatic ban like any post",
+			post: {
+				resolvedAt: null,
+				assignedUserId: null,
+				isEscalated: 0,
+				authorBanStatus: "BANNED" as const,
+			},
+			category: "BAN_APPEAL" as const,
+			isAuthorBannedByStaff: false,
+			isAdmin: false,
+			expected: [
+				"ASSIGN_TO_ME",
+				"RESOLVE",
+				"RESOLVE_AND_REVOKE_HELPDESK",
+				"ADD_PARTICIPANT",
+				"ESCALATE",
+			],
+		},
+		{
+			why: "other staff reopen a ban appeal once its author is no longer banned",
+			post: { resolvedAt: 100, assignedUserId: null, isEscalated: 0 },
+			category: "BAN_APPEAL" as const,
+			isAuthorBannedByStaff: false,
+			isAdmin: false,
+			expected: ["REOPEN"],
+		},
 	])(
 		"$why",
 		({
 			post,
 			tournamentId = null,
 			category = "OTHER" as HelpdeskCategory,
+			isAuthorBannedByStaff = true,
 			isAdmin,
 			expected,
 		}) => {
 			expect(
 				HelpdeskPost.handlerActionsOf(
-					{ ...post, tournamentId, category },
+					{ ...post, tournamentId, category, isAuthorBannedByStaff },
 					{ id: handlerId, isAdmin },
 				),
 			).toEqual(expected);
@@ -310,10 +338,17 @@ describe("HelpdeskPost.answererIdsOf", () => {
 			expected: handlerIds,
 		},
 		{
-			why: "a ban appeal",
+			why: "a ban appeal of a user staff banned",
 			tournamentId: null,
 			category: "BAN_APPEAL" as const,
 			expected: [ADMIN_ID],
+		},
+		{
+			why: "a ban appeal of an automatic ban",
+			tournamentId: null,
+			category: "BAN_APPEAL" as const,
+			isAuthorBannedByStaff: false,
+			expected: handlerIds,
 		},
 		{
 			why: "a tournament post",
@@ -321,11 +356,17 @@ describe("HelpdeskPost.answererIdsOf", () => {
 			category: "OTHER" as const,
 			expected: handlerIds,
 		},
-	])("$why", ({ tournamentId, category, expected }) => {
-		expect(
-			HelpdeskPost.answererIdsOf({ tournamentId, category }, handlerIds),
-		).toEqual(expected);
-	});
+	])(
+		"$why",
+		({ tournamentId, category, isAuthorBannedByStaff = true, expected }) => {
+			expect(
+				HelpdeskPost.answererIdsOf(
+					{ tournamentId, category, isAuthorBannedByStaff },
+					handlerIds,
+				),
+			).toEqual(expected);
+		},
+	);
 });
 
 describe("HelpdeskPost.sortUnresolvedForViewer", () => {
@@ -336,16 +377,19 @@ describe("HelpdeskPost.sortUnresolvedForViewer", () => {
 			isEscalated = 0,
 			authorPatronTier = null,
 			category = "OTHER",
+			isAuthorBannedByStaff = true,
 		}: {
 			createdAt?: number;
 			isEscalated?: number;
 			authorPatronTier?: number | null;
 			category?: HelpdeskCategory;
+			isAuthorBannedByStaff?: boolean;
 		} = {},
 	) => ({
 		id,
 		tournamentId: null,
 		category,
+		isAuthorBannedByStaff,
 		createdAt,
 		isEscalated,
 		authorPatronTier,
@@ -386,6 +430,22 @@ describe("HelpdeskPost.sortUnresolvedForViewer", () => {
 				{ isAdmin: true },
 			).map((p) => p.id),
 		).toEqual([3, 2, 1]);
+	});
+
+	test("the admin gets an appeal of an automatic ban in the usual order", () => {
+		expect(
+			HelpdeskPost.sortUnresolvedForViewer(
+				[
+					post(1, { createdAt: 100 }),
+					post(2, {
+						createdAt: 300,
+						category: "BAN_APPEAL",
+						isAuthorBannedByStaff: false,
+					}),
+				],
+				{ isAdmin: true },
+			).map((p) => p.id),
+		).toEqual([1, 2]);
 	});
 
 	test("posts filed in the same second keep the order they were filed in", () => {

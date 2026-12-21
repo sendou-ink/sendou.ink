@@ -12,6 +12,11 @@ export function isBanned(userId: number) {
 	return BanStatus.isActive(bannedUsers.get(userId)?.banned);
 }
 
+/** Whether the user is banned right now by a ban staff gave, not an automatic one, as of the last `refresh`. */
+export function isBannedByStaff(userId: number) {
+	return isBanned(userId) && Boolean(bannedUsers.get(userId)?.isBannedByStaff);
+}
+
 /** Whether staff revoked the banned user's access to the site helpdesk, as of the last `refresh`. */
 export function isHelpdeskRevoked(userId: number) {
 	return Boolean(bannedUsers.get(userId)?.isHelpdeskRevoked);

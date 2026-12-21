@@ -852,6 +852,56 @@ describe("a ban appeal", () => {
 	});
 });
 
+describe("a ban appeal of an automatic ban", () => {
+	let appealId: number;
+	let appealRoomId: number;
+
+	beforeEach(async () => {
+		await UserFactory.grant(requesterId(), {
+			ban: {
+				banned: 1,
+				bannedReason: "[automatic ban] Friend code already in use",
+				bannedByUserId: null,
+			},
+		});
+		await Bans.refresh();
+		const appeal = await HelpdeskPostFactory.create({
+			authorId: requesterId(),
+			category: "BAN_APPEAL",
+		});
+		appealId = appeal.id;
+		appealRoomId = appeal.chatRoomId;
+	});
+
+	test("other staff answer and resolve it", async () => {
+		const staff = await UserFactory.createStaff();
+
+		const data = await loadPost({
+			user: staff.id,
+			params: { id: String(appealId) },
+		});
+		expect(data.banAppeal?.bannedBy).toBeNull();
+		expect(data.handlerActions).toContain("RESOLVE");
+
+		await sendChatMessage(
+			{ publicId: "aaaaaaaaaa", contents: "hello" },
+			{
+				user: staff.id,
+				params: { id: String(appealRoomId) },
+				url: `/api/chat/rooms/${appealRoomId}/messages`,
+			},
+		);
+		await postAction(
+			{ _action: "RESOLVE" },
+			{ user: staff.id, params: { id: String(appealId) } },
+		);
+
+		const post = await HelpdeskRepository.findById(appealId);
+		expect(post?.assignedUserId).toBe(staff.id);
+		expect(post?.outcome).toBe("RESOLVED");
+	});
+});
+
 describe("a banned requester on the helpdesk", () => {
 	const banRequester = async () => {
 		await UserFactory.grant(requesterId(), {

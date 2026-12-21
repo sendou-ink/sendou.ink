@@ -416,7 +416,13 @@ async function resolveHelpdeskRooms(
 			participantUserIds: isThread ? owner.requesterIds : [],
 			observerUserIds: handlerIds,
 			postingObserverUserIds: isThread
-				? HelpdeskPost.answererIdsOf(owner, handlerIds)
+				? HelpdeskPost.answererIdsOf(
+						{
+							...owner,
+							isAuthorBannedByStaff: Bans.isBannedByStaff(owner.authorId),
+						},
+						handlerIds,
+					)
 				: handlerIds,
 			labelByUserId: isThread
 				? R.mapToObj(handlerIds, (userId) => [userId, handlerLabel])
