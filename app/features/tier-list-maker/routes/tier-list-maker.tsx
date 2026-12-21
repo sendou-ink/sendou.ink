@@ -22,7 +22,7 @@ import {
 	verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { HardDriveDownload, Plus, RefreshCcw } from "lucide-react";
-import { useState } from "react";
+import { type RefObject, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { MetaFunction } from "react-router";
 import * as R from "remeda";
@@ -203,6 +203,8 @@ function TierListMakerContent() {
 	} = useTierListState();
 
 	const [isDropAnimationSkipped, setIsDropAnimationSkipped] = useState(false);
+	const tierListRef = useRef<HTMLDivElement>(null);
+	const [isPastTierListEnd, setIsPastTierListEnd] = useState(false);
 
 	const isUnplacedPoolItem =
 		isPlacingFromPool &&
@@ -230,20 +232,36 @@ function TierListMakerContent() {
 				collisionDetection={tierAwareCollisionDetection({ isUnplacedPoolItem })}
 				modifiers={[restrictTierDragToVerticalAxis]}
 				// the docked pool sits where the page scrolls from: an item picked up there or brought back to it would run the page down
+				// past the end of the tiers there is only the page footer to scroll to
 				autoScroll={
-					isUnplacedPoolItem || isOverPool ? false : PAGE_ONLY_AUTO_SCROLL
+					isUnplacedPoolItem || isOverPool || isPastTierListEnd
+						? false
+						: PAGE_ONLY_AUTO_SCROLL
 				}
 				onDragStart={handleDragStart}
+				// also fires when the page scrolls
+				onDragMove={(event) =>
+					setIsPastTierListEnd(
+						isPastEndOf(
+							tierListRef.current,
+							event.active.rect.current.translated,
+						),
+					)
+				}
 				onDragOver={handleDragOver}
 				onDragEnd={(event) => {
 					// the drop animation scrolls the page to an item's place when that is off screen, as is one let go back into the pool that slid away
 					setIsDropAnimationSkipped(isItemOffScreen(String(event.active.id)));
+					setIsPastTierListEnd(false);
 					handleDragEnd(event);
 				}}
-				onDragCancel={handleDragCancel}
+				onDragCancel={() => {
+					setIsPastTierListEnd(false);
+					handleDragCancel();
+				}}
 			>
 				<div className={styles.workspace}>
-					<ListPane />
+					<ListPane tierListRef={tierListRef} />
 					<PoolPane />
 				</div>
 
@@ -261,7 +279,11 @@ function TierListMakerContent() {
 }
 
 /** Everything about the picture: the tiers and what the export shows. */
-function ListPane() {
+function ListPane({
+	tierListRef,
+}: {
+	tierListRef: RefObject<HTMLDivElement | null>;
+}) {
 	const { t } = useTranslation(["tier-list-maker"]);
 	const {
 		state,
@@ -286,7 +308,7 @@ function ListPane() {
 				</div>
 			</div>
 
-			<div className={styles.tierList}>
+			<div ref={tierListRef} className={styles.tierList}>
 				<SortableContext
 					items={state.tiers.map((tier) => DragIds.tierSortableId(tier.id))}
 					strategy={verticalListSortingStrategy}
@@ -422,16 +444,18 @@ function itemsOnLineNearestTo(
 	});
 }
 
-/** Read live: the pool pane is sticky, so the rect measured when the drag started is off once the page scrolls. Docked over the tiers on a narrow screen it is also what the pointer is on, not the tier behind it. */
+/** Read live: the pool pane is sticky, so the rect measured when the drag started is off once the page scrolls. Docked over the tiers on a narrow screen it is also what the pointer is on, not the tier behind it, unless it slid out of the way: then it takes no pointer until the drop, even where the page scrolled it back into view. */
 function isPointerOverPool({
 	droppableContainers,
 	pointerCoordinates,
 }: Parameters<CollisionDetection>[0]) {
-	const pool = droppableContainers.find(
+	const poolNode = droppableContainers.find(
 		(container) => container.id === DragIds.POOL_ID,
-	);
-	const rect = pool?.node.current?.getBoundingClientRect();
-	if (!rect || !pointerCoordinates) return false;
+	)?.node.current;
+	if (!poolNode || !pointerCoordinates) return false;
+	if (getComputedStyle(poolNode).pointerEvents === "none") return false;
+
+	const rect = poolNode.getBoundingClientRect();
 
 	return (
 		pointerCoordinates.x >= rect.left &&
@@ -451,6 +475,18 @@ function travelledPx({
 	return Math.hypot(
 		collisionRect.left - initial.left,
 		collisionRect.top - initial.top,
+	);
+}
+
+/** In the lower half of the screen, below the end of the tiers (and their add button). */
+function isPastEndOf(tierList: HTMLElement | null, dragged: ClientRect | null) {
+	if (!tierList || !dragged) return false;
+
+	const draggedCenterY = dragged.top + dragged.height / 2;
+
+	return (
+		draggedCenterY > tierList.getBoundingClientRect().bottom &&
+		draggedCenterY > window.innerHeight / 2
 	);
 }
 

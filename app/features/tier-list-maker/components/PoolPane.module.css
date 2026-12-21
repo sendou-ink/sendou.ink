@@ -40,10 +40,18 @@
 	--pool-pane-collapsible-display: none;
 }
 
-/* under the bottom edge of the viewport, past the tab bar and the ad it is docked above */
+/* under the bottom edge of the viewport, past the tab bar and the ad it is docked above; hidden once there, as a page scrolled past the tiers brings it back up */
 .outOfTheWay {
 	transform: translateY(calc(100% + var(--pool-pane-bottom-chrome)));
+	visibility: hidden;
 	pointer-events: none;
+	transition:
+		transform 200ms ease-out,
+		visibility 0s 200ms;
+
+	@media (prefers-reduced-motion: reduce) {
+		transition: none;
+	}
 }
 
 /* a sticky side panel as tall as the viewport above the bottom ad, past the end of a short list; same width as in `tier-list-maker.module.css` */
@@ -70,6 +78,7 @@
 
 	.outOfTheWay {
 		transform: none;
+		visibility: visible;
 		pointer-events: auto;
 	}
 }
