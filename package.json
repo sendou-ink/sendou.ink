@@ -141,7 +141,7 @@
 		"@astrojs/react": "7.1.9",
 		"@astrojs/starlight": "0.43.2",
 		"@babel/preset-typescript": "7.29.7",
-		"@biomejs/biome": "2.6.10",
+		"@biomejs/biome": "2.6.11",
 		"@faker-js/faker": "10.6.0",
 		"@napi-rs/canvas": "1.2.1",
 		"@playwright/test": "1.65.2",
