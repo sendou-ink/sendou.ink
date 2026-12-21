@@ -683,7 +683,12 @@ function BracketToolbar({
 					icon={<Stamp />}
 					size="small"
 				>
-					{t("tournament:actions.finalize.button")}
+					<span className={styles.finalizeLabelLong}>
+						{t("tournament:actions.finalize.button")}
+					</span>
+					<span className={styles.finalizeLabelShort}>
+						{t("tournament:actions.finalize.action")}
+					</span>
 				</LinkButton>
 			) : null}
 			{spoilerToggle}

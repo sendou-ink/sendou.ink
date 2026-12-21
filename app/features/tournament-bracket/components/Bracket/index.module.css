@@ -3,6 +3,7 @@
 	--match-width: 140px;
 	--match-height: 55px;
 	overflow-x: auto;
+	overscroll-behavior-x: contain;
 	display: flex;
 	flex-direction: column;
 	gap: var(--s-8);

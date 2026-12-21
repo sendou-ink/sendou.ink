@@ -3,6 +3,7 @@
 	font-weight: var(--weight-semi);
 	min-width: max-content;
 	overflow-x: auto;
+	overscroll-behavior-x: contain;
 	max-width: 600px;
 
 	& thead {

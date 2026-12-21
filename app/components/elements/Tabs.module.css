@@ -1,6 +1,8 @@
+/* contained so a swipe past the last tab doesn't go on to the browser's swipe back navigation */
 .tabListContainer {
 	overflow-x: auto;
 	overflow-y: hidden;
+	overscroll-behavior-x: contain;
 }
 
 .tabListRow {

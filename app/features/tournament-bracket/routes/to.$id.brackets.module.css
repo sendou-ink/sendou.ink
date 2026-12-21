@@ -4,6 +4,21 @@
 	gap: var(--s-2);
 }
 
+/* the tab row (`Tabs.module.css` `.tabListRow`) is the container: on a phone the bracket tabs need the room */
+.finalizeLabelShort {
+	display: none;
+}
+
+@container (width < 640px) {
+	.finalizeLabelLong {
+		display: none;
+	}
+
+	.finalizeLabelShort {
+		display: inline;
+	}
+}
+
 .organizerBar {
 	display: flex;
 	flex-wrap: wrap;
