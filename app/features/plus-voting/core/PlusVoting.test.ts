@@ -24,7 +24,7 @@ describe("computePassedVoting", () => {
 			result({ votedId: 3, score: 1 }),
 		]);
 
-		expect(results.every((r) => r.passedVoting === 1)).toBe(true);
+		expect(results.every((r) => r.passedVoting === true)).toBe(true);
 	});
 
 	test("auto-fails users with 40% or less", () => {
@@ -34,7 +34,7 @@ describe("computePassedVoting", () => {
 			result({ votedId: 3, score: -1 }),
 		]);
 
-		expect(results.every((r) => r.passedVoting === 0)).toBe(true);
+		expect(results.every((r) => r.passedVoting === false)).toBe(true);
 	});
 
 	test("auto-passers pass even when exceeding quota", () => {
@@ -45,7 +45,7 @@ describe("computePassedVoting", () => {
 		const results = computePassedVoting(autoPassers);
 
 		expect(results.length).toBe(100);
-		expect(results.every((r) => r.passedVoting === 1)).toBe(true);
+		expect(results.every((r) => r.passedVoting === true)).toBe(true);
 	});
 
 	test("middle zone users pass when quota has remaining slots", () => {
@@ -55,9 +55,9 @@ describe("computePassedVoting", () => {
 			result({ votedId: 3, score: 0.05 }),
 		]);
 
-		expect(results.find((r) => r.votedId === 1)?.passedVoting).toBe(1);
-		expect(results.find((r) => r.votedId === 2)?.passedVoting).toBe(1);
-		expect(results.find((r) => r.votedId === 3)?.passedVoting).toBe(1);
+		expect(results.find((r) => r.votedId === 1)?.passedVoting).toBe(true);
+		expect(results.find((r) => r.votedId === 2)?.passedVoting).toBe(true);
+		expect(results.find((r) => r.votedId === 3)?.passedVoting).toBe(true);
 	});
 
 	test("nobody from middle zone passes when auto-passers fill the quota", () => {
@@ -71,7 +71,7 @@ describe("computePassedVoting", () => {
 		const results = computePassedVoting([...autoPassers, ...middleZone]);
 
 		const middleResults = results.filter((r) => r.votedId > 50);
-		expect(middleResults.every((r) => r.passedVoting === 0)).toBe(true);
+		expect(middleResults.every((r) => r.passedVoting === false)).toBe(true);
 	});
 
 	test("middle zone fills remaining slots by highest score", () => {
@@ -88,10 +88,10 @@ describe("computePassedVoting", () => {
 
 		const results = computePassedVoting([...autoPassers, ...middleZone]);
 
-		expect(results.find((r) => r.votedId === 100)?.passedVoting).toBe(1);
-		expect(results.find((r) => r.votedId === 101)?.passedVoting).toBe(1);
-		expect(results.find((r) => r.votedId === 102)?.passedVoting).toBe(0);
-		expect(results.find((r) => r.votedId === 103)?.passedVoting).toBe(0);
+		expect(results.find((r) => r.votedId === 100)?.passedVoting).toBe(true);
+		expect(results.find((r) => r.votedId === 101)?.passedVoting).toBe(true);
+		expect(results.find((r) => r.votedId === 102)?.passedVoting).toBe(false);
+		expect(results.find((r) => r.votedId === 103)?.passedVoting).toBe(false);
 	});
 
 	test("tied users at the slot boundary all pass even if it exceeds the quota", () => {
@@ -110,12 +110,12 @@ describe("computePassedVoting", () => {
 
 		const results = computePassedVoting([...autoPassers, ...middleZone]);
 
-		expect(results.find((r) => r.votedId === 100)?.passedVoting).toBe(1);
-		expect(results.find((r) => r.votedId === 101)?.passedVoting).toBe(1);
-		expect(results.find((r) => r.votedId === 102)?.passedVoting).toBe(1);
-		expect(results.find((r) => r.votedId === 103)?.passedVoting).toBe(1);
-		expect(results.find((r) => r.votedId === 104)?.passedVoting).toBe(1);
-		expect(results.find((r) => r.votedId === 200)?.passedVoting).toBe(0);
+		expect(results.find((r) => r.votedId === 100)?.passedVoting).toBe(true);
+		expect(results.find((r) => r.votedId === 101)?.passedVoting).toBe(true);
+		expect(results.find((r) => r.votedId === 102)?.passedVoting).toBe(true);
+		expect(results.find((r) => r.votedId === 103)?.passedVoting).toBe(true);
+		expect(results.find((r) => r.votedId === 104)?.passedVoting).toBe(true);
+		expect(results.find((r) => r.votedId === 200)?.passedVoting).toBe(false);
 	});
 
 	test("different tiers have different quotas", () => {
@@ -136,24 +136,35 @@ describe("computePassedVoting", () => {
 			...tier2Middle,
 		]);
 
-		expect(results.find((r) => r.votedId === 200)?.passedVoting).toBe(1);
-		expect(results.find((r) => r.votedId === 500)?.passedVoting).toBe(1);
+		expect(results.find((r) => r.votedId === 200)?.passedVoting).toBe(true);
+		expect(results.find((r) => r.votedId === 500)?.passedVoting).toBe(true);
 	});
 
 	test("exact boundary: score of 0.2 auto-passes", () => {
 		const results = computePassedVoting([result({ score: 0.2 })]);
 
-		expect(results[0].passedVoting).toBe(1);
+		expect(results[0].passedVoting).toBe(true);
 	});
 
 	test("exact boundary: score of -0.2 auto-fails", () => {
 		const results = computePassedVoting([result({ score: -0.2 })]);
 
-		expect(results[0].passedVoting).toBe(0);
+		expect(results[0].passedVoting).toBe(false);
 	});
 
 	test("empty results returns empty array", () => {
 		expect(computePassedVoting([])).toEqual([]);
+	});
+
+	test("keeps input order and extra fields", () => {
+		const results = computePassedVoting([
+			{ ...result({ votedId: 1, tier: 2, score: 0 }), username: "a" },
+			{ ...result({ votedId: 2, tier: 1, score: -0.5 }), username: "b" },
+			{ ...result({ votedId: 3, tier: 1, score: 0.5 }), username: "c" },
+			{ ...result({ votedId: 4, tier: 2, score: 0.1 }), username: "d" },
+		]);
+
+		expect(results.map((r) => r.username)).toEqual(["a", "b", "c", "d"]);
 	});
 });
 
@@ -164,20 +175,20 @@ describe("computeFreshPlusTiers", () => {
 			tier: number;
 			score: number;
 			wasSuggested: number;
-			passedVoting: number;
+			passedVoting: boolean;
 		}> = {},
 	) => ({
 		votedId: 1,
 		tier: 1,
 		score: 0.5,
 		wasSuggested: 0,
-		passedVoting: 1,
+		passedVoting: true,
 		...overrides,
 	});
 
 	test("passed voting keeps tier", () => {
 		const tiers = computeFreshPlusTiers([
-			withPassed({ votedId: 1, tier: 1, passedVoting: 1 }),
+			withPassed({ votedId: 1, tier: 1, passedVoting: true }),
 		]);
 
 		expect(tiers).toEqual([{ userId: 1, plusTier: 1 }]);
@@ -188,7 +199,7 @@ describe("computeFreshPlusTiers", () => {
 			withPassed({
 				votedId: 1,
 				tier: 1,
-				passedVoting: 0,
+				passedVoting: false,
 				wasSuggested: 1,
 			}),
 		]);
@@ -201,7 +212,7 @@ describe("computeFreshPlusTiers", () => {
 			withPassed({
 				votedId: 1,
 				tier: 1,
-				passedVoting: 0,
+				passedVoting: false,
 				wasSuggested: 0,
 			}),
 		]);
@@ -214,7 +225,7 @@ describe("computeFreshPlusTiers", () => {
 			withPassed({
 				votedId: 1,
 				tier: 3,
-				passedVoting: 0,
+				passedVoting: false,
 				wasSuggested: 0,
 			}),
 		]);
@@ -224,8 +235,8 @@ describe("computeFreshPlusTiers", () => {
 
 	test("multi-tier user gets best (lowest) tier", () => {
 		const tiers = computeFreshPlusTiers([
-			withPassed({ votedId: 1, tier: 1, passedVoting: 0, wasSuggested: 0 }),
-			withPassed({ votedId: 1, tier: 2, passedVoting: 1 }),
+			withPassed({ votedId: 1, tier: 1, passedVoting: false, wasSuggested: 0 }),
+			withPassed({ votedId: 1, tier: 2, passedVoting: true }),
 		]);
 
 		expect(tiers).toEqual([{ userId: 1, plusTier: 2 }]);
@@ -236,7 +247,7 @@ describe("computeFreshPlusTiers", () => {
 			withPassed({
 				votedId: 1,
 				tier: 3,
-				passedVoting: 0,
+				passedVoting: false,
 				wasSuggested: 1,
 			}),
 		]);

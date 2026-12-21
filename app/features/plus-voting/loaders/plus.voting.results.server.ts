@@ -63,7 +63,7 @@ function ownScores({
 			const mappedResult: {
 				tier: number;
 				score?: number;
-				passedVoting: number;
+				passedVoting: boolean;
 				betterThan?: number;
 			} = {
 				tier: result.tier,

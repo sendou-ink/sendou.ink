@@ -65,36 +65,11 @@ export type ResultsByMonthYearItem = Unwrapped<typeof findResultsByMonthYear>;
 export async function findResultsByMonthYear(args: MonthYear) {
 	const rows = await resultsByMonthYearQuery(args).execute();
 
-	const passedMap = new Map<
-		string,
-		{ passedVoting: number; wasSuggested: number }
-	>();
-	const rawForVoting = rows.map((row) => ({
-		votedId: row.votedId,
-		tier: row.tier,
-		score: row.score,
-		wasSuggested: row.wasSuggested,
-	}));
-	for (const r of PlusVoting.computePassedVoting(rawForVoting)) {
-		passedMap.set(`${r.votedId}-${r.tier}`, {
-			passedVoting: r.passedVoting,
-			wasSuggested: r.wasSuggested,
-		});
-	}
-
-	const enrichedRows = rows.map((row) => {
-		const computed = passedMap.get(`${row.votedId}-${row.tier}`);
-		return {
-			...row,
-			passedVoting: computed?.passedVoting ?? 0,
-		};
-	});
-
-	return groupPlusVotingResults(enrichedRows);
+	return groupPlusVotingResults(PlusVoting.computePassedVoting(rows));
 }
 
 type EnrichedRow = ResultsByMonthYearQueryReturnType[number] & {
-	passedVoting: number;
+	passedVoting: boolean;
 };
 
 function groupPlusVotingResults(rows: EnrichedRow[]) {

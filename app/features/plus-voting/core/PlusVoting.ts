@@ -1,3 +1,7 @@
+/**
+ * Plus voting outcome rules: who passed each tier's voting and which plus tier
+ * every voted user ends up with afterwards.
+ */
 import * as R from "remeda";
 import { PLUS_VOTING_CRITERIA } from "../plus-voting-constants";
 
@@ -8,45 +12,28 @@ interface RawVotingResult {
 	wasSuggested: number;
 }
 
-interface VotingResultWithPassed extends RawVotingResult {
-	passedVoting: number;
+type VotingResultWithPassed = RawVotingResult & { passedVoting: boolean };
+
+/**
+ * Marks every voting result with whether it passed its tier's voting. Results
+ * keep their input order and any extra fields.
+ */
+export function computePassedVoting<T extends RawVotingResult>(
+	results: T[],
+): Array<T & { passedVoting: boolean }> {
+	const passers = new Set(
+		Object.values(R.groupBy(results, (r) => r.tier)).flatMap((tierResults) =>
+			passersOfTier(tierResults),
+		),
+	);
+
+	return results.map((r) => ({ ...r, passedVoting: passers.has(r) }));
 }
 
-export function computePassedVoting(
-	results: RawVotingResult[],
-): VotingResultWithPassed[] {
-	const byTier = R.groupBy(results, (r) => r.tier);
-
-	return Object.entries(byTier).flatMap(([tierStr, tierResults]) => {
-		const tier = Number(tierStr) as keyof typeof PLUS_VOTING_CRITERIA;
-		const criteria = PLUS_VOTING_CRITERIA[tier];
-
-		const passAvg = percentageToDbAvg(criteria.passPercentage);
-		const failAvg = percentageToDbAvg(criteria.failPercentage);
-
-		const autoPassers = tierResults.filter((r) => r.score >= passAvg);
-		const autoFailers = tierResults.filter((r) => r.score <= failAvg);
-		const middleZone = tierResults
-			.filter((r) => r.score > failAvg && r.score < passAvg)
-			.sort((a, b) => b.score - a.score);
-
-		const remainingSlots = Math.max(0, criteria.quota - autoPassers.length);
-		const lastPassingScore = middleZone[remainingSlots - 1]?.score;
-
-		return [
-			...autoPassers.map((r) => ({ ...r, passedVoting: 1 as number })),
-			...autoFailers.map((r) => ({ ...r, passedVoting: 0 as number })),
-			...middleZone.map((r, i) => ({
-				...r,
-				passedVoting:
-					i < remainingSlots || r.score === lastPassingScore
-						? (1 as number)
-						: (0 as number),
-			})),
-		];
-	});
-}
-
+/**
+ * Resolves the plus tier each voted user has after the voting, leaving out
+ * users who drop out of the plus server entirely.
+ */
 export function computeFreshPlusTiers(
 	results: VotingResultWithPassed[],
 ): { userId: number; plusTier: number }[] {
@@ -74,6 +61,29 @@ export function computeFreshPlusTiers(
 	}
 
 	return output;
+}
+
+function passersOfTier<T extends RawVotingResult>(tierResults: T[]) {
+	const tier = tierResults[0].tier as keyof typeof PLUS_VOTING_CRITERIA;
+	const criteria = PLUS_VOTING_CRITERIA[tier];
+
+	const passAvg = percentageToDbAvg(criteria.passPercentage);
+	const failAvg = percentageToDbAvg(criteria.failPercentage);
+
+	const autoPassers = tierResults.filter((r) => r.score >= passAvg);
+	const middleZone = tierResults
+		.filter((r) => r.score > failAvg && r.score < passAvg)
+		.sort((a, b) => b.score - a.score);
+
+	const remainingSlots = Math.max(0, criteria.quota - autoPassers.length);
+	const lastPassingScore = middleZone[remainingSlots - 1]?.score;
+
+	return [
+		...autoPassers,
+		...middleZone.filter(
+			(r, i) => i < remainingSlots || r.score === lastPassingScore,
+		),
+	];
 }
 
 function percentageToDbAvg(percentage: number) {
