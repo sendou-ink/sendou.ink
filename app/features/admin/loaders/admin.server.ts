@@ -101,9 +101,9 @@ export const loader = async ({ request, url }: LoaderFunctionArgs) => {
 			? await loadModLog({ url, month: modLogMonth, page: modLogPage })
 			: null,
 		isImpersonating: await isImpersonating(request),
-		friendCodeSearchUsers: friendCode
-			? await UserRepository.findByFriendCode(normalizeFriendCode(friendCode))
-			: [],
+		friendCodeSearch: friendCode
+			? await searchByFriendCode(normalizeFriendCode(friendCode))
+			: null,
 		chatCustomImage:
 			chatCustomImage !== null && user?.roles.includes("STAFF")
 				? ((await ChatCustomImageRepository.findByIdWithOwner(
@@ -150,5 +150,12 @@ async function loadModLog({
 			offset: (pagination.currentPage - 1) * MOD_ACTION_LOG_PAGE_SIZE,
 		}),
 		...pagination,
+	};
+}
+
+async function searchByFriendCode(friendCode: string) {
+	return {
+		friendCode,
+		users: await UserRepository.findByFriendCode(friendCode),
 	};
 }

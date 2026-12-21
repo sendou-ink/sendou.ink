@@ -11,13 +11,8 @@ export const SENDOUQ = {
 	READY_CHECK_MINUTES: 6,
 } as const;
 
-const FRIEND_CODE_REGEXP_PATTERN = "^(SW-)?[0-9]{4}-?[0-9]{4}-?[0-9]{4}$";
-export const FRIEND_CODE_REGEXP = new RegExp(FRIEND_CODE_REGEXP_PATTERN);
-
-export const FRIEND_CODE_DIGIT_COUNT = 12;
-
-/** Length of a friend code with the optional "SW-" prefix included */
-export const FRIEND_CODE_MAX_LENGTH = 17;
+/** Room for a friend code typed with the "SW-" prefix and dashes or spaces wherever the user likes */
+export const FRIEND_CODE_MAX_LENGTH = 32;
 
 export const FULL_GROUP_SIZE = 4;
 

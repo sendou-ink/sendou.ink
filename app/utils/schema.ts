@@ -336,6 +336,10 @@ export const stackableAbility = v.pipe(
 	),
 );
 
+/** Whether the value is a friend code, ignoring dashes and spaces wherever they are and an optional "SW" prefix. */
+export const isValidFriendCode = (value: string) =>
+	/^(SW)?\d{12}$/i.test(value.replace(/[-\s]/g, ""));
+
 export const normalizeFriendCode = (value: string) => {
 	const onlyNumbers = value.replace(/\D/g, "");
 

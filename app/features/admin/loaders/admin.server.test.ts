@@ -28,7 +28,7 @@ describe("loader", () => {
 	])("lets $why in", async ({ user }) => {
 		const data = await adminLoader({ user });
 
-		expect(data.friendCodeSearchUsers).toEqual([]);
+		expect(data.friendCodeSearch).toBeNull();
 	});
 
 	test.each([

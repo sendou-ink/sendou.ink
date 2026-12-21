@@ -1,7 +1,7 @@
 import * as v from "valibot";
-import { FRIEND_CODE_REGEXP } from "~/features/sendouq/q-constants";
 import * as SearchParams from "~/modules/search-params/search-params";
 import { SP } from "~/modules/search-params/search-params";
+import { isValidFriendCode } from "~/utils/schema";
 import { ADMIN_TABS } from "./admin-constants";
 import * as ModLogPeriod from "./core/ModLogPeriod";
 
@@ -21,7 +21,7 @@ export const adminSearchParams = SearchParams.define({
 	/** The mod log's page, apart from the helpdesk inbox's `page` on the same URL. */
 	modLogPage: SP.page(),
 	friendCode: SP.param(
-		v.nullable(v.pipe(v.string(), v.regex(FRIEND_CODE_REGEXP))),
+		v.nullable(v.pipe(v.string(), v.check(isValidFriendCode))),
 		{
 			loader: true,
 		},

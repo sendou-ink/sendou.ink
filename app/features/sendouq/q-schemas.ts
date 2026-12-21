@@ -1,12 +1,7 @@
 import * as v from "valibot";
 import { stringConstant, textAreaOptional, textField } from "~/form/fields";
-import { normalizeFriendCode } from "~/utils/schema";
-import {
-	FRIEND_CODE_DIGIT_COUNT,
-	FRIEND_CODE_MAX_LENGTH,
-	FRIEND_CODE_REGEXP,
-	SENDOUQ,
-} from "./q-constants";
+import { isValidFriendCode } from "~/utils/schema";
+import { FRIEND_CODE_MAX_LENGTH, SENDOUQ } from "./q-constants";
 
 export const updateGroupNoteSchema = v.object({
 	_action: stringConstant("UPDATE_NOTE"),
@@ -17,7 +12,7 @@ export const updateGroupNoteSchema = v.object({
 });
 
 /**
- * Friend code, dashes inserted as the user types. Also accepts a pasted "SW-" prefix.
+ * Friend code as the user typed it: dashes and spaces anywhere and the "SW-" prefix are optional.
  * Pass through `normalizeFriendCode` before storing it.
  */
 export const friendCodeField = textField({
@@ -26,9 +21,8 @@ export const friendCodeField = textField({
 	leftAddon: "SW-",
 	placeholder: "placeholders.friendCode",
 	inputMode: "numeric",
-	transformValue: formatTypedFriendCode,
-	regExp: {
-		pattern: FRIEND_CODE_REGEXP,
+	validate: {
+		func: isValidFriendCode,
 		message: "forms:errors.invalidFriendCode",
 	},
 });
@@ -37,9 +31,3 @@ export const addFriendCodeSchema = v.object({
 	_action: stringConstant("ADD_FRIEND_CODE"),
 	friendCode: friendCodeField,
 });
-
-function formatTypedFriendCode(value: string) {
-	return normalizeFriendCode(
-		value.replace(/\D/g, "").slice(0, FRIEND_CODE_DIGIT_COUNT),
-	);
-}

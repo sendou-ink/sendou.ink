@@ -5,6 +5,7 @@ import {
 	actualNumber,
 	hasZalgo,
 	hexCodeWithoutAlpha,
+	isValidFriendCode,
 	normalizeFriendCode,
 	timeString,
 } from "./schema";
@@ -19,6 +20,30 @@ describe("actualNumber", () => {
 		{ why: "non-numeric string", input: "abc", expected: undefined },
 	])("$why", ({ input, expected }) => {
 		expect(actualNumber(input)).toBe(expected);
+	});
+});
+
+describe("isValidFriendCode", () => {
+	test.each([
+		{ why: "dashes between groups", value: "1234-5678-9012" },
+		{ why: "no separators", value: "123456789012" },
+		{ why: "the SW- prefix", value: "SW-1234-5678-9012" },
+		{ why: "a lowercase prefix", value: "sw-1234-5678-9012" },
+		{ why: "spaces between groups", value: "1234 5678 9012" },
+		{ why: "separators in odd places", value: "12 34-5678 90-12" },
+		{ why: "a space after the prefix", value: "SW - 1234 5678 9012" },
+	])("accepts $why", ({ value }) => {
+		expect(isValidFriendCode(value)).toBe(true);
+	});
+
+	test.each([
+		{ why: "too few digits", value: "1234-5678-901" },
+		{ why: "too many digits", value: "1234-5678-90123" },
+		{ why: "other characters", value: "1234.5678.9012" },
+		{ why: "letters", value: "hello" },
+		{ why: "a prefix in the middle", value: "1234-SW-5678-9012" },
+	])("rejects $why", ({ value }) => {
+		expect(isValidFriendCode(value)).toBe(false);
 	});
 });
 
@@ -37,6 +62,10 @@ describe("normalizeFriendCode", () => {
 
 	test("handles a mix", () => {
 		expect(normalizeFriendCode("SW-1234-56789012")).toBe("1234-5678-9012");
+	});
+
+	test("drops spaces wherever they are", () => {
+		expect(normalizeFriendCode("SW 12 34 5678-90 12")).toBe("1234-5678-9012");
 	});
 });
 

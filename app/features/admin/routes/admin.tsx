@@ -40,6 +40,7 @@ import { useHasRole } from "~/modules/permissions/hooks";
 import { useSearchParam } from "~/modules/search-params/hooks";
 import { metaTags } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
+import { normalizeFriendCode } from "~/utils/schema";
 import { impersonateUrl, STOP_IMPERSONATING_URL } from "~/utils/urls";
 import { action } from "../actions/admin.server";
 import { ADMIN_TABS } from "../admin-constants";
@@ -209,16 +210,20 @@ function FriendCodeLookUp() {
 				defaultValues={{ friendCode: friendCode ?? "" }}
 				submitButtonText="Search"
 				onApply={({ friendCode: newFriendCode }) =>
-					setFriendCode(newFriendCode)
+					setFriendCode(normalizeFriendCode(newFriendCode))
 				}
 			>
 				{({ FormField }) => <FormField name="friendCode" />}
 			</SendouForm>
-			<div className="stack lg">
-				{data.friendCodeSearchUsers?.map((user) => (
-					<UserLink key={user.id} user={user} size="sm" />
-				))}
-			</div>
+			{data.friendCodeSearch?.users.length === 0 ? (
+				<p>No users with friend code SW-{data.friendCodeSearch.friendCode}</p>
+			) : (
+				<div className="stack lg">
+					{data.friendCodeSearch?.users.map((user) => (
+						<UserLink key={user.id} user={user} size="sm" />
+					))}
+				</div>
+			)}
 		</div>
 	);
 }
