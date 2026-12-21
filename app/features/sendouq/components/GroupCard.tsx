@@ -1,10 +1,9 @@
 import clsx from "clsx";
 import type { SqlBool } from "kysely";
-import { Check, Hourglass, Mic, Volume2, VolumeX, X } from "lucide-react";
+import { Mic, Volume2, VolumeX, X } from "lucide-react";
 import * as React from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { Link } from "react-router";
-import * as R from "remeda";
 import { ActionButton } from "~/components/ActionButton";
 import { Avatar } from "~/components/Avatar";
 import { SendouButton } from "~/components/elements/Button";
@@ -57,7 +56,6 @@ export function GroupCard({
 	hideWeapons = false,
 	hideNote: _hidenote = false,
 	ownGroup,
-	readyUserIds,
 	kickableUserIds,
 }: {
 	group: SQGroup | SQOwnGroup;
@@ -72,8 +70,6 @@ export function GroupCard({
 	hideWeapons?: SqlBool;
 	hideNote?: boolean;
 	ownGroup?: SQOwnGroup;
-	/** Members who have confirmed they are ready to play, shown during a ready check. */
-	readyUserIds?: number[];
 	/** Members the viewer can kick out of the group. */
 	kickableUserIds?: number[];
 }) {
@@ -112,7 +108,6 @@ export function GroupCard({
 								hideVc={hideVc}
 								hideWeapons={hideWeapons}
 								hideNote={hideNote}
-								isReady={readyUserIds?.includes(member.id)}
 								isKickable={kickableUserIds?.includes(member.id)}
 							/>
 						);
@@ -295,14 +290,12 @@ function GroupMember({
 	hideVc,
 	hideWeapons,
 	hideNote,
-	isReady,
 	isKickable,
 }: {
 	member: SQGroupMember;
 	hideVc?: SqlBool;
 	hideWeapons?: SqlBool;
 	hideNote?: boolean;
-	isReady?: boolean;
 	isKickable?: boolean;
 }) {
 	const { t } = useTranslation(["q", "user"]);
@@ -352,9 +345,6 @@ function GroupMember({
 						styles.memberActions,
 					)}
 				>
-					{typeof isReady === "boolean" ? (
-						<ReadyIndicator isReady={isReady} />
-					) : null}
 					{member.skill ? <TierInfo skill={member.skill} /> : null}
 				</div>
 			</div>
@@ -399,48 +389,6 @@ function GroupMember({
 				<MemberNote note={member.note} editable={user?.id === member.id} />
 			) : null}
 		</div>
-	);
-}
-
-/** Stand-in for a group whose members are not revealed yet, showing only how many of them are ready to play. */
-export function HiddenGroupCard({
-	memberCount,
-	readyCount,
-}: {
-	memberCount: number;
-	readyCount: number;
-}) {
-	return (
-		<section className={styles.group} data-testid="sendouq-hidden-group-card">
-			<div className="stack md">
-				{R.times(memberCount, (i) => (
-					<div className={clsx(styles.member, styles.hiddenMember)} key={i}>
-						<span className={styles.hiddenMemberName}>???</span>
-						<div className={clsx("ml-auto", styles.memberActions)}>
-							<ReadyIndicator isReady={i < readyCount} />
-						</div>
-					</div>
-				))}
-			</div>
-		</section>
-	);
-}
-
-function ReadyIndicator({ isReady }: { isReady: boolean }) {
-	const { t } = useTranslation(["q"]);
-
-	const Icon = isReady ? Check : Hourglass;
-
-	return (
-		<Icon
-			className={clsx(styles.readyIcon, {
-				[styles.readyIconConfirmed]: isReady,
-			})}
-			aria-label={t(
-				isReady ? "q:ready.member.ready" : "q:ready.member.waiting",
-			)}
-			data-testid={isReady ? "member-ready" : "member-not-ready"}
-		/>
 	);
 }
 

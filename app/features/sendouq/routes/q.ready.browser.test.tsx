@@ -13,10 +13,6 @@ vi.mock("~/features/chat/chat-hooks", () => ({
 }));
 vi.mock("~/components/ActionButton", () => ({ ActionButton: () => null }));
 vi.mock("../components/GroupLeaver", () => ({ GroupLeaver: () => null }));
-vi.mock("../components/GroupCard", () => ({
-	GroupCard: () => null,
-	HiddenGroupCard: () => null,
-}));
 
 const ROUND_TRIP_MS = 50;
 
@@ -34,7 +30,7 @@ describe("QReadyPage", () => {
 			await new Promise((resolve) => setTimeout(resolve, ROUND_TRIP_MS));
 			return {
 				expiresAt,
-				group: { id: 1 },
+				group: { id: 1, members: [] },
 				readyUserIds: [],
 				theirGroup: { memberCount: 4, readyCount: 0 },
 			};

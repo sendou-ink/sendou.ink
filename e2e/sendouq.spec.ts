@@ -430,10 +430,10 @@ test.describe("SendouQ", () => {
 		const ready = new SendouQReadyPage(page);
 		await expect(ready.locators.countdown).toBeVisible();
 		// who they will be playing is not revealed yet
-		await expect(ready.locators.hiddenGroupCard).toBeVisible();
+		await expect(ready.locators.opponentStatus).toHaveText(/0\/4 ready/);
 		// accepting counted as being ready, so it is 1 of the 8
 		await expect(ready.locators.membersReady).toHaveCount(1);
-		await expect(ready.locators.confirmedText).toBeVisible();
+		await expect(ready.locators.readyButton).toBeHidden();
 
 		const notifications = new NotificationPopover(page);
 
@@ -448,7 +448,7 @@ test.describe("SendouQ", () => {
 			await ready.confirmReady();
 
 			await expect(page).toHaveURL(SENDOUQ_READY_PAGE);
-			await expect(ready.locators.confirmedText).toBeVisible();
+			await expect(ready.locators.readyButton).toBeHidden();
 			await expect(notifications.locators.bellDot).toBeHidden();
 		}
 

@@ -1,27 +1,239 @@
+.page {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: var(--s-6);
+}
+
 .header {
 	font-size: var(--font-lg);
 	color: var(--color-text);
 }
 
 .countdown {
-	font-size: var(--font-xl);
-	font-weight: var(--weight-bold);
-	color: var(--color-text);
-	font-variant-numeric: tabular-nums;
+	--ring-color: var(--color-fg-accent);
+
+	position: relative;
+	display: grid;
+	place-items: center;
+	width: 8.5rem;
+	aspect-ratio: 1;
 }
 
 .countdownUrgent {
-	color: var(--color-error);
+	--ring-color: var(--color-error);
 }
 
-.groupsContainer {
-	display: grid;
-	grid-template-columns: 1fr;
-	gap: var(--s-4);
+.countdownRing {
+	position: absolute;
+	inset: 0;
+	rotate: -90deg;
+
+	& circle {
+		fill: none;
+		stroke-width: 8;
+	}
+}
+
+.countdownRingTrack {
+	stroke: var(--color-bg-higher);
+}
+
+.countdownRingLeft {
+	stroke: var(--ring-color);
+	stroke-linecap: round;
+}
+
+.countdownTime {
+	font-size: var(--font-xl);
+	font-weight: var(--weight-extra);
+	color: var(--color-text);
+	font-variant-numeric: tabular-nums;
+
+	.countdownUrgent & {
+		color: var(--color-error);
+	}
+}
+
+.sides {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
 	width: 100%;
 	max-width: 600px;
+}
 
-	@container (min-width: 500px) {
-		grid-template-columns: 1fr 1fr;
+.side {
+	display: flex;
+	flex-direction: column;
+	gap: var(--s-3);
+	width: 100%;
+	padding: var(--s-4);
+	border-radius: var(--radius-box);
+	background-color: var(--color-bg-high);
+}
+
+.roster {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--s-2);
+	padding: 0;
+	margin: 0;
+	list-style: none;
+
+	@container (min-width: 480px) {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+	}
+}
+
+.member {
+	--state-color: var(--color-text-high);
+
+	border-radius: var(--radius-box);
+	background-color: var(--color-bg);
+	border: calc(var(--border-width) * 1.5) dashed var(--color-border);
+	transition: border-color 0.3s;
+}
+
+.memberReady {
+	--state-color: var(--color-fg-success);
+
+	border-style: solid;
+	border-color: var(--color-success);
+}
+
+.memberIdentity {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: var(--s-2);
+	width: 100%;
+	padding: var(--s-3) var(--s-2);
+	color: var(--color-text);
+}
+
+.memberAvatar {
+	position: relative;
+	display: grid;
+	border-radius: var(--radius-avatar);
+
+	.member:not(.memberReady) & > :first-child {
+		opacity: 0.6;
+		filter: grayscale(0.7);
+	}
+}
+
+.memberStateIcon {
+	position: absolute;
+	inset-block-end: -6px;
+	inset-inline-end: -6px;
+	display: grid;
+	place-items: center;
+	width: 20px;
+	height: 20px;
+	border-radius: var(--radius-full);
+	background-color: var(--color-bg-higher);
+	color: var(--state-color);
+
+	& svg {
+		width: 12px;
+		height: 12px;
+		stroke-width: 3;
+	}
+
+	.memberReady & {
+		background-color: var(--color-success);
+		color: var(--color-text-on-light);
+	}
+}
+
+.memberName {
+	max-width: 100%;
+	font-size: var(--font-xs);
+	font-weight: var(--weight-semi);
+}
+
+.versus {
+	display: grid;
+	place-items: center;
+	width: 2.5rem;
+	height: 2.5rem;
+	margin-block: calc(-1 * var(--s-2));
+	border-radius: var(--radius-full);
+	background-color: var(--color-bg);
+	border: 3px solid var(--color-bg-high);
+	color: var(--color-text-high);
+	font-size: var(--font-2xs);
+	font-weight: var(--weight-extra);
+	letter-spacing: 0.05em;
+	z-index: 1;
+}
+
+.opponent {
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+}
+
+.opponentHeading {
+	display: flex;
+	flex-direction: column;
+	gap: var(--s-0-5);
+}
+
+.opponentLabel {
+	font-size: var(--font-2xs);
+	font-weight: var(--weight-extra);
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: var(--color-text-high);
+}
+
+.opponentCount {
+	font-size: var(--font-xs);
+	font-weight: var(--weight-bold);
+	color: var(--color-text-high);
+	font-variant-numeric: tabular-nums;
+}
+
+.pips {
+	display: flex;
+	gap: var(--s-1-5);
+}
+
+.pip {
+	width: 1.75rem;
+	height: 0.5rem;
+	border-radius: var(--radius-full);
+	background-color: var(--color-bg-higher);
+	transition: background-color 0.3s;
+}
+
+.pipReady {
+	background-color: var(--color-success);
+}
+
+@keyframes pop {
+	from {
+		scale: 0.4;
+	}
+
+	60% {
+		scale: 1.2;
+	}
+
+	to {
+		scale: 1;
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.countdownRingLeft {
+		transition: stroke-dashoffset 1s linear;
+	}
+
+	.memberReady .memberStateIcon,
+	.pipReady {
+		animation: pop 0.35s ease-out;
 	}
 }

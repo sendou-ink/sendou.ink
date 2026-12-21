@@ -10,6 +10,7 @@ import * as PlusSuggestionFactory from "~/db/seed/factories/PlusSuggestionFactor
 import * as ScrimPostFactory from "~/db/seed/factories/ScrimPostFactory";
 import * as SQGroupFactory from "~/db/seed/factories/SQGroupFactory";
 import * as SQMatchFactory from "~/db/seed/factories/SQMatchFactory";
+import * as SQReadyCheckFactory from "~/db/seed/factories/SQReadyCheckFactory";
 import * as TeamFactory from "~/db/seed/factories/TeamFactory";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as TournamentLFGTeamFactory from "~/db/seed/factories/TournamentLFGTeamFactory";
@@ -39,6 +40,7 @@ import {
 	type LobbyWeaponRandomizer,
 } from "~/features/lobbies/lobbies-constants";
 import { runWithoutWebPush } from "~/features/notifications/core/push-suppression.server";
+import { refreshSendouQInstance } from "~/features/sendouq/core/SendouQ.server";
 import { FULL_GROUP_SIZE } from "~/features/sendouq/q-constants";
 import * as SQMatchRepository from "~/features/sendouq-match/SQMatchRepository.server";
 import { tournamentFromDB } from "~/features/tournament-bracket/core/Tournament.server";
@@ -51,6 +53,7 @@ import {
 	lobbyPage,
 	PLUS_VOTING_PAGE,
 	SENDOUQ_LOOKING_PAGE,
+	SENDOUQ_READY_PAGE,
 	scrimPage,
 	scrimsPage,
 	sendouQMatchPage,
@@ -222,6 +225,53 @@ const SCENARIOS: Scenario[] = [
 			);
 
 			return { userId: memberUserIds[0], path: SENDOUQ_LOOKING_PAGE };
+		},
+	}),
+	defineScenario({
+		id: "sendouq-ready-check",
+		title: "SendouQ ready check",
+		description:
+			"Two full groups matched up and confirming they are ready. You started the check, so you are ready already.",
+		category: "SendouQ",
+		params: {
+			ownReady: numberParam("Your group ready", {
+				min: 1,
+				max: FULL_GROUP_SIZE,
+				default: 2,
+			}),
+			theirReady: numberParam("Opponents ready", {
+				min: 0,
+				max: FULL_GROUP_SIZE,
+				default: 1,
+			}),
+		},
+		run: async ({ ownReady, theirReady }) => {
+			const ownUserIds = await freshUserIds(FULL_GROUP_SIZE);
+			const theirUserIds = await freshUserIds(FULL_GROUP_SIZE);
+			const ownGroup = await SQGroupFactory.create({
+				memberUserIds: ownUserIds,
+			});
+			const theirGroup = await SQGroupFactory.create({
+				memberUserIds: theirUserIds,
+			});
+
+			const [starterId, ...ownConfirmedIds] = ownUserIds.slice(0, ownReady);
+			await SQReadyCheckFactory.create(
+				{
+					alphaGroupId: ownGroup.id,
+					bravoGroupId: theirGroup.id,
+					confirmedByUserId: starterId,
+				},
+				{
+					confirmedByUserIds: [
+						...ownConfirmedIds,
+						...theirUserIds.slice(0, theirReady),
+					],
+				},
+			);
+			await refreshSendouQInstance();
+
+			return { userId: starterId, path: SENDOUQ_READY_PAGE };
 		},
 	}),
 	defineScenario({
