@@ -175,7 +175,6 @@ export interface Fixtures {
 	/** The latest season with SendouQ sets and its most active player, the feed's current season. */
 	feedSq: { userId: number; season: number } | null;
 	/** Most SendouQ teammate rows. */
-	topTeammatesUserId: number | null;
 	/** The users with the most feed events, as many as a viewer's friends and teammates. */
 	feedEventUserIds: number[] | null;
 	/** Row id the tournament feed indexer starts from when indexing the whole retention window. */
@@ -305,7 +304,6 @@ export async function resolveFixtures(): Promise<Fixtures> {
 		castedTournamentId: await resolveCastedTournamentId(),
 		feedNow,
 		feedSq: await resolveFeedSq(),
-		topTeammatesUserId: await resolveTopTeammatesUserId(),
 		feedEventUserIds: await resolveFeedEventUserIds(),
 		feedIndexerTournamentResultRowId:
 			await resolveFeedIndexerTournamentResultRowId(feedNow),
@@ -1763,19 +1761,6 @@ async function resolveFeedSq() {
 	if (typeof userRow?.userId !== "number") return null;
 
 	return { userId: userRow.userId, season: seasonRow.season };
-}
-
-async function resolveTopTeammatesUserId() {
-	const row = await db
-		.selectFrom("PlayerResult")
-		.select(({ fn }) => ["ownerUserId", fn.countAll<number>().as("count")])
-		.where("type", "=", "MATE")
-		.groupBy("ownerUserId")
-		.orderBy("count", "desc")
-		.limit(1)
-		.executeTakeFirst();
-
-	return row?.ownerUserId ?? null;
 }
 
 async function resolveFeedEventUserIds() {

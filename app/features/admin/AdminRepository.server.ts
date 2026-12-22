@@ -770,7 +770,7 @@ async function moveSkills(trx: Transaction<DB>, args: ClaimArgs) {
 		.execute();
 }
 
-/** Map and player results are counts, so rows both users have are summed into the user's. */
+/** Map results are counts, so rows both users have are summed into the user's. */
 async function moveStats(trx: Transaction<DB>, args: ClaimArgs) {
 	await trx
 		.updateTable("MapResult")
@@ -804,69 +804,6 @@ async function moveStats(trx: Transaction<DB>, args: ClaimArgs) {
 		.updateTable("MapResult")
 		.where("userId", "=", args.placeholderUserId)
 		.set({ userId: args.userId })
-		.execute();
-
-	// results against each other would become results against oneself
-	await trx
-		.deleteFrom("PlayerResult")
-		.where((eb) =>
-			eb.or([
-				eb.and([
-					eb("ownerUserId", "=", args.placeholderUserId),
-					eb("otherUserId", "=", args.userId),
-				]),
-				eb.and([
-					eb("ownerUserId", "=", args.userId),
-					eb("otherUserId", "=", args.placeholderUserId),
-				]),
-			]),
-		)
-		.execute();
-	await movePlayerResults(trx, args, "ownerUserId");
-	await movePlayerResults(trx, args, "otherUserId");
-}
-
-async function movePlayerResults(
-	trx: Transaction<DB>,
-	args: ClaimArgs,
-	column: "ownerUserId" | "otherUserId",
-) {
-	const otherColumn = column === "ownerUserId" ? "otherUserId" : "ownerUserId";
-
-	await trx
-		.updateTable("PlayerResult")
-		.where(`PlayerResult.${column}`, "=", args.userId)
-		.from("PlayerResult as moved")
-		.whereRef(`moved.${otherColumn}`, "=", `PlayerResult.${otherColumn}`)
-		.whereRef("moved.type", "=", "PlayerResult.type")
-		.whereRef("moved.season", "=", "PlayerResult.season")
-		.where(`moved.${column}`, "=", args.placeholderUserId)
-		.set((eb) => ({
-			mapWins: eb("PlayerResult.mapWins", "+", eb.ref("moved.mapWins")),
-			mapLosses: eb("PlayerResult.mapLosses", "+", eb.ref("moved.mapLosses")),
-			setWins: eb("PlayerResult.setWins", "+", eb.ref("moved.setWins")),
-			setLosses: eb("PlayerResult.setLosses", "+", eb.ref("moved.setLosses")),
-		}))
-		.execute();
-	await trx
-		.deleteFrom("PlayerResult")
-		.where(column, "=", args.placeholderUserId)
-		.where((eb) =>
-			eb.exists(
-				eb
-					.selectFrom("PlayerResult as own")
-					.select("own.season")
-					.where(`own.${column}`, "=", args.userId)
-					.whereRef(`own.${otherColumn}`, "=", `PlayerResult.${otherColumn}`)
-					.whereRef("own.type", "=", "PlayerResult.type")
-					.whereRef("own.season", "=", "PlayerResult.season"),
-			),
-		)
-		.execute();
-	await trx
-		.updateTable("PlayerResult")
-		.where(column, "=", args.placeholderUserId)
-		.set({ [column]: args.userId })
 		.execute();
 }
 

@@ -1,9 +1,9 @@
 import { setImmediate } from "node:timers/promises";
 import * as R from "remeda";
 import { userSkills } from "~/features/mmr/tiered.server";
+import * as PlayerStatRepository from "~/features/sendouq-match/PlayerStatRepository.server";
 import { databaseTimestampNow } from "~/utils/dates";
 import * as FeedEventRepository from "../FeedEventRepository.server";
-import * as FeedRepository from "../FeedRepository.server";
 import {
 	FEED_EVENT_MAX_RETENTION_DAYS,
 	FEED_EVENT_RETENTION_DAYS,
@@ -133,10 +133,11 @@ async function reindexUser({ userId, now }: { userId: number; now: number }) {
 		tiersOfSeason: (season) => tiersBySeason.get(season),
 	});
 	for (const season of tiersBySeason.keys()) {
-		const rivalry = await FeedRepository.findTopCloseRivalryOfUsers({
-			userIds: [userId],
+		const { enemies } = await PlayerStatRepository.findPlayerResultsByUserId({
+			userId,
 			season,
 		});
+		const rivalry = FeedEvents.closeRivalry(enemies);
 		if (!rivalry) continue;
 
 		events.push({
@@ -145,7 +146,7 @@ async function reindexUser({ userId, now }: { userId: number; now: number }) {
 				sqPlays.filter((play) => play.season === season),
 				[(play) => play.at, "desc"],
 			)!.at,
-			data: { season, ...R.omit(rivalry, ["ownerUserId"]) },
+			data: { season, ...rivalry },
 		});
 	}
 

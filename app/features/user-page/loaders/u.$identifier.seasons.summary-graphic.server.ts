@@ -56,10 +56,8 @@ export const loader = async ({ url }: LoaderFunctionArgs) => {
 		userId,
 		season,
 	});
-	const setWinrate = await PlayerStatRepository.findSeasonSetWinrateByUserId({
-		userId,
-		season,
-	});
+	const { sets: setWinrate, mates } =
+		await PlayerStatRepository.findPlayerResultsByUserId({ userId, season });
 	const mapWinrate = await PlayerStatRepository.findSeasonMapWinrateByUserId({
 		userId,
 		season,
@@ -67,12 +65,9 @@ export const loader = async ({ url }: LoaderFunctionArgs) => {
 
 	const teamEntry = await findUserTeamEntry({ season, userId });
 
-	const mates = await PlayerStatRepository.findSeasonMatesEnemiesByUserId({
-		userId,
-		season,
-		type: "MATE",
-	});
-	const topMates = mates.slice(0, TOP_MATES_COUNT);
+	const topMates = await PlayerStatRepository.findAllPlayerResultUsers(
+		mates.slice(0, TOP_MATES_COUNT),
+	);
 
 	const countries = await UserRepository.findCountriesByUserIds([
 		...(teamEntry?.entry.members.map((member) => member.id) ?? []),

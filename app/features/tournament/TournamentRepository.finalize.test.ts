@@ -4,15 +4,17 @@ import * as TournamentTeamFactory from "~/db/seed/factories/TournamentTeamFactor
 import * as TrophyFactory from "~/db/seed/factories/TrophyFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { db } from "~/db/sql";
+import { modesShort } from "~/modules/in-game-lists/modes";
+import { stageIds } from "~/modules/in-game-lists/stage-ids";
 import type { TournamentSummary } from "../tournament-bracket/core/summarizer.server";
 import * as TournamentRepository from "./TournamentRepository.server";
 import * as TournamentTeamRepository from "./TournamentTeamRepository.server";
 
-/** SQLite binds at most 32,766 parameters per statement and `PlayerResult` has eight columns. */
-const PLAYER_RESULT_ROWS_PER_STATEMENT = Math.floor(32766 / 8);
+/** SQLite binds at most 32,766 parameters per statement and `MapResult` has six columns. */
+const MAP_RESULT_ROWS_PER_STATEMENT = Math.floor(32766 / 6);
 
-/** Enough that every ordered pair, for both types, is over {@link PLAYER_RESULT_ROWS_PER_STATEMENT}. */
-const USER_COUNT = 46;
+/** Enough that a result on every map for each is over {@link MAP_RESULT_ROWS_PER_STATEMENT}. */
+const USER_COUNT = 50;
 
 const users = UserFactory.pool();
 
@@ -25,7 +27,6 @@ const emptySummary = (
 	skills,
 	seedingSkills: [],
 	mapResultDeltas: [],
-	playerResultDeltas: [],
 	tournamentResults: [],
 	setResults: new Map(),
 });
@@ -43,32 +44,20 @@ const finalizePriorSeason = async (
 	});
 };
 
-/** Every ordered pair of the given users, once as mates and once as enemies. */
-const playerResultDeltasForEveryPair = (
+const mapResultDeltasForEveryMap = (
 	userIds: number[],
-): TournamentSummary["playerResultDeltas"] => {
-	const deltas: TournamentSummary["playerResultDeltas"] = [];
-
-	for (const type of ["MATE", "ENEMY"] as const) {
-		for (const ownerUserId of userIds) {
-			for (const otherUserId of userIds) {
-				if (ownerUserId === otherUserId) continue;
-
-				deltas.push({
-					ownerUserId,
-					otherUserId,
-					mapWins: 1,
-					mapLosses: 0,
-					setWins: 1,
-					setLosses: 0,
-					type,
-				});
-			}
-		}
-	}
-
-	return deltas;
-};
+): TournamentSummary["mapResultDeltas"] =>
+	userIds.flatMap((userId) =>
+		modesShort.flatMap((mode) =>
+			stageIds.map((stageId) => ({
+				userId,
+				mode,
+				stageId,
+				wins: 1,
+				losses: 0,
+			})),
+		),
+	);
 
 describe("TournamentRepository.finalize", () => {
 	beforeEach(async () => {
@@ -168,7 +157,6 @@ describe("TournamentRepository.finalize", () => {
 				skills: [],
 				seedingSkills: [],
 				mapResultDeltas: [],
-				playerResultDeltas: [],
 				tournamentResults: [
 					{
 						userId: users.id(1),
@@ -328,27 +316,27 @@ describe("TournamentRepository.finalize", () => {
 		expect(skills).toEqual([{ matchesCount: 5 }]);
 	});
 
-	test("finalizes a tournament with more player result deltas than fit in one insert statement", async () => {
+	test("finalizes a tournament with more map result deltas than fit in one insert statement", async () => {
 		const { id: tournamentId } = await createTournament();
-		const playerResultDeltas = playerResultDeltasForEveryPair(users.ids());
+		const mapResultDeltas = mapResultDeltasForEveryMap(users.ids());
 
-		expect(playerResultDeltas.length).toBeGreaterThan(
-			PLAYER_RESULT_ROWS_PER_STATEMENT,
+		expect(mapResultDeltas.length).toBeGreaterThan(
+			MAP_RESULT_ROWS_PER_STATEMENT,
 		);
 
 		await TournamentRepository.finalize({
 			tournamentId,
 			season: 1,
-			summary: { ...emptySummary([]), playerResultDeltas },
+			summary: { ...emptySummary([]), mapResultDeltas },
 		});
 
 		const inserted = await db
-			.selectFrom("PlayerResult")
+			.selectFrom("MapResult")
 			.select(({ fn }) => fn.countAll<number>().as("count"))
 			.where("season", "=", 1)
 			.executeTakeFirstOrThrow();
 
-		expect(inserted.count).toBe(playerResultDeltas.length);
+		expect(inserted.count).toBe(mapResultDeltas.length);
 	});
 
 	describe("trophy of a tournament with many divisions", () => {

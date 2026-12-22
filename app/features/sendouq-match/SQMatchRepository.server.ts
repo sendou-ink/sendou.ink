@@ -54,10 +54,7 @@ import * as RejoinVote from "./core/RejoinVote";
 import * as SendouQMatch from "./core/SendouQMatch";
 import * as SkillDifference from "./core/SkillDifference";
 import { calculateMatchSkills } from "./core/skills.server";
-import {
-	summarizeMaps,
-	summarizePlayerResults,
-} from "./core/summarizer.server";
+import { summarizeMaps } from "./core/summarizer.server";
 import * as MatchSkillRepository from "./MatchSkillRepository.server";
 import * as PlayerStatRepository from "./PlayerStatRepository.server";
 import * as ReportedWeaponRepository from "./ReportedWeaponRepository.server";
@@ -1803,10 +1800,6 @@ async function finalizeMatch({
 			.execute();
 		await PlayerStatRepository.upsertMapResults(
 			summarizeMaps({ match, season, members, winners }),
-			trx,
-		);
-		await PlayerStatRepository.upsertPlayerResults(
-			summarizePlayerResults({ match, season, members, winners }),
 			trx,
 		);
 		await MatchSkillRepository.insertMatchSkills(newSkills, trx);

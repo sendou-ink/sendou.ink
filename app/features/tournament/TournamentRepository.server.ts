@@ -1637,56 +1637,6 @@ export function finalize({
 			}
 		}
 
-		if (summary.playerResultDeltas.length > 0) {
-			invariant(seasonValue !== null, "Season missing for player result");
-			for (const chunk of R.chunk(
-				summary.playerResultDeltas,
-				SUMMARY_INSERT_CHUNK_SIZE,
-			)) {
-				await trx
-					.insertInto("PlayerResult")
-					.values(
-						chunk.map((playerResultDelta) => ({
-							ownerUserId: playerResultDelta.ownerUserId,
-							otherUserId: playerResultDelta.otherUserId,
-							mapWins: playerResultDelta.mapWins,
-							mapLosses: playerResultDelta.mapLosses,
-							setWins: playerResultDelta.setWins,
-							setLosses: playerResultDelta.setLosses,
-							type: playerResultDelta.type,
-							season: seasonValue,
-						})),
-					)
-					.onConflict((oc) =>
-						oc
-							.columns(["ownerUserId", "otherUserId", "type", "season"])
-							.doUpdateSet((eb) => ({
-								mapWins: eb(
-									"PlayerResult.mapWins",
-									"+",
-									eb.ref("excluded.mapWins"),
-								),
-								mapLosses: eb(
-									"PlayerResult.mapLosses",
-									"+",
-									eb.ref("excluded.mapLosses"),
-								),
-								setWins: eb(
-									"PlayerResult.setWins",
-									"+",
-									eb.ref("excluded.setWins"),
-								),
-								setLosses: eb(
-									"PlayerResult.setLosses",
-									"+",
-									eb.ref("excluded.setLosses"),
-								),
-							})),
-					)
-					.execute();
-			}
-		}
-
 		const badgeOwners = badgeReceivers.flatMap((badgeReceiver) =>
 			badgeReceiver.userIds.map((userId) => ({
 				tournamentId,

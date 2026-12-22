@@ -691,17 +691,6 @@ export function buildCases(fx: Fixtures): {
 	add("FeedRepository.findMapResultsByUserId", fx.feedSq, (sq) =>
 		FeedRepository.findMapResultsByUserId(sq),
 	);
-	add("FeedRepository.findTopCloseRivalryOfUsers", fx.feedSq, (sq) =>
-		FeedRepository.findTopCloseRivalryOfUsers({
-			userIds: [sq.userId],
-			season: sq.season,
-		}),
-	);
-	add(
-		"FeedRepository.findTopTeammatesByUserId",
-		fx.topTeammatesUserId,
-		(userId) => FeedRepository.findTopTeammatesByUserId(userId),
-	);
 	add("FeedRepository.findWeaponPicksByUser", fx.feedNow, (now) =>
 		FeedRepository.findWeaponPicksByUser({ from: now - 7 * DAY, to: now }),
 	);
@@ -1833,9 +1822,6 @@ export function buildCases(fx: Fixtures): {
 	add("PlayerStatRepository.findSeasonMapWinrateByUserId", fx.sq, (sq) =>
 		PlayerStatRepository.findSeasonMapWinrateByUserId(sq),
 	);
-	add("PlayerStatRepository.findSeasonSetWinrateByUserId", fx.sq, (sq) =>
-		PlayerStatRepository.findSeasonSetWinrateByUserId(sq),
-	);
 	add("PlayerStatRepository.findSeasonStagesByUserId", fx.sq, (sq) =>
 		PlayerStatRepository.findSeasonStagesByUserId(sq),
 	);
@@ -1845,11 +1831,14 @@ export function buildCases(fx: Fixtures): {
 			seasons: [sq.season, sq.season - 1, sq.season - 2, sq.season - 3],
 		}),
 	);
-	add("PlayerStatRepository.findSeasonMatesEnemiesByUserId", fx.sq, (sq) =>
-		PlayerStatRepository.findSeasonMatesEnemiesByUserId({
-			...sq,
-			type: "MATE",
-		}),
+	add("PlayerStatRepository.findPlayerResultsByUserId", fx.sq, (sq) =>
+		PlayerStatRepository.findPlayerResultsByUserId(sq),
+	);
+	add(
+		"PlayerStatRepository.findPlayerResultsByUserId (every season)",
+		fx.sq,
+		(sq) =>
+			PlayerStatRepository.findPlayerResultsByUserId({ userId: sq.userId }),
 	);
 	add("PlayerStatRepository.findSeasonSetScoresByUserId", fx.sq, (sq) =>
 		PlayerStatRepository.findSeasonSetScoresByUserId(sq),

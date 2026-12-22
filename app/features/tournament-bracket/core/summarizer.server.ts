@@ -2,7 +2,6 @@ import { ordinal } from "openskill";
 import * as R from "remeda";
 import type { WinLossParticipationArray } from "~/db/tables-json";
 import {
-	identifierToUserIds,
 	rate,
 	type SkillTeamIdentifier,
 	userIdsToIdentifier,
@@ -24,7 +23,6 @@ export interface TournamentSummary {
 	>[];
 	seedingSkills: Tables["SeedingSkill"][];
 	mapResultDeltas: Omit<Tables["MapResult"], "season">[];
-	playerResultDeltas: Omit<Tables["PlayerResult"], "season">[];
 	tournamentResults: Omit<
 		Tables["TournamentResult"],
 		"tournamentId" | "isHighlight" | "mapResults" | "setResults"
@@ -117,20 +115,7 @@ export function tournamentSummary({
 	/** Groups of a round robin only tournament, each its own division. */
 	groupDivisions?: Array<{ div: string; teamIds: number[] }>;
 }): TournamentSummary {
-	const resultsWithoutEarlyEndedSets = results.filter((match) => {
-		const endedEarly = matchEndedEarly({
-			opponentOne: match.opponentOne,
-			opponentTwo: match.opponentTwo,
-			winnerSide: match.winnerSide,
-			count: match.roundMaps.count,
-			countType: match.roundMaps.type,
-		});
-
-		if (!endedEarly) return true;
-
-		// early-ended sets where a team dropped out still affect skills
-		return match.opponentOne.droppedOut || match.opponentTwo.droppedOut;
-	});
+	const resultsWithoutEarlyEndedSets = results.filter(countsForSeasonStats);
 
 	const skills = calculateSeasonalStats
 		? calculateSkills({
@@ -156,9 +141,6 @@ export function tournamentSummary({
 		mapResultDeltas: calculateSeasonalStats
 			? mapResultDeltas(resultsWithoutEarlyEndedSets)
 			: [],
-		playerResultDeltas: calculateSeasonalStats
-			? playerResultDeltas(resultsWithoutEarlyEndedSets)
-			: [],
 		tournamentResults: tournamentResults({
 			participantCount: teams.length,
 			finalStandings: ensureOneStandingPerUser(finalStandings),
@@ -168,6 +150,28 @@ export function tournamentSummary({
 		}),
 		setResults: setParticipationByUserId({ results, teams }),
 	};
+}
+
+/** Sets ended before the games decided them are left out, unless a team dropping out is why. */
+export function countsForSeasonStats({
+	opponentOne,
+	opponentTwo,
+	winnerSide,
+	roundMaps,
+}: Pick<AllMatchResult, "roundMaps"> & {
+	winnerSide: AllMatchResult["winnerSide"] | null;
+	opponentOne: { score?: number; droppedOut: boolean };
+	opponentTwo: { score?: number; droppedOut: boolean };
+}) {
+	const endedEarly = matchEndedEarly({
+		opponentOne,
+		opponentTwo,
+		winnerSide,
+		count: roundMaps.count,
+		countType: roundMaps.type,
+	});
+
+	return !endedEarly || opponentOne.droppedOut || opponentTwo.droppedOut;
 }
 
 function calculateSkills(args: {
@@ -456,127 +460,6 @@ function mapResultDeltas(
 					type:
 						participant.tournamentTeamId === map.winnerTeamId ? "win" : "loss",
 					userId: participant.userId,
-				});
-			}
-		}
-	}
-
-	return Array.from(result.values());
-}
-
-function playerResultDeltas(
-	results: AllMatchResult[],
-): TournamentSummary["playerResultDeltas"] {
-	const result = new Map<
-		string,
-		TournamentSummary["playerResultDeltas"][number]
-	>();
-
-	const addPlayerResult = (
-		playerResult: TournamentSummary["playerResultDeltas"][number],
-	) => {
-		const key = `${playerResult.type}-${playerResult.ownerUserId}-${playerResult.otherUserId}`;
-		const existingResult = result.get(key);
-
-		if (existingResult) {
-			existingResult.mapLosses += playerResult.mapLosses;
-			existingResult.mapWins += playerResult.mapWins;
-			existingResult.setLosses += playerResult.setLosses;
-			existingResult.setWins += playerResult.setWins;
-		} else {
-			result.set(key, playerResult);
-		}
-	};
-
-	for (const match of results) {
-		for (const map of match.maps) {
-			for (const ownerParticipant of map.participants) {
-				for (const otherParticipant of map.participants) {
-					if (ownerParticipant.userId === otherParticipant.userId) continue;
-
-					const won = ownerParticipant.tournamentTeamId === map.winnerTeamId;
-
-					addPlayerResult({
-						ownerUserId: ownerParticipant.userId,
-						otherUserId: otherParticipant.userId,
-						mapLosses: won ? 0 : 1,
-						mapWins: won ? 1 : 0,
-						setLosses: 0,
-						setWins: 0,
-						type:
-							ownerParticipant.tournamentTeamId ===
-							otherParticipant.tournamentTeamId
-								? "MATE"
-								: "ENEMY",
-					});
-				}
-			}
-		}
-
-		// Skip sets with no maps (ended early)
-		if (match.maps.length === 0) {
-			continue;
-		}
-
-		const mostPopularParticipants = (() => {
-			const alphaIdentifiers: SkillTeamIdentifier[] = [];
-			const bravoIdentifiers: SkillTeamIdentifier[] = [];
-
-			for (const map of match.maps) {
-				const alphaUserIds = map.participants
-					.filter(
-						(participant) =>
-							participant.tournamentTeamId === match.opponentOne.id,
-					)
-					.map((p) => p.userId);
-				const bravoUserIds = map.participants
-					.filter(
-						(participant) =>
-							participant.tournamentTeamId === match.opponentTwo.id,
-					)
-					.map((p) => p.userId);
-
-				alphaIdentifiers.push(userIdsToIdentifier(alphaUserIds));
-				bravoIdentifiers.push(userIdsToIdentifier(bravoUserIds));
-			}
-
-			const alphaIdentifier = selectMostPopular(alphaIdentifiers);
-			const bravoIdentifier = selectMostPopular(bravoIdentifiers);
-
-			return [
-				...identifierToUserIds(alphaIdentifier).map((id) => ({
-					userId: id,
-					tournamentTeamId: match.opponentOne.id,
-				})),
-				...identifierToUserIds(bravoIdentifier).map((id) => ({
-					userId: id,
-					tournamentTeamId: match.opponentTwo.id,
-				})),
-			];
-		})();
-
-		for (const ownerParticipant of mostPopularParticipants) {
-			for (const otherParticipant of mostPopularParticipants) {
-				if (ownerParticipant.userId === otherParticipant.userId) continue;
-
-				const ownerSide =
-					match.opponentOne.id === ownerParticipant.tournamentTeamId
-						? "opponent1"
-						: "opponent2";
-				const won = match.winnerSide === ownerSide;
-
-				addPlayerResult({
-					ownerUserId: ownerParticipant.userId,
-					otherUserId: otherParticipant.userId,
-					mapLosses: 0,
-					mapWins: 0,
-					setLosses: won ? 0 : 1,
-					setWins: won ? 1 : 0,
-					type:
-						ownerParticipant.tournamentTeamId ===
-						otherParticipant.tournamentTeamId
-							? "MATE"
-							: "ENEMY",
 				});
 			}
 		}

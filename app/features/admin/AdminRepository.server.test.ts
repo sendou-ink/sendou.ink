@@ -37,6 +37,7 @@ import { TEAM } from "~/features/team/team-constants";
 import * as XRankPlacementRepository from "~/features/top-search/XRankPlacementRepository.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { databaseTimestampNow, dateToDatabaseTimestamp } from "~/utils/dates";
+import * as PlayerStatRepository from "../sendouq-match/PlayerStatRepository.server";
 import * as AdminRepository from "./AdminRepository.server";
 
 const users = UserFactory.pool();
@@ -471,7 +472,7 @@ describe("claimPlaceholder", () => {
 		expect(await soloSkills(claimerId())).toEqual(ownSkills);
 	});
 
-	test("adds up map and player results both have", async () => {
+	test("adds up map results both have and moves the results against others", async () => {
 		const {
 			placeholderIds: [placeholderId],
 		} = await playAsPlaceholders();
@@ -491,13 +492,16 @@ describe("claimPlaceholder", () => {
 				.where("userId", "=", userId)
 				.executeTakeFirstOrThrow()
 				.then((row) => row.wins);
-		const setsAgainstOpponent = (userId: number) =>
-			db
-				.selectFrom("PlayerResult")
-				.select(["setWins", "setLosses"])
-				.where("ownerUserId", "=", userId)
-				.where("otherUserId", "=", opponentId)
-				.executeTakeFirstOrThrow();
+		const setsAgainstOpponent = async (userId: number) => {
+			const { enemies } = await PlayerStatRepository.findPlayerResultsByUserId({
+				userId,
+			});
+			const { setWins, setLosses } = enemies.find(
+				(enemy) => enemy.otherUserId === opponentId,
+			)!;
+
+			return { setWins, setLosses };
+		};
 		const expectedMapWins =
 			(await mapWins(claimerId())) + (await mapWins(placeholderId));
 		const ownSets = await setsAgainstOpponent(claimerId());

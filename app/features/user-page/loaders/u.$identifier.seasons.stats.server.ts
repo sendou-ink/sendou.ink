@@ -58,7 +58,8 @@ export const loader = async ({ url }: LoaderFunctionArgs) => {
 async function overview(args: { season: number; userId: number }) {
 	const skill = await rankedUserSkill(args);
 	const maps = await PlayerStatRepository.findSeasonMapWinrateByUserId(args);
-	const sets = await PlayerStatRepository.findSeasonSetWinrateByUserId(args);
+	const { sets, mates, enemies } =
+		await PlayerStatRepository.findPlayerResultsByUserId(args);
 	const tournamentPlacements =
 		await PlayerStatRepository.findSeasonTournamentPlacementsByUserId(args);
 	const skills = await SkillRepository.findSeasonProgressionByUserId({
@@ -68,14 +69,6 @@ async function overview(args: { season: number; userId: number }) {
 	const stages = await PlayerStatRepository.findSeasonStagesByUserId(args);
 	const weapons =
 		await ReportedWeaponRepository.findSeasonReportedWeaponsByUserId(args);
-	const mates = await PlayerStatRepository.findSeasonMatesEnemiesByUserId({
-		...args,
-		type: "MATE",
-	});
-	const enemies = await PlayerStatRepository.findSeasonMatesEnemiesByUserId({
-		...args,
-		type: "ENEMY",
-	});
 
 	return {
 		skill,
@@ -90,8 +83,12 @@ async function overview(args: { season: number; userId: number }) {
 		skills,
 		stages,
 		weapons,
-		mates: mates.slice(0, OVERVIEW_PLAYERS_COUNT),
-		enemies: enemies.slice(0, OVERVIEW_PLAYERS_COUNT),
+		mates: await PlayerStatRepository.findAllPlayerResultUsers(
+			mates.slice(0, OVERVIEW_PLAYERS_COUNT),
+		),
+		enemies: await PlayerStatRepository.findAllPlayerResultUsers(
+			enemies.slice(0, OVERVIEW_PLAYERS_COUNT),
+		),
 	};
 }
 
@@ -100,8 +97,11 @@ async function playersWithActivity(args: {
 	userId: number;
 	type: "MATE" | "ENEMY";
 }) {
-	const players =
-		await PlayerStatRepository.findSeasonMatesEnemiesByUserId(args);
+	const { mates, enemies } =
+		await PlayerStatRepository.findPlayerResultsByUserId(args);
+	const players = await PlayerStatRepository.findAllPlayerResultUsers(
+		args.type === "MATE" ? mates : enemies,
+	);
 	const setParticipants =
 		await PlayerStatRepository.findSeasonSetParticipantsByUserId(args);
 

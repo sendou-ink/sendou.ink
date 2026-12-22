@@ -388,7 +388,6 @@ describe("TournamentRepository finalizing a tournament", () => {
 				skills: [],
 				seedingSkills: [],
 				mapResultDeltas: [],
-				playerResultDeltas: [],
 				tournamentResults: [],
 				setResults: new Map(),
 			},

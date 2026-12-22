@@ -83,12 +83,11 @@ async function statsPeek(args: { season: number; userId: number }) {
 	const stages = await PlayerStatRepository.findSeasonStagesByUserId(args);
 	const weapons =
 		await ReportedWeaponRepository.findSeasonReportedWeaponsByUserId(args);
-	const mates = await PlayerStatRepository.findSeasonMatesEnemiesByUserId({
-		...args,
-		type: "MATE",
-	});
+	const { mates } = await PlayerStatRepository.findPlayerResultsByUserId(args);
+	const [topMate] = await PlayerStatRepository.findAllPlayerResultUsers(
+		mates.slice(0, 1),
+	);
 
-	const topMate = mates.at(0);
 	const topWeapon = SeasonSummary.topWeaponUsages(weapons).at(0) ?? null;
 
 	return {

@@ -16,6 +16,30 @@ const INTERVALS = [
 	{ name: "GOLD", isPlus: false, neededOrdinal: 10 },
 ] as SkillTierInterval[];
 
+describe("FeedEvents.closeRivalry", () => {
+	const enemy = (otherUserId: number, setWins: number, setLosses: number) => ({
+		otherUserId,
+		setWins,
+		setLosses,
+		mapWins: 0,
+		mapLosses: 0,
+	});
+
+	test.each([
+		{ why: "too few sets", enemies: [enemy(1, 2, 1)], expected: undefined },
+		{ why: "one-sided", enemies: [enemy(1, 6, 3)], expected: undefined },
+		{ why: "gap of one", enemies: [enemy(1, 3, 2)], expected: 1 },
+		{ why: "gap of a fifth", enemies: [enemy(1, 6, 4)], expected: 1 },
+		{
+			why: "most played of the close ones",
+			enemies: [enemy(1, 20, 2), enemy(2, 2, 2), enemy(3, 5, 5)],
+			expected: 3,
+		},
+	])("picks the rivalry: $why", ({ enemies, expected }) => {
+		expect(FeedEvents.closeRivalry(enemies)?.otherUserId).toBe(expected);
+	});
+});
+
 describe("FeedEvents.derive", () => {
 	test("emits a comeback after a long enough break", () => {
 		const events = derive([

@@ -21,6 +21,7 @@ import { dateToDatabaseTimestamp, dateToYYYYMMDD } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import { withUserId } from "~/utils/Test";
 import * as GroupMatchContinueVoteRepository from "./GroupMatchContinueVoteRepository.server";
+import * as PlayerStatRepository from "./PlayerStatRepository.server";
 import * as ReportedWeaponRepository from "./ReportedWeaponRepository.server";
 import * as SQMatchRepository from "./SQMatchRepository.server";
 
@@ -577,15 +578,11 @@ describe("finalizeMatch", () => {
 			mapResults.map(() => matchSeason.nth),
 		);
 
-		const playerResults = await db
-			.selectFrom("PlayerResult")
-			.selectAll()
-			.where("ownerUserId", "=", setup.alphaMembers[0].id)
-			.execute();
-		expect(playerResults).not.toHaveLength(0);
-		expect(playerResults.map((result) => result.season)).toEqual(
-			playerResults.map(() => matchSeason.nth),
-		);
+		const { enemies } = await PlayerStatRepository.findPlayerResultsByUserId({
+			userId: setup.alphaMembers[0].id,
+			season: matchSeason.nth,
+		});
+		expect(enemies).toHaveLength(setup.bravoMembers.length);
 	});
 
 	test("marks the chat room inactive only once the score is confirmed", async () => {
@@ -1150,7 +1147,6 @@ const finalizeTournament = async ({
 			skills,
 			seedingSkills: [],
 			mapResultDeltas: [],
-			playerResultDeltas: [],
 			tournamentResults: [
 				{
 					userId: actorId(),

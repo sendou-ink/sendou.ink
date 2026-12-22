@@ -2,6 +2,7 @@ import { add } from "date-fns";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as MapResultFactory from "~/db/seed/factories/MapResultFactory";
 import * as SQMatchFactory from "~/db/seed/factories/SQMatchFactory";
+import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as Seasons from "~/features/mmr/core/Seasons";
 import { FULL_GROUP_SIZE } from "~/features/sendouq/q-constants";
@@ -67,6 +68,80 @@ describe("PlayerStatRepository.findSeasonSetParticipantsByUserId", () => {
 			});
 
 		expect(participants).toEqual([]);
+	});
+});
+
+describe("PlayerStatRepository.findPlayerResultsByUserId", () => {
+	beforeEach(async () => {
+		await users.create(FULL_GROUP_SIZE * 2);
+	});
+
+	const playSendouQ = () =>
+		SQMatchFactory.create(
+			{
+				alphaUserIds: [playerId(), ...mateIds()],
+				bravoUserIds: enemyIds(),
+			},
+			{ isConcluded: true, createdAt: DAY },
+		);
+	const playTournament = (playedOut: "all" | 0) =>
+		TournamentFactory.createPlayed(
+			{ authorId: playerId() },
+			{ teamRosters: [[playerId(), ...mateIds()], enemyIds()], playedOut },
+		);
+	const setsCount = ({ wins, losses }: { wins: number; losses: number }) =>
+		wins + losses;
+
+	test("adds up SendouQ and tournament sets", async () => {
+		await playSendouQ();
+		const { sets: sendouqSets } =
+			await PlayerStatRepository.findPlayerResultsByUserId({
+				userId: playerId(),
+			});
+		await playTournament("all");
+
+		const { sets, mates, enemies } =
+			await PlayerStatRepository.findPlayerResultsByUserId({
+				userId: playerId(),
+			});
+
+		expect(setsCount(sendouqSets)).toBe(1);
+		expect(setsCount(sets)).toBeGreaterThan(1);
+		expect(new Set(mates.map((mate) => mate.otherUserId))).toEqual(
+			new Set(mateIds()),
+		);
+		expect(new Set(enemies.map((enemy) => enemy.otherUserId))).toEqual(
+			new Set(enemyIds()),
+		);
+		for (const { setWins, setLosses } of [...mates, ...enemies]) {
+			expect({ wins: setWins, losses: setLosses }).toEqual(sets);
+		}
+	});
+
+	test("leaves out a tournament that is not finalized", async () => {
+		await playTournament(0);
+
+		const { sets, mates } =
+			await PlayerStatRepository.findPlayerResultsByUserId({
+				userId: playerId(),
+			});
+
+		expect(setsCount(sets)).toBe(0);
+		expect(mates).toEqual([]);
+	});
+
+	test("leaves out other seasons", async () => {
+		await playSendouQ();
+		await playTournament("all");
+
+		const { sets, enemies } =
+			await PlayerStatRepository.findPlayerResultsByUserId({
+				userId: playerId(),
+				season: SEASON + 1,
+			});
+
+		expect(setsCount(sets)).toBe(0);
+		expect(enemies).toEqual([]);
 	});
 });
 

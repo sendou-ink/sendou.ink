@@ -483,62 +483,6 @@ describe("tournamentSummary()", () => {
 		expect(teamOneRosterTwo).toBeFalsy();
 	});
 
-	test("In the case of sub calculates player results based on the most common roster", () => {
-		const summary = summarize({
-			results: resultsWithSubbedRoster,
-		});
-		expect(
-			summary.playerResultDeltas.find(
-				(p) =>
-					p.ownerUserId === 5 &&
-					p.otherUserId === 20 &&
-					(p.setWins > 0 || p.setLosses > 0),
-			),
-		).toBeFalsy();
-	});
-
-	test("calculates results of mates", () => {
-		const summary = summarize();
-		const result = summary.playerResultDeltas.find(
-			(r) => r.ownerUserId === 1 && r.otherUserId === 2,
-		);
-
-		invariant(result, "result should be defined");
-		expect(result.setWins).toBe(1);
-		expect(result.setLosses).toBe(0);
-		expect(result.mapWins).toBe(2);
-		expect(result.mapLosses).toBe(0);
-		expect(result.type).toBe("MATE");
-	});
-
-	test("calculates results of opponents", () => {
-		const summary = summarize();
-		const result = summary.playerResultDeltas.find(
-			(r) => r.ownerUserId === 1 && r.otherUserId === 5,
-		);
-
-		invariant(result, "result should be defined");
-		expect(result.setWins).toBe(1);
-		expect(result.setLosses).toBe(0);
-		expect(result.mapWins).toBe(2);
-		expect(result.mapLosses).toBe(0);
-		expect(result.type).toBe("ENEMY");
-	});
-
-	test("calculates results of opponents (losing side)", () => {
-		const summary = summarize();
-		const result = summary.playerResultDeltas.find(
-			(r) => r.ownerUserId === 5 && r.otherUserId === 1,
-		);
-
-		invariant(result, "result should be defined");
-		expect(result.setWins).toBe(0);
-		expect(result.setLosses).toBe(1);
-		expect(result.mapWins).toBe(0);
-		expect(result.mapLosses).toBe(2);
-		expect(result.type).toBe("ENEMY");
-	});
-
 	test("calculates map results", () => {
 		const summary = summarize();
 		const result = summary.mapResultDeltas.filter((r) => r.userId === 1);
@@ -1027,7 +971,6 @@ describe("tournamentSummary()", () => {
 
 		expect(summary.skills.length).toBe(0);
 		expect(summary.mapResultDeltas.length).toBe(0);
-		expect(summary.playerResultDeltas.length).toBe(0);
 	});
 
 	test("includes normal matches but excludes early-ended matches from calculations", () => {
@@ -1413,14 +1356,6 @@ describe("tournamentSummary()", () => {
 		expect(summary.mapResultDeltas.filter((r) => r.userId === 1)).toMatchObject(
 			[{ mode: "SZ", stageId: 1, wins: 3, losses: 3 }],
 		);
-	});
-
-	test("players never get a teammate or opponent result against themselves", () => {
-		const summary = summarize();
-
-		expect(
-			summary.playerResultDeltas.filter((r) => r.ownerUserId === r.otherUserId),
-		).toEqual([]);
 	});
 
 	test("teams get no A/B division label when the finals are not A/B divisions even if they were assigned one", () => {

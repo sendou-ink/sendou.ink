@@ -17,12 +17,10 @@ import {
 	visibleTo,
 } from "~/utils/kysely.server";
 import type { Unwrapped } from "~/utils/types";
-import { FEED_RIVALRY_MIN_SETS } from "./feed-constants";
 
 const MAX_ROWS = 200;
 /** Longer than any scrim post's flexibility, bounds the open posts by `startsAt` so its index is used */
 const SCRIM_POST_MAX_RANGE_SECONDS = 24 * 60 * 60;
-const TOP_TEAMMATES_COUNT = 10;
 
 /** The LFG post types the feed matches against each other */
 export type FeedLFGPostType = "PLAYER_FOR_TEAM" | "TEAM_FOR_PLAYER";
@@ -230,75 +228,6 @@ export function findMapResultsByUserId({
 		])
 		.where("MapResult.userId", "=", userId)
 		.where("MapResult.season", "=", season)
-		.execute();
-}
-
-/** The users' most played opponent this season among the ones where neither side has a clear lead in sets */
-export function findTopCloseRivalryOfUsers({
-	userIds,
-	season,
-}: {
-	userIds: number[];
-	season: number;
-}) {
-	return (
-		db
-			.selectFrom("PlayerResult")
-			.select([
-				"PlayerResult.ownerUserId",
-				"PlayerResult.otherUserId",
-				"PlayerResult.setWins",
-				"PlayerResult.setLosses",
-				"PlayerResult.mapWins",
-				"PlayerResult.mapLosses",
-			])
-			.where("PlayerResult.ownerUserId", "in", userIds)
-			.where("PlayerResult.season", "=", season)
-			.where("PlayerResult.type", "=", "ENEMY")
-			.where(
-				(eb) =>
-					eb("PlayerResult.setWins", "+", eb.ref("PlayerResult.setLosses")),
-				">=",
-				FEED_RIVALRY_MIN_SETS,
-			)
-			// close = the set gap is at most 1 or a fifth of the sets played
-			.where(
-				sql<boolean>`abs("PlayerResult"."setWins" - "PlayerResult"."setLosses") <= max(1, ("PlayerResult"."setWins" + "PlayerResult"."setLosses") / 5)`,
-			)
-			.orderBy(
-				(eb) =>
-					eb("PlayerResult.setWins", "+", eb.ref("PlayerResult.setLosses")),
-				"desc",
-			)
-			.limit(1)
-			.executeTakeFirst()
-	);
-}
-
-/** The SendouQ teammates of the user who aren't in `excludedUserIds`, by sets played together. */
-/** The SendouQ teammates of the user by sets played together, most first. */
-export function findTopTeammatesByUserId(userId: number) {
-	return db
-		.selectFrom("PlayerResult")
-		.select(({ fn }) => [
-			"PlayerResult.otherUserId",
-			fn.sum<number>("PlayerResult.setWins").as("setWins"),
-			fn.sum<number>("PlayerResult.setLosses").as("setLosses"),
-		])
-		.where("PlayerResult.ownerUserId", "=", userId)
-		.where("PlayerResult.type", "=", "MATE")
-		.where("PlayerResult.otherUserId", "!=", userId)
-		.groupBy("PlayerResult.otherUserId")
-		.orderBy(
-			(eb) =>
-				eb(
-					eb.fn.sum("PlayerResult.setWins"),
-					"+",
-					eb.fn.sum("PlayerResult.setLosses"),
-				),
-			"desc",
-		)
-		.limit(TOP_TEAMMATES_COUNT)
 		.execute();
 }
 

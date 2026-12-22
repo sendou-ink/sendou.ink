@@ -730,19 +730,6 @@ interface MapResult {
 	wins: number;
 }
 
-/** Denormalized head-to-head results between two users per season so they are efficient to fetch. */
-interface PlayerResult {
-	mapLosses: number;
-	mapWins: number;
-	otherUserId: number;
-	ownerUserId: number;
-	season: number;
-	setLosses: number;
-	setWins: number;
-	/** Was `otherUserId` on the same team as `ownerUserId` for these results? */
-	type: "MATE" | "ENEMY";
-}
-
 /** Comments to a suggestion are also stored as suggestions, same as the suggestion itself. */
 interface PlusSuggestion {
 	authorId: number;
@@ -2142,7 +2129,6 @@ export interface DB {
 	MapResult: MapResult;
 	ModActionLog: ModActionLog;
 	ModAuditLog: ModAuditLog;
-	PlayerResult: PlayerResult;
 	PlusSuggestion: PlusSuggestion;
 	PlusTier: PlusTier;
 	PlusVote: PlusVote;

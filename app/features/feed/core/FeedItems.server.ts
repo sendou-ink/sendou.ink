@@ -28,6 +28,7 @@ import {
 import * as PlusVotingRepository from "~/features/plus-voting/PlusVotingRepository.server";
 import type { LutiDiv } from "~/features/scrims/scrims-types";
 import { parseLutiDiv, serializeLutiDiv } from "~/features/scrims/scrims-utils";
+import * as PlayerStatRepository from "~/features/sendouq-match/PlayerStatRepository.server";
 import * as ReportedWeaponRepository from "~/features/sendouq-match/ReportedWeaponRepository.server";
 import * as SQMatchRepository from "~/features/sendouq-match/SQMatchRepository.server";
 import * as SplatoonRotationRepository from "~/features/splatoon-rotations/SplatoonRotationRepository.server";
@@ -102,6 +103,7 @@ const NOW_AFTER_LATEST_MATCH_SECONDS = 30 * 60;
 const MINUTE_MS = 60 * 1000;
 /** How far back the latest team join, build, friendship and lobby of a friend are looked for */
 const RECENT_ACTIVITY_DAYS = 30;
+const TOP_TEAMMATES_COUNT = 10;
 const HOUR_MS = 60 * MINUTE_MS;
 
 /** Which post type the viewer needs for the LFG item and which type it shows */
@@ -2930,8 +2932,12 @@ async function buildFriendSuggest(ctx: FeedContext) {
 		await FeedCache.cached({
 			key: `top-teammates-${ctx.viewerId}`,
 			ttlMs: HOUR_MS,
-			getFreshValue: () =>
-				FeedRepository.findTopTeammatesByUserId(ctx.viewerId),
+			getFreshValue: async () =>
+				(
+					await PlayerStatRepository.findPlayerResultsByUserId({
+						userId: ctx.viewerId,
+					})
+				).mates.slice(0, TOP_TEAMMATES_COUNT),
 		})
 	).find(
 		(candidate) =>

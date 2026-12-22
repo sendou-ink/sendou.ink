@@ -1,10 +1,12 @@
 import * as R from "remeda";
 import { tierOfOrdinal } from "~/features/mmr/mmr-utils";
 import type { SkillTierInterval } from "~/features/mmr/tiered.server";
+import type { PlayerResult } from "~/features/sendouq-match/core/PlayerResults";
 import {
 	FEED_COMEBACK_MIN_BREAK_DAYS,
 	FEED_EVENT_MAX_RETENTION_DAYS,
 	FEED_EVENT_RETENTION_DAYS,
+	FEED_RIVALRY_MIN_SETS,
 	FEED_SQ_STREAK_MIN_SETS,
 	FEED_SQ_UPSET_MIN_TIER_STEPS,
 	SQ_SET_MILESTONES,
@@ -213,6 +215,21 @@ export function derive({
 			),
 		).map((ofType) => R.firstBy(ofType, [(event) => event.at, "desc"])!),
 	];
+}
+
+/** The most played opponent among the ones where neither side has a clear lead in sets: the gap is at most 1 or a fifth of the sets played. */
+export function closeRivalry(enemies: PlayerResult[]) {
+	const setsCount = (enemy: PlayerResult) => enemy.setWins + enemy.setLosses;
+
+	return R.firstBy(
+		enemies.filter(
+			(enemy) =>
+				setsCount(enemy) >= FEED_RIVALRY_MIN_SETS &&
+				Math.abs(enemy.setWins - enemy.setLosses) <=
+					Math.max(1, Math.floor(setsCount(enemy) / 5)),
+		),
+		[setsCount, "desc"],
+	);
 }
 
 /** Position on the ladder where each plus tier is its own step, e.g. Diamond+ is one above Diamond. */

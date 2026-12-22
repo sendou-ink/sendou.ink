@@ -156,7 +156,6 @@ describe("TournamentRepository.findTeamsFullByTournamentId", () => {
 					{ userId: unseededId, type: "RANKED", mu: 25, sigma: 5, ordinal: 99 },
 				],
 				mapResultDeltas: [],
-				playerResultDeltas: [],
 				tournamentResults: [],
 				setResults: new Map(),
 			},
