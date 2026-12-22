@@ -17,7 +17,6 @@ import {
 import { Label } from "~/components/Label";
 import * as NavigationProgress from "~/components/layout/navigation-progress";
 import { Pagination } from "~/components/Pagination";
-import { useTopicRevalidation } from "~/features/chat/chat-hooks";
 import { useFormatDistanceToNow } from "~/hooks/intl/useFormatDistanceToNow";
 import { useSearchParamPagination } from "~/hooks/useSearchParamPagination";
 import { useTranslation } from "~/modules/i18n/useTranslation";
@@ -50,14 +49,12 @@ const STATUS_CHIPS: Array<{ status: HelpdeskPostStatus; icon: LucideIcon }> = [
 /**
  * A helpdesk's inbox for its handlers: the posts of a status tab beside the post the URL names, the
  * first one until another is picked. Where the detail doesn't fit beside the list, picking a post opens
- * its own page instead.
+ * its own page instead. The page keeps the inbox live, through its helpdesk's inbox channel.
  */
 export function HelpdeskInbox(props: {
 	inbox: InboxData;
 	/** The helpdesk's categories, for the filter. */
 	categories: readonly HelpdeskCategory[];
-	/** Channel that broadcasts the inbox's changes. */
-	channel: string;
 	/** List items shown above the open posts while no category is picked, counted as open, e.g. a tournament's TO requests. */
 	pinned?: JSX.Element;
 	/** How many items `pinned` has. */
@@ -71,8 +68,6 @@ export function HelpdeskInbox(props: {
 	let detailElement: HTMLDivElement | undefined;
 	// out of sight until measured, so a hidden detail never reads its post's messages
 	const [isDetailShown, setIsDetailShown] = createSignal(false);
-
-	useTopicRevalidation(() => props.channel);
 
 	const pagination = useSearchParamPagination({
 		definition: helpdeskInboxSearchParams,

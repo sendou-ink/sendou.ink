@@ -1,12 +1,15 @@
+import type { RouteProps } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
+import { createMemo } from "solid-js";
 import { Catcher } from "~/components/Catcher";
-import { useLoaderData } from "~/glue/matches";
-import type { loader } from "../loaders/dev.errors.$kind.server";
+import * as queries from "../api/dev-error-queries";
 
-export default function DevErrorPage(): JSX.Element {
-	const data = useLoaderData<typeof loader>();
+export default function DevErrorPage(
+	props: RouteProps<"/dev/errors/:kind">,
+): JSX.Element {
+	const data = createMemo(() => queries.devError(props.params.kind));
 
-	return <>{throwRenderError(data.kind)}</>;
+	return <>{throwRenderError(data().kind)}</>;
 }
 
 export const ErrorBoundary = Catcher;

@@ -44,7 +44,13 @@ export const loader = async ({ params, request, url }: LoaderFunctionArgs) => {
 						toRequest.tournamentTeamId,
 					).find((match) => match.matchId === toRequest.matchId) ?? null,
 			})),
-			chatRooms: inbox.chatRooms,
+			chatRooms: inbox.selectedPost
+				? await HelpdeskInbox.chatRoomsOf({
+						postId: inbox.selectedPost.post.id,
+						user,
+						tournamentId,
+					})
+				: [],
 		};
 	}
 

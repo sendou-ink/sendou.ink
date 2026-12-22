@@ -1,5 +1,5 @@
 import * as v from "valibot";
-import { _action, id } from "~/utils/schema";
+import { id } from "~/utils/schema";
 import {
 	VOICE_CLIENT_ERROR_KINDS,
 	VOICE_FEATURES,
@@ -73,15 +73,7 @@ export const voiceTelemetrySchema = v.variant("kind", [
 	}),
 ]);
 
-export const voiceDashboardActionSchema = v.union([
-	v.object({ _action: _action("DISABLE") }),
-	v.object({ _action: _action("ENABLE") }),
-	v.object({
-		_action: _action("DISABLE_FEATURE"),
-		feature: v.picklist(VOICE_FEATURES),
-	}),
-	v.object({
-		_action: _action("ENABLE_FEATURE"),
-		feature: v.picklist(VOICE_FEATURES),
-	}),
-]);
+export const voiceFeatureKillSwitchSchema = v.object({
+	feature: v.picklist(VOICE_FEATURES),
+	isDisabled: v.boolean(),
+});

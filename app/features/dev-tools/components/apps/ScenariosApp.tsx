@@ -7,13 +7,13 @@ import { SendouSection } from "~/components/elements/Section";
 import { SendouSwitch } from "~/components/elements/Switch";
 import { Input } from "~/components/Input";
 import { Play, Search, WandSparkles, X } from "~/components/icons/lucide";
-import { useFetcher } from "~/glue/fetcher";
 import {
 	usePersistedMapState,
 	usePersistedState,
 } from "~/modules/persisted-state/hooks";
 import * as PersistedState from "~/modules/persisted-state/persisted-state";
 import { postDev } from "../../core/dev-api";
+import { useDevData } from "../../dev-tools-hooks";
 import {
 	scenarioFilterPersisted,
 	scenarioLogInPersisted,
@@ -41,7 +41,7 @@ type ScenarioListItem = DevScenariosLoaderData["scenarios"][number];
 type ParamValues = Record<string, string | number>;
 
 function ScenariosApp() {
-	const fetcher = useFetcher<DevScenariosLoaderData>();
+	const dev = useDevData<DevScenariosLoaderData>();
 	const [filter, setFilter] = usePersistedState(scenarioFilterPersisted);
 	let filterInput: HTMLInputElement | undefined;
 	const [logIn, setLogIn] = usePersistedState(scenarioLogInPersisted);
@@ -49,7 +49,7 @@ function ScenariosApp() {
 	const [error, setError] = createSignal<{ id: string; message: string }>();
 
 	onSettled(() => {
-		void fetcher.load(DEV_SCENARIOS_URL);
+		void dev.load(DEV_SCENARIOS_URL);
 	});
 
 	const run = async (scenario: ScenarioListItem, params: ParamValues) => {
@@ -73,7 +73,7 @@ function ScenariosApp() {
 	const scenarios = () => {
 		const query = filter().trim().toLowerCase();
 
-		return (fetcher.data()?.scenarios ?? []).filter((scenario) =>
+		return (dev.data()?.scenarios ?? []).filter((scenario) =>
 			`${scenario.title} ${scenario.description} ${scenario.category} ${scenario.id}`
 				.toLowerCase()
 				.includes(query),
@@ -84,7 +84,7 @@ function ScenariosApp() {
 	];
 
 	return (
-		<Show when={fetcher.data()}>
+		<Show when={dev.data()}>
 			<div class="stack md">
 				<div class={styles.controls}>
 					<Input

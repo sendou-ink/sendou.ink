@@ -7,11 +7,11 @@ import { toastQueue } from "~/components/elements/Toast";
 import { Bell, Clapperboard, Zap } from "~/components/icons/lucide";
 import { useUser } from "~/features/auth/core/user";
 import { scannerSearchParams } from "~/features/scanner/scanner-search-params";
-import { useFetcher } from "~/glue/fetcher";
 import { usePersistedState } from "~/modules/persisted-state/hooks";
 import { SCANNER_PAGE } from "~/utils/urls";
 import { postDev } from "../../core/dev-api";
 import type { DEV_ERROR_KINDS } from "../../dev-tools-constants";
+import { useDevData } from "../../dev-tools-hooks";
 import { simulateAdsPersisted } from "../../dev-tools-persisted";
 import type { DevApp } from "../../dev-tools-types";
 import { DEV_NOTIFICATIONS_URL, devErrorUrl } from "../../dev-tools-urls";
@@ -134,13 +134,13 @@ function ErrorPagesSection() {
 
 function NotificationsSection() {
 	const user = useUser();
-	const fetcher = useFetcher<DevNotificationsLoaderData>();
+	const dev = useDevData<DevNotificationsLoaderData>();
 	const [type, setType] = createSignal("SQ_NEW_MATCH");
 	const [pending, setPending] = createSignal<"one" | "all" | null>(null);
 	const [result, setResult] = createSignal<string | null>(null);
 
 	onSettled(() => {
-		void fetcher.load(DEV_NOTIFICATIONS_URL);
+		void dev.load(DEV_NOTIFICATIONS_URL);
 	});
 
 	const send = async (sentType: string, which: "one" | "all") => {
@@ -177,7 +177,7 @@ function NotificationsSection() {
 						onChange={(event) => setType(event.currentTarget.value)}
 						aria-label="Notification type"
 					>
-						<For each={fetcher.data()?.types ?? []}>
+						<For each={dev.data()?.types ?? []}>
 							{(notificationType) => (
 								<option
 									value={notificationType}

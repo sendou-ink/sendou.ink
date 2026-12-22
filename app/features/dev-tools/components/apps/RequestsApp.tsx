@@ -15,9 +15,9 @@ import {
 	Trash2,
 } from "~/components/icons/lucide";
 import { Table } from "~/components/Table";
-import { useFetcher } from "~/glue/fetcher";
 import { postDev } from "../../core/dev-api";
 import type { RequestKind } from "../../core/RequestLog.server";
+import { useDevData } from "../../dev-tools-hooks";
 import type { DevApp } from "../../dev-tools-types";
 import { DEV_REQUESTS_URL, devRequestUrl } from "../../dev-tools-urls";
 import type { DevRequestsLoaderData } from "../../routes/dev.requests";
@@ -68,32 +68,32 @@ function RequestsApp() {
 }
 
 function RequestList(props: { onSelect: (id: number) => void }) {
-	const fetcher = useFetcher<DevRequestsLoaderData>();
+	const dev = useDevData<DevRequestsLoaderData>();
 	const [isPaused, setIsPaused] = createSignal(false);
 	const [kind, setKind] =
 		createSignal<(typeof KIND_FILTERS)[number]["key"]>("all");
 	const [onlyRepeated, setOnlyRepeated] = createSignal(false);
 
 	createEffect(isPaused, (paused) => {
-		void fetcher.load(DEV_REQUESTS_URL);
+		void dev.load(DEV_REQUESTS_URL);
 		if (paused) return;
 
 		const interval = window.setInterval(
-			() => void fetcher.load(DEV_REQUESTS_URL),
+			() => void dev.load(DEV_REQUESTS_URL),
 			POLL_INTERVAL_MS,
 		);
 		return () => window.clearInterval(interval);
 	});
 
 	const requests = () =>
-		(fetcher.data()?.requests ?? []).filter(
+		(dev.data()?.requests ?? []).filter(
 			(request) =>
 				(kind() === "all" || request.kind === kind()) &&
 				(!onlyRepeated() || request.mostRepeatedCount !== null),
 		);
 
 	return (
-		<Show when={fetcher.data()}>
+		<Show when={dev.data()}>
 			{(data) => (
 				<div class="stack md">
 					<div class={styles.toolbar}>
@@ -133,7 +133,7 @@ function RequestList(props: { onSelect: (id: number) => void }) {
 								icon={<Trash2 />}
 								onClick={async () => {
 									await postDev(DEV_REQUESTS_URL);
-									void fetcher.load(DEV_REQUESTS_URL);
+									void dev.load(DEV_REQUESTS_URL);
 								}}
 							>
 								Clear
@@ -239,12 +239,12 @@ function RequestList(props: { onSelect: (id: number) => void }) {
 }
 
 function RequestDetails(props: { id: number; onBack: () => void }) {
-	const fetcher = useFetcher<DevRequestLoaderData>();
+	const dev = useDevData<DevRequestLoaderData>();
 
 	createEffect(
 		() => props.id,
 		(id) => {
-			void fetcher.load(devRequestUrl(id));
+			void dev.load(devRequestUrl(id));
 		},
 	);
 
@@ -261,9 +261,9 @@ function RequestDetails(props: { id: number; onBack: () => void }) {
 
 	return (
 		<Show
-			when={fetcher.data()}
+			when={dev.data()}
 			fallback={
-				fetcher.state() === "idle" ? (
+				dev.data() === null ? (
 					<div class="stack md items-start">
 						{back()}
 						<p class="no-results">

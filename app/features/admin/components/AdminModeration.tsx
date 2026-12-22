@@ -7,13 +7,14 @@ import { userSeasonCanceledMatchesPage } from "~/features/user-page/user-page-ur
 import { USER_REPORT_CATEGORY_LABELS } from "~/features/user-report/user-report-constants";
 import { useFormatDistanceToNow } from "~/hooks/intl/useFormatDistanceToNow";
 import { sendouQMatchPage, userAdminPage } from "~/utils/urls";
-import type { AdminLoaderData } from "../loaders/admin.server";
+import type {
+	SeasonCancelsData,
+	SeasonReportsData,
+} from "../api/admin-queries";
 import styles from "./AdminModeration.module.css";
 
 /** The season's most nominated users in SendouQ cancels and the latest cancels, read-only. */
-export function AdminCancels(props: {
-	cancels: NonNullable<AdminLoaderData["cancels"]>;
-}) {
+export function AdminCancels(props: { cancels: SeasonCancelsData }) {
 	const formatDistanceToNow = useFormatDistanceToNow();
 
 	return (
@@ -112,9 +113,7 @@ export function AdminCancels(props: {
 }
 
 /** The season's most reported users and the latest reports, read-only. */
-export function AdminReports(props: {
-	reports: NonNullable<AdminLoaderData["reports"]>;
-}) {
+export function AdminReports(props: { reports: SeasonReportsData }) {
 	const formatDistanceToNow = useFormatDistanceToNow();
 
 	return (

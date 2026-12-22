@@ -5,30 +5,34 @@ import { isValidFriendCode } from "~/utils/schema";
 import { ADMIN_TABS } from "./admin-constants";
 import * as ModLogPeriod from "./core/ModLogPeriod";
 
+/** The decoded values of {@link adminSearchParams}, for a query taking them. */
+export const adminSearchParamsSchema = v.object({
+	tab: v.picklist(ADMIN_TABS),
+	modLogMonth: v.nullable(
+		v.pipe(v.string(), v.regex(ModLogPeriod.MONTH_REGEXP)),
+	),
+	modLogPage: v.pipe(v.number(), v.integer(), v.minValue(1)),
+	friendCode: v.nullable(v.pipe(v.string(), v.check(isValidFriendCode))),
+	chatCustomImage: v.nullable(v.pipe(v.number(), v.integer(), v.gtValue(0))),
+});
+
+const valueSchemas = adminSearchParamsSchema.entries;
+
 export const adminSearchParams = SearchParams.define({
-	/** The page's tab: the helpdesk inbox, a moderation list or one of the staff tools. */
-	// read by the loader only to leave the helpdesk inbox's URL alone on the other tabs
-	tab: SP.param(v.picklist(ADMIN_TABS), {
+	/** The page's tab: the helpdesk inbox, a moderation list or one of the staff tools. Each reads only its own data. */
+	tab: SP.param(valueSchemas.tab, {
 		default: "HELPDESK",
 		loader: true,
 		resets: ["modLogPage"],
 	}),
 	/** The mod log's month as `YYYY-MM`, `null` = the last 30 days. */
-	modLogMonth: SP.param(
-		v.nullable(v.pipe(v.string(), v.regex(ModLogPeriod.MONTH_REGEXP))),
-		{ loader: true, resets: ["modLogPage"] },
-	),
+	modLogMonth: SP.param(valueSchemas.modLogMonth, {
+		loader: true,
+		resets: ["modLogPage"],
+	}),
 	/** The mod log's page, apart from the helpdesk inbox's `page` on the same URL. */
 	modLogPage: SP.page(),
-	friendCode: SP.param(
-		v.nullable(v.pipe(v.string(), v.check(isValidFriendCode))),
-		{
-			loader: true,
-		},
-	),
+	friendCode: SP.param(valueSchemas.friendCode, { loader: true }),
 	/** Id of a custom chat sticker or emote looked up to remove it. */
-	chatCustomImage: SP.param(
-		v.nullable(v.pipe(v.number(), v.integer(), v.gtValue(0))),
-		{ loader: true },
-	),
+	chatCustomImage: SP.param(valueSchemas.chatCustomImage, { loader: true }),
 });

@@ -1,29 +1,25 @@
-import { For, Show } from "solid-js";
+import { createMemo, For, Show } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { FormWithConfirm } from "~/components/FormWithConfirm";
 import { LocaleTime } from "~/components/LocaleTime";
 import { Main } from "~/components/Main";
 import { SendouForm } from "~/form/SendouForm";
-import { useLoaderData } from "~/glue/matches";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags } from "~/utils/remix";
+import { useMetaTags } from "~/hooks/useMetaTags";
+import { useMutation } from "~/hooks/useMutation";
 import { smallImageUrl } from "~/utils/urls";
-import { createExternalStreamSchema } from "../admin-schemas";
-import type { loader } from "../loaders/admin.streams.server";
+import { externalStreamSchema } from "../admin-schemas";
+import * as queries from "../api/admin-queries";
+import * as mutations from "../api/external-stream-mutations";
 import styles from "./admin.streams.module.css";
 
-export const meta: MetaFunction = (args) => {
-	return metaTags({
-		title: "External streams",
-		location: args.location,
-	});
-};
-
 export default function AdminStreamsPage() {
+	useMetaTags(() => ({ title: "External streams" }));
+
 	return (
 		<Main class="stack lg">
 			<SendouForm
-				schema={createExternalStreamSchema}
+				schema={externalStreamSchema}
+				mutation={mutations.createExternalStream}
 				title="Add external stream"
 			>
 				{({ FormField }) => (
@@ -41,17 +37,18 @@ export default function AdminStreamsPage() {
 }
 
 function ExternalStreamList() {
-	const data = useLoaderData<typeof loader>();
+	const streams = createMemo(() => queries.externalStreams());
+	const deleteExternalStream = useMutation(mutations.deleteExternalStream);
 
 	return (
 		<Show
-			when={data.streams.length > 0}
+			when={streams().length > 0}
 			fallback={<div class="text-lighter">No external streams</div>}
 		>
 			<div class="stack md">
 				<h2>Current external streams</h2>
 				<ul class="stack sm">
-					<For each={data.streams} keyed={(stream) => stream.id}>
+					<For each={streams()} keyed={(stream) => stream.id}>
 						{(stream) => (
 							<li class={styles.streamRow}>
 								{stream().avatarUrl ? (
@@ -80,10 +77,7 @@ function ExternalStreamList() {
 								</div>
 								<FormWithConfirm
 									dialogHeading={`Delete external stream "${stream().name}"?`}
-									fields={[
-										["_action", "DELETE"],
-										["id", stream().id],
-									]}
+									onConfirm={() => void deleteExternalStream(stream().id)}
 								>
 									<SendouButton variant="minimal-destructive" class="ml-auto">
 										Delete

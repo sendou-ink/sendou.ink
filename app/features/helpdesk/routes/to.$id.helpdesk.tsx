@@ -3,6 +3,7 @@ import { EmptyState } from "~/components/EmptyState";
 import { LinkButton } from "~/components/elements/Button";
 import { Plus } from "~/components/icons/lucide";
 import { containerClassName } from "~/components/Main";
+import { useTopicRevalidation } from "~/features/chat/chat-hooks";
 import { useTournament } from "~/features/tournament/tournament-context";
 import { useLoaderData } from "~/glue/matches";
 import { useMetaTags } from "~/hooks/useMetaTags";
@@ -43,12 +44,14 @@ function OrganizerInbox(props: {
 	data: Extract<TournamentHelpdeskData, { type: "INBOX" }>;
 }) {
 	const tournament = useTournament();
+	useTopicRevalidation(() =>
+		tournamentHelpdeskInboxChannel(tournament().ctx.id),
+	);
 
 	return (
 		<HelpdeskInbox
 			inbox={props.data.inbox}
 			categories={TournamentHelpdesk.categoriesOf()}
-			channel={tournamentHelpdeskInboxChannel(tournament().ctx.id)}
 			pinnedCount={props.data.toRequests.length}
 			pinned={
 				<For each={props.data.toRequests} keyed={(request) => request.id}>

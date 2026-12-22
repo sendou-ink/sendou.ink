@@ -1,55 +1,54 @@
 import * as R from "remeda";
-import { For } from "solid-js";
-import { ActionButton } from "~/components/ActionButton";
+import { createMemo, For } from "solid-js";
+import { SendouButton } from "~/components/elements/Button";
+import { FormWithConfirm } from "~/components/FormWithConfirm";
 import { LineChart } from "~/components/LineChart";
 import { LocaleTime } from "~/components/LocaleTime";
 import { Main } from "~/components/Main";
 import { UserLink } from "~/components/UserLink";
-import { useLoaderData } from "~/glue/matches";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags } from "~/utils/remix";
-import type { loader } from "../loaders/admin.voice.server";
+import { useMetaTags } from "~/hooks/useMetaTags";
+import { useKeyedMutation, useMutation } from "~/hooks/useMutation";
+import * as mutations from "../api/voice-dashboard-mutations";
+import * as queries from "../api/voice-dashboard-queries";
 import { VOICE_PLATFORMS } from "../voice-constants";
-import { voiceDashboardActionSchema } from "../voice-schemas";
 import styles from "./admin.voice.module.css";
 
-export const meta: MetaFunction = (args) => {
-	return metaTags({
-		title: "Voice beta",
-		location: args.location,
-	});
-};
-
-type LoaderData = ReturnType<typeof useLoaderData<typeof loader>>;
-
 export default function AdminVoicePage() {
-	const data = useLoaderData<typeof loader>();
+	useMetaTags(() => ({ title: "Voice beta" }));
+	const data = createMemo(() => queries.voiceDashboard());
 
 	return (
 		<Main class="stack xl">
 			<h1>Voice beta</h1>
-			<Status data={data} />
-			<Cost cost={data.cost} />
-			<Features features={data.features} cost={data.cost} />
-			<LiveRooms liveRooms={data.liveRooms} />
+			<Status data={data()} />
+			<Cost cost={data().cost} />
+			<Features features={data().features} cost={data().cost} />
+			<LiveRooms liveRooms={data().liveRooms} />
 			<p class="text-lighter text-sm">
-				The panels below cover the last {data.statsDays} days.
+				The panels below cover the last {data().statsDays} days.
 			</p>
-			<PlayerAdoption playerAdoption={data.playerAdoption} />
-			<Adoption adoption={data.adoption} />
-			<VoiceChatPreferences voiceChatPreferences={data.voiceChatPreferences} />
-			<Platforms platforms={data.platforms} />
-			<LeaveReasons leaveReasons={data.leaveReasons} />
-			<Errors errorCounts={data.errorCounts} latestErrors={data.latestErrors} />
+			<PlayerAdoption playerAdoption={data().playerAdoption} />
+			<Adoption adoption={data().adoption} />
+			<VoiceChatPreferences
+				voiceChatPreferences={data().voiceChatPreferences}
+			/>
+			<Platforms platforms={data().platforms} />
+			<LeaveReasons leaveReasons={data().leaveReasons} />
+			<Errors
+				errorCounts={data().errorCounts}
+				latestErrors={data().latestErrors}
+			/>
 			<Feedback
-				ratings={data.ratings}
-				feedbackComments={data.feedbackComments}
+				ratings={data().ratings}
+				feedbackComments={data().feedbackComments}
 			/>
 		</Main>
 	);
 }
 
-function Status(props: { data: LoaderData }) {
+function Status(props: { data: queries.VoiceDashboardData }) {
+	const setVoiceDisabled = useMutation(mutations.setVoiceDisabled);
+
 	return (
 		<section class="stack sm">
 			<h2>Status</h2>
@@ -63,31 +62,33 @@ function Status(props: { data: LoaderData }) {
 			</dl>
 			<div>
 				{props.data.isDisabled ? (
-					<ActionButton schema={voiceDashboardActionSchema} action="ENABLE">
-						Enable voice
-					</ActionButton>
-				) : (
-					<ActionButton
-						schema={voiceDashboardActionSchema}
-						action="DISABLE"
-						variant="destructive"
-						confirm={{
-							dialogHeading: "Disable voice for everyone?",
-							description:
-								"Nobody can join a call until it is enabled again. People already in a call stay until they leave.",
-							submitButtonText: "Disable",
-							submitButtonVariant: "destructive",
-						}}
+					<SendouButton
+						isPending={setVoiceDisabled.pending()}
+						onClick={() => void setVoiceDisabled(false)}
 					>
-						Disable voice
-					</ActionButton>
+						Enable voice
+					</SendouButton>
+				) : (
+					<FormWithConfirm
+						dialogHeading="Disable voice for everyone?"
+						description="Nobody can join a call until it is enabled again. People already in a call stay until they leave."
+						submitButtonText="Disable"
+						onConfirm={() => void setVoiceDisabled(true)}
+					>
+						<SendouButton
+							variant="destructive"
+							isPending={setVoiceDisabled.pending()}
+						>
+							Disable voice
+						</SendouButton>
+					</FormWithConfirm>
 				)}
 			</div>
 		</section>
 	);
 }
 
-function Cost(props: { cost: LoaderData["cost"] }) {
+function Cost(props: { cost: queries.VoiceDashboardData["cost"] }) {
 	const usedShare = () =>
 		Math.min(1, props.cost.monthCostUsd / props.cost.budgetUsd);
 
@@ -129,9 +130,13 @@ const FEATURE_NAMES = {
 } as const;
 
 function Features(props: {
-	features: LoaderData["features"];
-	cost: LoaderData["cost"];
+	features: queries.VoiceDashboardData["features"];
+	cost: queries.VoiceDashboardData["cost"];
 }) {
+	const setFeatureDisabled = useKeyedMutation(
+		mutations.setVoiceFeatureDisabled,
+	);
+
 	return (
 		<section class="stack sm">
 			<h2>Features</h2>
@@ -172,31 +177,40 @@ function Features(props: {
 								</td>
 								<td>
 									{row().isDisabled ? (
-										<ActionButton
-											schema={voiceDashboardActionSchema}
-											action="ENABLE_FEATURE"
-											fields={{ feature: row().feature }}
+										<SendouButton
 											size="small"
+											isPending={setFeatureDisabled.isPendingFor(row().feature)}
+											onClick={() =>
+												void setFeatureDisabled(row().feature, {
+													feature: row().feature,
+													isDisabled: false,
+												})
+											}
 										>
 											Enable
-										</ActionButton>
+										</SendouButton>
 									) : (
-										<ActionButton
-											schema={voiceDashboardActionSchema}
-											action="DISABLE_FEATURE"
-											fields={{ feature: row().feature }}
-											size="small"
-											variant="destructive"
-											confirm={{
-												dialogHeading: `Disable voice in ${FEATURE_NAMES[row().feature]}?`,
-												description:
-													"Nobody can join its calls until it is enabled again. People already in a call stay until they leave.",
-												submitButtonText: "Disable",
-												submitButtonVariant: "destructive",
-											}}
+										<FormWithConfirm
+											dialogHeading={`Disable voice in ${FEATURE_NAMES[row().feature]}?`}
+											description="Nobody can join its calls until it is enabled again. People already in a call stay until they leave."
+											submitButtonText="Disable"
+											onConfirm={() =>
+												void setFeatureDisabled(row().feature, {
+													feature: row().feature,
+													isDisabled: true,
+												})
+											}
 										>
-											Disable
-										</ActionButton>
+											<SendouButton
+												size="small"
+												variant="destructive"
+												isPending={setFeatureDisabled.isPendingFor(
+													row().feature,
+												)}
+											>
+												Disable
+											</SendouButton>
+										</FormWithConfirm>
 									)}
 								</td>
 							</tr>
@@ -208,7 +222,9 @@ function Features(props: {
 	);
 }
 
-function LiveRooms(props: { liveRooms: LoaderData["liveRooms"] }) {
+function LiveRooms(props: {
+	liveRooms: queries.VoiceDashboardData["liveRooms"];
+}) {
 	return (
 		<section class="stack sm">
 			<h2>Live now</h2>
@@ -240,7 +256,7 @@ function LiveRooms(props: { liveRooms: LoaderData["liveRooms"] }) {
 	);
 }
 
-function Adoption(props: { adoption: LoaderData["adoption"] }) {
+function Adoption(props: { adoption: queries.VoiceDashboardData["adoption"] }) {
 	const series = () =>
 		Object.entries(R.groupBy(props.adoption, (row) => row.type)).map(
 			([type, rows]) => ({
@@ -303,7 +319,7 @@ function Adoption(props: { adoption: LoaderData["adoption"] }) {
 }
 
 function PlayerAdoption(props: {
-	playerAdoption: LoaderData["playerAdoption"];
+	playerAdoption: queries.VoiceDashboardData["playerAdoption"];
 }) {
 	const series = () => {
 		const willing = props.playerAdoption.filter((row) => row.vc !== "NO");
@@ -386,7 +402,7 @@ function PlayerAdoption(props: {
 }
 
 function VoiceChatPreferences(props: {
-	voiceChatPreferences: LoaderData["voiceChatPreferences"];
+	voiceChatPreferences: queries.VoiceDashboardData["voiceChatPreferences"];
 }) {
 	return (
 		<section class="stack sm">
@@ -427,7 +443,9 @@ function VoiceChatPreferences(props: {
 	);
 }
 
-function Platforms(props: { platforms: LoaderData["platforms"] }) {
+function Platforms(props: {
+	platforms: queries.VoiceDashboardData["platforms"];
+}) {
 	return (
 		<section class="stack sm">
 			<h2>Join funnel and quality</h2>
@@ -473,7 +491,9 @@ function Platforms(props: { platforms: LoaderData["platforms"] }) {
 	);
 }
 
-function LeaveReasons(props: { leaveReasons: LoaderData["leaveReasons"] }) {
+function LeaveReasons(props: {
+	leaveReasons: queries.VoiceDashboardData["leaveReasons"];
+}) {
 	const reasons = () =>
 		R.unique(props.leaveReasons.map((row) => row.leaveReason));
 	const countOf = (reason: string | null, platform: string) =>
@@ -511,8 +531,8 @@ function LeaveReasons(props: { leaveReasons: LoaderData["leaveReasons"] }) {
 }
 
 function Errors(props: {
-	errorCounts: LoaderData["errorCounts"];
-	latestErrors: LoaderData["latestErrors"];
+	errorCounts: queries.VoiceDashboardData["errorCounts"];
+	latestErrors: queries.VoiceDashboardData["latestErrors"];
 }) {
 	return (
 		<section class="stack sm">
@@ -573,8 +593,8 @@ function Errors(props: {
 }
 
 function Feedback(props: {
-	ratings: LoaderData["ratings"];
-	feedbackComments: LoaderData["feedbackComments"];
+	ratings: queries.VoiceDashboardData["ratings"];
+	feedbackComments: queries.VoiceDashboardData["feedbackComments"];
 }) {
 	const total = () => R.sumBy(props.ratings, (row) => row.count);
 	const averageText = () =>

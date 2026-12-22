@@ -5,6 +5,7 @@
  * The data itself is read top-down by the root layout, see `matches.tsx`.
  */
 import {
+	type Location,
 	query,
 	type RouteDefinition,
 	type RoutePreloadFunc,
@@ -88,7 +89,10 @@ interface PageOptions {
 	 * for a page whose data comes from queries, preloaded with the page. Read by the chat outside the page, so it must
 	 * not throw.
 	 */
-	chatRooms?: (params: Record<string, string>) => Promise<RouteChatRoom[]>;
+	chatRooms?: (
+		params: Record<string, string>,
+		location: Location,
+	) => Promise<RouteChatRoom[]>;
 	/**
 	 * Reads the custom theme of the user or team the page is about (`queries.x(params.id)`), the counterpart of a
 	 * loader's `customTheme` for a page whose data comes from queries. Read by the document outside the page.
@@ -129,7 +133,7 @@ export function page(options: PageOptions): RouteDefinition {
 			const { params, location } = args;
 			void options.module.preload();
 			options.preload?.(args);
-			void options.chatRooms?.(params as Record<string, string>);
+			void options.chatRooms?.(params as Record<string, string>, location);
 			const loaderQuery = info.loaderQuery;
 			if (loaderQuery) {
 				void loadForPage(`${location.pathname}${location.search}`, () =>

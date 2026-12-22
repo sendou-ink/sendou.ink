@@ -1,8 +1,7 @@
 import { lazy, lazyModule } from "solid-js";
 import { adminSearchParams } from "./features/admin/admin-search-params";
-import * as remote_features_admin_routes_admin from "./features/admin/routes/admin.remote";
-import * as remote_features_admin_routes_admin_streams from "./features/admin/routes/admin.streams.remote";
-import * as remote_features_api_routes_api from "./features/api/routes/api.remote";
+import * as adminQueries from "./features/admin/api/admin-queries";
+import * as apiTokenQueries from "./features/api/api/api-token-queries";
 import * as artQueries from "./features/art/api/art-queries";
 import {
 	artNewSearchParams,
@@ -28,8 +27,9 @@ import {
 	calendarNewSearchParams,
 	calendarSearchParams,
 } from "./features/calendar/calendar-search-params";
-import * as remote_features_changelog_routes_changelog_image from "./features/changelog/routes/changelog-image.remote";
-import * as remote_features_dev_tools_routes_dev_errors__kind from "./features/dev-tools/routes/dev.errors.$kind.remote";
+import * as changelogImageQueries from "./features/changelog/api/changelog-image-queries";
+import { changelogSearchParams } from "./features/changelog/changelog-search-params";
+import * as devErrorQueries from "./features/dev-tools/api/dev-error-queries";
 import * as feedQueries from "./features/feed/api/feed-queries";
 import { feedSearchParams } from "./features/feed/feed-search-params";
 import * as friendsQueries from "./features/friends/api/friends-queries";
@@ -41,6 +41,7 @@ import * as remote_features_helpdesk_routes_helpdesk from "./features/helpdesk/r
 import * as remote_features_helpdesk_routes_to__id_helpdesk__hid from "./features/helpdesk/routes/to.$id.helpdesk.$hid.remote";
 import * as remote_features_helpdesk_routes_to__id_helpdesk_new from "./features/helpdesk/routes/to.$id.helpdesk.new.remote";
 import * as remote_features_helpdesk_routes_to__id_helpdesk from "./features/helpdesk/routes/to.$id.helpdesk.remote";
+import * as imageValidationQueries from "./features/img-upload/api/image-validation-queries";
 import * as leaderboardQueries from "./features/leaderboards/api/leaderboard-queries";
 import { leaderboardsSearchParams } from "./features/leaderboards/leaderboards-search-params";
 import * as lfgQueries from "./features/lfg/api/lfg-queries";
@@ -110,7 +111,7 @@ import {
 	vodsNewSearchParams,
 	vodsSearchParams,
 } from "./features/vods/vods-search-params";
-import * as remote_features_voice_routes_admin_voice from "./features/voice/routes/admin.voice.remote";
+import * as voiceDashboardQueries from "./features/voice/api/voice-dashboard-queries";
 import { notFound, page, searchKeys } from "./glue/route-table";
 
 const devOnly = import.meta.env.DEV;
@@ -2144,8 +2145,18 @@ export const routes = [
 		pattern: "/admin",
 		module: lazyModule(() => import("./features/admin/routes/admin.tsx")),
 		component: lazy(() => import("./features/admin/routes/admin.tsx")),
-		remote: remote_features_admin_routes_admin,
-		search: searchKeys(adminSearchParams, helpdeskInboxSearchParams),
+		preload: ({ location }) => {
+			void adminQueries.adminPage();
+			preloadAdminTab(new URLSearchParams(location.search));
+		},
+		chatRooms: async (_params, location) => {
+			const searchParams = new URLSearchParams(location.search);
+			if (adminSearchParams.parse(searchParams).tab !== "HELPDESK") return [];
+
+			return adminQueries.siteHelpdeskInboxChatRooms(
+				helpdeskInboxSearchParams.parse(searchParams).post,
+			);
+		},
 		errorBoundary: true,
 	}),
 	page({
@@ -2156,8 +2167,7 @@ export const routes = [
 			() => import("./features/admin/routes/admin.streams.tsx"),
 		),
 		component: lazy(() => import("./features/admin/routes/admin.streams.tsx")),
-		remote: remote_features_admin_routes_admin_streams,
-		search: "all",
+		preload: () => void adminQueries.externalStreams(),
 	}),
 	page({
 		id: "features/voice/routes/admin.voice",
@@ -2165,8 +2175,7 @@ export const routes = [
 		pattern: "/admin/voice",
 		module: lazyModule(() => import("./features/voice/routes/admin.voice.tsx")),
 		component: lazy(() => import("./features/voice/routes/admin.voice.tsx")),
-		remote: remote_features_voice_routes_admin_voice,
-		search: "all",
+		preload: () => void voiceDashboardQueries.voiceDashboard(),
 	}),
 	page({
 		id: "features/api/routes/api",
@@ -2174,8 +2183,7 @@ export const routes = [
 		pattern: "/api",
 		module: lazyModule(() => import("./features/api/routes/api.tsx")),
 		component: lazy(() => import("./features/api/routes/api.tsx")),
-		remote: remote_features_api_routes_api,
-		search: "all",
+		preload: () => void apiTokenQueries.apiTokens(),
 	}),
 	page({
 		id: "features/articles/routes/a",
@@ -2342,8 +2350,11 @@ export const routes = [
 					component: lazy(
 						() => import("./features/changelog/routes/changelog-image.tsx"),
 					),
-					remote: remote_features_changelog_routes_changelog_image,
-					search: "all",
+					preload: ({ location }) =>
+						void changelogImageQueries.changelogImage(
+							changelogSearchParams.parse(new URLSearchParams(location.search))
+								.since,
+						),
 				}),
 			]
 		: []),
@@ -2505,8 +2516,8 @@ export const routes = [
 					component: lazy(
 						() => import("./features/dev-tools/routes/dev.errors.$kind.tsx"),
 					),
-					remote: remote_features_dev_tools_routes_dev_errors__kind,
-					search: "all",
+					preload: ({ params }) =>
+						void devErrorQueries.devError(params.kind as string),
 					errorBoundary: true,
 				}),
 			]
@@ -2615,3 +2626,42 @@ export const DEV_RESOURCE_PATTERNS = [
 export const resourcePatterns: readonly string[] = devOnly
 	? [...RESOURCE_PATTERNS, ...DEV_RESOURCE_PATTERNS]
 	: RESOURCE_PATTERNS;
+
+/** Starts the query of the `/admin` tab the search params pick, each tab reading its own. */
+function preloadAdminTab(searchParams: URLSearchParams) {
+	const adminParams = adminSearchParams.parse(searchParams);
+
+	switch (adminParams.tab) {
+		case "HELPDESK":
+			void adminQueries.siteHelpdeskInbox(
+				helpdeskInboxSearchParams.parse(searchParams),
+				adminParams,
+			);
+			break;
+		case "IMAGES":
+			void imageValidationQueries.imageValidationQueue();
+			break;
+		case "CANCELS":
+			void adminQueries.seasonCancels();
+			break;
+		case "REPORTS":
+			void adminQueries.seasonReports();
+			break;
+		case "MOD_LOG":
+			void adminQueries.modLog({
+				month: adminParams.modLogMonth,
+				page: adminParams.modLogPage,
+			});
+			break;
+		case "FRIEND_CODE":
+			if (adminParams.friendCode) {
+				void adminQueries.usersByFriendCode(adminParams.friendCode);
+			}
+			break;
+		case "CHAT_CUSTOM_IMAGES":
+			if (adminParams.chatCustomImage) {
+				void adminQueries.chatCustomImage(adminParams.chatCustomImage);
+			}
+			break;
+	}
+}

@@ -26,12 +26,14 @@ export class AdminStreamsPage {
 		await navigate({ page: this.page, url: "/admin/streams" });
 	}
 
+	// the side nav lists the stream too
 	streamLink(name: string) {
-		return this.page.getByRole("link", { name });
+		return this.page.getByRole("main").getByRole("link", { name });
 	}
 
 	streamLogo(name: string) {
 		return this.page
+			.getByRole("main")
 			.getByRole("listitem")
 			.filter({ hasText: name })
 			.locator("img");

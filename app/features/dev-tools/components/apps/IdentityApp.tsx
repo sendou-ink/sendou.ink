@@ -13,9 +13,9 @@ import { Input } from "~/components/Input";
 import { Search, UserRound } from "~/components/icons/lucide";
 import { useUser } from "~/features/auth/core/user";
 import * as searchQueries from "~/features/search/api/search-queries";
-import { useFetcher } from "~/glue/fetcher";
 import { useDebounce } from "~/hooks/useDebounce";
 import { logger } from "~/utils/logger";
+import { useDevData } from "../../dev-tools-hooks";
 import type { DevApp } from "../../dev-tools-types";
 import { DEV_IDENTITY_URL, logInAsUrl } from "../../dev-tools-urls";
 import type { DevIdentityLoaderData } from "../../routes/dev.identity";
@@ -35,12 +35,12 @@ const SEARCH_DEBOUNCE_MS = 200;
 
 function IdentityApp() {
 	const user = useUser();
-	const fetcher = useFetcher<DevIdentityLoaderData>();
+	const dev = useDevData<DevIdentityLoaderData>();
 	const location = useLocation();
 	const returnTo = () => `${location.pathname}${location.search}`;
 
 	onSettled(() => {
-		void fetcher.load(DEV_IDENTITY_URL);
+		void dev.load(DEV_IDENTITY_URL);
 	});
 
 	return (
@@ -71,7 +71,7 @@ function IdentityApp() {
 						</div>
 					)}
 				</Show>
-				<Show when={fetcher.data()?.isImpersonating ? fetcher.data() : null}>
+				<Show when={dev.data()?.isImpersonating ? dev.data() : null}>
 					{(data) => (
 						<Alert variation="WARNING" tiny>
 							{data().realUser
@@ -94,7 +94,7 @@ function IdentityApp() {
 					Their ids grant them roles, see QUICK_LOG_IN_USERS
 				</p>
 				<div class={styles.userGrid}>
-					<For each={fetcher.data()?.quickUsers ?? []}>
+					<For each={dev.data()?.quickUsers ?? []}>
 						{(quickUser) => (
 							<UserLink
 								user={quickUser}
@@ -108,7 +108,7 @@ function IdentityApp() {
 						)}
 					</For>
 				</div>
-				{fetcher.data() && fetcher.data()?.quickUsers.length === 0 ? (
+				{dev.data() && dev.data()?.quickUsers.length === 0 ? (
 					<p class="no-results">
 						None of them exist, reseed from the Server app
 					</p>
@@ -117,8 +117,8 @@ function IdentityApp() {
 
 			<Show
 				when={
-					fetcher.data() && (fetcher.data()?.scenarioRuns.length ?? 0) > 0
-						? fetcher.data()
+					dev.data() && (dev.data()?.scenarioRuns.length ?? 0) > 0
+						? dev.data()
 						: null
 				}
 			>

@@ -1,4 +1,4 @@
-import { createSignal, For, Show } from "solid-js";
+import { createMemo, createSignal, For, Show } from "solid-js";
 import type * as v from "valibot";
 import { Catcher } from "~/components/Catcher";
 import { SendouButton } from "~/components/elements/Button";
@@ -24,22 +24,29 @@ import {
 import { LocaleTime } from "~/components/LocaleTime";
 import { Main } from "~/components/Main";
 import { UserLink } from "~/components/UserLink";
+import { useLiveQueries } from "~/features/chat/chat-hooks";
 import { CustomImageTile } from "~/features/chat/components/CustomImageTile";
+import { useEventsTopic } from "~/features/events/events-hooks";
 import { HelpdeskInbox } from "~/features/helpdesk/components/HelpdeskInbox";
 import {
 	SITE_HELPDESK_CATEGORIES,
 	SITE_HELPDESK_INBOX_CHANNEL,
 } from "~/features/helpdesk/helpdesk-constants";
+import { helpdeskInboxSearchParams } from "~/features/helpdesk/helpdesk-search-params";
+import * as imageValidationQueries from "~/features/img-upload/api/image-validation-queries";
 import { ImageValidationQueue } from "~/features/img-upload/components/ImageValidationQueue";
 import { SendouForm } from "~/form/SendouForm";
-import { useLoaderData } from "~/glue/matches";
+import { useMetaTags } from "~/hooks/useMetaTags";
+import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
-import { useSearchParam } from "~/modules/search-params/hooks";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags } from "~/utils/remix";
+import {
+	useLocationSearchParams,
+	useSearchParam,
+} from "~/modules/search-params/hooks";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { normalizeFriendCode } from "~/utils/schema";
+import type { NoArgsQueryData } from "~/utils/types";
 import { impersonateUrl, STOP_IMPERSONATING_URL } from "~/utils/urls";
 import { ADMIN_TABS } from "../admin-constants";
 import {
@@ -48,38 +55,30 @@ import {
 	claimPlaceholderSchema,
 	forcePatronSchema,
 	friendCodeSearchSchema,
-	giveApiAccessSchema,
-	giveArtistSchema,
-	givePublicMapNoteAdderSchema,
-	giveTournamentOrganizerSchema,
-	giveVideoAdderSchema,
 	linkPlayerSchema,
 	migrateUserSchema,
 	refreshPlusTiersSchema,
-	turnOffNoScreenSchema,
-	unbanUserSchema,
 	updateFriendCodeSchema,
+	userActionSchema,
 } from "../admin-schemas";
 import { adminSearchParams } from "../admin-search-params";
+import * as mutations from "../api/admin-mutations";
+import * as queries from "../api/admin-queries";
 import { AdminCancels, AdminReports } from "../components/AdminModeration";
 import { ModLog } from "../components/ModLog";
 import { DANGEROUS_CAN_ACCESS_DEV_CONTROLS } from "../core/dev-controls";
-import type { loader } from "../loaders/admin.server";
 import styles from "./admin.module.css";
 
 export const handle: SendouRouteHandle = {
 	i18n: ["helpdesk"],
 };
 
-export const meta: MetaFunction = (args) => {
-	return metaTags({
-		title: "Admin Panel",
-		location: args.location,
-	});
-};
+type AdminPageData = NoArgsQueryData<typeof queries.adminPage>;
 
 export default function AdminPage() {
+	useMetaTags(() => ({ title: "Admin Panel" }));
 	const isStaff = useHasRole("STAFF");
+	const data = createMemo(() => queries.adminPage());
 
 	// is dev user or is someone impersonating another user (allow them to stop)
 	return (
@@ -87,25 +86,26 @@ export default function AdminPage() {
 			when={isStaff() || DANGEROUS_CAN_ACCESS_DEV_CONTROLS}
 			fallback={
 				<Main>
-					<Impersonate />
+					<Impersonate isImpersonating={data().isImpersonating} />
 				</Main>
 			}
 		>
 			<Main bigger>
-				<AdminTabs />
+				<AdminTabs data={data()} />
 			</Main>
 		</Show>
 	);
 }
 
-function AdminTabs() {
+function AdminTabs(props: { data: AdminPageData }) {
 	const { t } = useTranslation(["helpdesk"]);
-	const data = useLoaderData<typeof loader>();
-	const [tab, setTab] = useSearchParam(adminSearchParams, "tab");
+	const params = useLocationSearchParams(adminSearchParams);
+	const [, setTab] = useSearchParam(adminSearchParams, "tab");
 
 	return (
 		<SendouTabs
-			selectedKey={tab()}
+			// not shown ahead of the navigation: the panels read their queries' arguments from the location
+			selectedKey={params().tab}
 			onSelectionChange={(key) =>
 				setTab(ADMIN_TABS.find((candidate) => candidate === key) ?? "HELPDESK")
 			}
@@ -114,7 +114,7 @@ function AdminTabs() {
 				<SendouTab
 					id="HELPDESK"
 					icon={<LifeBuoy />}
-					number={data.inbox?.openCount}
+					number={props.data.counts?.openHelpdeskPosts}
 					data-testid="admin-helpdesk-tab"
 				>
 					{t("helpdesk:title")}
@@ -122,7 +122,7 @@ function AdminTabs() {
 				<SendouTab
 					id="IMAGES"
 					icon={<Images />}
-					number={data.images?.unvalidatedCount}
+					number={props.data.counts?.unvalidatedImages}
 				>
 					Images
 				</SendouTab>
@@ -146,43 +146,22 @@ function AdminTabs() {
 				</SendouTab>
 			</SendouTabList>
 			<SendouTabPanel id="HELPDESK">
-				<Show when={data.inbox}>
-					{(inbox) => (
-						<HelpdeskInbox
-							inbox={inbox()}
-							categories={SITE_HELPDESK_CATEGORIES}
-							channel={SITE_HELPDESK_INBOX_CHANNEL}
-						/>
-					)}
-				</Show>
+				<Helpdesk />
 			</SendouTabPanel>
 			<SendouTabPanel id="IMAGES">
-				<Show when={data.images}>
-					{(images) => (
-						<ImageValidationQueue
-							images={images().unvalidated}
-							unvalidatedCount={images().unvalidatedCount}
-						/>
-					)}
-				</Show>
+				<ImageValidation />
 			</SendouTabPanel>
 			<SendouTabPanel id="CANCELS">
-				<Show when={data.cancels}>
-					{(cancels) => <AdminCancels cancels={cancels()} />}
-				</Show>
+				<Cancels />
 			</SendouTabPanel>
 			<SendouTabPanel id="REPORTS">
-				<Show when={data.reports}>
-					{(reports) => <AdminReports reports={reports()} />}
-				</Show>
+				<Reports />
 			</SendouTabPanel>
 			<SendouTabPanel id="MOD_LOG">
-				<Show when={data.modLog}>
-					{(modLog) => <ModLog modLog={modLog()} />}
-				</Show>
+				<ModActionLog />
 			</SendouTabPanel>
 			<SendouTabPanel id="ACTIONS" class={styles.tools}>
-				<AdminActions />
+				<AdminActions isImpersonating={props.data.isImpersonating} />
 			</SendouTabPanel>
 			<SendouTabPanel id="FRIEND_CODE" class={styles.tools}>
 				<FriendCodeLookUp />
@@ -194,8 +173,90 @@ function AdminTabs() {
 	);
 }
 
+function Helpdesk() {
+	const inboxParams = useLocationSearchParams(helpdeskInboxSearchParams);
+	const adminParams = useLocationSearchParams(adminSearchParams);
+	const inbox = createMemo(() =>
+		queries.siteHelpdeskInbox(inboxParams(), {
+			...adminParams(),
+			tab: "HELPDESK",
+		}),
+	);
+
+	useEventsTopic(() => SITE_HELPDESK_INBOX_CHANNEL);
+	useLiveQueries([
+		queries.siteHelpdeskInbox.key,
+		queries.siteHelpdeskInboxChatRooms.key,
+		queries.adminPage.key,
+	]);
+
+	return (
+		<Show when={inbox()}>
+			{(shownInbox) => (
+				<HelpdeskInbox
+					inbox={shownInbox()}
+					categories={SITE_HELPDESK_CATEGORIES}
+				/>
+			)}
+		</Show>
+	);
+}
+
+function ImageValidation() {
+	const queue = createMemo(() => imageValidationQueries.imageValidationQueue());
+
+	return (
+		<Show when={queue()}>
+			{(images) => (
+				<ImageValidationQueue
+					images={images().unvalidated}
+					unvalidatedCount={images().unvalidatedCount}
+				/>
+			)}
+		</Show>
+	);
+}
+
+function Cancels() {
+	const cancels = createMemo(() => queries.seasonCancels());
+
+	return (
+		<Show when={cancels()}>
+			{(shownCancels) => <AdminCancels cancels={shownCancels()} />}
+		</Show>
+	);
+}
+
+function Reports() {
+	const reports = createMemo(() => queries.seasonReports());
+
+	return (
+		<Show when={reports()}>
+			{(shownReports) => <AdminReports reports={shownReports()} />}
+		</Show>
+	);
+}
+
+function ModActionLog() {
+	const params = useLocationSearchParams(adminSearchParams);
+	const modLog = createMemo(() =>
+		queries.modLog({ month: params().modLogMonth, page: params().modLogPage }),
+	);
+
+	return (
+		<Show when={modLog()}>
+			{(shownModLog) => <ModLog modLog={shownModLog()} />}
+		</Show>
+	);
+}
+
 function FriendCodeLookUp() {
-	const data = useLoaderData<typeof loader>();
+	const params = useLocationSearchParams(adminSearchParams);
+	const found = createMemo(() => {
+		const searched = params().friendCode;
+
+		return searched ? queries.usersByFriendCode(searched) : null;
+	});
 	const [friendCode, setFriendCode] = useSearchParam(
 		adminSearchParams,
 		"friendCode",
@@ -213,14 +274,11 @@ function FriendCodeLookUp() {
 			>
 				{({ FormField }) => <FormField name="friendCode" />}
 			</SendouForm>
-			{data.friendCodeSearch?.users.length === 0 ? (
-				<p>No users with friend code SW-{data.friendCodeSearch.friendCode}</p>
+			{found()?.users.length === 0 ? (
+				<p>No users with friend code SW-{found()?.friendCode}</p>
 			) : (
 				<div class="stack lg">
-					<For
-						each={data.friendCodeSearch?.users ?? []}
-						keyed={(user) => user.id}
-					>
+					<For each={found()?.users ?? []} keyed={(user) => user.id}>
 						{(user) => <UserLink user={user()} size="sm" />}
 					</For>
 				</div>
@@ -235,7 +293,13 @@ const CUSTOM_IMAGE_DATE_OPTIONS: Intl.DateTimeFormatOptions = {
 };
 
 function ChatCustomImageLookUp() {
-	const data = useLoaderData<typeof loader>();
+	const params = useLocationSearchParams(adminSearchParams);
+	const lookedUpId = () => params().chatCustomImage;
+	const customImage = createMemo(() => {
+		const id = lookedUpId();
+
+		return id === null ? null : queries.chatCustomImage(id);
+	});
 	const [customImageId, setCustomImageId] = useSearchParam(
 		adminSearchParams,
 		"chatCustomImage",
@@ -257,10 +321,10 @@ function ChatCustomImageLookUp() {
 			<p class="text-sm text-lighter">
 				Copy a sticker or emote ID by clicking it in chat.
 			</p>
-			{customImageId() === null ? null : (
+			{lookedUpId() === null ? null : (
 				<Show
-					when={data.chatCustomImage}
-					fallback={<p>No sticker or emote with id {customImageId()}</p>}
+					when={customImage()}
+					fallback={<p>No sticker or emote with id {lookedUpId()}</p>}
 				>
 					{(image) => <ChatCustomImageDetails image={image()} />}
 				</Show>
@@ -269,9 +333,8 @@ function ChatCustomImageLookUp() {
 	);
 }
 
-function ChatCustomImageDetails(props: {
-	image: NonNullable<Awaited<ReturnType<typeof loader>>["chatCustomImage"]>;
-}) {
+function ChatCustomImageDetails(props: { image: queries.ChatCustomImageData }) {
+	const removeChatCustomImage = useMutation(mutations.removeChatCustomImage);
 	const isRemoved = () => props.image.moderatorRemovedAt !== null;
 	const kindName = () => (props.image.kind === "EMOTE" ? "emote" : "sticker");
 
@@ -288,10 +351,7 @@ function ChatCustomImageDetails(props: {
 							dialogHeading={`Remove ${kindName()} "${props.image.name}"?`}
 							description="Its file is deleted and old messages show a placeholder instead. This can't be undone."
 							submitButtonText="Remove"
-							fields={[
-								["_action", "REMOVE_CHAT_CUSTOM_IMAGE"],
-								["customImageId", props.image.id],
-							]}
+							onConfirm={() => void removeChatCustomImage(props.image.id)}
 						>
 							<SendouButton
 								icon={<Trash />}
@@ -348,14 +408,16 @@ function ChatCustomImageDetails(props: {
 	);
 }
 
-function AdminActions() {
+function AdminActions(props: { isImpersonating: boolean }) {
 	const isStaff = useHasRole("STAFF");
 	const isAdmin = useHasRole("ADMIN");
 	const isDev = useHasRole("DEV");
 
 	return (
 		<div class="stack lg">
-			{isAdmin() || isDev() ? <Impersonate /> : null}
+			{isAdmin() || isDev() ? (
+				<Impersonate isImpersonating={props.isImpersonating} />
+			) : null}
 
 			{isStaff() ? <LinkPlayer /> : null}
 			{isStaff() ? <GiveArtist /> : null}
@@ -375,9 +437,8 @@ function AdminActions() {
 	);
 }
 
-function Impersonate() {
+function Impersonate(props: { isImpersonating: boolean }) {
 	const [userId, setUserId] = createSignal<number>();
-	const data = useLoaderData<typeof loader>();
 
 	return (
 		<form method="post" action={impersonateUrl(userId() ?? 0)} class="stack md">
@@ -390,7 +451,7 @@ function Impersonate() {
 				<SendouButton type="submit" isDisabled={!userId()}>
 					Go
 				</SendouButton>
-				{data.isImpersonating ? (
+				{props.isImpersonating ? (
 					<SendouButton type="submit" formaction={STOP_IMPERSONATING_URL}>
 						Stop impersonating
 					</SendouButton>
@@ -404,6 +465,7 @@ function MigrateUser() {
 	return (
 		<SendouForm
 			schema={migrateUserSchema}
+			mutation={mutations.migrateUser}
 			title="Migrate user data"
 			submitButtonText="Migrate"
 		>
@@ -418,6 +480,7 @@ function MigrateUser() {
 }
 
 function ClaimPlaceholder() {
+	const claimPlaceholder = useMutation(mutations.claimPlaceholder);
 	const [claim, setClaim] = createSignal<v.InferOutput<
 		typeof claimPlaceholderSchema
 	> | null>(null);
@@ -445,15 +508,7 @@ function ClaimPlaceholder() {
 				dialogHeading={`Claim placeholder player ${claim()?.placeholderUserId}?`}
 				description="Its tournament results, skill and stats move to the chosen user and the placeholder is deleted. This can't be undone."
 				submitButtonText="Claim"
-				fields={
-					claim()
-						? [
-								["_action", "CLAIM_PLACEHOLDER"],
-								["placeholderUserId", claim()!.placeholderUserId],
-								["user", claim()!.user],
-							]
-						: []
-				}
+				onConfirm={() => void claimPlaceholder(claim()!)}
 			/>
 		</>
 	);
@@ -463,6 +518,7 @@ function LinkPlayer() {
 	return (
 		<SendouForm
 			schema={linkPlayerSchema}
+			mutation={mutations.linkPlayer}
 			title="Link player"
 			submitButtonText="Link player"
 		>
@@ -479,7 +535,8 @@ function LinkPlayer() {
 function GiveArtist() {
 	return (
 		<SendouForm
-			schema={giveArtistSchema}
+			schema={userActionSchema}
+			mutation={mutations.giveArtist}
 			title="Add as artist"
 			submitButtonText="Add as artist"
 		>
@@ -491,7 +548,8 @@ function GiveArtist() {
 function GiveVideoAdder() {
 	return (
 		<SendouForm
-			schema={giveVideoAdderSchema}
+			schema={userActionSchema}
+			mutation={mutations.giveVideoAdder}
 			title="Give video adder"
 			submitButtonText="Add as video adder"
 		>
@@ -503,7 +561,8 @@ function GiveVideoAdder() {
 function GivePublicMapNoteAdder() {
 	return (
 		<SendouForm
-			schema={givePublicMapNoteAdderSchema}
+			schema={userActionSchema}
+			mutation={mutations.givePublicMapNoteAdder}
 			title="Give public map note adder"
 			submitButtonText="Add as public map note adder"
 		>
@@ -515,7 +574,8 @@ function GivePublicMapNoteAdder() {
 function GiveTournamentOrganizer() {
 	return (
 		<SendouForm
-			schema={giveTournamentOrganizerSchema}
+			schema={userActionSchema}
+			mutation={mutations.giveTournamentOrganizer}
 			title="Give tournament organizer"
 			submitButtonText="Add as tournament organizer"
 		>
@@ -527,7 +587,8 @@ function GiveTournamentOrganizer() {
 function GiveApiAccess() {
 	return (
 		<SendouForm
-			schema={giveApiAccessSchema}
+			schema={userActionSchema}
+			mutation={mutations.giveApiAccess}
 			title="Give API access"
 			submitButtonText="Grant API access"
 		>
@@ -539,7 +600,8 @@ function GiveApiAccess() {
 function TurnOffNoScreen() {
 	return (
 		<SendouForm
-			schema={turnOffNoScreenSchema}
+			schema={userActionSchema}
+			mutation={mutations.turnOffNoScreen}
 			title="Turn off avoiding Splattercolor Screen"
 			submitButtonText="Turn off"
 		>
@@ -550,7 +612,11 @@ function TurnOffNoScreen() {
 
 function UpdateFriendCode() {
 	return (
-		<SendouForm schema={updateFriendCodeSchema} title="Update friend code">
+		<SendouForm
+			schema={updateFriendCodeSchema}
+			mutation={mutations.updateFriendCode}
+			title="Update friend code"
+		>
 			{({ FormField }) => (
 				<>
 					<FormField name="user" />
@@ -565,6 +631,7 @@ function ForcePatron() {
 	return (
 		<SendouForm
 			schema={forcePatronSchema}
+			mutation={mutations.forcePatron}
 			title="Force patron"
 			submitButtonText="Save"
 		>
@@ -583,6 +650,7 @@ function BanUser() {
 	return (
 		<SendouForm
 			schema={banUserSchema}
+			mutation={mutations.banUser}
 			title={<span class="text-warning">Ban user</span>}
 			submitButtonText="Save"
 		>
@@ -600,7 +668,8 @@ function BanUser() {
 function UnbanUser() {
 	return (
 		<SendouForm
-			schema={unbanUserSchema}
+			schema={userActionSchema}
+			mutation={mutations.unbanUser}
 			title={<span class="text-warning">Unban user</span>}
 			submitButtonText="Save"
 		>
@@ -613,6 +682,7 @@ function RefreshPlusTiers() {
 	return (
 		<SendouForm
 			schema={refreshPlusTiersSchema}
+			mutation={mutations.refreshPlusTiers}
 			title="Refresh Plus Tiers"
 			submitButtonText="Refresh"
 		>

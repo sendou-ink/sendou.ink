@@ -22,13 +22,13 @@ import { Input } from "~/components/Input";
 import { Check, FileSearch, Trash2, X } from "~/components/icons/lucide";
 import { Table } from "~/components/Table";
 import { useUser } from "~/features/auth/core/user";
-import { useFetcher } from "~/glue/fetcher";
 import { type Match, useMatches } from "~/glue/matches";
 import { useExternalStore } from "~/hooks/useExternalStore";
 import * as PersistedState from "~/modules/persisted-state/persisted-state";
 import * as SearchParams from "~/modules/search-params/search-params";
 import * as BrowserState from "../../core/BrowserState";
 import * as PageInspection from "../../core/PageInspection";
+import { useDevData } from "../../dev-tools-hooks";
 import type { DevApp } from "../../dev-tools-types";
 import { devUsersUrl } from "../../dev-tools-urls";
 import type { DevUsersLoaderData } from "../../routes/dev.users";
@@ -170,14 +170,14 @@ function PermissionsTab() {
 			.sort((a, b) => a - b)
 			.join(","),
 	);
-	const fetcher = useFetcher<DevUsersLoaderData>();
+	const dev = useDevData<DevUsersLoaderData>();
 
 	createEffect(userIdsKey, (key) => {
-		if (key) void fetcher.load(devUsersUrl(key.split(",").map(Number)));
+		if (key) void dev.load(devUsersUrl(key.split(",").map(Number)));
 	});
 
 	const userById = createMemo(
-		() => new Map(fetcher.data()?.users.map((row) => [row.id, row])),
+		() => new Map(dev.data()?.users.map((row) => [row.id, row])),
 	);
 
 	return (

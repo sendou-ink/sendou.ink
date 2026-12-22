@@ -545,6 +545,7 @@ function useChatRouteSync(options: {
  */
 export function useCurrentRouteChatRooms(): Accessor<RouteChatRoom[]> {
 	const matches = useMatches();
+	const location = useLocation();
 
 	// a revalidation handing over equal rooms is no change
 	return createMemo(
@@ -553,7 +554,7 @@ export function useCurrentRouteChatRooms(): Accessor<RouteChatRoom[]> {
 				const readChatRooms = match.info?.chatRooms;
 				if (readChatRooms) {
 					// the chat is no part of the page, a failed read leaves it without the page's rooms
-					return readChatRooms(match.params).then(
+					return readChatRooms(match.params, location).then(
 						(rooms) => (rooms.length > 0 ? rooms : EMPTY_ROUTE_ROOMS),
 						() => EMPTY_ROUTE_ROOMS,
 					);

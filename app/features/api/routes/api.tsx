@@ -1,26 +1,21 @@
-import { ActionButton } from "~/components/ActionButton";
+import { createMemo } from "solid-js";
 import { CopyToClipboardPopover } from "~/components/CopyToClipboardPopover";
 import { SendouButton } from "~/components/elements/Button";
 import { FormMessage } from "~/components/FormMessage";
+import { FormWithConfirm } from "~/components/FormWithConfirm";
 import { Eye, RefreshCcw } from "~/components/icons/lucide";
 import { Main } from "~/components/Main";
-import { useLoaderData } from "~/glue/matches";
+import { useMetaTags } from "~/hooks/useMetaTags";
+import { useMutation } from "~/hooks/useMutation";
 import { Trans, useTranslation } from "~/modules/i18n/useTranslation";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags } from "~/utils/remix";
 import { API_DOC_LINK } from "~/utils/urls";
-import { apiActionSchema } from "../api-schemas";
-import type { loader } from "../loaders/api.server";
-
-export const meta: MetaFunction = (args) => {
-	return metaTags({
-		title: "API Access",
-		location: args.location,
-	});
-};
+import * as mutations from "../api/api-token-mutations";
+import * as queries from "../api/api-token-queries";
+import type { ApiTokenType } from "../api-types";
 
 export default function ApiPage() {
-	const data = useLoaderData<typeof loader>();
+	useMetaTags(() => ({ title: "API Access" }));
+	const tokens = createMemo(() => queries.apiTokens());
 	const { t } = useTranslation(["common"]);
 
 	return (
@@ -42,22 +37,14 @@ export default function ApiPage() {
 				</p>
 			</div>
 
-			{!data.hasAccess ? (
+			{!tokens().hasAccess ? (
 				<div>
 					<FormMessage type="info">{t("common:api.noAccess")}</FormMessage>
 				</div>
 			) : (
 				<div class="stack lg">
-					<TokenSection
-						token={data.readToken}
-						tokenType="read"
-						generateAction="GENERATE_READ"
-					/>
-					<TokenSection
-						token={data.writeToken}
-						tokenType="write"
-						generateAction="GENERATE_WRITE"
-					/>
+					<TokenSection token={tokens().readToken} tokenType="read" />
+					<TokenSection token={tokens().writeToken} tokenType="write" />
 				</div>
 			)}
 		</Main>
@@ -66,10 +53,10 @@ export default function ApiPage() {
 
 function TokenSection(props: {
 	token: string | null;
-	tokenType: "read" | "write";
-	generateAction: "GENERATE_READ" | "GENERATE_WRITE";
+	tokenType: ApiTokenType;
 }) {
 	const { t } = useTranslation(["common"]);
+	const generateApiToken = useMutation(mutations.generateApiToken);
 
 	const isWriteToken = () => props.tokenType === "write";
 	const labelKey = () =>
@@ -98,24 +85,30 @@ function TokenSection(props: {
 					/>
 				</div>
 			) : null}
-			<ActionButton
-				schema={apiActionSchema}
-				action={props.generateAction}
-				variant={props.token ? "outlined" : undefined}
-				icon={props.token ? <RefreshCcw /> : undefined}
-				confirm={
-					props.token
-						? {
-								dialogHeading: t("common:api.regenerate.heading"),
-								submitButtonText: t("common:api.regenerate.confirm"),
-							}
-						: undefined
-				}
-			>
-				{props.token
-					? t("common:api.regenerate.button")
-					: t("common:api.generate")}
-			</ActionButton>
+			{props.token ? (
+				<FormWithConfirm
+					dialogHeading={t("common:api.regenerate.heading")}
+					submitButtonText={t("common:api.regenerate.confirm")}
+					onConfirm={() => void generateApiToken(props.tokenType)}
+				>
+					<SendouButton
+						variant="outlined"
+						icon={<RefreshCcw />}
+						isPending={generateApiToken.pending()}
+					>
+						{t("common:api.regenerate.button")}
+					</SendouButton>
+				</FormWithConfirm>
+			) : (
+				<div>
+					<SendouButton
+						isPending={generateApiToken.pending()}
+						onClick={() => void generateApiToken(props.tokenType)}
+					>
+						{t("common:api.generate")}
+					</SendouButton>
+				</div>
+			)}
 		</div>
 	);
 }

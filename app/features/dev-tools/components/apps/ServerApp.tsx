@@ -5,8 +5,8 @@ import { SendouButton } from "~/components/elements/Button";
 import { SendouSection } from "~/components/elements/Section";
 import { SendouSwitch } from "~/components/elements/Switch";
 import { Database, Play, RefreshCw, Server } from "~/components/icons/lucide";
-import { useFetcher } from "~/glue/fetcher";
 import { postDev } from "../../core/dev-api";
+import { useDevData } from "../../dev-tools-hooks";
 import type { DEV_SWITCHES } from "../../dev-tools-schemas";
 import type { DevApp } from "../../dev-tools-types";
 import { DEV_SERVER_URL } from "../../dev-tools-urls";
@@ -63,7 +63,7 @@ const SWITCHES: Array<{
 ];
 
 function ServerApp() {
-	const fetcher = useFetcher<DevServerLoaderData>();
+	const dev = useDevData<DevServerLoaderData>();
 	const [pending, setPending] = createSignal<string | null>(null);
 	const [message, setMessage] = createSignal<{
 		isError: boolean;
@@ -75,7 +75,7 @@ function ServerApp() {
 	>({});
 
 	onSettled(() => {
-		void fetcher.load(DEV_SERVER_URL);
+		void dev.load(DEV_SERVER_URL);
 	});
 
 	const act = async (
@@ -95,7 +95,7 @@ function ServerApp() {
 					: { isError: true, text: result.error },
 			);
 		});
-		void fetcher.load(DEV_SERVER_URL);
+		void dev.load(DEV_SERVER_URL);
 
 		if (!result.ok) return false;
 		// what the page shows may depend on what just changed
@@ -128,7 +128,7 @@ function ServerApp() {
 	};
 
 	return (
-		<Show when={fetcher.data()}>
+		<Show when={dev.data()}>
 			{(data) => (
 				<div class="stack md">
 					<Show when={message()}>

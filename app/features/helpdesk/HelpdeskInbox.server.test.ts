@@ -17,7 +17,6 @@ const hoursAgo = (hours: number) => new Date(Date.now() - hours * HOUR);
 
 interface LoadOptions {
 	isPageLoad?: boolean;
-	isShown?: boolean;
 	/** The tournament's inbox instead of the site's. */
 	tournamentId?: number | null;
 }
@@ -28,7 +27,7 @@ const inboxPathOf = (tournamentId: number | null) =>
 const loadInboxRaw = (
 	userId: number,
 	search: string,
-	{ isPageLoad = false, isShown, tournamentId = null }: LoadOptions = {},
+	{ isPageLoad = false, tournamentId = null }: LoadOptions = {},
 ) => {
 	const url = `http://localhost${inboxPathOf(tournamentId)}${search}`;
 
@@ -40,7 +39,6 @@ const loadInboxRaw = (
 			url: new URL(url),
 			user: { id: userId, roles: ["STAFF"] },
 			tournamentId,
-			isShown,
 		}),
 	);
 };
@@ -227,7 +225,7 @@ describe("HelpdeskInbox.load", () => {
 
 		expect(inbox.posts.map((post) => post.id)).toEqual([bug.id]);
 		expect(inbox.counts.OPEN).toBe(1);
-		expect(inbox.openCount).toBe(2);
+		expect(await HelpdeskInbox.openCountOfSite()).toBe(2);
 	});
 
 	test("leaves out tournament posts", async () => {
@@ -258,15 +256,12 @@ describe("HelpdeskInbox.load", () => {
 		expect(inbox.posts.find((p) => p.id === post.id)?.unreadCount).toBe(1);
 	});
 
-	test("brings the selected post with its rooms", async () => {
+	test("brings the selected post", async () => {
 		const post = await HelpdeskPostFactory.create({ authorId: requesterId() });
 
 		const inbox = await loadInbox(adminId(), `?post=${post.id}`);
 
 		expect(inbox.selectedPost?.post.id).toBe(post.id);
-		expect(inbox.chatRooms.map((entry) => entry.room.id)).toEqual([
-			post.chatRoomId,
-		]);
 	});
 
 	test("shows the first listed post until another is picked", async () => {
@@ -434,22 +429,6 @@ describe("HelpdeskInbox.load", () => {
 		).toBe(`/to/${tournamentId}/helpdesk?status=RESOLVED&post=${resolved.id}`);
 	});
 
-	test("an inbox the page doesn't show never redirects", async () => {
-		await HelpdeskPostFactory.create({ authorId: requesterId() });
-		const resolved = await HelpdeskPostFactory.create(
-			{ authorId: requesterId() },
-			{ resolved: { outcome: "RESOLVED" } },
-		);
-
-		expect(await redirectOf(adminId(), "", { isShown: false })).toBeNull();
-		expect(
-			await redirectOf(adminId(), `?post=${resolved.id}`, {
-				isShown: false,
-				isPageLoad: true,
-			}),
-		).toBeNull();
-	});
-
 	test("a post leaving the list while the inbox is open stays shown beside it", async () => {
 		const open = await HelpdeskPostFactory.create({ authorId: requesterId() });
 		const left = await HelpdeskPostFactory.create(
@@ -481,6 +460,29 @@ describe("HelpdeskInbox.load", () => {
 		const inbox = await loadInbox(adminId(), "?post=999999");
 
 		expect(inbox.selectedPost).toBeNull();
-		expect(inbox.chatRooms).toEqual([]);
+	});
+});
+
+describe("HelpdeskInbox.chatRoomsOf", () => {
+	const roomIdsOf = async (postId: number, tournamentId: number | null) =>
+		(
+			await actAs(adminId(), () =>
+				HelpdeskInbox.chatRoomsOf({
+					postId,
+					user: { id: adminId(), roles: ["STAFF"] },
+					tournamentId,
+				}),
+			)
+		).map((entry) => entry.room.id);
+
+	test("gives the rooms of the inbox's own post only", async () => {
+		const { id: tournamentId } = await TournamentFactory.create({
+			authorId: adminId(),
+		});
+		const post = await HelpdeskPostFactory.create({ authorId: requesterId() });
+
+		expect(await roomIdsOf(post.id, null)).toEqual([post.chatRoomId]);
+		expect(await roomIdsOf(post.id, tournamentId)).toEqual([]);
+		expect(await roomIdsOf(999_999, null)).toEqual([]);
 	});
 });

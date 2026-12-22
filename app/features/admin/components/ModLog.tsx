@@ -11,7 +11,7 @@ import { useSearchParam } from "~/modules/search-params/hooks";
 import { userAdminPage } from "~/utils/urls";
 import type { ModActionLogType, ModActionRole } from "../admin-constants";
 import { adminSearchParams } from "../admin-search-params";
-import type { AdminLoaderData } from "../loaders/admin.server";
+import type { ModLogData } from "../api/admin-queries";
 import styles from "./ModLog.module.css";
 
 const WHEN_FORMAT_OPTIONS = {
@@ -60,7 +60,6 @@ const ROLE_LABELS: Record<ModActionRole, string> = {
 	API_ACCESS: "API access",
 };
 
-type ModLogData = NonNullable<AdminLoaderData["modLog"]>;
 type ModLogEntry = ModLogData["entries"][number];
 
 /** What site staff did on the site, by month (the last 30 days by default), a page at a time. */

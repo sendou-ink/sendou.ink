@@ -1,3 +1,4 @@
+import { query } from "@solidjs/router";
 import {
 	differenceInSeconds,
 	endOfMonth,
@@ -6,6 +7,7 @@ import {
 } from "date-fns";
 import * as ChatRoomResolver from "~/features/chat/ChatRoomResolver.server";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
+import type { NoArgsQueryData } from "~/utils/types";
 import * as Daily from "../core/Daily.server";
 import * as VoiceAvailability from "../core/VoiceAvailability.server";
 import * as VoiceCost from "../core/VoiceCost";
@@ -20,7 +22,12 @@ import { requireVoiceDashboardAccess } from "../voice-utils.server";
 
 const STATS_DAYS = 14;
 
-export const loader = async () => {
+export type VoiceDashboardData = NoArgsQueryData<typeof voiceDashboard>;
+
+/** How the voice beta is doing: what it costs, who uses it and its kill switches. */
+export const voiceDashboard = query(async () => {
+	"use server";
+
 	requireVoiceDashboardAccess();
 
 	const since = dateToDatabaseTimestamp(subDays(new Date(), STATS_DAYS));
@@ -76,7 +83,7 @@ export const loader = async () => {
 		ratings,
 		feedbackComments,
 	};
-};
+}, "voiceDashboard");
 
 async function liveRoomsWithTypes() {
 	const occupied = VoicePresence.allOccupiedRooms();

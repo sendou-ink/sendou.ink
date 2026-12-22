@@ -1,10 +1,12 @@
 import { For, Show } from "solid-js";
-import { ActionButton } from "~/components/ActionButton";
+import { SendouButton } from "~/components/elements/Button";
+import { FormWithConfirm } from "~/components/FormWithConfirm";
 import { Check, Trash } from "~/components/icons/lucide";
 import { UserLink } from "~/components/UserLink";
+import { useMutation } from "~/hooks/useMutation";
 import type { CommonUser } from "~/utils/kysely.server";
+import * as mutations from "../api/image-validation-mutations";
 import type { ImageUsage } from "../upload-constants";
-import { validateImageSchema } from "../upload-schemas";
 import styles from "./ImageValidationQueue.module.css";
 
 const USAGE_LABELS: Record<ImageUsage, string> = {
@@ -27,6 +29,9 @@ export function ImageValidationQueue(props: {
 	images: ImageToValidate[];
 	unvalidatedCount: number;
 }) {
+	const validateImages = useMutation(mutations.validateImages);
+	const rejectImage = useMutation(mutations.rejectImage);
+
 	return (
 		<Show
 			when={props.images.length > 0}
@@ -61,37 +66,36 @@ export function ImageValidationQueue(props: {
 									>
 										{(submitter) => <UserLink user={submitter()} size="xxs" />}
 									</Show>
-									<ActionButton
-										schema={validateImageSchema}
-										action="REJECT_IMAGE"
-										fields={{ imageId: image().id }}
-										confirm={{
-											dialogHeading: `Reject image submitted by ${image().submitter?.username ?? "a deleted user"}?`,
-											submitButtonText: "Reject",
-											submitButtonVariant: "destructive",
-										}}
-										icon={<Trash />}
-										variant="minimal-destructive"
-										size="small"
+									<FormWithConfirm
+										dialogHeading={`Reject image submitted by ${image().submitter?.username ?? "a deleted user"}?`}
+										submitButtonText="Reject"
+										onConfirm={() => void rejectImage(image().id)}
 									>
-										Reject
-									</ActionButton>
+										<SendouButton
+											icon={<Trash />}
+											variant="minimal-destructive"
+											size="small"
+										>
+											Reject
+										</SendouButton>
+									</FormWithConfirm>
 								</div>
 							</div>
 						)}
 					</For>
 				</div>
-				<ActionButton
-					schema={validateImageSchema}
-					action="VALIDATE_IMAGES"
-					fields={{ imageIds: props.images.map((image) => image.id) }}
+				<SendouButton
 					icon={<Check />}
 					size="big"
 					class="mx-auto"
-					onClick={() => window.scrollTo({ top: 0 })}
+					isPending={validateImages.pending()}
+					onClick={() => {
+						window.scrollTo({ top: 0 });
+						void validateImages(props.images.map((image) => image.id));
+					}}
 				>
 					All {props.images.length} above ok
-				</ActionButton>
+				</SendouButton>
 			</div>
 		</Show>
 	);

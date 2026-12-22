@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { STAFF_TEST_ID } from "~/db/seed/constants";
 import * as BuildFactory from "~/db/seed/factories/BuildFactory";
+import * as ChatCustomImageFactory from "~/db/seed/factories/ChatCustomImageFactory";
 import * as PlusVoteFactory from "~/db/seed/factories/PlusVoteFactory";
 import * as SkillFactory from "~/db/seed/factories/SkillFactory";
 import * as TeamFactory from "~/db/seed/factories/TeamFactory";
@@ -7,19 +9,25 @@ import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { db } from "~/db/sql";
 import * as Bans from "~/features/ban/core/Bans.server";
 import * as BuildRepository from "~/features/builds/BuildRepository.server";
+import * as ChatCustomImageRepository from "~/features/chat/ChatCustomImageRepository.server";
+import { deleteFromS3 } from "~/features/img-upload/s3.server";
 import { MATCHES_COUNT_NEEDED_FOR_LEADERBOARD } from "~/features/leaderboards/leaderboards-constants";
 import * as MatchProfileRepository from "~/features/match-profile/MatchProfileRepository.server";
 import { userSkills } from "~/features/mmr/tiered.server";
 import * as TeamRepository from "~/features/team/TeamRepository.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
-import { assertResponseErrored, wrappedAction } from "~/utils/Test";
-import { action } from "../actions/admin.server";
-import type { adminActionSchema } from "../admin-schemas";
+import {
+	assertResponseErrored,
+	callMutationAnswer,
+	type TestUser,
+} from "~/utils/Test";
+import * as AdminRepository from "../AdminRepository.server";
+import { ADMIN_ID } from "../admin-constants";
+import * as mutations from "./admin-mutations";
 
-const adminAction = wrappedAction<typeof adminActionSchema>({
-	action,
-	isJsonSubmission: true,
-});
+vi.mock("~/features/img-upload/s3.server", () => ({
+	deleteFromS3: vi.fn(),
+}));
 
 const users = UserFactory.pool();
 
@@ -54,7 +62,10 @@ const skipPlusForSeason = (userId: number, seasonNth: number) =>
 		.where("User.id", "=", userId)
 		.execute();
 
-describe("Plus voting", () => {
+const refreshPlusTiers = () =>
+	callMutationAnswer(() => mutations.refreshPlusTiers({}), { user: "admin" });
+
+describe("refreshPlusTiers", () => {
 	beforeEach(async () => {
 		vi.useFakeTimers();
 		await Bans.refresh();
@@ -74,7 +85,7 @@ describe("Plus voting", () => {
 			score: index < 5 ? -1 : 1,
 		}));
 
-		await adminAction({ _action: "REFRESH" }, { user: "admin" });
+		await refreshPlusTiers();
 
 		expect(await countPlusTierMembers()).toBe(5);
 	});
@@ -91,7 +102,7 @@ describe("Plus voting", () => {
 			score: index < 4 ? -1 : 1,
 		}));
 
-		await adminAction({ _action: "REFRESH" }, { user: "admin" });
+		await refreshPlusTiers();
 
 		expect(await countPlusTierMembers()).toBe(1);
 	});
@@ -108,7 +119,7 @@ describe("Plus voting", () => {
 			score: index < 6 ? -1 : 1,
 		}));
 
-		await adminAction({ _action: "REFRESH" }, { user: "admin" });
+		await refreshPlusTiers();
 
 		expect(await countPlusTierMembers()).toBe(0);
 	});
@@ -125,7 +136,7 @@ describe("Plus voting", () => {
 			score: index < 5 ? -1 : 1,
 		}));
 
-		await adminAction({ _action: "REFRESH" }, { user: "admin" });
+		await refreshPlusTiers();
 
 		expect(await countPlusTierMembers()).toBe(1);
 	});
@@ -141,7 +152,7 @@ describe("Plus voting", () => {
 		});
 		await createLeaderboard([users.id(2)]);
 
-		await adminAction({ _action: "REFRESH" }, { user: "admin" });
+		await refreshPlusTiers();
 
 		expect(await countPlusTierMembers()).toBe(2);
 	});
@@ -154,7 +165,7 @@ describe("Plus voting", () => {
 
 		await skipPlusForSeason(users.id(1), 1);
 
-		await adminAction({ _action: "REFRESH" }, { user: "admin" });
+		await refreshPlusTiers();
 
 		expect(await countPlusTierMembers(1)).toBe(5);
 		expect(await countPlusTierMembers(2)).toBe(5);
@@ -170,7 +181,7 @@ describe("Plus voting", () => {
 		});
 		await Bans.refresh();
 
-		await adminAction({ _action: "REFRESH" }, { user: "admin" });
+		await refreshPlusTiers();
 
 		expect(await countPlusTierMembers(1)).toBe(5);
 	});
@@ -183,7 +194,7 @@ describe("Plus voting", () => {
 
 		await skipPlusForSeason(users.id(1), 0);
 
-		await adminAction({ _action: "REFRESH" }, { user: "admin" });
+		await refreshPlusTiers();
 
 		expect(await countPlusTierMembers(1)).toBe(5);
 		expect(await countPlusTierMembers(2)).toBe(6);
@@ -200,7 +211,7 @@ describe("Plus voting", () => {
 		});
 		await createLeaderboard([users.id(2)]);
 
-		await adminAction({ _action: "REFRESH" }, { user: "admin" });
+		await refreshPlusTiers();
 
 		expect(await countPlusTierMembers()).toBe(1);
 		expect(await countPlusTierMembers(2)).toBe(0);
@@ -212,7 +223,7 @@ describe("Plus voting", () => {
 		await createUsers(60);
 		await createLeaderboard(users.ids());
 
-		await adminAction({ _action: "REFRESH" }, { user: "admin" });
+		await refreshPlusTiers();
 
 		expect(await countPlusTierMembers()).toBeGreaterThan(0);
 		expect(await countPlusTierMembers(2)).toBeGreaterThan(0);
@@ -230,7 +241,7 @@ describe("Plus voting", () => {
 		});
 		await createLeaderboard([users.id(1)]);
 
-		await adminAction({ _action: "REFRESH" }, { user: "admin" });
+		await refreshPlusTiers();
 
 		expect(await countPlusTierMembers(1)).toBe(1);
 	});
@@ -246,7 +257,7 @@ describe("Plus voting", () => {
 		});
 		await createLeaderboard([users.id(1)]);
 
-		await adminAction({ _action: "REFRESH" }, { user: "admin" });
+		await refreshPlusTiers();
 
 		expect(await countPlusTierMembers(1)).toBe(1);
 	});
@@ -271,23 +282,19 @@ describe("Plus voting", () => {
 			year: 2024,
 		});
 
-		await adminAction({ _action: "REFRESH" }, { user: "admin" });
+		await refreshPlusTiers();
 
 		expect(await countPlusTierMembers(2)).toBe(1);
 	});
 });
 
-const migrateUserAction = () =>
-	adminAction(
-		{
-			_action: "MIGRATE",
-			oldUser: users.id(1),
-			newUser: users.id(2),
-		},
+const migrateUser = () =>
+	callMutationAnswer(
+		() => mutations.migrateUser({ oldUser: users.id(1), newUser: users.id(2) }),
 		{ user: "admin" },
 	);
 
-describe("Account migration", () => {
+describe("migrateUser", () => {
 	beforeEach(async () => {
 		await createUsers(2);
 	});
@@ -296,7 +303,7 @@ describe("Account migration", () => {
 		expect(await UserRepository.findIdByIdentifier("0")).toBeDefined();
 		expect(await UserRepository.findIdByIdentifier("1")).toBeDefined();
 
-		await migrateUserAction();
+		await migrateUser();
 
 		const oldUser = await UserRepository.findIdByIdentifier("0"); // these are discord ids
 		const newUser = await UserRepository.findIdByIdentifier("1");
@@ -309,7 +316,7 @@ describe("Account migration", () => {
 		await TeamFactory.create({ memberUserIds: [users.id(1)] });
 		await TeamFactory.create({ memberUserIds: [users.id(2)] });
 
-		const response = await migrateUserAction();
+		const response = await migrateUser();
 
 		assertResponseErrored(response, "both old and new user are in teams");
 	});
@@ -328,7 +335,7 @@ describe("Account migration", () => {
 		const membershipBeforeMigration = await membershipOf(users.id(2));
 		expect(membershipBeforeMigration).toBeDefined();
 
-		await migrateUserAction();
+		await migrateUser();
 
 		const membershipAfterMigration = await membershipOf(users.id(2));
 
@@ -349,7 +356,7 @@ describe("Account migration", () => {
 			expect(membership).toBeDefined();
 		}
 
-		await migrateUserAction();
+		await migrateUser();
 
 		const membershipOldUser = await membershipOf(users.id(1));
 		const membershipNewUser = await membershipOf(users.id(2));
@@ -366,7 +373,7 @@ describe("Account migration", () => {
 			matchProfile: { weaponPool: [{ id: 10, isFavorite: false }] },
 		});
 
-		await migrateUserAction();
+		await migrateUser();
 
 		const migratedUser = await MatchProfileRepository.findSettingsByUserId(
 			users.id(1),
@@ -385,7 +392,7 @@ describe("Account migration", () => {
 
 		expect(buildsBefore.length).toBe(1);
 
-		await migrateUserAction();
+		await migrateUser();
 
 		const oldUser = await UserRepository.findIdByIdentifier("0");
 		expect(oldUser).toBeUndefined();
@@ -397,27 +404,24 @@ describe("Account migration", () => {
 	});
 });
 
-describe("Claiming a placeholder", () => {
+describe("claimPlaceholder", () => {
 	const CLAIMED_SEASON = 1;
 
 	beforeEach(async () => {
 		await createUsers(2);
 	});
 
-	const claimAction = (placeholderUserId: number) =>
-		adminAction(
-			{
-				_action: "CLAIM_PLACEHOLDER",
-				placeholderUserId,
-				user: users.id(1),
-			},
+	const claim = (placeholderUserId: number) =>
+		callMutationAnswer(
+			() =>
+				mutations.claimPlaceholder({ placeholderUserId, user: users.id(1) }),
 			{ user: "admin" },
 		);
 
 	test("deletes the claimed placeholder", async () => {
 		const placeholder = await UserFactory.createPlaceholder();
 
-		await claimAction(placeholder.id);
+		await claim(placeholder.id);
 
 		expect(await UserRepository.findPlaceholderById(placeholder.id)).toBe(
 			undefined,
@@ -433,7 +437,7 @@ describe("Claiming a placeholder", () => {
 		// cached before the claim, like a season whose tiers are already computed
 		await userSkills(CLAIMED_SEASON);
 
-		await claimAction(placeholder.id);
+		await claim(placeholder.id);
 
 		expect(
 			(await userSkills(CLAIMED_SEASON)).userSkills[users.id(1)],
@@ -441,7 +445,7 @@ describe("Claiming a placeholder", () => {
 	});
 
 	test("shows why a claim failed", async () => {
-		const response = await claimAction(users.id(2));
+		const response = await claim(users.id(2));
 
 		assertResponseErrored(
 			response,
@@ -450,21 +454,20 @@ describe("Claiming a placeholder", () => {
 	});
 });
 
-describe("Turning off avoiding Splattercolor Screen", () => {
+describe("turnOffNoScreen", () => {
 	beforeEach(async () => {
 		await createUsers(2);
 	});
 
-	const turnOffAction = (userId: number) =>
-		adminAction(
-			{ _action: "TURN_OFF_NO_SCREEN", user: userId },
-			{ user: "admin" },
-		);
+	const turnOff = (userId: number) =>
+		callMutationAnswer(() => mutations.turnOffNoScreen({ user: userId }), {
+			user: "admin",
+		});
 
 	test("turns off the setting the user can't turn off themselves", async () => {
 		await UserFactory.grant(users.id(2), { noScreen: "ENABLED" });
 
-		await turnOffAction(users.id(2));
+		await turnOff(users.id(2));
 
 		expect(await MatchProfileRepository.hasNoScreenByUserId(users.id(2))).toBe(
 			false,
@@ -472,11 +475,179 @@ describe("Turning off avoiding Splattercolor Screen", () => {
 	});
 
 	test("says when the user does not have it on", async () => {
-		const response = await turnOffAction(users.id(2));
+		const response = await turnOff(users.id(2));
 
 		assertResponseErrored(
 			response,
 			"The user is not avoiding Splattercolor Screen",
 		);
+	});
+});
+
+const targetId = () => users.id(1);
+
+const modLog = () =>
+	db
+		.selectFrom("ModActionLog")
+		.select([
+			"ModActionLog.type",
+			"ModActionLog.actorUserId",
+			"ModActionLog.targetUserId",
+			"ModActionLog.metadata",
+		])
+		.execute();
+
+describe("staff actions about a user", () => {
+	const ban = (actor: TestUser | undefined) =>
+		callMutationAnswer(
+			() =>
+				mutations.banUser({
+					user: targetId(),
+					reason: "Griefing",
+					expiresAt: null,
+				}),
+			{ user: actor },
+		);
+
+	const giveTournamentOrganizer = (actor: TestUser | undefined) =>
+		callMutationAnswer(
+			() => mutations.giveTournamentOrganizer({ user: targetId() }),
+			{ user: actor },
+		);
+
+	const isTargetBanned = async () =>
+		(await AdminRepository.findAllBannedUsers()).has(targetId());
+
+	const isTargetTournamentOrganizer = async () =>
+		Boolean(
+			(await UserRepository.findModInfoById(targetId()))?.isTournamentOrganizer,
+		);
+
+	beforeEach(async () => {
+		await UserFactory.createAdmin();
+		await UserFactory.createRegular();
+		await users.create(1);
+		await UserFactory.createStaff();
+	});
+
+	test("staff ban a user", async () => {
+		const answer = await ban(STAFF_TEST_ID);
+
+		expect(answer).toMatchObject({ status: 302 });
+		expect(await isTargetBanned()).toBe(true);
+	});
+
+	test("logs the ban in the mod log", async () => {
+		await ban(STAFF_TEST_ID);
+
+		expect(await modLog()).toEqual([
+			{
+				type: "BAN_USER",
+				actorUserId: STAFF_TEST_ID,
+				targetUserId: targetId(),
+				metadata: { reason: "Griefing", expiresAt: null },
+			},
+		]);
+	});
+
+	test("logs the role given in the mod log", async () => {
+		await giveTournamentOrganizer("admin");
+
+		expect(await modLog()).toEqual([
+			{
+				type: "GIVE_ROLE",
+				actorUserId: ADMIN_ID,
+				targetUserId: targetId(),
+				metadata: { role: "TOURNAMENT_ORGANIZER" },
+			},
+		]);
+	});
+
+	test.each([
+		{ why: "a regular user", actor: "regular" as const, status: 403 },
+		{ why: "a logged-out visitor", actor: undefined, status: 401 },
+	])("rejects $why banning a user", async ({ actor, status }) => {
+		expect(await ban(actor)).toMatchObject({ status });
+
+		expect(await isTargetBanned()).toBe(false);
+		expect(await modLog()).toEqual([]);
+	});
+
+	test("the admin gives a user tournament organizer permissions", async () => {
+		const answer = await giveTournamentOrganizer("admin");
+
+		expect(answer).toMatchObject({ status: 302 });
+		expect(await isTargetTournamentOrganizer()).toBe(true);
+	});
+
+	test.each([
+		{ why: "staff", actor: STAFF_TEST_ID },
+		{ why: "a regular user", actor: "regular" as const },
+	])(
+		"rejects $why giving tournament organizer permissions, an admin only action",
+		async ({ actor }) => {
+			expect(await giveTournamentOrganizer(actor)).toMatchObject({
+				status: 403,
+			});
+
+			expect(await isTargetTournamentOrganizer()).toBe(false);
+		},
+	);
+});
+
+describe("removeChatCustomImage", () => {
+	const removeSticker = (customImageId: number, actor: TestUser) =>
+		callMutationAnswer(() => mutations.removeChatCustomImage(customImageId), {
+			user: actor,
+		});
+
+	beforeEach(async () => {
+		vi.mocked(deleteFromS3).mockClear();
+
+		await UserFactory.createRegular();
+		await users.create(1);
+		await UserFactory.createStaff();
+	});
+
+	test.each(["STICKER", "EMOTE"] as const)(
+		"staff remove a custom %s, its file deleted from the bucket",
+		async (kind) => {
+			const sticker = await ChatCustomImageFactory.create({
+				userId: targetId(),
+				kind,
+			});
+
+			const answer = await removeSticker(sticker.id, STAFF_TEST_ID);
+
+			expect(answer).toMatchObject({ status: 302 });
+			const removed = await ChatCustomImageRepository.findByIdWithOwner(
+				sticker.id,
+			);
+			expect(removed?.moderatorRemovedAt).toEqual(expect.any(Number));
+			expect(deleteFromS3).toHaveBeenCalledWith([removed?.fileName]);
+		},
+	);
+
+	test("rejects a regular user removing a sticker", async () => {
+		const sticker = await ChatCustomImageFactory.create({ userId: targetId() });
+
+		expect(await removeSticker(sticker.id, "regular")).toMatchObject({
+			status: 403,
+		});
+
+		const kept = await ChatCustomImageRepository.findByIdWithOwner(sticker.id);
+		expect(kept?.moderatorRemovedAt).toBeNull();
+		expect(deleteFromS3).not.toHaveBeenCalled();
+	});
+
+	test("404s a sticker already removed", async () => {
+		const sticker = await ChatCustomImageFactory.create(
+			{ userId: targetId() },
+			{ isRemovedByModerator: true },
+		);
+
+		expect(await removeSticker(sticker.id, STAFF_TEST_ID)).toMatchObject({
+			status: 404,
+		});
 	});
 });

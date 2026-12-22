@@ -32,27 +32,24 @@ import { helpdeskInboxSearchParams } from "./helpdesk-search-params";
  * The URL always names the post shown beside the list, so it can be shared as it is: without one it
  * redirects to the first listed post. A link opened afresh whose post isn't in its list any more (another
  * status, category or Resolved page) redirects to the list the post is in now, while the inbox is open a
- * post leaving the list stays shown beside it. Neither redirect happens while `isShown` is `false`.
+ * post leaving the list stays shown beside it.
  */
 export async function load({
 	request,
 	url,
 	user,
 	tournamentId,
-	isShown = true,
 }: {
 	request: Request;
-	/** The loader's `url`, without the `.data` suffix of a client-side navigation's request. */
+	/** The URL of the page showing the inbox. */
 	url: URL;
 	user: { id: number; roles: Role[] };
 	tournamentId: number | null;
-	/** Whether the page shows the inbox, `false` on another tab of a page loading it for its counts. */
-	isShown?: boolean;
 }) {
 	const params = helpdeskInboxSearchParams.parse(url);
 	const { status, category, page, post: selectedPostId } = params;
 
-	if (isShown && selectedPostId !== null && isDocumentRequest(request)) {
+	if (selectedPostId !== null && isDocumentRequest(request)) {
 		await redirectToListOfPost({
 			url,
 			params,
@@ -110,16 +107,13 @@ export async function load({
 		roomId === null ? 0 : (unreadCountByRoomId.get(roomId) ?? 0);
 
 	const firstPost = posts.at(0);
-	if (isShown && selectedPostId === null && firstPost) {
+	if (selectedPostId === null && firstPost) {
 		throw redirect(inboxHref(url, { ...params, post: firstPost.id }));
 	}
 
 	const selected = selectedPostId
-		? await HelpdeskPostDetail.load(selectedPostId, user)
+		? await loadPostOfInbox({ postId: selectedPostId, user, tournamentId })
 		: null;
-	// a post of another helpdesk picked by its id isn't this inbox's to show
-	const selectedOfInbox =
-		selected?.detail.post.tournamentId === tournamentId ? selected : null;
 
 	return {
 		/** The status tab the posts are of, behind the search params while a new tab loads. */
@@ -140,21 +134,33 @@ export async function load({
 		),
 		counts,
 		...pagination,
-		/** Every open post, whatever the category filter. */
-		openCount: category
-			? (
-					await HelpdeskRepository.countAllForInboxByStatus({
-						tournamentId,
-						category: null,
-					})
-				).OPEN
-			: counts.OPEN,
-		selectedPost: selectedOfInbox?.detail ?? null,
-		chatRooms: await RouteChatRooms.resolve(
-			user,
-			selectedOfInbox?.chatRoomInputs ?? [],
-		),
+		selectedPost: selected?.detail ?? null,
 	};
+}
+
+/** The chat rooms of the post shown beside the inbox, none when the post isn't the inbox's or the handler's to see. */
+export async function chatRoomsOf({
+	postId,
+	user,
+	tournamentId,
+}: {
+	postId: number;
+	user: { id: number; roles: Role[] };
+	tournamentId: number | null;
+}) {
+	const selected = await loadPostOfInbox({ postId, user, tournamentId });
+
+	return RouteChatRooms.resolve(user, selected?.chatRoomInputs ?? []);
+}
+
+/** How many posts of the site's helpdesk are open, whatever their category. */
+export async function openCountOfSite() {
+	const counts = await HelpdeskRepository.countAllForInboxByStatus({
+		tournamentId: null,
+		category: null,
+	});
+
+	return counts.OPEN;
 }
 
 /**
@@ -183,6 +189,21 @@ export async function waitingCountOfTournament(tournament: {
 /** Has the inbox of the post's helpdesk refetched for the handlers who have it open. */
 export function notifyChanged(post: { tournamentId: number | null }) {
 	ChatSystemMessage.send({ channel: inboxChannelOf(post.tournamentId) });
+}
+
+/** The post with its rooms, `null` for one of another helpdesk picked by its id: it isn't this inbox's to show. */
+async function loadPostOfInbox({
+	postId,
+	user,
+	tournamentId,
+}: {
+	postId: number;
+	user: { id: number; roles: Role[] };
+	tournamentId: number | null;
+}) {
+	const loaded = await HelpdeskPostDetail.load(postId, user);
+
+	return loaded?.detail.post.tournamentId === tournamentId ? loaded : null;
 }
 
 type InboxParams = SearchParamsValues<
