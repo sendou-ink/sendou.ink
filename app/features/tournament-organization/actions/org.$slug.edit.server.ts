@@ -9,6 +9,7 @@ import { getServerTFunction } from "~/modules/i18n/i18next.server";
 import { requirePermission } from "~/modules/permissions/guards.server";
 import { errorToastIfFalsy } from "~/utils/remix.server";
 import { mySlugify } from "~/utils/urls";
+import { refreshTentativeTiersCache } from "../core/tentativeTiers.server";
 import * as TournamentOrganizationRepository from "../TournamentOrganizationRepository.server";
 import { organizationEditFormSchema } from "../tournament-organization-schemas";
 import { organizationFromParams } from "../tournament-organization-utils.server";
@@ -75,6 +76,9 @@ export const action = defineAction(
 
 		// members may have changed: clear the participation info map (front page)
 		ShowcaseTournaments.clearParticipationInfoMap();
+
+		// which tournaments belong to which series may have changed
+		await refreshTentativeTiersCache();
 
 		// and tournament data caches so permission changes show immediately
 		for (const tournament of await TournamentOrganizationRepository.findAllUnfinalizedEvents(

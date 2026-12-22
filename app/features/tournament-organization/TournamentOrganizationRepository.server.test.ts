@@ -809,49 +809,4 @@ describe("update", () => {
 		expect(saved.find((s) => s.name === "PICNIC")?.id).toBe(picnic.id);
 		expect(saved.find((s) => s.name === "Low Ink Weekly")?.id).toBe(lowInk.id);
 	});
-
-	test("rebuilds the tier history of a series a new, more specific series takes events from", async () => {
-		const org = await TournamentOrganizationFactory.create(
-			{ ownerId: users.id(1), name: "Sendou.ink" },
-			{ series: [series("Teacup")] },
-		);
-		for (const [name, tier] of [
-			["Teacup #47", 3],
-			["Teacup Specials #2", 1],
-		] as const) {
-			await TournamentFactory.createPlayed(
-				{
-					name,
-					authorId: users.id(1),
-					organizationId: org.id,
-					startTimes: [1_700_000_000],
-					minMembersPerTeam: 1,
-				},
-				{
-					teamRosters: [[users.id(2)], [users.id(3)]],
-					playedOut: "all",
-					tier,
-				},
-			);
-		}
-		const [teacup] = await seriesOf(org.slug);
-
-		await TournamentOrganizationRepository.update({
-			id: org.id,
-			name: "Sendou.ink",
-			description: null,
-			socials: null,
-			helpdeskWebhookUrl: null,
-			members: [{ userId: users.id(1), role: "ADMIN", roleDisplayName: null }],
-			series: [series("Teacup", teacup.id), series("Teacup Specials")],
-			badges: [],
-		});
-
-		const saved = await seriesOf(org.slug);
-		expect(teacup.tierHistory).toEqual([3, 1]);
-		expect(saved.find((s) => s.name === "Teacup")?.tierHistory).toEqual([3]);
-		expect(
-			saved.find((s) => s.name === "Teacup Specials")?.tierHistory,
-		).toEqual([1]);
-	});
 });

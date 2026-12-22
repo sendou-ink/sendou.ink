@@ -2330,6 +2330,9 @@ export function buildCases(fx: Fixtures): {
 	addStatic("TournamentOrganizationRepository.findAllSeries", () =>
 		TournamentOrganizationRepository.findAllSeries(),
 	);
+	addStatic("TournamentOrganizationRepository.findAllTieredTournaments", () =>
+		TournamentOrganizationRepository.findAllTieredTournaments(),
+	);
 	addStatic(
 		"TournamentOrganizationRepository.findAllOrganizedTournamentTeamCounts",
 		() =>

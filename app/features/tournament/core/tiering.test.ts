@@ -5,12 +5,9 @@ import {
 	calculateTierNumber,
 	calculateTournamentTierFromTeams,
 	MIN_TEAMS_FOR_TIERING,
-	TIER_HISTORY_LENGTH,
 	TIER_THRESHOLDS,
 	TIER_TO_NUMBER,
-	type TournamentTierNumber,
 	tierNumberToName,
-	updateTierHistory,
 } from "./tiering";
 
 describe("calculateTierNumber", () => {
@@ -209,32 +206,5 @@ describe("calculateTentativeTier", () => {
 	test("handles duplicate values correctly", () => {
 		expect(calculateTentativeTier([4, 4, 4])).toBe(4);
 		expect(calculateTentativeTier([5, 5, 4, 4])).toBe(5);
-	});
-});
-
-describe("updateTierHistory", () => {
-	test("creates new history from null", () => {
-		expect(updateTierHistory(null, 4)).toEqual([4]);
-	});
-
-	test("appends to existing history", () => {
-		expect(updateTierHistory([5, 4], 3)).toEqual([5, 4, 3]);
-	});
-
-	test("keeps history at max length", () => {
-		const fullHistory: TournamentTierNumber[] = [1, 2, 3, 4, 5];
-		expect(updateTierHistory(fullHistory, 6)).toEqual([2, 3, 4, 5, 6]);
-	});
-
-	test("preserves history under max length", () => {
-		expect(updateTierHistory([4, 5], 3)).toEqual([4, 5, 3]);
-	});
-
-	test("slices from beginning when exceeding max length", () => {
-		const history: TournamentTierNumber[] = [1, 2, 3, 4, 5];
-		const result = updateTierHistory(history, 9);
-		expect(result.length).toBe(TIER_HISTORY_LENGTH);
-		expect(result[result.length - 1]).toBe(9);
-		expect(result[0]).toBe(2);
 	});
 });

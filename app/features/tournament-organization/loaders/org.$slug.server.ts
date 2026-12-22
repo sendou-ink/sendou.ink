@@ -1,11 +1,11 @@
 import type { LoaderFunctionArgs } from "react-router";
 import { getUser } from "~/features/auth/core/user.server";
-import { calculateTentativeTier } from "~/features/tournament/core/tiering";
 import * as TrophyRepository from "~/features/trophies/TrophyRepository.server";
 import { databaseTimestampNow } from "~/utils/dates";
 import type { SerializeFrom } from "~/utils/remix";
 import { eventLeaderboards } from "../core/leaderboards.server";
 import * as Series from "../core/Series";
+import { getSeriesTentativeTier } from "../core/tentativeTiers.server";
 import * as TournamentOrganizationRepository from "../TournamentOrganizationRepository.server";
 import { TOURNAMENT_SERIES_LEADERBOARD_SIZE } from "../tournament-organization-constants";
 import { tournamentOrganizationSearchParams } from "../tournament-organization-search-params";
@@ -75,9 +75,10 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
 			description: series.description,
 			page,
 			leaderboard: series.showLeaderboard ? leaderboard : null,
-			tentativeTier: series.tierHistory
-				? calculateTentativeTier(series.tierHistory)
-				: null,
+			tentativeTier: getSeriesTentativeTier({
+				organizationId: organization.id,
+				seriesId: series.id,
+			}),
 			...rest,
 		};
 	};

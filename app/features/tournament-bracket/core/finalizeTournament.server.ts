@@ -7,7 +7,6 @@ import * as SavedCalendarEventRepository from "~/features/tournament/SavedCalend
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
 import * as TournamentMatchRepository from "~/features/tournament-match/TournamentMatchRepository.server";
 import { refreshTentativeTiersCache } from "~/features/tournament-organization/core/tentativeTiers.server";
-import * as TournamentOrganizationRepository from "~/features/tournament-organization/TournamentOrganizationRepository.server";
 import { invariant } from "~/utils/invariant";
 import { logger } from "~/utils/logger";
 import type {
@@ -100,7 +99,7 @@ export async function finalizeTournament({
 	await SavedCalendarEventRepository.deleteByTournamentId(tournamentId);
 
 	if (!tournament.isTest) {
-		await updateSeriesTierHistory(tournament);
+		await refreshTentativeTiers(tournament);
 	}
 
 	if (tournament.ranked && typeof season === "number") {
@@ -116,25 +115,13 @@ export async function finalizeTournament({
 	return true;
 }
 
-async function updateSeriesTierHistory(tournament: Tournament) {
-	const organizationId = tournament.ctx.organization?.id;
-	if (!organizationId) return;
-
-	const tier = tournament.ctx.tier;
-	if (tier === null) return;
+async function refreshTentativeTiers(tournament: Tournament) {
+	if (!tournament.ctx.organization || tournament.ctx.tier === null) return;
 
 	try {
-		await TournamentOrganizationRepository.updateSeriesTierHistory({
-			organizationId,
-			eventName: tournament.ctx.name,
-			newTier: tier,
-		});
 		await refreshTentativeTiersCache();
-		logger.info(
-			`Updated series tier history for tournament ${tournament.ctx.id} with tier ${tier}`,
-		);
 	} catch (error) {
-		logger.error("Error updating series tier history", error);
+		logger.error("Error refreshing tentative tiers", error);
 	}
 }
 

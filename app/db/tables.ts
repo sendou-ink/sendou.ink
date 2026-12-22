@@ -1221,7 +1221,6 @@ interface TournamentOrganizationSeries {
 	description: string | null;
 	substringMatches: JSONColumnType<string[]>;
 	showLeaderboard: Generated<DBBoolean>;
-	tierHistory: JSONColumnTypeNullable<TournamentTierNumber[]>;
 	/** Discord webhook the series' tournament helpdesk messages go to, overriding the organization's. Secret: only for the organization's admins. */
 	helpdeskWebhookUrl: string | null;
 }

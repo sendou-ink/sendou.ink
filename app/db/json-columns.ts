@@ -35,7 +35,6 @@ export const JSON_COLUMNS: ReadonlySet<string> = new Set([
 	"TournamentMatch.opponentTwo",
 	"TournamentOrganization.socials",
 	"TournamentOrganizationSeries.substringMatches",
-	"TournamentOrganizationSeries.tierHistory",
 	"TournamentResult.setResults",
 	"TournamentRound.maps",
 	"TournamentStage.settings",

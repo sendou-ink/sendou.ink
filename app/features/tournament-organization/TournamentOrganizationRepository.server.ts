@@ -3,11 +3,6 @@ import * as R from "remeda";
 import { db } from "~/db/sql";
 import type { DB, Tables, TablesInsertable } from "~/db/tables";
 import { actorId } from "~/features/auth/core/user.server";
-import {
-	TIER_HISTORY_LENGTH,
-	type TournamentTierNumber,
-	updateTierHistory,
-} from "~/features/tournament/core/tiering";
 import { databaseTimestampNow, dateToDatabaseTimestamp } from "~/utils/dates";
 import {
 	calendarEventNameMatchesSeries,
@@ -22,7 +17,7 @@ import { toDBBoolean } from "~/utils/sql";
 import { removeDiacritics } from "~/utils/strings";
 import { mySlugify } from "~/utils/urls";
 import * as OrganizationBan from "./core/OrganizationBan";
-import * as Series from "./core/Series";
+import type * as Series from "./core/Series";
 import { TOURNAMENT_SERIES_EVENTS_PER_PAGE } from "./tournament-organization-constants";
 
 interface CreateArgs {
@@ -91,7 +86,6 @@ export async function findBySlug(slug: string) {
 						"TournamentOrganizationSeries.substringMatches",
 						"TournamentOrganizationSeries.showLeaderboard",
 						"TournamentOrganizationSeries.description",
-						"TournamentOrganizationSeries.tierHistory",
 					])
 					.whereRef(
 						"TournamentOrganizationSeries.organizationId",
@@ -291,10 +285,35 @@ export function findAllSeries() {
 	return db
 		.selectFrom("TournamentOrganizationSeries")
 		.select([
+			"TournamentOrganizationSeries.id",
 			"TournamentOrganizationSeries.organizationId",
 			"TournamentOrganizationSeries.substringMatches",
-			"TournamentOrganizationSeries.tierHistory",
 		])
+		.execute();
+}
+
+/** Every organization's finalized tournaments that have a tier, oldest first. */
+export function findAllTieredTournaments() {
+	return db
+		.selectFrom("CalendarEvent")
+		.innerJoin(
+			"CalendarEventDate",
+			"CalendarEventDate.eventId",
+			"CalendarEvent.id",
+		)
+		.innerJoin("Tournament", "Tournament.id", "CalendarEvent.tournamentId")
+		.select([
+			"CalendarEvent.name",
+			"CalendarEvent.organizationId",
+			"Tournament.tier",
+		])
+		.$narrowType<{ organizationId: NotNull; tier: NotNull }>()
+		.where("CalendarEvent.organizationId", "is not", null)
+		.where("CalendarEvent.hidden", "=", 0)
+		.where("Tournament.isFinalized", "=", 1)
+		.where("Tournament.tier", "is not", null)
+		.groupBy("CalendarEvent.id")
+		.orderBy(({ fn }) => fn.min("CalendarEventDate.startsAt"), "asc")
 		.execute();
 }
 
@@ -631,8 +650,6 @@ export function update({
 				.execute();
 		}
 
-		// new and renamed series match events by their new name, so their tier history is rebuilt
-		const seriesIdsToRebuild = new Set<number>();
 		for (const s of series) {
 			const current = currentSeries.find((c) => c.id === s.id);
 			const isRenamed = current ? current.name !== s.name : true;
@@ -654,93 +671,17 @@ export function update({
 					.set(values)
 					.where("id", "=", current.id)
 					.execute();
-				if (isRenamed) seriesIdsToRebuild.add(current.id);
 				continue;
 			}
 
-			const inserted = await trx
+			await trx
 				.insertInto("TournamentOrganizationSeries")
 				.values({
 					...values,
 					organizationId: id,
 					substringMatches: JSON.stringify(substringMatches),
 				})
-				.returning("id")
-				.executeTakeFirstOrThrow();
-			seriesIdsToRebuild.add(inserted.id);
-		}
-
-		const updatedSeries = await trx
-			.selectFrom("TournamentOrganizationSeries")
-			.select(["id", "substringMatches"])
-			.where("organizationId", "=", id)
-			.execute();
-
-		// a series whose name another series' overlaps gains or loses events, see Series.eventNameFilter
-		for (const s of updatedSeries) {
-			const excludedBefore = Series.eventNameFilter({
-				series: s,
-				organizationSeries: currentSeries,
-			}).exclude.toSorted((a, b) => a.localeCompare(b));
-			const excludedAfter = Series.eventNameFilter({
-				series: s,
-				organizationSeries: updatedSeries,
-			}).exclude.toSorted((a, b) => a.localeCompare(b));
-			if (!R.isDeepEqual(excludedBefore, excludedAfter)) {
-				seriesIdsToRebuild.add(s.id);
-			}
-		}
-
-		if (seriesIdsToRebuild.size > 0) {
-			const finalizedTournaments = await trx
-				.selectFrom("Tournament")
-				.innerJoin(
-					"CalendarEvent",
-					"CalendarEvent.tournamentId",
-					"Tournament.id",
-				)
-				.innerJoin(
-					"CalendarEventDate",
-					"CalendarEventDate.eventId",
-					"CalendarEvent.id",
-				)
-				.select([
-					"Tournament.id as tournamentId",
-					"CalendarEvent.name",
-					"Tournament.tier",
-					"CalendarEventDate.startsAt",
-				])
-				.where("Tournament.isFinalized", "=", 1)
-				.where("CalendarEvent.organizationId", "=", id)
-				.where("CalendarEvent.hidden", "=", 0)
-				.orderBy("CalendarEventDate.startsAt", "asc")
 				.execute();
-
-			for (const s of updatedSeries) {
-				if (!seriesIdsToRebuild.has(s.id)) continue;
-
-				const matchingTiers = finalizedTournaments
-					.filter((t) =>
-						Series.matchesEventName({
-							series: s,
-							organizationSeries: updatedSeries,
-							eventName: t.name,
-						}),
-					)
-					.filter((t) => t.tier !== null)
-					.map((t) => t.tier);
-
-				await trx
-					.updateTable("TournamentOrganizationSeries")
-					.set({
-						tierHistory:
-							matchingTiers.length > 0
-								? JSON.stringify(matchingTiers.slice(-TIER_HISTORY_LENGTH))
-								: null,
-					})
-					.where("id", "=", s.id)
-					.execute();
-			}
 		}
 
 		await trx
@@ -893,34 +834,6 @@ export function deleteById(organizationId: number) {
 	return db
 		.deleteFrom("TournamentOrganization")
 		.where("id", "=", organizationId)
-		.execute();
-}
-
-export async function updateSeriesTierHistory({
-	organizationId,
-	eventName,
-	newTier,
-}: {
-	organizationId: number;
-	eventName: string;
-	newTier: TournamentTierNumber;
-}) {
-	const series = await db
-		.selectFrom("TournamentOrganizationSeries")
-		.select(["id", "substringMatches", "tierHistory"])
-		.where("organizationId", "=", organizationId)
-		.execute();
-
-	const matchingSeries = Series.findByEventName({ series, eventName });
-
-	if (!matchingSeries) return;
-
-	const newTierHistory = updateTierHistory(matchingSeries.tierHistory, newTier);
-
-	await db
-		.updateTable("TournamentOrganizationSeries")
-		.set({ tierHistory: JSON.stringify(newTierHistory) })
-		.where("id", "=", matchingSeries.id)
 		.execute();
 }
 
