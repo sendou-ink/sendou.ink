@@ -54,9 +54,7 @@ import * as RejoinVote from "./core/RejoinVote";
 import * as SendouQMatch from "./core/SendouQMatch";
 import * as SkillDifference from "./core/SkillDifference";
 import { calculateMatchSkills } from "./core/skills.server";
-import { summarizeMaps } from "./core/summarizer.server";
 import * as MatchSkillRepository from "./MatchSkillRepository.server";
-import * as PlayerStatRepository from "./PlayerStatRepository.server";
 import * as ReportedWeaponRepository from "./ReportedWeaponRepository.server";
 
 const CHAT_ROOM_LIFESPAN_HOURS = 24;
@@ -1658,14 +1656,8 @@ async function handleMatchConfirmation({
 	const loserGroupId =
 		existingAlphaWins >= mapsToWin ? match.groupBravo.id : match.groupAlpha.id;
 
-	const winners: ("ALPHA" | "BRAVO")[] = match.mapList
-		.filter((m) => m.winnerGroupId !== null)
-		.map((m) => (m.winnerGroupId === match.groupAlpha.id ? "ALPHA" : "BRAVO"));
-
 	const finalized = await finalizeMatch({
 		match,
-		members,
-		winners,
 		winnerGroupId,
 		loserGroupId,
 		confirmedByUserId: reportedByUserId,
@@ -1699,23 +1691,8 @@ async function handleStaffFinalization({
 			? match.groupBravo.id
 			: match.groupAlpha.id;
 
-	const members = buildMembers(match);
-
-	const winners: ("ALPHA" | "BRAVO")[] = [
-		...match.mapList
-			.filter((m) => m.winnerGroupId !== null)
-			.map((m) =>
-				m.winnerGroupId === match.groupAlpha.id
-					? ("ALPHA" as const)
-					: ("BRAVO" as const),
-			),
-		winnerId === match.groupAlpha.id ? "ALPHA" : "BRAVO",
-	];
-
 	const finalized = await finalizeMatch({
 		match,
-		members,
-		winners,
 		winnerGroupId,
 		loserGroupId,
 		confirmedByUserId: reportedByUserId,
@@ -1743,16 +1720,12 @@ async function handleStaffFinalization({
 
 async function finalizeMatch({
 	match,
-	members,
-	winners,
 	winnerGroupId,
 	loserGroupId,
 	confirmedByUserId,
 	preFinalize,
 }: {
 	match: NonNullable<Awaited<ReturnType<typeof findById>>>;
-	members: ReturnType<typeof buildMembers>;
-	winners: ("ALPHA" | "BRAVO")[];
 	winnerGroupId: number;
 	loserGroupId: number;
 	confirmedByUserId: number | null;
@@ -1798,10 +1771,6 @@ async function finalizeMatch({
 			.deleteFrom("GroupMatchCancelReport")
 			.where("groupMatchId", "=", match.id)
 			.execute();
-		await PlayerStatRepository.upsertMapResults(
-			summarizeMaps({ match, season, members, winners }),
-			trx,
-		);
 		await MatchSkillRepository.insertMatchSkills(newSkills, trx);
 
 		return true;
@@ -1896,14 +1865,8 @@ export async function resolveUnfinishedMatch(
 	const loserGroupId =
 		alphaWins >= mapsToWin ? match.groupBravo.id : match.groupAlpha.id;
 
-	const winners: ("ALPHA" | "BRAVO")[] = match.mapList
-		.filter((m) => m.winnerGroupId !== null)
-		.map((m) => (m.winnerGroupId === match.groupAlpha.id ? "ALPHA" : "BRAVO"));
-
 	const finalized = await finalizeMatch({
 		match,
-		members: buildMembers(match),
-		winners,
 		winnerGroupId,
 		loserGroupId,
 		confirmedByUserId: null,

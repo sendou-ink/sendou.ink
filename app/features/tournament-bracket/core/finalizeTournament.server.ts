@@ -72,7 +72,7 @@ export async function finalizeTournament({
 		groupDivisions: Standings.groupDivisions(standingsResult),
 	});
 
-	const tournamentSummaryString = `Tournament id: ${tournamentId}, mapResultDeltas.lenght: ${summary.mapResultDeltas.length}, tournamentResults.length ${summary.tournamentResults.length}, skills.length ${summary.skills.length}, seedingSkills.length ${summary.seedingSkills.length}`;
+	const tournamentSummaryString = `Tournament id: ${tournamentId}, tournamentResults.length ${summary.tournamentResults.length}, skills.length ${summary.skills.length}, seedingSkills.length ${summary.seedingSkills.length}`;
 	let finalized: boolean;
 	if (!tournament.isTest) {
 		logger.info(`Inserting tournament summary. ${tournamentSummaryString}`);

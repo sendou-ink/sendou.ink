@@ -211,26 +211,6 @@ export async function findMatchTimesByUserId({
 	return [...groupMatchRows, ...tournamentGameRows].map((row) => row.createdAt);
 }
 
-export function findMapResultsByUserId({
-	userId,
-	season,
-}: {
-	userId: number;
-	season: number;
-}) {
-	return db
-		.selectFrom("MapResult")
-		.select([
-			"MapResult.mode",
-			"MapResult.stageId",
-			"MapResult.wins",
-			"MapResult.losses",
-		])
-		.where("MapResult.userId", "=", userId)
-		.where("MapResult.season", "=", season)
-		.execute();
-}
-
 /** How many maps each player played on each weapon in SendouQ matches created in `[from, to)` */
 export function findWeaponPicksByUser({
 	from,

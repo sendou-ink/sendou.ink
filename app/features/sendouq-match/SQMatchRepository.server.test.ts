@@ -568,15 +568,13 @@ describe("finalizeMatch", () => {
 			skills.map(() => matchSeason.nth),
 		);
 
-		const mapResults = await db
-			.selectFrom("MapResult")
-			.selectAll()
-			.where("userId", "=", setup.alphaMembers[0].id)
-			.execute();
-		expect(mapResults).not.toHaveLength(0);
-		expect(mapResults.map((result) => result.season)).toEqual(
-			mapResults.map(() => matchSeason.nth),
-		);
+		const mapResultsOfSeason = (season: number) =>
+			PlayerStatRepository.findMapResultsByUserId({
+				userId: setup.alphaMembers[0].id,
+				seasons: [season],
+			});
+		expect(await mapResultsOfSeason(matchSeason.nth)).not.toHaveLength(0);
+		expect(await mapResultsOfSeason(reportingSeason.nth)).toHaveLength(0);
 
 		const { enemies } = await PlayerStatRepository.findPlayerResultsByUserId({
 			userId: setup.alphaMembers[0].id,
@@ -1146,7 +1144,6 @@ const finalizeTournament = async ({
 		summary: {
 			skills,
 			seedingSkills: [],
-			mapResultDeltas: [],
 			tournamentResults: [
 				{
 					userId: actorId(),

@@ -1,8 +1,10 @@
 import path from "node:path";
 import { NZAP_TEST_ID } from "~/db/seed/constants";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
-import * as Seasons from "~/features/mmr/core/Seasons";
-import type { BuildAbilitiesTuple } from "~/modules/in-game-lists/types";
+import type {
+	BuildAbilitiesTuple,
+	StageId,
+} from "~/modules/in-game-lists/types";
 import { calendarSlot } from "./helpers/calendar-slot";
 import type { Factories } from "./helpers/factories";
 import { expect, impersonate, isNotVisible, test } from "./helpers/playwright";
@@ -194,30 +196,34 @@ test.describe("Match profile map preferences", () => {
 		page,
 		factories,
 	}) => {
-		const season = Seasons.allStarted()[0];
-		await factories.MapResultFactory.create({
-			userId: ADMIN_ID,
-			season,
-			mode: "TC",
-			stageId: 1,
-			wins: 1,
-			losses: 4,
+		const [ownGroup, opposingGroup] = await createRosters(factories, {
+			teamCount: 2,
+			anchorUserIds: [ADMIN_ID],
 		});
-		await factories.MapResultFactory.create({
-			userId: ADMIN_ID,
-			season,
-			mode: "TC",
-			stageId: 2,
-			wins: 8,
-			losses: 2,
-		});
+		// alpha wins the first four maps, adding up to 1-3 on stage 1 and 7-1 on stage 2
+		const playSet = (won: boolean, stageIds: StageId[]) =>
+			factories.SQMatchFactory.create(
+				{
+					alphaUserIds: won ? ownGroup : opposingGroup,
+					bravoUserIds: won ? opposingGroup : ownGroup,
+					mapList: stageIds.map((stageId) => ({
+						mode: "TC",
+						stageId,
+						source: "BOTH",
+					})),
+				},
+				{ isConcluded: true },
+			);
+		await playSet(true, [1, 2, 2, 2, 3, 3, 3]);
+		await playSet(true, [2, 2, 2, 2, 3, 3, 3]);
+		await playSet(false, [1, 1, 1, 2, 3, 3, 3]);
 
 		await impersonate(page);
 
 		const matchProfile = new MatchProfilePage(page);
 		await matchProfile.goto();
 
-		await expect(matchProfile.maps.modeRow("TC")).toContainText("60%");
+		await expect(matchProfile.maps.modeRow("TC")).toContainText("67%");
 
 		await matchProfile.maps.selectModeTab("TC");
 		await expect(matchProfile.maps.mapCards("TC").first()).toHaveAttribute(

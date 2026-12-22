@@ -483,13 +483,6 @@ describe("tournamentSummary()", () => {
 		expect(teamOneRosterTwo).toBeFalsy();
 	});
 
-	test("calculates map results", () => {
-		const summary = summarize();
-		const result = summary.mapResultDeltas.filter((r) => r.userId === 1);
-		expect(result.length).toBe(2);
-		expect(result.every((r) => r.wins === 1 && r.losses === 0)).toBeTruthy();
-	});
-
 	test("calculates set results array", () => {
 		const summary = summarize();
 
@@ -970,7 +963,6 @@ describe("tournamentSummary()", () => {
 		});
 
 		expect(summary.skills.length).toBe(0);
-		expect(summary.mapResultDeltas.length).toBe(0);
 	});
 
 	test("includes normal matches but excludes early-ended matches from calculations", () => {
@@ -1301,61 +1293,6 @@ describe("tournamentSummary()", () => {
 
 		expect(teamMu(summary, "1-2-3-4")).toBeDefined();
 		expect(teamMu(summary, "1-3-4-20")).toBeUndefined();
-	});
-
-	test("a lost map is recorded as a loss and not a win on that stage and mode", () => {
-		const lineups: Array<[number, number[]]> = [
-			[1, TEAM_ONE],
-			[2, TEAM_TWO],
-		];
-		const summary = summarize({
-			results: [
-				playedSet({
-					maps: [
-						playedMap({ winnerTeamId: 2, lineups, mode: "SZ", stageId: 1 }),
-						playedMap({ winnerTeamId: 1, lineups, mode: "TC", stageId: 2 }),
-						playedMap({ winnerTeamId: 1, lineups, mode: "RM", stageId: 3 }),
-					],
-				}),
-			],
-		});
-
-		expect(
-			summary.mapResultDeltas.find(
-				(r) => r.userId === 1 && r.mode === "SZ" && r.stageId === 1,
-			),
-		).toMatchObject({ wins: 0, losses: 1 });
-	});
-
-	test("playing the same stage and mode several times adds up into one record", () => {
-		const lineups: Array<[number, number[]]> = [
-			[1, TEAM_ONE],
-			[2, TEAM_TWO],
-		];
-		const summary = summarize({
-			results: [
-				playedSet({
-					winnerSide: "opponent1",
-					maps: [
-						playedMap({ winnerTeamId: 2, lineups }),
-						playedMap({ winnerTeamId: 1, lineups }),
-						playedMap({ winnerTeamId: 1, lineups }),
-					],
-				}),
-				playedSet({
-					winnerSide: "opponent2",
-					maps: [
-						playedMap({ winnerTeamId: 1, lineups }),
-						playedMap({ winnerTeamId: 2, lineups }),
-						playedMap({ winnerTeamId: 2, lineups }),
-					],
-				}),
-			],
-		});
-
-		expect(summary.mapResultDeltas.filter((r) => r.userId === 1)).toMatchObject(
-			[{ mode: "SZ", stageId: 1, wins: 3, losses: 3 }],
-		);
 	});
 
 	test("teams get no A/B division label when the finals are not A/B divisions even if they were assigned one", () => {

@@ -1,21 +1,21 @@
 import {
 	type ExpressionBuilder,
+	type InferResult,
 	type NotNull,
 	type SqlBool,
 	sql,
-	type Transaction,
 } from "kysely";
 import * as R from "remeda";
 import { db } from "~/db/sql";
 import type { DB, Tables } from "~/db/tables";
 import { countsForSeasonStats } from "~/features/tournament-bracket/core/summarizer.server";
-import type { ModeShort, StageId } from "~/modules/in-game-lists/types";
 import {
 	commonUserSelect,
 	jsonArrayFrom,
 	latestSkillPerSeason,
 	tournamentLogoWithDefault,
 } from "~/utils/kysely.server";
+import * as MapResults from "./core/MapResults";
 import * as PlayerResults from "./core/PlayerResults";
 
 const BEST_SET_OPPONENTS_WITH_SKILL_NEEDED = 2;
@@ -26,103 +26,79 @@ const TOURNAMENT_FIELD_STRENGTH_PLACEMENT = 8;
 const opponentOneId = sql<number>`"TournamentMatch"."opponentOne" ->> '$.id'`;
 const opponentTwoId = sql<number>`"TournamentMatch"."opponentTwo" ->> '$.id'`;
 
-export function upsertMapResults(
-	results: Pick<
-		Tables["MapResult"],
-		"losses" | "wins" | "userId" | "mode" | "stageId" | "season"
-	>[],
-	trx?: Transaction<DB>,
-) {
-	const executor = trx ?? db;
-
-	return executor
-		.insertInto("MapResult")
-		.values(results)
-		.onConflict((oc) =>
-			oc.columns(["userId", "stageId", "mode", "season"]).doUpdateSet((eb) => ({
-				wins: eb("MapResult.wins", "+", eb.ref("excluded.wins")),
-				losses: eb("MapResult.losses", "+", eb.ref("excluded.losses")),
-			})),
-		)
-		.execute();
-}
-
-/** Aggregated map win/loss record for a user in a given season. */
-export async function findSeasonMapWinrateByUserId({
-	userId,
-	season,
-}: {
-	userId: number;
-	season: number;
-}): Promise<{ wins: number; losses: number }> {
-	const row = await db
-		.selectFrom("MapResult")
-		.select(({ fn }) => [
-			fn.sum<number>("wins").as("wins"),
-			fn.sum<number>("losses").as("losses"),
-		])
-		.where("userId", "=", userId)
-		.where("season", "=", season)
-		.groupBy("userId")
-		.executeTakeFirst();
-
-	return row ?? { wins: 0, losses: 0 };
-}
-
-/** Per-stage per-mode win/loss breakdown for a user in a given season. */
-export async function findSeasonStagesByUserId({
-	userId,
-	season,
-}: {
-	userId: number;
-	season: number;
-}) {
-	const rows = await db
-		.selectFrom("MapResult")
-		.select(["wins", "losses", "stageId", "mode"])
-		.where("userId", "=", userId)
-		.where("season", "=", season)
-		.execute();
-
-	return rows.reduce<
-		Partial<
-			Record<
-				StageId,
-				Partial<Record<ModeShort, { wins: number; losses: number }>>
-			>
-		>
-	>((acc, cur) => {
-		if (!acc[cur.stageId]) acc[cur.stageId] = {};
-
-		acc[cur.stageId]![cur.mode] = {
-			wins: cur.wins,
-			losses: cur.losses,
-		};
-
-		return acc;
-	}, {});
-}
-
-/** Per-mode per-stage win/loss records of a user, summed over the given seasons. */
-export function findMapResultsByUserIdAndSeasons({
+/**
+ * The user's map record on every mode and stage they played in the given seasons, SendouQ and ranked tournaments.
+ * Counts the same games as {@link findPlayerResultsByUserId}.
+ */
+export async function findMapResultsByUserId({
 	userId,
 	seasons,
 }: {
 	userId: number;
 	seasons: number[];
-}) {
-	return db
-		.selectFrom("MapResult")
-		.select(({ fn }) => [
-			"mode",
-			"stageId",
-			fn.sum<number>("wins").as("wins"),
-			fn.sum<number>("losses").as("losses"),
+}): Promise<MapResults.MapResult[]> {
+	const sendouqResults = await sqSeasonMatchesQuery({ userId, season: seasons })
+		.innerJoin("GroupMatchMap", "GroupMatchMap.matchId", "GroupMatch.id")
+		.select([
+			"GroupMatchMap.mode",
+			"GroupMatchMap.stageId",
+			// raw sums of comparisons: counts the maps won by the user's side and by the other
+			sql<number>`sum("GroupMatchMap"."winnerGroupId" = "OwnMember"."groupId")`.as(
+				"wins",
+			),
+			sql<number>`sum("GroupMatchMap"."winnerGroupId" != "OwnMember"."groupId")`.as(
+				"losses",
+			),
 		])
-		.where("userId", "=", userId)
-		.where("season", "in", seasons)
-		.groupBy(["mode", "stageId"])
+		.where("GroupMatchMap.winnerGroupId", "is not", null)
+		.groupBy(["GroupMatchMap.mode", "GroupMatchMap.stageId"])
 		.execute();
+
+	const tournamentSets = await rankedTournamentSetsQuery({
+		userId,
+		season: seasons,
+	})
+		.select((eb) =>
+			jsonArrayFrom(
+				eb
+					.selectFrom("TournamentMatchGameResult")
+					.innerJoin(
+						"TournamentMatchGameResultParticipant",
+						"TournamentMatchGameResultParticipant.matchGameResultId",
+						"TournamentMatchGameResult.id",
+					)
+					.select([
+						"TournamentMatchGameResult.mode",
+						"TournamentMatchGameResult.stageId",
+						"TournamentMatchGameResult.winnerTeamId",
+						"TournamentMatchGameResultParticipant.tournamentTeamId as ownTeamId",
+					])
+					.whereRef(
+						"TournamentMatchGameResult.matchId",
+						"=",
+						"TournamentMatch.id",
+					)
+					.where("TournamentMatchGameResultParticipant.userId", "=", userId),
+			).as("ownGames"),
+		)
+		.execute();
+
+	return MapResults.merge([
+		...sendouqResults,
+		...tournamentSets
+			.filter(isCountedSet)
+			.flatMap((set) => set.ownGames)
+			.map((game) => {
+				const won = game.winnerTeamId === game.ownTeamId;
+
+				return {
+					mode: game.mode,
+					stageId: game.stageId,
+					wins: won ? 1 : 0,
+					losses: won ? 0 : 1,
+				};
+			}),
+	]);
 }
 
 /**
@@ -562,21 +538,93 @@ async function findSendouQPlayedSets(args: {
 	});
 }
 
-/** The season is the one the tournament was finalized to, as a sub who played few maps has no `Skill` row of their own. Any one row tells it: they all share the season. */
-async function findTournamentPlayedSets({
+async function findTournamentPlayedSets(args: {
+	userId: number;
+	season?: number;
+}): Promise<PlayerResults.PlayedSet[]> {
+	const sets = await rankedTournamentSetsQuery(args)
+		.select((eb) =>
+			jsonArrayFrom(
+				eb
+					.selectFrom("TournamentMatchGameResult")
+					.select((gameEb) => [
+						"TournamentMatchGameResult.winnerTeamId",
+						jsonArrayFrom(
+							gameEb
+								.selectFrom("TournamentMatchGameResultParticipant")
+								.select([
+									"TournamentMatchGameResultParticipant.userId",
+									"TournamentMatchGameResultParticipant.tournamentTeamId as teamId",
+								])
+								.whereRef(
+									"TournamentMatchGameResultParticipant.matchGameResultId",
+									"=",
+									"TournamentMatchGameResult.id",
+								),
+						).as("participants"),
+					])
+					.whereRef(
+						"TournamentMatchGameResult.matchId",
+						"=",
+						"TournamentMatch.id",
+					)
+					.orderBy("TournamentMatchGameResult.number", "asc"),
+			).as("games"),
+		)
+		.execute();
+
+	return sets.filter(isCountedSet).map((set) => ({
+		winnerTeamId:
+			set.winnerSide === "opponent1" ? set.teamOneId : set.teamTwoId,
+		games: set.games,
+	}));
+}
+
+/**
+ * One row per ranked tournament set the user played at least a game of. Pass the rows through {@link isCountedSet}.
+ *
+ * Starts from the teams the user was on in the season, so the rest of their tournament history is never read. A
+ * player who has played can't be taken off the roster.
+ *
+ * The season is the one the tournament was finalized to, as a sub who played few maps has no `Skill` row of their own. Any one row tells it: they all share the season.
+ */
+function rankedTournamentSetsQuery({
 	userId,
 	season,
 }: {
 	userId: number;
-	season?: number;
-}): Promise<PlayerResults.PlayedSet[]> {
-	const games = await db
-		.selectFrom("TournamentMatch")
-		.innerJoin(
-			"TournamentStage",
-			"TournamentStage.id",
-			"TournamentMatch.stageId",
+	season?: number | number[];
+}) {
+	return db
+		.with(
+			(cte) => cte("OwnTeam").materialized(),
+			(cteDb) =>
+				cteDb
+					.selectFrom("TournamentTeamMember")
+					.innerJoin(
+						"TournamentTeam",
+						"TournamentTeam.id",
+						"TournamentTeamMember.tournamentTeamId",
+					)
+					.select("TournamentTeam.id")
+					.where("TournamentTeamMember.userId", "=", userId)
+					.where((eb) => {
+						const tournamentSeason = eb
+							.selectFrom("Skill")
+							.select("Skill.season")
+							.whereRef(
+								"Skill.tournamentId",
+								"=",
+								"TournamentTeam.tournamentId",
+							)
+							.limit(1);
+
+						return season === undefined
+							? eb(tournamentSeason, "is not", null)
+							: eb(tournamentSeason, "in", [season].flat());
+					}),
 		)
+		.selectFrom("TournamentMatch")
 		.innerJoin(
 			"TournamentRound",
 			"TournamentRound.id",
@@ -588,13 +636,7 @@ async function findTournamentPlayedSets({
 		.innerJoin("TournamentTeam as TeamTwo", (join) =>
 			join.on((eb) => eb(opponentTwoId, "=", eb.ref("TeamTwo.id"))),
 		)
-		.innerJoin(
-			"TournamentMatchGameResult",
-			"TournamentMatchGameResult.matchId",
-			"TournamentMatch.id",
-		)
-		.select((eb) => [
-			"TournamentMatch.id as matchId",
+		.select([
 			"TournamentMatch.winnerSide",
 			"TournamentMatch.opponentOne",
 			"TournamentMatch.opponentTwo",
@@ -603,22 +645,6 @@ async function findTournamentPlayedSets({
 			"TeamOne.droppedOut as teamOneDroppedOut",
 			"TeamTwo.id as teamTwoId",
 			"TeamTwo.droppedOut as teamTwoDroppedOut",
-			"TournamentMatchGameResult.winnerTeamId",
-			jsonArrayFrom(
-				eb
-					.selectFrom("TournamentMatchGameResultParticipant as Participant")
-					.select([
-						"Participant.userId",
-						"Participant.tournamentTeamId as teamId",
-					])
-					.whereRef(
-						"Participant.matchGameResultId",
-						"=",
-						"TournamentMatchGameResult.id",
-					)
-					.where("Participant.tournamentTeamId", "is not", null)
-					.$narrowType<{ teamId: NotNull }>(),
-			).as("participants"),
 		])
 		.where("TournamentMatch.winnerSide", "is not", null)
 		.where((eb) =>
@@ -626,59 +652,37 @@ async function findTournamentPlayedSets({
 				"TournamentMatch.id",
 				"in",
 				eb
-					.selectFrom("TournamentMatchGameResultParticipant as OwnParticipant")
+					.selectFrom("OwnTeam")
+					// cross join pins the join order: the planner can't know that a user has few teams in a season
+					.crossJoin("TournamentMatchGameResultParticipant as OwnSpot")
 					.innerJoin(
 						"TournamentMatchGameResult as OwnGame",
 						"OwnGame.id",
-						"OwnParticipant.matchGameResultId",
+						"OwnSpot.matchGameResultId",
 					)
 					.select("OwnGame.matchId")
-					.where("OwnParticipant.userId", "=", userId),
+					.whereRef("OwnSpot.tournamentTeamId", "=", "OwnTeam.id")
+					.where("OwnSpot.userId", "=", userId),
 			),
 		)
-		.where((eb) => {
-			const tournamentSeason = eb
-				.selectFrom("Skill")
-				.select("Skill.season")
-				.whereRef("Skill.tournamentId", "=", "TournamentStage.tournamentId")
-				.limit(1);
+		.orderBy("TournamentMatch.id", "asc");
+}
 
-			return typeof season === "number"
-				? eb(tournamentSeason, "=", season)
-				: eb(tournamentSeason, "is not", null);
-		})
-		.orderBy("TournamentMatch.id", "asc")
-		.orderBy("TournamentMatchGameResult.number", "asc")
-		.execute();
-
-	return Object.values(R.groupBy(games, (game) => game.matchId)).flatMap(
-		(gamesOfMatch) => {
-			const [match] = gamesOfMatch;
-
-			const counts = countsForSeasonStats({
-				winnerSide: match.winnerSide,
-				roundMaps: match.roundMaps,
-				opponentOne: {
-					score: match.opponentOne?.score,
-					droppedOut: Boolean(match.teamOneDroppedOut),
-				},
-				opponentTwo: {
-					score: match.opponentTwo?.score,
-					droppedOut: Boolean(match.teamTwoDroppedOut),
-				},
-			});
-			if (!counts) return [];
-
-			return {
-				winnerTeamId:
-					match.winnerSide === "opponent1" ? match.teamOneId : match.teamTwoId,
-				games: gamesOfMatch.map(({ winnerTeamId, participants }) => ({
-					winnerTeamId,
-					participants,
-				})),
-			};
+function isCountedSet(
+	set: InferResult<ReturnType<typeof rankedTournamentSetsQuery>>[number],
+) {
+	return countsForSeasonStats({
+		winnerSide: set.winnerSide,
+		roundMaps: set.roundMaps,
+		opponentOne: {
+			score: set.opponentOne?.score,
+			droppedOut: Boolean(set.teamOneDroppedOut),
 		},
-	);
+		opponentTwo: {
+			score: set.opponentTwo?.score,
+			droppedOut: Boolean(set.teamTwoDroppedOut),
+		},
+	});
 }
 
 /** SendouQ sets of the user's season with the map score summed per match; callers add selects and finish with `groupBy("GroupMatch.id")`. */
@@ -696,13 +700,13 @@ function sqSetScoresQuery(args: { userId: number; season: number }) {
 		]);
 }
 
-/** One row per SendouQ match of the user's season, or of every season if none is given (those they have a `Skill` row for) with their group joined as `OwnMember`. */
+/** One row per SendouQ match of the user's season(s), or of every season if none is given (those they have a `Skill` row for) with their group joined as `OwnMember`. */
 function sqSeasonMatchesQuery({
 	userId,
 	season,
 }: {
 	userId: number;
-	season?: number;
+	season?: number | number[];
 }) {
 	return db
 		.selectFrom("Skill")
@@ -718,8 +722,8 @@ function sqSeasonMatchesQuery({
 				),
 		)
 		.where("Skill.userId", "=", userId)
-		.$if(typeof season === "number", (qb) =>
-			qb.where("Skill.season", "=", season!),
+		.$if(season !== undefined, (qb) =>
+			qb.where("Skill.season", "in", [season!].flat()),
 		);
 }
 

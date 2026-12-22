@@ -40,7 +40,6 @@ describe("findResultsById", () => {
 			summary: {
 				skills: [],
 				seedingSkills: [],
-				mapResultDeltas: [],
 				tournamentResults: [owner.id, formerMember.id].map((userId) => ({
 					userId,
 					placement: 1,

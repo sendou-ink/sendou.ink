@@ -88,6 +88,12 @@ function teamIdOf(
 
 /** Players of the roster each team used for the most games, the one used first if tied. */
 function mostUsedRosters(games: PlayedSet["games"]) {
+	const [firstGame] = games;
+	// SendouQ games share one list, there are no subs
+	if (games.every((game) => game.participants === firstGame.participants)) {
+		return firstGame?.participants ?? [];
+	}
+
 	const teamIds = R.unique(
 		games.flatMap((game) => game.participants.map(({ teamId }) => teamId)),
 	);

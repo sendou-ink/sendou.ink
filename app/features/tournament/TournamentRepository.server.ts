@@ -1508,15 +1508,15 @@ export function reopenTournament(tournamentId: number) {
 	});
 }
 
-/** SQLite rejects statements binding over 32,766 parameters, which a big tournament's deltas cross in one insert. */
+/** SQLite rejects statements binding over 32,766 parameters, which a big tournament's rows cross in one insert. */
 const SUMMARY_INSERT_CHUNK_SIZE = 1000;
 
 /**
- * Finalizes a tournament, recording the full summary: skills, seeding skills, map/player
- * result deltas, badge owners and placements. See {@link finalizeWithoutSummary} for test tournaments.
+ * Finalizes a tournament, recording the full summary: skills, seeding skills, badge
+ * owners and placements. See {@link finalizeWithoutSummary} for test tournaments.
  *
  * Returns false without writing anything if the tournament was already finalized, so that
- * overlapping requests can't apply the additive summary deltas twice.
+ * overlapping requests can't record the summary twice.
  */
 export function finalize({
 	tournamentId,
@@ -1605,36 +1605,6 @@ export function finalize({
 					})),
 				)
 				.execute();
-		}
-
-		if (summary.mapResultDeltas.length > 0) {
-			invariant(seasonValue !== null, "Season missing for map result");
-			for (const chunk of R.chunk(
-				summary.mapResultDeltas,
-				SUMMARY_INSERT_CHUNK_SIZE,
-			)) {
-				await trx
-					.insertInto("MapResult")
-					.values(
-						chunk.map((mapResultDelta) => ({
-							mode: mapResultDelta.mode,
-							stageId: mapResultDelta.stageId,
-							userId: mapResultDelta.userId,
-							wins: mapResultDelta.wins,
-							losses: mapResultDelta.losses,
-							season: seasonValue,
-						})),
-					)
-					.onConflict((oc) =>
-						oc
-							.columns(["userId", "stageId", "mode", "season"])
-							.doUpdateSet((eb) => ({
-								wins: eb("MapResult.wins", "+", eb.ref("excluded.wins")),
-								losses: eb("MapResult.losses", "+", eb.ref("excluded.losses")),
-							})),
-					)
-					.execute();
-			}
 		}
 
 		const badgeOwners = badgeReceivers.flatMap((badgeReceiver) =>

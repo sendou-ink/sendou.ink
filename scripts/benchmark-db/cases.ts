@@ -688,9 +688,6 @@ export function buildCases(fx: Fixtures): {
 				after: now - FEED_ROTATION_LOOKBACK_WEEKS * 7 * DAY,
 			}),
 	);
-	add("FeedRepository.findMapResultsByUserId", fx.feedSq, (sq) =>
-		FeedRepository.findMapResultsByUserId(sq),
-	);
 	add("FeedRepository.findWeaponPicksByUser", fx.feedNow, (now) =>
 		FeedRepository.findWeaponPicksByUser({ from: now - 7 * DAY, to: now }),
 	);
@@ -1819,14 +1816,14 @@ export function buildCases(fx: Fixtures): {
 		(groupIds) => GroupMatchContinueVoteRepository.findAllByGroupIds(groupIds),
 	);
 
-	add("PlayerStatRepository.findSeasonMapWinrateByUserId", fx.sq, (sq) =>
-		PlayerStatRepository.findSeasonMapWinrateByUserId(sq),
+	add("PlayerStatRepository.findMapResultsByUserId", fx.sq, (sq) =>
+		PlayerStatRepository.findMapResultsByUserId({
+			userId: sq.userId,
+			seasons: [sq.season],
+		}),
 	);
-	add("PlayerStatRepository.findSeasonStagesByUserId", fx.sq, (sq) =>
-		PlayerStatRepository.findSeasonStagesByUserId(sq),
-	);
-	add("PlayerStatRepository.findMapResultsByUserIdAndSeasons", fx.sq, (sq) =>
-		PlayerStatRepository.findMapResultsByUserIdAndSeasons({
+	add("PlayerStatRepository.findMapResultsByUserId (4 seasons)", fx.sq, (sq) =>
+		PlayerStatRepository.findMapResultsByUserId({
 			userId: sq.userId,
 			seasons: [sq.season, sq.season - 1, sq.season - 2, sq.season - 3],
 		}),

@@ -6,6 +6,7 @@ import * as LeaderboardRepository from "~/features/leaderboards/LeaderboardRepos
 import { ordinalToSp } from "~/features/mmr/mmr-utils";
 import * as SkillRepository from "~/features/mmr/SkillRepository.server";
 import { rankedUserSkill } from "~/features/mmr/tiered.server";
+import * as MapResults from "~/features/sendouq-match/core/MapResults";
 import * as PlayerStatRepository from "~/features/sendouq-match/PlayerStatRepository.server";
 import * as ReportedWeaponRepository from "~/features/sendouq-match/ReportedWeaponRepository.server";
 import { getViewerTimezone } from "~/features/timezone/timezone-context.server";
@@ -58,10 +59,11 @@ export const loader = async ({ url }: LoaderFunctionArgs) => {
 	});
 	const { sets: setWinrate, mates } =
 		await PlayerStatRepository.findPlayerResultsByUserId({ userId, season });
-	const mapWinrate = await PlayerStatRepository.findSeasonMapWinrateByUserId({
+	const mapResults = await PlayerStatRepository.findMapResultsByUserId({
 		userId,
-		season,
+		seasons: [season],
 	});
+	const mapWinrate = MapResults.total(mapResults);
 
 	const teamEntry = await findUserTeamEntry({ season, userId });
 
@@ -134,12 +136,7 @@ export const loader = async ({ url }: LoaderFunctionArgs) => {
 				: undefined,
 			setsCount: mate.setWins + mate.setLosses,
 		})),
-		bestStage: SeasonSummary.bestStage(
-			await PlayerStatRepository.findSeasonStagesByUserId({
-				userId,
-				season,
-			}),
-		),
+		bestStage: SeasonSummary.bestStage(MapResults.byStage(mapResults)),
 		peakSp: ordinalToSp(peakOrdinal ?? skill.ordinal),
 		spProgression: (
 			await SkillRepository.findSeasonProgressionByUserId({

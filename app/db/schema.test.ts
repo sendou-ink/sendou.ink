@@ -17,7 +17,6 @@ const NOT_FOREIGN_KEYS: Record<string, string> = {
 	"LobbyGame.stageId": "game data",
 	"MapPoolMap.stageId": "game data",
 	"MapNoteTab.stageId": "game data",
-	"MapResult.stageId": "game data",
 	"ScrimMap.stageId": "game data",
 	"TournamentMatchGameResult.stageId": "game data",
 	"TournamentMatchPickBanEvent.stageId": "game data",

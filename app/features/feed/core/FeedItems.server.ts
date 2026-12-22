@@ -28,6 +28,7 @@ import {
 import * as PlusVotingRepository from "~/features/plus-voting/PlusVotingRepository.server";
 import type { LutiDiv } from "~/features/scrims/scrims-types";
 import { parseLutiDiv, serializeLutiDiv } from "~/features/scrims/scrims-utils";
+import * as MapResults from "~/features/sendouq-match/core/MapResults";
 import * as PlayerStatRepository from "~/features/sendouq-match/PlayerStatRepository.server";
 import * as ReportedWeaponRepository from "~/features/sendouq-match/ReportedWeaponRepository.server";
 import * as SQMatchRepository from "~/features/sendouq-match/SQMatchRepository.server";
@@ -632,8 +633,12 @@ async function buildSqSeasonRecap(ctx: FeedContext) {
 		key: `map-results-${entry.id}-${season}`,
 		ttlMs: HOUR_MS,
 		getFreshValue: () =>
-			FeedRepository.findMapResultsByUserId({ userId: entry.id, season }),
+			PlayerStatRepository.findMapResultsByUserId({
+				userId: entry.id,
+				seasons: [season],
+			}),
 	});
+	const mapRecord = MapResults.total(mapResults);
 	const playedEnough = mapResults.filter(
 		(result) => result.wins + result.losses >= 6,
 	);
@@ -659,8 +664,8 @@ async function buildSqSeasonRecap(ctx: FeedContext) {
 			tier: entry.tier,
 			sp: entry.power,
 			weaponSplId: entry.weaponSplId ?? null,
-			mapWins: R.sumBy(mapResults, (result) => result.wins),
-			mapLosses: R.sumBy(mapResults, (result) => result.losses),
+			mapWins: mapRecord.wins,
+			mapLosses: mapRecord.losses,
 			bestMap: bestMap ?? null,
 			worstMap: worstMap === bestMap ? null : (worstMap ?? null),
 		},

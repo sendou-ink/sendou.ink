@@ -1,11 +1,12 @@
 import { add } from "date-fns";
+import * as R from "remeda";
 import { beforeEach, describe, expect, test } from "vitest";
-import * as MapResultFactory from "~/db/seed/factories/MapResultFactory";
 import * as SQMatchFactory from "~/db/seed/factories/SQMatchFactory";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as Seasons from "~/features/mmr/core/Seasons";
 import { FULL_GROUP_SIZE } from "~/features/sendouq/q-constants";
+import * as MapResults from "./core/MapResults";
 import * as PlayerStatRepository from "./PlayerStatRepository.server";
 
 const SEASON = Seasons.currentOrPrevious()!.nth;
@@ -145,44 +146,123 @@ describe("PlayerStatRepository.findPlayerResultsByUserId", () => {
 	});
 });
 
-describe("PlayerStatRepository.findMapResultsByUserIdAndSeasons", () => {
+describe("PlayerStatRepository.findMapResultsByUserId", () => {
+	const TOURNAMENT_MAPS: TournamentFactory.RoundMaps = {
+		type: "BEST_OF",
+		count: 3,
+		list: [
+			{ mode: "SZ", stageId: 1 },
+			{ mode: "TC", stageId: 2 },
+			{ mode: "RM", stageId: 3 },
+		],
+	};
+
 	beforeEach(async () => {
-		await users.create(2);
+		await users.create(FULL_GROUP_SIZE * 4);
 	});
 
-	test("sums a stage's records over the given seasons", async () => {
-		await MapResultFactory.create({
-			userId: playerId(),
-			season: 1,
-			mode: "SZ",
-			stageId: 3,
-			wins: 2,
-			losses: 1,
-		});
-		await MapResultFactory.create({
-			userId: playerId(),
-			season: 2,
-			mode: "SZ",
-			stageId: 3,
-			wins: 4,
-			losses: 3,
-		});
+	const opposingIds = () =>
+		users.ids().slice(FULL_GROUP_SIZE, FULL_GROUP_SIZE * 2);
+	const tournamentRosters = () => R.chunk(users.ids(), FULL_GROUP_SIZE);
 
-		const results = await PlayerStatRepository.findMapResultsByUserIdAndSeasons(
-			{ userId: playerId(), seasons: [1, 2] },
+	/** The first four of the maps are played, alpha winning each. */
+	const playSendouQ = ({ won }: { won: boolean }) => {
+		const ownGroup = [playerId(), ...mateIds()];
+
+		return SQMatchFactory.create(
+			{
+				alphaUserIds: won ? ownGroup : opposingIds(),
+				bravoUserIds: won ? opposingIds() : ownGroup,
+				mapList: [
+					{ mode: "SZ", stageId: 1, source: "BOTH" },
+					{ mode: "SZ", stageId: 1, source: "BOTH" },
+					{ mode: "TC", stageId: 2, source: "BOTH" },
+					{ mode: "RM", stageId: 3, source: "BOTH" },
+					{ mode: "CB", stageId: 4, source: "BOTH" },
+					{ mode: "CB", stageId: 5, source: "BOTH" },
+					{ mode: "CB", stageId: 6, source: "BOTH" },
+				],
+			},
+			{ isConcluded: true, createdAt: DAY },
+		);
+	};
+
+	const mapResults = async (userId: number, seasons: number[] = [SEASON]) =>
+		R.sortBy(
+			await PlayerStatRepository.findMapResultsByUserId({ userId, seasons }),
+			(result) => result.stageId,
 		);
 
-		expect(results).toEqual([{ mode: "SZ", stageId: 3, wins: 6, losses: 4 }]);
+	test("counts the played maps of SendouQ sets won and lost", async () => {
+		await playSendouQ({ won: true });
+		await playSendouQ({ won: true });
+		await playSendouQ({ won: false });
+
+		expect(await mapResults(playerId())).toEqual([
+			{ mode: "SZ", stageId: 1, wins: 4, losses: 2 },
+			{ mode: "TC", stageId: 2, wins: 2, losses: 1 },
+			{ mode: "RM", stageId: 3, wins: 2, losses: 1 },
+		]);
 	});
 
-	test("leaves out other seasons and other users", async () => {
-		await MapResultFactory.create({ userId: playerId(), season: 0 });
-		await MapResultFactory.create({ userId: users.id(2), season: 1 });
-
-		const results = await PlayerStatRepository.findMapResultsByUserIdAndSeasons(
-			{ userId: playerId(), seasons: [1, 2] },
+	test("adds the maps of a finalized tournament to those of SendouQ", async () => {
+		await playSendouQ({ won: true });
+		await TournamentFactory.createPlayed(
+			{ authorId: playerId() },
+			{
+				teamRosters: tournamentRosters().slice(0, 2),
+				playedOut: "all",
+				maps: TOURNAMENT_MAPS,
+			},
 		);
 
-		expect(results).toEqual([]);
+		const results = await mapResults(playerId());
+
+		// the top seed wins every map, so every set ends after two
+		const [splatZones, towerControl, rainmaker] = results;
+		expect(splatZones.wins).toBeGreaterThan(2);
+		expect(towerControl.wins - 1).toBe(splatZones.wins - 2);
+		expect(rainmaker.wins).toBe(1);
+		expect(MapResults.total(results).losses).toBe(0);
+	});
+
+	test("leaves out a set the organizer ended early", async () => {
+		const { id: tournamentId } = await TournamentFactory.createPlayed(
+			{ authorId: playerId() },
+			{ teamRosters: tournamentRosters(), playedOut: [] },
+		);
+		await TournamentFactory.startBracket(tournamentId, {
+			maps: TOURNAMENT_MAPS,
+		});
+		await TournamentFactory.playMatches(tournamentId, { mapCount: 1 });
+		await TournamentFactory.endSets(tournamentId);
+		let playedCount = 0;
+		do {
+			playedCount = (await TournamentFactory.playMatches(tournamentId)).length;
+		} while (playedCount > 0);
+		await TournamentFactory.finalize(tournamentId);
+
+		const [splatZones, towerControl] = await mapResults(playerId());
+
+		// only the map of the ended set was a lone Splat Zones
+		expect(splatZones.wins).toBeGreaterThan(0);
+		expect(splatZones.wins).toBe(towerControl.wins);
+	});
+
+	test("leaves out a tournament that is not finalized", async () => {
+		await TournamentFactory.createPlayed(
+			{ authorId: playerId() },
+			{ teamRosters: tournamentRosters().slice(0, 2), playedOut: 0 },
+		);
+
+		expect(await mapResults(playerId())).toEqual([]);
+	});
+
+	test("covers every season asked for and no other", async () => {
+		await playSendouQ({ won: true });
+
+		expect(await mapResults(playerId(), [SEASON - 1, SEASON])).toHaveLength(3);
+		expect(await mapResults(playerId(), [SEASON - 1])).toEqual([]);
+		expect(await mapResults(playerId(), [])).toEqual([]);
 	});
 });

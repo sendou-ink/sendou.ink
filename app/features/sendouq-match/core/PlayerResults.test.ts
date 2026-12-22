@@ -49,6 +49,27 @@ describe("PlayerResults.summarize", () => {
 		);
 	});
 
+	test("counts the same whether or not the games share one participants list", () => {
+		const { participants } = game(true);
+		const wonGames = [true, false, true, true];
+
+		expect(
+			PlayerResults.summarize(PLAYER, [
+				set(
+					true,
+					wonGames.map((won) => ({ ...game(won), participants })),
+				),
+			]),
+		).toEqual(
+			PlayerResults.summarize(PLAYER, [
+				set(
+					true,
+					wonGames.map((won) => game(won)),
+				),
+			]),
+		);
+	});
+
 	test("counts the set only for the most used roster", () => {
 		const results = PlayerResults.summarize(PLAYER, [
 			set(true, [

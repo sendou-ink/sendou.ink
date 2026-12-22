@@ -3,6 +3,7 @@ import { requireUser } from "~/features/auth/core/user.server";
 import * as LeaderboardRepository from "~/features/leaderboards/LeaderboardRepository.server";
 import * as SkillRepository from "~/features/mmr/SkillRepository.server";
 import { rankedUserSkill } from "~/features/mmr/tiered.server";
+import * as MapResults from "~/features/sendouq-match/core/MapResults";
 import * as PlayerStatRepository from "~/features/sendouq-match/PlayerStatRepository.server";
 import * as ReportedWeaponRepository from "~/features/sendouq-match/ReportedWeaponRepository.server";
 import { getViewerTimezone } from "~/features/timezone/timezone-context.server";
@@ -39,7 +40,7 @@ export const loader = async ({ url }: LoaderFunctionArgs) => {
 		overview: tabToLoad === "overview" ? await overview(args) : null,
 		stages:
 			tabToLoad === "stages"
-				? await PlayerStatRepository.findSeasonStagesByUserId(args)
+				? MapResults.byStage(await seasonMapResults(args))
 				: null,
 		weapons:
 			tabToLoad === "weapons"
@@ -57,7 +58,7 @@ export const loader = async ({ url }: LoaderFunctionArgs) => {
 
 async function overview(args: { season: number; userId: number }) {
 	const skill = await rankedUserSkill(args);
-	const maps = await PlayerStatRepository.findSeasonMapWinrateByUserId(args);
+	const mapResults = await seasonMapResults(args);
 	const { sets, mates, enemies } =
 		await PlayerStatRepository.findPlayerResultsByUserId(args);
 	const tournamentPlacements =
@@ -66,13 +67,12 @@ async function overview(args: { season: number; userId: number }) {
 		...args,
 		timeZone: getViewerTimezone() ?? "UTC",
 	});
-	const stages = await PlayerStatRepository.findSeasonStagesByUserId(args);
 	const weapons =
 		await ReportedWeaponRepository.findSeasonReportedWeaponsByUserId(args);
 
 	return {
 		skill,
-		winrates: { maps, sets },
+		winrates: { maps: MapResults.total(mapResults), sets },
 		tournaments: {
 			count: tournamentPlacements.length,
 			bestPlacement:
@@ -81,7 +81,7 @@ async function overview(args: { season: number; userId: number }) {
 					: null,
 		},
 		skills,
-		stages,
+		stages: MapResults.byStage(mapResults),
 		weapons,
 		mates: await PlayerStatRepository.findAllPlayerResultUsers(
 			mates.slice(0, OVERVIEW_PLAYERS_COUNT),
@@ -90,6 +90,19 @@ async function overview(args: { season: number; userId: number }) {
 			enemies.slice(0, OVERVIEW_PLAYERS_COUNT),
 		),
 	};
+}
+
+function seasonMapResults({
+	season,
+	userId,
+}: {
+	season: number;
+	userId: number;
+}) {
+	return PlayerStatRepository.findMapResultsByUserId({
+		userId,
+		seasons: [season],
+	});
 }
 
 async function playersWithActivity(args: {

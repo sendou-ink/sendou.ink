@@ -7,6 +7,7 @@ import * as LeaderboardRepository from "~/features/leaderboards/LeaderboardRepos
 import { ordinalToRoundedSp } from "~/features/mmr/mmr-utils";
 import * as SkillRepository from "~/features/mmr/SkillRepository.server";
 import { rankedUserSkill } from "~/features/mmr/tiered.server";
+import * as MapResults from "~/features/sendouq-match/core/MapResults";
 import * as PlayerStatRepository from "~/features/sendouq-match/PlayerStatRepository.server";
 import * as ReportedWeaponRepository from "~/features/sendouq-match/ReportedWeaponRepository.server";
 import * as SQMatchRepository from "~/features/sendouq-match/SQMatchRepository.server";
@@ -80,7 +81,12 @@ export const loader = async ({ url }: LoaderFunctionArgs) => {
 };
 
 async function statsPeek(args: { season: number; userId: number }) {
-	const stages = await PlayerStatRepository.findSeasonStagesByUserId(args);
+	const stages = MapResults.byStage(
+		await PlayerStatRepository.findMapResultsByUserId({
+			userId: args.userId,
+			seasons: [args.season],
+		}),
+	);
 	const weapons =
 		await ReportedWeaponRepository.findSeasonReportedWeaponsByUserId(args);
 	const { mates } = await PlayerStatRepository.findPlayerResultsByUserId(args);

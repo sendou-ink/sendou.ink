@@ -65,7 +65,6 @@ export async function loadFactories(parallelIndex: number) {
 		LiveStreamFactory: await import("~/db/seed/factories/LiveStreamFactory"),
 		LobbyFactory: await import("~/db/seed/factories/LobbyFactory"),
 		LogInLinkFactory: await import("~/db/seed/factories/LogInLinkFactory"),
-		MapResultFactory: await import("~/db/seed/factories/MapResultFactory"),
 		NotificationFactory: await import(
 			"~/db/seed/factories/NotificationFactory"
 		),

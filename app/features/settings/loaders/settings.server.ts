@@ -25,11 +25,10 @@ export const loader = async (_args: LoaderFunctionArgs) => {
 	const matchProfile = await MatchProfileRepository.findSettingsByUserId(
 		user.id,
 	);
-	const mapResults =
-		await PlayerStatRepository.findMapResultsByUserIdAndSeasons({
-			userId: user.id,
-			seasons: winRateSeasons(),
-		});
+	const mapResults = await PlayerStatRepository.findMapResultsByUserId({
+		userId: user.id,
+		seasons: winRateSeasons(),
+	});
 
 	const chatStickers = await ChatCustomImageRepository.findAllByUserId({
 		userId: user.id,

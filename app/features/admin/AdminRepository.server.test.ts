@@ -32,6 +32,7 @@ import {
 	PLUS_UPVOTE,
 } from "~/features/plus-voting/plus-voting-constants";
 import { pinClockInsideSeason } from "~/features/sendouq/tests/season-clock";
+import * as MapResults from "~/features/sendouq-match/core/MapResults";
 import * as TeamRepository from "~/features/team/TeamRepository.server";
 import { TEAM } from "~/features/team/team-constants";
 import * as XRankPlacementRepository from "~/features/top-search/XRankPlacementRepository.server";
@@ -485,13 +486,14 @@ describe("claimPlaceholder", () => {
 			},
 		);
 
-		const mapWins = (userId: number) =>
-			db
-				.selectFrom("MapResult")
-				.select(({ fn }) => fn.sum<number>("wins").as("wins"))
-				.where("userId", "=", userId)
-				.executeTakeFirstOrThrow()
-				.then((row) => row.wins);
+		const [{ season }] = await soloSkills(placeholderId);
+		const mapWins = async (userId: number) =>
+			MapResults.total(
+				await PlayerStatRepository.findMapResultsByUserId({
+					userId,
+					seasons: [season],
+				}),
+			).wins;
 		const setsAgainstOpponent = async (userId: number) => {
 			const { enemies } = await PlayerStatRepository.findPlayerResultsByUserId({
 				userId,

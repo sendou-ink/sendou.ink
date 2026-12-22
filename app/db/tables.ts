@@ -720,16 +720,6 @@ interface MapPoolMap {
 	tournamentTeamId: number | null;
 }
 
-/** Denormalized win/loss counts per user, map and season so they are efficient to fetch. */
-interface MapResult {
-	losses: number;
-	mode: ModeShort;
-	season: number;
-	stageId: StageId;
-	userId: number;
-	wins: number;
-}
-
 /** Comments to a suggestion are also stored as suggestions, same as the suggestion itself. */
 interface PlusSuggestion {
 	authorId: number;
@@ -2126,7 +2116,6 @@ export interface DB {
 	HelpdeskPostParticipant: HelpdeskPostParticipant;
 	LFGPost: LFGPost;
 	MapPoolMap: MapPoolMap;
-	MapResult: MapResult;
 	ModActionLog: ModActionLog;
 	ModAuditLog: ModAuditLog;
 	PlusSuggestion: PlusSuggestion;

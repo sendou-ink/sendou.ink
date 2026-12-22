@@ -22,7 +22,6 @@ export interface TournamentSummary {
 		"tournamentId" | "id" | "ordinal" | "season" | "groupMatchId" | "createdAt"
 	>[];
 	seedingSkills: Tables["SeedingSkill"][];
-	mapResultDeltas: Omit<Tables["MapResult"], "season">[];
 	tournamentResults: Omit<
 		Tables["TournamentResult"],
 		"tournamentId" | "isHighlight" | "mapResults" | "setResults"
@@ -137,9 +136,6 @@ export function tournamentSummary({
 					type: seedingSkillCountsFor,
 					ordinal: ordinal(skill),
 				}))
-			: [],
-		mapResultDeltas: calculateSeasonalStats
-			? mapResultDeltas(resultsWithoutEarlyEndedSets)
 			: [],
 		tournamentResults: tournamentResults({
 			participantCount: teams.length,
@@ -420,52 +416,6 @@ function selectMostPopular<T>(items: T[]): T {
 	);
 
 	return R.shuffle(mostPopularItems)[0][0];
-}
-
-function mapResultDeltas(
-	results: AllMatchResult[],
-): TournamentSummary["mapResultDeltas"] {
-	const result = new Map<
-		string,
-		TournamentSummary["mapResultDeltas"][number]
-	>();
-
-	const addMapResult = (
-		mapResult: Pick<Tables["MapResult"], "stageId" | "mode" | "userId"> & {
-			type: "win" | "loss";
-		},
-	) => {
-		const key = `${mapResult.userId}-${mapResult.stageId}-${mapResult.mode}`;
-		const existingResult = result.get(key);
-
-		if (existingResult) {
-			existingResult[mapResult.type === "win" ? "wins" : "losses"] += 1;
-		} else {
-			result.set(key, {
-				userId: mapResult.userId,
-				stageId: mapResult.stageId,
-				mode: mapResult.mode,
-				wins: mapResult.type === "win" ? 1 : 0,
-				losses: mapResult.type === "loss" ? 1 : 0,
-			});
-		}
-	};
-
-	for (const match of results) {
-		for (const map of match.maps) {
-			for (const participant of map.participants) {
-				addMapResult({
-					mode: map.mode,
-					stageId: map.stageId,
-					type:
-						participant.tournamentTeamId === map.winnerTeamId ? "win" : "loss",
-					userId: participant.userId,
-				});
-			}
-		}
-	}
-
-	return Array.from(result.values());
 }
 
 function tournamentResults({

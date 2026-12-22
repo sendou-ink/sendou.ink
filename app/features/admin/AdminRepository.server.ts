@@ -684,7 +684,6 @@ async function moveTournamentHistory(trx: Transaction<DB>, args: ClaimArgs) {
 		.execute();
 
 	await moveSkills(trx, args);
-	await moveStats(trx, args);
 }
 
 async function moveSkills(trx: Transaction<DB>, args: ClaimArgs) {
@@ -765,43 +764,6 @@ async function moveSkills(trx: Transaction<DB>, args: ClaimArgs) {
 		.execute();
 	await trx
 		.updateTable("SeedingSkill")
-		.where("userId", "=", args.placeholderUserId)
-		.set({ userId: args.userId })
-		.execute();
-}
-
-/** Map results are counts, so rows both users have are summed into the user's. */
-async function moveStats(trx: Transaction<DB>, args: ClaimArgs) {
-	await trx
-		.updateTable("MapResult")
-		.where("MapResult.userId", "=", args.userId)
-		.from("MapResult as moved")
-		.whereRef("moved.stageId", "=", "MapResult.stageId")
-		.whereRef("moved.mode", "=", "MapResult.mode")
-		.whereRef("moved.season", "=", "MapResult.season")
-		.where("moved.userId", "=", args.placeholderUserId)
-		.set((eb) => ({
-			wins: eb("MapResult.wins", "+", eb.ref("moved.wins")),
-			losses: eb("MapResult.losses", "+", eb.ref("moved.losses")),
-		}))
-		.execute();
-	await trx
-		.deleteFrom("MapResult")
-		.where("userId", "=", args.placeholderUserId)
-		.where((eb) =>
-			eb.exists(
-				eb
-					.selectFrom("MapResult as own")
-					.select("own.userId")
-					.where("own.userId", "=", args.userId)
-					.whereRef("own.stageId", "=", "MapResult.stageId")
-					.whereRef("own.mode", "=", "MapResult.mode")
-					.whereRef("own.season", "=", "MapResult.season"),
-			),
-		)
-		.execute();
-	await trx
-		.updateTable("MapResult")
 		.where("userId", "=", args.placeholderUserId)
 		.set({ userId: args.userId })
 		.execute();
