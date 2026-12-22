@@ -1,7 +1,5 @@
-import { sub } from "date-fns";
 import { omit } from "solid-js";
-import type { TournamentSearchLoaderData } from "~/features/tournament/routes/to.search";
-import { tournamentSearchSearchParams } from "~/features/tournament/tournament-search-params";
+import * as tournamentSearchQueries from "~/features/tournament/api/tournament-search-queries";
 import { LocaleTime } from "../LocaleTime";
 import {
 	SearchSelect,
@@ -12,9 +10,12 @@ import {
 } from "./SearchSelect";
 import { useEntitySearch } from "./useEntitySearch";
 
-export type TournamentSearchItem = NonNullable<
-	Extract<TournamentSearchLoaderData, { tournaments: unknown }>
->["tournaments"][number];
+type TournamentSearchData = Awaited<
+	ReturnType<typeof tournamentSearchQueries.tournamentSearch>
+>;
+
+export type TournamentSearchItem =
+	NonNullable<TournamentSearchData>["tournaments"][number];
 
 interface TournamentSearchProps extends SearchSelectFieldProps {
 	initialTournamentId?: number;
@@ -33,19 +34,13 @@ export function TournamentSearch(props: TournamentSearchProps) {
 		"ref",
 	);
 
-	const search = useEntitySearch<TournamentSearchItem>({
-		buildUrl: (query) =>
-			props.pastOnly
-				? tournamentSearchSearchParams.href("/to/search", {
-						q: query,
-						limit: 6,
-						maxStartTime: new Date(),
-					})
-				: tournamentSearchSearchParams.href("/to/search", {
-						q: query,
-						limit: 6,
-						minStartTime: sub(new Date(), { days: 7 }),
-					}),
+	const search = useEntitySearch({
+		load: (query) =>
+			tournamentSearchQueries.tournamentSearch({
+				query,
+				limit: 6,
+				window: props.pastOnly ? "PAST" : "RECENT",
+			}),
 		parseResults: parseTournamentResults,
 		initialSelectedId: () => props.initialTournamentId,
 		onChange: (tournament) => props.onChange?.(tournament),
@@ -65,13 +60,10 @@ export function TournamentSearch(props: TournamentSearchProps) {
 }
 
 function parseTournamentResults(
-	data: unknown,
+	searchData: TournamentSearchData | undefined,
 	query: string,
 ): TournamentSearchItem[] | null {
-	const searchData = data as TournamentSearchLoaderData;
-	if (!searchData || Array.isArray(searchData) || searchData.query !== query) {
-		return null;
-	}
+	if (!searchData || searchData.query !== query) return null;
 	return searchData.tournaments;
 }
 

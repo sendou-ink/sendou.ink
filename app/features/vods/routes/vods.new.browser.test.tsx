@@ -22,7 +22,6 @@ vi.mock("~/glue/fetcher", () => ({
 		load: vi.fn(),
 	}),
 	pendingFetchers: () => 0,
-	pendingSubmissions: () => 0,
 }));
 
 interface MatchDefaults {

@@ -1,14 +1,16 @@
 import type { JSX } from "@solidjs/web";
-import { createSignal, For } from "solid-js";
+import { createSignal, For, onFlush } from "solid-js";
 import { Bookmark, BookmarkCheck } from "~/components/icons/lucide";
 import type { SidebarStream } from "~/features/core/streams/streams.server";
-import { useFetcher } from "~/glue/fetcher";
+import { useLayoutData } from "~/features/layout/LayoutDataProvider";
+import * as tournamentMutations from "~/features/tournament/api/tournament-mutations";
 import { useFormatDistanceToNow } from "~/hooks/intl/useFormatDistanceToNow";
 import { useRelativeDayFormat } from "~/hooks/intl/useRelativeDayFormat";
 import { useHydrated } from "~/hooks/useHydrated";
+import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { databaseTimestampToDate } from "~/utils/dates";
-import { navIconUrl, tournamentInfoPage } from "~/utils/urls";
+import { navIconUrl } from "~/utils/urls";
 import { Image } from "./Image";
 import { ListLink } from "./ListItem";
 import styles from "./StreamListItems.module.css";
@@ -110,57 +112,42 @@ function SaveTournamentStreamButton(props: {
 	tournamentId: number;
 	isSaved: boolean;
 }) {
-	const fetcher = useFetcher();
-	const [submittedAction, setSubmittedAction] = createSignal<string | null>(
-		null,
-	);
+	const layoutData = useLayoutData();
+	const save = useMutation(tournamentMutations.saveTournament);
+	const unsave = useMutation(tournamentMutations.unsaveTournament);
+	// shows the click at once, until the refreshed sidebar data says how it went
+	const [clicked, setClicked] = createSignal<boolean>();
+	const isSaved = () => clicked() ?? props.isSaved;
+	let latestToggle = 0;
 
-	const optimisticSaved = () =>
-		submittedAction() === "SAVE_TOURNAMENT"
-			? true
-			: submittedAction() === "UNSAVE_TOURNAMENT"
-				? false
-				: props.isSaved;
-
-	const onSubmit = (
-		event: SubmitEvent & { currentTarget: HTMLFormElement },
-	) => {
-		event.preventDefault();
-		const form = event.currentTarget;
-		setSubmittedAction(String(new FormData(form).get("_action")));
-		void fetcher
-			.submit(form, {
-				method: "post",
-				action: tournamentInfoPage(props.tournamentId),
-			})
-			.finally(() => setSubmittedAction(null));
+	const toggle = async () => {
+		const toggleId = ++latestToggle;
+		const shouldSave = !isSaved();
+		onFlush(() => setClicked(shouldSave));
+		try {
+			await (shouldSave ? save : unsave)(props.tournamentId);
+			await layoutData.refresh();
+		} finally {
+			if (toggleId === latestToggle) setClicked(undefined);
+		}
 	};
 
 	return (
-		<form
-			method="post"
-			action={tournamentInfoPage(props.tournamentId)}
-			onSubmit={onSubmit}
+		<button
+			type="button"
+			class={styles.saveIconButton}
+			title="Save"
 			// natively, so the click doesn't reach the router's link handling of the surrounding link
-			ref={(form) =>
-				form.addEventListener("click", (event) => event.stopPropagation())
+			ref={(button) =>
+				button.addEventListener("click", (event) => {
+					event.preventDefault();
+					event.stopPropagation();
+					void toggle();
+				})
 			}
 		>
-			<input
-				type="hidden"
-				// biome-ignore lint/plugin: bare icon button that also posts revalidateRoot for the root loader
-				name="_action"
-				value={optimisticSaved() ? "UNSAVE_TOURNAMENT" : "SAVE_TOURNAMENT"}
-			/>
-			<input type="hidden" name="revalidateRoot" value="true" />
-			<button type="submit" class={styles.saveIconButton} title="Save">
-				{optimisticSaved() ? (
-					<BookmarkCheck size={14} />
-				) : (
-					<Bookmark size={14} />
-				)}
-			</button>
-		</form>
+			{isSaved() ? <BookmarkCheck size={14} /> : <Bookmark size={14} />}
+		</button>
 	);
 }
 

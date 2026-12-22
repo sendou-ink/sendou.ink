@@ -100,6 +100,7 @@ export function ImageCropDialog(props: ImageCropDialogProps) {
 			<div
 				ref={viewport}
 				class={styles.viewport}
+				// biome-ignore lint/a11y/noNoninteractiveTabindex: the image is moved and zoomed with the keyboard, an application region
 				tabindex={0}
 				role="application"
 				aria-label="Image crop area. Drag or use the arrow keys to move the image, + and - to zoom."

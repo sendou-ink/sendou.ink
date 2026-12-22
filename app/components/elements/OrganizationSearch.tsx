@@ -1,7 +1,6 @@
-import { type Accessor, createEffect, omit } from "solid-js";
-import type { SearchLoaderData } from "~/features/search/routes/search";
-import { searchSearchParams } from "~/features/search/search-search-params";
-import { useFetcher } from "~/glue/fetcher";
+import { type Accessor, createEffect, createSignal, omit } from "solid-js";
+import * as searchQueries from "~/features/search/api/search-queries";
+import { logger } from "~/utils/logger";
 import {
 	SearchSelect,
 	type SearchSelectFieldProps,
@@ -11,7 +10,7 @@ import {
 import { useEntitySearch } from "./useEntitySearch";
 
 export type OrganizationSearchResult = Extract<
-	NonNullable<SearchLoaderData>["results"][number],
+	NonNullable<searchQueries.SearchData>["results"][number],
 	{ type: "organization" }
 >;
 
@@ -27,13 +26,9 @@ export function OrganizationSearch(props: OrganizationSearchProps) {
 		() => props.initialOrganizationId,
 	);
 
-	const search = useEntitySearch<OrganizationSearchResult>({
-		buildUrl: (query) =>
-			searchSearchParams.href("/search", {
-				q: query,
-				type: "organizations",
-				limit: 6,
-			}),
+	const search = useEntitySearch({
+		load: (query) =>
+			searchQueries.search({ query, type: "organizations", limit: 6 }),
 		parseResults: parseOrganizationResults,
 		initialItem: initialOrganization,
 		initialSelectedId: () => props.initialOrganizationId,
@@ -54,10 +49,9 @@ export function OrganizationSearch(props: OrganizationSearchProps) {
 }
 
 function parseOrganizationResults(
-	data: unknown,
+	searchData: searchQueries.SearchData | undefined,
 	query: string,
 ): OrganizationSearchResult[] | null {
-	const searchData = data as SearchLoaderData;
 	if (!searchData || searchData.query !== query) return null;
 	return searchData.results.filter(
 		(result): result is OrganizationSearchResult =>
@@ -65,31 +59,38 @@ function parseOrganizationResults(
 	);
 }
 
+/** Loads the preselected id's organization once; later changes come from picked results which carry the full organization. */
 function useInitialOrganization(
 	initialOrganizationId: Accessor<number | undefined>,
 ): Accessor<OrganizationSearchResult | undefined> {
-	const fetcher = useFetcher<SearchLoaderData>();
+	const [initialOrganization, setInitialOrganization] =
+		createSignal<OrganizationSearchResult>();
+	let hasLoaded = false;
 
-	createEffect(
-		() => ({
-			id: initialOrganizationId(),
-			isIdle: fetcher.state() === "idle",
-			hasData: Boolean(fetcher.data()),
-		}),
-		({ id, isIdle, hasData }) => {
-			if (!id || !isIdle || hasData) return;
+	createEffect(initialOrganizationId, (organizationId) => {
+		if (!organizationId || hasLoaded) return;
 
-			void fetcher.load(`/search?q=${id}&type=organizations&limit=1`);
-		},
-	);
-
-	return () =>
-		fetcher
-			.data()
-			?.results.find(
-				(result): result is OrganizationSearchResult =>
-					result.type === "organization",
+		hasLoaded = true;
+		void searchQueries
+			.search({
+				query: String(organizationId),
+				type: "organizations",
+				limit: 1,
+			})
+			.then(
+				(data) =>
+					setInitialOrganization(() =>
+						data?.results.find(
+							(result): result is OrganizationSearchResult =>
+								result.type === "organization",
+						),
+					),
+				(error) =>
+					logger.warn("Loading the preselected organization failed", error),
 			);
+	});
+
+	return initialOrganization;
 }
 
 function OrganizationItem(props: { item: OrganizationSearchResult }) {

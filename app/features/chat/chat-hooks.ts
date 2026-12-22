@@ -5,6 +5,7 @@ import {
 	createEffect,
 	createMemo,
 	createSignal,
+	onCleanup,
 	onSettled,
 } from "solid-js";
 import {
@@ -12,15 +13,15 @@ import {
 	useEventsTopic,
 	useServerEventListener,
 } from "~/features/events/events-hooks";
-import { pendingSubmissions, useFetcher } from "~/glue/fetcher";
 import { useMatches } from "~/glue/matches";
 import { useNavigationType } from "~/glue/navigation-type";
 import { useExternalStore } from "~/hooks/useExternalStore";
 import { pendingMutations } from "~/hooks/useMutation";
+import { logger } from "~/utils/logger";
 import { getSessionId } from "~/utils/session-id";
 import { useUser } from "../auth/core/user";
+import * as chatQueries from "./api/chat-queries";
 import type { ClientChatMessage, CustomChatImage } from "./chat-types";
-import { CHAT_CUSTOM_IMAGES_API_URL } from "./chat-urls";
 import * as Attention from "./core/Attention";
 import {
 	holdRevalidations,
@@ -37,6 +38,15 @@ const THRESHOLD = 100;
 const USER_SCROLL_INTENT_MS = 150;
 // room left above the message the view is held at (the first unread, a jumped-to one)
 const ANCHOR_MARGIN = 8;
+
+// browser only: written once a chat box asks for them, so the server always renders none; cleared when the
+// last chat unmounts, from its cleanup
+const [ownCustomImages, setOwnCustomImages] = createSignal<{
+	userId: number;
+	images: { stickers: CustomChatImage[]; emotes: CustomChatImage[] };
+} | null>(null, { ownedWrite: true });
+let ownCustomImagesRequest: { userId: number } | null = null;
+let ownCustomImagesUsers = 0;
 
 /** Keeps a chat log scrolled to its end (or the given anchor) as messages arrive and rows are measured. `firstUnseenMessageId` is an accessor. */
 export function useChatAutoScroll(
@@ -340,11 +350,9 @@ export function useServerRevalidationEvents(userId: Accessor<number>) {
 	});
 }
 
-/** Holds broadcast revalidations while any fetcher submission or mutation is in flight, also covering those not going through `holdRevalidationsDuring` (e.g. a plain fetcher form). */
+/** Holds broadcast revalidations while any mutation is in flight (fetcher submissions hold them themselves). */
 export function useHoldRevalidationsDuringSubmissions() {
-	const isSubmitting = createMemo(
-		() => pendingSubmissions() > 0 || pendingMutations() > 0,
-	);
+	const isSubmitting = createMemo(() => pendingMutations() > 0);
 
 	createEffect(isSubmitting, (submitting) => {
 		if (!submitting) return;
@@ -364,23 +372,46 @@ export function useIsAttending(): Accessor<boolean> {
 
 /**
  * The custom stickers and emotes the logged in user can send, `null` until `load` fetched them. One fetch
- * shared by every chat of the page. `stickers` and `emotes` are accessors.
+ * shared by every chat of the page, dropped once none of them is mounted. `stickers` and `emotes` are accessors.
  */
 export function useOwnCustomImages() {
-	const fetcher = useFetcher<{
-		stickers: CustomChatImage[];
-		emotes: CustomChatImage[];
-	}>({
-		key: "chat-own-custom-images",
+	const user = useUser();
+	ownCustomImagesUsers++;
+	onCleanup(() => {
+		ownCustomImagesUsers--;
+		if (ownCustomImagesUsers === 0) {
+			ownCustomImagesRequest = null;
+			setOwnCustomImages(null);
+		}
 	});
 
-	return {
-		stickers: () => fetcher.data()?.stickers ?? null,
-		emotes: () => fetcher.data()?.emotes ?? null,
-		load: () => {
-			if (fetcher.data() || fetcher.state() !== "idle") return;
+	const images = () => {
+		const loaded = ownCustomImages();
+		return loaded && loaded.userId === user()?.id ? loaded.images : null;
+	};
 
-			void fetcher.load(CHAT_CUSTOM_IMAGES_API_URL);
+	return {
+		stickers: () => images()?.stickers ?? null,
+		emotes: () => images()?.emotes ?? null,
+		load: () => {
+			const userId = user()?.id;
+			if (!userId || ownCustomImagesRequest?.userId === userId) return;
+
+			const request = { userId };
+			ownCustomImagesRequest = request;
+			void chatQueries.ownCustomChatImages().then(
+				(loaded) => {
+					if (ownCustomImagesRequest !== request) return;
+
+					setOwnCustomImages({ userId, images: loaded });
+				},
+				(error) => {
+					logger.warn("Loading own custom chat images failed", error);
+					if (ownCustomImagesRequest === request) {
+						ownCustomImagesRequest = null;
+					}
+				},
+			);
 		},
 	};
 }

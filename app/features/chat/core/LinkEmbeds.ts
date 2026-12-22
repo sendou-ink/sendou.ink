@@ -3,7 +3,7 @@
  * season or results page included), tournaments (a team, a match or a bracket of one included),
  * teams, organizations, SendouQ matches, scrims, lobbies, articles, VODs, badges, trophies and
  * builds (analyzer links). A link's path is parsed into a target here, the same way on the client
- * (picking the cards) and on the server (resolving their data from `/link-embed/*`).
+ * (picking the cards) and on the server (resolving their data, `linkEmbed` of the chat queries).
  */
 import { analyzerSearchParams } from "~/features/build-analyzer/analyzer-search-params";
 import { lobbySearchParams } from "~/features/lobbies/lobbies-search-params";
@@ -17,7 +17,6 @@ import * as MessageLinks from "./MessageLinks";
 /** How many cards a message gets at most, the first of its links to this site. */
 export const MAX_EMBEDS_PER_MESSAGE = 2;
 const ID_PATTERN = /^[1-9]\d{0,15}$/;
-const RESOURCE_ROUTE_PREFIX = "/link-embed";
 
 export type Target =
 	| { type: "user"; identifier: string }
@@ -174,11 +173,6 @@ export function isRemote(target: Target): target is RemoteTarget {
 	return target.type !== "build";
 }
 
-/** Where a remote target's card data is loaded from: the resource route plus its canonical path. */
-export function resourceUrl(target: RemoteTarget) {
-	return `${RESOURCE_ROUTE_PREFIX}${canonicalPath(target)}`;
-}
-
 function everyEmbedOf(text: string, siteDomain: string) {
 	const result: MessageEmbed[] = [];
 
@@ -221,7 +215,8 @@ function idOf(segment: string | undefined) {
 }
 
 // the shortest path of the page a target is about, e.g. `/to/1/matches/2`
-function canonicalPath(target: Target): string {
+/** The one path of a target, what its card data is loaded with: the same for every link to it (`/to/1` for `/to/1/teams`). */
+export function canonicalPath(target: Target): string {
 	switch (target.type) {
 		case "user":
 			return `/u/${encodeURIComponent(target.identifier)}`;

@@ -24,7 +24,7 @@ const DEFAULT_NAMESPACE = "common";
 const GAME_DATA_NAMESPACES = ["game-badges"];
 
 const SOURCE_EXTENSIONS = [".ts", ".tsx"];
-const NAMESPACE_DECLARING_FUNCTIONS = ["useTranslation", "getServerTFunction"];
+const NAMESPACE_DECLARING_FUNCTIONS = ["useTranslation"];
 const PLURAL_SUFFIXES = ["_zero", "_one", "_two", "_few", "_many", "_other"];
 const MIN_TEMPLATE_STATIC_LENGTH = 3;
 

@@ -1,8 +1,15 @@
-import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
-import { ActionButton } from "~/components/ActionButton";
-import { LinkButton } from "~/components/elements/Button";
+import {
+	createEffect,
+	createMemo,
+	createSignal,
+	For,
+	Loading,
+	Show,
+} from "solid-js";
+import { LinkButton, SendouButton } from "~/components/elements/Button";
 import { SendouModal } from "~/components/elements/Dialog";
 import { Spinner } from "~/components/elements/Spinner";
+import { FormWithConfirm } from "~/components/FormWithConfirm";
 import { ModeImage, WeaponImage } from "~/components/Image";
 import {
 	ExternalLink,
@@ -15,17 +22,16 @@ import {
 import { UserLink } from "~/components/UserLink";
 import { useUser } from "~/features/auth/core/user";
 import * as PlanPlayback from "~/features/map-planner/core/PlanPlayback";
-import { useFetcher } from "~/glue/fetcher";
+import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { StageId } from "~/modules/in-game-lists/types";
-import { mapNotesActionSchema } from "../map-notes-schemas";
-import { MAP_NOTES_URL, mapNotesPath } from "../map-notes-urls";
-import type { MapNotesLoaderData } from "../routes/map-notes";
+import * as mutations from "../api/map-notes-mutations";
+import * as queries from "../api/map-notes-queries";
 import styles from "./MapNoteList.module.css";
 
 const PREVIEW_MAX_LENGTH = 240;
 
-type MapNote = MapNotesLoaderData["notes"][number];
+type MapNote = Awaited<ReturnType<typeof queries.mapNotes>>[number];
 type MapNoteTab = MapNote["tabs"][number];
 type PlaybackSpot = Pick<
 	ReturnType<PlanPlayback.PlanPlayback["getState"]>,
@@ -36,20 +42,17 @@ type PlaybackSpot = Pick<
  * The notes of a stage in any mode the logged in user sees (their own and their teams'), loaded when shown. A note plays its tabs on the map one
  * after another beside a preview of each one's text, until a tab is picked to be read in full.
  */
-export function MapNoteList(props: { stageId: StageId }) {
-	const fetcher = useFetcher<MapNotesLoaderData>();
-
-	createEffect(
-		() => mapNotesPath(props.stageId),
-		(path) => {
-			void fetcher.load(path);
-		},
-	);
+export function MapNoteList(props: {
+	stageId: StageId;
+	onDeleted?: () => void;
+}) {
+	const notes = createMemo(() => queries.mapNotes(props.stageId));
+	// created here, as a deleted note's row unmounts once the list has been refreshed
+	const deleteNote = useMutation(mutations.deleteMapNote);
 
 	return (
-		<div class={styles.notes} aria-busy={fetcher.data() ? "false" : "true"}>
-			<Show
-				when={fetcher.data()}
+		<div class={styles.notes}>
+			<Loading
 				fallback={
 					<div
 						class={styles.loading}
@@ -61,17 +64,23 @@ export function MapNoteList(props: { stageId: StageId }) {
 					</div>
 				}
 			>
-				{(data) => (
-					<For each={data().notes} keyed={(note) => note.id}>
-						{(note) => <Note note={note()} />}
-					</For>
-				)}
-			</Show>
+				<For each={notes()} keyed={(note) => note.id}>
+					{(note) => (
+						<Note
+							note={note()}
+							onDelete={async () => {
+								await deleteNote(note().id);
+								props.onDeleted?.();
+							}}
+						/>
+					)}
+				</For>
+			</Loading>
 		</div>
 	);
 }
 
-function Note(props: { note: MapNote }) {
+function Note(props: { note: MapNote; onDelete: () => Promise<unknown> }) {
 	const { t } = useTranslation(["common"]);
 	const user = useUser();
 	const isOwn = () => props.note.author.id === user()?.id;
@@ -113,24 +122,22 @@ function Note(props: { note: MapNote }) {
 						<PlayButton playback={playback()} tabCount={tabCount()} />
 					) : null}
 					{isOwn() ? (
-						<ActionButton
-							schema={mapNotesActionSchema}
-							action="DELETE_NOTE"
-							fields={{ noteId: props.note.id }}
-							formAction={MAP_NOTES_URL}
-							variant="minimal-destructive"
-							size="small"
-							icon={<Trash2 />}
-							class={styles.delete}
-							testId="map-note-delete-button"
-							confirm={{
-								dialogHeading: t("common:mapNotes.deleteConfirm"),
-								submitButtonText: t("common:actions.delete"),
-								submitButtonVariant: "destructive",
-							}}
+						<FormWithConfirm
+							dialogHeading={t("common:mapNotes.deleteConfirm")}
+							submitButtonText={t("common:actions.delete")}
+							submitButtonVariant="destructive"
+							onConfirm={props.onDelete}
 						>
-							{t("common:actions.delete")}
-						</ActionButton>
+							<SendouButton
+								variant="minimal-destructive"
+								size="small"
+								icon={<Trash2 />}
+								class={styles.delete}
+								testId="map-note-delete-button"
+							>
+								{t("common:actions.delete")}
+							</SendouButton>
+						</FormWithConfirm>
 					) : null}
 				</div>
 			</div>

@@ -19,11 +19,9 @@ import { Input } from "~/components/Input";
 import { Search, X } from "~/components/icons/lucide";
 import { LocaleTime } from "~/components/LocaleTime";
 import { LogInPopover } from "~/components/LogInPopover";
-import type { SearchLoaderData } from "~/features/search/routes/search";
+import * as searchQueries from "~/features/search/api/search-queries";
 import { SEARCH_DEBOUNCE_MS } from "~/features/search/search-constants";
-import { searchSearchParams } from "~/features/search/search-search-params";
 import { tournamentOrganizationPage } from "~/features/tournament-organization/tournament-organization-urls";
-import { useFetcher } from "~/glue/fetcher";
 import { createSeededSignal } from "~/hooks/seeded-signal";
 import { useDebounce } from "~/hooks/useDebounce";
 import { useHydrated } from "~/hooks/useHydrated";
@@ -32,6 +30,7 @@ import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import { usePersistedState } from "~/modules/persisted-state/hooks";
 import { useSearchParamsTyped } from "~/modules/search-params/hooks";
 import * as SearchParams from "~/modules/search-params/search-params";
+import { logger } from "~/utils/logger";
 import {
 	navIconUrl,
 	smallImageUrl,
@@ -354,7 +353,8 @@ function GlobalSearchContent(props: {
 		);
 	};
 
-	const fetcher = useFetcher<SearchLoaderData>();
+	const [searchData, setSearchData] = createSignal<searchQueries.SearchData>();
+	let latestSearch = 0;
 	const trimmedQuery = createMemo(() => query().trim());
 	const hasQuery = () => trimmedQuery().length > 0;
 	const [recentWeaponIds] = usePersistedState(recentWeaponsPersisted);
@@ -382,27 +382,33 @@ function GlobalSearchContent(props: {
 			const type = searchType();
 			if (type === "weapons") return;
 			if (!hasQuery()) return;
-			void fetcher.load(
-				searchSearchParams.href("/search", {
-					q: trimmedQuery(),
+			const searchId = ++latestSearch;
+			void searchQueries
+				.search({
+					query: trimmedQuery(),
 					type,
 					limit: type === "all" ? ALL_RESULTS_PER_TYPE : RESULTS_LIMIT,
-				}),
-			);
+				})
+				.then(
+					(data) => {
+						if (searchId === latestSearch) setSearchData(() => data);
+					},
+					(error) => logger.warn("Search failed", error),
+				);
 		},
 		SEARCH_DEBOUNCE_MS,
 		() => [trimmedQuery(), searchType()],
 	);
 
-	const fetchedQuery = () => fetcher.data()?.query ?? null;
-	const fetchedType = () => fetcher.data()?.type ?? null;
+	const fetchedQuery = () => searchData()?.query ?? null;
+	const fetchedType = () => searchData()?.type ?? null;
 	const isCurrentFetch = () =>
 		hasQuery() &&
 		fetchedQuery() === trimmedQuery() &&
 		fetchedType() === searchType();
 	const results = () =>
 		hasQuery() && fetchedType() === searchType()
-			? (fetcher.data()?.results ?? [])
+			? (searchData()?.results ?? [])
 			: [];
 
 	const weaponResults = createMemo(() =>
@@ -747,7 +753,7 @@ function preventFocusLeavingInput(e: MouseEvent) {
 	e.preventDefault();
 }
 
-type SearchResult = NonNullable<SearchLoaderData>["results"][number];
+type SearchResult = NonNullable<searchQueries.SearchData>["results"][number];
 
 function SearchResultItem(props: { result: SearchResult }) {
 	return (

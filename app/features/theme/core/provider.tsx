@@ -4,11 +4,13 @@ import {
 	createContext,
 	createMemo,
 	createSignal,
+	onFlush,
 	onSettled,
 	useContext,
 } from "solid-js";
-import { useFetcher } from "~/glue/fetcher";
 import { createSeededSignal } from "~/hooks/seeded-signal";
+import { useMutation } from "~/hooks/useMutation";
+import * as mutations from "../api/theme-mutations";
 
 const Theme = {
 	DARK: "dark",
@@ -73,7 +75,7 @@ function ThemeProvider(props: ThemeProviderProps) {
 	);
 
 	const systemTheme = useSystemTheme();
-	const persistThemeFetcher = useFetcher();
+	const persistTheme = useMutation(mutations.setTheme);
 
 	const resolvedTheme = (): Theme | "" =>
 		isStatic()
@@ -83,11 +85,9 @@ function ThemeProvider(props: ThemeProviderProps) {
 				: (userPreference() as Theme);
 
 	const handleSetUserTheme = (newTheme: Theme | "auto") => {
-		setUserPreference(newTheme);
-		void persistThemeFetcher.submit(
-			{ theme: newTheme },
-			{ action: "/theme", method: "post" },
-		);
+		// switches now, not once the cookie is set
+		onFlush(() => setUserPreference(newTheme));
+		void persistTheme(newTheme);
 	};
 
 	return (

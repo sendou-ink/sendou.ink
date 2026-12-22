@@ -68,7 +68,7 @@ type DefinedActionArgs<TParams extends AnySyncSchema | undefined, TBody> = Omit<
  *
  * @example
  * export const action = defineAction(
- * 	{ params: idObject, body: mapNotesActionSchema },
+ * 	{ params: idObject, body: actionSchema },
  * 	async ({ params, body }) => { ... },
  * );
  */

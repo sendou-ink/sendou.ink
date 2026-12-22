@@ -71,6 +71,7 @@ export function CalloutOverlay(props: CalloutEditing & { mode: ModeShort }) {
 			viewBox={`0 0 ${MAP_SIZE.width} ${MAP_SIZE.height}`}
 			role="application"
 			aria-label="Callouts"
+			// biome-ignore lint/a11y/noNoninteractiveTabindex: the callouts are moved with the keyboard, an application region
 			tabindex={0}
 			onPointerMove={onPointerMove}
 			onPointerUp={() => {

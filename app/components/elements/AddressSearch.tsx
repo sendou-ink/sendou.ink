@@ -26,12 +26,14 @@ interface AddressSearchProps extends SearchSelectFieldProps {
 export function AddressSearch(props: AddressSearchProps) {
 	const rest = omit(props, "initialAddress", "tournamentId", "onChange", "ref");
 
-	const search = useEntitySearch<AddressSearchResult>({
-		buildUrl: (query) =>
-			venueSearchSearchParams.href(CALENDAR_VENUE_SEARCH_ROUTE, {
-				q: truncateQuery(query),
-				tournamentId: props.tournamentId ?? null,
-			}),
+	const search = useEntitySearch({
+		load: (query) =>
+			loadVenues(
+				venueSearchSearchParams.href(CALENDAR_VENUE_SEARCH_ROUTE, {
+					q: truncateQuery(query),
+					tournamentId: props.tournamentId ?? null,
+				}),
+			),
 		parseResults: parseAddressResults,
 		initialItem: () => props.initialAddress,
 		initialSelectedId: () => props.initialAddress?.id,
@@ -52,13 +54,19 @@ export function AddressSearch(props: AddressSearchProps) {
 }
 
 function parseAddressResults(
-	data: unknown,
+	searchData: VenueSearchLoaderData | undefined,
 	query: string,
 ): AddressSearchResult[] | null | "UNAVAILABLE" {
-	const searchData = data as VenueSearchLoaderData | undefined;
 	if (!searchData || searchData.query !== truncateQuery(query)) return null;
 	if (searchData.isUnavailable) return "UNAVAILABLE";
 	return searchData.results;
+}
+
+async function loadVenues(url: string): Promise<VenueSearchLoaderData> {
+	const response = await fetch(url);
+	if (!response.ok) throw new Error(`Venue search failed: ${response.status}`);
+
+	return response.json();
 }
 
 function truncateQuery(query: string) {

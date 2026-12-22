@@ -9,36 +9,23 @@ import * as TournamentOrganizationFactory from "~/db/seed/factories/TournamentOr
 import * as TournamentTeamFactory from "~/db/seed/factories/TournamentTeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
-import { type TestUser, wrappedLoader } from "~/utils/Test";
-import type { LinkEmbedData } from "../chat-types";
-import { loader } from "./link-embed.$";
+import { readQuery, type TestUser } from "~/utils/Test";
+import * as queries from "./chat-queries";
 
 const users = UserFactory.pool();
 
 const organizerId = () => users.id(1);
 const viewerId = () => users.id(2);
 
-const embedLoader = wrappedLoader<{ embed: LinkEmbedData | null }>({
-	loader,
-});
-
 /** `user` `null` for a logged out viewer. */
-const embedOf = async (path: string, user: TestUser | null = viewerId()) => {
-	const [pathname] = path.split("?");
-	const { embed } = await embedLoader({
-		user: user ?? undefined,
-		params: { "*": pathname.replace(/^\//, "") },
-		url: `/link-embed${path}`,
-	});
-
-	return embed;
-};
+const embedOf = (path: string, user: TestUser | null = viewerId()) =>
+	readQuery(() => queries.linkEmbed(path), { user: user ?? undefined });
 
 beforeEach(async () => {
 	await users.create(4);
 });
 
-describe("link embed loader", () => {
+describe("linkEmbed", () => {
 	test("a user link gets their card", async () => {
 		const embed = await embedOf(`/u/${organizerId()}/builds`);
 
@@ -168,7 +155,7 @@ describe("link embed loader", () => {
 	});
 });
 
-describe("link embed loader, pages with their own rules", () => {
+describe("linkEmbed, pages with their own rules", () => {
 	test("a scrim gets a card only for its participants", async () => {
 		const scrim = await ScrimPostFactory.create(
 			{

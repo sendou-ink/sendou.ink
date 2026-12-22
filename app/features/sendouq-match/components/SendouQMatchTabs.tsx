@@ -1,3 +1,4 @@
+import { revalidate } from "@solidjs/router";
 import { Show } from "solid-js";
 import { MatchNotesTab } from "~/components/match-page/MatchNotesTab";
 import { MatchResultTab } from "~/components/match-page/MatchResultTab";
@@ -10,6 +11,7 @@ import { useHasRole } from "~/modules/permissions/hooks";
 import { databaseTimestampNow } from "~/utils/dates";
 import { teamPage } from "~/utils/urls";
 import type { SendouQMatchData } from "../api/q-match-queries";
+import * as queries from "../api/q-match-queries";
 import {
 	resolveTimelineMaps,
 	resolveTimelineSpChanges,
@@ -142,7 +144,13 @@ export function SendouQMatchTabs() {
 				/>
 			) : null}
 			<Show when={notesMap()}>
-				{(map) => <MatchNotesTab stageId={map().stageId} />}
+				{(map) => (
+					<MatchNotesTab
+						stageId={map().stageId}
+						// the tab is only shown while the stage has notes
+						onDeleted={() => void revalidate(queries.sqMatch.key)}
+					/>
+				)}
 			</Show>
 			{isLocked() || hasReportedMaps() ? (
 				<MatchResultTab

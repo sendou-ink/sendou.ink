@@ -1,12 +1,7 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
-import { wrappedLoader } from "~/utils/Test";
-import { searchSearchParams } from "../search-search-params";
-import { loader } from "./search";
-
-const searchLoader = wrappedLoader<Awaited<ReturnType<typeof loader>>>({
-	loader,
-});
+import { readQuery } from "~/utils/Test";
+import * as queries from "./search-queries";
 
 const users = UserFactory.pool();
 
@@ -14,15 +9,15 @@ const searcherId = () => users.id(1);
 const idTargetId = () => users.id(2);
 
 const searchUserIds = async (query: string) => {
-	const data = await searchLoader({
-		user: searcherId(),
-		url: searchSearchParams.href("/search", { q: query, type: "users" }),
-	});
+	const data = await readQuery(
+		() => queries.search({ query, type: "users", limit: 10 }),
+		{ user: searcherId() },
+	);
 
 	return data!.results.map((result) => result.id);
 };
 
-describe("search loader: users", () => {
+describe("search, users", () => {
 	beforeEach(async () => {
 		await users.create(2);
 	});

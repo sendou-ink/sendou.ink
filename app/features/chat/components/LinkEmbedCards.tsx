@@ -33,9 +33,9 @@ import { Placement } from "~/components/Placement";
 import { Config } from "~/config";
 import { tournamentBracketsPage } from "~/features/tournament-bracket/tournament-bracket-urls";
 import { UserCard } from "~/features/user-card/components/UserCard";
-import { useFetcher } from "~/glue/fetcher";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { CommonUser } from "~/utils/kysely.server";
+import { logger } from "~/utils/logger";
 import {
 	abilityImageUrl,
 	articlePreviewUrl,
@@ -47,6 +47,7 @@ import {
 	tournamentTeamsPage,
 	youtubeThumbnailUrl,
 } from "~/utils/urls";
+import * as chatQueries from "../api/chat-queries";
 import type { LinkEmbedData } from "../chat-types";
 import * as LinkEmbeds from "../core/LinkEmbeds";
 import styles from "./LinkEmbedCards.module.css";
@@ -71,14 +72,16 @@ const LazyTrophy = lazy(() => import("~/features/trophies/components/Trophy"), {
 const MAX_MEMBERS_SHOWN = 8;
 const MAX_WEAPONS_SHOWN = 16;
 
-// virtualized message rows unmount when scrolled away, this keeps a row scrolled back to from loading again
-const recentEmbeds = new Map<
-	string,
-	{ embed: LinkEmbedData | null; fetchedAt: number }
->();
+interface RecentEmbed {
+	/** The card data loaded last, `undefined` until the first load. */
+	embed: LinkEmbedData | null | undefined;
+	request: Promise<LinkEmbedData | null | undefined>;
+	requestedAt: number;
+}
 
-/** Fetched results already in `recentEmbeds`, so a remount doesn't make a stale one look fresh. */
-const recordedEmbedData = new WeakSet<object>();
+// browser only: virtualized message rows unmount when scrolled away, this keeps a row scrolled back to from
+// loading again, and messages linking the same page share one load
+const recentEmbeds = new Map<string, RecentEmbed>();
 
 type EmbedOf<T extends LinkEmbedData["type"]> = Extract<
 	LinkEmbedData,
@@ -1268,45 +1271,56 @@ function statusText(
 function useLinkEmbed(
 	target: Accessor<LinkEmbeds.RemoteTarget>,
 ): Accessor<LinkEmbedData | null | undefined> {
-	const url = createMemo(() => LinkEmbeds.resourceUrl(target()));
-	const fetcher = useFetcher<{ embed: LinkEmbedData | null }>({
-		key: () => `link-embed:${url()}`,
-		// nothing the page does changes the linked page, and a stale card is refetched when it mounts again
-		reloadAfterSubmissions: false,
-	});
-	let requestedUrl: string | null = null;
+	const path = createMemo(() => LinkEmbeds.canonicalPath(target()));
+	const [loaded, setLoaded] = createSignal<{
+		path: string;
+		embed: LinkEmbedData | null;
+	} | null>(null);
 
-	createEffect(
-		() => ({ url: url(), data: fetcher.data() }),
-		({ url: currentUrl, data }) => {
-			if (!data || recordedEmbedData.has(data)) return;
-
-			recordedEmbedData.add(data);
-
-			recentEmbeds.set(currentUrl, {
-				embed: data.embed,
-				fetchedAt: Date.now(),
-			});
-		},
-	);
-
-	createEffect(
-		() => ({ url: url(), state: fetcher.state() }),
-		({ url: currentUrl, state }) => {
-			if (state !== "idle" || requestedUrl === currentUrl) return;
-
-			const recent = recentEmbeds.get(currentUrl);
-			if (recent && Date.now() - recent.fetchedAt < RECENT_EMBED_FRESH_MS) {
-				return;
+	createEffect(path, (currentPath) => {
+		let isCurrent = true;
+		void requestLinkEmbed(currentPath).then((embed) => {
+			if (isCurrent && embed !== undefined) {
+				setLoaded({ path: currentPath, embed });
 			}
+		});
 
-			requestedUrl = currentUrl;
-			void fetcher.load(currentUrl);
-		},
-	);
+		return () => {
+			isCurrent = false;
+		};
+	});
 
 	return () => {
-		const data = fetcher.data();
-		return data ? data.embed : recentEmbeds.get(url())?.embed;
+		const current = loaded();
+		return current?.path === path()
+			? current.embed
+			: recentEmbeds.get(path())?.embed;
 	};
+}
+
+/** Loads the card data of the path unless it was loaded (or asked for) within {@link RECENT_EMBED_FRESH_MS}, `undefined` when loading failed. */
+function requestLinkEmbed(path: string) {
+	const recent = recentEmbeds.get(path);
+	if (recent && Date.now() - recent.requestedAt < RECENT_EMBED_FRESH_MS) {
+		return recent.request;
+	}
+
+	const entry: RecentEmbed = {
+		requestedAt: Date.now(),
+		embed: recent?.embed,
+		request: chatQueries.linkEmbed(path).then(
+			(embed) => {
+				entry.embed = embed;
+				return embed;
+			},
+			(error) => {
+				logger.warn("Loading a link embed failed", error);
+				recentEmbeds.delete(path);
+				return undefined;
+			},
+		),
+	};
+	recentEmbeds.set(path, entry);
+
+	return entry.request;
 }

@@ -28,6 +28,7 @@ import {
 	useContext,
 } from "solid-js";
 import {
+	holdRevalidations,
 	liveQueryKeys,
 	skipsSubmissionRevalidation,
 } from "~/features/chat/revalidation-scope";
@@ -55,11 +56,6 @@ const [pendingFetcherCount, setPendingFetcherCount] = createSignal(0);
 
 /** How many fetcher submissions and loads are in flight app-wide (client only), for the e2e idle marker. */
 export const pendingFetchers = pendingFetcherCount;
-
-const [pendingSubmissionCount, setPendingSubmissionCount] = createSignal(0);
-
-/** How many fetcher submissions (not GET) are in flight app-wide (client only). */
-export const pendingSubmissions = pendingSubmissionCount;
 
 function trackPending<T>(work: () => Promise<T>) {
 	setPendingFetcherCount((count) => count + 1);
@@ -178,7 +174,8 @@ export function useFetcher<T = unknown>(
 		const setData = (value: () => T | undefined) => fetcherSlot.setData(value);
 		fetcherSlot.setState("submitting");
 		fetcherSlot.inFlight++;
-		setPendingSubmissionCount((count) => count + 1);
+		// a broadcast revalidation landing mid-flight waits for the submission
+		const releaseRevalidations = holdRevalidations();
 		try {
 			if (act) {
 				const input: RemoteActionInput = {
@@ -241,7 +238,7 @@ export function useFetcher<T = unknown>(
 				throw new Error("No action to submit to");
 			}
 		} finally {
-			setPendingSubmissionCount((count) => Math.max(0, count - 1));
+			releaseRevalidations();
 			settle(fetcherSlot);
 		}
 	};

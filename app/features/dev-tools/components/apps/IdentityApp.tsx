@@ -12,10 +12,10 @@ import { SendouSection } from "~/components/elements/Section";
 import { Input } from "~/components/Input";
 import { Search, UserRound } from "~/components/icons/lucide";
 import { useUser } from "~/features/auth/core/user";
-import type { SearchLoaderData } from "~/features/search/routes/search";
-import { searchSearchParams } from "~/features/search/search-search-params";
+import * as searchQueries from "~/features/search/api/search-queries";
 import { useFetcher } from "~/glue/fetcher";
 import { useDebounce } from "~/hooks/useDebounce";
+import { logger } from "~/utils/logger";
 import type { DevApp } from "../../dev-tools-types";
 import { DEV_IDENTITY_URL, logInAsUrl } from "../../dev-tools-urls";
 import type { DevIdentityLoaderData } from "../../routes/dev.identity";
@@ -184,26 +184,29 @@ function UserLink(props: {
 
 function UserSearch(props: { returnTo: string }) {
 	const [query, setQuery] = createSignal("");
-	const fetcher = useFetcher<SearchLoaderData>();
+	const [searchData, setSearchData] = createSignal<searchQueries.SearchData>();
+	let latestSearch = 0;
 
 	useDebounce(
 		() => {
-			if (query().trim()) {
-				void fetcher.load(
-					searchSearchParams.href("/search", {
-						q: query().trim(),
-						type: "users",
-						limit: 8,
-					}),
+			if (!query().trim()) return;
+
+			const searchId = ++latestSearch;
+			void searchQueries
+				.search({ query: query().trim(), type: "users", limit: 8 })
+				.then(
+					(data) => {
+						if (searchId === latestSearch) setSearchData(() => data);
+					},
+					(error) => logger.warn("Search failed", error),
 				);
-			}
 		},
 		SEARCH_DEBOUNCE_MS,
 		() => query(),
 	);
 
 	const users = () => {
-		const data = fetcher.data();
+		const data = searchData();
 
 		return query().trim() && data
 			? data.results.flatMap((result) =>
@@ -238,7 +241,7 @@ function UserSearch(props: { returnTo: string }) {
 					</For>
 				</div>
 			) : null}
-			{query().trim() && fetcher.data() && users().length === 0 ? (
+			{query().trim() && searchData() && users().length === 0 ? (
 				<p class="no-results">No users found</p>
 			) : null}
 		</div>

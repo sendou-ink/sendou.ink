@@ -1,4 +1,4 @@
-import { createEffect, createSignal, For } from "solid-js";
+import { createSignal, For } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import {
 	type SelectKey,
@@ -11,14 +11,13 @@ import { X } from "~/components/icons/lucide";
 import * as PlanChrome from "~/features/map-planner/core/PlanChrome";
 import type { PlanEditor } from "~/features/map-planner/core/PlanEditor";
 import { useDerived } from "~/features/map-planner/hooks/useDerived";
-import { useActionSubmit } from "~/hooks/useActionSubmit";
 import { useExternalStore } from "~/hooks/useExternalStore";
+import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
+import * as mutations from "../api/map-notes-mutations";
 import * as MapNote from "../core/MapNote";
 import { MAP_NOTE } from "../map-notes-constants";
-import { mapNotesActionSchema } from "../map-notes-schemas";
-import { MAP_NOTES_URL } from "../map-notes-urls";
 import styles from "./NotePanel.module.css";
 
 const TOAST_TIMEOUT_MS = 5000;
@@ -124,28 +123,10 @@ export function useMapNoteSaving(options: {
 	editor: PlanEditor;
 	onSaved: () => void;
 }) {
-	const { submit, fetcher, state } = useActionSubmit(mapNotesActionSchema, {
-		action: MAP_NOTES_URL,
-		encType: "application/json",
-	});
-	let handledData: unknown;
-
-	createEffect(
-		() => fetcher.data(),
-		(data) => {
-			if (!data || data === handledData) return;
-
-			handledData = data;
-			toastQueue.add(
-				{ message: "Note saved", variant: "success" },
-				{ timeout: TOAST_TIMEOUT_MS },
-			);
-			options.onSaved();
-		},
-	);
+	const saveNote = useMutation(mutations.saveMapNote);
 
 	return {
-		isSaving: () => state() !== "idle",
+		isSaving: saveNote.pending,
 		save: (texts: NoteTexts, visibility: MapNote.Visibility) => {
 			const drafts = MapNote.draftsOf(options.editor.getPlan(), texts);
 			const tooBigIndex = drafts.findIndex((draft) => !MapNote.fits(draft));
@@ -157,7 +138,15 @@ export function useMapNoteSaving(options: {
 				return;
 			}
 
-			submit("SAVE_NOTE", { tabs: drafts, visibility });
+			void saveNote({ tabs: drafts, visibility }).then((saved) => {
+				if (!saved) return;
+
+				toastQueue.add(
+					{ message: "Note saved", variant: "success" },
+					{ timeout: TOAST_TIMEOUT_MS },
+				);
+				options.onSaved();
+			});
 		},
 	};
 }

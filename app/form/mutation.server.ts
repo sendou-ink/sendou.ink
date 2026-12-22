@@ -60,6 +60,24 @@ export function defineMutation<TSchema extends AnySyncSchema, TResult>(
 }
 
 /**
+ * {@link defineMutation} for what a logged out visitor may do too, e.g. a preference kept in a cookie.
+ *
+ * @example
+ * export const setTheme = definePublicMutation(themeSchema, async (theme) => …);
+ */
+export function definePublicMutation<TSchema extends AnySyncSchema, TResult>(
+	schema: TSchema,
+	handler: (input: v.InferOutput<TSchema>) => Promise<TResult>,
+) {
+	return async (input: MutationInput<TSchema>): Promise<TResult> => {
+		const parsed = v.safeParse(schema, input);
+		if (!parsed.success) badRequest();
+
+		return handler(parsed.output);
+	};
+}
+
+/**
  * A mutation `SendouForm` calls with its values (its `mutation` prop), parsed with `schema` before `handler` runs:
  * invalid values answer with the field errors the form shows next to its fields.
  */

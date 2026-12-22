@@ -89,6 +89,7 @@ export function AvatarAccessoryEditor(props: AvatarAccessoryEditorProps) {
 		>
 			<div
 				class={styles.stage}
+				// biome-ignore lint/a11y/noNoninteractiveTabindex: the stage is moved with the arrow keys, an application region
 				tabindex={0}
 				role="application"
 				aria-label={t("user:avatarAccessory.stageLabel")}

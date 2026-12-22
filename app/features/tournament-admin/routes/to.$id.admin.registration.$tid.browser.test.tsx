@@ -1,5 +1,5 @@
-import { createSignal, Loading } from "solid-js";
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { Loading } from "solid-js";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { TournamentProvider } from "~/features/tournament/tournament-context";
 import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
@@ -21,22 +21,8 @@ vi.mock("../api/tournament-admin-queries", () => ({
 	tournamentImportableTeams: async () => ({ teams: [] }),
 }));
 
-// the search route is stood in for by the fetcher: a load answers the search
-vi.mock("~/glue/fetcher", () => ({
-	useFetcher: () => {
-		const [data, setData] = createSignal<unknown>(undefined);
-
-		return {
-			state: () => "idle",
-			data,
-			submit: async () => {},
-			load: async (href: string) => {
-				setData(() => searchResponse(href));
-			},
-		};
-	},
-	pendingFetchers: () => 0,
-	pendingSubmissions: () => 0,
+vi.mock("~/features/search/api/search-queries", () => ({
+	search: async ({ query }: { query: string }) => searchResponse(query),
 }));
 
 const tournament = {
@@ -67,9 +53,8 @@ const SEARCHABLE_USERS = [
 	},
 ];
 
-function searchResponse(href: string) {
-	// biome-ignore lint/plugin: stub standing in for the real search route, reading the request the component built
-	const query = new URL(href, window.location.href).searchParams.get("q") ?? "";
+/** Stands in for the search query: users found by their id or name. */
+function searchResponse(query: string) {
 	return {
 		query,
 		type: "users",
@@ -95,13 +80,6 @@ function renderPage() {
 
 beforeEach(() => {
 	registrationMock.actionCallCount = 0;
-	vi.stubGlobal("fetch", async (input: RequestInfo | URL) =>
-		Response.json(searchResponse(String(input))),
-	);
-});
-
-afterEach(() => {
-	vi.unstubAllGlobals();
 });
 
 const CAPTAIN_NOT_A_MEMBER_ERROR = "The captain must be one of the players";

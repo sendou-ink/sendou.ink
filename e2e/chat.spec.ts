@@ -5,7 +5,7 @@ import { sendouQMatchPage } from "~/utils/urls";
 import {
 	chatHistoryStatus,
 	fetchChatRooms,
-	fetchOwnCustomImageIds,
+	fetchSentCustomImageIds,
 	holdEventStream,
 	postChatMessageStatus,
 	slowMessageSends,
@@ -92,7 +92,7 @@ test.describe("Chat", () => {
 
 		const {
 			stickerIds: [stickerId],
-		} = await fetchOwnCustomImageIds(page);
+		} = await fetchSentCustomImageIds(page, match.chatRoomId!);
 		expect(
 			await postChatMessageStatus(other.page, {
 				roomId: match.chatRoomId!,
@@ -131,7 +131,7 @@ test.describe("Chat", () => {
 
 		const {
 			emoteIds: [emoteId],
-		} = await fetchOwnCustomImageIds(page);
+		} = await fetchSentCustomImageIds(page, match.chatRoomId!);
 		expect(
 			await postChatMessageStatus(other.page, {
 				roomId: match.chatRoomId!,

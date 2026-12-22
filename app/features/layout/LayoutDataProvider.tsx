@@ -34,8 +34,8 @@ interface LayoutDataContextValue {
 	sidebar: Accessor<LayoutData["sidebar"]>;
 	globalStatus: Accessor<LayoutData["globalStatus"]>;
 	buildCommit: Accessor<LayoutData["buildCommit"]>;
-	/** Refetches the app shell data, without touching the page's own loaders. */
-	refresh: () => void;
+	/** Refetches the app shell data, without touching the page's own loaders. Resolves once it has landed (or failed, keeping the last data). */
+	refresh: () => Promise<void>;
 }
 
 const LayoutDataContext = createContext<LayoutDataContextValue>({
@@ -43,7 +43,7 @@ const LayoutDataContext = createContext<LayoutDataContextValue>({
 	sidebar: () => undefined,
 	globalStatus: () => undefined,
 	buildCommit: () => undefined,
-	refresh: () => {},
+	refresh: async () => {},
 });
 
 /**
@@ -105,7 +105,7 @@ export function LayoutDataProvider(props: {
 		sidebar: () => newest().sidebar,
 		globalStatus: () => newest().globalStatus,
 		buildCommit: () => newest().buildCommit,
-		refresh: () => void refresh(),
+		refresh,
 	};
 
 	return <LayoutDataContext value={value}>{props.children}</LayoutDataContext>;

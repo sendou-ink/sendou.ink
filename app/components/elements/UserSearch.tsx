@@ -1,7 +1,6 @@
-import { type Accessor, createEffect, omit } from "solid-js";
-import type { SearchLoaderData } from "~/features/search/routes/search";
-import { searchSearchParams } from "~/features/search/search-search-params";
-import { useFetcher } from "~/glue/fetcher";
+import { type Accessor, createEffect, createSignal, omit } from "solid-js";
+import * as searchQueries from "~/features/search/api/search-queries";
+import { logger } from "~/utils/logger";
 import { Avatar } from "../Avatar";
 import {
 	SearchSelect,
@@ -12,7 +11,7 @@ import {
 import { useEntitySearch } from "./useEntitySearch";
 
 export type UserSearchResult = Extract<
-	NonNullable<SearchLoaderData>["results"][number],
+	NonNullable<searchQueries.SearchData>["results"][number],
 	{ type: "user" }
 >;
 
@@ -26,13 +25,8 @@ export function UserSearch(props: UserSearchProps) {
 	const rest = omit(props, "initialUserId", "onChange", "ref");
 	const initialUser = useInitialUser(() => props.initialUserId);
 
-	const search = useEntitySearch<UserSearchResult>({
-		buildUrl: (query) =>
-			searchSearchParams.href("/search", {
-				q: query,
-				type: "users",
-				limit: 6,
-			}),
+	const search = useEntitySearch({
+		load: (query) => searchQueries.search({ query, type: "users", limit: 6 }),
 		parseResults: parseUserResults,
 		initialItem: initialUser,
 		initialSelectedId: () => props.initialUserId,
@@ -54,10 +48,9 @@ export function UserSearch(props: UserSearchProps) {
 }
 
 function parseUserResults(
-	data: unknown,
+	searchData: searchQueries.SearchData | undefined,
 	query: string,
 ): UserSearchResult[] | null {
-	const searchData = data as SearchLoaderData;
 	if (!searchData || searchData.query !== query) return null;
 	return searchData.results.filter(
 		(result): result is UserSearchResult => result.type === "user",
@@ -68,23 +61,27 @@ function parseUserResults(
 function useInitialUser(
 	initialUserId: Accessor<number | undefined>,
 ): Accessor<UserSearchResult | undefined> {
-	const fetcher = useFetcher<SearchLoaderData>();
+	const [initialUser, setInitialUser] = createSignal<UserSearchResult>();
 	let hasLoaded = false;
 
 	createEffect(initialUserId, (userId) => {
-		if (!userId || hasLoaded) {
-			return;
-		}
+		if (!userId || hasLoaded) return;
+
 		hasLoaded = true;
-		void fetcher.load(`/search?q=${userId}&type=users&limit=1`);
+		void searchQueries
+			.search({ query: String(userId), type: "users", limit: 1 })
+			.then(
+				(data) =>
+					setInitialUser(() =>
+						data?.results.find(
+							(result): result is UserSearchResult => result.type === "user",
+						),
+					),
+				(error) => logger.warn("Loading the preselected user failed", error),
+			);
 	});
 
-	return () =>
-		fetcher
-			.data()
-			?.results.find(
-				(result): result is UserSearchResult => result.type === "user",
-			);
+	return initialUser;
 }
 
 function UserItem(props: { item: UserSearchResult }) {

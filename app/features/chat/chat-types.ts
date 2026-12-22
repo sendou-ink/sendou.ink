@@ -91,7 +91,7 @@ export type MessageCustomImage =
 	| (CustomChatImage & { removed: false })
 	| { id: number; removed: true };
 
-/** What a link embed's card shows, for the link kinds loaded from `/link-embed/*` (see `LinkEmbeds`). */
+/** What a link embed's card shows, for the link kinds whose data is loaded (`linkEmbed` of the chat queries, see `LinkEmbeds`). */
 export type LinkEmbedData =
 	| { type: "user"; card: UserCardData }
 	| {

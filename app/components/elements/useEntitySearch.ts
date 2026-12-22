@@ -1,6 +1,7 @@
 import { type Accessor, createMemo, createSignal } from "solid-js";
 import { SEARCH_DEBOUNCE_MS } from "~/features/search/search-constants";
 import { useDebounce } from "~/hooks/useDebounce";
+import { logger } from "~/utils/logger";
 
 /** Sentinel items rendered in place of real results while loading, when empty or when the search failed. */
 type EntitySearchPlaceholder =
@@ -10,12 +11,12 @@ type EntitySearchPlaceholder =
 
 type EntitySearchItem<TItem> = TItem | EntitySearchPlaceholder;
 
-interface UseEntitySearchArgs<TItem extends { id: number }> {
-	/** Builds the loader URL queried (debounced) as the user types. */
-	buildUrl: (query: string) => string;
-	/** Return `null` when the data does not (yet) correspond to the query, showing a placeholder, or `"UNAVAILABLE"` when the search failed. */
+interface UseEntitySearchArgs<TItem extends { id: number }, TData> {
+	/** Searches (debounced) as the user types, e.g. with a search query. */
+	load: (query: string) => Promise<TData>;
+	/** Return `null` when the data does not (yet) correspond to the query (`undefined` before the first load or after a failed one), showing a placeholder, or `"UNAVAILABLE"` when the search failed. */
 	parseResults: (
-		data: unknown,
+		data: TData | undefined,
 		query: string,
 	) => TItem[] | null | "UNAVAILABLE";
 	/** renders the selection before it is picked from the results (e.g. when editing) */
@@ -36,8 +37,8 @@ export interface EntitySearch<TItem extends { id: number }> {
 }
 
 /** State + data fetching for the entity search selects (`UserSearch` etc.); pass the result as `SearchSelect`'s `search` prop. */
-export function useEntitySearch<TItem extends { id: number }>(
-	args: UseEntitySearchArgs<TItem>,
+export function useEntitySearch<TItem extends { id: number }, TData>(
+	args: UseEntitySearchArgs<TItem, TData>,
 ): EntitySearch<TItem> {
 	const [filterText, setFilterText] = createSignal("");
 	// a new preselected id selects it, its removal keeps the current selection
@@ -50,8 +51,7 @@ export function useEntitySearch<TItem extends { id: number }>(
 	const [pickedItem, setPickedItem] = createSignal<TItem | null>(null);
 	const [isOpen, setIsOpen] = createSignal(false);
 
-	// a plain fetch, not a fetcher: the searched resource routes (`/to/search`) can share a path with a page route (`/to/:id`)
-	const [queryData, setQueryData] = createSignal<unknown>(undefined);
+	const [queryData, setQueryData] = createSignal<TData | undefined>(undefined);
 
 	const query = createMemo(() => filterText().trim());
 
@@ -59,8 +59,9 @@ export function useEntitySearch<TItem extends { id: number }>(
 		() => {
 			const currentQuery = query();
 			if (!currentQuery) return;
-			void loadJson(args.buildUrl(currentQuery)).then((data) =>
-				setQueryData(() => data),
+			void args.load(currentQuery).then(
+				(data) => setQueryData(() => data),
+				(error) => logger.warn("Search failed", error),
 			);
 		},
 		SEARCH_DEBOUNCE_MS,
@@ -68,7 +69,7 @@ export function useEntitySearch<TItem extends { id: number }>(
 	);
 
 	// loads are not aborted when the query changes, so a slower stale response is ignored
-	const latestMatchingData = createMemo<unknown>((prev) => {
+	const latestMatchingData = createMemo<TData | undefined>((prev) => {
 		const data = queryData();
 		return args.parseResults(data, query()) === null ? prev : data;
 	});
@@ -115,15 +116,4 @@ function toEntitySearchItems<TItem extends { id: number }>(
 	if (parsed === "UNAVAILABLE") return [{ id: "UNAVAILABLE" }];
 	if (parsed.length === 0) return [{ id: "NO_RESULTS" }];
 	return parsed;
-}
-
-async function loadJson(url: string): Promise<unknown> {
-	try {
-		const response = await fetch(url);
-		if (!response.ok) return undefined;
-
-		return await response.json();
-	} catch {
-		return undefined;
-	}
 }

@@ -1,6 +1,5 @@
 import { omit } from "solid-js";
-import type { SearchLoaderData } from "~/features/search/routes/search";
-import { searchSearchParams } from "~/features/search/search-search-params";
+import * as searchQueries from "~/features/search/api/search-queries";
 import {
 	SearchSelect,
 	type SearchSelectFieldProps,
@@ -11,7 +10,7 @@ import teamSearchStyles from "./TeamSearch.module.css";
 import { useEntitySearch } from "./useEntitySearch";
 
 export type TeamSearchResult = Extract<
-	NonNullable<SearchLoaderData>["results"][number],
+	NonNullable<searchQueries.SearchData>["results"][number],
 	{ type: "team" }
 >;
 
@@ -25,13 +24,8 @@ interface TeamSearchProps extends SearchSelectFieldProps {
 export function TeamSearch(props: TeamSearchProps) {
 	const rest = omit(props, "initialTeam", "onChange", "ref");
 
-	const search = useEntitySearch<TeamSearchResult>({
-		buildUrl: (query) =>
-			searchSearchParams.href("/search", {
-				q: query,
-				type: "teams",
-				limit: 6,
-			}),
+	const search = useEntitySearch({
+		load: (query) => searchQueries.search({ query, type: "teams", limit: 6 }),
 		parseResults: parseTeamResults,
 		initialItem: () => props.initialTeam as TeamSearchResult | undefined,
 		initialSelectedId: () => props.initialTeam?.id,
@@ -52,10 +46,9 @@ export function TeamSearch(props: TeamSearchProps) {
 }
 
 function parseTeamResults(
-	data: unknown,
+	searchData: searchQueries.SearchData | undefined,
 	query: string,
 ): TeamSearchResult[] | null {
-	const searchData = data as SearchLoaderData;
 	if (!searchData || searchData.query !== query) return null;
 	return searchData.results.filter(
 		(result): result is TeamSearchResult => result.type === "team",

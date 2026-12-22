@@ -90,6 +90,20 @@ vi.mock("~/features/user-card/api/user-card-friendship-queries", () => ({
 	}),
 }));
 
+// stands in for the chat's server functions: the own custom images the pickers load and the link embeds
+const chatQueriesServer = vi.hoisted(() => ({
+	ownImages: { stickers: [], emotes: [] } as {
+		stickers: { id: number; name: string; fileName: string }[];
+		emotes: { id: number; name: string; fileName: string }[];
+	},
+	linkEmbed: async (_path: string): Promise<unknown> => null,
+}));
+
+vi.mock("~/features/chat/api/chat-queries", () => ({
+	ownCustomChatImages: async () => chatQueriesServer.ownImages,
+	linkEmbed: (path: string) => chatQueriesServer.linkEmbed(path),
+}));
+
 const setReadyState = (next: EventsReadyState) => readyStateStore.set(next);
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -108,6 +122,8 @@ afterEach(() => {
 	currentUser.id = null;
 	currentUser.roles = [];
 	PersistedState.write(cooldownsPersisted, {});
+	chatQueriesServer.ownImages = { stickers: [], emotes: [] };
+	chatQueriesServer.linkEmbed = async () => null;
 	vi.restoreAllMocks();
 });
 
@@ -942,21 +958,16 @@ describe("Chat", () => {
 				{ id: 5, name: "Booyah wow", fileName: "chat-sticker-1-1-a.gif" },
 				{ id: 6, name: "Party", fileName: "chat-sticker-1-2-b.png" },
 			];
-			// stand-in for the `/api/chat/custom-images` resource route the picker loads on focus
-			const ownStickersRoute = {
-				path: "/api/chat/custom-images",
-				loader: () => ({ stickers: OWN_STICKERS, emotes: [] }),
+			const serveOwnStickers = () => {
+				chatQueriesServer.ownImages = { stickers: OWN_STICKERS, emotes: [] };
 			};
 
 			test("a supporter's own stickers are listed first and sent by their id", async () => {
 				currentUser.id = ALICE.id;
 				currentUser.roles = ["SUPPORTER"];
 				const onSend = vi.fn();
-				const screen = await renderChat(
-					[],
-					{ onSend },
-					{ extraRoutes: [ownStickersRoute] },
-				);
+				serveOwnStickers();
+				const screen = await renderChat([], { onSend });
 				await composerOf(screen).click();
 
 				await userEvent.keyboard("+boo");
@@ -973,11 +984,8 @@ describe("Chat", () => {
 
 			test("someone who isn't a supporter gets only the built-in stickers", async () => {
 				currentUser.id = ALICE.id;
-				const screen = await renderChat(
-					[],
-					{},
-					{ extraRoutes: [ownStickersRoute] },
-				);
+				serveOwnStickers();
+				const screen = await renderChat([]);
 				await composerOf(screen).click();
 
 				await userEvent.keyboard("+");
@@ -1213,21 +1221,16 @@ describe("Chat", () => {
 				{ id: 5, name: "splat_party", fileName: "chat-emote-1-1-party.png" },
 				{ id: 6, name: "joy", fileName: "chat-emote-1-2-joy.png" },
 			];
-			// stand-in for the `/api/chat/custom-images` resource route the pickers load on focus
-			const ownEmotesRoute = {
-				path: "/api/chat/custom-images",
-				loader: () => ({ stickers: [], emotes: OWN_EMOTES }),
+			const serveOwnEmotes = () => {
+				chatQueriesServer.ownImages = { stickers: [], emotes: OWN_EMOTES };
 			};
 
 			const renderAsSupporter = async () => {
 				currentUser.id = ALICE.id;
 				currentUser.roles = ["SUPPORTER"];
 				const onSend = vi.fn();
-				const screen = await renderChat(
-					[],
-					{ onSend },
-					{ extraRoutes: [ownEmotesRoute] },
-				);
+				serveOwnEmotes();
+				const screen = await renderChat([], { onSend });
 				const composer = composerOf(screen);
 				await composer.click();
 
@@ -1290,11 +1293,8 @@ describe("Chat", () => {
 
 			test("someone who isn't a supporter gets no custom emotes", async () => {
 				currentUser.id = ALICE.id;
-				const screen = await renderChat(
-					[],
-					{},
-					{ extraRoutes: [ownEmotesRoute] },
-				);
+				serveOwnEmotes();
+				const screen = await renderChat([]);
 				await composerOf(screen).click();
 
 				await userEvent.keyboard(":splat");
@@ -1860,17 +1860,16 @@ describe("Chat", () => {
 	});
 
 	describe("link embeds", () => {
-		const embedRoute = (
+		const serveEmbed = (
 			embed: LinkEmbedData | null,
 			{ onLoad, until }: { onLoad?: () => void; until?: Promise<void> } = {},
-		): TestRoute => ({
-			path: "/link-embed/*",
-			loader: async () => {
+		) => {
+			chatQueriesServer.linkEmbed = async () => {
 				onLoad?.();
 				await until;
-				return { embed };
-			},
-		});
+				return embed;
+			};
+		};
 
 		const MATCH_EMBED: LinkEmbedData = {
 			type: "tournamentMatch",
@@ -1886,6 +1885,7 @@ describe("Chat", () => {
 		};
 
 		test("a tournament match link gets a card with a header, the scoreboard and a footer link", async () => {
+			serveEmbed(MATCH_EMBED);
 			const screen = await renderChat(
 				[
 					createMessage({
@@ -1893,7 +1893,6 @@ describe("Chat", () => {
 					}),
 				],
 				{},
-				{ extraRoutes: [embedRoute(MATCH_EMBED)] },
 			);
 
 			const embeds = screen.getByTestId("chat-link-embeds");
@@ -1918,10 +1917,10 @@ describe("Chat", () => {
 			const until = new Promise<void>((resolve) => {
 				finishLoading = resolve;
 			});
+			serveEmbed(MATCH_EMBED, { until });
 			const screen = await renderChat(
 				[createMessage({ contents: `${Config.siteDomain}/to/3/matches/4` })],
 				{},
-				{ extraRoutes: [embedRoute(MATCH_EMBED, { until })] },
 			);
 
 			const embeds = screen.getByTestId("chat-link-embeds");
@@ -1945,19 +1944,15 @@ describe("Chat", () => {
 				customUrl: null,
 				avatar: null,
 			}));
+			serveEmbed({
+				type: "team",
+				name: "Team Olive",
+				avatarUrl: null,
+				members,
+			});
 			const screen = await renderChat(
 				[createMessage({ contents: `${Config.siteDomain}/t/team-olive` })],
 				{},
-				{
-					extraRoutes: [
-						embedRoute({
-							type: "team",
-							name: "Team Olive",
-							avatarUrl: null,
-							members,
-						}),
-					],
-				},
 			);
 
 			const embeds = screen.getByTestId("chat-link-embeds");
@@ -1969,10 +1964,10 @@ describe("Chat", () => {
 
 		test("a user link's card opens their mini profile from its footer", async () => {
 			const bob = userCardData({ id: 2, username: "Bob" });
+			serveEmbed({ type: "user", card: bob });
 			const screen = await renderChat(
 				[createMessage({ contents: `ask ${Config.siteDomain}/u/bob` })],
 				{},
-				{ extraRoutes: [embedRoute({ type: "user", card: bob })] },
 			);
 
 			const embeds = screen.getByTestId("chat-link-embeds");
@@ -1992,10 +1987,10 @@ describe("Chat", () => {
 			const onLoad = vi.fn();
 			const path =
 				"/analyzer?weapon=40&build=CB,ISM,ISM,SSU,NS,SSU,SSU,ISM,SJ,QR,QR,RSU";
+			serveEmbed(null, { onLoad });
 			const screen = await renderChat(
 				[createMessage({ contents: `${Config.siteDomain}${path}` })],
 				{},
-				{ extraRoutes: [embedRoute(null, { onLoad })] },
 			);
 
 			const embeds = screen.getByTestId("chat-link-embeds");
@@ -2031,10 +2026,10 @@ describe("Chat", () => {
 
 		test("a link with nothing to show gets no card", async () => {
 			const onLoad = vi.fn();
+			serveEmbed(null, { onLoad });
 			const screen = await renderChat(
 				[createMessage({ contents: `${Config.siteDomain}/to/404` })],
 				{},
-				{ extraRoutes: [embedRoute(null, { onLoad })] },
 			);
 
 			await expect.poll(() => onLoad).toHaveBeenCalled();

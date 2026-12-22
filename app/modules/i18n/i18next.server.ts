@@ -58,7 +58,7 @@ const i18nAsyncLocalStorage = new AsyncLocalStorage<I18nStore>();
 
 /**
  * Detects the site's language and the language of in-game names, then sets up the request-scoped i18next
- * instance behind {@link getLocale} and {@link getServerTFunction}. A language picked via search param is
+ * instance behind {@link getLocale}. A language picked via search param is
  * remembered in a cookie. Without an explicit pick in-game names follow the site's language preferences, which
  * can have a game language even when the site has no translation for it.
  */
@@ -134,19 +134,6 @@ export function getLocale(): LanguageCode {
 /** The language of in-game names (weapons, stages etc.) detected for the current request. */
 export function getGameLanguage(): GameLanguageCode {
 	return currentStore().gameLanguage;
-}
-
-/** `TFunction` bound to the request's locale and the given namespaces (all in-memory, no async loading). */
-export function getServerTFunction<
-	N extends
-		| FlatNamespace
-		| readonly [FlatNamespace, ...FlatNamespace[]] = DefaultNamespace,
->(namespaces?: N): TFunction<FallbackNs<N>> {
-	const { instance, locale } = currentStore();
-	return instance.getFixedT(
-		locale,
-		namespaces as Namespace,
-	) as unknown as TFunction<FallbackNs<N>>;
 }
 
 /**

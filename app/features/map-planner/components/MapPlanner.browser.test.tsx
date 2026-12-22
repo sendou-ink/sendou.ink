@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { toastQueue } from "~/components/elements/Toast";
 import type { MapNoteTabDraft } from "~/features/map-notes/core/MapNote";
-import { MAP_NOTES_URL } from "~/features/map-notes/map-notes-urls";
 import * as PersistedState from "~/modules/persisted-state/persisted-state";
 import type { LoggedInUser } from "~/root-loader.server";
 import { render } from "~/utils/test-render";
@@ -13,6 +12,16 @@ import { autosavedPlanPersisted } from "../plans-persisted";
 import { planLinkPath } from "../plans-urls";
 import { planOf, typicalPlan } from "../tests/fixtures";
 import { MapPlanner } from "./MapPlanner";
+
+/** What the planner sent to be saved as notes, standing in for the mutation. */
+const savedNotes = vi.hoisted(() => [] as unknown[]);
+
+vi.mock("~/features/map-notes/api/map-notes-mutations", () => ({
+	saveMapNote: async (note: unknown) => {
+		savedNotes.push(note);
+		return { noteId: 1 };
+	},
+}));
 
 afterEach(() => {
 	vi.restoreAllMocks();
@@ -668,22 +677,13 @@ describe("MapPlanner note saving", () => {
 			autosavedPlanPersisted,
 			PlanEncoding.encode(planOf(...boards)),
 		);
-		const saved: unknown[] = [];
-		const fetchMock = vi.spyOn(window, "fetch");
-		fetchMock.mockImplementation(async (input, init) => {
-			if (String(input).endsWith(MAP_NOTES_URL) && init?.method === "POST") {
-				// stub action standing in for the route's, recording what is sent
-				saved.push(JSON.parse(String(init.body)));
-				return Response.json({ noteId: 1 });
-			}
-			throw new Error(`Unexpected fetch of ${String(input)}`);
-		});
+		savedNotes.length = 0;
 		const screen = await render(() => <MapPlanner noteTeams={noteTeams} />, {
 			history: "browser",
 			user: { id: 1, roles: [] } as unknown as LoggedInUser,
 		});
 
-		return { screen, saved };
+		return { screen, saved: savedNotes };
 	}
 
 	test("is not offered to a logged out user", async () => {
@@ -712,12 +712,10 @@ describe("MapPlanner note saving", () => {
 			.element(screen.getByTestId("map-note-panel"))
 			.not.toBeInTheDocument();
 		expect(saved).toHaveLength(1);
-		const { _action, tabs, visibility } = saved[0] as {
-			_action: string;
+		const { tabs, visibility } = saved[0] as {
 			tabs: MapNoteTabDraft[];
 			visibility: unknown;
 		};
-		expect(_action).toBe("SAVE_NOTE");
 		expect(visibility).toEqual({ type: "PRIVATE" });
 		expect(tabs.map((tab) => tab.text)).toEqual([null, "Push right first"]);
 		expect(tabs.map((tab) => planStageId(tab.plan))).toEqual([

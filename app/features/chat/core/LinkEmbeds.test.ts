@@ -201,17 +201,17 @@ describe("LinkEmbeds.forText", () => {
 	});
 });
 
-describe("LinkEmbeds.resourceUrl", () => {
+describe("LinkEmbeds.canonicalPath", () => {
 	test.each([
 		{
 			target: { type: "user", identifier: "a b" } as const,
-			expected: "/link-embed/u/a%20b",
+			expected: "/u/a%20b",
 		},
 		{
 			target: { type: "tournamentMatch", tournamentId: 1, matchId: 2 } as const,
-			expected: "/link-embed/to/1/matches/2",
+			expected: "/to/1/matches/2",
 		},
 	])("$expected", ({ target, expected }) => {
-		expect(LinkEmbeds.resourceUrl(target)).toBe(expected);
+		expect(LinkEmbeds.canonicalPath(target)).toBe(expected);
 	});
 });

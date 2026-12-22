@@ -11,6 +11,7 @@ import {
 	Loading,
 	lazy,
 	omit,
+	onFlush,
 	onSettled,
 	Show,
 } from "solid-js";
@@ -22,9 +23,9 @@ import { FriendMenu } from "~/features/friends/components/FriendMenu";
 import * as FriendOrder from "~/features/friends/core/FriendOrder";
 import { useLiveFriendOrder } from "~/features/friends/friends-hooks";
 import { useGlobalStatus } from "~/features/global-status/GlobalStatusProvider";
+import * as layoutMutations from "~/features/layout/api/layout-mutations";
 import { useLayoutData } from "~/features/layout/LayoutDataProvider";
 import { OwnPresencePopover } from "~/features/presence/components/OwnPresencePopover";
-import { useFetcher } from "~/glue/fetcher";
 import { useMatches } from "~/glue/matches";
 import { useRelativeDayFormat } from "~/hooks/intl/useRelativeDayFormat";
 import { useClosePopoversOnNavigation } from "~/hooks/useClosePopoversOnNavigation";
@@ -126,14 +127,12 @@ function flattenBreadcrumbs(
 
 function useSideNavCollapsed(initialCollapsed: Accessor<boolean>) {
 	const [collapsed, setCollapsed] = createSignal(() => initialCollapsed());
-	const fetcher = useFetcher();
+	const persistCollapsed = useMutation(layoutMutations.setSideNavCollapsed);
 
 	const setCollapsedAndPersist = (value: boolean) => {
-		setCollapsed(value);
-		void fetcher.submit(
-			{ collapsed: String(value) },
-			{ method: "post", action: SIDENAV_ACTION },
-		);
+		// collapses now, not once the cookie is set
+		onFlush(() => setCollapsed(value));
+		void persistCollapsed(value);
 	};
 
 	return [collapsed, setCollapsedAndPersist] as const;

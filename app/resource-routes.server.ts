@@ -69,7 +69,6 @@ export const resourceRoutes: Record<ResourcePattern, ResourceRouteEntry> = {
 	"/events.ics": {
 		load: () => import("./features/calendar/routes/events.ics"),
 	},
-	"/search": { load: () => import("./features/search/routes/search") },
 	"/trophies/:id/wins/:userId": {
 		load: () => import("./features/trophies/routes/trophies.$id.wins.$userId"),
 	},
@@ -92,10 +91,6 @@ export const resourceRoutes: Record<ResourcePattern, ResourceRouteEntry> = {
 	},
 	"/calendar.ics": {
 		load: () => import("./features/calendar/routes/calendar.ics"),
-	},
-	"/map-notes": { load: () => import("./features/map-notes/routes/map-notes") },
-	"/to/search": {
-		load: () => import("./features/tournament/routes/to.search"),
 	},
 	"/to/:id/stations/display/stream": {
 		load: () =>
@@ -149,12 +144,6 @@ export const resourceRoutes: Record<ResourcePattern, ResourceRouteEntry> = {
 	"/api/chat/rooms/:id/mentions/seen": {
 		load: () =>
 			import("./features/chat/routes/api.chat.rooms.$id.mentions.seen"),
-	},
-	"/api/chat/custom-images": {
-		load: () => import("./features/chat/routes/api.chat.custom-images"),
-	},
-	"/link-embed/*": {
-		load: () => import("./features/chat/routes/link-embed.$"),
 	},
 	"/api/voice/rooms/:id": {
 		load: () => import("./features/voice/routes/api.voice.rooms.$id"),
@@ -306,7 +295,6 @@ export const resourceRoutes: Record<ResourcePattern, ResourceRouteEntry> = {
 	"/short/:customUrl": {
 		load: () => import("./features/user-page/routes/short.$customUrl"),
 	},
-	"/theme": { load: () => import("./features/theme/routes/theme") },
 	"/auth": { load: () => import("./features/auth/routes/auth") },
 	"/auth/callback": {
 		load: () => import("./features/auth/routes/auth.callback"),

@@ -1,3 +1,4 @@
+import { query } from "@solidjs/router";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import * as PlanDocument from "~/features/map-planner/core/PlanDocument";
 import type { PlanPlayback } from "~/features/map-planner/core/PlanPlayback";
@@ -5,16 +6,44 @@ import { planLinkPath } from "~/features/map-planner/plans-urls";
 import { planOf, typicalPlan } from "~/features/map-planner/tests/fixtures";
 import type { LoggedInUser } from "~/root-loader.server";
 import { render } from "~/utils/test-render";
+import type * as queries from "../api/map-notes-queries";
 import * as MapNote from "../core/MapNote";
-import { MAP_NOTES_URL } from "../map-notes-urls";
-import type { MapNotesLoaderData } from "../routes/map-notes";
 import { MapNoteList } from "./MapNoteList";
 
 const UNDRAWABLE_PLAN = "undrawable";
 const VIEWER = { id: 1, username: "Viewer", customUrl: null, avatar: null };
 const TEAMMATE = { id: 2, username: "Teammate", customUrl: null, avatar: null };
 
-vi.mock("../routes/map-notes", () => ({}));
+/** What the server has, deleting taking from it; it answers the list once `answered` settles. */
+const notesServer = vi.hoisted(() => ({
+	notes: [] as unknown[],
+	answered: Promise.resolve(),
+	loadedStageIds: [] as number[],
+}));
+
+vi.mock("../api/map-notes-queries", async () => {
+	const router = await import("@solidjs/router");
+
+	return {
+		mapNotes: router.query(async (stageId: number) => {
+			notesServer.loadedStageIds.push(stageId);
+			await notesServer.answered;
+			return notesServer.notes;
+		}, "mapNotes"),
+	};
+});
+vi.mock("../api/map-notes-mutations", async () => {
+	const { revalidate } = await import("@solidjs/router");
+
+	return {
+		deleteMapNote: async (noteId: number) => {
+			notesServer.notes = notesServer.notes.filter(
+				(note) => (note as ListedNote).id !== noteId,
+			);
+			await revalidate("mapNotes");
+		},
+	};
+});
 /** The canvas left out: a viewer whose plan is on screen at once. */
 vi.mock("~/features/map-planner/canvas/PlanViewer", () => ({
 	create: ({
@@ -31,7 +60,7 @@ vi.mock("~/features/map-planner/canvas/PlanViewer", () => ({
 	},
 }));
 
-type ListedNote = MapNotesLoaderData["notes"][number];
+type ListedNote = Awaited<ReturnType<typeof queries.mapNotes>>[number];
 type MapNoteTab = ListedNote["tabs"][number];
 
 let nextTabId = 1;
@@ -56,39 +85,20 @@ const noteOf = (id: number, ...tabs: MapNoteTab[]): ListedNote => ({
 });
 
 afterEach(() => {
+	// every test's list is a fresh load of the stage
+	query.clear();
 	vi.restoreAllMocks();
 	window.history.replaceState(null, "", "/");
 });
 
-/**
- * The list of a stage with the notes as what the server has, deleting taking them from it.
- * The server answers once `answered` settles.
- */
+/** The list of a stage with the notes as what the server has, which answers once `answered` settles. */
 async function renderList(
 	savedNotes: ListedNote[],
 	answered = Promise.resolve(),
 ) {
-	let notes = savedNotes;
-	const loaded: string[] = [];
-	vi.spyOn(window, "fetch").mockImplementation(async (input, init) => {
-		const url = new URL(String(input), window.location.href);
-		if (url.pathname !== MAP_NOTES_URL) {
-			throw new Error(`Unexpected fetch of ${url.href}`);
-		}
-
-		if (init?.method === "POST") {
-			// stub action standing in for the route's, deleting from the stubbed notes
-			const body = init.body;
-			const fields =
-				body instanceof FormData ? body : new URLSearchParams(String(body));
-			notes = notes.filter((note) => note.id !== Number(fields.get("noteId")));
-			return new Response(null);
-		}
-
-		loaded.push(url.search);
-		await answered;
-		return Response.json({ notes });
-	});
+	notesServer.notes = savedNotes;
+	notesServer.answered = answered;
+	notesServer.loadedStageIds = [];
 
 	const screen = await render(
 		() => (
@@ -99,15 +109,15 @@ async function renderList(
 		{ user: { id: VIEWER.id } as LoggedInUser },
 	);
 
-	return { screen, loaded };
+	return { screen, loadedStageIds: notesServer.loadedStageIds };
 }
 
 describe("MapNoteList", () => {
 	test("loads the notes of its stage", async () => {
-		const { screen, loaded } = await renderList([noteOf(1, tabOf())]);
+		const { screen, loadedStageIds } = await renderList([noteOf(1, tabOf())]);
 
 		await expect.element(screen.getByTestId("map-note")).toBeInTheDocument();
-		expect(loaded).toEqual(["?stage=3"]);
+		expect(loadedStageIds).toEqual([3]);
 	});
 
 	test("shows a spinner until the notes arrive", async () => {

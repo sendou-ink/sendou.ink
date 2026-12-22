@@ -7,32 +7,26 @@ import * as PlanEncoding from "~/features/map-planner/core/PlanEncoding";
 import { planOf, typicalPlan } from "~/features/map-planner/tests/fixtures";
 import {
 	assertResponseErrored,
+	callMutation,
+	callMutationAnswer,
+	readQuery,
 	withUserId,
-	wrappedAction,
-	wrappedLoader,
 } from "~/utils/Test";
 import * as MapNote from "../core/MapNote";
 import * as MapNoteRepository from "../MapNoteRepository.server";
-import type { mapNotesActionSchema } from "../map-notes-schemas";
-import { MAP_NOTES_URL, mapNotesPath } from "../map-notes-urls";
-import {
-	action,
-	loader,
-	type MapNotesLoaderData,
-	shouldRevalidate,
-} from "./map-notes";
+import * as mutations from "./map-notes-mutations";
+import * as queries from "./map-notes-queries";
 
 const MAP = { stageId: 9, mode: "SZ" } as const;
 const OTHER_MAP = { stageId: 3, mode: "TC" } as const;
 const SAME_STAGE_OTHER_MODE = { stageId: 9, mode: "RM" } as const;
 
-const notesLoader = wrappedLoader<MapNotesLoaderData>({ loader });
-const notesAction = wrappedAction<typeof mapNotesActionSchema>({ action });
-/** The planner sends a note as JSON, its plans being too big for a form. */
-const saveAction = wrappedAction<typeof mapNotesActionSchema>({
-	action,
-	isJsonSubmission: true,
-});
+const notesOf = (stageId: number, user?: number) =>
+	readQuery(() => queries.mapNotes(stageId as typeof MAP.stageId), { user });
+const saveNote = (
+	input: Parameters<typeof mutations.saveMapNote>[0],
+	user?: number,
+) => callMutationAnswer(() => mutations.saveMapNote(input), { user });
 
 const PRIVATE = { type: "PRIVATE" } as const;
 
@@ -41,11 +35,11 @@ const authorId = () => users.id(1);
 const otherUserId = () => users.id(2);
 
 const textsSeenBy = async (user?: number) =>
-	(await notesLoader({ user, url: mapNotesPath(MAP.stageId) })).notes.flatMap(
-		(note) => note.tabs.map((tab) => tab.text),
+	(await notesOf(MAP.stageId, user)).flatMap((note) =>
+		note.tabs.map((tab) => tab.text),
 	);
 
-describe("map notes route", () => {
+describe("mapNotes", () => {
 	beforeEach(async () => {
 		await users.create(2);
 		await MapNoteFactory.create({
@@ -62,12 +56,9 @@ describe("map notes route", () => {
 			user: () => undefined,
 			expected: [],
 		},
-	])(
-		"lists the notes of the stage in the URL to $why",
-		async ({ user, expected }) => {
-			expect(await textsSeenBy(user())).toEqual(expected);
-		},
-	);
+	])("lists the notes of the stage to $why", async ({ user, expected }) => {
+		expect(await textsSeenBy(user())).toEqual(expected);
+	});
 
 	test("lists the notes of the stage in another mode too", async () => {
 		await MapNoteFactory.create({
@@ -81,65 +72,38 @@ describe("map notes route", () => {
 	});
 
 	test("lists nothing of another stage", async () => {
-		const { notes } = await notesLoader({
-			user: authorId(),
-			url: mapNotesPath(OTHER_MAP.stageId),
-		});
+		expect(await notesOf(OTHER_MAP.stageId, authorId())).toEqual([]);
+	});
+});
 
-		expect(notes).toEqual([]);
+describe("deleteMapNote", () => {
+	beforeEach(async () => {
+		await users.create(2);
+		await MapNoteFactory.create({
+			authorId: authorId(),
+			tabs: [{ board: PlanDocument.empty(MAP), text: "push left" }],
+		});
 	});
 
-	test("DELETE_NOTE deletes a note only for its author", async () => {
+	test("deletes a note only for its author", async () => {
 		const { id: noteId } = await MapNoteFactory.create({
 			authorId: authorId(),
 			tabs: [{ board: PlanDocument.empty(MAP), text: "hold mid" }],
 		});
 
-		await notesAction(
-			{ _action: "DELETE_NOTE", noteId },
-			{ user: otherUserId() },
-		);
+		await callMutation(() => mutations.deleteMapNote(noteId), {
+			user: otherUserId(),
+		});
 		expect(await textsSeenBy(authorId())).toHaveLength(2);
 
-		await notesAction({ _action: "DELETE_NOTE", noteId }, { user: authorId() });
+		await callMutation(() => mutations.deleteMapNote(noteId), {
+			user: authorId(),
+		});
 		expect(await textsSeenBy(authorId())).toEqual(["push left"]);
 	});
 });
 
-describe("shouldRevalidate", () => {
-	test.each([
-		{
-			why: "after a change to the notes",
-			formAction: MAP_NOTES_URL,
-			expected: true,
-		},
-		{
-			why: "after another action of the page",
-			formAction: "/to/1/matches/1",
-			expected: false,
-		},
-		{
-			why: "on a revalidation of the page",
-			formAction: undefined,
-			expected: false,
-		},
-	])("$why: $expected", ({ formAction, expected }) => {
-		const url = new URL("https://sendou.ink/to/1/matches/1");
-
-		expect(
-			shouldRevalidate({
-				currentUrl: url,
-				currentParams: {},
-				nextUrl: url,
-				nextParams: {},
-				formAction,
-				defaultShouldRevalidate: true,
-			}),
-		).toBe(expected);
-	});
-});
-
-describe("map notes route: SAVE_NOTE", () => {
+describe("saveMapNote", () => {
 	const ownNotes = (map: typeof MAP | typeof OTHER_MAP) =>
 		withUserId(authorId(), () =>
 			MapNoteRepository.findAllVisibleByStageId(map.stageId),
@@ -152,13 +116,12 @@ describe("map notes route: SAVE_NOTE", () => {
 	test("saves the tabs as one note, each found by its stage with its text", async () => {
 		const plan = planOf(typicalPlan(), PlanDocument.empty(OTHER_MAP));
 
-		await saveAction(
+		await saveNote(
 			{
-				_action: "SAVE_NOTE",
 				tabs: MapNote.draftsOf(plan, { tab00001: "push left" }),
 				visibility: PRIVATE,
 			},
-			{ user: authorId() },
+			authorId(),
 		);
 
 		const [note] = await ownNotes(MAP);
@@ -184,13 +147,9 @@ describe("map notes route: SAVE_NOTE", () => {
 			{},
 		);
 
-		const response = await saveAction(
-			{
-				_action: "SAVE_NOTE",
-				tabs: [readable, { plan, text: null }],
-				visibility: PRIVATE,
-			},
-			{ user: authorId() },
+		const response = await saveNote(
+			{ tabs: [readable, { plan, text: null }], visibility: PRIVATE },
+			authorId(),
 		);
 
 		assertResponseErrored(response);
@@ -198,24 +157,22 @@ describe("map notes route: SAVE_NOTE", () => {
 	});
 
 	test("turns away a visitor who isn't logged in", async () => {
-		await expect(
-			saveAction({
-				_action: "SAVE_NOTE",
-				tabs: MapNote.draftsOf(planOf(typicalPlan()), {}),
-				visibility: PRIVATE,
-			}),
-		).rejects.toThrow("401");
+		const response = await saveNote({
+			tabs: MapNote.draftsOf(planOf(typicalPlan()), {}),
+			visibility: PRIVATE,
+		});
+
+		expect(response).toMatchObject({ status: 401 });
 	});
 
 	describe("visibility", () => {
 		const saveAs = (visibility: MapNote.Visibility) =>
-			saveAction(
+			saveNote(
 				{
-					_action: "SAVE_NOTE",
 					tabs: MapNote.draftsOf(planOf(PlanDocument.empty(MAP)), {}),
 					visibility,
 				},
-				{ user: authorId() },
+				authorId(),
 			);
 
 		test("saves a note shared with a team the author is on", async () => {
@@ -239,7 +196,7 @@ describe("map notes route: SAVE_NOTE", () => {
 		});
 
 		test("turns away a public note of a user without the role", async () => {
-			await expect(saveAs({ type: "PUBLIC" })).rejects.toThrow("403");
+			expect(await saveAs({ type: "PUBLIC" })).toMatchObject({ status: 403 });
 			expect(await ownNotes(MAP)).toEqual([]);
 		});
 
