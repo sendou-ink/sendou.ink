@@ -1,5 +1,6 @@
 import { requireUser } from "~/features/auth/core/user.server";
 import * as SavedCalendarEventRepository from "~/features/tournament/SavedCalendarEventRepository.server";
+import { requireVisibleTournament } from "~/features/tournament-bracket/core/Tournament.server";
 import { defineAction } from "~/form/define-action.server";
 import { errorToastIfFalsy } from "~/utils/remix.server";
 import { idObject } from "~/utils/schema";
@@ -14,6 +15,8 @@ export const action = defineAction(
 
 		switch (body._action) {
 			case "SAVE_TOURNAMENT": {
+				await requireVisibleTournament(tournamentId);
+
 				const upcomingCount =
 					await SavedCalendarEventRepository.countUpcomingByUserId(user.id);
 				errorToastIfFalsy(

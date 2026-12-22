@@ -5,7 +5,10 @@ import { requireUser } from "~/features/auth/core/user.server";
 import * as Badges from "~/features/badges/core/Badges.server";
 import * as CalendarRepository from "~/features/calendar/CalendarRepository.server";
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
-import { tournamentData } from "~/features/tournament-bracket/core/Tournament.server";
+import {
+	isTournamentVisible,
+	tournamentData,
+} from "~/features/tournament-bracket/core/Tournament.server";
 import { tournamentBracketsPage } from "~/features/tournament-bracket/tournament-bracket-urls";
 import * as TournamentOrganizationRepository from "~/features/tournament-organization/TournamentOrganizationRepository.server";
 import * as TrophyRepository from "~/features/trophies/TrophyRepository.server";
@@ -60,20 +63,21 @@ export const loader = async ({ url }: LoaderFunctionArgs) => {
 
 		return hasPermission(eventToEdit, "EDIT", user);
 	})();
+	const editableEvent = canEditEvent ? eventToEdit : undefined;
 
 	// no editing tournament after the start
 	if (
-		eventToEdit?.tournament?.data.stage &&
-		eventToEdit.tournament.data.stage.length > 0
+		editableEvent?.tournament?.data.stage &&
+		editableEvent.tournament.data.stage.length > 0
 	) {
 		return redirect(
-			tournamentBracketsPage({ tournamentId: eventToEdit.tournament.ctx.id }),
+			tournamentBracketsPage({ tournamentId: editableEvent.tournament.ctx.id }),
 		);
 	}
 
 	const badgeOptions = await Badges.attachable({
 		managerIds: [user.id],
-		attached: eventToEdit?.badgePrizes ?? [],
+		attached: editableEvent?.badgePrizes ?? [],
 	});
 
 	const organizations = (
@@ -82,17 +86,22 @@ export const loader = async ({ url }: LoaderFunctionArgs) => {
 			user.roles.includes("TOURNAMENT_ADDER"),
 		)
 	).concat(
-		eventToEdit?.tournament?.ctx.organization
-			? eventToEdit.tournament.ctx.organization
+		editableEvent?.tournament?.ctx.organization
+			? editableEvent.tournament.ctx.organization
 			: [],
 	);
 
 	const canAddTournaments = organizations.length > 0;
 
-	const eventToCopyRaw =
-		canAddTournaments && !eventToEdit
+	const eventToCopyCandidate =
+		canAddTournaments && !editableEvent
 			? await eventWithTournament(copyEventId)
 			: undefined;
+	const eventToCopyRaw =
+		eventToCopyCandidate?.tournament &&
+		!isTournamentVisible({ ctx: eventToCopyCandidate.tournament.ctx, user })
+			? undefined
+			: eventToCopyCandidate;
 
 	const validOrganizationIds = organizations.flatMap((org) =>
 		typeof org === "string" ? [] : [org.id],
@@ -122,13 +131,13 @@ export const loader = async ({ url }: LoaderFunctionArgs) => {
 
 	return {
 		isAddingTournament: Boolean(
-			tournament || copyEventId !== null || eventToEdit?.tournament,
+			tournament || copyEventId !== null || editableEvent?.tournament,
 		),
 		badgeOptions,
-		eventToEdit: canEditEvent ? eventToEdit : undefined,
+		eventToEdit: editableEvent,
 		eventToCopy,
 		recentTournaments:
-			canAddTournaments && !eventToEdit
+			canAddTournaments && !editableEvent
 				? await CalendarRepository.findRecentTournamentsByOrganizerUserId(
 						user.id,
 					)

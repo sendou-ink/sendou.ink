@@ -14,10 +14,21 @@ const info = wrappedAction<typeof saveTournamentSchema>({ action: infoAction });
 
 const users = UserFactory.pool();
 const saverId = () => users.id(1);
+const organizerId = () => users.id(2);
 
 describe("SAVE_TOURNAMENT", () => {
 	beforeEach(async () => {
-		await users.create(1);
+		await users.create(2);
+	});
+
+	test("responds 404 to saving a draft tournament of someone else", async () => {
+		const draft = await TournamentFactory.create({
+			authorId: organizerId(),
+			isDraft: true,
+		});
+
+		await expect(save(draft.id)).rejects.toThrow("404");
+		expect(await isSaved(draft.id)).toBe(false);
 	});
 
 	test("tournaments saved in the past don't count towards the saved limit", async () => {

@@ -8,6 +8,7 @@ import { notify } from "~/features/notifications/core/notify.server";
 import * as Progression from "~/features/tournament-bracket/core/Progression";
 import {
 	clearTournamentDataCache,
+	requireVisibleTournament,
 	tournamentFromDB,
 } from "~/features/tournament-bracket/core/Tournament.server";
 import * as TrophyRepository from "~/features/trophies/TrophyRepository.server";
@@ -97,6 +98,10 @@ export const action = defineAction(
 			);
 		} else if (eventToEdit) {
 			requirePermission(eventToEdit, "EDIT");
+		}
+
+		if (body.tournamentToCopyId) {
+			await requireVisibleTournament(body.tournamentToCopyId);
 		}
 
 		const data = await resolveImages({

@@ -1,6 +1,6 @@
 import type { LoaderFunctionArgs } from "react-router";
 import { db } from "~/db/sql";
-import { tournamentSharedCached } from "~/features/tournament-bracket/core/Tournament.server";
+import { requireVisibleTournament } from "~/features/tournament-bracket/core/Tournament.server";
 import { resolveMatchMapList } from "~/features/tournament-match/core/mapList.server";
 import { getFixedTForLanguage } from "~/modules/i18n/i18next.server";
 import { parseMaplistSource } from "~/modules/tournament-map-list-generator/source";
@@ -67,7 +67,7 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
 			.executeTakeFirst(),
 	);
 
-	const tournament = await tournamentSharedCached(match.tournamentId);
+	const tournament = await requireVisibleTournament(match.tournamentId);
 
 	const mapList = async (): Promise<GetTournamentMatchResponse["mapList"]> => {
 		const { opponentOne, opponentTwo } = match;

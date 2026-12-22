@@ -3,6 +3,7 @@ import { chatRoomChannel } from "~/features/events/events-types";
 import { MapPool } from "~/features/map-list-generator/core/map-pool";
 import { notify } from "~/features/notifications/core/notify.server";
 import { resolveNotifications } from "~/features/notifications/core/resolve.server";
+import { requireVisibleTournament } from "~/features/tournament-bracket/core/Tournament.server";
 import { defineAction } from "~/form/define-action.server";
 import { requirePermission } from "~/modules/permissions/guards.server";
 import {
@@ -126,6 +127,10 @@ export const action = defineAction(
 					body.source !== "POOL" || serializedPool,
 					"Invalid map pool",
 				);
+
+				if (body.source === "TOURNAMENT" && body.tournamentId) {
+					await requireVisibleTournament(body.tournamentId);
+				}
 
 				const resolvedSource: "POOL" | "TOURNAMENT" =
 					body.source === "POOL" ? "POOL" : "TOURNAMENT";

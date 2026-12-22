@@ -1,5 +1,6 @@
 import { add, sub } from "date-fns";
 import { beforeEach, describe, expect, test } from "vitest";
+import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import type { SerializeFrom } from "~/utils/remix";
 import { wrappedAction, wrappedLoader } from "~/utils/Test";
@@ -47,6 +48,26 @@ describe("New scrim post action", () => {
 	beforeEach(async () => {
 		await UserFactory.createRegular();
 		await pickupMembers.create(3);
+	});
+
+	test("refuses the map pool of someone else's draft tournament", async () => {
+		const draft = await TournamentFactory.create({
+			authorId: pickupMembers.id(1),
+			isDraft: true,
+		});
+
+		await expect(
+			newScrimAction(
+				{
+					...defaultNewScrimPostArgs(),
+					maps: "TOURNAMENT",
+					mapsTournamentId: draft.id,
+				},
+				{ user: "regular" },
+			),
+		).rejects.toThrow("404");
+		const { posts } = await scrimPostsLoader();
+		expect(posts.neutral).toHaveLength(0);
 	});
 
 	test("scrim post made for now has isScheduledForFuture = false", async () => {

@@ -1,5 +1,5 @@
 import { MapPool } from "~/features/map-list-generator/core/map-pool";
-import { tournamentSharedCached } from "~/features/tournament-bracket/core/Tournament.server";
+import { requireVisibleTournament } from "~/features/tournament-bracket/core/Tournament.server";
 import type { ModeWithStage } from "~/modules/in-game-lists/types";
 import { errorToastIfFalsy } from "~/utils/remix.server";
 import type { LobbyMaps } from "./lobbies-constants";
@@ -20,7 +20,7 @@ export async function mapsFromForm(values: {
 
 	if (values.maps === "TOURNAMENT") {
 		errorToastIfFalsy(values.mapsTournamentId, "Pick a tournament");
-		const tournament = await tournamentSharedCached(values.mapsTournamentId);
+		const tournament = await requireVisibleTournament(values.mapsTournamentId);
 		errorToastIfFalsy(
 			!tournament.mapPool.isEmpty(),
 			"The tournament has no map pool",

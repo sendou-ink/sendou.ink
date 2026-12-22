@@ -1,5 +1,6 @@
 import type { LoaderFunctionArgs } from "react-router";
 import { db } from "~/db/sql";
+import { requireVisibleTournament } from "~/features/tournament-bracket/core/Tournament.server";
 import { tournamentBracketsPage } from "~/features/tournament-bracket/tournament-bracket-urls";
 import { databaseTimestampToDate } from "~/utils/dates";
 import {
@@ -13,6 +14,7 @@ import type { GetTournamentResponse } from "../schema";
 
 export const loader = async ({ params }: LoaderFunctionArgs) => {
 	const { id: tournamentId } = parseParams({ params, schema: idObject });
+	await requireVisibleTournament(tournamentId);
 
 	const tournament = notFoundIfNullish(
 		await db

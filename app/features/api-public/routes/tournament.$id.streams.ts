@@ -1,8 +1,8 @@
 import type { LoaderFunctionArgs } from "react-router";
-import { db } from "~/db/sql";
 import * as LiveStream from "~/features/live-streams/core/LiveStream";
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
-import { notFoundIfNullish, parseParams } from "~/utils/remix.server";
+import { requireVisibleTournament } from "~/features/tournament-bracket/core/Tournament.server";
+import { parseParams } from "~/utils/remix.server";
 import { idObject } from "~/utils/schema";
 import type { GetTournamentStreamsResponse } from "../schema";
 
@@ -12,13 +12,7 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
 		schema: idObject,
 	});
 
-	notFoundIfNullish(
-		await db
-			.selectFrom("Tournament")
-			.select("Tournament.id")
-			.where("Tournament.id", "=", tournamentId)
-			.executeTakeFirst(),
-	);
+	await requireVisibleTournament(tournamentId);
 
 	const { participantStreams, castStreams } =
 		await TournamentRepository.findStreamsByTournamentId(tournamentId);

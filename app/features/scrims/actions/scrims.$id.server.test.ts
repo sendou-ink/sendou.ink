@@ -1,12 +1,14 @@
 import { add } from "date-fns";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import * as ScrimPostFactory from "~/db/seed/factories/ScrimPostFactory";
+import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import { MapPool } from "~/features/map-list-generator/core/map-pool";
 import { notify } from "~/features/notifications/core/notify.server";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { withUserId, wrappedAction } from "~/utils/Test";
+import * as ScrimMapListRepository from "../ScrimMapListRepository.server";
 import * as ScrimMapRepository from "../ScrimMapRepository.server";
 import * as ScrimPostRepository from "../ScrimPostRepository.server";
 import { SCRIMS_CHANNEL } from "../scrims-constants";
@@ -102,6 +104,44 @@ describe("Canceling a scrim", () => {
 				notification: expect.objectContaining({ type: "SCRIM_RELISTED" }),
 			}),
 		);
+	});
+});
+
+describe("Submitting a map list for a scrim", () => {
+	beforeEach(async () => {
+		await users.create(3);
+	});
+
+	test("refuses the map pool of someone else's draft tournament", async () => {
+		const draft = await TournamentFactory.create({
+			authorId: posterTeammateId(),
+			isDraft: true,
+		});
+		const post = await ScrimPostFactory.create(
+			{
+				startsAt: dateToDatabaseTimestamp(add(new Date(), { hours: 4 })),
+				users: [{ userId: posterId(), isOwner: 1 }],
+			},
+			{
+				requests: [
+					{ users: [{ userId: requesterId(), isOwner: 1 }], isAccepted: true },
+				],
+			},
+		);
+
+		await expect(
+			scrimAction(
+				{
+					_action: "SUBMIT_MAP_LIST",
+					source: "TOURNAMENT",
+					tournamentId: draft.id,
+				},
+				{ user: posterId(), params: { id: String(post.id) } },
+			),
+		).rejects.toThrow("404");
+		expect(
+			await ScrimMapListRepository.findMapListsByScrimPostId(post.id),
+		).toEqual([]);
 	});
 });
 

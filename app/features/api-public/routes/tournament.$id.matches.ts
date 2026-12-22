@@ -4,7 +4,7 @@ import { db } from "~/db/sql";
 import { isSameReplayCode } from "~/features/scanner/core/replay-code";
 import * as ReplayCodes from "~/features/scanner-ingest/core/ReplayCodes";
 import * as ScannerIngestRepository from "~/features/scanner-ingest/ScannerIngestRepository.server";
-import { tournamentSharedCached } from "~/features/tournament-bracket/core/Tournament.server";
+import { requireVisibleTournament } from "~/features/tournament-bracket/core/Tournament.server";
 import { getFixedTForLanguage } from "~/modules/i18n/i18next.server";
 import { parseMaplistSource } from "~/modules/tournament-map-list-generator/source";
 import { jsonArrayFrom } from "~/utils/kysely.server";
@@ -17,7 +17,7 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
 	const t = await getFixedTForLanguage("en", ["game-misc"]);
 	const { id: tournamentId } = parseParams({ params, schema: idObject });
 
-	const tournament = await tournamentSharedCached(tournamentId);
+	const tournament = await requireVisibleTournament(tournamentId);
 
 	const playedMaps = await db
 		.selectFrom("TournamentMatchGameResult")

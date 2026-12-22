@@ -219,6 +219,18 @@ export function isTournamentVisible({
 	return !ctx.settings.isDraft || hasPermission(ctx, "ORGANIZE", user);
 }
 
+/**
+ * The shared cached tournament, for paths that take a tournament id without going through {@link tournamentFromParams}.
+ *
+ * @throws {Response} 404 if the tournament doesn't exist or is a draft the user is not an organizer of
+ */
+export async function requireVisibleTournament(tournamentId: number) {
+	const tournament = await tournamentSharedCached(tournamentId);
+	requireTournamentVisible({ ctx: tournament.ctx, user: getUser() });
+
+	return tournament;
+}
+
 type TournamentFriendCodeCtx = Pick<
 	TournamentData["ctx"],
 	"permissions" | "settings"
@@ -312,11 +324,9 @@ export async function tournamentFromParams(
 	const { id: tournamentId } = parseParams({ params, schema: idObject });
 
 	if (opts.for === "view") {
-		const user = getUser();
-		const tournament = await tournamentSharedCached(tournamentId);
-		requireTournamentVisible({ ctx: tournament.ctx, user });
+		const tournament = await requireVisibleTournament(tournamentId);
 
-		return { tournament, tournamentId, user };
+		return { tournament, tournamentId, user: getUser() };
 	}
 
 	const user = requireUser();

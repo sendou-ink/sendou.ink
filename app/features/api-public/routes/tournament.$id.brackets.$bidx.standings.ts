@@ -1,6 +1,6 @@
 import type { LoaderFunctionArgs } from "react-router";
 import * as v from "valibot";
-import { tournamentSharedCached } from "~/features/tournament-bracket/core/Tournament.server";
+import { requireVisibleTournament } from "~/features/tournament-bracket/core/Tournament.server";
 import { notFound, notFoundIfNullish, parseParams } from "~/utils/remix.server";
 import { coerceNumber, id } from "~/utils/schema";
 import type { GetTournamentBracketStandingsResponse } from "../schema";
@@ -16,7 +16,7 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
 		schema: paramsSchema,
 	});
 
-	const tournament = await tournamentSharedCached(tournamentId);
+	const tournament = await requireVisibleTournament(tournamentId);
 
 	const bracket = notFoundIfNullish(tournament.bracketByIdx(bidx));
 	if (bracket.preview) notFound();

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import * as AssociationFactory from "~/db/seed/factories/AssociationFactory";
 import * as LobbyFactory from "~/db/seed/factories/LobbyFactory";
 import * as SQGroupFactory from "~/db/seed/factories/SQGroupFactory";
+import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import { notify } from "~/features/notifications/core/notify.server";
@@ -658,6 +659,25 @@ describe("lobby action", () => {
 		);
 		expect(edited?.name).toBe(`${edited?.hostUsername}'s lobby`);
 		expect(edited?.hostUserId).toBe(visitorId());
+	});
+
+	test("the host can't take the map pool of someone else's draft tournament", async () => {
+		const lobby = await LobbyFactory.create({ hostUserId: hostId() });
+		const draft = await TournamentFactory.create({
+			authorId: visitorId(),
+			isDraft: true,
+		});
+
+		await expect(
+			lobbyFormAction(
+				editBody({ maps: "TOURNAMENT", mapsTournamentId: draft.id }),
+				{ user: hostId(), params: { id: String(lobby.id) } },
+			),
+		).rejects.toThrow("404");
+		expect(
+			(await withUserId(hostId(), () => LobbyRepository.findById(lobby.id)))
+				?.mapsTournamentId,
+		).toBeNull();
 	});
 
 	test("only the host can edit the lobby", async () => {

@@ -98,7 +98,9 @@ export async function findAllUpcomingByUserId(
 		savedCalendarEventIds,
 	);
 
-	return tournaments.filter((t) => savedTournamentIds.includes(t.id));
+	return tournaments.filter(
+		(t) => !t.hidden && savedTournamentIds.includes(t.id),
+	);
 }
 
 async function tournamentIdsByCalendarEventIds(

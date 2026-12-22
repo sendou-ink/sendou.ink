@@ -5,6 +5,7 @@ import * as Visibility from "~/features/associations/core/Visibility";
 import { requireUser } from "~/features/auth/core/user.server";
 import * as Bans from "~/features/ban/core/Bans.server";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
+import { requireVisibleTournament } from "~/features/tournament-bracket/core/Tournament.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { defineAction } from "~/form/define-action.server";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
@@ -38,6 +39,10 @@ export const action = defineAction(
 			if (pickupUserError) {
 				return { fieldErrors: { from: pickupUserError.error } };
 			}
+		}
+
+		if (body.mapsTournamentId) {
+			await requireVisibleTournament(body.mapsTournamentId);
 		}
 
 		const rangeEndDate = body.rangeEnd

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, test } from "vitest";
 import * as BadgeFactory from "~/db/seed/factories/BadgeFactory";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as TournamentOrganizationFactory from "~/db/seed/factories/TournamentOrganizationFactory";
+import * as TournamentStaffFactory from "~/db/seed/factories/TournamentStaffFactory";
 import * as TournamentTeamFactory from "~/db/seed/factories/TournamentTeamFactory";
 import * as TrophyFactory from "~/db/seed/factories/TrophyFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
@@ -168,6 +169,34 @@ describe("calendar new action: bracket URL", () => {
 			Number(location.split("/").at(-1)),
 		);
 		expect(created?.bracketUrl).toBe("https://sendou.ink");
+	});
+});
+
+describe("calendar new action: copying a tournament", () => {
+	const draftOrganizerId = () => users.id(1);
+	const draftStaffId = () => users.id(2);
+
+	beforeEach(async () => {
+		await UserFactory.createRegular(null, { roles: ["TOURNAMENT_ORGANIZER"] });
+		await users.create(2);
+	});
+
+	test("refuses to copy a draft tournament of someone else", async () => {
+		const draft = await TournamentFactory.create({
+			authorId: draftOrganizerId(),
+			isDraft: true,
+		});
+		await TournamentStaffFactory.create({
+			tournamentId: draft.id,
+			userId: draftStaffId(),
+			role: "ORGANIZER",
+		});
+
+		await expect(
+			editAction(calendarNewFormValues({ tournamentToCopyId: draft.id }), {
+				user: "regular",
+			}),
+		).rejects.toThrow("404");
 	});
 });
 
