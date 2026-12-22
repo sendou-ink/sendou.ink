@@ -1,24 +1,23 @@
-import { createEffect, createSignal, For, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import {
 	SendouChipRadio,
 	SendouChipRadioGroup,
 } from "~/components/elements/ChipRadio";
 import { ChevronLeft, ChevronRight } from "~/components/icons/lucide";
-import { useLoaderData } from "~/glue/matches";
 import { createSeededSignal } from "~/hooks/seeded-signal";
-import { useActionSubmit } from "~/hooks/useActionSubmit";
+import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { modesShort } from "~/modules/in-game-lists/modes";
 import { stageIds } from "~/modules/in-game-lists/stage-ids";
 import { useSearchParamsTyped } from "~/modules/search-params/hooks";
 import { stageMinimapImageUrlWithEnding } from "~/utils/urls";
+import * as mutations from "../api/map-tool-mutations";
+import * as queries from "../api/plans-queries";
 import * as MapCutout from "../core/MapCutout";
 import type * as PlanCallouts from "../core/PlanCallouts";
 import { MAP_SIZE } from "../core/PlanDocument";
 import * as PlanMap from "../core/PlanMap";
-import type { loader } from "../loaders/plans.map-tool.server";
-import { mapToolActionSchema } from "../plans-schemas";
 import { mapToolSearchParams } from "../plans-search-params";
 import styles from "./MapTool.module.css";
 import { CalloutOverlay, CalloutRail } from "./MapToolCallouts";
@@ -83,7 +82,7 @@ interface Render {
  */
 export function MapTool() {
 	const { t } = useTranslation(["game-misc"]);
-	const data = useLoaderData<typeof loader>();
+	const files = createMemo(() => queries.mapToolFiles());
 	const [params, setParams] = useSearchParamsTyped(mapToolSearchParams);
 	const mapKey = () => params().map;
 	const parsed = () => PlanMap.parseKey(mapKey())!;
@@ -201,8 +200,8 @@ export function MapTool() {
 					<StageEditor
 						mapKey={mapKey()}
 						layer={params().layer}
-						storedSettings={data.cutoutSettings[mapKey()]}
-						storedCallouts={data.callouts[Number(stageKey)] ?? []}
+						storedSettings={files().cutoutSettings[mapKey()]}
+						storedCallouts={files().callouts[Number(stageKey)] ?? []}
 					/>
 				)}
 			</Show>
@@ -272,9 +271,8 @@ function MapEditor(
 	} | null>(null);
 	let canvas: HTMLCanvasElement | undefined;
 	let cutter: ReturnType<typeof createCutter> | null = null;
-	const { submit, state } = useActionSubmit(mapToolActionSchema, {
-		encType: "application/json",
-	});
+	const saveCutout = useMutation(mutations.saveCutout);
+	const saveCallouts = useMutation(mutations.saveCallouts);
 
 	createEffect(
 		() => {
@@ -346,7 +344,7 @@ function MapEditor(
 		JSON.stringify(props.storedSettings);
 	const save = () => {
 		const { stageId, variant } = parsed();
-		submit("SAVE_CUTOUT", {
+		void saveCutout({
 			keys: alsoOtherModes()
 				? modesShort.map((modeShort) =>
 						PlanMap.keyOf({ stageId, mode: modeShort, variant }),
@@ -472,12 +470,12 @@ function MapEditor(
 								: [MAP_SIZE.width / 2, MAP_SIZE.height / 2]
 						}
 						onSave={() =>
-							submit("SAVE_CALLOUTS", {
+							void saveCallouts({
 								stageId: parsed().stageId,
 								callouts: props.callouts,
 							})
 						}
-						isSaving={state() !== "idle"}
+						isSaving={saveCallouts.pending()}
 						isUnsaved={
 							JSON.stringify(props.callouts) !==
 							JSON.stringify(props.storedCallouts)
@@ -498,7 +496,7 @@ function MapEditor(
 						</label>
 						<SendouButton
 							onClick={save}
-							isPending={state() !== "idle"}
+							isPending={saveCutout.pending()}
 							isDisabled={render() === null || render() === "failed"}
 							testId="map-tool-save-cutout"
 						>

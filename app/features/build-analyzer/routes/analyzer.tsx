@@ -1,6 +1,6 @@
 import type { JSX } from "@solidjs/web";
 import * as R from "remeda";
-import { createMemo, For, Show } from "solid-js";
+import { type ComponentProps, createMemo, For, Show } from "solid-js";
 import { AbilitiesSelector } from "~/components/AbilitiesSelector";
 import { Ability } from "~/components/Ability";
 import { BackLink } from "~/components/BackLink";
@@ -40,8 +40,8 @@ import { BuildImageExportDialog } from "~/features/img-export/components/BuildIm
 import { objectDamageCalculatorPage } from "~/features/object-damage-calculator/calculator-urls";
 import { FULL_GROUP_SIZE } from "~/features/sendouq/q-constants";
 import { userNewBuildPage } from "~/features/user-page/user-page-urls";
-import { useLoaderData } from "~/glue/matches";
 import { useHydrated } from "~/hooks/useHydrated";
+import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { abilitiesShort } from "~/modules/in-game-lists/abilities";
 import type {
@@ -67,7 +67,6 @@ import {
 	useSearchParamsTyped,
 } from "~/modules/search-params/hooks";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
-import type { MetaFunction } from "~/utils/http";
 import { invariant } from "~/utils/invariant";
 import { logger } from "~/utils/logger";
 import type { SendouRouteHandle } from "~/utils/remix.server";
@@ -79,7 +78,7 @@ import {
 } from "~/utils/urls";
 import { LinkButton, SendouButton } from "../../../components/elements/Button";
 import { SendouPopover } from "../../../components/elements/Popover";
-import { metaTags, ogPageImage } from "../../../utils/remix";
+import { ogPageImage } from "../../../utils/remix";
 import {
 	damageTypeToWeaponType,
 	LDE_CLOCK_INTENSITY,
@@ -97,6 +96,7 @@ import type {
 	SubWeaponDamage,
 } from "../analyzer-types";
 import { INK_CONSUME_TYPES } from "../analyzer-types";
+import * as weaponLandingQueries from "../api/weapon-landing-queries";
 import { PerInkTankGrid } from "../components/PerInkTankGrid";
 import { isMainOnlyAbility, isStackableAbility } from "../core/ability-points";
 import {
@@ -110,19 +110,7 @@ import {
 } from "../core/specialEffects";
 import { buildStats } from "../core/stats";
 import { buildIsEmpty, damageIsSubWeaponDamage } from "../core/utils";
-import type { loader } from "../loaders/analyzer.server";
 import styles from "./analyzer.module.css";
-
-export const meta: MetaFunction = (args) => {
-	return metaTags({
-		title: "Build Analyzer",
-		ogTitle: "Splatoon 3 build analyzer/simulator",
-		image: ogPageImage("analyzer"),
-		location: args.location,
-		description:
-			"Analyze and compare Splatoon 3 builds. Find out what exactly each combination of abilities does.",
-	});
-};
 
 export const handle: SendouRouteHandle = {
 	i18n: ["weapons", "analyzer", "builds"],
@@ -136,18 +124,43 @@ export const handle: SendouRouteHandle = {
 export default function BuildAnalyzerShell() {
 	const isHydrated = useHydrated();
 	const [weaponId] = useSearchParam(analyzerSearchParams, "weapon");
+	// read here, not in the landing: it comes and goes with the weapon
+	const weapons = createMemo(() => weaponLandingQueries.weaponsWithKit());
+	const weaponPoolIds = createMemo(() =>
+		weaponLandingQueries.viewerWeaponPoolSplIds(),
+	);
+
+	useMetaTags(() => ({
+		title: "Build Analyzer",
+		ogTitle: "Splatoon 3 build analyzer/simulator",
+		image: ogPageImage("analyzer"),
+		description:
+			"Analyze and compare Splatoon 3 builds. Find out what exactly each combination of abilities does.",
+	}));
 
 	return (
 		<Show when={isHydrated()} fallback={<Placeholder />}>
-			<Show when={weaponId() !== null} fallback={<AnalyzerWeaponLanding />}>
+			<Show
+				when={weaponId() !== null}
+				fallback={
+					<AnalyzerWeaponLanding
+						weapons={weapons()}
+						weaponPoolIds={weaponPoolIds()}
+					/>
+				}
+			>
 				<BuildAnalyzerPage mainWeaponId={weaponId()!} />
 			</Show>
 		</Show>
 	);
 }
 
-function AnalyzerWeaponLanding() {
-	const data = useLoaderData<typeof loader>();
+function AnalyzerWeaponLanding(
+	props: Pick<
+		ComponentProps<typeof WeaponLanding>,
+		"weapons" | "weaponPoolIds"
+	>,
+) {
 	const { t } = useTranslation(["common"]);
 	const [params] = useSearchParamsTyped(analyzerSearchParams);
 
@@ -156,8 +169,8 @@ function AnalyzerWeaponLanding() {
 			<WeaponLanding
 				title={t("common:pages.analyzer")}
 				backTo="/"
-				weapons={data.weapons}
-				weaponPoolIds={data.weaponPoolIds}
+				weapons={props.weapons}
+				weaponPoolIds={props.weaponPoolIds}
 				weaponHref={(weaponId) =>
 					analyzerSearchParams.href(ANALYZER_URL, {
 						...params(),

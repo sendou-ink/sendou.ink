@@ -8,6 +8,7 @@ import { chatRoomChannel } from "~/features/events/events-types";
 import * as Seasons from "~/features/mmr/core/Seasons";
 import { refreshUserSkillsOf } from "~/features/mmr/tiered.server";
 import { linkStoredMatches } from "~/features/scanner-ingest/core/relink.server";
+import * as sqQueries from "~/features/sendouq/api/q-queries";
 import {
 	refreshSendouQInstance,
 	SendouQ,
@@ -581,13 +582,17 @@ function matchRefreshed() {
 	});
 }
 
-/** The match refreshed with the chat rooms it surfaces, which it ending (or the viewer's group moving on) makes inactive. */
+/**
+ * The match refreshed with what it ending (or the viewer's group moving on) changes elsewhere: the chat rooms it
+ * surfaces, made inactive, and the streams of matches in progress.
+ */
 function matchAndChatRoomsRefreshed() {
 	return reload({
 		revalidate: [
 			queries.sqMatch.key,
 			queries.sqMatchReportedWeapons.key,
 			queries.sqMatchChatRooms.key,
+			sqQueries.sqStreams.key,
 		],
 	});
 }

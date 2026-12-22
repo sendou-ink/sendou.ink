@@ -3,6 +3,7 @@
 import { redirect, reload } from "@solidjs/web";
 import { refreshUser } from "~/features/auth/core/user-context.server";
 import * as lfgQueries from "~/features/lfg/api/lfg-queries";
+import * as plansQueries from "~/features/map-planner/api/plans-queries";
 import * as ThemePalette from "~/features/theme/core/ThemePalette";
 import {
 	defineFormMutation,
@@ -119,7 +120,11 @@ export const deleteTeam = defineMutation(
 		await refreshUser();
 
 		return redirect("/", {
-			revalidate: [loaderRevalidationKey("root"), ...LFG_KEYS],
+			revalidate: [
+				loaderRevalidationKey("root"),
+				plansQueries.mapNoteTeams.key,
+				...LFG_KEYS,
+			],
 		});
 	},
 );
@@ -347,9 +352,15 @@ export const joinTeam = defineMutation(
 	},
 );
 
-/** What a change to the viewer's teams changes: the team's page, their main team in the root's user and LFG. */
+/** What a change to the viewer's teams changes: the team's page, their main team in the root's user, the map planner's
+ * note teams and LFG. */
 function ownTeamsChangedKeys() {
-	return [queries.teamLayout.key, loaderRevalidationKey("root"), ...LFG_KEYS];
+	return [
+		queries.teamLayout.key,
+		loaderRevalidationKey("root"),
+		plansQueries.mapNoteTeams.key,
+		...LFG_KEYS,
+	];
 }
 
 async function teamByCustomUrl(

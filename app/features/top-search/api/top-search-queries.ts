@@ -9,7 +9,7 @@ import { cache, ttl } from "~/utils/cache.server";
 import {
 	notFound,
 	notFoundIfNullish,
-	paginateQuery,
+	paginateQueryItems,
 	parseParams,
 } from "~/utils/remix.server";
 import { idObject } from "~/utils/schema";
@@ -79,10 +79,10 @@ export const topSearchPlacements = query(
 				})
 			: [];
 
-		const pagination = paginateQuery({
+		const { items, ...pagination } = paginateQueryItems({
 			page,
 			pageSize: PLACEMENTS_PAGE_SIZE,
-			totalCount: placements.length,
+			items: placements,
 			pageHref: (lastPage) =>
 				topSearchSearchParams.href(topSearchPage(), {
 					...parsedSearchParams.output,
@@ -91,13 +91,7 @@ export const topSearchPlacements = query(
 		});
 
 		return respond(
-			{
-				placements: placements.slice(
-					(page - 1) * PLACEMENTS_PAGE_SIZE,
-					page * PLACEMENTS_PAGE_SIZE,
-				),
-				...pagination,
-			},
+			{ placements: items, ...pagination },
 			{ headers: { "Cache-Control": TOP_SEARCH_CACHE_CONTROL } },
 		);
 	},

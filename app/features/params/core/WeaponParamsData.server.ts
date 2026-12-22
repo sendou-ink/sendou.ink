@@ -1,3 +1,7 @@
+/**
+ * The data of the weapon parameters page of a weapon: its parameters next to those of the weapons it is compared with,
+ * their history across the game's versions and what each patch changed.
+ */
 import { mainWeaponParams } from "~/features/build-analyzer/core/utils";
 import type {
 	MainWeaponId,
@@ -16,13 +20,10 @@ import {
 	weaponNameSlugToId,
 	weaponSlug,
 } from "~/utils/english-weapon-names";
-import type { LoaderFunctionArgs } from "~/utils/http";
-import { notFound } from "~/utils/remix.server";
 import {
 	specialWeaponNameSlugToId,
 	subWeaponNameSlugToId,
 } from "~/utils/unslugify.server";
-import * as WeaponParams from "../core/WeaponParams";
 import specialWeaponParamsData from "../data/all-version-special-params.json";
 import subWeaponParamsData from "../data/all-version-sub-params.json";
 import weaponParamsData from "../data/all-version-weapon-params.json";
@@ -33,18 +34,21 @@ import type {
 	SpecialPointWithHistory,
 	WeaponParamKind,
 } from "../weapon-params-types";
+import * as WeaponParams from "./WeaponParams";
 
 const mainParamsData = weaponParamsData as WeaponParams.AllVersionParams;
 const subParamsData = subWeaponParamsData as WeaponParams.AllVersionParams;
 const specialParamsData =
 	specialWeaponParamsData as WeaponParams.AllVersionParams;
 
-export const loader = async ({ params }: LoaderFunctionArgs) => {
-	const mainWeaponId = weaponNameSlugToId(params.slug);
+/** The data of the main, sub or special weapon of the slug, `null` when no weapon with parameters of its own has it. */
+export function findBySlug(slug: unknown) {
+	if (typeof slug !== "string") return null;
+
+	const mainWeaponId = weaponNameSlugToId(slug);
 	if (typeof mainWeaponId === "number") {
-		if (weaponIdToType(mainWeaponId) === "ALT_SKIN") {
-			notFound();
-		}
+		if (weaponIdToType(mainWeaponId) === "ALT_SKIN") return null;
+
 		return mainWeaponData(
 			mainWeaponId,
 			englishWeaponName({ type: "MAIN", id: mainWeaponId }),
@@ -52,7 +56,7 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
 		);
 	}
 
-	const subWeaponId = subWeaponNameSlugToId(params.slug);
+	const subWeaponId = subWeaponNameSlugToId(slug);
 	if (typeof subWeaponId === "number") {
 		return subWeaponData(
 			subWeaponId,
@@ -61,7 +65,7 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
 		);
 	}
 
-	const specialWeaponId = specialWeaponNameSlugToId(params.slug);
+	const specialWeaponId = specialWeaponNameSlugToId(slug);
 	if (typeof specialWeaponId === "number") {
 		return specialWeaponData(
 			specialWeaponId,
@@ -70,8 +74,8 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
 		);
 	}
 
-	notFound();
-};
+	return null;
+}
 
 function damageMultipliersByWeapon(
 	weaponIds: number[],

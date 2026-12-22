@@ -5,13 +5,16 @@ import * as v from "valibot";
 import type { ChatCustomImageKind } from "~/db/tables";
 import type { UserPreferences } from "~/db/tables-json";
 import { refreshUser } from "~/features/auth/core/user-context.server";
+import * as weaponLandingQueries from "~/features/build-analyzer/api/weapon-landing-queries";
 import * as ChatCustomImageRepository from "~/features/chat/ChatCustomImageRepository.server";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import { CUSTOM_IMAGE_LIMITS } from "~/features/chat/chat-constants";
 import { uploadCustomChatImage } from "~/features/chat/custom-chat-image.server";
+import * as frontPageQueries from "~/features/front-page/api/front-page-queries";
 import * as lfgQueries from "~/features/lfg/api/lfg-queries";
 import * as MatchProfileRepository from "~/features/match-profile/MatchProfileRepository.server";
 import { resolveNotifications } from "~/features/notifications/core/resolve.server";
+import * as sqQueries from "~/features/sendouq/api/q-queries";
 import { cancelActiveGroupLikes } from "~/features/sendouq/core/likes.server";
 import {
 	refreshSendouQInstance,
@@ -142,6 +145,8 @@ export const updateMatchProfile = defineFormMutation(
 				queries.matchProfile.key,
 				lfgQueries.lfgPosts.key,
 				lfgQueries.lfgPostForm.key,
+				frontPageQueries.viewerWeaponPool.key,
+				weaponLandingQueries.viewerWeaponPoolSplIds.key,
 				ROOT_KEY,
 			],
 		});
@@ -158,7 +163,9 @@ export const enableNoScreen = defineMutation(v.void(), async (_, { user }) => {
 
 	await showMatchProfileToOthers(user.id);
 
-	return reload({ revalidate: [queries.matchProfile.key] });
+	return reload({
+		revalidate: [queries.matchProfile.key, sqQueries.sqStreams.key],
+	});
 });
 
 /** Uploads a custom chat sticker of the viewer. For supporters only. */

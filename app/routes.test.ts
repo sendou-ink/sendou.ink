@@ -1,4 +1,5 @@
 import type { RouteDefinition } from "@solidjs/router";
+import * as R from "remeda";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { pagePatternsOf } from "./glue/route-match";
 
@@ -51,7 +52,40 @@ describe("routes", () => {
 		},
 		IMPORTS_ALL_ROUTES_TIMEOUT_MS,
 	);
+
+	test(
+		"no two queries share a name, which is the key of their data in the router's cache",
+		async () => {
+			const queryModules = import.meta.glob<Record<string, unknown>>([
+				"./features/*/api/*-queries.ts",
+				// a bare `GET` server function and no query, which only loads in a build
+				"!./features/user-card/api/user-card-queries.ts",
+			]);
+
+			const queries = new Set<{ key: string }>();
+			for (const importModule of Object.values(queryModules)) {
+				for (const exported of Object.values(await importModule())) {
+					if (isQuery(exported)) queries.add(exported);
+				}
+			}
+			const names = [...queries].map((query) => query.key);
+
+			expect(names.length).toBeGreaterThan(0);
+			expect(
+				R.unique(names.filter((name, i) => names.indexOf(name) !== i)),
+			).toEqual([]);
+		},
+		IMPORTS_ALL_ROUTES_TIMEOUT_MS,
+	);
 });
+
+function isQuery(exported: unknown): exported is { key: string } {
+	return (
+		typeof exported === "function" &&
+		"key" in exported &&
+		typeof exported.key === "string"
+	);
+}
 
 function mismatchedPatternsOf(
 	routes: RouteDefinition[],

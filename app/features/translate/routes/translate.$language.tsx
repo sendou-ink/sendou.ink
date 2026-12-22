@@ -1,5 +1,5 @@
-import type { JSX } from "@solidjs/web";
-import { createContext, createSignal, For } from "solid-js";
+import type { RouteProps } from "@solidjs/router";
+import { createContext, createMemo, createSignal, For } from "solid-js";
 import { LinkButton } from "~/components/elements/Button";
 import {
 	SendouChipRadio,
@@ -10,20 +10,15 @@ import { Input } from "~/components/Input";
 import { ArrowLeft, Search } from "~/components/icons/lucide";
 import { Label } from "~/components/Label";
 import { Main } from "~/components/Main";
-import { useLoaderData } from "~/glue/matches";
 import { useDebounce } from "~/hooks/useDebounce";
+import { useMetaTags } from "~/hooks/useMetaTags";
 import { languages } from "~/modules/i18n/config";
 import { useSearchParamsTyped } from "~/modules/search-params/hooks";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags } from "~/utils/remix";
 import { TRANSLATE_PAGE } from "~/utils/urls";
+import * as queries from "../api/translate-queries";
 import { DraftActions } from "../components/DraftActions";
 import { TranslationProgressBar } from "../components/TranslationProgressBar";
 import type * as TranslationDrafts from "../core/TranslationDrafts";
-import type {
-	loader,
-	TranslateLanguageLoaderData,
-} from "../loaders/translate.$language.server";
 import {
 	TRANSLATION_STATUSES,
 	type TranslatableLanguage,
@@ -31,6 +26,10 @@ import {
 } from "../translate-constants";
 import { translateLanguageSearchParams } from "../translate-search-params";
 import styles from "./translate.$language.module.css";
+
+type TranslatableLanguageData = Awaited<
+	ReturnType<typeof queries.translatableLanguage>
+>;
 
 export type TranslateLanguageOutletContext = {
 	language: TranslatableLanguage;
@@ -50,24 +49,20 @@ const STATUS_LABELS: Record<TranslationStatus, string> = {
 	all: "All",
 };
 
-export const meta: MetaFunction<typeof loader> = (args) => {
-	const language = languages.find(
-		(lang) => lang.code === args.loaderData?.language,
-	)?.name;
-
-	return metaTags({
-		title: language ? `Translate (${language})` : "Translate",
-		location: args.location,
-	});
-};
-
-export default function TranslateLanguageLayout(props: {
-	children?: JSX.Element;
-}) {
-	const data = useLoaderData<TranslateLanguageLoaderData>();
+export default function TranslateLanguageLayout(
+	props: RouteProps<"/translate/:language">,
+) {
+	const translatable = createMemo(() =>
+		queries.translatableLanguage(props.params.language),
+	);
+	const catalog = createMemo(() =>
+		queries.translationCatalog(props.params.language),
+	);
 
 	const languageName = () =>
-		languages.find((lang) => lang.code === data.language)?.name;
+		languages.find((lang) => lang.code === translatable().language)?.name;
+
+	useMetaTags(() => ({ title: `Translate (${languageName()})` }));
 
 	return (
 		<Main class="stack lg">
@@ -83,18 +78,24 @@ export default function TranslateLanguageLayout(props: {
 				</LinkButton>
 				<div class={styles.header}>
 					<h1 class="text-xl">{languageName()}</h1>
-					<DraftActions language={data.language} catalog={data.catalog} />
+					<DraftActions
+						language={translatable().language}
+						catalog={catalog()}
+					/>
 				</div>
-				<TranslationProgressBar {...data.progress} />
+				<TranslationProgressBar {...translatable().progress} />
 			</div>
-			<Filters />
+			<Filters
+				progress={translatable().progress}
+				namespaces={translatable().namespaces}
+			/>
 			<TranslateLanguageContext
 				value={{
 					get language() {
-						return data.language;
+						return translatable().language;
 					},
 					get catalog() {
-						return data.catalog;
+						return catalog();
 					},
 				}}
 			>
@@ -104,8 +105,9 @@ export default function TranslateLanguageLayout(props: {
 	);
 }
 
-function Filters() {
-	const data = useLoaderData<TranslateLanguageLoaderData>();
+function Filters(
+	props: Pick<TranslatableLanguageData, "progress" | "namespaces">,
+) {
 	const [params, setParams] = useSearchParamsTyped(
 		translateLanguageSearchParams,
 	);
@@ -127,9 +129,9 @@ function Filters() {
 		{
 			key: ALL_NAMESPACES_KEY,
 			label: "All sections",
-			untranslated: data.progress.total - data.progress.translated,
+			untranslated: props.progress.total - props.progress.translated,
 		},
-		...data.namespaces.map((summary) => ({
+		...props.namespaces.map((summary) => ({
 			key: summary.namespace,
 			label: summary.namespace,
 			untranslated: summary.total - summary.translated,

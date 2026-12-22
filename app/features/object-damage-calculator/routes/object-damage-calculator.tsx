@@ -1,6 +1,6 @@
 import type { JSX } from "@solidjs/web";
 import * as R from "remeda";
-import { For, Show } from "solid-js";
+import { type ComponentProps, createMemo, For, Show } from "solid-js";
 import { Ability } from "~/components/Ability";
 import { BackLink } from "~/components/BackLink";
 import { CircleBackdrop } from "~/components/CircleBackdrop";
@@ -25,8 +25,9 @@ import {
 } from "~/components/WeaponLanding";
 import { possibleApValues } from "~/features/build-analyzer/analyzer-constants";
 import type { AnyWeapon } from "~/features/build-analyzer/analyzer-types";
+import * as weaponLandingQueries from "~/features/build-analyzer/api/weapon-landing-queries";
 import { CURRENT_PATCH } from "~/features/builds/builds-constants";
-import { useLoaderData } from "~/glue/matches";
+import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type {
 	SpecialWeaponId,
@@ -50,8 +51,7 @@ import {
 	useSearchParam,
 	useSearchParamsTyped,
 } from "~/modules/search-params/hooks";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags, ogPageImage } from "~/utils/remix";
+import { ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import {
 	mainWeaponImageUrl,
@@ -69,7 +69,6 @@ import {
 import { useObjectDamage } from "../calculator-hooks";
 import { calculatorSearchParams } from "../calculator-search-params";
 import type { DamageReceiver } from "../calculator-types";
-import type { loader } from "../loaders/object-damage-calculator.server";
 import styles from "./object-damage-calculator.module.css";
 
 export const handle: SendouRouteHandle = {
@@ -81,30 +80,44 @@ export const handle: SendouRouteHandle = {
 	}),
 };
 
-export const meta: MetaFunction = (args) => {
-	return metaTags({
+export default function ObjectDamageCalculatorShell() {
+	const [weapon] = useSearchParam(calculatorSearchParams, "weapon");
+	// read here, not in the landing: it comes and goes with the weapon
+	const weapons = createMemo(() => weaponLandingQueries.weaponsWithKit());
+	const weaponPoolIds = createMemo(() =>
+		weaponLandingQueries.viewerWeaponPoolSplIds(),
+	);
+
+	useMetaTags(() => ({
 		title: "Object Damage Calculator",
 		ogTitle: "Splatoon 3 object damage calculator",
 		description:
 			"Calculate how much damage weapons do to objects in Splatoon 3. The list of objects includes Crab Tank, Big Bubbler, Splash Wall, Rainmaker shield and more.",
 		image: ogPageImage("object-damage-calculator"),
-		location: args.location,
-	});
-};
-
-export default function ObjectDamageCalculatorShell() {
-	const [weapon] = useSearchParam(calculatorSearchParams, "weapon");
+	}));
 
 	return (
-		<Show when={weapon()} fallback={<ObjectDamageCalculatorWeaponLanding />}>
+		<Show
+			when={weapon()}
+			fallback={
+				<ObjectDamageCalculatorWeaponLanding
+					weapons={weapons()}
+					weaponPoolIds={weaponPoolIds()}
+				/>
+			}
+		>
 			{(shownWeapon) => <ObjectDamagePage weapon={shownWeapon()} />}
 		</Show>
 	);
 }
 
-function ObjectDamageCalculatorWeaponLanding() {
+function ObjectDamageCalculatorWeaponLanding(
+	props: Pick<
+		ComponentProps<typeof WeaponLanding>,
+		"weapons" | "weaponPoolIds"
+	>,
+) {
 	const { t } = useTranslation(["common"]);
-	const data = useLoaderData<typeof loader>();
 	const [params] = useSearchParamsTyped(calculatorSearchParams);
 
 	const weaponHref = (weapon: AnyWeapon) =>
@@ -119,8 +132,8 @@ function ObjectDamageCalculatorWeaponLanding() {
 			<WeaponLanding
 				title={t("common:pages.object-damage-calculator")}
 				backTo="/"
-				weapons={data.weapons}
-				weaponPoolIds={data.weaponPoolIds}
+				weapons={props.weapons}
+				weaponPoolIds={props.weaponPoolIds}
 				weaponHref={(weaponId) => weaponHref({ type: "MAIN", id: weaponId })}
 				subSpecial={{
 					subWeaponIds: DAMAGING_SUB_WEAPON_IDS,

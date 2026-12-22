@@ -1,14 +1,11 @@
-import * as R from "remeda";
+import type { RouteProps } from "@solidjs/router";
 import { createMemo } from "solid-js";
-import { useLoaderData } from "~/glue/matches";
+import { useMetaTags } from "~/hooks/useMetaTags";
 import type {
 	MainWeaponId,
 	SpecialWeaponId,
 	SubWeaponId,
 } from "~/modules/in-game-lists/types";
-import type { MetaFunction } from "~/utils/http";
-import type { SerializeFrom } from "~/utils/remix";
-import { metaTags } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import {
 	outlinedMainWeaponImageUrl,
@@ -16,15 +13,19 @@ import {
 	subWeaponImageUrl,
 	weaponParamsPage,
 } from "~/utils/urls";
+import * as queries from "../api/params-queries";
 import { WeaponParamsView } from "../components/WeaponParamsView";
-import type { loader } from "../loaders/params.$slug.server";
 import type { WeaponParamKind } from "../weapon-params-types";
 
 export const handle: SendouRouteHandle = {
 	i18n: ["weapons", "common", "analyzer", "params"],
-	breadcrumb: ({ match }) => {
-		const data = match.loaderData as SerializeFrom<typeof loader> | undefined;
+	breadcrumb: async ({ match }) => {
+		// the page shows the query's error (a missing weapon), the breadcrumbs just leave it out
+		const data = await queries
+			.weaponParams(match.params.slug as string)
+			.catch(() => null);
 		if (!data) return [];
+
 		return [
 			{
 				imgPath: weaponImageUrl(data.kind, data.weaponId),
@@ -35,46 +36,26 @@ export const handle: SendouRouteHandle = {
 	},
 };
 
-export const meta: MetaFunction<typeof loader> = (args) => {
-	if (!args.loaderData) return [];
-	return metaTags({
-		title: `${args.loaderData.weaponName} parameters`,
-		description: `${args.loaderData.weaponName} parameters with version history compared across ${comparedAcross(args.loaderData.kind)}.`,
-		location: args.location,
-	});
-};
+export default function WeaponParamsPage(props: RouteProps<"/params/:slug">) {
+	const data = createMemo(() => queries.weaponParams(props.params.slug));
 
-export default function WeaponParamsPage() {
-	const data = useLoaderData<typeof loader>();
-	// the loader runs again on every search param change: keep its unchanged data from re-rendering every table cell
-	const view = createMemo(
-		() => ({
-			kind: data.kind,
-			weaponId: data.weaponId,
-			categoryWeaponIds: data.categoryWeaponIds,
-			weaponParams: data.weaponParams,
-			specialPoints: data.specialPoints,
-			damageMultipliers: data.damageMultipliers,
-			versions: data.versions,
-			patchHistory: data.patchHistory,
-			kitPatchHistories: data.kitPatchHistories,
-			kits: data.kits,
-		}),
-		{ equals: R.isDeepEqual },
-	);
+	useMetaTags(() => ({
+		title: `${data().weaponName} parameters`,
+		description: `${data().weaponName} parameters with version history compared across ${comparedAcross(data().kind)}.`,
+	}));
 
 	return (
 		<WeaponParamsView
-			kind={view().kind}
-			weaponId={view().weaponId}
-			categoryWeaponIds={view().categoryWeaponIds}
-			weaponParams={view().weaponParams}
-			specialPoints={view().specialPoints}
-			damageMultipliers={view().damageMultipliers}
-			versions={view().versions}
-			patchHistory={view().patchHistory}
-			kitPatchHistories={view().kitPatchHistories}
-			kits={view().kits}
+			kind={data().kind}
+			weaponId={data().weaponId}
+			categoryWeaponIds={data().categoryWeaponIds}
+			weaponParams={data().weaponParams}
+			specialPoints={data().specialPoints}
+			damageMultipliers={data().damageMultipliers}
+			versions={data().versions}
+			patchHistory={data().patchHistory}
+			kitPatchHistories={data().kitPatchHistories}
+			kits={data().kits}
 		/>
 	);
 }

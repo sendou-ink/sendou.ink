@@ -1,7 +1,8 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { JSX } from "@solidjs/web";
-import { renderToString } from "@solidjs/web";
+import { renderToStream, renderToString } from "@solidjs/web";
 import { createInstance } from "i18next";
+import { createMemo } from "solid-js";
 import { describe, expect, test } from "vitest";
 import { config } from "~/modules/i18n/config";
 import { resources } from "~/modules/i18n/resources.server";
@@ -41,6 +42,33 @@ describe("SendouSelect", () => {
 		));
 
 		expect(html).toContain("Season 1");
+		expect(html).not.toContain("data-placeholder");
+		expect(html).not.toContain("Pick a season");
+	});
+
+	test("server renders the selection of items still loading", async () => {
+		function SeasonSelect() {
+			const seasons = createMemo(async () => {
+				await Promise.resolve();
+				return SEASONS;
+			});
+
+			return (
+				<SendouSelect
+					label="Season"
+					items={seasons()}
+					selectedKey={1}
+					placeholder="Pick a season"
+				>
+					{(season: (typeof SEASONS)[number]) => (
+						<SendouSelectItem id={season.id}>{season.name}</SendouSelectItem>
+					)}
+				</SendouSelect>
+			);
+		}
+
+		const html = await inRequest(() => renderToStream(() => <SeasonSelect />));
+
 		expect(html).not.toContain("data-placeholder");
 		expect(html).not.toContain("Pick a season");
 	});
@@ -102,8 +130,12 @@ describe("searchContains", () => {
 	});
 });
 
-/** `renderToString` inside a request event carrying the i18next instance, as the server render has. */
 function renderInRequest(fn: () => JSX.Element) {
+	return inRequest(() => renderToString(fn));
+}
+
+/** Runs `render` inside a request event carrying the i18next instance, as the server render has. */
+function inRequest<T>(render: () => T): T {
 	const i18n = createInstance();
 	void i18n.init({ ...config, resources, lng: "en", initAsync: false });
 	const requestContext = new AsyncLocalStorage<{
@@ -115,7 +147,7 @@ function renderInRequest(fn: () => JSX.Element) {
 	globals[requestContextKey] = requestContext;
 
 	try {
-		return requestContext.run({ locals: { i18n } }, () => renderToString(fn));
+		return requestContext.run({ locals: { i18n } }, render);
 	} finally {
 		globals[requestContextKey] = previous;
 	}

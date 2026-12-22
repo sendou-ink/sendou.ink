@@ -8,14 +8,6 @@ import {
 } from "~/modules/in-game-lists/weapon-ids";
 import { mainWeaponParams } from "./utils";
 
-/** Loader data for `<WeaponLanding />`: every weapon (alt skins excluded) with its kit, plus the logged in user's weapon pool. */
-export async function weaponLandingData() {
-	return {
-		weapons: landingWeapons(),
-		weaponPoolIds: await viewerWeaponPoolIds(),
-	};
-}
-
 /** Every weapon `<WeaponLanding />` lists (alt skins excluded) with its kit, the same for everyone. */
 export function landingWeapons() {
 	return mainWeaponIds

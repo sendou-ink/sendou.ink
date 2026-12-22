@@ -1,9 +1,6 @@
 import { query } from "@solidjs/router";
 import { respond } from "@solidjs/web";
-import {
-	landingWeapons,
-	viewerWeaponPoolIds,
-} from "~/features/build-analyzer/core/weapon-landing.server";
+import { landingWeapons } from "~/features/build-analyzer/core/weapon-landing.server";
 import type { SearchParamsValues } from "~/modules/search-params/search-params";
 import { weaponSlug } from "~/utils/english-weapon-names";
 import { paginateQuery } from "~/utils/remix.server";
@@ -31,13 +28,6 @@ export const weaponsWithBuildCount = query(async () => {
 		{ headers: { "Cache-Control": BUILD_COUNTS_CACHE_CONTROL } },
 	);
 }, "weaponsWithBuildCount");
-
-/** The logged in viewer's weapon pool as canonical weapon ids, empty when logged out. */
-export const viewerWeaponPool = query(async () => {
-	"use server";
-
-	return viewerWeaponPoolIds();
-}, "viewerWeaponPool");
 
 /**
  * A page of the weapon's builds matching the filters of the page's {@link buildsSearchParams}, abilities in the

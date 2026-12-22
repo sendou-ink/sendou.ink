@@ -135,6 +135,31 @@ export function paginateItems<T>({
 	};
 }
 
+/** {@link paginateItems} for a query, which has no URL of its own: `pageHref` gives the one of the last page. */
+export function paginateQueryItems<T>({
+	page,
+	pageSize,
+	items,
+	pageHref,
+}: {
+	page: number;
+	pageSize: number;
+	items: T[];
+	pageHref: (page: number) => string;
+}): { items: T[]; currentPage: number; pagesCount: number } {
+	const pagination = paginateQuery({
+		page,
+		pageSize,
+		totalCount: items.length,
+		pageHref,
+	});
+
+	return {
+		items: items.slice((page - 1) * pageSize, page * pageSize),
+		...pagination,
+	};
+}
+
 /** Parse params with the given schema. Throws HTTP 404 response if fails. */
 export function parseParams<T extends AnySyncSchema>({
 	params,

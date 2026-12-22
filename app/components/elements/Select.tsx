@@ -312,6 +312,8 @@ export function SendouSelect<T extends object>(props: SendouSelectProps<T>) {
 
 	/** Creates the content of the selected item; `undefined` when nothing is selected. */
 	const selectedContent = createMemo(() => {
+		// items of a pending query register once it answers, which the server has no signal for: wait for them
+		if (isServer) renderedOptions();
 		itemsVersion();
 		const key = currentKey();
 		if (key === null) return undefined;

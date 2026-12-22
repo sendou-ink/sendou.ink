@@ -594,6 +594,7 @@ export const confirmReady = defineMutation(v.void(), async (_, { user }) => {
 					matchQueries.sqMatch.key,
 					matchQueries.sqMatchReportedWeapons.key,
 					matchQueries.sqMatchChatRooms.key,
+					queries.sqStreams.key,
 				],
 			});
 		}

@@ -1,25 +1,20 @@
-import { For } from "solid-js";
+import { createMemo, For } from "solid-js";
 import { Main } from "~/components/Main";
-import { useLoaderData } from "~/glue/matches";
+import { useMetaTags } from "~/hooks/useMetaTags";
 import { languages } from "~/modules/i18n/config";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags } from "~/utils/remix";
 import { translatePage } from "~/utils/urls";
+import * as queries from "../api/translate-queries";
 import { TranslationProgressBar } from "../components/TranslationProgressBar";
-import type { loader } from "../loaders/translate.server";
 import styles from "./translate.module.css";
 
-export const meta: MetaFunction = (args) => {
-	return metaTags({
+export default function TranslatePage() {
+	const translatable = createMemo(() => queries.translatableLanguages());
+
+	useMetaTags(() => ({
 		title: "Translate",
 		description:
 			"Help translate sendou.ink, the competitive Splatoon hub, into your language.",
-		location: args.location,
-	});
-};
-
-export default function TranslatePage() {
-	const data = useLoaderData<typeof loader>();
+	}));
 
 	return (
 		<Main class="stack lg">
@@ -38,22 +33,24 @@ export default function TranslatePage() {
 				</p>
 			</div>
 			<ul class={styles.languages}>
-				<For each={data.languages}>
+				<For each={translatable()} keyed={(progress) => progress.language}>
 					{(progress) => (
 						<li>
 							<a
-								href={translatePage(progress.language)}
+								href={translatePage(progress().language)}
 								class={styles.language}
-								data-testid={`translate-language-${progress.language}`}
+								data-testid={`translate-language-${progress().language}`}
 							>
 								<span class={styles.languageName}>
 									{
-										languages.find((lang) => lang.code === progress.language)
+										languages.find((lang) => lang.code === progress().language)
 											?.name
 									}
-									<span class="text-xs text-lighter">{progress.language}</span>
+									<span class="text-xs text-lighter">
+										{progress().language}
+									</span>
 								</span>
-								<TranslationProgressBar {...progress} />
+								<TranslationProgressBar {...progress()} />
 							</a>
 						</li>
 					)}

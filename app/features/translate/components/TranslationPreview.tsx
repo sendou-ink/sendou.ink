@@ -1,17 +1,15 @@
-import { createEffect, createMemo, Show } from "solid-js";
+import { createEffect, createMemo, Loading, Show } from "solid-js";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
 import { Eye, Pencil, X } from "~/components/icons/lucide";
-import { useFetcher } from "~/glue/fetcher";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import {
 	usePersistedMapState,
 	usePersistedState,
 } from "~/modules/persisted-state/hooks";
-import type { SerializeFrom } from "~/utils/remix";
 import { translatePage } from "~/utils/urls";
+import * as queries from "../api/translate-queries";
 import * as TranslationDrafts from "../core/TranslationDrafts";
 import type * as TranslationUnits from "../core/TranslationUnits";
-import type { TranslateLanguageLoaderData } from "../loaders/translate.$language.server";
 import {
 	draftsPersisted,
 	previewLanguagePersisted,
@@ -33,45 +31,8 @@ export function TranslationPreview() {
 		previewLanguagePersisted,
 	);
 
-	const isActive = createMemo(
-		() => previewLanguage() !== null && i18n.language === previewLanguage(),
-	);
-	const allDrafts = usePersistedMapState(draftsPersisted);
-	const drafts = createMemo(
-		() => allDrafts()[previewLanguage() ?? ""] ?? EMPTY_LANGUAGE,
-	);
-
-	// the language's translate page has what the drafts are checked against
-	const fetcher = useFetcher<SerializeFrom<TranslateLanguageLoaderData>>();
-	const catalog = createMemo(() => fetcher.data()?.catalog);
-
-	const languageToLoad = createMemo(() =>
-		isActive() ? previewLanguage() : null,
-	);
-	createEffect(languageToLoad, (language) => {
-		if (language) void fetcher.load(translatePage(language));
-	});
-
-	createEffect(
-		() => ({
-			isActive: isActive(),
-			catalog: catalog(),
-			drafts: drafts(),
-		}),
-		(current) => {
-			const currentCatalog = current.catalog;
-			if (!current.isActive || !currentCatalog) return;
-
-			const { pending } = TranslationDrafts.sort({
-				catalog: currentCatalog,
-				drafts: current.drafts,
-			});
-			const replacements = draftReplacements(currentCatalog, pending);
-			if (replacements.length === 0) return;
-
-			return showDrafts(replacements);
-		},
-	);
+	const languageToShow = () =>
+		i18n.language === previewLanguage() ? previewLanguage() : null;
 
 	const stopPreview = () => {
 		setPreviewLanguage(null);
@@ -80,33 +41,70 @@ export function TranslationPreview() {
 	};
 
 	return (
-		<Show when={previewLanguage()}>
-			{(language) => (
-				<div class={styles.banner} data-testid="translation-preview-banner">
-					<Eye class={styles.icon} />
-					<span>Previewing your translation drafts</span>
-					<div class={styles.actions}>
-						<LinkButton
-							to={translatePage(language())}
-							size="miniscule"
-							variant="minimal"
-							shape="circle"
-							icon={<Pencil />}
-							aria-label="Edit translation drafts"
-						/>
-						<SendouButton
-							size="miniscule"
-							variant="minimal"
-							shape="circle"
-							icon={<X />}
-							onClick={stopPreview}
-							aria-label="Stop preview"
-						/>
+		<>
+			<Show when={languageToShow()}>
+				{(language) => (
+					<Loading>
+						<DraftsInPage language={language()} />
+					</Loading>
+				)}
+			</Show>
+			<Show when={previewLanguage()}>
+				{(language) => (
+					<div class={styles.banner} data-testid="translation-preview-banner">
+						<Eye class={styles.icon} />
+						<span>Previewing your translation drafts</span>
+						<div class={styles.actions}>
+							<LinkButton
+								to={translatePage(language())}
+								size="miniscule"
+								variant="minimal"
+								shape="circle"
+								icon={<Pencil />}
+								aria-label="Edit translation drafts"
+							/>
+							<SendouButton
+								size="miniscule"
+								variant="minimal"
+								shape="circle"
+								icon={<X />}
+								onClick={stopPreview}
+								aria-label="Stop preview"
+							/>
+						</div>
 					</div>
-				</div>
-			)}
-		</Show>
+				)}
+			</Show>
+		</>
 	);
+}
+
+/** Renders nothing: keeps the page's texts showing the language's drafts while mounted. */
+function DraftsInPage(props: { language: string }) {
+	const allDrafts = usePersistedMapState(draftsPersisted);
+	const drafts = () => allDrafts()[props.language] ?? EMPTY_LANGUAGE;
+	// what the drafts are checked against; without it the site just shows without them
+	const catalog = createMemo(() =>
+		queries.translationCatalog(props.language).catch(() => null),
+	);
+
+	createEffect(
+		() => ({ catalog: catalog(), drafts: drafts() }),
+		(current) => {
+			if (!current.catalog) return;
+
+			const { pending } = TranslationDrafts.sort({
+				catalog: current.catalog,
+				drafts: current.drafts,
+			});
+			const replacements = draftReplacements(current.catalog, pending);
+			if (replacements.length === 0) return;
+
+			return showDrafts(replacements);
+		},
+	);
+
+	return null;
 }
 
 interface DraftReplacement {

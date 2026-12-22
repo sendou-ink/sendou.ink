@@ -13,10 +13,10 @@ import * as associationQueries from "./features/associations/api/association-que
 import { associationsSearchParams } from "./features/associations/associations-search-params";
 import * as scheduleQueries from "./features/availability/api/schedule-queries";
 import * as badgeQueries from "./features/badges/api/badge-queries";
-import * as remote_features_ban_routes_suspended from "./features/ban/routes/suspended.remote";
+import * as suspendedQueries from "./features/ban/api/suspended-queries";
 import { broadcastProgramSearchParams } from "./features/broadcast/broadcast-search-params";
 import * as broadcastCastQueries from "./features/broadcast-cast/api/broadcast-cast-queries";
-import * as remote_features_build_analyzer_routes_analyzer from "./features/build-analyzer/routes/analyzer.remote";
+import * as weaponLandingQueries from "./features/build-analyzer/api/weapon-landing-queries";
 import * as buildStatsQueries from "./features/build-stats/api/build-stats-queries";
 import { buildStatsSearchParams } from "./features/build-stats/build-stats-search-params";
 import * as buildQueries from "./features/builds/api/build-queries";
@@ -53,12 +53,9 @@ import {
 	lobbySearchParams,
 	newLobbySearchParams,
 } from "./features/lobbies/lobbies-search-params";
-import * as remote_features_map_planner_routes_plans_map_gallery from "./features/map-planner/routes/plans.map-gallery.remote";
-import * as remote_features_map_planner_routes_plans_map_tool from "./features/map-planner/routes/plans.map-tool.remote";
-import * as remote_features_map_planner_routes_plans from "./features/map-planner/routes/plans.remote";
+import * as plansQueries from "./features/map-planner/api/plans-queries";
 import * as notificationQueries from "./features/notifications/api/notification-queries";
-import * as remote_features_object_damage_calculator_routes_object_damage_calculator from "./features/object-damage-calculator/routes/object-damage-calculator.remote";
-import * as remote_features_params_routes_params__slug from "./features/params/routes/params.$slug.remote";
+import * as paramsQueries from "./features/params/api/params-queries";
 import * as plusSuggestionQueries from "./features/plus-suggestions/api/plus-suggestion-queries";
 import { plusSuggestionsSearchParams } from "./features/plus-suggestions/plus-suggestions-search-params";
 import * as plusVotingQueries from "./features/plus-voting/api/plus-voting-queries";
@@ -71,7 +68,6 @@ import {
 	qSearchParams,
 } from "./features/sendouq/q-search-params";
 import * as sendouqMatchQueries from "./features/sendouq-match/api/q-match-queries";
-import * as remote_features_sendouq_streams_routes_q_streams from "./features/sendouq-streams/routes/q.streams.remote";
 import * as settingsQueries from "./features/settings/api/settings-queries";
 import * as teamQueries from "./features/team/api/team-queries";
 import { teamJoinSearchParams } from "./features/team/team-search-params";
@@ -93,9 +89,7 @@ import * as organizationQueries from "./features/tournament-organization/api/org
 import { tournamentOrganizationSearchParams } from "./features/tournament-organization/tournament-organization-search-params";
 import * as tournamentStationsQueries from "./features/tournament-stations/api/tournament-stations-queries";
 import * as tournamentStreamQueueQueries from "./features/tournament-stream-queue/api/tournament-stream-queue-queries";
-import * as remote_features_translate_routes_translate__language_index from "./features/translate/routes/translate.$language.index.remote";
-import * as remote_features_translate_routes_translate__language from "./features/translate/routes/translate.$language.remote";
-import * as remote_features_translate_routes_translate from "./features/translate/routes/translate.remote";
+import * as translateQueries from "./features/translate/api/translate-queries";
 import { translateLanguageSearchParams } from "./features/translate/translate-search-params";
 import * as trophyQueries from "./features/trophies/api/trophy-queries";
 import * as userCardEditQueries from "./features/user-card/api/user-card-edit-queries";
@@ -123,6 +117,11 @@ const devOnly = import.meta.env.DEV;
 
 // xxx: migrate to file based routing
 // xxx: search all is probably off
+
+const preloadWeaponLanding = () => {
+	void weaponLandingQueries.weaponsWithKit();
+	void weaponLandingQueries.viewerWeaponPoolSplIds();
+};
 
 export const routes = [
 	page({
@@ -224,8 +223,7 @@ export const routes = [
 		pattern: "/suspended",
 		module: lazyModule(() => import("./features/ban/routes/suspended.tsx")),
 		component: lazy(() => import("./features/ban/routes/suspended.tsx")),
-		remote: remote_features_ban_routes_suspended,
-		search: "all",
+		preload: () => void suspendedQueries.ownBan(),
 	}),
 	page({
 		id: "features/helpdesk/routes/helpdesk",
@@ -696,8 +694,7 @@ export const routes = [
 		pattern: "/plans",
 		module: lazyModule(() => import("./features/map-planner/routes/plans.tsx")),
 		component: lazy(() => import("./features/map-planner/routes/plans.tsx")),
-		remote: remote_features_map_planner_routes_plans,
-		search: "all",
+		preload: () => void plansQueries.mapNoteTeams(),
 	}),
 	page({
 		id: "features/build-analyzer/routes/analyzer",
@@ -709,8 +706,7 @@ export const routes = [
 		component: lazy(
 			() => import("./features/build-analyzer/routes/analyzer.tsx"),
 		),
-		remote: remote_features_build_analyzer_routes_analyzer,
-		search: "none",
+		preload: preloadWeaponLanding,
 	}),
 	page({
 		id: "features/comp-analyzer/routes/comp-analyzer",
@@ -740,9 +736,7 @@ export const routes = [
 					"./features/object-damage-calculator/routes/object-damage-calculator.tsx"
 				),
 		),
-		remote:
-			remote_features_object_damage_calculator_routes_object_damage_calculator,
-		search: "none",
+		preload: preloadWeaponLanding,
 	}),
 	page({
 		id: "features/tournament-stations/routes/to.$id.stations.display",
@@ -1553,8 +1547,7 @@ export const routes = [
 			() => import("./features/translate/routes/translate.tsx"),
 		),
 		component: lazy(() => import("./features/translate/routes/translate.tsx")),
-		remote: remote_features_translate_routes_translate,
-		search: "all",
+		preload: () => void translateQueries.translatableLanguages(),
 	}),
 	page({
 		id: "features/translate/routes/translate.$language",
@@ -1566,8 +1559,10 @@ export const routes = [
 		component: lazy(
 			() => import("./features/translate/routes/translate.$language.tsx"),
 		),
-		remote: remote_features_translate_routes_translate__language,
-		search: "none",
+		preload: ({ params }) => {
+			void translateQueries.translatableLanguage(params.language as string);
+			void translateQueries.translationCatalog(params.language as string);
+		},
 		children: [
 			page({
 				id: "features/translate/routes/translate.$language.index",
@@ -1581,8 +1576,13 @@ export const routes = [
 					() =>
 						import("./features/translate/routes/translate.$language.index.tsx"),
 				),
-				remote: remote_features_translate_routes_translate__language_index,
-				search: searchKeys(translateLanguageSearchParams),
+				preload: ({ params, location }) =>
+					void translateQueries.translationEntries(
+						params.language as string,
+						translateLanguageSearchParams.parse(
+							new URLSearchParams(location.search),
+						),
+					),
 				index: true,
 			}),
 		],
@@ -1740,7 +1740,7 @@ export const routes = [
 		component: lazy(() => import("./features/builds/routes/builds.tsx")),
 		preload: () => {
 			void buildQueries.weaponsWithBuildCount();
-			void buildQueries.viewerWeaponPool();
+			void weaponLandingQueries.viewerWeaponPoolSplIds();
 		},
 		index: true,
 	}),
@@ -1967,8 +1967,7 @@ export const routes = [
 		component: lazy(
 			() => import("./features/sendouq-streams/routes/q.streams.tsx"),
 		),
-		remote: remote_features_sendouq_streams_routes_q_streams,
-		search: "all",
+		preload: () => void sendouqQueries.sqStreams(),
 	}),
 	page({
 		id: "features/params/routes/params.$slug",
@@ -1978,8 +1977,8 @@ export const routes = [
 			() => import("./features/params/routes/params.$slug.tsx"),
 		),
 		component: lazy(() => import("./features/params/routes/params.$slug.tsx")),
-		remote: remote_features_params_routes_params__slug,
-		search: "all",
+		preload: ({ params }) =>
+			void paramsQueries.weaponParams(params.slug as string),
 	}),
 	page({
 		id: "features/sendouq/routes/tiers",
@@ -2457,8 +2456,7 @@ export const routes = [
 					component: lazy(
 						() => import("./features/map-planner/routes/plans.map-tool.tsx"),
 					),
-					remote: remote_features_map_planner_routes_plans_map_tool,
-					search: "all",
+					preload: () => void plansQueries.mapToolFiles(),
 				}),
 			]
 		: []),
@@ -2474,8 +2472,6 @@ export const routes = [
 					component: lazy(
 						() => import("./features/map-planner/routes/plans.map-gallery.tsx"),
 					),
-					remote: remote_features_map_planner_routes_plans_map_gallery,
-					search: "all",
 				}),
 			]
 		: []),

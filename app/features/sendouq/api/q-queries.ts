@@ -3,6 +3,7 @@ import * as R from "remeda";
 import { getUser, requireUser } from "~/features/auth/core/user.server";
 import * as RouteChatRooms from "~/features/chat/RouteChatRooms.server";
 import * as LobbyRepository from "~/features/lobbies/LobbyRepository.server";
+import * as MatchProfileRepository from "~/features/match-profile/MatchProfileRepository.server";
 import * as Seasons from "~/features/mmr/core/Seasons";
 import { userSkills } from "~/features/mmr/tiered.server";
 import { resolveNotifications } from "~/features/notifications/core/resolve.server";
@@ -254,6 +255,25 @@ export const sqTiers = query(async () => {
 
 	return { intervals };
 }, "sqTiers");
+
+/** The live streams of SendouQ matches in progress of `/q/streams`, with their streamers' cards. */
+export const sqStreams = query(async () => {
+	"use server";
+
+	const user = getUser();
+	const streams = await cachedStreams();
+
+	return {
+		streams,
+		/** The viewer avoids Splattercolor Screen, so streams tell whether it can be played in their match. */
+		showsScreenLegality: user
+			? await MatchProfileRepository.hasNoScreenByUserId(user.id)
+			: false,
+		...(await UserCardRepository.findAllByUserIds({
+			userIds: streams.map((stream) => stream.user.id),
+		})),
+	};
+}, "sqStreams");
 
 /** "NOW" or the timestamp (ms) a fresh account can join at. */
 function queueJoinStatusOf(

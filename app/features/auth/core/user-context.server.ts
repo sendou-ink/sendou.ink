@@ -63,7 +63,8 @@ export async function getUserFromRequest(
 		Bans.isBanned(userId) &&
 		!BannedAccess.isOpenPath(url.pathname, {
 			isHelpdeskRevoked: Bans.isHelpdeskRevoked(userId),
-		})
+		}) &&
+		!(await isOwnBanRead(request, url))
 	) {
 		throw redirect(SUSPENDED_PAGE);
 	}
@@ -83,4 +84,21 @@ export async function getUserFromRequest(
 		user: undefined,
 		staleSessionCookie: await authSessionStorage.destroySession(session),
 	};
+}
+
+/**
+ * The one query a banned user may call: what `/suspended` shows. Only as a GET, since a POST can ask for the queries of
+ * another page in its answer (single-flight). Imported here as the query's module needs the session.
+ */
+async function isOwnBanRead(request: Request, url: URL) {
+	if (request.method !== "GET") return false;
+
+	const functionId = url.pathname.match(/^\/_server\/data\/([^/]+)$/)?.[1];
+	if (!functionId) return false;
+
+	const { OWN_BAN_FUNCTION_ID } = await import(
+		"~/features/ban/api/suspended-queries"
+	);
+
+	return decodeURIComponent(functionId) === OWN_BAN_FUNCTION_ID;
 }

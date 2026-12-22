@@ -1,25 +1,33 @@
-import { For, Show, useContext } from "solid-js";
+import type { RouteProps } from "@solidjs/router";
+import { createMemo, For, Show, useContext } from "solid-js";
 import { EmptyState } from "~/components/EmptyState";
 import { Pagination } from "~/components/Pagination";
-import { useLoaderData } from "~/glue/matches";
 import { useSearchParamPagination } from "~/hooks/useSearchParamPagination";
-import { useSearchParamsTyped } from "~/modules/search-params/hooks";
+import {
+	useLocationSearchParams,
+	useSearchParamsTyped,
+} from "~/modules/search-params/hooks";
+import * as queries from "../api/translate-queries";
 import { DraftEntries } from "../components/DraftEntries";
 import { TranslationEntry } from "../components/TranslationEntry";
-import type { loader } from "../loaders/translate.$language.index.server";
 import { translateLanguageSearchParams } from "../translate-search-params";
 import { TranslateLanguageContext } from "./translate.$language";
 
-export default function TranslateLanguageEntriesPage() {
-	const data = useLoaderData<typeof loader>();
+export default function TranslateLanguageEntriesPage(
+	props: RouteProps<"/translate/:language">,
+) {
+	const locationParams = useLocationSearchParams(translateLanguageSearchParams);
+	const data = createMemo(() =>
+		queries.translationEntries(props.params.language, locationParams()),
+	);
 	const outletContext = useContext(TranslateLanguageContext);
 	const [params] = useSearchParamsTyped(translateLanguageSearchParams);
 	let listTop: HTMLDivElement | undefined;
 
 	const pagination = useSearchParamPagination({
 		definition: translateLanguageSearchParams,
-		currentPage: () => data.currentPage,
-		pagesCount: () => data.pagesCount,
+		currentPage: () => data().currentPage,
+		pagesCount: () => data().pagesCount,
 		scrollTarget: () => listTop,
 	});
 
@@ -39,7 +47,7 @@ export default function TranslateLanguageEntriesPage() {
 		>
 			<div ref={listTop} class="stack md">
 				<Show
-					when={data.entries.length > 0}
+					when={data().entries.length > 0}
 					fallback={
 						<EmptyState navItem="settings">
 							No texts match the filters
@@ -47,7 +55,7 @@ export default function TranslateLanguageEntriesPage() {
 					}
 				>
 					<For
-						each={data.entries}
+						each={data().entries}
 						keyed={(entry) => `${entry.namespace}:${entry.id}`}
 					>
 						{(entry) => (
@@ -59,7 +67,7 @@ export default function TranslateLanguageEntriesPage() {
 					</For>
 				</Show>
 			</div>
-			{data.pagesCount > 1 ? (
+			{data().pagesCount > 1 ? (
 				<Pagination
 					currentPage={pagination.currentPage()}
 					pagesCount={pagination.pagesCount()}

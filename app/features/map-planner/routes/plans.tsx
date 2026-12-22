@@ -1,23 +1,11 @@
-import { Loading, lazy, Show } from "solid-js";
-import { useLoaderData } from "~/glue/matches";
+import { createMemo, Loading, lazy, Show } from "solid-js";
 import { useHydrated } from "~/hooks/useHydrated";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags, ogPageImage } from "~/utils/remix";
+import { useMetaTags } from "~/hooks/useMetaTags";
+import { ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { navIconUrl, PLANNER_URL } from "~/utils/urls";
+import * as queries from "../api/plans-queries";
 import { PlannerFrame } from "../components/PlannerFrame";
-import type { loader } from "../loaders/plans.server";
-
-export const meta: MetaFunction = (args) => {
-	return metaTags({
-		title: "Map Planner",
-		ogTitle: "Splatoon 3 Map planner",
-		description:
-			"Plan Splatoon 3 battles on the map with both teams' weapons, ranges and drawings",
-		image: ogPageImage("plans"),
-		location: args.location,
-	});
-};
 
 export const handle: SendouRouteHandle = {
 	i18n: ["plans"],
@@ -34,13 +22,21 @@ const MapPlanner = lazy(
 );
 
 export default function MapPlannerPage() {
-	const data = useLoaderData<typeof loader>();
+	const noteTeams = createMemo(() => queries.mapNoteTeams());
 	const isHydrated = useHydrated();
+
+	useMetaTags(() => ({
+		title: "Map Planner",
+		ogTitle: "Splatoon 3 Map planner",
+		description:
+			"Plan Splatoon 3 battles on the map with both teams' weapons, ranges and drawings",
+		image: ogPageImage("plans"),
+	}));
 
 	return (
 		<Show when={isHydrated()} fallback={<PlannerFrame />}>
 			<Loading fallback={<PlannerFrame />}>
-				<MapPlanner noteTeams={data.noteTeams} />
+				<MapPlanner noteTeams={noteTeams()} />
 			</Loading>
 		</Show>
 	);

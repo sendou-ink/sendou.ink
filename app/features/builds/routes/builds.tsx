@@ -2,6 +2,7 @@ import { createMemo } from "solid-js";
 import { Main } from "~/components/Main";
 import { WeaponLanding } from "~/components/WeaponLanding";
 import { weaponLandingSearchParams } from "~/components/weapon-landing-search-params";
+import * as weaponLandingQueries from "~/features/build-analyzer/api/weapon-landing-queries";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { weaponSlug } from "~/utils/english-weapon-names";
@@ -22,7 +23,9 @@ export const handle: SendouRouteHandle = {
 export default function BuildsPage() {
 	const { t } = useTranslation(["common", "weapons", "builds"]);
 	const weapons = createMemo(() => queries.weaponsWithBuildCount());
-	const weaponPoolIds = createMemo(() => queries.viewerWeaponPool());
+	const weaponPoolIds = createMemo(() =>
+		weaponLandingQueries.viewerWeaponPoolSplIds(),
+	);
 
 	useMetaTags(() => ({
 		title: "Builds",

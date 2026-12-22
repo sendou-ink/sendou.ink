@@ -1,7 +1,7 @@
 import { query } from "@solidjs/router";
 import { requireUser } from "~/features/auth/core/user.server";
 import type { SearchParamsValues } from "~/modules/search-params/search-params";
-import { paginateQuery } from "~/utils/remix.server";
+import { paginateQueryItems } from "~/utils/remix.server";
 import type { NoArgsQueryData } from "~/utils/types";
 import * as ArtRepository from "../ArtRepository.server";
 import { ART_PER_PAGE } from "../art-constants";
@@ -26,18 +26,15 @@ export const artListing = query(
 		const tabArts = await artsOfTab({ tab, tag });
 		const arts = open ? ArtListing.withCommissionsOpen(tabArts) : tabArts;
 
-		const pagination = paginateQuery({
+		const { items, ...pagination } = paginateQueryItems({
 			page,
 			pageSize: ART_PER_PAGE,
-			totalCount: arts.length,
+			items: arts,
 			pageHref: (lastPage) =>
 				artSearchParams.href(artPage(), { page: lastPage, tab, tag, open }),
 		});
 
-		return {
-			arts: arts.slice((page - 1) * ART_PER_PAGE, page * ART_PER_PAGE),
-			...pagination,
-		};
+		return { arts: items, ...pagination };
 	},
 	"artListing",
 );
