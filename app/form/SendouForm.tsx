@@ -25,7 +25,7 @@ import { FormMessage } from "~/components/FormMessage";
 import { ArrowLeft, ArrowRight, Check } from "~/components/icons/lucide";
 import { SubmitButton } from "~/components/SubmitButton";
 import { holdRevalidationsDuring } from "~/features/chat/revalidation-scope";
-import { type FetcherState, useFetcher } from "~/glue/fetcher";
+import { type Fetcher, type FetcherState, useFetcher } from "~/glue/fetcher";
 import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParam } from "~/modules/search-params/hooks";
@@ -37,7 +37,11 @@ import {
 } from "./FormField";
 import { getFormFieldMetadata } from "./fields";
 import { formSearchParams } from "./form-search-params";
-import type { FormMutation, MutationInput } from "./mutation.server";
+import type {
+	FormMutation,
+	FormMutationAnswer,
+	MutationInput,
+} from "./mutation.server";
 import styles from "./SendouForm.module.css";
 import type {
 	FormObjectSchema,
@@ -72,9 +76,6 @@ type HasRequiredDefaults<T extends v.ObjectEntries> =
 	RequiredDefaultKeys<T> extends never ? false : true;
 
 type FieldErrors = Partial<Record<string, string>>;
-
-/** What the action or mutation answers a submit with: the field errors when the values were invalid. */
-type SubmissionResult = { fieldErrors?: Record<string, string> } | undefined;
 
 /**
  * What `useFormFieldContext` returns. Values that change are accessors; `values` and `clientErrors`
@@ -167,7 +168,7 @@ type BaseFormProps<T extends v.ObjectEntries> = {
 	hideSubmitButtonWhen?: (
 		values: Partial<v.InferInput<v.ObjectSchema<T, undefined>>>,
 	) => boolean;
-	/** Called once after the action returns without field errors. */
+	/** Called once after a submit the server accepted: no field errors, no error toast and the call didn't fail. */
 	onSuccess?: () => void;
 	/**
 	 * Splits the form into steps shown one at a time, each rendered by a `<FormStep>` of the same name.
@@ -246,13 +247,15 @@ export function SendouForm<T extends v.ObjectEntries>(
 
 function SendouFormInner(props: AnyFormProps) {
 	const { t } = useTranslation(["forms"]);
-	const fetcher = useFetcher<SubmissionResult>();
-	const [mutationResult, setMutationResult] = createSignal<SubmissionResult>();
+	const fetcher = useFetcher<FormMutationAnswer>();
+	const [mutationResult, setMutationResult] =
+		createSignal<FormMutationAnswer>();
 	const formMutation = useMutation(
-		(values: Record<string, unknown>) => props.mutation!(values),
-		{
-			onResult: (result) => setMutationResult(() => result as SubmissionResult),
-		},
+		// wrapped, as a bare `undefined` answer (a `reload()`) would look like the `undefined` of a failed call
+		async (values: Record<string, unknown>) => ({
+			answer: (await props.mutation!(values)) as FormMutationAnswer,
+		}),
+		{ onResult: ({ answer }) => setMutationResult(() => answer) },
 	);
 	const submissionState = (): FetcherState => {
 		if (!props.mutation) return fetcher.state();
@@ -264,7 +267,14 @@ function SendouFormInner(props: AnyFormProps) {
 	const submit = async (values: Record<string, unknown>) => {
 		if (props.mutation) {
 			// as the action's JSON submit: `undefined` fields dropped, dates as strings
-			await formMutation(JSON.parse(JSON.stringify(values)));
+			const result = await formMutation(JSON.parse(JSON.stringify(values)));
+			if (
+				result &&
+				!result.answer?.fieldErrors &&
+				!result.answer?.isErrorToast
+			) {
+				onSubmitted();
+			}
 			return;
 		}
 
@@ -354,35 +364,11 @@ function SendouFormInner(props: AnyFormProps) {
 		},
 	});
 
-	const location = useLocation();
-	// an error toast's redirect can land and be cleaned off the URL again before the submission settles
-	let sawErrorToastWhileSubmitting = false;
-	createEffect(
-		() => ({
-			state: submissionState(),
-			data: submissionResult(),
-			isErrorToastRedirect:
-				SearchParams.pickRelevantSearch(
-					["__error"],
-					latest(() => location.search),
-				) !== "",
-		}),
-		(current, previous) => {
-			const hasSettled =
-				previous !== undefined &&
-				previous.state !== "idle" &&
-				current.state === "idle";
-			const failedWithToast =
-				current.isErrorToastRedirect || sawErrorToastWhileSubmitting;
-			sawErrorToastWhileSubmitting =
-				current.state !== "idle" && failedWithToast;
-
-			if (hasSettled && !current.data?.fieldErrors && !failedWithToast) {
-				state.latest.dirty = false;
-				props.onSuccess?.();
-			}
-		},
-	);
+	const onSubmitted = () => {
+		state.latest.dirty = false;
+		props.onSuccess?.();
+	};
+	useOnActionSuccess(fetcher, onSubmitted);
 
 	createEffect(
 		() => submissionResult(),
@@ -505,6 +491,45 @@ function SendouFormInner(props: AnyFormProps) {
 				</form>
 			)}
 		</FormContext>
+	);
+}
+
+/**
+ * Calls `onSuccess` once a submit to the route's action settled without field errors or an error toast.
+ * XXX: goes away with the action mode, a mutation's answer tells `submit` directly
+ */
+function useOnActionSuccess(
+	fetcher: Fetcher<FormMutationAnswer>,
+	onSuccess: () => void,
+) {
+	const location = useLocation();
+	// an error toast's redirect can land and be cleaned off the URL again before the submission settles
+	let sawErrorToastWhileSubmitting = false;
+
+	createEffect(
+		() => ({
+			state: fetcher.state(),
+			data: fetcher.data(),
+			isErrorToastRedirect:
+				SearchParams.pickRelevantSearch(
+					["__error"],
+					latest(() => location.search),
+				) !== "",
+		}),
+		(current, previous) => {
+			const hasSettled =
+				previous !== undefined &&
+				previous.state !== "idle" &&
+				current.state === "idle";
+			const failedWithToast =
+				current.isErrorToastRedirect || sawErrorToastWhileSubmitting;
+			sawErrorToastWhileSubmitting =
+				current.state !== "idle" && failedWithToast;
+
+			if (hasSettled && !current.data?.fieldErrors && !failedWithToast) {
+				onSuccess();
+			}
+		},
 	);
 }
 

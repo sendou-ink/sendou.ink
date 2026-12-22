@@ -1,5 +1,5 @@
 import { type Navigator, useLocation, useNavigate } from "@solidjs/router";
-import { createEffect } from "solid-js";
+import { createEffect, createSignal } from "solid-js";
 import * as v from "valibot";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
@@ -34,6 +34,7 @@ import {
 	weaponPool,
 	weaponSelect,
 } from "./fields";
+import type { FormMutation } from "./mutation.server";
 import { FormStep, SendouForm, useFormFieldContext } from "./SendouForm";
 import type {
 	ArrayItemRenderContext,
@@ -132,6 +133,11 @@ function renderForm(
 			))}
 		</SendouForm>
 	));
+}
+
+/** Stands in for a mutation defined with `defineFormMutation`. */
+function formMutation(answer: () => Promise<unknown>) {
+	return answer as unknown as FormMutation<{ name: string }>;
 }
 
 describe("SendouForm", () => {
@@ -943,6 +949,93 @@ describe("SendouForm", () => {
 				.toHaveTextContent(/^\?tab=info$/);
 
 			await expect.element(screen.getByLabelText("Name")).toHaveValue("Typed");
+		});
+	});
+
+	describe("onSuccess with a mutation", () => {
+		const renderMutationForm = (
+			answer: () => Promise<unknown>,
+			onSuccess: () => void,
+		) =>
+			render(() => (
+				<SendouForm
+					schema={SINGLE_TEXT_FIELD}
+					mutation={formMutation(answer)}
+					defaultValues={{ name: "Test" }}
+					onSuccess={onSuccess}
+				>
+					<FormField name="name" />
+				</SendouForm>
+			));
+
+		test.each([
+			// what `reload()` and `redirect()` resolve to
+			{ why: "an answer without a value", answer: undefined },
+			{ why: "an answer with a value", answer: { id: 1 } },
+		])("is called after $why", async ({ answer }) => {
+			const onSuccess = vi.fn();
+			const screen = await renderMutationForm(async () => answer, onSuccess);
+
+			await screen.getByRole("button", { name: "Submit" }).click();
+
+			await expect.poll(() => onSuccess.mock.calls.length).toBe(1);
+		});
+
+		test("may read reactive state", async () => {
+			const [count, setCount] = createSignal(1);
+			const seen: number[] = [];
+			const screen = await renderMutationForm(
+				async () => undefined,
+				() => {
+					seen.push(count());
+					setCount((current) => current + 1);
+				},
+			);
+
+			await screen.getByRole("button", { name: "Submit" }).click();
+
+			await expect.poll(() => seen).toEqual([1]);
+			expect(count()).toBe(2);
+		});
+
+		test.each([
+			{
+				why: "field errors",
+				answer: async () => ({
+					fieldErrors: { name: "forms:errors.required" },
+				}),
+			},
+			{ why: "an error toast", answer: async () => ({ isErrorToast: true }) },
+			{
+				why: "a failed call",
+				answer: () => Promise.reject(new Error("Unreachable")),
+			},
+		])("is not called after $why", async ({ answer }) => {
+			const onSuccess = vi.fn();
+			const mutation = vi.fn(answer);
+			const screen = await renderMutationForm(mutation, onSuccess);
+			const submitButton = screen.getByRole("button", { name: "Submit" });
+
+			await submitButton.click();
+			await expect.poll(() => mutation.mock.calls.length).toBe(1);
+			await expect.element(submitButton).toBeEnabled();
+			await new Promise((resolve) => setTimeout(resolve, 50));
+
+			expect(onSuccess).not.toHaveBeenCalled();
+		});
+
+		test("focuses the first field the mutation answered an error for", async () => {
+			const screen = await renderMutationForm(
+				async () => ({ fieldErrors: { name: "forms:errors.required" } }),
+				() => {},
+			);
+
+			await screen.getByRole("button", { name: "Submit" }).click();
+
+			await expect
+				.element(screen.getByText("This field is required"))
+				.toBeVisible();
+			await expect.element(screen.getByLabelText("Name")).toHaveFocus();
 		});
 	});
 

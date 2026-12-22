@@ -37,6 +37,8 @@ export class TournamentAdminPage {
 			addSubDialogHeading: page.getByRole("heading", {
 				name: "Add sub post on behalf of a user",
 			}),
+			addSubMessageInput: page.getByLabel(this.addSubForm.getLabel("message")),
+			alreadyOnTeamToast: page.getByText("User is already on a team"),
 			exportDialogHeading: page.getByRole("heading", {
 				name: "Export participants",
 			}),

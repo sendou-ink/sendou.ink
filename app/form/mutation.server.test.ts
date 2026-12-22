@@ -1,7 +1,13 @@
+import { isResponseEnvelope, redirect } from "@solidjs/web";
 import * as v from "valibot";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
-import { callMutation } from "~/utils/Test";
+import { errorToast } from "~/utils/remix.server";
+import {
+	assertResponseErrored,
+	callMutation,
+	callMutationAnswer,
+} from "~/utils/Test";
 import { defineFormMutation, defineMutation } from "./mutation.server";
 
 const users = UserFactory.pool();
@@ -16,6 +22,14 @@ const saveName = defineFormMutation(
 	v.object({ name: v.pipe(v.string(), v.minLength(3)) }),
 	async (values) => values.name,
 );
+
+const failWithToast = defineFormMutation(v.object({}), async () =>
+	errorToast("Not today"),
+);
+
+const throwRedirect = defineFormMutation(v.object({}), async () => {
+	throw redirect("/builds");
+});
 
 describe("defineMutation", () => {
 	beforeEach(async () => {
@@ -67,5 +81,26 @@ describe("defineFormMutation", () => {
 		});
 
 		expect(result).toBe("abc");
+	});
+
+	test("answers an error toast with its redirect, marked as one", async () => {
+		const thrown = await callMutationAnswer(() => failWithToast({}), {
+			user: actorId(),
+		});
+
+		assertResponseErrored(thrown, "Not today");
+		expect((thrown as Response).status).toBe(302);
+		expect(isResponseEnvelope(thrown) && thrown.value).toEqual({
+			isErrorToast: true,
+		});
+	});
+
+	test("leaves any other thrown redirect as it is", async () => {
+		const thrown = await callMutationAnswer(() => throwRedirect({}), {
+			user: actorId(),
+		});
+
+		expect((thrown as Response).headers.get("Location")).toBe("/builds");
+		expect(isResponseEnvelope(thrown)).toBe(false);
 	});
 });

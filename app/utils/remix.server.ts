@@ -233,6 +233,19 @@ export function errorToast(message: string): never {
 	);
 }
 
+/** Whether a thrown value is the redirect of {@link errorToast} or {@link errorToastWithRedirect}. */
+export function isErrorToast(thrown: unknown): thrown is Response {
+	if (!(thrown instanceof Response)) return false;
+
+	const [pathnameAndSearch] = splitOnce(
+		thrown.headers.get("Location") ?? "",
+		"#",
+	);
+	const [, search] = splitOnce(pathnameAndSearch, "?");
+
+	return new URLSearchParams(search).has("__error");
+}
+
 /** Throws a redirect back to the current page triggering a success toast with given message.  */
 export function successToast(message: string): never {
 	throw redirect(
