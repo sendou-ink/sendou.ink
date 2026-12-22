@@ -18,7 +18,6 @@ import type {
 import { actorId } from "~/features/auth/core/user.server";
 import * as CalendarRepository from "~/features/calendar/CalendarRepository.server";
 import type { StreamAccount } from "~/features/live-streams/live-streams-constants";
-import { identifierToUserIds } from "~/features/mmr/mmr-utils";
 import { organizerPermissions } from "~/features/tournament/core/permissions";
 import * as Progression from "~/features/tournament-bracket/core/Progression";
 import type { TournamentSummary } from "~/features/tournament-bracket/core/summarizer.server";
@@ -1536,7 +1535,6 @@ export function finalize({
 	return db.transaction().execute(async (trx) => {
 		if (!(await claimFinalization(trx, tournamentId))) return false;
 
-		const skillTeamUsers: Array<{ skillId: number; userId: number }> = [];
 		if (summary.skills.length > 0) {
 			invariant(seasonValue !== null, "Season missing for skill");
 
@@ -1547,7 +1545,7 @@ export function finalize({
 			const createdAt = databaseTimestampNow();
 
 			for (const chunk of R.chunk(summary.skills, SUMMARY_INSERT_CHUNK_SIZE)) {
-				const insertedSkills = await trx
+				await trx
 					.insertInto("Skill")
 					.values(
 						chunk.map((skill) => ({
@@ -1567,25 +1565,8 @@ export function finalize({
 							createdAt,
 						})),
 					)
-					.returning(["id", "identifier"])
 					.execute();
-
-				for (const insertedSkill of insertedSkills) {
-					if (!insertedSkill.identifier) continue;
-
-					for (const userId of identifierToUserIds(insertedSkill.identifier)) {
-						skillTeamUsers.push({ skillId: insertedSkill.id, userId });
-					}
-				}
 			}
-		}
-
-		for (const chunk of R.chunk(skillTeamUsers, SUMMARY_INSERT_CHUNK_SIZE)) {
-			await trx
-				.insertInto("SkillTeamUser")
-				.values(chunk)
-				.onConflict((oc) => oc.columns(["skillId", "userId"]).doNothing())
-				.execute();
 		}
 
 		// SeedingSkill has `on conflict replace` set in its migration

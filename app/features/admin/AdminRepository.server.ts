@@ -15,7 +15,7 @@ import * as XRankPlacementRepository from "~/features/top-search/XRankPlacementR
 import * as TrophyRepository from "~/features/trophies/TrophyRepository.server";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
-import { commonUserSelect } from "~/utils/kysely.server";
+import { commonUserSelect, isInRoster } from "~/utils/kysely.server";
 
 /**
  * For a user switching Discord accounts: moves the new account's data onto the old user and deletes
@@ -568,10 +568,12 @@ async function placeholderSkillSeasons(trx: Transaction<DB>, args: ClaimArgs) {
 		.where("Skill.userId", "=", args.placeholderUserId)
 		.union(
 			trx
-				.selectFrom("SkillTeamUser")
-				.innerJoin("Skill", "Skill.id", "SkillTeamUser.skillId")
+				.selectFrom("Skill")
 				.select("Skill.season")
-				.where("SkillTeamUser.userId", "=", args.placeholderUserId),
+				.where("Skill.identifier", "is not", null)
+				.where((eb) =>
+					isInRoster(eb.ref("Skill.identifier"), args.placeholderUserId),
+				),
 		)
 		.execute();
 
@@ -708,10 +710,12 @@ async function moveSkills(trx: Transaction<DB>, args: ClaimArgs) {
 		.execute();
 
 	const teamSkills = await trx
-		.selectFrom("SkillTeamUser")
-		.innerJoin("Skill", "Skill.id", "SkillTeamUser.skillId")
+		.selectFrom("Skill")
 		.select(["Skill.id", "Skill.identifier", "Skill.season"])
-		.where("SkillTeamUser.userId", "=", args.placeholderUserId)
+		.where("Skill.identifier", "is not", null)
+		.where((eb) =>
+			isInRoster(eb.ref("Skill.identifier"), args.placeholderUserId),
+		)
 		.execute();
 	for (const teamSkill of teamSkills) {
 		invariant(teamSkill.identifier, "Team skill without an identifier");
@@ -741,11 +745,6 @@ async function moveSkills(trx: Transaction<DB>, args: ClaimArgs) {
 			.where("Skill.id", "=", teamSkill.id)
 			.execute();
 	}
-	await trx
-		.updateTable("SkillTeamUser")
-		.where("userId", "=", args.placeholderUserId)
-		.set({ userId: args.userId })
-		.execute();
 
 	// SeedingSkill replaces on conflict, which would overwrite the user's own
 	await trx

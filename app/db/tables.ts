@@ -812,11 +812,6 @@ interface Skill {
 	createdAt: number | null;
 }
 
-interface SkillTeamUser {
-	skillId: number;
-	userId: number;
-}
-
 /** A team that is shown on the team leaderboard but doesn't count for its placements, e.g. because its players want to qualify with another roster. */
 interface LeaderboardTeamSkip {
 	id: GeneratedAlways<number>;
@@ -2116,7 +2111,6 @@ export interface DB {
 	PlusVotingResult: PlusVotingResult;
 	ReportedWeapon: ReportedWeapon;
 	Skill: Skill;
-	SkillTeamUser: SkillTeamUser;
 	LeaderboardTeamSkip: LeaderboardTeamSkip;
 	SeedingSkill: SeedingSkill;
 	SplatoonPlayer: SplatoonPlayer;

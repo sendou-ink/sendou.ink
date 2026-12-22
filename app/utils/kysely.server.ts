@@ -571,6 +571,19 @@ export function latestSkillPerSeason<By extends "userId" | "identifier">({
 		.groupBy(`Skill.${by}`);
 }
 
+/** User ids of the roster a `Skill.identifier` stands for, for the right side of an `in`. Can include deleted users. */
+export function rosterUserIds(identifier: Expression<string | null>) {
+	return sql<number>`(select "value" from json_each('[' || replace(${identifier}, '-', ',') || ']'))`;
+}
+
+/** Whether the user is in the roster a `Skill.identifier` stands for. No index serves this, so narrow the rows down by other means where possible. */
+export function isInRoster(
+	identifier: Expression<string | null>,
+	userId: number,
+) {
+	return sql<SqlBool>`instr('-' || ${identifier} || '-', ${`-${userId}-`}) > 0`;
+}
+
 /**
  * Predicate for the user's `Skill` rows representing a played set: a SendouQ match or a ranked
  * tournament they have a result in (excludes teams they dropped from before results).

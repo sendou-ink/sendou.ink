@@ -232,7 +232,7 @@ describe("TournamentRepository.finalize", () => {
 		expect(second.matchesCount).toBe(8);
 	});
 
-	test("team skill accumulates matchesCount within the season and links its members", async () => {
+	test("team skill accumulates matchesCount within the season", async () => {
 		const teamSkill = (
 			matchesCount: number,
 		): TournamentSummary["skills"][number] => ({
@@ -266,19 +266,12 @@ describe("TournamentRepository.finalize", () => {
 
 		const second = await db
 			.selectFrom("Skill")
-			.select(["id", "matchesCount"])
+			.select("matchesCount")
 			.where("identifier", "=", "1-2-3-4")
 			.where("tournamentId", "=", secondTournamentId)
 			.executeTakeFirstOrThrow();
-		const members = await db
-			.selectFrom("SkillTeamUser")
-			.select("userId")
-			.where("skillId", "=", second.id)
-			.orderBy("userId", "asc")
-			.execute();
 
 		expect(second.matchesCount).toBe(8);
-		expect(members.map((member) => member.userId)).toEqual([1, 2, 3, 4]);
 	});
 
 	test("a second finalize of the same tournament is a no-op", async () => {

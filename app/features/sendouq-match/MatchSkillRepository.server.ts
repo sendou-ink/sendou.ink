@@ -2,10 +2,7 @@ import type { Transaction } from "kysely";
 import { ordinal } from "openskill";
 import { db } from "~/db/sql";
 import type { DB, Tables } from "~/db/tables";
-import {
-	identifierToUserIds,
-	type SkillTeamIdentifier,
-} from "~/features/mmr/mmr-utils";
+import type { SkillTeamIdentifier } from "~/features/mmr/mmr-utils";
 import { databaseTimestampNow } from "~/utils/dates";
 
 type InsertMatchSkills = Pick<
@@ -13,7 +10,7 @@ type InsertMatchSkills = Pick<
 	"groupMatchId" | "identifier" | "mu" | "season" | "sigma" | "userId"
 >[];
 
-/** Inserts the new skill rows resulting from a match and their team memberships. */
+/** Inserts the new skill rows resulting from a match. */
 export async function insertMatchSkills(
 	skills: InsertMatchSkills,
 	trx?: Transaction<DB>,
@@ -31,9 +28,8 @@ async function insertMatchSkillsInTransaction(
 ) {
 	const createdAt = databaseTimestampNow();
 
-	const teamUsers: Array<{ skillId: number; userId: number }> = [];
 	for (const skill of skills) {
-		const insertedSkill = await insertSkillWithOrdinal(
+		await insertSkillWithOrdinal(
 			{
 				...skill,
 				createdAt,
@@ -41,19 +37,7 @@ async function insertMatchSkillsInTransaction(
 			},
 			executor,
 		);
-
-		if (insertedSkill.identifier) {
-			for (const userId of identifierToUserIds(insertedSkill.identifier)) {
-				teamUsers.push({ skillId: insertedSkill.id, userId });
-			}
-		}
 	}
-
-	await executor
-		.insertInto("SkillTeamUser")
-		.values(teamUsers)
-		.onConflict((oc) => oc.columns(["skillId", "userId"]).doNothing())
-		.execute();
 }
 
 async function insertSkillWithOrdinal(
@@ -94,7 +78,7 @@ async function insertSkillWithOrdinal(
 		previousMatchesCount = previousSkill?.maxMatchesCount ?? 0;
 	}
 
-	const insertedSkill = await executor
+	await executor
 		.insertInto("Skill")
 		.values({
 			groupMatchId: skill.groupMatchId,
@@ -107,8 +91,5 @@ async function insertSkillWithOrdinal(
 			createdAt: skill.createdAt,
 			matchesCount: previousMatchesCount + 1,
 		})
-		.returningAll()
-		.executeTakeFirstOrThrow();
-
-	return insertedSkill;
+		.execute();
 }

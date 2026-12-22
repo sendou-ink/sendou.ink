@@ -13,6 +13,7 @@ import {
 	concatUserSubmittedImagePrefix,
 	jsonArrayFrom,
 	latestSkillPerSeason,
+	rosterUserIds,
 	skillCountsAsSeasonSet,
 } from "~/utils/kysely.server";
 import { dateToDatabaseTimestamp } from "../../utils/dates";
@@ -73,10 +74,13 @@ const teamLeaderboardBySeasonQuery = (season: number, before?: number) =>
 					teamEb.not(
 						teamEb.exists(
 							teamEb
-								.selectFrom("SkillTeamUser")
-								.innerJoin("User", "User.id", "SkillTeamUser.userId")
-								.select("SkillTeamUser.userId")
-								.whereRef("SkillTeamUser.skillId", "=", "LatestOfTeam.latestId")
+								.selectFrom("User")
+								.select("User.id")
+								.where(
+									"User.id",
+									"in",
+									rosterUserIds(teamEb.ref("LatestOfTeam.identifier")),
+								)
 								.where("User.isPlaceholder", "=", 1),
 						),
 					),
@@ -91,20 +95,13 @@ const teamLeaderboardBySeasonQuery = (season: number, before?: number) =>
 			"Entry.identifier",
 			jsonArrayFrom(
 				eb
-					.selectFrom("SkillTeamUser")
-					.innerJoin("User", "SkillTeamUser.userId", "User.id")
+					.selectFrom("User")
 					.select((memberEb) => commonUserSelect(memberEb))
-					.whereRef("SkillTeamUser.skillId", "=", "Entry.entryId"),
+					.where("User.id", "in", rosterUserIds(eb.ref("Entry.identifier"))),
 			).as("members"),
 			jsonArrayFrom(
 				eb
-					.selectFrom("SkillTeamUser")
-					.innerJoin("User", "SkillTeamUser.userId", "User.id")
-					.innerJoin(
-						"TeamMemberWithSecondary",
-						"TeamMemberWithSecondary.userId",
-						"User.id",
-					)
+					.selectFrom("TeamMemberWithSecondary")
 					.innerJoin("Team", "Team.id", "TeamMemberWithSecondary.teamId")
 					.leftJoin(
 						"UserSubmittedImage",
@@ -121,7 +118,11 @@ const teamLeaderboardBySeasonQuery = (season: number, before?: number) =>
 						"TeamMemberWithSecondary.isMainTeam",
 						"TeamMemberWithSecondary.userId",
 					])
-					.whereRef("SkillTeamUser.skillId", "=", "Entry.entryId"),
+					.where(
+						"TeamMemberWithSecondary.userId",
+						"in",
+						rosterUserIds(eb.ref("Entry.identifier")),
+					),
 			).as("teams"),
 		])
 		.orderBy("Entry.ordinal", "desc")

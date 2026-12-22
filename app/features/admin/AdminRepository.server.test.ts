@@ -421,15 +421,17 @@ describe("claimPlaceholder", () => {
 		}
 		expect(await soloSkills(claimerId())).toEqual([placeholderSkill]);
 
-		const teamSkill = await db
+		const teamSkills = await db
 			.selectFrom("Skill")
-			.innerJoin("SkillTeamUser", "SkillTeamUser.skillId", "Skill.id")
 			.select("Skill.identifier")
-			.where("SkillTeamUser.userId", "=", claimerId())
 			.where("Skill.tournamentId", "=", tournamentId)
-			.executeTakeFirstOrThrow();
-		expect(teamSkill.identifier).toBe(
-			userIdsToIdentifier([claimerId(), ...teammateIds]),
+			.where("Skill.identifier", "is not", null)
+			.execute();
+		expect(new Set(teamSkills.map((skill) => skill.identifier))).toEqual(
+			new Set([
+				userIdsToIdentifier([claimerId(), ...teammateIds]),
+				userIdsToIdentifier(opponentIds()),
+			]),
 		);
 
 		const team = await db

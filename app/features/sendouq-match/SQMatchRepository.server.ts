@@ -35,6 +35,7 @@ import {
 	concatUserSubmittedImagePrefix,
 	dateInTimeZoneSql,
 	groupMemberOfSeasonSql,
+	isInRoster,
 	jsonArrayFrom,
 	jsonObjectFrom,
 	matchProfileWeapons,
@@ -641,7 +642,6 @@ export async function findSeasonResultsByUserId({
 		.with("rosterSkill", (cte) =>
 			cte
 				.selectFrom("Skill")
-				.innerJoin("SkillTeamUser", "SkillTeamUser.skillId", "Skill.id")
 				.select((eb) => [
 					"Skill.id",
 					"Skill.tournamentId",
@@ -649,8 +649,23 @@ export async function findSeasonResultsByUserId({
 					"Skill.matchesCount",
 					...previousRatingColumns(eb, "Skill.identifier"),
 				])
-				.where("SkillTeamUser.userId", "=", userId)
-				.where("Skill.season", "=", season),
+				.where("Skill.season", "=", season)
+				// every rating of the rosters, not only the tournament ones, as a rating's predecessor can be from SendouQ
+				.where("Skill.identifier", "in", (eb) =>
+					eb
+						.selectFrom("Skill as Own")
+						.innerJoin(
+							"Skill as Roster",
+							"Roster.tournamentId",
+							"Own.tournamentId",
+						)
+						.select("Roster.identifier")
+						.where("Own.userId", "=", userId)
+						.where("Own.season", "=", season)
+						.where((rosterEb) =>
+							isInRoster(rosterEb.ref("Roster.identifier"), userId),
+						),
+				),
 		)
 		.with("tournamentRosterSkill", (cte) =>
 			cte
