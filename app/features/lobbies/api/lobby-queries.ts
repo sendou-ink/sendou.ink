@@ -15,6 +15,7 @@ import { databaseTimestampNow } from "~/utils/dates";
 import { redirect } from "~/utils/http";
 import { forbidden, notFound, notFoundIfNullish } from "~/utils/remix.server";
 import { id } from "~/utils/schema";
+import type { NoArgsQueryData } from "~/utils/types";
 import * as Leaderboard from "../core/Leaderboard";
 import * as LobbyMapList from "../core/LobbyMapList.server";
 import * as LobbySet from "../core/LobbySet";
@@ -25,11 +26,7 @@ import * as LobbyRepository from "../LobbyRepository.server";
 import { LOBBY_SIDE_TEAM_ID } from "../lobbies-constants";
 import { lobbyPagePath, mapsFormValues } from "../lobbies-utils";
 
-export type LobbiesData = typeof lobbies extends (
-	...args: never[]
-) => Promise<infer T>
-	? T
-	: never;
+export type LobbiesData = NoArgsQueryData<typeof lobbies>;
 
 export type LobbyData = Awaited<ReturnType<typeof lobbyView>>;
 

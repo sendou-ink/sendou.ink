@@ -1,10 +1,10 @@
 import { For } from "solid-js";
-import type { TrophyTournamentsLoaderData } from "../routes/trophies.$id.tournaments";
+import type { TrophyTournament } from "../api/trophy-queries";
 import { TournamentSummaryRow } from "./TournamentSummaryRow";
 import styles from "./TrophyTournamentHistory.module.css";
 
 export function TrophyTournamentHistory(props: {
-	tournaments: TrophyTournamentsLoaderData["tournaments"];
+	tournaments: TrophyTournament[];
 }) {
 	return (
 		<ul class={styles.list}>

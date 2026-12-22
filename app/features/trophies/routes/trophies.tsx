@@ -5,9 +5,8 @@ import { Divider } from "~/components/Divider";
 import { Input } from "~/components/Input";
 import { CalendarClock, Search } from "~/components/icons/lucide";
 import { Main } from "~/components/Main";
-import { useLoaderData } from "~/glue/matches";
+import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import type { MetaFunction } from "~/utils/http";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import {
 	BADGES_PAGE,
@@ -15,14 +14,14 @@ import {
 	TROPHIES_PAGE,
 	trophyPage,
 } from "~/utils/urls";
-import { metaTags, ogPageImage } from "../../../utils/remix";
+import { ogPageImage } from "../../../utils/remix";
+import * as queries from "../api/trophy-queries";
 import {
 	Trophy,
 	TrophyContextProvider,
 	TrophyGrid,
 } from "../components/Trophy";
 import * as XpTrophy from "../core/XpTrophy";
-import type { loader } from "../loaders/trophies.server";
 import {
 	hasUpcomingTournamentSoon,
 	useProgressiveRender,
@@ -38,25 +37,22 @@ export const handle: SendouRouteHandle = {
 	}),
 };
 
-export const meta: MetaFunction = (args) => {
-	return metaTags({
+export default function TrophiesPage(props: { children?: JSX.Element }) {
+	const { t } = useTranslation(["trophies"]);
+	const trophies = createMemo(() => queries.trophies());
+
+	useMetaTags(() => ({
 		title: "Trophies",
 		ogTitle: "Splatoon trophies for tournaments",
 		image: ogPageImage("trophies"),
-		location: args.location,
 		description:
 			"A full list of all trophies that can be won in Splatoon tournaments.",
-	});
-};
-
-export default function TrophiesPage(props: { children?: JSX.Element }) {
-	const { t } = useTranslation(["trophies"]);
-	const data = useLoaderData<typeof loader>();
+	}));
 
 	const [inputValue, setInputValue] = createSignal("");
 	const inputValueNormalized = () => inputValue().toLowerCase();
 	const filteredTrophies = createMemo(() =>
-		data.trophies.filter((trophy) =>
+		trophies().filter((trophy) =>
 			trophy.name.toLowerCase().includes(inputValueNormalized()),
 		),
 	);
@@ -117,10 +113,10 @@ export default function TrophiesPage(props: { children?: JSX.Element }) {
 
 function XpTrophiesSection(props: { searchValue: string }) {
 	const { t } = useTranslation(["trophies", "common"]);
-	const data = useLoaderData<typeof loader>();
+	const xpTrophies = createMemo(() => queries.xpTrophies());
 
 	const filteredTrophies = createMemo(() =>
-		data.xpTrophies.filter((trophy) =>
+		xpTrophies().filter((trophy) =>
 			trophy.name.toLowerCase().includes(props.searchValue),
 		),
 	);

@@ -13,8 +13,6 @@ import type { ArtSource } from "./art-types";
 export const artPage = (tag?: string) =>
 	tag ? artSearchParams.href("/art", { tag, tab: ART_TABS.SHOWCASE }) : "/art";
 
-export const artTagsPage = () => "/art/tags";
-
 export const userArtPage = (
 	user: UserLinkArgs,
 	source?: ArtSource,

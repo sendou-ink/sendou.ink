@@ -40,4 +40,4 @@ On their user page, users choose through the widget system whether to show their
 
 ## Where to start reading
 
-`BadgeRepository.server.ts` reads the badges and writes their owners and managers, the owner and manager edits being the two actions of `actions/badges.$id.edit.server.ts`. `core/BadgeOwners.ts` holds the owners as copies (counting, the edit dialog's changes, the split between tournament wins and grants), `core/BadgeOrigin.ts` what a badge is awarded for and `core/BadgeListing.ts` the list of `/badges`. The badges of a tournament's prize are handled in the `tournament-bracket` feature's finalize action.
+`BadgeRepository.server.ts` reads the badges and writes their owners and managers, the owner and manager edits being the two mutations of `api/badge-mutations.ts`. `core/BadgeOwners.ts` holds the owners as copies (counting, the edit dialog's changes, the split between tournament wins and grants), `core/BadgeOrigin.ts` what a badge is awarded for and `core/BadgeListing.ts` the list of `/badges`. The badges of a tournament's prize are handled in the `tournament-bracket` feature's finalize action.

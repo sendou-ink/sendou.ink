@@ -111,6 +111,64 @@ test.describe("VoDs page", () => {
 		}
 	});
 
+	test("fills the form with the matches the scanner detected", async ({
+		page,
+		factories,
+	}) => {
+		await factories.UserFactory.grant(ADMIN_ID, { roles: ["VIDEO_ADDER"] });
+		await impersonate(page);
+
+		const newVod = new NewVodPage(page);
+		await newVod.gotoPrefilled({
+			matches: [
+				{
+					startsAt: 20,
+					mode: "TC",
+					stage: SCORCH_GORGE,
+					weapons: [],
+					povWeapon: LUNA_BLASTER,
+				},
+				{ startsAt: 355, mode: "RM", stage: null, weapons: [] },
+			],
+		});
+
+		const firstMatch = newVod.match(0);
+		await expect(firstMatch.locators.startsAt).toHaveValue("0:20");
+		await expect(firstMatch.modeRadio("Tower Control")).toBeChecked();
+		await expect(firstMatch.locators.stageSelect).toContainText("Scorch Gorge");
+		await expect(firstMatch.locators.weaponSelect).toContainText(
+			"Luna Blaster",
+		);
+
+		const secondMatch = newVod.match(1);
+		await expect(secondMatch.locators.startsAt).toHaveValue("5:55");
+		await expect(secondMatch.modeRadio("Rainmaker")).toBeChecked();
+	});
+
+	test("going back after deleting a VoD shows the list without it", async ({
+		page,
+		factories,
+	}) => {
+		await factories.UserFactory.grant(ADMIN_ID, { roles: ["VIDEO_ADDER"] });
+		await factories.VodFactory.create({
+			title: "Deleted VoD",
+			submitterUserId: ADMIN_ID,
+			pov: { type: "USER", userId: ADMIN_ID },
+		});
+		await impersonate(page);
+
+		const vods = new VodsPage(page);
+		await vods.goto();
+		const vod = await vods.openVod("Deleted VoD");
+		await vod.delete();
+		await expect(page).toHaveURL(/\/u\/.+\/vods/);
+
+		await page.goBack();
+
+		await expect(page).toHaveURL(/\/vods$/);
+		await expect(vods.locators.noVodsText).toBeVisible();
+	});
+
 	test("edits and deletes vod", async ({ page, factories }) => {
 		const existingVod = await factories.VodFactory.create({
 			submitterUserId: ADMIN_ID,

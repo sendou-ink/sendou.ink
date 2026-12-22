@@ -21,6 +21,7 @@ export default defineConfig({
 	],
 	define: {
 		"process.env.NODE_ENV": JSON.stringify("test"),
+		__GIT_COMMIT__: JSON.stringify(""),
 	},
 	test: {
 		name: "browser",

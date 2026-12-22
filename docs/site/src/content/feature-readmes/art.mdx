@@ -26,4 +26,4 @@ Art also shows in the art widget of the user page and in the feed.
 
 ## Where to start reading
 
-The data of every page comes from `ArtRepository.server.ts`, the narrowing down of the lists they show (by source, tag and open commissions) from `core/ArtListing.ts`. Uploading and editing is one `SendouForm` (`art-schemas.ts`), its action (`actions/art.new.server.ts`) uploading the image through `art-image.server.ts`. Deleting and unlinking are actions of the user page's art route. `components/ArtGrid.tsx` renders every list of art, `BigImageDialog` being the lightbox.
+The data of every page comes from `ArtRepository.server.ts`, the narrowing down of the lists they show (by source, tag and open commissions) from `core/ArtListing.ts`. Uploading and editing is one `SendouForm` (`art-schemas.ts`), its mutation (`saveArt` of `api/art-mutations.ts`) uploading the image through `art-image.server.ts`. Deleting and unlinking, done from the user page's art tab, are mutations of the same file. `components/ArtGrid.tsx` renders every list of art, `BigImageDialog` being the lightbox.

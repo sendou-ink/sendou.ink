@@ -1,4 +1,5 @@
-import { createSignal, For } from "solid-js";
+import type { RouteProps } from "@solidjs/router";
+import { createMemo, createSignal, For } from "solid-js";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
 import { SendouDialog } from "~/components/elements/Dialog";
 import { FormWithConfirm } from "~/components/FormWithConfirm";
@@ -15,15 +16,15 @@ import { Main } from "~/components/Main";
 import { YouTubeEmbed } from "~/components/YouTubeEmbed";
 import { useUser } from "~/features/auth/core/user";
 import { newVodPage } from "~/features/vods/vods-urls";
-import { useLoaderData } from "~/glue/matches";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
+import { useMetaTags } from "~/hooks/useMetaTags";
+import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { shortStageName } from "~/modules/in-game-lists/stage-ids";
 import { useHasPermission } from "~/modules/permissions/hooks";
 import { useSearchParam } from "~/modules/search-params/hooks";
 import { formatDuration } from "~/utils/duration";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags, ogPageImage, type SerializeFrom } from "~/utils/remix";
+import { ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import type { Unpacked } from "~/utils/types";
 import {
@@ -33,8 +34,9 @@ import {
 	VODS_PAGE,
 	vodVideoPage,
 } from "~/utils/urls";
+import * as mutations from "../api/vod-mutations";
+import * as queries from "../api/vod-queries";
 import { PovUser } from "../components/VodPov";
-import type { loader } from "../loaders/vods.$id.server";
 import { vodsVodSearchParams } from "../vods-search-params";
 import type { Vod } from "../vods-types";
 import { generateYoutubeTimestamps } from "../vods-utils";
@@ -42,10 +44,10 @@ import styles from "./vods.$id.module.css";
 
 export const handle: SendouRouteHandle = {
 	i18n: ["vods"],
-	breadcrumb: ({ match }) => {
-		const data = match.loaderData as SerializeFrom<typeof loader> | undefined;
-
-		if (!data) return [];
+	breadcrumb: async ({ match }) => {
+		// the page shows the query's error (a missing VoD), the breadcrumbs just leave it out
+		const vod = await queries.vod(match.params.id as string).catch(() => null);
+		if (!vod) return [];
 
 		return [
 			{
@@ -54,33 +56,29 @@ export const handle: SendouRouteHandle = {
 				type: "IMAGE",
 			},
 			{
-				text: data.vod.title,
-				href: vodVideoPage(data.vod.id),
+				text: vod.title,
+				href: vodVideoPage(vod.id),
 				type: "TEXT",
 			},
 		];
 	},
 };
 
-export const meta: MetaFunction<typeof loader> = (args) => {
-	if (!args.loaderData) return [];
+export default function VodPage(props: RouteProps<"/vods/:id">) {
+	const [start, setStart] = useSearchParam(vodsVodSearchParams, "start");
+	const [autoplay, setAutoplay] = createSignal(false);
+	const vod = createMemo(() => queries.vod(props.params.id));
+	const deleteVod = useMutation(mutations.deleteVod);
+	const { t } = useTranslation(["common", "vods"]);
+	const user = useUser();
+	const canEdit = useHasPermission(vod, "EDIT");
 
-	return metaTags({
-		title: args.loaderData.vod.title,
+	useMetaTags(() => ({
+		title: vod().title,
 		description:
 			"Splatoon 3 VoD with timestamps to check out specific weapons as well as map and mode combinations.",
 		image: ogPageImage("vods"),
-		location: args.location,
-	});
-};
-
-export default function VodPage() {
-	const [start, setStart] = useSearchParam(vodsVodSearchParams, "start");
-	const [autoplay, setAutoplay] = createSignal(false);
-	const data = useLoaderData<typeof loader>();
-	const { t } = useTranslation(["common", "vods"]);
-	const user = useUser();
-	const canEdit = useHasPermission(() => data.vod, "EDIT");
+	}));
 
 	return (
 		<Main class="stack lg">
@@ -89,18 +87,18 @@ export default function VodPage() {
 				<For each={[start()]}>
 					{(embedStart) => (
 						<YouTubeEmbed
-							id={data.vod.youtubeId}
+							id={vod().youtubeId}
 							start={embedStart}
 							autoplay={autoplay()}
 						/>
 					)}
 				</For>
-				<h2 class="text-sm">{data.vod.title}</h2>
+				<h2 class="text-sm">{vod().title}</h2>
 				<div class="stack horizontal justify-between sm">
 					<div class="stack horizontal sm items-center min-w-0">
-						<PovUser pov={data.vod.pov} />
+						<PovUser pov={vod().pov} />
 						<LocaleTime
-							date={data.vod.youtubePublishedAt}
+							date={vod().youtubePublishedAt}
 							options={{
 								day: "numeric",
 								month: "numeric",
@@ -112,14 +110,14 @@ export default function VodPage() {
 
 					{canEdit() ? (
 						<div class="stack horizontal md">
-							{user()?.id === data.vod.submitterUserId ? (
+							{user()?.id === vod().submitterUserId ? (
 								<CopyTimestampsButton
-									matches={data.vod.matches}
-									type={data.vod.type}
+									matches={vod().matches}
+									type={vod().type}
 								/>
 							) : null}
 							<LinkButton
-								to={newVodPage(data.vod.id)}
+								to={newVodPage(vod().id)}
 								size="small"
 								testId="edit-vod-button"
 								icon={<SquarePen />}
@@ -128,8 +126,9 @@ export default function VodPage() {
 							</LinkButton>
 							<FormWithConfirm
 								dialogHeading={t("vods:deleteConfirm", {
-									title: data.vod.title,
+									title: vod().title,
 								})}
+								onConfirm={() => void deleteVod(vod().id)}
 							>
 								<SendouButton
 									variant="minimal-destructive"
@@ -145,7 +144,7 @@ export default function VodPage() {
 				</div>
 			</div>
 			<div class={styles.matches}>
-				<For each={data.vod.matches} keyed={(match) => match.id}>
+				<For each={vod().matches} keyed={(match) => match.id}>
 					{(match) => (
 						<Match
 							match={match()}

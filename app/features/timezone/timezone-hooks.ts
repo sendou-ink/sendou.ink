@@ -1,5 +1,5 @@
 import { revalidate } from "@solidjs/router";
-import { type Accessor, onSettled } from "solid-js";
+import { type Accessor, onHydrationEnd, onSettled } from "solid-js";
 import { localTimeZone } from "~/utils/dates";
 import { writeViewerTimezoneCookie } from "./timezone-cookie";
 
@@ -24,6 +24,9 @@ export function useRevalidateOnStaleTimezone(args: {
 		}
 
 		hasRevalidated = true;
-		void writeViewerTimezoneCookie().then(() => revalidate());
+		// lazy boundaries still hydrate after this settles, and data going pending under one loses its server markup
+		onHydrationEnd(() => {
+			void writeViewerTimezoneCookie().then(() => revalidate());
+		});
 	});
 }

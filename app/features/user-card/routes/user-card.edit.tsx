@@ -8,6 +8,7 @@ import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParam } from "~/modules/search-params/hooks";
 import type { SendouRouteHandle } from "~/utils/remix.server";
+import type { NoArgsQueryData } from "~/utils/types";
 import { PRESET_COLORS } from "../../tier-list-maker/tier-list-maker-constants";
 import * as queries from "../api/user-card-edit-queries";
 import * as mutations from "../api/user-card-mutations";
@@ -20,11 +21,7 @@ export const handle: SendouRouteHandle = {
 	i18n: ["user"],
 };
 
-type UserCardEditFormData = typeof queries.userCardEditForm extends (
-	...args: never[]
-) => Promise<infer T>
-	? T
-	: never;
+type UserCardEditFormData = NoArgsQueryData<typeof queries.userCardEditForm>;
 
 export default function UserCardEditPage() {
 	const { t } = useTranslation(["user"]);

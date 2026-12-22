@@ -1,5 +1,6 @@
-import { createSignal, For, onSettled, Show } from "solid-js";
+import { createMemo, createSignal, For, Loading, Show } from "solid-js";
 import { Divider } from "~/components/Divider";
+import * as trophyQueries from "~/features/trophies/api/trophy-queries";
 import {
 	Trophy,
 	TrophyContextProvider,
@@ -7,11 +8,8 @@ import {
 } from "~/features/trophies/components/Trophy";
 import { TrophyShowcaseModal } from "~/features/trophies/components/TrophyShowcase";
 import { TrophyTournamentHistory } from "~/features/trophies/components/TrophyTournamentHistory";
-import type { TrophyTournamentsLoaderData } from "~/features/trophies/routes/trophies.$id.tournaments";
 import { useProgressiveRender } from "~/features/trophies/trophies-utils";
-import { useFetcher } from "~/glue/fetcher";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { trophyTournamentsPage } from "~/utils/urls";
 import type { ActiveOrganizationData } from "../api/organization-queries";
 import styles from "./OrgTrophyGrid.module.css";
 
@@ -62,24 +60,18 @@ export function OrgTrophyGrid(props: { trophies: OrgTrophy[] }) {
 
 function TrophyModalTournaments(props: { trophyId: number }) {
 	const { t } = useTranslation(["trophies"]);
-	const fetcher = useFetcher<TrophyTournamentsLoaderData>();
-
-	onSettled(() => {
-		void fetcher.load(trophyTournamentsPage(props.trophyId));
-	});
+	const tournaments = createMemo(() =>
+		trophyQueries.trophyTournaments(props.trophyId),
+	);
 
 	return (
-		<Show
-			when={
-				fetcher.data()?.tournaments.length ? fetcher.data()!.tournaments : null
-			}
-		>
-			{(tournaments) => (
+		<Loading fallback={null}>
+			<Show when={tournaments().length > 0}>
 				<div class={styles.modalTournaments}>
 					<Divider smallText>{t("trophies:details.tournamentHistory")}</Divider>
 					<TrophyTournamentHistory tournaments={tournaments()} />
 				</div>
-			)}
-		</Show>
+			</Show>
+		</Loading>
 	);
 }

@@ -1,13 +1,6 @@
 import type { JSX } from "@solidjs/web";
 import type { RenderStats } from "picocad2-web";
-import {
-	createEffect,
-	createMemo,
-	createSignal,
-	createUniqueId,
-	For,
-	Show,
-} from "solid-js";
+import { createMemo, createSignal, createUniqueId, For, Show } from "solid-js";
 import { Alert } from "~/components/Alert";
 import { Divider } from "~/components/Divider";
 import { SendouButton } from "~/components/elements/Button";
@@ -32,15 +25,14 @@ import {
 } from "~/components/icons/lucide";
 import { Label } from "~/components/Label";
 import { Main } from "~/components/Main";
+import { useUser } from "~/features/auth/core/user";
 import { tournamentOrganizationPage } from "~/features/tournament-organization/tournament-organization-urls";
 import type { CustomFieldRenderProps } from "~/form/FormField";
 import { SendouForm } from "~/form/SendouForm";
-import { useLoaderData } from "~/glue/matches";
-import { useActionSubmit } from "~/hooks/useActionSubmit";
 import { useDebounce } from "~/hooks/useDebounce";
+import { useMetaTags } from "~/hooks/useMetaTags";
+import { useKeyedMutation } from "~/hooks/useMutation";
 import { Trans, useTranslation } from "~/modules/i18n/useTranslation";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import {
 	navIconUrl,
@@ -49,6 +41,8 @@ import {
 	TROPHIES_PAGE,
 	userPage,
 } from "~/utils/urls";
+import * as mutations from "../api/trophy-mutations";
+import * as queries from "../api/trophy-queries";
 import {
 	Trophy,
 	TrophyContextProvider,
@@ -60,10 +54,6 @@ import {
 	mergePeakRenderStats,
 	type TrophyModelAnalysis,
 } from "../core/model-analysis";
-import type {
-	loader,
-	NewTrophyLoaderData,
-} from "../loaders/trophies.new.server";
 import {
 	TROPHY_APPROVALS_REQUIRED,
 	TROPHY_DECLINE_REASON_MAX_LENGTH,
@@ -74,7 +64,6 @@ import {
 } from "../trophies-constants";
 import {
 	createTrophyFormSchema,
-	trophyActionSchema,
 	updateTrophyFormSchema,
 } from "../trophies-schemas";
 import {
@@ -84,6 +73,8 @@ import {
 	useTrophyTermsAgreement,
 } from "../trophies-utils";
 import styles from "./trophies.new.module.css";
+
+type EditableTrophy = queries.ManageableTrophies["editableTrophies"][number];
 
 type TranslateFn = (key: string, options?: Record<string, unknown>) => string;
 
@@ -96,21 +87,23 @@ export const handle: SendouRouteHandle = {
 	}),
 };
 
-export const meta: MetaFunction = (args) => {
-	return metaTags({
-		title: "New trophy",
-		ogTitle: "Submit a new trophy",
-		location: args.location,
-		description: "Submit a new trophy for review.",
-	});
-};
-
 export default function NewTrophyPage() {
 	const { t } = useTranslation(["trophies"]);
-	const data = useLoaderData<typeof loader>();
+	const submissions = createMemo(() => queries.trophySubmissions());
+	const manageable = createMemo(() => queries.manageableTrophies());
+
+	useMetaTags(() => ({
+		title: "New trophy",
+		ogTitle: "Submit a new trophy",
+		description: "Submit a new trophy for review.",
+	}));
+
+	const isAtSubmissionLimit = () =>
+		submissions().ownUnreviewedCount >= TROPHY_PENDING_PER_USER_LIMIT;
 	// a plain getter: SendouTab first reads it in onSettled, where a compiled memo can't be created
 	const isManageDisabled = () =>
-		data.editableTrophies.length === 0 && data.backfillTrophies.length === 0;
+		manageable().editableTrophies.length === 0 &&
+		manageable().backfillTrophies.length === 0;
 
 	return (
 		<Main halfWidth>
@@ -120,13 +113,13 @@ export default function NewTrophyPage() {
 					<SendouTab id="manage" isDisabled={isManageDisabled()}>
 						{t("trophies:new.tabs.manage")}
 					</SendouTab>
-					<SendouTab id="pending" number={data.pendingTrophies.length}>
+					<SendouTab id="pending" number={submissions().pendingTrophies.length}>
 						{t("trophies:new.tabs.pending")}
 					</SendouTab>
 					<SendouTab id="reviewed">{t("trophies:new.tabs.reviewed")}</SendouTab>
 				</SendouTabList>
 				<SendouTabPanel id="upload">
-					{data.ownUnreviewedCount >= TROPHY_PENDING_PER_USER_LIMIT ? (
+					{isAtSubmissionLimit() ? (
 						<Alert variation="WARNING">
 							{t("trophies:new.form.limitReached", {
 								limit: TROPHY_PENDING_PER_USER_LIMIT,
@@ -135,7 +128,7 @@ export default function NewTrophyPage() {
 					) : (
 						<TrophyTermsGate>
 							{/* a new submission count remounts the form */}
-							<For each={[data.ownUnreviewedCount]}>
+							<For each={[submissions().ownUnreviewedCount]}>
 								{() => <NewTrophyForm />}
 							</For>
 						</TrophyTermsGate>
@@ -143,38 +136,50 @@ export default function NewTrophyPage() {
 				</SendouTabPanel>
 				<SendouTabPanel id="manage">
 					<div class="stack lg">
-						{data.editableTrophies.length > 0 ? (
+						{manageable().editableTrophies.length > 0 ? (
 							<div class="stack md">
 								<Divider smallText>{t("trophies:new.manage.update")}</Divider>
-								{data.ownUnreviewedCount >= TROPHY_PENDING_PER_USER_LIMIT ? (
+								{isAtSubmissionLimit() ? (
 									<Alert variation="WARNING">
 										{t("trophies:new.form.limitReached", {
 											limit: TROPHY_PENDING_PER_USER_LIMIT,
 										})}
 									</Alert>
 								) : (
-									<For each={[data.ownUnreviewedCount]}>
-										{() => <UpdateTrophySection />}
+									<For each={[submissions().ownUnreviewedCount]}>
+										{() => (
+											<UpdateTrophySection
+												trophies={manageable().editableTrophies}
+											/>
+										)}
 									</For>
 								)}
 							</div>
 						) : null}
-						{data.backfillTrophies.length > 0 ? (
+						{manageable().backfillTrophies.length > 0 ? (
 							<div class="stack md">
 								<Divider smallText>{t("trophies:new.manage.backfill")}</Divider>
 								<TrophyBackfill
-									trophies={data.backfillTrophies}
-									series={data.backfillSeries}
+									trophies={manageable().backfillTrophies}
+									series={manageable().backfillSeries}
 								/>
 							</div>
 						) : null}
 					</div>
 				</SendouTabPanel>
 				<SendouTabPanel id="pending">
-					<TrophyList items={data.pendingTrophies} listKind="pending" />
+					<TrophyList
+						items={submissions().pendingTrophies}
+						listKind="pending"
+						canReview={submissions().canReview}
+					/>
 				</SendouTabPanel>
 				<SendouTabPanel id="reviewed">
-					<TrophyList items={data.reviewedTrophies} listKind="reviewed" />
+					<TrophyList
+						items={submissions().reviewedTrophies}
+						listKind="reviewed"
+						canReview={submissions().canReview}
+					/>
 				</SendouTabPanel>
 			</SendouTabs>
 		</Main>
@@ -242,12 +247,13 @@ function TrophyTermsGate(props: { children: JSX.Element }) {
 
 function NewTrophyForm() {
 	const { t } = useTranslation(["trophies", "forms"]);
-	const data = useLoaderData<typeof loader>();
+	const user = useUser();
 
 	return (
 		<SendouForm
 			schema={createTrophyFormSchema}
-			defaultValues={{ creatorId: data.currentUserId }}
+			mutation={mutations.submitTrophy}
+			defaultValues={{ creatorId: user()?.id }}
 		>
 			{({ FormField }) => (
 				<>
@@ -288,19 +294,18 @@ function NewTrophyForm() {
 	);
 }
 
-function UpdateTrophySection() {
+function UpdateTrophySection(props: { trophies: EditableTrophy[] }) {
 	const { t } = useTranslation(["trophies"]);
-	const data = useLoaderData<typeof loader>();
 	const [selectedId, setSelectedId] = createSignal<number | null>(null);
 
 	const selectedTrophy = () =>
-		data.editableTrophies.find((candidate) => candidate.id === selectedId());
+		props.trophies.find((candidate) => candidate.id === selectedId());
 
 	return (
 		<div class={styles.updateContainer}>
 			<SendouSelect
 				label={t("trophies:new.update.selectLabel")}
-				items={data.editableTrophies}
+				items={props.trophies}
 				search={{ placeholder: t("trophies:new.update.searchPlaceholder") }}
 				selectedKey={selectedId()}
 				onSelectionChange={(key) => setSelectedId(key as number)}
@@ -321,14 +326,13 @@ function UpdateTrophySection() {
 	);
 }
 
-function UpdateTrophyForm(props: {
-	trophy: NewTrophyLoaderData["editableTrophies"][number];
-}) {
+function UpdateTrophyForm(props: { trophy: EditableTrophy }) {
 	const { t } = useTranslation(["forms"]);
 
 	return (
 		<SendouForm
 			schema={updateTrophyFormSchema}
+			mutation={mutations.submitTrophyUpdate}
 			defaultValues={{
 				targetTrophyId: props.trophy.id,
 				name: props.trophy.name,
@@ -682,11 +686,16 @@ function OrganizationField(props: {
 }
 
 function TrophyList(props: {
-	items: NewTrophyLoaderData["pendingTrophies"];
+	items: queries.PendingTrophy[];
 	listKind: "pending" | "reviewed";
+	canReview: boolean;
 }) {
 	const { t } = useTranslation(["trophies"]);
-	const data = useLoaderData<typeof loader>();
+	const user = useUser();
+	// created here, as a submission's row unmounts once it has been reviewed or deleted
+	const approveSubmission = useKeyedMutation(mutations.approveSubmission);
+	const declineSubmission = useKeyedMutation(mutations.declineSubmission);
+	const deleteSubmission = useKeyedMutation(mutations.deleteSubmission);
 	const visibleCount = useProgressiveRender(
 		() => props.items.length,
 		() => props.listKind,
@@ -709,9 +718,22 @@ function TrophyList(props: {
 						{(item, i) => (
 							<TrophyListRow
 								pending={item()}
-								currentUserId={data.currentUserId}
-								canReview={data.canReview}
+								currentUserId={user()?.id}
+								canReview={props.canReview}
 								deferred={i() >= visibleCount()}
+								isPending={
+									approveSubmission.isPendingFor(item().id) ||
+									deleteSubmission.isPendingFor(item().id)
+								}
+								isDeclinePending={declineSubmission.isPendingFor(item().id)}
+								onApprove={() => void approveSubmission(item().id, item().id)}
+								onDecline={(reason) =>
+									void declineSubmission(item().id, {
+										pendingTrophyId: item().id,
+										reason,
+									})
+								}
+								onDelete={() => void deleteSubmission(item().id, item().id)}
 							/>
 						)}
 					</For>
@@ -722,13 +744,18 @@ function TrophyList(props: {
 }
 
 function TrophyListRow(props: {
-	pending: NewTrophyLoaderData["pendingTrophies"][number];
-	currentUserId: number;
+	pending: queries.PendingTrophy;
+	currentUserId: number | undefined;
 	canReview: boolean;
 	deferred: boolean;
+	/** Whether an approval or deletion of the submission is in flight. */
+	isPending: boolean;
+	isDeclinePending: boolean;
+	onApprove: () => void;
+	onDecline: (reason: string) => void;
+	onDelete: () => void;
 }) {
 	const { t } = useTranslation(["trophies", "common"]);
-	const { submit, state } = useActionSubmit(trophyActionSchema);
 
 	const isOwner = () => props.pending.submitterUserId === props.currentUserId;
 	const isDeclined = () => props.pending.declinedAt !== null;
@@ -736,14 +763,6 @@ function TrophyListRow(props: {
 	const isReviewed = () => isDeclined() || isAccepted();
 	const alreadyApproved = () =>
 		props.pending.approvals.some((a) => a.userId === props.currentUserId);
-
-	const handleDelete = () => {
-		submit("DELETE", { pendingTrophyId: props.pending.id });
-	};
-
-	const handleApprove = () => {
-		submit("APPROVE", { pendingTrophyId: props.pending.id });
-	};
 
 	const [previewOpen, setPreviewOpen] = createSignal(false);
 
@@ -909,14 +928,17 @@ function TrophyListRow(props: {
 						<>
 							<SendouButton
 								size="small"
-								onClick={handleApprove}
-								isDisabled={state() !== "idle" || alreadyApproved()}
+								onClick={() => props.onApprove()}
+								isDisabled={props.isPending || alreadyApproved()}
 							>
 								{alreadyApproved()
 									? t("trophies:new.pending.approved")
 									: t("trophies:new.pending.approve")}
 							</SendouButton>
-							<DeclineButton pendingTrophyId={props.pending.id} />
+							<DeclineButton
+								isPending={props.isDeclinePending}
+								onDecline={props.onDecline}
+							/>
 							<SendouButton
 								variant="outlined"
 								size="small"
@@ -935,8 +957,8 @@ function TrophyListRow(props: {
 							variant="minimal-destructive"
 							size="small"
 							shape="square"
-							onClick={handleDelete}
-							isDisabled={state() !== "idle"}
+							onClick={() => props.onDelete()}
+							isDisabled={props.isPending}
 							icon={<Trash2 size={16} />}
 						/>
 					) : null}
@@ -1003,24 +1025,15 @@ function TrophyRenderStats(props: {
 	);
 }
 
-function DeclineButton(props: { pendingTrophyId: number }) {
+/** Its dialog stays open until the declined submission leaves the list, with this button. */
+function DeclineButton(props: {
+	isPending: boolean;
+	onDecline: (reason: string) => void;
+}) {
 	const { t } = useTranslation(["trophies"]);
 	const [isOpen, setIsOpen] = createSignal(false);
 	const [reason, setReason] = createSignal("");
-	const { submit, fetcher } = useActionSubmit(trophyActionSchema);
 	const id = createUniqueId();
-
-	const declined = createMemo(
-		() => fetcher.state() === "idle" && fetcher.data() === null,
-	);
-
-	// the action answers null once the decline went through
-	createEffect(declined, (isDeclined) => {
-		if (!isDeclined) return;
-
-		setIsOpen(false);
-		setReason("");
-	});
 
 	return (
 		<>
@@ -1039,14 +1052,10 @@ function DeclineButton(props: { pendingTrophyId: number }) {
 					showCloseButton
 				>
 					<form
-						method="post"
 						class={styles.dialogForm}
 						onSubmit={(e) => {
 							e.preventDefault();
-							submit("DECLINE", {
-								pendingTrophyId: props.pendingTrophyId,
-								reason: reason(),
-							});
+							props.onDecline(reason());
 						}}
 					>
 						<div>
@@ -1071,7 +1080,7 @@ function DeclineButton(props: { pendingTrophyId: number }) {
 						<SendouButton
 							type="submit"
 							variant="destructive"
-							isDisabled={!reason().trim() || fetcher.state() !== "idle"}
+							isDisabled={!reason().trim() || props.isPending}
 						>
 							{t("trophies:new.pending.decline")}
 						</SendouButton>
@@ -1083,8 +1092,8 @@ function DeclineButton(props: { pendingTrophyId: number }) {
 }
 
 function PendingTrophyDiff(props: {
-	pending: NewTrophyLoaderData["pendingTrophies"][number];
-	target: NonNullable<NewTrophyLoaderData["pendingTrophies"][number]["target"]>;
+	pending: queries.PendingTrophy;
+	target: NonNullable<queries.PendingTrophy["target"]>;
 }) {
 	const { t } = useTranslation(["trophies", "forms"]);
 

@@ -12,17 +12,14 @@ import * as Seasons from "~/features/mmr/core/Seasons";
 import * as SplatoonRotationRepository from "~/features/splatoon-rotations/SplatoonRotationRepository.server";
 import { cache, ttl } from "~/utils/cache.server";
 import { databaseTimestampNow } from "~/utils/dates";
+import type { NoArgsQueryData } from "~/utils/types";
 import { avatarUrl, teamPage, userPage } from "~/utils/urls";
 import * as ShowcaseTournaments from "../core/ShowcaseTournaments.server";
 import { FRONT_PAGE_CACHE_CONTROL } from "../front-page-constants";
 
 // xxx: the cached answers outlive a deploy: the URL of a call is only its function id and arguments, so after a deploy a browser feeds an older build's answer (possibly of another shape) to the new code until it expires
 
-export type SplatoonRotationsData = typeof splatoonRotations extends (
-	...args: never[]
-) => Promise<infer T>
-	? T
-	: never;
+export type SplatoonRotationsData = NoArgsQueryData<typeof splatoonRotations>;
 
 /** The upcoming tournaments the front page showcases and the recent results. */
 export const showcaseTournaments = query(async () => {

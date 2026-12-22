@@ -1,33 +1,31 @@
 import * as R from "remeda";
-import { createMemo, createSignal, For, Show } from "solid-js";
-import { ActionButton } from "~/components/ActionButton";
+import { createMemo, createSignal, For, Loading, Show } from "solid-js";
 import { Alert } from "~/components/Alert";
 import { Avatar } from "~/components/Avatar";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouSelect, SendouSelectItem } from "~/components/elements/Select";
 import { SendouSwitch } from "~/components/elements/Switch";
 import { FormMessage } from "~/components/FormMessage";
+import { FormWithConfirm } from "~/components/FormWithConfirm";
 import { LocaleTime } from "~/components/LocaleTime";
 import { ParticipationPill } from "~/features/user-page/components/ParticipationPill";
-import { useFetcher } from "~/glue/fetcher";
+import { type Mutation, useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { smallImageUrl, trophyBackfillPage } from "~/utils/urls";
-import type { NewTrophyLoaderData } from "../loaders/trophies.new.server";
-import type { TrophyBackfillLoaderData } from "../routes/trophies.$id.backfill.$seriesId";
-import { trophyActionSchema } from "../trophies-schemas";
+import { smallImageUrl } from "~/utils/urls";
+import * as mutations from "../api/trophy-mutations";
+import * as queries from "../api/trophy-queries";
 import styles from "./TrophyBackfill.module.css";
 
-type BackfillTrophy = NewTrophyLoaderData["backfillTrophies"][number];
-type BackfillTournament = TrophyBackfillLoaderData["tournaments"][number];
+type BackfillTrophy = queries.ManageableTrophies["backfillTrophies"][number];
+type BackfillTournament = queries.BackfillableTournament;
 
 type Awards = Record<number, number[]>;
 
 export function TrophyBackfill(props: {
-	trophies: NewTrophyLoaderData["backfillTrophies"];
-	series: NewTrophyLoaderData["backfillSeries"];
+	trophies: queries.ManageableTrophies["backfillTrophies"];
+	series: queries.ManageableTrophies["backfillSeries"];
 }) {
 	const { t } = useTranslation(["trophies", "common"]);
-	const fetcher = useFetcher<TrophyBackfillLoaderData>();
 	const [trophyId, setTrophyId] = createSignal<number | null>(null);
 	const [seriesId, setSeriesId] = createSignal<number | null>(null);
 
@@ -49,29 +47,9 @@ export function TrophyBackfill(props: {
 			: [];
 	};
 
-	const tournaments = () => {
-		const data = fetcher.data();
-		return data?.trophyId === trophyId() && data?.seriesId === seriesId()
-			? data.tournaments
-			: null;
-	};
-
 	const handleTrophyChange = (newTrophyId: number) => {
 		setTrophyId(newTrophyId);
 		setSeriesId(null);
-	};
-
-	const handleSeriesChange = (newSeriesId: number) => {
-		setSeriesId(newSeriesId);
-		const currentTrophyId = trophyId();
-		if (currentTrophyId) {
-			void fetcher.load(
-				trophyBackfillPage({
-					trophyId: currentTrophyId,
-					seriesId: newSeriesId,
-				}),
-			);
-		}
 	};
 
 	return (
@@ -106,7 +84,7 @@ export function TrophyBackfill(props: {
 							label={t("trophies:new.backfill.seriesLabel")}
 							items={trophySeries()}
 							selectedKey={seriesId()}
-							onSelectionChange={(key) => handleSeriesChange(key as number)}
+							onSelectionChange={(key) => setSeriesId(key as number)}
 							data-testid="backfill-series-select"
 						>
 							{(oneSeries) => (
@@ -117,33 +95,62 @@ export function TrophyBackfill(props: {
 						</SendouSelect>
 					)}
 				</For>
-				{selectedTrophy() && seriesId() ? (
-					tournaments() ? (
-						tournaments()!.length > 0 ? (
-							<For
-								each={[tournaments()!]}
-								keyed={(list) =>
-									list.map((tournament) => tournament.tournamentId).join()
-								}
-							>
-								{(list) => (
-									<BackfillTournamentList
-										trophy={selectedTrophy()!}
-										seriesId={seriesId()!}
-										tournaments={list()}
-									/>
-								)}
-							</For>
-						) : (
-							<Alert>{t("trophies:new.backfill.noTournaments")}</Alert>
-						)
-					) : (
-						<div class="text-lighter text-sm">
-							{t("common:actions.loading")}
-						</div>
-					)
-				) : null}
+				{/* a new series starts over from its loading state */}
+				<For each={selectedTrophy() && seriesId() ? [seriesId()!] : []}>
+					{(pickedSeriesId) => (
+						<Loading
+							fallback={
+								<div class="text-lighter text-sm">
+									{t("common:actions.loading")}
+								</div>
+							}
+						>
+							<BackfillTournaments
+								trophy={selectedTrophy()!}
+								seriesId={pickedSeriesId}
+							/>
+						</Loading>
+					)}
+				</For>
 			</div>
+		</Show>
+	);
+}
+
+function BackfillTournaments(props: {
+	trophy: BackfillTrophy;
+	seriesId: number;
+}) {
+	const { t } = useTranslation(["trophies"]);
+	const tournaments = createMemo(() =>
+		queries.backfillableTournaments({
+			trophyId: props.trophy.id,
+			seriesId: props.seriesId,
+		}),
+	);
+	// created here, as the list remounts once the tournaments awarded for have left it
+	const backfillTrophy = useMutation(mutations.backfillTrophy);
+
+	return (
+		<Show
+			when={tournaments().length > 0}
+			fallback={<Alert>{t("trophies:new.backfill.noTournaments")}</Alert>}
+		>
+			<For
+				each={[tournaments()]}
+				keyed={(list) =>
+					list.map((tournament) => tournament.tournamentId).join()
+				}
+			>
+				{(list) => (
+					<BackfillTournamentList
+						trophy={props.trophy}
+						seriesId={props.seriesId}
+						tournaments={list()}
+						backfillTrophy={backfillTrophy}
+					/>
+				)}
+			</For>
 		</Show>
 	);
 }
@@ -152,6 +159,10 @@ function BackfillTournamentList(props: {
 	trophy: BackfillTrophy;
 	seriesId: number;
 	tournaments: BackfillTournament[];
+	backfillTrophy: Mutation<
+		Parameters<typeof mutations.backfillTrophy>,
+		unknown
+	>;
 }) {
 	const { t } = useTranslation(["trophies", "common"]);
 	const [awards, setAwards] = createSignal<Awards>({});
@@ -297,30 +308,32 @@ function BackfillTournamentList(props: {
 						playerCount: playerCount(),
 					})}
 				</span>
-				<ActionButton
-					schema={trophyActionSchema}
-					action="BACKFILL"
-					fields={{
-						trophyId: props.trophy.id,
-						seriesId: props.seriesId,
-						awards: selectedAwards(),
-					}}
-					isDisabled={
-						selectedAwards().length === 0 || hasTournamentWithoutPlayers()
+				<FormWithConfirm
+					dialogHeading={t("trophies:new.backfill.confirm.heading", {
+						trophyName: props.trophy.name,
+						count: selectedAwards().length,
+						playerCount: playerCount(),
+					})}
+					description={t("trophies:new.backfill.confirm.description")}
+					submitButtonText={t("trophies:new.backfill.submit")}
+					onConfirm={() =>
+						void props.backfillTrophy({
+							trophyId: props.trophy.id,
+							seriesId: props.seriesId,
+							awards: selectedAwards(),
+						})
 					}
-					testId="backfill-submit-button"
-					confirm={{
-						dialogHeading: t("trophies:new.backfill.confirm.heading", {
-							trophyName: props.trophy.name,
-							count: selectedAwards().length,
-							playerCount: playerCount(),
-						}),
-						description: t("trophies:new.backfill.confirm.description"),
-						submitButtonText: t("trophies:new.backfill.submit"),
-					}}
 				>
-					{t("trophies:new.backfill.submit")}
-				</ActionButton>
+					<SendouButton
+						isDisabled={
+							selectedAwards().length === 0 || hasTournamentWithoutPlayers()
+						}
+						isPending={props.backfillTrophy.pending()}
+						testId="backfill-submit-button"
+					>
+						{t("trophies:new.backfill.submit")}
+					</SendouButton>
+				</FormWithConfirm>
 			</div>
 			{hasTournamentWithoutPlayers() ? (
 				<FormMessage type="error">

@@ -5,6 +5,7 @@ import * as v from "valibot";
 import type { UserPreferences } from "~/db/tables-json";
 import { getUser } from "~/features/auth/core/user.server";
 import type { SearchParamsValues } from "~/modules/search-params/search-params";
+import type { NoArgsQueryData } from "~/utils/types";
 import * as CalendarRepository from "../CalendarRepository.server";
 import { DAYS_SHOWN_AT_A_TIME } from "../calendar-constants";
 import { calendarFiltersSearchParamsSchema } from "../calendar-schemas";
@@ -14,12 +15,7 @@ import * as LanVenue from "../core/LanVenue";
 
 export type CalendarWeekData = Awaited<ReturnType<typeof calendarWeek>>;
 
-// `ReturnType` gives `any` for a query taking no arguments (typed `(...args: never[])`)
-export type LanMapData = typeof lanMap extends (
-	...args: never[]
-) => Promise<infer T>
-	? T
-	: never;
+export type LanMapData = NoArgsQueryData<typeof lanMap>;
 
 /**
  * The events of `/calendar` around the week viewed (the current one when no day is given) matching its filters: the

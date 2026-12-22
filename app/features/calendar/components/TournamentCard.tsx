@@ -1,4 +1,4 @@
-import { For, Loading, lazy } from "solid-js";
+import { createMemo, createSignal, For, Loading, lazy, Show } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouPopover } from "~/components/elements/Popover";
 import { Flag } from "~/components/Flag";
@@ -8,14 +8,13 @@ import { LocaleTime } from "~/components/LocaleTime";
 import { TierPill } from "~/components/TierPill";
 import { BadgeDisplay } from "~/features/badges/components/BadgeDisplay";
 import * as Seasons from "~/features/mmr/core/Seasons";
-import type { TrophyModelLoaderData } from "~/features/trophies/routes/trophies.$id.model";
-import { useFetcher } from "~/glue/fetcher";
+import * as trophyQueries from "~/features/trophies/api/trophy-queries";
 import { useFormatDistanceToNow } from "~/hooks/intl/useFormatDistanceToNow";
 import { useHydrated } from "~/hooks/useHydrated";
 import { useSpoilerFree } from "~/hooks/useSpoilerFree";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { databaseTimestampToDate } from "~/utils/dates";
-import { navIconUrl, smallImageUrl, trophyModelPage } from "~/utils/urls";
+import { navIconUrl, smallImageUrl } from "~/utils/urls";
 import type { CalendarEvent, ShowcaseCalendarEvent } from "../calendar-types";
 import { Tags } from "./Tags";
 import styles from "./TournamentCard.module.css";
@@ -377,24 +376,19 @@ function PrizesPill(props: {
 	badges: CalendarEvent["badges"];
 	trophyId: CalendarEvent["trophyId"];
 }) {
-	const trophyFetcher = useFetcher<TrophyModelLoaderData>();
-
-	const loadTrophyModel = (isOpen: boolean) => {
-		if (
-			!isOpen ||
-			props.trophyId === null ||
-			trophyFetcher.data() ||
-			trophyFetcher.state() !== "idle"
-		) {
-			return;
-		}
-
-		void trophyFetcher.load(trophyModelPage(props.trophyId));
-	};
+	const [wasOpened, setWasOpened] = createSignal(false);
+	// read here and not in the popover's content, so that opening it again shows the trophy right away
+	const trophyModel = createMemo(() =>
+		wasOpened() && props.trophyId !== null
+			? trophyQueries.trophyModel(props.trophyId)
+			: null,
+	);
 
 	return (
 		<SendouPopover
-			onOpenChange={loadTrophyModel}
+			onOpenChange={(isOpen) => {
+				if (isOpen) setWasOpened(true);
+			}}
 			trigger={
 				<SendouButton
 					variant="minimal"
@@ -415,19 +409,28 @@ function PrizesPill(props: {
 			}
 		>
 			{props.trophyId !== null ? (
-				<div
-					class={styles.trophySlot}
-					aria-busy={trophyFetcher.data() ? "false" : "true"}
-				>
-					{trophyFetcher.data() ? (
-						<Loading fallback={null}>
-							<Trophy model={trophyFetcher.data()!.model} />
-						</Loading>
-					) : null}
-				</div>
+				<PrizeTrophy model={trophyModel()} />
 			) : props.badges ? (
 				<BadgeDisplay badges={props.badges} showText={false} compact />
 			) : null}
 		</SendouPopover>
+	);
+}
+
+/** The trophy in 3D, its model loading as the popover first opens. */
+function PrizeTrophy(props: { model: string | null }) {
+	return (
+		<Loading fallback={<div class={styles.trophySlot} aria-busy="true" />}>
+			<Show
+				when={props.model}
+				fallback={<div class={styles.trophySlot} aria-busy="true" />}
+			>
+				{(model) => (
+					<div class={styles.trophySlot} aria-busy="false">
+						<Trophy model={model()} />
+					</div>
+				)}
+			</Show>
+		</Loading>
 	);
 }

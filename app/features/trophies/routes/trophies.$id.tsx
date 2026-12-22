@@ -1,57 +1,49 @@
-import { For, Show } from "solid-js";
+import type { RouteProps } from "@solidjs/router";
+import * as R from "remeda";
+import { createMemo, For, Show } from "solid-js";
 import { Divider } from "~/components/Divider";
 import { WeaponImage } from "~/components/Image";
 import { tournamentOrganizationPage } from "~/features/tournament-organization/tournament-organization-urls";
-import { useLoaderData } from "~/glue/matches";
+import { useMetaTags } from "~/hooks/useMetaTags";
 import { Trans, useTranslation } from "~/modules/i18n/useTranslation";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags, ogPageImage, type SerializeFrom } from "~/utils/remix";
+import { ogPageImage } from "~/utils/remix";
 import { userPage } from "~/utils/urls";
+import * as queries from "../api/trophy-queries";
 import { TrophyShowcase } from "../components/TrophyShowcase";
 import { TrophyTournamentHistory } from "../components/TrophyTournamentHistory";
 import * as XpTrophy from "../core/XpTrophy";
-import type { loader } from "../loaders/trophies.$id.server";
 import styles from "./trophies.$id.module.css";
 
-export const meta: MetaFunction = (args) => {
-	const data = args.loaderData as SerializeFrom<typeof loader> | null;
-
-	if (!data) return [];
-
-	const ownerCount = data.trophy.owners.reduce(
-		(sum, owner) => sum + owner.count,
-		0,
-	);
-
-	return metaTags({
-		title: data.trophy.name,
-		ogTitle: `${data.trophy.name} (Splatoon trophy)`,
-		description: `See who owns the ${data.trophy.name} trophy on sendou.ink. Awarded ${ownerCount} time${ownerCount === 1 ? "" : "s"} so far.`,
-		image: ogPageImage("trophies"),
-		location: args.location,
-	});
-};
-
-export default function TrophyDetailsPage() {
+export default function TrophyDetailsPage(props: RouteProps<"/trophies/:id">) {
 	const { t } = useTranslation(["trophies", "common"]);
-	const data = useLoaderData<typeof loader>();
+	const data = createMemo(() => queries.trophyDetails(props.params.id));
 	const translate = t as unknown as (
 		key: string,
 		options?: Record<string, unknown>,
 	) => string;
 
-	const xpVariant = () => XpTrophy.parseCode(data.trophy.code);
+	const ownerCount = () =>
+		R.sumBy(data().trophy.owners, (owner) => owner.count);
+
+	useMetaTags(() => ({
+		title: data().trophy.name,
+		ogTitle: `${data().trophy.name} (Splatoon trophy)`,
+		description: `See who owns the ${data().trophy.name} trophy on sendou.ink. Awarded ${ownerCount()} time${ownerCount() === 1 ? "" : "s"} so far.`,
+		image: ogPageImage("trophies"),
+	}));
+
+	const xpVariant = () => XpTrophy.parseCode(data().trophy.code);
 
 	return (
 		<TrophyShowcase
-			model={data.trophy.model}
-			code={data.trophy.code}
+			model={data().trophy.model}
+			code={data().trophy.code}
 			class={styles.trophyDetailsContainer}
 			detailsClassName={styles.trophyDetails}
 		>
 			<div class="stack xxs">
-				<p class={styles.trophyName}>{data.trophy.name}</p>
-				<Show when={data.trophy.organization}>
+				<p class={styles.trophyName}>{data().trophy.name}</p>
+				<Show when={data().trophy.organization}>
 					{(organization) => (
 						<p class={styles.trophyMeta}>
 							<Trans
@@ -73,7 +65,7 @@ export default function TrophyDetailsPage() {
 						</p>
 					)}
 				</Show>
-				<Show when={data.trophy.creator}>
+				<Show when={data().trophy.creator}>
 					{(creator) => (
 						<p class={styles.trophyMeta}>
 							<Trans
@@ -87,7 +79,7 @@ export default function TrophyDetailsPage() {
 						</p>
 					)}
 				</Show>
-				<Show when={data.trophy.manager}>
+				<Show when={data().trophy.manager}>
 					{(manager) => (
 						<p class={styles.trophyMeta}>
 							<Trans
@@ -114,14 +106,17 @@ export default function TrophyDetailsPage() {
 					)}
 				</Show>
 			</div>
-			{data.xpWeapons ? (
-				data.xpWeapons.length > 0 ? (
+			{data().xpWeapons ? (
+				data().xpWeapons!.length > 0 ? (
 					<div class="stack xs">
 						<Divider class={styles.divider} smallText>
 							{t("trophies:details.weapons")}
 						</Divider>
 						<ul class={styles.weapons} data-testid="trophy-weapons">
-							<For each={data.xpWeapons} keyed={(weapon) => weapon.weaponSplId}>
+							<For
+								each={data().xpWeapons}
+								keyed={(weapon) => weapon.weaponSplId}
+							>
 								{(weapon) => (
 									<li>
 										<WeaponImage
@@ -144,8 +139,8 @@ export default function TrophyDetailsPage() {
 					<Divider class={styles.divider} smallText>
 						{t("trophies:details.tournamentHistory")}
 					</Divider>
-					{data.tournaments.length > 0 ? (
-						<TrophyTournamentHistory tournaments={data.tournaments} />
+					{data().tournaments.length > 0 ? (
+						<TrophyTournamentHistory tournaments={data().tournaments} />
 					) : (
 						<p class="text-center text-lighter text-xxs">
 							{t("trophies:details.noTournamentHistory")}
@@ -157,9 +152,9 @@ export default function TrophyDetailsPage() {
 				<Divider class={styles.divider} smallText>
 					{t("trophies:details.owners")}
 				</Divider>
-				{data.trophy.owners.length > 0 ? (
+				{data().trophy.owners.length > 0 ? (
 					<ul class={styles.owners} data-testid="trophy-owners">
-						<For each={data.trophy.owners} keyed={(owner) => owner.id}>
+						<For each={data().trophy.owners} keyed={(owner) => owner.id}>
 							{(owner) => (
 								<li>
 									<a href={userPage(owner())}>{owner().username}</a>

@@ -17,6 +17,7 @@ import {
 	onSettled,
 	Show,
 	Switch,
+	untrack,
 	useContext,
 } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
@@ -166,6 +167,11 @@ export function TrophyGrid(props: { children: JSX.Element; columns?: number }) {
 
 type TrophySource = { model: string; code: string | null | undefined };
 
+interface ShownSource {
+	active: TrophySource;
+	finishedSwaps: number;
+}
+
 interface ViewerSetup {
 	modelState: string | null;
 	previewKey: string | null;
@@ -276,27 +282,24 @@ export function Trophy(props: {
 		() => ({ model: props.model, code: props.code }),
 		{ equals: isSameSource },
 	);
+	const [finishedSwaps, setFinishedSwaps] = createSignal(0);
 	// the source the viewer shows, trails `source` while a drawn trophy fades out to swap to a new one
-	const [pinnedActive, setActive] = createSignal<TrophySource | null>(null);
-	const active = () => pinnedActive() ?? source();
+	const shown = createMemo<ShownSource>((previous) => {
+		const next = { active: source(), finishedSwaps: finishedSwaps() };
+		if (!previous || previous.finishedSwaps !== next.finishedSwaps) return next;
+
+		const fadesOut = untrack(() => drawn() && !reducedMotion());
+		return fadesOut ? previous : next;
+	});
+	const active = () => shown().active;
 
 	createEffect(
-		() => ({
-			source: source(),
-			drawn: drawn(),
-			reducedMotion: reducedMotion(),
-		}),
-		(current, previous) => {
-			if (!previous) {
-				setActive(current.source);
-				return;
-			}
-			if (current.source === previous.source) return;
-
+		source,
+		() => {
 			setError(false);
-			if (!current.drawn || current.reducedMotion) setActive(current.source);
 			setDrawn(false);
 		},
+		{ defer: true },
 	);
 
 	const swapping = () => !isSameSource(active(), source());
@@ -475,7 +478,7 @@ export function Trophy(props: {
 	);
 
 	const finishSwap = () => {
-		if (swapping()) setActive(source());
+		if (swapping()) setFinishedSwaps((count) => count + 1);
 	};
 
 	const showsCanvas = () =>

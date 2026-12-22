@@ -1,17 +1,6 @@
 import * as v from "valibot";
-import {
-	customField,
-	stringConstant,
-	textAreaOptional,
-	textField,
-} from "~/form/fields";
-import {
-	_action,
-	id,
-	preprocess,
-	safeJSONParse,
-	superRefine,
-} from "~/utils/schema";
+import { customField, textAreaOptional, textField } from "~/form/fields";
+import { id, superRefine } from "~/utils/schema";
 import { analyzeTrophyModel } from "./core/model-analysis";
 import {
 	TROPHY_DECLINE_REASON_MAX_LENGTH,
@@ -54,7 +43,6 @@ const trophyModelField = () =>
 	);
 
 export const createTrophyFormSchema = v.object({
-	_action: stringConstant("CREATE"),
 	name: textField({
 		label: "labels.trophyName",
 		minLength: TROPHY_NAME_MIN_LENGTH,
@@ -70,7 +58,6 @@ export const createTrophyFormSchema = v.object({
 });
 
 export const updateTrophyFormSchema = v.object({
-	_action: stringConstant("UPDATE"),
 	targetTrophyId: customField({ initialValue: null }, id),
 	name: textField({
 		label: "labels.trophyName",
@@ -87,11 +74,6 @@ export const updateTrophyFormSchema = v.object({
 	}),
 });
 
-export const trophyFormSchema = v.variant("_action", [
-	createTrophyFormSchema,
-	updateTrophyFormSchema,
-]);
-
 const trophyBackfillAwards = v.pipe(
 	v.array(
 		v.object({
@@ -107,29 +89,18 @@ const trophyBackfillAwards = v.pipe(
 	),
 );
 
-export const trophyActionSchema = v.union([
-	v.object({
-		_action: _action("DELETE"),
-		pendingTrophyId: id,
-	}),
-	v.object({
-		_action: _action("DECLINE"),
-		pendingTrophyId: id,
-		reason: v.pipe(
-			v.string(),
-			v.trim(),
-			v.minLength(TROPHY_DECLINE_REASON_MIN_LENGTH),
-			v.maxLength(TROPHY_DECLINE_REASON_MAX_LENGTH),
-		),
-	}),
-	v.object({
-		_action: _action("APPROVE"),
-		pendingTrophyId: id,
-	}),
-	v.object({
-		_action: _action("BACKFILL"),
-		trophyId: id,
-		seriesId: id,
-		awards: preprocess(safeJSONParse, trophyBackfillAwards),
-	}),
-]);
+export const declineTrophySchema = v.object({
+	pendingTrophyId: id,
+	reason: v.pipe(
+		v.string(),
+		v.trim(),
+		v.minLength(TROPHY_DECLINE_REASON_MIN_LENGTH),
+		v.maxLength(TROPHY_DECLINE_REASON_MAX_LENGTH),
+	),
+});
+
+export const backfillTrophySchema = v.object({
+	trophyId: id,
+	seriesId: id,
+	awards: trophyBackfillAwards,
+});

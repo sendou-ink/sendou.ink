@@ -69,23 +69,6 @@ export const resourceRoutes: Record<ResourcePattern, ResourceRouteEntry> = {
 	"/events.ics": {
 		load: () => import("./features/calendar/routes/events.ics"),
 	},
-	"/trophies/:id/wins/:userId": {
-		load: () => import("./features/trophies/routes/trophies.$id.wins.$userId"),
-	},
-	"/trophies/:id/model": {
-		load: () => import("./features/trophies/routes/trophies.$id.model"),
-	},
-	"/trophies/:id/tournaments": {
-		load: () => import("./features/trophies/routes/trophies.$id.tournaments"),
-	},
-	"/trophies/:id/placements/:userId": {
-		load: () =>
-			import("./features/trophies/routes/trophies.$id.placements.$userId"),
-	},
-	"/trophies/:id/backfill/:seriesId": {
-		load: () =>
-			import("./features/trophies/routes/trophies.$id.backfill.$seriesId"),
-	},
 	"/calendar/venue-search": {
 		load: () => import("./features/calendar/routes/calendar.venue-search"),
 	},
@@ -122,7 +105,6 @@ export const resourceRoutes: Record<ResourcePattern, ResourceRouteEntry> = {
 	"/broadcast/scanner": {
 		load: () => import("./features/broadcast-cast/routes/broadcast.scanner"),
 	},
-	"/art/tags": { load: () => import("./features/art/routes/art.tags") },
 	"/friends-for-adding": {
 		load: () => import("./features/sendouq/routes/friends-for-adding"),
 	},

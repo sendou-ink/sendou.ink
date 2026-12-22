@@ -9,6 +9,7 @@ import { getViewerTimezone } from "~/features/timezone/timezone-context.server";
 import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
 import type { SearchParamsValues } from "~/modules/search-params/search-params";
 import { databaseTimestampNow } from "~/utils/dates";
+import type { NoArgsQueryData } from "~/utils/types";
 import * as Scrim from "../core/Scrim";
 import * as ScrimPickupRosterRepository from "../ScrimPickupRosterRepository.server";
 import * as ScrimPostRepository from "../ScrimPostRepository.server";
@@ -119,12 +120,7 @@ export const scrimFilters = query(
 	"scrimFilters",
 );
 
-// `ReturnType` gives `any` for a query taking no arguments (typed `(...args: never[])`)
-export type ScrimPostFormData = typeof scrimPostForm extends (
-	...args: never[]
-) => Promise<infer T>
-	? T
-	: never;
+export type ScrimPostFormData = NoArgsQueryData<typeof scrimPostForm>;
 
 /**
  * What the new post form of `/scrims/new` offers the viewer: their teams, associations and recent pick-up rosters,

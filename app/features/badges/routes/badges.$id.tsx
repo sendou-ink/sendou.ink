@@ -1,75 +1,61 @@
-import type { JSX } from "@solidjs/web";
-import { For, Show } from "solid-js";
+import type { RouteProps } from "@solidjs/router";
+import { createMemo, For, Show } from "solid-js";
 import { Badge } from "~/components/Badge";
 import { LinkButton } from "~/components/elements/Button";
-import { useLoaderData } from "~/glue/matches";
+import { useMetaTags } from "~/hooks/useMetaTags";
 import { Trans, useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasPermission, useHasRole } from "~/modules/permissions/hooks";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags, type SerializeFrom } from "~/utils/remix";
 import { badgeEditPage, badgeUrl, userPage } from "~/utils/urls";
+import * as queries from "../api/badge-queries";
 import { BadgeExplanation } from "../components/BadgeExplanation";
 import * as BadgeOrigin from "../core/BadgeOrigin";
 import * as BadgeOwners from "../core/BadgeOwners";
-import type { loader } from "../loaders/badges.$id.server";
 import styles from "./badges.$id.module.css";
 
-export const meta: MetaFunction = (args) => {
-	const data = args.loaderData as SerializeFrom<typeof loader> | null;
-
-	if (!data) return [];
-
-	const ownerCount = BadgeOwners.total(data.badge.owners);
-
-	return metaTags({
-		title: data.badge.displayName,
-		ogTitle: `${data.badge.displayName} (Splatoon badge)`,
-		description: `See who owns the ${data.badge.displayName} badge on sendou.ink. Awarded ${ownerCount} time${ownerCount === 1 ? "" : "s"} so far.`,
-		image: {
-			url: badgeUrl({ code: data.badge.code, extension: "gif" }),
-			dimensions: { width: 200, height: 200 },
-		},
-		location: args.location,
-	});
-};
-
-export interface BadgeDetailsContext {
-	badge: SerializeFrom<typeof loader>["badge"];
-}
-
-export default function BadgeDetailsPage(props: { children?: JSX.Element }) {
+export default function BadgeDetailsPage(props: RouteProps<"/badges/:id">) {
 	const isStaff = useHasRole("STAFF");
-	const data = useLoaderData<typeof loader>();
+	const badge = createMemo(() => queries.badge(props.params.id));
 	const { t } = useTranslation("badges");
 
-	const canManageBadge = useHasPermission(() => data.badge, "MANAGE");
+	const canManageBadge = useHasPermission(badge, "MANAGE");
+	const ownerCount = () => BadgeOwners.total(badge().owners);
+
+	useMetaTags(() => ({
+		title: badge().displayName,
+		ogTitle: `${badge().displayName} (Splatoon badge)`,
+		description: `See who owns the ${badge().displayName} badge on sendou.ink. Awarded ${ownerCount()} time${ownerCount() === 1 ? "" : "s"} so far.`,
+		image: {
+			url: badgeUrl({ code: badge().code, extension: "gif" }),
+			dimensions: { width: 200, height: 200 },
+		},
+	}));
 
 	return (
 		<div class="stack md items-center">
 			{props.children}
-			<Badge badge={data.badge} isAnimated size={200} />
+			<Badge badge={badge()} isAnimated size={200} />
 			<div>
 				<div class={styles.explanation} data-testid="badge-explanation">
-					<BadgeExplanation badge={data.badge} />
+					<BadgeExplanation badge={badge()} />
 				</div>
 				<div class={styles.managers} data-testid="badge-credits">
 					<Trans
 						t={t as (key: string) => string}
 						i18nKey="managedBy"
-						components={[() => <BadgeManagers badge={data.badge} />]}
+						components={[() => <BadgeManagers badge={badge()} />]}
 					/>{" "}
 					(
 					<Trans
 						t={t as (key: string) => string}
 						i18nKey="madeBy"
-						components={[() => <BadgeMaker badge={data.badge} />]}
+						components={[() => <BadgeMaker badge={badge()} />]}
 					/>
 					)
 				</div>
 			</div>
 			{isStaff() || canManageBadge() ? (
 				<LinkButton
-					to={badgeEditPage(data.badge.id)}
+					to={badgeEditPage(badge().id)}
 					variant="outlined"
 					size="small"
 				>
@@ -78,7 +64,7 @@ export default function BadgeDetailsPage(props: { children?: JSX.Element }) {
 			) : null}
 			<div class={styles.ownersContainer}>
 				<ul class={styles.owners} data-testid="badge-owners">
-					<For each={data.badge.owners}>
+					<For each={badge().owners}>
 						{(owner) => (
 							<li>
 								<span
@@ -101,9 +87,7 @@ export default function BadgeDetailsPage(props: { children?: JSX.Element }) {
 	);
 }
 
-function BadgeManagers(props: {
-	badge: SerializeFrom<typeof loader>["badge"];
-}) {
+function BadgeManagers(props: { badge: queries.BadgeData }) {
 	return (
 		<Show when={props.badge.managers.length > 0} fallback={<span>???</span>}>
 			<span>
@@ -120,7 +104,7 @@ function BadgeManagers(props: {
 	);
 }
 
-function BadgeMaker(props: { badge: SerializeFrom<typeof loader>["badge"] }) {
+function BadgeMaker(props: { badge: queries.BadgeData }) {
 	return (
 		<Show
 			when={props.badge.author}

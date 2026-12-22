@@ -1,4 +1,4 @@
-import { For, Show } from "solid-js";
+import { createMemo, For, Show } from "solid-js";
 import { EmptyState } from "~/components/EmptyState";
 import {
 	SendouChipRadio,
@@ -9,19 +9,21 @@ import { FilterBar } from "~/components/filter-bar/FilterBar";
 import { Main } from "~/components/Main";
 import { Pagination } from "~/components/Pagination";
 import { WeaponSelect } from "~/components/WeaponSelect";
-import { useLoaderData } from "~/glue/matches";
+import { useMetaTags } from "~/hooks/useMetaTags";
 import { useSearchParamPagination } from "~/hooks/useSearchParamPagination";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { modesShort } from "~/modules/in-game-lists/modes";
 import { stageIds } from "~/modules/in-game-lists/stage-ids";
 import type { ModeShort, StageId } from "~/modules/in-game-lists/types";
-import { useSearchParamsTyped } from "~/modules/search-params/hooks";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags, ogPageImage } from "~/utils/remix";
+import {
+	useLocationSearchParams,
+	useSearchParamsTyped,
+} from "~/modules/search-params/hooks";
+import { ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { navIconUrl, VODS_PAGE } from "~/utils/urls";
+import * as queries from "../api/vod-queries";
 import { VodListing, VodListingList } from "../components/VodListing";
-import type { loader } from "../loaders/vods.server";
 import { videoMatchTypes } from "../vods-constants";
 import { vodsSearchParams } from "../vods-search-params";
 
@@ -34,42 +36,40 @@ export const handle: SendouRouteHandle = {
 	}),
 };
 
-export const meta: MetaFunction<typeof loader> = (args) => {
-	return metaTags({
+const STAGE_ITEMS = stageIds.map((id) => ({ id }));
+
+export default function VodsSearchPage() {
+	const { t } = useTranslation(["vods"]);
+	const searchParams = useLocationSearchParams(vodsSearchParams);
+	const data = createMemo(() => queries.vods(searchParams()));
+
+	useMetaTags(() => ({
 		title: "VODs",
 		ogTitle: "Splatoon 3 VODs (gameplay footage search)",
 		description:
 			"Search for Splatoon 3 VODs (gameplay footage) by mode, stage and/or weapon.",
 		image: ogPageImage("vods"),
-		location: args.location,
-	});
-};
-
-const STAGE_ITEMS = stageIds.map((id) => ({ id }));
-
-export default function VodsSearchPage() {
-	const { t } = useTranslation(["vods"]);
-	const data = useLoaderData<typeof loader>();
+	}));
 
 	const pagination = useSearchParamPagination({
 		definition: vodsSearchParams,
-		currentPage: () => data.currentPage,
-		pagesCount: () => data.pagesCount,
+		currentPage: () => data().currentPage,
+		pagesCount: () => data().pagesCount,
 	});
 
 	return (
 		<Main class="stack lg" bigger>
 			<Filters />
 			<Show
-				when={data.vods.length > 0}
+				when={data().vods.length > 0}
 				fallback={<EmptyState navItem="vods">{t("vods:noVods")}</EmptyState>}
 			>
 				<VodListingList>
-					<For each={data.vods} keyed={(vod) => vod.id}>
+					<For each={data().vods} keyed={(vod) => vod.id}>
 						{(vod) => <VodListing vod={vod()} />}
 					</For>
 				</VodListingList>
-				{data.pagesCount > 1 ? (
+				{data().pagesCount > 1 ? (
 					<Pagination
 						currentPage={pagination.currentPage()}
 						pagesCount={pagination.pagesCount()}

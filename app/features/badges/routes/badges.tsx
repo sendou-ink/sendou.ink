@@ -7,9 +7,8 @@ import { Input } from "~/components/Input";
 import { Search } from "~/components/icons/lucide";
 import { Main } from "~/components/Main";
 import { useUser } from "~/features/auth/core/user";
-import { useLoaderData } from "~/glue/matches";
+import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import type { MetaFunction } from "~/utils/http";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import {
 	BADGES_DOC_LINK,
@@ -17,9 +16,8 @@ import {
 	badgePage,
 	navIconUrl,
 } from "~/utils/urls";
-import { metaTags } from "../../../utils/remix";
+import * as queries from "../api/badge-queries";
 import * as BadgeListing from "../core/BadgeListing";
-import type { loader } from "../loaders/badges.server";
 import styles from "./badges.module.css";
 
 export const handle: SendouRouteHandle = {
@@ -31,24 +29,21 @@ export const handle: SendouRouteHandle = {
 	}),
 };
 
-export const meta: MetaFunction = (args) => {
-	return metaTags({
-		title: "Badges",
-		ogTitle: "Splatoon badges (tournament prizes list)",
-		location: args.location,
-		description:
-			"Full list of Splatoon tournament prize badges. Check out every badge along with its owners.",
-	});
-};
-
 export default function BadgesPageLayout(props: { children?: JSX.Element }) {
 	const { t } = useTranslation(["badges", "common"]);
-	const data = useLoaderData<typeof loader>();
+	const allBadges = createMemo(() => queries.badges());
 	const user = useUser();
 	const [inputValue, setInputValue] = createSignal("");
 
+	useMetaTags(() => ({
+		title: "Badges",
+		ogTitle: "Splatoon badges (tournament prizes list)",
+		description:
+			"Full list of Splatoon tournament prize badges. Check out every badge along with its owners.",
+	}));
+
 	const badges = createMemo(() =>
-		BadgeListing.split(data.badges, {
+		BadgeListing.split(allBadges(), {
 			viewerId: user()?.id,
 			search: inputValue(),
 		}),

@@ -68,7 +68,7 @@ export class AssociationsPage {
 	}
 
 	async join() {
-		await submit(this.page);
+		await submit(this.page, this.locators.joinButton);
 	}
 
 	async deleteFirst() {

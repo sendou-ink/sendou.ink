@@ -1,4 +1,4 @@
-import { createUniqueId, For } from "solid-js";
+import { createMemo, createSignal, createUniqueId, For } from "solid-js";
 import { EmptyState } from "~/components/EmptyState";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouSwitch } from "~/components/elements/Switch";
@@ -11,25 +11,22 @@ import {
 import { X } from "~/components/icons/lucide";
 import { Label } from "~/components/Label";
 import { Main } from "~/components/Main";
-import { artPage, artTagsPage } from "~/features/art/art-urls";
-import { useFetcher } from "~/glue/fetcher";
-import { useLoaderData } from "~/glue/matches";
+import { artPage } from "~/features/art/art-urls";
+import { useMetaTags } from "~/hooks/useMetaTags";
 import { useSearchParamPagination } from "~/hooks/useSearchParamPagination";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { useSearchParamsTyped } from "~/modules/search-params/hooks";
-import type { MetaFunction } from "~/utils/http";
+import {
+	useLocationSearchParams,
+	useSearchParamsTyped,
+} from "~/modules/search-params/hooks";
+import { logger } from "~/utils/logger";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { navIconUrl } from "~/utils/urls";
-import {
-	metaTags,
-	ogPageImage,
-	type SerializeFrom,
-} from "../../../utils/remix";
+import { ogPageImage } from "../../../utils/remix";
+import * as queries from "../api/art-queries";
 import { ART_TABS, artSearchParams } from "../art-search-params";
 import { ArtGridPage } from "../components/ArtGrid";
 import { TagSelect } from "../components/TagSelect";
-import type { loader } from "../loaders/art.server";
-import type { ArtTagsLoaderData } from "./art.tags";
 
 export const handle: SendouRouteHandle = {
 	i18n: ["art"],
@@ -40,48 +37,37 @@ export const handle: SendouRouteHandle = {
 	}),
 };
 
-export const meta: MetaFunction = (args) => {
-	const data = args.loaderData as SerializeFrom<typeof loader> | null;
-
-	if (!data) return [];
-
-	return metaTags({
-		title: "Art",
-		ogTitle: "Splatoon art showcase",
-		description:
-			"Splatoon art filterable by various tags. Find artist to commission for your own custom art. Includes various styles such as traditional, digital, 3D and SFM.",
-		image: ogPageImage("art"),
-		location: args.location,
-	});
-};
-
 export default function ArtPage() {
 	const { t } = useTranslation(["art", "common", "forms"]);
-	const data = useLoaderData<typeof loader>();
+	const searchParams = useLocationSearchParams(artSearchParams);
+	const data = createMemo(() => queries.artListing(searchParams()));
 	const [params, setParams] = useSearchParamsTyped(artSearchParams);
 	const switchId = createUniqueId();
-	const tagsFetcher = useFetcher<ArtTagsLoaderData>();
+	const { tags, loadTags } = useArtTags();
 	const pagination = useSearchParamPagination({
 		definition: artSearchParams,
-		currentPage: () => data.currentPage,
-		pagesCount: () => data.pagesCount,
+		currentPage: () => data().currentPage,
+		pagesCount: () => data().pagesCount,
 	});
 
 	const selectedTab = () => params().tab;
 	const filteredTag = () => params().tag;
 	const showOpenCommissions = () => params().open;
 
-	const loadTags = () => {
-		if (tagsFetcher.data() || tagsFetcher.state() !== "idle") return;
-		void tagsFetcher.load(artTagsPage());
-	};
+	useMetaTags(() => ({
+		title: "Art",
+		ogTitle: "Splatoon art showcase",
+		description:
+			"Splatoon art filterable by various tags. Find artist to commission for your own custom art. Includes various styles such as traditional, digital, 3D and SFM.",
+		image: ogPageImage("art"),
+	}));
 
 	const artGrid = () => (
 		<ArtGridPage
-			arts={data.arts}
+			arts={data().arts}
 			showUploadDate={selectedTab() === ART_TABS.RECENTLY_UPLOADED}
 			pagination={
-				data.pagesCount > 1
+				data().pagesCount > 1
 					? {
 							currentPage: pagination.currentPage(),
 							pagesCount: pagination.pagesCount(),
@@ -111,16 +97,16 @@ export default function ArtPage() {
 					class={{
 						invisible: selectedTab() !== ART_TABS.SHOWCASE,
 					}}
-					onPointerEnter={loadTags}
-					onFocusIn={loadTags}
+					onPointerEnter={() => void loadTags()}
+					onFocusIn={() => void loadTags()}
 				>
 					{/* recreated when the filter changes to empty the select */}
 					<For each={[filteredTag()]}>
 						{() => (
 							<TagSelect
-								tags={tagsFetcher.data()?.tags ?? []}
+								tags={tags()}
 								onOpenChange={(isOpen) => {
-									if (isOpen) loadTags();
+									if (isOpen) void loadTags();
 								}}
 								onSelectionChange={(tagName) => {
 									setParams({ tag: tagName as string });
@@ -165,7 +151,7 @@ export default function ArtPage() {
 					{artGrid()}
 				</SendouTabPanel>
 				<SendouTabPanel id={ART_TABS.SHOWCASE}>
-					{filteredTag() && data.arts.length === 0 ? (
+					{filteredTag() && data().arts.length === 0 ? (
 						<EmptyState navItem="art">
 							{t("art:noArtForTag", { tag: filteredTag() })}
 						</EmptyState>
@@ -176,4 +162,21 @@ export default function ArtPage() {
 			</SendouTabs>
 		</Main>
 	);
+}
+
+/** The tags of the filter, empty until `loadTags`, called once the viewer reaches for it, has read them. */
+function useArtTags() {
+	const [tags, setTags] = createSignal<queries.ArtTags>([]);
+
+	const loadTags = async () => {
+		if (tags().length > 0) return;
+
+		try {
+			setTags(await queries.artTags());
+		} catch (error) {
+			logger.warn("Loading the art tags failed", error);
+		}
+	};
+
+	return { tags, loadTags };
 }

@@ -1,57 +1,55 @@
+import type { RouteProps } from "@solidjs/router";
 import * as R from "remeda";
 import { createMemo, For, Show } from "solid-js";
-import { ActionButton } from "~/components/ActionButton";
 import { Divider } from "~/components/Divider";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouDialog } from "~/components/elements/Dialog";
 import { UserSearch } from "~/components/elements/UserSearch";
 import { Trash } from "~/components/icons/lucide";
-import { useMatches } from "~/glue/matches";
 import { createSeededSignal } from "~/hooks/seeded-signal";
+import { useMutation } from "~/hooks/useMutation";
 import { useHasPermission, useHasRole } from "~/modules/permissions/hooks";
-import { editBadgeActionSchema } from "../badges-schemas";
+import { badgePage } from "~/utils/urls";
+import * as mutations from "../api/badge-mutations";
+import * as queries from "../api/badge-queries";
 import * as BadgeOwners from "../core/BadgeOwners";
-import type { BadgeDetailsLoaderData } from "../loaders/badges.$id.server";
-import type { BadgeDetailsContext } from "./badges.$id";
 import styles from "./badges.$id.edit.module.css";
 
 const MAX_COPIES_PER_OWNER = 100;
 
-export default function EditBadgePage() {
+export default function EditBadgePage(props: RouteProps<"/badges/:id/edit">) {
 	const isStaff = useHasRole("STAFF");
-	const matches = useMatches();
-	const parentMatch = () => matches().at(-2)!;
-	const data = () => parentMatch().loaderData as BadgeDetailsLoaderData;
-	const badge = (): BadgeDetailsContext["badge"] => data().badge;
+	const badge = createMemo(() => queries.badge(props.params.id));
 	const canManageBadge = useHasPermission(badge, "MANAGE");
 
 	return (
 		<SendouDialog
 			heading={`Editing winners of ${badge().displayName}`}
-			onCloseTo={parentMatch().pathname}
+			onCloseTo={badgePage(badge().id)}
 		>
 			<div class="stack md">
-				{isStaff() ? <Managers data={data()} /> : null}
+				{isStaff() ? <Managers badge={badge()} /> : null}
 				{isStaff() && canManageBadge() ? <Divider class="mt-2" /> : null}
-				{canManageBadge() ? <Owners data={data()} /> : null}
+				{canManageBadge() ? <Owners badge={badge()} /> : null}
 			</div>
 		</SendouDialog>
 	);
 }
 
-function Managers(props: { data: BadgeDetailsLoaderData }) {
+function Managers(props: { badge: queries.BadgeData }) {
+	const replaceManagers = useMutation(mutations.replaceManagers);
 	const [managers, setManagers] = createSeededSignal(() =>
-		props.data.badge.managers.map((m) => ({ id: m.id, name: m.username })),
+		props.badge.managers.map((m) => ({ id: m.id, name: m.username })),
 	);
 
 	const amountOfChanges = () =>
 		managers()
-			.filter((m) => !props.data.badge.managers.some((om) => om.id === m.id))
+			.filter((m) => !props.badge.managers.some((om) => om.id === m.id))
 			// maps to id to keep typescript happy
 			.map((m) => m.id)
 			// needed so we can also list amount of removed managers
 			.concat(
-				props.data.badge.managers
+				props.badge.managers
 					.filter((om) => !managers().some((m) => m.id === om.id))
 					.map((m) => m.id),
 			).length;
@@ -105,14 +103,18 @@ function Managers(props: { data: BadgeDetailsLoaderData }) {
 				</ul>
 			</div>
 			<div>
-				<ActionButton
-					schema={editBadgeActionSchema}
-					action="MANAGERS"
-					fields={{ managerIds: managers().map((m) => m.id) }}
+				<SendouButton
+					onClick={() =>
+						void replaceManagers({
+							badgeId: props.badge.id,
+							managerIds: managers().map((m) => m.id),
+						})
+					}
+					isPending={replaceManagers.pending()}
 					isDisabled={amountOfChanges() === 0}
 				>
 					{submitButtonText(amountOfChanges())}
-				</ActionButton>
+				</SendouButton>
 			</div>
 		</div>
 	);
@@ -125,11 +127,12 @@ function submitButtonText(count: number) {
 	return `Submit ${count} changes`;
 }
 
-function Owners(props: { data: BadgeDetailsLoaderData }) {
+function Owners(props: { badge: queries.BadgeData }) {
+	const replaceOwners = useMutation(mutations.replaceOwners);
 	const [owners, setOwners] = createSeededSignal<
 		Array<{ id: number; name: string; count: number }>
 	>(() =>
-		props.data.badge.owners.map((o) => ({
+		props.badge.owners.map((o) => ({
 			id: o.id,
 			name: o.username,
 			count: o.count,
@@ -139,7 +142,7 @@ function Owners(props: { data: BadgeDetailsLoaderData }) {
 	const ownerDifferences = createMemo(() =>
 		BadgeOwners.changes(
 			owners().map((o) => ({ ...o, username: o.name })),
-			props.data.badge.owners,
+			props.badge.owners,
 		),
 	);
 
@@ -229,14 +232,18 @@ function Owners(props: { data: BadgeDetailsLoaderData }) {
 				</ul>
 			) : null}
 			<div>
-				<ActionButton
-					schema={editBadgeActionSchema}
-					action="OWNERS"
-					fields={{ ownerIds: BadgeOwners.toOwnerIds(owners()) }}
+				<SendouButton
+					onClick={() =>
+						void replaceOwners({
+							badgeId: props.badge.id,
+							ownerIds: BadgeOwners.toOwnerIds(owners()),
+						})
+					}
+					isPending={replaceOwners.pending()}
 					isDisabled={ownerDifferences().length === 0}
 				>
 					Submit
-				</ActionButton>
+				</SendouButton>
 			</div>
 		</div>
 	);

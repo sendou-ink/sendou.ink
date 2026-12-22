@@ -1,6 +1,5 @@
 import type { JSX } from "@solidjs/web";
-import { createUniqueId, For } from "solid-js";
-import { ActionButton } from "~/components/ActionButton";
+import { createMemo, createUniqueId, For, Show } from "solid-js";
 import { Alert } from "~/components/Alert";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
 import { FormWithConfirm } from "~/components/FormWithConfirm";
@@ -10,37 +9,31 @@ import { Main } from "~/components/Main";
 import { UserLink } from "~/components/UserLink";
 import { associationsPage } from "~/features/associations/associations-urls";
 import * as Association from "~/features/associations/core/Association";
-import type {
-	AssociationsLoaderData,
-	loader,
-} from "~/features/associations/loaders/associations.server";
 import { useUser } from "~/features/auth/core/user";
 import { scrimsByAssociationPage } from "~/features/scrims/scrims-urls";
-import { useLoaderData } from "~/glue/matches";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
+import { useMetaTags } from "~/hooks/useMetaTags";
+import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasPermission } from "~/modules/permissions/hooks";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags } from "~/utils/remix";
+import { useLocationSearchParams } from "~/modules/search-params/hooks";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { SENDOU_INK_BASE_URL } from "~/utils/urls";
-import { associationsPageActionSchema } from "../associations-schemas";
-
-export const meta: MetaFunction = (args) => {
-	return metaTags({
-		title: "Associations",
-		location: args.location,
-	});
-};
+import * as mutations from "../api/association-mutations";
+import * as queries from "../api/association-queries";
+import { associationsSearchParams } from "../associations-search-params";
 
 export const handle: SendouRouteHandle = {
 	i18n: "scrims",
 };
 
-type LoaderAssociation = AssociationsLoaderData["associations"][number];
-
 export default function AssociationsPage(props: { children?: JSX.Element }) {
-	const data = useLoaderData<typeof loader>();
+	const associations = createMemo(() => queries.ownAssociations());
+	// created here, as the association's section unmounts once the call lands
+	const deleteAssociation = useMutation(mutations.deleteAssociation);
+	const leaveAssociation = useMutation(mutations.leaveAssociation);
+
+	useMetaTags(() => ({ title: "Associations" }));
 
 	return (
 		<Main class="stack lg">
@@ -49,8 +42,14 @@ export default function AssociationsPage(props: { children?: JSX.Element }) {
 				<Header />
 			</div>
 			<JoinForm />
-			<For each={data.associations} keyed={(association) => association.id}>
-				{(association) => <AssociationSection association={association()} />}
+			<For each={associations()} keyed={(association) => association.id}>
+				{(association) => (
+					<AssociationSection
+						association={association()}
+						onDelete={() => void deleteAssociation(association().id)}
+						onLeave={() => void leaveAssociation(association().id)}
+					/>
+				)}
 			</For>
 		</Main>
 	);
@@ -70,40 +69,52 @@ function Header() {
 }
 
 function JoinForm() {
-	const data = useLoaderData<typeof loader>();
 	const { t } = useTranslation(["common", "scrims"]);
+	const searchParams = useLocationSearchParams(associationsSearchParams);
+	const invite = createMemo(() =>
+		queries.associationInvite(searchParams().inviteCode),
+	);
+	const joinAssociation = useMutation(mutations.joinAssociation);
 
 	return (
-		<>
-			{data.isInviteCodeInvalid ? (
+		<Show
+			when={!invite().isInvalid}
+			fallback={
 				<Alert variation="WARNING">
 					{t("scrims:associations.join.invalidInvite")}
 				</Alert>
-			) : data.toJoin ? (
-				<div class="stack horizontal md items-center">
-					<Label spaced={false}>
-						{t("scrims:associations.join.title", {
-							name: data.toJoin.association.name,
-						})}
-					</Label>
-					<ActionButton
-						schema={associationsPageActionSchema}
-						action="JOIN_ASSOCIATION"
-						fields={{ inviteCode: data.toJoin.inviteCode }}
-						size="small"
-					>
-						{t("common:actions.join")}
-					</ActionButton>
-				</div>
-			) : null}
-		</>
+			}
+		>
+			<Show when={invite().toJoin}>
+				{(toJoin) => (
+					<div class="stack horizontal md items-center">
+						<Label spaced={false}>
+							{t("scrims:associations.join.title", { name: toJoin().name })}
+						</Label>
+						<SendouButton
+							size="small"
+							isPending={joinAssociation.pending()}
+							onClick={() => void joinAssociation(toJoin().inviteCode)}
+						>
+							{t("common:actions.join")}
+						</SendouButton>
+					</div>
+				)}
+			</Show>
+		</Show>
 	);
 }
 
-function AssociationSection(props: { association: LoaderAssociation }) {
+function AssociationSection(props: {
+	association: queries.OwnAssociation;
+	onDelete: () => void;
+	onLeave: () => void;
+}) {
 	const { t } = useTranslation(["common", "scrims"]);
 	const user = useUser();
 	const canManage = useHasPermission(() => props.association, "MANAGE");
+	// created here, as a removed member's row unmounts once the call lands
+	const removeMember = useMutation(mutations.removeMember);
 	const newAdmin = () =>
 		canManage() ? Association.resolveNewAdmin(props.association.members) : null;
 
@@ -126,10 +137,7 @@ function AssociationSection(props: { association: LoaderAssociation }) {
 						isSubmitDisabled={Boolean(
 							props.association.upcomingLimitedContentCount,
 						)}
-						fields={[
-							["associationId", props.association.id],
-							["_action", "DELETE_ASSOCIATION"],
-						]}
+						onConfirm={() => props.onDelete()}
 					>
 						<SendouButton
 							shape="square"
@@ -168,10 +176,7 @@ function AssociationSection(props: { association: LoaderAssociation }) {
 										name: props.association.name,
 									})
 						}
-						fields={[
-							["_action", "LEAVE_ASSOCIATION"],
-							["associationId", props.association.id],
-						]}
+						onConfirm={() => props.onLeave()}
 						submitButtonText={t("scrims:associations.leave.action")}
 					>
 						<SendouButton
@@ -192,6 +197,12 @@ function AssociationSection(props: { association: LoaderAssociation }) {
 							member={member()}
 							associationId={props.association.id}
 							canStar={canManage() && member().id !== user()?.id}
+							onRemove={() =>
+								void removeMember({
+									associationId: props.association.id,
+									userId: member().id,
+								})
+							}
 						/>
 					)}
 				</For>
@@ -217,6 +228,7 @@ function AssociationInviteCodeActions(props: {
 }) {
 	const { t } = useTranslation(["common", "scrims"]);
 	const { copyToClipboard, copySuccess } = useCopyToClipboard();
+	const refreshInviteCode = useMutation(mutations.refreshInviteCode);
 	const id = createUniqueId();
 
 	const inviteLink = () =>
@@ -235,32 +247,34 @@ function AssociationInviteCodeActions(props: {
 					aria-label="Copy to clipboard"
 				/>
 			</div>
-			<ActionButton
-				schema={associationsPageActionSchema}
-				action="REFRESH_INVITE_CODE"
-				fields={{ associationId: props.associationId }}
+			<SendouButton
 				variant="minimal-destructive"
 				size="small"
+				isPending={refreshInviteCode.pending()}
+				onClick={() => void refreshInviteCode(props.associationId)}
 			>
 				{t("scrims:associations.shareLink.reset")}
-			</ActionButton>
+			</SendouButton>
 		</div>
 	);
 }
 
 function AssociationMember(props: {
-	member: LoaderAssociation["members"][number];
+	member: queries.OwnAssociation["members"][number];
 	associationId: number;
 	canStar: boolean;
+	onRemove: () => void;
 }) {
 	const { t } = useTranslation(["common", "scrims"]);
 	const canRemove = useHasPermission(() => props.member, "REMOVE");
+	const setIsManager = useMutation(mutations.setIsManager);
+	const isManager = () => props.member.role === "MANAGER";
 
 	return (
 		<div class="stack horizontal sm items-center justify-between">
 			<div class="stack horizontal sm items-center min-w-0">
 				<UserLink user={props.member} />
-				{!props.canStar && props.member.role === "MANAGER" ? (
+				{!props.canStar && isManager() ? (
 					<Star
 						class="small-icon"
 						fill="currentColor"
@@ -272,17 +286,15 @@ function AssociationMember(props: {
 			{props.canStar || canRemove() ? (
 				<div class="stack horizontal sm items-center">
 					{props.canStar ? (
-						<ActionButton
-							schema={associationsPageActionSchema}
-							action={
-								props.member.role === "MANAGER"
-									? "REMOVE_MANAGER"
-									: "ADD_MANAGER"
+						<SendouButton
+							isPending={setIsManager.pending()}
+							onClick={() =>
+								void setIsManager({
+									userId: props.member.id,
+									associationId: props.associationId,
+									isManager: !isManager(),
+								})
 							}
-							fields={{
-								userId: props.member.id,
-								associationId: props.associationId,
-							}}
 							shape="square"
 							variant="minimal"
 							size="small"
@@ -290,13 +302,11 @@ function AssociationMember(props: {
 							icon={
 								<Star
 									class="small-icon"
-									fill={
-										props.member.role === "MANAGER" ? "currentColor" : "none"
-									}
+									fill={isManager() ? "currentColor" : "none"}
 								/>
 							}
 							aria-label={t(
-								props.member.role === "MANAGER"
+								isManager()
 									? "scrims:associations.manager.remove"
 									: "scrims:associations.manager.add",
 								{ username: props.member.username },
@@ -309,11 +319,7 @@ function AssociationMember(props: {
 								username: props.member.username,
 							})}
 							submitButtonText={t("common:actions.remove")}
-							fields={[
-								["userId", props.member.id],
-								["associationId", props.associationId],
-								["_action", "REMOVE_MEMBER"],
-							]}
+							onConfirm={() => props.onRemove()}
 						>
 							<SendouButton
 								shape="square"

@@ -14,6 +14,11 @@ import { Main } from "~/components/Main";
 import { WeaponSelect } from "~/components/WeaponSelect";
 import { YouTubeEmbed } from "~/components/YouTubeEmbed";
 import { helpdeskNewPage } from "~/features/helpdesk/helpdesk-urls";
+import {
+	type PrefillVodMatch,
+	prefillVodMatches,
+} from "~/features/scanner-ingest/core/VodMatches";
+import type { IngestVodPrefill } from "~/features/scanner-ingest/scanner-ingest-vod-schemas";
 import type { ArrayItemRenderContext, CustomFieldRenderProps } from "~/form";
 import {
 	FormField as FormFieldComponent,
@@ -26,29 +31,23 @@ import {
 	useFormValue,
 	useOptionalFormFieldContext,
 } from "~/form/SendouForm";
-import { useLoaderData } from "~/glue/matches";
+import { useMetaTags } from "~/hooks/useMetaTags";
 import { useRecentlyReportedWeapons } from "~/hooks/useRecentlyReportedWeapons";
 import { Trans, useTranslation } from "~/modules/i18n/useTranslation";
 import type { MainWeaponId, StageId } from "~/modules/in-game-lists/types";
 import { useHasRole } from "~/modules/permissions/hooks";
+import { useLocationSearchParams } from "~/modules/search-params/hooks";
 import { formatDuration } from "~/utils/duration";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags, ogPageImage } from "~/utils/remix";
+import { ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { navIconUrl, SCANNER_PAGE } from "~/utils/urls";
 import { Alert } from "../../../components/Alert";
-import type { loader } from "../loaders/vods.new.server";
+import * as mutations from "../api/vod-mutations";
+import * as queries from "../api/vod-queries";
 import { vodFormBaseSchema } from "../vods-schemas";
+import { vodsNewSearchParams } from "../vods-search-params";
 import { extractYoutubeIdFromVideoUrl } from "../vods-utils";
 import styles from "./vods.new.module.css";
-
-export const meta: MetaFunction = (args) => {
-	return metaTags({
-		title: "New VOD",
-		image: ogPageImage("vods"),
-		location: args.location,
-	});
-};
 
 export const handle: SendouRouteHandle = {
 	i18n: ["vods", "calendar"],
@@ -56,15 +55,20 @@ export const handle: SendouRouteHandle = {
 
 export default function NewVodPage() {
 	const isVideoAdder = useHasRole("VIDEO_ADDER");
-	const data = useLoaderData<typeof loader>();
+	const searchParams = useLocationSearchParams(vodsNewSearchParams);
+	const vodToEdit = createMemo(() => queries.vodToEdit(searchParams().vod));
+	const ingest = () =>
+		searchParams().vod === null ? searchParams().ingest : null;
 	const { t } = useTranslation(["vods"]);
 	const [player, setPlayer] = createSignal<YT.Player | null>(null);
 
+	useMetaTags(() => ({ title: "New VOD", image: ogPageImage("vods") }));
+
 	const defaultValues = () =>
-		data.vodToEdit
-			? vodToEditToFormValues(data.vodToEdit)
-			: data.vodPrefill
-				? vodPrefillToFormValues(data.vodPrefill)
+		vodToEdit()
+			? vodToEditToFormValues(vodToEdit()!)
+			: ingest()
+				? ingestToFormValues(ingest()!)
 				: {
 						type: "TOURNAMENT" as const,
 						teamSize: "4" as const,
@@ -83,7 +87,7 @@ export default function NewVodPage() {
 
 	return (
 		<Show
-			when={isVideoAdder() || data.vodToEdit}
+			when={isVideoAdder() || vodToEdit()}
 			fallback={
 				<Main class="stack items-center">
 					<Alert variation="WARNING">
@@ -103,7 +107,7 @@ export default function NewVodPage() {
 			}
 		>
 			<Main halfWidth class={styles.layout}>
-				{!data.vodToEdit && !data.vodPrefill ? (
+				{!vodToEdit() && !ingest() ? (
 					<div class={styles.scannerBanner}>
 						<Image
 							path={navIconUrl("scanner")}
@@ -124,11 +128,12 @@ export default function NewVodPage() {
 				) : null}
 				<SendouForm
 					title={
-						data.vodToEdit
+						vodToEdit()
 							? t("vods:forms.title.edit")
 							: t("vods:forms.title.create")
 					}
 					schema={vodFormBaseSchema}
+					mutation={mutations.saveVod}
 					defaultValues={defaultValues()}
 				>
 					<YouTubeEmbedWrapper onPlayerReady={(p) => setPlayer(() => p)} />
@@ -139,9 +144,7 @@ export default function NewVodPage() {
 	);
 }
 
-type VodToEdit = NonNullable<Awaited<ReturnType<typeof loader>>["vodToEdit"]>;
-
-function vodToEditToFormValues(vodToEdit: VodToEdit) {
+function vodToEditToFormValues(vodToEdit: queries.VodToEdit) {
 	const teamSize = vodToEdit.teamSize ?? 4;
 	const isCast = vodToEdit.type === "CAST";
 
@@ -153,7 +156,7 @@ function vodToEditToFormValues(vodToEdit: VodToEdit) {
 		type: vodToEdit.type,
 		teamSize: String(teamSize) as "1" | "2" | "3" | "4",
 		pov: vodToEdit.pov,
-		matches: vodToEdit.matches.map((match: VodToEdit["matches"][number]) => ({
+		matches: vodToEdit.matches.map((match) => ({
 			startsAt: match.startsAt,
 			mode: match.mode,
 			stageId: match.stageId as StageId,
@@ -172,23 +175,21 @@ function vodToEditToFormValues(vodToEdit: VodToEdit) {
 	};
 }
 
-type VodPrefill = NonNullable<Awaited<ReturnType<typeof loader>>["vodPrefill"]>;
-
 /**
  * Prefill from the emberz VoD parser's `ingest` param; what the detectors missed stays at the blank
  * defaults. CAST weapons are alpha's four slots then bravo's, unread slots dropped so the empty
  * required selects surface them. A non-CAST VoD takes the POV player's weapon when their seat is known.
  */
-function vodPrefillToFormValues(prefill: VodPrefill) {
+function ingestToFormValues(ingest: IngestVodPrefill) {
 	const teamSize = 4;
-	const isCast = prefill.type === "CAST";
+	const isCast = ingest.type === "CAST";
 
 	return {
-		type: prefill.type ?? ("TOURNAMENT" as const),
+		type: ingest.type ?? ("TOURNAMENT" as const),
 		teamSize: "4" as const,
 		pov: { type: "USER" as const },
-		matches: prefill.matches.map((match) => ({
-			startsAt: match.startsAt,
+		matches: prefillVodMatches(ingest.matches).map((match) => ({
+			startsAt: formatDuration(match.startsAt),
 			mode: match.mode ?? ("SZ" as const),
 			stageId: (match.stageId ?? 1) as StageId,
 			weapon: isCast
@@ -205,7 +206,7 @@ function vodPrefillToFormValues(prefill: VodPrefill) {
 }
 
 function weaponPoolFromPrefill(
-	weapons: VodPrefill["matches"][number]["weapons"],
+	weapons: PrefillVodMatch["weapons"],
 ): WeaponPoolItem[] {
 	return weapons
 		.filter((id): id is MainWeaponId => id !== null)

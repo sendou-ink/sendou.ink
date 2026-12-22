@@ -21,6 +21,7 @@ import { databaseTimestampToDate } from "~/utils/dates";
 import { redirect } from "~/utils/http";
 import { logger } from "~/utils/logger";
 import { notFoundIfNullish } from "~/utils/remix.server";
+import type { NoArgsQueryData } from "~/utils/types";
 import {
 	userPage,
 	userResultsEditHighlightsPage,
@@ -41,11 +42,7 @@ export type UserPageLayoutData = Awaited<ReturnType<typeof userPageLayout>>;
 
 export type UserResultsData = Awaited<ReturnType<typeof userResults>>;
 
-export type WidgetsFormData = typeof widgetsForm extends (
-	...args: never[]
-) => Promise<infer T>
-	? T
-	: never;
+export type WidgetsFormData = NoArgsQueryData<typeof widgetsForm>;
 
 const REPORT_GRAPH_MONTHS = 12;
 

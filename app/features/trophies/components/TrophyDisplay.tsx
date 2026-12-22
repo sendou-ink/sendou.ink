@@ -1,4 +1,4 @@
-import { createSignal, For, onSettled, Show } from "solid-js";
+import { createMemo, createSignal, For, Loading, Show } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { Divider } from "~/components/Divider";
 import { DotPagination } from "~/components/DotPagination";
@@ -7,13 +7,10 @@ import { DivisionImage } from "~/features/top-search/components/DivisionImage";
 import type { XRankPlacementRegion } from "~/features/top-search/top-search-types";
 import { UserCard } from "~/features/user-card/components/UserCard";
 import { ParticipationPill } from "~/features/user-page/components/ParticipationPill";
-import { useFetcher } from "~/glue/fetcher";
 import { usePagination } from "~/hooks/usePagination";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { trophyPlacementsPage, trophyWinsPage } from "~/utils/urls";
+import * as queries from "../api/trophy-queries";
 import * as XpTrophy from "../core/XpTrophy";
-import type { TrophyPlacementsLoaderData } from "../routes/trophies.$id.placements.$userId";
-import type { TrophyWinsLoaderData } from "../routes/trophies.$id.wins.$userId";
 import { SMALL_TROPHIES_PER_DISPLAY_PAGE } from "../trophies-constants";
 import { useProgressiveRender } from "../trophies-utils";
 import { TournamentSummaryRow } from "./TournamentSummaryRow";
@@ -130,29 +127,7 @@ function TrophyModal(props: {
 	onClose: () => void;
 }) {
 	const { t } = useTranslation(["trophies", "common"]);
-	const fetcher = useFetcher<TrophyWinsLoaderData>();
-	const placementsFetcher = useFetcher<TrophyPlacementsLoaderData>();
-	const placements = () => placementsFetcher.data()?.placements;
-
 	const xpVariant = () => XpTrophy.parseCode(props.trophy.code);
-
-	onSettled(() => {
-		const ownerUserId = props.ownerUserId;
-		if (ownerUserId === undefined) return;
-
-		if (XpTrophy.parseCode(props.trophy.code)) {
-			void placementsFetcher.load(
-				trophyPlacementsPage({
-					trophyId: props.trophy.id,
-					userId: ownerUserId,
-				}),
-			);
-		} else {
-			void fetcher.load(
-				trophyWinsPage({ trophyId: props.trophy.id, userId: ownerUserId }),
-			);
-		}
-	});
 
 	return (
 		<TrophyShowcaseModal trophy={props.trophy} onClose={props.onClose}>
@@ -171,42 +146,66 @@ function TrophyModal(props: {
 					</div>
 				)}
 			</Show>
-			<Show when={placements()?.length ? placements() : undefined}>
-				{(loadedPlacements) => (
-					<div class="stack xs">
-						<Divider />
-						<div class={styles.placements}>
-							<For
-								each={loadedPlacements()}
-								keyed={(placement) => placement.id}
-							>
-								{(placement) => (
-									<XPlacementSummaryRow placement={placement()} />
-								)}
-							</For>
-						</div>
-					</div>
-				)}
-			</Show>
-			<Show when={fetcher.data()}>
-				{(data) => (
-					<For each={data().wins} keyed={(win) => win.tournamentId}>
-						{(win) => (
-							<div>
-								<Divider />
-								<TrophyWinDetails win={win()} userCards={data().userCards} />
-							</div>
+			<Show when={props.ownerUserId}>
+				{(ownerUserId) => (
+					<Loading fallback={null}>
+						{xpVariant() ? (
+							<TrophyPlacements
+								trophyId={props.trophy.id}
+								userId={ownerUserId()}
+							/>
+						) : (
+							<TrophyWins trophyId={props.trophy.id} userId={ownerUserId()} />
 						)}
-					</For>
+					</Loading>
 				)}
 			</Show>
 		</TrophyShowcaseModal>
 	);
 }
 
+function TrophyPlacements(props: { trophyId: number; userId: number }) {
+	const placements = createMemo(() =>
+		queries.trophyPlacements({
+			trophyId: props.trophyId,
+			userId: props.userId,
+		}),
+	);
+
+	return (
+		<Show when={placements().length > 0}>
+			<div class="stack xs">
+				<Divider />
+				<div class={styles.placements}>
+					<For each={placements()} keyed={(placement) => placement.id}>
+						{(placement) => <XPlacementSummaryRow placement={placement()} />}
+					</For>
+				</div>
+			</div>
+		</Show>
+	);
+}
+
+function TrophyWins(props: { trophyId: number; userId: number }) {
+	const data = createMemo(() =>
+		queries.trophyWins({ trophyId: props.trophyId, userId: props.userId }),
+	);
+
+	return (
+		<For each={data().wins} keyed={(win) => win.tournamentId}>
+			{(win) => (
+				<div>
+					<Divider />
+					<TrophyWinDetails win={win()} userCards={data().userCards} />
+				</div>
+			)}
+		</For>
+	);
+}
+
 function TrophyWinDetails(props: {
-	win: TrophyWinsLoaderData["wins"][number];
-	userCards: TrophyWinsLoaderData["userCards"];
+	win: queries.TrophyWins["wins"][number];
+	userCards: queries.TrophyWins["userCards"];
 }) {
 	return (
 		<div class={styles.win}>

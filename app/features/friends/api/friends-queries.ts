@@ -4,15 +4,12 @@ import { requireUser } from "~/features/auth/core/user.server";
 import * as ScheduleViews from "~/features/availability/core/ScheduleViews.server";
 import * as PresenceStore from "~/features/presence/core/PresenceStore.server";
 import { getViewerTimezone } from "~/features/timezone/timezone-context.server";
+import type { NoArgsQueryData } from "~/utils/types";
 import { userPage } from "~/utils/urls";
 import * as FriendRepository from "../FriendRepository.server";
 import { friendActivityResolver } from "../friends-utils.server";
 
-export type FriendsPageData = typeof friendsPage extends (
-	...args: never[]
-) => Promise<infer T>
-	? T
-	: never;
+export type FriendsPageData = NoArgsQueryData<typeof friendsPage>;
 
 /** The viewer's friends and teammates with what they are up to, and the friend requests sent and received, for `/friends`. */
 export const friendsPage = query(async () => {

@@ -5,14 +5,11 @@ import * as MatchProfileRepository from "~/features/match-profile/MatchProfileRe
 import * as Seasons from "~/features/mmr/core/Seasons";
 import * as PlayerStatRepository from "~/features/sendouq-match/PlayerStatRepository.server";
 import * as TranslationCatalog from "~/features/translate/core/TranslationCatalog.server";
+import type { NoArgsQueryData } from "~/utils/types";
 
 const WIN_RATE_SEASONS_COUNT = 4;
 
-export type OwnChatImagesData = typeof ownChatImages extends (
-	...args: never[]
-) => Promise<infer T>
-	? T
-	: never;
+export type OwnChatImagesData = NoArgsQueryData<typeof ownChatImages>;
 
 /** The viewer's match profile with their map results of the latest seasons, `null` when logged out. */
 export const matchProfile = query(async () => {

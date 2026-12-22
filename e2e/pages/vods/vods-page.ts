@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { VODS_PAGE } from "~/utils/urls";
 import { navigate, selectWeapon } from "../../helpers/playwright";
+import { VodPage } from "./vod-page";
 
 /** `/vods` */
 export class VodsPage {
@@ -22,6 +23,11 @@ export class VodsPage {
 	/** The point of view user of a listing, doubling as a link to their profile. */
 	povLink(userName: string) {
 		return this.page.getByRole("link", { name: userName });
+	}
+
+	async openVod(title: string) {
+		await this.page.getByRole("link", { name: title }).first().click();
+		return new VodPage(this.page);
 	}
 
 	async filterByWeapon(weaponName: string) {

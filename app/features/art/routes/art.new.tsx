@@ -1,4 +1,4 @@
-import { Show } from "solid-js";
+import { createMemo, Show } from "solid-js";
 import { Alert } from "~/components/Alert";
 import { FormMessage } from "~/components/FormMessage";
 import { Main } from "~/components/Main";
@@ -6,18 +6,19 @@ import { artPage } from "~/features/art/art-urls";
 import { helpdeskNewPage } from "~/features/helpdesk/helpdesk-urls";
 import type { CustomFieldRenderProps } from "~/form";
 import { SendouForm } from "~/form/SendouForm";
-import { useLoaderData } from "~/glue/matches";
+import { useMetaTags } from "~/hooks/useMetaTags";
 import { Trans, useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
-import type { MetaFunction } from "~/utils/http";
+import { useLocationSearchParams } from "~/modules/search-params/hooks";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { navIconUrl } from "~/utils/urls";
-import { metaTitle } from "../../../utils/remix";
+import * as mutations from "../api/art-mutations";
+import * as queries from "../api/art-queries";
 import type { ArtImageValue } from "../art-image";
 import { artFormSchema } from "../art-schemas";
+import { artNewSearchParams } from "../art-search-params";
 import { ArtImageFormField } from "../components/ArtImageFormField";
 import { type ArtTag, ArtTagsFormField } from "../components/ArtTagsFormField";
-import type { loader } from "../loaders/art.new.server";
 
 export const handle: SendouRouteHandle = {
 	i18n: ["art"],
@@ -28,22 +29,20 @@ export const handle: SendouRouteHandle = {
 	}),
 };
 
-export const meta: MetaFunction = () => {
-	return metaTitle({
-		title: "New art",
-	});
-};
-
 export default function NewArtPage() {
-	const data = useLoaderData<typeof loader>();
+	const searchParams = useLocationSearchParams(artNewSearchParams);
+	const data = createMemo(() => queries.artForm(searchParams()));
 	const { t } = useTranslation(["art"]);
 	const isArtist = useHasRole("ARTIST");
 
-	const isCurrentlyShowcase = () => Boolean(data.art?.isShowcase);
+	useMetaTags(() => ({ title: "New art" }));
+
+	const isCurrentlyShowcase = () => Boolean(data().art?.isShowcase);
 
 	return (
 		<Show
-			when={isArtist()}
+			// the query is read first, so that a logged out visitor gets its 401 and not the missing role text
+			when={data() && isArtist()}
 			fallback={
 				<Main class="stack items-center">
 					<Alert variation="WARNING">
@@ -65,12 +64,13 @@ export default function NewArtPage() {
 			<Main halfWidth>
 				<SendouForm
 					schema={artFormSchema}
+					mutation={mutations.saveArt}
 					defaultValues={{
-						artId: data.art?.id,
-						img: data.art ? { type: "EXISTING", url: data.art.url } : null,
-						description: data.art?.description ?? "",
-						tags: data.art?.tags ?? [],
-						linkedUsers: data.art?.linkedUsers?.map((user) => user.id) ?? [],
+						artId: data().art?.id,
+						img: data().art ? { type: "EXISTING", url: data().art!.url } : null,
+						description: data().art?.description ?? "",
+						tags: data().art?.tags ?? [],
+						linkedUsers: data().art?.linkedUsers?.map((user) => user.id) ?? [],
 						isShowcase: isCurrentlyShowcase(),
 					}}
 				>
@@ -95,12 +95,12 @@ export default function NewArtPage() {
 										value={fieldProps.value as ArtTag[]}
 										onChange={fieldProps.onChange as (value: ArtTag[]) => void}
 										error={fieldProps.error}
-										existingTags={data.tags}
+										existingTags={data().tags}
 									/>
 								)}
 							</FormField>
 							<FormField name="linkedUsers" />
-							{data.art ? (
+							{data().art ? (
 								<FormField name="isShowcase" disabled={isCurrentlyShowcase()} />
 							) : null}
 						</>
