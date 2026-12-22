@@ -13,6 +13,7 @@ import type {
 	Ability,
 	BuildAbilitiesTuple,
 } from "~/modules/in-game-lists/types";
+import { invariant } from "~/utils/invariant";
 import { MAIN_SLOT_AP } from "../../build-analyzer/analyzer-constants";
 import {
 	buildToAbilityPoints,
@@ -99,6 +100,22 @@ export function signature(buildAbilities: BuildAbilitiesTuple): string {
 		.sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
 		.map(([ability, ap]) => `${ability}_${ap}`)
 		.join(",");
+}
+
+/** The AP of each ability in a {@link signature}, in its order (the most AP first). */
+export function parseSignature(
+	serialized: string,
+): Array<{ ability: Ability; abilityPoints: number }> {
+	return serialized.split(",").map((serializedAbility) => {
+		const [ability, abilityPoints] = serializedAbility.split("_");
+		invariant(ability, "ability is not defined");
+		invariant(abilityPoints, "ability points are not defined");
+
+		return {
+			ability: ability as Ability,
+			abilityPoints: Number(abilityPoints),
+		};
+	});
 }
 
 /** Ability Doubler only doubles the subs of its own row so they can't be moved elsewhere */

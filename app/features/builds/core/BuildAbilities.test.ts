@@ -174,3 +174,22 @@ describe("BuildAbilities.signature", () => {
 		).toBe("ISM_19,QR_19,SSU_19");
 	});
 });
+
+describe("BuildAbilities.parseSignature", () => {
+	test("reads back the AP of each ability a signature was made of", () => {
+		const abilities: BuildAbilitiesTuple = [
+			["LDE", "SS", "SS", "SS"],
+			["ISM", "SS", "SS", "SS"],
+			["AD", "QR", "QR", "QR"],
+		];
+
+		const parsed = BuildAbilities.parseSignature(
+			BuildAbilities.signature(abilities),
+		);
+
+		expect(
+			parsed.map(({ ability, abilityPoints }) => [ability, abilityPoints]),
+		).toEqual(expect.arrayContaining(BuildAbilities.pointSums(abilities)));
+		expect(parsed).toHaveLength(BuildAbilities.pointSums(abilities).length);
+	});
+});

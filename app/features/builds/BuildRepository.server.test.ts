@@ -78,13 +78,6 @@ const buildWeaponsByBuildId = (buildId: number) =>
 		.orderBy("weaponSplId", "asc")
 		.execute();
 
-const buildAbilitySumsByBuildId = (buildId: number) =>
-	db
-		.selectFrom("BuildAbilitySum")
-		.select(["ability", "abilityPoints"])
-		.where("buildId", "=", buildId)
-		.execute();
-
 const buildWeaponAbilitiesByBuildId = (buildId: number) =>
 	db
 		.selectFrom("BuildWeaponAbility")
@@ -217,49 +210,12 @@ describe("BuildRepository.insert", () => {
 		await users.create(2);
 	});
 
-	describe("abilitiesSignature & ability sums", () => {
+	describe("abilitiesSignature", () => {
 		test("writes the serialized abilitiesSignature sorted by AP desc", async () => {
 			const { id } = await BuildRepository.insert(baseArgs());
 
 			const build = await buildById(id);
 			expect(build.abilitiesSignature).toBe(EXPECTED_SIGNATURE);
-		});
-
-		test("inserts one BuildAbilitySum row per distinct ability with summed AP", async () => {
-			const { id } = await BuildRepository.insert(baseArgs());
-
-			const sums = await buildAbilitySumsByBuildId(id);
-
-			expect(sums).toHaveLength(2);
-			expect(sums).toContainEqual({ ability: "ISM", abilityPoints: 38 });
-			expect(sums).toContainEqual({ ability: "ISS", abilityPoints: 19 });
-		});
-
-		test("agrees with the analyzer's AP calculation for Ability Doubler builds", async () => {
-			const abilitiesWithDoubler: BuildAbilitiesTuple = [
-				["ISM", "ISM", "ISM", "ISM"],
-				["AD", "ISM", "ISM", "ISM"],
-				["SJ", "ISM", "ISM", "ISM"],
-			];
-			const { id } = await BuildRepository.insert(
-				baseArgs({ abilities: abilitiesWithDoubler }),
-			);
-
-			const sums = await buildAbilitySumsByBuildId(id);
-			const analyzerIsmAp =
-				buildToAbilityPoints(abilitiesWithDoubler).get("ISM");
-
-			expect(sums).toContainEqual({
-				ability: "ISM",
-				abilityPoints: analyzerIsmAp,
-			});
-		});
-
-		test("does not insert BuildAbilitySum rows for private builds", async () => {
-			const { id } = await BuildRepository.insert(baseArgs({ isPrivate: 1 }));
-
-			const sums = await buildAbilitySumsByBuildId(id);
-			expect(sums).toHaveLength(0);
 		});
 
 		test("still writes abilitiesSignature for private builds", async () => {
@@ -287,6 +243,27 @@ describe("BuildRepository.insert", () => {
 				canonicalWeaponSplId: SPLATTERSHOT_NOUVEAU,
 				ability: "ISS",
 				abilityPoints: 19,
+			});
+		});
+
+		test("agrees with the analyzer's AP calculation for Ability Doubler builds", async () => {
+			const abilitiesWithDoubler: BuildAbilitiesTuple = [
+				["ISM", "ISM", "ISM", "ISM"],
+				["AD", "ISM", "ISM", "ISM"],
+				["SJ", "ISM", "ISM", "ISM"],
+			];
+			const { id } = await BuildRepository.insert(
+				baseArgs({ abilities: abilitiesWithDoubler }),
+			);
+
+			const rows = await buildWeaponAbilitiesByBuildId(id);
+			const analyzerIsmAp =
+				buildToAbilityPoints(abilitiesWithDoubler).get("ISM");
+
+			expect(rows).toContainEqual({
+				canonicalWeaponSplId: SPLATTERSHOT,
+				ability: "ISM",
+				abilityPoints: analyzerIsmAp,
 			});
 		});
 
@@ -1088,8 +1065,12 @@ describe("BuildRepository.update", () => {
 		expect(build.weapons.map((weapon) => weapon.weaponSplId)).toEqual([
 			SPLATTERSHOT_NOUVEAU,
 		]);
-		expect(await buildAbilitySumsByBuildId(id)).toEqual([
-			{ ability: "SS", abilityPoints: 57 },
+		expect(await buildWeaponAbilitiesByBuildId(id)).toEqual([
+			{
+				canonicalWeaponSplId: SPLATTERSHOT_NOUVEAU,
+				ability: "SS",
+				abilityPoints: 57,
+			},
 		]);
 	});
 
@@ -1098,7 +1079,6 @@ describe("BuildRepository.update", () => {
 
 		await BuildRepository.update({ ...baseArgs({ isPrivate: 1 }), id });
 
-		expect(await buildAbilitySumsByBuildId(id)).toEqual([]);
 		expect(await buildWeaponAbilitiesByBuildId(id)).toEqual([]);
 		const [weapon] = await buildWeaponsByBuildId(id);
 		expect(weapon.sortValue).toBeNull();
@@ -1117,7 +1097,6 @@ describe("BuildRepository.deleteById", () => {
 
 		expect(await BuildRepository.findOwnerIdById(id)).toBeNull();
 		expect(await buildWeaponsByBuildId(id)).toEqual([]);
-		expect(await buildAbilitySumsByBuildId(id)).toEqual([]);
 		expect(await buildWeaponAbilitiesByBuildId(id)).toEqual([]);
 	});
 });

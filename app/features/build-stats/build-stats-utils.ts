@@ -5,6 +5,7 @@ import type { Ability, MainWeaponId } from "~/modules/in-game-lists/types";
 import { invariant } from "~/utils/invariant";
 import { MAIN_SLOT_AP } from "../build-analyzer/analyzer-constants";
 import type * as BuildRepository from "../builds/BuildRepository.server";
+import * as BuildAbilities from "../builds/core/BuildAbilities";
 import {
 	AP_DISTRIBUTION_BINS,
 	PEER_MIN_BUILDS_COUNT,
@@ -175,7 +176,7 @@ export function popularBuilds(allBuilds: Array<NewestBuild>) {
 		playersPercentage: percentage(group.length, builds.length),
 		abilities: mostCommonLayout(group),
 		modes: frequentModes(group),
-		abilityPoints: parseSignature(signature),
+		abilityPoints: BuildAbilities.parseSignature(signature),
 	}));
 	const topGroups = sortedGroups.slice(0, VARIETY_TOP_BUILDS_COUNT);
 
@@ -238,19 +239,6 @@ function frequentModes(builds: NewestBuild[]) {
 			builds.filter((build) => build.modes?.includes(mode)).length * 2 >
 			builds.length,
 	);
-}
-
-function parseSignature(signature: string) {
-	return signature.split(",").map((serializedAbility) => {
-		const [ability, abilityPoints] = serializedAbility.split("_");
-		invariant(ability, "ability is not defined");
-		invariant(abilityPoints, "ability points are not defined");
-
-		return {
-			ability: ability as Ability,
-			abilityPoints: Number(abilityPoints),
-		};
-	});
 }
 
 /** How many of the popular builds run each ability, the most common first. */

@@ -23,12 +23,11 @@ The lists and stats never read builds whole. Saving a build writes rows they rea
 
 <Mermaid code={`flowchart LR
 	save["Build saved"] --> weapon["BuildWeapon per weapon: canonical id, sort value"]
-	save -- "public only" --> sums["BuildAbilitySum: AP per ability"]
 	save -- "public only" --> weaponSums["BuildWeaponAbility: AP per ability, per weapon"]
 	save --> signature["Build.abilitiesSignature"]
 	weapon --> pages["Weapon pages and their counts"]
 	weaponSums --> pages
-	sums --> stats["Ability stats (all weapons)"]
+	signature --> stats["Ability stats (all weapons)"]
 	weaponSums --> weaponStats["Ability stats (the weapon)"]
 	signature --> popular["Popular builds"]
 	tiers["Plus tiers recounted, X Rank placements imported, a player linked"] -- "recalculateAllSortValues" --> weapon`} />

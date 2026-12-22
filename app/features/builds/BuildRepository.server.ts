@@ -1,8 +1,8 @@
 /**
  * Builds (`Build`) and the rows derived from them on every write, which the lists and stats read instead of the
  * build itself: a `BuildWeapon` per weapon listed (its canonical id folding alt skins, and the
- * `BuildRanking.sortValue` the weapon pages list by) and, for public builds only, the AP of each ability
- * (`BuildAbilitySum`, and `BuildWeaponAbility` once per weapon). An edit rewrites them all.
+ * `BuildRanking.sortValue` the weapon pages list by) and, for public builds only, a `BuildWeaponAbility` per weapon
+ * and ability with its AP. An edit rewrites them all.
  */
 import {
 	type Expression,
@@ -126,10 +126,6 @@ export async function update(args: CreateArgs & { id: number }) {
 			.where("buildId", "=", args.id)
 			.execute();
 		await trx
-			.deleteFrom("BuildAbilitySum")
-			.where("buildId", "=", args.id)
-			.execute();
-		await trx
 			.deleteFrom("BuildWeaponAbility")
 			.where("buildId", "=", args.id)
 			.execute();
@@ -159,35 +155,34 @@ export async function findOwnerIdById(buildId: number) {
 
 /** Ability point sums of every public build updated after the date (`YYYY-MM-DD`, all when null), a build counted once however many weapons it lists. */
 export async function findAllAbilityPointSums(updatedSince: string | null) {
-	// sum tables only hold public builds, so no private filter is needed
-	const sums = db
-		.selectFrom("BuildAbilitySum")
+	// summed from the signatures as they are one row per build, `BuildWeaponAbility` has several for each of its weapons
+	const builds = await db
+		.selectFrom("Build")
+		.select("Build.abilitiesSignature")
+		.where("Build.isPrivate", "=", 0)
+		.where("Build.abilitiesSignature", "is not", null)
 		.$if(updatedSince !== null, (qb) =>
-			qb.where(
-				"BuildAbilitySum.buildId",
-				"in",
-				db
-					.selectFrom("Build")
-					.select("Build.id")
-					.where("Build.updatedAt", ">", toTimestamp(updatedSince!)),
-			),
-		);
-
-	const abilities = await sums
-		.select(({ fn }) => [
-			"BuildAbilitySum.ability",
-			fn.sum<number>("BuildAbilitySum.abilityPoints").as("abilityPointsSum"),
-		])
-		.groupBy("BuildAbilitySum.ability")
+			qb.where("Build.updatedAt", ">", toTimestamp(updatedSince!)),
+		)
+		.$narrowType<{ abilitiesSignature: NotNull }>()
 		.execute();
 
-	const { buildsCount } = await sums
-		.select(({ fn }) =>
-			fn.count<number>("BuildAbilitySum.buildId").distinct().as("buildsCount"),
-		)
-		.executeTakeFirstOrThrow();
+	const sums = new Map<Ability, number>();
+	for (const build of builds) {
+		for (const { ability, abilityPoints } of BuildAbilities.parseSignature(
+			build.abilitiesSignature,
+		)) {
+			sums.set(ability, (sums.get(ability) ?? 0) + abilityPoints);
+		}
+	}
 
-	return { abilities, buildsCount };
+	return {
+		abilities: Array.from(sums, ([ability, abilityPointsSum]) => ({
+			ability,
+			abilityPointsSum,
+		})),
+		buildsCount: builds.length,
+	};
 }
 
 /**
@@ -990,17 +985,6 @@ async function insertBuildChildren(
 	// private builds are excluded so the stats queries are pure covering-index scans;
 	// visibility flips are handled by `update`'s delete-then-reinsert
 	if (args.isPrivate) return;
-
-	await trx
-		.insertInto("BuildAbilitySum")
-		.values(
-			computed.abilitySums.map(([ability, abilityPoints]) => ({
-				buildId,
-				ability,
-				abilityPoints,
-			})),
-		)
-		.execute();
 
 	const weaponAbilityRows: TablesInsertable["BuildWeaponAbility"][] =
 		args.weaponSplIds.flatMap((weaponSplId) =>

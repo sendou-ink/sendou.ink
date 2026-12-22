@@ -278,7 +278,7 @@ interface PendingTrophyApproval {
 	createdAt: number;
 }
 
-/** Abilities are stored as JSON in `abilities`, `BuildAbilitySum` & `BuildWeaponAbility` denormalize them for computing ability point averages. */
+/** Abilities are stored as JSON in `abilities`, `BuildWeaponAbility` & `abilitiesSignature` denormalize them for computing ability point averages. */
 interface Build {
 	clothesGearSplId: number | null;
 	description: string | null;
@@ -292,7 +292,7 @@ interface Build {
 	updatedAt: Generated<number>;
 	/** 3x4 ability tuple (head/clothes/shoes × main + 3 subs). */
 	abilities: JSONColumnTypeNullable<BuildAbilitiesTuple>;
-	/** Serialized ability+AP combo (e.g. `SSU_30,ISS_10`) used to group identical builds for the popular builds view. */
+	/** Serialized ability+AP combo (e.g. `SSU_30,ISS_10`) used to group identical builds for the popular builds view and to sum the AP of all builds (`findAllAbilityPointSums`). */
 	abilitiesSignature: string | null;
 }
 
@@ -311,14 +311,7 @@ export interface BuildWeapon {
 	index: Generated<number>;
 }
 
-/** Per-build ability point sums across all gear slots. Used to compute global `findAllAbilityPointAverages`. */
-interface BuildAbilitySum {
-	buildId: number;
-	ability: Ability;
-	abilityPoints: number;
-}
-
-/** Per-weapon, per-build ability point sums. Used to compute per-weapon `findAllAbilityPointAverages`. One row per canonical weapon × build × ability with non-zero AP. */
+/** Per-weapon, per-build ability point sums. Used by the per-weapon `findAbilityPointCountsByWeaponIds` and the ability filters. One row per canonical weapon × build × ability with non-zero AP. */
 interface BuildWeaponAbility {
 	canonicalWeaponSplId: MainWeaponId;
 	buildId: number;
@@ -2077,7 +2070,6 @@ export interface DB {
 	BanLog: BanLog;
 	ModNote: ModNote;
 	Build: Build;
-	BuildAbilitySum: BuildAbilitySum;
 	BuildWeapon: BuildWeapon;
 	BuildWeaponAbility: BuildWeaponAbility;
 	CalendarEvent: CalendarEvent;
