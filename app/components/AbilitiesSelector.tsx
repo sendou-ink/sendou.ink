@@ -2,12 +2,12 @@ import {
 	type CollisionDetection,
 	DndContext,
 	type DragEndEvent,
-	type DragOverEvent,
 	DragOverlay,
-	type DragStartEvent,
 	MouseSensor,
 	pointerWithin,
 	TouchSensor,
+	useDndContext,
+	useDndMonitor,
 	useDraggable,
 	useDroppable,
 	useSensor,
@@ -41,24 +41,38 @@ interface AbilitiesSelectorProps {
 	onChange: (newAbilities: BuildAbilitiesTupleWithUnknown) => void;
 }
 
-export function AbilitiesSelector({
-	selectedAbilities,
-	onChange,
-}: AbilitiesSelectorProps) {
-	const [, startTransition] = React.useTransition();
-	const [dragging, setDragging] = React.useState<DragData | null>(null);
-	const [dropRemoves, setDropRemoves] = React.useState(false);
-	const [previewAbility, setPreviewAbility] =
-		React.useState<AbilityName | null>(null);
-	const previewTimeoutRef = React.useRef<ReturnType<typeof setTimeout>>(null);
-	const suppressClickRef = React.useRef(false);
-
+export function AbilitiesSelector(props: AbilitiesSelectorProps) {
 	const sensors = useSensors(
 		useSensor(MouseSensor, { activationConstraint: { distance: 4 } }),
 		useSensor(TouchSensor, {
 			activationConstraint: { delay: 200, tolerance: 5 },
 		}),
 	);
+
+	return (
+		<DndContext
+			sensors={sensors}
+			collisionDetection={slotsFirstCollisionDetection}
+			autoScroll={false}
+		>
+			<AbilitiesSelectorContent {...props} />
+		</DndContext>
+	);
+}
+
+function AbilitiesSelectorContent({
+	selectedAbilities,
+	onChange,
+}: AbilitiesSelectorProps) {
+	const [, startTransition] = React.useTransition();
+	const [previewAbility, setPreviewAbility] =
+		React.useState<AbilityName | null>(null);
+	const previewTimeoutRef = React.useRef<ReturnType<typeof setTimeout>>(null);
+	const suppressClickRef = React.useRef(false);
+
+	const { active, collisions } = useDndContext();
+	const dragging = (active?.data.current as DragData | undefined) ?? null;
+	const dropRemoves = Boolean(dragging?.from) && collisions?.length === 0;
 
 	const previewSlot =
 		!dragging && previewAbility
@@ -111,23 +125,13 @@ export function AbilitiesSelector({
 		});
 	};
 
-	const handleDragStart = (event: DragStartEvent) => {
-		setDragging(event.active.data.current as DragData);
-		schedulePreview(null, { immediate: true });
-	};
-
-	const handleDragOver = (event: DragOverEvent) => {
-		const data = event.active.data.current as DragData;
-		setDropRemoves(Boolean(data.from) && !event.over);
-	};
-
 	const handleDragEnd = (event: DragEndEvent) => {
 		const data = event.active.data.current as DragData;
 		const targetSlot = event.over?.data.current?.slot as
 			| AbilitySlots.Slot
 			| undefined;
 
-		stopDragging();
+		suppressNextClick();
 
 		if (targetSlot) {
 			onChange(
@@ -141,25 +145,21 @@ export function AbilitiesSelector({
 	};
 
 	// the pointer release that ends a drag also fires a click on the dragged element
-	const stopDragging = () => {
-		setDragging(null);
-		setDropRemoves(false);
+	const suppressNextClick = () => {
 		suppressClickRef.current = true;
 		setTimeout(() => {
 			suppressClickRef.current = false;
 		});
 	};
 
+	useDndMonitor({
+		onDragStart: () => schedulePreview(null, { immediate: true }),
+		onDragEnd: handleDragEnd,
+		onDragCancel: suppressNextClick,
+	});
+
 	return (
-		<DndContext
-			sensors={sensors}
-			collisionDetection={slotsFirstCollisionDetection}
-			autoScroll={false}
-			onDragStart={handleDragStart}
-			onDragOver={handleDragOver}
-			onDragEnd={handleDragEnd}
-			onDragCancel={stopDragging}
-		>
+		<>
 			<div className={styles.container} data-testid="ability-selector">
 				<SlotGrid>
 					{selectedAbilities.map((row, rowI) =>
@@ -217,7 +217,7 @@ export function AbilitiesSelector({
 					</div>
 				) : null}
 			</DragOverlay>
-		</DndContext>
+		</>
 	);
 }
 

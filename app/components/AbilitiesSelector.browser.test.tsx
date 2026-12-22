@@ -1,0 +1,154 @@
+import * as React from "react";
+import { describe, expect, test } from "vitest";
+import { render } from "vitest-browser-react";
+import type { BuildAbilitiesTupleWithUnknown } from "~/modules/in-game-lists/types";
+import { AbilitiesSelector } from "./AbilitiesSelector";
+import styles from "./AbilitiesSelector.module.css";
+
+const BUILD: BuildAbilitiesTupleWithUnknown = [
+	["ISM", "RSU", "SSU", "UNKNOWN"],
+	["UNKNOWN", "UNKNOWN", "UNKNOWN", "UNKNOWN"],
+	["UNKNOWN", "UNKNOWN", "UNKNOWN", "UNKNOWN"],
+];
+
+function Selector() {
+	const [abilities, setAbilities] = React.useState(BUILD);
+
+	return (
+		<AbilitiesSelector selectedAbilities={abilities} onChange={setAbilities} />
+	);
+}
+
+function slotOf(ability: string) {
+	return document
+		.querySelector(
+			`[data-testid="ability-selector"] [data-testid="${ability}-ability"]`,
+		)!
+		.closest(`.${styles.slot}`)!;
+}
+
+function slotsInDragState() {
+	return document.querySelectorAll(`.${styles.dimmed}, .${styles.dragSource}`);
+}
+
+function highlightedSlots() {
+	return document.querySelectorAll(`.${styles.highlighted}`);
+}
+
+function dragOverlay() {
+	return document.querySelector(`.${styles.dragOverlay}`);
+}
+
+function mouse(type: string, target: EventTarget, x: number, y: number) {
+	target.dispatchEvent(
+		new MouseEvent(type, {
+			bubbles: true,
+			cancelable: true,
+			clientX: x,
+			clientY: y,
+			button: 0,
+			buttons: type === "mouseup" ? 0 : 1,
+		}),
+	);
+}
+
+function centerOf(element: Element) {
+	const rect = element.getBoundingClientRect();
+	return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+}
+
+const nextFrame = () =>
+	new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
+
+describe("AbilitiesSelector", () => {
+	test("leaves no slot dimmed when a drag is released before its start has rendered", async () => {
+		await render(<Selector />);
+		const source = slotOf("RSU");
+		const { x, y } = centerOf(source);
+
+		mouse("mousedown", source, x, y);
+		mouse("mousemove", document, x + 6, y);
+		mouse("mouseup", document, x + 6, y);
+		await nextFrame();
+		await nextFrame();
+
+		expect(slotsInDragState()).toHaveLength(0);
+	});
+
+	test("swaps two slots by dragging one onto the other and undims afterwards", async () => {
+		await render(<Selector />);
+		const from = centerOf(slotOf("RSU"));
+		const to = centerOf(slotOf("SSU"));
+
+		mouse("mousedown", slotOf("RSU"), from.x, from.y);
+		mouse("mousemove", document, from.x + 6, from.y);
+		await expect.poll(highlightedSlots).toHaveLength(1);
+		mouse("mousemove", document, to.x, to.y);
+		await expect
+			.poll(() => slotOf("SSU").classList.contains(styles.highlighted))
+			.toBe(true);
+		expect(slotOf("RSU").classList.contains(styles.dragSource)).toBe(true);
+		mouse("mouseup", document, to.x, to.y);
+
+		await expect
+			.poll(() =>
+				[
+					...document.querySelectorAll(
+						'[data-testid="ability-selector"] [data-testid$="-ability"]',
+					),
+				]
+					.slice(0, 3)
+					.map((element) => element.getAttribute("data-testid")),
+			)
+			.toEqual(["ISM-ability", "SSU-ability", "RSU-ability"]);
+		await expect.poll(slotsInDragState).toHaveLength(0);
+	});
+
+	test("removes an ability dragged out of the slots", async () => {
+		await render(<Selector />);
+		const from = centerOf(slotOf("RSU"));
+
+		mouse("mousedown", slotOf("RSU"), from.x, from.y);
+		mouse("mousemove", document, from.x + 6, from.y);
+		await expect.poll(highlightedSlots).toHaveLength(1);
+		mouse("mousemove", document, from.x, from.y - 300);
+		await expect.poll(highlightedSlots).toHaveLength(0);
+		expect(dragOverlay()?.classList.contains(styles.dropRemoves)).toBe(true);
+		mouse("mouseup", document, from.x, from.y - 300);
+
+		await expect
+			.poll(() =>
+				document.querySelector(
+					'[data-testid="ability-selector"] [data-testid="RSU-ability"]',
+				),
+			)
+			.toBeNull();
+		await expect.poll(slotsInDragState).toHaveLength(0);
+	});
+
+	test("does not show the drop as removing when a drag from a slot starts", async () => {
+		await render(<Selector />);
+		const { x, y } = centerOf(slotOf("RSU"));
+		const records: MutationRecord[] = [];
+		const observer = new MutationObserver((batch) => records.push(...batch));
+		observer.observe(document.body, {
+			attributeFilter: ["class"],
+			attributeOldValue: true,
+			subtree: true,
+		});
+
+		mouse("mousedown", slotOf("RSU"), x, y);
+		mouse("mousemove", document, x + 6, y);
+		await expect.poll(highlightedSlots).toHaveLength(1);
+		observer.disconnect();
+		const overlayClassNames = [
+			dragOverlay()?.className,
+			...records
+				.filter((record) => record.target === dragOverlay())
+				.map((record) => record.oldValue),
+		];
+		mouse("mouseup", document, x + 6, y);
+
+		expect(overlayClassNames).toEqual([styles.dragOverlay]);
+	});
+});
