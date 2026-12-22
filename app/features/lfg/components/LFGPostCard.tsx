@@ -24,7 +24,6 @@ import {
 	UserCard,
 	useUserCardData,
 } from "~/features/user-card/components/UserCard";
-import { useFetcher } from "~/glue/fetcher";
 import { useFormatDistanceToNow } from "~/hooks/intl/useFormatDistanceToNow";
 import { useUserIntlPreference } from "~/hooks/intl/useUserIntlPreference";
 import { createSeededSignal } from "~/hooks/seeded-signal";
@@ -32,13 +31,13 @@ import type { UnifiedLanguageCode } from "~/modules/i18n/config";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasPermission } from "~/modules/permissions/hooks";
 import { databaseTimestampToDate } from "~/utils/dates";
+import type { LfgPostsData } from "../api/lfg-queries";
 import * as LFGPost from "../core/LFGPost";
 import * as TimezoneDistance from "../core/TimezoneDistance";
-import type { LFGLoaderData } from "../routes/lfg";
 
 import styles from "./LFGPostCard.module.css";
 
-type BoardPost = LFGLoaderData["posts"][number];
+type BoardPost = LfgPostsData["posts"][number];
 type BoardTeam = NonNullable<BoardPost["team"]>;
 
 /** Keep in sync with `.textCollapsed` max-height */
@@ -51,15 +50,24 @@ const CLOSENESS_TEXT_CLASS = {
 	FAR: "text-error",
 } as const;
 
-export function LFGPostCard(props: { post: BoardPost }) {
+export function LFGPostCard(props: { post: BoardPost; onDelete: () => void }) {
 	return (
-		<Show when={props.post.team} fallback={<UserLFGPost post={props.post} />}>
-			{(team) => <TeamLFGPost post={props.post} team={team()} />}
+		<Show
+			when={props.post.team}
+			fallback={<UserLFGPost post={props.post} onDelete={props.onDelete} />}
+		>
+			{(team) => (
+				<TeamLFGPost
+					post={props.post}
+					team={team()}
+					onDelete={props.onDelete}
+				/>
+			)}
 		</Show>
 	);
 }
 
-function UserLFGPost(props: { post: BoardPost }) {
+function UserLFGPost(props: { post: BoardPost; onDelete: () => void }) {
 	const canEdit = useHasPermission(() => props.post, "EDIT");
 	const canDelete = useHasPermission(() => props.post, "DELETE");
 	const [isExpanded, setIsExpanded] = createSignal(false);
@@ -86,7 +94,10 @@ function UserLFGPost(props: { post: BoardPost }) {
 				<div class="stack horizontal justify-between items-center">
 					<PostTextTypeHeader type={props.post.type} />
 					{canDelete() ? (
-						<PostDeleteButton id={props.post.id} type={props.post.type} />
+						<PostDeleteButton
+							type={props.post.type}
+							onDelete={props.onDelete}
+						/>
 					) : null}
 				</div>
 				<PostExpandableText
@@ -99,7 +110,11 @@ function UserLFGPost(props: { post: BoardPost }) {
 	);
 }
 
-function TeamLFGPost(props: { post: BoardPost; team: BoardTeam }) {
+function TeamLFGPost(props: {
+	post: BoardPost;
+	team: BoardTeam;
+	onDelete: () => void;
+}) {
 	const viewerTimezone = useViewerTimezone();
 	const canEdit = useHasPermission(() => props.post, "EDIT");
 	const canDelete = useHasPermission(() => props.post, "DELETE");
@@ -148,7 +163,10 @@ function TeamLFGPost(props: { post: BoardPost; team: BoardTeam }) {
 				<div class="stack horizontal justify-between">
 					<PostTextTypeHeader type={props.post.type} />
 					{canDelete() ? (
-						<PostDeleteButton id={props.post.id} type={props.post.type} />
+						<PostDeleteButton
+							type={props.post.type}
+							onDelete={props.onDelete}
+						/>
 					) : null}
 				</div>
 				<PostExpandableText
@@ -391,18 +409,16 @@ function PostImageExportDialog(props: { post: BoardPost }) {
 	);
 }
 
-function PostDeleteButton(props: { id: number; type: BoardPost["type"] }) {
-	const fetcher = useFetcher();
+function PostDeleteButton(props: {
+	type: BoardPost["type"];
+	onDelete: () => void;
+}) {
 	const { t } = useTranslation(["common", "lfg"]);
 
 	return (
 		<FormWithConfirm
 			dialogHeading={`Delete post (${(t(`lfg:types.${props.type}`) as string).toLowerCase()})?`}
-			fields={[
-				["id", props.id],
-				["_action", "DELETE_POST"],
-			]}
-			fetcher={fetcher}
+			onConfirm={() => props.onDelete()}
 		>
 			<SendouButton
 				class="small-text"

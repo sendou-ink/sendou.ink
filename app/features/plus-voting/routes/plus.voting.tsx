@@ -1,47 +1,66 @@
-import { useLocation } from "@solidjs/router";
-import { Match, Show, Switch } from "solid-js";
+import { createMemo, Match, Show, Switch } from "solid-js";
 import { Alert } from "~/components/Alert";
 import { Avatar } from "~/components/Avatar";
 import { SendouButton } from "~/components/elements/Button";
 import { Markdown } from "~/components/Markdown";
 import { RelativeTime } from "~/components/RelativeTime";
-import { SubmitButton } from "~/components/SubmitButton";
-import { usePlusVoting } from "~/features/plus-voting/core";
-import { UserCard } from "~/features/user-card/components/UserCard";
-import { useFetcher } from "~/glue/fetcher";
-import { useLoaderData } from "~/glue/matches";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags, ogPageImage } from "~/utils/remix";
+import {
+	type PlusVoteFromFE,
+	usePlusVoting,
+} from "~/features/plus-voting/core";
+import {
+	UserCard,
+	UserCardsContext,
+} from "~/features/user-card/components/UserCard";
+import { useMetaTags } from "~/hooks/useMetaTags";
+import { useMutation } from "~/hooks/useMutation";
+import { ogPageImage } from "~/utils/remix";
 import { PlusSuggestionComments } from "../../plus-suggestions/routes/plus.suggestions";
-import type { PlusVotingLoaderData } from "../loaders/plus.voting.server";
+import * as mutations from "../api/plus-voting-mutations";
+import * as queries from "../api/plus-voting-queries";
 import styles from "./plus.voting.module.css";
 
-export const meta: MetaFunction = (args) => {
-	return metaTags({
-		title: "Plus Server Voting",
-		image: ogPageImage("plus"),
-		location: args.location,
-	});
-};
-
-type TimeInfoData = Extract<PlusVotingLoaderData, { type: "timeInfo" }>;
-type VotingData = Extract<PlusVotingLoaderData, { type: "voting" }>;
+type TimeInfoData = Extract<queries.PlusVotingData, { type: "timeInfo" }>;
+type VotingData = Extract<queries.PlusVotingData, { type: "voting" }>;
 
 export default function PlusVotingPage() {
-	const data = useLoaderData<PlusVotingLoaderData>();
+	const data = createMemo(() => queries.plusVoting());
+	const submitVotes = useMutation(mutations.submitVotes);
+
+	useMetaTags(() => ({
+		title: "Plus Server Voting",
+		image: ogPageImage("plus"),
+	}));
+
+	const timeInfoData = () => {
+		const current = data();
+		return current.type === "timeInfo" ? current : null;
+	};
+	const votingData = () => {
+		const current = data();
+		return current.type === "voting" ? current : null;
+	};
 
 	return (
 		<Switch>
-			<Match when={data.type === "noTimeDefinedInfo"}>
+			<Match when={data().type === "noTimeDefinedInfo"}>
 				<div class="text-center text-lighter text-sm">
 					Next voting date to be announced
 				</div>
 			</Match>
-			<Match when={data.type === "timeInfo" && (data as TimeInfoData)}>
-				{(timeInfoData) => <VotingTimingInfo data={timeInfoData()} />}
+			<Match when={timeInfoData()}>
+				{(timeInfo) => <VotingTimingInfo data={timeInfo()} />}
 			</Match>
-			<Match when={data.type === "voting" && (data as VotingData)}>
-				{(votingData) => <Voting data={votingData()} />}
+			<Match when={votingData()}>
+				{(voting) => (
+					<UserCardsContext value={() => voting().userCards}>
+						<Voting
+							data={voting()}
+							onSubmit={(votes) => void submitVotes(votes)}
+							isSubmitting={submitVotes.pending()}
+						/>
+					</UserCardsContext>
+				)}
 			</Match>
 		</Switch>
 	);
@@ -71,12 +90,14 @@ const tips = [
 	"You +1 yourself automatically",
 ];
 
-function Voting(props: { data: VotingData }) {
+function Voting(props: {
+	data: VotingData;
+	onSubmit: (votes: PlusVoteFromFE[]) => void;
+	isSubmitting: boolean;
+}) {
 	const randomTip = tips[Math.floor(Math.random() * 3)];
 	const { currentUser, previous, votes, addVote, undoLast, isReady, progress } =
 		usePlusVoting(() => props.data.usersForVoting);
-	const fetcher = useFetcher();
-	const location = useLocation();
 
 	return (
 		<Show when={isReady()}>
@@ -134,26 +155,13 @@ function Voting(props: { data: VotingData }) {
 				<Show
 					when={currentUser()}
 					fallback={
-						<form
-							method="post"
-							action={`${location.pathname}${location.search}`}
-							onSubmit={(event) => {
-								event.preventDefault();
-								void fetcher.submit(event.currentTarget, { method: "post" });
-							}}
+						<SendouButton
+							class={styles.votingSubmitButton}
+							onClick={() => props.onSubmit(votes())}
+							isPending={props.isSubmitting}
 						>
-							<input
-								type="hidden"
-								name="votes"
-								value={JSON.stringify(votes())}
-							/>
-							<SubmitButton
-								class={styles.votingSubmitButton}
-								state={fetcher.state()}
-							>
-								Submit votes
-							</SubmitButton>
-						</form>
+							Submit votes
+						</SendouButton>
 					}
 				>
 					{(votedUser) => (

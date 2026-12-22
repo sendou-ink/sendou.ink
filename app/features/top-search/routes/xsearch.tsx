@@ -1,4 +1,4 @@
-import { For } from "solid-js";
+import { createMemo, For } from "solid-js";
 import {
 	SendouChipRadio,
 	SendouChipRadioGroup,
@@ -13,18 +13,20 @@ import { LocaleTimeRange } from "~/components/LocaleTimeRange";
 import { Main } from "~/components/Main";
 import { Pagination } from "~/components/Pagination";
 import { topSearchPage } from "~/features/top-search/top-search-urls";
-import { useLoaderData } from "~/glue/matches";
+import { useMetaTags } from "~/hooks/useMetaTags";
 import { useSearchParamPagination } from "~/hooks/useSearchParamPagination";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { rankedModesShort } from "~/modules/in-game-lists/modes";
-import { useSearchParamsTyped } from "~/modules/search-params/hooks";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags, ogPageImage } from "~/utils/remix";
+import {
+	useLocationSearchParams,
+	useSearchParamsTyped,
+} from "~/modules/search-params/hooks";
+import { ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { navIconUrl } from "~/utils/urls";
+import * as queries from "../api/top-search-queries";
 import { DivisionImage } from "../components/DivisionImage";
 import { LeaderboardPlacementsTable } from "../components/Placements";
-import type { loader } from "../loaders/xsearch.server";
 import { topSearchSearchParams } from "../top-search-search-params";
 import { type MonthYear, monthYearToSpan } from "../top-search-utils";
 
@@ -38,23 +40,22 @@ export const handle: SendouRouteHandle = {
 	}),
 };
 
-export const meta: MetaFunction = (args) => {
-	return metaTags({
+export default function XSearchPage() {
+	const searchParams = useLocationSearchParams(topSearchSearchParams);
+	const data = createMemo(() => queries.topSearchPlacements(searchParams()));
+
+	useMetaTags(() => ({
 		title: "X Battle Top 500 Placements",
 		ogTitle: "Splatoon 3 X Battle Top 500 results browser",
 		description:
 			"Splatoon 3 X Battle results for the top 500 players for all the finished seasons in both Tentatek and Takoroka divisions.",
 		image: ogPageImage("xsearch"),
-		location: args.location,
-	});
-};
+	}));
 
-export default function XSearchPage() {
-	const data = useLoaderData<typeof loader>();
 	const pagination = useSearchParamPagination({
 		definition: topSearchSearchParams,
-		currentPage: () => data.currentPage,
-		pagesCount: () => data.pagesCount,
+		currentPage: () => data().currentPage,
+		pagesCount: () => data().pagesCount,
 	});
 
 	return (
@@ -64,8 +65,8 @@ export default function XSearchPage() {
 				<ModeFilter />
 				<DivisionFilter />
 			</div>
-			<LeaderboardPlacementsTable placements={data.placements} />
-			{data.pagesCount > 1 ? (
+			<LeaderboardPlacementsTable placements={data().placements} />
+			{data().pagesCount > 1 ? (
 				<Pagination
 					currentPage={pagination.currentPage()}
 					pagesCount={pagination.pagesCount()}
@@ -80,12 +81,12 @@ export default function XSearchPage() {
 
 function SeasonMonthsSelect() {
 	const { t } = useTranslation(["common"]);
-	const data = useLoaderData<typeof loader>();
+	const monthYears = createMemo(() => queries.topSearchMonthYears());
 	const [params, setParams] = useSearchParamsTyped(topSearchSearchParams);
 
 	const selected = () => ({
-		month: params().month ?? data.availableMonthYears[0].month,
-		year: params().year ?? data.availableMonthYears[0].year,
+		month: params().month ?? monthYears()[0].month,
+		year: params().year ?? monthYears()[0].year,
 	});
 
 	return (
@@ -93,7 +94,7 @@ function SeasonMonthsSelect() {
 			label={t("common:leaderboard.season")}
 			selectedKey={monthYearToKey(selected())}
 			onSelectionChange={(key) => setParams(keyToMonthYear(String(key)))}
-			items={monthYearsGroupedByYear(data.availableMonthYears)}
+			items={monthYearsGroupedByYear(monthYears())}
 			data-testid="xsearch-select"
 		>
 			{(group: MonthYearsOfYear) => (

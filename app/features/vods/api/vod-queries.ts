@@ -5,8 +5,12 @@ import { stageIds } from "~/modules/in-game-lists/stage-ids";
 import { mainWeaponIds } from "~/modules/in-game-lists/weapon-ids";
 import { hasPermission } from "~/modules/permissions/utils";
 import type { SearchParamsValues } from "~/modules/search-params/search-params";
-import { redirect } from "~/utils/http";
-import { notFound, notFoundIfNullish, parseParams } from "~/utils/remix.server";
+import {
+	notFound,
+	notFoundIfNullish,
+	paginateQuery,
+	parseParams,
+} from "~/utils/remix.server";
 import { idObject, modeShort, numericEnum } from "~/utils/schema";
 import { VODS_PAGE } from "~/utils/urls";
 import * as VodRepository from "../VodRepository.server";
@@ -42,20 +46,19 @@ export const vods = query(
 		});
 		const totalCount = await VodRepository.countVods(filters);
 
-		const pagesCount = Math.max(
-			1,
-			Math.ceil(totalCount / VODS_PAGE_BATCH_SIZE),
-		);
-		if (page > pagesCount) {
-			throw redirect(
-				vodsSearchParams.href(VODS_PAGE, {
-					...parsedSearchParams.output,
-					page: pagesCount,
-				}),
-			);
-		}
-
-		return { vods: pageVods, currentPage: page, pagesCount };
+		return {
+			vods: pageVods,
+			...paginateQuery({
+				page,
+				pageSize: VODS_PAGE_BATCH_SIZE,
+				totalCount,
+				pageHref: (lastPage) =>
+					vodsSearchParams.href(VODS_PAGE, {
+						...parsedSearchParams.output,
+						page: lastPage,
+					}),
+			}),
+		};
 	},
 	"vods",
 );

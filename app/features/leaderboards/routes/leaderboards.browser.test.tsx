@@ -1,24 +1,33 @@
-import { afterEach, describe, expect, test } from "vitest";
+import { Loading } from "solid-js";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import type { LoggedInUser } from "~/root-loader.server";
 import { render } from "~/utils/test-render";
 import { leaderboardsSearchParams } from "../leaderboards-search-params";
 import LeaderboardsPage from "./leaderboards";
 
-const mocks = {
+const mocks = vi.hoisted(() => ({
 	user: undefined as { id: number; roles: Array<string> } | undefined,
-};
+	leaderboard: {} as Record<string, unknown>,
+}));
+
+vi.mock("../api/leaderboard-queries", () => ({
+	leaderboard: async () => mocks.leaderboard,
+	ownLeaderboardEntry: async () => null,
+}));
+vi.mock("../api/leaderboard-mutations", () => ({
+	skipTeam: async () => {},
+	unskipTeam: async () => {},
+}));
 
 const userLeaderboardData = {
 	userLeaderboard: [],
-	ownEntryPeek: null,
 	teamLeaderboard: null,
 	xpLeaderboard: null,
 	season: 9,
 };
 
 const xpLeaderboardData = {
-	userLeaderboard: undefined,
-	ownEntryPeek: null,
+	userLeaderboard: null,
 	teamLeaderboard: null,
 	xpLeaderboard: [],
 	season: 9,
@@ -49,8 +58,7 @@ const teamEntry = ({
 });
 
 const teamLeaderboardData = {
-	userLeaderboard: undefined,
-	ownEntryPeek: null,
+	userLeaderboard: null,
 	teamLeaderboard: [
 		teamEntry({
 			entryId: 1,
@@ -69,11 +77,13 @@ const teamLeaderboardData = {
 	season: 9,
 };
 
-async function renderPage(loaderData: Record<string, unknown>) {
+async function renderPage(leaderboard: Record<string, unknown>) {
+	mocks.leaderboard = leaderboard;
+
 	const screen = await render(() => <LeaderboardsPage />, {
 		history: "browser",
-		loaderData,
 		user: mocks.user as LoggedInUser | undefined,
+		wrapper: (props) => <Loading>{props.children}</Loading>,
 	});
 	// the app's flex body would otherwise size the render container to its
 	// content, laying the page out too narrow for its elements to be clickable

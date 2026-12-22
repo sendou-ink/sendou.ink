@@ -6,7 +6,7 @@ import {
 } from "~/features/build-analyzer/core/weapon-landing.server";
 import type { SearchParamsValues } from "~/modules/search-params/search-params";
 import { weaponSlug } from "~/utils/english-weapon-names";
-import { redirect } from "~/utils/http";
+import { paginateQuery } from "~/utils/remix.server";
 import { weaponBuildPage } from "~/utils/urls";
 import * as BuildRepository from "../BuildRepository.server";
 import {
@@ -60,22 +60,20 @@ export const weaponBuilds = query(
 				sortAbilities: false,
 			});
 
-		const pagesCount = Math.max(1, Math.ceil(ownerCount / BUILDS_PAGE_SIZE));
-		if (page > pagesCount) {
-			throw redirect(
-				buildsSearchParams.href(
-					weaponBuildPage(weaponSlug({ type: "MAIN", id: weaponId })),
-					{ ...filters, page: pagesCount },
-				),
-			);
-		}
-
 		return {
 			weaponId,
 			builds,
 			filteredBuildsCount: buildCount,
-			currentPage: page,
-			pagesCount,
+			...paginateQuery({
+				page,
+				pageSize: BUILDS_PAGE_SIZE,
+				totalCount: ownerCount,
+				pageHref: (lastPage) =>
+					buildsSearchParams.href(
+						weaponBuildPage(weaponSlug({ type: "MAIN", id: weaponId })),
+						{ ...filters, page: lastPage },
+					),
+			}),
 		};
 	},
 	"weaponBuilds",

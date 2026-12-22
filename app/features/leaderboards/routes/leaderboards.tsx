@@ -1,4 +1,4 @@
-import { For } from "solid-js";
+import { createMemo, For } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { EmptyState } from "~/components/EmptyState";
 import { SendouButton } from "~/components/elements/Button";
@@ -38,19 +38,19 @@ import { ordinalToSp } from "~/features/mmr/mmr-utils";
 import type { SkillTierInterval } from "~/features/mmr/tiered.server";
 import { topSearchPlayerPage } from "~/features/top-search/top-search-urls";
 import { userSeasonsPage } from "~/features/user-page/user-page-urls";
-import { useLoaderData } from "~/glue/matches";
-import { useActionSubmit } from "~/hooks/useActionSubmit";
+import { useMetaTags } from "~/hooks/useMetaTags";
+import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { rankedModesShort } from "~/modules/in-game-lists/modes";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import { weaponCategories } from "~/modules/in-game-lists/weapon-ids";
 import { useHasRole } from "~/modules/permissions/hooks";
 import {
+	useLocationSearchParams,
 	useSearchParam,
 	useSearchParamsTyped,
 } from "~/modules/search-params/hooks";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags, ogPageImage, type SerializeFrom } from "~/utils/remix";
+import { ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import {
 	LEADERBOARDS_PAGE,
@@ -60,11 +60,11 @@ import {
 	weaponCategoryUrl,
 } from "~/utils/urls";
 import { InfoPopover } from "../../../components/InfoPopover";
+import * as mutations from "../api/leaderboard-mutations";
+import * as queries from "../api/leaderboard-queries";
 import type { XPLeaderboardItem } from "../LeaderboardRepository.server";
 import { TEAM_LEADERBOARD_QUALIFYING_COUNT } from "../leaderboards-constants";
-import { leaderboardsActionSchema } from "../leaderboards-schemas";
 import { leaderboardsSearchParams } from "../leaderboards-search-params";
-import type { loader } from "../loaders/leaderboards.server";
 import leaderboardsStyles from "./leaderboards.module.css";
 
 export const handle: SendouRouteHandle = {
@@ -76,29 +76,29 @@ export const handle: SendouRouteHandle = {
 	}),
 };
 
-export const meta: MetaFunction = (args) => {
-	const data = args.loaderData as SerializeFrom<typeof loader> | null;
+type UserLeaderboardEntry = NonNullable<
+	queries.LeaderboardData["userLeaderboard"]
+>[number];
+type TeamLeaderboardEntry = NonNullable<
+	queries.LeaderboardData["teamLeaderboard"]
+>[number];
 
-	if (!data) return [];
+export default function LeaderboardsPage() {
+	const { t } = useTranslation(["common"]);
+	const [params, setParams] = useSearchParamsTyped(leaderboardsSearchParams);
+	const searchParams = useLocationSearchParams(leaderboardsSearchParams);
+	const data = createMemo(() => queries.leaderboard(searchParams()));
+	const ownEntryPeek = createMemo(() =>
+		queries.ownLeaderboardEntry(searchParams()),
+	);
 
-	return metaTags({
+	useMetaTags(() => ({
 		title: "Leaderboards",
 		ogTitle: "Splatoon leaderboards",
 		description:
 			"Leaderboards of top Splatoon players ranked by their X Battle placements as well as tournament and SendouQ results. Categories per weapon and mode.",
 		image: ogPageImage("leaderboards"),
-		location: args.location,
-	});
-};
-
-type LoaderData = SerializeFrom<typeof loader>;
-type UserLeaderboardEntry = NonNullable<LoaderData["userLeaderboard"]>[number];
-type TeamLeaderboardEntry = NonNullable<LoaderData["teamLeaderboard"]>[number];
-
-export default function LeaderboardsPage() {
-	const { t } = useTranslation(["common"]);
-	const [params, setParams] = useSearchParamsTyped(leaderboardsSearchParams);
-	const data = useLoaderData<typeof loader>();
+	}));
 
 	const isAllUserLeaderboard = () => params().type === "USER";
 
@@ -110,8 +110,8 @@ export default function LeaderboardsPage() {
 				: "PLAYERS";
 
 	const renderNoEntries = () =>
-		(data.userLeaderboard && data.userLeaderboard.length === 0) ||
-		(data.teamLeaderboard && data.teamLeaderboard.length === 0);
+		data().userLeaderboard?.length === 0 ||
+		data().teamLeaderboard?.length === 0;
 
 	return (
 		<Main halfWidth class="stack lg">
@@ -146,13 +146,13 @@ export default function LeaderboardsPage() {
 				</SendouTabList>
 				<SendouTabPanel id="PLAYERS">
 					<div class="stack md">
-						<LeaderboardSeasonSelect />
+						<LeaderboardSeasonSelect season={data().season} />
 						<WeaponCategoryFilter />
 					</div>
 				</SendouTabPanel>
 				<SendouTabPanel id="TEAMS">
 					<div class="stack md">
-						<LeaderboardSeasonSelect />
+						<LeaderboardSeasonSelect season={data().season} />
 						<TeamScopeFilter />
 					</div>
 				</SendouTabPanel>
@@ -163,36 +163,41 @@ export default function LeaderboardsPage() {
 					</div>
 				</SendouTabPanel>
 			</SendouTabs>
-			{data.ownEntryPeek ? (
+			{ownEntryPeek() ? (
 				<OwnEntryPeek
-					entry={data.ownEntryPeek.entry}
-					nextTier={data.ownEntryPeek.nextTier}
+					entry={ownEntryPeek()!.entry}
+					nextTier={ownEntryPeek()!.nextTier}
+					season={data().season}
 				/>
 			) : null}
 
-			{data.userLeaderboard ? (
+			{data().userLeaderboard ? (
 				<PlayersTable
-					entries={data.userLeaderboard}
+					entries={data().userLeaderboard!}
+					season={data().season}
 					showTiers={isAllUserLeaderboard()}
 				/>
 			) : null}
-			{data.teamLeaderboard ? (
+			{data().teamLeaderboard ? (
 				<TeamTable
-					entries={data.teamLeaderboard}
+					entries={data().teamLeaderboard!}
+					season={data().season}
 					showQualificationDividers={params().type !== "TEAM-ALL"}
 				/>
 			) : null}
-			{data.xpLeaderboard ? <XPTable entries={data.xpLeaderboard} /> : null}
+			{data().xpLeaderboard ? (
+				<XPTable entries={data().xpLeaderboard!} />
+			) : null}
 
 			{renderNoEntries() ? (
 				<EmptyState navItem="leaderboards">
-					{data.userLeaderboard
+					{data().userLeaderboard
 						? t("common:leaderboard.noPlayers")
 						: t("common:leaderboard.noTeams")}
 				</EmptyState>
 			) : null}
 
-			{!data.xpLeaderboard && data.season === Seasons.current()?.nth ? (
+			{!data().xpLeaderboard && data().season === Seasons.current()?.nth ? (
 				<div class="text-xs text-lighter text-center">
 					{t("common:leaderboard.updateInfo")}
 				</div>
@@ -201,15 +206,14 @@ export default function LeaderboardsPage() {
 	);
 }
 
-function LeaderboardSeasonSelect() {
+function LeaderboardSeasonSelect(props: { season: number }) {
 	const { t } = useTranslation(["common"]);
-	const data = useLoaderData<typeof loader>();
 	const [, setParams] = useSearchParamsTyped(leaderboardsSearchParams);
 
 	return (
 		<SeasonSelect
 			label={t("common:leaderboard.season")}
-			season={data.season}
+			season={props.season}
 			onChange={(season) => setParams({ season })}
 		/>
 	);
@@ -339,9 +343,8 @@ function TierHeader(props: {
 function OwnEntryPeek(props: {
 	entry: UserLeaderboardEntry;
 	nextTier?: SkillTierInterval;
+	season: number;
 }) {
-	const data = useLoaderData<typeof loader>();
-
 	return (
 		<div>
 			{props.entry.firstOfTier ? (
@@ -349,7 +352,7 @@ function OwnEntryPeek(props: {
 			) : null}
 			<div>
 				<RankTableRow
-					to={userSeasonsPage({ user: props.entry, season: data.season })}
+					to={userSeasonsPage({ user: props.entry, season: props.season })}
 				>
 					<RankTableInnerRow>
 						<RankTableRank>{props.entry.placementRank}</RankTableRank>
@@ -377,11 +380,10 @@ function OwnEntryPeek(props: {
 }
 
 function PlayersTable(props: {
-	entries: NonNullable<LoaderData["userLeaderboard"]>;
+	entries: UserLeaderboardEntry[];
+	season: number;
 	showTiers?: boolean;
 }) {
-	const data = useLoaderData<typeof loader>();
-
 	return (
 		<RankTable>
 			<For each={props.entries} keyed={(entry) => entry.entryId}>
@@ -391,7 +393,7 @@ function PlayersTable(props: {
 							<TierHeader tier={entry().firstOfTier!} />
 						) : null}
 						<RankTableRow
-							to={userSeasonsPage({ user: entry(), season: data.season })}
+							to={userSeasonsPage({ user: entry(), season: props.season })}
 						>
 							<RankTableInnerRow>
 								<RankTableRank>{entry().placementRank}</RankTableRank>
@@ -420,15 +422,15 @@ function PlayersTable(props: {
 }
 
 function TeamTable(props: {
-	entries: NonNullable<LoaderData["teamLeaderboard"]>;
+	entries: TeamLeaderboardEntry[];
+	season: number;
 	showQualificationDividers?: boolean;
 }) {
 	const { t } = useTranslation(["common"]);
-	const data = useLoaderData<typeof loader>();
 	const [type] = useSearchParam(leaderboardsSearchParams, "type");
 	const isStaff = useHasRole("STAFF");
 	const showStaffActions = () => isStaff() && type() !== "TEAM-ALL";
-	const isCurrentSeason = () => data.season === Seasons.current()?.nth;
+	const isCurrentSeason = () => props.season === Seasons.current()?.nth;
 	const showQualificationDividers = () =>
 		props.showQualificationDividers &&
 		isCurrentSeason() &&
@@ -481,7 +483,9 @@ function TeamTable(props: {
 								<div class={leaderboardsStyles.tablePower}>
 									{entry().power.toFixed(2)}
 								</div>
-								{showStaffActions() ? <TeamStaffMenu entry={entry()} /> : null}
+								{showStaffActions() ? (
+									<TeamStaffMenu entry={entry()} season={props.season} />
+								) : null}
 							</RankTableInnerRow>
 						</RankTableRow>
 						{entry().placementRank === TEAM_LEADERBOARD_QUALIFYING_COUNT &&
@@ -539,14 +543,12 @@ function NotEnoughSetsWarning(props: { entry: TeamLeaderboardEntry }) {
 	);
 }
 
-function TeamStaffMenu(props: { entry: TeamLeaderboardEntry }) {
-	const data = useLoaderData<typeof loader>();
-	const { submit } = useActionSubmit(leaderboardsActionSchema, {
-		encType: "application/json",
-	});
+function TeamStaffMenu(props: { entry: TeamLeaderboardEntry; season: number }) {
+	const skipTeam = useMutation(mutations.skipTeam);
+	const unskipTeam = useMutation(mutations.unskipTeam);
 
-	const fields = () => ({
-		season: data.season,
+	const leaderboardEntry = () => ({
+		season: props.season,
 		identifier: props.entry.identifier,
 	});
 
@@ -564,7 +566,7 @@ function TeamStaffMenu(props: { entry: TeamLeaderboardEntry }) {
 			{props.entry.isSkipped ? (
 				<SendouMenuItem
 					icon={<RotateCcw />}
-					onAction={() => submit("UNSKIP_TEAM", fields())}
+					onAction={() => void unskipTeam(leaderboardEntry())}
 				>
 					Unskip
 				</SendouMenuItem>
@@ -572,7 +574,7 @@ function TeamStaffMenu(props: { entry: TeamLeaderboardEntry }) {
 				<SendouMenuItem
 					icon={<Ban />}
 					isDestructive
-					onAction={() => submit("SKIP_TEAM", fields())}
+					onAction={() => void skipTeam(leaderboardEntry())}
 				>
 					Skip
 				</SendouMenuItem>

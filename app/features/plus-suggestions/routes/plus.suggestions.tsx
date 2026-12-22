@@ -1,5 +1,5 @@
 import type { JSX } from "@solidjs/web";
-import { For, Show } from "solid-js";
+import { createMemo, For, Show } from "solid-js";
 import { Alert } from "~/components/Alert";
 import { Avatar } from "~/components/Avatar";
 import { Catcher } from "~/components/Catcher";
@@ -8,7 +8,6 @@ import { SendouDialog } from "~/components/elements/Dialog";
 import { FormWithConfirm } from "~/components/FormWithConfirm";
 import { SquarePen, Trash } from "~/components/icons/lucide";
 import { RelativeTime } from "~/components/RelativeTime";
-import type { Tables } from "~/db/tables";
 import { useUser } from "~/features/auth/core/user";
 import type * as PlusSuggestionRepository from "~/features/plus-suggestions/PlusSuggestionRepository.server";
 import { plusSuggestionCommentPage } from "~/features/plus-suggestions/plus-suggestions-urls";
@@ -18,20 +17,23 @@ import {
 } from "~/features/plus-voting/core";
 import {
 	UserCard,
+	UserCardsContext,
 	useUserCardData,
 } from "~/features/user-card/components/UserCard";
 import { SendouForm } from "~/form/SendouForm";
-import { useLoaderData } from "~/glue/matches";
+import { useMetaTags } from "~/hooks/useMetaTags";
+import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { hasPermission } from "~/modules/permissions/utils";
 import {
+	useLocationSearchParams,
 	useSearchParam,
 	useSearchParamsTyped,
 } from "~/modules/search-params/hooks";
 import { databaseTimestampToDate } from "~/utils/dates";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags, ogPageImage, type SerializeFrom } from "~/utils/remix";
-import type { loader } from "../loaders/plus.suggestions.server";
+import { ogPageImage } from "~/utils/remix";
+import * as mutations from "../api/plus-suggestion-mutations";
+import * as queries from "../api/plus-suggestion-queries";
 import type { PlusTier } from "../plus-suggestions-constants";
 import { editSuggestionFormSchema } from "../plus-suggestions-schemas";
 import {
@@ -45,26 +47,25 @@ import {
 } from "../plus-suggestions-utils";
 import styles from "./plus.suggestions.module.css";
 
-export const meta: MetaFunction = (args) => {
-	return metaTags({
+type PlusSuggestionsData = Awaited<ReturnType<typeof queries.plusSuggestions>>;
+
+export default function PlusSuggestionsPage(props: { children?: JSX.Element }) {
+	const searchParams = useLocationSearchParams(plusSuggestionsSearchParams);
+	const data = createMemo(() => queries.plusSuggestions(searchParams().tier));
+	const deleteEntry = useMutation(mutations.deleteSuggestionEntry);
+	const [params, setSearchParams] = useSearchParamsTyped(
+		plusSuggestionsSearchParams,
+	);
+	const user = useUser();
+	const tierVisible = () => data().tier;
+
+	useMetaTags(() => ({
 		title: "Plus Server suggestions",
 		ogTitle: "Plus Server suggestions",
 		description:
 			"This season's suggestions to the Plus Server (+1, +2 and +3).",
 		image: ogPageImage("plus"),
-		location: args.location,
-	});
-};
-
-export type PlusSuggestionsLoaderData = SerializeFrom<typeof loader>;
-
-export default function PlusSuggestionsPage(props: { children?: JSX.Element }) {
-	const data = useLoaderData<PlusSuggestionsLoaderData>();
-	const [params, setSearchParams] = useSearchParamsTyped(
-		plusSuggestionsSearchParams,
-	);
-	const user = useUser();
-	const tierVisible = () => data.tier;
+	}));
 
 	const handleTierChange = (tier: PlusTierParam) => {
 		setSearchParams({ tier });
@@ -80,10 +81,12 @@ export default function PlusSuggestionsPage(props: { children?: JSX.Element }) {
 			}
 		>
 			{props.children}
-			<EditSuggestionDialog suggestions={data.suggestions} />
+			<EditSuggestionDialog suggestions={data().suggestions} />
 			<div class={styles.container}>
 				<div class="stack md">
-					<SuggestedForInfo />
+					<SuggestedForInfo
+						suggestedForTiers={data().summary.suggestedForTiers}
+					/>
 					{params().alert ? (
 						<Alert variation="WARNING">
 							You do not have permissions to suggest or suggesting is not
@@ -97,7 +100,7 @@ export default function PlusSuggestionsPage(props: { children?: JSX.Element }) {
 								{
 									[styles.topContainerCentered]: !canSuggestNewUser({
 										user: user(),
-										hasSuggestedThisMonth: data.summary.hasSuggested,
+										hasSuggestedThisMonth: data().summary.hasSuggested,
 									}),
 								},
 							]}
@@ -113,7 +116,7 @@ export default function PlusSuggestionsPage(props: { children?: JSX.Element }) {
 												<span class={styles.usersCount}>
 													(
 													{
-														data.summary.suggestionCountsByTier[
+														data().summary.suggestionCountsByTier[
 															tier as PlusTier
 														]
 													}
@@ -134,20 +137,24 @@ export default function PlusSuggestionsPage(props: { children?: JSX.Element }) {
 							</div>
 						</div>
 						<div class="stack lg">
-							<For
-								each={data.suggestions}
-								keyed={(suggestion) =>
-									`${suggestion.suggested.id}-${tierVisible()}`
-								}
-							>
-								{(suggestion) => (
-									<SuggestedUser
-										suggestion={suggestion()}
-										tier={tierVisible()}
-									/>
-								)}
-							</For>
-							{data.suggestions.length === 0 ? (
+							<UserCardsContext value={() => data().userCards}>
+								<For
+									each={data().suggestions}
+									keyed={(suggestion) =>
+										`${suggestion.suggested.id}-${tierVisible()}`
+									}
+								>
+									{(suggestion) => (
+										<SuggestedUser
+											suggestion={suggestion()}
+											suggestions={data().suggestions}
+											tier={tierVisible()}
+											onDeleteEntry={(entryId) => void deleteEntry(entryId)}
+										/>
+									)}
+								</For>
+							</UserCardsContext>
+							{data().suggestions.length === 0 ? (
 								<div class={[styles.suggestedInfoText, "text-center"]}>
 									No suggestions yet
 								</div>
@@ -160,21 +167,22 @@ export default function PlusSuggestionsPage(props: { children?: JSX.Element }) {
 	);
 }
 
-function SuggestedForInfo() {
-	const data = useLoaderData<PlusSuggestionsLoaderData>();
+function SuggestedForInfo(props: {
+	suggestedForTiers: PlusSuggestionsData["summary"]["suggestedForTiers"];
+}) {
+	const deleteSuggestionOfSelf = useMutation(mutations.deleteSuggestionOfSelf);
 
 	return (
-		<Show when={data.summary.suggestedForTiers.length > 0}>
+		<Show when={props.suggestedForTiers.length > 0}>
 			<div class="stack md">
 				{!isVotingActive() ? (
 					<div class="stack horizontal md">
-						<For each={data.summary.suggestedForTiers}>
+						<For each={props.suggestedForTiers}>
 							{(tier) => (
 								<FormWithConfirm
-									fields={[
-										["_action", "DELETE_SUGGESTION_OF_THEMSELVES"],
-										["tier", tier],
-									]}
+									onConfirm={() =>
+										void deleteSuggestionOfSelf(tier as PlusTier)
+									}
 									dialogHeading={`Delete your suggestion to +${tier}? You won't appear in next voting.`}
 								>
 									<SendouButton
@@ -196,9 +204,10 @@ function SuggestedForInfo() {
 
 function SuggestedUser(props: {
 	suggestion: PlusSuggestionRepository.FindAllByMonthItem;
+	suggestions: PlusSuggestionRepository.FindAllByMonthItem[];
 	tier: number;
+	onDeleteEntry: (entryId: number) => void;
 }) {
-	const data = useLoaderData<PlusSuggestionsLoaderData>();
 	const user = useUser();
 	const suggestedUserCard = useUserCardData(
 		() => props.suggestion.suggested.id,
@@ -223,7 +232,7 @@ function SuggestedUser(props: {
 				</h2>
 				{canAddCommentToSuggestionFE({
 					user: user(),
-					suggestions: data.suggestions,
+					suggestions: props.suggestions,
 					suggested: { id: props.suggestion.suggested.id },
 					targetPlusTier: Number(props.tier),
 				}) ? (
@@ -246,6 +255,7 @@ function SuggestedUser(props: {
 				deleteButtonArgs={{
 					suggested: props.suggestion.suggested,
 					tier: String(props.tier),
+					onDelete: props.onDeleteEntry,
 				}}
 			/>
 		</div>
@@ -257,6 +267,7 @@ export function PlusSuggestionComments(props: {
 	deleteButtonArgs?: {
 		tier: string;
 		suggested: PlusSuggestionRepository.FindAllByMonthItem["suggested"];
+		onDelete: (entryId: number) => void;
 	};
 	defaultOpen?: true;
 }) {
@@ -318,7 +329,9 @@ export function PlusSuggestionComments(props: {
 								{props.deleteButtonArgs &&
 								hasPermission(entry(), "DELETE", user()) ? (
 									<CommentDeleteButton
-										suggestionId={entry().id}
+										onDelete={() =>
+											props.deleteButtonArgs?.onDelete(entry().id)
+										}
 										tier={props.deleteButtonArgs.tier}
 										suggestedUsername={
 											props.deleteButtonArgs.suggested.username
@@ -338,17 +351,14 @@ export function PlusSuggestionComments(props: {
 }
 
 function CommentDeleteButton(props: {
-	suggestionId: Tables["PlusSuggestion"]["id"];
+	onDelete: () => void;
 	tier: string;
 	suggestedUsername: string;
 	isFirstSuggestion?: boolean;
 }) {
 	return (
 		<FormWithConfirm
-			fields={[
-				["suggestionId", props.suggestionId],
-				["_action", "DELETE_COMMENT"],
-			]}
+			onConfirm={() => props.onDelete()}
 			dialogHeading={
 				props.isFirstSuggestion
 					? `Delete your suggestion of ${props.suggestedUsername} to +${props.tier}?`
@@ -393,6 +403,7 @@ function EditSuggestionDialog(props: {
 				{(editedEntry) => (
 					<SendouForm
 						schema={editSuggestionFormSchema}
+						mutation={mutations.editSuggestion}
 						defaultValues={{
 							suggestionId: editedEntry().id,
 							comment: editedEntry().text,

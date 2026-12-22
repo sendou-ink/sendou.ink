@@ -58,6 +58,7 @@ describe("PlusSuggestionComments", () => {
 					deleteButtonArgs={{
 						suggested: suggestions[0].suggested,
 						tier: "2",
+						onDelete: () => {},
 					}}
 					defaultOpen
 				/>

@@ -1,4 +1,5 @@
-import { Match, Switch } from "solid-js";
+import type { RouteProps } from "@solidjs/router";
+import { createMemo, Match, Switch } from "solid-js";
 import { SendouDialog } from "~/components/elements/Dialog";
 import { Redirect } from "~/components/Redirect";
 import { useUser } from "~/features/auth/core/user";
@@ -7,20 +8,23 @@ import {
 	plusSuggestionPage,
 } from "~/features/plus-suggestions/plus-suggestions-urls";
 import { SendouForm } from "~/form/SendouForm";
-import { useMatches } from "~/glue/matches";
+import { useLocationSearchParams } from "~/modules/search-params/hooks";
+import * as mutations from "../api/plus-suggestion-mutations";
+import * as queries from "../api/plus-suggestion-queries";
 import { isPlusTier } from "../plus-suggestions-constants";
 import { followUpCommentFormSchema } from "../plus-suggestions-schemas";
+import { plusSuggestionsSearchParams } from "../plus-suggestions-search-params";
 import { canAddCommentToSuggestionFE } from "../plus-suggestions-utils";
-import type { PlusSuggestionsLoaderData } from "./plus.suggestions";
 
-export default function PlusCommentModalPage() {
+export default function PlusCommentModalPage(
+	props: RouteProps<"/plus/suggestions/comment/:tier/:userId">,
+) {
 	const user = useUser();
-	const matches = useMatches();
-	const data = () => matches().at(-2)!.loaderData as PlusSuggestionsLoaderData;
-	const params = () => matches().at(-1)!.params;
+	const searchParams = useLocationSearchParams(plusSuggestionsSearchParams);
+	const data = createMemo(() => queries.plusSuggestions(searchParams().tier));
 
-	const targetUserId = () => Number(params().userId);
-	const tierSuggestedTo = () => Number(params().tier);
+	const targetUserId = () => Number(props.params.userId);
+	const tierSuggestedTo = () => Number(props.params.tier);
 
 	const userBeingCommented = () =>
 		data().suggestions.find(
@@ -47,7 +51,7 @@ export default function PlusCommentModalPage() {
 			<Match when={!isPlusTier(tierSuggestedTo())}>
 				<Redirect to={plusSuggestionPage()} />
 			</Match>
-			{/* the parent only loads one tier, so a link missing the tier param (an old bookmark) is redirected */}
+			{/* the suggestions are read one tier at a time, so a link missing the tier param (an old bookmark) is redirected */}
 			<Match when={data().tier !== tierSuggestedTo()}>
 				<Redirect
 					to={plusSuggestionCommentPage({
@@ -67,6 +71,7 @@ export default function PlusCommentModalPage() {
 					>
 						<SendouForm
 							schema={followUpCommentFormSchema}
+							mutation={mutations.commentOnSuggestion}
 							defaultValues={{
 								tier: tierSuggestedTo(),
 								suggestedId: targetUserId(),

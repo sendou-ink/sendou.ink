@@ -6,8 +6,11 @@ import { BUILDS_PAGE_SIZE } from "~/features/builds/builds-constants";
 import type { WeaponPoolItem } from "~/form/fields/WeaponPoolFormField";
 import type { Ability, MainWeaponId } from "~/modules/in-game-lists/types";
 import type { SearchParamsValues } from "~/modules/search-params/search-params";
-import { redirect } from "~/utils/http";
-import { notFound, notFoundIfNullish } from "~/utils/remix.server";
+import {
+	notFound,
+	notFoundIfNullish,
+	paginateQuery,
+} from "~/utils/remix.server";
 import { userBuildsPage } from "~/utils/urls";
 import * as UserRepository from "../UserRepository.server";
 import type { newBuildBaseSchema } from "../user-page-schemas";
@@ -70,22 +73,20 @@ export const userBuilds = query(
 				!isOwnPage && !viewer?.preferences?.disableBuildAbilitySorting,
 		});
 
-		const pagesCount = Math.max(1, Math.ceil(totalCount / BUILDS_PAGE_SIZE));
-		if (page > pagesCount) {
-			throw redirect(
-				userBuildsListSearchParams.href(userBuildsPage(pageUser), {
-					...filters,
-					page: pagesCount,
-				}),
-			);
-		}
-
 		return {
 			buildSorting: user.buildSorting,
 			builds,
 			filteredBuildsCount: totalCount,
-			currentPage: page,
-			pagesCount,
+			...paginateQuery({
+				page,
+				pageSize: BUILDS_PAGE_SIZE,
+				totalCount,
+				pageHref: (lastPage) =>
+					userBuildsListSearchParams.href(userBuildsPage(pageUser), {
+						...filters,
+						page: lastPage,
+					}),
+			}),
 			counts,
 		};
 	},

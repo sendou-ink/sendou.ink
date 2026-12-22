@@ -1,3 +1,5 @@
+import type { RouteProps } from "@solidjs/router";
+import { createMemo } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { FormWithConfirm } from "~/components/FormWithConfirm";
 import { Unlink } from "~/components/icons/lucide";
@@ -7,23 +9,24 @@ import {
 	topSearchPage,
 	topSearchPlayerPage,
 } from "~/features/top-search/top-search-urls";
-import { useLoaderData } from "~/glue/matches";
+import { useMetaTags } from "~/hooks/useMetaTags";
+import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags, ogPageImage, type SerializeFrom } from "~/utils/remix";
+import { ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { navIconUrl, userPage } from "~/utils/urls";
+import * as mutations from "../api/top-search-mutations";
+import * as queries from "../api/top-search-queries";
 import { HowToLinkPopover } from "../components/HowToLinkPopover";
 import { PlayerPlacementsTable } from "../components/Placements";
-import type { loader } from "../loaders/xsearch.player.$id.server";
 
 export const handle: SendouRouteHandle = {
-	breadcrumb: ({ match }) => {
-		const data = match.loaderData as SerializeFrom<typeof loader> | undefined;
-
-		if (!data) return [];
-
-		const firstName = data.placements[0].name;
+	breadcrumb: async ({ match }) => {
+		// the page shows the query's error (a missing player), the breadcrumbs just leave it out
+		const player = await queries
+			.topSearchPlayer(match.params.id as string)
+			.catch(() => null);
+		if (!player) return [];
 
 		return [
 			{
@@ -32,36 +35,35 @@ export const handle: SendouRouteHandle = {
 				type: "IMAGE",
 			},
 			{
-				text: firstName,
+				text: player.names.primary,
 				type: "TEXT",
-				href: topSearchPlayerPage(data.placements[0].playerId),
+				href: topSearchPlayerPage(player.placements[0].playerId),
 			},
 		];
 	},
 };
 
-export const meta: MetaFunction<typeof loader> = (args) => {
-	if (!args.loaderData) return [];
-
-	const aliasesStr =
-		args.loaderData.names.aliases.length > 0
-			? ` (Aliases: ${args.loaderData.names.aliases.join(", ")})`
-			: "";
-
-	return metaTags({
-		title: `${args.loaderData.names.primary} X Battle Top 500 Placements`,
-		description: `Splatoon 3 X Battle results for the player ${args.loaderData.names.primary}${aliasesStr}`,
-		image: ogPageImage("xsearch"),
-		location: args.location,
-	});
-};
-
-export default function XSearchPlayerPage() {
+export default function XSearchPlayerPage(
+	props: RouteProps<"/xsearch/player/:id">,
+) {
 	const { t } = useTranslation(["common"]);
-	const data = useLoaderData<typeof loader>();
+	const player = createMemo(() => queries.topSearchPlayer(props.params.id));
+	const unlinkPlayer = useMutation(mutations.unlinkPlayer);
 	const user = useUser();
 
-	const placementUser = () => data.placements[0];
+	useMetaTags(() => {
+		const { primary, aliases } = player().names;
+		const aliasesStr =
+			aliases.length > 0 ? ` (Aliases: ${aliases.join(", ")})` : "";
+
+		return {
+			title: `${primary} X Battle Top 500 Placements`,
+			description: `Splatoon 3 X Battle results for the player ${primary}${aliasesStr}`,
+			image: ogPageImage("xsearch"),
+		};
+	});
+
+	const placementUser = () => player().placements[0];
 
 	const isLinkedToCurrentUser = () => {
 		const currentUser = user();
@@ -82,34 +84,39 @@ export default function XSearchPlayerPage() {
 									customUrl: placementUser().customUrl,
 								})}
 							>
-								{data.names.primary}
+								{player().names.primary}
 							</a>
 						) : (
-							data.names.primary
+							player().names.primary
 						)}{" "}
 						{t("common:xsearch.placements")}
 					</h2>
-					{data.names.aliases.length > 0 ? (
+					{player().names.aliases.length > 0 ? (
 						<div class="text-lighter text-sm">
-							{t("common:xsearch.aliases")} {data.names.aliases.join(", ")}
+							{t("common:xsearch.aliases")} {player().names.aliases.join(", ")}
 						</div>
 					) : null}
 				</div>
 				{linkedUserId() === null ? <HowToLinkPopover /> : null}
 			</div>
-			<PlayerPlacementsTable placements={data.placements} />
-			{isLinkedToCurrentUser() ? <UnlinkFormWithButton /> : null}
+			<PlayerPlacementsTable placements={player().placements} />
+			{isLinkedToCurrentUser() ? (
+				<UnlinkFormWithButton
+					onUnlink={() => void unlinkPlayer(placementUser().playerId)}
+				/>
+			) : null}
 		</Main>
 	);
 }
 
-function UnlinkFormWithButton() {
+function UnlinkFormWithButton(props: { onUnlink: () => void }) {
 	const { t } = useTranslation(["common"]);
 
 	return (
 		<FormWithConfirm
 			dialogHeading={t("common:xsearch.unlink.title")}
 			submitButtonText={t("common:xsearch.unlink.action.short")}
+			onConfirm={() => props.onUnlink()}
 		>
 			<SendouButton
 				icon={<Unlink />}

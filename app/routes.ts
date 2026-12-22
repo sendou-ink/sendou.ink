@@ -41,9 +41,13 @@ import * as remote_features_helpdesk_routes_helpdesk from "./features/helpdesk/r
 import * as remote_features_helpdesk_routes_to__id_helpdesk__hid from "./features/helpdesk/routes/to.$id.helpdesk.$hid.remote";
 import * as remote_features_helpdesk_routes_to__id_helpdesk_new from "./features/helpdesk/routes/to.$id.helpdesk.new.remote";
 import * as remote_features_helpdesk_routes_to__id_helpdesk from "./features/helpdesk/routes/to.$id.helpdesk.remote";
-import * as remote_features_leaderboards_routes_leaderboards from "./features/leaderboards/routes/leaderboards.remote";
-import * as remote_features_lfg_routes_lfg_new from "./features/lfg/routes/lfg.new.remote";
-import * as remote_features_lfg_routes_lfg from "./features/lfg/routes/lfg.remote";
+import * as leaderboardQueries from "./features/leaderboards/api/leaderboard-queries";
+import { leaderboardsSearchParams } from "./features/leaderboards/leaderboards-search-params";
+import * as lfgQueries from "./features/lfg/api/lfg-queries";
+import {
+	lfgNewSearchParams,
+	lfgSearchParams,
+} from "./features/lfg/lfg-search-params";
 import * as lobbyQueries from "./features/lobbies/api/lobby-queries";
 import {
 	lobbySearchParams,
@@ -55,12 +59,9 @@ import * as remote_features_map_planner_routes_plans from "./features/map-planne
 import * as notificationQueries from "./features/notifications/api/notification-queries";
 import * as remote_features_object_damage_calculator_routes_object_damage_calculator from "./features/object-damage-calculator/routes/object-damage-calculator.remote";
 import * as remote_features_params_routes_params__slug from "./features/params/routes/params.$slug.remote";
+import * as plusSuggestionQueries from "./features/plus-suggestions/api/plus-suggestion-queries";
 import { plusSuggestionsSearchParams } from "./features/plus-suggestions/plus-suggestions-search-params";
-import * as remote_features_plus_suggestions_routes_plus_suggestions_comment__tier__userId from "./features/plus-suggestions/routes/plus.suggestions.comment.$tier.$userId.remote";
-import * as remote_features_plus_suggestions_routes_plus_suggestions_new from "./features/plus-suggestions/routes/plus.suggestions.new.remote";
-import * as remote_features_plus_suggestions_routes_plus_suggestions from "./features/plus-suggestions/routes/plus.suggestions.remote";
-import * as remote_features_plus_voting_routes_plus_voting from "./features/plus-voting/routes/plus.voting.remote";
-import * as remote_features_plus_voting_routes_plus_voting_results from "./features/plus-voting/routes/plus.voting.results.remote";
+import * as plusVotingQueries from "./features/plus-voting/api/plus-voting-queries";
 import * as scrimMatchQueries from "./features/scrims/api/scrim-match-queries";
 import * as scrimPostQueries from "./features/scrims/api/scrim-post-queries";
 import { scrimsFiltersSearchParams } from "./features/scrims/scrims-search-params";
@@ -74,8 +75,8 @@ import * as remote_features_sendouq_streams_routes_q_streams from "./features/se
 import * as settingsQueries from "./features/settings/api/settings-queries";
 import * as teamQueries from "./features/team/api/team-queries";
 import { teamJoinSearchParams } from "./features/team/team-search-params";
-import * as remote_features_top_search_routes_xsearch_player__id from "./features/top-search/routes/xsearch.player.$id.remote";
-import * as remote_features_top_search_routes_xsearch from "./features/top-search/routes/xsearch.remote";
+import * as topSearchQueries from "./features/top-search/api/top-search-queries";
+import { topSearchSearchParams } from "./features/top-search/top-search-search-params";
 import * as tournamentQueries from "./features/tournament/api/tournament-queries";
 import {
 	tournamentJoinSearchParams,
@@ -1804,8 +1805,12 @@ export const routes = [
 			() => import("./features/top-search/routes/xsearch.tsx"),
 		),
 		component: lazy(() => import("./features/top-search/routes/xsearch.tsx")),
-		remote: remote_features_top_search_routes_xsearch,
-		search: "all",
+		preload: ({ location }) => {
+			void topSearchQueries.topSearchMonthYears();
+			void topSearchQueries.topSearchPlacements(
+				topSearchSearchParams.parse(new URLSearchParams(location.search)),
+			);
+		},
 		index: true,
 	}),
 	page({
@@ -1818,8 +1823,8 @@ export const routes = [
 		component: lazy(
 			() => import("./features/top-search/routes/xsearch.player.$id.tsx"),
 		),
-		remote: remote_features_top_search_routes_xsearch_player__id,
-		search: "all",
+		preload: ({ params }) =>
+			void topSearchQueries.topSearchPlayer(params.id as string),
 	}),
 	page({
 		id: "features/leaderboards/routes/leaderboards",
@@ -1831,8 +1836,13 @@ export const routes = [
 		component: lazy(
 			() => import("./features/leaderboards/routes/leaderboards.tsx"),
 		),
-		remote: remote_features_leaderboards_routes_leaderboards,
-		search: "all",
+		preload: ({ location }) => {
+			const searchParams = leaderboardsSearchParams.parse(
+				new URLSearchParams(location.search),
+			);
+			void leaderboardQueries.leaderboard(searchParams);
+			void leaderboardQueries.ownLeaderboardEntry(searchParams);
+		},
 	}),
 	page({
 		id: "features/links/routes/links",
@@ -1999,8 +2009,10 @@ export const routes = [
 		pattern: "/lfg",
 		module: lazyModule(() => import("./features/lfg/routes/lfg.tsx")),
 		component: lazy(() => import("./features/lfg/routes/lfg.tsx")),
-		remote: remote_features_lfg_routes_lfg,
-		search: "all",
+		preload: ({ location }) =>
+			void lfgQueries.lfgPosts(
+				lfgSearchParams.parse(new URLSearchParams(location.search)),
+			),
 		index: true,
 	}),
 	page({
@@ -2009,8 +2021,10 @@ export const routes = [
 		pattern: "/lfg/new",
 		module: lazyModule(() => import("./features/lfg/routes/lfg.new.tsx")),
 		component: lazy(() => import("./features/lfg/routes/lfg.new.tsx")),
-		remote: remote_features_lfg_routes_lfg_new,
-		search: "all",
+		preload: ({ location }) =>
+			void lfgQueries.lfgPostForm(
+				lfgNewSearchParams.parse(new URLSearchParams(location.search)).postId,
+			),
 	}),
 	page({
 		id: "features/lobbies/routes/lobbies",
@@ -2191,7 +2205,6 @@ export const routes = [
 		component: lazy(
 			() => import("./features/plus-suggestions/routes/plus.tsx"),
 		),
-		search: "all",
 		children: [
 			page({
 				id: "features/plus-suggestions/routes/plus.suggestions",
@@ -2205,8 +2218,12 @@ export const routes = [
 					() =>
 						import("./features/plus-suggestions/routes/plus.suggestions.tsx"),
 				),
-				remote: remote_features_plus_suggestions_routes_plus_suggestions,
-				search: searchKeys(plusSuggestionsSearchParams),
+				preload: ({ location }) =>
+					void plusSuggestionQueries.plusSuggestions(
+						plusSuggestionsSearchParams.parse(
+							new URLSearchParams(location.search),
+						).tier,
+					),
 				errorBoundary: true,
 				children: [
 					page({
@@ -2225,9 +2242,7 @@ export const routes = [
 									"./features/plus-suggestions/routes/plus.suggestions.new.tsx"
 								),
 						),
-						remote:
-							remote_features_plus_suggestions_routes_plus_suggestions_new,
-						search: "all",
+						preload: () => void plusSuggestionQueries.suggestableTiers(),
 					}),
 					page({
 						id: "features/plus-suggestions/routes/plus.suggestions.comment.$tier.$userId",
@@ -2245,9 +2260,6 @@ export const routes = [
 									"./features/plus-suggestions/routes/plus.suggestions.comment.$tier.$userId.tsx"
 								),
 						),
-						remote:
-							remote_features_plus_suggestions_routes_plus_suggestions_comment__tier__userId,
-						search: "all",
 					}),
 					{ path: "/" },
 				],
@@ -2262,8 +2274,7 @@ export const routes = [
 				component: lazy(
 					() => import("./features/plus-voting/routes/plus.voting.tsx"),
 				),
-				remote: remote_features_plus_voting_routes_plus_voting,
-				search: "all",
+				preload: () => void plusVotingQueries.plusVoting(),
 			}),
 			page({
 				id: "features/plus-voting/routes/plus.voting.results",
@@ -2275,8 +2286,7 @@ export const routes = [
 				component: lazy(
 					() => import("./features/plus-voting/routes/plus.voting.results.tsx"),
 				),
-				remote: remote_features_plus_voting_routes_plus_voting_results,
-				search: "all",
+				preload: () => void plusVotingQueries.plusVotingResults(),
 			}),
 			{ path: "/" },
 		],

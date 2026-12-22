@@ -339,7 +339,6 @@ export const resourceRoutes: Record<ResourcePattern, ResourceRouteEntry> = {
  * loader and action.
  */
 export const pageMiddleware: Record<string, () => Promise<unknown[]>> = {
-	"/lfg": timezone,
 	"/to/:id/register": timezone,
 	"/broadcast/program": englishOnly,
 	"/to/:id/broadcast/:channel/design/canvas": englishOnly,

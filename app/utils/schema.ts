@@ -510,6 +510,7 @@ function undefinedToNull(value: unknown): unknown {
 	return value;
 }
 
+/** @internal */
 export function actualNumber(value: unknown) {
 	// Number(null) is 0, a real id for weapons and stages
 	if (value === "" || value === null) return undefined;

@@ -9,7 +9,7 @@ import {
 	selectDynamicOptional,
 	textArea,
 } from "~/form/fields";
-import { _action, id, superRefine } from "~/utils/schema";
+import { superRefine } from "~/utils/schema";
 import { LFG, TIMEZONES } from "./lfg-constants";
 
 const PLUS_TIER_VISIBILITY_OPTIONS = PLUS_TIERS.map(String);
@@ -60,14 +60,3 @@ export const lfgNewSchema = v.pipe(
 		}
 	}),
 );
-
-export const lfgActionSchema = v.union([
-	v.object({
-		_action: _action("DELETE_POST"),
-		id,
-	}),
-	v.object({
-		_action: _action("BUMP_POST"),
-		id,
-	}),
-]);

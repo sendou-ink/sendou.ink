@@ -20,7 +20,7 @@ import type { SearchParamsValues } from "~/modules/search-params/search-params";
 import { databaseTimestampToDate } from "~/utils/dates";
 import { redirect } from "~/utils/http";
 import { logger } from "~/utils/logger";
-import { notFoundIfNullish } from "~/utils/remix.server";
+import { notFoundIfNullish, paginateQuery } from "~/utils/remix.server";
 import type { NoArgsQueryData } from "~/utils/types";
 import {
 	userPage,
@@ -147,19 +147,18 @@ export const userVods = query(
 		});
 		const totalCount = await VodRepository.countVods({ userId: pageUser.id });
 
-		const pagesCount = Math.max(
-			1,
-			Math.ceil(totalCount / VODS_PAGE_BATCH_SIZE),
-		);
-		if (page > pagesCount) {
-			throw redirect(
-				userVodsSearchParams.href(userVodsPage(pageUser), {
-					page: pagesCount,
-				}),
-			);
-		}
-
-		return { vods, currentPage: page, pagesCount };
+		return {
+			vods,
+			...paginateQuery({
+				page,
+				pageSize: VODS_PAGE_BATCH_SIZE,
+				totalCount,
+				pageHref: (lastPage) =>
+					userVodsSearchParams.href(userVodsPage(pageUser), {
+						page: lastPage,
+					}),
+			}),
+		};
 	},
 	"userVods",
 );
@@ -359,13 +358,16 @@ async function resultsPage({
 		? await UserRepository.findUsernameById(filters.mateUserId)
 		: null;
 
-	const pagesCount = Math.max(1, Math.ceil(totalCount / RESULTS_PER_PAGE));
-	if (page > pagesCount) {
-		throw redirect(pageHref(pagesCount));
-	}
-
 	return {
-		results: { value: results, currentPage: page, pagesCount },
+		results: {
+			value: results,
+			...paginateQuery({
+				page,
+				pageSize: RESULTS_PER_PAGE,
+				totalCount,
+				pageHref,
+			}),
+		},
 		hasHighlightedResults,
 		mateUsername,
 	};

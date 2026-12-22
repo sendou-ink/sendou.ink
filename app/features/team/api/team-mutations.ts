@@ -2,6 +2,7 @@
 
 import { redirect, reload } from "@solidjs/web";
 import { refreshUser } from "~/features/auth/core/user-context.server";
+import * as lfgQueries from "~/features/lfg/api/lfg-queries";
 import * as ThemePalette from "~/features/theme/core/ThemePalette";
 import {
 	defineFormMutation,
@@ -36,6 +37,9 @@ import {
 	validateInviteCode,
 } from "../team-utils";
 import * as queries from "./team-queries";
+
+// a team's posts go with it and its members, and the post form offers the viewer's main team
+const LFG_KEYS = [lfgQueries.lfgPosts.key, lfgQueries.lfgPostForm.key];
 
 /** Creates a team owned by the viewer, their main team when it is their first, and goes to its page. */
 export const createTeam = defineFormMutation(
@@ -114,7 +118,9 @@ export const deleteTeam = defineMutation(
 		await TeamRepository.deleteById(team.id);
 		await refreshUser();
 
-		return redirect("/", { revalidate: [loaderRevalidationKey("root")] });
+		return redirect("/", {
+			revalidate: [loaderRevalidationKey("root"), ...LFG_KEYS],
+		});
 	},
 );
 
@@ -307,7 +313,7 @@ export const updateRoster = defineFormMutation(
 		});
 
 		return redirect(teamPage(team.customUrl), {
-			revalidate: [queries.teamLayout.key],
+			revalidate: [queries.teamLayout.key, ...LFG_KEYS],
 		});
 	},
 );
@@ -341,9 +347,9 @@ export const joinTeam = defineMutation(
 	},
 );
 
-/** What a change to the viewer's teams changes: the team's page and their main team in the root's user. */
+/** What a change to the viewer's teams changes: the team's page, their main team in the root's user and LFG. */
 function ownTeamsChangedKeys() {
-	return [queries.teamLayout.key, loaderRevalidationKey("root")];
+	return [queries.teamLayout.key, loaderRevalidationKey("root"), ...LFG_KEYS];
 }
 
 async function teamByCustomUrl(

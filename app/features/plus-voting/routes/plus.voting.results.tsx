@@ -1,25 +1,21 @@
-import { For } from "solid-js";
+import { createMemo, For } from "solid-js";
 import { LocaleTime } from "~/components/LocaleTime";
-import { useLoaderData } from "~/glue/matches";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags, ogPageImage, type SerializeFrom } from "~/utils/remix";
+import { useMetaTags } from "~/hooks/useMetaTags";
+import { ogPageImage } from "~/utils/remix";
 import { PLUS_SERVER_DISCORD_URL, userPage } from "~/utils/urls";
-import type { loader } from "../loaders/plus.voting.results.server";
+import * as queries from "../api/plus-voting-queries";
 import styles from "../plus-voting-results.module.css";
 
-export const meta: MetaFunction = (args) => {
-	return metaTags({
+export default function PlusVotingResultsPage() {
+	const data = createMemo(() => queries.plusVotingResults());
+
+	useMetaTags(() => ({
 		title: "Plus Server voting results",
 		ogTitle: "Plus Server voting results",
 		description:
 			"Plus Server (+1, +2 and +3) voting results for the latest season.",
 		image: ogPageImage("plus"),
-		location: args.location,
-	});
-};
-
-export default function PlusVotingResultsPage() {
-	const data = useLoaderData<typeof loader>();
+	}));
 
 	return (
 		<div class="stack md">
@@ -28,8 +24,8 @@ export default function PlusVotingResultsPage() {
 				<LocaleTime
 					date={
 						new Date(
-							data.lastCompletedVoting.year,
-							data.lastCompletedVoting.month,
+							data().lastCompletedVoting.year,
+							data().lastCompletedVoting.month,
 						)
 					}
 					options={{
@@ -40,10 +36,10 @@ export default function PlusVotingResultsPage() {
 					wallClock
 				/>
 			</h2>
-			{data.ownScores && data.ownScores.length > 0 ? (
+			{data().ownScores.length > 0 ? (
 				<>
 					<ul class={[styles.ownScores, "stack sm"]}>
-						<For each={data.ownScores}>
+						<For each={data().ownScores}>
 							{(result) => (
 								<li>
 									You{" "}
@@ -73,19 +69,12 @@ export default function PlusVotingResultsPage() {
 					</div>
 				</>
 			) : null}
-			{!data.ownScores ? (
-				<div class="text-center text-sm">
-					You weren&apos;t in the voting this month.
-				</div>
-			) : null}
-			{data.results ? <Results results={data.results} /> : null}
+			<Results results={data().results} />
 		</div>
 	);
 }
 
-function Results(props: {
-	results: NonNullable<SerializeFrom<typeof loader>["results"]>;
-}) {
+function Results(props: { results: queries.PlusVotingResultsData["results"] }) {
 	return (
 		<div>
 			<div class="text-xs text-lighter">S = Suggested user</div>

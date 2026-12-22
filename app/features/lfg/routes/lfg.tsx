@@ -1,6 +1,5 @@
 import * as R from "remeda";
-import { For, Show } from "solid-js";
-import { ActionButton } from "~/components/ActionButton";
+import { createMemo, For, Show } from "solid-js";
 import { Alert } from "~/components/Alert";
 import { EmptyState } from "~/components/EmptyState";
 import { SendouButton } from "~/components/elements/Button";
@@ -11,24 +10,28 @@ import { Pagination } from "~/components/Pagination";
 import { WeaponSelect } from "~/components/WeaponSelect";
 import { useUser } from "~/features/auth/core/user";
 import { TIERS } from "~/features/mmr/mmr-constants";
-import { useLoaderData } from "~/glue/matches";
+import { UserCardsContext } from "~/features/user-card/components/UserCard";
+import { useMetaTags } from "~/hooks/useMetaTags";
+import { useKeyedMutation, useMutation } from "~/hooks/useMutation";
 import { useSearchParamPagination } from "~/hooks/useSearchParamPagination";
 import { languagesUnified } from "~/modules/i18n/config";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
-import { useSearchParamsTyped } from "~/modules/search-params/hooks";
+import {
+	useLocationSearchParams,
+	useSearchParamsTyped,
+} from "~/modules/search-params/hooks";
 import { databaseTimestampToDate } from "~/utils/dates";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags, ogPageImage, type SerializeFrom } from "~/utils/remix";
+import { ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import type { Unpacked } from "~/utils/types";
 import { LFG_PAGE, navIconUrl } from "~/utils/urls";
+import * as mutations from "../api/lfg-mutations";
+import * as queries from "../api/lfg-queries";
 import { LFGPostCard } from "../components/LFGPostCard";
 import * as LFGPost from "../core/LFGPost";
 import { LFG } from "../lfg-constants";
-import { lfgActionSchema } from "../lfg-schemas";
 import { lfgSearchParams } from "../lfg-search-params";
-import type { loader } from "../loaders/lfg.server";
 import styles from "./lfg.module.css";
 
 export const handle: SendouRouteHandle = {
@@ -40,42 +43,49 @@ export const handle: SendouRouteHandle = {
 	}),
 };
 
-export const meta: MetaFunction = (args) => {
-	return metaTags({
+type TierName = (typeof TIERS)[number]["name"];
+
+export default function LFGPage() {
+	const { t } = useTranslation(["common", "lfg"]);
+	const searchParams = useLocationSearchParams(lfgSearchParams);
+	const data = createMemo(() => queries.lfgPosts(searchParams()));
+	const deletePost = useMutation(mutations.deletePost);
+	const bumpPost = useKeyedMutation(mutations.bumpPost);
+
+	useMetaTags(() => ({
 		title: "LFG",
 		ogTitle: "Splatoon LFG (looking for players, teams & coaches)",
 		description:
 			"Find people to play Splatoon with. Create a post or browse existing ones. For looking players, teams, scrim partners and coaches alike.",
 		image: ogPageImage("lfg"),
-		location: args.location,
-	});
-};
-
-export type LFGLoaderData = SerializeFrom<typeof loader>;
-
-type TierName = (typeof TIERS)[number]["name"];
-
-export default function LFGPage() {
-	const { t } = useTranslation(["common", "lfg"]);
-	const data = useLoaderData<typeof loader>();
+	}));
 
 	const pagination = useSearchParamPagination({
 		definition: lfgSearchParams,
-		currentPage: () => data.currentPage,
-		pagesCount: () => data.pagesCount,
+		currentPage: () => data().currentPage,
+		pagesCount: () => data().pagesCount,
 	});
 
 	return (
 		<Main class="stack xl">
 			<div class={styles.posts}>
-				<Filters />
-				{data.posts.length > 0 ? <PostsList posts={data.posts} /> : null}
+				<Filters isViewerTimezoneKnown={data().viewerTimezone !== null} />
+				{data().posts.length > 0 ? (
+					<UserCardsContext value={() => data().userCards}>
+						<PostsList
+							posts={data().posts}
+							onDelete={(postId) => void deletePost(postId)}
+							onBump={(postId) => void bumpPost(postId, postId)}
+							isBumpPending={bumpPost.isPendingFor}
+						/>
+					</UserCardsContext>
+				) : null}
 			</div>
 			<Show
-				when={data.posts.length > 0}
+				when={data().posts.length > 0}
 				fallback={<EmptyState navItem="lfg">{t("lfg:noPosts")}</EmptyState>}
 			>
-				{data.pagesCount > 1 ? (
+				{data().pagesCount > 1 ? (
 					<Pagination
 						currentPage={pagination.currentPage()}
 						pagesCount={pagination.pagesCount()}
@@ -89,10 +99,15 @@ export default function LFGPage() {
 	);
 }
 
-function PostsList(props: { posts: LFGLoaderData["posts"] }) {
+function PostsList(props: {
+	posts: queries.LfgPostsData["posts"];
+	onDelete: (postId: number) => void;
+	onBump: (postId: number) => void;
+	isBumpPending: (postId: number) => boolean;
+}) {
 	const user = useUser();
 
-	const showExpiryAlert = (post: Unpacked<LFGLoaderData["posts"]>) =>
+	const showExpiryAlert = (post: Unpacked<queries.LfgPostsData["posts"]>) =>
 		post.author.id === user()?.id &&
 		LFGPost.needsBump(databaseTimestampToDate(post.updatedAt));
 
@@ -102,14 +117,18 @@ function PostsList(props: { posts: LFGLoaderData["posts"] }) {
 				<>
 					{showExpiryAlert(post()) ? (
 						<PostExpiryAlert
-							postId={post().id}
 							isExpired={LFGPost.isExpired(
 								databaseTimestampToDate(post().updatedAt),
 							)}
+							onBump={() => props.onBump(post().id)}
+							isBumpPending={props.isBumpPending(post().id)}
 						/>
 					) : null}
 					<div id={String(post().id)} class={styles.post}>
-						<LFGPostCard post={post()} />
+						<LFGPostCard
+							post={post()}
+							onDelete={() => props.onDelete(post().id)}
+						/>
 					</div>
 				</>
 			)}
@@ -117,9 +136,8 @@ function PostsList(props: { posts: LFGLoaderData["posts"] }) {
 	);
 }
 
-function Filters() {
+function Filters(props: { isViewerTimezoneKnown: boolean }) {
 	const { t } = useTranslation(["lfg"]);
-	const data = useLoaderData<typeof loader>();
 	const [params, setParams] = useSearchParamsTyped(lfgSearchParams);
 
 	return (
@@ -271,11 +289,11 @@ function Filters() {
 					get name() {
 						return t("lfg:filters.Timezone");
 					},
-					// the filter is skipped by the loader while the viewer's timezone is
+					// the filter is skipped by the query while the viewer's timezone is
 					// unknown, so showing a value would claim a filtering that is not happening
 					get formattedValue() {
 						const timezone = params().timezone;
-						return timezone !== null && data.viewerTimezone !== null
+						return timezone !== null && props.isViewerTimezoneKnown
 							? `±${timezone}h`
 							: null;
 					},
@@ -414,7 +432,11 @@ function TierSelect(props: {
 	);
 }
 
-function PostExpiryAlert(props: { postId: number; isExpired: boolean }) {
+function PostExpiryAlert(props: {
+	isExpired: boolean;
+	onBump: () => void;
+	isBumpPending: boolean;
+}) {
 	const { t } = useTranslation(["common", "lfg"]);
 
 	return (
@@ -422,14 +444,13 @@ function PostExpiryAlert(props: { postId: number; isExpired: boolean }) {
 			variation="WARNING"
 			alertClassName={styles.expiryAlert}
 			action={
-				<ActionButton
-					schema={lfgActionSchema}
-					action="BUMP_POST"
-					fields={{ id: props.postId }}
+				<SendouButton
 					size="small"
+					onClick={() => props.onBump()}
+					isPending={props.isBumpPending}
 				>
 					{t("common:actions.clickHere")}
-				</ActionButton>
+				</SendouButton>
 			}
 		>
 			{props.isExpired ? t("lfg:expired") : t("lfg:expiring")}

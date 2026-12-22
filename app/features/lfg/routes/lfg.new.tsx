@@ -1,5 +1,5 @@
 import * as R from "remeda";
-import { Show } from "solid-js";
+import { createMemo, Show } from "solid-js";
 import { LinkButton } from "~/components/elements/Button";
 import { ChevronLeft } from "~/components/icons/lucide";
 import { Label } from "~/components/Label";
@@ -11,26 +11,20 @@ import { PLUS_TIERS } from "~/features/plus-suggestions/plus-suggestions-constan
 import { FormField } from "~/form/FormField";
 import { SendouForm, useFormValue } from "~/form/SendouForm";
 import type { FormFieldItemsWithImage, SelectOption } from "~/form/types";
-import { useLoaderData } from "~/glue/matches";
+import { useMetaTags } from "~/hooks/useMetaTags";
 import type { UnifiedLanguageCode } from "~/modules/i18n/config";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags, ogPageImage, type SerializeFrom } from "~/utils/remix";
+import { useLocationSearchParams } from "~/modules/search-params/hooks";
+import { ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { LFG_PAGE, navIconUrl } from "~/utils/urls";
+import * as mutations from "../api/lfg-mutations";
+import * as queries from "../api/lfg-queries";
 import * as LFGPost from "../core/LFGPost";
 import { TIMEZONES } from "../lfg-constants";
 import { lfgNewSchema } from "../lfg-schemas";
-import type { loader } from "../loaders/lfg.new.server";
-
-export const meta: MetaFunction = (args) => {
-	return metaTags({
-		title: "New LFG post",
-		image: ogPageImage("lfg"),
-		location: args.location,
-	});
-};
+import { lfgNewSearchParams } from "../lfg-search-params";
 
 export const handle: SendouRouteHandle = {
 	i18n: ["lfg", "team"],
@@ -53,15 +47,31 @@ const browserTimezone = () => {
 
 export default function LFGNewPostPage() {
 	const isPlusServerMember = useHasRole("PLUS_SERVER_MEMBER");
-	const data = useLoaderData<typeof loader>();
+	const searchParams = useLocationSearchParams(lfgNewSearchParams);
+	const data = createMemo(() => queries.lfgPostForm(searchParams().postId));
 	const { t } = useTranslation(["common", "lfg"]);
 	const user = useUser();
-	const availableTypes = useAvailablePostTypes();
+
+	useMetaTags(() => ({ title: "New LFG post", image: ogPageImage("lfg") }));
+
+	const availableTypes = () =>
+		LFGPost.availableTypes({
+			hasTeam: Boolean(data().team),
+			ownPostTypes: data().userPostTypes,
+			editedPostType: data().postToEdit?.type ?? null,
+		});
+
+	const typeLabel = (type: Tables["LFGPost"]["type"]) => {
+		const team = data().team;
+		const teamName = team && LFGPost.isTeamType(type) ? ` (${team.name})` : "";
+
+		return `${t(`lfg:types.${type}`)}${teamName}`;
+	};
 
 	const typeOptions = (): SelectOption[] =>
 		availableTypes().map((type) => ({
 			value: type,
-			label: `${t(`lfg:types.${type}`)}${data.team && LFGPost.isTeamType(type) ? ` (${data.team.name})` : ""}`,
+			label: typeLabel(type),
 		}));
 
 	const timezoneOptions: SelectOption[] = TIMEZONES.map((tz) => ({
@@ -93,33 +103,34 @@ export default function LFGNewPostPage() {
 			<Main halfWidth>
 				<SendouForm
 					schema={lfgNewSchema}
-					title={data.postToEdit ? "Editing LFG post" : "New LFG post"}
+					mutation={mutations.savePost}
+					title={data().postToEdit ? "Editing LFG post" : "New LFG post"}
 					defaultValues={{
-						postId: data.postToEdit?.id,
-						type: data.postToEdit?.type ?? availableTypes()[0],
-						timezone: data.postToEdit?.timezone ?? browserTimezone(),
-						postText: data.postToEdit?.text ?? "",
-						teamMemberIds: defaultTeamMemberIds(data, user()?.id),
-						plusTierVisibility: data.postToEdit?.plusTierVisibility
-							? String(data.postToEdit.plusTierVisibility)
+						postId: data().postToEdit?.id,
+						type: data().postToEdit?.type ?? availableTypes()[0],
+						timezone: data().postToEdit?.timezone ?? browserTimezone(),
+						postText: data().postToEdit?.text ?? "",
+						teamMemberIds: defaultTeamMemberIds(data(), user()?.id),
+						plusTierVisibility: data().postToEdit?.plusTierVisibility
+							? String(data().postToEdit!.plusTierVisibility)
 							: null,
-						languages: (data.languages ?? []) as UnifiedLanguageCode[],
+						languages: (data().languages ?? []) as UnifiedLanguageCode[],
 					}}
 				>
 					<FormField
 						name="type"
 						options={typeOptions()}
-						disabled={!!data.postToEdit}
+						disabled={!!data().postToEdit}
 					/>
 					<FormField name="timezone" options={timezoneOptions} />
 					<FormField name="postText" />
-					<ConditionalTeamMembers />
+					<ConditionalTeamMembers team={data().team} />
 					<ConditionalFields
 						isPlusServerMember={isPlusServerMember()}
 						plusTierOptions={plusTierOptions()}
 					/>
 					<FormField name="languages" />
-					<ConditionalWeaponPool />
+					<ConditionalWeaponPool weaponPool={data().weaponPool} />
 				</SendouForm>
 			</Main>
 		</Show>
@@ -141,15 +152,16 @@ function ConditionalFields(props: {
 	);
 }
 
-function ConditionalTeamMembers() {
+function ConditionalTeamMembers(props: {
+	team: queries.LfgPostFormData["team"];
+}) {
 	const { t } = useTranslation(["team"]);
-	const data = useLoaderData<typeof loader>();
 	const user = useUser();
 	const type = useFormValue("type") as () => Tables["LFGPost"]["type"];
 
 	const options = (): FormFieldItemsWithImage<string> => {
 		const membersCurrentUserFirst = R.sortBy(
-			data.team?.members ?? [],
+			props.team?.members ?? [],
 			(member) => member.id !== user()?.id,
 		);
 
@@ -168,33 +180,42 @@ function ConditionalTeamMembers() {
 
 	return (
 		<>
-			{data.team && LFGPost.isTeamType(type()) ? (
+			{props.team && LFGPost.isTeamType(type()) ? (
 				<FormField name="teamMemberIds" options={options()} />
 			) : null}
 		</>
 	);
 }
 
-function ConditionalWeaponPool() {
+function ConditionalWeaponPool(props: {
+	weaponPool: queries.LfgPostFormData["weaponPool"];
+}) {
 	const type = useFormValue("type") as () => Tables["LFGPost"]["type"];
 
-	return <>{!LFGPost.isCoachingOffer(type()) ? <WeaponPool /> : null}</>;
+	return (
+		<>
+			{!LFGPost.isCoachingOffer(type()) ? (
+				<WeaponPool weaponPool={props.weaponPool} />
+			) : null}
+		</>
+	);
 }
 
-function WeaponPool() {
+function WeaponPool(props: {
+	weaponPool: queries.LfgPostFormData["weaponPool"];
+}) {
 	const { t } = useTranslation(["lfg"]);
-	const data = useLoaderData<typeof loader>();
 
 	return (
 		<div>
 			<Label>{t("lfg:new.weaponPool.header")}</Label>
-			<MatchProfileSummary weaponPool={data.weaponPool} />
+			<MatchProfileSummary weaponPool={props.weaponPool} />
 		</div>
 	);
 }
 
 function defaultTeamMemberIds(
-	data: Pick<SerializeFrom<typeof loader>, "team" | "postToEdit">,
+	data: Pick<queries.LfgPostFormData, "team" | "postToEdit">,
 	userId: number | undefined,
 ) {
 	const members = data.team?.members ?? [];
@@ -208,15 +229,4 @@ function defaultTeamMemberIds(
 	};
 
 	return members.filter(isShown).map((member) => String(member.id));
-}
-
-function useAvailablePostTypes() {
-	const data = useLoaderData<typeof loader>();
-
-	return () =>
-		LFGPost.availableTypes({
-			hasTeam: Boolean(data.team),
-			ownPostTypes: data.userPostTypes,
-			editedPostType: data.postToEdit?.type ?? null,
-		});
 }

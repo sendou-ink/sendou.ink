@@ -66,13 +66,34 @@ export function paginate({
 	/** The search param holding the page, for a page with more than one paginated list. */
 	param?: string;
 }): { currentPage: number; pagesCount: number } {
+	return paginateQuery({
+		page,
+		pageSize,
+		totalCount,
+		pageHref: (lastPage) => {
+			const searchParams = new URLSearchParams(url.searchParams);
+			searchParams.set(param, String(lastPage));
+
+			return `${url.pathname}?${searchParams.toString()}`;
+		},
+	});
+}
+
+/** {@link paginate} for a query, which has no URL of its own: `pageHref` gives the one of the last page. */
+export function paginateQuery({
+	page,
+	pageSize,
+	totalCount,
+	pageHref,
+}: {
+	page: number;
+	pageSize: number;
+	totalCount: number;
+	pageHref: (page: number) => string;
+}): { currentPage: number; pagesCount: number } {
 	const pagesCount = Math.max(1, Math.ceil(totalCount / pageSize));
 
-	if (page > pagesCount) {
-		const searchParams = new URLSearchParams(url.searchParams);
-		searchParams.set(param, String(pagesCount));
-		throw redirect(`${url.pathname}?${searchParams.toString()}`);
-	}
+	if (page > pagesCount) throw redirect(pageHref(pagesCount));
 
 	return { currentPage: page, pagesCount };
 }

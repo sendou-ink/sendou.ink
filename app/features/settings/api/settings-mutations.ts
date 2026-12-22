@@ -9,6 +9,7 @@ import * as ChatCustomImageRepository from "~/features/chat/ChatCustomImageRepos
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import { CUSTOM_IMAGE_LIMITS } from "~/features/chat/chat-constants";
 import { uploadCustomChatImage } from "~/features/chat/custom-chat-image.server";
+import * as lfgQueries from "~/features/lfg/api/lfg-queries";
 import * as MatchProfileRepository from "~/features/match-profile/MatchProfileRepository.server";
 import { resolveNotifications } from "~/features/notifications/core/resolve.server";
 import { cancelActiveGroupLikes } from "~/features/sendouq/core/likes.server";
@@ -136,7 +137,14 @@ export const updateMatchProfile = defineFormMutation(
 			await showMatchProfileToOthers(user.id);
 		}
 
-		return reload({ revalidate: [queries.matchProfile.key, ROOT_KEY] });
+		return reload({
+			revalidate: [
+				queries.matchProfile.key,
+				lfgQueries.lfgPosts.key,
+				lfgQueries.lfgPostForm.key,
+				ROOT_KEY,
+			],
+		});
 	},
 );
 
