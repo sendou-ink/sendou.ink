@@ -197,7 +197,7 @@
 	"errors.dateTooLate": "Date is too late",
 	"errors.invalidDate": "Date is incomplete or doesn't exist",
 	"errors.dateTooFarInFuture": "Date can not be more than 2 weeks in the future",
-	"errors.minUsersExcludingYourself": "Must have at least {{min}} users excluding yourself",
+	"errors.minUsersExcludingYourself": "Must have at least 3 users excluding yourself",
 	"errors.usersMustBeUnique": "Users must be unique",
 	"errors.staffCannotBeAuthor": "The tournament author is already an organizer",
 	"errors.divBothOrNeither": "Both min and max div must be set or neither",
