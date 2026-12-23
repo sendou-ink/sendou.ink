@@ -30,6 +30,10 @@
 		background-color: var(--color-bg);
 		border-radius: var(--radius-box) var(--radius-box) 0 0;
 		animation: slide-up 200ms ease-out;
+
+		@media (prefers-reduced-motion: reduce) {
+			animation: none;
+		}
 	}
 
 	&::backdrop {
@@ -38,6 +42,10 @@
 		background-color: rgba(0, 0, 0, 0.25);
 		backdrop-filter: blur(10px);
 		animation: fade-in 200ms ease-out;
+
+		@media (prefers-reduced-motion: reduce) {
+			animation: none;
+		}
 	}
 }
 
