@@ -22,7 +22,7 @@ export class Routine {
 		try {
 			await this.func();
 		} catch (error) {
-			logger.error(`Error running routine ${this.name}: ${error}`);
+			logger.error(`Error running routine ${this.name}:`, error);
 			return false;
 		}
 		const endTime = performance.now();
