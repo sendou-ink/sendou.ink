@@ -1,5 +1,6 @@
 import * as R from "remeda";
-import { tierOfOrdinal } from "~/features/mmr/mmr-utils";
+import { HALF_TIERS } from "~/features/mmr/mmr-constants";
+import { halfTierIndex, tierOfOrdinal } from "~/features/mmr/mmr-utils";
 import type { SkillTierInterval } from "~/features/mmr/tiered.server";
 import type { PlayerResult } from "~/features/sendouq-match/core/PlayerResults";
 import {
@@ -18,15 +19,6 @@ import type {
 } from "../feed-types";
 
 const DAY = 24 * 60 * 60;
-const TIER_ORDER = [
-	"IRON",
-	"BRONZE",
-	"SILVER",
-	"GOLD",
-	"PLATINUM",
-	"DIAMOND",
-	"LEVIATHAN",
-];
 
 export interface SqPlay {
 	source: "SQ";
@@ -232,7 +224,7 @@ export function closeRivalry(enemies: PlayerResult[]) {
 	);
 }
 
-/** Position on the ladder where each plus tier is its own step, e.g. Diamond+ is one above Diamond. */
-export function tierRank(tier: { name: string; isPlus: boolean }) {
-	return TIER_ORDER.indexOf(tier.name) * 2 + (tier.isPlus ? 1 : 0);
+/** Steps above Iron on the tier ladder, higher is better and each plus tier is its own step, e.g. Diamond+ is one above Diamond. */
+export function tierRank(tier: FeedTier) {
+	return HALF_TIERS.length - 1 - halfTierIndex(tier);
 }

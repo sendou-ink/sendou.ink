@@ -1,5 +1,6 @@
 import type { SidebarStream } from "~/features/core/streams/streams.server";
-import { TIERS, type TierName } from "~/features/mmr/mmr-constants";
+import type { TierName } from "~/features/mmr/mmr-constants";
+import { halfTierIndex } from "~/features/mmr/mmr-utils";
 import type { TournamentTierNumber } from "~/features/tournament/core/tiering";
 import { databaseTimestampNow } from "~/utils/dates";
 
@@ -57,9 +58,7 @@ export function sendouQTierToScore(tier: {
 	name: TierName;
 	isPlus: boolean;
 }): number {
-	const baseIndex = TIERS.findIndex((t) => t.name === tier.name);
-	if (baseIndex === -1) return 9;
-	return Math.min(9, baseIndex * 2 + (tier.isPlus ? 1 : 2));
+	return Math.min(9, halfTierIndex(tier) + 1);
 }
 
 const X_RANK_SCORES = [

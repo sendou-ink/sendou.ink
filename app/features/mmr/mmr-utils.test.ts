@@ -4,6 +4,7 @@ import { NEW_PLAYER_RATING } from "./mmr-constants";
 import {
 	competitionRanks,
 	defaultOrdinal,
+	halfTierIndex,
 	ordinalToSp,
 	rate,
 	tierOfOrdinal,
@@ -26,6 +27,26 @@ describe("tierOfOrdinal", () => {
 		const tier = tierOfOrdinal(INTERVALS, ordinal);
 
 		expect(`${tier.name}${tier.isPlus ? "+" : ""}`).toBe(expected);
+	});
+});
+
+describe("halfTierIndex", () => {
+	test.each([
+		{
+			why: "Leviathan+ is the best",
+			name: "LEVIATHAN",
+			isPlus: true,
+			index: 0,
+		},
+		{
+			why: "a tier is one below its plus",
+			name: "GOLD",
+			isPlus: false,
+			index: 7,
+		},
+		{ why: "Iron is the worst", name: "IRON", isPlus: false, index: 13 },
+	] as const)("$why", ({ name, isPlus, index }) => {
+		expect(halfTierIndex({ name, isPlus })).toBe(index);
 	});
 });
 

@@ -1,15 +1,13 @@
-import { TIERS } from "~/features/mmr/mmr-constants";
+import { HALF_TIERS } from "~/features/mmr/mmr-constants";
+import { halfTierIndex } from "~/features/mmr/mmr-utils";
 import type { TieredSkill } from "~/features/mmr/tiered.server";
 import { invariant } from "~/utils/invariant";
 import type { TierDifference } from "../q-types";
 
-const ALL_TIERS_ORDERED = TIERS.flatMap((tier) => [
-	{ name: tier.name, isPlus: true },
-	{ name: tier.name, isPlus: false },
-]).reverse();
-const TIERS_ORDERED_WITHOUT_LEVIATHAN = ALL_TIERS_ORDERED.filter(
-	(tier) => tier.name !== "LEVIATHAN",
-);
+const BEST_INDEX_WITHOUT_LEVIATHAN = halfTierIndex({
+	name: "DIAMOND",
+	isPlus: true,
+});
 
 export function tierDifferenceToRangeOrExact({
 	ourTier,
@@ -24,8 +22,6 @@ export function tierDifferenceToRangeOrExact({
 		return { type: "exact", diff: 0, tier: structuredClone(ourTier) };
 	}
 
-	const tiers = orderedTiers(isAccurateTiers);
-
 	const tier1Idx = getTierIndex(ourTier, isAccurateTiers);
 	const tier2Idx = getTierIndex(theirTier, isAccurateTiers);
 	invariant(tier1Idx !== null, "tier1 not found");
@@ -33,37 +29,38 @@ export function tierDifferenceToRangeOrExact({
 
 	const idxDiff = Math.abs(tier1Idx - tier2Idx);
 
-	const lowerBound = tier1Idx - idxDiff;
-	const upperBound = tier1Idx + idxDiff;
+	const lowerTierIdx = tier1Idx + idxDiff;
+	const upperTierIdx = tier1Idx - idxDiff;
 
-	if (lowerBound < 0 || upperBound >= tiers.length) {
+	if (
+		lowerTierIdx >= HALF_TIERS.length ||
+		upperTierIdx < bestTierIndex(isAccurateTiers)
+	) {
 		return { type: "exact", diff: idxDiff, tier: structuredClone(theirTier) };
 	}
-
-	const lowerTier = tiers[lowerBound];
-	const upperTier = tiers[upperBound];
 
 	return {
 		type: "range",
 		diff: [-idxDiff, idxDiff],
-		range: [structuredClone(lowerTier), structuredClone(upperTier)],
+		range: [
+			structuredClone(HALF_TIERS[lowerTierIdx]),
+			structuredClone(HALF_TIERS[upperTierIdx]),
+		],
 	};
 }
 
-/** Position of the tier in the best-first tier list (Leviathan left out unless tiers are accurate), null if not found. */
+/** Position of the tier in the best-first {@link HALF_TIERS}, `null` without a tier or for Leviathan while tiers are not accurate. */
 export function getTierIndex(
 	tier: TieredSkill["tier"] | null | undefined,
 	isAccurateTiers: boolean,
 ) {
 	if (!tier) return null;
 
-	const index = orderedTiers(isAccurateTiers).findIndex(
-		(t) => t.name === tier.name && t.isPlus === tier.isPlus,
-	);
+	const index = halfTierIndex(tier);
 
-	return index === -1 ? null : index;
+	return index < bestTierIndex(isAccurateTiers) ? null : index;
 }
 
-function orderedTiers(isAccurateTiers: boolean) {
-	return isAccurateTiers ? ALL_TIERS_ORDERED : TIERS_ORDERED_WITHOUT_LEVIATHAN;
+function bestTierIndex(isAccurateTiers: boolean) {
+	return isAccurateTiers ? 0 : BEST_INDEX_WITHOUT_LEVIATHAN;
 }
