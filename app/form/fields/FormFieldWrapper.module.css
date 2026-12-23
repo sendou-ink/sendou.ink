@@ -6,6 +6,11 @@
 	& select {
 		width: 100%;
 	}
+
+	& textarea {
+		field-sizing: content;
+		max-height: 60dvh;
+	}
 }
 
 .searchRoot {
