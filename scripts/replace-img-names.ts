@@ -1,26 +1,27 @@
+// usage: pnpm exec vite-node scripts/replace-img-names.ts [path to assets/img of the assets repo]
+
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { invariant } from "~/utils/invariant";
 import { logger } from "~/utils/logger";
+import { assetsImgFolderPaths } from "./utils";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const GEAR_IMAGES_DIR_PATH = path.join(
-	__dirname,
-	"..",
-	"public",
-	"static-assets",
-	"img",
-	"gear",
-);
 const GEAR_JSON_PATH = path.join(__dirname, "output", "gear.json");
+
+const GEAR_SLOTS = ["head", "clothes", "shoes"] as const;
 
 async function main() {
 	const gear = JSON.parse(fs.readFileSync(GEAR_JSON_PATH, "utf8"));
-	for (const gearSlot of ["head", "clothes", "shoes"] as const) {
-		const gearSlotDirPath = path.join(GEAR_IMAGES_DIR_PATH, gearSlot);
+	const gearSlotDirPaths = assetsImgFolderPaths(
+		GEAR_SLOTS.map((gearSlot) => path.join("gear", gearSlot)),
+	);
+
+	for (const [i, gearSlot] of GEAR_SLOTS.entries()) {
+		const gearSlotDirPath = gearSlotDirPaths[i];
 		const files = await fs.promises.readdir(gearSlotDirPath);
 
 		const type =
