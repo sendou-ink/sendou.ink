@@ -101,8 +101,7 @@
 		}
 	}
 
-	/* :not([name="text"]) workaround not to select textarea on map planner  */
-	textarea:not([name="text"]) {
+	textarea {
 		width: 100%;
 		min-height: 8rem;
 		padding: var(--field-padding);
@@ -477,16 +476,6 @@
 		}
 	}
 
-	@-moz-document url-prefix() {
-		input[type="date"],
-		input[type="datetime-local"],
-		input[type="month"],
-		input[type="time"],
-		input[type="week"] {
-			background-image: none;
-		}
-	}
-
 	input[type="color"] {
 		padding: calc(var(--field-size) / 8) var(--field-padding);
 
@@ -645,13 +634,6 @@
 
 		& img {
 			height: auto;
-		}
-	}
-
-	/* Hack to deal with Safari bug when the image is loading. See: https://stackoverflow.com/a/73466877 */
-	@media not all and (min-resolution: 0.001dpcm) {
-		img[loading="lazy"] {
-			clip-path: inset(0.5px);
 		}
 	}
 }

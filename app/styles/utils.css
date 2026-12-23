@@ -80,18 +80,6 @@
 		color: var(--color-success);
 	}
 
-	.color-warning {
-		color: var(--color-warning);
-	}
-
-	.color-error {
-		color: var(--color-error);
-	}
-
-	.color-info {
-		color: var(--color-info);
-	}
-
 	.bg {
 		background-color: var(--color-bg);
 	}
@@ -140,16 +128,8 @@
 		width: var(--s-6);
 	}
 
-	.w-24 {
-		width: var(--s-24);
-	}
-
 	.w-max {
 		width: max-content;
-	}
-
-	.p-1 {
-		padding: var(--s-1);
 	}
 
 	.py-4 {
@@ -162,10 +142,6 @@
 
 	.pl-4 {
 		padding-inline-start: var(--s-4);
-	}
-
-	.pt-0 {
-		padding-block-start: 0;
 	}
 
 	.pt-0-5 {
@@ -194,10 +170,6 @@
 
 	.mt-6 {
 		margin-block-start: var(--s-6);
-	}
-
-	.mt-12 {
-		margin-block-start: var(--s-12);
 	}
 
 	.mb-0 {
@@ -256,16 +228,8 @@
 		margin-inline: var(--s-2);
 	}
 
-	.my-1 {
-		margin-block: var(--s-1);
-	}
-
 	.my-2 {
 		margin-block: var(--s-2);
-	}
-
-	.my-3 {
-		margin-block: var(--s-3);
 	}
 
 	.my-4 {
@@ -362,10 +326,6 @@
 		justify-self: flex-end;
 	}
 
-	.justify-self-center {
-		justify-self: center;
-	}
-
 	.self-center {
 		align-self: center;
 	}
@@ -380,17 +340,6 @@
 
 	.flex-wrap {
 		flex-wrap: wrap;
-	}
-
-	.all-unset {
-		all: unset;
-	}
-
-	.focus-text-decoration {
-		&:focus-visible {
-			outline: none;
-			text-decoration: underline;
-		}
 	}
 
 	.label-no-spacing {
@@ -429,10 +378,6 @@
 
 		&.sm {
 			gap: var(--s-2);
-		}
-
-		&.sm-column {
-			column-gap: var(--s-2);
 		}
 
 		&.sm-plus {
@@ -498,10 +443,6 @@
 		font-weight: var(--weight-semi);
 		padding-block: var(--s-1);
 		padding-inline: var(--s-2);
-	}
-
-	html[dir="rtl"] .fix-rtl {
-		transform: rotate(180deg);
 	}
 
 	.clickable {
