@@ -26,6 +26,7 @@ import { useUnsavedChangesChecker } from "~/form/UnsavedChangesGuard";
 import { RENDERS_FIELD_ERRORS_KEY } from "~/form/utils";
 import { useHydrated } from "~/hooks/useHydrated";
 import { useHasRole } from "~/modules/permissions/hooks";
+import type { SendouRouteHandle } from "~/utils/remix.server";
 import { SUPPORT_PAGE } from "~/utils/urls";
 import { action } from "../actions/u.$identifier.edit-widgets.server";
 import { SelectedWidgetsEditor } from "../components/SelectedWidgetsEditor";
@@ -36,6 +37,10 @@ import { useUserPageLayoutData } from "../user-page-hooks";
 import styles from "./u.$identifier.edit-widgets.module.css";
 
 export { action, loader };
+
+export const handle: SendouRouteHandle = {
+	i18n: ["game-badges"],
+};
 
 type MaxWidgets = ReturnType<typeof maxWidgetsPerSlot>;
 

@@ -46,7 +46,6 @@ import { useAutoRerender } from "~/hooks/useAutoRerender";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { useMainContentWidth } from "~/hooks/useMainContentWidth";
 import { usePagination } from "~/hooks/usePagination";
-import type { GameBadgeId } from "~/modules/in-game-lists/game-badge-ids";
 import type {
 	MainWeaponId,
 	ModeShort,
@@ -90,9 +89,12 @@ const TrophyDisplay = React.lazy(() =>
 export function Widget({
 	widget,
 	user,
+	gameBadgeNames,
 }: {
 	widget: SerializeFrom<() => LoadedWidget>;
 	user: Pick<Tables["User"], "id" | "customUrl">;
+	/** Keyed by badge id */
+	gameBadgeNames: Record<string, string>;
 }) {
 	const { t } = useTranslation(["user", "badges", "team", "org", "lfg"]);
 	const { formatter: patronStartedAtFormatter } = useDateTimeFormat({
@@ -342,7 +344,7 @@ export function Widget({
 			case "game-badges":
 			case "game-badges-small":
 				return widget.data.length === 0 ? null : (
-					<GameBadgesDisplay badgeIds={widget.data} />
+					<GameBadgesDisplay badgeIds={widget.data} names={gameBadgeNames} />
 				);
 			case "friends":
 				return widget.data.length === 0 ? null : (
@@ -1138,34 +1140,32 @@ function FriendsWidget({
 	);
 }
 
-function GameBadgesDisplay({ badgeIds }: { badgeIds: string[] }) {
-	const { t } = useTranslation(["game-badges"]);
-
+function GameBadgesDisplay({
+	badgeIds,
+	names,
+}: {
+	badgeIds: string[];
+	names: Record<string, string>;
+}) {
 	return (
 		<div className={styles.gameBadgeGrid}>
-			{badgeIds.map((id) => {
-				const badgeId = id as GameBadgeId;
-				return (
-					<SendouPopover
-						key={id}
-						trigger={
-							<SendouButton
-								variant="minimal"
-								className={styles.gameBadgeButton}
-							>
-								<img
-									src={gameBadgeUrl(id)}
-									alt={t(`game-badges:${badgeId}`)}
-									className={styles.gameBadgeImage}
-									loading="lazy"
-								/>
-							</SendouButton>
-						}
-					>
-						{t(`game-badges:${badgeId}`)}
-					</SendouPopover>
-				);
-			})}
+			{badgeIds.map((id) => (
+				<SendouPopover
+					key={id}
+					trigger={
+						<SendouButton variant="minimal" className={styles.gameBadgeButton}>
+							<img
+								src={gameBadgeUrl(id)}
+								alt={names[id]}
+								className={styles.gameBadgeImage}
+								loading="lazy"
+							/>
+						</SendouButton>
+					}
+				>
+					{names[id]}
+				</SendouPopover>
+			))}
 		</div>
 	);
 }

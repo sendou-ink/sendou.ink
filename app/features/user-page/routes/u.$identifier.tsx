@@ -33,7 +33,7 @@ export const meta: MetaFunction<typeof loader> = (args) => {
 };
 
 export const handle: SendouRouteHandle = {
-	i18n: ["user", "badges", "game-badges"],
+	i18n: ["user", "badges"],
 	breadcrumb: ({ match }) => {
 		const data = match.loaderData as UserPageLoaderData | undefined;
 
