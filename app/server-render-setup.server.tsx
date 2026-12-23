@@ -6,15 +6,13 @@ import type { SendouRouteHandle } from "~/utils/remix.server";
 import { documentJsonPlugin } from "./glue/document-json.server";
 import { routerContextOf } from "./glue/middleware.server";
 import "./glue/request-locals";
-import { rootInput, rootQuery } from "./glue/root-data";
 import { pageInfosMatching } from "./glue/route-match";
-import type { RootLoaderData } from "./root-loader.server";
 import { routes } from "./routes";
 
 const dateFnsLocalesLoaded = loadAllDateFnsLocales();
 
 /**
- * Before rendering: the root data and the request's i18n instance for the app shell, and the matched
+ * Before rendering: the request's i18n instance for the app shell, and the matched
  * route modules loaded so their `handle` (breadcrumbs, namespaces…) is there synchronously.
  */
 const serverRenderSetup: StartServerRenderSetup = async (event) => {
@@ -30,9 +28,6 @@ const serverRenderSetup: StartServerRenderSetup = async (event) => {
 		),
 	);
 
-	event.locals.rootData = (await rootQuery(
-		rootInput(url.search),
-	)) as RootLoaderData;
 	event.locals.i18n = getI18nInstance(routerContextOf(event));
 	event.locals.i18nNamespaces = [
 		...new Set([

@@ -2,9 +2,9 @@
 
 import { reload } from "@solidjs/web";
 import { clearCombinedStreamsCache } from "~/features/core/streams/streams.server";
+import * as rootQueries from "~/features/layout/api/root-queries";
 import { defineFormMutation, defineMutation } from "~/form/mutation.server";
 import { resolveImageFields } from "~/form/parse.server";
-import { loaderRevalidationKey } from "~/glue/route-table";
 import { requireRole } from "~/modules/permissions/guards.server";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { id } from "~/utils/schema";
@@ -46,8 +46,8 @@ export const deleteExternalStream = defineMutation(id, async (streamId) => {
 function streamsChanged() {
 	clearCombinedStreamsCache();
 
-	// the sidebar's streams are part of the root's data
+	// the sidebar lists the streams
 	return reload({
-		revalidate: [queries.externalStreams.key, loaderRevalidationKey("root")],
+		revalidate: [queries.externalStreams.key, rootQueries.layoutData.key],
 	});
 }

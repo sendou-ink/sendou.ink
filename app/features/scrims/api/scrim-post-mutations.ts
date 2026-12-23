@@ -4,7 +4,6 @@ import { redirect, reload } from "@solidjs/web";
 import { add, sub } from "date-fns";
 import type * as v from "valibot";
 import * as Visibility from "~/features/associations/core/Visibility";
-import { refreshUser } from "~/features/auth/core/user-context.server";
 import * as Bans from "~/features/ban/core/Bans.server";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import { notify } from "~/features/notifications/core/notify.server";
@@ -315,7 +314,6 @@ export const saveFiltersAsDefault = defineMutation(
 		await UserRepository.updateOwnPreferences({
 			defaultScrimsFilters: filters,
 		});
-		await refreshUser();
 
 		return redirect(scrimsPage(), { revalidate: [queries.scrimFilters.key] });
 	},

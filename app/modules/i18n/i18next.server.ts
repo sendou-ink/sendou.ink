@@ -58,16 +58,16 @@ const i18nAsyncLocalStorage = new AsyncLocalStorage<I18nStore>();
 
 /**
  * Detects the site's language and the language of in-game names, then sets up the request-scoped i18next
- * instance behind {@link getLocale}. A language picked via search param is
+ * instance behind {@link getLocale}. A language picked via search param (of the page, for a root query read by it) is
  * remembered in a cookie. Without an explicit pick in-game names follow the site's language preferences, which
  * can have a game language even when the site has no translation for it.
  */
 export const i18nMiddleware: MiddlewareFunction<Response> = async (
-	{ request, context },
+	{ request, url, context },
 	next,
 ) => {
 	const cookieHeader = request.headers.get("Cookie");
-	const { lng, gameLng } = languageSearchParams.parse(request);
+	const { lng, gameLng } = languageSearchParams.parse(url);
 
 	const preferences = [
 		lng,
@@ -111,7 +111,7 @@ export const i18nMiddleware: MiddlewareFunction<Response> = async (
 	return response;
 };
 
-/** Route middleware rendering the whole request (the root loader included) in one language whatever the visitor's preferences, after {@link i18nMiddleware} ran. */
+/** Route middleware rendering the whole request (the root queries included) in one language whatever the visitor's preferences, after {@link i18nMiddleware} ran. */
 export function fixedLanguageMiddleware(
 	language: LanguageCode & GameLanguageCode,
 ): MiddlewareFunction<Response> {

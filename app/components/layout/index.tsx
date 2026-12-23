@@ -24,6 +24,7 @@ import * as FriendOrder from "~/features/friends/core/FriendOrder";
 import { useLiveFriendOrder } from "~/features/friends/friends-hooks";
 import { useGlobalStatus } from "~/features/global-status/GlobalStatusProvider";
 import * as layoutMutations from "~/features/layout/api/layout-mutations";
+import type { SitePreferences } from "~/features/layout/api/root-queries";
 import { useLayoutData } from "~/features/layout/LayoutDataProvider";
 import { OwnPresencePopover } from "~/features/presence/components/OwnPresencePopover";
 import { useMatches } from "~/glue/matches";
@@ -37,7 +38,6 @@ import { useUnseenFriendRequests } from "~/hooks/useUnseenFriendRequests";
 import { useVisualViewport } from "~/hooks/useVisualViewport";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParam } from "~/modules/search-params/hooks";
-import type { RootLoaderData } from "~/root-loader.server";
 import { generateIdenticon } from "~/utils/identicon";
 import type { Breadcrumb, SendouRouteHandle } from "~/utils/remix.server";
 import {
@@ -221,12 +221,12 @@ function useRevealNavOnStatusChange(revealNav: () => void) {
 
 export function Layout(props: {
 	children: JSX.Element;
-	data?: RootLoaderData;
+	sitePreferences: Pick<SitePreferences, "sidenavCollapsed" | "logoSeason">;
 }) {
 	const [sideNavCollapsed, setSideNavCollapsed] = useSideNavCollapsed(
-		() => props.data?.sidenavCollapsed ?? false,
+		() => props.sitePreferences.sidenavCollapsed,
 	);
-	const logoSeason = () => props.data?.logoSeason ?? null;
+	const logoSeason = () => props.sitePreferences.logoSeason;
 	const sideNavId = createUniqueId();
 	let sideNavElement: HTMLElement | undefined;
 	const [sideNavDrawerOpen, setSideNavDrawerOpen] = createSignal(false);
@@ -262,7 +262,7 @@ export function Layout(props: {
 
 	const isFrontPage = () => location.pathname === "/";
 
-	const adsShown = useAdsShown(() => props.data?.user);
+	const adsShown = useAdsShown();
 	const showLeaderboard = () =>
 		adsShown() && !location.pathname.includes("plans");
 
@@ -440,10 +440,8 @@ export function Layout(props: {
 						hoverPreviewDisabled={sideNavDrawerOpen()}
 					/>
 					<TopRightButtons
-						showSupport={Boolean(
-							props.data && !props.data?.user?.roles.includes("MINOR_SUPPORT"),
-						)}
-						isLoggedIn={Boolean(props.data?.user)}
+						showSupport={!user()?.roles.includes("MINOR_SUPPORT")}
+						isLoggedIn={Boolean(user())}
 					/>
 					<div id={NPROGRESS_ANCHOR_ID} aria-hidden="true" />
 				</header>
@@ -467,7 +465,7 @@ export function Layout(props: {
 	);
 }
 
-type LogoSeason = RootLoaderData["logoSeason"] | null;
+type LogoSeason = SitePreferences["logoSeason"];
 
 function SiteTitle(props: { logoSeason: LogoSeason }) {
 	const location = useLocation();

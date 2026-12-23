@@ -1,7 +1,7 @@
 import { subSeconds } from "date-fns";
 import { afterEach, describe, expect, test, vi } from "vitest";
+import type { LoggedInUser } from "~/features/auth/core/user";
 import { type LazyRouteModule, page } from "~/glue/route-table";
-import type { LoggedInUser } from "~/root-loader.server";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { renderRoutes } from "~/utils/test-render";
 import QReadyPage from "./q.ready";

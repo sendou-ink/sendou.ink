@@ -750,7 +750,7 @@ export async function waitForPOSTResponse(page: Page, cb: () => Promise<void>) {
 	return response;
 }
 
-/** A fetcher submission to a resource route (`/theme`, `/user-report/:id`), posted to the route's own URL. */
+/** A fetcher submission to a resource route (`/api/chat/*`), posted to the route's own URL. */
 function isResourceRoutePost(page: Page, request: Request) {
 	return (
 		request.resourceType() === "fetch" &&

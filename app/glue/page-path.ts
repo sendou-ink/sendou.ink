@@ -3,7 +3,7 @@
  * while its loaders are read, the current one otherwise. A loader read the server redirects to another
  * page (a layout sending a placeholder user's page to its results, the ban check sending every page to
  * `/suspended`) answered for its own page only, while the redirect's target may read the same cached
- * loader result (the root's, a shared layout's): it is dropped and read again for the target.
+ * result (a root query's, a shared layout's): it is dropped and read again for the target.
  */
 import { REVALIDATE_HEADER } from "@solidjs/web";
 import {
@@ -11,11 +11,12 @@ import {
 	decodeRedirectHeaderValue,
 	REDIRECT_HEADER,
 } from "@solidjs/web/server-functions";
+import { ROOT_QUERY_FUNCTIONS } from "~/features/layout/api/root-queries";
 import { encodePagePath, PAGE_PATH_HEADER } from "./page-path-header";
 import { reportIfStaleBuild } from "./stale-build";
 
 let navigationTarget: string | null = null;
-/** Loader server function id → the name of the `query` caching it. */
+/** Loader or root query server function id → the name of the `query` caching it. */
 const loaderQueryNames = new Map<string, string>();
 
 /** Runs `load`, which starts server function calls synchronously, on behalf of the page at `pagePath`. */
@@ -37,6 +38,10 @@ export function registerLoaderQuery(load: unknown, queryName: string) {
 
 /** Adds the page path header to server function calls and reports the ones refused as an older build's (`stale-build.ts`). Call once on the client, before hydration. */
 export function sendPagePathWithServerFunctionCalls() {
+	for (const { read, key } of ROOT_QUERY_FUNCTIONS) {
+		registerLoaderQuery(read, key);
+	}
+
 	configureServerFunctionsClient({
 		prepareRequest: (init) => {
 			(init.headers as Record<string, string>)[PAGE_PATH_HEADER] =

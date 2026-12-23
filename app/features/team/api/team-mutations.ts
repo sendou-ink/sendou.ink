@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect, reload } from "@solidjs/web";
-import { refreshUser } from "~/features/auth/core/user-context.server";
+import * as rootQueries from "~/features/layout/api/root-queries";
 import * as lfgQueries from "~/features/lfg/api/lfg-queries";
 import * as plansQueries from "~/features/map-planner/api/plans-queries";
 import * as ThemePalette from "~/features/theme/core/ThemePalette";
@@ -11,7 +11,6 @@ import {
 	fieldErrors,
 } from "~/form/mutation.server";
 import { resolveImageFields } from "~/form/parse.server";
-import { loaderRevalidationKey } from "~/glue/route-table";
 import { requirePermission } from "~/modules/permissions/guards.server";
 import { errorToastIfFalsy, notFoundIfNullish } from "~/utils/remix.server";
 import { teamPage } from "~/utils/urls";
@@ -57,7 +56,6 @@ export const createTeam = defineFormMutation(
 			name: values.name,
 			isMainTeam: currentTeamCount === 0,
 		});
-		await refreshUser();
 
 		return redirect(teamPage(team.customUrl), {
 			revalidate: ownTeamsChangedKeys(),
@@ -89,7 +87,6 @@ export const leaveTeam = defineMutation(
 			userId: user.id,
 			newOwnerUserId: newOwner?.id,
 		});
-		await refreshUser();
 
 		return reload({ revalidate: ownTeamsChangedKeys() });
 	},
@@ -102,7 +99,6 @@ export const makeMainTeam = defineMutation(
 		const team = await teamByCustomUrl(customUrl);
 
 		await TeamRepository.switchOwnMainTeam(team.id);
-		await refreshUser();
 
 		return reload({ revalidate: ownTeamsChangedKeys() });
 	},
@@ -117,11 +113,11 @@ export const deleteTeam = defineMutation(
 		requirePermission(team, "DELETE");
 
 		await TeamRepository.deleteById(team.id);
-		await refreshUser();
 
 		return redirect("/", {
 			revalidate: [
-				loaderRevalidationKey("root"),
+				rootQueries.viewer.key,
+				rootQueries.layoutData.key,
 				plansQueries.mapNoteTeams.key,
 				...LFG_KEYS,
 			],
@@ -186,7 +182,6 @@ export const editTeam = defineFormMutation(
 			avatarImgId: data.logo,
 			bannerImgId: data.banner,
 		});
-		await refreshUser();
 
 		return redirect(teamPage(updatedTeam.customUrl), {
 			revalidate: [...ownTeamsChangedKeys(), queries.teamEditForm.key],
@@ -344,7 +339,6 @@ export const joinTeam = defineMutation(
 			maxTeamsAllowed: maxTeamCount(user),
 			teamId: team.id,
 		});
-		await refreshUser();
 
 		return redirect(teamPage(team.customUrl), {
 			revalidate: ownTeamsChangedKeys(),
@@ -352,12 +346,13 @@ export const joinTeam = defineMutation(
 	},
 );
 
-/** What a change to the viewer's teams changes: the team's page, their main team in the root's user, the map planner's
- * note teams and LFG. */
+/** What a change to the viewer's teams changes: the team's page, their main team, the teams in the top nav's menu, the
+ * map planner's note teams and LFG. */
 function ownTeamsChangedKeys() {
 	return [
 		queries.teamLayout.key,
-		loaderRevalidationKey("root"),
+		rootQueries.viewer.key,
+		rootQueries.layoutData.key,
 		plansQueries.mapNoteTeams.key,
 		...LFG_KEYS,
 	];

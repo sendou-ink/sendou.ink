@@ -417,9 +417,8 @@ export function useOwnCustomImages() {
 }
 
 /**
- * Revalidates the loaders on screen the way a broadcast revalidation does in the React build: the
- * root loader's app shell data is kept fresh by its own events and polling so it is skipped (its
- * `shouldRevalidate`), as are the loaders the revalidation's scope can't have changed. The queries of
+ * Revalidates the loaders on screen, but not the ones the revalidation's scope can't have changed, nor
+ * the root queries: the app shell's data is kept fresh by its own events and polling. The queries of
  * {@link useLiveQueries} are revalidated with them.
  */
 function useRevalidateLoaders() {
@@ -427,7 +426,7 @@ function useRevalidateLoaders() {
 
 	return () => {
 		const keys = matches()
-			.filter((match) => match.id !== "root" && match.data !== undefined)
+			.filter((match) => match.data !== undefined)
 			// a query's key is its name followed by its arguments, `[` keeps the
 			// prefix match from reaching the nested routes' queries
 			.map((match) => `${match.id}[`);

@@ -156,7 +156,6 @@ type BaseFormProps<T extends v.ObjectEntries> = {
 	/** Styling of the submit button, for forms embedded somewhere the default button is too heavy. */
 	submitButtonVariant?: SendouButtonProps["variant"];
 	submitButtonSize?: SendouButtonProps["size"];
-	revalidateRoot?: boolean;
 	/** Replaces the default layout classes entirely, so `fullWidth` has no effect when set. */
 	class?: string;
 	/** Opts out of the default centered max-width layout to fill the parent. */
@@ -282,7 +281,6 @@ function SendouFormInner(props: AnyFormProps) {
 			{
 				...values,
 				[RENDERS_FIELD_ERRORS_KEY]: true,
-				...(props.revalidateRoot ? { revalidateRoot: true } : {}),
 			},
 			{
 				method: "post",

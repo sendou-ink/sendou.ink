@@ -1,13 +1,13 @@
 import type { JSX } from "@solidjs/web";
 import { type Accessor, createContext, createMemo, useContext } from "solid-js";
 import { TAB_KEYS } from "~/components/match-page/MatchTabs";
+import type { LoggedInUser } from "~/features/auth/core/user";
 import { useUser } from "~/features/auth/core/user";
 import { useTournament } from "~/features/tournament/tournament-context";
 import * as PickBan from "~/features/tournament-bracket/core/PickBan";
 import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import { tournamentTeamToActiveRosterUserIds } from "~/features/tournament-bracket/tournament-bracket-utils";
 import { useMutation } from "~/hooks/useMutation";
-import type { LoggedInUser } from "~/root-loader.server";
 import * as mutations from "./api/tournament-match-mutations";
 import type {
 	TournamentMatchQueryData,

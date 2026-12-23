@@ -59,7 +59,7 @@ export function fromRouterMiddleware(middleware: any): StartMiddleware {
 /**
  * The page URL a loader read (`/_server/data/<id>`) or action call (`/_server/<id>`) is made for, which
  * middleware such as the ban check's open paths decide by. Only taken from the request's page path header
- * when the function called is the loader or action of a route on that page (the root's loader being on
+ * when the function called is the loader or action of a route on that page or a root query (read on
  * every page), so a claimed page can't lend its exemption to another page's functions. The request's own
  * URL otherwise.
  */
@@ -79,13 +79,13 @@ async function pageUrlOfRouteCall(request: Request, url: URL) {
 }
 
 async function routeFunctionsOfPage(pathname: string) {
-	const [{ routes }, rootRemote] = await Promise.all([
+	const [{ routes }, { ROOT_QUERY_FUNCTIONS }] = await Promise.all([
 		import("~/routes"),
-		import("~/root.remote"),
+		import("~/features/layout/api/root-queries"),
 	]);
 
 	return [
-		rootRemote.load,
+		...ROOT_QUERY_FUNCTIONS.map(({ read }) => read),
 		...pageInfosMatching(routes, pathname).flatMap((info) => [
 			info.load,
 			info.act,
@@ -93,8 +93,8 @@ async function routeFunctionsOfPage(pathname: string) {
 	];
 }
 
-function serverFunctionId(load: unknown) {
-	return (load as { id?: unknown } | undefined)?.id;
+function serverFunctionId(fn: unknown) {
+	return (fn as { id?: unknown } | undefined)?.id;
 }
 
 /**

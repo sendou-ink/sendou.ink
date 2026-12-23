@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
+import type { LoggedInUser } from "~/features/auth/core/user";
 import type { UserCardData } from "~/features/user-card/user-card-types";
-import type { LoggedInUser } from "~/root-loader.server";
 import { render } from "~/utils/test-render";
 import { FriendMenu } from "./FriendMenu";
 

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
+import type { LoggedInUser } from "~/features/auth/core/user";
 import type { ServerEvent } from "~/features/events/events-types";
 import { useFetcher } from "~/glue/fetcher";
-import type { LoggedInUser } from "~/root-loader.server";
 import { getSessionId } from "~/utils/session-id";
 import { render } from "~/utils/test-render";
 import {

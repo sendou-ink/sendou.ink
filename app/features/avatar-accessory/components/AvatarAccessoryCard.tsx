@@ -1,15 +1,11 @@
-import { createSignal, For, Show } from "solid-js";
+import { createSignal, For, onFlush, Show } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
 import { Download } from "~/components/icons/lucide";
-import { useActionSubmit } from "~/hooks/useActionSubmit";
+import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import {
-	AVATAR_ACCESSORY_DOWNLOAD_URL,
-	AVATAR_ACCESSORY_URL,
-	avatarUrl,
-} from "~/utils/urls";
-import { avatarAccessoryActionSchema } from "../avatar-accessory-schemas";
+import { AVATAR_ACCESSORY_DOWNLOAD_URL, avatarUrl } from "~/utils/urls";
+import * as mutations from "../api/avatar-accessory-mutations";
 import * as AvatarAccessory from "../core/AvatarAccessory";
 import styles from "./AvatarAccessoryCard.module.css";
 import { AccessoryLayer, AvatarAccessoryEditor } from "./AvatarAccessoryEditor";
@@ -32,12 +28,10 @@ export function AvatarAccessoryCard(props: AvatarAccessoryCardProps) {
 	const { t } = useTranslation(["user"]);
 	const [editing, setEditing] =
 		createSignal<AvatarAccessory.AvatarAccessoryId | null>(null);
-	const { submit, state } = useActionSubmit(avatarAccessoryActionSchema, {
-		action: AVATAR_ACCESSORY_URL,
-		encType: "application/json",
-	});
+	const wear = useMutation(mutations.wearAvatarAccessory);
+	const takeOff = useMutation(mutations.takeOffAvatarAccessory);
 
-	const isSubmitting = () => state() !== "idle";
+	const isSubmitting = () => wear.pending() || takeOff.pending();
 
 	return (
 		<section class={styles.card} data-testid="avatar-accessory-card">
@@ -104,9 +98,7 @@ export function AvatarAccessoryCard(props: AvatarAccessoryCardProps) {
 											size="miniscule"
 											variant="outlined"
 											isPending={isSubmitting()}
-											onClick={() =>
-												submit("TAKE_OFF", { revalidateRoot: true })
-											}
+											onClick={() => void takeOff()}
 										>
 											{t("user:avatarAccessory.takeOff")}
 										</SendouButton>
@@ -139,12 +131,9 @@ export function AvatarAccessoryCard(props: AvatarAccessoryCardProps) {
 								: AvatarAccessory.defaultPlacement(accessory())
 						}
 						onSave={(placement) => {
-							submit("WEAR", {
-								accessory: accessory(),
-								placement,
-								revalidateRoot: true,
-							});
-							setEditing(null);
+							void wear({ accessory: accessory(), placement });
+							// closes now, not once the mutation has landed
+							onFlush(() => setEditing(null));
 						}}
 						onClose={() => setEditing(null)}
 					/>

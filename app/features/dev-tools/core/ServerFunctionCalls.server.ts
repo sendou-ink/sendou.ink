@@ -40,9 +40,7 @@ function routeIdOf(functionId: string) {
 
 /** `/app/features/builds/routes/builds.$slug.remote.ts` → `features/builds/routes/builds.$slug`, as `routes.ts` ids them. */
 function routeIdOfRemoteModule(modulePath: string) {
-	const id = modulePath.replace(/^\/app\//, "").replace(/\.remote\.ts$/, "");
-
-	return id === "root" ? "root" : id;
+	return modulePath.replace(/^\/app\//, "").replace(/\.remote\.ts$/, "");
 }
 
 /** A loader call's argument is its `RemoteLoaderInput`: the path the route matched and the search it reads. */

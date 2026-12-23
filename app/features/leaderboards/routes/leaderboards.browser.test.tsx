@@ -1,6 +1,6 @@
 import { Loading } from "solid-js";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import type { LoggedInUser } from "~/root-loader.server";
+import type { LoggedInUser } from "~/features/auth/core/user";
 import { render } from "~/utils/test-render";
 import { leaderboardsSearchParams } from "../leaderboards-search-params";
 import LeaderboardsPage from "./leaderboards";

@@ -2,6 +2,7 @@ import clsx from "clsx";
 import { For, Show } from "solid-js";
 import { Plus } from "~/components/icons/lucide";
 import { newArtPage } from "~/features/art/art-urls";
+import type { LoggedInUser } from "~/features/auth/core/user";
 import { useUser } from "~/features/auth/core/user";
 import { useGlobalStatus } from "~/features/global-status/GlobalStatusProvider";
 import { helpdeskNewPage } from "~/features/helpdesk/helpdesk-urls";
@@ -10,7 +11,6 @@ import { plusSuggestionsNewPage } from "~/features/plus-suggestions/plus-suggest
 import { userNewBuildPage } from "~/features/user-page/user-page-urls";
 import { newVodPage } from "~/features/vods/vods-urls";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import type { LoggedInUser } from "~/root-loader.server";
 import {
 	CALENDAR_NEW_PAGE,
 	NEW_TEAM_PAGE,

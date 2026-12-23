@@ -39,9 +39,6 @@ export const resourceRoutes: Record<ResourcePattern, ResourceRouteEntry> = {
 	},
 	"/health": { load: () => import("./features/health/routes/health") },
 	"/sidenav": { load: () => import("./features/layout/routes/sidenav") },
-	"/avatar-accessory": {
-		load: () => import("./features/avatar-accessory/routes/avatar-accessory"),
-	},
 	"/avatar-accessory/download": {
 		load: () =>
 			import("./features/avatar-accessory/routes/avatar-accessory.download"),
@@ -62,9 +59,6 @@ export const resourceRoutes: Record<ResourcePattern, ResourceRouteEntry> = {
 	"/notifications/subscribe": {
 		load: () =>
 			import("./features/notifications/routes/notifications.subscribe"),
-	},
-	"/user-report/:id": {
-		load: () => import("./features/user-report/routes/user-report.$id"),
 	},
 	"/events.ics": {
 		load: () => import("./features/calendar/routes/events.ics"),
@@ -334,9 +328,8 @@ export const resourceRoutes: Record<ResourcePattern, ResourceRouteEntry> = {
 
 /**
  * The `middleware` of page routes (their own and their layouts'), by the page's full pattern. It wraps the
- * document render, the root loader included, e.g. `fixedLanguageMiddleware("en")` of the broadcast
- * overlays sets the document's language. A level 1 page's remote module passes the same middleware to its
- * loader and action.
+ * document render, the root queries included, e.g. `fixedLanguageMiddleware("en")` of the broadcast
+ * overlays sets the document's language.
  */
 export const pageMiddleware: Record<string, () => Promise<unknown[]>> = {
 	"/to/:id/register": timezone,

@@ -11,9 +11,9 @@ import {
 } from "solid-js";
 import { Config } from "~/config";
 import { useUser } from "~/features/auth/core/user";
+import type { SidebarData } from "~/features/layout/api/root-queries";
 import { isNavLinkActive } from "~/glue/nav-link";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import type { RootLoaderData } from "~/root-loader.server";
 import { navIconUrl, userPage } from "~/utils/urls";
 import { Avatar } from "../Avatar";
 import { SendouPopover } from "../elements/Popover";
@@ -137,7 +137,7 @@ const QUICK_ACCESS_PAGES: NavPage[] = [
 ];
 
 /** A team or organization of the logged in user */
-type Membership = NonNullable<RootLoaderData["sidebar"]>["teams"][number];
+type Membership = SidebarData["teams"][number];
 
 type ItemClickHandler = (
 	event: MouseEvent & { currentTarget: HTMLAnchorElement },

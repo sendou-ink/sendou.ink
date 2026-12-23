@@ -6,7 +6,7 @@ import type { FormRenderProps } from "~/form/SendouForm";
 import { useFormValue } from "~/form/SendouForm";
 import { useMatches } from "~/glue/matches";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { userReportPage } from "~/utils/urls";
+import * as mutations from "../api/user-report-mutations";
 import { INAPPROPRIATE_NICKNAME_CATEGORY } from "../user-report-constants";
 import { reportUserSchema } from "../user-report-schemas";
 import styles from "./ReportUserDialog.module.css";
@@ -17,7 +17,7 @@ type ReportFormFieldComponent = FormRenderProps<
 	typeof reportUserSchema.entries
 >["FormField"];
 
-/** Posts to the `/user-report/:id` resource route; re-reporting the same user overwrites the previous report. */
+/** Reports the user to the staff; re-reporting the same user overwrites the previous report. */
 export function ReportUserDialog(props: {
 	userId: number;
 	username: string;
@@ -33,8 +33,11 @@ export function ReportUserDialog(props: {
 		>
 			<SendouForm
 				schema={reportUserSchema}
-				action={userReportPage(props.userId)}
-				defaultValues={{ matchId: prefilledMatchId() }}
+				mutation={mutations.reportUser}
+				defaultValues={{
+					userId: props.userId,
+					matchId: prefilledMatchId(),
+				}}
 				hideSubmitButtonWhen={(values) =>
 					values.category === INAPPROPRIATE_NICKNAME_CATEGORY
 				}

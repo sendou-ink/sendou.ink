@@ -33,8 +33,6 @@ export interface RouteErrorValue {
 		data?: unknown;
 		/** An unexpected error's message and stack (the stack in development only). */
 		error?: { message: string; stack?: string };
-		/** Thrown by a route middleware while rendering the document, so (as in React Router) no loader ran. */
-		beforeLoaders?: boolean;
 	};
 }
 

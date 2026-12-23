@@ -67,14 +67,15 @@
 
 - forms are built with the `SendouForm` schema-based system: a valibot schema using field builders from `~/form/fields` generates both the UI and server-side validation, see [forms.mdx](./docs/site/src/content/docs/dev/forms.mdx)
 - form label/help translations go in `locales/en/forms.json`
-- actions are defined with `defineAction` (`~/form/define-action.server`), which parses route params (404 on failure) and the body (`fieldErrors` for SendouForm, error toast otherwise) before the handler runs, see [forms.mdx](./docs/site/src/content/docs/dev/forms.mdx); enforced by the `no-raw-actions` Biome plugin
-- fixed-field mutations (an `_action` plus hidden inputs) use `<ActionButton>` which type checks the action and fields against the route's action schema; real multi-input forms instead pass `schema` alongside `_action` to `SubmitButton`; enforced by the `no-raw-action-forms` Biome plugin
+- a form calls a mutation: `<SendouForm schema={xSchema} mutation={mutations.x}>`, defined with `defineFormMutation(schema, handler)` (`~/form/mutation.server`) in the feature's `api/*-mutations.ts`, which parses the values and answers invalid ones with the field errors the form shows, see [forms.mdx](./docs/site/src/content/docs/dev/forms.mdx)
+- a write without a form is a `defineMutation`, called with `useMutation(mutations.x)` from a button's `onClick` (`isPending={x.pending()}`) or the `onConfirm` of a `<FormWithConfirm>`
+- only resource routes still define actions, with `defineAction` (`~/form/define-action.server`); enforced by the `no-raw-actions` Biome plugin
 
 ## Routing
 
 - page routes are `page()` entries in `app/routes.ts`. A route module (`routes/x.tsx`) default exports the page (rendering `props.children` where child routes go) and may export `handle`, `meta` and `ErrorBoundary`; it never exports a loader or action
 - its loader (`loaders/x.server.ts`) and action (`actions/x.server.ts`) are reached through the route's `"use server"` module `routes/x.remote.ts`, whose `load`/`act` call them via `runLoader`/`runAction` (`~/glue/remote.server`). The `search` of the `page()` entry names the search params the loader reads (`"none"`, `"all"` or `searchKeys(definition)`), so other params change without refetching it
-- components read the data with `useLoaderData<typeof loader>()` / `useRouteLoaderData()` / `useMatches()` and submit with `<ActionButton>`, `useActionSubmit` or `useFetcher()` (all `~/glue/*`); never destructure loader data
+- components read the data with `useLoaderData<typeof loader>()` / `useMatches()` (`~/glue/matches`); never destructure loader data
 - server code takes `redirect`, `data` and the loader/action/middleware types from `~/utils/http`, never from a router package
 - resource routes (modules exporting only `loader`/`action`: the public API, `/sse`, auth callbacks…) are entries of `resourceRoutes` in `app/resource-routes.server.ts`, with their pattern also listed in `RESOURCE_PATTERNS` (or `DEV_RESOURCE_PATTERNS`) of `app/routes.ts` (the type check catches a mismatch); the same file's `pageMiddleware` lists the middleware of page routes that need one. The resource route middleware (`app/glue/resource-routes.server.ts`) serves them
 - `app/glue/` emulates React Router's loader/action model on Solid server functions: don't add glue that reimplements what Solid's router or server functions provide natively (single-flight etc.); new code moves toward native Solid primitives, see "Leaving the glue" in [solid.mdx](./docs/site/src/content/docs/dev/solid.mdx)
@@ -119,7 +120,7 @@
 ## Unit testing
 
 - library used for unit testing is Vitest
-- Vitest browser mode can be used to write tests for components: `*.browser.test.tsx` files mount with `render(() => <C />, { loaderData, user, path, rootData, wrapper })` (or `renderRoutes` for a route tree) from `~/utils/test-render` and query through the Vitest locators it returns. Reads lag writes, so `flush()` after a synchronous interaction before asserting. A Solid diagnostic printed during a test fails it
+- Vitest browser mode can be used to write tests for components: `*.browser.test.tsx` files mount with `render(() => <C />, { loaderData, user, path, wrapper })` (or `renderRoutes` for a route tree) from `~/utils/test-render` and query through the Vitest locators it returns. Reads lag writes, so `flush()` after a synchronous interaction before asserting. A Solid diagnostic printed during a test fails it
 - name a test after the behaviour it establishes, with no `"should "` prefix (`test("returns null for an unknown id")`)
 - `describe` takes the bare function name, except for files consumed through a `* as Module` import, where it takes `Module.fn` — the way callers write it
 - when a test is `input -> expected output` with no setup, make it a `test.each` table rather than a run of near-identical `test` blocks; give every row a short label (`$why`, `%s`) so a failure names the case

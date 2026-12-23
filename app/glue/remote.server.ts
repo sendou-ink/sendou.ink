@@ -6,8 +6,6 @@
  * a status, unexpected errors) becomes a {@link RouteErrorValue} the route's error boundary renders.
  */
 import { getRequestEvent, redirect } from "@solidjs/web";
-import { languageSearchParams } from "~/modules/i18n/i18n-search-params";
-import { i18nMiddleware } from "~/modules/i18n/i18next.server";
 import {
 	createRouterContextProvider,
 	type RouterContextProvider,
@@ -32,17 +30,10 @@ type LoaderArgs = {
 
 type AnyLoader = (args: any) => unknown;
 
-/** A React Router middleware of the route or its parents, `next` running the rest of the chain and the handler. */
-type RouteMiddleware = (
-	args: LoaderArgs,
-	next: () => Promise<unknown>,
-) => unknown;
-
-/** Calls a loader as React Router would for the page `input` describes, inside the route's `middleware`. */
+/** Calls a loader as React Router would for the page `input` describes. */
 export async function runLoader<T extends AnyLoader>(
 	loader: T,
 	input: RemoteLoaderInput,
-	middleware: readonly unknown[] = [],
 ): Promise<Awaited<ReturnType<T>> | RouteErrorValue> {
 	const url = pageUrl(`${loaderPathname(input)}${input.search}`);
 	const request = new Request(url, {
@@ -57,36 +48,21 @@ export async function runLoader<T extends AnyLoader>(
 		pattern: input.pathname,
 	};
 
-	let loaderReached = false;
 	try {
-		const result = await runWithRequestContext({ url }, () =>
-			withPageLanguage(args, () =>
-				runWithMiddleware(middleware as RouteMiddleware[], args, () => {
-					loaderReached = true;
-					return loader(args);
-				}),
-			),
-		);
+		const result = await runWithRequestContext({ url }, () => loader(args));
 
 		return asTransportValue(await unwrapResult(result)) as Awaited<
 			ReturnType<T>
 		>;
 	} catch (error) {
-		const value = await fromThrown(error, request);
-		// React Router runs no loader when a middleware throws, so the document has no root data either
-		if (!loaderReached && isDocumentRender()) {
-			value.__routeError.beforeLoaders = true;
-		}
-
-		return value;
+		return fromThrown(error, request);
 	}
 }
 
-/** Calls an action as React Router would for a submission from the page `input` names, inside the route's `middleware`. */
+/** Calls an action as React Router would for a submission from the page `input` names. */
 export async function runAction<T extends AnyLoader>(
 	action: T,
 	input: RemoteActionInput,
-	middleware: readonly unknown[] = [],
 ): Promise<Awaited<ReturnType<T>> | RouteErrorValue> {
 	const url = pageUrl(input.pagePath);
 	const request = new Request(url, {
@@ -103,13 +79,7 @@ export async function runAction<T extends AnyLoader>(
 	};
 
 	try {
-		const result = await runWithRequestContext({ url }, () =>
-			withPageLanguage(args, () =>
-				runWithMiddleware(middleware as RouteMiddleware[], args, () =>
-					action(args),
-				),
-			),
-		);
+		const result = await runWithRequestContext({ url }, () => action(args));
 
 		return asTransportValue(await unwrapResult(result)) as Awaited<
 			ReturnType<T>
@@ -117,65 +87,6 @@ export async function runAction<T extends AnyLoader>(
 	} catch (error) {
 		return fromThrown(error, request);
 	}
-}
-
-/**
- * Runs the middleware chain outermost first, the handler innermost, so request-scoped state a middleware
- * sets up (e.g. an `AsyncLocalStorage` run) surrounds the handler. A middleware returning a `Response`
- * without calling `next` short-circuits like a thrown one.
- */
-async function runWithMiddleware(
-	middleware: RouteMiddleware[],
-	args: LoaderArgs,
-	handler: () => unknown,
-): Promise<unknown> {
-	const run = async (index: number): Promise<unknown> => {
-		const current = middleware[index];
-		if (!current) return handler();
-
-		let nextCalled = false;
-		let nextResult: unknown;
-		const returned = await current(args, async () => {
-			nextCalled = true;
-			nextResult = await run(index + 1);
-			return nextResult;
-		});
-
-		if (nextCalled) return nextResult;
-		if (returned instanceof Response) throw returned;
-		return run(index + 1);
-	};
-
-	return run(0);
-}
-
-/**
- * The server function request ran `i18nMiddleware` with its own URL, so a language picked with the
- * page's `?lng=` / `?gameLng=` (which only the page URL carries) is detected and remembered here.
- */
-async function withPageLanguage(
-	args: LoaderArgs,
-	work: () => Promise<unknown>,
-): Promise<unknown> {
-	// a document request's middleware already saw the page URL
-	const { lng, gameLng } = languageSearchParams.parse(args.request);
-	if (isDocumentRender() || (!lng && !gameLng)) {
-		return work();
-	}
-
-	let result: unknown;
-	const response = await (i18nMiddleware as unknown as RouteMiddleware)(
-		args,
-		async () => {
-			result = await work();
-			return new Response(null);
-		},
-	);
-	if (response instanceof Response) {
-		applyResponseInit({ headers: response.headers });
-	}
-
-	return result;
 }
 
 /**

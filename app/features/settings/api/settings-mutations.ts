@@ -4,13 +4,13 @@ import { reload } from "@solidjs/web";
 import * as v from "valibot";
 import type { ChatCustomImageKind } from "~/db/tables";
 import type { UserPreferences } from "~/db/tables-json";
-import { refreshUser } from "~/features/auth/core/user-context.server";
 import * as weaponLandingQueries from "~/features/build-analyzer/api/weapon-landing-queries";
 import * as ChatCustomImageRepository from "~/features/chat/ChatCustomImageRepository.server";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import { CUSTOM_IMAGE_LIMITS } from "~/features/chat/chat-constants";
 import { uploadCustomChatImage } from "~/features/chat/custom-chat-image.server";
 import * as frontPageQueries from "~/features/front-page/api/front-page-queries";
+import * as rootQueries from "~/features/layout/api/root-queries";
 import * as lfgQueries from "~/features/lfg/api/lfg-queries";
 import * as MatchProfileRepository from "~/features/match-profile/MatchProfileRepository.server";
 import { resolveNotifications } from "~/features/notifications/core/resolve.server";
@@ -31,7 +31,6 @@ import {
 	defineMutation,
 	fieldErrors,
 } from "~/form/mutation.server";
-import { loaderRevalidationKey } from "~/glue/route-table";
 import { requireRole } from "~/modules/permissions/guards.server";
 import { isSupporter } from "~/modules/permissions/utils";
 import { errorToast, errorToastIfFalsy } from "~/utils/remix.server";
@@ -52,9 +51,6 @@ import {
 } from "../settings-schemas";
 import * as queries from "./settings-queries";
 
-// the logged in user, whose preferences and theme the whole app reads, comes with the root's data
-const ROOT_KEY = loaderRevalidationKey("root");
-
 /** Saves the viewer's custom theme, or clears it with `null`. For supporters only. */
 export const updateCustomTheme = defineMutation(
 	customThemeSchema,
@@ -66,9 +62,8 @@ export const updateCustomTheme = defineMutation(
 		await UserRepository.updateOwnCustomTheme(
 			newValue ? ThemePalette.build(newValue) : null,
 		);
-		await refreshUser();
 
-		return reload({ revalidate: [ROOT_KEY] });
+		return reload({ revalidate: [rootQueries.viewer.key] });
 	},
 );
 
@@ -147,7 +142,7 @@ export const updateMatchProfile = defineFormMutation(
 				lfgQueries.lfgPostForm.key,
 				frontPageQueries.viewerWeaponPool.key,
 				weaponLandingQueries.viewerWeaponPoolSplIds.key,
-				ROOT_KEY,
+				rootQueries.viewer.key,
 			],
 		});
 	},
@@ -302,9 +297,8 @@ export const deleteChatEmote = defineMutation(id, async (emoteId) => {
 
 async function updatePreferences(preferences: UserPreferences) {
 	await UserRepository.updateOwnPreferences(preferences);
-	await refreshUser();
 
-	return reload({ revalidate: [ROOT_KEY] });
+	return reload({ revalidate: [rootQueries.viewer.key] });
 }
 
 function emoteNameTaken() {

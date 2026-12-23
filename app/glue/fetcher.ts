@@ -42,7 +42,6 @@ import {
 	useReportActionError,
 } from "./matches";
 import { loadForPage } from "./page-path";
-import { rootInput, rootQuery } from "./root-data";
 import { isResourcePath, leafPageMatch } from "./route-match";
 import { loaderInput } from "./route-table";
 import { isRouteErrorValue, type RemoteActionInput } from "./types";
@@ -202,13 +201,7 @@ export function useFetcher<T = unknown>(
 				showResult(fetcherSlot, outcome.result);
 				if (outcome.revalidate) {
 					await runWithOwner(owner, () =>
-						revalidateAfterSubmission(
-							matches(),
-							body,
-							outcome.result,
-							location.search,
-							isRouting,
-						),
+						revalidateAfterSubmission(matches(), outcome.result, isRouting),
 					);
 				}
 			} else if (actionPath) {
@@ -226,13 +219,7 @@ export function useFetcher<T = unknown>(
 				const result = (await readJson(response)) as T;
 				showResult(fetcherSlot, result);
 				await runWithOwner(owner, () =>
-					revalidateAfterSubmission(
-						matches(),
-						body,
-						result,
-						location.search,
-						isRouting,
-					),
+					revalidateAfterSubmission(matches(), result, isRouting),
 				);
 			} else {
 				throw new Error("No action to submit to");
@@ -394,15 +381,12 @@ const loadedFetchers = new Set<() => void>();
 
 /**
  * Refetches the loaders on screen and reruns fetcher loads after a submission, as React Router
- * revalidates them after every action (a redirect's navigation included). The root's loader only
- * when the submission asks for it with `revalidateRoot`, and not the loaders the action's answer
- * says it can't have changed (its `revalidateScope`).
+ * revalidates them after every action (a redirect's navigation included), but not the loaders the action's
+ * answer says it can't have changed (its `revalidateScope`).
  */
 async function revalidateAfterSubmission(
 	matches: Match[],
-	body: RemoteActionInput["body"],
 	actionResult: unknown,
-	search: string,
 	isRouting: Accessor<boolean>,
 ) {
 	// the reloads write fetcher state, which the submitting component's scope must not
@@ -413,16 +397,10 @@ async function revalidateAfterSubmission(
 	// following the action's redirect, whose response the router's single-flight consumer already revalidated every query for
 	if (isRouting()) return;
 
-	const revalidateRoot =
-		body instanceof FormData
-			? body.get("revalidateRoot") === "true"
-			: body.revalidateRoot === true || body.revalidateRoot === "true";
-
 	const pages = matches
 		.slice(1)
 		.filter((match) => match.info?.loaderQuery && match.input);
 	const keys = pages.map((match) => match.info!.loaderQuery!.key);
-	if (revalidateRoot) keys.push(rootQuery.key);
 	// the queries of a level 2 layout around level 1 pages (the tournament's), refreshed as its loader was
 	keys.push(
 		...liveQueryKeys().filter(
@@ -433,10 +411,9 @@ async function revalidateAfterSubmission(
 
 	// the refetches revalidate() started (asking again joins them): done when they have landed
 	await settledOrNavigating(
-		Promise.allSettled([
-			...pages.map((match) => match.info!.loaderQuery!(match.input!)),
-			...(revalidateRoot ? [rootQuery(rootInput(search))] : []),
-		]),
+		Promise.allSettled(
+			pages.map((match) => match.info!.loaderQuery!(match.input!)),
+		),
 		isRouting,
 	);
 }

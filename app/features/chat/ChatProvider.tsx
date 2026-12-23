@@ -12,6 +12,7 @@ import {
 	Show,
 	useContext,
 } from "solid-js";
+import type { LoggedInUser } from "~/features/auth/core/user";
 import { eventsClient } from "~/features/events/events-client";
 import {
 	useEventStreamCatchUp,
@@ -25,7 +26,6 @@ import { useExternalStore } from "~/hooks/useExternalStore";
 import { useHydrated } from "~/hooks/useHydrated";
 import { useLayoutSize } from "~/hooks/useLayoutSize";
 import { useSearchParam } from "~/modules/search-params/hooks";
-import type { LoggedInUser } from "~/root-loader.server";
 import {
 	type ChatSnapshot,
 	chatClient,
@@ -104,7 +104,7 @@ export function useChatContext(): ChatContextValue | null {
 
 export function ChatProvider(props: {
 	user?: LoggedInUser | null;
-	/** The user's rooms as the root loader served them. */
+	/** The user's rooms as the `chatRoomList` query served them. */
 	roomList?: ChatRoomListItem[];
 	children: JSX.Element;
 }) {
@@ -136,9 +136,8 @@ function ChatProviderInner(props: {
 	const hydrated = useHydrated();
 	const layoutSize = useLayoutSize();
 	const routeRooms = useCurrentRouteChatRooms();
-	// the root loader data is a store, the chat client takes plain data; a root
-	// revalidation handing over an equal list doesn't reach the client
-	const roomList = createMemo(() => deep(props.roomList), {
+	// a revalidation handing over an equal list doesn't reach the client
+	const roomList = createMemo(() => props.roomList, {
 		equals: isDeepEqual,
 	});
 

@@ -193,12 +193,6 @@ export function notFound(): RouteDefinition {
 	};
 }
 
-/** The revalidation key of a route's loader (every input of it), for a mutation to refresh the route's loader data. */
-export function loaderRevalidationKey(routeId: string) {
-	// the router splits keys at commas, which the input's JSON has: a prefix ending before it
-	return `${routeId}[`;
-}
-
 /** The input the route's loader is called with on the page of the given params and search. */
 export function loaderInput(
 	info: Pick<PageRouteInfo, "pattern" | "search">,

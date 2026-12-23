@@ -1,9 +1,9 @@
 import { useLocation } from "@solidjs/router";
 import { type Accessor, createEffect, Show } from "solid-js";
 import { Config } from "~/config";
+import { useUser } from "~/features/auth/core/user";
 import { simulateAdsPersisted } from "~/features/dev-tools/dev-tools-persisted";
 import { usePersistedState } from "~/modules/persisted-state/hooks";
-import type { RootLoaderData } from "~/root-loader.server";
 import styles from "./Fuse.module.css";
 
 declare global {
@@ -21,9 +21,8 @@ export const FUSE_STICKY_FOOTER_SELECTOR =
 	".publift-widget-sticky_footer-container";
 
 /** Whether the page lays out ad slots: Fuse is enabled or the dev tools simulate ads, and the viewer isn't a supporter. */
-export function useAdsShown(
-	user: Accessor<RootLoaderData["user"] | undefined>,
-): Accessor<boolean> {
+export function useAdsShown(): Accessor<boolean> {
+	const user = useUser();
 	const isSimulating = useIsSimulatingAds();
 
 	return () => {

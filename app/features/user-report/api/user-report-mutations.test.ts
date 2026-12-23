@@ -1,43 +1,35 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as UserReportFactory from "~/db/seed/factories/UserReportFactory";
-import { assertResponseErrored, wrappedAction } from "~/utils/Test";
+import { assertResponseErrored, callMutationAnswer } from "~/utils/Test";
 import * as UserReportRepository from "../UserReportRepository.server";
 import { INAPPROPRIATE_NICKNAME_CATEGORY } from "../user-report-constants";
-import type { reportUserSchema } from "../user-report-schemas";
-import { action } from "./user-report.$id";
-
-const reportUserAction = wrappedAction<typeof reportUserSchema>({
-	action,
-	isJsonSubmission: true,
-});
+import * as mutations from "./user-report-mutations";
 
 const DESCRIPTION = "Throws matches on purpose";
 const NONEXISTENT_ID = 999_999;
 
-type ReportFields = Partial<Parameters<typeof reportUserAction>[0]>;
+type Answer = Response & { fieldErrors?: Record<string, string> };
+
+type ReportFields = Partial<Parameters<typeof mutations.reportUser>[0]>;
 
 const users = UserFactory.pool();
 const reporterId = () => users.id(1);
 const reportedId = () => users.id(2);
 
-describe("action", () => {
-	const report = (
-		actorId: number | undefined,
-		{
-			reportedUserId = reportedId(),
-			...fields
-		}: ReportFields & { reportedUserId?: number } = {},
-	) =>
-		reportUserAction(
-			{
-				category: "CHEATING",
-				description: DESCRIPTION,
-				matchId: null,
-				...fields,
-			},
-			{ user: actorId, params: { id: String(reportedUserId) } },
-		);
+describe("reportUser", () => {
+	const report = (actorId: number | undefined, fields: ReportFields = {}) =>
+		callMutationAnswer(
+			() =>
+				mutations.reportUser({
+					userId: reportedId(),
+					category: "CHEATING",
+					description: DESCRIPTION,
+					matchId: null,
+					...fields,
+				}),
+			{ user: actorId },
+		) as Promise<Answer>;
 
 	const reportsOf = async (userId: number) =>
 		(await UserReportRepository.findAllByReportedUserId(userId)).map(
@@ -56,7 +48,7 @@ describe("action", () => {
 	test("files a report of another user", async () => {
 		const response = await report(reporterId());
 
-		expect(response).toBeNull();
+		expect(response.fieldErrors).toBeUndefined();
 		expect(await reportsOf(reportedId())).toEqual([
 			{
 				reporterUserId: reporterId(),
@@ -85,26 +77,22 @@ describe("action", () => {
 	});
 
 	test("rejects a logged-out visitor", async () => {
-		await expect(report(undefined)).rejects.toThrow(
-			"Response thrown with status code: 401",
-		);
+		expect(await report(undefined)).toMatchObject({ status: 401 });
 
 		expect(await reportsOf(reportedId())).toEqual([]);
 	});
 
 	test("rejects reporting yourself", async () => {
-		const response = await report(reporterId(), {
-			reportedUserId: reporterId(),
-		});
+		const response = await report(reporterId(), { userId: reporterId() });
 
-		assertResponseErrored(response as Response, "Can't report yourself");
+		assertResponseErrored(response, "Can't report yourself");
 		expect(await reportsOf(reporterId())).toEqual([]);
 	});
 
 	test("rejects reporting a user who does not exist", async () => {
-		await expect(
-			report(reporterId(), { reportedUserId: NONEXISTENT_ID }),
-		).rejects.toThrow("Response thrown with status code: 404");
+		expect(
+			await report(reporterId(), { userId: NONEXISTENT_ID }),
+		).toMatchObject({ status: 404 });
 
 		expect(await reportsOf(NONEXISTENT_ID)).toEqual([]);
 	});
@@ -125,7 +113,7 @@ describe("action", () => {
 		async ({ fields, erroredField }) => {
 			const response = await report(reporterId(), fields);
 
-			expect(response?.fieldErrors[erroredField]).toBeTruthy();
+			expect(response.fieldErrors?.[erroredField]).toBeTruthy();
 			expect(await reportsOf(reportedId())).toEqual([]);
 		},
 	);

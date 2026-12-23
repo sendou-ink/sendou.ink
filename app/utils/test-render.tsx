@@ -1,6 +1,6 @@
 /**
  * `render` for browser tests of Solid components, the counterpart of `vitest-browser-react`'s: mounts the
- * component inside a memory router with fixed route matches (root data and the page's loader data) and the
+ * component inside a memory router with fixed route matches (the page's loader data) and the
  * logged in user, and returns Vitest locators for the document. Solid diagnostics printed while the test
  * runs fail it (`browser-test-setup.ts`).
  */
@@ -14,6 +14,7 @@ import { type JSX, render as solidRender } from "@solidjs/web";
 import { flush, Loading } from "solid-js";
 import { afterEach } from "vitest";
 import { page, utils } from "vitest/browser";
+import type { LoggedInUser } from "~/features/auth/core/user";
 import { UserProvider } from "~/features/auth/core/user";
 import { UserCardsProvider } from "~/features/user-card/UserCardsProvider";
 import {
@@ -21,7 +22,6 @@ import {
 	RouteMatchesProvider,
 	StaticMatchesProvider,
 } from "~/glue/matches";
-import type { LoggedInUser } from "~/root-loader.server";
 
 interface RenderOptions {
 	/** URL the memory router starts at, "/" by default. */
@@ -30,10 +30,8 @@ interface RenderOptions {
 	history?: "memory" | "browser";
 	/** Loader data of the page route, what `useLoaderData()` returns. */
 	loaderData?: Record<string, unknown>;
-	/** Id of the page route, for `useRouteLoaderData(id)`. */
+	/** Id of the page route, for `useMatches()`. */
 	routeId?: string;
-	/** Root loader data, what `useRouteLoaderData("root")` returns. */
-	rootData?: Record<string, unknown>;
 	user?: LoggedInUser;
 	/** Wraps the component, e.g. in a context provider. */
 	wrapper?: (props: { children: JSX.Element }) => JSX.Element;
@@ -50,7 +48,7 @@ export function render(ui: () => JSX.Element, options: RenderOptions = {}) {
 	const Wrapper = options.wrapper ?? ((props) => props.children);
 
 	const matches: Match[] = [
-		staticMatch("root", options.rootData ?? { user: options.user }),
+		staticMatch("root", undefined),
 		staticMatch(options.routeId ?? "test", options.loaderData),
 	];
 
@@ -71,13 +69,10 @@ export function render(ui: () => JSX.Element, options: RenderOptions = {}) {
  */
 export function renderRoutes(
 	routes: RouteDefinition[],
-	options: Pick<RenderOptions, "path" | "history" | "rootData" | "user"> = {},
+	options: Pick<RenderOptions, "path" | "history" | "user"> = {},
 ) {
 	return mount(routes, options, (props) => (
-		<RouteMatchesProvider
-			rootData={options.rootData ?? { user: options.user }}
-			rootHandle={{}}
-		>
+		<RouteMatchesProvider rootHandle={{}}>
 			<Loading>{props.children}</Loading>
 		</RouteMatchesProvider>
 	));

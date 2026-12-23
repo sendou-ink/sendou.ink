@@ -597,8 +597,8 @@ function VoiceChatInfo(props: {
 
 	const color = () => {
 		const languagesMatch =
-			// always green for yourself: root loaders don't reload until a full
-			// page refresh, so it could otherwise show red
+			// always green for yourself: the `viewer` query isn't read again until a
+			// change or a full page refresh, so it could otherwise show red
 			props.member.id === user()?.id ||
 			props.member.languages?.some((l) => user()?.languages.includes(l));
 

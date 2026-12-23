@@ -1,8 +1,8 @@
 import { createMemo, Show } from "solid-js";
 import { useUser } from "~/features/auth/core/user";
+import * as rootQueries from "~/features/layout/api/root-queries";
 import { SelectFormField } from "~/form/fields/SelectFormField";
 import { SendouForm } from "~/form/SendouForm";
-import { useRouteLoaderData } from "~/glue/matches";
 import {
 	type GameLanguageCode,
 	gameLanguages,
@@ -11,8 +11,10 @@ import {
 } from "~/modules/i18n/config";
 import { languageSearchParams } from "~/modules/i18n/i18n-search-params";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { useSearchParam } from "~/modules/search-params/hooks";
-import type { RootLoaderData } from "~/root-loader.server";
+import {
+	useLocationSearchParams,
+	useSearchParam,
+} from "~/modules/search-params/hooks";
 import { TRANSLATE_PAGE, translatePage } from "~/utils/urls";
 import * as mutations from "../api/settings-mutations";
 import * as queries from "../api/settings-queries";
@@ -119,9 +121,10 @@ function TranslationProgress(props: { language: string }) {
 
 function GameLanguageSelector() {
 	const { t } = useTranslation(["settings"]);
-	const rootData = useRouteLoaderData<RootLoaderData>("root") as
-		| RootLoaderData
-		| undefined;
+	const pickedLanguages = useLocationSearchParams(languageSearchParams);
+	const sitePreferences = createMemo(() =>
+		rootQueries.sitePreferences(pickedLanguages()),
+	);
 	const [, setGameLng] = useSearchParam(languageSearchParams, "gameLng");
 
 	const languageItems = gameLanguages.map((lang) => ({
@@ -139,7 +142,7 @@ function GameLanguageSelector() {
 			label={t("settings:locale.gameLanguage")}
 			bottomText={t("settings:locale.gameLanguage.bottomText")}
 			items={languageItems}
-			value={rootData?.gameLanguage ?? null}
+			value={sitePreferences().gameLanguage}
 			onChange={handleLanguageChange}
 		/>
 	);

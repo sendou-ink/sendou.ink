@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
+import type { LoggedInUser } from "~/features/auth/core/user";
 import type * as PlusSuggestionRepository from "~/features/plus-suggestions/PlusSuggestionRepository.server";
-import type { LoggedInUser } from "~/root-loader.server";
 import { databaseTimestampNow } from "~/utils/dates";
 import { render } from "~/utils/test-render";
 import { PlusSuggestionComments } from "./plus.suggestions";

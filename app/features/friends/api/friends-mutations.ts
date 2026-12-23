@@ -2,10 +2,10 @@
 
 import { reload, respond } from "@solidjs/web";
 import * as v from "valibot";
+import * as rootQueries from "~/features/layout/api/root-queries";
 import { resolveNotifications } from "~/features/notifications/core/resolve.server";
 import * as userCardFriendshipQueries from "~/features/user-card/api/user-card-friendship-queries";
 import { defineFormMutation, defineMutation } from "~/form/mutation.server";
-import { loaderRevalidationKey } from "~/glue/route-table";
 import { errorToast } from "~/utils/remix.server";
 import { id } from "~/utils/schema";
 import * as FriendRequests from "../core/FriendRequests.server";
@@ -128,5 +128,5 @@ function friendRequestKeys() {
 
 // the sidebar of every page lists the friends too
 function friendListKeys() {
-	return [queries.friendsPage.key, loaderRevalidationKey("root")];
+	return [queries.friendsPage.key, rootQueries.layoutData.key];
 }

@@ -4,7 +4,7 @@ import { redirect, reload } from "@solidjs/web";
 import * as v from "valibot";
 import * as AdminRepository from "~/features/admin/AdminRepository.server";
 import * as ModActionLogRepository from "~/features/admin/ModActionLogRepository.server";
-import { refreshUser } from "~/features/auth/core/user-context.server";
+import * as rootQueries from "~/features/layout/api/root-queries";
 import { clearTournamentDataCache } from "~/features/tournament-bracket/core/Tournament.server";
 import type { StoredWidget } from "~/features/user-page/core/widgets/types";
 import type { ImageFieldValue } from "~/form/image-field";
@@ -14,7 +14,6 @@ import {
 	fieldErrors,
 } from "~/form/mutation.server";
 import { resolveImageFields } from "~/form/parse.server";
-import { loaderRevalidationKey } from "~/glue/route-table";
 import { requireRole } from "~/modules/permissions/guards.server";
 import { isSupporter } from "~/modules/permissions/utils";
 import {
@@ -89,14 +88,14 @@ export const editProfile = defineFormMutation(
 		for (const tournamentId of editedUser.inGameNameUpdatedTournamentIds) {
 			clearTournamentDataCache(tournamentId);
 		}
-		await refreshUser();
 
 		return redirect(userPage(editedUser), {
 			revalidate: [
 				queries.userPageLayout.key,
 				queries.userWidgets.key,
 				queries.userProfileForm.key,
-				loaderRevalidationKey("root"),
+				rootQueries.viewer.key,
+				rootQueries.chatRoomList.key,
 			],
 		});
 	},

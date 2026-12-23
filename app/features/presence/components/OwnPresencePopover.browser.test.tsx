@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { page } from "vitest/browser";
-import type { LoggedInUser } from "~/root-loader.server";
+import type { LoggedInUser } from "~/features/auth/core/user";
 import { render } from "~/utils/test-render";
 import { PRESENCE_CHOICE_ROUTE } from "~/utils/urls";
 import type { PresenceChoice } from "../presence-types";

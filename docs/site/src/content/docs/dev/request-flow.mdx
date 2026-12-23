@@ -113,11 +113,11 @@ Every request, a page load, a server function call or a resource route, goes fir
 
 They resolve per request state once and keep it in an `AsyncLocalStorage`, which is why the code further down never passes the request around: `requireUser()` and `getUser()` take no arguments, `getViewerTimezone()` works anywhere on the server and an `errorToast()` thrown deep in a mutation knows which page to show it on. A server function call's own URL is its endpoint's, so the browser sends the page it is made for along (the `Sendou-Page-Path` header) and the middleware sees the page's URL.
 
-App wide request logic belongs here and not in the root loader, which resource routes and unmatched paths skip.
+App wide request logic belongs here and not in the root queries, which resource routes skip.
 
 `pageViewMiddleware` is the one that can end a request early: on every path change the browser sends a `GET` of the new path with a `Sendou-Page-View` header, which is counted under the pattern of the page route the path matches (`page-views:/u/:identifier/builds` and `page-users:…` for distinct logged in users in the `DailyCounter` table, bots left out) and answered with an empty 204 before anything renders. The page's own requests can't be counted instead: a client side navigation whose data is already cached sends none, while every revalidation sends one. A feature used without visiting its page can send the same report for that page (`reportPageView`): starting the scanner from the header counts as a view of `/scanner`.
 
-A document request then runs `server-render-setup.server.tsx` (the root data, the request's i18next instance, the matched route modules loaded so their `handle` is at hand) and renders the app. The render waits for every route's data before sending anything, so a query's 404, 401 or redirect sets the response's real status.
+A document request then runs `server-render-setup.server.tsx` (the request's i18next instance, the matched route modules loaded so their `handle` is at hand) and renders the app. The render waits for every route's data before sending anything, so a query's 404, 401 or redirect sets the response's real status.
 
 ## 3. Query
 

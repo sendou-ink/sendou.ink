@@ -44,14 +44,15 @@ import {
 import { Layout, NPROGRESS_ANCHOR_ID } from "./components/layout";
 import * as NavigationProgress from "./components/layout/navigation-progress";
 import { UnreadFavicon } from "./components/layout/UnreadFavicon";
-import { UserProvider } from "./features/auth/core/user";
+import { UserProvider, useUser } from "./features/auth/core/user";
 import { ChatProvider } from "./features/chat/ChatProvider";
 import { GlobalStatusProvider } from "./features/global-status/GlobalStatusProvider";
+import type { SitePreferences } from "./features/layout/api/root-queries";
+import * as rootQueries from "./features/layout/api/root-queries";
 import { LayoutDataProvider } from "./features/layout/LayoutDataProvider";
 import { NotificationsProvider } from "./features/notifications/NotificationsProvider";
 import {
 	isTheme,
-	Theme,
 	ThemeHead,
 	ThemeProvider,
 	useTheme,
@@ -63,7 +64,6 @@ import { VoiceCallHost } from "./features/voice/components/VoiceCallHost";
 import { UnsavedChangesGuard } from "./form/UnsavedChangesGuard";
 import { pendingFetchers } from "./glue/fetcher";
 import {
-	loaderDataView,
 	RenderErrorBoundary,
 	RouteErrorBoundary,
 	RouteMatchesProvider,
@@ -74,18 +74,15 @@ import { Meta } from "./glue/meta";
 import "./glue/request-locals";
 import { loadForPage } from "./glue/page-path";
 import { useResourceRouteNavigation } from "./glue/resource-navigation";
-import { rootInput, rootQuery } from "./glue/root-data";
 import { ServerIntlProvider } from "./hooks/intl/ServerIntl";
 import { useHydrated } from "./hooks/useHydrated";
 import { pendingMutations } from "./hooks/useMutation";
 import { useReloadOnStaleBuild } from "./hooks/useReloadOnNewDeploy";
-import {
-	ALWAYS_LOADED_NAMESPACES,
-	DEFAULT_LANGUAGE,
-} from "./modules/i18n/config";
+import { ALWAYS_LOADED_NAMESPACES } from "./modules/i18n/config";
+import { languageSearchParams } from "./modules/i18n/i18n-search-params";
 import { useChangeLanguage } from "./modules/i18n/useChangeLanguage";
 import { useTranslation } from "./modules/i18n/useTranslation";
-import type { RootLoaderData } from "./root-loader.server";
+import { useLocationSearchParams } from "./modules/search-params/hooks";
 import { resourcePatterns, routes } from "./routes";
 import { IS_E2E_TEST_RUN } from "./utils/e2e";
 import { metaTags } from "./utils/remix";
@@ -116,8 +113,6 @@ const ROOT_HANDLE: SendouRouteHandle = {
 // anchors the loading bar to the header (between the sidebars)
 NProgress.configure({ parent: `#${NPROGRESS_ANCHOR_ID}` });
 
-type DevFaviconColors = { fill: string; stroke: string };
-
 export const Router = createRouter({
 	routes,
 	preloadLinks: intentPreload(),
@@ -140,58 +135,52 @@ function rootMeta(args: { location: { pathname: string } }) {
 }
 
 function Root(props: { children: JSX.Element }) {
-	const location = useLocation();
 	useResourceRouteNavigation(routes, resourcePatterns);
-	// the page a read is made for: where the router is or is heading, a redirect's target included
-	let pagePath = "";
-	const input = createMemo(
-		() => {
-			pagePath = `${location.pathname}${location.search}`;
-			return rootInput(location.search);
-		},
-		{ equals: isDeepEqual },
+	const pickedLanguages = useLocationSearchParams(languageSearchParams);
+	const viewer = useRootQuery(() => rootQueries.viewer());
+	const sitePreferences = useRootQuery(() =>
+		rootQueries.sitePreferences(pickedLanguages()),
 	);
-	const rootDataValue = createMemo(() => {
-		const value = input();
+	const specifiedTheme = () => {
+		const theme = sitePreferences().theme;
 
-		return loadForPage(pagePath, () => rootQuery(value)) as Promise<
-			Record<string, unknown>
-		>;
-	});
-	const rootData = loaderDataView(rootDataValue) as unknown as RootLoaderData;
+		return isTheme(theme) ? theme : null;
+	};
 
 	return (
-		<RouteMatchesProvider
-			rootData={rootData as unknown as Record<string, unknown>}
-			rootHandle={ROOT_HANDLE}
-		>
-			<RootDocument data={rootData}>{props.children}</RootDocument>
+		<RouteMatchesProvider rootHandle={ROOT_HANDLE}>
+			<UserProvider user={viewer().user} customTheme={viewer().customTheme}>
+				<ThemeProvider
+					specifiedTheme={specifiedTheme()}
+					themeSource="user-preference"
+				>
+					<Document sitePreferences={sitePreferences()}>
+						<RootErrorBoundary>{props.children}</RootErrorBoundary>
+					</Document>
+				</ThemeProvider>
+			</UserProvider>
 		</RouteMatchesProvider>
 	);
 }
 
-/** The root layout, or the root error boundary without root data when a middleware threw before any loader ran. */
-function RootDocument(props: { data: RootLoaderData; children: JSX.Element }) {
-	const errorBoundary = useErrorBoundary();
-	const hasRootData = () => errorBoundary()?.beforeLoaders !== true;
-	// not inline: a ternary prop creates a memo on every read, under the reading owner, shifting hydration ids
-	const specifiedTheme = () => {
-		if (!hasRootData()) return Theme.DARK;
+/**
+ * Reads one of the {@link rootQueries} for the page the router is at or heading to (a redirect's target included),
+ * without reading it again as that page changes.
+ */
+function useRootQuery<T>(read: () => Promise<T>) {
+	const location = useLocation();
+	let pagePath = "";
+	const followPagePath = createMemo(() => {
+		pagePath = `${location.pathname}${location.search}`;
 
-		return isTheme(props.data.theme) ? props.data.theme : null;
-	};
-	const data = () => (hasRootData() ? props.data : undefined);
+		return null;
+	});
 
-	return (
-		<ThemeProvider
-			specifiedTheme={specifiedTheme()}
-			themeSource={hasRootData() ? "user-preference" : "static"}
-		>
-			<Document data={data()}>
-				<RootErrorBoundary>{props.children}</RootErrorBoundary>
-			</Document>
-		</ThemeProvider>
-	);
+	return createMemo(() => {
+		followPagePath();
+
+		return loadForPage(pagePath, read);
+	});
 }
 
 /** The root error boundary: the error page in place of the routes when no route below has a boundary for a loader's error. */
@@ -231,14 +220,18 @@ function RootErrorBoundary(props: { children: JSX.Element }) {
 	);
 }
 
-function Document(props: { children: JSX.Element; data?: RootLoaderData }) {
+function Document(props: {
+	children: JSX.Element;
+	sitePreferences: SitePreferences;
+}) {
+	const user = useUser();
 	const theme = useTheme();
 	const { i18n } = useTranslation();
 	const location = useLocation();
-	const locale = () => props.data?.locale ?? DEFAULT_LANGUAGE;
-	const gameLanguage = () => props.data?.gameLanguage ?? DEFAULT_LANGUAGE;
+	const locale = () => props.sitePreferences.locale;
+	const gameLanguage = () => props.sitePreferences.gameLanguage;
 	const customThemeStyle = useCustomThemeVars();
-	const adsShown = useAdsShown(() => props.data?.user);
+	const adsShown = useAdsShown();
 	const isBare = useIsBareRoute();
 
 	useChangeLanguage({ locale, gameLanguage });
@@ -246,14 +239,14 @@ function Document(props: { children: JSX.Element; data?: RootLoaderData }) {
 	useTriggerToasts();
 	usePageViewReporting();
 	useRevalidateOnStaleTimezone({
-		isLoggedIn: () => Boolean(props.data?.user),
-		serverTimezone: () => props.data?.intl.timezone,
+		isLoggedIn: () => Boolean(user()),
+		serverTimezone: () => props.sitePreferences.intl.timezone,
 	});
 
 	const htmlStyle = (): JSX.CSSProperties | undefined => {
 		const style = {
 			...Object.fromEntries(customThemeStyle()),
-			...(props.data?.user?.roles.includes("MINOR_SUPPORT")
+			...(user()?.roles.includes("MINOR_SUPPORT")
 				? { "--layout-fuse-bottom-height": "0px" }
 				: {}),
 		};
@@ -284,11 +277,9 @@ function Document(props: { children: JSX.Element; data?: RootLoaderData }) {
 					<body style={{ background: "transparent" }}>
 						{isOnAirPath(location.pathname) ? <BroadcastOnAirGuard /> : null}
 						{IS_E2E_TEST_RUN ? <HydrationTestIndicator /> : null}
-						<UserProvider user={props.data?.user}>
-							<ServerIntlProvider value={props.data?.intl}>
-								{props.children}
-							</ServerIntlProvider>
-						</UserProvider>
+						<ServerIntlProvider value={props.sitePreferences.intl}>
+							{props.children}
+						</ServerIntlProvider>
 					</body>
 				</html>
 			}
@@ -303,10 +294,7 @@ function Document(props: { children: JSX.Element; data?: RootLoaderData }) {
 			>
 				<head>
 					<meta charset="utf-8" />
-					{Config.fuseEnabled &&
-					// check for data so supporters don't see ads on error page
-					props.data &&
-					!props.data.user?.roles.includes("MINOR_SUPPORT") ? (
+					{Config.fuseEnabled && !user()?.roles.includes("MINOR_SUPPORT") ? (
 						<script
 							async
 							src="https://cdn.fuseplatform.net/publift/tags/2/4242/fuse.js"
@@ -329,41 +317,57 @@ function Document(props: { children: JSX.Element; data?: RootLoaderData }) {
 					<PWALinks />
 					<Fonts />
 					{/* where React hoisted `UnreadFavicon`'s link to */}
-					<link rel="icon" href={faviconHref(props.data?.devFaviconColors)} />
+					<link
+						rel="icon"
+						href={faviconHref(props.sitePreferences.devFaviconColors)}
+					/>
 					<HydrationScript />
 				</head>
 				<body>
 					{IS_E2E_TEST_RUN ? <HydrationTestIndicator /> : null}
-					<UserProvider user={props.data?.user}>
-						<ServerIntlProvider value={props.data?.intl}>
-							<SendouToastRegion />
-							<UnsavedChangesGuard />
-							<TranslationPreview />
-							{DevToolbar ? <DevToolbarMount Toolbar={DevToolbar} /> : null}
-							<MyFuse data={props.data} />
-							<UserCardsProvider>
-								<ChatProvider
-									user={props.data?.user}
-									roomList={props.data?.chatRoomList}
-								>
-									{props.data?.user ? <VoiceCallHost /> : null}
-									<NotificationsProvider user={props.data?.user}>
-										<UnreadFavicon
-											baseHref={faviconHref(props.data?.devFaviconColors)}
-										/>
-										<LayoutDataProvider data={props.data}>
-											<GlobalStatusProvider user={props.data?.user}>
-												<Layout data={props.data}>{props.children}</Layout>
-											</GlobalStatusProvider>
-										</LayoutDataProvider>
-									</NotificationsProvider>
-								</ChatProvider>
-							</UserCardsProvider>
-						</ServerIntlProvider>
-					</UserProvider>
+					<ServerIntlProvider value={props.sitePreferences.intl}>
+						<SendouToastRegion />
+						<UnsavedChangesGuard />
+						<TranslationPreview />
+						{DevToolbar ? <DevToolbarMount Toolbar={DevToolbar} /> : null}
+						<MyFuse />
+						<AppShell sitePreferences={props.sitePreferences}>
+							{props.children}
+						</AppShell>
+					</ServerIntlProvider>
 				</body>
 			</html>
 		</Show>
+	);
+}
+
+/** The page inside the site's layout and what lives as long as it: the chat, notifications and the data of the layout. */
+function AppShell(props: {
+	children: JSX.Element;
+	sitePreferences: SitePreferences;
+}) {
+	const user = useUser();
+	const chatRoomList = useRootQuery(() => rootQueries.chatRoomList());
+	const layoutData = useRootQuery(() => rootQueries.layoutData());
+
+	return (
+		<UserCardsProvider>
+			<ChatProvider user={user()} roomList={chatRoomList()}>
+				{user() ? <VoiceCallHost /> : null}
+				<NotificationsProvider user={user()}>
+					<UnreadFavicon
+						baseHref={faviconHref(props.sitePreferences.devFaviconColors)}
+					/>
+					<LayoutDataProvider data={layoutData()}>
+						<GlobalStatusProvider user={user()}>
+							<Layout sitePreferences={props.sitePreferences}>
+								{props.children}
+							</Layout>
+						</GlobalStatusProvider>
+					</LayoutDataProvider>
+				</NotificationsProvider>
+			</ChatProvider>
+		</UserCardsProvider>
 	);
 }
 
@@ -459,12 +463,12 @@ function useCustomThemeVars() {
 	return () => {
 		const styles: Map<string, number> = new Map();
 
-		for (const { isRoot, customTheme } of themes()) {
+		for (const { isOwn, customTheme } of themes()) {
 			if (!customTheme) continue;
 
 			for (const [key, value] of Object.entries(customTheme)) {
 				// Skips size and border variables for themes that arent the user's own
-				if (!isRoot && (key.includes("--_size") || key.includes("--_border")))
+				if (!isOwn && (key.includes("--_size") || key.includes("--_border")))
 					continue;
 				if (value === null) continue;
 
@@ -524,7 +528,7 @@ function HydrationTestIndicator() {
 	);
 }
 
-function faviconHref(devColors?: DevFaviconColors) {
+function faviconHref(devColors: SitePreferences["devFaviconColors"]) {
 	if (!devColors) return "/favicon.ico";
 
 	const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><rect x="2" y="2" width="28" height="28" rx="8" fill="${devColors.fill}" stroke="${devColors.stroke}" stroke-width="4" /></svg>`;
@@ -698,11 +702,11 @@ function PWALinks() {
 	);
 }
 
-function MyFuse(props: { data: RootLoaderData | undefined }) {
+function MyFuse() {
+	const user = useUser();
+
 	return (
-		<Show
-			when={props.data && !props.data.user?.roles.includes("MINOR_SUPPORT")}
-		>
+		<Show when={!user()?.roles.includes("MINOR_SUPPORT")}>
 			<Errored fallback={null}>
 				<FusePageInit />
 				<SimulatedStickyFooterAd />

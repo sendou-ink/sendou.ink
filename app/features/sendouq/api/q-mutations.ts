@@ -5,7 +5,6 @@ import * as v from "valibot";
 import * as AdminRepository from "~/features/admin/AdminRepository.server";
 import { refreshApiTokensCache } from "~/features/api-public/api-public-utils.server";
 import type { AuthenticatedUser } from "~/features/auth/core/user.server";
-import { refreshUser } from "~/features/auth/core/user-context.server";
 import * as Bans from "~/features/ban/core/Bans.server";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import { chatRoomChannel } from "~/features/events/events-types";
@@ -197,8 +196,6 @@ export const addFriendCode = defineFormMutation(
 
 			return redirect(SUSPENDED_PAGE);
 		}
-
-		await refreshUser();
 
 		return reload({ revalidate: "*" });
 	},

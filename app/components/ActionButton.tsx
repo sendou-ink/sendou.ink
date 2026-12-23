@@ -1,6 +1,6 @@
 import type { JSX } from "@solidjs/web";
 import { For, omit, Show } from "solid-js";
-import { type Fetcher, useFetcher } from "~/glue/fetcher";
+import { useFetcher } from "~/glue/fetcher";
 import { useFormAction } from "~/glue/form-action";
 import {
 	type ActionsOf,
@@ -12,6 +12,7 @@ import { SendouButton, type SendouButtonProps } from "./elements/Button";
 import { FormWithConfirm } from "./FormWithConfirm";
 import { SubmitButton } from "./SubmitButton";
 
+// XXX: goes with the helpdesk pages, the last ones submitting to a route action
 interface ActionButtonBaseProps<
 	TSchema extends AnySchema,
 	TAction extends ActionsOf<TSchema>,
@@ -22,8 +23,6 @@ interface ActionButtonBaseProps<
 	/** Defaults to the current route. */
 	formAction?: string;
 	formClassName?: string;
-	/** e.g. to share submitting state between buttons */
-	fetcher?: Fetcher<unknown>;
 	/** submits only after the user confirms via a dialog */
 	confirm?: {
 		dialogHeading: string;
@@ -66,12 +65,10 @@ export function ActionButton<
 		"fields",
 		"formAction",
 		"formClassName",
-		"fetcher",
 		"confirm",
 		"children",
 	);
-	const ownFetcher = useFetcher();
-	const fetcher = () => props.fetcher ?? ownFetcher;
+	const fetcher = useFetcher();
 	const formAction = useFormAction(() => props.formAction);
 
 	const fieldEntries = () =>
@@ -86,10 +83,18 @@ export function ActionButton<
 		event: SubmitEvent & { currentTarget: HTMLFormElement },
 	) => {
 		event.preventDefault();
-		void fetcher().submit(new FormData(event.currentTarget, event.submitter), {
+		void fetcher.submit(new FormData(event.currentTarget, event.submitter), {
 			method: "post",
 			action: props.formAction,
 		});
+	};
+
+	const submitConfirmed = () => {
+		// biome-ignore lint/plugin: the props are type checked against the schema
+		void fetcher.submit(
+			{ _action: props.action, ...Object.fromEntries(fieldEntries()) },
+			{ method: "post", action: props.formAction },
+		);
 	};
 
 	return (
@@ -110,7 +115,7 @@ export function ActionButton<
 					<SubmitButton
 						schema={props.schema}
 						_action={props.action}
-						state={fetcher().state()}
+						state={fetcher.state()}
 						{...buttonProps}
 					>
 						{props.children}
@@ -124,9 +129,7 @@ export function ActionButton<
 					description={confirm().description}
 					submitButtonText={confirm().submitButtonText}
 					submitButtonVariant={confirm().submitButtonVariant}
-					action={props.formAction}
-					fetcher={props.fetcher}
-					fields={[["_action", props.action], ...fieldEntries()]}
+					onConfirm={submitConfirmed}
 				>
 					<SendouButton {...buttonProps}>{props.children}</SendouButton>
 				</FormWithConfirm>

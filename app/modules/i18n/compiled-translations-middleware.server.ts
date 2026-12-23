@@ -28,6 +28,9 @@ const DATE_FNS_LOCALES: Partial<Record<string, string>> = {
 	zh: "zh-CN",
 };
 
+// Node's `fetch` and many proxies refuse a response with over 16 KB of headers
+const LINK_HEADER_MAX_LENGTH = 8_000;
+
 const HEAD_END = "</head>";
 const HEAD_END_BYTES = new TextEncoder().encode(HEAD_END);
 
@@ -77,9 +80,14 @@ export const compiledTranslationsMiddleware: StartMiddleware = async (
 		// the rewritten head is the first chunk out, and it tells the language
 		const reader = body.getReader();
 		const first = await reader.read();
-		if (language !== DEFAULT_LANGUAGE) {
-			headers.set("Link", pointAtLanguageCopies(linkHeader, language));
-		}
+		headers.set(
+			"Link",
+			cappedLinkHeader(
+				language === DEFAULT_LANGUAGE
+					? linkHeader
+					: pointAtLanguageCopies(linkHeader, language),
+			),
+		);
 		return new Response(prepend(first, reader), {
 			status: response.status,
 			statusText: response.statusText,
@@ -93,6 +101,16 @@ export const compiledTranslationsMiddleware: StartMiddleware = async (
 		headers,
 	});
 };
+
+/** The preloads that fit, stylesheets being first. The ones left out are in the document's head too. */
+function cappedLinkHeader(linkHeader: string) {
+	if (linkHeader.length <= LINK_HEADER_MAX_LENGTH) return linkHeader;
+
+	return linkHeader.slice(
+		0,
+		linkHeader.lastIndexOf(", <", LINK_HEADER_MAX_LENGTH),
+	);
+}
 
 /**
  * Hands the document up to and including `</head>` (where every asset URL is) to `rewrite` as text and

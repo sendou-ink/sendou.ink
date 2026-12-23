@@ -61,10 +61,9 @@ sendou.ink/
 │   ├── App.tsx -- The router and the root layout: HTML document, context providers, toasts
 │   ├── client-setup.ts -- Runs in the browser before hydration
 │   ├── middleware.server.ts -- Middleware every request goes through
-│   ├── root-loader.server.ts -- The root data loader (user, theme, locale, layout data)
 │   ├── resource-routes.server.ts -- Resource routes and page route middleware
 │   ├── routes.ts -- Route table
-│   ├── server-render-setup.server.tsx -- Runs before each server render (root data, i18n)
+│   ├── server-render-setup.server.tsx -- Runs before each server render (i18n, route modules)
 │   └── server-setup.server.ts -- Runs once per server start (cron routines, shutdown)
 ├── content/ -- Markdown files containing articles
 ├── docs/ -- Documentation to developers and users
@@ -276,7 +275,7 @@ There is a single `ChatProvider` mounted near the root, glue over the framework-
 
 Two things drive which rooms the client cares about:
 
-1) **The user's own rooms.** Every room the user participates in, resolved from the owning entity (SendouQ group/match, tournament match/team, scrim). The root loader serves the list with the page (`chatRoomList`) and `GET /api/chat/rooms` refetches it on events and reconnects. These show up in the chat list regardless of which page the user is on.
+1) **The user's own rooms.** Every room the user participates in, resolved from the owning entity (SendouQ group/match, tournament match/team, scrim). The `chatRoomList` root query serves the list with the page and `GET /api/chat/rooms` refetches it on events and reconnects. These show up in the chat list regardless of which page the user is on.
 2) **Route-exposed `chatRooms`.** A loader can expose `chatRooms: RouteChatRoom[]` in its returned data, built with `RouteChatRooms.resolve()` so the page arrives with each room as the sidebar lists it and, for rooms opening on arrival, its latest messages (no fetch after mount, no content shift). The provider reads this out of `useMatches()` and surfaces those rooms for the duration of the route being active — used for rooms the user is viewing but is not a participant of (e.g. a tournament match chat viewed by a TO). An `autoOpen` room is opened for the viewer, the rest are only listed in the chat sidebar (e.g. the private group chats of a SendouQ match, which staff may read but not post in). The loader decides who gets which rooms; the helper drops any the user may not view.
 
 Example loader:

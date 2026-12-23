@@ -1,8 +1,8 @@
 import type { ParentProps } from "solid-js";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import type { LoggedInUser } from "~/features/auth/core/user";
 import { type LazyRouteModule, page as pageRoute } from "~/glue/route-table";
-import type { LoggedInUser } from "~/root-loader.server";
 import { render, renderRoutes } from "~/utils/test-render";
 import { PRESENCE_CHOICE_ROUTE } from "~/utils/urls";
 import { MobileNav } from "./MobileNav";

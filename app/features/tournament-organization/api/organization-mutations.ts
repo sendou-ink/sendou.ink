@@ -4,6 +4,7 @@ import { redirect, reload } from "@solidjs/web";
 import * as v from "valibot";
 import * as Badges from "~/features/badges/core/Badges.server";
 import * as ShowcaseTournaments from "~/features/front-page/core/ShowcaseTournaments.server";
+import * as rootQueries from "~/features/layout/api/root-queries";
 import { clearTournamentDataCache } from "~/features/tournament-bracket/core/Tournament.server";
 import {
 	defineFormMutation,
@@ -11,7 +12,6 @@ import {
 	fieldErrors,
 } from "~/form/mutation.server";
 import { resolveImageFields } from "~/form/parse.server";
-import { loaderRevalidationKey } from "~/glue/route-table";
 import {
 	requirePermission,
 	requireRole,
@@ -270,7 +270,7 @@ export const leaveOrganization = defineMutation(
 	},
 );
 
-/** Deletes the organization, by a site admin, and goes to the front page. */
+/** Deletes the organization, by a site admin, and goes to the front page (the top nav's menu lists the viewer's organizations). */
 export const deleteOrganization = defineMutation(
 	slugSchema,
 	async (slug, { user }) => {
@@ -285,7 +285,7 @@ export const deleteOrganization = defineMutation(
 		);
 
 		return redirect("/", {
-			revalidate: [loaderRevalidationKey("features/front-page/routes/index")],
+			revalidate: [rootQueries.layoutData.key],
 		});
 	},
 );

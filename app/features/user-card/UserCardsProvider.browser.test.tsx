@@ -1,7 +1,7 @@
 import { createSignal, flush } from "solid-js";
 import { afterEach, describe, expect, test, vi } from "vitest";
+import type { LoggedInUser } from "~/features/auth/core/user";
 import { UserProvider } from "~/features/auth/core/user";
-import type { LoggedInUser } from "~/root-loader.server";
 import { render } from "~/utils/test-render";
 import { UserCardsProvider, useUserCardsStore } from "./UserCardsProvider";
 import type { UserCardData } from "./user-card-types";

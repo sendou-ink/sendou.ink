@@ -78,8 +78,6 @@ export interface ErrorBoundaryMatch {
 	/** The error as React Router's `useRouteError()` gives it. */
 	error: RouteErrorResponse | Error;
 	status: number;
-	/** A middleware threw while rendering the document: React Router had no loader data, root's included. */
-	beforeLoaders: boolean;
 }
 
 function notFoundError(pathname: string): RouteErrorValue {
@@ -120,9 +118,8 @@ export function useReportActionError(): ActionErrorReporter {
 /** Id of the closest page route. */
 export const RouteIdContext = createContext<string | null>(null);
 
-/** Provides the matched routes to the app, the root route (with the given root loader data) first. */
+/** Provides the matched routes to the app, the root route first. */
 export function RouteMatchesProvider(props: {
-	rootData: Record<string, unknown>;
 	rootHandle: SendouRouteHandle;
 	children: JSX.Element;
 }) {
@@ -244,12 +241,8 @@ export function RouteMatchesProvider(props: {
 		params: {},
 		handle: props.rootHandle,
 		module: undefined,
-		get data() {
-			return props.rootData;
-		},
-		get loaderData() {
-			return props.rootData;
-		},
+		data: undefined,
+		loaderData: undefined,
 		error: undefined,
 		info: undefined,
 	};
@@ -294,7 +287,6 @@ export function RouteMatchesProvider(props: {
 			index,
 			error: routeErrorOf(value),
 			status: value.__routeError.status,
-			beforeLoaders: value.__routeError.beforeLoaders === true,
 		};
 	});
 
@@ -434,45 +426,29 @@ export function RouteErrorBoundary(props: {
 	return <ErrorBoundary error={props.error} />;
 }
 
-/** Data of the closest route's loader: reading a key tracks the loader, the values are plain. Never destructure it. */
+/**
+ * Data of the closest route's loader: reading a key tracks the loader, the values are plain. Never destructure it.
+ * A route being navigated away from keeps the last data until it unmounts, as React Router's leaving page
+ * keeps rendering its data.
+ */
 export function useLoaderData<T>(): SerializeFrom<T> {
 	const id = useContext(RouteIdContext);
 	if (!id) throw new Error("useLoaderData called outside of a page route");
 
-	return useRouteLoaderData<T>(id) as SerializeFrom<T>;
-}
-
-/**
- * Data of the matched route with the given id ("root" for the root loader's), `undefined` if not matched.
- * Inside a route being navigated away from it keeps the last data until that route unmounts, as React
- * Router's leaving page keeps rendering its data.
- */
-export function useRouteLoaderData<T>(
-	id: string,
-): SerializeFrom<T> | undefined {
 	const matches = useMatches();
-	const callerRouteId = useContext(RouteIdContext);
 	let lastData: Record<string, unknown> | undefined;
 	const data = () => {
-		const all = matches();
-		const match = all.find((candidate) => candidate.id === id);
-		if (match) {
-			lastData = match.data;
-			return lastData;
-		}
+		const match = matches().find((candidate) => candidate.id === id);
+		if (match) lastData = match.data;
 
-		const isCallerLeaving =
-			callerRouteId !== null &&
-			!all.some((candidate) => candidate.id === callerRouteId);
-
-		return isCallerLeaving ? lastData : undefined;
+		return lastData;
 	};
 
 	return loaderDataView(data) as SerializeFrom<T>;
 }
 
 /** Loader data as an object whose top-level reads track `data`; nested values are the plain data. */
-export function loaderDataView(
+function loaderDataView(
 	data: () => Record<string, unknown> | undefined,
 ): Record<string, unknown> {
 	return new Proxy({} as Record<string | symbol, unknown>, {

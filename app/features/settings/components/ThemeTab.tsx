@@ -1,13 +1,12 @@
 import { CustomThemeSelector } from "~/components/CustomThemeSelector";
 import { FormMessage } from "~/components/FormMessage";
+import { useOwnCustomTheme } from "~/features/auth/core/user";
 import { Theme, useTheme } from "~/features/theme/core/provider";
 import type { ThemeInput } from "~/features/theme/core/ThemePalette";
 import { SelectFormField } from "~/form/fields/SelectFormField";
-import { useRouteLoaderData } from "~/glue/matches";
 import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
-import type { RootLoaderData } from "~/root-loader.server";
 import * as mutations from "../api/settings-mutations";
 
 export function ThemeTab() {
@@ -48,9 +47,7 @@ function ThemeSelector() {
 }
 
 function CustomColorSelector() {
-	const rootData = useRouteLoaderData<RootLoaderData>("root") as
-		| RootLoaderData
-		| undefined;
+	const ownCustomTheme = useOwnCustomTheme();
 	const isSupporter = useHasRole("SUPPORTER");
 	const updateCustomTheme = useMutation(mutations.updateCustomTheme);
 
@@ -65,7 +62,7 @@ function CustomColorSelector() {
 	return (
 		<CustomThemeSelector
 			isPersonalTheme
-			initialTheme={rootData?.customTheme}
+			initialTheme={ownCustomTheme()}
 			isSupporter={isSupporter()}
 			onSave={handleSave}
 			onReset={handleReset}

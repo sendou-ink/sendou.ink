@@ -5,10 +5,10 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { type Locator, userEvent } from "vitest/browser";
 import avatarStyles from "~/components/Avatar.module.css";
 import { Config } from "~/config";
+import type { LoggedInUser } from "~/features/auth/core/user";
 import type { EventsReadyState } from "~/features/events/events-client";
 import type { UserCardData } from "~/features/user-card/user-card-types";
 import * as PersistedState from "~/modules/persisted-state/persisted-state";
-import type { LoggedInUser } from "~/root-loader.server";
 import { render } from "~/utils/test-render";
 import { cooldownsPersisted } from "../chat-persisted";
 import type {

@@ -132,7 +132,6 @@ export const LOG_IN_URL = "/auth";
 export const LOG_IN_RETURN_TO_MAX_LENGTH = 1000;
 export const LOG_OUT_URL = "/auth/logout";
 export const DISCORD_REFRESH_URL = "/auth/refresh";
-export const AVATAR_ACCESSORY_URL = "/avatar-accessory";
 export const AVATAR_ACCESSORY_DOWNLOAD_URL = "/avatar-accessory/download";
 export const ADMIN_PAGE = "/admin";
 export const API_PAGE = "/api";
@@ -286,8 +285,6 @@ export const chatRoomMentionsSeenRoute = (roomId: number) =>
 export const voiceRoomDataRoute = (roomId: number) =>
 	`/api/voice/rooms/${roomId}`;
 export const VOICE_TELEMETRY_ROUTE = "/api/voice/telemetry";
-
-export const userReportPage = (userId: number) => `/user-report/${userId}`;
 
 export const trophyPage = (trophyId: number) => `${TROPHIES_PAGE}/${trophyId}`;
 

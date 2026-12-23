@@ -1,6 +1,6 @@
 ---
 title: "Forms"
-description: "The schema-based SendouForm system and defining actions."
+description: "The schema-based SendouForm system and the mutations it calls."
 ---
 
 This document describes the schema-based form system using `SendouForm`. Forms are defined as valibot schemas that generate both the UI and server-side validation.
@@ -101,17 +101,6 @@ items: [
   { label: () => "1v1", value: "1" },
   { label: () => "2v2", value: "2" },
 ]
-```
-
-### Action Fields
-
-Define action discriminators with `stringConstant`:
-
-```ts
-export const myFormSchema = v.object({
-  _action: stringConstant("CREATE_ITEM"),
-  name: textField({ label: "labels.name", maxLength: 100 }),
-});
 ```
 
 ### Constants and Hidden Fields
@@ -227,18 +216,14 @@ const sharedNameField = textField({
   maxLength: 100,
 });
 
-const createSchema = v.object({
-  _action: stringConstant("CREATE"),
+export const createSchema = v.object({
   name: sharedNameField,
 });
 
-const editSchema = v.object({
-  _action: stringConstant("EDIT"),
+export const editSchema = v.object({
   id: idConstant(),
   name: sharedNameField,
 });
-
-export const actionSchema = v.union([createSchema, editSchema]);
 ```
 
 ## Component Usage
@@ -457,27 +442,25 @@ type ImageFieldValue =
 
 ### Server helper
 
-`defineAction` hands the handler a `resolveImages` function. It resolves every `image()` field in
-the body to a stored image id (`number | null`), so the action just writes each id to its own FK
-column. Resolving uploads, so call it only after the authorization checks:
+`resolveImageFields` (`~/form/parse.server`) resolves every `image()` field of the parsed values to a
+stored image id (`number | null`), so the mutation just writes each id to its own FK column. Resolving
+uploads, so call it only after the authorization checks:
 
 ```ts
-export const action = defineAction(
-  { body: editTeamSchema },
-  async ({ resolveImages }) => {
+export const editTeam = defineFormMutation(
+  editTeamSchemaServer,
+  async (values) => {
     const team = /* ... */;
     requirePermission(team, "EDIT");
 
     // data.logo / data.banner are now `number | null`
-    const data = await resolveImages({
+    const data = await resolveImageFields({
+      schema: editTeamSchema,
+      data: values,
       isCurrentImgId: (imgId) => imgId === team.avatarImgId,
     });
 
-    await TeamRepository.update({
-      id: team.id,
-      avatarImgId: data.logo,
-      bannerImgId: data.banner,
-    });
+    // ...
   },
 );
 ```
@@ -488,7 +471,7 @@ entity already holds it.
 Per field it resolves `null → null`, `EXISTING → imgId` (no bytes re-sent), `NEW → upload + insert
 → new id`. For a `NEW` value it decodes the base64, validates the bytes are a real webp or png
 (magic-byte check), uploads via `uploadStreamToS3`, and inserts an unvalidated image row
-(auto-validated for supporters or with `autoValidate`). The schema may be a single object or an `_action`-discriminated union. (The underlying
+(auto-validated for supporters or with `autoValidate`). (The underlying
 per-value helper `imageFieldValueToImgId` from `~/features/img-upload/image-field.server` can still
 be called directly if needed.)
 
@@ -575,44 +558,46 @@ The function runs once per item, its `index`, `itemName`, `values` and `canRemov
 
 ## Server-Side Validation
 
-### Basic Action Handler
+### Basic Form Mutation
 
-Actions are defined with `defineAction`, which parses the route params and the body before the
-handler runs:
+A form calls a mutation defined with `defineFormMutation`, an export of the feature's `api/*-mutations.ts`
+(a module starting with `"use server"`). It requires a logged in user and parses the values with the
+schema before the handler runs:
 
 ```ts
-import { defineAction } from "~/form/define-action.server";
-import { redirect } from "~/utils/http";
-import { idObject } from "~/utils/schema";
-import { myFormSchema } from "./my-schemas";
+"use server";
 
-export const action = defineAction(
-  { params: idObject, body: myFormSchema },
-  async ({ params, body }) => {
-    // params and body are fully typed based on their schemas
-    await doSomething(params.id, body);
-    return redirect("/success");
+import { redirect } from "@solidjs/web";
+import { defineFormMutation } from "~/form/mutation.server";
+import { myFormSchema } from "../my-schemas";
+import * as queries from "./my-queries";
+
+export const createThing = defineFormMutation(
+  myFormSchema,
+  async (values, { user }) => {
+    // values are fully typed based on the schema
+    await ThingRepository.insert({ ...values, authorId: user.id });
+
+    return redirect("/things", { revalidate: [queries.things.key] });
   },
 );
 ```
 
-- `params` failing its schema throws a 404. Without a `params` schema the handler gets the raw params.
-- `body` failing its schema returns `{ fieldErrors }` when the submitter renders them, otherwise
-  it throws an error toast redirect. `SendouForm` marks its submissions with
-  `RENDERS_FIELD_ERRORS_KEY` (`~/form/utils`), so its fields show the errors, while e.g. an
-  `<ActionButton>` gets a toast. A custom submitter that renders `fieldErrors` sets the marker
-  itself.
-- Endpoints called with a plain `fetch()` or by external API clients can't show a toast, they pass
-  `onInvalidBody: "badRequest"` to answer an invalid body with a bare 400 instead.
-- A body schema that depends on the request (e.g. the tournament) is given as a function of the parsed
-  params: `body: async ({ params }) => schemaFor(params.id)`.
-- Bodies over 8 MB are refused with a 413; a form that legitimately submits more passes `maxBodyBytes`.
-- Both are optional, e.g. `defineAction({ params: teamParamsSchema }, ...)` for an action without a body.
-  With nothing to parse, the handler is the only argument: `defineAction(async ({ request }) => ...)`.
-  The body is read as form data by `Content-Type`, otherwise as JSON (an empty body reads as an empty object).
+```tsx
+<SendouForm schema={myFormSchema} mutation={mutations.createThing}>
+```
 
-Every exported action (`action`, `logOutAction`, ...) is a `defineAction(...)` and never reads the
-request body itself, enforced by the `no-raw-actions` Biome plugin.
+- Values failing the schema are answered with field errors, which the form shows next to its fields. The
+  handler answers with its own through `fieldErrors({ name: "forms:errors.duplicateName" })`.
+- What the page's URL says (the id of the edited item) is a field of the schema too, an `idConstant()` given
+  through `defaultValues`. Check it in the handler: anyone can call a mutation with anything.
+- `onSuccess` runs only when the submit was accepted.
+- A mutation without a form is a `defineMutation`, called with `useMutation` from a button's `onClick` or
+  the `onConfirm` of a `FormWithConfirm`. See [solid.md](/dev/solid/#leaving-the-glue-route-by-route) for the revalidation keys.
+
+Resource routes (the public API, chat, dev tools…) still define their actions with `defineAction`
+(`~/form/define-action.server`), which parses the route params (404 on failure) and the body. Every action a
+route exports is one and never reads the request body itself, enforced by the `no-raw-actions` Biome plugin.
 
 ### Server-Only Schema Pattern
 
@@ -701,15 +686,15 @@ export const newBuildSchemaServer = v.pipeAsync(
 );
 ```
 
-**Action using server schema:**
+**Mutation using the server schema:**
 
 ```ts
-import { defineAction } from "~/form/define-action.server";
-import { newBuildSchemaServer } from "./feature-schemas.server";
+import { defineFormMutation } from "~/form/mutation.server";
+import { newBuildSchemaServer } from "../feature-schemas.server";
 
-export const action = defineAction(
-  { body: newBuildSchemaServer },
-  async ({ body }) => {
+export const saveBuild = defineFormMutation(
+  newBuildSchemaServer,
+  async (values, { user }) => {
     // ...
   },
 );
@@ -874,11 +859,9 @@ import {
   textAreaOptional,
   select,
   toggle,
-  stringConstant,
 } from "~/form/fields";
 
 export const createItemSchema = v.object({
-  _action: stringConstant("CREATE"),
   name: textField({
     label: "labels.itemName",
     maxLength: 100,
@@ -905,11 +888,12 @@ export const createItemSchema = v.object({
 
 ```tsx
 import { SendouForm } from "~/form/SendouForm";
-import { createItemSchema } from "./feature-schemas";
+import * as mutations from "../api/item-mutations";
+import { createItemSchema } from "../feature-schemas";
 
 export default function NewItemPage() {
   return (
-    <SendouForm schema={createItemSchema}>
+    <SendouForm schema={createItemSchema} mutation={mutations.createItem}>
       {({ FormField }) => (
         <>
           <FormField name="name" />
@@ -923,19 +907,23 @@ export default function NewItemPage() {
 }
 ```
 
-### Action (`actions/route.server.ts`)
+### Mutation (`api/item-mutations.ts`)
 
 ```ts
-import { defineAction } from "~/form/define-action.server";
-import { redirect } from "~/utils/http";
-import { createItemSchema } from "./feature-schemas";
-import * as ItemRepository from "./ItemRepository.server";
+"use server";
 
-export const action = defineAction(
-  { body: createItemSchema },
-  async ({ body }) => {
-    await ItemRepository.create(body);
-    return redirect("/items");
+import { redirect } from "@solidjs/web";
+import { defineFormMutation } from "~/form/mutation.server";
+import { createItemSchema } from "../feature-schemas";
+import * as ItemRepository from "../ItemRepository.server";
+import * as queries from "./item-queries";
+
+export const createItem = defineFormMutation(
+  createItemSchema,
+  async (values) => {
+    await ItemRepository.create(values);
+
+    return redirect("/items", { revalidate: [queries.items.key] });
   },
 );
 ```

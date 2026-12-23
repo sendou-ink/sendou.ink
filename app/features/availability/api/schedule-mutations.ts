@@ -3,14 +3,13 @@
 import { reload, respond } from "@solidjs/web";
 import * as R from "remeda";
 import * as v from "valibot";
-import { refreshUser } from "~/features/auth/core/user-context.server";
+import * as rootQueries from "~/features/layout/api/root-queries";
 import { notify } from "~/features/notifications/core/notify.server";
 import { resolveNotifications } from "~/features/notifications/core/resolve.server";
 import * as TeamRepository from "~/features/team/TeamRepository.server";
 import { getViewerTimezone } from "~/features/timezone/timezone-context.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { defineFormMutation, defineMutation } from "~/form/mutation.server";
-import { loaderRevalidationKey } from "~/glue/route-table";
 import { requirePermission } from "~/modules/permissions/guards.server";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { errorToastIfFalsy, notFoundIfNullish } from "~/utils/remix.server";
@@ -109,9 +108,10 @@ export const dismissScheduleNudge = defineMutation(v.void(), async () => {
 			1,
 		),
 	});
-	await refreshUser();
 
-	return reload({ revalidate: [loaderRevalidationKey("root")] });
+	return reload({
+		revalidate: [rootQueries.viewer.key, rootQueries.layoutData.key],
+	});
 });
 
 /** Sets who the viewer's schedule is shared with: their friends and the picked teams of theirs. */
@@ -126,9 +126,8 @@ export const saveScheduleVisibility = defineFormMutation(
 				teams,
 			}),
 		});
-		await refreshUser();
 
-		return reload({ revalidate: [loaderRevalidationKey("root")] });
+		return reload({ revalidate: [rootQueries.viewer.key] });
 	},
 );
 

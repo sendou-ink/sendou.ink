@@ -43,7 +43,7 @@ interface Sender {
 let user: { id: number } | null = null;
 const senders = new Map<string, Sender>();
 
-/** The root loader's user, mirrored here for the controllers outside React. */
+/** The logged-in user, mirrored here for the controllers outside React. */
 export function setUploadUser(next: { id: number } | null): void {
 	user = next;
 }

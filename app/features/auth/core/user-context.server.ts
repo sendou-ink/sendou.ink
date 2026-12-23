@@ -28,11 +28,10 @@ export function getUserContext(): UserContext {
 	return context;
 }
 
-// xxx: might become redundant when we have proper remote functions for user data and split
 /**
  * Reads the logged in user of the request again: the user middleware read them once, at the request's start. Called
- * by a mutation that changed them (their preferences, say), as the queries refreshed into its response run in the same
- * request and would read the user from before the change.
+ * before the queries refreshed into a mutation's response run, as they run in the same request and would read the user
+ * from before the mutation changed them (their preferences, say).
  */
 export async function refreshUser() {
 	const context = userAsyncLocalStorage.getStore();

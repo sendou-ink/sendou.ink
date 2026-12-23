@@ -2,7 +2,6 @@
 
 import { redirect } from "@solidjs/web";
 import * as v from "valibot";
-import { refreshUser } from "~/features/auth/core/user-context.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { defineMutation } from "~/form/mutation.server";
 import { dayMonthYear } from "~/utils/schema";
@@ -20,7 +19,6 @@ export const saveFiltersAsDefault = defineMutation(
 		await UserRepository.updateOwnPreferences({
 			defaultCalendarFilters: filters,
 		});
-		await refreshUser();
 
 		return redirect(calendarPage({ dayMonthYear: viewed ?? undefined }), {
 			revalidate: [queries.calendarWeek.key],

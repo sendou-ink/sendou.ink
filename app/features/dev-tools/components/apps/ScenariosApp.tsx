@@ -66,7 +66,7 @@ function ScenariosApp() {
 			return;
 		}
 
-		// a full page load, the root loader has to see who is logged in now
+		// a full page load, the `viewer` query has to see who is logged in now
 		window.location.assign(logIn() ? result.data.logInUrl : result.data.path);
 	};
 

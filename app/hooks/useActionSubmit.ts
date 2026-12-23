@@ -1,5 +1,5 @@
 import { holdRevalidationsDuring } from "~/features/chat/revalidation-scope";
-import { type Fetcher, useFetcher } from "~/glue/fetcher";
+import { useFetcher } from "~/glue/fetcher";
 import {
 	type ActionsOf,
 	type FieldsOf,
@@ -7,13 +7,10 @@ import {
 } from "~/utils/action-schemas";
 import type { AnySchema } from "~/utils/schema";
 
+// XXX: goes with the helpdesk pages, the last ones submitting to a route action
 interface UseActionSubmitOptions {
 	/** Route to submit to, an accessor when it can change. Defaults to the current route. */
 	action?: string | (() => string);
-	/** Defaults to "application/x-www-form-urlencoded". */
-	encType?: "application/x-www-form-urlencoded" | "application/json";
-	/** Fetcher to submit with, e.g. to share submitting state. Defaults to own fetcher. */
-	fetcher?: Fetcher<unknown>;
 }
 
 /**
@@ -24,8 +21,7 @@ export function useActionSubmit<TSchema extends AnySchema>(
 	_schema: TSchema,
 	opts?: UseActionSubmitOptions,
 ) {
-	const ownFetcher = useFetcher();
-	const fetcher = opts?.fetcher ?? ownFetcher;
+	const fetcher = useFetcher();
 	const actionPath = () =>
 		typeof opts?.action === "function" ? opts.action() : opts?.action;
 
@@ -38,17 +34,6 @@ export function useActionSubmit<TSchema extends AnySchema>(
 	) => {
 		const fields = (rest[0] ?? {}) as Record<string, unknown>;
 
-		if (opts?.encType === "application/json") {
-			void holdRevalidationsDuring(() =>
-				// biome-ignore lint/plugin: this is the hook the rule points to
-				fetcher.submit(
-					{ _action: action, ...fields },
-					{ method: "post", action: actionPath(), encType: "application/json" },
-				),
-			);
-			return;
-		}
-
 		const payload: Record<string, string> = { _action: action };
 		for (const [name, value] of Object.entries(fields)) {
 			if (value === undefined || value === null) continue;
@@ -59,5 +44,5 @@ export function useActionSubmit<TSchema extends AnySchema>(
 		);
 	};
 
-	return { submit, fetcher, state: fetcher.state };
+	return { submit, state: fetcher.state };
 }

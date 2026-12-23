@@ -1,10 +1,10 @@
 import { query } from "@solidjs/router";
 import { afterEach, describe, expect, test, vi } from "vitest";
+import type { LoggedInUser } from "~/features/auth/core/user";
 import * as PlanDocument from "~/features/map-planner/core/PlanDocument";
 import type { PlanPlayback } from "~/features/map-planner/core/PlanPlayback";
 import { planLinkPath } from "~/features/map-planner/plans-urls";
 import { planOf, typicalPlan } from "~/features/map-planner/tests/fixtures";
-import type { LoggedInUser } from "~/root-loader.server";
 import { render } from "~/utils/test-render";
 import type * as queries from "../api/map-notes-queries";
 import * as MapNote from "../core/MapNote";

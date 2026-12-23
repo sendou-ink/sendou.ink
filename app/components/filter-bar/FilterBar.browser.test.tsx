@@ -1,7 +1,7 @@
 import { createSignal, For } from "solid-js";
 import { describe, expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
-import type { LoggedInUser } from "~/root-loader.server";
+import type { LoggedInUser } from "~/features/auth/core/user";
 import { render } from "~/utils/test-render";
 import { SendouButton } from "../elements/Button";
 import { FilterBar } from "./FilterBar";

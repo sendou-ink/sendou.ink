@@ -1,7 +1,7 @@
-import { createSignal } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouDialog } from "~/components/elements/Dialog";
 import { FlipHorizontal2 } from "~/components/icons/lucide";
+import { createSeededSignal } from "~/hooks/seeded-signal";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { avatarAccessoryImageUrl, avatarUrl } from "~/utils/urls";
 import * as AvatarAccessory from "../core/AvatarAccessory";
@@ -21,7 +21,9 @@ interface AvatarAccessoryEditorProps {
 /** Dialog for placing an accessory on the avatar: drag it around, resize, rotate and flip it. */
 export function AvatarAccessoryEditor(props: AvatarAccessoryEditorProps) {
 	const { t } = useTranslation(["common", "user"]);
-	const [placement, setPlacement] = createSignal(props.initialPlacement);
+	const [placement, setPlacement] = createSeededSignal(
+		() => props.initialPlacement,
+	);
 	let drag: {
 		pointerId: number;
 		startX: number;

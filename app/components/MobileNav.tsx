@@ -15,6 +15,7 @@ import * as friendsMutations from "~/features/friends/api/friends-mutations";
 import { FriendMenu } from "~/features/friends/components/FriendMenu";
 import * as FriendOrder from "~/features/friends/core/FriendOrder";
 import { useLiveFriendOrder } from "~/features/friends/friends-hooks";
+import type { SidebarData } from "~/features/layout/api/root-queries";
 import { OwnPresencePicker } from "~/features/presence/components/OwnPresencePicker";
 import { useOwnPresenceChoice } from "~/features/presence/presence-hooks";
 import { useClosePopoversOnNavigation } from "~/hooks/useClosePopoversOnNavigation";
@@ -24,7 +25,6 @@ import { useMutation } from "~/hooks/useMutation";
 import { useScrollLock } from "~/hooks/useScrollLock";
 import { useUnseenFriendRequests } from "~/hooks/useUnseenFriendRequests";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import type { RootLoaderData } from "~/root-loader.server";
 import {
 	EVENTS_PAGE,
 	FRIENDS_PAGE,
@@ -77,7 +77,6 @@ import { NotificationDot } from "./NotificationDot";
 import { ShareUrlButton } from "./ShareUrlButton";
 import { StreamListItems } from "./StreamListItems";
 
-type SidebarData = RootLoaderData["sidebar"] | undefined;
 type PanelType = (typeof PANEL_TYPES)[number];
 type PanelIds = Record<PanelType, string>;
 type PanelToggleHandler = (
@@ -108,7 +107,7 @@ const PANEL_TYPES = ["menu", "friends", "tourneys", "chat", "you"] as const;
  * does not light dismiss it. The tab's click then swaps the panels in one go,
  * as on touch devices the click can come frames after the press.
  */
-export function MobileNav(props: { sidebarData: SidebarData }) {
+export function MobileNav(props: { sidebarData: SidebarData | undefined }) {
 	const [activePanel, setActivePanel] = createSignal<PanelType | null>(null);
 	const [skipAnimation, setSkipAnimation] = createSignal(false);
 	let rootElement: HTMLDivElement | undefined;
@@ -390,7 +389,7 @@ function MobileTab(props: {
 
 function MenuPanel(props: {
 	id: string;
-	streams: NonNullable<SidebarData>["streams"];
+	streams: SidebarData["streams"];
 	savedTournamentIds?: number[];
 	skipAnimation: boolean;
 	onToggle: PanelToggleHandler;
@@ -504,7 +503,7 @@ function MenuPanel(props: {
 
 function FriendsPanel(props: {
 	id: string;
-	friends: NonNullable<SidebarData>["friends"];
+	friends: SidebarData["friends"];
 	skipAnimation: boolean;
 	onToggle: PanelToggleHandler;
 }) {
@@ -552,7 +551,7 @@ function FriendsPanel(props: {
 
 function TourneysPanel(props: {
 	id: string;
-	events: NonNullable<SidebarData>["events"];
+	events: SidebarData["events"];
 	showScheduleNudge: boolean;
 	skipAnimation: boolean;
 	onToggle: PanelToggleHandler;
