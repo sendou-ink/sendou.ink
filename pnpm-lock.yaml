@@ -78,9 +78,6 @@ importers:
       edmonds-blossom-fixed:
         specifier: 1.0.1
         version: 1.0.1
-      emojibase-data:
-        specifier: 18.0.0
-        version: 18.0.0(emojibase@18.0.0)
       fflate:
         specifier: 0.8.4
         version: 0.8.4
@@ -229,6 +226,9 @@ importers:
       cross-env:
         specifier: 10.1.0
         version: 10.1.0
+      emojibase-data:
+        specifier: 18.0.0
+        version: 18.0.0(emojibase@18.0.0)
       knip:
         specifier: 6.55.0
         version: 6.55.0(@clack/prompts@1.9.0)
