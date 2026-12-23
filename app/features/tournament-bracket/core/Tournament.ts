@@ -1310,7 +1310,7 @@ export class Tournament {
 	canCheckInToBracket(bracketIdx: number, user: OptionalIdObject) {
 		const bracket = this.bracketMetaByIdx(bracketIdx);
 		// using regular check-in
-		if (!bracket?.teamsPendingCheckIn) return false;
+		if (!bracket?.sources || !bracket.teamsPendingCheckIn) return false;
 
 		if (bracket.startTime) {
 			const now = new Date();
