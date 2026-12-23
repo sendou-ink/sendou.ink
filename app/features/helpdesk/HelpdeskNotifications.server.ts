@@ -101,6 +101,7 @@ export async function notifyResolved({
 			meta: { postId: post.id, resolverUsername: resolver.username },
 			pictureUrl: pictureUrlOf(resolver),
 		},
+		allowRepeats: true,
 	});
 }
 
@@ -121,6 +122,7 @@ export async function notifyAdded({
 			meta: { postId, adderUsername: adder.username },
 			pictureUrl: pictureUrlOf(adder),
 		},
+		allowRepeats: true,
 	});
 }
 

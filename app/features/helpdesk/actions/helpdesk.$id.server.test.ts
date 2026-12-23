@@ -605,7 +605,7 @@ describe("handling a helpdesk post", () => {
 describe("helpdesk post notifications", () => {
 	const adminId = () => users.id(1);
 	const act = (
-		_action: "ASSIGN_TO_ME" | "RESOLVE" | "ESCALATE" | "CANCEL",
+		_action: "ASSIGN_TO_ME" | "RESOLVE" | "REOPEN" | "ESCALATE" | "CANCEL",
 		userId: number,
 	) =>
 		postAction({ _action }, { user: userId, params: { id: String(postId) } });
@@ -708,6 +708,17 @@ describe("helpdesk post notifications", () => {
 	test("resolving right after a reply leaves the requester only the resolved notification", async () => {
 		const staff = await UserFactory.createStaff();
 		await reply(staff.id, "gggggggggg");
+
+		await act("RESOLVE", staff.id);
+
+		expect(await unseenTypesOf(requesterId())).toEqual(["HELPDESK_RESOLVED"]);
+	});
+
+	test("resolving again after reopening notifies the requester again", async () => {
+		const staff = await UserFactory.createStaff();
+		await act("RESOLVE", staff.id);
+		await readRoom(requesterId(), threadRoomId);
+		await act("REOPEN", staff.id);
 
 		await act("RESOLVE", staff.id);
 
@@ -1157,6 +1168,16 @@ describe("adding people to a helpdesk post's thread", () => {
 			await ChatRepository.findAllOpenRoomIdsByUserId(addedId()),
 		).not.toContain(threadRoomId);
 		expect(await unseenTypesOf(addedId())).toEqual([]);
+	});
+
+	test("adding a removed user again notifies them again", async () => {
+		const staff = await UserFactory.createStaff();
+		await add(addedId(), staff.id);
+		await remove(addedId(), staff.id);
+
+		await add(addedId(), staff.id);
+
+		expect(await unseenTypesOf(addedId())).toEqual(["HELPDESK_ADDED"]);
 	});
 
 	test("removing someone who wasn't added writes nothing", async () => {
