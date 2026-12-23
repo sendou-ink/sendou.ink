@@ -166,6 +166,16 @@ describe("ResolveStaleSQMatchesRoutine", () => {
 		expect(userIds.toSorted((a, b) => a - b)).toEqual(users.ids());
 	});
 
+	test("leaves matches older than a month untouched", async () => {
+		const match = await setupMatch({
+			createdAt: sub(new Date(), { days: 31 }),
+		});
+
+		await ResolveStaleSQMatchesRoutine.run();
+
+		expect(await fetchSkills(match.id)).toHaveLength(0);
+	});
+
 	test("leaves matches younger than a day untouched", async () => {
 		const unreported = await setupMatch();
 
