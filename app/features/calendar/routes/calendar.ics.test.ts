@@ -3,10 +3,10 @@ import * as CalendarEventFactory from "~/db/seed/factories/CalendarEventFactory"
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { databaseTimestampNow } from "~/utils/dates";
-import { wrappedLoader } from "~/utils/Test";
+import { callHandler } from "~/utils/Test";
 import { calendarIcalFeed } from "../calendar-urls";
 import * as CalendarEvent from "../core/CalendarEvent";
-import { loader } from "./calendar[.]ics.server";
+import { GET } from "./calendar.ics";
 
 const DAY = 24 * 60 * 60;
 /** How far ahead the feed lists events. */
@@ -15,12 +15,10 @@ const FEED_DAYS = 14;
 const users = UserFactory.pool();
 const authorId = () => users.id(1);
 
-const calendarFeedLoader = wrappedLoader<Response>({ loader });
-
 const fetchFeed = (filters = CalendarEvent.defaultFilters()) =>
-	calendarFeedLoader({ url: calendarIcalFeed(filters) });
+	callHandler(GET, { url: calendarIcalFeed(filters) });
 
-describe("calendar.ics loader", () => {
+describe("GET /calendar.ics", () => {
 	beforeEach(async () => {
 		await users.create(1);
 	});

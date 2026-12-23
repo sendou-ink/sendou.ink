@@ -8,7 +8,10 @@ import {
 	DANGEROUS_setVotingActiveOverride,
 	isVotingActiveOverridden,
 } from "~/features/plus-voting/core/voting-time";
-import { defineAction } from "~/form/define-action.server";
+import {
+	defineHandler,
+	type HandlerArgs,
+} from "~/modules/resource-routes/resource-route-handler.server";
 import {
 	daily,
 	dailyAt15,
@@ -17,7 +20,6 @@ import {
 	everyTenMinutes,
 	everyTwoMinutes,
 } from "~/routines/list.server";
-import type { LoaderFunctionArgs } from "~/utils/http";
 import { assertUnreachable } from "~/utils/types";
 import * as SlowLoaders from "../core/SlowLoaders.server";
 import * as SlowMutations from "../core/SlowMutations.server";
@@ -34,13 +36,10 @@ const ROUTINE_SCHEDULES = [
 	{ schedule: "Daily at 15:00 UTC", routines: dailyAt15 },
 ];
 
-export type DevServerLoaderData = ReturnType<typeof loader>;
-export type DevServerActionData = Exclude<
-	Awaited<ReturnType<typeof action>>,
-	{ fieldErrors: unknown }
->;
+export type DevServerResponse = ReturnType<typeof GET>;
+export type DevServerChangeResponse = Awaited<ReturnType<typeof POST>>;
 
-export const loader = ({ request }: LoaderFunctionArgs) => {
+export const GET = ({ request }: HandlerArgs) => {
 	requireDevTools(request);
 
 	return {
@@ -62,8 +61,8 @@ export const loader = ({ request }: LoaderFunctionArgs) => {
 	};
 };
 
-export const action = defineAction(
-	{ body: devServerActionSchema, onInvalidBody: "badRequest" },
+export const POST = defineHandler(
+	{ body: devServerActionSchema },
 	async ({ request, body }) => {
 		requireDevTools(request);
 

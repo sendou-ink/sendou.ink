@@ -2,7 +2,6 @@ import { describe, expect, test } from "vitest";
 import {
 	createRouterContext,
 	createRouterContextProvider,
-	data,
 	redirect,
 } from "./http";
 
@@ -38,24 +37,6 @@ describe("redirect", () => {
 		{ why: "single slash", url: "https:/evil.com" },
 	])("refuses an obfuscated external URL ($why)", ({ url }) => {
 		expect(() => redirect(url)).toThrow("External navigation is not allowed");
-	});
-});
-
-describe("data", () => {
-	test.each([
-		{ why: "no init", init: undefined, expected: null },
-		{ why: "a status", init: 403, expected: { status: 403 } },
-		{
-			why: "headers",
-			init: { headers: { a: "b" } },
-			expected: { headers: { a: "b" } },
-		},
-	])("has the shape React Router reads ($why)", ({ init, expected }) => {
-		expect(data({ x: 1 }, init)).toEqual({
-			type: "DataWithResponseInit",
-			data: { x: 1 },
-			init: expected,
-		});
 	});
 });
 

@@ -6,13 +6,13 @@ import { broadcastStreamResponse } from "~/features/broadcast/broadcast-stream.s
 import { requireBroadcastProducer } from "~/features/broadcast/broadcast-utils.server";
 import * as BroadcastHub from "~/features/broadcast/core/BroadcastHub.server";
 import { tournamentFromParams } from "~/features/tournament-bracket/core/Tournament.server";
-import type { LoaderFunctionArgs } from "~/utils/http";
+import type { HandlerArgs } from "~/modules/resource-routes/resource-route-handler.server";
 import { notFoundIfNullish, parseParams } from "~/utils/remix.server";
 import { CAST_LAYOUT } from "../broadcast-cast-layout.server";
 import * as CastChannel from "../core/CastChannel";
 
 /** SSE stream of a cast broadcast's state for its producers and their scanners, see `BroadcastHub`. OBS streams through `broadcastProgramStreamUrl`. */
-export const loader = async ({ params, request }: LoaderFunctionArgs) => {
+export const GET = async ({ params, request }: HandlerArgs) => {
 	const { tournament, tournamentId } = await tournamentFromParams(params, {
 		for: "view",
 	});

@@ -1,6 +1,6 @@
 import * as v from "valibot";
 import { requireUser } from "~/features/auth/core/user.server";
-import { defineAction } from "~/form/define-action.server";
+import { defineHandler } from "~/modules/resource-routes/resource-route-handler.server";
 import { forbidden, notFound } from "~/utils/remix.server";
 import * as SseConnections from "../core/SseConnections.server";
 import * as TopicAccess from "../core/TopicAccess.server";
@@ -14,13 +14,9 @@ const topicsSchema = v.object({
 	),
 });
 
-export const action = defineAction(
-	{ params: paramsSchema, body: topicsSchema, onInvalidBody: "badRequest" },
-	async ({ params: { connectionId }, body, request }) => {
-		if (request.method !== "PUT") {
-			throw new Response(null, { status: 405 });
-		}
-
+export const PUT = defineHandler(
+	{ params: paramsSchema, body: topicsSchema },
+	async ({ params: { connectionId }, body }) => {
 		const user = requireUser();
 
 		if (!(await TopicAccess.canSubscribeToAll(user.id, body.topics))) {

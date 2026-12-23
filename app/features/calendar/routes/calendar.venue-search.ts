@@ -1,14 +1,14 @@
 import { requireUser } from "~/features/auth/core/user.server";
 import { tournamentSharedCached } from "~/features/tournament-bracket/core/Tournament.server";
-import type { LoaderFunctionArgs } from "~/utils/http";
+import type { HandlerArgs } from "~/modules/resource-routes/resource-route-handler.server";
 import type { SerializeFrom } from "~/utils/remix";
 import { venueSearchSearchParams } from "../calendar-search-params";
 import * as EventOrganizations from "../core/EventOrganizations.server";
 import * as VenueSearch from "../core/VenueSearch.server";
 
-export type VenueSearchLoaderData = SerializeFrom<typeof loader>;
+export type VenueSearchResponse = SerializeFrom<typeof GET>;
 
-export const loader = async ({ request }: LoaderFunctionArgs) => {
+export const GET = async ({ request }: HandlerArgs) => {
 	const user = requireUser();
 	const { q: query, tournamentId } = venueSearchSearchParams.parse(request);
 

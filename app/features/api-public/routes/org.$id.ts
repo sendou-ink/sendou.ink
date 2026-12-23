@@ -1,7 +1,7 @@
 import type { NotNull } from "kysely";
 import { db } from "~/db/sql";
 import { tournamentOrganizationPage } from "~/features/tournament-organization/tournament-organization-urls";
-import type { LoaderFunctionArgs } from "~/utils/http";
+import type { HandlerArgs } from "~/modules/resource-routes/resource-route-handler.server";
 import {
 	concatUserSubmittedImagePrefix,
 	jsonArrayFrom,
@@ -11,7 +11,7 @@ import { idObject } from "~/utils/schema";
 import { SENDOU_INK_BASE_URL } from "~/utils/urls";
 import type { GetTournamentOrganizationResponse } from "../schema";
 
-export const loader = async ({ params }: LoaderFunctionArgs) => {
+export const GET = async ({ params }: HandlerArgs) => {
 	const { id: organizationId } = parseParams({ params, schema: idObject });
 
 	const organization = notFoundIfNullish(

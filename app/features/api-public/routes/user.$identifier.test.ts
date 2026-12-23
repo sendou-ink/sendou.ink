@@ -5,22 +5,19 @@ import { MATCHES_COUNT_NEEDED_FOR_LEADERBOARD } from "~/features/leaderboards/le
 import * as Seasons from "~/features/mmr/core/Seasons";
 import { USER_LEADERBOARD_MIN_ENTRIES_FOR_LEVIATHAN } from "~/features/mmr/mmr-constants";
 import { cache } from "~/utils/cache.server";
-import { wrappedLoader } from "~/utils/Test";
-import { loader } from "./user.$identifier";
-import { loader as idsLoader } from "./user.$identifier.ids";
+import { callHandler } from "~/utils/Test";
+import { GET } from "./user.$identifier";
+import { GET as GET_IDS } from "./user.$identifier.ids";
 
 const users = UserFactory.pool();
 const seededUserId = () => users.id(1);
 const rankedUserIds = () => users.ids().slice(1);
 
-const userLoader = wrappedLoader<Response>({ loader });
-const userIdsLoader = wrappedLoader<Response>({ loader: idsLoader });
-
 describe("GET /api/user/:identifier", () => {
 	test("returns a user", async () => {
 		const user = await UserFactory.create();
 
-		const response = await userLoader({
+		const response = await callHandler(GET, {
 			params: { identifier: String(user.id) },
 		});
 
@@ -41,7 +38,7 @@ describe("GET /api/user/:identifier", () => {
 		const currentRankOf = async (userId: number) =>
 			(
 				await (
-					await userLoader({ params: { identifier: String(userId) } })
+					await callHandler(GET, { params: { identifier: String(userId) } })
 				).json()
 			).currentRank;
 
@@ -53,7 +50,7 @@ describe("GET /api/user/:identifier", () => {
 		const placeholder = await UserFactory.createPlaceholder();
 
 		await expect(
-			userLoader({ params: { identifier: String(placeholder.id) } }),
+			callHandler(GET, { params: { identifier: String(placeholder.id) } }),
 		).rejects.toThrow("Response thrown with status code: 404");
 	});
 });
@@ -63,7 +60,7 @@ describe("GET /api/user/:identifier/ids", () => {
 		const placeholder = await UserFactory.createPlaceholder();
 
 		await expect(
-			userIdsLoader({ params: { identifier: String(placeholder.id) } }),
+			callHandler(GET_IDS, { params: { identifier: String(placeholder.id) } }),
 		).rejects.toThrow("Response thrown with status code: 404");
 	});
 });

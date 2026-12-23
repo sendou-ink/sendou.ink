@@ -1,6 +1,6 @@
 import type { NotNull } from "kysely";
 import * as v from "valibot";
-import type { LoaderFunctionArgs } from "~/utils/http";
+import type { HandlerArgs } from "~/modules/resource-routes/resource-route-handler.server";
 import { userByIdentifierQuery } from "~/utils/kysely.server";
 import { notFoundIfNullish, parseParams } from "~/utils/remix.server";
 import type { GetUserIdsResponse } from "../schema";
@@ -9,7 +9,7 @@ const paramsSchema = v.object({
 	identifier: v.string(),
 });
 
-export const loader = async ({ params }: LoaderFunctionArgs) => {
+export const GET = async ({ params }: HandlerArgs) => {
 	const { identifier } = parseParams({ params, schema: paramsSchema });
 
 	const user = notFoundIfNullish(

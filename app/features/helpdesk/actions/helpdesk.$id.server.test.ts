@@ -1,23 +1,21 @@
 import { subDays } from "date-fns";
 import sharp from "sharp";
-import * as v from "valibot";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import * as HelpdeskPostFactory from "~/db/seed/factories/HelpdeskPostFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as ModActionLogRepository from "~/features/admin/ModActionLogRepository.server";
 import * as Bans from "~/features/ban/core/Bans.server";
 import * as ChatRepository from "~/features/chat/ChatRepository.server";
-import type { sendChatMessageSchema } from "~/features/chat/chat-schemas";
 import {
-	loader as chatMessagesLoader,
-	action as sendChatMessageAction,
+	GET as getChatMessages,
+	POST as postChatMessage,
 } from "~/features/chat/routes/api.chat.rooms.$id.messages";
-import { action as readRoomAction } from "~/features/chat/routes/api.chat.rooms.$id.read";
+import { POST as postRoomRead } from "~/features/chat/routes/api.chat.rooms.$id.read";
 import { clearSentNotificationsForTesting } from "~/features/notifications/core/notify.server";
 import * as NotificationRepository from "~/features/notifications/NotificationRepository.server";
-import { id as idSchema } from "~/utils/schema";
 import {
 	assertResponseErrored,
+	callHandler,
 	wrappedAction,
 	wrappedLoader,
 } from "~/utils/Test";
@@ -43,18 +41,10 @@ const addImagesAction = wrappedAction<typeof addPostImagesSchema>({
 	isJsonSubmission: true,
 });
 const loadPost = wrappedLoader<Awaited<ReturnType<typeof loader>>>({ loader });
-const sendChatMessage = wrappedAction<typeof sendChatMessageSchema>({
-	action: sendChatMessageAction,
-	isJsonSubmission: true,
-});
-const readRoomBodySchema = v.object({ lastSeenMessageId: idSchema });
-const markRoomRead = wrappedAction<typeof readRoomBodySchema>({
-	action: readRoomAction,
-	isJsonSubmission: true,
-});
-const loadChatMessages = wrappedLoader<
-	Awaited<ReturnType<typeof chatMessagesLoader>>
->({ loader: chatMessagesLoader });
+const sendChatMessage = (
+	body: { publicId: string; contents: string },
+	options: { user: number; params: { id: string }; url?: string },
+) => callHandler(postChatMessage, { ...options, body });
 
 const users = UserFactory.pool();
 // ADMIN_ID is 1 under NODE_ENV=test, so the first pool user is left out
@@ -302,7 +292,7 @@ describe("helpdesk post internal notes", () => {
 			threadRoomId,
 		]);
 		await expect(
-			loadChatMessages({
+			callHandler(getChatMessages, {
 				user: requesterId(),
 				params: { id: String(notesRoomId) },
 			}),
@@ -366,7 +356,7 @@ describe("helpdesk post internal notes", () => {
 
 	test("a non-participant can't read the thread", async () => {
 		await expect(
-			loadChatMessages({
+			callHandler(getChatMessages, {
 				user: otherUserId(),
 				params: { id: String(threadRoomId) },
 			}),
@@ -618,10 +608,11 @@ describe("helpdesk post notifications", () => {
 		const lastMessage = (
 			await ChatRepository.findAllMessagesByRoomId(roomId)
 		).at(-1)!;
-		await markRoomRead(
-			{ lastSeenMessageId: lastMessage.id },
-			{ user: userId, params: { id: String(roomId) } },
-		);
+		await callHandler(postRoomRead, {
+			user: userId,
+			params: { id: String(roomId) },
+			body: { lastSeenMessageId: lastMessage.id },
+		});
 	};
 	const unseenTypesOf = async (userId: number) =>
 		(await NotificationRepository.findByUserId(userId))

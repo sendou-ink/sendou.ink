@@ -24,7 +24,7 @@ import {
 	broadcastGameUrl,
 	broadcastStreamUrl,
 } from "~/features/broadcast/broadcast-urls";
-import type { BroadcastScannerLoaderData } from "~/features/broadcast-cast/routes/broadcast.scanner";
+import type { BroadcastScannerResponse } from "~/features/broadcast-cast/routes/broadcast.scanner";
 import { useExternalStore } from "~/hooks/useExternalStore";
 import { gameSummary } from "../core/broadcast-summary";
 import type { DetectedEvent } from "../core/events";
@@ -133,7 +133,7 @@ async function lookUpTarget(): Promise<void> {
 		const response = await fetch(BROADCAST_SCANNER_URL);
 		if (!response.ok) return;
 
-		const { broadcast } = (await response.json()) as BroadcastScannerLoaderData;
+		const { broadcast } = (await response.json()) as BroadcastScannerResponse;
 		if (isCapturing) retarget(broadcast);
 	} catch {
 		// offline for a moment, the next lookup tries again

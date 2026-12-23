@@ -1,11 +1,11 @@
 import { requireUser } from "~/features/auth/core/user.server";
-import { defineAction } from "~/form/define-action.server";
+import { defineHandler } from "~/modules/resource-routes/resource-route-handler.server";
 import { notFoundIfNullish } from "~/utils/remix.server";
 import * as VoiceRepository from "../VoiceRepository.server";
 import { voiceTelemetrySchema } from "../voice-schemas";
 
-export const action = defineAction(
-	{ body: voiceTelemetrySchema, onInvalidBody: "badRequest" },
+export const POST = defineHandler(
+	{ body: voiceTelemetrySchema },
 	async ({ body: data }) => {
 		requireUser();
 

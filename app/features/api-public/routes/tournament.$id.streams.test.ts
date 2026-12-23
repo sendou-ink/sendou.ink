@@ -4,9 +4,9 @@ import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as TournamentLFGTeamFactory from "~/db/seed/factories/TournamentLFGTeamFactory";
 import * as TournamentTeamFactory from "~/db/seed/factories/TournamentTeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
-import { wrappedLoader } from "~/utils/Test";
+import { callHandler } from "~/utils/Test";
 import type { GetTournamentStreamsResponse } from "../schema";
-import { loader } from "./tournament.$id.streams";
+import { GET } from "./tournament.$id.streams";
 
 const users = UserFactory.pool();
 
@@ -14,10 +14,8 @@ const organizerId = () => users.id(1);
 const streamerId = () => users.id(2);
 const teammateId = () => users.id(3);
 
-const streamsLoader = wrappedLoader<Response>({ loader });
-
 const playerStreamUserIds = async (tournamentId: number) => {
-	const response = await streamsLoader({
+	const response = await callHandler(GET, {
 		params: { id: String(tournamentId) },
 	});
 	const streams = (await response.json()) as GetTournamentStreamsResponse;
@@ -72,8 +70,8 @@ describe("GET /api/tournament/:id/streams", () => {
 	});
 
 	test("responds 404 for a tournament that does not exist", async () => {
-		await expect(streamsLoader({ params: { id: "999999" } })).rejects.toThrow(
-			"404",
-		);
+		await expect(
+			callHandler(GET, { params: { id: "999999" } }),
+		).rejects.toThrow("404");
 	});
 });

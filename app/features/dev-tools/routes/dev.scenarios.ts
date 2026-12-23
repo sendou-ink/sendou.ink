@@ -1,26 +1,25 @@
 import { refreshCaches } from "~/features/api-private/core/refresh-caches.server";
-import { defineAction } from "~/form/define-action.server";
-import type { LoaderFunctionArgs } from "~/utils/http";
+import {
+	defineHandler,
+	type HandlerArgs,
+} from "~/modules/resource-routes/resource-route-handler.server";
 import { notFound } from "~/utils/remix.server";
 import * as Scenarios from "../core/Scenarios.server";
 import { runScenarioSchema } from "../dev-tools-schemas";
 import { logInAsUrl } from "../dev-tools-urls";
 import { requireDevTools } from "../dev-tools-utils.server";
 
-export type DevScenariosLoaderData = ReturnType<typeof loader>;
-export type DevScenarioActionData = Exclude<
-	Awaited<ReturnType<typeof action>>,
-	{ fieldErrors: unknown }
->;
+export type DevScenariosResponse = ReturnType<typeof GET>;
+export type DevScenarioRunResponse = Awaited<ReturnType<typeof POST>>;
 
-export const loader = ({ request }: LoaderFunctionArgs) => {
+export const GET = ({ request }: HandlerArgs) => {
 	requireDevTools(request);
 
 	return { scenarios: Scenarios.list() };
 };
 
-export const action = defineAction(
-	{ body: runScenarioSchema, onInvalidBody: "badRequest" },
+export const POST = defineHandler(
+	{ body: runScenarioSchema },
 	async ({ request, body }) => {
 		requireDevTools(request);
 

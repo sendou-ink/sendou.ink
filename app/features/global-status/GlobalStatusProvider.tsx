@@ -12,7 +12,7 @@ import { useHasSqGroupExpired } from "./global-status-expiry";
 import { useHasUnseenSqLikes } from "./global-status-likes-seen";
 import { useGlobalStatusSounds } from "./global-status-sounds";
 import type { GlobalStatus } from "./global-status-types";
-import type { loader } from "./routes/api.status";
+import type { GET } from "./routes/api.status";
 
 interface GlobalStatusContextValue {
 	status: Accessor<GlobalStatus | null>;
@@ -38,7 +38,7 @@ export function GlobalStatusProvider(props: {
 }) {
 	const layoutData = useLayoutData();
 	const { data, refresh } =
-		useBackgroundResource<SerializeFrom<typeof loader>>(STATUS_DATA_ROUTE);
+		useBackgroundResource<SerializeFrom<typeof GET>>(STATUS_DATA_ROUTE);
 
 	const loggedIn = createMemo(() => Boolean(props.user));
 

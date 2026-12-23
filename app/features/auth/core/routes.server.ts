@@ -2,9 +2,8 @@ import { isbot } from "isbot";
 import * as v from "valibot";
 import { DANGEROUS_CAN_ACCESS_DEV_CONTROLS } from "~/features/admin/core/dev-controls";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
-import { defineAction } from "~/form/define-action.server";
 import { isAdmin, isStaff } from "~/modules/permissions/utils";
-import type { LoaderFunction } from "~/utils/http";
+import { defineHandler } from "~/modules/resource-routes/resource-route-handler.server";
 import { redirect } from "~/utils/http";
 import { logger } from "~/utils/logger";
 import {
@@ -35,7 +34,7 @@ const returnToSchema = v.object({
 	returnTo: v.optional(v.string()),
 });
 
-export const callbackLoader: LoaderFunction = async ({ request, url }) => {
+export const callbackHandler = defineHandler(async ({ request, url }) => {
 	const refresh = await DiscordRefresh.flaggedRefresh(request);
 	if (refresh !== null) {
 		return refreshCallback({ request, url, refresh });
@@ -78,10 +77,10 @@ export const callbackLoader: LoaderFunction = async ({ request, url }) => {
 
 		throw error;
 	}
-};
+});
 
-export const refreshFromDiscordAction = defineAction(
-	{ body: returnToSchema },
+export const refreshFromDiscordHandler = defineHandler(
+	{ body: returnToSchema, onInvalidBody: "errorToast" },
 	async ({ request, body }) => {
 		const user = requireUser();
 		const returnTo = safeReturnTo(body.returnTo ?? null);
@@ -110,7 +109,7 @@ export const refreshFromDiscordAction = defineAction(
 	},
 );
 
-export const logOutAction = defineAction(async ({ request }) => {
+export const logOutHandler = defineHandler(async ({ request }) => {
 	const session = await authSessionStorage.getSession(
 		request.headers.get("Cookie"),
 	);
@@ -119,8 +118,8 @@ export const logOutAction = defineAction(async ({ request }) => {
 	});
 });
 
-export const logInAction = defineAction(
-	{ body: returnToSchema },
+export const logInHandler = defineHandler(
+	{ body: returnToSchema, onInvalidBody: "errorToast" },
 	async ({ body }) => {
 		const response = DiscordLogIn.authorizationRedirect();
 		// a refresh abandoned midway must not turn this log in into one
@@ -139,8 +138,8 @@ export const logInAction = defineAction(
 	},
 );
 
-export const impersonateAction = defineAction(
-	{ body: returnToSchema },
+export const impersonateHandler = defineHandler(
+	{ body: returnToSchema, onInvalidBody: "errorToast" },
 	async ({ request, url, body }) => {
 		if (!DANGEROUS_CAN_ACCESS_DEV_CONTROLS) {
 			const user = requireUser();
@@ -186,8 +185,8 @@ export const impersonateAction = defineAction(
 	},
 );
 
-export const stopImpersonatingAction = defineAction(
-	{ body: returnToSchema },
+export const stopImpersonatingHandler = defineHandler(
+	{ body: returnToSchema, onInvalidBody: "errorToast" },
 	async ({ request, body }) => {
 		const returnTo = safeReturnTo(body.returnTo ?? null);
 
@@ -233,7 +232,7 @@ function parseSearchParams<T extends AnySyncSchema>({
 	}
 }
 
-const createLogInLinkActionSchema = v.object({
+const createLogInLinkSchema = v.object({
 	discordId: v.string(),
 	discordAvatar: v.optional(v.nullable(v.string())),
 	discordName: v.string(),
@@ -242,10 +241,10 @@ const createLogInLinkActionSchema = v.object({
 	updateOnly: v.optional(v.picklist(["true", "false"])),
 });
 
-export const createLogInLinkAction = defineAction(async ({ request }) => {
+export const createLogInLinkHandler = defineHandler(async ({ request }) => {
 	const data = parseSearchParams({
 		request,
-		schema: createLogInLinkActionSchema,
+		schema: createLogInLinkSchema,
 	});
 
 	if (!canAccessLohiEndpoint(request)) {
@@ -276,11 +275,11 @@ export const createLogInLinkAction = defineAction(async ({ request }) => {
 	};
 });
 
-const logInViaLinkActionSchema = v.object({
+const logInViaLinkSchema = v.object({
 	code: v.string(),
 });
 
-export const logInViaLinkLoader: LoaderFunction = async ({ request }) => {
+export const logInViaLinkHandler = defineHandler(async ({ request }) => {
 	// make sure Discord link preview doesn't consume the login link
 	const userAgent = request.headers.get("user-agent");
 	if (userAgent && isbot(userAgent)) {
@@ -289,7 +288,7 @@ export const logInViaLinkLoader: LoaderFunction = async ({ request }) => {
 
 	const data = parseSearchParams({
 		request,
-		schema: logInViaLinkActionSchema,
+		schema: logInViaLinkSchema,
 	});
 	const user = getUser();
 
@@ -314,7 +313,7 @@ export const logInViaLinkLoader: LoaderFunction = async ({ request }) => {
 	throw redirect("/", {
 		headers: { "Set-Cookie": await authSessionStorage.commitSession(session) },
 	});
-};
+});
 
 function classifyAuthError(error: Error): AuthErrorCode {
 	const message = error.message;

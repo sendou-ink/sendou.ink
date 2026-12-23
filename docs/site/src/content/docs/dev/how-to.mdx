@@ -76,11 +76,12 @@ Notes:
 
 ## Add a new resource route
 
-A resource route answers a request with its `loader`/`action` and renders no page: the public API, `/sse`, auth callbacks, image endpoints.
+A resource route answers requests with the handlers its module exports and renders no page: the public API, `/sse`, auth callbacks, image endpoints.
 
-1) Write the module `app/features/<feature>/routes/<name>.ts` exporting `loader` and/or `action` (and `middleware` if it needs one).
+1) Write the module `app/features/<feature>/routes/<name>.ts` exporting a handler per HTTP method it answers: `export const GET = async ({ request, url, params }: HandlerArgs) => …`, and `POST`, `PUT`, `PATCH` or `DELETE` defined with `defineHandler` (both from `~/modules/resource-routes/resource-route-handler.server`), which parses the params (404 on failure) and the body (400). A returned or thrown `Response` is the answer, anything else is sent as JSON.
 2) Add its pattern to `RESOURCE_PATTERNS` in `app/routes.ts` (`DEV_RESOURCE_PATTERNS` for a dev only one), which is what the router leaves to the server.
-3) Add the matching entry to `resourceRoutes` in `app/resource-routes.server.ts`. The type check fails while the two lists disagree.
+3) Add the matching entry to `resourceRoutes` in `app/resource-routes.server.ts`, with its `middleware` if it needs any. The type check fails while the two lists disagree.
+4) Test it by calling its handler with `callHandler(GET, { user, params, url, body })` (`~/utils/Test`).
 
 ## Update the OG images
 

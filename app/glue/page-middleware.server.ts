@@ -4,11 +4,11 @@
  * `fixedLanguageMiddleware("en")` of the broadcast overlays sets the document's language.
  */
 import type { StartMiddleware } from "@solidjs/vite-plugin";
+import { matchResourceRoute } from "~/modules/resource-routes/resource-routes-middleware.server";
 import { pageMiddleware } from "~/resource-routes.server";
 import { routes } from "~/routes";
+import { leafPatternMatch, pagePatternsOf } from "~/utils/route-patterns";
 import { routerContextOf } from "./middleware.server";
-import { matchResourceRoute } from "./resource-routes.server";
-import { leafPatternMatch, pagePatternsOf } from "./route-match";
 
 type RouteMiddleware = (
 	args: unknown,

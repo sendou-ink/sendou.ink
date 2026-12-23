@@ -142,7 +142,7 @@ The recipe for one route:
 2. **Preload and read.** The route's `preload` calls every query the page needs, which is what a mutation refreshes in the same response. Components read the query they display, the route stops using `useLoaderData`.
 3. **Split the action**: each `_action` case becomes its own mutation taking what the body held, defined with `defineMutation` or `defineFormMutation`, called through `useMutation` or `SendouForm`'s `mutation` (a button calls one in its `onClick`, with `isPending={x.pending()}`).
 4. **Pick the revalidation keys** of each mutation. Add optimistic updates only where the user benefits.
-5. **Move the tests** off `wrappedLoader`/`wrappedAction` to calling the server functions, a query through `readQuery(() => queries.x(…), { user })` and a mutation through `callMutation(() => mutations.x(…), { user })` (`~/utils/Test`).
+5. **Move the tests** off `wrappedLoader`/`wrappedAction` (only the helpdesk's use them still) to calling the server functions, a query through `readQuery(() => queries.x(…), { user })` and a mutation through `callMutation(() => mutations.x(…), { user })` (`~/utils/Test`).
 6. **Delete** the route's `.remote.ts`, loader and action files, and the `remote` and `search` of its `page()` entry.
 7. **Stream a slow region** with `<Loading>` if the page has one (level 3). The document waits for all route data until the whole app is at level 2, so a streaming region has to sit below guards that settle before the shell.
 

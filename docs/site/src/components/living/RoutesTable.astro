@@ -70,14 +70,14 @@ function dataSummary(data: RouteData) {
 					<td>
 						{[
 							route.isLayout ? "layout" : route.hasComponent ? "page" : "resource",
-							route.hasLoader ? "loader" : null,
-							route.hasAction ? "action" : null,
+							route.readExport,
+							route.writeExport,
 						]
 							.filter((kind) => kind !== null)
 							.join(", ")}
 					</td>
 					<td>
-						{route.hasLoader || route.hasAction ? (
+						{route.readExport || route.writeExport ? (
 							<details class="route-data">
 								<summary>{dataSummary(data)}</summary>
 								{(

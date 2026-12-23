@@ -1,6 +1,6 @@
 import * as v from "valibot";
 import { requireVisibleTournament } from "~/features/tournament-bracket/core/Tournament.server";
-import type { LoaderFunctionArgs } from "~/utils/http";
+import type { HandlerArgs } from "~/modules/resource-routes/resource-route-handler.server";
 import { notFound, notFoundIfNullish, parseParams } from "~/utils/remix.server";
 import { coerceNumber, id } from "~/utils/schema";
 import type { GetTournamentBracketStandingsResponse } from "../schema";
@@ -10,7 +10,7 @@ const paramsSchema = v.object({
 	bidx: v.pipe(coerceNumber(), v.integer()),
 });
 
-export const loader = async ({ params }: LoaderFunctionArgs) => {
+export const GET = async ({ params }: HandlerArgs) => {
 	const { id: tournamentId, bidx } = parseParams({
 		params,
 		schema: paramsSchema,

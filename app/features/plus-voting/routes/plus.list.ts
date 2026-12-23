@@ -1,12 +1,12 @@
 import * as UserRepository from "~/features/user-page/UserRepository.server";
-import type { LoaderFunction } from "~/utils/http";
+import type { Handler } from "~/modules/resource-routes/resource-route-handler.server";
 import { canAccessLohiEndpoint, forbidden } from "~/utils/remix.server";
 
-export interface PlusListLoaderData {
+export interface PlusListResponse {
 	users: Record<string, number>;
 }
 
-export const loader: LoaderFunction = async ({ request }) => {
+export const GET: Handler = async ({ request }) => {
 	if (!canAccessLohiEndpoint(request)) {
 		forbidden();
 	}

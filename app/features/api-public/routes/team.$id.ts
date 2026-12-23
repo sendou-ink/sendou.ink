@@ -1,12 +1,12 @@
 import { db } from "~/db/sql";
-import type { LoaderFunctionArgs } from "~/utils/http";
+import type { HandlerArgs } from "~/modules/resource-routes/resource-route-handler.server";
 import { concatUserSubmittedImagePrefix } from "~/utils/kysely.server";
 import { notFoundIfNullish, parseParams } from "~/utils/remix.server";
 import { idObject } from "~/utils/schema";
 import { SENDOU_INK_BASE_URL, teamPage } from "~/utils/urls";
 import type { GetTeamResponse } from "../schema";
 
-export const loader = async ({ params }: LoaderFunctionArgs) => {
+export const GET = async ({ params }: HandlerArgs) => {
 	const { id: teamId } = parseParams({ params, schema: idObject });
 
 	const team = notFoundIfNullish(

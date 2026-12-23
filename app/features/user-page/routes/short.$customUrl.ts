@@ -1,9 +1,10 @@
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { isSupporter } from "~/modules/permissions/utils";
-import { type LoaderFunction, redirect } from "~/utils/http";
+import type { Handler } from "~/modules/resource-routes/resource-route-handler.server";
+import { redirect } from "~/utils/http";
 import { userPage } from "~/utils/urls";
 
-export const loader: LoaderFunction = async ({ params }) => {
+export const GET: Handler = async ({ params }) => {
 	const user = await UserRepository.findByCustomUrl(params.customUrl!);
 
 	if (!user || !isSupporter(user)) {

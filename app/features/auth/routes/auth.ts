@@ -1,1 +1,1 @@
-export { logInAction as action } from "~/features/auth/core/routes.server";
+export { logInHandler as POST } from "~/features/auth/core/routes.server";

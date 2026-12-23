@@ -13,10 +13,11 @@ import {
 	pagePatternOf,
 	pageRouteMiddleware,
 } from "./glue/page-middleware.server";
-import { resourceRouteMiddleware } from "./glue/resource-routes.server";
+import { pageSubmissionMiddleware } from "./glue/page-submission.server";
 import { compiledTranslationsMiddleware } from "./modules/i18n/compiled-translations-middleware.server";
 import { i18nMiddleware } from "./modules/i18n/i18next.server";
 import { redirectsMiddleware } from "./modules/redirects/redirects-middleware.server";
+import { resourceRoutesMiddleware } from "./modules/resource-routes/resource-routes-middleware.server";
 import { requestContextMiddleware } from "./utils/request-context-middleware.server";
 
 export default [
@@ -34,7 +35,8 @@ export default [
 	fromRouterMiddleware(i18nMiddleware),
 	compiledTranslationsMiddleware,
 	fromRouterMiddleware(timezoneMiddleware),
-	resourceRouteMiddleware,
+	resourceRoutesMiddleware,
+	pageSubmissionMiddleware,
 	pageRouteMiddleware,
 ] satisfies StartMiddleware[];
 

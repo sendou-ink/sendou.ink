@@ -1,7 +1,7 @@
 import * as v from "valibot";
 import { requireUser } from "~/features/auth/core/user.server";
 import * as SseConnections from "~/features/events/core/SseConnections.server";
-import { defineAction } from "~/form/define-action.server";
+import { defineHandler } from "~/modules/resource-routes/resource-route-handler.server";
 import { notFound } from "~/utils/remix.server";
 import * as PresenceStore from "../core/PresenceStore.server";
 import * as PresenceWatchers from "../core/PresenceWatchers.server";
@@ -17,13 +17,9 @@ const watchedSchema = v.object({
 	),
 });
 
-export const action = defineAction(
-	{ params: paramsSchema, body: watchedSchema, onInvalidBody: "badRequest" },
-	async ({ params: { connectionId }, body, request }) => {
-		if (request.method !== "PUT") {
-			throw new Response(null, { status: 405 });
-		}
-
+export const PUT = defineHandler(
+	{ params: paramsSchema, body: watchedSchema },
+	async ({ params: { connectionId }, body }) => {
 		const user = requireUser();
 
 		if (!SseConnections.isOwnedBy(connectionId, user.id)) {

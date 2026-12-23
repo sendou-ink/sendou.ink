@@ -5,7 +5,7 @@ import * as BadgeRepository from "~/features/badges/BadgeRepository.server";
 import * as Seasons from "~/features/mmr/core/Seasons";
 import { userSkills as _userSkills } from "~/features/mmr/tiered.server";
 import { getFixedTForLanguage } from "~/modules/i18n/i18next.server";
-import type { LoaderFunctionArgs } from "~/utils/http";
+import type { HandlerArgs } from "~/modules/resource-routes/resource-route-handler.server";
 import {
 	jsonArrayFrom,
 	peakXpOverallSql,
@@ -25,7 +25,7 @@ const paramsSchema = v.object({
 	identifier: v.string(),
 });
 
-export const loader = async ({ params }: LoaderFunctionArgs) => {
+export const GET = async ({ params }: HandlerArgs) => {
 	const t = await getFixedTForLanguage("en", ["weapons"]);
 	const { identifier } = parseParams({ params, schema: paramsSchema });
 

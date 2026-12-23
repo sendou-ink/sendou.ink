@@ -2,15 +2,15 @@ import { db } from "~/db/sql";
 import { requireVisibleTournament } from "~/features/tournament-bracket/core/Tournament.server";
 import { resolveMatchMapList } from "~/features/tournament-match/core/mapList.server";
 import { getFixedTForLanguage } from "~/modules/i18n/i18next.server";
+import type { HandlerArgs } from "~/modules/resource-routes/resource-route-handler.server";
 import { parseMaplistSource } from "~/modules/tournament-map-list-generator/source";
-import type { LoaderFunctionArgs } from "~/utils/http";
 import { jsonArrayFrom } from "~/utils/kysely.server";
 import { notFoundIfNullish, parseParams } from "~/utils/remix.server";
 import { idObject } from "~/utils/schema";
 import { SENDOU_INK_BASE_URL, tournamentMatchPage } from "~/utils/urls";
 import type { GetTournamentMatchResponse } from "../schema";
 
-export const loader = async ({ params }: LoaderFunctionArgs) => {
+export const GET = async ({ params }: HandlerArgs) => {
 	const t = await getFixedTForLanguage("en", ["game-misc"]);
 	const { id: matchId } = parseParams({
 		params,

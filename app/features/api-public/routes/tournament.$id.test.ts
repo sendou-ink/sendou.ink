@@ -2,9 +2,9 @@ import { beforeEach, describe, expect, test } from "vitest";
 import * as ImageFactory from "~/db/seed/factories/ImageFactory";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
-import { wrappedLoader } from "~/utils/Test";
+import { callHandler } from "~/utils/Test";
 import type { GetTournamentResponse } from "../schema";
-import { loader } from "./tournament.$id";
+import { GET } from "./tournament.$id";
 
 const LOGO_FILE_NAME = "tournament-logo-abc-123.webp";
 
@@ -12,10 +12,8 @@ const users = UserFactory.pool();
 const organizerId = () => users.id(1);
 const opponentId = () => users.id(2);
 
-const tournamentLoader = wrappedLoader<Response>({ loader });
-
 const fetchTournament = async (tournamentId: number) => {
-	const response = await tournamentLoader({
+	const response = await callHandler(GET, {
 		user: organizerId(),
 		params: { id: String(tournamentId) },
 	});

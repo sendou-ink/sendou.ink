@@ -1,8 +1,7 @@
 /**
- * The vocabulary of loaders, actions, middleware and route modules (`redirect`, `data`, the argument and
- * export types), owned by the app so that server code doesn't depend on a router package. Both React
- * Router and the Solid glue accept what these produce: a redirect is a plain `Response` with a `Location`
- * header and `data()` gives the `{ type: "DataWithResponseInit" }` shape React Router's own `data()` does.
+ * The vocabulary of route modules, middleware and redirects (`redirect`, the argument and export types), owned by
+ * the app so that server code doesn't depend on a router package. A redirect is a plain `Response` with a `Location`
+ * header.
  */
 
 import type { SerializeFrom } from "./remix";
@@ -44,8 +43,6 @@ interface DataFunctionArgs {
 
 export type LoaderFunctionArgs = DataFunctionArgs;
 export type ActionFunctionArgs = DataFunctionArgs;
-
-export type LoaderFunction = (args: LoaderFunctionArgs) => unknown;
 
 /**
  * Runs around the loaders and actions of a request (and on a document request around its render).
@@ -119,13 +116,6 @@ export type MetaFunction<Loader = unknown> = (
 	args: MetaArgs<Loader>,
 ) => MetaDescriptor[] | undefined;
 
-/** A loader or action result carrying headers or a status besides its data, see {@link data}. */
-export interface DataWithResponseInit<D> {
-	type: "DataWithResponseInit";
-	data: D;
-	init: ResponseInit | null;
-}
-
 /** Creates a key for a request-scoped value, read back with `context.get(key)`. */
 export function createRouterContext<T>(defaultValue?: T): RouterContext<T> {
 	return { defaultValue };
@@ -164,18 +154,6 @@ export function redirect(
 		status: responseInit.status ?? DEFAULT_REDIRECT_STATUS,
 		headers,
 	});
-}
-
-/** Loader or action data with a status or headers (e.g. `Set-Cookie`) for the response; thrown, the status is an error's. */
-export function data<D>(
-	value: D,
-	init?: number | ResponseInit,
-): DataWithResponseInit<D> {
-	return {
-		type: "DataWithResponseInit",
-		data: value,
-		init: (typeof init === "number" ? { status: init } : init) ?? null,
-	};
 }
 
 // as React Router does: an absolute URL must name its scheme plainly (e.g. not `http:/evil.com`)

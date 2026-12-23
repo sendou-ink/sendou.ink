@@ -1,12 +1,12 @@
 import * as v from "valibot";
 import { db } from "~/db/sql";
 import { tournamentBracketsPage } from "~/features/tournament-bracket/tournament-bracket-urls";
+import type { HandlerArgs } from "~/modules/resource-routes/resource-route-handler.server";
 import {
 	databaseTimestampToDate,
 	dateToDatabaseTimestamp,
 	weekNumberToDateRange,
 } from "~/utils/dates";
-import type { LoaderFunctionArgs } from "~/utils/http";
 import { parseParams } from "~/utils/remix.server";
 import { coerceNumber } from "~/utils/schema";
 import { SENDOU_INK_BASE_URL } from "~/utils/urls";
@@ -17,7 +17,7 @@ const paramsSchema = v.object({
 	week: v.pipe(coerceNumber(), v.integer(), v.minValue(1), v.maxValue(53)),
 });
 
-export const loader = async ({ params }: LoaderFunctionArgs) => {
+export const GET = async ({ params }: HandlerArgs) => {
 	const { week, year } = parseParams({ params, schema: paramsSchema });
 
 	const events = await fetchEventsOfWeek({

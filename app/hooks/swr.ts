@@ -1,7 +1,7 @@
 import { type Accessor, createEffect, createSignal } from "solid-js";
 import { getWeaponUsage } from "~/features/sendouq/q-urls";
-import type { FriendsForAddingLoaderData } from "~/features/sendouq/routes/friends-for-adding";
-import type { WeaponUsageLoaderData } from "~/features/sendouq/routes/weapon-usage";
+import type { FriendsForAddingResponse } from "~/features/sendouq/routes/friends-for-adding";
+import type { WeaponUsageResponse } from "~/features/sendouq/routes/weapon-usage";
 import type { ModeShort, StageId } from "~/modules/in-game-lists/types";
 import { logger } from "~/utils/logger";
 import { GET_FRIENDS_FOR_ADDING_ROUTE } from "~/utils/urls";
@@ -20,7 +20,7 @@ export function useWeaponUsage(
 		stageId: StageId;
 	}>,
 ) {
-	const { data, error } = useImmutableJson<WeaponUsageLoaderData>(
+	const { data, error } = useImmutableJson<WeaponUsageResponse>(
 		() => getWeaponUsage(args()),
 		"getWeaponUsage",
 	);
@@ -34,7 +34,7 @@ export function useWeaponUsage(
 
 /** Fields are accessors. */
 export function useFriendsForAdding() {
-	const { data, error } = useImmutableJson<FriendsForAddingLoaderData>(
+	const { data, error } = useImmutableJson<FriendsForAddingResponse>(
 		() => GET_FRIENDS_FOR_ADDING_ROUTE,
 		GET_FRIENDS_FOR_ADDING_ROUTE,
 	);

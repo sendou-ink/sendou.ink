@@ -5,15 +5,15 @@ import * as ReplayCodes from "~/features/scanner-ingest/core/ReplayCodes";
 import * as ScannerIngestRepository from "~/features/scanner-ingest/ScannerIngestRepository.server";
 import { requireVisibleTournament } from "~/features/tournament-bracket/core/Tournament.server";
 import { getFixedTForLanguage } from "~/modules/i18n/i18next.server";
+import type { HandlerArgs } from "~/modules/resource-routes/resource-route-handler.server";
 import { parseMaplistSource } from "~/modules/tournament-map-list-generator/source";
-import type { LoaderFunctionArgs } from "~/utils/http";
 import { jsonArrayFrom } from "~/utils/kysely.server";
 import { parseParams } from "~/utils/remix.server";
 import { idObject } from "~/utils/schema";
 import { SENDOU_INK_BASE_URL, tournamentMatchPage } from "~/utils/urls";
 import type { GetTournamentMatchesResponse } from "../schema";
 
-export const loader = async ({ params }: LoaderFunctionArgs) => {
+export const GET = async ({ params }: HandlerArgs) => {
 	const t = await getFixedTForLanguage("en", ["game-misc"]);
 	const { id: tournamentId } = parseParams({ params, schema: idObject });
 

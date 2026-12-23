@@ -2,14 +2,12 @@ import { describe, expect, test } from "vitest";
 import * as CalendarEventFactory from "~/db/seed/factories/CalendarEventFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
-import { wrappedLoader } from "~/utils/Test";
+import { callHandler } from "~/utils/Test";
 import type { GetCalendarWeekResponse } from "../schema";
-import { loader } from "./calendar.$year.$week";
-
-const weekLoader = wrappedLoader<Response>({ loader });
+import { GET } from "./calendar.$year.$week";
 
 const fetchWeek = async (year: number, week: number) => {
-	const response = await weekLoader({
+	const response = await callHandler(GET, {
 		params: { year: String(year), week: String(week) },
 	});
 

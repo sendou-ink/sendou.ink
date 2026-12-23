@@ -1,12 +1,12 @@
 import * as ReportedWeaponRepository from "~/features/sendouq-match/ReportedWeaponRepository.server";
-import type { LoaderFunctionArgs } from "~/utils/http";
+import type { HandlerArgs } from "~/modules/resource-routes/resource-route-handler.server";
 import type { SerializeFrom } from "~/utils/remix";
 import { badRequest, badRequestIfFalsy } from "~/utils/remix.server";
 import { weaponUsageSearchParams } from "../q-search-params";
 
-export type WeaponUsageLoaderData = SerializeFrom<typeof loader>;
+export type WeaponUsageResponse = SerializeFrom<typeof GET>;
 
-export const loader = async ({ request }: LoaderFunctionArgs) => {
+export const GET = async ({ request }: HandlerArgs) => {
 	const params = weaponUsageSearchParams.parse(request);
 
 	const userId = badRequestIfFalsy(params.userId);

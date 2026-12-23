@@ -270,14 +270,14 @@ function fakeProfile(): Partial<ProfileArgs> | null {
 	};
 }
 
-/** The admin id user, who `wrappedAction({ user: "admin" })` submits as. Create before any other user, see {@link pinUserId}. */
+/** The admin id user, who the helpers of `~/utils/Test` act as with `user: "admin"`. Create before any other user, see {@link pinUserId}. */
 export const createAdmin = (
 	overrides?: Partial<UpsertArgs> | null,
 	options?: Options,
 ) => createPinned(ADMIN_ID, overrides, options);
 
 /**
- * Who `wrappedAction({ user: "regular" })` submits as; no permissions unless `options` gives some.
+ * Who the helpers of `~/utils/Test` act as with `user: "regular"`; no permissions unless `options` gives some.
  * Create before any user without a pinned id, see {@link pinUserId}.
  */
 export const createRegular = (

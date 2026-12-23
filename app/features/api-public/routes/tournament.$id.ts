@@ -1,8 +1,8 @@
 import { db } from "~/db/sql";
 import { requireVisibleTournament } from "~/features/tournament-bracket/core/Tournament.server";
 import { tournamentBracketsPage } from "~/features/tournament-bracket/tournament-bracket-urls";
+import type { HandlerArgs } from "~/modules/resource-routes/resource-route-handler.server";
 import { databaseTimestampToDate } from "~/utils/dates";
-import type { LoaderFunctionArgs } from "~/utils/http";
 import {
 	concatUserSubmittedImagePrefix,
 	jsonArrayFrom,
@@ -12,7 +12,7 @@ import { idObject } from "~/utils/schema";
 import { SENDOU_INK_BASE_URL } from "~/utils/urls";
 import type { GetTournamentResponse } from "../schema";
 
-export const loader = async ({ params }: LoaderFunctionArgs) => {
+export const GET = async ({ params }: HandlerArgs) => {
 	const { id: tournamentId } = parseParams({ params, schema: idObject });
 	await requireVisibleTournament(tournamentId);
 

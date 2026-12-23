@@ -108,7 +108,8 @@ Every request, a page load, a server function call or a resource route, goes fir
 - `pageViewMiddleware`: answers the browser's page view report, see below
 - `i18nMiddleware` and `compiledTranslationsMiddleware`: the language
 - `timezoneMiddleware`: the viewer's timezone cookie
-- `resourceRouteMiddleware`: answers resource routes (the public API, `/sse`, auth callbacks, images), listed in [resource-routes.server.ts](https://github.com/sendou-ink/sendou.ink/blob/main/app/resource-routes.server.ts), with their unchanged `loader`/`action`, no page rendered
+- `resourceRoutesMiddleware`: answers resource routes (the public API, `/sse`, auth callbacks, images), listed in [resource-routes.server.ts](https://github.com/sendou-ink/sendou.ink/blob/main/app/resource-routes.server.ts), with the handler their module exports for the request's method (`GET`, `POST`…), no page rendered
+- `pageSubmissionMiddleware`: runs the action of a level 1 page a form was posted to without JavaScript
 - `pageRouteMiddleware`: runs the middleware the same file's `pageMiddleware` lists for the matched page route around its render
 
 They resolve per request state once and keep it in an `AsyncLocalStorage`, which is why the code further down never passes the request around: `requireUser()` and `getUser()` take no arguments, `getViewerTimezone()` works anywhere on the server and an `errorToast()` thrown deep in a mutation knows which page to show it on. A server function call's own URL is its endpoint's, so the browser sends the page it is made for along (the `Sendou-Page-Path` header) and the middleware sees the page's URL.

@@ -2,7 +2,7 @@ import * as v from "valibot";
 import * as SendouQMatch from "~/features/sendouq-match/core/SendouQMatch";
 import * as SQMatchRepository from "~/features/sendouq-match/SQMatchRepository.server";
 import { getFixedTForLanguage } from "~/modules/i18n/i18next.server";
-import type { LoaderFunctionArgs } from "~/utils/http";
+import type { HandlerArgs } from "~/modules/resource-routes/resource-route-handler.server";
 import { notFoundIfNullish, parseParams } from "~/utils/remix.server";
 import { id } from "~/utils/schema";
 import type { GetSendouqMatchResponse, MapListMap } from "../schema";
@@ -11,7 +11,7 @@ const paramsSchema = v.object({
 	matchId: id,
 });
 
-export const loader = async ({ params }: LoaderFunctionArgs) => {
+export const GET = async ({ params }: HandlerArgs) => {
 	const { matchId } = parseParams({
 		params,
 		schema: paramsSchema,

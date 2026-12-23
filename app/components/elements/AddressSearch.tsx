@@ -1,7 +1,7 @@
 import { omit } from "solid-js";
 import { VENUE_SEARCH_QUERY_MAX_LENGTH } from "~/features/calendar/calendar-constants";
 import { venueSearchSearchParams } from "~/features/calendar/calendar-search-params";
-import type { VenueSearchLoaderData } from "~/features/calendar/routes/calendar.venue-search";
+import type { VenueSearchResponse } from "~/features/calendar/routes/calendar.venue-search";
 import { CALENDAR_VENUE_SEARCH_ROUTE } from "~/utils/urls";
 import {
 	SearchSelect,
@@ -11,7 +11,7 @@ import {
 } from "./SearchSelect";
 import { useEntitySearch } from "./useEntitySearch";
 
-export type AddressSearchResult = VenueSearchLoaderData["results"][number];
+export type AddressSearchResult = VenueSearchResponse["results"][number];
 
 interface AddressSearchProps extends SearchSelectFieldProps {
 	/** preselected on mount (e.g. when editing an event with a venue) */
@@ -54,7 +54,7 @@ export function AddressSearch(props: AddressSearchProps) {
 }
 
 function parseAddressResults(
-	searchData: VenueSearchLoaderData | undefined,
+	searchData: VenueSearchResponse | undefined,
 	query: string,
 ): AddressSearchResult[] | null | "UNAVAILABLE" {
 	if (!searchData || searchData.query !== truncateQuery(query)) return null;
@@ -62,7 +62,7 @@ function parseAddressResults(
 	return searchData.results;
 }
 
-async function loadVenues(url: string): Promise<VenueSearchLoaderData> {
+async function loadVenues(url: string): Promise<VenueSearchResponse> {
 	const response = await fetch(url);
 	if (!response.ok) throw new Error(`Venue search failed: ${response.status}`);
 

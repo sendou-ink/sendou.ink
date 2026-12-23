@@ -26,13 +26,10 @@ import {
 	dateToDatabaseTimestamp,
 } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
-import { readQuery, withUserId, wrappedAction } from "~/utils/Test";
-import { action } from "../actions/scanner-ingest.server";
+import { callHandler, readQuery, withUserId } from "~/utils/Test";
 import * as StoredMatches from "../core/StoredMatches.server";
-import type {
-	IngestResponse,
-	ingestBodySchema,
-} from "../scanner-ingest-schemas";
+import { POST } from "../routes/scanner-ingest";
+import type { IngestResponse } from "../scanner-ingest-schemas";
 
 /** In-game names of the SendouQ world's alpha group, in member order. */
 export const ALPHA_NAMES = ["Alpha1", "Alpha2", "Alpha3", "Alpha4"];
@@ -394,17 +391,12 @@ export function renamed(
 	};
 }
 
-const ingestAction = wrappedAction<typeof ingestBodySchema>({
-	action,
-	isJsonSubmission: true,
-});
-
-/** Sends matches through the real ingest action, authenticated as `user`. */
+/** Sends matches through the real ingest route, authenticated as `user`. */
 export function ingest(
 	user: { id: number },
 	matches: ScannerMatch[],
 ): Promise<IngestResponse> {
-	return ingestAction({ matches }, { user: user.id });
+	return callHandler(POST, { user: user.id, body: { matches } });
 }
 
 /** The real `/q/match/:id` page's match and reported weapons, as an anonymous visitor sees them. */

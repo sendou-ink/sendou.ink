@@ -2,9 +2,9 @@ import { requireUser } from "~/features/auth/core/user.server";
 import * as SQGroupRepository from "~/features/sendouq/SQGroupRepository.server";
 import type { SerializeFrom } from "~/utils/remix";
 
-export type FriendsForAddingLoaderData = SerializeFrom<typeof loader>;
+export type FriendsForAddingResponse = SerializeFrom<typeof GET>;
 
-export const loader = async () => {
+export const GET = async () => {
 	const { id: userId } = requireUser();
 
 	return {

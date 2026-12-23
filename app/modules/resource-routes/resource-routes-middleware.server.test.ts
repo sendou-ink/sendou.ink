@@ -1,0 +1,114 @@
+import type { StartMiddleware, StartRequestEvent } from "@solidjs/vite-plugin";
+import { describe, expect, test, vi } from "vitest";
+import type { HandlerArgs } from "./resource-route-handler.server";
+import {
+	matchResourceRoute,
+	resourceRoutesMiddleware,
+} from "./resource-routes-middleware.server";
+
+const PAGE_BODY = "page";
+
+const mocks = vi.hoisted(() => {
+	const answerWithMethod = ({ request, params }: HandlerArgs) => ({
+		handled: request.method,
+		params,
+	});
+	const tagging =
+		(tag: string): StartMiddleware =>
+		async (event, next) => {
+			if (event.request.method === "OPTIONS") {
+				return new Response(null, { status: 204 });
+			}
+			const response = await next();
+			response.headers.append("X-Tags", tag);
+
+			return response;
+		};
+
+	return {
+		resourceRoutes: {
+			"/read/:id": { load: async () => ({ GET: answerWithMethod }) },
+			"/post": { load: async () => ({ POST: answerWithMethod }) },
+			"/put": { load: async () => ({ PUT: answerWithMethod }) },
+			"/wrapped": {
+				load: async () => ({ GET: answerWithMethod }),
+				middleware: async () => [tagging("outer"), tagging("inner")],
+			},
+		},
+		page: (pattern: string) => ({ path: pattern, info: { page: { pattern } } }),
+	};
+});
+
+vi.mock("~/resource-routes.server", () => ({
+	resourceRoutes: mocks.resourceRoutes,
+}));
+vi.mock("~/routes", () => ({
+	routes: [mocks.page("/read/edit"), mocks.page("/:slug")],
+	resourcePatterns: Object.keys(mocks.resourceRoutes),
+}));
+
+describe("resourceRoutesMiddleware", () => {
+	test.each([
+		{ method: "GET", path: "/read/1", status: 200 },
+		{ method: "HEAD", path: "/read/1", status: 200 },
+		{ method: "OPTIONS", path: "/read/1", status: 200 },
+		{ method: "POST", path: "/read/1", status: 405 },
+		{ method: "GET", path: "/post", status: 400 },
+		{ method: "POST", path: "/post", status: 200 },
+		{ method: "PATCH", path: "/post", status: 200 },
+		{ method: "PUT", path: "/put", status: 200 },
+		{ method: "POST", path: "/put", status: 405 },
+		{ method: "OPTIONS", path: "/wrapped", status: 204 },
+		{ method: "POST", path: "/wrapped", status: 405 },
+	])(
+		"answers $method $path with a $status",
+		async ({ method, path, status }) => {
+			expect((await fetchRoute(path, method)).status).toBe(status);
+		},
+	);
+
+	test("calls the handler with the params of the path", async () => {
+		const response = await fetchRoute("/read/a%20b");
+
+		expect(await response.json()).toEqual({
+			handled: "GET",
+			params: { id: "a b" },
+		});
+	});
+
+	test("runs the route's middleware around the handler, the first outermost", async () => {
+		const response = await fetchRoute("/wrapped");
+
+		expect(response.headers.get("X-Tags")).toBe("inner, outer");
+	});
+
+	test("leaves other paths to the pages", async () => {
+		expect(await (await fetchRoute("/read/edit")).text()).toBe(PAGE_BODY);
+		expect(await (await fetchRoute("/unknown")).text()).toBe(PAGE_BODY);
+	});
+});
+
+describe("matchResourceRoute", () => {
+	test.each([
+		{ why: "a resource route", path: "/read/1", pattern: "/read/:id" },
+		{ why: "a trailing slash", path: "/read/1/", pattern: "/read/:id" },
+		{
+			why: "a resource route over a less specific page",
+			path: "/post",
+			pattern: "/post",
+		},
+		{ why: "a more specific page", path: "/read/edit", pattern: undefined },
+		{ why: "a longer path", path: "/read/1/more", pattern: undefined },
+	])("matches $why", ({ path, pattern }) => {
+		expect(matchResourceRoute(path)?.pattern).toBe(pattern);
+	});
+});
+
+async function fetchRoute(path: string, method = "GET") {
+	return resourceRoutesMiddleware(
+		{
+			request: new Request(`http://app.com${path}`, { method }),
+		} as StartRequestEvent,
+		async () => new Response(PAGE_BODY),
+	);
+}

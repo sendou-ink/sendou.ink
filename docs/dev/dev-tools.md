@@ -48,7 +48,7 @@ A scenario prints a link that logs in as its user and opens its page, so it work
 None of this exists in production, and nothing in it can reach production users:
 
 - **Compiled out.** The toolbar is a lazy import behind `import.meta.env.DEV`. The server reaches the dev tools only through `dev-tools-server-hooks.server.ts` (request & query recording, server console capture), which `vite.config.ts` swaps for a `null` stub in production builds (e2e runs included), as a `false` flag alone still leaves the imported modules in the bundle. The search params and storage registries and push suppression sit behind `IS_DEV_BUILD`. The `/dev/*` routes are only registered when `NODE_ENV=development` (`routes.test.ts` checks).
-- **Locked twice.** Every dev tools loader and action starts with `requireDevTools()`: a 404 outside a dev build, and a 403 for a request another site's page made the browser send (`Sec-Fetch-Site`). The dev server listens on localhost, which any open tab can reach.
+- **Locked twice.** Every dev tools route handler and query starts with `requireDevTools()`: a 404 outside a dev build, and a 403 for a request another site's page made the browser send (`Sec-Fetch-Site`). The dev server listens on localhost, which any open tab can reach.
 - **No web pushes.** Scenarios, routines and reseeding run under `runWithoutWebPush`, and notifications from the Triggers app are written in-app only. Even on a copy of production data with real VAPID keys no real device gets a push.
 - **Reseed only `db.sqlite3`.** It wipes every row, so the sandbox, snapshot or any other file is refused.
 - **Fresh users only.** Scenarios create their own users (with Discord ids that can't collide with seeded ones) and never touch existing rows.

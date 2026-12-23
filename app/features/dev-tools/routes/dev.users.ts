@@ -1,11 +1,11 @@
 import * as UserRepository from "~/features/user-page/UserRepository.server";
-import type { LoaderFunctionArgs } from "~/utils/http";
+import type { HandlerArgs } from "~/modules/resource-routes/resource-route-handler.server";
 import { usersSearchParams } from "../dev-tools-search-params";
 import { requireDevTools } from "../dev-tools-utils.server";
 
-export type DevUsersLoaderData = Awaited<ReturnType<typeof loader>>;
+export type DevUsersResponse = Awaited<ReturnType<typeof GET>>;
 
-export const loader = async ({ request }: LoaderFunctionArgs) => {
+export const GET = async ({ request }: HandlerArgs) => {
 	requireDevTools(request);
 
 	const { ids } = usersSearchParams.parse(request);

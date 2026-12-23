@@ -4,7 +4,7 @@ import {
 	requireTournamentOrganizer,
 	tournamentFromParams,
 } from "~/features/tournament-bracket/core/Tournament.server";
-import { defineAction } from "~/form/define-action.server";
+import { defineHandler } from "~/modules/resource-routes/resource-route-handler.server";
 import { successToast } from "~/utils/remix.server";
 import { id, idObject } from "~/utils/schema";
 import { wrapActionForApi } from "../api-action-wrapper.server";
@@ -22,8 +22,8 @@ const bodySchema = publishedBodySchema<TournamentStartingBracketsBody>()(
 	}),
 );
 
-export const action = defineAction(
-	{ params: idObject, body: bodySchema, onInvalidBody: "badRequest" },
+export const POST = defineHandler(
+	{ params: idObject, body: bodySchema },
 	async ({ params: { id: tournamentId }, body }) =>
 		wrapActionForApi(async () => {
 			const { tournament, user } = await tournamentFromParams(

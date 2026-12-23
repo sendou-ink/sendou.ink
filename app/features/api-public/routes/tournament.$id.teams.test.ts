@@ -4,10 +4,10 @@ import * as TournamentTeamFactory from "~/db/seed/factories/TournamentTeamFactor
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { MapPool } from "~/features/map-list-generator/core/map-pool";
 import * as TournamentTeamRepository from "~/features/tournament/TournamentTeamRepository.server";
-import { type TestUser, withUserId, wrappedLoader } from "~/utils/Test";
+import { callHandler, type TestUser, withUserId } from "~/utils/Test";
 import { avatarUrl } from "~/utils/urls";
 import type { GetTournamentTeamsResponse } from "../schema";
-import { loader } from "./tournament.$id.teams";
+import { GET } from "./tournament.$id.teams";
 
 const TEAM_NAME = "Team Olive";
 
@@ -16,11 +16,9 @@ const organizerId = () => users.id(1);
 const captainId = () => users.id(2);
 const outsiderId = () => users.id(3);
 
-const teamsLoader = wrappedLoader<Response>({ loader });
-
 /** Fetches as the owner of the API token, or anonymously when no user is given. */
 const fetchTeams = async (tournamentId: number, user?: TestUser) => {
-	const response = await teamsLoader({
+	const response = await callHandler(GET, {
 		user,
 		params: { id: String(tournamentId) },
 	});

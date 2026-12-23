@@ -2,7 +2,7 @@ import type { JSX } from "@solidjs/web";
 import * as R from "remeda";
 import { createSignal, For, onSettled } from "solid-js";
 import { Config } from "~/config";
-import type { PatronsListLoaderData } from "~/features/front-page/routes/patrons-list";
+import type { PatronsListResponse } from "~/features/front-page/routes/patrons-list";
 import { leaderboardsPage } from "~/features/leaderboards/leaderboards-urls";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
@@ -298,7 +298,7 @@ export function Footer() {
 	);
 }
 
-type Patron = PatronsListLoaderData["patrons"][number];
+type Patron = PatronsListResponse["patrons"][number];
 
 function PatronMarquee() {
 	let element!: HTMLDivElement;
@@ -441,7 +441,7 @@ async function fetchPatrons() {
 			return undefined;
 		}
 
-		return ((await response.json()) as PatronsListLoaderData).patrons;
+		return ((await response.json()) as PatronsListResponse).patrons;
 	} catch {
 		patronsRequest = null;
 		return undefined;

@@ -18,7 +18,7 @@ import { logger } from "~/utils/logger";
 import { useDevData } from "../../dev-tools-hooks";
 import type { DevApp } from "../../dev-tools-types";
 import { DEV_IDENTITY_URL, logInAsUrl } from "../../dev-tools-urls";
-import type { DevIdentityLoaderData } from "../../routes/dev.identity";
+import type { DevIdentityResponse } from "../../routes/dev.identity";
 import { DevChip } from "../DevUi";
 import styles from "./IdentityApp.module.css";
 
@@ -35,7 +35,7 @@ const SEARCH_DEBOUNCE_MS = 200;
 
 function IdentityApp() {
 	const user = useUser();
-	const dev = useDevData<DevIdentityLoaderData>();
+	const dev = useDevData<DevIdentityResponse>();
 	const location = useLocation();
 	const returnTo = () => `${location.pathname}${location.search}`;
 

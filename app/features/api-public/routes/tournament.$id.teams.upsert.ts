@@ -6,12 +6,10 @@ import { TOURNAMENT } from "~/features/tournament/tournament-constants";
 import * as Registration from "~/features/tournament-admin/core/Registration.server";
 import { adminRegistrationFormSchemaServer } from "~/features/tournament-admin/tournament-admin-registration-schemas.server";
 import { tournamentFromParams } from "~/features/tournament-bracket/core/Tournament.server";
-import { defineAction } from "~/form/define-action.server";
 import { existingImage } from "~/form/image-field";
-import { RENDERS_FIELD_ERRORS_KEY } from "~/form/utils";
-import { type Params, redirect } from "~/utils/http";
+import { fieldErrorsFromIssues, resolveImageFields } from "~/form/parse.server";
+import { defineHandler } from "~/modules/resource-routes/resource-route-handler.server";
 import { id, idObject } from "~/utils/schema";
-import { tournamentAdminPage } from "~/utils/urls";
 import { wrapActionForApi } from "../api-action-wrapper.server";
 import { publishedBodySchema } from "../published-body-schema";
 import type { TournamentUpsertTeamBody } from "../schema";
@@ -37,9 +35,9 @@ const bodySchema = publishedBodySchema<TournamentUpsertTeamBody>()(
 	}),
 );
 
-export const action = defineAction(
-	{ params: idObject, body: bodySchema, onInvalidBody: "badRequest" },
-	async ({ params: { id: tournamentId }, body, ...args }) => {
+export const POST = defineHandler(
+	{ params: idObject, body: bodySchema },
+	async ({ params: { id: tournamentId }, body }) => {
 		const existingTeam =
 			typeof body.tournamentTeamId === "number"
 				? (
@@ -62,10 +60,15 @@ export const action = defineAction(
 				? existingImage(existingTeam.avatarImgId, existingTeam.pickupAvatarUrl)
 				: null;
 
-		const internalRequest = new Request(args.request.url, {
-			method: "POST",
-			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({
+		return wrapActionForApi(async () => {
+			const { tournament, user } = await tournamentFromParams(
+				{ id: String(tournamentId) },
+				{ for: "organizer" },
+			);
+
+			// the admin registration form's submission, which may not change tournament names
+			const schema = adminRegistrationFormSchemaServer({ tournament });
+			const parsed = await v.safeParseAsync(schema, {
 				tournamentId,
 				tournamentTeamId: body.tournamentTeamId,
 				linkedTeam,
@@ -79,48 +82,24 @@ export const action = defineAction(
 				})),
 				// the API can't edit counterpick maps, so the team's existing pool is carried over as is
 				mapPool: existingTeam?.mapPool ?? [],
-				[RENDERS_FIELD_ERRORS_KEY]: true,
-			}),
-		});
+			});
+			if (!parsed.success) {
+				return { fieldErrors: fieldErrorsFromIssues([...parsed.issues]) };
+			}
 
-		return wrapActionForApi(() =>
-			apiUpsertRegistrationAction({
-				...args,
-				params: { id: String(tournamentId) },
-				request: internalRequest,
-			}),
-		);
+			await Registration.upsert({
+				tournament,
+				user,
+				data: await resolveImageFields({
+					schema,
+					data: parsed.output,
+					// the team's own logo, or one imported along with a team of another tournament
+					isCurrentImgId: TournamentTeamRepository.isPickupAvatarImgId,
+				}),
+				allowTournamentNameUpdates: false,
+			});
+
+			return new Response(null, { status: 200 });
+		});
 	},
 );
-
-/** The admin registration form's submission, which may not change tournament names. */
-const apiUpsertRegistrationAction = defineAction(
-	{ body: registrationBodySchema },
-	async ({ params, resolveImages }) => {
-		const { tournament, user } = await tournamentFromParams(params, {
-			for: "organizer",
-		});
-
-		const data = await resolveImages({
-			// the team's own logo, or one imported along with a team of another tournament
-			isCurrentImgId: TournamentTeamRepository.isPickupAvatarImgId,
-		});
-
-		await Registration.upsert({
-			tournament,
-			user,
-			data,
-			allowTournamentNameUpdates: false,
-		});
-
-		return redirect(tournamentAdminPage(tournament.ctx.id));
-	},
-);
-
-async function registrationBodySchema({ params }: { params: Params<string> }) {
-	const { tournament } = await tournamentFromParams(params, {
-		for: "organizer",
-	});
-
-	return adminRegistrationFormSchemaServer({ tournament });
-}

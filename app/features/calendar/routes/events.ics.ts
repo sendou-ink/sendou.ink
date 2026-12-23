@@ -3,7 +3,7 @@ import { eventsFeedSearchParams } from "../calendar-search-params";
 import * as ICal from "../core/ICal.server";
 import * as UserEvents from "../core/UserEvents.server";
 
-export const loader = async ({ request }: { request: Request }) => {
+export const GET = async ({ request }: { request: Request }) => {
 	const { token } = eventsFeedSearchParams.parse(request);
 
 	const userId = token

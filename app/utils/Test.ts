@@ -14,6 +14,7 @@ import {
 	userAsyncLocalStorage,
 } from "~/features/auth/core/user-context.server";
 import { RENDERS_FIELD_ERRORS_KEY } from "~/form/utils";
+import type { HandlerArgs } from "~/modules/resource-routes/resource-route-handler.server";
 import type { AnySchema } from "~/utils/schema";
 import type { ActionFunctionArgs, LoaderFunctionArgs, Params } from "./http";
 import { logger } from "./logger";
@@ -31,6 +32,58 @@ export function withNoUser<T>(fn: () => T): T {
 	return userAsyncLocalStorage.run({ user: undefined }, fn);
 }
 
+/**
+ * Calls a handler of a resource route (its module's `GET`, `POST`…) as a request of `user` would, with `body` sent as
+ * JSON, and returns what it answered with. A `Response` it throws (`notFound()`) is thrown as an error naming the status.
+ *
+ * @example
+ * const response = await callHandler(GET, { user, params: { id: "1" } });
+ */
+export async function callHandler<T>(
+	handler: (args: HandlerArgs) => T,
+	{
+		user,
+		params = {},
+		url = "/path",
+		body,
+	}: {
+		user?: TestUser;
+		params?: Params;
+		/** Path with its search params, built with the route's search params definition. */
+		url?: string;
+		body?: unknown;
+	} = {},
+): Promise<Awaited<T>> {
+	const request = new Request(new URL(url, "http://app.com"), {
+		method: body === undefined ? "GET" : "POST",
+		body: body === undefined ? undefined : JSON.stringify(body),
+		headers: [
+			...(await authHeader(user)),
+			["Content-Type", "application/json"],
+		],
+	});
+	const requestUrl = new URL(request.url);
+	const { user: userFromRequest } = await getUserFromRequest(
+		request,
+		requestUrl,
+	);
+
+	try {
+		return await userAsyncLocalStorage.run({ user: userFromRequest }, () =>
+			handler({ request, params, url: requestUrl }),
+		);
+	} catch (thrown) {
+		if (thrown instanceof Response) {
+			throw new Error(`Response thrown with status code: ${thrown.status}`, {
+				cause: thrown,
+			});
+		}
+
+		throw thrown;
+	}
+}
+
+// XXX: `wrappedAction` and `wrappedLoader` are left for the helpdesk's actions and loaders, delete them with those
 /**
  * Wraps an action into a typed function for unit tests: takes the schema's output as args and
  * simulates a request authenticated as the given user.

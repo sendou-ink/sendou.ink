@@ -4,18 +4,16 @@ import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as TournamentTeamFactory from "~/db/seed/factories/TournamentTeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
-import { wrappedLoader } from "~/utils/Test";
+import { callHandler } from "~/utils/Test";
 import type { GetTournamentBracketResponse } from "../schema";
-import { loader } from "./tournament.$id.brackets.$bidx";
+import { GET } from "./tournament.$id.brackets.$bidx";
 
 const DAY_2_BRACKET_IDX = 1;
 
 const users = UserFactory.pool();
 
-const bracketLoader = wrappedLoader<Response>({ loader });
-
 const fetchBracket = async (tournamentId: number, bracketIdx: number) => {
-	const response = await bracketLoader({
+	const response = await callHandler(GET, {
 		params: { id: String(tournamentId), bidx: String(bracketIdx) },
 	});
 

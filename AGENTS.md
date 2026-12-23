@@ -69,15 +69,15 @@
 - form label/help translations go in `locales/en/forms.json`
 - a form calls a mutation: `<SendouForm schema={xSchema} mutation={mutations.x}>`, defined with `defineFormMutation(schema, handler)` (`~/form/mutation.server`) in the feature's `api/*-mutations.ts`, which parses the values and answers invalid ones with the field errors the form shows, see [forms.mdx](./docs/site/src/content/docs/dev/forms.mdx)
 - a write without a form is a `defineMutation`, called with `useMutation(mutations.x)` from a button's `onClick` (`isPending={x.pending()}`) or the `onConfirm` of a `<FormWithConfirm>`
-- only resource routes still define actions, with `defineAction` (`~/form/define-action.server`); enforced by the `no-raw-actions` Biome plugin
+- a resource route's `POST`/`PUT`/`PATCH`/`DELETE` handler is defined with `defineHandler` (`~/modules/resource-routes/resource-route-handler.server`), which parses the params and body; enforced by the `no-raw-handlers` Biome plugin
 
 ## Routing
 
 - page routes are `page()` entries in `app/routes.ts`. A route module (`routes/x.tsx`) default exports the page (rendering `props.children` where child routes go) and may export `handle`, `meta` and `ErrorBoundary`; it never exports a loader or action
 - its loader (`loaders/x.server.ts`) and action (`actions/x.server.ts`) are reached through the route's `"use server"` module `routes/x.remote.ts`, whose `load`/`act` call them via `runLoader`/`runAction` (`~/glue/remote.server`). The `search` of the `page()` entry names the search params the loader reads (`"none"`, `"all"` or `searchKeys(definition)`), so other params change without refetching it
 - components read the data with `useLoaderData<typeof loader>()` / `useMatches()` (`~/glue/matches`); never destructure loader data
-- server code takes `redirect`, `data` and the loader/action/middleware types from `~/utils/http`, never from a router package
-- resource routes (modules exporting only `loader`/`action`: the public API, `/sse`, auth callbacks…) are entries of `resourceRoutes` in `app/resource-routes.server.ts`, with their pattern also listed in `RESOURCE_PATTERNS` (or `DEV_RESOURCE_PATTERNS`) of `app/routes.ts` (the type check catches a mismatch); the same file's `pageMiddleware` lists the middleware of page routes that need one. The resource route middleware (`app/glue/resource-routes.server.ts`) serves them
+- server code takes `redirect` and the loader/action/middleware types from `~/utils/http`, never from a router package
+- resource routes (modules exporting a handler per HTTP method, `GET`, `POST`…: the public API, `/sse`, auth callbacks…) are entries of `resourceRoutes` in `app/resource-routes.server.ts`, with their pattern also listed in `RESOURCE_PATTERNS` (or `DEV_RESOURCE_PATTERNS`) of `app/routes.ts` (the type check catches a mismatch); the same file's `pageMiddleware` lists the middleware of page routes that need one. `resourceRoutesMiddleware` (`app/modules/resource-routes/`) serves them, tests call their handlers with `callHandler` (`~/utils/Test`)
 - `app/glue/` emulates React Router's loader/action model on Solid server functions: don't add glue that reimplements what Solid's router or server functions provide natively (single-flight etc.); new code moves toward native Solid primitives, see "Leaving the glue" in [solid.mdx](./docs/site/src/content/docs/dev/solid.mdx)
 
 ## Search params

@@ -31,7 +31,7 @@ import * as PageInspection from "../../core/PageInspection";
 import { useDevData } from "../../dev-tools-hooks";
 import type { DevApp } from "../../dev-tools-types";
 import { devUsersUrl } from "../../dev-tools-urls";
-import type { DevUsersLoaderData } from "../../routes/dev.users";
+import type { DevUsersResponse } from "../../routes/dev.users";
 import { CopyButton, DevChip, DevDisclosure, OpenInEditor } from "../DevUi";
 import { JsonTree } from "../JsonTree";
 import styles from "./PageApp.module.css";
@@ -170,7 +170,7 @@ function PermissionsTab() {
 			.sort((a, b) => a - b)
 			.join(","),
 	);
-	const dev = useDevData<DevUsersLoaderData>();
+	const dev = useDevData<DevUsersResponse>();
 
 	createEffect(userIdsKey, (key) => {
 		if (key) void dev.load(devUsersUrl(key.split(",").map(Number)));

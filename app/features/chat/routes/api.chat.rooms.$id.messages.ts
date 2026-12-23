@@ -2,8 +2,10 @@ import * as v from "valibot";
 import { requireUser } from "~/features/auth/core/user.server";
 import * as HelpdeskThread from "~/features/helpdesk/HelpdeskThread.server";
 import * as TournamentMatchToRequest from "~/features/tournament-match/TournamentMatchToRequest.server";
-import { defineAction } from "~/form/define-action.server";
-import type { LoaderFunctionArgs } from "~/utils/http";
+import {
+	defineHandler,
+	type HandlerArgs,
+} from "~/modules/resource-routes/resource-route-handler.server";
 import { badRequestIfFalsy, parseParams } from "~/utils/remix.server";
 import { idObject } from "~/utils/schema";
 import * as ChatMessageSend from "../ChatMessageSend.server";
@@ -16,7 +18,7 @@ import {
 } from "../chat-schemas";
 import { requireSendableCustomImages } from "../custom-chat-image.server";
 
-export const loader = async ({ params }: LoaderFunctionArgs) => {
+export const GET = async ({ params }: HandlerArgs) => {
 	requireUser();
 	const { id: roomId } = parseParams({ params, schema: idObject });
 
@@ -25,12 +27,11 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
 	return { messages: await ChatRepository.findAllMessagesByRoomId(roomId) };
 };
 
-export const action = defineAction(
+export const POST = defineHandler(
 	{
 		params: idObject,
 		// the longest any room takes, the room's own limit is checked once it is resolved
 		body: sendHelpdeskChatMessageSchema,
-		onInvalidBody: "badRequest",
 	},
 	async ({ params: { id: roomId }, body }) => {
 		const user = requireUser();

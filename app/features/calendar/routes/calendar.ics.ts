@@ -1,6 +1,6 @@
 import * as R from "remeda";
 import * as v from "valibot";
-import type { LoaderFunctionArgs } from "~/utils/http";
+import type { HandlerArgs } from "~/modules/resource-routes/resource-route-handler.server";
 import { safeJSONParse } from "~/utils/schema";
 import * as CalendarRepository from "../CalendarRepository.server";
 import { calendarFiltersSearchParamsSchema } from "../calendar-schemas";
@@ -8,7 +8,7 @@ import { calendarSearchParams } from "../calendar-search-params";
 import * as CalendarEvent from "../core/CalendarEvent";
 import * as ICal from "../core/ICal.server";
 
-export const loader = async ({ request }: LoaderFunctionArgs) => {
+export const GET = async ({ request }: HandlerArgs) => {
 	const filters = resolveFilters(request);
 
 	const startTime = new Date();

@@ -1,6 +1,6 @@
 import * as v from "valibot";
 import * as UserActivity from "~/features/user-activity/core/UserActivity.server";
-import type { LoaderFunctionArgs } from "~/utils/http";
+import type { HandlerArgs } from "~/modules/resource-routes/resource-route-handler.server";
 import { parseParams } from "~/utils/remix.server";
 import { id } from "~/utils/schema";
 import type { GetUsersActiveMatchResponse } from "../schema";
@@ -9,7 +9,7 @@ const paramsSchema = v.object({
 	userId: id,
 });
 
-export const loader = async ({ params }: LoaderFunctionArgs) => {
+export const GET = async ({ params }: HandlerArgs) => {
 	const { userId } = parseParams({
 		params,
 		schema: paramsSchema,

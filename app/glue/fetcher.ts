@@ -32,8 +32,10 @@ import {
 	liveQueryKeys,
 	skipsSubmissionRevalidation,
 } from "~/features/chat/revalidation-scope";
+import { matchResourcePattern } from "~/modules/resource-routes/resource-route-match";
 import { resourcePatterns, routes } from "~/routes";
 import { logger } from "~/utils/logger";
+import { pagePatternsOf } from "~/utils/route-patterns";
 import { runClientAction } from "./client-action";
 import {
 	type Match,
@@ -42,7 +44,7 @@ import {
 	useReportActionError,
 } from "./matches";
 import { loadForPage } from "./page-path";
-import { isResourcePath, leafPageMatch } from "./route-match";
+import { leafPageMatch } from "./route-match";
 import { loaderInput } from "./route-table";
 import { isRouteErrorValue, type RemoteActionInput } from "./types";
 
@@ -328,7 +330,12 @@ async function answered<T>(request: () => Promise<T>): Promise<T | null> {
 
 /** The page route serving the path, `null` for a resource route (fetched as is, like React Router does). */
 function pageMatch(pathname: string) {
-	if (isResourcePath(routes, resourcePatterns, pathname)) return null;
+	const resource = matchResourcePattern({
+		pathname,
+		resourcePatterns,
+		pagePatterns: pagePatternsOf(routes),
+	});
+	if (resource) return null;
 
 	return leafPageMatch(routes, pathname);
 }

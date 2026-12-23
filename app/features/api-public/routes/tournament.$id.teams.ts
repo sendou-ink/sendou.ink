@@ -20,8 +20,8 @@ import {
 	tournamentSharedCached,
 } from "~/features/tournament-bracket/core/Tournament.server";
 import { getFixedTForLanguage } from "~/modules/i18n/i18next.server";
+import type { HandlerArgs } from "~/modules/resource-routes/resource-route-handler.server";
 import { databaseTimestampToDate } from "~/utils/dates";
-import type { LoaderFunctionArgs } from "~/utils/http";
 import {
 	concatUserSubmittedImagePrefix,
 	jsonArrayFrom,
@@ -46,7 +46,7 @@ const ZERO_STATS: Standings.TeamRecord = {
 	mapLosses: 0,
 };
 
-export const loader = async ({ params }: LoaderFunctionArgs) => {
+export const GET = async ({ params }: HandlerArgs) => {
 	const t = await getFixedTForLanguage("en", ["game-misc"]);
 	const user = getUser();
 	const { id: tournamentId } = parseParams({

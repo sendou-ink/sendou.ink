@@ -337,18 +337,18 @@ function documentRoutine(
 	};
 }
 
-/** Loaders and actions guarded for machines (`canAccessLohiEndpoint`, dev controls) and routes with `webhook` in their path. */
+/** Route handlers guarded for machines (`canAccessLohiEndpoint`, dev controls) and routes with `webhook` in their path. */
 function internalEndpoints() {
 	const endpoints: InternalEndpoint[] = [];
 
 	for (const route of appRoutes()) {
 		const handlers = (
 			[
-				["GET", "loader", route.hasLoader],
-				["POST", "action", route.hasAction],
+				["GET", route.readExport],
+				["POST", route.writeExport],
 			] as const
-		).flatMap(([method, exportName, exists]) => {
-			const ref = exists
+		).flatMap(([method, exportName]) => {
+			const ref = exportName
 				? resolveDeclaration(route.dataFile, exportName)
 				: null;
 			return ref ? [{ method, ref }] : [];
@@ -576,8 +576,10 @@ function notifyCallSites(sourceFiles: string[]) {
 function routesOfHandlerFiles() {
 	const byFile = new Map<string, Array<{ path: string; file: string }>>();
 	for (const route of appRoutes()) {
-		for (const name of ["loader", "action"]) {
-			const declaration = resolveDeclaration(route.dataFile, name);
+		for (const name of [route.readExport, route.writeExport]) {
+			const declaration = name
+				? resolveDeclaration(route.dataFile, name)
+				: null;
 			if (!declaration) continue;
 			const routes = byFile.get(declaration.file) ?? [];
 			if (!routes.some((existing) => existing.path === route.path)) {

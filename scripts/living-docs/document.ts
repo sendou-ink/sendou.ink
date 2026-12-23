@@ -193,12 +193,8 @@ export function documentFeatures(): FeatureDoc[] {
 					route,
 					visitedBy,
 					data: {
-						loader: route.hasLoader
-							? traceRouteExport(route.dataFile, "loader")
-							: null,
-						action: route.hasAction
-							? traceRouteExport(route.dataFile, "action")
-							: null,
+						loader: traceRouteExport(route.dataFile, route.readExport),
+						action: traceRouteExport(route.dataFile, route.writeExport),
 					},
 				})),
 			renderedRoutes,
@@ -218,8 +214,10 @@ function routePathsOfFiles(routes: AppRoute[]) {
 
 	for (const route of routes) {
 		add(route.file, route.path);
-		for (const name of ["loader", "action"]) {
-			const declaration = resolveDeclaration(route.dataFile, name);
+		for (const name of [route.readExport, route.writeExport]) {
+			const declaration = name
+				? resolveDeclaration(route.dataFile, name)
+				: null;
 			if (declaration) add(declaration.file, route.path);
 		}
 	}
@@ -229,9 +227,9 @@ function routePathsOfFiles(routes: AppRoute[]) {
 
 function traceRouteExport(
 	routeFile: string,
-	name: "loader" | "action",
+	name: string | null,
 ): RouteDataTrace | null {
-	const declaration = resolveDeclaration(routeFile, name);
+	const declaration = name ? resolveDeclaration(routeFile, name) : null;
 	if (!declaration) return null;
 
 	const trace = traceDeclaration(declaration);

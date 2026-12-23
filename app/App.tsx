@@ -73,7 +73,6 @@ import {
 import { Meta } from "./glue/meta";
 import "./glue/request-locals";
 import { loadForPage } from "./glue/page-path";
-import { useResourceRouteNavigation } from "./glue/resource-navigation";
 import { ServerIntlProvider } from "./hooks/intl/ServerIntl";
 import { useHydrated } from "./hooks/useHydrated";
 import { pendingMutations } from "./hooks/useMutation";
@@ -82,6 +81,7 @@ import { ALWAYS_LOADED_NAMESPACES } from "./modules/i18n/config";
 import { languageSearchParams } from "./modules/i18n/i18n-search-params";
 import { useChangeLanguage } from "./modules/i18n/useChangeLanguage";
 import { useTranslation } from "./modules/i18n/useTranslation";
+import { useResourceRouteNavigation } from "./modules/resource-routes/resource-navigation";
 import { useLocationSearchParams } from "./modules/search-params/hooks";
 import { resourcePatterns, routes } from "./routes";
 import { IS_E2E_TEST_RUN } from "./utils/e2e";

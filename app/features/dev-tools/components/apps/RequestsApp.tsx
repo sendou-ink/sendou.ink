@@ -20,8 +20,8 @@ import type { RequestKind } from "../../core/RequestLog.server";
 import { useDevData } from "../../dev-tools-hooks";
 import type { DevApp } from "../../dev-tools-types";
 import { DEV_REQUESTS_URL, devRequestUrl } from "../../dev-tools-urls";
-import type { DevRequestsLoaderData } from "../../routes/dev.requests";
-import type { DevRequestLoaderData } from "../../routes/dev.requests.$id";
+import type { DevRequestsResponse } from "../../routes/dev.requests";
+import type { DevRequestResponse } from "../../routes/dev.requests.$id";
 import { CopyButton, DevChip } from "../DevUi";
 import styles from "./RequestsApp.module.css";
 
@@ -68,7 +68,7 @@ function RequestsApp() {
 }
 
 function RequestList(props: { onSelect: (id: number) => void }) {
-	const dev = useDevData<DevRequestsLoaderData>();
+	const dev = useDevData<DevRequestsResponse>();
 	const [isPaused, setIsPaused] = createSignal(false);
 	const [kind, setKind] =
 		createSignal<(typeof KIND_FILTERS)[number]["key"]>("all");
@@ -239,7 +239,7 @@ function RequestList(props: { onSelect: (id: number) => void }) {
 }
 
 function RequestDetails(props: { id: number; onBack: () => void }) {
-	const dev = useDevData<DevRequestLoaderData>();
+	const dev = useDevData<DevRequestResponse>();
 
 	createEffect(
 		() => props.id,
@@ -285,8 +285,8 @@ function RequestDetails(props: { id: number; onBack: () => void }) {
 }
 
 function RequestDetailsContent(props: {
-	request: DevRequestLoaderData["request"];
-	repeatedQueries: DevRequestLoaderData["repeatedQueries"];
+	request: DevRequestResponse["request"];
+	repeatedQueries: DevRequestResponse["repeatedQueries"];
 	back: JSX.Element;
 }) {
 	const queryTotalMs = () =>

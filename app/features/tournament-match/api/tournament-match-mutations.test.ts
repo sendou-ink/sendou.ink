@@ -1,5 +1,4 @@
 import * as R from "remeda";
-import type * as v from "valibot";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as TournamentMatchScheduleFactory from "~/db/seed/factories/TournamentMatchScheduleFactory";
@@ -9,9 +8,8 @@ import * as TournamentStaffFactory from "~/db/seed/factories/TournamentStaffFact
 import * as TournamentTeamFactory from "~/db/seed/factories/TournamentTeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { db } from "~/db/sql";
-import { action as removeMemberApiAction } from "~/features/api-public/routes/tournament.$id.teams.$teamId.remove-member";
-import type { sendChatMessageSchema } from "~/features/chat/chat-schemas";
-import { action as sendChatMessageAction } from "~/features/chat/routes/api.chat.rooms.$id.messages";
+import { POST as removeMemberViaApi } from "~/features/api-public/routes/tournament.$id.teams.$teamId.remove-member";
+import { POST as sendChatMessage } from "~/features/chat/routes/api.chat.rooms.$id.messages";
 import * as tournamentQueries from "~/features/tournament/api/tournament-queries";
 import { tournamentFromDB } from "~/features/tournament-bracket/core/Tournament.server";
 import * as TournamentStationRepository from "~/features/tournament-stations/TournamentStationRepository.server";
@@ -23,10 +21,10 @@ import {
 import { databaseTimestampNow } from "~/utils/dates";
 import {
 	assertResponseErrored,
+	callHandler,
 	callMutationAnswer,
 	readQuery,
 	type TestUser,
-	wrappedAction,
 } from "~/utils/Test";
 import * as TournamentMatchRepository from "../TournamentMatchRepository.server";
 import { startMatchOfAdminTeam } from "../tests/fixtures";
@@ -48,17 +46,6 @@ const BRACKET_PROGRESSED = [
 	...MATCH_RESULTS_CHANGED,
 	tournamentQueries.tournamentBracketsState.key,
 ];
-
-const sendChatMessage = wrappedAction<typeof sendChatMessageSchema>({
-	action: sendChatMessageAction,
-	isJsonSubmission: true,
-});
-const removeMemberApiActionWrapped = wrappedAction<
-	v.GenericSchema<{ userId: number }>
->({
-	action: removeMemberApiAction,
-	isJsonSubmission: true,
-});
 
 /** The queries a mutation's answer has the page refetch. */
 const revalidatedQueries = (answer: Response) =>
@@ -140,13 +127,11 @@ const reopenMatch = (match: MatchRef, user: TestUser = organizerId()) =>
 	callMutationAnswer(() => mutations.reopenMatch(match), { user });
 
 const removeMember = ({ userId, teamId }: { userId: number; teamId: number }) =>
-	removeMemberApiActionWrapped(
-		{ userId },
-		{
-			user: "admin",
-			params: { id: String(page.tournamentId), teamId: String(teamId) },
-		},
-	);
+	callHandler(removeMemberViaApi, {
+		user: "admin",
+		params: { id: String(page.tournamentId), teamId: String(teamId) },
+		body: { userId },
+	});
 
 const createTournamentTeam = (
 	forTournamentId: number,
@@ -1172,10 +1157,11 @@ describe("clearToRequest", () => {
 		))!;
 		const writerId = writer === "organizer" ? organizerId() : opponentId;
 
-		await sendChatMessage(
-			{ publicId: "aaaaaaaaaa", contents: "on my way" },
-			{ user: writerId, params: { id: String(chatRoomId) } },
-		);
+		await callHandler(sendChatMessage, {
+			user: writerId,
+			params: { id: String(chatRoomId) },
+			body: { publicId: "aaaaaaaaaa", contents: "on my way" },
+		});
 
 		const open = await openToRequest(matchId);
 		if (writer === "organizer") {

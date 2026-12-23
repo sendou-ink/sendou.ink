@@ -1,5 +1,5 @@
 import { requireUser } from "~/features/auth/core/user.server";
-import type { LoaderFunctionArgs } from "~/utils/http";
+import type { HandlerArgs } from "~/modules/resource-routes/resource-route-handler.server";
 import { parseParams } from "~/utils/remix.server";
 import { idObject } from "~/utils/schema";
 import * as ChatRoomResolver from "../ChatRoomResolver.server";
@@ -10,9 +10,9 @@ import type { ChatRoomListItem } from "../chat-types";
  * One room's list item for a viewer the room list does not cover: an observer
  * (TO/streamer/staff) opening a page's room they do not participate in.
  */
-export const loader = async ({
+export const GET = async ({
 	params,
-}: LoaderFunctionArgs): Promise<{ room: ChatRoomListItem }> => {
+}: HandlerArgs): Promise<{ room: ChatRoomListItem }> => {
 	const user = requireUser();
 	const { id: roomId } = parseParams({ params, schema: idObject });
 

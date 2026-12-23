@@ -1,11 +1,9 @@
 import { describe, expect, test } from "vitest";
 import * as TournamentOrganizationFactory from "~/db/seed/factories/TournamentOrganizationFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
-import { wrappedLoader } from "~/utils/Test";
+import { callHandler } from "~/utils/Test";
 import type { GetTournamentOrganizationResponse } from "../schema";
-import { loader } from "./org.$id";
-
-const orgLoader = wrappedLoader<Response>({ loader });
+import { GET } from "./org.$id";
 
 describe("GET /api/org/:id", () => {
 	test("leaves placeholder players out of the members", async () => {
@@ -16,7 +14,7 @@ describe("GET /api/org/:id", () => {
 			{ members: [{ userId: placeholder.id, role: "MEMBER" }] },
 		);
 
-		const response = await orgLoader({
+		const response = await callHandler(GET, {
 			params: { id: String(organization.id) },
 		});
 		const { members } =

@@ -1,8 +1,8 @@
 import * as EventBus from "~/features/events/core/EventBus.server";
 import { HEARTBEAT_INTERVAL_MS } from "~/features/events/events-types";
 import { tournamentFromParams } from "~/features/tournament-bracket/core/Tournament.server";
+import type { HandlerArgs } from "~/modules/resource-routes/resource-route-handler.server";
 import * as ServerShutdown from "~/modules/server-shutdown/ServerShutdown.server";
-import type { LoaderFunctionArgs } from "~/utils/http";
 import { notFound } from "~/utils/remix.server";
 import type { StationsDisplayStreamMessage } from "../tournament-stations-types";
 import { stationsBoardTopics } from "../tournament-stations-utils";
@@ -15,7 +15,7 @@ const CHANGED_MESSAGE = message({ kind: "changed" });
  * changed, heartbeats keeping the connection alive. Logged out viewers (the venue's screens) have no events connection
  * of their own.
  */
-export const loader = async ({ params, request }: LoaderFunctionArgs) => {
+export const GET = async ({ params, request }: HandlerArgs) => {
 	const { tournament } = await tournamentFromParams(params, { for: "view" });
 	if (!tournament.isLan || tournament.ctx.isFinalized) notFound();
 

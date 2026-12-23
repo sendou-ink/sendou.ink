@@ -2,7 +2,7 @@ import * as v from "valibot";
 import { DANGEROUS_CAN_ACCESS_DEV_CONTROLS } from "~/features/admin/core/dev-controls";
 import * as LobbySet from "~/features/lobbies/core/LobbySet";
 import * as LobbyMatchRepository from "~/features/lobbies/LobbyMatchRepository.server";
-import { defineAction } from "~/form/define-action.server";
+import { defineHandler } from "~/modules/resource-routes/resource-route-handler.server";
 import { badRequest } from "~/utils/remix.server";
 import { id } from "~/utils/schema";
 
@@ -21,8 +21,8 @@ const progressLobbySchema = v.object({
  * Starts a lobby whose room is checked in and plays it forward, for e2e tests: the progression has to run in the
  * server's process. Answers with who plays on which side of the set left being played.
  */
-export const action = defineAction(
-	{ body: progressLobbySchema, onInvalidBody: "badRequest" },
+export const POST = defineHandler(
+	{ body: progressLobbySchema },
 	async ({ body: { lobbyId, ...options } }) => {
 		if (!DANGEROUS_CAN_ACCESS_DEV_CONTROLS) {
 			badRequest();

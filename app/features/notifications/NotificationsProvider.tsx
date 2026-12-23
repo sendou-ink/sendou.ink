@@ -16,12 +16,12 @@ import { useBackgroundResource } from "~/hooks/useBackgroundResource";
 import type { SerializeFrom } from "~/utils/remix";
 import { NOTIFICATIONS_DATA_ROUTE } from "~/utils/urls";
 import { resyncPushSubscription } from "./core/pushSubscription";
-import type { loader } from "./routes/api.notifications";
+import type { GET } from "./routes/api.notifications";
 
 // how long the first fetch waits for the event stream before going ahead without it
 const FIRST_FETCH_CONNECT_WAIT_MS = 1_000;
 
-export type NotificationsData = SerializeFrom<typeof loader>["notifications"];
+export type NotificationsData = SerializeFrom<typeof GET>["notifications"];
 
 interface NotificationsContextValue {
 	/** An accessor, `undefined` until the first fetch lands. */
@@ -45,7 +45,7 @@ export function NotificationsProvider(props: {
 	user?: { id: number } | null;
 	children: JSX.Element;
 }) {
-	const { data, refresh } = useBackgroundResource<SerializeFrom<typeof loader>>(
+	const { data, refresh } = useBackgroundResource<SerializeFrom<typeof GET>>(
 		NOTIFICATIONS_DATA_ROUTE,
 	);
 	const connected = useEventsConnected();

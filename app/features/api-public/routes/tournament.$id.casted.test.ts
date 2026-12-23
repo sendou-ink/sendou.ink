@@ -7,16 +7,14 @@ import {
 	createStartedTournament,
 	createUnstartedTournament,
 } from "~/features/tournament-stream-queue/tests/fixtures";
-import { wrappedLoader } from "~/utils/Test";
+import { callHandler } from "~/utils/Test";
 import type { GetCastedTournamentMatchesResponse } from "../schema";
-import { loader } from "./tournament.$id.casted";
+import { GET } from "./tournament.$id.casted";
 
 const users = UserFactory.pool();
 
-const castedLoader = wrappedLoader<Response>({ loader });
-
 const fetchCasted = async (tournamentId: number) => {
-	const response = await castedLoader({
+	const response = await callHandler(GET, {
 		params: { id: String(tournamentId) },
 	});
 

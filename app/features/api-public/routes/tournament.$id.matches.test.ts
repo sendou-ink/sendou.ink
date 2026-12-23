@@ -2,16 +2,14 @@ import { beforeEach, describe, expect, test } from "vitest";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as TournamentTeamFactory from "~/db/seed/factories/TournamentTeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
-import { wrappedLoader } from "~/utils/Test";
+import { callHandler } from "~/utils/Test";
 import type { GetTournamentMatchesResponse } from "../schema";
-import { loader } from "./tournament.$id.matches";
+import { GET } from "./tournament.$id.matches";
 
 const users = UserFactory.pool();
 
-const matchesLoader = wrappedLoader<Response>({ loader });
-
 const fetchMatches = async (tournamentId: number) => {
-	const response = await matchesLoader({
+	const response = await callHandler(GET, {
 		params: { id: String(tournamentId) },
 	});
 

@@ -1,9 +1,10 @@
-import { type LoaderFunctionArgs, redirect } from "~/utils/http";
+import type { HandlerArgs } from "~/modules/resource-routes/resource-route-handler.server";
+import { redirect } from "~/utils/http";
 import { parseParams } from "~/utils/remix.server";
 import { idObject } from "~/utils/schema";
 import { tournamentSubsPage } from "~/utils/urls";
 
-export const loader = async ({ params }: LoaderFunctionArgs) => {
+export const GET = async ({ params }: HandlerArgs) => {
 	const { id: tournamentId } = parseParams({
 		params,
 		schema: idObject,

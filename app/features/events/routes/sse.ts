@@ -4,8 +4,8 @@ import * as Bans from "~/features/ban/core/Bans.server";
 import * as PresenceEvents from "~/features/presence/core/PresenceEvents.server";
 import * as PresenceStore from "~/features/presence/core/PresenceStore.server";
 import * as PresenceWatchers from "~/features/presence/core/PresenceWatchers.server";
+import type { HandlerArgs } from "~/modules/resource-routes/resource-route-handler.server";
 import * as ServerShutdown from "~/modules/server-shutdown/ServerShutdown.server";
-import type { LoaderFunctionArgs } from "~/utils/http";
 import * as EventBus from "../core/EventBus.server";
 import * as SseConnections from "../core/SseConnections.server";
 import {
@@ -14,7 +14,7 @@ import {
 	userChannel,
 } from "../events-types";
 
-export const loader = ({ request }: LoaderFunctionArgs) => {
+export const GET = ({ request }: HandlerArgs) => {
 	const user = requireUser();
 	const connectionId = nanoid();
 	// a banned user only connects for their helpdesk threads and stays offline to everyone

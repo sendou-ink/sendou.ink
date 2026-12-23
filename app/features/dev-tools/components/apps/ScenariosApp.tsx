@@ -22,8 +22,8 @@ import {
 import type { DevApp } from "../../dev-tools-types";
 import { DEV_SCENARIOS_URL } from "../../dev-tools-urls";
 import type {
-	DevScenarioActionData,
-	DevScenariosLoaderData,
+	DevScenarioRunResponse,
+	DevScenariosResponse,
 } from "../../routes/dev.scenarios";
 import { CopyButton } from "../DevUi";
 import styles from "./ScenariosApp.module.css";
@@ -37,11 +37,11 @@ export const scenariosDevApp: DevApp = {
 	Component: ScenariosApp,
 };
 
-type ScenarioListItem = DevScenariosLoaderData["scenarios"][number];
+type ScenarioListItem = DevScenariosResponse["scenarios"][number];
 type ParamValues = Record<string, string | number>;
 
 function ScenariosApp() {
-	const dev = useDevData<DevScenariosLoaderData>();
+	const dev = useDevData<DevScenariosResponse>();
 	const [filter, setFilter] = usePersistedState(scenarioFilterPersisted);
 	let filterInput: HTMLInputElement | undefined;
 	const [logIn, setLogIn] = usePersistedState(scenarioLogInPersisted);
@@ -56,7 +56,7 @@ function ScenariosApp() {
 		setRunningId(scenario.id);
 		setError(undefined);
 
-		const result = await postDev<DevScenarioActionData>(DEV_SCENARIOS_URL, {
+		const result = await postDev<DevScenarioRunResponse>(DEV_SCENARIOS_URL, {
 			scenarioId: scenario.id,
 			params,
 		});

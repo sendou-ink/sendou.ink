@@ -1,14 +1,14 @@
 import * as v from "valibot";
 import { DANGEROUS_CAN_ACCESS_DEV_CONTROLS } from "~/features/admin/core/dev-controls";
-import { defineAction } from "~/form/define-action.server";
+import { defineHandler } from "~/modules/resource-routes/resource-route-handler.server";
 import { badRequest } from "~/utils/remix.server";
 
 const runRoutineSchema = v.object({
 	name: v.string(),
 });
 
-export const action = defineAction(
-	{ body: runRoutineSchema, onInvalidBody: "badRequest" },
+export const POST = defineHandler(
+	{ body: runRoutineSchema },
 	async ({ body }) => {
 		if (!DANGEROUS_CAN_ACCESS_DEV_CONTROLS) {
 			badRequest();

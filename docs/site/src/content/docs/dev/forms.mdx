@@ -595,9 +595,11 @@ export const createThing = defineFormMutation(
 - A mutation without a form is a `defineMutation`, called with `useMutation` from a button's `onClick` or
   the `onConfirm` of a `FormWithConfirm`. See [solid.md](/dev/solid/#leaving-the-glue-route-by-route) for the revalidation keys.
 
-Resource routes (the public API, chat, dev tools…) still define their actions with `defineAction`
-(`~/form/define-action.server`), which parses the route params (404 on failure) and the body. Every action a
-route exports is one and never reads the request body itself, enforced by the `no-raw-actions` Biome plugin.
+Resource routes (the public API, chat, dev tools…) take writes with a `POST` or `PUT` handler defined with
+`defineHandler` (`~/modules/resource-routes/resource-route-handler.server`), which parses the route params (404 on
+failure) and the body (400, or an error toast with `onInvalidBody: "errorToast"` for a form a document posts). Every
+such handler is one and never reads the request body itself, enforced by the `no-raw-handlers` Biome plugin. The
+helpdesk's route actions still use `defineAction` (`~/form/define-action.server`).
 
 ### Server-Only Schema Pattern
 

@@ -1,14 +1,16 @@
 import * as UserRepository from "~/features/user-page/UserRepository.server";
-import { defineAction } from "~/form/define-action.server";
 import { updatePatreonData } from "~/modules/patreon";
-import type { LoaderFunctionArgs } from "~/utils/http";
+import {
+	defineHandler,
+	type HandlerArgs,
+} from "~/modules/resource-routes/resource-route-handler.server";
 import {
 	canAccessLohiEndpoint,
 	forbidden,
 	unauthorizedIfFalsy,
 } from "~/utils/remix.server";
 
-export const action = defineAction(async ({ request }) => {
+export const POST = defineHandler(async ({ request }) => {
 	if (!canAccessLohiEndpoint(request)) {
 		forbidden();
 	}
@@ -18,7 +20,7 @@ export const action = defineAction(async ({ request }) => {
 	return null;
 });
 
-export const loader = ({ request }: LoaderFunctionArgs) => {
+export const GET = ({ request }: HandlerArgs) => {
 	unauthorizedIfFalsy(canAccessLohiEndpoint(request));
 
 	return UserRepository.findAllPatrons();

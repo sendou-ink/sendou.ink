@@ -15,7 +15,7 @@ import { useDevData } from "../../dev-tools-hooks";
 import { simulateAdsPersisted } from "../../dev-tools-persisted";
 import type { DevApp } from "../../dev-tools-types";
 import { DEV_NOTIFICATIONS_URL, devErrorUrl } from "../../dev-tools-urls";
-import type { DevNotificationsLoaderData } from "../../routes/dev.notifications";
+import type { DevNotificationsResponse } from "../../routes/dev.notifications";
 
 export const triggersDevApp: DevApp = {
 	id: "triggers",
@@ -134,7 +134,7 @@ function ErrorPagesSection() {
 
 function NotificationsSection() {
 	const user = useUser();
-	const dev = useDevData<DevNotificationsLoaderData>();
+	const dev = useDevData<DevNotificationsResponse>();
 	const [type, setType] = createSignal("SQ_NEW_MATCH");
 	const [pending, setPending] = createSignal<"one" | "all" | null>(null);
 	const [result, setResult] = createSignal<string | null>(null);

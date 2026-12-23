@@ -1,9 +1,9 @@
 import { DANGEROUS_CAN_ACCESS_DEV_CONTROLS } from "~/features/admin/core/dev-controls";
 import * as Seasons from "~/features/mmr/core/Seasons";
-import { defineAction } from "~/form/define-action.server";
+import { defineHandler } from "~/modules/resource-routes/resource-route-handler.server";
 import { badRequest } from "~/utils/remix.server";
 
-export const action = defineAction(async () => {
+export const POST = defineHandler(async () => {
 	if (!DANGEROUS_CAN_ACCESS_DEV_CONTROLS) {
 		badRequest();
 	}

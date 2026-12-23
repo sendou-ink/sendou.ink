@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 import { backdate } from "~/db/seed/core/backdate";
 import * as SQReportedWeaponFactory from "~/db/seed/factories/SQReportedWeaponFactory";
 import { db } from "~/db/sql";
-import { loader as tournamentMatchesLoader } from "~/features/api-public/routes/tournament.$id.matches";
+import { GET as getTournamentMatches } from "~/features/api-public/routes/tournament.$id.matches";
 import type { GetTournamentMatchesResponse } from "~/features/api-public/schema";
 import type {
 	ScannerMatch,
@@ -12,7 +12,7 @@ import type {
 import * as SQMatchRepository from "~/features/sendouq-match/SQMatchRepository.server";
 import * as TournamentMatchRepository from "~/features/tournament-match/TournamentMatchRepository.server";
 import { databaseTimestampToJavascriptTimestamp } from "~/utils/dates";
-import { wrappedLoader } from "~/utils/Test";
+import { callHandler } from "~/utils/Test";
 import { linkStoredMatches } from "../core/relink.server";
 import {
 	ALPHA_NAMES,
@@ -38,10 +38,6 @@ import {
 } from "./harness";
 
 const HOUR_MS = 60 * 60 * 1000;
-
-const tournamentMatchesApiLoader = wrappedLoader<Response>({
-	loader: tournamentMatchesLoader,
-});
 
 describe("gating & request filtering", () => {
 	test("G2 other lobbies: anarchy and casual matches are skipped entirely", async () => {
@@ -1073,7 +1069,7 @@ async function apiPlayedMapReplays(
 	tournamentId: number,
 	tournamentMatchId: number,
 ) {
-	const response = await tournamentMatchesApiLoader({
+	const response = await callHandler(getTournamentMatches, {
 		params: { id: String(tournamentId) },
 	});
 	const matches = (await response.json()) as GetTournamentMatchesResponse;

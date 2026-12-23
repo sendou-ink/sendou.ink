@@ -58,6 +58,7 @@ type DefinedActionArgs<TParams extends AnySyncSchema | undefined, TBody> = Omit<
 		: // biome-ignore lint/complexity/noBannedTypes: {} models "no body"
 			{});
 
+// XXX: only the helpdesk's actions use it, delete it with them
 /**
  * Route action with its inputs parsed before `handler` runs. Params failing their schema throw a 404.
  * A body failing its schema returns `{ fieldErrors }` when the submitter renders them (SendouForm, see

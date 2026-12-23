@@ -1,7 +1,7 @@
+import type { StartMiddleware } from "@solidjs/vite-plugin";
 import { userAsyncLocalStorage } from "~/features/auth/core/user-context.server";
 import * as Bans from "~/features/ban/core/Bans.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
-import type { MiddlewareFunction } from "~/utils/http";
 import { getTokenInfo } from "./api-public-utils.server";
 
 const USER_IDS_PATTERN = /^\/api\/user\/[^/]+\/ids$/;
@@ -13,20 +13,17 @@ function extractToken(req: Request): string | null {
 	return authHeader.replace("Bearer ", "");
 }
 
-function isPublicRoute(request: Request, url: URL): boolean {
+function isPublicRoute(request: Request): boolean {
 	if (request.method !== "GET") return false;
-	return USER_IDS_PATTERN.test(url.pathname);
+	return USER_IDS_PATTERN.test(new URL(request.url).pathname);
 }
 
-export const apiAuthMiddleware: MiddlewareFunction<Response> = async (
-	{ request, url },
-	next,
-) => {
+export const apiAuthMiddleware: StartMiddleware = async ({ request }, next) => {
 	if (request.method === "OPTIONS") {
 		return next();
 	}
 
-	if (isPublicRoute(request, url)) {
+	if (isPublicRoute(request)) {
 		return next();
 	}
 

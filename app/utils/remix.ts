@@ -1,5 +1,4 @@
 import type { HeadTag } from "@solidjs/web";
-import type { DataWithResponseInit } from "./http";
 import { truncateBySentence } from "./strings";
 import {
 	DEFAULT_OG_IMAGE,
@@ -11,8 +10,7 @@ import {
 // xxx: rename file
 
 /**
- * A loader's (or action's) data as the page receives it: `data()`'s value unwrapped and passed through
- * JSON (dates as strings, functions and `undefined` fields dropped), as React Router's patched types had it.
+ * A loader's (or action's) data as the page receives it: passed through JSON (dates as strings, functions and `undefined` fields dropped), as React Router's patched types had it.
  */
 export type SerializeFrom<T> = T extends (...args: any[]) => unknown
 	? SerializedData<DataFrom<T>>
@@ -31,11 +29,7 @@ type IsVoid<T> =
 		? true
 		: false;
 
-type SerializedData<T> = T extends Response
-	? never
-	: T extends DataWithResponseInit<infer U>
-		? Serialize<U>
-		: Serialize<T>;
+type SerializedData<T> = T extends Response ? never : Serialize<T>;
 
 type Serialize<T> = T extends string | number | boolean | null | undefined
 	? T

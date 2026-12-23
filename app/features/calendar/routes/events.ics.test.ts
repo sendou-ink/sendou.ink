@@ -4,8 +4,9 @@ import * as TeamEventFactory from "~/db/seed/factories/TeamEventFactory";
 import * as TeamFactory from "~/db/seed/factories/TeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { databaseTimestampNow } from "~/utils/dates";
+import { callHandler } from "~/utils/Test";
 import { eventsFeedSearchParams } from "../calendar-search-params";
-import { loader } from "./events[.]ics.server";
+import { GET } from "./events.ics";
 
 const HOUR = 60 * 60;
 
@@ -14,16 +15,11 @@ const memberId = () => users.id(1);
 const otherUserId = () => users.id(2);
 
 const fetchFeed = (token: string) =>
-	loader({
-		request: new Request(
-			new URL(
-				eventsFeedSearchParams.href("/events.ics", { token }),
-				"http://app.com",
-			),
-		),
+	callHandler(GET, {
+		url: eventsFeedSearchParams.href("/events.ics", { token }),
 	});
 
-describe("events.ics loader", () => {
+describe("GET /events.ics", () => {
 	beforeEach(async () => {
 		await users.create(2);
 	});

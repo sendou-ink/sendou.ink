@@ -1,7 +1,7 @@
 import { broadcastProgramSearchParams } from "~/features/broadcast/broadcast-search-params";
 import { broadcastStreamResponse } from "~/features/broadcast/broadcast-stream.server";
 import * as BroadcastHub from "~/features/broadcast/core/BroadcastHub.server";
-import type { LoaderFunctionArgs } from "~/utils/http";
+import type { HandlerArgs } from "~/modules/resource-routes/resource-route-handler.server";
 import { notFoundIfNullish } from "~/utils/remix.server";
 import { CAST_LAYOUT } from "../broadcast-cast-layout.server";
 import { findCastProgram } from "../broadcast-cast-utils.server";
@@ -10,7 +10,7 @@ import { findCastProgram } from "../broadcast-cast-utils.server";
  * SSE stream of a user's OBS URL: the state of the cast broadcast it shows, see `BroadcastHub`. Not pointed at one, it
  * only waits to be told to connect again once the URL is.
  */
-export const loader = async ({ request }: LoaderFunctionArgs) => {
+export const GET = async ({ request }: HandlerArgs) => {
 	const program = notFoundIfNullish(
 		await findCastProgram(broadcastProgramSearchParams.parse(request).key),
 	);

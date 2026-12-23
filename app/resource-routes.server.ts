@@ -1,18 +1,20 @@
 /**
  * The resource routes: route modules without a component (the public API, `/sse`, auth callbacks,
- * images, feeds…) by their path pattern. `glue/resource-routes.server.ts` serves them, calling the
- * module's `loader` for GET/HEAD and its `action` otherwise, inside the route's `middleware`.
+ * images, feeds…) by their path pattern. `resourceRoutesMiddleware` serves them, calling the handler the
+ * module exports for the request's method (`GET`, `POST`…), inside the route's `middleware`.
  *
  * A new resource route gets an entry here and its pattern in `RESOURCE_PATTERNS` (or
  * `DEV_RESOURCE_PATTERNS`) of `routes.ts`, which makes in-app links to it load a document. The type
  * below fails the type check when the two lists disagree.
  */
+import type { StartMiddleware } from "@solidjs/vite-plugin";
+import type { ResourceRouteModule } from "./modules/resource-routes/resource-route-handler.server";
 import type { DEV_RESOURCE_PATTERNS, RESOURCE_PATTERNS } from "./routes";
 
 /** A resource route's module and the middleware it runs inside, outermost first. */
-export interface ResourceRouteEntry {
-	load: () => Promise<unknown>;
-	middleware?: () => Promise<unknown[]>;
+interface ResourceRouteEntry {
+	load: () => Promise<ResourceRouteModule>;
+	middleware?: () => Promise<StartMiddleware[]>;
 }
 
 type ResourcePattern =

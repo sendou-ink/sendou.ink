@@ -4,10 +4,8 @@ import * as TournamentTeamFactory from "~/db/seed/factories/TournamentTeamFactor
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
 import { tournamentFromDB } from "~/features/tournament-bracket/core/Tournament.server";
-import { wrappedAction } from "~/utils/Test";
-import { action } from "./tournament.$id.teams.$teamId.remove-member";
-
-const removeMemberAction = wrappedAction({ action, isJsonSubmission: true });
+import { callHandler } from "~/utils/Test";
+import { POST } from "./tournament.$id.teams.$teamId.remove-member";
 
 const users = UserFactory.pool();
 const captainId = () => users.id(1);
@@ -37,10 +35,11 @@ describe("POST /api/tournament/:id/teams/:teamId/remove-member", () => {
 	test("removes a member", async () => {
 		const team = await fiveMemberTeam();
 
-		await removeMemberAction(
-			{ userId: users.id(5) },
-			{ user: "admin", params: team.params },
-		);
+		await callHandler(POST, {
+			user: "admin",
+			params: team.params,
+			body: { userId: users.id(5) },
+		});
 
 		expect(await team.memberUserIds()).not.toContain(users.id(5));
 	});
@@ -59,10 +58,11 @@ describe("POST /api/tournament/:id/teams/:teamId/remove-member", () => {
 	])("refuses $why", async ({ userId, error }) => {
 		const team = await fiveMemberTeam();
 
-		const response = await removeMemberAction(
-			{ userId: userId() },
-			{ user: "admin", params: team.params },
-		);
+		const response = await callHandler(POST, {
+			user: "admin",
+			params: team.params,
+			body: { userId: userId() },
+		});
 
 		expect(response.status).toBe(400);
 		expect(await response.json()).toEqual({ error });

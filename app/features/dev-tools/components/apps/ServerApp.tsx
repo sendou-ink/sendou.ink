@@ -11,8 +11,8 @@ import type { DEV_SWITCHES } from "../../dev-tools-schemas";
 import type { DevApp } from "../../dev-tools-types";
 import { DEV_SERVER_URL } from "../../dev-tools-urls";
 import type {
-	DevServerActionData,
-	DevServerLoaderData,
+	DevServerChangeResponse,
+	DevServerResponse,
 } from "../../routes/dev.server";
 import { DevChip } from "../DevUi";
 import styles from "./ServerApp.module.css";
@@ -63,7 +63,7 @@ const SWITCHES: Array<{
 ];
 
 function ServerApp() {
-	const dev = useDevData<DevServerLoaderData>();
+	const dev = useDevData<DevServerResponse>();
 	const [pending, setPending] = createSignal<string | null>(null);
 	const [message, setMessage] = createSignal<{
 		isError: boolean;
@@ -81,11 +81,11 @@ function ServerApp() {
 	const act = async (
 		key: string,
 		body: unknown,
-		describeSuccess: (result: DevServerActionData) => string,
+		describeSuccess: (result: DevServerChangeResponse) => string,
 	) => {
 		setPending(key);
 		setMessage(undefined);
-		const result = await postDev<DevServerActionData>(DEV_SERVER_URL, body);
+		const result = await postDev<DevServerChangeResponse>(DEV_SERVER_URL, body);
 		// shown now, not held until the page's revalidation below lands
 		onFlush(() => {
 			setPending(null);
@@ -108,7 +108,7 @@ function ServerApp() {
 			...results,
 			[name]: { status: "running" },
 		}));
-		const result = await postDev<DevServerActionData>(DEV_SERVER_URL, {
+		const result = await postDev<DevServerChangeResponse>(DEV_SERVER_URL, {
 			_action: "RUN_ROUTINE",
 			name,
 		});

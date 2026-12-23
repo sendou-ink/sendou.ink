@@ -4,10 +4,8 @@ import * as TournamentTeamFactory from "~/db/seed/factories/TournamentTeamFactor
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
 import { tournamentFromDB } from "~/features/tournament-bracket/core/Tournament.server";
-import { wrappedAction } from "~/utils/Test";
-import { action } from "./tournament.$id.teams.$teamId.add-member";
-
-const addMemberAction = wrappedAction({ action, isJsonSubmission: true });
+import { callHandler } from "~/utils/Test";
+import { POST } from "./tournament.$id.teams.$teamId.add-member";
 
 const users = UserFactory.pool();
 const newcomerId = () => users.id(13);
@@ -36,10 +34,11 @@ describe("POST /api/tournament/:id/teams/:teamId/add-member", () => {
 	test("adds a player above the tournament's max roster", async () => {
 		const team = await teamOf(6);
 
-		await addMemberAction(
-			{ userId: newcomerId() },
-			{ user: "admin", params: team.params },
-		);
+		await callHandler(POST, {
+			user: "admin",
+			params: team.params,
+			body: { userId: newcomerId() },
+		});
 
 		expect(await team.memberUserIds()).toContain(newcomerId());
 	});
@@ -47,10 +46,11 @@ describe("POST /api/tournament/:id/teams/:teamId/add-member", () => {
 	test("refuses a team at the organizer ceiling of 12 members", async () => {
 		const team = await teamOf(12);
 
-		const response = await addMemberAction(
-			{ userId: newcomerId() },
-			{ user: "admin", params: team.params },
-		);
+		const response = await callHandler(POST, {
+			user: "admin",
+			params: team.params,
+			body: { userId: newcomerId() },
+		});
 
 		expect(response.status).toBe(400);
 		expect(await response.json()).toEqual({

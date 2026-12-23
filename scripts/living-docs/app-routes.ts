@@ -6,13 +6,14 @@ import { resolveImport } from "./source-index.ts";
 
 const ROUTES_FILE = "app/routes.ts";
 const RESOURCE_ROUTES_FILE = "app/resource-routes.server.ts";
+const WRITE_METHODS = ["POST", "PUT", "PATCH", "DELETE"];
 
 export interface AppRoute {
 	/** Full path pattern, e.g. `/scrims/:id`. */
 	path: string;
-	/** The route module: a page's component, a resource route's `loader`/`action` module. */
+	/** The route module: a page's component, a resource route's module of handlers. */
 	file: string;
-	/** Where the route's `loader` and `action` are reached from: a page's remote module, a resource route's own module. */
+	/** Where {@link readExport} and {@link writeExport} are reached from: a page's remote module, a resource route's own module. */
 	dataFile: string;
 	/** File of the route's declaration, `app/routes.ts` or `app/resource-routes.server.ts`. */
 	declarationFile: string;
@@ -23,8 +24,10 @@ export interface AppRoute {
 	isLayout: boolean;
 	/** Renders a page (as opposed to a resource route, only data or a file). */
 	hasComponent: boolean;
-	hasLoader: boolean;
-	hasAction: boolean;
+	/** Name of the function reading the route's data (a page's `loader`, a resource route's `GET`), if it has one. */
+	readExport: string | null;
+	/** Name of the function handling its writes (a page's `action`, a resource route's `POST` or `PUT`), if it has one. */
+	writeExport: string | null;
 	/** Routes rendered around this one, outermost first. */
 	parents: AppRoute[];
 }
@@ -124,8 +127,8 @@ function describePage(
 		isIndex: property(options, "index")?.type === "Literal",
 		isLayout: property(options, "path") === undefined,
 		hasComponent: true,
-		hasLoader: /export async function load\b/.test(remote),
-		hasAction: /export async function act\b/.test(remote),
+		readExport: /export async function load\b/.test(remote) ? "loader" : null,
+		writeExport: /export async function act\b/.test(remote) ? "action" : null,
 		parents,
 	};
 }
@@ -174,8 +177,9 @@ function resourceRoutes() {
 					isIndex: false,
 					isLayout: false,
 					hasComponent: false,
-					hasLoader: exports(source, "loader"),
-					hasAction: exports(source, "action"),
+					readExport: exports(source, "GET") ? "GET" : null,
+					writeExport:
+						WRITE_METHODS.find((method) => exports(source, method)) ?? null,
 					parents: [],
 				});
 			}
