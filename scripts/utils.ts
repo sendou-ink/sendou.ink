@@ -55,6 +55,33 @@ export const LANG_JSONS_TO_CREATE = [
 	"USfr",
 ];
 
+const DEFAULT_ASSETS_IMG_DIR = path.join(
+	__dirname,
+	"..",
+	"..",
+	"assets",
+	"assets",
+	"img",
+);
+
+/**
+ * The given folders of the assets repo's `assets/img`, which is taken from the script's first argument
+ * (default: an assets checkout next to this one). Throws when one of them is missing.
+ */
+export function assetsImgFolderPaths(folderNames: string[]) {
+	const imgDir = path.resolve(process.argv[2] ?? DEFAULT_ASSETS_IMG_DIR);
+
+	return folderNames.map((folderName) => {
+		const folderPath = path.join(imgDir, folderName);
+		invariant(
+			fs.existsSync(folderPath),
+			`${folderPath} does not exist, give the path of the assets repo's assets/img folder as an argument`,
+		);
+
+		return folderPath;
+	});
+}
+
 export async function loadLangDicts() {
 	const result: Array<[langCode: string, translations: LangDict]> = [];
 
