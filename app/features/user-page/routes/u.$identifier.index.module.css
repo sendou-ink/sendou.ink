@@ -147,7 +147,7 @@
 	.side {
 		grid-area: 1 / 2;
 		position: sticky;
-		top: 50px;
+		top: var(--layout-sticky-top);
 		flex-direction: column;
 		overflow-x: visible;
 		gap: var(--s-6);

@@ -96,6 +96,6 @@
 @container (width >= 720px) {
 	.calendarContainer {
 		position: sticky;
-		top: 47px;
+		top: var(--layout-sticky-top);
 	}
 }

@@ -7,8 +7,8 @@
 
 	& > aside {
 		position: sticky;
-		top: calc(var(--layout-nav-height) + var(--s-4));
-		max-height: calc(100dvh - var(--layout-nav-height) - var(--s-8));
+		top: var(--layout-sticky-top);
+		max-height: calc(100dvh - var(--layout-sticky-top) - var(--s-4));
 		overflow-y: auto;
 		overscroll-behavior: contain;
 		scrollbar-width: none;

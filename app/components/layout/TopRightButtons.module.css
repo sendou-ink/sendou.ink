@@ -140,11 +140,11 @@
 
 @media screen and (display-mode: standalone) {
 	.chatSidebarModal {
-		top: calc(var(--layout-nav-height) + env(safe-area-inset-top));
-		height: calc(100% - var(--layout-nav-height) - env(safe-area-inset-top));
+		top: var(--layout-header-height);
+		height: calc(100% - var(--layout-header-height));
 
 		&::backdrop {
-			top: calc(var(--layout-nav-height) + env(safe-area-inset-top));
+			top: var(--layout-header-height);
 		}
 	}
 }
