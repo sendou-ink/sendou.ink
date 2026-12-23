@@ -43,6 +43,16 @@ While in the folder with the images:
 pnpm dlx sharp-cli --input '*.png' --output '{dir}/{name}.avif' --format avif
 ```
 
+## Updating the chat's emojis
+
+After upgrading `emojibase-data`:
+
+```bash
+pnpm exec vite-node scripts/create-emoji-json.ts && pnpm run biome:fix
+```
+
+Writes `app/features/chat/data/emojis.json`, the emojis and shortcodes the chat box suggests.
+
 ## Doing monthly update
 
 <Steps>
