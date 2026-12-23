@@ -1308,8 +1308,7 @@ export async function acceptCancelMatch({
 			return { status: "NOT_ALLOWED" };
 		}
 
-		await SQGroupRepository.setAsInactive(requesterGroupId, trx);
-		await SQGroupRepository.setAsInactive(accepterGroupId, trx);
+		await setGroupsAsInactive(match, trx);
 		await lockMatchWithoutSkillChange(match, trx);
 		await trx
 			.updateTable("GroupMatch")
@@ -1596,15 +1595,11 @@ async function finalizeMatch({
 			.set({
 				confirmedAt: databaseTimestampNow(),
 				confirmedByUserId,
-				cancelRequestedByUserId: null,
 			})
 			.where("id", "=", match.id)
 			.execute();
 		// a pending cancel request's report is obsolete once the match finishes normally
-		await trx
-			.deleteFrom("GroupMatchCancelReport")
-			.where("groupMatchId", "=", match.id)
-			.execute();
+		await deleteCancelRequest(match.id, trx);
 		await MatchSkillRepository.insertMatchSkills(newSkills, trx);
 
 		return true;
@@ -1669,11 +1664,8 @@ export async function resolveUnfinishedMatch(
 				.execute();
 			await setGroupsAsInactive(match, trx);
 			await lockMatchWithoutSkillChange(match, trx);
-			await trx
-				.updateTable("GroupMatch")
-				.set({ cancelRequestedByUserId: null })
-				.where("id", "=", matchId)
-				.execute();
+			// a pending cancel request's report is one-sided, the other team never agreed to it
+			await deleteCancelRequest(matchId, trx);
 		});
 		return { status: "CANCELED" };
 	}

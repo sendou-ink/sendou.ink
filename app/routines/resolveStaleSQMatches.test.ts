@@ -105,6 +105,23 @@ describe("ResolveStaleSQMatchesRoutine", () => {
 		expect(maps.every((map) => map.winnerGroupId === null)).toBe(true);
 	});
 
+	test("forgets a cancel request the other team never answered", async () => {
+		const match = await setupMatch({
+			createdAt: sub(new Date(), { hours: 25 }),
+		});
+		await SQMatchRepository.requestCancelMatch({
+			matchId: match.id,
+			requestedByUserId: users.id(1),
+			reason: "Reason",
+			nominatedUserIds: [bravoUserIds()[0]],
+		});
+
+		await ResolveStaleSQMatchesRoutine.run();
+
+		expect((await fetchMatch(match.id)).cancelRequestedByUserId).toBeNull();
+		expect(await SQMatchRepository.findRecentFinalizedCancels({})).toEqual([]);
+	});
+
 	test("confirms a day-old match one team reported but the other never confirmed", async () => {
 		const match = await setupMatch({
 			isReported: true,
