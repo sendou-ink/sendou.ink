@@ -3,11 +3,7 @@ import type {
 	SpecialWeaponParams,
 	SubWeaponParams,
 } from "~/features/build-analyzer/analyzer-types";
-import {
-	specialDeviceHp,
-	specialFieldHp,
-	subStats,
-} from "~/features/build-analyzer/core/stats";
+import { specialStat, subStats } from "~/features/build-analyzer/core/stats";
 import {
 	hpDivided,
 	mainWeaponParams,
@@ -41,18 +37,17 @@ export const objectHitPoints = (abilityPoints: AbilityPoints): HitPoints => {
 		abilityPoints,
 		subWeaponParams: params.subWeapons[SPLASH_WALL_ID] as SubWeaponParams,
 	}).subHp?.value;
-	const GreatBarrier_Barrier = specialFieldHp({
+	const bigBubbler = {
 		abilityPoints,
 		specialWeaponParams: params.specialWeapons[
 			BIG_BUBBLER_ID
 		] as SpecialWeaponParams,
-	})?.value;
-	const GreatBarrier_WeakPoint = specialDeviceHp({
-		abilityPoints,
-		specialWeaponParams: params.specialWeapons[
-			BIG_BUBBLER_ID
-		] as SpecialWeaponParams,
-	})?.value;
+	};
+	const GreatBarrier_Barrier = specialStat(bigBubbler, "specialFieldHp")?.value;
+	const GreatBarrier_WeakPoint = specialStat(
+		bigBubbler,
+		"specialDeviceHp",
+	)?.value;
 
 	invariant(Wsb_Shield);
 	invariant(GreatBarrier_Barrier);
