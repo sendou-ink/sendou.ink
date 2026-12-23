@@ -177,46 +177,21 @@ function resolveConsecutiveStepInfo({
 	postGame: CustomPickBanStep[];
 }): { current: number; total: number } {
 	const inPreSet = eventCount < preSet.length;
+	const steps = inPreSet ? preSet : postGame;
+	const stepIndex = inPreSet
+		? eventCount
+		: (eventCount - preSet.length) % postGame.length;
 
-	if (inPreSet) {
-		const currentStep = preSet[eventCount]!;
-		let start = eventCount;
-		while (
-			start > 0 &&
-			preSet[start - 1]!.action === currentStep.action &&
-			preSet[start - 1]!.side === currentStep.side
-		) {
-			start--;
-		}
-		let end = eventCount;
-		while (
-			end < preSet.length - 1 &&
-			preSet[end + 1]!.action === currentStep.action &&
-			preSet[end + 1]!.side === currentStep.side
-		) {
-			end++;
-		}
-
-		return { current: eventCount - start + 1, total: end - start + 1 };
-	}
-
-	const stepIndex = (eventCount - preSet.length) % postGame.length;
-	const currentStep = postGame[stepIndex]!;
+	const currentStep = steps[stepIndex]!;
+	const isSameTurn = (step: CustomPickBanStep) =>
+		step.action === currentStep.action && step.side === currentStep.side;
 
 	let start = stepIndex;
-	while (
-		start > 0 &&
-		postGame[start - 1]!.action === currentStep.action &&
-		postGame[start - 1]!.side === currentStep.side
-	) {
+	while (start > 0 && isSameTurn(steps[start - 1]!)) {
 		start--;
 	}
 	let end = stepIndex;
-	while (
-		end < postGame.length - 1 &&
-		postGame[end + 1]!.action === currentStep.action &&
-		postGame[end + 1]!.side === currentStep.side
-	) {
+	while (end < steps.length - 1 && isSameTurn(steps[end + 1]!)) {
 		end++;
 	}
 
@@ -548,29 +523,7 @@ export function mapsListWithLegality(args: MapListWithStatusesArgs) {
 				return args.mapList;
 			}
 			case "COUNTERPICK_MODE_REPEAT_OK":
-			case "COUNTERPICK": {
-				if (args.toSetMapPool.length === 0) {
-					const combinedPools = [
-						...(args.teams[0].mapPool ?? []),
-						...(args.teams[1].mapPool ?? []),
-					];
-
-					const result: ModeWithStage[] = [];
-					for (const map of combinedPools) {
-						if (
-							!result.some(
-								(m) => m.mode === map.mode && m.stageId === map.stageId,
-							)
-						) {
-							result.push(map);
-						}
-					}
-
-					return result;
-				}
-
-				return args.toSetMapPool;
-			}
+			case "COUNTERPICK":
 			case "CUSTOM": {
 				if (args.toSetMapPool.length > 0) {
 					return args.toSetMapPool;
