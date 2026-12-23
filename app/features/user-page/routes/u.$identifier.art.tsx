@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { useLoaderData } from "react-router";
+import { EmptyState } from "~/components/EmptyState";
 import { ArtGrid } from "~/features/art/components/ArtGrid";
 import * as ArtListing from "~/features/art/core/ArtListing";
 import { useSearchParam } from "~/modules/search-params/hooks";
@@ -120,7 +121,15 @@ export default function UserArtPage() {
 				</div>
 			) : null}
 
-			<ArtGrid arts={arts} enablePreview />
+			{arts.length > 0 ? (
+				<ArtGrid arts={arts} enablePreview />
+			) : (
+				<EmptyState navItem="art">
+					{data.arts.length > 0
+						? t("common:noResults")
+						: t("art:userArt.empty")}
+				</EmptyState>
+			)}
 		</div>
 	);
 }

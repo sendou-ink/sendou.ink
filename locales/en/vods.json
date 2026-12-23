@@ -14,6 +14,7 @@
 	"forms.title.weapon": "Weapon",
 	"forms.action.setAsCurrent": "Set as current ({{time}})",
 	"forms.action.copyFromPrevious": "Copy from previous game",
+	"userVods.empty": "No videos yet",
 	"noVods": "No videos found matching this filter. Are we missing something? See the FAQ page for information on how to gain VoD uploading permissions.",
 	"scannerBanner": "Have the video file? Let the <scannerLink>Scanner</scannerLink> fill this in",
 	"gainPerms": "To add videos, request the Video adder role on the <helpdeskLink>helpdesk</helpdeskLink>.",
