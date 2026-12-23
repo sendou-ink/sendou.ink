@@ -48,7 +48,7 @@ const NOT_OWNING_UNIQUE_FOREIGN_KEYS: Record<string, string> = {
 /** Foreign keys whose column no index leads with, but whose parent's delete is still served by an index. */
 const UNINDEXED_FOREIGN_KEYS: Record<string, string> = {
 	"BuildWeaponAbility.buildId":
-		"skip-scan of the unique index, its leading canonicalWeaponSplId has only ~150 values",
+		"skip-scan of the primary key, its leading canonicalWeaponSplId has only ~150 values",
 };
 
 describe("database schema", () => {

@@ -1341,6 +1341,7 @@ async function reportPovWeapon(
 	const weaponSplId = Scoreboards.povWeaponId({ match, game, povUserId });
 	if (weaponSplId === null) return;
 
+	const matchColumn = targetMatchColumn(game.target);
 	await trx
 		.insertInto("ReportedWeapon")
 		.values({
@@ -1360,7 +1361,9 @@ async function reportPovWeapon(
 		})
 		.onConflict((oc) =>
 			oc
-				.columns([targetMatchColumn(game.target), "mapIndex", "userId"])
+				.columns([matchColumn, "mapIndex", "userId"])
+				// the unique index is partial, SQLite matches it only with its condition repeated
+				.where(matchColumn, "is not", null)
 				.doNothing(),
 		)
 		.execute();

@@ -593,6 +593,23 @@ describe("leaveGroup", () => {
 	});
 });
 
+describe("findCurrentGroups", () => {
+	test("lists members in the order they joined", async () => {
+		const [laterJoiner, creator] = await UserFactory.createMany(2);
+		await SQGroupFactory.create(
+			{ memberUserIds: [creator.id, laterJoiner.id] },
+			{ joinedAt: { [creator.id]: sub(new Date(), { minutes: 5 }) } },
+		);
+
+		const [group] = await SQGroupRepository.findCurrentGroups();
+
+		expect(group.members.map((member) => member.id)).toEqual([
+			creator.id,
+			laterJoiner.id,
+		]);
+	});
+});
+
 /**
  * A group of two whose first member is about to leave, with a challenge received, one sent by
  * each of its members and a suggestion made by each of them.

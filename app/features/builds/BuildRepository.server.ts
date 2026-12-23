@@ -234,15 +234,25 @@ export async function findAbilityPointCountsByWeaponIds({
 		])
 		.execute();
 
-	const buildCounts = await rows
+	// not count(distinct), which SQLite reads from the ability index and sorts instead of using the primary key
+	const buildCounts = await db
+		.selectFrom(
+			rows
+				.select([
+					"BuildWeaponAbility.canonicalWeaponSplId",
+					"BuildWeaponAbility.buildId",
+				])
+				.groupBy([
+					"BuildWeaponAbility.canonicalWeaponSplId",
+					"BuildWeaponAbility.buildId",
+				])
+				.as("WeaponBuild"),
+		)
 		.select(({ fn }) => [
-			"BuildWeaponAbility.canonicalWeaponSplId as weaponSplId",
-			fn
-				.count<number>("BuildWeaponAbility.buildId")
-				.distinct()
-				.as("buildsCount"),
+			"WeaponBuild.canonicalWeaponSplId as weaponSplId",
+			fn.countAll<number>().as("buildsCount"),
 		])
-		.groupBy("BuildWeaponAbility.canonicalWeaponSplId")
+		.groupBy("WeaponBuild.canonicalWeaponSplId")
 		.execute();
 
 	return { abilityPointCounts, buildCounts };

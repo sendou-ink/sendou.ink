@@ -1,5 +1,6 @@
 import { db } from "~/db/sql";
 import * as SQGroupRepository from "~/features/sendouq/SQGroupRepository.server";
+import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import { actAs } from "../core/actAs";
 import { defineFactory } from "../core/defineFactory";
@@ -21,6 +22,8 @@ type Options = {
 	likedByGroupIds?: number[];
 	/** Public notes of the members keyed by user id, each written by the member themselves. */
 	notes?: Record<number, string>;
+	/** When the members joined keyed by user id, for those who didn't just now. */
+	joinedAt?: Record<number, Date>;
 };
 
 /** First of `memberUserIds` is the creator, the rest join like in production. */
@@ -59,12 +62,21 @@ export const { create } = defineFactory({
 	},
 	applyOptions: async (
 		group,
-		{ isMatchmade, likedByGroupIds, notes }: Options,
+		{ isMatchmade, likedByGroupIds, notes, joinedAt }: Options,
 	) => {
 		for (const [userId, value] of Object.entries(notes ?? {})) {
 			await actAs(Number(userId), () =>
 				SQGroupRepository.updateOwnMemberNote({ groupId: group.id, value }),
 			);
+		}
+
+		for (const [userId, date] of Object.entries(joinedAt ?? {})) {
+			await db
+				.updateTable("GroupMember")
+				.set({ createdAt: dateToDatabaseTimestamp(date) })
+				.where("groupId", "=", group.id)
+				.where("userId", "=", Number(userId))
+				.execute();
 		}
 
 		for (const likerGroupId of likedByGroupIds ?? []) {

@@ -1,6 +1,7 @@
 import * as R from "remeda";
 import { describe, expect, test } from "vitest";
 import { backdate } from "~/db/seed/core/backdate";
+import * as SQReportedWeaponFactory from "~/db/seed/factories/SQReportedWeaponFactory";
 import { db } from "~/db/sql";
 import { loader as tournamentMatchesLoader } from "~/features/api-public/routes/tournament.$id.matches";
 import type { GetTournamentMatchesResponse } from "~/features/api-public/schema";
@@ -198,6 +199,25 @@ describe("SendouQ flow", () => {
 				userId: w.povUser.id,
 				weaponSplId: WEAPONS[0],
 			},
+		]);
+	});
+
+	test("Q17 weapon already reported by hand: the read links without replacing it", async () => {
+		const w = await sendouqWorld();
+		await w.conclude();
+		const handReported = {
+			groupMatchId: w.match.id,
+			mapIndex: 0,
+			userId: w.povUser.id,
+			weaponSplId: WEAPONS[1]!,
+		};
+		await SQReportedWeaponFactory.createMany(1, handReported);
+
+		const res = await ingest(w.povUser, [w.scanned(w.maps[0]!)]);
+
+		expect(res.linkedGamesCount).toBe(1);
+		expect(await fetchReportedWeapons()).toEqual([
+			expect.objectContaining({ ...handReported, ingestedMatchId: null }),
 		]);
 	});
 

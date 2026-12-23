@@ -481,7 +481,9 @@ const groupMatchResultsSubQuery = (eb: ExpressionBuilder<DB, "Skill">) => {
 					side === "alpha"
 						? "GroupMatch.alphaGroupId"
 						: "GroupMatch.bravoGroupId",
-				),
+				)
+				.orderBy("GroupMember.createdAt", "asc")
+				.orderBy("GroupMember.userId", "asc"),
 		);
 
 	return eb

@@ -109,7 +109,10 @@ export async function findCurrentGroups() {
 					weapons: matchProfileWeapons(eb),
 					languages: eb.ref("User.languages"),
 					vc: eb.ref("User.vc"),
-				}).as("members"),
+				})
+					.orderBy(eb.ref("GroupMember.createdAt"), "asc")
+					.orderBy(eb.ref("GroupMember.userId"), "asc")
+					.as("members"),
 			])
 			// != INACTIVE (same set as ACTIVE, PREPARING or READY_CHECK) so the partial
 			// group_status_active index applies
