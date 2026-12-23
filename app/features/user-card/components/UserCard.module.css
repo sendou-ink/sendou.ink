@@ -20,10 +20,6 @@
 	max-height: unset;
 }
 
-.dialog {
-	outline: none;
-}
-
 .card {
 	position: relative;
 	display: flex;

@@ -141,10 +141,6 @@
 	font-weight: var(--weight-semi);
 }
 
-.descriptionTextarea {
-	min-height: 120px;
-}
-
 .updateContainer {
 	display: flex;
 	flex-direction: column;
