@@ -698,9 +698,10 @@ export function buildCases(fx: Fixtures): {
 			}),
 	);
 	add(
-		"FeedRepository.findFinishedMatchesByTournamentIds",
-		fx.recentTournamentIds,
-		(ids) => FeedRepository.findFinishedMatchesByTournamentIds(ids),
+		"FeedRepository.findFinishedMatchesByTournamentId",
+		fx.heaviestBracketTournamentId,
+		(tournamentId) =>
+			FeedRepository.findFinishedMatchesByTournamentId(tournamentId),
 	);
 	add(
 		"FeedRepository.findSeedsByTournamentTeamIds",
@@ -775,6 +776,9 @@ export function buildCases(fx: Fixtures): {
 			FeedRepository.findAllTournamentBadgeOwnersStartedAfter(
 				now - FEED_EVENT_MAX_RETENTION_DAYS * DAY,
 			),
+	);
+	add("FeedRepository.countBadgeOwners", fx.heavyBadgeId, (badgeId) =>
+		FeedRepository.countBadgeOwners(badgeId),
 	);
 	addStatic("FeedRepository.findLatestTrophyOwners", () =>
 		FeedRepository.findLatestTrophyOwners(),

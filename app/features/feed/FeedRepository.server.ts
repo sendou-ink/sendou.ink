@@ -40,7 +40,6 @@ export function findTournamentsByIds(tournamentIds: number[]) {
 		.select((eb) => [
 			"CalendarEvent.tournamentId",
 			"CalendarEvent.name",
-			"CalendarEvent.organizationId",
 			"TournamentOrganization.name as organizationName",
 			tournamentLogoWithDefault(eb).as("logoUrl"),
 			calendarEventStartTime(eb).as("startsAt"),
@@ -277,10 +276,9 @@ export function findTournamentMatchesByTeamId({
 		.execute();
 }
 
-export function findFinishedMatchesByTournamentIds(tournamentIds: number[]) {
+export function findFinishedMatchesByTournamentId(tournamentId: number) {
 	return tournamentMatches()
-		.select("TournamentStage.tournamentId")
-		.where("TournamentStage.tournamentId", "in", tournamentIds)
+		.where("TournamentStage.tournamentId", "=", tournamentId)
 		.where("TournamentMatch.winnerSide", "is not", null)
 		.execute();
 }
@@ -601,7 +599,6 @@ export function findLatestTournamentMatchVods() {
 		.select([
 			"TournamentMatchVod.userId",
 			"TournamentMatchVod.platform",
-			"TournamentMatchVod.account",
 			"TournamentMatchVod.platformVideoId",
 			"TournamentMatchVod.viewCount",
 			"TournamentMatch.opponentOne",
@@ -627,21 +624,28 @@ export function findAllTournamentBadgeOwnersStartedAfter(after: number) {
 		.select((eb) => [
 			"TournamentBadgeOwner.userId",
 			"TournamentBadgeOwner.tournamentId",
+			"TournamentBadgeOwner.badgeId",
 			"Badge.code",
 			"Badge.displayName",
 			"Badge.hue",
 			calendarEventStartTime(eb).$asScalar().$notNull().as("startsAt"),
-			eb
-				.selectFrom("TournamentBadgeOwner as Owner")
-				.select((countEb) =>
-					countEb.fn.count<number>("Owner.userId").distinct().as("c"),
-				)
-				.whereRef("Owner.badgeId", "=", "Badge.id")
-				.as("ownerCount"),
 		])
 		.where("CalendarEventDate.startsAt", ">", after)
 		.orderBy("CalendarEventDate.startsAt", "desc")
 		.execute();
+}
+
+/** How many different users have won the badge. */
+export async function countBadgeOwners(badgeId: number) {
+	const row = await db
+		.selectFrom("TournamentBadgeOwner")
+		.select((eb) =>
+			eb.fn.count<number>("TournamentBadgeOwner.userId").distinct().as("count"),
+		)
+		.where("TournamentBadgeOwner.badgeId", "=", badgeId)
+		.executeTakeFirstOrThrow();
+
+	return row.count;
 }
 
 /** The owners of the trophies of the latest tournaments, latest first. */
@@ -987,7 +991,6 @@ export function findLatestAddedUpcomingTeamEvent({
 	let query = db
 		.selectFrom("TeamEvent")
 		.select((eb) => [
-			"TeamEvent.id",
 			"TeamEvent.teamId",
 			"TeamEvent.authorId",
 			"TeamEvent.name",
@@ -1220,7 +1223,6 @@ export function findLatestReportedScrim({
 	let query = db
 		.selectFrom("ScrimPost")
 		.select((eb) => [
-			"ScrimPost.id",
 			"ScrimPost.teamId",
 			eb
 				.selectFrom("ScrimPostRequest")
@@ -1237,7 +1239,7 @@ export function findLatestReportedScrim({
 			jsonArrayFrom(
 				eb
 					.selectFrom("ScrimMap")
-					.select(["ScrimMap.mode", "ScrimMap.stageId", "ScrimMap.winnerSide"])
+					.select(["ScrimMap.mode", "ScrimMap.stageId"])
 					.whereRef("ScrimMap.scrimPostId", "=", "ScrimPost.id")
 					.where("ScrimMap.winnerSide", "is not", null)
 					.orderBy("ScrimMap.index", "asc"),
@@ -1258,18 +1260,18 @@ export function findLatestReportedScrim({
 		);
 
 	if (teamIds) {
-		query = query.where((eb) =>
-			eb.or([
-				eb("ScrimPost.teamId", "in", teamIds),
-				eb.exists(
+		query = query.where("ScrimPost.id", "in", (eb) =>
+			eb
+				.selectFrom("ScrimPost as OwnPost")
+				.select("OwnPost.id")
+				.where("OwnPost.teamId", "in", teamIds)
+				.unionAll(
 					eb
 						.selectFrom("ScrimPostRequest")
-						.select("ScrimPostRequest.id")
-						.whereRef("ScrimPostRequest.scrimPostId", "=", "ScrimPost.id")
+						.select("ScrimPostRequest.scrimPostId as id")
 						.where("ScrimPostRequest.isAccepted", "=", 1)
 						.where("ScrimPostRequest.teamId", "in", teamIds),
 				),
-			]),
 		);
 	}
 
@@ -1420,7 +1422,6 @@ export function findArtPiecesOfAuthorBetween({
 		.selectFrom("Art")
 		.innerJoin("UserSubmittedImage", "UserSubmittedImage.id", "Art.imgId")
 		.select((eb) => [
-			"Art.id",
 			"Art.description",
 			"Art.createdAt",
 			concatUserSubmittedImagePrefix(eb.ref("UserSubmittedImage.url")).as(
@@ -1442,7 +1443,6 @@ export function findAllTaggedArtAfter(after: number) {
 		.innerJoin("Art", "Art.id", "ArtUserMetadata.artId")
 		.innerJoin("UserSubmittedImage", "UserSubmittedImage.id", "Art.imgId")
 		.select((eb) => [
-			"Art.id",
 			"Art.authorId",
 			"Art.createdAt",
 			"Art.description",
@@ -1602,7 +1602,6 @@ export async function findLatestVideo(before: number) {
 						"VideoMatchPlayer.playerUserId",
 						"VideoMatchPlayer.playerName",
 						"VideoMatchPlayer.weaponSplId",
-						"VideoMatchPlayer.player",
 					])
 					.whereRef("VideoMatchPlayer.videoMatchId", "=", "VideoMatch.id"),
 			).as("players"),

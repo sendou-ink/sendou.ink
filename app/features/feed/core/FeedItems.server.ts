@@ -6,7 +6,7 @@ import * as Articles from "~/features/articles/core/Articles.server";
 import * as Availability from "~/features/availability/core/Availability";
 import * as Schedules from "~/features/availability/core/Schedules.server";
 import * as ScheduleWeek from "~/features/availability/core/ScheduleWeek";
-import { allEntries as allChangelogEntries } from "~/features/changelog/core/entries.server";
+import * as Changelog from "~/features/changelog/core/entries.server";
 import * as FriendRepository from "~/features/friends/FriendRepository.server";
 import * as ShowcaseTournaments from "~/features/front-page/core/ShowcaseTournaments.server";
 import { cachedFullUserLeaderboard } from "~/features/leaderboards/core/leaderboards.server";
@@ -1303,9 +1303,8 @@ function tournamentUpsets(tournamentId: number) {
 		key: `tournament-upsets-${tournamentId}`,
 		ttlMs: 10 * MINUTE_MS,
 		async getFreshValue() {
-			const matches = await FeedRepository.findFinishedMatchesByTournamentIds([
-				tournamentId,
-			]);
+			const matches =
+				await FeedRepository.findFinishedMatchesByTournamentId(tournamentId);
 			const seeds = new Map(
 				(
 					await FeedRepository.findSeedsByTournamentTeamIds(
@@ -1396,10 +1395,8 @@ async function buildTournamentLfg(ctx: FeedContext) {
 		(ctx.mode === "TEST" ? candidates.at(0) : undefined);
 	if (!looking) return null;
 
-	const [team] = await FeedRepository.findTournamentTeamsByIds([looking.id]);
-	const [tournament] = await FeedRepository.findTournamentsByIds([
-		looking.tournamentId,
-	]);
+	const team = await tournamentTeamById(looking.id);
+	const tournament = await tournamentById(looking.tournamentId);
 
 	return {
 		at: looking.rosterChangedAt,
@@ -1616,10 +1613,8 @@ async function buildTournamentVod(ctx: FeedContext) {
 		return null;
 	}
 
-	const [tournament] = await FeedRepository.findTournamentsByIds([
-		vod.tournamentId,
-	]);
-	const teams = await FeedRepository.findTournamentTeamsByIds([
+	const tournament = await tournamentById(vod.tournamentId);
+	const teams = await tournamentTeamsById([
 		vod.opponentOne.id,
 		vod.opponentTwo.id,
 	]);
@@ -1633,8 +1628,8 @@ async function buildTournamentVod(ctx: FeedContext) {
 			actor: users.get(vod.userId)!,
 			tournament,
 			teams: [
-				teams.find((team) => team.id === vod.opponentOne!.id)!,
-				teams.find((team) => team.id === vod.opponentTwo!.id)!,
+				teams.get(vod.opponentOne.id)!,
+				teams.get(vod.opponentTwo.id)!,
 			] as const,
 			score: [vod.opponentOne.score ?? 0, vod.opponentTwo.score ?? 0] as const,
 			platform: vod.platform,
@@ -1676,7 +1671,7 @@ async function buildTournamentBadge(ctx: FeedContext) {
 				displayName: badge.displayName,
 				hue: badge.hue,
 			},
-			ownerCount: badge.ownerCount ?? 0,
+			ownerCount: await FeedRepository.countBadgeOwners(badge.badgeId),
 			tournament,
 		},
 	};
@@ -1698,9 +1693,7 @@ async function buildTrophy(ctx: FeedContext) {
 	);
 	if (!owner) return null;
 
-	const [tournament] = await FeedRepository.findTournamentsByIds([
-		owner.tournamentId,
-	]);
+	const tournament = await tournamentById(owner.tournamentId);
 	const users = await usersById([owner.userId]);
 
 	return {
@@ -1995,14 +1988,12 @@ async function tournamentPodium({
 	tier: number | null;
 	teamCount: number;
 }) {
-	const [tournament] = await FeedRepository.findTournamentsByIds([
-		tournamentId,
-	]);
+	const tournament = await tournamentById(tournamentId);
 	const podium = R.uniqueBy(
 		await FeedRepository.findPodiumTeamIdsByTournamentId(tournamentId),
 		(row) => row.placement,
 	);
-	const teams = await FeedRepository.findTournamentTeamsByIds(
+	const teams = await tournamentTeamsById(
 		podium.map((row) => row.tournamentTeamId),
 	);
 
@@ -2012,7 +2003,7 @@ async function tournamentPodium({
 		teamCount,
 		podium: podium.map((row) => ({
 			placement: row.placement,
-			team: teams.find((team) => team.id === row.tournamentTeamId)!,
+			team: teams.get(row.tournamentTeamId)!,
 		})),
 	};
 }
@@ -2098,7 +2089,7 @@ async function buildTeamNew(ctx: FeedContext) {
 	);
 	if (!created) return null;
 
-	const [team] = await FeedRepository.findTeamsByIds([created.id]);
+	const team = await teamById(created.id);
 	const users = await usersById([created.ownerUserId]);
 
 	return {
@@ -2164,7 +2155,7 @@ async function buildTeamAvailability(ctx: FeedContext) {
 			: undefined);
 	if (!week) return null;
 
-	const [team] = await FeedRepository.findTeamsByIds([week.teamId]);
+	const team = await teamById(week.teamId);
 	const timezone = getViewerTimezone() ?? "UTC";
 	// midweek so a week started in another timezone still lands on the same viewer week
 	const range = Availability.weekRange(
@@ -2441,7 +2432,7 @@ async function buildLfgTeam(ctx: FeedContext) {
 	if (!post?.teamId) return null;
 
 	const users = await usersById([post.authorId]);
-	const [team] = await FeedRepository.findTeamsByIds([post.teamId]);
+	const team = await teamById(post.teamId);
 
 	return {
 		at: post.updatedAt,
@@ -3231,10 +3222,7 @@ async function buildInstallApp(ctx: SharedFeedContext) {
 }
 
 async function buildSiteUpdate() {
-	const entries = allChangelogEntries()
-		.filter((entry) => entry.type === "feature")
-		.slice(-3)
-		.reverse();
+	const entries = Changelog.newestFeatures(3);
 	if (entries.length === 0) return null;
 
 	return {
@@ -3581,22 +3569,20 @@ export function allRotations() {
 	});
 }
 
-/** The feed events of the friends and teammates of the type in the last `sinceDays`, newest first */
+/** The feed events of the friends and teammates of the type within its retention, newest first */
 async function friendOrTeammateEvents<T extends FeedEventType>(
 	ctx: FeedContext,
 	type: T,
-	sinceDays?: number,
 ) {
-	return (await eventsOfType(ctx, type, sinceDays)).filter(
+	return (await eventsOfType(ctx, type)).filter(
 		(event) => event.userId !== ctx.viewerId,
 	);
 }
 
-/** The feed events of the viewer, their friends and teammates of the type in the last `sinceDays`, newest first */
+/** The feed events of the viewer, their friends and teammates of the type within its retention, newest first */
 async function eventsOfType<T extends FeedEventType>(
 	ctx: FeedContext,
 	type: T,
-	sinceDays: number = FEED_EVENT_RETENTION_DAYS[type],
 ) {
 	const events = await memoized(ctx, "feed-events", async () =>
 		R.sortBy(
@@ -3608,7 +3594,7 @@ async function eventsOfType<T extends FeedEventType>(
 			[(event) => event.at, "desc"],
 		),
 	);
-	const from = ctx.now - sinceDays * DAY;
+	const from = ctx.now - FEED_EVENT_RETENTION_DAYS[type] * DAY;
 
 	return events.filter(
 		(event): event is typeof event & { data: FeedEventDataByType[T] } =>
