@@ -29,7 +29,6 @@ export const handle: SendouRouteHandle = {
 		"builds",
 		"weapons",
 		"gear",
-		"game-badges",
 		"analyzer",
 		"trophies",
 	],
@@ -119,12 +118,22 @@ export default function UserInfoPage() {
 			<div className={styles.widgets}>
 				<div className={styles.side}>
 					{sideWidgets.map((widget) => (
-						<Widget key={widget.id} widget={widget} user={layoutData.user} />
+						<Widget
+							key={widget.id}
+							widget={widget}
+							user={layoutData.user}
+							gameBadgeNames={data.gameBadgeNames}
+						/>
 					))}
 				</div>
 				<div className={styles.main}>
 					{mainWidgets.map((widget) => (
-						<Widget key={widget.id} widget={widget} user={layoutData.user} />
+						<Widget
+							key={widget.id}
+							widget={widget}
+							user={layoutData.user}
+							gameBadgeNames={data.gameBadgeNames}
+						/>
 					))}
 				</div>
 			</div>
