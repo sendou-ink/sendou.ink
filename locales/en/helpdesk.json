@@ -3,7 +3,7 @@
 	"newRequest": "New request",
 	"list.open": "Open requests",
 	"list.past": "Past requests",
-	"list.empty": "You haven't asked for help yet.",
+	"list.empty": "You haven't asked for help yet. To ask, open the \"Add new\" menu at the top and select \"Helpdesk request\".",
 	"readBefore.title": "Before you ask",
 	"readBefore.confirm": "I've read this",
 	"readBefore.continue": "Continue",

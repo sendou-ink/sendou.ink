@@ -19,7 +19,7 @@
 	"options.teamMemberRole.CHEERLEADER": "Cheerleader",
 	"errors.duplicateName": "Il y a déjà une équipe avec ce nom",
 	"labels.weaponPool": "Armes jouées",
-	"placeholders.chatMessage": "Appuyer sur entrer pour envoyer",
+	"placeholders.chatMessage": "Message",
 	"labels.buildTitle": "Titre",
 	"labels.buildModes": "Modes",
 	"labels.buildWeapons": "Armes",
