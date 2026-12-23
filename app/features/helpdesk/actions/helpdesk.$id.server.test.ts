@@ -31,10 +31,7 @@ import { loader } from "../loaders/helpdesk.$id.server";
 import { action } from "./helpdesk.$id.server";
 
 vi.mock("~/features/img-upload/s3.server", () => ({
-	uploadStreamToS3: vi.fn(
-		async (_data: unknown, filename: string) =>
-			`https://storage.example.com/${filename}`,
-	),
+	uploadImmutableToS3: vi.fn(),
 }));
 
 const postAction = wrappedAction<typeof helpdeskPostActionSchema>({ action });

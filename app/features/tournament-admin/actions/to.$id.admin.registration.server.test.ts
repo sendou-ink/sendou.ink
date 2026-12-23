@@ -26,10 +26,7 @@ vi.mock("~/features/chat/ChatSystemMessage.server", async (importOriginal) => ({
 }));
 
 vi.mock("~/features/img-upload/s3.server", () => ({
-	uploadStreamToS3: vi.fn(
-		async (_data: unknown, filename: string) =>
-			`https://storage.example.com/${filename}`,
-	),
+	uploadImmutableToS3: vi.fn(),
 }));
 
 const registrationAction = wrappedAction<typeof adminRegistrationFormSchema>({
