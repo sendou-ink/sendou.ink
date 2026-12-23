@@ -12,7 +12,8 @@ import {
 import * as LiveStream from "~/features/live-streams/core/LiveStream";
 import type { StreamAccount } from "~/features/live-streams/live-streams-constants";
 import * as Seasons from "~/features/mmr/core/Seasons";
-import { TIERS, type TierName } from "~/features/mmr/mmr-constants";
+import { HALF_TIERS, type TierName } from "~/features/mmr/mmr-constants";
+import { halfTierIndex } from "~/features/mmr/mmr-utils";
 import { SendouQ } from "~/features/sendouq/core/SendouQ.server";
 import * as QStreamsRepository from "~/features/sendouq-streams/QStreamsRepository.server";
 import { cache, ttl } from "~/utils/cache.server";
@@ -28,35 +29,17 @@ export function cachedStreams() {
 		cache,
 		ttl: ttl(minutesToMilliseconds(30)),
 		async getFreshValue() {
-			return streamedMatches({
+			const matches = streamedMatches({
 				matchPlayers: await QStreamsRepository.findAllActiveMatchPlayers(),
 				leaderboard: await cachedFullUserLeaderboard(season.nth),
-			}).sort((a, b) => {
-				const aTierIndex = TIERS.findIndex(
-					(tier) => tier.name === a.tier?.name,
-				);
-				const bTierIndex = TIERS.findIndex(
-					(tier) => tier.name === b.tier?.name,
-				);
-
-				// missing tiers sorted last
-				if (aTierIndex === -1 && bTierIndex !== -1) {
-					return 1;
-				}
-				if (aTierIndex !== -1 && bTierIndex === -1) {
-					return -1;
-				}
-
-				if (aTierIndex !== bTierIndex) {
-					return aTierIndex - bTierIndex;
-				}
-
-				if (a.tier?.isPlus !== b.tier?.isPlus) {
-					return a.tier?.isPlus ? -1 : 1;
-				}
-
-				return b.viewerCount - a.viewerCount;
 			});
+
+			return R.sortBy(
+				matches,
+				// missing tiers sorted last
+				({ tier }) => (tier ? halfTierIndex(tier) : HALF_TIERS.length),
+				[({ viewerCount }) => viewerCount, "desc"],
+			);
 		},
 	});
 }
@@ -169,17 +152,7 @@ function calculateAverageTierForMatch(
 
 	if (allTiers.length !== 2) return null;
 
-	const tierIndexSum = allTiers.reduce((sum, tier) => {
-		const baseIndex = TIERS.findIndex((t) => t.name === tier.name);
-		const indexWithPlus = baseIndex * 2 + (tier.isPlus ? 0 : 1);
-		return sum + indexWithPlus;
-	}, 0);
+	const averageIndex = R.meanBy(allTiers, halfTierIndex);
 
-	const averageIndex = tierIndexSum / 2;
-	const baseTierIndex = Math.floor(averageIndex / 2);
-	const isPlus = averageIndex % 2 < 1;
-
-	const tierName = TIERS[baseTierIndex]?.name ?? "IRON";
-
-	return { name: tierName, isPlus };
+	return HALF_TIERS[Math.floor(averageIndex)];
 }

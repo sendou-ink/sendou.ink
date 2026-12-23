@@ -8,7 +8,7 @@ import { actorId, actorIdOrNull } from "~/features/auth/core/user.server";
 import { LFG } from "~/features/lfg/lfg-constants";
 import * as LiveStream from "~/features/live-streams/core/LiveStream";
 import * as Seasons from "~/features/mmr/core/Seasons";
-import { TIERS } from "~/features/mmr/mmr-constants";
+import { halfTierIndex } from "~/features/mmr/mmr-utils";
 import type { TieredSkill } from "~/features/mmr/tiered.server";
 import { userSkills } from "~/features/mmr/tiered.server";
 import type { XRankPlacementRegion } from "~/features/top-search/top-search-types";
@@ -497,17 +497,8 @@ const isLeviathanPlus = (tier: TieredSkill["tier"]) =>
 	tier.name === "LEVIATHAN" && tier.isPlus;
 
 /**
- * Higher = better. Uses the position in `TIERS`, not the ordinal, since ordinal thresholds differ per
- * season; `isPlus` breaks ties within a tier.
- */
-const tierStrength = (tier: TieredSkill["tier"]) => {
-	const index = TIERS.findIndex((t) => t.name === tier.name);
-	return (TIERS.length - index) * 2 + (tier.isPlus ? 1 : 0);
-};
-
-/**
- * Highest non-approximate tier across the given seasons, plus the best leaderboard placement among
- * the Leviathan+ seasons.
+ * Highest non-approximate tier across the given seasons (by tier and not ordinal, whose thresholds
+ * differ per season), plus the best leaderboard placement among the Leviathan+ seasons.
  */
 function bestSeasonResult(
 	userId: number,
@@ -522,7 +513,7 @@ function bestSeasonResult(
 
 		if (
 			!seasonSkill ||
-			tierStrength(skill.tier) > tierStrength(seasonSkill.tier)
+			halfTierIndex(skill.tier) < halfTierIndex(seasonSkill.tier)
 		) {
 			seasonSkill = skill;
 		}
