@@ -10,7 +10,6 @@
 	"bottomTexts.disableBuildAbilitySorting": "Fuera de tu perfil, los potenciadores de las builds se ordenan para que los iguales queden juntos. Con esta opción los verás en todas partes en el orden en que se agregaron.",
 	"bottomTexts.disallowScrimPickupsFromUntrusted": "Si se activa, solo tus amigos podrán agregarte a un pickup de scrim.",
 	"errors.matchNotFound": "No se encontró ninguna partida de SendouQ con este ID",
-	"placeholders.chatMessage": "Presiona Enter para enviar",
 	"placeholders.weaponPoolFull": "Grupo lleno: quita un arma para agregar más",
 	"modes.TC": "Torreón",
 	"labels.scrimMapPool": "Grupo de escenarios",

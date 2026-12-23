@@ -72,7 +72,7 @@
 	"errors.customRoleRequired": "Introduce un nombre para el rol personalizado",
 	"labels.weaponPool": "Grupo de armas",
 	"bottomTexts.weaponPoolWidget": "Déjalo vacío para mostrar el grupo de armas de tu perfil de partida",
-	"placeholders.chatMessage": "Pulsa Intro para enviar",
+	"placeholders.chatMessage": "Mensaje",
 	"placeholders.weaponPoolFull": "Grupo lleno: quita un arma para añadir más",
 	"placeholders.vodStartTimestamp": "10:22",
 	"labels.voiceChat": "Puede usar chat de voz",

@@ -17,7 +17,7 @@
 	"options.teamMemberRole.CHEERLEADER": "引き立て役(チアリーダー)",
 	"errors.duplicateName": "そのチーム名はすでに使用されています",
 	"labels.weaponPool": "使用ブキ",
-	"placeholders.chatMessage": "送信するには enter を押してください",
+	"placeholders.chatMessage": "メッセージ",
 	"labels.buildTitle": "タイトル",
 	"labels.buildModes": "モード",
 	"labels.buildWeapons": "ブキ",

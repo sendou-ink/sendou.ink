@@ -31,7 +31,7 @@
 	"registration.summary.available": "{{amount}} available",
 	"registration.summary.partial": "{{amount}} partial",
 	"registration.summary.out": "{{amount}} out",
-	"registration.summary.unknown": "{{amount}} unknown",
+	"registration.summary.unknown": "{{amount}} with no schedule",
 	"team.canPlay": "Team can play ({{players}}+)",
 	"team.currentWeek": "This week",
 	"team.editAvailability": "Edit my availability",
