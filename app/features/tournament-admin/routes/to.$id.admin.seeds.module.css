@@ -188,9 +188,11 @@
 }
 
 .form {
-	width: 100%;
-	display: flex;
-	align-items: center;
+	position: sticky;
+	z-index: 1;
+	top: var(--layout-sticky-top);
+	width: fit-content;
+	margin-inline: auto;
 }
 
 .orderButton {
