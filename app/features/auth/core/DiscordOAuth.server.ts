@@ -12,9 +12,12 @@ import * as v from "valibot";
 import { Config } from "~/config";
 import { ServerConfig } from "~/config.server";
 import { IS_E2E_TEST_RUN } from "~/utils/e2e";
+import { fetchWithTimeout } from "~/utils/fetch";
 
 const AUTHORIZATION_ENDPOINT = "https://discord.com/api/oauth2/authorize";
 const TOKEN_ENDPOINT = "https://discord.com/api/v10/oauth2/token";
+/** On the long side: a code or refresh token Discord did accept can't be used again. */
+const TOKEN_REQUEST_TIMEOUT_MS = 15_000;
 const STATE_COOKIE_MAX_AGE_SECONDS = 5 * 60;
 const STATE_KEY = "state";
 
@@ -213,14 +216,18 @@ async function requestTokens(body: Record<string, string>): Promise<Tokens> {
 		`${ServerConfig.discord.clientId}:${ServerConfig.discord.clientSecret}`,
 	).toString("base64");
 
-	const response = await fetch(TOKEN_ENDPOINT, {
-		method: "POST",
-		body: new URLSearchParams(body),
-		headers: {
-			Authorization: `Basic ${credentials}`,
-			Accept: "application/json",
+	const response = await fetchWithTimeout(
+		TOKEN_ENDPOINT,
+		{
+			method: "POST",
+			body: new URLSearchParams(body),
+			headers: {
+				Authorization: `Basic ${credentials}`,
+				Accept: "application/json",
+			},
 		},
-	});
+		TOKEN_REQUEST_TIMEOUT_MS,
+	);
 
 	const json = await response.json().catch(() => null);
 

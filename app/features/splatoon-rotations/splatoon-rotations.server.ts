@@ -4,7 +4,10 @@ import type { TablesInsertable } from "~/db/tables";
 import { stageIds } from "~/modules/in-game-lists/stage-ids";
 import type { RankedModeShort } from "~/modules/in-game-lists/types";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { fetchWithTimeout } from "~/utils/fetch";
 import { SPLATOON3_INK_SCHEDULES_URL } from "~/utils/urls";
+
+const TIMEOUT_MS = 10_000;
 
 const STAGE_NAME_TO_ID = Object.fromEntries(
 	stageIds.map((id) => [gameMisc[`STAGE_${id}` as keyof typeof gameMisc], id]),
@@ -74,9 +77,11 @@ function resolveMode(rule: string): RankedModeShort | null {
 export async function fetchRotations(): Promise<
 	Omit<TablesInsertable["SplatoonRotation"], "id">[]
 > {
-	const response = await fetch(SPLATOON3_INK_SCHEDULES_URL, {
-		headers: { "User-Agent": "sendou.ink" },
-	});
+	const response = await fetchWithTimeout(
+		SPLATOON3_INK_SCHEDULES_URL,
+		{ headers: { "User-Agent": "sendou.ink" } },
+		TIMEOUT_MS,
+	);
 
 	if (!response.ok) {
 		throw new Error(

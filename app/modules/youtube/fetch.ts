@@ -1,7 +1,9 @@
+import { fetchWithTimeout } from "~/utils/fetch";
 import * as Quota from "./quota";
 import { getYoutubeApiKey } from "./utils.server";
 
 const YOUTUBE_API_URL = "https://www.googleapis.com/youtube/v3";
+const TIMEOUT_MS = 10_000;
 
 export class YoutubeApiError extends Error {
 	readonly status: number;
@@ -24,7 +26,7 @@ export async function youtubeFetch(
 
 	Quota.spend(endpoint);
 
-	const res = await fetch(url);
+	const res = await fetchWithTimeout(url, undefined, TIMEOUT_MS);
 	if (!res.ok) {
 		throw new YoutubeApiError(res.status);
 	}

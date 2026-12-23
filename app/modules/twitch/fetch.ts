@@ -1,7 +1,9 @@
+import { fetchWithTimeout } from "~/utils/fetch";
 import { logger } from "~/utils/logger";
 import { getToken, purgeCachedToken } from "./token";
 import { getTwitchEnvVars } from "./utils.server";
 
+const TIMEOUT_MS = 10_000;
 const MAX_RATE_LIMIT_RETRIES = 5;
 const MAX_RATE_LIMIT_WAIT_MS = 60_000;
 
@@ -22,12 +24,16 @@ export async function twitchFetch(
 	const { TWITCH_CLIENT_ID } = getTwitchEnvVars();
 	const token = await getToken();
 
-	const res = await fetch(url, {
-		headers: [
-			["Authorization", `Bearer ${token}`],
-			["Client-Id", TWITCH_CLIENT_ID],
-		],
-	});
+	const res = await fetchWithTimeout(
+		url,
+		{
+			headers: [
+				["Authorization", `Bearer ${token}`],
+				["Client-Id", TWITCH_CLIENT_ID],
+			],
+		},
+		TIMEOUT_MS,
+	);
 
 	if (res.status === 401 && !isRetry) {
 		purgeCachedToken();
