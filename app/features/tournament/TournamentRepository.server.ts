@@ -42,6 +42,7 @@ import {
 	jsonObjectFrom,
 	submittedImageUrl,
 	tournamentActiveTeamCount,
+	tournamentHasStarted,
 	tournamentLogoWithDefault,
 	tournamentMembersCount,
 	tournamentUsername,
@@ -1472,16 +1473,12 @@ export function finalize({
 		await trx.insertInto("TournamentBadgeOwner").values(badgeOwners).execute();
 
 		if (trophyReceiver) {
-			const receiverIdsByTeamId = new Map<number | undefined, number[]>();
-			for (const userId of trophyReceiver.userIds) {
-				const tournamentTeamId = summary.tournamentResults.find(
-					(result) => result.userId === userId,
-				)?.tournamentTeamId;
-				receiverIdsByTeamId.set(tournamentTeamId, [
-					...(receiverIdsByTeamId.get(tournamentTeamId) ?? []),
-					userId,
-				]);
-			}
+			const receiverIdsByTeamId = Map.groupBy(
+				trophyReceiver.userIds,
+				(userId) =>
+					summary.tournamentResults.find((result) => result.userId === userId)
+						?.tournamentTeamId,
+			);
 
 			await TrophyRepository.insertTournamentOwners(
 				Array.from(receiverIdsByTeamId, ([tournamentTeamId, userIds]) => ({
@@ -1762,14 +1759,7 @@ export async function findRunningTournamentIds() {
 		.where("Tournament.isFinalized", "=", 0)
 		.where("CalendarEventDate.startsAt", "<", dateToDatabaseTimestamp(now))
 		.where("CalendarEventDate.startsAt", ">", dateToDatabaseTimestamp(cutoff))
-		.where((eb) =>
-			eb.exists(
-				eb
-					.selectFrom("TournamentStage")
-					.select("TournamentStage.id")
-					.whereRef("TournamentStage.tournamentId", "=", "Tournament.id"),
-			),
-		)
+		.where(tournamentHasStarted)
 		.where(settingsFlag("isTest"), "is not", 1)
 		.execute();
 

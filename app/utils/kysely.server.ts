@@ -479,7 +479,7 @@ export function tournamentRegisteredTeamCount(
 }
 
 /** Expression resolving to whether any of a tournament's brackets has been started. */
-function tournamentHasStarted(eb: ExpressionBuilder<DB, "Tournament">) {
+export function tournamentHasStarted(eb: ExpressionBuilder<DB, "Tournament">) {
 	return eb.exists(
 		eb
 			.selectFrom("TournamentStage")
