@@ -101,7 +101,7 @@ const teamPickCountsField = customField(
 );
 
 export const calendarNewBaseSchema = v.object({
-	// discriminates between a calendar event and a tournament; seeded from the loader, no visible control
+	// discriminates between a calendar event and a tournament; seeded from the query, no visible control
 	toToolsEnabled: hidden(v.boolean(), false),
 	eventToEditId: idConstantOptional(),
 	tournamentToCopyId: idConstantOptional(),
@@ -334,7 +334,7 @@ function calendarNewSyncRefine(
 		validateVenue(data, ctx);
 	}
 
-	// a calendar event needs a bracket URL; tournaments default to sendou.ink in the action
+	// a calendar event needs a bracket URL; tournaments default to sendou.ink in the mutation
 	if (!data.toToolsEnabled && !data.bracketUrl) {
 		ctx.addIssue({
 			path: ["bracketUrl"],

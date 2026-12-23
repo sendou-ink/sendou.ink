@@ -2085,7 +2085,7 @@ test.describe("Lobbies", () => {
 
 			await test.step("Coming back moves their call to the new team's chat", async () => {
 				await callerPage.goBack();
-				// the router keeps the previous page's data until the lobby's loader is done
+				// the router keeps the previous page's data until the lobby's query is done
 				await expect
 					.poll(async () => {
 						const roomIds = await lobbyChatRoomIds(callerPage, lobby.id).catch(

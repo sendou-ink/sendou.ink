@@ -1,6 +1,5 @@
 import { createRequestEvent, isResponseEnvelope } from "@solidjs/web";
 import { provideRequestEvent } from "@solidjs/web/storage";
-import type * as v from "valibot";
 import { expect } from "vitest";
 import { REGULAR_USER_TEST_ID } from "~/db/seed/constants";
 import { actAs } from "~/db/seed/core/actAs";
@@ -13,13 +12,10 @@ import {
 	getUserFromRequest,
 	userAsyncLocalStorage,
 } from "~/features/auth/core/user-context.server";
-import { RENDERS_FIELD_ERRORS_KEY } from "~/form/utils";
 import type { HandlerArgs } from "~/modules/resource-routes/resource-route-handler.server";
-import type { AnySchema } from "~/utils/schema";
-import type { ActionFunctionArgs, LoaderFunctionArgs, Params } from "./http";
-import { logger } from "./logger";
+import type { Params } from "./http";
 
-/** User a wrapped action/loader runs as: a pinned seed user or any user id (e.g. one the test created). */
+/** User a query, mutation or handler runs as: a pinned seed user or any user id (e.g. one the test created). */
 export type TestUser = "admin" | "regular" | number;
 
 /** Runs `fn` with the user as the actor (`actorId()` / `actorIdOrNull()`), for repository tests outside a request. */
@@ -83,89 +79,6 @@ export async function callHandler<T>(
 	}
 }
 
-// XXX: `wrappedAction` and `wrappedLoader` are left for the helpdesk's actions and loaders, delete them with those
-/**
- * Wraps an action into a typed function for unit tests: takes the schema's output as args and
- * simulates a request authenticated as the given user.
- *
- * @example
- * const someAction = wrappedAction<typeof someActionSchema>({ action });
- */
-export function wrappedAction<T extends AnySchema>({
-	action,
-	/** submitted as json (via SendouForm) */
-	isJsonSubmission = false,
-}: {
-	action: (args: ActionFunctionArgs) => any;
-	isJsonSubmission?: boolean;
-}) {
-	return async (
-		args: v.InferOutput<T>,
-		{
-			user,
-			params = {},
-			url = "/path",
-		}: {
-			user?: TestUser;
-			params?: Params<string>;
-			/** Path with its search params, built with the route's search params definition. */
-			url?: string;
-		} = {},
-	) => {
-		const body = isJsonSubmission
-			? JSON.stringify({ ...args, [RENDERS_FIELD_ERRORS_KEY]: true })
-			: new URLSearchParams(args as any);
-		const request = new Request(new URL(url, "http://app.com"), {
-			method: "POST",
-			body,
-			headers: [
-				...(await authHeader(user)),
-				[
-					"Content-Type",
-					isJsonSubmission
-						? "application/json"
-						: "application/x-www-form-urlencoded",
-				],
-			],
-		});
-
-		const { user: userFromRequest } = await getUserFromRequest(
-			request,
-			new URL(request.url),
-		);
-
-		return userAsyncLocalStorage.run({ user: userFromRequest }, async () => {
-			try {
-				const response = await action({
-					request,
-					context: {} as any,
-					params,
-					pattern: "",
-					url: new URL(request.url),
-				});
-
-				return response;
-			} catch (thrown) {
-				// vitest only shows logs for failed tests, so this just adds context
-				logger.error("Error in wrappedAction:", thrown);
-
-				if (thrown instanceof Response) {
-					if (thrown.status === 302) return thrown;
-
-					throw new Error(
-						`Response thrown with status code: ${thrown.status}`,
-						{
-							cause: thrown,
-						},
-					);
-				}
-
-				throw thrown;
-			}
-		});
-	};
-}
-
 /**
  * Reads a router query of a feature's `api` folder (`read` calls it) as a request of `user` would, outside a router:
  * its server function runs in place. What it throws is thrown on, a redirect (which the query itself only records
@@ -173,9 +86,16 @@ export function wrappedAction<T extends AnySchema>({
  */
 export async function readQuery<T>(
 	read: () => Promise<T>,
-	{ user }: { user?: TestUser } = {},
+	{
+		user,
+		url = "/path",
+	}: {
+		user?: TestUser;
+		/** The page the query is read on, which a banned user has to be allowed on. */
+		url?: string;
+	} = {},
 ): Promise<T> {
-	const request = new Request("http://app.com/path", {
+	const request = new Request(new URL(url, "http://app.com"), {
 		headers: await authHeader(user),
 	});
 	const { user: userFromRequest } = await getUserFromRequest(
@@ -206,9 +126,16 @@ export async function readQuery<T>(
  */
 export async function callMutation<T>(
 	call: () => Promise<T>,
-	{ user }: { user?: TestUser } = {},
+	{
+		user,
+		url = "/_server",
+	}: {
+		user?: TestUser;
+		/** The page the mutation is called on, which a banned user has to be allowed on. */
+		url?: string;
+	} = {},
 ): Promise<T> {
-	const request = new Request("http://app.com/_server", {
+	const request = new Request(new URL(url, "http://app.com"), {
 		method: "POST",
 		headers: await authHeader(user),
 	});
@@ -231,7 +158,7 @@ export async function callMutation<T>(
  */
 export async function callMutationAnswer<T>(
 	call: () => Promise<T>,
-	options: { user?: TestUser } = {},
+	options: Parameters<typeof callMutation>[1] = {},
 ): Promise<T | Response> {
 	try {
 		return await callMutation(call, options);
@@ -239,61 +166,6 @@ export async function callMutationAnswer<T>(
 		if (error instanceof Response) return error;
 		throw error;
 	}
-}
-
-export function wrappedLoader<T>({
-	loader,
-}: {
-	loader: (args: LoaderFunctionArgs) => any;
-}) {
-	return async ({
-		user,
-		params = {},
-		url = "/path",
-	}: {
-		user?: TestUser;
-		params?: Params<string>;
-		/** Path with its search params, built with the route's search params definition. */
-		url?: string;
-	} = {}) => {
-		const request = new Request(new URL(url, "http://app.com"), {
-			method: "GET",
-			headers: [
-				...(await authHeader(user)),
-				["Content-Type", "application/x-www-form-urlencoded"],
-			],
-		});
-
-		const { user: userFromRequest } = await getUserFromRequest(
-			request,
-			new URL(request.url),
-		);
-
-		return userAsyncLocalStorage.run({ user: userFromRequest }, async () => {
-			try {
-				const data = await loader({
-					request,
-					params,
-					context: {} as any,
-					pattern: "",
-					url: new URL(request.url),
-				});
-
-				return data as T;
-			} catch (thrown) {
-				if (thrown instanceof Response) {
-					throw new Error(
-						`Response thrown with status code: ${thrown.status}`,
-						{
-							cause: thrown,
-						},
-					);
-				}
-
-				throw thrown;
-			}
-		});
-	};
 }
 
 /** Asserts the response is an error toast redirect (via `errorToastIfFalsy` etc.), optionally with the given message. */

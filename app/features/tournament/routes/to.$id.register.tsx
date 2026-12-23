@@ -1067,7 +1067,7 @@ function QuickAddPlayers(props: {
 		props.teams
 			.map((team) => ({
 				team,
-				// in the loader's order so the list matches what the action adds when clamped
+				// in the query's order so the list matches what the mutation adds when clamped
 				playersToAdd: props.players
 					.filter(
 						(player) =>

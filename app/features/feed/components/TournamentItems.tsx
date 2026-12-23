@@ -4,10 +4,13 @@ import { Badge } from "~/components/Badge";
 import { Play } from "~/components/icons/lucide";
 import { Placement } from "~/components/Placement";
 import { TierPill } from "~/components/TierPill";
+import {
+	type TournamentStatus,
+	tournamentLandingPage,
+} from "~/features/tournament/tournament-urls";
 import { tournamentOrganizationPage } from "~/features/tournament-organization/tournament-organization-urls";
 import {
 	CALENDAR_PAGE,
-	tournamentPage,
 	tournamentSubsPage,
 	trophyPage,
 	userPage,
@@ -168,7 +171,10 @@ export function tournamentItemContent(
 										<UserName user={row.user} /> · {row.teamName}
 									</div>
 									<a
-										href={tournamentPage(row.tournamentId)}
+										href={tournamentLandingPage({
+											tournamentId: row.tournamentId,
+											status: "FINISHED",
+										})}
 										class="text-xs text-lighter"
 									>
 										{row.tournamentName}
@@ -608,7 +614,7 @@ export function tournamentItemContent(
 									/>
 									<div class={partsStyles.ellipsis}>
 										<div class={partsStyles.ellipsis}>
-											<a href={tournamentPage(tournament.id)} class="font-bold">
+											<a href={tournament.url} class="font-bold">
 												{tournament.name}
 											</a>
 										</div>
@@ -840,13 +846,20 @@ function MedalCounts(props: {
 }
 
 function TournamentLink(props: {
-	tournament?: { tournamentId: number | null; name: string };
+	tournament?: {
+		tournamentId: number | null;
+		tournamentStatus: TournamentStatus | null;
+		name: string;
+	};
 }) {
 	return (
 		<>
 			{props.tournament?.tournamentId ? (
 				<a
-					href={tournamentPage(props.tournament.tournamentId)}
+					href={tournamentLandingPage({
+						tournamentId: props.tournament.tournamentId,
+						status: props.tournament.tournamentStatus,
+					})}
 					class="font-bold"
 				>
 					{props.tournament.name}

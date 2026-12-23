@@ -60,6 +60,20 @@ export function matchPattern(
 	return params;
 }
 
+/** The given params the pattern itself names, those of the pages below it left out. */
+export function patternParams(
+	pattern: string,
+	params: Record<string, string | undefined>,
+): Record<string, string> {
+	const own: Record<string, string> = {};
+	for (const name of compiledPattern(pattern, false).names) {
+		const value = params[name];
+		if (value !== undefined) own[name] = value;
+	}
+
+	return own;
+}
+
 /** How specific a pattern is: of two matching the same path the one with the higher score serves it. */
 export function patternScore(pattern: string) {
 	return pattern

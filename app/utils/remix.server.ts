@@ -5,27 +5,27 @@ import type { navItems } from "~/components/layout/nav-items";
 import { ServerConfig } from "~/config.server";
 import type { Ok, Result } from "~/utils/result";
 import type { AnySyncSchema } from "~/utils/schema";
-import type { Params, UIMatch } from "./http";
+import type { Params } from "./http";
 import { redirect } from "./http";
 import { currentRequestPath } from "./request-context.server";
 import { isSameSitePath } from "./urls";
 
-/** Throws a HTTP 404 (Not Found) response, ending execution of the loader/action early */
+/** Throws a HTTP 404 (Not Found) response, ending execution of the query/mutation early */
 export function notFound(): never {
 	throw statusResponse(404);
 }
 
-/** Throws a HTTP 400 (Bad Request) response, ending execution of the loader/action early */
+/** Throws a HTTP 400 (Bad Request) response, ending execution of the query/mutation early */
 export function badRequest(): never {
 	throw statusResponse(400);
 }
 
-/** Throws a HTTP 401 (Unauthorized) response, ending execution of the loader/action early */
+/** Throws a HTTP 401 (Unauthorized) response, ending execution of the query/mutation early */
 export function unauthorized(): never {
 	throw statusResponse(401);
 }
 
-/** Throws a HTTP 403 (Forbidden) response, ending execution of the loader/action early */
+/** Throws a HTTP 403 (Forbidden) response, ending execution of the query/mutation early */
 export function forbidden(): never {
 	throw statusResponse(403);
 }
@@ -49,7 +49,7 @@ export function badRequestIfFalsy<T>(value: T | null | undefined): T {
 }
 
 /**
- * Pagination state for a loader driven by the `page` search param (or `param` when given). `pagesCount`
+ * Pagination state for a query driven by the `page` search param (or `param` when given). `pagesCount`
  * is at least 1; a `page` past it throws a redirect to the last page (other search params preserved).
  */
 export function paginate({
@@ -107,7 +107,7 @@ export function isDocumentRequest(request: Request) {
 	return request.headers.get("Sec-Fetch-Dest") === "document";
 }
 
-/** `paginate` for a list the loader already holds whole: also returns the current page's slice of `items`. */
+/** `paginate` for a list the query already holds whole: also returns the current page's slice of `items`. */
 export function paginateItems<T>({
 	url,
 	page,
@@ -321,9 +321,9 @@ export type SendouRouteHandle = {
 	/** i18n namespaces loaded for this route */
 	i18n?: Namespace;
 
-	/** A route reading its data from a query awaits it here (the query's cached value, the page having read it already). */
+	/** A page naming its data in it awaits the query here (its cached value, the page having read it already). */
 	breadcrumb?: (args: {
-		match: UIMatch;
+		match: { params: Params };
 		t: TFunction<"common", undefined>;
 	}) => BreadcrumbResult | Promise<BreadcrumbResult>;
 

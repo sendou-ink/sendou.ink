@@ -1,9 +1,9 @@
 import { query } from "@solidjs/router";
 import { requireUser } from "~/features/auth/core/user.server";
+import { tournamentLandingPage } from "~/features/tournament/tournament-urls";
 import { tournamentFromParams } from "~/features/tournament-bracket/core/Tournament.server";
 import { redirect } from "~/utils/http";
 import { forbidden } from "~/utils/remix.server";
-import { tournamentPage } from "~/utils/urls";
 import { streamQueueBoardData } from "../tournament-stream-queue-utils.server";
 
 /** The stream queues and the upcoming list, read by the broadcast dashboard's stream queue dialog as it opens. */
@@ -37,7 +37,12 @@ export const tournamentAdminStream = query(async (tournamentId: string) => {
 	);
 
 	if (tournament.ctx.isFinalized || !tournament.isOrganizerOrStreamer(user)) {
-		throw redirect(tournamentPage(tournament.ctx.id));
+		throw redirect(
+			tournamentLandingPage({
+				tournamentId: tournament.ctx.id,
+				status: tournament.status,
+			}),
+		);
 	}
 
 	return {

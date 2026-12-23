@@ -14,7 +14,6 @@ const valueSchemas = leaderboardsSearchParamsSchema.entries;
 export const leaderboardsSearchParams = SearchParams.define({
 	type: SP.param(valueSchemas.type, {
 		default: LEADERBOARD_TYPES[0],
-		loader: true,
 	}),
-	season: SP.param(valueSchemas.season, { loader: true }),
+	season: SP.param(valueSchemas.season),
 });

@@ -98,7 +98,7 @@ export async function resolveLinkEmbed({
 				logoUrl: tournament.ctx.logoUrl,
 				startsAt: dateToDatabaseTimestamp(tournament.ctx.startsAt),
 				teamsCount: tournament.ctx.teams.length,
-				status: tournamentStatus(tournament),
+				status: tournament.status,
 			};
 		}
 	}
@@ -165,6 +165,7 @@ async function resolveTournamentTeam({
 		logoUrl: team.logoUrl ?? tournament.ctx.logoUrl,
 		seed: tournament.teamById(team.id)?.seed ?? null,
 		tournamentName: tournament.ctx.name,
+		tournamentStatus: tournament.status,
 		members: team.members.map((member) =>
 			commonUserOf({ ...member, id: member.userId }),
 		),
@@ -227,12 +228,6 @@ function commonUserOf(user: CommonUser): CommonUser {
 		customUrl: user.customUrl,
 		avatar: user.avatar,
 	};
-}
-
-function tournamentStatus(tournament: Tournament) {
-	if (tournament.ctx.isFinalized) return "FINISHED";
-
-	return tournament.hasStarted ? "ONGOING" : "UPCOMING";
 }
 
 function resolveTournamentBracket({
@@ -353,6 +348,7 @@ async function resolveOrganization(
 			? {
 					name: nextEvent.name,
 					tournamentId: nextEvent.tournamentId,
+					tournamentStatus: nextEvent.tournamentStatus,
 					eventId: nextEvent.eventId,
 					startsAt: nextEvent.startsAt,
 					logoUrl: nextEvent.logoUrl,

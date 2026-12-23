@@ -232,12 +232,7 @@
 			}
 		},
 		{
-			"includes": [
-				"app/features/*/routes/**",
-				"app/modules/*/routes/**",
-				"app/features/*/loaders/**",
-				"app/features/*/actions/**"
-			],
+			"includes": ["app/features/*/routes/**", "app/modules/*/routes/**"],
 			"linter": {
 				"rules": {
 					"style": {
@@ -333,10 +328,6 @@
 			"plugins": ["./biome-plugins/no-raw-search-params.grit"]
 		},
 		{
-			"includes": ["app/**", "!app/hooks/useActionSubmit.ts"],
-			"plugins": ["./biome-plugins/no-raw-action-forms.grit"]
-		},
-		{
 			"includes": ["**/*.test.ts", "**/*.test.tsx"],
 			"linter": {
 				"rules": {
@@ -400,11 +391,7 @@
 			"plugins": ["./biome-plugins/no-raw-web-storage.grit"]
 		},
 		{
-			"includes": [
-				"app/**",
-				"!app/form/parse.server.ts",
-				"!app/form/define-action.server.ts"
-			],
+			"includes": ["app/**", "!app/form/parse.server.ts"],
 			"plugins": ["./biome-plugins/no-raw-handlers.grit"]
 		}
 	]

@@ -18,7 +18,6 @@ import {
 	type Store,
 	snapshot,
 } from "solid-js";
-import { clientOnlySearchState } from "~/glue/matches";
 import { IS_DEV_BUILD } from "~/utils/dev-build";
 import type {
 	ParamDef,
@@ -35,8 +34,6 @@ const STORE_URL_WRITE_INTERVAL_MS = 250;
 interface SetSearchParamsOptions {
 	replace?: boolean;
 	preventScrollReset?: boolean;
-	/** Overrides the write channel derived from the written params' `loader`: `false` refetches no loader. */
-	loader?: boolean;
 }
 
 type SetSearchParams<Shape extends AnyShape> = (
@@ -54,9 +51,9 @@ type SetSearchParamsStore<Shape extends AnyShape> = (
 
 /**
  * Writes are merges (unmentioned params preserved, `resets` applied, defaults removed), done as one
- * navigation that refetches only the loaders reading a changed param, none when every written param is
- * `loader: false` (React Router's `history.replaceState`). While a navigation within the page is still
- * loading, the values already show its URL and later writes build on it.
+ * navigation, which replaces the history entry and keeps the scroll position unless told otherwise. A query
+ * keyed on a written param (see {@link useLocationSearchParams}) loads as part of it: until it lands the
+ * values already show the new URL and later writes build on it.
  */
 export function useSearchParamsTyped<Shape extends AnyShape>(
 	definition: SearchParamsDefinition<Shape>,
@@ -94,8 +91,8 @@ export function useSearchParam<
 /**
  * The params as a store the page owns, for a page whose own state is what its URL records (an editor
  * shared by link). Seeded from the URL, then the store is the source of truth: the setter changes it
- * in its draft and mirrors it to the URL, never reading the URL back. Only `loader: false` params
- * belong in such a definition.
+ * in its draft and mirrors it to the URL, never reading the URL back. No
+ * query belongs keyed on such a definition.
  *
  * URL writes are throttled (the first one right away, those following it at most every
  * {@link STORE_URL_WRITE_INTERVAL_MS}) and encode the store as it is when they run. One still waiting
@@ -164,7 +161,7 @@ export function useSearchParamsStore<Shape extends AnyShape>(
 		if (pendingWrite === undefined) return;
 		cancelPendingWrite();
 
-		const { next } = SearchParams.applyToSearchParams(
+		const next = SearchParams.applyToSearchParams(
 			definition,
 			new URLSearchParams(window.location.search),
 			snapshot(values),
@@ -253,28 +250,24 @@ function useSetSearchParams<Shape extends AnyShape>(
 	return (updates, opts) => {
 		const written = (search: string) => {
 			const current = new URLSearchParams(search);
-			const { next, navigationNeeded } = SearchParams.applyToSearchParams(
+			const queryString = SearchParams.applyToSearchParams(
 				definition,
 				current,
 				updates,
-			);
-			const queryString = next.toString();
+			).toString();
 
 			return {
 				search: queryString ? `?${queryString}` : "",
 				isChange: queryString !== current.toString(),
-				navigationNeeded,
 			};
 		};
 
 		const { pathname, hash } = window.location;
 		const hasPendingNavigation = isRouting();
-		const fromShown = written(window.location.search);
-		if (!hasPendingNavigation && !fromShown.isChange) return;
+		if (!hasPendingNavigation && !written(window.location.search).isChange) {
+			return;
+		}
 
-		// marked as changing no loader data on top of a pending navigation, the loaders would not refetch for that one either
-		const isLoaderWrite =
-			(opts?.loader ?? fromShown.navigationNeeded) || hasPendingNavigation;
 		let searchAfterWrite: string | undefined;
 		navigate(
 			// composed on where the router is heading, so a write made while an earlier one still loads builds on it
@@ -291,11 +284,8 @@ function useSetSearchParams<Shape extends AnyShape>(
 				return `${pathname}${searchAfterWrite}${hash}`;
 			},
 			{
-				// xxx: react? check the logic
-				// React's write of params no loader reads is a `history.replaceState`, whatever the options
-				replace: isLoaderWrite ? (opts?.replace ?? true) : true,
-				scroll: isLoaderWrite ? !(opts?.preventScrollReset ?? true) : false,
-				state: isLoaderWrite ? undefined : clientOnlySearchState,
+				replace: opts?.replace ?? true,
+				scroll: !(opts?.preventScrollReset ?? true),
 			},
 		);
 		if (searchAfterWrite !== undefined) {

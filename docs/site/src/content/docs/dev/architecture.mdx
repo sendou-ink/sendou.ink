@@ -50,7 +50,6 @@ sendou.ink/
 │   ├── db/ -- Database seeds, types & connection
 │   ├── features/ -- See "feature folders" below
 │   ├── form/ -- SendouForm & shared form field builders (see `forms.md`)
-│   ├── glue/ -- React Router's loader/action model on Solid server functions (see `solid.md`)
 │   ├── hooks/ -- Hooks (reactive primitives) used by many features
 │   ├── modules/ -- "node_modules but part of the app"
 │   ├── routines/ -- Cron job definitions (see "Routines" below)
@@ -83,12 +82,11 @@ You should aim to colocate code that "changes together" as much as possible. Fea
 
 ### Feature folder files & folders
 
-- **actions/**: Actions per route (`defineAction`)
+- **api/**: Server functions of the feature: its queries (`x-queries.ts`) and mutations (`x-mutations.ts`), see [solid.md](/dev/solid/#data-and-mutations)
 - **components/**: Components
 - **core/**: "Core logic" meaning modules (see below) or other logic that is not typically rendering components or calling database
 - **data/**: Static generated data (e.g. JSON dumps of in-game values)
-- **loaders/**: Loaders per route
-- **routes/**: Route modules (default export the page component, `handle`, `meta`) and their `"use server"` remote modules (`x.remote.ts`) reaching the loader and action; resource route modules (a handler per HTTP method: `GET`, `POST`…)
+- **routes/**: Route modules (default export the page component, `handle`); resource route modules (a handler per HTTP method: `GET`, `POST`…)
 - **FeatureRepository.server.ts**: Database queries & mappers (see `repositories.md`)
 - **feature-constants.ts**: Constant values
 - **feature-hooks.ts**: Hooks
@@ -103,7 +101,7 @@ You should aim to colocate code that "changes together" as much as possible. Fea
 - **README.md**: Overview of the feature, shown on its page of the docs site (see `living-docs.md`)
 
 :::note
-We are not using file-based routing. A new page route needs a `page()` entry in `routes.ts`, and a route with a loader or action a `routes/x.remote.ts` module calling them (see [solid.md](/dev/solid/#the-glue)).
+We are not using file-based routing. A new page route needs a `page()` entry in `routes.ts`, whose `preload` starts the queries the page reads (see [solid.md](/dev/solid/#data-and-mutations)).
 :::
 
 ### Feature modules
@@ -164,7 +162,7 @@ Accessing logged in user in components:
 const user = useUser(); // an accessor: user()?.id
 ```
 
-Accessing logged in user in loaders/actions:
+Accessing logged in user in queries and mutations:
 
 ```ts
 const user = requireUser(); // get user or throw HTTP 401 if not logged in
@@ -215,8 +213,6 @@ export const reportMap = defineMutation(
 4) Write through a repository, one transaction per mutation.
 5) Broadcast to other viewers if needed, then `reload()` or `redirect()` naming the queries the write changed: their fresh values come back in the same response.
 
-A route still at level 1 (see [solid.md](/dev/solid/#leaving-the-glue-route-by-route)) does the same in one `defineAction` per route: it also parses the route params (404 on failure), its body is a valibot union of one schema per `_action` switched over in the handler, and it returns `null` (the page's loaders rerun after the submission) or a redirect.
-
 See [request-flow.md](/dev/request-flow/) for one mutation followed end to end.
 
 ### Forms
@@ -242,14 +238,11 @@ See [the database tables reference](/reference/db-tables/) for the tables, their
 
 ### State management
 
-We are not using a state management library. Local state is signals and stores, the few global states are context, and the data loaded from the server is shared through the loader data (`useLoaderData`). See also "Search params" section below.
+We are not using a state management library. Local state is signals and stores, the few global states are context, and the data loaded from the server is read from the router's query cache (`createMemo(() => queries.x(…))`), or from a context a page hands its components. See also "Search params" section below.
 
 ### Search params
 
-Often it's convenient to store state in search params. This allows for nice features like users to deep link to the view they are seeing. All of them go through `app/modules/search-params/` and are declared once per feature in a `<feature>-search-params.ts` file (see `search-params.md`). Every param picks one of two options:
-
-1) `loader: true`. Use this if data loaders should rerun once the search param is changed.
-2) `loader: false`. Use this if it is not needed (the write refetches nothing).
+Often it's convenient to store state in search params. This allows for nice features like users to deep link to the view they are seeing. All of them go through `app/modules/search-params/` and are declared once per feature in a `<feature>-search-params.ts` file (see `search-params.md`). A change refetches the queries taking the param as an argument and nothing else.
 
 ### Routines
 
@@ -259,7 +252,7 @@ Cron jobs to perform actions on the server at certain intervals. To add a new on
 
 An in-process event bus (`app/features/events`) fans events out to the browser over a single Server-Sent Events connection per user (`/sse`). Every connection is subscribed to the user's own channel; further topics are subscribed by the client via `PUT /sse/:connectionId/topics`.
 
-A page opts into revalidation on a topic with `useTopicRevalidation`, and an action file publishes to that topic via the `ChatSystemMessage` module:
+A page subscribes to a topic with `useEventsTopic` and names the queries to refresh with `useLiveQueries`, and a mutation publishes to that topic via the `ChatSystemMessage` module:
 
 ```ts
 ChatSystemMessage.send([
@@ -276,17 +269,14 @@ There is a single `ChatProvider` mounted near the root, glue over the framework-
 Two things drive which rooms the client cares about:
 
 1) **The user's own rooms.** Every room the user participates in, resolved from the owning entity (SendouQ group/match, tournament match/team, scrim). The `chatRoomList` root query serves the list with the page and `GET /api/chat/rooms` refetches it on events and reconnects. These show up in the chat list regardless of which page the user is on.
-2) **Route-exposed `chatRooms`.** A loader can expose `chatRooms: RouteChatRoom[]` in its returned data, built with `RouteChatRooms.resolve()` so the page arrives with each room as the sidebar lists it and, for rooms opening on arrival, its latest messages (no fetch after mount, no content shift). The provider reads this out of `useMatches()` and surfaces those rooms for the duration of the route being active — used for rooms the user is viewing but is not a participant of (e.g. a tournament match chat viewed by a TO). An `autoOpen` room is opened for the viewer, the rest are only listed in the chat sidebar (e.g. the private group chats of a SendouQ match, which staff may read but not post in). The loader decides who gets which rooms; the helper drops any the user may not view.
+2) **Route-exposed `chatRooms`.** A `page()` entry can name a query answering `RouteChatRoom[]` as its `chatRooms`, built with `RouteChatRooms.resolve()` so the page arrives with each room as the sidebar lists it and, for rooms opening on arrival, its latest messages (no fetch after mount, no content shift). The provider finds it through `useMatches()` and surfaces those rooms for the duration of the route being active — used for rooms the user is viewing but is not a participant of (e.g. a tournament match chat viewed by a TO). An `autoOpen` room is opened for the viewer, the rest are only listed in the chat sidebar (e.g. the private group chats of a SendouQ match, which staff may read but not post in). The query decides who gets which rooms; the helper drops any the user may not view.
 
-Example loader:
+Example query:
 
 ```ts
-return {
-    // ...other loader data
-    chatRooms: await RouteChatRooms.resolve(user, [
-        { roomId: match.chatRoomId, autoOpen: true },
-    ]),
-};
+return RouteChatRooms.resolve(user, [
+    { roomId: match.chatRoomId, autoOpen: true },
+]);
 ```
 
 ### Notifications

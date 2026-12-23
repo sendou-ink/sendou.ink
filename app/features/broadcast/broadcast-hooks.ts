@@ -39,7 +39,7 @@ export type BroadcastConnection =
 	  };
 
 /**
- * Latest state of the broadcast pushed over its stream, starting from the loader's. The last state is
+ * Latest state of the broadcast pushed over its stream, starting from the query's. The last state is
  * kept while disconnected and the stream is reopened with backoff, the server sends a fresh state on reconnect.
  * States of another version than this code's (see `BROADCAST_STATE_VERSION`) are not shown, the last one of its own
  * staying instead and `isOutdated` telling it apart. Also how far ahead the server's clock is of this one's

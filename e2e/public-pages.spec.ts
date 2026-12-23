@@ -153,7 +153,7 @@ test.describe("Public pages", () => {
 		const calendar = new CalendarPage(page);
 		const feed = await calendar.fetchICalFeed();
 		expect(feed.status).toBe(200);
-		// which events the feed lists is covered by the loader's unit test
+		// which events the feed lists is covered by the route's unit test
 		expect(feed.body).toContain("BEGIN:VCALENDAR");
 		expect(feed.body).toContain(ICS_EVENT_NAME);
 	});

@@ -76,7 +76,7 @@ export function useVoiceFollow(
 	const roomIdsKey = createMemo(() => options().roomIds.join(","));
 	const targetRoomId = createMemo(() => options().targetRoomId);
 
-	// syncs the external call with the room the loader says the user belongs in
+	// syncs the external call with the room the query says the user belongs in
 	createEffect(
 		() => ({ key: roomIdsKey(), target: targetRoomId() }),
 		({ key, target }) => {

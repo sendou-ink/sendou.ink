@@ -70,31 +70,23 @@ function dataSummary(data: RouteData) {
 					<td>
 						{[
 							route.isLayout ? "layout" : route.hasComponent ? "page" : "resource",
-							route.readExport,
-							route.writeExport,
-						]
-							.filter((kind) => kind !== null)
-							.join(", ")}
+							...(route.hasComponent
+								? []
+								: [...route.reads, ...route.writes].map((handler) => handler.name)),
+						].join(", ")}
 					</td>
 					<td>
-						{route.readExport || route.writeExport ? (
+						{data.reads.length > 0 || data.writes.length > 0 ? (
 							<details class="route-data">
 								<summary>{dataSummary(data)}</summary>
-								{(
-									[
-										["Loader", data.loader],
-										["Action", data.action],
-									] as const
-								).map(([label, trace]) =>
-									trace ? (
-										<div class="route-data-trace">
-											<a class="route-data-title" href={githubUrl(trace.file, trace.line)}>
-												{label}
-											</a>
-											<DataTrace trace={trace} />
-										</div>
-									) : null,
-								)}
+								{[...data.reads, ...data.writes].map((trace) => (
+									<div class="route-data-trace">
+										<a class="route-data-title" href={githubUrl(trace.file, trace.line)}>
+											{trace.name}
+										</a>
+										<DataTrace trace={trace} />
+									</div>
+								))}
 							</details>
 						) : (
 							""

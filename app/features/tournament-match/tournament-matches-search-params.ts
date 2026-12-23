@@ -33,11 +33,9 @@ const divisionCodec = codec(tournamentMatchesDivisionSchema, {
 export const tournamentMatchesSearchParams = SearchParams.define({
 	tab: SP.param(v.picklist(TOURNAMENT_MATCHES_TABS), {
 		default: "scheduled",
-		loader: false,
 	}),
 	/** Starting bracket idx of the league division whose sets are listed, or every division; null resolves to the viewer's own division or the first one. */
 	division: SP.custom(divisionCodec, {
 		default: null,
-		loader: true,
 	}),
 });

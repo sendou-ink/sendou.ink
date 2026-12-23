@@ -1,5 +1,5 @@
 /**
- * What a `revalidate` broadcast can have changed, so loaders it can't have touched skip the refetch.
+ * What a `revalidate` broadcast can have changed, so queries it can't have touched skip the refetch.
  * Scopes nest: `MATCH_RESULTS` (a reported game, pick/ban or weapon) lies within `BRACKET_PROGRESS`
  * (a set ending or reopening, moving the brackets' state too), and no scope means anything may have changed.
  */

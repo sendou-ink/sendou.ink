@@ -23,6 +23,7 @@ import type { DB, DBBoolean, Tables } from "~/db/tables";
 import type { CustomTheme } from "~/db/tables-json";
 import * as AvatarAccessory from "~/features/avatar-accessory/core/AvatarAccessory";
 import * as Seasons from "~/features/mmr/core/Seasons";
+import type { TournamentStatus } from "~/features/tournament/tournament-urls";
 import { SUPPORTER_MIN_PATRON_TIER } from "~/modules/permissions/utils";
 import { dateToDatabaseTimestamp, utcOffsetPeriods } from "./dates";
 import { safeNumberParse } from "./number";
@@ -332,6 +333,40 @@ export function tournamentLogoWithDefault(
 			sql.lit(Config.tournamentDefaultLogo),
 		),
 	);
+}
+
+/**
+ * Subquery for the status of the event's tournament, as `Tournament#status` has it (`null` for an event that isn't
+ * one), for linking to its landing page. Correlates on `"CalendarEvent"."tournamentId"`.
+ */
+export function tournamentStatus(
+	eb: ExpressionBuilder<Tables, "CalendarEvent">,
+) {
+	return eb
+		.selectFrom("Tournament as StatusTournament")
+		.select((tournamentEb) =>
+			tournamentEb
+				.case()
+				.when("StatusTournament.isFinalized", "=", 1)
+				.then(sql.lit<TournamentStatus>("FINISHED"))
+				.when(
+					tournamentEb.exists(
+						tournamentEb
+							.selectFrom("TournamentStage")
+							.select("TournamentStage.id")
+							.whereRef(
+								"TournamentStage.tournamentId",
+								"=",
+								"StatusTournament.id",
+							),
+					),
+				)
+				.then(sql.lit<TournamentStatus>("ONGOING"))
+				.else(sql.lit<TournamentStatus>("UPCOMING"))
+				.end()
+				.as("status"),
+		)
+		.whereRef("StatusTournament.id", "=", "CalendarEvent.tournamentId");
 }
 
 /**

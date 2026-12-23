@@ -44,6 +44,7 @@ import {
 	tournamentActiveTeamCount,
 	tournamentLogoWithDefault,
 	tournamentMembersCount,
+	tournamentStatus,
 	tournamentUsername,
 } from "~/utils/kysely.server";
 import type { Unwrapped } from "~/utils/types";
@@ -853,6 +854,7 @@ export function findAllForShowcase() {
 			"CalendarEvent.organizationId",
 			"CalendarEventDate.startsAt",
 			"CalendarEvent.hidden",
+			tournamentStatus(eb).as("tournamentStatus"),
 			tournamentActiveTeamCount(eb).as("teamsCount"),
 			tournamentMembersCount(eb).as("membersCount"),
 			tournamentLogoWithDefault(eb).as("logoUrl"),
@@ -1637,6 +1639,7 @@ export async function searchByName({
 			"CalendarEvent.name",
 			"CalendarEventDate.startsAt",
 			tournamentLogoWithDefault(eb).as("logoUrl"),
+			tournamentStatus(eb).as("tournamentStatus"),
 		])
 		.where(({ ref }) => containsIgnoringCase(ref("CalendarEvent.name"), query))
 		.where("CalendarEvent.hidden", "=", 0)

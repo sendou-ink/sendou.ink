@@ -1,7 +1,6 @@
 import { Main } from "~/components/Main";
+import { useMetaTags } from "~/hooks/useMetaTags";
 import { Trans, useTranslation } from "~/modules/i18n/useTranslation";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { HELPDESK_PAGE } from "~/utils/urls";
 
@@ -10,19 +9,15 @@ import styles from "./faq.module.css";
 const AMOUNT_OF_QUESTIONS = 8;
 const CLOUDFLARE_WARP_URL = "https://one.one.one.one/";
 
-export const meta: MetaFunction = (args) => {
-	return metaTags({
-		title: "FAQ",
-		description: "Frequently asked questions",
-		location: args.location,
-	});
-};
-
 export const handle: SendouRouteHandle = {
 	i18n: "faq",
 };
 
 export default function FAQPage() {
+	useMetaTags(() => ({
+		title: "FAQ",
+		description: "Frequently asked questions",
+	}));
 	const { t } = useTranslation(["faq", "common"]);
 
 	return (

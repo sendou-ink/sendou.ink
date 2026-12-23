@@ -5,7 +5,7 @@ import {
 	createUniqueId,
 	useContext,
 } from "solid-js";
-import { initialCheckedAttribute } from "~/glue/form-controls";
+import { initialCheckedAttribute } from "~/components/elements/initial-checked-attribute";
 import styles from "./Radio.module.css";
 
 interface RadioGroupContextValue {

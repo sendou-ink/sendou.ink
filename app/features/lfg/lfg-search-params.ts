@@ -18,7 +18,7 @@ const TIER_NAMES = TIERS.map((tier) => tier.name) as [TierName, ...TierName[]];
 
 const MAX_PAGE = 1000;
 
-const FILTER_OPTIONS = { loader: true, resets: ["page", "post"] };
+const FILTER_OPTIONS = { resets: ["page", "post"] };
 
 /** The decoded values of {@link lfgSearchParams}, for the query taking them. */
 export const lfgSearchParamsSchema = v.object({
@@ -45,7 +45,7 @@ const valueSchemas = lfgSearchParamsSchema.entries;
 export const lfgSearchParams = SearchParams.define({
 	page: SP.page({ max: MAX_PAGE, resets: ["post"] }),
 	/** Post to jump to: the query serves the page containing it, overriding `page`. */
-	post: SP.param(valueSchemas.post, { loader: true }),
+	post: SP.param(valueSchemas.post),
 	weapons: SP.param(valueSchemas.weapons, { default: [], ...FILTER_OPTIONS }),
 	type: SP.param(valueSchemas.type, FILTER_OPTIONS),
 	timezone: SP.param(valueSchemas.timezone, FILTER_OPTIONS),
@@ -56,7 +56,5 @@ export const lfgSearchParams = SearchParams.define({
 });
 
 export const lfgNewSearchParams = SearchParams.define({
-	postId: SP.param(v.nullable(v.pipe(v.number(), v.integer(), v.gtValue(0))), {
-		loader: true,
-	}),
+	postId: SP.param(v.nullable(v.pipe(v.number(), v.integer(), v.gtValue(0)))),
 });

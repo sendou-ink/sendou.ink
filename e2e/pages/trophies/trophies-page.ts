@@ -78,6 +78,6 @@ class TrophyDetailsPage {
 	}
 
 	tournamentRow(tournamentId: number) {
-		return this.page.locator("main").locator(`a[href='/to/${tournamentId}']`);
+		return this.page.locator("main").locator(`a[href^='/to/${tournamentId}/']`);
 	}
 }

@@ -3,7 +3,7 @@ import * as R from "remeda";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { pagePatternsOf } from "~/utils/route-patterns";
 
-// the route table imports every route's remote module and so all of the server code
+// the route table imports every page's queries and so all of the server code
 const IMPORTS_ALL_ROUTES_TIMEOUT_MS = 120_000;
 
 afterEach(() => {

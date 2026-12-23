@@ -31,6 +31,7 @@ import {
 import { LocaleTime } from "~/components/LocaleTime";
 import { Placement } from "~/components/Placement";
 import { Config } from "~/config";
+import { tournamentLandingPage } from "~/features/tournament/tournament-urls";
 import { tournamentBracketsPage } from "~/features/tournament-bracket/tournament-bracket-urls";
 import { UserCard } from "~/features/user-card/components/UserCard";
 import { useTranslation } from "~/modules/i18n/useTranslation";
@@ -253,13 +254,20 @@ function TournamentEmbed(props: {
 	tournamentId: number;
 }) {
 	const { t } = useTranslation(["common"]);
+	const titlePath = () =>
+		props.path === tournamentPage(props.tournamentId)
+			? tournamentLandingPage({
+					tournamentId: props.tournamentId,
+					status: props.embed.status,
+				})
+			: props.path;
 
 	return (
 		<Embed
 			header={
 				<EmbedHeader
 					image={<Avatar url={props.embed.logoUrl} size="xxsm" />}
-					title={<TitleLink to={props.path}>{props.embed.name}</TitleLink>}
+					title={<TitleLink to={titlePath()}>{props.embed.name}</TitleLink>}
 					subtitle={
 						<>
 							{props.embed.status === "UPCOMING" ? (
@@ -338,7 +346,13 @@ function TournamentTeamEmbed(props: {
 					<FooterLink to={props.path} icon={<ArrowUpRight />}>
 						{t("common:chat.embed.viewTeam")}
 					</FooterLink>
-					<FooterLink to={tournamentPage(props.tournamentId)} icon={<Trophy />}>
+					<FooterLink
+						to={tournamentLandingPage({
+							tournamentId: props.tournamentId,
+							status: props.embed.tournamentStatus,
+						})}
+						icon={<Trophy />}
+					>
 						{t("common:chat.link.tournament")}
 					</FooterLink>
 				</>
@@ -724,7 +738,10 @@ function nextEventPage(
 	nextEvent: NonNullable<EmbedOf<"organization">["nextEvent"]>,
 ) {
 	return nextEvent.tournamentId
-		? tournamentPage(nextEvent.tournamentId)
+		? tournamentLandingPage({
+				tournamentId: nextEvent.tournamentId,
+				status: nextEvent.tournamentStatus,
+			})
 		: calendarEventPage(nextEvent.eventId);
 }
 

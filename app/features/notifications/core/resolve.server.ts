@@ -87,7 +87,7 @@ type ResolvableNotificationType = {
 /**
  * Marks the users' unseen notifications of the type as seen because they addressed what it is
  * about (see `RESOLUTION_TRIGGERS`). Never throws; a failure only logs since the caller's
- * action/loader matters more.
+ * query or mutation matters more.
  */
 export async function resolveNotifications<
 	T extends ResolvableNotificationType,

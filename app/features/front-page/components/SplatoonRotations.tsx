@@ -137,7 +137,7 @@ function useNowUnix(initialNow: () => number) {
 	const now = useAutoRerender("minute", () => ({
 		alignTo: databaseTimestampToDate(initialNow()),
 	}));
-	// the first tick renders the loader's time, the same on the server and in the hydration render
+	// the first tick renders the query's time, the same on the server and in the hydration render
 	let firstNowMs: number | undefined;
 
 	return createMemo(() => {

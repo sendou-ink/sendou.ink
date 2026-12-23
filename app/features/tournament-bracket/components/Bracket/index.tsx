@@ -13,9 +13,9 @@ import {
 import { FUSE_STICKY_FOOTER_SELECTOR } from "~/components/fuse/Fuse";
 import { useUser } from "~/features/auth/core/user";
 import { useBracketExpanded } from "~/features/tournament/tournament-context";
-import { useNavigationType } from "~/glue/navigation-type";
 import { useDragToScroll } from "~/hooks/useDragToScroll";
 import { MOBILE_LAYOUT_QUERY } from "~/hooks/useLayoutSize";
+import { useNavigationType } from "~/hooks/useNavigationType";
 import * as PersistedState from "~/modules/persisted-state/persisted-state";
 import { whenAttached } from "~/utils/when-attached";
 import type { Bracket as BracketType } from "../../core/Bracket";

@@ -16,17 +16,14 @@ const valueSchemas = translateLanguageSearchParamsSchema.entries;
 export const translateLanguageSearchParams = SearchParams.define({
 	page: SP.page(),
 	namespace: SP.param(valueSchemas.namespace, {
-		loader: true,
 		resets: ["page"],
 	}),
 	status: SP.param(valueSchemas.status, {
 		default: "untranslated",
-		loader: true,
 		resets: ["page"],
 	}),
 	search: SP.param(valueSchemas.search, {
 		default: "",
-		loader: true,
 		resets: ["page"],
 	}),
 });

@@ -1,6 +1,6 @@
 /**
- * The dev tools' "Slow mutations" switch: while it's on, every mutation server function call (a `POST` to `/_server/<id>`,
- * which is also how a route action is submitted) waits {@link DELAY_MS} before it's handled, for seeing optimistic
+ * The dev tools' "Slow mutations" switch: while it's on, every mutation server function call (a `POST` to `/_server/<id>`)
+ * waits {@link DELAY_MS} before it's handled, for seeing optimistic
  * updates and pending states hold up while the server is slow. Query calls are `GET`s and never delayed here, see
  * `SlowLoaders.server.ts` for those. Held in memory, so a server restart turns it off.
  */

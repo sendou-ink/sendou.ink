@@ -6,5 +6,5 @@ export const VIEW_FILTERS = ["friends", "team", "all"] as const;
 export type ViewFilter = (typeof VIEW_FILTERS)[number];
 
 export const friendsSearchParams = SearchParams.define({
-	view: SP.param(v.nullable(v.picklist(VIEW_FILTERS)), { loader: false }),
+	view: SP.param(v.nullable(v.picklist(VIEW_FILTERS))),
 });

@@ -1,7 +1,7 @@
 import type { JSX } from "@solidjs/web";
 import { createSignal, Show } from "solid-js";
 import { X } from "~/components/icons/lucide";
-import { useLocationKey } from "~/glue/location-key";
+import { useLocationKey } from "~/hooks/useLocationKey";
 import { SendouPopover } from "../elements/Popover";
 import { NotificationDot } from "../NotificationDot";
 import styles from "./ActivityButton.module.css";

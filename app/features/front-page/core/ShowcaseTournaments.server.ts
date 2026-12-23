@@ -3,6 +3,7 @@ import { hoursToMilliseconds } from "date-fns";
 import * as R from "remeda";
 import type { ShowcaseCalendarEvent } from "~/features/calendar/calendar-types";
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
+import { tournamentLandingPage } from "~/features/tournament/tournament-urls";
 import {
 	getBracketProgressionLabel,
 	tournamentIsRanked,
@@ -17,7 +18,6 @@ import {
 	dateToDatabaseTimestamp,
 } from "~/utils/dates";
 import type { CommonUser } from "~/utils/kysely.server";
-import { tournamentPage } from "~/utils/urls";
 
 interface ParticipationInfo {
 	participants: Set<ShowcaseCalendarEvent["id"]>;
@@ -310,7 +310,10 @@ function mapTournamentFromDB(
 
 	return {
 		type: "showcase",
-		url: tournamentPage(tournament.id),
+		url: tournamentLandingPage({
+			tournamentId: tournament.id,
+			status: tournament.tournamentStatus,
+		}),
 		id: tournament.id,
 		authorId: tournament.authorId,
 		organizationId: tournament.organizationId,

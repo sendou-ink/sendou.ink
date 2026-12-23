@@ -17,6 +17,7 @@ import {
 import type { FriendActivity } from "~/features/friends/friends-utils.server";
 import { StreamPlatformIcon } from "~/features/live-streams/components/StreamPlatformIcon";
 import * as sendouqMutations from "~/features/sendouq/api/q-mutations";
+import { tournamentLandingPage } from "~/features/tournament/tournament-urls";
 import { AnchoredUserCard } from "~/features/user-card/components/UserCard";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useMutation } from "~/hooks/useMutation";
@@ -25,7 +26,6 @@ import {
 	lobbyPage,
 	sendouQMatchPage,
 	tournamentMatchPage,
-	tournamentPage,
 	tournamentSubsPage,
 } from "~/utils/urls";
 
@@ -257,7 +257,10 @@ function resolveActivity(friend: {
 			return friend.tournamentId
 				? ({
 						type: "view-tournament",
-						url: tournamentPage(friend.tournamentId),
+						url: tournamentLandingPage({
+							tournamentId: friend.tournamentId,
+							status: "ONGOING",
+						}),
 					} as const)
 				: null;
 		case "SENDOUQ":

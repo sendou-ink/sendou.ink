@@ -4,8 +4,8 @@ import { Main } from "~/components/Main";
 import { helpdeskNewPage } from "~/features/helpdesk/helpdesk-urls";
 import { MATCHES_COUNT_NEEDED_FOR_LEADERBOARD } from "~/features/leaderboards/leaderboards-constants";
 import { USER_LEADERBOARD_MIN_ENTRIES_FOR_LEVIATHAN } from "~/features/mmr/mmr-constants";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags, ogPageImage } from "~/utils/remix";
+import { useMetaTags } from "~/hooks/useMetaTags";
+import { ogPageImage } from "~/utils/remix";
 import {
 	CALENDAR_PAGE,
 	FAQ_PAGE,
@@ -18,16 +18,12 @@ import {
 import { SENDOUQ } from "../q-constants";
 import styles from "./q.info.module.css";
 
-export const meta: MetaFunction = (args) => {
-	return metaTags({
+export default function SendouQInfoPage() {
+	useMetaTags(() => ({
 		title: "SendouQ - Info",
 		description: "SendouQ guide and information.",
 		image: ogPageImage("sendouq"),
-		location: args.location,
-	});
-};
-
-export default function SendouQInfoPage() {
+	}));
 	return (
 		<Main class={styles.container}>
 			<TableOfContents />

@@ -1,7 +1,7 @@
 import { useLocation } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
 import { omit } from "solid-js";
-import { isNavLinkActive } from "~/glue/nav-link";
+import { isNavLinkActive } from "~/utils/nav-link";
 import styles from "./SubNav.module.css";
 
 export function SubNav(props: {
@@ -55,7 +55,7 @@ export function SubNavLink(props: SubNavLinkProps) {
 	);
 	const location = useLocation();
 
-	// React Router resolved a search or hash only `to` against the current path
+	// a search or hash only `to` is resolved against the current path
 	const href = () =>
 		/^[?#]/.test(props.to) ? `${location.pathname}${props.to}` : props.to;
 

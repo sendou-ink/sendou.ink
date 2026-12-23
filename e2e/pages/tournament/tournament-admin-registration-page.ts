@@ -128,7 +128,7 @@ export class TournamentAdminRegistrationPage {
 	}
 
 	/** Picks the source tournament; its team `<select>` populates asynchronously
-	 * from the import loader and auto-selects the first team. */
+	 * from the import query and auto-selects the first team. */
 	async importFirstTeamFrom(tournamentQuery: string) {
 		const dialog = this.page.getByRole("dialog");
 

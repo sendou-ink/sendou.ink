@@ -1,70 +1,42 @@
 /**
- * A route's loader or action runs as a server function call (`/_server/<id>`) whose URL says nothing
- * about the page. Recovers what React Router's `.data` requests showed in the
- * requests log (the page path, data or action) plus the id of the route whose loader or action ran,
- * from the function id: `<export>-<xxHash32 of the remote module's path>`, as `@solidjs/vite-plugin` names it.
+ * A query or mutation runs as a server function call (`/_server/<id>`) whose URL says nothing readable. Recovers what
+ * to show of it in the requests log: the page it was called from, whether it is a query or a mutation and which
+ * function it is, from the function id: `<name>-<xxHash32 of its module's path>`, as `@solidjs/vite-plugin` names it.
  */
+import { calledServerFunctionId } from "~/modules/server-functions/called-function";
+import { claimedPagePath } from "~/modules/server-functions/page-path-header";
 import type { RequestDescription } from "./RequestLog.server";
 
-const SERVER_FUNCTION_PATH_REGEX = /^\/_server\/(?:(?:data|live)\/)?([^/]+)$/;
+let moduleByHash: Map<string, string> | undefined;
 
-let routeIdByHash: Map<string, string> | undefined;
-
-/** The page path, kind and route id to log a server function call under, `null` for any other request. */
+/** The page path, kind and server function to log a server function call under, `null` for any other request. */
 export function describe(request: Request): RequestDescription | null {
 	const url = new URL(request.url);
-	const functionId = url.pathname.match(SERVER_FUNCTION_PATH_REGEX)?.[1];
+	const functionId = calledServerFunctionId(url);
 	if (!functionId) return null;
 
-	const isAction = request.method !== "GET" && request.method !== "HEAD";
+	const isQuery = request.method === "GET" || request.method === "HEAD";
 
 	return {
-		path:
-			(isAction ? refererPath(request) : loaderPagePath(url)) ?? url.pathname,
-		kind: isAction ? "action" : "data",
-		routeId: routeIdOf(decodeURIComponent(functionId)),
+		path: claimedPagePath(request) ?? url.pathname,
+		kind: isQuery ? "data" : "action",
+		serverFunction: serverFunctionName(functionId),
 	};
 }
 
-function routeIdOf(functionId: string) {
+/** E.g. `features/builds/api/build-queries#weaponBuilds`. */
+function serverFunctionName(functionId: string) {
 	// keys only, the modules are not loaded; read on first use, as the e2e process imports this outside Vite
-	routeIdByHash ??= new Map(
-		Object.keys(import.meta.glob("/app/**/*.remote.ts")).map((modulePath) => [
+	moduleByHash ??= new Map(
+		Object.keys(import.meta.glob("/app/**/api/*.ts")).map((modulePath) => [
 			xxHash32(modulePath.slice(1)).toString(16),
-			routeIdOfRemoteModule(modulePath),
+			modulePath.replace(/^\/app\//, "").replace(/\.ts$/, ""),
 		]),
 	);
 
-	return routeIdByHash.get(functionId.split("-")[1] ?? "") ?? null;
-}
+	const [name, hash] = functionId.split("-");
 
-/** `/app/features/builds/routes/builds.$slug.remote.ts` → `features/builds/routes/builds.$slug`, as `routes.ts` ids them. */
-function routeIdOfRemoteModule(modulePath: string) {
-	return modulePath.replace(/^\/app\//, "").replace(/\.remote\.ts$/, "");
-}
-
-/** A loader call's argument is its `RemoteLoaderInput`: the path the route matched and the search it reads. */
-function loaderPagePath(url: URL) {
-	try {
-		// biome-ignore lint/plugin: the server function transport's own argument encoding, not a page's search params
-		const [input] = JSON.parse(url.searchParams.get("args") ?? "[]") as [
-			{ pathname?: unknown; search?: unknown }?,
-		];
-		if (typeof input?.pathname !== "string") return null;
-
-		return `${input.pathname}${typeof input.search === "string" ? input.search : ""}`;
-	} catch {
-		return null;
-	}
-}
-
-/** An action's input can be `FormData`, the page it was submitted from is the referer. */
-function refererPath(request: Request) {
-	const referer = request.headers.get("Referer");
-	if (!referer) return null;
-
-	const url = new URL(referer);
-	return `${url.pathname}${url.search}`;
+	return `${moduleByHash.get(hash) ?? "unknown module"}#${name}`;
 }
 
 const PRIME32_1 = 2654435761;

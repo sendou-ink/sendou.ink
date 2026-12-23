@@ -79,7 +79,7 @@ export const renameChatStickerSchema = v.object({
 	name: chatStickerName(),
 });
 
-/** Lowercased as typed (and by the action), as shortcodes are matched lowercase. A `toLowerCase` transform would hide the field's errors behind the action union. */
+/** Lowercased as typed (and by the mutation), as shortcodes are matched lowercase. A `toLowerCase` transform would hide the field's errors behind the mutation's union. */
 const chatEmoteName = () =>
 	textField({
 		label: "labels.emoteName",

@@ -552,22 +552,6 @@ export function emptyArrayToNull(value: unknown) {
 	return value;
 }
 
-export const _action = <T extends string>(value: T) =>
-	preprocess(deduplicate, v.literal(value));
-
-/** Works around a bug at least in Safari 15 where a SubmitButton value might get sent twice */
-function deduplicate(value: unknown) {
-	if (Array.isArray(value)) {
-		const [one, two, ...rest] = value;
-		if (rest.length > 0) return value;
-		if (one !== two) return value;
-
-		return one;
-	}
-
-	return value;
-}
-
 /** Number schema accepting only the given values, the numeric counterpart of `v.picklist`. */
 export function numericEnum<TValues extends readonly number[]>(
 	values: TValues,

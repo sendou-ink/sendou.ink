@@ -8,13 +8,13 @@ import { MapPoolPicker, useMapPoolQuickFill } from "~/components/MapPoolPicker";
 import { MapPoolStages } from "~/components/MapPoolStages";
 import { createSeededSignal } from "~/hooks/seeded-signal";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
+import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { stageIds } from "~/modules/in-game-lists/stage-ids";
 import type { ModeWithStage } from "~/modules/in-game-lists/types";
 import { useSearchParamsTyped } from "~/modules/search-params/hooks";
-import type { MetaFunction } from "~/utils/http";
 import { invariant } from "~/utils/invariant";
-import { metaTags, ogPageImage } from "~/utils/remix";
+import { ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { ipLabsMaps, MAPS_URL, navIconUrl } from "~/utils/urls";
 import * as MapList from "../core/MapList";
@@ -24,17 +24,6 @@ import { mapListGeneratorSearchParams } from "../map-list-generator-search-param
 import styles from "./maps.module.css";
 
 const AMOUNT_OF_MAPS_IN_MAP_LIST = stageIds.length * 2;
-
-export const meta: MetaFunction = (args) => {
-	return metaTags({
-		title: "Map List Generator",
-		ogTitle: "Splatoon 3 map list generator",
-		description:
-			"Generate a map list based on maps you choose or a tournament's map pool.",
-		image: ogPageImage("maps"),
-		location: args.location,
-	});
-};
 
 export const handle: SendouRouteHandle = {
 	i18n: "game-misc",
@@ -46,6 +35,13 @@ export const handle: SendouRouteHandle = {
 };
 
 export default function MapListPage() {
+	useMetaTags(() => ({
+		title: "Map List Generator",
+		ogTitle: "Splatoon 3 map list generator",
+		description:
+			"Generate a map list based on maps you choose or a tournament's map pool.",
+		image: ogPageImage("maps"),
+	}));
 	const { t } = useTranslation(["common"]);
 	const { mapPool, handleMapPoolChange, readonly } =
 		useSearchParamPersistedMapPool();

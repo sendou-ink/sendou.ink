@@ -86,14 +86,13 @@ export function dbTableHref(table: string) {
 	return sitePath(`reference/db-tables/#${table}`);
 }
 
-/** Every table a route's loader and action reach. */
+/** Every table a route's queries and mutations (or handlers) reach. */
 export function routeTables(data: RouteData) {
 	return mergeTableAccesses(
-		[data.loader, data.action].flatMap((trace) =>
-			trace
-				? [...trace.tables, ...trace.calls.flatMap((call) => call.tables)]
-				: [],
-		),
+		[...data.reads, ...data.writes].flatMap((trace) => [
+			...trace.tables,
+			...trace.calls.flatMap((call) => call.tables),
+		]),
 	);
 }
 

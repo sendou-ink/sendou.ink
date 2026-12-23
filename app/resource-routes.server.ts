@@ -325,7 +325,6 @@ export const resourceRoutes: Record<ResourcePattern, ResourceRouteEntry> = {
 	"/dev/server-console": {
 		load: () => import("./features/dev-tools/routes/dev.server-console"),
 	},
-	"/dev/users": { load: () => import("./features/dev-tools/routes/dev.users") },
 };
 
 /**

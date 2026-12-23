@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { addParticipantActionSchema } from "~/features/helpdesk/helpdesk-schemas";
+import { addParticipantSchema } from "~/features/helpdesk/helpdesk-schemas";
 import {
 	expect,
 	modalClickConfirmButton,
@@ -19,11 +19,9 @@ export class HelpdeskPostDetail {
 
 	constructor(page: Page) {
 		this.page = page;
-		this.addParticipantForm = createFormHelpers(
-			page,
-			addParticipantActionSchema,
-			{ submitTestId: "helpdesk-add-participant-submit" },
-		);
+		this.addParticipantForm = createFormHelpers(page, addParticipantSchema, {
+			submitTestId: "helpdesk-add-participant-submit",
+		});
 		const main = page.getByRole("main");
 		this.locators = {
 			status: main.getByTestId("helpdesk-post-status").first(),

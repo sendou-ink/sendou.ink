@@ -1,4 +1,3 @@
-import { AsyncLocalStorage } from "node:async_hooks";
 import { stripVTControlCharacters } from "node:util";
 import { formatConsoleArgs } from "./ConsoleCapture";
 import * as RequestLog from "./RequestLog.server";
@@ -26,16 +25,13 @@ interface ServerConsoleStore {
 	record: (level: ServerConsoleEntry["level"], args: unknown[]) => void;
 }
 
-// created on first use, a module level `new` would keep this module in the production build
-let requestPathStorage: AsyncLocalStorage<string> | undefined;
-
 declare global {
 	var __devToolsServerConsole: ServerConsoleStore | undefined;
 }
 
 /**
- * Starts recording the dev server's console errors & warnings, which includes errors thrown by loaders and
- * actions. The console is patched once; `record` is swapped on every call so the latest evaluation of this
+ * Starts recording the dev server's console errors & warnings, which includes errors thrown by queries and
+ * mutations. The console is patched once; `record` is swapped on every call so the latest evaluation of this
  * module (and its request log) does the recording after the dev server re-evaluates modules.
  */
 export function install() {
@@ -58,12 +54,6 @@ export function install() {
 		originalWarn.apply(console, args);
 		globalThis.__devToolsServerConsole?.record("warn", args);
 	};
-}
-
-/** Runs `log` with what it logs attached to the request, for code React Router calls outside of the request's async context (`handleError`). */
-export function withRequest(request: Request, log: () => void) {
-	requestPathStorage ??= new AsyncLocalStorage<string>();
-	requestPathStorage.run(RequestLog.describeRequest(request), log);
 }
 
 /** Recorded entries, most recently logged first. */
@@ -89,7 +79,7 @@ function record(level: ServerConsoleEntry["level"], args: unknown[]) {
 	);
 	if (message.includes(FORWARDED_FROM_BROWSER)) return;
 
-	const path = requestPathStorage?.getStore() ?? RequestLog.currentPath();
+	const path = RequestLog.currentPath();
 	const now = Date.now();
 	const existing = store.entries.find(
 		(entry) =>

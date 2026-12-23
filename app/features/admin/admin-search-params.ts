@@ -22,17 +22,15 @@ export const adminSearchParams = SearchParams.define({
 	/** The page's tab: the helpdesk inbox, a moderation list or one of the staff tools. Each reads only its own data. */
 	tab: SP.param(valueSchemas.tab, {
 		default: "HELPDESK",
-		loader: true,
 		resets: ["modLogPage"],
 	}),
 	/** The mod log's month as `YYYY-MM`, `null` = the last 30 days. */
 	modLogMonth: SP.param(valueSchemas.modLogMonth, {
-		loader: true,
 		resets: ["modLogPage"],
 	}),
 	/** The mod log's page, apart from the helpdesk inbox's `page` on the same URL. */
 	modLogPage: SP.page(),
-	friendCode: SP.param(valueSchemas.friendCode, { loader: true }),
+	friendCode: SP.param(valueSchemas.friendCode),
 	/** Id of a custom chat sticker or emote looked up to remove it. */
-	chatCustomImage: SP.param(valueSchemas.chatCustomImage, { loader: true }),
+	chatCustomImage: SP.param(valueSchemas.chatCustomImage),
 });

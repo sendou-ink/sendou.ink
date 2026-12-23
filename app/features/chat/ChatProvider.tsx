@@ -7,7 +7,6 @@ import {
 	createEffect,
 	createMemo,
 	createSignal,
-	deep,
 	onSettled,
 	Show,
 	useContext,
@@ -20,16 +19,16 @@ import {
 } from "~/features/events/events-hooks";
 import { chatRoomChannel } from "~/features/events/events-types";
 import { usePresenceActivityPings } from "~/features/presence/presence-hooks";
-import { useMatches } from "~/glue/matches";
 import { createSeededSignal } from "~/hooks/seeded-signal";
 import { useExternalStore } from "~/hooks/useExternalStore";
 import { useHydrated } from "~/hooks/useHydrated";
 import { useLayoutSize } from "~/hooks/useLayoutSize";
+import { useMatches } from "~/modules/page-routes/matches";
 import { useSearchParam } from "~/modules/search-params/hooks";
 import {
 	type ChatSnapshot,
 	chatClient,
-	snapshotFromLoaderData,
+	snapshotFromQueryData,
 } from "./chat-client";
 import {
 	useHoldRevalidationsDuringSubmissions,
@@ -146,15 +145,15 @@ function ChatProviderInner(props: {
 		chatClient.getSnapshot,
 		() => SERVER_SNAPSHOT,
 	);
-	// the loader data stands in until the live client holds it, so the page
+	// the query data stands in until the live client holds it, so the page
 	// arrives with its chat the way it will stay
 	const loaderSnapshot = createMemo(() =>
-		snapshotFromLoaderData(roomList(), routeRooms()),
+		snapshotFromQueryData(roomList(), routeRooms()),
 	);
 	const chatSnapshot = createMemo(() =>
 		storeSnapshot().roomsLoaded ? storeSnapshot() : loaderSnapshot(),
 	);
-	// every client change (a message, the loader data it takes over) is a new
+	// every client change (a message, the query data it takes over) is a new
 	// snapshot: readers of one part re-run only when that part changed
 	const roomsLoaded = createMemo(() => chatSnapshot().roomsLoaded);
 	const rooms = createMemo(() => chatSnapshot().rooms, {
@@ -206,7 +205,7 @@ function ChatProviderInner(props: {
 	useEventStreamCatchUp({
 		enabled: () => true,
 		onCatchUp: () => chatClient.catchUp(),
-		// the loader data is at most as old as the navigation that fetched it
+		// the query data is at most as old as the navigation that fetched it
 		heldSince: performance.timeOrigin,
 	});
 
@@ -259,7 +258,7 @@ function ChatProviderInner(props: {
 
 	// a room that vanished from the list is one the user lost access to (e.g.
 	// left the group) — close its open view. Only ever-listed rooms count: a
-	// just-created room the loader knows before the list does must not have
+	// just-created room the query knows before the list does must not have
 	// the view it just opened closed underneath it.
 	let previouslyListedRoomIds = new Set<number>();
 	createEffect(
@@ -413,7 +412,7 @@ function useChatRouteSync(options: {
 	) => void;
 }) {
 	// keys rather than the arrays themselves: a route revalidation hands over
-	// equal-but-new loader data that must not re-run the effects
+	// equal-but-new query data that must not re-run the effects
 	const routeRoomIdsKey = createMemo(() =>
 		options
 			.routeRooms()
@@ -484,7 +483,7 @@ function useChatRouteSync(options: {
 					return kept.length === openRoomIds.length ? openRoomIds : kept;
 				});
 
-				// the loader can know about a just-created room of the user's own before
+				// the page's query can know about a just-created room of the user's own before
 				// the room list does: refetched so it gets listed rather than merely observed
 				const unlistedOwnRoom = current.routeRooms.find(
 					(entry) =>
@@ -501,7 +500,7 @@ function useChatRouteSync(options: {
 
 				options.setActiveRoomIds(autoOpenRoomIds);
 				// a room opening on arrival brings its history along; one that did not
-				// (an older loader response) is fetched
+				// (an older query response) is fetched
 				for (const entry of current.routeRooms) {
 					if (entry.autoOpen && entry.messages === null) {
 						chatClient.ensureMessagesLoaded(entry.room.id);
@@ -538,7 +537,7 @@ function useChatRouteSync(options: {
 }
 
 /**
- * Chat rooms the current route surfaces (loader `chatRooms`, or the `chatRooms` of its `page()` entry). `autoOpen`
+ * Chat rooms the current route surfaces (the `chatRooms` of its `page()` entry). `autoOpen`
  * ones open for the viewer (a SendouQ match opens match chat and group chat as one split view); the rest are only
  * listed for the viewer to open (staff reading group chats of a match they are not in). An accessor.
  */
@@ -557,13 +556,6 @@ export function useCurrentRouteChatRooms(): Accessor<RouteChatRoom[]> {
 						(rooms) => (rooms.length > 0 ? rooms : EMPTY_ROUTE_ROOMS),
 						() => EMPTY_ROUTE_ROOMS,
 					);
-				}
-
-				const matchData = match.loaderData as
-					| { chatRooms?: RouteChatRoom[] }
-					| undefined;
-				if (matchData?.chatRooms && matchData.chatRooms.length > 0) {
-					return deep(matchData.chatRooms);
 				}
 			}
 

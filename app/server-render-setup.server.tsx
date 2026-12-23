@@ -1,13 +1,14 @@
+import type { RouteDefinition } from "@solidjs/router";
 import type { StartServerRenderSetup } from "@solidjs/vite-plugin";
 import { ALWAYS_LOADED_NAMESPACES } from "~/modules/i18n/config";
 import { getI18nInstance } from "~/modules/i18n/i18next.server";
 import { loadAllDateFnsLocales } from "~/utils/dates";
 import type { SendouRouteHandle } from "~/utils/remix.server";
-import { documentJsonPlugin } from "./glue/document-json.server";
-import { routerContextOf } from "./glue/middleware.server";
-import "./glue/request-locals";
-import { pageInfosMatching } from "./glue/route-match";
+import "./modules/i18n/request-locals";
+import { routerContextOf } from "./modules/middleware/start-middleware.server";
+import type { RouteModule } from "./modules/page-routes/page";
 import { routes } from "./routes";
+import { matchPattern } from "./utils/route-patterns";
 
 const dateFnsLocalesLoaded = loadAllDateFnsLocales();
 
@@ -18,14 +19,9 @@ const dateFnsLocalesLoaded = loadAllDateFnsLocales();
 const serverRenderSetup: StartServerRenderSetup = async (event) => {
 	await dateFnsLocalesLoaded;
 	const url = new URL(event.request.url);
-	(event as { hydrationPlugins?: unknown[] }).hydrationPlugins = [
-		documentJsonPlugin,
-	];
 
 	const modules = await Promise.all(
-		pageInfosMatching(routes, url.pathname).map((info) =>
-			info.module?.preload(),
-		),
+		modulesOfMatchedPages(routes, url.pathname),
 	);
 
 	event.locals.i18n = getI18nInstance(routerContextOf(event));
@@ -38,6 +34,25 @@ const serverRenderSetup: StartServerRenderSetup = async (event) => {
 		]),
 	];
 };
+
+/** The loads of the route module of every page the path matches, the layouts it is below included. */
+function modulesOfMatchedPages(
+	definitions: RouteDefinition[],
+	pathname: string,
+): Array<Promise<RouteModule> | undefined> {
+	return definitions.flatMap((definition) => {
+		const info = definition.info?.page;
+		const children = definition.children as RouteDefinition[] | undefined;
+		const isMatch =
+			info &&
+			matchPattern(info.pattern, pathname, { asPrefix: Boolean(children) });
+
+		return [
+			...(isMatch ? [info.module?.preload()] : []),
+			...modulesOfMatchedPages(children ?? [], pathname),
+		];
+	});
+}
 
 function routeNamespaces(handle: SendouRouteHandle | undefined): string[] {
 	const namespaces = handle?.i18n;

@@ -18,6 +18,7 @@ import {
 	jsonObjectFrom,
 	tournamentLogoWithDefault,
 	tournamentRegisteredTeamCount,
+	tournamentStatus,
 } from "~/utils/kysely.server";
 import { getTentativeTier } from "../tournament-organization/core/tentativeTiers.server";
 import { sortTrophiesByFavorites } from "../user-page/core/trophy-sorting.server";
@@ -357,6 +358,7 @@ export async function findTournamentsByTrophyId(trophyId: number) {
 			"Tournament.tier",
 			tournamentLogoWithDefault(eb).as("logoUrl"),
 			calendarEventStartTime(eb).as("startTime"),
+			tournamentStatus(eb).as("tournamentStatus"),
 			tournamentRegisteredTeamCount(eb).as("teamsCount"),
 		])
 		.where("CalendarEvent.trophyId", "=", trophyId)
@@ -387,6 +389,7 @@ export async function findWinsByOwner({
 			"CalendarEvent.name",
 			tournamentLogoWithDefault(eb).as("logoUrl"),
 			calendarEventStartTime(eb).as("startTime"),
+			tournamentStatus(eb).as("tournamentStatus"),
 			tournamentRegisteredTeamCount(eb).as("teamsCount"),
 		])
 		.where("TrophyOwner.trophyId", "=", trophyId)

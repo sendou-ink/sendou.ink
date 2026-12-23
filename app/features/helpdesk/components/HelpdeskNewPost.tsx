@@ -15,6 +15,7 @@ import { FormMessage } from "~/components/FormMessage";
 import { Heart } from "~/components/icons/lucide";
 import { PageHeader } from "~/components/PageHeader";
 import { FormField } from "~/form/FormField";
+import type { FormMutation } from "~/form/mutation.server";
 import { SendouForm } from "~/form/SendouForm";
 import type {
 	CustomFieldRenderProps,
@@ -25,6 +26,7 @@ import { useTranslation } from "~/modules/i18n/useTranslation";
 import { usePersistedMapState } from "~/modules/persisted-state/hooks";
 import * as PersistedState from "~/modules/persisted-state/persisted-state";
 import { useSearchParamsTyped } from "~/modules/search-params/hooks";
+import type * as mutations from "../api/helpdesk-mutations";
 import * as HelpdeskCategory from "../core/HelpdeskCategory";
 import type * as HelpdeskPost from "../core/HelpdeskPost";
 import {
@@ -34,6 +36,7 @@ import {
 	type ReadBeforeAskingNote,
 } from "../helpdesk-constants";
 import { readBeforeAskingPersisted } from "../helpdesk-persisted";
+import { withTournamentId } from "../helpdesk-schemas";
 import { helpdeskNewSearchParams } from "../helpdesk-search-params";
 import {
 	HelpdeskCategoryIcon,
@@ -53,10 +56,14 @@ const ReportUserDialog = lazy(
 
 /**
  * Filing a new post on a helpdesk, step by step: what it asks its users to read first (when it has a
- * note), the category, then the category's form, whose submit goes to the page's action. "Report a user"
+ * note), the category, then the category's form, submitted with the helpdesk's mutation. "Report a user"
  * among the entries opens the user report dialog instead of a form.
  */
 export function HelpdeskNewPost(props: {
+	/** Files the request, on the site helpdesk or the tournament's. */
+	mutation: typeof mutations.createPost | typeof mutations.createTournamentPost;
+	/** The tournament whose helpdesk it is, sent with the form. */
+	tournamentId?: number;
 	/** `from` names who wrote the note, `readKey` remembers in this browser that the user read it. */
 	note: Note | null;
 	blockReason: HelpdeskPost.NewPostBlockReason | null;
@@ -116,6 +123,8 @@ export function HelpdeskNewPost(props: {
 					{(shownCategory) => (
 						<CategoryForm
 							category={shownCategory}
+							mutation={props.mutation}
+							tournamentId={props.tournamentId}
 							fieldOptions={props.fieldOptions ?? {}}
 							formNote={props.formNote}
 							showsSupporterPriority={Boolean(props.showsSupporterPriority)}
@@ -268,25 +277,35 @@ function ReportUserStep() {
 
 function CategoryForm(props: {
 	category: HelpdeskCategoryName;
+	mutation: Parameters<typeof HelpdeskNewPost>[0]["mutation"];
+	tournamentId?: number;
 	fieldOptions: Record<string, SelectOption[]>;
 	formNote?: string;
 	showsSupporterPriority: boolean;
 }) {
 	const { t } = useTranslation(["helpdesk", "common"]);
-	const schema = (): FormObjectSchema =>
+	const categorySchema = (): FormObjectSchema =>
 		HelpdeskCategory.schemaOf(props.category);
+	const schema = (): FormObjectSchema =>
+		props.tournamentId === undefined
+			? categorySchema()
+			: withTournamentId(categorySchema());
 	const fieldNames = () =>
-		Object.keys(schema().entries).filter(
+		Object.keys(categorySchema().entries).filter(
 			(name) => name !== "category" && name !== "images",
 		);
 	// a dynamic select starts on its first option, as the browser shows it
-	const defaultValues = () =>
-		Object.fromEntries(
+	const defaultValues = () => ({
+		...Object.fromEntries(
 			fieldNames().flatMap((name) => {
 				const firstOption = props.fieldOptions[name]?.at(0);
 				return firstOption ? [[name, firstOption.value]] : [];
 			}),
-		);
+		),
+		...(props.tournamentId === undefined
+			? {}
+			: { tournamentId: props.tournamentId }),
+	});
 
 	return (
 		<section class="stack md">
@@ -302,6 +321,10 @@ function CategoryForm(props: {
 			) : null}
 			<SendouForm
 				schema={schema()}
+				// the schema is picked by the category at runtime, so the two can't be typed to each other
+				mutation={
+					props.mutation as unknown as FormMutation<Record<string, unknown>>
+				}
 				defaultValues={defaultValues()}
 				submitButtonText={t("helpdesk:form.send")}
 				submitButtonTestId="helpdesk-send-button"

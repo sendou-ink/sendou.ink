@@ -3,7 +3,7 @@ import {
 	SendouChipRadio,
 	SendouChipRadioGroup,
 } from "~/components/elements/ChipRadio";
-import { initialCheckedAttribute } from "~/glue/form-controls";
+import { initialCheckedAttribute } from "~/components/elements/initial-checked-attribute";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { FormFieldItemsWithImage, FormFieldProps } from "../types";
 import { ariaAttributes, labelId } from "../utils";

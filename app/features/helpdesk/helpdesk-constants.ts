@@ -110,7 +110,7 @@ export type HelpdeskOneClickAction =
 /** Channel of the site helpdesk's inbox: it refetches on new posts, messages and status changes. Site staff only. */
 export const SITE_HELPDESK_INBOX_CHANNEL = "helpdesk-inbox";
 
-/** Channel of a tournament helpdesk's inbox, like {@link SITE_HELPDESK_INBOX_CHANNEL}. A tournament topic, so anyone may subscribe: it only makes the page refetch through its loader. */
+/** Channel of a tournament helpdesk's inbox, like {@link SITE_HELPDESK_INBOX_CHANNEL}. A tournament topic, so anyone may subscribe: it only makes the page refetch its queries. */
 export const tournamentHelpdeskInboxChannel = (tournamentId: number) =>
 	`${CHANNEL_PREFIX.tournament}${tournamentId}__helpdesk`;
 

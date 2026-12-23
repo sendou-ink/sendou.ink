@@ -3,10 +3,10 @@ import { beforeEach, describe, expect, test } from "vitest";
 import * as TournamentStaffFactory from "~/db/seed/factories/TournamentStaffFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { clearTournamentDataCache } from "~/features/tournament-bracket/core/Tournament.server";
+import { tournamentBracketsPage } from "~/features/tournament-bracket/tournament-bracket-urls";
 import { tournamentChannel } from "~/features/tournament-bracket/tournament-bracket-utils";
 import { tournamentStationsChannel } from "~/features/tournament-stations/tournament-stations-utils";
 import { readQuery } from "~/utils/Test";
-import { tournamentPage } from "~/utils/urls";
 import {
 	CAST_ACCOUNT,
 	createStartedTournament,
@@ -115,7 +115,7 @@ describe("tournamentAdminStream", () => {
 
 		expect(thrown).toBeInstanceOf(Response);
 		expect((thrown as Response).headers.get("Location")).toBe(
-			tournamentPage(tournamentId),
+			tournamentBracketsPage({ tournamentId }),
 		);
 	});
 });

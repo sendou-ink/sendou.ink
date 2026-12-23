@@ -1,44 +1,55 @@
+import type { RouteProps } from "@solidjs/router";
+import { createMemo } from "solid-js";
 import { containerClassName } from "~/components/Main";
+import { useLiveQueries } from "~/features/chat/chat-hooks";
 import { useTournament } from "~/features/tournament/tournament-context";
-import { useLoaderData } from "~/glue/matches";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { SendouRouteHandle } from "~/utils/remix.server";
+import { createTournamentPost } from "../api/helpdesk-mutations";
+import * as queries from "../api/tournament-helpdesk-queries";
 import { HelpdeskNewPost } from "../components/HelpdeskNewPost";
 import {
 	tournamentHelpdeskNewPage,
 	tournamentHelpdeskPage,
 } from "../helpdesk-urls";
-import type { loader } from "../loaders/to.$id.helpdesk.new.server";
 
 export const handle: SendouRouteHandle = {
 	i18n: ["helpdesk"],
 };
 
-export default function TournamentHelpdeskNewPage() {
+export default function TournamentHelpdeskNewPage(
+	props: RouteProps<"/to/:id/helpdesk/new">,
+) {
 	useMetaTags(() => ({ title: "New helpdesk request" }));
 	const { t } = useTranslation(["helpdesk"]);
-	const data = useLoaderData<typeof loader>();
+	const newPost = createMemo(() =>
+		queries.tournamentHelpdeskNewPost(props.params.id),
+	);
+	useLiveQueries([queries.tournamentHelpdeskNewPost.key]);
 	const tournament = useTournament();
 	const tournamentId = () => tournament().ctx.id;
 
-	const note = () =>
-		data.note
+	const note = () => {
+		const settingsNote = newPost().note;
+
+		return settingsNote
 			? {
-					...data.note,
+					...settingsNote,
 					from: t("helpdesk:tournament.noteFrom", {
 						tournament: tournament().ctx.name,
 					}),
 					readKey: String(tournamentId()),
 				}
 			: null;
+	};
 	const fieldOptions = () => ({
-		member: data.teamMembers.map((member) => ({
+		member: newPost().teamMembers.map((member) => ({
 			value: String(member.id),
 			label: member.username,
 		})),
-		newCaptain: data.teamMembers
-			.filter((member) => member.id !== data.teamCaptainId)
+		newCaptain: newPost()
+			.teamMembers.filter((member) => member.id !== newPost().teamCaptainId)
 			.map((member) => ({
 				value: String(member.id),
 				label: member.username,
@@ -48,13 +59,15 @@ export default function TournamentHelpdeskNewPage() {
 	return (
 		<div class={containerClassName("normal")}>
 			<HelpdeskNewPost
+				mutation={createTournamentPost}
+				tournamentId={tournamentId()}
 				note={note()}
-				blockReason={data.blockReason}
-				entries={data.categories}
+				blockReason={newPost().blockReason}
+				entries={newPost().categories}
 				newPage={(values) => tournamentHelpdeskNewPage(tournamentId(), values)}
 				listPage={tournamentHelpdeskPage(tournamentId())}
 				formNote={
-					data.teamMembers.length > 0
+					newPost().teamMembers.length > 0
 						? t("helpdesk:tournament.teamSees")
 						: undefined
 				}

@@ -9,9 +9,6 @@ import type { AnySyncSchema } from "~/utils/schema";
 import { getFormFieldMetadata } from "./fields";
 import type { FormField, FormObjectSchema, FormTimeZone } from "./types";
 
-/** Body key a submitter sets when it renders `fieldErrors`; without it an invalid body fails with an error toast. */
-export const RENDERS_FIELD_ERRORS_KEY = "_rendersFieldErrors";
-
 export function infoMessageId(fieldId: string) {
 	return `${fieldId}-info`;
 }

@@ -253,7 +253,7 @@ export async function registrationAvailability({
 	return { beyondHorizon: null, window, entries };
 }
 
-/** The roster members' weeks as a loader hands them to the browser. */
+/** The roster members' weeks as a query hands them to the browser. */
 export type RosterScheduleData = SerializeFrom<
 	Awaited<ReturnType<typeof rosterScheduleData>>
 >;

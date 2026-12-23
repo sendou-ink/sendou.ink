@@ -76,9 +76,11 @@ import {
 import { adminStaffMutationSchema } from "../tournament-admin-staff-schemas";
 import * as queries from "./tournament-admin-queries";
 
-/** The admin teams page refreshed with the tournament, what a change to its teams touches. */
+/** The pages showing the teams' rosters refreshed with the tournament, what a change to its teams touches. */
 const TEAMS_KEYS = [
 	queries.tournamentAdminTeams.key,
+	queries.tournamentAdminRegistration.key,
+	...tournamentQueries.TOURNAMENT_ROSTER_KEYS,
 	...tournamentQueries.TOURNAMENT_LAYOUT_KEYS,
 ];
 

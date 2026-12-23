@@ -7,8 +7,8 @@ const BROADCAST_REVALIDATE_MAX_JITTER_MS = IS_E2E_TEST_RUN ? 250 : 1_500;
 const PENDING_REVALIDATION_STALE_MS = 30 * 1000;
 
 /**
- * By query key, the scope whose changes can't touch the query's data: revalidations of a
- * broadcast or an own submission within it skip the query (React Router's `shouldRevalidate`).
+ * By query key, the scope whose changes can't touch the query's data: revalidations of a broadcast within it
+ * skip the query.
  */
 const UNCHANGED_WITHIN_SCOPE: Record<string, RevalidateScope> = {
 	// everything but the brackets' state, which a set ending or reopening leaves as it was
@@ -34,21 +34,9 @@ let deferredRevalidation: {
 } | null = null;
 
 /**
- * Runs a fetcher submission, holding broadcast revalidations back until it has settled (its
- * redirect followed). React Router drops a fetcher's redirect when a navigation started after
- * the submission, and a revalidation is one: a broadcast landing mid-flight would leave the
- * user on the page with nothing happening. The held revalidation runs once, afterwards.
+ * Holds broadcast revalidations back until the returned release is called, for while a mutation is in flight: its
+ * answer refreshes the page itself. The held revalidation runs once, afterwards.
  */
-export async function holdRevalidationsDuring(submission: () => Promise<void>) {
-	const release = holdRevalidations();
-	try {
-		await submission();
-	} finally {
-		release();
-	}
-}
-
-/** Holds broadcast revalidations back like {@link holdRevalidationsDuring} until the returned release is called. */
 export function holdRevalidations() {
 	heldSubmissions++;
 
@@ -66,7 +54,7 @@ export function holdRevalidations() {
 	};
 }
 
-/** Runs a broadcast triggered revalidation, remembering its scope while in flight so loaders the broadcast cannot have changed are skipped. */
+/** Runs a broadcast triggered revalidation, remembering its scope while in flight so queries the broadcast cannot have changed are skipped. */
 export function revalidateWithScope(
 	revalidate: () => Promise<void>,
 	scope: RevalidateScope | undefined,
@@ -129,7 +117,7 @@ export function scheduleBroadcastRevalidation(
 }
 
 /**
- * Counts the query keys as live (refreshed by broadcast revalidations and submissions) until the returned
+ * Counts the query keys as live (refreshed by broadcast revalidations) until the returned
  * `release` is called. `missedKeys` are the ones live before that no page listened to since, whose cached
  * results may have missed broadcasts.
  */
@@ -171,19 +159,6 @@ export function skipsRevalidationInFlight(queryKey: string) {
 	return Boolean(
 		scope && RevalidateScopes.isWithin(activeScope ?? undefined, scope),
 	);
-}
-
-/** The submitter's counterpart of {@link skipsRevalidationInFlight}: whether the action answered with a `revalidateScope` that can't touch the query's data. */
-export function skipsSubmissionRevalidation(
-	queryKey: string,
-	actionResult: unknown,
-) {
-	const scope = UNCHANGED_WITHIN_SCOPE[queryKey];
-	const answered = (
-		actionResult as { revalidateScope?: RevalidateScope } | null | undefined
-	)?.revalidateScope;
-
-	return Boolean(scope && RevalidateScopes.isWithin(answered, scope));
 }
 
 /**

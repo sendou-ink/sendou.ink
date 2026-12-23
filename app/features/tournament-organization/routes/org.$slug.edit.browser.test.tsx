@@ -4,18 +4,7 @@ import { render } from "~/utils/test-render";
 import type { TournamentOrganizationRole } from "../tournament-organization-constants";
 import { organizationEditFormSchema } from "../tournament-organization-schemas";
 
-const submitAction = vi.fn();
-
-// the member user searches load their preselected users through a fetcher too
-vi.mock("~/glue/fetcher", () => ({
-	useFetcher: () => ({
-		data: () => undefined,
-		state: () => "idle",
-		submit: submitAction,
-		load: vi.fn(),
-	}),
-	pendingFetchers: () => 0,
-}));
+const submitMutation = vi.fn(async () => undefined);
 
 interface Member {
 	userId: number;
@@ -27,6 +16,7 @@ function renderEditForm(members: Member[]) {
 	return render(() => (
 		<SendouForm
 			schema={organizationEditFormSchema}
+			mutation={submitMutation as never}
 			defaultValues={{
 				organizationSlug: "test-organization",
 				name: "Test Organization",
@@ -50,7 +40,7 @@ function renderEditForm(members: Member[]) {
 
 describe("organization edit form members", () => {
 	beforeEach(() => {
-		submitAction.mockClear();
+		submitMutation.mockClear();
 	});
 
 	test("submits when every member is a different user", async () => {
@@ -61,7 +51,7 @@ describe("organization edit form members", () => {
 
 		await screen.getByRole("button", { name: "Submit" }).click();
 
-		await vi.waitFor(() => expect(submitAction).toHaveBeenCalledTimes(1));
+		await vi.waitFor(() => expect(submitMutation).toHaveBeenCalledTimes(1));
 	});
 
 	test("does not submit when the same user is listed twice", async () => {
@@ -76,7 +66,7 @@ describe("organization edit form members", () => {
 		await expect
 			.element(screen.getByText("This user is already listed as a member"))
 			.toBeVisible();
-		expect(submitAction).not.toHaveBeenCalled();
+		expect(submitMutation).not.toHaveBeenCalled();
 	});
 
 	test("shows the error on the duplicate member row only", async () => {

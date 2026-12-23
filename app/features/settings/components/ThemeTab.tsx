@@ -66,7 +66,7 @@ function CustomColorSelector() {
 			isSupporter={isSupporter()}
 			onSave={handleSave}
 			onReset={handleReset}
-			fetcherState={updateCustomTheme.pending() ? "submitting" : "idle"}
+			isPending={updateCustomTheme.pending()}
 		/>
 	);
 }

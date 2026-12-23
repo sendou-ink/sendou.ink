@@ -2,24 +2,21 @@ language js
 
 // Resource route handlers reading a body parse their inputs through `defineHandler`
 // (app/modules/resource-routes/resource-route-handler.server.ts), so params, body validation and its failure
-// handling are declared the same way everywhere. `defineAction` is the counterpart of the helpdesk's route actions.
+// handling are declared the same way everywhere.
 or {
 	or {
 		`export const $name = $value`,
 		`export const $name: $_ = $value`
 	} as $export where {
-		$name <: r"^(?:POST|PUT|PATCH|DELETE|action|[a-z][A-Za-z0-9]*Handler)\z",
-		$value <: not or {
-			`defineHandler($...)`,
-			`defineAction($...)`
-		},
+		$name <: r"^(?:POST|PUT|PATCH|DELETE|[a-z][A-Za-z0-9]*Handler)\z",
+		$value <: not `defineHandler($...)`,
 		register_diagnostic(span=$export, message="Define handlers of write methods with `defineHandler` from `~/modules/resource-routes/resource-route-handler.server`. See docs/site/src/content/docs/dev/forms.mdx.", severity="error")
 	},
 	or {
 		`export async function $name($...) { $... }`,
 		`export function $name($...) { $... }`
 	} as $export where {
-		$name <: r"^(?:POST|PUT|PATCH|DELETE|action|[a-z][A-Za-z0-9]*Handler)\z",
+		$name <: r"^(?:POST|PUT|PATCH|DELETE|[a-z][A-Za-z0-9]*Handler)\z",
 		$name <: not "defineHandler",
 		register_diagnostic(span=$export, message="Define handlers of write methods with `defineHandler` from `~/modules/resource-routes/resource-route-handler.server`. See docs/site/src/content/docs/dev/forms.mdx.", severity="error")
 	},

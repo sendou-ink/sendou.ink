@@ -34,8 +34,8 @@ import * as TournamentHelpdesk from "~/features/helpdesk/core/TournamentHelpdesk
 import { tournamentHelpdeskPage } from "~/features/helpdesk/helpdesk-urls";
 import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import { tournamentBracketsPage } from "~/features/tournament-bracket/tournament-bracket-urls";
-import { isNavLinkActive } from "~/glue/nav-link";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import { isNavLinkActive } from "~/utils/nav-link";
 import {
 	tournamentAdminPage,
 	tournamentDivisionsPage,

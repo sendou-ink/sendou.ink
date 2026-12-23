@@ -1,14 +1,14 @@
 ---
 title: "Search params"
-description: "Declaring URL search params once for loaders, client state and links."
+description: "Declaring URL search params once for queries, client state and links."
 ---
 
-All URL search param handling goes through `app/modules/search-params/`. One declaration per param drives loader parsing, client state, href building and which loaders a change refetches. Raw `useSearchParams`, `searchParams.get(...)` and hand-rolled query strings are not used outside the module.
+All URL search param handling goes through `app/modules/search-params/`. One declaration per param drives parsing, client state and href building. Raw `useSearchParams`, `searchParams.get(...)` and hand-rolled query strings are not used outside the module.
 
 ## Principles
 
 1. **Decoding is total — it never fails.** Every param has a default. Malformed or missing values silently resolve to the default. Users never see an error, redirect or crash because of a search param. Decoded types are the plain value type, never `T | undefined`.
-2. **Everything declared exactly once.** Codec, default and loader-relevance live in a single definition shared by server and client. No `?? default` at call sites.
+2. **Everything declared exactly once.** Codec and default live in a single definition shared by server and client. No `?? default` at call sites.
 3. **Canonical URLs.** Encoding a value equal to its default removes the param from the URL. Non-canonical incoming URLs are tolerated, never redirected.
 4. **Round-trip guarantee.** `decode(encode(x))` deep-equals `x` for every param, enforced by a round-trip test per definition.
 5. **Context-free codecs.** A codec may only look at its own string. Validation that depends on other params or loaded data stays in app code after parsing.
@@ -24,17 +24,16 @@ import * as SearchParams from "~/modules/search-params/search-params";
 import { SP } from "~/modules/search-params/search-params";
 
 export const buildsSearchParams = SearchParams.define({
-	limit: SP.param(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(100)), { default: 24, loader: true }),
-	f: SP.json(buildFiltersSchema, { default: [], resets: ["limit"], loader: true }),
-	focused: SP.param(v.picklist(["1", "2", "3"]), { default: "1", loader: false }),
-	tournament: SP.param(v.nullable(v.pipe(v.string(), v.maxLength(100))), { loader: true }),
+	limit: SP.param(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(100)), { default: 24 }),
+	f: SP.json(buildFiltersSchema, { default: [], resets: ["limit"] }),
+	focused: SP.param(v.picklist(["1", "2", "3"]), { default: "1" }),
+	tournament: SP.param(v.nullable(v.pipe(v.string(), v.maxLength(100)))),
 });
 ```
 
 Options accepted by every declaration:
 
-- `default` (required, except for `.nullable()` schemas — those default to `null`, the only default they are allowed, so declaring it is noise) — used when the param is missing or fails to decode. Must be a static value; data-dependent defaults ("latest season the user played") use a static sentinel such as `null` and are resolved downstream in the loader/component.
-- `loader` (required) — whether changing this param must run loaders. `loader: true` params are part of the input of the loaders reading them (see [Revalidation](#revalidation)), so a change refetches those loaders; writing only `loader: false` params refetches no loader and doesn't reset the scroll.
+- `default` (required, except for `.nullable()` schemas — those default to `null`, the only default they are allowed, so declaring it is noise) — used when the param is missing or fails to decode. Must be a static value; data-dependent defaults ("latest season the user played") use a static sentinel such as `null` and are resolved downstream in the query or component.
 - `resets` — param keys reset to their defaults whenever this param is written (the "filter change resets `page`" idiom, declared once).
 - `compress` (default `false`) — the canonical encoding is the compressed form. Only for params whose values are inherently large.
 - `timeDependent` (default `false`) — the value schema reads the clock (`?season=13` only validating once season 13 has started, say). Decode results are cached per raw value, so without this the first decode's verdict would be served to every later request in the process, long after the clock moved past it.
@@ -58,7 +57,7 @@ Derivation is closed, not best-effort: shapes outside this table (objects, mixed
 | --- | --- |
 | `SP.json(schema, opts)` | `JSON.stringify` in a single value — for objects and whole-array-as-one-param values |
 | `SP.custom(codec, opts)` | anything — pass a `codec(valueSchema, { decode, encode })` (from the search-params module; `decode` returns `undefined` for malformed input, `nullableCodec` widens with `null`) |
-| `SP.page(opts?)` | the paginated route's `page` param (1-based, `loader: true`, default `1`, `max` overridable) |
+| `SP.page(opts?)` | the paginated route's `page` param (1-based, default `1`, `max` overridable) |
 
 :::caution
 Schemas carrying a transform are rejected — those built with `preprocess` (like `weaponSplId`, `stageId` in `app/utils/schema.ts`) and those built with `coerceNumber` (like `id`). Use the inner schema instead (`numericEnum(mainWeaponIds)`, `numericEnum(stageIds)`, `v.pipe(v.number(), v.integer(), v.minValue(1))`) since string→number conversion is the codec's job.
@@ -70,16 +69,28 @@ Any param can arrive compressed (an `lz~` prefix followed by a deflate + base64u
 
 Since decoding happens before the value schema ever runs, a compressed arrival that inflates past 256 KiB is rejected mid-inflate and resolves to the default, so a hand-crafted URL cannot inflate to an arbitrarily large string on the server. The limit is an order of magnitude above the largest state the app produces (a tier list holding the entire item pool serializes to ~15 KB) while capping how far a URL that fits in the request line can expand.
 
-## Loader API
+## Keying queries
+
+A `query()` reading search params takes their parsed values as arguments, the same in the route's `preload` and in the page, so both read the one cache entry:
 
 ```ts
-export const loader = async ({ request }: LoaderFunctionArgs) => {
-	const { limit, f } = buildsSearchParams.parse(request);
+// app/routes.ts
+preload: ({ params, location }) => {
+	const { limit, f } = buildsSearchParams.parse(new URLSearchParams(location.search));
 	// fully typed, all defaults resolved, never throws
-};
+	void buildQueries.weaponBuilds({ slug: params.slug, limit, f });
+},
+
+// the page
+const params = useLocationSearchParams(buildsSearchParams);
+const data = createMemo(() => queries.weaponBuilds({ slug: props.params.slug, limit: params().limit, f: params().f }));
 ```
 
-`parse` also accepts a `URL` or `URLSearchParams`.
+- The arguments are what decides a refetch: a param no query takes (`focused`) changes without one.
+- `useLocationSearchParams` gives the values straight from the router's location, which change with the navigation, so the fetch is part of the navigation and lands with it. The values of `useSearchParamsTyped` show a write ahead of its navigation: a query keyed on them would start over outside the navigation for every write.
+- A query is called with whatever a client sends, so it checks its arguments again.
+
+`parse` takes a `Request`, `URL` or `URLSearchParams`.
 
 ## Client API
 
@@ -88,16 +99,15 @@ const [params, setParams] = useSearchParamsTyped(buildsSearchParams);
 
 params().f;                        // an accessor, read it in JSX or a memo
 setParams({ f: newFilters });      // merge write: other params preserved; `resets` applied
-setParams({ focused: "2" });       // loader:false only → no loader refetched
+setParams({ focused: "2" });       // no query takes it → nothing refetched
 setParams({ f: x, focused: "2" }); // mixed batch → one navigation carrying both changes
 ```
 
 - Writes are merges: params not mentioned are preserved. A param written in the same batch is never reset by another param's `resets`.
-- Every write is one router navigation, replacing the history entry. Whether it refetches loaders is decided per batch: if any written param is `loader: true` the loaders reading it rerun, otherwise none does. `setParams(values, { loader: false })` refetches nothing for a write known not to change loader data (adding an inert filter placeholder, say).
-- While a write's navigation is still loading, the values already show it (an optimistic write, gone on its own once the navigation lands) and any further write builds on the URL the router is heading to, so quick successive changes stack instead of replacing each other. Derive filter UI from these values, not from loader data that echoes the params back, which stays a navigation behind.
-- A `query()` fetching the page's data is keyed on `useLocationSearchParams(definition)` instead: the values straight from the router's location, which change with the navigation. The fetch is then part of the navigation and lands with it. Keyed on the values shown ahead it would start over outside the navigation for every write.
+- Every write is one router navigation, replacing the history entry, and refetches the queries taking a written param as an argument.
+- While a write's navigation is still loading, the values already show it (an optimistic write, gone on its own once the navigation lands) and any further write builds on the URL the router is heading to, so quick successive changes stack instead of replacing each other. Derive filter UI from these values, not from query data that echoes the params back, which stays a navigation behind.
 - Values equal to their default are removed from the URL on write.
-- Default navigation options are `{ replace: true, preventScrollReset: true }`, overridable per call for `loader: true` writes: `setParams(values, { replace: false, preventScrollReset: false })`.
+- Default navigation options are `{ replace: true, preventScrollReset: true }`, overridable per call: `setParams(values, { replace: false, preventScrollReset: false })`.
 - For a focused subscription to one param: `const [focused, setFocused] = useSearchParam(buildsSearchParams, "focused")` — `focused()` updates only when that param changes.
 
 ### A page whose state is its URL
@@ -114,7 +124,7 @@ setParams((draft) => draft.state.moveItem(move), { writeUrl: false }); // the st
 
 - The store is the source of truth: the URL is written from it and never read back, except when a navigation brings values the store did not write itself (a link to the page with another list), which seeds the store again.
 - A change shows at once. The URL write is throttled: the first one goes out right away, the ones following it at most every 250ms, each encoding the store as it is then. Browsers throttle `history.replaceState` too, Safari throwing past about 100 calls in 10 seconds, which typing into a text field otherwise reaches. A write still waiting is written before the page navigates away.
-- Only `loader: false` params belong in such a definition.
+- Only params no query takes belong in such a definition.
 
 Pagination goes through `useSearchParamPagination({ definition, currentPage, pagesCount })` where the definition declares a numeric `page` param.
 
@@ -126,30 +136,6 @@ buildsSearchParams.href(weaponBuildPage(slug), { f: filters });
 ```
 
 Used as link `href`s and by query-building helpers. Those helpers live in `app/features/<feature>/<feature>-urls.ts`, next to the definition they encode with — never in `app/utils/urls.ts`, which is imported by the root and so must stay free of feature schemas. `urls.ts` keeps the plain path constants and builders that carry no search params.
-
-A link navigating to such an href refetches only the loaders whose input changed (see below), so a link that only changes `loader: false` params runs no loader.
-
-## Revalidation
-
-A route's loader result is cached under the route and its input: its params and the search params it reads. Which search params those are is the `search` of its `page()` entry in `app/routes.ts`:
-
-```ts
-page({
-	id: "features/builds/routes/builds.$slug",
-	// ...
-	search: searchKeys(buildsSearchParams), // the definition's loader:true params
-}),
-```
-
-- `searchKeys(definition)`: the `loader: true` params of the definition. Any other param changes without refetching the loader, so the loader must read search params only through this definition.
-- `"none"`: the loader reads no search params (a layout, say), so its child routes' param changes never rerun it.
-- `"all"` (the default): every search param is part of the input.
-
-Submissions and revalidations rerun the loader whatever its `search`.
-
-Splitting a page into a layout route (data depending on few params, with its own definition) and an index route (a paginated list, say) this way keeps pagination from refetching the rest of the page.
-
-A route with a loader and child routes should set `search` to one of the narrower two, otherwise every param a child writes reruns the parent's loader too. Leaf routes can leave it out: nearly every search change there touches their own params.
 
 ## Enforcement
 

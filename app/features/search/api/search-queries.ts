@@ -126,6 +126,7 @@ async function searchByType({
 				name: t.name,
 				logoUrl: t.logoUrl,
 				startsAt: t.startsAt,
+				status: t.tournamentStatus,
 			}));
 		}
 	}

@@ -9,5 +9,5 @@ export const sinceSchema = v.nullable(
 );
 
 export const changelogSearchParams = SearchParams.define({
-	since: SP.param(sinceSchema, { loader: true }),
+	since: SP.param(sinceSchema),
 });

@@ -156,8 +156,8 @@ function WarningsApp() {
 
 			<p class="text-xs text-lighter">
 				Recorded since the page loaded, a full reload starts over. Server
-				entries are the dev server's console errors & warnings, loader and
-				action errors included, polled every few seconds.
+				entries are the dev server's console errors & warnings, query and
+				mutation errors included, polled every few seconds.
 			</p>
 		</div>
 	);

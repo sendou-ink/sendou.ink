@@ -5,9 +5,9 @@
  */
 import { onHydrationEnd } from "solid-js";
 import * as ConsoleCapture from "~/features/dev-tools/core/ConsoleCapture";
-import { skipReplayOfNativelyHandledClicks } from "~/glue/hydration-replay";
-import { sendPagePathWithServerFunctionCalls } from "~/glue/page-path";
 import type { LanguageCode } from "~/modules/i18n/config";
+import { sendPagePathWithServerFunctionCalls } from "~/modules/server-functions/page-path";
+import { skipReplayOfNativelyHandledClicks } from "~/utils/hydration-replay";
 import { writeViewerTimezoneCookie } from "./features/timezone/timezone-cookie";
 import { loadDateFnsLocale } from "./utils/dates";
 import { logger } from "./utils/logger";

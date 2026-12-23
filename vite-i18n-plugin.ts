@@ -207,11 +207,9 @@ export function compiledTranslations(): Plugin {
 				}
 
 				const compiled = compileModule({
-					code:
-						file.endsWith(".remote.ts") ||
-						/\/app\/features\/[^/]+\/api\/[^/]+\.ts$/.test(file)
-							? `${code}\nvoid ${JSON.stringify(serverModuleKeys(file))};`
-							: code,
+					code: /\/app\/features\/[^/]+\/api\/[^/]+\.ts$/.test(file)
+						? `${code}\nvoid ${JSON.stringify(serverModuleKeys(file))};`
+						: code,
 					file,
 					keyIndex,
 					resources,
@@ -811,19 +809,17 @@ function walkScoped(
 }
 
 /**
- * The `ns:key` literals of the server modules a `"use server"` module imports (a route's loader and action): the
- * keys they return for the client to translate (form errors, toasts). The client gets the remote module as
+ * The `ns:key` literals of the server modules a `"use server"` module imports: the
+ * keys they return for the client to translate (form errors, toasts). The client gets the module itself as
  * a stub without them, so the stub adds their texts to the catalog.
  */
-function serverModuleKeys(remoteFile: string) {
-	const source = fs.readFileSync(remoteFile, "utf8");
+function serverModuleKeys(serverFunctionsFile: string) {
+	const source = fs.readFileSync(serverFunctionsFile, "utf8");
 	const keys = new Set<string>();
 	for (const [, specifier] of source.matchAll(/from\s+"([^"]+)"/g)) {
-		if (specifier.startsWith("~/glue/")) continue;
-
 		const base = specifier.startsWith("~/")
 			? path.join(APP_DIR, specifier.slice(2))
-			: path.resolve(path.dirname(remoteFile), specifier);
+			: path.resolve(path.dirname(serverFunctionsFile), specifier);
 		const file = [".ts", ".tsx", ""]
 			.map((extension) => `${base}${extension}`)
 			.find(

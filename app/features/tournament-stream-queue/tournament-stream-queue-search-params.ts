@@ -13,17 +13,13 @@ export const UPCOMING_MATCH_SORTS = [
 export const upcomingMatchesSearchParams = SearchParams.define({
 	sort: SP.param(v.picklist(UPCOMING_MATCH_SORTS), {
 		default: "playOrder",
-		loader: false,
 	}),
 	/** A round's key or a whole bracket (`bracket-<idx>`), `null` for every round. */
-	round: SP.param(v.nullable(v.pipe(v.string(), v.maxLength(50))), {
-		loader: false,
-	}),
+	round: SP.param(v.nullable(v.pipe(v.string(), v.maxLength(50)))),
 	/** Team name search. */
 	team: SP.param(v.pipe(v.string(), v.maxLength(100)), {
 		default: "",
-		loader: false,
 	}),
 	/** Far off matches shown too. */
-	all: SP.param(v.boolean(), { default: false, loader: false }),
+	all: SP.param(v.boolean(), { default: false }),
 });

@@ -27,9 +27,10 @@ import { useUser } from "~/features/auth/core/user";
 import * as calendarMutations from "~/features/calendar/api/calendar-event-mutations";
 import { tournamentEditPage } from "~/features/calendar/calendar-urls";
 import { useTournament } from "~/features/tournament/tournament-context";
+import { tournamentLandingPage } from "~/features/tournament/tournament-urls";
 import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { tournamentAdminPage, tournamentPage } from "~/utils/urls";
+import { tournamentAdminPage } from "~/utils/urls";
 import styles from "./to.$id.admin.module.css";
 
 type AdminTab =
@@ -90,7 +91,14 @@ export default function TournamentAdminLayout(props: {
 	return (
 		<Show
 			when={!redirectAway()}
-			fallback={<Redirect to={tournamentPage(tournament().ctx.id)} />}
+			fallback={
+				<Redirect
+					to={tournamentLandingPage({
+						tournamentId: tournament().ctx.id,
+						status: tournament().status,
+					})}
+				/>
+			}
 		>
 			<div class={["stack lg", containerClassName("wide")]}>
 				{tournament().canEditEventInfo(user()) && !tournament().hasStarted ? (

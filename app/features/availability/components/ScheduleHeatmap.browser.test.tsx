@@ -16,7 +16,7 @@ function renderHeatmap(props: HeatmapProps) {
 	));
 }
 
-/** A week as the team schedule loader builds it, the player free 18:00–22:00 (viewer-local) on the given days. */
+/** A week as the team schedule query builds it, the player free 18:00–22:00 (viewer-local) on the given days. */
 function weekFreeOn(dates: Array<string>): HeatmapProps["week"] {
 	const range = Availability.weekRange(
 		new Date("2026-10-21T12:00:00Z"),

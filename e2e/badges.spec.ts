@@ -276,7 +276,7 @@ test.describe("Badges", () => {
 			await badgeRouteLookup.waitForHeld();
 
 			reloadAfterMarkingSeen.release();
-			await expect.poll(() => routerInFlight(page)).not.toContain("fetcher");
+			await expect.poll(() => routerInFlight(page)).not.toContain("mutations");
 			badgeRouteLookup.release();
 
 			const badgeDetails = new BadgePage(page);

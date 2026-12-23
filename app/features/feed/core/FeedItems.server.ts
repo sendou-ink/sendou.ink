@@ -1816,6 +1816,7 @@ async function buildTournamentShowcase(ctx: SharedFeedContext) {
 			tournaments: tournaments.map((tournament) =>
 				R.pick(tournament, [
 					"id",
+					"url",
 					"name",
 					"logoUrl",
 					"startsAt",

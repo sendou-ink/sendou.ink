@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { describe, expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
 import { FormField } from "~/form/FormField";
 import type { WeaponPoolItem } from "~/form/fields/WeaponPoolFormField";
@@ -11,18 +11,6 @@ import type {
 import { localDateToDayMonthYear } from "~/utils/dates";
 import { render } from "~/utils/test-render";
 import { vodFormBaseSchema } from "../vods-schemas";
-
-let mockFetcherData: { fieldErrors?: Record<string, string> } | undefined;
-
-vi.mock("~/glue/fetcher", () => ({
-	useFetcher: () => ({
-		data: () => mockFetcherData,
-		state: () => "idle",
-		submit: vi.fn(),
-		load: vi.fn(),
-	}),
-	pendingFetchers: () => 0,
-}));
 
 interface MatchDefaults {
 	startsAt?: string;
@@ -82,10 +70,6 @@ function renderForm(options?: {
 }
 
 describe("VodForm", () => {
-	beforeEach(() => {
-		mockFetcherData = undefined;
-	});
-
 	describe("timestamp format validation", () => {
 		test("accepts MM:SS format", async () => {
 			const screen = await renderForm({

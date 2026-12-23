@@ -193,7 +193,8 @@ export function CustomThemeSelector(props: {
 	onSave: (themeInput: ThemePalette.ThemeInput) => void;
 	onReset: () => void;
 	hidePatreonInfo?: boolean;
-	fetcherState?: "idle" | "submitting" | "loading";
+	/** A save or reset is in flight. */
+	isPending?: boolean;
 }) {
 	const { t } = useTranslation(["common"]);
 
@@ -234,9 +235,7 @@ export function CustomThemeSelector(props: {
 		props.onReset();
 	};
 
-	const isSaveDisabled = () =>
-		!props.isSupporter ||
-		(props.fetcherState !== undefined && props.fetcherState !== "idle");
+	const isSaveDisabled = () => !props.isSupporter || (props.isPending ?? false);
 
 	const sliders = (definitions: ReadonlyArray<SliderDefinition>) => (
 		<For each={definitions}>

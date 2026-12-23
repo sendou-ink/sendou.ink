@@ -21,6 +21,7 @@ import { LocaleTime } from "~/components/LocaleTime";
 import { LogInPopover } from "~/components/LogInPopover";
 import * as searchQueries from "~/features/search/api/search-queries";
 import { SEARCH_DEBOUNCE_MS } from "~/features/search/search-constants";
+import { tournamentLandingPage } from "~/features/tournament/tournament-urls";
 import { tournamentOrganizationPage } from "~/features/tournament-organization/tournament-organization-urls";
 import { createSeededSignal } from "~/hooks/seeded-signal";
 import { useDebounce } from "~/hooks/useDebounce";
@@ -834,7 +835,10 @@ function getResultHref(result: SearchResult): string {
 		case "organization":
 			return tournamentOrganizationPage({ organizationSlug: result.slug });
 		case "tournament":
-			return `/to/${result.id}`;
+			return tournamentLandingPage({
+				tournamentId: result.id,
+				status: result.status,
+			});
 	}
 }
 

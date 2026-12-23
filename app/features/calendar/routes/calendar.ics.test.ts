@@ -51,6 +51,17 @@ describe("GET /calendar.ics", () => {
 		expect(feed).not.toContain("Far Future Cup");
 	});
 
+	test("links a tournament's page that is right whatever its status", async () => {
+		const { id } = await TournamentFactory.create({
+			authorId: authorId(),
+			startTimes: [databaseTimestampNow() + DAY],
+		});
+
+		const feed = await (await fetchFeed()).text();
+
+		expect(feed).toMatch(new RegExp(`^URL:https?://.+/to/${id}\\r?$`, "m"));
+	});
+
 	test("leaves out the events the feed's filters hide", async () => {
 		await CalendarEventFactory.create({
 			authorId: authorId(),

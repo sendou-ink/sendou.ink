@@ -15,6 +15,7 @@ import * as SQGroupRepository from "~/features/sendouq/SQGroupRepository.server"
 import * as ReportedWeaponRepository from "~/features/sendouq-match/ReportedWeaponRepository.server";
 import * as TeamRepository from "~/features/team/TeamRepository.server";
 import { getViewerTimezone } from "~/features/timezone/timezone-context.server";
+import { tournamentLandingPage } from "~/features/tournament/tournament-urls";
 import type { Standing } from "~/features/tournament-bracket/core/Bracket";
 import type {
 	BracketDerivedMeta,
@@ -68,7 +69,6 @@ import { TOURNAMENT } from "../tournament-constants";
 import {
 	getBracketProgressionLabel,
 	seedsByStartingBracket,
-	tournamentLandingPage,
 } from "../tournament-utils";
 
 export type TournamentLayoutQueryData = Awaited<
@@ -189,7 +189,12 @@ export const tournamentLanding = query(async (tournamentId: string) => {
 		{ for: "view" },
 	);
 
-	throw redirect(tournamentLandingPage(tournament));
+	throw redirect(
+		tournamentLandingPage({
+			tournamentId: tournament.ctx.id,
+			status: tournament.status,
+		}),
+	);
 }, "tournamentLanding");
 
 /**
@@ -466,6 +471,13 @@ export const tournamentTeamPage = query(
 	},
 	"tournamentTeamPage",
 );
+
+/** The queries of the pages showing the teams' rosters, the viewer's own team's on the register page included. */
+export const TOURNAMENT_ROSTER_KEYS = [
+	tournamentRegistration.key,
+	tournamentTeamList.key,
+	tournamentTeamPage.key,
+];
 
 /**
  * The weapon comps of a team's run for its image export, for its own members only: theirs and each opponent's, from

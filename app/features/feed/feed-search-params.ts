@@ -12,14 +12,12 @@ const userId = v.pipe(v.number(), v.integer(), v.minValue(1));
 
 export const feedSearchParams = SearchParams.define({
 	/** Feed filter, all posts when `null` */
-	tab: SP.param(v.nullable(v.picklist(FEED_TABS)), { loader: false }),
+	tab: SP.param(v.nullable(v.picklist(FEED_TABS))),
 	/** Dev only: whose feed is shown */
-	viewAs: SP.param(v.nullable(userId), { loader: true }),
+	viewAs: SP.param(v.nullable(userId)),
 	/** Dev only: shows every item type with mock data instead of the real feed */
-	test: SP.param(v.boolean(), { default: false, loader: true }),
+	test: SP.param(v.boolean(), { default: false }),
 	/** Share link: whose feed the post is from, valid only with `token` */
-	sharedBy: SP.param(v.nullable(userId), { loader: true }),
-	token: SP.param(v.nullable(v.pipe(v.string(), v.maxLength(64))), {
-		loader: true,
-	}),
+	sharedBy: SP.param(v.nullable(userId)),
+	token: SP.param(v.nullable(v.pipe(v.string(), v.maxLength(64)))),
 });

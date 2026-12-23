@@ -15,7 +15,7 @@ type PageParamKey<Shape extends AnyShape> = {
 
 /**
  * `<Pagination />` props for pages whose current page lives in the definition's `page` search param (or
- * `param` when given) and whose loader slices the results. For a list fully on the client see `usePagination`.
+ * `param` when given) and whose query slices the results. For a list fully on the client see `usePagination`.
  * `currentPage` and `pagesCount` are accessors (taken and returned).
  *
  * Changing the page scrolls to the top of the page, or to `scrollTarget()` once the new page has rendered.

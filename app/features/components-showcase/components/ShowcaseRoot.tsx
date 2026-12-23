@@ -3,11 +3,11 @@ import type { JSX } from "@solidjs/web";
 import { createSignal, onSettled } from "solid-js";
 import { SendouToastRegion } from "~/components/elements/Toast";
 import { Theme, ThemeProvider } from "~/features/theme/core/provider";
-import { StaticMatchesProvider } from "~/glue/matches";
 import { allEntries, catalogFor } from "~/modules/i18n/catalog";
 import * as Compiled from "~/modules/i18n/compiled";
 import { GAME_NAMESPACES } from "~/modules/i18n/config";
 import { resources } from "~/modules/i18n/resources.browser";
+import { StaticMatchesProvider } from "~/modules/page-routes/matches";
 import type { ShowcaseSectionId } from "../showcase-sections";
 import { ShowcaseSection } from "./ShowcaseSections";
 
@@ -60,13 +60,8 @@ export function ShowcaseRoot(props: {
 					matches={[
 						{
 							id: "root",
-							pathname: "/",
 							params: {},
 							handle: undefined,
-							module: undefined,
-							data: {},
-							loaderData: {},
-							error: undefined,
 							info: undefined,
 						},
 					]}

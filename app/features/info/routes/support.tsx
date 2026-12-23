@@ -3,22 +3,13 @@ import { LinkButton, SendouButton } from "~/components/elements/Button";
 import { SendouPopover } from "~/components/elements/Popover";
 import { Check } from "~/components/icons/lucide";
 import { Main } from "~/components/Main";
+import { useMetaTags } from "~/hooks/useMetaTags";
 import { Trans, useTranslation } from "~/modules/i18n/useTranslation";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags } from "~/utils/remix";
 import {
 	PATREON_HOW_TO_CONNECT_DISCORD_URL,
 	SENDOU_INK_PATREON_URL,
 } from "~/utils/urls";
 import styles from "./support.module.css";
-
-export const meta: MetaFunction = (args) => {
-	return metaTags({
-		title: "Support",
-		description: "Support Sendou's work on Patreon and get perks on sendou.ink",
-		location: args.location,
-	});
-};
 
 // 1 = support
 // 2 = supporter
@@ -157,6 +148,10 @@ const PERKS = [
 ] as const;
 
 export default function SupportPage() {
+	useMetaTags(() => ({
+		title: "Support",
+		description: "Support Sendou's work on Patreon and get perks on sendou.ink",
+	}));
 	const { t } = useTranslation();
 
 	return (

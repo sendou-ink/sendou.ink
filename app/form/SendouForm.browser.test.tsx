@@ -42,8 +42,10 @@ import type {
 	FormTimeZone,
 } from "./types";
 
-let mockFetcherData: unknown;
-const mockFetcherSubmit = vi.fn();
+/** What the form's mutation answers a submit with. */
+let submitAnswer: unknown;
+const submitMutation = vi.fn(async () => submitAnswer);
+let venueSearchAnswer: unknown;
 
 /** `fieldset` registers its metadata onto the object it is handed, so anything nested needs a fresh one. */
 const singleTextField = () =>
@@ -101,16 +103,6 @@ const TIME_RANGE = v.object({
 	times: timeRangeOptional({}),
 });
 
-vi.mock("~/glue/fetcher", () => ({
-	useFetcher: () => ({
-		data: () => mockFetcherData,
-		state: () => "idle",
-		submit: mockFetcherSubmit,
-		load: vi.fn(),
-	}),
-	pendingFetchers: () => 0,
-}));
-
 function renderForm(
 	schema: FormObjectSchema,
 	options?: {
@@ -123,6 +115,7 @@ function renderForm(
 	return render(() => (
 		<SendouForm
 			schema={schema}
+			mutation={formMutation<Record<string, unknown>>(submitMutation)}
 			defaultValues={options?.defaultValues}
 			title={options?.title}
 			submitButtonText={options?.submitButtonText}
@@ -136,14 +129,16 @@ function renderForm(
 }
 
 /** Stands in for a mutation defined with `defineFormMutation`. */
-function formMutation(answer: () => Promise<unknown>) {
-	return answer as unknown as FormMutation<{ name: string }>;
+function formMutation<Values = { name: string }>(
+	answer: () => Promise<unknown>,
+) {
+	return answer as unknown as FormMutation<Values>;
 }
 
 describe("SendouForm", () => {
 	beforeEach(() => {
-		mockFetcherData = undefined;
-		mockFetcherSubmit.mockClear();
+		submitAnswer = undefined;
+		submitMutation.mockClear();
 	});
 
 	describe("basic form rendering", () => {
@@ -321,6 +316,7 @@ describe("SendouForm", () => {
 						brackets: [{ startTime: CHICAGO_TEN_AM }],
 					}}
 					timeZone={timeZone}
+					mutation={submitMutation as never}
 					onApply={withOnApply ? onApply : undefined}
 				>
 					<FormField name="zone" />
@@ -357,13 +353,13 @@ describe("SendouForm", () => {
 
 			await screen.getByRole("button", { name: "Submit" }).click();
 
-			const submitted = mockFetcherSubmit.mock.calls[0][0];
-			expect(submitted.startTime.toISOString()).toBe(
-				CHICAGO_TEN_AM.toISOString(),
-			);
-			expect(submitted.brackets[0].startTime.toISOString()).toBe(
-				CHICAGO_TEN_AM.toISOString(),
-			);
+			expect(submitMutation).toHaveBeenCalledWith({
+				zone: "America/Chicago",
+				startTime: CHICAGO_TEN_AM.toISOString(),
+				brackets: [
+					expect.objectContaining({ startTime: CHICAGO_TEN_AM.toISOString() }),
+				],
+			});
 		});
 
 		test("keeps a venue time that falls in the browser's spring-forward hour", async () => {
@@ -880,13 +876,14 @@ describe("SendouForm", () => {
 
 	describe("server error fallback", () => {
 		test("shows fallback error when server returns error for field without DOM element", async () => {
-			mockFetcherData = {
+			submitAnswer = {
 				fieldErrors: { hiddenField: "forms:errors.required" },
 			};
 
 			const screen = await renderForm(SINGLE_TEXT_FIELD, {
 				defaultValues: { name: "Test" },
 			});
+			await screen.getByRole("button", { name: "Submit" }).click();
 
 			await expect
 				.element(screen.getByText("This field is required (hiddenField)"))
@@ -894,26 +891,32 @@ describe("SendouForm", () => {
 		});
 
 		test("does not show fallback error when server error has corresponding DOM element", async () => {
-			mockFetcherData = {
+			submitAnswer = {
 				fieldErrors: { name: "forms:errors.required" },
 			};
 
 			const screen = await renderForm(SINGLE_TEXT_FIELD, {
 				defaultValues: { name: "Test" },
 			});
+			await screen.getByRole("button", { name: "Submit" }).click();
 
-			const fallbackError = screen.getByTestId("fallback-form-error");
-			await expect.element(fallbackError).not.toBeInTheDocument();
+			await expect
+				.element(screen.getByText("This field is required"))
+				.toBeVisible();
+			await expect
+				.element(screen.getByTestId("fallback-form-error"))
+				.not.toBeInTheDocument();
 		});
 
 		test("does not show fallback error for an error of an array as a whole", async () => {
-			mockFetcherData = {
+			submitAnswer = {
 				fieldErrors: { members: "forms:errors.required" },
 			};
 
 			const screen = await renderForm(FIELDSET_ARRAY, {
 				defaultValues: { members: [{ name: "Alice" }] },
 			});
+			await screen.getByRole("button", { name: "Submit" }).click();
 
 			await expect
 				.element(screen.getByText("This field is required"))
@@ -1073,7 +1076,7 @@ describe("SendouForm", () => {
 	});
 
 	describe("onApply callback", () => {
-		test("calls onApply with form values instead of fetcher.submit", async () => {
+		test("calls onApply with the form values instead of the mutation", async () => {
 			const onApply = vi.fn();
 
 			const screen = await render(() => (
@@ -1176,14 +1179,13 @@ describe("SendouForm", () => {
 	});
 
 	describe("address search field", () => {
-		// the search loads its results with a plain fetch, not a fetcher
 		beforeEach(() => {
 			const realFetch = window.fetch;
 			const fetchSpy = vi
 				.spyOn(window, "fetch")
 				.mockImplementation((input, init) =>
 					String(input).startsWith(CALENDAR_VENUE_SEARCH_ROUTE)
-						? Promise.resolve(Response.json(mockFetcherData ?? null))
+						? Promise.resolve(Response.json(venueSearchAnswer ?? null))
 						: realFetch(input, init),
 				);
 
@@ -1197,7 +1199,7 @@ describe("SendouForm", () => {
 			"550 10th Street, 94607 Oakland, California, United States";
 
 		test("shows the picked place's address in the trigger, not its name", async () => {
-			mockFetcherData = {
+			venueSearchAnswer = {
 				query: "oakland",
 				results: [
 					{
@@ -1259,7 +1261,7 @@ describe("SendouForm", () => {
 
 		test("shows results for a query cut to the longest one searched", async () => {
 			const longQuery = "oakland ".repeat(40).trim();
-			mockFetcherData = {
+			venueSearchAnswer = {
 				query: longQuery.slice(0, 200),
 				results: [
 					{
@@ -1306,12 +1308,19 @@ describe("SendouForm", () => {
 		});
 
 		test("ties the address's error to the address input entered by hand", async () => {
-			mockFetcherData = {
-				fieldErrors: { venue: "forms:errors.required" },
-			};
-			const { screen } = await renderAddressForm();
+			submitAnswer = { fieldErrors: { venue: "forms:errors.required" } };
+			const screen = await render(() => (
+				<SendouForm
+					schema={ADDRESS_SEARCH}
+					mutation={submitMutation as never}
+					defaultValues={{ venue: OAKLAND_VALUE }}
+				>
+					<FormField name="venue" />
+				</SendouForm>
+			));
 
 			await userEvent.click(screen.getByTestId("address-entry-mode-button"));
+			await screen.getByRole("button", { name: "Submit" }).click();
 
 			const address = screen.getByLabelText("Venue address");
 			await expect
@@ -1342,7 +1351,11 @@ describe("SendouForm", () => {
 		});
 
 		test("tells when the search is unavailable", async () => {
-			mockFetcherData = { query: "oakland", results: [], isUnavailable: true };
+			venueSearchAnswer = {
+				query: "oakland",
+				results: [],
+				isUnavailable: true,
+			};
 			const screen = await renderForm(ADDRESS_SEARCH);
 
 			await userEvent.click(screen.getByLabelText("Venue address"));
@@ -2181,6 +2194,7 @@ describe("SendouForm", () => {
 						schema={STEPS_SCHEMA}
 						steps={STEPS}
 						defaultValues={defaultValues}
+						mutation={submitMutation as never}
 						submitOnEveryStep={options?.submitOnEveryStep}
 						onApply={options?.onApply}
 					>
@@ -2310,11 +2324,13 @@ describe("SendouForm", () => {
 		});
 
 		test("switches to the step of a field the server returned an error for", async () => {
-			mockFetcherData = { fieldErrors: { bio: "forms:errors.required" } };
+			submitAnswer = { fieldErrors: { name: "forms:errors.required" } };
 
 			const screen = await renderStepsForm({ name: "Test", bio: "Bio" });
+			await userEvent.click(screen.getByTestId("form-next-step-button"));
+			await userEvent.click(screen.getByRole("button", { name: "Submit" }));
 
-			await expect.element(screen.getByLabelText("Bio")).toBeVisible();
+			await expect.element(screen.getByLabelText("Name")).toBeVisible();
 			await expect
 				.element(screen.getByText("This field is required"))
 				.toBeVisible();

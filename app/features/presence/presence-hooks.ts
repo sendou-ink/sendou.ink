@@ -140,7 +140,7 @@ export function useOwnPresence() {
 
 /**
  * The user's choice and the status shown on their own dot, both accessors. A picked choice shows at
- * once and is saved with a plain `fetch`, so no loader revalidates: the server then tells the change
+ * once and is saved with a plain `fetch`, so no query revalidates: the server then tells the change
  * over the events connection, which wins from there on.
  */
 export function useOwnPresenceChoice() {

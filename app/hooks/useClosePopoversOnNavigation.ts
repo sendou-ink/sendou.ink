@@ -1,5 +1,5 @@
 import { createEffect, onSettled } from "solid-js";
-import { useLocationKey } from "~/glue/location-key";
+import { useLocationKey } from "~/hooks/useLocationKey";
 import { DESKTOP_LAYOUT_QUERY, MOBILE_LAYOUT_QUERY } from "./useLayoutSize";
 
 /**

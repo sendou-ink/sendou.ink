@@ -6,6 +6,7 @@ import {
 	For,
 } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
+import { initialCheckedAttribute } from "~/components/elements/initial-checked-attribute";
 import { SendouPopover } from "~/components/elements/Popover";
 import { SendouSwitch } from "~/components/elements/Switch";
 import {
@@ -19,7 +20,6 @@ import { FormWithConfirm } from "~/components/FormWithConfirm";
 import { Image } from "~/components/Image";
 import { MapPool } from "~/features/map-list-generator/core/map-pool";
 import { SENDOUQ_MAP_POOL } from "~/features/match-profile/banned-maps";
-import { initialCheckedAttribute } from "~/glue/form-controls";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { modesShort } from "~/modules/in-game-lists/modes";
 import { stageIds } from "~/modules/in-game-lists/stage-ids";

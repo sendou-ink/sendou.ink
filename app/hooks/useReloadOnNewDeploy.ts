@@ -1,7 +1,7 @@
 import { type Accessor, createEffect } from "solid-js";
 import * as v from "valibot";
-import { staleBuild } from "~/glue/stale-build";
 import * as PersistedState from "~/modules/persisted-state/persisted-state";
+import { staleBuild } from "~/modules/server-functions/stale-build";
 import { GIT_COMMIT } from "~/utils/git-commit";
 
 const reloadedForCommitPersisted = PersistedState.define({
@@ -20,8 +20,8 @@ const staleBuildReloadedFromPersisted = PersistedState.define({
 
 /**
  * Reloads when the server reports a different build than this client's JS, since long-open revalidating
- * pages (SendouQ looking above all) would otherwise run old code against new loader data, or refuses a
- * server function call as an older build's (see `~/glue/stale-build`).
+ * pages (SendouQ looking above all) would otherwise run old code against new query data, or refuses a
+ * server function call as an older build's (see `~/modules/server-functions/stale-build`).
  * Waits while `canReload()` is false, like during a voice call a reload would drop.
  */
 export function useReloadOnNewDeploy(

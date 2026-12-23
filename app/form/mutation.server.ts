@@ -1,6 +1,5 @@
 /**
- * Mutation server functions, the level 2 counterpart of `defineAction`. They are defined in a feature's
- * `api/*-mutations.ts`, a module with `"use server"` at its top so the wrapper runs on the server as part of each
+ * Mutation server functions. They are defined in a feature's `api/*-mutations.ts`, a module with `"use server"` at its top so the wrapper runs on the server as part of each
  * function. Anyone can call a server function with any argument, whatever its TypeScript type says, so the wrapper
  * requires a logged in user and parses the argument with the schema before the handler runs.
  */

@@ -102,7 +102,7 @@ switch (command) {
 					`${request.queryCount} queries (${formatMs(request.queryDurationMs)})`.padEnd(
 						22,
 					),
-					`${request.path}${repeated}${errors}`,
+					`${request.path}${request.serverFunction ? `  ${request.serverFunction}` : ""}${repeated}${errors}`,
 				].join(" "),
 			);
 		}

@@ -1,38 +1,20 @@
 import { useLocation, useNavigate } from "@solidjs/router";
 import * as R from "remeda";
-import {
-	createEffect,
-	createMemo,
-	createSignal,
-	For,
-	onSettled,
-	Show,
-} from "solid-js";
+import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import { Alert } from "~/components/Alert";
-import { Avatar } from "~/components/Avatar";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouSection } from "~/components/elements/Section";
-import {
-	SendouTab,
-	SendouTabList,
-	SendouTabPanel,
-	SendouTabs,
-} from "~/components/elements/Tabs";
 import { Input } from "~/components/Input";
-import { Check, FileSearch, Trash2, X } from "~/components/icons/lucide";
+import { FileSearch, Trash2 } from "~/components/icons/lucide";
 import { Table } from "~/components/Table";
 import { useUser } from "~/features/auth/core/user";
-import { type Match, useMatches } from "~/glue/matches";
 import { useExternalStore } from "~/hooks/useExternalStore";
+import { type Match, useMatches } from "~/modules/page-routes/matches";
 import * as PersistedState from "~/modules/persisted-state/persisted-state";
 import * as SearchParams from "~/modules/search-params/search-params";
 import * as BrowserState from "../../core/BrowserState";
-import * as PageInspection from "../../core/PageInspection";
-import { useDevData } from "../../dev-tools-hooks";
 import type { DevApp } from "../../dev-tools-types";
-import { devUsersUrl } from "../../dev-tools-urls";
-import type { DevUsersResponse } from "../../routes/dev.users";
-import { CopyButton, DevChip, DevDisclosure, OpenInEditor } from "../DevUi";
+import { DevChip, DevDisclosure, OpenInEditor } from "../DevUi";
 import { JsonTree } from "../JsonTree";
 import styles from "./PageApp.module.css";
 
@@ -40,13 +22,11 @@ export const pageDevApp: DevApp = {
 	id: "page",
 	title: "Page",
 	description:
-		"What this page is made of: loader data, permissions, URL & storage",
+		"What this page is made of: its routes, your roles, URL & storage",
 	icon: () => <FileSearch />,
 	size: "lg",
 	Component: PageApp,
 };
-
-const LARGE_ROUTE_DATA_BYTES = 50 * 1024;
 
 const PARAM_STATUS_TONE = {
 	ok: "success",
@@ -58,227 +38,59 @@ const PARAM_STATUS_TONE = {
 
 function PageApp() {
 	return (
-		<SendouTabs defaultSelectedKey="data" padded={false}>
-			<SendouTabList>
-				<SendouTab id="data">Loader data</SendouTab>
-				<SendouTab id="permissions">Permissions</SendouTab>
-				<SendouTab id="state">URL & storage</SendouTab>
-			</SendouTabList>
-			<SendouTabPanel id="data" class={styles.panel}>
-				<LoaderDataTab />
-			</SendouTabPanel>
-			<SendouTabPanel id="permissions" class={styles.panel}>
-				<PermissionsTab />
-			</SendouTabPanel>
-			<SendouTabPanel id="state" class={styles.panel}>
-				<div class="stack md">
-					<UrlParamsSection />
-					<StorageSection />
-				</div>
-			</SendouTabPanel>
-		</SendouTabs>
-	);
-}
-
-function LoaderDataTab() {
-	const matches = useMatches();
-	const routes = createMemo(() =>
-		matches().map((match) => ({
-			id: match.id,
-			file: routeModuleFile(match),
-			data: match.loaderData,
-			bytes: PageInspection.jsonByteSize(match.loaderData),
-		})),
-	);
-	const totalBytes = () =>
-		routes().reduce((sum, route) => sum + route.bytes, 0);
-
-	return (
-		<div class="stack sm">
-			<p class="text-xs text-lighter">
-				{routes().length} matched routes,{" "}
-				{PageInspection.formatBytes(totalBytes())} of loader data as JSON
-			</p>
-			<For each={routes()} keyed={(route) => route.id}>
-				{(route) => (
-					<div class={styles.card}>
-						<DevDisclosure
-							summary={
-								<span class={styles.routeSummary}>
-									<RouteName id={route().id} file={route().file} />
-									<DevChip
-										tone={
-											route().bytes > LARGE_ROUTE_DATA_BYTES
-												? "warning"
-												: "neutral"
-										}
-									>
-										{PageInspection.formatBytes(route().bytes)}
-									</DevChip>
-								</span>
-							}
-						>
-							{route().data === undefined ? (
-								<span class="text-xs text-lighter">No loader</span>
-							) : (
-								<>
-									<div class="stack items-end">
-										<CopyButton
-											text={JSON.stringify(route().data, null, 2)}
-											label="Copy as JSON"
-										/>
-									</div>
-									<JsonTree value={route().data} />
-								</>
-							)}
-						</DevDisclosure>
-					</div>
-				)}
-			</For>
+		<div class="stack md">
+			<RoutesSection />
+			<RolesSection />
+			<UrlParamsSection />
+			<StorageSection />
 		</div>
 	);
 }
 
-function RouteName(props: { id: string; file: string | null }) {
-	return (
-		<span class={styles.routeName}>
-			<Show when={props.file} fallback={props.id}>
-				{(file) => <OpenInEditor file={file()}>{props.id}</OpenInEditor>}
-			</Show>
-		</span>
-	);
-}
-
-function PermissionsTab() {
-	const user = useUser();
+function RoutesSection() {
 	const matches = useMatches();
-	const found = createMemo(() =>
-		matches().flatMap((match) =>
-			PageInspection.findPermissions(match.loaderData).map((entry) => ({
-				...entry,
-				routeId: match.id,
-			})),
-		),
-	);
-
-	const userIdsKey = createMemo(() =>
-		[
-			...new Set(
-				found().flatMap((entry) => Object.values(entry.permissions).flat()),
-			),
-		]
-			.sort((a, b) => a - b)
-			.join(","),
-	);
-	const dev = useDevData<DevUsersResponse>();
-
-	createEffect(userIdsKey, (key) => {
-		if (key) void dev.load(devUsersUrl(key.split(",").map(Number)));
-	});
-
-	const userById = createMemo(
-		() => new Map(dev.data()?.users.map((row) => [row.id, row])),
-	);
 
 	return (
-		<div class="stack md">
-			<SendouSection title="Your global roles">
-				<p class="text-xs text-lighter">
-					Checked with requireRole() / useHasRole(), independent of the objects
-					below
-				</p>
-				<div class={styles.chips}>
-					{user()?.plusTier ? (
-						<DevChip tone="accent">+{user()?.plusTier}</DevChip>
-					) : null}
-					<For each={user()?.roles ?? []}>
-						{(role) => <DevChip tone="info">{role}</DevChip>}
-					</For>
-					{!user() ? <DevChip>Logged out</DevChip> : null}
-					{user() && user()?.roles.length === 0 && !user()?.plusTier ? (
-						<DevChip>None</DevChip>
-					) : null}
-				</div>
-			</SendouSection>
-
-			<SendouSection title="Per-object permissions">
-				<p class="text-xs text-lighter">
-					Every permissions object in this page's loader data. Admins bypass
-					them in production only. Not listed: grants open to a class of users
-					and checks on derived state, see docs/dev/permissions.md.
-				</p>
-				{found().length === 0 ? (
-					<p class="no-results">
-						No permissions objects in this page's loader data
-					</p>
-				) : null}
-				<For each={found()} keyed={(entry) => `${entry.routeId} ${entry.path}`}>
-					{(entry) => (
-						<div class="stack xs">
-							<div class="stack horizontal sm items-center flex-wrap">
-								<code>{entry().path}</code>
-								{entry().label ? <DevChip>{entry().label}</DevChip> : null}
-								<span class="text-xxs text-lighter ml-auto">
-									{entry().routeId}
-								</span>
-							</div>
-							<Table noRowHover>
-								<tbody>
-									<For each={Object.entries(entry().permissions)}>
-										{([name, ids]) => (
-											<tr>
-												<td>
-													<span class={styles.permissionName}>
-														{hasPermission(user()?.id, ids) ? (
-															<Check
-																class="text-success small-icon"
-																aria-label="You have it"
-															/>
-														) : (
-															<X
-																class="text-lighter small-icon"
-																aria-label="You lack it"
-															/>
-														)}
-														<code>{name}</code>
-													</span>
-												</td>
-												<td class="w-full">
-													{ids.length === 0 ? (
-														<span class="text-lighter">Nobody</span>
-													) : (
-														<div class={styles.chips}>
-															<For each={ids}>
-																{(id) => (
-																	<DevChip
-																		tone={
-																			id === user()?.id ? "success" : "neutral"
-																		}
-																	>
-																		<Show when={userById().get(id)}>
-																			{(holder) => (
-																				<Avatar user={holder()} size="xxxs" />
-																			)}
-																		</Show>
-																		{"\u00a0"}
-																		{userById().get(id)?.username ?? "User"}
-																		{` #${id}`}
-																	</DevChip>
-																)}
-															</For>
-														</div>
-													)}
-												</td>
-											</tr>
-										)}
-									</For>
-								</tbody>
-							</Table>
-						</div>
+		<SendouSection title="Matched routes">
+			<div class="stack xs">
+				<For each={matches()} keyed={(match) => match.id}>
+					{(match) => (
+						<span class={styles.routeName}>
+							<Show when={routeModuleFile(match())} fallback={match().id}>
+								{(file) => (
+									<OpenInEditor file={file()}>{match().id}</OpenInEditor>
+								)}
+							</Show>
+						</span>
 					)}
 				</For>
-			</SendouSection>
-		</div>
+			</div>
+		</SendouSection>
+	);
+}
+
+function RolesSection() {
+	const user = useUser();
+
+	return (
+		<SendouSection title="Your global roles">
+			<p class="text-xs text-lighter">
+				Checked with requireRole() / useHasRole(), independent of the
+				permissions of single objects
+			</p>
+			<div class={styles.chips}>
+				{user()?.plusTier ? (
+					<DevChip tone="accent">+{user()?.plusTier}</DevChip>
+				) : null}
+				<For each={user()?.roles ?? []}>
+					{(role) => <DevChip tone="info">{role}</DevChip>}
+				</For>
+				{!user() ? <DevChip>Logged out</DevChip> : null}
+				{user() && user()?.roles.length === 0 && !user()?.plusTier ? (
+					<DevChip>None</DevChip>
+				) : null}
+			</div>
+		</SendouSection>
 	);
 }
 
@@ -290,7 +102,6 @@ function UrlParamsSection() {
 	const location = useLocation();
 	const navigate = useNavigate();
 	const matches = useMatches();
-	// every search params write is a router navigation in the Solid build, none goes around it with `replaceState`
 	const search = () => location.search;
 	const [newKey, setNewKey] = createSignal("");
 	const [newValue, setNewValue] = createSignal("");
@@ -307,27 +118,12 @@ function UrlParamsSection() {
 			const folder = match.id.match(/^features\/([^/]+)\//)?.[1];
 			return folder ? [`app/features/${folder}/`] : [];
 		});
-		const routeLoaderSearchKeys = matches().flatMap((match) => {
-			const routeSearch = match.info?.search;
-			return typeof routeSearch === "object" ? [routeSearch.keys] : [];
-		});
 
 		return BrowserState.describeSearchParams({
 			search: search(),
 			definitions: SearchParams.definitionsForDevTools(),
 			isPageSource: (source) =>
 				featureFolders.some((folder) => source.startsWith(folder)),
-			// a route's loader reading a definition's params is declared as `searchKeys(definition)` in `routes.ts`
-			isRouteRevalidator: (definition) => {
-				const loaderKeys = definition.keys.filter(
-					(key) => definition.shape[key].loader,
-				);
-
-				return (
-					loaderKeys.length > 0 &&
-					routeLoaderSearchKeys.some((keys) => R.isDeepEqual(keys, loaderKeys))
-				);
-			},
 		});
 	});
 
@@ -396,8 +192,7 @@ function UrlParamsSection() {
 				>
 					<p class="text-xs text-lighter">
 						Loaded definitions of this page's features or declaring a param name
-						of the URL, but no mounted component reads them and no matched route
-						revalidates by them
+						of the URL, but no mounted component reads them
 					</p>
 					<For each={described().unused} keyed={definitionKey}>
 						{(definition) => (
@@ -481,14 +276,6 @@ function DefinitionParams(props: {
 						{props.definition.readers === 1 ? "reader" : "readers"}
 					</DevChip>
 				) : null}
-				{props.definition.revalidatesRoute ? (
-					<DevChip
-						tone="info"
-						title="A matched route exports its shouldRevalidate, loader params rerun the loader"
-					>
-						route loader
-					</DevChip>
-				) : null}
 				<Show when={props.definition.source}>
 					{(source) => (
 						<span class="ml-auto">
@@ -513,7 +300,7 @@ function DefinitionParams(props: {
 	);
 }
 
-/** The definition's variable name read from its served module, `…` while that loads (React's Suspense fallback). */
+/** The definition's variable name read from its served module, `…` while that loads . */
 function DefinitionName(props: {
 	declaredAt: DescribedDefinition["declaredAt"];
 	fallback: string;
@@ -567,12 +354,6 @@ function ParamRow(props: {
 		<tr>
 			<td class="whitespace-nowrap">
 				<code>{props.param.key}</code>
-				{props.param.isLoaderParam ? (
-					<span class="text-xxs text-lighter" title="Changing it runs loaders">
-						{" "}
-						loader
-					</span>
-				) : null}
 			</td>
 			<td>
 				<DevChip tone={PARAM_STATUS_TONE[props.param.status]}>
@@ -751,10 +532,6 @@ function StorageSection() {
 			) : null}
 		</SendouSection>
 	);
-}
-
-function hasPermission(userId: number | undefined, ids: number[]) {
-	return userId !== undefined && ids.includes(userId);
 }
 
 /** The module file of the route a match renders. */

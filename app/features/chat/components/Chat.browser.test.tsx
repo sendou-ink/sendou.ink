@@ -1912,6 +1912,39 @@ describe("Chat", () => {
 				.toHaveAttribute("href", "/to/1/matches/2");
 		});
 
+		test.each([
+			{ why: "bare link", path: "/to/41", expected: "/to/41/info" },
+			{
+				why: "link to one of its pages",
+				path: "/to/42/join?code=abc",
+				expected: "/to/42/join?code=abc",
+			},
+		])(
+			"a tournament card's title leads where the link does ($why)",
+			async ({ path, expected }) => {
+				serveEmbed({
+					type: "tournament",
+					name: "Squid Sprint 19",
+					logoUrl: "/static-assets/img/logo.png",
+					startsAt: 1_900_000_000,
+					teamsCount: 12,
+					status: "UPCOMING",
+				});
+				const screen = await renderChat(
+					[createMessage({ contents: `join ${Config.siteDomain}${path}` })],
+					{},
+				);
+
+				await expect
+					.element(
+						screen
+							.getByTestId("chat-link-embeds")
+							.getByRole("link", { name: "Squid Sprint 19" }),
+					)
+					.toHaveAttribute("href", expected);
+			},
+		);
+
 		test("a match card takes the same space loading as loaded", async () => {
 			let finishLoading = () => {};
 			const until = new Promise<void>((resolve) => {

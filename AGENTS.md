@@ -9,7 +9,7 @@
 - note: any formatting issue (such as tabs vs. spaces) can be resolved by running the `pnpm run biome:fix` command
 - typical way to structure pure logic is into Modules divided by logical domains which are imported with the "* as Module" import and then used like so "Module.foo()". A module file starts with a JSDoc block above its imports explaining what the module is about as a whole (see `app/features/scrims/core/Scrim.ts`), and its exported functions always need JSDoc.
 - non-exported functions typically do not need JSDoc or at least it can be kept short
-- more topic docs live in `docs/site/src/content/docs/dev/` — notably [architecture.mdx](./docs/site/src/content/docs/dev/architecture.mdx) (feature folder layout), [request-flow.mdx](./docs/site/src/content/docs/dev/request-flow.mdx) (one request followed through every layer), [permissions.mdx](./docs/site/src/content/docs/dev/permissions.mdx) (authorization: global roles via `requireRole()`/`useHasRole()`, per-object `permissions` computed in repositories), [overlays.mdx](./docs/site/src/content/docs/dev/overlays.mdx) (popovers, menus, selects and dialogs: the floating layer, scroll lock and mobile keyboard handling) and [solid.mdx](./docs/site/src/content/docs/dev/solid.mdx) (Solid rules for this codebase, the glue and leaving it route by route)
+- more topic docs live in `docs/site/src/content/docs/dev/` — notably [architecture.mdx](./docs/site/src/content/docs/dev/architecture.mdx) (feature folder layout), [request-flow.mdx](./docs/site/src/content/docs/dev/request-flow.mdx) (one request followed through every layer), [permissions.mdx](./docs/site/src/content/docs/dev/permissions.mdx) (authorization: global roles via `requireRole()`/`useHasRole()`, per-object `permissions` computed in repositories), [overlays.mdx](./docs/site/src/content/docs/dev/overlays.mdx) (popovers, menus, selects and dialogs: the floating layer, scroll lock and mobile keyboard handling) and [solid.mdx](./docs/site/src/content/docs/dev/solid.mdx) (Solid rules for this codebase, loading and changing data with queries and mutations)
 
 ## Commands
 
@@ -59,7 +59,7 @@
 
 ## Showing a user
 
-- wrap a user in `<UserCard>` (`~/features/user-card/components/UserCard`, its loader spreads `UserCardRepository.findAllByUserIds(Cached)`, or a page moved to lazy cards asks the tab's `UserCardsProvider` for them with `useUserCards(ids)`, as the SendouQ match does) when the viewer is sizing them up: people they might play with or against (SendouQ, lobbies, scrims, LFG, match and tournament rosters), people they judge (plus voting/suggestions, seeding) and pages about people (team members, streams, profile). Give its `<Avatar>` the private note `sentiment` so it shows, and `withStatus` for their live status dot only where the existing usages have it
+- wrap a user in `<UserCard>` (`~/features/user-card/components/UserCard`, its query spreads `UserCardRepository.findAllByUserIds(Cached)`, or the page asks the tab's `UserCardsProvider` for them with `useUserCards(ids)`, as the SendouQ match does) when the viewer is sizing them up: people they might play with or against (SendouQ, lobbies, scrims, LFG, match and tournament rosters), people they judge (plus voting/suggestions, seeding) and pages about people (team members, streams, profile). Give its `<Avatar>` the private note `sentiment` so it shows, and `withStatus` for their live status dot only where the existing usages have it
 - link straight to the user page (`<UserLink>` or `userPage()`) when the name is a credit (author, organizer, creator, reporter), part of a record (results tables, leaderboards, season history, audit logs), navigation (own account, sidebar, search) or on admin/dev pages
 - `withMutualFriends` only where the existing usages have it
 
@@ -73,12 +73,14 @@
 
 ## Routing
 
-- page routes are `page()` entries in `app/routes.ts`. A route module (`routes/x.tsx`) default exports the page (rendering `props.children` where child routes go) and may export `handle`, `meta` and `ErrorBoundary`; it never exports a loader or action
-- its loader (`loaders/x.server.ts`) and action (`actions/x.server.ts`) are reached through the route's `"use server"` module `routes/x.remote.ts`, whose `load`/`act` call them via `runLoader`/`runAction` (`~/glue/remote.server`). The `search` of the `page()` entry names the search params the loader reads (`"none"`, `"all"` or `searchKeys(definition)`), so other params change without refetching it
-- components read the data with `useLoaderData<typeof loader>()` / `useMatches()` (`~/glue/matches`); never destructure loader data
-- server code takes `redirect` and the loader/action/middleware types from `~/utils/http`, never from a router package
+- page routes are `page()` entries in `app/routes.ts` (`~/modules/page-routes/page`). A route module (`routes/x.tsx`) default exports the page (rendering `props.children` where child routes go) and may export `handle` and `ErrorBoundary`
+- a page reads its data through `query()` functions of the feature's `api/x-queries.ts`: the `page()` entry's `preload` starts them and the component reads them with `createMemo(() => queries.x(props.params.id))`. Writes are the mutations of `api/x-mutations.ts`, each naming the queries it changed in `reload({ revalidate })` or `redirect(url, { revalidate })`
+- anyone can call a query or mutation with anything: it checks its arguments and authorizes itself, whatever the page calling it did
+- title and preview tags are set with `useMetaTags(() => ({ … }))` (`~/hooks/useMetaTags`) in the page
+- a page kept live names its queries with `useLiveQueries([queries.x.key])` (`~/features/chat/chat-hooks`) and subscribes to its topic with `useEventsTopic` (`~/features/events/events-hooks`)
+- server code takes `redirect` and the middleware types from `~/utils/http`, never from a router package
 - resource routes (modules exporting a handler per HTTP method, `GET`, `POST`…: the public API, `/sse`, auth callbacks…) are entries of `resourceRoutes` in `app/resource-routes.server.ts`, with their pattern also listed in `RESOURCE_PATTERNS` (or `DEV_RESOURCE_PATTERNS`) of `app/routes.ts` (the type check catches a mismatch); the same file's `pageMiddleware` lists the middleware of page routes that need one. `resourceRoutesMiddleware` (`app/modules/resource-routes/`) serves them, tests call their handlers with `callHandler` (`~/utils/Test`)
-- `app/glue/` emulates React Router's loader/action model on Solid server functions: don't add glue that reimplements what Solid's router or server functions provide natively (single-flight etc.); new code moves toward native Solid primitives, see "Leaving the glue" in [solid.mdx](./docs/site/src/content/docs/dev/solid.mdx)
+- don't reimplement what Solid's router or server functions provide natively (single-flight mutations, query caching, preloading, revalidation keys), see "Data and mutations" in [solid.mdx](./docs/site/src/content/docs/dev/solid.mdx)
 
 ## Search params
 
@@ -120,7 +122,7 @@
 ## Unit testing
 
 - library used for unit testing is Vitest
-- Vitest browser mode can be used to write tests for components: `*.browser.test.tsx` files mount with `render(() => <C />, { loaderData, user, path, wrapper })` (or `renderRoutes` for a route tree) from `~/utils/test-render` and query through the Vitest locators it returns. Reads lag writes, so `flush()` after a synchronous interaction before asserting. A Solid diagnostic printed during a test fails it
+- Vitest browser mode can be used to write tests for components: `*.browser.test.tsx` files mount with `render(() => <C />, { user, path, wrapper })` (or `renderRoutes` for a route tree) from `~/utils/test-render` and query through the Vitest locators it returns. Reads lag writes, so `flush()` after a synchronous interaction before asserting. A Solid diagnostic printed during a test fails it
 - name a test after the behaviour it establishes, with no `"should "` prefix (`test("returns null for an unknown id")`)
 - `describe` takes the bare function name, except for files consumed through a `* as Module` import, where it takes `Module.fn` — the way callers write it
 - when a test is `input -> expected output` with no setup, make it a `test.each` table rather than a run of near-identical `test` blocks; give every row a short label (`$why`, `%s`) so a failure names the case

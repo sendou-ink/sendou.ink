@@ -10,6 +10,7 @@ import { resolveNotifications } from "~/features/notifications/core/resolve.serv
 import * as SQGroupRepository from "~/features/sendouq/SQGroupRepository.server";
 import * as TeamRepository from "~/features/team/TeamRepository.server";
 import { getMemberRoleType } from "~/features/team/team-utils";
+import { tournamentLandingPage } from "~/features/tournament/tournament-urls";
 import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import {
 	clearTournamentDataCache,
@@ -53,17 +54,14 @@ import {
 	tournamentUserSchema,
 	updateMapPoolSchema,
 } from "../tournament-schemas";
-import {
-	tournamentLandingPage,
-	validateCanJoinTeam,
-} from "../tournament-utils";
+import { validateCanJoinTeam } from "../tournament-utils";
 import { tournamentTeamNameTaken } from "../tournament-utils.server";
 import * as queries from "./tournament-queries";
 
-/** What a change to a team's registration refreshes: the tournament (its teams) and the register page. */
+/** What a change to a team's registration refreshes: the tournament and the pages showing its teams' rosters. */
 const REGISTRATION_KEYS = [
 	...queries.TOURNAMENT_LAYOUT_KEYS,
-	queries.tournamentRegistration.key,
+	...queries.TOURNAMENT_ROSTER_KEYS,
 ];
 
 /** Saves the tournament to the user's calendar, up to `TOURNAMENT.MAX_SAVED_COUNT` upcoming ones. */
@@ -182,7 +180,10 @@ export const joinTeam = defineMutation(
 		return redirect(
 			tournament.registrationOpen
 				? tournamentRegisterPage(tournamentId)
-				: tournamentLandingPage(tournament),
+				: tournamentLandingPage({
+						tournamentId: tournament.ctx.id,
+						status: tournament.status,
+					}),
 			{ revalidate: REGISTRATION_KEYS },
 		);
 	},

@@ -12,12 +12,12 @@ import { CompGraphic } from "~/features/img-export/components/CompGraphic";
 import { ImageExportDialog } from "~/features/img-export/components/ImageExportDialog";
 import { createSeededSignal } from "~/hooks/seeded-signal";
 import { useHydrated } from "~/hooks/useHydrated";
+import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
-import type { MetaFunction } from "~/utils/http";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { COMP_ANALYZER_URL, navIconUrl } from "~/utils/urls";
-import { metaTags, ogPageImage } from "../../../utils/remix";
+import { ogPageImage } from "../../../utils/remix";
 import { MAX_WEAPONS } from "../comp-analyzer-constants";
 import {
 	useCategorization,
@@ -36,17 +36,6 @@ import { WeaponGrid } from "../components/WeaponGrid";
 import * as DamageCombos from "../core/DamageCombos";
 import styles from "./comp-analyzer.module.css";
 
-export const meta: MetaFunction = (args) => {
-	return metaTags({
-		title: "Composition Analyzer",
-		ogTitle: "Splatoon 3 composition analyzer",
-		image: ogPageImage("comp-analyzer"),
-		location: args.location,
-		description:
-			"Analyze team compositions and discover damage combo synergies between weapons in Splatoon 3.",
-	});
-};
-
 export const handle: SendouRouteHandle = {
 	i18n: ["weapons", "analyzer"],
 	breadcrumb: () => ({
@@ -57,6 +46,13 @@ export const handle: SendouRouteHandle = {
 };
 
 export default function CompAnalyzerShell() {
+	useMetaTags(() => ({
+		title: "Composition Analyzer",
+		ogTitle: "Splatoon 3 composition analyzer",
+		image: ogPageImage("comp-analyzer"),
+		description:
+			"Analyze team compositions and discover damage combo synergies between weapons in Splatoon 3.",
+	}));
 	const isHydrated = useHydrated();
 
 	return (

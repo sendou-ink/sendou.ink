@@ -1,5 +1,6 @@
 import type { Tables } from "~/db/tables";
 import type { TierName } from "~/features/mmr/mmr-constants";
+import type { TournamentStatus } from "~/features/tournament/tournament-urls";
 import type { UserCardData } from "~/features/user-card/user-card-types";
 import type { MainWeaponId, ModeShort } from "~/modules/in-game-lists/types";
 import type { CommonUser } from "~/utils/kysely.server";
@@ -101,7 +102,7 @@ export type LinkEmbedData =
 			/** databaseTimestamp */
 			startsAt: number;
 			teamsCount: number;
-			status: LinkEmbedStatus;
+			status: TournamentStatus;
 	  }
 	| {
 			type: "tournamentTeam";
@@ -109,6 +110,7 @@ export type LinkEmbedData =
 			logoUrl: string;
 			seed: number | null;
 			tournamentName: string;
+			tournamentStatus: TournamentStatus;
 			members: CommonUser[];
 	  }
 	| {
@@ -117,7 +119,7 @@ export type LinkEmbedData =
 			logoUrl: string;
 			roundName: string | null;
 			bracketName: string;
-			status: LinkEmbedStatus;
+			status: TournamentStatus;
 			teams: [LinkEmbedMatchTeam, LinkEmbedMatchTeam];
 	  }
 	| {
@@ -135,7 +137,7 @@ export type LinkEmbedData =
 			/** Sets played out of every set of the bracket (those still waiting for their teams included), byes left out. */
 			setsDone: number;
 			setsTotal: number;
-			status: LinkEmbedStatus;
+			status: TournamentStatus;
 	  }
 	| {
 			type: "userSeasons";
@@ -168,6 +170,7 @@ export type LinkEmbedData =
 			nextEvent: {
 				name: string;
 				tournamentId: number | null;
+				tournamentStatus: TournamentStatus | null;
 				eventId: number;
 				/** databaseTimestamp */
 				startsAt: number;
@@ -199,7 +202,7 @@ export type LinkEmbedData =
 			startsAt: number;
 			playerCount: number;
 			roomSize: number;
-			status: LinkEmbedStatus;
+			status: TournamentStatus;
 	  }
 	| {
 			type: "article";
@@ -235,8 +238,6 @@ export type LinkEmbedData =
 			ownerCount: number;
 			organizationName: string | null;
 	  };
-
-type LinkEmbedStatus = "UPCOMING" | "ONGOING" | "FINISHED";
 
 interface LinkEmbedSendouQGroup {
 	teamName: string | null;
@@ -309,7 +310,7 @@ export interface RouteChatRoomInput {
 	embedded?: boolean;
 }
 
-/** A room the current route surfaces to the viewer, from its loader's `chatRooms`, arriving with everything the chat opens with. */
+/** A room the current route surfaces to the viewer, from its `page()` entry's `chatRooms`, arriving with everything the chat opens with. */
 export interface RouteChatRoom extends Omit<RouteChatRoomInput, "roomId"> {
 	room: ChatRoomListItem;
 	/** Latest messages oldest first; `null` for a room only listed, whose history is fetched when opened. */

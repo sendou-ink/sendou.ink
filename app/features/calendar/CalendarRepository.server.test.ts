@@ -14,7 +14,7 @@ import { db } from "~/db/sql";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
-import { calendarEventPage, tournamentPage } from "~/utils/urls";
+import { calendarEventPage, tournamentInfoPage } from "~/utils/urls";
 import * as CalendarRepository from "./CalendarRepository.server";
 
 const users = UserFactory.pool();
@@ -468,7 +468,7 @@ describe("findAllUpcomingWithVenue", () => {
 		expect(lan.venue).toEqual(venue);
 	});
 
-	test("links a tournament's venue to the tournament page", async () => {
+	test("links a tournament's venue to the tournament's info page before the start", async () => {
 		const tournament = await TournamentFactory.create({
 			authorId: authorId(),
 			startTimes: [dateToDatabaseTimestamp(add(new Date(), { days: 2 }))],
@@ -477,7 +477,7 @@ describe("findAllUpcomingWithVenue", () => {
 
 		const [lan] = await CalendarRepository.findAllUpcomingWithVenue();
 
-		expect(lan.url).toBe(tournamentPage(tournament.id));
+		expect(lan.url).toBe(tournamentInfoPage(tournament.id));
 	});
 
 	describe("multi-day tournaments", () => {

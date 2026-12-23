@@ -57,7 +57,7 @@ type SidebarFriend = {
 	/** Mutual friend rather than a team member shown alongside them. */
 	isFriend: boolean;
 	isPinned: boolean;
-	/** Status when the loader ran, the client orders by the live one once it knows it. */
+	/** Status when the query ran, the client orders by the live one once it knows it. */
 	presence: PresenceStatus;
 };
 

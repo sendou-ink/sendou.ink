@@ -5,8 +5,8 @@ import type { CustomFieldRenderProps } from "~/form";
 import { FormField } from "~/form/FormField";
 import { SendouForm } from "~/form/SendouForm";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import { addPostImages } from "../api/helpdesk-mutations";
 import { addPostImagesSchema } from "../helpdesk-schemas";
-import { helpdeskPostPage } from "../helpdesk-urls";
 import styles from "./HelpdeskAddPostImages.module.css";
 import { HelpdeskImagesFormField } from "./HelpdeskImagesFormField";
 
@@ -36,7 +36,8 @@ export function HelpdeskAddPostImages(props: {
 				>
 					<SendouForm
 						schema={addPostImagesSchema}
-						action={helpdeskPostPage(props.postId)}
+						mutation={addPostImages}
+						defaultValues={{ postId: props.postId }}
 						submitButtonText={t("helpdesk:post.addImages")}
 						submitButtonTestId="helpdesk-add-images-submit"
 						hideSubmitButtonWhen={(values) => !values.images?.length}

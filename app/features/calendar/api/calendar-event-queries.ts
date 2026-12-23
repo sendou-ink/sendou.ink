@@ -3,6 +3,7 @@ import * as v from "valibot";
 import { requireUser } from "~/features/auth/core/user.server";
 import * as Badges from "~/features/badges/core/Badges.server";
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
+import { tournamentLandingPage } from "~/features/tournament/tournament-urls";
 import {
 	isTournamentVisible,
 	tournamentData,
@@ -18,7 +19,6 @@ import type { SearchParamsValues } from "~/modules/search-params/search-params";
 import { redirect } from "~/utils/http";
 import { notFound, notFoundIfNullish } from "~/utils/remix.server";
 import { id } from "~/utils/schema";
-import { tournamentPage } from "~/utils/urls";
 import * as CalendarRepository from "../CalendarRepository.server";
 import type { calendarNewSearchParams } from "../calendar-search-params";
 import * as EventOrganizations from "../core/EventOrganizations.server";
@@ -44,7 +44,12 @@ export const calendarEvent = query(async (eventId: string) => {
 	);
 
 	if (event.tournamentId) {
-		throw redirect(tournamentPage(event.tournamentId));
+		throw redirect(
+			tournamentLandingPage({
+				tournamentId: event.tournamentId,
+				status: event.tournamentStatus,
+			}),
+		);
 	}
 
 	return {

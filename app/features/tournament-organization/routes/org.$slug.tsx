@@ -40,6 +40,7 @@ import { TierPill } from "~/components/TierPill";
 import { UserLink } from "~/components/UserLink";
 import { useUser } from "~/features/auth/core/user";
 import { BadgeDisplay } from "~/features/badges/components/BadgeDisplay";
+import { tournamentLandingPage } from "~/features/tournament/tournament-urls";
 import { BannedUsersList } from "~/features/tournament-organization/components/BannedPlayersList";
 import {
 	tournamentOrganizationEditPage,
@@ -61,7 +62,6 @@ import {
 	calendarEventPage,
 	navIconUrl,
 	smallImageUrl,
-	tournamentPage,
 } from "~/utils/urls";
 import * as mutations from "../api/organization-mutations";
 import type {
@@ -758,7 +758,10 @@ function EventInfo(props: {
 			<a
 				href={
 					props.event.tournamentId
-						? tournamentPage(props.event.tournamentId)
+						? tournamentLandingPage({
+								tournamentId: props.event.tournamentId,
+								status: props.event.tournamentStatus,
+							})
 						: calendarEventPage(props.event.eventId)
 				}
 				class={styles.eventInfo}

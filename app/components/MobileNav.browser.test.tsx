@@ -1,8 +1,12 @@
-import type { ParentProps } from "solid-js";
+import { query } from "@solidjs/router";
+import { createMemo, type ParentProps } from "solid-js";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { LoggedInUser } from "~/features/auth/core/user";
-import { type LazyRouteModule, page as pageRoute } from "~/glue/route-table";
+import {
+	type LazyRouteModule,
+	page as pageRoute,
+} from "~/modules/page-routes/page";
 import { render, renderRoutes } from "~/utils/test-render";
 import { PRESENCE_CHOICE_ROUTE } from "~/utils/urls";
 import { MobileNav } from "./MobileNav";
@@ -131,7 +135,16 @@ describe("MobileNav", () => {
 	test("a picked page's item shows a spinner and the menu closes once the page is shown", async () => {
 		const suffix = ++routeCount;
 		const { promise: buildsLoaded, resolve: finishLoadingBuilds } =
-			Promise.withResolvers<Record<string, never>>();
+			Promise.withResolvers<string>();
+		const buildsQuery = query(
+			() => buildsLoaded,
+			`mobile-nav-builds-${suffix}`,
+		);
+		function BuildsPage() {
+			const title = createMemo(() => buildsQuery());
+
+			return <p>{title()}</p>;
+		}
 		await renderRoutes([
 			{
 				path: "/",
@@ -149,7 +162,6 @@ describe("MobileNav", () => {
 						pattern: "/builds",
 						module: routeModule(BuildsPage),
 						component: BuildsPage,
-						remote: { load: () => buildsLoaded },
 					}),
 				],
 			},
@@ -163,17 +175,13 @@ describe("MobileNav", () => {
 		await expect.element(buildsLink).toHaveAttribute("aria-busy", "true");
 		await expect.element(panel).toBeVisible();
 
-		finishLoadingBuilds({});
+		finishLoadingBuilds("Builds page");
 
 		await expect.element(page.getByText("Builds page")).toBeVisible();
 		await expect.element(panel).not.toBeInTheDocument();
 		expect(document.querySelector("[aria-busy]")).toBeNull();
 	});
 });
-
-function BuildsPage() {
-	return <p>Builds page</p>;
-}
 
 function routeModule(component: () => unknown): LazyRouteModule {
 	const module = { default: component } as Awaited<ReturnType<LazyRouteModule>>;

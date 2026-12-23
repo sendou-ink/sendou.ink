@@ -41,7 +41,7 @@ export async function holdRequests(
 	};
 }
 
-/** What the router has in flight, e.g. `nav:loading:/badges/1 | fetcher[x]:loading:/notifications/seen`, empty when idle. */
+/** What the router has in flight, e.g. `nav:loading:/badges/1 | mutations:1`, empty when idle. */
 export async function routerInFlight(page: Page) {
 	const busy = await page
 		.getByTestId("hydrated")
@@ -50,7 +50,7 @@ export async function routerInFlight(page: Page) {
 	return busy ?? "";
 }
 
-/** A reload of the front page's loader data: a server function read. */
+/** A reload of the front page's data: a server function read. */
 export function isFrontPageDataReload(_request: Request, url: URL) {
 	return url.pathname.startsWith("/_server/data/");
 }

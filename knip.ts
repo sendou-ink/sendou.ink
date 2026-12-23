@@ -22,7 +22,7 @@ const config = {
 		"app/features/*/routes/**/*.{ts,tsx}!",
 		// the app's entries, named in vite.config.ts
 		"app/{App,Document,client-setup,middleware.server,server-setup.server,server-render-setup.server}.{ts,tsx}!",
-		"app/glue/server-functions-setup.server.ts!",
+		"app/modules/server-functions/server-functions-setup.server.ts!",
 		"migrations/**/*.ts!",
 		"scripts/**/*.{js,cjs,mjs,jsx,ts,cts,mts,tsx}!",
 		// runs the e2e suite (also excluded from the production project below)

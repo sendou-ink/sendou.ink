@@ -1,8 +1,12 @@
-import type { ParentProps } from "solid-js";
+import { query } from "@solidjs/router";
+import { createMemo, type ParentProps } from "solid-js";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { LoggedInUser } from "~/features/auth/core/user";
-import { type LazyRouteModule, page as pageRoute } from "~/glue/route-table";
+import {
+	type LazyRouteModule,
+	page as pageRoute,
+} from "~/modules/page-routes/page";
 import { render, renderRoutes } from "~/utils/test-render";
 import { TopNavMenus } from "./TopNavMenus";
 
@@ -27,11 +31,17 @@ afterEach(async () => {
 	await page.viewport(viewportBefore.width, viewportBefore.height);
 });
 
-/** The top nav with a Builds page whose loader waits until `finishLoadingBuilds` is called. */
+/** The top nav with a Builds page whose query waits until `finishLoadingBuilds` is called. */
 async function renderWithHeldBackBuilds() {
 	const suffix = ++routeCount;
 	const { promise: buildsLoaded, resolve: finishLoadingBuilds } =
-		Promise.withResolvers<Response | Record<string, never>>();
+		Promise.withResolvers<Response | string>();
+	const buildsQuery = query(() => buildsLoaded, `top-nav-builds-${suffix}`);
+	function BuildsPage() {
+		const title = createMemo(() => buildsQuery());
+
+		return <p>{title() as string}</p>;
+	}
 	const screen = await renderRoutes([
 		{
 			path: "/",
@@ -49,17 +59,12 @@ async function renderWithHeldBackBuilds() {
 					pattern: "/builds",
 					module: routeModule(BuildsPage),
 					component: BuildsPage,
-					remote: { load: () => buildsLoaded },
 				}),
 			],
 		},
 	]);
 
 	return { screen, finishLoadingBuilds };
-}
-
-function BuildsPage() {
-	return <p>Builds page</p>;
 }
 
 function routeModule(component: () => unknown): LazyRouteModule {
@@ -159,7 +164,7 @@ describe("TopNavMenus", () => {
 			expect(menuLink("/builds")?.getAttribute("aria-busy")).toBe("true");
 		});
 
-		finishLoadingBuilds({});
+		finishLoadingBuilds("Builds page");
 
 		await expect.element(screen.getByText("Builds page")).toBeVisible();
 		await vi.waitFor(() => {
@@ -234,7 +239,7 @@ describe("TopNavMenus", () => {
 		});
 
 		await screen.getByRole("link", { name: "Builds" }).first().click();
-		finishLoadingBuilds({});
+		finishLoadingBuilds("Builds page");
 		await expect.element(screen.getByText("Builds page")).toBeVisible();
 
 		await vi.waitFor(() => {

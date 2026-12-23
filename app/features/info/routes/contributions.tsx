@@ -1,8 +1,7 @@
 import { Main } from "~/components/Main";
+import { useMetaTags } from "~/hooks/useMetaTags";
 import { type LanguageCode, languages } from "~/modules/i18n/config";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import {
 	GITHUB_CONTRIBUTORS_URL,
@@ -10,13 +9,6 @@ import {
 	SPLATOON_3_INK,
 	TRANSLATE_PAGE,
 } from "~/utils/urls";
-
-export const meta: MetaFunction = (args) => {
-	return metaTags({
-		title: "Contributions",
-		location: args.location,
-	});
-};
 
 export const handle: SendouRouteHandle = {
 	i18n: "contributions",
@@ -79,6 +71,9 @@ const TRANSLATORS: Array<{
 ];
 
 export default function ContributionsPage() {
+	useMetaTags(() => ({
+		title: "Contributions",
+	}));
 	const { t } = useTranslation(["common", "contributions"]);
 
 	return (

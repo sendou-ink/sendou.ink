@@ -13,7 +13,6 @@ import {
 import * as v from "valibot";
 import { RefreshCcw } from "~/components/icons/lucide";
 import { useUser } from "~/features/auth/core/user";
-import { isRouteErrorValue } from "~/glue/types";
 import * as PersistedState from "~/modules/persisted-state/persisted-state";
 import * as Redirect from "~/modules/redirects/core/Redirect";
 import { getSessionId } from "~/utils/session-id";
@@ -32,12 +31,6 @@ const maintenanceReloadedAtPersisted = PersistedState.define({
 	default: 0,
 });
 
-/** An error response (a thrown `Response` of a loader/action) as React Router's `isRouteErrorResponse` describes it. */
-interface RouteErrorResponse {
-	status: number;
-	data?: unknown;
-}
-
 /** The error page, the fallback of an `<Errored>` boundary: `error` is what the boundary caught. */
 export function Catcher(props: { error: unknown }) {
 	const user = useUser();
@@ -47,20 +40,17 @@ export function Catcher(props: { error: unknown }) {
 		window.scrollTo(0, 0);
 	});
 
-	const routeError = createMemo(() => routeErrorResponse(props.error));
+	const errorStatus = createMemo(() => errorStatusOf(props.error));
 
 	// refresh user data so e.g. a removed cookie shows the prompt to log back in
 	let hasRevalidated = false;
-	createEffect(
-		() => routeError()?.status,
-		(status) => {
-			if (status !== 401) return;
-			if (hasRevalidated) return;
+	createEffect(errorStatus, (status) => {
+		if (status !== 401) return;
+		if (hasRevalidated) return;
 
-			hasRevalidated = true;
-			revalidate();
-		},
-	);
+		hasRevalidated = true;
+		revalidate();
+	});
 
 	const isNetworkError = () =>
 		props.error instanceof Error &&
@@ -90,7 +80,7 @@ export function Catcher(props: { error: unknown }) {
 					</div>
 				</ErrorMain>
 			</Match>
-			<Match when={!routeError()}>
+			<Match when={errorStatus() === null}>
 				<ErrorMain>
 					<ErrorGirlImage />
 					<h2 class="text-center">Error happened</h2>
@@ -111,10 +101,10 @@ export function Catcher(props: { error: unknown }) {
 					</Show>
 				</ErrorMain>
 			</Match>
-			<Match when={routeError()?.status === 503 ? routeError() : undefined}>
-				{(error) => <ServiceUnavailable error={error()} />}
+			<Match when={errorStatus() === 503}>
+				<ServiceUnavailable />
 			</Match>
-			<Match when={routeError()?.status === 401 && !user()}>
+			<Match when={errorStatus() === 401 && !user()}>
 				<ErrorMain>
 					<h2>Authentication required</h2>
 					<p>This page requires you to be logged in.</p>
@@ -125,13 +115,13 @@ export function Catcher(props: { error: unknown }) {
 					</LogInButtonContainer>
 				</ErrorMain>
 			</Match>
-			<Match when={routeError()?.status === 401}>
+			<Match when={errorStatus() === 401}>
 				<ErrorMain>
 					<h2>Error 401 Unauthorized</h2>
 					<GetHelp />
 				</ErrorMain>
 			</Match>
-			<Match when={routeError()?.status === 403}>
+			<Match when={errorStatus() === 403}>
 				<ErrorMain>
 					<h2>Error 403 Forbidden</h2>
 					<p class="text-sm text-lighter font-semi-bold">
@@ -141,11 +131,11 @@ export function Catcher(props: { error: unknown }) {
 					<GetHelp />
 				</ErrorMain>
 			</Match>
-			<Match when={routeError()?.status === 404}>
+			<Match when={errorStatus() === 404}>
 				<PageNotFound />
 			</Match>
-			<Match when={routeError()}>
-				{(error) => <ErrorStatus error={error()} />}
+			<Match when={errorStatus()}>
+				{(status) => <ErrorStatus status={status()} />}
 			</Match>
 		</Switch>
 	);
@@ -175,7 +165,7 @@ function PageNotFound() {
 }
 
 /** Render answers with 503 during maintenance, a full reload lets it serve its static "updating" page instead. */
-function ServiceUnavailable(props: { error: RouteErrorResponse }) {
+function ServiceUnavailable() {
 	// the server has no session storage, so it (and the hydration render) always takes the reload branch
 	const [shouldReload, setShouldReload] = createSignal(
 		isServer || isHydrating() ? true : isReloadDue(),
@@ -192,7 +182,7 @@ function ServiceUnavailable(props: { error: RouteErrorResponse }) {
 
 	return (
 		<Show when={!shouldReload()}>
-			<ErrorStatus error={props.error} />
+			<ErrorStatus status={503} />
 		</Show>
 	);
 }
@@ -204,21 +194,16 @@ function isReloadDue() {
 	);
 }
 
-function ErrorStatus(props: { error: RouteErrorResponse }) {
+function ErrorStatus(props: { status: number }) {
 	return (
 		<ErrorMain>
-			<h2>Error {props.error.status}</h2>
+			<h2>Error {props.status}</h2>
 			<GetHelp />
 			<div class="text-sm text-lighter font-semi-bold">
 				Please include the session ID and message below if any and an
 				explanation on what you were doing:
 			</div>
-			<pre>
-				Session ID: {getSessionId()}
-				{props.error.data
-					? `\n${typeof props.error.data === "string" ? props.error.data : JSON.stringify(props.error.data, null, 2)}`
-					: null}
-			</pre>
+			<pre>Session ID: {getSessionId()}</pre>
 		</ErrorMain>
 	);
 }
@@ -260,28 +245,11 @@ function RefreshPageButton() {
 	);
 }
 
-/** The status (and data) of an error response: a thrown `Response` (on the client, a server function's failure carrying its status), a React Router style error response or a loader's route error value. */
-function routeErrorResponse(error: unknown): RouteErrorResponse | null {
-	if (isRouteErrorValue(error)) {
-		return { status: error.__routeError.status };
-	}
-	if (error instanceof Response) {
-		return { status: error.status };
-	}
-	if (isServerFunctionFailure(error)) {
-		return { status: error.status };
-	}
-	if (
-		typeof error === "object" &&
-		error !== null &&
-		"status" in error &&
-		typeof error.status === "number" &&
-		"data" in error
-	) {
-		return { status: error.status, data: error.data };
-	}
-
-	return null;
+/** The status of an error response: a thrown `Response` or, on the client, a server function's failure carrying its status. `null` for any other error. */
+function errorStatusOf(error: unknown) {
+	return error instanceof Response || isServerFunctionFailure(error)
+		? error.status
+		: null;
 }
 
 /** What a server function call that answered with an error status throws on the client; a call the deployment doesn't know (version skew) is not a status of the page. */

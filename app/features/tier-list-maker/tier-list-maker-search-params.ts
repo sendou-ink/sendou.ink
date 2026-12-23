@@ -32,21 +32,18 @@ const tierListState = codec(
 export const tierListMakerSearchParams = SearchParams.define({
 	state: SP.custom(tierListState, {
 		default: new TierList(),
-		loader: false,
 		compress: true,
 	}),
 	type: SP.param(tierListItemTypeSchema, {
 		default: "main-weapon",
-		loader: false,
 	}),
-	title: SP.param(v.string(), { default: "", loader: false }),
-	showTierHeaders: SP.param(v.boolean(), { default: true, loader: false }),
-	hideAltKits: SP.param(v.boolean(), { default: false, loader: false }),
-	hideAltSkins: SP.param(v.boolean(), { default: false, loader: false }),
-	canAddDuplicates: SP.param(v.boolean(), { default: false, loader: false }),
+	title: SP.param(v.string(), { default: "" }),
+	showTierHeaders: SP.param(v.boolean(), { default: true }),
+	hideAltKits: SP.param(v.boolean(), { default: false }),
+	hideAltSkins: SP.param(v.boolean(), { default: false }),
+	canAddDuplicates: SP.param(v.boolean(), { default: false }),
 	modes: SP.param(v.array(modeShort), {
 		default: [...rankedModesShort],
-		loader: false,
 	}),
 });
 

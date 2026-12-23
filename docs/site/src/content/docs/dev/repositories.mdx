@@ -49,7 +49,7 @@ export async function addInitialSkill(args: AddInitialSkillArgs, trx?: Transacti
 
 ## Transactions
 
-The repository owns the transaction — actions never open one (if it can be avoided).
+The repository owns the transaction — mutations never open one (if it can be avoided).
 
 - A function that writes to more than one table wraps itself in `db.transaction().execute(...)`.
 - A function callers may need to compose into a bigger transaction takes an optional `trx`:
@@ -108,8 +108,8 @@ Any user id the caller picks is an explicit parameter — `findAllByUserId(userI
 ## What belongs in a repository
 
 - Queries, row mapping, and DB-shape conversion. Nothing else.
-- Throw domain errors (`LimitReachedError`, `DuplicateEntryError`, `ConcurrentModificationError` from `~/utils/errors`), never an HTTP `Response`. Mapping to a status code is the action's job.
-- Importing core logic is fine when the transformation must be identical everywhere the data is read (e.g. `sortBadgesByFavorites`, `Progression`). Decisions that vary per caller belong in the loader/action.
+- Throw domain errors (`LimitReachedError`, `DuplicateEntryError`, `ConcurrentModificationError` from `~/utils/errors`), never an HTTP `Response`. Mapping to a status code is the mutation's job.
+- Importing core logic is fine when the transformation must be identical everywhere the data is read (e.g. `sortBadgesByFavorites`, `Progression`). Decisions that vary per caller belong in the query or mutation.
 - Repositories may import other repositories, but no cycles.
 
 ## Query style
@@ -171,7 +171,7 @@ return Pagination.findPage({
 - **`separateCount`** counts in a query of its own instead. A window count materializes every matching row, so when an index serves `orderBy` (the ids could stop at the page's end) a separate count, often a pure index scan, is much faster. `BuildRepository.findPageByWeaponId` is the example.
 - **Filters must be SQL.** Filtering fetched rows in JS gives short pages; a filter SQL can't express (e.g. one over cached skill tiers) is resolved to an id list first and passed in as a filter.
 - **The order is total.** `id` is appended as the last sort key so equal keys never swap between pages.
-- Pair it with `paginate()` (`~/utils/remix.server`) in the loader, which redirects a page past the end to the last one.
+- Pair it with `paginate()` (`~/utils/remix.server`) in the query, which redirects a page past the end to the last one.
 
 ## Pagination
 
@@ -192,7 +192,7 @@ return Pagination.findPage({
 - **Two phases.** `query` is sorted and sliced into one page's ids, the total riding along as a window count; `rowsByIds` then selects the expensive fields (JSON subqueries, aggregates) for those ids only. The rows come back in phase one's order whatever order `rowsByIds` returns them in.
 - **Filters must be SQL.** Filtering fetched rows in JS gives short pages; a filter SQL can't express (e.g. one over cached skill tiers) is resolved to an id list first and passed in as a filter.
 - **The order is total.** `id` is appended as the last sort key so equal keys never swap between pages.
-- Pair it with `paginate()` (`~/utils/remix.server`) in the loader, which redirects a page past the end to the last one.
+- Pair it with `paginate()` (`~/utils/remix.server`) in the query, which redirects a page past the end to the last one.
 
 ## Documentation
 

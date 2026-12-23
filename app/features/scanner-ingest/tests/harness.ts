@@ -1,4 +1,4 @@
-/** Everything ingest scenario cases need: world builders (arrange), ingest wrapper (act), page-loader wrappers and row fetchers (assert). See README.md. */
+/** Everything ingest scenario cases need: world builders (arrange), ingest wrapper (act), page query wrappers and row fetchers (assert). See README.md. */
 import { addHours, addMinutes, subDays, subMinutes } from "date-fns";
 import * as R from "remeda";
 import { backdate } from "~/db/seed/core/backdate";

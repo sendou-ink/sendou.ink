@@ -51,7 +51,8 @@ export default defineConfig((config) => {
 				},
 				serverFunctions: {
 					filter: { include: ["app/**/*.ts", "app/**/*.tsx"] },
-					serverSetup: "./app/glue/server-functions-setup.server.ts",
+					serverSetup:
+						"./app/modules/server-functions/server-functions-setup.server.ts",
 				},
 			}),
 		],
@@ -322,7 +323,7 @@ function cacheFontsInDev(): Plugin {
 const SIDE_EFFECT_ONLY_SETUP_FILES = [
 	"/app/client-setup.ts",
 	"/app/server-setup.server.ts",
-	"/app/glue/server-functions-setup.server.ts",
+	"/app/modules/server-functions/server-functions-setup.server.ts",
 ];
 
 /** What the server functions plugin turns a `"use server"` module into, which runs before this sees it. */
@@ -383,8 +384,5 @@ function serverFileBoundary(): Plugin {
 
 function isAllowedServerImporter(importer: string) {
 	// "use server" modules are rewritten to RPC stubs by the Solid plugin before bundling
-	return (
-		importer.endsWith(".remote.ts") ||
-		/\/app\/features\/[^/]+\/api\/[^/]+\.ts$/.test(importer)
-	);
+	return /\/app\/features\/[^/]+\/api\/[^/]+\.ts$/.test(importer);
 }

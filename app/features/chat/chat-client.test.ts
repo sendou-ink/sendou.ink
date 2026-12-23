@@ -3,7 +3,7 @@ import type { ServerEvent } from "~/features/events/events-types";
 import {
 	type ChatClient,
 	createChatClient,
-	snapshotFromLoaderData,
+	snapshotFromQueryData,
 } from "./chat-client";
 import type {
 	ChatMessageAuthor,
@@ -62,7 +62,7 @@ function message(
 	};
 }
 
-/** A route's room as its loader serves it, with the history an opening room brings along. */
+/** A route's room as its query serves it, with the history an opening room brings along. */
 function routeRoom(
 	listItem: ChatRoomListItem,
 	messages: ChatMessageWithAuthor[] | null = null,
@@ -786,7 +786,7 @@ describe("createChatClient", () => {
 		expect(client.getSnapshot().observedRoomIds.size).toBe(0);
 	});
 
-	test("start does not fetch a room list a loader already supplied", async () => {
+	test("start does not fetch a room list a query already supplied", async () => {
 		const harness = createHarness();
 		harness.client.applyRoomList([room({ id: 1, unreadCount: 2 })]);
 
@@ -1058,9 +1058,9 @@ describe("createChatClient", () => {
 	});
 });
 
-describe("snapshotFromLoaderData", () => {
-	test("holds the loader data the way the live client will", () => {
-		const snapshot = snapshotFromLoaderData(
+describe("snapshotFromQueryData", () => {
+	test("holds the query data the way the live client will", () => {
+		const snapshot = snapshotFromQueryData(
 			[room({ id: 1, unreadCount: 2 })],
 			[
 				routeRoom(room({ id: 1, unreadCount: 0 }), [message({ id: 1 })]),

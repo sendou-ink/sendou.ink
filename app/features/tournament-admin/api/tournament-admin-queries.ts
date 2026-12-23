@@ -8,7 +8,7 @@ import * as TournamentAuditLogRepository from "~/features/tournament/TournamentA
 import { AUDIT_LOG_PAGE_SIZE } from "~/features/tournament/TournamentAuditLogRepository.server";
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
 import { TOURNAMENT_AUDIT_LOG_TYPES } from "~/features/tournament/tournament-constants";
-import { tournamentLandingPage } from "~/features/tournament/tournament-utils";
+import { tournamentLandingPage } from "~/features/tournament/tournament-urls";
 import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import {
 	requireTournamentVisible,
@@ -232,7 +232,12 @@ export const tournamentStationsBoard = query(async (tournamentId: string) => {
 		tournament.ctx.isFinalized ||
 		!tournament.canSeeStationsBoard(user)
 	) {
-		throw redirect(tournamentLandingPage(tournament));
+		throw redirect(
+			tournamentLandingPage({
+				tournamentId: tournament.ctx.id,
+				status: tournament.status,
+			}),
+		);
 	}
 
 	const state = await tournamentStationsState(tournament);

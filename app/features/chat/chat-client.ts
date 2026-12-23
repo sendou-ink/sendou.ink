@@ -32,7 +32,7 @@ interface ChatClientDeps {
 	fetchMessages: (
 		roomId: number,
 	) => Promise<{ messages: ChatMessageWithAuthor[] } | null>;
-	/** Plain fetch on purpose: a router fetcher submission would revalidate the page's loaders, which a chat send must never do. Null on failure. */
+	/** Plain fetch on purpose: a mutation would revalidate the page's queries, which a chat send must never do. Null on failure. */
 	postMessage: (
 		roomId: number,
 		message: { publicId: string; contents: string },
@@ -70,9 +70,9 @@ export interface ChatSnapshot {
 }
 
 export interface ChatClient {
-	/** Starts listening to server events, fetching the room list unless a loader's was applied already. */
+	/** Starts listening to server events, fetching the room list unless a query's was applied already. */
 	start: (ownUserId: number) => void;
-	/** Takes a loader-served room list as the room list, the way a `GET /api/chat/rooms` response is. */
+	/** Takes a query-served room list as the room list, the way a `GET /api/chat/rooms` response is. */
 	applyRoomList: (rooms: ChatRoomListItem[]) => void;
 	/** Takes in a route's rooms: one not in the user's list is held as observed, and a history that came along is merged into the room's held one. */
 	applyRouteRooms: (routeRooms: RouteChatRoom[]) => void;
@@ -340,7 +340,7 @@ export function createChatClient(deps: ChatClientDeps): ChatClient {
 		return roomsRefreshInflight;
 	};
 
-	/** Takes a room list snapshot (fetched or loader-served) as the user's own rooms, keeping what the snapshot predates. */
+	/** Takes a room list snapshot (fetched or query-served) as the user's own rooms, keeping what the snapshot predates. */
 	const mergeRoomList = (rooms: ChatRoomListItem[]) => {
 		const next = new Map<number, TrackedRoom>();
 		for (const room of rooms) {
@@ -717,7 +717,7 @@ function sortedMessages(messages: ClientChatMessage[]): ClientChatMessage[] {
 
 const NEVER_RESOLVING = () => new Promise<never>(() => {});
 
-/** Deps of a client that never reaches the network, for a snapshot made from loader data alone. */
+/** Deps of a client that never reaches the network, for a snapshot made from query data alone. */
 const OFFLINE_DEPS: ChatClientDeps = {
 	fetchRooms: NEVER_RESOLVING,
 	fetchRoom: NEVER_RESOLVING,
@@ -728,8 +728,8 @@ const OFFLINE_DEPS: ChatClientDeps = {
 	addServerEventListener: () => () => {},
 };
 
-/** What a page renders with before the live client has taken the loader data over: held exactly as `applyRoomList` and `applyRouteRooms` hold it. */
-export function snapshotFromLoaderData(
+/** What a page renders with before the live client has taken the query data over: held exactly as `applyRoomList` and `applyRouteRooms` hold it. */
+export function snapshotFromQueryData(
 	roomList: ChatRoomListItem[],
 	routeRooms: RouteChatRoom[],
 ): ChatSnapshot {

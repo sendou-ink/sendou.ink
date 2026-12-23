@@ -1,5 +1,5 @@
 import type { JSX } from "@solidjs/web";
-import { initialCheckedAttribute } from "~/glue/form-controls";
+import { initialCheckedAttribute } from "~/components/elements/initial-checked-attribute";
 import { createSeededSignal } from "~/hooks/seeded-signal";
 import styles from "./Switch.module.css";
 

@@ -69,9 +69,9 @@ Notes:
 
 ## Add a new page route
 
-1) Write the route module `app/features/<feature>/routes/<name>.tsx`: the page component as its default export (rendering `props.children` where child routes go), plus `handle` (translation namespaces, breadcrumb) and `meta` as needed.
-2) If the page loads data or takes submissions, write its loader (`loaders/<name>.server.ts`) and action (`actions/<name>.server.ts`, `defineAction`), and the route's remote module `routes/<name>.remote.ts` calling them, the same shape as every other `.remote.ts` (see [solid.md](/dev/solid/#the-glue)).
-3) Add a `page()` entry to `app/routes.ts` next to its siblings, with the `search` params its loader reads (see [search-params.md](/dev/search-params/#revalidation)).
+1) Write the route module `app/features/<feature>/routes/<name>.tsx`: the page component as its default export (rendering `props.children` where child routes go), plus `handle` (translation namespaces, breadcrumb) as needed. Its title and preview tags are set with `useMetaTags` in the page.
+2) If the page loads or changes data, write its queries (`api/<name>-queries.ts`) and mutations (`api/<name>-mutations.ts`), see [solid.md](/dev/solid/#data-and-mutations).
+3) Add a `page()` entry to `app/routes.ts` next to its siblings, its `preload` starting the queries the page reads.
 4) If the page needs route middleware (e.g. `timezoneMiddleware`), add it to `pageMiddleware` in `app/resource-routes.server.ts` under the route's pattern.
 
 ## Add a new resource route

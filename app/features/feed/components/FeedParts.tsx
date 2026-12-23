@@ -8,6 +8,10 @@ import {
 } from "~/components/Image";
 import { LocaleTime } from "~/components/LocaleTime";
 import { SiteLogoMark } from "~/components/SiteLogoMark";
+import {
+	type TournamentStatus,
+	tournamentLandingPage,
+} from "~/features/tournament/tournament-urls";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type {
 	MainWeaponId,
@@ -20,7 +24,6 @@ import {
 	abilityImageUrl,
 	type NavIcon,
 	navIconUrl,
-	tournamentPage,
 	userPage,
 } from "~/utils/urls";
 import styles from "./FeedParts.module.css";
@@ -163,6 +166,7 @@ export function StageName(props: { stageId: StageId }) {
 export function TournamentRow(props: {
 	tournament?: {
 		tournamentId: number | null;
+		tournamentStatus: TournamentStatus | null;
 		name: string;
 		logoUrl: string;
 		organizationName: string | null;
@@ -180,7 +184,10 @@ export function TournamentRow(props: {
 					/>
 					<div class={styles.grow}>
 						<a
-							href={tournamentPage(props.tournament.tournamentId)}
+							href={tournamentLandingPage({
+								tournamentId: props.tournament.tournamentId,
+								status: props.tournament.tournamentStatus,
+							})}
 							class={styles.strongLink}
 						>
 							{props.tournament.name}

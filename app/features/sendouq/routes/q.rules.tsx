@@ -1,19 +1,15 @@
 import { Main } from "~/components/Main";
 import { NO_SCREEN_RULES_ID } from "~/features/match-profile/match-profile-constants";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags, ogPageImage } from "~/utils/remix";
+import { useMetaTags } from "~/hooks/useMetaTags";
+import { ogPageImage } from "~/utils/remix";
 import { BANNING_POLICY_DOC_LINK, HELPDESK_PAGE } from "~/utils/urls";
 
-export const meta: MetaFunction = (args) => {
-	return metaTags({
+export default function SendouqRules() {
+	useMetaTags(() => ({
 		title: "SendouQ - Rules",
 		description: "Rules everyone participating in SendouQ has to follow.",
 		image: ogPageImage("sendouq"),
-		location: args.location,
-	});
-};
-
-export default function SendouqRules() {
+	}));
 	return (
 		<Main>
 			<h1>SendouQ Rules</h1>

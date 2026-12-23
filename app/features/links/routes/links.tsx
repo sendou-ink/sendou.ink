@@ -1,8 +1,8 @@
 import { DiscordIcon } from "~/components/icons/Discord";
 import { YouTubeIcon } from "~/components/icons/YouTube";
 import { Main } from "~/components/Main";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags, ogPageImage } from "~/utils/remix";
+import { useMetaTags } from "~/hooks/useMetaTags";
+import { ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { LINKS_PAGE, navIconUrl } from "~/utils/urls";
 import links from "../links.json";
@@ -16,18 +16,14 @@ export const handle: SendouRouteHandle = {
 	}),
 };
 
-export const meta: MetaFunction = (args) => {
-	return metaTags({
+export default function LinksPage() {
+	useMetaTags(() => ({
 		title: "Links",
 		ogTitle: "Splatoon link collection",
 		description:
 			"Collection of useful Splatoon guides, Discord servers and other resources.",
 		image: ogPageImage("links"),
-		location: args.location,
-	});
-};
-
-export default function LinksPage() {
+	}));
 	return (
 		<Main>
 			<div class="stack md">

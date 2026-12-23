@@ -1,20 +1,28 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { Argument, Expression, Node, ObjectExpression } from "oxc-parser";
-import { lineOf, type ParsedFile, parseFile, ROOT } from "./ast.ts";
+import {
+	createCache,
+	lineOf,
+	type ParsedFile,
+	parseFile,
+	ROOT,
+	walk,
+} from "./ast.ts";
+import type { DeclarationRef } from "./data-access.ts";
 import { resolveImport } from "./source-index.ts";
 
 const ROUTES_FILE = "app/routes.ts";
 const RESOURCE_ROUTES_FILE = "app/resource-routes.server.ts";
 const WRITE_METHODS = ["POST", "PUT", "PATCH", "DELETE"];
+/** Files declaring the server functions pages call. */
+const SERVER_FUNCTIONS_FILE_REGEX = /^app\/features\/[^/]+\/api\/[^/]+\.ts$/;
 
 export interface AppRoute {
 	/** Full path pattern, e.g. `/scrims/:id`. */
 	path: string;
 	/** The route module: a page's component, a resource route's module of handlers. */
 	file: string;
-	/** Where {@link readExport} and {@link writeExport} are reached from: a page's remote module, a resource route's own module. */
-	dataFile: string;
 	/** File of the route's declaration, `app/routes.ts` or `app/resource-routes.server.ts`. */
 	declarationFile: string;
 	/** Line of the route's declaration. */
@@ -24,10 +32,10 @@ export interface AppRoute {
 	isLayout: boolean;
 	/** Renders a page (as opposed to a resource route, only data or a file). */
 	hasComponent: boolean;
-	/** Name of the function reading the route's data (a page's `loader`, a resource route's `GET`), if it has one. */
-	readExport: string | null;
-	/** Name of the function handling its writes (a page's `action`, a resource route's `POST` or `PUT`), if it has one. */
-	writeExport: string | null;
+	/** What reads the route's data: a page's queries, a resource route's `GET`. */
+	reads: DeclarationRef[];
+	/** What handles its writes: a page's mutations, a resource route's `POST`, `PUT`, `PATCH` and `DELETE`. */
+	writes: DeclarationRef[];
 	/** Routes rendered around this one, outermost first. */
 	parents: AppRoute[];
 }
@@ -74,7 +82,6 @@ function pageRoutes() {
 			if (options?.type !== "ObjectExpression") continue;
 
 			const route = describePage(
-				file,
 				node.callee.name,
 				options,
 				lineOf(file, node.start),
@@ -105,7 +112,6 @@ function pageRoutes() {
 }
 
 function describePage(
-	file: ParsedFile,
 	helper: string,
 	options: ObjectExpression,
 	line: number,
@@ -114,23 +120,119 @@ function describePage(
 	if (helper !== "page") return null;
 
 	const pattern = stringOf(property(options, "pattern")) || "/";
-	const remoteFile = remoteFileOf(file, property(options, "remote"));
-	const remote = remoteFile ? readSource(remoteFile) : "";
-	const componentFile = importPathOf(property(options, "component"));
+	const routeFile = importPathOf(property(options, "component")) ?? ROUTES_FILE;
+	const serverFunctions = serverFunctionsOf(routeFile);
+	const isLayout = property(options, "path") === undefined;
 
 	return {
 		path: pattern,
-		file: componentFile ?? remoteFile ?? ROUTES_FILE,
-		dataFile: remoteFile ?? ROUTES_FILE,
+		file: routeFile,
 		declarationFile: ROUTES_FILE,
 		line,
-		isIndex: property(options, "index")?.type === "Literal",
-		isLayout: property(options, "path") === undefined,
+		isIndex: !isLayout && parents.at(-1)?.path === pattern,
+		isLayout,
 		hasComponent: true,
-		readExport: /export async function load\b/.test(remote) ? "loader" : null,
-		writeExport: /export async function act\b/.test(remote) ? "action" : null,
+		reads: serverFunctions.filter(isQuery),
+		writes: serverFunctions.filter((ref) => !isQuery(ref)),
 		parents,
 	};
+}
+
+function isQuery(ref: DeclarationRef) {
+	return ref.file.endsWith("-queries.ts");
+}
+
+const serverFunctionsCache = createCache<string, DeclarationRef[]>();
+
+/**
+ * The server functions a route module calls, itself or through the files it is made of: those of its own feature, and
+ * a component of another feature the module itself renders with the files of that feature.
+ */
+function serverFunctionsOf(routeFile: string) {
+	const cached = serverFunctionsCache.get(routeFile);
+	if (cached) return cached;
+
+	const visited = new Set([routeFile]);
+	const found = new Map<string, DeclarationRef>();
+
+	for (const filePath of visited) {
+		const file = parseFile(filePath);
+		const isFollowed = (importedFile: string) =>
+			isClientFile(importedFile) &&
+			(featureDirOf(importedFile) === featureDirOf(filePath) ||
+				(filePath === routeFile && importedFile.endsWith(".tsx")));
+
+		for (const entry of file.imports) {
+			const resolved = resolveImport(filePath, entry.moduleRequest.value);
+			if (!resolved) continue;
+
+			if (SERVER_FUNCTIONS_FILE_REGEX.test(resolved)) {
+				for (const specifier of entry.entries) {
+					if (specifier.isType) continue;
+					const names =
+						specifier.importName.kind === "NamespaceObject"
+							? membersOf(file, specifier.localName.value)
+							: [specifier.importName.name ?? "default"];
+					for (const name of names.filter(isFunctionName)) {
+						found.set(`${resolved}#${name}`, { file: resolved, name });
+					}
+				}
+			} else if (isFollowed(resolved)) {
+				visited.add(resolved);
+			}
+		}
+
+		for (const [, specifier] of readSource(filePath).matchAll(
+			/\bimport\("([^"]+)"\)/g,
+		)) {
+			const resolved = resolveImport(filePath, specifier);
+			if (resolved && isFollowed(resolved)) {
+				visited.add(resolved);
+			}
+		}
+	}
+
+	const serverFunctions = [...found.values()].sort((a, b) =>
+		a.name.localeCompare(b.name),
+	);
+	serverFunctionsCache.set(routeFile, serverFunctions);
+	return serverFunctions;
+}
+
+/** Query and mutation files also export constants (`TOURNAMENT_LAYOUT_KEYS`). */
+function isFunctionName(name: string) {
+	return /^[a-z]/.test(name);
+}
+
+function isClientFile(file: string) {
+	return (
+		featureDirOf(file) !== undefined &&
+		/\.tsx?$/.test(file) &&
+		!file.includes(".server.")
+	);
+}
+
+function featureDirOf(file: string) {
+	return file.match(/^app\/features\/[^/]+\//)?.[0];
+}
+
+/** Members read of the namespace import `namespace` in the file. */
+function membersOf(file: ParsedFile, namespace: string) {
+	const members = new Set<string>();
+	walk(file.program, (node) => {
+		if (
+			node.type === "MemberExpression" &&
+			!node.computed &&
+			node.object.type === "Identifier" &&
+			node.object.name === namespace &&
+			node.property.type === "Identifier"
+		) {
+			members.add(node.property.name);
+		}
+		return undefined;
+	});
+
+	return [...members];
 }
 
 function resourceRoutes() {
@@ -168,18 +270,17 @@ function resourceRoutes() {
 				if (!routeFile) continue;
 
 				const source = readSource(routeFile);
+				const toRef = (name: string) => ({ file: routeFile, name });
 				routes.push({
 					path: pattern,
 					file: routeFile,
-					dataFile: routeFile,
 					declarationFile: RESOURCE_ROUTES_FILE,
 					line: lineOf(file, entry.start),
 					isIndex: false,
 					isLayout: false,
 					hasComponent: false,
-					readExport: exports(source, "GET") ? "GET" : null,
-					writeExport:
-						WRITE_METHODS.find((method) => exports(source, method)) ?? null,
+					reads: exportsOf(source, ["GET"]).map(toRef),
+					writes: exportsOf(source, WRITE_METHODS).map(toRef),
 					parents: [],
 				});
 			}
@@ -211,21 +312,6 @@ function devResourcePatterns() {
 	}
 
 	return patterns;
-}
-
-/** The remote module a page's `remote: identifier` was imported from. */
-function remoteFileOf(file: ParsedFile, node: Node | undefined) {
-	if (node?.type !== "Identifier") return null;
-
-	for (const entry of file.imports) {
-		const isImported = entry.entries.some(
-			(specifier) => specifier.localName.value === node.name,
-		);
-		if (isImported)
-			return resolveImport(ROUTES_FILE, entry.moduleRequest.value);
-	}
-
-	return null;
 }
 
 /** `lazy(() => import("./x.tsx"))` → `app/x.tsx`. */
@@ -280,10 +366,12 @@ function readSource(file: string) {
 		: "";
 }
 
-function exports(source: string, name: string) {
-	return new RegExp(
-		`export (async )?(const|function|let) ${name}\\b|export \\{[^}]*\\b${name}\\b[^}]*\\}`,
-	).test(source);
+function exportsOf(source: string, names: string[]) {
+	return names.filter((name) =>
+		new RegExp(
+			`export (async )?(const|function|let) ${name}\\b|export \\{[^}]*\\b${name}\\b[^}]*\\}`,
+		).test(source),
+	);
 }
 
 function matchScore(pattern: string, pathname: string): number | null {

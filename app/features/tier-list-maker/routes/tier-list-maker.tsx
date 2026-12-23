@@ -8,9 +8,9 @@ import { Placeholder } from "~/components/Placeholder";
 import { useUser } from "~/features/auth/core/user";
 import { ImageExportDialog } from "~/features/img-export/components/ImageExportDialog";
 import { useHydrated } from "~/hooks/useHydrated";
+import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags, ogPageImage } from "~/utils/remix";
+import { ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { navIconUrl, TIER_LIST_MAKER_URL } from "~/utils/urls";
 import { ItemDragPreview } from "../components/ItemDragPreview";
@@ -26,17 +26,6 @@ import { TierListDndProvider, useTierListDnd } from "../tier-list-maker-dnd";
 import { tierListMakerSearchParams } from "../tier-list-maker-search-params";
 import styles from "./tier-list-maker.module.css";
 
-export const meta: MetaFunction = (args) => {
-	return metaTags({
-		title: "Tier List Maker",
-		ogTitle: "Splatoon 3 tier list maker",
-		description:
-			"Generate Splatoon tier lists featuring main weapons, sub weapons, special weapons or stages.",
-		image: ogPageImage("tier-list-maker"),
-		location: args.location,
-	});
-};
-
 export const handle: SendouRouteHandle = {
 	i18n: "tier-list-maker",
 	breadcrumb: () => ({
@@ -47,6 +36,13 @@ export const handle: SendouRouteHandle = {
 };
 
 export default function TierListMakerPage() {
+	useMetaTags(() => ({
+		title: "Tier List Maker",
+		ogTitle: "Splatoon 3 tier list maker",
+		description:
+			"Generate Splatoon tier lists featuring main weapons, sub weapons, special weapons or stages.",
+		image: ogPageImage("tier-list-maker"),
+	}));
 	const isHydrated = useHydrated();
 
 	return (

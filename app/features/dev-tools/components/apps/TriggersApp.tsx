@@ -34,7 +34,7 @@ const ERROR_PAGES: Array<{
 	{ kind: "404", label: "404 Not found" },
 	{ kind: "401", label: "401 Unauthorized" },
 	{ kind: "403", label: "403 Forbidden" },
-	{ kind: "500", label: "500 Loader threw" },
+	{ kind: "500", label: "500 Query threw" },
 	{ kind: "render", label: "Render crashed" },
 ];
 
@@ -114,7 +114,7 @@ function ErrorPagesSection() {
 	return (
 		<SendouSection title="Error pages">
 			<p class="text-xs text-lighter">
-				Opens a page whose loader throws, or whose component throws while
+				Opens a page whose query throws, or whose component throws while
 				rendering
 			</p>
 			<div class="stack horizontal sm flex-wrap">

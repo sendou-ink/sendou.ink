@@ -62,7 +62,7 @@ describe("addCastChannels", () => {
 			{ user: streamerId(), tournamentId: id },
 		);
 
-		expect(response.headers.get("Location")).toBe(`/to/${id}`);
+		expect(response.headers.get("Location")).toBe(`/to/${id}/info`);
 
 		const tournament = await TournamentRepository.findById(id);
 		expect(tournament?.castAccounts ?? []).toEqual([]);

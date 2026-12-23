@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import * as BannedAccess from "~/features/ban/core/BannedAccess";
 import * as Bans from "~/features/ban/core/Bans.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
+import { calledServerFunctionId } from "~/modules/server-functions/called-function";
 import { redirect } from "~/utils/http";
 import { SUSPENDED_PAGE } from "~/utils/urls";
 import {
@@ -63,7 +64,9 @@ export async function getUserFromRequest(
 		!BannedAccess.isOpenPath(url.pathname, {
 			isHelpdeskRevoked: Bans.isHelpdeskRevoked(userId),
 		}) &&
-		!(await isOwnBanRead(request, url))
+		!(await isCallOpenToBanned(request, url, {
+			isHelpdeskRevoked: Bans.isHelpdeskRevoked(userId),
+		}))
 	) {
 		throw redirect(SUSPENDED_PAGE);
 	}
@@ -86,18 +89,24 @@ export async function getUserFromRequest(
 }
 
 /**
- * The one query a banned user may call: what `/suspended` shows. Only as a GET, since a POST can ask for the queries of
- * another page in its answer (single-flight). Imported here as the query's module needs the session.
+ * Whether the request calls a server function a banned user may: the query of what `/suspended` shows and, unless
+ * staff revoked it, those of the site helpdesk. Imported here as their modules need the session.
  */
-async function isOwnBanRead(request: Request, url: URL) {
-	if (request.method !== "GET") return false;
-
-	const functionId = url.pathname.match(/^\/_server\/data\/([^/]+)$/)?.[1];
+async function isCallOpenToBanned(
+	request: Request,
+	url: URL,
+	{ isHelpdeskRevoked }: { isHelpdeskRevoked: boolean },
+) {
+	const functionId = calledServerFunctionId(url);
 	if (!functionId) return false;
 
-	const { OWN_BAN_FUNCTION_ID } = await import(
-		"~/features/ban/api/suspended-queries"
+	const { bannedAccessFunctionIds } = await import(
+		"~/features/ban/core/banned-access-functions.server"
 	);
 
-	return decodeURIComponent(functionId) === OWN_BAN_FUNCTION_ID;
+	return bannedAccessFunctionIds({
+		// a query is only called as a GET, a mutation as a POST
+		type: request.method === "GET" ? "QUERY" : "MUTATION",
+		isHelpdeskRevoked,
+	}).includes(functionId);
 }

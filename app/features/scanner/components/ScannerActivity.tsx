@@ -7,8 +7,8 @@ import {
 	ActivityButton,
 	RecDot,
 } from "~/components/layout/ActivityButton";
-import { useMatches } from "~/glue/matches";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import { useMatches } from "~/modules/page-routes/matches";
 import { navIconUrl } from "~/utils/urls";
 import {
 	SCANNER_OVERRIDE_ACTIONS,

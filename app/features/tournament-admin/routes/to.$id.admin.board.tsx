@@ -156,7 +156,7 @@ interface ActiveDrag {
 	isKeyboard: boolean;
 }
 
-/** The loader data the optimistic lanes were moved from: a revalidation replaces these arrays. */
+/** The query data the optimistic lanes were moved from: a revalidation replaces these arrays. */
 interface LanesBasis {
 	stations: StationsBoardStation[];
 	waiting: StationsBoardMatch[];

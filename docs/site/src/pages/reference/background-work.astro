@@ -71,7 +71,7 @@ function notificationAnchor(type: string) {
 }
 
 function dataSummary(trace: RouteDataTrace) {
-	const tables = routeTables({ loader: trace, action: null });
+	const tables = routeTables({ reads: [trace], writes: [] });
 	const writtenCount = tables.filter((access) => access.writes).length;
 
 	return [
@@ -190,7 +190,7 @@ function callSiteLabel(site: CallSite) {
 	<h2 id="endpoints">Endpoints for machines</h2>
 	<p>
 		Routes with no page that other services or the dev tools call: found by their path containing{" "}
-		<code>webhook</code>, or by their loader (<code>GET</code>) or action (<code>POST</code>)
+		<code>webhook</code>, or by a handler
 		checking the caller with <code>canAccessLohiEndpoint</code> or guarding on{" "}
 		<code>DANGEROUS_CAN_ACCESS_DEV_CONTROLS</code>.
 	</p>
@@ -233,7 +233,7 @@ function callSiteLabel(site: CallSite) {
 								{endpoint.handlers.map((handler) => (
 									<details class="route-data">
 										<summary>
-											{handler.method === "GET" ? "Loader" : "Action"}:{" "}
+											<code>{handler.method}</code>:{" "}
 											{dataSummary(handler.data)}
 										</summary>
 										<DataTrace trace={handler.data} />

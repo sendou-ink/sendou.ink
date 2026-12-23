@@ -1,11 +1,9 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import {
 	holdRevalidations,
-	holdRevalidationsDuring,
 	revalidateWithScope,
 	scheduleBroadcastRevalidation,
 	skipsRevalidationInFlight,
-	skipsSubmissionRevalidation,
 } from "./revalidation-scope";
 
 const PENDING_REVALIDATION_STALE_MS = 30 * 1000;
@@ -202,87 +200,6 @@ describe("scheduleBroadcastRevalidation", () => {
 	});
 });
 
-describe("holdRevalidationsDuring", () => {
-	test("a revalidation requested during a submission runs once it has settled", async () => {
-		const submission = deferred();
-		const revalidate = vi.fn(() => Promise.resolve());
-
-		const held = holdRevalidationsDuring(() => submission.promise);
-		revalidateWithScope(revalidate, undefined);
-		expect(revalidate).not.toHaveBeenCalled();
-
-		submission.resolve();
-		await held;
-		expect(revalidate).toHaveBeenCalledTimes(1);
-	});
-
-	test("revalidations requested during a submission collapse into one", async () => {
-		const submission = deferred();
-		const revalidate = vi.fn(() => Promise.resolve());
-
-		const held = holdRevalidationsDuring(() => submission.promise);
-		revalidateWithScope(revalidate, "MATCH_RESULTS");
-		revalidateWithScope(revalidate, "MATCH_RESULTS");
-
-		submission.resolve();
-		await held;
-		expect(revalidate).toHaveBeenCalledTimes(1);
-	});
-
-	test("a deferred revalidation of another scope widens to unscoped", async () => {
-		const submission = deferred();
-		const revalidation = deferred();
-
-		const held = holdRevalidationsDuring(() => submission.promise);
-		revalidateWithScope(() => revalidation.promise, "MATCH_RESULTS");
-		revalidateWithScope(() => revalidation.promise, undefined);
-
-		submission.resolve();
-		await held;
-		expect(skipsRevalidationInFlight(BRACKETS_STATE_QUERY)).toBe(false);
-
-		revalidation.resolve();
-		await flushMicrotasks();
-	});
-
-	test("the hold lasts until every overlapping submission has settled", async () => {
-		const first = deferred();
-		const second = deferred();
-		const revalidate = vi.fn(() => Promise.resolve());
-
-		const firstHeld = holdRevalidationsDuring(() => first.promise);
-		const secondHeld = holdRevalidationsDuring(() => second.promise);
-		revalidateWithScope(revalidate, undefined);
-
-		first.resolve();
-		await firstHeld;
-		expect(revalidate).not.toHaveBeenCalled();
-
-		second.resolve();
-		await secondHeld;
-		expect(revalidate).toHaveBeenCalledTimes(1);
-	});
-
-	test("a failing submission releases the hold", async () => {
-		const revalidate = vi.fn(() => Promise.resolve());
-
-		const held = holdRevalidationsDuring(() =>
-			Promise.reject(new Error("network")),
-		);
-		revalidateWithScope(revalidate, undefined);
-
-		await expect(held).rejects.toThrow("network");
-		expect(revalidate).toHaveBeenCalledTimes(1);
-	});
-
-	test("nothing is held outside a submission", () => {
-		const revalidate = vi.fn(() => Promise.resolve());
-
-		revalidateWithScope(revalidate, undefined);
-		expect(revalidate).toHaveBeenCalledTimes(1);
-	});
-});
-
 describe("holdRevalidations", () => {
 	test("a revalidation requested during the hold runs on release", () => {
 		const revalidate = vi.fn(() => Promise.resolve());
@@ -293,6 +210,31 @@ describe("holdRevalidations", () => {
 
 		release();
 		expect(revalidate).toHaveBeenCalledTimes(1);
+	});
+
+	test("revalidations requested during the hold collapse into one", () => {
+		const revalidate = vi.fn(() => Promise.resolve());
+
+		const release = holdRevalidations();
+		revalidateWithScope(revalidate, "MATCH_RESULTS");
+		revalidateWithScope(revalidate, "MATCH_RESULTS");
+
+		release();
+		expect(revalidate).toHaveBeenCalledTimes(1);
+	});
+
+	test("a deferred revalidation of another scope widens to unscoped", async () => {
+		const revalidation = deferred();
+
+		const release = holdRevalidations();
+		revalidateWithScope(() => revalidation.promise, "MATCH_RESULTS");
+		revalidateWithScope(() => revalidation.promise, undefined);
+
+		release();
+		expect(skipsRevalidationInFlight(BRACKETS_STATE_QUERY)).toBe(false);
+
+		revalidation.resolve();
+		await flushMicrotasks();
 	});
 
 	test("releasing twice does not release another hold", () => {
@@ -308,54 +250,5 @@ describe("holdRevalidations", () => {
 
 		otherRelease();
 		expect(revalidate).toHaveBeenCalledTimes(1);
-	});
-});
-
-describe("skipsSubmissionRevalidation", () => {
-	test.each([
-		{
-			why: "match results leave the brackets' state",
-			actionResult: { revalidateScope: "MATCH_RESULTS" },
-			routeId: BRACKETS_STATE_QUERY,
-			expected: true,
-		},
-		{
-			why: "match results leave the tournament's data",
-			actionResult: { revalidateScope: "MATCH_RESULTS" },
-			routeId: TOURNAMENT_LAYOUT_QUERY,
-			expected: true,
-		},
-		{
-			why: "bracket progress changes the brackets' state",
-			actionResult: { revalidateScope: "BRACKET_PROGRESS" },
-			routeId: BRACKETS_STATE_QUERY,
-			expected: false,
-		},
-		{
-			why: "bracket progress leaves the tournament's data",
-			actionResult: { revalidateScope: "BRACKET_PROGRESS" },
-			routeId: TOURNAMENT_LAYOUT_QUERY,
-			expected: true,
-		},
-		{
-			why: "null answer",
-			actionResult: null,
-			routeId: TOURNAMENT_LAYOUT_QUERY,
-			expected: false,
-		},
-		{
-			why: "an answer without a scope",
-			actionResult: { ok: true },
-			routeId: TOURNAMENT_LAYOUT_QUERY,
-			expected: false,
-		},
-		{
-			why: "a route no scope leaves unchanged",
-			actionResult: { revalidateScope: "MATCH_RESULTS" },
-			routeId: "features/tournament-match/routes/to.$id.matches.$mid",
-			expected: false,
-		},
-	])("$why: $expected", ({ actionResult, routeId, expected }) => {
-		expect(skipsSubmissionRevalidation(routeId, actionResult)).toBe(expected);
 	});
 });

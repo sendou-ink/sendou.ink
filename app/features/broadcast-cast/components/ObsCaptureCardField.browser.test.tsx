@@ -32,16 +32,6 @@ vi.mock("~/features/broadcast/core/ObsWebSocket", () => ({
 	},
 }));
 
-vi.mock("~/glue/fetcher", () => ({
-	useFetcher: () => ({
-		data: () => undefined,
-		state: () => "idle",
-		submit: vi.fn(),
-		load: vi.fn(),
-	}),
-	pendingFetchers: () => 0,
-}));
-
 beforeEach(() => {
 	obs.calls.length = 0;
 	obs.result = { type: "unreachable" };

@@ -9,6 +9,7 @@ import { MapPool } from "~/features/map-list-generator/core/map-pool";
 import * as TeamPick from "~/features/tournament/core/TeamPick";
 import type { TournamentTierNumber } from "~/features/tournament/core/tiering";
 import { TOURNAMENT } from "~/features/tournament/tournament-constants";
+import type { TournamentStatus } from "~/features/tournament/tournament-urls";
 import {
 	modesIncluded,
 	seedsByStartingBracket,
@@ -71,7 +72,7 @@ export type BracketMeta = BracketDerivedMeta & {
 	enoughTeams: boolean;
 };
 
-/** One bracket as a route loader ships it, ready to be revived by {@link Tournament.withBrackets}. */
+/** One bracket as a query ships it, ready to be revived by {@link Tournament.withBrackets}. */
 export type SerializedBracket = {
 	id: number;
 	idx: number;
@@ -114,9 +115,9 @@ type TournamentArgs = {
 	brackets?: SerializedBracket[];
 	/** User ids of everyone who played at least one map. */
 	participatedUsers?: number[];
-	/** Live streams of the tournament. Absent in the views whose loader does not ship them. */
+	/** Live streams of the tournament. Absent in the views whose query does not ship them. */
 	streams?: TournamentStream[];
-	/** Tier of each league division (starting bracket) that has one. Absent in the views whose loader does not ship them. */
+	/** Tier of each league division (starting bracket) that has one. Absent in the views whose query does not ship them. */
 	divisionTiers?: Array<{ bracketIdx: number; tier: TournamentTierNumber }>;
 };
 
@@ -407,7 +408,7 @@ export class Tournament {
 	private buildBracket(bracketIdx: number): Bracket {
 		invariant(
 			this.data,
-			`Bracket ${bracketIdx} has no match data loaded, use bracketsMeta or load the bracket in this view's loader`,
+			`Bracket ${bracketIdx} has no match data loaded, use bracketsMeta or load the bracket in this view's query`,
 		);
 		const data = this.data;
 
@@ -979,6 +980,12 @@ export class Tournament {
 	/** At least one bracket has started. Finalized tournaments count as started. */
 	get hasStarted() {
 		return this.bracketsMeta.some((bracket) => !bracket.preview);
+	}
+
+	get status(): TournamentStatus {
+		if (this.ctx.isFinalized) return "FINISHED";
+
+		return this.hasStarted ? "ONGOING" : "UPCOMING";
 	}
 
 	/** Is every bracket over (bracket is over when every match is over). */
@@ -1792,7 +1799,7 @@ export class Tournament {
 		return this.isOrganizerOrStreamer(user) || this.canReportAnyScore(user);
 	}
 
-	/** Live streams of the tournament, empty in the views whose loader did not ship them. */
+	/** Live streams of the tournament, empty in the views whose query did not ship them. */
 	get streams(): TournamentStream[] {
 		return this.args.streams ?? [];
 	}

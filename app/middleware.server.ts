@@ -5,17 +5,16 @@ import { devToolsServerHooks } from "~/features/dev-tools/dev-tools-server-hooks
 import { userMiddleware } from "./features/auth/core/user-middleware.server";
 import { sessionIdMiddleware } from "./features/session-id/session-id-middleware.server";
 import { timezoneMiddleware } from "./features/timezone/timezone-middleware.server";
-import { cacheControlMiddleware } from "./glue/cache-control-middleware.server";
-import { forwardedProtoMiddleware } from "./glue/forwarded-proto-middleware.server";
-import { legacyReactClientMiddleware } from "./glue/legacy-react-client-middleware.server";
-import { fromRouterMiddleware } from "./glue/middleware.server";
+import { compiledTranslationsMiddleware } from "./modules/i18n/compiled-translations-middleware.server";
+import { i18nMiddleware } from "./modules/i18n/i18next.server";
+import { cacheControlMiddleware } from "./modules/middleware/cache-control-middleware.server";
+import { forwardedProtoMiddleware } from "./modules/middleware/forwarded-proto-middleware.server";
+import { legacyReactClientMiddleware } from "./modules/middleware/legacy-react-client-middleware.server";
+import { asStartMiddleware } from "./modules/middleware/start-middleware.server";
 import {
 	pagePatternOf,
 	pageRouteMiddleware,
-} from "./glue/page-middleware.server";
-import { pageSubmissionMiddleware } from "./glue/page-submission.server";
-import { compiledTranslationsMiddleware } from "./modules/i18n/compiled-translations-middleware.server";
-import { i18nMiddleware } from "./modules/i18n/i18next.server";
+} from "./modules/page-routes/page-middleware.server";
 import { redirectsMiddleware } from "./modules/redirects/redirects-middleware.server";
 import { resourceRoutesMiddleware } from "./modules/resource-routes/resource-routes-middleware.server";
 import { requestContextMiddleware } from "./utils/request-context-middleware.server";
@@ -24,23 +23,22 @@ export default [
 	forwardedProtoMiddleware,
 	legacyReactClientMiddleware,
 	...(devToolsServerHooks
-		? [fromRouterMiddleware(devToolsServerHooks.middleware)]
+		? [asStartMiddleware(devToolsServerHooks.middleware)]
 		: []),
 	cacheControlMiddleware,
-	fromRouterMiddleware(redirectsMiddleware),
-	fromRouterMiddleware(requestContextMiddleware),
-	fromRouterMiddleware(sessionIdMiddleware),
-	fromRouterMiddleware(userMiddleware),
+	asStartMiddleware(redirectsMiddleware),
+	asStartMiddleware(requestContextMiddleware),
+	asStartMiddleware(sessionIdMiddleware),
+	asStartMiddleware(userMiddleware),
 	pageViewOfPageMiddleware,
-	fromRouterMiddleware(i18nMiddleware),
+	asStartMiddleware(i18nMiddleware),
 	compiledTranslationsMiddleware,
-	fromRouterMiddleware(timezoneMiddleware),
+	asStartMiddleware(timezoneMiddleware),
 	resourceRoutesMiddleware,
-	pageSubmissionMiddleware,
 	pageRouteMiddleware,
 ] satisfies StartMiddleware[];
 
-/** `pageViewMiddleware` with the pattern of the page route the reported path matches, as React Router passed it. */
+/** `pageViewMiddleware` with the pattern of the page route the reported path matches. */
 async function pageViewOfPageMiddleware(
 	...[event, next]: Parameters<StartMiddleware>
 ) {

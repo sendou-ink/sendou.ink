@@ -25,7 +25,7 @@ interface LayoutDataContextValue {
 	sidebar: Accessor<LayoutData["sidebar"] | undefined>;
 	globalStatus: Accessor<LayoutData["globalStatus"] | undefined>;
 	buildCommit: Accessor<LayoutData["buildCommit"] | undefined>;
-	/** Refetches the app shell data, without touching the page's own loaders. Resolves once it has landed (or failed, keeping the last data). */
+	/** Refetches the app shell data, without touching the page's own queries. Resolves once it has landed (or failed, keeping the last data). */
 	refresh: () => Promise<void>;
 }
 

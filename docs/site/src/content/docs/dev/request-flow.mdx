@@ -7,7 +7,7 @@ import Mermaid from "../../../components/Mermaid.astro";
 
 One request followed end to end through the layers of the app: route → middleware → query → repository → component → form → mutation → revalidation. The example is the scrim match page (`/scrims/:id`) of [Scrims](/features/scrims/), where a side of a booked scrim submits the map list the scrim's maps are generated from. Scrims is the reference feature of the codebase, so every layer here follows the conventions the other docs describe.
 
-The UI is Solid, served by `@solidjs/vite-plugin`'s Node server. The page reads its data through `query()` server functions and changes it through mutation server functions, the "level 2" of [solid.md](/dev/solid/#leaving-the-glue-route-by-route). Most other routes are still at level 1, where one loader and one `defineAction` per route are reached through the glue of `app/glue/`: the layers are the same, the loader's return object split into queries and the action's `_action` cases into mutations.
+The UI is Solid, served by `@solidjs/vite-plugin`'s Node server. The page reads its data through `query()` server functions and changes it through mutation server functions, see [solid.md](/dev/solid/#data-and-mutations) for what each is made of.
 
 The page load below is the server-side rendered (SSR) flow: the first request of a visit, a full page load or a refresh. The server runs the queries, renders the page to HTML and sends it together with their values, then the browser loads the JavaScript and Solid hydrates the page. From then on the app runs in the browser and navigating with a link differs:
 
@@ -55,7 +55,7 @@ page({
 }),
 ```
 
-`page()` (`app/glue/route-table.tsx`) turns it into a Solid router route: the lazily loaded route module as its component, and a `preload` the router calls on a document request, a navigation and a hovered link, starting the queries the page reads (`scrimMatchQueries` is `import * as` of [api/scrim-match-queries.ts](https://github.com/sendou-ink/sendou.ink/blob/main/app/features/scrims/api/scrim-match-queries.ts)). `chatRooms` names the chat room the page surfaces, which also matters for [revalidation](#8-revalidation).
+`page()` (`app/modules/page-routes/page.tsx`) turns it into a Solid router route: the lazily loaded route module as its component, and a `preload` the router calls on a document request, a navigation and a hovered link, starting the queries the page reads (`scrimMatchQueries` is `import * as` of [api/scrim-match-queries.ts](https://github.com/sendou-ink/sendou.ink/blob/main/app/features/scrims/api/scrim-match-queries.ts)). `chatRooms` names the chat room the page surfaces, which also matters for [revalidation](#8-revalidation).
 
 The route module ([scrims.$id.tsx](https://github.com/sendou-ink/sendou.ink/blob/main/app/features/scrims/routes/scrims.$id.tsx)) declares the translation namespaces the page needs in `handle` and default exports the page component, which reads the query the preload started and hands it to the components below:
 
@@ -109,7 +109,6 @@ Every request, a page load, a server function call or a resource route, goes fir
 - `i18nMiddleware` and `compiledTranslationsMiddleware`: the language
 - `timezoneMiddleware`: the viewer's timezone cookie
 - `resourceRoutesMiddleware`: answers resource routes (the public API, `/sse`, auth callbacks, images), listed in [resource-routes.server.ts](https://github.com/sendou-ink/sendou.ink/blob/main/app/resource-routes.server.ts), with the handler their module exports for the request's method (`GET`, `POST`…), no page rendered
-- `pageSubmissionMiddleware`: runs the action of a level 1 page a form was posted to without JavaScript
 - `pageRouteMiddleware`: runs the middleware the same file's `pageMiddleware` lists for the matched page route around its render
 
 They resolve per request state once and keep it in an `AsyncLocalStorage`, which is why the code further down never passes the request around: `requireUser()` and `getUser()` take no arguments, `getViewerTimezone()` works anywhere on the server and an `errorToast()` thrown deep in a mutation knows which page to show it on. A server function call's own URL is its endpoint's, so the browser sends the page it is made for along (the `Sendou-Page-Path` header) and the middleware sees the page's URL.
@@ -322,7 +321,7 @@ export const submitMapList = defineFormMutation(
 
 Two browsers have stale data after the write: the submitter's and the opponent's.
 
-**The submitter's** gets the fresh data in the mutation's own response. The mutation was called inside an `action()`, so it is single-flight: the server reruns the preload of the page the client shows next, the one it was called from or its redirect's target, and folds the values of the queries `revalidate` named into the response, here only `scrimMapByMap` (`app/glue/server-functions-setup.server.ts`). `ScrimMatchActionTab` renders again with the side's list in `mapLists` and the generated map in `currentMap`, replacing the form with map reporting, without a second request.
+**The submitter's** gets the fresh data in the mutation's own response. The mutation was called inside an `action()`, so it is single-flight: the server reruns the preload of the page the client shows next, the one it was called from or its redirect's target, and folds the values of the queries `revalidate` named into the response, here only `scrimMapByMap` (`app/modules/server-functions/server-functions-setup.server.ts`). `ScrimMatchActionTab` renders again with the side's list in `mapLists` and the generated map in `currentMap`, replacing the form with map reporting, without a second request.
 
 **The opponent's** is told over Server-Sent Events. `broadcastRevalidate(post)` publishes a contentless `revalidate` event on the scrim's chat room channel:
 
@@ -335,7 +334,7 @@ function broadcastRevalidate(post: ScrimPost) {
 }
 ```
 
-Every page subscribes to the channels of the rooms its route surfaces (`ChatProvider`, here the `chatRooms` of the `page()` entry), which is how both sides of this scrim, and only they, hear about it. On the event the page refreshes the queries it named with `useLiveQueries` (and the loaders of any level 1 route on screen) after a random delay of up to 1.5s, so a busy channel doesn't make every client refetch at once, skipping the event in the browser tab whose mutation caused it (that mutation refreshed it already, the user's other tabs and devices do refetch). Broadcasts arriving while a mutation is in flight wait until it settles. See "Real time" in [architecture.md](/dev/architecture/#real-time) and [ChatSystemMessage.server.ts](https://github.com/sendou-ink/sendou.ink/blob/main/app/features/chat/ChatSystemMessage.server.ts).
+Every page subscribes to the channels of the rooms its route surfaces (`ChatProvider`, here the `chatRooms` of the `page()` entry), which is how both sides of this scrim, and only they, hear about it. On the event the page refreshes the queries it named with `useLiveQueries` after a random delay of up to 1.5s, so a busy channel doesn't make every client refetch at once, skipping the event in the browser tab whose mutation caused it (that mutation refreshed it already, the user's other tabs and devices do refetch). Broadcasts arriving while a mutation is in flight wait until it settles. See "Real time" in [architecture.md](/dev/architecture/#real-time) and [ChatSystemMessage.server.ts](https://github.com/sendou-ink/sendou.ink/blob/main/app/features/chat/ChatSystemMessage.server.ts).
 
 No event carries data. The server only says "something changed", the query stays the one place deciding what a page shows and who may see it.
 

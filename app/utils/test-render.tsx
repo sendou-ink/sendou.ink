@@ -1,7 +1,6 @@
 /**
  * `render` for browser tests of Solid components, the counterpart of `vitest-browser-react`'s: mounts the
- * component inside a memory router with fixed route matches (the page's loader data) and the
- * logged in user, and returns Vitest locators for the document. Solid diagnostics printed while the test
+ * component inside a memory router with fixed route matches and the logged in user, and returns Vitest locators for the document. Solid diagnostics printed while the test
  * runs fail it (`browser-test-setup.ts`).
  */
 import {
@@ -21,17 +20,13 @@ import {
 	type Match,
 	RouteMatchesProvider,
 	StaticMatchesProvider,
-} from "~/glue/matches";
+} from "~/modules/page-routes/matches";
 
 interface RenderOptions {
 	/** URL the memory router starts at, "/" by default. */
 	path?: string;
 	/** "browser" routes on the test page's own URL and history (`path` is then ignored), as `createBrowserRouter` did. */
 	history?: "memory" | "browser";
-	/** Loader data of the page route, what `useLoaderData()` returns. */
-	loaderData?: Record<string, unknown>;
-	/** Id of the page route, for `useMatches()`. */
-	routeId?: string;
 	user?: LoggedInUser;
 	/** Wraps the component, e.g. in a context provider. */
 	wrapper?: (props: { children: JSX.Element }) => JSX.Element;
@@ -47,10 +42,7 @@ afterEach(() => {
 export function render(ui: () => JSX.Element, options: RenderOptions = {}) {
 	const Wrapper = options.wrapper ?? ((props) => props.children);
 
-	const matches: Match[] = [
-		staticMatch("root", undefined),
-		staticMatch(options.routeId ?? "test", options.loaderData),
-	];
+	const matches = [staticMatch("root"), staticMatch("test")];
 
 	return mount(
 		[{ path: "/*rest", component: () => <Wrapper>{ui()}</Wrapper> }],
@@ -65,7 +57,7 @@ export function render(ui: () => JSX.Element, options: RenderOptions = {}) {
 
 /**
  * Mounts a route tree into the document instead of one component, e.g. to test navigating between routes.
- * The matches are the real ones: the loader queries of `page()` routes run as the location changes.
+ * The matches are the real ones: they follow the location as it changes.
  */
 export function renderRoutes(
 	routes: RouteDefinition[],
@@ -123,19 +115,6 @@ async function mount(
 	};
 }
 
-function staticMatch(
-	id: string,
-	data: Record<string, unknown> | undefined,
-): Match {
-	return {
-		id,
-		pathname: "/",
-		params: {},
-		handle: undefined,
-		module: undefined,
-		data,
-		loaderData: data,
-		error: undefined,
-		info: undefined,
-	};
+function staticMatch(id: string): Match {
+	return { id, params: {}, handle: undefined, info: undefined };
 }

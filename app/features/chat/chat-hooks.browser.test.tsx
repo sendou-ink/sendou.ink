@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import type { LoggedInUser } from "~/features/auth/core/user";
 import type { ServerEvent } from "~/features/events/events-types";
-import { useFetcher } from "~/glue/fetcher";
+import { useMutation } from "~/hooks/useMutation";
 import { getSessionId } from "~/utils/session-id";
 import { render } from "~/utils/test-render";
 import {
@@ -148,65 +148,28 @@ describe("useServerRevalidationEvents", () => {
 	});
 });
 
-function SubmittingFetcher(props: { method: "get" | "post" }) {
-	useHoldRevalidationsDuringSubmissions();
-	const fetcher = useFetcher();
-
-	return (
-		<form
-			method={props.method}
-			action="/action"
-			onSubmit={(event) => {
-				event.preventDefault();
-				void fetcher.submit(event.currentTarget, {
-					method: props.method,
-					action: "/action",
-				});
-			}}
-		>
-			<button type="submit">Submit</button>
-			<output data-testid="fetcher-state">{fetcher.state()}</output>
-		</form>
-	);
-}
-
-/** Answers the fetcher's request to `/action` once `respond` is called, never when it isn't. */
-function mockActionRoute() {
-	let respond!: () => void;
-	vi.spyOn(window, "fetch").mockImplementation(
-		() =>
-			new Promise<Response>((resolve) => {
-				respond = () => resolve(new Response(null));
-			}),
-	);
-
-	return { respond: () => respond() };
-}
-
 describe("useHoldRevalidationsDuringSubmissions", () => {
-	test("holds revalidations while a fetcher submission is in flight", async () => {
+	test("holds revalidations while a mutation is in flight", async () => {
 		mocks.holdRevalidations.mockReturnValue(mocks.releaseHold);
-		const action = mockActionRoute();
+		const answer = Promise.withResolvers<void>();
+		function Submitter() {
+			useHoldRevalidationsDuringSubmissions();
+			const submit = useMutation(() => answer.promise);
 
-		const screen = await render(() => <SubmittingFetcher method="post" />);
+			return (
+				<button type="button" onClick={() => submit()}>
+					Submit
+				</button>
+			);
+		}
+
+		const screen = await render(() => <Submitter />);
 		await screen.getByRole("button", { name: "Submit" }).click();
 
 		await vi.waitFor(() => expect(mocks.holdRevalidations).toHaveBeenCalled());
 		expect(mocks.releaseHold).not.toHaveBeenCalled();
 
-		action.respond();
+		answer.resolve();
 		await vi.waitFor(() => expect(mocks.releaseHold).toHaveBeenCalledTimes(1));
-	});
-
-	test("does not hold for a GET submission", async () => {
-		mockActionRoute();
-
-		const screen = await render(() => <SubmittingFetcher method="get" />);
-		await screen.getByRole("button", { name: "Submit" }).click();
-
-		await expect
-			.element(screen.getByTestId("fetcher-state"))
-			.toHaveTextContent("loading");
-		expect(mocks.holdRevalidations).not.toHaveBeenCalled();
 	});
 });

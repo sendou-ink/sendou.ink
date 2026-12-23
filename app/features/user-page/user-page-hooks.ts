@@ -6,7 +6,7 @@ import type {
 } from "./api/user-page-queries";
 import type { UserPageNavItem } from "./components/UserPageIconNav";
 
-/** The `/u/:identifier` layout's nav items, what React Router's outlet context carried to the sub pages. */
+/** The `/u/:identifier` layout's nav items. */
 export const UserPageNavItemsContext = createContext<
 	Accessor<UserPageNavItem[]>
 >(() => []);

@@ -5,11 +5,8 @@ import { gameLanguages, languages } from "./config";
 
 /** Switches the site's language or the language of in-game names, read by the i18n middleware on any page */
 export const languageSearchParams = SearchParams.define({
-	lng: SP.param(v.nullable(v.picklist(languages.map((lang) => lang.code))), {
-		loader: true,
-	}),
+	lng: SP.param(v.nullable(v.picklist(languages.map((lang) => lang.code)))),
 	gameLng: SP.param(
 		v.nullable(v.picklist(gameLanguages.map((lang) => lang.code))),
-		{ loader: true },
 	),
 });

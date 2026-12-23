@@ -1,7 +1,7 @@
 import { type Accessor, createSignal } from "solid-js";
 
 /**
- * Keeps an app shell resource route's JSON fresh outside the router: an in-flight loader fetch is folded
+ * Keeps an app shell resource route's JSON fresh outside the router: an in-flight query is folded
  * into a starting navigation and must settle first, so it would hold up every page change it overlaps.
  * Only a landed response renders; whether a fetch is in flight is read on demand via `isLoading()`.
  * `data` is an accessor, `undefined` until the first response lands.

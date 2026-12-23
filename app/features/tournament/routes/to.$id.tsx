@@ -1,22 +1,30 @@
 import type { JSX } from "@solidjs/web";
 import type { SendouRouteHandle } from "~/utils/remix.server";
-import { tournamentPage } from "~/utils/urls";
+import { Tournament } from "../../tournament-bracket/core/Tournament";
 import * as queries from "../api/tournament-queries";
+import { tournamentLandingPage } from "../tournament-urls";
 
 export const handle: SendouRouteHandle = {
 	i18n: ["tournament", "calendar"],
 	breadcrumb: async ({ match }) => {
 		// the page shows the query's error (a missing or hidden tournament), the breadcrumb just leaves it out
-		const data = await queries
-			.tournamentLayout(match.params.id as string)
-			.catch(() => null);
+		const data = await Promise.all([
+			queries.tournamentLayout(match.params.id as string),
+			queries.tournamentBracketsState(match.params.id as string),
+		]).catch(() => null);
 		if (!data) return;
 
+		const [{ tournament: layoutTournament }, bracketsMeta] = data;
+		const { ctx, status } = new Tournament({
+			ctx: layoutTournament.ctx,
+			bracketsMeta,
+		});
+
 		return {
-			imgPath: data.tournament.ctx.logoUrl,
-			href: tournamentPage(data.tournament.ctx.id),
+			imgPath: ctx.logoUrl,
+			href: tournamentLandingPage({ tournamentId: ctx.id, status }),
 			type: "IMAGE" as const,
-			text: data.tournament.ctx.name,
+			text: ctx.name,
 		};
 	},
 };

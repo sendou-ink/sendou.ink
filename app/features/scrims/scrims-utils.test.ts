@@ -174,7 +174,7 @@ describe("generateTimeOptions", () => {
 			process.env.TZ = originalTimezone;
 		});
 
-		// the request dialog generates the options in the browser, the action re-generates them on the server to validate the pick
+		// the request dialog generates the options in the browser, the mutation re-generates them on the server to validate the pick
 		test("offers the same start times in a browser at a :45 UTC offset as the server accepts", () => {
 			const start = new Date("2026-10-30T19:00:00Z");
 			const end = new Date("2026-10-30T20:00:00Z");

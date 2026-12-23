@@ -12,6 +12,7 @@ import {
 	submittedImageUrl,
 	tournamentLogoWithDefault,
 	tournamentRegisteredTeamCount,
+	tournamentStatus,
 } from "~/utils/kysely.server";
 import { toDBBoolean } from "~/utils/sql";
 import { removeDiacritics } from "~/utils/strings";
@@ -229,6 +230,7 @@ export function findNextEventByOrganizationId(organizationId: number) {
 			"CalendarEvent.id as eventId",
 			"CalendarEvent.name",
 			"CalendarEvent.tournamentId",
+			tournamentStatus(eb).as("tournamentStatus"),
 			"CalendarEventDate.startsAt",
 			tournamentLogoWithDefault(eb).as("logoUrl"),
 		])
@@ -380,6 +382,7 @@ export async function findAllEventsBySeries({
 		.select(({ eb }) => [
 			"CalendarEvent.id as eventId",
 			"CalendarEvent.tournamentId",
+			tournamentStatus(eb).as("tournamentStatus"),
 			eb.fn.min("CalendarEventDate.startsAt").as("startsAt"),
 			tournamentLogoWithDefault(eb).as("logoUrl"),
 		])
@@ -808,6 +811,7 @@ function eventsWithWinnersQuery(organizationId: number) {
 		"CalendarEvent.id as eventId",
 		"CalendarEvent.name",
 		"CalendarEvent.tournamentId",
+		tournamentStatus(eb).as("tournamentStatus"),
 		eb.fn.min("CalendarEventDate.startsAt").as("startsAt"),
 		tournamentLogoWithDefault(eb).as("logoUrl"),
 		jsonArrayFrom(

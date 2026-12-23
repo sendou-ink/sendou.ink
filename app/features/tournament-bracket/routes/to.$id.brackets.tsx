@@ -43,10 +43,10 @@ import {
 } from "~/features/tournament/tournament-context";
 import { MatchStationsProvider } from "~/features/tournament-stations/match-stations-context";
 import { tournamentStationsChannel } from "~/features/tournament-stations/tournament-stations-utils";
-import { useLocationKey } from "~/glue/location-key";
-import { useNavigationType } from "~/glue/navigation-type";
 import { useHydrated } from "~/hooks/useHydrated";
 import { MOBILE_LAYOUT_QUERY } from "~/hooks/useLayoutSize";
+import { useLocationKey } from "~/hooks/useLocationKey";
+import { useNavigationType } from "~/hooks/useNavigationType";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import {
 	useLocationSearchParams,
@@ -550,8 +550,8 @@ function MapPreparer(props: { bracket: BracketType; bracketIdx: number }) {
 }
 
 /**
- * Only the bracket the loader shipped is rendered; switching navigates to load the new one, the previous
- * staying up until it arrives. A league switches only within the loader's division.
+ * Only the bracket the query shipped is rendered; switching navigates to load the new one, the previous
+ * staying up until it arrives. A league switches only within the query's division.
  */
 function BracketTabs(props: {
 	loadedBracketIdx: number;
@@ -719,7 +719,7 @@ function BracketToolbar(props: {
 			<div class={styles.toolbar}>
 				{canFinalize() ? (
 					<LinkButton
-						// keeps the selected bracket, which the loader reads from the search params
+						// keeps the selected bracket, which the page reads from the search params
 						to={`/to/${tournament().ctx.id}/brackets/finalize${location.search}`}
 						testId="finalize-tournament-button"
 						icon={<Stamp />}

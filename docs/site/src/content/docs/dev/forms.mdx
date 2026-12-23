@@ -251,16 +251,16 @@ function MyForm() {
 
 ### With Default Values
 
-Typically default values are loaded via a loader function
+Typically default values come from a query
 
 ```tsx
-const data = useLoaderData<typeof loader>();
+const data = createMemo(() => queries.item(props.params.id));
 
 <SendouForm
   schema={editFormSchema}
   defaultValues={{
-    itemId: data.item.id,
-    name: data.item.name,
+    itemId: data().item.id,
+    name: data().item.name,
   }}
 >
   {({ FormField }) => (
@@ -269,7 +269,7 @@ const data = useLoaderData<typeof loader>();
 </SendouForm>
 ```
 
-`defaultValues` are read once when the form mounts, so a revalidation bringing new loader data doesn't reset what the user typed.
+`defaultValues` are read once when the form mounts, so a revalidation bringing new data doesn't reset what the user typed.
 
 ### Form Modes
 
@@ -338,7 +338,7 @@ Then pass them to `SendouForm` and wrap each step's fields in a `<FormStep>` of 
 ```
 
 - A stepper on top and Back/Next buttons at the bottom are rendered automatically. The submit button shows once the user has reached the last step, or on every step with `submitOnEveryStep` (e.g. when editing something already valid). Pressing enter in a field moves to the next step.
-- The current step is the `step` search param (`app/form/form-search-params.ts`), each step change being a navigation, so browser back goes to the previous step and a refresh keeps the step. The route's `search` in `app/routes.ts` needs to leave it out (`searchKeys(definition)` or `"none"`, see [search-params.md](/dev/search-params/#revalidation)) or every step change reruns its loader.
+- The current step is the `step` search param (`app/form/form-search-params.ts`), each step change being a navigation, so browser back goes to the previous step and a refresh keeps the step.
 - Moving forward (Next or a later step in the stepper) validates the fields of every step passed and stops at the first one with errors. Moving back never validates.
 - Errors are only shown for steps the user has tried to leave, so a step isn't full of errors when first opened. Errors of fields no step lists only show after submitting.
 - Steps stay mounted while hidden, so local state of their fields survives switching steps.
@@ -593,13 +593,12 @@ export const createThing = defineFormMutation(
   through `defaultValues`. Check it in the handler: anyone can call a mutation with anything.
 - `onSuccess` runs only when the submit was accepted.
 - A mutation without a form is a `defineMutation`, called with `useMutation` from a button's `onClick` or
-  the `onConfirm` of a `FormWithConfirm`. See [solid.md](/dev/solid/#leaving-the-glue-route-by-route) for the revalidation keys.
+  the `onConfirm` of a `FormWithConfirm`. See [solid.md](/dev/solid/#data-and-mutations) for the revalidation keys.
 
 Resource routes (the public API, chat, dev tools…) take writes with a `POST` or `PUT` handler defined with
 `defineHandler` (`~/modules/resource-routes/resource-route-handler.server`), which parses the route params (404 on
 failure) and the body (400, or an error toast with `onInvalidBody: "errorToast"` for a form a document posts). Every
-such handler is one and never reads the request body itself, enforced by the `no-raw-handlers` Biome plugin. The
-helpdesk's route actions still use `defineAction` (`~/form/define-action.server`).
+such handler is one and never reads the request body itself, enforced by the `no-raw-handlers` Biome plugin.
 
 ### Server-Only Schema Pattern
 

@@ -1,10 +1,8 @@
 /**
- * The vocabulary of route modules, middleware and redirects (`redirect`, the argument and export types), owned by
- * the app so that server code doesn't depend on a router package. A redirect is a plain `Response` with a `Location`
+ * The vocabulary of middleware and redirects (`redirect`, the argument types), owned by the app so that server code
+ * doesn't depend on a router package. A redirect is a plain `Response` with a `Location`
  * header.
  */
-
-import type { SerializeFrom } from "./remix";
 
 const DEFAULT_REDIRECT_STATUS = 302;
 const ABSOLUTE_URL_REGEX = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i;
@@ -20,7 +18,7 @@ export interface RouterContext<T = unknown> {
 	defaultValue?: T;
 }
 
-/** Request-scoped values shared by the middleware, loaders and actions of one request. */
+/** Request-scoped values shared by the middleware of one request. */
 export interface RouterContextProvider {
 	/** The value set for `context`, its default if none was set; throws without either. */
 	get<T>(context: RouterContext<T>): T;
@@ -30,10 +28,10 @@ export interface RouterContextProvider {
 	): void;
 }
 
-/** What loaders, actions and middleware are called with. */
-interface DataFunctionArgs {
+/** What middleware is called with. */
+interface MiddlewareArgs {
 	request: Request;
-	/** The page's URL: for a client-side navigation the page navigated to, not the data request's. */
+	/** The request's URL, for a read of a root query the one of the page it is read for. */
 	url: URL;
 	params: Params;
 	/** The matched route pattern, e.g. `/to/:id`. */
@@ -41,87 +39,21 @@ interface DataFunctionArgs {
 	context: Readonly<RouterContextProvider>;
 }
 
-export type LoaderFunctionArgs = DataFunctionArgs;
-export type ActionFunctionArgs = DataFunctionArgs;
-
 /**
- * Runs around the loaders and actions of a request (and on a document request around its render).
+ * Runs around the handling of a request: a page's render, a server function call or a resource route.
  * Returning or throwing a `Response` answers the request without calling `next`.
  */
 export type MiddlewareFunction<Result = Response> = (
-	args: DataFunctionArgs,
+	args: MiddlewareArgs,
 	next: () => Promise<Result>,
 ) => Result | undefined | Promise<Result | undefined>;
-
-interface ShouldRevalidateFunctionArgs {
-	currentUrl: URL;
-	currentParams: Params;
-	nextUrl: URL;
-	nextParams: Params;
-	formMethod?: string;
-	formAction?: string;
-	formEncType?: string;
-	text?: string;
-	formData?: FormData;
-	json?: unknown;
-	actionStatus?: number;
-	actionResult?: unknown;
-	defaultShouldRevalidate: boolean;
-}
-
-/** Whether a route's loader reruns after a navigation or submission. */
-export type ShouldRevalidateFunction = (
-	args: ShouldRevalidateFunctionArgs,
-) => boolean;
-
-/** A matched route as the layout's `handle` functions (breadcrumbs) see it. */
-export interface UIMatch<Data = unknown, Handle = unknown> {
-	id: string;
-	pathname: string;
-	params: Params;
-	/** `undefined` while an error boundary shows instead of the route. */
-	loaderData: Data | undefined;
-	handle: Handle;
-}
-
-type MetaDescriptor =
-	| { charSet: "utf-8" }
-	| { title: string }
-	| { name: string; content: string }
-	| { property: string; content: string }
-	| { httpEquiv: string; content: string }
-	| { "script:ld+json": unknown }
-	| { tagName: "meta" | "link"; [name: string]: string }
-	| { [name: string]: unknown };
-
-interface MetaArgs<Loader = unknown> {
-	data: SerializedLoaderData<Loader> | undefined;
-	loaderData: SerializedLoaderData<Loader> | undefined;
-	params: Params;
-	location: { pathname: string; search: string; hash: string };
-	/** The matched routes from the root down to this one. */
-	matches: Array<{
-		id: string;
-		pathname: string;
-		params: Params;
-		data: unknown;
-		loaderData: unknown;
-		handle?: unknown;
-	}>;
-	error: unknown;
-}
-
-/** A route module's `meta` export: the document's title and meta tags for the page. */
-export type MetaFunction<Loader = unknown> = (
-	args: MetaArgs<Loader>,
-) => MetaDescriptor[] | undefined;
 
 /** Creates a key for a request-scoped value, read back with `context.get(key)`. */
 export function createRouterContext<T>(defaultValue?: T): RouterContext<T> {
 	return { defaultValue };
 }
 
-/** The request-scoped values of one request (React Router creates its own, with the same interface). */
+/** The request-scoped values of one request. */
 export function createRouterContextProvider(): RouterContextProvider {
 	const values = new Map<RouterContext, unknown>();
 
@@ -138,7 +70,7 @@ export function createRouterContextProvider(): RouterContextProvider {
 	};
 }
 
-/** A redirect `Response` (302 unless `init` says otherwise) to be returned or thrown from a loader, action or middleware. */
+/** A redirect `Response` (302 unless `init` says otherwise) to be returned or thrown from a server function or middleware. */
 export function redirect(
 	url: string,
 	init: number | ResponseInit = DEFAULT_REDIRECT_STATUS,
@@ -156,7 +88,7 @@ export function redirect(
 	});
 }
 
-// as React Router does: an absolute URL must name its scheme plainly (e.g. not `http:/evil.com`)
+// an absolute URL must name its scheme plainly (e.g. not `http:/evil.com`)
 function assertNotObfuscatedExternalUrl(destination: string) {
 	const withoutNewlines = destination.replace(/[\t\n\r]/g, "");
 	let start = 0;
@@ -185,7 +117,3 @@ function isExplicitUrl(destination: string, target: URL) {
 		target.host === "" || destination.slice(protocol.length).startsWith("//")
 	);
 }
-
-type SerializedLoaderData<Loader> = Loader extends (...args: any[]) => unknown
-	? SerializeFrom<Loader>
-	: unknown;

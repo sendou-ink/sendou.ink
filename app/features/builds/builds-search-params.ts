@@ -17,15 +17,12 @@ export const buildListParams = {
 	abilities: SP.custom(abilityFiltersCodec, {
 		default: [],
 		resets: ["page"],
-		loader: true,
 	}),
 	mode: SP.param(v.nullable(modeShort), {
 		resets: ["page"],
-		loader: true,
 	}),
 	date: SP.param(v.nullable(buildsDateFilterSchema), {
 		resets: ["page"],
-		loader: true,
 	}),
 };
 

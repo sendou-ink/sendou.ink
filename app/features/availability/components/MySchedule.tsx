@@ -34,7 +34,7 @@ export function MySchedule(props: {
 	const [params, setParams] = useSearchParamsTyped(scheduleWeekSearchParams);
 	const loaderWeeks = () =>
 		props.data.weeks.map((editorWeek) => editorWeek.days);
-	// the editor's own copy once edited, until then the loader's weeks
+	// the editor's own copy once edited, until then the query's weeks
 	const [editedWeeks, setEditedWeeks] =
 		createSignal<Array<AvailabilityEditorWeek> | null>(null);
 	const weeks = () => editedWeeks() ?? loaderWeeks();
@@ -67,7 +67,7 @@ export function MySchedule(props: {
 		{ wallClock: true },
 	);
 
-	// dirty = editor differs from the loader (a save revalidates it, reading clean again) or the day
+	// dirty = editor differs from the query (a save revalidates it, reading clean again) or the day
 	// popover holds uncommitted edits. Edits survive same-route navigations (view tabs), so only a
 	// pathname change or a full unload warns
 	let hasPendingDraft = false;

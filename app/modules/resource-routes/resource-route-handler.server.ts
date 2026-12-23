@@ -87,7 +87,7 @@ export function defineHandler(
 
 		if (!inputs.body) return run({ ...args, params });
 
-		const { data } = await requestBodyToObject(
+		const data = await requestBodyToObject(
 			args.request,
 			DEFAULT_MAX_BODY_BYTES,
 		);

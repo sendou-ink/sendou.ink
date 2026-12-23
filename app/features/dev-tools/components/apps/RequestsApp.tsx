@@ -168,8 +168,8 @@ function RequestList(props: { onSelect: (id: number) => void }) {
 											<td
 												class={styles.path}
 												title={
-													request().routeId
-														? `${request().path} (${request().routeId})`
+													request().serverFunction
+														? `${request().path} (${request().serverFunction})`
 														: request().path
 												}
 											>
@@ -179,10 +179,10 @@ function RequestList(props: { onSelect: (id: number) => void }) {
 														: request().kind}
 												</DevChip>{" "}
 												<code>{request().path}</code>
-												{request().routeId ? (
+												{request().serverFunction ? (
 													<span class="text-xxs text-lighter">
 														{" "}
-														{request().routeId}
+														{request().serverFunction}
 													</span>
 												) : null}
 											</td>
@@ -309,9 +309,9 @@ function RequestDetailsContent(props: {
 			<code>
 				{props.request.method} {props.request.path}
 			</code>
-			{props.request.routeId ? (
+			{props.request.serverFunction ? (
 				<span class="text-xs text-lighter">
-					Server function of <code>{props.request.routeId}</code>
+					Server function <code>{props.request.serverFunction}</code>
 				</span>
 			) : null}
 			<div class={styles.stats}>

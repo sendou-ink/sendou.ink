@@ -1,39 +1,59 @@
-import { For, Match, Switch } from "solid-js";
+import type { RouteProps } from "@solidjs/router";
+import { createMemo, For, Match, Switch } from "solid-js";
 import { EmptyState } from "~/components/EmptyState";
 import { LinkButton } from "~/components/elements/Button";
 import { Plus } from "~/components/icons/lucide";
 import { containerClassName } from "~/components/Main";
-import { useTopicRevalidation } from "~/features/chat/chat-hooks";
+import { useLiveQueries } from "~/features/chat/chat-hooks";
+import { useEventsTopic } from "~/features/events/events-hooks";
 import { useTournament } from "~/features/tournament/tournament-context";
-import { useLoaderData } from "~/glue/matches";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import { useLocationSearchParams } from "~/modules/search-params/hooks";
 import type { SendouRouteHandle } from "~/utils/remix.server";
+import type { TournamentHelpdeskData } from "../api/tournament-helpdesk-queries";
+import * as queries from "../api/tournament-helpdesk-queries";
 import { HelpdeskInbox } from "../components/HelpdeskInbox";
 import { HelpdeskPostList } from "../components/HelpdeskPostList";
 import { HelpdeskToRequestCard } from "../components/HelpdeskToRequestCard";
 import * as TournamentHelpdesk from "../core/TournamentHelpdesk";
 import { tournamentHelpdeskInboxChannel } from "../helpdesk-constants";
+import { helpdeskInboxSearchParams } from "../helpdesk-search-params";
 import { tournamentHelpdeskNewPage } from "../helpdesk-urls";
-import type { loader } from "../loaders/to.$id.helpdesk.server";
 import styles from "./to.$id.helpdesk.module.css";
-
-type TournamentHelpdeskData = ReturnType<typeof useLoaderData<typeof loader>>;
 
 export const handle: SendouRouteHandle = {
 	i18n: ["helpdesk"],
 };
 
-export default function TournamentHelpdeskPage() {
+export default function TournamentHelpdeskPage(
+	props: RouteProps<"/to/:id/helpdesk">,
+) {
 	useMetaTags(() => ({ title: "Helpdesk" }));
-	const data = useLoaderData<typeof loader>();
+	const inboxParams = useLocationSearchParams(helpdeskInboxSearchParams);
+	const data = createMemo(() =>
+		queries.tournamentHelpdesk(props.params.id, inboxParams()),
+	);
+	useLiveQueries([
+		queries.tournamentHelpdesk.key,
+		queries.tournamentHelpdeskChatRooms.key,
+	]);
+
+	const inbox = () => {
+		const shown = data();
+		return shown.type === "INBOX" ? shown : null;
+	};
+	const requesterPosts = () => {
+		const shown = data();
+		return shown.type === "REQUESTER" ? shown : null;
+	};
 
 	return (
 		<Switch>
-			<Match when={data.type === "INBOX" ? data : null}>
+			<Match when={inbox()}>
 				{(inboxData) => <OrganizerInbox data={inboxData()} />}
 			</Match>
-			<Match when={data.type === "REQUESTER" ? data : null}>
+			<Match when={requesterPosts()}>
 				{(requesterData) => <RequesterPosts data={requesterData()} />}
 			</Match>
 		</Switch>
@@ -44,9 +64,7 @@ function OrganizerInbox(props: {
 	data: Extract<TournamentHelpdeskData, { type: "INBOX" }>;
 }) {
 	const tournament = useTournament();
-	useTopicRevalidation(() =>
-		tournamentHelpdeskInboxChannel(tournament().ctx.id),
-	);
+	useEventsTopic(() => tournamentHelpdeskInboxChannel(tournament().ctx.id));
 
 	return (
 		<HelpdeskInbox

@@ -36,7 +36,7 @@ export type TranslateLanguageOutletContext = {
 	catalog: TranslationDrafts.Catalog;
 };
 
-/** What React Router's outlet context passed to the child routes. */
+/** What the layout shares with its child routes. */
 export const TranslateLanguageContext =
 	createContext<TranslateLanguageOutletContext>();
 

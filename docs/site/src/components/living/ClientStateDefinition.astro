@@ -52,7 +52,6 @@ function usageLabel(usage: StateUsage) {
 					<th>Param</th>
 					<th>Value</th>
 					<th>Default</th>
-					<th>Loader</th>
 					<th>Description</th>
 				</tr>
 			</thead>
@@ -77,7 +76,6 @@ function usageLabel(usage: StateUsage) {
 						<td>
 							<code class="state-code">{param.default}</code>
 						</td>
-						<td>{param.loader ? <code>{param.loader}</code> : null}</td>
 						<td>
 							{param.description ? (
 								<Fragment set:html={markdown(param.description)} />

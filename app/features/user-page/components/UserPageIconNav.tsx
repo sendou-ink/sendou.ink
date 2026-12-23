@@ -1,7 +1,7 @@
 import { useLocation } from "@solidjs/router";
 import { For } from "solid-js";
 import { Image } from "~/components/Image";
-import { isNavLinkActive } from "~/glue/nav-link";
+import { isNavLinkActive } from "~/utils/nav-link";
 import { navIconUrl } from "~/utils/urls";
 import styles from "./UserPageIconNav.module.css";
 

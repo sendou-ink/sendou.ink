@@ -1,9 +1,8 @@
 import { For, Show } from "solid-js";
 import { Main } from "~/components/Main";
 import { PagePill } from "~/components/PagePill";
+import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import {
 	ANALYZER_URL,
@@ -101,19 +100,15 @@ const PAGE_PILLS: Record<
 	},
 };
 
-export const meta: MetaFunction = (args) => {
-	return metaTags({
-		title: "Welcome",
-		description: "Guide to competitive Splatoon for new players",
-		location: args.location,
-	});
-};
-
 export const handle: SendouRouteHandle = {
 	i18n: "welcome",
 };
 
 export default function WelcomePage() {
+	useMetaTags(() => ({
+		title: "Welcome",
+		description: "Guide to competitive Splatoon for new players",
+	}));
 	const { t } = useTranslation(["welcome"]);
 
 	return (

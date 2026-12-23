@@ -62,30 +62,27 @@ import { TranslationPreview } from "./features/translate/components/TranslationP
 import { UserCardsProvider } from "./features/user-card/UserCardsProvider";
 import { VoiceCallHost } from "./features/voice/components/VoiceCallHost";
 import { UnsavedChangesGuard } from "./form/UnsavedChangesGuard";
-import { pendingFetchers } from "./glue/fetcher";
-import {
-	RenderErrorBoundary,
-	RouteErrorBoundary,
-	RouteMatchesProvider,
-	useErrorBoundary,
-	useMatches,
-} from "./glue/matches";
-import { Meta } from "./glue/meta";
-import "./glue/request-locals";
-import { loadForPage } from "./glue/page-path";
 import { ServerIntlProvider } from "./hooks/intl/ServerIntl";
 import { useHydrated } from "./hooks/useHydrated";
+import { useMetaTags } from "./hooks/useMetaTags";
 import { pendingMutations } from "./hooks/useMutation";
 import { useReloadOnStaleBuild } from "./hooks/useReloadOnNewDeploy";
 import { ALWAYS_LOADED_NAMESPACES } from "./modules/i18n/config";
 import { languageSearchParams } from "./modules/i18n/i18n-search-params";
+import "./modules/i18n/request-locals";
 import { useChangeLanguage } from "./modules/i18n/useChangeLanguage";
 import { useTranslation } from "./modules/i18n/useTranslation";
+import {
+	RenderErrorBoundary,
+	RouteErrorBoundary,
+	RouteMatchesProvider,
+	useMatches,
+} from "./modules/page-routes/matches";
 import { useResourceRouteNavigation } from "./modules/resource-routes/resource-navigation";
 import { useLocationSearchParams } from "./modules/search-params/hooks";
+import { loadForPage } from "./modules/server-functions/page-path";
 import { resourcePatterns, routes } from "./routes";
 import { IS_E2E_TEST_RUN } from "./utils/e2e";
-import { metaTags } from "./utils/remix";
 import {
 	APP_ICON_URL,
 	DEFAULT_OG_IMAGE,
@@ -120,18 +117,6 @@ export const Router = createRouter({
 
 export default function App() {
 	return <Router>{(props) => <Root>{props.children}</Root>}</Router>;
-}
-
-function rootMeta(args: { location: { pathname: string } }) {
-	return metaTags({
-		title: "sendou.ink",
-		ogTitle: "sendou.ink - Competitive Splatoon Hub",
-		location: args.location as Parameters<typeof metaTags>[0]["location"],
-		// no dimensions: a page setting its own image of another size through `useMetaTags` can't take them away
-		image: { url: DEFAULT_OG_IMAGE },
-		description:
-			"Sendou.ink is the home of competitive Splatoon featuring daily tournaments and a seasonal ladder. Variety of tools and the largest collection of builds by top players allow you to level up your skill in Splatoon 3.",
-	}) as Array<Record<string, unknown>>;
 }
 
 function Root(props: { children: JSX.Element }) {
@@ -183,41 +168,55 @@ function useRootQuery<T>(read: () => Promise<T>) {
 	});
 }
 
-/** The root error boundary: the error page in place of the routes when no route below has a boundary for a loader's error. */
+/** The root error boundary: the error page in place of the routes when none of them has a boundary for what was thrown, or when no page matches. */
 function RootErrorBoundary(props: { children: JSX.Element }) {
-	const errorBoundary = useErrorBoundary();
-	const location = useLocation();
-	const rootError = () => {
-		const boundary = errorBoundary();
-
-		return boundary?.id === "root" ? boundary : null;
-	};
-
-	// the root error page may render without the layout, which reloads otherwise
-	useReloadOnStaleBuild(() => rootError() !== null);
-
-	// drawn over footage, the error page would go on air (the on-air guard loads the page again)
-	const component = () =>
-		isOverlayPath(location.pathname) ? undefined : Catcher;
+	const matches = useMatches();
+	const isNotFound = () => matches().some((match) => match.info?.notFound);
 
 	return (
 		<Show
-			when={rootError()}
+			when={isNotFound()}
 			fallback={
-				<RenderErrorBoundary component={component()}>
+				<RenderErrorBoundary component={RootError}>
 					{props.children}
 				</RenderErrorBoundary>
 			}
 		>
-			{(boundary) => (
-				<RouteErrorBoundary
-					status={boundary().status}
-					error={boundary().error}
-					component={component()}
-				/>
-			)}
+			<RouteErrorBoundary
+				status={404}
+				error={new Response(null, { status: 404 })}
+				component={RootError}
+			/>
 		</Show>
 	);
+}
+
+function RootError(props: { error: unknown }) {
+	const location = useLocation();
+
+	// with the layout `LayoutDataProvider` reloads, once no voice call or capture holds the page
+	useReloadOnStaleBuild(useIsBareRoute());
+
+	// drawn over footage, the error page would go on air (the on-air guard loads the page again)
+	return (
+		<Show when={!isOverlayPath(location.pathname)}>
+			<Catcher error={props.error} />
+		</Show>
+	);
+}
+
+/** The title and meta tags of a page setting none of its own with `useMetaTags`. */
+function RootMeta() {
+	useMetaTags(() => ({
+		title: "sendou.ink",
+		ogTitle: "sendou.ink - Competitive Splatoon Hub",
+		// no dimensions: a page setting its own image of another size can't take them away
+		image: { url: DEFAULT_OG_IMAGE },
+		description:
+			"Sendou.ink is the home of competitive Splatoon featuring daily tournaments and a seasonal ladder. Variety of tools and the largest collection of builds by top players allow you to level up your skill in Splatoon 3.",
+	}));
+
+	return null;
 }
 
 function Document(props: {
@@ -270,7 +269,7 @@ function Document(props: {
 							name="viewport"
 							content="width=device-width, initial-scale=1"
 						/>
-						<Meta rootMeta={rootMeta} />
+						<RootMeta />
 						<Fonts />
 						<HydrationScript />
 					</head>
@@ -311,7 +310,7 @@ function Document(props: {
 					<meta name="apple-mobile-web-app-capable" content="yes" />
 					<meta name="mobile-web-app-capable" content="yes" />
 					<meta name="theme-color" content="#010115" />
-					<Meta rootMeta={rootMeta} />
+					<RootMeta />
 					<ThemeHead />
 					<link rel="manifest" href="/app.webmanifest" />
 					<PWALinks />
@@ -508,9 +507,8 @@ function HydrationTestIndicator() {
 
 	const busy = () =>
 		[
-			// the in-flight navigation's target, as React Router's `navigation.location`
+			// the in-flight navigation's target
 			isRouting() ? `nav:loading:${latest(() => location.pathname)}` : null,
-			pendingFetchers() > 0 ? `fetchers:${pendingFetchers()}` : null,
 			pendingMutations() > 0 ? `mutations:${pendingMutations()}` : null,
 		].filter(Boolean);
 

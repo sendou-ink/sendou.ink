@@ -30,7 +30,7 @@ type AnyPersistedDefinition =
 
 /**
  * Explains the URL's search params: each definition declaring one of them, in use by the page (read by a mounted
- * component or revalidating a matched route) or passing `isPageSource` (typically the page's feature folders) with
+ * component) or passing `isPageSource` (typically the page's feature folders) with
  * every param's decoded value and status, and the URL's params no loaded definition declares. Definitions in use are
  * grouped into the page's own (`page`) and those declared outside feature folders (`shared`), the rest are `unused`.
  */
@@ -38,23 +38,17 @@ export function describeSearchParams({
 	search,
 	definitions,
 	isPageSource,
-	isRouteRevalidator,
 }: {
 	search: string;
 	definitions: RegisteredSearchParams[];
 	isPageSource: (source: string) => boolean;
-	/** Whether a matched route exports the definition's `shouldRevalidate`. */
-	isRouteRevalidator: (
-		definition: SearchParams.SearchParamsDefinition<any>,
-	) => boolean;
 }) {
 	const urlParams = new URLSearchParams(search);
 	const urlKeys = R.unique([...urlParams.keys()]);
 
 	const described = definitions.flatMap(
 		({ definition, source, declaredAt, readers }) => {
-			const revalidatesRoute = isRouteRevalidator(definition);
-			const isInUse = readers > 0 || revalidatesRoute;
+			const isInUse = readers > 0;
 			const isRelevant =
 				isInUse ||
 				definition.keys.some((key) => urlKeys.includes(key)) ||
@@ -66,7 +60,6 @@ export function describeSearchParams({
 					source,
 					declaredAt,
 					readers,
-					revalidatesRoute,
 					group: searchParamsGroup({ source, isInUse }),
 					params: definition.keys.map((key) => {
 						const raw = urlParams.getAll(key);
@@ -77,7 +70,6 @@ export function describeSearchParams({
 							key,
 							raw,
 							decoded,
-							isLoaderParam: def.loader,
 							status: paramStatus(def, raw, decoded),
 						};
 					}),

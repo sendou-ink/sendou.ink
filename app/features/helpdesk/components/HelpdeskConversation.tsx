@@ -1,4 +1,10 @@
-import { createEffect, createMemo, createSignal, Show } from "solid-js";
+import {
+	createEffect,
+	createMemo,
+	createSignal,
+	onFlush,
+	Show,
+} from "solid-js";
 import {
 	SendouTab,
 	SendouTabList,
@@ -19,10 +25,9 @@ import {
 import type { ClientChatMessage } from "~/features/chat/chat-types";
 import { Chat } from "~/features/chat/components/Chat";
 import * as LogLayout from "~/features/chat/core/LogLayout";
-import { useActionSubmit } from "~/hooks/useActionSubmit";
+import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { helpdeskPostActionSchema } from "../helpdesk-schemas";
-import { helpdeskPostPage } from "../helpdesk-urls";
+import * as mutations from "../api/helpdesk-mutations";
 import styles from "./HelpdeskConversation.module.css";
 
 /** A helpdesk post's thread with its requester and, for the handlers, the internal notes behind a switch. */
@@ -206,38 +211,43 @@ function RoomConversation(props: {
 	);
 }
 
-/** Sends the first note through the post's action, showing it pending until the notes room arrives and failed if it doesn't. */
+/** Sends the first note as the mutation creating their room, showing it pending until the notes room arrives and failed if it doesn't. */
 function useFirstNote(postId: () => number) {
 	const user = useUser();
-	const { submit, state } = useActionSubmit(helpdeskPostActionSchema, {
-		action: () => helpdeskPostPage(postId()),
-	});
+	const addFirstNote = useMutation(mutations.addFirstNote);
 	const [sent, setSent] = createSignal<ClientChatMessage[]>([]);
 
 	const send = (note: { publicId: string; contents: string }) => {
 		const author = user();
 		if (!author) return;
 
-		setSent((previous) => [
-			...previous,
-			pendingMessage({ ...note, roomId: 0, author: pendingAuthor(author) }),
-		]);
-		submit("ADD_FIRST_NOTE", note);
+		// shown now, not once the mutation has landed
+		onFlush(() =>
+			setSent((previous) => [
+				...previous,
+				pendingMessage({ ...note, roomId: 0, author: pendingAuthor(author) }),
+			]),
+		);
+		void addFirstNote({ postId: postId(), ...note });
 	};
 
 	const retry = (publicId: string) => {
 		const failed = sent().find((message) => message.publicId === publicId);
 		if (!failed?.contents) return;
 
-		submit("ADD_FIRST_NOTE", { publicId, contents: failed.contents });
+		void addFirstNote({
+			postId: postId(),
+			publicId,
+			contents: failed.contents,
+		});
 	};
 
 	return {
-		// the notes room arriving replaces these, so any still shown once the submission settled didn't land
+		// the notes room arriving replaces these, so any still shown once the mutation settled didn't land
 		sent: () =>
-			state() === "idle"
-				? sent().map((message) => ({ ...message, failed: true }))
-				: sent(),
+			addFirstNote.pending()
+				? sent()
+				: sent().map((message) => ({ ...message, failed: true })),
 		send,
 		retry,
 	};

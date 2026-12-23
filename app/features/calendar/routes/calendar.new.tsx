@@ -228,7 +228,7 @@ function CopyTournamentPicker() {
 		day: "numeric",
 	});
 
-	// the in-flight navigation's target, as React Router's `navigation.location`
+	// the in-flight navigation's target
 	const isCopying = () =>
 		isRouting() &&
 		calendarNewSearchParams.parse(
@@ -1229,7 +1229,7 @@ function defaultValuesOf(data: EventFormData) {
 					databaseTimestampToDate(t),
 				) ?? [roundToNearestHours(new Date(), { roundingMethod: "ceil" })]),
 		startTime,
-		// tournaments hide this field, the action coalesces the empty value to the default
+		// tournaments hide this field, the mutation coalesces the empty value to the default
 		bracketUrl: data.isAddingTournament
 			? ""
 			: (data.eventToEdit?.bracketUrl ?? ""),

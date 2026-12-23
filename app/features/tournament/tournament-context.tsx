@@ -28,7 +28,7 @@ export function useTournament(): Accessor<Tournament> {
 	return tournament;
 }
 
-/** What the tournament layout shares with its child routes (React Router's outlet context there). */
+/** What the tournament layout shares with its child routes. */
 export interface TournamentLayoutContextValue {
 	bracketExpanded: Accessor<boolean>;
 	setBracketExpanded: (expanded: boolean) => void;

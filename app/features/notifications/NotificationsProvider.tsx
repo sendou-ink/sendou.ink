@@ -11,8 +11,8 @@ import {
 	useEventsConnected,
 	useServerEventListener,
 } from "~/features/events/events-hooks";
-import { useLocationKey } from "~/glue/location-key";
 import { useBackgroundResource } from "~/hooks/useBackgroundResource";
+import { useLocationKey } from "~/hooks/useLocationKey";
 import type { SerializeFrom } from "~/utils/remix";
 import { NOTIFICATIONS_DATA_ROUTE } from "~/utils/urls";
 import { resyncPushSubscription } from "./core/pushSubscription";
@@ -26,7 +26,7 @@ export type NotificationsData = SerializeFrom<typeof GET>["notifications"];
 interface NotificationsContextValue {
 	/** An accessor, `undefined` until the first fetch lands. */
 	notifications: Accessor<NotificationsData | undefined>;
-	/** Refetches the notification peek, without touching the page's own loaders. */
+	/** Refetches the notification peek, without touching the page's own queries. */
 	refresh: () => void;
 }
 
@@ -37,7 +37,7 @@ const NotificationsContext = createContext<NotificationsContextValue>({
 
 /**
  * Serves the notification peek (bell popover + unseen dot), push-first: an initial fetch once the
- * event stream is up (not in any loader, so notifications never delay a page), then a refetch whenever the
+ * event stream is up (not in any query, so notifications never delay a page), then a refetch whenever the
  * server publishes over SSE that they changed. Polling and refetch-on-activity are only the
  * fallback while the event stream is down.
  */
@@ -136,7 +136,7 @@ function useFirstFetchAfterConnect(options: {
 
 /**
  * Without the event stream nothing pings when the user resolves an unseen notification, so refetch
- * after anything that may have: a navigation (loaders mark seen). Only fires while an unseen
+ * after anything that may have: a navigation (queries mark seen). Only fires while an unseen
  * notification exists.
  */
 function useFallbackRefreshOnPotentialResolution(options: {

@@ -318,7 +318,7 @@ export const reportWinners = defineFormMutation(
 /** Goes to the page of the event added or edited, the tournament's info page for a tournament. */
 function eventSaved(event: { eventId: number; tournamentId: number | null }) {
 	if (event.tournamentId) {
-		// where `/to/:id` would redirect a tournament that hasn't started: its loader's redirect can't fold into this response
+		// where `/to/:id` would redirect a tournament that hasn't started: its query's redirect can't fold into this response
 		return redirect(tournamentInfoPage(event.tournamentId), {
 			revalidate: [],
 		});

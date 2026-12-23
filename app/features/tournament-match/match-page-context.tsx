@@ -317,7 +317,7 @@ function resolveVisibleTabs({
 	return tabs;
 }
 
-// from the match loader's data, as the tournament loader's bracket data can be stale on the
+// from the match query's data, as the tournament query's bracket data can be stale on the
 // client (revalidation aborted mid-flight, skipped by same-tournament navigations) and hide the action tab
 function resolveCanReportScore({
 	tournament,

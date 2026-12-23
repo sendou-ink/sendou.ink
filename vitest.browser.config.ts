@@ -11,7 +11,7 @@ export default defineConfig({
 	cacheDir: "node_modules/.vite-browser-test",
 	plugins: [
 		cssModulesLayer(),
-		// remote modules ("use server") compile to client references, keeping loaders out of the browser
+		// "use server" modules compile to client references, keeping server code out of the browser
 		solid({
 			serverFunctions: {
 				filter: { include: ["app/**/*.ts", "app/**/*.tsx"] },

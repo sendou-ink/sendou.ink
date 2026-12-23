@@ -34,13 +34,9 @@ import * as feedQueries from "./features/feed/api/feed-queries";
 import { feedSearchParams } from "./features/feed/feed-search-params";
 import * as friendsQueries from "./features/friends/api/friends-queries";
 import * as frontPageQueries from "./features/front-page/api/front-page-queries";
+import * as helpdeskQueries from "./features/helpdesk/api/helpdesk-queries";
+import * as tournamentHelpdeskQueries from "./features/helpdesk/api/tournament-helpdesk-queries";
 import { helpdeskInboxSearchParams } from "./features/helpdesk/helpdesk-search-params";
-import * as remote_features_helpdesk_routes_helpdesk__id from "./features/helpdesk/routes/helpdesk.$id.remote";
-import * as remote_features_helpdesk_routes_helpdesk_new from "./features/helpdesk/routes/helpdesk.new.remote";
-import * as remote_features_helpdesk_routes_helpdesk from "./features/helpdesk/routes/helpdesk.remote";
-import * as remote_features_helpdesk_routes_to__id_helpdesk__hid from "./features/helpdesk/routes/to.$id.helpdesk.$hid.remote";
-import * as remote_features_helpdesk_routes_to__id_helpdesk_new from "./features/helpdesk/routes/to.$id.helpdesk.new.remote";
-import * as remote_features_helpdesk_routes_to__id_helpdesk from "./features/helpdesk/routes/to.$id.helpdesk.remote";
 import * as imageValidationQueries from "./features/img-upload/api/image-validation-queries";
 import * as leaderboardQueries from "./features/leaderboards/api/leaderboard-queries";
 import { leaderboardsSearchParams } from "./features/leaderboards/leaderboards-search-params";
@@ -112,12 +108,11 @@ import {
 	vodsSearchParams,
 } from "./features/vods/vods-search-params";
 import * as voiceDashboardQueries from "./features/voice/api/voice-dashboard-queries";
-import { notFound, page, searchKeys } from "./glue/route-table";
+import { notFound, page } from "./modules/page-routes/page";
 
 const devOnly = import.meta.env.DEV;
 
 // xxx: migrate to file based routing
-// xxx: search all is probably off
 
 const preloadWeaponLanding = () => {
 	void weaponLandingQueries.weaponsWithKit();
@@ -142,7 +137,6 @@ export const routes = [
 			void frontPageQueries.changelog();
 			void frontPageQueries.viewerWeaponPool();
 		},
-		index: true,
 	}),
 	page({
 		id: "features/feed/routes/feed.$id",
@@ -232,9 +226,7 @@ export const routes = [
 		pattern: "/helpdesk",
 		module: lazyModule(() => import("./features/helpdesk/routes/helpdesk.tsx")),
 		component: lazy(() => import("./features/helpdesk/routes/helpdesk.tsx")),
-		remote: remote_features_helpdesk_routes_helpdesk,
-		search: "none",
-		index: true,
+		preload: () => void helpdeskQueries.helpdeskPosts(),
 	}),
 	page({
 		id: "features/helpdesk/routes/helpdesk.new",
@@ -246,8 +238,7 @@ export const routes = [
 		component: lazy(
 			() => import("./features/helpdesk/routes/helpdesk.new.tsx"),
 		),
-		remote: remote_features_helpdesk_routes_helpdesk_new,
-		search: "none",
+		preload: () => void helpdeskQueries.helpdeskNewPost(),
 	}),
 	page({
 		id: "features/helpdesk/routes/helpdesk.$id",
@@ -259,8 +250,9 @@ export const routes = [
 		component: lazy(
 			() => import("./features/helpdesk/routes/helpdesk.$id.tsx"),
 		),
-		remote: remote_features_helpdesk_routes_helpdesk__id,
-		search: "none",
+		preload: ({ params }) =>
+			void helpdeskQueries.helpdeskPost(params.id as string),
+		chatRooms: (params) => helpdeskQueries.helpdeskPostChatRooms(params.id),
 	}),
 	page({
 		id: "features/user-page/routes/u.$identifier",
@@ -293,7 +285,6 @@ export const routes = [
 				preload: ({ params }) => {
 					void userPageQueries.userWidgets(params.identifier as string);
 				},
-				index: true,
 			}),
 			page({
 				id: "features/user-page/routes/u.$identifier.art",
@@ -384,7 +375,6 @@ export const routes = [
 								),
 							);
 						},
-						index: true,
 					}),
 				],
 			}),
@@ -615,7 +605,6 @@ export const routes = [
 				calendarSearchParams.parse(new URLSearchParams(location.search)),
 			);
 		},
-		index: true,
 	}),
 	page({
 		id: "features/calendar/routes/calendar.new",
@@ -687,7 +676,6 @@ export const routes = [
 		component: lazy(
 			() => import("./features/map-list-generator/routes/maps.tsx"),
 		),
-		search: "all",
 	}),
 	page({
 		id: "features/map-planner/routes/plans",
@@ -719,7 +707,6 @@ export const routes = [
 		component: lazy(
 			() => import("./features/comp-analyzer/routes/comp-analyzer.tsx"),
 		),
-		search: "none",
 	}),
 	page({
 		id: "features/object-damage-calculator/routes/object-damage-calculator",
@@ -797,7 +784,6 @@ export const routes = [
 						),
 						preload: ({ params }) =>
 							void tournamentQueries.tournamentLanding(params.id as string),
-						index: true,
 					}),
 					page({
 						id: "features/tournament/routes/to.$id.info",
@@ -906,9 +892,21 @@ export const routes = [
 						component: lazy(
 							() => import("./features/helpdesk/routes/to.$id.helpdesk.tsx"),
 						),
-						remote: remote_features_helpdesk_routes_to__id_helpdesk,
-						search: searchKeys(helpdeskInboxSearchParams),
-						index: true,
+						preload: ({ params, location }) => {
+							void tournamentHelpdeskQueries.tournamentHelpdesk(
+								params.id as string,
+								helpdeskInboxSearchParams.parse(
+									new URLSearchParams(location.search),
+								),
+							);
+						},
+						chatRooms: (params, location) =>
+							tournamentHelpdeskQueries.tournamentHelpdeskChatRooms(
+								params.id,
+								helpdeskInboxSearchParams.parse(
+									new URLSearchParams(location.search),
+								).post,
+							),
 					}),
 					page({
 						id: "features/helpdesk/routes/to.$id.helpdesk.new",
@@ -922,8 +920,11 @@ export const routes = [
 							() =>
 								import("./features/helpdesk/routes/to.$id.helpdesk.new.tsx"),
 						),
-						remote: remote_features_helpdesk_routes_to__id_helpdesk_new,
-						search: "none",
+						preload: ({ params }) => {
+							void tournamentHelpdeskQueries.tournamentHelpdeskNewPost(
+								params.id as string,
+							);
+						},
 					}),
 					page({
 						id: "features/helpdesk/routes/to.$id.helpdesk.$hid",
@@ -937,8 +938,17 @@ export const routes = [
 							() =>
 								import("./features/helpdesk/routes/to.$id.helpdesk.$hid.tsx"),
 						),
-						remote: remote_features_helpdesk_routes_to__id_helpdesk__hid,
-						search: "none",
+						preload: ({ params }) => {
+							void tournamentHelpdeskQueries.tournamentHelpdeskPost(
+								params.id as string,
+								params.hid as string,
+							);
+						},
+						chatRooms: (params) =>
+							tournamentHelpdeskQueries.tournamentHelpdeskChatRooms(
+								params.id,
+								params.hid,
+							),
 					}),
 					page({
 						id: "features/tournament-admin/routes/to.$id.admin",
@@ -989,7 +999,6 @@ export const routes = [
 											void tournamentAdminQueries.tournamentAdminTeams(
 												params.id as string,
 											),
-										index: true,
 									}),
 									page({
 										id: "features/tournament-admin/routes/to.$id.admin.registration.$tid",
@@ -1286,7 +1295,6 @@ export const routes = [
 									"./features/tournament-bracket/routes/to.$id.divisions.tsx"
 								),
 						),
-						search: "all",
 					}),
 					page({
 						id: "features/tournament-bracket/routes/to.$id.brackets",
@@ -1431,7 +1439,6 @@ export const routes = [
 					"./features/broadcast-cast/routes/to.$id.broadcast.$channel.design.canvas.tsx"
 				),
 		),
-		search: "all",
 		errorBoundary: true,
 	}),
 	page({
@@ -1482,7 +1489,6 @@ export const routes = [
 			);
 			void organizationQueries.organizationBannedUsers(params.slug as string);
 		},
-		index: true,
 	}),
 	page({
 		id: "features/tournament-organization/routes/org.$slug.edit",
@@ -1520,7 +1526,6 @@ export const routes = [
 		pattern: "/faq",
 		module: lazyModule(() => import("./features/info/routes/faq.tsx")),
 		component: lazy(() => import("./features/info/routes/faq.tsx")),
-		search: "all",
 	}),
 	page({
 		id: "features/info/routes/welcome",
@@ -1528,7 +1533,6 @@ export const routes = [
 		pattern: "/welcome",
 		module: lazyModule(() => import("./features/info/routes/welcome.tsx")),
 		component: lazy(() => import("./features/info/routes/welcome.tsx")),
-		search: "all",
 	}),
 	page({
 		id: "features/info/routes/contributions",
@@ -1538,7 +1542,6 @@ export const routes = [
 			() => import("./features/info/routes/contributions.tsx"),
 		),
 		component: lazy(() => import("./features/info/routes/contributions.tsx")),
-		search: "all",
 	}),
 	page({
 		id: "features/translate/routes/translate",
@@ -1584,7 +1587,6 @@ export const routes = [
 							new URLSearchParams(location.search),
 						),
 					),
-				index: true,
 			}),
 		],
 	}),
@@ -1594,7 +1596,6 @@ export const routes = [
 		pattern: "/support",
 		module: lazyModule(() => import("./features/info/routes/support.tsx")),
 		component: lazy(() => import("./features/info/routes/support.tsx")),
-		search: "all",
 	}),
 	page({
 		id: "features/team/routes/t.new",
@@ -1625,7 +1626,6 @@ export const routes = [
 				component: lazy(
 					() => import("./features/team/routes/t.$customUrl.index.tsx"),
 				),
-				index: true,
 			}),
 			page({
 				id: "features/team/routes/t.$customUrl.edit",
@@ -1710,7 +1710,6 @@ export const routes = [
 			void vodQueries.vods(
 				vodsSearchParams.parse(new URLSearchParams(location.search)),
 			),
-		index: true,
 	}),
 	page({
 		id: "features/vods/routes/vods.new",
@@ -1743,7 +1742,6 @@ export const routes = [
 			void buildQueries.weaponsWithBuildCount();
 			void weaponLandingQueries.viewerWeaponPoolSplIds();
 		},
-		index: true,
 	}),
 	page({
 		id: "features/builds/routes/builds.$slug",
@@ -1760,7 +1758,6 @@ export const routes = [
 				buildsSearchParams.parse(new URLSearchParams(location.search)),
 			);
 		},
-		index: true,
 	}),
 	page({
 		id: "features/build-stats/routes/builds.$slug.stats",
@@ -1812,7 +1809,6 @@ export const routes = [
 				topSearchSearchParams.parse(new URLSearchParams(location.search)),
 			);
 		},
-		index: true,
 	}),
 	page({
 		id: "features/top-search/routes/xsearch.player.$id",
@@ -1851,7 +1847,6 @@ export const routes = [
 		pattern: "/links",
 		module: lazyModule(() => import("./features/links/routes/links.tsx")),
 		component: lazy(() => import("./features/links/routes/links.tsx")),
-		search: "all",
 	}),
 	page({
 		id: "features/art/routes/art",
@@ -1863,7 +1858,6 @@ export const routes = [
 			void artQueries.artListing(
 				artSearchParams.parse(new URLSearchParams(location.search)),
 			),
-		index: true,
 	}),
 	page({
 		id: "features/art/routes/art.new",
@@ -1888,7 +1882,6 @@ export const routes = [
 			);
 			void sendouqQueries.sqFrontPage(join);
 		},
-		index: true,
 	}),
 	page({
 		id: "features/sendouq/routes/q.rules",
@@ -1896,7 +1889,6 @@ export const routes = [
 		pattern: "/q/rules",
 		module: lazyModule(() => import("./features/sendouq/routes/q.rules.tsx")),
 		component: lazy(() => import("./features/sendouq/routes/q.rules.tsx")),
-		search: "all",
 	}),
 	page({
 		id: "features/sendouq/routes/q.info",
@@ -1904,7 +1896,6 @@ export const routes = [
 		pattern: "/q/info",
 		module: lazyModule(() => import("./features/sendouq/routes/q.info.tsx")),
 		component: lazy(() => import("./features/sendouq/routes/q.info.tsx")),
-		search: "all",
 	}),
 	page({
 		id: "features/sendouq/routes/q.looking",
@@ -2001,7 +1992,6 @@ export const routes = [
 		component: lazy(
 			() => import("./features/tier-list-maker/routes/tier-list-maker.tsx"),
 		),
-		search: "all",
 	}),
 	page({
 		id: "features/lfg/routes/lfg",
@@ -2013,7 +2003,6 @@ export const routes = [
 			void lfgQueries.lfgPosts(
 				lfgSearchParams.parse(new URLSearchParams(location.search)),
 			),
-		index: true,
 	}),
 	page({
 		id: "features/lfg/routes/lfg.new",
@@ -2035,7 +2024,6 @@ export const routes = [
 		preload: () => {
 			void lobbyQueries.lobbies();
 		},
-		index: true,
 	}),
 	page({
 		id: "features/lobbies/routes/lobbies.new",
@@ -2083,7 +2071,6 @@ export const routes = [
 			void scrimPostQueries.scrimPosts(filters.associationId);
 			void scrimPostQueries.scrimFilters(filters);
 		},
-		index: true,
 	}),
 	page({
 		id: "features/scrims/routes/scrims.new",
@@ -2192,7 +2179,6 @@ export const routes = [
 		module: lazyModule(() => import("./features/articles/routes/a.tsx")),
 		component: lazy(() => import("./features/articles/routes/a.tsx")),
 		preload: () => void articleQueries.newestArticles(),
-		index: true,
 	}),
 	page({
 		id: "features/articles/routes/a.$slug",
@@ -2304,7 +2290,6 @@ export const routes = [
 		pattern: "/scanner",
 		module: lazyModule(() => import("./features/scanner/routes/scanner.tsx")),
 		component: lazy(() => import("./features/scanner/routes/scanner.tsx")),
-		search: "all",
 	}),
 	...(devOnly
 		? [
@@ -2318,7 +2303,6 @@ export const routes = [
 					component: lazy(
 						() => import("./features/admin/routes/generate-images.tsx"),
 					),
-					search: "all",
 				}),
 			]
 		: []),
@@ -2334,7 +2318,6 @@ export const routes = [
 					component: lazy(
 						() => import("./features/admin/routes/og-images.tsx"),
 					),
-					search: "all",
 				}),
 			]
 		: []),
@@ -2376,7 +2359,6 @@ export const routes = [
 								"./features/comp-analyzer/routes/comp-analyzer.all-ranges.tsx"
 							),
 					),
-					search: "all",
 				}),
 			]
 		: []),
@@ -2392,7 +2374,6 @@ export const routes = [
 					component: lazy(
 						() => import("./features/bracket-test/routes/bracket-test.tsx"),
 					),
-					search: "all",
 					children: [
 						...(devOnly
 							? [
@@ -2412,8 +2393,6 @@ export const routes = [
 													"./features/bracket-test/routes/bracket-test.index.tsx"
 												),
 										),
-										search: "all",
-										index: true,
 									}),
 								]
 							: []),
@@ -2435,7 +2414,6 @@ export const routes = [
 						() =>
 							import("./features/match-page-test/routes/match-page-test.tsx"),
 					),
-					search: "all",
 				}),
 			]
 		: []),
@@ -2451,7 +2429,6 @@ export const routes = [
 					component: lazy(
 						() => import("./features/feed/routes/feed-sources.tsx"),
 					),
-					search: "all",
 				}),
 			]
 		: []),
@@ -2500,7 +2477,6 @@ export const routes = [
 						() =>
 							import("./features/lobbies/routes/lobbies.weapon-roll-test.tsx"),
 					),
-					search: "all",
 				}),
 			]
 		: []),
@@ -2618,7 +2594,6 @@ export const DEV_RESOURCE_PATTERNS = [
 	"/dev/notifications",
 	"/dev/events",
 	"/dev/server-console",
-	"/dev/users",
 ] as const;
 
 export const resourcePatterns: readonly string[] = devOnly

@@ -46,7 +46,6 @@ import { StreamPlatformIcon } from "~/features/live-streams/components/StreamPla
 import type { XRankPlacementRegion } from "~/features/top-search/top-search-types";
 import { userCardEditPage } from "~/features/user-card/user-card-urls";
 import { MutualFriends } from "~/features/user-page/components/MutualFriends";
-import { useMatches } from "~/glue/matches";
 import { useLayoutSize } from "~/hooks/useLayoutSize";
 import { useMutation } from "~/hooks/useMutation";
 import { useRomanizedName } from "~/hooks/useRomanizedName";
@@ -92,7 +91,7 @@ const STAT_ORDER: Record<UserCardStat["type"], number> = {
 };
 
 /**
- * The cards of a page whose data comes from queries, no loader (a query spreads
+ * The cards of a page (a query spreads
  * `UserCardRepository.findAllByUserIds` into its value): `UserCard`s below look theirs up here first.
  */
 export const UserCardsContext = createContext<
@@ -100,15 +99,14 @@ export const UserCardsContext = createContext<
 >(() => undefined);
 
 /**
- * Popover trigger showing the user's card. Data is resolved by `userId` from the closest `UserCardsContext`, the
- * route tree (a parent loader spread `{ userCards }`) or the tab's `UserCardsProvider`, or passed as `data`; without
- * data `children` render plain, unless `loadOnOpen` loads it into the `UserCardsProvider` on the first press.
+ * Popover trigger showing the user's card. Data is resolved by `userId` from the closest `UserCardsContext` or the
+ * tab's `UserCardsProvider`, or passed as `data`; without data `children` render plain, unless `loadOnOpen` loads it into the `UserCardsProvider` on the first press.
  * Friendship data is lazy-loaded on first open by a logged-in viewer.
  */
 export function UserCard(props: {
 	userId?: number;
 	// XXX: once every page has moved to lazy cards, take them only from the `UserCardsProvider`: drop `data`, and
-	// the `UserCardsContext` and loader lookups of `useUserCardData` (friend codes then need another way in)
+	// the `UserCardsContext` lookup of `useUserCardData` (friend codes then need another way in)
 	data?: UserCardData;
 	/** Fetch and show the mutual friends row. Off by default. */
 	withMutualFriends?: boolean;
@@ -171,7 +169,7 @@ function LazyUserCardPopover(props: {
 		void friendship.load(props.userId, props.withMutualFriends);
 	};
 
-	// a card of the tab's store is not refreshed by the loaders' revalidation
+	// a card of the tab's store is not refreshed by the queries' revalidation
 	const refreshStoredCard = () => cards.refresh(props.userId);
 
 	return (
@@ -261,7 +259,7 @@ export function AnchoredUserCard(props: {
 		}
 	});
 
-	// a card of the tab's store is not refreshed by the loaders' revalidation
+	// a card of the tab's store is not refreshed by the queries' revalidation
 	const refreshStoredCard = () => cards.refresh(props.userId);
 
 	return (
@@ -404,13 +402,12 @@ function UserCardPopover(props: {
 }
 
 /**
- * `UserCardData` from the closest `UserCardsContext`, any matched route loader that spread `{ userCards }` or else
- * the tab's `UserCardsProvider`, `undefined` when none has it.
+ * `UserCardData` from the closest `UserCardsContext` or else the tab's `UserCardsProvider`, `undefined` when neither
+ * has it.
  */
 export function useUserCardData(
 	userId: Accessor<number | undefined>,
 ): Accessor<UserCardData | undefined> {
-	const matches = useMatches();
 	const contextCards = useContext(UserCardsContext);
 	const storedCards = useUserCardsStore();
 
@@ -418,18 +415,7 @@ export function useUserCardData(
 		const id = userId();
 		if (typeof id !== "number") return undefined;
 
-		const contextCard = contextCards()?.[id];
-		if (contextCard) return contextCard;
-
-		for (const match of matches()) {
-			const data = match.loaderData as
-				| { userCards?: UserCardsById }
-				| undefined;
-			const card = data?.userCards?.[id];
-			if (card) return card;
-		}
-
-		return storedCards.card(id);
+		return contextCards()?.[id] ?? storedCards.card(id);
 	};
 }
 

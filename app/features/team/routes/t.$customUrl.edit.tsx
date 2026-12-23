@@ -175,7 +175,7 @@ function TeamCustomThemeSelector(props: { data: Accessor<EditData> }) {
 			isPersonalTheme={false}
 			onSave={handleSave}
 			onReset={handleReset}
-			fetcherState={updateTheme.pending() ? "submitting" : "idle"}
+			isPending={updateTheme.pending()}
 		/>
 	);
 }

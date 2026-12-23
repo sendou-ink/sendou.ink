@@ -6,6 +6,7 @@
  * (`CalendarEventResultTeam` with its `CalendarEventResultPlayer`s). Draft and test tournaments are `hidden`,
  * left off every listing.
  */
+
 import { sub } from "date-fns";
 import type {
 	Expression,
@@ -30,6 +31,7 @@ import {
 import * as CalendarEvent from "~/features/calendar/core/CalendarEvent";
 import { MapPool } from "~/features/map-list-generator/core/map-pool";
 import * as TeamPick from "~/features/tournament/core/TeamPick";
+import { tournamentLandingPage } from "~/features/tournament/tournament-urls";
 import * as Progression from "~/features/tournament-bracket/core/Progression";
 import * as Series from "~/features/tournament-organization/core/Series";
 import { getTentativeTier } from "~/features/tournament-organization/core/tentativeTiers.server";
@@ -50,9 +52,10 @@ import {
 	tournamentActiveTeamCount,
 	tournamentLogoWithDefault,
 	tournamentMembersCount,
+	tournamentStatus,
 } from "~/utils/kysely.server";
 import { toDBBoolean } from "~/utils/sql";
-import { calendarEventPage, tournamentPage } from "~/utils/urls";
+import { calendarEventPage } from "~/utils/urls";
 import {
 	modesIncluded,
 	normalizedTeamCount,
@@ -220,6 +223,7 @@ function findAllBetweenTwoTimestampsQuery({
 					.orderBy("Badge.id", "asc"),
 			).as("badges"),
 			"CalendarEvent.trophyId",
+			tournamentStatus(eb).as("tournamentStatus"),
 		])
 		.where("CalendarEvent.hidden", "=", 0)
 		.where(
@@ -279,8 +283,12 @@ function findAllBetweenTwoTimestampsMapped(
 				at: databaseTimestampToJavascriptTimestamp(row.startsAt),
 				type: "calendar",
 				id: row.eventId,
+				tournamentId: row.tournamentId,
 				url: row.tournamentId
-					? tournamentPage(row.tournamentId)
+					? tournamentLandingPage({
+							tournamentId: row.tournamentId,
+							status: row.tournamentStatus,
+						})
 					: calendarEventPage(row.eventId),
 				name: row.name,
 				organization: row.organization,
@@ -370,6 +378,7 @@ export async function findAllUpcomingWithVenue() {
 			"CalendarEventVenue.latitude",
 			"CalendarEventVenue.longitude",
 			"CalendarEventVenue.timezone",
+			tournamentStatus(eb).as("tournamentStatus"),
 		])
 		.where("CalendarEvent.hidden", "=", 0)
 		.where((eb) =>
@@ -408,7 +417,10 @@ export async function findAllUpcomingWithVenue() {
 		id: row.id,
 		name: row.name,
 		url: row.tournamentId
-			? tournamentPage(row.tournamentId)
+			? tournamentLandingPage({
+					tournamentId: row.tournamentId,
+					status: row.tournamentStatus,
+				})
 			: calendarEventPage(row.id),
 		logoUrl: row.logoUrl,
 		startsAt: row.startsAt,
@@ -460,6 +472,7 @@ export async function findById(
 			"CalendarEvent.bracketUrl",
 			"CalendarEvent.tags",
 			"CalendarEvent.tournamentId",
+			tournamentStatus(eb).as("tournamentStatus"),
 			"CalendarEvent.participantCount",
 			"CalendarEvent.avatarImgId",
 			"Tournament.mapPickingStyle",

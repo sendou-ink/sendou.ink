@@ -36,7 +36,7 @@ import { isValidUnverifiedXp } from "./user-card-utils";
 /**
  * `UserCardData` for many users, keyed by user id. One batched query ({@link userCardDataJsonObject})
  * merged with the in-memory SEASON caches (`userSkills`, `cachedFullUserLeaderboard`); `privateNote`
- * is scoped to the acting user. Spread the result into a route loader so `UserCard` can find it.
+ * is scoped to the acting user. Spread the result into a query's value so `UserCard` can find it.
  */
 export async function findAllByUserIds({
 	userIds,

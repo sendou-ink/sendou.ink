@@ -1,16 +1,21 @@
 import { Users } from "~/components/icons/lucide";
 import { TierPill } from "~/components/TierPill";
+import {
+	type TournamentStatus,
+	tournamentLandingPage,
+} from "~/features/tournament/tournament-urls";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useFormatDistanceToNow } from "~/hooks/intl/useFormatDistanceToNow";
 import { useHydrated } from "~/hooks/useHydrated";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { databaseTimestampToDate } from "~/utils/dates";
-import { smallImageUrl, tournamentPage } from "~/utils/urls";
+import { smallImageUrl } from "~/utils/urls";
 import styles from "./TournamentSummaryRow.module.css";
 
 export function TournamentSummaryRow(props: {
 	tournament: {
 		tournamentId: number;
+		tournamentStatus: TournamentStatus | null;
 		name: string;
 		logoUrl: string;
 		teamsCount: number | null;
@@ -37,7 +42,10 @@ export function TournamentSummaryRow(props: {
 
 	return (
 		<a
-			href={tournamentPage(props.tournament.tournamentId)}
+			href={tournamentLandingPage({
+				tournamentId: props.tournament.tournamentId,
+				status: props.tournament.tournamentStatus,
+			})}
 			class={[styles.row, props.class]}
 		>
 			<img

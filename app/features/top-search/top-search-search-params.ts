@@ -21,15 +21,13 @@ const valueSchemas = topSearchSearchParamsSchema.entries;
 export const topSearchSearchParams = SearchParams.define({
 	mode: SP.param(valueSchemas.mode, {
 		default: "SZ",
-		loader: true,
 		resets: ["page"],
 	}),
 	region: SP.param(valueSchemas.region, {
 		default: "WEST",
-		loader: true,
 		resets: ["page"],
 	}),
-	month: SP.param(valueSchemas.month, { loader: true, resets: ["page"] }),
-	year: SP.param(valueSchemas.year, { loader: true, resets: ["page"] }),
+	month: SP.param(valueSchemas.month, { resets: ["page"] }),
+	year: SP.param(valueSchemas.year, { resets: ["page"] }),
 	page: SP.page({ max: MAX_PAGE }),
 });

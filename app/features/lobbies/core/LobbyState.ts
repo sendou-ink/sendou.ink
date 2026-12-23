@@ -173,7 +173,7 @@ export interface ViewerActions {
 }
 
 /**
- * The lobby's status and what the viewer may do in it right now, the one place the lobby page and its action decide
+ * The lobby's status and what the viewer may do in it right now, the one place the lobby page and its mutations decide
  * the viewer's gates from. `side` is the viewer's side of the set being played while in the room.
  */
 export function viewerState({

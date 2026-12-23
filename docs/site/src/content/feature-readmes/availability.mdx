@@ -45,4 +45,4 @@ The modules split into pure time logic and the server side reading it:
 - `core/ScheduleViews.server.ts`: the data of each page showing schedules (the editor, the friends page, tournament registration, scrims), read through `Schedules`.
 - `core/TournamentDuration.server.ts`: how long a tournament is expected to last.
 
-The editor is `components/MySchedule.tsx` with `components/WeekAvailabilityEditor.tsx`, its data in `api/schedule-queries.ts` and its saves in `api/schedule-mutations.ts` (the `/events` route itself lives in the calendar feature). The team schedule is `routes/t.$customUrl.schedule.tsx`, its loader and action next to it.
+The editor is `components/MySchedule.tsx` with `components/WeekAvailabilityEditor.tsx`, its data in `api/schedule-queries.ts` and its saves in `api/schedule-mutations.ts` (the `/events` route itself lives in the calendar feature). The team schedule is `routes/t.$customUrl.schedule.tsx`, its query and mutation in the same `api/` files.

@@ -10,13 +10,11 @@ import {
 } from "solid-js";
 import {
 	useEventStreamCatchUp,
-	useEventsTopic,
 	useServerEventListener,
 } from "~/features/events/events-hooks";
-import { useMatches } from "~/glue/matches";
-import { useNavigationType } from "~/glue/navigation-type";
 import { useExternalStore } from "~/hooks/useExternalStore";
 import { pendingMutations } from "~/hooks/useMutation";
+import { useNavigationType } from "~/hooks/useNavigationType";
 import { logger } from "~/utils/logger";
 import { getSessionId } from "~/utils/session-id";
 import { useUser } from "../auth/core/user";
@@ -282,22 +280,8 @@ export function useChatAutoScroll(
 }
 
 /**
- * Subscribes the page to a server event topic (a pure fan-out channel: no metadata, participants
- * or history) so `revalidate` broadcasts to it revalidate loaders. `connected=false` opts out,
- * e.g. once a tournament is finalized.
- */
-export function useTopicRevalidation(
-	topic: Accessor<string>,
-	connected: Accessor<boolean> = () => true,
-) {
-	useLiveRevalidation(connected);
-	useEventsTopic(topic, connected);
-}
-
-/**
  * Has broadcast revalidations refresh the queries of these keys (`queries.x.key`) while the calling component is
- * mounted, as they refresh the loaders of the routes on screen: for a page whose data comes from queries. Also
- * refetches them when the event stream reconnects, and when a back/forward navigation comes back to them (the router
+ * mounted. Also refetches them when the event stream reconnects, and when a back/forward navigation comes back to them (the router
  * serves those from its cache at any age), as broadcasts sent meanwhile are lost. The broadcasts still have to reach
  * the page: through a topic (`useEventsTopic`) or its chat room.
  */
@@ -318,7 +302,6 @@ export function useLiveQueries(keys: string[]) {
 /** @internal */
 export function useLiveRevalidation(enabled: Accessor<boolean> = () => true) {
 	const user = useUser();
-	const revalidateLoaders = useRevalidateLoaders();
 
 	useEventStreamCatchUp({
 		// a logged out visitor has no event stream to miss broadcasts from in the first
@@ -326,14 +309,12 @@ export function useLiveRevalidation(enabled: Accessor<boolean> = () => true) {
 		enabled: () => enabled() && user() !== undefined,
 		// the catch-up itself is already jittered, so it does not go through the
 		// broadcast scheduler on top of that
-		onCatchUp: () => revalidateWithScope(revalidateLoaders, undefined),
+		onCatchUp: () => revalidateWithScope(revalidateLiveQueries, undefined),
 	});
 }
 
-/** Handles SSE `revalidate` events: schedules a loader revalidation, skipping broadcasts this tab caused (its submission already reran the loaders). The user's other tabs and devices do revalidate. */
+/** Handles SSE `revalidate` events: schedules a revalidation of the live queries, skipping broadcasts this tab caused (its mutation already refreshed them). The user's other tabs and devices do revalidate. */
 export function useServerRevalidationEvents(userId: Accessor<number>) {
-	const revalidateLoaders = useRevalidateLoaders();
-
 	useServerEventListener((event) => {
 		if (event.kind !== "revalidate") return;
 
@@ -346,11 +327,11 @@ export function useServerRevalidationEvents(userId: Accessor<number>) {
 
 		// jittered so a broadcast fanning out to a whole room does not make
 		// every subscribed client refetch in the same instant
-		scheduleBroadcastRevalidation(revalidateLoaders, event.scope);
+		scheduleBroadcastRevalidation(revalidateLiveQueries, event.scope);
 	});
 }
 
-/** Holds broadcast revalidations while any mutation is in flight (fetcher submissions hold them themselves). */
+/** Holds broadcast revalidations while any mutation is in flight. */
 export function useHoldRevalidationsDuringSubmissions() {
 	const isSubmitting = createMemo(() => pendingMutations() > 0);
 
@@ -416,25 +397,10 @@ export function useOwnCustomImages() {
 	};
 }
 
-/**
- * Revalidates the loaders on screen, but not the ones the revalidation's scope can't have changed, nor
- * the root queries: the app shell's data is kept fresh by its own events and polling. The queries of
- * {@link useLiveQueries} are revalidated with them.
- */
-function useRevalidateLoaders() {
-	const matches = useMatches();
+/** Revalidates the queries of {@link useLiveQueries}, but not the ones the revalidation's scope can't have changed. */
+function revalidateLiveQueries() {
+	const keys = liveQueryKeys().filter((key) => !skipsRevalidationInFlight(key));
+	if (keys.length > 0) void revalidate(keys);
 
-	return () => {
-		const keys = matches()
-			.filter((match) => match.data !== undefined)
-			// a query's key is its name followed by its arguments, `[` keeps the
-			// prefix match from reaching the nested routes' queries
-			.map((match) => `${match.id}[`);
-		keys.push(
-			...liveQueryKeys().filter((key) => !skipsRevalidationInFlight(key)),
-		);
-		if (keys.length > 0) revalidate(keys);
-
-		return Promise.resolve();
-	};
+	return Promise.resolve();
 }

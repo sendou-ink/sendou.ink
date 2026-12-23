@@ -3,7 +3,7 @@ import { useLivePresences } from "~/features/presence/presence-hooks";
 import type { PresenceStatus } from "~/features/presence/presence-types";
 
 /**
- * The friends `friends()` returns put in `order` with their live status, the one the loader saw until the client
+ * The friends `friends()` returns put in `order` with their live status, the one the query saw until the client
  * knows it, so the list reorders as statuses change. An accessor of fresh objects: render it with
  * `<For keyed={(friend) => friend.id}>`.
  */

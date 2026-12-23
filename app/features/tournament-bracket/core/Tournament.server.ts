@@ -9,6 +9,7 @@ import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import { clearCombinedStreamsCache } from "~/features/core/streams/streams.server";
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
 import { TOURNAMENT } from "~/features/tournament/tournament-constants";
+import { tournamentLandingPage } from "~/features/tournament/tournament-urls";
 import * as BracketRepository from "~/features/tournament-bracket/BracketRepository.server";
 import * as TournamentMatchRepository from "~/features/tournament-match/TournamentMatchRepository.server";
 import { getTentativeTier } from "~/features/tournament-organization/core/tentativeTiers.server";
@@ -28,7 +29,6 @@ import {
 } from "~/utils/remix.server";
 import { idObject } from "~/utils/schema";
 import type { Unwrapped } from "~/utils/types";
-import { tournamentPage } from "~/utils/urls";
 import type { Bracket } from "./Bracket";
 import * as Engine from "./engine";
 import type { BracketData } from "./engine/types";
@@ -196,8 +196,8 @@ type TournamentVisibilityCtx = Pick<
 >;
 
 /**
- * Every loader under the tournament layout must run this (normally via {@link tournamentFromParams}):
- * single fetch reaches each without the layout loader's check.
+ * Every query under the tournament layout must run this (normally via {@link tournamentFromParams}):
+ * each can be called without the layout query's check.
  *
  * @throws {Response} 404 if the tournament is a draft the user is not an organizer of
  */
@@ -295,10 +295,10 @@ type TournamentFromParamsOptions = {
 };
 
 /**
- * Preamble of `to.$id.*` loaders and actions: parses the id (404 on invalid), loads and guards.
+ * Preamble of `to.$id.*` queries and mutations: parses the id (404 on invalid), loads and guards.
  *
  * - `view`: anyone the tournament is visible to; shared cached instance, amortizing bracket building.
- * - `action`: any logged-in user; fresh read for actions doing their own per `_action` authorization.
+ * - `action`: any logged-in user; fresh read for mutations doing their own authorization.
  * - `organizer` / `admin`: like `action` but others are redirected to the tournament front page.
  */
 export async function tournamentFromParams(
@@ -340,7 +340,9 @@ export async function tournamentFromParams(
 			? tournament.isOrganizer(user)
 			: tournament.isAdmin(user));
 	if (!isAuthorized) {
-		throw redirect(tournamentPage(tournamentId));
+		throw redirect(
+			tournamentLandingPage({ tournamentId, status: tournament.status }),
+		);
 	}
 
 	return { tournament, tournamentId, user };
@@ -358,7 +360,7 @@ export async function tournamentFromDB(tournamentId: number) {
 /**
  * Prompts the users' clients to refetch their header status after a change to the tournament.
  * Fills the (just cleared) cache and syncs the registry from that one rebuild so the refetch
- * reads post-change state and the revalidation that follows the action finds a warm cache.
+ * reads post-change state and the revalidation that follows the mutation finds a warm cache.
  */
 export async function notifyTournamentStatusChanged(
 	tournamentId: number,
@@ -372,7 +374,7 @@ export async function notifyTournamentStatusChanged(
 
 /**
  * Rebuilds the tournament after a write into the (just cleared) cache and syncs the registry from it,
- * so the revalidation that follows the action finds a warm cache instead of building it again.
+ * so the revalidation that follows the mutation finds a warm cache instead of building it again.
  */
 export async function refreshTournamentCache(tournamentId: number) {
 	const tournament = await tournamentSharedCached(tournamentId);

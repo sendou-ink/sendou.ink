@@ -12,8 +12,8 @@ import {
 import { Config } from "~/config";
 import { useUser } from "~/features/auth/core/user";
 import type { SidebarData } from "~/features/layout/api/root-queries";
-import { isNavLinkActive } from "~/glue/nav-link";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import { isNavLinkActive } from "~/utils/nav-link";
 import { navIconUrl, userPage } from "~/utils/urls";
 import { Avatar } from "../Avatar";
 import { SendouPopover } from "../elements/Popover";

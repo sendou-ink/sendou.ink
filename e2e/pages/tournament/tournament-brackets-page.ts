@@ -12,7 +12,7 @@ import {
 import { TournamentMatchPage } from "./tournament-match-page";
 import { TournamentNav } from "./tournament-nav";
 
-/** A followed link's loaders can take longer than the default expect timeout when the full suite is loading all workers. */
+/** A followed link's queries can take longer than the default expect timeout when the full suite is loading all workers. */
 export const LINK_NAVIGATION_TIMEOUT_MS = 15_000;
 
 export class TournamentBracketsPage {

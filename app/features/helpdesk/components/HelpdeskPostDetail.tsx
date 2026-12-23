@@ -1,6 +1,5 @@
 import { dynamic, type JSX } from "@solidjs/web";
 import { createSignal, For, Match, Show, Switch } from "solid-js";
-import { ActionButton } from "~/components/ActionButton";
 import { Avatar } from "~/components/Avatar";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouDialog } from "~/components/elements/Dialog";
@@ -28,23 +27,19 @@ import { LocaleTime } from "~/components/LocaleTime";
 import { UserLink } from "~/components/UserLink";
 import { useUser } from "~/features/auth/core/user";
 import { SendouForm } from "~/form/SendouForm";
-import { useActionSubmit } from "~/hooks/useActionSubmit";
+import { useKeyedMutation, useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasPermission, useHasRole } from "~/modules/permissions/hooks";
 import { tournamentMatchPage } from "~/utils/urls";
+import * as mutations from "../api/helpdesk-mutations";
 import type { HelpdeskPostFact } from "../core/HelpdeskCategory";
 import type { OneClickCheck, TeamMatch } from "../core/TournamentHelpdesk";
 import type { HelpdeskPostDetailData } from "../HelpdeskPostDetail.server";
 import {
 	HELPDESK_POST,
 	type HelpdeskHandlerAction,
-	type HelpdeskOneClickAction,
 } from "../helpdesk-constants";
-import {
-	addParticipantActionSchema,
-	helpdeskPostActionSchema,
-} from "../helpdesk-schemas";
-import { helpdeskPostPage } from "../helpdesk-urls";
+import { addParticipantSchema } from "../helpdesk-schemas";
 import { HelpdeskAddPostImages } from "./HelpdeskAddPostImages";
 import { HelpdeskCategoryIcon } from "./HelpdeskCategoryIcon";
 import { HelpdeskConversation } from "./HelpdeskConversation";
@@ -65,8 +60,11 @@ const HANDLER_ACTION_ICONS: Record<HelpdeskHandlerAction, LucideIcon> = {
 	DEESCALATE: ArrowDownToLine,
 };
 
+/** The handler actions done in one press, without filling anything in. */
+type PressableAction = Exclude<HelpdeskHandlerAction, "ADD_PARTICIPANT">;
+
 /** Handler actions shown as their own button, the first one offered: the rest go in the menu next to it. */
-const PRIMARY_HANDLER_ACTIONS: HelpdeskHandlerAction[] = ["RESOLVE", "REOPEN"];
+const PRIMARY_HANDLER_ACTIONS = ["RESOLVE", "REOPEN"] as const;
 
 const REVOKE_ACTIONS: HelpdeskHandlerAction[] = [
 	"RESOLVE_AND_REVOKE_HELPDESK",
@@ -108,6 +106,7 @@ export function HelpdeskPostDetail(props: {
 		hasAddImagesPermission() &&
 		(isRequester() || !canHandle()) &&
 		post().images.length < HELPDESK_POST.IMAGES_MAX_COUNT;
+	const cancelPost = useMutation(mutations.cancelPost);
 	const isSupporter = useHasRole("SUPPORTER");
 	const hasSupporterPriority = () =>
 		isSupporter() &&
@@ -242,23 +241,22 @@ export function HelpdeskPostDetail(props: {
 				/>
 			) : null}
 			{canCancel() ? (
-				<ActionButton
-					schema={helpdeskPostActionSchema}
-					action="CANCEL"
-					formAction={helpdeskPostPage(post().id)}
-					variant="minimal-destructive"
-					size="small"
-					formClassName="self-center"
-					testId="helpdesk-cancel-button"
-					confirm={{
-						dialogHeading: t("helpdesk:post.cancel.confirm"),
-						description: t("helpdesk:post.cancel.description"),
-						submitButtonText: t("helpdesk:post.cancel"),
-						submitButtonVariant: "destructive",
-					}}
+				<FormWithConfirm
+					dialogHeading={t("helpdesk:post.cancel.confirm")}
+					description={t("helpdesk:post.cancel.description")}
+					submitButtonText={t("helpdesk:post.cancel")}
+					submitButtonVariant="destructive"
+					onConfirm={() => cancelPost(post().id)}
 				>
-					{t("helpdesk:post.cancel")}
-				</ActionButton>
+					<SendouButton
+						variant="minimal-destructive"
+						size="small"
+						class="self-center"
+						testId="helpdesk-cancel-button"
+					>
+						{t("helpdesk:post.cancel")}
+					</SendouButton>
+				</FormWithConfirm>
 			) : null}
 		</div>
 	);
@@ -269,14 +267,17 @@ function HandlerBar(props: { detail: HelpdeskPostDetailData }) {
 	const user = useUser();
 	const post = () => props.detail.post;
 	const canAnswer = useHasPermission(post, "ANSWER");
+	// here rather than next to their buttons, which can be gone once the refreshed post is shown
+	const handlerActions = useHandlerActions(() => post().id);
+	const runOneClickAction = useMutation(mutations.runOneClickAction);
 	const oneClickChecks = () =>
 		props.detail.oneClickAction
 			? (props.detail.tournament?.oneClickChecks ?? [])
 			: [];
 
 	const primaryAction = () =>
-		props.detail.handlerActions.find((action) =>
-			PRIMARY_HANDLER_ACTIONS.includes(action),
+		PRIMARY_HANDLER_ACTIONS.find((action) =>
+			props.detail.handlerActions.includes(action),
 		);
 	const menuActions = () =>
 		props.detail.handlerActions.filter(
@@ -313,31 +314,37 @@ function HandlerBar(props: { detail: HelpdeskPostDetailData }) {
 							}
 						>
 							{(oneClickAction) => (
-								<OneClickButton
-									postId={post().id}
-									action={oneClickAction()}
+								<SendouButton
+									class={styles.primaryButton}
+									size="small"
+									variant="outlined-success"
+									icon={<Zap />}
 									isDisabled={oneClickChecks().some(
 										(check) => check.status === "BLOCKER",
 									)}
-								/>
+									isPending={runOneClickAction.pending()}
+									onClick={() => runOneClickAction(post().id)}
+									testId="helpdesk-one-click-button"
+								>
+									{t(`helpdesk:oneClick.action.${oneClickAction()}`)}
+								</SendouButton>
 							)}
 						</Match>
 						<Match when={primaryAction()}>
 							{(action) => (
-								<ActionButton
-									schema={helpdeskPostActionSchema}
-									action={action()}
-									formAction={helpdeskPostPage(post().id)}
-									formClassName={styles.primaryButton}
+								<SendouButton
+									class={styles.primaryButton}
 									size="small"
 									icon={<HandlerActionIcon action={action()} />}
 									variant={
 										action() === "RESOLVE" ? "outlined-success" : "outlined"
 									}
+									isPending={handlerActions.isPending(action())}
+									onClick={() => handlerActions.run(action())}
 									testId={handlerActionTestId(action())}
 								>
 									{t(`helpdesk:handler.actions.${action()}`)}
-								</ActionButton>
+								</SendouButton>
 							)}
 						</Match>
 					</Switch>
@@ -347,6 +354,7 @@ function HandlerBar(props: { detail: HelpdeskPostDetailData }) {
 							actions={menuActions()}
 							hasOneClickAction={props.detail.oneClickAction !== null}
 							requesterUsername={post().author.username}
+							onAction={handlerActions.run}
 						/>
 					) : null}
 				</div>
@@ -363,6 +371,48 @@ function HandlerBar(props: { detail: HelpdeskPostDetailData }) {
 	);
 }
 
+/** Runs the handler actions on the post, telling for each whether it is in flight. */
+function useHandlerActions(postId: () => number) {
+	const assignPost = useMutation(mutations.assignPost);
+	const unassignPost = useMutation(mutations.unassignPost);
+	const resolvePost = useMutation(mutations.resolvePost);
+	const resolvePostAndRevokeHelpdesk = useMutation(
+		mutations.resolvePostAndRevokeHelpdesk,
+	);
+	const revokeHelpdesk = useMutation(mutations.revokeHelpdesk);
+	const reopenPost = useMutation(mutations.reopenPost);
+	const setPostEscalated = useMutation(mutations.setPostEscalated);
+
+	const run = (action: PressableAction) => {
+		switch (action) {
+			case "ASSIGN_TO_ME":
+				return assignPost(postId());
+			case "UNASSIGN":
+				return unassignPost(postId());
+			case "RESOLVE":
+				return resolvePost(postId());
+			case "RESOLVE_AND_REVOKE_HELPDESK":
+				return resolvePostAndRevokeHelpdesk(postId());
+			case "REVOKE_HELPDESK":
+				return revokeHelpdesk(postId());
+			case "REOPEN":
+				return reopenPost(postId());
+			case "ESCALATE":
+			case "DEESCALATE":
+				return setPostEscalated({
+					postId: postId(),
+					isEscalated: action === "ESCALATE",
+				});
+		}
+	};
+
+	return {
+		run,
+		isPending: (action: (typeof PRIMARY_HANDLER_ACTIONS)[number]) =>
+			action === "RESOLVE" ? resolvePost.pending() : reopenPost.pending(),
+	};
+}
+
 /** The handler's actions besides the post's main one, behind a three-dot button. */
 function HandlerActionsMenu(props: {
 	postId: number;
@@ -370,13 +420,11 @@ function HandlerActionsMenu(props: {
 	/** Resolving next to a one-click action is what turns the request down, so it is labeled declining. */
 	hasOneClickAction: boolean;
 	requesterUsername: string;
+	onAction: (action: PressableAction) => void;
 }) {
 	const { t } = useTranslation(["helpdesk"]);
-	const { submit } = useActionSubmit(helpdeskPostActionSchema, {
-		action: () => helpdeskPostPage(props.postId),
-	});
 	const [confirmingAction, setConfirmingAction] =
-		createSignal<HelpdeskHandlerAction | null>(null);
+		createSignal<PressableAction | null>(null);
 	const [isAddingParticipant, setIsAddingParticipant] = createSignal(false);
 
 	const isDecline = (action: HelpdeskHandlerAction) =>
@@ -392,7 +440,7 @@ function HandlerActionsMenu(props: {
 		} else if (REVOKE_ACTIONS.includes(action)) {
 			setConfirmingAction(action);
 		} else {
-			submit(action as Exclude<HelpdeskHandlerAction, "ADD_PARTICIPANT">);
+			props.onAction(action);
 		}
 	};
 
@@ -448,11 +496,7 @@ function HandlerActionsMenu(props: {
 						)}
 						submitButtonText={labelOf(action())}
 						submitButtonVariant="destructive"
-						onConfirm={() =>
-							submit(
-								action() as "RESOLVE_AND_REVOKE_HELPDESK" | "REVOKE_HELPDESK",
-							)
-						}
+						onConfirm={() => props.onAction(action())}
 					/>
 				)}
 			</Show>
@@ -486,8 +530,9 @@ function AddParticipantDialog(props: { postId: number; onClose: () => void }) {
 			onClose={props.onClose}
 		>
 			<SendouForm
-				schema={addParticipantActionSchema}
-				action={helpdeskPostPage(props.postId)}
+				schema={addParticipantSchema}
+				mutation={mutations.addParticipant}
+				defaultValues={{ postId: props.postId }}
 				submitButtonText={t("common:actions.add")}
 				submitButtonTestId="helpdesk-add-participant-submit"
 				onSuccess={props.onClose}
@@ -503,6 +548,7 @@ function AddedUsersFact(props: { detail: HelpdeskPostDetailData }) {
 	const { t } = useTranslation(["helpdesk"]);
 	const post = () => props.detail.post;
 	const canAnswer = useHasPermission(post, "ANSWER");
+	const removeParticipant = useKeyedMutation(mutations.removeParticipant);
 
 	return (
 		<Fact label={t("helpdesk:post.addedUsers")}>
@@ -512,17 +558,20 @@ function AddedUsersFact(props: { detail: HelpdeskPostDetailData }) {
 						<li class={styles.addedUser}>
 							<UserLink user={addedUser()} />
 							{canAnswer() ? (
-								<ActionButton
-									schema={helpdeskPostActionSchema}
-									action="REMOVE_PARTICIPANT"
-									fields={{ userId: addedUser().id }}
-									formAction={helpdeskPostPage(post().id)}
+								<SendouButton
 									size="miniscule"
 									variant="minimal-destructive"
 									icon={<X />}
 									aria-label={t("helpdesk:handler.removeParticipant", {
 										user: addedUser().username,
 									})}
+									isPending={removeParticipant.isPendingFor(addedUser().id)}
+									onClick={() =>
+										removeParticipant(addedUser().id, {
+											postId: post().id,
+											userId: addedUser().id,
+										})
+									}
 									testId={`helpdesk-remove-participant-${addedUser().id}`}
 								/>
 							) : null}
@@ -567,30 +616,6 @@ function OneClickChecks(props: { checks: OneClickCheck[] }) {
 				}}
 			</For>
 		</ul>
-	);
-}
-
-function OneClickButton(props: {
-	postId: number;
-	action: HelpdeskOneClickAction;
-	isDisabled: boolean;
-}) {
-	const { t } = useTranslation(["helpdesk"]);
-
-	return (
-		<ActionButton
-			schema={helpdeskPostActionSchema}
-			action="RUN_ONE_CLICK"
-			formAction={helpdeskPostPage(props.postId)}
-			size="small"
-			variant="outlined-success"
-			icon={<Zap />}
-			formClassName={styles.primaryButton}
-			isDisabled={props.isDisabled}
-			testId="helpdesk-one-click-button"
-		>
-			{t(`helpdesk:oneClick.action.${props.action}`)}
-		</ActionButton>
 	);
 }
 

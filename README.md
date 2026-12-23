@@ -145,7 +145,7 @@ For developers reading the [Architecture](https://docs.sendou.ink/dev/architectu
 ## Tech stack
 
 - **Language**: TypeScript
-- **Frameworks**: Node.js, React, React Router
+- **Frameworks**: Node.js, Solid
 - **Database**: SQLite3 (via Kysely)
 - **Styling**: CSS Modules
 - **Validation**: Valibot

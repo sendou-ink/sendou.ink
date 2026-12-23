@@ -33,9 +33,8 @@ const readOwnBan = async () => {
 /** The viewer's ban, shown on `/suspended`. Someone not banned is sent to the front page. */
 export const ownBan = query(readOwnBan, "ownBan");
 
-/** The server function id of {@link ownBan}, which the ban check lets through: a banned user reads it. */
-export const OWN_BAN_FUNCTION_ID = (readOwnBan as unknown as { id?: string })
-	.id;
+/** The server function of {@link ownBan}, which the ban check lets a banned user call. */
+export const OWN_BAN_FUNCTION = readOwnBan;
 
 async function getUserIdEvenIfBanned(
 	request: Request,

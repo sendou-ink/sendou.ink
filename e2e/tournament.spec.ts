@@ -33,7 +33,7 @@ const TEAM_NAME = "Chimera";
 const SEEDED_TEAM_COUNT = 8;
 const HOUR_SECONDS = 60 * 60;
 
-/** Views of a tournament whose loaders each ship some of its teams' data. */
+/** Views of a tournament whose queries each ship some of its teams' data. */
 const TOURNAMENT_TEAM_VIEWS = ["teams", "results", "brackets", "admin/seeds"];
 
 test.describe("Tournament", () => {

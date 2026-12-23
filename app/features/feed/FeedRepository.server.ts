@@ -14,6 +14,7 @@ import {
 	submittedImageUrl,
 	tournamentLogoWithDefault,
 	tournamentRegisteredTeamCount,
+	tournamentStatus,
 	userChatNameHue,
 	visibleThroughAssociationTo,
 	visibleTo,
@@ -44,6 +45,7 @@ export function findTournamentsByIds(tournamentIds: number[]) {
 			"TournamentOrganization.name as organizationName",
 			tournamentLogoWithDefault(eb).as("logoUrl"),
 			calendarEventStartTime(eb).as("startsAt"),
+			tournamentStatus(eb).as("tournamentStatus"),
 		])
 		.where("CalendarEvent.tournamentId", "in", tournamentIds)
 		.$narrowType<{ tournamentId: number }>()

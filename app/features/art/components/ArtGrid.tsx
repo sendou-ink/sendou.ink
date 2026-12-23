@@ -94,7 +94,7 @@ export function ArtGrid(props: {
 	);
 }
 
-/** One page of art, already sliced (by the loader, say), with `pagination` leading to the other pages. */
+/** One page of art, already sliced (by the query, say), with `pagination` leading to the other pages. */
 export function ArtGridPage(props: {
 	arts: ListedArt[];
 	/** `null` when there are no other pages */

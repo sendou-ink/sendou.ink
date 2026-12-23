@@ -4,7 +4,7 @@ import {
 	createMemo,
 	createSignal,
 } from "solid-js";
-import { renderTimeNow } from "~/glue/render-time";
+import { renderTimeNow } from "~/utils/render-time";
 
 interface AutoRerenderOptions {
 	alignTo: Date;

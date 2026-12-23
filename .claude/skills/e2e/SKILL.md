@@ -69,7 +69,7 @@ Common infrastructure errors and fixes:
 - **"Test ended with database writes the server never saw"** → A factory call was not followed by a helper that talks to the server; add a `navigate`/`impersonate` after the writes
 
 ### Step 3: Read the server's log
-Every worker's server writes its stdout/stderr to `test-results/server-logs/worker-<N>.log`, and a failed test attaches the part written while it ran as `server.log` in its `test-results/<test-folder>/` (listed under the failure as `attachment: server-log`). An action that threw has its stack there. CI uploads the whole `test-results/` folder of a failed run.
+Every worker's server writes its stdout/stderr to `test-results/server-logs/worker-<N>.log`, and a failed test attaches the part written while it ran as `server.log` in its `test-results/<test-folder>/` (listed under the failure as `attachment: server-log`). A query or mutation that threw has its stack there. CI uploads the whole `test-results/` folder of a failed run.
 
 To watch the server live instead, re-run with a single worker and its output echoed:
 ```bash
@@ -92,7 +92,7 @@ Other known sources, each handled once in the helpers or page objects:
 - the drag and drop (`app/components/DragAndDrop.tsx`) stops every click in the document for 50ms after a drop; drag helpers end with `waitForDropToSettle` so the next click lands
 - A tab or link clicked before hydration (after a raw `page.reload()`, say) loads the target as a new document and the click after it is lost; reload through the page object's `reload()` which waits for hydration
 - Popovers close on navigation in a passive effect, so for a frame the old panel and the new page both show the same names; scope locators to `main` where a name can appear in both
-- A revalidation landing mid-submission could drop the submission's redirect, and broadcast revalidations are jittered up to 1.5s after a live event, so one could land mid-submission and the action silently did nothing. `holdRevalidationsDuring` (used by `useActionSubmit` and `SendouForm`) defers them until the submission settles, every fetcher submission holds them while in flight, and `useHoldRevalidationsDuringSubmissions` (mounted in `ChatProvider`) does the same while a mutation is
+- A revalidation landing mid-submission could drop the submission's redirect, and broadcast revalidations are jittered up to 1.5s after a live event, so one could land mid-submission and the mutation silently did nothing. `useHoldRevalidationsDuringSubmissions` (mounted in `ChatProvider`) defers them while a mutation is
 
 ## Test pattern reference
 

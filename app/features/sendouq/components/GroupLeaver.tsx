@@ -18,28 +18,32 @@ export function GroupLeaver(props: {
 				: t("q:looking.groups.actions.goBack");
 
 	// leave without confirm if alone
-	return props.type === "LEAVE_GROUP" ? (
-		<FormWithConfirm
-			dialogHeading={t("q:looking.groups.actions.leaveGroup.confirm")}
-			submitButtonText={t("common:actions.leave")}
-			onConfirm={() => void leaveGroup()}
-		>
-			<SendouButton
-				variant="minimal-destructive"
-				size="small"
-				isPending={leaveGroup.pending()}
-			>
-				{text()}
-			</SendouButton>
-		</FormWithConfirm>
-	) : (
-		<SendouButton
-			variant="minimal-destructive"
-			size="small"
-			isPending={leaveGroup.pending()}
-			onClick={() => void leaveGroup()}
-		>
-			{text()}
-		</SendouButton>
+	return (
+		<>
+			{props.type === "LEAVE_GROUP" ? (
+				<FormWithConfirm
+					dialogHeading={t("q:looking.groups.actions.leaveGroup.confirm")}
+					submitButtonText={t("common:actions.leave")}
+					onConfirm={() => void leaveGroup()}
+				>
+					<SendouButton
+						variant="minimal-destructive"
+						size="small"
+						isPending={leaveGroup.pending()}
+					>
+						{text()}
+					</SendouButton>
+				</FormWithConfirm>
+			) : (
+				<SendouButton
+					variant="minimal-destructive"
+					size="small"
+					isPending={leaveGroup.pending()}
+					onClick={() => void leaveGroup()}
+				>
+					{text()}
+				</SendouButton>
+			)}
+		</>
 	);
 }

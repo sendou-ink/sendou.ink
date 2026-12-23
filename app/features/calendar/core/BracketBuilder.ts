@@ -3,7 +3,7 @@
  * right, and lines between them sending teams of one bracket on to the next. A **starting bracket** (column 0) gets
  * its teams from sign-up, a **follow-up** from the placements of the brackets its lines come from: the top 4 of
  * the groups, or the teams knocked out in the first rounds of an elimination bracket. Works on the `brackets` +
- * `progression` form values (`calendar-progression-form.ts`), which the action validates into a
+ * `progression` form values (`calendar-progression-form.ts`), which the mutation validates into a
  * `Progression` of the tournament bracket feature.
  */
 import * as R from "remeda";

@@ -709,9 +709,7 @@ export async function waitForRenderedSearch(page: Page, fragment: string) {
 export async function waitForPOSTResponse(page: Page, cb: () => Promise<void>) {
 	await flushIfDirty(page);
 
-	// A submission aborts in-flight fetcher loads (e.g. UserSearch's initial user) to rerun them
-	// later, but if the action redirects off their route React Router never does and they stay
-	// "loading" forever. The probe below also can't see an already busy router turn busy.
+	// The probe below can't see an already busy router turn busy.
 	await expectRouterIdle(page);
 
 	await armRouterProbe(page);
@@ -725,9 +723,9 @@ export async function waitForPOSTResponse(page: Page, cb: () => Promise<void>) {
 	await cb();
 	const response = await responsePromise;
 
-	// React commits the submission before the POST leaves the browser, but on a
+	// The submission turns the router busy before the POST leaves the browser, but on a
 	// loaded machine it can lag behind the response; without waiting for it the
-	// idle of the *previous* render reads as the action having settled.
+	// idle of the *previous* render reads as the mutation having settled.
 	if (!(await routerWentBusy(page))) {
 		await page
 			.waitForFunction(
@@ -738,7 +736,7 @@ export async function waitForPOSTResponse(page: Page, cb: () => Promise<void>) {
 					polling: 50,
 				},
 			)
-			// a POST that no fetcher or navigation drives never turns the router busy
+			// a POST that no mutation or navigation drives never turns the router busy
 			.catch(() => {});
 	}
 
@@ -750,7 +748,7 @@ export async function waitForPOSTResponse(page: Page, cb: () => Promise<void>) {
 	return response;
 }
 
-/** A fetcher submission to a resource route (`/api/chat/*`), posted to the route's own URL. */
+/** A submission to a resource route (`/api/chat/*`), posted to the route's own URL. */
 function isResourceRoutePost(page: Page, request: Request) {
 	return (
 		request.resourceType() === "fetch" &&
@@ -829,9 +827,9 @@ export async function waitForNavigationRendered(page: Page) {
 	);
 }
 
-/** Waits until no navigation, revalidation or fetcher is in flight. */
+/** Waits until no navigation or mutation is in flight. */
 async function expectRouterIdle(page: Page) {
-	// A submit's redirect plus the target page's loaders can exceed the default
+	// A submit's redirect plus the target page's queries can exceed the default
 	// expect timeout when the full suite is loading all workers.
 	try {
 		await page

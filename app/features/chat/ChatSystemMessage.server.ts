@@ -13,7 +13,7 @@ import { createRevalidateBroadcastThrottle } from "./revalidate-broadcast-thrott
 type RevalidateBroadcast = {
 	/** Channel whose subscribed pages should refetch, see `chatRoomChannel`. */
 	channel: string;
-	/** Actor whose submitting tab skips the broadcast (its submission already reran the loaders), defaults to the request's user. `null` = nobody skips, for changes no page submission made. */
+	/** Actor whose submitting tab skips the broadcast (its submission already refreshed the queries), defaults to the request's user. `null` = nobody skips, for changes no page submission made. */
 	authorUserId?: number | null;
 	revalidateScope?: RevalidateScope;
 	/** Marks a moment (ready check, match start): delivered at once, never coalesced by the throttle. */
@@ -96,7 +96,7 @@ function publishRevalidate(msg: {
 	});
 }
 
-/** The user and the browser tab (session id) whose submission caused the broadcast: that tab skips it, its submission reran the loaders already. */
+/** The user and the browser tab (session id) whose submission caused the broadcast: that tab skips it, its submission refreshed the queries already. */
 function revalidateAuthor(authorUserId = actorIdOrNullSafe() ?? undefined) {
 	return { authorUserId, authorSessionId: currentSessionId() };
 }

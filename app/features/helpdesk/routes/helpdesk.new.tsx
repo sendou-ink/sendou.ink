@@ -1,18 +1,15 @@
+import { createMemo } from "solid-js";
 import { Main } from "~/components/Main";
-import { useLoaderData } from "~/glue/matches";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags } from "~/utils/remix";
+import { useLiveQueries } from "~/features/chat/chat-hooks";
+import { useMetaTags } from "~/hooks/useMetaTags";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { HELPDESK_PAGE } from "~/utils/urls";
+import { createPost } from "../api/helpdesk-mutations";
+import * as queries from "../api/helpdesk-queries";
 import type { HelpdeskPickerEntry } from "../components/HelpdeskCategoryIcon";
 import { HelpdeskNewPost } from "../components/HelpdeskNewPost";
 import { SITE_HELPDESK_CATEGORIES } from "../helpdesk-constants";
 import { helpdeskNewPage } from "../helpdesk-urls";
-import type { loader } from "../loaders/helpdesk.new.server";
-
-export const meta: MetaFunction = (args) => {
-	return metaTags({ title: "New helpdesk request", location: args.location });
-};
 
 export const handle: SendouRouteHandle = {
 	i18n: ["helpdesk", "user"],
@@ -34,15 +31,20 @@ const BANNED_PICKER_ENTRIES: HelpdeskPickerEntry[] = [
 ];
 
 export default function HelpdeskNewPage() {
-	const data = useLoaderData<typeof loader>();
+	useMetaTags(() => ({ title: "New helpdesk request" }));
+	const newPost = createMemo(() => queries.helpdeskNewPost());
+	useLiveQueries([queries.helpdeskNewPost.key]);
 
 	return (
 		<Main>
 			<HelpdeskNewPost
+				mutation={createPost}
 				// the site helpdesk has no note to read first, tournaments write their own
 				note={null}
-				blockReason={data.blockReason}
-				entries={data.isBanned ? BANNED_PICKER_ENTRIES : SITE_PICKER_ENTRIES}
+				blockReason={newPost().blockReason}
+				entries={
+					newPost().isBanned ? BANNED_PICKER_ENTRIES : SITE_PICKER_ENTRIES
+				}
 				newPage={helpdeskNewPage}
 				listPage={HELPDESK_PAGE}
 				showsSupporterPriority

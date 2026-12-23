@@ -10,7 +10,7 @@ import {
 // xxx: rename file
 
 /**
- * A loader's (or action's) data as the page receives it: passed through JSON (dates as strings, functions and `undefined` fields dropped), as React Router's patched types had it.
+ * A resource route's answer as its client receives it: passed through JSON (dates as strings, functions and `undefined` fields dropped).
  */
 export type SerializeFrom<T> = T extends (...args: any[]) => unknown
 	? SerializedData<DataFrom<T>>
