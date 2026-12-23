@@ -14,6 +14,8 @@ import {
 	isStartingDivisionTier,
 	jsonArrayFrom,
 	latestSkillPerSeason,
+	opponentOneId,
+	opponentTwoId,
 	RESULT_TIER,
 	tournamentLogoWithDefault,
 } from "~/utils/kysely.server";
@@ -24,9 +26,6 @@ const BEST_SET_OPPONENTS_WITH_SKILL_NEEDED = 2;
 /** How many extra SendouQ sets to consider so that the roster deduplication still has enough left to return. */
 const BEST_SET_CANDIDATES_PER_RESULT = 10;
 const TOURNAMENT_FIELD_STRENGTH_PLACEMENT = 8;
-
-const opponentOneId = sql<number>`"TournamentMatch"."opponentOne" ->> '$.id'`;
-const opponentTwoId = sql<number>`"TournamentMatch"."opponentTwo" ->> '$.id'`;
 
 interface UserSeason {
 	userId: number;

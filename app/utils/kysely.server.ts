@@ -382,6 +382,21 @@ export function isMemberOfMatch(
 	return isSideOfMatch(eb, eb.ref("GroupMember.groupId"));
 }
 
+/** Team ids of the `TournamentMatch`'s opponents, written the way its expression indexes are. */
+export const opponentOneId = sql<number>`"TournamentMatch"."opponentOne" ->> '$.id'`;
+export const opponentTwoId = sql<number>`"TournamentMatch"."opponentTwo" ->> '$.id'`;
+
+/** Whether the team is one of the `TournamentMatch`'s opponents. */
+export function isOpponentOfMatch(
+	eb: ExpressionBuilder<DB, "TournamentMatch">,
+	tournamentTeamId: number | Expression<number>,
+) {
+	return eb.or([
+		eb(opponentOneId, "=", tournamentTeamId),
+		eb(opponentTwoId, "=", tournamentTeamId),
+	]);
+}
+
 function isSideOfMatch(
 	eb: ExpressionBuilder<DB, "GroupMatch">,
 	groupId: Expression<number>,
