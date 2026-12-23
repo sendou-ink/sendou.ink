@@ -145,7 +145,7 @@
 	"errors.dateTooLate": "La fecha es demasiado tardía",
 	"errors.invalidDate": "La fecha está incompleta o no existe",
 	"errors.dateTooFarInFuture": "La fecha no puede ser más de 2 semanas en el futuro",
-	"errors.minUsersExcludingYourself": "Debe haber al menos {{min}} usuarios sin contarte a ti",
+	"errors.minUsersExcludingYourself": "Debe haber al menos 3 usuarios sin contarte a ti",
 	"errors.usersMustBeUnique": "Los usuarios deben ser únicos",
 	"errors.staffCannotBeAuthor": "El autor del torneo ya es organizador",
 	"errors.divBothOrNeither": "Deben establecerse tanto la div. mínima como la máxima, o ninguna",

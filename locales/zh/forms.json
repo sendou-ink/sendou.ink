@@ -102,7 +102,7 @@
 	"errors.dateTooEarly": "日期过早",
 	"errors.dateTooLate": "日期过晚",
 	"errors.dateTooFarInFuture": "日期不能晚于当前时间超过 2 周",
-	"errors.minUsersExcludingYourself": "除您自己外，至少需要包含 {{min}} 位用户",
+	"errors.minUsersExcludingYourself": "除您自己外，至少需要包含 3 位用户",
 	"errors.usersMustBeUnique": "用户不能重复",
 	"errors.staffCannotBeAuthor": "该赛事的创建者已经是组织者了",
 	"errors.divBothOrNeither": "最低级别和最高级别必须同时设置或同时不设置",
