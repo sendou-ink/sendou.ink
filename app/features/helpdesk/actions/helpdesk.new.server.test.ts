@@ -4,7 +4,7 @@ import * as HelpdeskPostFactory from "~/db/seed/factories/HelpdeskPostFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as Bans from "~/features/ban/core/Bans.server";
 import * as ImageRepository from "~/features/img-upload/ImageRepository.server";
-import { uploadStreamToS3 } from "~/features/img-upload/s3.server";
+import { uploadImmutableToS3 } from "~/features/img-upload/s3.server";
 import { sendHelpdeskSupporterDiscordWebhook } from "~/modules/discord-webhook.server";
 import { assertResponseErrored, wrappedAction } from "~/utils/Test";
 import * as HelpdeskRepository from "../HelpdeskRepository.server";
@@ -13,10 +13,7 @@ import type { newSitePostSchema } from "../helpdesk-schemas";
 import { action } from "./helpdesk.new.server";
 
 vi.mock("~/features/img-upload/s3.server", () => ({
-	uploadStreamToS3: vi.fn(
-		async (_data: unknown, filename: string) =>
-			`https://storage.example.com/${filename}`,
-	),
+	uploadImmutableToS3: vi.fn(),
 }));
 
 vi.mock("~/modules/discord-webhook.server", async (importOriginal) => ({
@@ -191,7 +188,7 @@ describe("new helpdesk post", () => {
 		{
 			why: "a failing upload",
 			image: async () => {
-				vi.mocked(uploadStreamToS3).mockRejectedValueOnce(new Error("down"));
+				vi.mocked(uploadImmutableToS3).mockRejectedValueOnce(new Error("down"));
 				return webpDataUrl();
 			},
 		},

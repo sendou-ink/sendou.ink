@@ -31,12 +31,6 @@ vi.mock("@aws-sdk/client-s3", () => ({
 	S3: vi.fn(() => ({})),
 }));
 
-vi.mock("@aws-sdk/lib-storage", () => ({
-	Upload: vi.fn(() => ({
-		done: vi.fn(() => Promise.resolve({})),
-	})),
-}));
-
 let teardownModules: ReturnType<typeof importTeardownModules> | undefined;
 
 // an `import()` asks Vitest's main process about the module every time, loaded or not

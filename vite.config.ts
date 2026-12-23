@@ -90,14 +90,12 @@ export default defineConfig((config) => {
 			// route-specific deps pre-bundled at startup to avoid mid-session re-optimization and full page reloads
 			include: [
 				"@aws-sdk/client-s3",
-				"@aws-sdk/lib-storage",
 				"@date-fns/tz",
 				"@dnd-kit/core",
 				"@dnd-kit/modifiers",
 				"@dnd-kit/sortable",
 				"@dnd-kit/utilities",
 				"@epic-web/cachified",
-				"@react-router/node",
 				"@sapphi-red/web-noise-suppressor",
 				"konva",
 				"@zumer/snapdom",

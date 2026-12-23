@@ -1,9 +1,6 @@
-import { basename } from "node:path";
-import { Readable } from "node:stream";
 import { dataUrlToImageBuffer } from "~/features/img-upload/image-bytes.server";
-import { uploadStreamToS3 } from "~/features/img-upload/s3.server";
+import { uploadImmutableToS3 } from "~/features/img-upload/s3.server";
 import { shortNanoid } from "~/utils/id";
-import { invariant } from "~/utils/invariant";
 import { logger } from "~/utils/logger";
 import { errorToast } from "~/utils/remix.server";
 
@@ -23,11 +20,12 @@ export async function uploadPostImages(dataUrls: string[]): Promise<string[]> {
 async function uploadPostImage(dataUrl: string) {
 	const { buffer, extension } = dataUrlToImageBuffer(dataUrl, ["webp", "jpeg"]);
 
-	const uploadedLocation = await uploadStreamToS3(
-		Readable.from(buffer),
-		`helpdesk-${Date.now()}-${shortNanoid()}.${extension}`,
-	);
-	invariant(uploadedLocation, "Helpdesk image upload failed");
+	const fileName = `helpdesk-${Date.now()}-${shortNanoid()}.${extension}`;
+	await uploadImmutableToS3({
+		key: fileName,
+		body: buffer,
+		contentType: `image/${extension}`,
+	});
 
-	return basename(uploadedLocation);
+	return fileName;
 }
