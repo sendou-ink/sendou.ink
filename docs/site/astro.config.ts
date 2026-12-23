@@ -18,12 +18,9 @@ import { scopeAppStyles } from "./src/plugins/scope-app-styles.ts";
 const REPO_URL = "https://github.com/sendou-ink/sendou.ink";
 const REPO_ROOT = path.resolve(import.meta.dirname, "../..");
 /** The app's global stylesheets the components showcase loads, scoped to it by `scopeAppStyles`. */
-const SCOPED_APP_STYLES = [
-	"normalize.css",
-	"common.css",
-	"utils.css",
-	"flags.css",
-].map((file) => path.join(REPO_ROOT, "app/styles", file));
+const SCOPED_APP_STYLES = ["normalize.css", "common.css", "utils.css"].map(
+	(file) => path.join(REPO_ROOT, "app/styles", file),
+);
 
 const CASCADE_LAYERS = [
 	"starlight.base",
