@@ -1,9 +1,4 @@
-import {
-	NoSuchKey,
-	NotFound,
-	S3,
-	S3ServiceException,
-} from "@aws-sdk/client-s3";
+import { NoSuchKey, S3, S3ServiceException } from "@aws-sdk/client-s3";
 import { ServerConfig } from "~/config.server";
 
 const IMMUTABLE_CACHE_CONTROL = "public, max-age=31536000, immutable";
@@ -43,25 +38,6 @@ export async function downloadFromS3(key: string) {
 				error.$metadata.httpStatusCode === 404)
 		) {
 			return null;
-		}
-		throw error;
-	}
-}
-
-export async function existsInS3(key: string) {
-	try {
-		await s3Client().headObject({
-			Bucket: ServerConfig.storage.bucket,
-			Key: key,
-		});
-		return true;
-	} catch (error) {
-		if (
-			error instanceof NotFound ||
-			(error instanceof S3ServiceException &&
-				error.$metadata.httpStatusCode === 404)
-		) {
-			return false;
 		}
 		throw error;
 	}
