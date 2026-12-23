@@ -404,16 +404,15 @@ function friendsQuery(userId: number) {
 		.selectFrom("Friendship")
 		.innerJoin("User", (join) =>
 			join.on((eb) =>
-				eb.or([
-					eb.and([
-						eb("Friendship.userOneId", "=", userId),
-						eb("User.id", "=", eb.ref("Friendship.userTwoId")),
-					]),
-					eb.and([
-						eb("Friendship.userTwoId", "=", userId),
-						eb("User.id", "=", eb.ref("Friendship.userOneId")),
-					]),
-				]),
+				eb(
+					"User.id",
+					"=",
+					otherUserIdOf(
+						userId,
+						eb.ref("Friendship.userOneId"),
+						eb.ref("Friendship.userTwoId"),
+					),
+				),
 			),
 		)
 		.where(isPartOfFriendship(userId));
