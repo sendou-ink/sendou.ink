@@ -7,7 +7,6 @@ import "~/styles/vars.css";
 import "~/styles/normalize.css";
 import "~/styles/common.css";
 import "~/styles/utils.css";
-import "~/styles/flags.css";
 
 document.documentElement.classList.add("dark");
 document.documentElement.style.setProperty("--popover-boundary-top", "0px");
