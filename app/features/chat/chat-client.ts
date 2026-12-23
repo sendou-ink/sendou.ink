@@ -245,6 +245,8 @@ export function createChatClient(deps: ChatClientDeps): ChatClient {
 		insertPersisted(message);
 
 		const isOwn = message.authorUserId === ownUserId;
+		// a room list fetched after the message was sent already counts it
+		const isNew = message.id > (room.latestMessageId ?? 0);
 		const patch: Partial<TrackedRoom> = {
 			latestMessageId: Math.max(room.latestMessageId ?? 0, message.id),
 			latestMessageAt: Math.max(room.latestMessageAt ?? 0, message.createdAt),
@@ -253,6 +255,7 @@ export function createChatClient(deps: ChatClientDeps): ChatClient {
 		// unless a page embeds them
 		if (
 			(!room.observed || room.embedded) &&
+			isNew &&
 			!isOwn &&
 			!viewedRoomIds.has(message.roomId)
 		) {
@@ -265,7 +268,6 @@ export function createChatClient(deps: ChatClientDeps): ChatClient {
 			markRead(message.roomId);
 		}
 
-		const isNew = message.id > (room.latestMessageId ?? 0);
 		if (
 			isNew &&
 			!isOwn &&
