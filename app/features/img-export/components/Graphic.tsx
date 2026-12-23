@@ -7,7 +7,7 @@ import { SpecialWeaponImage, WeaponImage } from "~/components/Image";
 import { LocaleTime } from "~/components/LocaleTime";
 import { LocaleTimeRange } from "~/components/LocaleTimeRange";
 import { Placement } from "~/components/Placement";
-import { weaponParams } from "~/features/build-analyzer/core/utils";
+import { weaponKits } from "~/features/build-analyzer/data/weapon-kits";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import styles from "./Graphic.module.css";
 
@@ -211,9 +211,7 @@ export function GraphicTeamRow({
 								size={38}
 							/>
 							<SpecialWeaponImage
-								specialWeaponId={
-									weaponParams().weaponKits[weaponSplId].specialWeaponId
-								}
+								specialWeaponId={weaponKits[weaponSplId].specialWeaponId}
 								size={24}
 							/>
 						</div>

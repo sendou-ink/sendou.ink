@@ -54,7 +54,7 @@ pnpm dlx sharp-cli --input '*.png' --output '{dir}/{name}.avif' --format avif
 1. Update the stage list in `stage-ids.ts` and `create-misc-json.ts`. Add images from Lean's repository and avify them.
 1. `pnpm exec vite-node scripts/create-misc-json.ts`
 1. `pnpm exec vite-node scripts/create-gear-json.ts`
-1. `pnpm exec vite-node scripts/create-analyzer-json.ts` (writes `weapon-params.ts` directly into `app/features/build-analyzer/data`)
+1. `pnpm exec vite-node scripts/create-analyzer-json.ts` (writes `weapon-params.ts` and `weapon-kits.ts` directly into `app/features/build-analyzer/data`)
    - Double check that no hard-coded special damages changed
    - `pnpm run i18n:sync` (the scripts write the regional variants' full translations, sync removes what they share with their parent language)
 1. `pnpm exec vite-node scripts/create-object-dmg-json.ts` (writes `object-dmg.json` directly into `app/features/object-damage-calculator/data` and `damage-rate-history.json` for the params page into `app/features/params/data`)

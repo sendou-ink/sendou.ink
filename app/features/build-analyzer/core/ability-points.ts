@@ -33,6 +33,17 @@ export function buildToAbilityPoints(build: BuildAbilitiesTupleWithUnknown) {
 	return result;
 }
 
+/** AP the build has of the ability, 0 when it has none. */
+export function apFromMap({
+	abilityPoints,
+	ability,
+}: {
+	abilityPoints: AbilityPoints;
+	ability: Ability;
+}) {
+	return abilityPoints.get(ability) ?? 0;
+}
+
 /** Stacks as AP (e.g. ISM), as opposed to a main-only ability (e.g. SJ). */
 export function isStackableAbility(
 	ability: AbilityWithUnknown,

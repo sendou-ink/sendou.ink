@@ -1,5 +1,5 @@
 import * as R from "remeda";
-import { weaponParams } from "~/features/build-analyzer/core/utils";
+import { weaponKits } from "~/features/build-analyzer/data/weapon-kits";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 
 const TACTICOOLER_SPECIAL_WEAPON_ID = 15;
@@ -121,7 +121,6 @@ function mostPlayedWeapon(playerObservations: CompObservation[]): MainWeaponId {
 /** Whether the weapon's kit has Tacticooler as its special. */
 export function hasTacticooler(weaponSplId: MainWeaponId) {
 	return (
-		weaponParams().weaponKits[weaponSplId].specialWeaponId ===
-		TACTICOOLER_SPECIAL_WEAPON_ID
+		weaponKits[weaponSplId].specialWeaponId === TACTICOOLER_SPECIAL_WEAPON_ID
 	);
 }

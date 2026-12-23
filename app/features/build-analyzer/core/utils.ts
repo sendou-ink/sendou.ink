@@ -1,5 +1,4 @@
 import type {
-	Ability,
 	BuildAbilitiesTupleWithUnknown,
 	MainWeaponId,
 	SpecialWeaponId,
@@ -8,7 +7,6 @@ import { weaponIdToBaseWeaponId } from "~/modules/in-game-lists/weapon-ids";
 import { invariant } from "~/utils/invariant";
 import type { Unpacked } from "~/utils/types";
 import type {
-	AbilityPoints,
 	AnalyzedBuild,
 	MainWeaponParams,
 	ParamsJson,
@@ -38,16 +36,6 @@ export function specialWeaponParams(
 	const params = rawWeaponParams as unknown as ParamsJson;
 
 	return params.specialWeapons[specialWeaponId] as SpecialWeaponParams;
-}
-
-export function apFromMap({
-	abilityPoints,
-	ability,
-}: {
-	abilityPoints: AbilityPoints;
-	ability: Ability;
-}) {
-	return abilityPoints.get(ability) ?? 0;
 }
 
 function abilityValues({
