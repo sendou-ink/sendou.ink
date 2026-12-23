@@ -242,7 +242,6 @@ export const PADDLING_POOL_255 = () =>
 						sources: [{ bracketIdx: 0, placements: [3, 4] }],
 					},
 				],
-				teamsPerGroup: 4,
 			},
 			teams: [
 				tournamentCtxTeam(698, {
