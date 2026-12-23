@@ -18,3 +18,8 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
 
 	return redirect(tournamentResultsPage(tournamentId));
 };
+
+/** Never renders (the loader always redirects or throws), but as a page route the 404 shows the error page. */
+export default function TournamentIndexPage() {
+	return null;
+}
