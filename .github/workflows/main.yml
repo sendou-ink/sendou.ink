@@ -9,6 +9,10 @@ on:
 jobs:
   run-checks-and-tests:
     runs-on: ubuntu-latest
+    # a new push to a pull request makes the run of the previous one pointless; on main every commit keeps its own run
+    concurrency:
+      group: checks-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+      cancel-in-progress: true
     steps:
       - uses: actions/checkout@v4
 
