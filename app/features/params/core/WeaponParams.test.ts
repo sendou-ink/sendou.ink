@@ -415,6 +415,61 @@ describe("classifyParamChange damage falloff curves", () => {
 	});
 });
 
+describe("classifyParamChange directions", () => {
+	test.each([
+		{
+			why: "ink consumption down is a buff",
+			category: "WeaponParam",
+			key: "InkConsume",
+			from: 0.02,
+			to: 0.01,
+			expected: "buff",
+		},
+		{
+			why: "roll speed ink is consumed at up is a buff",
+			category: "WeaponRollParam",
+			key: "SpeedInkConsumeMax",
+			from: 0.152,
+			to: 0.16,
+			expected: "buff",
+		},
+		{
+			why: "damage up is a buff",
+			category: "DamageParam",
+			key: "ValueMax",
+			from: 300,
+			to: 360,
+			expected: "buff",
+		},
+		{
+			why: "HP the Big Bubbler loses over time up is a nerf",
+			category: "spl__BulletSpGreatBarrierMoveParam",
+			key: "BarrierParam.TimeDamage",
+			from: 720,
+			to: 921,
+			expected: "nerf",
+		},
+		{
+			why: "HP the Big Bubbler loses over time on the Tower up is a nerf",
+			category: "spl__BulletSpGreatBarrierMoveParam",
+			key: "BarrierParam.TimeDamageOnVLift",
+			from: 1440,
+			to: 1842,
+			expected: "nerf",
+		},
+		{
+			why: "a param without a known direction is neutral",
+			category: "WeaponParam",
+			key: "Unknown",
+			from: 1,
+			to: 2,
+			expected: "neutral",
+		},
+	])("$why", ({ category, key, from, to, expected }) => {
+		expect(classifyParamChange(category, key, from, to)).toBe(expected);
+	});
+});
+
 describe("kitPatchHistories", () => {
 	const kitHistory = () =>
 		WeaponParams.kitPatchHistories({
