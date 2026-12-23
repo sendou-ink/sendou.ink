@@ -11,9 +11,12 @@ const STREAM_TAG = "#sendouink";
 const MAX_SEARCH_PAGES = 3;
 /** Left unspent by searches so tracking already found streams keeps working all day. */
 const TRACKING_RESERVE_UNITS = 1_000;
+const FAILED_FETCH_FALLBACK_MAX_AGE_MINS = 12;
 
 const trackedVideoIds = new Set<string>();
 let lastSearchAt: Date | null = null;
+let lastFetched: { streams: YoutubeLiveStream[]; fetchedAt: Date } | null =
+	null;
 
 export interface YoutubeLiveStream {
 	channelId: string;
@@ -25,6 +28,7 @@ export interface YoutubeLiveStream {
 /**
  * Live streams tagged with `#sendouink`, one per channel. New streams are searched for at most every
  * `searchIntervalMinutes` (search is quota-expensive), already found ones are refreshed on every call.
+ * When that fails the last fetched streams are returned, unless they are too old.
  */
 export async function getLiveStreams({
 	searchIntervalMinutes,
@@ -45,15 +49,27 @@ export async function getLiveStreams({
 		trackedVideoIds.clear();
 		for (const video of liveVideos) trackedVideoIds.add(video.id);
 
-		return R.pipe(
+		const streams = R.pipe(
 			liveVideos,
 			R.map(toLiveStream),
 			R.sortBy([(stream) => stream.viewerCount, "desc"]),
 			R.uniqueBy((stream) => stream.channelId),
 		);
+		lastFetched = { streams, fetchedAt: new Date() };
+
+		return streams;
 	} catch (e) {
 		logger.error(e);
-		return [];
+
+		if (
+			!lastFetched ||
+			differenceInMinutes(new Date(), lastFetched.fetchedAt) >=
+				FAILED_FETCH_FALLBACK_MAX_AGE_MINS
+		) {
+			return [];
+		}
+
+		return lastFetched.streams;
 	}
 }
 
