@@ -17,10 +17,6 @@ vi.mock("~/features/sendouq/core/SendouQ.server", () => ({
 	refreshSendouQInstance: vi.fn(),
 }));
 
-vi.mock("~/features/sendouq-streams/core/streams.server", () => ({
-	refreshStreamsCache: vi.fn(),
-}));
-
 const users = UserFactory.pool();
 /** The two SendouQ groups: the first FULL_GROUP_SIZE users against the rest. */
 const alphaUserIds = () => users.ids().slice(0, FULL_GROUP_SIZE);
