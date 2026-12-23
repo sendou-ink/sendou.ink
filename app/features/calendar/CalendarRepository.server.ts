@@ -88,14 +88,16 @@ const withMapPool = (eb: ExpressionBuilder<DB, "CalendarEvent">) => {
 	).as("mapPool");
 };
 
-const withBadgePrizes = (eb: ExpressionBuilder<DB, "CalendarEvent">) => {
+/** The event's badge prizes as a JSON array. */
+export const withBadgePrizes = (eb: ExpressionBuilder<DB, "CalendarEvent">) => {
 	return jsonArrayFrom(
 		eb
 			.selectFrom("CalendarEventBadge")
 			.innerJoin("Badge", "CalendarEventBadge.badgeId", "Badge.id")
 			.select(["Badge.id", "Badge.code", "Badge.hue", "Badge.displayName"])
-			.whereRef("CalendarEventBadge.eventId", "=", "CalendarEvent.id"),
-	).as("badgePrizes");
+			.whereRef("CalendarEventBadge.eventId", "=", "CalendarEvent.id")
+			.orderBy("Badge.id", "asc"),
+	);
 };
 
 const withTrophy = (eb: ExpressionBuilder<DB, "CalendarEvent">) => {
@@ -151,7 +153,8 @@ export async function findAllBetweenTwoTimestamps(
 	return findAllBetweenTwoTimestampsMapped(rows);
 }
 
-const withOrganization = (eb: ExpressionBuilder<DB, "CalendarEvent">) =>
+/** The name and slug of the event's organization as a JSON object, `null` without one. */
+export const withOrganization = (eb: ExpressionBuilder<DB, "CalendarEvent">) =>
 	jsonObjectFrom(
 		eb
 			.selectFrom("TournamentOrganization")
@@ -207,18 +210,7 @@ function findAllBetweenTwoTimestampsQuery({
 					.select(["MapPoolMap.mode"])
 					.whereRef("MapPoolMap.calendarEventId", "=", "CalendarEvent.id"),
 			).as("toSetMapPool"),
-			jsonArrayFrom(
-				eb
-					.selectFrom("CalendarEventBadge")
-					.innerJoin("Badge", "CalendarEventBadge.badgeId", "Badge.id")
-					.select(["Badge.id", "Badge.code", "Badge.hue", "Badge.displayName"])
-					.whereRef(
-						"CalendarEventBadge.eventId",
-						"=",
-						"CalendarEventDate.eventId",
-					)
-					.orderBy("Badge.id", "asc"),
-			).as("badges"),
+			withBadgePrizes(eb).as("badges"),
 			"CalendarEvent.trophyId",
 		])
 		.where("CalendarEvent.hidden", "=", 0)
@@ -443,7 +435,9 @@ export async function findById(
 	const [firstRow, ...rest] = await db
 		.selectFrom("CalendarEvent")
 		.$if(includeMapPool, (qb) => qb.select(withMapPool))
-		.$if(includeBadgePrizes, (qb) => qb.select(withBadgePrizes))
+		.$if(includeBadgePrizes, (qb) =>
+			qb.select((eb) => withBadgePrizes(eb).as("badgePrizes")),
+		)
 		.$if(includeTrophy, (qb) => qb.select(withTrophy))
 		.innerJoin(
 			"CalendarEventDate",

@@ -856,27 +856,8 @@ export function findAllForShowcase() {
 			tournamentActiveTeamCount(eb).as("teamsCount"),
 			tournamentMembersCount(eb).as("membersCount"),
 			tournamentLogoWithDefault(eb).as("logoUrl"),
-			jsonObjectFrom(
-				eb
-					.selectFrom("TournamentOrganization")
-					.select([
-						"TournamentOrganization.name",
-						"TournamentOrganization.slug",
-					])
-					.whereRef(
-						"TournamentOrganization.id",
-						"=",
-						"CalendarEvent.organizationId",
-					),
-			).as("organization"),
-			jsonArrayFrom(
-				eb
-					.selectFrom("CalendarEventBadge")
-					.innerJoin("Badge", "CalendarEventBadge.badgeId", "Badge.id")
-					.select(["Badge.id", "Badge.code", "Badge.hue", "Badge.displayName"])
-					.whereRef("CalendarEventBadge.eventId", "=", "CalendarEvent.id")
-					.orderBy("Badge.id", "asc"),
-			).as("badges"),
+			CalendarRepository.withOrganization(eb).as("organization"),
+			CalendarRepository.withBadgePrizes(eb).as("badges"),
 			"CalendarEvent.trophyId",
 			jsonArrayFrom(
 				eb
