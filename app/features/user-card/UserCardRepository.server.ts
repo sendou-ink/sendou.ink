@@ -5,7 +5,6 @@ import { ServerConfig } from "~/config.server";
 import { db } from "~/db/sql";
 import type { DB, Tables } from "~/db/tables";
 import { actorId, actorIdOrNull } from "~/features/auth/core/user.server";
-import { cachedFullUserLeaderboard } from "~/features/leaderboards/core/leaderboards.server";
 import { LFG } from "~/features/lfg/lfg-constants";
 import * as LiveStream from "~/features/live-streams/core/LiveStream";
 import * as Seasons from "~/features/mmr/core/Seasons";
@@ -35,8 +34,8 @@ import { isValidUnverifiedXp } from "./user-card-utils";
 
 /**
  * `UserCardData` for many users, keyed by user id. One batched query ({@link userCardDataJsonObject})
- * merged with the in-memory SEASON caches (`userSkills`, `cachedFullUserLeaderboard`); `privateNote`
- * is scoped to the acting user. Spread the result into a route loader so `UserCard` can find it.
+ * merged with the in-memory SEASON cache (`userSkills`); `privateNote` is scoped to the acting user.
+ * Spread the result into a route loader so `UserCard` can find it.
  */
 export async function findAllByUserIds({
 	userIds,
@@ -131,7 +130,6 @@ export async function findAllByUserIdsCached({
 /** Drops every cached card. */
 export function clearUserCardCache() {
 	cardCache.clear();
-	placementsBySeason.clear();
 }
 
 function cacheQueriedCard({
@@ -176,10 +174,10 @@ async function queryUserCards({
 		)
 		.where("User.id", "in", userIds)
 		.execute();
-	const seasonResults = await Promise.all(
+	const finishedSeasons = await Promise.all(
 		Seasons.allFinished()
 			.slice(0, 2)
-			.map((season) => seasonResult(season, userIds)),
+			.map((season) => userSkills(season)),
 	);
 
 	return new Map(
@@ -187,7 +185,7 @@ async function queryUserCards({
 			cardData.id,
 			enrichUserCardData(
 				cardData,
-				bestSeasonResult(cardData.id, seasonResults),
+				bestSeasonResult(cardData.id, finishedSeasons),
 				includeHiddenStats,
 			),
 		]),
@@ -495,58 +493,6 @@ function xpUnverifiedPointsScalar() {
 	return sql<number | null>`"User"."unverifiedPeakXP" ->> '$.overall'`;
 }
 
-type SeasonResult = {
-	skills: Record<string, TieredSkill>;
-	placementsByUserId: Map<number, number>;
-};
-
-/**
- * Placements are shown for Leviathan+ only, so the DB-backed leaderboard is fetched only when one
- * of the users reached it; tiers come from the in-memory `userSkills`.
- */
-async function seasonResult(
-	season: number,
-	userIds: Array<number>,
-): Promise<SeasonResult> {
-	const skills = (await userSkills(season)).userSkills;
-
-	const anyLeviathanPlus = userIds.some((id) => {
-		const skill = skills[id];
-		return (
-			skill !== undefined && !skill.approximate && isLeviathanPlus(skill.tier)
-		);
-	});
-
-	const placementsByUserId = anyLeviathanPlus
-		? await finishedSeasonPlacements(season)
-		: new Map<number, number>();
-
-	return { skills, placementsByUserId };
-}
-
-const placementsBySeason = new Map<number, Map<number, number>>();
-
-/**
- * Cached for the process lifetime since a finished season's leaderboard is immutable; avoids
- * `cachedFullUserLeaderboard`'s TTL rebuild stalling the first Leviathan+ card after a quiet period.
- */
-async function finishedSeasonPlacements(
-	season: number,
-): Promise<Map<number, number>> {
-	const cached = placementsBySeason.get(season);
-	if (cached) return cached;
-
-	const placements = new Map(
-		(await cachedFullUserLeaderboard(season)).map((entry) => [
-			entry.id,
-			entry.placementRank,
-		]),
-	);
-	placementsBySeason.set(season, placements);
-
-	return placements;
-}
-
 const isLeviathanPlus = (tier: TieredSkill["tier"]) =>
 	tier.name === "LEVIATHAN" && tier.isPlus;
 
@@ -565,12 +511,12 @@ const tierStrength = (tier: TieredSkill["tier"]) => {
  */
 function bestSeasonResult(
 	userId: number,
-	seasonResults: Array<SeasonResult>,
+	seasons: Array<Awaited<ReturnType<typeof userSkills>>>,
 ): { seasonSkill: TieredSkill | undefined; seasonTop: number | null } {
 	let seasonSkill: TieredSkill | undefined;
 	let seasonTop: number | null = null;
 
-	for (const { skills, placementsByUserId } of seasonResults) {
+	for (const { userSkills: skills, leaderboardPlacements } of seasons) {
 		const skill = skills[userId];
 		if (!skill || skill.approximate) continue;
 
@@ -582,7 +528,7 @@ function bestSeasonResult(
 		}
 
 		if (isLeviathanPlus(skill.tier)) {
-			const placement = placementsByUserId.get(userId);
+			const placement = leaderboardPlacements[userId];
 			if (
 				typeof placement === "number" &&
 				(seasonTop === null || placement < seasonTop)
