@@ -101,12 +101,14 @@ export async function findLatestUserSkillsBySeason(season: number) {
 		.execute();
 }
 
-/** Whether the season has any Skill rows. */
+/** Whether any user has a skill in the season. */
 export async function existsBySeason(season: number) {
 	const row = await db
 		.selectFrom("Skill")
 		.select("Skill.id")
 		.where("Skill.season", "=", season)
+		// what makes the partial (season, userId) index usable, without it every row is read
+		.where("Skill.userId", "is not", null)
 		.limit(1)
 		.executeTakeFirst();
 
