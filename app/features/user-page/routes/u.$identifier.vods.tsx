@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { useLoaderData } from "react-router";
+import { EmptyState } from "~/components/EmptyState";
 import { Pagination } from "~/components/Pagination";
 import {
 	VodListing,
@@ -21,7 +22,7 @@ export const handle: SendouRouteHandle = {
 export default function UserVodsPage() {
 	const data = useLoaderData<typeof loader>();
 	const layoutData = useUserPageLayoutData();
-	const { t } = useTranslation(["common"]);
+	const { t } = useTranslation(["common", "vods"]);
 
 	const pagination = useSearchParamPagination({
 		definition: userVodsSearchParams,
@@ -32,11 +33,15 @@ export default function UserVodsPage() {
 	return (
 		<div className="stack md">
 			<SubPageHeader user={layoutData.user} title={t("common:pages.vods")} />
-			<VodListingList>
-				{data.vods.map((vod) => (
-					<VodListing key={vod.id} vod={vod} showUser={false} />
-				))}
-			</VodListingList>
+			{data.vods.length > 0 ? (
+				<VodListingList>
+					{data.vods.map((vod) => (
+						<VodListing key={vod.id} vod={vod} showUser={false} />
+					))}
+				</VodListingList>
+			) : (
+				<EmptyState navItem="vods">{t("vods:userVods.empty")}</EmptyState>
+			)}
 			{data.pagesCount > 1 ? <Pagination {...pagination} /> : null}
 		</div>
 	);

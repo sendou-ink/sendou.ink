@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Link, type MetaFunction, Outlet, useLoaderData } from "react-router";
 import * as R from "remeda";
 import { Divider } from "~/components/Divider";
+import { EmptyState } from "~/components/EmptyState";
 import { Input } from "~/components/Input";
 import { Main } from "~/components/Main";
 import type { SendouRouteHandle } from "~/utils/remix.server";
@@ -13,7 +14,11 @@ import {
 	TROPHIES_PAGE,
 	trophyPage,
 } from "~/utils/urls";
-import { metaTags, ogPageImage } from "../../../utils/remix";
+import {
+	metaTags,
+	ogPageImage,
+	type SerializeFrom,
+} from "../../../utils/remix";
 import {
 	Trophy,
 	TrophyContextProvider,
@@ -50,12 +55,15 @@ export const meta: MetaFunction = (args) => {
 };
 
 export default function TrophiesPage() {
-	const { t } = useTranslation(["trophies"]);
+	const { t } = useTranslation(["trophies", "common"]);
 	const data = useLoaderData<typeof loader>();
 
 	const [inputValue, setInputValue] = useState("");
 	const inputValueNormalized = inputValue.toLowerCase();
 	const filteredTrophies = data.trophies.filter((trophy) =>
+		trophy.name.toLowerCase().includes(inputValueNormalized),
+	);
+	const filteredXpTrophies = data.xpTrophies.filter((trophy) =>
 		trophy.name.toLowerCase().includes(inputValueNormalized),
 	);
 	const visibleCount = useProgressiveRender(
@@ -80,6 +88,7 @@ export default function TrophiesPage() {
 								<Link
 									to={trophyPage(trophy.id)}
 									key={trophy.id}
+									title={trophy.name}
 									prefetch="intent"
 								>
 									<Trophy
@@ -103,7 +112,13 @@ export default function TrophiesPage() {
 						</TrophyContextProvider>
 					</TrophyGrid>
 				</div>
-				<XpTrophiesSection searchValue={inputValueNormalized} />
+				{filteredTrophies.length === 0 && filteredXpTrophies.length === 0 ? (
+					<EmptyState navItem="trophies">{t("common:noResults")}</EmptyState>
+				) : null}
+				<XpTrophiesSection
+					filteredTrophies={filteredXpTrophies}
+					searchValue={inputValueNormalized}
+				/>
 				<p className={styles.badgesLink}>
 					{t("trophies:lookingForBadges")}{" "}
 					<Link to={BADGES_PAGE}>{t("trophies:viewBadges")}</Link>
@@ -113,13 +128,15 @@ export default function TrophiesPage() {
 	);
 }
 
-function XpTrophiesSection({ searchValue }: { searchValue: string }) {
+function XpTrophiesSection({
+	filteredTrophies,
+	searchValue,
+}: {
+	filteredTrophies: SerializeFrom<typeof loader>["xpTrophies"];
+	searchValue: string;
+}) {
 	const { t } = useTranslation(["trophies", "common"]);
-	const data = useLoaderData<typeof loader>();
 
-	const filteredTrophies = data.xpTrophies.filter((trophy) =>
-		trophy.name.toLowerCase().includes(searchValue),
-	);
 	const visibleCount = useProgressiveRender(
 		filteredTrophies.length,
 		`xp-${searchValue}`,
