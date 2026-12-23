@@ -7,6 +7,8 @@ import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { db } from "~/db/sql";
 import { COMBINED_STREAMS_KEY } from "~/features/core/streams/streams.server";
 import type { StreamAccount } from "~/features/live-streams/live-streams-constants";
+import { cachedStreams } from "~/features/sendouq-streams/core/streams.server";
+import { SENDOUQ_STREAMS_KEY } from "~/features/sendouq-streams/q-streams-constants";
 import * as TournamentTeamRepository from "~/features/tournament/TournamentTeamRepository.server";
 import { RunningTournaments } from "~/features/tournament-bracket/core/RunningTournaments.server";
 import { testTournament } from "~/features/tournament-bracket/core/tests/test-utils";
@@ -449,7 +451,7 @@ describe("syncLiveStreams tournament stream viewer counts", () => {
 	});
 });
 
-describe("syncLiveStreams combined streams cache", () => {
+describe("syncLiveStreams streams caches", () => {
 	beforeEach(() => {
 		RunningTournaments.clear();
 		mockGetStreams.mockReset();
@@ -465,17 +467,23 @@ describe("syncLiveStreams combined streams cache", () => {
 				{ twitchUserName: "streamer_one", viewerCount: 10, thumbnailUrl: "" },
 			],
 		},
-	])("clears the cached sidebar streams when $why", async ({ streams }) => {
-		mockGetStreams.mockResolvedValue(streams);
-		cache.set(COMBINED_STREAMS_KEY, {
-			value: [],
-			metadata: { createdTime: Date.now() },
-		});
+	])(
+		"clears the cached sidebar and SendouQ streams when $why",
+		async ({ streams }) => {
+			mockGetStreams.mockResolvedValue(streams);
+			for (const key of [COMBINED_STREAMS_KEY, SENDOUQ_STREAMS_KEY]) {
+				cache.set(key, {
+					value: ["outdated"],
+					metadata: { createdTime: Date.now() },
+				});
+			}
 
-		await SyncLiveStreamsRoutine.run();
+			await SyncLiveStreamsRoutine.run();
 
-		expect(cache.has(COMBINED_STREAMS_KEY)).toBe(false);
-	});
+			expect(cache.has(COMBINED_STREAMS_KEY)).toBe(false);
+			expect(await cachedStreams()).toEqual([]);
+		},
+	);
 });
 
 function youtubeStream({

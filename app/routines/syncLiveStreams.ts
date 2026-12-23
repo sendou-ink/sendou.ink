@@ -1,10 +1,10 @@
 import { differenceInMinutes } from "date-fns";
 import type { Tables } from "~/db/tables";
-import { clearCombinedStreamsCache } from "~/features/core/streams/streams.server";
 import * as LiveStream from "~/features/live-streams/core/LiveStream";
 import * as LiveStreamRepository from "~/features/live-streams/LiveStreamRepository.server";
 import type { StreamAccount } from "~/features/live-streams/live-streams-constants";
 import * as PresenceEvents from "~/features/presence/core/PresenceEvents.server";
+import { refreshStreamsCache } from "~/features/sendouq-streams/core/streams.server";
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
 import { RunningTournaments } from "~/features/tournament-bracket/core/RunningTournaments.server";
 import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
@@ -64,7 +64,7 @@ async function syncLiveStreams() {
 
 	if (streams.length === 0) {
 		await LiveStreamRepository.replaceAll([]);
-		clearCombinedStreamsCache();
+		refreshStreamsCache();
 		await PresenceEvents.refreshStreaming();
 		return;
 	}
@@ -78,7 +78,7 @@ async function syncLiveStreams() {
 	);
 
 	await LiveStreamRepository.replaceAll(liveStreams);
-	clearCombinedStreamsCache();
+	refreshStreamsCache();
 	await PresenceEvents.refreshStreaming();
 
 	await syncTournamentStreams(liveStreams);
