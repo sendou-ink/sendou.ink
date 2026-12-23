@@ -1,8 +1,9 @@
-import { addHours } from "date-fns";
+import { addHours, sub } from "date-fns";
 import type {
 	Expression,
 	ExpressionBuilder,
 	NotNull,
+	SqlBool,
 	Transaction,
 } from "kysely";
 import { sql } from "kysely";
@@ -62,6 +63,8 @@ import * as MatchSkillRepository from "./MatchSkillRepository.server";
 import * as ReportedWeaponRepository from "./ReportedWeaponRepository.server";
 
 const CHAT_ROOM_LIFESPAN_HOURS = 24;
+/** Unfinished matches are resolved after a day, older ones are not worth looking for among every match ever made. */
+const UNFINISHED_MATCH_LOOKBACK_DAYS = 30;
 
 type FoundMatch = NonNullable<Awaited<ReturnType<typeof findById>>>;
 
@@ -1619,8 +1622,12 @@ function findLockState(matchId: number, trx: Transaction<DB>) {
 		.executeTakeFirstOrThrow();
 }
 
-/** Matches created before the given cutoff whose score was never confirmed and that no cancellation has locked. */
+/** Matches of the last {@link UNFINISHED_MATCH_LOOKBACK_DAYS} days created before the given cutoff whose score was never confirmed and that no cancellation has locked. */
 export function findUnfinishedMatchesCreatedBefore(cutoff: Date) {
+	// the unary `+` keeps the planner off the `confirmedAt` index, which would walk the 100k+ matches
+	// that have none: the canceled ones and all from before the column existed
+	const notConfirmed = sql<SqlBool>`+${sql.ref("GroupMatch.confirmedAt")} is null`;
+
 	return db
 		.selectFrom("GroupMatch")
 		.select(({ eb }) => [
@@ -1633,8 +1640,15 @@ export function findUnfinishedMatchesCreatedBefore(cutoff: Date) {
 					.where(isMemberOfMatch),
 			).as("members"),
 		])
-		.where("GroupMatch.confirmedAt", "is", null)
+		.where(notConfirmed)
 		.where("GroupMatch.createdAt", "<", dateToDatabaseTimestamp(cutoff))
+		.where(
+			"GroupMatch.createdAt",
+			">=",
+			dateToDatabaseTimestamp(
+				sub(new Date(), { days: UNFINISHED_MATCH_LOOKBACK_DAYS }),
+			),
+		)
 		.where((eb) => eb.not(isLockedSubquery(eb, eb.ref("GroupMatch.id"))))
 		.execute();
 }
