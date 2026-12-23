@@ -52,12 +52,7 @@ export async function run() {
 			await setImmediate();
 		}
 
-		await FeedEventRepository.upsertCursor({
-			source: "SQ",
-			position:
-				R.firstBy(matchPlayers, [(row) => row.confirmedAt, "desc"])
-					?.confirmedAt ?? sqCursor,
-		});
+		await FeedEventRepository.upsertCursor({ source: "SQ", position: now });
 		await FeedEventRepository.upsertCursor({
 			source: "TOURNAMENT",
 			position: latestTournamentResultRowId,

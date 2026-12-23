@@ -41,14 +41,13 @@ export async function findCursorBySource(source: FeedIndexerSource) {
 	return row?.position;
 }
 
-/** Players of the SendouQ matches confirmed at or after `since`, with when each was confirmed. */
+/** Players of the SendouQ matches confirmed at or after `since`. */
 export function findUserIdsOfMatchesConfirmedSince(since: number) {
 	return db
 		.selectFrom("GroupMatch")
 		.innerJoin("GroupMember", (join) => join.on(isMemberOfMatch))
-		.select(["GroupMember.userId", "GroupMatch.confirmedAt"])
+		.select("GroupMember.userId")
 		.where("GroupMatch.confirmedAt", ">=", since)
-		.$narrowType<{ confirmedAt: number }>()
 		.execute();
 }
 
