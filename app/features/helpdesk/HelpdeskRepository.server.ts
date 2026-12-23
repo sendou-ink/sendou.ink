@@ -11,6 +11,7 @@ import * as ImageRepository from "~/features/img-upload/ImageRepository.server";
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
 import { databaseTimestampNow, dateToDatabaseTimestamp } from "~/utils/dates";
 import {
+	commonUserJsonObject,
 	commonUserSelect,
 	concatUserSubmittedImagePrefix,
 	jsonArrayFrom,
@@ -28,6 +29,11 @@ import {
 const AUTHOR_POSTS_LIMIT = 100;
 export const INBOX_RESOLVED_PAGE_SIZE = 12;
 
+type InboxFilter = {
+	tournamentId: number | null;
+	category: HelpdeskCategoryName | null;
+};
+
 /**
  * The post with its requester, assignee, images and the users a handler added to its thread. Its handlers
  * are the site staff for a site post and the tournament's organizers for a tournament post. Its requesters
@@ -41,6 +47,7 @@ export const INBOX_RESOLVED_PAGE_SIZE = 12;
 export async function findById(id: number) {
 	const row = await db
 		.selectFrom("HelpdeskPost")
+		.innerJoin("User", "User.id", "HelpdeskPost.authorId")
 		.select((eb) => [
 			"HelpdeskPost.id",
 			"HelpdeskPost.authorId",
@@ -56,18 +63,8 @@ export async function findById(id: number) {
 			"HelpdeskPost.createdAt",
 			"HelpdeskPost.chatRoomId",
 			"HelpdeskPost.internalChatRoomId",
-			jsonObjectFrom(
-				eb
-					.selectFrom("User")
-					.select((userEb) => commonUserSelect(userEb))
-					.whereRef("User.id", "=", "HelpdeskPost.authorId"),
-			).as("author"),
-			jsonObjectFrom(
-				eb
-					.selectFrom("User")
-					.select((userEb) => commonUserSelect(userEb))
-					.whereRef("User.id", "=", "HelpdeskPost.assignedUserId"),
-			).as("assignedUser"),
+			commonUserJsonObject(eb).as("author"),
+			assignedUserQuery(eb).as("assignedUser"),
 			jsonArrayFrom(
 				eb
 					.selectFrom("HelpdeskPostImage")
@@ -99,7 +96,7 @@ export async function findById(id: number) {
 		.where("HelpdeskPost.id", "=", id)
 		.executeTakeFirst();
 
-	if (!row?.author) return;
+	if (!row) return;
 
 	const { teamMemberIds, ...post } = row;
 	const handlerIds =
@@ -118,7 +115,6 @@ export async function findById(id: number) {
 
 	return {
 		...post,
-		author: row.author,
 		permissions: {
 			VIEW: R.unique([...requesterIds, ...handlerIds, ...SITE_STAFF_IDS]),
 			HANDLE: handlerIds,
@@ -140,20 +136,17 @@ export async function findById(id: number) {
  * helpdesk when `tournamentId` is `null`. Open and assigned posts come all of them oldest first, resolved
  * ones the latest resolved first, one 1-based `page` of {@link INBOX_RESOLVED_PAGE_SIZE} at a time.
  */
-export async function findAllForInbox({
+export function findAllForInbox({
 	tournamentId,
 	status,
 	category,
 	page = 1,
-}: {
-	tournamentId: number | null;
+}: InboxFilter & {
 	status: HelpdeskPostStatus;
-	category: HelpdeskCategoryName | null;
 	/** Only pages the resolved posts. */
 	page?: number;
 }) {
-	let query = db
-		.selectFrom("HelpdeskPost")
+	let query = inboxPosts({ tournamentId, category })
 		.innerJoin("User", "User.id", "HelpdeskPost.authorId")
 		.select((eb) => [
 			"HelpdeskPost.id",
@@ -168,24 +161,9 @@ export async function findAllForInbox({
 			"HelpdeskPost.chatRoomId",
 			"HelpdeskPost.internalChatRoomId",
 			"User.patronTier as authorPatronTier",
-			jsonObjectFrom(
-				eb
-					.selectFrom("User as Author")
-					.select((userEb) => commonUserSelect(userEb, { alias: "Author" }))
-					.whereRef("Author.id", "=", "HelpdeskPost.authorId"),
-			).as("author"),
-			jsonObjectFrom(
-				eb
-					.selectFrom("User as Assignee")
-					.select((userEb) => commonUserSelect(userEb, { alias: "Assignee" }))
-					.whereRef("Assignee.id", "=", "HelpdeskPost.assignedUserId"),
-			).as("assignedUser"),
-		])
-		.where("HelpdeskPost.tournamentId", "is", tournamentId);
-
-	if (category) {
-		query = query.where("HelpdeskPost.category", "=", category);
-	}
+			commonUserJsonObject(eb).as("author"),
+			assignedUserQuery(eb).as("assignedUser"),
+		]);
 
 	switch (status) {
 		case "OPEN":
@@ -209,11 +187,7 @@ export async function findAllForInbox({
 			break;
 	}
 
-	const rows = await query.orderBy("HelpdeskPost.id", "asc").execute();
-
-	return rows.flatMap((row) =>
-		row.author ? [{ ...row, author: row.author }] : [],
-	);
+	return query.orderBy("HelpdeskPost.id", "asc").execute();
 }
 
 /** What places a post in its helpdesk's inbox: its helpdesk, category and status. `undefined` when there is no such post. */
@@ -242,10 +216,11 @@ export async function findResolvedPageOf({
 	post: { id: number; tournamentId: number | null; resolvedAt: number };
 	category: HelpdeskCategoryName | null;
 }) {
-	let query = db
-		.selectFrom("HelpdeskPost")
+	const { listedBefore } = await inboxPosts({
+		tournamentId: post.tournamentId,
+		category,
+	})
 		.select((eb) => eb.fn.countAll<number>().as("listedBefore"))
-		.where("HelpdeskPost.tournamentId", "is", post.tournamentId)
 		.where((eb) =>
 			eb.or([
 				eb("HelpdeskPost.resolvedAt", ">", post.resolvedAt),
@@ -254,82 +229,34 @@ export async function findResolvedPageOf({
 					eb("HelpdeskPost.id", "<", post.id),
 				]),
 			]),
-		);
-
-	if (category) {
-		query = query.where("HelpdeskPost.category", "=", category);
-	}
-
-	const { listedBefore } = await query.executeTakeFirstOrThrow();
+		)
+		.executeTakeFirstOrThrow();
 
 	return Math.floor(listedBefore / INBOX_RESOLVED_PAGE_SIZE) + 1;
 }
 
 /** How many posts a helpdesk's inbox has in each status, of one category when `category` is given. */
-export async function countAllForInboxByStatus({
-	tournamentId,
-	category,
-}: {
-	tournamentId: number | null;
-	category: HelpdeskCategoryName | null;
-}): Promise<Record<HelpdeskPostStatus, number>> {
-	let query = db
-		.selectFrom("HelpdeskPost")
-		.select((eb) => [
-			eb.fn
-				.sum<number>(
-					eb
-						.case()
-						.when(
-							eb.and([
-								eb("HelpdeskPost.resolvedAt", "is", null),
-								eb("HelpdeskPost.assignedUserId", "is", null),
-							]),
-						)
-						.then(1)
-						.else(0)
-						.end(),
-				)
-				.as("open"),
-			eb.fn
-				.sum<number>(
-					eb
-						.case()
-						.when(
-							eb.and([
-								eb("HelpdeskPost.resolvedAt", "is", null),
-								eb("HelpdeskPost.assignedUserId", "is not", null),
-							]),
-						)
-						.then(1)
-						.else(0)
-						.end(),
-				)
-				.as("assigned"),
-			eb.fn
-				.sum<number>(
-					eb
-						.case()
-						.when("HelpdeskPost.resolvedAt", "is not", null)
-						.then(1)
-						.else(0)
-						.end(),
-				)
-				.as("resolved"),
+export function countAllForInboxByStatus(
+	filter: InboxFilter,
+): Promise<Record<HelpdeskPostStatus, number>> {
+	return inboxPosts(filter)
+		.select(({ fn }) => [
+			fn
+				.countAll<number>()
+				.filterWhere("HelpdeskPost.resolvedAt", "is", null)
+				.filterWhere("HelpdeskPost.assignedUserId", "is", null)
+				.as("OPEN"),
+			fn
+				.countAll<number>()
+				.filterWhere("HelpdeskPost.resolvedAt", "is", null)
+				.filterWhere("HelpdeskPost.assignedUserId", "is not", null)
+				.as("ASSIGNED"),
+			fn
+				.countAll<number>()
+				.filterWhere("HelpdeskPost.resolvedAt", "is not", null)
+				.as("RESOLVED"),
 		])
-		.where("HelpdeskPost.tournamentId", "is", tournamentId);
-
-	if (category) {
-		query = query.where("HelpdeskPost.category", "=", category);
-	}
-
-	const row = await query.executeTakeFirstOrThrow();
-
-	return {
-		OPEN: row.open ?? 0,
-		ASSIGNED: row.assigned ?? 0,
-		RESOLVED: row.resolved ?? 0,
-	};
+		.executeTakeFirstOrThrow();
 }
 
 /**
@@ -367,29 +294,14 @@ export async function findAllUnresolvedSiteForRecap() {
 
 /** The user's posts on every helpdesk with the name of a tournament post's tournament, unresolved ones first and newest first within both. */
 export function findAllByAuthorId(authorId: number) {
-	return db
-		.selectFrom("HelpdeskPost")
+	return requesterPosts()
 		.leftJoin(
 			"CalendarEvent",
 			"CalendarEvent.tournamentId",
 			"HelpdeskPost.tournamentId",
 		)
-		.select([
-			"HelpdeskPost.id",
-			"HelpdeskPost.tournamentId",
-			"CalendarEvent.name as tournamentName",
-			"HelpdeskPost.category",
-			"HelpdeskPost.message",
-			"HelpdeskPost.assignedUserId",
-			"HelpdeskPost.resolvedAt",
-			"HelpdeskPost.outcome",
-			"HelpdeskPost.createdAt",
-		])
+		.select("CalendarEvent.name as tournamentName")
 		.where("HelpdeskPost.authorId", "=", authorId)
-		.orderBy((eb) => eb("HelpdeskPost.resolvedAt", "is", null), "desc")
-		.orderBy("HelpdeskPost.createdAt", "desc")
-		.orderBy("HelpdeskPost.id", "desc")
-		.limit(AUTHOR_POSTS_LIMIT)
 		.execute();
 }
 
@@ -406,18 +318,7 @@ export function findAllByTournamentIdForRequester({
 	userId: number;
 	tournamentTeamId: number | null;
 }) {
-	return db
-		.selectFrom("HelpdeskPost")
-		.select([
-			"HelpdeskPost.id",
-			"HelpdeskPost.tournamentId",
-			"HelpdeskPost.category",
-			"HelpdeskPost.message",
-			"HelpdeskPost.assignedUserId",
-			"HelpdeskPost.resolvedAt",
-			"HelpdeskPost.outcome",
-			"HelpdeskPost.createdAt",
-		])
+	return requesterPosts()
 		.where("HelpdeskPost.tournamentId", "=", tournamentId)
 		.where((eb) =>
 			eb.or([
@@ -427,10 +328,6 @@ export function findAllByTournamentIdForRequester({
 					: [eb("HelpdeskPost.tournamentTeamId", "=", tournamentTeamId)]),
 			]),
 		)
-		.orderBy((eb) => eb("HelpdeskPost.resolvedAt", "is", null), "desc")
-		.orderBy("HelpdeskPost.createdAt", "desc")
-		.orderBy("HelpdeskPost.id", "desc")
-		.limit(AUTHOR_POSTS_LIMIT)
 		.execute();
 }
 
@@ -469,17 +366,6 @@ export async function countRecentByAuthorId(authorId: number) {
 	return row.count;
 }
 
-/** The common fields of the users, for showing the users a post's fields refer to. */
-export function findAllUsersByIds(userIds: number[]) {
-	if (userIds.length === 0) return Promise.resolve([]);
-
-	return db
-		.selectFrom("User")
-		.select((eb) => commonUserSelect(eb))
-		.where("User.id", "in", userIds)
-		.execute();
-}
-
 /**
  * The posts owning the chat rooms, for resolving the rooms: `chatRoomId` names the thread rooms
  * and `internalChatRoomId` the notes rooms. Each row's `chatRoomId` is the room it owns of the two.
@@ -488,8 +374,6 @@ export async function findAllByChatRoomIds(
 	roomIds: number[],
 	column: "chatRoomId" | "internalChatRoomId",
 ) {
-	if (roomIds.length === 0) return [];
-
 	const rows = await db
 		.selectFrom("HelpdeskPost")
 		.select((eb) => [
@@ -498,29 +382,28 @@ export async function findAllByChatRoomIds(
 			"HelpdeskPost.tournamentId",
 			"HelpdeskPost.category",
 			"HelpdeskPost.resolvedAt",
-			`HelpdeskPost.${column} as roomId`,
+			`HelpdeskPost.${column} as chatRoomId`,
 			teamMemberIdsQuery(eb).as("teamMemberIds"),
-			addedUserIdsQuery(eb).as("addedUserIds"),
+			jsonArrayFrom(
+				eb
+					.selectFrom("HelpdeskPostParticipant")
+					.select("HelpdeskPostParticipant.userId as id")
+					.whereRef("HelpdeskPostParticipant.postId", "=", "HelpdeskPost.id"),
+			).as("addedUserIds"),
 		])
 		.where(`HelpdeskPost.${column}`, "in", roomIds)
+		.$narrowType<{ chatRoomId: number }>()
 		.execute();
 
-	return rows.flatMap(({ roomId, teamMemberIds, addedUserIds, ...row }) =>
-		roomId === null
-			? []
-			: [
-					{
-						...row,
-						chatRoomId: roomId,
-						/** The author, on a tournament post the members of their team, and the users a handler added. */
-						requesterIds: requesterIdsOf({
-							authorId: row.authorId,
-							teamMemberIds,
-							addedUserIds,
-						}),
-					},
-				],
-	);
+	return rows.map(({ teamMemberIds, addedUserIds, ...row }) => ({
+		...row,
+		/** The author, on a tournament post the members of their team, and the users a handler added. */
+		requesterIds: requesterIdsOf({
+			authorId: row.authorId,
+			teamMemberIds,
+			addedUserIds,
+		}),
+	}));
 }
 
 /**
@@ -780,7 +663,6 @@ export async function unlinkUser(userId: number, trx?: Transaction<DB>) {
 			HelpdeskCategory.userIdsOf(post.category, post.fields).includes(userId),
 		)
 		.map((post) => post.id);
-	if (postIds.length === 0) return [];
 
 	await executor
 		.updateTable("HelpdeskPost")
@@ -807,12 +689,40 @@ function requesterIdsOf({
 	]);
 }
 
-function addedUserIdsQuery(eb: ExpressionBuilder<DB, "HelpdeskPost">) {
-	return jsonArrayFrom(
+function inboxPosts({ tournamentId, category }: InboxFilter) {
+	const query = db
+		.selectFrom("HelpdeskPost")
+		.where("HelpdeskPost.tournamentId", "is", tournamentId);
+
+	return category ? query.where("HelpdeskPost.category", "=", category) : query;
+}
+
+/** The posts as their requesters list them, unresolved ones first and newest first within both. */
+function requesterPosts() {
+	return db
+		.selectFrom("HelpdeskPost")
+		.select([
+			"HelpdeskPost.id",
+			"HelpdeskPost.tournamentId",
+			"HelpdeskPost.category",
+			"HelpdeskPost.message",
+			"HelpdeskPost.assignedUserId",
+			"HelpdeskPost.resolvedAt",
+			"HelpdeskPost.outcome",
+			"HelpdeskPost.createdAt",
+		])
+		.orderBy((eb) => eb("HelpdeskPost.resolvedAt", "is", null), "desc")
+		.orderBy("HelpdeskPost.createdAt", "desc")
+		.orderBy("HelpdeskPost.id", "desc")
+		.limit(AUTHOR_POSTS_LIMIT);
+}
+
+function assignedUserQuery(eb: ExpressionBuilder<DB, "HelpdeskPost">) {
+	return jsonObjectFrom(
 		eb
-			.selectFrom("HelpdeskPostParticipant")
-			.select("HelpdeskPostParticipant.userId as id")
-			.whereRef("HelpdeskPostParticipant.postId", "=", "HelpdeskPost.id"),
+			.selectFrom("User as Assignee")
+			.select((userEb) => commonUserSelect(userEb, { alias: "Assignee" }))
+			.whereRef("Assignee.id", "=", "HelpdeskPost.assignedUserId"),
 	);
 }
 

@@ -27,22 +27,15 @@ export async function findByItemId(
 		.execute();
 
 	return ChatCustomImageRepository.withCustomImages(
-		rows.map((row) => ({
-			id: row.id,
+		rows.map(({ id, publicId, contents, createdAt, authorId, ...author }) => ({
+			id,
 			roomId: 0,
-			authorUserId: row.authorId,
+			authorUserId: authorId,
 			type: null,
-			contents: row.contents,
-			publicId: row.publicId,
-			createdAt: row.createdAt,
-			author: {
-				id: row.authorId,
-				username: row.username,
-				customUrl: row.customUrl,
-				avatar: row.avatar,
-				pronouns: row.pronouns,
-				chatNameHue: row.chatNameHue,
-			},
+			contents,
+			publicId,
+			createdAt,
+			author: { id: authorId, ...author },
 		})),
 	);
 }
@@ -51,8 +44,6 @@ export async function findByItemId(
 export async function countByItemIds(
 	itemIds: string[],
 ): Promise<Record<string, number>> {
-	if (itemIds.length === 0) return {};
-
 	const rows = await db
 		.selectFrom("FeedComment")
 		.select(({ fn }) => [

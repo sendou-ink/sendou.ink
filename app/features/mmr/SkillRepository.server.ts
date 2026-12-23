@@ -12,6 +12,12 @@ export type CurrentSkill = Pick<
 	"mu" | "sigma" | "matchesCount"
 >;
 
+interface SeasonDaysArgs {
+	userId: number;
+	season: number;
+	timeZone?: string;
+}
+
 /** Season's latest skill of each user, keyed by user id; users without one are absent. */
 export async function findCurrentUserSkills({
 	season,
@@ -20,8 +26,6 @@ export async function findCurrentUserSkills({
 	season: number;
 	userIds: Array<number>;
 }) {
-	if (userIds.length === 0) return new Map<number, CurrentSkill>();
-
 	const rows = await db
 		.selectFrom("Skill")
 		.select(["mu", "sigma", "matchesCount", "userId"])
@@ -41,9 +45,6 @@ export async function findCurrentTeamSkills({
 	season: number;
 	identifiers: Array<SkillTeamIdentifier>;
 }) {
-	if (identifiers.length === 0)
-		return new Map<SkillTeamIdentifier, CurrentSkill>();
-
 	const rows = await db
 		.selectFrom("Skill")
 		.select(["mu", "sigma", "matchesCount", "identifier"])
@@ -79,8 +80,6 @@ export async function findUserOrdinalsBySeason({
 	season: number;
 	userIds: Array<number>;
 }) {
-	if (userIds.length === 0) return [];
-
 	return db
 		.selectFrom("Skill")
 		.innerJoin("User", "User.id", "Skill.userId")
@@ -122,10 +121,6 @@ export async function findSeedingSkills({
 	type: Tables["SeedingSkill"]["type"];
 	userIds: Array<number>;
 }) {
-	type SeedingSkill = Pick<Tables["SeedingSkill"], "mu" | "sigma">;
-
-	if (userIds.length === 0) return new Map<number, SeedingSkill>();
-
 	const rows = await db
 		.selectFrom("SeedingSkill")
 		.select(["mu", "sigma", "userId"])
@@ -133,7 +128,9 @@ export async function findSeedingSkills({
 		.where("userId", "in", userIds)
 		.execute();
 
-	return new Map<number, SeedingSkill>(rows.map((row) => [row.userId, row]));
+	return new Map<number, Pick<Tables["SeedingSkill"], "mu" | "sigma">>(
+		rows.map((row) => [row.userId, row]),
+	);
 }
 
 /** Adds a user's starting skill of a season. */
@@ -151,9 +148,7 @@ export async function addInitialSkill(
 	},
 	trx?: Transaction<DB>,
 ) {
-	const executor = trx ?? db;
-
-	return executor
+	return (trx ?? db)
 		.insertInto("Skill")
 		.values({
 			mu,
@@ -168,16 +163,8 @@ export async function addInitialSkill(
 }
 
 /** User's ordinal after the last set of each day (in `timeZone`, UTC by default) of the season they played on, days ascending. */
-export async function findSeasonProgressionByUserId({
-	userId,
-	season,
-	timeZone,
-}: {
-	userId: number;
-	season: number;
-	timeZone?: string;
-}) {
-	const rows = await seasonSkillsByDayQuery({ userId, season, timeZone })
+export async function findSeasonProgressionByUserId(args: SeasonDaysArgs) {
+	const rows = await seasonSkillsByDayQuery(args)
 		// sqlite bare column: the ordinal is read off the row holding the day's max id
 		.select(({ fn }) => [
 			fn.max("Skill.id").as("latestSkillId"),
@@ -209,16 +196,10 @@ export async function findSeasonPeakOrdinalByUserId({
 }
 
 /** Days (`yyyy-MM-dd` in `timeZone`, UTC by default) of the season the user played a set on, with whether it was SendouQ, tournaments or both. */
-export async function findSeasonActiveDaysByUserId({
-	userId,
-	season,
-	timeZone,
-}: {
-	userId: number;
-	season: number;
-	timeZone?: string;
-}): Promise<Array<{ date: string; activity: "sq" | "tournament" | "both" }>> {
-	const rows = await seasonSkillsByDayQuery({ userId, season, timeZone })
+export async function findSeasonActiveDaysByUserId(
+	args: SeasonDaysArgs,
+): Promise<Array<{ date: string; activity: "sq" | "tournament" | "both" }>> {
+	const rows = await seasonSkillsByDayQuery(args)
 		.select([
 			// raw max over a null check: did any of the day's Skill rows come from this source?
 			sql<number>`max("Skill"."groupMatchId" is not null)`.as("playedSq"),
@@ -232,10 +213,10 @@ export async function findSeasonActiveDaysByUserId({
 		date: row.date,
 		activity:
 			row.playedSq && row.playedTournament
-				? ("both" as const)
+				? "both"
 				: row.playedSq
-					? ("sq" as const)
-					: ("tournament" as const),
+					? "sq"
+					: "tournament",
 	}));
 }
 
@@ -258,11 +239,7 @@ function seasonSkillsByDayQuery({
 	userId,
 	season,
 	timeZone = "UTC",
-}: {
-	userId: number;
-	season: number;
-	timeZone?: string;
-}) {
+}: SeasonDaysArgs) {
 	return db
 		.selectFrom("Skill")
 		.leftJoin("GroupMatch", "GroupMatch.id", "Skill.groupMatchId")

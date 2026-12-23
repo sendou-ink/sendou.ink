@@ -5,6 +5,7 @@ import type {
 	NotNull,
 	Transaction,
 } from "kysely";
+import * as R from "remeda";
 import { db } from "~/db/sql";
 import type { DB } from "~/db/tables";
 import { isVotingActive, type MonthYear } from "~/features/plus-voting/core";
@@ -59,72 +60,32 @@ export async function findAllByMonth(args: MonthYear & { tier?: number }) {
 		(r) => !r.suggestedPlusTier || r.suggestedPlusTier > r.tier,
 	);
 
-	type Row = (typeof rows)[number];
-
-	const result: Array<{
-		suggested: Row["suggested"];
-		tier: Row["tier"];
-		entries: Array<{
-			author: Row["author"];
-			createdAtRelative: string;
-			createdAt: number;
-			updatedAt: number | null;
-			updatedAtRelative: string | null;
-			id: Row["id"];
-			text: Row["text"];
-		}>;
-	}> = [];
-
-	for (const row of rows) {
-		const existing = result.find(
-			(r) => r.tier === row.tier && row.suggested.id === r.suggested.id,
-		);
-
-		const entry = {
-			id: row.id,
-			text: row.text,
-			createdAtRelative: formatDistance(
-				databaseTimestampToDate(row.createdAt),
-				new Date(),
-				{ addSuffix: true },
-			),
-			createdAt: row.createdAt,
-			updatedAt: row.updatedAt,
-			updatedAtRelative: row.updatedAt
-				? formatDistance(databaseTimestampToDate(row.updatedAt), new Date(), {
-						addSuffix: true,
-					})
-				: null,
-			author: row.author,
-		};
-		if (existing) {
-			existing.entries.push(entry);
-		} else {
-			result.push({
-				tier: row.tier,
-				suggested: row.suggested,
-				entries: [entry],
-			});
-		}
-	}
-
 	const votingActive =
 		process.env.NODE_ENV === "test" ? false : isVotingActive();
 
-	return result
-		.sort((a, b) => b.entries[0].createdAt - a.entries[0].createdAt)
-		.map((suggestion) => ({
-			...suggestion,
-			entries: suggestion.entries.map((entry, index) => ({
-				...entry,
+	return Object.values(
+		R.groupBy(rows, (row) => `${row.tier}-${row.suggested.id}`),
+	)
+		.map((suggestionRows) => ({
+			tier: suggestionRows[0].tier,
+			suggested: suggestionRows[0].suggested,
+			entries: suggestionRows.map((row, index) => ({
+				id: row.id,
+				text: row.text,
+				createdAtRelative: distanceToNow(row.createdAt),
+				createdAt: row.createdAt,
+				updatedAt: row.updatedAt,
+				updatedAtRelative: row.updatedAt ? distanceToNow(row.updatedAt) : null,
+				author: row.author,
 				permissions: entryPermissions({
-					authorId: entry.author.id,
+					authorId: row.author.id,
 					isFirstSuggestion: index === 0,
-					entryCount: suggestion.entries.length,
+					entryCount: suggestionRows.length,
 					votingActive,
 				}),
 			})),
-		}));
+		}))
+		.sort((a, b) => b.entries[0].createdAt - a.entries[0].createdAt);
 }
 
 export interface MonthSummary {
@@ -241,6 +202,12 @@ export function deleteAllOfMembersBeforeVoting(trx?: Transaction<DB>) {
 			),
 		)
 		.execute();
+}
+
+function distanceToNow(timestamp: number) {
+	return formatDistance(databaseTimestampToDate(timestamp), new Date(), {
+		addSuffix: true,
+	});
 }
 
 // the first entry is the suggestion itself; deleting it deletes the whole

@@ -36,8 +36,6 @@ export function findMapModePreferencesByUserId(userId: number) {
 
 /** Map/mode preferences of the users, for the users that exist. */
 export async function findAllMapModePreferencesByUserIds(userIds: number[]) {
-	if (userIds.length === 0) return [];
-
 	return db
 		.selectFrom("User")
 		.select(["User.id as userId", "User.mapModePreferences"])
@@ -80,8 +78,6 @@ export async function findAllOldNoScreenUserIds() {
 
 /** Map/mode preferences and weapon pools of the users, for the users that exist. */
 export async function findAllByUserIds(userIds: number[]) {
-	if (userIds.length === 0) return [];
-
 	const rows = await db
 		.selectFrom("User")
 		.select(({ eb }) => [
@@ -110,25 +106,19 @@ export async function updateOwnMatchProfile({
 	weaponPool: WeaponPoolItem[];
 }) {
 	const userId = actorId();
-	const current = await db
-		.selectFrom("User")
-		.select("User.mapModePreferences")
-		.where("User.id", "=", userId)
-		.executeTakeFirstOrThrow();
-
-	const mergedPool = mergeExcludedModePreferences(
-		mapModePreferences.pool,
-		current.mapModePreferences?.pool,
-	);
+	const currentPreferences = await findMapModePreferencesByUserId(userId);
 
 	const newMapModePreferences: UserMapModePreferences = {
 		...mapModePreferences,
-		pool: mergedPool,
+		pool: mergeExcludedModePreferences(
+			mapModePreferences.pool,
+			currentPreferences?.pool,
+		),
 	};
 
 	const mapModePreferencesChanged = !R.isDeepEqual(
 		preferencesFromRaw(newMapModePreferences),
-		preferencesFromRaw(current.mapModePreferences),
+		preferencesFromRaw(currentPreferences),
 	);
 
 	await db.transaction().execute(async (trx) => {

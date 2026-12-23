@@ -30,9 +30,12 @@ import { lobbyChatRoomExpiresAt } from "./lobbies-utils";
 
 const INDEX_LIST_LIMIT = 50;
 
-interface ParticipantRemoval {
+interface LobbyUser {
 	lobbyId: number;
 	userId: number;
+}
+
+interface ParticipantRemoval extends LobbyUser {
 	unfinishedSetId: number | null;
 }
 
@@ -155,26 +158,10 @@ export async function findById(
 						.as("viewerApplication"),
 			viewerId === null
 				? sql<number>`0`.as("isViewerKicked")
-				: eb
-						.exists(
-							eb
-								.selectFrom("LobbyKickedUser")
-								.select("LobbyKickedUser.userId")
-								.whereRef("LobbyKickedUser.lobbyId", "=", "Lobby.id")
-								.where("LobbyKickedUser.userId", "=", viewerId),
-						)
-						.as("isViewerKicked"),
+				: isKicked(eb, viewerId).as("isViewerKicked"),
 			viewerId === null
 				? sql<number>`0`.as("hasViewerLeft")
-				: eb
-						.exists(
-							eb
-								.selectFrom("LobbyLeftUser")
-								.select("LobbyLeftUser.userId")
-								.whereRef("LobbyLeftUser.lobbyId", "=", "Lobby.id")
-								.where("LobbyLeftUser.userId", "=", viewerId),
-						)
-						.as("hasViewerLeft"),
+				: hasLeft(eb, viewerId).as("hasViewerLeft"),
 		])
 		.where("Lobby.id", "=", id)
 		.where((eb) =>
@@ -244,8 +231,6 @@ export async function findAllVisible({
 	userId: number;
 	lobbyIds: number[];
 }) {
-	if (lobbyIds.length === 0) return [];
-
 	const now = databaseTimestampNow();
 	const rows = await db
 		.selectFrom("Lobby")
@@ -354,8 +339,6 @@ export async function findProgressionStateById(id: number) {
 
 /** The lobbies owning the common chat rooms, for resolving who is in them: the participants and those who left without being kicked. */
 export async function findAllByChatRoomIds(chatRoomIds: number[]) {
-	if (chatRoomIds.length === 0) return [];
-
 	return db
 		.selectFrom("Lobby")
 		.select((eb) => [
@@ -381,21 +364,6 @@ export async function findAllByChatRoomIds(chatRoomIds: number[]) {
 		.execute();
 }
 
-const listColumns = [
-	"Lobby.id",
-	"Lobby.name",
-	"Lobby.description",
-	"Lobby.label",
-	"Lobby.startsAt",
-	"Lobby.modes",
-	"Lobby.mapPool",
-	"Lobby.mapsTournamentId",
-	"Lobby.roomSize",
-	"Lobby.weaponRandomizer",
-	"Lobby.isApplicationRequired",
-	"Lobby.endedAt",
-] as const;
-
 function listQuery({
 	viewerId,
 	now,
@@ -407,7 +375,18 @@ function listQuery({
 		.selectFrom("Lobby")
 		.innerJoin("User", "User.id", "Lobby.hostUserId")
 		.select((eb) => [
-			...listColumns,
+			"Lobby.id",
+			"Lobby.name",
+			"Lobby.description",
+			"Lobby.label",
+			"Lobby.startsAt",
+			"Lobby.modes",
+			"Lobby.mapPool",
+			"Lobby.mapsTournamentId",
+			"Lobby.roomSize",
+			"Lobby.weaponRandomizer",
+			"Lobby.isApplicationRequired",
+			"Lobby.endedAt",
 			mapsTournamentName(eb).as("mapsTournamentName"),
 			...commonUserSelect(eb, { prefix: "host" }),
 			eb.not(isPublicNow({ entity: "Lobby", now })).as("isPrivate"),
@@ -444,13 +423,7 @@ function listQuery({
 /** Whether the host kicked the user or declined their application, either of which keeps them from signing up. */
 function isBarred(eb: ExpressionBuilder<DB, "Lobby">, userId: number) {
 	return eb.or([
-		eb.exists(
-			eb
-				.selectFrom("LobbyKickedUser")
-				.select("LobbyKickedUser.userId")
-				.whereRef("LobbyKickedUser.lobbyId", "=", "Lobby.id")
-				.where("LobbyKickedUser.userId", "=", userId),
-		),
+		isKicked(eb, userId),
 		eb.exists(
 			eb
 				.selectFrom("LobbyApplication")
@@ -460,6 +433,16 @@ function isBarred(eb: ExpressionBuilder<DB, "Lobby">, userId: number) {
 				.where("LobbyApplication.deniedAt", "is not", null),
 		),
 	]);
+}
+
+function isKicked(eb: ExpressionBuilder<DB, "Lobby">, userId: number) {
+	return eb.exists(
+		eb
+			.selectFrom("LobbyKickedUser")
+			.select("LobbyKickedUser.userId")
+			.whereRef("LobbyKickedUser.lobbyId", "=", "Lobby.id")
+			.where("LobbyKickedUser.userId", "=", userId),
+	);
 }
 
 /**
@@ -646,18 +629,7 @@ export async function findAllJoinableStartingBefore({
 		.where(visibleTo({ entity: "Lobby", viewerId: userId, now }))
 		.where((eb) => eb(playerCount(eb), "<", eb.ref("Lobby.roomSize")))
 		.where((eb) =>
-			eb.not(
-				eb.or([
-					isParticipant(eb, userId),
-					eb.exists(
-						eb
-							.selectFrom("LobbyKickedUser")
-							.select("LobbyKickedUser.userId")
-							.whereRef("LobbyKickedUser.lobbyId", "=", "Lobby.id")
-							.where("LobbyKickedUser.userId", "=", userId),
-					),
-				]),
-			),
+			eb.not(eb.or([isParticipant(eb, userId), isKicked(eb, userId)])),
 		)
 		.orderBy("Lobby.startsAt", "asc")
 		.limit(limit)
@@ -779,18 +751,7 @@ const upcomingOfFriendsByUserIdQuery = precompileSelect(
 			.where((eb) => eb(playerCount(eb), "<", eb.ref("Lobby.roomSize")))
 			.where(visibleTo({ entity: "Lobby", viewerId, now }))
 			.where((eb) =>
-				eb.not(
-					eb.or([
-						eb.exists(
-							eb
-								.selectFrom("LobbyParticipant as Own")
-								.select("Own.id")
-								.whereRef("Own.lobbyId", "=", "Lobby.id")
-								.where("Own.userId", "=", viewerId),
-						),
-						isBarred(eb, viewerId),
-					]),
-				),
+				eb.not(eb.or([isParticipant(eb, viewerId), isBarred(eb, viewerId)])),
 			),
 );
 
@@ -866,9 +827,7 @@ export function insert({
 			ownerId: args.hostUserId,
 			createdAt: lobby.createdAt,
 		});
-		if (rows.length > 0) {
-			await trx.insertInto("ContentVisibility").values(rows).execute();
-		}
+		await trx.insertInto("ContentVisibility").values(rows).execute();
 
 		await trx
 			.insertInto("LobbyParticipant")
@@ -905,13 +864,7 @@ export function insertParticipant(
 }
 
 /** Applies to join the lobby, pending until the host approves or denies it. */
-export async function insertApplication({
-	lobbyId,
-	userId,
-}: {
-	lobbyId: number;
-	userId: number;
-}) {
+export async function insertApplication({ lobbyId, userId }: LobbyUser) {
 	await db
 		.insertInto("LobbyApplication")
 		.values({ lobbyId, userId })
@@ -920,13 +873,7 @@ export async function insertApplication({
 }
 
 /** Withdraws the user's pending application to the lobby. */
-export async function deletePendingApplication({
-	lobbyId,
-	userId,
-}: {
-	lobbyId: number;
-	userId: number;
-}) {
+export async function deletePendingApplication({ lobbyId, userId }: LobbyUser) {
 	await db
 		.deleteFrom("LobbyApplication")
 		.where("LobbyApplication.lobbyId", "=", lobbyId)
@@ -936,13 +883,7 @@ export async function deletePendingApplication({
 }
 
 /** Denies the user's pending application to the lobby, keeping them from applying again. */
-export async function denyApplication({
-	lobbyId,
-	userId,
-}: {
-	lobbyId: number;
-	userId: number;
-}) {
+export async function denyApplication({ lobbyId, userId }: LobbyUser) {
 	await db
 		.updateTable("LobbyApplication")
 		.set({ deniedAt: databaseTimestampNow() })
@@ -958,9 +899,7 @@ export async function updateParticipant(
 		lobbyId,
 		userId,
 		...values
-	}: {
-		lobbyId: number;
-		userId: number;
+	}: LobbyUser & {
 		status?: LobbyParticipantStatus;
 		isDroppingAfterSet?: boolean;
 		isSittingOut?: boolean;
@@ -995,8 +934,6 @@ export async function updateParticipantsStatus({
 	userIds: number[];
 	status: LobbyParticipantStatus;
 }) {
-	if (userIds.length === 0) return;
-
 	await db
 		.updateTable("LobbyParticipant")
 		.set({ status })
@@ -1039,7 +976,6 @@ export async function deleteParticipants(
 		.where("LobbySetParticipant.userId", "in", userIds)
 		.where("LobbySetParticipant.side", "is not", null)
 		.execute();
-	if (playedUserIds.length === 0) return;
 
 	await executor
 		.insertInto("LobbyLeftUser")
@@ -1132,9 +1068,7 @@ export function edit({
 			ownerId,
 			createdAt: lobby.createdAt,
 		});
-		if (rows.length > 0) {
-			await trx.insertInto("ContentVisibility").values(rows).execute();
-		}
+		await trx.insertInto("ContentVisibility").values(rows).execute();
 	});
 }
 
@@ -1260,19 +1194,17 @@ export function end(id: number) {
 			sets: await LobbyMatchRepository.findAllSetsByLobbyId(id, trx),
 			weapons: [],
 		});
-		if (results.length > 0) {
-			await trx
-				.insertInto("LobbyResult")
-				.values(
-					results.map((row) => ({
-						lobbyId: id,
-						userId: row.userId,
-						placement: row.placement,
-					})),
-				)
-				.onConflict((oc) => oc.doNothing())
-				.execute();
-		}
+		await trx
+			.insertInto("LobbyResult")
+			.values(
+				results.map((row) => ({
+					lobbyId: id,
+					userId: row.userId,
+					placement: row.placement,
+				})),
+			)
+			.onConflict((oc) => oc.doNothing())
+			.execute();
 	});
 }
 
@@ -1285,7 +1217,6 @@ export function findResultPlacementsByUserId(userId: number) {
 		.execute();
 }
 
-/** A link-only lobby has no `ContentVisibility` rows, its share link being the only way in for others. */
 function mapsTournamentName(eb: ExpressionBuilder<DB, "Lobby">) {
 	return eb
 		.selectFrom("CalendarEvent")
@@ -1294,6 +1225,7 @@ function mapsTournamentName(eb: ExpressionBuilder<DB, "Lobby">) {
 		.limit(1);
 }
 
+/** A link-only lobby has no `ContentVisibility` rows, its share link being the only way in for others. */
 function isLinkOnly(eb: ExpressionBuilder<DB, "Lobby">) {
 	return eb.not(
 		eb.exists(
@@ -1307,13 +1239,7 @@ function isLinkOnly(eb: ExpressionBuilder<DB, "Lobby">) {
 
 function participatedIn(eb: ExpressionBuilder<DB, "Lobby">, userId: number) {
 	return eb.or([
-		eb.exists(
-			eb
-				.selectFrom("LobbyParticipant")
-				.select("LobbyParticipant.id")
-				.whereRef("LobbyParticipant.lobbyId", "=", "Lobby.id")
-				.where("LobbyParticipant.userId", "=", userId),
-		),
+		isParticipant(eb, userId),
 		eb.exists(
 			eb
 				.selectFrom("LobbySetParticipant")
@@ -1322,14 +1248,18 @@ function participatedIn(eb: ExpressionBuilder<DB, "Lobby">, userId: number) {
 				.whereRef("LobbySet.lobbyId", "=", "Lobby.id")
 				.where("LobbySetParticipant.userId", "=", userId),
 		),
-		eb.exists(
-			eb
-				.selectFrom("LobbyLeftUser")
-				.select("LobbyLeftUser.userId")
-				.whereRef("LobbyLeftUser.lobbyId", "=", "Lobby.id")
-				.where("LobbyLeftUser.userId", "=", userId),
-		),
+		hasLeft(eb, userId),
 	]);
+}
+
+function hasLeft(eb: ExpressionBuilder<DB, "Lobby">, userId: number) {
+	return eb.exists(
+		eb
+			.selectFrom("LobbyLeftUser")
+			.select("LobbyLeftUser.userId")
+			.whereRef("LobbyLeftUser.lobbyId", "=", "Lobby.id")
+			.where("LobbyLeftUser.userId", "=", userId),
+	);
 }
 
 async function deleteParticipantEndingSet(

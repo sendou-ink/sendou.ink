@@ -1,5 +1,11 @@
 import { addDays, sub } from "date-fns";
-import { type ExpressionBuilder, type SelectQueryBuilder, sql } from "kysely";
+import {
+	type Expression,
+	type ExpressionBuilder,
+	expressionBuilder,
+	type SelectQueryBuilder,
+	sql,
+} from "kysely";
 import { precompileSelect } from "~/db/precompiled-select";
 import { db } from "~/db/sql";
 import type { DB, DBBoolean } from "~/db/tables";
@@ -295,23 +301,19 @@ export async function findMutualFriends({
 		.selectFrom("Friendship as f1")
 		.innerJoin("Friendship as f2", (join) =>
 			join.on((eb) =>
-				eb.and([
-					eb(
-						eb
-							.case()
-							.when("f1.userOneId", "=", loggedInUserId)
-							.then(eb.ref("f1.userTwoId"))
-							.else(eb.ref("f1.userOneId"))
-							.end(),
-						"=",
-						eb
-							.case()
-							.when("f2.userOneId", "=", targetUserId)
-							.then(eb.ref("f2.userTwoId"))
-							.else(eb.ref("f2.userOneId"))
-							.end(),
+				eb(
+					otherUserIdOf(
+						loggedInUserId,
+						eb.ref("f1.userOneId"),
+						eb.ref("f1.userTwoId"),
 					),
-				]),
+					"=",
+					otherUserIdOf(
+						targetUserId,
+						eb.ref("f2.userOneId"),
+						eb.ref("f2.userTwoId"),
+					),
+				),
 			),
 		)
 		.innerJoin("User", (join) =>
@@ -319,12 +321,11 @@ export async function findMutualFriends({
 				eb(
 					"User.id",
 					"=",
-					eb
-						.case()
-						.when("f1.userOneId", "=", loggedInUserId)
-						.then(eb.ref("f1.userTwoId"))
-						.else(eb.ref("f1.userOneId"))
-						.end(),
+					otherUserIdOf(
+						loggedInUserId,
+						eb.ref("f1.userOneId"),
+						eb.ref("f1.userTwoId"),
+					),
 				),
 			),
 		)
@@ -367,13 +368,11 @@ export async function findFriendIds(userId: number): Promise<number[]> {
 	const rows = await db
 		.selectFrom("Friendship")
 		.select((eb) =>
-			eb
-				.case()
-				.when("Friendship.userOneId", "=", userId)
-				.then(eb.ref("Friendship.userTwoId"))
-				.else(eb.ref("Friendship.userOneId"))
-				.end()
-				.as("friendId"),
+			otherUserIdOf(
+				userId,
+				eb.ref("Friendship.userOneId"),
+				eb.ref("Friendship.userTwoId"),
+			).as("friendId"),
 		)
 		.where(isPartOfFriendship(userId))
 		.execute();
@@ -426,6 +425,20 @@ function isPartOfFriendship(userId: number) {
 			eb("Friendship.userOneId", "=", userId),
 			eb("Friendship.userTwoId", "=", userId),
 		]);
+}
+
+/** The friend's id in a friendship the user is part of. */
+function otherUserIdOf(
+	userId: number,
+	userOneId: Expression<number>,
+	userTwoId: Expression<number>,
+) {
+	return expressionBuilder()
+		.case()
+		.when(userOneId, "=", userId)
+		.then(userTwoId)
+		.else(userOneId)
+		.end();
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

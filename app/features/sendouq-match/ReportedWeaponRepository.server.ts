@@ -9,8 +9,7 @@ import type {
 	StageId,
 } from "~/modules/in-game-lists/types";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
-import { groupMemberOfSeasonSql } from "~/utils/kysely.server";
-import { assertUnreachable } from "~/utils/types";
+import { groupMemberOfSeasonSql, isMemberOfMatch } from "~/utils/kysely.server";
 
 export async function upsertOwn({
 	groupMatchId,
@@ -20,17 +19,15 @@ export async function upsertOwn({
 	groupMatchId: number;
 	mapIndex: number;
 }) {
-	const userId = actorId();
-	await db
-		.deleteFrom("ReportedWeapon")
-		.where("groupMatchId", "=", groupMatchId)
-		.where("mapIndex", "=", mapIndex)
-		.where("userId", "=", userId)
-		.execute();
+	await deleteOwn({
+		matchColumn: "groupMatchId",
+		matchId: groupMatchId,
+		mapIndex,
+	});
 
 	await db
 		.insertInto("ReportedWeapon")
-		.values({ groupMatchId, mapIndex, userId, weaponSplId })
+		.values({ groupMatchId, mapIndex, userId: actorId(), weaponSplId })
 		.execute();
 }
 
@@ -48,12 +45,7 @@ export async function deleteOwnByMapIndex({
 	matchId: number;
 	mapIndex: number;
 }) {
-	await db
-		.deleteFrom("ReportedWeapon")
-		.where("groupMatchId", "=", matchId)
-		.where("mapIndex", "=", mapIndex)
-		.where("userId", "=", actorId())
-		.execute();
+	await deleteOwn({ matchColumn: "groupMatchId", matchId, mapIndex });
 }
 
 export async function deleteByMapIndex(
@@ -88,9 +80,7 @@ export async function findByMatchId(matchId: number) {
 		.$narrowType<{ groupMatchId: NotNull }>()
 		.execute();
 
-	if (rows.length === 0) return null;
-
-	return rows;
+	return rows.length > 0 ? rows : null;
 }
 
 /** Reports the actor's weapon for a map of a lobby set, replacing an earlier report. */
@@ -103,19 +93,15 @@ export async function upsertOwnLobby({
 	mapIndex: number;
 	weaponSplId: MainWeaponId;
 }) {
-	const userId = actorId();
-
 	await db.transaction().execute(async (trx) => {
-		await trx
-			.deleteFrom("ReportedWeapon")
-			.where("lobbySetId", "=", lobbySetId)
-			.where("mapIndex", "=", mapIndex)
-			.where("userId", "=", userId)
-			.execute();
+		await deleteOwn(
+			{ matchColumn: "lobbySetId", matchId: lobbySetId, mapIndex },
+			trx,
+		);
 
 		await trx
 			.insertInto("ReportedWeapon")
-			.values({ lobbySetId, mapIndex, userId, weaponSplId })
+			.values({ lobbySetId, mapIndex, userId: actorId(), weaponSplId })
 			.execute();
 	});
 }
@@ -127,12 +113,7 @@ export async function deleteOwnByLobbySetMapIndex({
 	lobbySetId: number;
 	mapIndex: number;
 }) {
-	await db
-		.deleteFrom("ReportedWeapon")
-		.where("lobbySetId", "=", lobbySetId)
-		.where("mapIndex", "=", mapIndex)
-		.where("userId", "=", actorId())
-		.execute();
+	await deleteOwn({ matchColumn: "lobbySetId", matchId: lobbySetId, mapIndex });
 }
 
 /** Deletes everyone's weapons of the map, e.g. when its report is undone. */
@@ -173,17 +154,21 @@ export async function upsertOwnTournament({
 	mapIndex: number;
 	createdAt: number;
 }) {
-	const userId = actorId();
-	await db
-		.deleteFrom("ReportedWeapon")
-		.where("tournamentMatchId", "=", tournamentMatchId)
-		.where("mapIndex", "=", mapIndex)
-		.where("userId", "=", userId)
-		.execute();
+	await deleteOwn({
+		matchColumn: "tournamentMatchId",
+		matchId: tournamentMatchId,
+		mapIndex,
+	});
 
 	await db
 		.insertInto("ReportedWeapon")
-		.values({ tournamentMatchId, mapIndex, userId, weaponSplId, createdAt })
+		.values({
+			tournamentMatchId,
+			mapIndex,
+			userId: actorId(),
+			weaponSplId,
+			createdAt,
+		})
 		.execute();
 }
 
@@ -194,12 +179,11 @@ export async function deleteOwnByMapIndexTournament({
 	tournamentMatchId: number;
 	mapIndex: number;
 }) {
-	await db
-		.deleteFrom("ReportedWeapon")
-		.where("tournamentMatchId", "=", tournamentMatchId)
-		.where("mapIndex", "=", mapIndex)
-		.where("userId", "=", actorId())
-		.execute();
+	await deleteOwn({
+		matchColumn: "tournamentMatchId",
+		matchId: tournamentMatchId,
+		mapIndex,
+	});
 }
 
 /** Deletes weapons reported "in advance" for map indexes beyond the games played; called when a set ends to trim what score undos intentionally left dangling. */
@@ -223,15 +207,11 @@ export async function deleteExtraByTournamentMatchId(
 export async function findByTournamentMatchId(matchId: number) {
 	const rows = await findByTournamentMatchIds([matchId]);
 
-	if (rows.length === 0) return null;
-
-	return rows;
+	return rows.length > 0 ? rows : null;
 }
 
 /** Reported weapons of several tournament matches in one query, ordered by match, map index and user. */
 export async function findByTournamentMatchIds(matchIds: number[]) {
-	if (matchIds.length === 0) return [];
-
 	return db
 		.selectFrom("ReportedWeapon")
 		.select([
@@ -257,23 +237,25 @@ export async function findSeasonReportedWeaponsByUserId({
 	season: number;
 }): Promise<Array<{ weaponSplId: MainWeaponId; count: number }>> {
 	const { starts, ends } = Seasons.nthToReportingDateRange(season);
-	const startsTs = dateToDatabaseTimestamp(starts);
-	const endsTs = dateToDatabaseTimestamp(ends);
 
-	const sendouqWeapons = db
+	const weaponCounts = db
 		.selectFrom("ReportedWeapon")
 		.select(({ fn }) => [
 			"ReportedWeapon.weaponSplId",
 			fn.countAll<number>().as("count"),
 		])
 		.where("ReportedWeapon.userId", "=", userId)
-		.where("ReportedWeapon.groupMatchId", "is not", null)
-		.where("ReportedWeapon.createdAt", ">=", startsTs)
-		.where("ReportedWeapon.createdAt", "<=", endsTs)
+		.where("ReportedWeapon.createdAt", ">=", dateToDatabaseTimestamp(starts))
+		.where("ReportedWeapon.createdAt", "<=", dateToDatabaseTimestamp(ends))
 		.groupBy("ReportedWeapon.weaponSplId");
 
-	const tournamentWeapons = db
-		.selectFrom("ReportedWeapon")
+	const sendouqWeapons = weaponCounts.where(
+		"ReportedWeapon.groupMatchId",
+		"is not",
+		null,
+	);
+
+	const tournamentWeapons = weaponCounts
 		.innerJoin(
 			"TournamentMatch",
 			"TournamentMatch.id",
@@ -285,17 +267,9 @@ export async function findSeasonReportedWeaponsByUserId({
 			"TournamentMatch.stageId",
 		)
 		.innerJoin("Tournament", "Tournament.id", "TournamentStage.tournamentId")
-		.select(({ fn }) => [
-			"ReportedWeapon.weaponSplId",
-			fn.countAll<number>().as("count"),
-		])
-		.where("ReportedWeapon.userId", "=", userId)
-		.where("Tournament.isFinalized", "=", 1)
-		.where("ReportedWeapon.createdAt", ">=", startsTs)
-		.where("ReportedWeapon.createdAt", "<=", endsTs)
-		.groupBy("ReportedWeapon.weaponSplId");
+		.where("Tournament.isFinalized", "=", 1);
 
-	const rows = await db
+	return db
 		.selectFrom(sendouqWeapons.unionAll(tournamentWeapons).as("merged"))
 		.select(({ fn }) => [
 			"merged.weaponSplId",
@@ -304,8 +278,6 @@ export async function findSeasonReportedWeaponsByUserId({
 		.groupBy("merged.weaponSplId")
 		.orderBy("count", "desc")
 		.execute();
-
-	return rows;
 }
 
 export interface WeaponUsageStat {
@@ -349,37 +321,18 @@ export async function findAllWeaponUsageStats({
 			eb
 				.selectFrom("GroupMember as weaponGroupMember")
 				.select("weaponGroupMember.groupId")
+				.whereRef("weaponGroupMember.userId", "=", "ReportedWeapon.userId")
 				.where((weaponEb) =>
-					weaponEb.or([
-						weaponEb.and([
-							weaponEb(
-								"weaponGroupMember.userId",
-								"=",
-								eb.ref("ReportedWeapon.userId"),
-							),
-							weaponEb(
-								"weaponGroupMember.groupId",
-								"=",
-								eb.ref("GroupMatch.alphaGroupId"),
-							),
-						]),
-						weaponEb(
-							"weaponGroupMember.groupId",
-							"=",
-							eb.ref("GroupMatch.bravoGroupId"),
-						),
+					weaponEb("weaponGroupMember.groupId", "in", [
+						weaponEb.ref("GroupMatch.alphaGroupId"),
+						weaponEb.ref("GroupMatch.bravoGroupId"),
 					]),
 				)
 				.as("weaponUserGroupId"),
 		])
 		.where("GroupMember.userId", "=", userId)
 		.where(groupMemberOfSeasonSql(season))
-		.where((eb) =>
-			eb.or([
-				eb("GroupMatch.alphaGroupId", "=", eb.ref("GroupMember.groupId")),
-				eb("GroupMatch.bravoGroupId", "=", eb.ref("GroupMember.groupId")),
-			]),
-		)
+		.where(isMemberOfMatch)
 		.where("GroupMatch.createdAt", ">=", dateToDatabaseTimestamp(starts))
 		.where("GroupMatch.createdAt", "<=", dateToDatabaseTimestamp(ends))
 		.where("GroupMatchMap.mode", "=", mode)
@@ -421,22 +374,35 @@ export async function findAllWeaponUsageStats({
 					? "MATE"
 					: "ENEMY";
 
-		const won = () => {
-			const targetWon = row.winnerGroupId === row.ownerGroupId;
-
-			if (type === "SELF") return targetWon;
-			if (type === "MATE") return targetWon;
-			if (type === "ENEMY") return !targetWon;
-
-			assertUnreachable(type);
-		};
+		const targetWon = row.winnerGroupId === row.ownerGroupId;
 
 		addDelta({
 			type,
 			weaponSplId: row.weaponSplId,
-			won: won(),
+			won: type === "ENEMY" ? !targetWon : targetWon,
 		});
 	}
 
 	return result.sort((a, b) => b.count - a.count);
+}
+
+/** Deletes the actor's weapon for a map of a SendouQ match, lobby set or tournament match. */
+function deleteOwn(
+	{
+		matchColumn,
+		matchId,
+		mapIndex,
+	}: {
+		matchColumn: "groupMatchId" | "lobbySetId" | "tournamentMatchId";
+		matchId: number;
+		mapIndex: number;
+	},
+	trx?: Transaction<DB>,
+) {
+	return (trx ?? db)
+		.deleteFrom("ReportedWeapon")
+		.where(matchColumn, "=", matchId)
+		.where("mapIndex", "=", mapIndex)
+		.where("userId", "=", actorId())
+		.execute();
 }

@@ -3,7 +3,7 @@
  * the admin manages it, the admin and starred members (`MANAGER`) share its invite link and each member lists
  * who can remove them.
  */
-import type { ExpressionBuilder, Kysely, Transaction } from "kysely";
+import type { ExpressionBuilder, Transaction } from "kysely";
 import { db } from "~/db/sql";
 import type { DB, Tables, TablesInsertable } from "~/db/tables";
 import { listedPostsCutoff } from "~/features/scrims/scrims-utils";
@@ -204,27 +204,16 @@ export function insertMember(args: { associationId: number; userId: number }) {
 }
 
 async function insertMemberWithinLimit(
-	{
-		associationId,
-		userId,
-		role,
-	}: {
-		associationId: number;
-		userId: number;
-		role: Tables["AssociationMember"]["role"];
-	},
+	member: Tables["AssociationMember"],
 	trx: Transaction<DB>,
 ) {
-	await trx
-		.insertInto("AssociationMember")
-		.values({ associationId, userId, role })
-		.execute();
+	await trx.insertInto("AssociationMember").values(member).execute();
 
 	const { count, patronTier } = await trx
 		.selectFrom("AssociationMember")
 		.innerJoin("User", "User.id", "AssociationMember.userId")
 		.select((eb) => [eb.fn.countAll<number>().as("count"), "User.patronTier"])
-		.where("AssociationMember.userId", "=", userId)
+		.where("AssociationMember.userId", "=", member.userId)
 		.executeTakeFirstOrThrow();
 
 	if (
@@ -240,11 +229,7 @@ export function updateMemberRole({
 	associationId,
 	userId,
 	role,
-}: {
-	associationId: number;
-	userId: number;
-	role: Tables["AssociationMember"]["role"];
-}) {
+}: Tables["AssociationMember"]) {
 	return db
 		.updateTable("AssociationMember")
 		.set({ role })
@@ -288,36 +273,13 @@ export function deleteMember({
  * How many upcoming scrim posts and open lobbies have a step of their visibility schedule limited to the
  * association. Deleting the association would drop those steps, hiding content limited only to it from everyone.
  */
-export function countUpcomingContentLimitedTo(associationId: number) {
-	return countUpcomingContentLimitedToWith(db, associationId);
-}
-
-/**
- * Deletes the association and its memberships, refused (returns `false`) while {@link countUpcomingContentLimitedTo}
- * is above zero, as its `ContentVisibility` rows go with it.
- */
-export function deleteById(associationId: number) {
-	return db.transaction().execute(async (trx) => {
-		if ((await countUpcomingContentLimitedToWith(trx, associationId)) > 0) {
-			return false;
-		}
-
-		await trx
-			.deleteFrom("Association")
-			.where("id", "=", associationId)
-			.execute();
-
-		return true;
-	});
-}
-
-async function countUpcomingContentLimitedToWith(
-	executor: Kysely<DB>,
+export async function countUpcomingContentLimitedTo(
 	associationId: number,
+	trx?: Transaction<DB>,
 ) {
 	const listedSince = listedPostsCutoff();
 
-	const { scrimPostCount, lobbyCount } = await executor
+	const { scrimPostCount, lobbyCount } = await (trx ?? db)
 		.selectFrom("ContentVisibility")
 		.leftJoin("ScrimPost", "ScrimPost.id", "ContentVisibility.scrimPostId")
 		.leftJoin("Lobby", "Lobby.id", "ContentVisibility.lobbyId")
@@ -353,4 +315,23 @@ async function countUpcomingContentLimitedToWith(
 		.executeTakeFirstOrThrow();
 
 	return scrimPostCount + lobbyCount;
+}
+
+/**
+ * Deletes the association and its memberships, refused (returns `false`) while {@link countUpcomingContentLimitedTo}
+ * is above zero, as its `ContentVisibility` rows go with it.
+ */
+export function deleteById(associationId: number) {
+	return db.transaction().execute(async (trx) => {
+		if ((await countUpcomingContentLimitedTo(associationId, trx)) > 0) {
+			return false;
+		}
+
+		await trx
+			.deleteFrom("Association")
+			.where("id", "=", associationId)
+			.execute();
+
+		return true;
+	});
 }

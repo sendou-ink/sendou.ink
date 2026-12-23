@@ -1,8 +1,8 @@
 import { sub } from "date-fns";
-import { sql } from "kysely";
+import { type ExpressionBuilder, sql } from "kysely";
 import * as R from "remeda";
 import { db } from "~/db/sql";
-import type { TablesInsertable } from "~/db/tables";
+import type { DB, TablesInsertable } from "~/db/tables";
 import type { NotificationSubscription } from "~/db/tables-json";
 import { actorId } from "~/features/auth/core/user.server";
 import { dateToDatabaseTimestamp } from "../../utils/dates";
@@ -92,33 +92,20 @@ export async function markAsSeenByType({
 	type: Notification["type"];
 	meta?: Record<string, number | string>;
 }): Promise<number[]> {
-	if (userIds.length === 0) return [];
-
 	const updated = await db
 		.updateTable("NotificationUser")
 		.set("seen", 1)
 		.where("NotificationUser.seen", "=", 0)
 		.where("NotificationUser.userId", "in", userIds)
-		.where(({ exists, selectFrom, ref }) => {
-			let matchingNotification = selectFrom("Notification")
-				.select("Notification.id")
-				.whereRef(
-					"Notification.id",
-					"=",
-					ref("NotificationUser.notificationId"),
-				)
-				.where("Notification.type", "=", type);
-
-			for (const [key, value] of Object.entries(meta ?? {})) {
-				matchingNotification = matchingNotification.where(
-					sql`json_extract("Notification"."meta", ${`$.${key}`})`,
-					"=",
-					value,
-				);
-			}
-
-			return exists(matchingNotification);
-		})
+		.where(({ exists, selectFrom }) =>
+			exists(
+				selectFrom("Notification")
+					.select("Notification.id")
+					.whereRef("Notification.id", "=", "NotificationUser.notificationId")
+					.where("Notification.type", "=", type)
+					.where(hasMeta(meta)),
+			),
+		)
 		.returning("NotificationUser.userId")
 		.execute();
 
@@ -134,9 +121,7 @@ export async function findUserIdsWithUnseenByType({
 	type: Notification["type"];
 	meta: Record<string, number | string>;
 }): Promise<number[]> {
-	if (userIds.length === 0) return [];
-
-	let query = db
+	const rows = await db
 		.selectFrom("NotificationUser")
 		.innerJoin(
 			"Notification",
@@ -146,17 +131,9 @@ export async function findUserIdsWithUnseenByType({
 		.select("NotificationUser.userId")
 		.where("NotificationUser.seen", "=", 0)
 		.where("NotificationUser.userId", "in", userIds)
-		.where("Notification.type", "=", type);
-
-	for (const [key, value] of Object.entries(meta)) {
-		query = query.where(
-			sql`json_extract("Notification"."meta", ${`$.${key}`})`,
-			"=",
-			value,
-		);
-	}
-
-	const rows = await query.execute();
+		.where("Notification.type", "=", type)
+		.where(hasMeta(meta))
+		.execute();
 
 	return R.unique(rows.map((row) => row.userId));
 }
@@ -261,4 +238,14 @@ export function deleteSubscriptionById(id: number) {
 		.deleteFrom("NotificationUserSubscription")
 		.where("id", "=", id)
 		.execute();
+}
+
+/** Whether the notification's meta matches every key/value. */
+function hasMeta(meta: Record<string, number | string> = {}) {
+	return (eb: ExpressionBuilder<DB, "Notification">) =>
+		eb.and(
+			Object.entries(meta).map(([key, value]) =>
+				eb(sql`json_extract("Notification"."meta", ${`$.${key}`})`, "=", value),
+			),
+		);
 }

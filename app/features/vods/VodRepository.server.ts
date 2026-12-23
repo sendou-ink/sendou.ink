@@ -41,10 +41,7 @@ export async function findVods({
 	limit = VODS_PAGE_BATCH_SIZE,
 	offset = 0,
 	...filters
-}: VodFilters & {
-	limit?: number;
-	offset?: number;
-}) {
+}: VodFilters & { limit?: number; offset?: number }) {
 	const result = await vodsWithMatches()
 		.leftJoin("User", "VideoMatchPlayer.playerUserId", "User.id")
 		.selectAll("Video")
@@ -70,15 +67,11 @@ export async function findVods({
 		.orderBy("Video.youtubePublishedAt", "desc")
 		.execute();
 
-	const vods = result.map((value) => {
-		const { playerNames, players, weapons, ...vod } = value;
-		return {
-			...vod,
-			weapons: filteredWeaponFirst(weapons, filters.weapon),
-			pov: resolvePov([{ playerNames, players }]),
-		};
-	});
-	return vods;
+	return result.map(({ playerNames, players, weapons, ...vod }) => ({
+		...vod,
+		weapons: filteredWeaponFirst(weapons, filters.weapon),
+		pov: resolvePov([{ playerNames, players }]),
+	}));
 }
 
 /** How many vods match the filters. */
@@ -92,7 +85,7 @@ export async function countVods(filters: VodFilters) {
 }
 
 export async function findVodById(id: Tables["Video"]["id"]) {
-	const videoQuery = db
+	const video = await db
 		.selectFrom("Video")
 		.select([
 			"id",
@@ -102,55 +95,52 @@ export async function findVodById(id: Tables["Video"]["id"]) {
 			"type",
 			"submitterUserId",
 		])
-		.where("Video.id", "=", id);
+		.where("Video.id", "=", id)
+		.executeTakeFirst();
 
-	const video = await videoQuery.executeTakeFirst();
+	if (!video) return null;
 
-	if (video) {
-		const videoMatchQuery = db
-			.selectFrom("VideoMatch")
-			.select([
-				"VideoMatch.id",
-				"VideoMatch.mode",
-				"VideoMatch.stageId",
-				"VideoMatch.startsAt",
-			])
-			.leftJoin(
-				"VideoMatchPlayer",
-				"VideoMatch.id",
-				"VideoMatchPlayer.videoMatchId",
-			)
-			.leftJoin("User", "VideoMatchPlayer.playerUserId", "User.id")
-			.select((eb) => [
-				eb.fn
-					.agg("json_group_array", ["VideoMatchPlayer.weaponSplId"])
-					.$castTo<MainWeaponId[]>()
-					.as("weapons"),
-				...povAggregates(eb),
-			])
-			.where("VideoMatch.videoId", "=", id)
-			.groupBy("VideoMatch.id")
-			.orderBy("VideoMatch.startsAt", "asc")
-			.orderBy("VideoMatchPlayer.player", "asc");
+	const matches = await db
+		.selectFrom("VideoMatch")
+		.select([
+			"VideoMatch.id",
+			"VideoMatch.mode",
+			"VideoMatch.stageId",
+			"VideoMatch.startsAt",
+		])
+		.leftJoin(
+			"VideoMatchPlayer",
+			"VideoMatch.id",
+			"VideoMatchPlayer.videoMatchId",
+		)
+		.leftJoin("User", "VideoMatchPlayer.playerUserId", "User.id")
+		.select((eb) => [
+			eb.fn
+				.agg("json_group_array", ["VideoMatchPlayer.weaponSplId"])
+				.$castTo<MainWeaponId[]>()
+				.as("weapons"),
+			...povAggregates(eb),
+		])
+		.where("VideoMatch.videoId", "=", id)
+		.groupBy("VideoMatch.id")
+		.orderBy("VideoMatch.startsAt", "asc")
+		.orderBy("VideoMatchPlayer.player", "asc")
+		.execute();
 
-		const matches = await videoMatchQuery.execute();
+	const pov = resolvePov(matches);
+	const povUserId = typeof pov === "string" ? undefined : pov?.id;
 
-		const pov = resolvePov(matches);
-		const povUserId = typeof pov === "string" ? undefined : pov?.id;
-
-		return {
-			...video,
-			pov,
-			matches: R.map(matches, R.omit(["players", "playerNames"])),
-			permissions: {
-				EDIT:
-					povUserId === undefined
-						? [video.submitterUserId]
-						: [video.submitterUserId, povUserId],
-			},
-		};
-	}
-	return null;
+	return {
+		...video,
+		pov,
+		matches: R.map(matches, R.omit(["players", "playerNames"])),
+		permissions: {
+			EDIT:
+				povUserId === undefined
+					? [video.submitterUserId]
+					: [video.submitterUserId, povUserId],
+		},
+	};
 }
 
 /** The POV's name and user of each player row, the rows the POV is not set on left out. Needs `"User"` left joined on the player rows. */
@@ -187,27 +177,18 @@ function resolvePov(
 	return;
 }
 
-export async function update(
-	args: VideoBeingAdded & {
-		id: number;
-	},
-) {
+export async function update(args: VideoBeingAdded & { id: number }) {
 	return save(args);
 }
 
 export async function insert(
-	args: VideoBeingAdded & {
-		submitterUserId: number;
-	},
+	args: VideoBeingAdded & { submitterUserId: number },
 ) {
 	return save(args);
 }
 
 async function save(
-	args: VideoBeingAdded & {
-		submitterUserId?: number;
-		id?: number;
-	},
+	args: VideoBeingAdded & { submitterUserId?: number; id?: number },
 ) {
 	const youtubeId = extractYoutubeIdFromVideoUrl(args.youtubeUrl);
 	invariant(youtubeId, "Invalid YouTube URL");

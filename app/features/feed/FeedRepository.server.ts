@@ -9,7 +9,9 @@ import {
 	calendarEventStartTime,
 	commonUserSelect,
 	concatUserSubmittedImagePrefix,
+	isMemberOfMatch,
 	jsonArrayFrom,
+	submittedImageUrl,
 	tournamentLogoWithDefault,
 	tournamentRegisteredTeamCount,
 	userChatNameHue,
@@ -25,19 +27,9 @@ const SCRIM_POST_MAX_RANGE_SECONDS = 24 * 60 * 60;
 /** The LFG post types the feed matches against each other */
 export type FeedLFGPostType = "PLAYER_FOR_TEAM" | "TEAM_FOR_PLAYER";
 
-export function findUsersByIds(userIds: number[]) {
-	if (userIds.length === 0) return Promise.resolve([]);
-
-	return db
-		.selectFrom("User")
-		.select((eb) => commonUserSelect(eb))
-		.where("User.id", "in", userIds)
-		.execute();
-}
+type TimeRange = { from: number; to: number };
 
 export function findTournamentsByIds(tournamentIds: number[]) {
-	if (tournamentIds.length === 0) return Promise.resolve([]);
-
 	return db
 		.selectFrom("CalendarEvent")
 		.leftJoin(
@@ -59,8 +51,6 @@ export function findTournamentsByIds(tournamentIds: number[]) {
 }
 
 export function findTournamentTeamsByIds(tournamentTeamIds: number[]) {
-	if (tournamentTeamIds.length === 0) return Promise.resolve([]);
-
 	return db
 		.selectFrom("TournamentTeam")
 		.leftJoin("AllTeam", "AllTeam.id", "TournamentTeam.teamId")
@@ -98,23 +88,16 @@ export function findTournamentTeamsByIds(tournamentTeamIds: number[]) {
 }
 
 export function findTeamsByIds(teamIds: number[]) {
-	if (teamIds.length === 0) return Promise.resolve([]);
-
 	return db
 		.selectFrom("AllTeam")
-		.leftJoin(
-			"UnvalidatedUserSubmittedImage",
-			"UnvalidatedUserSubmittedImage.id",
-			"AllTeam.avatarImgId",
-		)
 		.select((eb) => [
 			"AllTeam.id",
 			"AllTeam.name",
 			"AllTeam.customUrl",
 			"AllTeam.bio",
-			concatUserSubmittedImagePrefix(
-				eb.ref("UnvalidatedUserSubmittedImage.url"),
-			).as("avatarUrl"),
+			submittedImageUrl(eb.ref("AllTeam.avatarImgId"), {
+				includeUnvalidated: true,
+			}).as("avatarUrl"),
 			jsonArrayFrom(
 				eb
 					.selectFrom("AllTeamMember")
@@ -133,8 +116,6 @@ export function findTeamsByIds(teamIds: number[]) {
 export function findCommentAuthorsByIds(
 	userIds: number[],
 ): Promise<ChatMessageAuthor[]> {
-	if (userIds.length === 0) return Promise.resolve([]);
-
 	return db
 		.selectFrom("User")
 		.select((eb) => [...commonUserSelect(eb), "User.pronouns", userChatNameHue])
@@ -183,14 +164,7 @@ export async function findMatchTimesByUserId({
 }) {
 	const groupMatchRows = await db
 		.selectFrom("GroupMatch")
-		.innerJoin("GroupMember", (join) =>
-			join.on((eb) =>
-				eb.or([
-					eb("GroupMember.groupId", "=", eb.ref("GroupMatch.alphaGroupId")),
-					eb("GroupMember.groupId", "=", eb.ref("GroupMatch.bravoGroupId")),
-				]),
-			),
-		)
+		.innerJoin("GroupMember", (join) => join.on(isMemberOfMatch))
 		.select("GroupMatch.createdAt")
 		.where("GroupMember.userId", "=", userId)
 		.where("GroupMatch.createdAt", ">", after)
@@ -212,13 +186,7 @@ export async function findMatchTimesByUserId({
 }
 
 /** How many maps each player played on each weapon in SendouQ matches created in `[from, to)` */
-export function findWeaponPicksByUser({
-	from,
-	to,
-}: {
-	from: number;
-	to: number;
-}) {
+export function findWeaponPicksByUser({ from, to }: TimeRange) {
 	return db
 		.selectFrom("ReportedWeapon")
 		.innerJoin("GroupMatch", "GroupMatch.id", "ReportedWeapon.groupMatchId")
@@ -288,18 +256,7 @@ export function findTournamentMatchesByTeamId({
 	tournamentId: number;
 	tournamentTeamId: number;
 }) {
-	return db
-		.selectFrom("TournamentMatch")
-		.innerJoin(
-			"TournamentStage",
-			"TournamentStage.id",
-			"TournamentMatch.stageId",
-		)
-		.select([
-			"TournamentMatch.opponentOne",
-			"TournamentMatch.opponentTwo",
-			"TournamentMatch.winnerSide",
-		])
+	return tournamentMatches()
 		.where("TournamentStage.tournamentId", "=", tournamentId)
 		.where((eb) =>
 			eb.or([
@@ -321,8 +278,14 @@ export function findTournamentMatchesByTeamId({
 }
 
 export function findFinishedMatchesByTournamentIds(tournamentIds: number[]) {
-	if (tournamentIds.length === 0) return Promise.resolve([]);
+	return tournamentMatches()
+		.select("TournamentStage.tournamentId")
+		.where("TournamentStage.tournamentId", "in", tournamentIds)
+		.where("TournamentMatch.winnerSide", "is not", null)
+		.execute();
+}
 
+function tournamentMatches() {
 	return db
 		.selectFrom("TournamentMatch")
 		.innerJoin(
@@ -331,19 +294,13 @@ export function findFinishedMatchesByTournamentIds(tournamentIds: number[]) {
 			"TournamentMatch.stageId",
 		)
 		.select([
-			"TournamentStage.tournamentId",
 			"TournamentMatch.opponentOne",
 			"TournamentMatch.opponentTwo",
 			"TournamentMatch.winnerSide",
-		])
-		.where("TournamentStage.tournamentId", "in", tournamentIds)
-		.where("TournamentMatch.winnerSide", "is not", null)
-		.execute();
+		]);
 }
 
 export function findSeedsByTournamentTeamIds(tournamentTeamIds: number[]) {
-	if (tournamentTeamIds.length === 0) return Promise.resolve([]);
-
 	return db
 		.selectFrom("TournamentTeam")
 		.select(["TournamentTeam.id", "TournamentTeam.seed"])
@@ -453,10 +410,7 @@ export type OrganizationTournament = NonNullable<
 export function findLatestOrganizationTournamentStartingBetween({
 	from,
 	to,
-}: {
-	from: number;
-	to: number;
-}) {
+}: TimeRange) {
 	return organizationTournaments()
 		.where((eb) => eb.between(calendarEventStartTime(eb).$asScalar(), from, to))
 		.orderBy("Tournament.id", "desc")
@@ -489,17 +443,9 @@ function organizationTournaments() {
 			"TournamentOrganization.id as organizationId",
 			"TournamentOrganization.name as organizationName",
 			"TournamentOrganization.slug as organizationSlug",
-			concatUserSubmittedImagePrefix(
-				eb
-					.selectFrom("UnvalidatedUserSubmittedImage")
-					.select("UnvalidatedUserSubmittedImage.url")
-					.whereRef(
-						"UnvalidatedUserSubmittedImage.id",
-						"=",
-						"TournamentOrganization.avatarImgId",
-					)
-					.$asScalar(),
-			).as("organizationAvatarUrl"),
+			submittedImageUrl(eb.ref("TournamentOrganization.avatarImgId"), {
+				includeUnvalidated: true,
+			}).as("organizationAvatarUrl"),
 			calendarEventStartTime(eb).$asScalar().$notNull().as("startsAt"),
 			eb
 				.selectFrom("TournamentTeam")
@@ -555,12 +501,7 @@ export function findSeriesEventsWithResults({
 	eventNameFilter,
 	from,
 	to,
-}: {
-	organizationId: number;
-	eventNameFilter: EventNameFilter;
-	from: number;
-	to: number;
-}) {
+}: TimeRange & { organizationId: number; eventNameFilter: EventNameFilter }) {
 	return db
 		.selectFrom("CalendarEvent")
 		.select((eb) => [
@@ -607,30 +548,24 @@ export async function findResultUserIds({
 	tournamentIds: number[];
 	calendarEventIds: number[];
 }) {
-	const tournamentRows =
-		tournamentIds.length > 0
-			? await db
-					.selectFrom("TournamentResult")
-					.select("TournamentResult.userId")
-					.distinct()
-					.where("TournamentResult.tournamentId", "in", tournamentIds)
-					.execute()
-			: [];
-	const calendarEventRows =
-		calendarEventIds.length > 0
-			? await db
-					.selectFrom("CalendarEventResultTeam")
-					.innerJoin(
-						"CalendarEventResultPlayer",
-						"CalendarEventResultPlayer.teamId",
-						"CalendarEventResultTeam.id",
-					)
-					.select("CalendarEventResultPlayer.userId")
-					.distinct()
-					.where("CalendarEventResultTeam.eventId", "in", calendarEventIds)
-					.where("CalendarEventResultPlayer.userId", "is not", null)
-					.execute()
-			: [];
+	const tournamentRows = await db
+		.selectFrom("TournamentResult")
+		.select("TournamentResult.userId")
+		.distinct()
+		.where("TournamentResult.tournamentId", "in", tournamentIds)
+		.execute();
+	const calendarEventRows = await db
+		.selectFrom("CalendarEventResultTeam")
+		.innerJoin(
+			"CalendarEventResultPlayer",
+			"CalendarEventResultPlayer.teamId",
+			"CalendarEventResultTeam.id",
+		)
+		.select("CalendarEventResultPlayer.userId")
+		.distinct()
+		.where("CalendarEventResultTeam.eventId", "in", calendarEventIds)
+		.where("CalendarEventResultPlayer.userId", "is not", null)
+		.execute();
 
 	return [...tournamentRows, ...calendarEventRows].map((row) => row.userId!);
 }
@@ -641,17 +576,9 @@ export function findOrganizationById(organizationId: number) {
 		.select((eb) => [
 			"TournamentOrganization.name",
 			"TournamentOrganization.slug",
-			concatUserSubmittedImagePrefix(
-				eb
-					.selectFrom("UnvalidatedUserSubmittedImage")
-					.select("UnvalidatedUserSubmittedImage.url")
-					.whereRef(
-						"UnvalidatedUserSubmittedImage.id",
-						"=",
-						"TournamentOrganization.avatarImgId",
-					)
-					.$asScalar(),
-			).as("avatarUrl"),
+			submittedImageUrl(eb.ref("TournamentOrganization.avatarImgId"), {
+				includeUnvalidated: true,
+			}).as("avatarUrl"),
 		])
 		.where("TournamentOrganization.id", "=", organizationId)
 		.executeTakeFirst();
@@ -790,7 +717,6 @@ export function findAllUpcomingTournamentSaves({
 		.$narrowType<{ tournamentId: number }>();
 
 	if (userIds) {
-		if (userIds.length === 0) return Promise.resolve([]);
 		query = query.where("SavedCalendarEvent.userId", "in", userIds);
 	}
 
@@ -826,12 +752,7 @@ export function findBiggestFinalizedTournaments({
 	to,
 	monthDay,
 	limit,
-}: {
-	from: number;
-	to: number;
-	monthDay?: string;
-	limit: number;
-}) {
+}: TimeRange & { monthDay?: string; limit: number }) {
 	let query = publicTournaments()
 		.select((eb) => [
 			"Tournament.id as tournamentId",
@@ -880,10 +801,7 @@ export function findPodiumTeamIdsByTournamentId(tournamentId: number) {
 export function findTournamentsWithRegistrationClosedBetween({
 	from,
 	to,
-}: {
-	from: number;
-	to: number;
-}) {
+}: TimeRange) {
 	const regClosesAt = sql<number>`cast("Tournament"."settings" ->> 'regClosesAt' as integer)`;
 
 	return publicTournaments()
@@ -957,41 +875,6 @@ export async function countSeriesWinsOfUser({
 		.executeTakeFirstOrThrow();
 
 	return row.count;
-}
-
-function publicBuilds() {
-	return db
-		.selectFrom("Build")
-		.select((eb) => [
-			"Build.id",
-			"Build.ownerId",
-			"Build.title",
-			"Build.description",
-			"Build.modes",
-			"Build.headGearSplId",
-			"Build.clothesGearSplId",
-			"Build.shoesGearSplId",
-			"Build.abilities",
-			"Build.updatedAt",
-			jsonArrayFrom(
-				eb
-					.selectFrom("BuildWeapon")
-					.select("BuildWeapon.weaponSplId")
-					.whereRef("BuildWeapon.buildId", "=", "Build.id")
-					.orderBy("BuildWeapon.weaponSplId", "asc"),
-			).as("weapons"),
-			eb
-				.selectFrom("SplatoonPlayer")
-				.select(
-					sql<number | null>`"SplatoonPlayer"."peakXp" ->> '$.overall'`.as(
-						"xp",
-					),
-				)
-				.whereRef("SplatoonPlayer.userId", "=", "Build.ownerId")
-				.limit(1)
-				.as("peakXp"),
-		])
-		.where("Build.isPrivate", "=", 0);
 }
 
 function upcomingCalendarEventIds(after: number) {
@@ -1074,7 +957,6 @@ export function findLatestTeamAvailabilityWeek({
 		.where("AvailabilityWeek.weekStartsAt", "<=", before);
 
 	if (teamIds) {
-		if (teamIds.length === 0) return Promise.resolve(undefined);
 		query = query.where("AllTeamMember.teamId", "in", teamIds);
 	}
 
@@ -1127,7 +1009,6 @@ export function findLatestAddedUpcomingTeamEvent({
 		.$narrowType<{ authorId: number }>();
 
 	if (teamIds) {
-		if (teamIds.length === 0) return Promise.resolve(undefined);
 		query = query.where("TeamEvent.teamId", "in", teamIds);
 	}
 
@@ -1156,7 +1037,7 @@ export function findOpenScrimPostsForViewer({
 	lookingNowFrom: number;
 	createdAfter: number;
 }) {
-	let query = scrimPostFeedQuery()
+	return scrimPostFeedQuery()
 		.select((eb) => [
 			viewerRequestedAt(eb, viewerId).as("viewerRequestedAt"),
 			visibleThroughAssociationTo({ entity: "ScrimPost", viewerId, now }).as(
@@ -1203,33 +1084,23 @@ export function findOpenScrimPostsForViewer({
 				),
 			),
 		)
-		.where((eb) => {
-			const requestedAt = viewerRequestedAt(eb, viewerId);
-
-			return eb.or([
+		.where((eb) =>
+			eb.or([
 				eb.and([
 					eb("ScrimPost.createdAt", ">=", createdAfter),
 					visibleTo({ entity: "ScrimPost", viewerId, now }),
 				]),
-				eb(requestedAt, ">=", createdAfter),
-			]);
-		});
-
-	if (excludedTeamIds.length > 0) {
-		query = query.where("ScrimPost.teamId", "not in", excludedTeamIds);
-	}
-
-	return query.orderBy("ScrimPost.createdAt", "desc").limit(MAX_ROWS).execute();
+				eb(viewerRequestedAt(eb, viewerId), ">=", createdAfter),
+			]),
+		)
+		.where("ScrimPost.teamId", "not in", excludedTeamIds)
+		.orderBy("ScrimPost.createdAt", "desc")
+		.limit(MAX_ROWS)
+		.execute();
 }
 
 /** The latest team scrim post starting between `from` and `to` of anyone, for the feed test page. */
-export function findLatestUpcomingScrimPost({
-	from,
-	to,
-}: {
-	from: number;
-	to: number;
-}) {
+export function findLatestUpcomingScrimPost({ from, to }: TimeRange) {
 	return scrimPostFeedQuery()
 		.where("ScrimPost.startsAt", ">", from)
 		.where("ScrimPost.startsAt", "<", to)
@@ -1243,11 +1114,7 @@ export function findAcceptedScrimsOfTeams({
 	teamIds,
 	from,
 	to,
-}: {
-	teamIds: number[];
-	from: number;
-	to: number;
-}) {
+}: TimeRange & { teamIds: number[] }) {
 	if (teamIds.length === 0) return Promise.resolve([]);
 
 	return db
@@ -1279,8 +1146,6 @@ export function findAcceptedScrimsOfTeams({
 
 /** The LUTI divs of the current members of the teams who have one. */
 export function findMemberLutiDivsByTeamIds(teamIds: number[]) {
-	if (teamIds.length === 0) return Promise.resolve([]);
-
 	return db
 		.selectFrom("AllTeamMember")
 		.innerJoin("User", "User.id", "AllTeamMember.userId")
@@ -1424,12 +1289,7 @@ export function findLFGPostsUpdatedBetween({
 	viewerId,
 	from,
 	to,
-}: {
-	type: FeedLFGPostType;
-	viewerId: number;
-	from: number;
-	to: number;
-}) {
+}: TimeRange & { type: FeedLFGPostType; viewerId: number }) {
 	let query = lfgPostsQuery()
 		.where("LFGPost.type", "=", type)
 		.where("LFGPost.authorId", "!=", viewerId)
@@ -1503,7 +1363,6 @@ export function findWeaponPoolByUserId(userId: number) {
 		.execute();
 }
 
-/** The teams the users are currently members of, with when each team was created. */
 /** Every current team membership with when the team was created. */
 export function findAllTeamMemberships() {
 	return db
@@ -1534,13 +1393,7 @@ export async function countTournamentsByTeamId(teamId: number) {
 // ---------- Creators ----------
 
 /** Everyone who posted art in the range with how much, most first. */
-export function findAllArtistsActiveBetween({
-	from,
-	to,
-}: {
-	from: number;
-	to: number;
-}) {
+export function findAllArtistsActiveBetween({ from, to }: TimeRange) {
 	return db
 		.selectFrom("Art")
 		.innerJoin("UserSubmittedImage", "UserSubmittedImage.id", "Art.imgId")
@@ -1562,11 +1415,7 @@ export function findArtPiecesOfAuthorBetween({
 	authorId,
 	from,
 	to,
-}: {
-	authorId: number;
-	from: number;
-	to: number;
-}) {
+}: TimeRange & { authorId: number }) {
 	return db
 		.selectFrom("Art")
 		.innerJoin("UserSubmittedImage", "UserSubmittedImage.id", "Art.imgId")
@@ -1651,7 +1500,6 @@ export function findAllOpenedCommissionsAfter(after: number) {
 		.execute();
 }
 
-/** The latest public build of the users, or for the weapon by a player with high peak XP. */
 /** Public builds updated after `after`, latest first. */
 export function findAllPublicBuildIdsUpdatedAfter(after: number) {
 	return db
@@ -1664,7 +1512,40 @@ export function findAllPublicBuildIdsUpdatedAfter(after: number) {
 }
 
 export function findBuildById(buildId: number) {
-	return publicBuilds().where("Build.id", "=", buildId).executeTakeFirst();
+	return db
+		.selectFrom("Build")
+		.select((eb) => [
+			"Build.id",
+			"Build.ownerId",
+			"Build.title",
+			"Build.description",
+			"Build.modes",
+			"Build.headGearSplId",
+			"Build.clothesGearSplId",
+			"Build.shoesGearSplId",
+			"Build.abilities",
+			"Build.updatedAt",
+			jsonArrayFrom(
+				eb
+					.selectFrom("BuildWeapon")
+					.select("BuildWeapon.weaponSplId")
+					.whereRef("BuildWeapon.buildId", "=", "Build.id")
+					.orderBy("BuildWeapon.weaponSplId", "asc"),
+			).as("weapons"),
+			eb
+				.selectFrom("SplatoonPlayer")
+				.select(
+					sql<number | null>`"SplatoonPlayer"."peakXp" ->> '$.overall'`.as(
+						"xp",
+					),
+				)
+				.whereRef("SplatoonPlayer.userId", "=", "Build.ownerId")
+				.limit(1)
+				.as("peakXp"),
+		])
+		.where("Build.isPrivate", "=", 0)
+		.where("Build.id", "=", buildId)
+		.executeTakeFirst();
 }
 
 /** For every weapon, the public build of it updated last by someone whose peak X Power is above `minPeakXp`. */
@@ -1733,7 +1614,6 @@ export async function findLatestVideo(before: number) {
 	return { ...video, matches };
 }
 
-/** The best X Rank placement of the latest month, of the users when one of them placed. */
 /** The X Rank placements of sendou.ink users from the latest month there are any, best first. */
 export async function findAllUserPlacementsOfLatestMonth() {
 	const latest = await db

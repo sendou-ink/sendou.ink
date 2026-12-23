@@ -125,8 +125,6 @@ export async function tryGenerateAndInsertNextMap(
 		scrimPostId,
 		trx,
 	);
-	if (mapLists.length === 0) return;
-
 	const pool = ScrimMapByMap.unionPool(mapLists);
 	if (pool.isEmpty()) return;
 
@@ -140,7 +138,7 @@ export async function tryGenerateAndInsertNextMap(
 
 	const next = ScrimMapByMap.generateNextMap({
 		pool,
-		history: maps.map((m) => ({ mode: m.mode, stageId: m.stageId })),
+		history: maps,
 	});
 
 	await trx

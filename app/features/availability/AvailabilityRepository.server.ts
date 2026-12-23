@@ -2,16 +2,14 @@
  * Reported weeks (slots and day notes) and team events, who may see a user's schedule, and the
  * reminders and clean-up around them.
  */
+import type { ExpressionBuilder } from "kysely";
 import * as R from "remeda";
 import { precompileSelect } from "~/db/precompiled-select";
 import { db } from "~/db/sql";
-import type { TablesInsertable } from "~/db/tables";
+import type { DB, TablesInsertable } from "~/db/tables";
 import { actorId } from "~/features/auth/core/user.server";
 import { databaseTimestampNow } from "~/utils/dates";
-import {
-	concatUserSubmittedImagePrefix,
-	jsonArrayFrom,
-} from "~/utils/kysely.server";
+import { jsonArrayFrom, submittedImageUrl } from "~/utils/kysely.server";
 import { AVAILABILITY } from "./availability-constants";
 import type { TimeRange } from "./availability-types";
 import * as ScheduleVisibility from "./core/ScheduleVisibility";
@@ -36,8 +34,6 @@ export async function findScheduleVisibleUserIds({
 	userIds: Array<number>;
 	viewerId: number;
 }): Promise<Array<number>> {
-	if (userIds.length === 0) return [];
-
 	const rows = await db
 		.selectFrom("User")
 		.select((eb) => [
@@ -104,13 +100,7 @@ export function findAllWeeksByUserIds({
 	userIds,
 	startsAt,
 	endsAt,
-}: {
-	userIds: Array<number>;
-	startsAt: number;
-	endsAt: number;
-}) {
-	if (userIds.length === 0) return Promise.resolve([]);
-
+}: TimeRange & { userIds: Array<number> }) {
 	return db
 		.selectFrom("AvailabilityWeek")
 		.select((eb) => [
@@ -167,16 +157,7 @@ export async function hasReportedWeek({
 		.selectFrom("AvailabilityWeek")
 		.select("AvailabilityWeek.id")
 		.where("AvailabilityWeek.userId", "=", userId)
-		.where(
-			"AvailabilityWeek.weekStartsAt",
-			">",
-			weekStartsAt - AVAILABILITY.WEEK_MATCH_MAX_DISTANCE_SECONDS,
-		)
-		.where(
-			"AvailabilityWeek.weekStartsAt",
-			"<",
-			weekStartsAt + AVAILABILITY.WEEK_MATCH_MAX_DISTANCE_SECONDS,
-		)
+		.where(isSameWeek(weekStartsAt))
 		.executeTakeFirst();
 
 	return Boolean(week);
@@ -192,16 +173,7 @@ export async function findWeekReminderUserIds(weekStartsAt: number) {
 		.leftJoin("AvailabilityWeek", (join) =>
 			join
 				.onRef("AvailabilityWeek.userId", "=", "TeamMemberWithSecondary.userId")
-				.on(
-					"AvailabilityWeek.weekStartsAt",
-					">",
-					weekStartsAt - AVAILABILITY.WEEK_MATCH_MAX_DISTANCE_SECONDS,
-				)
-				.on(
-					"AvailabilityWeek.weekStartsAt",
-					"<",
-					weekStartsAt + AVAILABILITY.WEEK_MATCH_MAX_DISTANCE_SECONDS,
-				),
+				.on(isSameWeek(weekStartsAt)),
 		)
 		.select([
 			"TeamMemberWithSecondary.userId",
@@ -230,48 +202,11 @@ export async function findWeekReminderUserIds(weekStartsAt: number) {
  */
 export function findAllTeamEventsByUserIds({
 	userIds,
-	startsAt,
-	endsAt,
-}: {
-	userIds: Array<number>;
-	startsAt: number;
-	endsAt: number;
-}) {
-	if (userIds.length === 0) return Promise.resolve([]);
-
-	return db
-		.selectFrom("TeamEvent")
-		.innerJoin(
-			"TeamMemberWithSecondary",
-			"TeamMemberWithSecondary.teamId",
-			"TeamEvent.teamId",
-		)
-		.select([
-			"TeamMemberWithSecondary.userId",
-			"TeamEvent.name",
-			"TeamEvent.startsAt",
-			"TeamEvent.endsAt",
-		])
+	...window
+}: TimeRange & { userIds: Array<number> }) {
+	return memberTeamEventsQuery(window)
+		.select("TeamMemberWithSecondary.userId")
 		.where("TeamMemberWithSecondary.userId", "in", userIds)
-		.where("TeamEvent.startsAt", "<", endsAt)
-		.where("TeamEvent.endsAt", ">", startsAt)
-		.where((eb) => {
-			const participants = eb
-				.selectFrom("TeamEventMember")
-				.select("TeamEventMember.userId")
-				.whereRef("TeamEventMember.teamEventId", "=", "TeamEvent.id");
-
-			return eb.or([
-				eb.not(eb.exists(participants)),
-				eb.exists(
-					participants.whereRef(
-						"TeamEventMember.userId",
-						"=",
-						"TeamMemberWithSecondary.userId",
-					),
-				),
-			]);
-		})
 		.execute();
 }
 
@@ -280,11 +215,7 @@ export function findTeamEventsByTeamId({
 	teamId,
 	startsAt,
 	endsAt,
-}: {
-	teamId: number;
-	startsAt: number;
-	endsAt: number;
-}) {
+}: TimeRange & { teamId: number }) {
 	return db
 		.selectFrom("TeamEvent")
 		.select((eb) => [
@@ -307,52 +238,19 @@ export function findTeamEventsByTeamId({
 		.execute();
 }
 
-interface UpcomingTeamEventsArgs {
-	userId: number;
-	startsAt: number;
-	endsAt: number;
-}
+type UpcomingTeamEventsArgs = TimeRange & { userId: number };
 
 const upcomingTeamEventsByUserIdQuery = precompileSelect(
 	({ userId, startsAt, endsAt }: UpcomingTeamEventsArgs) =>
-		db
-			.selectFrom("TeamEvent")
-			.innerJoin(
-				"TeamMemberWithSecondary",
-				"TeamMemberWithSecondary.teamId",
-				"TeamEvent.teamId",
-			)
+		memberTeamEventsQuery({ startsAt, endsAt })
 			.innerJoin("Team", "Team.id", "TeamEvent.teamId")
-			.leftJoin(
-				"UserSubmittedImage",
-				"Team.avatarImgId",
-				"UserSubmittedImage.id",
-			)
 			.select((eb) => [
 				"TeamEvent.id",
-				"TeamEvent.name",
-				"TeamEvent.startsAt",
-				"TeamEvent.endsAt",
 				"Team.name as teamName",
 				"Team.customUrl as teamCustomUrl",
-				concatUserSubmittedImagePrefix(eb.ref("UserSubmittedImage.url")).as(
-					"teamAvatarUrl",
-				),
+				submittedImageUrl(eb.ref("Team.avatarImgId")).as("teamAvatarUrl"),
 			])
 			.where("TeamMemberWithSecondary.userId", "=", userId)
-			.where("TeamEvent.endsAt", ">", startsAt)
-			.where("TeamEvent.startsAt", "<", endsAt)
-			.where((eb) => {
-				const participants = eb
-					.selectFrom("TeamEventMember")
-					.select("TeamEventMember.userId")
-					.whereRef("TeamEventMember.teamEventId", "=", "TeamEvent.id");
-
-				return eb.or([
-					eb.not(eb.exists(participants)),
-					eb.exists(participants.where("TeamEventMember.userId", "=", userId)),
-				]);
-			})
 			.orderBy("TeamEvent.startsAt", "asc"),
 );
 
@@ -398,16 +296,7 @@ export function upsertOwnWeek(args: UpsertOwnWeekArgs) {
 			.selectFrom("AvailabilityWeek")
 			.select("AvailabilityWeek.id")
 			.where("AvailabilityWeek.userId", "=", userId)
-			.where(
-				"AvailabilityWeek.weekStartsAt",
-				">",
-				args.weekStartsAt - AVAILABILITY.WEEK_MATCH_MAX_DISTANCE_SECONDS,
-			)
-			.where(
-				"AvailabilityWeek.weekStartsAt",
-				"<",
-				args.weekStartsAt + AVAILABILITY.WEEK_MATCH_MAX_DISTANCE_SECONDS,
-			)
+			.where(isSameWeek(args.weekStartsAt))
 			.executeTakeFirst();
 
 		const week = existing
@@ -440,31 +329,26 @@ export function upsertOwnWeek(args: UpsertOwnWeekArgs) {
 			.where("AvailabilityDayNote.availabilityWeekId", "=", week.id)
 			.execute();
 
-		if (args.slots.length > 0) {
-			await trx
-				.insertInto("AvailabilitySlot")
-				.values(
-					args.slots.map((slot) => ({
-						availabilityWeekId: week.id,
-						startsAt: slot.startsAt,
-						endsAt: slot.endsAt,
-					})),
-				)
-				.execute();
-		}
-
-		if (args.dayNotes.length > 0) {
-			await trx
-				.insertInto("AvailabilityDayNote")
-				.values(
-					args.dayNotes.map((dayNote) => ({
-						availabilityWeekId: week.id,
-						date: dayNote.date,
-						text: dayNote.text,
-					})),
-				)
-				.execute();
-		}
+		await trx
+			.insertInto("AvailabilitySlot")
+			.values(
+				args.slots.map((slot) => ({
+					availabilityWeekId: week.id,
+					startsAt: slot.startsAt,
+					endsAt: slot.endsAt,
+				})),
+			)
+			.execute();
+		await trx
+			.insertInto("AvailabilityDayNote")
+			.values(
+				args.dayNotes.map((dayNote) => ({
+					availabilityWeekId: week.id,
+					date: dayNote.date,
+					text: dayNote.text,
+				})),
+			)
+			.execute();
 
 		return week.id;
 	});
@@ -488,7 +372,7 @@ export function deleteTeamEventsEndedBefore(endsAt: number) {
 
 /** Adds a team event authored by the acting user; without `participantUserIds` the whole team takes part. Returns its id. */
 export function insertTeamEvent({
-	participantUserIds,
+	participantUserIds = [],
 	...args
 }: Omit<TablesInsertable["TeamEvent"], "authorId"> & {
 	participantUserIds?: Array<number>;
@@ -502,17 +386,12 @@ export function insertTeamEvent({
 			.returning("id")
 			.executeTakeFirstOrThrow();
 
-		if (participantUserIds && participantUserIds.length > 0) {
-			await trx
-				.insertInto("TeamEventMember")
-				.values(
-					participantUserIds.map((userId) => ({
-						teamEventId: event.id,
-						userId,
-					})),
-				)
-				.execute();
-		}
+		await trx
+			.insertInto("TeamEventMember")
+			.values(
+				participantUserIds.map((userId) => ({ teamEventId: event.id, userId })),
+			)
+			.execute();
 
 		return event.id;
 	});
@@ -521,7 +400,7 @@ export function insertTeamEvent({
 /** Updates a team event, replacing its participant limitation (none = the whole team takes part). */
 export function updateTeamEvent({
 	id,
-	participantUserIds,
+	participantUserIds = [],
 	...args
 }: {
 	id: number;
@@ -542,18 +421,62 @@ export function updateTeamEvent({
 			.where("TeamEventMember.teamEventId", "=", id)
 			.execute();
 
-		if (participantUserIds && participantUserIds.length > 0) {
-			await trx
-				.insertInto("TeamEventMember")
-				.values(
-					participantUserIds.map((userId) => ({ teamEventId: id, userId })),
-				)
-				.execute();
-		}
+		await trx
+			.insertInto("TeamEventMember")
+			.values(participantUserIds.map((userId) => ({ teamEventId: id, userId })))
+			.execute();
 	});
 }
 
 /** Deletes a team event, its participants cascading. */
 export function deleteTeamEvent(id: number) {
 	return db.deleteFrom("TeamEvent").where("TeamEvent.id", "=", id).execute();
+}
+
+/** Whether the reported week is the one starting at `weekStartsAt`, possibly seen from another timezone. */
+function isSameWeek(weekStartsAt: number) {
+	return (eb: ExpressionBuilder<DB, "AvailabilityWeek">) =>
+		eb.and([
+			eb(
+				"AvailabilityWeek.weekStartsAt",
+				">",
+				weekStartsAt - AVAILABILITY.WEEK_MATCH_MAX_DISTANCE_SECONDS,
+			),
+			eb(
+				"AvailabilityWeek.weekStartsAt",
+				"<",
+				weekStartsAt + AVAILABILITY.WEEK_MATCH_MAX_DISTANCE_SECONDS,
+			),
+		]);
+}
+
+/** Team events overlapping the window joined with the members taking part in them, one row per member. */
+function memberTeamEventsQuery({ startsAt, endsAt }: TimeRange) {
+	return db
+		.selectFrom("TeamEvent")
+		.innerJoin(
+			"TeamMemberWithSecondary",
+			"TeamMemberWithSecondary.teamId",
+			"TeamEvent.teamId",
+		)
+		.select(["TeamEvent.name", "TeamEvent.startsAt", "TeamEvent.endsAt"])
+		.where("TeamEvent.startsAt", "<", endsAt)
+		.where("TeamEvent.endsAt", ">", startsAt)
+		.where((eb) => {
+			const participants = eb
+				.selectFrom("TeamEventMember")
+				.select("TeamEventMember.userId")
+				.whereRef("TeamEventMember.teamEventId", "=", "TeamEvent.id");
+
+			return eb.or([
+				eb.not(eb.exists(participants)),
+				eb.exists(
+					participants.whereRef(
+						"TeamEventMember.userId",
+						"=",
+						"TeamMemberWithSecondary.userId",
+					),
+				),
+			]);
+		});
 }

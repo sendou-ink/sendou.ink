@@ -1,10 +1,9 @@
 import { sub } from "date-fns";
-import type { Expression, ExpressionBuilder } from "kysely";
+import type { Expression, ExpressionBuilder, Selectable } from "kysely";
 import { sql } from "kysely";
 import { ServerConfig } from "~/config.server";
 import { db } from "~/db/sql";
-import type { Tables } from "~/db/tables";
-import type { PeakXP } from "~/db/tables-json";
+import type { DB, Tables } from "~/db/tables";
 import { actorId, actorIdOrNull } from "~/features/auth/core/user.server";
 import { cachedFullUserLeaderboard } from "~/features/leaderboards/core/leaderboards.server";
 import { LFG } from "~/features/lfg/lfg-constants";
@@ -19,9 +18,9 @@ import type { StageId } from "~/modules/in-game-lists/types";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
 import {
 	commonUserObjectFields,
-	concatUserSubmittedImagePrefix,
 	jsonBuildObject,
 	jsonObjectFrom,
+	submittedImageUrl,
 	supporterCustomTheme,
 } from "~/utils/kysely.server";
 import { PRESET_COLORS } from "../tier-list-maker/tier-list-maker-constants";
@@ -183,26 +182,23 @@ async function queryUserCards({
 			.map((season) => seasonResult(season, userIds)),
 	);
 
-	const userCards = new Map<number, UserCardData>();
-	for (const { cardData } of rows) {
-		userCards.set(
+	return new Map(
+		rows.map(({ cardData }) => [
 			cardData.id,
 			enrichUserCardData(
 				cardData,
 				bestSeasonResult(cardData.id, seasonResults),
 				includeHiddenStats,
 			),
-		);
-	}
-
-	return userCards;
+		]),
+	);
 }
 
-async function findPrivateNotesByTargetIds(userIds: Array<number>) {
-	const notes = new Map<number, NonNullable<UserCardData["privateNote"]>>();
-
+async function findPrivateNotesByTargetIds(
+	userIds: Array<number>,
+): Promise<Map<number, UserCardData["privateNote"]>> {
 	const viewerId = actorIdOrNull();
-	if (viewerId === null || userIds.length === 0) return notes;
+	if (viewerId === null) return new Map();
 
 	const rows = await db
 		.selectFrom("PrivateUserNote")
@@ -216,18 +212,13 @@ async function findPrivateNotesByTargetIds(userIds: Array<number>) {
 		.where("PrivateUserNote.targetId", "in", userIds)
 		.execute();
 
-	for (const { targetId, ...privateNote } of rows) {
-		notes.set(targetId, privateNote);
-	}
-
-	return notes;
+	return new Map(
+		rows.map(({ targetId, ...privateNote }) => [targetId, privateNote]),
+	);
 }
 
 /** Latest friend code per user; scanned oldest to newest so the newest wins, like {@link friendCodeScalar}. */
 async function findFriendCodesByUserIds(userIds: Array<number>) {
-	const friendCodes = new Map<number, string>();
-	if (userIds.length === 0) return friendCodes;
-
 	const rows = await db
 		.selectFrom("UserFriendCode")
 		.select(["UserFriendCode.userId", "UserFriendCode.friendCode"])
@@ -235,11 +226,7 @@ async function findFriendCodesByUserIds(userIds: Array<number>) {
 		.orderBy("UserFriendCode.createdAt", "asc")
 		.execute();
 
-	for (const row of rows) {
-		friendCodes.set(row.userId, row.friendCode);
-	}
-
-	return friendCodes;
+	return new Map(rows.map((row) => [row.userId, row.friendCode]));
 }
 
 /** Raw card fields the edit form needs that are not part of {@link UserCardData}. */
@@ -251,7 +238,7 @@ export async function findCardEditExtrasByUserId(userId: number) {
 			"User.unverifiedPeakXP",
 			"User.xpDivision",
 			"User.hiddenCardStats",
-			bannerImageUrl(eb).as("bannerImageUrl"),
+			submittedImageUrl(eb.ref("User.bannerImgId")).as("bannerImageUrl"),
 		])
 		.where("User.id", "=", userId)
 		.executeTakeFirst();
@@ -283,15 +270,16 @@ export async function findVerifiedXpByUserId(
 }
 
 /** Updates the acting user's own card and drops it from the cache. */
-export async function updateOwnCard(args: {
-	shortBio: string | null;
-	bannerPresetImg: string | null;
-	bannerImgId: number | null;
-	unverifiedPeakXP: PeakXP | null;
-	/** `null` leaves the card showing their highest XP across both divisions. */
-	xpDivision: XRankPlacementRegion | null;
-	hiddenCardStats: Array<HideableUserCardStat>;
-}) {
+export async function updateOwnCard(
+	args: Pick<
+		Selectable<DB["User"]>,
+		"shortBio" | "bannerPresetImg" | "bannerImgId" | "unverifiedPeakXP"
+	> & {
+		/** `null` leaves the card showing their highest XP across both divisions. */
+		xpDivision: Selectable<DB["User"]>["xpDivision"];
+		hiddenCardStats: Array<HideableUserCardStat>;
+	},
+) {
 	const userId = actorId();
 	await db.transaction().execute(async (trx) => {
 		// a removed or replaced uploaded banner's image row is cleaned up (mirrors custom avatar handling)
@@ -311,13 +299,10 @@ export async function updateOwnCard(args: {
 		await trx
 			.updateTable("User")
 			.set({
-				shortBio: args.shortBio,
-				bannerPresetImg: args.bannerPresetImg,
-				bannerImgId: args.bannerImgId,
+				...args,
 				unverifiedPeakXP: args.unverifiedPeakXP
 					? JSON.stringify(args.unverifiedPeakXP)
 					: null,
-				xpDivision: args.xpDivision,
 				hiddenCardStats:
 					args.hiddenCardStats.length > 0
 						? JSON.stringify(args.hiddenCardStats)
@@ -381,7 +366,7 @@ type RawUserCardData =
  * Uploaded image (`bannerImgId`) wins; else `bannerPresetImg` holds a stage id (numeric) or a hex
  * color; with neither set a preset color is derived from the user id.
  */
-function bannerJson(eb: ExpressionBuilder<Tables, "User">) {
+function bannerJson(eb: ExpressionBuilder<DB, "User">) {
 	return jsonBuildObject({
 		type: sql<"URL" | "COLOR" | "STAGE">`
 			case
@@ -389,7 +374,7 @@ function bannerJson(eb: ExpressionBuilder<Tables, "User">) {
 				when "User"."bannerPresetImg" GLOB '[0-9]*' then 'STAGE'
 				else 'COLOR'
 			end`,
-		url: bannerImageUrl(eb),
+		url: submittedImageUrl(eb.ref("User.bannerImgId")),
 		hexCode: sql<string | null>`
 			case
 				when "User"."bannerPresetImg" is null then (${sql.raw(BANNER_PRESET_COLOR_CASE)})
@@ -400,16 +385,6 @@ function bannerJson(eb: ExpressionBuilder<Tables, "User">) {
 			number | null
 		>`iif("User"."bannerPresetImg" GLOB '[0-9]*', CAST("User"."bannerPresetImg" AS INTEGER), null)`,
 	});
-}
-
-function bannerImageUrl(eb: ExpressionBuilder<Tables, "User">) {
-	return concatUserSubmittedImagePrefix(
-		eb
-			.selectFrom("UserSubmittedImage")
-			.select("UserSubmittedImage.url")
-			.whereRef("UserSubmittedImage.id", "=", "User.bannerImgId")
-			.$asScalar(),
-	).$castTo<string | null>();
 }
 
 function friendCodeScalar(eb: ExpressionBuilder<Tables, "User">) {

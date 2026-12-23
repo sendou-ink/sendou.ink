@@ -13,18 +13,14 @@ export function replaceAll(streams: Omit<Tables["LiveStream"], "id">[]) {
 		// biome-ignore lint/plugin: replaces every stream with the given ones
 		await trx.deleteFrom("LiveStream").execute();
 
-		if (streams.length === 0) return;
-
 		await trx.insertInto("LiveStream").values(streams).execute();
 	});
 }
 
 /** Adds the accounts as streamers of their tournament, returning the inserted ids in order; an account already streaming it is skipped. */
-export async function insertTournamentStreamers(
+export function insertTournamentStreamers(
 	rows: Omit<Tables["TournamentStreamer"], "id">[],
 ) {
-	if (rows.length === 0) return [];
-
 	return db
 		.insertInto("TournamentStreamer")
 		.values(rows)
@@ -36,11 +32,9 @@ export async function insertTournamentStreamers(
 }
 
 /** Stores viewer count samples of tournament streams, returning the inserted ids in order. */
-export async function insertTournamentStreamViewerCounts(
+export function insertTournamentStreamViewerCounts(
 	rows: Omit<Tables["TournamentStreamViewerCount"], "id">[],
 ) {
-	if (rows.length === 0) return [];
-
 	return db
 		.insertInto("TournamentStreamViewerCount")
 		.values(rows)
@@ -62,21 +56,18 @@ export async function findStreamingUserIds() {
 
 /** The most viewed live stream of each of the users on their connected accounts, keyed by user id. */
 export async function findMostViewedByUserIds(userIds: number[]) {
-	const rows =
-		userIds.length === 0
-			? []
-			: await db
-					.selectFrom("LiveStream")
-					.select([
-						"LiveStream.userId",
-						"LiveStream.platform",
-						"LiveStream.account",
-						"LiveStream.videoId",
-						"LiveStream.viewerCount",
-					])
-					.where("LiveStream.userId", "in", userIds)
-					.orderBy("LiveStream.viewerCount", "desc")
-					.execute();
+	const rows = await db
+		.selectFrom("LiveStream")
+		.select([
+			"LiveStream.userId",
+			"LiveStream.platform",
+			"LiveStream.account",
+			"LiveStream.videoId",
+			"LiveStream.viewerCount",
+		])
+		.where("LiveStream.userId", "in", userIds)
+		.orderBy("LiveStream.viewerCount", "desc")
+		.execute();
 
 	const result = new Map<number, (typeof rows)[number]>();
 	for (const row of rows) {

@@ -1,4 +1,4 @@
-import { type Insertable, sql, type Transaction } from "kysely";
+import type { Insertable, Transaction, Updateable } from "kysely";
 import { db } from "~/db/sql";
 import type { DB, Tables } from "~/db/tables";
 import type { CustomTheme, UserMapModePreferences } from "~/db/tables-json";
@@ -12,12 +12,11 @@ import { shortNanoid } from "~/utils/id";
 import { invariant } from "~/utils/invariant";
 import {
 	commonUserSelect,
-	concatUserSubmittedImagePrefix,
 	containsIgnoringCase,
-	isStartingDivisionTier,
 	jsonArrayFrom,
 	matchProfileWeapons,
 	RESULT_TIER,
+	submittedImageUrl,
 	tournamentLogoOrNull,
 } from "~/utils/kysely.server";
 import { toDBBoolean } from "~/utils/sql";
@@ -31,14 +30,11 @@ export function searchByName({
 }) {
 	return db
 		.selectFrom("Team")
-		.leftJoin("UserSubmittedImage", "UserSubmittedImage.id", "Team.avatarImgId")
 		.select(({ eb }) => [
 			"Team.id",
 			"Team.customUrl",
 			"Team.name",
-			concatUserSubmittedImagePrefix(eb.ref("UserSubmittedImage.url")).as(
-				"avatarUrl",
-			),
+			submittedImageUrl(eb.ref("Team.avatarImgId")).as("avatarUrl"),
 			jsonArrayFrom(
 				eb
 					.selectFrom("TeamMemberWithSecondary")
@@ -46,19 +42,19 @@ export function searchByName({
 					.select(["User.id", "User.username", "User.tournamentName"])
 					.whereRef("TeamMemberWithSecondary.teamId", "=", "Team.id")
 					.where((eb2) =>
-						eb2.and([
-							eb2.or([
-								eb2("TeamMemberWithSecondary.role", "is", null),
-								eb2(
-									"TeamMemberWithSecondary.role",
-									"not in",
-									NON_PLAYER_TEAM_ROLES,
-								),
-							]),
-							eb2.or([
-								eb2("TeamMemberWithSecondary.roleType", "is", null),
-								eb2("TeamMemberWithSecondary.roleType", "!=", "OTHER"),
-							]),
+						eb2.or([
+							eb2("TeamMemberWithSecondary.role", "is", null),
+							eb2(
+								"TeamMemberWithSecondary.role",
+								"not in",
+								NON_PLAYER_TEAM_ROLES,
+							),
+						]),
+					)
+					.where((eb2) =>
+						eb2.or([
+							eb2("TeamMemberWithSecondary.roleType", "is", null),
+							eb2("TeamMemberWithSecondary.roleType", "!=", "OTHER"),
 						]),
 					)
 					.orderBy("TeamMemberWithSecondary.order", "asc"),
@@ -120,17 +116,14 @@ export async function findAllByMemberUserId<
 	const rows = await db
 		.selectFrom("TeamMemberWithSecondary")
 		.innerJoin("Team", "Team.id", "TeamMemberWithSecondary.teamId")
-		.leftJoin("UserSubmittedImage", "UserSubmittedImage.id", "Team.avatarImgId")
-		.select(({ eb }) => [
+		.select((eb) => [
 			"Team.id",
 			"Team.customUrl",
 			"Team.name",
 			"TeamMemberWithSecondary.role",
 			"TeamMemberWithSecondary.customRole",
 			"TeamMemberWithSecondary.isMainTeam",
-			concatUserSubmittedImagePrefix(eb.ref("UserSubmittedImage.url")).as(
-				"logoUrl",
-			),
+			submittedImageUrl(eb.ref("Team.avatarImgId")).as("logoUrl"),
 		])
 		.$if(Boolean(withMembers), (qb) =>
 			qb.select((eb) =>
@@ -186,20 +179,10 @@ export async function findByCustomUrl(
 		includeMapModePreferences = false,
 	} = {},
 ) {
-	// joins the unvalidated table so the edit page can preview images pending moderation;
-	// for everyone else the url is gated on `validatedAt`
+	// the edit page can preview images pending moderation
+	const imageUrlOptions = { includeUnvalidated: includeUnvalidatedImages };
 	const row = await db
 		.selectFrom("Team")
-		.leftJoin(
-			"UnvalidatedUserSubmittedImage as AvatarImage",
-			"AvatarImage.id",
-			"Team.avatarImgId",
-		)
-		.leftJoin(
-			"UnvalidatedUserSubmittedImage as BannerImage",
-			"BannerImage.id",
-			"Team.bannerImgId",
-		)
 		.select(({ eb }) => [
 			"Team.id",
 			"Team.name",
@@ -210,24 +193,12 @@ export async function findByCustomUrl(
 			"Team.customTheme",
 			"Team.avatarImgId",
 			"Team.bannerImgId",
-			concatUserSubmittedImagePrefix(
-				includeUnvalidatedImages
-					? eb.ref("AvatarImage.url")
-					: eb.fn<string | null>("iif", [
-							eb("AvatarImage.validatedAt", "is not", null),
-							eb.ref("AvatarImage.url"),
-							sql`null`,
-						]),
-			).as("avatarUrl"),
-			concatUserSubmittedImagePrefix(
-				includeUnvalidatedImages
-					? eb.ref("BannerImage.url")
-					: eb.fn<string | null>("iif", [
-							eb("BannerImage.validatedAt", "is not", null),
-							eb.ref("BannerImage.url"),
-							sql`null`,
-						]),
-			).as("bannerUrl"),
+			submittedImageUrl(eb.ref("Team.avatarImgId"), imageUrlOptions).as(
+				"avatarUrl",
+			),
+			submittedImageUrl(eb.ref("Team.bannerImgId"), imageUrlOptions).as(
+				"bannerUrl",
+			),
 			jsonArrayFrom(
 				eb
 					.selectFrom("TeamMemberWithSecondary")
@@ -333,7 +304,13 @@ export async function findResultsById(teamId: number) {
 					"=",
 					"results.tournamentId",
 				)
-				.on(isStartingDivisionTier("results.startingBracketIdx")),
+				.on((eb) =>
+					eb(
+						"TournamentDivisionTier.bracketIdx",
+						"=",
+						eb.fn.coalesce("results.startingBracketIdx", eb.lit(0)),
+					),
+				),
 		)
 		.select((eb) => [
 			"results.placement",
@@ -371,14 +348,7 @@ export async function findResultsById(teamId: number) {
 
 	const members = await allMembersById(teamId);
 
-	return rows.map((row) => {
-		const subs = subsOfResult(row, members);
-
-		return {
-			...row,
-			subs,
-		};
-	});
+	return rows.map((row) => ({ ...row, subs: subsOfResult(row, members) }));
 }
 
 // AllTeamMember rather than the TeamMemberWithSecondary view: subsOfResult needs past members too
@@ -467,12 +437,10 @@ export async function update({
 			orphanedImageIds.push(current.bannerImgId);
 		}
 
-		if (orphanedImageIds.length > 0) {
-			await trx
-				.deleteFrom("UnvalidatedUserSubmittedImage")
-				.where("id", "in", orphanedImageIds)
-				.execute();
-		}
+		await trx
+			.deleteFrom("UnvalidatedUserSubmittedImage")
+			.where("id", "in", orphanedImageIds)
+			.execute();
 
 		return trx
 			.updateTable("AllTeam")
@@ -557,20 +525,11 @@ export function switchOwnMainTeam(teamId: number) {
 
 		await trx
 			.updateTable("AllTeamMember")
-			.set({
-				isMainTeam: 0,
-			})
+			.set({ isMainTeam: 0 })
 			.where("userId", "=", userId)
 			.execute();
 
-		await trx
-			.updateTable("AllTeamMember")
-			.set({
-				isMainTeam: 1,
-			})
-			.where("userId", "=", userId)
-			.where("teamId", "=", teamId)
-			.execute();
+		await updateMembership({ userId, teamId }, { isMainTeam: 1 }, trx);
 	});
 }
 
@@ -592,21 +551,16 @@ export function deleteById(teamId: number) {
 
 			if (!teamToSwitchTo) continue;
 
-			await trx
-				.updateTable("AllTeamMember")
-				.set({
-					isMainTeam: 1,
-				})
-				.where("userId", "=", member.userId)
-				.where("teamId", "=", teamToSwitchTo.teamId)
-				.execute();
+			await updateMembership(
+				{ userId: member.userId, teamId: teamToSwitchTo.teamId },
+				{ isMainTeam: 1 },
+				trx,
+			);
 		}
 
 		await trx
 			.updateTable("AllTeamMember")
-			.set({
-				isMainTeam: 0,
-			})
+			.set({ isMainTeam: 0 })
 			.where("AllTeamMember.teamId", "=", teamId)
 			.execute();
 
@@ -614,9 +568,7 @@ export function deleteById(teamId: number) {
 
 		await trx
 			.updateTable("AllTeam")
-			.set({
-				deletedAt: databaseTimestampNow(),
-			})
+			.set({ deletedAt: databaseTimestampNow() })
 			.where("id", "=", teamId)
 			.execute();
 	});
@@ -625,9 +577,7 @@ export function deleteById(teamId: number) {
 export function resetInviteCode(teamId: number) {
 	return db
 		.updateTable("AllTeam")
-		.set({
-			inviteCode: shortNanoid(),
-		})
+		.set({ inviteCode: shortNanoid() })
 		.where("id", "=", teamId)
 		.execute();
 }
@@ -649,15 +599,13 @@ export function insertOwnMembership({
 
 		const isMainTeam = toDBBoolean(teamCount === 0);
 
-		const maxOrder = await trx
+		const { maxOrder } = await trx
 			.selectFrom("AllTeamMember")
-			.select((eb) =>
-				eb.fn.coalesce(eb.fn.max("order"), sql<number>`-1`).as("maxOrder"),
-			)
+			.select(({ fn }) => fn.max<number | null>("order").as("maxOrder"))
 			.where("teamId", "=", teamId)
 			.where("leftAt", "is", null)
-			.executeTakeFirst();
-		const order = (maxOrder?.maxOrder ?? -1) + 1;
+			.executeTakeFirstOrThrow();
+		const order = (maxOrder ?? -1) + 1;
 
 		await trx
 			.insertInto("TeamMemberStint")
@@ -695,18 +643,13 @@ export function insertOwnMembership({
 	});
 }
 
-export function handleMemberLeaving({
-	userId,
-	teamId,
-	newOwnerUserId,
-}: {
+type MemberLeaveArgs = {
 	userId: number;
 	teamId: number;
 	newOwnerUserId?: number;
-}) {
-	return db
-		.transaction()
-		.execute((trx) => memberLeave(trx, { userId, teamId, newOwnerUserId }));
+};
+export function handleMemberLeaving(args: MemberLeaveArgs) {
+	return db.transaction().execute((trx) => memberLeave(trx, args));
 }
 
 /** Makes `newOwnerUserId` the owner of the team, the old owner stays on as a manager. */
@@ -735,19 +678,16 @@ export function transferOwnership({
 			"New owner is not a non-owner member of this team",
 		);
 
-		await trx
-			.updateTable("AllTeamMember")
-			.set({ isOwner: 0, isManager: 1 })
-			.where("teamId", "=", teamId)
-			.where("userId", "=", oldOwnerUserId)
-			.execute();
-
-		await trx
-			.updateTable("AllTeamMember")
-			.set({ isOwner: 1, isManager: 0 })
-			.where("teamId", "=", teamId)
-			.where("userId", "=", newOwnerUserId)
-			.execute();
+		await updateMembership(
+			{ userId: oldOwnerUserId, teamId },
+			{ isOwner: 0, isManager: 1 },
+			trx,
+		);
+		await updateMembership(
+			{ userId: newOwnerUserId, teamId },
+			{ isOwner: 1, isManager: 0 },
+			trx,
+		);
 	});
 }
 
@@ -774,29 +714,24 @@ export function updateRoster({
 		}
 
 		for (const member of members) {
-			await trx
-				.updateTable("AllTeamMember")
-				.set({
+			await updateMembership(
+				{ userId: member.userId, teamId },
+				{
 					role: member.role,
 					customRole: member.customRole,
 					roleType: member.roleType,
 					isManager: toDBBoolean(member.isManager),
 					order: member.order,
-				})
-				.where("teamId", "=", teamId)
-				.where("userId", "=", member.userId)
-				.execute();
+				},
+				trx,
+			);
 		}
 	});
 }
 
 async function memberLeave(
 	trx: Transaction<DB>,
-	{
-		userId,
-		teamId,
-		newOwnerUserId,
-	}: { userId: number; teamId: number; newOwnerUserId?: number },
+	{ userId, teamId, newOwnerUserId }: MemberLeaveArgs,
 ) {
 	const memberships = await membershipsOf(userId, trx);
 
@@ -809,32 +744,27 @@ async function memberLeave(
 		"New owner id must be provided when old is leaving",
 	);
 
-	const wasMainTeam = teamToLeave.isMainTeam;
 	const newMainTeam = memberships.find(
 		(membership) => membership.teamId !== teamId,
 	);
-	if (wasMainTeam && newMainTeam) {
-		await trx
-			.updateTable("AllTeamMember")
-			.set({
-				isMainTeam: 1,
-			})
-			.where("userId", "=", userId)
-			.where("teamId", "=", newMainTeam.teamId)
-			.execute();
+	if (teamToLeave.isMainTeam && newMainTeam) {
+		await updateMembership(
+			{ userId, teamId: newMainTeam.teamId },
+			{ isMainTeam: 1 },
+			trx,
+		);
 	}
 
-	await trx
-		.updateTable("AllTeamMember")
-		.set({
+	await updateMembership(
+		{ userId, teamId },
+		{
 			leftAt: databaseTimestampNow(),
 			isMainTeam: 0,
 			isOwner: 0,
 			isManager: 0,
-		})
-		.where("userId", "=", userId)
-		.where("teamId", "=", teamId)
-		.execute();
+		},
+		trx,
+	);
 
 	await LFGRepository.deleteTeamPostsByAuthorId(
 		{ teamId, authorId: userId },
@@ -842,16 +772,25 @@ async function memberLeave(
 	);
 
 	if (newOwnerUserId) {
-		await trx
-			.updateTable("AllTeamMember")
-			.set({
-				isOwner: 1,
-				isManager: 0,
-			})
-			.where("userId", "=", newOwnerUserId)
-			.where("teamId", "=", teamId)
-			.execute();
+		await updateMembership(
+			{ userId: newOwnerUserId, teamId },
+			{ isOwner: 1, isManager: 0 },
+			trx,
+		);
 	}
+}
+
+function updateMembership(
+	{ userId, teamId }: { userId: number; teamId: number },
+	values: Updateable<DB["AllTeamMember"]>,
+	trx: Transaction<DB>,
+) {
+	return trx
+		.updateTable("AllTeamMember")
+		.set(values)
+		.where("userId", "=", userId)
+		.where("teamId", "=", teamId)
+		.execute();
 }
 
 function membershipsOf(userId: number, trx: Transaction<DB>) {

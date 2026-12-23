@@ -3,6 +3,7 @@ import * as ModActionLogRepository from "~/features/admin/ModActionLogRepository
 import { requireUser } from "~/features/auth/core/user.server";
 import * as Bans from "~/features/ban/core/Bans.server";
 import { requireSendableCustomImages } from "~/features/chat/custom-chat-image.server";
+import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { defineAction } from "~/form/define-action.server";
 import { requirePermission } from "~/modules/permissions/guards.server";
 import { errorToastIfFalsy, notFoundIfNullish } from "~/utils/remix.server";
@@ -159,9 +160,7 @@ export const action = defineAction(
 					!post.permissions.VIEW.includes(body.userId),
 					"They are already in the conversation",
 				);
-				const [user] = await HelpdeskRepository.findAllUsersByIds([
-					body.userId,
-				]);
+				const [user] = await UserRepository.findAllByIds([body.userId]);
 				errorToastIfFalsy(user, "User not found");
 
 				await HelpdeskThread.addParticipant({ post, userId: user.id });

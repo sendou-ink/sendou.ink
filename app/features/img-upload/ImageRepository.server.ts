@@ -1,4 +1,4 @@
-import { sql, type Transaction } from "kysely";
+import { type ExpressionBuilder, sql, type Transaction } from "kysely";
 import { db } from "~/db/sql";
 import type { DB, TablesInsertable } from "~/db/tables";
 import { databaseTimestampNow } from "~/utils/dates";
@@ -55,45 +55,16 @@ export async function countUnvalidatedArt(authorId: number) {
 const unvalidatedImagesBaseQuery = db
 	.selectFrom("UnvalidatedUserSubmittedImage")
 	.where("UnvalidatedUserSubmittedImage.validatedAt", "is", null)
-	.where((eb) =>
-		eb.or([
-			eb.exists(
-				eb
-					.selectFrom("Team")
-					.select("Team.id")
-					.where((innerEb) =>
-						innerEb.or([
-							innerEb(
-								"Team.avatarImgId",
-								"=",
-								innerEb.ref("UnvalidatedUserSubmittedImage.id"),
-							),
-							innerEb(
-								"Team.bannerImgId",
-								"=",
-								innerEb.ref("UnvalidatedUserSubmittedImage.id"),
-							),
-						]),
-					),
-			),
-			eb.exists(
-				eb
-					.selectFrom("Art")
-					.select("Art.id")
-					.whereRef("Art.imgId", "=", "UnvalidatedUserSubmittedImage.id"),
-			),
-			eb.exists(
-				eb
-					.selectFrom("CalendarEvent")
-					.select("CalendarEvent.id")
-					.whereRef(
-						"CalendarEvent.avatarImgId",
-						"=",
-						"UnvalidatedUserSubmittedImage.id",
-					),
-			),
-		]),
-	);
+	.where((eb) => {
+		const usedAs = imageUsages(eb);
+
+		return eb.or([
+			usedAs.teamAvatar,
+			usedAs.teamBanner,
+			usedAs.art,
+			usedAs.eventLogo,
+		]);
+	});
 
 /** Count of unvalidated images used in teams, art or calendar events. */
 export async function countAllUnvalidated() {
@@ -110,54 +81,13 @@ export function findAllUnvalidated() {
 			"UnvalidatedUserSubmittedImage.id",
 			eb
 				.case()
-				.when(
-					eb.exists(
-						eb
-							.selectFrom("Art")
-							.select("Art.id")
-							.whereRef("Art.imgId", "=", "UnvalidatedUserSubmittedImage.id"),
-					),
-				)
+				.when(imageUsages(eb).art)
 				.then(sql.lit<ImageUsage>("ART"))
-				.when(
-					eb.exists(
-						eb
-							.selectFrom("Team")
-							.select("Team.id")
-							.whereRef(
-								"Team.avatarImgId",
-								"=",
-								"UnvalidatedUserSubmittedImage.id",
-							),
-					),
-				)
+				.when(imageUsages(eb).teamAvatar)
 				.then(sql.lit<ImageUsage>("TEAM_AVATAR"))
-				.when(
-					eb.exists(
-						eb
-							.selectFrom("Team")
-							.select("Team.id")
-							.whereRef(
-								"Team.bannerImgId",
-								"=",
-								"UnvalidatedUserSubmittedImage.id",
-							),
-					),
-				)
+				.when(imageUsages(eb).teamBanner)
 				.then(sql.lit<ImageUsage>("TEAM_BANNER"))
-				.when(
-					eb.exists(
-						eb
-							.selectFrom("CalendarEvent")
-							.select("CalendarEvent.id")
-							.whereRef(
-								"CalendarEvent.avatarImgId",
-								"=",
-								"UnvalidatedUserSubmittedImage.id",
-							)
-							.where("CalendarEvent.tournamentId", "is not", null),
-					),
-				)
+				.when(imageUsages(eb).tournamentLogo)
 				.then(sql.lit<ImageUsage>("TOURNAMENT_LOGO"))
 				.else(sql.lit<ImageUsage>("EVENT_LOGO"))
 				.end()
@@ -204,11 +134,33 @@ export function insert(
 	args: TablesInsertable["UnvalidatedUserSubmittedImage"],
 	trx?: Transaction<DB>,
 ) {
-	const executor = trx ?? db;
-
-	return executor
+	return (trx ?? db)
 		.insertInto("UnvalidatedUserSubmittedImage")
 		.values(args)
 		.returningAll()
 		.executeTakeFirstOrThrow();
+}
+
+/** Conditions for what the image is used as. */
+function imageUsages(
+	eb: ExpressionBuilder<DB, "UnvalidatedUserSubmittedImage">,
+) {
+	const imageId = eb.ref("UnvalidatedUserSubmittedImage.id");
+	const teams = eb.selectFrom("Team").select("Team.id");
+	const eventsWithLogo = eb
+		.selectFrom("CalendarEvent")
+		.select("CalendarEvent.id")
+		.where("CalendarEvent.avatarImgId", "=", imageId);
+
+	return {
+		art: eb.exists(
+			eb.selectFrom("Art").select("Art.id").where("Art.imgId", "=", imageId),
+		),
+		teamAvatar: eb.exists(teams.where("Team.avatarImgId", "=", imageId)),
+		teamBanner: eb.exists(teams.where("Team.bannerImgId", "=", imageId)),
+		eventLogo: eb.exists(eventsWithLogo),
+		tournamentLogo: eb.exists(
+			eventsWithLogo.where("CalendarEvent.tournamentId", "is not", null),
+		),
+	};
 }

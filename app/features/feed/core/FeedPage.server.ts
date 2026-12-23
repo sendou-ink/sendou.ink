@@ -1,7 +1,7 @@
+import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { databaseTimestampNow } from "~/utils/dates";
 import { notFoundIfNullish } from "~/utils/remix.server";
 import * as FeedReactionRepository from "../FeedReactionRepository.server";
-import * as FeedRepository from "../FeedRepository.server";
 import {
 	FEED_ITEM_TYPES,
 	type FeedItemTypeDefinition,
@@ -32,7 +32,7 @@ export async function load({
 		(item) => mode === "TEST" || !FeedRanking.isStale(item, ctx.now),
 	);
 	const viewer = notFoundIfNullish(
-		(await FeedRepository.findUsersByIds([viewerId])).at(0),
+		(await UserRepository.findAllByIds([viewerId])).at(0),
 	);
 	const commentCounts = await FeedComments.countByItem({
 		items,

@@ -44,9 +44,9 @@ import {
 import { invariant } from "~/utils/invariant";
 import {
 	commonUserSelect,
-	concatUserSubmittedImagePrefix,
 	jsonArrayFrom,
 	jsonObjectFrom,
+	submittedImageUrl,
 	tournamentActiveTeamCount,
 	tournamentLogoWithDefault,
 	tournamentMembersCount,
@@ -121,17 +121,12 @@ function tournamentOrganization(organizationId: Expression<number | null>) {
 	return jsonObjectFrom(
 		db
 			.selectFrom("TournamentOrganization")
-			.leftJoin(
-				"UserSubmittedImage",
-				"TournamentOrganization.avatarImgId",
-				"UserSubmittedImage.id",
-			)
 			.select((eb) => [
 				"TournamentOrganization.id",
 				"TournamentOrganization.name",
 				"TournamentOrganization.slug",
 				"TournamentOrganization.isEstablished",
-				concatUserSubmittedImagePrefix(eb.ref("UserSubmittedImage.url")).as(
+				submittedImageUrl(eb.ref("TournamentOrganization.avatarImgId")).as(
 					"logoUrl",
 				),
 			])
@@ -333,7 +328,7 @@ function findAllBetweenTwoTimestampsMapped(
 	);
 
 	const grouped = R.groupBy(mapped, (row) => row.startsAt);
-	const dates = Object.keys(grouped)
+	return Object.keys(grouped)
 		.map((dbTimestamp) => ({
 			at: databaseTimestampToDate(Number(dbTimestamp)).getTime(),
 			events: grouped[Number(dbTimestamp)].sort(
@@ -341,8 +336,6 @@ function findAllBetweenTwoTimestampsMapped(
 			),
 		}))
 		.sort((a, b) => a.at - b.at);
-
-	return dates;
 }
 
 /**
@@ -653,8 +646,6 @@ export async function findResultsByEventId(eventId: number) {
 
 /** Podium players of the events, one row each; players reported as plain text have a `null` id. */
 export async function findTopThreeResultsByEventIds(eventIds: number[]) {
-	if (eventIds.length === 0) return [];
-
 	return db
 		.selectFrom("CalendarEventResultTeam")
 		.innerJoin(
@@ -745,11 +736,9 @@ export async function insert(args: CreateArgs) {
 
 			await trx
 				.insertInto("TournamentStaff")
-				.columns(["role", "userId", "tournamentId"])
 				.values(
 					copiedStaff.map((staff) => ({
-						role: staff.role,
-						userId: staff.userId,
+						...staff,
 						tournamentId: tournamentId!,
 						createdAt: databaseTimestampNow(),
 					})),
@@ -1026,12 +1015,7 @@ function insertBadges(
 ) {
 	return trx
 		.insertInto("CalendarEventBadge")
-		.values(
-			badges.map((badgeId) => ({
-				eventId,
-				badgeId,
-			})),
-		)
+		.values(badges.map((badgeId) => ({ eventId, badgeId })))
 		.execute();
 }
 
@@ -1054,9 +1038,7 @@ export function upsertReportedScores(args: {
 	return db.transaction().execute(async (trx) => {
 		await trx
 			.updateTable("CalendarEvent")
-			.set({
-				participantCount: args.participantCount,
-			})
+			.set({ participantCount: args.participantCount })
 			.where("id", "=", args.eventId)
 			.execute();
 
@@ -1107,12 +1089,10 @@ export function upsertReportedScores(args: {
 			return player ? [{ userId, teamId: player.teamId }] : [];
 		});
 
-		if (keptHighlights.length > 0) {
-			await trx
-				.insertInto("UserResultHighlight")
-				.values(keptHighlights)
-				.execute();
-		}
+		await trx
+			.insertInto("UserResultHighlight")
+			.values(keptHighlights)
+			.execute();
 	});
 }
 

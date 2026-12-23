@@ -39,8 +39,9 @@ export function generateToken(userId: number, type: ApiTokenType) {
 }
 
 /** Retrieves all valid API tokens and their types from users with API access. */
-export async function findAllApiTokens() {
-	const tokens = await db
+export function findAllApiTokens() {
+	// NOTE: permissions logic also exists in checkUserHasApiAccess function
+	return db
 		.selectFrom("ApiToken")
 		.innerJoin("User", "User.id", "ApiToken.userId")
 		.leftJoin(
@@ -54,7 +55,6 @@ export async function findAllApiTokens() {
 			"TournamentOrganizationMember.organizationId",
 		)
 		.select(["ApiToken.token", "ApiToken.type", "ApiToken.userId"])
-		// NOTE: permissions logic also exists in checkUserHasApiAccess function
 		.where((eb) =>
 			eb.or([
 				eb("User.isApiAccesser", "=", 1),
@@ -63,20 +63,14 @@ export async function findAllApiTokens() {
 				eb.and([
 					eb("TournamentOrganization.isEstablished", "=", 1),
 					eb("TournamentOrganization.isArchived", "=", 0),
-					eb.or([
-						eb("TournamentOrganizationMember.role", "=", "ADMIN"),
-						eb("TournamentOrganizationMember.role", "=", "ORGANIZER"),
-						eb("TournamentOrganizationMember.role", "=", "STREAMER"),
+					eb("TournamentOrganizationMember.role", "in", [
+						"ADMIN",
+						"ORGANIZER",
+						"STREAMER",
 					]),
 				]),
 			]),
 		)
 		.groupBy("ApiToken.token")
 		.execute();
-
-	return tokens.map((row) => ({
-		token: row.token,
-		type: row.type,
-		userId: row.userId,
-	}));
 }

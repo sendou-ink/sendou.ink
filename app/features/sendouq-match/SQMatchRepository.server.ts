@@ -8,7 +8,7 @@ import type {
 import { sql } from "kysely";
 import * as R from "remeda";
 import { db } from "~/db/sql";
-import type { DB, Tables } from "~/db/tables";
+import type { DB, Tables, TablesInsertable } from "~/db/tables";
 import { actorId } from "~/features/auth/core/user.server";
 import * as ChatRepository from "~/features/chat/ChatRepository.server";
 import { MATCHES_COUNT_NEEDED_FOR_LEADERBOARD } from "~/features/leaderboards/leaderboards-constants";
@@ -32,14 +32,16 @@ import { invariant } from "~/utils/invariant";
 import {
 	avoidsScreen,
 	commonUserSelect,
-	concatUserSubmittedImagePrefix,
 	dateInTimeZoneSql,
 	groupMemberOfSeasonSql,
+	isGroupOfMatch,
 	isInRoster,
+	isMemberOfMatch,
 	jsonArrayFrom,
 	jsonObjectFrom,
 	matchProfileWeapons,
 	skillCountsAsSeasonSet,
+	submittedImageUrl,
 	tournamentLogoWithDefault,
 } from "~/utils/kysely.server";
 import { toDBBoolean } from "~/utils/sql";
@@ -55,10 +57,22 @@ import * as RejoinVote from "./core/RejoinVote";
 import * as SendouQMatch from "./core/SendouQMatch";
 import * as SkillDifference from "./core/SkillDifference";
 import { calculateMatchSkills } from "./core/skills.server";
+import * as GroupMatchContinueVoteRepository from "./GroupMatchContinueVoteRepository.server";
 import * as MatchSkillRepository from "./MatchSkillRepository.server";
 import * as ReportedWeaponRepository from "./ReportedWeaponRepository.server";
 
 const CHAT_ROOM_LIFESPAN_HOURS = 24;
+
+type FoundMatch = NonNullable<Awaited<ReturnType<typeof findById>>>;
+
+interface UserSeason {
+	userId: number;
+	season: number;
+}
+
+interface SeasonResultsArgs extends UserSeason {
+	source?: SeasonResultSource;
+}
 
 /** Whether a GroupMatch with the given id exists. */
 export async function exists(id: number) {
@@ -84,8 +98,6 @@ export async function findChatRoomIdById(id: number) {
 
 /** Matches owning the given chat rooms, with both groups' members' user ids. */
 export async function findAllByChatRoomIds(chatRoomIds: number[]) {
-	if (chatRoomIds.length === 0) return [];
-
 	return db
 		.selectFrom("GroupMatch")
 		.select((eb) => [
@@ -95,20 +107,7 @@ export async function findAllByChatRoomIds(chatRoomIds: number[]) {
 				eb
 					.selectFrom("GroupMember")
 					.select("GroupMember.userId")
-					.where((inner) =>
-						inner.or([
-							inner(
-								"GroupMember.groupId",
-								"=",
-								inner.ref("GroupMatch.alphaGroupId"),
-							),
-							inner(
-								"GroupMember.groupId",
-								"=",
-								inner.ref("GroupMatch.bravoGroupId"),
-							),
-						]),
-					),
+					.where(isMemberOfMatch),
 			).as("members"),
 		])
 		.where("GroupMatch.chatRoomId", "in", chatRoomIds)
@@ -265,7 +264,7 @@ function skillDifferences(match: {
 /** Whether the match's skills have been calculated, i.e. it can no longer be edited. */
 function isLockedSubquery(
 	eb: ExpressionBuilder<DB, "GroupMatch">,
-	matchId: number,
+	matchId: number | Expression<number>,
 ) {
 	return eb.exists(
 		eb
@@ -335,19 +334,14 @@ function groupWithTeamAndMembers(
 				jsonObjectFrom(
 					groupEb
 						.selectFrom("AllTeam")
-						.leftJoin(
-							"UserSubmittedImage",
-							"AllTeam.avatarImgId",
-							"UserSubmittedImage.id",
-						)
 						.select((teamEb) => [
 							"AllTeam.id",
 							"AllTeam.name",
 							"AllTeam.customUrl",
 							"AllTeam.mapModePreferences",
-							concatUserSubmittedImagePrefix(
-								teamEb.ref("UserSubmittedImage.url"),
-							).as("avatarUrl"),
+							submittedImageUrl(teamEb.ref("AllTeam.avatarImgId")).as(
+								"avatarUrl",
+							),
 						])
 						.where("AllTeam.id", "=", groupEb.ref("Group.teamId")),
 				).as("team"),
@@ -397,32 +391,22 @@ function groupWithTeamAndMembers(
 }
 
 /** Page count of a user's season results, counting SendouQ matches, ranked tournaments or both per `source`. */
-export async function countSeasonResultPagesByUserId({
-	userId,
-	season,
-	source = "ALL",
-}: {
-	userId: number;
-	season: number;
-	source?: SeasonResultSource;
-}): Promise<number> {
+export async function countSeasonResultPagesByUserId(
+	args: SeasonResultsArgs,
+): Promise<number> {
 	const row = await db
 		.selectFrom("Skill")
-		.select(({ fn }) => [fn.countAll().as("count")])
-		.where((eb) => isSeasonResult(eb, { userId, season, source }))
+		.select(({ fn }) => fn.countAll<number>().as("count"))
+		.where((eb) => isSeasonResult(eb, args))
 		.executeTakeFirstOrThrow();
 
-	return Math.ceil((row.count as number) / MATCHES_PER_SEASONS_PAGE);
+	return Math.ceil(row.count / MATCHES_PER_SEASONS_PAGE);
 }
 
 /** The user's Skill rows of the season that are results of `source`. */
 const isSeasonResult = (
 	eb: ExpressionBuilder<DB, "Skill">,
-	{
-		userId,
-		season,
-		source,
-	}: { userId: number; season: number; source: SeasonResultSource },
+	{ userId, season, source = "ALL" }: SeasonResultsArgs,
 ) =>
 	eb.and([
 		eb("Skill.userId", "=", userId),
@@ -587,13 +571,7 @@ const previousRatingColumns = (
 	] as const;
 
 /** User's Skill rows of the season, each carrying the rating it replaced. */
-const userSeasonSkills = ({
-	userId,
-	season,
-}: {
-	userId: number;
-	season: number;
-}) =>
+const userSeasonSkills = ({ userId, season }: UserSeason) =>
 	db
 		.selectFrom("Skill")
 		.select((eb) => [
@@ -630,13 +608,8 @@ export async function findSeasonResultsByUserId({
 	userId,
 	season,
 	page = 1,
-	source = "ALL",
-}: {
-	userId: number;
-	season: number;
-	page: number;
-	source?: SeasonResultSource;
-}) {
+	source,
+}: SeasonResultsArgs & { page: number }) {
 	const rows = await db
 		.with("userSkill", () => userSeasonSkills({ userId, season }))
 		.with("rosterSkill", (cte) =>
@@ -722,13 +695,8 @@ export async function findSeasonResultsByUserId({
 			if (row.groupMatch) {
 				return {
 					type: "GROUP_MATCH" as const,
-					...R.omit(row, [
-						"groupMatch",
-						"tournamentResult",
-						"spDiff",
-						"teamSp",
-						"teamSpDiff",
-					]),
+					id: row.id,
+					createdAt: row.createdAt,
 					groupMatch: {
 						...R.omit(row.groupMatch, [
 							"maps",
@@ -764,13 +732,8 @@ export async function findSeasonResultsByUserId({
 			if (row.tournamentResult) {
 				return {
 					type: "TOURNAMENT_RESULT" as const,
-					...R.omit(row, [
-						"groupMatch",
-						"tournamentResult",
-						"spDiff",
-						"teamSp",
-						"teamSpDiff",
-					]),
+					id: row.id,
+					createdAt: row.createdAt,
 					tournamentResult: {
 						...row.tournamentResult,
 						spDiff: row.spDiff,
@@ -794,16 +757,10 @@ export async function findSeasonResultsByUserId({
 export async function findSeasonDaySummariesByUserId({
 	userId,
 	season,
-	source = "ALL",
+	source,
 	dates,
 	timeZone = "UTC",
-}: {
-	userId: number;
-	season: number;
-	source?: SeasonResultSource;
-	dates: string[];
-	timeZone?: string;
-}) {
+}: SeasonResultsArgs & { dates: string[]; timeZone?: string }) {
 	const playedOn = (eb: ExpressionBuilder<DB, "Skill">) =>
 		dateInTimeZoneSql(seasonSetPlayedAt(eb), {
 			timeZone,
@@ -857,22 +814,7 @@ const groupMatchMapBalance = (
 		.selectFrom("GroupMatchMap")
 		.innerJoin("GroupMatch", "GroupMatch.id", "GroupMatchMap.matchId")
 		.innerJoin("GroupMember", (join) =>
-			join
-				.on("GroupMember.userId", "=", userId)
-				.on((onEb) =>
-					onEb.or([
-						onEb(
-							"GroupMember.groupId",
-							"=",
-							onEb.ref("GroupMatch.alphaGroupId"),
-						),
-						onEb(
-							"GroupMember.groupId",
-							"=",
-							onEb.ref("GroupMatch.bravoGroupId"),
-						),
-					]),
-				),
+			join.on("GroupMember.userId", "=", userId).on(isMemberOfMatch),
 		)
 		.select(({ fn, eb: mapEb }) =>
 			fn
@@ -896,23 +838,13 @@ const groupMatchMapBalance = (
 export async function findSeasonCanceledMatchesByUserId({
 	userId,
 	season,
-}: {
-	userId: number;
-	season: number;
-}) {
+}: UserSeason) {
 	const { starts, ends } = Seasons.nthToReportingDateRange(season);
 
 	return db
 		.selectFrom("GroupMember")
 		.innerJoin("Group", "GroupMember.groupId", "Group.id")
-		.innerJoin("GroupMatch", (join) =>
-			join.on((eb) =>
-				eb.or([
-					eb("GroupMatch.alphaGroupId", "=", eb.ref("Group.id")),
-					eb("GroupMatch.bravoGroupId", "=", eb.ref("Group.id")),
-				]),
-			),
-		)
+		.innerJoin("GroupMatch", (join) => join.on(isGroupOfMatch))
 		.innerJoin("Skill", (join) =>
 			join
 				.onRef("GroupMatch.id", "=", "Skill.groupMatchId")
@@ -1126,18 +1058,11 @@ export function insert({
 
 		await snapshotTiers(tiers, trx);
 
-		await SQGroupRepository.syncTeamId(alphaGroupId, trx);
-		await SQGroupRepository.syncTeamId(bravoGroupId, trx);
-
-		// both groups are locked into this match, so anything pending is moot
-		await SQGroupRepository.deleteLikesAndSuggestionsByGroupId(
-			alphaGroupId,
-			trx,
-		);
-		await SQGroupRepository.deleteLikesAndSuggestionsByGroupId(
-			bravoGroupId,
-			trx,
-		);
+		for (const groupId of [alphaGroupId, bravoGroupId]) {
+			await SQGroupRepository.syncTeamId(groupId, trx);
+			// both groups are locked into this match, so anything pending is moot
+			await SQGroupRepository.deleteLikesAndSuggestionsByGroupId(groupId, trx);
+		}
 
 		if (typeof readyCheckId === "number") {
 			await SQGroupRepository.deleteReadyCheck(
@@ -1275,19 +1200,10 @@ export async function staffCancelMatch(
 			})
 			.where("matchId", "=", matchId)
 			.execute();
-		await SQGroupRepository.setAsInactive(match.groupAlpha.id, trx);
-		await SQGroupRepository.setAsInactive(match.groupBravo.id, trx);
+		await setGroupsAsInactive(match, trx);
 		await lockMatchWithoutSkillChange(match, trx);
-		await trx
-			.updateTable("GroupMatch")
-			.set({ cancelRequestedByUserId: null })
-			.where("id", "=", matchId)
-			.execute();
 		// a pending cancel request's report is one-sided, staff canceling overrides it
-		await trx
-			.deleteFrom("GroupMatchCancelReport")
-			.where("groupMatchId", "=", matchId)
-			.execute();
+		await deleteCancelRequest(matchId, trx);
 	});
 
 	return { status: "CANCEL_CONFIRMED" };
@@ -1312,13 +1228,11 @@ export async function requestCancelMatch({
 	const match = await findById(matchId);
 	invariant(match, "Match not found");
 
-	const requesterGroupId = buildMembers(match).find(
-		(m) => m.id === requestedByUserId,
-	)?.groupId;
+	const requesterGroupId = findGroupOf(match, requestedByUserId)?.id;
 	invariant(requesterGroupId, "Requester is not a member of any group");
 
 	return db.transaction().execute<RequestCancelResult>(async (trx) => {
-		const cancelState = await findCancelState(matchId, trx);
+		const cancelState = await findLockState(matchId, trx);
 
 		if (cancelState.isLocked) {
 			return { status: "ALREADY_LOCKED" };
@@ -1368,15 +1282,11 @@ export async function acceptCancelMatch({
 	const match = await findById(matchId);
 	invariant(match, "Match not found");
 
-	const members = buildMembers(match);
-
-	const accepterGroupId = members.find(
-		(m) => m.id === acceptedByUserId,
-	)?.groupId;
+	const accepterGroupId = findGroupOf(match, acceptedByUserId)?.id;
 	invariant(accepterGroupId, "Accepter is not a member of any group");
 
 	return db.transaction().execute<AcceptCancelResult>(async (trx) => {
-		const cancelState = await findCancelState(matchId, trx);
+		const cancelState = await findLockState(matchId, trx);
 
 		if (cancelState.isLocked) {
 			return { status: "ALREADY_LOCKED" };
@@ -1386,9 +1296,10 @@ export async function acceptCancelMatch({
 			return { status: "NO_CANCEL_REQUEST" };
 		}
 
-		const requesterGroupId = members.find(
-			(m) => m.id === cancelState.cancelRequestedByUserId,
-		)?.groupId;
+		const requesterGroupId = findGroupOf(
+			match,
+			cancelState.cancelRequestedByUserId,
+		)?.id;
 		invariant(requesterGroupId, "Requester is not a member of any group");
 
 		if (accepterGroupId === requesterGroupId) {
@@ -1451,28 +1362,18 @@ export async function refuseCancelMatch({
 		return { status: "NO_CANCEL_REQUEST" };
 	}
 
-	const members = buildMembers(match);
-	const requesterGroupId = members.find(
-		(m) => m.id === match.cancelRequestedByUserId,
-	)?.groupId;
-	const refuserGroupId = members.find((m) => m.id === refusedByUserId)?.groupId;
+	const requesterGroupId = findGroupOf(
+		match,
+		match.cancelRequestedByUserId,
+	)?.id;
+	const refuserGroupId = findGroupOf(match, refusedByUserId)?.id;
 	invariant(refuserGroupId, "Refuser is not a member of any group");
 
 	if (refuserGroupId === requesterGroupId) {
 		return { status: "NOT_ALLOWED" };
 	}
 
-	await db.transaction().execute(async (trx) => {
-		await trx
-			.updateTable("GroupMatch")
-			.set({ cancelRequestedByUserId: null })
-			.where("id", "=", matchId)
-			.execute();
-		await trx
-			.deleteFrom("GroupMatchCancelReport")
-			.where("groupMatchId", "=", matchId)
-			.execute();
-	});
+	await db.transaction().execute((trx) => deleteCancelRequest(matchId, trx));
 
 	return { status: "REFUSED" };
 }
@@ -1512,18 +1413,14 @@ export async function reportMapWinner({
 		return { status: "INVALID_WINNER" };
 	}
 
-	const {
-		mapsToWin,
-		alphaWins: existingAlphaWins,
-		bravoWins: existingBravoWins,
-		isDecisive: scoreAlreadyDecisive,
-	} = SendouQMatch.score(match);
+	const { mapsToWin, alphaWins, bravoWins, isDecisive } =
+		SendouQMatch.score(match);
 
 	const actualReportedCount = match.mapList.filter(
 		(m) => m.winnerGroupId !== null,
 	).length;
 
-	if (scoreAlreadyDecisive) {
+	if (isDecisive) {
 		// one behind = the other team reported the deciding map at the same time
 		const isReportFromBeforeDecidingMap =
 			reportedCount === actualReportedCount - 1;
@@ -1538,8 +1435,6 @@ export async function reportMapWinner({
 			match,
 			winnerId,
 			reportedByUserId,
-			existingAlphaWins,
-			mapsToWin,
 			confirmingReportedAt,
 			isStaffReport,
 		});
@@ -1552,53 +1447,42 @@ export async function reportMapWinner({
 	const currentMap = match.mapList.find((m) => m.winnerGroupId === null);
 	invariant(currentMap, "No unreported map found");
 
-	const alphaWins =
-		existingAlphaWins + (winnerId === match.groupAlpha.id ? 1 : 0);
-	const bravoWins =
-		existingBravoWins + (winnerId === match.groupBravo.id ? 1 : 0);
-	const matchIsOver = alphaWins >= mapsToWin || bravoWins >= mapsToWin;
+	const mapReport = {
+		mapId: currentMap.id,
+		winnerGroupId: winnerId,
+		reportedByUserId,
+	};
+	const winnerPreviousWins =
+		winnerId === match.groupAlpha.id ? alphaWins : bravoWins;
+	const matchIsOver = winnerPreviousWins + 1 >= mapsToWin;
 
 	// Non-final map: report and continue
 	if (!matchIsOver) {
-		await db
-			.updateTable("GroupMatchMap")
-			.set({
-				winnerGroupId: winnerId,
-				reportedAt: databaseTimestampNow(),
-				reportedByUserId,
-			})
-			.where("id", "=", currentMap.id)
-			.execute();
+		await updateMapWinner(mapReport);
 		return { status: "MAP_REPORTED" };
 	}
 
 	// Set-ending map reported by staff: auto-finalize (no awaiting confirmation)
 	if (isStaffReport) {
-		return handleStaffFinalization({
+		const finalized = await finalizeMatch({
 			match,
-			currentMap,
-			winnerId,
-			reportedByUserId,
+			winnerGroupId: winnerId,
+			confirmedByUserId: reportedByUserId,
+			preFinalize: async (trx) => {
+				await updateMapWinner(mapReport, trx);
+				await setGroupsAsInactive(match, trx);
+			},
 		});
+
+		return { status: finalized ? "MATCH_FINALIZED" : "ALREADY_LOCKED" };
 	}
 
 	// Set-ending map: first report, await confirmation from other team
-	const members = buildMembers(match);
-	const reporterGroupId = members.find(
-		(m) => m.id === reportedByUserId,
-	)?.groupId;
+	const reporterGroupId = findGroupOf(match, reportedByUserId)?.id;
 	invariant(reporterGroupId, "Reporter is not a member of any group");
 
 	await db.transaction().execute(async (trx) => {
-		await trx
-			.updateTable("GroupMatchMap")
-			.set({
-				winnerGroupId: winnerId,
-				reportedAt: databaseTimestampNow(),
-				reportedByUserId,
-			})
-			.where("id", "=", currentMap.id)
-			.execute();
+		await updateMapWinner(mapReport, trx);
 		await SQGroupRepository.setAsInactive(reporterGroupId, trx);
 	});
 
@@ -1609,25 +1493,17 @@ async function handleMatchConfirmation({
 	match,
 	winnerId,
 	reportedByUserId,
-	existingAlphaWins,
-	mapsToWin,
 	confirmingReportedAt,
 	isStaffReport,
 }: {
-	match: NonNullable<Awaited<ReturnType<typeof findById>>>;
+	match: FoundMatch;
 	winnerId: number;
 	reportedByUserId: number;
-	existingAlphaWins: number;
-	mapsToWin: number;
 	confirmingReportedAt?: number;
 	isStaffReport?: boolean;
 }): Promise<ReportMapWinnerResult> {
-	const members = buildMembers(match);
-
 	// Find the deciding map (last map with a winner)
-	const decidingMap = match.mapList
-		.toReversed()
-		.find((m) => m.winnerGroupId !== null);
+	const decidingMap = match.mapList.findLast((m) => m.winnerGroupId !== null);
 	invariant(decidingMap, "No deciding map found");
 
 	if (
@@ -1637,9 +1513,10 @@ async function handleMatchConfirmation({
 		return { status: "STALE" };
 	}
 
-	const originalReporterGroupId = decidingMap.reportedByUserId
-		? members.find((m) => m.id === decidingMap.reportedByUserId)?.groupId
-		: undefined;
+	const originalReporterGroupId = findGroupOf(
+		match,
+		decidingMap.reportedByUserId,
+	)?.id;
 
 	// Staff confirms on behalf of the non-reporting team; their group is the one
 	// still ACTIVE and needs to be deactivated when the match finalizes.
@@ -1647,7 +1524,7 @@ async function handleMatchConfirmation({
 		? originalReporterGroupId === match.groupAlpha.id
 			? match.groupBravo.id
 			: match.groupAlpha.id
-		: members.find((m) => m.id === reportedByUserId)?.groupId;
+		: findGroupOf(match, reportedByUserId)?.id;
 	invariant(groupToDeactivate, "Reporter is not a member of any group");
 
 	if (!isStaffReport) {
@@ -1666,85 +1543,27 @@ async function handleMatchConfirmation({
 	}
 
 	// Other team confirms the score — finalize
-	const winnerGroupId =
-		existingAlphaWins >= mapsToWin ? match.groupAlpha.id : match.groupBravo.id;
-	const loserGroupId =
-		existingAlphaWins >= mapsToWin ? match.groupBravo.id : match.groupAlpha.id;
-
 	const finalized = await finalizeMatch({
 		match,
-		winnerGroupId,
-		loserGroupId,
+		winnerGroupId: decisiveWinnerGroupId(match),
 		confirmedByUserId: reportedByUserId,
 		preFinalize: (trx) =>
 			SQGroupRepository.setAsInactive(groupToDeactivate, trx),
 	});
 
-	if (!finalized) {
-		return { status: "ALREADY_LOCKED" };
-	}
-
-	return { status: "MATCH_FINALIZED" };
-}
-
-async function handleStaffFinalization({
-	match,
-	currentMap,
-	winnerId,
-	reportedByUserId,
-}: {
-	match: NonNullable<Awaited<ReturnType<typeof findById>>>;
-	currentMap: NonNullable<
-		Awaited<ReturnType<typeof findById>>
-	>["mapList"][number];
-	winnerId: number;
-	reportedByUserId: number;
-}): Promise<ReportMapWinnerResult> {
-	const winnerGroupId = winnerId;
-	const loserGroupId =
-		winnerId === match.groupAlpha.id
-			? match.groupBravo.id
-			: match.groupAlpha.id;
-
-	const finalized = await finalizeMatch({
-		match,
-		winnerGroupId,
-		loserGroupId,
-		confirmedByUserId: reportedByUserId,
-		preFinalize: async (trx) => {
-			await trx
-				.updateTable("GroupMatchMap")
-				.set({
-					winnerGroupId,
-					reportedAt: databaseTimestampNow(),
-					reportedByUserId,
-				})
-				.where("id", "=", currentMap.id)
-				.execute();
-			await SQGroupRepository.setAsInactive(match.groupAlpha.id, trx);
-			await SQGroupRepository.setAsInactive(match.groupBravo.id, trx);
-		},
-	});
-
-	if (!finalized) {
-		return { status: "ALREADY_LOCKED" };
-	}
-
-	return { status: "MATCH_FINALIZED" };
+	return { status: finalized ? "MATCH_FINALIZED" : "ALREADY_LOCKED" };
 }
 
 async function finalizeMatch({
 	match,
 	winnerGroupId,
-	loserGroupId,
 	confirmedByUserId,
 	preFinalize,
 }: {
-	match: NonNullable<Awaited<ReturnType<typeof findById>>>;
+	match: FoundMatch;
 	winnerGroupId: number;
-	loserGroupId: number;
 	confirmedByUserId: number | null;
-	preFinalize?: (trx: Transaction<DB>) => Promise<unknown>;
+	preFinalize: (trx: Transaction<DB>) => Promise<unknown>;
 }) {
 	// the match belongs to the season it was created in, not to whichever season
 	// is open when it happens to be reported (up to 25h later, see Seasons)
@@ -1753,24 +1572,22 @@ async function finalizeMatch({
 	)?.nth;
 	invariant(typeof season === "number", `No season for match ${match.id}`);
 
+	const [winner, loser] =
+		match.groupAlpha.id === winnerGroupId
+			? [match.groupAlpha, match.groupBravo]
+			: [match.groupBravo, match.groupAlpha];
 	const newSkills = await calculateMatchSkills({
 		groupMatchId: match.id,
 		season,
-		winner: (match.groupAlpha.id === winnerGroupId
-			? match.groupAlpha
-			: match.groupBravo
-		).members.map((m) => m.id),
-		loser: (match.groupAlpha.id === loserGroupId
-			? match.groupAlpha
-			: match.groupBravo
-		).members.map((m) => m.id),
+		winner: winner.members.map((m) => m.id),
+		loser: loser.members.map((m) => m.id),
 	});
 
 	return db.transaction().execute(async (trx) => {
 		const { isLocked, confirmedAt } = await findLockState(match.id, trx);
 		if (isLocked || confirmedAt) return false;
 
-		if (preFinalize) await preFinalize(trx);
+		await preFinalize(trx);
 		await ChatRepository.updateRoomsInactive([match.chatRoomId], true, trx);
 		await trx
 			.updateTable("GroupMatch")
@@ -1792,12 +1609,13 @@ async function finalizeMatch({
 	});
 }
 
-/** Lock state read inside the finalizing transaction so concurrent confirmations can't both finalize. */
+/** Lock and cancel request state read inside the writing transaction so concurrent requests can't both pass the guards. */
 function findLockState(matchId: number, trx: Transaction<DB>) {
 	return trx
 		.selectFrom("GroupMatch")
 		.select((eb) => [
 			"GroupMatch.confirmedAt",
+			"GroupMatch.cancelRequestedByUserId",
 			isLockedSubquery(eb, matchId).as("isLocked"),
 		])
 		.where("GroupMatch.id", "=", matchId)
@@ -1815,26 +1633,12 @@ export function findUnfinishedMatchesCreatedBefore(cutoff: Date) {
 				eb
 					.selectFrom("GroupMember")
 					.select("GroupMember.userId")
-					.where((wb) =>
-						wb.or([
-							wb("GroupMember.groupId", "=", wb.ref("GroupMatch.alphaGroupId")),
-							wb("GroupMember.groupId", "=", wb.ref("GroupMatch.bravoGroupId")),
-						]),
-					),
+					.where(isMemberOfMatch),
 			).as("members"),
 		])
 		.where("GroupMatch.confirmedAt", "is", null)
 		.where("GroupMatch.createdAt", "<", dateToDatabaseTimestamp(cutoff))
-		.where((eb) =>
-			eb.not(
-				eb.exists(
-					eb
-						.selectFrom("Skill")
-						.select("Skill.id")
-						.whereRef("Skill.groupMatchId", "=", "GroupMatch.id"),
-				),
-			),
-		)
+		.where((eb) => eb.not(isLockedSubquery(eb, eb.ref("GroupMatch.id"))))
 		.execute();
 }
 
@@ -1854,17 +1658,14 @@ export async function resolveUnfinishedMatch(
 		return { status: "ALREADY_LOCKED" };
 	}
 
-	const { mapsToWin, alphaWins, isDecisive } = SendouQMatch.score(match);
-
-	if (!isDecisive) {
+	if (!SendouQMatch.score(match).isDecisive) {
 		await db.transaction().execute(async (trx) => {
 			await trx
 				.updateTable("GroupMatchMap")
 				.set({ winnerGroupId: null })
 				.where("matchId", "=", matchId)
 				.execute();
-			await SQGroupRepository.setAsInactive(match.groupAlpha.id, trx);
-			await SQGroupRepository.setAsInactive(match.groupBravo.id, trx);
+			await setGroupsAsInactive(match, trx);
 			await lockMatchWithoutSkillChange(match, trx);
 			await trx
 				.updateTable("GroupMatch")
@@ -1875,27 +1676,14 @@ export async function resolveUnfinishedMatch(
 		return { status: "CANCELED" };
 	}
 
-	const winnerGroupId =
-		alphaWins >= mapsToWin ? match.groupAlpha.id : match.groupBravo.id;
-	const loserGroupId =
-		alphaWins >= mapsToWin ? match.groupBravo.id : match.groupAlpha.id;
-
 	const finalized = await finalizeMatch({
 		match,
-		winnerGroupId,
-		loserGroupId,
+		winnerGroupId: decisiveWinnerGroupId(match),
 		confirmedByUserId: null,
-		preFinalize: async (trx) => {
-			await SQGroupRepository.setAsInactive(match.groupAlpha.id, trx);
-			await SQGroupRepository.setAsInactive(match.groupBravo.id, trx);
-		},
+		preFinalize: (trx) => setGroupsAsInactive(match, trx),
 	});
 
-	if (!finalized) {
-		return { status: "ALREADY_LOCKED" };
-	}
-
-	return { status: "CONFIRMED" };
+	return { status: finalized ? "CONFIRMED" : "ALREADY_LOCKED" };
 }
 
 export async function undoMatchReport({
@@ -1921,23 +1709,17 @@ export async function undoMatchReport({
 	const decidingMapIndex = match.mapList.findLastIndex(
 		(m) => m.winnerGroupId !== null,
 	);
-	const decidingMap =
-		decidingMapIndex === -1 ? undefined : match.mapList[decidingMapIndex];
+	const decidingMap = match.mapList[decidingMapIndex];
 	invariant(decidingMap, "No deciding map found");
 
 	if (!decidingMap.reportedByUserId) {
 		return { status: "NOT_ALLOWED" };
 	}
 
-	const members = buildMembers(match);
-	const requesterGroupId = members.find(
-		(m) => m.id === requestedByUserId,
-	)?.groupId;
-	const reporterGroupId = members.find(
-		(m) => m.id === decidingMap.reportedByUserId,
-	)?.groupId;
+	const requesterGroup = findGroupOf(match, requestedByUserId);
+	const reporterGroup = findGroupOf(match, decidingMap.reportedByUserId);
 
-	if (!isStaff && requesterGroupId !== reporterGroupId) {
+	if (!isStaff && requesterGroup !== reporterGroup) {
 		return { status: "NOT_ALLOWED" };
 	}
 
@@ -1947,23 +1729,7 @@ export async function undoMatchReport({
 			.set({ winnerGroupId: null, reportedAt: null, reportedByUserId: null })
 			.where("id", "=", decidingMap.id)
 			.execute();
-
-		await ReportedWeaponRepository.deleteByMapIndex(
-			{ matchId, mapIndex: decidingMapIndex },
-			trx,
-		);
-		await ScannerIngestRepository.deleteLinksByGroupMatchMapId(
-			decidingMap.id,
-			trx,
-		);
-
-		await trx
-			.deleteFrom("GroupMatchContinueVote")
-			.where("GroupMatchContinueVote.groupId", "in", [
-				match.groupAlpha.id,
-				match.groupBravo.id,
-			])
-			.execute();
+		await deletePlayedMapData({ match, mapIndex: decidingMapIndex }, trx);
 	});
 
 	return { status: "SUCCESS" };
@@ -2005,35 +1771,10 @@ export async function undoMapReport({
 			.set({ winnerGroupId: null })
 			.where("id", "=", targetMap.id)
 			.execute();
-
-		await ReportedWeaponRepository.deleteByMapIndex({ matchId, mapIndex }, trx);
-		await ScannerIngestRepository.deleteLinksByGroupMatchMapId(
-			targetMap.id,
-			trx,
-		);
-
-		await trx
-			.deleteFrom("GroupMatchContinueVote")
-			.where("GroupMatchContinueVote.groupId", "in", [
-				match.groupAlpha.id,
-				match.groupBravo.id,
-			])
-			.execute();
+		await deletePlayedMapData({ match, mapIndex }, trx);
 	});
 
 	return { status: "SUCCESS" };
-}
-
-/** Cancel request state read inside the writing transaction so concurrent requests can't both pass the guards. */
-function findCancelState(matchId: number, trx: Transaction<DB>) {
-	return trx
-		.selectFrom("GroupMatch")
-		.select((eb) => [
-			"GroupMatch.cancelRequestedByUserId",
-			isLockedSubquery(eb, matchId).as("isLocked"),
-		])
-		.where("GroupMatch.id", "=", matchId)
-		.executeTakeFirstOrThrow();
 }
 
 /**
@@ -2048,7 +1789,7 @@ async function recordAgreedNominationNoVote(
 		requesterGroupId,
 		accepterNominatedUserIds,
 	}: {
-		match: NonNullable<Awaited<ReturnType<typeof findById>>>;
+		match: FoundMatch;
 		requesterGroupId: number;
 		accepterNominatedUserIds: number[];
 	},
@@ -2070,44 +1811,31 @@ async function recordAgreedNominationNoVote(
 		requesterNominations.map((nomination) => nomination.userId),
 		accepterNominatedUserIds,
 	]);
-	const blamedGroup = [match.groupAlpha, match.groupBravo].find((group) =>
-		group.members.some((member) => member.id === agreedUserId),
-	);
+	const blamedGroup = findGroupOf(match, agreedUserId);
 
 	if (agreedUserId === null || !blamedGroup?.matchmade) return;
 
-	await trx
-		.insertInto("GroupMatchContinueVote")
-		.values({
-			groupId: blamedGroup.id,
-			userId: agreedUserId,
-			isContinuing: 0,
-		})
-		.onConflict((oc) =>
-			oc.columns(["groupId", "userId"]).doUpdateSet({ isContinuing: 0 }),
-		)
-		.execute();
+	await GroupMatchContinueVoteRepository.upsertAll(
+		{
+			voters: [{ groupId: blamedGroup.id, userId: agreedUserId }],
+			isContinuing: false,
+		},
+		trx,
+	);
 }
 
 async function insertCancelReport(
 	{
-		groupMatchId,
-		groupId,
-		authorUserId,
-		reason,
 		nominatedUserIds,
-	}: {
-		groupMatchId: number;
-		groupId: number;
-		authorUserId: number;
-		reason: string;
+		...args
+	}: TablesInsertable["GroupMatchCancelReport"] & {
 		nominatedUserIds: number[];
 	},
 	trx: Transaction<DB>,
 ) {
 	const report = await trx
 		.insertInto("GroupMatchCancelReport")
-		.values({ groupMatchId, groupId, authorUserId, reason })
+		.values(args)
 		.returning("id")
 		.executeTakeFirstOrThrow();
 
@@ -2122,17 +1850,75 @@ async function insertCancelReport(
 		.execute();
 }
 
-function buildMembers(
-	match: NonNullable<Awaited<ReturnType<typeof findById>>>,
+/** Clears the match's pending cancel request along with the report made with it. */
+async function deleteCancelRequest(matchId: number, trx: Transaction<DB>) {
+	await trx
+		.updateTable("GroupMatch")
+		.set({ cancelRequestedByUserId: null })
+		.where("id", "=", matchId)
+		.execute();
+	await trx
+		.deleteFrom("GroupMatchCancelReport")
+		.where("groupMatchId", "=", matchId)
+		.execute();
+}
+
+function updateMapWinner(
+	{
+		mapId,
+		winnerGroupId,
+		reportedByUserId,
+	}: { mapId: number; winnerGroupId: number; reportedByUserId: number },
+	trx?: Transaction<DB>,
 ) {
-	return [
-		...match.groupAlpha.members.map((m) => ({
-			...m,
-			groupId: match.groupAlpha.id,
-		})),
-		...match.groupBravo.members.map((m) => ({
-			...m,
-			groupId: match.groupBravo.id,
-		})),
-	];
+	return (trx ?? db)
+		.updateTable("GroupMatchMap")
+		.set({
+			winnerGroupId,
+			reportedAt: databaseTimestampNow(),
+			reportedByUserId,
+		})
+		.where("id", "=", mapId)
+		.execute();
+}
+
+/** Deletes what a map's report led to (weapons, scanned game links, continue votes), for when it is undone. */
+async function deletePlayedMapData(
+	{ match, mapIndex }: { match: FoundMatch; mapIndex: number },
+	trx: Transaction<DB>,
+) {
+	await ReportedWeaponRepository.deleteByMapIndex(
+		{ matchId: match.id, mapIndex },
+		trx,
+	);
+	await ScannerIngestRepository.deleteLinksByGroupMatchMapId(
+		match.mapList[mapIndex].id,
+		trx,
+	);
+	await trx
+		.deleteFrom("GroupMatchContinueVote")
+		.where("GroupMatchContinueVote.groupId", "in", [
+			match.groupAlpha.id,
+			match.groupBravo.id,
+		])
+		.execute();
+}
+
+async function setGroupsAsInactive(match: FoundMatch, trx: Transaction<DB>) {
+	await SQGroupRepository.setAsInactive(match.groupAlpha.id, trx);
+	await SQGroupRepository.setAsInactive(match.groupBravo.id, trx);
+}
+
+/** Winner of a match whose score is decisive. */
+function decisiveWinnerGroupId(match: FoundMatch) {
+	const { alphaWins, mapsToWin } = SendouQMatch.score(match);
+
+	return alphaWins >= mapsToWin ? match.groupAlpha.id : match.groupBravo.id;
+}
+
+/** The group the user plays the match in, `undefined` if in neither. */
+function findGroupOf(match: FoundMatch, userId: number | null) {
+	return [match.groupAlpha, match.groupBravo].find((group) =>
+		group.members.some((member) => member.id === userId),
+	);
 }

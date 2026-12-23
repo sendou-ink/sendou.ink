@@ -9,8 +9,8 @@ import { invariant } from "~/utils/invariant";
 import {
 	calendarEventStartTime,
 	commonUserMembersAgg,
-	concatUserSubmittedImagePrefix,
 	matchProfileWeapons,
+	submittedImageUrl,
 	tournamentLogoWithDefault,
 } from "~/utils/kysely.server";
 import {
@@ -76,33 +76,16 @@ export function insertSubPost(
  * note.
  */
 export async function findLookingTeamsByTournamentId(tournamentId: number) {
-	const rows = await db
-		.selectFrom("TournamentTeam")
-		.innerJoin(
-			"TournamentTeamMember",
-			"TournamentTeamMember.tournamentTeamId",
-			"TournamentTeam.id",
-		)
-		.innerJoin("User", "User.id", "TournamentTeamMember.userId")
-		.leftJoin("PlusTier", "PlusTier.userId", "User.id")
-		.leftJoin(
-			"UserSubmittedImage",
-			"UserSubmittedImage.id",
-			"TournamentTeam.avatarImgId",
-		)
-		.select(({ eb }) => [
-			"TournamentTeam.id",
+	const rows = await lfgTeamsQuery(tournamentId)
+		.select((eb) => [
 			"TournamentTeam.isPlaceholder",
 			"TournamentTeam.lfgNote as note",
 			"TournamentTeam.name as teamName",
-			concatUserSubmittedImagePrefix(eb.ref("UserSubmittedImage.url")).as(
+			submittedImageUrl(eb.ref("TournamentTeam.avatarImgId")).as(
 				"teamAvatarUrl",
 			),
-			lfgMembersAgg(eb).as("members"),
 		])
-		.where("TournamentTeam.tournamentId", "=", tournamentId)
 		.where("TournamentTeam.isLooking", "=", 1)
-		.groupBy("TournamentTeam.id")
 		.execute();
 
 	return rows.map((row) => {
@@ -130,26 +113,10 @@ export async function findLookingTeamsByTournamentId(tournamentId: number) {
  * and registered teams alike.
  */
 export async function findSubGroups(tournamentId: number) {
-	const rows = await db
-		.selectFrom("TournamentTeam")
-		.innerJoin(
-			"TournamentTeamMember",
-			"TournamentTeamMember.tournamentTeamId",
-			"TournamentTeam.id",
-		)
-		.innerJoin("User", "User.id", "TournamentTeamMember.userId")
-		.leftJoin("PlusTier", "PlusTier.userId", "User.id")
-		.select(({ eb }) => [
-			"TournamentTeam.id",
-			"TournamentTeam.lfgNote as message",
-			lfgMembersAgg(eb).as("members"),
-		])
-		.where("TournamentTeam.tournamentId", "=", tournamentId)
+	return lfgTeamsQuery(tournamentId)
+		.select("TournamentTeam.lfgNote as message")
 		.where(isOnSubListFilter)
-		.groupBy("TournamentTeam.id")
 		.execute();
-
-	return rows;
 }
 
 /** Is the user on the tournament's sub list, the one {@link findSubGroups} lists? */
@@ -194,25 +161,21 @@ export function mergeTeams({
 	requireInGameNames: boolean;
 }): Promise<number[]> {
 	return db.transaction().execute(async (trx) => {
-		const otherMembers = await trx
-			.selectFrom("TournamentTeamMember")
-			.select(["TournamentTeamMember.userId", "TournamentTeamMember.role"])
+		await trx
+			.updateTable("TournamentTeamMember")
+			.set((eb) => ({
+				role: eb
+					.case()
+					.when("TournamentTeamMember.role", "=", "OWNER")
+					.then(sql.lit<"MANAGER">("MANAGER"))
+					.else(eb.ref("TournamentTeamMember.role"))
+					.end(),
+				tournamentTeamId: survivingTeamId,
+				// reset so the merged-in members sort after the surviving team's original members
+				createdAt: databaseTimestampNow(),
+			}))
 			.where("TournamentTeamMember.tournamentTeamId", "=", otherTeamId)
 			.execute();
-
-		for (const member of otherMembers) {
-			await trx
-				.updateTable("TournamentTeamMember")
-				.set({
-					role: member.role === "OWNER" ? "MANAGER" : member.role,
-					tournamentTeamId: survivingTeamId,
-					// reset so the merged-in members sort after the surviving team's original members
-					createdAt: databaseTimestampNow(),
-				})
-				.where("TournamentTeamMember.tournamentTeamId", "=", otherTeamId)
-				.where("TournamentTeamMember.userId", "=", member.userId)
-				.execute();
-		}
 
 		if (requireInGameNames) {
 			await trx
@@ -458,18 +421,29 @@ function isOnSubListFilter(
 	]);
 }
 
-function lfgMembersAgg(
-	eb: ExpressionBuilder<DB, "User" | "TournamentTeamMember" | "PlusTier">,
-) {
-	return commonUserMembersAgg(eb, {
-		languages: eb.ref("User.languages"),
-		vc: eb.ref("User.vc"),
-		role: eb.ref("TournamentTeamMember.role"),
-		isStayAsSub: eb.ref("TournamentTeamMember.isStayAsSub"),
-		weapons: matchProfileWeapons(eb),
-		// both callers left join PlusTier which the signature can't express
-		plusTier: eb.ref("PlusTier.tier").$castTo<number | null>(),
-	});
+function lfgTeamsQuery(tournamentId: number) {
+	return db
+		.selectFrom("TournamentTeam")
+		.innerJoin(
+			"TournamentTeamMember",
+			"TournamentTeamMember.tournamentTeamId",
+			"TournamentTeam.id",
+		)
+		.innerJoin("User", "User.id", "TournamentTeamMember.userId")
+		.leftJoin("PlusTier", "PlusTier.userId", "User.id")
+		.select(({ eb }) => [
+			"TournamentTeam.id",
+			commonUserMembersAgg(eb, {
+				languages: eb.ref("User.languages"),
+				vc: eb.ref("User.vc"),
+				role: eb.ref("TournamentTeamMember.role"),
+				isStayAsSub: eb.ref("TournamentTeamMember.isStayAsSub"),
+				weapons: matchProfileWeapons(eb),
+				plusTier: eb.ref("PlusTier.tier"),
+			}).as("members"),
+		])
+		.where("TournamentTeam.tournamentId", "=", tournamentId)
+		.groupBy("TournamentTeam.id");
 }
 
 async function insertPlaceholderTeamTrx(

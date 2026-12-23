@@ -7,11 +7,7 @@ import type { DB, Tables } from "~/db/tables";
 import { actorId } from "~/features/auth/core/user.server";
 import * as ChatRepository from "~/features/chat/ChatRepository.server";
 import type { MapPool } from "~/features/map-list-generator/core/map-pool";
-import type {
-	ModeShort,
-	ModeWithStage,
-	StageId,
-} from "~/modules/in-game-lists/types";
+import type { ModeWithStage } from "~/modules/in-game-lists/types";
 import { RECENTLY_PLAYED_MAPS_WINDOW } from "~/modules/tournament-map-list-generator/constants";
 import { databaseTimestampNow, databaseTimestampToDate } from "~/utils/dates";
 import { shortNanoid } from "~/utils/id";
@@ -28,10 +24,14 @@ import { TOURNAMENT } from "./tournament-constants";
 const TEAM_CHAT_ROOM_LIFESPAN_DAYS = 7;
 const LEAGUE_TEAM_CHAT_ROOM_LIFESPAN_DAYS = 60;
 
+interface MemberInGameName {
+	tournamentTeamId: number;
+	userId: number;
+	inGameName: string;
+}
+
 /** Teams owning the given chat rooms, with their members' user ids and the tournament they belong to. */
 export async function findAllByChatRoomIds(chatRoomIds: number[]) {
-	if (chatRoomIds.length === 0) return [];
-
 	return db
 		.selectFrom("TournamentTeam")
 		.innerJoin("Tournament", "Tournament.id", "TournamentTeam.tournamentId")
@@ -67,8 +67,6 @@ export async function findAllByChatRoomIds(chatRoomIds: number[]) {
 
 /** Members of the given teams, one row per member. */
 export async function findAllMembersByTeamIds(tournamentTeamIds: number[]) {
-	if (tournamentTeamIds.length === 0) return [];
-
 	return db
 		.selectFrom("TournamentTeamMember")
 		.select([
@@ -130,33 +128,8 @@ const regOpenTournamentTeamsByJoinedUserId = (
 		)
 		.execute();
 
-export function updateMemberInGameName({
-	userId,
-	inGameName,
-	tournamentTeamId,
-}: {
-	userId: number;
-	inGameName: string;
-	tournamentTeamId: number;
-}) {
-	return db.transaction().execute(async (trx) => {
-		await trx
-			.updateTable("TournamentTeamMember")
-			.set({ inGameName })
-			.where("TournamentTeamMember.userId", "=", userId)
-			.where("TournamentTeamMember.tournamentTeamId", "=", tournamentTeamId)
-			.execute();
-
-		await TournamentAuditLogRepository.insert(
-			{
-				type: "UPDATE_IN_GAME_NAME",
-				tournamentTeamId,
-				subjectUserId: userId,
-				metadata: { inGameName },
-			},
-			trx,
-		);
-	});
+export function updateMemberInGameName(args: MemberInGameName) {
+	return db.transaction().execute((trx) => setMemberInGameName(args, trx));
 }
 
 /** Updates the acting user's in-game name in tournaments not yet started, returning the ids of those tournaments. */
@@ -571,29 +544,11 @@ export function upsertRegistration({
 		}
 
 		for (const userId of membersToRemove) {
-			await TournamentAuditLogRepository.insert(
-				{
-					type: "MEMBER_REMOVED",
-					tournamentTeamId: id,
-					subjectUserId: userId,
-				},
-				trx,
-			);
-
-			await trx
-				.deleteFrom("TournamentTeamMember")
-				.where("TournamentTeamMember.tournamentTeamId", "=", id)
-				.where("TournamentTeamMember.userId", "=", userId)
-				.execute();
+			await deleteMember({ tournamentTeamId: id, userId }, trx);
 		}
 
-		const isSub =
-			membersToAdd.length > 0 &&
-			(await registrationClosedNow(trx, tournamentId))
-				? 1
-				: 0;
-
 		if (membersToAdd.length > 0) {
+			const isSub = toDBBoolean(await registrationClosedNow(trx, tournamentId));
 			const members: Array<
 				Pick<
 					Tables["TournamentTeamMember"],
@@ -648,20 +603,8 @@ export function upsertRegistration({
 		}
 
 		for (const { userId, inGameName } of inGameNameUpdates) {
-			await trx
-				.updateTable("TournamentTeamMember")
-				.set({ inGameName })
-				.where("TournamentTeamMember.tournamentTeamId", "=", id)
-				.where("TournamentTeamMember.userId", "=", userId)
-				.execute();
-
-			await TournamentAuditLogRepository.insert(
-				{
-					type: "UPDATE_IN_GAME_NAME",
-					tournamentTeamId: id,
-					subjectUserId: userId,
-					metadata: { inGameName },
-				},
+			await setMemberInGameName(
+				{ tournamentTeamId: id, userId, inGameName },
 				trx,
 			);
 		}
@@ -867,8 +810,6 @@ export function updateAbDivisions(
 		for (const [abDivisionKey, tournamentTeams = []] of Object.entries(
 			grouped,
 		)) {
-			if (tournamentTeams.length === 0) continue;
-
 			await trx
 				.updateTable("TournamentTeam")
 				.set({
@@ -972,43 +913,11 @@ export function checkOut({
 
 /** Check-ins are kept so {@link undoDropOut} restores them, the brackets leave dropped teams out on their own. */
 export function dropOut(tournamentTeamId: number) {
-	return db.transaction().execute(async (trx) => {
-		await trx
-			.updateTable("TournamentTeam")
-			.set({
-				droppedOut: 1,
-			})
-			.where("id", "=", tournamentTeamId)
-			.execute();
-
-		await TournamentAuditLogRepository.insert(
-			{
-				type: "TEAM_DROPPED_OUT",
-				tournamentTeamId,
-			},
-			trx,
-		);
-	});
+	return updateDroppedOut(tournamentTeamId, true);
 }
 
 export function undoDropOut(tournamentTeamId: number) {
-	return db.transaction().execute(async (trx) => {
-		await trx
-			.updateTable("TournamentTeam")
-			.set({
-				droppedOut: 0,
-			})
-			.where("id", "=", tournamentTeamId)
-			.execute();
-
-		await TournamentAuditLogRepository.insert(
-			{
-				type: "TEAM_DROP_OUT_UNDONE",
-				tournamentTeamId,
-			},
-			trx,
-		);
-	});
+	return updateDroppedOut(tournamentTeamId, false);
 }
 
 /** @returns user ids whose chat room set changed, for `notifyRoomsChanged`, or `null` when the user is already on another team of the tournament and that isn't allowed. */
@@ -1035,20 +944,9 @@ export function join({
 		const roomsChangedUserIds: number[] = [];
 
 		if (previousTeamIdToDelete) {
-			await TournamentAuditLogRepository.insert(
-				{
-					type: "TEAM_UNREGISTERED",
-					tournamentTeamId: previousTeamIdToDelete,
-				},
-				trx,
-			);
 			roomsChangedUserIds.push(
-				...(await chatRoomMemberIds(previousTeamIdToDelete, trx)),
+				...(await deleteInTransaction(previousTeamIdToDelete, trx)),
 			);
-			await trx
-				.deleteFrom("TournamentTeam")
-				.where("TournamentTeam.id", "=", previousTeamIdToDelete)
-				.execute();
 		}
 
 		const newTeam = await trx
@@ -1104,24 +1002,9 @@ export function join({
 
 /** @returns user ids whose chat room set changed, for `notifyRoomsChanged`. */
 export function deleteById(tournamentTeamId: number): Promise<number[]> {
-	return db.transaction().execute(async (trx) => {
-		await TournamentAuditLogRepository.insert(
-			{
-				type: "TEAM_UNREGISTERED",
-				tournamentTeamId,
-			},
-			trx,
-		);
-
-		const roomsChangedUserIds = await chatRoomMemberIds(tournamentTeamId, trx);
-
-		await trx
-			.deleteFrom("TournamentTeam")
-			.where("TournamentTeam.id", "=", tournamentTeamId)
-			.execute();
-
-		return roomsChangedUserIds;
-	});
+	return db
+		.transaction()
+		.execute((trx) => deleteInTransaction(tournamentTeamId, trx));
 }
 
 /** Deletes the tournament's fake teams, the ones whose every member is a fake player (`User.isFakePlayer`). Resolves to how many were deleted. */
@@ -1156,16 +1039,14 @@ export function deleteFakeTeams(tournamentId: number) {
 			);
 		}
 
-		if (teams.length > 0) {
-			await trx
-				.deleteFrom("TournamentTeam")
-				.where(
-					"TournamentTeam.id",
-					"in",
-					teams.map((team) => team.id),
-				)
-				.execute();
-		}
+		await trx
+			.deleteFrom("TournamentTeam")
+			.where(
+				"TournamentTeam.id",
+				"in",
+				teams.map((team) => team.id),
+			)
+			.execute();
 
 		return teams.length;
 	});
@@ -1198,22 +1079,9 @@ export function updateOwner(args: {
 }
 
 export function leave({ teamId, userId }: { teamId: number; userId: number }) {
-	return db.transaction().execute(async (trx) => {
-		await TournamentAuditLogRepository.insert(
-			{
-				type: "MEMBER_REMOVED",
-				tournamentTeamId: teamId,
-				subjectUserId: userId,
-			},
-			trx,
-		);
-
-		await trx
-			.deleteFrom("TournamentTeamMember")
-			.where("TournamentTeamMember.tournamentTeamId", "=", teamId)
-			.where("TournamentTeamMember.userId", "=", userId)
-			.execute();
-	});
+	return db
+		.transaction()
+		.execute((trx) => deleteMember({ tournamentTeamId: teamId, userId }, trx));
 }
 
 export function upsertCounterpickMaps(args: {
@@ -1237,8 +1105,6 @@ async function replaceCounterpickMaps(
 		.deleteFrom("MapPoolMap")
 		.where("MapPoolMap.tournamentTeamId", "=", tournamentTeamId)
 		.execute();
-
-	if (mapPool.stageModePairs.length === 0) return;
 
 	await trx
 		.insertInto("MapPoolMap")
@@ -1293,8 +1159,6 @@ export function findAllRegistrationsByUserIds({
 	endsAt: number;
 	excludeTournamentId?: number;
 }) {
-	if (userIds.length === 0) return Promise.resolve([]);
-
 	return (
 		db
 			.selectFrom("CalendarEventDate")
@@ -1352,8 +1216,6 @@ export async function findInviteCodeById(tournamentTeamId: number) {
 
 /** Chat rooms of the given teams, left out for teams without one (only pickup teams formed via LFG have one). */
 export async function findAllChatRoomIdsByIds(tournamentTeamIds: number[]) {
-	if (tournamentTeamIds.length === 0) return [];
-
 	return db
 		.selectFrom("TournamentTeam")
 		.select(["TournamentTeam.id", "TournamentTeam.chatRoomId"])
@@ -1395,22 +1257,14 @@ export async function findMapPoolsByTeamIds(tournamentTeamIds: number[]) {
 		.$narrowType<{ tournamentTeamId: NotNull }>()
 		.execute();
 
-	const result = new Map<
-		number,
-		Array<{ mode: ModeShort; stageId: StageId }>
-	>();
-	for (const row of rows) {
-		const existing = result.get(row.tournamentTeamId);
-		if (existing) {
-			existing.push({ mode: row.mode, stageId: row.stageId });
-		} else {
-			result.set(row.tournamentTeamId, [
-				{ mode: row.mode, stageId: row.stageId },
-			]);
-		}
-	}
+	const rowsByTeamId = Map.groupBy(rows, (row) => row.tournamentTeamId);
 
-	return result;
+	return new Map(
+		Array.from(rowsByTeamId, ([teamId, teamRows]) => [
+			teamId,
+			teamRows.map(({ mode, stageId }) => ({ mode, stageId })),
+		]),
+	);
 }
 
 /** Each team's distinct recently played maps, most recent first, in the order of `teamIds`. */
@@ -1422,13 +1276,12 @@ export async function findRecentlyPlayedMapsByIds({
 	/** The match the maps are resolved for, left out so its own played games don't change the map list mid-set. */
 	excludeMatchId: number;
 }): Promise<[ModeWithStage[], ModeWithStage[]]> {
-	const teamOneMaps = await findTeamRecentMaps(teamIds[0], excludeMatchId);
-	const teamTwoMaps = await findTeamRecentMaps(teamIds[1], excludeMatchId);
-
-	return [teamOneMaps, teamTwoMaps];
+	return [
+		await findTeamRecentMaps(teamIds[0], excludeMatchId),
+		await findTeamRecentMaps(teamIds[1], excludeMatchId),
+	];
 }
 
-/** @returns the members who lose the room when the team is deleted, empty when the team has none. */
 /**
  * Gives the team its chat room once it has two members, lasting a week past the tournament's start (two months
  * for a league). Called after members are added.
@@ -1486,25 +1339,100 @@ export async function ensureChatRoom(
 	return members.map((member) => member.userId);
 }
 
+/** @returns the members who lose the room when the team is deleted, empty when the team has none. */
 async function chatRoomMemberIds(
 	tournamentTeamId: number,
 	trx: Transaction<DB>,
 ): Promise<number[]> {
-	const team = await trx
-		.selectFrom("TournamentTeam")
-		.select("TournamentTeam.chatRoomId")
-		.where("TournamentTeam.id", "=", tournamentTeamId)
-		.executeTakeFirst();
-
-	if (!team?.chatRoomId) return [];
-
 	const members = await trx
 		.selectFrom("TournamentTeamMember")
+		.innerJoin(
+			"TournamentTeam",
+			"TournamentTeam.id",
+			"TournamentTeamMember.tournamentTeamId",
+		)
 		.select("TournamentTeamMember.userId")
 		.where("TournamentTeamMember.tournamentTeamId", "=", tournamentTeamId)
+		.where("TournamentTeam.chatRoomId", "is not", null)
 		.execute();
 
 	return members.map((member) => member.userId);
+}
+
+function updateDroppedOut(tournamentTeamId: number, droppedOut: boolean) {
+	return db.transaction().execute(async (trx) => {
+		await trx
+			.updateTable("TournamentTeam")
+			.set({ droppedOut: toDBBoolean(droppedOut) })
+			.where("id", "=", tournamentTeamId)
+			.execute();
+
+		await TournamentAuditLogRepository.insert(
+			{
+				type: droppedOut ? "TEAM_DROPPED_OUT" : "TEAM_DROP_OUT_UNDONE",
+				tournamentTeamId,
+			},
+			trx,
+		);
+	});
+}
+
+/** See {@link deleteById}. */
+async function deleteInTransaction(
+	tournamentTeamId: number,
+	trx: Transaction<DB>,
+) {
+	await TournamentAuditLogRepository.insert(
+		{ type: "TEAM_UNREGISTERED", tournamentTeamId },
+		trx,
+	);
+
+	const roomsChangedUserIds = await chatRoomMemberIds(tournamentTeamId, trx);
+
+	await trx
+		.deleteFrom("TournamentTeam")
+		.where("TournamentTeam.id", "=", tournamentTeamId)
+		.execute();
+
+	return roomsChangedUserIds;
+}
+
+async function setMemberInGameName(
+	{ tournamentTeamId, userId, inGameName }: MemberInGameName,
+	trx: Transaction<DB>,
+) {
+	await trx
+		.updateTable("TournamentTeamMember")
+		.set({ inGameName })
+		.where("TournamentTeamMember.tournamentTeamId", "=", tournamentTeamId)
+		.where("TournamentTeamMember.userId", "=", userId)
+		.execute();
+
+	await TournamentAuditLogRepository.insert(
+		{
+			type: "UPDATE_IN_GAME_NAME",
+			tournamentTeamId,
+			subjectUserId: userId,
+			metadata: { inGameName },
+		},
+		trx,
+	);
+}
+
+async function deleteMember(
+	{ tournamentTeamId, userId }: { tournamentTeamId: number; userId: number },
+	trx: Transaction<DB>,
+) {
+	await TournamentAuditLogRepository.insert(
+		{ type: "MEMBER_REMOVED", tournamentTeamId, subjectUserId: userId },
+		trx,
+	);
+
+	await trx
+		.deleteFrom("TournamentTeamMember")
+		.where("TournamentTeamMember.tournamentTeamId", "=", tournamentTeamId)
+		.where("TournamentTeamMember.userId", "=", userId)
+		.execute();
 }
 
 async function setOwner(

@@ -1,6 +1,6 @@
 import type { Transaction } from "kysely";
 import { db } from "~/db/sql";
-import type { DB } from "~/db/tables";
+import type { DB, TablesInsertable } from "~/db/tables";
 import { actorId } from "~/features/auth/core/user.server";
 import { toDBBoolean } from "~/utils/sql";
 
@@ -9,11 +9,7 @@ export async function findAllByGroupIds(
 	groupIds: number[],
 	trx?: Transaction<DB>,
 ) {
-	if (groupIds.length === 0) return [];
-
-	const executor = trx ?? db;
-
-	const rows = await executor
+	const rows = await (trx ?? db)
 		.selectFrom("GroupMatchContinueVote")
 		.select([
 			"GroupMatchContinueVote.groupId",
@@ -32,44 +28,49 @@ export async function findAllByGroupIds(
 
 /** Records the user's continue vote. A no vote also clears the group's yes votes, cast for a size that no longer applies. */
 export async function castOwnVote(
+	{ groupId, isContinuing }: { groupId: number; isContinuing: boolean },
+	trx?: Transaction<DB>,
+): Promise<void> {
+	if (!trx) {
+		return db
+			.transaction()
+			.execute((newTrx) => castOwnVote({ groupId, isContinuing }, newTrx));
+	}
+
+	if (!isContinuing) {
+		// a yes vote is for a specific size: wanting to keep a full group is not
+		// wanting to continue with 3, so everyone revotes
+		await trx
+			.deleteFrom("GroupMatchContinueVote")
+			.where("GroupMatchContinueVote.groupId", "=", groupId)
+			.where("GroupMatchContinueVote.isContinuing", "=", 1)
+			.execute();
+	}
+
+	await upsertAll(
+		{ voters: [{ groupId, userId: actorId() }], isContinuing },
+		trx,
+	);
+}
+
+/** Records the same continue vote for each voter, replacing the one they had cast. */
+export async function upsertAll(
 	{
-		groupId,
+		voters,
 		isContinuing,
 	}: {
-		groupId: number;
+		voters: Array<
+			Pick<TablesInsertable["GroupMatchContinueVote"], "groupId" | "userId">
+		>;
 		isContinuing: boolean;
 	},
-	trx?: Transaction<DB>,
+	trx: Transaction<DB>,
 ) {
-	const userId = actorId();
-	const executor = trx ?? db;
-	const isContinuingValue = toDBBoolean(isContinuing);
+	const vote = { isContinuing: toDBBoolean(isContinuing) };
 
-	const runner = async (t: Transaction<DB>) => {
-		if (!isContinuing) {
-			// a yes vote is for a specific size: wanting to keep a full group is not
-			// wanting to continue with 3, so everyone revotes
-			await t
-				.deleteFrom("GroupMatchContinueVote")
-				.where("GroupMatchContinueVote.groupId", "=", groupId)
-				.where("GroupMatchContinueVote.isContinuing", "=", 1)
-				.execute();
-		}
-
-		await t
-			.insertInto("GroupMatchContinueVote")
-			.values({ groupId, userId, isContinuing: isContinuingValue })
-			.onConflict((oc) =>
-				oc
-					.columns(["groupId", "userId"])
-					.doUpdateSet({ isContinuing: isContinuingValue }),
-			)
-			.execute();
-	};
-
-	if (trx) {
-		await runner(trx);
-		return;
-	}
-	await executor.transaction().execute(runner);
+	await trx
+		.insertInto("GroupMatchContinueVote")
+		.values(voters.map((voter) => ({ ...voter, ...vote })))
+		.onConflict((oc) => oc.columns(["groupId", "userId"]).doUpdateSet(vote))
+		.execute();
 }

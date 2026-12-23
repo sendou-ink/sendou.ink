@@ -26,6 +26,7 @@ import * as Seasons from "~/features/mmr/core/Seasons";
 import { SUPPORTER_MIN_PATRON_TIER } from "~/modules/permissions/utils";
 import { dateToDatabaseTimestamp, utcOffsetPeriods } from "./dates";
 import { safeNumberParse } from "./number";
+import { errorIsSqliteForeignKeyConstraintFailure } from "./sql";
 import { USER_SUBMITTED_IMAGE_ROOT } from "./urls";
 
 // LIKE folds ASCII case only, but it's much cheaper than calling `unicode_lower` for every row
@@ -314,21 +315,9 @@ export function commonUserMembersAgg<
 export function tournamentLogoOrNull(
 	eb: ExpressionBuilder<Tables, "CalendarEvent">,
 ) {
-	return eb.fn<string | null>("iif", [
-		eb("CalendarEvent.avatarImgId", "is not", null),
-		eb.fn<string>("concat", [
-			sql.lit(`${USER_SUBMITTED_IMAGE_ROOT}/`),
-			eb
-				.selectFrom("UnvalidatedUserSubmittedImage")
-				.select(["UnvalidatedUserSubmittedImage.url"])
-				.whereRef(
-					"CalendarEvent.avatarImgId",
-					"=",
-					"UnvalidatedUserSubmittedImage.id",
-				),
-		]),
-		sql`null`,
-	]);
+	return submittedImageUrl(eb.ref("CalendarEvent.avatarImgId"), {
+		includeUnvalidated: true,
+	});
 }
 
 /** Full URL of the tournament's custom logo (via `avatarImgId`), falling back to the default logo. */
@@ -337,15 +326,9 @@ export function tournamentLogoWithDefault(
 ) {
 	return concatUserSubmittedImagePrefix(
 		eb.fn.coalesce(
-			eb
-				.selectFrom("UnvalidatedUserSubmittedImage")
-				.select("UnvalidatedUserSubmittedImage.url")
-				.whereRef(
-					"CalendarEvent.avatarImgId",
-					"=",
-					"UnvalidatedUserSubmittedImage.id",
-				)
-				.$asScalar(),
+			submittedImageFileName(eb.ref("CalendarEvent.avatarImgId"), {
+				includeUnvalidated: true,
+			}),
 			sql.lit(Config.tournamentDefaultLogo),
 		),
 	);
@@ -365,11 +348,48 @@ export function calendarEventStartTime(
 }
 
 /**
- * Matches the `TournamentDivisionTier` row of the division a team started in (its starting bracket, the first one when
- * `null`). The column is the team's `startingBracketIdx`, e.g. `"TournamentTeam.startingBracketIdx"`.
+ * Join condition of the `TournamentDivisionTier` row of the division a team started in (its starting bracket, the first
+ * one when `null`).
  */
-export function isStartingDivisionTier(startingBracketIdxColumn: string) {
-	return sql<SqlBool>`"TournamentDivisionTier"."bracketIdx" = coalesce(${sql.ref(startingBracketIdxColumn)}, 0)`;
+export function isStartingDivisionTier(
+	eb: ExpressionBuilder<DB, "TournamentDivisionTier" | "TournamentTeam">,
+) {
+	return eb.and([
+		eb(
+			"TournamentDivisionTier.tournamentId",
+			"=",
+			eb.ref("TournamentTeam.tournamentId"),
+		),
+		eb(
+			"TournamentDivisionTier.bracketIdx",
+			"=",
+			eb.fn.coalesce("TournamentTeam.startingBracketIdx", eb.lit(0)),
+		),
+	]);
+}
+
+/** Whether the `Group` is one of the two sides of the `GroupMatch`. */
+export function isGroupOfMatch(
+	eb: ExpressionBuilder<DB, "GroupMatch" | "Group">,
+) {
+	return isSideOfMatch(eb, eb.ref("Group.id"));
+}
+
+/** Whether the `GroupMember` is in one of the two sides of the `GroupMatch`. */
+export function isMemberOfMatch(
+	eb: ExpressionBuilder<DB, "GroupMatch" | "GroupMember">,
+) {
+	return isSideOfMatch(eb, eb.ref("GroupMember.groupId"));
+}
+
+function isSideOfMatch(
+	eb: ExpressionBuilder<DB, "GroupMatch">,
+	groupId: Expression<number>,
+) {
+	return eb.or([
+		eb("GroupMatch.alphaGroupId", "=", groupId),
+		eb("GroupMatch.bravoGroupId", "=", groupId),
+	]);
 }
 
 /** Tier of a result: its division's (see {@link isStartingDivisionTier}), else the tournament's. */
@@ -612,6 +632,48 @@ export function concatUserSubmittedImagePrefix<T extends string | null>(
 	return sql<T extends null ? string | null : string>`(${sql.lit(
 		`${USER_SUBMITTED_IMAGE_ROOT}/`,
 	)} || ${expr})`;
+}
+
+/**
+ * Full URL of the uploaded image with the id, `null` without one or while it waits for a moderator's
+ * approval (unless `includeUnvalidated`).
+ */
+export function submittedImageUrl(
+	imgId: Expression<number | null>,
+	{ includeUnvalidated = false } = {},
+) {
+	return concatUserSubmittedImagePrefix(
+		submittedImageFileName(imgId, { includeUnvalidated }),
+	).$castTo<string | null>();
+}
+
+function submittedImageFileName(
+	imgId: Expression<number | null>,
+	{ includeUnvalidated }: { includeUnvalidated: boolean },
+) {
+	return db
+		.selectFrom("UnvalidatedUserSubmittedImage as SubmittedImage")
+		.select("SubmittedImage.url")
+		.where("SubmittedImage.id", "=", imgId)
+		.$if(!includeUnvalidated, (qb) =>
+			qb.where("SubmittedImage.validatedAt", "is not", null),
+		)
+		.$asScalar();
+}
+
+/**
+ * Handler for a query's `.catch()`: a foreign key failure (a row the query points to is gone) is rethrown as the given
+ * error, others as is.
+ */
+export function rethrowForeignKeyFailureAs(
+	ErrorClass: new (message: string, options?: ErrorOptions) => Error,
+) {
+	return (error: unknown): never => {
+		if (errorIsSqliteForeignKeyConstraintFailure(error)) {
+			throw new ErrorClass(error.message, { cause: error });
+		}
+		throw error;
+	};
 }
 
 /** Content whose visibility is stored as `ContentVisibility` rows. */

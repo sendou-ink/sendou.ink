@@ -13,15 +13,6 @@ import { SPLATOON_3_XP_BADGE_VALUES } from "./badges-constants";
 import * as BadgeOrigin from "./core/BadgeOrigin";
 import * as BadgeOwners from "./core/BadgeOwners";
 
-const addPermissions = <T extends { managers: { userId: number }[] }>(
-	row: T,
-) => ({
-	...row,
-	permissions: {
-		MANAGE: row.managers.map((m) => m.userId),
-	},
-});
-
 const withAuthor = (eb: ExpressionBuilder<DB, "Badge">) => {
 	return jsonObjectFrom(
 		eb
@@ -116,7 +107,10 @@ export async function findById(badgeId: number) {
 		return null;
 	}
 
-	return addPermissions(row);
+	return {
+		...row,
+		permissions: { MANAGE: row.managers.map((manager) => manager.userId) },
+	};
 }
 
 /** The badges any of the users manage, each once. */
@@ -192,12 +186,7 @@ export function replaceManagers({
 
 		await trx
 			.insertInto("BadgeManager")
-			.values(
-				managerIds.map((userId) => ({
-					badgeId,
-					userId,
-				})),
-			)
+			.values(managerIds.map((userId) => ({ badgeId, userId })))
 			.execute();
 	});
 }
@@ -242,12 +231,10 @@ export function replaceOwners({
 				.execute();
 		}
 
-		if (manualGrants.length > 0) {
-			await trx
-				.insertInto("TournamentBadgeOwner")
-				.values(manualGrants.map((grant) => ({ badgeId, ...grant })))
-				.execute();
-		}
+		await trx
+			.insertInto("TournamentBadgeOwner")
+			.values(manualGrants.map((grant) => ({ badgeId, ...grant })))
+			.execute();
 	});
 }
 

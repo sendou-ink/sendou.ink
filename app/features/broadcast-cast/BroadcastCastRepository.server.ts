@@ -20,8 +20,6 @@ import type * as TeamShowcase from "./core/TeamShowcase";
 
 /** Casters by their user ids, in no particular order. */
 export function findAllCastersByUserIds(userIds: number[]) {
-	if (userIds.length === 0) return Promise.resolve([]);
-
 	return db
 		.selectFrom("User")
 		.select((eb) => [
@@ -37,8 +35,6 @@ export function findAllCastersByUserIds(userIds: number[]) {
 
 /** Reported games of the matches, each match's in playing order. */
 export function findAllGameResultsByMatchIds(matchIds: number[]) {
-	if (matchIds.length === 0) return Promise.resolve([]);
-
 	return db
 		.selectFrom("TournamentMatchGameResult")
 		.select([
@@ -56,8 +52,6 @@ export function findAllGameResultsByMatchIds(matchIds: number[]) {
 
 /** When each of the matches had its last game reported, matches with no games left out. */
 export function findAllLastGameReportedAtByMatchIds(matchIds: number[]) {
-	if (matchIds.length === 0) return Promise.resolve([]);
-
 	return db
 		.selectFrom("TournamentMatchGameResult")
 		.select(({ fn }) => [
@@ -103,8 +97,8 @@ export function findAllSeriesResultsByUserIds({
 	return memberResults({
 		userIds,
 		excludeTournamentId,
-		hosted: (eb) => isEventOfTheSeries(eb),
-		reported: (eb) => isEventOfTheSeries(eb),
+		hosted: isEventOfTheSeries,
+		reported: isEventOfTheSeries,
 	});
 }
 
@@ -174,13 +168,7 @@ async function memberResults({
 		)
 		// a tournament with many divisions is tiered per starting bracket
 		.leftJoin("TournamentDivisionTier", (join) =>
-			join
-				.onRef(
-					"TournamentDivisionTier.tournamentId",
-					"=",
-					"TournamentResult.tournamentId",
-				)
-				.on(isStartingDivisionTier("TournamentTeam.startingBracketIdx")),
+			join.on(isStartingDivisionTier),
 		)
 		.innerJoin(
 			"CalendarEventDate",
@@ -189,17 +177,19 @@ async function memberResults({
 		)
 		.select((eb) => [
 			"TournamentResult.userId",
-			"TournamentResult.tournamentTeamId as teamId",
 			"CalendarEvent.name as eventName",
 			tournamentLogoOrNull(eb).as("logoUrl"),
 			eb.fn.min("CalendarEventDate.startsAt").as("startsAt"),
 			"TournamentResult.placement",
 			"TournamentResult.participantCount",
 			RESULT_TIER.as("tier"),
+			sql<string>`'hosted-' || ${eb.ref("TournamentResult.tournamentTeamId")}`.as(
+				"teamKey",
+			),
 		])
 		.where("TournamentResult.userId", "in", userIds)
 		.where("TournamentResult.tournamentId", "!=", excludeTournamentId)
-		.where((eb) => hosted(eb))
+		.where(hosted)
 		.groupBy(["TournamentResult.userId", "TournamentResult.tournamentId"])
 		.execute();
 	const reportedRows = await db
@@ -221,30 +211,26 @@ async function memberResults({
 		)
 		.select((eb) => [
 			"CalendarEventResultPlayer.userId",
-			"CalendarEventResultTeam.id as teamId",
 			"CalendarEvent.name as eventName",
 			tournamentLogoOrNull(eb).as("logoUrl"),
 			eb.fn.min("CalendarEventDate.startsAt").as("startsAt"),
 			"CalendarEventResultTeam.placement",
 			"CalendarEvent.participantCount",
 			sql<number | null>`null`.as("tier"),
+			sql<string>`'reported-' || ${eb.ref("CalendarEventResultTeam.id")}`.as(
+				"teamKey",
+			),
 		])
 		.$narrowType<{ userId: NotNull }>()
 		.where("CalendarEventResultPlayer.userId", "in", userIds)
 		// a tournament of the site reports its own results, read above. The unary `+` keeps the
 		// planner off the tournament id index, which would walk every reported event of the site
 		.where(sql`+${sql.ref("CalendarEvent.tournamentId")}`, "is", null)
-		.where((eb) => reported(eb))
+		.where(reported)
 		.groupBy(["CalendarEventResultPlayer.userId", "CalendarEventResultTeam.id"])
 		.execute();
 
-	return [
-		...hostedRows.map((row) => ({ ...row, teamKey: `hosted-${row.teamId}` })),
-		...reportedRows.map((row) => ({
-			...row,
-			teamKey: `reported-${row.teamId}`,
-		})),
-	].map(({ teamId: _teamId, startsAt, ...row }) => ({
+	return [...hostedRows, ...reportedRows].map(({ startsAt, ...row }) => ({
 		...row,
 		startTime: databaseTimestampToDate(startsAt).getTime(),
 	}));

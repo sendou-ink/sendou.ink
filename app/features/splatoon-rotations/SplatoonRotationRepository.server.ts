@@ -23,12 +23,9 @@ export function clearCache() {
 }
 
 export async function findAll() {
-	if (cachedRotations) return cachedRotations;
+	cachedRotations ??= await queryAll();
 
-	const result = await queryAll();
-	cachedRotations = result;
-
-	return result;
+	return cachedRotations;
 }
 
 function queryAll() {

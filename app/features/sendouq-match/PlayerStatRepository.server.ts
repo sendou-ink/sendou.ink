@@ -7,12 +7,14 @@ import {
 } from "kysely";
 import * as R from "remeda";
 import { db } from "~/db/sql";
-import type { DB, Tables } from "~/db/tables";
+import type { DB } from "~/db/tables";
 import { countsForSeasonStats } from "~/features/tournament-bracket/core/summarizer.server";
+import * as UserRepository from "~/features/user-page/UserRepository.server";
 import {
-	commonUserSelect,
+	isStartingDivisionTier,
 	jsonArrayFrom,
 	latestSkillPerSeason,
+	RESULT_TIER,
 	tournamentLogoWithDefault,
 } from "~/utils/kysely.server";
 import * as MapResults from "./core/MapResults";
@@ -25,6 +27,11 @@ const TOURNAMENT_FIELD_STRENGTH_PLACEMENT = 8;
 
 const opponentOneId = sql<number>`"TournamentMatch"."opponentOne" ->> '$.id'`;
 const opponentTwoId = sql<number>`"TournamentMatch"."opponentTwo" ->> '$.id'`;
+
+interface UserSeason {
+	userId: number;
+	season: number;
+}
 
 /**
  * The user's map record on every mode and stage they played in the given seasons, SendouQ and ranked tournaments.
@@ -119,17 +126,9 @@ export async function findPlayerResultsByUserId(args: {
 export async function findAllPlayerResultUsers<
 	T extends { otherUserId: number },
 >(results: T[]) {
-	if (results.length === 0) return [];
-
-	const users = await db
-		.selectFrom("User")
-		.select((eb) => commonUserSelect(eb))
-		.where(
-			"User.id",
-			"in",
-			results.map((result) => result.otherUserId),
-		)
-		.execute();
+	const users = await UserRepository.findAllByIds(
+		results.map((result) => result.otherUserId),
+	);
 	const userById = new Map(users.map((user) => [user.id, user]));
 
 	return results.flatMap((result) => {
@@ -139,10 +138,9 @@ export async function findAllPlayerResultUsers<
 }
 
 /** Oldest-first scores of every set the user played in a season, SendouQ and ranked tournaments. */
-export async function findSeasonSetScoresByUserId(args: {
-	userId: number;
-	season: number;
-}): Promise<Array<{ ownScore: number; opponentScore: number }>> {
+export async function findSeasonSetScoresByUserId(
+	args: UserSeason,
+): Promise<Array<{ ownScore: number; opponentScore: number }>> {
 	const sqSets = await sqSetScoresQuery(args)
 		.select("GroupMatch.createdAt as playedAt")
 		.groupBy("GroupMatch.id")
@@ -158,17 +156,13 @@ export async function findSeasonSetScoresByUserId(args: {
 
 	return [...sqSets, ...tournamentSets]
 		.sort((a, b) => a.playedAt - b.playedAt)
-		.map((set) => ({
-			ownScore: set.ownScore,
-			opponentScore: set.opponentScore,
-		}));
+		.map((set) => R.omit(set, ["playedAt"]));
 }
 
 /** One row per other player of each set the user played in a season, SendouQ and ranked tournaments. */
-export async function findSeasonSetParticipantsByUserId(args: {
-	userId: number;
-	season: number;
-}): Promise<
+export async function findSeasonSetParticipantsByUserId(
+	args: UserSeason,
+): Promise<
 	Array<{ otherUserId: number; type: "MATE" | "ENEMY"; playedAt: number }>
 > {
 	const sqParticipants = await sqSeasonMatchesQuery(args)
@@ -229,11 +223,7 @@ export async function findSeasonBestSetsByUserId({
 	userId,
 	season,
 	limit,
-}: {
-	userId: number;
-	season: number;
-	limit: number;
-}) {
+}: UserSeason & { limit: number }) {
 	const sqSets = await db
 		.selectFrom(
 			sqSetScoresQuery({ userId, season })
@@ -309,32 +299,26 @@ export async function findSeasonBestSetsByUserId({
 					"!=",
 					"TournamentSet.ownTeamId",
 				);
+			const opponentSkills = eb
+				.selectFrom("Skill as OpponentSkill")
+				.whereRef(
+					"OpponentSkill.tournamentId",
+					"=",
+					"TournamentSet.tournamentId",
+				)
+				.where("OpponentSkill.userId", "in", opponentUserIds);
 
 			return [
 				tournamentSetGamesWonCount(eb, "own").as("ownScore"),
 				tournamentSetGamesWonCount(eb, "opponent").as("opponentScore"),
 				"CalendarEvent.name as tournamentName",
-				eb
-					.selectFrom("Skill as OpponentSkill")
+				opponentSkills
 					.select(({ fn }) =>
 						fn.avg<number>("OpponentSkill.ordinal").as("average"),
 					)
-					.whereRef(
-						"OpponentSkill.tournamentId",
-						"=",
-						"TournamentSet.tournamentId",
-					)
-					.where("OpponentSkill.userId", "in", opponentUserIds)
 					.as("avgOpponentOrdinal"),
-				eb
-					.selectFrom("Skill as OpponentSkill")
+				opponentSkills
 					.select(({ fn }) => fn.countAll<number>().as("count"))
-					.whereRef(
-						"OpponentSkill.tournamentId",
-						"=",
-						"TournamentSet.tournamentId",
-					)
-					.where("OpponentSkill.userId", "in", opponentUserIds)
 					.$asScalar()
 					.$notNull()
 					.as("opponentsWithSkillCount"),
@@ -350,35 +334,19 @@ export async function findSeasonBestSetsByUserId({
 		.execute();
 
 	const sets = [
-		...sqSets.flatMap((set) =>
-			set.avgOpponentOrdinal === null
-				? []
-				: [
-						{
-							ownScore: set.ownScore,
-							opponentScore: set.opponentScore,
-							avgOpponentOrdinal: set.avgOpponentOrdinal,
-							opponentPlayers: set.opponentPlayers,
-							tournamentName: null,
-						},
-					],
-		),
-		...tournamentSets.flatMap((set) =>
-			set.avgOpponentOrdinal === null ||
-			set.ownScore <= set.opponentScore ||
-			set.opponentsWithSkillCount < BEST_SET_OPPONENTS_WITH_SKILL_NEEDED
-				? []
-				: [
-						{
-							ownScore: set.ownScore,
-							opponentScore: set.opponentScore,
-							avgOpponentOrdinal: set.avgOpponentOrdinal,
-							opponentPlayers: set.opponentPlayers,
-							tournamentName: set.tournamentName,
-						},
-					],
-		),
-	].sort((a, b) => b.avgOpponentOrdinal - a.avgOpponentOrdinal);
+		...sqSets.map((set) => ({ ...set, tournamentName: null })),
+		...tournamentSets
+			.filter(
+				(set) =>
+					set.ownScore > set.opponentScore &&
+					set.opponentsWithSkillCount >= BEST_SET_OPPONENTS_WITH_SKILL_NEEDED,
+			)
+			.map((set) => R.omit(set, ["opponentsWithSkillCount"])),
+	]
+		.flatMap(({ avgOpponentOrdinal, ...set }) =>
+			avgOpponentOrdinal === null ? [] : [{ ...set, avgOpponentOrdinal }],
+		)
+		.sort((a, b) => b.avgOpponentOrdinal - a.avgOpponentOrdinal);
 
 	// keeps the best set played against each distinct set of opponents
 	return R.uniqueBy(sets, (set) =>
@@ -393,10 +361,7 @@ export async function findSeasonBestSetsByUserId({
 export async function findSeasonTournamentPlacementsByUserId({
 	userId,
 	season,
-}: {
-	userId: number;
-	season: number;
-}) {
+}: UserSeason) {
 	return db
 		.selectFrom("Skill")
 		.innerJoin("TournamentResult", (join) =>
@@ -414,10 +379,7 @@ export async function findSeasonTournamentPlacementsByUserId({
 export async function findSeasonTournamentRunsByUserId({
 	userId,
 	season,
-}: {
-	userId: number;
-	season: number;
-}) {
+}: UserSeason) {
 	return db
 		.selectFrom("Skill")
 		.innerJoin("TournamentResult", (join) =>
@@ -433,24 +395,12 @@ export async function findSeasonTournamentRunsByUserId({
 			"TournamentResult.tournamentTeamId",
 		)
 		.leftJoin("TournamentDivisionTier", (join) =>
-			join
-				.onRef(
-					"TournamentDivisionTier.tournamentId",
-					"=",
-					"TournamentResult.tournamentId",
-				)
-				.on(
-					sql<SqlBool>`"TournamentDivisionTier"."bracketIdx" = coalesce("TournamentTeam"."startingBracketIdx", 0)`,
-				),
+			join.on(isStartingDivisionTier),
 		)
 		.select((eb) => [
 			"TournamentResult.placement",
 			"TournamentResult.participantCount as teamsCount",
-			sql<
-				Tables["Tournament"]["tier"]
-			>`coalesce("TournamentDivisionTier"."tier", "Tournament"."tier")`.as(
-				"tier",
-			),
+			RESULT_TIER.as("tier"),
 			"CalendarEvent.name",
 			tournamentLogoWithDefault(eb).as("logoUrl"),
 			eb
@@ -686,7 +636,7 @@ function isCountedSet(
 }
 
 /** SendouQ sets of the user's season with the map score summed per match; callers add selects and finish with `groupBy("GroupMatch.id")`. */
-function sqSetScoresQuery(args: { userId: number; season: number }) {
+function sqSetScoresQuery(args: UserSeason) {
 	return sqSeasonMatchesQuery(args)
 		.innerJoin("GroupMatchMap", "GroupMatchMap.matchId", "GroupMatch.id")
 		.select([
@@ -735,13 +685,7 @@ interface SeasonTournamentSet {
 }
 
 /** One row per set the user played in the season's ranked tournaments (those they have a `Skill` row for). */
-function tournamentSetsQuery({
-	userId,
-	season,
-}: {
-	userId: number;
-	season: number;
-}) {
+function tournamentSetsQuery({ userId, season }: UserSeason) {
 	return db
 		.selectFrom("TournamentMatchGameResultParticipant as Participant")
 		.innerJoin(

@@ -50,9 +50,7 @@ export function findByChannel({ tournamentId, channel }: BroadcastKey) {
 }
 
 /** Broadcasts owning the given chat rooms, with their tournament's cast accounts to find the channel by. */
-export async function findAllByChatRoomIds(chatRoomIds: number[]) {
-	if (chatRoomIds.length === 0) return [];
-
+export function findAllByChatRoomIds(chatRoomIds: number[]) {
 	return db
 		.selectFrom("TournamentBroadcast")
 		.innerJoin(
@@ -82,8 +80,6 @@ export async function findAllByChatRoomIds(chatRoomIds: number[]) {
 
 /** Members of the teams with their top weapons (favorites first, then the pool's order), owner first then in joining order. */
 export function findAllPlayersByTournamentTeamIds(tournamentTeamIds: number[]) {
-	if (tournamentTeamIds.length === 0) return Promise.resolve([]);
-
 	return db
 		.selectFrom("TournamentTeamMember")
 		.innerJoin("User", "User.id", "TournamentTeamMember.userId")
@@ -124,20 +120,7 @@ export async function updateState({
 		>
 	>;
 }) {
-	const entries = Object.entries(patch);
-	if (entries.length === 0) return;
-
-	await insertIfMissing(key);
-
-	await db
-		.updateTable("TournamentBroadcast")
-		.set({
-			state: sql<string>`json_set("TournamentBroadcast"."state", ${jsonSetPairs(entries)})`,
-		})
-		.where("TournamentBroadcast.tournamentId", "=", key.tournamentId)
-		.where("TournamentBroadcast.platform", "=", key.channel.platform)
-		.where("TournamentBroadcast.account", "=", key.channel.account)
-		.execute();
+	await patchColumn("state", patch, key);
 }
 
 /**
@@ -154,14 +137,12 @@ export function updateProducer<Item extends ProducerState>({
 	) => BroadcastStoredState<Item> | null;
 }) {
 	return db.transaction().execute(async (trx) => {
-		await insertIfMissing(key, trx);
+		const id = await insertIfMissing(key, trx);
 
 		const { state } = await trx
 			.selectFrom("TournamentBroadcast")
 			.select("TournamentBroadcast.state")
-			.where("TournamentBroadcast.tournamentId", "=", key.tournamentId)
-			.where("TournamentBroadcast.platform", "=", key.channel.platform)
-			.where("TournamentBroadcast.account", "=", key.channel.account)
+			.where("TournamentBroadcast.id", "=", id)
 			.executeTakeFirstOrThrow();
 
 		const changed = change(Producer.withDefaults(key.rules, state));
@@ -170,9 +151,7 @@ export function updateProducer<Item extends ProducerState>({
 		await trx
 			.updateTable("TournamentBroadcast")
 			.set({ state: JSON.stringify(changed) })
-			.where("TournamentBroadcast.tournamentId", "=", key.tournamentId)
-			.where("TournamentBroadcast.platform", "=", key.channel.platform)
-			.where("TournamentBroadcast.account", "=", key.channel.account)
+			.where("TournamentBroadcast.id", "=", id)
 			.execute();
 
 		return true;
@@ -183,20 +162,7 @@ export function updateProducer<Item extends ProducerState>({
 export async function updateSettings<
 	Settings extends BroadcastSettings = BroadcastSettings,
 >({ patch, ...key }: WriteArgs & { patch: Partial<Settings> }) {
-	const entries = Object.entries(patch);
-	if (entries.length === 0) return;
-
-	await insertIfMissing(key);
-
-	await db
-		.updateTable("TournamentBroadcast")
-		.set({
-			settings: sql<string>`json_set("TournamentBroadcast"."settings", ${jsonSetPairs(entries)})`,
-		})
-		.where("TournamentBroadcast.tournamentId", "=", key.tournamentId)
-		.where("TournamentBroadcast.platform", "=", key.channel.platform)
-		.where("TournamentBroadcast.account", "=", key.channel.account)
-		.execute();
+	await patchColumn("settings", patch, key);
 }
 
 /**
@@ -336,19 +302,15 @@ export function insertChatRoomIfMissing({
 	...key
 }: WriteArgs & { expiresAt: Date }) {
 	return db.transaction().execute(async (trx) => {
-		await insertIfMissing(key, trx);
+		const id = await insertIfMissing(key, trx);
 
-		const broadcast = await trx
+		const { chatRoomId } = await trx
 			.selectFrom("TournamentBroadcast")
-			.select(["TournamentBroadcast.id", "TournamentBroadcast.chatRoomId"])
-			.where("TournamentBroadcast.tournamentId", "=", key.tournamentId)
-			.where("TournamentBroadcast.platform", "=", key.channel.platform)
-			.where("TournamentBroadcast.account", "=", key.channel.account)
+			.select("TournamentBroadcast.chatRoomId")
+			.where("TournamentBroadcast.id", "=", id)
 			.executeTakeFirstOrThrow();
 
-		if (broadcast.chatRoomId !== null) {
-			return { chatRoomId: broadcast.chatRoomId, isCreated: false };
-		}
+		if (chatRoomId !== null) return { chatRoomId, isCreated: false };
 
 		const room = await ChatRepository.insertRoom(
 			{ type: "TOURNAMENT_BROADCAST", expiresAt },
@@ -358,7 +320,7 @@ export function insertChatRoomIfMissing({
 		await trx
 			.updateTable("TournamentBroadcast")
 			.set({ chatRoomId: room.id })
-			.where("TournamentBroadcast.id", "=", broadcast.id)
+			.where("TournamentBroadcast.id", "=", id)
 			.execute();
 
 		return { chatRoomId: room.id, isCreated: true };
@@ -426,10 +388,27 @@ async function insertIfMissing<Item extends ProducerState>(
 	return inserted?.id ?? (await findId())!;
 }
 
-function jsonSetPairs(entries: Array<[string, unknown]>) {
-	return sql.join(
+async function patchColumn(
+	column: "state" | "settings",
+	patch: object,
+	key: WriteArgs,
+) {
+	const entries = Object.entries(patch);
+	if (entries.length === 0) return;
+
+	const id = await insertIfMissing(key);
+
+	const jsonSetPairs = sql.join(
 		entries.map(
 			([field, value]) => sql`${`$.${field}`}, json(${JSON.stringify(value)})`,
 		),
 	);
+	await db
+		.updateTable("TournamentBroadcast")
+		.set(
+			column,
+			(eb) => sql<string>`json_set(${eb.ref(column)}, ${jsonSetPairs})`,
+		)
+		.where("TournamentBroadcast.id", "=", id)
+		.execute();
 }

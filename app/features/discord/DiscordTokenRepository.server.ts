@@ -25,13 +25,7 @@ export function upsert(args: TablesInsertable["UserDiscordToken"]) {
 	return db
 		.insertInto("UserDiscordToken")
 		.values(args)
-		.onConflict((oc) =>
-			oc.column("userId").doUpdateSet({
-				accessToken: args.accessToken,
-				refreshToken: args.refreshToken,
-				expiresAt: args.expiresAt,
-			}),
-		)
+		.onConflict((oc) => oc.column("userId").doUpdateSet(args))
 		.execute();
 }
 

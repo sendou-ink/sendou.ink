@@ -36,6 +36,7 @@ import * as SplatoonRotationRepository from "~/features/splatoon-rotations/Splat
 import { getViewerTimezone } from "~/features/timezone/timezone-context.server";
 import { eventLeaderboards } from "~/features/tournament-organization/core/leaderboards.server";
 import * as Series from "~/features/tournament-organization/core/Series";
+import * as UserRepository from "~/features/user-page/UserRepository.server";
 import type {
 	BuildAbilitiesTuple,
 	MainWeaponId,
@@ -3528,7 +3529,7 @@ function usersById(userIds: number[]): Promise<Map<number, CommonUser>> {
 		prefix: "user",
 		ids: userIds,
 		ttlMs: 5 * MINUTE_MS,
-		fetch: FeedRepository.findUsersByIds,
+		fetch: UserRepository.findAllByIds,
 		idOf: (user) => user.id,
 	});
 }

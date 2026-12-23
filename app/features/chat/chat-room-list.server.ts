@@ -1,6 +1,7 @@
 import * as R from "remeda";
 import type { Tables } from "~/db/tables";
 import * as PrivateUserNoteRepository from "~/features/sendouq/PrivateUserNoteRepository.server";
+import * as UserRepository from "~/features/user-page/UserRepository.server";
 import * as VoiceJoin from "~/features/voice/core/VoiceJoin.server";
 import { hasPermission } from "~/modules/permissions/utils";
 import type { CommonUser } from "~/utils/kysely.server";
@@ -49,7 +50,7 @@ export async function roomListItems(
 }
 
 async function findParticipantsById(rooms: ChatRoomResolver.ResolvedRoom[]) {
-	const participants = await ChatRepository.findAllParticipantsByUserIds(
+	const participants = await UserRepository.findAllByIds(
 		R.unique(rooms.flatMap((room) => room.participantUserIds)),
 	);
 

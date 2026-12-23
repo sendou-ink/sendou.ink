@@ -428,36 +428,34 @@ export async function findPageByUserId({
 			.selectFrom("Build")
 			.where("Build.ownerId", "=", userId)
 			.$if(!showPrivate, (qb) => qb.where("Build.isPrivate", "=", 0))
+			.$if(filters.visibility !== null, (qb) =>
+				qb.where(
+					"Build.isPrivate",
+					"=",
+					toDBBoolean(filters.visibility === "PRIVATE"),
+				),
+			)
+			.$if(filters.weaponId !== null, (qb) =>
+				qb.where((eb) =>
+					eb.exists(
+						eb
+							.selectFrom("BuildWeapon")
+							.select("BuildWeapon.buildId")
+							.whereRef("BuildWeapon.buildId", "=", "Build.id")
+							.where("BuildWeapon.weaponSplId", "=", filters.weaponId!),
+					),
+				),
+			)
 			.where((eb) =>
-				eb.and([
-					...filterConditions(filters, {
+				eb.and(
+					filterConditions(filters, {
 						// private builds have no ability sum rows to probe
 						abilityPointsAtLeast: (ability, ap) =>
 							sql<SqlBool>`(select coalesce(sum(case when "slot"."key" = 0 then ${MAIN_SLOT_AP} when json_extract("gear"."value", '$[0]') = 'AD' then ${SUB_SLOT_AP * 2} else ${SUB_SLOT_AP} end), 0) from json_each("Build"."abilities") as "gear", json_each("gear"."value") as "slot" where "slot"."value" = ${ability}) >= ${ap}`,
 						onBuild: (condition) => condition,
 						updatedAt: "Build.updatedAt",
 					}),
-					...(filters.weaponId !== null
-						? [
-								eb.exists(
-									eb
-										.selectFrom("BuildWeapon")
-										.select("BuildWeapon.buildId")
-										.whereRef("BuildWeapon.buildId", "=", "Build.id")
-										.where("BuildWeapon.weaponSplId", "=", filters.weaponId),
-								),
-							]
-						: []),
-					...(filters.visibility !== null
-						? [
-								eb(
-									"Build.isPrivate",
-									"=",
-									filters.visibility === "PRIVATE" ? 1 : 0,
-								),
-							]
-						: []),
-				]),
+				),
 			),
 		id: "Build.id",
 		orderBy: [
@@ -630,9 +628,7 @@ function filterConditions(
 				]
 			: []),
 		...(date !== null
-			? [
-					sql<SqlBool>`${sql.ref(updatedAt)} > ${dateToDatabaseTimestamp(new Date(date))}`,
-				]
+			? [sql<SqlBool>`${sql.ref(updatedAt)} > ${toTimestamp(date)}`]
 			: []),
 	];
 }
@@ -917,39 +913,29 @@ async function computeBuildData(
 				.executeTakeFirst()
 		)?.tier ?? null;
 
-	const top500Weapons = new Set<MainWeaponId>();
-	if (args.weaponSplIds.length > 0) {
-		const rows = await trx
-			.selectFrom("XRankPlacement")
-			.innerJoin(
-				"SplatoonPlayer",
-				"SplatoonPlayer.id",
-				"XRankPlacement.playerId",
-			)
-			.select("XRankPlacement.weaponSplId")
-			.where("SplatoonPlayer.userId", "=", args.ownerId)
-			.where("XRankPlacement.weaponSplId", "in", args.weaponSplIds)
-			.distinct()
-			.execute();
-		for (const r of rows) top500Weapons.add(r.weaponSplId);
-	}
-
-	const sortValueByWeaponSplId = new Map<MainWeaponId, number | null>();
-	for (const weaponSplId of args.weaponSplIds) {
-		sortValueByWeaponSplId.set(
-			weaponSplId,
-			BuildRanking.sortValue({
-				plusTier,
-				isTop500: top500Weapons.has(weaponSplId),
-				isPrivate: Boolean(args.isPrivate),
-			}),
-		);
-	}
+	const top500Rows = await trx
+		.selectFrom("XRankPlacement")
+		.innerJoin("SplatoonPlayer", "SplatoonPlayer.id", "XRankPlacement.playerId")
+		.select("XRankPlacement.weaponSplId")
+		.where("SplatoonPlayer.userId", "=", args.ownerId)
+		.where("XRankPlacement.weaponSplId", "in", args.weaponSplIds)
+		.distinct()
+		.execute();
+	const top500Weapons = new Set(top500Rows.map((row) => row.weaponSplId));
 
 	return {
 		abilitySums: BuildAbilities.pointSums(args.abilities),
 		abilitiesSignature: BuildAbilities.signature(args.abilities),
-		sortValueByWeaponSplId,
+		sortValueByWeaponSplId: new Map(
+			args.weaponSplIds.map((weaponSplId) => [
+				weaponSplId,
+				BuildRanking.sortValue({
+					plusTier,
+					isTop500: top500Weapons.has(weaponSplId),
+					isPrivate: Boolean(args.isPrivate),
+				}),
+			]),
+		),
 	};
 }
 
@@ -986,17 +972,17 @@ async function insertBuildChildren(
 	// visibility flips are handled by `update`'s delete-then-reinsert
 	if (args.isPrivate) return;
 
-	const weaponAbilityRows: TablesInsertable["BuildWeaponAbility"][] =
-		args.weaponSplIds.flatMap((weaponSplId) =>
-			computed.abilitySums.map(([ability, abilityPoints]) => ({
-				canonicalWeaponSplId: canonicalWeaponSplId(weaponSplId),
-				buildId,
-				ability,
-				abilityPoints,
-			})),
-		);
 	await trx
 		.insertInto("BuildWeaponAbility")
-		.values(weaponAbilityRows)
+		.values(
+			args.weaponSplIds.flatMap((weaponSplId) =>
+				computed.abilitySums.map(([ability, abilityPoints]) => ({
+					canonicalWeaponSplId: canonicalWeaponSplId(weaponSplId),
+					buildId,
+					ability,
+					abilityPoints,
+				})),
+			),
+		)
 		.execute();
 }

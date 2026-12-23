@@ -155,13 +155,11 @@ export function saveTwitchVideoCheck({
 	nextCheckAfter: number;
 }) {
 	return db.transaction().execute(async (trx) => {
-		if (removedVideoIds.length > 0) {
-			await trx
-				.deleteFrom("TournamentMatchVod")
-				.where("platform", "=", "TWITCH")
-				.where("platformVideoId", "in", removedVideoIds)
-				.execute();
-		}
+		await trx
+			.deleteFrom("TournamentMatchVod")
+			.where("platform", "=", "TWITCH")
+			.where("platformVideoId", "in", removedVideoIds)
+			.execute();
 
 		for (const video of foundVideos) {
 			await trx

@@ -1,6 +1,5 @@
 import type { InferResult } from "kysely";
 import { sql } from "kysely";
-import * as R from "remeda";
 import { db } from "~/db/sql";
 import type { Tables } from "~/db/tables";
 import { actorId } from "~/features/auth/core/user.server";
@@ -10,11 +9,11 @@ import type {
 } from "~/modules/in-game-lists/types";
 import {
 	commonUserSelect,
-	concatUserSubmittedImagePrefix,
 	jsonArrayFrom,
 	latestSkillPerSeason,
 	rosterUserIds,
 	skillCountsAsSeasonSet,
+	submittedImageUrl,
 } from "~/utils/kysely.server";
 import { dateToDatabaseTimestamp } from "../../utils/dates";
 import * as Seasons from "../mmr/core/Seasons";
@@ -103,17 +102,10 @@ const teamLeaderboardBySeasonQuery = (season: number, before?: number) =>
 				eb
 					.selectFrom("TeamMemberWithSecondary")
 					.innerJoin("Team", "Team.id", "TeamMemberWithSecondary.teamId")
-					.leftJoin(
-						"UserSubmittedImage",
-						"UserSubmittedImage.id",
-						"Team.avatarImgId",
-					)
 					.select((teamEb) => [
 						"Team.id",
 						"Team.name",
-						concatUserSubmittedImagePrefix(
-							teamEb.ref("UserSubmittedImage.url"),
-						).as("avatarUrl"),
+						submittedImageUrl(teamEb.ref("Team.avatarImgId")).as("avatarUrl"),
 						"Team.customUrl",
 						"TeamMemberWithSecondary.isMainTeam",
 						"TeamMemberWithSecondary.userId",
@@ -174,9 +166,8 @@ export async function findTeamLeaderboardBySeason({
 		? filterOneEntryPerUser(withNonSqPlayersHandled)
 		: withNonSqPlayersHandled;
 	const withSharedTeam = resolveSharedTeam(oneEntryPerUser);
-	const withPower = addPowers(withSharedTeam);
 
-	return addPlacementRank(withPower);
+	return addPlacementRank(addPowers(withSharedTeam));
 }
 
 function addSkipped(args: {
@@ -267,25 +258,12 @@ function filterOneEntryPerUser(entries: TeamLeaderboardEntry[]) {
 }
 
 function resolveSharedTeam(entries: ReturnType<typeof filterOneEntryPerUser>) {
-	return entries.map(({ teams, ...entry }) => {
-		const uniqueTeamIds = R.unique(teams.map((team) => team.id));
-
-		for (const teamId of uniqueTeamIds) {
-			const count = teams.filter((team) => team.id === teamId).length;
-
-			if (count === 4) {
-				return {
-					...entry,
-					team: teams.find((team) => team.id === teamId),
-				};
-			}
-		}
-
-		return {
-			...entry,
-			team: undefined,
-		};
-	});
+	return entries.map(({ teams, ...entry }) => ({
+		...entry,
+		team: teams.find(
+			({ id }) => teams.filter((team) => team.id === id).length === 4,
+		),
+	}));
 }
 
 async function findAllTeamSkipIdentifiersBySeason(season: number) {
@@ -361,8 +339,8 @@ function xpLeaderboardQuery(where?: {
 	// keeping only each player's best placement, so it can stop at the 500th
 	// distinct player instead of aggregating every player's max power first
 	return db
-		.selectFrom((eb) => {
-			let placements = eb
+		.selectFrom((eb) =>
+			eb
 				.selectFrom("XRankPlacement")
 				.select([
 					"XRankPlacement.id as entryId",
@@ -407,23 +385,16 @@ function xpLeaderboardQuery(where?: {
 						),
 					),
 				)
+				.$if(Boolean(where?.mode), (qb) =>
+					qb.where("XRankPlacement.mode", "=", where!.mode!),
+				)
+				.$if(typeof where?.weaponSplId === "number", (qb) =>
+					qb.where("XRankPlacement.weaponSplId", "=", where!.weaponSplId!),
+				)
 				.orderBy("XRankPlacement.power", "desc")
-				.limit(DEFAULT_LEADERBOARD_MAX_SIZE);
-
-			if (where?.mode) {
-				placements = placements.where("XRankPlacement.mode", "=", where.mode);
-			}
-
-			if (typeof where?.weaponSplId === "number") {
-				placements = placements.where(
-					"XRankPlacement.weaponSplId",
-					"=",
-					where.weaponSplId,
-				);
-			}
-
-			return placements.as("Placement");
-		})
+				.limit(DEFAULT_LEADERBOARD_MAX_SIZE)
+				.as("Placement"),
+		)
 		.innerJoin("SplatoonPlayer", "SplatoonPlayer.id", "Placement.playerId")
 		.leftJoin("User", "User.id", "SplatoonPlayer.userId")
 		.select((eb) => [

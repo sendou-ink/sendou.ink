@@ -93,13 +93,10 @@ export function upsertOwn(memberUserIds: number[]) {
 		const rosterIdsToDelete = existingRosters
 			.slice(SCRIM.MAX_SAVED_PICKUP_ROSTERS - 1)
 			.map((roster) => roster.id);
-
-		if (rosterIdsToDelete.length > 0) {
-			await trx
-				.deleteFrom("ScrimPickupRoster")
-				.where("ScrimPickupRoster.id", "in", rosterIdsToDelete)
-				.execute();
-		}
+		await trx
+			.deleteFrom("ScrimPickupRoster")
+			.where("ScrimPickupRoster.id", "in", rosterIdsToDelete)
+			.execute();
 
 		return insertedRoster.id;
 	});

@@ -2,8 +2,8 @@ import { addMinutes, subHours } from "date-fns";
 import type { LoaderFunctionArgs } from "react-router";
 import * as R from "remeda";
 import { requireUser } from "~/features/auth/core/user.server";
-import * as ChatRepository from "~/features/chat/ChatRepository.server";
 import * as ChatRoomResolver from "~/features/chat/ChatRoomResolver.server";
+import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { defineAction } from "~/form/define-action.server";
 import { databaseTimestampNow, dateToDatabaseTimestamp } from "~/utils/dates";
 import { logger } from "~/utils/logger";
@@ -48,7 +48,7 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
 		canKick: available && VoiceAccess.canKick(room, user.id),
 		userIds,
 		memberUserIds: room.participantUserIds,
-		guests: await ChatRepository.findAllParticipantsByUserIds(
+		guests: await UserRepository.findAllByIds(
 			userIds.filter((userId) => !room.participantUserIds.includes(userId)),
 		),
 	};

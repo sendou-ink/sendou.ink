@@ -1,4 +1,4 @@
-import type { Transaction } from "kysely";
+import { sql, type Transaction, type Updateable } from "kysely";
 import { db } from "~/db/sql";
 import type { DB, Tables, TablesInsertable } from "~/db/tables";
 import { actorId } from "~/features/auth/core/user.server";
@@ -15,7 +15,11 @@ import * as XRankPlacementRepository from "~/features/top-search/XRankPlacementR
 import * as TrophyRepository from "~/features/trophies/TrophyRepository.server";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
-import { commonUserSelect, isInRoster } from "~/utils/kysely.server";
+import {
+	commonUserSelect,
+	isInRoster,
+	isMemberOfMatch,
+} from "~/utils/kysely.server";
 
 /**
  * For a user switching Discord accounts: moves the new account's data onto the old user and deletes
@@ -28,7 +32,10 @@ export function migrate(args: { newUserId: number; oldUserId: number }) {
 			return error;
 		}
 
-		await mergeAccountRows(trx, args);
+		await mergeAccountRows(trx, {
+			fromUserId: args.newUserId,
+			toUserId: args.oldUserId,
+		});
 
 		const deletedUser = await trx
 			.deleteFrom("User")
@@ -64,12 +71,13 @@ export function claimPlaceholder(
 
 		const skillSeasons = await placeholderSkillSeasons(trx, args);
 
-		await moveTournamentHistory(trx, args);
-		await movePrivateNotes(trx, args);
-		await mergeAccountRows(trx, {
-			newUserId: args.placeholderUserId,
-			oldUserId: args.userId,
-		});
+		const moveArgs = {
+			fromUserId: args.placeholderUserId,
+			toUserId: args.userId,
+		};
+		await moveTournamentHistory(trx, moveArgs);
+		await movePrivateNotes(trx, moveArgs);
+		await mergeAccountRows(trx, moveArgs);
 
 		await trx
 			.deleteFrom("User")
@@ -80,45 +88,32 @@ export function claimPlaceholder(
 	});
 }
 
-/** The account merge shared by {@link migrate} and {@link claimPlaceholder}: moves the new user's rows onto the old user, dropping what would collide. */
-async function mergeAccountRows(
-	trx: Transaction<DB>,
-	args: { newUserId: number; oldUserId: number },
-) {
+/** The account merge shared by {@link migrate} and {@link claimPlaceholder}: moves one user's rows onto the other, dropping what would collide. */
+async function mergeAccountRows(trx: Transaction<DB>, args: MoveArgs) {
 	// small data on the new account is dropped so it doesn't block the migration;
 	// bigger things (e.g. played tournaments) still fail validation
-	await trx.deleteFrom("Build").where("ownerId", "=", args.newUserId).execute();
+	await trx
+		.deleteFrom("Build")
+		.where("ownerId", "=", args.fromUserId)
+		.execute();
 	await trx
 		.deleteFrom("UserFriendCode")
-		.where("userId", "=", args.newUserId)
+		.where("userId", "=", args.fromUserId)
 		.execute();
 	await trx
 		.deleteFrom("LFGPost")
-		.where("authorId", "=", args.newUserId)
+		.where("authorId", "=", args.fromUserId)
 		.execute();
-	await trx.deleteFrom("BanLog").where("userId", "=", args.newUserId).execute();
+	await trx
+		.deleteFrom("BanLog")
+		.where("userId", "=", args.fromUserId)
+		.execute();
 
 	await moveUnfinishedSendouQHistory(trx, args);
-	await trx
-		.updateTable("UnvalidatedUserSubmittedImage")
-		.where("submitterUserId", "=", args.newUserId)
-		.set({ submitterUserId: args.oldUserId })
-		.execute();
-	await trx
-		.updateTable("ModNote")
-		.where("userId", "=", args.newUserId)
-		.set({ userId: args.oldUserId })
-		.execute();
-	await trx
-		.updateTable("ModActionLog")
-		.where("targetUserId", "=", args.newUserId)
-		.set({ targetUserId: args.oldUserId })
-		.execute();
-	await trx
-		.updateTable("ModActionLog")
-		.where("actorUserId", "=", args.newUserId)
-		.set({ actorUserId: args.oldUserId })
-		.execute();
+	await moveRows(trx, "UnvalidatedUserSubmittedImage", "submitterUserId", args);
+	await moveRows(trx, "ModNote", "userId", args);
+	await moveRows(trx, "ModActionLog", "targetUserId", args);
+	await moveRows(trx, "ModActionLog", "actorUserId", args);
 
 	// reports between the two merged accounts would become self-reports
 	await trx
@@ -126,33 +121,25 @@ async function mergeAccountRows(
 		.where((eb) =>
 			eb.or([
 				eb.and([
-					eb("reporterUserId", "=", args.newUserId),
-					eb("reportedUserId", "=", args.oldUserId),
+					eb("reporterUserId", "=", args.fromUserId),
+					eb("reportedUserId", "=", args.toUserId),
 				]),
 				eb.and([
-					eb("reporterUserId", "=", args.oldUserId),
-					eb("reportedUserId", "=", args.newUserId),
+					eb("reporterUserId", "=", args.toUserId),
+					eb("reportedUserId", "=", args.fromUserId),
 				]),
 			]),
 		)
 		.execute();
 	await deleteOlderCollidingUserReports(trx, args, "reporterUserId");
 	await deleteOlderCollidingUserReports(trx, args, "reportedUserId");
-	await trx
-		.updateTable("UserReport")
-		.where("reporterUserId", "=", args.newUserId)
-		.set({ reporterUserId: args.oldUserId })
-		.execute();
-	await trx
-		.updateTable("UserReport")
-		.where("reportedUserId", "=", args.newUserId)
-		.set({ reportedUserId: args.oldUserId })
-		.execute();
+	await moveRows(trx, "UserReport", "reporterUserId", args);
+	await moveRows(trx, "UserReport", "reportedUserId", args);
 
 	// special case: delete same team membership to avoid unique constraint violation
 	await trx
 		.deleteFrom("AllTeamMember")
-		.where("userId", "=", args.oldUserId)
+		.where("userId", "=", args.toUserId)
 		.where("leftAt", "is not", null)
 		.where((eb) =>
 			eb(
@@ -161,7 +148,7 @@ async function mergeAccountRows(
 				eb
 					.selectFrom("AllTeamMember")
 					.select("teamId")
-					.where("userId", "=", args.newUserId)
+					.where("userId", "=", args.fromUserId)
 					.where("leftAt", "is", null),
 			),
 		)
@@ -170,154 +157,56 @@ async function mergeAccountRows(
 	// delete past team membership data (not user visible)
 	await trx
 		.deleteFrom("AllTeamMember")
-		.where("userId", "=", args.newUserId)
+		.where("userId", "=", args.fromUserId)
 		.where("leftAt", "is not", null)
 		.execute();
 	// existing team membership will stay
-	await trx
-		.updateTable("AllTeamMember")
-		.where("userId", "=", args.newUserId)
-		.set({ userId: args.oldUserId })
-		.execute();
-	await trx
-		.updateTable("TeamMemberStint")
-		.where("userId", "=", args.newUserId)
-		.set({ userId: args.oldUserId })
-		.execute();
+	await moveRows(trx, "AllTeamMember", "userId", args);
+	await moveRows(trx, "TeamMemberStint", "userId", args);
 
 	// if both accounts own the same trophy, drop the migrated account's duplicate rows
 	await trx
 		.deleteFrom("TrophyOwner")
-		.where("userId", "=", args.newUserId)
+		.where("userId", "=", args.fromUserId)
 		.where((eb) =>
 			eb.exists(
 				eb
 					.selectFrom("TrophyOwner as existing")
 					.select("existing.trophyId")
-					.where("existing.userId", "=", args.oldUserId)
+					.where("existing.userId", "=", args.toUserId)
 					.whereRef("existing.trophyId", "=", "TrophyOwner.trophyId")
 					.whereRef("existing.tournamentId", "=", "TrophyOwner.tournamentId"),
 			),
 		)
 		.execute();
-	await trx
-		.deleteFrom("SpecialTrophyOwner")
-		.where("userId", "=", args.newUserId)
-		.where((eb) =>
-			eb(
-				"SpecialTrophyOwner.trophyId",
-				"in",
-				eb
-					.selectFrom("SpecialTrophyOwner")
-					.select("trophyId")
-					.where("userId", "=", args.oldUserId),
-			),
-		)
-		.execute();
-	await trx
-		.deleteFrom("PendingTrophyApproval")
-		.where("userId", "=", args.newUserId)
-		.where((eb) =>
-			eb(
-				"PendingTrophyApproval.pendingTrophyId",
-				"in",
-				eb
-					.selectFrom("PendingTrophyApproval")
-					.select("pendingTrophyId")
-					.where("userId", "=", args.oldUserId),
-			),
-		)
-		.execute();
+	await deleteColliding(trx, "SpecialTrophyOwner", "trophyId", args);
+	await deleteColliding(trx, "PendingTrophyApproval", "pendingTrophyId", args);
 
-	await trx
-		.updateTable("TrophyOwner")
-		.where("userId", "=", args.newUserId)
-		.set({ userId: args.oldUserId })
-		.execute();
-	await trx
-		.updateTable("SpecialTrophyOwner")
-		.where("userId", "=", args.newUserId)
-		.set({ userId: args.oldUserId })
-		.execute();
-	await trx
-		.updateTable("Trophy")
-		.where("creatorId", "=", args.newUserId)
-		.set({ creatorId: args.oldUserId })
-		.execute();
-	await trx
-		.updateTable("Trophy")
-		.where("managerId", "=", args.newUserId)
-		.set({ managerId: args.oldUserId })
-		.execute();
-	await trx
-		.updateTable("PendingTrophy")
-		.where("submitterUserId", "=", args.newUserId)
-		.set({ submitterUserId: args.oldUserId })
-		.execute();
-	await trx
-		.updateTable("PendingTrophy")
-		.where("managerId", "=", args.newUserId)
-		.set({ managerId: args.oldUserId })
-		.execute();
-	await trx
-		.updateTable("PendingTrophy")
-		.where("declinedByUserId", "=", args.newUserId)
-		.set({ declinedByUserId: args.oldUserId })
-		.execute();
-	await trx
-		.updateTable("PendingTrophyApproval")
-		.where("userId", "=", args.newUserId)
-		.set({ userId: args.oldUserId })
-		.execute();
+	await moveRows(trx, "TrophyOwner", "userId", args);
+	await moveRows(trx, "SpecialTrophyOwner", "userId", args);
+	await moveRows(trx, "Trophy", "creatorId", args);
+	await moveRows(trx, "Trophy", "managerId", args);
+	await moveRows(trx, "PendingTrophy", "submitterUserId", args);
+	await moveRows(trx, "PendingTrophy", "managerId", args);
+	await moveRows(trx, "PendingTrophy", "declinedByUserId", args);
+	await moveRows(trx, "PendingTrophyApproval", "userId", args);
 
 	// a merge is asked for on the helpdesk from the account it deletes
-	await trx
-		.updateTable("HelpdeskPost")
-		.where("authorId", "=", args.newUserId)
-		.set({ authorId: args.oldUserId })
-		.execute();
+	await moveRows(trx, "HelpdeskPost", "authorId", args);
 
 	await migrateBadges(trx, args);
-	await trx
-		.updateTable("TournamentStreamer")
-		.where("userId", "=", args.newUserId)
-		.set({ userId: args.oldUserId })
-		.execute();
-	await trx
-		.updateTable("TournamentStreamViewerCount")
-		.where("userId", "=", args.newUserId)
-		.set({ userId: args.oldUserId })
-		.execute();
+	await moveRows(trx, "TournamentStreamer", "userId", args);
+	await moveRows(trx, "TournamentStreamViewerCount", "userId", args);
 }
 
 /** Manual grants of the same badge are merged by summing their counts; other duplicates keep the remaining user's row. */
-async function migrateBadges(
-	trx: Transaction<DB>,
-	args: { newUserId: number; oldUserId: number },
-) {
-	await trx
-		.deleteFrom("BadgeManager")
-		.where("userId", "=", args.newUserId)
-		.where((eb) =>
-			eb(
-				"BadgeManager.badgeId",
-				"in",
-				eb
-					.selectFrom("BadgeManager")
-					.select("badgeId")
-					.where("userId", "=", args.oldUserId),
-			),
-		)
-		.execute();
-	await trx
-		.updateTable("BadgeManager")
-		.where("userId", "=", args.newUserId)
-		.set({ userId: args.oldUserId })
-		.execute();
+async function migrateBadges(trx: Transaction<DB>, args: MoveArgs) {
+	await deleteColliding(trx, "BadgeManager", "badgeId", args);
+	await moveRows(trx, "BadgeManager", "userId", args);
 
 	await trx
 		.updateTable("TournamentBadgeOwner")
-		.where("userId", "=", args.oldUserId)
+		.where("userId", "=", args.toUserId)
 		.where("tournamentId", "is", null)
 		.set((eb) => ({
 			count: eb(
@@ -329,7 +218,7 @@ async function migrateBadges(
 						.select((inner) =>
 							inner.fn.sum<number>("migrated.count").as("count"),
 						)
-						.where("migrated.userId", "=", args.newUserId)
+						.where("migrated.userId", "=", args.fromUserId)
 						.where("migrated.tournamentId", "is", null)
 						.whereRef("migrated.badgeId", "=", "TournamentBadgeOwner.badgeId"),
 					eb.lit(0),
@@ -339,13 +228,13 @@ async function migrateBadges(
 		.execute();
 	await trx
 		.deleteFrom("TournamentBadgeOwner")
-		.where("userId", "=", args.newUserId)
+		.where("userId", "=", args.fromUserId)
 		.where((eb) =>
 			eb.exists(
 				eb
 					.selectFrom("TournamentBadgeOwner as existing")
 					.select("existing.badgeId")
-					.where("existing.userId", "=", args.oldUserId)
+					.where("existing.userId", "=", args.toUserId)
 					.where((inner) =>
 						inner.or([
 							inner.and([
@@ -367,23 +256,15 @@ async function migrateBadges(
 			),
 		)
 		.execute();
-	await trx
-		.updateTable("TournamentBadgeOwner")
-		.where("userId", "=", args.newUserId)
-		.set({ userId: args.oldUserId })
-		.execute();
+	await moveRows(trx, "TournamentBadgeOwner", "userId", args);
 
-	await trx
-		.updateTable("Badge")
-		.where("authorId", "=", args.newUserId)
-		.set({ authorId: args.oldUserId })
-		.execute();
+	await moveRows(trx, "Badge", "authorId", args);
 }
 
 /** Merging can collide on the one-report-per-pair unique index; the newer report (createdAt, then id) wins. */
 function deleteOlderCollidingUserReports(
 	trx: Transaction<DB>,
-	args: { newUserId: number; oldUserId: number },
+	args: MoveArgs,
 	column: "reporterUserId" | "reportedUserId",
 ) {
 	const otherColumn =
@@ -391,13 +272,13 @@ function deleteOlderCollidingUserReports(
 
 	return trx
 		.deleteFrom("UserReport")
-		.where(column, "in", [args.newUserId, args.oldUserId])
+		.where(column, "in", [args.fromUserId, args.toUserId])
 		.where((eb) =>
 			eb.exists(
 				eb
 					.selectFrom("UserReport as newer")
 					.select("newer.id")
-					.where(`newer.${column}`, "in", [args.newUserId, args.oldUserId])
+					.where(`newer.${column}`, "in", [args.fromUserId, args.toUserId])
 					.whereRef(`newer.${otherColumn}`, "=", `UserReport.${otherColumn}`)
 					.whereRef("newer.id", "!=", "UserReport.id")
 					.where((inner) =>
@@ -450,14 +331,7 @@ async function validateMigration(
 
 	const newUserFinishedSendouQSet = await trx
 		.selectFrom("GroupMember")
-		.innerJoin("GroupMatch", (join) =>
-			join.on((eb) =>
-				eb.or([
-					eb("GroupMatch.alphaGroupId", "=", eb.ref("GroupMember.groupId")),
-					eb("GroupMatch.bravoGroupId", "=", eb.ref("GroupMember.groupId")),
-				]),
-			),
-		)
+		.innerJoin("GroupMatch", (join) => join.on(isMemberOfMatch))
 		.innerJoin("Skill", "Skill.groupMatchId", "GroupMatch.id")
 		.select("GroupMatch.id")
 		.where("GroupMember.userId", "=", args.newUserId)
@@ -474,34 +348,14 @@ async function validateMigration(
 /** Finished sets are rejected by {@link validateMigration}, so only canceled or ongoing ones are left to move. */
 async function moveUnfinishedSendouQHistory(
 	trx: Transaction<DB>,
-	args: { newUserId: number; oldUserId: number },
+	args: MoveArgs,
 ) {
-	await trx
-		.updateTable("GroupMember")
-		.where("userId", "=", args.newUserId)
-		.set({ userId: args.oldUserId })
-		.execute();
-	await trx
-		.updateTable("ReportedWeapon")
-		.where("userId", "=", args.newUserId)
-		.set({ userId: args.oldUserId })
-		.execute();
-	await trx
-		.updateTable("GroupMatchMap")
-		.where("reportedByUserId", "=", args.newUserId)
-		.set({ reportedByUserId: args.oldUserId })
-		.execute();
-	for (const column of [
-		"confirmedByUserId",
-		"cancelRequestedByUserId",
-		"cancelAcceptedByUserId",
-	] as const) {
-		await trx
-			.updateTable("GroupMatch")
-			.where(column, "=", args.newUserId)
-			.set({ [column]: args.oldUserId })
-			.execute();
-	}
+	await moveRows(trx, "GroupMember", "userId", args);
+	await moveRows(trx, "ReportedWeapon", "userId", args);
+	await moveRows(trx, "GroupMatchMap", "reportedByUserId", args);
+	await moveRows(trx, "GroupMatch", "confirmedByUserId", args);
+	await moveRows(trx, "GroupMatch", "cancelRequestedByUserId", args);
+	await moveRows(trx, "GroupMatch", "cancelAcceptedByUserId", args);
 }
 
 interface ClaimArgs {
@@ -581,35 +435,31 @@ async function placeholderSkillSeasons(trx: Transaction<DB>, args: ClaimArgs) {
 }
 
 /** Notes about the placeholder now are about the user, except where the author already has one about the user (or is the user). */
-async function movePrivateNotes(trx: Transaction<DB>, args: ClaimArgs) {
+async function movePrivateNotes(trx: Transaction<DB>, args: MoveArgs) {
 	await trx
 		.deleteFrom("PrivateUserNote")
-		.where("targetId", "=", args.placeholderUserId)
+		.where("targetId", "=", args.fromUserId)
 		.where((eb) =>
 			eb.or([
-				eb("authorId", "=", args.userId),
+				eb("authorId", "=", args.toUserId),
 				eb(
 					"authorId",
 					"in",
 					eb
 						.selectFrom("PrivateUserNote as own")
 						.select("own.authorId")
-						.where("own.targetId", "=", args.userId),
+						.where("own.targetId", "=", args.toUserId),
 				),
 			]),
 		)
 		.execute();
-	await trx
-		.updateTable("PrivateUserNote")
-		.where("targetId", "=", args.placeholderUserId)
-		.set({ targetId: args.userId })
-		.execute();
+	await moveRows(trx, "PrivateUserNote", "targetId", args);
 }
 
 /** The tournament tables {@link mergeAccountRows} leaves alone, as an account being migrated can't have played. */
-async function moveTournamentHistory(trx: Transaction<DB>, args: ClaimArgs) {
+async function moveTournamentHistory(trx: Transaction<DB>, args: MoveArgs) {
 	const replaceId = (userId: number) =>
-		userId === args.placeholderUserId ? args.userId : userId;
+		userId === args.fromUserId ? args.toUserId : userId;
 
 	const teams = await trx
 		.selectFrom("TournamentTeamMember")
@@ -625,10 +475,10 @@ async function moveTournamentHistory(trx: Transaction<DB>, args: ClaimArgs) {
 			"Tournament.id as tournamentId",
 			"Tournament.seedingSnapshot",
 		])
-		.where("TournamentTeamMember.userId", "=", args.placeholderUserId)
+		.where("TournamentTeamMember.userId", "=", args.fromUserId)
 		.execute();
 	for (const team of teams) {
-		if (team.activeRosterUserIds?.includes(args.placeholderUserId)) {
+		if (team.activeRosterUserIds?.includes(args.fromUserId)) {
 			await trx
 				.updateTable("TournamentTeam")
 				.set({
@@ -659,69 +509,30 @@ async function moveTournamentHistory(trx: Transaction<DB>, args: ClaimArgs) {
 		}
 	}
 
-	await trx
-		.updateTable("TournamentTeamMember")
-		.where("userId", "=", args.placeholderUserId)
-		.set({ userId: args.userId })
-		.execute();
-	await trx
-		.updateTable("TournamentMatchGameResultParticipant")
-		.where("userId", "=", args.placeholderUserId)
-		.set({ userId: args.userId })
-		.execute();
-	await trx
-		.updateTable("TournamentResult")
-		.where("userId", "=", args.placeholderUserId)
-		.set({ userId: args.userId })
-		.execute();
-	await trx
-		.updateTable("TournamentAuditLog")
-		.where("subjectUserId", "=", args.placeholderUserId)
-		.set({ subjectUserId: args.userId })
-		.execute();
-	await trx
-		.updateTable("TournamentAuditLog")
-		.where("actorUserId", "=", args.placeholderUserId)
-		.set({ actorUserId: args.userId })
-		.execute();
+	await moveRows(trx, "TournamentTeamMember", "userId", args);
+	await moveRows(trx, "TournamentMatchGameResultParticipant", "userId", args);
+	await moveRows(trx, "TournamentResult", "userId", args);
+	await moveRows(trx, "TournamentAuditLog", "subjectUserId", args);
+	await moveRows(trx, "TournamentAuditLog", "actorUserId", args);
 
 	await moveSkills(trx, args);
 }
 
-async function moveSkills(trx: Transaction<DB>, args: ClaimArgs) {
-	await trx
-		.deleteFrom("Skill")
-		.where("userId", "=", args.placeholderUserId)
-		.where((eb) =>
-			eb(
-				"Skill.season",
-				"in",
-				eb
-					.selectFrom("Skill as own")
-					.select("own.season")
-					.where("own.userId", "=", args.userId),
-			),
-		)
-		.execute();
-	await trx
-		.updateTable("Skill")
-		.where("userId", "=", args.placeholderUserId)
-		.set({ userId: args.userId })
-		.execute();
+async function moveSkills(trx: Transaction<DB>, args: MoveArgs) {
+	await deleteColliding(trx, "Skill", "season", args);
+	await moveRows(trx, "Skill", "userId", args);
 
 	const teamSkills = await trx
 		.selectFrom("Skill")
 		.select(["Skill.id", "Skill.identifier", "Skill.season"])
 		.where("Skill.identifier", "is not", null)
-		.where((eb) =>
-			isInRoster(eb.ref("Skill.identifier"), args.placeholderUserId),
-		)
+		.where((eb) => isInRoster(eb.ref("Skill.identifier"), args.fromUserId))
 		.execute();
 	for (const teamSkill of teamSkills) {
 		invariant(teamSkill.identifier, "Team skill without an identifier");
 		const identifier = userIdsToIdentifier(
 			identifierToUserIds(teamSkill.identifier).map((userId) =>
-				userId === args.placeholderUserId ? args.userId : userId,
+				userId === args.fromUserId ? args.toUserId : userId,
 			),
 		);
 
@@ -747,24 +558,55 @@ async function moveSkills(trx: Transaction<DB>, args: ClaimArgs) {
 	}
 
 	// SeedingSkill replaces on conflict, which would overwrite the user's own
-	await trx
-		.deleteFrom("SeedingSkill")
-		.where("userId", "=", args.placeholderUserId)
-		.where((eb) =>
-			eb(
-				"SeedingSkill.type",
-				"in",
-				eb
-					.selectFrom("SeedingSkill as own")
-					.select("own.type")
-					.where("own.userId", "=", args.userId),
-			),
+	await deleteColliding(trx, "SeedingSkill", "type", args);
+	await moveRows(trx, "SeedingSkill", "userId", args);
+}
+
+interface MoveArgs {
+	fromUserId: number;
+	toUserId: number;
+}
+
+/** Columns of the table that can hold a user's id. */
+type UserIdColumn<Table extends keyof DB> = {
+	[Column in keyof Updateable<DB[Table]> &
+		`${string}Id`]: number extends Updateable<DB[Table]>[Column]
+		? Column
+		: never;
+}[keyof Updateable<DB[Table]> & `${string}Id`];
+
+/** Updates the rows having the one user's id in the column to have the other's. */
+function moveRows<Table extends keyof DB>(
+	trx: Transaction<DB>,
+	table: Table,
+	column: UserIdColumn<Table>,
+	args: MoveArgs,
+) {
+	return sql`update ${sql.table(table)} set ${sql.ref(column)} = ${args.toUserId} where ${sql.ref(column)} = ${args.fromUserId}`.execute(
+		trx,
+	);
+}
+
+/** Deletes the one user's rows that can't be moved as the other has a row with the same value in the column. */
+function deleteColliding(
+	trx: Transaction<DB>,
+	...[table, column, args]:
+		| [table: "BadgeManager", column: "badgeId", args: MoveArgs]
+		| [
+				table: "PendingTrophyApproval",
+				column: "pendingTrophyId",
+				args: MoveArgs,
+		  ]
+		| [table: "SeedingSkill", column: "type", args: MoveArgs]
+		| [table: "Skill", column: "season", args: MoveArgs]
+		| [table: "SpecialTrophyOwner", column: "trophyId", args: MoveArgs]
+) {
+	return trx
+		.deleteFrom(table)
+		.where("userId", "=", args.fromUserId)
+		.where(column, "in", (eb) =>
+			eb.selectFrom(table).select(column).where("userId", "=", args.toUserId),
 		)
-		.execute();
-	await trx
-		.updateTable("SeedingSkill")
-		.where("userId", "=", args.placeholderUserId)
-		.set({ userId: args.userId })
 		.execute();
 }
 
@@ -790,43 +632,23 @@ export function replacePlusTiers(
 }
 
 export function makeVideoAdderByUserId(userId: number) {
-	return db
-		.updateTable("User")
-		.set({ isVideoAdder: 1 })
-		.where("User.id", "=", userId)
-		.execute();
+	return updateUser(userId, { isVideoAdder: 1 });
 }
 
 export function makeArtistByUserId(userId: number) {
-	return db
-		.updateTable("User")
-		.set({ isArtist: 1 })
-		.where("User.id", "=", userId)
-		.execute();
+	return updateUser(userId, { isArtist: 1 });
 }
 
 export function makeTournamentOrganizerByUserId(userId: number) {
-	return db
-		.updateTable("User")
-		.set({ isTournamentOrganizer: 1 })
-		.where("User.id", "=", userId)
-		.execute();
+	return updateUser(userId, { isTournamentOrganizer: 1 });
 }
 
 export function makeApiAccesserByUserId(userId: number) {
-	return db
-		.updateTable("User")
-		.set({ isApiAccesser: 1 })
-		.where("User.id", "=", userId)
-		.execute();
+	return updateUser(userId, { isApiAccesser: 1 });
 }
 
 export function makePublicMapNoteAdderByUserId(userId: number) {
-	return db
-		.updateTable("User")
-		.set({ isPublicMapNoteAdder: 1 })
-		.where("User.id", "=", userId)
-		.execute();
+	return updateUser(userId, { isPublicMapNoteAdder: 1 });
 }
 
 export async function linkUserAndPlayer({
@@ -874,15 +696,11 @@ export async function forcePatron(args: {
 	patronStartedAt: Date;
 	patronExpiresAt: Date;
 }) {
-	await db
-		.updateTable("User")
-		.set({
-			patronTier: args.patronTier,
-			patronStartedAt: dateToDatabaseTimestamp(args.patronStartedAt),
-			patronExpiresAt: dateToDatabaseTimestamp(args.patronExpiresAt),
-		})
-		.where("User.id", "=", args.id)
-		.execute();
+	await updateUser(args.id, {
+		patronTier: args.patronTier,
+		patronStartedAt: dateToDatabaseTimestamp(args.patronStartedAt),
+		patronExpiresAt: dateToDatabaseTimestamp(args.patronExpiresAt),
+	});
 }
 
 /** The users with a `User.banned` value, by user id. `isBannedByStaff` tells a ban staff gave from an automatic one. */
@@ -906,23 +724,17 @@ export async function findAllBannedUsers() {
 		.where("User.banned", "!=", 0)
 		.execute();
 
-	const result = new Map<
-		number,
-		Omit<(typeof rows)[number], "latestLoggedBanned"> & {
-			isBannedByStaff: boolean;
-		}
-	>();
-
-	for (const { latestLoggedBanned, ...row } of rows) {
-		result.set(row.userId, {
-			...row,
-			isBannedByStaff:
-				BanStatus.sourceLogOf(row.banned, { banned: latestLoggedBanned }) !==
-				null,
-		});
-	}
-
-	return result;
+	return new Map(
+		rows.map(({ latestLoggedBanned, ...row }) => [
+			row.userId,
+			{
+				...row,
+				isBannedByStaff:
+					BanStatus.sourceLogOf(row.banned, { banned: latestLoggedBanned }) !==
+					null,
+			},
+		]),
+	);
 }
 
 /**
@@ -1046,11 +858,7 @@ export async function findBanByUserId(userId: number) {
 
 /** Takes away a banned user's access to the site helpdesk for the rest of their ban. */
 export function revokeHelpdeskAccess(userId: number) {
-	return db
-		.updateTable("User")
-		.set({ isHelpdeskRevoked: 1 })
-		.where("User.id", "=", userId)
-		.execute();
+	return updateUser(userId, { isHelpdeskRevoked: 1 });
 }
 
 export function addModNote(
@@ -1076,4 +884,8 @@ export function deleteModNote(id: number) {
 		.set({ isDeleted: 1 })
 		.where("ModNote.id", "=", id)
 		.execute();
+}
+
+function updateUser(id: number, values: Updateable<DB["User"]>) {
+	return db.updateTable("User").set(values).where("User.id", "=", id).execute();
 }

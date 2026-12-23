@@ -2,6 +2,7 @@ import { db } from "~/db/sql";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
 import {
 	commonUserObjectFields,
+	isGroupOfMatch,
 	isLiveStreamOf,
 	jsonBuildObject,
 } from "~/utils/kysely.server";
@@ -15,14 +16,7 @@ export function findAllActiveMatchPlayers() {
 
 	return db
 		.selectFrom("Group")
-		.innerJoin("GroupMatch", (join) =>
-			join.on((eb) =>
-				eb.or([
-					eb("GroupMatch.alphaGroupId", "=", eb.ref("Group.id")),
-					eb("GroupMatch.bravoGroupId", "=", eb.ref("Group.id")),
-				]),
-			),
-		)
+		.innerJoin("GroupMatch", (join) => join.on(isGroupOfMatch))
 		.innerJoin("GroupMember", "GroupMember.groupId", "Group.id")
 		.innerJoin("User", "User.id", "GroupMember.userId")
 		.innerJoin("LiveStream", (join) => join.on(isLiveStreamOf()))

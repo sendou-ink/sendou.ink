@@ -28,8 +28,6 @@ const SQ_MEMBERSHIP_LOOKBACK_HOURS = 72;
 
 /** Chat rooms by id. */
 export async function findAllRoomsByIds(roomIds: number[]) {
-	if (roomIds.length === 0) return [];
-
 	return db
 		.selectFrom("ChatRoom")
 		.selectAll()
@@ -82,6 +80,18 @@ const tournamentMatchRoomQueries = [
 	tournamentMatchRoomsQuery("opponentTwo"),
 ];
 
+// a side per query so both group id indexes are used, which an `or` denies
+const groupMatchRoomsQuery = (side: "alphaGroupId" | "bravoGroupId") =>
+	precompileSelect(({ userId, now, joinedSince }: OpenRoomParams) =>
+		db
+			.selectFrom("GroupMember")
+			.innerJoin("GroupMatch", `GroupMatch.${side}`, "GroupMember.groupId")
+			.select("GroupMatch.chatRoomId as id")
+			.where("GroupMember.userId", "=", userId)
+			.where("GroupMember.createdAt", ">", joinedSince)
+			.where(isOpenRoom("GroupMatch.chatRoomId", now)),
+	);
+
 const openRoomQueries = [
 	precompileSelect(({ userId, now, joinedSince }: OpenRoomParams) =>
 		db
@@ -92,25 +102,8 @@ const openRoomQueries = [
 			.where("GroupMember.createdAt", ">", joinedSince)
 			.where(isOpenRoom("Group.chatRoomId", now)),
 	),
-	// a side per query so both group id indexes are used, which an `or` denies
-	precompileSelect(({ userId, now, joinedSince }: OpenRoomParams) =>
-		db
-			.selectFrom("GroupMember")
-			.innerJoin("GroupMatch", "GroupMatch.alphaGroupId", "GroupMember.groupId")
-			.select("GroupMatch.chatRoomId as id")
-			.where("GroupMember.userId", "=", userId)
-			.where("GroupMember.createdAt", ">", joinedSince)
-			.where(isOpenRoom("GroupMatch.chatRoomId", now)),
-	),
-	precompileSelect(({ userId, now, joinedSince }: OpenRoomParams) =>
-		db
-			.selectFrom("GroupMember")
-			.innerJoin("GroupMatch", "GroupMatch.bravoGroupId", "GroupMember.groupId")
-			.select("GroupMatch.chatRoomId as id")
-			.where("GroupMember.userId", "=", userId)
-			.where("GroupMember.createdAt", ">", joinedSince)
-			.where(isOpenRoom("GroupMatch.chatRoomId", now)),
-	),
+	groupMatchRoomsQuery("alphaGroupId"),
+	groupMatchRoomsQuery("bravoGroupId"),
 	precompileSelect(({ userId, now }: OpenRoomParams) =>
 		db
 			.selectFrom("TournamentTeamMember")
@@ -368,31 +361,11 @@ export async function findMessageById(messageId: number) {
 	return message;
 }
 
-/** Users as rooms list their participants, for mentioning them. */
-export async function findAllParticipantsByUserIds(userIds: number[]) {
-	if (userIds.length === 0) return [];
-
-	return db
-		.selectFrom("User")
-		.select((eb) => commonUserSelect(eb))
-		.where("User.id", "in", userIds)
-		.execute();
-}
-
 /** Per-room message stats for the user: unread count (messages newer than their read indicator) and the latest message. Rooms with no messages are left out. */
 export async function findMessageStatsByRoomIds(
 	userId: number,
 	roomIds: number[],
-): Promise<
-	Array<{
-		roomId: number;
-		unreadCount: number;
-		latestMessageId: number;
-		latestMessageCreatedAt: number;
-	}>
-> {
-	if (roomIds.length === 0) return [];
-
+) {
 	return db
 		.selectFrom("ChatMessage")
 		.leftJoin("ChatMessageReadIndicator", (join) =>
@@ -400,20 +373,14 @@ export async function findMessageStatsByRoomIds(
 				.onRef("ChatMessageReadIndicator.roomId", "=", "ChatMessage.roomId")
 				.on("ChatMessageReadIndicator.userId", "=", userId),
 		)
-		.select(({ eb, fn, val }) => [
+		.select(({ fn, val }) => [
 			"ChatMessage.roomId",
 			fn
-				.sum<number>(
-					eb
-						.case()
-						.when(
-							"ChatMessage.id",
-							">",
-							fn.coalesce("ChatMessageReadIndicator.lastSeenMessageId", val(0)),
-						)
-						.then(1)
-						.else(0)
-						.end(),
+				.countAll<number>()
+				.filterWhere(
+					"ChatMessage.id",
+					">",
+					fn.coalesce("ChatMessageReadIndicator.lastSeenMessageId", val(0)),
 				)
 				.as("unreadCount"),
 			fn.max<number>("ChatMessage.id").as("latestMessageId"),
@@ -429,14 +396,9 @@ export function insertRoom(
 	args: { type: Tables["ChatRoom"]["type"]; expiresAt: Date },
 	trx?: Transaction<DB>,
 ) {
-	const executor = trx ?? db;
-
-	return executor
+	return (trx ?? db)
 		.insertInto("ChatRoom")
-		.values({
-			type: args.type,
-			expiresAt: dateToDatabaseTimestamp(args.expiresAt),
-		})
+		.values({ ...args, expiresAt: dateToDatabaseTimestamp(args.expiresAt) })
 		.returningAll()
 		.executeTakeFirstOrThrow();
 }
@@ -450,11 +412,7 @@ export async function insertRooms(
 	},
 	trx?: Transaction<DB>,
 ): Promise<number[]> {
-	if (args.count === 0) return [];
-
-	const executor = trx ?? db;
-
-	const inserted = await executor
+	const inserted = await (trx ?? db)
 		.insertInto("ChatRoom")
 		.values(
 			R.range(0, args.count).map(() => ({
@@ -475,13 +433,7 @@ export async function updateRoomExpiresAt(
 	args: { roomId: number; expiresAt: Date },
 	trx?: Transaction<DB>,
 ) {
-	const executor = trx ?? db;
-
-	await executor
-		.updateTable("ChatRoom")
-		.set({ expiresAt: dateToDatabaseTimestamp(args.expiresAt) })
-		.where("ChatRoom.id", "=", args.roomId)
-		.execute();
+	await updateRoomsExpiresAt([args.roomId], args.expiresAt, trx);
 }
 
 /** Sets rooms' expiry, e.g. to wind down league match rooms once their set is decided. */
@@ -490,15 +442,14 @@ export async function updateRoomsExpiresAt(
 	expiresAt: Date,
 	trx?: Transaction<DB>,
 ) {
-	const idsToUpdate = roomIds.filter((id) => id !== null);
-	if (idsToUpdate.length === 0) return;
-
-	const executor = trx ?? db;
-
-	await executor
+	await (trx ?? db)
 		.updateTable("ChatRoom")
 		.set({ expiresAt: dateToDatabaseTimestamp(expiresAt) })
-		.where("ChatRoom.id", "in", idsToUpdate)
+		.where(
+			"ChatRoom.id",
+			"in",
+			roomIds.filter((id) => id !== null),
+		)
 		.execute();
 }
 
@@ -508,15 +459,14 @@ export async function updateRoomsInactive(
 	inactive: boolean,
 	trx?: Transaction<DB>,
 ) {
-	const idsToUpdate = roomIds.filter((id) => id !== null);
-	if (idsToUpdate.length === 0) return;
-
-	const executor = trx ?? db;
-
-	await executor
+	await (trx ?? db)
 		.updateTable("ChatRoom")
 		.set({ inactive: toDBBoolean(inactive) })
-		.where("ChatRoom.id", "in", idsToUpdate)
+		.where(
+			"ChatRoom.id",
+			"in",
+			roomIds.filter((id) => id !== null),
+		)
 		.execute();
 }
 
@@ -555,9 +505,7 @@ export function insertSystemMessage(
 	},
 	trx?: Transaction<DB>,
 ) {
-	const executor = trx ?? db;
-
-	return executor
+	return (trx ?? db)
 		.insertInto("ChatMessage")
 		.values({ ...args, publicId: shortNanoid() })
 		.returningAll()

@@ -4,8 +4,8 @@ import {
 	getRealUserId,
 	isImpersonating,
 } from "~/features/auth/core/user.server";
+import * as UserRepository from "~/features/user-page/UserRepository.server";
 import * as Scenarios from "../core/Scenarios.server";
-import * as DevToolsRepository from "../DevToolsRepository.server";
 import { QUICK_LOG_IN_USERS } from "../dev-tools-constants";
 import { requireDevTools } from "../dev-tools-utils.server";
 
@@ -18,7 +18,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 	const realUserId = impersonating ? await getRealUserId(request) : undefined;
 	const scenarioRuns = Scenarios.recentRuns();
 
-	const users = await DevToolsRepository.findAllUsersByIds(
+	const users = await UserRepository.findAllByIds(
 		R.unique([
 			...QUICK_LOG_IN_USERS.map((quickUser) => quickUser.id),
 			...scenarioRuns.map((run) => run.userId),

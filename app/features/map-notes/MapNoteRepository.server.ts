@@ -94,14 +94,10 @@ export function insertOwn(
 			.insertInto("MapNoteTab")
 			.values(
 				tabs.map((tab, position) => ({
+					...tab,
 					noteId: note.id,
 					position,
-					stageId: tab.stageId,
-					mode: tab.mode,
 					weapons: JSON.stringify(tab.weapons),
-					title: tab.title,
-					text: tab.text,
-					plan: tab.plan,
 				})),
 			)
 			.execute();

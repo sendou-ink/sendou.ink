@@ -2,7 +2,7 @@ import { sql } from "kysely";
 import { db } from "~/db/sql";
 import type { Tables } from "~/db/tables";
 import { CANCELED_MATCH_SEASON } from "~/features/mmr/mmr-constants";
-import { calendarEventStartTime } from "~/utils/kysely.server";
+import { calendarEventStartTime, isMemberOfMatch } from "~/utils/kysely.server";
 import type { FeedEventData, FeedEventType } from "./feed-types";
 
 export type FeedIndexerSource = "SQ" | "TOURNAMENT";
@@ -17,8 +17,6 @@ export function findAllByUserIds({
 	from: number;
 	to: number;
 }) {
-	if (userIds.length === 0) return Promise.resolve([]);
-
 	return db
 		.selectFrom("FeedEvent")
 		.select([
@@ -47,14 +45,7 @@ export async function findCursorBySource(source: FeedIndexerSource) {
 export function findUserIdsOfMatchesConfirmedSince(since: number) {
 	return db
 		.selectFrom("GroupMatch")
-		.innerJoin("GroupMember", (join) =>
-			join.on((eb) =>
-				eb.or([
-					eb("GroupMember.groupId", "=", eb.ref("GroupMatch.alphaGroupId")),
-					eb("GroupMember.groupId", "=", eb.ref("GroupMatch.bravoGroupId")),
-				]),
-			),
-		)
+		.innerJoin("GroupMember", (join) => join.on(isMemberOfMatch))
 		.select(["GroupMember.userId", "GroupMatch.confirmedAt"])
 		.where("GroupMatch.confirmedAt", ">=", since)
 		.$narrowType<{ confirmedAt: number }>()
@@ -104,14 +95,7 @@ export function findAllSqPlaysByUserId(userId: number) {
 		.selectFrom("Skill")
 		.innerJoin("GroupMatch", "GroupMatch.id", "Skill.groupMatchId")
 		.innerJoin("GroupMember", (join) =>
-			join
-				.onRef("GroupMember.userId", "=", "Skill.userId")
-				.on((eb) =>
-					eb.or([
-						eb("GroupMember.groupId", "=", eb.ref("GroupMatch.alphaGroupId")),
-						eb("GroupMember.groupId", "=", eb.ref("GroupMatch.bravoGroupId")),
-					]),
-				),
+			join.onRef("GroupMember.userId", "=", "Skill.userId").on(isMemberOfMatch),
 		)
 		.innerJoin("Group as OwnGroup", "OwnGroup.id", "GroupMember.groupId")
 		.innerJoin("Group as OpponentGroup", (join) =>
@@ -204,8 +188,6 @@ export function replaceAllByUserId({
 			.deleteFrom("FeedEvent")
 			.where("FeedEvent.userId", "=", userId)
 			.execute();
-
-		if (events.length === 0) return;
 
 		await trx
 			.insertInto("FeedEvent")

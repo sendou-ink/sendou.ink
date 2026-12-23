@@ -18,11 +18,13 @@ import {
 	avoidsScreen,
 	commonUserMembersAgg,
 	commonUserSelect,
+	isGroupOfMatch,
 	jsonArrayFrom,
 	matchProfileWeapons,
+	rethrowForeignKeyFailureAs,
 } from "~/utils/kysely.server";
-import { errorIsSqliteForeignKeyConstraintFailure } from "~/utils/sql";
 import * as Bans from "../ban/core/Bans.server";
+import * as GroupMatchContinueVoteRepository from "../sendouq-match/GroupMatchContinueVoteRepository.server";
 import { FULL_GROUP_SIZE } from "./q-constants";
 import { SendouQError } from "./q-utils.server";
 
@@ -67,8 +69,6 @@ export async function findMapModePreferencesByGroupId(groupId: number) {
 
 /** Groups owning the given chat rooms, with their members' user ids. */
 export async function findAllByChatRoomIds(chatRoomIds: number[]) {
-	if (chatRoomIds.length === 0) return [];
-
 	return db
 		.selectFrom("Group")
 		.select((eb) => [
@@ -93,14 +93,7 @@ export async function findCurrentGroups() {
 			.innerJoin("GroupMember", "GroupMember.groupId", "Group.id")
 			.innerJoin("User", "User.id", "GroupMember.userId")
 			.leftJoin("AllTeam", "AllTeam.id", "Group.teamId")
-			.leftJoin("GroupMatch", (join) =>
-				join.on((eb) =>
-					eb.or([
-						eb("GroupMatch.alphaGroupId", "=", eb.ref("Group.id")),
-						eb("GroupMatch.bravoGroupId", "=", eb.ref("Group.id")),
-					]),
-				),
-			)
+			.leftJoin("GroupMatch", (join) => join.on(isGroupOfMatch))
 			.select(({ eb }) => [
 				"Group.id",
 				"Group.chatRoomId",
@@ -197,36 +190,16 @@ export async function insertFromPrevious(
 
 		// the successor group carries the previous group's chat over; the room's
 		// unique owner index requires the previous group to release it first
-		let chatRoomId = previousGroup.chatRoomId;
-		if (chatRoomId !== null) {
-			await trx
-				.updateTable("Group")
-				.set({ chatRoomId: null })
-				.where("Group.id", "=", args.previousGroupId)
-				.execute();
-			await ChatRepository.updateRoomExpiresAt(
-				{
-					roomId: chatRoomId,
-					expiresAt: addHours(new Date(), CHAT_ROOM_LIFESPAN_HOURS),
-				},
-				trx,
-			);
-		} else {
-			chatRoomId = (
-				await ChatRepository.insertRoom(
-					{
-						type: "SQ_GROUP",
-						expiresAt: addHours(new Date(), CHAT_ROOM_LIFESPAN_HOURS),
-					},
-					trx,
-				)
-			).id;
-		}
+		await trx
+			.updateTable("Group")
+			.set({ chatRoomId: null })
+			.where("Group.id", "=", args.previousGroupId)
+			.execute();
 
 		const createdGroup = await trx
 			.insertInto("Group")
 			.values({
-				chatRoomId,
+				chatRoomId: await extendOrInsertRoom(previousGroup.chatRoomId, trx),
 				inviteCode: shortNanoid(),
 				status: "ACTIVE",
 				matchmade: previousGroup.matchmade,
@@ -265,11 +238,7 @@ export async function insertFromPrevious(
 
 		await syncTeamId(createdGroup.id, trx);
 
-		if (!(await isGroupCorrect(createdGroup.id, trx))) {
-			throw new SendouQError(
-				"Group has too many members or member in multiple groups",
-			);
-		}
+		await assertGroupCorrect(createdGroup.id, trx);
 
 		return createdGroup;
 	});
@@ -291,17 +260,14 @@ export async function syncTeamId(groupId: number, trx: Transaction<DB>) {
 		.where("GroupMember.groupId", "=", groupId)
 		.execute();
 
+	let teamId: number | null = null;
 	const counts = new Map<number, number>();
 
 	for (const member of members) {
 		const newCount = (counts.get(member.teamId) ?? 0) + 1;
 		if (newCount === FULL_GROUP_SIZE) {
-			await trx
-				.updateTable("Group")
-				.set({ teamId: member.teamId })
-				.where("id", "=", groupId)
-				.execute();
-			return;
+			teamId = member.teamId;
+			break;
 		}
 
 		counts.set(member.teamId, newCount);
@@ -309,30 +275,30 @@ export async function syncTeamId(groupId: number, trx: Transaction<DB>) {
 
 	await trx
 		.updateTable("Group")
-		.set({ teamId: null })
+		.set({ teamId })
 		.where("id", "=", groupId)
 		.execute();
 }
 
-function deleteLikesByGroupId(groupId: number, trx: Transaction<DB>) {
+function deleteLikesByGroupIds(groupIds: number[], trx: Transaction<DB>) {
 	return trx
 		.deleteFrom("GroupLike")
 		.where((eb) =>
 			eb.or([
-				eb("GroupLike.likerGroupId", "=", groupId),
-				eb("GroupLike.targetGroupId", "=", groupId),
+				eb("GroupLike.likerGroupId", "in", groupIds),
+				eb("GroupLike.targetGroupId", "in", groupIds),
 			]),
 		)
 		.execute();
 }
 
-function deleteSuggestionsByGroupId(groupId: number, trx: Transaction<DB>) {
+function deleteSuggestionsByGroupIds(groupIds: number[], trx: Transaction<DB>) {
 	return trx
 		.deleteFrom("GroupSuggestion")
 		.where((eb) =>
 			eb.or([
-				eb("GroupSuggestion.suggesterGroupId", "=", groupId),
-				eb("GroupSuggestion.targetGroupId", "=", groupId),
+				eb("GroupSuggestion.suggesterGroupId", "in", groupIds),
+				eb("GroupSuggestion.targetGroupId", "in", groupIds),
 			]),
 		)
 		.execute();
@@ -343,8 +309,8 @@ export async function deleteLikesAndSuggestionsByGroupId(
 	groupId: number,
 	trx: Transaction<DB>,
 ) {
-	await deleteLikesByGroupId(groupId, trx);
-	await deleteSuggestionsByGroupId(groupId, trx);
+	await deleteLikesByGroupIds([groupId], trx);
+	await deleteSuggestionsByGroupIds([groupId], trx);
 }
 
 /** Clears what the departing members are responsible for: every challenge the group received (the roster the other group challenged is gone) plus the challenges and suggestions those members made themselves. */
@@ -387,26 +353,10 @@ export function morphGroups({
 			.executeTakeFirst();
 
 		// the surviving group keeps its room so a voice call in it carries on
-		let chatRoomId = survivingGroup?.chatRoomId ?? null;
-		if (chatRoomId !== null) {
-			await ChatRepository.updateRoomExpiresAt(
-				{
-					roomId: chatRoomId,
-					expiresAt: addHours(new Date(), CHAT_ROOM_LIFESPAN_HOURS),
-				},
-				trx,
-			);
-		} else {
-			chatRoomId = (
-				await ChatRepository.insertRoom(
-					{
-						type: "SQ_GROUP",
-						expiresAt: addHours(new Date(), CHAT_ROOM_LIFESPAN_HOURS),
-					},
-					trx,
-				)
-			).id;
-		}
+		const chatRoomId = await extendOrInsertRoom(
+			survivingGroup?.chatRoomId ?? null,
+			trx,
+		);
 		await trx
 			.updateTable("Group")
 			.set({ chatRoomId, matchmade: 1 })
@@ -428,12 +378,16 @@ export function morphGroups({
 			.where("Group.id", "=", otherGroupId)
 			.execute();
 
-		if (!(await isGroupCorrect(survivingGroupId, trx))) {
-			throw new SendouQError(
-				"Group has too many members or member in multiple groups",
-			);
-		}
+		await assertGroupCorrect(survivingGroupId, trx);
 	});
+}
+
+async function assertGroupCorrect(groupId: number, trx: Transaction<DB>) {
+	if (await isGroupCorrect(groupId, trx)) return;
+
+	throw new SendouQError(
+		"Group has too many members or member in multiple groups",
+	);
 }
 
 /** Check that the group has at most FULL_GROUP_SIZE members and each member is only in this group */
@@ -451,22 +405,20 @@ async function isGroupCorrect(
 		return false;
 	}
 
-	for (const member of members) {
-		const otherGroup = await trx
-			.selectFrom("GroupMember")
-			.innerJoin("Group", "Group.id", "GroupMember.groupId")
-			.select(["Group.id"])
-			.where("GroupMember.userId", "=", member.userId)
-			.where("Group.status", "!=", "INACTIVE")
-			.where("GroupMember.groupId", "!=", groupId)
-			.executeTakeFirst();
+	const otherGroup = await trx
+		.selectFrom("GroupMember")
+		.innerJoin("Group", "Group.id", "GroupMember.groupId")
+		.select("Group.id")
+		.where(
+			"GroupMember.userId",
+			"in",
+			members.map((member) => member.userId),
+		)
+		.where("Group.status", "!=", "INACTIVE")
+		.where("GroupMember.groupId", "!=", groupId)
+		.executeTakeFirst();
 
-		if (otherGroup) {
-			return false;
-		}
-	}
-
-	return true;
+	return !otherGroup;
 }
 
 /** Adds the user to the group. `addedByUserId` is the member who quick added them as their friend, `null` when they joined on their own. */
@@ -491,11 +443,7 @@ export async function insertMember(
 		await syncTeamId(groupId, trx);
 		await deleteLikesAndSuggestionsByGroupId(groupId, trx);
 
-		if (!(await isGroupCorrect(groupId, trx))) {
-			throw new SendouQError(
-				"Group has too many members or member in multiple groups",
-			);
-		}
+		await assertGroupCorrect(groupId, trx);
 
 		return recordImplicitRejoinNoVote(userId, trx);
 	});
@@ -559,21 +507,16 @@ export async function findAllLikesByGroupId(groupId: number) {
 
 /** Suggestions the given group's members have made to each other, newest first. */
 export async function findAllSuggestionsByGroupId(groupId: number) {
-	const rows = await db
+	return db
 		.selectFrom("GroupSuggestion")
 		.innerJoin("User", "User.id", "GroupSuggestion.createdByUserId")
 		.select([
-			"GroupSuggestion.targetGroupId",
+			"GroupSuggestion.targetGroupId as groupId",
 			"User.username as createdByUsername",
 		])
 		.where("GroupSuggestion.suggesterGroupId", "=", groupId)
 		.orderBy("GroupSuggestion.createdAt", "desc")
 		.execute();
-
-	return rows.map((row) => ({
-		groupId: row.targetGroupId,
-		createdByUsername: row.createdByUsername,
-	}));
 }
 
 export function rechallenge({
@@ -668,14 +611,7 @@ export async function setOldGroupsAsInactive() {
 	return db.transaction().execute(async (trx) => {
 		const groupsToSetInactive = await trx
 			.selectFrom("Group")
-			.leftJoin("GroupMatch", (join) =>
-				join.on((eb) =>
-					eb.or([
-						eb("GroupMatch.alphaGroupId", "=", eb.ref("Group.id")),
-						eb("GroupMatch.bravoGroupId", "=", eb.ref("Group.id")),
-					]),
-				),
-			)
+			.leftJoin("GroupMatch", (join) => join.on(isGroupOfMatch))
 			.select(["Group.id"])
 			.where("status", "!=", "INACTIVE")
 			.where("GroupMatch.id", "is", null)
@@ -684,25 +620,8 @@ export async function setOldGroupsAsInactive() {
 
 		const groupIds = groupsToSetInactive.map((g) => g.id);
 
-		await trx
-			.deleteFrom("GroupLike")
-			.where((eb) =>
-				eb.or([
-					eb("GroupLike.likerGroupId", "in", groupIds),
-					eb("GroupLike.targetGroupId", "in", groupIds),
-				]),
-			)
-			.execute();
-
-		await trx
-			.deleteFrom("GroupSuggestion")
-			.where((eb) =>
-				eb.or([
-					eb("GroupSuggestion.suggesterGroupId", "in", groupIds),
-					eb("GroupSuggestion.targetGroupId", "in", groupIds),
-				]),
-			)
-			.execute();
+		await deleteLikesByGroupIds(groupIds, trx);
+		await deleteSuggestionsByGroupIds(groupIds, trx);
 
 		return trx
 			.updateTable("Group")
@@ -777,19 +696,10 @@ export async function closeExpiredContinueVotes() {
 				)
 				.execute();
 
-			await trx
-				.insertInto("GroupMatchContinueVote")
-				.values(
-					members.map((member) => ({
-						groupId: member.groupId,
-						userId: member.userId,
-						isContinuing: 0 as const,
-					})),
-				)
-				.onConflict((oc) =>
-					oc.columns(["groupId", "userId"]).doUpdateSet({ isContinuing: 0 }),
-				)
-				.execute();
+			await GroupMatchContinueVoteRepository.upsertAll(
+				{ voters: members, isContinuing: false },
+				trx,
+			);
 		}
 
 		return {
@@ -858,20 +768,14 @@ export function insertLike({
 	createdByUserId: number;
 }) {
 	return db.transaction().execute(async (trx) => {
-		try {
-			await trx
-				.insertInto("GroupLike")
-				.values({ likerGroupId, targetGroupId, createdByUserId })
-				.onConflict((oc) =>
-					oc.columns(["likerGroupId", "targetGroupId"]).doNothing(),
-				)
-				.execute();
-		} catch (error) {
-			if (errorIsSqliteForeignKeyConstraintFailure(error)) {
-				throw new SendouQError(error.message, { cause: error });
-			}
-			throw error;
-		}
+		await trx
+			.insertInto("GroupLike")
+			.values({ likerGroupId, targetGroupId, createdByUserId })
+			.onConflict((oc) =>
+				oc.columns(["likerGroupId", "targetGroupId"]).doNothing(),
+			)
+			.execute()
+			.catch(rethrowForeignKeyFailureAs(SendouQError));
 
 		// inviting says everything the suggestion was there to say
 		await trx
@@ -895,20 +799,14 @@ export function insertSuggestion({
 	createdByUserId: number;
 }) {
 	return db.transaction().execute(async (trx) => {
-		try {
-			await trx
-				.insertInto("GroupSuggestion")
-				.values({ suggesterGroupId, targetGroupId, createdByUserId })
-				.onConflict((oc) =>
-					oc.columns(["suggesterGroupId", "targetGroupId"]).doNothing(),
-				)
-				.execute();
-		} catch (error) {
-			if (errorIsSqliteForeignKeyConstraintFailure(error)) {
-				throw new SendouQError(error.message, { cause: error });
-			}
-			throw error;
-		}
+		await trx
+			.insertInto("GroupSuggestion")
+			.values({ suggesterGroupId, targetGroupId, createdByUserId })
+			.onConflict((oc) =>
+				oc.columns(["suggesterGroupId", "targetGroupId"]).doNothing(),
+			)
+			.execute()
+			.catch(rethrowForeignKeyFailureAs(SendouQError));
 
 		await refreshGroup(suggesterGroupId, trx);
 	});
@@ -934,7 +832,9 @@ export function deleteLike({
 
 /** Deletes every like where the given group is the liker or the target. */
 export function deleteAllLikesByGroupId(groupId: number) {
-	return db.transaction().execute((trx) => deleteLikesByGroupId(groupId, trx));
+	return db
+		.transaction()
+		.execute((trx) => deleteLikesByGroupIds([groupId], trx));
 }
 
 /**
@@ -959,23 +859,10 @@ export function leaveGroup(
 
 		// the group can no longer field the match it was about to play, so the
 		// other group is freed to look again as well
-		const readyCheck = await trx
-			.selectFrom("GroupReadyCheck")
-			.select([
-				"GroupReadyCheck.id",
-				"GroupReadyCheck.alphaGroupId",
-				"GroupReadyCheck.bravoGroupId",
-			])
-			.where((eb) =>
-				eb.or([
-					eb("GroupReadyCheck.alphaGroupId", "=", userGroup.id),
-					eb("GroupReadyCheck.bravoGroupId", "=", userGroup.id),
-				]),
-			)
-			.executeTakeFirst();
+		const readyCheck = await findReadyCheckByGroupId(userGroup.id, trx);
 
 		if (readyCheck) {
-			await deleteReadyCheckInTrx(
+			await deleteReadyCheck(
 				{ id: readyCheck.id, markMissedMembers: false },
 				trx,
 			);
@@ -1095,8 +982,13 @@ export async function findAllMissedReadyCheckUserIdsByGroupId(groupId: number) {
 }
 
 /** The ready check the group is in, with each member of both groups and when (if at all) they confirmed being ready. */
-export async function findReadyCheckByGroupId(groupId: number) {
-	const readyCheck = await db
+export async function findReadyCheckByGroupId(
+	groupId: number,
+	trx?: Transaction<DB>,
+) {
+	const executor = trx ?? db;
+
+	const readyCheck = await executor
 		.selectFrom("GroupReadyCheck")
 		.select([
 			"GroupReadyCheck.id",
@@ -1114,7 +1006,7 @@ export async function findReadyCheckByGroupId(groupId: number) {
 
 	if (!readyCheck) return;
 
-	const members = await db
+	const members = await executor
 		.selectFrom("GroupMember")
 		.leftJoin("GroupReadyCheckConfirmation", (join) =>
 			join
@@ -1260,36 +1152,16 @@ export function insertReadyCheckConfirmation({
 }
 
 /** Ends a ready check, returning both groups to the looking pool. `markMissedMembers` marks the unconfirmed as having missed it, which lets the rest of their group kick them. */
-export function deleteReadyCheck(
+export async function deleteReadyCheck(
 	{ id, markMissedMembers }: { id: number; markMissedMembers: boolean },
 	trx?: Transaction<DB>,
-) {
-	const run = (transaction: Transaction<DB>) =>
-		deleteReadyCheckInTrx({ id, markMissedMembers }, transaction);
+): Promise<void> {
+	if (!trx) {
+		return db
+			.transaction()
+			.execute((newTrx) => deleteReadyCheck({ id, markMissedMembers }, newTrx));
+	}
 
-	return trx ? run(trx) : db.transaction().execute(run);
-}
-
-export function setPreparingGroupAsActive(groupId: number) {
-	return db
-		.updateTable("Group")
-		.set({ status: "ACTIVE", latestActionAt: databaseTimestampNow() })
-		.where("id", "=", groupId)
-		.where("status", "=", "PREPARING")
-		.execute();
-}
-
-export function setAsInactive(groupId: number, trx?: Transaction<DB>) {
-	return (trx ?? db)
-		.updateTable("Group")
-		.set({ status: "INACTIVE" })
-		.where("id", "=", groupId)
-		.execute();
-}
-async function deleteReadyCheckInTrx(
-	{ id, markMissedMembers }: { id: number; markMissedMembers: boolean },
-	trx: Transaction<DB>,
-) {
 	const readyCheck = await trx
 		.selectFrom("GroupReadyCheck")
 		.select(["GroupReadyCheck.alphaGroupId", "GroupReadyCheck.bravoGroupId"])
@@ -1322,6 +1194,23 @@ async function deleteReadyCheckInTrx(
 		.execute();
 }
 
+export function setPreparingGroupAsActive(groupId: number) {
+	return db
+		.updateTable("Group")
+		.set({ status: "ACTIVE", latestActionAt: databaseTimestampNow() })
+		.where("id", "=", groupId)
+		.where("status", "=", "PREPARING")
+		.execute();
+}
+
+export function setAsInactive(groupId: number, trx?: Transaction<DB>) {
+	return (trx ?? db)
+		.updateTable("Group")
+		.set({ status: "INACTIVE" })
+		.where("id", "=", groupId)
+		.execute();
+}
+
 /**
  * Records the user as not continuing with the group they last played a matchmade match with,
  * clearing that group's yes votes: it can no longer continue at the size they were for, so the
@@ -1335,14 +1224,7 @@ async function recordImplicitRejoinNoVote(
 	const candidate = await trx
 		.selectFrom("GroupMember")
 		.innerJoin("Group", "Group.id", "GroupMember.groupId")
-		.innerJoin("GroupMatch", (join) =>
-			join.on((eb) =>
-				eb.or([
-					eb("GroupMatch.alphaGroupId", "=", eb.ref("Group.id")),
-					eb("GroupMatch.bravoGroupId", "=", eb.ref("Group.id")),
-				]),
-			),
-		)
+		.innerJoin("GroupMatch", (join) => join.on(isGroupOfMatch))
 		.select((eb) => [
 			"Group.id as groupId",
 			"GroupMatch.chatRoomId as matchChatRoomId",
@@ -1365,17 +1247,10 @@ async function recordImplicitRejoinNoVote(
 		.where("GroupMatchContinueVote.isContinuing", "=", 1)
 		.execute();
 
-	await trx
-		.insertInto("GroupMatchContinueVote")
-		.values({
-			groupId: candidate.groupId,
-			userId,
-			isContinuing: 0,
-		})
-		.onConflict((oc) =>
-			oc.columns(["groupId", "userId"]).doUpdateSet({ isContinuing: 0 }),
-		)
-		.execute();
+	await GroupMatchContinueVoteRepository.upsertAll(
+		{ voters: [{ groupId: candidate.groupId, userId }], isContinuing: false },
+		trx,
+	);
 
 	return candidate.matchChatRoomId;
 }
@@ -1449,4 +1324,26 @@ function insertActivity(userIds: number[], trx: Transaction<DB>) {
 		.insertInto("SendouQActivity")
 		.values(userIds.map((userId) => ({ userId })))
 		.execute();
+}
+
+/** Extends the lifetime of the chat room, or inserts a new one if there is none. Returns the room's id. */
+async function extendOrInsertRoom(
+	chatRoomId: number | null,
+	trx: Transaction<DB>,
+) {
+	const expiresAt = addHours(new Date(), CHAT_ROOM_LIFESPAN_HOURS);
+
+	if (chatRoomId === null) {
+		const chatRoom = await ChatRepository.insertRoom(
+			{ type: "SQ_GROUP", expiresAt },
+			trx,
+		);
+		return chatRoom.id;
+	}
+
+	await ChatRepository.updateRoomExpiresAt(
+		{ roomId: chatRoomId, expiresAt },
+		trx,
+	);
+	return chatRoomId;
 }

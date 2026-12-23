@@ -623,11 +623,6 @@ export function buildCases(fx: Fixtures): {
 		ChatRepository.findMessageById(messageId),
 	);
 	add(
-		"ChatRepository.findAllParticipantsByUserIds",
-		fx.manyUserIds,
-		(userIds) => ChatRepository.findAllParticipantsByUserIds(userIds),
-	);
-	add(
 		"ChatRepository.findMessageStatsByRoomIds",
 		fx.heavyChatUsers,
 		(chatUsers) =>
@@ -656,9 +651,6 @@ export function buildCases(fx: Fixtures): {
 	);
 
 	// FeedRepository
-	add("FeedRepository.findUsersByIds", fx.manyUserIds, (userIds) =>
-		FeedRepository.findUsersByIds(userIds),
-	);
 	add("FeedRepository.findTournamentsByIds", fx.recentTournamentIds, (ids) =>
 		FeedRepository.findTournamentsByIds(ids),
 	);
@@ -1221,9 +1213,6 @@ export function buildCases(fx: Fixtures): {
 	);
 	add("HelpdeskRepository.countRecentByAuthorId", fx.heavyUser, (user) =>
 		HelpdeskRepository.countRecentByAuthorId(user.id),
-	);
-	add("HelpdeskRepository.findAllUsersByIds", fx.manyUserIds, (userIds) =>
-		HelpdeskRepository.findAllUsersByIds(userIds),
 	);
 	add(
 		"HelpdeskRepository.findAllByChatRoomIds",
@@ -2653,6 +2642,9 @@ export function buildCases(fx: Fixtures): {
 		UserCardRepository.findVerifiedXpByUserId(user.id, null),
 	);
 
+	add("UserRepository.findAllByIds", fx.manyUserIds, (userIds) =>
+		UserRepository.findAllByIds(userIds),
+	);
 	add("UserRepository.findIdByIdentifier", fx.heavyUser, (user) =>
 		UserRepository.findIdByIdentifier(user.identifier),
 	);

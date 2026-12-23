@@ -17,7 +17,12 @@ type SubmitMapListArgs = Omit<TablesInsertable["ScrimMapList"], "updatedAt">;
 export async function submitMapListAndGenerateIfNeeded(
 	args: SubmitMapListArgs,
 ): Promise<void> {
-	const now = databaseTimestampNow();
+	const mapList = {
+		source: args.source,
+		tournamentId: args.tournamentId ?? null,
+		serializedPool: args.serializedPool ?? null,
+		updatedAt: databaseTimestampNow(),
+	};
 
 	await db.transaction().execute(async (trx) => {
 		await trx
@@ -25,18 +30,10 @@ export async function submitMapListAndGenerateIfNeeded(
 			.values({
 				scrimPostId: args.scrimPostId,
 				side: args.side,
-				source: args.source,
-				tournamentId: args.tournamentId ?? null,
-				serializedPool: args.serializedPool ?? null,
-				updatedAt: now,
+				...mapList,
 			})
 			.onConflict((oc) =>
-				oc.columns(["scrimPostId", "side"]).doUpdateSet({
-					source: args.source,
-					tournamentId: args.tournamentId ?? null,
-					serializedPool: args.serializedPool ?? null,
-					updatedAt: now,
-				}),
+				oc.columns(["scrimPostId", "side"]).doUpdateSet(mapList),
 			)
 			.execute();
 
@@ -115,16 +112,11 @@ function resolveMapList(row: {
 	mapPickingStyle: Tables["Tournament"]["mapPickingStyle"] | null;
 	tournamentSettings: TournamentSettings | null;
 }): Array<{ mode: ModeShort; stageId: StageId }> {
-	if (row.source === "TOURNAMENT") return resolveTournamentMapPool(row);
-	if (!row.serializedPool) return [];
-	return new MapPool(row.serializedPool).stageModePairs;
-}
-
-function resolveTournamentMapPool(row: {
-	tournamentMapPool: Array<{ mode: ModeShort; stageId: StageId }>;
-	mapPickingStyle: Tables["Tournament"]["mapPickingStyle"] | null;
-	tournamentSettings: TournamentSettings | null;
-}) {
+	if (row.source === "POOL") {
+		return row.serializedPool
+			? new MapPool(row.serializedPool).stageModePairs
+			: [];
+	}
 	if (row.mapPickingStyle !== "AUTO") return row.tournamentMapPool;
 
 	const teamPick =

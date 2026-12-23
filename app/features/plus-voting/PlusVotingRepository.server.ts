@@ -1,4 +1,4 @@
-import { type InferResult, sql } from "kysely";
+import { sql } from "kysely";
 import * as R from "remeda";
 import { db } from "~/db/sql";
 import type { TablesInsertable } from "~/db/tables";
@@ -13,24 +13,6 @@ import { invariant } from "~/utils/invariant";
 import { type CommonUser, commonUserSelect } from "~/utils/kysely.server";
 import type { Unwrapped } from "~/utils/types";
 import * as PlusVoting from "./core/PlusVoting";
-
-const resultsByMonthYearQuery = (args: MonthYear) =>
-	db
-		.selectFrom("PlusVotingResult")
-		.innerJoin("User", "PlusVotingResult.votedId", "User.id")
-		.select((eb) => [
-			...commonUserSelect(eb),
-			"PlusVotingResult.wasSuggested",
-			"PlusVotingResult.tier",
-			"PlusVotingResult.score",
-			"PlusVotingResult.votedId",
-		])
-		.where("PlusVotingResult.month", "=", args.month)
-		.where("PlusVotingResult.year", "=", args.year)
-		.orderBy(sql`"User"."username" collate nocase`, "asc");
-type ResultsByMonthYearQueryReturnType = InferResult<
-	ReturnType<typeof resultsByMonthYearQuery>
->;
 
 export async function findAllPlusTiersFromLatestVoting() {
 	// resolving month & year first lets SQLite push the filter into the PlusVotingResult view
@@ -63,40 +45,29 @@ export async function findAllPlusTiersFromLatestVoting() {
 
 export type ResultsByMonthYearItem = Unwrapped<typeof findResultsByMonthYear>;
 export async function findResultsByMonthYear(args: MonthYear) {
-	const rows = await resultsByMonthYearQuery(args).execute();
+	const rows = await db
+		.selectFrom("PlusVotingResult")
+		.innerJoin("User", "PlusVotingResult.votedId", "User.id")
+		.select((eb) => [
+			...commonUserSelect(eb),
+			"PlusVotingResult.wasSuggested",
+			"PlusVotingResult.tier",
+			"PlusVotingResult.score",
+			"PlusVotingResult.votedId",
+		])
+		.where("PlusVotingResult.month", "=", args.month)
+		.where("PlusVotingResult.year", "=", args.year)
+		.orderBy(sql`"User"."username" collate nocase`, "asc")
+		.execute();
 
-	return groupPlusVotingResults(PlusVoting.computePassedVoting(rows));
-}
+	return Object.values(
+		R.groupBy(PlusVoting.computePassedVoting(rows), (row) => row.tier),
+	)
+		.map((tierRows) => {
+			const [passed, failed] = R.partition(tierRows, (row) => row.passedVoting);
 
-type EnrichedRow = ResultsByMonthYearQueryReturnType[number] & {
-	passedVoting: boolean;
-};
-
-function groupPlusVotingResults(rows: EnrichedRow[]) {
-	const grouped: Record<
-		number,
-		{
-			passed: EnrichedRow[];
-			failed: EnrichedRow[];
-		}
-	> = {};
-
-	for (const row of rows) {
-		const playersOfTier = grouped[row.tier] ?? {
-			passed: [],
-			failed: [],
-		};
-		grouped[row.tier] = playersOfTier;
-
-		playersOfTier[row.passedVoting ? "passed" : "failed"].push(row);
-	}
-
-	return Object.entries(grouped)
-		.map(([tier, { passed, failed }]) => ({
-			tier: Number(tier),
-			passed,
-			failed,
-		}))
+			return { tier: tierRows[0].tier, passed, failed };
+		})
 		.sort((a, b) => a.tier - b.tier);
 }
 
@@ -134,30 +105,20 @@ export async function findAllUsersForVoting(loggedInUser: {
 		...suggestedUsers.map((suggestion) => suggestion.suggested.id),
 	]);
 
-	const result: UsersForVoting = [];
+	const withBio = ({ id, username, avatar }: CommonUser) => ({
+		id,
+		username,
+		avatar,
+		bio: bios.get(id) ?? null,
+	});
 
-	for (const member of members) {
-		result.push({
-			user: {
-				id: member.id,
-				username: member.username,
-				avatar: member.avatar,
-				bio: bios.get(member.id) ?? null,
-			},
-		});
-	}
-
-	for (const suggestion of suggestedUsers) {
-		result.push({
-			user: {
-				id: suggestion.suggested.id,
-				username: suggestion.suggested.username,
-				avatar: suggestion.suggested.avatar,
-				bio: bios.get(suggestion.suggested.id) ?? null,
-			},
+	const result: UsersForVoting = [
+		...members.map((member) => ({ user: withBio(member) })),
+		...suggestedUsers.map((suggestion) => ({
+			user: withBio(suggestion.suggested),
 			suggestion,
-		});
-	}
+		})),
+	];
 
 	return R.shuffle(result.filter(({ user }) => user.id !== loggedInUser.id));
 }
@@ -205,10 +166,6 @@ export function upsertMany(votes: UpsertManyPlusVotesArgs) {
 
 /** Bios as the profile page's bio widget stores them, keyed by user id. */
 async function findBiosByUserIds(userIds: number[]) {
-	const bios = new Map<number, Bio>();
-
-	if (userIds.length === 0) return bios;
-
 	const rows = await db
 		.selectFrom("UserWidget")
 		.select([
@@ -230,6 +187,7 @@ async function findBiosByUserIds(userIds: number[]) {
 		.orderBy("UserWidget.index", "asc")
 		.execute();
 
+	const bios = new Map<number, Bio>();
 	for (const row of rows) {
 		// a user can have both bio widgets, the one higher up their profile wins
 		if (row.bio && !bios.has(row.userId)) {

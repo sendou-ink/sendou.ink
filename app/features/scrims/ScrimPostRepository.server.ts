@@ -1,7 +1,13 @@
 import { addHours } from "date-fns";
-import { type Insertable, type NotNull, type SqlBool, sql } from "kysely";
+import {
+	type ExpressionBuilder,
+	type Insertable,
+	type NotNull,
+	type SqlBool,
+	sql,
+} from "kysely";
 import { precompileSelect } from "~/db/precompiled-select";
-import type { Tables, TablesInsertable } from "~/db/tables";
+import type { DB, DBBoolean, Tables, TablesInsertable } from "~/db/tables";
 import { actorId, actorIdOrNull } from "~/features/auth/core/user.server";
 import { AVAILABILITY } from "~/features/availability/availability-constants";
 import * as ChatRepository from "~/features/chat/ChatRepository.server";
@@ -17,12 +23,12 @@ import {
 import {
 	type CommonUser,
 	commonUserSelect,
-	concatUserSubmittedImagePrefix,
 	isPublicNow,
 	jsonArrayFrom,
 	jsonBuildObject,
 	jsonObjectFrom,
 	mentionsAssociation,
+	submittedImageUrl,
 	tournamentLogoWithDefault,
 	visibleTo,
 } from "~/utils/kysely.server";
@@ -62,8 +68,8 @@ type InsertArgs = Pick<
 	isScheduledForFuture: boolean;
 };
 
-export function insert(args: InsertArgs) {
-	if (args.users.length === 0) {
+export function insert({ users, visibility, ...args }: InsertArgs) {
+	if (users.length === 0) {
 		throw new Error("At least one user must be provided");
 	}
 
@@ -71,14 +77,7 @@ export function insert(args: InsertArgs) {
 		const newPost = await trx
 			.insertInto("ScrimPost")
 			.values({
-				startsAt: args.startsAt,
-				rangeEndsAt: args.rangeEndsAt,
-				maxDiv: args.maxDiv,
-				minDiv: args.minDiv,
-				teamId: args.teamId,
-				text: args.text,
-				maps: args.maps,
-				mapsTournamentId: args.mapsTournamentId,
+				...args,
 				managedByAnyone: toDBBoolean(args.managedByAnyone),
 				isScheduledForFuture: toDBBoolean(args.isScheduledForFuture),
 			})
@@ -87,14 +86,14 @@ export function insert(args: InsertArgs) {
 
 		await trx
 			.insertInto("ScrimPostUser")
-			.values(args.users.map((user) => ({ ...user, scrimPostId: newPost.id })))
+			.values(users.map((user) => ({ ...user, scrimPostId: newPost.id })))
 			.execute();
 
-		const owner = args.users.find((user) => user.isOwner) ?? args.users[0];
+		const owner = users.find((user) => user.isOwner) ?? users[0];
 		await trx
 			.insertInto("ContentVisibility")
 			.values(
-				Visibility.toRows(args.visibility, {
+				Visibility.toRows(visibility, {
 					createdAt: newPost.createdAt,
 					ownerId: owner.userId,
 				}).map((row) => ({ ...row, scrimPostId: newPost.id })),
@@ -115,8 +114,8 @@ type InsertRequestArgs = Pick<
 };
 
 /** Inserts a request to a scrim post, returning its id. @throws {DuplicateEntryError} if the team already has one for the post. */
-export function insertRequest(args: InsertRequestArgs) {
-	invariant(args.users.length > 0, "At least one user must be provided");
+export function insertRequest({ users, ...args }: InsertRequestArgs) {
+	invariant(users.length > 0, "At least one user must be provided");
 
 	return db.transaction().execute(async (trx) => {
 		if (typeof args.teamId === "number") {
@@ -136,23 +135,14 @@ export function insertRequest(args: InsertRequestArgs) {
 
 		const newRequest = await trx
 			.insertInto("ScrimPostRequest")
-			.values({
-				scrimPostId: args.scrimPostId,
-				teamId: args.teamId,
-				message: args.message,
-				startsAt: args.startsAt,
-			})
+			.values(args)
 			.returning("id")
 			.executeTakeFirstOrThrow();
 
 		await trx
 			.insertInto("ScrimPostRequestUser")
 			.values(
-				args.users.map((user) => ({
-					isOwner: user.isOwner,
-					userId: user.userId,
-					scrimPostRequestId: newRequest.id,
-				})),
+				users.map((user) => ({ ...user, scrimPostRequestId: newRequest.id })),
 			)
 			.execute();
 
@@ -167,7 +157,6 @@ export function deleteById(scrimPostId: number) {
 const baseFindQuery = db
 	.selectFrom("ScrimPost")
 	.leftJoin("Team", "ScrimPost.teamId", "Team.id")
-	.leftJoin("UserSubmittedImage", "Team.avatarImgId", "UserSubmittedImage.id")
 	.leftJoin(
 		"CalendarEvent",
 		"ScrimPost.mapsTournamentId",
@@ -191,9 +180,7 @@ const baseFindQuery = db
 		jsonBuildObject({
 			name: eb.ref("Team.name"),
 			customUrl: eb.ref("Team.customUrl"),
-			avatarUrl: concatUserSubmittedImagePrefix(
-				eb.ref("UserSubmittedImage.url"),
-			),
+			avatarUrl: submittedImageUrl(eb.ref("Team.avatarImgId")),
 		}).as("team"),
 		jsonBuildObject({
 			id: eb.ref("CalendarEvent.tournamentId"),
@@ -215,11 +202,6 @@ const baseFindQuery = db
 			eb
 				.selectFrom("ScrimPostRequest")
 				.leftJoin("Team", "ScrimPostRequest.teamId", "Team.id")
-				.leftJoin(
-					"UserSubmittedImage",
-					"Team.avatarImgId",
-					"UserSubmittedImage.id",
-				)
 				.select((innerEb) => [
 					"ScrimPostRequest.id",
 					"ScrimPostRequest.isAccepted",
@@ -229,9 +211,7 @@ const baseFindQuery = db
 					jsonBuildObject({
 						name: innerEb.ref("Team.name"),
 						customUrl: innerEb.ref("Team.customUrl"),
-						avatarUrl: concatUserSubmittedImagePrefix(
-							innerEb.ref("UserSubmittedImage.url"),
-						),
+						avatarUrl: submittedImageUrl(innerEb.ref("Team.avatarImgId")),
 					}).as("team"),
 					jsonArrayFrom(
 						innerEb
@@ -289,25 +269,8 @@ function findMany({
 						]);
 			}
 
-			const isInPost = eb.exists(
-				eb
-					.selectFrom("ScrimPostUser")
-					.select("ScrimPostUser.scrimPostId")
-					.whereRef("ScrimPostUser.scrimPostId", "=", "ScrimPost.id")
-					.where("ScrimPostUser.userId", "=", viewerId),
-			);
-			const hasRequested = eb.exists(
-				eb
-					.selectFrom("ScrimPostRequest")
-					.innerJoin(
-						"ScrimPostRequestUser",
-						"ScrimPostRequestUser.scrimPostRequestId",
-						"ScrimPostRequest.id",
-					)
-					.select("ScrimPostRequest.id")
-					.whereRef("ScrimPostRequest.scrimPostId", "=", "ScrimPost.id")
-					.where("ScrimPostRequestUser.userId", "=", viewerId),
-			);
+			const isInPost = isAnyInPost(eb, [viewerId]);
+			const hasRequested = hasAnyRequested(eb, [viewerId]);
 
 			if (associationId === null) {
 				return eb.or([isInPost, hasRequested, visible]);
@@ -339,48 +302,43 @@ const mapDBRowToScrimPost = (
 		isPrivate?: SqlBool;
 	},
 ): ScrimPost => {
-	const someRequestIsAccepted = row.requests.some(
-		(request) => request.isAccepted,
-	);
+	const acceptedRequest = row.requests.find((request) => request.isAccepted);
 
-	// once one is accepted, rest are not relevant
-	const requests = someRequestIsAccepted
-		? row.requests.filter((request) => request.isAccepted)
-		: row.requests;
+	const requests = row.requests
+		// once one is accepted, rest are not relevant
+		.filter((request) => !acceptedRequest || request.isAccepted)
+		.map((request) => ({
+			...request,
+			isAccepted: Boolean(request.isAccepted),
+			team: request.team.name
+				? {
+						name: request.team.name,
+						customUrl: request.team.customUrl!,
+						avatarUrl: request.team.avatarUrl,
+					}
+				: null,
+			users: request.users.map(mapDBRowToScrimPostUser),
+			permissions: {
+				CANCEL: request.users.map((u) => u.id),
+			},
+		}));
 
-	const users: ScrimPostUser[] = row.users.map((user) => ({
-		...user,
-		isOwner: Boolean(user.isOwner),
-	}));
+	const users = row.users.map(mapDBRowToScrimPostUser);
 
 	const ownerIds = users.filter((user) => user.isOwner).map((user) => user.id);
 	const managerIds = row.managedByAnyone
 		? users.map((user) => user.id)
 		: ownerIds;
 
-	let canceled: ScrimPost["canceled"] = null;
-	if (row.canceledAt && row.cancelReason) {
-		let cancelingUser = users.find((u) => u.id === row.canceledByUserId);
-		if (!cancelingUser) {
-			const allRequestUsers = requests.flatMap((request) => request.users);
-			const found = allRequestUsers.find((u) => u.id === row.canceledByUserId);
-			if (found) {
-				cancelingUser = { ...found, isOwner: Boolean(found.isOwner) };
-			}
-		}
-		if (cancelingUser) {
-			canceled = {
-				at: row.canceledAt,
-				byUser: cancelingUser,
-				reason: row.cancelReason,
-			};
-		}
-	}
+	const cancelingUser = [
+		...users,
+		...requests.flatMap((request) => request.users),
+	].find((user) => user.id === row.canceledByUserId);
 
-	const result = {
+	return {
 		id: row.id,
-		startsAt: row.startsAt,
-		rangeEndsAt: row.rangeEndsAt,
+		startsAt: acceptedRequest?.startsAt ?? row.startsAt,
+		rangeEndsAt: acceptedRequest ? null : row.rangeEndsAt,
 		createdAt: row.createdAt,
 		isPrivate: Boolean(row.isPrivate),
 		text: row.text,
@@ -405,60 +363,30 @@ const mapDBRowToScrimPost = (
 					avatarUrl: row.team.avatarUrl,
 				}
 			: null,
-		requests: requests.map((request) => {
-			return {
-				id: request.id,
-				isAccepted: Boolean(request.isAccepted),
-				createdAt: request.createdAt,
-				message: request.message,
-				startsAt: request.startsAt,
-				team: request.team.name
-					? {
-							name: request.team.name,
-							customUrl: request.team.customUrl!,
-							avatarUrl: request.team.avatarUrl,
-						}
-					: null,
-				users: request.users.map((user) => ({
-					...user,
-					isOwner: Boolean(user.isOwner),
-				})),
-				permissions: {
-					CANCEL: request.users.map((u) => u.id),
-				},
-			};
-		}),
+		requests,
 		users,
 		permissions: {
 			MANAGE_REQUESTS: managerIds,
 			DELETE_POST: managerIds,
 			CANCEL: managerIds.concat(requests.at(0)?.users.map((u) => u.id) ?? []),
-			MANAGE_TRACKING: someRequestIsAccepted
-				? users
-						.map((u) => u.id)
-						.concat(requests[0]?.users.map((u) => u.id) ?? [])
+			MANAGE_TRACKING: acceptedRequest
+				? [...users, ...acceptedRequest.users].map((u) => u.id)
 				: [],
 		},
 		managedByAnyone: Boolean(row.managedByAnyone),
-		canceled,
-	};
-
-	const acceptedRequest = result.requests.find((r) => r.isAccepted);
-	if (!acceptedRequest) {
-		return result;
-	}
-
-	return {
-		...result,
-		startsAt: acceptedRequest.startsAt ?? result.startsAt,
-		rangeEndsAt: null,
+		canceled:
+			row.canceledAt && row.cancelReason && cancelingUser
+				? {
+						at: row.canceledAt,
+						byUser: cancelingUser,
+						reason: row.cancelReason,
+					}
+				: null,
 	};
 };
 
 /** Posts owning the given chat rooms, with the users of the post and of its accepted request. */
 export async function findAllByChatRoomIds(chatRoomIds: number[]) {
-	if (chatRoomIds.length === 0) return [];
-
 	return db
 		.selectFrom("ScrimPost")
 		.select((eb) => [
@@ -551,14 +479,11 @@ export async function findAllOpenStartingBefore({
 	const rows = await db
 		.selectFrom("ScrimPost")
 		.leftJoin("Team", "ScrimPost.teamId", "Team.id")
-		.leftJoin("UserSubmittedImage", "Team.avatarImgId", "UserSubmittedImage.id")
 		.select((eb) => [
 			"ScrimPost.id",
 			"ScrimPost.startsAt",
 			"Team.name as teamName",
-			concatUserSubmittedImagePrefix(eb.ref("UserSubmittedImage.url")).as(
-				"teamAvatarUrl",
-			),
+			submittedImageUrl(eb.ref("Team.avatarImgId")).as("teamAvatarUrl"),
 			jsonObjectFrom(
 				eb
 					.selectFrom("ScrimPostUser")
@@ -593,13 +518,7 @@ export async function findAllOpenStartingBefore({
 							.whereRef("ScrimPostRequest.scrimPostId", "=", "ScrimPost.id")
 							.where("ScrimPostRequest.isAccepted", "=", 1),
 					),
-					eb.exists(
-						eb
-							.selectFrom("ScrimPostUser")
-							.select("ScrimPostUser.scrimPostId")
-							.whereRef("ScrimPostUser.scrimPostId", "=", "ScrimPost.id")
-							.where("ScrimPostUser.userId", "=", userId),
-					),
+					isAnyInPost(eb, [userId]),
 				]),
 			),
 		)
@@ -616,22 +535,17 @@ export async function findAllOpenStartingBefore({
 
 export function acceptRequest(scrimPostRequestId: number) {
 	return db.transaction().execute(async (trx) => {
-		const target = await trx
-			.selectFrom("ScrimPostRequest")
-			.select("scrimPostId")
-			.where("id", "=", scrimPostRequestId)
-			.executeTakeFirstOrThrow();
-
-		await trx
+		const request = await trx
 			.updateTable("ScrimPostRequest")
 			.set({ isAccepted: 1 })
 			.where("id", "=", scrimPostRequestId)
-			.execute();
+			.returning(["scrimPostId", "startsAt"])
+			.executeTakeFirstOrThrow();
 
 		const acceptedRequests = await trx
 			.selectFrom("ScrimPostRequest")
 			.select("id")
-			.where("scrimPostId", "=", target.scrimPostId)
+			.where("scrimPostId", "=", request.scrimPostId)
 			.where("isAccepted", "=", 1)
 			.execute();
 
@@ -642,15 +556,10 @@ export function acceptRequest(scrimPostRequestId: number) {
 		}
 
 		// the scrim is now scheduled, so its chat becomes available
-		const request = await trx
-			.selectFrom("ScrimPostRequest")
-			.select("ScrimPostRequest.startsAt")
-			.where("id", "=", scrimPostRequestId)
-			.executeTakeFirstOrThrow();
 		const post = await trx
 			.selectFrom("ScrimPost")
 			.select(["ScrimPost.chatRoomId", "ScrimPost.startsAt"])
-			.where("ScrimPost.id", "=", target.scrimPostId)
+			.where("ScrimPost.id", "=", request.scrimPostId)
 			.executeTakeFirstOrThrow();
 
 		if (post.chatRoomId === null) {
@@ -667,7 +576,7 @@ export function acceptRequest(scrimPostRequestId: number) {
 			await trx
 				.updateTable("ScrimPost")
 				.set({ chatRoomId: chatRoom.id })
-				.where("ScrimPost.id", "=", target.scrimPostId)
+				.where("ScrimPost.id", "=", request.scrimPostId)
 				.execute();
 		}
 	});
@@ -763,14 +672,12 @@ export function relist(scrimPostId: number) {
 			.where("ContentVisibility.scrimPostId", "=", scrimPostId)
 			.orderBy("ContentVisibility.id", "asc")
 			.execute();
-		if (visibilityRows.length > 0) {
-			await trx
-				.insertInto("ContentVisibility")
-				.values(
-					visibilityRows.map((row) => ({ ...row, scrimPostId: newPost.id })),
-				)
-				.execute();
-		}
+		await trx
+			.insertInto("ContentVisibility")
+			.values(
+				visibilityRows.map((row) => ({ ...row, scrimPostId: newPost.id })),
+			)
+			.execute();
 
 		return newPost.id;
 	});
@@ -872,27 +779,7 @@ export async function findPendingOverlapsForUsers({
 		.where("ScrimPost.canceledAt", "is", null)
 		.where("ScrimPost.startsAt", ">=", listedPostsCutoff())
 		.where((eb) =>
-			eb.or([
-				eb.exists(
-					eb
-						.selectFrom("ScrimPostUser")
-						.select("ScrimPostUser.scrimPostId")
-						.whereRef("ScrimPostUser.scrimPostId", "=", "ScrimPost.id")
-						.where("ScrimPostUser.userId", "in", userIds),
-				),
-				eb.exists(
-					eb
-						.selectFrom("ScrimPostRequest")
-						.innerJoin(
-							"ScrimPostRequestUser",
-							"ScrimPostRequestUser.scrimPostRequestId",
-							"ScrimPostRequest.id",
-						)
-						.select("ScrimPostRequest.scrimPostId")
-						.whereRef("ScrimPostRequest.scrimPostId", "=", "ScrimPost.id")
-						.where("ScrimPostRequestUser.userId", "in", userIds),
-				),
-			]),
+			eb.or([isAnyInPost(eb, userIds), hasAnyRequested(eb, userIds)]),
 		)
 		.execute();
 
@@ -920,7 +807,6 @@ export async function findPendingOverlapsForUsers({
 		}
 
 		for (const request of post.requests) {
-			if (request.isAccepted) continue;
 			const effectiveAt = request.startsAt ?? post.startsAt;
 			const requestInvolvesUser = request.users.some((u) =>
 				userIdSet.has(u.id),
@@ -1022,4 +908,41 @@ export async function findUserScrims(userId: number): Promise<SidebarScrim[]> {
 				status: "booked" as const,
 			};
 		});
+}
+
+function mapDBRowToScrimPostUser(
+	user: Omit<ScrimPostUser, "isOwner"> & { isOwner: DBBoolean },
+): ScrimPostUser {
+	return { ...user, isOwner: Boolean(user.isOwner) };
+}
+
+function isAnyInPost(
+	eb: ExpressionBuilder<DB, "ScrimPost">,
+	userIds: number[],
+) {
+	return eb.exists(
+		eb
+			.selectFrom("ScrimPostUser")
+			.select("ScrimPostUser.scrimPostId")
+			.whereRef("ScrimPostUser.scrimPostId", "=", "ScrimPost.id")
+			.where("ScrimPostUser.userId", "in", userIds),
+	);
+}
+
+function hasAnyRequested(
+	eb: ExpressionBuilder<DB, "ScrimPost">,
+	userIds: number[],
+) {
+	return eb.exists(
+		eb
+			.selectFrom("ScrimPostRequest")
+			.innerJoin(
+				"ScrimPostRequestUser",
+				"ScrimPostRequestUser.scrimPostRequestId",
+				"ScrimPostRequest.id",
+			)
+			.select("ScrimPostRequest.id")
+			.whereRef("ScrimPostRequest.scrimPostId", "=", "ScrimPost.id")
+			.where("ScrimPostRequestUser.userId", "in", userIds),
+	);
 }

@@ -2,7 +2,7 @@ import { sub } from "date-fns";
 import type { ExpressionBuilder, NotNull, Transaction } from "kysely";
 import * as R from "remeda";
 import { db } from "~/db/sql";
-import type { DB } from "~/db/tables";
+import type { DB, Tables, TablesInsertable } from "~/db/tables";
 import { DEV_IDS } from "~/features/admin/admin-constants";
 import type { EventNameFilter } from "~/features/tournament-organization/core/Series";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
@@ -120,23 +120,16 @@ function sortByEffectiveTier<
 	);
 }
 
-const withCreator = (eb: ExpressionBuilder<DB, "Trophy">) => {
-	return jsonObjectFrom(
+const trophyUserJson = (
+	eb: ExpressionBuilder<DB, "Trophy">,
+	userIdColumn: "Trophy.creatorId" | "Trophy.managerId",
+) =>
+	jsonObjectFrom(
 		eb
 			.selectFrom("User")
 			.select((userEb) => commonUserSelect(userEb))
-			.whereRef("User.id", "=", "Trophy.creatorId"),
-	).as("creator");
-};
-
-const withManager = (eb: ExpressionBuilder<DB, "Trophy">) => {
-	return jsonObjectFrom(
-		eb
-			.selectFrom("User")
-			.select((userEb) => commonUserSelect(userEb))
-			.whereRef("User.id", "=", "Trophy.managerId"),
-	).as("manager");
-};
+			.whereRef("User.id", "=", userIdColumn),
+	);
 
 const withOrganization = (eb: ExpressionBuilder<DB, "Trophy">) => {
 	return jsonObjectFrom(
@@ -187,8 +180,6 @@ export async function findByOrganizationId(organizationId: number) {
 }
 
 export async function findByOrganizationIds(organizationIds: number[]) {
-	if (organizationIds.length === 0) return [];
-
 	return db
 		.selectFrom("Trophy")
 		.select(["id", "name", "model", "organizationId"])
@@ -335,8 +326,8 @@ export async function findById(trophyId: number) {
 			"Trophy.model",
 			"Trophy.code",
 			"Trophy.organizationId",
-			withCreator(eb),
-			withManager(eb),
+			trophyUserJson(eb, "Trophy.creatorId").as("creator"),
+			trophyUserJson(eb, "Trophy.managerId").as("manager"),
 			withOrganization(eb),
 			withOwners(eb),
 			withSpecialOwners(eb),
@@ -374,11 +365,7 @@ export async function findTournamentsByTrophyId(trophyId: number) {
 		.execute();
 
 	return rows.map((row) => ({
-		tournamentId: row.tournamentId,
-		name: row.name,
-		logoUrl: row.logoUrl,
-		startTime: row.startTime,
-		teamsCount: row.teamsCount,
+		...R.omit(row, ["organizationId", "tier"]),
 		...tournamentTierInfo(row),
 	}));
 }
@@ -421,54 +408,52 @@ export async function findWinsByOwner({
 		.where("tournamentId", "in", tournamentIds)
 		.execute();
 
-	const teamIds = ownResults.map((result) => result.tournamentTeamId);
+	const memberRows = await db
+		.selectFrom("TournamentResult")
+		.innerJoin("User", "User.id", "TournamentResult.userId")
+		.select((eb) => [
+			"TournamentResult.tournamentTeamId",
+			"TournamentResult.setResults",
+			...commonUserSelect(eb),
+		])
+		.where(
+			"TournamentResult.tournamentTeamId",
+			"in",
+			ownResults.map((result) => result.tournamentTeamId),
+		)
+		.execute();
 
-	const memberRows =
-		teamIds.length > 0
-			? await db
-					.selectFrom("TournamentResult")
-					.innerJoin("User", "User.id", "TournamentResult.userId")
-					.select((eb) => [
-						"TournamentResult.tournamentTeamId",
-						"TournamentResult.setResults",
-						...commonUserSelect(eb),
-					])
-					.where("TournamentResult.tournamentTeamId", "in", teamIds)
-					.execute()
-			: [];
-
-	const memberIds = R.unique(memberRows.map((member) => member.id));
-
-	const weaponRows =
-		memberIds.length > 0
-			? await db
-					.selectFrom("ReportedWeapon")
-					.innerJoin(
-						"TournamentMatch",
-						"TournamentMatch.id",
-						"ReportedWeapon.tournamentMatchId",
-					)
-					.innerJoin(
-						"TournamentStage",
-						"TournamentStage.id",
-						"TournamentMatch.stageId",
-					)
-					.select(({ fn }) => [
-						"TournamentStage.tournamentId",
-						"ReportedWeapon.userId",
-						"ReportedWeapon.weaponSplId",
-						fn.countAll<number>().as("count"),
-					])
-					.where("TournamentStage.tournamentId", "in", tournamentIds)
-					.where("ReportedWeapon.userId", "in", memberIds)
-					.groupBy([
-						"TournamentStage.tournamentId",
-						"ReportedWeapon.userId",
-						"ReportedWeapon.weaponSplId",
-					])
-					.orderBy("count", "desc")
-					.execute()
-			: [];
+	const weaponRows = await db
+		.selectFrom("ReportedWeapon")
+		.innerJoin(
+			"TournamentMatch",
+			"TournamentMatch.id",
+			"ReportedWeapon.tournamentMatchId",
+		)
+		.innerJoin(
+			"TournamentStage",
+			"TournamentStage.id",
+			"TournamentMatch.stageId",
+		)
+		.select(({ fn }) => [
+			"TournamentStage.tournamentId",
+			"ReportedWeapon.userId",
+			"ReportedWeapon.weaponSplId",
+			fn.countAll<number>().as("count"),
+		])
+		.where("TournamentStage.tournamentId", "in", tournamentIds)
+		.where(
+			"ReportedWeapon.userId",
+			"in",
+			R.unique(memberRows.map((member) => member.id)),
+		)
+		.groupBy([
+			"TournamentStage.tournamentId",
+			"ReportedWeapon.userId",
+			"ReportedWeapon.weaponSplId",
+		])
+		.orderBy("count", "desc")
+		.execute();
 
 	return tournaments.map((tournament) => {
 		const ownResult = ownResults.find(
@@ -702,19 +687,16 @@ export async function insertTournamentOwners(
 		).map((trophy) => trophy.id),
 	);
 
-	const tieredAwards: Array<
-		TournamentOwnersArgs & { tier: Awaited<ReturnType<typeof trophyTier>> }
-	> = [];
+	const rows: Array<Tables["TrophyOwner"]> = [];
 	for (const award of awards) {
-		if (!regularTrophyIds.has(award.trophyId)) continue;
+		const { tournamentId, trophyId, userIds } = award;
+		if (!regularTrophyIds.has(trophyId)) continue;
 
-		tieredAwards.push({ ...award, tier: await trophyTier(trx, award) });
+		const tier = await trophyTier(trx, award);
+		rows.push(
+			...userIds.map((userId) => ({ tournamentId, trophyId, userId, tier })),
+		);
 	}
-
-	const rows = tieredAwards.flatMap(
-		({ tournamentId, trophyId, userIds, tier }) =>
-			userIds.map((userId) => ({ tournamentId, trophyId, userId, tier })),
-	);
 	if (rows.length === 0) return;
 
 	const firstTrophyWinnerIds = await userIdsWithoutTrophies(
@@ -853,8 +835,6 @@ function trophyIdReplacementsByUserId(
 
 async function userIdsWithoutTrophies(trx: Transaction<DB>, userIds: number[]) {
 	const uniqueUserIds = R.unique(userIds);
-	if (uniqueUserIds.length === 0) return [];
-
 	const ownerIds = new Set(
 		(
 			await trx
@@ -883,15 +863,11 @@ async function replaceSpecialTrophyOwners({
 	trophyId: number;
 	userIds: number[];
 }) {
-	let deleteStale = trx
+	await trx
 		.deleteFrom("SpecialTrophyOwner")
-		.where("trophyId", "=", trophyId);
-	if (userIds.length > 0) {
-		deleteStale = deleteStale.where("userId", "not in", userIds);
-	}
-	await deleteStale.execute();
-
-	if (userIds.length === 0) return;
+		.where("trophyId", "=", trophyId)
+		.where("userId", "not in", userIds)
+		.execute();
 
 	await trx
 		.insertInto("SpecialTrophyOwner")
@@ -906,32 +882,21 @@ async function replaceSpecialTrophyOwners({
 		.execute();
 }
 
-export async function createPending(args: {
-	name: string;
-	model: string;
-	description: string;
-	organizationId: number;
-	submitterUserId: number;
-	targetTrophyId?: number;
-	managerId?: number;
-	creatorId?: number;
-}) {
+export async function createPending(
+	args: Pick<
+		TablesInsertable["PendingTrophy"],
+		| "name"
+		| "model"
+		| "description"
+		| "submitterUserId"
+		| "targetTrophyId"
+		| "managerId"
+		| "creatorId"
+	> & { organizationId: number },
+) {
 	return db
 		.insertInto("PendingTrophy")
-		.values({
-			name: args.name,
-			model: args.model,
-			description: args.description,
-			organizationId: args.organizationId,
-			submitterUserId: args.submitterUserId,
-			createdAt: databaseTimestampNow(),
-			declineReason: null,
-			declinedAt: null,
-			declinedByUserId: null,
-			targetTrophyId: args.targetTrophyId ?? null,
-			managerId: args.managerId ?? null,
-			creatorId: args.creatorId ?? null,
-		})
+		.values({ ...args, createdAt: databaseTimestampNow() })
 		.returning("id")
 		.executeTakeFirstOrThrow();
 }
@@ -982,23 +947,16 @@ const withTarget = (eb: ExpressionBuilder<DB, "PendingTrophy">) => {
 	).as("target");
 };
 
-const withTargetManager = (eb: ExpressionBuilder<DB, "PendingTrophy">) => {
-	return jsonObjectFrom(
+const pendingTrophyUserJson = (
+	eb: ExpressionBuilder<DB, "PendingTrophy">,
+	userIdColumn: "PendingTrophy.creatorId" | "PendingTrophy.managerId",
+) =>
+	jsonObjectFrom(
 		eb
 			.selectFrom("User")
 			.select(["User.id", "User.username"])
-			.whereRef("User.id", "=", "PendingTrophy.managerId"),
-	).as("manager");
-};
-
-const withPendingCreator = (eb: ExpressionBuilder<DB, "PendingTrophy">) => {
-	return jsonObjectFrom(
-		eb
-			.selectFrom("User")
-			.select(["User.id", "User.username"])
-			.whereRef("User.id", "=", "PendingTrophy.creatorId"),
-	).as("creator");
-};
+			.whereRef("User.id", "=", userIdColumn),
+	);
 
 function pendingBaseQuery() {
 	return db
@@ -1039,8 +997,8 @@ function pendingBaseQuery() {
 			"TournamentOrganization.slug as organizationSlug",
 			withApprovals(eb),
 			withTarget(eb),
-			withTargetManager(eb),
-			withPendingCreator(eb),
+			pendingTrophyUserJson(eb, "PendingTrophy.managerId").as("manager"),
+			pendingTrophyUserJson(eb, "PendingTrophy.creatorId").as("creator"),
 		]);
 }
 
@@ -1146,9 +1104,12 @@ export async function addApproval(args: {
 		}
 
 		const pending = await trx
-			.selectFrom("PendingTrophy")
-			.select([
-				"id",
+			.updateTable("PendingTrophy")
+			.set({ acceptedAt: databaseTimestampNow() })
+			.where("id", "=", args.pendingTrophyId)
+			.where("declinedAt", "is", null)
+			.where("acceptedAt", "is", null)
+			.returning([
 				"name",
 				"model",
 				"organizationId",
@@ -1157,18 +1118,9 @@ export async function addApproval(args: {
 				"managerId",
 				"creatorId",
 			])
-			.where("id", "=", args.pendingTrophyId)
-			.where("declinedAt", "is", null)
-			.where("acceptedAt", "is", null)
 			.executeTakeFirst();
 
 		if (!pending) return null;
-
-		await trx
-			.updateTable("PendingTrophy")
-			.set({ acceptedAt: databaseTimestampNow() })
-			.where("id", "=", args.pendingTrophyId)
-			.execute();
 
 		if (pending.targetTrophyId !== null) {
 			await trx
@@ -1178,9 +1130,7 @@ export async function addApproval(args: {
 					model: pending.model,
 					organizationId: pending.organizationId,
 					managerId: pending.managerId ?? pending.submitterUserId,
-					...(pending.creatorId !== null
-						? { creatorId: pending.creatorId }
-						: {}),
+					creatorId: pending.creatorId ?? undefined,
 				})
 				.where("id", "=", pending.targetTrophyId)
 				.execute();
@@ -1211,14 +1161,9 @@ async function trophyTier(
 	const divisionTier = tournamentTeamId
 		? await trx
 				.selectFrom("TournamentDivisionTier")
-				.innerJoin(
-					"TournamentTeam",
-					"TournamentTeam.tournamentId",
-					"TournamentDivisionTier.tournamentId",
-				)
+				.innerJoin("TournamentTeam", (join) => join.on(isStartingDivisionTier))
 				.select("TournamentDivisionTier.tier")
 				.where("TournamentTeam.id", "=", tournamentTeamId)
-				.where(isStartingDivisionTier("TournamentTeam.startingBracketIdx"))
 				.executeTakeFirst()
 		: undefined;
 

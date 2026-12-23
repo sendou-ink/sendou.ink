@@ -35,12 +35,12 @@ import { invariant } from "~/utils/invariant";
 import {
 	calendarEventStartTime,
 	commonUserSelect,
-	concatUserSubmittedImagePrefix,
 	containsIgnoringCase,
 	isCastLiveStreamOf,
 	isLiveStreamOf,
 	jsonArrayFrom,
 	jsonObjectFrom,
+	submittedImageUrl,
 	tournamentActiveTeamCount,
 	tournamentLogoWithDefault,
 	tournamentMembersCount,
@@ -53,14 +53,7 @@ import type { TournamentStaffRole } from "./tournament-constants";
 
 export type FindById = NonNullable<Unwrapped<typeof findById>>;
 export async function findById(id: number) {
-	const result = await db
-		.selectFrom("Tournament")
-		.innerJoin("CalendarEvent", "Tournament.id", "CalendarEvent.tournamentId")
-		.innerJoin(
-			"CalendarEventDate",
-			"CalendarEvent.id",
-			"CalendarEventDate.eventId",
-		)
+	const result = await tournamentWithEventQuery()
 		.select(({ eb }) => [
 			"Tournament.id",
 			"CalendarEvent.id as eventId",
@@ -77,18 +70,13 @@ export async function findById(id: number) {
 			jsonObjectFrom(
 				eb
 					.selectFrom("TournamentOrganization")
-					.leftJoin(
-						"UserSubmittedImage",
-						"TournamentOrganization.avatarImgId",
-						"UserSubmittedImage.id",
-					)
 					.select(({ eb: innerEb }) => [
 						"TournamentOrganization.id",
 						"TournamentOrganization.name",
 						"TournamentOrganization.slug",
 						"TournamentOrganization.isEstablished",
-						concatUserSubmittedImagePrefix(
-							innerEb.ref("UserSubmittedImage.url"),
+						submittedImageUrl(
+							innerEb.ref("TournamentOrganization.avatarImgId"),
 						).as("logoUrl"),
 						jsonArrayFrom(
 							innerEb
@@ -168,17 +156,7 @@ export async function findById(id: number) {
 			jsonArrayFrom(
 				eb
 					.selectFrom("TournamentTeam")
-					.leftJoin(
-						"UserSubmittedImage as PickupAvatar",
-						"TournamentTeam.avatarImgId",
-						"PickupAvatar.id",
-					)
 					.leftJoin("AllTeam", "AllTeam.id", "TournamentTeam.teamId")
-					.leftJoin(
-						"UserSubmittedImage as TeamAvatar",
-						"AllTeam.avatarImgId",
-						"TeamAvatar.id",
-					)
 					.select(({ eb: innerEb }) => [
 						"TournamentTeam.id",
 						"TournamentTeam.name",
@@ -190,10 +168,10 @@ export async function findById(id: number) {
 						"TournamentTeam.activeRosterUserIds",
 						"TournamentTeam.startingBracketIdx",
 						"TournamentTeam.abDivision",
-						concatUserSubmittedImagePrefix(innerEb.ref("TeamAvatar.url")).as(
+						submittedImageUrl(innerEb.ref("AllTeam.avatarImgId")).as(
 							"teamLogoUrl",
 						),
-						concatUserSubmittedImagePrefix(innerEb.ref("PickupAvatar.url")).as(
+						submittedImageUrl(innerEb.ref("TournamentTeam.avatarImgId")).as(
 							"pickupAvatarUrl",
 						),
 						sql<boolean> /*sql*/`exists(
@@ -531,17 +509,7 @@ export type TeamFull = Unwrapped<typeof findTeamsFullByTournamentId>;
 export async function findTeamsFullByTournamentId(tournamentId: number) {
 	const teams = await db
 		.selectFrom("TournamentTeam")
-		.leftJoin(
-			"UserSubmittedImage as PickupAvatar",
-			"TournamentTeam.avatarImgId",
-			"PickupAvatar.id",
-		)
 		.leftJoin("AllTeam", "AllTeam.id", "TournamentTeam.teamId")
-		.leftJoin(
-			"UserSubmittedImage as TeamLogo",
-			"AllTeam.avatarImgId",
-			"TeamLogo.id",
-		)
 		.select((eb) => [
 			"TournamentTeam.id",
 			"TournamentTeam.name",
@@ -554,12 +522,12 @@ export async function findTeamsFullByTournamentId(tournamentId: number) {
 			"TournamentTeam.startingBracketIdx",
 			"TournamentTeam.abDivision",
 			"TournamentTeam.avatarImgId",
-			concatUserSubmittedImagePrefix(eb.ref("PickupAvatar.url")).as(
+			submittedImageUrl(eb.ref("TournamentTeam.avatarImgId")).as(
 				"pickupAvatarUrl",
 			),
 			"AllTeam.id as teamId",
 			"AllTeam.customUrl as teamCustomUrl",
-			concatUserSubmittedImagePrefix(eb.ref("TeamLogo.url")).as("teamLogoUrl"),
+			submittedImageUrl(eb.ref("AllTeam.avatarImgId")).as("teamLogoUrl"),
 			"AllTeam.deletedAt as teamDeletedAt",
 		])
 		.where("TournamentTeam.tournamentId", "=", tournamentId)
@@ -631,20 +599,12 @@ export async function findTeamsFullByTournamentId(tournamentId: number) {
 		])
 		.where("TournamentTeam.tournamentId", "=", tournamentId)
 		.where("TournamentTeam.isPlaceholder", "=", 0)
+		.$narrowType<{ tournamentTeamId: NotNull }>()
 		.execute();
 
-	const membersByTeamId = R.groupBy(
-		members,
-		(member) => member.tournamentTeamId,
-	);
-	const checkInsByTeamId = R.groupBy(
-		checkIns,
-		(checkIn) => checkIn.tournamentTeamId,
-	);
-	const mapPoolByTeamId = R.groupBy(
-		mapPoolMaps,
-		(map) => map.tournamentTeamId!,
-	);
+	const membersByTeamId = R.groupByProp(members, "tournamentTeamId");
+	const checkInsByTeamId = R.groupByProp(checkIns, "tournamentTeamId");
+	const mapPoolByTeamId = R.groupByProp(mapPoolMaps, "tournamentTeamId");
 
 	return teams.map(
 		({ teamId, teamCustomUrl, teamLogoUrl, teamDeletedAt, ...team }) => {
@@ -694,8 +654,6 @@ export async function findTeamsFullByTournamentId(tournamentId: number) {
  * Kept out of {@link findById} since only the live stream sync routine needs them.
  */
 export async function findParticipantStreamAccounts(tournamentIds: number[]) {
-	if (tournamentIds.length === 0) return [];
-
 	const rows = await db
 		.selectFrom("TournamentTeamMember")
 		.innerJoin(
@@ -799,23 +757,12 @@ export async function findLatestFinalizedLeagueParticipants(args: {
 	organizationId: number;
 	namePrefix: string;
 }) {
-	const league = await db
-		.selectFrom("Tournament")
-		.innerJoin("CalendarEvent", "Tournament.id", "CalendarEvent.tournamentId")
-		.innerJoin(
-			"CalendarEventDate",
-			"CalendarEvent.id",
-			"CalendarEventDate.eventId",
-		)
+	const league = await tournamentWithEventQuery()
 		.select(["Tournament.id", "Tournament.settings", "CalendarEvent.name"])
 		.where("CalendarEvent.organizationId", "=", args.organizationId)
 		.where("CalendarEvent.name", "like", `${args.namePrefix}%`)
 		.where("Tournament.isFinalized", "=", 1)
-		.where(
-			sql<number>`json_extract("Tournament"."settings", '$.isLeague')`,
-			"=",
-			1,
-		)
+		.where(settingsFlag("isLeague"), "=", 1)
 		.orderBy("CalendarEventDate.startsAt", "desc")
 		.limit(1)
 		.executeTakeFirst();
@@ -844,15 +791,13 @@ export async function findLatestFinalizedLeagueParticipants(args: {
 }
 
 export async function findPreparedMapsById(tournamentId: number) {
-	return (
-		(
-			await db
-				.selectFrom("Tournament")
-				.select("preparedMaps")
-				.where("id", "=", tournamentId)
-				.executeTakeFirst()
-		)?.preparedMaps ?? undefined
-	);
+	const row = await db
+		.selectFrom("Tournament")
+		.select("preparedMaps")
+		.where("id", "=", tournamentId)
+		.executeTakeFirst();
+
+	return row?.preparedMaps ?? undefined;
 }
 
 export function findRelatedUsersByTournamentIds(tournamentIds: number[]) {
@@ -884,24 +829,13 @@ export function findRelatedUsersByTournamentIds(tournamentIds: number[]) {
 			).as("teamMembers"),
 		])
 		.where("Tournament.id", "in", tournamentIds)
-		.$narrowType<{
-			staff: NotNull;
-			teamMembers: NotNull;
-		}>()
 		.execute();
 }
 
 export type ForShowcase = Unwrapped<typeof findAllForShowcase>;
 
 export function findAllForShowcase() {
-	return db
-		.selectFrom("Tournament")
-		.innerJoin("CalendarEvent", "Tournament.id", "CalendarEvent.tournamentId")
-		.innerJoin(
-			"CalendarEventDate",
-			"CalendarEvent.id",
-			"CalendarEventDate.eventId",
-		)
+	return tournamentWithEventQuery()
 		.leftJoin(
 			"CalendarEventVenue",
 			"CalendarEventVenue.eventId",
@@ -954,16 +888,6 @@ export function findAllForShowcase() {
 						"TournamentTeam.id",
 					)
 					.leftJoin("AllTeam", "TournamentTeam.teamId", "AllTeam.id")
-					.leftJoin(
-						"UserSubmittedImage as TeamAvatar",
-						"AllTeam.avatarImgId",
-						"TeamAvatar.id",
-					)
-					.leftJoin(
-						"UserSubmittedImage as TournamentTeamAvatar",
-						"TournamentTeam.avatarImgId",
-						"TournamentTeamAvatar.id",
-					)
 					.whereRef("TournamentResult.tournamentId", "=", "Tournament.id")
 					.where("TournamentResult.placement", "=", 1)
 					.select((placerEb) => [
@@ -972,12 +896,12 @@ export function findAllForShowcase() {
 						"TournamentResult.div",
 						"TournamentTeam.id as tournamentTeamId",
 						"TournamentTeam.name as teamName",
-						concatUserSubmittedImagePrefix(placerEb.ref("TeamAvatar.url")).as(
+						submittedImageUrl(placerEb.ref("AllTeam.avatarImgId")).as(
 							"teamLogoUrl",
 						),
-						concatUserSubmittedImagePrefix(
-							placerEb.ref("TournamentTeamAvatar.url"),
-						).as("pickupAvatarUrl"),
+						submittedImageUrl(placerEb.ref("TournamentTeam.avatarImgId")).as(
+							"pickupAvatarUrl",
+						),
 					]),
 			).as("firstPlacers"),
 			eb
@@ -996,18 +920,14 @@ export function findAllForShowcase() {
 				.select(({ fn }) => [fn.countAll<number>().as("count")])
 				.as("vodCount"),
 		])
-		.where("CalendarEventDate.startsAt", ">", databaseTimestampWeekAgo())
+		.where(
+			"CalendarEventDate.startsAt",
+			">",
+			dateToDatabaseTimestamp(sub(new Date(), { days: 7 })),
+		)
 		.orderBy("CalendarEventDate.startsAt", "asc")
 		.$narrowType<{ teamsCount: NotNull; membersCount: NotNull }>()
 		.execute();
-}
-
-function databaseTimestampWeekAgo() {
-	const now = new Date();
-
-	now.setDate(now.getDate() - 7);
-
-	return dateToDatabaseTimestamp(now);
 }
 
 /** Team & participant counts of one tournament as {@link findAllForShowcase} computes them, for refreshing a cached showcase tournament. */
@@ -1100,21 +1020,9 @@ export function findPendingCheckInsStartingBetween({
 			.where("Tournament.isFinalized", "=", 0)
 			.where("TournamentTeam.droppedOut", "=", 0)
 			.where("TournamentTeam.isPlaceholder", "=", 0)
-			.where(
-				sql<number>`json_extract("Tournament"."settings", '$.isTest')`,
-				"is not",
-				1,
-			)
-			.where(
-				sql<number>`json_extract("Tournament"."settings", '$.isLeague')`,
-				"is not",
-				1,
-			)
-			.where(
-				sql<number>`json_extract("Tournament"."settings", '$.isDraft')`,
-				"is not",
-				1,
-			)
+			.where(settingsFlag("isTest"), "is not", 1)
+			.where(settingsFlag("isLeague"), "is not", 1)
+			.where(settingsFlag("isDraft"), "is not", 1)
 			.where((eb) =>
 				eb.not(
 					eb.exists(
@@ -1165,22 +1073,15 @@ export async function findOrganizerPermissionsByTournamentIds(
 	const organizationIds = R.unique(
 		events.map((event) => event.organizationId).filter((id) => id !== null),
 	);
-	const organizationMembers =
-		organizationIds.length > 0
-			? await db
-					.selectFrom("TournamentOrganizationMember")
-					.select([
-						"TournamentOrganizationMember.organizationId",
-						"TournamentOrganizationMember.userId",
-						"TournamentOrganizationMember.role",
-					])
-					.where(
-						"TournamentOrganizationMember.organizationId",
-						"in",
-						organizationIds,
-					)
-					.execute()
-			: [];
+	const organizationMembers = await db
+		.selectFrom("TournamentOrganizationMember")
+		.select([
+			"TournamentOrganizationMember.organizationId",
+			"TournamentOrganizationMember.userId",
+			"TournamentOrganizationMember.role",
+		])
+		.where("TournamentOrganizationMember.organizationId", "in", organizationIds)
+		.execute();
 
 	for (const event of events) {
 		result.set(
@@ -1204,8 +1105,6 @@ export async function findOrganizerPermissionsByTournamentIds(
 export async function findTopThreeResultsByTournamentIds(
 	tournamentIds: number[],
 ) {
-	if (tournamentIds.length === 0) return [];
-
 	return db
 		.selectFrom("TournamentResult")
 		.innerJoin("User", "User.id", "TournamentResult.userId")
@@ -1271,22 +1170,16 @@ export function updateProgression({
 			bracketProgression,
 		);
 
-		if (changedFormatBracketIdxs.length > 0) {
-			await trx
-				.deleteFrom("TournamentTeamCheckIn")
-				.where(
-					"TournamentTeamCheckIn.bracketIdx",
-					"in",
-					changedFormatBracketIdxs,
-				)
-				.where("TournamentTeamCheckIn.tournamentTeamId", "in", (eb) =>
-					eb
-						.selectFrom("TournamentTeam")
-						.select("TournamentTeam.id")
-						.where("TournamentTeam.tournamentId", "=", tournamentId),
-				)
-				.execute();
-		}
+		await trx
+			.deleteFrom("TournamentTeamCheckIn")
+			.where("TournamentTeamCheckIn.bracketIdx", "in", changedFormatBracketIdxs)
+			.where("TournamentTeamCheckIn.tournamentTeamId", "in", (eb) =>
+				eb
+					.selectFrom("TournamentTeam")
+					.select("TournamentTeam.id")
+					.where("TournamentTeam.tournamentId", "=", tournamentId),
+			)
+			.execute();
 
 		const newSettings: Tables["Tournament"]["settings"] = {
 			...existingSettings,
@@ -1620,21 +1513,16 @@ export function finalize({
 			);
 		}
 
-		const tournamentResults = summary.tournamentResults
-			.map((tournamentResult) => ({
-				tournamentResult,
-				setResults: summary.setResults.get(tournamentResult.userId),
-			}))
-			.filter(({ setResults }) => !setResults?.every((result) => !result))
-			.map(({ tournamentResult, setResults }) => ({
+		const tournamentResults = summary.tournamentResults.flatMap((result) => {
+			const setResults = summary.setResults.get(result.userId);
+			if (setResults?.every((setResult) => !setResult)) return [];
+
+			return {
+				...result,
 				tournamentId,
-				userId: tournamentResult.userId,
-				placement: tournamentResult.placement,
-				participantCount: tournamentResult.participantCount,
-				tournamentTeamId: tournamentResult.tournamentTeamId,
 				setResults: JSON.stringify(setResults ?? []),
-				div: tournamentResult.div,
-			}));
+			};
+		});
 
 		for (const chunk of R.chunk(tournamentResults, SUMMARY_INSERT_CHUNK_SIZE)) {
 			await trx.insertInto("TournamentResult").values(chunk).execute();
@@ -1743,14 +1631,7 @@ export async function searchByName({
 	// window function: next up is the next of all matches, not only of those within the limit
 	const nextUpStartsAt = sql<number>`min(case when "CalendarEventDate"."startsAt" - ${now} >= ${TOURNAMENT_ONGOING_WINDOW_IN_SECONDS} then "CalendarEventDate"."startsAt" end) over ()`;
 
-	let sqlQuery = db
-		.selectFrom("Tournament")
-		.innerJoin("CalendarEvent", "Tournament.id", "CalendarEvent.tournamentId")
-		.innerJoin(
-			"CalendarEventDate",
-			"CalendarEvent.id",
-			"CalendarEventDate.eventId",
-		)
+	let sqlQuery = tournamentWithEventQuery()
 		.select((eb) => [
 			"Tournament.id",
 			"CalendarEvent.name",
@@ -1811,24 +1692,18 @@ export function updateTeamSeeds({
 				.execute();
 		}
 
-		const memberRows =
-			teamIds.length > 0
-				? await trx
-						.selectFrom("TournamentTeamMember")
-						.innerJoin("User", "User.id", "TournamentTeamMember.userId")
-						.select([
-							"TournamentTeamMember.tournamentTeamId",
-							"User.id as userId",
-							tournamentUsername().as("username"),
-						])
-						.where("TournamentTeamMember.tournamentTeamId", "in", teamIds)
-						.execute()
-				: [];
+		const memberRows = await trx
+			.selectFrom("TournamentTeamMember")
+			.innerJoin("User", "User.id", "TournamentTeamMember.userId")
+			.select([
+				"TournamentTeamMember.tournamentTeamId",
+				"User.id as userId",
+				tournamentUsername().as("username"),
+			])
+			.where("TournamentTeamMember.tournamentTeamId", "in", teamIds)
+			.execute();
 
-		const membersByTeamId = R.groupBy(
-			memberRows,
-			(member) => member.tournamentTeamId,
-		);
+		const membersByTeamId = R.groupByProp(memberRows, "tournamentTeamId");
 		const snapshot = JSON.stringify({
 			savedAt: databaseTimestampNow(),
 			teams: teamIds.map((teamId) => ({
@@ -1880,17 +1755,18 @@ export async function upsertDivisionTier({
 			)
 			.execute();
 
-		const best = await trx
-			.selectFrom("TournamentDivisionTier")
-			.select(({ fn }) =>
-				fn.min<TournamentTierNumber>("TournamentDivisionTier.tier").as("tier"),
-			)
-			.where("TournamentDivisionTier.tournamentId", "=", tournamentId)
-			.executeTakeFirstOrThrow();
-
 		await trx
 			.updateTable("Tournament")
-			.set({ tier: best.tier })
+			.set((eb) => ({
+				tier: eb
+					.selectFrom("TournamentDivisionTier")
+					.select(({ fn }) =>
+						fn
+							.min<TournamentTierNumber>("TournamentDivisionTier.tier")
+							.as("tier"),
+					)
+					.where("TournamentDivisionTier.tournamentId", "=", tournamentId),
+			}))
 			.where("id", "=", tournamentId)
 			.execute();
 	});
@@ -1900,14 +1776,7 @@ export async function findRunningTournamentIds() {
 	const now = new Date();
 	const cutoff = sub(now, { days: 2 });
 
-	const rows = await db
-		.selectFrom("Tournament")
-		.innerJoin("CalendarEvent", "Tournament.id", "CalendarEvent.tournamentId")
-		.innerJoin(
-			"CalendarEventDate",
-			"CalendarEvent.id",
-			"CalendarEventDate.eventId",
-		)
+	const rows = await tournamentWithEventQuery()
 		.select("Tournament.id")
 		.where("Tournament.isFinalized", "=", 0)
 		.where("CalendarEventDate.startsAt", "<", dateToDatabaseTimestamp(now))
@@ -1920,11 +1789,7 @@ export async function findRunningTournamentIds() {
 					.whereRef("TournamentStage.tournamentId", "=", "Tournament.id"),
 			),
 		)
-		.where(
-			sql<number>`json_extract("Tournament"."settings", '$.isTest')`,
-			"is not",
-			1,
-		)
+		.where(settingsFlag("isTest"), "is not", 1)
 		.execute();
 
 	return rows.map((row) => row.id);
@@ -1935,4 +1800,20 @@ function seedingSkillType(tournamentId: number) {
 	return sql<
 		Tables["SeedingSkill"]["type"]
 	>`(select case when json_extract("settings", '$.isRanked') = 1 then 'RANKED' else 'UNRANKED' end from "Tournament" where "id" = ${tournamentId})`;
+}
+
+function tournamentWithEventQuery() {
+	return db
+		.selectFrom("Tournament")
+		.innerJoin("CalendarEvent", "Tournament.id", "CalendarEvent.tournamentId")
+		.innerJoin(
+			"CalendarEventDate",
+			"CalendarEvent.id",
+			"CalendarEventDate.eventId",
+		);
+}
+
+/** A flag of the tournament's settings, `1` when it is on. */
+function settingsFlag(flag: keyof TournamentSettings) {
+	return sql<number>`json_extract("Tournament"."settings", ${sql.lit(`$.${flag}`)})`;
 }

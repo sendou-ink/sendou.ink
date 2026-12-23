@@ -6,11 +6,10 @@ import { databaseTimestampNow } from "~/utils/dates";
 export function upsertOwnNote(
 	args: Omit<TablesInsertable["PrivateUserNote"], "authorId">,
 ) {
-	const authorId = actorId();
 	return db
 		.insertInto("PrivateUserNote")
 		.values({
-			authorId,
+			authorId: actorId(),
 			targetId: args.targetId,
 			sentiment: args.sentiment,
 			text: args.text,
@@ -41,8 +40,6 @@ export async function findSentimentsByTargetIds({
 	authorId: number;
 	targetIds: number[];
 }): Promise<Map<number, Tables["PrivateUserNote"]["sentiment"]>> {
-	if (targetIds.length === 0) return new Map();
-
 	const rows = await db
 		.selectFrom("PrivateUserNote")
 		.select(["PrivateUserNote.targetId", "PrivateUserNote.sentiment"])

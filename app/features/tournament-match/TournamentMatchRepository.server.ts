@@ -34,10 +34,13 @@ const opponentTwoScore = sql<
 	number | null
 >`"TournamentMatch"."opponentTwo" ->> '$.score'`;
 
+interface TimeWindow {
+	startsAt: number;
+	endsAt: number;
+}
+
 /** Matches owning the given chat rooms, with the tournament they belong to. */
 export async function findAllByChatRoomIds(chatRoomIds: number[]) {
-	if (chatRoomIds.length === 0) return [];
-
 	return matchWithStageQuery()
 		.innerJoin(
 			"CalendarEvent",
@@ -91,20 +94,10 @@ export function findMatchById(id: number) {
 						...commonUserSelect(memberEb, { inTournament: true }),
 						"TournamentTeamMember.tournamentTeamId",
 					])
-					.where(({ or, eb: innerEb }) =>
-						or([
-							innerEb(
-								"TournamentTeamMember.tournamentTeamId",
-								"=",
-								opponentOneId,
-							),
-							innerEb(
-								"TournamentTeamMember.tournamentTeamId",
-								"=",
-								opponentTwoId,
-							),
-						]),
-					),
+					.where("TournamentTeamMember.tournamentTeamId", "in", [
+						opponentOneId,
+						opponentTwoId,
+					]),
 			).as("players"),
 		])
 		.where("TournamentMatch.id", "=", id)
@@ -113,8 +106,6 @@ export function findMatchById(id: number) {
 
 /** Whether Splattercolor Screen is banned in each of the matches, keyed by match id. Matches not started yet are left out. */
 export async function findNoScreenByIds(matchIds: number[]) {
-	if (matchIds.length === 0) return new Map<number, boolean>();
-
 	const rows = await db
 		.selectFrom("TournamentMatch")
 		.select(["TournamentMatch.id", "TournamentMatch.noScreen"])
@@ -393,17 +384,14 @@ async function findMemberUserIdsByTournamentId(tournamentId: number) {
 		.where("TournamentTeam.tournamentId", "=", tournamentId)
 		.execute();
 
-	const result = new Map<number, number[]>();
-	for (const { tournamentTeamId, userId } of rows) {
-		const userIds = result.get(tournamentTeamId);
-		if (userIds) {
-			userIds.push(userId);
-		} else {
-			result.set(tournamentTeamId, [userId]);
-		}
-	}
+	const rowsByTeamId = Map.groupBy(rows, (row) => row.tournamentTeamId);
 
-	return result;
+	return new Map(
+		Array.from(rowsByTeamId, ([teamId, teamRows]) => [
+			teamId,
+			teamRows.map((row) => row.userId),
+		]),
+	);
 }
 
 /** Participants of every game of the tournament's finished matches, keyed by game result id. */
@@ -680,25 +668,16 @@ export function findLastResultAtsByTournamentId(tournamentId: number) {
 /** Undecided league sets of the users' teams agreed to be played inside the window, one row per member; the blocks their schedules show. */
 export function findScheduledByUserIds({
 	userIds,
-	startsAt,
-	endsAt,
-}: {
-	userIds: Array<number>;
-	startsAt: number;
-	endsAt: number;
-}) {
-	if (userIds.length === 0) return Promise.resolve([]);
-
-	return scheduledMemberMatchesQuery({ startsAt, endsAt })
+	...window
+}: TimeWindow & { userIds: Array<number> }) {
+	return scheduledMemberMatchesQuery(window)
 		.select(["TournamentTeamMember.userId", "CalendarEvent.name"])
 		.where("TournamentTeamMember.userId", "in", userIds)
 		.execute();
 }
 
-interface ScheduledByUserIdArgs {
+interface ScheduledByUserIdArgs extends TimeWindow {
 	userId: number;
-	startsAt: number;
-	endsAt: number;
 }
 
 const scheduledByUserIdQuery = precompileSelect(
@@ -729,13 +708,7 @@ export function findScheduledByUserId(args: ScheduledByUserIdArgs) {
 }
 
 /** Undecided league sets agreed to be played inside the window (startsAt, endsAt], with both rosters. */
-export function findScheduledBetween({
-	startsAt,
-	endsAt,
-}: {
-	startsAt: number;
-	endsAt: number;
-}) {
+export function findScheduledBetween({ startsAt, endsAt }: TimeWindow) {
 	return matchWithStageQuery()
 		.innerJoin("TournamentTeam as TeamOne", (join) =>
 			join.on(opponentOneId, "=", sql.ref("TeamOne.id")),
@@ -758,20 +731,10 @@ export function findScheduledBetween({
 						"TournamentTeamMember.userId",
 						"TournamentTeamMember.tournamentTeamId",
 					])
-					.where((innerEb) =>
-						innerEb.or([
-							innerEb(
-								"TournamentTeamMember.tournamentTeamId",
-								"=",
-								innerEb.ref("TeamOne.id"),
-							),
-							innerEb(
-								"TournamentTeamMember.tournamentTeamId",
-								"=",
-								innerEb.ref("TeamTwo.id"),
-							),
-						]),
-					),
+					.where("TournamentTeamMember.tournamentTeamId", "in", [
+						eb.ref("TeamOne.id"),
+						eb.ref("TeamTwo.id"),
+					]),
 			).as("members"),
 		])
 		.where("TournamentMatch.winnerSide", "is", null)
@@ -809,16 +772,12 @@ export function replaceScheduleProposals(args: ScheduleProposalsArgs) {
 				"=",
 				tournamentTeamId,
 			)
-			.$if(proposedAts.length > 0, (qb) =>
-				qb.where(
-					"TournamentMatchScheduleProposal.proposedAt",
-					"not in",
-					proposedAts,
-				),
+			.where(
+				"TournamentMatchScheduleProposal.proposedAt",
+				"not in",
+				proposedAts,
 			)
 			.execute();
-
-		if (proposedAts.length === 0) return [];
 
 		return insertScheduleProposalRows(trx, args);
 	});
@@ -917,8 +876,6 @@ export async function clearOpenToRequestsByMatchIds(
 	matchIds: number[],
 	trx: Transaction<DB>,
 ) {
-	if (matchIds.length === 0) return;
-
 	await trx
 		.updateTable("TournamentMatchToRequest")
 		.set({ clearedAt: databaseTimestampNow() })
@@ -938,32 +895,12 @@ function matchWithStageQuery() {
 		);
 }
 
-/** Undecided matches with an agreed time inside the window [startsAt, endsAt). */
-function scheduledInWindowQuery({
-	startsAt,
-	endsAt,
-}: {
-	startsAt: number;
-	endsAt: number;
-}) {
+/**
+ * Undecided matches with an agreed time inside the window [startsAt, endsAt), with one of the match's teams joined as
+ * `TournamentTeam` and its members.
+ */
+function scheduledMemberMatchesQuery({ startsAt, endsAt }: TimeWindow) {
 	return matchWithStageQuery()
-		.select([
-			"TournamentMatch.id",
-			"TournamentMatch.scheduledAt",
-			"TournamentStage.tournamentId",
-		])
-		.where("TournamentMatch.winnerSide", "is", null)
-		.where("TournamentMatch.scheduledAt", ">=", startsAt)
-		.where("TournamentMatch.scheduledAt", "<", endsAt)
-		.$narrowType<{ scheduledAt: NotNull }>();
-}
-
-/** {@link scheduledInWindowQuery} with one of the match's teams joined as `TournamentTeam` and its members. */
-function scheduledMemberMatchesQuery(window: {
-	startsAt: number;
-	endsAt: number;
-}) {
-	return scheduledInWindowQuery(window)
 		.innerJoin(
 			"CalendarEvent",
 			"CalendarEvent.tournamentId",
@@ -982,7 +919,16 @@ function scheduledMemberMatchesQuery(window: {
 			"TournamentTeamMember.tournamentTeamId",
 			"TournamentTeam.id",
 		)
-		.select("TournamentTeam.id as tournamentTeamId");
+		.select([
+			"TournamentMatch.id",
+			"TournamentMatch.scheduledAt",
+			"TournamentStage.tournamentId",
+			"TournamentTeam.id as tournamentTeamId",
+		])
+		.where("TournamentMatch.winnerSide", "is", null)
+		.where("TournamentMatch.scheduledAt", ">=", startsAt)
+		.where("TournamentMatch.scheduledAt", "<", endsAt)
+		.$narrowType<{ scheduledAt: NotNull }>();
 }
 
 /** Game results of the `TournamentMatch` in scope. */

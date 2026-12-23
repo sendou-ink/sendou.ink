@@ -1,7 +1,7 @@
 import { sub } from "date-fns";
 import type { Transaction } from "kysely";
 import { db } from "~/db/sql";
-import type { DB, Tables } from "~/db/tables";
+import type { DB, Tables, TablesInsertable } from "~/db/tables";
 import type { TournamentAuditLogMetadata } from "~/db/tables-json";
 import { actorId } from "~/features/auth/core/user.server";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
@@ -18,6 +18,12 @@ interface InsertArgs {
 	/** The affected member, for member-level events. */
 	subjectUserId?: number | null;
 	metadata?: TournamentAuditLogMetadata | null;
+}
+
+interface LogFilters {
+	tournamentId: number;
+	type?: TournamentAuditLogType;
+	tournamentTeamHistoryId?: number;
 }
 
 /**
@@ -86,23 +92,19 @@ export async function insertTournamentEvent(
  * hard-deletion never inherits the deleted team's identity. Returns the history id.
  */
 async function insertTeamHistory(
-	{
-		tournamentTeamId,
-		tournamentId,
-		name,
-	}: { tournamentTeamId: number; tournamentId: number; name: string },
+	args: TablesInsertable["TournamentTeamHistory"],
 	trx: Transaction<DB>,
 ) {
 	const { id } = await trx
 		.insertInto("TournamentTeamHistory")
-		.values({ tournamentTeamId, tournamentId, name })
+		.values(args)
 		.returning("id")
 		.executeTakeFirstOrThrow();
 
 	await trx
 		.updateTable("TournamentTeam")
 		.set({ tournamentTeamHistoryId: id })
-		.where("TournamentTeam.id", "=", tournamentTeamId)
+		.where("TournamentTeam.id", "=", args.tournamentTeamId)
 		.execute();
 
 	return id;
@@ -127,20 +129,11 @@ export function updateTeamHistoryName(
 
 /** A page of events, newest first, optionally filtered by type and/or team, with actor, affected member and (preserved) team name. */
 export function findByTournamentId({
-	tournamentId,
-	type,
-	tournamentTeamHistoryId,
 	limit,
 	offset,
-}: {
-	tournamentId: number;
-	type?: TournamentAuditLogType;
-	tournamentTeamHistoryId?: number;
-	limit: number;
-	offset: number;
-}) {
-	let query = db
-		.selectFrom("TournamentAuditLog")
+	...filters
+}: LogFilters & { limit: number; offset: number }) {
+	return filteredLogsQuery(filters)
 		.select((eb) => [
 			"TournamentAuditLog.id",
 			"TournamentAuditLog.type",
@@ -173,53 +166,18 @@ export function findByTournamentId({
 					),
 			).as("team"),
 		])
-		.where("TournamentAuditLog.tournamentId", "=", tournamentId)
 		.orderBy("TournamentAuditLog.createdAt", "desc")
 		.orderBy("TournamentAuditLog.id", "desc")
 		.limit(limit)
-		.offset(offset);
-
-	if (type) {
-		query = query.where("TournamentAuditLog.type", "=", type);
-	}
-	if (typeof tournamentTeamHistoryId === "number") {
-		query = query.where(
-			"TournamentAuditLog.tournamentTeamHistoryId",
-			"=",
-			tournamentTeamHistoryId,
-		);
-	}
-
-	return query.execute();
+		.offset(offset)
+		.execute();
 }
 
 /** Event count under the same filters as {@link findByTournamentId}, for pagination. */
-export async function countByTournamentId({
-	tournamentId,
-	type,
-	tournamentTeamHistoryId,
-}: {
-	tournamentId: number;
-	type?: TournamentAuditLogType;
-	tournamentTeamHistoryId?: number;
-}) {
-	let query = db
-		.selectFrom("TournamentAuditLog")
+export async function countByTournamentId(filters: LogFilters) {
+	const result = await filteredLogsQuery(filters)
 		.select((eb) => eb.fn.countAll<number>().as("count"))
-		.where("TournamentAuditLog.tournamentId", "=", tournamentId);
-
-	if (type) {
-		query = query.where("TournamentAuditLog.type", "=", type);
-	}
-	if (typeof tournamentTeamHistoryId === "number") {
-		query = query.where(
-			"TournamentAuditLog.tournamentTeamHistoryId",
-			"=",
-			tournamentTeamHistoryId,
-		);
-	}
-
-	const result = await query.executeTakeFirstOrThrow();
+		.executeTakeFirstOrThrow();
 
 	return result.count;
 }
@@ -248,4 +206,27 @@ export function findTeamsByTournamentId(tournamentId: number) {
 		.where("TournamentTeamHistory.tournamentId", "=", tournamentId)
 		.orderBy("TournamentTeamHistory.name", "asc")
 		.execute();
+}
+
+function filteredLogsQuery({
+	tournamentId,
+	type,
+	tournamentTeamHistoryId,
+}: LogFilters) {
+	let query = db
+		.selectFrom("TournamentAuditLog")
+		.where("TournamentAuditLog.tournamentId", "=", tournamentId);
+
+	if (type) {
+		query = query.where("TournamentAuditLog.type", "=", type);
+	}
+	if (typeof tournamentTeamHistoryId === "number") {
+		query = query.where(
+			"TournamentAuditLog.tournamentTeamHistoryId",
+			"=",
+			tournamentTeamHistoryId,
+		);
+	}
+
+	return query;
 }

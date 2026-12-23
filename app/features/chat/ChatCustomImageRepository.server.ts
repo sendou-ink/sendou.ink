@@ -9,42 +9,24 @@ import type { MessageCustomImage } from "./chat-types";
 import * as Emotes from "./core/Emotes";
 import * as Stickers from "./core/Stickers";
 
+type ImagesOfUser = { userId: number; kind: ChatCustomImageKind };
+
 /** The user's custom stickers or emotes that aren't deleted, oldest first. */
-export function findAllByUserId({
-	userId,
-	kind,
-}: {
-	userId: number;
-	kind: ChatCustomImageKind;
-}) {
-	return db
-		.selectFrom("ChatCustomImage")
+export function findAllByUserId(args: ImagesOfUser) {
+	return undeletedImages(args)
 		.select([
 			"ChatCustomImage.id",
 			"ChatCustomImage.name",
 			"ChatCustomImage.fileName",
 		])
-		.where("ChatCustomImage.userId", "=", userId)
-		.where("ChatCustomImage.kind", "=", kind)
-		.where("ChatCustomImage.deletedAt", "is", null)
 		.orderBy("ChatCustomImage.id", "asc")
 		.execute();
 }
 
 /** Count of the user's custom stickers or emotes that aren't deleted. */
-export async function countByUserId({
-	userId,
-	kind,
-}: {
-	userId: number;
-	kind: ChatCustomImageKind;
-}) {
-	const result = await db
-		.selectFrom("ChatCustomImage")
+export async function countByUserId(args: ImagesOfUser) {
+	const result = await undeletedImages(args)
 		.select(({ fn }) => fn.countAll<number>().as("count"))
-		.where("ChatCustomImage.userId", "=", userId)
-		.where("ChatCustomImage.kind", "=", kind)
-		.where("ChatCustomImage.deletedAt", "is", null)
 		.executeTakeFirstOrThrow();
 
 	return result.count;
@@ -60,13 +42,9 @@ export async function isEmoteNameTaken({
 	name: string;
 	exceptId?: number;
 }) {
-	let query = db
-		.selectFrom("ChatCustomImage")
+	let query = undeletedImages({ userId, kind: "EMOTE" })
 		.select("ChatCustomImage.id")
-		.where("ChatCustomImage.userId", "=", userId)
-		.where("ChatCustomImage.kind", "=", "EMOTE")
-		.where("ChatCustomImage.name", "=", name)
-		.where("ChatCustomImage.deletedAt", "is", null);
+		.where("ChatCustomImage.name", "=", name);
 	if (exceptId !== undefined) {
 		query = query.where("ChatCustomImage.id", "!=", exceptId);
 	}
@@ -107,14 +85,10 @@ export async function areSendableByActor({
 	const uniqueIds = R.unique(ids);
 	if (uniqueIds.length === 0) return true;
 
-	const rows = await db
-		.selectFrom("ChatCustomImage")
+	const rows = await undeletedImages({ userId: actorId(), kind })
 		.innerJoin("User", "User.id", "ChatCustomImage.userId")
 		.select("ChatCustomImage.id")
 		.where("ChatCustomImage.id", "in", uniqueIds)
-		.where("ChatCustomImage.kind", "=", kind)
-		.where("ChatCustomImage.userId", "=", actorId())
-		.where("ChatCustomImage.deletedAt", "is", null)
 		.where(userIsSupporter)
 		.execute();
 
@@ -296,4 +270,12 @@ export function removeByModerator(id: number) {
 
 		return image.fileName;
 	});
+}
+
+function undeletedImages({ userId, kind }: ImagesOfUser) {
+	return db
+		.selectFrom("ChatCustomImage")
+		.where("ChatCustomImage.userId", "=", userId)
+		.where("ChatCustomImage.kind", "=", kind)
+		.where("ChatCustomImage.deletedAt", "is", null);
 }

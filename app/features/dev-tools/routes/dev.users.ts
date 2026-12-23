@@ -1,5 +1,5 @@
 import type { LoaderFunctionArgs } from "react-router";
-import * as DevToolsRepository from "../DevToolsRepository.server";
+import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { usersSearchParams } from "../dev-tools-search-params";
 import { requireDevTools } from "../dev-tools-utils.server";
 
@@ -11,7 +11,6 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 	const { ids } = usersSearchParams.parse(request);
 
 	return {
-		users:
-			ids.length > 0 ? await DevToolsRepository.findAllUsersByIds(ids) : [],
+		users: ids.length > 0 ? await UserRepository.findAllByIds(ids) : [],
 	};
 };

@@ -225,9 +225,7 @@ export async function findPeaksByUserId(
 
 	const peaksByMode = new Map(rows.map((row) => [row.mode, row]));
 
-	return modesShort
-		.map((mode) => peaksByMode.get(mode))
-		.filter((p): p is NonNullable<typeof p> => p !== undefined);
+	return modesShort.flatMap((mode) => peaksByMode.get(mode) ?? []);
 }
 
 export type FindPlacement = InferResult<

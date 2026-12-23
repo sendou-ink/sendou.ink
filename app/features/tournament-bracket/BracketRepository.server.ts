@@ -32,6 +32,14 @@ const opponentTwoId = kyselySql<
 	number | null
 >`"TournamentMatch"."opponentTwo" ->> '$.id'`;
 
+/** The bracket data before and after an engine operation. */
+interface BracketChange {
+	previousData: BracketData;
+	data: BracketData;
+	/** League rounds are all playable from the start, so their chat rooms live longer unless the stage is real-time. */
+	isLeague: boolean;
+}
+
 /**
  * Full BracketData of all stages, with score/totalKos aggregated over TournamentMatchGameResult.
  * Also called inside write transactions: propagation needs fresh rows, not the cached Tournament.
@@ -116,18 +124,11 @@ export async function findByTournamentId(
 	};
 
 	const match = matchRows.map(
-		(row): MatchData => ({
-			id: row.id,
-			stageId: row.stageId,
-			groupId: row.groupId,
-			roundId: row.roundId,
-			number: row.number,
-			startedAt: row.startedAt,
-			scheduledAt: row.scheduledAt,
-			winnerSide: row.winnerSide,
+		({ opponentOne, opponentTwo, ...row }): MatchData => ({
+			...row,
 			// totalKos is never persisted, it is aggregated fresh from the game results
-			opponent1: withTotalKos(row.id, row.opponentOne),
-			opponent2: withTotalKos(row.id, row.opponentTwo),
+			opponent1: withTotalKos(row.id, opponentOne),
+			opponent2: withTotalKos(row.id, opponentTwo),
 		}),
 	);
 
@@ -256,48 +257,18 @@ export function insertBracket(args: {
 
 		const statuses = matchStatuses(args.bracket);
 
-		// only playable matches get a chat room now, the rest as they start (see syncStartedAt).
-		// A league's rounds are independent so every match is playable right away
-		const startedMatches = args.bracket.match.filter(
-			(match) => statuses.get(match.id) === "STARTED",
-		);
-		const startedChatRoomIds = await insertMatchChatRooms(
-			{ count: startedMatches.length, hasScheduling },
-			trx,
-		);
-		const chatRoomIdByMatchId = new Map(
-			startedMatches.map((match, i) => [match.id, startedChatRoomIds[i]]),
-		);
-
-		const insertedMatches = await trx
-			.insertInto("TournamentMatch")
-			.values(
-				args.bracket.match.map((match) => ({
-					stageId: stage.id,
+		await insertMatches(
+			{
+				...args,
+				stageId: stage.id,
+				hasScheduling,
+				matches: args.bracket.match.map((match) => ({
+					...match,
 					groupId: groupIdMapping.get(match.groupId)!,
 					roundId: roundIdMapping.get(match.roundId)!,
-					number: match.number,
-					opponentOne: serializeOpponent(match.opponent1),
-					opponentTwo: serializeOpponent(match.opponent2),
-					winnerSide: match.winnerSide,
-					chatRoomId: chatRoomIdByMatchId.get(match.id) ?? null,
-					startedAt:
-						statuses.get(match.id) === "STARTED"
-							? databaseTimestampNow()
-							: null,
+					// A league's rounds are independent so every match is playable right away
+					isStarted: statuses.get(match.id) === "STARTED",
 				})),
-			)
-			.returning(["id", "startedAt"])
-			.execute();
-
-		await decideNoScreen(idsOfStarted(insertedMatches), trx);
-
-		await TournamentStreamQueueRepository.resolvePairs(
-			{
-				tournamentId: args.tournamentId,
-				bracketIdx: args.bracketIdx,
-				stageId: stage.id,
-				isLan: args.isLan,
 			},
 			trx,
 		);
@@ -333,33 +304,17 @@ export async function applyMatchChanges(
 			.execute();
 	}
 
-	await syncStartedAt(
-		{
-			previousData: args.previousData,
-			data: args.result.data,
-			isLeague: args.isLeague,
-		},
-		trx,
-	);
+	const change: BracketChange = {
+		previousData: args.previousData,
+		data: args.result.data,
+		isLeague: args.isLeague,
+	};
 
-	await syncNoScreen(
-		{ previousData: args.previousData, data: args.result.data },
-		trx,
-	);
+	await syncStartedAt(change, trx);
+	await syncNoScreen(change, trx);
+	await clearToRequestsOfMatchesWaitingAgain(change, trx);
 
-	await clearToRequestsOfMatchesWaitingAgain(
-		{ previousData: args.previousData, data: args.result.data },
-		trx,
-	);
-
-	return syncChatRoomInactive(
-		{
-			previousData: args.previousData,
-			data: args.result.data,
-			isLeague: args.isLeague,
-		},
-		trx,
-	);
+	return syncChatRoomInactive(change, trx);
 }
 
 /**
@@ -367,13 +322,12 @@ export async function applyMatchChanges(
  * Already started matches keep their timestamp, one going back to pending loses it.
  */
 async function syncStartedAt(
-	args: { previousData: BracketData; data: BracketData; isLeague: boolean },
+	{ previousData, data, isLeague }: BracketChange,
 	trx: Transaction<DB>,
 ): Promise<void> {
-	const { previousData, data } = args;
 	const previousStatuses = matchStatuses(previousData);
 	const statuses = matchStatuses(data);
-	const scheduledMatchIds = matchIdsWithScheduling(data, args.isLeague);
+	const scheduledMatchIds = matchIdsWithScheduling(data, isLeague);
 
 	const wasPending = (matchId: number) =>
 		previousStatuses.get(matchId) === "PENDING";
@@ -425,18 +379,16 @@ async function syncStartedAt(
 		}
 	}
 
-	if (pendingMatchIds.length > 0) {
-		await trx
-			.updateTable("TournamentMatch")
-			.set({ startedAt: null })
-			.where("id", "in", pendingMatchIds)
-			.execute();
-	}
+	await trx
+		.updateTable("TournamentMatch")
+		.set({ startedAt: null })
+		.where("id", "in", pendingMatchIds)
+		.execute();
 }
 
 /** A match back to waiting for a team (a previous match reopened) is no longer the teams' match, so neither is its TO request. */
 async function clearToRequestsOfMatchesWaitingAgain(
-	{ previousData, data }: { previousData: BracketData; data: BracketData },
+	{ previousData, data }: BracketChange,
 	trx: Transaction<DB>,
 ) {
 	const previousStatuses = matchStatuses(previousData);
@@ -461,11 +413,7 @@ async function clearToRequestsOfMatchesWaitingAgain(
  * @returns ids of the rewritten chat rooms
  */
 async function syncChatRoomInactive(
-	{
-		previousData,
-		data,
-		isLeague,
-	}: { previousData: BracketData; data: BracketData; isLeague: boolean },
+	{ previousData, data, isLeague }: BracketChange,
 	trx: Transaction<DB>,
 ): Promise<number[]> {
 	const previousStatuses = matchStatuses(previousData);
@@ -528,8 +476,6 @@ async function matchChatRoomIds(
 	matchIds: number[],
 	trx: Transaction<DB>,
 ): Promise<number[]> {
-	if (matchIds.length === 0) return [];
-
 	const matches = await trx
 		.selectFrom("TournamentMatch")
 		.select(["TournamentMatch.chatRoomId"])
@@ -582,43 +528,18 @@ export async function insertRoundMatches(
 			.execute((newTrx) => insertRoundMatches(args, newTrx));
 	}
 
-	const playableMatches = args.round.matches.filter(hasBothOpponents);
-	const chatRoomIds = await insertMatchChatRooms(
-		{ count: playableMatches.length, hasScheduling: args.hasScheduling },
-		trx,
-	);
-	const chatRoomIdByMatch = new Map(
-		playableMatches.map((match, i) => [match, chatRoomIds[i]]),
-	);
-
-	const insertedMatches = await trx
-		.insertInto("TournamentMatch")
-		.values(
-			args.round.matches.map((match) => ({
-				stageId: args.stageId,
+	await insertMatches(
+		{
+			...args,
+			roundId: args.round.roundId,
+			matches: args.round.matches.map((match) => ({
+				...match,
 				groupId: args.round.groupId,
 				roundId: args.round.roundId,
-				number: match.number,
-				opponentOne: serializeOpponent(match.opponent1),
-				opponentTwo: serializeOpponent(match.opponent2),
 				winnerSide: null,
-				chatRoomId: chatRoomIdByMatch.get(match) ?? null,
 				// swiss rounds are only generated once they can be played
-				startedAt: hasBothOpponents(match) ? databaseTimestampNow() : null,
+				isStarted: hasBothOpponents(match),
 			})),
-		)
-		.returning(["id", "startedAt"])
-		.execute();
-
-	await decideNoScreen(idsOfStarted(insertedMatches), trx);
-
-	await TournamentStreamQueueRepository.resolvePairs(
-		{
-			tournamentId: args.tournamentId,
-			bracketIdx: args.bracketIdx,
-			stageId: args.stageId,
-			roundId: args.round.roundId,
-			isLan: args.isLan,
 		},
 		trx,
 	);
@@ -680,18 +601,18 @@ export function resetBracket(tournamentStageId: number) {
  * opponent. One going back to pending forgets it. A roster change or a setting changed later leaves it as is.
  */
 async function syncNoScreen(
-	args: { previousData: BracketData; data: BracketData },
+	{ previousData, data }: BracketChange,
 	trx: Transaction<DB>,
 ): Promise<void> {
-	const previousStatuses = matchStatuses(args.previousData);
-	const statuses = matchStatuses(args.data);
+	const previousStatuses = matchStatuses(previousData);
+	const statuses = matchStatuses(data);
 	const previousMatchById = new Map(
-		args.previousData.match.map((match) => [match.id, match]),
+		previousData.match.map((match) => [match.id, match]),
 	);
 
 	const decidedMatchIds: number[] = [];
 	const forgottenMatchIds: number[] = [];
-	for (const match of args.data.match) {
+	for (const match of data.match) {
 		const previousMatch = previousMatchById.get(match.id);
 		const wasPending =
 			!previousMatch || previousStatuses.get(match.id) === "PENDING";
@@ -708,19 +629,15 @@ async function syncNoScreen(
 
 	await decideNoScreen(decidedMatchIds, trx);
 
-	if (forgottenMatchIds.length > 0) {
-		await trx
-			.updateTable("TournamentMatch")
-			.set({ noScreen: null })
-			.where("TournamentMatch.id", "in", forgottenMatchIds)
-			.execute();
-	}
+	await trx
+		.updateTable("TournamentMatch")
+		.set({ noScreen: null })
+		.where("TournamentMatch.id", "in", forgottenMatchIds)
+		.execute();
 }
 
 /** Splattercolor Screen is banned in the match when a member of either team avoids it. Matches missing an opponent are skipped. */
 async function decideNoScreen(matchIds: number[], trx: Transaction<DB>) {
-	if (matchIds.length === 0) return;
-
 	await trx
 		.updateTable("TournamentMatch")
 		.set((eb) => ({
@@ -744,12 +661,57 @@ async function decideNoScreen(matchIds: number[], trx: Transaction<DB>) {
 		.execute();
 }
 
-function idsOfStarted(
-	matches: Array<{ id: number; startedAt: number | null }>,
+/** INSERTs the matches, only the started ones getting a chat room now, the rest as they start (see {@link syncStartedAt}). Resolves the bracket's stream queue pairs to them. */
+async function insertMatches(
+	args: {
+		tournamentId: number;
+		bracketIdx: number;
+		stageId: number;
+		/** The round all of the matches are of, when they are of one. */
+		roundId?: number;
+		hasScheduling: boolean;
+		isLan: boolean;
+		matches: Array<
+			Omit<MatchData, "id" | "stageId"> & {
+				isStarted: boolean;
+			}
+		>;
+	},
+	trx: Transaction<DB>,
 ) {
-	return matches
-		.filter((match) => match.startedAt !== null)
-		.map((match) => match.id);
+	const chatRoomIds = await insertMatchChatRooms(
+		{
+			count: args.matches.filter((match) => match.isStarted).length,
+			hasScheduling: args.hasScheduling,
+		},
+		trx,
+	);
+
+	const insertedMatches = await trx
+		.insertInto("TournamentMatch")
+		.values(
+			args.matches.map((match) => ({
+				stageId: args.stageId,
+				groupId: match.groupId,
+				roundId: match.roundId,
+				number: match.number,
+				opponentOne: serializeOpponent(match.opponent1),
+				opponentTwo: serializeOpponent(match.opponent2),
+				winnerSide: match.winnerSide,
+				chatRoomId: match.isStarted ? chatRoomIds.shift()! : null,
+				startedAt: match.isStarted ? databaseTimestampNow() : null,
+			})),
+		)
+		.returning(["id", "startedAt"])
+		.execute();
+
+	await decideNoScreen(
+		insertedMatches
+			.filter((match) => match.startedAt !== null)
+			.map((match) => match.id),
+		trx,
+	);
+	await TournamentStreamQueueRepository.resolvePairs(args, trx);
 }
 
 function hasSameOpponents(a: MatchData, b: MatchData) {

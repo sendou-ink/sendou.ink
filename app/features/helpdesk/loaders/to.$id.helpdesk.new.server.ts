@@ -2,6 +2,7 @@ import type { LoaderFunctionArgs } from "react-router";
 import { requireUser } from "~/features/auth/core/user.server";
 import { isBannedByOrganization } from "~/features/tournament/tournament-utils.server";
 import { tournamentFromParams } from "~/features/tournament-bracket/core/Tournament.server";
+import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { notFound } from "~/utils/remix.server";
 import * as HelpdeskPost from "../core/HelpdeskPost";
 import * as TournamentHelpdesk from "../core/TournamentHelpdesk";
@@ -35,7 +36,7 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
 		}),
 		categories: TournamentHelpdesk.categoriesOf({ hasTeam: Boolean(team) }),
 		teamMembers: team
-			? await HelpdeskRepository.findAllUsersByIds(team.memberUserIds)
+			? await UserRepository.findAllByIds(team.memberUserIds)
 			: [],
 		teamCaptainId: team?.ownerUserId ?? null,
 	};

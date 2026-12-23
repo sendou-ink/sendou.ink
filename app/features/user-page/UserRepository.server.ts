@@ -1,4 +1,10 @@
-import type { ExpressionBuilder, NotNull, Transaction } from "kysely";
+import type {
+	Expression,
+	ExpressionBuilder,
+	NotNull,
+	SqlBool,
+	Transaction,
+} from "kysely";
 import { sql } from "kysely";
 import * as R from "remeda";
 import { precompileSelect } from "~/db/precompiled-select";
@@ -30,7 +36,6 @@ import { invariant } from "~/utils/invariant";
 import {
 	avoidsScreen,
 	commonUserSelect,
-	concatUserSubmittedImagePrefix,
 	containsIgnoringCase,
 	equalsIgnoringCase,
 	isStartingDivisionTier,
@@ -38,6 +43,7 @@ import {
 	jsonObjectFrom,
 	RESULT_TIER,
 	startsWithIgnoringCase,
+	submittedImageUrl,
 	supporterCustomTheme,
 	tournamentLogoOrNull,
 	userByIdentifierQuery,
@@ -69,8 +75,6 @@ export function findPageUserByIdentifier(identifier: string) {
 
 /** Country codes of the given users keyed by user id, users without a country set absent. */
 export async function findCountriesByUserIds(userIds: number[]) {
-	if (userIds.length === 0) return new Map<number, string>();
-
 	const rows = await db
 		.selectFrom("User")
 		.select(["User.id", "User.country"])
@@ -84,18 +88,14 @@ export async function findCountriesByUserIds(userIds: number[]) {
 
 /** A placeholder player (`User.isPlaceholder`), `undefined` for real users. */
 export function findPlaceholderById(id: number) {
-	return db
-		.selectFrom("User")
+	return userByIdQuery(id)
 		.select(["User.id", "User.username", "User.inGameName"])
-		.where("User.id", "=", id)
 		.where("User.isPlaceholder", "=", 1)
 		.executeTakeFirst();
 }
 
 /** The given user ids minus placeholder players, who can't receive anything as they can't log in. */
 export async function filterOutPlaceholders(userIds: number[]) {
-	if (userIds.length === 0) return [];
-
 	const placeholderIds = new Set(
 		(
 			await db
@@ -110,10 +110,17 @@ export async function filterOutPlaceholders(userIds: number[]) {
 	return userIds.filter((userId) => !placeholderIds.has(userId));
 }
 
+/** The common fields of the users, in no particular order. */
+export function findAllByIds(userIds: number[]) {
+	return db
+		.selectFrom("User")
+		.select((eb) => commonUserSelect(eb))
+		.where("User.id", "in", userIds)
+		.execute();
+}
+
 /** Discord ids of the given users keyed by user id, placeholder players left out. Not for public responses. */
 export async function findDiscordIdsByUserIds(userIds: number[]) {
-	if (userIds.length === 0) return new Map<number, string>();
-
 	const rows = await db
 		.selectFrom("User")
 		.select(["User.id", "User.discordId"])
@@ -127,8 +134,6 @@ export async function findDiscordIdsByUserIds(userIds: number[]) {
 
 /** Plus tiers of the given users keyed by user id, users without a tier absent. */
 export async function findPlusTiersByUserIds(userIds: number[]) {
-	if (userIds.length === 0) return new Map<number, number>();
-
 	const rows = await db
 		.selectFrom("PlusTier")
 		.select(["PlusTier.userId", "PlusTier.tier"])
@@ -139,9 +144,7 @@ export async function findPlusTiersByUserIds(userIds: number[]) {
 }
 
 export async function findBuildFieldsByUserId(userId: number) {
-	const row = await db
-		.selectFrom("User")
-		.where("User.id", "=", userId)
+	const row = await userByIdQuery(userId)
 		.select(({ eb }) => [
 			"User.buildSorting",
 			jsonArrayFrom(
@@ -165,9 +168,7 @@ export async function findBuildFieldsByUserId(userId: number) {
 }
 
 export function findLayoutDataById(userId: number, loggedInUserId?: number) {
-	return db
-		.selectFrom("User")
-		.where("User.id", "=", userId)
+	return userByIdQuery(userId)
 		.leftJoin("PlusTier", "PlusTier.userId", "User.id")
 		.select((eb) => [
 			...commonUserSelect(eb),
@@ -194,15 +195,8 @@ export function findLayoutDataById(userId: number, loggedInUserId?: number) {
 				.selectFrom("Build")
 				.select(({ fn }) => fn.countAll<number>().as("count"))
 				.whereRef("Build.ownerId", "=", "User.id")
-				.where((buildEb) =>
-					buildEb.or(
-						[
-							buildEb("Build.isPrivate", "=", 0),
-							loggedInUserId
-								? buildEb("Build.ownerId", "=", loggedInUserId)
-								: null,
-						].filter((filter) => filter !== null),
-					),
+				.$if(userId !== loggedInUserId, (qb) =>
+					qb.where("Build.isPrivate", "=", 0),
 				)
 				.as("buildsCount"),
 			eb
@@ -248,22 +242,14 @@ export function findLayoutDataById(userId: number, loggedInUserId?: number) {
 
 /** The fields the edit-profile form prefills. */
 export function findEditableProfileById(userId: number) {
-	return db
-		.selectFrom("User")
-		.where("User.id", "=", userId)
-		.select(({ eb }) => [
+	return userByIdQuery(userId)
+		.select((eb) => [
 			"User.country",
 			"User.inGameName",
 			"User.customName",
 			"User.pronouns",
 			"User.customAvatarImgId",
-			concatUserSubmittedImagePrefix(
-				eb
-					.selectFrom("UserSubmittedImage")
-					.select("UserSubmittedImage.url")
-					.whereRef("UserSubmittedImage.id", "=", "User.customAvatarImgId")
-					.$asScalar(),
-			).as("customAvatarUrl"),
+			submittedImageUrl(eb.ref("User.customAvatarImgId")).as("customAvatarUrl"),
 		])
 		.executeTakeFirst();
 }
@@ -285,8 +271,6 @@ export async function addTrophyWidgetIfRoom(
 	userIds: number[],
 	trx: Transaction<DB>,
 ) {
-	if (userIds.length === 0) return;
-
 	const rows = await trx
 		.selectFrom("UserWidget")
 		.innerJoin("User", "User.id", "UserWidget.userId")
@@ -316,8 +300,6 @@ export async function replaceTrophyWidgetTrophyIds(
 	replacementsByUserId: ReadonlyMap<number, ReadonlyMap<number, number>>,
 	trx: Transaction<DB>,
 ) {
-	if (replacementsByUserId.size === 0) return;
-
 	const rows = await trx
 		.selectFrom("UserWidget")
 		.select(["UserWidget.userId", "UserWidget.index", "UserWidget.widget"])
@@ -411,10 +393,8 @@ export function findByFriendCode(friendCode: string) {
 }
 
 export async function findUsernameById(id: number) {
-	const user = await db
-		.selectFrom("User")
+	const user = await userByIdQuery(id)
 		.select("User.username")
-		.where("User.id", "=", id)
 		.executeTakeFirst();
 
 	return user?.username ?? null;
@@ -469,17 +449,10 @@ const findLeanByIdQuery = precompileSelect(({ id }: { id: number }) =>
 				eb
 					.selectFrom("TeamMember")
 					.innerJoin("Team", "Team.id", "TeamMember.teamId")
-					.leftJoin(
-						"UserSubmittedImage",
-						"UserSubmittedImage.id",
-						"Team.avatarImgId",
-					)
-					.select(({ ref }) => [
+					.select((teamEb) => [
 						"Team.name",
 						"Team.customUrl",
-						concatUserSubmittedImagePrefix(ref("UserSubmittedImage.url")).as(
-							"avatarUrl",
-						),
+						submittedImageUrl(teamEb.ref("Team.avatarImgId")).as("avatarUrl"),
 					])
 					.where("TeamMember.userId", "=", id),
 			).as("team"),
@@ -506,8 +479,7 @@ export async function findLeanById(id: number) {
 }
 
 export function findModInfoById(id: number) {
-	return db
-		.selectFrom("User")
+	return userByIdQuery(id)
 		.select((eb) => [
 			"User.discordId",
 			"User.discordUniqueName",
@@ -545,7 +517,6 @@ export function findModInfoById(id: number) {
 					.orderBy("BanLog.id", "desc"),
 			).as("banLogs"),
 		])
-		.where("User.id", "=", id)
 		.executeTakeFirst();
 }
 
@@ -603,8 +574,6 @@ export function findAllPlusServerMembers() {
 }
 
 export async function existingUserIds(userIds: Array<number>) {
-	if (userIds.length === 0) return [];
-
 	const rows = await db
 		.selectFrom("User")
 		.select("User.id")
@@ -628,20 +597,7 @@ export interface ResultsFilters {
 	minParticipantCount?: number;
 }
 
-const withMaxEventStartTime = (eb: ExpressionBuilder<DB, "CalendarEvent">) =>
-	eb
-		.selectFrom("CalendarEventDate")
-		.select(({ fn }) => [fn.max("CalendarEventDate.startsAt").as("startsAt")])
-		.whereRef("CalendarEventDate.eventId", "=", "CalendarEvent.id")
-		.as("startsAt");
-
 const maxEventStartTimeExpr = sql<number>`(select max(${sql.ref("CalendarEventDate.startsAt")}) from ${sql.table("CalendarEventDate")} where ${sql.ref("CalendarEventDate.eventId")} = ${sql.ref("CalendarEvent.id")})`;
-
-const maxEventStartTimeAtLeastExpr = (year: number) =>
-	sql<boolean>`${maxEventStartTimeExpr} >= ${yearStartsAt(year)}`;
-
-const maxEventStartTimeAtMostExpr = (year: number) =>
-	sql<boolean>`${maxEventStartTimeExpr} <= ${yearEndsAt(year)}`;
 
 const NEVER_MATCHES = sql<boolean>`0`;
 
@@ -663,6 +619,51 @@ const yearStartsAt = (year: number) =>
 
 const yearEndsAt = (year: number) =>
 	dateToDatabaseTimestamp(new Date(Date.UTC(year + 1, 0, 1))) - 1;
+
+/** Conditions of the filters that work the same for both kinds of results. */
+const sharedResultConditions = (
+	eb: ExpressionBuilder<DB, "CalendarEvent">,
+	filters: ResultsFilters,
+	columns: {
+		teamName: Expression<string>;
+		placement: Expression<number>;
+		participantCount: Expression<number | null>;
+	},
+) => {
+	const conditions: Expression<SqlBool>[] = [];
+
+	if (filters.tournamentName) {
+		conditions.push(
+			containsIgnoringCase(
+				eb.ref("CalendarEvent.name"),
+				filters.tournamentName,
+			),
+		);
+	}
+	if (filters.teamName) {
+		conditions.push(containsIgnoringCase(columns.teamName, filters.teamName));
+	}
+	if (filters.maxPlacement) {
+		conditions.push(eb(columns.placement, "<=", filters.maxPlacement));
+	}
+	if (filters.minParticipantCount) {
+		conditions.push(
+			eb(columns.participantCount, ">=", filters.minParticipantCount),
+		);
+	}
+	if (filters.fromYear) {
+		conditions.push(
+			eb(maxEventStartTimeExpr, ">=", yearStartsAt(filters.fromYear)),
+		);
+	}
+	if (filters.toYear) {
+		conditions.push(
+			eb(maxEventStartTimeExpr, "<=", yearEndsAt(filters.toYear)),
+		);
+	}
+
+	return conditions;
+};
 
 const baseCalendarEventResultsQuery = (
 	userId: number,
@@ -695,20 +696,6 @@ const baseCalendarEventResultsQuery = (
 		query = query.where("UserResultHighlight.userId", "is not", null);
 	}
 
-	if (filters.tournamentName) {
-		const tournamentName = filters.tournamentName;
-		query = query.where((eb) =>
-			containsIgnoringCase(eb.ref("CalendarEvent.name"), tournamentName),
-		);
-	}
-
-	if (filters.teamName) {
-		const teamName = filters.teamName;
-		query = query.where((eb) =>
-			containsIgnoringCase(eb.ref("CalendarEventResultTeam.name"), teamName),
-		);
-	}
-
 	if (filters.mateUserId) {
 		const mateUserId = filters.mateUserId;
 		query = query.where((eb) =>
@@ -722,31 +709,15 @@ const baseCalendarEventResultsQuery = (
 		);
 	}
 
-	if (filters.maxPlacement) {
-		query = query.where(
-			"CalendarEventResultTeam.placement",
-			"<=",
-			filters.maxPlacement,
-		);
-	}
-
-	if (filters.minParticipantCount) {
-		query = query.where(
-			"CalendarEvent.participantCount",
-			">=",
-			filters.minParticipantCount,
-		);
-	}
-
-	if (filters.fromYear) {
-		query = query.where(maxEventStartTimeAtLeastExpr(filters.fromYear));
-	}
-
-	if (filters.toYear) {
-		query = query.where(maxEventStartTimeAtMostExpr(filters.toYear));
-	}
-
-	return query;
+	return query.where((eb) =>
+		eb.and(
+			sharedResultConditions(eb, filters, {
+				teamName: eb.ref("CalendarEventResultTeam.name"),
+				placement: eb.ref("CalendarEventResultTeam.placement"),
+				participantCount: eb.ref("CalendarEvent.participantCount"),
+			}),
+		),
+	);
 };
 
 /** Tier of the division the result was placed in, falling back to the tournament's own tier. */
@@ -768,13 +739,7 @@ const baseTournamentResultsQuery = (
 		)
 		.innerJoin("Tournament", "Tournament.id", "TournamentResult.tournamentId")
 		.leftJoin("TournamentDivisionTier", (join) =>
-			join
-				.onRef(
-					"TournamentDivisionTier.tournamentId",
-					"=",
-					"TournamentResult.tournamentId",
-				)
-				.on(isStartingDivisionTier("TournamentTeam.startingBracketIdx")),
+			join.on(isStartingDivisionTier),
 		)
 		.where("TournamentResult.userId", "=", userId);
 
@@ -784,20 +749,6 @@ const baseTournamentResultsQuery = (
 
 	if (filters.showHighlightsOnly) {
 		query = query.where("TournamentResult.isHighlight", "=", 1);
-	}
-
-	if (filters.tournamentName) {
-		const tournamentName = filters.tournamentName;
-		query = query.where((eb) =>
-			containsIgnoringCase(eb.ref("CalendarEvent.name"), tournamentName),
-		);
-	}
-
-	if (filters.teamName) {
-		const teamName = filters.teamName;
-		query = query.where((eb) =>
-			containsIgnoringCase(eb.ref("TournamentTeam.name"), teamName),
-		);
 	}
 
 	if (filters.mateUserId) {
@@ -823,31 +774,15 @@ const baseTournamentResultsQuery = (
 			.where(RESULT_TIER, "<=", filters.maxTier ?? WORST_TIER_NUMBER);
 	}
 
-	if (filters.maxPlacement) {
-		query = query.where(
-			"TournamentResult.placement",
-			"<=",
-			filters.maxPlacement,
-		);
-	}
-
-	if (filters.minParticipantCount) {
-		query = query.where(
-			"TournamentResult.participantCount",
-			">=",
-			filters.minParticipantCount,
-		);
-	}
-
-	if (filters.fromYear) {
-		query = query.where(maxEventStartTimeAtLeastExpr(filters.fromYear));
-	}
-
-	if (filters.toYear) {
-		query = query.where(maxEventStartTimeAtMostExpr(filters.toYear));
-	}
-
-	return query;
+	return query.where((eb) =>
+		eb.and(
+			sharedResultConditions(eb, filters, {
+				teamName: eb.ref("TournamentTeam.name"),
+				placement: eb.ref("TournamentResult.placement"),
+				participantCount: eb.ref("TournamentResult.participantCount"),
+			}),
+		),
+	);
 };
 
 export async function findResultsByUserId(
@@ -890,7 +825,7 @@ export async function findResultsByUserId(
 				sql`0`,
 			]).as("isHighlight"),
 			sql<number | null>`null`.as("tier"),
-			withMaxEventStartTime(eb),
+			maxEventStartTimeExpr.as("startsAt"),
 			jsonArrayFrom(
 				eb
 					.selectFrom("CalendarEventResultPlayer")
@@ -934,7 +869,7 @@ export async function findResultsByUserId(
 			"TournamentTeam.name as teamName",
 			"TournamentResult.isHighlight",
 			RESULT_TIER.as("tier"),
-			withMaxEventStartTime(eb),
+			maxEventStartTimeExpr.as("startsAt"),
 			jsonArrayFrom(
 				eb
 					.selectFrom("TournamentResult as TournamentResult2")
@@ -970,20 +905,20 @@ async function findResultPageKeys(
 	{ limit, offset }: { limit: number; offset?: number },
 ) {
 	const rows = await baseCalendarEventResultsQuery(userId, filters)
-		.select((eb) => [
+		.select([
 			sql<number | null>`"CalendarEventResultTeam"."id"`.as(
 				"calendarEventTeamId",
 			),
 			sql<number | null>`null`.as("tournamentTeamId"),
-			withMaxEventStartTime(eb),
+			maxEventStartTimeExpr.as("startsAt"),
 		])
 		.unionAll(
-			baseTournamentResultsQuery(userId, filters).select((eb) => [
+			baseTournamentResultsQuery(userId, filters).select([
 				sql<number | null>`null`.as("calendarEventTeamId"),
 				sql<number | null>`"TournamentResult"."tournamentTeamId"`.as(
 					"tournamentTeamId",
 				),
-				withMaxEventStartTime(eb),
+				maxEventStartTimeExpr.as("startsAt"),
 			]),
 		)
 		.orderBy("startsAt", "desc")
@@ -1005,21 +940,18 @@ export async function countResultsByUserId(
 	userId: number,
 	filters: ResultsFilters = {},
 ) {
-	const calendarEventResultsQuery = baseCalendarEventResultsQuery(
+	const calendarEventResults = await baseCalendarEventResultsQuery(
 		userId,
 		filters,
-	).select(({ fn }) => [fn.countAll<number>().as("count")]);
+	)
+		.select(({ fn }) => fn.countAll<number>().as("count"))
+		.executeTakeFirstOrThrow();
 
-	const tournamentResultsQuery = baseTournamentResultsQuery(
-		userId,
-		filters,
-	).select(({ fn }) => [fn.countAll<number>().as("count")]);
+	const tournamentResults = await baseTournamentResultsQuery(userId, filters)
+		.select(({ fn }) => fn.countAll<number>().as("count"))
+		.executeTakeFirstOrThrow();
 
-	const calendarEventResults =
-		await calendarEventResultsQuery.executeTakeFirst();
-	const tournamentResults = await tournamentResultsQuery.executeTakeFirst();
-
-	return (calendarEventResults?.count ?? 0) + (tournamentResults?.count ?? 0);
+	return calendarEventResults.count + tournamentResults.count;
 }
 
 export async function hasHighlightedResultsByUserId(userId: number) {
@@ -1063,20 +995,8 @@ export async function findResultPlacementsByUserId(userId: number) {
 		.where("CalendarEventResultPlayer.userId", "=", userId)
 		.execute();
 
-	return [
-		...tournamentResults.map((r) => ({ placement: r.placement })),
-		...calendarEventResults.map((r) => ({ placement: r.placement })),
-	];
+	return [...tournamentResults, ...calendarEventResults];
 }
-
-const searchSelectedFields = (eb: ExpressionBuilder<DB, "User">) =>
-	[
-		...commonUserSelect(eb),
-		"User.inGameName",
-		"User.tournamentName",
-		"PlusTier.tier as plusTier",
-		"User.discordUniqueName",
-	] as const;
 
 const SEARCHED_NAME_COLUMNS = [
 	"User.username",
@@ -1107,21 +1027,16 @@ export async function search({
 
 	const characterCount = [...query].length;
 
-	let dbQuery = db
-		.selectFrom("User")
-		.leftJoin("PlusTier", "PlusTier.userId", "User.id")
-		.select(searchSelectedFields)
-		.where("User.isPlaceholder", "=", 0)
-		.orderBy(
-			(eb) =>
-				eb
-					.case()
-					.when(eb.or(exactConditions(eb)))
-					.then(0)
-					.else(1)
-					.end(),
-			"asc",
-		);
+	let dbQuery = searchedUsersQuery().orderBy(
+		(eb) =>
+			eb
+				.case()
+				.when(eb.or(exactConditions(eb)))
+				.then(0)
+				.else(1)
+				.end(),
+		"asc",
+	);
 
 	// the trigram index needs 3+ characters
 	if (characterCount >= 3) {
@@ -1183,11 +1098,7 @@ export function searchExact(args: {
 	discordId?: string;
 	customUrl?: string;
 }) {
-	let query = db
-		.selectFrom("User")
-		.leftJoin("PlusTier", "PlusTier.userId", "User.id")
-		.select(searchSelectedFields)
-		.where("User.isPlaceholder", "=", 0);
+	let query = searchedUsersQuery();
 
 	let filtered = false;
 
@@ -1258,49 +1169,32 @@ export async function findAllCurrentFriendCodes() {
 		.orderBy("UserFriendCode.createdAt", "desc")
 		.execute();
 
-	const seenUserIds = new Set<number>();
-	const friendCodes = new Set<string>();
+	const currentFriendCodes = R.uniqueBy(allFriendCodes, (row) => row.userId);
+	cachedFriendCodes = new Set(currentFriendCodes.map((row) => row.friendCode));
 
-	for (const row of allFriendCodes) {
-		if (seenUserIds.has(row.userId)) {
-			continue;
-		}
-
-		seenUserIds.add(row.userId);
-		friendCodes.add(row.friendCode);
-	}
-
-	cachedFriendCodes = friendCodes;
-
-	return friendCodes;
+	return cachedFriendCodes;
 }
 
 export async function findInGameNameByUserId(userId: number) {
-	return (
-		await db
-			.selectFrom("User")
-			.select("User.inGameName")
-			.where("id", "=", userId)
-			.executeTakeFirst()
-	)?.inGameName;
+	const user = await userByIdQuery(userId)
+		.select("User.inGameName")
+		.executeTakeFirst();
+
+	return user?.inGameName;
 }
 
 export async function findPatronStartedAtByUserId(userId: number) {
-	return (
-		await db
-			.selectFrom("User")
-			.select("User.patronStartedAt")
-			.where("id", "=", userId)
-			.executeTakeFirst()
-	)?.patronStartedAt;
+	const user = await userByIdQuery(userId)
+		.select("User.patronStartedAt")
+		.executeTakeFirst();
+
+	return user?.patronStartedAt;
 }
 
 /** Division and season of the last LUTI the user placed in, `null` when they never have. */
 export async function findDivByUserId(userId: number) {
-	const row = await db
-		.selectFrom("User")
+	const row = await userByIdQuery(userId)
 		.select(["User.div", "User.divSeason"])
-		.where("id", "=", userId)
 		.executeTakeFirst();
 
 	if (!row?.div) return null;
@@ -1309,10 +1203,8 @@ export async function findDivByUserId(userId: number) {
 }
 
 export async function findJoinOrderByUserId(userId: number) {
-	const row = await db
-		.selectFrom("User")
+	const row = await userByIdQuery(userId)
 		.select("User.joinOrder")
-		.where("id", "=", userId)
 		.executeTakeFirst();
 
 	if (!row?.joinOrder) return null;
@@ -1324,14 +1216,12 @@ export async function findJoinOrderByUserId(userId: number) {
 }
 
 export async function findCommissionsByUserId(userId: number) {
-	return await db
-		.selectFrom("User")
+	return userByIdQuery(userId)
 		.select([
 			"User.commissionsOpen",
 			"User.commissionsOpenedAt",
 			"User.commissionText",
 		])
-		.where("id", "=", userId)
 		.executeTakeFirst();
 }
 
@@ -1368,11 +1258,9 @@ export function upsert(
 					).as("nextJoinOrder"),
 				),
 		}))
-		.onConflict((oc) => {
-			return oc.column("discordId").doUpdateSet({
-				...R.omit(args, ["discordId"]),
-			});
-		})
+		.onConflict((oc) =>
+			oc.column("discordId").doUpdateSet(R.omit(args, ["discordId"])),
+		)
 		.returning(["id", "discordAvatar", "syncedAvatarImgId"])
 		.executeTakeFirstOrThrow();
 }
@@ -1469,13 +1357,7 @@ export function updateOwnProfile(args: UpdateProfileArgs) {
 		const user = await trx
 			.updateTable("User")
 			.set({
-				country: args.country,
-				customUrl: args.customUrl,
-				customName: args.customName,
-				pronouns: args.pronouns,
-				inGameName: args.inGameName,
-				commissionText: args.commissionText,
-				commissionsOpen: args.commissionsOpen,
+				...args,
 				commissionsOpenedAt:
 					args.commissionsOpen === 1
 						? (current?.commissionsOpenedAt ?? databaseTimestampNow())
@@ -1535,24 +1417,16 @@ export function updateOwnPresenceChoice(presenceChoice: PresenceChoice) {
 export function updateOwnPreferences(newPreferences: UserPreferences) {
 	const userId = actorId();
 	return db.transaction().execute(async (trx) => {
-		const current =
-			(
-				await trx
-					.selectFrom("User")
-					.select("User.preferences")
-					.where("id", "=", userId)
-					.executeTakeFirstOrThrow()
-			).preferences ?? {};
-
-		const mergedPreferences = {
-			...current,
-			...newPreferences,
-		};
+		const { preferences } = await trx
+			.selectFrom("User")
+			.select("User.preferences")
+			.where("id", "=", userId)
+			.executeTakeFirstOrThrow();
 
 		await trx
 			.updateTable("User")
 			.set({
-				preferences: JSON.stringify(mergedPreferences),
+				preferences: JSON.stringify({ ...preferences, ...newPreferences }),
 			})
 			.where("id", "=", userId)
 			.execute();
@@ -1573,36 +1447,25 @@ export function updateOwnResultHighlights(args: UpdateResultHighlightsArgs) {
 
 		await trx
 			.insertInto("UserResultHighlight")
-			.values(
-				args.resultTeamIds.map((teamId) => ({
-					userId,
-					teamId,
-				})),
-			)
+			.values(args.resultTeamIds.map((teamId) => ({ userId, teamId })))
 			.execute();
 
 		await trx
 			.updateTable("TournamentResult")
-			.set({
-				isHighlight: 0,
-			})
+			.set({ isHighlight: 0 })
 			.where("TournamentResult.userId", "=", userId)
 			.execute();
 
-		if (args.resultTournamentTeamIds.length > 0) {
-			await trx
-				.updateTable("TournamentResult")
-				.set({
-					isHighlight: 1,
-				})
-				.where("TournamentResult.userId", "=", userId)
-				.where(
-					"TournamentResult.tournamentTeamId",
-					"in",
-					args.resultTournamentTeamIds,
-				)
-				.execute();
-		}
+		await trx
+			.updateTable("TournamentResult")
+			.set({ isHighlight: 1 })
+			.where("TournamentResult.userId", "=", userId)
+			.where(
+				"TournamentResult.tournamentTeamId",
+				"in",
+				args.resultTournamentTeamIds,
+			)
+			.execute();
 	});
 }
 
@@ -1619,8 +1482,6 @@ export type UpdatePatronDataArgs = Array<
 >;
 export function updatePatronData(users: UpdatePatronDataArgs) {
 	return db.transaction().execute(async (trx) => {
-		const patronDiscordIds = users.map((user) => user.discordId);
-
 		await trx
 			.updateTable("User")
 			.set({
@@ -1636,8 +1497,10 @@ export function updatePatronData(users: UpdatePatronDataArgs) {
 					eb("patronExpiresAt", "is", null),
 				]),
 			)
-			.$if(patronDiscordIds.length > 0, (qb) =>
-				qb.where("discordId", "not in", patronDiscordIds),
+			.where(
+				"discordId",
+				"not in",
+				users.map((user) => user.discordId),
 			)
 			.execute();
 
@@ -1665,8 +1528,6 @@ export function updatePatronData(users: UpdatePatronDataArgs) {
 export async function anyUserPrefersNoScreen(
 	userIds: number[],
 ): Promise<boolean> {
-	if (userIds.length === 0) return false;
-
 	const result = await db
 		.selectFrom("User")
 		.select("User.id")
@@ -1678,8 +1539,7 @@ export async function anyUserPrefersNoScreen(
 }
 
 export async function findSocialLinksByUserId(userId: number) {
-	const user = await db
-		.selectFrom("User")
+	const user = await userByIdQuery(userId)
 		.select([
 			"User.twitch",
 			"User.youtubeId",
@@ -1687,7 +1547,6 @@ export async function findSocialLinksByUserId(userId: number) {
 			"User.bsky",
 			"User.discordUniqueName",
 		])
-		.where("User.id", "=", userId)
 		.executeTakeFirst();
 
 	if (!user) return [];
@@ -1762,6 +1621,24 @@ export function findIdsByStreamAccounts({
 			]),
 		)
 		.execute();
+}
+
+function searchedUsersQuery() {
+	return db
+		.selectFrom("User")
+		.leftJoin("PlusTier", "PlusTier.userId", "User.id")
+		.select((eb) => [
+			...commonUserSelect(eb),
+			"User.inGameName",
+			"User.tournamentName",
+			"PlusTier.tier as plusTier",
+			"User.discordUniqueName",
+		])
+		.where("User.isPlaceholder", "=", 0);
+}
+
+function userByIdQuery(id: number) {
+	return db.selectFrom("User").where("User.id", "=", id);
 }
 
 async function replaceWidgets(

@@ -6,6 +6,7 @@ import {
 	sql,
 	type Transaction,
 } from "kysely";
+import * as R from "remeda";
 import { db } from "~/db/sql";
 import type { DB } from "~/db/tables";
 import { LOBBY_SIDE_TEAM_ID } from "~/features/lobbies/lobbies-constants";
@@ -15,6 +16,7 @@ import {
 	SCANNER_LOBBIES,
 } from "~/features/scanner/scanner-types";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { isMemberOfMatch } from "~/utils/kysely.server";
 import { assertUnreachable } from "~/utils/types";
 import * as Matches from "./core/Matches";
 import type {
@@ -64,6 +66,18 @@ const GROUP_MATCH_WINDOW_BEFORE_SECONDS = 2 * 60 * 60;
 /** Event timestamps come from client clocks, so allow the match to have been created a little after them. */
 const GROUP_MATCH_WINDOW_AFTER_SECONDS = 5 * 60;
 
+type UserSince = {
+	userId: number;
+	/** database timestamp (seconds) */
+	since: number;
+};
+
+type UserAt = {
+	userId: number;
+	/** wall-clock ms */
+	at: number;
+};
+
 /** Returns the games a user played in a tournament, in chronological order. */
 export function gamesPlayedByUserInTournament(params: {
 	userId: number;
@@ -73,11 +87,7 @@ export function gamesPlayedByUserInTournament(params: {
 }
 
 /** Games a user played in any tournament since the timestamp, chronological — candidates for Scoreboards.resolveContext. */
-export function gamesPlayedByUserSince(params: {
-	userId: number;
-	/** database timestamp (seconds) */
-	since: number;
-}) {
+export function gamesPlayedByUserSince(params: UserSince) {
 	return tournamentGames(params);
 }
 
@@ -90,13 +100,11 @@ export async function castedGamesInTournament(tournamentId: number) {
 		.executeTakeFirst();
 
 	// a match going on stream is appended to the history, so it has the on-stream ones too
-	const tournamentMatchIds = [
-		...new Set(
-			(tournament?.castedMatchesInfo?.castedMatchHistory ?? []).map(
-				(casted) => casted.matchId,
-			),
+	const tournamentMatchIds = R.unique(
+		(tournament?.castedMatchesInfo?.castedMatchHistory ?? []).map(
+			(casted) => casted.matchId,
 		),
-	];
+	);
 	if (tournamentMatchIds.length === 0) return [];
 
 	return tournamentGames({ tournamentId, tournamentMatchIds });
@@ -113,11 +121,7 @@ export function gamesInGroupMatch(groupMatchId: number) {
 }
 
 /** Reported SendouQ games a user played since the timestamp, chronological — candidates for Scoreboards.resolveContext. */
-export function sendouqGamesPlayedByUserSince(params: {
-	userId: number;
-	/** database timestamp (seconds) */
-	since: number;
-}) {
+export function sendouqGamesPlayedByUserSince(params: UserSince) {
 	return sendouqGames(params);
 }
 
@@ -127,11 +131,7 @@ export function gamesInLobbySet(lobbySetId: number) {
 }
 
 /** Reported lobby games a user played since the timestamp, chronological — candidates for Scoreboards.resolveContext. */
-export function lobbyGamesPlayedByUserSince(params: {
-	userId: number;
-	/** database timestamp (seconds) */
-	since: number;
-}) {
+export function lobbyGamesPlayedByUserSince(params: UserSince) {
 	return lobbyGames(params);
 }
 
@@ -140,14 +140,7 @@ export function lobbyGamesPlayedByUserSince(params: {
  * `startedAt` is close enough before it. The most recently started wins — a later round of the
  * same event is still within the window and would scope an earlier set's games out of reach.
  */
-export async function tournamentActivityAt({
-	userId,
-	at,
-}: {
-	userId: number;
-	/** wall-clock ms */
-	at: number;
-}) {
+export async function tournamentActivityAt({ userId, at }: UserAt) {
 	const atSeconds = toDbTimestamp(at)!;
 
 	const row = await db
@@ -169,15 +162,12 @@ export async function tournamentActivityAt({
 		)
 		.select(["TournamentTeam.tournamentId", "TournamentMatch.id as matchId"])
 		.where("TournamentTeamMember.userId", "=", userId)
-		.where(
-			"TournamentMatch.startedAt",
-			"<=",
-			atSeconds + MATCH_WINDOW_AFTER_SECONDS,
-		)
-		.where(
-			"TournamentMatch.startedAt",
-			">=",
-			atSeconds - MATCH_WINDOW_BEFORE_SECONDS,
+		.where((eb) =>
+			eb.between(
+				"TournamentMatch.startedAt",
+				atSeconds - MATCH_WINDOW_BEFORE_SECONDS,
+				atSeconds + MATCH_WINDOW_AFTER_SECONDS,
+			),
 		)
 		.orderBy(startedNearestBefore("TournamentMatch.startedAt", atSeconds))
 		.executeTakeFirst();
@@ -192,14 +182,7 @@ export async function tournamentActivityAt({
  * created close enough before it. The most recently created wins — queueing again right after
  * a set still falls within the window.
  */
-export async function groupMatchIdAt({
-	userId,
-	at,
-}: {
-	userId: number;
-	/** wall-clock ms */
-	at: number;
-}) {
+export async function groupMatchIdAt({ userId, at }: UserAt) {
 	const atSeconds = toDbTimestamp(at)!;
 
 	const row = await db
@@ -211,31 +194,15 @@ export async function groupMatchIdAt({
 					.selectFrom("GroupMember")
 					.select("GroupMember.userId")
 					.where("GroupMember.userId", "=", userId)
-					.where((memberEb) =>
-						memberEb.or([
-							memberEb(
-								"GroupMember.groupId",
-								"=",
-								memberEb.ref("GroupMatch.alphaGroupId"),
-							),
-							memberEb(
-								"GroupMember.groupId",
-								"=",
-								memberEb.ref("GroupMatch.bravoGroupId"),
-							),
-						]),
-					),
+					.where(isMemberOfMatch),
 			),
 		)
-		.where(
-			"GroupMatch.createdAt",
-			"<=",
-			atSeconds + GROUP_MATCH_WINDOW_AFTER_SECONDS,
-		)
-		.where(
-			"GroupMatch.createdAt",
-			">=",
-			atSeconds - GROUP_MATCH_WINDOW_BEFORE_SECONDS,
+		.where((eb) =>
+			eb.between(
+				"GroupMatch.createdAt",
+				atSeconds - GROUP_MATCH_WINDOW_BEFORE_SECONDS,
+				atSeconds + GROUP_MATCH_WINDOW_AFTER_SECONDS,
+			),
 		)
 		.where("GroupMatch.cancelAcceptedByUserId", "is", null)
 		.orderBy(startedNearestBefore("GroupMatch.createdAt", atSeconds))
@@ -248,14 +215,7 @@ export async function groupMatchIdAt({
  * The lobby set the user was probably playing at `at`: one they played a side of, started close enough
  * before it. The most recently started wins, sets follow each other back to back.
  */
-export async function lobbySetIdAt({
-	userId,
-	at,
-}: {
-	userId: number;
-	/** wall-clock ms */
-	at: number;
-}) {
+export async function lobbySetIdAt({ userId, at }: UserAt) {
 	const atSeconds = toDbTimestamp(at)!;
 
 	const row = await db
@@ -264,15 +224,12 @@ export async function lobbySetIdAt({
 		.select("LobbySet.id")
 		.where("LobbySetParticipant.userId", "=", userId)
 		.where("LobbySetParticipant.side", "is not", null)
-		.where(
-			"LobbySet.createdAt",
-			"<=",
-			atSeconds + GROUP_MATCH_WINDOW_AFTER_SECONDS,
-		)
-		.where(
-			"LobbySet.createdAt",
-			">=",
-			atSeconds - GROUP_MATCH_WINDOW_BEFORE_SECONDS,
+		.where((eb) =>
+			eb.between(
+				"LobbySet.createdAt",
+				atSeconds - GROUP_MATCH_WINDOW_BEFORE_SECONDS,
+				atSeconds + GROUP_MATCH_WINDOW_AFTER_SECONDS,
+			),
 		)
 		.orderBy(startedNearestBefore("LobbySet.createdAt", atSeconds))
 		.executeTakeFirst();
@@ -284,11 +241,7 @@ export async function lobbySetIdAt({
 export async function staffTournamentIdsAt({
 	userId,
 	at,
-}: {
-	userId: number;
-	/** wall-clock ms */
-	at: number;
-}): Promise<number[]> {
+}: UserAt): Promise<number[]> {
 	const atSeconds = toDbTimestamp(at)!;
 
 	const rows = await db
@@ -305,15 +258,12 @@ export async function staffTournamentIdsAt({
 		)
 		.select("TournamentStage.tournamentId")
 		.distinct()
-		.where(
-			"TournamentMatch.startedAt",
-			"<=",
-			atSeconds + MATCH_WINDOW_AFTER_SECONDS,
-		)
-		.where(
-			"TournamentMatch.startedAt",
-			">=",
-			atSeconds - MATCH_WINDOW_BEFORE_SECONDS,
+		.where((eb) =>
+			eb.between(
+				"TournamentMatch.startedAt",
+				atSeconds - MATCH_WINDOW_BEFORE_SECONDS,
+				atSeconds + MATCH_WINDOW_AFTER_SECONDS,
+			),
 		)
 		.where((eb) =>
 			eb.or([
@@ -367,8 +317,6 @@ export async function findScoreboardsByTournamentMatchId(
 export async function findScoreboardsByTournamentMatchIds(
 	tournamentMatchIds: number[],
 ) {
-	if (tournamentMatchIds.length === 0) return [];
-
 	const rows = await linkedTournamentIngestsQuery()
 		.select([
 			"TournamentMatchGameResult.id as matchGameResultId",
@@ -641,8 +589,6 @@ export async function findUnlinkedMatchesByHint({
 	playedSince: number;
 	povUserIds: number[];
 }) {
-	if (povUserIds.length === 0) return [];
-
 	const rows = await db
 		.selectFrom("IngestedMatch")
 		.select([
@@ -713,7 +659,7 @@ export async function findMatchesCreatedBetween({
 }
 
 /** The matches the user stored in the last hour and the size of those stored in the last day, as the ingest quota counts them. */
-export async function findIngestQuotaUsage({
+export function findIngestQuotaUsage({
 	povUserId,
 	hourStart,
 	dayStart,
@@ -724,7 +670,7 @@ export async function findIngestQuotaUsage({
 	/** database timestamp (seconds) */
 	dayStart: number;
 }) {
-	const usage = await db
+	return db
 		.selectFrom("IngestedMatch")
 		.select((eb) => [
 			eb.fn
@@ -743,8 +689,6 @@ export async function findIngestQuotaUsage({
 		.where("povUserId", "=", povUserId)
 		.where("createdAt", ">=", dayStart)
 		.executeTakeFirstOrThrow();
-
-	return { matchesInHour: usage.matchesInHour, bytesInDay: usage.bytesInDay };
 }
 
 /** Deletes stored matches created before the timestamp that could have linked (private battles, unread lobbies) but never did, keeping any a reported weapon still points to. */
@@ -978,15 +922,13 @@ async function findMergeCandidate(
 	).map((candidate) => candidate.id);
 
 	const unloadedIds = candidateIds.filter((id) => !storedDataById.has(id));
-	if (unloadedIds.length > 0) {
-		const loaded = await trx
-			.selectFrom("IngestedMatch")
-			.select(["id", "data", "timelines"])
-			.where("id", "in", unloadedIds)
-			.execute();
-		for (const row of loaded) {
-			storedDataById.set(row.id, StoredMatches.fromStored(row));
-		}
+	const loaded = await trx
+		.selectFrom("IngestedMatch")
+		.select(["id", "data", "timelines"])
+		.where("id", "in", unloadedIds)
+		.execute();
+	for (const row of loaded) {
+		storedDataById.set(row.id, StoredMatches.fromStored(row));
 	}
 
 	const sameMatchId = candidateIds.find((id) => {
@@ -1156,11 +1098,6 @@ interface Roster {
 }
 
 async function teamRosters(teamIds: Array<number | null>) {
-	const uniqueTeamIds = [
-		...new Set(teamIds.filter((id): id is number => id !== null)),
-	];
-	if (uniqueTeamIds.length === 0) return new Map<number, Roster>();
-
 	const members = await db
 		.selectFrom("TournamentTeamMember")
 		.innerJoin("User", "User.id", "TournamentTeamMember.userId")
@@ -1171,7 +1108,11 @@ async function teamRosters(teamIds: Array<number | null>) {
 				.coalesce("TournamentTeamMember.inGameName", "User.inGameName")
 				.as("inGameName"),
 		])
-		.where("TournamentTeamMember.tournamentTeamId", "in", uniqueTeamIds)
+		.where(
+			"TournamentTeamMember.tournamentTeamId",
+			"in",
+			R.unique(teamIds.filter((id) => id !== null)),
+		)
 		.execute();
 
 	const result = new Map<number, Roster>();
@@ -1200,15 +1141,13 @@ function addRosterMember(
 
 /** Each game's active rosters: the user ids who played it, keyed by game result id, then by tournament team id. */
 async function gameParticipants(matchGameResultIds: number[]) {
-	const result = new Map<number, Map<number, number[]>>();
-	if (matchGameResultIds.length === 0) return result;
-
 	const rows = await db
 		.selectFrom("TournamentMatchGameResultParticipant")
 		.select(["matchGameResultId", "tournamentTeamId", "userId"])
 		.where("matchGameResultId", "in", matchGameResultIds)
 		.execute();
 
+	const result = new Map<number, Map<number, number[]>>();
 	for (const row of rows) {
 		const byTeamId =
 			result.get(row.matchGameResultId) ?? new Map<number, number[]>();
@@ -1258,14 +1197,7 @@ async function sendouqGames({
 		// membership index instead of scanning the whole createdAt window
 		.$if(userId !== undefined, (qb) =>
 			qb.innerJoin("GroupMember", (join) =>
-				join
-					.on("GroupMember.userId", "=", userId!)
-					.on((eb) =>
-						eb.or([
-							eb("GroupMember.groupId", "=", eb.ref("GroupMatch.alphaGroupId")),
-							eb("GroupMember.groupId", "=", eb.ref("GroupMatch.bravoGroupId")),
-						]),
-					),
+				join.on("GroupMember.userId", "=", userId!).on(isMemberOfMatch),
 			),
 		)
 		.$if(since !== undefined, (qb) =>
@@ -1322,14 +1254,11 @@ async function sendouqGames({
 }
 
 async function groupRosters(groupIds: number[]) {
-	const uniqueGroupIds = [...new Set(groupIds)];
-	if (uniqueGroupIds.length === 0) return new Map<number, Roster>();
-
 	const members = await db
 		.selectFrom("GroupMember")
 		.innerJoin("User", "User.id", "GroupMember.userId")
 		.select(["GroupMember.groupId", "GroupMember.userId", "User.inGameName"])
-		.where("GroupMember.groupId", "in", uniqueGroupIds)
+		.where("GroupMember.groupId", "in", R.unique(groupIds))
 		.execute();
 
 	const result = new Map<number, Roster>();
@@ -1347,9 +1276,6 @@ async function linkedPlayerNamesByTarget(
 	column: "tournamentMatchGameResultId" | "groupMatchMapId" | "lobbyGameId",
 	targetIds: number[],
 ) {
-	const result = new Map<number, string[]>();
-	if (targetIds.length === 0) return result;
-
 	const rows = await linkedIngestsQuery()
 		.select([`IngestedMatchLink.${column} as targetId`, "IngestedMatch.data"])
 		.where(`IngestedMatchLink.${column}`, "in", targetIds)
@@ -1357,6 +1283,7 @@ async function linkedPlayerNamesByTarget(
 		.orderBy("IngestedMatchLink.id", "asc")
 		.execute();
 
+	const result = new Map<number, string[]>();
 	for (const row of rows) {
 		if (row.targetId === null || result.has(row.targetId)) continue;
 		// names only, the timelines are left compressed
@@ -1532,10 +1459,6 @@ async function lobbyGames({
 }
 
 async function lobbySetRosters(setIds: number[]) {
-	const uniqueSetIds = [...new Set(setIds)];
-	const result = new Map<number, { ALPHA: Roster; BRAVO: Roster }>();
-	if (uniqueSetIds.length === 0) return result;
-
 	const members = await db
 		.selectFrom("LobbySetParticipant")
 		.innerJoin("User", "User.id", "LobbySetParticipant.userId")
@@ -1545,10 +1468,11 @@ async function lobbySetRosters(setIds: number[]) {
 			"LobbySetParticipant.side",
 			"User.inGameName",
 		])
-		.where("LobbySetParticipant.setId", "in", uniqueSetIds)
+		.where("LobbySetParticipant.setId", "in", R.unique(setIds))
 		.where("LobbySetParticipant.side", "is not", null)
 		.execute();
 
+	const result = new Map<number, { ALPHA: Roster; BRAVO: Roster }>();
 	for (const member of members) {
 		if (!member.side) continue;
 
@@ -1599,15 +1523,8 @@ function scoreboardsByGame<Row extends LinkedIngestRow>(
 	gameIdOf: (row: Row) => number,
 	teamsOf: (first: Row) => { winnerTeamId: number; loserTeamId: number | null },
 ) {
-	const byGame = new Map<number, Row[]>();
-	for (const row of rows) {
-		const gameRows = byGame.get(gameIdOf(row)) ?? [];
-		gameRows.push(row);
-		byGame.set(gameIdOf(row), gameRows);
-	}
-
 	const now = new Date();
-	return [...byGame.values()].flatMap((gameRows) => {
+	return [...Map.groupBy(rows, gameIdOf).values()].flatMap((gameRows) => {
 		const first = gameRows[0]!;
 		const data = Scoreboards.deriveScoreboardData({
 			linked: gameRows.map((row) => ({

@@ -2,11 +2,13 @@
  * A helpdesk post as its page shows it: the post with its facts, its conversation's rooms and, for a
  * handler, what they can do to it. Both the post's own page and the inbox's detail beside the list show it.
  */
+
 import * as AdminRepository from "~/features/admin/AdminRepository.server";
 import * as BanStatus from "~/features/ban/core/BanStatus";
 import * as Bans from "~/features/ban/core/Bans.server";
 import type { RouteChatRoomInput } from "~/features/chat/chat-types";
 import { tournamentSharedCached } from "~/features/tournament-bracket/core/Tournament.server";
+import * as UserRepository from "~/features/user-page/UserRepository.server";
 import type { Role } from "~/modules/permissions/types";
 import { hasPermission, isAdmin } from "~/modules/permissions/utils";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
@@ -65,7 +67,7 @@ export async function load(
 				authorBanStatus,
 			},
 			facts: HelpdeskCategory.factsOf(post.category, fields),
-			users: await HelpdeskRepository.findAllUsersByIds(
+			users: await UserRepository.findAllByIds(
 				HelpdeskCategory.userIdsOf(post.category, fields),
 			),
 			threadRoomId: chatRoomId,

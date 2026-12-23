@@ -146,9 +146,9 @@ export function insertAutoAssignedMatches(
 				.select("TournamentMatchStation.matchId")
 				.where("TournamentMatchStation.matchId", "=", matchId)
 				.executeTakeFirst();
-			if (placed) continue;
 			if (
-				await TournamentStreamQueueRepository.isOnStreamStation(trx, matchId)
+				placed ||
+				(await TournamentStreamQueueRepository.isOnStreamStation(trx, matchId))
 			) {
 				continue;
 			}
@@ -298,17 +298,11 @@ export function setStations({
 	return db.transaction().execute(async (trx) => {
 		const keptIds = stations.map((station) => station.id).filter(R.isNonNull);
 
-		let deleteQuery = trx
+		await trx
 			.deleteFrom("TournamentStation")
-			.where("TournamentStation.tournamentId", "=", tournamentId);
-		if (keptIds.length > 0) {
-			deleteQuery = deleteQuery.where(
-				"TournamentStation.id",
-				"not in",
-				keptIds,
-			);
-		}
-		await deleteQuery.execute();
+			.where("TournamentStation.tournamentId", "=", tournamentId)
+			.where("TournamentStation.id", "not in", keptIds)
+			.execute();
 
 		const rows = stations.map((station, position) => ({
 			id: station.id,
@@ -339,9 +333,7 @@ export function setStations({
 		const newStations = rows
 			.filter((row) => row.id === null)
 			.map((row) => ({ ...row.values, tournamentId }));
-		if (newStations.length > 0) {
-			await trx.insertInto("TournamentStation").values(newStations).execute();
-		}
+		await trx.insertInto("TournamentStation").values(newStations).execute();
 
 		await TournamentStreamQueueRepository.prependToQueues(
 			trx,

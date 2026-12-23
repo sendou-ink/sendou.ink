@@ -3,7 +3,7 @@ import { db } from "~/db/sql";
 import type { Tables, TablesInsertable } from "~/db/tables";
 import { actorId } from "~/features/auth/core/user.server";
 import { databaseTimestampNow } from "~/utils/dates";
-import { commonUserJsonObject } from "~/utils/kysely.server";
+import { commonUserJsonObject, isMemberOfMatch } from "~/utils/kysely.server";
 import { toDBBoolean } from "~/utils/sql";
 import {
 	VOICE_FEATURES,
@@ -182,14 +182,7 @@ export function findPlayerAdoptionSince(since: number) {
 	const matchMembers = db
 		.selectFrom("ChatRoom")
 		.innerJoin("GroupMatch", "GroupMatch.chatRoomId", "ChatRoom.id")
-		.innerJoin("GroupMember", (join) =>
-			join.on((eb) =>
-				eb.or([
-					eb("GroupMember.groupId", "=", eb.ref("GroupMatch.alphaGroupId")),
-					eb("GroupMember.groupId", "=", eb.ref("GroupMatch.bravoGroupId")),
-				]),
-			),
-		)
+		.innerJoin("GroupMember", (join) => join.on(isMemberOfMatch))
 		.select([
 			"ChatRoom.id as roomId",
 			"ChatRoom.type as roomType",
@@ -265,8 +258,6 @@ export function findVoiceChatPreferenceStatsSince(since: number) {
 }
 
 export function findVoiceChatPreferences(userIds: number[]) {
-	if (userIds.length === 0) return Promise.resolve([]);
-
 	return db
 		.selectFrom("User")
 		.select(["User.id", "User.vc"])
@@ -485,8 +476,6 @@ export async function markSessionsLeft({
 	userIds: number[];
 	leaveReason: Extract<VoiceLeaveReason, "KICKED" | "EJECTED">;
 }) {
-	if (userIds.length === 0) return;
-
 	await db
 		.updateTable("VoiceSession")
 		.set({ leftAt: databaseTimestampNow(), leaveReason })

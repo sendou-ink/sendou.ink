@@ -1,4 +1,4 @@
-import type { Transaction } from "kysely";
+import type { ExpressionBuilder, Transaction } from "kysely";
 import { db } from "~/db/sql";
 import type { DB, Tables } from "~/db/tables";
 import { actorId } from "~/features/auth/core/user.server";
@@ -36,22 +36,7 @@ export function findAllSetsByLobbyId(lobbyId: number, trx?: Transaction<DB>) {
 			"LobbySet.rolledWeapons",
 			"LobbySet.noScreen",
 			"LobbySet.createdAt",
-			jsonArrayFrom(
-				eb
-					.selectFrom("LobbyGame")
-					.select([
-						"LobbyGame.id",
-						"LobbyGame.index",
-						"LobbyGame.mode",
-						"LobbyGame.stageId",
-						"LobbyGame.source",
-						"LobbyGame.winnerSide",
-						"LobbyGame.reportedAt",
-						"LobbyGame.reportedByUserId",
-					])
-					.whereRef("LobbyGame.setId", "=", "LobbySet.id")
-					.orderBy("LobbyGame.index", "asc"),
-			).as("games"),
+			setGames(eb).as("games"),
 			jsonArrayFrom(
 				eb
 					.selectFrom("LobbySetParticipant")
@@ -317,69 +302,27 @@ export function undoLatestReport({
 	});
 }
 
-/** Confirms the decided result as the actor (`confirmedByUserId`), of the side asked to confirm. */
-export function confirmSet({
-	setId,
-	shown,
-}: {
+interface ShownSetArgs {
 	setId: number;
 	/** The result the actor's page showed, see {@link LobbySet.ShownResult} */
 	shown?: LobbySet.ShownResult;
-}): Promise<ReportResult> {
-	const userId = actorId();
+}
 
-	return db.transaction().execute(async (trx) => {
-		const set = await findSetForUpdate(setId, trx);
-		if (set && LobbySet.status(set) === "CONFIRMED") return "STALE";
-		if (set && isResultChanged(set, shown)) return "STALE";
-		if (!set || !LobbySet.canConfirm(set, userId)) return "NOT_ALLOWED";
-
-		await trx
-			.updateTable("LobbySet")
-			.set({ confirmedAt: databaseTimestampNow(), confirmedByUserId: userId })
-			.where("LobbySet.id", "=", setId)
-			.execute();
-
-		return "REPORTED";
-	});
+/** Confirms the decided result as the actor (`confirmedByUserId`), of the side asked to confirm. */
+export function confirmSet(args: ShownSetArgs) {
+	return confirmShownResult(args, LobbySet.canConfirm);
 }
 
 /** Confirms a disputed result as the actor (`confirmedByUserId`), the host settling the dispute. */
-export function confirmDisputedSet({
-	setId,
-	shown,
-}: {
-	setId: number;
-	/** The result the actor's page showed, see {@link LobbySet.ShownResult} */
-	shown?: LobbySet.ShownResult;
-}): Promise<ReportResult> {
-	const userId = actorId();
-
-	return db.transaction().execute(async (trx) => {
-		const set = await findSetForUpdate(setId, trx);
-		if (set && LobbySet.status(set) === "CONFIRMED") return "STALE";
-		if (set && isResultChanged(set, shown)) return "STALE";
-		if (!set || LobbySet.status(set) !== "DISPUTED") return "NOT_ALLOWED";
-
-		await trx
-			.updateTable("LobbySet")
-			.set({ confirmedAt: databaseTimestampNow(), confirmedByUserId: userId })
-			.where("LobbySet.id", "=", setId)
-			.execute();
-
-		return "REPORTED";
-	});
+export function confirmDisputedSet(args: ShownSetArgs) {
+	return confirmShownResult(args, (set) => LobbySet.status(set) === "DISPUTED");
 }
 
 /** Marks the decided result disputed by the actor's side. */
 export function disputeSet({
 	setId,
 	shown,
-}: {
-	setId: number;
-	/** The result the actor's page showed, see {@link LobbySet.ShownResult} */
-	shown?: LobbySet.ShownResult;
-}): Promise<ReportResult> {
+}: ShownSetArgs): Promise<ReportResult> {
 	const userId = actorId();
 
 	return db.transaction().execute(async (trx) => {
@@ -453,18 +396,16 @@ export function insertReadyCheck({
 			.returning("id")
 			.executeTakeFirstOrThrow();
 
-		if (userIds.length > 0) {
-			await trx
-				.insertInto("LobbyReadyCheckUser")
-				.values(
-					userIds.map((userId) => ({
-						readyCheckId: check.id,
-						userId,
-						confirmedAt: null,
-					})),
-				)
-				.execute();
-		}
+		await trx
+			.insertInto("LobbyReadyCheckUser")
+			.values(
+				userIds.map((userId) => ({
+					readyCheckId: check.id,
+					userId,
+					confirmedAt: null,
+				})),
+			)
+			.execute();
 
 		return check.id;
 	});
@@ -517,11 +458,33 @@ export async function deleteReadyCheck(readyCheckId: number) {
 		.execute();
 }
 
-async function findSetForUpdate(
+function confirmShownResult(
+	{ setId, shown }: ShownSetArgs,
+	mayConfirm: (set: LobbySet.SetLike, userId: number) => boolean,
+): Promise<ReportResult> {
+	const userId = actorId();
+
+	return db.transaction().execute(async (trx) => {
+		const set = await findSetForUpdate(setId, trx);
+		if (set && LobbySet.status(set) === "CONFIRMED") return "STALE";
+		if (set && isResultChanged(set, shown)) return "STALE";
+		if (!set || !mayConfirm(set, userId)) return "NOT_ALLOWED";
+
+		await trx
+			.updateTable("LobbySet")
+			.set({ confirmedAt: databaseTimestampNow(), confirmedByUserId: userId })
+			.where("LobbySet.id", "=", setId)
+			.execute();
+
+		return "REPORTED";
+	});
+}
+
+function findSetForUpdate(
 	setId: number,
 	executor: Transaction<DB> | typeof db,
 ) {
-	const set = await executor
+	return executor
 		.selectFrom("LobbySet")
 		.select((eb) => [
 			"LobbySet.id",
@@ -529,19 +492,7 @@ async function findSetForUpdate(
 			"LobbySet.forfeitingSide",
 			"LobbySet.disputedAt",
 			"LobbySet.confirmedAt",
-			jsonArrayFrom(
-				eb
-					.selectFrom("LobbyGame")
-					.select([
-						"LobbyGame.id",
-						"LobbyGame.index",
-						"LobbyGame.winnerSide",
-						"LobbyGame.reportedAt",
-						"LobbyGame.reportedByUserId",
-					])
-					.whereRef("LobbyGame.setId", "=", "LobbySet.id")
-					.orderBy("LobbyGame.index", "asc"),
-			).as("games"),
+			setGames(eb).as("games"),
 			jsonArrayFrom(
 				eb
 					.selectFrom("LobbySetParticipant")
@@ -551,8 +502,25 @@ async function findSetForUpdate(
 		])
 		.where("LobbySet.id", "=", setId)
 		.executeTakeFirst();
+}
 
-	return set;
+function setGames(eb: ExpressionBuilder<DB, "LobbySet">) {
+	return jsonArrayFrom(
+		eb
+			.selectFrom("LobbyGame")
+			.select([
+				"LobbyGame.id",
+				"LobbyGame.index",
+				"LobbyGame.mode",
+				"LobbyGame.stageId",
+				"LobbyGame.source",
+				"LobbyGame.winnerSide",
+				"LobbyGame.reportedAt",
+				"LobbyGame.reportedByUserId",
+			])
+			.whereRef("LobbyGame.setId", "=", "LobbySet.id")
+			.orderBy("LobbyGame.index", "asc"),
+	);
 }
 
 function isResultChanged(

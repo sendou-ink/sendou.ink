@@ -24,10 +24,10 @@ import { kitSiblingIds } from "~/modules/in-game-lists/weapon-ids";
 import { databaseTimestampNow, dateToDatabaseTimestamp } from "~/utils/dates";
 import {
 	commonUserSelect,
-	concatUserSubmittedImagePrefix,
 	jsonArrayFrom,
 	jsonObjectFrom,
 	matchProfileWeapons,
+	submittedImageUrl,
 } from "~/utils/kysely.server";
 import { LFG, type LFGType } from "./lfg-constants";
 
@@ -175,16 +175,7 @@ export function updatePost(
 ) {
 	return db
 		.updateTable("LFGPost")
-		.set({
-			teamId: args.teamId,
-			teamMemberIds: args.teamMemberIds,
-			text: args.text,
-			timezone: args.timezone,
-			type: args.type,
-			plusTierVisibility: args.plusTierVisibility,
-			languages: args.languages,
-			updatedAt: databaseTimestampNow(),
-		})
+		.set({ ...args, updatedAt: databaseTimestampNow() })
 		.where("id", "=", postId)
 		.execute();
 }
@@ -193,9 +184,7 @@ export function updatePost(
 export function bumpPost(postId: number) {
 	return db
 		.updateTable("LFGPost")
-		.set({
-			updatedAt: databaseTimestampNow(),
-		})
+		.set({ updatedAt: databaseTimestampNow() })
 		.where("id", "=", postId)
 		.execute();
 }
@@ -259,17 +248,10 @@ function postsQuery() {
 			jsonObjectFrom(
 				eb
 					.selectFrom("Team")
-					.leftJoin(
-						"UserSubmittedImage",
-						"UserSubmittedImage.id",
-						"Team.avatarImgId",
-					)
 					.select(({ eb: innerEb }) => [
 						"Team.id",
 						"Team.name",
-						concatUserSubmittedImagePrefix(
-							innerEb.ref("UserSubmittedImage.url"),
-						).as("avatarUrl"),
+						submittedImageUrl(innerEb.ref("Team.avatarImgId")).as("avatarUrl"),
 						jsonArrayFrom(
 							innerEb
 								.selectFrom("TeamMemberWithSecondary")

@@ -9,10 +9,6 @@ export async function findByItemIds({
 	itemIds: string[];
 	userId: number;
 }) {
-	if (itemIds.length === 0) {
-		return { countByItemId: {}, reactedItemIds: [] as string[] };
-	}
-
 	const rows = await db
 		.selectFrom("FeedReaction")
 		.select(({ fn, eb }) => [

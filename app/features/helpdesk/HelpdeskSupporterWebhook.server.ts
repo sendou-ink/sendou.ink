@@ -2,6 +2,7 @@
  * Supporters' site helpdesk requests are handled first, so the site staff hear about each new one right
  * away in a Discord channel of their own. Other requests wait for the daily recap.
  */
+import * as UserRepository from "~/features/user-page/UserRepository.server";
 import {
 	sendHelpdeskSupporterDiscordWebhook,
 	truncateEmbedValue,
@@ -11,7 +12,6 @@ import {
 import { getFixedTForLanguage } from "~/modules/i18n/i18next.server";
 import { SENDOU_INK_BASE_URL } from "~/utils/urls";
 import * as HelpdeskCategory from "./core/HelpdeskCategory";
-import * as HelpdeskRepository from "./HelpdeskRepository.server";
 import type {
 	HelpdeskCategory as HelpdeskCategoryName,
 	HelpdeskPostFields,
@@ -37,7 +37,7 @@ export async function sendNewPost({
 }) {
 	const t = await getFixedTForLanguage("en-US", ["helpdesk", "forms"]);
 	const facts = HelpdeskCategory.factsOf(post.category, post.fields);
-	const users = await HelpdeskRepository.findAllUsersByIds(
+	const users = await UserRepository.findAllByIds(
 		HelpdeskCategory.userIdsOf(post.category, post.fields),
 	);
 

@@ -4,8 +4,9 @@
  * accessory's season ends. Every write returns the file names it made obsolete, so the caller can
  * delete them from storage.
  */
+import type { Transaction } from "kysely";
 import { db } from "~/db/sql";
-import type { Tables } from "~/db/tables";
+import type { DB, Tables } from "~/db/tables";
 import { actorId } from "~/features/auth/core/user.server";
 import type * as AvatarAccessory from "~/features/avatar-accessory/core/AvatarAccessory";
 import * as ImageRepository from "~/features/img-upload/ImageRepository.server";
@@ -73,17 +74,7 @@ export function upsertOwn(
 	const userId = actorId();
 
 	return db.transaction().execute(async (trx) => {
-		const previous = await trx
-			.selectFrom("UserAvatarAccessory")
-			.innerJoin(
-				"UnvalidatedUserSubmittedImage",
-				"UnvalidatedUserSubmittedImage.id",
-				"UserAvatarAccessory.imgId",
-			)
-			.select([
-				"UnvalidatedUserSubmittedImage.id",
-				"UnvalidatedUserSubmittedImage.url",
-			])
+		const previous = await compositeImagesQuery(trx)
 			.where("UserAvatarAccessory.userId", "=", userId)
 			.executeTakeFirst();
 
@@ -141,32 +132,34 @@ async function deleteByUserIds(userIds: number[]) {
 	if (userIds.length === 0) return [];
 
 	return db.transaction().execute(async (trx) => {
-		const images = await trx
-			.selectFrom("UserAvatarAccessory")
-			.innerJoin(
-				"UnvalidatedUserSubmittedImage",
-				"UnvalidatedUserSubmittedImage.id",
-				"UserAvatarAccessory.imgId",
-			)
-			.select([
-				"UnvalidatedUserSubmittedImage.id",
-				"UnvalidatedUserSubmittedImage.url",
-			])
+		const images = await compositeImagesQuery(trx)
 			.where("UserAvatarAccessory.userId", "in", userIds)
 			.execute();
 
-		if (images.length > 0) {
-			// the accessory rows go with their images (ON DELETE CASCADE)
-			await trx
-				.deleteFrom("UnvalidatedUserSubmittedImage")
-				.where(
-					"id",
-					"in",
-					images.map((image) => image.id),
-				)
-				.execute();
-		}
+		// the accessory rows go with their images (ON DELETE CASCADE)
+		await trx
+			.deleteFrom("UnvalidatedUserSubmittedImage")
+			.where(
+				"id",
+				"in",
+				images.map((image) => image.id),
+			)
+			.execute();
 
 		return images.map((image) => image.url);
 	});
+}
+
+function compositeImagesQuery(trx: Transaction<DB>) {
+	return trx
+		.selectFrom("UserAvatarAccessory")
+		.innerJoin(
+			"UnvalidatedUserSubmittedImage",
+			"UnvalidatedUserSubmittedImage.id",
+			"UserAvatarAccessory.imgId",
+		)
+		.select([
+			"UnvalidatedUserSubmittedImage.id",
+			"UnvalidatedUserSubmittedImage.url",
+		]);
 }
