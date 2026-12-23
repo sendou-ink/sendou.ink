@@ -88,11 +88,10 @@ export default function TournamentBracketsPage() {
 		() =>
 			data.bracket
 				? layoutTournament.withBrackets([data.bracket], {
-						participatedUsers: data.participatedUserIds,
 						streams: data.streams,
 					})
 				: layoutTournament,
-		[layoutTournament, data.bracket, data.participatedUserIds, data.streams],
+		[layoutTournament, data.bracket, data.streams],
 	);
 
 	return (

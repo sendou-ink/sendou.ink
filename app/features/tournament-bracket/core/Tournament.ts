@@ -197,15 +197,12 @@ export class Tournament {
 	withBrackets(
 		brackets: SerializedBracket[],
 		extras?: {
-			participatedUsers?: number[] | null;
 			streams?: TournamentStream[];
 		},
 	) {
 		return new Tournament({
 			...this.args,
 			brackets,
-			participatedUsers:
-				extras?.participatedUsers ?? this.args.participatedUsers,
 			streams: extras?.streams ?? this.args.streams,
 		});
 	}

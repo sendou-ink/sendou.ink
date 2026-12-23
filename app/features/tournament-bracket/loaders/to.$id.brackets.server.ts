@@ -62,13 +62,9 @@ export const loader = async ({ params, request }: LoaderFunctionArgs) => {
 			: null,
 		// destination brackets' match data is not shipped, so their groups are resolved here
 		exitGroups: Object.fromEntries(bracket?.matchExitGroups() ?? []),
-		// the layout does not ship these, standings derived in the view need them
-		participatedUserIds: tournament.participatedUserIds
-			? [...tournament.participatedUserIds]
-			: null,
 		// only its bracket check-in is acted on here, the header status indicator covers the rest
 		teamProgressStatus: tournament.teamMemberOfProgressStatus(user),
-		// the match cards' LIVE badges need these, also not shipped by the layout
+		// the match cards' LIVE badges need these, not shipped by the layout
 		streams: tournament.streams,
 		matchStations: await resolveMatchStations(tournament, bracket),
 	};
