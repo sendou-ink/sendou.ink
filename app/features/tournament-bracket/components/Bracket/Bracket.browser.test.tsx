@@ -109,7 +109,7 @@ const mockTournament = {
 	teamById: (id: number) =>
 		mockTournament.ctx.teams.find((t) => t.id === id) ?? null,
 	teamMemberOfByUser: () => null,
-	isOrganizer: () => false,
+	isOrganizer: vi.fn(() => false),
 	isMatchHeldForCast: () => false,
 	castChannelOfMatch: () => null,
 	publicStreamQueueEntryByMatchId: vi.fn(
@@ -1579,6 +1579,81 @@ describe("Swiss Bracket", () => {
 		);
 
 		await expect.element(screen.getByText(/A1\.1/)).toBeVisible();
+	});
+
+	describe("rounds without matches yet", () => {
+		const WAITING_FOR_ORGANIZER =
+			"Waiting for the organizer to start the round";
+		const WAITING_FOR_PREVIOUS = "Waiting for the previous round to finish";
+
+		afterEach(() => {
+			mockTournament.isOrganizer.mockReset();
+		});
+
+		const renderRounds = ({
+			isOrganizer,
+			isRoundOneFinished,
+		}: {
+			isOrganizer: boolean;
+			isRoundOneFinished: boolean;
+		}) => {
+			mockTournament.isOrganizer.mockReturnValue(isOrganizer);
+			const data = createSwissData();
+
+			return renderWithRouter(
+				<SwissBracket
+					bracket={createMockBracket("swiss", {
+						...data,
+						match: data.match
+							.filter((match) => match.roundId === 1)
+							.map((match) =>
+								isRoundOneFinished ? match : { ...match, winnerSide: null },
+							),
+					})}
+					bracketIdx={0}
+				/>,
+			);
+		};
+
+		test.each([
+			{
+				why: "a viewer waits for the organizer once the previous round is over",
+				isOrganizer: false,
+				isRoundOneFinished: true,
+				expected: [WAITING_FOR_ORGANIZER, WAITING_FOR_PREVIOUS],
+				hasStartButton: false,
+			},
+			{
+				why: "an organizer gets the start button and no text for the round they can start",
+				isOrganizer: true,
+				isRoundOneFinished: true,
+				expected: [WAITING_FOR_PREVIOUS],
+				hasStartButton: true,
+			},
+			{
+				why: "everyone waits for a previous round still being played",
+				isOrganizer: true,
+				isRoundOneFinished: false,
+				expected: [WAITING_FOR_PREVIOUS, WAITING_FOR_PREVIOUS],
+				hasStartButton: false,
+			},
+		])(
+			"$why",
+			async ({ isOrganizer, isRoundOneFinished, expected, hasStartButton }) => {
+				const screen = await renderRounds({ isOrganizer, isRoundOneFinished });
+
+				await expect.element(screen.getByText("Round 3")).toBeVisible();
+				expect(
+					screen
+						.getByText(/^Waiting for the/)
+						.elements()
+						.map((element) => element.textContent),
+				).toEqual(expected);
+				expect(
+					screen.getByTestId("start-round-button").elements(),
+				).toHaveLength(hasStartButton ? 1 : 0);
+			},
+		);
 	});
 });
 

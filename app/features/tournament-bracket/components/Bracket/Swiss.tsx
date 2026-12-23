@@ -64,8 +64,10 @@ export function SwissBracket({
 		settings: bracket.settings,
 	});
 
+	const isOrganizer = tournament.isOrganizer(user);
+
 	const roundThatCanBeStartedId = () => {
-		if (!tournament.isOrganizer(user) || bracket.preview) return undefined;
+		if (bracket.preview) return undefined;
 		if (!groupHasActiveTeams) return undefined;
 
 		for (const round of rounds) {
@@ -110,6 +112,8 @@ export function SwissBracket({
 							return null;
 						}
 
+						const canBeStarted = roundThatCanBeStartedId() === round.id;
+
 						const bestOf = round.maps?.count;
 
 						const ongoingMatches = matches.filter(
@@ -143,7 +147,7 @@ export function SwissBracket({
 										roundStartedAt={roundStartedAt}
 										matches={ongoingMatches}
 									/>
-									{roundThatCanBeStartedId() === round.id ? (
+									{canBeStarted && isOrganizer ? (
 										<ActionButton
 											schema={bracketSchema}
 											action="ADVANCE_BRACKET"
@@ -153,9 +157,7 @@ export function SwissBracket({
 											Start round
 										</ActionButton>
 									) : null}
-									{someMatchOngoing(matches) &&
-									tournament.isOrganizer(user) &&
-									roundI > 0 ? (
+									{someMatchOngoing(matches) && isOrganizer && roundI > 0 ? (
 										<ActionButton
 											schema={bracketSchema}
 											action="UNADVANCE_BRACKET"
@@ -177,9 +179,11 @@ export function SwissBracket({
 									) : null}
 								</div>
 								<div className="stack horizontal md lg-row flex-wrap">
-									{matches.length === 0 ? (
+									{matches.length === 0 && !(canBeStarted && isOrganizer) ? (
 										<div className="text-lighter text-md font-bold">
-											Waiting for the previous round to finish
+											{canBeStarted
+												? "Waiting for the organizer to start the round"
+												: "Waiting for the previous round to finish"}
 										</div>
 									) : null}
 									{matches.map((match) => {
