@@ -18,7 +18,7 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import clsx from "clsx";
 import * as React from "react";
-import { useLoaderData, useNavigation } from "react-router";
+import { useFetcher, useLoaderData, useNavigation } from "react-router";
 import * as R from "remeda";
 import { ActionButton } from "~/components/ActionButton";
 import { Alert } from "~/components/Alert";
@@ -38,6 +38,7 @@ import * as AbDivisions from "~/features/tournament-bracket/core/AbDivisions";
 import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import type { TournamentTeamFull } from "~/features/tournament-bracket/core/Tournament.server";
 import { UserCard } from "~/features/user-card/components/UserCard";
+import { useUnsavedChangesChecker } from "~/form/UnsavedChangesGuard";
 import { invariant } from "~/utils/invariant";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { ordinalToRoundedSp } from "../../mmr/mmr-utils";
@@ -615,6 +616,8 @@ function SeedAlert({
 	teamOrder: number[];
 	teams: TournamentTeamFull[];
 }) {
+	const fetcher = useFetcher();
+
 	const bracketIdxById = new Map(
 		teams.map((team) => [team.id, team.startingBracketIdx ?? 0]),
 	);
@@ -630,6 +633,8 @@ function SeedAlert({
 		},
 	);
 
+	useUnsavedChangesChecker(() => fetcher.state === "idle" && teamOrderChanged);
+
 	return (
 		<div className={styles.form}>
 			<Alert
@@ -639,6 +644,7 @@ function SeedAlert({
 						schema={adminSeedsActionSchema}
 						action="UPDATE_SEEDS"
 						fields={{ seeds: teamOrder }}
+						fetcher={fetcher}
 						isDisabled={!teamOrderChanged}
 						size="small"
 					>
