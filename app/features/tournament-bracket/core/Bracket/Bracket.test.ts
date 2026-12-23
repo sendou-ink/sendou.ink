@@ -431,6 +431,124 @@ describe("Bracket.everyMatchOver", () => {
 	});
 });
 
+describe("Bracket.exitTierSizes", () => {
+	test.each<{
+		why: string;
+		type: ProgressionBracket["type"];
+		teamCount: number;
+		settings: ProgressionBracket["settings"];
+		expected: number[];
+	}>([
+		{
+			why: "SE, 3rd and 4th decided by the third place match",
+			type: "single_elimination",
+			teamCount: 8,
+			settings: {},
+			expected: [1, 1, 1, 1, 4],
+		},
+		{
+			why: "SE, semifinal losers tied without a third place match",
+			type: "single_elimination",
+			teamCount: 8,
+			settings: { skippedRounds: ["THIRD_PLACE_MATCH"] },
+			expected: [1, 1, 2, 4],
+		},
+		{
+			why: "SE, byes knock nobody out",
+			type: "single_elimination",
+			teamCount: 6,
+			settings: { skippedRounds: ["THIRD_PLACE_MATCH"] },
+			expected: [1, 1, 2, 2],
+		},
+		{
+			why: "SE, a lone semifinal loser is third",
+			type: "single_elimination",
+			teamCount: 3,
+			settings: {},
+			expected: [1, 1, 1],
+		},
+		{
+			why: "SE, both finalists still in without finals",
+			type: "single_elimination",
+			teamCount: 8,
+			settings: { skippedRounds: ["FINALS"] },
+			expected: [2, 1, 1, 4],
+		},
+		{
+			why: "SE, first round only",
+			type: "single_elimination",
+			teamCount: 8,
+			settings: { skippedRounds: ["SEMIS", "FINALS", "THIRD_PLACE_MATCH"] },
+			expected: [4, 4],
+		},
+		{
+			why: "SE, groups of different sizes side by side",
+			type: "single_elimination",
+			teamCount: 7,
+			settings: { groupCount: 2 },
+			expected: [2, 2, 2, 1],
+		},
+		{
+			why: "DE",
+			type: "double_elimination",
+			teamCount: 8,
+			settings: {},
+			expected: [1, 1, 1, 1, 2, 2],
+		},
+		{
+			why: "DE, byes knock nobody out",
+			type: "double_elimination",
+			teamCount: 5,
+			settings: {},
+			expected: [1, 1, 1, 1, 1],
+		},
+		{
+			why: "DE, winners final loser still in without losers finals",
+			type: "double_elimination",
+			teamCount: 8,
+			settings: {
+				skippedRounds: ["LB_FINALS", "GRAND_FINALS", "BRACKET_RESET"],
+			},
+			expected: [1, 1, 1, 1, 2, 2],
+		},
+		{
+			why: "DE, two unbeaten teams without winners finals",
+			type: "double_elimination",
+			teamCount: 8,
+			settings: {
+				skippedRounds: [
+					"WB_FINALS",
+					"LB_FINALS",
+					"GRAND_FINALS",
+					"BRACKET_RESET",
+				],
+			},
+			expected: [2, 1, 1, 2, 2],
+		},
+		{
+			why: "DE, groups side by side",
+			type: "double_elimination",
+			teamCount: 16,
+			settings: { groupCount: 2 },
+			expected: [2, 2, 2, 2, 4, 4],
+		},
+	])(
+		"$why ($teamCount teams): $expected",
+		({ type, teamCount, settings, expected }) => {
+			const bracket = testTournament({
+				ctx: {
+					settings: {
+						bracketProgression: [{ ...SINGLE_ELIMINATION, type, settings }],
+					},
+				},
+				data: Engine.create({ type, seeding: teamIds(teamCount), settings }),
+			}).bracketByIdx(0)!;
+
+			expect(bracket.exitTierSizes()).toEqual(expected);
+		},
+	);
+});
+
 describe("Bracket.source", () => {
 	test("a bracket without teams has not decided any placements", () => {
 		const bracket = testTournament({
