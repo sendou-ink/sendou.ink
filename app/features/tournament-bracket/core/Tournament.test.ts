@@ -1032,6 +1032,43 @@ describe("follow-up bracket preview before its check-in opens", () => {
 	});
 });
 
+describe("canCheckInToBracket", () => {
+	const twoDivisionTournamentStartingIn = (minutes: number) => {
+		const division = (name: string): Progression.ParsedBracket => ({
+			name,
+			type: "single_elimination",
+			requiresCheckIn: false,
+			settings: {},
+		});
+
+		return testTournament({
+			ctx: {
+				startsAt: dateToDatabaseTimestamp(addMinutes(new Date(), minutes)),
+				settings: {
+					bracketProgression: [division("Division 1"), division("Division 2")],
+				},
+				teams: [1, 2, 3, 4].map((teamId) =>
+					tournamentCtxTeam(teamId, {
+						checkIns: [],
+						memberUserIds: [100 + teamId],
+						startingBracketIdx: 1,
+					}),
+				),
+			},
+		});
+	};
+
+	test.each([
+		{ why: "while the regular check-in is open", minutes: 30 },
+		{ why: "after the regular check-in has ended", minutes: -5 },
+	])("refuses a second division's bracket $why", ({ minutes }) => {
+		const tournament = twoDivisionTournamentStartingIn(minutes);
+
+		expect(tournament.bracketMetaByIdx(1)?.teamsPendingCheckIn).toContain(1);
+		expect(tournament.canCheckInToBracket(1, { id: 101 })).toBe(false);
+	});
+});
+
 describe("Swiss early advance bracket sourcing", () => {
 	const progressionWithConsolation: Progression.ParsedBracket[] = [
 		{
