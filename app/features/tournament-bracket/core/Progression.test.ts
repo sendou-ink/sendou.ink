@@ -95,6 +95,74 @@ describe("bracketsToValidationError - valid formats", () => {
 	});
 });
 
+describe("bracketsToValidationError - many errors at once", () => {
+	test.each([
+		{
+			why: "a loop before the duplicate name",
+			progression: [
+				parsedBracket("Same", "single_elimination", [
+					{ bracketIdx: 1, placements: [1] },
+				]),
+				parsedBracket("Same", "single_elimination", [
+					{ bracketIdx: 0, placements: [1] },
+				]),
+			],
+			expected: { type: "CYCLIC_PROGRESSION", bracketIdxs: [0, 1] },
+		},
+		{
+			why: "merging starting brackets before the duplicate name",
+			progression: [
+				parsedBracket("Same", "round_robin"),
+				parsedBracket("Same", "round_robin"),
+				parsedBracket("Finals", "single_elimination", [
+					{ bracketIdx: 0, placements: [1] },
+					{ bracketIdx: 1, placements: [1] },
+				]),
+			],
+			expected: { type: "MERGED_STARTING_BRACKETS", bracketIdx: 2 },
+		},
+		{
+			why: "the duplicate name before the missing one",
+			progression: [
+				parsedBracket("", "single_elimination"),
+				parsedBracket("", "single_elimination"),
+			],
+			expected: { type: "DUPLICATE_BRACKET_NAME", bracketIdxs: [0, 1] },
+		},
+		{
+			why: "too many placements before an earlier bracket's odd A/B divisions",
+			progression: [
+				parsedBracket("Groups", "round_robin", undefined, {
+					hasAbDivisions: true,
+					teamsPerGroup: 5,
+				}),
+				parsedBracket("Finals", "single_elimination", [
+					{ bracketIdx: 0, placements: [1, 2, 3] },
+				]),
+			],
+			expected: { type: "TOO_MANY_PLACEMENTS", bracketIdx: 1 },
+		},
+		{
+			why: "the first of many brackets with the same error",
+			progression: [
+				parsedBracket("One", "single_elimination"),
+				parsedBracket("Two", "swiss", undefined, { groupCount: 17 }),
+				parsedBracket("Three", "single_elimination", undefined, {
+					groupCount: 17,
+				}),
+				parsedBracket("Four", "double_elimination", undefined, {
+					groupCount: 17,
+				}),
+			],
+			expected: { type: "INVALID_GROUP_COUNT", bracketIdx: 2 },
+		},
+	])("reports $why", ({ progression, expected }) => {
+		expect(Progression.bracketsToValidationError(progression)).toEqual(
+			expected,
+		);
+	});
+});
+
 describe("validatedSources - placements parsing", () => {
 	const PARSED: {
 		why: string;
