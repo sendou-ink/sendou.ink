@@ -11,6 +11,7 @@ import * as ScrimPostRepository from "~/features/scrims/ScrimPostRepository.serv
 import * as SendouQMatch from "~/features/sendouq-match/core/SendouQMatch";
 import * as SQMatchRepository from "~/features/sendouq-match/SQMatchRepository.server";
 import * as TeamRepository from "~/features/team/TeamRepository.server";
+import * as Engine from "~/features/tournament-bracket/core/engine";
 import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import {
 	isTournamentVisible,
@@ -246,8 +247,14 @@ function resolveTournamentBracket({
 	if (!meta) return null;
 
 	const bracket = meta.preview ? null : tournament.bracketByIdx(bracketIdx);
+	const neverPlayed = bracket
+		? Engine.unneededBracketResetMatchIds(bracket.data)
+		: new Set<number>();
 	const sets = (bracket?.data.match ?? []).filter(
-		(match) => match.opponent1 !== null && match.opponent2 !== null,
+		(match) =>
+			match.opponent1 !== null &&
+			match.opponent2 !== null &&
+			!neverPlayed.has(match.id),
 	);
 	const setsDone = sets.filter((match) => match.winnerSide).length;
 
@@ -261,7 +268,7 @@ function resolveTournamentBracket({
 		setsTotal: sets.length,
 		status: meta.preview
 			? "UPCOMING"
-			: sets.length > 0 && setsDone === sets.length
+			: meta.everyMatchOver
 				? "FINISHED"
 				: "ONGOING",
 	};
