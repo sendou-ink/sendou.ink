@@ -5,7 +5,6 @@ import * as Seasons from "~/features/mmr/core/Seasons";
 import { refreshUserSkillsOf } from "~/features/mmr/tiered.server";
 import { refreshSendouQInstance } from "~/features/sendouq/core/SendouQ.server";
 import * as SQMatchRepository from "~/features/sendouq-match/SQMatchRepository.server";
-import { refreshStreamsCache } from "~/features/sendouq-streams/core/streams.server";
 import { logger } from "../utils/logger";
 import { Routine } from "./routine.server";
 
@@ -58,7 +57,6 @@ export const ResolveStaleSQMatchesRoutine = new Routine({
 					logger.warn("Error refreshing user skills", error);
 				}
 			}
-			refreshStreamsCache();
 		}
 
 		await refreshSendouQInstance();
