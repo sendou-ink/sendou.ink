@@ -3,6 +3,7 @@ import {
 	uploadImmutableToS3,
 } from "~/features/img-upload/s3.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
+import { fetchWithTimeout } from "~/utils/fetch";
 import { logger } from "~/utils/logger";
 import { smallImageFileName } from "~/utils/urls";
 
@@ -74,7 +75,7 @@ async function store({
 		[fileName, DISCORD_CDN_SIZE_PX],
 		[smallImageFileName(fileName), DISCORD_CDN_SMALL_SIZE_PX],
 	] as const) {
-		const response = await fetch(
+		const response = await fetchWithTimeout(
 			`https://cdn.discordapp.com/avatars/${discordId}/${hash}.webp?size=${sizePx}`,
 		);
 
