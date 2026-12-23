@@ -251,7 +251,7 @@ export async function insertFromPrevious(
 export async function syncTeamId(groupId: number, trx: Transaction<DB>) {
 	// the tables are joined directly instead of through `TeamMemberWithSecondary`,
 	// which SQLite materializes in full before the group filter narrows it down
-	const members = await trx
+	const team = await trx
 		.selectFrom("GroupMember")
 		.innerJoin("AllTeamMember", (join) =>
 			join
@@ -259,26 +259,15 @@ export async function syncTeamId(groupId: number, trx: Transaction<DB>) {
 				.on("AllTeamMember.leftAt", "is", null),
 		)
 		.innerJoin("Team", "Team.id", "AllTeamMember.teamId")
-		.select(["AllTeamMember.teamId"])
+		.select("AllTeamMember.teamId")
 		.where("GroupMember.groupId", "=", groupId)
-		.execute();
-
-	let teamId: number | null = null;
-	const counts = new Map<number, number>();
-
-	for (const member of members) {
-		const newCount = (counts.get(member.teamId) ?? 0) + 1;
-		if (newCount === FULL_GROUP_SIZE) {
-			teamId = member.teamId;
-			break;
-		}
-
-		counts.set(member.teamId, newCount);
-	}
+		.groupBy("AllTeamMember.teamId")
+		.having((eb) => eb.fn.countAll(), ">=", FULL_GROUP_SIZE)
+		.executeTakeFirst();
 
 	await trx
 		.updateTable("Group")
-		.set({ teamId })
+		.set({ teamId: team?.teamId ?? null })
 		.where("id", "=", groupId)
 		.execute();
 }
@@ -1042,20 +1031,10 @@ export function findAllReadyChecksStartedBefore(date: Date) {
 				eb
 					.selectFrom("GroupMember")
 					.select("GroupMember.userId")
-					.where((innerEb) =>
-						innerEb.or([
-							innerEb(
-								"GroupMember.groupId",
-								"=",
-								innerEb.ref("GroupReadyCheck.alphaGroupId"),
-							),
-							innerEb(
-								"GroupMember.groupId",
-								"=",
-								innerEb.ref("GroupReadyCheck.bravoGroupId"),
-							),
-						]),
-					),
+					.where("GroupMember.groupId", "in", [
+						eb.ref("GroupReadyCheck.alphaGroupId"),
+						eb.ref("GroupReadyCheck.bravoGroupId"),
+					]),
 			).as("members"),
 		])
 		.where("GroupReadyCheck.createdAt", "<", dateToDatabaseTimestamp(date))
