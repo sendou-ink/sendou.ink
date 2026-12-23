@@ -46,9 +46,9 @@ import type {
 } from "../analyzer-types";
 import { INK_CONSUME_TYPES } from "../analyzer-types";
 import type { abilityValues as abilityValuesJson } from "../data/ability-values";
+import { apFromMap } from "./ability-points";
 import {
 	abilityPointsToEffects,
-	apFromMap,
 	mainWeaponParams as getMainWeaponParams,
 	hasEffect,
 	hpDivided,

@@ -6,9 +6,11 @@ import { CircleBackdrop } from "~/components/CircleBackdrop";
 import { Image, WeaponImage } from "~/components/Image";
 import type { Tables } from "~/db/tables";
 import type { AbilityPoints } from "~/features/build-analyzer/analyzer-types";
-import { buildToAbilityPoints } from "~/features/build-analyzer/core/ability-points";
+import {
+	apFromMap,
+	buildToAbilityPoints,
+} from "~/features/build-analyzer/core/ability-points";
 import { getAbilityChunksMapAsArray } from "~/features/build-analyzer/core/abilityChunksCalc";
-import { apFromMap } from "~/features/build-analyzer/core/utils";
 import type { BuildWeaponWithTop500Info } from "~/features/builds/builds-types";
 import * as Patches from "~/features/builds/core/Patches";
 import type {
