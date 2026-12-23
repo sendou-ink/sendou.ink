@@ -51,7 +51,7 @@ export default function SendouQStreamsPage() {
 						}
 						aside={
 							<div className="stack horizontal sm">
-								{streamedMatch.weaponSplId ? (
+								{typeof streamedMatch.weaponSplId === "number" ? (
 									<div className={styles.infoCircle}>
 										<WeaponImage
 											weaponSplId={streamedMatch.weaponSplId}
