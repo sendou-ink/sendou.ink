@@ -275,7 +275,9 @@ function playedWeapons({
 					reportedWeaponOf(set, game, participant.userId) ??
 					scoreboardWeaponOf(participant.userId);
 
-				return weaponSplId ? [{ userId: participant.userId, weaponSplId }] : [];
+				return weaponSplId !== null
+					? [{ userId: participant.userId, weaponSplId }]
+					: [];
 			});
 		}),
 	);
