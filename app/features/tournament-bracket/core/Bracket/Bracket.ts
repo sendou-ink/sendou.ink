@@ -782,13 +782,6 @@ export abstract class Bracket {
 		);
 	}
 
-	get isFinals() {
-		return Progression.isFinals(
-			this.idx,
-			this.tournament.ctx.settings.bracketProgression,
-		);
-	}
-
 	/** No further match can change the standings. */
 	get standingsAreFinal() {
 		return this.everyMatchOver;

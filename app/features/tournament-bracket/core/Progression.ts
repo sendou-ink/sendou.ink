@@ -758,13 +758,6 @@ export function isError(
 	return !Array.isArray(input);
 }
 
-/** Whether the bracket is the final stage that decides the final standings. */
-export function isFinals(idx: number, brackets: ParsedBracket[]) {
-	invariant(idx < brackets.length, "Bracket index out of bounds");
-
-	return finalsBracketIdx(brackets) === idx;
-}
-
 /** Index of the last bracket of the main progression starting from `startBracketIdx`, e.g. a division's top cut. */
 export function finalsBracketIdx(
 	brackets: ParsedBracket[],
@@ -775,11 +768,10 @@ export function finalsBracketIdx(
 
 /** Whether the finals bracket is an A/B divisions round robin. */
 export function hasAbDivisionsFinals(brackets: ParsedBracket[]): boolean {
-	const finals = brackets.find((_, idx) => isFinals(idx, brackets));
-	if (!finals) return false;
+	const finals = brackets.at(finalsBracketIdx(brackets));
 
 	return (
-		finals.type === "round_robin" && finals.settings?.hasAbDivisions === true
+		finals?.type === "round_robin" && finals.settings?.hasAbDivisions === true
 	);
 }
 

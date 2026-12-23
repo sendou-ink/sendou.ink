@@ -66,7 +66,6 @@ export type BracketMeta = BracketDerivedMeta & {
 	requiresCheckIn: boolean;
 	startTime: Date | null;
 	isUnderground: boolean;
-	isFinals: boolean;
 	isStartingBracket: boolean;
 	enoughTeams: boolean;
 };
@@ -241,7 +240,6 @@ export class Tournament {
 				? databaseTimestampToDate(bracket.startTime)
 				: null,
 			isUnderground: Progression.isUnderground(idx, progression),
-			isFinals: Progression.isFinals(idx, progression),
 			isStartingBracket: !bracket.sources || bracket.sources.length === 0,
 			enoughTeams:
 				derived[idx].participantTournamentTeamIds.length >=
