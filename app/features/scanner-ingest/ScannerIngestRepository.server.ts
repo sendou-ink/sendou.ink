@@ -16,7 +16,12 @@ import {
 	SCANNER_LOBBIES,
 } from "~/features/scanner/scanner-types";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
-import { isMemberOfMatch } from "~/utils/kysely.server";
+import {
+	isMemberOfMatch,
+	isOpponentOfMatch,
+	opponentOneId,
+	opponentTwoId,
+} from "~/utils/kysely.server";
 import { assertUnreachable } from "~/utils/types";
 import * as Matches from "./core/Matches";
 import type {
@@ -27,8 +32,6 @@ import type {
 import * as Scoreboards from "./core/Scoreboards";
 import * as StoredMatches from "./core/StoredMatches.server";
 
-const opponentOneId = sql<number>`"TournamentMatch"."opponentOne" ->> '$.id'`;
-const opponentTwoId = sql<number>`"TournamentMatch"."opponentTwo" ->> '$.id'`;
 const replayCode = sql<
 	string | null
 >`"IngestedMatch"."data" ->> '$.replayCode'`;
@@ -153,12 +156,7 @@ export async function tournamentActivityAt({ userId, at }: UserAt) {
 		// the opponent ids already tie a match to its team; without the stage
 		// detour the `startedAt` index narrows the matches before the join
 		.innerJoin("TournamentMatch", (join) =>
-			join.on((eb) =>
-				eb.or([
-					eb(opponentOneId, "=", eb.ref("TournamentTeam.id")),
-					eb(opponentTwoId, "=", eb.ref("TournamentTeam.id")),
-				]),
-			),
+			join.on((eb) => isOpponentOfMatch(eb, eb.ref("TournamentTeam.id"))),
 		)
 		.select(["TournamentTeam.tournamentId", "TournamentMatch.id as matchId"])
 		.where("TournamentTeamMember.userId", "=", userId)

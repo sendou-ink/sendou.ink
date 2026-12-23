@@ -11,8 +11,12 @@ import * as ChatRepository from "~/features/chat/ChatRepository.server";
 import * as TournamentMatchRepository from "~/features/tournament-match/TournamentMatchRepository.server";
 import * as TournamentStreamQueueRepository from "~/features/tournament-stream-queue/TournamentStreamQueueRepository.server";
 import { databaseTimestampNow } from "~/utils/dates";
-import { avoidsScreen } from "~/utils/kysely.server";
-import { matchStatuses } from "./core/engine/status";
+import {
+	avoidsScreen,
+	opponentOneId,
+	opponentTwoId,
+} from "~/utils/kysely.server";
+import { type MatchStatus, matchStatuses } from "./core/engine/status";
 import type {
 	BracketData,
 	EngineResult,
@@ -25,19 +29,13 @@ const CHAT_ROOM_LIFESPAN_DAYS = 7;
 // scheduled league sets can be postponed to the end of the season, so their rooms live until the set is decided
 const LEAGUE_CHAT_ROOM_LIFESPAN_DAYS = 60;
 
-const opponentOneId = kyselySql<
-	number | null
->`"TournamentMatch"."opponentOne" ->> '$.id'`;
-const opponentTwoId = kyselySql<
-	number | null
->`"TournamentMatch"."opponentTwo" ->> '$.id'`;
-
 /** The bracket data before and after an engine operation. */
 interface BracketChange {
 	previousData: BracketData;
 	data: BracketData;
-	/** League rounds are all playable from the start, so their chat rooms live longer unless the stage is real-time. */
-	isLeague: boolean;
+	previousStatuses: Map<number, MatchStatus>;
+	statuses: Map<number, MatchStatus>;
+	scheduledMatchIds: Set<number>;
 }
 
 /**
@@ -307,7 +305,9 @@ export async function applyMatchChanges(
 	const change: BracketChange = {
 		previousData: args.previousData,
 		data: args.result.data,
-		isLeague: args.isLeague,
+		previousStatuses: matchStatuses(args.previousData),
+		statuses: matchStatuses(args.result.data),
+		scheduledMatchIds: matchIdsWithScheduling(args.result.data, args.isLeague),
 	};
 
 	await syncStartedAt(change, trx);
@@ -322,13 +322,9 @@ export async function applyMatchChanges(
  * Already started matches keep their timestamp, one going back to pending loses it.
  */
 async function syncStartedAt(
-	{ previousData, data, isLeague }: BracketChange,
+	{ data, previousStatuses, statuses, scheduledMatchIds }: BracketChange,
 	trx: Transaction<DB>,
 ): Promise<void> {
-	const previousStatuses = matchStatuses(previousData);
-	const statuses = matchStatuses(data);
-	const scheduledMatchIds = matchIdsWithScheduling(data, isLeague);
-
 	const wasPending = (matchId: number) =>
 		previousStatuses.get(matchId) === "PENDING";
 	const isPending = (matchId: number) => statuses.get(matchId) === "PENDING";
@@ -388,12 +384,9 @@ async function syncStartedAt(
 
 /** A match back to waiting for a team (a previous match reopened) is no longer the teams' match, so neither is its TO request. */
 async function clearToRequestsOfMatchesWaitingAgain(
-	{ previousData, data }: BracketChange,
+	{ data, previousStatuses, statuses }: BracketChange,
 	trx: Transaction<DB>,
 ) {
-	const previousStatuses = matchStatuses(previousData);
-	const statuses = matchStatuses(data);
-
 	await TournamentMatchRepository.clearOpenToRequestsByMatchIds(
 		data.match
 			.filter(
@@ -413,12 +406,9 @@ async function clearToRequestsOfMatchesWaitingAgain(
  * @returns ids of the rewritten chat rooms
  */
 async function syncChatRoomInactive(
-	{ previousData, data, isLeague }: BracketChange,
+	{ data, previousStatuses, statuses, scheduledMatchIds }: BracketChange,
 	trx: Transaction<DB>,
 ): Promise<number[]> {
-	const previousStatuses = matchStatuses(previousData);
-	const statuses = matchStatuses(data);
-
 	const wasCompleted = (matchId: number) =>
 		previousStatuses.get(matchId) === "COMPLETED";
 	const isCompleted = (matchId: number) =>
@@ -442,7 +432,6 @@ async function syncChatRoomInactive(
 		trx,
 	);
 
-	const scheduledMatchIds = matchIdsWithScheduling(data, isLeague);
 	if (scheduledMatchIds.size > 0) {
 		const hasScheduling = (matchId: number) => scheduledMatchIds.has(matchId);
 
@@ -601,11 +590,9 @@ export function resetBracket(tournamentStageId: number) {
  * opponent. One going back to pending forgets it. A roster change or a setting changed later leaves it as is.
  */
 async function syncNoScreen(
-	{ previousData, data }: BracketChange,
+	{ previousData, data, previousStatuses, statuses }: BracketChange,
 	trx: Transaction<DB>,
 ): Promise<void> {
-	const previousStatuses = matchStatuses(previousData);
-	const statuses = matchStatuses(data);
 	const previousMatchById = new Map(
 		previousData.match.map((match) => [match.id, match]),
 	);

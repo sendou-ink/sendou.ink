@@ -19,14 +19,15 @@ import { invariant } from "~/utils/invariant";
 import {
 	commonUserJsonObject,
 	commonUserSelect,
+	isOpponentOfMatch,
 	jsonArrayFrom,
+	opponentOneId,
+	opponentTwoId,
 	tournamentLogoWithDefault,
 } from "~/utils/kysely.server";
 import { toDBBoolean } from "~/utils/sql";
 import type { Unwrapped } from "~/utils/types";
 
-const opponentOneId = sql<number>`"TournamentMatch"."opponentOne" ->> '$.id'`;
-const opponentTwoId = sql<number>`"TournamentMatch"."opponentTwo" ->> '$.id'`;
 const opponentOneScore = sql<
 	number | null
 >`"TournamentMatch"."opponentOne" ->> '$.score'`;
@@ -569,12 +570,7 @@ export function findByTournamentTeamId(tournamentTeamId: number) {
 					.distinct(),
 			).as("players"),
 		])
-		.where((eb) =>
-			eb.or([
-				eb(opponentOneId, "=", tournamentTeamId),
-				eb(opponentTwoId, "=", tournamentTeamId),
-			]),
-		)
+		.where((eb) => isOpponentOfMatch(eb, tournamentTeamId))
 		.where("TournamentMatch.winnerSide", "is not", null)
 		.where((eb) =>
 			eb.exists(gameResultsOfMatch(eb).select("TournamentMatchGameResult.id")),
@@ -907,12 +903,7 @@ function scheduledMemberMatchesQuery({ startsAt, endsAt }: TimeWindow) {
 			"TournamentStage.tournamentId",
 		)
 		.innerJoin("TournamentTeam", (join) =>
-			join.on((eb) =>
-				eb.or([
-					eb(opponentOneId, "=", eb.ref("TournamentTeam.id")),
-					eb(opponentTwoId, "=", eb.ref("TournamentTeam.id")),
-				]),
-			),
+			join.on((eb) => isOpponentOfMatch(eb, eb.ref("TournamentTeam.id"))),
 		)
 		.innerJoin(
 			"TournamentTeamMember",
