@@ -68,6 +68,7 @@ import * as mutations from "../api/organization-mutations";
 import type {
 	ActiveOrganizationData,
 	OrganizationEventsData,
+	OrganizationSeriesData,
 } from "../api/organization-queries";
 import * as queries from "../api/organization-queries";
 import { EventCalendar } from "../components/EventCalendar";
@@ -77,8 +78,9 @@ import { updateIsEstablishedSchema } from "../tournament-organization-schemas";
 import { tournamentOrganizationSearchParams } from "../tournament-organization-search-params";
 import styles from "./org.$slug.module.css";
 
-type SeriesData = NonNullable<OrganizationEventsData["series"]>;
-type LeaderboardEntry = NonNullable<SeriesData["leaderboard"]>[number];
+type LeaderboardEntry = NonNullable<
+	OrganizationSeriesData["leaderboard"]
+>[number];
 
 // lazy so the WebGL trophy renderer only loads for the few organizations with trophies
 const OrgTrophyGrid = lazy(() => import("../components/OrgTrophyGrid"), {
@@ -227,6 +229,13 @@ function ActiveOrganization(props: {
 	const events = createMemo(() =>
 		queries.organizationEvents(slug(), searchParams()),
 	);
+	const shownSeries = createMemo(() => {
+		const { series, source } = searchParams();
+
+		return series || source
+			? queries.organizationSeries(slug(), { series, source })
+			: null;
+	});
 
 	return (
 		<Show when={events()}>
@@ -247,10 +256,7 @@ function ActiveOrganization(props: {
 								series={props.organization().organization.series}
 							/>
 						) : null}
-						<Show
-							when={loadedEvents().series}
-							fallback={<AllTournamentsView />}
-						>
+						<Show when={shownSeries()} fallback={<AllTournamentsView />}>
 							{(series) => <SeriesView series={series()} />}
 						</Show>
 					</Main>
@@ -603,7 +609,7 @@ function AllTournamentsView() {
 	);
 }
 
-function SeriesView(props: { series: SeriesData }) {
+function SeriesView(props: { series: OrganizationSeriesData }) {
 	const { t } = useTranslation(["org"]);
 
 	return (
@@ -622,7 +628,7 @@ function SeriesView(props: { series: SeriesData }) {
 					<SendouTabPanel id="events">
 						<div class="stack lg">
 							<EventsList showYear />
-							<EventsPagination series={props.series} />
+							<EventsPagination eventsCount={props.series.eventsCount ?? 0} />
 						</div>
 					</SendouTabPanel>
 					<SendouTabPanel id="leaderboard">
@@ -641,7 +647,7 @@ function SeriesView(props: { series: SeriesData }) {
 	);
 }
 
-function SeriesHeader(props: { series: SeriesData }) {
+function SeriesHeader(props: { series: OrganizationSeriesData }) {
 	const { t } = useTranslation(["org"]);
 
 	return (
@@ -867,19 +873,18 @@ function EventWinners(props: {
 	);
 }
 
-function EventsPagination(props: { series: SeriesData }) {
+function EventsPagination(props: { eventsCount: number }) {
+	const page = useOrganizationPage();
 	const pagesCount = () =>
-		Math.ceil(
-			(props.series.eventsCount ?? 0) / TOURNAMENT_SERIES_EVENTS_PER_PAGE,
-		);
+		Math.ceil(props.eventsCount / TOURNAMENT_SERIES_EVENTS_PER_PAGE);
 	const pagination = useSearchParamPagination({
 		definition: tournamentOrganizationSearchParams,
-		currentPage: () => props.series.page,
+		currentPage: () => page.events().page,
 		pagesCount,
 	});
 
 	return (
-		<Show when={props.series.eventsCount && pagesCount() > 1}>
+		<Show when={pagesCount() > 1}>
 			<Pagination
 				currentPage={pagination.currentPage()}
 				pagesCount={pagination.pagesCount()}
@@ -893,7 +898,7 @@ function EventsPagination(props: { series: SeriesData }) {
 
 function EventLeaderboard(props: {
 	leaderboard: LeaderboardEntry[];
-	ownEntry?: SeriesData["ownEntry"];
+	ownEntry?: OrganizationSeriesData["ownEntry"];
 }) {
 	return (
 		<div class="stack md">

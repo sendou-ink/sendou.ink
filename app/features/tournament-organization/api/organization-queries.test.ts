@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import * as CalendarEventFactory from "~/db/seed/factories/CalendarEventFactory";
 import * as TournamentOrganizationFactory from "~/db/seed/factories/TournamentOrganizationFactory";
+import * as TrophyFactory from "~/db/seed/factories/TrophyFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { readQuery } from "~/utils/Test";
@@ -153,5 +155,93 @@ describe("organizationBannedUsers", () => {
 		);
 
 		expect(bannedUsers).toBeNull();
+	});
+});
+
+describe("organizationSeries", () => {
+	const NO_SERIES = { series: null, source: null };
+	const SEARCH_PARAMS = { ...NO_SERIES, month: null, year: null, page: 1 };
+
+	beforeEach(async () => {
+		await users.create(2);
+	});
+
+	const createOrgWithSeries = async () => {
+		const org = await TournamentOrganizationFactory.create(
+			{ ownerId: users.id(1) },
+			{
+				series: [
+					{ name: "Teacup", description: null, showLeaderboard: true },
+					{ name: "Mug Masters", description: null, showLeaderboard: true },
+				],
+			},
+		);
+		for (const name of ["Teacup #1", "Teacup #2", "Mug Masters #1"]) {
+			await CalendarEventFactory.create({
+				authorId: users.id(1),
+				organizationId: org.id,
+				name,
+				startTimes: [dateToDatabaseTimestamp(new Date(2025, 11, 10))],
+			});
+		}
+
+		return org;
+	};
+
+	test("finds the series by the name of one of its events, its events with it", async () => {
+		const org = await createOrgWithSeries();
+		const source = "Teacup #7";
+
+		const series = await readQuery(() =>
+			queries.organizationSeries(org.slug, { ...NO_SERIES, source }),
+		);
+		const events = await readQuery(() =>
+			queries.organizationEvents(org.slug, { ...SEARCH_PARAMS, source }),
+		);
+
+		expect(series).toMatchObject({ name: "Teacup", eventsCount: 2 });
+		expect(events?.events.map((event) => event.name).sort()).toEqual([
+			"Teacup #1",
+			"Teacup #2",
+		]);
+	});
+
+	test.each([
+		{ why: "none is picked", picked: NO_SERIES },
+		{
+			why: "the event belongs to none",
+			picked: { ...NO_SERIES, source: "Plate Open" },
+		},
+		{
+			why: "the organization has no such series",
+			picked: { ...NO_SERIES, series: 999 },
+		},
+	])("returns null when $why", async ({ picked }) => {
+		const org = await createOrgWithSeries();
+
+		expect(
+			await readQuery(() => queries.organizationSeries(org.slug, picked)),
+		).toBeNull();
+	});
+});
+
+describe("organizationDetails", () => {
+	beforeEach(async () => {
+		await users.create(1);
+	});
+
+	test("tells whether the organization has trophies, organizationTrophies which", async () => {
+		const org = await createOrg();
+		const details = () =>
+			readQuery(() => queries.organizationDetails(org.slug));
+		expect(await details()).toMatchObject({ hasTrophies: false });
+
+		const trophy = await TrophyFactory.create({ organizationId: org.id });
+
+		expect(await details()).toMatchObject({ hasTrophies: true });
+		const trophies = await readQuery(() =>
+			queries.organizationTrophies(org.slug),
+		);
+		expect(trophies.map(({ id }) => id)).toEqual([trophy.id]);
 	});
 });

@@ -39,6 +39,7 @@ import * as queries from "./organization-queries";
 const ORGANIZATION_PAGE_KEYS = [
 	queries.organizationDetails.key,
 	queries.organizationEvents.key,
+	queries.organizationSeries.key,
 	queries.organizationBannedUsers.key,
 ];
 

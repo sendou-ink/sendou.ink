@@ -1470,12 +1470,20 @@ export const routes = [
 		),
 		preload: ({ params, location }) => {
 			void organizationQueries.organizationDetails(params.slug as string);
+			const searchParams = tournamentOrganizationSearchParams.parse(
+				new URLSearchParams(location.search),
+			);
 			void organizationQueries.organizationEvents(
 				params.slug as string,
-				tournamentOrganizationSearchParams.parse(
-					new URLSearchParams(location.search),
-				),
+				searchParams,
 			);
+			const { series, source } = searchParams;
+			if (series || source) {
+				void organizationQueries.organizationSeries(params.slug as string, {
+					series,
+					source,
+				});
+			}
 		},
 	}),
 	page({

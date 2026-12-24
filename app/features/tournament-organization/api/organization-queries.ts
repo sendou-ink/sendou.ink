@@ -29,6 +29,10 @@ export type ActiveOrganizationData = Extract<
 	{ isArchived: false }
 >;
 
+export type OrganizationSeriesData = NonNullable<
+	Awaited<ReturnType<typeof organizationSeries>>
+>;
+
 export type OrganizationTrophies = Awaited<
 	ReturnType<typeof organizationTrophies>
 >;
@@ -48,6 +52,8 @@ export type OrganizationStatsData = Awaited<
 export type OrganizationSearchParams = SearchParamsValues<
 	typeof tournamentOrganizationSearchParams.shape
 >;
+
+type PickedSeriesParams = Pick<OrganizationSearchParams, "series" | "source">;
 
 /** The organization of `/org/:slug`, only its name and avatar when it is archived. */
 export const organizationDetails = query(async (slug: string) => {
@@ -88,71 +94,28 @@ export const organizationTrophies = query(async (slug: string) => {
 }, "organizationTrophies");
 
 /**
- * The events the organization page lists: those of the month viewed (the current one by default), or of the series
- * picked (or matched by `source`, an event name) with its leaderboard. `null` for an archived org.
+ * The events the organization page lists: those of the month viewed (the current one by default), or a page of those
+ * of the series picked (or matched by `source`, an event name). `null` for an archived org.
  */
 export const organizationEvents = query(
 	async (slug: string, searchParams: OrganizationSearchParams) => {
 		"use server";
 
-		const user = getUser();
 		const parsedSearchParams = v.safeParse(
 			organizationSearchParamsSchema,
 			searchParams,
 		);
 		if (!parsedSearchParams.success) notFound();
-		const {
-			month: monthParam,
-			year: yearParam,
-			page,
-			series: seriesIdParam,
-			source,
-		} = parsedSearchParams.output;
-		const month = monthParam ?? new Date().getMonth();
-		const year = yearParam ?? new Date().getFullYear();
+		const { page } = parsedSearchParams.output;
+		const month = parsedSearchParams.output.month ?? new Date().getMonth();
+		const year = parsedSearchParams.output.year ?? new Date().getFullYear();
 
 		const org = await organizationBySlug(slug, {
 			allowArchived: true,
 		});
 		if (org.isArchived) return null;
 
-		const seriesId =
-			seriesIdParam ??
-			(source
-				? Series.findByEventName({
-						series: org.series,
-						eventName: source,
-					})?.id
-				: undefined);
-
-		const series = seriesId ? org.series.find((s) => s.id === seriesId) : null;
-
-		const seriesInfo = async () => {
-			if (!series) return null;
-
-			const { leaderboard, ...rest } =
-				(await seriesStuff({
-					organizationId: org.id,
-					eventNameFilter: Series.eventNameFilter({
-						series,
-						organizationSeries: org.series,
-					}),
-					userId: user?.id,
-				})) ?? {};
-
-			return {
-				id: series.id,
-				name: series.name,
-				description: series.description,
-				page,
-				leaderboard: series.showLeaderboard ? leaderboard : null,
-				tentativeTier: getSeriesTentativeTier({
-					organizationId: org.id,
-					seriesId: series.id,
-				}),
-				...rest,
-			};
-		};
+		const series = pickedSeries(org.series, parsedSearchParams.output);
 
 		return {
 			events: series
@@ -169,13 +132,58 @@ export const organizationEvents = query(
 						year,
 						organizationId: org.id,
 					}),
-			series: await seriesInfo(),
+			page,
 			month,
 			year,
 			now: databaseTimestampNow(),
 		};
 	},
 	"organizationEvents",
+);
+
+/**
+ * The series the organization page shows, picked or matched by `source` (an event name), with its leaderboard: the
+ * same on every page of its events. `null` without one or for an archived org.
+ */
+export const organizationSeries = query(
+	async (slug: string, picked: PickedSeriesParams) => {
+		"use server";
+
+		const user = getUser();
+		const parsedPicked = v.safeParse(pickedSeriesSchema, picked);
+		if (!parsedPicked.success) notFound();
+
+		const org = await organizationBySlug(slug, {
+			allowArchived: true,
+		});
+		if (org.isArchived) return null;
+
+		const series = pickedSeries(org.series, parsedPicked.output);
+		if (!series) return null;
+
+		const { leaderboard, ...rest } =
+			(await seriesStuff({
+				organizationId: org.id,
+				eventNameFilter: Series.eventNameFilter({
+					series,
+					organizationSeries: org.series,
+				}),
+				userId: user?.id,
+			})) ?? {};
+
+		return {
+			id: series.id,
+			name: series.name,
+			description: series.description,
+			leaderboard: series.showLeaderboard ? leaderboard : null,
+			tentativeTier: getSeriesTentativeTier({
+				organizationId: org.id,
+				seriesId: series.id,
+			}),
+			...rest,
+		};
+	},
+	"organizationSeries",
 );
 
 /** The users the organization banned, `null` unless the viewer may ban (or the organization is archived). */
@@ -259,6 +267,24 @@ const organizationSearchParamsSchema = v.object({
 	page: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(100)),
 	source: v.nullable(v.pipe(v.string(), v.maxLength(200))),
 });
+
+const pickedSeriesSchema = v.pick(organizationSearchParamsSchema, [
+	"series",
+	"source",
+]);
+
+function pickedSeries<T extends { id: number; substringMatches: string[] }>(
+	allSeries: T[],
+	{ series: seriesId, source }: PickedSeriesParams,
+) {
+	if (seriesId) return allSeries.find(({ id }) => id === seriesId);
+	if (!source) return undefined;
+
+	return Series.findByEventName({
+		series: allSeries,
+		eventName: source,
+	});
+}
 
 async function seriesStuff({
 	organizationId,
