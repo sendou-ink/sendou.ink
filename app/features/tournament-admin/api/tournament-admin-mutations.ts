@@ -79,17 +79,12 @@ import {
 import { adminStaffMutationSchema } from "../tournament-admin-staff-schemas";
 import * as queries from "./tournament-admin-queries";
 
-/** The pages showing the teams' rosters refreshed with the tournament, what a change to its teams touches. */
-const TEAMS_KEYS = [
+/** What a change to the teams, their seeding or the brackets touches: every page of the tournament but its texts. */
+const TOURNAMENT_KEYS = [
 	queries.tournamentAdminTeams.key,
 	queries.tournamentAdminRegistration.key,
 	...tournamentQueries.TOURNAMENT_ROSTER_KEYS,
 	...tournamentQueries.TOURNAMENT_LAYOUT_KEYS,
-];
-
-/** What a change to the brackets or the seeding of their teams touches: every page of the tournament but its texts. */
-const BRACKETS_KEYS = [
-	...TEAMS_KEYS,
 	queries.tournamentAdminSeeds.key,
 	queries.tournamentAdminStations.key,
 	queries.tournamentStationsBoard.key,
@@ -285,7 +280,7 @@ export const upsertRegistration = defineFormMutation(
 		});
 
 		return redirect(tournamentAdminPage(tournament.ctx.id), {
-			revalidate: TEAMS_KEYS,
+			revalidate: TOURNAMENT_KEYS,
 		});
 	},
 );
@@ -299,7 +294,7 @@ export const updateSeeds = defineMutation(
 		await Seeding.updateSeeds({ tournament, seeds: input.seeds });
 
 		return successToast("Seeds saved successfully", {
-			revalidate: BRACKETS_KEYS,
+			revalidate: TOURNAMENT_KEYS,
 		});
 	},
 );
@@ -316,7 +311,7 @@ export const updateStartingBrackets = defineMutation(
 		});
 
 		return successToast("Starting brackets updated", {
-			revalidate: BRACKETS_KEYS,
+			revalidate: TOURNAMENT_KEYS,
 		});
 	},
 );
@@ -332,7 +327,9 @@ export const updateAbDivisions = defineMutation(
 			abDivisions: input.abDivisions,
 		});
 
-		return successToast("A/B divisions updated", { revalidate: BRACKETS_KEYS });
+		return successToast("A/B divisions updated", {
+			revalidate: TOURNAMENT_KEYS,
+		});
 	},
 );
 
@@ -789,7 +786,7 @@ async function withTeamsChange(
 		ChatSystemMessage.send({ channel: tournamentLFGChannel(tournamentId) });
 	}
 
-	return reload({ revalidate: TEAMS_KEYS });
+	return reload({ revalidate: TOURNAMENT_KEYS });
 }
 
 /** Runs a change to the brackets by an organizer, answering with a success toast of the message `run` returns. */
@@ -809,7 +806,7 @@ async function withBracketsChange(
 
 	ChatSystemMessage.send({ channel: tournamentChannel(tournament.ctx.id) });
 
-	return successToast(message, { revalidate: BRACKETS_KEYS });
+	return successToast(message, { revalidate: TOURNAMENT_KEYS });
 }
 
 function teamOf(tournament: Tournament, teamId: number) {
