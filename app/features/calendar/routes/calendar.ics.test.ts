@@ -44,7 +44,9 @@ describe("GET /calendar.ics", () => {
 		const response = await fetchFeed();
 
 		expect(response.status).toBe(200);
-		expect(response.headers.get("Content-Type")).toBe("text/calendar");
+		expect(response.headers.get("Content-Type")).toBe(
+			"text/calendar; charset=utf-8",
+		);
 		const feed = await response.text();
 		expect(feed).toContain("BEGIN:VCALENDAR");
 		expect(feed).toContain("SUMMARY:Ink Clash Open");

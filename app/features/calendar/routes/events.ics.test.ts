@@ -50,7 +50,9 @@ describe("GET /events.ics", () => {
 		const response = await fetchFeed(token);
 
 		expect(response.status).toBe(200);
-		expect(response.headers.get("Content-Type")).toBe("text/calendar");
+		expect(response.headers.get("Content-Type")).toBe(
+			"text/calendar; charset=utf-8",
+		);
 		expect(await response.text()).toContain("SUMMARY:VoD review");
 	});
 

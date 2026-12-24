@@ -45,7 +45,7 @@ export const GET = async ({ request }: HandlerArgs) => {
 	return new Response(iCalData, {
 		status: 200,
 		headers: {
-			"Content-Type": "text/calendar",
+			"Content-Type": "text/calendar; charset=utf-8",
 		},
 	});
 };
