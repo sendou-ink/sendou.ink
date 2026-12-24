@@ -5,6 +5,7 @@ import {
 	type Accessor,
 	createContext,
 	createMemo,
+	createSignal,
 	For,
 	Loading,
 	lazy,
@@ -383,11 +384,18 @@ function InfoTabs() {
 		(page.organization().organization.socials ?? []).length > 0;
 	const hasRewards = () =>
 		page.organization().organization.badges.length > 0 ||
-		page.organization().trophies.length > 0;
+		page.organization().hasTrophies;
+	// the panel is mounted hidden, its trophies are loaded and drawn once it is first shown
+	const [hasOpenedRewards, setHasOpenedRewards] = createSignal(false);
 
 	return (
 		<div>
-			<SendouTabs keepPanelsMounted>
+			<SendouTabs
+				keepPanelsMounted
+				onSelectionChange={(key) => {
+					if (key === "rewards") setHasOpenedRewards(true);
+				}}
+			>
 				<SendouTabList>
 					<SendouTab
 						id="socials"
@@ -430,10 +438,9 @@ function InfoTabs() {
 					<MembersList />
 				</SendouTabPanel>
 				<SendouTabPanel id="rewards">
-					<RewardsPanel
-						badges={page.organization().organization.badges}
-						trophies={page.organization().trophies}
-					/>
+					<Show when={hasOpenedRewards()}>
+						<RewardsPanel />
+					</Show>
 				</SendouTabPanel>
 				<Show when={page.bannedUsers()}>
 					{(bannedUsers) => (
@@ -455,33 +462,40 @@ function InfoTabs() {
 	);
 }
 
-function RewardsPanel(props: {
-	badges: ActiveOrganizationData["organization"]["badges"];
-	trophies: ActiveOrganizationData["trophies"];
-}) {
+function RewardsPanel() {
 	const { t } = useTranslation(["org", "trophies"]);
+	const page = useOrganizationPage();
+	const organization = () => page.organization().organization;
 
 	return (
 		<div class="stack sm">
-			{props.trophies.length > 0 ? (
+			{page.organization().hasTrophies ? (
 				<>
 					<Divider class="mt-2" smallText>
 						{t("trophies:title")}
 					</Divider>
-					<Loading fallback={null}>
-						<OrgTrophyGrid trophies={props.trophies} />
-					</Loading>
+					<OrganizationTrophyGrid slug={organization().slug} />
 				</>
 			) : null}
-			{props.badges.length > 0 ? (
+			{organization().badges.length > 0 ? (
 				<>
 					<Divider class="mt-2" smallText>
 						{t("org:edit.form.badges.title")}
 					</Divider>
-					<BadgeDisplay badges={props.badges} />
+					<BadgeDisplay badges={organization().badges} />
 				</>
 			) : null}
 		</div>
+	);
+}
+
+function OrganizationTrophyGrid(props: { slug: string }) {
+	const trophies = createMemo(() => queries.organizationTrophies(props.slug));
+
+	return (
+		<Loading fallback={null}>
+			<OrgTrophyGrid trophies={trophies()} />
+		</Loading>
 	);
 }
 

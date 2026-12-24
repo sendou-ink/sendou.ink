@@ -180,6 +180,18 @@ export async function findByOrganizationId(organizationId: number) {
 	return sortByEffectiveTier(rows.map(addEffectiveTier));
 }
 
+/** Whether the organization has trophies, sparing the read of their models. */
+export async function existsByOrganizationId(organizationId: number) {
+	const row = await db
+		.selectFrom("Trophy")
+		.select("id")
+		.where("organizationId", "=", organizationId)
+		.limit(1)
+		.executeTakeFirst();
+
+	return Boolean(row);
+}
+
 export async function findByOrganizationIds(organizationIds: number[]) {
 	return db
 		.selectFrom("Trophy")

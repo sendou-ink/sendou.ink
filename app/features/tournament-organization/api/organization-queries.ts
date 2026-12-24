@@ -28,6 +28,10 @@ export type ActiveOrganizationData = Extract<
 	{ isArchived: false }
 >;
 
+export type OrganizationTrophies = Awaited<
+	ReturnType<typeof organizationTrophies>
+>;
+
 export type OrganizationEventsData = NonNullable<
 	Awaited<ReturnType<typeof organizationEvents>>
 >;
@@ -69,9 +73,18 @@ export const organizationDetails = query(async (slug: string) => {
 		canBeArchived: await TournamentOrganizationRepository.hasPlayedTournament(
 			org.id,
 		),
-		trophies: await TrophyRepository.findByOrganizationId(org.id),
+		hasTrophies: await TrophyRepository.existsByOrganizationId(org.id),
 	};
 }, "organizationDetails");
+
+/** The trophies the organization hands out with their models, loaded when the rewards tab is first opened. */
+export const organizationTrophies = query(async (slug: string) => {
+	"use server";
+
+	const org = await organizationBySlug(slug);
+
+	return TrophyRepository.findByOrganizationId(org.id);
+}, "organizationTrophies");
 
 /**
  * The events the organization page lists: those of the month viewed (the current one by default), or of the series

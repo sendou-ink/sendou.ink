@@ -10,10 +10,10 @@ import { TrophyShowcaseModal } from "~/features/trophies/components/TrophyShowca
 import { TrophyTournamentHistory } from "~/features/trophies/components/TrophyTournamentHistory";
 import { useProgressiveRender } from "~/features/trophies/trophies-utils";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import type { ActiveOrganizationData } from "../api/organization-queries";
+import type { OrganizationTrophies } from "../api/organization-queries";
 import styles from "./OrgTrophyGrid.module.css";
 
-type OrgTrophy = ActiveOrganizationData["trophies"][number];
+type OrgTrophy = OrganizationTrophies[number];
 
 /** Grid of the trophies an organization hands out, each opening a showcase with its tournament history. */
 export function OrgTrophyGrid(props: { trophies: OrgTrophy[] }) {
