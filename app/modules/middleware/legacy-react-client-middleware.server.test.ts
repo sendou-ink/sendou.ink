@@ -26,15 +26,31 @@ describe("legacyReloadTarget", () => {
 			expected: "/q/looking?x=1",
 		},
 		{
+			why: "link click, from the page being left",
+			url: "/builds.data?_routes=x",
+			referer: "https://sendou.ink/faq",
+			expected: "/builds",
+		},
+		{
+			why: "submission to another page",
+			url: "/friends.data",
+			method: "POST",
+			referer: "https://sendou.ink/u/sendou",
+			expected: "/u/sendou",
+		},
+		{
 			why: "foreign referer",
 			url: "/u/sendou.data",
 			referer: "https://example.com/",
 			expected: "/u/sendou",
 		},
-	])("$why", ({ url, referer, expected }) => {
-		expect(
-			legacyReloadTarget(new URL(url, "https://sendou.ink"), referer),
-		).toBe(expected);
+	])("$why", ({ url, method, referer, expected }) => {
+		const request = new Request(new URL(url, "https://sendou.ink"), {
+			method,
+			headers: referer ? { Referer: referer } : {},
+		});
+
+		expect(legacyReloadTarget(request)).toBe(expected);
 	});
 });
 
