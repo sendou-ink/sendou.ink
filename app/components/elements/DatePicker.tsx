@@ -1,8 +1,8 @@
 import { tz } from "@date-fns/tz";
 import type { JSX } from "@solidjs/web";
-import { isServer } from "@solidjs/web";
 import { format, isValid, parse } from "date-fns";
-import { type Accessor, createEffect, createMemo, omit } from "solid-js";
+import { createMemo, omit } from "solid-js";
+import { createControlledValue } from "./controlled-value";
 
 const DATE_INPUT_FORMAT = "yyyy-MM-dd";
 const DATETIME_INPUT_FORMAT = "yyyy-MM-dd'T'HH:mm";
@@ -59,7 +59,7 @@ export function SendouDatePicker(props: SendouDatePickerProps) {
 			ref={controlled.ref}
 			class="w-full"
 			type={granularity() === "day" ? "date" : "datetime-local"}
-			value={isServer ? inputValue() : undefined}
+			defaultValue={inputValue()}
 			onInput={(event) => {
 				const input = event.currentTarget;
 				if (!controlled.hasChanged(input)) return;
@@ -92,30 +92,4 @@ function parseInputValue(
 	);
 
 	return isValid(date) ? new Date(date.getTime()) : null;
-}
-
-/**
- * A controlled input the way React does it: the value is written only when it differs from the input's own and
- * only real value changes are reported, so a partially typed date (value "") is neither cleared nor re-reported.
- */
-function createControlledValue(value: Accessor<string>) {
-	let input: HTMLInputElement | undefined;
-	let trackedValue = "";
-
-	createEffect(value, (next) => {
-		if (!input) return;
-		if (input.value !== next) input.value = next;
-		trackedValue = input.value;
-	});
-
-	return {
-		ref: (element: HTMLInputElement) => {
-			input = element;
-		},
-		hasChanged: (element: HTMLInputElement) => {
-			if (element.value === trackedValue) return false;
-			trackedValue = element.value;
-			return true;
-		},
-	};
 }

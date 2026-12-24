@@ -1,4 +1,4 @@
-import { createEffect, createSignal } from "solid-js";
+import { createEffect, createSignal, flush } from "solid-js";
 import * as v from "valibot";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
@@ -34,6 +34,7 @@ import {
 	weaponPool,
 	weaponSelect,
 } from "./fields";
+import { TimeRangeFormField } from "./fields/TimeRangeFormField";
 import type { FormMutation } from "./mutation.server";
 import { FormStep, SendouForm, useFormFieldContext } from "./SendouForm";
 import type {
@@ -287,6 +288,62 @@ describe("SendouForm", () => {
 			await expect
 				.element(screen.getByText("Date is incomplete or doesn't exist"))
 				.toBeVisible();
+		});
+	});
+
+	describe("date and time inputs whose error clears", () => {
+		test("datetime keeps the date typed after a required error", async () => {
+			const screen = await renderForm(DATETIME);
+			const input = screen.getByLabelText("Start time");
+			const blur = () => (input.element() as HTMLInputElement).blur();
+
+			await input.click();
+			blur();
+			await expect
+				.element(screen.getByText("This field is required"))
+				.toBeVisible();
+
+			await input.fill("2027-02-15T10:30");
+			blur();
+
+			await expect
+				.element(screen.getByText("This field is required"))
+				.not.toBeInTheDocument();
+			await expect.element(input).toHaveValue("2027-02-15T10:30");
+		});
+
+		test("time range keeps its times as the error comes and goes", async () => {
+			const [error, setError] = createSignal<string | undefined>();
+			const [value, setValue] = createSignal<{
+				start: string;
+				end: string;
+			} | null>({ start: "10:00", end: "12:00" });
+			const screen = await render(() => (
+				<TimeRangeFormField
+					name="times"
+					startLabel="labels.start"
+					endLabel="labels.end"
+					value={value()}
+					onChange={setValue}
+					error={error()}
+				/>
+			));
+			const start = screen.getByLabelText("Start");
+			const end = screen.getByLabelText("End");
+
+			setError("errors.required");
+			flush();
+			await expect.element(start).toHaveAttribute("aria-invalid", "true");
+			await expect.element(start).toHaveValue("10:00");
+			await expect.element(end).toHaveValue("12:00");
+
+			await start.fill("11:15");
+			setError(undefined);
+			flush();
+			await expect.element(start).not.toHaveAttribute("aria-invalid", "true");
+			await expect.element(start).toHaveValue("11:15");
+			await expect.element(end).toHaveValue("12:00");
+			expect(value()).toEqual({ start: "11:15", end: "12:00" });
 		});
 	});
 

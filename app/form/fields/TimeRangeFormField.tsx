@@ -1,5 +1,5 @@
-import { isServer } from "@solidjs/web";
-import { type Accessor, createEffect, createUniqueId } from "solid-js";
+import { createUniqueId } from "solid-js";
+import { createControlledValue } from "~/components/elements/controlled-value";
 import type { FormFieldProps } from "../types";
 import { ariaAttributes, labelId } from "../utils";
 import {
@@ -83,7 +83,7 @@ export function TimeRangeFormField(props: TimeRangeFormFieldProps) {
 						ref={startControlled.ref}
 						id={startId}
 						type="time"
-						value={isServer ? startValue() : undefined}
+						defaultValue={startValue()}
 						onInput={(e) => handleStartChange(e.currentTarget)}
 						onBlur={() => props.onBlur?.()}
 						disabled={props.disabled}
@@ -96,7 +96,7 @@ export function TimeRangeFormField(props: TimeRangeFormFieldProps) {
 						ref={endControlled.ref}
 						id={endId}
 						type="time"
-						value={isServer ? endValue() : undefined}
+						defaultValue={endValue()}
 						onInput={(e) => handleEndChange(e.currentTarget)}
 						onBlur={() => props.onBlur?.()}
 						disabled={props.disabled}
@@ -112,30 +112,4 @@ export function TimeRangeFormField(props: TimeRangeFormFieldProps) {
 			/>
 		</FormFieldGroup>
 	);
-}
-
-/**
- * A controlled input the way React does it: the value is written only when it differs from the input's own and
- * only real value changes are reported, so a partially typed time (value "") is neither cleared nor re-reported.
- */
-function createControlledValue(value: Accessor<string>) {
-	let input: HTMLInputElement | undefined;
-	let trackedValue = "";
-
-	createEffect(value, (next) => {
-		if (!input) return;
-		if (input.value !== next) input.value = next;
-		trackedValue = input.value;
-	});
-
-	return {
-		ref: (element: HTMLInputElement) => {
-			input = element;
-		},
-		hasChanged: (element: HTMLInputElement) => {
-			if (element.value === trackedValue) return false;
-			trackedValue = element.value;
-			return true;
-		},
-	};
 }
