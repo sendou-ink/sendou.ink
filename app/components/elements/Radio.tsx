@@ -5,7 +5,10 @@ import {
 	createUniqueId,
 	useContext,
 } from "solid-js";
-import { initialCheckedAttribute } from "~/components/elements/initial-checked-attribute";
+import {
+	initialCheckedAttribute,
+	restoreCheckedRadios,
+} from "~/components/elements/initial-checked-attribute";
 import styles from "./Radio.module.css";
 
 interface RadioGroupContextValue {
@@ -102,7 +105,10 @@ export function SendouRadio(props: {
 				ref={initialCheckedAttribute(isSelected)}
 				disabled={group.isDisabled}
 				aria-label={props["aria-label"]}
-				onChange={() => group.onChange(props.value)}
+				onChange={(event) => {
+					restoreCheckedRadios(event.currentTarget);
+					group.onChange(props.value);
+				}}
 				onClick={() => props.onClick?.()}
 				onFocus={(event) =>
 					setFocusVisible(event.currentTarget.matches(":focus-visible"))

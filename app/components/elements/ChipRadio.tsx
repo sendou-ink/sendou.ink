@@ -1,5 +1,8 @@
 import type { JSX } from "@solidjs/web";
-import { initialCheckedAttribute } from "~/components/elements/initial-checked-attribute";
+import {
+	initialCheckedAttribute,
+	restoreCheckedRadios,
+} from "~/components/elements/initial-checked-attribute";
 import styles from "./ChipRadio.module.css";
 
 type AriaBoolean = boolean | "true" | "false";
@@ -58,7 +61,10 @@ export function SendouChipRadio(props: SendouChipRadioProps) {
 				value={props.value}
 				checked={props.checked}
 				ref={initialCheckedAttribute(() => props.checked)}
-				onChange={() => props.onChange(props.value)}
+				onChange={(event) => {
+					restoreCheckedRadios(event.currentTarget);
+					props.onChange(props.value);
+				}}
 				class={styles.radio}
 			/>
 			<label for={id()} class={styles.label} title={props.title}>
