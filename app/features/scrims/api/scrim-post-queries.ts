@@ -1,5 +1,6 @@
 import { query } from "@solidjs/router";
 import * as R from "remeda";
+import * as v from "valibot";
 import * as AssociationRepository from "~/features/associations/AssociationRepository.server";
 import { getUser, requireUser } from "~/features/auth/core/user.server";
 import * as ScheduleViews from "~/features/availability/core/ScheduleViews.server";
@@ -9,11 +10,15 @@ import { getViewerTimezone } from "~/features/timezone/timezone-context.server";
 import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
 import type { SearchParamsValues } from "~/modules/search-params/search-params";
 import { databaseTimestampNow } from "~/utils/dates";
+import { notFound } from "~/utils/remix.server";
 import type { NoArgsQueryData } from "~/utils/types";
 import * as Scrim from "../core/Scrim";
 import * as ScrimPickupRosterRepository from "../ScrimPickupRosterRepository.server";
 import * as ScrimPostRepository from "../ScrimPostRepository.server";
-import type { scrimsFiltersSearchParams } from "../scrims-search-params";
+import {
+	type scrimsFiltersSearchParams,
+	scrimsFiltersSearchParamsSchema,
+} from "../scrims-search-params";
 import type { ScrimPost } from "../scrims-types";
 import { dividePosts, postSpan } from "../scrims-utils";
 
@@ -78,22 +83,24 @@ export const scrimPosts = query(async (associationId: number | null) => {
  * the associations they can narrow the posts to.
  */
 export const scrimFilters = query(
-	async ({
-		weekdayTimes,
-		weekendTimes,
-		divs,
-		useDefaults,
-		associationId,
-	}: SearchParamsValues<typeof scrimsFiltersSearchParams.shape>) => {
+	async (
+		searchParams: SearchParamsValues<typeof scrimsFiltersSearchParams.shape>,
+	) => {
 		"use server";
+
+		const parsedSearchParams = v.safeParse(
+			scrimsFiltersSearchParamsSchema,
+			searchParams,
+		);
+		if (!parsedSearchParams.success) notFound();
+		const { useDefaults, associationId, ...filtersFromSearchParams } =
+			parsedSearchParams.output;
 
 		const user = getUser();
 
 		const associations = user
 			? await AssociationRepository.findAllByMemberUserId(user.id)
 			: [];
-
-		const filtersFromSearchParams = { weekdayTimes, weekendTimes, divs };
 
 		// when the user cleared or edited the filters the URL is the whole truth
 		// even when it ends up holding no filters at all

@@ -75,12 +75,12 @@ export const cancelScrimFormSchema = v.object({
 	}),
 });
 
-const timeRangeSchema = v.object({
+export const timeRangeSchema = v.object({
 	start: timeString,
 	end: timeString,
 });
 
-const divsBaseSchema = v.pipe(
+export const divsBaseSchema = v.pipe(
 	v.object({
 		min: v.nullable(v.picklist(LUTI_DIVS)),
 		max: v.nullable(v.picklist(LUTI_DIVS)),

@@ -114,4 +114,15 @@ describe("scrimFilters", () => {
 
 		expect(data.associationFilter).toBeNull();
 	});
+
+	test("throws a 404 for a filter the page can't have", async () => {
+		const thrown = await readQuery(() =>
+			queries.scrimFilters({
+				...scrimsFiltersSearchParams.parse(new URLSearchParams()),
+				weekdayTimes: { start: "x".repeat(1000), end: "22:00" },
+			}),
+		).catch((error: unknown) => error);
+
+		expect((thrown as Response).status).toBe(404);
+	});
 });
