@@ -10,6 +10,7 @@ import * as ChatCustomImageRepository from "~/features/chat/ChatCustomImageRepos
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import { CUSTOM_IMAGE_LIMITS } from "~/features/chat/chat-constants";
 import { uploadCustomChatImage } from "~/features/chat/custom-chat-image.server";
+import * as feedQueries from "~/features/feed/api/feed-queries";
 import * as frontPageQueries from "~/features/front-page/api/front-page-queries";
 import * as rootQueries from "~/features/layout/api/root-queries";
 import * as lfgQueries from "~/features/lfg/api/lfg-queries";
@@ -25,6 +26,7 @@ import {
 	SENDOUQ_LOOKING_CHANNEL,
 	sqGroupChannel,
 } from "~/features/sendouq/q-constants";
+import * as teamQueries from "~/features/team/api/team-queries";
 import * as ThemePalette from "~/features/theme/core/ThemePalette";
 import * as userBuildQueries from "~/features/user-page/api/user-build-queries";
 import * as userPageQueries from "~/features/user-page/api/user-page-queries";
@@ -115,7 +117,9 @@ export const updateNewHomePage = defineFormMutation(
 	({ newValue }) => {
 		requireRole("FEED_TESTER");
 
-		return updatePreferences({ newHomePage: newValue });
+		return updatePreferences({ newHomePage: newValue }, [
+			feedQueries.feedPage.key,
+		]);
 	},
 );
 
@@ -162,6 +166,7 @@ export const updateMatchProfile = defineFormMutation(
 				// builds are ordered by the weapon pool
 				userBuildQueries.userBuilds.key,
 				userPageQueries.userWidgets.key,
+				teamQueries.teamLayout.key,
 				rootQueries.viewer.key,
 			],
 		});
