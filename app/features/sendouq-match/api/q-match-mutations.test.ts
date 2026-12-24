@@ -27,12 +27,12 @@ describe("reportWeapon", () => {
 		matchId = match.id;
 	});
 
-	const reportWeapon = (user = playerId()) =>
+	const reportWeapon = ({ user = playerId(), mapIndex = 0 } = {}) =>
 		callMutationAnswer(
 			() =>
 				mutations.reportWeapon({
 					matchId,
-					mapIndex: 0,
+					mapIndex,
 					weaponSplId: WEAPON_SPL_ID,
 				}),
 			{ user },
@@ -69,9 +69,19 @@ describe("reportWeapon", () => {
 		expect(await ReportedWeaponRepository.findByMatchId(matchId)).toBeNull();
 	});
 
+	test("refuses a weapon report for a map the match doesn't have", async () => {
+		const match = await SQMatchRepository.findById(matchId);
+
+		assertResponseErrored(
+			await reportWeapon({ mapIndex: match!.mapList.length }),
+			"Map out of range",
+		);
+		expect(await ReportedWeaponRepository.findByMatchId(matchId)).toBeNull();
+	});
+
 	test("refuses a weapon report of someone outside the match", async () => {
 		assertResponseErrored(
-			await reportWeapon(outsiderId()),
+			await reportWeapon({ user: outsiderId() }),
 			"Not a participant of this match",
 		);
 		expect(await ReportedWeaponRepository.findByMatchId(matchId)).toBeNull();

@@ -304,6 +304,7 @@ export const reportWeapon = defineMutation(
 	async ({ matchId, mapIndex, weaponSplId }, { user }) =>
 		withMatch(matchId, user, async ({ match }) => {
 			errorToastIfFalsy(!match.isCanceled, "Match was canceled");
+			errorToastIfFalsy(mapIndex < match.mapList.length, "Map out of range");
 
 			await ReportedWeaponRepository.upsertOwn({
 				groupMatchId: matchId,

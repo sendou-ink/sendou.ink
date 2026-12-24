@@ -738,6 +738,10 @@ export const reportWeapon = defineMutation(
 	async (input, { user }) =>
 		withMatch(input, async ({ tournament, match }) => {
 			requireWeaponReportingOpen({ tournament, match, user });
+			errorToastIfFalsy(
+				input.mapIndex < match.roundMaps.count,
+				"Map out of range",
+			);
 
 			await ReportedWeaponRepository.upsertOwnTournament({
 				tournamentMatchId: match.id,

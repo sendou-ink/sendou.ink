@@ -10,6 +10,7 @@ import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { db } from "~/db/sql";
 import { POST as removeMemberViaApi } from "~/features/api-public/routes/tournament.$id.teams.$teamId.remove-member";
 import { POST as sendChatMessage } from "~/features/chat/routes/api.chat.rooms.$id.messages";
+import * as ReportedWeaponRepository from "~/features/sendouq-match/ReportedWeaponRepository.server";
 import * as tournamentQueries from "~/features/tournament/api/tournament-queries";
 import { tournamentFromDB } from "~/features/tournament-bracket/core/Tournament.server";
 import * as TournamentStationRepository from "~/features/tournament-stations/TournamentStationRepository.server";
@@ -1176,5 +1177,28 @@ describe("clearToRequest", () => {
 		} else {
 			expect(open).toBeDefined();
 		}
+	});
+});
+
+describe("reportWeapon", () => {
+	beforeEach(startPage);
+
+	const reportWeapon = (mapIndex: number) =>
+		callMutationAnswer(
+			() =>
+				mutations.reportWeapon({ ...pageMatch(), mapIndex, weaponSplId: 40 }),
+			{ user: "admin" },
+		);
+
+	test("saves a weapon for the maps of the set only", async () => {
+		const match = await TournamentMatchRepository.findMatchById(page.matchId);
+		const mapCount = match!.roundMaps.count;
+
+		await reportWeapon(mapCount - 1);
+		assertResponseErrored(await reportWeapon(mapCount), "Map out of range");
+
+		expect(
+			await ReportedWeaponRepository.findByTournamentMatchId(page.matchId),
+		).toEqual([expect.objectContaining({ mapIndex: mapCount - 1 })]);
 	});
 });
