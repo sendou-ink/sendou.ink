@@ -1,6 +1,7 @@
 import type { StartMiddleware } from "@solidjs/vite-plugin";
 import { resourceRoutes } from "~/resource-routes.server";
 import { resourcePatterns, routes } from "~/routes";
+import { logger } from "~/utils/logger";
 import { pagePatternsOf } from "~/utils/route-patterns";
 import {
 	type ResourceRouteModule,
@@ -15,7 +16,8 @@ const pagePatterns = pagePatternsOf(routes);
 
 /**
  * Answers requests to the resource routes of `resource-routes.server.ts` (the public API, `/sse`, auth callbacks,
- * images…) with the handler their module exports for the method, inside the route's own middleware.
+ * images…) with the handler their module exports for the method, inside the route's own middleware. An error the
+ * handler throws is logged and answered with a 500, which goes through that middleware too.
  */
 export const resourceRoutesMiddleware: StartMiddleware = async (
 	event,
@@ -39,11 +41,17 @@ export const resourceRoutesMiddleware: StartMiddleware = async (
 			});
 		}
 
-		return responseOf(handler, {
-			request: event.request,
-			url,
-			params: match.params,
-		});
+		try {
+			return await responseOf(handler, {
+				request: event.request,
+				url,
+				params: match.params,
+			});
+		} catch (error) {
+			if (!event.request.signal.aborted) logger.error(error);
+
+			return new Response("Unexpected Server Error", { status: 500 });
+		}
 	};
 
 	// a method without a handler goes through the middleware too, which answers e.g. a CORS preflight

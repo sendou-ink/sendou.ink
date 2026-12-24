@@ -1,5 +1,6 @@
 import type { StartMiddleware, StartRequestEvent } from "@solidjs/vite-plugin";
 import { describe, expect, test, vi } from "vitest";
+import { logger } from "~/utils/logger";
 import type { HandlerArgs } from "./resource-route-handler.server";
 import {
 	matchResourceRoute,
@@ -33,6 +34,14 @@ const mocks = vi.hoisted(() => {
 			"/wrapped": {
 				load: async () => ({ GET: answerWithMethod }),
 				middleware: async () => [tagging("outer"), tagging("inner")],
+			},
+			"/failing": {
+				load: async () => ({
+					GET: () => {
+						throw new Error("handler failed");
+					},
+				}),
+				middleware: async () => [tagging("outer")],
 			},
 		},
 		page: (pattern: string) => ({ path: pattern, info: { page: { pattern } } }),
@@ -80,6 +89,18 @@ describe("resourceRoutesMiddleware", () => {
 		const response = await fetchRoute("/wrapped");
 
 		expect(response.headers.get("X-Tags")).toBe("inner, outer");
+	});
+
+	test("answers a handler's error with a 500 through the route's middleware", async () => {
+		const logged = vi.spyOn(logger, "error").mockImplementation(() => {});
+
+		const response = await fetchRoute("/failing");
+
+		expect(response.status).toBe(500);
+		expect(response.headers.get("X-Tags")).toBe("outer");
+		expect(await response.text()).toBe("Unexpected Server Error");
+		expect(logged).toHaveBeenCalledWith(new Error("handler failed"));
+		logged.mockRestore();
 	});
 
 	test("leaves other paths to the pages", async () => {
