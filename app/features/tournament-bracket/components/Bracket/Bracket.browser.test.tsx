@@ -1,7 +1,16 @@
 import type { JSX } from "@solidjs/web";
 import { createSignal } from "solid-js";
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import {
+	afterEach,
+	beforeEach,
+	describe,
+	expect,
+	onTestFinished,
+	test,
+	vi,
+} from "vitest";
 import { page } from "vitest/browser";
+import { FUSE_STICKY_FOOTER_SELECTOR } from "~/components/fuse/Fuse";
 import {
 	TournamentLayoutContext,
 	TournamentProvider,
@@ -9,7 +18,7 @@ import {
 import type { BracketData } from "~/features/tournament-bracket/core/engine/types";
 import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import * as PersistedState from "~/modules/persisted-state/persisted-state";
-import { render } from "~/utils/test-render";
+import { render, renderByNavigation } from "~/utils/test-render";
 import type { Bracket as BracketType } from "../../core/Bracket";
 import * as Tiebreakers from "../../core/Bracket/Tiebreakers";
 import { bracketScrollPositionPersisted } from "../../tournament-bracket-persisted";
@@ -1146,6 +1155,37 @@ describe("Bracket canvas", () => {
 			</MainLikeContainer>
 		));
 
+	test("keeps clear of the sticky ad on a page reached by a link", async () => {
+		const ad = document.body.appendChild(createStickyAd());
+		// the breakout container is the tournament layout's, there before the page is
+		document.body.dataset.mainBreakout = "true";
+		onTestFinished(() => {
+			ad.remove();
+			delete document.body.dataset.mainBreakout;
+		});
+		const bracket = createMockBracket(
+			"single_elimination",
+			createSingleEliminationData(),
+		);
+
+		const screen = await renderByNavigation(
+			() => <Bracket bracket={bracket} bracketIdx={0} />,
+			{ wrapper: TournamentContexts },
+		);
+
+		await expect
+			.poll(() => {
+				const canvas = screen.container.querySelector<HTMLElement>(
+					'[style*="--sticky-footer-ad-height"]',
+				);
+
+				return Number.parseFloat(
+					canvas?.style.getPropertyValue("--sticky-footer-ad-height") ?? "0",
+				);
+			})
+			.toBeGreaterThanOrEqual(90);
+	});
+
 	test("shows no controls for a bracket that fits at 100%", async () => {
 		await page.viewport(1280, 800);
 		const bracket = createMockBracket(
@@ -1295,6 +1335,25 @@ describe("Round pager", () => {
 		expect(roundStrip(screen.container).scrollLeft).toBeGreaterThan(0);
 	});
 
+	test("opens at the round being played on a page reached by a link", async () => {
+		const data = createLargeSingleEliminationData({ ongoingRoundIdx: 1 });
+		const bracket = createMockBracket("single_elimination", data);
+
+		const screen = await renderByNavigation(
+			() => (
+				<MainLikeContainer>
+					<EliminationBracketSide bracket={bracket} type="single" isExpanded />
+				</MainLikeContainer>
+			),
+			{ wrapper: TournamentContexts },
+		);
+
+		await expect
+			.poll(() => roundStrip(screen.container).scrollLeft)
+			.toBeGreaterThan(0);
+		expect(roundIdsBeforeFocus(screen.container)).toEqual(["1"]);
+	});
+
 	test("goes back to the first round when the finished rounds are hidden and shown again", async () => {
 		const data = createLargeSingleEliminationData({ ongoingRoundIdx: 2 });
 		const bracket = createMockBracket("single_elimination", data);
@@ -1357,6 +1416,15 @@ function ExpandToggle(props: { bracket: BracketType }) {
 			/>
 		</>
 	);
+}
+
+/** Stands in for the ad Fuse appends to `<body>`. */
+function createStickyAd() {
+	const ad = document.createElement("div");
+	ad.className = FUSE_STICKY_FOOTER_SELECTOR.slice(1);
+	ad.style.height = "90px";
+
+	return ad;
 }
 
 /** A query container as wide as the screen like `<main>`, which the strip's columns size against (`cqw`); the test root shrinks to fit its content. */

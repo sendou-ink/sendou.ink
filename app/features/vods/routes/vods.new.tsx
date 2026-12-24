@@ -259,11 +259,14 @@ function useFloatingEmbedWidth() {
 	const [leftMargin, setLeftMargin] = createSignal(0);
 
 	onSettled(() => {
-		const main = document.querySelector("main");
-		const container = main?.parentElement;
-		if (!main || !container) return;
+		const container = document.querySelector("main")?.parentElement;
+		if (!container) return;
 
 		const measure = () => {
+			// read fresh: during an in-app navigation the first one is still the page left
+			const main = container.querySelector("main");
+			if (!main) return;
+
 			setLeftMargin(
 				main.getBoundingClientRect().left -
 					container.getBoundingClientRect().left,

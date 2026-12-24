@@ -1,6 +1,7 @@
 import { createEffect, createMemo, createSignal } from "solid-js";
 import { createSeededSignal } from "~/hooks/seeded-signal";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import { whenAttached } from "~/utils/when-attached";
 import styles from "./ExpandableText.module.css";
 
 /** Server-side guess of whether the two line clamp cuts the text, corrected by measuring once mounted */
@@ -21,7 +22,15 @@ export function ExpandableText(props: { text: string; class?: string }) {
 		() => ({ expanded: isExpanded(), text: text() }),
 		({ expanded }) => {
 			if (expanded) return;
-			setIsOverflowing(textElement.scrollHeight - textElement.clientHeight > 1);
+
+			return whenAttached(
+				() => textElement,
+				() => {
+					setIsOverflowing(
+						textElement.scrollHeight - textElement.clientHeight > 1,
+					);
+				},
+			);
 		},
 	);
 

@@ -1,5 +1,6 @@
 import type { JSX } from "@solidjs/web";
 import { onSettled } from "solid-js";
+import { whenAttached } from "~/utils/when-attached";
 import styles from "./Input.module.css";
 
 export function Input(props: {
@@ -34,7 +35,14 @@ export function Input(props: {
 
 	// React focuses an autoFocus input it mounts on the client, the attribute only covers the server render
 	onSettled(() => {
-		if (props.autoFocus && document.activeElement !== input) input.focus();
+		if (!props.autoFocus) return;
+
+		return whenAttached(
+			() => input,
+			() => {
+				if (document.activeElement !== input) input.focus();
+			},
+		);
 	});
 
 	return (

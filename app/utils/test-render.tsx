@@ -8,10 +8,11 @@ import {
 	createRouter,
 	memoryHistory,
 	type RouteDefinition,
+	useIsRouting,
 } from "@solidjs/router";
 import { type JSX, render as solidRender } from "@solidjs/web";
-import { flush, Loading } from "solid-js";
-import { afterEach } from "vitest";
+import { createEffect, createMemo, flush, Loading, Show } from "solid-js";
+import { afterEach, expect } from "vitest";
 import { page, utils } from "vitest/browser";
 import type { LoggedInUser } from "~/features/auth/core/user";
 import { UserProvider } from "~/features/auth/core/user";
@@ -68,6 +69,57 @@ export function renderRoutes(
 			<Loading>{props.children}</Loading>
 		</RouteMatchesProvider>
 	));
+}
+
+/**
+ * Mounts the component as a page whose data is still loading when a link leads to it, and follows the link: as in the
+ * app, whose loading bar reads `useIsRouting()` too, its effects run before it is in the document (see `whenAttached`).
+ */
+export async function renderByNavigation(
+	ui: () => JSX.Element,
+	options: Omit<RenderOptions, "path" | "history"> = {},
+) {
+	const Wrapper = options.wrapper ?? ((props) => props.children);
+
+	const screen = await renderRoutes(
+		[
+			{
+				path: "/",
+				component: (props: { children?: JSX.Element }) => {
+					const isRouting = useIsRouting();
+					createEffect(isRouting, () => {});
+
+					return <>{props.children}</>;
+				},
+				children: [
+					{ path: "/", component: () => <a href="/page">To the page</a> },
+					{
+						path: "/page",
+						component: () => {
+							const isLoaded = createMemo(async () => {
+								await new Promise((resolve) => setTimeout(resolve, 20));
+								return true;
+							});
+
+							return (
+								<main>
+									<Show when={isLoaded()}>
+										<Wrapper>{ui()}</Wrapper>
+									</Show>
+								</main>
+							);
+						},
+					},
+				],
+			},
+		],
+		options,
+	);
+	const link = screen.getByRole("link", { name: "To the page" });
+	await link.click();
+	await expect.element(link).not.toBeInTheDocument();
+
+	return screen;
 }
 
 async function mount(

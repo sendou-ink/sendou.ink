@@ -1,4 +1,5 @@
 import { createUniqueId, onSettled } from "solid-js";
+import { whenAttached } from "~/utils/when-attached";
 import type { FormFieldProps } from "../types";
 import { ariaAttributes } from "../utils";
 import { FormFieldWrapper } from "./FormFieldWrapper";
@@ -18,8 +19,13 @@ export function TextareaFormField(props: TextareaFormFieldProps) {
 	onSettled(() => {
 		if (!props.autoFocus) return;
 
-		if (document.activeElement !== textarea) textarea.focus();
-		moveCaretToEnd(textarea);
+		return whenAttached(
+			() => textarea,
+			() => {
+				if (document.activeElement !== textarea) textarea.focus();
+				moveCaretToEnd(textarea);
+			},
+		);
 	});
 
 	const aria = () =>

@@ -132,6 +132,7 @@ import {
 	tournamentAdminPage,
 	tournamentMatchPage,
 } from "~/utils/urls";
+import { whenAttached } from "~/utils/when-attached";
 import * as mutations from "../api/broadcast-cast-mutations";
 import type {
 	BroadcastDashboardData,
@@ -1640,7 +1641,13 @@ function QueueTab(props: {
 
 	const isSelected = createMemo(() => props.isSelected);
 	createEffect(isSelected, (selected) => {
-		if (selected && tab) scrollIntoQueueView(tab);
+		if (!selected || !tab) return;
+		const selectedTab = tab;
+
+		return whenAttached(
+			() => selectedTab,
+			() => scrollIntoQueueView(selectedTab),
+		);
 	});
 
 	const warning = () => {

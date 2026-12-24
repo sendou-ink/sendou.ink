@@ -517,7 +517,7 @@ function scrollToFocus(
 function usePublishStickyFooterAdHeight(
 	ref: Accessor<HTMLElement | undefined>,
 ) {
-	onSettled(() => {
+	const publish = () => {
 		const el = ref();
 		if (!el?.closest("[data-main-breakout]")) return;
 
@@ -551,7 +551,9 @@ function usePublishStickyFooterAdHeight(
 			resizeObserver.disconnect();
 			bodyChildrenObserver.disconnect();
 		};
-	});
+	};
+
+	onSettled(() => whenAttached(ref, publish));
 }
 
 /** Whether the bracket view opens where it was left: on back/forward and reload, and coming back from a match page. Fields are accessors. */

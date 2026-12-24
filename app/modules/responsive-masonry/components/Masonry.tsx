@@ -8,6 +8,7 @@ import {
 	For,
 	merge,
 } from "solid-js";
+import { whenAttached } from "~/utils/when-attached";
 
 interface MasonryProps {
 	children: JSX.Element;
@@ -74,41 +75,47 @@ export function Masonry(props: MasonryProps) {
 			sequential: merged.sequential,
 		}),
 		({ items: currentItems, columnsCount, sequential }) => {
-			if (sequential) return;
+			if (sequential || currentItems.length === 0) return;
 
-			const heights = currentItems.map(
-				(_, index) => itemElements.get(index)?.getBoundingClientRect().height,
+			return whenAttached(
+				() => itemElements.get(0),
+				() => {
+					const heights = currentItems.map(
+						(_, index) =>
+							itemElements.get(index)?.getBoundingClientRect().height,
+					);
+					if (!heights.every(Boolean)) return;
+
+					const columnHeights = Array<number>(columnsCount).fill(0);
+					const distributed: number[][] = Array.from(
+						{ length: columnsCount },
+						() => [],
+					);
+					for (const [index, height] of heights.entries()) {
+						const minHeightColumnIndex = columnHeights.indexOf(
+							Math.min(...columnHeights),
+						);
+						columnHeights[minHeightColumnIndex] += height!;
+						distributed[minHeightColumnIndex].push(index);
+					}
+
+					// already laid out so, e.g. one column
+					if (
+						isDeepEqual(
+							distributed,
+							equalCountColumns(currentItems.length, columnsCount),
+						)
+					) {
+						return;
+					}
+
+					setDistribution({
+						items: currentItems,
+						columnsCount,
+						columns: distributed,
+					});
+				},
 			);
-			if (!heights.every(Boolean)) return;
-
-			const columnHeights = Array<number>(columnsCount).fill(0);
-			const distributed: number[][] = Array.from(
-				{ length: columnsCount },
-				() => [],
-			);
-			for (const [index, height] of heights.entries()) {
-				const minHeightColumnIndex = columnHeights.indexOf(
-					Math.min(...columnHeights),
-				);
-				columnHeights[minHeightColumnIndex] += height!;
-				distributed[minHeightColumnIndex].push(index);
-			}
-
-			// already laid out so, e.g. one column
-			if (
-				isDeepEqual(
-					distributed,
-					equalCountColumns(currentItems.length, columnsCount),
-				)
-			) {
-				return;
-			}
-
-			setDistribution({
-				items: currentItems,
-				columnsCount,
-				columns: distributed,
-			});
 		},
 	);
 

@@ -37,6 +37,7 @@ import {
 	navIconUrl,
 	weaponCategoryUrl,
 } from "~/utils/urls";
+import { whenAttached } from "~/utils/when-attached";
 import styles from "./WeaponLanding.module.css";
 import { weaponLandingSearchParams } from "./weapon-landing-search-params";
 
@@ -332,7 +333,7 @@ function useFocusSearchOnReturn(input: () => HTMLInputElement | undefined) {
 				return;
 			}
 
-			input()?.focus();
+			return whenAttached(input, () => input()?.focus());
 		},
 	);
 }

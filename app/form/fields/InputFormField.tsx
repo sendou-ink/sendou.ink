@@ -1,6 +1,7 @@
 import type { JSX } from "@solidjs/web";
 import { createUniqueId, onSettled } from "solid-js";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import { whenAttached } from "~/utils/when-attached";
 import type { FormFieldProps } from "../types";
 import { ariaAttributes } from "../utils";
 import { FormFieldWrapper } from "./FormFieldWrapper";
@@ -22,7 +23,14 @@ export function InputFormField(props: InputFormFieldProps) {
 
 	// the attribute only focuses on the server render, and once per document
 	onSettled(() => {
-		if (props.autoFocus && document.activeElement !== input) input.focus();
+		if (!props.autoFocus) return;
+
+		return whenAttached(
+			() => input,
+			() => {
+				if (document.activeElement !== input) input.focus();
+			},
+		);
 	});
 
 	const translatedPlaceholder = () =>

@@ -11,6 +11,7 @@ import { MOBILE_LAYOUT_QUERY } from "~/hooks/useLayoutSize";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { usePrefersReducedMotion } from "~/hooks/usePrefersReducedMotion";
 import * as Flip from "~/utils/flip";
+import { whenAttached } from "~/utils/when-attached";
 
 /** Scroll events stop coming this long before a swipe counts as settled, where `scrollend` isn't supported. */
 const SETTLE_DELAY_MS = 150;
@@ -48,10 +49,12 @@ export function useRoundPager(args: {
 		(current, previous) => {
 			if (previous && previous.enabled === current.enabled) return;
 
-			const strip = args.stripRef();
-			if (!current.enabled || !strip) return;
+			if (!current.enabled) return;
 
-			strip.scrollLeft = current.idx * roundWidth(strip);
+			return whenAttached(args.stripRef, () => {
+				const strip = args.stripRef();
+				if (strip) strip.scrollLeft = current.idx * roundWidth(strip);
+			});
 		},
 	);
 
