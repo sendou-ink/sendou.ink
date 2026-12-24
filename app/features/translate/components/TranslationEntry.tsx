@@ -48,6 +48,8 @@ export function TranslationEntry(props: { entry: Entry; language: string }) {
 	return (
 		<section
 			class={styles.entry}
+			// its texts are about the translations, a preview must not replace them
+			translate="no"
 			data-testid={`translation-entry-${props.entry.namespace}:${props.entry.id}`}
 		>
 			<header class={styles.header}>
@@ -164,17 +166,17 @@ function Editor(props: {
 
 	return (
 		<div class="stack md">
-			<For each={props.entry.forms}>
+			<For each={props.entry.forms} keyed={(form) => form.key}>
 				{(form, i) => (
 					<div class="stack sm">
 						<FormTexts
-							form={form}
+							form={form()}
 							language={props.language}
 							isPlural={props.entry.isPlural}
 							hasDraft={props.formDrafts[i()] !== null}
 						/>
 						<textarea
-							id={`translation-${props.entry.namespace}:${form.key}`}
+							id={`translation-${props.entry.namespace}:${form().key}`}
 							ref={(el) => {
 								textareas[i()] = el;
 							}}
@@ -187,17 +189,17 @@ function Editor(props: {
 									save();
 								}
 							}}
-							aria-label={`${props.entry.namespace}:${form.key}`}
+							aria-label={`${props.entry.namespace}:${form().key}`}
 							aria-invalid={issues()[i()].length > 0 ? "true" : "false"}
 							rows={Math.min(
 								6,
-								Math.max(2, Math.ceil(form.source.length / 60)),
+								Math.max(2, Math.ceil(form().source.length / 60)),
 							)}
 							lang={props.language}
 							data-testid="translation-textarea"
 						/>
 						<Placeholders
-							placeholders={TranslationSyntax.placeholders(form.source)}
+							placeholders={TranslationSyntax.placeholders(form().source)}
 							onInsert={(placeholder) => insertPlaceholder(i(), placeholder)}
 						/>
 						{issues()[i()].length > 0 ? (
