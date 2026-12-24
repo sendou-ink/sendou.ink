@@ -1,9 +1,11 @@
 import { subMonths } from "date-fns";
 import { beforeEach, describe, expect, test } from "vitest";
+import * as MapNoteFactory from "~/db/seed/factories/MapNoteFactory";
 import * as SQGroupFactory from "~/db/seed/factories/SQGroupFactory";
 import * as SQMatchFactory from "~/db/seed/factories/SQMatchFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { db } from "~/db/sql";
+import * as PlanDocument from "~/features/map-planner/core/PlanDocument";
 import { refreshSendouQInstance } from "~/features/sendouq/core/SendouQ.server";
 import { readQuery } from "~/utils/Test";
 import * as queries from "./q-match-queries";
@@ -168,6 +170,39 @@ describe("sqMatchDetails", () => {
 
 			expect(opponentFriendCode(data)).toBeUndefined();
 		});
+	});
+
+	describe("map notes", () => {
+		const NOTED_MAP = { mode: "SZ", stageId: 9 } as const;
+		const OTHER_MAP = { mode: "TC", stageId: 3 } as const;
+
+		test.each([
+			{ why: "noted one is being played", reportedMapCount: 0, expected: true },
+			{ why: "noted one was played", reportedMapCount: 1, expected: false },
+		])(
+			"tells whether the viewer has some for the current map when the $why",
+			async ({ reportedMapCount, expected }) => {
+				await MapNoteFactory.create({
+					authorId: alphaUserIds()[0],
+					tabs: [{ board: PlanDocument.empty(NOTED_MAP) }],
+				});
+				const match = await SQMatchFactory.create(
+					{
+						alphaUserIds: alphaUserIds(),
+						bravoUserIds: bravoUserIds(),
+						mapList: [NOTED_MAP, OTHER_MAP].map((map) => ({
+							...map,
+							source: "BOTH",
+						})),
+					},
+					{ reportedMapCount },
+				);
+
+				const data = await loadAs(alphaUserIds()[0], match.id);
+
+				expect(data.hasMapNotes).toBe(expected);
+			},
+		);
 	});
 
 	describe("requeueing with the same group", () => {

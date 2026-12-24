@@ -148,7 +148,7 @@ class SendouQClass {
 		return this.groups.find((group) => group.inviteCode === inviteCode);
 	}
 
-	/** Maps a database match for the viewer: private notes for team members, sensitive data censored for non-participants. */
+	/** Maps a database match for the viewer: sensitive data censored for non-participants, voters only on the map being played. */
 	mapMatch(match: DBMatch, user?: AuthenticatedUser) {
 		const viewerSide = SendouQMatch.resolveGroupMemberOf({
 			groupAlpha: match.groupAlpha,
@@ -171,13 +171,14 @@ class SendouQClass {
 		) => {
 			return {
 				...R.omit(group, ["tierName", "tierIsPlus"]),
+				team: group.team ? R.omit(group.team, ["mapModePreferences"]) : null,
 				chatRoomId: isTeamMember ? group.chatRoomId : undefined,
 				tier: SendouQMatch.groupTier(group),
 				skillDifference: match.skillDifferences.groups[group.id],
 				matchmade: Boolean(group.matchmade),
 				members: group.members.map((member) => {
 					return {
-						...R.omit(member, ["tierName", "tierIsPlus"]),
+						...R.omit(member, ["tierName", "tierIsPlus", "mapModePreferences"]),
 						tier: SendouQMatch.memberTier(member),
 						skillDifference: match.skillDifferences.users[member.id],
 						noScreen: undefined,
@@ -200,19 +201,24 @@ class SendouQClass {
 			isTeamBravoMember,
 		);
 
-		const preferences = matchMapPreferences(match);
-		// every map's, so the page can show the next map's at once when it guesses a report
+		const currentMap = match.isLocked
+			? undefined
+			: SendouQMatch.currentMap(match);
 		const mapList = match.mapList.map((map) => ({
 			...map,
-			voters: this.#mapVoters({
-				map,
-				groupAlpha: alphaCensored,
-				groupBravo: bravoCensored,
-				preferences,
-			}),
+			voters:
+				map === currentMap
+					? this.#mapVoters({
+							map,
+							groupAlpha: alphaCensored,
+							groupBravo: bravoCensored,
+							preferences: matchMapPreferences(match),
+						})
+					: [],
 		}));
+
 		return {
-			...match,
+			...R.omit(match, ["skillDifferences"]),
 			chatRoomId: isMatchInsider ? match.chatRoomId : undefined,
 			noScreen: Boolean(match.noScreen),
 			mapList,

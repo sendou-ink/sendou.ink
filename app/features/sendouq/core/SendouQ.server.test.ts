@@ -1092,6 +1092,26 @@ describe("SendouQ", () => {
 			]);
 		});
 
+		test("names voters only for the map being played", async () => {
+			await pooling(1, "SZ", [1, 2, 3]);
+			const { id } = await SQMatchFactory.create(
+				{
+					alphaUserIds: userIds([1, 2, 3, 4]),
+					bravoUserIds: userIds([5, 6, 7, 8]),
+					mapList: ([1, 2, 3] as const).map((stageId) => ({
+						mode: "SZ",
+						stageId,
+						source: "BOTH",
+					})),
+				},
+				{ reportedMapCount: 1 },
+			);
+
+			const match = SendouQ.mapMatch((await SQMatchRepository.findById(id))!);
+
+			expect(match.mapList.map((map) => map.voters.length)).toEqual([0, 1, 0]);
+		});
+
 		test("leaves out a pool of a mode its owner avoids", async () => {
 			await pooling(1, "SZ", [1], "AVOID");
 

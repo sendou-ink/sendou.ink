@@ -91,13 +91,7 @@ export function SendouQMatchTabs() {
 		);
 	};
 
-	const notesMap = () => {
-		const map = currentMap();
-
-		return map && !isLocked() && data.stageIdsWithMapNotes.includes(map.stageId)
-			? map
-			: undefined;
-	};
+	const notesMap = () => (data.hasMapNotes ? currentMap() : undefined);
 
 	const tabs = () => {
 		const result: Array<"rosters" | "action" | "notes" | "result"> = [

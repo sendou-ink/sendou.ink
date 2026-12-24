@@ -83,7 +83,7 @@ import * as UserCardRepository from "~/features/user-card/UserCardRepository.ser
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import * as UserReportRepository from "~/features/user-report/UserReportRepository.server";
 import * as VodRepository from "~/features/vods/VodRepository.server";
-import type { MainWeaponId, StageId } from "~/modules/in-game-lists/types";
+import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import {
 	weaponCategories,
 	weaponIdToCategory,
@@ -96,7 +96,6 @@ import {
 import type { Fixtures } from "./fixtures";
 
 const SEARCH_QUERY = { query: "s", limit: 25 };
-const MAP_LIST_STAGE_IDS: StageId[] = [1, 3, 6, 9, 12, 15];
 const HOUR = 60 * 60;
 const DAY = 24 * HOUR;
 /** Look-back windows of `FeedItems.server.ts` */
@@ -1459,15 +1458,6 @@ export function buildCases(fx: Fixtures): {
 		"MapNoteRepository.existsVisibleByStageId",
 		fx.heavyMapNoteStageId,
 		(id) => MapNoteRepository.existsVisibleByStageId(id),
-	);
-	add(
-		"MapNoteRepository.findVisibleStageIds",
-		fx.heavyMapNoteStageId,
-		// a SendouQ match's seven maps, the heaviest stage among them
-		(id) =>
-			MapNoteRepository.findVisibleStageIds([
-				...new Set([id, ...MAP_LIST_STAGE_IDS]),
-			]),
 	);
 
 	add("MatchProfileRepository.findSettingsByUserId", fx.heavyUser, (user) =>

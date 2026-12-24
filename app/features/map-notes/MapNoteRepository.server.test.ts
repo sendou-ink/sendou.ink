@@ -250,47 +250,6 @@ describe("existsVisibleByStageId", () => {
 	});
 });
 
-describe("findVisibleStageIds", () => {
-	beforeEach(async () => {
-		await MapNoteFactory.create({
-			authorId: authorId(),
-			tabs: [
-				{ board: PlanDocument.empty(OTHER_MAP) },
-				{ board: PlanDocument.empty(MAP) },
-			],
-		});
-	});
-
-	test("lists the asked stages the author has a tab on, once each", async () => {
-		await MapNoteFactory.create({
-			authorId: authorId(),
-			tabs: [{ board: PlanDocument.empty(MAP) }],
-		});
-
-		const stageIds = await withUserId(authorId(), () =>
-			MapNoteRepository.findVisibleStageIds([MAP.stageId, 5]),
-		);
-
-		expect(stageIds).toEqual([MAP.stageId]);
-	});
-
-	test("another user sees none", async () => {
-		expect(
-			await withUserId(otherUserId(), () =>
-				MapNoteRepository.findVisibleStageIds([MAP.stageId]),
-			),
-		).toEqual([]);
-	});
-
-	test("an anonymous viewer sees none", async () => {
-		expect(
-			await withNoUser(() =>
-				MapNoteRepository.findVisibleStageIds([MAP.stageId]),
-			),
-		).toEqual([]);
-	});
-});
-
 describe("insertOwn", () => {
 	test("saves nothing when the note would take the user past the limit", async () => {
 		const firstId = await saveNote();

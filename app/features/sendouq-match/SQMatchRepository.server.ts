@@ -401,12 +401,9 @@ function groupWithTeamAndMembers(
 						)
 						.select((arrayEb) => [
 							...commonUserSelect(arrayEb),
-							"GroupMember.note",
 							"GroupMember.tierName",
 							"GroupMember.tierIsPlus",
 							"User.inGameName",
-							"User.vc",
-							"User.languages",
 							avoidsScreen().as("noScreen"),
 							matchProfileWeapons(arrayEb).as("weapons"),
 							"User.mapModePreferences",

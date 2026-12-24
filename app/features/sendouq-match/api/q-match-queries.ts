@@ -1,5 +1,4 @@
 import { query } from "@solidjs/router";
-import * as R from "remeda";
 import * as v from "valibot";
 import {
 	type AuthenticatedUser,
@@ -56,6 +55,9 @@ export const sqMatchDetails = query(async (matchId: string) => {
 		);
 
 	const match = SendouQ.mapMatch(matchUnmapped, user);
+	const currentMap = match.isLocked
+		? undefined
+		: SendouQMatch.currentMap(match);
 
 	const viewerGroup = user
 		? [matchUnmapped.groupAlpha, matchUnmapped.groupBravo].find((group) =>
@@ -77,12 +79,10 @@ export const sqMatchDetails = query(async (matchId: string) => {
 		),
 		match,
 		ingestedScoreboards,
-		// which maps give the viewer the notes tab while played, every map's as an undo can make a played one current again
-		stageIdsWithMapNotes: match.isLocked
-			? []
-			: await MapNoteRepository.findVisibleStageIds(
-					R.unique(match.mapList.map((map) => map.stageId)),
-				),
+		// of the map being played, which gives the viewer the notes tab
+		hasMapNotes: currentMap
+			? await MapNoteRepository.existsVisibleByStageId(currentMap.stageId)
+			: false,
 		isOffSeason: Seasons.current() === null,
 	};
 }, "sqMatchDetails");
