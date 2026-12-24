@@ -371,6 +371,20 @@ describe("findUserScrims", () => {
 		expect(scrims.some((scrim) => scrim.id === id)).toBe(isListed);
 	});
 
+	test("lists an unbooked post for as long as its time range is open", async () => {
+		const now = new Date();
+		const { id } = await ScrimPostFactory.create({
+			startsAt: dbTs(add(now, { hours: -2 })),
+			rangeEndsAt: dbTs(add(now, { hours: 1 })),
+			isScheduledForFuture: true,
+			users: [{ userId: users.id(1), isOwner: 1 }],
+		});
+
+		const scrims = await ScrimPostRepository.findUserScrims(users.id(1));
+
+		expect(scrims.map((scrim) => scrim.id)).toContain(id);
+	});
+
 	test.each([
 		{
 			why: "scheduled post that started without being booked",
