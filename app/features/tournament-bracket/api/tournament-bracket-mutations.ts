@@ -229,11 +229,7 @@ export const startBracket = defineMutation(
 			// starting drops the teams that did not check in and can change the tier
 			ShowcaseTournaments.clearCachedTournaments();
 
-			// update RunningTournaments
-			await tournamentFromDB(tournamentId);
-
 			return {
-				emitTournamentUpdate: true,
 				statusChangedUserIds: seeding.flatMap(
 					(tournamentTeamId) =>
 						tournament.teamById(tournamentTeamId)!.memberUserIds,
@@ -245,50 +241,49 @@ export const startBracket = defineMutation(
 /** Saves the map list of each round of a bracket yet to start, by an organizer, for starting it later. */
 export const prepareMaps = defineMutation(
 	prepareMapsSchema,
-	async (input, { user }) =>
-		withBracketChange(
-			input.tournamentId,
-			async (tournament) => {
-				requireTournamentOrganizer(tournament, user);
+	async (input, { user }) => {
+		const { tournament } = await tournamentFromParams(
+			{ id: String(input.tournamentId) },
+			{ for: "action" },
+		);
+		requireTournamentOrganizer(tournament, user);
 
-				const bracket = tournament.bracketByIdx(input.bracketIdx);
-				invariant(bracket, "Bracket not found");
+		const bracket = tournament.bracketByIdx(input.bracketIdx);
+		invariant(bracket, "Bracket not found");
 
-				errorToastIfFalsy(
-					bracket.preview,
-					"Bracket has started, preparing maps no longer possible",
-				);
-				errorToastIfFalsy(
-					roundModesAreIncluded(input.maps, tournament),
-					"Mode order includes a mode not played in the tournament",
-				);
+		errorToastIfFalsy(
+			bracket.preview,
+			"Bracket has started, preparing maps no longer possible",
+		);
+		errorToastIfFalsy(
+			roundModesAreIncluded(input.maps, tournament),
+			"Mode order includes a mode not played in the tournament",
+		);
 
-				const hasThirdPlaceMatch = Engine.thirdPlaceMatchLinkable({
-					type: bracket.type,
-					settings: bracket.settings,
-					participantsCount:
-						input.eliminationTeamCount ?? (bracket.previewSeeding ?? []).length,
-				});
+		const hasThirdPlaceMatch = Engine.thirdPlaceMatchLinkable({
+			type: bracket.type,
+			settings: bracket.settings,
+			participantsCount:
+				input.eliminationTeamCount ?? (bracket.previewSeeding ?? []).length,
+		});
 
-				await TournamentRepository.upsertPreparedMaps({
-					bracketIdx: input.bracketIdx,
-					tournamentId: tournament.ctx.id,
-					maps: {
-						maps: hasThirdPlaceMatch
-							? adjustLinkedRounds({
-									maps: input.maps,
-									thirdPlaceMatchLinked: input.thirdPlaceMatchLinked,
-								})
-							: input.maps,
-						eliminationTeamCount: input.eliminationTeamCount ?? undefined,
-					},
-				});
-
-				return { emitTournamentUpdate: false, statusChangedUserIds: [] };
+		await TournamentRepository.upsertPreparedMaps({
+			bracketIdx: input.bracketIdx,
+			tournamentId: tournament.ctx.id,
+			maps: {
+				maps: hasThirdPlaceMatch
+					? adjustLinkedRounds({
+							maps: input.maps,
+							thirdPlaceMatchLinked: input.thirdPlaceMatchLinked,
+						})
+					: input.maps,
+				eliminationTeamCount: input.eliminationTeamCount ?? undefined,
 			},
-			// the prepared maps are the layout's
-			[tournamentQueries.tournamentLayout.key],
-		),
+		});
+
+		// the prepared maps are the layout's
+		return reload({ revalidate: [tournamentQueries.tournamentLayout.key] });
+	},
 );
 
 /** Generates the next round of a swiss group, by an organizer. */
@@ -324,7 +319,6 @@ export const advanceBracket = defineMutation(
 			});
 
 			return {
-				emitTournamentUpdate: true,
 				statusChangedUserIds: bracket.participantTournamentTeamIds.flatMap(
 					(teamId) => tournament.teamById(teamId)?.memberUserIds ?? [],
 				),
@@ -361,7 +355,6 @@ export const unadvanceBracket = defineMutation(
 			});
 
 			return {
-				emitTournamentUpdate: true,
 				statusChangedUserIds: bracket.participantTournamentTeamIds.flatMap(
 					(teamId) => tournament.teamById(teamId)?.memberUserIds ?? [],
 				),
@@ -401,7 +394,6 @@ export const checkInToBracket = defineMutation(
 			);
 
 			return {
-				emitTournamentUpdate: true,
 				statusChangedUserIds: teamMemberOf.memberUserIds,
 			};
 		}),
@@ -443,7 +435,6 @@ export const overrideBracketProgression = defineMutation(
 			});
 
 			return {
-				emitTournamentUpdate: true,
 				statusChangedUserIds: team.memberUserIds,
 			};
 		}),
@@ -537,33 +528,29 @@ export const finalizeTournament = defineMutation(
 
 /**
  * Runs a change to the tournament's brackets, then clears its cached data, reassigns the stations, refreshes the
- * header status of the users `run` names and, unless it says otherwise, has the tournament's pages refetch.
+ * header status of the users `run` names and has the tournament's pages refetch.
  */
 async function withBracketChange(
 	tournamentId: number,
 	run: (tournament: Tournament) => Promise<{
-		emitTournamentUpdate: boolean;
 		statusChangedUserIds: number[];
 	}>,
-	revalidate: string[] = BRACKET_CHANGE_KEYS,
 ) {
 	const { tournament } = await tournamentFromParams(
 		{ id: String(tournamentId) },
 		{ for: "action" },
 	);
 
-	const { emitTournamentUpdate, statusChangedUserIds } = await run(tournament);
+	const { statusChangedUserIds } = await run(tournament);
 
 	clearTournamentDataCache(tournament.ctx.id);
 
 	await autoAssignStations(tournament);
 	await notifyTournamentStatusChanged(tournament.ctx.id, statusChangedUserIds);
 
-	if (emitTournamentUpdate) {
-		ChatSystemMessage.send([{ channel: tournamentChannel(tournament.ctx.id) }]);
-	}
+	ChatSystemMessage.send([{ channel: tournamentChannel(tournament.ctx.id) }]);
 
-	return reload({ revalidate });
+	return reload({ revalidate: BRACKET_CHANGE_KEYS });
 }
 
 /** Where the brackets of the tournament are shown: a league of several divisions picks one on its divisions page. */
