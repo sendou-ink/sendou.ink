@@ -7,7 +7,13 @@ import { db } from "~/db/sql";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { toDBBoolean } from "~/utils/sql";
-import { callMutation, readQuery, withUserId } from "~/utils/Test";
+import {
+	assertResponseErrored,
+	callMutation,
+	callMutationAnswer,
+	readQuery,
+	withUserId,
+} from "~/utils/Test";
 import * as ScrimPostRepository from "../ScrimPostRepository.server";
 import { SCRIMS_CHANNEL } from "../scrims-constants";
 import * as mutations from "./scrim-post-mutations";
@@ -209,6 +215,53 @@ describe("requestScrim", () => {
 			.executeTakeFirstOrThrow();
 
 		expect(request.startsAt).toBeNull();
+	});
+
+	describe("as someone already part of the scrim", () => {
+		const users = UserFactory.pool();
+		const postOwnerId = () => users.id(1);
+		const requesterId = () => users.id(2);
+		const pickupUserIds = () => users.ids().slice(2);
+
+		let scrimPostId: number;
+
+		beforeEach(async () => {
+			await users.create(5);
+			const post = await ScrimPostFactory.create({
+				users: [{ userId: postOwnerId(), isOwner: 1 }],
+			});
+			scrimPostId = post.id;
+		});
+
+		const request = (user: number) =>
+			callMutationAnswer(
+				() =>
+					mutations.requestScrim({
+						scrimPostId,
+						from: { mode: "PICKUP", users: pickupUserIds() },
+						message: null,
+						at: null,
+					}),
+				{ user },
+			);
+
+		test("refuses a second request of the same user", async () => {
+			await request(requesterId());
+
+			assertResponseErrored(
+				await request(requesterId()),
+				"You are already part of this scrim",
+			);
+			expect(await requestsForPost(scrimPostId)).toHaveLength(1);
+		});
+
+		test("refuses a request to one's own post", async () => {
+			assertResponseErrored(
+				await request(postOwnerId()),
+				"You are already part of this scrim",
+			);
+			expect(await requestsForPost(scrimPostId)).toHaveLength(0);
+		});
 	});
 });
 

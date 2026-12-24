@@ -140,6 +140,10 @@ export const requestScrim = defineFormMutation(
 	newRequestSchema,
 	async (request, { user }) => {
 		const post = await findPost(request.scrimPostId);
+		errorToastIfFalsy(
+			!Scrim.isParticipating(post, user.id),
+			"You are already part of this scrim",
+		);
 
 		if (request.from.mode === "PICKUP") {
 			const pickupUserError = await validatePickup(request.from.users, user.id);
