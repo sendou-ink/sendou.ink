@@ -88,6 +88,9 @@ function DraftsInPage(props: { language: string }) {
 		queries.translationCatalog(props.language).catch(() => null),
 	);
 
+	// outlives a change of the drafts, so a changed draft replaces the text it was written for
+	const rewrites: Rewrites = new WeakMap();
+
 	createEffect(
 		() => ({ catalog: catalog(), drafts: drafts() }),
 		(current) => {
@@ -97,10 +100,7 @@ function DraftsInPage(props: { language: string }) {
 				catalog: current.catalog,
 				drafts: current.drafts,
 			});
-			const replacements = draftReplacements(current.catalog, pending);
-			if (replacements.length === 0) return;
-
-			return showDrafts(replacements);
+			return showDrafts(draftReplacements(current.catalog, pending), rewrites);
 		},
 	);
 
@@ -114,6 +114,14 @@ interface DraftReplacement {
 	draft: string;
 }
 
+/** The texts and attributes showing a draft, with what the site had in them. */
+type Rewrites = WeakMap<
+	Node,
+	Record<string, { original: string; shown: string }>
+>;
+
+/** Texts about the translations, e.g. the current translation on the /translate page. */
+const NOT_PREVIEWED_SELECTOR = '[translate="no"]';
 const PREVIEWED_ATTRIBUTES = ["aria-label", "placeholder", "title", "alt"];
 
 function draftReplacements(
@@ -150,7 +158,7 @@ function draftReplacements(
 }
 
 /** Replaces the drafts' current texts in the page until the returned cleanup runs. */
-function showDrafts(replacements: DraftReplacement[]) {
+function showDrafts(replacements: DraftReplacement[], rewrites: Rewrites) {
 	const replace = (text: string) => {
 		for (const { pattern, variables, draft } of replacements) {
 			const match = text.match(pattern);
@@ -166,23 +174,49 @@ function showDrafts(replacements: DraftReplacement[]) {
 		return text;
 	};
 
+	const rewrite = (
+		node: Node,
+		name: string,
+		current: string,
+		write: (text: string) => void,
+	) => {
+		const previous = rewrites.get(node)?.[name];
+		const original = previous?.shown === current ? previous.original : current;
+		const shown = replace(original);
+		if (shown === current) return;
+
+		rewrites.set(node, { ...rewrites.get(node), [name]: { original, shown } });
+		write(shown);
+	};
+
 	const apply = (root: Node) => {
+		const element = root instanceof Element ? root : root.parentElement;
+		if (element?.closest(NOT_PREVIEWED_SELECTOR)) return;
+
 		const walker = document.createTreeWalker(
 			root,
 			NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT,
+			(node) =>
+				node instanceof Element && node.matches(NOT_PREVIEWED_SELECTOR)
+					? NodeFilter.FILTER_REJECT
+					: NodeFilter.FILTER_ACCEPT,
 		);
 		for (let node: Node | null = root; node; node = walker.nextNode()) {
 			if (node instanceof Text) {
-				const replaced = replace(node.data);
-				if (replaced !== node.data) node.data = replaced;
+				const text = node;
+				rewrite(text, "#text", text.data, (shown) => {
+					text.data = shown;
+				});
 				continue;
 			}
 			if (!(node instanceof Element)) continue;
+			const labelled = node;
 			for (const attribute of PREVIEWED_ATTRIBUTES) {
-				const value = node.getAttribute(attribute);
+				const value = labelled.getAttribute(attribute);
 				if (value === null) continue;
-				const replaced = replace(value);
-				if (replaced !== value) node.setAttribute(attribute, replaced);
+				rewrite(labelled, attribute, value, (shown) =>
+					labelled.setAttribute(attribute, shown),
+				);
 			}
 		}
 	};
