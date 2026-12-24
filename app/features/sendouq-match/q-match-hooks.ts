@@ -4,7 +4,7 @@ import type {
 	SendouQMatchReportedWeapons,
 } from "./api/q-match-queries";
 
-/** The match of the SendouQ match page (`queries.sqMatch`), for the page's header, banner and tabs: a store. */
+/** The match of the SendouQ match page (`queries.sqMatchDetails`), for the page's header, banner and tabs: a store. */
 export const SendouQMatchContext = createContext<Store<SendouQMatchData>>();
 
 /** The weapons reported for the match of the SendouQ match page (`queries.sqMatchReportedWeapons`). */

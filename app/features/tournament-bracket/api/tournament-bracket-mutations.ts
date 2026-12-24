@@ -63,7 +63,7 @@ import * as queries from "./tournament-bracket-queries";
 
 /** The brackets page refreshed with the tournament, what a change to a bracket touches. */
 const BRACKET_CHANGE_KEYS = [
-	queries.tournamentBracket.key,
+	queries.tournamentBracketView.key,
 	...tournamentQueries.TOURNAMENT_LAYOUT_KEYS,
 ];
 

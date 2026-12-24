@@ -90,7 +90,7 @@ export const handle: SendouRouteHandle = {
 	breadcrumb: async ({ match }) => {
 		// the page shows the query's error (a missing organization), the breadcrumb just leaves it out
 		const data = await queries
-			.organization(match.params.slug as string)
+			.organizationDetails(match.params.slug as string)
 			.catch(() => null);
 		if (!data) return [];
 
@@ -128,7 +128,7 @@ const OrganizationPageContext = createContext<OrganizationPageValue>();
 export default function TournamentOrganizationPage(
 	props: RouteProps<"/org/:slug">,
 ) {
-	const data = createMemo(() => queries.organization(props.params.slug));
+	const data = createMemo(() => queries.organizationDetails(props.params.slug));
 	// created here as the views calling them are gone once the data they change lands
 	const archive = useMutation(mutations.archiveOrganization);
 	const unarchive = useMutation(mutations.unarchiveOrganization);

@@ -17,7 +17,7 @@ import {
 import * as HelpdeskOneClick from "../HelpdeskOneClick.server";
 import * as HelpdeskRepository from "../HelpdeskRepository.server";
 import { runOneClickAction } from "./helpdesk-mutations";
-import { helpdeskPost } from "./helpdesk-queries";
+import { helpdeskPostDetails } from "./helpdesk-queries";
 
 const users = UserFactory.pool();
 // ADMIN_ID is 1 under NODE_ENV=test, so the first pool user is left out
@@ -35,7 +35,7 @@ const act = (postId: number, userId = staffId) =>
 	callMutationAnswer(() => runOneClickAction(postId), { user: userId });
 
 const readPost = (postId: number, userId: number) =>
-	readQuery(() => helpdeskPost(String(postId)), { user: userId });
+	readQuery(() => helpdeskPostDetails(String(postId)), { user: userId });
 
 const findPost = async (postId: number) =>
 	(await HelpdeskRepository.findById(postId))!;

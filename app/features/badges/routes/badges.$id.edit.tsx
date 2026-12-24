@@ -19,7 +19,7 @@ const MAX_COPIES_PER_OWNER = 100;
 
 export default function EditBadgePage(props: RouteProps<"/badges/:id/edit">) {
 	const isStaff = useHasRole("STAFF");
-	const badge = createMemo(() => queries.badge(props.params.id));
+	const badge = createMemo(() => queries.badgeDetails(props.params.id));
 	const canManageBadge = useHasPermission(badge, "MANAGE");
 
 	return (

@@ -36,7 +36,7 @@ import { organizationBySlug } from "../tournament-organization-utils.server";
 import * as queries from "./organization-queries";
 
 const ORGANIZATION_PAGE_KEYS = [
-	queries.organization.key,
+	queries.organizationDetails.key,
 	queries.organizationEvents.key,
 	queries.organizationBannedUsers.key,
 ];
@@ -235,7 +235,7 @@ export const updateIsEstablished = defineFormMutation(
 			`Organization isEstablished updated: organization=${organization.name} (${organization.id}), isEstablished=${values.isEstablished}, updated by userId=${user.id}`,
 		);
 
-		return reload({ revalidate: [queries.organization.key] });
+		return reload({ revalidate: [queries.organizationDetails.key] });
 	},
 );
 
@@ -264,10 +264,7 @@ export const leaveOrganization = defineMutation(
 		);
 
 		return reload({
-			revalidate: [
-				queries.organization.key,
-				queries.organizationBannedUsers.key,
-			],
+			revalidate: [...ORGANIZATION_PAGE_KEYS, queries.organizationEditForm.key],
 		});
 	},
 );

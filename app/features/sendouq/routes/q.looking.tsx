@@ -74,7 +74,9 @@ export default function QLookingPage() {
 	const { t } = useTranslation(["q"]);
 	const user = useUser();
 	const searchParams = useLocationSearchParams(qLookingSearchParams);
-	const data = createMemo(() => queries.sqLooking(searchParams().preview));
+	const data = createMemo(() =>
+		queries.sqLookingGroups(searchParams().preview),
+	);
 	const [joining] = useSearchParam(qLookingSearchParams, "joining");
 
 	const { status } = useGlobalStatus();
@@ -100,7 +102,7 @@ export default function QLookingPage() {
 		},
 		() => Boolean(data().ownGroup),
 	);
-	useLiveQueries([queries.sqLooking.key, queries.sqLookingChatRooms.key]);
+	useLiveQueries([queries.sqLookingGroups.key, queries.sqLookingChatRooms.key]);
 
 	const wasTryingToJoinAnotherTeam = () => joining();
 

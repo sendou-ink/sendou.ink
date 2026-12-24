@@ -28,7 +28,7 @@ import { translateLanguageSearchParams } from "../translate-search-params";
 import styles from "./translate.$language.module.css";
 
 type TranslatableLanguageData = Awaited<
-	ReturnType<typeof queries.translatableLanguage>
+	ReturnType<typeof queries.languageTranslationProgress>
 >;
 
 export type TranslateLanguageOutletContext = {
@@ -53,7 +53,7 @@ export default function TranslateLanguageLayout(
 	props: RouteProps<"/translate/:language">,
 ) {
 	const translatable = createMemo(() =>
-		queries.translatableLanguage(props.params.language),
+		queries.languageTranslationProgress(props.params.language),
 	);
 	const catalog = createMemo(() =>
 		queries.translationCatalog(props.params.language),

@@ -41,7 +41,7 @@ const groupChatRoomId = async (groupId: number) =>
 	).chatRoomId;
 
 const loadAs = (userId: number, matchId: number) =>
-	readQuery(() => queries.sqMatch(String(matchId)), { user: userId });
+	readQuery(() => queries.sqMatchDetails(String(matchId)), { user: userId });
 
 const chatRoomsOf = (userId: number, matchId: number) =>
 	readQuery(() => queries.sqMatchChatRooms(String(matchId)), {
@@ -107,7 +107,7 @@ describe("sqMatchChatRooms", () => {
 	});
 });
 
-describe("sqMatch", () => {
+describe("sqMatchDetails", () => {
 	test("is a 404 for a match that doesn't exist", async () => {
 		const status = await loadAs(staffId(), 999_999).then(
 			() => null,

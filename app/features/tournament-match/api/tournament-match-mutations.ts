@@ -132,7 +132,7 @@ export const reportScore = defineMutation(
 
 			return reload({
 				revalidate: [
-					queries.tournamentMatch.key,
+					queries.tournamentMatchDetails.key,
 					queries.tournamentMatchReportedWeapons.key,
 					...(bracketProgressed
 						? [tournamentQueries.tournamentBracketsState.key]
@@ -179,7 +179,7 @@ export const setActiveRoster = defineMutation(
 			// the active rosters are the tournament's, read by the layout
 			return reload({
 				revalidate: [
-					queries.tournamentMatch.key,
+					queries.tournamentMatchDetails.key,
 					tournamentQueries.tournamentLayout.key,
 				],
 			});
@@ -275,7 +275,7 @@ export const undoReportScore = defineMutation(
 
 			return reload({
 				revalidate: [
-					queries.tournamentMatch.key,
+					queries.tournamentMatchDetails.key,
 					tournamentQueries.tournamentBracketsState.key,
 				],
 			});
@@ -372,7 +372,7 @@ export const updateReportedScore = defineMutation(
 				{ saved: true },
 				{
 					revalidate: [
-						queries.tournamentMatch.key,
+						queries.tournamentMatchDetails.key,
 						...tournamentQueries.TOURNAMENT_LAYOUT_KEYS,
 					],
 				},
@@ -654,7 +654,7 @@ export const reopenMatch = defineMutation(
 
 			return reload({
 				revalidate: [
-					queries.tournamentMatch.key,
+					queries.tournamentMatchDetails.key,
 					...tournamentQueries.TOURNAMENT_LAYOUT_KEYS,
 				],
 			});
@@ -724,7 +724,7 @@ export const endSet = defineMutation(endSetSchema, async (input, { user }) =>
 
 		return reload({
 			revalidate: [
-				queries.tournamentMatch.key,
+				queries.tournamentMatchDetails.key,
 				queries.tournamentMatchReportedWeapons.key,
 				tournamentQueries.tournamentBracketsState.key,
 			],
@@ -1056,7 +1056,7 @@ export const clearToRequest = defineMutation(
 			// the helpdesk tab's count of the layout
 			return reload({
 				revalidate: [
-					queries.tournamentMatch.key,
+					queries.tournamentMatchDetails.key,
 					tournamentQueries.tournamentLayout.key,
 				],
 			});
@@ -1192,7 +1192,7 @@ async function afterMatchChange(
 }
 
 function matchRefreshed() {
-	return reload({ revalidate: [queries.tournamentMatch.key] });
+	return reload({ revalidate: [queries.tournamentMatchDetails.key] });
 }
 
 function reportedWeaponsRefreshed() {

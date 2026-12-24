@@ -21,7 +21,7 @@ import {
 import type { tournamentOrganizationSearchParams } from "../tournament-organization-search-params";
 import { organizationBySlug } from "../tournament-organization-utils.server";
 
-type OrganizationData = Awaited<ReturnType<typeof organization>>;
+type OrganizationData = Awaited<ReturnType<typeof organizationDetails>>;
 
 export type ActiveOrganizationData = Extract<
 	OrganizationData,
@@ -45,7 +45,7 @@ export type OrganizationSearchParams = SearchParamsValues<
 >;
 
 /** The organization of `/org/:slug`, only its name and avatar when it is archived. */
-export const organization = query(async (slug: string) => {
+export const organizationDetails = query(async (slug: string) => {
 	"use server";
 
 	const org = await organizationBySlug(slug, {
@@ -71,7 +71,7 @@ export const organization = query(async (slug: string) => {
 		),
 		trophies: await TrophyRepository.findByOrganizationId(org.id),
 	};
-}, "organization");
+}, "organizationDetails");
 
 /**
  * The events the organization page lists: those of the month viewed (the current one by default), or of the series

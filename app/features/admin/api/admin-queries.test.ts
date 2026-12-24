@@ -102,10 +102,10 @@ describe("siteHelpdeskInbox", () => {
 	});
 });
 
-describe("siteHelpdeskInboxChatRooms", () => {
+describe("siteHelpdeskChatRooms", () => {
 	const roomIds = async (postId: number | null, user: TestUser) =>
 		(
-			await readQuery(() => queries.siteHelpdeskInboxChatRooms(postId), {
+			await readQuery(() => queries.siteHelpdeskChatRooms(postId), {
 				user,
 			})
 		).map((entry) => entry.room.id);

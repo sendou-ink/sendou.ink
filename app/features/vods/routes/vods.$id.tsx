@@ -46,7 +46,9 @@ export const handle: SendouRouteHandle = {
 	i18n: ["vods"],
 	breadcrumb: async ({ match }) => {
 		// the page shows the query's error (a missing VoD), the breadcrumbs just leave it out
-		const vod = await queries.vod(match.params.id as string).catch(() => null);
+		const vod = await queries
+			.vodDetails(match.params.id as string)
+			.catch(() => null);
 		if (!vod) return [];
 
 		return [
@@ -67,7 +69,7 @@ export const handle: SendouRouteHandle = {
 export default function VodPage(props: RouteProps<"/vods/:id">) {
 	const [start, setStart] = useSearchParam(vodsVodSearchParams, "start");
 	const [autoplay, setAutoplay] = createSignal(false);
-	const vod = createMemo(() => queries.vod(props.params.id));
+	const vod = createMemo(() => queries.vodDetails(props.params.id));
 	const deleteVod = useMutation(mutations.deleteVod);
 	const { t } = useTranslation(["common", "vods"]);
 	const user = useUser();

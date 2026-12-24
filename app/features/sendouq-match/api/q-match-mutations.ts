@@ -579,7 +579,10 @@ function broadcastMatchUpdate(match: MatchById) {
 /** The match refreshed with its reported weapons, which a map's report (a scanned match linking) or undo changes. */
 function matchRefreshed() {
 	return reload({
-		revalidate: [queries.sqMatch.key, queries.sqMatchReportedWeapons.key],
+		revalidate: [
+			queries.sqMatchDetails.key,
+			queries.sqMatchReportedWeapons.key,
+		],
 	});
 }
 
@@ -590,7 +593,7 @@ function matchRefreshed() {
 function matchAndChatRoomsRefreshed() {
 	return reload({
 		revalidate: [
-			queries.sqMatch.key,
+			queries.sqMatchDetails.key,
 			queries.sqMatchReportedWeapons.key,
 			queries.sqMatchChatRooms.key,
 			sqQueries.sqStreams.key,

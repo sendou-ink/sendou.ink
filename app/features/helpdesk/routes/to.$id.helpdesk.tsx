@@ -32,10 +32,10 @@ export default function TournamentHelpdeskPage(
 	useMetaTags(() => ({ title: "Helpdesk" }));
 	const inboxParams = useLocationSearchParams(helpdeskInboxSearchParams);
 	const data = createMemo(() =>
-		queries.tournamentHelpdesk(props.params.id, inboxParams()),
+		queries.tournamentHelpdeskInbox(props.params.id, inboxParams()),
 	);
 	useLiveQueries([
-		queries.tournamentHelpdesk.key,
+		queries.tournamentHelpdeskInbox.key,
 		queries.tournamentHelpdeskChatRooms.key,
 	]);
 

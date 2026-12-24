@@ -173,7 +173,7 @@ test.describe("Auth", () => {
 		await new SettingsPage(page).goto();
 		const viewerDataResponse = waitForServerFunctionResponse(
 			page,
-			"viewerWeaponPool",
+			"ownWeaponPool",
 		);
 		await new SideNav(page).goHome();
 		const viewerData = await viewerDataResponse;

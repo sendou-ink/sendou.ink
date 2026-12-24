@@ -17,7 +17,7 @@ const submitVotes = (votes: PlusVoteFromFE[]) =>
 	}) as Promise<Response>;
 
 const plusVoting = () =>
-	readQuery(() => queries.plusVoting(), { user: voterId() });
+	readQuery(() => queries.plusVotingStatus(), { user: voterId() });
 
 describe("submitVotes", () => {
 	beforeEach(async () => {

@@ -24,7 +24,7 @@ export default function BuildsPage() {
 	const { t } = useTranslation(["common", "weapons", "builds"]);
 	const weapons = createMemo(() => queries.weaponsWithBuildCount());
 	const weaponPoolIds = createMemo(() =>
-		weaponLandingQueries.viewerWeaponPoolSplIds(),
+		weaponLandingQueries.ownPoolWeaponIds(),
 	);
 
 	useMetaTags(() => ({

@@ -29,7 +29,7 @@ export const showcaseTournaments = query(async () => {
 }, "showcaseTournaments");
 
 /** The latest sendou.ink updates posted on Bluesky. */
-export const changelog = query(async () => {
+export const latestChangelog = query(async () => {
 	"use server";
 
 	const items = await cachified({
@@ -45,7 +45,7 @@ export const changelog = query(async () => {
 	return respond(items, {
 		headers: { "Cache-Control": FRONT_PAGE_CACHE_CONTROL },
 	});
-}, "changelog");
+}, "latestChangelog");
 
 /** The top players and teams of the current (or last) SendouQ season's leaderboards. */
 export const topLeaderboards = query(async () => {
@@ -67,7 +67,7 @@ export const splatoonRotations = query(async () => {
 }, "splatoonRotations");
 
 /** The weapons of the viewer's match profile, `null` when logged out or none picked. */
-export const viewerWeaponPool = query(async () => {
+export const ownWeaponPool = query(async () => {
 	"use server";
 
 	const user = getUser();
@@ -77,7 +77,7 @@ export const viewerWeaponPool = query(async () => {
 		(await MatchProfileRepository.findSettingsByUserId(user.id)).weaponPool ??
 		null
 	);
-}, "viewerWeaponPool");
+}, "ownWeaponPool");
 
 export interface LeaderboardEntry {
 	name: string;

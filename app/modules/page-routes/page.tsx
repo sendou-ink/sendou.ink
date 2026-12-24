@@ -53,7 +53,7 @@ interface PageOptions {
 	pattern: string;
 	module: LazyRouteModule;
 	component: PageComponent;
-	/** Starts the queries the page reads (`void queries.vod(params.id)`) on navigation and link intent, alongside its module. */
+	/** Starts the queries the page reads (`void queries.vodDetails(params.id)`) on navigation and link intent, alongside its module. */
 	preload?: RoutePreloadFunc;
 	/**
 	 * Reads the chat rooms the page surfaces (`queries.x(params.id)`), preloaded with the page. Read by the chat outside

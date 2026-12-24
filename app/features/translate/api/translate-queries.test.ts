@@ -18,10 +18,10 @@ const translationEntries = (
 		}),
 	);
 
-describe("translatableLanguage", () => {
+describe("languageTranslationProgress", () => {
 	test("sums the progress of the namespaces to the language's", async () => {
 		const { progress, namespaces } = await readQuery(() =>
-			queries.translatableLanguage(LANGUAGE),
+			queries.languageTranslationProgress(LANGUAGE),
 		);
 
 		expect(namespaces.reduce((sum, { total }) => sum + total, 0)).toBe(
@@ -34,7 +34,7 @@ describe("translatableLanguage", () => {
 		{ why: "English, which is translated from", language: "en" },
 	])("is not found for $why", async ({ language }) => {
 		await expect(
-			readQuery(() => queries.translatableLanguage(language)),
+			readQuery(() => queries.languageTranslationProgress(language)),
 		).rejects.toMatchObject({ status: 404 });
 	});
 });

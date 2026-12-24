@@ -18,7 +18,7 @@ import * as SendouQMatch from "../core/SendouQMatch";
 import * as ReportedWeaponRepository from "../ReportedWeaponRepository.server";
 import * as SQMatchRepository from "../SQMatchRepository.server";
 
-export type SendouQMatchData = Awaited<ReturnType<typeof sqMatch>>;
+export type SendouQMatchData = Awaited<ReturnType<typeof sqMatchDetails>>;
 
 export type SendouQMatchReportedWeapons = Awaited<
 	ReturnType<typeof sqMatchReportedWeapons>
@@ -30,7 +30,7 @@ export type SendouQMatchReportedWeapons = Awaited<
  * viewer's group can still requeue.
  * Viewing it resolves a player's new match notification. Its reported weapons are {@link sqMatchReportedWeapons}.
  */
-export const sqMatch = query(async (matchId: string) => {
+export const sqMatchDetails = query(async (matchId: string) => {
 	"use server";
 
 	const user = getUser();
@@ -83,7 +83,7 @@ export const sqMatch = query(async (matchId: string) => {
 				),
 		isOffSeason: Seasons.current() === null,
 	};
-}, "sqMatch");
+}, "sqMatchDetails");
 
 /** The weapons the players reported for the maps of the `/q/match/:id` page's match, `null` when none. */
 export const sqMatchReportedWeapons = query(async (matchId: string) => {

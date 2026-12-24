@@ -404,7 +404,7 @@ export async function qMatchPage(matchId: number) {
 	const id = String(matchId);
 
 	return {
-		...(await readQuery(() => sendouqMatchQueries.sqMatch(id))),
+		...(await readQuery(() => sendouqMatchQueries.sqMatchDetails(id))),
 		reportedWeapons: await readQuery(() =>
 			sendouqMatchQueries.sqMatchReportedWeapons(id),
 		),
@@ -420,7 +420,9 @@ export async function tournamentMatchPage(
 	const mid = String(matchId);
 
 	return {
-		...(await readQuery(() => tournamentMatchQueries.tournamentMatch(id, mid))),
+		...(await readQuery(() =>
+			tournamentMatchQueries.tournamentMatchDetails(id, mid),
+		)),
 		reportedWeapons: await readQuery(() =>
 			tournamentMatchQueries.tournamentMatchReportedWeapons(id, mid),
 		),

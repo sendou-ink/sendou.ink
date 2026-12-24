@@ -186,7 +186,7 @@ function Helpdesk() {
 	useEventsTopic(() => SITE_HELPDESK_INBOX_CHANNEL);
 	useLiveQueries([
 		queries.siteHelpdeskInbox.key,
-		queries.siteHelpdeskInboxChatRooms.key,
+		queries.siteHelpdeskChatRooms.key,
 		queries.adminPage.key,
 	]);
 

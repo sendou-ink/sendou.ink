@@ -61,7 +61,10 @@ const readHelpdeskPost = async (postId: string) => {
 };
 
 /** A request of the site helpdesk for who may view it. A tournament's redirects to its page there. */
-export const helpdeskPost = query(readHelpdeskPost, "helpdeskPost");
+export const helpdeskPostDetails = query(
+	readHelpdeskPost,
+	"helpdeskPostDetails",
+);
 
 const readHelpdeskPostChatRooms = async (postId: string) => {
 	"use server";
@@ -76,7 +79,7 @@ const readHelpdeskPostChatRooms = async (postId: string) => {
 	return RouteChatRooms.resolve(user, loaded.chatRoomInputs);
 };
 
-/** The chat rooms of {@link helpdeskPost}, for the chat. None when there is no such request. */
+/** The chat rooms of {@link helpdeskPostDetails}, for the chat. None when there is no such request. */
 export const helpdeskPostChatRooms = query(
 	readHelpdeskPostChatRooms,
 	"helpdeskPostChatRooms",

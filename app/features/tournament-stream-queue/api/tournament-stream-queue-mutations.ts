@@ -46,7 +46,7 @@ import * as queries from "./tournament-stream-queue-queries";
 const STREAM_QUEUE_KEYS = [
 	queries.tournamentAdminStream.key,
 	queries.streamQueueBoard.key,
-	tournamentMatchQueries.tournamentMatch.key,
+	tournamentMatchQueries.tournamentMatchDetails.key,
 	...tournamentQueries.TOURNAMENT_LAYOUT_KEYS,
 	broadcastCastQueries.broadcastDashboard.key,
 ];

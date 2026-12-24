@@ -24,7 +24,7 @@ import { SUSPENDED_PAGE } from "~/utils/urls";
 import * as HelpdeskRepository from "../HelpdeskRepository.server";
 import { helpdeskPostPage } from "../helpdesk-urls";
 import * as mutations from "./helpdesk-mutations";
-import { helpdeskPost, helpdeskPostChatRooms } from "./helpdesk-queries";
+import { helpdeskPostChatRooms, helpdeskPostDetails } from "./helpdesk-queries";
 
 vi.mock("~/features/img-upload/s3.server", () => ({
 	uploadImmutableToS3: vi.fn(),
@@ -60,7 +60,7 @@ const addNote = (
 		{ user },
 	);
 const readPost = ({ user, id = postId }: { user?: number; id?: number }) =>
-	readQuery(() => helpdeskPost(String(id)), { user, url: pageOf(id) });
+	readQuery(() => helpdeskPostDetails(String(id)), { user, url: pageOf(id) });
 const readChatRooms = ({ user }: { user: number }) =>
 	readQuery(() => helpdeskPostChatRooms(String(postId)), { user });
 const pageOf = (id: number) => helpdeskPostPage(id);

@@ -19,8 +19,11 @@ export const handle: SendouRouteHandle = {
 export default function HelpdeskPostPage(props: RouteProps<"/helpdesk/:id">) {
 	useMetaTags(() => ({ title: "Helpdesk request" }));
 	const { t } = useTranslation(["helpdesk"]);
-	const detail = createMemo(() => queries.helpdeskPost(props.params.id));
-	useLiveQueries([queries.helpdeskPost.key, queries.helpdeskPostChatRooms.key]);
+	const detail = createMemo(() => queries.helpdeskPostDetails(props.params.id));
+	useLiveQueries([
+		queries.helpdeskPostDetails.key,
+		queries.helpdeskPostChatRooms.key,
+	]);
 	const canHandle = useHasPermission(() => detail().post, "HANDLE");
 
 	return (

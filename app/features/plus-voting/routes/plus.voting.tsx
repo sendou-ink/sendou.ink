@@ -24,7 +24,7 @@ type TimeInfoData = Extract<queries.PlusVotingData, { type: "timeInfo" }>;
 type VotingData = Extract<queries.PlusVotingData, { type: "voting" }>;
 
 export default function PlusVotingPage() {
-	const data = createMemo(() => queries.plusVoting());
+	const data = createMemo(() => queries.plusVotingStatus());
 	const submitVotes = useMutation(mutations.submitVotes);
 
 	useMetaTags(() => ({

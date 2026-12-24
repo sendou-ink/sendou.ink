@@ -47,7 +47,7 @@ import {
 } from "../tournament-matches-search-params";
 
 export type TournamentMatchQueryData = Awaited<
-	ReturnType<typeof tournamentMatch>
+	ReturnType<typeof tournamentMatchDetails>
 >;
 
 export type TournamentMatchReportedWeapons = Awaited<
@@ -67,7 +67,7 @@ const WEEK_SECONDS = 7 * 24 * 60 * 60;
  * viewer's station and league scheduling notifications of the set. Its reported weapons are
  * {@link tournamentMatchReportedWeapons}, its chat rooms {@link tournamentMatchChatRooms}.
  */
-export const tournamentMatch = query(
+export const tournamentMatchDetails = query(
 	async (tournamentId: string, matchId: string) => {
 		"use server";
 
@@ -304,7 +304,7 @@ export const tournamentMatch = query(
 			})),
 		};
 	},
-	"tournamentMatch",
+	"tournamentMatchDetails",
 );
 
 /** The weapons the players reported for the maps of the `/to/:id/matches/:mid` page's set, `null` when none. */

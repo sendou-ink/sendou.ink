@@ -120,7 +120,7 @@ export function fieldErrors(errors: FieldErrors) {
  * return refreshedOnConflict(async () => {
  * 	await SQGroupRepository.leaveGroup(user.id);
  * 	return redirect(SENDOUQ_PAGE);
- * }, () => reload({ revalidate: [queries.sqLooking.key] }));
+ * }, () => reload({ revalidate: [queries.sqLookingGroups.key] }));
  */
 export async function refreshedOnConflict<T>(
 	run: () => Promise<T>,

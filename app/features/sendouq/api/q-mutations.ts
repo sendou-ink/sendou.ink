@@ -590,7 +590,7 @@ export const confirmReady = defineMutation(v.void(), async (_, { user }) => {
 		if (matchId) {
 			return redirect(sendouQMatchPage(matchId), {
 				revalidate: [
-					matchQueries.sqMatch.key,
+					matchQueries.sqMatchDetails.key,
 					matchQueries.sqMatchReportedWeapons.key,
 					matchQueries.sqMatchChatRooms.key,
 					queries.sqStreams.key,
@@ -616,25 +616,27 @@ async function validateCanJoinQ(user: AuthenticatedUser) {
 
 /**
  * Runs `handler` with the viewer's group when it is in the looking pool. A page out of date (no such group, or a
- * request of another group winning a race) only has the looking page refreshed, as `handler` does too when what
- * it was asked to do no longer applies.
+ * request of another group winning a race) only has the looking page refreshed, its chat room too as the group may
+ * have merged into another. When what it was asked to do no longer applies `handler` refreshes just the groups.
  */
 async function inLookingPool<T>(
 	user: AuthenticatedUser,
 	handler: (ownGroup: SQOwnGroup) => Promise<T>,
 ) {
-	const ownGroup = SendouQ.findOwnGroup(user.id);
-	if (!ownGroup || !isInLookingPool(ownGroup)) return lookingRefreshed();
+	const outdated = () => reload({ revalidate: lookingKeys() });
 
-	return refreshedOnConflict(() => handler(ownGroup), lookingRefreshed);
+	const ownGroup = SendouQ.findOwnGroup(user.id);
+	if (!ownGroup || !isInLookingPool(ownGroup)) return outdated();
+
+	return refreshedOnConflict(() => handler(ownGroup), outdated);
 }
 
 function lookingKeys() {
-	return [queries.sqLooking.key, queries.sqLookingChatRooms.key];
+	return [queries.sqLookingGroups.key, queries.sqLookingChatRooms.key];
 }
 
 function lookingRefreshed() {
-	return reload({ revalidate: [queries.sqLooking.key] });
+	return reload({ revalidate: [queries.sqLookingGroups.key] });
 }
 
 /** The page of the viewer's group refreshed, preparing or looking: the components acting on the group appear on both. */

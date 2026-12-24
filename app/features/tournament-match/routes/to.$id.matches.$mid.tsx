@@ -23,7 +23,7 @@ export default function TournamentMatchPage(
 ) {
 	const tournament = useTournament();
 	const matchData = createMemo(() =>
-		queries.tournamentMatch(props.params.id, props.params.mid),
+		queries.tournamentMatchDetails(props.params.id, props.params.mid),
 	);
 	const reportedWeapons = createMemo(() =>
 		queries.tournamentMatchReportedWeapons(props.params.id, props.params.mid),
@@ -35,7 +35,7 @@ export default function TournamentMatchPage(
 
 	// the chat rooms too: the set's opens once both of its teams are known
 	useLiveQueries([
-		queries.tournamentMatch.key,
+		queries.tournamentMatchDetails.key,
 		queries.tournamentMatchReportedWeapons.key,
 		queries.tournamentMatchChatRooms.key,
 	]);

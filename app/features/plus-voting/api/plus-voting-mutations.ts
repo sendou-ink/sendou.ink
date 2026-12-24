@@ -66,7 +66,7 @@ export const submitVotes = defineMutation(
 			type: "PLUS_VOTING_STARTED",
 		});
 
-		return reload({ revalidate: [queries.plusVoting.key] });
+		return reload({ revalidate: [queries.plusVotingStatus.key] });
 	},
 );
 

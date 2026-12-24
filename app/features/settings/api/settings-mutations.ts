@@ -140,8 +140,8 @@ export const updateMatchProfile = defineFormMutation(
 				queries.matchProfile.key,
 				lfgQueries.lfgPosts.key,
 				lfgQueries.lfgPostForm.key,
-				frontPageQueries.viewerWeaponPool.key,
-				weaponLandingQueries.viewerWeaponPoolSplIds.key,
+				frontPageQueries.ownWeaponPool.key,
+				weaponLandingQueries.ownPoolWeaponIds.key,
 				rootQueries.viewer.key,
 			],
 		});

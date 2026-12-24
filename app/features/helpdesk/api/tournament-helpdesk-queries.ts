@@ -22,7 +22,7 @@ import {
 import { helpdeskPostPageOf, tournamentHelpdeskPage } from "../helpdesk-urls";
 
 export type TournamentHelpdeskData = Awaited<
-	ReturnType<typeof tournamentHelpdesk>
+	ReturnType<typeof tournamentHelpdeskInbox>
 >;
 
 /**
@@ -30,7 +30,7 @@ export type TournamentHelpdeskData = Awaited<
  * redirects) with the open requests for a TO, for others the requests they or their team filed. A 404 when the
  * tournament's helpdesk is off.
  */
-export const tournamentHelpdesk = query(
+export const tournamentHelpdeskInbox = query(
 	async (
 		tournamentIdParam: string,
 		inboxParams: SearchParamsValues<typeof helpdeskInboxSearchParams.shape>,
@@ -104,7 +104,7 @@ export const tournamentHelpdesk = query(
 			})),
 		};
 	},
-	"tournamentHelpdesk",
+	"tournamentHelpdeskInbox",
 );
 
 /** The note, the categories and the requester's team of the tournament's new request form, or why they can't file one. */

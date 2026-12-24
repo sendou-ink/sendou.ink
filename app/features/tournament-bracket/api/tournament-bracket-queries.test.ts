@@ -16,7 +16,7 @@ const DEFAULT_VIEW = { idx: null, group: null, division: null };
 
 const tournamentBracketOf = (tournamentId: number) =>
 	readQuery(() =>
-		queries.tournamentBracket(String(tournamentId), DEFAULT_VIEW),
+		queries.tournamentBracketView(String(tournamentId), DEFAULT_VIEW),
 	);
 
 /** Where the query redirected to, `null` when it answered. */
@@ -84,7 +84,7 @@ describe("tournamentBracket matchStations", () => {
 	});
 });
 
-describe("tournamentBracket", () => {
+describe("tournamentBracketView", () => {
 	beforeEach(async () => {
 		await users.create(5);
 	});
@@ -107,7 +107,7 @@ describe("tournamentBracket", () => {
 		});
 
 		const data = await readQuery(() =>
-			queries.tournamentBracket(String(league.id), {
+			queries.tournamentBracketView(String(league.id), {
 				...DEFAULT_VIEW,
 				division: 1,
 			}),

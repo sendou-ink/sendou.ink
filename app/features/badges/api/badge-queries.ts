@@ -3,7 +3,7 @@ import { notFoundIfNullish, parseParams } from "~/utils/remix.server";
 import { idObject } from "~/utils/schema";
 import * as BadgeRepository from "../BadgeRepository.server";
 
-export type BadgeData = Awaited<ReturnType<typeof badge>>;
+export type BadgeData = Awaited<ReturnType<typeof badgeDetails>>;
 
 /** Every badge, for the list of `/badges`. */
 export const badges = query(async () => {
@@ -13,10 +13,10 @@ export const badges = query(async () => {
 }, "badges");
 
 /** The badge of `/badges/:id` with its author, managers and owners. */
-export const badge = query(async (badgeId: string) => {
+export const badgeDetails = query(async (badgeId: string) => {
 	"use server";
 
 	const { id } = parseParams({ params: { id: badgeId }, schema: idObject });
 
 	return notFoundIfNullish(await BadgeRepository.findById(id));
-}, "badge");
+}, "badgeDetails");

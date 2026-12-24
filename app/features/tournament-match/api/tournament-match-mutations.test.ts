@@ -39,7 +39,7 @@ const UNPLAYABLE_SET_ERROR =
 
 /** What a game report leaving the set going has the page refetch. */
 const MATCH_RESULTS_CHANGED = [
-	queries.tournamentMatch.key,
+	queries.tournamentMatchDetails.key,
 	queries.tournamentMatchReportedWeapons.key,
 ];
 /** What a game report ending the set has the page refetch: the brackets' state too. */
@@ -56,7 +56,7 @@ type MatchRef = { tournamentId: number; matchId: number };
 
 const loadMatch = ({ tournamentId, matchId }: MatchRef) =>
 	readQuery(() =>
-		queries.tournamentMatch(String(tournamentId), String(matchId)),
+		queries.tournamentMatchDetails(String(tournamentId), String(matchId)),
 	);
 
 /** For the LAN, league and helpdesk tournaments, the first one their organizer (and as the first user created, the admin). */
@@ -670,7 +670,7 @@ describe("setActiveRoster", () => {
 		const res = await setActiveRoster({ roster, user: poolCaptainId() });
 
 		expect(revalidatedQueries(res)).toEqual([
-			queries.tournamentMatch.key,
+			queries.tournamentMatchDetails.key,
 			tournamentQueries.tournamentLayout.key,
 		]);
 		const team = await db
@@ -761,7 +761,9 @@ describe("banPick", () => {
 		test("lets a team member who is not the captain ban", async () => {
 			const res = await ban(banningTeamMemberId);
 
-			expect(revalidatedQueries(res)).toEqual([queries.tournamentMatch.key]);
+			expect(revalidatedQueries(res)).toEqual([
+				queries.tournamentMatchDetails.key,
+			]);
 
 			const data = await loadMatch(pickBanMatch);
 			expect(data.pickBanEvents.length).toBe(1);
@@ -799,7 +801,9 @@ describe("banPick", () => {
 			const res = await ban(banningTeamMemberId, { mapListIndex: 1 });
 
 			// just refreshes the page
-			expect(revalidatedQueries(res)).toEqual([queries.tournamentMatch.key]);
+			expect(revalidatedQueries(res)).toEqual([
+				queries.tournamentMatchDetails.key,
+			]);
 			const data = await loadMatch(pickBanMatch);
 			expect(data.pickBanEvents.length).toBe(1);
 		});
@@ -1059,7 +1063,9 @@ describe("requestTo", () => {
 		const response = await requestTo(match, opponentId);
 
 		// just refreshes the page
-		expect(revalidatedQueries(response)).toEqual([queries.tournamentMatch.key]);
+		expect(revalidatedQueries(response)).toEqual([
+			queries.tournamentMatchDetails.key,
+		]);
 		expect(await openToRequest(matchId)).toMatchObject({
 			tournamentTeamId: teamId,
 		});

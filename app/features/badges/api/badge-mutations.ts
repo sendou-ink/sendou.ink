@@ -21,7 +21,7 @@ import * as queries from "./badge-queries";
 
 const BADGE_KEYS = [
 	queries.badges.key,
-	queries.badge.key,
+	queries.badgeDetails.key,
 	userPageQueries.userWidgets.key,
 ];
 

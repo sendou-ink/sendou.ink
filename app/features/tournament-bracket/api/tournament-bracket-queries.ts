@@ -26,7 +26,7 @@ import { tournamentBracketsPage } from "../tournament-bracket-urls";
 import { showsOneGroupAtATime } from "../tournament-bracket-utils";
 
 export type TournamentBracketData = Awaited<
-	ReturnType<typeof tournamentBracket>
+	ReturnType<typeof tournamentBracketView>
 >;
 
 export type TournamentFinalizeData = Awaited<
@@ -38,7 +38,7 @@ export type TournamentFinalizeData = Awaited<
  * the others are represented by the layout's bracket state. A league shows one division (`view.division`), without
  * one the divisions page is shown instead. Viewing it resolves the viewer's notification of the bracket starting.
  */
-export const tournamentBracket = query(
+export const tournamentBracketView = query(
 	async (tournamentId: string, view: TournamentBracketsView) => {
 		"use server";
 
@@ -92,7 +92,7 @@ export const tournamentBracket = query(
 			matchStations: await resolveMatchStations(tournament, bracket),
 		};
 	},
-	"tournamentBracket",
+	"tournamentBracketView",
 );
 
 /**

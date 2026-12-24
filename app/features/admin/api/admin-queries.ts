@@ -115,22 +115,19 @@ export const siteHelpdeskInbox = query(
 );
 
 /** The chat rooms of the post shown beside the site helpdesk's inbox, for the chat. None when there is no such post. */
-export const siteHelpdeskInboxChatRooms = query(
-	async (postId: number | null) => {
-		"use server";
+export const siteHelpdeskChatRooms = query(async (postId: number | null) => {
+	"use server";
 
-		const parsedPostId = v.safeParse(id, postId);
-		const user = getStaffUser();
-		if (!parsedPostId.success || !user) return [];
+	const parsedPostId = v.safeParse(id, postId);
+	const user = getStaffUser();
+	if (!parsedPostId.success || !user) return [];
 
-		return HelpdeskInbox.chatRoomsOf({
-			postId: parsedPostId.output,
-			user,
-			tournamentId: null,
-		});
-	},
-	"siteHelpdeskInboxChatRooms",
-);
+	return HelpdeskInbox.chatRoomsOf({
+		postId: parsedPostId.output,
+		user,
+		tournamentId: null,
+	});
+}, "siteHelpdeskChatRooms");
 
 /** The season's most nominated users in SendouQ cancels and the latest cancels, `null` for a viewer who isn't staff. */
 export const seasonCancels = query(async () => {

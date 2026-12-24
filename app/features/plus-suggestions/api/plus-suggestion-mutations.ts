@@ -33,7 +33,7 @@ import * as queries from "./plus-suggestion-queries";
 // someone who can't suggest anymore
 const SUGGESTION_KEYS = [
 	queries.plusSuggestions.key,
-	plusVotingQueries.plusVoting.key,
+	plusVotingQueries.plusVotingStatus.key,
 ];
 
 const DELETED_SUGGESTION_KEYS = [

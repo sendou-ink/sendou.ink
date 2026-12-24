@@ -30,7 +30,7 @@ const loadMatch = (
 	{ user }: { user?: number } = {},
 ) =>
 	readQuery(
-		() => queries.tournamentMatch(String(tournamentId), String(matchId)),
+		() => queries.tournamentMatchDetails(String(tournamentId), String(matchId)),
 		{ user },
 	);
 
@@ -45,7 +45,7 @@ const createTournamentTeam = (
 		{ isCheckedIn: true },
 	);
 
-describe("tournamentMatch", () => {
+describe("tournamentMatchDetails", () => {
 	describe("of a set of two teams", () => {
 		beforeEach(async () => {
 			page = await startMatchOfAdminTeam(players, 11);

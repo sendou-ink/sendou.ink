@@ -16,8 +16,8 @@ export const weaponsWithKit = query(async () => {
 }, "weaponsWithKit");
 
 /** The logged in viewer's weapon pool as canonical weapon ids, empty when logged out. */
-export const viewerWeaponPoolSplIds = query(async () => {
+export const ownPoolWeaponIds = query(async () => {
 	"use server";
 
 	return viewerWeaponPoolIds();
-}, "viewerWeaponPoolSplIds");
+}, "ownPoolWeaponIds");

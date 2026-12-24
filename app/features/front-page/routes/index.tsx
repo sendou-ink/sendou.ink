@@ -396,7 +396,7 @@ const DISCOVER_EXCLUDED_ITEMS = new Set(["settings", "luti"]);
 
 function DiscoverFeatures() {
 	const { t } = useTranslation(["front", "common"]);
-	const weaponPool = createMemo(() => queries.viewerWeaponPool());
+	const weaponPool = createMemo(() => queries.ownWeaponPool());
 
 	const filteredNavItems = navItems.filter(
 		(item) => !DISCOVER_EXCLUDED_ITEMS.has(item.name),
@@ -443,7 +443,7 @@ function DiscoverFeatures() {
 
 function ChangelogList() {
 	const { t } = useTranslation(["front"]);
-	const changelog = createMemo(() => queries.changelog());
+	const changelog = createMemo(() => queries.latestChangelog());
 
 	return (
 		<Show when={changelog().length > 0}>

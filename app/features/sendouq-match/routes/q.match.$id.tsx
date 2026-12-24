@@ -30,13 +30,17 @@ export const handle: SendouRouteHandle = {
 };
 
 export default function SendouQMatchPage(props: RouteProps<"/q/match/:id">) {
-	const [data] = createStore(() => queries.sqMatch(props.params.id));
+	const [data] = createStore(() => queries.sqMatchDetails(props.params.id));
 	const reportedWeapons = createMemo(() =>
 		queries.sqMatchReportedWeapons(props.params.id),
 	);
 	// the page's updates are broadcast to its chat room, subscribed to by the chat
 	// provider via the page's chatRooms rather than by a topic of our own
-	useLiveQueries([queries.sqMatch.key, queries.sqMatchReportedWeapons.key]);
+	useLiveQueries([
+		queries.sqMatchDetails.key,
+		queries.sqMatchReportedWeapons.key,
+		queries.sqMatchChatRooms.key,
+	]);
 	const matchUserCards = useUserCards(() =>
 		matchMembers(data.match).map((member) => member.id),
 	);

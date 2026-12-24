@@ -25,19 +25,22 @@ export const translatableLanguages = query(async () => {
 }, "translatableLanguages");
 
 /** The language of `/translate/:language`: its translation progress, as a whole and by namespace. */
-export const translatableLanguage = query(async (languageCode: string) => {
-	"use server";
+export const languageTranslationProgress = query(
+	async (languageCode: string) => {
+		"use server";
 
-	const language = parsedLanguage(languageCode);
-	const units = TranslationCatalog.units(language);
-	const translations = TranslationCatalog.translations(language);
+		const language = parsedLanguage(languageCode);
+		const units = TranslationCatalog.units(language);
+		const translations = TranslationCatalog.translations(language);
 
-	return {
-		language,
-		progress: TranslationUnits.progress(units, translations),
-		namespaces: TranslationEntries.namespaceSummaries(units, translations),
-	};
-}, "translatableLanguage");
+		return {
+			language,
+			progress: TranslationUnits.progress(units, translations),
+			namespaces: TranslationEntries.namespaceSummaries(units, translations),
+		};
+	},
+	"languageTranslationProgress",
+);
 
 /** Every translation of the language, which the browser checks the translator's drafts against. */
 export const translationCatalog = query(async (languageCode: string) => {

@@ -28,7 +28,7 @@ const OTHER_ACTIVITIES_LIMIT_PER_KIND = 3;
 
 export type SendouQFrontPageData = Awaited<ReturnType<typeof sqFrontPage>>;
 
-export type SendouQLookingData = Awaited<ReturnType<typeof sqLooking>>;
+export type SendouQLookingData = Awaited<ReturnType<typeof sqLookingGroups>>;
 
 /**
  * The `/q` front page: the season, whether the viewer can join the queue yet and the group of the invite code they
@@ -86,7 +86,7 @@ export const sqFrontPage = query(async (inviteCode: string | null) => {
  * supporter without a group the pool. A viewer whose group is elsewhere (preparing, in a ready check or a match) is
  * sent there.
  */
-export const sqLooking = query(async (preview: boolean) => {
+export const sqLookingGroups = query(async (preview: boolean) => {
 	"use server";
 
 	const user = requireUser();
@@ -151,7 +151,7 @@ export const sqLooking = query(async (preview: boolean) => {
 		lastUpdated: Date.now(),
 		streamsCount: (await cachedStreams()).length,
 	};
-}, "sqLooking");
+}, "sqLookingGroups");
 
 /**
  * The chat room the `/q/looking` page surfaces: the viewer's group's, opening on arrival, once it has more than one

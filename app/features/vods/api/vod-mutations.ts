@@ -55,7 +55,7 @@ export const saveVod = defineFormMutation(
 
 		return redirect(vodVideoPage(savedVideo.id), {
 			revalidate: [
-				queries.vod.key,
+				queries.vodDetails.key,
 				queries.vods.key,
 				queries.vodToEdit.key,
 				...USER_PAGE_KEYS,

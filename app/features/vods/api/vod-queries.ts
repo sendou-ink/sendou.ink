@@ -64,13 +64,13 @@ export const vods = query(
 );
 
 /** The VoD of `/vods/:id` with its matches. */
-export const vod = query(async (vodId: string) => {
+export const vodDetails = query(async (vodId: string) => {
 	"use server";
 
 	const { id } = parseParams({ params: { id: vodId }, schema: idObject });
 
 	return notFoundIfNullish(await VodRepository.findVodById(id));
-}, "vod");
+}, "vodDetails");
 
 /** The VoD the form of `/vods/new` edits, `null` for a new one or when the viewer can't edit it. */
 export const vodToEdit = query(async (vodId: number | null) => {

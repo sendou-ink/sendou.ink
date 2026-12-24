@@ -148,7 +148,7 @@ export function SendouQMatchTabs() {
 					<MatchNotesTab
 						stageId={map().stageId}
 						// the tab is only shown while the stage has notes
-						onDeleted={() => void revalidate(queries.sqMatch.key)}
+						onDeleted={() => void revalidate(queries.sqMatchDetails.key)}
 					/>
 				)}
 			</Show>

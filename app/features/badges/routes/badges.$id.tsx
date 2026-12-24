@@ -14,7 +14,7 @@ import styles from "./badges.$id.module.css";
 
 export default function BadgeDetailsPage(props: RouteProps<"/badges/:id">) {
 	const isStaff = useHasRole("STAFF");
-	const badge = createMemo(() => queries.badge(props.params.id));
+	const badge = createMemo(() => queries.badgeDetails(props.params.id));
 	const { t } = useTranslation("badges");
 
 	const canManageBadge = useHasPermission(badge, "MANAGE");

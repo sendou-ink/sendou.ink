@@ -65,12 +65,12 @@ const NEW_POST_KEYS = [
 
 /** What a change to a request of the site helpdesk refreshes: its page, its requester's pages and the staff's inbox. */
 const SITE_POST_KEYS = [
-	queries.helpdeskPost.key,
+	queries.helpdeskPostDetails.key,
 	queries.helpdeskPostChatRooms.key,
 	queries.helpdeskPosts.key,
 	...NEW_POST_KEYS,
 	adminQueries.siteHelpdeskInbox.key,
-	adminQueries.siteHelpdeskInboxChatRooms.key,
+	adminQueries.siteHelpdeskChatRooms.key,
 	adminQueries.adminPage.key,
 ];
 
@@ -78,7 +78,7 @@ const SITE_POST_KEYS = [
 const TOURNAMENT_POST_KEYS = [
 	tournamentHelpdeskQueries.tournamentHelpdeskPost.key,
 	tournamentHelpdeskQueries.tournamentHelpdeskChatRooms.key,
-	tournamentHelpdeskQueries.tournamentHelpdesk.key,
+	tournamentHelpdeskQueries.tournamentHelpdeskInbox.key,
 	...NEW_POST_KEYS,
 	queries.helpdeskPosts.key,
 	...tournamentQueries.TOURNAMENT_LAYOUT_KEYS,

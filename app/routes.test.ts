@@ -1,5 +1,4 @@
 import type { RouteDefinition } from "@solidjs/router";
-import * as R from "remeda";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { pagePatternsOf } from "~/utils/route-patterns";
 
@@ -54,7 +53,7 @@ describe("routes", () => {
 	);
 
 	test(
-		"no two queries share a name, which is the key of their data in the router's cache",
+		"no query's name starts with another's: the router revalidates by prefix, so naming one would refresh both",
 		async () => {
 			const queryModules = import.meta.glob<Record<string, unknown>>([
 				"./features/*/api/*-queries.ts",
@@ -72,7 +71,11 @@ describe("routes", () => {
 
 			expect(names.length).toBeGreaterThan(0);
 			expect(
-				R.unique(names.filter((name, i) => names.indexOf(name) !== i)),
+				names.flatMap((name, i) =>
+					names
+						.filter((other, j) => i !== j && other.startsWith(name))
+						.map((other) => `${name} < ${other}`),
+				),
 			).toEqual([]);
 		},
 		IMPORTS_ALL_ROUTES_TIMEOUT_MS,

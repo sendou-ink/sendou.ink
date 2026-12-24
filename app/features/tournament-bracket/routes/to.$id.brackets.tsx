@@ -91,7 +91,7 @@ export default function TournamentBracketsPage(
 ) {
 	const view = useLocationSearchParams(tournamentBracketsSearchParams);
 	const data = createMemo(() =>
-		queries.tournamentBracket(props.params.id, view()),
+		queries.tournamentBracketView(props.params.id, view()),
 	);
 	const layoutTournament = useTournament();
 	const pageMutations = useBracketsPageMutations();
@@ -106,7 +106,7 @@ export default function TournamentBracketsPage(
 			: layoutTournament();
 	});
 
-	useLiveQueries([queries.tournamentBracket.key]);
+	useLiveQueries([queries.tournamentBracketView.key]);
 
 	return (
 		<TournamentProvider tournament={tournament()}>

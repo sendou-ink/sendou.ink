@@ -45,7 +45,7 @@ export type PlusVotingData =
 export type PlusVotingResultsData = NoArgsQueryData<typeof plusVotingResults>;
 
 /** What `/plus/voting` shows the viewer: the users they can vote on, or when the voting starts or ends. */
-export const plusVoting = query(async (): Promise<PlusVotingData> => {
+export const plusVotingStatus = query(async (): Promise<PlusVotingData> => {
 	"use server";
 
 	const user = getUser();
@@ -115,7 +115,7 @@ export const plusVoting = query(async (): Promise<PlusVotingData> => {
 			}),
 		},
 	};
-}, "plusVoting");
+}, "plusVotingStatus");
 
 /** The results of the last voting, the scores left out except for the viewer's own when they may see it. */
 export const plusVotingResults = query(async () => {

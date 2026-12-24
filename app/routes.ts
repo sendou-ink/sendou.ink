@@ -115,7 +115,7 @@ const devOnly = import.meta.env.DEV;
 
 const preloadWeaponLanding = () => {
 	void weaponLandingQueries.weaponsWithKit();
-	void weaponLandingQueries.viewerWeaponPoolSplIds();
+	void weaponLandingQueries.ownPoolWeaponIds();
 };
 
 export const routes = [
@@ -133,8 +133,8 @@ export const routes = [
 			void frontPageQueries.showcaseTournaments();
 			void frontPageQueries.splatoonRotations();
 			void frontPageQueries.topLeaderboards();
-			void frontPageQueries.changelog();
-			void frontPageQueries.viewerWeaponPool();
+			void frontPageQueries.latestChangelog();
+			void frontPageQueries.ownWeaponPool();
 		},
 	}),
 	page({
@@ -250,7 +250,7 @@ export const routes = [
 			() => import("./features/helpdesk/routes/helpdesk.$id.tsx"),
 		),
 		preload: ({ params }) =>
-			void helpdeskQueries.helpdeskPost(params.id as string),
+			void helpdeskQueries.helpdeskPostDetails(params.id as string),
 		chatRooms: (params) => helpdeskQueries.helpdeskPostChatRooms(params.id),
 	}),
 	page({
@@ -532,7 +532,8 @@ export const routes = [
 				component: lazy(
 					() => import("./features/badges/routes/badges.$id.tsx"),
 				),
-				preload: ({ params }) => void badgeQueries.badge(params.id as string),
+				preload: ({ params }) =>
+					void badgeQueries.badgeDetails(params.id as string),
 				children: [
 					page({
 						id: "features/badges/routes/badges.$id.edit",
@@ -881,7 +882,7 @@ export const routes = [
 							() => import("./features/helpdesk/routes/to.$id.helpdesk.tsx"),
 						),
 						preload: ({ params, location }) => {
-							void tournamentHelpdeskQueries.tournamentHelpdesk(
+							void tournamentHelpdeskQueries.tournamentHelpdeskInbox(
 								params.id as string,
 								helpdeskInboxSearchParams.parse(
 									new URLSearchParams(location.search),
@@ -1301,7 +1302,7 @@ export const routes = [
 								),
 						),
 						preload: ({ params, location }) =>
-							void tournamentBracketQueries.tournamentBracket(
+							void tournamentBracketQueries.tournamentBracketView(
 								params.id as string,
 								tournamentBracketsSearchParams.parse(
 									new URLSearchParams(location.search),
@@ -1369,7 +1370,7 @@ export const routes = [
 								),
 						),
 						preload: ({ params }) => {
-							void tournamentMatchQueries.tournamentMatch(
+							void tournamentMatchQueries.tournamentMatchDetails(
 								params.id as string,
 								params.mid as string,
 							);
@@ -1468,7 +1469,7 @@ export const routes = [
 			() => import("./features/tournament-organization/routes/org.$slug.tsx"),
 		),
 		preload: ({ params, location }) => {
-			void organizationQueries.organization(params.slug as string);
+			void organizationQueries.organizationDetails(params.slug as string);
 			void organizationQueries.organizationEvents(
 				params.slug as string,
 				tournamentOrganizationSearchParams.parse(
@@ -1552,7 +1553,9 @@ export const routes = [
 			() => import("./features/translate/routes/translate.$language.tsx"),
 		),
 		preload: ({ params }) => {
-			void translateQueries.translatableLanguage(params.language as string);
+			void translateQueries.languageTranslationProgress(
+				params.language as string,
+			);
 			void translateQueries.translationCatalog(params.language as string);
 		},
 		children: [
@@ -1718,7 +1721,7 @@ export const routes = [
 		pattern: "/vods/:id",
 		module: lazyModule(() => import("./features/vods/routes/vods.$id.tsx")),
 		component: lazy(() => import("./features/vods/routes/vods.$id.tsx")),
-		preload: ({ params }) => void vodQueries.vod(params.id as string),
+		preload: ({ params }) => void vodQueries.vodDetails(params.id as string),
 	}),
 	page({
 		id: "features/builds/routes/builds",
@@ -1728,7 +1731,7 @@ export const routes = [
 		component: lazy(() => import("./features/builds/routes/builds.tsx")),
 		preload: () => {
 			void buildQueries.weaponsWithBuildCount();
-			void weaponLandingQueries.viewerWeaponPoolSplIds();
+			void weaponLandingQueries.ownPoolWeaponIds();
 		},
 	}),
 	page({
@@ -1888,7 +1891,7 @@ export const routes = [
 			const { preview } = qLookingSearchParams.parse(
 				new URLSearchParams(location.search),
 			);
-			void sendouqQueries.sqLooking(preview);
+			void sendouqQueries.sqLookingGroups(preview);
 		},
 		chatRooms: () => sendouqQueries.sqLookingChatRooms(),
 	}),
@@ -1925,7 +1928,7 @@ export const routes = [
 			() => import("./features/sendouq-match/routes/q.match.$id.tsx"),
 		),
 		preload: ({ params }) => {
-			void sendouqMatchQueries.sqMatch(params.id as string);
+			void sendouqMatchQueries.sqMatchDetails(params.id as string);
 			void sendouqMatchQueries.sqMatchReportedWeapons(params.id as string);
 		},
 		chatRooms: (params) => sendouqMatchQueries.sqMatchChatRooms(params.id),
@@ -2121,7 +2124,7 @@ export const routes = [
 			const searchParams = new URLSearchParams(location.search);
 			if (adminSearchParams.parse(searchParams).tab !== "HELPDESK") return [];
 
-			return adminQueries.siteHelpdeskInboxChatRooms(
+			return adminQueries.siteHelpdeskChatRooms(
 				helpdeskInboxSearchParams.parse(searchParams).post,
 			);
 		},
@@ -2232,7 +2235,7 @@ export const routes = [
 				component: lazy(
 					() => import("./features/plus-voting/routes/plus.voting.tsx"),
 				),
-				preload: () => void plusVotingQueries.plusVoting(),
+				preload: () => void plusVotingQueries.plusVotingStatus(),
 			}),
 			page({
 				id: "features/plus-voting/routes/plus.voting.results",

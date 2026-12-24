@@ -85,7 +85,7 @@ export default function ObjectDamageCalculatorShell() {
 	// read here, not in the landing: it comes and goes with the weapon
 	const weapons = createMemo(() => weaponLandingQueries.weaponsWithKit());
 	const weaponPoolIds = createMemo(() =>
-		weaponLandingQueries.viewerWeaponPoolSplIds(),
+		weaponLandingQueries.ownPoolWeaponIds(),
 	);
 
 	useMetaTags(() => ({
