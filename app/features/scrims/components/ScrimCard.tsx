@@ -5,6 +5,8 @@ import {
 	createMemo,
 	createSignal,
 	For,
+	Loading,
+	lazy,
 	Match,
 	Show,
 	Switch,
@@ -45,7 +47,10 @@ import type { ScrimPost, ScrimPostRequest } from "../scrims-types";
 import { formatFlexTimeDisplay } from "../scrims-utils";
 import { ScrimFitStripe } from "./ScrimAvailability";
 import styles from "./ScrimCard.module.css";
-import { ScrimRequestModal } from "./ScrimRequestModal";
+
+const ScrimRequestModal = lazy(() => import("./ScrimRequestModal"), {
+	export: "ScrimRequestModal",
+});
 
 type ScrimPostCardAction = "DELETE" | "REQUEST" | "VIEW_REQUEST" | "CONTACT";
 
@@ -459,16 +464,19 @@ function ScrimActionButtons(props: {
 				<SendouButton
 					size="small"
 					onClick={() => setIsRequestModalOpen(true)}
+					onPointerEnter={() => void ScrimRequestModal.preload()}
 					icon={<Upload />}
 					data-testid="request-scrim-button"
 				>
 					{t("scrims:actions.request")}
 				</SendouButton>
 				{isRequestModalOpen() ? (
-					<ScrimRequestModal
-						post={props.post}
-						close={() => setIsRequestModalOpen(false)}
-					/>
+					<Loading>
+						<ScrimRequestModal
+							post={props.post}
+							close={() => setIsRequestModalOpen(false)}
+						/>
+					</Loading>
 				) : null}
 			</Match>
 			<Match when={props.action === "VIEW_REQUEST"}>
