@@ -12,6 +12,7 @@ import type {
 	ScannerMatchTeam,
 } from "~/features/scanner/core/scanner-match";
 import * as SQMatchRepository from "~/features/sendouq-match/SQMatchRepository.server";
+import * as tournamentMatchQueries from "~/features/tournament-match/api/tournament-match-queries";
 import * as TournamentMatchRepository from "~/features/tournament-match/TournamentMatchRepository.server";
 import { databaseTimestampToJavascriptTimestamp } from "~/utils/dates";
 import { callHandler, readQuery } from "~/utils/Test";
@@ -763,6 +764,32 @@ describe("tournament flow", () => {
 		]);
 		const laterPage = await tournamentMatchPage(w.tournamentId, laterSet!.id);
 		expect(laterPage.ingestedScoreboards).toHaveLength(0);
+	});
+
+	test("T7 counter samples stay out of the set's scoreboards and come with its timelines", async () => {
+		const w = await tournamentWorld();
+		const [set] = w.matchesOfTeam(w.championTeamId);
+		const [game] = await w.games(set!.id);
+		await ingest(w.povUser, [
+			w.scanned(game!, { playedAt: game!.playedAt, objective: OBJECTIVE }),
+		]);
+
+		const page = await tournamentMatchPage(w.tournamentId, set!.id);
+		const timelines = await readQuery(() =>
+			tournamentMatchQueries.tournamentScannedTimelines(
+				String(w.tournamentId),
+				String(set!.id),
+			),
+		);
+
+		expect(page.ingestedScoreboards[0]!.data).not.toHaveProperty("objective");
+		expect(page.ingestedScoreboards[0]!.data.hasTimelines).toBe(true);
+		expect(timelines).toEqual([
+			{
+				mapIndex: 0,
+				objective: { mode: "SZ", samples: [{ ...OBJECTIVE.samples[0], t: 0 }] },
+			},
+		]);
 	});
 
 	test("T2 reads without a play time (VoD) are stored but never linked", async () => {

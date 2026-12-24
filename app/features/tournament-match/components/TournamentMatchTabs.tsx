@@ -21,6 +21,7 @@ import { tournamentTeamToActiveRosterUserIds } from "~/features/tournament-brack
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { databaseTimestampToJavascriptTimestamp } from "~/utils/dates";
 import { tournamentTeamPage } from "~/utils/urls";
+import * as queries from "../api/tournament-match-queries";
 import {
 	type MatchPageTeam,
 	type TournamentMatchData,
@@ -309,9 +310,22 @@ function resolveTimelineMaps(
 			scoreboard: resolveTimelineScoreboard(
 				ingestedScoreboard?.data,
 				alphaIsWinner,
+				() => loadTimelines(data.match, mapIndex),
 			),
 		};
 	});
+}
+
+async function loadTimelines(
+	match: TournamentMatchData["match"],
+	mapIndex: number,
+) {
+	const timelines = await queries.tournamentScannedTimelines(
+		String(match.tournamentId),
+		String(match.id),
+	);
+
+	return timelines.find((map) => map.mapIndex === mapIndex) ?? {};
 }
 
 function resolveTimelinePickBanData(

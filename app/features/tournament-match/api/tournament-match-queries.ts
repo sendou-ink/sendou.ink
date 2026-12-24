@@ -65,7 +65,8 @@ const WEEK_SECONDS = 7 * 24 * 60 * 60;
  * custom pick/ban flow is at a roll), results, pick/bans, league schedule, station, ETA and stream station, the two
  * teams' rosters and the user cards of its players (friend codes for whom may see them). Viewing it resolves the
  * viewer's station and league scheduling notifications of the set. Its reported weapons are
- * {@link tournamentMatchReportedWeapons}, its chat rooms {@link tournamentMatchChatRooms}.
+ * {@link tournamentMatchReportedWeapons}, its chat rooms {@link tournamentMatchChatRooms} and the samples of its
+ * scoreboards {@link tournamentScannedTimelines}.
  */
 export const tournamentMatchDetails = query(
 	async (tournamentId: string, matchId: string) => {
@@ -237,7 +238,10 @@ export const tournamentMatchDetails = query(
 							(weapon) => weapon.weaponSplId,
 						)
 					: null,
-			ingestedScoreboards,
+			ingestedScoreboards: ingestedScoreboards.map((scoreboard) => ({
+				...scoreboard,
+				data: R.omit(scoreboard.data, ["objective", "playerStatus"]),
+			})),
 			mapList,
 			// of the map played next, which gives the viewer the notes tab
 			hasMapNotes: currentMap
@@ -317,6 +321,29 @@ export const tournamentMatchReportedWeapons = query(
 		return ReportedWeaponRepository.findByTournamentMatchId(match.id);
 	},
 	"tournamentMatchReportedWeapons",
+);
+
+/**
+ * The samples the scanner read of the maps of the `/to/:id/matches/:mid` page's set, charted in a map's opened
+ * details.
+ */
+export const tournamentScannedTimelines = query(
+	async (tournamentId: string, matchId: string) => {
+		"use server";
+
+		const { match } = await findMatchOfTournament(tournamentId, matchId);
+
+		const scoreboards =
+			await ScannerIngestRepository.findScoreboardsByTournamentMatchId(
+				match.id,
+			);
+
+		return scoreboards.map(({ mapIndex, data }) => ({
+			mapIndex,
+			...R.pick(data, ["objective", "playerStatus"]),
+		}));
+	},
+	"tournamentScannedTimelines",
 );
 
 /**

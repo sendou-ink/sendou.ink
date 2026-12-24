@@ -37,6 +37,7 @@ export default function TournamentMatchPage(
 	useLiveQueries([
 		queries.tournamentMatchDetails.key,
 		queries.tournamentMatchReportedWeapons.key,
+		queries.tournamentScannedTimelines.key,
 		queries.tournamentMatchChatRooms.key,
 	]);
 	useEventsTopic(
