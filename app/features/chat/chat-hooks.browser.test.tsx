@@ -1,12 +1,10 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import type { LoggedInUser } from "~/features/auth/core/user";
 import type { ServerEvent } from "~/features/events/events-types";
 import { useMutation } from "~/hooks/useMutation";
 import { getSessionId } from "~/utils/session-id";
 import { render } from "~/utils/test-render";
 import {
 	useHoldRevalidationsDuringSubmissions,
-	useLiveRevalidation,
 	useServerRevalidationEvents,
 } from "./chat-hooks";
 
@@ -43,9 +41,6 @@ vi.mock("~/features/events/events-hooks", () => ({
 	},
 }));
 
-const asUser = (user: { id: number } | undefined) =>
-	user as LoggedInUser | undefined;
-
 afterEach(() => {
 	mocks.holdRevalidations.mockReset();
 	mocks.releaseHold.mockClear();
@@ -54,39 +49,6 @@ afterEach(() => {
 	mocks.catchUpOptions = null;
 	mocks.serverEventListener = null;
 	vi.restoreAllMocks();
-});
-
-function LiveRevalidator(props: { enabled: boolean }) {
-	useLiveRevalidation(() => props.enabled);
-
-	return null;
-}
-
-describe("useLiveRevalidation", () => {
-	test.each([
-		{ why: "logged in and enabled", user: { id: 1 }, enabled: true, on: true },
-		{ why: "logged out visitor", user: undefined, enabled: true, on: false },
-		{ why: "explicitly disabled", user: { id: 1 }, enabled: false, on: false },
-	])("catching up is $on for a $why", async ({ user, enabled, on }) => {
-		await render(() => <LiveRevalidator enabled={enabled} />, {
-			user: asUser(user),
-		});
-
-		expect(mocks.catchUpOptions?.enabled()).toBe(on);
-	});
-
-	test("a catch-up revalidates unscoped, without the broadcast jitter on top", async () => {
-		await render(() => <LiveRevalidator enabled />, {
-			user: asUser({ id: 1 }),
-		});
-		mocks.catchUpOptions?.onCatchUp();
-
-		expect(mocks.revalidateWithScope).toHaveBeenCalledWith(
-			expect.any(Function),
-			undefined,
-		);
-		expect(mocks.scheduleBroadcastRevalidation).not.toHaveBeenCalled();
-	});
 });
 
 function RevalidationEvents() {
@@ -100,6 +62,17 @@ const emitServerEvent = (event: ServerEvent) => {
 };
 
 describe("useServerRevalidationEvents", () => {
+	test("a catch-up revalidates unscoped, without the broadcast jitter on top", async () => {
+		await render(() => <RevalidationEvents />);
+		mocks.catchUpOptions?.onCatchUp();
+
+		expect(mocks.revalidateWithScope).toHaveBeenCalledExactlyOnceWith(
+			expect.any(Function),
+			undefined,
+		);
+		expect(mocks.scheduleBroadcastRevalidation).not.toHaveBeenCalled();
+	});
+
 	test("schedules a revalidation for another actor's broadcast", async () => {
 		await render(() => <RevalidationEvents />);
 

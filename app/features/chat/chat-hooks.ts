@@ -281,12 +281,11 @@ export function useChatAutoScroll(
 
 /**
  * Has broadcast revalidations refresh the queries of these keys (`queries.x.key`) while the calling component is
- * mounted. Also refetches them when the event stream reconnects, and when a back/forward navigation comes back to them (the router
+ * mounted. They are also refetched when the event stream reconnects, and when a back/forward navigation comes back to them (the router
  * serves those from its cache at any age), as broadcasts sent meanwhile are lost. The broadcasts still have to reach
  * the page: through a topic (`useEventsTopic`) or its chat room.
  */
 export function useLiveQueries(keys: string[]) {
-	useLiveRevalidation();
 	const navigationType = useNavigationType();
 
 	onSettled(() => {
@@ -299,22 +298,19 @@ export function useLiveQueries(keys: string[]) {
 	});
 }
 
-/** @internal */
-export function useLiveRevalidation(enabled: Accessor<boolean> = () => true) {
-	const user = useUser();
-
+/**
+ * Keeps the live queries fresh, once for the whole app. Handles SSE `revalidate` events by scheduling a revalidation,
+ * skipping broadcasts this tab caused (its mutation already refreshed them; the user's other tabs and devices do
+ * revalidate), and refetches when some may have been missed, e.g. after the event stream reconnects.
+ */
+export function useServerRevalidationEvents(userId: Accessor<number>) {
 	useEventStreamCatchUp({
-		// a logged out visitor has no event stream to miss broadcasts from in the first
-		// place, and revalidating for them would only add load
-		enabled: () => enabled() && user() !== undefined,
+		enabled: () => true,
 		// the catch-up itself is already jittered, so it does not go through the
 		// broadcast scheduler on top of that
 		onCatchUp: () => revalidateWithScope(revalidateLiveQueries, undefined),
 	});
-}
 
-/** Handles SSE `revalidate` events: schedules a revalidation of the live queries, skipping broadcasts this tab caused (its mutation already refreshed them). The user's other tabs and devices do revalidate. */
-export function useServerRevalidationEvents(userId: Accessor<number>) {
 	useServerEventListener((event) => {
 		if (event.kind !== "revalidate") return;
 
