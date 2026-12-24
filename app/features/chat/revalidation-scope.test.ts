@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import * as lobbyQueries from "~/features/lobbies/api/lobby-queries";
+import * as sqMatchQueries from "~/features/sendouq-match/api/q-match-queries";
 import * as tournamentQueries from "~/features/tournament/api/tournament-queries";
 import * as matchQueries from "~/features/tournament-match/api/tournament-match-queries";
 import {
@@ -14,8 +16,6 @@ const PENDING_REVALIDATION_STALE_MS = 30 * 1000;
 const TOURNAMENT_LAYOUT_QUERY = tournamentQueries.tournamentLayout.key;
 /** Skips revalidations within `MATCH_RESULTS`. */
 const BRACKETS_STATE_QUERY = tournamentQueries.tournamentBracketsState.key;
-/** Skips revalidations within `REPORTED_WEAPONS`. */
-const MATCH_QUERY = matchQueries.tournamentMatchDetails.key;
 
 const deferred = () => {
 	let resolve!: () => void;
@@ -144,20 +144,49 @@ describe("scheduleBroadcastRevalidation", () => {
 		resolve();
 	});
 
-	test("a reported weapon leaves the tournament and the match itself as they were", () => {
-		const { promise, resolve } = deferred();
+	test.each([
+		{ key: matchQueries.tournamentMatchDetails.key },
+		{ key: matchQueries.tournamentScannedTimelines.key },
+		{ key: sqMatchQueries.sqMatchDetails.key },
+		{ key: lobbyQueries.lobbyView.key },
+		{ key: lobbyQueries.lobbyChatRooms.key },
+		{ key: lobbyQueries.lobbyScannedTimelines.key },
+	])(
+		"a reported weapon leaves $key as it was, a reported result doesn't",
+		({ key }) => {
+			const { promise, resolve } = deferred();
 
-		scheduleBroadcastRevalidation(() => promise, "REPORTED_WEAPONS");
-		vi.runAllTimers();
-		expect(skipsRevalidationInFlight(MATCH_QUERY)).toBe(true);
-		expect(skipsRevalidationInFlight(TOURNAMENT_LAYOUT_QUERY)).toBe(true);
+			scheduleBroadcastRevalidation(() => promise, "REPORTED_WEAPONS");
+			vi.runAllTimers();
+			expect(skipsRevalidationInFlight(key)).toBe(true);
 
-		scheduleBroadcastRevalidation(() => promise, "MATCH_RESULTS");
-		vi.runAllTimers();
-		expect(skipsRevalidationInFlight(MATCH_QUERY)).toBe(false);
+			scheduleBroadcastRevalidation(() => promise, "MATCH_RESULTS");
+			vi.runAllTimers();
+			expect(skipsRevalidationInFlight(key)).toBe(false);
 
-		resolve();
-	});
+			resolve();
+		},
+	);
+
+	test.each([
+		{ key: matchQueries.tournamentMatchChatRooms.key },
+		{ key: sqMatchQueries.sqMatchChatRooms.key },
+	])(
+		"a reported result leaves $key as it was, a set ending doesn't",
+		({ key }) => {
+			const { promise, resolve } = deferred();
+
+			scheduleBroadcastRevalidation(() => promise, "MATCH_RESULTS");
+			vi.runAllTimers();
+			expect(skipsRevalidationInFlight(key)).toBe(true);
+
+			scheduleBroadcastRevalidation(() => promise, "BRACKET_PROGRESS");
+			vi.runAllTimers();
+			expect(skipsRevalidationInFlight(key)).toBe(false);
+
+			resolve();
+		},
+	);
 
 	test("a wider scoped broadcast widens a narrower revalidation still in flight", async () => {
 		await vi.runAllTimersAsync();

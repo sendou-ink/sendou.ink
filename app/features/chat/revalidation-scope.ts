@@ -24,6 +24,11 @@ const UNCHANGED_WITHIN_SCOPE: Record<string, RevalidateScope> = {
 	sqMatchChatRooms: "MATCH_RESULTS",
 	// the reported weapons are a query of their own
 	sqMatchDetails: "REPORTED_WEAPONS",
+	lobbyView: "REPORTED_WEAPONS",
+	lobbyChatRooms: "REPORTED_WEAPONS",
+	// what the scanner read doesn't depend on the reported weapons
+	tournamentScannedTimelines: "REPORTED_WEAPONS",
+	lobbyScannedTimelines: "REPORTED_WEAPONS",
 };
 
 /** The query keys of `useLiveQueries`, by how many mounted components named each. Browser only. */
