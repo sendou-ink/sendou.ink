@@ -6,6 +6,7 @@ import * as Badges from "~/features/badges/core/Badges.server";
 import * as ShowcaseTournaments from "~/features/front-page/core/ShowcaseTournaments.server";
 import * as rootQueries from "~/features/layout/api/root-queries";
 import { clearTournamentDataCache } from "~/features/tournament-bracket/core/Tournament.server";
+import * as userPageQueries from "~/features/user-page/api/user-page-queries";
 import {
 	defineFormMutation,
 	defineMutation,
@@ -41,6 +42,12 @@ const ORGANIZATION_PAGE_KEYS = [
 	queries.organizationBannedUsers.key,
 ];
 
+/** Where a member's organizations show: the top nav's menu and a widget of their user page. */
+const ORGANIZATIONS_LISTED_KEYS = [
+	rootQueries.layoutData.key,
+	userPageQueries.userWidgets.key,
+];
+
 const slugSchema = v.pipe(v.string(), v.minLength(1));
 
 /** Creates an organization owned by the user, a tournament adder, and goes to its page. */
@@ -67,7 +74,7 @@ export const createOrganization = defineFormMutation(
 		return redirect(
 			tournamentOrganizationPage({ organizationSlug: org.slug }),
 			{
-				revalidate: ORGANIZATION_PAGE_KEYS,
+				revalidate: [...ORGANIZATION_PAGE_KEYS, ...ORGANIZATIONS_LISTED_KEYS],
 			},
 		);
 	},
@@ -149,6 +156,7 @@ export const editOrganization = defineFormMutation(
 			{
 				revalidate: [
 					...ORGANIZATION_PAGE_KEYS,
+					...ORGANIZATIONS_LISTED_KEYS,
 					queries.organizationEditForm.key,
 				],
 			},
@@ -264,7 +272,11 @@ export const leaveOrganization = defineMutation(
 		);
 
 		return reload({
-			revalidate: [...ORGANIZATION_PAGE_KEYS, queries.organizationEditForm.key],
+			revalidate: [
+				...ORGANIZATION_PAGE_KEYS,
+				...ORGANIZATIONS_LISTED_KEYS,
+				queries.organizationEditForm.key,
+			],
 		});
 	},
 );
@@ -284,7 +296,7 @@ export const deleteOrganization = defineMutation(
 		);
 
 		return redirect("/", {
-			revalidate: [rootQueries.layoutData.key],
+			revalidate: ORGANIZATIONS_LISTED_KEYS,
 		});
 	},
 );
@@ -313,7 +325,9 @@ export const archiveOrganization = defineMutation(
 			`Organization archived: organization=${organization.name} (${organization.id}), archived by userId=${user.id}`,
 		);
 
-		return reload({ revalidate: ORGANIZATION_PAGE_KEYS });
+		return reload({
+			revalidate: [...ORGANIZATION_PAGE_KEYS, ...ORGANIZATIONS_LISTED_KEYS],
+		});
 	},
 );
 
@@ -336,7 +350,9 @@ export const unarchiveOrganization = defineMutation(
 			`Organization unarchived: organization=${organization.name} (${organization.id}), unarchived by userId=${user.id}`,
 		);
 
-		return reload({ revalidate: ORGANIZATION_PAGE_KEYS });
+		return reload({
+			revalidate: [...ORGANIZATION_PAGE_KEYS, ...ORGANIZATIONS_LISTED_KEYS],
+		});
 	},
 );
 
