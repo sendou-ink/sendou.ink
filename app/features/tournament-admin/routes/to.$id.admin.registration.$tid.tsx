@@ -64,7 +64,10 @@ export default function TournamentAdminRegistrationPage(
 	const { t } = useTranslation(["common"]);
 	const tournament = useTournament();
 	const data = createMemo(() =>
-		queries.tournamentAdminRegistration(props.params.id, props.params.tid),
+		queries.tournamentAdminRegistration(
+			props.params.id,
+			props.params.tid ?? null,
+		),
 	);
 
 	const defaultValues = (): Partial<AdminRegistrationFormValues> & {

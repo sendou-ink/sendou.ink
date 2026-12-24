@@ -10,6 +10,7 @@ import {
 } from "../../helpers/playwright";
 import { createFormHelpers } from "../../helpers/playwright-form";
 import { CalendarNewEventPage } from "../calendar/calendar-new-event-page";
+import { TournamentAdminRegistrationPage } from "./tournament-admin-registration-page";
 import { TournamentAdminStaffPage } from "./tournament-admin-staff-page";
 import { TournamentAdminStationsPage } from "./tournament-admin-stations-page";
 import { TournamentAdminStreamPage } from "./tournament-admin-stream-page";
@@ -79,6 +80,11 @@ export class TournamentAdminPage {
 	async openStream() {
 		await this.adminTab("Stream").click();
 		return new TournamentAdminStreamPage(this.page);
+	}
+
+	async openAddTeam() {
+		await this.page.getByRole("link", { name: "Add new team" }).click();
+		return new TournamentAdminRegistrationPage(this.page);
 	}
 
 	/** Adds fake teams through the "Add new team" popover of a test tournament. */

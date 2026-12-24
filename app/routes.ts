@@ -1009,7 +1009,7 @@ export const routes = [
 										preload: ({ params }) =>
 											void tournamentAdminQueries.tournamentAdminRegistration(
 												params.id as string,
-												params.tid,
+												params.tid ?? null,
 											),
 									}),
 								],

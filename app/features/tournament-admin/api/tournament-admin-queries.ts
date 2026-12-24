@@ -75,12 +75,12 @@ export const tournamentAdminTeams = query(async (tournamentId: string) => {
 	};
 }, "tournamentAdminTeams");
 
-/** The team whose registration the admin registration form edits, `null` for a new team (no `tournamentTeamId`). */
+/** The team whose registration the admin registration form edits, `null` for a new team (`tournamentTeamId` is `null`). */
 export const tournamentAdminRegistration = query(
-	async (tournamentId: string, tournamentTeamId: string | undefined) => {
+	async (tournamentId: string, tournamentTeamId: string | null) => {
 		"use server";
 
-		const parsedTeamId = v.safeParse(v.optional(id), tournamentTeamId);
+		const parsedTeamId = v.safeParse(v.nullable(id), tournamentTeamId);
 		if (!parsedTeamId.success) notFound();
 
 		const { user } = await tournamentFromParams(

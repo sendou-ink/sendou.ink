@@ -93,8 +93,10 @@ test.describe("Tournament admin team management", () => {
 
 		await impersonate(page, NZAP_TEST_ID);
 
-		const registration = new TournamentAdminRegistrationPage(page);
-		await registration.gotoNew(tournament.id);
+		const admin = new TournamentAdminPage(page);
+		await admin.goto(tournament.id);
+
+		const registration = await admin.openAddTeam();
 		await expect(registration.locators.addHeading).toBeVisible();
 
 		await registration.form.fill("pickUpName", "Panda Squad");
@@ -102,7 +104,6 @@ test.describe("Tournament admin team management", () => {
 		await registration.selectCaptain(player.id);
 		await registration.save();
 
-		const admin = new TournamentAdminPage(page);
 		await expect(admin.teamName("Panda Squad")).toBeVisible();
 
 		const audit = new TournamentAdminAuditPage(page);
