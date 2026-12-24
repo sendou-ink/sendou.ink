@@ -1893,6 +1893,9 @@ export function buildCases(fx: Fixtures): {
 	add("SQMatchRepository.findById", fx.heavyGroupMatchId, (matchId) =>
 		SQMatchRepository.findById(matchId),
 	);
+	add("SQMatchRepository.findChatRoomsById", fx.heavyGroupMatchId, (matchId) =>
+		SQMatchRepository.findChatRoomsById(matchId),
+	);
 	add("SQMatchRepository.findLiveStateById", fx.heavyGroupMatchId, (matchId) =>
 		SQMatchRepository.findLiveStateById(matchId),
 	);

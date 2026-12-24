@@ -99,6 +99,40 @@ export async function findChatRoomIdById(id: number) {
 	return row?.chatRoomId ?? null;
 }
 
+/** The chat rooms of the match and of both its groups, each group's with its members' user ids. */
+export async function findChatRoomsById(id: number) {
+	return db
+		.selectFrom("GroupMatch")
+		.select((eb) => [
+			"GroupMatch.chatRoomId",
+			groupChatRoom(eb, "GroupMatch.alphaGroupId").as("groupAlpha"),
+			groupChatRoom(eb, "GroupMatch.bravoGroupId").as("groupBravo"),
+		])
+		.where("GroupMatch.id", "=", id)
+		.$narrowType<{ groupAlpha: NotNull; groupBravo: NotNull }>()
+		.executeTakeFirst();
+}
+
+function groupChatRoom(
+	eb: ExpressionBuilder<DB, "GroupMatch">,
+	groupIdRef: "GroupMatch.alphaGroupId" | "GroupMatch.bravoGroupId",
+) {
+	return jsonObjectFrom(
+		eb
+			.selectFrom("Group")
+			.select((groupEb) => [
+				"Group.chatRoomId",
+				jsonArrayFrom(
+					groupEb
+						.selectFrom("GroupMember")
+						.select("GroupMember.userId")
+						.whereRef("GroupMember.groupId", "=", "Group.id"),
+				).as("members"),
+			])
+			.where("Group.id", "=", eb.ref(groupIdRef)),
+	);
+}
+
 /** Matches owning the given chat rooms, with both groups' members' user ids. */
 export async function findAllByChatRoomIds(chatRoomIds: number[]) {
 	return db

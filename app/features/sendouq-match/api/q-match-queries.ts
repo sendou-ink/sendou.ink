@@ -34,7 +34,9 @@ export const sqMatchDetails = query(async (matchId: string) => {
 	"use server";
 
 	const user = getUser();
-	const matchUnmapped = await findMatch(matchId);
+	const matchUnmapped = notFoundIfNullish(
+		await SQMatchRepository.findById(parsedId(matchId) ?? notFound()),
+	);
 
 	const matchUsers = SendouQMatch.allMembers(matchUnmapped).map((m) => m.id);
 
@@ -89,9 +91,10 @@ export const sqMatchDetails = query(async (matchId: string) => {
 export const sqMatchReportedWeapons = query(async (matchId: string) => {
 	"use server";
 
-	const match = await findMatch(matchId);
+	const parsedMatchId = parsedId(matchId) ?? notFound();
+	if (!(await SQMatchRepository.exists(parsedMatchId))) notFound();
 
-	return ReportedWeaponRepository.findByMatchId(match.id);
+	return ReportedWeaponRepository.findByMatchId(parsedMatchId);
 }, "sqMatchReportedWeapons");
 
 /**
@@ -106,7 +109,7 @@ export const sqMatchChatRooms = query(async (matchId: string) => {
 	const parsedMatchId = parsedId(matchId);
 	if (!user || !parsedMatchId) return [];
 
-	const match = await SQMatchRepository.findById(parsedMatchId);
+	const match = await SQMatchRepository.findChatRoomsById(parsedMatchId);
 	if (!match) return [];
 
 	return RouteChatRooms.resolve(user, chatRoomInputs(user, match));
@@ -120,10 +123,12 @@ function parsedId(value: string) {
 
 function chatRoomInputs(
 	user: AuthenticatedUser,
-	match: NonNullable<Awaited<ReturnType<typeof SQMatchRepository.findById>>>,
+	match: NonNullable<
+		Awaited<ReturnType<typeof SQMatchRepository.findChatRoomsById>>
+	>,
 ): RouteChatRoomInput[] {
 	const ownGroup = [match.groupAlpha, match.groupBravo].find((group) =>
-		group.members.some((member) => member.id === user.id),
+		group.members.some((member) => member.userId === user.id),
 	);
 	if (ownGroup) {
 		return [match.chatRoomId, ownGroup.chatRoomId]
@@ -149,11 +154,5 @@ function chatRoomInputs(
 		},
 	].filter(
 		(room): room is RouteChatRoomInput => typeof room.roomId === "number",
-	);
-}
-
-async function findMatch(matchId: string) {
-	return notFoundIfNullish(
-		await SQMatchRepository.findById(parsedId(matchId) ?? notFound()),
 	);
 }

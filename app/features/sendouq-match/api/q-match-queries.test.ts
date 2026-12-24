@@ -55,6 +55,25 @@ const surfacedRooms = (chatRooms: Awaited<ReturnType<typeof chatRoomsOf>>) =>
 		label,
 	}));
 
+const statusOf = (answer: Promise<unknown>) =>
+	answer.then(
+		() => null,
+		(error: Response) => error.status,
+	);
+
+describe("sqMatchReportedWeapons", () => {
+	test.each(["999999", "not-an-id"])(
+		"is a 404 for a match that doesn't exist (%s)",
+		async (matchId) => {
+			expect(
+				await statusOf(
+					readQuery(() => queries.sqMatchReportedWeapons(matchId)),
+				),
+			).toBe(404);
+		},
+	);
+});
+
 describe("sqMatchChatRooms", () => {
 	test("surfaces both group chats read-only to staff outside the match", async () => {
 		const match = await createMatch();
@@ -109,12 +128,7 @@ describe("sqMatchChatRooms", () => {
 
 describe("sqMatchDetails", () => {
 	test("is a 404 for a match that doesn't exist", async () => {
-		const status = await loadAs(staffId(), 999_999).then(
-			() => null,
-			(error: Response) => error.status,
-		);
-
-		expect(status).toBe(404);
+		expect(await statusOf(loadAs(staffId(), 999_999))).toBe(404);
 	});
 
 	describe("friend codes", () => {
