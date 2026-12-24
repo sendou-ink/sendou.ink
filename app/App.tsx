@@ -64,6 +64,7 @@ import { UserCardsProvider } from "./features/user-card/UserCardsProvider";
 import { VoiceCallHost } from "./features/voice/components/VoiceCallHost";
 import { UnsavedChangesGuard } from "./form/UnsavedChangesGuard";
 import { ServerIntlProvider } from "./hooks/intl/ServerIntl";
+import { useDocumentLoadOnMissingChunk } from "./hooks/useDocumentLoadOnMissingChunk";
 import { useHydrated } from "./hooks/useHydrated";
 import { useMetaTags } from "./hooks/useMetaTags";
 import { pendingMutations } from "./hooks/useMutation";
@@ -121,6 +122,7 @@ export default function App() {
 
 function Root(props: { children: JSX.Element }) {
 	useResourceRouteNavigation(routes, resourcePatterns);
+	useDocumentLoadOnMissingChunk();
 	const pickedLanguages = useLocationSearchParams(languageSearchParams);
 	const viewer = useRootQuery(() => rootQueries.viewer());
 	const sitePreferences = useRootQuery(() =>

@@ -1,8 +1,7 @@
 /**
- * A tab left open across a deploy runs the previous build's client. The server refuses its server function
- * calls as another build's (a 409 for a mutation stamped with the old build id, a 404 for a function the new
- * build doesn't have), both marked with the `X-Server-Function-Unknown` header. The server function response
- * handler reports them here and `useReloadOnNewDeploy` loads the page again onto the new build.
+ * A tab left open across a deploy runs the previous build's client. The server answers its calls of a function the
+ * new build doesn't have with a 404 marked with the `X-Server-Function-Unknown` header. The server function response
+ * handler reports it here and `useReloadOnNewDeploy` loads the page again onto the new build.
  */
 import { UNKNOWN_HEADER } from "@solidjs/web/server-functions";
 import { createSignal } from "solid-js";

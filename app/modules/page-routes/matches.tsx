@@ -55,7 +55,9 @@ export function RouteMatchesProvider(props: {
 		});
 		const module = createMemo(
 			() =>
-				info.module ? (info.module.peek() ?? info.module.preload()) : undefined,
+				info.module
+					? (info.module.peek() ?? info.module.preload().catch(neverSettles))
+					: undefined,
 			{ transparent: true },
 		);
 
@@ -148,6 +150,11 @@ export function RouteErrorBoundary(props: {
 	const ErrorBoundary = dynamic(() => props.component);
 
 	return <ErrorBoundary error={props.error} />;
+}
+
+/** A module that can't be loaded stays pending: read above the error boundaries it would halt the app, and `useDocumentLoadOnMissingChunk` loads the document. */
+function neverSettles() {
+	return new Promise<never>(() => {});
 }
 
 function renderErrorStatus(error: unknown) {

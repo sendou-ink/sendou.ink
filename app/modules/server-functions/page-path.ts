@@ -39,8 +39,11 @@ export function sendPagePathWithServerFunctionCalls() {
 
 	configureServerFunctionsClient({
 		prepareRequest: (init) => {
-			(init.headers as Record<string, string>)[PAGE_PATH_HEADER] =
-				encodePagePath(currentPagePath());
+			const headers = init.headers as Record<string, string>;
+			headers[PAGE_PATH_HEADER] = encodePagePath(currentPagePath());
+			// a mutation stamped with an older build is refused whole, losing what was typed into the form; unstamped, it
+			// runs as long as the function exists, which parses its arguments whatever the caller
+			delete headers["X-Server-Function-Build"];
 
 			return init;
 		},
