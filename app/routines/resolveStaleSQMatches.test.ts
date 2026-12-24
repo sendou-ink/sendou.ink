@@ -17,10 +17,6 @@ vi.mock("~/features/sendouq/core/SendouQ.server", () => ({
 	refreshSendouQInstance: vi.fn(),
 }));
 
-vi.mock("~/features/sendouq-streams/core/streams.server", () => ({
-	refreshStreamsCache: vi.fn(),
-}));
-
 const users = UserFactory.pool();
 /** The two SendouQ groups: the first FULL_GROUP_SIZE users against the rest. */
 const alphaUserIds = () => users.ids().slice(0, FULL_GROUP_SIZE);
@@ -105,6 +101,23 @@ describe("ResolveStaleSQMatchesRoutine", () => {
 		expect(maps.every((map) => map.winnerGroupId === null)).toBe(true);
 	});
 
+	test("forgets a cancel request the other team never answered", async () => {
+		const match = await setupMatch({
+			createdAt: sub(new Date(), { hours: 25 }),
+		});
+		await SQMatchRepository.requestCancelMatch({
+			matchId: match.id,
+			requestedByUserId: users.id(1),
+			reason: "Reason",
+			nominatedUserIds: [bravoUserIds()[0]],
+		});
+
+		await ResolveStaleSQMatchesRoutine.run();
+
+		expect((await fetchMatch(match.id)).cancelRequestedByUserId).toBeNull();
+		expect(await SQMatchRepository.findRecentFinalizedCancels({})).toEqual([]);
+	});
+
 	test("confirms a day-old match one team reported but the other never confirmed", async () => {
 		const match = await setupMatch({
 			isReported: true,
@@ -147,6 +160,16 @@ describe("ResolveStaleSQMatchesRoutine", () => {
 		const [{ season, userIds }] = vi.mocked(refreshUserSkillsOf).mock.calls[0];
 		expect(season).toBe(Seasons.currentOrPrevious()!.nth);
 		expect(userIds.toSorted((a, b) => a - b)).toEqual(users.ids());
+	});
+
+	test("leaves matches older than a month untouched", async () => {
+		const match = await setupMatch({
+			createdAt: sub(new Date(), { days: 31 }),
+		});
+
+		await ResolveStaleSQMatchesRoutine.run();
+
+		expect(await fetchSkills(match.id)).toHaveLength(0);
 	});
 
 	test("leaves matches younger than a day untouched", async () => {

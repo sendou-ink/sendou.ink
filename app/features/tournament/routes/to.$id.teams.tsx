@@ -1,9 +1,11 @@
 import type { RouteProps } from "@solidjs/router";
-import { createMemo, For } from "solid-js";
+import { createMemo, For, Show } from "solid-js";
+import { EmptyState } from "~/components/EmptyState";
 import { Pagination } from "~/components/Pagination";
 import { useTournament } from "~/features/tournament/tournament-context";
 import { UserCardsContext } from "~/features/user-card/components/UserCard";
 import { useSearchParamPagination } from "~/hooks/useSearchParamPagination";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useLocationSearchParams } from "~/modules/search-params/hooks";
 import { tournamentTeamPage } from "~/utils/urls";
 import * as queries from "../api/tournament-queries";
@@ -13,6 +15,7 @@ import { tournamentTeamsSearchParams } from "../tournament-search-params";
 export default function TournamentTeamsPage(
 	props: RouteProps<"/to/:id/teams">,
 ) {
+	const { t } = useTranslation(["tournament"]);
 	const tournament = useTournament();
 	const searchParams = useLocationSearchParams(tournamentTeamsSearchParams);
 	const data = createMemo(() =>
@@ -25,31 +28,36 @@ export default function TournamentTeamsPage(
 	});
 
 	return (
-		<UserCardsContext value={() => data().userCards}>
-			<div class="stack lg">
-				<For each={data().teams} keyed={(team) => team.id}>
-					{(team) => (
-						<TeamWithRoster
-							team={team()}
-							seed={team().seedInfo?.seed}
-							bracketLabel={team().seedInfo?.bracketLabel}
-							teamPageUrl={tournamentTeamPage({
-								tournamentId: tournament().ctx.id,
-								tournamentTeamId: team().id,
-							})}
+		<Show
+			when={data().teams.length > 0}
+			fallback={<EmptyState>{t("tournament:teams.empty")}</EmptyState>}
+		>
+			<UserCardsContext value={() => data().userCards}>
+				<div class="stack lg">
+					<For each={data().teams} keyed={(team) => team.id}>
+						{(team) => (
+							<TeamWithRoster
+								team={team()}
+								seed={team().seedInfo?.seed}
+								bracketLabel={team().seedInfo?.bracketLabel}
+								teamPageUrl={tournamentTeamPage({
+									tournamentId: tournament().ctx.id,
+									tournamentTeamId: team().id,
+								})}
+							/>
+						)}
+					</For>
+					{data().pagesCount > 1 ? (
+						<Pagination
+							currentPage={pagination.currentPage()}
+							pagesCount={pagination.pagesCount()}
+							nextPage={pagination.nextPage}
+							previousPage={pagination.previousPage}
+							setPage={pagination.setPage}
 						/>
-					)}
-				</For>
-				{data().pagesCount > 1 ? (
-					<Pagination
-						currentPage={pagination.currentPage()}
-						pagesCount={pagination.pagesCount()}
-						nextPage={pagination.nextPage}
-						previousPage={pagination.previousPage}
-						setPage={pagination.setPage}
-					/>
-				) : null}
-			</div>
-		</UserCardsContext>
+					) : null}
+				</div>
+			</UserCardsContext>
+		</Show>
 	);
 }

@@ -15,6 +15,10 @@ const PARAM_DIRECTION_RULES: Array<{
 	// overrides the broader "Damage" rule below
 	{ match: "ReceiveDamage", betterWhenHigher: false },
 	{ match: "AttackedDamageRate", betterWhenHigher: false },
+	{ match: "TimeDamage", betterWhenHigher: false },
+
+	// overrides the broader "InkConsume" rule below
+	{ match: "SpeedInkConsume", betterWhenHigher: true },
 
 	// lower is better
 	{ match: "InkConsume", betterWhenHigher: false },

@@ -214,6 +214,22 @@
 	}
 }
 
+/* these forms are long, so on phones the save button stays in view above the tab bar and the footer ad */
+@media (width < 600px) {
+	form:has(.mapGrid) > :has(> [data-form-submit]) {
+		position: sticky;
+		bottom: var(--mobile-nav-height);
+		z-index: 1;
+		width: 100%;
+		padding-block: var(--s-2);
+		background-color: var(--color-bg);
+
+		:global(html[data-fuse="true"]) & {
+			bottom: calc(var(--mobile-nav-height) + var(--layout-fuse-bottom-height));
+		}
+	}
+}
+
 .mapCard {
 	display: flex;
 	flex-direction: column;

@@ -10,7 +10,8 @@
 
 import * as R from "remeda";
 import { MATCHES_COUNT_NEEDED_FOR_LEADERBOARD } from "~/features/leaderboards/leaderboards-constants";
-import { TIERS, type TierName } from "../mmr-constants";
+import { HALF_TIERS, type TierName } from "../mmr-constants";
+import { halfTierIndex } from "../mmr-utils";
 
 // from prod database:
 // sqlite> select avg(sigma) from skill where matchesCount > 10 and matchesCount < 20;
@@ -25,10 +26,6 @@ const PLUS_TIER_LOOKBACK_SEASONS: Record<number, number> = {
 	2: 3,
 	3: 2,
 };
-
-const HALF_TIERS = TIERS.flatMap((tier) =>
-	[true, false].map((isPlus) => ({ name: tier.name, isPlus })),
-);
 
 export interface SeasonPlayer {
 	userId: number;
@@ -103,7 +100,7 @@ function bucketValuesOf(players: SeasonPlayer[]) {
 	const medians = HALF_TIERS.map((_, bucket) => {
 		const mus = players
 			.filter(
-				(player) => isRanked(player) && bucketOfTier(player.tier) === bucket,
+				(player) => isRanked(player) && halfTierIndex(player.tier) === bucket,
 			)
 			.map((player) => player.mu);
 
@@ -139,7 +136,7 @@ function lastPlayedBucket({
 		const player = playersBySeason[season]?.[userId];
 		if (!player || player.matchesCount === 0) continue;
 
-		if (isRanked(player)) return bucketOfTier(player.tier);
+		if (isRanked(player)) return halfTierIndex(player.tier);
 
 		return nearestBucket(bucketValues, player.mu);
 	}
@@ -158,7 +155,7 @@ function bestRankedBucket({
 }) {
 	const buckets = seasonNths.flatMap((season) => {
 		const player = playersBySeason[season]?.[userId];
-		return player && isRanked(player) ? [bucketOfTier(player.tier)] : [];
+		return player && isRanked(player) ? [halfTierIndex(player.tier)] : [];
 	});
 
 	return buckets.length > 0 ? Math.min(...buckets) : null;
@@ -169,14 +166,6 @@ function nearestBucket(bucketValues: number[], mu: number) {
 		bucketValues.map((value, bucket) => ({ bucket, value })),
 		({ value }) => Math.abs(value - mu),
 	)!.bucket;
-}
-
-/** Index in {@link HALF_TIERS}, lower is better. */
-function bucketOfTier(tier: SeasonPlayer["tier"]) {
-	return HALF_TIERS.findIndex(
-		(halfTier) =>
-			halfTier.name === tier.name && halfTier.isPlus === tier.isPlus,
-	);
 }
 
 function isRanked(player: SeasonPlayer) {

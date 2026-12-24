@@ -95,7 +95,6 @@ import "~/styles/normalize.css";
 import "~/styles/common.css";
 import "~/styles/scrollbar.css";
 import "~/styles/utils.css";
-import "~/styles/flags.css";
 import "nprogress/nprogress.css";
 
 const DevToolbar = import.meta.env.DEV

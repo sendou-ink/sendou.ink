@@ -192,6 +192,27 @@ describe("createChatClient", () => {
 		expect(snapshot.totalUnreadCount).toBe(1);
 	});
 
+	test("a message the room list already carries isn't counted unread again when its push lands", async () => {
+		const harness = createHarness({
+			rooms: [room({ unreadCount: 1, latestMessageId: 8 })],
+		});
+		const client = await startedClient(harness);
+
+		harness.emit({
+			kind: "chatMessage",
+			roomId: 1,
+			message: message({ id: 8 }),
+		});
+		expect(client.getSnapshot().totalUnreadCount).toBe(1);
+
+		harness.emit({
+			kind: "chatMessage",
+			roomId: 1,
+			message: message({ id: 9 }),
+		});
+		expect(client.getSnapshot().totalUnreadCount).toBe(2);
+	});
+
 	test("a message pushed while the history fetch is in flight survives it landing", async () => {
 		const harness = createHarness();
 		const client = await startedClient(harness);

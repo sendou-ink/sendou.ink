@@ -47,10 +47,20 @@ export function entriesSince(since: string): ChangelogGraphicEntry[] {
 export function allEntries(): Array<
 	ChangelogGraphicEntry & { addedOn: string }
 > {
-	return fs
-		.globSync("*.md", { cwd: RESOLVED_CHANGELOG_DIR })
-		.sort()
-		.map(parseEntryFile);
+	return allFileNames().map(parseEntryFile);
+}
+
+/** The `count` newest feature entries, newest first. Only parses the files it goes through. */
+export function newestFeatures(count: number) {
+	const result: ReturnType<typeof parseEntryFile>[] = [];
+	for (const fileName of allFileNames().reverse()) {
+		if (result.length === count) break;
+
+		const entry = parseEntryFile(fileName);
+		if (entry.type === "feature") result.push(entry);
+	}
+
+	return result;
 }
 
 /** Sha the entries are read from, so a caller can check the server runs the same checkout. */
@@ -58,6 +68,10 @@ export function headSha(): string {
 	return execFileSync("git", ["rev-parse", "HEAD"], {
 		encoding: "utf8",
 	}).trim();
+}
+
+function allFileNames() {
+	return fs.globSync("*.md", { cwd: RESOLVED_CHANGELOG_DIR }).sort();
 }
 
 function parseEntryFile(

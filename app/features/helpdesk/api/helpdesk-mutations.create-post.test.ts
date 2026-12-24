@@ -6,7 +6,7 @@ import * as Bans from "~/features/ban/core/Bans.server";
 import * as EventBus from "~/features/events/core/EventBus.server";
 import { userChannel } from "~/features/events/events-types";
 import * as ImageRepository from "~/features/img-upload/ImageRepository.server";
-import { uploadStreamToS3 } from "~/features/img-upload/s3.server";
+import { uploadImmutableToS3 } from "~/features/img-upload/s3.server";
 import { sendHelpdeskSupporterDiscordWebhook } from "~/modules/discord-webhook.server";
 import {
 	assertResponseErrored,
@@ -18,10 +18,7 @@ import { HELPDESK_POST } from "../helpdesk-constants";
 import { createPost } from "./helpdesk-mutations";
 
 vi.mock("~/features/img-upload/s3.server", () => ({
-	uploadStreamToS3: vi.fn(
-		async (_data: unknown, filename: string) =>
-			`https://storage.example.com/${filename}`,
-	),
+	uploadImmutableToS3: vi.fn(),
 }));
 
 vi.mock("~/modules/discord-webhook.server", async (importOriginal) => ({
@@ -216,7 +213,7 @@ describe("createPost", () => {
 		{
 			why: "a failing upload",
 			image: async () => {
-				vi.mocked(uploadStreamToS3).mockRejectedValueOnce(new Error("down"));
+				vi.mocked(uploadImmutableToS3).mockRejectedValueOnce(new Error("down"));
 				return webpDataUrl();
 			},
 		},

@@ -367,6 +367,29 @@ export abstract class Bracket {
 		return new Map();
 	}
 
+	/** How many teams leave an elimination bracket with each placement tier once every match is played, e.g. [1, 1, 2, 4] for 8 teams (1st, 2nd, tied 3rd, tied 5th). */
+	exitTierSizes(): number[] {
+		const exits = this.matchExits();
+
+		const tierOfEveryTeam = this.data.match
+			.flatMap((match) => {
+				const exit = exits.get(match.id);
+				const isPlayed = match.opponent1 && match.opponent2;
+				const hasTeam = match.opponent1 || match.opponent2;
+
+				return [
+					hasTeam ? exit?.winnerTier : undefined,
+					isPlayed ? exit?.loserTier : undefined,
+				];
+			})
+			.filter((tier) => typeof tier === "number");
+
+		return R.times(
+			Math.max(0, ...tierOfEveryTeam),
+			(idx) => tierOfEveryTeam.filter((tier) => tier === idx + 1).length,
+		);
+	}
+
 	/** Brackets the teams leaving the bracket from each match continue to, keyed by match id. Matches whose teams go nowhere are left out. */
 	matchExitDestinations(): Map<number, MatchExitDestinations> {
 		const progression = this.tournament.ctx.settings.bracketProgression;
@@ -754,13 +777,6 @@ export abstract class Bracket {
 
 	get isUnderground() {
 		return Progression.isUnderground(
-			this.idx,
-			this.tournament.ctx.settings.bracketProgression,
-		);
-	}
-
-	get isFinals() {
-		return Progression.isFinals(
 			this.idx,
 			this.tournament.ctx.settings.bracketProgression,
 		);

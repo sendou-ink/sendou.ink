@@ -1,8 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { Readable } from "node:stream";
 import { S3 } from "@aws-sdk/client-s3";
-import { Upload } from "@aws-sdk/lib-storage";
 import { logger } from "~/utils/logger";
 import {
 	getArtFilename,
@@ -89,19 +87,12 @@ async function uploadToStorage(
 		region: STORAGE_REGION,
 	});
 
-	const stream = Readable.from(imageBuffer);
-
-	const upload = new Upload({
-		client: s3,
-		params: {
-			Bucket: STORAGE_BUCKET!,
-			Key: filename,
-			Body: stream,
-			ACL: "public-read",
-		},
+	await s3.putObject({
+		Bucket: STORAGE_BUCKET!,
+		Key: filename,
+		Body: imageBuffer,
+		ACL: "public-read",
 	});
-
-	await upload.done();
 
 	return filename;
 }

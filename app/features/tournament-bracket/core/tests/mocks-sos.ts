@@ -52,8 +52,6 @@ export const SWIM_OR_SINK_167 = (
 						sources: [{ bracketIdx: 0, placements: [4] }],
 					},
 				],
-				teamsPerGroup: 4,
-				thirdPlaceMatch: true,
 			},
 			teams: [
 				tournamentCtxTeam(14657, {

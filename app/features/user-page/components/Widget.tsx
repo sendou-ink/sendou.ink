@@ -45,7 +45,6 @@ import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { useMainContentWidth } from "~/hooks/useMainContentWidth";
 import { usePagination } from "~/hooks/usePagination";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import type { GameBadgeId } from "~/modules/in-game-lists/game-badge-ids";
 import type {
 	MainWeaponId,
 	ModeShort,
@@ -85,6 +84,8 @@ const TrophyDisplay = lazy(
 export function Widget(props: {
 	widget: LoadedWidget;
 	user: Pick<Tables["User"], "id" | "customUrl">;
+	/** Keyed by badge id */
+	gameBadgeNames: Record<string, string>;
 }) {
 	const { t } = useTranslation(["user", "badges", "team", "org", "lfg"]);
 	const { formatter: patronStartedAtFormatter } = useDateTimeFormat({
@@ -301,7 +302,12 @@ export function Widget(props: {
 				return <TierListWidget searchParams={widget.data.searchParams} />;
 			case "game-badges":
 			case "game-badges-small":
-				return <GameBadgesDisplay badgeIds={widget.data} />;
+				return (
+					<GameBadgesDisplay
+						badgeIds={widget.data}
+						names={props.gameBadgeNames}
+					/>
+				);
 			case "friends":
 				return <FriendsWidget friends={widget.data} />;
 			case "luti-div":
@@ -1105,9 +1111,10 @@ function FriendsWidget(props: {
 	);
 }
 
-function GameBadgesDisplay(props: { badgeIds: string[] }) {
-	const { t } = useTranslation(["game-badges"]);
-
+function GameBadgesDisplay(props: {
+	badgeIds: string[];
+	names: Record<string, string>;
+}) {
 	return (
 		<div class={styles.gameBadgeGrid}>
 			<For each={props.badgeIds}>
@@ -1117,14 +1124,14 @@ function GameBadgesDisplay(props: { badgeIds: string[] }) {
 							<SendouButton variant="minimal" class={styles.gameBadgeButton}>
 								<img
 									src={gameBadgeUrl(id)}
-									alt={t(`game-badges:${id as GameBadgeId}`)}
+									alt={props.names[id]}
 									class={styles.gameBadgeImage}
 									loading="lazy"
 								/>
 							</SendouButton>
 						}
 					>
-						{t(`game-badges:${id as GameBadgeId}`)}
+						{props.names[id]}
 					</SendouPopover>
 				)}
 			</For>

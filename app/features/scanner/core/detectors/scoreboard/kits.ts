@@ -3,7 +3,7 @@
  * sendou.ink's weapon params. Ids match assets/cv/specials and
  * assets/cv/sub-weapons; used to disambiguate near-tied weapon icons by kit.
  */
-import { weaponParams } from "~/features/build-analyzer/data/weapon-params";
+import { weaponKits } from "~/features/build-analyzer/data/weapon-kits";
 import type {
 	SpecialWeaponId,
 	SubWeaponId,
@@ -17,7 +17,7 @@ export interface WeaponKit {
 }
 
 export const WEAPON_KITS: ReadonlyMap<string, WeaponKit> = new Map(
-	Object.entries(weaponParams.weaponKits).map(([id, kit]) => [
+	Object.entries(weaponKits).map(([id, kit]) => [
 		id,
 		{
 			sub: kit.subWeaponId as SubWeaponId,

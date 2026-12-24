@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { tierDifferenceToRangeOrExact } from "./groups.server";
+import { getTierIndex, tierDifferenceToRangeOrExact } from "./groups.server";
 
 const paramsToExpected = new Map<
 	[
@@ -94,5 +94,18 @@ describe("tierDifferenceToRangeOrExact()", () => {
 			diff: 1,
 			tier: { isPlus: false, name: "DIAMOND" },
 		});
+	});
+});
+
+describe("getTierIndex", () => {
+	const LEVIATHAN = { name: "LEVIATHAN", isPlus: true } as const;
+
+	test("ranks Leviathan only once tiers are accurate", () => {
+		expect(getTierIndex(LEVIATHAN, true)).toBe(0);
+		expect(getTierIndex(LEVIATHAN, false)).toBeNull();
+	});
+
+	test("returns null without a tier", () => {
+		expect(getTierIndex(null, true)).toBeNull();
 	});
 });

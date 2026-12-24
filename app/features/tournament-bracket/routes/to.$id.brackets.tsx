@@ -101,7 +101,6 @@ export default function TournamentBracketsPage(
 
 		return bracketData.bracket
 			? layoutTournament().withBrackets([bracketData.bracket], {
-					participatedUsers: bracketData.participatedUserIds,
 					streams: bracketData.streams,
 				})
 			: layoutTournament();

@@ -1,16 +1,13 @@
-import { basename } from "node:path";
-import { Readable } from "node:stream";
 import type { AuthenticatedUser } from "~/features/auth/core/user.server";
 import type { ImageFieldValue } from "~/form/image-field";
 import { databaseTimestampNow } from "~/utils/dates";
 import { shortNanoid } from "~/utils/id";
-import { invariant } from "~/utils/invariant";
 import { errorToastIfFalsy } from "~/utils/remix.server";
 import { smallImageFileName } from "~/utils/urls";
 import * as ImageUpload from "./core/ImageUpload.server";
 import * as ImageRepository from "./ImageRepository.server";
 import { dataUrlToImageBuffer, smallImageCopy } from "./image-bytes.server";
-import { uploadStreamToS3 } from "./s3.server";
+import { uploadImmutableToS3 } from "./s3.server";
 
 /**
  * Resolves a SendouForm `image` field value to the image id the caller stores on its FK column:
@@ -63,18 +60,16 @@ export async function imageFieldValueToImgId({
 		"png",
 	]);
 
-	const uploadedFileLocation = await uploadStreamToS3(
-		Readable.from(buffer),
-		`img-${Date.now()}-${shortNanoid()}.${extension}`,
-	);
-	invariant(uploadedFileLocation, "Image upload failed");
-	const fileName = basename(uploadedFileLocation);
+	const fileName = `img-${Date.now()}-${shortNanoid()}.${extension}`;
+	const contentType = `image/${extension}`;
+	await uploadImmutableToS3({ key: fileName, body: buffer, contentType });
 
 	if (withSmallCopy) {
-		await uploadStreamToS3(
-			Readable.from(await smallImageCopy(buffer, extension)),
-			smallImageFileName(fileName),
-		);
+		await uploadImmutableToS3({
+			key: smallImageFileName(fileName),
+			body: await smallImageCopy(buffer, extension),
+			contentType,
+		});
 	}
 
 	const img = await ImageRepository.insert({

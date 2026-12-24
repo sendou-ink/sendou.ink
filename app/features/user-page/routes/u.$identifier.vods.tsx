@@ -1,5 +1,6 @@
 import type { RouteProps } from "@solidjs/router";
 import { createMemo, For } from "solid-js";
+import { EmptyState } from "~/components/EmptyState";
 import { Pagination } from "~/components/Pagination";
 import {
 	VodListing,
@@ -24,7 +25,7 @@ export default function UserVodsPage(props: RouteProps<"/u/:identifier/vods">) {
 		queries.userVods(props.params.identifier, searchParams()),
 	);
 	const layoutData = useUserPageLayoutData();
-	const { t } = useTranslation(["common"]);
+	const { t } = useTranslation(["common", "vods"]);
 
 	const pagination = useSearchParamPagination({
 		definition: userVodsSearchParams,
@@ -35,11 +36,15 @@ export default function UserVodsPage(props: RouteProps<"/u/:identifier/vods">) {
 	return (
 		<div class="stack md">
 			<SubPageHeader user={layoutData().user} title={t("common:pages.vods")} />
-			<VodListingList>
-				<For each={data().vods} keyed={(vod) => vod.id}>
-					{(vod) => <VodListing vod={vod()} showUser={false} />}
-				</For>
-			</VodListingList>
+			{data().vods.length > 0 ? (
+				<VodListingList>
+					<For each={data().vods} keyed={(vod) => vod.id}>
+						{(vod) => <VodListing vod={vod()} showUser={false} />}
+					</For>
+				</VodListingList>
+			) : (
+				<EmptyState navItem="vods">{t("vods:userVods.empty")}</EmptyState>
+			)}
 			{data().pagesCount > 1 ? (
 				<Pagination
 					currentPage={pagination.currentPage()}

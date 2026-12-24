@@ -16,7 +16,12 @@ import {
 	SCANNER_LOBBIES,
 } from "~/features/scanner/scanner-types";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
-import { isMemberOfMatch } from "~/utils/kysely.server";
+import {
+	isMemberOfMatch,
+	isOpponentOfMatch,
+	opponentOneId,
+	opponentTwoId,
+} from "~/utils/kysely.server";
 import { assertUnreachable } from "~/utils/types";
 import * as Matches from "./core/Matches";
 import type {
@@ -27,8 +32,6 @@ import type {
 import * as Scoreboards from "./core/Scoreboards";
 import * as StoredMatches from "./core/StoredMatches.server";
 
-const opponentOneId = sql<number>`"TournamentMatch"."opponentOne" ->> '$.id'`;
-const opponentTwoId = sql<number>`"TournamentMatch"."opponentTwo" ->> '$.id'`;
 const replayCode = sql<
 	string | null
 >`"IngestedMatch"."data" ->> '$.replayCode'`;
@@ -153,12 +156,7 @@ export async function tournamentActivityAt({ userId, at }: UserAt) {
 		// the opponent ids already tie a match to its team; without the stage
 		// detour the `startedAt` index narrows the matches before the join
 		.innerJoin("TournamentMatch", (join) =>
-			join.on((eb) =>
-				eb.or([
-					eb(opponentOneId, "=", eb.ref("TournamentTeam.id")),
-					eb(opponentTwoId, "=", eb.ref("TournamentTeam.id")),
-				]),
-			),
+			join.on((eb) => isOpponentOfMatch(eb, eb.ref("TournamentTeam.id"))),
 		)
 		.select(["TournamentTeam.tournamentId", "TournamentMatch.id as matchId"])
 		.where("TournamentTeamMember.userId", "=", userId)
@@ -1046,10 +1044,10 @@ async function tournamentGames({
 		.orderBy("TournamentMatchGameResult.number", "asc")
 		.execute();
 
-	const rostersByTeamId = await teamRosters(
+	const membersByTeamId = await teamMembers(
 		rows.flatMap((row) => [row.opponentOneId, row.opponentTwoId]),
 	);
-	const participants = await gameParticipants(
+	const participants = await participantsByGameResultId(
 		rows.map((row) => row.matchGameResultId),
 	);
 	const linkedNames = await linkedPlayerNamesByTarget(
@@ -1064,10 +1062,11 @@ async function tournamentGames({
 			row.opponentTwoId,
 		);
 
-		const winnerRoster = rostersByTeamId.get(row.winnerTeamId);
-		const loserRoster =
-			loserTeamId !== null ? rostersByTeamId.get(loserTeamId) : undefined;
-		const activeRosters = participants.get(row.matchGameResultId);
+		const gameParticipants = participants.get(row.matchGameResultId) ?? [];
+		const userIdsOfTeam = (teamId: number | null) =>
+			gameParticipants
+				.filter((participant) => participant.tournamentTeamId === teamId)
+				.map((participant) => participant.userId);
 
 		return {
 			target: {
@@ -1079,12 +1078,11 @@ async function tournamentGames({
 			mapIndex: row.number - 1,
 			mode: row.mode,
 			stageId: row.stageId,
-			winnerUserIds: activeRosters?.get(row.winnerTeamId) ?? [],
-			loserUserIds:
-				loserTeamId !== null ? (activeRosters?.get(loserTeamId) ?? []) : [],
-			inGameNameByUserId: new Map([
-				...(winnerRoster?.inGameNameByUserId ?? []),
-				...(loserRoster?.inGameNameByUserId ?? []),
+			winnerUserIds: userIdsOfTeam(row.winnerTeamId),
+			loserUserIds: userIdsOfTeam(loserTeamId),
+			inGameNameByUserId: inGameNamesOf([
+				...membersOf(membersByTeamId, row.winnerTeamId),
+				...membersOf(membersByTeamId, loserTeamId),
 			]),
 			playedAt: row.playedAt,
 			linkedPlayerNames: linkedNames.get(row.matchGameResultId) ?? null,
@@ -1092,12 +1090,24 @@ async function tournamentGames({
 	});
 }
 
-interface Roster {
-	userIds: number[];
-	inGameNameByUserId: Map<number, string>;
+interface Member {
+	userId: number;
+	inGameName: string | null;
 }
 
-async function teamRosters(teamIds: Array<number | null>) {
+function membersOf(membersById: Map<number, Member[]>, id: number | null) {
+	return id !== null ? (membersById.get(id) ?? []) : [];
+}
+
+function inGameNamesOf(members: Member[]) {
+	return new Map(
+		members.flatMap(({ userId, inGameName }) =>
+			inGameName ? [[userId, inGameName] as const] : [],
+		),
+	);
+}
+
+async function teamMembers(teamIds: Array<number | null>) {
 	const members = await db
 		.selectFrom("TournamentTeamMember")
 		.innerJoin("User", "User.id", "TournamentTeamMember.userId")
@@ -1115,50 +1125,18 @@ async function teamRosters(teamIds: Array<number | null>) {
 		)
 		.execute();
 
-	const result = new Map<number, Roster>();
-	for (const member of members) {
-		const roster = result.get(member.tournamentTeamId) ?? emptyRoster();
-		addRosterMember(roster, member);
-		result.set(member.tournamentTeamId, roster);
-	}
-
-	return result;
+	return Map.groupBy(members, (member) => member.tournamentTeamId);
 }
 
-function emptyRoster(): Roster {
-	return { userIds: [], inGameNameByUserId: new Map() };
-}
-
-function addRosterMember(
-	roster: Roster,
-	member: { userId: number; inGameName: string | null },
-) {
-	roster.userIds.push(member.userId);
-	if (member.inGameName) {
-		roster.inGameNameByUserId.set(member.userId, member.inGameName);
-	}
-}
-
-/** Each game's active rosters: the user ids who played it, keyed by game result id, then by tournament team id. */
-async function gameParticipants(matchGameResultIds: number[]) {
+/** Who played each game, keyed by game result id. */
+async function participantsByGameResultId(matchGameResultIds: number[]) {
 	const rows = await db
 		.selectFrom("TournamentMatchGameResultParticipant")
 		.select(["matchGameResultId", "tournamentTeamId", "userId"])
 		.where("matchGameResultId", "in", matchGameResultIds)
 		.execute();
 
-	const result = new Map<number, Map<number, number[]>>();
-	for (const row of rows) {
-		const byTeamId =
-			result.get(row.matchGameResultId) ?? new Map<number, number[]>();
-		byTeamId.set(row.tournamentTeamId, [
-			...(byTeamId.get(row.tournamentTeamId) ?? []),
-			row.userId,
-		]);
-		result.set(row.matchGameResultId, byTeamId);
-	}
-
-	return result;
+	return Map.groupBy(rows, (row) => row.matchGameResultId);
 }
 
 async function sendouqGames({
@@ -1209,7 +1187,7 @@ async function sendouqGames({
 		.orderBy("GroupMatchMap.index", "asc")
 		.execute();
 
-	const rostersByGroupId = await groupRosters(
+	const membersByGroupId = await groupMembers(
 		rows.flatMap((row) => [row.alphaGroupId, row.bravoGroupId]),
 	);
 	const linkedNames = await linkedPlayerNamesByTarget(
@@ -1224,12 +1202,8 @@ async function sendouqGames({
 			row.bravoGroupId,
 		);
 
-		const winnerRoster =
-			row.winnerGroupId !== null
-				? rostersByGroupId.get(row.winnerGroupId)
-				: undefined;
-		const loserRoster =
-			loserGroupId !== null ? rostersByGroupId.get(loserGroupId) : undefined;
+		const winners = membersOf(membersByGroupId, row.winnerGroupId);
+		const losers = membersOf(membersByGroupId, loserGroupId);
 
 		return {
 			target: {
@@ -1241,19 +1215,16 @@ async function sendouqGames({
 			mapIndex: row.mapIndex,
 			mode: row.mode,
 			stageId: row.stageId,
-			winnerUserIds: winnerRoster?.userIds ?? [],
-			loserUserIds: loserRoster?.userIds ?? [],
-			inGameNameByUserId: new Map([
-				...(winnerRoster?.inGameNameByUserId ?? []),
-				...(loserRoster?.inGameNameByUserId ?? []),
-			]),
+			winnerUserIds: winners.map((member) => member.userId),
+			loserUserIds: losers.map((member) => member.userId),
+			inGameNameByUserId: inGameNamesOf([...winners, ...losers]),
 			playedAt: row.playedAt,
 			linkedPlayerNames: linkedNames.get(row.groupMatchMapId) ?? null,
 		};
 	});
 }
 
-async function groupRosters(groupIds: number[]) {
+async function groupMembers(groupIds: number[]) {
 	const members = await db
 		.selectFrom("GroupMember")
 		.innerJoin("User", "User.id", "GroupMember.userId")
@@ -1261,14 +1232,7 @@ async function groupRosters(groupIds: number[]) {
 		.where("GroupMember.groupId", "in", R.unique(groupIds))
 		.execute();
 
-	const result = new Map<number, Roster>();
-	for (const member of members) {
-		const roster = result.get(member.groupId) ?? emptyRoster();
-		addRosterMember(roster, member);
-		result.set(member.groupId, roster);
-	}
-
-	return result;
+	return Map.groupBy(members, (member) => member.groupId);
 }
 
 /** Winner-first player names of each game's earliest linked ingest with recognizable names, keyed by the link target column's value. */
@@ -1425,7 +1389,7 @@ async function lobbyGames({
 		.orderBy("LobbyGame.index", "asc")
 		.execute();
 
-	const rostersBySetId = await lobbySetRosters(
+	const playersBySetId = await lobbySetPlayers(
 		rows.map((row) => row.lobbySetId),
 	);
 	const linkedNames = await linkedPlayerNamesByTarget(
@@ -1434,9 +1398,10 @@ async function lobbyGames({
 	);
 
 	return rows.map((row) => {
-		const rosters = rostersBySetId.get(row.lobbySetId);
-		const winnerSide = row.winnerSide!;
-		const loserSide = winnerSide === "ALPHA" ? "BRAVO" : "ALPHA";
+		const [winners, losers] = R.partition(
+			playersBySetId.get(row.lobbySetId) ?? [],
+			(player) => player.side === row.winnerSide,
+		);
 
 		return {
 			target: {
@@ -1449,20 +1414,17 @@ async function lobbyGames({
 			mapIndex: row.mapIndex,
 			mode: row.mode,
 			stageId: row.stageId,
-			winnerUserIds: rosters?.[winnerSide].userIds ?? [],
-			loserUserIds: rosters?.[loserSide].userIds ?? [],
-			inGameNameByUserId: new Map([
-				...(rosters?.ALPHA.inGameNameByUserId ?? []),
-				...(rosters?.BRAVO.inGameNameByUserId ?? []),
-			]),
+			winnerUserIds: winners.map((player) => player.userId),
+			loserUserIds: losers.map((player) => player.userId),
+			inGameNameByUserId: inGameNamesOf([...winners, ...losers]),
 			playedAt: row.playedAt,
 			linkedPlayerNames: linkedNames.get(row.lobbyGameId) ?? null,
 		};
 	});
 }
 
-async function lobbySetRosters(setIds: number[]) {
-	const members = await db
+async function lobbySetPlayers(setIds: number[]) {
+	const players = await db
 		.selectFrom("LobbySetParticipant")
 		.innerJoin("User", "User.id", "LobbySetParticipant.userId")
 		.select([
@@ -1475,19 +1437,7 @@ async function lobbySetRosters(setIds: number[]) {
 		.where("LobbySetParticipant.side", "is not", null)
 		.execute();
 
-	const result = new Map<number, { ALPHA: Roster; BRAVO: Roster }>();
-	for (const member of members) {
-		if (!member.side) continue;
-
-		const rosters = result.get(member.setId) ?? {
-			ALPHA: emptyRoster(),
-			BRAVO: emptyRoster(),
-		};
-		addRosterMember(rosters[member.side], member);
-		result.set(member.setId, rosters);
-	}
-
-	return result;
+	return Map.groupBy(players, (player) => player.setId);
 }
 
 function storedColumns(match: ScannerMatch) {

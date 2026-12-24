@@ -1,0 +1,20 @@
+.flag {
+	display: inline-block;
+	/* the twemoji svgs have no intrinsic size so `auto` sized them to the box, but Firefox
+	drops nested svgs when rasterizing an image export, so the raster assets are used instead */
+	background-size: contain;
+	background-repeat: no-repeat;
+	min-width: 2.5rem;
+	max-width: 2.5rem;
+	min-height: 2.5rem;
+	max-height: 2.5rem;
+	vertical-align: -0.25em;
+}
+
+.tiny {
+	min-width: 1em;
+	max-width: 1em;
+	min-height: 1em;
+	max-height: 1em;
+	vertical-align: -0.1em;
+}

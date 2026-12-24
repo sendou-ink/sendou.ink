@@ -33,6 +33,8 @@ export type PendingTrophy = NoArgsQueryData<
 	typeof trophySubmissions
 >["pendingTrophies"][number];
 
+export type XpTrophiesData = NoArgsQueryData<typeof xpTrophies>;
+
 export type ManageableTrophies = NoArgsQueryData<typeof manageableTrophies>;
 
 /** Every tournament trophy, for the list of `/trophies`. */

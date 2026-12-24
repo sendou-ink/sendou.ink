@@ -1,7 +1,7 @@
 .toastRegion {
 	position: fixed;
 	inset: unset;
-	top: calc(var(--layout-nav-height) + var(--s-2));
+	top: calc(var(--layout-header-height) + var(--s-2));
 	right: calc(10px + var(--scrollbar-width, 0px));
 	margin: 0;
 	padding: 0;

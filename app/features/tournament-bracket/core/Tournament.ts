@@ -67,7 +67,6 @@ export type BracketMeta = BracketDerivedMeta & {
 	requiresCheckIn: boolean;
 	startTime: Date | null;
 	isUnderground: boolean;
-	isFinals: boolean;
 	isStartingBracket: boolean;
 	enoughTeams: boolean;
 };
@@ -199,15 +198,12 @@ export class Tournament {
 	withBrackets(
 		brackets: SerializedBracket[],
 		extras?: {
-			participatedUsers?: number[] | null;
 			streams?: TournamentStream[];
 		},
 	) {
 		return new Tournament({
 			...this.args,
 			brackets,
-			participatedUsers:
-				extras?.participatedUsers ?? this.args.participatedUsers,
 			streams: extras?.streams ?? this.args.streams,
 		});
 	}
@@ -242,7 +238,6 @@ export class Tournament {
 				? databaseTimestampToDate(bracket.startTime)
 				: null,
 			isUnderground: Progression.isUnderground(idx, progression),
-			isFinals: Progression.isFinals(idx, progression),
 			isStartingBracket: !bracket.sources || bracket.sources.length === 0,
 			enoughTeams:
 				derived[idx].participantTournamentTeamIds.length >=
@@ -1317,7 +1312,7 @@ export class Tournament {
 	canCheckInToBracket(bracketIdx: number, user: OptionalIdObject) {
 		const bracket = this.bracketMetaByIdx(bracketIdx);
 		// using regular check-in
-		if (!bracket?.teamsPendingCheckIn) return false;
+		if (!bracket?.sources || !bracket.teamsPendingCheckIn) return false;
 
 		if (bracket.startTime) {
 			const now = new Date();

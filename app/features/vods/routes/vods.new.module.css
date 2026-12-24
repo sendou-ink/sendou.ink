@@ -17,7 +17,7 @@
 
 	& .embedContainer {
 		position: sticky;
-		top: calc(var(--layout-nav-height) + var(--s-4));
+		top: var(--layout-sticky-top);
 		margin-block: 0;
 	}
 }

@@ -16,7 +16,7 @@ import { userPageNavItems } from "../user-page-nav";
 import { userPageRedirectPath } from "../user-page-urls";
 
 export const handle: SendouRouteHandle = {
-	i18n: ["user", "badges", "game-badges"],
+	i18n: ["user", "badges"],
 	breadcrumb: async ({ match }) => {
 		// the page shows the query's error (a missing user), the breadcrumb just leaves it out
 		const data = await queries

@@ -23,9 +23,9 @@ import { weaponCategories } from "~/modules/in-game-lists/weapon-ids";
 import { toDBBoolean } from "~/utils/sql";
 import type { ExtractWidgetSettings } from "./types";
 import {
-	cachedUserSQLeaderboardTopData,
 	cachedUserWeaponXPLeaderboardPositions,
 	cachedUserXPLeaderboardRanks,
+	topSQLeaderboardSeasons,
 } from "./utils.server";
 
 export const WIDGET_LOADERS = {
@@ -100,24 +100,10 @@ export const WIDGET_LOADERS = {
 		return peakData;
 	},
 	"top-10-seasons": async (userId: number) => {
-		const cache = await cachedUserSQLeaderboardTopData();
-		const userData = cache.get(userId);
-
-		if (!userData || userData.TOP_10.times === 0) {
-			return null;
-		}
-
-		return userData.TOP_10;
+		return topSQLeaderboardSeasons({ userId, maxPlacement: 10 });
 	},
 	"top-100-seasons": async (userId: number) => {
-		const cache = await cachedUserSQLeaderboardTopData();
-		const userData = cache.get(userId);
-
-		if (!userData || userData.TOP_100.times === 0) {
-			return null;
-		}
-
-		return userData.TOP_100;
+		return topSQLeaderboardSeasons({ userId, maxPlacement: 100 });
 	},
 	"peak-xp": async (userId: number) => {
 		const placements = await XRankPlacementRepository.findPlacementsByUserId(

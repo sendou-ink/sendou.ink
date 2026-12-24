@@ -28,6 +28,10 @@
 	background-color: var(--color-fg-accent);
 	animation: pulse 2s infinite;
 	opacity: 0;
+
+	@media (prefers-reduced-motion: reduce) {
+		animation: none;
+	}
 }
 
 @keyframes pulse {

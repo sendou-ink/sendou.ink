@@ -46,9 +46,9 @@ import type {
 } from "../analyzer-types";
 import { INK_CONSUME_TYPES } from "../analyzer-types";
 import type { abilityValues as abilityValuesJson } from "../data/ability-values";
+import { apFromMap } from "./ability-points";
 import {
 	abilityPointsToEffects,
-	apFromMap,
 	mainWeaponParams as getMainWeaponParams,
 	hasEffect,
 	hpDivided,
@@ -194,31 +194,25 @@ export function buildStats({
 			shotAutofireSpreadGround: mainWeaponParams.Variable_Stand_DegSwerve,
 			squidSurgeChargeFrames: squidSurgeChargeFrames(input),
 			squidRollSpeedRetained: squidRollSpeedRetained(input),
-			subDefPointSensorMarkedTimeInSeconds:
-				subDefPointSensorMarkedTimeInSeconds(input),
-			subDefInkMineMarkedTimeInSeconds: subDefInkMineMarkedTimeInSeconds(input),
-			subDefAngleShooterMarkedTimeInSeconds:
-				subDefAngleShooterMarkedTimeInSeconds(input),
+			subDefPointSensorMarkedTimeInSeconds: subDefMarkedTimeInSeconds(
+				input,
+				POINT_SENSOR_ID,
+				"MarkingTimeRt",
+			),
+			subDefInkMineMarkedTimeInSeconds: subDefMarkedTimeInSeconds(
+				input,
+				INK_MINE_ID,
+				"MarkingTimeRt_Trap",
+			),
+			subDefAngleShooterMarkedTimeInSeconds: subDefMarkedTimeInSeconds(
+				input,
+				ANGLE_SHOOTER_ID,
+				"MarkingTimeRt",
+			),
 			subDefToxicMistMovementReduction: subDefToxicMistMovementReduction(input),
 			subQsjBoost: subQsjBoost(input),
 			...subStats(input),
-			specialDurationInSeconds: specialDurationInSeconds(input),
-			specialDamageDistance: specialDamageDistance(input),
-			specialPaintRadius: specialPaintRadius(input),
-			specialFieldHp: specialFieldHp(input),
-			specialDeviceHp: specialDeviceHp(input),
-			specialHookInkConsumptionPercentage:
-				specialHookInkConsumptionPercentage(input),
-			specialInkConsumptionPerSecondPercentage:
-				specialInkConsumptionPerSecondPercentage(input),
-			specialReticleRadius: specialReticleRadius(input),
-			specialThrowDistance: specialThrowDistance(input),
-			specialMoveSpeed: specialMoveSpeed(input),
-			specialAutoChargeRate: specialAutoChargeRate(input),
-			specialMaxRadius: specialMaxRadius(input),
-			specialRadiusRangeMin: specialRadiusRangeMin(input),
-			specialRadiusRangeMax: specialRadiusRangeMax(input),
-			specialPowerUpDuration: specialPowerUpDuration(input),
+			...specialStats(input),
 		},
 	};
 }
@@ -699,7 +693,7 @@ function specialWeaponDamages(
 	args: StatFunctionInput,
 ): AnalyzedBuild["stats"]["specialWeaponDamages"] {
 	const result: AnalyzedBuild["stats"]["specialWeaponDamages"] = [];
-	const distanceRate = specialDamageDistance(args)?.value ?? 1;
+	const distanceRate = specialStat(args, "specialDamageDistance")?.value ?? 1;
 
 	for (const type of DAMAGE_TYPE) {
 		for (const key of [damageTypeToParamsKey[type]].flat()) {
@@ -1558,87 +1552,31 @@ export function subStats(
 	return result;
 }
 
-function subDefPointSensorMarkedTimeInSeconds(
+function subDefMarkedTimeInSeconds(
 	args: StatFunctionInput,
-): AnalyzedBuild["stats"]["subDefPointSensorMarkedTimeInSeconds"] {
-	const SUB_DEF_POINT_SENSOR_MARKED_TIME_IN_SECONDS_KEY = "SRU";
+	markingSubWeaponId: SubWeaponId,
+	key: "MarkingTimeRt" | "MarkingTimeRt_Trap",
+): Stat {
+	const MARKED_TIME_ABILITY = "SRU";
 	const { baseEffect, effect } = abilityPointsToEffects({
 		abilityPoints: apFromMap({
 			abilityPoints: args.abilityPoints,
-			ability: SUB_DEF_POINT_SENSOR_MARKED_TIME_IN_SECONDS_KEY,
+			ability: MARKED_TIME_ABILITY,
 		}),
-		key: "MarkingTimeRt",
+		key,
 		weapon: args.mainWeaponParams,
 	});
 
-	const pointSensorParams = weaponParams().subWeapons[POINT_SENSOR_ID];
-
-	const { baseEffect: markingTimeEffect } = abilityPointsToEffects({
+	const { baseEffect: markingFrames } = abilityPointsToEffects({
 		abilityPoints: 0,
 		key: "MarkingFrameSubSpec",
-		weapon: pointSensorParams,
+		weapon: weaponParams().subWeapons[markingSubWeaponId],
 	});
 
 	return {
-		baseValue: framesToSeconds(markedFrames(markingTimeEffect, baseEffect)),
-		modifiedBy: SUB_DEF_POINT_SENSOR_MARKED_TIME_IN_SECONDS_KEY,
-		value: framesToSeconds(markedFrames(markingTimeEffect, effect)),
-	};
-}
-
-function subDefInkMineMarkedTimeInSeconds(
-	args: StatFunctionInput,
-): AnalyzedBuild["stats"]["subDefInkMineMarkedTimeInSeconds"] {
-	const SUB_DEF_INK_MINE_MARKED_TIME_IN_SECONDS_KEY = "SRU";
-	const { baseEffect, effect } = abilityPointsToEffects({
-		abilityPoints: apFromMap({
-			abilityPoints: args.abilityPoints,
-			ability: SUB_DEF_INK_MINE_MARKED_TIME_IN_SECONDS_KEY,
-		}),
-		key: "MarkingTimeRt_Trap",
-		weapon: args.mainWeaponParams,
-	});
-
-	const inkMineParams = weaponParams().subWeapons[INK_MINE_ID];
-
-	const { baseEffect: markingTimeEffect } = abilityPointsToEffects({
-		abilityPoints: 0,
-		key: "MarkingFrameSubSpec",
-		weapon: inkMineParams,
-	});
-
-	return {
-		baseValue: framesToSeconds(markedFrames(markingTimeEffect, baseEffect)),
-		modifiedBy: SUB_DEF_INK_MINE_MARKED_TIME_IN_SECONDS_KEY,
-		value: framesToSeconds(markedFrames(markingTimeEffect, effect)),
-	};
-}
-
-function subDefAngleShooterMarkedTimeInSeconds(
-	args: StatFunctionInput,
-): AnalyzedBuild["stats"]["subDefAngleShooterMarkedTimeInSeconds"] {
-	const SUB_DEF_ANGLE_SHOOTER_MARKED_TIME_IN_SECONDS_KEY = "SRU";
-	const { baseEffect, effect } = abilityPointsToEffects({
-		abilityPoints: apFromMap({
-			abilityPoints: args.abilityPoints,
-			ability: SUB_DEF_ANGLE_SHOOTER_MARKED_TIME_IN_SECONDS_KEY,
-		}),
-		key: "MarkingTimeRt",
-		weapon: args.mainWeaponParams,
-	});
-
-	const angleShooterParams = weaponParams().subWeapons[ANGLE_SHOOTER_ID];
-
-	const { baseEffect: markingTimeEffect } = abilityPointsToEffects({
-		abilityPoints: 0,
-		key: "MarkingFrameSubSpec",
-		weapon: angleShooterParams,
-	});
-
-	return {
-		baseValue: framesToSeconds(markedFrames(markingTimeEffect, baseEffect)),
-		modifiedBy: SUB_DEF_ANGLE_SHOOTER_MARKED_TIME_IN_SECONDS_KEY,
-		value: framesToSeconds(markedFrames(markingTimeEffect, effect)),
+		baseValue: framesToSeconds(markedFrames(markingFrames, baseEffect)),
+		value: framesToSeconds(markedFrames(markingFrames, effect)),
+		modifiedBy: MARKED_TIME_ABILITY,
 	};
 }
 
@@ -1697,430 +1635,97 @@ function subQsjBoost(
 	};
 }
 
-function specialDurationInSeconds(
-	args: StatFunctionInput,
-): AnalyzedBuild["stats"]["specialDurationInSeconds"] {
-	if (
-		!hasEffect({
-			key: "SpecialDurationFrame",
-			weapon: args.specialWeaponParams,
-		})
-	) {
-		return;
-	}
-
-	const SPECIAL_DURATION_IN_SECONDS_KEY = "SPU";
-	const { baseEffect, effect } = abilityPointsToEffects({
-		abilityPoints: apFromMap({
-			abilityPoints: args.abilityPoints,
-			ability: SPECIAL_DURATION_IN_SECONDS_KEY,
-		}),
-		key: "SpecialDurationFrame",
-		weapon: args.specialWeaponParams,
-	});
-
-	return {
-		baseValue: framesToSeconds(baseEffect),
-		value: framesToSeconds(effect),
-		modifiedBy: SPECIAL_DURATION_IN_SECONDS_KEY,
-	};
-}
-
-function specialDamageDistance(
-	args: StatFunctionInput,
-): AnalyzedBuild["stats"]["specialDamageDistance"] {
-	if (
-		!hasEffect({
-			key: "DistanceDamageDistanceRate",
-			weapon: args.specialWeaponParams,
-		})
-	) {
-		return;
-	}
-
-	const SPECIAL_DAMAGE_DISTANCE_KEY = "SPU";
-	const { baseEffect, effect } = abilityPointsToEffects({
-		abilityPoints: apFromMap({
-			abilityPoints: args.abilityPoints,
-			ability: SPECIAL_DAMAGE_DISTANCE_KEY,
-		}),
-		key: "DistanceDamageDistanceRate",
-		weapon: args.specialWeaponParams,
-	});
-
-	return {
-		baseValue: R.round(baseEffect, 4),
-		value: R.round(effect, 4),
-		modifiedBy: SPECIAL_DAMAGE_DISTANCE_KEY,
-	};
-}
-
-function specialPaintRadius(
-	args: StatFunctionInput,
-): AnalyzedBuild["stats"]["specialPaintRadius"] {
-	for (const key of ["PaintRadius", "CrossPaintRadius"] as const) {
-		if (!hasEffect({ key, weapon: args.specialWeaponParams })) {
-			continue;
-		}
-
-		const SPECIAL_PAINT_RADIUS_KEY = "SPU";
-		const { baseEffect, effect } = abilityPointsToEffects({
-			abilityPoints: apFromMap({
-				abilityPoints: args.abilityPoints,
-				ability: SPECIAL_PAINT_RADIUS_KEY,
-			}),
-			key,
-			weapon: args.specialWeaponParams,
-		});
-
-		return {
-			baseValue: R.round(baseEffect, 4),
-			value: R.round(effect, 4),
-			modifiedBy: SPECIAL_PAINT_RADIUS_KEY,
-		};
-	}
-
-	return;
-}
-
-export function specialFieldHp(
-	args: Pick<StatFunctionInput, "specialWeaponParams" | "abilityPoints">,
-): AnalyzedBuild["stats"]["specialFieldHp"] {
-	if (!hasEffect({ key: "MaxFieldHP", weapon: args.specialWeaponParams })) {
-		return;
-	}
-
-	const SPECIAL_FIELD_HP_KEY = "SPU";
-	const { baseEffect, effect } = abilityPointsToEffects({
-		abilityPoints: apFromMap({
-			abilityPoints: args.abilityPoints,
-			ability: SPECIAL_FIELD_HP_KEY,
-		}),
-		key: "MaxFieldHP",
-		weapon: args.specialWeaponParams,
-	});
-
-	return {
-		baseValue: Math.round(baseEffect / 10),
-		value: Math.round(effect / 10),
-		modifiedBy: SPECIAL_FIELD_HP_KEY,
-	};
-}
-
-export function specialDeviceHp(
-	args: Pick<StatFunctionInput, "specialWeaponParams" | "abilityPoints">,
-): AnalyzedBuild["stats"]["specialDeviceHp"] {
-	if (!hasEffect({ key: "MaxHP", weapon: args.specialWeaponParams })) {
-		return;
-	}
-
-	const SPECIAL_DEVICE_HP_KEY = "SPU";
-	const { baseEffect, effect } = abilityPointsToEffects({
-		abilityPoints: apFromMap({
-			abilityPoints: args.abilityPoints,
-			ability: SPECIAL_DEVICE_HP_KEY,
-		}),
-		key: "MaxHP",
-		weapon: args.specialWeaponParams,
-	});
-
-	return {
-		baseValue: Math.round(hpDivided(baseEffect)),
-		value: Math.round(hpDivided(effect)),
-		modifiedBy: SPECIAL_DEVICE_HP_KEY,
-	};
-}
-
 // GameParameters -> WeaponParam -> InkCapacityRt
 const ZIPCASTER_INKTANK_SIZE = 1.5;
+const zipcasterInkPercentage = (ink: number) =>
+	R.round((ink * 100) / ZIPCASTER_INKTANK_SIZE, 2);
 
-function specialHookInkConsumptionPercentage(
-	args: StatFunctionInput,
-): AnalyzedBuild["stats"]["specialHookInkConsumptionPercentage"] {
-	if (
-		!hasEffect({
-			key: "InkConsume_Hook",
-			weapon: args.specialWeaponParams,
-		})
-	) {
-		return;
-	}
+/** Stats of the special raised by Special Power Up, each with the first of its `keys` the special has. */
+const SPECIAL_WEAPON_STATS = {
+	specialDurationInSeconds: {
+		keys: ["SpecialDurationFrame"],
+		toValue: framesToSeconds,
+	},
+	specialDamageDistance: {
+		keys: ["DistanceDamageDistanceRate"],
+		toValue: R.round(4),
+	},
+	specialPaintRadius: {
+		keys: ["PaintRadius", "CrossPaintRadius"],
+		toValue: R.round(4),
+	},
+	specialFieldHp: {
+		keys: ["MaxFieldHP"],
+		toValue: (hp) => Math.round(hpDivided(hp)),
+	},
+	specialDeviceHp: {
+		keys: ["MaxHP"],
+		toValue: (hp) => Math.round(hpDivided(hp)),
+	},
+	specialHookInkConsumptionPercentage: {
+		keys: ["InkConsume_Hook"],
+		toValue: zipcasterInkPercentage,
+	},
+	specialInkConsumptionPerSecondPercentage: {
+		keys: ["InkConsume_PerSec"],
+		toValue: zipcasterInkPercentage,
+	},
+	specialReticleRadius: {
+		keys: ["TargetInCircleRadius"],
+		toValue: R.round(2),
+	},
+	specialThrowDistance: { keys: ["SpawnSpeedZSpecUp"], toValue: R.round(2) },
+	specialMoveSpeed: { keys: ["MoveSpeed"], toValue: R.round(4) },
+	specialAutoChargeRate: {
+		keys: ["ChargeRateAutoPerFrame"],
+		toValue: (rate) => R.round(rate * 100, 2),
+	},
+	specialMaxRadius: { keys: ["MaxRadius"], toValue: R.round(2) },
+	specialRadiusRangeMin: { keys: ["RadiusMin"], toValue: R.round(2) },
+	specialRadiusRangeMax: { keys: ["RadiusMax"], toValue: R.round(2) },
+	specialPowerUpDuration: { keys: ["PowerUpFrame"], toValue: framesToSeconds },
+} satisfies Partial<
+	Record<
+		keyof AnalyzedBuild["stats"],
+		{
+			keys: Array<keyof typeof abilityValuesJson & string>;
+			toValue: (effect: number) => number;
+		}
+	>
+>;
 
-	const SPECIAL_HOOK_INK_CONSUMPTION_PERCENTAGE_KEY = "SPU";
+type SpecialWeaponStat = keyof typeof SPECIAL_WEAPON_STATS;
+
+function specialStats(args: StatFunctionInput) {
+	return R.mapValues(SPECIAL_WEAPON_STATS, (_, stat) =>
+		specialStat(args, stat),
+	);
+}
+
+export function specialStat(
+	args: Pick<StatFunctionInput, "specialWeaponParams" | "abilityPoints">,
+	stat: SpecialWeaponStat,
+): Stat | undefined {
+	const SPECIAL_STATS_ABILITY = "SPU";
+	const { keys, toValue } = SPECIAL_WEAPON_STATS[stat];
+
+	const key = keys.find((candidate) =>
+		hasEffect({ key: candidate, weapon: args.specialWeaponParams }),
+	);
+	if (!key) return;
+
 	const { baseEffect, effect } = abilityPointsToEffects({
 		abilityPoints: apFromMap({
 			abilityPoints: args.abilityPoints,
-			ability: SPECIAL_HOOK_INK_CONSUMPTION_PERCENTAGE_KEY,
+			ability: SPECIAL_STATS_ABILITY,
 		}),
-		key: "InkConsume_Hook",
+		key,
 		weapon: args.specialWeaponParams,
 	});
 
 	return {
-		baseValue: R.round((baseEffect * 100) / ZIPCASTER_INKTANK_SIZE, 2),
-		value: R.round((effect * 100) / ZIPCASTER_INKTANK_SIZE, 2),
-		modifiedBy: SPECIAL_HOOK_INK_CONSUMPTION_PERCENTAGE_KEY,
-	};
-}
-
-function specialInkConsumptionPerSecondPercentage(
-	args: StatFunctionInput,
-): AnalyzedBuild["stats"]["specialInkConsumptionPerSecondPercentage"] {
-	if (
-		!hasEffect({
-			key: "InkConsume_PerSec",
-			weapon: args.specialWeaponParams,
-		})
-	) {
-		return;
-	}
-
-	const SPECIAL_INK_CONSUMPTION_PER_SECOND_PERCENTAGE_KEY = "SPU";
-	const { baseEffect, effect } = abilityPointsToEffects({
-		abilityPoints: apFromMap({
-			abilityPoints: args.abilityPoints,
-			ability: SPECIAL_INK_CONSUMPTION_PER_SECOND_PERCENTAGE_KEY,
-		}),
-		key: "InkConsume_PerSec",
-		weapon: args.specialWeaponParams,
-	});
-
-	return {
-		baseValue: R.round((baseEffect * 100) / ZIPCASTER_INKTANK_SIZE, 2),
-		value: R.round((effect * 100) / ZIPCASTER_INKTANK_SIZE, 2),
-		modifiedBy: SPECIAL_INK_CONSUMPTION_PER_SECOND_PERCENTAGE_KEY,
-	};
-}
-
-function specialReticleRadius(
-	args: StatFunctionInput,
-): AnalyzedBuild["stats"]["specialReticleRadius"] {
-	if (
-		!hasEffect({
-			key: "TargetInCircleRadius",
-			weapon: args.specialWeaponParams,
-		})
-	) {
-		return;
-	}
-
-	const SPECIAL_RETICLE_RADIUS_KEY = "SPU";
-	const { baseEffect, effect } = abilityPointsToEffects({
-		abilityPoints: apFromMap({
-			abilityPoints: args.abilityPoints,
-			ability: SPECIAL_RETICLE_RADIUS_KEY,
-		}),
-		key: "TargetInCircleRadius",
-		weapon: args.specialWeaponParams,
-	});
-
-	return {
-		baseValue: R.round(baseEffect, 2),
-		value: R.round(effect, 2),
-		modifiedBy: SPECIAL_RETICLE_RADIUS_KEY,
-	};
-}
-
-function specialThrowDistance(
-	args: StatFunctionInput,
-): AnalyzedBuild["stats"]["specialThrowDistance"] {
-	if (
-		!hasEffect({
-			key: "SpawnSpeedZSpecUp",
-			weapon: args.specialWeaponParams,
-		})
-	) {
-		return;
-	}
-
-	const SPECIAL_THROW_DISTANCE_KEY = "SPU";
-	const { baseEffect, effect } = abilityPointsToEffects({
-		abilityPoints: apFromMap({
-			abilityPoints: args.abilityPoints,
-			ability: SPECIAL_THROW_DISTANCE_KEY,
-		}),
-		key: "SpawnSpeedZSpecUp",
-		weapon: args.specialWeaponParams,
-	});
-
-	return {
-		baseValue: R.round(baseEffect, 2),
-		value: R.round(effect, 2),
-		modifiedBy: SPECIAL_THROW_DISTANCE_KEY,
-	};
-}
-
-function specialMoveSpeed(
-	args: StatFunctionInput,
-): AnalyzedBuild["stats"]["specialMoveSpeed"] {
-	if (
-		!hasEffect({
-			key: "MoveSpeed",
-			weapon: args.specialWeaponParams,
-		})
-	) {
-		return;
-	}
-
-	const SPECIAL_MOVE_SPEED_KEY = "SPU";
-	const { baseEffect, effect } = abilityPointsToEffects({
-		abilityPoints: apFromMap({
-			abilityPoints: args.abilityPoints,
-			ability: SPECIAL_MOVE_SPEED_KEY,
-		}),
-		key: "MoveSpeed",
-		weapon: args.specialWeaponParams,
-	});
-
-	return {
-		baseValue: R.round(baseEffect, 4),
-		value: R.round(effect, 4),
-		modifiedBy: SPECIAL_MOVE_SPEED_KEY,
-	};
-}
-
-function specialAutoChargeRate(
-	args: StatFunctionInput,
-): AnalyzedBuild["stats"]["specialAutoChargeRate"] {
-	if (
-		!hasEffect({
-			key: "ChargeRateAutoPerFrame",
-			weapon: args.specialWeaponParams,
-		})
-	) {
-		return;
-	}
-
-	const SPECIAL_AUTO_CHARGE_RATE_KEY = "SPU";
-	const { baseEffect, effect } = abilityPointsToEffects({
-		abilityPoints: apFromMap({
-			abilityPoints: args.abilityPoints,
-			ability: SPECIAL_AUTO_CHARGE_RATE_KEY,
-		}),
-		key: "ChargeRateAutoPerFrame",
-		weapon: args.specialWeaponParams,
-	});
-
-	return {
-		baseValue: R.round(baseEffect * 100, 2),
-		value: R.round(effect * 100, 2),
-		modifiedBy: SPECIAL_AUTO_CHARGE_RATE_KEY,
-	};
-}
-
-function specialMaxRadius(
-	args: StatFunctionInput,
-): AnalyzedBuild["stats"]["specialMaxRadius"] {
-	if (
-		!hasEffect({
-			key: "MaxRadius",
-			weapon: args.specialWeaponParams,
-		})
-	) {
-		return;
-	}
-
-	const SPECIAL_MAX_RADIUS_KEY = "SPU";
-	const { baseEffect, effect } = abilityPointsToEffects({
-		abilityPoints: apFromMap({
-			abilityPoints: args.abilityPoints,
-			ability: SPECIAL_MAX_RADIUS_KEY,
-		}),
-		key: "MaxRadius",
-		weapon: args.specialWeaponParams,
-	});
-
-	return {
-		baseValue: R.round(baseEffect, 2),
-		value: R.round(effect, 2),
-		modifiedBy: SPECIAL_MAX_RADIUS_KEY,
-	};
-}
-
-function specialRadiusRangeMax(
-	args: StatFunctionInput,
-): AnalyzedBuild["stats"]["specialRadiusRangeMax"] {
-	if (
-		!hasEffect({
-			key: "RadiusMax",
-			weapon: args.specialWeaponParams,
-		})
-	) {
-		return;
-	}
-
-	const SPECIAL_RADIUS_RANGE_KEY = "SPU";
-
-	const radiusMax = abilityPointsToEffects({
-		abilityPoints: apFromMap({
-			abilityPoints: args.abilityPoints,
-			ability: SPECIAL_RADIUS_RANGE_KEY,
-		}),
-		key: "RadiusMax",
-		weapon: args.specialWeaponParams,
-	});
-
-	return {
-		baseValue: R.round(radiusMax.baseEffect, 2),
-		value: R.round(radiusMax.effect, 2),
-		modifiedBy: SPECIAL_RADIUS_RANGE_KEY,
-	};
-}
-function specialRadiusRangeMin(
-	args: StatFunctionInput,
-): AnalyzedBuild["stats"]["specialRadiusRangeMin"] {
-	if (
-		!hasEffect({
-			key: "RadiusMin",
-			weapon: args.specialWeaponParams,
-		})
-	) {
-		return;
-	}
-
-	const SPECIAL_RADIUS_RANGE_KEY = "SPU";
-
-	const radiusMin = abilityPointsToEffects({
-		abilityPoints: apFromMap({
-			abilityPoints: args.abilityPoints,
-			ability: SPECIAL_RADIUS_RANGE_KEY,
-		}),
-		key: "RadiusMin",
-		weapon: args.specialWeaponParams,
-	});
-
-	return {
-		baseValue: R.round(radiusMin.baseEffect, 2),
-		value: R.round(radiusMin.effect, 2),
-		modifiedBy: SPECIAL_RADIUS_RANGE_KEY,
-	};
-}
-
-function specialPowerUpDuration(
-	args: StatFunctionInput,
-): AnalyzedBuild["stats"]["specialPowerUpDuration"] {
-	if (
-		!hasEffect({
-			key: "PowerUpFrame",
-			weapon: args.specialWeaponParams,
-		})
-	) {
-		return;
-	}
-
-	const SPECIAL_POWER_UP_DURATION_KEY = "SPU";
-	const { baseEffect, effect } = abilityPointsToEffects({
-		abilityPoints: apFromMap({
-			abilityPoints: args.abilityPoints,
-			ability: SPECIAL_POWER_UP_DURATION_KEY,
-		}),
-		key: "PowerUpFrame",
-		weapon: args.specialWeaponParams,
-	});
-
-	return {
-		baseValue: framesToSeconds(baseEffect),
-		value: framesToSeconds(effect),
-		modifiedBy: SPECIAL_POWER_UP_DURATION_KEY,
+		baseValue: toValue(baseEffect),
+		value: toValue(effect),
+		modifiedBy: SPECIAL_STATS_ABILITY,
 	};
 }

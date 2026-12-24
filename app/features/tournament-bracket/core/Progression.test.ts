@@ -95,6 +95,74 @@ describe("bracketsToValidationError - valid formats", () => {
 	});
 });
 
+describe("bracketsToValidationError - many errors at once", () => {
+	test.each([
+		{
+			why: "a loop before the duplicate name",
+			progression: [
+				parsedBracket("Same", "single_elimination", [
+					{ bracketIdx: 1, placements: [1] },
+				]),
+				parsedBracket("Same", "single_elimination", [
+					{ bracketIdx: 0, placements: [1] },
+				]),
+			],
+			expected: { type: "CYCLIC_PROGRESSION", bracketIdxs: [0, 1] },
+		},
+		{
+			why: "merging starting brackets before the duplicate name",
+			progression: [
+				parsedBracket("Same", "round_robin"),
+				parsedBracket("Same", "round_robin"),
+				parsedBracket("Finals", "single_elimination", [
+					{ bracketIdx: 0, placements: [1] },
+					{ bracketIdx: 1, placements: [1] },
+				]),
+			],
+			expected: { type: "MERGED_STARTING_BRACKETS", bracketIdx: 2 },
+		},
+		{
+			why: "the duplicate name before the missing one",
+			progression: [
+				parsedBracket("", "single_elimination"),
+				parsedBracket("", "single_elimination"),
+			],
+			expected: { type: "DUPLICATE_BRACKET_NAME", bracketIdxs: [0, 1] },
+		},
+		{
+			why: "too many placements before an earlier bracket's odd A/B divisions",
+			progression: [
+				parsedBracket("Groups", "round_robin", undefined, {
+					hasAbDivisions: true,
+					teamsPerGroup: 5,
+				}),
+				parsedBracket("Finals", "single_elimination", [
+					{ bracketIdx: 0, placements: [1, 2, 3] },
+				]),
+			],
+			expected: { type: "TOO_MANY_PLACEMENTS", bracketIdx: 1 },
+		},
+		{
+			why: "the first of many brackets with the same error",
+			progression: [
+				parsedBracket("One", "single_elimination"),
+				parsedBracket("Two", "swiss", undefined, { groupCount: 17 }),
+				parsedBracket("Three", "single_elimination", undefined, {
+					groupCount: 17,
+				}),
+				parsedBracket("Four", "double_elimination", undefined, {
+					groupCount: 17,
+				}),
+			],
+			expected: { type: "INVALID_GROUP_COUNT", bracketIdx: 2 },
+		},
+	])("reports $why", ({ progression, expected }) => {
+		expect(Progression.bracketsToValidationError(progression)).toEqual(
+			expected,
+		);
+	});
+});
+
 describe("validatedSources - placements parsing", () => {
 	const PARSED: {
 		why: string;
@@ -1118,57 +1186,46 @@ describe("Progression.isRoundRobinOnly", () => {
 	});
 });
 
-describe("isFinals", () => {
-	test("handles SE", () => {
-		expect(Progression.isFinals(0, progressions.singleElimination)).toBe(true);
+describe("Progression.finalsBracketIdx", () => {
+	test.each([
+		{ why: "SE", progression: progressions.singleElimination, expected: 0 },
+		{
+			why: "RR->SE",
+			progression: progressions.roundRobinToSingleElimination,
+			expected: 1,
+		},
+		{ why: "low ink", progression: progressions.lowInk, expected: 3 },
+		{
+			why: "swiss (early advance)",
+			progression: progressions.swissEarlyAdvance,
+			expected: 1,
+		},
+		{
+			why: "many starter brackets",
+			progression: progressions.manyStartBrackets,
+			expected: 2,
+		},
+		{
+			why: "only the group winners advancing to the top bracket",
+			progression: [
+				parsedBracket("Groups", "round_robin"),
+				parsedBracket("Top", "single_elimination", [
+					{ bracketIdx: 0, placements: [1] },
+				]),
+				parsedBracket("Second chance", "single_elimination", [
+					{ bracketIdx: 0, placements: [2, 3] },
+				]),
+			],
+			expected: 1,
+		},
+	])("is $expected for $why", ({ progression, expected }) => {
+		expect(Progression.finalsBracketIdx(progression)).toBe(expected);
 	});
 
-	test("handles RR->SE", () => {
+	test("follows the division of the given starting bracket", () => {
 		expect(
-			Progression.isFinals(0, progressions.roundRobinToSingleElimination),
-		).toBe(false);
-		expect(
-			Progression.isFinals(1, progressions.roundRobinToSingleElimination),
-		).toBe(true);
-	});
-
-	test("handles low ink", () => {
-		expect(Progression.isFinals(0, progressions.lowInk)).toBe(false);
-		expect(Progression.isFinals(1, progressions.lowInk)).toBe(false);
-		expect(Progression.isFinals(2, progressions.lowInk)).toBe(false);
-		expect(Progression.isFinals(3, progressions.lowInk)).toBe(true);
-	});
-
-	test("handles swiss (early advance", () => {
-		expect(Progression.isFinals(1, progressions.swissEarlyAdvance)).toBe(true);
-	});
-
-	test("many starter brackets", () => {
-		expect(Progression.isFinals(0, progressions.manyStartBrackets)).toBe(false);
-		expect(Progression.isFinals(1, progressions.manyStartBrackets)).toBe(false);
-		expect(Progression.isFinals(2, progressions.manyStartBrackets)).toBe(true);
-		expect(Progression.isFinals(3, progressions.manyStartBrackets)).toBe(false);
-	});
-
-	test("follows the group winners when only they advance to the top bracket", () => {
-		const progression = [
-			parsedBracket("Groups", "round_robin"),
-			parsedBracket("Top", "single_elimination", [
-				{ bracketIdx: 0, placements: [1] },
-			]),
-			parsedBracket("Second chance", "single_elimination", [
-				{ bracketIdx: 0, placements: [2, 3] },
-			]),
-		];
-
-		expect(Progression.isFinals(1, progression)).toBe(true);
-		expect(Progression.isFinals(2, progression)).toBe(false);
-	});
-
-	test("throws if given idx is out of bounds", () => {
-		expect(() =>
-			Progression.isFinals(1, progressions.singleElimination),
-		).toThrow();
+			Progression.finalsBracketIdx(progressions.manyStartBrackets, 1),
+		).toBe(3);
 	});
 });
 

@@ -88,8 +88,9 @@ export const everyTenMinutes = [FlushDailyCountersRoutine];
 
 export const everyTwoMinutes = [
 	NotifyCheckInStartRoutine,
-	SyncLiveStreamsRoutine,
 	ExpireReadyChecksRoutine,
 	LobbiesRoutine,
 	IndexFeedEventsRoutine,
+	// last so a slow Twitch or YouTube holds none of the others back
+	SyncLiveStreamsRoutine,
 ];

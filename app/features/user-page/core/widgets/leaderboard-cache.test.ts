@@ -1,17 +1,20 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import {
-	cachedUserSQLeaderboardTopData,
 	cachedUserWeaponXPLeaderboardPositions,
 	cachedUserXPLeaderboardRanks,
 	clearXPLeaderboardCaches,
+	topSQLeaderboardSeasons,
 } from "./utils.server";
 
-// One finished season, one user sitting at rank 5 (so: top-10 AND top-100).
 vi.mock("~/features/mmr/core/Seasons", () => ({
-	allFinished: () => [1],
+	allFinished: () => [3, 2, 1],
+}));
+vi.mock("~/features/mmr/tiered.server", () => ({
+	userSkills: async (season: number) => ({
+		leaderboardPlacements: SQ_PLACEMENTS[season],
+	}),
 }));
 vi.mock("~/features/leaderboards/LeaderboardRepository.server", () => ({
-	findUserSPLeaderboard: async () => [{ id: 100, placementRank: 5 }],
 	findAllXPLeaderboard: async () => xp.leaderboard,
 	findWeaponXPLeaderboard: async (weaponSplId: number) =>
 		weaponSplId === 40 ? xp.leaderboard : xp.leaderboard.slice(2),
@@ -19,6 +22,12 @@ vi.mock("~/features/leaderboards/LeaderboardRepository.server", () => ({
 vi.mock("~/features/top-search/XRankPlacementRepository.server", () => ({
 	findLatestId: async () => xp.latestPlacementId,
 }));
+
+const SQ_PLACEMENTS: Record<number, Record<string, number>> = {
+	1: { 100: 5, 400: 10 },
+	2: { 100: 100, 400: 101 },
+	3: { 100: 1 },
+};
 
 // user 200 has two linked players, the first entry is their best one
 const XP_LEADERBOARD = [
@@ -33,18 +42,46 @@ const xp = vi.hoisted(() => ({
 	latestPlacementId: 1,
 }));
 
-describe("SendouQ leaderboard widget cache", () => {
-	test("counts a season once when the cache is filled concurrently", async () => {
-		// mirrors UserRepository.findWidgetsByUserId: two widgets hit a cold cache concurrently
-		const [cache] = await Promise.all([
-			cachedUserSQLeaderboardTopData(),
-			cachedUserSQLeaderboardTopData(),
+describe("topSQLeaderboardSeasons", () => {
+	test.each([
+		{
+			why: "leaves out seasons placed below the cutoff",
+			userId: 100,
+			maxPlacement: 10,
+			seasons: [3, 1],
+		},
+		{
+			why: "counts a placement right at the cutoff",
+			userId: 100,
+			maxPlacement: 100,
+			seasons: [3, 2, 1],
+		},
+		{
+			why: "skips seasons the user is not ranked in",
+			userId: 400,
+			maxPlacement: 100,
+			seasons: [1],
+		},
+	])("$why", async ({ userId, maxPlacement, seasons }) => {
+		expect(await topSQLeaderboardSeasons({ userId, maxPlacement })).toEqual({
+			times: seasons.length,
+			seasons,
+		});
+	});
+
+	test("returns null for a user never placed high enough", async () => {
+		expect(
+			await topSQLeaderboardSeasons({ userId: 400, maxPlacement: 9 }),
+		).toBeNull();
+	});
+
+	test("counts each season once when two widgets load concurrently", async () => {
+		const [top10] = await Promise.all([
+			topSQLeaderboardSeasons({ userId: 100, maxPlacement: 10 }),
+			topSQLeaderboardSeasons({ userId: 100, maxPlacement: 100 }),
 		]);
 
-		const user = cache.get(100)!;
-
-		expect(user.TOP_10.times).toBe(1);
-		expect(user.TOP_10.seasons).toEqual([1]);
+		expect(top10).toEqual({ times: 2, seasons: [3, 1] });
 	});
 });
 

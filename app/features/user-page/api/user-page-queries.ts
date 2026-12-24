@@ -15,6 +15,8 @@ import * as UserReportRepository from "~/features/user-report/UserReportReposito
 import * as VodRepository from "~/features/vods/VodRepository.server";
 import { VODS_PAGE_BATCH_SIZE } from "~/features/vods/vods-constants";
 import { userVodsSearchParams } from "~/features/vods/vods-search-params";
+import { getServerTFunction } from "~/modules/i18n/i18next.server";
+import type { GameBadgeId } from "~/modules/in-game-lists/game-badge-ids";
 import { requireRole } from "~/modules/permissions/guards.server";
 import type { SearchParamsValues } from "~/modules/search-params/search-params";
 import { databaseTimestampToDate } from "~/utils/dates";
@@ -29,6 +31,7 @@ import {
 	userVodsPage,
 } from "~/utils/urls";
 import { convertSnowflakeToDate } from "~/utils/users";
+import type { LoadedWidget } from "../core/widgets/types";
 import * as UserRepository from "../UserRepository.server";
 import {
 	HIGHLIGHTS_RESULTS_MAX,
@@ -105,8 +108,11 @@ export const userWidgets = query(async (identifier: string) => {
 		userIds: [userId],
 	});
 
+	const widgets = await UserRepository.findWidgetsByUserId(userId);
+
 	return {
-		widgets: await UserRepository.findWidgetsByUserId(userId),
+		widgets,
+		gameBadgeNames: shownGameBadgeNames(widgets),
 		...userCards,
 	};
 }, "userWidgets");
@@ -308,6 +314,21 @@ export const userAdminInfo = query(async (identifier: string) => {
 		reportsMonthlyCounts: reportsMonthlyCounts(reports),
 	};
 }, "userAdminInfo");
+
+/** Names of the in-game badges the widgets show by id, translated here so the page does not wait for the names of every badge. */
+function shownGameBadgeNames(widgets: LoadedWidget[]): Record<string, string> {
+	const t = getServerTFunction(["game-badges"]);
+
+	return Object.fromEntries(
+		widgets
+			.flatMap((widget) =>
+				widget.id === "game-badges" || widget.id === "game-badges-small"
+					? widget.data
+					: [],
+			)
+			.map((id) => [id, t(`game-badges:${id as GameBadgeId}`)]),
+	);
+}
 
 async function resultsPage({
 	userId,

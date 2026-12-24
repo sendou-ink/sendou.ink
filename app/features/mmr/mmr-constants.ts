@@ -67,6 +67,11 @@ export const TIERS_BEFORE_LEVIATHAN = [
 
 export type TierName = (typeof TIERS)[number]["name"];
 
+/** Every step of the tier ladder, best first (Leviathan+, Leviathan, Diamond+ ... Iron). */
+export const HALF_TIERS = TIERS.flatMap((tier) =>
+	[true, false].map((isPlus) => ({ name: tier.name, isPlus })),
+);
+
 /** Tier of an ordinal below every tier threshold. */
 export const LOWEST_TIER = { name: "IRON", isPlus: false } as const;
 

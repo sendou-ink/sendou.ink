@@ -83,10 +83,6 @@ export interface TournamentSettings {
 	bracketProgression: Progression.ParsedBracket[];
 	/** Idxs of `bracketProgression` in the order the bracket tabs are shown in, display only. Missing = progression order. */
 	bracketOrder?: number[];
-	/** @deprecated use bracketProgression instead */
-	teamsPerGroup?: number;
-	/** @deprecated use bracketProgression instead */
-	thirdPlaceMatch?: boolean;
 	isRanked?: boolean;
 	/** Enable the subs tab, default true */
 	enableSubs?: boolean;
@@ -96,11 +92,6 @@ export interface TournamentSettings {
 	autonomousSubs?: boolean;
 	/** Timestamp (SQLite format) when reg closes, if missing then means closes at start time */
 	regClosesAt?: number;
-	/** @deprecated use bracketProgression instead */
-	swiss?: {
-		groupCount: number;
-		roundCount: number;
-	};
 	minMembersPerTeam?: number;
 	/** Maximum number of team members that can be registered (only applies to 4v4 tournaments) */
 	maxMembersPerTeam?: number;

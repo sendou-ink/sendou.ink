@@ -1,10 +1,17 @@
-import { beforeEach, describe, expect, test } from "vitest";
+import sharp from "sharp";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import * as ImageFactory from "~/db/seed/factories/ImageFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { invariant } from "~/utils/invariant";
 import { assertResponseErrored } from "~/utils/Test";
+import { smallImageFileName } from "~/utils/urls";
 import { imageFieldValueToImgId } from "./image-field.server";
+import { uploadImmutableToS3 } from "./s3.server";
+
+vi.mock("./s3.server", () => ({
+	uploadImmutableToS3: vi.fn(),
+}));
 
 const users = UserFactory.pool();
 const editorId = () => users.id(1);
@@ -29,6 +36,16 @@ async function thrownBy(promise: Promise<unknown>) {
 	);
 }
 
+async function imageDataUrl(extension: "webp" | "png") {
+	const image = await sharp({
+		create: { width: 100, height: 100, channels: 3, background: "red" },
+	})
+		.toFormat(extension)
+		.toBuffer();
+
+	return `data:image/${extension};base64,${image.toString("base64")}`;
+}
+
 describe("imageFieldValueToImgId", () => {
 	beforeEach(async () => {
 		await users.create(2);
@@ -39,6 +56,33 @@ describe("imageFieldValueToImgId", () => {
 			await imageFieldValueToImgId({ value: null, user: await editor() }),
 		).toBeNull();
 	});
+
+	test.each(["webp", "png"] as const)(
+		"uploads a new %s image and its small copy with their content type",
+		async (extension) => {
+			vi.mocked(uploadImmutableToS3).mockClear();
+
+			await imageFieldValueToImgId({
+				value: { type: "NEW", dataUrl: await imageDataUrl(extension) },
+				user: await editor(),
+				withSmallCopy: true,
+			});
+
+			const uploads = vi
+				.mocked(uploadImmutableToS3)
+				.mock.calls.map(([upload]) => upload);
+			expect(uploads).toEqual([
+				expect.objectContaining({
+					key: expect.stringMatching(new RegExp(`^img-.+\\.${extension}$`)),
+					contentType: `image/${extension}`,
+				}),
+				expect.objectContaining({
+					key: smallImageFileName(uploads[0].key),
+					contentType: `image/${extension}`,
+				}),
+			]);
+		},
+	);
 
 	test("keeps the user's own upload", async () => {
 		const image = await ImageFactory.create({ submitterUserId: editorId() });

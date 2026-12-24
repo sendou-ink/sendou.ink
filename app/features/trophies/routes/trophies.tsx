@@ -2,6 +2,7 @@ import type { JSX } from "@solidjs/web";
 import * as R from "remeda";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { Divider } from "~/components/Divider";
+import { EmptyState } from "~/components/EmptyState";
 import { Input } from "~/components/Input";
 import { CalendarClock, Search } from "~/components/icons/lucide";
 import { Main } from "~/components/Main";
@@ -38,8 +39,9 @@ export const handle: SendouRouteHandle = {
 };
 
 export default function TrophiesPage(props: { children?: JSX.Element }) {
-	const { t } = useTranslation(["trophies"]);
+	const { t } = useTranslation(["trophies", "common"]);
 	const trophies = createMemo(() => queries.trophies());
+	const xpTrophies = createMemo(() => queries.xpTrophies());
 
 	useMetaTags(() => ({
 		title: "Trophies",
@@ -53,6 +55,11 @@ export default function TrophiesPage(props: { children?: JSX.Element }) {
 	const inputValueNormalized = () => inputValue().toLowerCase();
 	const filteredTrophies = createMemo(() =>
 		trophies().filter((trophy) =>
+			trophy.name.toLowerCase().includes(inputValueNormalized()),
+		),
+	);
+	const filteredXpTrophies = createMemo(() =>
+		xpTrophies().filter((trophy) =>
 			trophy.name.toLowerCase().includes(inputValueNormalized()),
 		),
 	);
@@ -76,7 +83,7 @@ export default function TrophiesPage(props: { children?: JSX.Element }) {
 						<TrophyContextProvider>
 							<For each={filteredTrophies()} keyed={(trophy) => trophy.id}>
 								{(trophy, i) => (
-									<a href={trophyPage(trophy().id)}>
+									<a href={trophyPage(trophy().id)} title={trophy().name}>
 										<Trophy
 											model={trophy().model}
 											tier={trophy().tier}
@@ -101,7 +108,14 @@ export default function TrophiesPage(props: { children?: JSX.Element }) {
 						</TrophyContextProvider>
 					</TrophyGrid>
 				</div>
-				<XpTrophiesSection searchValue={inputValueNormalized()} />
+				{filteredTrophies().length === 0 &&
+				filteredXpTrophies().length === 0 ? (
+					<EmptyState navItem="trophies">{t("common:noResults")}</EmptyState>
+				) : null}
+				<XpTrophiesSection
+					filteredTrophies={filteredXpTrophies()}
+					searchValue={inputValueNormalized()}
+				/>
 				<p class={styles.badgesLink}>
 					{t("trophies:lookingForBadges")}{" "}
 					<a href={BADGES_PAGE}>{t("trophies:viewBadges")}</a>
@@ -111,24 +125,21 @@ export default function TrophiesPage(props: { children?: JSX.Element }) {
 	);
 }
 
-function XpTrophiesSection(props: { searchValue: string }) {
+function XpTrophiesSection(props: {
+	filteredTrophies: queries.XpTrophiesData;
+	searchValue: string;
+}) {
 	const { t } = useTranslation(["trophies", "common"]);
-	const xpTrophies = createMemo(() => queries.xpTrophies());
 
-	const filteredTrophies = createMemo(() =>
-		xpTrophies().filter((trophy) =>
-			trophy.name.toLowerCase().includes(props.searchValue),
-		),
-	);
 	const visibleCount = useProgressiveRender(
-		() => filteredTrophies().length,
+		() => props.filteredTrophies.length,
 		() => `xp-${props.searchValue}`,
 	);
 
 	const rows = createMemo(() =>
 		Object.values(
 			R.groupBy(
-				filteredTrophies().map((trophy, i) => ({ trophy, i })),
+				props.filteredTrophies.map((trophy, i) => ({ trophy, i })),
 				({ trophy }) => XpTrophy.parseCode(trophy.code)?.category ?? "",
 			),
 		).flatMap((row) => {
@@ -138,7 +149,7 @@ function XpTrophiesSection(props: { searchValue: string }) {
 	);
 
 	return (
-		<Show when={filteredTrophies().length > 0}>
+		<Show when={props.filteredTrophies.length > 0}>
 			<section class="stack md" data-testid="xp-trophies">
 				<Divider>{t("trophies:xp.title")}</Divider>
 				<TrophyContextProvider>

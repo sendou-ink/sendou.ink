@@ -97,10 +97,3 @@
 	gap: var(--s-2);
 	align-items: center;
 }
-
-.themeShareInput {
-	& input {
-		flex: 1;
-		min-width: 0;
-	}
-}

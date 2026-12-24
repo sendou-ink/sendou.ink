@@ -10,24 +10,7 @@ const TAGGED_TITLE = "Splatoon 3 scrims #sendouink";
 let YoutubeStreams: typeof import("./streams");
 let searchResults: string[];
 let videos: Map<string, VideoOptions>;
-const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
-	const url = new URL(input.toString());
-
-	if (url.pathname.endsWith("/search")) {
-		return Response.json({
-			items: searchResults.map((videoId) => ({ id: { videoId } })),
-		});
-	}
-
-	// biome-ignore lint/plugin: mocked YouTube API request
-	const ids = url.searchParams.get("id")?.split(",") ?? [];
-	return Response.json({
-		items: ids.flatMap((id) => {
-			const video = videos.get(id);
-			return video ? [rawVideo(id, video)] : [];
-		}),
-	});
-});
+const fetchMock = vi.fn(respondFromYoutube);
 
 describe("getLiveStreams", () => {
 	beforeEach(async () => {
@@ -35,7 +18,7 @@ describe("getLiveStreams", () => {
 		vi.setSystemTime(new Date("2026-10-10T12:00:00Z"));
 		vi.stubGlobal("fetch", fetchMock);
 		vi.spyOn(logger, "error").mockImplementation(() => {});
-		fetchMock.mockClear();
+		fetchMock.mockReset();
 		searchResults = [];
 		videos = new Map();
 
@@ -166,6 +149,47 @@ describe("getLiveStreams", () => {
 
 		expect(await getLiveStreams()).toHaveLength(1);
 	});
+
+	test("keeps the last fetched streams for up to 12 minutes while fetching their details fails", async () => {
+		searchResults = ["video1"];
+		videos.set("video1", { channelId: "channel1", viewers: 12 });
+		await getLiveStreams();
+
+		fetchMock.mockImplementation(
+			async () => new Response(null, { status: 500 }),
+		);
+		advanceMinutes(11);
+		expect(await getLiveStreams()).toMatchObject([
+			{ videoId: "video1", viewerCount: 12 },
+		]);
+
+		advanceMinutes(1);
+		expect(await getLiveStreams()).toEqual([]);
+
+		fetchMock.mockImplementation(respondFromYoutube);
+		advanceMinutes(2);
+		videos.set("video1", { channelId: "channel1", viewers: 30 });
+		expect(await getLiveStreams()).toMatchObject([
+			{ videoId: "video1", viewerCount: 30 },
+		]);
+	});
+
+	test("doesn't bring back an ended stream when a later fetch fails", async () => {
+		searchResults = ["video1"];
+		videos.set("video1", { channelId: "channel1" });
+		await getLiveStreams();
+
+		videos.set("video1", { channelId: "channel1", ended: true });
+		advanceMinutes(2);
+		await getLiveStreams();
+
+		fetchMock.mockImplementation(async () => {
+			throw new TypeError("fetch failed");
+		});
+		advanceMinutes(2);
+
+		expect(await getLiveStreams()).toEqual([]);
+	});
 });
 
 interface VideoOptions {
@@ -175,6 +199,25 @@ interface VideoOptions {
 	liveBroadcastContent?: string;
 	viewers?: number;
 	ended?: boolean;
+}
+
+async function respondFromYoutube(input: RequestInfo | URL) {
+	const url = new URL(input.toString());
+
+	if (url.pathname.endsWith("/search")) {
+		return Response.json({
+			items: searchResults.map((videoId) => ({ id: { videoId } })),
+		});
+	}
+
+	// biome-ignore lint/plugin: mocked YouTube API request
+	const ids = url.searchParams.get("id")?.split(",") ?? [];
+	return Response.json({
+		items: ids.flatMap((id) => {
+			const video = videos.get(id);
+			return video ? [rawVideo(id, video)] : [];
+		}),
+	});
 }
 
 function getLiveStreams({ searchIntervalMinutes = 10 } = {}) {

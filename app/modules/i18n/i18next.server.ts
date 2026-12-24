@@ -136,6 +136,19 @@ export function getGameLanguage(): GameLanguageCode {
 	return currentStore().gameLanguage;
 }
 
+/** `TFunction` bound to the request's locale and the given namespaces (all in-memory, no async loading). */
+export function getServerTFunction<
+	N extends
+		| FlatNamespace
+		| readonly [FlatNamespace, ...FlatNamespace[]] = DefaultNamespace,
+>(namespaces?: N): TFunction<FallbackNs<N>> {
+	const { instance, locale } = currentStore();
+	return instance.getFixedT(
+		locale,
+		namespaces as Namespace,
+	) as unknown as TFunction<FallbackNs<N>>;
+}
+
 /**
  * Request-scoped i18next instance for SSR, read from the router context so the server render setup can call it.
  * Falls back to a shared default-language instance when an error boundary renders for a request whose

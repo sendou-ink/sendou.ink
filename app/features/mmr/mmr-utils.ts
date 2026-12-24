@@ -7,6 +7,7 @@ import {
 import { invariant } from "~/utils/invariant";
 import type { TierName } from "./mmr-constants";
 import {
+	HALF_TIERS,
 	LOWEST_TIER,
 	NEW_PLAYER_RATING,
 	SP_BASE,
@@ -115,6 +116,14 @@ export function compareTwoTiers(tier1: TierName, tier2: TierName) {
 	return (
 		TIERS.findIndex(({ name }) => name === tier1) -
 		TIERS.findIndex(({ name }) => name === tier2)
+	);
+}
+
+/** Position in {@link HALF_TIERS}, lower is better: 0 for Leviathan+, 13 for Iron. */
+export function halfTierIndex(tier: TieredSkill["tier"]) {
+	return HALF_TIERS.findIndex(
+		(halfTier) =>
+			halfTier.name === tier.name && halfTier.isPlus === tier.isPlus,
 	);
 }
 

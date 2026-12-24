@@ -28,15 +28,6 @@
 	}
 }
 
-.mapLabel {
-	display: flex;
-	align-items: center;
-	gap: var(--s-1);
-	font-size: var(--font-3xs);
-	font-weight: var(--weight-semi);
-	color: var(--color-text-high);
-}
-
 .stageImage {
 	border-radius: var(--radius-box);
 }

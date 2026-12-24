@@ -1,29 +1,38 @@
-import { cachified } from "@epic-web/cachified";
+import { differenceInMinutes } from "date-fns";
 import * as v from "valibot";
-import { cache } from "~/utils/cache.server";
 import { IS_E2E_TEST_RUN } from "~/utils/e2e";
 import { logger } from "~/utils/logger";
 import { twitchFetch } from "./fetch";
 import { type RawStream, type StreamsResponse, streamsSchema } from "./schemas";
 
+const FAILED_FETCH_FALLBACK_MAX_AGE_MINS = 12;
+
+let lastFetched: {
+	streams: ReturnType<typeof mapRawStream>[];
+	fetchedAt: Date;
+} | null = null;
+
+/** Live Splatoon 3 streams, most viewers first. When Twitch can't be reached the last fetched ones, unless they are too old. */
 export async function getStreams() {
 	try {
-		const result = await cachified({
-			key: "twitch-streams",
-			cache,
-			ttl: 1000 * 60 * 2,
-			staleWhileRevalidate: 1000 * 60 * 5 * 2,
-			async getFreshValue() {
-				return (await getAllStreams())
-					.map(mapRawStream)
-					.sort((a, b) => b.viewerCount - a.viewerCount);
-			},
-		});
+		const streams = (await getAllStreams())
+			.map(mapRawStream)
+			.sort((a, b) => b.viewerCount - a.viewerCount);
+		lastFetched = { streams, fetchedAt: new Date() };
 
-		return result;
+		return streams;
 	} catch (e) {
 		logger.error(e);
-		return [];
+
+		if (
+			!lastFetched ||
+			differenceInMinutes(new Date(), lastFetched.fetchedAt) >=
+				FAILED_FETCH_FALLBACK_MAX_AGE_MINS
+		) {
+			return [];
+		}
+
+		return lastFetched.streams;
 	}
 }
 

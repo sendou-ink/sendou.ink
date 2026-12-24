@@ -1,6 +1,6 @@
 .banner {
 	position: fixed;
-	top: calc(var(--layout-nav-height) + var(--s-2));
+	top: calc(var(--layout-header-height) + var(--s-2));
 	left: 50%;
 	z-index: 10;
 	display: flex;

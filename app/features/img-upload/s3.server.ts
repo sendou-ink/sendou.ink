@@ -1,40 +1,7 @@
-// from: https://github.com/remix-run/examples/blob/main/file-and-s3-upload/app/utils/s3.server.ts
-
-import { PassThrough } from "node:stream";
-import { pipeline } from "node:stream/promises";
-import type { PutObjectCommandInput } from "@aws-sdk/client-s3";
-import {
-	NoSuchKey,
-	NotFound,
-	S3,
-	S3ServiceException,
-} from "@aws-sdk/client-s3";
-import { Upload } from "@aws-sdk/lib-storage";
+import { NoSuchKey, S3, S3ServiceException } from "@aws-sdk/client-s3";
 import { ServerConfig } from "~/config.server";
 
 const IMMUTABLE_CACHE_CONTROL = "public, max-age=31536000, immutable";
-
-const uploadStream = ({ Key }: Pick<PutObjectCommandInput, "Key">) => {
-	const { bucket } = ServerConfig.storage;
-
-	const pass = new PassThrough();
-	return {
-		writeStream: pass,
-		promise: new Upload({
-			client: s3Client(),
-			params: { Bucket: bucket, Key, Body: pass, ACL: "public-read" },
-		}).done(),
-	};
-};
-
-export async function uploadStreamToS3(data: any, filename: string) {
-	const stream = uploadStream({
-		Key: filename,
-	});
-	await pipeline(data, stream.writeStream);
-	const file = await stream.promise;
-	return file.Location;
-}
 
 /** Uploads a publicly readable object that never changes under its key, so it is cached forever. */
 export async function uploadImmutableToS3({
@@ -71,25 +38,6 @@ export async function downloadFromS3(key: string) {
 				error.$metadata.httpStatusCode === 404)
 		) {
 			return null;
-		}
-		throw error;
-	}
-}
-
-export async function existsInS3(key: string) {
-	try {
-		await s3Client().headObject({
-			Bucket: ServerConfig.storage.bucket,
-			Key: key,
-		});
-		return true;
-	} catch (error) {
-		if (
-			error instanceof NotFound ||
-			(error instanceof S3ServiceException &&
-				error.$metadata.httpStatusCode === 404)
-		) {
-			return false;
 		}
 		throw error;
 	}

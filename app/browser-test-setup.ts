@@ -7,7 +7,6 @@ import "~/styles/vars.css";
 import "~/styles/normalize.css";
 import "~/styles/common.css";
 import "~/styles/utils.css";
-import "~/styles/flags.css";
 
 const SOLID_DIAGNOSTIC = /^\[[A-Z][A-Z_]+\]|Hydration/;
 

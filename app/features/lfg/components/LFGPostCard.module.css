@@ -20,7 +20,7 @@
 
 	.wideLayout .leftRow {
 		position: sticky;
-		top: 55px;
+		top: var(--layout-sticky-top);
 	}
 }
 

@@ -24,7 +24,9 @@
 
 .xpRow {
 	display: grid;
-	grid-template-columns: repeat(var(--trophy-grid-columns, auto-fit), 100px);
+	/* one column per trophy, so a row stays whole on phones and centered when a search leaves only some of it */
+	grid-auto-flow: column;
+	grid-auto-columns: minmax(0, 100px);
 	justify-content: center;
 	align-items: center;
 	gap: var(--s-2);

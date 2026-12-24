@@ -27,19 +27,12 @@ export const GET = async ({ params }: HandlerArgs) => {
 		meta: {
 			teamsPerGroup:
 				bracket.type === "round_robin"
-					? (bracket.settings?.teamsPerGroup ??
-						tournament.ctx.settings.teamsPerGroup)
+					? bracket.settings?.teamsPerGroup
 					: undefined,
 			groupCount:
-				bracket.type === "swiss"
-					? (bracket.settings?.groupCount ??
-						tournament.ctx.settings.swiss?.groupCount)
-					: undefined,
+				bracket.type === "swiss" ? bracket.settings?.groupCount : undefined,
 			roundCount:
-				bracket.type === "swiss"
-					? (bracket.settings?.roundCount ??
-						tournament.ctx.settings.swiss?.roundCount)
-					: undefined,
+				bracket.type === "swiss" ? bracket.settings?.roundCount : undefined,
 		},
 	};
 

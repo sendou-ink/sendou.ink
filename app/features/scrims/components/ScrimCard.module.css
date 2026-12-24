@@ -97,6 +97,11 @@
 	display: flex;
 	justify-content: center;
 	margin-block-start: auto;
+
+	/* no action for the viewer, e.g. logged out; the filtered color alone still means something */
+	&:empty:not(.filteredFooter) {
+		display: none;
+	}
 }
 
 .requestCard {

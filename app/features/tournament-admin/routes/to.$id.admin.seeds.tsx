@@ -23,6 +23,7 @@ import {
 	UserCard,
 	UserCardsContext,
 } from "~/features/user-card/components/UserCard";
+import { useUnsavedChangesChecker } from "~/form/UnsavedChangesGuard";
 import { createSeededSignal } from "~/hooks/seeded-signal";
 import { type Mutation, useMutation } from "~/hooks/useMutation";
 import { arrayMove } from "~/utils/arrays";
@@ -673,6 +674,8 @@ function SeedAlert(props: {
 			);
 		});
 	});
+
+	useUnsavedChangesChecker(() => !updateSeeds.pending() && teamOrderChanged());
 
 	return (
 		<div class={styles.form}>

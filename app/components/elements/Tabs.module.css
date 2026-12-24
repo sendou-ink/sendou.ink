@@ -159,11 +159,16 @@
 	color: var(--color-warning);
 }
 
-.sticky {
-	position: sticky;
-	top: 47px;
-	z-index: 1;
-	background-color: var(--color-bg);
+/* only from 600px up, on phones the header slides away and would leave a gap */
+@media (width >= 600px) {
+	.tabListContainer:has(> .sticky) {
+		position: sticky;
+		top: var(--layout-sticky-top);
+		z-index: 1;
+		background-color: var(--color-bg);
+		/* covers what scrolls by between the header and the tabs */
+		box-shadow: 0 calc(-1 * var(--layout-main-padding)) 0 var(--color-bg);
+	}
 }
 
 /* a vertical tab list needs room beside its panel, narrower it lays out like a horizontal one (`VERTICAL_TABS_MIN_WIDTH` in Tabs.tsx) */

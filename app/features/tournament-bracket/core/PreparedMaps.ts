@@ -4,7 +4,7 @@ import type { PreparedMaps } from "~/db/tables-json";
 import { TOURNAMENT } from "~/features/tournament/tournament-constants";
 import { invariant } from "~/utils/invariant";
 import { isEliminationType } from "../tournament-bracket-utils";
-import type { Bracket } from "./Bracket";
+import { type Bracket, createBracket } from "./Bracket";
 import * as Engine from "./engine";
 import type { BracketData } from "./engine/types";
 import * as Progression from "./Progression";
@@ -408,6 +408,7 @@ function advancingTeamCount({
 		if (!participants) return null;
 
 		const advancing = advancingFromSource({
+			tournament,
 			bracket: sourceBracket,
 			participantCount: participants.count,
 			source,
@@ -423,10 +424,12 @@ function advancingTeamCount({
 
 /** How many teams the source sends forward, given the shape the source bracket would have with the participant count. */
 function advancingFromSource({
+	tournament,
 	bracket,
 	participantCount,
 	source,
 }: {
+	tournament: Tournament;
 	bracket: BracketMeta;
 	participantCount: number;
 	source: Progression.DBSource;
@@ -445,16 +448,20 @@ function advancingFromSource({
 		return eliminatedInFirstRoundsCount({ bracket, data, source });
 	}
 
-	return R.sumBy(standingsPlacementSizes({ bracket, data }), (size, index) =>
-		Progression.sourceClaimsPlacement(source, index + 1) ? size : 0,
+	return R.sumBy(
+		standingsPlacementSizes({ tournament, bracket, data }),
+		(size, index) =>
+			Progression.sourceClaimsPlacement(source, index + 1) ? size : 0,
 	);
 }
 
 /** How many teams share each successive standings placement e.g. [1, 1, 2, 4] for an 8 team single elimination bracket (1st, 2nd, tied 3rd, tied 5th). */
 function standingsPlacementSizes({
+	tournament,
 	bracket,
 	data,
 }: {
+	tournament: Tournament;
 	bracket: BracketMeta;
 	data: BracketData;
 }): number[] {
@@ -467,7 +474,13 @@ function standingsPlacementSizes({
 			});
 		case "single_elimination":
 		case "double_elimination":
-			return eliminationPlacementSizes({ type: bracket.type, data });
+			return createBracket({
+				...bracket,
+				previewSeeding: undefined,
+				teamsPendingCheckIn: undefined,
+				tournament,
+				data,
+			}).exitTierSizes();
 	}
 }
 
@@ -500,103 +513,6 @@ function groupPlacementSizes({
 	}
 
 	return sizes;
-}
-
-function eliminationPlacementSizes({
-	type,
-	data,
-}: {
-	type: "single_elimination" | "double_elimination";
-	data: BracketData;
-}): number[] {
-	const sizes: number[] = [];
-
-	for (const group of data.group) {
-		for (const [idx, size] of groupEliminationPlacementSizes({
-			type,
-			data,
-			groupId: group.id,
-		}).entries()) {
-			sizes[idx] = (sizes[idx] ?? 0) + size;
-		}
-	}
-
-	return sizes;
-}
-
-/** Teams still in once every match is played (the winner, unless rounds are skipped) followed by the teams knocked out in each round, latest first. */
-function groupEliminationPlacementSizes({
-	type,
-	data,
-	groupId,
-}: {
-	type: "single_elimination" | "double_elimination";
-	data: BracketData;
-	groupId: number;
-}): number[] {
-	const groupRounds = data.round.filter((round) => round.groupId === groupId);
-	const firstRound = groupRounds.find(
-		(round) => round.section === "winners" && round.number === 1,
-	);
-	if (!firstRound) return [];
-
-	const firstRoundMatches = data.match.filter(
-		(match) => match.roundId === firstRound.id,
-	);
-	const teamCount = firstRoundMatches
-		.flatMap((match) => [match.opponent1, match.opponent2])
-		.filter((opponent) => opponent !== null).length;
-	const roundCounts = Engine.eliminationRoundCounts(data, groupId);
-
-	const eliminations = eliminationRounds({ type, data, groupId }).map(
-		(round) => ({
-			number: round.number,
-			count: nonByeMatchCount({ data, roundId: round.id }),
-		}),
-	);
-	const stillInCount = teamCount - R.sumBy(eliminations, (e) => e.count);
-
-	const stillIn = (() => {
-		if (type === "single_elimination") return [stillInCount];
-
-		const hasGrandFinals = groupRounds.some(
-			(round) => round.section === "finals",
-		);
-		const unbeatenCount = hasGrandFinals
-			? 1
-			: teamCount -
-				R.sumBy(
-					groupRounds.filter((round) => round.section === "winners"),
-					(round) => nonByeMatchCount({ data, roundId: round.id }),
-				);
-
-		const winnersFinalLoserStaysAlive =
-			!hasGrandFinals &&
-			unbeatenCount === 1 &&
-			!groupRounds.some(
-				(round) =>
-					round.section === "losers" && round.number === roundCounts.losers,
-			);
-		if (winnersFinalLoserStaysAlive) {
-			return [unbeatenCount, 1, stillInCount - unbeatenCount - 1];
-		}
-
-		return [unbeatenCount, stillInCount - unbeatenCount];
-	})();
-
-	const thirdPlaceMatchExists =
-		type === "single_elimination" &&
-		groupRounds.some((round) => round.section === "finals");
-
-	return [
-		...stillIn,
-		...eliminations.toReversed().flatMap(({ number, count }) =>
-			// the third place match splits the semi final losers into 3rd and 4th
-			thirdPlaceMatchExists && number === roundCounts.winners - 1 && count === 2
-				? [1, 1]
-				: [count],
-		),
-	].filter((size) => size > 0);
 }
 
 /** How many teams the given negative placements (e.g. losers of the first two rounds) source. */

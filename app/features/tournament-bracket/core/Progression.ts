@@ -7,6 +7,7 @@ import {
 	dateToDatabaseTimestamp,
 } from "~/utils/dates";
 import { invariant } from "../../../utils/invariant";
+import { isEliminationType } from "../tournament-bracket-utils";
 import * as SkippedRounds from "./SkippedRounds";
 
 export interface DBSource {
@@ -141,6 +142,76 @@ export type ValidationError =
 			bracketIdx: number;
 	  };
 
+type OneBracketError = Extract<ValidationError, { bracketIdx: number }>;
+type ManyBracketsError = Extract<ValidationError, { bracketIdxs: number[] }>;
+
+type ValidationCheck =
+	| {
+			type: OneBracketError["type"];
+			isFaulty: (
+				bracket: ParsedBracket,
+				brackets: ParsedBracket[],
+				bracketIdx: number,
+			) => boolean;
+	  }
+	| {
+			type: ManyBracketsError["type"];
+			faultyBracketIdxs: (brackets: ParsedBracket[]) => number[] | null;
+	  };
+
+/** In the order they are checked: of many errors the user is shown the first. */
+const VALIDATION_CHECKS: ValidationCheck[] = [
+	// must be checked first, other validations assume the progression is a directed acyclic graph
+	{ type: "CYCLIC_PROGRESSION", faultyBracketIdxs: cyclicProgression },
+	{ type: "MERGED_STARTING_BRACKETS", isFaulty: mergesStartingBrackets },
+	{ type: "DUPLICATE_SOURCE_BRACKET", isFaulty: hasDuplicateSource },
+	{
+		type: "SAME_PLACEMENT_TO_MULTIPLE_BRACKETS",
+		faultyBracketIdxs: samePlacementToMultipleBrackets,
+	},
+	{ type: "DUPLICATE_BRACKET_NAME", faultyBracketIdxs: duplicateNames },
+	{ type: "GAP_IN_PLACEMENTS", faultyBracketIdxs: gapInPlacements },
+	{ type: "TOO_MANY_PLACEMENTS", isFaulty: hasPlacementOverGroupSize },
+	{ type: "PLACEMENT_TOO_HIGH", isFaulty: hasPlacementOverMax },
+	{ type: "NAME_MISSING", isFaulty: (bracket) => !bracket.name },
+	{
+		type: "NEGATIVE_PROGRESSION",
+		isFaulty: hasNegativePlacementsOutsideElimination,
+	},
+	{
+		type: "MIXED_POSITIVE_NEGATIVE_PLACEMENTS",
+		isFaulty: hasMixedPlacements,
+	},
+	{
+		type: "SWISS_EARLY_ADVANCE_NO_DESTINATION",
+		isFaulty: isSwissEarlyAdvanceWithoutDestination,
+	},
+	{
+		type: "EMPTY_PLACEMENTS_ON_NON_SWISS",
+		isFaulty: hasEmptyPlacementsOnNonSwiss,
+	},
+	{
+		type: "AB_DIVISIONS_NOT_ROUND_ROBIN",
+		isFaulty: (bracket) =>
+			Boolean(bracket.settings.hasAbDivisions) &&
+			bracket.type !== "round_robin",
+	},
+	{
+		type: "AB_DIVISIONS_NOT_STARTING",
+		isFaulty: (bracket) =>
+			Boolean(bracket.settings.hasAbDivisions && bracket.sources?.length),
+	},
+	{
+		type: "AB_DIVISIONS_ODD_TEAMS_PER_GROUP",
+		isFaulty: hasAbDivisionsWithOddTeamsPerGroup,
+	},
+	{ type: "INVALID_SKIPPED_ROUNDS", isFaulty: hasInvalidSkippedRounds },
+	{
+		type: "INVALID_GROUP_COUNT",
+		isFaulty: hasInvalidEliminationGroupCount,
+	},
+];
+
 /** Validated brackets in the format ready for user input. */
 export function validatedBracketsToInputFormat(
 	brackets: ParsedBracket[],
@@ -238,153 +309,18 @@ export function validatedBrackets(
 export function bracketsToValidationError(
 	brackets: ParsedBracket[],
 ): ValidationError | null {
-	// must be checked first, other validations assume the progression is a directed acyclic graph
-	const cyclicBracketIdxs = cyclicProgression(brackets);
-	if (cyclicBracketIdxs) {
-		return {
-			type: "CYCLIC_PROGRESSION",
-			bracketIdxs: cyclicBracketIdxs,
-		};
-	}
+	for (const check of VALIDATION_CHECKS) {
+		if ("isFaulty" in check) {
+			const bracketIdx = brackets.findIndex((bracket, idx) =>
+				check.isFaulty(bracket, brackets, idx),
+			);
+			if (bracketIdx !== -1) return { type: check.type, bracketIdx };
 
-	const mergedStartingBracketsIdx = mergedStartingBrackets(brackets);
-	if (typeof mergedStartingBracketsIdx === "number") {
-		return {
-			type: "MERGED_STARTING_BRACKETS",
-			bracketIdx: mergedStartingBracketsIdx,
-		};
-	}
+			continue;
+		}
 
-	const duplicateSourceBracketIdx = duplicateSourceBracket(brackets);
-	if (typeof duplicateSourceBracketIdx === "number") {
-		return {
-			type: "DUPLICATE_SOURCE_BRACKET",
-			bracketIdx: duplicateSourceBracketIdx,
-		};
-	}
-
-	let faultyBracketIdxs: number[] | null = null;
-
-	faultyBracketIdxs = samePlacementToMultipleBrackets(brackets);
-	if (faultyBracketIdxs) {
-		return {
-			type: "SAME_PLACEMENT_TO_MULTIPLE_BRACKETS",
-			bracketIdxs: faultyBracketIdxs,
-		};
-	}
-
-	faultyBracketIdxs = duplicateNames(brackets);
-	if (faultyBracketIdxs) {
-		return {
-			type: "DUPLICATE_BRACKET_NAME",
-			bracketIdxs: faultyBracketIdxs,
-		};
-	}
-
-	faultyBracketIdxs = gapInPlacements(brackets);
-	if (faultyBracketIdxs) {
-		return {
-			type: "GAP_IN_PLACEMENTS",
-			bracketIdxs: faultyBracketIdxs,
-		};
-	}
-
-	let faultyBracketIdx: number | null = null;
-
-	faultyBracketIdx = tooManyPlacements(brackets);
-	if (typeof faultyBracketIdx === "number") {
-		return {
-			type: "TOO_MANY_PLACEMENTS",
-			bracketIdx: faultyBracketIdx,
-		};
-	}
-
-	faultyBracketIdx = placementTooHigh(brackets);
-	if (typeof faultyBracketIdx === "number") {
-		return {
-			type: "PLACEMENT_TOO_HIGH",
-			bracketIdx: faultyBracketIdx,
-		};
-	}
-
-	faultyBracketIdx = nameMissing(brackets);
-	if (typeof faultyBracketIdx === "number") {
-		return {
-			type: "NAME_MISSING",
-			bracketIdx: faultyBracketIdx,
-		};
-	}
-
-	faultyBracketIdx = negativeProgression(brackets);
-	if (typeof faultyBracketIdx === "number") {
-		return {
-			type: "NEGATIVE_PROGRESSION",
-			bracketIdx: faultyBracketIdx,
-		};
-	}
-
-	faultyBracketIdx = mixedPositiveNegativePlacements(brackets);
-	if (typeof faultyBracketIdx === "number") {
-		return {
-			type: "MIXED_POSITIVE_NEGATIVE_PLACEMENTS",
-			bracketIdx: faultyBracketIdx,
-		};
-	}
-
-	faultyBracketIdx = swissEarlyAdvanceWithoutDestination(brackets);
-	if (typeof faultyBracketIdx === "number") {
-		return {
-			type: "SWISS_EARLY_ADVANCE_NO_DESTINATION",
-			bracketIdx: faultyBracketIdx,
-		};
-	}
-
-	faultyBracketIdx = emptyPlacementsOnNonSwiss(brackets);
-	if (typeof faultyBracketIdx === "number") {
-		return {
-			type: "EMPTY_PLACEMENTS_ON_NON_SWISS",
-			bracketIdx: faultyBracketIdx,
-		};
-	}
-
-	faultyBracketIdx = abDivisionsOnNonRoundRobin(brackets);
-	if (typeof faultyBracketIdx === "number") {
-		return {
-			type: "AB_DIVISIONS_NOT_ROUND_ROBIN",
-			bracketIdx: faultyBracketIdx,
-		};
-	}
-
-	faultyBracketIdx = abDivisionsOnNonStartingBracket(brackets);
-	if (typeof faultyBracketIdx === "number") {
-		return {
-			type: "AB_DIVISIONS_NOT_STARTING",
-			bracketIdx: faultyBracketIdx,
-		};
-	}
-
-	faultyBracketIdx = abDivisionsOddTeamsPerGroup(brackets);
-	if (typeof faultyBracketIdx === "number") {
-		return {
-			type: "AB_DIVISIONS_ODD_TEAMS_PER_GROUP",
-			bracketIdx: faultyBracketIdx,
-		};
-	}
-
-	faultyBracketIdx = invalidSkippedRounds(brackets);
-	if (typeof faultyBracketIdx === "number") {
-		return {
-			type: "INVALID_SKIPPED_ROUNDS",
-			bracketIdx: faultyBracketIdx,
-		};
-	}
-
-	faultyBracketIdx = invalidEliminationGroupCount(brackets);
-	if (typeof faultyBracketIdx === "number") {
-		return {
-			type: "INVALID_GROUP_COUNT",
-			bracketIdx: faultyBracketIdx,
-		};
+		const bracketIdxs = check.faultyBracketIdxs(brackets);
+		if (bracketIdxs) return { type: check.type, bracketIdxs };
 	}
 
 	return null;
@@ -639,226 +575,112 @@ function gapInPlacements(brackets: ParsedBracket[]) {
 	});
 }
 
-function tooManyPlacements(brackets: ParsedBracket[]) {
-	const roundRobins = brackets.flatMap((bracket, bracketIdx) =>
-		bracket.type === "round_robin" ? [bracketIdx] : [],
-	);
-
-	for (const [bracketIdx, bracket] of brackets.entries()) {
-		for (const source of bracket.sources ?? []) {
-			if (!roundRobins.includes(source.bracketIdx)) continue;
-
-			const sourceSettings = brackets[source.bracketIdx].settings;
-			const teamsPerGroup =
-				sourceSettings.teamsPerGroup ??
-				TOURNAMENT.RR_DEFAULT_TEAM_COUNT_PER_GROUP;
-			const size = sourceSettings.hasAbDivisions
-				? teamsPerGroup / 2
-				: teamsPerGroup;
-
-			if (source.placements.some((placement) => placement > size)) {
-				return bracketIdx;
-			}
-		}
-	}
-
-	return null;
-}
-
-function placementTooHigh(brackets: ParsedBracket[]) {
-	for (const [bracketIdx, bracket] of brackets.entries()) {
-		for (const source of bracket.sources ?? []) {
-			if (
-				source.placements.some(
-					(placement) => placement > TOURNAMENT.PLACEMENT_MAX,
-				)
-			) {
-				return bracketIdx;
-			}
-		}
-	}
-
-	return null;
-}
-
-function nameMissing(brackets: ParsedBracket[]) {
-	for (const [bracketIdx, bracket] of brackets.entries()) {
-		if (!bracket.name) {
-			return bracketIdx;
-		}
-	}
-
-	return null;
-}
-
-function negativeProgression(brackets: ParsedBracket[]) {
-	for (const [bracketIdx, bracket] of brackets.entries()) {
-		for (const source of bracket.sources ?? []) {
-			const sourceBracket = brackets[source.bracketIdx];
-			if (
-				sourceBracket.type === "double_elimination" ||
-				sourceBracket.type === "single_elimination"
-			) {
-				continue;
-			}
-
-			if (source.placements.some((placement) => placement < 0)) {
-				return bracketIdx;
-			}
-		}
-	}
-
-	return null;
-}
-
-function mixedPositiveNegativePlacements(brackets: ParsedBracket[]) {
-	for (const [bracketIdx, bracket] of brackets.entries()) {
-		for (const source of bracket.sources ?? []) {
-			if (
-				source.placements.some((placement) => placement > 0) &&
-				source.placements.some((placement) => placement < 0)
-			) {
-				return bracketIdx;
-			}
-		}
-	}
-
-	return null;
-}
-
-function abDivisionsOnNonRoundRobin(brackets: ParsedBracket[]) {
-	for (const [bracketIdx, bracket] of brackets.entries()) {
-		if (bracket.settings.hasAbDivisions && bracket.type !== "round_robin") {
-			return bracketIdx;
-		}
-	}
-
-	return null;
-}
-
-function abDivisionsOnNonStartingBracket(brackets: ParsedBracket[]) {
-	for (const [bracketIdx, bracket] of brackets.entries()) {
-		if (
-			bracket.settings.hasAbDivisions &&
-			bracket.sources &&
-			bracket.sources.length > 0
-		) {
-			return bracketIdx;
-		}
-	}
-
-	return null;
-}
-
-function abDivisionsOddTeamsPerGroup(brackets: ParsedBracket[]) {
-	for (const [bracketIdx, bracket] of brackets.entries()) {
-		if (!bracket.settings.hasAbDivisions) continue;
+function hasPlacementOverGroupSize(
+	bracket: ParsedBracket,
+	brackets: ParsedBracket[],
+) {
+	return (bracket.sources ?? []).some((source) => {
+		const sourceBracket = brackets[source.bracketIdx];
+		if (sourceBracket?.type !== "round_robin") return false;
 
 		const teamsPerGroup =
-			bracket.settings.teamsPerGroup ??
+			sourceBracket.settings.teamsPerGroup ??
 			TOURNAMENT.RR_DEFAULT_TEAM_COUNT_PER_GROUP;
+		const size = sourceBracket.settings.hasAbDivisions
+			? teamsPerGroup / 2
+			: teamsPerGroup;
 
-		if (teamsPerGroup % 2 !== 0) {
-			return bracketIdx;
-		}
-	}
-
-	return null;
+		return source.placements.some((placement) => placement > size);
+	});
 }
 
-function invalidSkippedRounds(brackets: ParsedBracket[]) {
-	for (const [bracketIdx, bracket] of brackets.entries()) {
-		const skipped = bracket.settings.skippedRounds;
-		if (!skipped) continue;
-
-		if (
-			bracket.type !== "single_elimination" &&
-			bracket.type !== "double_elimination"
-		) {
-			return bracketIdx;
-		}
-
-		if (!SkippedRounds.isValid(bracket.type, skipped)) return bracketIdx;
-	}
-
-	return null;
+function hasPlacementOverMax(bracket: ParsedBracket) {
+	return (bracket.sources ?? []).some((source) =>
+		source.placements.some((placement) => placement > TOURNAMENT.PLACEMENT_MAX),
+	);
 }
 
-function invalidEliminationGroupCount(brackets: ParsedBracket[]) {
-	for (const [bracketIdx, bracket] of brackets.entries()) {
-		if (
-			bracket.type !== "single_elimination" &&
-			bracket.type !== "double_elimination"
-		) {
-			continue;
-		}
-
-		const groupCount = bracket.settings.groupCount;
-		if (groupCount === undefined) continue;
-
-		if (
-			!(
-				TOURNAMENT.ELIMINATION_GROUP_COUNT_OPTIONS as readonly number[]
-			).includes(groupCount)
-		) {
-			return bracketIdx;
-		}
-	}
-
-	return null;
+function hasNegativePlacementsOutsideElimination(
+	bracket: ParsedBracket,
+	brackets: ParsedBracket[],
+) {
+	return (bracket.sources ?? []).some(
+		(source) =>
+			!isEliminationType(brackets[source.bracketIdx].type) &&
+			source.placements.some((placement) => placement < 0),
+	);
 }
 
-function swissEarlyAdvanceWithoutDestination(brackets: ParsedBracket[]) {
-	for (const [bracketIdx, bracket] of brackets.entries()) {
-		if (bracket.type === "swiss" && bracket.settings.advanceThreshold) {
-			const hasDestination = brackets.some((otherBracket) =>
-				otherBracket.sources?.some(
-					(source) => source.bracketIdx === bracketIdx,
-				),
-			);
-
-			if (!hasDestination) {
-				return bracketIdx;
-			}
-		}
-	}
-
-	return null;
+function hasMixedPlacements(bracket: ParsedBracket) {
+	return (bracket.sources ?? []).some(
+		(source) =>
+			source.placements.some((placement) => placement > 0) &&
+			source.placements.some((placement) => placement < 0),
+	);
 }
 
-function duplicateSourceBracket(brackets: ParsedBracket[]) {
-	for (const [bracketIdx, bracket] of brackets.entries()) {
-		if (!bracket.sources) continue;
+function hasAbDivisionsWithOddTeamsPerGroup(bracket: ParsedBracket) {
+	if (!bracket.settings.hasAbDivisions) return false;
 
-		const seen = new Set<number>();
-		for (const source of bracket.sources) {
-			if (seen.has(source.bracketIdx)) {
-				return bracketIdx;
-			}
-			seen.add(source.bracketIdx);
-		}
-	}
+	const teamsPerGroup =
+		bracket.settings.teamsPerGroup ??
+		TOURNAMENT.RR_DEFAULT_TEAM_COUNT_PER_GROUP;
 
-	return null;
+	return teamsPerGroup % 2 !== 0;
 }
 
-function emptyPlacementsOnNonSwiss(brackets: ParsedBracket[]) {
-	for (const [bracketIdx, bracket] of brackets.entries()) {
-		for (const source of bracket.sources ?? []) {
-			if (source.placements.length > 0) continue;
+function hasInvalidSkippedRounds(bracket: ParsedBracket) {
+	const skipped = bracket.settings.skippedRounds;
+	if (!skipped) return false;
 
-			const sourceBracket = brackets[source.bracketIdx];
-			const isSwissEarlyAdvance =
-				sourceBracket?.type === "swiss" &&
-				sourceBracket.settings.advanceThreshold;
+	return (
+		!isEliminationType(bracket.type) ||
+		!SkippedRounds.isValid(bracket.type, skipped)
+	);
+}
 
-			if (!isSwissEarlyAdvance) {
-				return bracketIdx;
-			}
-		}
-	}
+function hasInvalidEliminationGroupCount(bracket: ParsedBracket) {
+	const groupCount = bracket.settings.groupCount;
+	if (!isEliminationType(bracket.type) || groupCount === undefined)
+		return false;
 
-	return null;
+	return !(
+		TOURNAMENT.ELIMINATION_GROUP_COUNT_OPTIONS as readonly number[]
+	).includes(groupCount);
+}
+
+function isSwissEarlyAdvanceWithoutDestination(
+	bracket: ParsedBracket,
+	brackets: ParsedBracket[],
+	bracketIdx: number,
+) {
+	return (
+		isSwissEarlyAdvance(bracket) &&
+		destinationsFromBracketIdx(bracketIdx, brackets).length === 0
+	);
+}
+
+function hasDuplicateSource(bracket: ParsedBracket) {
+	const sourceIdxs = (bracket.sources ?? []).map((source) => source.bracketIdx);
+
+	return new Set(sourceIdxs).size !== sourceIdxs.length;
+}
+
+function hasEmptyPlacementsOnNonSwiss(
+	bracket: ParsedBracket,
+	brackets: ParsedBracket[],
+) {
+	return (bracket.sources ?? []).some(
+		(source) =>
+			source.placements.length === 0 &&
+			!isSwissEarlyAdvance(brackets[source.bracketIdx]),
+	);
+}
+
+function isSwissEarlyAdvance(bracket: ParsedBracket | undefined) {
+	return (
+		bracket?.type === "swiss" && Boolean(bracket.settings.advanceThreshold)
+	);
 }
 
 /** Returns the bracket indexes forming a loop of sources or null if the progression has no loops. */
@@ -892,45 +714,34 @@ function cyclicProgression(brackets: ParsedBracket[]) {
 	return null;
 }
 
-/** Returns the index of the bracket where routes from many starting brackets merge or null if they never merge. */
-function mergedStartingBrackets(brackets: ParsedBracket[]) {
-	const cache = new Map<number, Set<number>>();
+/** Do routes from many starting brackets merge in the bracket, having not merged earlier in the progression (that bracket is reported instead)? */
+function mergesStartingBrackets(
+	bracket: ParsedBracket,
+	brackets: ParsedBracket[],
+	bracketIdx: number,
+) {
+	const isMerged = (idx: number) => startingAncestors(idx, brackets).length > 1;
 
-	const startingAncestors = (bracketIdx: number): Set<number> => {
-		const cached = cache.get(bracketIdx);
-		if (cached) return cached;
+	return (
+		isMerged(bracketIdx) &&
+		!(bracket.sources ?? []).some((source) => isMerged(source.bracketIdx))
+	);
+}
 
-		const sources = brackets[bracketIdx]?.sources;
-		const result = new Set<number>();
+function startingAncestors(
+	bracketIdx: number,
+	brackets: ParsedBracket[],
+	visited: Set<number> = new Set(),
+): number[] {
+	if (visited.has(bracketIdx)) return [];
+	visited.add(bracketIdx);
 
-		if (!sources?.length) {
-			result.add(bracketIdx);
-		} else {
-			for (const source of sources) {
-				for (const ancestorIdx of startingAncestors(source.bracketIdx)) {
-					result.add(ancestorIdx);
-				}
-			}
-		}
+	const sources = brackets[bracketIdx]?.sources;
+	if (!sources?.length) return [bracketIdx];
 
-		cache.set(bracketIdx, result);
-
-		return result;
-	};
-
-	for (const [bracketIdx, bracket] of brackets.entries()) {
-		if (startingAncestors(bracketIdx).size <= 1) continue;
-
-		// merge happened earlier in the progression, that bracket is reported instead
-		const mergedEarlier = (bracket.sources ?? []).some(
-			(source) => startingAncestors(source.bracketIdx).size > 1,
-		);
-		if (mergedEarlier) continue;
-
-		return bracketIdx;
-	}
-
-	return null;
+	return sources.flatMap((source) =>
+		startingAncestors(source.bracketIdx, brackets, visited),
+	);
 }
 
 /** Narrows the return type of `Progression.validatedBrackets` to a successful validation. */
@@ -947,13 +758,6 @@ export function isError(
 	return !Array.isArray(input);
 }
 
-/** Whether the bracket is the final stage that decides the final standings. */
-export function isFinals(idx: number, brackets: ParsedBracket[]) {
-	invariant(idx < brackets.length, "Bracket index out of bounds");
-
-	return finalsBracketIdx(brackets) === idx;
-}
-
 /** Index of the last bracket of the main progression starting from `startBracketIdx`, e.g. a division's top cut. */
 export function finalsBracketIdx(
 	brackets: ParsedBracket[],
@@ -964,11 +768,10 @@ export function finalsBracketIdx(
 
 /** Whether the finals bracket is an A/B divisions round robin. */
 export function hasAbDivisionsFinals(brackets: ParsedBracket[]): boolean {
-	const finals = brackets.find((_, idx) => isFinals(idx, brackets));
-	if (!finals) return false;
+	const finals = brackets.at(finalsBracketIdx(brackets));
 
 	return (
-		finals.type === "round_robin" && finals.settings?.hasAbDivisions === true
+		finals?.type === "round_robin" && finals.settings?.hasAbDivisions === true
 	);
 }
 

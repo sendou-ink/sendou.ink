@@ -43,6 +43,15 @@ import {
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+const ANALYZER_DATA_DIR = path.join(
+	__dirname,
+	"..",
+	"app",
+	"features",
+	"build-analyzer",
+	"data",
+);
+
 const playersParams = loadSplPlayerParams();
 const weapons = loadWeaponInfoMain();
 const subWeapons = loadWeaponInfoSub();
@@ -148,26 +157,23 @@ async function main() {
 		specialWeaponsResult[specialWeapon.Id] = params;
 	}
 
-	const toFile: ParamsJson = {
+	const paramsWithoutKits: Omit<ParamsJson, "weaponKits"> = {
 		baseWeaponStats,
-		weaponKits,
 		subWeapons: subWeaponsResult,
 		specialWeapons: specialWeaponsResult,
 	};
 
-	const weaponParamsTs = `export const weaponParams = ${JSON.stringify(toFile, null, "\t")} as const;\n`;
-
 	fs.writeFileSync(
-		path.join(
-			__dirname,
-			"..",
-			"app",
-			"features",
-			"build-analyzer",
-			"data",
-			"weapon-params.ts",
-		),
-		weaponParamsTs,
+		path.join(ANALYZER_DATA_DIR, "weapon-kits.ts"),
+		`export const weaponKits = ${toTabbedJson(weaponKits)} as const;\n`,
+	);
+	fs.writeFileSync(
+		path.join(ANALYZER_DATA_DIR, "weapon-params.ts"),
+		`import { weaponKits } from "./weapon-kits";
+
+const paramsWithoutKits = ${toTabbedJson(paramsWithoutKits)} as const;
+
+export const weaponParams = { ...paramsWithoutKits, weaponKits };\n`,
 	);
 
 	if (hasLangDicts) {
@@ -1916,6 +1922,10 @@ function writeTranslationsJsons(arr: TranslationArray) {
 			)}\n`,
 		);
 	}
+}
+
+function toTabbedJson(value: unknown) {
+	return JSON.stringify(value, null, "\t");
 }
 
 function logWeaponIds(weaponKits: Record<number, WeaponKit>) {

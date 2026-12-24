@@ -74,10 +74,10 @@ export function SwissBracket(props: {
 			settings: props.bracket.settings,
 		});
 
+	const isOrganizer = () => tournament().isOrganizer(user());
+
 	const roundThatCanBeStartedId = () => {
-		if (!tournament().isOrganizer(user()) || props.bracket.preview) {
-			return undefined;
-		}
+		if (props.bracket.preview) return undefined;
 		if (!groupHasActiveTeams()) return undefined;
 
 		for (const round of rounds()) {
@@ -120,6 +120,9 @@ export function SwissBracket(props: {
 								);
 							};
 
+							const canBeStarted = () =>
+								roundThatCanBeStartedId() === round().id;
+
 							const ongoingMatches = () =>
 								matches().filter(
 									(m) => m.opponent1 && m.opponent2 && !m.winnerSide,
@@ -157,7 +160,7 @@ export function SwissBracket(props: {
 												roundStartedAt={roundStartedAt()}
 												matches={ongoingMatches()}
 											/>
-											{roundThatCanBeStartedId() === round().id ? (
+											{canBeStarted() && isOrganizer() ? (
 												<SendouButton
 													testId="start-round-button"
 													isPending={advanceBracket.pending()}
@@ -173,7 +176,7 @@ export function SwissBracket(props: {
 												</SendouButton>
 											) : null}
 											{someMatchOngoing(matches()) &&
-											tournament().isOrganizer(user()) &&
+											isOrganizer() &&
 											roundI() > 0 ? (
 												<FormWithConfirm
 													dialogHeading={`Delete all matches of round ${round().number}?`}
@@ -198,9 +201,12 @@ export function SwissBracket(props: {
 											) : null}
 										</div>
 										<div class="stack horizontal md lg-row flex-wrap">
-											{matches().length === 0 ? (
+											{matches().length === 0 &&
+											!(canBeStarted() && isOrganizer()) ? (
 												<div class="text-lighter text-md font-bold">
-													Waiting for the previous round to finish
+													{canBeStarted()
+														? "Waiting for the organizer to start the round"
+														: "Waiting for the previous round to finish"}
 												</div>
 											) : null}
 											<For each={matches()} keyed={(match) => match.id}>

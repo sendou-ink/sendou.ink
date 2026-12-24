@@ -24,7 +24,7 @@ import { Flag } from "~/components/Flag";
 import { SpecialWeaponImage, WeaponImage } from "~/components/Image";
 import { Link2, User, Users } from "~/components/icons/lucide";
 import { TierPill } from "~/components/TierPill";
-import { weaponParams } from "~/features/build-analyzer/core/utils";
+import { weaponKits } from "~/features/build-analyzer/data/weapon-kits";
 import {
 	GraphicContainer,
 	GraphicDateSubtitle,
@@ -514,9 +514,7 @@ function TeamGraphic(props: {
 										size={56}
 									/>
 									<SpecialWeaponImage
-										specialWeaponId={
-											weaponParams().weaponKits[weaponId].specialWeaponId
-										}
+										specialWeaponId={weaponKits[weaponId].specialWeaponId}
 										size={32}
 									/>
 								</div>

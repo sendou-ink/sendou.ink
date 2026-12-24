@@ -15,6 +15,7 @@ import { invariant } from "~/utils/invariant";
 import {
 	jsonArrayFrom,
 	tournamentLogoWithDefault,
+	tournamentRegisteredTeamCount,
 } from "~/utils/kysely.server";
 import { toDBBoolean } from "~/utils/sql";
 import { randomTeamName } from "~/utils/team-name";
@@ -1182,12 +1183,7 @@ export function findAllRegistrationsByUserIds({
 				"CalendarEvent.organizationId",
 				"CalendarEventDate.startsAt",
 				"Tournament.settings",
-				eb
-					.selectFrom("TournamentTeam as RegisteredTeam")
-					.select(({ fn }) => fn.countAll<number>().as("count"))
-					.whereRef("RegisteredTeam.tournamentId", "=", "Tournament.id")
-					.where("RegisteredTeam.isPlaceholder", "=", 0)
-					.as("teamCount"),
+				tournamentRegisteredTeamCount(eb).as("teamCount"),
 			])
 			.$narrowType<{ teamCount: NotNull }>()
 			.whereRef("CalendarEvent.id", "=", "CalendarEventDate.eventId")

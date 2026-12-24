@@ -33,7 +33,6 @@ export const handle: SendouRouteHandle = {
 		"builds",
 		"weapons",
 		"gear",
-		"game-badges",
 		"analyzer",
 		"trophies",
 	],
@@ -121,14 +120,22 @@ export default function UserInfoPage(props: RouteProps<"/u/:identifier">) {
 					<div class={styles.side}>
 						<For each={sideWidgets()} keyed={(widget) => widget.id}>
 							{(widget) => (
-								<Widget widget={widget()} user={layoutData().user} />
+								<Widget
+									widget={widget()}
+									user={layoutData().user}
+									gameBadgeNames={data().gameBadgeNames}
+								/>
 							)}
 						</For>
 					</div>
 					<div class={styles.main}>
 						<For each={mainWidgets()} keyed={(widget) => widget.id}>
 							{(widget) => (
-								<Widget widget={widget()} user={layoutData().user} />
+								<Widget
+									widget={widget()}
+									user={layoutData().user}
+									gameBadgeNames={data().gameBadgeNames}
+								/>
 							)}
 						</For>
 					</div>

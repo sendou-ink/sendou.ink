@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { logger } from "~/utils/logger";
 import { twitchFetch } from "./fetch";
 
 vi.mock("./token", () => ({
@@ -36,6 +37,25 @@ describe("twitchFetch", () => {
 		fetchMock.mockResolvedValue(new Response(null, { status: 404 }));
 
 		await expect(twitchFetch(URL)).rejects.toThrow("404");
+	});
+
+	test("gives up on a request that never gets a response", async () => {
+		const timeout = new AbortController();
+		vi.spyOn(AbortSignal, "timeout").mockReturnValue(timeout.signal);
+		vi.spyOn(logger, "error").mockImplementation(() => {});
+		fetchMock.mockImplementation(
+			(_input, init) =>
+				new Promise((_resolve, reject) => {
+					init?.signal?.addEventListener("abort", () =>
+						reject(init.signal?.reason),
+					);
+					timeout.abort(new DOMException("Timed out", "TimeoutError"));
+				}),
+		);
+
+		await expect(twitchFetch(URL)).rejects.toMatchObject({
+			name: "TimeoutError",
+		});
 	});
 
 	test("throws on a 429 with failOnRateLimit without waiting or retrying", async () => {

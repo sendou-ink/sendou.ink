@@ -26,3 +26,13 @@ describe("Entries.allEntries", () => {
 		).toBeTruthy();
 	});
 });
+
+describe("Entries.newestFeatures", () => {
+	test("returns the last feature entries, newest first", () => {
+		const features = Entries.allEntries().filter(
+			(entry) => entry.type === "feature",
+		);
+
+		expect(Entries.newestFeatures(3)).toEqual(features.slice(-3).reverse());
+	});
+});

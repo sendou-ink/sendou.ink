@@ -1,8 +1,9 @@
-import { addHours } from "date-fns";
+import { addHours, sub } from "date-fns";
 import type {
 	Expression,
 	ExpressionBuilder,
 	NotNull,
+	SqlBool,
 	Transaction,
 } from "kysely";
 import { sql } from "kysely";
@@ -62,6 +63,8 @@ import * as MatchSkillRepository from "./MatchSkillRepository.server";
 import * as ReportedWeaponRepository from "./ReportedWeaponRepository.server";
 
 const CHAT_ROOM_LIFESPAN_HOURS = 24;
+/** Unfinished matches are resolved after a day, older ones are not worth looking for among every match ever made. */
+const UNFINISHED_MATCH_LOOKBACK_DAYS = 30;
 
 type FoundMatch = NonNullable<Awaited<ReturnType<typeof findById>>>;
 
@@ -1308,8 +1311,7 @@ export async function acceptCancelMatch({
 			return { status: "NOT_ALLOWED" };
 		}
 
-		await SQGroupRepository.setAsInactive(requesterGroupId, trx);
-		await SQGroupRepository.setAsInactive(accepterGroupId, trx);
+		await setGroupsAsInactive(match, trx);
 		await lockMatchWithoutSkillChange(match, trx);
 		await trx
 			.updateTable("GroupMatch")
@@ -1596,15 +1598,11 @@ async function finalizeMatch({
 			.set({
 				confirmedAt: databaseTimestampNow(),
 				confirmedByUserId,
-				cancelRequestedByUserId: null,
 			})
 			.where("id", "=", match.id)
 			.execute();
 		// a pending cancel request's report is obsolete once the match finishes normally
-		await trx
-			.deleteFrom("GroupMatchCancelReport")
-			.where("groupMatchId", "=", match.id)
-			.execute();
+		await deleteCancelRequest(match.id, trx);
 		await MatchSkillRepository.insertMatchSkills(newSkills, trx);
 
 		return true;
@@ -1624,8 +1622,12 @@ function findLockState(matchId: number, trx: Transaction<DB>) {
 		.executeTakeFirstOrThrow();
 }
 
-/** Matches created before the given cutoff whose score was never confirmed and that no cancellation has locked. */
+/** Matches of the last {@link UNFINISHED_MATCH_LOOKBACK_DAYS} days created before the given cutoff whose score was never confirmed and that no cancellation has locked. */
 export function findUnfinishedMatchesCreatedBefore(cutoff: Date) {
+	// the unary `+` keeps the planner off the `confirmedAt` index, which would walk the 100k+ matches
+	// that have none: the canceled ones and all from before the column existed
+	const notConfirmed = sql<SqlBool>`+${sql.ref("GroupMatch.confirmedAt")} is null`;
+
 	return db
 		.selectFrom("GroupMatch")
 		.select(({ eb }) => [
@@ -1638,8 +1640,15 @@ export function findUnfinishedMatchesCreatedBefore(cutoff: Date) {
 					.where(isMemberOfMatch),
 			).as("members"),
 		])
-		.where("GroupMatch.confirmedAt", "is", null)
+		.where(notConfirmed)
 		.where("GroupMatch.createdAt", "<", dateToDatabaseTimestamp(cutoff))
+		.where(
+			"GroupMatch.createdAt",
+			">=",
+			dateToDatabaseTimestamp(
+				sub(new Date(), { days: UNFINISHED_MATCH_LOOKBACK_DAYS }),
+			),
+		)
 		.where((eb) => eb.not(isLockedSubquery(eb, eb.ref("GroupMatch.id"))))
 		.execute();
 }
@@ -1669,11 +1678,8 @@ export async function resolveUnfinishedMatch(
 				.execute();
 			await setGroupsAsInactive(match, trx);
 			await lockMatchWithoutSkillChange(match, trx);
-			await trx
-				.updateTable("GroupMatch")
-				.set({ cancelRequestedByUserId: null })
-				.where("id", "=", matchId)
-				.execute();
+			// a pending cancel request's report is one-sided, the other team never agreed to it
+			await deleteCancelRequest(matchId, trx);
 		});
 		return { status: "CANCELED" };
 	}
