@@ -3,17 +3,27 @@ import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as AdminRepository from "~/features/admin/AdminRepository.server";
 import { OWN_BAN_FUNCTION } from "~/features/ban/api/suspended-queries";
 import * as Bans from "~/features/ban/core/Bans.server";
+import { CHAT_QUERY_FUNCTIONS } from "~/features/chat/api/chat-queries";
 import * as helpdeskMutations from "~/features/helpdesk/api/helpdesk-mutations";
 import { HELPDESK_QUERY_FUNCTIONS } from "~/features/helpdesk/api/helpdesk-queries";
+import * as notificationMutations from "~/features/notifications/api/notification-mutations";
+import { SEARCH_FUNCTION } from "~/features/search/api/search-queries";
 import { authSessionStorage, SESSION_KEY } from "./session.server";
 import { getUserFromRequest } from "./user-context.server";
 
 const REQUESTER_MUTATIONS = ["createPost", "cancelPost", "addPostImages"];
+const OPEN_MUTATIONS = [...REQUESTER_MUTATIONS, "markNotificationsSeen"];
 const HANDLER_MUTATIONS = Object.keys(helpdeskMutations).filter(
 	(name) => !REQUESTER_MUTATIONS.includes(name),
 );
-const HELPDESK_QUERY_IDS = HELPDESK_QUERY_FUNCTIONS.map(
-	(_, index) => `helpdeskQuery${index}-id`,
+/** The queries of the helpdesk's pages: its own, the chats' and the header's search. */
+const OPEN_QUERY_FUNCTIONS = [
+	...HELPDESK_QUERY_FUNCTIONS,
+	...CHAT_QUERY_FUNCTIONS,
+	SEARCH_FUNCTION,
+];
+const OPEN_QUERY_IDS = OPEN_QUERY_FUNCTIONS.map(
+	(_, index) => `openQuery${index}-id`,
 );
 const OWN_BAN_ID = "ownBan-id";
 
@@ -29,11 +39,14 @@ const callMutation = (functionId: string) =>
 describe("getUserFromRequest", () => {
 	beforeAll(() => {
 		// the build gives server functions their ids
-		for (const [name, mutation] of Object.entries(helpdeskMutations)) {
+		for (const [name, mutation] of Object.entries({
+			...helpdeskMutations,
+			...notificationMutations,
+		})) {
 			Object.assign(mutation, { id: `${name}-id` });
 		}
-		for (const [index, read] of HELPDESK_QUERY_FUNCTIONS.entries()) {
-			Object.assign(read, { id: HELPDESK_QUERY_IDS[index] });
+		for (const [index, read] of OPEN_QUERY_FUNCTIONS.entries()) {
+			Object.assign(read, { id: OPEN_QUERY_IDS[index] });
 		}
 		Object.assign(OWN_BAN_FUNCTION, { id: OWN_BAN_ID });
 	});
@@ -47,8 +60,8 @@ describe("getUserFromRequest", () => {
 	});
 
 	describe("of a banned user", () => {
-		test.each(REQUESTER_MUTATIONS)(
-			"lets through the requester's helpdesk mutation %s",
+		test.each(OPEN_MUTATIONS)(
+			"lets through the mutation %s of the helpdesk's pages",
 			async (name) => {
 				expect(await callMutation(`${name}-id`)).toBe(bannedId());
 			},
@@ -61,7 +74,7 @@ describe("getUserFromRequest", () => {
 			},
 		);
 
-		test.each([OWN_BAN_ID, ...HELPDESK_QUERY_IDS])(
+		test.each([OWN_BAN_ID, ...OPEN_QUERY_IDS])(
 			"lets through the query %s",
 			async (functionId) => {
 				expect(await callQuery(functionId)).toBe(bannedId());
@@ -69,7 +82,7 @@ describe("getUserFromRequest", () => {
 		);
 
 		test("sends a helpdesk query called as a mutation to the suspended page", async () => {
-			expect(await callMutation(HELPDESK_QUERY_IDS[0])).toBe("/suspended");
+			expect(await callMutation(OPEN_QUERY_IDS[0])).toBe("/suspended");
 		});
 
 		test("sends a requester's mutation called as a query to the suspended page", async () => {
@@ -91,15 +104,15 @@ describe("getUserFromRequest", () => {
 			expect(await callQuery(OWN_BAN_ID)).toBe(bannedId());
 		});
 
-		test.each(REQUESTER_MUTATIONS)(
-			"sends the helpdesk mutation %s to the suspended page",
+		test.each(OPEN_MUTATIONS)(
+			"sends the mutation %s to the suspended page",
 			async (name) => {
 				expect(await callMutation(`${name}-id`)).toBe("/suspended");
 			},
 		);
 
-		test.each(HELPDESK_QUERY_IDS)(
-			"sends the helpdesk query %s to the suspended page",
+		test.each(OPEN_QUERY_IDS)(
+			"sends the query %s to the suspended page",
 			async (functionId) => {
 				expect(await callQuery(functionId)).toBe("/suspended");
 			},

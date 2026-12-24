@@ -23,29 +23,31 @@ const searchArgsSchema = v.object({
 /** What {@link search} answers, `null` for a logged out viewer. */
 export type SearchData = Awaited<ReturnType<typeof search>>;
 
+const readSearch = async (args: v.InferInput<typeof searchArgsSchema>) => {
+	"use server";
+	const { query: text, type, limit } = v.parse(searchArgsSchema, args);
+
+	if (!DANGEROUS_CAN_ACCESS_DEV_CONTROLS && !getUser()) return null;
+
+	if (!text) return { results: [], query: text, type };
+
+	const results =
+		type === "all"
+			? await searchAllTypes({ text, limit })
+			: await searchByType({ text, type, limit });
+
+	return { results, query: text, type };
+};
+
 /**
  * Users, teams, organizations and tournaments matching `query` (of every type for `"all"`, `limit` of each), for the
  * header's global search and the entity search selects. The answer repeats the query and type, so a caller can tell
  * which of its searches it is.
  */
-export const search = query(
-	async (args: v.InferInput<typeof searchArgsSchema>) => {
-		"use server";
-		const { query: text, type, limit } = v.parse(searchArgsSchema, args);
+export const search = query(readSearch, "search");
 
-		if (!DANGEROUS_CAN_ACCESS_DEV_CONTROLS && !getUser()) return null;
-
-		if (!text) return { results: [], query: text, type };
-
-		const results =
-			type === "all"
-				? await searchAllTypes({ text, limit })
-				: await searchByType({ text, type, limit });
-
-		return { results, query: text, type };
-	},
-	"search",
-);
+/** The server function of {@link search}, which the ban check lets a banned user call. */
+export const SEARCH_FUNCTION = readSearch;
 
 async function searchAllTypes({
 	text,

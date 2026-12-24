@@ -90,7 +90,7 @@ export async function getUserFromRequest(
 
 /**
  * Whether the request calls a server function a banned user may: the query of what `/suspended` shows and, unless
- * staff revoked it, those of the site helpdesk. Imported here as their modules need the session.
+ * staff revoked it, those the pages of the site helpdesk call. Imported here as their modules need the session.
  */
 async function isCallOpenToBanned(
 	request: Request,
