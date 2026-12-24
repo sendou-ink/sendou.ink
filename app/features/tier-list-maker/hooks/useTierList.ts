@@ -124,6 +124,9 @@ export function useTierList() {
 		const item = DragIds.parseItemId(activeId);
 		const overItem = overId ? DragIds.parseItemId(overId) : null;
 
+		// the default selection is the top tier, which this may change
+		if (draggedTierId) setPickedTierId(selectedTierId());
+
 		setParams((draft) => {
 			if (draggedTierId) {
 				if (overTierId) draft.state.moveTier(draggedTierId, overTierId);

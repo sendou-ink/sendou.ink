@@ -1,3 +1,4 @@
+import { createMemo } from "solid-js";
 import { Ability } from "~/components/Ability";
 import {
 	ModeImage,
@@ -18,7 +19,12 @@ interface TierListItemImageProps {
 }
 
 export function TierListItemImage(props: TierListItemImageProps) {
-	return <div class={styles.imageWrapper}>{itemImage(props.item)}</div>;
+	// the pool makes new item objects on every placement
+	const item = createMemo(() => props.item, {
+		equals: (a, b) => a.type === b.type && a.id === b.id,
+	});
+
+	return <div class={styles.imageWrapper}>{itemImage(item())}</div>;
 }
 
 function itemImage(item: TierListItem) {
