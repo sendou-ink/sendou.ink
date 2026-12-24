@@ -1,3 +1,4 @@
+import { tz } from "@date-fns/tz";
 import { format } from "date-fns";
 import * as R from "remeda";
 import { createMemo, createSignal, For, Show } from "solid-js";
@@ -24,8 +25,8 @@ import { useEventsTopic } from "~/features/events/events-hooks";
 import { UserCardsContext } from "~/features/user-card/components/UserCard";
 import { DualSelectFormField } from "~/form/fields/DualSelectFormField";
 import { TimeRangeFormField } from "~/form/fields/TimeRangeFormField";
+import { useUserIntlPreference } from "~/hooks/intl/useUserIntlPreference";
 import { createSeededSignal } from "~/hooks/seeded-signal";
-import { useHydrated } from "~/hooks/useHydrated";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
@@ -34,7 +35,7 @@ import {
 	useSearchParam,
 	useSearchParamsTyped,
 } from "~/modules/search-params/hooks";
-import { databaseTimestampToDate } from "~/utils/dates";
+import { databaseTimestampToDate, localTimeZone } from "~/utils/dates";
 import { ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { timeString } from "~/utils/schema";
@@ -75,7 +76,7 @@ const DIV_ITEMS = LUTI_DIVS.map((div) => ({ label: div, value: div }));
 export default function ScrimsPage() {
 	const user = useUser();
 	const { t } = useTranslation(["calendar", "scrims"]);
-	const isHydrated = useHydrated();
+	const { timeZone, isLoaded } = useUserIntlPreference();
 	const filtersParams = useLocationSearchParams(scrimsFiltersSearchParams);
 	const posts = createMemo(() =>
 		queries.scrimPosts(filtersParams().associationId),
@@ -103,7 +104,7 @@ export default function ScrimsPage() {
 
 	return (
 		<Show
-			when={isHydrated()}
+			when={isLoaded()}
 			fallback={
 				<Main>
 					<div class={styles.placeholder} />
@@ -135,8 +136,7 @@ export default function ScrimsPage() {
 							)}
 						</Show>
 						<div class="mt-6 text-xs text-center text-lighter">
-							{t("calendar:inYourTimeZone")}{" "}
-							{Intl.DateTimeFormat().resolvedOptions().timeZone}
+							{t("calendar:inYourTimeZone")} {timeZone() ?? localTimeZone()}
 						</div>
 					</Main>
 				</UserCardsContext>
@@ -468,9 +468,11 @@ function ScrimsDaySeparatedCards(props: {
 	pendingRequestPostId: number | null;
 	autoScrollToPostId: number | null;
 }) {
+	const { timeZone } = useUserIntlPreference();
+
 	return (
 		<div class="stack lg">
-			<For each={postsByDay(props.posts)} keyed={([day]) => day}>
+			<For each={postsByDay(props.posts, timeZone())} keyed={([day]) => day}>
 				{(dayEntry) => (
 					<ScrimsDaySection
 						posts={dayEntry()[1]}
@@ -490,6 +492,7 @@ function ScrimsDaySection(props: {
 	pendingRequestPostId: number | null;
 	autoScrollToPostId: number | null;
 }) {
+	const { timeZone } = useUserIntlPreference();
 	const user = useUser();
 	const [showFiltered, setShowFiltered] = createSignal(false);
 	const [showRequestPending, setShowRequestPending] = createSeededSignal(
@@ -502,7 +505,9 @@ function ScrimsDaySection(props: {
 		);
 
 	const filteredPosts = () =>
-		props.posts.filter((post) => Scrim.applyFilters(post, props.filters));
+		props.posts.filter((post) =>
+			Scrim.applyFilters(post, props.filters, timeZone()),
+		);
 
 	const pendingRequestsCount = () =>
 		filteredPosts().filter(hasRequested).length;
@@ -550,7 +555,8 @@ function ScrimsDaySection(props: {
 							post={post()}
 							action={actionOf(post())}
 							isFilteredOut={
-								showFiltered() && !Scrim.applyFilters(post(), props.filters)
+								showFiltered() &&
+								!Scrim.applyFilters(post(), props.filters, timeZone())
 							}
 							autoScrollIntoView={post().id === props.autoScrollToPostId}
 						/>
@@ -615,6 +621,7 @@ function AvailableScrimsFilterButtons(props: {
 }
 
 function ScrimsDaySeparatedOwnedCards(props: { posts: ScrimPost[] }) {
+	const { timeZone } = useUserIntlPreference();
 	const { t } = useTranslation(["scrims"]);
 	const user = useUser();
 
@@ -636,7 +643,7 @@ function ScrimsDaySeparatedOwnedCards(props: { posts: ScrimPost[] }) {
 
 	return (
 		<div class="stack lg">
-			<For each={postsByDay(props.posts)} keyed={([day]) => day}>
+			<For each={postsByDay(props.posts, timeZone())} keyed={([day]) => day}>
 				{(dayEntry) => (
 					<div class="stack md">
 						<h2 class="text-sm">
@@ -685,9 +692,11 @@ function ScrimsDaySeparatedOwnedCards(props: { posts: ScrimPost[] }) {
 }
 
 function ScrimsDaySeparatedBookedCards(props: { posts: ScrimPost[] }) {
+	const { timeZone } = useUserIntlPreference();
+
 	return (
 		<div class="stack lg">
-			<For each={postsByDay(props.posts)} keyed={([day]) => day}>
+			<For each={postsByDay(props.posts, timeZone())} keyed={([day]) => day}>
 				{(dayEntry) => (
 					<div class="stack md">
 						<h2 class="text-sm">
@@ -737,9 +746,11 @@ function DayHeading(props: { posts: ScrimPost[] }) {
 }
 
 /** The posts grouped by the local day they start on, earliest day first. */
-function postsByDay(posts: ScrimPost[]) {
+function postsByDay(posts: ScrimPost[], timeZone: string | undefined) {
 	const grouped = R.groupBy(posts, (post) =>
-		format(databaseTimestampToDate(post.startsAt), "yyyy-MM-dd"),
+		format(databaseTimestampToDate(post.startsAt), "yyyy-MM-dd", {
+			in: timeZone ? tz(timeZone) : undefined,
+		}),
 	);
 
 	return Object.entries(grouped).sort(([a], [b]) => a.localeCompare(b));

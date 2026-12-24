@@ -3,6 +3,7 @@
  * accepted request's `BRAVO`), when it starts, which posts the list filters keep, when map-by-map
  * tracking locks and how a team's availability fits a post.
  */
+import { tz } from "@date-fns/tz";
 import { format, isWeekend } from "date-fns";
 import * as R from "remeda";
 import type { Tables } from "~/db/tables";
@@ -80,8 +81,13 @@ export function sideDisplayName(side: {
 	return `${owner.username}'s pickup`;
 }
 
-/** Whether the post passes the list filters: its LUTI div range (when it has one) and its time overlap the filter's, the time compared against the weekday or weekend filter by the post's day. */
-export function applyFilters(post: ScrimPost, filters: ScrimFilters): boolean {
+/** Whether the post passes the list filters: its LUTI div range (when it has one) and its time overlap the filter's, the time compared against the weekday or weekend filter by the post's day. Day and time are those of `timeZone`, the local one by default. */
+export function applyFilters(
+	post: ScrimPost,
+	filters: ScrimFilters,
+	timeZone?: string,
+): boolean {
+	const inZone = { in: timeZone ? tz(timeZone) : undefined };
 	const hasMinFilter = filters.divs?.min !== null;
 	const hasMaxFilter = filters.divs?.max !== null;
 	if (filters.divs && (hasMinFilter || hasMaxFilter) && post.divs) {
@@ -108,7 +114,7 @@ export function applyFilters(post: ScrimPost, filters: ScrimFilters): boolean {
 		}
 	}
 
-	const timeFilters = isWeekend(databaseTimestampToDate(post.startsAt))
+	const timeFilters = isWeekend(databaseTimestampToDate(post.startsAt), inZone)
 		? filters.weekendTimes
 		: filters.weekdayTimes;
 
@@ -118,8 +124,8 @@ export function applyFilters(post: ScrimPost, filters: ScrimFilters): boolean {
 			? databaseTimestampToDate(post.rangeEndsAt)
 			: startDate;
 
-		const startTimeString = format(startDate, "HH:mm");
-		const endTimeString = format(endDate, "HH:mm");
+		const startTimeString = format(startDate, "HH:mm", inZone);
+		const endTimeString = format(endDate, "HH:mm", inZone);
 
 		const postSegments = timeRangeToSegments(startTimeString, endTimeString);
 		const filterSegments = timeRangeToSegments(
