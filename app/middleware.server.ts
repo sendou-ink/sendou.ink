@@ -10,6 +10,7 @@ import { i18nMiddleware } from "./modules/i18n/i18next.server";
 import { cacheControlMiddleware } from "./modules/middleware/cache-control-middleware.server";
 import { forwardedProtoMiddleware } from "./modules/middleware/forwarded-proto-middleware.server";
 import { legacyReactClientMiddleware } from "./modules/middleware/legacy-react-client-middleware.server";
+import { missingAssetMiddleware } from "./modules/middleware/missing-asset-middleware.server";
 import { asStartMiddleware } from "./modules/middleware/start-middleware.server";
 import {
 	pagePatternOf,
@@ -19,6 +20,7 @@ import { redirectsMiddleware } from "./modules/redirects/redirects-middleware.se
 import { resourceRoutesMiddleware } from "./modules/resource-routes/resource-routes-middleware.server";
 
 export default [
+	missingAssetMiddleware,
 	forwardedProtoMiddleware,
 	legacyReactClientMiddleware,
 	...(devToolsServerHooks
