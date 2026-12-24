@@ -1,11 +1,10 @@
 /**
  * Runs the `middleware` of the page a document request renders (`pageMiddleware` of `resource-routes.server.ts`)
  * around the whole render, the root queries included: e.g. `fixedLanguageMiddleware("en")` of the broadcast overlays
- * sets the document's language.
+ * sets the document's language. Comes after `resourceRoutesMiddleware`, which answers the resource routes.
  */
 import type { StartMiddleware } from "@solidjs/vite-plugin";
 import { routerContextOf } from "~/modules/middleware/start-middleware.server";
-import { matchResourceRoute } from "~/modules/resource-routes/resource-routes-middleware.server";
 import { pageMiddleware } from "~/resource-routes.server";
 import { routes } from "~/routes";
 import { leafPatternMatch, pagePatternsOf } from "~/utils/route-patterns";
@@ -53,7 +52,6 @@ export function pagePatternOf(pathname: string) {
 function isDocumentRequest(request: Request, url: URL) {
 	return (
 		(request.method === "GET" || request.method === "HEAD") &&
-		!url.pathname.startsWith("/_server") &&
-		!matchResourceRoute(url.pathname)
+		!url.pathname.startsWith("/_server")
 	);
 }
