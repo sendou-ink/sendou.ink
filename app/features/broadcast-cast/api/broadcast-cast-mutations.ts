@@ -390,7 +390,7 @@ export const setMusicVolume = defineMutation(
 		const cast = await castChannelOf(input, user);
 		await cast.updateMusic((music) => ({ ...music, volume: input.volume }));
 
-		return cast.refreshed();
+		return cast.refreshedOverStream();
 	},
 );
 
@@ -404,7 +404,7 @@ export const setMusicVolumeUnderCasters = defineMutation(
 			volumeUnderCasters: input.volume,
 		}));
 
-		return cast.refreshed();
+		return cast.refreshedOverStream();
 	},
 );
 
@@ -677,7 +677,7 @@ export const setCasterVolume = defineMutation(
 			},
 		});
 
-		return cast.refreshed();
+		return cast.refreshedOverStream();
 	},
 );
 
@@ -697,7 +697,7 @@ export const setCastersMuted = defineMutation(
 
 /**
  * The cast channel a dashboard mutation acts on, for a producer of its tournament, with the changes the mutations
- * make of its broadcast. Each ends with `refreshed()`: the broadcast's overlays and dashboards get the new state.
+ * make of its broadcast. Each ends with `refreshed()` or `refreshedOverStream()`: the broadcast's overlays and dashboards get the new state.
  */
 async function castChannelOf(
 	input: { tournamentId: number; channel: string },
@@ -769,6 +769,12 @@ async function castChannelOf(
 
 		return reload({ revalidate: [queries.broadcastDashboard.key] });
 	};
+	/** For a volume, saved many times as its fader moves: the dashboards get it over their streams, so none is built again. */
+	const refreshedOverStream = () => {
+		refresh();
+
+		return reload({ revalidate: [] });
+	};
 
 	return {
 		key,
@@ -776,6 +782,7 @@ async function castChannelOf(
 		hasMatch,
 		refresh,
 		refreshed,
+		refreshedOverStream,
 		staleToastIfFalsy,
 		updateProducer,
 		updateMusic,
