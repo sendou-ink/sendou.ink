@@ -5,6 +5,7 @@ import {
 	createSignal,
 	createUniqueId,
 	For,
+	onFlush,
 	onSettled,
 	Show,
 } from "solid-js";
@@ -160,10 +161,13 @@ export function MobileNav(props: { sidebarData: SidebarData | undefined }) {
 			handledChatOpenRequest = chatOpenRequest;
 			if (!isMobileLayout) return;
 
-			const chatPanel = document.getElementById(panelIds.chat);
-			if (chatPanel && !chatPanel.matches(":popover-open")) {
-				chatPanel.showPopover();
-			}
+			// after the navigation the request came with has closed the open popovers
+			onFlush(() => {
+				const chatPanel = document.getElementById(panelIds.chat);
+				if (chatPanel && !chatPanel.matches(":popover-open")) {
+					chatPanel.showPopover();
+				}
+			});
 		},
 	);
 

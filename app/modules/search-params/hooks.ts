@@ -17,6 +17,7 @@ import {
 	onSettled,
 	type Store,
 	snapshot,
+	untrack,
 } from "solid-js";
 import { IS_DEV_BUILD } from "~/utils/dev-build";
 import type {
@@ -247,7 +248,10 @@ function useSetSearchParams<Shape extends AnyShape>(
 	const location = useLocation();
 	const isRouting = isServer ? () => false : useIsRouting();
 
-	return (updates, opts) => {
+	const write: ReturnType<typeof useSetSearchParams<Shape>> = (
+		updates,
+		opts,
+	) => {
 		const written = (search: string) => {
 			const current = new URLSearchParams(search);
 			const queryString = SearchParams.applyToSearchParams(
@@ -294,6 +298,9 @@ function useSetSearchParams<Shape extends AnyShape>(
 
 		return searchAfterWrite;
 	};
+
+	// reads where the router is at the time of the write, also for one made in an effect
+	return (updates, opts) => untrack(() => write(updates, opts));
 }
 
 /** `navigate` taking a target composed on the location the router is heading to, as the router's own `setSearchParams` passes it. */

@@ -3,6 +3,8 @@ import { createMemo, type ParentProps } from "solid-js";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { LoggedInUser } from "~/features/auth/core/user";
+import { ChatProvider } from "~/features/chat/ChatProvider";
+import type { ChatRoomListItem } from "~/features/chat/chat-types";
 import {
 	type LazyRouteModule,
 	page as pageRoute,
@@ -10,6 +12,23 @@ import {
 import { render, renderRoutes } from "~/utils/test-render";
 import { PRESENCE_CHOICE_ROUTE } from "~/utils/urls";
 import { MobileNav } from "./MobileNav";
+
+const MENTIONED_ROOM_ID = 5;
+const MENTION_URL = `/match?chat=${MENTIONED_ROOM_ID}`;
+const MENTIONED_USER = {
+	id: 1,
+	username: "Sendou",
+	roles: [],
+} as unknown as LoggedInUser;
+
+vi.mock("~/features/events/events-hooks", () => ({
+	useEventsConnection: () => {},
+	useEventsReadyState: () => () => "CONNECTED",
+	useEventsConnected: () => () => true,
+	useServerEventListener: () => {},
+	useEventsTopic: () => {},
+	useEventStreamCatchUp: () => {},
+}));
 
 let cleanupFns: Array<() => void> = [];
 let routeCount = 0;
@@ -181,7 +200,114 @@ describe("MobileNav", () => {
 		await expect.element(panel).not.toBeInTheDocument();
 		expect(document.querySelector("[aria-busy]")).toBeNull();
 	});
+
+	test.each([
+		{
+			why: "a document load",
+			isClientNavigation: false,
+			isListed: true,
+		},
+		{
+			why: "a link in the app",
+			isClientNavigation: true,
+			isListed: true,
+		},
+		{
+			why: "a link in the app to a room only its page surfaces",
+			isClientNavigation: true,
+			isListed: false,
+		},
+	])(
+		"opens the chat room of the URL after $why",
+		async ({ isClientNavigation, isListed }) => {
+			mockChatRequests();
+			const initialUrl = window.location.href;
+			cleanupFns.push(() => window.history.replaceState(null, "", initialUrl));
+			window.history.replaceState(
+				null,
+				"",
+				isClientNavigation ? "/" : MENTION_URL,
+			);
+			const room = chatRoomListItem(MENTIONED_ROOM_ID);
+
+			await renderRoutes(
+				[
+					{
+						path: "/",
+						component: (props: ParentProps) => (
+							<ChatProvider
+								user={MENTIONED_USER}
+								roomList={isListed ? [room] : []}
+							>
+								<MobileNav sidebarData={undefined} />
+								{props.children}
+							</ChatProvider>
+						),
+						children: [
+							{
+								path: "/",
+								component: () => <a href={MENTION_URL}>Mention</a>,
+							},
+							pageRoute({
+								id: `mobile-nav-mention-${++routeCount}`,
+								path: "/match",
+								pattern: "/match",
+								module: routeModule(MatchPage),
+								component: MatchPage,
+								chatRooms: async () =>
+									isListed ? [] : [{ room, messages: [], autoOpen: false }],
+							}),
+						],
+					},
+				],
+				{ history: "browser", user: MENTIONED_USER },
+			);
+			if (isClientNavigation) {
+				await page.getByRole("link", { name: "Mention" }).click();
+			}
+
+			await expect.element(page.getByText("Match page")).toBeVisible();
+			await vi.waitFor(() => expect(window.location.search).toBe(""));
+			// the panel closing again would do so right after the navigation
+			await new Promise((resolve) => setTimeout(resolve, 100));
+			await expect
+				.element(page.getByRole("dialog", { name: "Chat" }))
+				.toBeVisible();
+			await expect.element(page.getByRole("log")).toBeInTheDocument();
+		},
+	);
 });
+
+function MatchPage() {
+	return <p>Match page</p>;
+}
+
+function mockChatRequests() {
+	vi.spyOn(window, "fetch").mockImplementation(
+		async () => new Response(JSON.stringify({ messages: [], rooms: [] })),
+	);
+}
+
+function chatRoomListItem(roomId: number): ChatRoomListItem {
+	return {
+		id: roomId,
+		type: "SQ_GROUP",
+		titleParams: {},
+		url: "/match",
+		imageUrl: null,
+		participantUserIds: [MENTIONED_USER.id],
+		participants: [],
+		noteSentimentByUserId: {},
+		labelByUserId: {},
+		expiresAt: Math.floor(Date.now() / 1000) + 3600,
+		inactive: false,
+		canPost: true,
+		unreadCount: 0,
+		latestMessageId: null,
+		latestMessageAt: null,
+		voiceJoinable: false,
+	};
+}
 
 function routeModule(component: () => unknown): LazyRouteModule {
 	const module = { default: component } as Awaited<ReturnType<LazyRouteModule>>;

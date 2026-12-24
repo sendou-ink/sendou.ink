@@ -310,6 +310,7 @@ function ChatProviderInner(props: {
 		hydrated,
 		roomsLoaded,
 		chatSnapshot,
+		routeRooms,
 		autoOpenRoomIdsKey,
 		openChat: (roomIds, selectedRoomId) => {
 			for (const roomId of roomIds) {
@@ -360,6 +361,7 @@ function useOpenChatFromSearchParam(options: {
 	hydrated: Accessor<boolean>;
 	roomsLoaded: Accessor<boolean>;
 	chatSnapshot: Accessor<ChatSnapshot>;
+	routeRooms: Accessor<RouteChatRoom[]>;
 	autoOpenRoomIdsKey: Accessor<string>;
 	openChat: (roomIds: number[], selectedRoomId: number) => void;
 }) {
@@ -376,7 +378,10 @@ function useOpenChatFromSearchParam(options: {
 
 			return {
 				roomId,
-				isKnownRoom: options.chatSnapshot().roomsById.has(roomId),
+				// the client takes the route's rooms in an effect of its own, so its snapshot can lag this route by a flush
+				isKnownRoom:
+					options.chatSnapshot().roomsById.has(roomId) ||
+					options.routeRooms().some((entry) => entry.room.id === roomId),
 				autoOpenRoomIdsKey: options.autoOpenRoomIdsKey(),
 			};
 		},
