@@ -50,7 +50,10 @@ describe("trophy submissions", () => {
 	test("a submission awaits review with the submitter as its creator", async () => {
 		await submit({ name: "Regular Trophy" });
 
-		const pending = await TrophyRepository.pendingBySubmitter(submitterId());
+		const pending = await TrophyRepository.findAllPending({
+			isReviewed: false,
+			submitterUserId: submitterId(),
+		});
 		expect(pending.map((trophy) => trophy.name)).toEqual(["Regular Trophy"]);
 		expect(pending[0].creatorId).toBe(submitterId());
 	});
@@ -58,7 +61,10 @@ describe("trophy submissions", () => {
 	test("a submission can name someone else as the creator", async () => {
 		await submit({ name: "Commissioned Trophy", creatorId: artistId() });
 
-		const [pending] = await TrophyRepository.pendingBySubmitter(submitterId());
+		const [pending] = await TrophyRepository.findAllPending({
+			isReviewed: false,
+			submitterUserId: submitterId(),
+		});
 		expect(pending.creatorId).toBe(artistId());
 		expect(pending.creator?.id).toBe(artistId());
 	});

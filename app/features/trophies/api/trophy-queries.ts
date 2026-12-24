@@ -1,7 +1,10 @@
 import { query } from "@solidjs/router";
 import * as R from "remeda";
 import * as v from "valibot";
-import { requireUser } from "~/features/auth/core/user.server";
+import {
+	type AuthenticatedUser,
+	requireUser,
+} from "~/features/auth/core/user.server";
 import * as XRankPlacementRepository from "~/features/top-search/XRankPlacementRepository.server";
 import * as TournamentOrganizationRepository from "~/features/tournament-organization/TournamentOrganizationRepository.server";
 import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
@@ -137,36 +140,30 @@ export const trophyPlacements = query(
 	"trophyPlacements",
 );
 
-/**
- * The trophy submissions `/trophies/new` lists, awaiting review and reviewed: the viewer's own, or everyone's for a
- * reviewer. Only reviewers see who reviewed them.
- */
+/** The trophy submissions awaiting review `/trophies/new` lists: the viewer's own, or everyone's for a reviewer. */
 export const trophySubmissions = query(async () => {
 	"use server";
 
 	const user = requireUser();
 
-	const canReview = canReviewTrophies(user);
-	const items = canReview
-		? await TrophyRepository.allPending()
-		: (await TrophyRepository.pendingBySubmitter(user.id)).map(
-				stripReviewerInfo,
-			);
-
-	const [pendingTrophies, reviewedTrophies] = R.partition(
-		items,
-		(item) => item.acceptedAt === null && !item.declinedAt,
-	);
-
 	return {
-		canReview,
+		canReview: canReviewTrophies(user),
 		ownUnreviewedCount: await TrophyRepository.unreviewedCountBySubmitter(
 			user.id,
 		),
-		pendingTrophies,
-		reviewedTrophies,
+		pendingTrophies: await submissionsShownTo(user, { isReviewed: false }),
 	};
 }, "trophySubmissions");
+
+/**
+ * The accepted and declined submissions, the viewer's own or everyone's for a reviewer. Apart from
+ * {@link trophySubmissions} as their models add up, read once the page's reviewed tab is opened.
+ */
+export const reviewedTrophySubmissions = query(async () => {
+	"use server";
+
+	return submissionsShownTo(requireUser(), { isReviewed: true });
+}, "reviewedTrophySubmissions");
 
 /** The trophies the viewer can edit, and those they can award for past tournaments with the series to pick them from. */
 export const manageableTrophies = query(async () => {
@@ -234,8 +231,25 @@ function parsedId(trophyId: string | number) {
 	return parseParams({ params: { id: String(trophyId) }, schema: idObject }).id;
 }
 
+/** Only reviewers see everyone's submissions and who reviewed them. */
+async function submissionsShownTo(
+	user: AuthenticatedUser,
+	{ isReviewed }: { isReviewed: boolean },
+) {
+	if (canReviewTrophies(user)) {
+		return TrophyRepository.findAllPending({ isReviewed });
+	}
+
+	const own = await TrophyRepository.findAllPending({
+		isReviewed,
+		submitterUserId: user.id,
+	});
+
+	return own.map(stripReviewerInfo);
+}
+
 function stripReviewerInfo(
-	item: Awaited<ReturnType<typeof TrophyRepository.allPending>>[number],
+	item: Awaited<ReturnType<typeof TrophyRepository.findAllPending>>[number],
 ) {
 	return {
 		...item,

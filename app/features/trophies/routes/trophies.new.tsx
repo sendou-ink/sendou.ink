@@ -1,6 +1,13 @@
 import type { JSX } from "@solidjs/web";
 import type { RenderStats } from "picocad2-web";
-import { createMemo, createSignal, createUniqueId, For, Show } from "solid-js";
+import {
+	createMemo,
+	createSignal,
+	createUniqueId,
+	For,
+	Loading,
+	Show,
+} from "solid-js";
 import { Alert } from "~/components/Alert";
 import { Divider } from "~/components/Divider";
 import { SendouButton } from "~/components/elements/Button";
@@ -25,6 +32,7 @@ import {
 } from "~/components/icons/lucide";
 import { Label } from "~/components/Label";
 import { Main } from "~/components/Main";
+import { Placeholder } from "~/components/Placeholder";
 import { useUser } from "~/features/auth/core/user";
 import { tournamentOrganizationPage } from "~/features/tournament-organization/tournament-organization-urls";
 import type { CustomFieldRenderProps } from "~/form/FormField";
@@ -91,6 +99,8 @@ export default function NewTrophyPage() {
 	const { t } = useTranslation(["trophies"]);
 	const submissions = createMemo(() => queries.trophySubmissions());
 	const manageable = createMemo(() => queries.manageableTrophies());
+	// the panel is mounted hidden, its submissions are read once it is first shown
+	const [hasOpenedReviewed, setHasOpenedReviewed] = createSignal(false);
 
 	useMetaTags(() => ({
 		title: "New trophy",
@@ -107,7 +117,12 @@ export default function NewTrophyPage() {
 
 	return (
 		<Main halfWidth>
-			<SendouTabs keepPanelsMounted>
+			<SendouTabs
+				keepPanelsMounted
+				onSelectionChange={(key) => {
+					if (key === "reviewed") setHasOpenedReviewed(true);
+				}}
+			>
 				<SendouTabList>
 					<SendouTab id="upload">{t("trophies:new.tabs.upload")}</SendouTab>
 					<SendouTab id="manage" isDisabled={isManageDisabled()}>
@@ -175,11 +190,11 @@ export default function NewTrophyPage() {
 					/>
 				</SendouTabPanel>
 				<SendouTabPanel id="reviewed">
-					<TrophyList
-						items={submissions().reviewedTrophies}
-						listKind="reviewed"
-						canReview={submissions().canReview}
-					/>
+					<Show when={hasOpenedReviewed()}>
+						<Loading fallback={<Placeholder />}>
+							<ReviewedTrophies canReview={submissions().canReview} />
+						</Loading>
+					</Show>
 				</SendouTabPanel>
 			</SendouTabs>
 		</Main>
@@ -682,6 +697,20 @@ function OrganizationField(props: {
 				<FormMessage type="error">{props.error}</FormMessage>
 			) : null}
 		</div>
+	);
+}
+
+function ReviewedTrophies(props: { canReview: boolean }) {
+	const reviewedTrophies = createMemo(() =>
+		queries.reviewedTrophySubmissions(),
+	);
+
+	return (
+		<TrophyList
+			items={reviewedTrophies()}
+			listKind="reviewed"
+			canReview={props.canReview}
+		/>
 	);
 }
 

@@ -39,8 +39,13 @@ import {
 } from "../trophies-utils";
 import * as queries from "./trophy-queries";
 
+const SUBMISSION_KEYS = [
+	queries.trophySubmissions.key,
+	queries.reviewedTrophySubmissions.key,
+];
+
 /** For errors of someone else having handled the submission first. */
-const STALE_SUBMISSION = { revalidate: [queries.trophySubmissions.key] };
+const STALE_SUBMISSION = { revalidate: SUBMISSION_KEYS };
 /** For errors of a picked tournament having got a trophy since. */
 const STALE_BACKFILL = { revalidate: [queries.backfillableTournaments.key] };
 
@@ -124,7 +129,7 @@ export const deleteSubmission = defineMutation(
 
 		await resolveSubmittedNotification(pending.name);
 
-		return reload({ revalidate: [queries.trophySubmissions.key] });
+		return reload({ revalidate: SUBMISSION_KEYS });
 	},
 );
 
@@ -170,7 +175,7 @@ export const declineSubmission = defineMutation(
 
 		await resolveSubmittedNotification(pending.name);
 
-		return reload({ revalidate: [queries.trophySubmissions.key] });
+		return reload({ revalidate: SUBMISSION_KEYS });
 	},
 );
 

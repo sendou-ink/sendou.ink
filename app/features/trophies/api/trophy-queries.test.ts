@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import { DEV_TEST_ID } from "~/db/seed/constants";
+import * as TournamentOrganizationFactory from "~/db/seed/factories/TournamentOrganizationFactory";
 import * as TrophyFactory from "~/db/seed/factories/TrophyFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as XRankPlacementFactory from "~/db/seed/factories/XRankPlacementFactory";
+import { ADMIN_ID } from "~/features/admin/admin-constants";
 import { readQuery, type TestUser } from "~/utils/Test";
 import * as queries from "./trophy-queries";
 
@@ -12,6 +14,76 @@ const SPLAT_CHARGER = 2010;
 const users = UserFactory.pool();
 const managerId = () => users.id(1);
 const otherManagerId = () => users.id(2);
+
+describe("trophySubmissions and reviewedTrophySubmissions", () => {
+	const submitterId = () => users.id(1);
+	const otherSubmitterId = () => users.id(2);
+
+	beforeEach(async () => {
+		await UserFactory.createAdmin();
+		await users.create(2);
+
+		for (const submitterUserId of [submitterId(), otherSubmitterId()]) {
+			const organizationId = (
+				await TournamentOrganizationFactory.create({ ownerId: submitterUserId })
+			).id;
+			await TrophyFactory.createPending({
+				name: `Awaiting ${submitterUserId}`,
+				submitterUserId,
+				organizationId,
+			});
+			await TrophyFactory.createPending(
+				{
+					name: `Declined ${submitterUserId}`,
+					submitterUserId,
+					organizationId,
+				},
+				{ declinedBy: { userId: ADMIN_ID, reason: "Too many polygons" } },
+			);
+		}
+	});
+
+	const load = async (user: TestUser) => ({
+		awaiting: (await readQuery(() => queries.trophySubmissions(), { user }))
+			.pendingTrophies,
+		reviewed: await readQuery(() => queries.reviewedTrophySubmissions(), {
+			user,
+		}),
+	});
+
+	test("a submitter gets only their own, without who reviewed them", async () => {
+		const { awaiting, reviewed } = await load(submitterId());
+
+		expect(awaiting.map((trophy) => trophy.name)).toEqual([
+			`Awaiting ${submitterId()}`,
+		]);
+		expect(reviewed).toEqual([
+			expect.objectContaining({
+				name: `Declined ${submitterId()}`,
+				declineReason: "Too many polygons",
+				declinedByUserId: null,
+				declinedByUsername: null,
+			}),
+		]);
+	});
+
+	test("a reviewer gets everyone's, with who reviewed them", async () => {
+		const { awaiting, reviewed } = await load("admin");
+
+		expect(awaiting.map((trophy) => trophy.name).toSorted()).toEqual([
+			`Awaiting ${submitterId()}`,
+			`Awaiting ${otherSubmitterId()}`,
+		]);
+		expect(reviewed.map((trophy) => trophy.name).toSorted()).toEqual([
+			`Declined ${submitterId()}`,
+			`Declined ${otherSubmitterId()}`,
+		]);
+		expect(reviewed.map((trophy) => trophy.declinedByUserId)).toEqual([
+			ADMIN_ID,
+			ADMIN_ID,
+		]);
+	});
+});
 
 describe("manageableTrophies", () => {
 	let managedTrophyId: number;

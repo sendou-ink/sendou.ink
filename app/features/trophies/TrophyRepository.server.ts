@@ -1013,15 +1013,26 @@ export async function findPendingById(id: number) {
 	return row ?? null;
 }
 
-export async function allPending() {
+/** Submissions awaiting review or the ones already accepted or declined, newest first. Everyone's unless `submitterUserId` is given. */
+export async function findAllPending({
+	isReviewed,
+	submitterUserId,
+}: {
+	isReviewed: boolean;
+	submitterUserId?: number;
+}) {
 	return pendingBaseQuery()
-		.orderBy("PendingTrophy.createdAt", "desc")
-		.execute();
-}
+		.where((eb) => {
+			const isUnreviewed = eb.and([
+				eb("PendingTrophy.acceptedAt", "is", null),
+				eb("PendingTrophy.declinedAt", "is", null),
+			]);
 
-export async function pendingBySubmitter(submitterUserId: number) {
-	return pendingBaseQuery()
-		.where("PendingTrophy.submitterUserId", "=", submitterUserId)
+			return isReviewed ? eb.not(isUnreviewed) : isUnreviewed;
+		})
+		.$if(typeof submitterUserId === "number", (qb) =>
+			qb.where("PendingTrophy.submitterUserId", "=", submitterUserId!),
+		)
 		.orderBy("PendingTrophy.createdAt", "desc")
 		.execute();
 }
