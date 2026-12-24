@@ -1,4 +1,4 @@
-import { createSignal, Show } from "solid-js";
+import { createSignal, onFlush, Show } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { CalendarPlus, X } from "~/components/icons/lucide";
 import { useMutation } from "~/hooks/useMutation";
@@ -18,7 +18,7 @@ export function ScheduleNudge(props: {
 	const dismissScheduleNudge = useMutation(mutations.dismissScheduleNudge);
 
 	const dismiss = () => {
-		setDismissed(true);
+		onFlush(() => setDismissed(true));
 		void dismissScheduleNudge();
 	};
 
