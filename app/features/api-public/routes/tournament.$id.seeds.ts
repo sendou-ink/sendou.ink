@@ -5,7 +5,6 @@ import {
 	tournamentFromParams,
 } from "~/features/tournament-bracket/core/Tournament.server";
 import { defineHandler } from "~/modules/resource-routes/resource-route-handler.server";
-import { successToast } from "~/utils/remix.server";
 import { id, idObject } from "~/utils/schema";
 import { wrapActionForApi } from "../api-action-wrapper.server";
 import { publishedBodySchema } from "../published-body-schema";
@@ -30,6 +29,6 @@ export const POST = defineHandler(
 
 			await Seeding.updateSeeds({ tournament, seeds: body.tournamentTeamIds });
 
-			successToast("Seeds saved successfully");
+			return new Response(null, { status: 200 });
 		}),
 );

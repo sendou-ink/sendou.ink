@@ -1,6 +1,6 @@
 "use server";
 
-import { reload } from "@solidjs/web";
+import { REVALIDATE_ALL, reload } from "@solidjs/web";
 import type { AuthenticatedUser } from "~/features/auth/core/user.server";
 import * as ShowcaseTournaments from "~/features/front-page/core/ShowcaseTournaments.server";
 import { notify } from "~/features/notifications/core/notify.server";
@@ -38,6 +38,11 @@ import {
 	TROPHY_SUBMISSION_NOTIFIED_IDS,
 } from "../trophies-utils";
 import * as queries from "./trophy-queries";
+
+/** For errors of someone else having handled the submission first. */
+const STALE_SUBMISSION = { revalidate: [queries.trophySubmissions.key] };
+/** For errors of a picked tournament having got a trophy since. */
+const STALE_BACKFILL = { revalidate: [queries.backfillableTournaments.key] };
 
 /** Submits a new trophy for review. */
 export const submitTrophy = defineFormMutation(
@@ -110,7 +115,7 @@ export const deleteSubmission = defineMutation(
 	id,
 	async (pendingTrophyId, { user }) => {
 		const pending = await TrophyRepository.findPendingById(pendingTrophyId);
-		errorToastIfFalsy(pending, "Pending trophy not found");
+		errorToastIfFalsy(pending, "Pending trophy not found", STALE_SUBMISSION);
 
 		const isOwner = pending.submitterUserId === user.id;
 		errorToastIfFalsy(isOwner || canReviewTrophies(user), "Not allowed");
@@ -130,16 +135,28 @@ export const declineSubmission = defineMutation(
 		errorToastIfFalsy(canReviewTrophies(user), "Not allowed");
 
 		const pending = await TrophyRepository.findPendingById(pendingTrophyId);
-		errorToastIfFalsy(pending, "Pending trophy not found");
-		errorToastIfFalsy(!pending.declinedAt, "Trophy is already declined");
-		errorToastIfFalsy(!pending.acceptedAt, "Cannot decline an accepted trophy");
+		errorToastIfFalsy(pending, "Pending trophy not found", STALE_SUBMISSION);
+		errorToastIfFalsy(
+			!pending.declinedAt,
+			"Trophy is already declined",
+			STALE_SUBMISSION,
+		);
+		errorToastIfFalsy(
+			!pending.acceptedAt,
+			"Cannot decline an accepted trophy",
+			STALE_SUBMISSION,
+		);
 
 		const declined = await TrophyRepository.declinePending({
 			id: pendingTrophyId,
 			reason,
 			declinedByUserId: user.id,
 		});
-		errorToastIfFalsy(declined, "Cannot decline an accepted trophy");
+		errorToastIfFalsy(
+			declined,
+			"Cannot decline an accepted trophy",
+			STALE_SUBMISSION,
+		);
 
 		if (pending.submitterUserId !== user.id) {
 			notify({
@@ -165,12 +182,21 @@ export const approveSubmission = defineMutation(
 
 		const pending = await TrophyRepository.findPendingById(pendingTrophyId);
 
-		errorToastIfFalsy(pending, "Pending trophy not found");
-		errorToastIfFalsy(!pending.declinedAt, "Cannot approve a declined trophy");
-		errorToastIfFalsy(!pending.acceptedAt, "Trophy is already accepted");
+		errorToastIfFalsy(pending, "Pending trophy not found", STALE_SUBMISSION);
+		errorToastIfFalsy(
+			!pending.declinedAt,
+			"Cannot approve a declined trophy",
+			STALE_SUBMISSION,
+		);
+		errorToastIfFalsy(
+			!pending.acceptedAt,
+			"Trophy is already accepted",
+			STALE_SUBMISSION,
+		);
 		errorToastIfFalsy(
 			!pending.approvals.some((a) => a.userId === user.id),
 			"Already approved",
+			STALE_SUBMISSION,
 		);
 
 		const inserted = await TrophyRepository.addApproval({
@@ -228,7 +254,11 @@ export const backfillTrophy = defineMutation(
 			const tournament = tournaments.find(
 				(candidate) => candidate.tournamentId === award.tournamentId,
 			);
-			errorToastIfFalsy(tournament, "Tournament can't be backfilled");
+			errorToastIfFalsy(
+				tournament,
+				"Tournament can't be backfilled",
+				STALE_BACKFILL,
+			);
 			errorToastIfFalsy(
 				award.userIds.every((userId) =>
 					tournament.winners.some((winner) => winner.id === userId),
@@ -247,7 +277,10 @@ export const backfillTrophy = defineMutation(
 			await TrophyRepository.backfill({ trophyId: trophy.id, awards });
 		} catch (error) {
 			if (error instanceof ConcurrentModificationError) {
-				errorToast("A tournament got a trophy in the meantime, try again");
+				errorToast(
+					"A tournament got a trophy in the meantime, try again",
+					STALE_BACKFILL,
+				);
 			}
 			throw error;
 		}
@@ -259,7 +292,11 @@ export const backfillTrophy = defineMutation(
 		TrophyCache.clear();
 		ShowcaseTournaments.clearCachedTournaments();
 
-		successToast(`${trophy.name} awarded for ${awards.length} tournament(s)`);
+		// everything, as organization, user and calendar pages show trophies too
+		return successToast(
+			`${trophy.name} awarded for ${awards.length} tournament(s)`,
+			{ revalidate: REVALIDATE_ALL },
+		);
 	},
 );
 

@@ -1,13 +1,17 @@
+import type { ResponseEnvelope } from "@solidjs/web";
 import { describe, expect, test } from "vitest";
+import { redirect } from "./http";
 import {
 	errorToast,
+	errorToastIfFalsy,
+	errorToastMessageOf,
 	paginate,
 	paginateItems,
 	safeReturnTo,
 	successToast,
 	successToastWithRedirect,
 } from "./remix.server";
-import { runWithRequestContext } from "./request-context.server";
+import { flashToastFromCookies, type ToastAnswer } from "./server-toast";
 
 const buildUrl = (url: string) => new URL(url);
 
@@ -187,76 +191,80 @@ describe("safeReturnTo()", () => {
 });
 
 describe("successToastWithRedirect()", () => {
-	test.each([
-		["Bo3 & Bo5 updated", "an ampersand"],
-		["Set #3 reported", "a hash"],
-		["100% complete", "a percent sign"],
-		["Team + org linked", "a plus sign"],
-	])("round trips a message containing %s (%s)", (message) => {
-		const location = redirectLocation(() =>
-			successToastWithRedirect({ message, url: "/to/1" }),
-		);
-
-		expect(new URLSearchParams(location.split("?")[1]).get("__success")).toBe(
-			message,
-		);
-	});
-
-	test("keeps the search params already on the url", () => {
-		const location = redirectLocation(() =>
+	const redirectWith = (headers?: HeadersInit) =>
+		captureRedirect(() =>
 			successToastWithRedirect({
-				message: "Tournament finalized",
-				url: "/to/1/brackets?bracket=1",
+				message: "Logged in",
+				url: "/to/1/brackets?bracket=1#top",
+				headers,
 			}),
 		);
 
-		const searchParams = new URLSearchParams(location.split("?")[1]);
+	test("redirects to the url as it is, the toast in a cookie", () => {
+		const response = redirectWith()!;
 
-		expect(searchParams.get("bracket")).toBe("1");
-		expect(searchParams.get("__success")).toBe("Tournament finalized");
+		expect(response.headers.get("Location")).toBe(
+			"/to/1/brackets?bracket=1#top",
+		);
+		expect(flashToastFromCookies(response.headers.get("Set-Cookie")!)).toEqual({
+			message: "Logged in",
+			variant: "success",
+		});
 	});
 
-	test("keeps the hash at the end of the url", () => {
-		const location = redirectLocation(() =>
-			successToastWithRedirect({
-				message: "Saved",
-				url: "/u/sendou#results",
-			}),
-		);
+	test("keeps the cookies already set", () => {
+		const response = redirectWith([["Set-Cookie", "session=1"]])!;
 
-		expect(location).toBe("/u/sendou?__success=Saved#results");
+		expect(response.headers.getSetCookie()).toEqual([
+			"session=1",
+			expect.stringContaining("Logged%20in"),
+		]);
 	});
 });
 
 describe("errorToast()", () => {
-	const redirectLocationOf = (url: string, message: string) =>
-		runWithRequestContext({ url: new URL(url) }, () =>
-			redirectLocation(() => errorToast(message)),
-		);
+	test("throws the toast as the answer, refreshing nothing", () => {
+		const thrown = captureRedirect(() => errorToast("No"))!;
 
-	test("keeps the search params of the current request", () => {
-		expect(
-			redirectLocationOf("https://sendou.ink/q/match/1?tab=action", "No"),
-		).toBe("/q/match/1?tab=action&__error=No");
+		expect(errorToastMessageOf(thrown)).toBe("No");
+		expect(thrown.headers.get("Location")).toBeNull();
+		expect(thrown.headers.get("X-Revalidate")).toBe(",");
 	});
 
-	test("replaces a toast param already on the current request", () => {
-		expect(
-			redirectLocationOf(
-				"https://sendou.ink/q/match/1?tab=action&__success=Reported",
-				"No",
-			),
-		).toBe("/q/match/1?tab=action&__error=No");
+	test("refreshes the queries named", () => {
+		const thrown = captureRedirect(() =>
+			errorToastIfFalsy(false, "Post not found", { revalidate: ["posts"] }),
+		)!;
+
+		expect(thrown.headers.get("X-Revalidate")).toBe("posts");
+	});
+});
+
+describe("errorToastMessageOf()", () => {
+	test.each([
+		{
+			why: "a success toast",
+			value: successToast("Saved", { revalidate: [] }),
+		},
+		{ why: "a redirect", value: redirect("/") },
+		{ why: "an error", value: new Error("No") },
+		{ why: "nothing", value: undefined },
+	])("is null for $why", ({ value }) => {
+		expect(errorToastMessageOf(value)).toBeNull();
 	});
 });
 
 describe("successToast()", () => {
-	test("keeps the search params of the current request", () => {
-		const location = runWithRequestContext(
-			{ url: new URL("https://sendou.ink/to/1/brackets?bracket=1") },
-			() => redirectLocation(() => successToast("Saved")),
-		);
+	test("redirects along with the toast", () => {
+		const answer = successToast("Tournament finalized", {
+			revalidate: "*",
+			redirectTo: "/to/1/results",
+		}) as unknown as ResponseEnvelope<ToastAnswer>;
 
-		expect(location).toBe("/to/1/brackets?bracket=1&__success=Saved");
+		expect(answer.value).toEqual({
+			toast: { message: "Tournament finalized", variant: "success" },
+		});
+		expect(answer.status).toBe(302);
+		expect(answer.headers.get("Location")).toBe("/to/1/results");
 	});
 });

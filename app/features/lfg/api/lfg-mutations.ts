@@ -98,7 +98,7 @@ export const savePost = defineFormMutation(
 /** Deletes a post, by its author or staff. */
 export const deletePost = defineMutation(id, async (postId) => {
 	const post = await LFGRepository.findVisibleById(postId);
-	errorToastIfFalsy(post, "Post not found");
+	errorToastIfFalsy(post, "Post not found", { revalidate: POST_KEYS });
 	requirePermission(post, "DELETE");
 
 	await LFGRepository.deletePost(postId);
@@ -109,7 +109,7 @@ export const deletePost = defineMutation(id, async (postId) => {
 /** Marks a post as still current, which keeps it from expiring. */
 export const bumpPost = defineMutation(id, async (postId) => {
 	const post = await LFGRepository.findVisibleById(postId);
-	errorToastIfFalsy(post, "Post not found");
+	errorToastIfFalsy(post, "Post not found", { revalidate: POST_KEYS });
 	requirePermission(post, "EDIT");
 
 	await LFGRepository.bumpPost(postId);
@@ -119,7 +119,9 @@ export const bumpPost = defineMutation(id, async (postId) => {
 
 async function findPostToEdit(postId: number) {
 	const post = await LFGRepository.findVisibleById(postId);
-	errorToastIfFalsy(post, "Post to update not found");
+	errorToastIfFalsy(post, "Post to update not found", {
+		revalidate: POST_KEYS,
+	});
 	requirePermission(post, "EDIT");
 
 	return post;

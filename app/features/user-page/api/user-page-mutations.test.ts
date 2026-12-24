@@ -6,7 +6,11 @@ import { db } from "~/db/sql";
 import type { ImageFieldValue } from "~/form/image-field";
 import { SUPPORTER_MIN_PATRON_TIER } from "~/modules/permissions/utils";
 import { invariant } from "~/utils/invariant";
-import { callMutationAnswer, type TestUser } from "~/utils/Test";
+import {
+	assertResponseErrored,
+	callMutationAnswer,
+	type TestUser,
+} from "~/utils/Test";
 import * as UserRepository from "../UserRepository.server";
 import * as mutations from "./user-page-mutations";
 
@@ -105,9 +109,7 @@ describe("editProfile", () => {
 				url: "other.webp",
 			});
 
-			expect((response as Response).headers.get("Location")).toContain(
-				"__error",
-			);
+			assertResponseErrored(response);
 			expect(await currentAvatarImgId()).toBe(avatarImgId);
 		});
 
@@ -119,9 +121,7 @@ describe("editProfile", () => {
 				dataUrl: TINY_PNG_DATA_URL,
 			});
 
-			expect((response as Response).headers.get("Location")).toContain(
-				"__error",
-			);
+			assertResponseErrored(response);
 			expect(await currentAvatarImgId()).toBe(avatarImgId);
 			expect(await ownImageCount()).toBe(imageCountBefore);
 		});

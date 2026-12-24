@@ -32,7 +32,7 @@ describe("image validation mutations", () => {
 
 		const answer = await validate([first, second], STAFF_TEST_ID);
 
-		expect(answer).toMatchObject({ status: 302 });
+		expect(answer).toMatchObject({ toast: { variant: "success" } });
 		expect(await waitingImageIds()).toEqual([third]);
 	});
 
@@ -41,7 +41,7 @@ describe("image validation mutations", () => {
 
 		const answer = await reject(first, STAFF_TEST_ID);
 
-		expect(answer).toMatchObject({ status: 302 });
+		expect(answer).toMatchObject({ toast: { variant: "success" } });
 		expect(await waitingImageIds()).toEqual([second, third]);
 	});
 

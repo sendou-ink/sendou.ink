@@ -17,7 +17,6 @@ import {
 } from "./modules/page-routes/page-middleware.server";
 import { redirectsMiddleware } from "./modules/redirects/redirects-middleware.server";
 import { resourceRoutesMiddleware } from "./modules/resource-routes/resource-routes-middleware.server";
-import { requestContextMiddleware } from "./utils/request-context-middleware.server";
 
 export default [
 	forwardedProtoMiddleware,
@@ -27,7 +26,6 @@ export default [
 		: []),
 	cacheControlMiddleware,
 	asStartMiddleware(redirectsMiddleware),
-	asStartMiddleware(requestContextMiddleware),
 	asStartMiddleware(sessionIdMiddleware),
 	asStartMiddleware(userMiddleware),
 	pageViewOfPageMiddleware,

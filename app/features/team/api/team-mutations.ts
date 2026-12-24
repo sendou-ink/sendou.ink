@@ -72,6 +72,7 @@ export const leaveTeam = defineMutation(
 		errorToastIfFalsy(
 			isTeamMember({ user, team }),
 			"You are not a member of this team",
+			{ revalidate: [queries.teamLayout.key] },
 		);
 
 		const newOwner = isTeamOwner({ user, team })
@@ -134,11 +135,13 @@ export const transferOwnership = defineMutation(
 		errorToastIfFalsy(
 			isTeamOwner({ user, team }),
 			"Only the owner can transfer ownership",
+			{ revalidate: [queries.teamLayout.key] },
 		);
 		errorToastIfFalsy(
 			newOwnerUserId !== user.id &&
 				isTeamMember({ user: { id: newOwnerUserId }, team }),
 			"New owner must be another member of the team",
+			{ revalidate: [queries.teamLayout.key] },
 		);
 
 		await TeamRepository.transferOwnership({
@@ -274,6 +277,7 @@ export const updateRoster = defineFormMutation(
 			errorToastIfFalsy(
 				existingMembersById.has(member.userId),
 				"Member not found",
+				{ revalidate: [queries.teamLayout.key, queries.teamRoster.key] },
 			);
 		}
 

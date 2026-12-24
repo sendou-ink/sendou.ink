@@ -3,9 +3,12 @@ import { Alert, type AlertVariation } from "~/components/Alert";
 import { X } from "~/components/icons/lucide";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { IS_E2E_TEST_RUN } from "~/utils/e2e";
+import type { ServerToast } from "~/utils/server-toast";
 import { Flipper } from "../Flipper";
 import { SendouButton } from "./Button";
 import styles from "./Toast.module.css";
+
+const SUCCESS_TOAST_DURATION_MS = 5000;
 
 interface SendouToast {
 	message: string;
@@ -57,6 +60,16 @@ class ToastQueue {
 }
 
 export const toastQueue = new ToastQueue();
+
+/** Shows a toast the server sent, an error one until it is closed. */
+export function showServerToast(toast: ServerToast) {
+	toastQueue.add(
+		toast,
+		toast.variant === "success"
+			? { timeout: SUCCESS_TOAST_DURATION_MS }
+			: undefined,
+	);
+}
 
 const ALERT_VARIATION: Record<SendouToast["variant"], AlertVariation> = {
 	error: "ERROR",

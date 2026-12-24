@@ -1,5 +1,6 @@
 "use server";
 
+import { REVALIDATE_ALL } from "@solidjs/web";
 import * as BadgeRepository from "~/features/badges/BadgeRepository.server";
 import * as BuildRepository from "~/features/builds/BuildRepository.server";
 import * as TrophyRepository from "~/features/trophies/TrophyRepository.server";
@@ -13,6 +14,7 @@ import {
 } from "~/utils/remix.server";
 import { id } from "~/utils/schema";
 import * as XRankPlacementRepository from "../XRankPlacementRepository.server";
+import * as queries from "./top-search-queries";
 
 /** Unlinks the viewer's user from the X Battle player it is linked to. */
 export const unlinkPlayer = defineMutation(id, async (playerId, { user }) => {
@@ -22,6 +24,7 @@ export const unlinkPlayer = defineMutation(id, async (playerId, { user }) => {
 	errorToastIfFalsy(
 		placements[0].userId === user.id,
 		"This player is not linked to you",
+		{ revalidate: [queries.topSearchPlayer.key] },
 	);
 
 	logger.info("Unlinking player", {
@@ -37,5 +40,6 @@ export const unlinkPlayer = defineMutation(id, async (playerId, { user }) => {
 	await XRankPlacementRepository.refreshTenStarWeapons(user.id);
 	await BuildRepository.recalculateAllSortValues(user.id);
 
-	successToast("Unlink successful");
+	// everything, as the badges, trophies, builds and leaderboards change too
+	return successToast("Unlink successful", { revalidate: REVALIDATE_ALL });
 });

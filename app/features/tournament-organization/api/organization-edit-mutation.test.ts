@@ -3,7 +3,11 @@ import * as BadgeFactory from "~/db/seed/factories/BadgeFactory";
 import * as TournamentOrganizationFactory from "~/db/seed/factories/TournamentOrganizationFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { invariant } from "~/utils/invariant";
-import { callMutationAnswer, type TestUser } from "~/utils/Test";
+import {
+	assertResponseErrored,
+	callMutationAnswer,
+	type TestUser,
+} from "~/utils/Test";
 import * as TournamentOrganizationRepository from "../TournamentOrganizationRepository.server";
 import * as mutations from "./organization-mutations";
 
@@ -216,7 +220,7 @@ describe("editOrganization", () => {
 
 			const response = await saveBadges(org.slug, [foreignBadge.id]);
 
-			expect(response.headers.get("Location")).toContain("__error");
+			assertResponseErrored(response);
 
 			expect(await attachedBadgeIds(org.slug)).toEqual([]);
 		});
@@ -238,7 +242,7 @@ describe("editOrganization", () => {
 				foreignBadge.id,
 			]);
 
-			expect(response.headers.get("Location")).toContain("__error");
+			assertResponseErrored(response);
 			expect(await attachedBadgeIds(org.slug)).toEqual([]);
 		});
 

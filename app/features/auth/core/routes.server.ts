@@ -9,7 +9,6 @@ import { logger } from "~/utils/logger";
 import {
 	badRequest,
 	canAccessLohiEndpoint,
-	errorToast,
 	errorToastWithRedirect,
 	forbidden,
 	safeReturnTo,
@@ -80,7 +79,7 @@ export const callbackHandler = defineHandler(async ({ request, url }) => {
 });
 
 export const refreshFromDiscordHandler = defineHandler(
-	{ body: returnToSchema, onInvalidBody: "errorToast" },
+	{ body: returnToSchema },
 	async ({ request, body }) => {
 		const user = requireUser();
 		const returnTo = safeReturnTo(body.returnTo ?? null);
@@ -119,7 +118,7 @@ export const logOutHandler = defineHandler(async ({ request }) => {
 });
 
 export const logInHandler = defineHandler(
-	{ body: returnToSchema, onInvalidBody: "errorToast" },
+	{ body: returnToSchema },
 	async ({ body }) => {
 		const response = DiscordLogIn.authorizationRedirect();
 		// a refresh abandoned midway must not turn this log in into one
@@ -139,7 +138,7 @@ export const logInHandler = defineHandler(
 );
 
 export const impersonateHandler = defineHandler(
-	{ body: returnToSchema, onInvalidBody: "errorToast" },
+	{ body: returnToSchema },
 	async ({ request, url, body }) => {
 		if (!DANGEROUS_CAN_ACCESS_DEV_CONTROLS) {
 			const user = requireUser();
@@ -186,7 +185,7 @@ export const impersonateHandler = defineHandler(
 );
 
 export const stopImpersonatingHandler = defineHandler(
-	{ body: returnToSchema, onInvalidBody: "errorToast" },
+	{ body: returnToSchema },
 	async ({ request, body }) => {
 		const returnTo = safeReturnTo(body.returnTo ?? null);
 
@@ -228,7 +227,7 @@ function parseSearchParams<T extends AnySyncSchema>({
 	} catch (e) {
 		logger.error("Error parsing search params", e);
 
-		errorToast("Validation failed");
+		badRequest();
 	}
 }
 

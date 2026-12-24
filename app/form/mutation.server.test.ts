@@ -83,16 +83,12 @@ describe("defineFormMutation", () => {
 		expect(result).toBe("abc");
 	});
 
-	test("answers an error toast with its redirect, marked as one", async () => {
+	test("leaves an error toast the handler threw as the answer", async () => {
 		const thrown = await callMutationAnswer(() => failWithToast({}), {
 			user: actorId(),
 		});
 
 		assertResponseErrored(thrown, "Not today");
-		expect((thrown as Response).status).toBe(302);
-		expect(isResponseEnvelope(thrown) && thrown.value).toEqual({
-			isErrorToast: true,
-		});
 	});
 
 	test("leaves any other thrown redirect as it is", async () => {

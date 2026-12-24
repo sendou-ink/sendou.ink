@@ -34,7 +34,7 @@ const saveEvent = (
 ) =>
 	callMutation(() => mutations.saveEvent(values as never), { user }).catch(
 		(error: unknown) => {
-			if (error instanceof Response && error.status === 302) return error;
+			if (error instanceof Response && error.status < 400) return error;
 			throw error;
 		},
 	) as Promise<Response & { fieldErrors: Record<string, string> }>;

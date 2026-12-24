@@ -533,7 +533,7 @@ describe("staff actions about a user", () => {
 	test("staff ban a user", async () => {
 		const answer = await ban(STAFF_TEST_ID);
 
-		expect(answer).toMatchObject({ status: 302 });
+		expect(answer).toMatchObject({ toast: { variant: "success" } });
 		expect(await isTargetBanned()).toBe(true);
 	});
 
@@ -576,7 +576,7 @@ describe("staff actions about a user", () => {
 	test("the admin gives a user tournament organizer permissions", async () => {
 		const answer = await giveTournamentOrganizer("admin");
 
-		expect(answer).toMatchObject({ status: 302 });
+		expect(answer).toMatchObject({ toast: { variant: "success" } });
 		expect(await isTargetTournamentOrganizer()).toBe(true);
 	});
 
@@ -619,7 +619,7 @@ describe("removeChatCustomImage", () => {
 
 			const answer = await removeSticker(sticker.id, STAFF_TEST_ID);
 
-			expect(answer).toMatchObject({ status: 302 });
+			expect(answer).toMatchObject({ toast: { variant: "success" } });
 			const removed = await ChatCustomImageRepository.findByIdWithOwner(
 				sticker.id,
 			);

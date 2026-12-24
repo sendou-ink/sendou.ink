@@ -591,14 +591,14 @@ export const createThing = defineFormMutation(
   handler answers with its own through `fieldErrors({ name: "forms:errors.duplicateName" })`.
 - What the page's URL says (the id of the edited item) is a field of the schema too, an `idConstant()` given
   through `defaultValues`. Check it in the handler: anyone can call a mutation with anything.
-- `onSuccess` runs only when the submit was accepted.
+- `onSuccess` runs only when the submit was accepted. `resetOnSuccess` empties the form then, for one that stays on the
+  page to be filled again.
 - A mutation without a form is a `defineMutation`, called with `useMutation` from a button's `onClick` or
   the `onConfirm` of a `FormWithConfirm`. See [solid.md](/dev/solid/#data-and-mutations) for the revalidation keys.
 
 Resource routes (the public API, chat, dev tools…) take writes with a `POST` or `PUT` handler defined with
 `defineHandler` (`~/modules/resource-routes/resource-route-handler.server`), which parses the route params (404 on
-failure) and the body (400, or an error toast with `onInvalidBody: "errorToast"` for a form a document posts). Every
-such handler is one and never reads the request body itself, enforced by the `no-raw-handlers` Biome plugin.
+failure) and the body (400). Every such handler is one and never reads the request body itself, enforced by the `no-raw-handlers` Biome plugin.
 
 ### Server-Only Schema Pattern
 

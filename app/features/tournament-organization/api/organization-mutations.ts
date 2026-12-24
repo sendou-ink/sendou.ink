@@ -246,7 +246,9 @@ export const leaveOrganization = defineMutation(
 		const organization = await activeOrganization(slug);
 
 		const member = organization.members.find((m) => m.id === user.id);
-		errorToastIfFalsy(member, "You are not a member of this organization");
+		errorToastIfFalsy(member, "You are not a member of this organization", {
+			revalidate: ORGANIZATION_PAGE_KEYS,
+		});
 
 		const adminCount = organization.members.filter(
 			(m) => m.role === "ADMIN",
@@ -346,7 +348,9 @@ async function activeOrganization(slug: string) {
 	const organization = await organizationBySlug(slug, { allowArchived: true });
 
 	if (organization.isArchived) {
-		errorToast("Organization is archived");
+		errorToast("Organization is archived", {
+			revalidate: ORGANIZATION_PAGE_KEYS,
+		});
 	}
 
 	return organization;

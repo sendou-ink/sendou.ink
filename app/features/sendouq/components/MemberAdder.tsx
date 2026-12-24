@@ -66,7 +66,10 @@ function AddFriendRow(props: { groupMemberIds: number[] }) {
 						isPending={addFriend.pending()}
 						onClick={() => {
 							const friendId = friend();
-							if (friendId) void addFriend(friendId);
+							if (!friendId) return;
+
+							setIsFriendTaken(false);
+							void addFriend(friendId);
 						}}
 						icon={<Plus />}
 						aria-label={t("common:actions.add")}

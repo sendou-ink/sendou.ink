@@ -13,6 +13,7 @@ import {
 } from "~/features/sendouq/core/SendouQ.server";
 import * as SQGroupRepository from "~/features/sendouq/SQGroupRepository.server";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
+import { errorToastMessageOf } from "~/utils/remix.server";
 import { callMutationAnswer } from "~/utils/Test";
 import * as mutations from "./settings-mutations";
 
@@ -146,8 +147,7 @@ const addSticker = (image = dataUrl("image/gif", GIF_BYTES)) =>
 	);
 
 const isErrorToast = (response: unknown) =>
-	response instanceof Response &&
-	Boolean(response.headers.get("Location")?.includes("__error"));
+	errorToastMessageOf(response) !== null;
 
 describe("addChatSticker", () => {
 	beforeEach(() => {

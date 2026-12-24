@@ -28,6 +28,7 @@ import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParam } from "~/modules/search-params/hooks";
 import * as SearchParams from "~/modules/search-params/search-params";
 import { WALL_CLOCK_TIME_ZONE } from "~/utils/dates";
+import { isToastAnswer } from "~/utils/server-toast";
 import {
 	FormField as FormFieldComponent,
 	type TypedFormFieldComponent,
@@ -60,9 +61,6 @@ import {
 	validateField,
 	wallClocksToInstants,
 } from "./utils";
-
-/** Not part of the form's identity: an error toast's redirect must not reset what the user typed. */
-const SEARCH_PARAMS_KEEPING_FORM = [...formSearchParams.keys, "__error"];
 
 type RequiredDefaultKeys<T extends v.ObjectEntries> = {
 	[K in keyof T & string]: T[K] extends { _requiresDefault: true } ? K : never;
@@ -163,6 +161,8 @@ type BaseFormProps<T extends v.ObjectEntries> = {
 	) => boolean;
 	/** Called once after a submit the server accepted: no field errors, no error toast and the call didn't fail. */
 	onSuccess?: () => void;
+	/** Empties the form (back to its default values) after a submit the server accepted, for a form filled again and again. */
+	resetOnSuccess?: boolean;
 	/**
 	 * Splits the form into steps shown one at a time, each rendered by a `<FormStep>` of the same name.
 	 * Moving forward validates the fields of the steps passed. The current step is kept in the `step` search param.
@@ -224,21 +224,25 @@ export function SendouForm<T extends v.ObjectEntries>(
 ) {
 	// remount on URL change resets form state (edit → new transitions)
 	const location = useLocation();
+	const [resetCount, setResetCount] = createSignal(0);
 	const formKey = createMemo(
 		() =>
-			`${location.pathname}?${SearchParams.omitFromSearch(SEARCH_PARAMS_KEEPING_FORM, location.search)}`,
+			`${resetCount()}:${location.pathname}?${SearchParams.omitFromSearch(formSearchParams.keys, location.search)}`,
 	);
 
 	return (
 		<Show when={formKey()} keyed>
 			{(_formKey) => (
-				<SendouFormInner {...(props as unknown as AnyFormProps)} />
+				<SendouFormInner
+					{...(props as unknown as AnyFormProps)}
+					reset={() => setResetCount((count) => count + 1)}
+				/>
 			)}
 		</Show>
 	);
 }
 
-function SendouFormInner(props: AnyFormProps) {
+function SendouFormInner(props: AnyFormProps & { reset: () => void }) {
 	const { t } = useTranslation(["forms"]);
 	const [submitAnswer, setSubmitAnswer] = createSignal<FormMutationAnswer>();
 	const formMutation = useMutation(
@@ -246,8 +250,18 @@ function SendouFormInner(props: AnyFormProps) {
 		async (
 			mutation: NonNullable<AnyFormProps["mutation"]>,
 			values: Record<string, unknown>,
-		) => ({ answer: (await mutation(values)) as FormMutationAnswer }),
-		{ onResult: ({ answer }) => setSubmitAnswer(() => answer) },
+		) => {
+			const answer = await mutation(values);
+
+			// left as it is for `useMutation` to show
+			return isToastAnswer(answer)
+				? answer
+				: { answer: answer as FormMutationAnswer };
+		},
+		{
+			onResult: (result) =>
+				setSubmitAnswer(() => ("answer" in result ? result.answer : undefined)),
+		},
 	);
 	const submit = async (values: Record<string, unknown>) => {
 		if (!props.mutation) return;
@@ -257,12 +271,11 @@ function SendouFormInner(props: AnyFormProps) {
 			props.mutation,
 			JSON.parse(JSON.stringify(values)),
 		);
-		if (!result || result.answer?.fieldErrors || result.answer?.isErrorToast) {
-			return;
-		}
+		if (!result || ("answer" in result && result.answer?.fieldErrors)) return;
 
 		state.latest.dirty = false;
 		props.onSuccess?.();
+		if (props.resetOnSuccess) props.reset();
 	};
 	const mode = () => props.mode ?? "submit";
 	const readOnly = () => props.readOnly ?? false;

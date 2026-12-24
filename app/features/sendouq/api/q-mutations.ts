@@ -168,7 +168,9 @@ export const joinGroup = defineMutation(
 export const addFriendCode = defineFormMutation(
 	addFriendCodeSchema,
 	async (values, { user }) => {
-		errorToastIfFalsy(!user.friendCode, "Friend code already set");
+		errorToastIfFalsy(!user.friendCode, "Friend code already set", {
+			revalidate: "*",
+		});
 
 		const friendCode = normalizeFriendCode(values.friendCode);
 

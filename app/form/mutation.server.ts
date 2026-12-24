@@ -8,20 +8,14 @@ import * as v from "valibot";
 import type { AuthenticatedUser } from "~/features/auth/core/user.server";
 import { requireUser } from "~/features/auth/core/user.server";
 import { ConcurrentModificationError } from "~/utils/errors";
-import { badRequest, isErrorToast } from "~/utils/remix.server";
+import { badRequest } from "~/utils/remix.server";
 import type { AnySchema, AnySyncSchema } from "~/utils/schema";
 import { fieldErrorsFromIssues } from "./parse.server";
 
 type FieldErrors = Record<string, string>;
 
-/** What `SendouForm` reads of a form mutation's answer: with neither set the submit succeeded. */
-export type FormMutationAnswer =
-	| {
-			fieldErrors?: FieldErrors;
-			/** The handler threw an error toast. Told apart here as the toast itself is a redirect, like many a success. */
-			isErrorToast?: boolean;
-	  }
-	| undefined;
+/** What `SendouForm` reads of a form mutation's answer: without field errors (or an error toast) the submit succeeded. */
+export type FormMutationAnswer = { fieldErrors?: FieldErrors } | undefined;
 
 interface MutationContext {
 	user: AuthenticatedUser;
@@ -87,8 +81,7 @@ export function definePublicMutation<TSchema extends AnySyncSchema, TResult>(
 
 /**
  * A mutation `SendouForm` calls with its values (its `mutation` prop), parsed with `schema` before `handler` runs:
- * invalid values answer with the field errors the form shows next to its fields, an error toast of the handler with
- * its redirect and `isErrorToast`.
+ * invalid values answer with the field errors the form shows next to its fields.
  */
 export function defineFormMutation<TSchema extends AnySchema, TResult>(
 	schema: TSchema,
@@ -107,16 +100,7 @@ export function defineFormMutation<TSchema extends AnySchema, TResult>(
 			return fieldErrors(fieldErrorsFromIssues([...parsed.issues]));
 		}
 
-		try {
-			return await handler(parsed.output, { user });
-		} catch (error) {
-			if (!isErrorToast(error)) throw error;
-
-			throw respond<FormMutationAnswer>(
-				{ isErrorToast: true },
-				{ status: error.status, headers: error.headers },
-			);
-		}
+		return handler(parsed.output, { user });
 	};
 
 	return mutation as typeof mutation & FormMutation<MutationInput<TSchema>>;

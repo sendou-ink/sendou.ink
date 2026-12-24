@@ -36,6 +36,7 @@ export class TournamentBracketsPage {
 			castBadges: page.getByTestId("brackets-viewer").getByText("CAST"),
 			streamPopover: page.getByTestId("stream-popover"),
 			finalizeTournamentButton: page.getByTestId("finalize-tournament-button"),
+			tournamentFinalizedToast: page.getByText("Tournament finalized"),
 			finalizeBracketButton: page.getByTestId("finalize-bracket-button"),
 			teamsPendingFromSourcesText: page.getByText(
 				"Teams pending from the source brackets",

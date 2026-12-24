@@ -57,6 +57,12 @@ export class SettingsPage {
 			themeSelect: page.getByRole("combobox", { name: "Theme" }),
 			htmlRoot: page.locator("html"),
 			volumeSlider: page.getByRole("slider"),
+			refreshFromDiscordButton: page.getByRole("button", {
+				name: "Refresh from Discord",
+			}),
+			refreshWhileImpersonatingToast: page.getByText(
+				"Can't refresh from Discord while impersonating",
+			),
 			logOutButton: page.getByRole("button", { name: "Log out" }),
 			stickersSection,
 			customStickers: page.getByTestId("custom-sticker"),

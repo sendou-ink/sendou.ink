@@ -3,7 +3,6 @@ import { createSignal, onSettled, Show } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouDialog } from "~/components/elements/Dialog";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import * as SearchParams from "~/modules/search-params/search-params";
 
 interface NavigationLocation {
 	pathname: string;
@@ -16,9 +15,6 @@ export type UnsavedChangesChecker = (navigation?: {
 	currentLocation: NavigationLocation;
 	nextLocation: NavigationLocation;
 }) => boolean;
-
-/** Added by a toast's redirect and removed again once shown, the page stays the same. */
-const TOAST_SEARCH_PARAMS = ["__error", "__success"];
 
 const dirtyCheckers = new Set<UnsavedChangesChecker>();
 
@@ -40,8 +36,7 @@ export function UnsavedChangesGuard() {
 
 		const shouldBlock =
 			(currentLocation.pathname !== nextLocation.pathname ||
-				searchWithoutToast(currentLocation) !==
-					searchWithoutToast(nextLocation)) &&
+				currentLocation.search !== nextLocation.search) &&
 			hasUnsavedChanges({ currentLocation, nextLocation });
 		if (!shouldBlock) return;
 
@@ -118,8 +113,4 @@ function navigationTarget(to: string | number): NavigationLocation {
 	);
 
 	return { pathname: url.pathname, search: url.search, hash: url.hash };
-}
-
-function searchWithoutToast(location: NavigationLocation) {
-	return SearchParams.omitFromSearch(TOAST_SEARCH_PARAMS, location.search);
 }

@@ -8,13 +8,10 @@ import {
 	intentPreload,
 	useIsRouting,
 	useLocation,
-	useNavigate,
 } from "@solidjs/router";
 import { HydrationScript, type JSX } from "@solidjs/web";
 import NProgress from "nprogress";
-import { isDeepEqual } from "remeda";
 import {
-	createEffect,
 	createMemo,
 	Errored,
 	Loading,
@@ -34,8 +31,12 @@ import { useDebounce } from "~/hooks/useDebounce";
 import { useMatchedCustomThemes } from "~/hooks/useMatchedCustomThemes";
 import lexendLatinUrl from "~/styles/fonts/lexend-latin.woff2?url";
 import type { SendouRouteHandle } from "~/utils/remix.server";
+import { takeFlashToast } from "~/utils/server-toast";
 import { Catcher } from "./components/Catcher";
-import { SendouToastRegion, toastQueue } from "./components/elements/Toast";
+import {
+	SendouToastRegion,
+	showServerToast,
+} from "./components/elements/Toast";
 import {
 	FusePageInit,
 	SimulatedStickyFooterAd,
@@ -235,7 +236,7 @@ function Document(props: {
 
 	useChangeLanguage({ locale, gameLanguage });
 	useLoadingIndicator();
-	useTriggerToasts();
+	useFlashToast();
 	usePageViewReporting();
 	useRevalidateOnStaleTimezone({
 		isLoggedIn: () => Boolean(user()),
@@ -370,80 +371,12 @@ function AppShell(props: {
 	);
 }
 
-function useTriggerToasts() {
-	const location = useLocation();
-	const navigate = useNavigate();
-	const scrollBeforeToast = useScrollBeforeToast();
-
-	const toast = createMemo(
-		() => {
-			const searchParams = new URLSearchParams(location.search);
-			return {
-				error: searchParams.get("__error"),
-				success: searchParams.get("__success"),
-				rest: searchWithoutToastParams(searchParams),
-			};
-		},
-		{ equals: isDeepEqual },
-	);
-
-	createEffect(toast, ({ error, success, rest }) => {
-		if (!error && !success) return;
-
-		if (error) {
-			toastQueue.add({
-				message: error,
-				variant: "error",
-			});
-		} else if (success) {
-			toastQueue.add(
-				{
-					message: success,
-					variant: "success",
-				},
-				{
-					timeout: 5000,
-				},
-			);
-		}
-
-		if (scrollBeforeToast.pathname === window.location.pathname) {
-			window.scrollTo(0, scrollBeforeToast.y);
-		}
-
-		navigate(`${window.location.pathname}${rest}${window.location.hash}`, {
-			replace: true,
-			scroll: false,
-		});
-	});
-}
-
-function searchWithoutToastParams(searchParams: URLSearchParams) {
-	const rest = new URLSearchParams(searchParams);
-	rest.delete("__error");
-	rest.delete("__success");
-
-	const asString = rest.toString();
-
-	return asString ? `?${asString}` : "";
-}
-
-/** Latest scroll position and the page it was scrolled on, to undo the scroll reset of a toast's redirect. */
-function useScrollBeforeToast() {
-	const position = { pathname: "", y: 0 };
-
+/** Shows the toast of a document redirect that led to this page. */
+function useFlashToast() {
 	onSettled(() => {
-		const onScroll = () => {
-			position.pathname = window.location.pathname;
-			position.y = window.scrollY;
-		};
-
-		window.addEventListener("scroll", onScroll, { passive: true });
-
-		return () => window.removeEventListener("scroll", onScroll);
+		const toast = takeFlashToast();
+		if (toast) showServerToast(toast);
 	});
-
-	return position;
 }
 
 function useLoadingIndicator() {

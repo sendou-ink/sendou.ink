@@ -102,7 +102,6 @@ Every request, a page load, a server function call or a resource route, goes fir
 - `legacyReactClientMiddleware`: tabs still running the React Router client of before the move to Solid are told to load the document again
 - `cacheControlMiddleware`: responses are private unless a route says otherwise
 - `redirectsMiddleware`: moved pages
-- `requestContextMiddleware`: the page's URL, for toast redirects
 - `sessionIdMiddleware`
 - `userMiddleware`: the logged in user
 - `pageViewMiddleware`: answers the browser's page view report, see below
@@ -111,7 +110,7 @@ Every request, a page load, a server function call or a resource route, goes fir
 - `resourceRoutesMiddleware`: answers resource routes (the public API, `/sse`, auth callbacks, images), listed in [resource-routes.server.ts](https://github.com/sendou-ink/sendou.ink/blob/main/app/resource-routes.server.ts), with the handler their module exports for the request's method (`GET`, `POST`…), no page rendered
 - `pageRouteMiddleware`: runs the middleware the same file's `pageMiddleware` lists for the matched page route around its render
 
-They resolve per request state once and keep it in an `AsyncLocalStorage`, which is why the code further down never passes the request around: `requireUser()` and `getUser()` take no arguments, `getViewerTimezone()` works anywhere on the server and an `errorToast()` thrown deep in a mutation knows which page to show it on. A server function call's own URL is its endpoint's, so the browser sends the page it is made for along (the `Sendou-Page-Path` header) and the middleware sees the page's URL.
+They resolve per request state once and keep it in an `AsyncLocalStorage`, which is why the code further down never passes the request around: `requireUser()` and `getUser()` take no arguments and `getViewerTimezone()` works anywhere on the server. A server function call's own URL is its endpoint's, so the browser sends the page it is made for along (the `Sendou-Page-Path` header) and the middleware sees the page's URL.
 
 App wide request logic belongs here and not in the root queries, which resource routes skip.
 
@@ -313,7 +312,7 @@ export const submitMapList = defineFormMutation(
 
 - **The values** are parsed with the form's schema after `defineFormMutation` has required a logged in user. The same schema the form validated with runs again on the server, the browser's check being only a convenience: anyone can call a server function with anything. On failure the form gets `{ fieldErrors }` back and shows them under the fields. A mutation no form calls is defined with `defineMutation`, which answers a value that doesn't fit with a 400.
 - **Authorization** is the handler's first job: the object is loaded and its `permissions` checked (403 otherwise). It is per object, so it can't be done by the wrapper.
-- **Rule violations** a user can run into (`errorToastIfFalsy`, `errorToast`, e.g. tracking already locked) show an error toast on the calling page, English only as a user following the UI shouldn't see them.
+- **Rule violations** a user can run into (`errorToastIfFalsy`, `errorToast`, e.g. tracking already locked) are answered with an error toast, which the form shows leaving its values as they are, English only as a user following the UI shouldn't see them.
 - **The write** is one repository call: `submitMapListAndGenerateIfNeeded` upserts the side's list and generates the next map in one transaction ([ScrimMapListRepository.server.ts](https://github.com/sendou-ink/sendou.ink/blob/main/app/features/scrims/ScrimMapListRepository.server.ts)), so two sides submitting at once can't generate the same map twice.
 - **The return value** names the queries the write changed: `reload({ revalidate: [queries.scrimMapByMap.key] })` (`@solidjs/web`), the maps and not the scrim around them. A mutation leading elsewhere returns `redirect(url, { revalidate })`.
 

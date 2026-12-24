@@ -1,4 +1,3 @@
-import { useLocation } from "@solidjs/router";
 import { createSignal, For, onSettled, Show } from "solid-js";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
 import { SendouSection } from "~/components/elements/Section";
@@ -8,6 +7,7 @@ import { Bell, Clapperboard, Zap } from "~/components/icons/lucide";
 import { useUser } from "~/features/auth/core/user";
 import { scannerSearchParams } from "~/features/scanner/scanner-search-params";
 import { usePersistedState } from "~/modules/persisted-state/hooks";
+import { flashToastCookie } from "~/utils/server-toast";
 import { SCANNER_PAGE } from "~/utils/urls";
 import { postDev } from "../../core/dev-api";
 import type { DEV_ERROR_KINDS } from "../../dev-tools-constants";
@@ -51,19 +51,20 @@ function TriggersApp() {
 }
 
 function ToastsSection() {
-	const location = useLocation();
-
-	// the redirect toast params belong to no search params definition, the root layout reads them by hand too
-	const redirectToastHref = () => {
-		const search = new URLSearchParams(location.search);
-		search.set("__success", "Toast set by a server redirect");
-		return `${location.pathname}?${search}`;
+	const reloadWithFlashToast = () => {
+		// biome-ignore lint/suspicious/noDocumentCookie: the Cookie Store API is not available in every supported browser
+		document.cookie = flashToastCookie({
+			message: "Toast set by a document redirect",
+			variant: "success",
+		});
+		window.location.reload();
 	};
 
 	return (
 		<SendouSection title="Toasts">
 			<p class="text-xs text-lighter">
-				The client queue directly, or the way an action's redirect asks for one
+				The client queue directly, or the way a document redirect (log in)
+				leaves one for the next page load
 			</p>
 			<div class="stack horizontal sm flex-wrap">
 				<SendouButton
@@ -102,9 +103,13 @@ function ToastsSection() {
 				>
 					Info
 				</SendouButton>
-				<LinkButton to={redirectToastHref()} variant="outlined" size="small">
-					Via redirect params
-				</LinkButton>
+				<SendouButton
+					variant="outlined"
+					size="small"
+					onClick={reloadWithFlashToast}
+				>
+					Via cookie and reload
+				</SendouButton>
 			</div>
 		</SendouSection>
 	);

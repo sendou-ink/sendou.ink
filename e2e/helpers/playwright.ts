@@ -682,17 +682,6 @@ export async function submit(page: Page, target?: string | Locator) {
 	await waitForPOSTResponse(page, async () => {
 		await button.click();
 	});
-
-	// An action's toast redirect adds flash params that a replace navigation
-	// strips right after (without revalidation), remounting every form on the
-	// page twice. Waiting on the rendered search rather than the browser's URL
-	// covers the commit those remounts land in, which trails the history entry
-	// — otherwise the second remount tears down whatever the test opens next.
-	await page
-		.locator(
-			'[data-testid="hydrated"]:not([data-location-search*="__success"]):not([data-location-search*="__error"])',
-		)
-		.waitFor({ state: "attached", timeout: 5_000 });
 }
 
 /**

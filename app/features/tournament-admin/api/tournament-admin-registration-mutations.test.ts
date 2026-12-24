@@ -12,6 +12,7 @@ import * as SavedCalendarEventRepository from "~/features/tournament/SavedCalend
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
 import * as TournamentLFGRepository from "~/features/tournament-lfg/TournamentLFGRepository.server";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { errorToastMessageOf } from "~/utils/remix.server";
 import { callMutationAnswer } from "~/utils/Test";
 import { newPlaceholderOwnerId } from "../tournament-admin-registration-schemas";
 import * as mutations from "./tournament-admin-mutations";
@@ -43,9 +44,6 @@ const upsertRegistration = (
 
 const fieldErrorsOf = (answer: unknown) =>
 	(answer as { fieldErrors: Record<string, string> }).fieldErrors;
-
-const locationOf = (answer: unknown) =>
-	(answer as Response).headers.get("Location");
 
 const users = UserFactory.pool();
 const organizerId = () => users.id(1);
@@ -383,7 +381,7 @@ describe("upsertRegistration", () => {
 			{ user: organizerId(), tournamentId: tournament.id },
 		);
 		expect((response as Response).status).toBe(302);
-		expect(locationOf(response)).not.toContain("__error");
+		expect(errorToastMessageOf(response)).toBeNull();
 
 		const teams = await TournamentRepository.findTeamsFullByTournamentId(
 			tournament.id,
@@ -434,7 +432,7 @@ describe("upsertRegistration", () => {
 			},
 			{ user: organizerId(), tournamentId: tournament.id },
 		);
-		expect(locationOf(response)).not.toContain("__error");
+		expect(errorToastMessageOf(response)).toBeNull();
 
 		expect(
 			await SavedCalendarEventRepository.isSaved({
@@ -468,7 +466,7 @@ describe("upsertRegistration", () => {
 			},
 			{ user: organizerId(), tournamentId: tournament.id },
 		);
-		expect(locationOf(response)).not.toContain("__error");
+		expect(errorToastMessageOf(response)).toBeNull();
 
 		const saved = (
 			await TournamentRepository.findTeamsFullByTournamentId(tournament.id)

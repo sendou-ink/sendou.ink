@@ -1,4 +1,4 @@
-import { markSafeError } from "@solidjs/web";
+import { isResponseEnvelope, markSafeError, respond } from "@solidjs/web";
 import type { Namespace, TFunction } from "i18next";
 import * as v from "valibot";
 import type { navItems } from "~/components/layout/nav-items";
@@ -7,7 +7,12 @@ import type { Ok, Result } from "~/utils/result";
 import type { AnySyncSchema } from "~/utils/schema";
 import type { Params } from "./http";
 import { redirect } from "./http";
-import { currentRequestPath } from "./request-context.server";
+import {
+	flashToastCookie,
+	isErrorToastAnswer,
+	type ServerToast,
+	type ToastAnswer,
+} from "./server-toast";
 import { isSameSitePath } from "./urls";
 
 /** Throws a HTTP 404 (Not Found) response, ending execution of the query/mutation early */
@@ -207,17 +212,23 @@ export function canAccessLohiEndpoint(request: Request) {
 	return request.headers.get(LOHI_TOKEN_HEADER_NAME) === ServerConfig.lohiToken;
 }
 
-/** Asserts condition is truthy. Throws a redirect triggering an error toast with given message otherwise.  */
+interface ErrorToastOptions {
+	/** Keys of the queries to refresh, for an error telling that the page is out of date. Nothing is by default. */
+	revalidate?: string | string[];
+}
+
+/** Asserts condition is truthy. Throws an error toast with given message otherwise, see {@link errorToast}. */
 export function errorToastIfFalsy(
 	condition: any,
 	message: string,
+	options?: ErrorToastOptions,
 ): asserts condition {
 	if (condition) return;
 
-	errorToast(message);
+	errorToast(message, options);
 }
 
-/** Asserts `Result` is `Ok`; on `Err` throws a redirect showing the error as a toast. */
+/** Asserts `Result` is `Ok`; on `Err` throws its error as an error toast, see {@link errorToast}. */
 export function errorToastIfErr<T, E extends string>(
 	value: Result<T, E>,
 ): asserts value is Ok<T> {
@@ -226,81 +237,76 @@ export function errorToastIfErr<T, E extends string>(
 	}
 }
 
-/** Throws a redirect back to the current page triggering an error toast with given message.  */
-export function errorToast(message: string): never {
-	throw redirect(
-		urlWithToastParam(currentRequestPath() ?? "", "__error", message),
-	);
-}
-
-/** Whether a thrown value is the redirect of {@link errorToast} or {@link errorToastWithRedirect}. */
-export function isErrorToast(thrown: unknown): thrown is Response {
-	if (!(thrown instanceof Response)) return false;
-
-	const [pathnameAndSearch] = splitOnce(
-		thrown.headers.get("Location") ?? "",
-		"#",
-	);
-	const [, search] = splitOnce(pathnameAndSearch, "?");
-
-	return new URLSearchParams(search).has("__error");
-}
-
-/** Throws a redirect back to the current page triggering a success toast with given message.  */
-export function successToast(message: string): never {
-	throw redirect(
-		urlWithToastParam(currentRequestPath() ?? "", "__success", message),
-	);
-}
-
-/** Throws a redirect to `url` triggering a success toast with given message.  */
-export function successToastWithRedirect({
-	message,
-	url,
-	headers,
-}: {
-	message: string;
-	url: string;
-	headers?: HeadersInit;
-}): never {
-	throw redirect(urlWithToastParam(url, "__success", message), { headers });
-}
-
-/** Throws a redirect to `url` triggering an error toast with given message.  */
-export function errorToastWithRedirect({
-	message,
-	url,
-	headers,
-}: {
-	message: string;
-	url: string;
-	headers?: HeadersInit;
-}): never {
-	throw redirect(urlWithToastParam(url, "__error", message), { headers });
-}
-
-function urlWithToastParam(
-	url: string,
-	param: "__error" | "__success",
+/**
+ * Ends a mutation early with an error toast on the page it was called from, as its answer: the call counts as failed.
+ * Only for mutations and the core code they call, a query has nowhere to show one.
+ */
+export function errorToast(
 	message: string,
-) {
-	const [pathnameAndSearch, hash] = splitOnce(url, "#");
-	const [pathname, search] = splitOnce(pathnameAndSearch, "?");
-
-	const searchParams = new URLSearchParams(search);
-	searchParams.delete("__error");
-	searchParams.delete("__success");
-	searchParams.set(param, message);
-
-	return `${pathname}?${searchParams}${hash ? `#${hash}` : ""}`;
+	{ revalidate = [] }: ErrorToastOptions = {},
+): never {
+	throw respond<ToastAnswer>(
+		{ toast: { message, variant: "error" } },
+		{ revalidate },
+	);
 }
 
-function splitOnce(value: string, separator: string) {
-	const index = value.indexOf(separator);
+/** The message of a thrown {@link errorToast}, `null` for anything else. */
+export function errorToastMessageOf(thrown: unknown) {
+	return isResponseEnvelope(thrown) && isErrorToastAnswer(thrown.value)
+		? thrown.value.toast.message
+		: null;
+}
 
-	return index === -1
-		? ([value, undefined] as const)
-		: ([value.slice(0, index), value.slice(index + 1)] as const);
+/**
+ * The answer of a mutation that shows a success toast, refreshing the queries of the `revalidate` keys
+ * (`REVALIDATE_ALL` for every one), like a `reload()`. With `redirectTo` it also goes there, like a `redirect()`.
+ *
+ * @example
+ * return successToast("Invite code reset", { revalidate: [queries.x.key] });
+ */
+export function successToast(
+	message: string,
+	{
+		revalidate,
+		redirectTo,
+	}: { revalidate: string | string[]; redirectTo?: string },
+) {
+	return respond<ToastAnswer>(
+		{ toast: { message, variant: "success" } },
+		{
+			revalidate,
+			...(redirectTo
+				? { status: 302, headers: { Location: redirectTo } }
+				: undefined),
+		},
+	);
+}
+
+interface DocumentToastArgs {
+	message: string;
+	url: string;
+	headers?: HeadersInit;
+}
+
+/** Throws a redirect of a document request to `url`, whose page shows a success toast with given message. */
+export function successToastWithRedirect(args: DocumentToastArgs): never {
+	throw redirectWithFlashToast(args, "success");
+}
+
+/** Throws a redirect of a document request to `url`, whose page shows an error toast with given message. */
+export function errorToastWithRedirect(args: DocumentToastArgs): never {
+	throw redirectWithFlashToast(args, "error");
+}
+
+function redirectWithFlashToast(
+	{ message, url, headers: headersInit }: DocumentToastArgs,
+	variant: ServerToast["variant"],
+) {
+	const headers = new Headers(headersInit);
+	headers.append("Set-Cookie", flashToastCookie({ message, variant }));
+
+	return redirect(url, { headers });
 }
 
 export type Breadcrumb =

@@ -157,6 +157,8 @@ test.describe("Tournament bracket elimination", () => {
 		await finalizeDialog.selectBadgeReceiver(0, teams[0].id);
 		await finalizeDialog.selectBadgeReceiver(1, teams[1].id);
 		await finalizeDialog.confirm();
+		// toasts render hidden in e2e runs
+		await expect(brackets.locators.tournamentFinalizedToast).toBeAttached();
 
 		const results = await brackets.nav.openResults();
 		// seed performance rating shows up after tournament is finalized

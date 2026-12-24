@@ -6,6 +6,7 @@ import { forbidden, successToast } from "~/utils/remix.server";
 import * as ApiRepository from "../ApiRepository.server";
 import { apiTokenTypeSchema } from "../api-schemas";
 import { checkUserHasApiAccess } from "../core/perms";
+import * as queries from "./api-token-queries";
 
 /** Gives the viewer a new token of the type, the one they had stops working. */
 export const generateApiToken = defineMutation(
@@ -16,8 +17,9 @@ export const generateApiToken = defineMutation(
 		await ApiRepository.generateToken(user.id, type);
 		await refreshApiTokensCache();
 
-		successToast(
+		return successToast(
 			`${type === "read" ? "Read" : "Write"} token generated successfully`,
+			{ revalidate: [queries.apiTokens.key] },
 		);
 	},
 );

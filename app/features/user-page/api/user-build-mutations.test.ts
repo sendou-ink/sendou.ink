@@ -5,10 +5,15 @@ import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as BuildRepository from "~/features/builds/BuildRepository.server";
 import { BUILD } from "~/features/builds/builds-constants";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
-import { callMutation } from "~/utils/Test";
+import {
+	assertResponseErrored,
+	callMutation,
+	callMutationAnswer,
+} from "~/utils/Test";
 import * as UserRepository from "../UserRepository.server";
 import type { newBuildBaseSchema } from "../user-page-schemas";
 import * as mutations from "./user-build-mutations";
+import * as queries from "./user-build-queries";
 
 const users = UserFactory.pool();
 const authorId = () => users.id(1);
@@ -112,8 +117,19 @@ describe("deleteBuild", () => {
 			user: authorId(),
 		}).catch((error: unknown) => error);
 
-		expect((thrown as Response).headers.get("Location")).toContain("__error");
+		assertResponseErrored(thrown);
 		expect(await buildCount(otherUserId())).toBe(1);
+	});
+
+	test("refreshes the builds when the build is already gone", async () => {
+		const answer = await callMutationAnswer(() => mutations.deleteBuild(1), {
+			user: authorId(),
+		});
+
+		assertResponseErrored(answer, "Build to delete not found");
+		expect((answer as Response).headers.get("X-Revalidate")).toContain(
+			queries.userBuilds.key,
+		);
 	});
 });
 

@@ -67,6 +67,26 @@ describe("association mutations", () => {
 		expect(associations[0]!.inviteCode).toBeUndefined();
 	});
 
+	test("joining again refreshes the associations along with the error", async () => {
+		const association = await AssociationFactory.create(
+			{ userId: adminId() },
+			{ memberUserIds: [memberId()] },
+		);
+		const { inviteCode } = (await ownAssociations(adminId())).find(
+			({ id }) => id === association.id,
+		)!;
+
+		const answer = await callMutationAnswer(
+			() => mutations.joinAssociation(inviteCode!),
+			{ user: memberId() },
+		);
+
+		assertResponseErrored(answer, "already a member");
+		expect(
+			(answer as unknown as Response).headers.get("X-Revalidate"),
+		).toContain(queries.associationInvite.key);
+	});
+
 	test("starred member can reset the invite link", async () => {
 		const association = await AssociationFactory.create(
 			{ userId: adminId() },

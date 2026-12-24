@@ -10,7 +10,7 @@ const sidenavSchema = v.object({
 });
 
 export const POST = defineHandler(
-	{ body: sidenavSchema, onInvalidBody: "errorToast" },
+	{ body: sidenavSchema },
 	async ({ request, body }) => {
 		const sidenavSession = await getSidenavSession(request);
 

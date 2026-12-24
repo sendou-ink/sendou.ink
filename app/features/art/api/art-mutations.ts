@@ -23,6 +23,16 @@ import { artFormSchema } from "../art-schemas";
 import { userArtPage } from "../art-urls";
 import * as queries from "./art-queries";
 
+/** The queries showing art: its own pages and the user pages of who made it. */
+const ART_KEYS = [
+	queries.artListing.key,
+	queries.artTags.key,
+	queries.artForm.key,
+	userPageQueries.userPageLayout.key,
+	userPageQueries.userWidgets.key,
+	userPageQueries.userArt.key,
+];
+
 /** Adds the art of the art form, or saves the edits of the one it edits, by an artist, and goes to their art. */
 export const saveArt = defineFormMutation(
 	artFormSchema,
@@ -84,14 +94,7 @@ export const saveArt = defineFormMutation(
 		}
 
 		return redirect(userArtPage(user), {
-			revalidate: [
-				queries.artListing.key,
-				queries.artTags.key,
-				queries.artForm.key,
-				userPageQueries.userPageLayout.key,
-				userPageQueries.userWidgets.key,
-				userPageQueries.userArt.key,
-			],
+			revalidate: ART_KEYS,
 		});
 	},
 );
@@ -104,7 +107,7 @@ export const deleteArt = defineMutation(id, async (artId) => {
 
 	await ArtRepository.deleteById(artId);
 
-	successToast("Deleting art successful");
+	return successToast("Deleting art successful", { revalidate: ART_KEYS });
 });
 
 /** Removes the viewer from the users an art piece is made of. */
@@ -116,5 +119,5 @@ export const unlinkArt = defineMutation(id, async (artId, { user }) => {
 
 	await ArtRepository.unlinkOwnFromArt(artId);
 
-	successToast("Unlinking art successful");
+	return successToast("Unlinking art successful", { revalidate: ART_KEYS });
 });

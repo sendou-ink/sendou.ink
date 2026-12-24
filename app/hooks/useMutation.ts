@@ -1,6 +1,7 @@
 import { type Accessor, action, createOptimistic } from "solid-js";
-import { toastQueue } from "~/components/elements/Toast";
+import { showServerToast, toastQueue } from "~/components/elements/Toast";
 import { logger } from "~/utils/logger";
+import { isErrorToastAnswer, isToastAnswer } from "~/utils/server-toast";
 
 const UNREACHABLE_SERVER_MESSAGE =
 	"Couldn't reach sendou.ink. Try again in a moment";
@@ -13,7 +14,7 @@ const [pendingMutationCount, setPendingMutationCount] = createOptimistic(0);
 export const pendingMutations: Accessor<number> = pendingMutationCount;
 
 export interface Mutation<TArgs extends unknown[], TResult> {
-	/** Calls the mutation, resolving to its result or `undefined` when it failed (an error toast tells so). */
+	/** Calls the mutation, resolving to its result or `undefined` when it failed or was refused (an error toast tells so). */
 	(...args: TArgs): Promise<TResult | undefined>;
 	/** Whether a call is in flight. */
 	pending: Accessor<boolean>;
@@ -22,7 +23,8 @@ export interface Mutation<TArgs extends unknown[], TResult> {
 /**
  * A mutation server function (`api/*-mutations.ts`) for the UI to call. Each call runs in a Solid `action`, which
  * makes it single-flight: its response carries the fresh data of the queries it names for the page shown next,
- * redirects included, and the page updates once with all of it. `onResult` runs in the same update.
+ * redirects included, and the page updates once with all of it. A toast it answers with (`errorToast()`,
+ * `successToast()`) is shown, an error one counting as failed. `onResult` runs in the same update, unless it failed.
  *
  * @example
  * const deleteBuild = useMutation(mutations.deleteBuild);
@@ -40,6 +42,9 @@ export function useMutation<TArgs extends unknown[], TResult>(
 
 		try {
 			const result: TResult = yield mutation(...args);
+			if (isToastAnswer(result)) showServerToast(result.toast);
+			if (isErrorToastAnswer(result)) return undefined;
+
 			options?.onResult?.(result);
 
 			return result;

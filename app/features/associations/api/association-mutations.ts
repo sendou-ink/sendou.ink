@@ -68,6 +68,7 @@ export const joinAssociation = defineMutation(
 		errorToastIfFalsy(
 			associationToJoin.members.every((member) => member.id !== user.id),
 			"You are already a member of this association",
+			{ revalidate: OWN_ASSOCIATIONS_KEYS },
 		);
 		errorToastIfFalsy(
 			associationToJoin.members.length <
@@ -113,7 +114,9 @@ export const leaveAssociation = defineMutation(
 			newAdminUserId: newAdmin?.id,
 		});
 
-		successToast("Left association");
+		return successToast("Left association", {
+			revalidate: OWN_ASSOCIATIONS_KEYS,
+		});
 	},
 );
 
@@ -135,7 +138,9 @@ export const refreshInviteCode = defineMutation(id, async (associationId) => {
 
 	await AssociationRepository.refreshInviteCode(associationId);
 
-	successToast("Invite code reset");
+	return successToast("Invite code reset", {
+		revalidate: OWN_ASSOCIATIONS_KEYS,
+	});
 });
 
 /** Removes a member from the association. */
@@ -169,6 +174,7 @@ export const setIsManager = defineMutation(
 				(member) => member.id === userId && member.role !== "ADMIN",
 			),
 			"Not a member of the association",
+			{ revalidate: [queries.ownAssociations.key] },
 		);
 
 		await AssociationRepository.updateMemberRole({

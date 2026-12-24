@@ -10,7 +10,7 @@ import {
 } from "~/form/parse.server";
 import type { Params } from "~/utils/http";
 import { logger } from "~/utils/logger";
-import { badRequest, errorToast, parseParams } from "~/utils/remix.server";
+import { badRequest, parseParams } from "~/utils/remix.server";
 import type { AnySchema, AnySyncSchema } from "~/utils/schema";
 
 /** What a handler is called with. */
@@ -36,8 +36,6 @@ type HandlerInputs<
 > = {
 	params?: TParams;
 	body?: TBody;
-	/** `"errorToast"` for a form a document posts, which goes back to its page with a toast. Defaults to `"badRequest"`. */
-	onInvalidBody?: "badRequest" | "errorToast";
 };
 
 type DefinedHandlerArgs<
@@ -52,7 +50,7 @@ type DefinedHandlerArgs<
 
 /**
  * Handler with its inputs parsed before `handler` runs. Params failing their schema answer with a 404, a body (JSON
- * or form data) failing its schema per `onInvalidBody`. Without inputs to parse, the handler is the only argument.
+ * or form data) failing its schema with a 400. Without inputs to parse, the handler is the only argument.
  *
  * @example
  * export const POST = defineHandler(
@@ -94,9 +92,6 @@ export function defineHandler(
 		const parsed = await v.safeParseAsync(inputs.body as AnySchema, data);
 		if (!parsed.success) {
 			logger.error("Invalid request body", v.flatten(parsed.issues));
-			if (inputs.onInvalidBody === "errorToast") {
-				errorToast("Validation failed");
-			}
 			badRequest();
 		}
 

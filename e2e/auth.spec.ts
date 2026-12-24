@@ -18,6 +18,7 @@ import { SideNav } from "./pages/layout/side-nav";
 import { SettingsPage } from "./pages/settings/settings-page";
 
 const SESSION_COOKIE_NAME = "__session";
+const FLASH_TOAST_COOKIE_NAME = "flash_toast";
 const KEEPER = { defaultName: "KeeperUser" };
 const LEAVER = { defaultName: "LeaverUser" };
 
@@ -132,6 +133,29 @@ test.describe("Auth", () => {
 		expect(discord.param("state")).toBeTruthy();
 		expect(discord.param("redirect_uri")).toMatch(
 			/^http:\/\/localhost:\d+\/auth\/callback$/,
+		);
+	});
+
+	test("shows the toast of a document redirect once", async ({ page }) => {
+		await impersonate(page);
+
+		const settings = new SettingsPage(page);
+		await settings.goto();
+		await settings.locators.refreshFromDiscordButton.click();
+
+		// toasts render hidden in e2e runs
+		await expect(
+			settings.locators.refreshWhileImpersonatingToast,
+		).toBeAttached();
+		const cookieNames = (await page.context().cookies()).map(
+			(cookie) => cookie.name,
+		);
+		expect(cookieNames).not.toContain(FLASH_TOAST_COOKIE_NAME);
+
+		await settings.goto();
+		await expect(settings.locators.pageHeading).toBeVisible();
+		await expect(settings.locators.refreshWhileImpersonatingToast).toHaveCount(
+			0,
 		);
 	});
 

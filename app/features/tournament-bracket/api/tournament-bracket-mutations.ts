@@ -1,6 +1,6 @@
 "use server";
 
-import { reload } from "@solidjs/web";
+import { REVALIDATE_ALL, reload } from "@solidjs/web";
 import type { PreparedMaps, TournamentRoundMaps } from "~/db/tables-json";
 import * as BadgeRepository from "~/features/badges/BadgeRepository.server";
 import * as CalendarRepository from "~/features/calendar/CalendarRepository.server";
@@ -24,7 +24,7 @@ import {
 	errorToast,
 	errorToastIfErr,
 	errorToastIfFalsy,
-	successToastWithRedirect,
+	successToast,
 } from "~/utils/remix.server";
 import { tournamentDivisionsPage } from "~/utils/urls";
 import * as BracketRepository from "../BracketRepository.server";
@@ -494,6 +494,12 @@ export const finalizeTournament = defineMutation(
 			if (!trophyReceiverValid) errorToast("Invalid trophy receiver");
 		}
 
+		// everything, as the results, badges and trophies show all over the site
+		const toBrackets = {
+			revalidate: REVALIDATE_ALL,
+			redirectTo: bracketsLandingPage(tournament),
+		};
+
 		const finalized = await finalizeTournamentResults({
 			tournament,
 			badgeReceivers: input.badgeReceivers ?? undefined,
@@ -501,10 +507,7 @@ export const finalizeTournament = defineMutation(
 		});
 
 		if (!finalized) {
-			successToastWithRedirect({
-				url: bracketsLandingPage(tournament),
-				message: "Tournament was already finalized",
-			});
+			return successToast("Tournament was already finalized", toBrackets);
 		}
 
 		await closeHelpdeskRequests(tournamentId);
@@ -528,10 +531,7 @@ export const finalizeTournament = defineMutation(
 
 		ChatSystemMessage.send({ channel: tournamentChannel(tournamentId) });
 
-		successToastWithRedirect({
-			url: bracketsLandingPage(tournament),
-			message: "Tournament finalized",
-		});
+		return successToast("Tournament finalized", toBrackets);
 	},
 );
 

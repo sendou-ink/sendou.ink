@@ -1,5 +1,6 @@
 "use server";
 
+import { REVALIDATE_ALL } from "@solidjs/web";
 import * as R from "remeda";
 import { refreshApiTokensCache } from "~/features/api-public/api-public-utils.server";
 import * as Bans from "~/features/ban/core/Bans.server";
@@ -38,7 +39,7 @@ import {
 import { plusTiersFromVotingAndLeaderboard } from "../core/plus-tier.server";
 import * as ModActionLogRepository from "../ModActionLogRepository.server";
 
-// what staff change about a user shows all over the site: a success toast names no query, which refreshes every one
+// what staff change about a user shows all over the site, so these refresh every query
 
 /** Moves the old user's data to the new account, which replaces theirs. */
 export const migrateUser = defineFormMutation(
@@ -75,7 +76,7 @@ export const migrateUser = defineFormMutation(
 			throw error;
 		}
 
-		successToast("Account migrated");
+		return successToast("Account migrated", { revalidate: REVALIDATE_ALL });
 	},
 );
 
@@ -120,7 +121,7 @@ export const claimPlaceholder = defineMutation(
 
 		clearAllTournamentDataCache();
 
-		successToast("Placeholder claimed");
+		return successToast("Placeholder claimed", { revalidate: REVALIDATE_ALL });
 	},
 );
 
@@ -150,7 +151,7 @@ export const refreshPlusTiers = defineFormMutation(
 			metadata: null,
 		});
 
-		successToast("Plus tiers refreshed");
+		return successToast("Plus tiers refreshed", { revalidate: REVALIDATE_ALL });
 	},
 );
 
@@ -175,7 +176,9 @@ export const forcePatron = defineFormMutation(
 			},
 		});
 
-		successToast("Patron status updated");
+		return successToast("Patron status updated", {
+			revalidate: REVALIDATE_ALL,
+		});
 	},
 );
 
@@ -188,7 +191,9 @@ export const giveArtist = defineFormMutation(
 		await AdminRepository.makeArtistByUserId(userId);
 		await ModActionLogRepository.insertRoleGiven({ userId, role: "ARTIST" });
 
-		successToast("Artist permissions given");
+		return successToast("Artist permissions given", {
+			revalidate: REVALIDATE_ALL,
+		});
 	},
 );
 
@@ -204,7 +209,9 @@ export const giveVideoAdder = defineFormMutation(
 			role: "VIDEO_ADDER",
 		});
 
-		successToast("VoD adder permissions given");
+		return successToast("VoD adder permissions given", {
+			revalidate: REVALIDATE_ALL,
+		});
 	},
 );
 
@@ -220,7 +227,9 @@ export const givePublicMapNoteAdder = defineFormMutation(
 			role: "PUBLIC_MAP_NOTE_ADDER",
 		});
 
-		successToast("Public map note permissions given");
+		return successToast("Public map note permissions given", {
+			revalidate: REVALIDATE_ALL,
+		});
 	},
 );
 
@@ -236,7 +245,9 @@ export const giveTournamentOrganizer = defineFormMutation(
 			role: "TOURNAMENT_ORGANIZER",
 		});
 
-		successToast("Tournament permissions given");
+		return successToast("Tournament permissions given", {
+			revalidate: REVALIDATE_ALL,
+		});
 	},
 );
 
@@ -252,7 +263,7 @@ export const giveApiAccess = defineFormMutation(
 			role: "API_ACCESS",
 		});
 
-		successToast("API access granted");
+		return successToast("API access granted", { revalidate: REVALIDATE_ALL });
 	},
 );
 
@@ -270,7 +281,9 @@ export const linkPlayer = defineFormMutation(
 		});
 		clearXPLeaderboardCaches();
 
-		successToast("Linked user and player");
+		return successToast("Linked user and player", {
+			revalidate: REVALIDATE_ALL,
+		});
 	},
 );
 
@@ -302,7 +315,7 @@ export const banUser = defineFormMutation(
 
 		void LinkedRoles.syncUsers([userId]);
 
-		successToast("User banned");
+		return successToast("User banned", { revalidate: REVALIDATE_ALL });
 	},
 );
 
@@ -325,7 +338,7 @@ export const unbanUser = defineFormMutation(
 
 		void LinkedRoles.syncUsers([userId]);
 
-		successToast("User unbanned");
+		return successToast("User unbanned", { revalidate: REVALIDATE_ALL });
 	},
 );
 
@@ -347,7 +360,7 @@ export const updateFriendCode = defineFormMutation(
 			metadata: { friendCode },
 		});
 
-		successToast("Friend code updated");
+		return successToast("Friend code updated", { revalidate: REVALIDATE_ALL });
 	},
 );
 
@@ -370,7 +383,9 @@ export const turnOffNoScreen = defineFormMutation(
 
 		await refreshSendouQInstance();
 
-		successToast("Avoiding Splattercolor Screen turned off");
+		return successToast("Avoiding Splattercolor Screen turned off", {
+			revalidate: REVALIDATE_ALL,
+		});
 	},
 );
 
@@ -385,6 +400,6 @@ export const removeChatCustomImage = defineMutation(
 		);
 		await deleteFromS3([fileName]);
 
-		successToast("Removed");
+		return successToast("Removed", { revalidate: REVALIDATE_ALL });
 	},
 );

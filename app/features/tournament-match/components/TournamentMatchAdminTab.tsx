@@ -539,7 +539,7 @@ function EditReportedScoreForm(props: {
 					rosters: checkedPlayers(),
 					...(props.withKo ? { ko: isKO() } : {}),
 				});
-				// a rejected edit redirects with an error toast instead, keeping the form open
+				// a rejected edit gives an error toast instead, keeping the form open
 				if (result?.saved) props.onSaved();
 			}}
 		>

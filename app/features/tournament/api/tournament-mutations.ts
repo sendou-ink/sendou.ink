@@ -699,7 +699,11 @@ async function withRegistration<T extends object>(
 		ChatSystemMessage.send({ channel: tournamentLFGChannel(tournamentId) });
 	}
 
-	if (result.successMessage) successToast(result.successMessage);
+	if (result.successMessage) {
+		return successToast(result.successMessage, {
+			revalidate: REGISTRATION_KEYS,
+		});
+	}
 
 	return reload({ revalidate: REGISTRATION_KEYS });
 }

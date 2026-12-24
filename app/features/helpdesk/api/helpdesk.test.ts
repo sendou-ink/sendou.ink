@@ -13,6 +13,7 @@ import {
 import { POST as postRoomRead } from "~/features/chat/routes/api.chat.rooms.$id.read";
 import { clearSentNotificationsForTesting } from "~/features/notifications/core/notify.server";
 import * as NotificationRepository from "~/features/notifications/NotificationRepository.server";
+import { errorToastMessageOf } from "~/utils/remix.server";
 import {
 	assertResponseErrored,
 	callHandler,
@@ -317,7 +318,7 @@ describe("helpdesk post internal notes", () => {
 
 		const response = await addFirstNote(staff.id);
 
-		expect(errorToastOf(response)).toBe(
+		expect(errorToastMessageOf(response)).toBe(
 			"The request is resolved, reopen it to add notes",
 		);
 		expect(
@@ -946,7 +947,7 @@ describe("a banned requester on the helpdesk", () => {
 
 		const response = await revoke(staff.id);
 
-		expect(errorToastOf(response)).toBe("The requester is not banned");
+		expect(errorToastMessageOf(response)).toBe("The requester is not banned");
 		expect((await HelpdeskRepository.findById(postId))?.resolvedAt).toBeNull();
 	});
 
@@ -956,14 +957,6 @@ describe("a banned requester on the helpdesk", () => {
 		expect(await revoke(requesterId())).toMatchObject({ status: 403 });
 	});
 });
-
-function errorToastOf(response: unknown) {
-	if (!(response instanceof Response)) return null;
-
-	return new URLSearchParams(
-		response.headers.get("location")?.split("?")[1],
-	).get("__error");
-}
 
 describe("adding people to a helpdesk post's thread", () => {
 	const addedId = () => users.id(3);

@@ -466,6 +466,7 @@ function MigrateUser() {
 		<SendouForm
 			schema={migrateUserSchema}
 			mutation={mutations.migrateUser}
+			resetOnSuccess
 			title="Migrate user data"
 			submitButtonText="Migrate"
 		>
@@ -484,22 +485,32 @@ function ClaimPlaceholder() {
 	const [claim, setClaim] = createSignal<v.InferOutput<
 		typeof claimPlaceholderSchema
 	> | null>(null);
+	const [formKey, setFormKey] = createSignal(1);
+
+	const confirmClaim = async () => {
+		const claimed = await claimPlaceholder(claim()!);
+		if (claimed) setFormKey((key) => key + 1);
+	};
 
 	return (
 		<>
-			<SendouForm
-				schema={claimPlaceholderSchema}
-				title="Claim placeholder"
-				submitButtonText="Claim"
-				onApply={(values) => setClaim(values)}
-			>
-				{({ FormField }) => (
-					<>
-						<FormField name="placeholderUserId" />
-						<FormField name="user" />
-					</>
+			<Show when={formKey()} keyed>
+				{(_formKey) => (
+					<SendouForm
+						schema={claimPlaceholderSchema}
+						title="Claim placeholder"
+						submitButtonText="Claim"
+						onApply={(values) => setClaim(values)}
+					>
+						{({ FormField }) => (
+							<>
+								<FormField name="placeholderUserId" />
+								<FormField name="user" />
+							</>
+						)}
+					</SendouForm>
 				)}
-			</SendouForm>
+			</Show>
 			<FormWithConfirm
 				isOpen={claim() !== null}
 				onOpenChange={(isOpen) => {
@@ -508,7 +519,7 @@ function ClaimPlaceholder() {
 				dialogHeading={`Claim placeholder player ${claim()?.placeholderUserId}?`}
 				description="Its tournament results, skill and stats move to the chosen user and the placeholder is deleted. This can't be undone."
 				submitButtonText="Claim"
-				onConfirm={() => void claimPlaceholder(claim()!)}
+				onConfirm={() => void confirmClaim()}
 			/>
 		</>
 	);
@@ -519,6 +530,7 @@ function LinkPlayer() {
 		<SendouForm
 			schema={linkPlayerSchema}
 			mutation={mutations.linkPlayer}
+			resetOnSuccess
 			title="Link player"
 			submitButtonText="Link player"
 		>
@@ -537,6 +549,7 @@ function GiveArtist() {
 		<SendouForm
 			schema={userActionSchema}
 			mutation={mutations.giveArtist}
+			resetOnSuccess
 			title="Add as artist"
 			submitButtonText="Add as artist"
 		>
@@ -550,6 +563,7 @@ function GiveVideoAdder() {
 		<SendouForm
 			schema={userActionSchema}
 			mutation={mutations.giveVideoAdder}
+			resetOnSuccess
 			title="Give video adder"
 			submitButtonText="Add as video adder"
 		>
@@ -563,6 +577,7 @@ function GivePublicMapNoteAdder() {
 		<SendouForm
 			schema={userActionSchema}
 			mutation={mutations.givePublicMapNoteAdder}
+			resetOnSuccess
 			title="Give public map note adder"
 			submitButtonText="Add as public map note adder"
 		>
@@ -576,6 +591,7 @@ function GiveTournamentOrganizer() {
 		<SendouForm
 			schema={userActionSchema}
 			mutation={mutations.giveTournamentOrganizer}
+			resetOnSuccess
 			title="Give tournament organizer"
 			submitButtonText="Add as tournament organizer"
 		>
@@ -589,6 +605,7 @@ function GiveApiAccess() {
 		<SendouForm
 			schema={userActionSchema}
 			mutation={mutations.giveApiAccess}
+			resetOnSuccess
 			title="Give API access"
 			submitButtonText="Grant API access"
 		>
@@ -602,6 +619,7 @@ function TurnOffNoScreen() {
 		<SendouForm
 			schema={userActionSchema}
 			mutation={mutations.turnOffNoScreen}
+			resetOnSuccess
 			title="Turn off avoiding Splattercolor Screen"
 			submitButtonText="Turn off"
 		>
@@ -615,6 +633,7 @@ function UpdateFriendCode() {
 		<SendouForm
 			schema={updateFriendCodeSchema}
 			mutation={mutations.updateFriendCode}
+			resetOnSuccess
 			title="Update friend code"
 		>
 			{({ FormField }) => (
@@ -632,6 +651,7 @@ function ForcePatron() {
 		<SendouForm
 			schema={forcePatronSchema}
 			mutation={mutations.forcePatron}
+			resetOnSuccess
 			title="Force patron"
 			submitButtonText="Save"
 		>
@@ -651,6 +671,7 @@ function BanUser() {
 		<SendouForm
 			schema={banUserSchema}
 			mutation={mutations.banUser}
+			resetOnSuccess
 			title={<span class="text-warning">Ban user</span>}
 			submitButtonText="Save"
 		>
@@ -670,6 +691,7 @@ function UnbanUser() {
 		<SendouForm
 			schema={userActionSchema}
 			mutation={mutations.unbanUser}
+			resetOnSuccess
 			title={<span class="text-warning">Unban user</span>}
 			submitButtonText="Save"
 		>
@@ -683,6 +705,7 @@ function RefreshPlusTiers() {
 		<SendouForm
 			schema={refreshPlusTiersSchema}
 			mutation={mutations.refreshPlusTiers}
+			resetOnSuccess
 			title="Refresh Plus Tiers"
 			submitButtonText="Refresh"
 		>

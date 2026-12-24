@@ -1,7 +1,8 @@
+import { errorToastMessageOf } from "~/utils/remix.server";
+
 /**
- * Runs an action for API use, converting its redirect-based responses to JSON: `successToast`
- * throws `redirect("?__success=message")`, `errorToast/errorToastIfFalsy/errorToastIfErr` throw
- * `redirect("?__error=message")`, and validation failures return `{ fieldErrors }`.
+ * Runs core code of the site's own mutations for API use, answering what they refuse as JSON with a 400: the message of
+ * an error toast (`errorToast()` and its variants) or the `{ fieldErrors }` of a failed validation.
  */
 export async function wrapActionForApi(
 	runAction: () => Promise<unknown>,
@@ -10,37 +11,17 @@ export async function wrapActionForApi(
 		const response = await runAction();
 
 		if (response && typeof response === "object" && "fieldErrors" in response) {
-			return new Response(
-				JSON.stringify({
-					error: "Validation failed",
-					fieldErrors: response.fieldErrors,
-				}),
-				{
-					status: 400,
-					headers: { "Content-Type": "application/json" },
-				},
+			return Response.json(
+				{ error: "Validation failed", fieldErrors: response.fieldErrors },
+				{ status: 400 },
 			);
 		}
 
 		return response as Response;
 	} catch (e) {
-		if (e instanceof Response && e.status === 302) {
-			const location = e.headers.get("Location") ?? "";
-			const search = location.slice(location.indexOf("?") + 1);
-			const searchParams = new URLSearchParams(search);
-			if (searchParams.has("__success")) {
-				return new Response(null, { status: 200 });
-			}
+		const error = errorToastMessageOf(e);
+		if (error === null) throw e;
 
-			const errorMsg = searchParams.get("__error");
-			if (errorMsg !== null) {
-				return new Response(JSON.stringify({ error: errorMsg }), {
-					status: 400,
-					headers: { "Content-Type": "application/json" },
-				});
-			}
-		}
-
-		throw e;
+		return Response.json({ error }, { status: 400 });
 	}
 }

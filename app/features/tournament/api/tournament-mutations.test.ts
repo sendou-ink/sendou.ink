@@ -20,6 +20,7 @@ import {
 import * as TournamentLFGRepository from "~/features/tournament-lfg/TournamentLFGRepository.server";
 import { tournamentLFGChannel } from "~/features/tournament-lfg/tournament-lfg-utils";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { errorToastMessageOf } from "~/utils/remix.server";
 import { callMutation, callMutationAnswer } from "~/utils/Test";
 import * as SavedCalendarEventRepository from "../SavedCalendarEventRepository.server";
 import { TOURNAMENT } from "../tournament-constants";
@@ -35,14 +36,6 @@ vi.mock("~/features/chat/ChatSystemMessage.server", () => ({
 
 /** `maxMembersPerTeam` of a regular 4v4 tournament that sets no limit of its own. */
 const MAX_ROSTER_SIZE = 6;
-
-/** The message of the error toast a mutation answered with, `null` when it answered with none. */
-const errorToastOf = (answer: unknown) =>
-	answer instanceof Response
-		? new URLSearchParams(answer.headers.get("Location")?.split("?")[1]).get(
-				"__error",
-			)
-		: null;
 
 const users = UserFactory.pool();
 
@@ -72,7 +65,7 @@ describe("saveTournament", () => {
 
 		const response = await save(upcoming.id);
 
-		expect(errorToastOf(response)).toBeNull();
+		expect(errorToastMessageOf(response)).toBeNull();
 		expect(await isSaved(upcoming.id)).toBe(true);
 	});
 
@@ -84,7 +77,9 @@ describe("saveTournament", () => {
 
 		const response = await save(upcoming.id);
 
-		expect(errorToastOf(response)).toBe("Maximum saved tournaments reached");
+		expect(errorToastMessageOf(response)).toBe(
+			"Maximum saved tournaments reached",
+		);
 		expect(await isSaved(upcoming.id)).toBe(false);
 	});
 });
@@ -243,7 +238,7 @@ describe("joinTeam", () => {
 			userId: subId(),
 		});
 
-		expect(errorToastOf(response)).toBe(
+		expect(errorToastMessageOf(response)).toBe(
 			"Leave your current team before joining another",
 		);
 	});
@@ -377,7 +372,7 @@ describe("addPlayer", () => {
 			rosterSize: MAX_ROSTER_SIZE,
 		});
 
-		expect(errorToastOf(await addFriend())).toBe(
+		expect(errorToastMessageOf(await addFriend())).toBe(
 			"Team is already at max capacity",
 		);
 
@@ -390,7 +385,7 @@ describe("addPlayer", () => {
 			requireInGameNames: true,
 		});
 
-		expect(errorToastOf(await addFriend())).toContain("no in-game name");
+		expect(errorToastMessageOf(await addFriend())).toContain("no in-game name");
 
 		expect(await memberCountOfOnlyTeam(tournamentId)).toBe(1);
 	});

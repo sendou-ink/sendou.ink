@@ -278,7 +278,6 @@ describe("team page editing", () => {
 			);
 
 			expect(response.status).toBe(302);
-			expect(response.headers.get("Location")).not.toContain("__error");
 			expect((await teamRow()).avatarImgId).toBe(avatarImgId);
 			expect(await imageExists(avatarImgId)).toBe(true);
 		});

@@ -263,7 +263,7 @@ function withoutUndefined<T extends object>(input: T) {
 	) as T;
 }
 
-/** A redirect (an error toast) or an answer such as not logged in anymore, rather than the server out of reach. */
+/** An answer such as not logged in anymore, rather than the server out of reach. */
 function isAnswerOfServer(error: unknown) {
 	if (error instanceof Response) return true;
 

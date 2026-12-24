@@ -31,9 +31,6 @@ function HostInviteLinkDialog(props: { link: string }) {
 	const [, setShareKey] = useSearchParam(lobbySearchParams, "key");
 	const resetShareKey = useMutation(mutations.resetShareKey, {
 		onResult: (result) => {
-			// a rejected reset redirects with an error toast instead
-			if (!result) return;
-
 			toastQueue.add(
 				{ message: t("lobbies:shareLink.resetSuccess"), variant: "success" },
 				{ timeout: 5000 },

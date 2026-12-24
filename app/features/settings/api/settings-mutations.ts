@@ -200,6 +200,7 @@ export const renameChatSticker = defineFormMutation(
 				name,
 			}),
 			"Sticker not found",
+			{ revalidate: [queries.ownChatImages.key] },
 		);
 
 		return reload({ revalidate: [queries.ownChatImages.key] });
@@ -214,6 +215,7 @@ export const deleteChatSticker = defineMutation(id, async (stickerId) => {
 			kind: "STICKER",
 		}),
 		"Sticker not found",
+		{ revalidate: [queries.ownChatImages.key] },
 	);
 
 	return reload({ revalidate: [queries.ownChatImages.key] });
@@ -276,6 +278,7 @@ export const renameChatEmote = defineFormMutation(
 				name,
 			}),
 			"Emote not found",
+			{ revalidate: [queries.ownChatImages.key] },
 		);
 
 		return reload({ revalidate: [queries.ownChatImages.key] });
@@ -290,6 +293,7 @@ export const deleteChatEmote = defineMutation(id, async (emoteId) => {
 			kind: "EMOTE",
 		}),
 		"Emote not found",
+		{ revalidate: [queries.ownChatImages.key] },
 	);
 
 	return reload({ revalidate: [queries.ownChatImages.key] });

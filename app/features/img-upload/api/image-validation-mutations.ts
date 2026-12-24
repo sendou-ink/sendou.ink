@@ -1,5 +1,6 @@
 "use server";
 
+import { REVALIDATE_ALL } from "@solidjs/web";
 import * as ModActionLogRepository from "~/features/admin/ModActionLogRepository.server";
 import { clearTournamentDataCache } from "~/features/tournament-bracket/core/Tournament.server";
 import { defineMutation } from "~/form/mutation.server";
@@ -13,7 +14,7 @@ import { id } from "~/utils/schema";
 import * as ImageRepository from "../ImageRepository.server";
 import { validateImagesSchema } from "../upload-schemas";
 
-// the images are part of many pages' data: a success toast names no query, which refreshes every one
+// the images are part of many pages' data, so these refresh every query
 
 /** Approves the images, so everyone sees them. */
 export const validateImages = defineMutation(
@@ -31,7 +32,10 @@ export const validateImages = defineMutation(
 			}
 		}
 
-		successToast(imageIds.length === 1 ? "Image approved" : "Images approved");
+		return successToast(
+			imageIds.length === 1 ? "Image approved" : "Images approved",
+			{ revalidate: REVALIDATE_ALL },
+		);
 	},
 );
 
@@ -48,5 +52,5 @@ export const rejectImage = defineMutation(id, async (imageId) => {
 		metadata: null,
 	});
 
-	successToast("The image was deleted");
+	return successToast("The image was deleted", { revalidate: REVALIDATE_ALL });
 });

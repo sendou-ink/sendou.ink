@@ -16,6 +16,7 @@ import * as TournamentRepository from "~/features/tournament/TournamentRepositor
 import * as TournamentTeamRepository from "~/features/tournament/TournamentTeamRepository.server";
 import { TOURNAMENT } from "~/features/tournament/tournament-constants";
 import { endDroppedTeamMatches } from "~/features/tournament/tournament-utils.server";
+import * as bracketQueries from "~/features/tournament-bracket/api/tournament-bracket-queries";
 import * as BracketRepository from "~/features/tournament-bracket/BracketRepository.server";
 import type * as Engine from "~/features/tournament-bracket/core/engine";
 import * as Progression from "~/features/tournament-bracket/core/Progression";
@@ -32,6 +33,7 @@ import {
 	tournamentTeamChannel,
 } from "~/features/tournament-bracket/tournament-bracket-utils";
 import { tournamentLFGChannel } from "~/features/tournament-lfg/tournament-lfg-utils";
+import * as matchQueries from "~/features/tournament-match/api/tournament-match-queries";
 import { tournamentMatchChannel } from "~/features/tournament-match/tournament-match-utils";
 import { autoAssignStations } from "~/features/tournament-stations/core/autoAssignStations.server";
 import { notifyStationsChanged } from "~/features/tournament-stations/core/notifyStationsChanged.server";
@@ -42,6 +44,7 @@ import {
 	stationsFormSchema,
 } from "~/features/tournament-stations/tournament-stations-schemas";
 import { stationsFormRulesServer } from "~/features/tournament-stations/tournament-stations-schemas.server";
+import * as streamQueueQueries from "~/features/tournament-stream-queue/api/tournament-stream-queue-queries";
 import * as StreamQueue from "~/features/tournament-stream-queue/core/StreamQueue";
 import * as StreamQueueBoard from "~/features/tournament-stream-queue/core/StreamQueueBoard";
 import * as TournamentStreamQueueRepository from "~/features/tournament-stream-queue/TournamentStreamQueueRepository.server";
@@ -82,6 +85,23 @@ const TEAMS_KEYS = [
 	queries.tournamentAdminRegistration.key,
 	...tournamentQueries.TOURNAMENT_ROSTER_KEYS,
 	...tournamentQueries.TOURNAMENT_LAYOUT_KEYS,
+];
+
+/** What a change to the brackets or the seeding of their teams touches: every page of the tournament but its texts. */
+const BRACKETS_KEYS = [
+	...TEAMS_KEYS,
+	queries.tournamentAdminSeeds.key,
+	queries.tournamentAdminStations.key,
+	queries.tournamentStationsBoard.key,
+	queries.tournamentAuditLog.key,
+	bracketQueries.tournamentBracket.key,
+	bracketQueries.tournamentFinalize.key,
+	matchQueries.tournamentMatches.key,
+	matchQueries.tournamentMatch.key,
+	streamQueueQueries.tournamentAdminStream.key,
+	streamQueueQueries.streamQueueBoard.key,
+	tournamentQueries.tournamentResults.key,
+	tournamentQueries.tournamentStreams.key,
 ];
 
 /** Checks a team in to the event (`bracketIdx` 0) or to a bracket with its own check-in. */
@@ -276,7 +296,9 @@ export const updateSeeds = defineMutation(
 
 		await Seeding.updateSeeds({ tournament, seeds: input.seeds });
 
-		successToast("Seeds saved successfully");
+		return successToast("Seeds saved successfully", {
+			revalidate: BRACKETS_KEYS,
+		});
 	},
 );
 
@@ -291,7 +313,9 @@ export const updateStartingBrackets = defineMutation(
 			startingBrackets: input.startingBrackets,
 		});
 
-		successToast("Starting brackets updated");
+		return successToast("Starting brackets updated", {
+			revalidate: BRACKETS_KEYS,
+		});
 	},
 );
 
@@ -306,7 +330,7 @@ export const updateAbDivisions = defineMutation(
 			abDivisions: input.abDivisions,
 		});
 
-		successToast("A/B divisions updated");
+		return successToast("A/B divisions updated", { revalidate: BRACKETS_KEYS });
 	},
 );
 
@@ -512,6 +536,7 @@ export const saveStations = defineFormMutation(
 					values.loadedStationIds.includes(stationId),
 				),
 			"The stations were changed by someone else in the meantime. Reload the page and try again.",
+			{ revalidate: [queries.tournamentAdminStations.key] },
 		);
 
 		const placementsBefore =
@@ -782,7 +807,7 @@ async function withBracketsChange(
 
 	ChatSystemMessage.send({ channel: tournamentChannel(tournament.ctx.id) });
 
-	successToast(message);
+	return successToast(message, { revalidate: BRACKETS_KEYS });
 }
 
 function teamOf(tournament: Tournament, teamId: number) {

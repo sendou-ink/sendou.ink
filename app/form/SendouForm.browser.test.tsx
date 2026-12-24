@@ -1,8 +1,8 @@
-import { type Navigator, useLocation, useNavigate } from "@solidjs/router";
 import { createEffect, createSignal } from "solid-js";
 import * as v from "valibot";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
+import { SendouToastRegion, toastQueue } from "~/components/elements/Toast";
 import { render } from "~/utils/test-render";
 import { CALENDAR_VENUE_SEARCH_ROUTE } from "~/utils/urls";
 import { FormField } from "./FormField";
@@ -54,6 +54,13 @@ const singleTextField = () =>
 	});
 
 const SINGLE_TEXT_FIELD = singleTextField();
+
+const ERROR_TOAST_ANSWER = {
+	toast: { message: "Not today", variant: "error" },
+};
+const SUCCESS_TOAST_ANSWER = {
+	toast: { message: "Saved it", variant: "success" },
+};
 
 const NESTED_FIELDSET = v.object({
 	member: fieldset({
@@ -927,31 +934,56 @@ describe("SendouForm", () => {
 		});
 	});
 
-	describe("error toast redirect", () => {
-		test("keeps what the user typed", async () => {
-			const screen = await render(
-				() => (
-					<>
-						<RenderedSearch />
-						<SendouForm schema={SINGLE_TEXT_FIELD}>
-							<FormField name="name" />
-						</SendouForm>
-					</>
-				),
-				{ path: "/?tab=info" },
-			);
+	describe("toast answers", () => {
+		const renderToastForm = async (
+			answer: unknown,
+			props?: { resetOnSuccess?: boolean },
+		) => {
+			const mutation = vi.fn(async () => answer);
+			const screen = await render(() => (
+				<>
+					<SendouForm
+						schema={SINGLE_TEXT_FIELD}
+						mutation={formMutation(mutation)}
+						resetOnSuccess={props?.resetOnSuccess}
+					>
+						<FormField name="name" />
+					</SendouForm>
+					<SendouToastRegion />
+				</>
+			));
 			await userEvent.type(screen.getByLabelText("Name").element(), "Typed");
+			await screen.getByRole("button", { name: "Submit" }).click();
 
-			navigate("/?tab=info&__error=Failed");
-			await expect
-				.element(screen.getByTestId("rendered-search"))
-				.toHaveTextContent("__error");
-			navigate("/?tab=info", { replace: true });
-			await expect
-				.element(screen.getByTestId("rendered-search"))
-				.toHaveTextContent(/^\?tab=info$/);
+			return screen;
+		};
 
+		afterEach(() => {
+			for (const { key } of toastQueue.getSnapshot()) toastQueue.close(key);
+		});
+
+		test("an error toast is shown, keeping what the user typed", async () => {
+			const screen = await renderToastForm(ERROR_TOAST_ANSWER, {
+				resetOnSuccess: true,
+			});
+
+			await expect.element(screen.getByText("Not today")).toBeVisible();
 			await expect.element(screen.getByLabelText("Name")).toHaveValue("Typed");
+		});
+
+		test("a success toast is shown, the form keeping its values", async () => {
+			const screen = await renderToastForm(SUCCESS_TOAST_ANSWER);
+
+			await expect.element(screen.getByText("Saved it")).toBeVisible();
+			await expect.element(screen.getByLabelText("Name")).toHaveValue("Typed");
+		});
+
+		test("resetOnSuccess empties the form", async () => {
+			const screen = await renderToastForm(SUCCESS_TOAST_ANSWER, {
+				resetOnSuccess: true,
+			});
+
+			await expect.element(screen.getByLabelText("Name")).toHaveValue("");
 		});
 	});
 
@@ -975,6 +1007,7 @@ describe("SendouForm", () => {
 			// what `reload()` and `redirect()` resolve to
 			{ why: "an answer without a value", answer: undefined },
 			{ why: "an answer with a value", answer: { id: 1 } },
+			{ why: "a success toast", answer: SUCCESS_TOAST_ANSWER },
 		])("is called after $why", async ({ answer }) => {
 			const onSuccess = vi.fn();
 			const screen = await renderMutationForm(async () => answer, onSuccess);
@@ -1008,7 +1041,7 @@ describe("SendouForm", () => {
 					fieldErrors: { name: "forms:errors.required" },
 				}),
 			},
-			{ why: "an error toast", answer: async () => ({ isErrorToast: true }) },
+			{ why: "an error toast", answer: async () => ERROR_TOAST_ANSWER },
 			{
 				why: "a failed call",
 				answer: () => Promise.reject(new Error("Unreachable")),
@@ -2574,12 +2607,4 @@ function countValueWrites(input: HTMLInputElement) {
 	});
 
 	return () => writes;
-}
-
-let navigate: Navigator;
-
-function RenderedSearch() {
-	navigate = useNavigate();
-
-	return <div data-testid="rendered-search">{useLocation().search}</div>;
 }

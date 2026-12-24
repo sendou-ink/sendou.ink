@@ -44,21 +44,6 @@ describe("defineHandler", () => {
 		expect(response.status).toBe(status);
 	});
 
-	test("sends an invalid form of a document back to its page with an error toast", async () => {
-		const handler = defineHandler(
-			{ body: bodySchema, onInvalidBody: "errorToast" },
-			async ({ body }) => body,
-		);
-
-		const response = await responseOf(
-			handler,
-			handlerArgs({ body: new URLSearchParams({ name: "" }) }),
-		);
-
-		expect(response.status).toBe(302);
-		expect(response.headers.get("Location")).toContain("__error");
-	});
-
 	test("reads an empty body as an empty object", async () => {
 		const handler = defineHandler(
 			{ body: v.object({ returnTo: v.optional(v.string()) }) },
