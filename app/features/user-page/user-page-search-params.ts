@@ -2,7 +2,10 @@ import * as v from "valibot";
 import { ART_SOURCES } from "~/features/art/art-types";
 import { serializedBuildCodec } from "~/features/build-analyzer/analyzer-search-params";
 import { EMPTY_BUILD } from "~/features/builds/builds-constants";
-import { buildListParams } from "~/features/builds/builds-search-params";
+import {
+	buildListParams,
+	buildListSearchParamsSchema,
+} from "~/features/builds/builds-search-params";
 import * as Seasons from "~/features/mmr/core/Seasons";
 import {
 	BEST_TIER_NUMBER,
@@ -113,13 +116,20 @@ export const userSeasonsStatsSearchParams = SearchParams.define({
 	season: startedSeasonParam,
 });
 
+/** The decoded values of {@link userBuildsListSearchParams}, for the query taking them. */
+export const userBuildsListSearchParamsSchema = v.object({
+	...buildListSearchParamsSchema.entries,
+	weapon: v.nullable(numericEnum(mainWeaponIds)),
+	visibility: v.nullable(v.picklist(BUILD_VISIBILITIES)),
+});
+
 /** The filters and page of a user's builds page, what its builds query is called with. */
 export const userBuildsListSearchParams = SearchParams.define({
 	...buildListParams,
-	weapon: SP.param(v.nullable(numericEnum(mainWeaponIds)), {
+	weapon: SP.param(userBuildsListSearchParamsSchema.entries.weapon, {
 		resets: ["page"],
 	}),
-	visibility: SP.param(v.nullable(v.picklist(BUILD_VISIBILITIES)), {
+	visibility: SP.param(userBuildsListSearchParamsSchema.entries.visibility, {
 		resets: ["page"],
 	}),
 });

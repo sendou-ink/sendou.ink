@@ -1,5 +1,5 @@
 import { query } from "@solidjs/router";
-import type * as v from "valibot";
+import * as v from "valibot";
 import { getUser, requireUser } from "~/features/auth/core/user.server";
 import * as BuildRepository from "~/features/builds/BuildRepository.server";
 import { BUILDS_PAGE_SIZE } from "~/features/builds/builds-constants";
@@ -16,6 +16,7 @@ import * as UserRepository from "../UserRepository.server";
 import type { newBuildBaseSchema } from "../user-page-schemas";
 import {
 	userBuildsListSearchParams,
+	userBuildsListSearchParamsSchema,
 	type userBuildsNewSearchParams,
 } from "../user-page-search-params";
 
@@ -27,16 +28,17 @@ import {
 export const userBuilds = query(
 	async (
 		identifier: string,
-		{
-			page,
-			abilities,
-			mode,
-			date,
-			weapon,
-			visibility,
-		}: SearchParamsValues<typeof userBuildsListSearchParams.shape>,
+		searchParams: SearchParamsValues<typeof userBuildsListSearchParams.shape>,
 	) => {
 		"use server";
+
+		const parsedSearchParams = v.safeParse(
+			userBuildsListSearchParamsSchema,
+			searchParams,
+		);
+		if (!parsedSearchParams.success) notFound();
+		const { page, ...filters } = parsedSearchParams.output;
+		const { weapon, visibility, ...sharedFilters } = filters;
 
 		const viewer = getUser();
 		const pageUser = notFoundIfNullish(
@@ -55,14 +57,11 @@ export const userBuilds = query(
 			notFound();
 		}
 
-		const filters = { abilities, mode, date, weapon, visibility };
 		const { builds, totalCount } = await BuildRepository.findPageByUserId({
 			userId: pageUser.id,
 			showPrivate: isOwnPage,
 			filters: {
-				abilities,
-				mode,
-				date,
+				...sharedFilters,
 				weaponId: weapon,
 				// the filter only shows when there are private builds to tell apart
 				visibility: counts.private > 0 ? visibility : null,

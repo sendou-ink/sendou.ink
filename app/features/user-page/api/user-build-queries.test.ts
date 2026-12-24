@@ -71,6 +71,21 @@ describe("userBuilds", () => {
 			`/u/${authorId()}/builds?weapon=${SPLATTERSHOT}`,
 		);
 	});
+
+	test("throws a 404 for more ability filters than the page can have", async () => {
+		await BuildFactory.create({ ownerId: authorId() });
+
+		const thrown = await readQuery(() =>
+			queries.userBuilds(String(authorId()), {
+				...NO_FILTERS,
+				abilities: (
+					["ISM", "ISS", "QR", "RSU", "SSU", "SCU", "SS"] as const
+				).map((ability) => ({ type: "HAS", ability })),
+			}),
+		).catch((error: unknown) => error);
+
+		expect((thrown as Response).status).toBe(404);
+	});
 });
 
 describe("buildForm", () => {

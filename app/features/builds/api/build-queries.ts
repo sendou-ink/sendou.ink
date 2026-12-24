@@ -1,16 +1,20 @@
 import { query } from "@solidjs/router";
 import { respond } from "@solidjs/web";
+import * as v from "valibot";
 import { landingWeapons } from "~/features/build-analyzer/core/weapon-landing.server";
 import type { SearchParamsValues } from "~/modules/search-params/search-params";
 import { weaponSlug } from "~/utils/english-weapon-names";
-import { paginateQuery } from "~/utils/remix.server";
+import { notFound, paginateQuery } from "~/utils/remix.server";
 import { weaponBuildPage } from "~/utils/urls";
 import * as BuildRepository from "../BuildRepository.server";
 import {
 	BUILD_COUNTS_CACHE_CONTROL,
 	BUILDS_PAGE_SIZE,
 } from "../builds-constants";
-import { buildsSearchParams } from "../builds-search-params";
+import {
+	buildListSearchParamsSchema,
+	buildsSearchParams,
+} from "../builds-search-params";
 import { buildsWeaponIdFromSlug } from "../core/builds-weapon.server";
 import { cachedPublicBuildCounts } from "../core/public-build-counts.server";
 
@@ -36,9 +40,16 @@ export const weaponsWithBuildCount = query(async () => {
 export const weaponBuilds = query(
 	async (
 		slug: string,
-		{ page, ...filters }: SearchParamsValues<typeof buildsSearchParams.shape>,
+		searchParams: SearchParamsValues<typeof buildsSearchParams.shape>,
 	) => {
 		"use server";
+
+		const parsedSearchParams = v.safeParse(
+			buildListSearchParamsSchema,
+			searchParams,
+		);
+		if (!parsedSearchParams.success) notFound();
+		const { page, ...filters } = parsedSearchParams.output;
 
 		const weaponId = buildsWeaponIdFromSlug(slug);
 
