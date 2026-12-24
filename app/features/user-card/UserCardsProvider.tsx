@@ -25,7 +25,7 @@ interface UserCardsStore {
 	 * for in the same tick. Does nothing on the server, the cards are loaded once the page is on screen.
 	 */
 	request: (userIds: number[]) => void;
-	/** Fetches the user's card again, e.g. after the viewer changed their private note. */
+	/** Fetches the user's card again, e.g. after the viewer changed their private note or edited their own card. */
 	refresh: (userId: number) => void;
 }
 
@@ -39,8 +39,8 @@ const UserCardsStoreContext = createContext<UserCardsStore>({
 /**
  * Holds the user cards loaded in this tab, shared by every page and the chat, so a card loaded once shows at once
  * wherever the user appears next. A card is kept until the tab is reloaded (the oldest dropped past
- * {@link MAX_CARDS}), fetched again only after the viewer changed their private note. Cleared when the viewer
- * changes, the private notes in the cards being theirs.
+ * {@link MAX_CARDS}), fetched again only after the viewer changed their private note or edited their own card. Cleared
+ * when the viewer changes, the private notes in the cards being theirs.
  */
 export function UserCardsProvider(props: { children: JSX.Element }) {
 	const user = useUser();
