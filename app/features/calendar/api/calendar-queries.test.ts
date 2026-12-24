@@ -59,6 +59,28 @@ describe("calendarWeek", () => {
 		expect(eventNames(data)).toContain("Midweek Cup");
 	});
 
+	test("leaves out the events of the next week in the middle of a week", async () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(new Date("2026-01-14T12:00:00Z"));
+
+		const author = await UserFactory.createRegular();
+		for (const [name, startTime] of [
+			["Sunday Cup", "2026-01-18T22:00:00Z"],
+			["Next Week Cup", "2026-01-21T18:00:00Z"],
+		]) {
+			await CalendarEventFactory.create({
+				authorId: author.id,
+				name,
+				tags: null,
+				startTimes: [dateToDatabaseTimestamp(new Date(startTime))],
+			});
+		}
+
+		const data = await defaultWeek();
+
+		expect(eventNames(data)).toEqual(["Sunday Cup"]);
+	});
+
 	test("throws a 404 for more excluded organizations than the filters can have", async () => {
 		const thrown = await readQuery(() =>
 			queries.calendarWeek({
