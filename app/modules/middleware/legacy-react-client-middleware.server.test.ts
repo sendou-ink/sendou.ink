@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { flashToastFromCookies } from "~/utils/server-toast";
 import {
 	legacyReactClientMiddleware,
 	legacyReloadTarget,
@@ -55,9 +56,9 @@ describe("legacyReloadTarget", () => {
 });
 
 describe("legacyReactClientMiddleware", () => {
-	const run = (path: string) =>
+	const run = (path: string, init?: RequestInit) =>
 		legacyReactClientMiddleware(
-			{ request: new Request(`https://sendou.ink${path}`) } as Parameters<
+			{ request: new Request(`https://sendou.ink${path}`, init) } as Parameters<
 				typeof legacyReactClientMiddleware
 			>[0],
 			async () => new Response("page"),
@@ -70,6 +71,21 @@ describe("legacyReactClientMiddleware", () => {
 		expect(response.headers.get("X-Remix-Redirect")).toBe("/u/sendou");
 		expect(response.headers.get("X-Remix-Reload-Document")).toBe("true");
 	});
+
+	test.each([
+		{ method: "POST", toast: "sendou.ink was just updated. Please try again" },
+		{ method: "GET", toast: undefined },
+	])(
+		"tells of a lost submission after the reload ($method)",
+		async ({ method, toast }) => {
+			const response = await run("/lfg/new.data", { method });
+
+			expect(
+				flashToastFromCookies(response.headers.get("Set-Cookie") ?? "")
+					?.message,
+			).toBe(toast);
+		},
+	);
 
 	test("asks a React Router client to reload the document for a manifest request", async () => {
 		const response = await run("/__manifest?paths=/a&version=x");

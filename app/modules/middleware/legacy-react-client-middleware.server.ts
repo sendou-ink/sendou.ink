@@ -1,14 +1,17 @@
 import type { StartMiddleware } from "@solidjs/vite-plugin";
 import { pagePatternOf } from "~/modules/page-routes/page-middleware.server";
+import { flashToastCookie } from "~/utils/server-toast";
 
 const RELOAD_DOCUMENT_HEADER = "X-Remix-Reload-Document";
 const REDIRECT_HEADER = "X-Remix-Redirect";
 const DATA_SUFFIX = ".data";
+const UPDATED_MESSAGE = "sendou.ink was just updated. Please try again";
 
 /**
  * Tabs opened before the move off React Router still run its client, which reads page data from
  * `<path>.data` and discovers routes through `/__manifest`. Neither exists anymore: both are answered the
- * way React Router tells its client to load the document again, which brings the tab onto the current app.
+ * way React Router tells its client to load the document again, which brings the tab onto the current app. A
+ * submission is lost with it, which a toast after the load tells.
  */
 export const legacyReactClientMiddleware: StartMiddleware = (event, next) => {
 	const url = new URL(event.request.url);
@@ -23,14 +26,19 @@ export const legacyReactClientMiddleware: StartMiddleware = (event, next) => {
 	}
 	if (!url.pathname.endsWith(DATA_SUFFIX)) return next();
 
-	return new Response(null, {
-		status: 204,
-		headers: {
-			[REDIRECT_HEADER]: legacyReloadTarget(event.request),
-			[RELOAD_DOCUMENT_HEADER]: "true",
-			"Cache-Control": "no-store",
-		},
+	const headers = new Headers({
+		[REDIRECT_HEADER]: legacyReloadTarget(event.request),
+		[RELOAD_DOCUMENT_HEADER]: "true",
+		"Cache-Control": "no-store",
 	});
+	if (event.request.method !== "GET") {
+		headers.set(
+			"Set-Cookie",
+			flashToastCookie({ message: UPDATED_MESSAGE, variant: "error" }),
+		);
+	}
+
+	return new Response(null, { status: 204, headers });
 };
 
 /**
