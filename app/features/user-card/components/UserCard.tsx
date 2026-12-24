@@ -686,6 +686,7 @@ function FriendRequestButton(props: {
 		if (!sent) return;
 
 		setHasSentRequest(true);
+		props.onFriendshipChange();
 		toastQueue.add(
 			{ message: t("user:card.friendRequestSent"), variant: "success" },
 			{ timeout: 5000 },
