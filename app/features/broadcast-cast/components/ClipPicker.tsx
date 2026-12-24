@@ -91,7 +91,7 @@ function ClipOption({
 				<span className={styles.title}>{broadcastClipTitle(t, clip)}</span>
 				<span className={styles.meta}>
 					{[
-						scannerClip?.stage
+						typeof scannerClip?.stage === "number"
 							? t(`game-misc:STAGE_${scannerClip.stage}`)
 							: null,
 						formatClock(clip.durationMs),
