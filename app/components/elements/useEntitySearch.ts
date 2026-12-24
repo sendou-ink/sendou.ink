@@ -41,12 +41,12 @@ export function useEntitySearch<TItem extends { id: number }, TData>(
 	args: UseEntitySearchArgs<TItem, TData>,
 ): EntitySearch<TItem> {
 	const [filterText, setFilterText] = createSignal("");
+	// a memo, so that the initial item refetched with the same id keeps the user's pick
+	const initialSelectedId = createMemo(() => args.initialSelectedId?.());
 	// a new preselected id selects it, its removal keeps the current selection
 	const [selectedKey, setSelectedKey] = createSignal<number | null>((prev) => {
-		const initialSelectedId = args.initialSelectedId?.();
-		return typeof initialSelectedId === "number"
-			? initialSelectedId
-			: (prev ?? null);
+		const id = initialSelectedId();
+		return typeof id === "number" ? id : (prev ?? null);
 	});
 	const [pickedItem, setPickedItem] = createSignal<TItem | null>(null);
 	const [isOpen, setIsOpen] = createSignal(false);
