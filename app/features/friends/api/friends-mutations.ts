@@ -7,6 +7,7 @@ import { resolveNotifications } from "~/features/notifications/core/resolve.serv
 import * as userCardFriendshipQueries from "~/features/user-card/api/user-card-friendship-queries";
 import * as userPageQueries from "~/features/user-page/api/user-page-queries";
 import { defineFormMutation, defineMutation } from "~/form/mutation.server";
+import { getFixedTForLanguage } from "~/modules/i18n/i18next.server";
 import { errorToast } from "~/utils/remix.server";
 import { id } from "~/utils/schema";
 import * as FriendRequests from "../core/FriendRequests.server";
@@ -32,7 +33,10 @@ export const sendFriendRequest = defineMutation(
 		const parsed = await v.safeParseAsync(sendFriendRequestSchemaServer, {
 			userId,
 		});
-		if (!parsed.success) errorToast(parsed.issues[0].message);
+		if (!parsed.success) {
+			const t = await getFixedTForLanguage("en-US", ["forms"]);
+			errorToast(t(parsed.issues[0].message as never));
+		}
 
 		await FriendRequests.send(user, userId);
 

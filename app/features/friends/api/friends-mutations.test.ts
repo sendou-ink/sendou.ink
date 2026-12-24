@@ -78,7 +78,7 @@ describe("sendFriendRequest", () => {
 			{ user: viewerId() },
 		);
 
-		assertResponseErrored(response, "forms:errors.userNotFound");
+		assertResponseErrored(response, "User not found");
 	});
 });
 
