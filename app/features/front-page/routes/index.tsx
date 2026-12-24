@@ -1,9 +1,8 @@
 import type { JSX } from "@solidjs/web";
 import { subMonths } from "date-fns";
-import { createMemo, For, Show } from "solid-js";
+import { createMemo, For, lazy, Show } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { Divider } from "~/components/Divider";
-import { SendouSwitch } from "~/components/elements/Switch";
 import { Image } from "~/components/Image";
 import { ArrowRightIcon } from "~/components/icons/ArrowRight";
 import { BSKYLikeIcon } from "~/components/icons/BSKYLike";
@@ -18,20 +17,12 @@ import { WeaponPoolBanner } from "~/components/WeaponPoolBanner";
 import { Config } from "~/config";
 import { useUser } from "~/features/auth/core/user";
 import { TournamentCard } from "~/features/calendar/components/TournamentCard";
-import * as feedQueries from "~/features/feed/api/feed-queries";
-import { Feed } from "~/features/feed/components/Feed";
-import type { FeedPageData } from "~/features/feed/core/FeedPage.server";
-import { feedSearchParams } from "~/features/feed/feed-search-params";
 import { PWAInstallBanner } from "~/features/front-page/components/PWAInstallBanner";
 import { SplatoonRotations } from "~/features/front-page/components/SplatoonRotations";
 import type * as Changelog from "~/features/front-page/core/Changelog.server";
 import { leaderboardsPage } from "~/features/leaderboards/leaderboards-urls";
 import * as Seasons from "~/features/mmr/core/Seasons";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import {
-	useLocationSearchParams,
-	useSearchParam,
-} from "~/modules/search-params/hooks";
 import styles from "~/styles/front.module.css";
 import { databaseTimestampToDate } from "~/utils/dates";
 import type { SendouRouteHandle } from "~/utils/remix.server";
@@ -47,21 +38,24 @@ import type { LeaderboardEntry } from "../api/front-page-queries";
 import * as queries from "../api/front-page-queries";
 
 export const handle: SendouRouteHandle = {
-	i18n: ["front", "game-misc", "art", "builds", "gear", "trophies"],
+	i18n: ["front", "game-misc"],
 };
 
+const FeedFrontPage = lazy(
+	() => import("~/features/feed/components/FeedFrontPage"),
+	{ export: "FeedFrontPage" },
+);
+
 export default function FrontPage() {
-	const searchParams = useLocationSearchParams(feedSearchParams);
-	const feed = createMemo(() =>
-		feedQueries.feedPage({
-			viewAs: searchParams().viewAs,
-			test: searchParams().test,
-		}),
-	);
+	const user = useUser();
+	const isFeedShown = () =>
+		Boolean(
+			user()?.roles.includes("FEED_TESTER") && user()?.preferences.newHomePage,
+		);
 
 	return (
 		<Show
-			when={feed()}
+			when={isFeedShown()}
 			fallback={
 				<Main class={styles.frontPageContainer}>
 					<LeagueBanner />
@@ -74,44 +68,8 @@ export default function FrontPage() {
 				</Main>
 			}
 		>
-			{(feedPage) => <FeedFrontPage data={feedPage()} />}
+			<FeedFrontPage />
 		</Show>
-	);
-}
-
-function FeedFrontPage(props: { data: FeedPageData }) {
-	const [test, setTest] = useSearchParam(feedSearchParams, "test");
-
-	return (
-		<Main bigger>
-			<Feed
-				data={props.data}
-				canViewAs
-				headerEnd={
-					<SendouSwitch
-						isSelected={test()}
-						onChange={(isSelected) =>
-							setTest(isSelected, { preventScrollReset: true })
-						}
-						size="small"
-					>
-						Test items
-					</SendouSwitch>
-				}
-				footer={
-					test() ? (
-						<p class="text-xs text-lighter">
-							Test items: every item type with matching rows in the database,
-							seen as {props.data.viewer.username} with {props.data.friendCount}{" "}
-							friends, falling back to anyone's rows when there are none for
-							them. Times are relative to shortly after the latest SendouQ
-							match. For production data run the dev server with
-							DB_PATH=db-sandbox.sqlite3 and VITE_PROD_MODE=true.
-						</p>
-					) : null
-				}
-			/>
-		</Main>
 	);
 }
 

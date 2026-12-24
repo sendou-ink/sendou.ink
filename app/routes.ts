@@ -125,11 +125,7 @@ export const routes = [
 		pattern: "/",
 		module: lazyModule(() => import("./features/front-page/routes/index.tsx")),
 		component: lazy(() => import("./features/front-page/routes/index.tsx")),
-		preload: ({ location }) => {
-			const { viewAs, test } = feedSearchParams.parse(
-				new URLSearchParams(location.search),
-			);
-			void feedQueries.feedPage({ viewAs, test });
+		preload: () => {
 			void frontPageQueries.showcaseTournaments();
 			void frontPageQueries.splatoonRotations();
 			void frontPageQueries.topLeaderboards();

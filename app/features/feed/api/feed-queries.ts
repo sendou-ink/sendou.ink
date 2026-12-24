@@ -1,6 +1,6 @@
 import { query } from "@solidjs/router";
 import * as v from "valibot";
-import { getUser, requireUser } from "~/features/auth/core/user.server";
+import { requireUser } from "~/features/auth/core/user.server";
 import { requireRole } from "~/modules/permissions/guards.server";
 import { badRequest, notFoundIfNullish } from "~/utils/remix.server";
 import * as FeedComments from "../core/FeedComments.server";
@@ -13,24 +13,16 @@ import { feedItemQuerySchema, feedQuerySchema } from "../feed-schemas";
 
 const MAX_MOCK_COMMENTERS = 8;
 
-/**
- * The viewer's feed, `null` for anyone but a feed tester who picked the new home page (the front page shows
- * its regular content instead). `viewAs` and `test` are the front page's search params.
- */
+/** The viewer's feed, for feed testers only. `viewAs` and `test` are the front page's search params. */
 export const feedPage = query(
 	async (args: v.InferOutput<typeof feedQuerySchema>) => {
 		"use server";
 		if (!v.is(feedQuerySchema, args)) badRequest();
 
-		const { viewAs, test } = args;
-		const user = getUser();
+		requireRole("FEED_TESTER");
+		const user = requireUser();
 
-		if (
-			!user?.roles.includes("FEED_TESTER") ||
-			!user.preferences?.newHomePage
-		) {
-			return null;
-		}
+		const { viewAs, test } = args;
 
 		return FeedPage.load({
 			viewerId: viewAs ?? user.id,
