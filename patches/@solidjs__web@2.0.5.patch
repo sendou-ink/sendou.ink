@@ -253,3 +253,69 @@ index 235911d5101a8a288e957046c6be8deeea0afc2f..a79fccf75fa0f4312523b03f5a91fb85
        }
        return;
      }
+diff --git a/dist/web.dev.js b/dist/web.dev.js
+index 665d751801fd86ad876d0e2854f5045952fdd12e..13a61738b5875602b20e7ca1b7953caeafd0e4cf 100644
+--- a/dist/web.dev.js
++++ b/dist/web.dev.js
+@@ -1555,7 +1555,8 @@ function gateHeadResource(props) {
+ function useHead(tags) {
+   initHeadRegistry();
+   const reg = {
+-    seq: -1,
++    // numbered at creation: a nested page's effect can run before its layout's
++    seq: ++headSeq,
+     tags: null,
+     node: null
+   };
+@@ -1605,7 +1606,6 @@ function useHead(tags) {
+       mountHeadResource(evaluated.resources[i].tag, evaluated.resources[i].props);
+     }
+     reg.tags = evaluated.replaceable;
+-    if (reg.seq < 0) reg.seq = ++headSeq;
+     if (headRegistrations.indexOf(reg) === -1) headRegistrations.push(reg);
+     scheduleHeadApply();
+     return () => {
+diff --git a/dist/web.js b/dist/web.js
+index a16778ef637c99612d0afb29215e06a835f13c43..589c277ddf44dbf8d9f3c6e19430ff3d47028ed8 100644
+--- a/dist/web.js
++++ b/dist/web.js
+@@ -1294,7 +1294,8 @@ function gateHeadResource(props) {
+ function useHead(tags) {
+   initHeadRegistry();
+   const reg = {
+-    seq: -1,
++    // numbered at creation: a nested page's effect can run before its layout's
++    seq: ++headSeq,
+     tags: null,
+     node: null
+   };
+@@ -1343,7 +1344,6 @@ function useHead(tags) {
+       mountHeadResource(evaluated.resources[i].tag, evaluated.resources[i].props);
+     }
+     reg.tags = evaluated.replaceable;
+-    if (reg.seq < 0) reg.seq = ++headSeq;
+     if (headRegistrations.indexOf(reg) === -1) headRegistrations.push(reg);
+     scheduleHeadApply();
+     return () => {
+diff --git a/dist/web.observe.js b/dist/web.observe.js
+index 8da8e08a667c67fc6db1dd5db0984960eb16624f..87f15e8c2e47bf8d179489e440b3b58fee69445b 100644
+--- a/dist/web.observe.js
++++ b/dist/web.observe.js
+@@ -1345,7 +1345,8 @@ function gateHeadResource(props) {
+ function useHead(tags) {
+   initHeadRegistry();
+   const reg = {
+-    seq: -1,
++    // numbered at creation: a nested page's effect can run before its layout's
++    seq: ++headSeq,
+     tags: null,
+     node: null
+   };
+@@ -1394,7 +1395,6 @@ function useHead(tags) {
+       mountHeadResource(evaluated.resources[i].tag, evaluated.resources[i].props);
+     }
+     reg.tags = evaluated.replaceable;
+-    if (reg.seq < 0) reg.seq = ++headSeq;
+     if (headRegistrations.indexOf(reg) === -1) headRegistrations.push(reg);
+     scheduleHeadApply();
+     return () => {
