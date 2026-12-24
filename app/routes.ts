@@ -1829,7 +1829,9 @@ export const routes = [
 				new URLSearchParams(location.search),
 			);
 			void leaderboardQueries.leaderboard(searchParams);
-			void leaderboardQueries.ownLeaderboardEntry(searchParams);
+			if (searchParams.type === "USER") {
+				void leaderboardQueries.ownLeaderboardEntry(searchParams.season);
+			}
 		},
 	}),
 	page({

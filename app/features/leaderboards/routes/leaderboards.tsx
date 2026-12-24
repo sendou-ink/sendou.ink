@@ -89,7 +89,9 @@ export default function LeaderboardsPage() {
 	const searchParams = useLocationSearchParams(leaderboardsSearchParams);
 	const data = createMemo(() => queries.leaderboard(searchParams()));
 	const ownEntryPeek = createMemo(() =>
-		queries.ownLeaderboardEntry(searchParams()),
+		searchParams().type === "USER"
+			? queries.ownLeaderboardEntry(searchParams().season)
+			: null,
 	);
 
 	useMetaTags(() => ({

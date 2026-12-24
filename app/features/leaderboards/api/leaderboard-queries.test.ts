@@ -64,13 +64,8 @@ describe("leaderboard", () => {
 });
 
 describe("ownLeaderboardEntry", () => {
-	const ownEntry = (
-		user: number | undefined,
-		type: "USER" | "USER-SHOOTERS" = "USER",
-	) =>
-		readQuery(() => queries.ownLeaderboardEntry({ type, season: null }), {
-			user,
-		});
+	const ownEntry = (user: number | undefined) =>
+		readQuery(() => queries.ownLeaderboardEntry(null), { user });
 
 	test("returns the entry of a viewer below the shown ones", async () => {
 		const data = await ownEntry(secondUserId());
@@ -87,7 +82,9 @@ describe("ownLeaderboardEntry", () => {
 		expect(await ownEntry(undefined)).toBeNull();
 	});
 
-	test("returns null for a weapon category", async () => {
-		expect(await ownEntry(secondUserId(), "USER-SHOOTERS")).toBeNull();
+	test("answers a season that is not a number with a 404", async () => {
+		await expect(
+			readQuery(() => queries.ownLeaderboardEntry("1" as never)),
+		).rejects.toMatchObject({ status: 404 });
 	});
 });

@@ -3,7 +3,6 @@ import { respond } from "@solidjs/web";
 import * as v from "valibot";
 import { getUser } from "~/features/auth/core/user.server";
 import * as LeaderboardRepository from "~/features/leaderboards/LeaderboardRepository.server";
-import * as Seasons from "~/features/mmr/core/Seasons";
 import type {
 	MainWeaponId,
 	RankedModeShort,
@@ -26,6 +25,7 @@ import {
 	type leaderboardsSearchParams,
 	leaderboardsSearchParamsSchema,
 } from "../leaderboards-search-params";
+import { shownSeason } from "../leaderboards-utils";
 
 export type LeaderboardData = Awaited<ReturnType<typeof leaderboard>>;
 
@@ -72,13 +72,16 @@ export const leaderboard = query(
 
 /** The viewer's entry on the user leaderboard, `null` when logged out, not on it or shown on the page anyway. */
 export const ownLeaderboardEntry = query(
-	async (searchParams: LeaderboardsSearchParams) => {
+	async (pickedSeason: LeaderboardsSearchParams["season"]) => {
 		"use server";
 
-		const { type, season } = parseSearchParams(searchParams);
+		const { season } = parseSearchParams({
+			type: "USER",
+			season: pickedSeason,
+		});
 
 		const user = getUser();
-		if (!user || type !== "USER") return null;
+		if (!user) return null;
 
 		return ownEntryPeek({
 			leaderboard: await cachedFullUserLeaderboard(season),
@@ -95,9 +98,7 @@ function parseSearchParams(searchParams: LeaderboardsSearchParams) {
 
 	return {
 		type: parsed.output.type,
-		season:
-			Seasons.allStarted().find((nth) => nth === parsed.output.season) ??
-			Seasons.currentOrPrevious()!.nth,
+		season: shownSeason(parsed.output.season),
 	};
 }
 
