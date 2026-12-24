@@ -518,7 +518,9 @@ export const editLobby = defineFormMutation(
 					lobbyPagePath(
 						notFoundIfNullish(await LobbyRepository.findById(lobby.id)),
 					),
-					{ revalidate: OWN_LOBBY_KEYS },
+					{
+						revalidate: [...OWN_LOBBY_KEYS, queries.lobbyForm.key],
+					},
 				);
 			},
 		),
