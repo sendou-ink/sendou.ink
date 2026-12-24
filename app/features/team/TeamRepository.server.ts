@@ -262,7 +262,7 @@ export function findResultPlacementsById(teamId: number) {
 		.execute();
 }
 
-/** Tournament results of the team. */
+/** Tournament results of the team, with the players of each who were not on the team at the time (`subs`). */
 export async function findResultsById(teamId: number) {
 	const rows = await db
 		.with("results", (cte) =>
@@ -348,7 +348,10 @@ export async function findResultsById(teamId: number) {
 
 	const members = await allMembersById(teamId);
 
-	return rows.map((row) => ({ ...row, subs: subsOfResult(row, members) }));
+	return rows.map(({ participants, ...row }) => ({
+		...row,
+		subs: subsOfResult({ participants, startsAt: row.startsAt }, members),
+	}));
 }
 
 // AllTeamMember rather than the TeamMemberWithSecondary view: subsOfResult needs past members too
