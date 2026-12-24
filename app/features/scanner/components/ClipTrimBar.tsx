@@ -12,7 +12,6 @@ import { toastQueue } from "~/components/elements/Toast";
 import { Download, Pause, Play } from "~/components/icons/lucide";
 import { createSeededSignal } from "~/hooks/seeded-signal";
 import { logger } from "~/utils/logger";
-import { clipFilmstrip } from "../capture/clip-trim";
 import styles from "./ClipTrimBar.module.css";
 
 const FILMSTRIP_FRAMES = 16;
@@ -296,12 +295,19 @@ function useFilmstrip(blob: Accessor<Blob>): Accessor<string[]> {
 	const [frames, setFrames] = createSignal<string[]>([]);
 	createEffect(blob, (currentBlob) => {
 		let stale = false;
-		void clipFilmstrip(currentBlob, {
-			count: FILMSTRIP_FRAMES,
-			height: FILMSTRIP_FRAME_HEIGHT,
-		}).then((next) => {
-			if (!stale) setFrames(next);
-		});
+		void import("../capture/video-tools")
+			.then(({ clipFilmstrip }) =>
+				clipFilmstrip(currentBlob, {
+					count: FILMSTRIP_FRAMES,
+					height: FILMSTRIP_FRAME_HEIGHT,
+				}),
+			)
+			.then(
+				(next) => {
+					if (!stale) setFrames(next);
+				},
+				() => {},
+			);
 		return () => {
 			stale = true;
 		};

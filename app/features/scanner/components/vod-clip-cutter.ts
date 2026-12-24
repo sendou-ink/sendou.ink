@@ -10,7 +10,6 @@ import { type Accessor, createMemo } from "solid-js";
 import { useExternalStore } from "~/hooks/useExternalStore";
 import { usePersistedState } from "~/modules/persisted-state/hooks";
 import * as PersistedState from "~/modules/persisted-state/persisted-state";
-import { extractVodClip, vodFrameThumbnail } from "../capture/vod-clips";
 import {
 	type ClipCriteria,
 	criteriaWindows,
@@ -167,6 +166,9 @@ async function cut(
 			return;
 		}
 		try {
+			const { extractVodClip, vodFrameThumbnail } = await import(
+				"../capture/video-tools"
+			);
 			const clip = await extractVodClip(file, {
 				start: window.start,
 				end: window.end,

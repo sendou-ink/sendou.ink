@@ -27,7 +27,6 @@ import { createSeededSignal } from "~/hooks/seeded-signal";
 import { downloadBlob } from "~/utils/download";
 import { formatDuration } from "~/utils/duration";
 import { muteClipMusic } from "../capture/clip-music";
-import { trimClip } from "../capture/clip-trim";
 import { clipTitle, modeLabel, stageLabel } from "../core/labels";
 import { deleteClip, loadClipBlob, type ScannerClip } from "../store/clips";
 import styles from "./ClipDialog.module.css";
@@ -188,6 +187,7 @@ export function ClipDialog(props: {
 								onCancel={() => setTrimmingClipId(null)}
 								onDownload={async (range) => {
 									const source = sourceBlob() ?? trim().blob;
+									const { trimClip } = await import("../capture/video-tools");
 									const trimmed = await trimClip(source, range);
 									downloadBlob(
 										clipFileName(props.clip).replace(

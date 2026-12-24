@@ -47,6 +47,11 @@ export function ScannerApp() {
 
 	onSettled(() => settleClipStore());
 
+	// ahead of its first use: a deploy during a long capture would take the chunk away
+	onSettled(() => {
+		void import("../capture/video-tools").catch(() => {});
+	});
+
 	// a file scan has no Cancel button: leaving the page is how it is stopped
 	onSettled(() => () => {
 		if (process.env.NODE_ENV === "development") {

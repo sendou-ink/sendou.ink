@@ -17,7 +17,6 @@ import * as R from "remeda";
 import type { Accessor } from "solid-js";
 import { useExternalStore } from "~/hooks/useExternalStore";
 import { formatDuration } from "~/utils/duration";
-import { openSeekScan, probeWebCodecs } from "../capture/vod-frames";
 import {
 	mergeScanTelemetry,
 	type ScanTelemetry,
@@ -336,6 +335,9 @@ export async function startVodScan(
 
 		const started = performance.now();
 
+		const { openSeekScan, probeWebCodecs } = await import(
+			"../capture/video-tools"
+		);
 		const probe = await probeWebCodecs(file);
 		if (abort.aborted) return;
 
