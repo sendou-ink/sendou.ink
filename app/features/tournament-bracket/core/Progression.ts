@@ -950,7 +950,8 @@ export function changedStartingBrackets(
  * Bracket order for standings: a participant's standing comes from the first bracket in this order they
  * are in. Finals first; a bracket always comes after every bracket it advances teams to, so teams it
  * eliminated end up below those that advanced. Underground brackets are omitted as they only break
- * ties within their source bracket, see `tiebrokenByUndergroundBrackets`. Considers the brackets
+ * ties within their source bracket, see `tiebrokenByUndergroundBrackets`, and so are the brackets that
+ * only get teams from them. Considers the brackets
  * reachable from `startingBracketIdx`, for tournaments with many starting brackets (divisions).
  */
 export function bracketIdxsForStandings(
@@ -964,18 +965,29 @@ export function bracketIdxsForStandings(
 
 	const ordered = destinationsFirstOrder(bracketsToConsider, progression);
 
-	return ordered.filter((bracketIdx) => {
+	const omitted = new Set<number>();
+	// sources first, so a bracket after an underground bracket finds it already omitted
+	for (const bracketIdx of ordered.toReversed()) {
 		const sources = progression[bracketIdx].sources;
 
-		if (!sources) return true;
+		if (!sources || sources.length === 0) continue;
 
-		return !sources.some(
+		const hasEliminatedTeams = sources.some(
 			(source) =>
 				(progression[source.bracketIdx].type === "double_elimination" ||
 					progression[source.bracketIdx].type === "single_elimination") &&
 				source.placements.some((placement) => placement < 0),
 		);
-	});
+
+		if (
+			hasEliminatedTeams ||
+			sources.every((source) => omitted.has(source.bracketIdx))
+		) {
+			omitted.add(bracketIdx);
+		}
+	}
+
+	return ordered.filter((bracketIdx) => !omitted.has(bracketIdx));
 }
 
 /**
