@@ -12,7 +12,7 @@ import * as MapNoteRepository from "../MapNoteRepository.server";
 import { saveMapNoteSchema } from "../map-notes-schemas";
 import * as queries from "./map-notes-queries";
 
-/** Saves a plan as the viewer's note (see `MapNote`), answering with its id. Refreshes nothing, the planner shows no notes. */
+/** Saves a plan as the viewer's note (see `MapNote`), answering with its id. */
 export const saveMapNote = defineMutation(
 	saveMapNoteSchema,
 	async ({ tabs: drafts, visibility }, { user }) => {
@@ -38,7 +38,7 @@ export const saveMapNote = defineMutation(
 		try {
 			const noteId = await MapNoteRepository.insertOwn(tabs, visibility);
 
-			return respond({ noteId }, { revalidate: [] });
+			return respond({ noteId }, { revalidate: [queries.mapNotes.key] });
 		} catch (error) {
 			if (error instanceof LimitReachedError) {
 				errorToast("You have reached the maximum number of notes");
