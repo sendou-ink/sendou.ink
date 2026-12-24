@@ -22,6 +22,7 @@ vi.mock("./api/user-card-queries", () => ({
 
 afterEach(() => {
 	userCardsServer.calls = [];
+	vi.restoreAllMocks();
 });
 
 describe("UserCardsProvider", () => {
@@ -44,6 +45,19 @@ describe("UserCardsProvider", () => {
 
 		await expect.poll(() => store.card(2)).toBeDefined();
 		expect(userCardsServer.calls).toEqual([[1], [2]]);
+	});
+
+	test("loads a card asked for again after a while anew, showing the old one meanwhile", async () => {
+		const store = await renderStore();
+		store.request([1]);
+		await expect.poll(() => store.card(1)).toBeDefined();
+		const loadedAt = Date.now();
+		vi.spyOn(Date, "now").mockReturnValue(loadedAt + 10 * 60 * 1000);
+
+		store.request([1]);
+
+		expect(store.card(1)).toBeDefined();
+		await expect.poll(() => userCardsServer.calls).toEqual([[1], [1]]);
 	});
 
 	test("refreshing a card not loaded in this tab loads nothing", async () => {

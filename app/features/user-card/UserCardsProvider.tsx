@@ -14,6 +14,7 @@ import { MAX_USER_CARDS_PER_CALL } from "./user-card-constants";
 import type { UserCardData } from "./user-card-types";
 
 const MAX_CARDS = 1000;
+const FRESH_MS = 5 * 60 * 1000;
 
 interface UserCardsStore {
 	/** The user's card once loaded, `undefined` before (and for an unknown user). */
@@ -21,8 +22,8 @@ interface UserCardsStore {
 	/** Whether the user's card is being fetched. */
 	isLoading: (userId: number) => boolean;
 	/**
-	 * Fetches the cards of `userIds` this tab hasn't loaded yet, in one call with the others asked
-	 * for in the same tick. Does nothing on the server, the cards are loaded once the page is on screen.
+	 * Fetches the cards of `userIds` this tab hasn't loaded in the last {@link FRESH_MS}, in one call with the
+	 * others asked for in the same tick. Does nothing on the server, the cards are loaded once the page is on screen.
 	 */
 	request: (userIds: number[]) => void;
 	/** Fetches the user's card again if this tab has loaded it, e.g. after the viewer changed their private note or edited their own card. */
@@ -39,8 +40,8 @@ const UserCardsStoreContext = createContext<UserCardsStore>({
 /**
  * Holds the user cards loaded in this tab, shared by every page and the chat, so a card loaded once shows at once
  * wherever the user appears next. A card is kept until the tab is reloaded (the oldest dropped past
- * {@link MAX_CARDS}), fetched again only after the viewer changed their private note or edited their own card. Cleared
- * when the viewer changes, the private notes in the cards being theirs.
+ * {@link MAX_CARDS}) and shown meanwhile when it is fetched again: asked for past {@link FRESH_MS}, or after the
+ * viewer changed it or their private note. Cleared when the viewer changes, the private notes in the cards being theirs.
  */
 export function UserCardsProvider(props: { children: JSX.Element }) {
 	const user = useUser();
@@ -106,12 +107,15 @@ export function UserCardsProvider(props: { children: JSX.Element }) {
 		}
 	};
 
+	const isFresh = (userId: number) =>
+		Date.now() - (loadedAt.get(userId) ?? 0) < FRESH_MS;
+
 	const queue = (userIds: number[], { force }: { force: boolean }) => {
 		if (isServer) return;
 
 		const wasEmpty = queued.size === 0;
 		for (const userId of userIds) {
-			if (!force && (loadedAt.has(userId) || inFlight.has(userId))) continue;
+			if (!force && (isFresh(userId) || inFlight.has(userId))) continue;
 
 			queued.add(userId);
 		}
