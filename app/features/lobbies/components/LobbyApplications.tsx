@@ -3,7 +3,7 @@ import { SendouButton } from "~/components/elements/Button";
 import { Check, X } from "~/components/icons/lucide";
 import { WeaponPool } from "~/components/match-page/WeaponPool";
 import { Table } from "~/components/Table";
-import { useMutation } from "~/hooks/useMutation";
+import { useKeyedMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import * as mutations from "../api/lobby-mutations";
 import { useLobbyView } from "../lobbies-hooks";
@@ -14,8 +14,8 @@ import { LobbyPlayer } from "./LobbyPlayer";
 export function LobbyApplications() {
 	const { t } = useTranslation(["lobbies", "common"]);
 	const { data, lobbyRef } = useLobbyView();
-	const approveApplication = useMutation(mutations.approveApplication);
-	const denyApplication = useMutation(mutations.denyApplication);
+	const approveApplication = useKeyedMutation(mutations.approveApplication);
+	const denyApplication = useKeyedMutation(mutations.denyApplication);
 
 	return (
 		<Show when={data().lobby.applications.length > 0}>
@@ -53,11 +53,14 @@ export function LobbyApplications() {
 												size="small"
 												icon={<Check />}
 												onClick={() =>
-													approveApplication({
+													approveApplication(application().id, {
 														...lobbyRef(),
 														userId: application().id,
 													})
 												}
+												isPending={approveApplication.isPendingFor(
+													application().id,
+												)}
 												testId={`lobby-accept-application-${application().id}`}
 											>
 												{t("common:actions.accept")}
@@ -67,11 +70,14 @@ export function LobbyApplications() {
 												variant="outlined-destructive"
 												icon={<X />}
 												onClick={() =>
-													denyApplication({
+													denyApplication(application().id, {
 														...lobbyRef(),
 														userId: application().id,
 													})
 												}
+												isPending={denyApplication.isPendingFor(
+													application().id,
+												)}
 												testId={`lobby-decline-application-${application().id}`}
 											>
 												{t("common:actions.decline")}
