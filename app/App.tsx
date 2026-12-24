@@ -66,6 +66,7 @@ import { UnsavedChangesGuard } from "./form/UnsavedChangesGuard";
 import { ServerIntlProvider } from "./hooks/intl/ServerIntl";
 import { useDocumentLoadOnMissingChunk } from "./hooks/useDocumentLoadOnMissingChunk";
 import { useHydrated } from "./hooks/useHydrated";
+import { useKnownScrollPosition } from "./hooks/useKnownScrollPosition";
 import { useMetaTags } from "./hooks/useMetaTags";
 import { pendingMutations } from "./hooks/useMutation";
 import { useReloadOnStaleBuild } from "./hooks/useReloadOnNewDeploy";
@@ -123,6 +124,7 @@ export default function App() {
 function Root(props: { children: JSX.Element }) {
 	useDocumentNavigation(routes, resourcePatterns);
 	useDocumentLoadOnMissingChunk();
+	useKnownScrollPosition();
 	const pickedLanguages = useLocationSearchParams(languageSearchParams);
 	const viewer = useRootQuery(() => rootQueries.viewer());
 	const sitePreferences = useRootQuery(() =>
