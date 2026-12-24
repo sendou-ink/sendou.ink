@@ -8,15 +8,15 @@ export const handle: SendouRouteHandle = {
 	i18n: ["tournament", "calendar"],
 	breadcrumb: async ({ match }) => {
 		// the page shows the query's error (a missing or hidden tournament), the breadcrumb just leaves it out
-		const data = await Promise.all([
-			queries.tournamentLayout(match.params.id as string),
-			queries.tournamentBracketsState(match.params.id as string),
-		]).catch(() => null);
-		if (!data) return;
+		const id = match.params.id as string;
+		const [layout, bracketsMeta] = await Promise.all([
+			queries.tournamentLayout(id).catch(() => null),
+			queries.tournamentBracketsState(id).catch(() => null),
+		]);
+		if (!layout || !bracketsMeta) return;
 
-		const [{ tournament: layoutTournament }, bracketsMeta] = data;
 		const { ctx, status } = new Tournament({
-			ctx: layoutTournament.ctx,
+			ctx: layout.tournament.ctx,
 			bracketsMeta,
 		});
 
