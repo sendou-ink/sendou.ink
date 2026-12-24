@@ -247,7 +247,7 @@ function Board(props: { data: queries.TournamentStationsBoardData }) {
 	};
 
 	const settleMove = () => {
-		if (!isMoveUnsettled || drag || state() !== "idle") return;
+		if (!isMoveUnsettled || drag) return;
 
 		isMoveUnsettled = false;
 		setOptimistic(null);
@@ -481,7 +481,7 @@ function Board(props: { data: queries.TournamentStationsBoardData }) {
 				finalOverId === null ? null : String(finalOverId),
 			),
 		);
-		settleMove();
+		if (state() === "idle") settleMove();
 		handleDragEnd(current, finalOverId);
 	};
 
@@ -817,7 +817,8 @@ function Board(props: { data: queries.TournamentStationsBoardData }) {
 				submitButtonText={t("tournament:stations.board.takeOffStream.submit")}
 				isOpen={isConfirmOpen()}
 				onOpenChange={(isOpen) => {
-					if (isOpen) return;
+					// confirming has closed it already, only cancelling puts the match back
+					if (isOpen || !isConfirmOpen()) return;
 
 					setIsConfirmOpen(false);
 					setOptimistic(null);
@@ -826,7 +827,7 @@ function Board(props: { data: queries.TournamentStationsBoardData }) {
 					const pendingMove = unconfirmedMove();
 					if (!pendingMove) return;
 
-					// closing the dialog put the match back, as cancelling does
+					setIsConfirmOpen(false);
 					setLanes(pendingMove.lanes);
 					void moveBoardMatch({
 						tournamentId: tournament().ctx.id,
