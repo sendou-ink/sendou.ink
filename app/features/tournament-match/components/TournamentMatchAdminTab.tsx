@@ -85,6 +85,7 @@ export function TournamentMatchAdminTab(props: { data: TournamentMatchData }) {
 				{castSectionVisible() ? (
 					<AdminCastSection
 						matchId={props.data.match.id}
+						matchStatus={props.data.match.status}
 						streamStation={props.data.streamStation}
 					/>
 				) : null}
@@ -135,6 +136,7 @@ function AdminScheduleSection(props: {
 
 function AdminCastSection(props: {
 	matchId: number;
+	matchStatus: TournamentMatchData["match"]["status"];
 	streamStation: TournamentMatchData["streamStation"];
 }) {
 	const { t } = useTranslation(["tournament"]);
@@ -251,7 +253,8 @@ function AdminCastSection(props: {
 								<div class={styles.lockRow}>
 									{!currentEntry().isOnStream &&
 									currentEntry().status !== "FLAGGED" &&
-									currentEntry().status !== "WAITING_FOR_TEAMS" &&
+									// not the entry's: a broadcast of the match's teams becoming known leaves the layout as it was
+									props.matchStatus !== "PENDING" &&
 									!props.streamStation ? (
 										<SendouButton
 											size="small"
