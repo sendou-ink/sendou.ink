@@ -36,6 +36,7 @@ import { ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import type { DayMonthYear } from "~/utils/schema";
 import { CALENDAR_PAGE, LAN_MAP_PAGE, navIconUrl } from "~/utils/urls";
+import { whenAttached } from "~/utils/when-attached";
 import type { CalendarWeekData } from "../api/calendar-queries";
 import * as queries from "../api/calendar-queries";
 import { FiltersBar } from "../components/FiltersBar";
@@ -240,9 +241,16 @@ function ColumnsContainer(props: { children: JSX.Element }) {
 	let container!: HTMLDivElement;
 
 	onSettled(() => {
-		scrollTodayToCenter(container);
+		const cancelScroll = whenAttached(
+			() => container,
+			() => scrollTodayToCenter(container),
+		);
+		const stopDragging = dragToScroll(container);
 
-		return dragToScroll(container);
+		return () => {
+			cancelScroll();
+			stopDragging();
+		};
 	});
 
 	return (
