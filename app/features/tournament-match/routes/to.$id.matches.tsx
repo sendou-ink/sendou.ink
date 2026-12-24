@@ -12,6 +12,7 @@ import {
 } from "~/components/elements/Tabs";
 import { Tv } from "~/components/icons/lucide";
 import { LocaleTime } from "~/components/LocaleTime";
+import { useLiveQueries } from "~/features/chat/chat-hooks";
 import { useTournament } from "~/features/tournament/tournament-context";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import {
@@ -49,6 +50,8 @@ export default function TournamentMatchesPage(
 	const data = createMemo(() =>
 		queries.tournamentMatches(props.params.id, locationParams().division),
 	);
+
+	useLiveQueries([queries.tournamentMatches.key]);
 
 	const isTab = (value: unknown): value is TournamentMatchesTab =>
 		TOURNAMENT_MATCHES_TABS.some((candidate) => candidate === value);
