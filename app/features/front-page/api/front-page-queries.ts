@@ -5,8 +5,10 @@ import { hoursToMilliseconds } from "date-fns";
 import type { Tables } from "~/db/tables";
 import { getUser } from "~/features/auth/core/user.server";
 import * as Changelog from "~/features/front-page/core/Changelog.server";
-import { cachedFullUserLeaderboard } from "~/features/leaderboards/core/leaderboards.server";
-import * as LeaderboardRepository from "~/features/leaderboards/LeaderboardRepository.server";
+import {
+	cachedFullUserLeaderboard,
+	cachedTeamLeaderboard,
+} from "~/features/leaderboards/core/leaderboards.server";
 import * as MatchProfileRepository from "~/features/match-profile/MatchProfileRepository.server";
 import * as Seasons from "~/features/mmr/core/Seasons";
 import * as SplatoonRotationRepository from "~/features/splatoon-rotations/SplatoonRotationRepository.server";
@@ -51,7 +53,7 @@ export const latestChangelog = query(async () => {
 export const topLeaderboards = query(async () => {
 	"use server";
 
-	return respond(await cachedLeaderboards(), {
+	return respond(await currentTopLeaderboards(), {
 		headers: { "Cache-Control": FRONT_PAGE_CACHE_CONTROL },
 	});
 }, "topLeaderboards");
@@ -88,48 +90,40 @@ export interface LeaderboardEntry {
 
 const ENTRIES_PER_LEADERBOARD = 5;
 
-function cachedLeaderboards(): Promise<{
+async function currentTopLeaderboards(): Promise<{
 	user: LeaderboardEntry[];
 	team: LeaderboardEntry[];
 }> {
-	return cachified({
-		key: "front-leaderboard",
-		cache,
-		ttl: ttl(hoursToMilliseconds(1)),
-		staleWhileRevalidate: ttl(hoursToMilliseconds(2)),
-		async getFreshValue() {
-			const season = Seasons.currentOrPrevious()?.nth ?? 1;
+	const season = Seasons.currentOrPrevious()?.nth ?? 1;
 
-			const team = await LeaderboardRepository.findTeamLeaderboardBySeason({
-				season,
-				onlyOneEntryPerUser: true,
-			});
-			const user = await cachedFullUserLeaderboard(season);
-
-			return {
-				user: user.slice(0, ENTRIES_PER_LEADERBOARD).map((entry) => ({
-					power: entry.power,
-					name: entry.username,
-					url: userPage(entry),
-					avatarUrl: entry.avatar ? avatarUrl(entry.avatar, "sm") : null,
-				})),
-				team: team
-					.filter((entry) => entry.team && entry.placementRank !== null)
-					.slice(0, ENTRIES_PER_LEADERBOARD)
-					.map((entry) => {
-						const entryTeam = entry.team as Pick<
-							Tables["Team"],
-							"id" | "name" | "customUrl"
-						> & { avatarUrl: string | null };
-
-						return {
-							power: entry.power,
-							name: entryTeam.name,
-							url: teamPage(entryTeam.customUrl),
-							avatarUrl: entryTeam.avatarUrl,
-						};
-					}),
-			};
-		},
+	const user = await cachedFullUserLeaderboard(season);
+	const team = await cachedTeamLeaderboard({
+		season,
+		onlyOneEntryPerUser: true,
 	});
+
+	return {
+		user: user.slice(0, ENTRIES_PER_LEADERBOARD).map((entry) => ({
+			power: entry.power,
+			name: entry.username,
+			url: userPage(entry),
+			avatarUrl: entry.avatar ? avatarUrl(entry.avatar, "sm") : null,
+		})),
+		team: team
+			.filter((entry) => entry.team && entry.placementRank !== null)
+			.slice(0, ENTRIES_PER_LEADERBOARD)
+			.map((entry) => {
+				const entryTeam = entry.team as Pick<
+					Tables["Team"],
+					"id" | "name" | "customUrl"
+				> & { avatarUrl: string | null };
+
+				return {
+					power: entry.power,
+					name: entryTeam.name,
+					url: teamPage(entryTeam.customUrl),
+					avatarUrl: entryTeam.avatarUrl,
+				};
+			}),
+	};
 }
