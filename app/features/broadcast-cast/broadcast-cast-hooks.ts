@@ -5,6 +5,7 @@ import {
 	createEffect,
 	createMemo,
 	createSignal,
+	onFlush,
 	useContext,
 } from "solid-js";
 import { toastQueue } from "~/components/elements/Toast";
@@ -154,7 +155,8 @@ export function useVolumeFader(options: {
 	};
 
 	const change = (newVolume: number) => {
-		setDraft({ volume: newVolume, isReleased: false });
+		// shown now, not once the save has landed
+		onFlush(() => setDraft({ volume: newVolume, isReleased: false }));
 
 		const sinceLastSave = Date.now() - lastSaveAt;
 		if (sinceLastSave >= BROADCAST_VOLUME_SAVE_INTERVAL_MS) {
@@ -174,7 +176,7 @@ export function useVolumeFader(options: {
 
 		if (pendingSave) saveNow(current.volume);
 		const released = { ...current, isReleased: true };
-		setDraft(released);
+		onFlush(() => setDraft(released));
 		// a save that never comes back (or a volume changed by someone else since) shows the saved volume after all
 		setTimeout(
 			() => setDraft((latest) => (latest === released ? null : latest)),

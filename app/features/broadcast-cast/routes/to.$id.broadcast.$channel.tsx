@@ -9,6 +9,7 @@ import {
 	createSignal,
 	For,
 	Match,
+	onFlush,
 	onSettled,
 	Show,
 	Switch,
@@ -175,6 +176,7 @@ import { ClipPicker } from "../components/ClipPicker";
 import { MusicControls, MusicLibraryPanel } from "../components/MusicDashboard";
 import { ObsCaptureCardField } from "../components/ObsCaptureCardField";
 import { ScenePicker, useSceneHotkeys } from "../components/ScenePicker";
+import { SetSceneButton } from "../components/SetSceneButton";
 import { TakeButton, takeFields, useTakePress } from "../components/TakeButton";
 import * as BracketFocus from "../core/BracketFocus";
 import * as CastChannel from "../core/CastChannel";
@@ -320,9 +322,10 @@ function BroadcastDashboard() {
 				return;
 			case "queueItem":
 				if (key.nextItemId === null) {
-					addToQueue({});
 					// the item queued gets the id after the last one given
-					setSelectedItemId(state().lastItemId + 1);
+					const queuedItemId = state().lastItemId + 1;
+					onFlush(() => setSelectedItemId(queuedItemId));
+					addToQueue({});
 				} else {
 					setSelectedItemId(key.nextItemId);
 				}
@@ -1450,7 +1453,8 @@ function Queue(props: {
 
 	const endDrag = () => {
 		const current = drag();
-		setDrag(null);
+		// dropped now, not once the move has been saved
+		onFlush(() => setDrag(null));
 		if (!current) return;
 
 		const over = staged()[current.overIndex];
@@ -1463,7 +1467,8 @@ function Queue(props: {
 		if (!over || over.id === current.itemId) return;
 
 		const toIndex = current.overIndex;
-		setMove({ state: props.state, itemId: current.itemId, toIndex });
+		const newMove = { state: props.state, itemId: current.itemId, toIndex };
+		onFlush(() => setMove(newMove));
 		moveInQueue({ itemId: current.itemId, toIndex });
 	};
 
@@ -1575,9 +1580,10 @@ function Queue(props: {
 				icon={<Plus />}
 				class={styles.queueAdd}
 				onClick={() => {
-					addToQueue({});
 					// the item queued gets the id after the last one given
-					props.onSelect(props.state.lastItemId + 1);
+					const queuedItemId = props.state.lastItemId + 1;
+					onFlush(() => props.onSelect(queuedItemId));
+					addToQueue({});
 				}}
 				title={t("broadcast:dashboard.queue.add")}
 				aria-label={t("broadcast:dashboard.queue.add")}
@@ -1861,17 +1867,6 @@ function SceneEditor(props: {
 	scannerClips: ScannerClip[] | null;
 }) {
 	const { t } = useTranslation(["broadcast"]);
-	const setScene = useCastMutation(mutations.setScene);
-	const [pendingScene, setPendingScene] = createSignal<CastScene | null>(null);
-
-	const selectScene = async (scene: CastScene) => {
-		setPendingScene(scene);
-		try {
-			await setScene({ itemId: props.selected.id, scene });
-		} finally {
-			setPendingScene(null);
-		}
-	};
 
 	return (
 		<div class={styles.editor}>
@@ -1881,20 +1876,14 @@ function SceneEditor(props: {
 					liveScene={props.state.live.scene}
 					isDisabled={(scene) => isSceneMissingMatch(props.state, scene)}
 					renderTile={(scene, tile) => (
-						<SendouButton
+						<SetSceneButton
+							itemId={props.selected.id}
+							scene={scene}
 							class={tile.class}
 							isDisabled={tile.isDisabled}
-							title={
-								tile.isDisabled
-									? t("broadcast:dashboard.needsMatch")
-									: undefined
-							}
-							testId={`broadcast-scene-${scene}`}
-							isPending={pendingScene() === scene}
-							onClick={() => void selectScene(scene)}
 						>
 							{tile.children}
-						</SendouButton>
+						</SetSceneButton>
 					)}
 				/>
 				{props.state.match ? null : (

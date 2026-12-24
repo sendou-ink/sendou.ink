@@ -2,6 +2,7 @@ import { describe, expect, test, vi } from "vitest";
 import { page } from "vitest/browser";
 import * as AudioFeeds from "~/features/broadcast/core/AudioFeeds";
 import { render } from "~/utils/test-render";
+import { setCasterVolume } from "../api/broadcast-cast-mutations";
 import type { BroadcastCaster } from "../broadcast-cast-types";
 import { CastChannelWrapper } from "../tests/CastChannelWrapper";
 import { CasterFeedsHealth, CasterMixer } from "./CasterMixer";
@@ -76,6 +77,20 @@ describe("CasterMixer", () => {
 		await expect
 			.element(page.getByTestId("broadcast-caster-volume-1"))
 			.toHaveValue("80");
+	});
+
+	test("shows the volume a fader is moved to while it is being saved", async () => {
+		vi.mocked(setCasterVolume).mockReturnValue(new Promise(() => {}));
+		await renderMixer(AudioFeeds.createStore());
+		const fader = page.getByTestId("broadcast-caster-volume-1");
+		const strip = page.getByTestId("broadcast-caster-strip-1");
+
+		await fader.fill("60");
+		await expect.element(strip).toHaveTextContent("60%");
+
+		await fader.fill("40");
+		await expect.element(strip).toHaveTextContent("40%");
+		expect(setCasterVolume).toHaveBeenCalled();
 	});
 
 	test("tells no OBS hears the casters while none reports them", async () => {
