@@ -2,6 +2,7 @@ import type { RouteProps } from "@solidjs/router";
 import { createEffect, createMemo, createSignal, Show } from "solid-js";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
 import { SendouDialog } from "~/components/elements/Dialog";
+import { toastQueue } from "~/components/elements/Toast";
 import { ArrowLeft, Import, UserPlus } from "~/components/icons/lucide";
 import { Label } from "~/components/Label";
 import { useUser } from "~/features/auth/core/user";
@@ -577,6 +578,7 @@ function ImportTeamFields(props: {
 }) {
 	const form = useFormFieldContext();
 	const [teams, setTeams] = createSignal<ImportableTeam[]>([]);
+	let pickedTournamentId: number | undefined;
 
 	// the non-clearable native select shows the first option, so keep the form value in sync:
 	// default to the first team, reset when the loaded teams change
@@ -620,12 +622,24 @@ function ImportTeamFields(props: {
 						onTournamentSelected: (tournament) => {
 							if (!tournament) return;
 
+							pickedTournamentId = tournament.id;
 							void queries
 								.tournamentImportableTeams(
 									String(props.currentTournamentId),
 									tournament.id,
 								)
-								.then((data) => setTeams(data.teams));
+								.then(
+									(data) => {
+										if (pickedTournamentId === tournament.id) {
+											setTeams(data.teams);
+										}
+									},
+									() =>
+										toastQueue.add({
+											message: "Couldn't load the teams. Try again in a moment",
+											variant: "error",
+										}),
+								);
 						},
 					} satisfies TournamentSearchFieldOptions
 				}

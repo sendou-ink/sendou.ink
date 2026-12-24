@@ -9,6 +9,8 @@ import TournamentAdminRegistrationPage from "./to.$id.admin.registration.$tid";
 const registrationMock = vi.hoisted(() => ({
 	actionCallCount: 0,
 	data: { team: null } as { team: unknown },
+	importableTeams: (_fromTournamentId: number): Promise<unknown> =>
+		Promise.resolve({ teams: [] }),
 }));
 
 vi.mock("../api/tournament-admin-mutations", () => ({
@@ -18,12 +20,29 @@ vi.mock("../api/tournament-admin-mutations", () => ({
 }));
 vi.mock("../api/tournament-admin-queries", () => ({
 	tournamentAdminRegistration: async () => registrationMock.data,
-	tournamentImportableTeams: async () => ({ teams: [] }),
+	tournamentImportableTeams: (
+		_tournamentId: string,
+		fromTournamentId: number,
+	) => registrationMock.importableTeams(fromTournamentId),
 }));
 
 vi.mock("~/features/search/api/search-queries", () => ({
 	search: async ({ query }: { query: string }) => searchResponse(query),
 }));
+
+vi.mock("~/features/tournament/api/tournament-search-queries", () => ({
+	tournamentSearch: async ({ query }: { query: string }) => ({
+		query,
+		tournaments: SEARCHABLE_TOURNAMENTS.filter(
+			({ id, name }) => String(id) === query || name === query,
+		),
+	}),
+}));
+
+const SEARCHABLE_TOURNAMENTS = [
+	{ id: 100, name: "Slow Cup", logoUrl: "/test.avif", startsAt: new Date(0) },
+	{ id: 200, name: "Fast Cup", logoUrl: "/test.avif", startsAt: new Date(0) },
+];
 
 const tournament = {
 	ctx: { id: 1, settings: { requireInGameNames: false } },
@@ -343,6 +362,59 @@ describe("tournament admin registration - players without an account", () => {
 			.element(
 				screen.getByRole("button", { name: "Add player without account" }),
 			)
+			.not.toBeInTheDocument();
+	});
+});
+
+describe("tournament admin registration - importing a team", () => {
+	const importableTeam = (id: number, name: string) => ({
+		id,
+		name,
+		avatarImgId: null,
+		pickupAvatarUrl: null,
+		linkedTeam: null,
+		members: [],
+		mapPool: null,
+	});
+
+	test("lists the teams of the tournament picked last, whichever answers last", async () => {
+		registrationMock.data = { team: null };
+		const slowAnswer = Promise.withResolvers<unknown>();
+		registrationMock.importableTeams = (fromTournamentId) =>
+			fromTournamentId === 100
+				? slowAnswer.promise
+				: Promise.resolve({ teams: [importableTeam(2, "Fast Team")] });
+
+		const screen = await renderPage();
+		await screen.getByRole("button", { name: "Import team" }).click();
+
+		const pickTournament = async (name: string) => {
+			await userEvent.click(
+				screen.getByRole("button", { name: "Tournament search" }),
+			);
+			await userEvent.fill(
+				screen.getByTestId("tournament-search-input").element(),
+				name,
+			);
+			await screen
+				.getByTestId("tournament-search-item")
+				.filter({ hasText: name })
+				.click();
+		};
+		await pickTournament("Slow Cup");
+		await pickTournament("Fast Cup");
+		await expect
+			.element(screen.getByRole("option", { name: "Fast Team" }))
+			.toBeInTheDocument();
+
+		slowAnswer.resolve({ teams: [importableTeam(1, "Slow Team")] });
+		await new Promise((resolve) => setTimeout(resolve, 50));
+
+		await expect
+			.element(screen.getByRole("option", { name: "Fast Team" }))
+			.toBeInTheDocument();
+		await expect
+			.element(screen.getByRole("option", { name: "Slow Team" }))
 			.not.toBeInTheDocument();
 	});
 });
