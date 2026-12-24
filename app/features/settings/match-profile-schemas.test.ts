@@ -42,4 +42,32 @@ describe("mapModePreferencesValueSchema", () => {
 		expect(result.modes).toEqual([{ mode: "TC", preference: "AVOID" }]);
 		expect(result.pool).toEqual([]);
 	});
+
+	test.each([
+		{
+			why: "a mode twice in the preferences",
+			modes: [
+				{ mode: "SZ", preference: "PREFER" },
+				{ mode: "SZ", preference: "AVOID" },
+			],
+			pool: [],
+		},
+		{
+			why: "a mode's pool twice",
+			modes: [],
+			pool: [
+				{ mode: "SZ", stages: [1] },
+				{ mode: "SZ", stages: [1] },
+			],
+		},
+		{
+			why: "a stage twice in a pool",
+			modes: [],
+			pool: [{ mode: "SZ", stages: [1, 1] }],
+		},
+	])("refuses $why", ({ modes, pool }) => {
+		expect(
+			v.safeParse(mapModePreferencesValueSchema, { modes, pool }).success,
+		).toBe(false);
+	});
 });

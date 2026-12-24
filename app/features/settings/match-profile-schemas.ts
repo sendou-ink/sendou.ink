@@ -7,7 +7,7 @@ import {
 	weaponPool,
 } from "~/form/fields";
 import { languagesUnified } from "~/modules/i18n/config";
-import { modeShort, stageId } from "~/utils/schema";
+import { modeShort, noDuplicates, stageId } from "~/utils/schema";
 import {
 	AMOUNT_OF_MAPS_IN_POOL_PER_MODE,
 	MATCH_PROFILE_WEAPON_POOL_MAX_SIZE,
@@ -22,15 +22,22 @@ const preferenceSchema = v.optional(v.picklist(["AVOID", "PREFER"]));
 
 export const mapModePreferencesValueSchema = v.pipe(
 	v.object({
-		modes: v.array(v.object({ mode: modeShort, preference: preferenceSchema })),
-		pool: v.array(
-			v.object({
-				stages: v.pipe(
-					v.array(stageId),
-					v.maxLength(AMOUNT_OF_MAPS_IN_POOL_PER_MODE),
-				),
-				mode: modeShort,
-			}),
+		modes: v.pipe(
+			v.array(v.object({ mode: modeShort, preference: preferenceSchema })),
+			v.check((modes) => noDuplicates(modes.map(({ mode }) => mode))),
+		),
+		pool: v.pipe(
+			v.array(
+				v.object({
+					stages: v.pipe(
+						v.array(stageId),
+						v.maxLength(AMOUNT_OF_MAPS_IN_POOL_PER_MODE),
+						v.check((stages) => noDuplicates(stages)),
+					),
+					mode: modeShort,
+				}),
+			),
+			v.check((pool) => noDuplicates(pool.map(({ mode }) => mode))),
 		),
 	}),
 	// avoided modes' pools stay in client state (restorable on un-avoid) but must not persist
