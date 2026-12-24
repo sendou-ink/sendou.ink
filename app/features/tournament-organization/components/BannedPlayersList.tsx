@@ -22,11 +22,9 @@ export function BannedUsersList(props: {
 	const unban = useMutation(mutations.unbanUser);
 
 	const bannedUsersKey = () =>
-		(props.bannedUsers ?? [])
-			.map((u) => [u.id, u.privateNote].join("-"))
-			.join(",");
+		props.bannedUsers.map((u) => [u.id, u.updatedAt].join("-")).join(",");
 
-	// a new key remounts the modal, resetting its form after a ban
+	// a new key remounts the modal, closing it and resetting its form after a ban or a changed one
 	const banPlayerButton = () => (
 		<div class={styles.banPlayerButton}>
 			<For each={[bannedUsersKey()]}>
