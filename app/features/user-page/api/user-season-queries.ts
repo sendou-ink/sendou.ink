@@ -1,4 +1,6 @@
 import { query } from "@solidjs/router";
+import { respond } from "@solidjs/web";
+import * as v from "valibot";
 import * as ModAuditLogRepository from "~/features/admin/ModAuditLogRepository.server";
 import { requireUser } from "~/features/auth/core/user.server";
 import * as SeasonSummary from "~/features/img-export/core/SeasonSummary";
@@ -26,7 +28,11 @@ import { badRequest, forbidden } from "~/utils/remix.server";
 import { avatarUrl } from "~/utils/urls";
 import * as SeasonPlayerActivity from "../core/SeasonPlayerActivity";
 import * as UserRepository from "../UserRepository.server";
-import type { SeasonResultSource } from "../user-page-constants";
+import {
+	type SeasonResultSource,
+	WEAPON_USAGE_CACHE_CONTROL,
+} from "../user-page-constants";
+import { weaponUsageQuerySchema } from "../user-page-schemas";
 import type {
 	userSeasonResultsSearchParams,
 	userSeasonsSearchParams,
@@ -209,6 +215,20 @@ export const userSeasonStats = query(
 		};
 	},
 	"userSeasonStats",
+);
+
+/** How often the user and their mates and opponents used each weapon on the stage and mode during the season. */
+export const weaponUsage = query(
+	async (args: v.InferOutput<typeof weaponUsageQuerySchema>) => {
+		"use server";
+		if (!v.is(weaponUsageQuerySchema, args)) badRequest();
+
+		return respond(
+			await ReportedWeaponRepository.findAllWeaponUsageStats(args),
+			{ headers: { "Cache-Control": WEAPON_USAGE_CACHE_CONTROL } },
+		);
+	},
+	"weaponUsage",
 );
 
 /** What the user's season summary graphic shows, for the viewers allowed to export it (see `SeasonSummary.canExportSeasonSummary`). */

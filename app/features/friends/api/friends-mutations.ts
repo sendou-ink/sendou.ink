@@ -4,6 +4,7 @@ import { reload, respond } from "@solidjs/web";
 import * as v from "valibot";
 import * as rootQueries from "~/features/layout/api/root-queries";
 import { resolveNotifications } from "~/features/notifications/core/resolve.server";
+import * as sqQueries from "~/features/sendouq/api/q-queries";
 import * as userCardFriendshipQueries from "~/features/user-card/api/user-card-friendship-queries";
 import * as userPageQueries from "~/features/user-page/api/user-page-queries";
 import { defineFormMutation, defineMutation } from "~/form/mutation.server";
@@ -136,11 +137,12 @@ function friendRequestKeys() {
 	];
 }
 
-// the sidebar of every page lists the friends too, as does a widget of the user page
+// the sidebar of every page lists the friends too, as do a widget of the user page and the picker of SendouQ group members
 function friendListKeys() {
 	return [
 		queries.friendsPage.key,
 		rootQueries.layoutData.key,
 		userPageQueries.userWidgets.key,
+		sqQueries.friendsForAdding.key,
 	];
 }

@@ -101,12 +101,6 @@ export const resourceRoutes: Record<ResourcePattern, ResourceRouteEntry> = {
 	"/broadcast/scanner": {
 		load: () => import("./features/broadcast-cast/routes/broadcast.scanner"),
 	},
-	"/friends-for-adding": {
-		load: () => import("./features/sendouq/routes/friends-for-adding"),
-	},
-	"/weapon-usage": {
-		load: () => import("./features/sendouq/routes/weapon-usage"),
-	},
 	"/api/chat/rooms": {
 		load: () => import("./features/chat/routes/api.chat.rooms"),
 	},

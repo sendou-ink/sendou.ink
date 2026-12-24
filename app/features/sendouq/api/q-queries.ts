@@ -196,6 +196,15 @@ export const sqPreparing = query(async () => {
 	};
 }, "sqPreparing");
 
+/** Who the viewer could add to their group: their friends and the members of their teams. */
+export const friendsForAdding = query(async () => {
+	"use server";
+
+	const user = requireUser();
+
+	return SQGroupRepository.findFriendsAndTeammates(user.id);
+}, "friendsForAdding");
+
 /**
  * The `/q/ready` page: the viewer's group's ready check, who of the group is ready and how many of the opponents
  * are (who they are is only revealed once the match is created). Asking for it is what resolves a check that ran

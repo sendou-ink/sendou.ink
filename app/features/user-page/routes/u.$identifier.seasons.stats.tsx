@@ -4,10 +4,10 @@ import {
 	children,
 	createMemo,
 	createSignal,
+	Errored,
 	For,
-	Match,
+	Loading,
 	Show,
-	Switch,
 } from "solid-js";
 import { CircleBackdrop } from "~/components/CircleBackdrop";
 import { EmptyState } from "~/components/EmptyState";
@@ -34,7 +34,6 @@ import { SeasonSelect } from "~/features/mmr/components/SeasonSelect";
 import { SeasonSpChart } from "~/features/mmr/components/SeasonSpChart";
 import { ordinalToSp } from "~/features/mmr/mmr-utils";
 import { userSeasonsPage } from "~/features/user-page/user-page-urls";
-import { useWeaponUsage } from "~/hooks/swr";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { modesShort } from "~/modules/in-game-lists/modes";
 import { stageIds } from "~/modules/in-game-lists/stage-ids";
@@ -615,102 +614,100 @@ function StageWeaponUsageStats(props: {
 }) {
 	const { t } = useTranslation(["user", "game-misc"]);
 	const [tab, setTab] = createSignal<WeaponUsageTab>("SELF");
-	const { weaponUsage, isLoading } = useWeaponUsage(() => ({
-		userId: props.userId,
-		season: props.season,
-		modeShort: props.modeShort,
-		stageId: props.stageId,
-	}));
+	const weaponUsage = createMemo(() =>
+		queries.weaponUsage({
+			userId: props.userId,
+			season: props.season,
+			mode: props.modeShort,
+			stageId: props.stageId,
+		}),
+	);
 
-	const usages = () => (weaponUsage() ?? []).filter((u) => u.type === tab());
+	const usages = () => weaponUsage().filter((u) => u.type === tab());
+
+	const notice = (text: string) => (
+		<div
+			class={[
+				styles.seasonWeaponUsageContainer,
+				"items-center justify-center text-lighter p-2",
+			]}
+		>
+			{text}
+		</div>
+	);
 
 	return (
-		<Switch>
-			<Match when={isLoading()}>
-				<div
-					class={[
-						styles.seasonWeaponUsageContainer,
-						"items-center justify-center text-lighter p-2",
-					]}
+		<Errored fallback={notice(t("user:seasons.noReportedWeapons"))}>
+			<Loading fallback={notice(t("user:seasons.loading"))}>
+				<Show
+					when={usages().length > 0}
+					fallback={notice(t("user:seasons.noReportedWeapons"))}
 				>
-					{t("user:seasons.loading")}
-				</div>
-			</Match>
-			<Match when={usages().length === 0}>
-				<div
-					class={[
-						styles.seasonWeaponUsageContainer,
-						"items-center justify-center text-lighter p-2",
-					]}
-				>
-					{t("user:seasons.noReportedWeapons")}
-				</div>
-			</Match>
-			<Match when={true}>
-				<div class={styles.seasonWeaponUsageContainer}>
-					<div class="stack horizontal sm text-xs items-center justify-center">
-						<ModeImage mode={props.modeShort} width={18} />
-						{t(`game-misc:STAGE_${props.stageId}`)}
-					</div>
-					<SendouTabs
-						selectedKey={tab()}
-						onSelectionChange={(id) => setTab(id as WeaponUsageTab)}
-					>
-						<SendouTabList>
-							<SendouTab id="SELF">{t("user:seasons.tabs.self")}</SendouTab>
-							<SendouTab id="MATE">
-								{t("user:seasons.tabs.teammates")}
-							</SendouTab>
-							<SendouTab id="ENEMY">
-								{t("user:seasons.tabs.opponents")}
-							</SendouTab>
-						</SendouTabList>
-						{(["SELF", "MATE", "ENEMY"] as const).map((id) => (
-							<SendouTabPanel id={id}>
-								<div class={styles.seasonWeaponUsageWeaponsContainer}>
-									<For each={usages()} keyed={(u) => u.weaponSplId}>
-										{(u) => {
-											const winrate = () =>
-												cutToNDecimalPlaces(
-													(u().wins / (u().wins + u().losses)) * 100,
-												);
+					<div class={styles.seasonWeaponUsageContainer}>
+						<div class="stack horizontal sm text-xs items-center justify-center">
+							<ModeImage mode={props.modeShort} width={18} />
+							{t(`game-misc:STAGE_${props.stageId}`)}
+						</div>
+						<SendouTabs
+							selectedKey={tab()}
+							onSelectionChange={(id) => setTab(id as WeaponUsageTab)}
+						>
+							<SendouTabList>
+								<SendouTab id="SELF">{t("user:seasons.tabs.self")}</SendouTab>
+								<SendouTab id="MATE">
+									{t("user:seasons.tabs.teammates")}
+								</SendouTab>
+								<SendouTab id="ENEMY">
+									{t("user:seasons.tabs.opponents")}
+								</SendouTab>
+							</SendouTabList>
+							{(["SELF", "MATE", "ENEMY"] as const).map((id) => (
+								<SendouTabPanel id={id}>
+									<div class={styles.seasonWeaponUsageWeaponsContainer}>
+										<For each={usages()} keyed={(u) => u.weaponSplId}>
+											{(u) => {
+												const winrate = () =>
+													cutToNDecimalPlaces(
+														(u().wins / (u().wins + u().losses)) * 100,
+													);
 
-											return (
-												<div>
-													<CircleBackdrop>
-														<WeaponImage
-															weaponSplId={u().weaponSplId}
-															variant="badge"
-															size={54}
-														/>
-													</CircleBackdrop>
-													<div
-														class={[
-															"text-xs font-bold",
-															{
-																"text-success": winrate() >= 50,
-																"text-warning": winrate() < 50,
-															},
-														]}
-													>
-														{winrate()}%
+												return (
+													<div>
+														<CircleBackdrop>
+															<WeaponImage
+																weaponSplId={u().weaponSplId}
+																variant="badge"
+																size={54}
+															/>
+														</CircleBackdrop>
+														<div
+															class={[
+																"text-xs font-bold",
+																{
+																	"text-success": winrate() >= 50,
+																	"text-warning": winrate() < 50,
+																},
+															]}
+														>
+															{winrate()}%
+														</div>
+														<div class="text-xs">
+															{u().wins} {t("user:seasons.win.short")}
+														</div>
+														<div class="text-xs">
+															{u().losses} {t("user:seasons.loss.short")}
+														</div>
 													</div>
-													<div class="text-xs">
-														{u().wins} {t("user:seasons.win.short")}
-													</div>
-													<div class="text-xs">
-														{u().losses} {t("user:seasons.loss.short")}
-													</div>
-												</div>
-											);
-										}}
-									</For>
-								</div>
-							</SendouTabPanel>
-						))}
-					</SendouTabs>
-				</div>
-			</Match>
-		</Switch>
+												);
+											}}
+										</For>
+									</div>
+								</SendouTabPanel>
+							))}
+						</SendouTabs>
+					</div>
+				</Show>
+			</Loading>
+		</Errored>
 	);
 }

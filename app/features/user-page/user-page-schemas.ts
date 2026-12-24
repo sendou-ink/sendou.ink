@@ -25,11 +25,14 @@ import {
 	headGearIds,
 	shoesGearIds,
 } from "~/modules/in-game-lists/gear-ids";
+import { stageIds } from "~/modules/in-game-lists/stage-ids";
 import {
 	clothesMainSlotAbility,
 	emptyArrayToNull,
 	headMainSlotAbility,
 	id,
+	modeShort,
+	numericEnum,
 	preprocess,
 	processMany,
 	removeDuplicates,
@@ -307,3 +310,10 @@ export const buildSortingSchema = preprocess(
 	processMany(removeDuplicates, emptyArrayToNull),
 	v.nullable(v.array(v.picklist(BUILD_SORT_IDENTIFIERS))),
 );
+
+export const weaponUsageQuerySchema = v.object({
+	userId: v.pipe(v.number(), v.integer(), v.minValue(1)),
+	season: v.pipe(v.number(), v.integer(), v.minValue(0)),
+	mode: modeShort,
+	stageId: numericEnum(stageIds),
+});

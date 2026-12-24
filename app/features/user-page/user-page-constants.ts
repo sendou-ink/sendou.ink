@@ -361,3 +361,6 @@ export const COUNTRY_CODES = [
 	"ZM",
 	"ZW",
 ] as const;
+
+/** Of the public answers with a user's weapon usage on a stage, so a popover opened again shows it at once. */
+export const WEAPON_USAGE_CACHE_CONTROL = "public, max-age=600";

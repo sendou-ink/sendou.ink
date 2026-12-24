@@ -2494,8 +2494,6 @@ export const RESOURCE_PATTERNS = [
 	"/to/:id/broadcast/:channel/game",
 	"/broadcast/program/stream",
 	"/broadcast/scanner",
-	"/friends-for-adding",
-	"/weapon-usage",
 	"/api/chat/rooms",
 	"/api/chat/rooms/:id",
 	"/api/chat/rooms/:id/messages",

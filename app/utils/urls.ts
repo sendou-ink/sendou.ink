@@ -257,7 +257,6 @@ export const chatStickerUrl = (stickerId: string) =>
 export const customChatImageUrl = (fileName: string) =>
 	userSubmittedImageUrl(fileName);
 
-export const GET_FRIENDS_FOR_ADDING_ROUTE = "/friends-for-adding";
 export const PATRONS_LIST_ROUTE = "/patrons-list";
 
 export const LAYOUT_DATA_ROUTE = "/api/layout";
