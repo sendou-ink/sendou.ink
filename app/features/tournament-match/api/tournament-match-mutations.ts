@@ -77,6 +77,12 @@ import {
 import { tournamentMatchChannel } from "../tournament-match-utils";
 import * as queries from "./tournament-match-queries";
 
+/** The set and the list of its league's sets, which shows its score and when it is played. */
+const SET_KEYS = [
+	queries.tournamentMatchDetails.key,
+	queries.tournamentMatches.key,
+];
+
 const PROPOSAL_ERROR_MESSAGES: Record<LeagueScheduling.ProposalError, string> =
 	{
 		NOT_OPEN: "Scheduling is not open for this set",
@@ -132,7 +138,7 @@ export const reportScore = defineMutation(
 
 			return reload({
 				revalidate: [
-					queries.tournamentMatchDetails.key,
+					...SET_KEYS,
 					queries.tournamentMatchReportedWeapons.key,
 					...(bracketProgressed
 						? [tournamentQueries.tournamentBracketsState.key]
@@ -275,7 +281,7 @@ export const undoReportScore = defineMutation(
 
 			return reload({
 				revalidate: [
-					queries.tournamentMatchDetails.key,
+					...SET_KEYS,
 					tournamentQueries.tournamentBracketsState.key,
 				],
 			});
@@ -653,10 +659,7 @@ export const reopenMatch = defineMutation(
 			);
 
 			return reload({
-				revalidate: [
-					queries.tournamentMatchDetails.key,
-					...tournamentQueries.TOURNAMENT_LAYOUT_KEYS,
-				],
+				revalidate: [...SET_KEYS, ...tournamentQueries.TOURNAMENT_LAYOUT_KEYS],
 			});
 		}),
 );
@@ -724,7 +727,7 @@ export const endSet = defineMutation(endSetSchema, async (input, { user }) =>
 
 		return reload({
 			revalidate: [
-				queries.tournamentMatchDetails.key,
+				...SET_KEYS,
 				queries.tournamentMatchReportedWeapons.key,
 				tournamentQueries.tournamentBracketsState.key,
 			],
@@ -909,7 +912,7 @@ export const acceptProposal = defineMutation(
 
 			await afterMatchChange({ tournament, match }, { emitMatchUpdate: true });
 
-			return matchRefreshed();
+			return setScheduled();
 		}),
 );
 
@@ -967,7 +970,7 @@ export const organizerSetTime = defineFormMutation(
 
 			await afterMatchChange({ tournament, match }, { emitMatchUpdate: true });
 
-			return matchRefreshed();
+			return setScheduled();
 		}),
 );
 
@@ -1184,6 +1187,11 @@ function broadcastReportedWeapons(matchId: number) {
 
 function matchRefreshed() {
 	return reload({ revalidate: [queries.tournamentMatchDetails.key] });
+}
+
+/** The set and the list of its league's sets refreshed. */
+function setScheduled() {
+	return reload({ revalidate: SET_KEYS });
 }
 
 function reportedWeaponsRefreshed() {

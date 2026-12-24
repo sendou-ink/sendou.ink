@@ -43,6 +43,7 @@ const UNPLAYABLE_SET_ERROR =
 /** What a game report leaving the set going has the page refetch. */
 const MATCH_RESULTS_CHANGED = [
 	queries.tournamentMatchDetails.key,
+	queries.tournamentMatches.key,
 	queries.tournamentMatchReportedWeapons.key,
 ];
 /** What a game report ending the set has the page refetch: the brackets' state too. */
