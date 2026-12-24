@@ -188,7 +188,7 @@ export const lookAgain = defineMutation(
 			for (const member of previousGroup.members) {
 				const currentGroup = SendouQ.findOwnGroup(member.id);
 				errorToastIfFalsy(!currentGroup, "Member is already in a group", {
-					revalidate: [queries.sqMatch.key],
+					revalidate: [queries.sqMatchDetails.key],
 				});
 			}
 

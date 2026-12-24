@@ -127,13 +127,13 @@ describe("lookAgain", () => {
 
 		assertResponseErrored(answer, "Member is already in a group");
 		expect((answer as Response).headers.get("X-Revalidate")).toBe(
-			queries.sqMatch.key,
+			queries.sqMatchDetails.key,
 		);
 	});
 });
 
 describe("the broadcast to the other viewers of the match", () => {
-	const matchKey = queries.sqMatch.key;
+	const matchKey = queries.sqMatchDetails.key;
 	const chatRoomsKey = queries.sqMatchChatRooms.key;
 
 	let match: Awaited<ReturnType<typeof createMatch>>;
