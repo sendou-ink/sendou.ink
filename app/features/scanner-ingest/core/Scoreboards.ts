@@ -1,4 +1,5 @@
 import * as R from "remeda";
+import { matchScoresFromObjective } from "~/components/objective-timeline-utils";
 import * as ConsoleClock from "~/features/scanner/core/console-clock";
 import { isSameReplayCode } from "~/features/scanner/core/replay-code";
 import {
@@ -327,8 +328,12 @@ export interface IngestedScoreboardPlayer {
 export interface IngestedScoreboardData {
 	/** game scores [winner, loser] (0-100; a knockout's winner is 100) */
 	scores: [number | null, number | null];
+	/** scores [winner, loser] implied by the last counter reads, standing in for one missing from `scores` (see `matchScoresFromObjective`) */
+	objectiveScores: [number | null, number | null];
 	/** in scoreboard order: rows 0-3 winning team, rows 4-7 losing team */
 	players: IngestedScoreboardPlayer[];
+	/** whether there are `objective` or `playerStatus` samples: match pages are sent the scoreboard without them, as they are most of its size */
+	hasTimelines: boolean;
 	/** objective-counter progress winner-first (per-team values [winner, loser], `control` 0 = winner), `t` in seconds since the game's first read (the source video is not stored). Absent when no counter was read. */
 	objective?: ScannerMatchObjective;
 	/** per-player special/death samples, teams winner-first, `t` on the same origin as `objective`. Absent when the icon strip was never read. */
@@ -336,6 +341,12 @@ export interface IngestedScoreboardData {
 	/** replay codes of the linked POVs that can still be watched, earliest link first. Absent when there are none. */
 	replays?: IngestedReplay[];
 }
+
+/** The samples of a game's scoreboard, charted in its opened details. */
+export type IngestedScoreboardTimelines = Pick<
+	IngestedScoreboardData,
+	"objective" | "playerStatus"
+>;
 
 /** A POV player's uploaded replay of the game. */
 interface IngestedReplay {
@@ -399,7 +410,9 @@ export function deriveScoreboardData({
 
 	return {
 		scores: view.scores,
+		objectiveScores: matchScoresFromObjective(view.objective?.samples ?? []),
 		players,
+		hasTimelines: Boolean(view.objective || view.playerStatus),
 		...(view.objective ? { objective: view.objective } : null),
 		...(view.playerStatus ? { playerStatus: view.playerStatus } : null),
 		...(replays.length > 0 ? { replays } : null),

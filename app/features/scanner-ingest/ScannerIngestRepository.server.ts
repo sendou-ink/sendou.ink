@@ -432,8 +432,11 @@ export async function findScoreboardsByGroupMatchId(groupMatchId: number) {
 	).map(({ first, data }) => ({ mapIndex: first.mapIndex, data }));
 }
 
-/** The lobby's ingested scoreboards per set and 0-based map index, derived from each map's linked ingests. */
-export async function findScoreboardsByLobbyId(lobbyId: number) {
+/** The lobby's ingested scoreboards per set and 0-based map index, derived from each map's linked ingests. With `setId` only that set's. */
+export async function findScoreboardsByLobbyId(
+	lobbyId: number,
+	{ setId }: { setId?: number } = {},
+) {
 	const rows = await linkedIngestsQuery()
 		.innerJoin("LobbyGame", "LobbyGame.id", "IngestedMatchLink.lobbyGameId")
 		.innerJoin("LobbySet", "LobbySet.id", "LobbyGame.setId")
@@ -446,6 +449,9 @@ export async function findScoreboardsByLobbyId(lobbyId: number) {
 		])
 		.where("LobbySet.lobbyId", "=", lobbyId)
 		.where("LobbyGame.winnerSide", "is not", null)
+		.$if(typeof setId === "number", (qb) =>
+			qb.where("LobbyGame.setId", "=", setId!),
+		)
 		.orderBy("LobbyGame.id", "asc")
 		.orderBy("IngestedMatchLink.createdAt", "asc")
 		.orderBy("IngestedMatchLink.id", "asc")

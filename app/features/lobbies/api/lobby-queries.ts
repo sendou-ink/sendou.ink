@@ -56,7 +56,7 @@ export const lobbies = query(async () => {
 /**
  * The lobby of the `/lobbies/:id` page as the viewer sees it, reached with its share key (`shareKey`, the page's
  * `key` search param) when they may only see it through that: its participants and sets, its status and what the
- * viewer can do in it, with the user cards of everyone in it. Its reported weapons and leaderboard are
+ * viewer can do in it, with the user cards of everyone in it. Its scoreboards, reported weapons and leaderboard are
  * {@link lobbyWeapons}. A link-only lobby opened without its link answers with a 403, the page telling it is invite
  * only, and one of its viewers opening it without its share key is redirected to the URL with it, keeping the
  * address bar a working invite link. Viewing it resolves the participant's lobby notifications.
@@ -69,8 +69,6 @@ export const lobbyView = query(
 		const { id: parsedLobbyId, lobby } = await findLobby(lobbyId, shareKey);
 
 		const sets = await LobbyMatchRepository.findAllSetsByLobbyId(parsedLobbyId);
-		const ingestedScoreboards =
-			await ScannerIngestRepository.findScoreboardsByLobbyId(parsedLobbyId);
 		const progression =
 			await LobbyRepository.findProgressionStateById(parsedLobbyId);
 
@@ -121,7 +119,6 @@ export const lobbyView = query(
 			sets,
 			/** Players of the current set who voted for the map being played */
 			currentMapVoterIds: await currentMapVoterIds(latestSet),
-			ingestedScoreboards,
 			readyChecks: progression?.readyChecks ?? [],
 			viewer: viewer
 				? {
@@ -143,8 +140,9 @@ export const lobbyView = query(
 );
 
 /**
- * The weapons the players of the `/lobbies/:id` page's lobby reported for its maps, and its leaderboard counting
- * them with the ones the scanner read: apart from {@link lobby} as reporting a weapon changes nothing else.
+ * The weapons the players of the `/lobbies/:id` page's lobby reported for its maps, the scoreboards the scanner read
+ * of them, and the leaderboard counting the weapons of both: apart from {@link lobbyView} as reporting a weapon
+ * changes nothing else. The scoreboards' samples are {@link lobbyScannedTimelines}.
  */
 export const lobbyWeapons = query(
 	async (lobbyId: string, shareKey: string | null) => {
@@ -160,6 +158,10 @@ export const lobbyWeapons = query(
 
 		return {
 			reportedWeapons,
+			ingestedScoreboards: ingestedScoreboards.map((scoreboard) => ({
+				...scoreboard,
+				data: R.omit(scoreboard.data, ["objective", "playerStatus"]),
+			})),
 			leaderboard: Leaderboard.rows({
 				sets,
 				weapons: playedWeapons({ sets, reportedWeapons, ingestedScoreboards }),
@@ -170,6 +172,29 @@ export const lobbyWeapons = query(
 		};
 	},
 	"lobbyWeapons",
+);
+
+/**
+ * The samples the scanner read of the maps of a set of the `/lobbies/:id` page's lobby, charted in a map's opened
+ * details.
+ */
+export const lobbyScannedTimelines = query(
+	async (lobbyId: string, shareKey: string | null, setId: number) => {
+		"use server";
+
+		const { id: parsedLobbyId } = await findLobby(lobbyId, shareKey);
+
+		const scoreboards = await ScannerIngestRepository.findScoreboardsByLobbyId(
+			parsedLobbyId,
+			{ setId: parsedId(setId) ?? notFound() },
+		);
+
+		return scoreboards.map(({ mapIndex, data }) => ({
+			mapIndex,
+			...R.pick(data, ["objective", "playerStatus"]),
+		}));
+	},
+	"lobbyScannedTimelines",
 );
 
 /**
@@ -267,6 +292,7 @@ export const lobbyForm = query(async (lobbyId: number | null) => {
 export const LOBBY_PAGE_KEYS = [
 	lobbyView.key,
 	lobbyWeapons.key,
+	lobbyScannedTimelines.key,
 	lobbyChatRooms.key,
 ];
 

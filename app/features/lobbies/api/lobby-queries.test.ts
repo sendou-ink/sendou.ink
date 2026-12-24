@@ -221,6 +221,51 @@ describe("lobbyWeapons", () => {
 	});
 });
 
+describe("lobbyScannedTimelines", () => {
+	beforeEach(async () => {
+		await users.create(3);
+	});
+
+	const linkOnlyLobby = () =>
+		LobbyFactory.create({ hostUserId: hostId(), visibility: "LINK_ONLY" });
+	const timelinesOf = (
+		lobbyId: number,
+		{
+			shareKey = null,
+			setId = 1,
+		}: { shareKey?: string | null; setId?: number },
+	) =>
+		readQuery(
+			() => queries.lobbyScannedTimelines(String(lobbyId), shareKey, setId),
+			{ user: visitorId() },
+		);
+
+	test("a link-only lobby read without its key is forbidden", async () => {
+		const lobby = await linkOnlyLobby();
+
+		await expect(timelinesOf(lobby.id, {})).rejects.toMatchObject({
+			status: 403,
+		});
+	});
+
+	test("a link-only lobby read through its key answers", async () => {
+		const lobby = await linkOnlyLobby();
+		const shareKey =
+			(await withUserId(hostId(), () => LobbyRepository.findById(lobby.id)))
+				?.shareKey ?? null;
+
+		expect(await timelinesOf(lobby.id, { shareKey })).toEqual([]);
+	});
+
+	test("an invalid set id is not found", async () => {
+		const lobby = await LobbyFactory.create({ hostUserId: hostId() });
+
+		await expect(
+			timelinesOf(lobby.id, { setId: Number.NaN }),
+		).rejects.toMatchObject({ status: 404 });
+	});
+});
+
 describe("lobbyChatRooms", () => {
 	beforeEach(async () => {
 		await users.create(9);

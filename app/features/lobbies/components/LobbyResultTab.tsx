@@ -13,9 +13,11 @@ import {
 	MatchTimeline,
 	type TimelineMap,
 } from "~/components/match-page/MatchTimeline";
+import type { IngestedScoreboardTimelines } from "~/features/scanner-ingest/core/Scoreboards";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { databaseTimestampToJavascriptTimestamp } from "~/utils/dates";
-import type { LobbyData, LobbyWeaponsData } from "../api/lobby-queries";
+import type { LobbyWeaponsData } from "../api/lobby-queries";
+import * as queries from "../api/lobby-queries";
 import * as LobbySet from "../core/LobbySet";
 import { LOBBY_SIDE_TEAM_ID, type LobbySide } from "../lobbies-constants";
 import { type LobbySetData, useLobbyView } from "../lobbies-hooks";
@@ -70,7 +72,16 @@ export function LobbyResultTab() {
 
 function SetTimeline(props: { set: LobbySetData }) {
 	const { t } = useTranslation(["lobbies"]);
-	const { data, weapons } = useLobbyView();
+	const { data, weapons, lobbyRef } = useLobbyView();
+	const loadTimelines = async (mapIndex: number) => {
+		const timelines = await queries.lobbyScannedTimelines(
+			String(lobbyRef().lobbyId),
+			lobbyRef().shareKey,
+			props.set.id,
+		);
+
+		return timelines.find((map) => map.mapIndex === mapIndex) ?? {};
+	};
 	const score = () => LobbySet.score(props.set);
 	const winner = () => LobbySet.winnerSide(props.set);
 
@@ -100,7 +111,8 @@ function SetTimeline(props: { set: LobbySetData }) {
 				maps={timelineMaps({
 					set: props.set,
 					reportedWeapons: weapons().reportedWeapons,
-					ingestedScoreboards: data().ingestedScoreboards,
+					ingestedScoreboards: weapons().ingestedScoreboards,
+					loadTimelines,
 				})}
 			/>
 		</>
@@ -111,10 +123,12 @@ function timelineMaps({
 	set,
 	reportedWeapons,
 	ingestedScoreboards,
+	loadTimelines,
 }: {
 	set: LobbySetData;
 	reportedWeapons: LobbyWeaponsData["reportedWeapons"];
-	ingestedScoreboards: LobbyData["ingestedScoreboards"];
+	ingestedScoreboards: LobbyWeaponsData["ingestedScoreboards"];
+	loadTimelines: (mapIndex: number) => Promise<IngestedScoreboardTimelines>;
 }): TimelineMap[] {
 	const rosters = {
 		alpha: usersOf(set, "ALPHA"),
@@ -154,6 +168,7 @@ function timelineMaps({
 				scoreboard: resolveTimelineScoreboard(
 					scoreboard?.data,
 					game.winnerSide === "ALPHA",
+					() => loadTimelines(game.index),
 				),
 			},
 		];

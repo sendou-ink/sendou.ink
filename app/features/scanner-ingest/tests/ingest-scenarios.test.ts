@@ -5,14 +5,16 @@ import * as SQReportedWeaponFactory from "~/db/seed/factories/SQReportedWeaponFa
 import { db } from "~/db/sql";
 import { GET as getTournamentMatches } from "~/features/api-public/routes/tournament.$id.matches";
 import type { GetTournamentMatchesResponse } from "~/features/api-public/schema";
+import * as lobbyQueries from "~/features/lobbies/api/lobby-queries";
 import type {
 	ScannerMatch,
+	ScannerMatchObjective,
 	ScannerMatchTeam,
 } from "~/features/scanner/core/scanner-match";
 import * as SQMatchRepository from "~/features/sendouq-match/SQMatchRepository.server";
 import * as TournamentMatchRepository from "~/features/tournament-match/TournamentMatchRepository.server";
 import { databaseTimestampToJavascriptTimestamp } from "~/utils/dates";
-import { callHandler } from "~/utils/Test";
+import { callHandler, readQuery } from "~/utils/Test";
 import { linkStoredMatches } from "../core/relink.server";
 import {
 	ALPHA_NAMES,
@@ -38,6 +40,19 @@ import {
 } from "./harness";
 
 const HOUR_MS = 60 * 60 * 1000;
+
+const OBJECTIVE: ScannerMatchObjective = {
+	mode: "SZ",
+	samples: [
+		{
+			t: 100,
+			time: 290,
+			score: [100, 90],
+			penalty: [null, null],
+			control: 0,
+		},
+	],
+};
 
 describe("gating & request filtering", () => {
 	test("G2 other lobbies: anarchy and casual matches are skipped entirely", async () => {
@@ -235,18 +250,7 @@ describe("SendouQ flow", () => {
 
 		await ingest(w.povUser, [
 			w.scanned(w.maps[0]!, {
-				objective: {
-					mode: "SZ",
-					samples: [
-						{
-							t: 100,
-							time: 290,
-							score: [100, 90],
-							penalty: [null, null],
-							control: 0,
-						},
-					],
-				},
+				objective: OBJECTIVE,
 				playerStatus: {
 					samples: [
 						{ t: 100, time: 290, special: [special, none], dead: [none, none] },
@@ -649,6 +653,33 @@ describe("lobby flow", () => {
 		await w.report();
 		await linkStoredMatches({ type: "lobby", lobbySetId: w.setId });
 		expect(await fetchLinks()).toHaveLength(1);
+	});
+
+	test("L4 counter samples stay out of the lobby's scoreboards and come with its set's timelines", async () => {
+		const w = await lobbyWorld();
+		const [map] = await w.report();
+		await ingest(w.povUser, [w.scanned(map!, { objective: OBJECTIVE })]);
+		const lobbyId = String(w.lobbyId);
+
+		const { ingestedScoreboards } = await readQuery(() =>
+			lobbyQueries.lobbyWeapons(lobbyId, null),
+		);
+		const timelines = await readQuery(() =>
+			lobbyQueries.lobbyScannedTimelines(lobbyId, null, w.setId),
+		);
+
+		expect(ingestedScoreboards).toHaveLength(1);
+		expect(ingestedScoreboards[0]!.data).not.toHaveProperty("objective");
+		expect(ingestedScoreboards[0]!.data).toMatchObject({
+			objectiveScores: [0, 10],
+			hasTimelines: true,
+		});
+		expect(timelines).toEqual([
+			{
+				mapIndex: 0,
+				objective: { mode: "SZ", samples: [{ ...OBJECTIVE.samples[0], t: 0 }] },
+			},
+		]);
 	});
 });
 

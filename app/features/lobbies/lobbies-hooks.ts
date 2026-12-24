@@ -20,7 +20,7 @@ const MAX_STATUS_CHANGE_WAIT_MS = 24 * 60 * 60 * 1000;
 export type LobbySetData = LobbyData["sets"][number];
 
 /**
- * The lobby of the lobby page (`queries.lobbyView`) and its reported weapons and leaderboard (`queries.lobbyWeapons`),
+ * The lobby of the lobby page (`queries.lobbyView`) and its reported weapons, scoreboards and leaderboard (`queries.lobbyWeapons`),
  * for the page's components, with `lobbyRef` naming the lobby to its mutations: its id and the share key of the
  * page's address.
  */

@@ -22,6 +22,7 @@ import { MatchResultTab } from "~/components/match-page/MatchResultTab";
 import { MatchRosterTab } from "~/components/match-page/MatchRosterTab";
 import { MatchTabs } from "~/components/match-page/MatchTabs";
 import type { ObjectiveTimelineEvent } from "~/components/ObjectiveTimeline";
+import { matchScoresFromObjective } from "~/components/objective-timeline-utils";
 import type { PlayerStatusTimelineSample } from "~/components/PlayerStatusTimeline";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { logger } from "~/utils/logger";
@@ -29,6 +30,9 @@ import type { SendouRouteHandle } from "~/utils/remix.server";
 
 /** Counter reads of a made-up Rainmaker game, for previewing the timeline charts. */
 const MOCK_OBJECTIVE_EVENTS = mockObjectiveEvents();
+const MOCK_OBJECTIVE_SCORES = matchScoresFromObjective(
+	MOCK_OBJECTIVE_EVENTS.map(({ t, data }) => ({ t, score: data.score })),
+);
 
 /** Icon-strip reads of the same made-up game, for previewing the status bands. */
 const MOCK_PLAYER_STATUS_SAMPLES = mockPlayerStatusSamples();
@@ -621,13 +625,16 @@ export default function MatchPageTestRoute() {
 									bravo: [null, 210, null, 4010],
 								},
 								scoreboard: {
-									objective: MOCK_OBJECTIVE_EVENTS,
-									playerStatus: MOCK_PLAYER_STATUS_SAMPLES,
+									timelines: () => ({
+										objective: MOCK_OBJECTIVE_EVENTS,
+										playerStatus: MOCK_PLAYER_STATUS_SAMPLES,
+									}),
 									replays: [
 										{ code: "RPUJ-64TX-BB8V-S34F", playerName: "Sendou" },
 										{ code: "R17L-PFKK-C1Q2-143L", playerName: "Naga" },
 									],
 									scores: [100, 0],
+									objectiveScores: MOCK_OBJECTIVE_SCORES,
 									alpha: [
 										{
 											name: "Sendou",

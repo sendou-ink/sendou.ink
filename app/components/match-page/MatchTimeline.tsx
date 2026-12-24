@@ -1,5 +1,13 @@
 import type { JSX } from "@solidjs/web";
-import { createSignal, For, Match, Show, Switch } from "solid-js";
+import {
+	createMemo,
+	createSignal,
+	For,
+	Loading,
+	Match,
+	Show,
+	Switch,
+} from "solid-js";
 import {
 	ArrowRight,
 	ChevronDown,
@@ -34,7 +42,6 @@ import { SendouPopover } from "../elements/Popover";
 import { GameTimeline } from "../GameTimeline";
 import { Image, ModeImage, StageImage, WeaponImage } from "../Image";
 import type { ObjectiveTimelineEvent } from "../ObjectiveTimeline";
-import { matchScoresFromObjective } from "../objective-timeline-utils";
 import type { PlayerStatusTimelineSample } from "../PlayerStatusTimeline";
 import { SpDelta } from "../SpDelta";
 import styles from "./MatchTimeline.module.css";
@@ -75,6 +82,14 @@ interface TimelineReplay {
 	playerName: string | null;
 }
 
+/** [alpha, bravo] samples charted above a scoreboard's stats tables. */
+interface TimelineScoreboardTimelines {
+	/** objective-counter reads */
+	objective?: ObjectiveTimelineEvent[];
+	/** per-player splat/special bands */
+	playerStatus?: PlayerStatusTimelineSample[];
+}
+
 export interface TimelineMap {
 	stageId: StageId;
 	mode: ModeShort;
@@ -96,12 +111,14 @@ export interface TimelineMap {
 	scoreboard?: {
 		/** [alpha, bravo] on the ingested 0-100 scale (100 = knockout) */
 		scores: [number | null, number | null];
+		/** [alpha, bravo] scores implied by the last objective-counter reads */
+		objectiveScores: [number | null, number | null];
 		alpha: TimelineScoreboardPlayer[];
 		bravo: TimelineScoreboardPlayer[];
-		/** [alpha, bravo] objective-counter reads charted above the stats tables */
-		objective?: ObjectiveTimelineEvent[];
-		/** [alpha, bravo] per-player splat/special bands charted above the objective chart */
-		playerStatus?: PlayerStatusTimelineSample[];
+		/** Read once the section is expanded. Undefined if the game has none. */
+		timelines?: () =>
+			| TimelineScoreboardTimelines
+			| Promise<TimelineScoreboardTimelines>;
 		/** replays of the game players uploaded that can still be watched */
 		replays?: TimelineReplay[];
 	};
@@ -273,13 +290,6 @@ function TimelineMapRow(props: {
 	teams: MatchTimelineProps["teams"];
 }) {
 	const { t } = useTranslation(["game-misc"]);
-	const objectiveScores = () =>
-		matchScoresFromObjective(
-			(props.map.scoreboard?.objective ?? []).map((event) => ({
-				t: event.t,
-				score: event.data.score,
-			})),
-		);
 
 	return (
 		<div class={styles.mapEvent}>
@@ -288,7 +298,7 @@ function TimelineMapRow(props: {
 					result={props.map.winner === "ALPHA" ? "WIN" : "LOSS"}
 					isKo={props.map.ko && props.map.winner === "ALPHA"}
 					scoreboardScore={props.map.scoreboard?.scores[0]}
-					objectiveScore={objectiveScores()[0]}
+					objectiveScore={props.map.scoreboard?.objectiveScores[0]}
 					weapons={props.map.weapons?.alpha}
 					isPicked={props.map.pickedBy === "ALPHA"}
 				/>
@@ -316,7 +326,7 @@ function TimelineMapRow(props: {
 					result={props.map.winner === "BRAVO" ? "WIN" : "LOSS"}
 					isKo={props.map.ko && props.map.winner === "BRAVO"}
 					scoreboardScore={props.map.scoreboard?.scores[1]}
-					objectiveScore={objectiveScores()[1]}
+					objectiveScore={props.map.scoreboard?.objectiveScores[1]}
 					weapons={props.map.weapons?.bravo}
 					isPicked={props.map.pickedBy === "BRAVO"}
 				/>
@@ -459,24 +469,16 @@ function TimelineScoreboardSection(props: {
 					{replays().length > 0 ? (
 						<ScoreboardReplays replays={replays()} />
 					) : null}
-					<GameTimeline
-						objectiveEvents={props.scoreboard.objective}
-						playerStatusSamples={props.scoreboard.playerStatus}
-						teams={[
-							{
-								label: props.teams.alpha.name,
-								weapons: props.scoreboard.alpha.map(
-									(player) => player.weaponSplId,
-								),
-							},
-							{
-								label: props.teams.bravo.name,
-								weapons: props.scoreboard.bravo.map(
-									(player) => player.weaponSplId,
-								),
-							},
-						]}
-					/>
+					<Show when={props.scoreboard.timelines}>
+						<Loading
+							fallback={<div class={styles.scoreboardTimelinesLoading} />}
+						>
+							<ScoreboardTimelines
+								scoreboard={props.scoreboard}
+								teams={props.teams}
+							/>
+						</Loading>
+					</Show>
 					<div class={styles.scoreboardTables}>
 						<ScoreboardTable
 							name={props.teams.alpha.name}
@@ -490,6 +492,30 @@ function TimelineScoreboardSection(props: {
 				</div>
 			) : null}
 		</div>
+	);
+}
+
+function ScoreboardTimelines(props: {
+	scoreboard: NonNullable<TimelineMap["scoreboard"]>;
+	teams: MatchTimelineProps["teams"];
+}) {
+	const timelines = createMemo(() => props.scoreboard.timelines?.());
+
+	return (
+		<GameTimeline
+			objectiveEvents={timelines()?.objective}
+			playerStatusSamples={timelines()?.playerStatus}
+			teams={[
+				{
+					label: props.teams.alpha.name,
+					weapons: props.scoreboard.alpha.map((player) => player.weaponSplId),
+				},
+				{
+					label: props.teams.bravo.name,
+					weapons: props.scoreboard.bravo.map((player) => player.weaponSplId),
+				},
+			]}
+		/>
 	);
 }
 
