@@ -5,6 +5,7 @@ import * as v from "valibot";
 import * as rootQueries from "~/features/layout/api/root-queries";
 import { resolveNotifications } from "~/features/notifications/core/resolve.server";
 import * as userCardFriendshipQueries from "~/features/user-card/api/user-card-friendship-queries";
+import * as userPageQueries from "~/features/user-page/api/user-page-queries";
 import { defineFormMutation, defineMutation } from "~/form/mutation.server";
 import { errorToast } from "~/utils/remix.server";
 import { id } from "~/utils/schema";
@@ -67,7 +68,12 @@ export const acceptFriendRequest = defineMutation(
 	async (friendRequestId, { user }) => {
 		await FriendRequests.accept({ receiverId: user.id, friendRequestId });
 
-		return respond(true as const, { revalidate: friendRequestKeys() });
+		return respond(true as const, {
+			revalidate: [
+				userCardFriendshipQueries.userCardFriendship.key,
+				...friendListKeys(),
+			],
+		});
 	},
 );
 
@@ -126,7 +132,11 @@ function friendRequestKeys() {
 	];
 }
 
-// the sidebar of every page lists the friends too
+// the sidebar of every page lists the friends too, as does a widget of the user page
 function friendListKeys() {
-	return [queries.friendsPage.key, rootQueries.layoutData.key];
+	return [
+		queries.friendsPage.key,
+		rootQueries.layoutData.key,
+		userPageQueries.userWidgets.key,
+	];
 }
