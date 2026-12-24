@@ -1,13 +1,15 @@
 /**
- * Points a rendered page (its HTML and its `Link` preload header) at the client compiled for its language
+ * Points a rendered page at the client compiled for its language
  * (`vite-i18n-plugin.ts`): the default language's chunks live in `assets/`, every other language's copies of
  * the translated chunks in `assets/<language>/`. The in-game name modules the page's routes use (in the game
  * language) and the language's date-fns locale are preloaded so the client doesn't wait for them before
- * hydrating. In development the page carries its languages' catalog instead.
+ * hydrating. In development the page carries its languages' catalog instead. The font is preloaded here too, as
+ * only here its place in the finished head can be picked.
  */
 
 import { buildInfo } from "virtual:i18n-build";
 import type { StartMiddleware } from "@solidjs/vite-plugin";
+import lexendLatinUrl from "~/styles/fonts/lexend-latin.woff2?url";
 import * as Catalogs from "./catalog";
 import {
 	DEFAULT_LANGUAGE,
@@ -28,8 +30,8 @@ const DATE_FNS_LOCALES: Partial<Record<string, string>> = {
 	zh: "zh-CN",
 };
 
-// Node's `fetch` and many proxies refuse a response with over 16 KB of headers
-const LINK_HEADER_MAX_LENGTH = 8_000;
+const FONT_PRELOAD = `<link rel="preload" href="${lexendLatinUrl}" as="font" type="font/woff2" crossorigin="anonymous">`;
+const FIRST_MODULE_PRELOAD = '<link rel="modulepreload"';
 
 const HEAD_END = "</head>";
 const HEAD_END_BYTES = new TextEncoder().encode(HEAD_END);
@@ -44,9 +46,6 @@ export const compiledTranslationsMiddleware: StartMiddleware = async (
 	next,
 ) => {
 	const response = await next();
-	if (response.status >= 300 && response.status < 400) {
-		return withoutPreloads(response);
-	}
 	if (
 		!response.body ||
 		!response.headers.get("Content-Type")?.includes("text/html")
@@ -57,9 +56,8 @@ export const compiledTranslationsMiddleware: StartMiddleware = async (
 	const headers = new Headers(response.headers);
 	headers.delete("Content-Length");
 
-	let language: string = DEFAULT_LANGUAGE;
 	const rewriteHead = (head: string) => {
-		language = htmlAttribute(head, "lang") ?? DEFAULT_LANGUAGE;
+		const language = htmlAttribute(head, "lang") ?? DEFAULT_LANGUAGE;
 		const gameLanguage = (htmlAttribute(head, "data-game-language") ??
 			DEFAULT_LANGUAGE) as GameLanguageCode;
 		const tags = buildInfo.compiled
@@ -70,63 +68,31 @@ export const compiledTranslationsMiddleware: StartMiddleware = async (
 				)
 			: devTranslationsScript(language, gameLanguage);
 		// at the end of the head, where the server render adds the client entry: hydration walks the nodes before it
-		const withTags = `${head.slice(0, -HEAD_END.length)}${tags}${HEAD_END}`;
+		const withTags = withFontPreload(
+			`${head.slice(0, -HEAD_END.length)}${tags}${HEAD_END}`,
+		);
 
 		return buildInfo.compiled && language !== DEFAULT_LANGUAGE
 			? pointAtLanguageCopies(withTags, language)
 			: withTags;
 	};
 
-	const body = response.body.pipeThrough(headRewriter(rewriteHead));
-	const linkHeader = headers.get("Link");
-	if (linkHeader && buildInfo.compiled) {
-		// the rewritten head is the first chunk out, and it tells the language
-		const reader = body.getReader();
-		const first = await reader.read();
-		headers.set(
-			"Link",
-			cappedLinkHeader(
-				language === DEFAULT_LANGUAGE
-					? linkHeader
-					: pointAtLanguageCopies(linkHeader, language),
-			),
-		);
-		return new Response(prepend(first, reader), {
-			status: response.status,
-			statusText: response.statusText,
-			headers,
-		});
-	}
-
-	return new Response(body, {
+	return new Response(response.body.pipeThrough(headRewriter(rewriteHead)), {
 		status: response.status,
 		statusText: response.statusText,
 		headers,
 	});
 };
 
-/** A redirect's preloads are those of the page it leaves. */
-function withoutPreloads(response: Response) {
-	if (!response.headers.has("Link")) return response;
+/** The font goes after the stylesheets, which block the first paint, and ahead of the JavaScript, which doesn't. */
+function withFontPreload(head: string) {
+	const firstModulePreload = head.indexOf(FIRST_MODULE_PRELOAD);
+	const at =
+		firstModulePreload === -1
+			? head.length - HEAD_END.length
+			: firstModulePreload;
 
-	const headers = new Headers(response.headers);
-	headers.delete("Link");
-
-	return new Response(response.body, {
-		status: response.status,
-		statusText: response.statusText,
-		headers,
-	});
-}
-
-/** The preloads that fit, stylesheets being first. The ones left out are in the document's head too. */
-function cappedLinkHeader(linkHeader: string) {
-	if (linkHeader.length <= LINK_HEADER_MAX_LENGTH) return linkHeader;
-
-	return linkHeader.slice(
-		0,
-		linkHeader.lastIndexOf(", <", LINK_HEADER_MAX_LENGTH),
-	);
+	return `${head.slice(0, at)}${FONT_PRELOAD}${head.slice(at)}`;
 }
 
 /**
@@ -174,26 +140,6 @@ function headRewriter(rewrite: (head: string) => string) {
 		flush(controller) {
 			if (done || pendingLength === 0) return;
 			controller.enqueue(pending[0]);
-		},
-	});
-}
-
-function prepend(
-	first: ReadableStreamReadResult<Uint8Array>,
-	reader: ReadableStreamDefaultReader<Uint8Array>,
-) {
-	return new ReadableStream<Uint8Array>({
-		start(controller) {
-			if (first.done) controller.close();
-			else controller.enqueue(first.value);
-		},
-		async pull(controller) {
-			const { done, value } = await reader.read();
-			if (done) controller.close();
-			else controller.enqueue(value);
-		},
-		cancel(reason) {
-			return reader.cancel(reason);
 		},
 	});
 }

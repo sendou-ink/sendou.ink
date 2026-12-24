@@ -1,30 +1,28 @@
 diff --git a/dist/server.dev.js b/dist/server.dev.js
-index a33f762640800279edef6415f59041f062cba696..38dc4b284afcfb9f01ccc30aaba5b20075714a39 100644
+index a33f762640800279edef6415f59041f062cba696..c99ecbc518c16396cab90a92efaa2ae89141a093 100644
 --- a/dist/server.dev.js
 +++ b/dist/server.dev.js
-@@ -1249,7 +1249,7 @@ function appendEntryLinkHeader(assets, noScripts) {
-     if (!existing.includes(target)) links.push(`${target}; ${params}`);
-   };
-   for (let i = 0; i < assets.css.length; i++) add(assets.css[i], "rel=preload; as=style");
--  if (!noScripts) for (let i = 0; i < assets.js.length; i++) add(assets.js[i], "rel=preload; as=script; crossorigin");
-+  if (!noScripts) for (let i = 0; i < assets.js.length; i++) add(assets.js[i], "rel=modulepreload");
-   if (links.length) headers.append("link", links.join(", "));
- }
- function createAssetTracking(lowPriorityPreloads) {
+@@ -1222,7 +1222,6 @@ function registerEntryAssets(manifest, noScripts) {
+         if (assets.preloads) for (let i = 0; i < assets.preloads.length; i++) ctx.registerAsset("preload", assets.preloads[i]);
+         for (let i = 0; i < assets.css.length; i++) ctx.registerAsset("style", assets.css[i]);
+         for (let i = 1; i < assets.js.length; i++) ctx.registerAsset("module", assets.js[i], true);
+-        appendEntryLinkHeader(assets, noScripts);
+       }
+       return;
+     }
 diff --git a/dist/server.js b/dist/server.js
-index 4e7bff11513b78ac12d1d0b52bf804ea3b1b5850..9e901afaf7eb0857a27fe276dce3481c77dc3ffd 100644
+index 4e7bff11513b78ac12d1d0b52bf804ea3b1b5850..4d1822113b4a6c93b5e7cb3baeb993d9e9becbbe 100644
 --- a/dist/server.js
 +++ b/dist/server.js
-@@ -1064,7 +1064,7 @@ function appendEntryLinkHeader(assets, noScripts) {
-     if (!existing.includes(target)) links.push(`${target}; ${params}`);
-   };
-   for (let i = 0; i < assets.css.length; i++) add(assets.css[i], "rel=preload; as=style");
--  if (!noScripts) for (let i = 0; i < assets.js.length; i++) add(assets.js[i], "rel=preload; as=script; crossorigin");
-+  if (!noScripts) for (let i = 0; i < assets.js.length; i++) add(assets.js[i], "rel=modulepreload");
-   if (links.length) headers.append("link", links.join(", "));
- }
- function createAssetTracking(lowPriorityPreloads) {
-@@ -1523,7 +1523,7 @@ function renderShellHead(registry, nonce, isPendingFragment, noScripts, traceMet
+@@ -1037,7 +1037,6 @@ function registerEntryAssets(manifest, noScripts) {
+         if (assets.preloads) for (let i = 0; i < assets.preloads.length; i++) ctx.registerAsset("preload", assets.preloads[i]);
+         for (let i = 0; i < assets.css.length; i++) ctx.registerAsset("style", assets.css[i]);
+         for (let i = 1; i < assets.js.length; i++) ctx.registerAsset("module", assets.js[i], true);
+-        appendEntryLinkHeader(assets, noScripts);
+       }
+       return;
+     }
+@@ -1523,7 +1522,7 @@ function renderShellHead(registry, nonce, isPendingFragment, noScripts, traceMet
      for (let i = 0; i < winner.tags.length; i++) {
        const t = winner.tags[i];
        const markup = renderHeadTagMarkup(t.tag, t.props, identity, nonce);
@@ -33,7 +31,7 @@ index 4e7bff11513b78ac12d1d0b52bf804ea3b1b5850..9e901afaf7eb0857a27fe276dce3481c
      }
    }
    return {
-@@ -2114,7 +2114,7 @@ function renderToStream(code, options = {}) {
+@@ -2114,7 +2113,7 @@ function renderToStream(code, options = {}) {
        }
      },
      shell(shellHtml, meta) {
@@ -42,7 +40,7 @@ index 4e7bff11513b78ac12d1d0b52bf804ea3b1b5850..9e901afaf7eb0857a27fe276dce3481c
      },
      ...options.sink
    };
-@@ -2265,6 +2265,9 @@ function renderToStream(code, options = {}) {
+@@ -2265,6 +2264,9 @@ function renderToStream(code, options = {}) {
    let context;
    let writable;
    let tmp = "";
@@ -52,7 +50,7 @@ index 4e7bff11513b78ac12d1d0b52bf804ea3b1b5850..9e901afaf7eb0857a27fe276dce3481c
    let tasks = "";
    let firstFlushed = false;
    let completed = false;
-@@ -2326,7 +2329,11 @@ function renderToStream(code, options = {}) {
+@@ -2326,7 +2328,11 @@ function renderToStream(code, options = {}) {
    }
    let buffer = {
      write(payload) {
@@ -65,7 +63,7 @@ index 4e7bff11513b78ac12d1d0b52bf804ea3b1b5850..9e901afaf7eb0857a27fe276dce3481c
      }
    };
    const tracking = createAssetTracking(options.lowPriorityPreloads);
-@@ -2780,7 +2787,7 @@ function renderToStream(code, options = {}) {
+@@ -2780,7 +2786,7 @@ function renderToStream(code, options = {}) {
                resolve();
              });
            });
@@ -74,7 +72,7 @@ index 4e7bff11513b78ac12d1d0b52bf804ea3b1b5850..9e901afaf7eb0857a27fe276dce3481c
            buffer.flush();
            firstFlushed = true;
            if (completed) {
-@@ -2805,7 +2812,7 @@ function renderToStream(code, options = {}) {
+@@ -2805,7 +2811,7 @@ function renderToStream(code, options = {}) {
          function complete() {
            freezeHead();
            dispose();
@@ -83,7 +81,7 @@ index 4e7bff11513b78ac12d1d0b52bf804ea3b1b5850..9e901afaf7eb0857a27fe276dce3481c
          }
          if (onCompleteAll) {
            let ogComplete = onCompleteAll;
-@@ -2814,7 +2821,7 @@ function renderToStream(code, options = {}) {
+@@ -2814,7 +2820,7 @@ function renderToStream(code, options = {}) {
              complete();
            };
          } else onCompleteAll = complete;
@@ -92,7 +90,7 @@ index 4e7bff11513b78ac12d1d0b52bf804ea3b1b5850..9e901afaf7eb0857a27fe276dce3481c
          function flush() {
            allSettled(blockingPromises).then(awaited => {
              scheduleFlush(() => {
-@@ -2857,7 +2864,7 @@ function renderToStream(code, options = {}) {
+@@ -2857,7 +2863,7 @@ function renderToStream(code, options = {}) {
              if (claim()) return abandon();
              const sink = guardSink(w);
              buffer = writable = coalesceWrites(sink.write, sink.end);
@@ -101,7 +99,7 @@ index 4e7bff11513b78ac12d1d0b52bf804ea3b1b5850..9e901afaf7eb0857a27fe276dce3481c
              buffer.flush();
              firstFlushed = true;
              if (completed) {
-@@ -4270,21 +4277,66 @@ function withShellEnd(html, context, renderId, nonce, noScripts) {
+@@ -4270,21 +4276,66 @@ function withShellEnd(html, context, renderId, nonce, noScripts) {
    const at = html.indexOf("</body>", html.length - 512);
    return at < 0 ? html + marker : html.slice(0, at) + marker + html.slice(at);
  }
@@ -126,13 +124,13 @@ index 4e7bff11513b78ac12d1d0b52bf804ea3b1b5850..9e901afaf7eb0857a27fe276dce3481c
 +  });
 +}
 +function composeDocument(html, prefix, inserts, scriptTag, bodyEnd, asParts) {
-+  if (scriptTag) {
++  if (bodyEnd) {
++    // the data goes after the page: ahead of the stylesheets it would hold the first paint back
++    const at = html.lastIndexOf("</body>");
++    inserts.push([at === -1 ? html.length : at, scriptTag + bodyEnd]);
++  } else if (scriptTag) {
 +    const xs = html.indexOf("<!--xs-->");
 +    inserts.push([xs === -1 ? html.length : xs, scriptTag]);
-+  }
-+  if (bodyEnd) {
-+    const at = html.lastIndexOf("</body>");
-+    inserts.push([at === -1 ? html.length : at, bodyEnd]);
 +  }
 +  if (!prefix && !inserts.length) return html;
 +  inserts.sort((a, b) => a[0] - b[0]);
@@ -173,7 +171,7 @@ index 4e7bff11513b78ac12d1d0b52bf804ea3b1b5850..9e901afaf7eb0857a27fe276dce3481c
      }
    }
    let headIdx = html.indexOf("</head>");
-@@ -4296,9 +4348,7 @@ function assembleDocument(html, emittedAssets, preloadLinks, inlineStyles, scrip
+@@ -4296,9 +4347,7 @@ function assembleDocument(html, emittedAssets, preloadLinks, inlineStyles, scrip
        }
        onHead(headPrelude + headTagsHtml + titleHtml + renderHeadAssets(emittedAssets, preloadLinks, inlineStyles, nonce, lowModules));
      }
@@ -184,7 +182,7 @@ index 4e7bff11513b78ac12d1d0b52bf804ea3b1b5850..9e901afaf7eb0857a27fe276dce3481c
    }
    if (title != null) {
      const winner = escape(title);
-@@ -4310,15 +4360,15 @@ function assembleDocument(html, emittedAssets, preloadLinks, inlineStyles, scrip
+@@ -4310,23 +4359,26 @@ function assembleDocument(html, emittedAssets, preloadLinks, inlineStyles, scrip
        const stash = m[2].replace(/"/g, "&quot;");
        html = html.slice(0, at) + `<title${m[1] || ""} data-dh="title" data-dhf="${stash}">${winner}</title>` + html.slice(at + m[0].length);
        headIdx = html.indexOf("</head>");
@@ -204,7 +202,28 @@ index 4e7bff11513b78ac12d1d0b52bf804ea3b1b5850..9e901afaf7eb0857a27fe276dce3481c
  }
  function renderHeadAssets(emittedAssets, preloadLinks, inlineStyles, nonce, lowModules) {
    let head = "";
-@@ -4814,7 +4864,7 @@ function createSSRResponse(result, event, options = {}) {
+   const styleAttr = nonceAttr(nonce, "style");
+   const scriptAttr = nonceAttr(nonce, "script");
++  // stylesheets first: they block the first paint, and a slow connection answers in request order
++  let modulePreloads = "";
+   if (emittedAssets && emittedAssets.size) {
+     for (const url of emittedAssets) {
+-      head += isCssUrl(url) ? `<link rel="stylesheet" href="${url}"${styleAttr}>` : modulePreloadLink(url, scriptAttr, lowModules);
++      if (isCssUrl(url)) head += `<link rel="stylesheet" href="${url}"${styleAttr}>`;
++      else modulePreloads += modulePreloadLink(url, scriptAttr, lowModules);
+     }
+   }
+   if (preloadLinks) {
+@@ -4339,7 +4391,7 @@ function renderHeadAssets(emittedAssets, preloadLinks, inlineStyles, nonce, lowM
+       head += renderInlineStyle(entry, nonce);
+     }
+   }
+-  return head;
++  return head + modulePreloads;
+ }
+ function serializeFragmentAssets(key, boundaryModules, context, name = key) {
+   const map = boundaryModules.get(key);
+@@ -4814,7 +4866,7 @@ function createSSRResponse(result, event, options = {}) {
      transformChunk
    } = options;
    const nonce = normalizeNonce(options.nonce);
@@ -213,7 +232,7 @@ index 4e7bff11513b78ac12d1d0b52bf804ea3b1b5850..9e901afaf7eb0857a27fe276dce3481c
      if (stub) commitResponseStub(stub, {
        event
      });
-@@ -4828,7 +4878,7 @@ function createSSRResponse(result, event, options = {}) {
+@@ -4828,7 +4880,7 @@ function createSSRResponse(result, event, options = {}) {
      if (!head.headers.has("content-type")) {
        head.headers.set("content-type", "text/html; charset=utf-8");
      }
@@ -223,15 +242,14 @@ index 4e7bff11513b78ac12d1d0b52bf804ea3b1b5850..9e901afaf7eb0857a27fe276dce3481c
        statusText: head.statusText,
        headers: head.headers
 diff --git a/dist/server.observe.js b/dist/server.observe.js
-index 235911d5101a8a288e957046c6be8deeea0afc2f..b23c4573e7f579fefb4ac9e70dbbce90744f8340 100644
+index 235911d5101a8a288e957046c6be8deeea0afc2f..a79fccf75fa0f4312523b03f5a91fb8518c46c58 100644
 --- a/dist/server.observe.js
 +++ b/dist/server.observe.js
-@@ -1160,7 +1160,7 @@ function appendEntryLinkHeader(assets, noScripts) {
-     if (!existing.includes(target)) links.push(`${target}; ${params}`);
-   };
-   for (let i = 0; i < assets.css.length; i++) add(assets.css[i], "rel=preload; as=style");
--  if (!noScripts) for (let i = 0; i < assets.js.length; i++) add(assets.js[i], "rel=preload; as=script; crossorigin");
-+  if (!noScripts) for (let i = 0; i < assets.js.length; i++) add(assets.js[i], "rel=modulepreload");
-   if (links.length) headers.append("link", links.join(", "));
- }
- function createAssetTracking(lowPriorityPreloads) {
+@@ -1133,7 +1133,6 @@ function registerEntryAssets(manifest, noScripts) {
+         if (assets.preloads) for (let i = 0; i < assets.preloads.length; i++) ctx.registerAsset("preload", assets.preloads[i]);
+         for (let i = 0; i < assets.css.length; i++) ctx.registerAsset("style", assets.css[i]);
+         for (let i = 1; i < assets.js.length; i++) ctx.registerAsset("module", assets.js[i], true);
+-        appendEntryLinkHeader(assets, noScripts);
+       }
+       return;
+     }

@@ -29,7 +29,6 @@ import {
 import { BroadcastOnAirGuard } from "~/features/broadcast/components/BroadcastOnAirGuard";
 import { useDebounce } from "~/hooks/useDebounce";
 import { useMatchedCustomThemes } from "~/hooks/useMatchedCustomThemes";
-import lexendLatinUrl from "~/styles/fonts/lexend-latin.woff2?url";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { takeFlashToast } from "~/utils/server-toast";
 import { Catcher } from "./components/Catcher";
@@ -272,7 +271,6 @@ function Document(props: {
 							content="width=device-width, initial-scale=1"
 						/>
 						<RootMeta />
-						<Fonts />
 						<HydrationScript />
 					</head>
 					<body style={{ background: "transparent" }}>
@@ -316,7 +314,6 @@ function Document(props: {
 					<ThemeHead />
 					<link rel="manifest" href="/app.webmanifest" />
 					<PWALinks />
-					<Fonts />
 					{/* where React hoisted `UnreadFavicon`'s link to */}
 					<link
 						rel="icon"
@@ -466,18 +463,6 @@ function faviconHref(devColors: SitePreferences["devFaviconColors"]) {
 	const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><rect x="2" y="2" width="28" height="28" rx="8" fill="${devColors.fill}" stroke="${devColors.stroke}" stroke-width="4" /></svg>`;
 
 	return `data:image/svg+xml,${encodeURIComponent(svg)}`;
-}
-
-function Fonts() {
-	return (
-		<link
-			rel="preload"
-			href={lexendLatinUrl}
-			as="font"
-			type="font/woff2"
-			crossorigin="anonymous"
-		/>
-	);
 }
 
 const PWA_SPLASH_SCREENS: Array<[media: string, image: string]> = [

@@ -3,26 +3,43 @@ import { describe, expect, test, vi } from "vitest";
 import { compiledTranslationsMiddleware } from "./compiled-translations-middleware.server";
 
 vi.mock("virtual:i18n-build", () => ({
-	buildInfo: { compiled: false, localizedChunks: [] },
+	buildInfo: {
+		compiled: true,
+		localizedChunks: [],
+		gameModuleUrls: { en: {} },
+		dateFnsLocaleUrls: {},
+	},
 }));
 
+const STYLESHEET = '<link rel="stylesheet" href="/assets/page.css">';
+const SCRIPT = '<link rel="modulepreload" href="/assets/startup.js">';
+
+async function headOf(html: string) {
+	const response = (await compiledTranslationsMiddleware(
+		{ locals: {} } as Parameters<StartMiddleware>[0],
+		async () =>
+			new Response(html, { headers: { "Content-Type": "text/html" } }),
+	)) as Response;
+
+	return response.text();
+}
+
 describe("compiledTranslationsMiddleware", () => {
-	test("leaves the preloads of the page rendered for it out of a redirect", async () => {
-		const redirect = new Response(null, {
-			status: 302,
-			headers: {
-				Location: "/to/1/brackets",
-				Link: "</assets/startup.js>; rel=modulepreload",
-			},
-		});
+	test.each([
+		{ why: "a page with scripts", scripts: SCRIPT },
+		{ why: "a page without scripts", scripts: "" },
+	])(
+		"preloads the font after the stylesheets and before the scripts on $why",
+		async ({ scripts }) => {
+			const html = await headOf(
+				`<html lang="en"><head>${STYLESHEET}${scripts}</head><body></body></html>`,
+			);
 
-		const response = (await compiledTranslationsMiddleware(
-			{} as Parameters<StartMiddleware>[0],
-			async () => redirect,
-		)) as Response;
-
-		expect(response.status).toBe(302);
-		expect(response.headers.get("Location")).toBe("/to/1/brackets");
-		expect(response.headers.has("Link")).toBe(false);
-	});
+			expect(html).toMatch(
+				new RegExp(
+					`${STYLESHEET}<link rel="preload" [^>]*as="font"[^>]*>${scripts}</head>`,
+				),
+			);
+		},
+	);
 });
