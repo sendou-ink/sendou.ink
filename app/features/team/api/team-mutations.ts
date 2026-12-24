@@ -9,6 +9,7 @@ import * as friendsQueries from "~/features/friends/api/friends-queries";
 import * as rootQueries from "~/features/layout/api/root-queries";
 import * as lfgQueries from "~/features/lfg/api/lfg-queries";
 import * as plansQueries from "~/features/map-planner/api/plans-queries";
+import * as sqQueries from "~/features/sendouq/api/q-queries";
 import * as ThemePalette from "~/features/theme/core/ThemePalette";
 import * as userPageQueries from "~/features/user-page/api/user-page-queries";
 import {
@@ -49,12 +50,13 @@ const LFG_KEYS = [lfgQueries.lfgPosts.key, lfgQueries.lfgPostForm.key];
 
 /**
  * Where the viewer's teams show besides the team's own page: their main team, the top nav's menu, the map planner's note
- * teams, their teammates, the teams' events and the team widget.
+ * teams, their teammates (the picker of SendouQ group members too), the teams' events and the team widget.
  */
 const OWN_TEAMS_LISTED_KEYS = [
 	rootQueries.viewer.key,
 	plansQueries.mapNoteTeams.key,
 	friendsQueries.friendsPage.key,
+	sqQueries.friendsForAdding.key,
 	userPageQueries.userWidgets.key,
 	...OWN_EVENTS_KEYS,
 	...LFG_KEYS,
