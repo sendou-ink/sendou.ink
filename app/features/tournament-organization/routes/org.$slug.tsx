@@ -67,7 +67,6 @@ import {
 import * as mutations from "../api/organization-mutations";
 import type {
 	ActiveOrganizationData,
-	OrganizationBannedUsers,
 	OrganizationEventsData,
 } from "../api/organization-queries";
 import * as queries from "../api/organization-queries";
@@ -119,7 +118,6 @@ export const handle: SendouRouteHandle = {
 interface OrganizationPageValue {
 	organization: Accessor<ActiveOrganizationData>;
 	events: Accessor<OrganizationEventsData>;
-	bannedUsers: Accessor<OrganizationBannedUsers | null>;
 	archive: Mutation<[slug: string], unknown>;
 	delete: Mutation<[slug: string], unknown>;
 }
@@ -229,7 +227,6 @@ function ActiveOrganization(props: {
 	const events = createMemo(() =>
 		queries.organizationEvents(slug(), searchParams()),
 	);
-	const bannedUsers = createMemo(() => queries.organizationBannedUsers(slug()));
 
 	return (
 		<Show when={events()}>
@@ -238,7 +235,6 @@ function ActiveOrganization(props: {
 					value={{
 						organization: props.organization,
 						events: loadedEvents,
-						bannedUsers,
 						archive: props.archive,
 						delete: props.delete,
 					}}
@@ -414,7 +410,7 @@ function InfoTabs() {
 					>
 						{t("org:edit.form.rewards.title")}
 					</SendouTab>
-					{canBanPlayers() && page.bannedUsers() ? (
+					{canBanPlayers() ? (
 						<SendouTab
 							id="banned-users"
 							icon={<Lock />}
@@ -442,16 +438,13 @@ function InfoTabs() {
 						<RewardsPanel />
 					</Show>
 				</SendouTabPanel>
-				<Show when={page.bannedUsers()}>
-					{(bannedUsers) => (
-						<SendouTabPanel id="banned-users">
-							<BannedUsersList
-								organizationSlug={page.organization().organization.slug}
-								bannedUsers={bannedUsers()}
-							/>
-						</SendouTabPanel>
-					)}
-				</Show>
+				{canBanPlayers() ? (
+					<SendouTabPanel id="banned-users">
+						<Loading fallback={null}>
+							<BannedUsersPanel />
+						</Loading>
+					</SendouTabPanel>
+				) : null}
 				{isAdmin() ? (
 					<SendouTabPanel id="admin">
 						<AdminControls />
@@ -496,6 +489,23 @@ function OrganizationTrophyGrid(props: { slug: string }) {
 		<Loading fallback={null}>
 			<OrgTrophyGrid trophies={trophies()} />
 		</Loading>
+	);
+}
+
+function BannedUsersPanel() {
+	const page = useOrganizationPage();
+	const slug = () => page.organization().organization.slug;
+	const bannedUsers = createMemo(() => queries.organizationBannedUsers(slug()));
+
+	return (
+		<Show when={bannedUsers()}>
+			{(shownBannedUsers) => (
+				<BannedUsersList
+					organizationSlug={slug()}
+					bannedUsers={shownBannedUsers()}
+				/>
+			)}
+		</Show>
 	);
 }
 

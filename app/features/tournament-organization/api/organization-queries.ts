@@ -6,6 +6,7 @@ import { getUser } from "~/features/auth/core/user.server";
 import * as Badges from "~/features/badges/core/Badges.server";
 import * as TrophyRepository from "~/features/trophies/TrophyRepository.server";
 import { requirePermission } from "~/modules/permissions/guards.server";
+import { hasPermission } from "~/modules/permissions/utils";
 import type { SearchParamsValues } from "~/modules/search-params/search-params";
 import { databaseTimestampNow, dateToDatabaseTimestamp } from "~/utils/dates";
 import { notFound } from "~/utils/remix.server";
@@ -186,7 +187,7 @@ export const organizationBannedUsers = query(async (slug: string) => {
 		allowArchived: true,
 	});
 
-	if (org.isArchived || !user || !org.permissions.BAN.includes(user.id)) {
+	if (org.isArchived || !hasPermission(org, "BAN", user)) {
 		return null;
 	}
 

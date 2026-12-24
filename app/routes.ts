@@ -1476,7 +1476,6 @@ export const routes = [
 					new URLSearchParams(location.search),
 				),
 			);
-			void organizationQueries.organizationBannedUsers(params.slug as string);
 		},
 	}),
 	page({
