@@ -46,6 +46,16 @@ describe("UserCardsProvider", () => {
 		expect(userCardsServer.calls).toEqual([[1], [2]]);
 	});
 
+	test("refreshing a card not loaded in this tab loads nothing", async () => {
+		const store = await renderStore();
+
+		store.refresh(1);
+		store.request([2]);
+
+		await expect.poll(() => store.card(2)).toBeDefined();
+		expect(userCardsServer.calls).toEqual([[2]]);
+	});
+
 	test("loads a card again when refreshed", async () => {
 		const store = await renderStore();
 		store.request([1]);

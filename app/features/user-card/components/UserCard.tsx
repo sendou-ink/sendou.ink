@@ -369,10 +369,8 @@ function UserCardPopover(props: {
 						userId={props.data.id}
 						username={props.data.username}
 						note={props.data.privateNote}
-						onClose={() => {
-							setIsNoteDialogOpen(false);
-							props.onNoteChange();
-						}}
+						onClose={() => setIsNoteDialogOpen(false)}
+						onSaved={props.onNoteChange}
 					/>
 				</Loading>
 			) : null}

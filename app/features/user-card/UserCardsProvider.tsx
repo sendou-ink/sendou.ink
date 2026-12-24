@@ -25,7 +25,7 @@ interface UserCardsStore {
 	 * for in the same tick. Does nothing on the server, the cards are loaded once the page is on screen.
 	 */
 	request: (userIds: number[]) => void;
-	/** Fetches the user's card again, e.g. after the viewer changed their private note or edited their own card. */
+	/** Fetches the user's card again if this tab has loaded it, e.g. after the viewer changed their private note or edited their own card. */
 	refresh: (userId: number) => void;
 }
 
@@ -135,7 +135,9 @@ export function UserCardsProvider(props: { children: JSX.Element }) {
 		card: (userId) => state.cards[userId],
 		isLoading: (userId) => Boolean(state.loading[userId]),
 		request: (userIds) => queue(userIds, { force: false }),
-		refresh: (userId) => queue([userId], { force: true }),
+		refresh: (userId) => {
+			if (loadedAt.has(userId)) queue([userId], { force: true });
+		},
 	};
 
 	return (

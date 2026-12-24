@@ -86,6 +86,19 @@ describe("UserCard", () => {
 			screen.getByRole("button", { name: "Send friend request" }).elements(),
 		).toEqual([]);
 	});
+
+	test("closing the note dialog without saving loads nothing", async () => {
+		const screen = await renderCard();
+
+		await screen.getByRole("button", { name: "Shown user" }).click();
+		await screen.getByRole("button", { name: "Edit private note" }).click();
+		await expect.element(screen.getByRole("dialog")).toBeVisible();
+
+		await userEvent.keyboard("{Escape}");
+
+		await expect.poll(() => screen.getByRole("dialog").elements()).toEqual([]);
+		expect(server.userCardCalls).toEqual([]);
+	});
 });
 
 function renderCard() {

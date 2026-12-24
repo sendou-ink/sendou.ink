@@ -13,6 +13,7 @@ export function AddPrivateNoteDialog(props: {
 	username: string;
 	note: PrivateNote | null;
 	onClose: () => void;
+	onSaved: () => void;
 }) {
 	const { t } = useTranslation(["q", "common"]);
 
@@ -30,7 +31,10 @@ export function AddPrivateNoteDialog(props: {
 					sentiment: props.note?.sentiment ?? "NEUTRAL",
 				}}
 				submitButtonText={t("common:actions.save")}
-				onSuccess={() => props.onClose()}
+				onSuccess={() => {
+					props.onSaved();
+					props.onClose();
+				}}
 			>
 				{({ FormField }) => (
 					<>
