@@ -1,6 +1,7 @@
 import { useLocation } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
 import { Show } from "solid-js";
+import { Catcher } from "~/components/Catcher";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
 import {
 	SendouTab,
@@ -30,6 +31,7 @@ import { useTournament } from "~/features/tournament/tournament-context";
 import { tournamentLandingPage } from "~/features/tournament/tournament-urls";
 import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import { RouteErrorBoundary } from "~/modules/page-routes/matches";
 import { tournamentAdminPage } from "~/utils/urls";
 import styles from "./to.$id.admin.module.css";
 
@@ -92,12 +94,23 @@ export default function TournamentAdminLayout(props: {
 		<Show
 			when={!redirectAway()}
 			fallback={
-				<Redirect
-					to={tournamentLandingPage({
-						tournamentId: tournament().ctx.id,
-						status: tournament().status,
-					})}
-				/>
+				<Show
+					when={user()}
+					fallback={
+						<RouteErrorBoundary
+							status={401}
+							error={new Response(null, { status: 401 })}
+							component={Catcher}
+						/>
+					}
+				>
+					<Redirect
+						to={tournamentLandingPage({
+							tournamentId: tournament().ctx.id,
+							status: tournament().status,
+						})}
+					/>
+				</Show>
 			}
 		>
 			<div class={["stack lg", containerClassName("wide")]}>
