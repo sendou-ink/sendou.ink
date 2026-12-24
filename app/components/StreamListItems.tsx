@@ -1,8 +1,7 @@
 import type { JSX } from "@solidjs/web";
-import { createSignal, For, onFlush } from "solid-js";
+import { For } from "solid-js";
 import { Bookmark, BookmarkCheck } from "~/components/icons/lucide";
 import type { SidebarStream } from "~/features/core/streams/streams.server";
-import { useLayoutData } from "~/features/layout/LayoutDataProvider";
 import * as tournamentMutations from "~/features/tournament/api/tournament-mutations";
 import { useFormatDistanceToNow } from "~/hooks/intl/useFormatDistanceToNow";
 import { useRelativeDayFormat } from "~/hooks/intl/useRelativeDayFormat";
@@ -112,24 +111,16 @@ function SaveTournamentStreamButton(props: {
 	tournamentId: number;
 	isSaved: boolean;
 }) {
-	const layoutData = useLayoutData();
 	const save = useMutation(tournamentMutations.saveTournament);
 	const unsave = useMutation(tournamentMutations.unsaveTournament);
-	// shows the click at once, until the refreshed sidebar data says how it went
-	const [clicked, setClicked] = createSignal<boolean>();
-	const isSaved = () => clicked() ?? props.isSaved;
-	let latestToggle = 0;
 
-	const toggle = async () => {
-		const toggleId = ++latestToggle;
-		const shouldSave = !isSaved();
-		onFlush(() => setClicked(shouldSave));
-		try {
-			await (shouldSave ? save : unsave)(props.tournamentId);
-			await layoutData.refresh();
-		} finally {
-			if (toggleId === latestToggle) setClicked(undefined);
-		}
+	const displayedSaved = () =>
+		save.pending() ? true : unsave.pending() ? false : props.isSaved;
+
+	const toggle = () => {
+		if (save.pending() || unsave.pending()) return;
+
+		void (displayedSaved() ? unsave : save)(props.tournamentId);
 	};
 
 	return (
@@ -142,11 +133,11 @@ function SaveTournamentStreamButton(props: {
 				button.addEventListener("click", (event) => {
 					event.preventDefault();
 					event.stopPropagation();
-					void toggle();
+					toggle();
 				})
 			}
 		>
-			{isSaved() ? <BookmarkCheck size={14} /> : <Bookmark size={14} />}
+			{displayedSaved() ? <BookmarkCheck size={14} /> : <Bookmark size={14} />}
 		</button>
 	);
 }

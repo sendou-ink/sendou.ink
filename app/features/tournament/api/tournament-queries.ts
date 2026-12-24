@@ -261,10 +261,6 @@ export const tournamentRegistration = query(async (tournamentId: string) => {
 			friendPlayers,
 			availability,
 			teams,
-			isSaved: await SavedCalendarEventRepository.isSaved({
-				userId: user.id,
-				tournamentId: parsedTournamentId,
-			}),
 		};
 	}
 
@@ -282,7 +278,6 @@ export const tournamentRegistration = query(async (tournamentId: string) => {
 		friendPlayers,
 		availability,
 		teams,
-		isSaved: false,
 	};
 }, "tournamentRegistration");
 

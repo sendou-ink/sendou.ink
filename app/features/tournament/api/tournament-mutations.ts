@@ -2,8 +2,11 @@
 
 import { redirect, reload } from "@solidjs/web";
 import * as R from "remeda";
+import { OWN_EVENTS_KEYS } from "~/features/availability/api/schedule-queries";
+import * as eventsQueries from "~/features/calendar/api/events-queries";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import * as ShowcaseTournaments from "~/features/front-page/core/ShowcaseTournaments.server";
+import * as rootQueries from "~/features/layout/api/root-queries";
 import { MapPool } from "~/features/map-list-generator/core/map-pool";
 import { notify } from "~/features/notifications/core/notify.server";
 import { resolveNotifications } from "~/features/notifications/core/resolve.server";
@@ -64,6 +67,13 @@ const REGISTRATION_KEYS = [
 	...queries.TOURNAMENT_ROSTER_KEYS,
 ];
 
+/** Where the tournaments the user saved show. */
+const SAVED_TOURNAMENTS_KEYS = [
+	queries.tournamentInfo.key,
+	eventsQueries.userEvents.key,
+	rootQueries.layoutData.key,
+];
+
 /** Saves the tournament to the user's calendar, up to `TOURNAMENT.MAX_SAVED_COUNT` upcoming ones. */
 export const saveTournament = defineMutation(
 	id,
@@ -79,7 +89,7 @@ export const saveTournament = defineMutation(
 
 		await SavedCalendarEventRepository.saveOwn(tournamentId);
 
-		return reload({ revalidate: [queries.tournamentInfo.key] });
+		return reload({ revalidate: SAVED_TOURNAMENTS_KEYS });
 	},
 );
 
@@ -92,7 +102,7 @@ export const unsaveTournament = defineMutation(
 			tournamentId,
 		});
 
-		return reload({ revalidate: [queries.tournamentInfo.key] });
+		return reload({ revalidate: SAVED_TOURNAMENTS_KEYS });
 	},
 );
 
@@ -184,7 +194,7 @@ export const joinTeam = defineMutation(
 						tournamentId: tournament.ctx.id,
 						status: tournament.status,
 					}),
-			{ revalidate: REGISTRATION_KEYS },
+			{ revalidate: [...REGISTRATION_KEYS, ...OWN_EVENTS_KEYS] },
 		);
 	},
 );
@@ -699,13 +709,13 @@ async function withRegistration<T extends object>(
 		ChatSystemMessage.send({ channel: tournamentLFGChannel(tournamentId) });
 	}
 
-	if (result.successMessage) {
-		return successToast(result.successMessage, {
-			revalidate: REGISTRATION_KEYS,
-		});
-	}
+	const revalidate = result.statusChangedUserIds.includes(user.id)
+		? [...REGISTRATION_KEYS, ...OWN_EVENTS_KEYS]
+		: REGISTRATION_KEYS;
 
-	return reload({ revalidate: REGISTRATION_KEYS });
+	return result.successMessage
+		? successToast(result.successMessage, { revalidate })
+		: reload({ revalidate });
 }
 
 function skippedReasonText(reason: TeamEligibility.IneligibleReason) {
