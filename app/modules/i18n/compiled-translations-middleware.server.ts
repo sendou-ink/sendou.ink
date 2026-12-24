@@ -56,8 +56,9 @@ export const compiledTranslationsMiddleware: StartMiddleware = async (
 	const headers = new Headers(response.headers);
 	headers.delete("Content-Length");
 
+	let language: string = DEFAULT_LANGUAGE;
 	const rewriteHead = (head: string) => {
-		const language = htmlAttribute(head, "lang") ?? DEFAULT_LANGUAGE;
+		language = htmlAttribute(head, "lang") ?? DEFAULT_LANGUAGE;
 		const gameLanguage = (htmlAttribute(head, "data-game-language") ??
 			DEFAULT_LANGUAGE) as GameLanguageCode;
 		const tags = buildInfo.compiled
@@ -77,7 +78,17 @@ export const compiledTranslationsMiddleware: StartMiddleware = async (
 			: withTags;
 	};
 
-	return new Response(response.body.pipeThrough(headRewriter(rewriteHead)), {
+	// the hydration data at the end of the body names the page's scripts too
+	const rewriteRest = () =>
+		buildInfo.compiled && language !== DEFAULT_LANGUAGE
+			? (rest: string) => pointAtLanguageCopies(rest, language)
+			: undefined;
+
+	const body = response.body.pipeThrough(
+		documentRewriter(rewriteHead, rewriteRest),
+	);
+
+	return new Response(body, {
 		status: response.status,
 		statusText: response.statusText,
 		headers,
@@ -96,13 +107,31 @@ function withFontPreload(head: string) {
 }
 
 /**
- * Hands the document up to and including `</head>` (where every asset URL is) to `rewrite` as text and
- * passes the rest of the bytes through untouched.
+ * Hands the document up to and including `</head>` to `rewriteHead` as text. The rest goes to the function
+ * `rewriteRest` then gives, in one piece as a URL can be split between two chunks, or through untouched without one.
  */
-function headRewriter(rewrite: (head: string) => string) {
+function documentRewriter(
+	rewriteHead: (head: string) => string,
+	rewriteRest: () => ((rest: string) => string) | undefined,
+) {
 	const pending: Uint8Array[] = [];
 	let pendingLength = 0;
 	let done = false;
+	let restRewriter: ((rest: string) => string) | undefined;
+	const restChunks: Uint8Array[] = [];
+	let restLength = 0;
+
+	const passRest = (
+		controller: TransformStreamDefaultController<Uint8Array>,
+		chunk: Uint8Array,
+	) => {
+		if (!restRewriter) {
+			controller.enqueue(chunk);
+			return;
+		}
+		restChunks.push(chunk);
+		restLength += chunk.length;
+	};
 
 	const flushHead = (
 		controller: TransformStreamDefaultController<Uint8Array>,
@@ -111,17 +140,18 @@ function headRewriter(rewrite: (head: string) => string) {
 	) => {
 		controller.enqueue(
 			textEncoder.encode(
-				rewrite(textDecoder.decode(bytes.subarray(0, headEnd))),
+				rewriteHead(textDecoder.decode(bytes.subarray(0, headEnd))),
 			),
 		);
-		if (headEnd < bytes.length) controller.enqueue(bytes.subarray(headEnd));
+		restRewriter = rewriteRest();
+		if (headEnd < bytes.length) passRest(controller, bytes.subarray(headEnd));
 		done = true;
 	};
 
 	return new TransformStream<Uint8Array, Uint8Array>({
 		transform(chunk, controller) {
 			if (done) {
-				controller.enqueue(chunk);
+				passRest(controller, chunk);
 				return;
 			}
 
@@ -138,6 +168,10 @@ function headRewriter(rewrite: (head: string) => string) {
 			}
 		},
 		flush(controller) {
+			if (restRewriter) {
+				const rest = textDecoder.decode(concat(restChunks, restLength));
+				controller.enqueue(textEncoder.encode(restRewriter(rest)));
+			}
 			if (done || pendingLength === 0) return;
 			controller.enqueue(pending[0]);
 		},

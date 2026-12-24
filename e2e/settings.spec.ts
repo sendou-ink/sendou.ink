@@ -93,10 +93,23 @@ test.describe("Settings", () => {
 		await settings.selectLanguage("日本語");
 		await expect(settings.locators.pageHeading).toHaveText("設定");
 
+		const loadedStartupChunks: string[] = [];
+		page.on("request", (request) => {
+			const { pathname } = new URL(request.url());
+			if (/\/startup-[^/]+\.js$/.test(pathname)) {
+				loadedStartupChunks.push(pathname);
+			}
+		});
+
 		// full page load without the lng param -> the language comes from the cookie;
 		// the faq namespace is registered via the route handle
 		await faq.goto();
 		await expect(faq.question("プラスサーバーとはなんですか?")).toBeVisible();
+		// a script in another language brings that language's copy along
+		expect(loadedStartupChunks).toEqual([
+			expect.stringMatching(/^\/assets\/ja\//),
+		]);
+		page.removeAllListeners("request");
 
 		await settings.goto("locale");
 		await expect(settings.locators.pageHeading).toHaveText("設定");
