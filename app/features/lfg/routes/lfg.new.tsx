@@ -20,11 +20,11 @@ import { useLocationSearchParams } from "~/modules/search-params/hooks";
 import { localTimeZone } from "~/utils/dates";
 import { ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
+import { TIMEZONES } from "~/utils/timezones";
 import { LFG_PAGE, navIconUrl } from "~/utils/urls";
 import * as mutations from "../api/lfg-mutations";
 import * as queries from "../api/lfg-queries";
 import * as LFGPost from "../core/LFGPost";
-import { TIMEZONES } from "../lfg-constants";
 import { lfgNewSchema } from "../lfg-schemas";
 import { lfgNewSearchParams } from "../lfg-search-params";
 

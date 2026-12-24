@@ -2,7 +2,6 @@ import { addMilliseconds } from "date-fns";
 import * as v from "valibot";
 import type { TeamPickSettings } from "~/db/tables-json";
 import { HELPDESK_POST } from "~/features/helpdesk/helpdesk-constants";
-import { TIMEZONES } from "~/features/lfg/lfg-constants";
 import { MapPool } from "~/features/map-list-generator/core/map-pool";
 import * as TeamPick from "~/features/tournament/core/TeamPick";
 import {
@@ -33,6 +32,7 @@ import type { FormStepDefinition } from "~/form/types";
 import { modesShort } from "~/modules/in-game-lists/modes";
 import type { ModeShort } from "~/modules/in-game-lists/types";
 import { id, modeShort, superRefine, type ValidationCtx } from "~/utils/schema";
+import { TIMEZONES } from "~/utils/timezones";
 import { CALENDAR_EVENT } from "./calendar-constants";
 import {
 	type BracketFormValue,

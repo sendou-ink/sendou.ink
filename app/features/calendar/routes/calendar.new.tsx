@@ -30,7 +30,6 @@ import { Label } from "~/components/Label";
 import { LocaleTime } from "~/components/LocaleTime";
 import { Main } from "~/components/Main";
 import { useMapPoolQuickFill } from "~/components/MapPoolPicker";
-import { TIMEZONES } from "~/features/lfg/lfg-constants";
 import { MapPool } from "~/features/map-list-generator/core/map-pool";
 import * as TeamPick from "~/features/tournament/core/TeamPick";
 import type {
@@ -64,6 +63,7 @@ import {
 	zonesReadSameClock,
 } from "~/utils/dates";
 import type { SendouRouteHandle } from "~/utils/remix.server";
+import { TIMEZONES } from "~/utils/timezones";
 import {
 	CALENDAR_NEW_PAGE,
 	CREATING_TOURNAMENT_DOC_LINK,

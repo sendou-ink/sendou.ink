@@ -10,7 +10,8 @@ import {
 	textArea,
 } from "~/form/fields";
 import { superRefine } from "~/utils/schema";
-import { LFG, TIMEZONES } from "./lfg-constants";
+import { TIMEZONES } from "~/utils/timezones";
+import { LFG } from "./lfg-constants";
 
 const PLUS_TIER_VISIBILITY_OPTIONS = PLUS_TIERS.map(String);
 

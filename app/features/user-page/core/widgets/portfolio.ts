@@ -1,8 +1,8 @@
 import * as R from "remeda";
 import type * as v from "valibot";
-import { TIMEZONES } from "~/features/lfg/lfg-constants";
 import { USER } from "~/features/user-page/user-page-constants";
 import type { FormObjectSchema } from "~/form/types";
+import { TIMEZONES } from "~/utils/timezones";
 import type { ExtractWidgetSettings, StoredWidget, WidgetId } from "./types";
 import {
 	artSchema,

@@ -13,14 +13,10 @@ import {
 	textAreaOptional,
 	toggle,
 } from "~/form/fields";
-import { isSameSitePath, preferenceEmojiUrl } from "~/utils/urls";
+import { preferenceEmojiUrl } from "~/utils/urls";
 import { PRESET_COLORS } from "../tier-list-maker/tier-list-maker-constants";
 import { USER_CARD } from "./user-card-constants";
-
-/** A path of this site to go back to after the card is edited, never an outside URL. */
-export const returnToSchema = v.nullable(
-	v.pipe(v.string(), v.check(isSameSitePath)),
-);
+import { returnToSchema } from "./user-card-search-params";
 
 export const updateUserCardSchema = v.object({
 	shortBio: textAreaOptional({

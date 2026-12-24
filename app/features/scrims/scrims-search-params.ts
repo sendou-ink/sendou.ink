@@ -6,7 +6,7 @@ import {
 	divsCodec,
 	timeRangeCodec,
 	timeRangeSchema,
-} from "./scrims-schemas";
+} from "./scrims-filters-schemas";
 
 /** The decoded values of {@link scrimsFiltersSearchParams}, for the query taking them. */
 export const scrimsFiltersSearchParamsSchema = v.object({
