@@ -1,5 +1,12 @@
 import type { JSX } from "@solidjs/web";
-import { createMemo, Loading, lazy, Match, Switch, untrack } from "solid-js";
+import {
+	type Component,
+	createMemo,
+	dynamicComponent,
+	Loading,
+	lazy,
+	untrack,
+} from "solid-js";
 import type * as v from "valibot";
 import type {
 	MainWeaponId,
@@ -174,7 +181,6 @@ export function FormField(props: FormFieldProps) {
 			props.required,
 		),
 	);
-	const type = () => formField().type;
 
 	const isNestedPath = () =>
 		props.name.includes(".") || props.name.includes("[");
@@ -228,7 +234,7 @@ export function FormField(props: FormFieldProps) {
 	};
 
 	// what every field gets next to its schema settings, read lazily
-	const commonProps = {
+	const commonProps: CommonFieldProps = {
 		get name() {
 			return props.name;
 		},
@@ -238,364 +244,407 @@ export function FormField(props: FormFieldProps) {
 		onBlur: handleBlur,
 	};
 
-	/** The schema settings of the field, typed as the field type of the `Match` they are spread in. */
-	const settingsOf = <K extends FormFieldType["type"]>(_fieldType: K) =>
-		formField() as Extract<FormFieldType, { type: K }>;
-	const optionsProp = <T,>(fieldType: string): T => {
-		const options = props.options;
-		if (!options) {
-			throw new Error(
-				`${fieldType} form field requires options prop (field "${props.name}")`,
-			);
-		}
-		return options as T;
-	};
+	const Control = dynamicComponent(() => {
+		const { type } = formField();
+		assertRenderChild(props.children, type, props.name);
+		return controlOf(type);
+	});
 
 	return (
-		<Switch
-			fallback={
-				<div>
-					Unsupported form field type: {(formField() as FormFieldType).type}
-				</div>
-			}
-		>
-			<Match when={assertRenderChild(props.children, type(), props.name)}>
-				{null}
-			</Match>
-			<Match when={type() === "text-field"}>
-				<InputFormField
-					{...settingsOf("text-field")}
-					{...commonProps}
-					onChange={handleChange}
-					disabled={isDisabled()}
-					autoFocus={props.autoFocus}
-					labelPopover={props.labelPopover}
-					value={value() as string}
-				/>
-			</Match>
-			<Match when={type() === "in-game-name"}>
-				<InGameNameFormField
-					{...settingsOf("in-game-name")}
-					{...commonProps}
-					onChange={handleChange}
-					disabled={isDisabled()}
-					value={value() as string}
-				/>
-			</Match>
-			<Match when={type() === "switch"}>
-				<SwitchFormField
-					{...settingsOf("switch")}
-					{...commonProps}
-					onChange={handleChange}
-					isDisabled={isDisabled()}
-					labelPopover={props.labelPopover}
-					checked={value() as boolean}
-				/>
-			</Match>
-			<Match when={type() === "text-area"}>
-				<TextareaFormField
-					{...settingsOf("text-area")}
-					{...commonProps}
-					onChange={handleChange}
-					disabled={isDisabled()}
-					autoFocus={props.autoFocus}
-					value={value() as string}
-				/>
-			</Match>
-			<Match when={type() === "select"}>
-				<SelectFormField
-					{...settingsOf("select")}
-					{...commonProps}
-					onChange={handleChange}
-					disabled={isDisabled()}
-					value={value() as string | null}
-				/>
-			</Match>
-			<Match when={type() === "select-dynamic"}>
-				<SelectFormField
-					{...settingsOf("select-dynamic")}
-					{...commonProps}
-					onChange={handleChange}
-					disabled={isDisabled()}
-					items={optionsProp<SelectOption[]>("Dynamic select").map((opt) => ({
-						value: opt.value,
-						label: opt.label,
-						description: opt.description,
-					}))}
-					value={value() as string | null}
-				/>
-			</Match>
-			<Match when={type() === "dual-select"}>
-				<DualSelectFormField
-					{...settingsOf("dual-select")}
-					{...commonProps}
-					onChange={handleChange}
-					disabled={isDisabled()}
-					value={value() as [string | null, string | null]}
-				/>
-			</Match>
-			<Match when={type() === "radio-group"}>
-				<RadioGroupFormField
-					{...settingsOf("radio-group")}
-					{...commonProps}
-					onChange={handleChange}
-					disabled={isDisabled()}
-					value={value() as string}
-				/>
-			</Match>
-			<Match when={type() === "radio-group-dynamic"}>
-				<RadioGroupFormField
-					{...settingsOf("radio-group-dynamic")}
-					{...commonProps}
-					onChange={handleChange}
-					disabled={isDisabled()}
-					items={optionsProp<FormFieldItemsWithImage<string>>(
-						"Dynamic radio group",
-					)}
-					value={value() as string}
-				/>
-			</Match>
-			<Match when={type() === "checkbox-group"}>
-				<CheckboxGroupFormField
-					{...settingsOf("checkbox-group")}
-					{...commonProps}
-					onChange={handleChange}
-					disabled={isDisabled()}
-					value={value() as string[]}
-				/>
-			</Match>
-			<Match when={type() === "checkbox-group-dynamic"}>
-				<CheckboxGroupFormField
-					{...settingsOf("checkbox-group-dynamic")}
-					{...commonProps}
-					onChange={handleChange}
-					disabled={isDisabled()}
-					items={optionsProp<FormFieldItemsWithImage<string>>(
-						"Dynamic checkbox group",
-					)}
-					value={value() as string[]}
-				/>
-			</Match>
-			<Match when={type() === "datetime"}>
-				<DatetimeFormField
-					{...settingsOf("datetime")}
-					{...commonProps}
-					onChange={handleChange}
-					disabled={isDisabled()}
-					value={value() as Date | undefined}
-				/>
-			</Match>
-			<Match when={type() === "date"}>
-				<DatetimeFormField
-					{...settingsOf("date")}
-					{...commonProps}
-					onChange={(date: Date | undefined) =>
-						handleChange(date ? localDateToDayMonthYear(date) : undefined)
-					}
-					disabled={isDisabled()}
-					granularity="day"
-					value={
-						value()
-							? dayMonthYearToLocalDate(value() as DayMonthYear)
-							: undefined
-					}
-				/>
-			</Match>
-			<Match when={type() === "time-range"}>
-				<TimeRangeFormField
-					{...settingsOf("time-range")}
-					{...commonProps}
-					onChange={handleChange}
-					disabled={isDisabled()}
-					value={value() as { start: string; end: string } | null}
-				/>
-			</Match>
-			<Match when={type() === "weapon-pool"}>
-				<WeaponPoolFormField
-					{...settingsOf("weapon-pool")}
-					{...commonProps}
-					onChange={handleChange}
-					disabled={isDisabled()}
-					value={value() as WeaponPoolItem[]}
-				/>
-			</Match>
-			<Match when={type() === "image"}>
-				<ImageFormField
-					{...settingsOf("image")}
-					{...commonProps}
-					onChange={handleChange}
-					disabled={isDisabled()}
-					readOnly={context?.readOnly() ?? false}
-					value={value() as ImageFieldValue}
-				/>
-			</Match>
-			<Match when={type() === "custom"}>
-				<CustomField
-					render={
-						props.children as (props: FormFieldChildrenProps) => JSX.Element
-					}
-					name={props.name}
-					error={displayedError()}
-					value={value()}
-					onChange={handleChange}
-					disabled={isDisabled()}
-				/>
-			</Match>
-			<Match when={type() === "hidden"}>{null}</Match>
-			<Match when={type() === "array"}>
-				<ArrayField
-					arrayProps={props}
-					settings={settingsOf("array")}
-					value={value() as unknown[]}
-					error={displayedError()}
-					isDisabled={isDisabled()}
-					onBlur={handleBlur}
-					onChange={handleChange}
-				/>
-			</Match>
-			<Match when={type() === "fieldset"}>
-				<FieldsetFormField
-					{...settingsOf("fieldset")}
-					{...commonProps}
-					disabled={props.disabled}
-				/>
-			</Match>
-			<Match when={type() === "user-search"}>
-				<UserSearchFormField
-					{...settingsOf("user-search")}
-					{...commonProps}
-					onChange={handleChange}
-					disabled={isDisabled()}
-					value={value() as number | null}
-					onUserSelected={
-						(props.options as UserSearchFieldOptions | undefined)
-							?.onUserSelected
-					}
-				/>
-			</Match>
-			<Match when={type() === "tournament-search"}>
-				<TournamentSearchFormField
-					{...settingsOf("tournament-search")}
-					{...commonProps}
-					onChange={handleChange}
-					disabled={isDisabled()}
-					value={value() as number | null}
-					pastOnly={
-						(props.options as TournamentSearchFieldOptions | undefined)
-							?.pastOnly
-					}
-					onTournamentSelected={
-						(props.options as TournamentSearchFieldOptions | undefined)
-							?.onTournamentSelected
-					}
-				/>
-			</Match>
-			<Match when={type() === "team-search"}>
-				<TeamSearchFormField
-					{...settingsOf("team-search")}
-					{...commonProps}
-					onChange={handleChange}
-					disabled={isDisabled()}
-					onTeamSelected={
-						(props.options as TeamSearchFieldOptions | undefined)
-							?.onTeamSelected
-					}
-					initialTeam={
-						(props.options as TeamSearchFieldOptions | undefined)?.initialTeam
-					}
-				/>
-			</Match>
-			<Match when={type() === "address-search"}>
-				<AddressSearchFormField
-					{...settingsOf("address-search")}
-					{...commonProps}
-					onChange={handleChange}
-					disabled={isDisabled()}
-					value={value() as AddressFieldValue | null}
-					onAddressSelected={
-						(props.options as AddressSearchFieldOptions | undefined)
-							?.onAddressSelected
-					}
-					tournamentId={
-						(props.options as AddressSearchFieldOptions | undefined)
-							?.tournamentId
-					}
-				/>
-			</Match>
-			<Match when={type() === "badges"}>
-				<BadgesFormField
-					{...settingsOf("badges")}
-					{...commonProps}
-					onChange={handleChange}
-					{...(props.maxCount !== undefined
-						? { maxCount: props.maxCount }
-						: {})}
-					disabled={isDisabled()}
-					value={value() as number[]}
-					options={optionsProp<BadgeOption[]>("Badges")}
-				/>
-			</Match>
-			<Match when={type() === "trophies"}>
-				<Loading>
-					<TrophiesFormField
-						{...settingsOf("trophies")}
-						{...commonProps}
-						onChange={handleChange}
-						{...(props.maxCount !== undefined
-							? { maxCount: props.maxCount }
-							: {})}
-						value={value() as number[]}
-						options={optionsProp<TrophyOption[]>("Trophies")}
-					/>
-				</Loading>
-			</Match>
-			<Match when={type() === "stage-select"}>
-				<StageSelectFormField
-					{...settingsOf("stage-select")}
-					{...commonProps}
-					onChange={handleChange}
-					disabled={isDisabled()}
-					value={value() as StageId | null}
-				/>
-			</Match>
-			<Match when={type() === "map-pool"}>
-				<MapPoolFormField
-					{...settingsOf("map-pool")}
-					{...commonProps}
-					onChange={handleChange}
-					{...((props.options as MapPoolFieldOptions | undefined) ?? {})}
-					disabled={isDisabled()}
-					value={value() as string}
-				/>
-			</Match>
-			<Match when={type() === "weapon-select"}>
-				<WeaponSelectFormField
-					{...settingsOf("weapon-select")}
-					{...commonProps}
-					onChange={handleChange}
-					disabled={isDisabled()}
-					value={value() as MainWeaponId | null}
-				/>
-			</Match>
-			<Match
-				when={
-					type() === "sub-weapon-select" || type() === "special-weapon-select"
-				}
-			>
-				<SubSpecialSelectFormField
-					{...(formField() as Extract<
-						FormFieldType,
-						{ type: "sub-weapon-select" | "special-weapon-select" }
-					>)}
-					{...commonProps}
-					onChange={handleChange}
-					weaponType={type() === "sub-weapon-select" ? "SUB" : "SPECIAL"}
-					disabled={isDisabled()}
-					value={value() as SubWeaponId | SpecialWeaponId | null}
-				/>
-			</Match>
-		</Switch>
+		<Control
+			settings={formField()}
+			fieldProps={props}
+			common={commonProps}
+			value={value()}
+			onChange={handleChange}
+			isDisabled={isDisabled()}
+			isReadOnly={context?.readOnly() ?? false}
+		/>
 	);
+}
+
+type FieldType = FormFieldType["type"];
+
+type CommonFieldProps = {
+	name: string;
+	error: string | undefined;
+	onBlur: (latestValue?: unknown) => void;
+};
+
+interface FieldControlProps<T extends FieldType> {
+	/** The schema settings of the field. */
+	settings: Extract<FormFieldType, { type: T }>;
+	/** The props `FormField` was given. */
+	fieldProps: FormFieldProps;
+	common: CommonFieldProps;
+	value: unknown;
+	onChange: (newValue: unknown) => void;
+	isDisabled: boolean;
+	isReadOnly: boolean;
+}
+
+/** What renders each field type. */
+const FIELD_CONTROLS: {
+	[T in FieldType]: Component<FieldControlProps<T>>;
+} = {
+	"text-field": (props) => (
+		<InputFormField
+			{...props.settings}
+			{...props.common}
+			onChange={props.onChange}
+			disabled={props.isDisabled}
+			autoFocus={props.fieldProps.autoFocus}
+			labelPopover={props.fieldProps.labelPopover}
+			value={props.value as string}
+		/>
+	),
+	"in-game-name": (props) => (
+		<InGameNameFormField
+			{...props.settings}
+			{...props.common}
+			onChange={props.onChange}
+			disabled={props.isDisabled}
+			value={props.value as string}
+		/>
+	),
+	switch: (props) => (
+		<SwitchFormField
+			{...props.settings}
+			{...props.common}
+			onChange={props.onChange}
+			isDisabled={props.isDisabled}
+			labelPopover={props.fieldProps.labelPopover}
+			checked={props.value as boolean}
+		/>
+	),
+	"text-area": (props) => (
+		<TextareaFormField
+			{...props.settings}
+			{...props.common}
+			onChange={props.onChange}
+			disabled={props.isDisabled}
+			autoFocus={props.fieldProps.autoFocus}
+			value={props.value as string}
+		/>
+	),
+	select: (props) => (
+		<SelectFormField
+			{...props.settings}
+			{...props.common}
+			onChange={props.onChange}
+			disabled={props.isDisabled}
+			value={props.value as string | null}
+		/>
+	),
+	"select-dynamic": (props) => (
+		<SelectFormField
+			{...props.settings}
+			{...props.common}
+			onChange={props.onChange}
+			disabled={props.isDisabled}
+			items={requiredOptions<SelectOption[]>(
+				props.fieldProps,
+				"Dynamic select",
+			).map((opt) => ({
+				value: opt.value,
+				label: opt.label,
+				description: opt.description,
+			}))}
+			value={props.value as string | null}
+		/>
+	),
+	"dual-select": (props) => (
+		<DualSelectFormField
+			{...props.settings}
+			{...props.common}
+			onChange={props.onChange}
+			disabled={props.isDisabled}
+			value={props.value as [string | null, string | null]}
+		/>
+	),
+	"radio-group": (props) => (
+		<RadioGroupFormField
+			{...props.settings}
+			{...props.common}
+			onChange={props.onChange}
+			disabled={props.isDisabled}
+			value={props.value as string}
+		/>
+	),
+	"radio-group-dynamic": (props) => (
+		<RadioGroupFormField
+			{...props.settings}
+			{...props.common}
+			onChange={props.onChange}
+			disabled={props.isDisabled}
+			items={requiredOptions<FormFieldItemsWithImage<string>>(
+				props.fieldProps,
+				"Dynamic radio group",
+			)}
+			value={props.value as string}
+		/>
+	),
+	"checkbox-group": (props) => (
+		<CheckboxGroupFormField
+			{...props.settings}
+			{...props.common}
+			onChange={props.onChange}
+			disabled={props.isDisabled}
+			value={props.value as string[]}
+		/>
+	),
+	"checkbox-group-dynamic": (props) => (
+		<CheckboxGroupFormField
+			{...props.settings}
+			{...props.common}
+			onChange={props.onChange}
+			disabled={props.isDisabled}
+			items={requiredOptions<FormFieldItemsWithImage<string>>(
+				props.fieldProps,
+				"Dynamic checkbox group",
+			)}
+			value={props.value as string[]}
+		/>
+	),
+	datetime: (props) => (
+		<DatetimeFormField
+			{...props.settings}
+			{...props.common}
+			onChange={props.onChange}
+			disabled={props.isDisabled}
+			value={props.value as Date | undefined}
+		/>
+	),
+	date: (props) => (
+		<DatetimeFormField
+			{...props.settings}
+			{...props.common}
+			onChange={(date: Date | undefined) =>
+				props.onChange(date ? localDateToDayMonthYear(date) : undefined)
+			}
+			disabled={props.isDisabled}
+			granularity="day"
+			value={
+				props.value
+					? dayMonthYearToLocalDate(props.value as DayMonthYear)
+					: undefined
+			}
+		/>
+	),
+	"time-range": (props) => (
+		<TimeRangeFormField
+			{...props.settings}
+			{...props.common}
+			onChange={props.onChange}
+			disabled={props.isDisabled}
+			value={props.value as { start: string; end: string } | null}
+		/>
+	),
+	"weapon-pool": (props) => (
+		<WeaponPoolFormField
+			{...props.settings}
+			{...props.common}
+			onChange={props.onChange}
+			disabled={props.isDisabled}
+			value={props.value as WeaponPoolItem[]}
+		/>
+	),
+	image: (props) => (
+		<ImageFormField
+			{...props.settings}
+			{...props.common}
+			onChange={props.onChange}
+			disabled={props.isDisabled}
+			readOnly={props.isReadOnly}
+			value={props.value as ImageFieldValue}
+		/>
+	),
+	custom: (props) => (
+		<CustomField
+			render={
+				props.fieldProps.children as (
+					props: FormFieldChildrenProps,
+				) => JSX.Element
+			}
+			name={props.fieldProps.name}
+			error={props.common.error}
+			value={props.value}
+			onChange={props.onChange}
+			disabled={props.isDisabled}
+		/>
+	),
+	hidden: () => null,
+	array: (props) => (
+		<ArrayField
+			arrayProps={props.fieldProps}
+			settings={props.settings}
+			value={props.value as unknown[]}
+			error={props.common.error}
+			isDisabled={props.isDisabled}
+			onBlur={props.common.onBlur}
+			onChange={props.onChange}
+		/>
+	),
+	fieldset: (props) => (
+		<FieldsetFormField
+			{...props.settings}
+			{...props.common}
+			disabled={props.fieldProps.disabled}
+		/>
+	),
+	"user-search": (props) => (
+		<UserSearchFormField
+			{...props.settings}
+			{...props.common}
+			onChange={props.onChange}
+			disabled={props.isDisabled}
+			value={props.value as number | null}
+			onUserSelected={
+				(props.fieldProps.options as UserSearchFieldOptions | undefined)
+					?.onUserSelected
+			}
+		/>
+	),
+	"tournament-search": (props) => (
+		<TournamentSearchFormField
+			{...props.settings}
+			{...props.common}
+			onChange={props.onChange}
+			disabled={props.isDisabled}
+			value={props.value as number | null}
+			pastOnly={
+				(props.fieldProps.options as TournamentSearchFieldOptions | undefined)
+					?.pastOnly
+			}
+			onTournamentSelected={
+				(props.fieldProps.options as TournamentSearchFieldOptions | undefined)
+					?.onTournamentSelected
+			}
+		/>
+	),
+	"team-search": (props) => (
+		<TeamSearchFormField
+			{...props.settings}
+			{...props.common}
+			onChange={props.onChange}
+			disabled={props.isDisabled}
+			onTeamSelected={
+				(props.fieldProps.options as TeamSearchFieldOptions | undefined)
+					?.onTeamSelected
+			}
+			initialTeam={
+				(props.fieldProps.options as TeamSearchFieldOptions | undefined)
+					?.initialTeam
+			}
+		/>
+	),
+	"address-search": (props) => (
+		<AddressSearchFormField
+			{...props.settings}
+			{...props.common}
+			onChange={props.onChange}
+			disabled={props.isDisabled}
+			value={props.value as AddressFieldValue | null}
+			onAddressSelected={
+				(props.fieldProps.options as AddressSearchFieldOptions | undefined)
+					?.onAddressSelected
+			}
+			tournamentId={
+				(props.fieldProps.options as AddressSearchFieldOptions | undefined)
+					?.tournamentId
+			}
+		/>
+	),
+	badges: (props) => (
+		<BadgesFormField
+			{...props.settings}
+			{...props.common}
+			onChange={props.onChange}
+			{...(props.fieldProps.maxCount !== undefined
+				? { maxCount: props.fieldProps.maxCount }
+				: {})}
+			disabled={props.isDisabled}
+			value={props.value as number[]}
+			options={requiredOptions<BadgeOption[]>(props.fieldProps, "Badges")}
+		/>
+	),
+	trophies: (props) => (
+		<Loading>
+			<TrophiesFormField
+				{...props.settings}
+				{...props.common}
+				onChange={props.onChange}
+				{...(props.fieldProps.maxCount !== undefined
+					? { maxCount: props.fieldProps.maxCount }
+					: {})}
+				value={props.value as number[]}
+				options={requiredOptions<TrophyOption[]>(props.fieldProps, "Trophies")}
+			/>
+		</Loading>
+	),
+	"stage-select": (props) => (
+		<StageSelectFormField
+			{...props.settings}
+			{...props.common}
+			onChange={props.onChange}
+			disabled={props.isDisabled}
+			value={props.value as StageId | null}
+		/>
+	),
+	"map-pool": (props) => (
+		<MapPoolFormField
+			{...props.settings}
+			{...props.common}
+			onChange={props.onChange}
+			{...((props.fieldProps.options as MapPoolFieldOptions | undefined) ?? {})}
+			disabled={props.isDisabled}
+			value={props.value as string}
+		/>
+	),
+	"weapon-select": (props) => (
+		<WeaponSelectFormField
+			{...props.settings}
+			{...props.common}
+			onChange={props.onChange}
+			disabled={props.isDisabled}
+			value={props.value as MainWeaponId | null}
+		/>
+	),
+	"sub-weapon-select": (props) => (
+		<SubSpecialSelectFormField
+			{...props.settings}
+			{...props.common}
+			onChange={props.onChange}
+			weaponType="SUB"
+			disabled={props.isDisabled}
+			value={props.value as SubWeaponId | null}
+		/>
+	),
+	"special-weapon-select": (props) => (
+		<SubSpecialSelectFormField
+			{...props.settings}
+			{...props.common}
+			onChange={props.onChange}
+			weaponType="SPECIAL"
+			disabled={props.isDisabled}
+			value={props.value as SpecialWeaponId | null}
+		/>
+	),
+};
+
+function controlOf<T extends FieldType>(
+	type: T,
+): Component<FieldControlProps<T>> {
+	return FIELD_CONTROLS[type];
+}
+
+function requiredOptions<T>(fieldProps: FormFieldProps, fieldType: string) {
+	if (!fieldProps.options) {
+		throw new Error(
+			`${fieldType} form field requires options prop (field "${fieldProps.name}")`,
+		);
+	}
+	return fieldProps.options as T;
 }
 
 /** Throws (in a reactive read, so it surfaces as a render error) when a render function child would be discarded. */
@@ -615,7 +664,6 @@ function assertRenderChild(
 	if (fieldType === "custom" && !child) {
 		throw new Error("Custom form field requires children render function");
 	}
-	return false;
 }
 
 function ArrayField(props: {
