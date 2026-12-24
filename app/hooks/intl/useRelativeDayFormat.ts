@@ -1,7 +1,6 @@
-import { tz } from "@date-fns/tz";
-import { isToday, isTomorrow } from "date-fns";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import { calendarDaysFrom } from "~/utils/dates";
 
 /**
  * Formats dates relative to the viewer's current day ("Today", "Tomorrow") in the site language,
@@ -27,14 +26,8 @@ export function useRelativeDayFormat() {
 
 	/** "Today" / "Tomorrow", null for any other day */
 	const relativeDayLabel = (date: Date) => {
-		const zone = timeZone();
-		const inViewerZone = { in: zone ? tz(zone) : undefined };
-		const daysFromToday = isToday(date, inViewerZone)
-			? 0
-			: isTomorrow(date, inViewerZone)
-				? 1
-				: null;
-		if (daysFromToday === null) return null;
+		const daysFromToday = calendarDaysFrom(new Date(), date, timeZone());
+		if (daysFromToday !== 0 && daysFromToday !== 1) return null;
 
 		const rtf = new Intl.RelativeTimeFormat(i18n.language, { numeric: "auto" });
 		const str = rtf.format(daysFromToday, "day");
