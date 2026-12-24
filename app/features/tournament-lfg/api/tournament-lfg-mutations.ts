@@ -2,6 +2,7 @@
 
 import { reload } from "@solidjs/web";
 import type { AuthenticatedUser } from "~/features/auth/core/user.server";
+import { OWN_EVENTS_KEYS } from "~/features/availability/api/schedule-queries";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import { notify } from "~/features/notifications/core/notify.server";
 import { resolveNotifications } from "~/features/notifications/core/resolve.server";
@@ -283,7 +284,7 @@ export const acceptGroup = defineMutation(
 					);
 				}
 			},
-			LFG_AND_TOURNAMENT_KEYS,
+			[...LFG_AND_TOURNAMENT_KEYS, ...OWN_EVENTS_KEYS],
 		),
 );
 
