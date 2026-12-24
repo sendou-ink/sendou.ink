@@ -305,13 +305,13 @@ describe("tournamentFromParams", () => {
 
 	const readLoggedOut = (
 		tournamentId: number,
-		purpose: "organizer" | "action",
+		purpose: "organizer" | "organizerView" | "action",
 	) =>
 		readQuery(() =>
 			tournamentFromParams({ id: String(tournamentId) }, { for: purpose }),
 		);
 
-	test.each(["organizer", "action"] as const)(
+	test.each(["organizer", "organizerView", "action"] as const)(
 		"is not found for a logged out viewer of a draft (%s)",
 		async (purpose) => {
 			const { id } = await TournamentFactory.create({
@@ -325,7 +325,7 @@ describe("tournamentFromParams", () => {
 		},
 	);
 
-	test.each(["organizer", "action"] as const)(
+	test.each(["organizer", "organizerView", "action"] as const)(
 		"requires logging in for a visible tournament (%s)",
 		async (purpose) => {
 			const { id } = await TournamentFactory.create({
@@ -337,4 +337,20 @@ describe("tournamentFromParams", () => {
 			});
 		},
 	);
+
+	test("gives an organizer's queries the shared tournament and redirects others", async () => {
+		await users.create(2);
+		const { id } = await TournamentFactory.create({ authorId: users.id(1) });
+		const readAs = (user: number) =>
+			readQuery(
+				() =>
+					tournamentFromParams({ id: String(id) }, { for: "organizerView" }),
+				{ user },
+			);
+
+		const { tournament } = await readAs(users.id(1));
+
+		expect((await readAs(users.id(1))).tournament).toBe(tournament);
+		await expect(readAs(users.id(2))).rejects.toMatchObject({ status: 302 });
+	});
 });

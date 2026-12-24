@@ -291,7 +291,7 @@ export function requireTournamentAdmin(
 }
 
 type TournamentFromParamsOptions = {
-	for: "view" | "action" | "organizer" | "admin";
+	for: "view" | "action" | "organizer" | "organizerView" | "admin";
 };
 
 /**
@@ -300,6 +300,7 @@ type TournamentFromParamsOptions = {
  * - `view`: anyone the tournament is visible to; shared cached instance, amortizing bracket building.
  * - `action`: any logged-in user; fresh read for mutations doing their own authorization.
  * - `organizer` / `admin`: like `action` but others are redirected to the tournament front page.
+ * - `organizerView`: like `organizer` on the shared cached instance, for queries.
  */
 export async function tournamentFromParams(
 	params: Params<string>,
@@ -311,7 +312,7 @@ export async function tournamentFromParams(
 }>;
 export async function tournamentFromParams(
 	params: Params<string>,
-	opts: { for: "action" | "organizer" | "admin" },
+	opts: { for: "action" | "organizer" | "organizerView" | "admin" },
 ): Promise<{
 	tournament: Tournament;
 	tournamentId: number;
@@ -330,15 +331,18 @@ export async function tournamentFromParams(
 	}
 
 	// a missing or hidden tournament is a 404 before a logged out viewer's 401, as for its pages' layout
-	const tournament = await tournamentFromDB(tournamentId);
+	const tournament =
+		opts.for === "organizerView"
+			? await tournamentSharedCached(tournamentId)
+			: await tournamentFromDB(tournamentId);
 	requireTournamentVisible({ ctx: tournament.ctx, user: getUser() });
 	const user = requireUser();
 
 	const isAuthorized =
 		opts.for === "action" ||
-		(opts.for === "organizer"
-			? tournament.isOrganizer(user)
-			: tournament.isAdmin(user));
+		(opts.for === "admin"
+			? tournament.isAdmin(user)
+			: tournament.isOrganizer(user));
 	if (!isAuthorized) {
 		throw redirect(
 			tournamentLandingPage({ tournamentId, status: tournament.status }),

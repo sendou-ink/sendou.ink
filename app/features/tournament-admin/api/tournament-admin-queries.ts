@@ -61,7 +61,7 @@ export const tournamentAdminTeams = query(async (tournamentId: string) => {
 
 	const { tournament, user } = await tournamentFromParams(
 		{ id: tournamentId },
-		{ for: "organizer" },
+		{ for: "organizerView" },
 	);
 
 	const teams = await tournamentTeamsFullInSeedOrder({ tournament, user });
@@ -85,7 +85,7 @@ export const tournamentAdminRegistration = query(
 
 		const { user } = await tournamentFromParams(
 			{ id: tournamentId },
-			{ for: "organizer" },
+			{ for: "organizerView" },
 		);
 
 		if (typeof parsedTeamId.output !== "number") return { team: null };
@@ -113,7 +113,7 @@ export const tournamentImportableTeams = query(
 
 		const { tournament, user } = await tournamentFromParams(
 			{ id: tournamentId },
-			{ for: "organizer" },
+			{ for: "organizerView" },
 		);
 
 		const { ctx } = await tournamentDataCached(parsedFromTournamentId.output);
@@ -160,7 +160,7 @@ export const tournamentAdminSeeds = query(async (tournamentId: string) => {
 
 	const { tournament, user } = await tournamentFromParams(
 		{ id: tournamentId },
-		{ for: "organizer" },
+		{ for: "organizerView" },
 	);
 
 	const teams = await tournamentTeamsFullInSeedOrder({ tournament, user });
@@ -186,7 +186,7 @@ export const tournamentAdminStations = query(async (tournamentId: string) => {
 
 	const { tournament } = await tournamentFromParams(
 		{ id: tournamentId },
-		{ for: "organizer" },
+		{ for: "organizerView" },
 	);
 
 	if (!tournament.isLan || tournament.ctx.isFinalized) {
@@ -263,7 +263,7 @@ export const tournamentAuditLog = query(
 
 		const { tournament } = await tournamentFromParams(
 			{ id: tournamentId },
-			{ for: "organizer" },
+			{ for: "organizerView" },
 		);
 
 		const parsedFilters = v.safeParse(auditFiltersSchema, filters);
