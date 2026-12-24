@@ -809,13 +809,13 @@ function walkScoped(
 }
 
 /**
- * The `ns:key` literals of the server modules a `"use server"` module imports: the
+ * The `ns:key` literals of a `"use server"` module and the server modules it imports: the
  * keys they return for the client to translate (form errors, toasts). The client gets the module itself as
  * a stub without them, so the stub adds their texts to the catalog.
  */
 function serverModuleKeys(serverFunctionsFile: string) {
 	const source = fs.readFileSync(serverFunctionsFile, "utf8");
-	const keys = new Set<string>();
+	const keys = new Set(serverKeysIn(source));
 	for (const [, specifier] of source.matchAll(/from\s+"([^"]+)"/g)) {
 		const base = specifier.startsWith("~/")
 			? path.join(APP_DIR, specifier.slice(2))
@@ -828,14 +828,18 @@ function serverModuleKeys(serverFunctionsFile: string) {
 			);
 		if (!file) continue;
 
-		for (const [, key] of fs
-			.readFileSync(file, "utf8")
-			.matchAll(/["'`]([\w-]+:[\w.-]+)["'`]/g)) {
+		for (const key of serverKeysIn(fs.readFileSync(file, "utf8"))) {
 			keys.add(key);
 		}
 	}
 
 	return [...keys].sort(compareStrings);
+}
+
+function serverKeysIn(source: string) {
+	return [...source.matchAll(/["'`]([\w-]+:[\w.-]+)["'`]/g)].map(
+		([, key]) => key,
+	);
 }
 
 function templatePattern(quasis: string[]) {
@@ -880,7 +884,9 @@ function harvest(
 		const keyQuasis = namespacePrefix
 			? [quasis[0].slice(separator + 1), ...quasis.slice(1)]
 			: quasis;
-		if (keyQuasis.length < 2 || keyQuasis[0].length < 3) continue;
+		if (keyQuasis.length < 2) continue;
+		// a short start would match keys all over the catalog, unless the namespace narrows it down
+		if (keyQuasis[0].length < (namespacePrefix ? 1 : 3)) continue;
 		if (namespacePrefix && !keyIndex.has(`\u0000${namespacePrefix}`)) continue;
 
 		const pattern = templatePattern(keyQuasis);

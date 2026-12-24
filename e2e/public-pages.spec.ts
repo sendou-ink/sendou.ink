@@ -85,9 +85,12 @@ test.describe("Public pages", () => {
 		await expect(tournamentPage.heading(TOURNAMENT_NAME)).toBeVisible();
 
 		const faq = new FaqPage(page);
-		await faq.goto();
+		await faq.openFromFooter();
+		await faq.question("What is the Plus Server?").click();
 		await expectNoErrorPage(page);
-		await expect(faq.question("What is the Plus Server?")).toBeVisible();
+		await expect(
+			faq.answer("Plus Server is a Discord server for high-level players"),
+		).toBeVisible();
 
 		const support = new SupportPage(page);
 		await support.goto();
