@@ -74,7 +74,7 @@ export interface ChatClient {
 	start: (ownUserId: number) => void;
 	/** Takes a query-served room list as the room list, the way a `GET /api/chat/rooms` response is. */
 	applyRoomList: (rooms: ChatRoomListItem[]) => void;
-	/** Takes in a route's rooms: one not in the user's list is held as observed, and a history that came along is merged into the room's held one. */
+	/** Takes in a route's rooms: one not in the user's list is held as observed, and a history that came along is merged into the room's held one. Coming back to an observed room refetches its history, as the route's can be a cached one. */
 	applyRouteRooms: (routeRooms: RouteChatRoom[]) => void;
 	/** Stops event handling and resets all held data. */
 	stop: () => void;
@@ -126,6 +126,8 @@ export function createChatClient(deps: ChatClientDeps): ChatClient {
 	let unreadDividerByRoomId = new Map<number, UnreadDivider>();
 	let snapshot: ChatSnapshot | null = null;
 
+	/** The rooms the current route surfaces, as last given to `applyRouteRooms`. */
+	let routeRoomIds = new Set<number>();
 	const loadingObservedRoomIds = new Set<number>();
 
 	let roomsRefreshInflight: Promise<void> | null = null;
@@ -588,6 +590,9 @@ export function createChatClient(deps: ChatClientDeps): ChatClient {
 		},
 		applyRoomList: mergeRoomList,
 		applyRouteRooms: (routeRooms) => {
+			const previousRouteRoomIds = routeRoomIds;
+			routeRoomIds = new Set(routeRooms.map(({ room }) => room.id));
+
 			for (const { room, messages, embedded } of routeRooms) {
 				if (!roomsById.has(room.id)) {
 					// a room outside the user's own list is only observed: it never
@@ -604,7 +609,14 @@ export function createChatClient(deps: ChatClientDeps): ChatClient {
 					);
 				}
 				if (messages) {
+					const isComingBack =
+						messagesByRoomId.has(room.id) && !previousRouteRoomIds.has(room.id);
 					mergeHistory(room.id, messages);
+					// what was said meanwhile was not pushed to an observer, and the
+					// router can answer the route's query from its cache
+					if (isComingBack && roomById(room.id)?.observed) {
+						void loadMessages(room.id);
+					}
 				}
 			}
 			notify();
@@ -622,6 +634,7 @@ export function createChatClient(deps: ChatClientDeps): ChatClient {
 			viewedRoomIds = new Set();
 			unreadDividerByRoomId = new Map();
 			locallyReadByRoomId.clear();
+			routeRoomIds = new Set();
 			loadingObservedRoomIds.clear();
 			refetchedUnknownRoomIds.clear();
 			notify();
