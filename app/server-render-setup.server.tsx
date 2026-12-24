@@ -7,6 +7,7 @@ import type { SendouRouteHandle } from "~/utils/remix.server";
 import "./modules/i18n/request-locals";
 import { routerContextOf } from "./modules/middleware/start-middleware.server";
 import type { RouteModule } from "./modules/page-routes/page";
+import { plainJsonHydrationPlugin } from "./modules/server-functions/plain-json.server";
 import { routes } from "./routes";
 import { matchPattern } from "./utils/route-patterns";
 
@@ -17,6 +18,7 @@ const dateFnsLocalesLoaded = loadAllDateFnsLocales();
  * route modules loaded so their `handle` (breadcrumbs, namespaces…) is there synchronously.
  */
 const serverRenderSetup: StartServerRenderSetup = async (event) => {
+	Object.assign(event, { hydrationPlugins: [plainJsonHydrationPlugin] });
 	await dateFnsLocalesLoaded;
 	const url = new URL(event.request.url);
 
