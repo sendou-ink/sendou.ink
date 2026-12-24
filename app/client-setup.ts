@@ -7,6 +7,7 @@ import { onHydrationEnd } from "solid-js";
 import * as ConsoleCapture from "~/features/dev-tools/core/ConsoleCapture";
 import type { LanguageCode } from "~/modules/i18n/config";
 import { sendPagePathWithServerFunctionCalls } from "~/modules/server-functions/page-path";
+import { readServerFunctionsByBuild } from "~/modules/server-functions/reads-by-build";
 import { skipReplayOfNativelyHandledClicks } from "~/utils/hydration-replay";
 import { writeViewerTimezoneCookie } from "./features/timezone/timezone-cookie";
 import { loadDateFnsLocale } from "./utils/dates";
@@ -23,6 +24,7 @@ if (import.meta.env.DEV) ConsoleCapture.install();
 void writeViewerTimezoneCookie();
 skipReplayOfNativelyHandledClicks();
 sendPagePathWithServerFunctionCalls();
+readServerFunctionsByBuild();
 
 const originalFetch = window.fetch;
 window.fetch = (input, init) => {

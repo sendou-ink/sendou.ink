@@ -17,8 +17,6 @@ import { avatarUrl, teamPage, userPage } from "~/utils/urls";
 import * as ShowcaseTournaments from "../core/ShowcaseTournaments.server";
 import { FRONT_PAGE_CACHE_CONTROL } from "../front-page-constants";
 
-// xxx: the cached answers outlive a deploy: the URL of a call is only its function id and arguments, so after a deploy a browser feeds an older build's answer (possibly of another shape) to the new code until it expires
-
 export type SplatoonRotationsData = NoArgsQueryData<typeof splatoonRotations>;
 
 /** The upcoming tournaments the front page showcases and the recent results. */
