@@ -23,7 +23,6 @@ export function useLfgPageMutations() {
 		acceptGroup: useKeyedMutation(mutations.acceptGroup),
 		giveManager: useKeyedMutation(mutations.giveManager),
 		removeManager: useKeyedMutation(mutations.removeManager),
-		setStayAsSub: useMutation(mutations.setStayAsSub),
 		leaveGroup: useMutation(mutations.leaveGroup),
 		deleteGroup: useMutation(mutations.deleteGroup),
 		deleteSub: useMutation(mutations.deleteSub),

@@ -1,5 +1,11 @@
 import { dynamic } from "@solidjs/web";
-import { createEffect, createSignal, For, Show } from "solid-js";
+import {
+	createEffect,
+	createOptimistic,
+	createSignal,
+	For,
+	Show,
+} from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { Divider } from "~/components/Divider";
 import { SendouButton } from "~/components/elements/Button";
@@ -22,6 +28,7 @@ import {
 	useUserCardData,
 } from "~/features/user-card/components/UserCard";
 import { SendouForm } from "~/form/SendouForm";
+import { useMutation } from "~/hooks/useMutation";
 import type { UnifiedLanguageCode } from "~/modules/i18n/config";
 import { languagesUnified } from "~/modules/i18n/config";
 import { useTranslation } from "~/modules/i18n/useTranslation";
@@ -345,25 +352,24 @@ function LFGOwnGroupControls(props: {
 function LFGStayAsSubSwitch(props: { isStayAsSub: boolean }) {
 	const { t } = useTranslation(["forms"]);
 	const tournament = useTournament();
-	const { mutations: pageMutations } = useLfgPage();
+	const [submittedStayAsSub, setSubmittedStayAsSub] = createOptimistic<
+		boolean | null
+	>(null);
+	const saveStayAsSub = useMutation((stayAsSub: boolean) => {
+		setSubmittedStayAsSub(stayAsSub);
 
-	// the submitted value until the refreshed query brings the saved one
-	const [shownStayAsSub, setShownStayAsSub] = createSignal(
-		() => props.isStayAsSub,
-	);
+		return mutations.setStayAsSub({
+			tournamentId: tournament().ctx.id,
+			stayAsSub,
+		});
+	});
 
 	return (
 		<SendouSwitch
 			size="small"
 			data-testid="stay-as-sub-switch"
-			isSelected={shownStayAsSub()}
-			onChange={(stayAsSub) => {
-				setShownStayAsSub(stayAsSub);
-				void pageMutations.setStayAsSub({
-					tournamentId: tournament().ctx.id,
-					stayAsSub,
-				});
-			}}
+			isSelected={submittedStayAsSub() ?? props.isStayAsSub}
+			onChange={(stayAsSub) => void saveStayAsSub(stayAsSub)}
 		>
 			{t("forms:labels.stayAsSub")}
 		</SendouSwitch>
