@@ -512,7 +512,7 @@ function CustomEmote(props: {
 						alt={`:${visibleEmote().name}:`}
 						title={`:${visibleEmote().name}:`}
 						class={styles.emote}
-						draggable={false}
+						draggable="false"
 					/>
 				);
 
@@ -557,7 +557,7 @@ function SiteEmote(props: { emote: Emotes.SiteEmote }) {
 			alt={`:${siteEmoteShortcode(props.emote, t)}:`}
 			title={siteEmoteName(props.emote, t)}
 			class={styles.emote}
-			draggable={false}
+			draggable="false"
 		/>
 	);
 }

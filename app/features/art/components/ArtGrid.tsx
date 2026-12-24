@@ -330,7 +330,7 @@ function LightboxFigure(props: {
 				src={smallImageFileName(props.art.url)}
 				class={styles.lightboxPlaceholder}
 				ref={placeholderRef}
-				draggable={false}
+				draggable="false"
 			/>
 			{imageFailed() ? (
 				<div class={styles.lightboxFailed}>
@@ -346,7 +346,7 @@ function LightboxFigure(props: {
 						{ [styles.lightboxImgSettled]: imageSettled() },
 					]}
 					ref={imageRef}
-					draggable={false}
+					draggable="false"
 				/>
 			)}
 			<figcaption

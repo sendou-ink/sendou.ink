@@ -105,7 +105,7 @@ export function AvatarAccessoryEditor(props: AvatarAccessoryEditorProps) {
 				<img
 					src={avatarUrl(props.avatar, "lg")}
 					alt=""
-					draggable={false}
+					draggable="false"
 					class={styles.image}
 				/>
 				<AccessoryLayer accessory={props.accessory} placement={placement()} />
@@ -181,7 +181,7 @@ export function AccessoryLayer(props: {
 		<img
 			src={avatarAccessoryImageUrl(props.accessory)}
 			alt=""
-			draggable={false}
+			draggable="false"
 			class={styles.accessory}
 			style={{
 				left: `${box().left * 100}%`,

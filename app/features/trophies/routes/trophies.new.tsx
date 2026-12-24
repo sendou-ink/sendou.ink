@@ -474,7 +474,7 @@ function ModelField(props: {
 				class={styles.modelTextarea}
 				value={props.value ?? ""}
 				onInput={(e) => props.onChange(e.currentTarget.value)}
-				spellcheck={false}
+				spellcheck="false"
 			/>
 			<FormMessage type="info">
 				{t("forms:bottomTexts.trophyModel")}
