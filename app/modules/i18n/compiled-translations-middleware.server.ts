@@ -44,6 +44,9 @@ export const compiledTranslationsMiddleware: StartMiddleware = async (
 	next,
 ) => {
 	const response = await next();
+	if (response.status >= 300 && response.status < 400) {
+		return withoutPreloads(response);
+	}
 	if (
 		!response.body ||
 		!response.headers.get("Content-Type")?.includes("text/html")
@@ -101,6 +104,20 @@ export const compiledTranslationsMiddleware: StartMiddleware = async (
 		headers,
 	});
 };
+
+/** A redirect's preloads are those of the page it leaves. */
+function withoutPreloads(response: Response) {
+	if (!response.headers.has("Link")) return response;
+
+	const headers = new Headers(response.headers);
+	headers.delete("Link");
+
+	return new Response(response.body, {
+		status: response.status,
+		statusText: response.statusText,
+		headers,
+	});
+}
 
 /** The preloads that fit, stylesheets being first. The ones left out are in the document's head too. */
 function cappedLinkHeader(linkHeader: string) {
