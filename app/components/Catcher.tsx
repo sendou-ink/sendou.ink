@@ -62,7 +62,10 @@ export function Catcher(props: { error: unknown }) {
 		const error = props.error;
 		if (!(error instanceof Error)) return;
 
-		return `Session ID: ${getSessionId()}\nTime: ${new Date().toISOString()}\nURL: ${location.pathname}\nUser ID: ${user()?.id ?? "Not logged in"}\n${error.stack ?? error.message}`;
+		// on the server it is Solid's generic stand-in for the logged error, whose stack only names the server's files
+		const report = isServer ? error.message : (error.stack ?? error.message);
+
+		return `Session ID: ${getSessionId()}\nTime: ${new Date().toISOString()}\nURL: ${location.pathname}\nUser ID: ${user()?.id ?? "Not logged in"}\n${report}`;
 	};
 
 	return (
