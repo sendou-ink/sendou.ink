@@ -1579,6 +1579,35 @@ describe("bracketIdxsForStandings", () => {
 		).toEqual([1, 2, 0]); // missing 3 because it's underground
 	});
 
+	test("omits the finals of an underground bracket", () => {
+		const progression = [
+			parsedBracket("Main", "single_elimination"),
+			parsedBracket("Underground", "round_robin", [
+				{ bracketIdx: 0, placements: [-1] },
+			]),
+			parsedBracket("Underground finals", "single_elimination", [
+				{ bracketIdx: 1, placements: [1, 2] },
+			]),
+		];
+
+		expect(Progression.bracketIdxsForStandings(progression)).toEqual([0]);
+	});
+
+	test("keeps a bracket that gets teams from an underground bracket and from another one", () => {
+		const progression = [
+			parsedBracket("Main", "single_elimination"),
+			parsedBracket("Underground", "single_elimination", [
+				{ bracketIdx: 0, placements: [-1] },
+			]),
+			parsedBracket("Finals", "single_elimination", [
+				{ bracketIdx: 0, placements: [1] },
+				{ bracketIdx: 1, placements: [1] },
+			]),
+		];
+
+		expect(Progression.bracketIdxsForStandings(progression)).toEqual([2, 0]);
+	});
+
 	test("keeps a finals bracket sourced positively from a SE redemption bracket", () => {
 		expect(
 			Progression.bracketIdxsForStandings(progressions.multiSourceTopCut),
