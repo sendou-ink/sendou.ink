@@ -3,6 +3,7 @@
 import { redirect, reload } from "@solidjs/web";
 import { add, sub } from "date-fns";
 import type * as v from "valibot";
+import * as associationQueries from "~/features/associations/api/association-queries";
 import * as Visibility from "~/features/associations/core/Visibility";
 import { OWN_EVENTS_KEYS } from "~/features/availability/api/schedule-queries";
 import * as Bans from "~/features/ban/core/Bans.server";
@@ -56,7 +57,15 @@ import { requestStarts, serializeLutiDiv } from "../scrims-utils";
 import * as queries from "./scrim-post-queries";
 
 // the viewer's posts, requests and booked scrims are listed among their upcoming events
-const POSTS_CHANGED_KEYS = [queries.scrimPosts.key, ...OWN_EVENTS_KEYS];
+const POSTS_CHANGED_KEYS = [
+	queries.scrimPosts.key,
+	// an association can't be deleted while posts are limited to it
+	associationQueries.ownAssociations.key,
+	...OWN_EVENTS_KEYS,
+];
+
+/** For the errors telling that a post or request changed meanwhile. */
+const PAGE_OUT_OF_DATE = { revalidate: [queries.scrimPosts.key] };
 
 /** Lists the post of the new post form, a team's or a pick-up's, and goes to the scrims page. */
 export const createPost = defineFormMutation(
@@ -113,7 +122,9 @@ export const createPost = defineFormMutation(
 
 		ChatSystemMessage.send({ channel: SCRIMS_CHANNEL });
 
-		return redirect(scrimsPage(), { revalidate: POSTS_CHANGED_KEYS });
+		return redirect(scrimsPage(), {
+			revalidate: [...POSTS_CHANGED_KEYS, queries.scrimPostForm.key],
+		});
 	},
 );
 
@@ -147,6 +158,7 @@ export const requestScrim = defineFormMutation(
 		errorToastIfFalsy(
 			!Scrim.isParticipating(post, user.id),
 			"You are already part of this scrim",
+			PAGE_OUT_OF_DATE,
 		);
 
 		if (request.from.mode === "PICKUP") {
@@ -167,9 +179,12 @@ export const requestScrim = defineFormMutation(
 			});
 
 			if (!validStarts.includes(dateToDatabaseTimestamp(request.at))) {
-				return fieldErrors({
-					at: "Selected time is not available anymore, please pick another one",
-				});
+				return fieldErrors(
+					{
+						at: "Selected time is not available anymore, please pick another one",
+					},
+					PAGE_OUT_OF_DATE,
+				);
 			}
 		}
 
@@ -191,7 +206,10 @@ export const requestScrim = defineFormMutation(
 			});
 		} catch (error) {
 			if (error instanceof DuplicateEntryError) {
-				errorToast("Your team has already requested this scrim");
+				errorToast(
+					"Your team has already requested this scrim",
+					PAGE_OUT_OF_DATE,
+				);
 			}
 			throw error;
 		}
@@ -225,7 +243,11 @@ export const acceptRequest = defineMutation(
 			await findRequest(scrimPostRequestId);
 		requirePermission(post, "MANAGE_REQUESTS");
 
-		errorToastIfFalsy(!scrimRequest.isAccepted, "Request is already accepted");
+		errorToastIfFalsy(
+			!scrimRequest.isAccepted,
+			"Request is already accepted",
+			PAGE_OUT_OF_DATE,
+		);
 
 		try {
 			await ScrimPostRepository.acceptRequest(scrimPostRequestId);
@@ -233,6 +255,7 @@ export const acceptRequest = defineMutation(
 			if (error instanceof ConcurrentModificationError) {
 				errorToast(
 					"Another request for this scrim was already accepted by someone else",
+					PAGE_OUT_OF_DATE,
 				);
 			}
 			throw error;
@@ -338,7 +361,7 @@ async function findPost(postId: number) {
 	const posts = await ScrimPostRepository.findAllRelevant();
 	const post = posts.find((candidate) => candidate.id === postId);
 
-	errorToastIfFalsy(post, "Post not found");
+	errorToastIfFalsy(post, "Post not found", PAGE_OUT_OF_DATE);
 
 	return post;
 }
@@ -352,7 +375,7 @@ async function findRequest(requestId: number) {
 		(candidate) => candidate.id === requestId,
 	);
 
-	errorToastIfFalsy(post && request, "Request not found");
+	errorToastIfFalsy(post && request, "Request not found", PAGE_OUT_OF_DATE);
 
 	return { post, request };
 }

@@ -106,9 +106,15 @@ export function defineFormMutation<TSchema extends AnySchema, TResult>(
 	return mutation as typeof mutation & FormMutation<MutationInput<TSchema>>;
 }
 
-/** The field errors a form mutation answers with, revalidating nothing: the page stays as it was. */
-export function fieldErrors(errors: FieldErrors) {
-	return respond({ fieldErrors: errors }, { revalidate: [] });
+/**
+ * The field errors a form mutation answers with. The page stays as it was, unless an error tells that it is out of
+ * date (an option gone meanwhile): `revalidate` names the queries to refresh then.
+ */
+export function fieldErrors(
+	errors: FieldErrors,
+	{ revalidate = [] }: { revalidate?: string[] } = {},
+) {
+	return respond({ fieldErrors: errors }, { revalidate });
 }
 
 /**

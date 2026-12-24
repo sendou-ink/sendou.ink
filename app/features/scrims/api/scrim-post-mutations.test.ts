@@ -217,6 +217,32 @@ describe("requestScrim", () => {
 		expect(request.startsAt).toBeNull();
 	});
 
+	test("refreshes the posts when the picked time is not available anymore", async () => {
+		const [postOwner, requester, ...pickup] = await UserFactory.createMany(5);
+		const startsAt = add(new Date(), { days: 1 });
+		const post = await ScrimPostFactory.create({
+			startsAt: dateToDatabaseTimestamp(startsAt),
+			rangeEndsAt: dateToDatabaseTimestamp(add(startsAt, { hours: 2 })),
+			users: [{ userId: postOwner.id, isOwner: 1 }],
+		});
+
+		const revalidated = await callMutation(
+			async () => {
+				const answer = await mutations.requestScrim({
+					scrimPostId: post.id,
+					from: { mode: "PICKUP", users: pickup.map((user) => user.id) },
+					message: null,
+					at: add(startsAt, { hours: 5 }),
+				});
+
+				return (answer as unknown as Response).headers.get("X-Revalidate");
+			},
+			{ user: requester.id },
+		);
+
+		expect(revalidated).toBe(queries.scrimPosts.key);
+	});
+
 	describe("as someone already part of the scrim", () => {
 		const users = UserFactory.pool();
 		const postOwnerId = () => users.id(1);

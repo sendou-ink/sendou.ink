@@ -1,6 +1,7 @@
 "use server";
 
 import { reload } from "@solidjs/web";
+import * as associationQueries from "~/features/associations/api/association-queries";
 import type { AuthenticatedUser } from "~/features/auth/core/user.server";
 import { OWN_EVENTS_KEYS } from "~/features/availability/api/schedule-queries";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
@@ -48,7 +49,9 @@ export const cancelScrim = defineFormMutation(
 		errorToastIfFalsy(!post.canceled, "Scrim is already canceled");
 
 		if (databaseTimestampToDate(post.startsAt) < new Date()) {
-			errorToast("Cannot cancel a scrim that was already scheduled to start");
+			errorToast("Cannot cancel a scrim that was already scheduled to start", {
+				revalidate: [queries.scrimMatch.key],
+			});
 		}
 
 		await ScrimPostRepository.cancelScrim(post.id, reason);
@@ -119,6 +122,7 @@ export const cancelScrim = defineFormMutation(
 				queries.scrimMapByMap.key,
 				queries.scrimChatRooms.key,
 				postQueries.scrimPosts.key,
+				associationQueries.ownAssociations.key,
 				...OWN_EVENTS_KEYS,
 			],
 		});
@@ -276,7 +280,9 @@ async function loadMapByMapContext({
 	post: ScrimPost;
 	user: AuthenticatedUser;
 }) {
-	errorToastIfFalsy(!post.canceled, "Scrim is canceled");
+	errorToastIfFalsy(!post.canceled, "Scrim is canceled", {
+		revalidate: [queries.scrimMatch.key, queries.scrimMapByMap.key],
+	});
 
 	const viewerSide = Scrim.sideOfUser(post, user.id);
 
@@ -292,7 +298,9 @@ async function loadMapByMapContext({
 			mapLists,
 		})
 	) {
-		errorToast("Tracking is locked");
+		errorToast("Tracking is locked", {
+			revalidate: [queries.scrimMapByMap.key],
+		});
 	}
 
 	return { viewerSide, maps, mapLists };

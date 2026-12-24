@@ -127,6 +127,7 @@ export const deleteAssociation = defineMutation(id, async (associationId) => {
 	errorToastIfFalsy(
 		await AssociationRepository.deleteById(associationId),
 		"Can't delete the association while upcoming scrim posts or open lobbies are limited to it",
+		{ revalidate: [queries.ownAssociations.key] },
 	);
 
 	return reload({ revalidate: OWN_ASSOCIATIONS_KEYS });
