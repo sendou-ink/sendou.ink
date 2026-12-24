@@ -276,6 +276,27 @@ describe("MobileNav", () => {
 			await expect.element(page.getByRole("log")).toBeInTheDocument();
 		},
 	);
+
+	test("the menu closes on a press of the link to the page already open", async () => {
+		const testPageUrl = window.location.href;
+		cleanupFns.push(() => window.history.replaceState(null, "", testPageUrl));
+		window.history.replaceState(null, "", "/builds");
+		await renderRoutes(
+			[
+				{
+					path: "/builds",
+					component: () => <MobileNav sidebarData={undefined} />,
+				},
+			],
+			{ history: "browser" },
+		);
+
+		await page.getByRole("button", { name: "Menu" }).click();
+		const panel = page.getByRole("dialog", { name: "Menu" });
+		await panel.getByRole("link", { name: "Builds" }).click();
+
+		await expect.element(panel).not.toBeInTheDocument();
+	});
 });
 
 function MatchPage() {
