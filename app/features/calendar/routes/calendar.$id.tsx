@@ -22,6 +22,7 @@ import { ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import {
 	CALENDAR_PAGE,
+	calendarEventPage,
 	calendarReportWinnersPage,
 	navIconUrl,
 	resolveBaseUrl,
@@ -34,12 +35,29 @@ import { Tags } from "../components/Tags";
 
 export const handle: SendouRouteHandle = {
 	i18n: ["badges", "calendar", "game-misc"],
-	// xxx: breadcrumb lost the event name crumb, a handle can't read query data
-	breadcrumb: () => ({
-		imgPath: navIconUrl("calendar"),
-		href: CALENDAR_PAGE,
-		type: "IMAGE",
-	}),
+	breadcrumb: async ({ match }) => {
+		const calendarCrumb = {
+			imgPath: navIconUrl("calendar"),
+			href: CALENDAR_PAGE,
+			type: "IMAGE" as const,
+		};
+
+		// the page shows the query's error (a missing event), the breadcrumbs just leave the name out
+		const data = await queries
+			.calendarEvent(match.params.id as string)
+			.catch(() => null);
+		// a tournament's event redirects
+		if (!data) return [calendarCrumb];
+
+		return [
+			calendarCrumb,
+			{
+				text: data.event.name,
+				href: calendarEventPage(data.event.eventId),
+				type: "TEXT",
+			},
+		];
+	},
 };
 
 export default function CalendarEventPage(props: RouteProps<"/calendar/:id">) {
