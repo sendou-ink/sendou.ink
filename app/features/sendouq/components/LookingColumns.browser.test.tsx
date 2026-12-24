@@ -1,4 +1,5 @@
-import { createSignal, For } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import { createSignal, For, Show } from "solid-js";
 import { describe, expect, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "~/utils/test-render";
@@ -7,7 +8,10 @@ import { LookingColumns } from "./LookingColumns";
 const NARROW_WIDTH = 400;
 const WIDE_WIDTH = 1000;
 
-async function renderColumns(width: number) {
+async function renderColumns(
+	width: number,
+	received: JSX.Element | null = <div>Received group</div>,
+) {
 	return render(() => (
 		<div style={{ "container-type": "inline-size", width: `${width}px` }}>
 			<LookingColumns
@@ -16,7 +20,7 @@ async function renderColumns(width: number) {
 				invited={<div>Invited group</div>}
 				available={<div style={{ height: "600px" }}>Available group</div>}
 				availableCount={1}
-				received={<div>Received group</div>}
+				received={received}
 				receivedCount={1}
 			/>
 		</div>
@@ -88,6 +92,16 @@ describe("LookingColumns", () => {
 		expect(invited.top).toBeGreaterThan(own.bottom);
 		expect(invited.top).toBeLessThan(available.bottom);
 		expect(available.left).toBeGreaterThan(own.right);
+	});
+
+	test("leaves the received column out for a visitor who can't be invited", async () => {
+		const screen = await renderColumns(
+			WIDE_WIDTH,
+			<Show when={false}>Received group</Show>,
+		);
+
+		await expect.element(screen.getByText("Available group")).toBeVisible();
+		expect(pane("received")).toBeNull();
 	});
 
 	test("selects the tab of the pane scrolled into view", async () => {

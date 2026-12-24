@@ -28,7 +28,7 @@ export function LookingColumns(props: {
 	availableCount: number;
 	/** Shown above the available groups, first in the merged list on narrow screens. */
 	pinned?: JSX.Element;
-	/** `null` hides the column, e.g. for a logged out visitor who can't be invited. */
+	/** `null` (or a `<Show>` showing nothing) hides the column, e.g. for a logged out visitor who can't be invited. */
 	received: JSX.Element | null;
 	receivedCount: number;
 }) {
@@ -47,7 +47,7 @@ export function LookingColumns(props: {
 
 	const hasOwn = () => props.own !== null;
 	const hasInvited = () => invited() !== null && invited() !== undefined;
-	const hasReceived = () => received() !== null;
+	const hasReceived = () => received() !== null && received() !== undefined;
 
 	const receivedHeader = () =>
 		t(
