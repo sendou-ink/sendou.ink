@@ -1,7 +1,13 @@
 import fs from "node:fs";
 import path from "node:path";
 import solid from "@solidjs/vite-plugin";
-import { defineConfig, type HotPayload, loadEnv, type Plugin } from "vite";
+import {
+	defineConfig,
+	type HotPayload,
+	loadEnv,
+	type Plugin,
+	type Rolldown,
+} from "vite";
 import {
 	cssModulesLayer,
 	hoverOnlyOnHoverDevices,
@@ -72,6 +78,26 @@ export default defineConfig((config) => {
 				return undefined;
 			},
 		},
+		environments: {
+			client: {
+				build: {
+					rolldownOptions: {
+						output: {
+							codeSplitting: {
+								groups: [
+									{
+										name: "solid",
+										test: /[\\/]node_modules[\\/](@solidjs|solid-js)[\\/]/,
+										priority: 1,
+									},
+									{ name: startupChunkName() },
+								],
+							},
+						},
+					},
+				},
+			},
+		},
 		resolve: {
 			alias: [
 				// keeps every dev tools module out of production builds, the stub's hooks are `null`
@@ -132,6 +158,42 @@ export default defineConfig((config) => {
 		},
 	};
 });
+
+const CLIENT_ENTRY = "virtual:solid-ssr-entry-client.tsx";
+
+/**
+ * One chunk of the app code every page starts with. The Solid plugin emits each lazy module as an entry of its own,
+ * so the bundler can't tell what is always loaded and splits it into a chunk per set of pages sharing it (283 files).
+ * The packages it uses come along as its dependencies.
+ */
+function startupChunkName(): Rolldown.CodeSplittingNameFunction {
+	let startupModules: Set<string> | undefined;
+
+	return (id, ctx) => {
+		startupModules ??= staticImportsOf(CLIENT_ENTRY, ctx);
+
+		return startupModules.has(id) && !id.includes("/node_modules/")
+			? "startup"
+			: null;
+	};
+}
+
+function staticImportsOf(entry: string, ctx: Rolldown.ChunkingContext) {
+	// renamed by an update of the Solid plugin: every page would quietly load hundreds of files again
+	if (!ctx.getModuleInfo(entry)) {
+		throw new Error(`No client entry "${entry}" to build the startup chunk of`);
+	}
+
+	const visited = new Set<string>();
+	const stack = [entry];
+	for (let id = stack.pop(); id; id = stack.pop()) {
+		if (visited.has(id)) continue;
+		visited.add(id);
+		stack.push(...(ctx.getModuleInfo(id)?.importedIds ?? []));
+	}
+
+	return visited;
+}
 
 const COMPILE_HINT = "//# allFunctionsCalledOnLoad\n";
 
