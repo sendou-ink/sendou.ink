@@ -845,10 +845,7 @@ export const proposeTimes = defineFormMutation(
 				});
 			}
 
-			await afterMatchChange(
-				{ tournament, match },
-				{ emitMatchUpdate: true, emitTournamentUpdate: true },
-			);
+			await afterMatchChange({ tournament, match }, { emitMatchUpdate: true });
 
 			return matchRefreshed();
 		}),
@@ -916,10 +913,7 @@ export const acceptProposal = defineMutation(
 				actorId: user.id,
 			});
 
-			await afterMatchChange(
-				{ tournament, match },
-				{ emitMatchUpdate: true, emitTournamentUpdate: true },
-			);
+			await afterMatchChange({ tournament, match }, { emitMatchUpdate: true });
 
 			return matchRefreshed();
 		}),
@@ -946,9 +940,7 @@ export const rejectReschedule = defineMutation(
 
 			await afterMatchChange(
 				{ tournament, match },
-				deletedCount > 0
-					? { emitMatchUpdate: true, emitTournamentUpdate: true }
-					: {},
+				{ emitMatchUpdate: deletedCount > 0 },
 			);
 
 			return matchRefreshed();
@@ -979,10 +971,7 @@ export const organizerSetTime = defineFormMutation(
 				actorId: user.id,
 			});
 
-			await afterMatchChange(
-				{ tournament, match },
-				{ emitMatchUpdate: true, emitTournamentUpdate: true },
-			);
+			await afterMatchChange({ tournament, match }, { emitMatchUpdate: true });
 
 			return matchRefreshed();
 		}),
