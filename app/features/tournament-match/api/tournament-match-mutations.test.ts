@@ -1,5 +1,5 @@
 import * as R from "remeda";
-import { beforeEach, describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, onTestFinished, test, vi } from "vitest";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as TournamentMatchScheduleFactory from "~/db/seed/factories/TournamentMatchScheduleFactory";
 import * as TournamentMatchStationFactory from "~/db/seed/factories/TournamentMatchStationFactory";
@@ -9,6 +9,7 @@ import * as TournamentTeamFactory from "~/db/seed/factories/TournamentTeamFactor
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { db } from "~/db/sql";
 import { POST as removeMemberViaApi } from "~/features/api-public/routes/tournament.$id.teams.$teamId.remove-member";
+import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import { POST as sendChatMessage } from "~/features/chat/routes/api.chat.rooms.$id.messages";
 import * as ReportedWeaponRepository from "~/features/sendouq-match/ReportedWeaponRepository.server";
 import * as tournamentQueries from "~/features/tournament/api/tournament-queries";
@@ -588,6 +589,20 @@ describe("undoReportScore", () => {
 		await undoReportScore({ position: 0 });
 
 		expect((await loadMatch(pageMatch())).results).toHaveLength(0);
+	});
+
+	test("broadcasts a change of match results only, as the bracket has not progressed", async () => {
+		await setActiveRoster();
+		await reportScore({ position: 0 });
+		const send = vi.spyOn(ChatSystemMessage, "send");
+		onTestFinished(() => send.mockRestore());
+
+		await undoReportScore({ position: 0 });
+
+		const scopes = send.mock.calls
+			.flatMap(([messages]) => messages)
+			.map((message) => message.revalidateScope);
+		expect(R.unique(scopes)).toEqual(["MATCH_RESULTS"]);
 	});
 
 	test("returns error once the set is over", async () => {

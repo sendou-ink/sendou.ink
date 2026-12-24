@@ -270,13 +270,12 @@ export const undoReportScore = defineMutation(
 				},
 			});
 
-			// undoing a set's deciding game reopens it
 			await afterMatchChange(
 				{ tournament, match },
 				{
 					emitMatchUpdate: true,
 					emitTournamentUpdate: true,
-					revalidateScope: "BRACKET_PROGRESS",
+					revalidateScope: "MATCH_RESULTS",
 				},
 			);
 
