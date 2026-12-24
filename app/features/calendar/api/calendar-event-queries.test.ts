@@ -84,6 +84,36 @@ describe("eventForm", () => {
 		expect(await copyAs(outsiderId())).toBeUndefined();
 		expect(await copyAs(staffId())).toBeDefined();
 	});
+
+	test.each([
+		{ why: "copied", param: "copyEventId", field: "eventToCopy" },
+		{ why: "edited", param: "eventId", field: "eventToEdit" },
+	] as const)(
+		"sends only what the form reads of a tournament being $why",
+		async ({ param, field }) => {
+			await UserFactory.grant(orgOwnerId(), { patronTier: 2 });
+			const tournament = await TournamentFactory.create({
+				authorId: orgOwnerId(),
+			});
+
+			const data = await readQuery(
+				() =>
+					queries.eventForm({
+						...calendarNewSearchParams.parse(new URLSearchParams()),
+						[param]: tournament.eventId,
+					}),
+				{ user: orgOwnerId() },
+			);
+
+			const formTournament = data[field]?.tournament;
+			expect(Object.keys(formTournament ?? {})).toEqual(["ctx"]);
+			expect(Object.keys(formTournament?.ctx ?? {})).toEqual([
+				"settings",
+				"startsAt",
+				"logoUrl",
+			]);
+		},
+	);
 });
 
 describe("eventForm: editing an event of someone else", () => {

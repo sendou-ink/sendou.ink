@@ -1,4 +1,5 @@
 import { query } from "@solidjs/router";
+import * as R from "remeda";
 import * as v from "valibot";
 import { requireUser } from "~/features/auth/core/user.server";
 import * as Badges from "~/features/badges/core/Badges.server";
@@ -156,7 +157,7 @@ export const eventForm = query(
 
 		const eventToCopy = eventToCopyRaw
 			? {
-					...eventToCopyRaw,
+					...withFormTournament(eventToCopyRaw),
 					organization:
 						eventToCopyRaw.organization &&
 						validOrganizationIds.includes(eventToCopyRaw.organization.id)
@@ -178,7 +179,9 @@ export const eventForm = query(
 				tournament || copyEventId !== null || editableEvent?.tournament,
 			),
 			badgeOptions,
-			eventToEdit: editableEvent,
+			eventToEdit: editableEvent
+				? withFormTournament(editableEvent)
+				: undefined,
 			eventToCopy,
 			recentTournaments:
 				canAddTournaments && !editableEvent
@@ -222,6 +225,24 @@ async function eventWithTournament(eventId: number | null) {
 		rules: await TournamentRepository.findRulesById(event.tournamentId),
 		teamsHavePickedMaps:
 			eventTournament?.ctx.teams.some((team) => team.hasMapPool) ?? false,
+	};
+}
+
+/** The whole tournament is large and partly for its staff only. */
+function withFormTournament(
+	event: NonNullable<Awaited<ReturnType<typeof eventWithTournament>>>,
+) {
+	return {
+		...event,
+		tournament: event.tournament
+			? {
+					ctx: R.pick(event.tournament.ctx, [
+						"settings",
+						"startsAt",
+						"logoUrl",
+					]),
+				}
+			: null,
 	};
 }
 
