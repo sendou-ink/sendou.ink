@@ -75,19 +75,20 @@ export function BracketMapListDialog(props: {
 }) {
 	const { t } = useTranslation(["common", "tournament"]);
 	const pageMutations = useBracketsPage();
+	// as it was when the dialog opened: with a team checking in its rounds change, leaving the picked maps to other rounds
+	const bracket = untrack(() => props.bracket);
 	const tournament = useTournament();
 	const untrimmedPreparedMaps = useBracketPreparedMaps(() => props.bracketIdx);
 
-	const bracketTeamsCount = () =>
-		props.bracket.participantTournamentTeamIds.length;
+	const bracketTeamsCount = () => bracket.participantTournamentTeamIds.length;
 
 	const preparedMaps = () =>
-		!props.isPreparing && isEliminationType(props.bracket.type)
+		!props.isPreparing && isEliminationType(bracket.type)
 			? // we are about to start bracket, "trim" prepared map for actual
 				PreparedMaps.trimPreparedEliminationMaps({
 					preparedMaps: untrimmedPreparedMaps(),
 					teamCount: bracketTeamsCount(),
-					bracket: props.bracket,
+					bracket,
 				})
 			: untrimmedPreparedMaps();
 
@@ -108,14 +109,14 @@ export function BracketMapListDialog(props: {
 			}
 
 			if (
-				props.bracket.type !== "single_elimination" &&
-				props.bracket.type !== "double_elimination"
+				bracket.type !== "single_elimination" &&
+				bracket.type !== "double_elimination"
 			) {
 				return null;
 			}
 
 			return PreparedMaps.eliminationTeamCountOptions({
-				type: props.bracket.type,
+				type: bracket.type,
 				currentCount: bracketTeamsCount(),
 			})[0].max;
 		})();
@@ -123,8 +124,8 @@ export function BracketMapListDialog(props: {
 		const thirdPlaceMatchLinked = (() => {
 			if (
 				!Engine.thirdPlaceMatchLinkable({
-					type: props.bracket.type,
-					settings: props.bracket.settings,
+					type: bracket.type,
+					settings: bracket.settings,
 					participantsCount: eliminationTeamCount ?? 2,
 				})
 			) {
@@ -167,20 +168,20 @@ export function BracketMapListDialog(props: {
 
 		const initialBracketData = props.isPreparing
 			? teamCountAdjustedBracketData({
-					bracket: props.bracket,
+					bracket,
 					teamCount: eliminationTeamCount ?? 2,
 				})
-			: PreparedMaps.mapListData(props.bracket.data);
+			: PreparedMaps.mapListData(bracket.data);
 
 		const maps: TournamentRoundMapList = initialPreparedMaps
 			? new Map(initialPreparedMaps.maps.map((map) => [map.roundId, map]))
 			: generateTournamentRoundMaplist({
-					mapCounts: props.bracket.defaultRoundBestOfs(initialBracketData),
+					mapCounts: bracket.defaultRoundBestOfs(initialBracketData),
 					roundsWithPickBan: new Set(),
 					pool: tournament().mapPool.dbList,
 					teamsPickMaps: tournament().teamsPrePickMaps,
 					rounds: initialBracketData.round,
-					type: props.bracket.type,
+					type: bracket.type,
 					pickBanStyle: null,
 					patterns,
 					countType,
@@ -199,7 +200,7 @@ export function BracketMapListDialog(props: {
 				]) ?? [],
 			),
 			isSettingRoundsIndividually:
-				props.bracket.type === "swiss" &&
+				bracket.type === "swiss" &&
 				!roundsShareSettings(Array.from(maps.values())),
 			pickBanStyle:
 				Array.from(maps.values()).find((round) => round.pickBan)?.pickBan ??
@@ -238,14 +239,14 @@ export function BracketMapListDialog(props: {
 	const bracketData = createMemo(() =>
 		props.isPreparing
 			? teamCountAdjustedBracketData({
-					bracket: props.bracket,
+					bracket,
 					teamCount: eliminationTeamCount() ?? 2,
 				})
-			: PreparedMaps.mapListData(props.bracket.data),
+			: PreparedMaps.mapListData(bracket.data),
 	);
 	const rounds = () => bracketData().round;
 	const defaultRoundBestOfs = createMemo(() =>
-		props.bracket.defaultRoundBestOfs(bracketData()),
+		bracket.defaultRoundBestOfs(bracketData()),
 	);
 	const hasPlayableAts = () => tournament().isLeague && !isRealtime();
 
@@ -260,7 +261,7 @@ export function BracketMapListDialog(props: {
 
 	const mapCounts = createMemo(() =>
 		inferMapCounts({
-			bracket: props.bracket,
+			bracket,
 			data: bracketData(),
 			tournamentRoundMapList: maps(),
 		}),
@@ -280,13 +281,13 @@ export function BracketMapListDialog(props: {
 			countType: countType(),
 			pool: tournament().mapPool.dbList,
 			teamsPickMaps: tournament().teamsPrePickMaps,
-			type: props.bracket.type,
+			type: bracket.type,
 			...overrides,
 		});
 
 	const roundsWithNames = createMemo(() =>
 		roundsWithNamesFor({
-			bracketType: props.bracket.type,
+			bracketType: bracket.type,
 			bracketData: bracketData(),
 			roundIds: Array.from(maps().keys()),
 			thirdPlaceMatchLinked: thirdPlaceMatchLinked(),
@@ -326,7 +327,7 @@ export function BracketMapListDialog(props: {
 
 	const validateNoDecreasingCount = () => {
 		// swiss rounds are not a progression, each round's count is the TO's call
-		if (props.bracket.type === "swiss") return true;
+		if (bracket.type === "swiss") return true;
 
 		for (const roundSetCounts of mapCounts().values()) {
 			let roundPreviousValue = 0;
@@ -342,7 +343,7 @@ export function BracketMapListDialog(props: {
 		}
 
 		// grands need at least as many maps as winners final (different sections)
-		if (props.bracket.type === "double_elimination") {
+		if (bracket.type === "double_elimination") {
 			const sectionCounts = (section: RoundData["section"]) =>
 				rounds()
 					.filter((round) => round.section === section)
@@ -379,7 +380,7 @@ export function BracketMapListDialog(props: {
 		tournament().ctx.mapPickingStyle === "TO";
 
 	const isGroupFormat = () =>
-		props.bracket.type === "round_robin" || props.bracket.type === "swiss";
+		bracket.type === "round_robin" || bracket.type === "swiss";
 	const globalSelections = () =>
 		isGroupFormat() && !isSettingRoundsIndividually();
 
@@ -409,7 +410,7 @@ export function BracketMapListDialog(props: {
 	};
 
 	const needsToPickEliminationTeamCount = () =>
-		isEliminationType(props.bracket.type) && !eliminationTeamCount();
+		isEliminationType(bracket.type) && !eliminationTeamCount();
 
 	const roundMapsInput = () =>
 		Array.from(maps().entries()).map(([key, value]) => ({
@@ -438,7 +439,7 @@ export function BracketMapListDialog(props: {
 		};
 
 		if (props.isPreparing) {
-			const teamCount = isEliminationType(props.bracket.type)
+			const teamCount = isEliminationType(bracket.type)
 				? eliminationTeamCount()
 				: null;
 
@@ -565,13 +566,13 @@ export function BracketMapListDialog(props: {
 		}
 
 		const newBracketData = teamCountAdjustedBracketData({
-			bracket: props.bracket,
+			bracket,
 			teamCount: newCount,
 		});
 
 		setMaps(
 			regenerate({
-				mapCounts: props.bracket.defaultRoundBestOfs(newBracketData),
+				mapCounts: bracket.defaultRoundBestOfs(newBracketData),
 				rounds: newBracketData.round,
 			}),
 		);
@@ -580,7 +581,7 @@ export function BracketMapListDialog(props: {
 
 	return (
 		<SendouDialog
-			heading={`Maplist selection (${props.bracket.name})`}
+			heading={`Maplist selection (${bracket.name})`}
 			isOpen
 			onClose={props.close}
 			isFullScreen
@@ -625,11 +626,9 @@ export function BracketMapListDialog(props: {
 					<>
 						<div class="stack horizontal items-start justify-between">
 							<div class="stack horizontal lg flex-wrap">
-								{props.isPreparing && isEliminationType(props.bracket.type) ? (
+								{props.isPreparing && isEliminationType(bracket.type) ? (
 									<EliminationTeamCountSelect
-										type={
-											props.bracket.type as PreparedMaps.EliminationBracketType
-										}
+										type={bracket.type as PreparedMaps.EliminationBracketType}
 										count={eliminationTeamCount()}
 										realCount={bracketTeamsCount()}
 										setCount={setEliminationCount}
@@ -648,7 +647,7 @@ export function BracketMapListDialog(props: {
 										onSetCountType={setCountType}
 									/>
 								) : null}
-								{props.bracket.type === "swiss" ? (
+								{bracket.type === "swiss" ? (
 									<InfoSwitch
 										id="set-rounds-individually"
 										label={t("tournament:mapList.setRoundsIndividually")}
@@ -732,7 +731,7 @@ export function BracketMapListDialog(props: {
 												}
 												onHoverMap={setHoveredMap}
 												unlink={
-													props.bracket.type === "single_elimination" &&
+													bracket.type === "single_elimination" &&
 													thirdPlaceMatchLinked() === true &&
 													round().name ===
 														TOURNAMENT.ROUND_NAMES
@@ -741,7 +740,7 @@ export function BracketMapListDialog(props: {
 														: undefined
 												}
 												link={
-													props.bracket.type === "single_elimination" &&
+													bracket.type === "single_elimination" &&
 													thirdPlaceMatchLinked() === false &&
 													round().name ===
 														TOURNAMENT.ROUND_NAMES.THIRD_PLACE_MATCH
