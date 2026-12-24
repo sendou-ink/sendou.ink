@@ -48,7 +48,9 @@ export default function EditWidgetsPage() {
 	const isHydrated = useHydrated();
 	const [saveRejected, setSaveRejected] = createSignal(false);
 	const saveWidgets = useMutation(mutations.saveWidgets, {
-		onResult: (result) => setSaveRejected("fieldErrors" in result),
+		// null when the save went through, redirecting to the profile
+		onResult: (result) =>
+			setSaveRejected(Boolean(result && "fieldErrors" in result)),
 	});
 
 	const layoutData = useUserPageLayoutData();
