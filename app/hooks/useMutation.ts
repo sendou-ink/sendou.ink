@@ -1,4 +1,12 @@
-import { type Accessor, action, createOptimistic } from "solid-js";
+import {
+	type Accessor,
+	action,
+	createOptimistic,
+	createSignal,
+	flush,
+	getOwner,
+	runWithOwner,
+} from "solid-js";
 import { showServerToast, toastQueue } from "~/components/elements/Toast";
 import { logger } from "~/utils/logger";
 import { isErrorToastAnswer, isToastAnswer } from "~/utils/server-toast";
@@ -7,8 +15,9 @@ const UNREACHABLE_SERVER_MESSAGE =
 	"Couldn't reach sendou.ink. Try again in a moment";
 const FAILED_MESSAGE = "Something went wrong. Try again in a moment";
 
-// browser only: the server never calls a mutation
-const [pendingMutationCount, setPendingMutationCount] = createOptimistic(0);
+// browser only: the server never calls a mutation. Not optimistic: written by every action, it would hold each of them
+// back until the slowest one in flight is done
+const [pendingMutationCount, setPendingMutationCount] = createSignal(0);
 
 /** How many mutations are in flight app-wide (client only), for the e2e idle marker. */
 export const pendingMutations: Accessor<number> = pendingMutationCount;
@@ -36,9 +45,8 @@ export function useMutation<TArgs extends unknown[], TResult>(
 ): Mutation<TArgs, TResult> {
 	const [pending, setPending] = createOptimistic(false);
 
-	const run = action(function* (...args: TArgs) {
+	const runAction = action(function* (...args: TArgs) {
 		setPending(true);
-		setPendingMutationCount((count) => count + 1);
 
 		try {
 			const result: TResult = yield mutation(...args);
@@ -54,6 +62,17 @@ export function useMutation<TArgs extends unknown[], TResult>(
 			return undefined;
 		}
 	});
+
+	const run = async (...args: TArgs) => {
+		setPendingMutationCount((count) => count + 1);
+		// a write still pending when the action starts would wait for it
+		flush();
+		try {
+			return await runAction(...args);
+		} finally {
+			setPendingMutationCount((count) => count - 1);
+		}
+	};
 
 	return Object.assign(run, { pending });
 }
@@ -77,17 +96,23 @@ export interface KeyedMutation<TArgs extends unknown[], TResult> {
 export function useKeyedMutation<TArgs extends unknown[], TResult>(
 	mutation: (...args: TArgs) => Promise<TResult>,
 ): KeyedMutation<TArgs, TResult> {
-	const [pendingKeys, setPendingKeys] = createOptimistic<MutationKey[]>([]);
+	// one per row: calls writing the same optimistic state finish together
+	const owner = getOwner();
+	const rows = new Map<MutationKey, Mutation<TArgs, TResult>>();
+	const rowOf = (key: MutationKey) => {
+		const known = rows.get(key);
+		if (known) return known;
 
-	const run = useMutation((key: MutationKey, ...args: TArgs) => {
-		setPendingKeys((keys) => [...keys, key]);
+		const row = runWithOwner(owner, () => useMutation(mutation));
+		rows.set(key, row);
 
-		return mutation(...args);
-	});
+		return row;
+	};
 
-	return Object.assign(run, {
-		isPendingFor: (key: MutationKey) => pendingKeys().includes(key),
-	});
+	return Object.assign(
+		(key: MutationKey, ...args: TArgs) => rowOf(key)(...args),
+		{ isPendingFor: (key: MutationKey) => rowOf(key).pending() },
+	);
 }
 
 function showFailure(error: unknown) {
