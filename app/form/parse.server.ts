@@ -98,23 +98,24 @@ function imageFields(
 }
 
 /**
- * Body → plain object, refusing over `maxBytes`. `Content-Length` is checked up front to reject before reading.
- * Form data by `Content-Type`, anything else is read as JSON (`fetch` sends a string body as `text/plain`) and
- * an empty body as an empty object.
+ * Body → plain object, refusing over `maxBytes` (see {@link readBodyWithin}). Form data by `Content-Type`, anything
+ * else is read as JSON (`fetch` sends a string body as `text/plain`) and an empty body as an empty object.
  */
 export async function requestBodyToObject(
 	request: Request,
 	maxBytes: number,
 ): Promise<unknown> {
-	if (Number(request.headers.get("Content-Length")) > maxBytes) {
-		throw payloadTooLarge();
+	const body = await readBodyWithin(request, maxBytes);
+
+	const contentType = request.headers.get("Content-Type");
+	if (contentType?.includes("form")) {
+		const buffered = new Response(body, {
+			headers: { "Content-Type": contentType },
+		});
+		return formDataToObject(await buffered.formData());
 	}
 
-	if (request.headers.get("Content-Type")?.includes("form")) {
-		return formDataToObject(await request.formData());
-	}
-
-	const text = await readBodyText(request, maxBytes);
+	const text = await body.text();
 	if (!text) return {};
 
 	try {
@@ -124,28 +125,25 @@ export async function requestBodyToObject(
 	}
 }
 
-/** Aborts the stream past `maxBytes`, enforcing the running total so a chunked body understating `Content-Length` can't be buffered. */
-async function readBodyText(request: Request, maxBytes: number) {
-	const reader = request.body?.getReader();
-	if (!reader) return "";
-
-	const decoder = new TextDecoder();
-	let bytesRead = 0;
-	let text = "";
-
-	let chunk = await reader.read();
-	while (!chunk.done) {
-		bytesRead += chunk.value.byteLength;
-		if (bytesRead > maxBytes) {
-			await reader.cancel();
-			throw payloadTooLarge();
-		}
-
-		text += decoder.decode(chunk.value, { stream: true });
-		chunk = await reader.read();
+/**
+ * The request's body, refused with a 413 over `maxBytes`: up front by its `Content-Length`, and by the running total
+ * for a chunked body, which names none.
+ */
+export async function readBodyWithin(request: Request, maxBytes: number) {
+	if (Number(request.headers.get("Content-Length")) > maxBytes) {
+		throw payloadTooLarge();
 	}
 
-	return text + decoder.decode();
+	const chunks: Uint8Array<ArrayBuffer>[] = [];
+	let bytesRead = 0;
+	for await (const chunk of request.body ?? []) {
+		bytesRead += chunk.byteLength;
+		if (bytesRead > maxBytes) throw payloadTooLarge();
+
+		chunks.push(chunk);
+	}
+
+	return new Blob(chunks);
 }
 
 function payloadTooLarge() {
