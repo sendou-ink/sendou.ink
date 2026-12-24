@@ -1,10 +1,12 @@
 import type { JSX } from "@solidjs/web";
-import { For } from "solid-js";
+import { startOfMinute } from "date-fns";
+import { createMemo, For } from "solid-js";
 import { Bookmark, BookmarkCheck } from "~/components/icons/lucide";
 import type { SidebarStream } from "~/features/core/streams/streams.server";
 import * as tournamentMutations from "~/features/tournament/api/tournament-mutations";
 import { useFormatDistanceToNow } from "~/hooks/intl/useFormatDistanceToNow";
 import { useRelativeDayFormat } from "~/hooks/intl/useRelativeDayFormat";
+import { useAutoRerender } from "~/hooks/useAutoRerender";
 import { useHydrated } from "~/hooks/useHydrated";
 import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
@@ -14,6 +16,8 @@ import { Image } from "./Image";
 import { ListLink } from "./ListItem";
 import styles from "./StreamListItems.module.css";
 import { TierPill } from "./TierPill";
+
+const WHOLE_MINUTES = { alignTo: new Date(0) };
 
 export function StreamListItems(props: {
 	streams: SidebarStream[];
@@ -25,20 +29,20 @@ export function StreamListItems(props: {
 	const { formatRelativeDate, isLoaded: isRelativeDateLoaded } =
 		useRelativeDayFormat();
 	const isHydrated = useHydrated();
+	const now = useAutoRerender("minute", WHOLE_MINUTES);
+	// to the minute, as a live stream's start can be the moment it was read
+	const hasStarted = (stream: SidebarStream) =>
+		startOfMinute(databaseTimestampToDate(stream.startsAt)) <= now();
 
 	return (
 		<For each={props.streams} keyed={(stream) => stream.id}>
 			{(stream, i) => {
 				const startsAtDate = () => databaseTimestampToDate(stream().startsAt);
-				const isUpcoming = () => startsAtDate().getTime() > Date.now();
+				const isUpcoming = createMemo(() => !hasStarted(stream()));
 				const showUpcomingDivider = () => {
 					const prevStream = props.streams.at(i() - 1);
-					const prevIsLive =
-						prevStream &&
-						databaseTimestampToDate(prevStream.startsAt).getTime() <=
-							Date.now();
 
-					return isUpcoming() && prevIsLive;
+					return isUpcoming() && prevStream && hasStarted(prevStream);
 				};
 				const tournamentId = () =>
 					stream().id.startsWith("upcoming-")
