@@ -1,6 +1,14 @@
 import { dynamic } from "@solidjs/web";
 import type { SqlBool } from "kysely";
-import { createSignal, For, Match, Show, Switch } from "solid-js";
+import {
+	createSignal,
+	For,
+	Loading,
+	lazy,
+	Match,
+	Show,
+	Switch,
+} from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouPopover } from "~/components/elements/Popover";
@@ -21,7 +29,6 @@ import {
 	UserCard,
 	useUserCardData,
 } from "~/features/user-card/components/UserCard";
-import { SendouForm } from "~/form/SendouForm";
 import { useMutation } from "~/hooks/useMutation";
 import { languagesUnified } from "~/modules/i18n/config";
 import { Trans, useTranslation } from "~/modules/i18n/useTranslation";
@@ -35,9 +42,13 @@ import type {
 	SQOwnGroup,
 } from "../core/SendouQ.server";
 import { FULL_GROUP_SIZE } from "../q-constants";
-import { updateGroupNoteSchema } from "../q-schemas";
 import { resolveFutureMatchModes } from "../q-utils";
 import styles from "./GroupCard.module.css";
+
+// lazy so the form stack stays out of the SendouQ pages, only the viewer editing their note needs it
+const GroupNoteForm = lazy(() => import("./GroupNoteForm"), {
+	export: "GroupNoteForm",
+});
 
 /** Who in the viewer's own group acted on the shown group, and how. */
 export type GroupCardTrail = {
@@ -452,10 +463,12 @@ function MemberNote(props: { note?: string | null; editable: boolean }) {
 	return (
 		<Switch>
 			<Match when={editing()}>
-				<AddPrivateNoteForm
-					note={props.note}
-					stopEditing={() => setEditing(false)}
-				/>
+				<Loading>
+					<GroupNoteForm
+						note={props.note}
+						stopEditing={() => setEditing(false)}
+					/>
+				</Loading>
 			</Match>
 			<Match when={props.note}>
 				<div class="text-lighter text-center text-xs mt-1">
@@ -478,37 +491,6 @@ function MemberNote(props: { note?: string | null; editable: boolean }) {
 				</SendouButton>
 			</Match>
 		</Switch>
-	);
-}
-
-function AddPrivateNoteForm(props: {
-	note?: string | null;
-	stopEditing: () => void;
-}) {
-	const { t } = useTranslation(["common"]);
-
-	return (
-		<SendouForm
-			schema={updateGroupNoteSchema}
-			mutation={mutations.updateNote}
-			defaultValues={{ value: props.note ?? "" }}
-			class="stack sm mt-1"
-			submitButtonText={t("common:actions.save")}
-			submitButtonVariant="minimal"
-			submitButtonSize="miniscule"
-			secondarySubmit={
-				<SendouButton
-					variant="minimal-destructive"
-					size="miniscule"
-					onClick={props.stopEditing}
-				>
-					{t("common:actions.cancel")}
-				</SendouButton>
-			}
-			onSuccess={props.stopEditing}
-		>
-			{({ FormField }) => <FormField name="value" autoFocus />}
-		</SendouForm>
 	);
 }
 

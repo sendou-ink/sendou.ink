@@ -1,11 +1,15 @@
-import { Show } from "solid-js";
+import { Loading, lazy, Show } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouDialog } from "~/components/elements/Dialog";
 import { FormMessage } from "~/components/FormMessage";
-import { FriendCodeInput } from "~/components/FriendCodeInput";
 import { useUser } from "~/features/auth/core/user";
 import { helpdeskNewPage } from "~/features/helpdesk/helpdesk-urls";
 import { Trans, useTranslation } from "~/modules/i18n/useTranslation";
+
+// lazy so those with a friend code, nearly everyone, don't load the form stack
+const FriendCodeInput = lazy(() => import("~/components/FriendCodeInput"), {
+	export: "FriendCodeInput",
+});
 
 export function FriendCodePopover(props: { size?: "small" }) {
 	const { t } = useTranslation(["common"]);
@@ -26,7 +30,13 @@ export function FriendCodePopover(props: { size?: "small" }) {
 					}
 				>
 					<div class="stack md">
-						<FriendCodeInput friendCode={friendCode()} />
+						{friendCode() ? (
+							<div class="font-bold text-center">SW-{friendCode()}</div>
+						) : (
+							<Loading>
+								<FriendCodeInput />
+							</Loading>
+						)}
 						<FormMessage type="info">
 							{t("common:fc.altingWarning")}
 						</FormMessage>

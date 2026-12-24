@@ -1,5 +1,6 @@
 import type { ComponentProps } from "solid-js";
 import { describe, expect, test } from "vitest";
+import type { LoggedInUser } from "~/features/auth/core/user";
 import type { TieredSkill } from "~/features/mmr/tiered.server";
 import { render } from "~/utils/test-render";
 import type {
@@ -336,6 +337,44 @@ describe("GroupCard", () => {
 			});
 
 			await expect.element(screen.getByText("Start match")).toBeVisible();
+		});
+	});
+
+	describe("own note", () => {
+		const renderOwnNote = () => {
+			const member = createMember({ note: "Looking for a backline" });
+
+			return render(
+				() => (
+					<GroupCard
+						group={createGroup({ members: [member] })}
+						ownGroup={createOwnGroup()}
+					/>
+				),
+				{ user: { id: member.id } as LoggedInUser },
+			);
+		};
+
+		test("editing focuses the input holding the current note", async () => {
+			const screen = await renderOwnNote();
+
+			await screen.getByRole("button", { name: "Edit note" }).click();
+
+			const input = screen.getByRole("textbox");
+			await expect.element(input).toHaveValue("Looking for a backline");
+			await expect.element(input).toHaveFocus();
+		});
+
+		test("canceling shows the note again", async () => {
+			const screen = await renderOwnNote();
+
+			await screen.getByRole("button", { name: "Edit note" }).click();
+			await screen.getByRole("button", { name: "Cancel" }).click();
+
+			await expect
+				.element(screen.getByText("Looking for a backline"))
+				.toBeVisible();
+			await expect.element(screen.getByRole("textbox")).not.toBeInTheDocument();
 		});
 	});
 
