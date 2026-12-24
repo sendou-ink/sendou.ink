@@ -7,6 +7,10 @@ import * as TournamentTeamFactory from "~/db/seed/factories/TournamentTeamFactor
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as SavedCalendarEventRepository from "~/features/tournament/SavedCalendarEventRepository.server";
 import * as adminMutations from "~/features/tournament-admin/api/tournament-admin-mutations";
+import {
+	tournamentSharedCached,
+	tournamentTeamsFullCached,
+} from "~/features/tournament-bracket/core/Tournament.server";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
 import {
 	assertResponseErrored,
@@ -734,5 +738,85 @@ describe("group permissions", () => {
 			tournament.id,
 		);
 		expect(groups.map((group) => group.note)).toContain("From the owner");
+	});
+});
+
+describe("the tournament's cached data", () => {
+	const captainId = () => users.id(1);
+	const looseId = () => users.id(3);
+
+	beforeEach(async () => {
+		await users.create(4);
+	});
+
+	const createTournamentWithTeam = async () => {
+		const tournament = await createOpenTournament();
+		const team = await TournamentTeamFactory.create(
+			{
+				tournamentId: tournament.id,
+				memberUserIds: [captainId(), users.id(2)],
+			},
+			{ isLooking: true },
+		);
+
+		return { tournament, team };
+	};
+
+	test("outlives a sub post, which is not part of it", async () => {
+		const { tournament } = await createTournamentWithTeam();
+		const cached = await tournamentSharedCached(tournament.id);
+
+		await callMutation(
+			() =>
+				mutations.addSub({ tournamentId: tournament.id, message: "Hi there" }),
+			{ user: users.id(4) },
+		);
+
+		expect(
+			await TournamentLFGRepository.findSubGroups(tournament.id),
+		).toHaveLength(1);
+		expect(await tournamentSharedCached(tournament.id)).toBe(cached);
+	});
+
+	test("has the new members of a registered team that merged", async () => {
+		const { tournament, team } = await createTournamentWithTeam();
+		await TournamentLFGTeamFactory.create(
+			{ tournamentId: tournament.id, userId: looseId() },
+			{ likedTeamIds: [team.id] },
+		);
+		const teamIdOfLoosePlayer = async () =>
+			(await tournamentSharedCached(tournament.id)).teamMemberOfByUser({
+				id: looseId(),
+			})?.id;
+		expect(await teamIdOfLoosePlayer()).toBeUndefined();
+
+		const likes = await TournamentLFGRepository.findAllLikesByTeamId(team.id);
+		await accept({
+			tournamentId: tournament.id,
+			userId: captainId(),
+			targetTeamId: likes.received[0].teamId,
+		});
+
+		expect(await teamIdOfLoosePlayer()).toBe(team.id);
+	});
+
+	test("has the new role of a registered team's member", async () => {
+		const { tournament, team } = await createTournamentWithTeam();
+		const role = async () =>
+			(await tournamentTeamsFullCached({ tournamentId: tournament.id }))
+				.find(({ id }) => id === team.id)
+				?.members.find(({ userId }) => userId === users.id(2))?.role;
+		expect(await role()).toBe("REGULAR");
+
+		await callMutation(
+			() =>
+				mutations.giveManager({
+					tournamentId: tournament.id,
+					userId: users.id(2),
+				}),
+			{ user: captainId() },
+		);
+
+		expect(await role()).toBe("MANAGER");
 	});
 });

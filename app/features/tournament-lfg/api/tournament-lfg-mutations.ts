@@ -237,6 +237,7 @@ export const acceptGroup = defineMutation(
 						tournament.ctx.settings.requireInGameNames,
 					),
 				});
+				clearTournamentDataCache(tournamentId);
 				ChatSystemMessage.notifyRoomsChanged(roomsChangedUserIds);
 
 				// the merged team is a registered one, so placeholder groups' members join a team only now
@@ -487,8 +488,9 @@ interface LfgBroadcasts {
 }
 
 /**
- * Runs an LFG change of the tournament and refreshes the LFG page. The broadcasts it collects are sent once the
- * tournament's data cache is cleared, so the pages refetching see the change. A change that turns out to do nothing
+ * Runs an LFG change of the tournament and refreshes the LFG page. The broadcasts it collects are sent once it
+ * is done, so the pages refetching see the change. The tournament's cached data leaves the queue out: only a change to
+ * a registered team clears it (`clearTournamentDataCache`). A change that turns out to do nothing
  * (its group gone meanwhile) still refreshes the page.
  */
 async function withLfgChange(
@@ -520,7 +522,6 @@ async function withLfgChange(
 
 	await run({ tournament, broadcast });
 
-	clearTournamentDataCache(tournament.ctx.id);
 	ChatSystemMessage.send(broadcasts);
 
 	return reload({ revalidate });
@@ -547,6 +548,8 @@ function updateMemberRole({
 				userId: input.userId,
 				role,
 			});
+			// the group can be a registered team
+			clearTournamentDataCache(tournament.ctx.id);
 
 			broadcast.group(ownGroup.id);
 		},
