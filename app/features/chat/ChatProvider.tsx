@@ -82,6 +82,8 @@ interface ChatContextValue {
 	retryMessage: (roomId: number, publicId: string) => void;
 	/** Active rooms out of sight (a background tab of the split view). */
 	setHiddenRoomIds: (roomIds: number[]) => void;
+	/** Embedded rooms the page has in sight, none until it tells. */
+	setShownEmbeddedRoomIds: (roomIds: number[]) => void;
 	totalUnreadCount: Accessor<number>;
 	chatOpen: Accessor<boolean>;
 	setChatOpen: (open: boolean) => void;
@@ -221,6 +223,9 @@ function ChatProviderInner(props: {
 			.map((room) => room.room.id)
 			.join(","),
 	);
+	const [shownEmbeddedRoomIds, setShownEmbeddedRoomIds] = createSignal<
+		number[]
+	>([], { ownedWrite: true });
 	// null until the route sync has settled it
 	const [chatOpenState, setChatOpenState] = createSignal<boolean | null>(null);
 	// seeded from the route once, the route sync takes it from there
@@ -237,8 +242,8 @@ function ChatProviderInner(props: {
 		chatOpenState() ??
 		(autoOpenRoomIdsKey().length > 0 && layoutSize() === "desktop");
 
-	// messages arriving to a room on screen (open in the chat or embedded in the
-	// page) are read immediately instead of counting unread, but only while the
+	// messages arriving to a room on screen (open in the chat or shown embedded
+	// in the page) are read immediately instead of counting unread, but only while the
 	// user pays attention to the tab (it is visible, focused and not idle). This
 	// also reads the rooms as they open or as the user comes back, minus the ones
 	// a view mounting in the same commit has hidden (a background tab)
@@ -248,7 +253,9 @@ function ChatProviderInner(props: {
 			attending()
 				? [
 						...(chatOpenState() ? activeRoomIds() : []),
-						...roomIdsFromKey(embeddedRoomIdsKey()),
+						...roomIdsFromKey(embeddedRoomIdsKey()).filter((roomId) =>
+							shownEmbeddedRoomIds().includes(roomId),
+						),
 					]
 				: [],
 		(roomIds) => {
@@ -344,6 +351,7 @@ function ChatProviderInner(props: {
 		sendMessage,
 		retryMessage: chatClient.retry,
 		setHiddenRoomIds: chatClient.setHiddenRoomIds,
+		setShownEmbeddedRoomIds: (roomIds) => setShownEmbeddedRoomIds(roomIds),
 		totalUnreadCount,
 		chatOpen,
 		setChatOpen,

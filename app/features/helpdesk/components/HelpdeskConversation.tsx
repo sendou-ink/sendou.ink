@@ -50,23 +50,18 @@ export function HelpdeskConversation(props: {
 	const unreadCountOf = (roomId: number | null) =>
 		roomId === null ? 0 : (chatContext?.roomForId(roomId)?.unreadCount ?? 0);
 
-	// a room out of sight (the other tab's, or both while the whole conversation
-	// is) counts unread rather than being read on arrival
-	const hiddenRoomIdsKey = createMemo(() =>
-		(props.isOutOfSight
-			? [props.threadRoomId, props.notesRoomId]
-			: props.canHandle
-				? [selectedTab() === "REPLY" ? props.notesRoomId : props.threadRoomId]
-				: []
-		)
-			.filter((roomId) => roomId !== null)
-			.join(","),
+	// the other room, or both while the whole conversation is out of sight,
+	// counts unread rather than being read on arrival
+	const shownRoomId = createMemo(() =>
+		props.isOutOfSight
+			? null
+			: selectedTab() === "NOTE"
+				? props.notesRoomId
+				: props.threadRoomId,
 	);
-	createEffect(hiddenRoomIdsKey, (key) => {
-		if (!chatContext) return;
-
-		chatContext.setHiddenRoomIds(key === "" ? [] : key.split(",").map(Number));
-		return () => chatContext.setHiddenRoomIds([]);
+	createEffect(shownRoomId, (roomId) => {
+		chatContext?.setShownEmbeddedRoomIds(roomId === null ? [] : [roomId]);
+		return () => chatContext?.setShownEmbeddedRoomIds([]);
 	});
 
 	const threadClosedNote = () =>
