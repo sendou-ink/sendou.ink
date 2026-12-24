@@ -168,10 +168,12 @@ function useRootQuery<T>(read: () => Promise<T>) {
 		return null;
 	});
 
-	return createMemo(() => {
+	return createMemo<T>((previous) => {
 		followPagePath();
+		const loaded = loadForPage(pagePath, read);
 
-		return loadForPage(pagePath, read);
+		// no error boundary is above the root queries: a refresh that fails keeps what is shown
+		return previous === undefined ? loaded : loaded.catch(() => previous);
 	});
 }
 
