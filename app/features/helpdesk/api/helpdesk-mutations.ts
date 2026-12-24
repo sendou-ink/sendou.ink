@@ -20,7 +20,12 @@ import {
 } from "~/form/mutation.server";
 import { fieldErrorsFromIssues } from "~/form/parse.server";
 import { requirePermission } from "~/modules/permissions/guards.server";
-import { errorToastIfFalsy, notFoundIfNullish } from "~/utils/remix.server";
+import { LimitReachedError } from "~/utils/errors";
+import {
+	errorToast,
+	errorToastIfFalsy,
+	notFoundIfNullish,
+} from "~/utils/remix.server";
 import { id } from "~/utils/schema";
 import * as HelpdeskCategory from "../core/HelpdeskCategory";
 import * as HelpdeskPost from "../core/HelpdeskPost";
@@ -105,7 +110,7 @@ export const createPost = defineFormMutation(
 		);
 
 		const { images, ...request } = HelpdeskCategory.splitRequest(values);
-		const { id: postId } = await HelpdeskRepository.insert({
+		const { id: postId } = await insertPostWithinLimits({
 			...request,
 			imageUrls: await uploadPostImages(images),
 			authorId: user.id,
@@ -176,7 +181,7 @@ export const createTournamentPost = defineFormMutation(
 		const { images, ...request } = HelpdeskCategory.splitRequest(
 			checked.output,
 		);
-		const { id: postId } = await HelpdeskRepository.insert({
+		const { id: postId } = await insertPostWithinLimits({
 			...request,
 			imageUrls: await uploadPostImages(images),
 			authorId: user.id,
@@ -401,6 +406,20 @@ export const setPostEscalated = defineMutation(
 		return reloadPost(post);
 	},
 );
+
+/** Files the post unless requests sent at the same time already took the author's last free one. */
+async function insertPostWithinLimits(
+	post: Omit<Parameters<typeof HelpdeskRepository.insert>[0], "enforceLimits">,
+) {
+	try {
+		return await HelpdeskRepository.insert({ ...post, enforceLimits: true });
+	} catch (error) {
+		if (error instanceof LimitReachedError) {
+			errorToast("You have reached the maximum number of requests");
+		}
+		throw error;
+	}
+}
 
 async function requirePost(postId: number) {
 	return notFoundIfNullish(await HelpdeskRepository.findById(postId));

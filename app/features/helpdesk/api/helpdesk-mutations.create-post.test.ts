@@ -100,6 +100,22 @@ describe("createPost", () => {
 		assertResponseErrored(response, "maximum number of open requests");
 	});
 
+	test("posts sent at the same time don't get past the limit", async () => {
+		const responses = await Promise.all(
+			Array.from({ length: HELPDESK_POST.MAX_OPEN_POSTS_PER_SCOPE + 2 }, () =>
+				submit(
+					{ category: "OTHER", message: "Hello", images: [] },
+					{ user: requesterId() },
+				),
+			),
+		);
+
+		expect(
+			await HelpdeskRepository.findAllByAuthorId(requesterId()),
+		).toHaveLength(HELPDESK_POST.MAX_OPEN_POSTS_PER_SCOPE);
+		assertResponseErrored(responses.at(-1)!, "maximum number of requests");
+	});
+
 	test("resolved posts don't count towards the limit", async () => {
 		await HelpdeskPostFactory.createMany(
 			HELPDESK_POST.MAX_OPEN_POSTS_PER_SCOPE,
