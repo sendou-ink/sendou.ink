@@ -1,5 +1,9 @@
 import { describe, expect, test } from "vitest";
-import { patternParams } from "./route-patterns";
+import {
+	leafPatternMatch,
+	matchPattern,
+	patternParams,
+} from "./route-patterns";
 
 describe("patternParams", () => {
 	test.each([
@@ -23,5 +27,25 @@ describe("patternParams", () => {
 		},
 	])("$why", ({ pattern, params, expected }) => {
 		expect(patternParams(pattern, params)).toEqual(expected);
+	});
+});
+
+describe("matchPattern", () => {
+	test.each([
+		{ why: "decodes a param", pathname: "/u/s%C3%A4", id: "sä" },
+		{ why: "keeps a stray percent sign", pathname: "/u/100%", id: "100%" },
+		{ why: "keeps invalid encoding", pathname: "/u/%E0%A4%A", id: "%E0%A4%A" },
+	])("$why", ({ pathname, id }) => {
+		expect(matchPattern("/u/:id", pathname)).toEqual({ id });
+	});
+});
+
+describe("leafPatternMatch", () => {
+	test("picks the most specific pattern whatever their order", () => {
+		const patterns = ["*", "/to/:id", "/to/new"];
+
+		expect(leafPatternMatch(patterns, "/to/new")?.pattern).toBe("/to/new");
+		expect(leafPatternMatch(patterns, "/to/5")?.pattern).toBe("/to/:id");
+		expect(patterns).toEqual(["*", "/to/:id", "/to/new"]);
 	});
 });

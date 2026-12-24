@@ -4,5 +4,11 @@ const SERVER_FUNCTION_PATH_REGEX = /^\/_server\/(?:data\/)?([^/]+)$/;
 export function calledServerFunctionId(url: URL): string | null {
 	const functionId = url.pathname.match(SERVER_FUNCTION_PATH_REGEX)?.[1];
 
-	return functionId ? decodeURIComponent(functionId) : null;
+	if (!functionId) return null;
+
+	try {
+		return decodeURIComponent(functionId);
+	} catch {
+		return null;
+	}
 }

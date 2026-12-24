@@ -7,6 +7,7 @@ export interface PatternMatch {
 }
 
 const compiledPatterns = new Map<string, { regex: RegExp; names: string[] }>();
+const sortedPatterns = new WeakMap<readonly string[], string[]>();
 
 /** The full patterns of every page route, the catch-all 404 route left out. */
 export function pagePatternsOf(routes: RouteDefinition[]): string[] {
@@ -27,16 +28,12 @@ export function leafPatternMatch(
 	patterns: readonly string[],
 	pathname: string,
 ): PatternMatch | null {
-	let best: (PatternMatch & { score: number }) | null = null;
-	for (const pattern of patterns) {
-		const score = patternScore(pattern);
-		if (best && score <= best.score) continue;
-
+	for (const pattern of mostSpecificFirst(patterns)) {
 		const params = matchPattern(pattern, pathname);
-		if (params) best = { pattern, params, score };
+		if (params) return { pattern, params };
 	}
 
-	return best ? { pattern: best.pattern, params: best.params } : null;
+	return null;
 }
 
 /** Params of the path if it matches the pattern (as a prefix if `asPrefix`), `null` otherwise. */
@@ -54,7 +51,7 @@ export function matchPattern(
 	const params: Record<string, string> = {};
 	for (const [i, name] of names.entries()) {
 		const value = result[i + 1];
-		if (value !== undefined) params[name] = decodeURIComponent(value);
+		if (value !== undefined) params[name] = decodedSegment(value);
 	}
 
 	return params;
@@ -84,6 +81,26 @@ export function patternScore(pattern: string) {
 			if (segment.startsWith(":")) return score + 3;
 			return score + 10;
 		}, 0);
+}
+
+/** The segment as it is when it isn't valid percent-encoding (`100%`), as the router reads it. */
+function decodedSegment(segment: string) {
+	try {
+		return decodeURIComponent(segment);
+	} catch {
+		return segment;
+	}
+}
+
+/** Sorted once per list: every request matches against the same ones. */
+function mostSpecificFirst(patterns: readonly string[]) {
+	const known = sortedPatterns.get(patterns);
+	if (known) return known;
+
+	const sorted = patterns.toSorted((a, b) => patternScore(b) - patternScore(a));
+	sortedPatterns.set(patterns, sorted);
+
+	return sorted;
 }
 
 function compiledPattern(pattern: string, asPrefix: boolean) {
