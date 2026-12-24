@@ -838,7 +838,13 @@ const userScrimsQuery = precompileSelect(
 	({ userId, startsAfter }: { userId: number; startsAfter: number }) =>
 		baseFindQuery
 			.where("ScrimPost.canceledAt", "is", null)
-			.where(bookedStartsAt, ">=", startsAfter)
+			.where((eb) =>
+				eb.or([
+					eb(bookedStartsAt, ">=", startsAfter),
+					// a flexible start whose window is still open, once booked only its booked start counts (below)
+					eb("ScrimPost.rangeEndsAt", ">=", startsAfter),
+				]),
+			)
 			.where("ScrimPost.id", "in", (eb) =>
 				eb
 					.selectFrom("ScrimPostUser")
@@ -862,17 +868,15 @@ const userScrimsQuery = precompileSelect(
 /** The user's scrims for their events: upcoming ones, open ones and booked ones started less than an assumed scrim length ago. */
 export async function findUserScrims(userId: number): Promise<SidebarScrim[]> {
 	const now = databaseTimestampNow();
-	const rows = await userScrimsQuery.execute({
-		userId,
-		// an ongoing scrim stays, its players still need the page
-		startsAfter: now - AVAILABILITY.SCRIM_COMMITMENT_SECONDS,
-	});
+	// an ongoing scrim stays, its players still need the page
+	const startsAfter = now - AVAILABILITY.SCRIM_COMMITMENT_SECONDS;
+	const rows = await userScrimsQuery.execute({ userId, startsAfter });
 
 	return rows
 		.map(mapDBRowToScrimPost)
 		.filter((post) =>
 			Scrim.isAccepted(post)
-				? Scrim.isParticipating(post, userId)
+				? Scrim.isParticipating(post, userId) && post.startsAt >= startsAfter
 				: !post.isScheduledForFuture ||
 					(post.rangeEndsAt ?? post.startsAt) >= now,
 		)
