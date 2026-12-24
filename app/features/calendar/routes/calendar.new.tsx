@@ -5,7 +5,9 @@ import {
 	createMemo,
 	createUniqueId,
 	For,
+	Loading,
 	latest,
+	lazy,
 	Match,
 	Show,
 	Switch,
@@ -35,7 +37,6 @@ import type {
 	TeamPickPool,
 	TournamentMapPickingStyle,
 } from "~/features/tournament/tournament-constants";
-import { Trophy } from "~/features/trophies/components/Trophy";
 import { type CustomFieldRenderProps, FormField } from "~/form/FormField";
 import { getFormFieldMetadata } from "~/form/fields";
 import { existingImage } from "~/form/image-field";
@@ -96,6 +97,11 @@ import { calendarNewSearchParams } from "../calendar-search-params";
 import { BracketProgressionBuilder } from "../components/BracketProgressionBuilder";
 import { VenueTimeNotice } from "../components/VenueTimeNotice";
 import * as CalendarEvent from "../core/CalendarEvent";
+
+const Trophy = lazy(() => import("~/features/trophies/components/Trophy"), {
+	export: "Trophy",
+});
+
 export const handle: SendouRouteHandle = {
 	i18n: ["calendar", "game-misc", "tournament"],
 };
@@ -864,7 +870,9 @@ function TrophyField(props: { trophies: EventFormData["trophies"] }) {
 						{(trophy) => (
 							<div class="stack md items-center">
 								<div class={styles.trophyPreview}>
-									<Trophy model={trophy().model} />
+									<Loading fallback={null}>
+										<Trophy model={trophy().model} />
+									</Loading>
 								</div>
 								<div class="stack horizontal md items-center">
 									<span>{trophy().name}</span>
