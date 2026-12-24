@@ -11,10 +11,15 @@ const PENDING_REVALIDATION_STALE_MS = 30 * 1000;
  * skip the query.
  */
 const UNCHANGED_WITHIN_SCOPE: Record<string, RevalidateScope> = {
-	// everything but the brackets' state, which a set ending or reopening leaves as it was
+	// everything but the brackets' state. A set ending or reopening changes the statuses of its stream queue, which
+	// the pages showing them read from their own queries
 	tournamentLayout: "BRACKET_PROGRESS",
 	// the brackets' state, which only match results leave as it was
 	tournamentBracketsState: "MATCH_RESULTS",
+	// the rooms change as a set's teams become known or the tournament ends, not with its own results
+	tournamentMatchChatRooms: "MATCH_RESULTS",
+	// the reported weapons are a query of their own
+	tournamentMatchDetails: "REPORTED_WEAPONS",
 };
 
 /** The query keys of `useLiveQueries`, by how many mounted components named each. Browser only. */

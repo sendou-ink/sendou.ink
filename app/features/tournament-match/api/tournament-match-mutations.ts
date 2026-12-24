@@ -750,10 +750,7 @@ export const reportWeapon = defineMutation(
 				createdAt: dateToDatabaseTimestamp(tournament.ctx.startsAt),
 			});
 
-			await afterMatchChange(
-				{ tournament, match },
-				{ emitMatchUpdate: true, revalidateScope: "MATCH_RESULTS" },
-			);
+			broadcastReportedWeapons(match.id);
 
 			return reportedWeaponsRefreshed();
 		}),
@@ -771,10 +768,7 @@ export const undoWeaponReport = defineMutation(
 				mapIndex: input.mapIndex,
 			});
 
-			await afterMatchChange(
-				{ tournament, match },
-				{ emitMatchUpdate: true, revalidateScope: "MATCH_RESULTS" },
-			);
+			broadcastReportedWeapons(match.id);
 
 			return reportedWeaponsRefreshed();
 		}),
@@ -1178,6 +1172,14 @@ async function afterMatchChange(
 			},
 		]);
 	}
+}
+
+/** Weapon reports are read by their own query only: unlike in {@link afterMatchChange} the tournament's cached data stands. */
+function broadcastReportedWeapons(matchId: number) {
+	ChatSystemMessage.send({
+		channel: tournamentMatchChannel(matchId),
+		revalidateScope: "REPORTED_WEAPONS",
+	});
 }
 
 function matchRefreshed() {

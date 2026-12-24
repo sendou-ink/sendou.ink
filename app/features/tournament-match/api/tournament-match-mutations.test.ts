@@ -12,7 +12,10 @@ import { POST as removeMemberViaApi } from "~/features/api-public/routes/tournam
 import { POST as sendChatMessage } from "~/features/chat/routes/api.chat.rooms.$id.messages";
 import * as ReportedWeaponRepository from "~/features/sendouq-match/ReportedWeaponRepository.server";
 import * as tournamentQueries from "~/features/tournament/api/tournament-queries";
-import { tournamentFromDB } from "~/features/tournament-bracket/core/Tournament.server";
+import {
+	tournamentDataCached,
+	tournamentFromDB,
+} from "~/features/tournament-bracket/core/Tournament.server";
 import * as TournamentStationRepository from "~/features/tournament-stations/TournamentStationRepository.server";
 import { createStartedLanTournament } from "~/features/tournament-stations/tests/fixtures";
 import {
@@ -610,6 +613,34 @@ describe("undoReportScore", () => {
 			tournamentQueries.tournamentBracketsState.key,
 		);
 		expect((await loadMatch(pageMatch())).results).toHaveLength(0);
+	});
+});
+
+describe("reportWeapon", () => {
+	beforeEach(startPage);
+
+	test("reports the weapon without having the tournament's cached data loaded again", async () => {
+		const { tournamentId, matchId } = pageMatch();
+		const cachedData = await tournamentDataCached(tournamentId);
+
+		const response = await callMutationAnswer(
+			() =>
+				mutations.reportWeapon({ ...pageMatch(), mapIndex: 0, weaponSplId: 0 }),
+			{ user: "admin" },
+		);
+
+		expect(revalidatedQueries(response)).toEqual([
+			queries.tournamentMatchReportedWeapons.key,
+		]);
+		expect(
+			await readQuery(() =>
+				queries.tournamentMatchReportedWeapons(
+					String(tournamentId),
+					String(matchId),
+				),
+			),
+		).toHaveLength(1);
+		expect(await tournamentDataCached(tournamentId)).toBe(cachedData);
 	});
 });
 

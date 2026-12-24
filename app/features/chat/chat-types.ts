@@ -309,4 +309,7 @@ export interface RouteChatRoom extends Omit<RouteChatRoomInput, "roomId"> {
 }
 
 /** What a `revalidate` broadcast can have changed, see `RevalidateScopes`. */
-export type RevalidateScope = "MATCH_RESULTS" | "BRACKET_PROGRESS";
+export type RevalidateScope =
+	| "REPORTED_WEAPONS"
+	| "MATCH_RESULTS"
+	| "BRACKET_PROGRESS";

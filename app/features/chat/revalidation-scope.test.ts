@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import * as tournamentQueries from "~/features/tournament/api/tournament-queries";
+import * as matchQueries from "~/features/tournament-match/api/tournament-match-queries";
 import {
 	holdRevalidations,
 	revalidateWithScope,
@@ -9,9 +11,11 @@ import {
 const PENDING_REVALIDATION_STALE_MS = 30 * 1000;
 
 /** Skips revalidations within `BRACKET_PROGRESS`. */
-const TOURNAMENT_LAYOUT_QUERY = "tournamentLayout";
+const TOURNAMENT_LAYOUT_QUERY = tournamentQueries.tournamentLayout.key;
 /** Skips revalidations within `MATCH_RESULTS`. */
-const BRACKETS_STATE_QUERY = "tournamentBracketsState";
+const BRACKETS_STATE_QUERY = tournamentQueries.tournamentBracketsState.key;
+/** Skips revalidations within `REPORTED_WEAPONS`. */
+const MATCH_QUERY = matchQueries.tournamentMatchDetails.key;
 
 const deferred = () => {
 	let resolve!: () => void;
@@ -136,6 +140,21 @@ describe("scheduleBroadcastRevalidation", () => {
 		vi.runAllTimers();
 		expect(skipsRevalidationInFlight(TOURNAMENT_LAYOUT_QUERY)).toBe(true);
 		expect(skipsRevalidationInFlight(BRACKETS_STATE_QUERY)).toBe(false);
+
+		resolve();
+	});
+
+	test("a reported weapon leaves the tournament and the match itself as they were", () => {
+		const { promise, resolve } = deferred();
+
+		scheduleBroadcastRevalidation(() => promise, "REPORTED_WEAPONS");
+		vi.runAllTimers();
+		expect(skipsRevalidationInFlight(MATCH_QUERY)).toBe(true);
+		expect(skipsRevalidationInFlight(TOURNAMENT_LAYOUT_QUERY)).toBe(true);
+
+		scheduleBroadcastRevalidation(() => promise, "MATCH_RESULTS");
+		vi.runAllTimers();
+		expect(skipsRevalidationInFlight(MATCH_QUERY)).toBe(false);
 
 		resolve();
 	});
