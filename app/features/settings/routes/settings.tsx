@@ -1,3 +1,4 @@
+import { createMemo } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import {
 	SendouTab,
@@ -23,6 +24,7 @@ import { useSearchParam } from "~/modules/search-params/hooks";
 import { ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { DISCORD_REFRESH_URL, navIconUrl, SETTINGS_PAGE } from "~/utils/urls";
+import * as queries from "../api/settings-queries";
 import { ChatTab } from "../components/ChatTab";
 import { LocaleTab } from "../components/LocaleTab";
 import { MatchProfileTab } from "../components/MatchProfileTab";
@@ -51,6 +53,11 @@ export default function SettingsPage() {
 		title: "Settings",
 		image: ogPageImage("settings"),
 	}));
+
+	// the router drops a query nothing reads after 5 seconds, so these keep the closed tabs' ones ready
+	createMemo(() => queries.matchProfile());
+	createMemo(() => queries.ownChatImages());
+	createMemo(() => queries.translationProgress());
 
 	const isLoggedIn = () => Boolean(user());
 	const activeTab = () => resolveActiveTab(tab(), isLoggedIn());

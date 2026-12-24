@@ -1,0 +1,55 @@
+import { query } from "@solidjs/router";
+import { describe, expect, test, vi } from "vitest";
+import { page } from "vitest/browser";
+import type { LoggedInUser } from "~/features/auth/core/user";
+import { renderRoutes } from "~/utils/test-render";
+import * as queries from "../api/settings-queries";
+import SettingsPage from "./settings";
+
+const ownChatImages = vi.hoisted(() =>
+	vi.fn(async () => ({
+		stickers: [{ id: 1, name: "Booyah wow", fileName: "sticker.png" }],
+		emotes: [],
+	})),
+);
+
+// stands in for the settings page's server functions
+vi.mock("../api/settings-queries", () => ({
+	matchProfile: query(async () => null, "matchProfile"),
+	ownChatImages: query(ownChatImages, "ownChatImages"),
+	translationProgress: query(async () => [], "translationProgress"),
+}));
+
+const SUPPORTER = {
+	id: 1,
+	roles: ["SUPPORTER"],
+	preferences: {},
+} as unknown as LoggedInUser;
+
+/** How long the router keeps a preloaded query nothing reads, and then some. */
+const PAST_PRELOAD_TIMEOUT_MS = 6_000;
+
+describe("SettingsPage", () => {
+	test("a tab first opened long after the page loaded has its data ready", async () => {
+		await renderRoutes(
+			[
+				{
+					path: "/*rest",
+					component: SettingsPage,
+					preload: () => void queries.ownChatImages(),
+				},
+			],
+			{ path: "/settings?tab=sounds", user: SUPPORTER },
+		);
+		await expect
+			.element(page.getByRole("tab", { name: "Sounds" }))
+			.toHaveAttribute("aria-selected", "true");
+
+		const later = Date.now() + PAST_PRELOAD_TIMEOUT_MS;
+		vi.spyOn(Date, "now").mockReturnValue(later);
+		(page.getByRole("tab", { name: "Chat" }).element() as HTMLElement).click();
+
+		await expect.element(page.getByText("Booyah wow")).toBeInTheDocument();
+		expect(ownChatImages).toHaveBeenCalledTimes(1);
+	});
+});
