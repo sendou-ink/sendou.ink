@@ -48,6 +48,14 @@ import * as CalendarEvent from "../core/CalendarEvent";
 import * as EventOrganizations from "../core/EventOrganizations.server";
 import * as queries from "./calendar-event-queries";
 import * as calendarQueries from "./calendar-queries";
+import * as eventsQueries from "./events-queries";
+
+/** Where an event or tournament is listed. */
+const LISTED_EVENTS_KEYS = [
+	calendarQueries.calendarWeek.key,
+	calendarQueries.lanMap.key,
+	eventsQueries.userEvents.key,
+];
 
 /** Adds the calendar event or tournament of the event form, or saves the edits of the one it edits, and goes to its page. */
 export const saveEvent = defineFormMutation(
@@ -292,7 +300,7 @@ export const deleteEvent = defineMutation(id, async (eventId, { user }) => {
 	}
 
 	return redirect(CALENDAR_PAGE, {
-		revalidate: [calendarQueries.calendarWeek.key],
+		revalidate: LISTED_EVENTS_KEYS,
 	});
 });
 
@@ -320,12 +328,12 @@ function eventSaved(event: { eventId: number; tournamentId: number | null }) {
 	if (event.tournamentId) {
 		// where `/to/:id` would redirect a tournament that hasn't started: its query's redirect can't fold into this response
 		return redirect(tournamentInfoPage(event.tournamentId), {
-			revalidate: [],
+			revalidate: LISTED_EVENTS_KEYS,
 		});
 	}
 
 	return redirect(calendarEventPage(event.eventId), {
-		revalidate: [queries.calendarEvent.key],
+		revalidate: [queries.calendarEvent.key, ...LISTED_EVENTS_KEYS],
 	});
 }
 
