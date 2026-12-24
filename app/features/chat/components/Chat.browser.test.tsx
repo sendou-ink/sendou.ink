@@ -982,6 +982,24 @@ describe("Chat", () => {
 				});
 			});
 
+			test("a sticker added since is listed once the message box is focused again", async () => {
+				currentUser.id = ALICE.id;
+				currentUser.roles = ["SUPPORTER"];
+				const screen = await renderChat([]);
+				await composerOf(screen).click();
+				await userEvent.keyboard("+party");
+				await expect.element(composerOf(screen)).toHaveTextContent("+party");
+				expect(screen.getByRole("option").elements()).toHaveLength(0);
+
+				serveOwnStickers();
+				composerOf(screen).element().blur();
+				await composerOf(screen).click();
+
+				await expect
+					.element(screen.getByRole("option", { name: "Party" }))
+					.toBeInTheDocument();
+			});
+
 			test("someone who isn't a supporter gets only the built-in stickers", async () => {
 				currentUser.id = ALICE.id;
 				serveOwnStickers();

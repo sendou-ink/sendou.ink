@@ -5,6 +5,7 @@ import * as v from "valibot";
 import type { ChatCustomImageKind } from "~/db/tables";
 import type { UserPreferences } from "~/db/tables-json";
 import * as weaponLandingQueries from "~/features/build-analyzer/api/weapon-landing-queries";
+import * as chatQueries from "~/features/chat/api/chat-queries";
 import * as ChatCustomImageRepository from "~/features/chat/ChatCustomImageRepository.server";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import { CUSTOM_IMAGE_LIMITS } from "~/features/chat/chat-constants";
@@ -52,6 +53,11 @@ import {
 	voicePushToTalkSchema,
 } from "../settings-schemas";
 import * as queries from "./settings-queries";
+
+const OWN_CUSTOM_IMAGE_KEYS = [
+	queries.ownChatImages.key,
+	chatQueries.ownCustomChatImages.key,
+];
 
 /** Saves the viewer's custom theme, or clears it with `null`. For supporters only. */
 export const updateCustomTheme = defineMutation(
@@ -199,7 +205,7 @@ export const addChatSticker = defineFormMutation(
 			name,
 		});
 
-		return reload({ revalidate: [queries.ownChatImages.key] });
+		return reload({ revalidate: OWN_CUSTOM_IMAGE_KEYS });
 	},
 );
 
@@ -214,10 +220,10 @@ export const renameChatSticker = defineFormMutation(
 				name,
 			}),
 			"Sticker not found",
-			{ revalidate: [queries.ownChatImages.key] },
+			{ revalidate: OWN_CUSTOM_IMAGE_KEYS },
 		);
 
-		return reload({ revalidate: [queries.ownChatImages.key] });
+		return reload({ revalidate: OWN_CUSTOM_IMAGE_KEYS });
 	},
 );
 
@@ -229,10 +235,10 @@ export const deleteChatSticker = defineMutation(id, async (stickerId) => {
 			kind: "STICKER",
 		}),
 		"Sticker not found",
-		{ revalidate: [queries.ownChatImages.key] },
+		{ revalidate: OWN_CUSTOM_IMAGE_KEYS },
 	);
 
-	return reload({ revalidate: [queries.ownChatImages.key] });
+	return reload({ revalidate: OWN_CUSTOM_IMAGE_KEYS });
 });
 
 /** Uploads a custom chat emote of the viewer, its name lowercased and unique among their emotes. For supporters only. */
@@ -266,7 +272,7 @@ export const addChatEmote = defineFormMutation(
 			name,
 		});
 
-		return reload({ revalidate: [queries.ownChatImages.key] });
+		return reload({ revalidate: OWN_CUSTOM_IMAGE_KEYS });
 	},
 );
 
@@ -292,10 +298,10 @@ export const renameChatEmote = defineFormMutation(
 				name,
 			}),
 			"Emote not found",
-			{ revalidate: [queries.ownChatImages.key] },
+			{ revalidate: OWN_CUSTOM_IMAGE_KEYS },
 		);
 
-		return reload({ revalidate: [queries.ownChatImages.key] });
+		return reload({ revalidate: OWN_CUSTOM_IMAGE_KEYS });
 	},
 );
 
@@ -307,10 +313,10 @@ export const deleteChatEmote = defineMutation(id, async (emoteId) => {
 			kind: "EMOTE",
 		}),
 		"Emote not found",
-		{ revalidate: [queries.ownChatImages.key] },
+		{ revalidate: OWN_CUSTOM_IMAGE_KEYS },
 	);
 
-	return reload({ revalidate: [queries.ownChatImages.key] });
+	return reload({ revalidate: OWN_CUSTOM_IMAGE_KEYS });
 });
 
 async function updatePreferences(

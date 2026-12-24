@@ -43,7 +43,6 @@ const [ownCustomImages, setOwnCustomImages] = createSignal<{
 	userId: number;
 	images: { stickers: CustomChatImage[]; emotes: CustomChatImage[] };
 } | null>(null, { ownedWrite: true });
-let ownCustomImagesRequest: { userId: number } | null = null;
 let ownCustomImagesUsers = 0;
 
 /** Keeps a chat log scrolled to its end (or the given anchor) as messages arrive and rows are measured. `firstUnseenMessageId` is an accessor. */
@@ -348,8 +347,9 @@ export function useIsAttending(): Accessor<boolean> {
 }
 
 /**
- * The custom stickers and emotes the logged in user can send, `null` until `load` fetched them. One fetch
- * shared by every chat of the page, dropped once none of them is mounted. `stickers` and `emotes` are accessors.
+ * The custom stickers and emotes the logged in user can send, `null` until `load` first fetched them. Shared by
+ * every chat of the page, dropped once none of them is mounted. Calling `load` again refreshes them, the old
+ * ones staying until the answer. `stickers` and `emotes` are accessors.
  */
 export function useOwnCustomImages() {
 	const user = useUser();
@@ -357,7 +357,6 @@ export function useOwnCustomImages() {
 	onCleanup(() => {
 		ownCustomImagesUsers--;
 		if (ownCustomImagesUsers === 0) {
-			ownCustomImagesRequest = null;
 			setOwnCustomImages(null);
 		}
 	});
@@ -372,21 +371,16 @@ export function useOwnCustomImages() {
 		emotes: () => images()?.emotes ?? null,
 		load: () => {
 			const userId = user()?.id;
-			if (!userId || ownCustomImagesRequest?.userId === userId) return;
+			if (!userId) return;
 
-			const request = { userId };
-			ownCustomImagesRequest = request;
 			void chatQueries.ownCustomChatImages().then(
 				(loaded) => {
-					if (ownCustomImagesRequest !== request) return;
+					if (ownCustomImagesUsers === 0) return;
 
 					setOwnCustomImages({ userId, images: loaded });
 				},
 				(error) => {
 					logger.warn("Loading own custom chat images failed", error);
-					if (ownCustomImagesRequest === request) {
-						ownCustomImagesRequest = null;
-					}
 				},
 			);
 		},
