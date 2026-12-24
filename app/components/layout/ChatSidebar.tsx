@@ -5,7 +5,10 @@ import {
 	createMemo,
 	createSignal,
 	For,
+	Loading,
+	lazy,
 	Match,
+	onSettled,
 	Show,
 	Switch,
 } from "solid-js";
@@ -28,7 +31,6 @@ import {
 } from "~/features/chat/ChatProvider";
 import { messageMaxLength } from "~/features/chat/chat-constants";
 import type { ChatRoomListItem } from "~/features/chat/chat-types";
-import { Chat } from "~/features/chat/components/Chat";
 import * as LogLayout from "~/features/chat/core/LogLayout";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useTranslation } from "~/modules/i18n/useTranslation";
@@ -44,9 +46,16 @@ import {
 import { NavIconContainer } from "../SideNav";
 import styles from "./ChatSidebar.module.css";
 
+const Chat = lazy(() => import("~/features/chat/components/Chat"), {
+	export: "Chat",
+});
+
 export function ChatSidebar(props: { onClose?: () => void }) {
 	const chatContext = useChatContext();
 	const [showInactive, setShowInactive] = createSignal(false);
+
+	// while the room list is looked at
+	onSettled(() => void Chat.preload());
 
 	return (
 		<Show when={chatContext}>
@@ -705,24 +714,28 @@ function RoomChat(props: { room: ChatRoomListItem }) {
 	);
 
 	return (
-		<Chat
-			messages={messages()}
-			firstUnreadMessageId={firstUnreadMessageId()}
-			onSend={(message) => chatContext.sendMessage(props.room.id, message)}
-			onRetry={(publicId) => chatContext.retryMessage(props.room.id, publicId)}
-			onMarkRead={() => chatContext.markAllRead(props.room.id)}
-			labelByUserId={props.room.labelByUserId}
-			noteSentimentByUserId={props.room.noteSentimentByUserId}
-			mentionableUsers={props.room.participants}
-			messageMaxLength={messageMaxLength(props.room.type)}
-			disabled={expired()}
-			readOnly={!expired() && !props.room.canPost}
-			readOnlyNote={
-				props.room.type === "HELPDESK_POST" && props.room.inactive
-					? t("common:chat.helpdeskResolved")
-					: undefined
-			}
-		/>
+		<Loading fallback={null}>
+			<Chat
+				messages={messages()}
+				firstUnreadMessageId={firstUnreadMessageId()}
+				onSend={(message) => chatContext.sendMessage(props.room.id, message)}
+				onRetry={(publicId) =>
+					chatContext.retryMessage(props.room.id, publicId)
+				}
+				onMarkRead={() => chatContext.markAllRead(props.room.id)}
+				labelByUserId={props.room.labelByUserId}
+				noteSentimentByUserId={props.room.noteSentimentByUserId}
+				mentionableUsers={props.room.participants}
+				messageMaxLength={messageMaxLength(props.room.type)}
+				disabled={expired()}
+				readOnly={!expired() && !props.room.canPost}
+				readOnlyNote={
+					props.room.type === "HELPDESK_POST" && props.room.inactive
+						? t("common:chat.helpdeskResolved")
+						: undefined
+				}
+			/>
+		</Loading>
 	);
 }
 
