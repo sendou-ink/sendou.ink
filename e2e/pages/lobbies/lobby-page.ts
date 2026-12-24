@@ -1,7 +1,6 @@
 import type { Page } from "@playwright/test";
 import { editLobbySchema } from "~/features/lobbies/lobbies-schemas";
 import type { MapPool } from "~/features/map-list-generator/core/map-pool";
-import { mapsPageWithMapPool } from "~/features/map-list-generator/map-list-generator-urls";
 import { lobbyPage, newLobbyPage } from "~/utils/urls";
 import {
 	expect,
@@ -59,6 +58,7 @@ export class LobbyPage {
 			undoReportButton: page.getByRole("button", { name: "Undo report" }),
 			editButton: page.getByTestId("lobby-edit-button"),
 			mapPoolLink: page.getByTestId("lobby-map-pool-link"),
+			mapPoolButton: page.getByTestId("lobby-map-pool-button"),
 			currentMap: page.locator('[data-testid^="banner-map-"]'),
 			copyShareLinkButton: page.getByTestId("lobby-copy-share-link-button"),
 			inviteLinkButton: page.getByTestId("lobby-invite-link-button"),
@@ -408,16 +408,19 @@ export class LobbyPage {
 		await this.saveEdit();
 	}
 
-	/** As the host, plays the sets on a custom map pool, pasting a map pool link of it, from the next set on, on its edit page. */
+	/** A stage listed in the popover of the lobby's custom map pool. */
+	mapPoolStage(stageName: string) {
+		return this.page.getByRole("dialog").getByText(stageName, { exact: true });
+	}
+
+	/** As the host, plays the sets on a custom map pool, pasting its serialized form, from the next set on, on its edit page. */
 	async changeMapPool(mapPool: MapPool) {
 		await this.openEditPage();
 		await this.selectMaps("Custom...");
 		await this.page
 			.getByRole("button", { name: "Paste from a map pool link" })
 			.click();
-		await this.page
-			.getByLabel("Map pool link")
-			.fill(`https://sendou.ink${mapsPageWithMapPool(mapPool)}`);
+		await this.page.getByLabel("Map pool link").fill(mapPool.serialized);
 		await this.saveEdit();
 	}
 

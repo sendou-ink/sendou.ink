@@ -1715,13 +1715,17 @@ test.describe("Lobbies", () => {
 			await test.step("The host switches to a custom pool", async () => {
 				await lobbyPage.changeMapPool(LOBBY_MAP_POOL);
 
-				await expect(lobbyPage.locators.mapPoolLink).toHaveText("3 maps");
+				await expect(lobbyPage.locators.mapPoolButton).toHaveText("3 maps");
+
+				await lobbyPage.locators.mapPoolButton.click();
+				await expect(lobbyPage.mapPoolStage("Eeltail Alley")).toBeVisible();
+				await page.keyboard.press("Escape");
 			});
 
 			await test.step("The host goes back to the players' preferences in ranked modes", async () => {
 				await lobbyPage.useRankedModes();
 
-				await isNotVisible(lobbyPage.locators.mapPoolLink);
+				await isNotVisible(lobbyPage.locators.mapPoolButton);
 			});
 		});
 

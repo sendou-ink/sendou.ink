@@ -4,7 +4,6 @@ import { Avatar } from "~/components/Avatar";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
 import { SendouSection } from "~/components/elements/Section";
 import { FormWithConfirm } from "~/components/FormWithConfirm";
-import { Image } from "~/components/Image";
 import { Main } from "~/components/Main";
 import { MapPoolStages } from "~/components/MapPoolStages";
 import { Placement } from "~/components/Placement";
@@ -15,7 +14,6 @@ import { BadgeDisplay } from "~/features/badges/components/BadgeDisplay";
 import { calendarEditPage } from "~/features/calendar/calendar-urls";
 import { VenueInfo } from "~/features/calendar/components/VenueInfo";
 import { MapPool } from "~/features/map-list-generator/core/map-pool";
-import { mapsPageWithMapPool } from "~/features/map-list-generator/map-list-generator-urls";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
@@ -270,15 +268,6 @@ function MapPoolInfo(props: { data: CalendarEventData }) {
 				<SendouSection title={t("calendar:forms.mapPool")}>
 					<div class={styles.mapPoolSection}>
 						<MapPoolStages mapPool={shownMapPool()} />
-						<LinkButton
-							class={styles.createMapListLink}
-							to={mapsPageWithMapPool(shownMapPool())}
-							variant="outlined"
-							size="small"
-						>
-							<Image alt="" path={navIconUrl("maps")} width={22} height={22} />
-							{t("calendar:createMapList")}
-						</LinkButton>
 					</div>
 				</SendouSection>
 			)}

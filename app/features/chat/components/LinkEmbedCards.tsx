@@ -19,7 +19,6 @@ import { Badge } from "~/components/Badge";
 import { ModeImage, TierImage, WeaponImage } from "~/components/Image";
 import {
 	ArrowUpRight,
-	BookOpen,
 	Calculator,
 	IdCard,
 	Network,
@@ -39,7 +38,6 @@ import type { CommonUser } from "~/utils/kysely.server";
 import { logger } from "~/utils/logger";
 import {
 	abilityImageUrl,
-	articlePreviewUrl,
 	calendarEventPage,
 	mainWeaponImageUrl,
 	type NavIcon as NavIconName,
@@ -191,9 +189,6 @@ function RemoteEmbed(props: { target: LinkEmbeds.RemoteTarget; path: string }) {
 			</Match>
 			<Match when={ofType("lobby")}>
 				{(e) => <LobbyEmbed embed={e()} path={props.path} />}
-			</Match>
-			<Match when={ofType("article")}>
-				{(e) => <ArticleEmbed embed={e()} path={props.path} />}
 			</Match>
 			<Match when={ofType("vod")}>
 				{(e) => <VodEmbed embed={e()} path={props.path} />}
@@ -924,50 +919,6 @@ function LobbyEmbed(props: { embed: EmbedOf<"lobby">; path: string }) {
 	);
 }
 
-function ArticleEmbed(props: { embed: EmbedOf<"article">; path: string }) {
-	const { t } = useTranslation(["common"]);
-
-	return (
-		<Embed
-			header={
-				<EmbedHeader
-					image={<NavIcon name="articles" />}
-					title={<TitleLink to={props.path}>{props.embed.title}</TitleLink>}
-					subtitle={
-						<>
-							{props.embed.authors.join(", ")} ·{" "}
-							<LocaleTime
-								date={new Date(props.embed.date)}
-								options={DATE_OPTIONS}
-								inline
-							/>
-						</>
-					}
-				/>
-			}
-			flushBody
-			body={
-				<>
-					<CoverImage
-						to={props.path}
-						src={articlePreviewUrl(props.embed.slug)}
-					/>
-					{props.embed.description ? (
-						<p class={[styles.bio, styles.flushText]}>
-							{props.embed.description}
-						</p>
-					) : null}
-				</>
-			}
-			footer={
-				<FooterLink to={props.path} icon={<BookOpen />}>
-					{t("common:chat.embed.readArticle")}
-				</FooterLink>
-			}
-		/>
-	);
-}
-
 function VodEmbed(props: { embed: EmbedOf<"vod">; path: string }) {
 	const { t } = useTranslation(["common"]);
 	const povName = () =>
@@ -1107,7 +1058,7 @@ function TrophyEmbed(props: { embed: EmbedOf<"trophy">; path: string }) {
 	);
 }
 
-/** A cover image leading to the page, left out when it fails to load (not every article has one). */
+/** A cover image leading to the page, left out when it fails to load. */
 function CoverImage(props: { to: string; src: string }) {
 	const [failed, setFailed] = createSignal(false);
 	let image: HTMLImageElement | undefined;

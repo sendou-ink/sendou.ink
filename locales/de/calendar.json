@@ -7,7 +7,6 @@
 	"participatedCount": "{{count}} teilnehmende Teams",
 	"members": "Mitglieder",
 	"results": "Resultate",
-	"createMapList": "Arenen-Liste erstellen",
 	"forms.mapPool": "Arenen-Pool",
 	"forms.reportResultsHeader": "Berichten der Ergebnisse von {{eventName}}",
 	"forms.reportResultsInfo": "Die Anzahl der eintragbaren Ergebnisse ist frei wählbar. Es kann nur das erste Team sein, die Top 3 oder mehr.",

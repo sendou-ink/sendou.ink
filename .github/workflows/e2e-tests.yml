@@ -3,13 +3,11 @@ name: E2E Tests
 on:
   pull_request:
     paths-ignore:
-      - 'content/**'
       - 'public/**'
   push:
     branches:
       - main
     paths-ignore:
-      - 'content/**'
       - 'public/**'
 
 jobs:

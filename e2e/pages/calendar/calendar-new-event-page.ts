@@ -3,7 +3,6 @@ import { parse } from "date-fns";
 import { calendarNewBaseSchema } from "~/features/calendar/calendar-new-schemas";
 import { tournamentEditPage } from "~/features/calendar/calendar-urls";
 import type { MapPool } from "~/features/map-list-generator/core/map-pool";
-import { mapsPageWithMapPool } from "~/features/map-list-generator/map-list-generator-urls";
 import { CALENDAR_NEW_PAGE, TOURNAMENT_NEW_PAGE } from "~/utils/urls";
 import {
 	datetimeLocalValue,
@@ -285,12 +284,10 @@ export class CalendarNewEventPage {
 		await this.page.getByTestId("confirm-button").click();
 	}
 
-	/** Replaces the map pool by pasting a map pool link of it. */
+	/** Replaces the map pool by pasting its serialized form. */
 	async pasteMapPool(mapPool: MapPool) {
 		await this.locators.pasteMapPoolLinkButton.click();
-		await this.locators.mapPoolLinkInput.fill(
-			`https://sendou.ink${mapsPageWithMapPool(mapPool)}`,
-		);
+		await this.locators.mapPoolLinkInput.fill(mapPool.serialized);
 	}
 
 	/** Submits the form, from the last step when it is a tournament form of steps. */

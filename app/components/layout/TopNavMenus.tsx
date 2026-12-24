@@ -44,13 +44,10 @@ const PAGES = {
 	},
 	compAnalyzer: { name: "comp-analyzer", url: "comp-analyzer" },
 	plans: { name: "plans", url: "plans" },
-	maps: { name: "maps", url: "maps" },
 	scanner: { name: "scanner", url: "scanner" },
-	articles: { name: "articles", url: "a" },
 	vods: { name: "vods", url: "vods" },
 	art: { name: "art", url: "art" },
 	tierListMaker: { name: "tier-list-maker", url: "tier-list-maker" },
-	links: { name: "links", url: "links" },
 	plus: { name: "plus", url: "plus/suggestions" },
 	admin: { ...ADMIN_NAV_ITEM, staffOnly: true },
 } as const;
@@ -88,13 +85,7 @@ const NAV_GROUPS: Array<{
 	},
 	{
 		name: "create",
-		pages: [
-			PAGES.plans,
-			PAGES.maps,
-			PAGES.tierListMaker,
-			PAGES.art,
-			PAGES.scanner,
-		],
+		pages: [PAGES.plans, PAGES.tierListMaker, PAGES.art, PAGES.scanner],
 	},
 	{
 		name: "explore",
@@ -102,8 +93,6 @@ const NAV_GROUPS: Array<{
 			PAGES.leaderboards,
 			PAGES.xsearch,
 			PAGES.trophies,
-			PAGES.articles,
-			PAGES.links,
 			PAGES.plus,
 			PAGES.admin,
 		],
@@ -126,14 +115,11 @@ const QUICK_ACCESS_PAGES: NavPage[] = [
 	PAGES.leaderboards,
 	PAGES.xsearch,
 	PAGES.compAnalyzer,
-	PAGES.maps,
 	PAGES.tierListMaker,
 	PAGES.art,
-	PAGES.articles,
 	PAGES.trophies,
 	...LUTI_PAGES,
 	PAGES.plus,
-	PAGES.links,
 ];
 
 /** A team or organization of the logged in user */

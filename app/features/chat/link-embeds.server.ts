@@ -1,5 +1,4 @@
 import * as R from "remeda";
-import * as Articles from "~/features/articles/core/Articles.server";
 import type { AuthenticatedUser } from "~/features/auth/core/user-context.server";
 import * as BadgeRepository from "~/features/badges/BadgeRepository.server";
 import * as LeaderboardRepository from "~/features/leaderboards/LeaderboardRepository.server";
@@ -60,8 +59,6 @@ export async function resolveLinkEmbed({
 			return user ? resolveScrim({ scrimId: target.scrimId, user }) : null;
 		case "lobby":
 			return resolveLobby(target);
-		case "article":
-			return resolveArticle(target.slug);
 		case "vod":
 			return resolveVod(target.vodId);
 		case "badge":
@@ -456,20 +453,6 @@ async function resolveLobby({
 			: lobby.startsAt > databaseTimestampNow()
 				? "UPCOMING"
 				: "ONGOING",
-	};
-}
-
-function resolveArticle(slug: string): LinkEmbedData | null {
-	const article = Articles.findBySlug(slug);
-	if (!article) return null;
-
-	return {
-		type: "article",
-		slug,
-		title: article.title,
-		description: article.description,
-		authors: article.authors.map((author) => author.name),
-		date: article.date.getTime(),
 	};
 }
 

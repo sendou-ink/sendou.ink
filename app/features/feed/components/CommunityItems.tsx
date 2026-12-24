@@ -7,7 +7,7 @@ import {
 	usePromptInstallState,
 } from "~/features/front-page/components/PWAInstallBanner";
 import { plusSuggestionPage } from "~/features/plus-suggestions/plus-suggestions-urls";
-import { articlePage, navIconUrl } from "~/utils/urls";
+import { navIconUrl } from "~/utils/urls";
 import type { FeedItem } from "../core/FeedItems.server";
 import { FEED_ROTATION_MAX_LISTED, type FeedRelation } from "../feed-constants";
 import styles from "./CommunityItems.module.css";
@@ -148,23 +148,6 @@ export function communityItemContent(item: FeedItem): FeedItemContent | null {
 					</>
 				),
 				href: plusSuggestionPage({ tier: data.tier }),
-			};
-		}
-		case "ARTICLE_NEW": {
-			const { data } = item;
-			return {
-				avatar: <NavIconAvatar navIcon="articles" />,
-				line: (
-					<>
-						New article:{" "}
-						<a href={articlePage(data.slug)} class="font-bold">
-							{data.title}
-						</a>
-					</>
-				),
-				body: (
-					<div class="text-xs text-lighter">by {data.authors.join(", ")}</div>
-				),
 			};
 		}
 		case "SITE_UPDATE": {

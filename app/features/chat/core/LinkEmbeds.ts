@@ -1,7 +1,7 @@
 /**
  * Which links to this site a chat message embeds as a card under the message: users (their
  * season or results page included), tournaments (a team, a match or a bracket of one included),
- * teams, organizations, SendouQ matches, scrims, lobbies, articles, VODs, badges, trophies and
+ * teams, organizations, SendouQ matches, scrims, lobbies, VODs, badges, trophies and
  * builds (analyzer links). A link's path is parsed into a target here, the same way on the client
  * (picking the cards) and on the server (resolving their data, `linkEmbed` of the chat queries).
  */
@@ -37,7 +37,6 @@ export type Target =
 	| { type: "scrim"; scrimId: number }
 	/** `shareKey` of a link-only lobby's share link, which lets those not in it see it. */
 	| { type: "lobby"; lobbyId: number; shareKey: string | null }
-	| { type: "article"; slug: string }
 	| { type: "vod"; vodId: number }
 	| { type: "badge"; badgeId: number }
 	| { type: "trophy"; trophyId: number }
@@ -79,7 +78,7 @@ export function countForText(text: string, siteDomain: string) {
  * The embed target of a site path (as in a `site` link's `path`), `null` for a page that gets no
  * card. `/u/:identifier/…` (`…/seasons`, `…/results` for those pages), `/to/:id/…` (`…/teams/:tid`,
  * `…/matches/:mid`, `…/brackets?idx=…`), `/t/:customUrl/…`, `/org/:slug/…`, `/q/match/:id`,
- * `/scrims/:id`, `/lobbies/:id`, `/a/:slug`, `/vods/:id`, `/badges/:id`, `/trophies/:id` and
+ * `/scrims/:id`, `/lobbies/:id`, `/vods/:id`, `/badges/:id`, `/trophies/:id` and
  * `/analyzer?weapon=…&build=…`.
  */
 export function targetOf(path: string): Target | null {
@@ -105,10 +104,6 @@ export function targetOf(path: string): Target | null {
 			return first ? { type: "team", customUrl: first } : null;
 		case "org":
 			return first ? { type: "organization", slug: first } : null;
-		case "a":
-			return first && segments.length === 2
-				? { type: "article", slug: first }
-				: null;
 		case "q": {
 			const matchId = idOf(second);
 			return first === "match" && matchId !== null
@@ -228,8 +223,6 @@ export function canonicalPath(target: Target): string {
 			return `/t/${encodeURIComponent(target.customUrl)}`;
 		case "organization":
 			return `/org/${encodeURIComponent(target.slug)}`;
-		case "article":
-			return `/a/${encodeURIComponent(target.slug)}`;
 		case "sendouqMatch":
 			return `/q/match/${target.matchId}`;
 		case "scrim":

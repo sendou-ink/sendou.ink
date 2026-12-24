@@ -1,9 +1,11 @@
 import type { JSX } from "@solidjs/web";
 import { For, Show } from "solid-js";
+import { SendouButton } from "~/components/elements/Button";
+import { SendouPopover } from "~/components/elements/Popover";
 import { ModeImage } from "~/components/Image";
 import { LocaleTime } from "~/components/LocaleTime";
+import { MapPoolStages } from "~/components/MapPoolStages";
 import { MapPool } from "~/features/map-list-generator/core/map-pool";
-import { mapsPageWithMapPool } from "~/features/map-list-generator/map-list-generator-urls";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { ModeWithStage } from "~/modules/in-game-lists/types";
 import { tournamentRulesPage } from "~/utils/urls";
@@ -53,7 +55,7 @@ export function LobbyDetails() {
 				<Show when={data().lobby.mapPool}>
 					{(mapPool) => (
 						<DetailsItem label={t("lobbies:details.mapPool")}>
-							<MapPoolLink mapPool={mapPool()} tournament={mapsTournament()} />
+							<LobbyMapPool mapPool={mapPool()} tournament={mapsTournament()} />
 						</DetailsItem>
 					)}
 				</Show>
@@ -86,25 +88,44 @@ export function LobbyDetails() {
 	);
 }
 
-/** The tournament's rules page, where its map pool shows, or the map list generator with the custom pool. */
-function MapPoolLink(props: {
+/** A link to the tournament's rules page, where its map pool shows, or a popover with the custom pool. */
+function LobbyMapPool(props: {
 	mapPool: ModeWithStage[];
 	tournament: { id: number; name: string } | null;
 }) {
 	const { t } = useTranslation(["lobbies"]);
 
 	return (
-		<a
-			href={
-				props.tournament
-					? tournamentRulesPage(props.tournament.id)
-					: mapsPageWithMapPool(new MapPool(props.mapPool))
+		<Show
+			when={props.tournament}
+			fallback={
+				<SendouPopover
+					popoverClassName={styles.mapPoolPopover}
+					trigger={
+						<SendouButton
+							variant="minimal"
+							size="small"
+							data-testid="lobby-map-pool-button"
+						>
+							{t("lobbies:details.mapPoolCount", {
+								count: props.mapPool.length,
+							})}
+						</SendouButton>
+					}
+				>
+					<MapPoolStages mapPool={new MapPool(props.mapPool)} />
+				</SendouPopover>
 			}
-			data-testid="lobby-map-pool-link"
 		>
-			{props.tournament?.name ??
-				t("lobbies:details.mapPoolCount", { count: props.mapPool.length })}
-		</a>
+			{(tournament) => (
+				<a
+					href={tournamentRulesPage(tournament().id)}
+					data-testid="lobby-map-pool-link"
+				>
+					{tournament().name}
+				</a>
+			)}
+		</Show>
 	);
 }
 

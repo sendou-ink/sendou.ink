@@ -14,7 +14,7 @@ import type { CustomTheme } from "~/db/tables-json";
 import type { RouteChatRoom } from "~/features/chat/chat-types";
 import { RenderErrorBoundary } from "./matches";
 
-/** A page: given the router's route props, its `params` typed by its own pattern (`RouteProps<"/a/:slug">`). */
+/** A page: given the router's route props, its `params` typed by its own pattern (`RouteProps<"/vods/:id">`). */
 type PageComponent = Component<RouteSectionProps<unknown, any>>;
 
 export type RouteModule = {
@@ -53,7 +53,7 @@ interface PageOptions {
 	pattern: string;
 	module: LazyRouteModule;
 	component: PageComponent;
-	/** Starts the queries the page reads (`void queries.article(params.slug)`) on navigation and link intent, alongside its module. */
+	/** Starts the queries the page reads (`void queries.vod(params.id)`) on navigation and link intent, alongside its module. */
 	preload?: RoutePreloadFunc;
 	/**
 	 * Reads the chat rooms the page surfaces (`queries.x(params.id)`), preloaded with the page. Read by the chat outside

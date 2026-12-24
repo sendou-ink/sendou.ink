@@ -944,20 +944,6 @@ export const FEED_SOURCE_FEATURES: FeedSourceFeature[] = [
 		],
 	},
 	{
-		name: "Articles",
-		navIcon: "articles",
-		sources: [
-			{
-				item: "ARTICLE_NEW",
-				when: "An article is published. Later: extra weight for friends of the author, once articles know their author's account.",
-				example: {
-					actor: "Articles",
-					text: "New article: **Waving goodbye: the start of Splatoon's great retirement**",
-				},
-			},
-		],
-	},
-	{
 		name: "sendou.ink itself",
 		note: "Posts from the site. Together with the items above marked as replacing a part of the old front page, these cover everything the old front page showed.",
 		sources: [
@@ -1069,7 +1055,7 @@ export const FEED_SOURCE_NONE: Array<{ name: string; reason: string }> = [
 			"Things addressed to you go there instead: check-in opening, team events, scrims being scheduled, the availability reminder, Plus voting starting, being tagged in art. The feed doesn't repeat them.",
 	},
 	{
-		name: "Map planner, tier list maker, map list generator, comp analyzer, object damage calculator, build analyzer",
+		name: "Map planner, tier list maker, comp analyzer, object damage calculator, build analyzer",
 		reason:
 			"Tools you use on your own. Nothing is saved on the server, so there's nothing to post.",
 	},
@@ -1083,7 +1069,7 @@ export const FEED_SOURCE_NONE: Array<{ name: string; reason: string }> = [
 		reason: "Private notes are only for you.",
 	},
 	{
-		name: "Settings, theme, timezone, search, info, links, translations",
+		name: "Settings, theme, timezone, search, info, translations",
 		reason: "Account and site settings.",
 	},
 	{

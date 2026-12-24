@@ -473,14 +473,6 @@ export const FEED_ITEM_TYPES = {
 		halfLifeHours: 48,
 		isNotice: true,
 	},
-	ARTICLE_NEW: {
-		name: "New article",
-		category: "COMMUNITY",
-		feature: { label: "Articles", navIcon: "articles" },
-		audience: ["EVERYONE"],
-		baseScore: 0.4,
-		halfLifeHours: 96,
-	},
 	ANNOUNCEMENT: {
 		name: "Announcement",
 		category: "COMMUNITY",

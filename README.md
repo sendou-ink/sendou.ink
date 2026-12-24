@@ -138,7 +138,6 @@ Alternatively, keep the repository on a [Dev Drive](https://learn.microsoft.com/
 
 - **Developers**: Read [Contributing](https://docs.sendou.ink/project/contributing/)
 - **Translation**: Read [Translation](https://docs.sendou.ink/dev/translation/)
-- **Article writing**: Read [Articles](https://docs.sendou.ink/guides/articles/)
 
 For developers reading the [Architecture](https://docs.sendou.ink/dev/architecture/) page is highly recommended to get up to the speed with how the project folder structure works and getting familiar with its concepts.
 

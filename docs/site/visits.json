@@ -93,22 +93,6 @@
 			"/u/2/art"
 		]
 	},
-	"e2e/articles.spec.ts": {
-		"Articles › Dates › shows the article's day west of UTC too": [
-			"/a",
-			"/a/results-from-riptide-2025"
-		],
-		"Articles › Listing › lists articles with their authors and date, opening one leads to its page": [
-			"/a",
-			"/a/results-from-riptide-2025"
-		],
-		"Articles › Reading › an unknown slug is not found": [
-			"/a/no-such-article"
-		],
-		"Articles › Reading › links authors to their sendou.ink user page": [
-			"/a/competitive-guidebook-part-1"
-		]
-	},
 	"e2e/associations.spec.ts": {
 		"Associations › Creating › a user already in three associations can't make another": [
 			"/associations",
@@ -856,9 +840,6 @@
 		]
 	},
 	"e2e/map-tools.spec.ts": {
-		"Map List Generator › generates a map list from a custom map pool": [
-			"/maps"
-		],
 		"Map Planner › restores a downloaded plan file when it is opened": [
 			"/plans"
 		],
@@ -1007,7 +988,6 @@
 			"/calendar",
 			"/contributions",
 			"/faq",
-			"/links",
 			"/scanner",
 			"/support",
 			"/to/1/info",

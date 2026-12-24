@@ -7,7 +7,6 @@ import {
 	artNewSearchParams,
 	artSearchParams,
 } from "./features/art/art-search-params";
-import * as articleQueries from "./features/articles/api/article-queries";
 import * as associationQueries from "./features/associations/api/association-queries";
 import { associationsSearchParams } from "./features/associations/associations-search-params";
 import * as scheduleQueries from "./features/availability/api/schedule-queries";
@@ -665,17 +664,6 @@ export const routes = [
 		preload: ({ params }) => {
 			void calendarEventQueries.eventResultsForm(params.id as string);
 		},
-	}),
-	page({
-		id: "features/map-list-generator/routes/maps",
-		path: "/maps",
-		pattern: "/maps",
-		module: lazyModule(
-			() => import("./features/map-list-generator/routes/maps.tsx"),
-		),
-		component: lazy(
-			() => import("./features/map-list-generator/routes/maps.tsx"),
-		),
 	}),
 	page({
 		id: "features/map-planner/routes/plans",
@@ -1842,13 +1830,6 @@ export const routes = [
 		},
 	}),
 	page({
-		id: "features/links/routes/links",
-		path: "/links",
-		pattern: "/links",
-		module: lazyModule(() => import("./features/links/routes/links.tsx")),
-		component: lazy(() => import("./features/links/routes/links.tsx")),
-	}),
-	page({
 		id: "features/art/routes/art",
 		path: "/art",
 		pattern: "/art",
@@ -2171,22 +2152,6 @@ export const routes = [
 		module: lazyModule(() => import("./features/api/routes/api.tsx")),
 		component: lazy(() => import("./features/api/routes/api.tsx")),
 		preload: () => void apiTokenQueries.apiTokens(),
-	}),
-	page({
-		id: "features/articles/routes/a",
-		path: "/a",
-		pattern: "/a",
-		module: lazyModule(() => import("./features/articles/routes/a.tsx")),
-		component: lazy(() => import("./features/articles/routes/a.tsx")),
-		preload: () => void articleQueries.newestArticles(),
-	}),
-	page({
-		id: "features/articles/routes/a.$slug",
-		path: "/a/:slug",
-		pattern: "/a/:slug",
-		module: lazyModule(() => import("./features/articles/routes/a.$slug.tsx")),
-		component: lazy(() => import("./features/articles/routes/a.$slug.tsx")),
-		preload: ({ params }) => void articleQueries.article(params.slug as string),
 	}),
 	page({
 		id: "features/plus-suggestions/routes/plus",

@@ -2,7 +2,6 @@ import cachified from "@epic-web/cachified";
 import { hoursToMilliseconds, subDays } from "date-fns";
 import * as R from "remeda";
 import { Config } from "~/config";
-import * as Articles from "~/features/articles/core/Articles.server";
 import * as Availability from "~/features/availability/core/Availability";
 import * as Schedules from "~/features/availability/core/Schedules.server";
 import * as ScheduleWeek from "~/features/availability/core/ScheduleWeek";
@@ -140,7 +139,6 @@ const SHARED_ITEM_TYPES = new Set<FeedItemType>([
 	"INSTALL_APP",
 	"SITE_UPDATE",
 	"CALENDAR_EVENT_NEW",
-	"ARTICLE_NEW",
 ]);
 
 /** `REAL` is the feed as it is now, `TEST` the dev test page: "now" follows the latest SendouQ match and items fall back to placeholders and rows of anyone */
@@ -237,7 +235,6 @@ const BUILDERS = {
 	FIRST_TIME: buildFirstTime,
 	PLUS_RESULTS: buildPlusResults,
 	PLUS_SUGGESTION: buildPlusSuggestion,
-	ARTICLE_NEW: buildArticleNew,
 	ANNOUNCEMENT: buildAnnouncement,
 	SITE_MILESTONE: buildSiteMilestone,
 	FEATURE_SPOTLIGHT: buildFeatureSpotlight,
@@ -3098,21 +3095,6 @@ async function buildPlusSuggestion(ctx: FeedContext) {
 				user: users.get(suggestion.suggestedId)!,
 				text: suggestion.text,
 			})),
-		},
-	};
-}
-
-async function buildArticleNew() {
-	const [article] = await Articles.mostRecent(1);
-	if (!article) return null;
-
-	return {
-		at: dateToDatabaseTimestamp(article.date),
-		actorKey: `article-${article.slug}`,
-		data: {
-			slug: article.slug,
-			title: article.title,
-			authors: article.authors.map((author) => author.name),
 		},
 	};
 }

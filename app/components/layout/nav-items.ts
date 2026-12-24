@@ -68,10 +68,6 @@ export const navItems = [
 		url: "xsearch",
 	},
 	{
-		name: "articles",
-		url: "a",
-	},
-	{
 		name: "vods",
 		url: "vods",
 	},
@@ -86,14 +82,6 @@ export const navItems = [
 	{
 		name: "tier-list-maker",
 		url: "tier-list-maker",
-	},
-	{
-		name: "links",
-		url: "links",
-	},
-	{
-		name: "maps",
-		url: "maps",
 	},
 ].filter((item) => item !== null);
 

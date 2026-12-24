@@ -12,7 +12,6 @@ import {
 	ANALYZER_URL,
 	API_PAGE,
 	ART_PAGE,
-	ARTICLES_MAIN_PAGE,
 	ASSOCIATIONS_PAGE,
 	BUILDS_PAGE,
 	CALENDAR_PAGE,
@@ -23,10 +22,8 @@ import {
 	FAQ_PAGE,
 	HELPDESK_PAGE,
 	LFG_PAGE,
-	LINKS_PAGE,
 	LUTI_PAGE,
 	lobbiesPage,
-	MAPS_URL,
 	NINTENDO_COMMUNITY_TOURNAMENTS_GUIDELINES_URL,
 	navIconUrl,
 	OBJECT_DAMAGE_CALCULATOR_URL,
@@ -41,6 +38,7 @@ import {
 	SENDOUQ_PAGE,
 	SENDOUQ_RULES_PAGE,
 	SETTINGS_PAGE,
+	SUNKEN_SCROLLS_URL,
 	SUPPORT_PAGE,
 	scrimsPage,
 	TIER_LIST_MAKER_URL,
@@ -64,6 +62,7 @@ import {
 	Heart,
 	HeartHandshake,
 	LifeBuoy,
+	ScrollText,
 } from "../icons/lucide";
 import { PatreonIcon } from "../icons/Patreon";
 import styles from "./Footer.module.css";
@@ -115,7 +114,6 @@ const SITEMAP_COLUMNS = [
 			{ name: "comp-analyzer", url: COMP_ANALYZER_URL },
 			{ name: "object-damage-calculator", url: OBJECT_DAMAGE_CALCULATOR_URL },
 			{ name: "plans", url: PLANNER_URL },
-			{ name: "maps", url: MAPS_URL },
 			{ name: "tier-list-maker", url: TIER_LIST_MAKER_URL },
 			{ name: "xsearch", url: XSEARCH_PAGE },
 			{ name: "scanner", url: SCANNER_PAGE },
@@ -132,10 +130,8 @@ const SITEMAP_COLUMNS = [
 				label: "footer.link.associations",
 			},
 			{ name: "art", url: ART_PAGE },
-			{ name: "articles", url: ARTICLES_MAIN_PAGE },
 			{ name: "vods", url: VODS_PAGE },
 			{ name: "trophies", url: TROPHIES_PAGE },
-			{ name: "links", url: LINKS_PAGE },
 			{
 				name: "plus",
 				url: PLUS_SUGGESTIONS_PAGE,
@@ -214,6 +210,12 @@ export function Footer() {
 					title={t("common:pages.contributors")}
 					subtitle={t("common:footer.contributors.subtitle")}
 					to={CONTRIBUTIONS_PAGE}
+				/>
+				<FooterCard
+					icon={<ScrollText class={styles.cardIcon} />}
+					title="Sunken Scrolls"
+					subtitle={t("common:footer.sunkenScrolls.subtitle")}
+					href={SUNKEN_SCROLLS_URL}
 				/>
 			</div>
 			<div class={styles.thanks}>

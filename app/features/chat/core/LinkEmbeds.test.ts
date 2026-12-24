@@ -104,11 +104,6 @@ describe("LinkEmbeds.targetOf", () => {
 			path: "/lobbies/3?key=abcdefghij",
 			expected: { type: "lobby", lobbyId: 3, shareKey: "abcdefghij" },
 		},
-		{
-			why: "article",
-			path: "/a/20xx-series-6-recap",
-			expected: { type: "article", slug: "20xx-series-6-recap" },
-		},
 		{ why: "VOD", path: "/vods/1", expected: { type: "vod", vodId: 1 } },
 		{
 			why: "badge",
@@ -149,7 +144,6 @@ describe("LinkEmbeds.targetOf", () => {
 		{ why: "SendouQ page that isn't a match", path: "/q/looking" },
 		{ why: "scrims list", path: "/scrims" },
 		{ why: "lobby id not a number", path: "/lobbies/new" },
-		{ why: "article sub path", path: "/a/some-article/edit" },
 	])("null for $why", ({ path }) => {
 		expect(LinkEmbeds.targetOf(path)).toBeNull();
 	});

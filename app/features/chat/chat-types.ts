@@ -205,15 +205,6 @@ export type LinkEmbedData =
 			status: TournamentStatus;
 	  }
 	| {
-			type: "article";
-			slug: string;
-			title: string;
-			description: string | null;
-			authors: string[];
-			/** milliseconds */
-			date: number;
-	  }
-	| {
 			type: "vod";
 			title: string;
 			youtubeId: string;

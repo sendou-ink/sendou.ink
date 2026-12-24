@@ -29,12 +29,9 @@ const PAGE_COLORS: Record<
 	calendar: { accent: "pink", second: "green" },
 	plus: { accent: "cyan", second: "green" },
 	xsearch: { accent: "cyan", second: "pink" },
-	articles: { accent: "pink", second: "cyan" },
 	vods: { accent: "pink", second: "green" },
 	art: { accent: "pink", second: "cyan" },
 	"tier-list-maker": { accent: "pink", second: "cyan" },
-	links: { accent: "green", second: "pink" },
-	maps: { accent: "green", second: "pink" },
 	lobbies: { accent: "pink", second: "cyan" },
 };
 

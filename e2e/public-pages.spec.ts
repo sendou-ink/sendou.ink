@@ -7,7 +7,6 @@ import { CalendarPage } from "./pages/calendar/calendar-page";
 import { FrontPage } from "./pages/front-page/front-page";
 import { ContributionsPage } from "./pages/info/contributions-page";
 import { FaqPage } from "./pages/info/faq-page";
-import { LinksPage } from "./pages/info/links-page";
 import { SupportPage } from "./pages/info/support-page";
 import { ErrorPage } from "./pages/layout/error-page";
 import { LogInPopover } from "./pages/layout/log-in-popover";
@@ -100,11 +99,6 @@ test.describe("Public pages", () => {
 		await contributions.goto();
 		await expectNoErrorPage(page);
 		await expect(contributions.contributor("hfcRed")).toBeVisible();
-
-		const links = new LinksPage(page);
-		await links.goto();
-		await expectNoErrorPage(page);
-		await expect(links.resourceLink("Inkipedia")).toBeVisible();
 
 		// anyone can capture and scan; only uploading needs a login
 		const scanner = new ScannerPage(page);

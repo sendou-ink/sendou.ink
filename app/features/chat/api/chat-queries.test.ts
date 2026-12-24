@@ -279,17 +279,9 @@ describe("linkEmbed, pages with their own rules", () => {
 		});
 	});
 
-	test("an article gets its title and description from its file", async () => {
-		expect(await embedOf("/a/20xx-series-6-recap")).toMatchObject({
-			type: "article",
-			title: "20XX Series 6 Recap",
-		});
-	});
-
 	test.each([
 		{ why: "an unknown SendouQ match", path: "/q/match/999999" },
 		{ why: "an unknown lobby", path: "/lobbies/999999" },
-		{ why: "an unknown article", path: "/a/no-such-article" },
 		{ why: "an unknown VOD", path: "/vods/999999" },
 		{ why: "an unknown badge", path: "/badges/999999" },
 		{ why: "an unknown trophy", path: "/trophies/999999" },
