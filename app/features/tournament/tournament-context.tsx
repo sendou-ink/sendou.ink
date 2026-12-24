@@ -32,7 +32,6 @@ export function useTournament(): Accessor<Tournament> {
 export interface TournamentLayoutContextValue {
 	bracketExpanded: Accessor<boolean>;
 	setBracketExpanded: (expanded: boolean) => void;
-	friendCodes: Accessor<TournamentLayoutQueryData["friendCodes"]>;
 	preparedMaps: Accessor<TournamentLayoutQueryData["preparedMaps"]>;
 	vods: Accessor<NonNullable<TournamentLayoutQueryData["vods"]>>;
 }
@@ -47,10 +46,6 @@ export function useBracketExpanded() {
 	);
 
 	return { bracketExpanded, setBracketExpanded };
-}
-
-export function useTournamentFriendCodes() {
-	return useContext(TournamentLayoutContext).friendCodes;
 }
 
 export function useTournamentPreparedMaps() {

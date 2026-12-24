@@ -68,7 +68,6 @@ export default function TournamentLayout(
 						value={{
 							bracketExpanded,
 							setBracketExpanded,
-							friendCodes: () => data().friendCodes,
 							preparedMaps: () => data().preparedMaps,
 							vods: () => data().vods ?? [],
 						}}

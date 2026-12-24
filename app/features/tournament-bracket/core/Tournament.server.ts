@@ -521,12 +521,14 @@ export async function tournamentTeamsFullCached({
 	const ctx = await tournamentDataCached(tournamentId);
 
 	const revealInfo = isTournamentTeamInfoRevealed({ tournament: ctx, user });
+	const isOrganizer = hasPermission(ctx.ctx, "ORGANIZE", user);
 
 	if (ServerConfig.disableCache) {
 		return censoredTeams({
 			teams:
 				await TournamentRepository.findTeamsFullByTournamentId(tournamentId),
 			revealInfo,
+			isOrganizer,
 			user,
 		});
 	}
@@ -534,10 +536,14 @@ export async function tournamentTeamsFullCached({
 	const entry = tournamentTeamsCacheEntry(tournamentId);
 	const teams = await entry.teams;
 
-	if (user) return censoredTeams({ teams, revealInfo, user });
+	if (user) return censoredTeams({ teams, revealInfo, isOrganizer, user });
 
 	if (!entry.anonymousCensored) {
-		entry.anonymousCensored = censoredTeams({ teams, revealInfo });
+		entry.anonymousCensored = censoredTeams({
+			teams,
+			revealInfo,
+			isOrganizer,
+		});
 	}
 
 	return entry.anonymousCensored;
@@ -587,10 +593,12 @@ function tournamentTeamsCacheEntry(tournamentId: number) {
 function censoredTeams({
 	teams,
 	revealInfo,
+	isOrganizer,
 	user,
 }: {
 	teams: TournamentRepository.TeamFull[];
 	revealInfo: boolean;
+	isOrganizer: boolean;
 	user?: { id: number };
 }) {
 	return teams.map((team) => {
@@ -600,6 +608,9 @@ function censoredTeams({
 
 		return {
 			...team,
+			members: isOrganizer
+				? team.members
+				: team.members.map((member) => ({ ...member, isFreshAccount: false })),
 			mapPool: revealInfo || isOwnTeam ? team.mapPool : null,
 			pickupAvatarUrl,
 			logoUrl: team.team?.logoUrl ?? pickupAvatarUrl,

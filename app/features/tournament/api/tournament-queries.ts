@@ -94,8 +94,8 @@ const pageSchema = v.pipe(v.number(), v.integer(), v.minValue(1));
 
 /**
  * The tournament shown by every `/to/:id` page, its brackets' state left out ({@link tournamentBracketsState}): the
- * organizers alone see the stream queue's pairs not yet public, the friend codes and prepared maps go to who may see
- * them, the VoDs once the tournament is over and recent. With the counts of the streams and helpdesk tab badges.
+ * organizers alone see the stream queue's pairs not yet public and the prepared maps, the VoDs are there once the
+ * tournament is over and recent. With the counts of the streams and helpdesk tab badges.
  */
 export const tournamentLayout = query(async (tournamentId: string) => {
 	"use server";
@@ -105,11 +105,6 @@ export const tournamentLayout = query(async (tournamentId: string) => {
 
 	const tournament = await tournamentDataCached(parsedTournamentId);
 	requireTournamentVisible({ ctx: tournament.ctx, user });
-
-	const showFriendCodes = canSeeTournamentFriendCodes({
-		ctx: tournament.ctx,
-		user,
-	});
 
 	const showVods =
 		tournament.ctx.isFinalized &&
@@ -141,11 +136,6 @@ export const tournamentLayout = query(async (tournamentId: string) => {
 						isFinalized: Boolean(tournament.ctx.isFinalized),
 					})
 				: undefined,
-		friendCodes: showFriendCodes
-			? await TournamentRepository.findFriendCodesByTournamentId(
-					parsedTournamentId,
-				)
-			: undefined,
 		preparedMaps:
 			hasPermission(tournament.ctx, "ORGANIZE", user) &&
 			!tournament.ctx.isFinalized
@@ -312,8 +302,8 @@ export const tournamentRules = query(async (tournamentId: string) => {
 
 /**
  * One page (`page`, the page's `page` search param) of the teams tab's rosters in seed order, each with its seed
- * (and its starting bracket in a tournament with several), and the user cards of their members. A page past the
- * last redirects to the last.
+ * (and its starting bracket in a tournament with several), and the user cards of their members, with their friend
+ * codes for who may see them. A page past the last redirects to the last.
  */
 export const tournamentTeamList = query(
 	async (tournamentId: string, page: number) => {
@@ -345,6 +335,12 @@ export const tournamentTeamList = query(
 				userIds: pageTeams.flatMap((team) =>
 					team.members.map((member) => member.userId),
 				),
+				include: {
+					friendCode: canSeeTournamentFriendCodes({
+						ctx: tournament.ctx,
+						user,
+					}),
+				},
 			})),
 			teams: pageTeams.map((team) => ({
 				...team,
@@ -359,8 +355,8 @@ export const tournamentTeamList = query(
 
 /**
  * The team page of `/to/:id/teams/:tid`: the team with its sets, record, placement and division, the invite link of
- * its add sub popover (for its own captain only) and the user cards of its members and opponents. A team that
- * didn't check in to a started tournament is not found.
+ * its add sub popover (for its own captain only) and the user cards of its members and opponents, with their friend
+ * codes for who may see them. A team that didn't check in to a started tournament is not found.
  */
 export const tournamentTeamPage = query(
 	async (tournamentId: string, tournamentTeamId: string) => {
@@ -421,6 +417,9 @@ export const tournamentTeamPage = query(
 						set.opponent.roster.map((opponent) => opponent.id),
 					),
 				]),
+				include: {
+					friendCode: canSeeTournamentFriendCodes({ ctx, user }),
+				},
 			})),
 			tournamentTeamId: parsedTournamentTeamId,
 			team,

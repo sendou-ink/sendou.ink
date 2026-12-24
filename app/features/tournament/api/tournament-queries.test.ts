@@ -133,6 +133,89 @@ describe("tournamentLayout helpdesk waiting count", () => {
 	});
 });
 
+describe("private fields of the rosters", () => {
+	const rosterReads = [
+		{
+			query: "tournamentTeamList",
+			read: async (tournamentId: string, _teamId: string) => {
+				const data = await queries.tournamentTeamList(tournamentId, 1);
+
+				return { teams: data.teams, userCards: data.userCards };
+			},
+		},
+		{
+			query: "tournamentTeamPage",
+			read: async (tournamentId: string, teamId: string) => {
+				const data = await queries.tournamentTeamPage(tournamentId, teamId);
+
+				return { teams: [data.team], userCards: data.userCards };
+			},
+		},
+	];
+	const viewers = [
+		{ viewer: "the organizer", user: organizerId, isOrganizer: true },
+		{ viewer: "a player", user: playerId, isOrganizer: false },
+		{
+			viewer: "a logged out viewer",
+			user: () => undefined,
+			isOrganizer: false,
+		},
+	];
+	const cases = rosterReads.flatMap((read) =>
+		viewers.flatMap((viewer) =>
+			[false, true].map((isStarted) => ({
+				...read,
+				...viewer,
+				isStarted,
+				when: isStarted ? "after" : "before",
+			})),
+		),
+	);
+
+	beforeEach(async () => {
+		await users.create(3, (index) => ({
+			discordId: UserFactory.discordIdCreatedAt(new Date(), index),
+		}));
+	});
+
+	const createTournament = async ({ isStarted }: { isStarted: boolean }) => {
+		const tournament = await TournamentFactory.create({
+			authorId: organizerId(),
+			minMembersPerTeam: 1,
+		});
+		const createTeam = (userId: number) =>
+			TournamentTeamFactory.create(
+				{ tournamentId: tournament.id, memberUserIds: [userId] },
+				{ isCheckedIn: true },
+			);
+		const team = await createTeam(playerId());
+		await createTeam(users.id(3));
+		if (isStarted) await TournamentFactory.startBracket(tournament.id);
+
+		return { tournamentId: String(tournament.id), teamId: String(team.id) };
+	};
+
+	test.each(cases)(
+		"$query: $viewer $when the start",
+		async ({ read, user, isOrganizer, isStarted }) => {
+			const { tournamentId, teamId } = await createTournament({ isStarted });
+
+			const { teams, userCards } = await readQuery(
+				() => read(tournamentId, teamId),
+				{ user: user() },
+			);
+
+			const player = teams
+				.flatMap((team) => team.members)
+				.find((member) => member.userId === playerId());
+			expect(player?.isFreshAccount).toBe(isOrganizer);
+			expect(userCards[playerId()]?.friendCode).toEqual(
+				isOrganizer ? expect.any(String) : null,
+			);
+		},
+	);
+});
+
 describe("draft tournament", () => {
 	const TEAM_NAME = "Secret Squad";
 

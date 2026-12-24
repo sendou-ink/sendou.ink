@@ -905,7 +905,6 @@ function TournamentContexts(props: { children: JSX.Element }) {
 				value={{
 					bracketExpanded: () => true,
 					setBracketExpanded: vi.fn(),
-					friendCodes: () => undefined,
 					preparedMaps: () => undefined,
 					vods: () => [],
 				}}

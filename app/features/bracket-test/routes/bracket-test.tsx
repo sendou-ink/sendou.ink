@@ -225,7 +225,6 @@ export default function BracketTestLayout(props: { children?: JSX.Element }) {
 					value={{
 						bracketExpanded,
 						setBracketExpanded,
-						friendCodes: () => ({}),
 						preparedMaps: () => undefined,
 						vods: () => [],
 					}}

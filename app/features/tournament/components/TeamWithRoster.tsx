@@ -3,10 +3,7 @@ import { Avatar } from "~/components/Avatar";
 import { ModeImage, StageImage } from "~/components/Image";
 import type { Tables } from "~/db/tables";
 import { useUser } from "~/features/auth/core/user";
-import {
-	useTournament,
-	useTournamentFriendCodes,
-} from "~/features/tournament/tournament-context";
+import { useTournament } from "~/features/tournament/tournament-context";
 import type { TournamentTeamFull } from "~/features/tournament-bracket/core/Tournament.server";
 import {
 	UserCard,
@@ -27,7 +24,6 @@ export function TeamWithRoster(props: {
 	const { t } = useTranslation(["tournament"]);
 	const user = useUser();
 	const tournament = useTournament();
-	const friendCodes = useTournamentFriendCodes();
 
 	return (
 		<div>
@@ -64,7 +60,8 @@ export function TeamWithRoster(props: {
 				<ul class={styles.teamWithRosterMembers}>
 					<For each={props.team.members} keyed={(member) => member.userId}>
 						{(member) => {
-							const friendCode = () => friendCodes()?.[member().userId];
+							const cardData = useUserCardData(() => member().userId);
+							const friendCode = () => cardData()?.friendCode;
 
 							const name = () => {
 								if (!tournament().ctx.settings.requireInGameNames) {
