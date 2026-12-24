@@ -1,4 +1,4 @@
-import { type Accessor, createSignal, For, Show } from "solid-js";
+import { type Accessor, createSignal, For, onFlush, Show } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
 import { SendouDialog } from "~/components/elements/Dialog";
@@ -229,8 +229,8 @@ function TeamActionsMenu(props: {
 			| TeamMutations["makeMainTeam"]
 			| TeamMutations["deleteTeam"],
 	) => {
+		onFlush(() => setConfirming(null));
 		void mutation({ customUrl: props.team.customUrl });
-		setConfirming(null);
 	};
 
 	return (
