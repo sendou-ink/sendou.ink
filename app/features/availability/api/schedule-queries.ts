@@ -1,6 +1,8 @@
 import { query } from "@solidjs/router";
 import * as R from "remeda";
 import { getUser, requireUser } from "~/features/auth/core/user.server";
+import * as eventsQueries from "~/features/calendar/api/events-queries";
+import * as rootQueries from "~/features/layout/api/root-queries";
 import { resolveNotifications } from "~/features/notifications/core/resolve.server";
 import * as TeamRepository from "~/features/team/TeamRepository.server";
 import { getMemberRoleType, isTeamMember } from "~/features/team/team-utils";
@@ -93,6 +95,17 @@ export const teamSchedule = query(async (customUrl: string) => {
 		),
 	};
 }, "teamSchedule");
+
+/**
+ * What a change to the viewer's own upcoming events (signing up, a scrim, a team event…) changes: `/events`, the
+ * schedules they are busy in and the sidebar.
+ */
+export const OWN_EVENTS_KEYS = [
+	eventsQueries.userEvents.key,
+	mySchedule.key,
+	teamSchedule.key,
+	rootQueries.layoutData.key,
+];
 
 type TeamEventRow = Awaited<
 	ReturnType<typeof AvailabilityRepository.findTeamEventsByTeamId>

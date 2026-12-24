@@ -4,6 +4,7 @@ import { redirect, reload, respond } from "@solidjs/web";
 import type * as v from "valibot";
 import * as Visibility from "~/features/associations/core/Visibility";
 import type { AuthenticatedUser } from "~/features/auth/core/user.server";
+import { OWN_EVENTS_KEYS } from "~/features/availability/api/schedule-queries";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import { notify } from "~/features/notifications/core/notify.server";
 import { linkStoredMatches } from "~/features/scanner-ingest/core/relink.server";
@@ -56,8 +57,11 @@ import { lobbyPagePath, visibilityFromForm } from "../lobbies-utils";
 import { mapsFromForm } from "../lobbies-utils.server";
 import * as queries from "./lobby-queries";
 
-/** The lobby page's keys and the lobby list's, for what can be done from a lobby's card there too. */
-const LOBBY_AND_LIST_KEYS = [...queries.LOBBY_PAGE_KEYS, queries.lobbies.key];
+/** Where the viewer's lobbies show besides their own pages. */
+const OWN_LOBBIES_LISTED_KEYS = [queries.lobbies.key, ...OWN_EVENTS_KEYS];
+
+/** What a lobby the viewer is in being made, edited, joined, left or ended changes. */
+const OWN_LOBBY_KEYS = [...queries.LOBBY_PAGE_KEYS, ...OWN_LOBBIES_LISTED_KEYS];
 
 const CONFLICT_MESSAGES = {
 	SENDOUQ: "Leave SendouQ before checking in to a lobby",
@@ -96,7 +100,7 @@ export const createLobby = defineFormMutation(
 
 		return redirect(
 			lobbyPagePath(notFoundIfNullish(await LobbyRepository.findById(lobbyId))),
-			{ revalidate: queries.LOBBY_PAGE_KEYS },
+			{ revalidate: OWN_LOBBY_KEYS },
 		);
 	},
 );
@@ -134,7 +138,7 @@ export const signUp = defineMutation(lobbySchema, async (input, { user }) =>
 			affectedUserIds: [user.id],
 		});
 
-		return reload({ revalidate: LOBBY_AND_LIST_KEYS });
+		return reload({ revalidate: OWN_LOBBY_KEYS });
 	}),
 );
 
@@ -283,10 +287,10 @@ export const leave = defineMutation(lobbySchema, async (input, { user }) =>
 			lobby.id,
 		));
 		if (isLobbyDeleted) {
-			return redirect(lobbiesPage(), { revalidate: [queries.lobbies.key] });
+			return redirect(lobbiesPage(), { revalidate: OWN_LOBBIES_LISTED_KEYS });
 		}
 
-		return reload({ revalidate: LOBBY_AND_LIST_KEYS });
+		return reload({ revalidate: OWN_LOBBY_KEYS });
 	}),
 );
 
@@ -514,7 +518,7 @@ export const editLobby = defineFormMutation(
 					lobbyPagePath(
 						notFoundIfNullish(await LobbyRepository.findById(lobby.id)),
 					),
-					{ revalidate: queries.LOBBY_PAGE_KEYS },
+					{ revalidate: OWN_LOBBY_KEYS },
 				);
 			},
 		),
@@ -657,12 +661,14 @@ export const endLobby = defineMutation(lobbySchema, async (input, { user }) =>
 		await LobbyRepository.end(lobby.id);
 
 		// ending it makes everyone's chat rooms of it inactive
-		return lobbyAdvanced(lobby.id, {
+		await advanced(lobby.id, {
 			listingChanged: true,
 			affectedUserIds: [...lobby.participants, ...lobby.leftUsers].map(
 				(participant) => participant.id,
 			),
 		});
+
+		return reload({ revalidate: OWN_LOBBY_KEYS });
 	}),
 );
 

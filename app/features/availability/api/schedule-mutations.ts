@@ -91,9 +91,19 @@ export const saveWeek = defineMutation(
 			type: "SCHEDULE_TEAM_REMINDER",
 		});
 
+		const isNextWeek =
+			weekStartsAt === Availability.weekStartsAt(now, timezone, 1);
+
 		return respond(
 			{ saved: true as const },
-			{ revalidate: [queries.mySchedule.key] },
+			{
+				revalidate: [
+					queries.mySchedule.key,
+					queries.teamSchedule.key,
+					// the sidebar's nudge to fill in the next week
+					...(isNextWeek ? [rootQueries.layoutData.key] : []),
+				],
+			},
 		);
 	},
 );
@@ -167,7 +177,7 @@ export const addTeamEvent = defineFormMutation(
 			},
 		});
 
-		return reload({ revalidate: [queries.teamSchedule.key] });
+		return reload({ revalidate: queries.OWN_EVENTS_KEYS });
 	},
 );
 
@@ -188,7 +198,7 @@ export const editTeamEvent = defineFormMutation(
 			participantUserIds: validatedParticipantUserIds(values, team),
 		});
 
-		return reload({ revalidate: [queries.teamSchedule.key] });
+		return reload({ revalidate: queries.OWN_EVENTS_KEYS });
 	},
 );
 
@@ -201,7 +211,7 @@ export const deleteTeamEvent = defineMutation(
 
 		await AvailabilityRepository.deleteTeamEvent(event.id);
 
-		return reload({ revalidate: [queries.teamSchedule.key] });
+		return reload({ revalidate: queries.OWN_EVENTS_KEYS });
 	},
 );
 

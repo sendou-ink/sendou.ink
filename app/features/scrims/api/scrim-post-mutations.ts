@@ -4,6 +4,7 @@ import { redirect, reload } from "@solidjs/web";
 import { add, sub } from "date-fns";
 import type * as v from "valibot";
 import * as Visibility from "~/features/associations/core/Visibility";
+import { OWN_EVENTS_KEYS } from "~/features/availability/api/schedule-queries";
 import * as Bans from "~/features/ban/core/Bans.server";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import { notify } from "~/features/notifications/core/notify.server";
@@ -53,6 +54,9 @@ import {
 import type { LutiDiv } from "../scrims-types";
 import { requestStarts, serializeLutiDiv } from "../scrims-utils";
 import * as queries from "./scrim-post-queries";
+
+// the viewer's posts, requests and booked scrims are listed among their upcoming events
+const POSTS_CHANGED_KEYS = [queries.scrimPosts.key, ...OWN_EVENTS_KEYS];
 
 /** Lists the post of the new post form, a team's or a pick-up's, and goes to the scrims page. */
 export const createPost = defineFormMutation(
@@ -109,7 +113,7 @@ export const createPost = defineFormMutation(
 
 		ChatSystemMessage.send({ channel: SCRIMS_CHANNEL });
 
-		return redirect(scrimsPage(), { revalidate: [queries.scrimPosts.key] });
+		return redirect(scrimsPage(), { revalidate: POSTS_CHANGED_KEYS });
 	},
 );
 
@@ -327,7 +331,7 @@ export const saveFiltersAsDefault = defineMutation(
 function postsChanged() {
 	ChatSystemMessage.send({ channel: SCRIMS_CHANNEL });
 
-	return reload({ revalidate: [queries.scrimPosts.key] });
+	return reload({ revalidate: POSTS_CHANGED_KEYS });
 }
 
 async function findPost(postId: number) {

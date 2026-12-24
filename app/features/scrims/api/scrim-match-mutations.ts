@@ -2,6 +2,7 @@
 
 import { reload } from "@solidjs/web";
 import type { AuthenticatedUser } from "~/features/auth/core/user.server";
+import { OWN_EVENTS_KEYS } from "~/features/availability/api/schedule-queries";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import { chatRoomChannel } from "~/features/events/events-types";
 import { MapPool } from "~/features/map-list-generator/core/map-pool";
@@ -31,6 +32,7 @@ import {
 } from "../scrims-schemas";
 import type { ScrimPost } from "../scrims-types";
 import * as queries from "./scrim-match-queries";
+import * as postQueries from "./scrim-post-queries";
 
 /**
  * Cancels a booked scrim before its start. Canceled by the requesting side, the post is listed again for the
@@ -116,6 +118,8 @@ export const cancelScrim = defineFormMutation(
 				queries.scrimMatch.key,
 				queries.scrimMapByMap.key,
 				queries.scrimChatRooms.key,
+				postQueries.scrimPosts.key,
+				...OWN_EVENTS_KEYS,
 			],
 		});
 	},

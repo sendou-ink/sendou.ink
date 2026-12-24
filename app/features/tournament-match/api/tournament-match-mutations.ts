@@ -4,6 +4,7 @@ import { reload, respond } from "@solidjs/web";
 import * as R from "remeda";
 import { db } from "~/db/sql";
 import type { AuthenticatedUser } from "~/features/auth/core/user.server";
+import { OWN_EVENTS_KEYS } from "~/features/availability/api/schedule-queries";
 import * as ChatRepository from "~/features/chat/ChatRepository.server";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import type {
@@ -1189,9 +1190,9 @@ function matchRefreshed() {
 	return reload({ revalidate: [queries.tournamentMatchDetails.key] });
 }
 
-/** The set and the list of its league's sets refreshed. */
+/** The set refreshed with where else its time shows, the viewer's own events included when they play it. */
 function setScheduled() {
-	return reload({ revalidate: SET_KEYS });
+	return reload({ revalidate: [...SET_KEYS, ...OWN_EVENTS_KEYS] });
 }
 
 function reportedWeaponsRefreshed() {
