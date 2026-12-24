@@ -8,6 +8,7 @@ import {
 	createMemo,
 	createSignal,
 	For,
+	flush,
 	onSettled,
 	Show,
 	useContext,
@@ -309,6 +310,8 @@ function Board(props: { data: queries.TournamentStationsBoardData }) {
 			return;
 		}
 
+		// the move shows at once instead of with the answer
+		flush();
 		void moveBoardMatch({
 			tournamentId: tournament().ctx.id,
 			matchId,
@@ -829,6 +832,7 @@ function Board(props: { data: queries.TournamentStationsBoardData }) {
 
 					setIsConfirmOpen(false);
 					setLanes(pendingMove.lanes);
+					flush();
 					void moveBoardMatch({
 						tournamentId: tournament().ctx.id,
 						matchId: pendingMove.matchId,
