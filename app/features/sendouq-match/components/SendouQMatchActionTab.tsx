@@ -113,19 +113,11 @@ export function SendouQMatchActionTab(props: {
 					>
 						<CancelRespondTab />
 					</Match>
-					<Match when={isLocked()}>
+					<Match when={isLocked() || awaitingConfirmation()}>
 						<RequeueTab
 							viewerSide={props.viewerSide}
 							isStaffOnly={isStaffOnly()}
-							awaitingConfirmation={false}
-							undoMatchReport={undoMatchReport}
-						/>
-					</Match>
-					<Match when={awaitingConfirmation()}>
-						<RequeueTab
-							viewerSide={props.viewerSide}
-							isStaffOnly={isStaffOnly()}
-							awaitingConfirmation={true}
+							awaitingConfirmation={awaitingConfirmation()}
 							undoMatchReport={undoMatchReport}
 						/>
 					</Match>
