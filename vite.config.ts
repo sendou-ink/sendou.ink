@@ -160,6 +160,11 @@ export default defineConfig((config) => {
 });
 
 const CLIENT_ENTRY = "virtual:solid-ssr-entry-client.tsx";
+/**
+ * Kept out of the startup chunk: the setup awaits a date-fns locale, whose chunk imports the startup chunk, so in it
+ * the two would wait for each other forever. The entry imports the setup and would bring it along.
+ */
+const AWAITING_MODULES = [CLIENT_ENTRY, "/app/client-setup.ts"];
 
 /**
  * One chunk of the app code every page starts with. The Solid plugin emits each lazy module as an entry of its own,
@@ -172,7 +177,9 @@ function startupChunkName(): Rolldown.CodeSplittingNameFunction {
 	return (id, ctx) => {
 		startupModules ??= staticImportsOf(CLIENT_ENTRY, ctx);
 
-		return startupModules.has(id) && !id.includes("/node_modules/")
+		return startupModules.has(id) &&
+			!id.includes("/node_modules/") &&
+			!AWAITING_MODULES.some((module) => id.endsWith(module))
 			? "startup"
 			: null;
 	};
