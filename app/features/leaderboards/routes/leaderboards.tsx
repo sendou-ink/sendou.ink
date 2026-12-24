@@ -47,7 +47,6 @@ import { weaponCategories } from "~/modules/in-game-lists/weapon-ids";
 import { useHasRole } from "~/modules/permissions/hooks";
 import {
 	useLocationSearchParams,
-	useSearchParam,
 	useSearchParamsTyped,
 } from "~/modules/search-params/hooks";
 import { ogPageImage } from "~/utils/remix";
@@ -65,6 +64,7 @@ import * as queries from "../api/leaderboard-queries";
 import type { XPLeaderboardItem } from "../LeaderboardRepository.server";
 import { TEAM_LEADERBOARD_QUALIFYING_COUNT } from "../leaderboards-constants";
 import { leaderboardsSearchParams } from "../leaderboards-search-params";
+import { shownSeason } from "../leaderboards-utils";
 import leaderboardsStyles from "./leaderboards.module.css";
 
 export const handle: SendouRouteHandle = {
@@ -102,7 +102,7 @@ export default function LeaderboardsPage() {
 		image: ogPageImage("leaderboards"),
 	}));
 
-	const isAllUserLeaderboard = () => params().type === "USER";
+	const isAllUserLeaderboard = () => searchParams().type === "USER";
 
 	const selectedTab = () =>
 		params().type.startsWith("XP")
@@ -148,13 +148,13 @@ export default function LeaderboardsPage() {
 				</SendouTabList>
 				<SendouTabPanel id="PLAYERS">
 					<div class="stack md">
-						<LeaderboardSeasonSelect season={data().season} />
+						<LeaderboardSeasonSelect />
 						<WeaponCategoryFilter />
 					</div>
 				</SendouTabPanel>
 				<SendouTabPanel id="TEAMS">
 					<div class="stack md">
-						<LeaderboardSeasonSelect season={data().season} />
+						<LeaderboardSeasonSelect />
 						<TeamScopeFilter />
 					</div>
 				</SendouTabPanel>
@@ -184,7 +184,7 @@ export default function LeaderboardsPage() {
 				<TeamTable
 					entries={data().teamLeaderboard!}
 					season={data().season}
-					showQualificationDividers={params().type !== "TEAM-ALL"}
+					isAllRosters={searchParams().type === "TEAM-ALL"}
 				/>
 			) : null}
 			{data().xpLeaderboard ? (
@@ -208,14 +208,14 @@ export default function LeaderboardsPage() {
 	);
 }
 
-function LeaderboardSeasonSelect(props: { season: number }) {
+function LeaderboardSeasonSelect() {
 	const { t } = useTranslation(["common"]);
-	const [, setParams] = useSearchParamsTyped(leaderboardsSearchParams);
+	const [params, setParams] = useSearchParamsTyped(leaderboardsSearchParams);
 
 	return (
 		<SeasonSelect
 			label={t("common:leaderboard.season")}
-			season={props.season}
+			season={shownSeason(params().season)}
 			onChange={(season) => setParams({ season })}
 		/>
 	);
@@ -426,17 +426,14 @@ function PlayersTable(props: {
 function TeamTable(props: {
 	entries: TeamLeaderboardEntry[];
 	season: number;
-	showQualificationDividers?: boolean;
+	isAllRosters: boolean;
 }) {
 	const { t } = useTranslation(["common"]);
-	const [type] = useSearchParam(leaderboardsSearchParams, "type");
 	const isStaff = useHasRole("STAFF");
-	const showStaffActions = () => isStaff() && type() !== "TEAM-ALL";
+	const showStaffActions = () => isStaff() && !props.isAllRosters;
 	const isCurrentSeason = () => props.season === Seasons.current()?.nth;
 	const showQualificationDividers = () =>
-		props.showQualificationDividers &&
-		isCurrentSeason() &&
-		props.entries.length > 20;
+		!props.isAllRosters && isCurrentSeason() && props.entries.length > 20;
 
 	return (
 		<RankTable>

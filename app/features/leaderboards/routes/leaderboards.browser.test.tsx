@@ -142,6 +142,18 @@ describe("LeaderboardsPage", () => {
 		expect(currentSearchParams().get("season")).toBe("9");
 	});
 
+	test("shows a tab as picked while its leaderboard is loading", async () => {
+		showLeaderboard({ type: "USER", season: 9 });
+
+		const screen = await renderPage(userLeaderboardData);
+		const teamsTab = screen.getByRole("tab", { name: "Teams" });
+		await expect.element(teamsTab).toBeVisible();
+		mocks.leaderboard = new Promise(() => {});
+		await teamsTab.click();
+
+		await expect.element(teamsTab).toHaveAttribute("aria-selected", "true");
+	});
+
 	test("reads the viewer's own entry only for the leaderboard of all players", async () => {
 		showLeaderboard({ type: "USER", season: 9 });
 
