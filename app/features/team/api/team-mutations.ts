@@ -50,10 +50,11 @@ const LFG_KEYS = [lfgQueries.lfgPosts.key, lfgQueries.lfgPostForm.key];
 
 /**
  * Where the viewer's teams show besides the team's own page: their main team, the top nav's menu, the map planner's note
- * teams, their teammates (the picker of SendouQ group members too), the teams' events and the team widget.
+ * teams, their teammates (the picker of SendouQ group members too), the teams' events, the team widget and whether they can add another.
  */
 const OWN_TEAMS_LISTED_KEYS = [
 	rootQueries.viewer.key,
+	queries.newTeam.key,
 	plansQueries.mapNoteTeams.key,
 	friendsQueries.friendsPage.key,
 	sqQueries.friendsForAdding.key,
