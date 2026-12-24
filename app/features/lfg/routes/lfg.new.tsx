@@ -11,11 +11,13 @@ import { PLUS_TIERS } from "~/features/plus-suggestions/plus-suggestions-constan
 import { FormField } from "~/form/FormField";
 import { SendouForm, useFormValue } from "~/form/SendouForm";
 import type { FormFieldItemsWithImage, SelectOption } from "~/form/types";
+import { useUserIntlPreference } from "~/hooks/intl/useUserIntlPreference";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import type { UnifiedLanguageCode } from "~/modules/i18n/config";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
 import { useLocationSearchParams } from "~/modules/search-params/hooks";
+import { localTimeZone } from "~/utils/dates";
 import { ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { LFG_PAGE, navIconUrl } from "~/utils/urls";
@@ -35,22 +37,13 @@ export const handle: SendouRouteHandle = {
 	}),
 };
 
-const browserTimezone = () => {
-	try {
-		const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-		if (TIMEZONES.includes(tz)) return tz;
-	} catch {
-		// ignore
-	}
-	return TIMEZONES[0];
-};
-
 export default function LFGNewPostPage() {
 	const isPlusServerMember = useHasRole("PLUS_SERVER_MEMBER");
 	const searchParams = useLocationSearchParams(lfgNewSearchParams);
 	const data = createMemo(() => queries.lfgPostForm(searchParams().postId));
 	const { t } = useTranslation(["common", "lfg"]);
 	const user = useUser();
+	const { timeZone } = useUserIntlPreference();
 
 	useMetaTags(() => ({ title: "New LFG post", image: ogPageImage("lfg") }));
 
@@ -108,7 +101,9 @@ export default function LFGNewPostPage() {
 					defaultValues={{
 						postId: data().postToEdit?.id,
 						type: data().postToEdit?.type ?? availableTypes()[0],
-						timezone: data().postToEdit?.timezone ?? browserTimezone(),
+						timezone:
+							data().postToEdit?.timezone ??
+							selectableTimezone(timeZone() ?? localTimeZone()),
 						postText: data().postToEdit?.text ?? "",
 						teamMemberIds: defaultTeamMemberIds(data(), user()?.id),
 						plusTierVisibility: data().postToEdit?.plusTierVisibility
@@ -229,4 +224,8 @@ function defaultTeamMemberIds(
 	};
 
 	return members.filter(isShown).map((member) => String(member.id));
+}
+
+function selectableTimezone(timezone: string) {
+	return TIMEZONES.includes(timezone) ? timezone : TIMEZONES[0];
 }
