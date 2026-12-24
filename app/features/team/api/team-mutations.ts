@@ -1,10 +1,16 @@
 "use server";
 
 import { redirect, reload } from "@solidjs/web";
+import {
+	OWN_EVENTS_KEYS,
+	teamSchedule,
+} from "~/features/availability/api/schedule-queries";
+import * as friendsQueries from "~/features/friends/api/friends-queries";
 import * as rootQueries from "~/features/layout/api/root-queries";
 import * as lfgQueries from "~/features/lfg/api/lfg-queries";
 import * as plansQueries from "~/features/map-planner/api/plans-queries";
 import * as ThemePalette from "~/features/theme/core/ThemePalette";
+import * as userPageQueries from "~/features/user-page/api/user-page-queries";
 import {
 	defineFormMutation,
 	defineMutation,
@@ -40,6 +46,19 @@ import * as queries from "./team-queries";
 
 // a team's posts go with it and its members, and the post form offers the viewer's main team
 const LFG_KEYS = [lfgQueries.lfgPosts.key, lfgQueries.lfgPostForm.key];
+
+/**
+ * Where the viewer's teams show besides the team's own page: their main team, the top nav's menu, the map planner's note
+ * teams, their teammates, the teams' events and the team widget.
+ */
+const OWN_TEAMS_LISTED_KEYS = [
+	rootQueries.viewer.key,
+	plansQueries.mapNoteTeams.key,
+	friendsQueries.friendsPage.key,
+	userPageQueries.userWidgets.key,
+	...OWN_EVENTS_KEYS,
+	...LFG_KEYS,
+];
 
 /** Creates a team owned by the viewer, their main team when it is their first, and goes to its page. */
 export const createTeam = defineFormMutation(
@@ -116,12 +135,8 @@ export const deleteTeam = defineMutation(
 		await TeamRepository.deleteById(team.id);
 
 		return redirect("/", {
-			revalidate: [
-				rootQueries.viewer.key,
-				rootQueries.layoutData.key,
-				plansQueries.mapNoteTeams.key,
-				...LFG_KEYS,
-			],
+			// not the deleted team's own page, still on screen as the answer lands
+			revalidate: OWN_TEAMS_LISTED_KEYS,
 		});
 	},
 );
@@ -317,7 +332,12 @@ export const updateRoster = defineFormMutation(
 		});
 
 		return redirect(teamPage(team.customUrl), {
-			revalidate: [queries.teamLayout.key, ...LFG_KEYS],
+			revalidate: [
+				queries.teamLayout.key,
+				teamSchedule.key,
+				userPageQueries.userWidgets.key,
+				...LFG_KEYS,
+			],
 		});
 	},
 );
@@ -350,16 +370,9 @@ export const joinTeam = defineMutation(
 	},
 );
 
-/** What a change to the viewer's teams changes: the team's page, their main team, the teams in the top nav's menu, the
- * map planner's note teams and LFG. */
+/** What a change to the viewer's teams changes: the team's page and where their teams show. */
 function ownTeamsChangedKeys() {
-	return [
-		queries.teamLayout.key,
-		rootQueries.viewer.key,
-		rootQueries.layoutData.key,
-		plansQueries.mapNoteTeams.key,
-		...LFG_KEYS,
-	];
+	return [queries.teamLayout.key, ...OWN_TEAMS_LISTED_KEYS];
 }
 
 async function teamByCustomUrl(
