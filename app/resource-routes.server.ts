@@ -31,6 +31,10 @@ const timezone = async () => [
 	(await import("./features/timezone/timezone-middleware.server"))
 		.timezoneMiddleware,
 ];
+const userPageRedirect = async () => [
+	(await import("./features/user-page/user-page-middleware.server"))
+		.userPageRedirectMiddleware,
+];
 const englishOnly = async () => [
 	(await import("./modules/i18n/i18next.server")).fixedLanguageMiddleware("en"),
 ];
@@ -328,6 +332,18 @@ export const resourceRoutes: Record<ResourcePattern, ResourceRouteEntry> = {
  */
 export const pageMiddleware: Record<string, () => Promise<unknown[]>> = {
 	"/to/:id/register": timezone,
+	"/u/:identifier": userPageRedirect,
+	"/u/:identifier/art": userPageRedirect,
+	"/u/:identifier/edit": userPageRedirect,
+	"/u/:identifier/edit-widgets": userPageRedirect,
+	"/u/:identifier/seasons": userPageRedirect,
+	"/u/:identifier/seasons/stats": userPageRedirect,
+	"/u/:identifier/vods": userPageRedirect,
+	"/u/:identifier/builds": userPageRedirect,
+	"/u/:identifier/builds/new": userPageRedirect,
+	"/u/:identifier/results": userPageRedirect,
+	"/u/:identifier/results/highlights": userPageRedirect,
+	"/u/:identifier/admin": userPageRedirect,
 	"/broadcast/program": englishOnly,
 	"/to/:id/broadcast/:channel/design/canvas": englishOnly,
 	"/to/:id/broadcast/:channel/program": englishOnly,
