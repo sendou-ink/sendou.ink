@@ -115,7 +115,8 @@ NProgress.configure({ parent: `#${NPROGRESS_ANCHOR_ID}` });
 
 export const Router = createRouter({
 	routes,
-	preloadLinks: intentPreload(),
+	// long enough that a pointer passing over links loads none of them
+	preloadLinks: intentPreload({ delay: 75 }),
 });
 
 export default function App() {
