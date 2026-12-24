@@ -3,8 +3,8 @@ import {
 	action,
 	createOptimistic,
 	createSignal,
-	flush,
 	getOwner,
+	onFlush,
 	runWithOwner,
 } from "solid-js";
 import { showServerToast, toastQueue } from "~/components/elements/Toast";
@@ -15,8 +15,7 @@ const UNREACHABLE_SERVER_MESSAGE =
 	"Couldn't reach sendou.ink. Try again in a moment";
 const FAILED_MESSAGE = "Something went wrong. Try again in a moment";
 
-// browser only: the server never calls a mutation. Not optimistic: written by every action, it would hold each of them
-// back until the slowest one in flight is done
+// browser only: the server never calls a mutation
 const [pendingMutationCount, setPendingMutationCount] = createSignal(0);
 
 /** How many mutations are in flight app-wide (client only), for the e2e idle marker. */
@@ -63,15 +62,13 @@ export function useMutation<TArgs extends unknown[], TResult>(
 		}
 	});
 
-	const run = async (...args: TArgs) => {
-		setPendingMutationCount((count) => count + 1);
-		// a write still pending when the action starts would wait for it
-		flush();
-		try {
-			return await runAction(...args);
-		} finally {
-			setPendingMutationCount((count) => count - 1);
-		}
+	const run = (...args: TArgs) => {
+		// outside the action: a signal two actions write makes each wait for the other
+		onFlush(() => setPendingMutationCount((count) => count + 1));
+
+		return runAction(...args).finally(() =>
+			onFlush(() => setPendingMutationCount((count) => count - 1)),
+		);
 	};
 
 	return Object.assign(run, { pending });

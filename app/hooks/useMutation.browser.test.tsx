@@ -43,7 +43,7 @@ describe("useMutation", () => {
 		await screen.getByRole("button", { name: "Quick" }).click();
 		flush();
 		await expect.element(screen.getByTestId("quick")).toHaveTextContent("true");
-		expect(pendingMutations()).toBe(2);
+		await vi.waitFor(() => expect(pendingMutations()).toBe(2));
 
 		quick.resolve("done");
 
@@ -58,6 +58,34 @@ describe("useMutation", () => {
 		slow.resolve("done");
 
 		await expect.element(screen.getByTestId("slow")).toHaveTextContent("false");
+		await vi.waitFor(() => expect(pendingMutations()).toBe(0));
+	});
+
+	test("resolves a failed call to undefined, leaving no mutation pending", async () => {
+		const onResult = vi.fn();
+		let answer: Promise<unknown> | undefined;
+
+		const screen = await render(() => {
+			const fail = useMutation(() => Promise.reject(new Error("offline")), {
+				onResult,
+			});
+
+			return (
+				<button
+					type="button"
+					onClick={() => {
+						answer = fail();
+					}}
+				>
+					Fail
+				</button>
+			);
+		});
+
+		await screen.getByRole("button", { name: "Fail" }).click();
+
+		expect(await answer).toBeUndefined();
+		expect(onResult).not.toHaveBeenCalled();
 		await vi.waitFor(() => expect(pendingMutations()).toBe(0));
 	});
 });
