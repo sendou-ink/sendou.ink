@@ -16,6 +16,7 @@ import { VenueLocaleTime } from "~/components/VenueLocaleTime";
 import { useTheme } from "~/features/theme/core/provider";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { smallImageUrl } from "~/utils/urls";
+import { whenAttached } from "~/utils/when-attached";
 import type { LanMapData } from "../api/calendar-queries";
 import styles from "./LanMap.module.css";
 
@@ -72,7 +73,8 @@ export function LanMap(props: { lans: Lan[] }) {
 		setSelected(() => lan);
 	};
 
-	onSettled(() => {
+	/** Undefined when the browser can't draw the map, else what removes it. */
+	const createMap = () => {
 		const lans = props.lans;
 		appliedStyleUrl = styleUrl();
 
@@ -234,6 +236,21 @@ export function LanMap(props: { lans: Lan[] }) {
 			map.remove();
 			mapInstance = null;
 			popupInstance = null;
+		};
+	};
+
+	onSettled(() => {
+		let removeMap: (() => void) | undefined;
+		const cancelWait = whenAttached(
+			() => container,
+			() => {
+				removeMap = createMap();
+			},
+		);
+
+		return () => {
+			cancelWait();
+			removeMap?.();
 		};
 	});
 
