@@ -23,6 +23,7 @@ import * as LobbyMatchRepository from "../LobbyMatchRepository.server";
 import * as LobbyRepository from "../LobbyRepository.server";
 import { LOBBIES_CHANNEL } from "../lobbies-constants";
 import type { editLobbySchema } from "../lobbies-schemas";
+import { lobbyChannel } from "../lobbies-utils";
 import * as mutations from "./lobby-mutations";
 
 vi.mock("~/features/chat/ChatSystemMessage.server", async (importOriginal) => ({
@@ -1011,6 +1012,59 @@ describe("lobby mutations: applications", () => {
 
 		expect((await viewOf(lobby.id, visitorId()))?.viewerApplication).toBeNull();
 	});
+});
+
+describe("lobby mutations: weapon reports", () => {
+	beforeEach(async () => {
+		await users.create(8);
+	});
+
+	const lobbyPlaying = async () => {
+		const lobby = await LobbyFactory.create(
+			{
+				hostUserId: hostId(),
+				startsAt: dateToDatabaseTimestamp(subMinutes(new Date(), 30)),
+			},
+			{
+				signedUpUserIds: users.ids(8).slice(1),
+				checkedInUserIds: users.ids(8),
+				reportedMapCount: 1,
+			},
+		);
+		vi.mocked(ChatSystemMessage.send).mockClear();
+
+		return lobby;
+	};
+
+	const report = (lobbyId: number) =>
+		mutations.reportWeapon({
+			...lobbyRef(lobbyId),
+			mapIndex: 0,
+			weaponSplId: 40,
+		});
+	const undo = (lobbyId: number) =>
+		mutations.undoWeaponReport({ ...lobbyRef(lobbyId), mapIndex: 0 });
+
+	test.each([
+		{ why: "reporting", change: report },
+		{ why: "undoing", change: undo },
+	])(
+		"$why a weapon only refreshes the reported weapons of the lobby's viewers",
+		async ({ change }) => {
+			const lobby = await lobbyPlaying();
+
+			await actAs(hostId(), () => change(lobby.id));
+
+			expect(vi.mocked(ChatSystemMessage.send).mock.calls).toEqual([
+				[
+					{
+						channel: lobbyChannel(lobby.id),
+						revalidateScope: "REPORTED_WEAPONS",
+					},
+				],
+			]);
+		},
+	);
 });
 
 describe("lobby mutations: lobbies list broadcast", () => {

@@ -53,7 +53,11 @@ import {
 	undoMapReportSchema,
 	undoWeaponReportSchema,
 } from "../lobbies-schemas";
-import { lobbyPagePath, visibilityFromForm } from "../lobbies-utils";
+import {
+	lobbyChannel,
+	lobbyPagePath,
+	visibilityFromForm,
+} from "../lobbies-utils";
 import { mapsFromForm } from "../lobbies-utils.server";
 import * as queries from "./lobby-queries";
 
@@ -437,9 +441,7 @@ export const reportWeapon = defineMutation(
 				weaponSplId: input.weaponSplId,
 			});
 
-			await advanced(lobby.id);
-
-			return reload({ revalidate: [queries.lobbyWeapons.key] });
+			return weaponsReported(lobby.id);
 		}),
 );
 
@@ -455,9 +457,7 @@ export const undoWeaponReport = defineMutation(
 				mapIndex: input.mapIndex,
 			});
 
-			await advanced(lobby.id);
-
-			return reload({ revalidate: [queries.lobbyWeapons.key] });
+			return weaponsReported(lobby.id);
 		}),
 );
 
@@ -752,6 +752,16 @@ async function lobbyAdvanced(
 	await advanced(lobbyId, options);
 
 	return lobbyRefreshed();
+}
+
+/** Refreshes the reported weapons for everyone on the lobby's page. No progress of the lobby depends on them. */
+function weaponsReported(lobbyId: number) {
+	ChatSystemMessage.send({
+		channel: lobbyChannel(lobbyId),
+		revalidateScope: "REPORTED_WEAPONS",
+	});
+
+	return reload({ revalidate: [queries.lobbyWeapons.key] });
 }
 
 /** Refreshes the lobby's page, e.g. for a viewer acting on a result someone changed meanwhile. */
