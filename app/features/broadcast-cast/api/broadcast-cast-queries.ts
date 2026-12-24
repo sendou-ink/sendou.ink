@@ -121,7 +121,7 @@ export const broadcastChatRooms = query(
 	async (tournamentId: string, channelSlug: string) => {
 		"use server";
 
-		const produced = await producedBroadcast(tournamentId, channelSlug).catch(
+		const produced = await producedChannel(tournamentId, channelSlug).catch(
 			() => null,
 		);
 		if (!produced) return [];
@@ -130,7 +130,10 @@ export const broadcastChatRooms = query(
 			tournamentId: produced.tournament.ctx.id,
 			channel: produced.channel,
 		});
-		const featuredMatchId = produced.state.match?.id;
+		const featuredMatchId = CastChannel.featuredMatchId({
+			streamQueue: produced.tournament.ctx.streamQueue,
+			channel: produced.channel,
+		});
 		const featuredMatch = featuredMatchId
 			? await TournamentMatchRepository.findMatchById(featuredMatchId)
 			: null;

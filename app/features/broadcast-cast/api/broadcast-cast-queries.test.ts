@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import * as TournamentBroadcastFactory from "~/db/seed/factories/TournamentBroadcastFactory";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
+import * as TournamentTeamFactory from "~/db/seed/factories/TournamentTeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
+import * as BroadcastRepository from "~/features/broadcast/BroadcastRepository.server";
+import * as TournamentMatchRepository from "~/features/tournament-match/TournamentMatchRepository.server";
 import { readQuery } from "~/utils/Test";
 import * as queries from "./broadcast-cast-queries";
 
@@ -11,6 +14,7 @@ const broadcastLanding = (tournamentId: number) =>
 	});
 
 const users = UserFactory.pool();
+const players = UserFactory.pool();
 const organizerId = () => users.id(1);
 const outsiderId = () => users.id(2);
 
@@ -117,6 +121,41 @@ describe("broadcastChatRooms", () => {
 		);
 
 		expect(rooms).toEqual([]);
+	});
+
+	test("gives a producer the rooms of the broadcast and of the match on stream", async () => {
+		const { id } = await TournamentFactory.create(
+			{ authorId: organizerId() },
+			{ castAccounts: CAST_ACCOUNTS },
+		);
+		await players.create(8);
+		for (const memberUserIds of [players.ids(4), players.ids(8).slice(4)]) {
+			await TournamentTeamFactory.create(
+				{ tournamentId: id, memberUserIds },
+				{ isCheckedIn: true },
+			);
+		}
+		const [{ id: matchId }] = await TournamentFactory.startBracket(id);
+		await TournamentFactory.castMatch({
+			tournamentId: id,
+			matchId,
+			twitchAccount: CAST_ACCOUNTS[0].account,
+		});
+
+		const rooms = await readQuery(
+			() => queries.broadcastChatRooms(String(id), "first"),
+			{ user: organizerId() },
+		);
+
+		const broadcast = await BroadcastRepository.findByChannel({
+			tournamentId: id,
+			channel: CAST_ACCOUNTS[0],
+		});
+		const match = await TournamentMatchRepository.findMatchById(matchId);
+		expect(rooms.map((entry) => entry.room.id)).toEqual([
+			broadcast?.chatRoomId,
+			match?.chatRoomId,
+		]);
 	});
 });
 
