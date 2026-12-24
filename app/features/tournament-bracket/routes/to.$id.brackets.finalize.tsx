@@ -1,7 +1,14 @@
 import { type RouteProps, useLocation } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
 import * as R from "remeda";
-import { createMemo, createSignal, createUniqueId, For } from "solid-js";
+import {
+	createMemo,
+	createSignal,
+	createUniqueId,
+	For,
+	Loading,
+	lazy,
+} from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { Badge } from "~/components/Badge";
 import { Divider } from "~/components/Divider";
@@ -19,7 +26,6 @@ import {
 	validateBadgeReceivers,
 	validateTrophyReceiver,
 } from "~/features/tournament-bracket/tournament-bracket-utils";
-import { Trophy } from "~/features/trophies/components/Trophy";
 import { ParticipationPill } from "~/features/user-page/components/ParticipationPill";
 import { createSeededSignal } from "~/hooks/seeded-signal";
 import { useTranslation } from "~/modules/i18n/useTranslation";
@@ -29,6 +35,11 @@ import {
 	tournamentFinalize,
 } from "../api/tournament-bracket-queries";
 import { useBracketsPage } from "../brackets-page-context";
+import styles from "./to.$id.brackets.finalize.module.css";
+
+const Trophy = lazy(() => import("~/features/trophies/components/Trophy"), {
+	export: "Trophy",
+});
 
 export default function TournamentFinalizePage(
 	props: RouteProps<"/to/:id/brackets/finalize">,
@@ -367,7 +378,11 @@ function NewTrophyReceiversSelector(props: {
 
 	return (
 		<div class="stack md">
-			<Trophy model={props.trophy.model} />
+			<Loading
+				fallback={<div class={styles.trophyPlaceholder} aria-busy="true" />}
+			>
+				<Trophy model={props.trophy.model} />
+			</Loading>
 			<For
 				each={props.winnerStandings}
 				keyed={(standing) => standing.tournamentTeamId}
