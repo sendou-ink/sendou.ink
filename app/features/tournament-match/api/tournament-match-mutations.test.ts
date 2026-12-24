@@ -626,6 +626,9 @@ describe("undoReportScore", () => {
 		const res = await undoReportScore({ position: 0, user: poolCaptainId() });
 
 		expect(revalidatedQueries(res)).toContain(
+			queries.tournamentMatchDetails.key,
+		);
+		expect(revalidatedQueries(res)).not.toContain(
 			tournamentQueries.tournamentBracketsState.key,
 		);
 		expect((await loadMatch(pageMatch())).results).toHaveLength(0);

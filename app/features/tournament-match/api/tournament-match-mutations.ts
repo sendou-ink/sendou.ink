@@ -279,12 +279,7 @@ export const undoReportScore = defineMutation(
 				},
 			);
 
-			return reload({
-				revalidate: [
-					...SET_KEYS,
-					tournamentQueries.tournamentBracketsState.key,
-				],
-			});
+			return reload({ revalidate: SET_KEYS });
 		}),
 );
 

@@ -34,7 +34,6 @@ describe("BracketMapListDialog", () => {
 					value={{
 						bracketExpanded: () => true,
 						setBracketExpanded: vi.fn(),
-						friendCodes: () => undefined,
 						preparedMaps: () => undefined,
 						vods: () => [],
 					}}

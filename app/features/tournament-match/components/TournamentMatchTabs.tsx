@@ -182,7 +182,9 @@ function BothTeamsTabs(props: {
 						<MatchNotesTab
 							stageId={currentMap().stageId}
 							// the tab is only shown while the stage has notes
-							onDeleted={() => void revalidate(queries.tournamentMatch.key)}
+							onDeleted={() =>
+								void revalidate(queries.tournamentMatchDetails.key)
+							}
 						/>
 					)}
 				</Show>
