@@ -72,7 +72,8 @@ export default function TournamentLayout(
 							vods: () => data().vods ?? [],
 						}}
 					>
-						{props.children}
+						{/* a page the server left out, the tournament missing, can't hydrate */}
+						{tournament() ? props.children : null}
 					</TournamentLayoutContext>
 				</TournamentProvider>
 			</div>

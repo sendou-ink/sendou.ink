@@ -162,7 +162,7 @@ export default function EditWidgetsPage() {
 	return (
 		<WidgetsFormContext value={data}>
 			<Show
-				when={isHydrated()}
+				when={data() && isHydrated()}
 				fallback={
 					<div class={styles.container}>
 						<SubPageHeader

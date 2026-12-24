@@ -99,7 +99,8 @@ export default function TranslateLanguageLayout(
 					},
 				}}
 			>
-				{props.children}
+				{/* a page the server left out, the language unknown, can't hydrate */}
+				{translatable() ? props.children : null}
 			</TranslateLanguageContext>
 		</Main>
 	);
