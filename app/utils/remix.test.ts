@@ -5,10 +5,10 @@ import { DEFAULT_OG_IMAGE } from "./urls";
 const location = { pathname: "/to/1/brackets" };
 
 const contentOf = (tags: ReturnType<typeof metaTags>, property: string) =>
-	tags.find((tag) => "property" in tag && tag.property === property)?.content;
+	tags.find((tag) => tag.props.property === property)?.props.content;
 
 const twitterCardOf = (tags: ReturnType<typeof metaTags>) =>
-	tags.find((tag) => "name" in tag && tag.name === "twitter:card")?.content;
+	tags.find((tag) => tag.props.name === "twitter:card")?.props.content;
 
 const imageUrl = "https://cdn.example.com/img/preview.png";
 

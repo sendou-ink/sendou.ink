@@ -200,7 +200,6 @@ export const config = {
 		default: [DEFAULT_LANGUAGE],
 	},
 	defaultNS: "common",
-	react: { useSuspense: false },
 	interpolation: {
 		escapeValue: false,
 	},

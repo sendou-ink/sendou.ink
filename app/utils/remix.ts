@@ -90,102 +90,66 @@ export function ogPageImage(page: OgImagePage): OpenGraphImage {
 	return { url: ogImageUrl(page), dimensions: OG_IMAGE_DIMENSIONS };
 }
 
-export function metaTitle(args: Pick<MetaTagsArgs, "title" | "ogTitle">) {
+export function metaTitle(
+	args: Pick<MetaTagsArgs, "title" | "ogTitle">,
+): HeadTag[] {
+	const title =
+		args.title === "sendou.ink" ? args.title : `${args.title} | sendou.ink`;
+
 	return [
-		{
-			title:
-				args.title === "sendou.ink" ? args.title : `${args.title} | sendou.ink`,
-		},
-		{
-			property: "og:title",
-			content: args.ogTitle ?? args.title,
-		},
+		{ tag: "title", props: { children: title } },
+		propertyTag("og:title", args.ogTitle ?? args.title),
 	];
 }
 
-export function metaTags(args: MetaTagsArgs) {
+export function metaTags(args: MetaTagsArgs): HeadTag[] {
 	const image = args.image ?? {
 		url: DEFAULT_OG_IMAGE,
 		dimensions: OG_IMAGE_DIMENSIONS,
 	};
 
-	const truncatedDescription = args.description
+	const description = args.description
 		? truncateBySentence(args.description, 300)
 		: null;
 
-	const result = [
+	return [
 		...metaTitle(args),
-		args.description
-			? {
-					name: "description",
-					content: truncatedDescription,
-				}
-			: null,
-		args.description
-			? {
-					property: "og:description",
-					content: truncatedDescription,
-				}
-			: null,
-		{
-			property: "og:site_name",
-			content: "sendou.ink",
-		},
-		{
-			property: "og:type",
-			content: "website",
-		},
-		{
-			property: "og:url",
-			content: `${SENDOU_INK_BASE_URL}${args.url ?? args.location.pathname}`,
-		},
-		{
-			property: "og:image",
-			content: image.url,
-		},
-		{
-			name: "twitter:card",
-			content: isLargeImage(image) ? "summary_large_image" : "summary",
-		},
-	].filter((val) => val !== null);
+		...(description
+			? [
+					nameTag("description", description),
+					propertyTag("og:description", description),
+				]
+			: []),
+		propertyTag("og:site_name", "sendou.ink"),
+		propertyTag("og:type", "website"),
+		propertyTag(
+			"og:url",
+			`${SENDOU_INK_BASE_URL}${args.url ?? args.location.pathname}`,
+		),
+		propertyTag("og:image", image.url),
+		nameTag(
+			"twitter:card",
+			isLargeImage(image) ? "summary_large_image" : "summary",
+		),
+		...(image.dimensions
+			? [
+					propertyTag("og:image:width", String(image.dimensions.width)),
+					propertyTag("og:image:height", String(image.dimensions.height)),
+				]
+			: []),
+	];
+}
 
-	if (image.dimensions) {
-		result.push({
-			property: "og:image:width",
-			content: String(image.dimensions.width),
-		});
+function nameTag(name: string, content: string): HeadTag {
+	return { tag: "meta", props: { name, content } };
+}
 
-		result.push({
-			property: "og:image:height",
-			content: String(image.dimensions.height),
-		});
-	}
-
-	return result;
+function propertyTag(property: string, content: string): HeadTag {
+	return { tag: "meta", props: { property, content } };
 }
 
 function isLargeImage(image: OpenGraphImage) {
 	if (!image.dimensions) return true;
 
 	return image.dimensions.width >= LARGE_IMAGE_MIN_WIDTH;
-}
-
-// xxx: seems like we can get rid of this?
-/** Meta descriptors (`{ title }`, `{ name, content }`, `{ property, content }`) as Solid head tags; `tagName` descriptors are dropped. */
-export function metaTagsToHeadTags(
-	descriptors: Array<Record<string, unknown>>,
-): HeadTag[] {
-	return descriptors.flatMap((descriptor): HeadTag[] => {
-		if ("title" in descriptor) {
-			return [{ tag: "title", props: { children: String(descriptor.title) } }];
-		}
-		if ("tagName" in descriptor) return [];
-
-		const props: Record<string, string> = {};
-		for (const key of ["name", "property", "content"] as const) {
-			if (typeof descriptor[key] === "string") props[key] = descriptor[key];
-		}
-
-		return [{ tag: "meta", props }];
-	});
 }

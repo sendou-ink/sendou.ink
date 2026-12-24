@@ -2,7 +2,7 @@ import * as R from "remeda";
 import { createMemo, createSignal, For, onSettled } from "solid-js";
 import { ArrowDown, Check } from "~/components/icons/lucide";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { useVirtualizer } from "~/modules/virtualizer/react";
+import { useVirtualizer } from "~/modules/virtualizer/useVirtualizer";
 import { useChatAutoScroll } from "../chat-hooks";
 import type { ClientChatMessage } from "../chat-types";
 import * as LogLayout from "../core/LogLayout";

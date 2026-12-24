@@ -1,6 +1,6 @@
 import { useLocation } from "@solidjs/router";
 import { useHead } from "@solidjs/web";
-import { type MetaTagsArgs, metaTags, metaTagsToHeadTags } from "~/utils/remix";
+import { type MetaTagsArgs, metaTags } from "~/utils/remix";
 
 /**
  * The page's title and meta tags (description, Open Graph, Twitter card) of {@link metaTags}, following
@@ -11,8 +11,6 @@ export function useMetaTags(args: () => Omit<MetaTagsArgs, "location">) {
 	const location = useLocation();
 
 	useHead(() =>
-		metaTagsToHeadTags(
-			metaTags({ ...args(), location: { pathname: location.pathname } }),
-		),
+		metaTags({ ...args(), location: { pathname: location.pathname } }),
 	);
 }

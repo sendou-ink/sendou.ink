@@ -15,7 +15,7 @@ import { useFormatDistanceToNow } from "~/hooks/intl/useFormatDistanceToNow";
 import { useAutoRerender } from "~/hooks/useAutoRerender";
 import { useHydrated } from "~/hooks/useHydrated";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { metaTagsToHeadTags, metaTitle } from "~/utils/remix";
+import { metaTitle } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { tournamentStationsDisplayPage } from "~/utils/urls";
 import {
@@ -44,11 +44,7 @@ export default function TournamentStationsDisplayPage(
 ) {
 	const data = createMemo(() => tournamentStationsDisplay(props.params.id));
 
-	useHead(() =>
-		metaTagsToHeadTags(
-			metaTitle({ title: `Stations · ${data().tournamentName}` }),
-		),
-	);
+	useHead(() => metaTitle({ title: `Stations · ${data().tournamentName}` }));
 
 	useStationsDisplayStream(() => ({
 		tournamentId: data().tournamentId,
