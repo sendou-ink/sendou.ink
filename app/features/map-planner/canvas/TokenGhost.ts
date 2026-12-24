@@ -4,8 +4,9 @@
  * its own drawing the token with `TokenLook`, at the zoom of the map, so it
  * has exactly the pixels the token will have once dropped.
  */
-import Konva from "konva";
+
 import type { PlanPlayer, Point } from "../core/PlanDocument";
+import * as Konva from "./Konva";
 import * as TokenLook from "./TokenLook";
 
 const GHOST_Z_INDEX = "1000";

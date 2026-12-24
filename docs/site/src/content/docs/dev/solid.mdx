@@ -23,6 +23,7 @@ Dev builds print reactivity defects and hydration problems to the console as `[C
 - **No `cloneElement` or `Children`**: use context, a render prop or `children()`. An overlay hands its trigger the attributes it needs through `TriggerContext` (see [overlays.md](/dev/overlays/#triggers)).
 - **Refs**: `let el!: HTMLDivElement` with `ref={el}`, or `ref={(el) => …}` for DOM wiring. A component forwarding a ref takes a `ref` prop. Mutable instance values are plain `let`s.
 - **Lazy components**: `lazy(() => import("./X"), { export: "X" })` for a named export. The `.then((m) => ({ default: m.X }))` form breaks the hydration of a server-rendered lazy component.
+- **Browser-only components** (a canvas, an editor): `clientOnly(() => import("./X"), { export: "X" })` of `@solidjs/web`, with what the server renders as its `fallback` prop (`routes/plans.tsx`). Its chunks are preloaded from the document, where a `lazy()` behind `useHydrated()` only starts loading them after the hydration.
 - **Portals**: `<Portal>` throws on the server. Render it only after hydration (`<Show when={hydrated()}>`) or from client-only state.
 
 ### JSX

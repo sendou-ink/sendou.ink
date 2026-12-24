@@ -3,7 +3,7 @@
  * ringed in their team's colour. Dragged like tokens, one undo step per drag; a right
  * click or a long press opens the marker's context menu. Plain Konva, no React.
  */
-import Konva from "konva";
+
 import { specialWeaponImageUrl, subWeaponImageUrl } from "~/utils/urls";
 import * as PlanCommands from "../core/PlanCommands";
 import {
@@ -15,6 +15,7 @@ import {
 } from "../core/PlanDocument";
 import type { PlanEditor } from "../core/PlanEditor";
 import * as PlanKit from "../core/PlanKit";
+import * as Konva from "./Konva";
 import * as LongPress from "./LongPress";
 import * as TokenLook from "./TokenLook";
 
@@ -166,7 +167,15 @@ export function create({
 		}
 	};
 
-	const unsubscribe = editor.subscribe(({ document }) => render(document));
+	const unsubscribe = editor.subscribe(({ document, previous }) => {
+		if (
+			document.markers !== previous.markers ||
+			document.slots !== previous.slots ||
+			document.teams !== previous.teams
+		) {
+			render(document);
+		}
+	});
 	render();
 
 	return {

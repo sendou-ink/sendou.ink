@@ -9,7 +9,7 @@
  * when a count is first needed. It also tells the count at a single spot, for
  * a Rainmaker dropped on the map. Plain Konva and DOM, no React.
  */
-import Konva from "konva";
+
 import * as MapMarks from "../core/MapMarks";
 import type * as MapProjection from "../core/MapProjection";
 import * as MapRainmaker from "../core/MapRainmaker";
@@ -19,6 +19,7 @@ import * as PlanMap from "../core/PlanMap";
 import { plannerRainmakerCountsUrl } from "../plans-urls";
 import type { BoardView } from "./BoardView";
 import { TEXT_FONT_FAMILY, TEXT_FONT_WEIGHT } from "./DrawingLook";
+import * as Konva from "./Konva";
 
 /** The number is written on every pixel this many apart, in map pixels. */
 const LABEL_STEP = 48;

@@ -1,5 +1,5 @@
-import { createMemo, Loading, lazy, Show } from "solid-js";
-import { useHydrated } from "~/hooks/useHydrated";
+import { clientOnly } from "@solidjs/web";
+import { createMemo } from "solid-js";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
@@ -16,14 +16,13 @@ export const handle: SendouRouteHandle = {
 	}),
 };
 
-const MapPlanner = lazy(
+const MapPlanner = clientOnly(
 	() => import("~/features/map-planner/components/MapPlanner"),
 	{ export: "MapPlanner" },
 );
 
 export default function MapPlannerPage() {
 	const noteTeams = createMemo(() => queries.mapNoteTeams());
-	const isHydrated = useHydrated();
 
 	useMetaTags(() => ({
 		title: "Map Planner",
@@ -33,11 +32,5 @@ export default function MapPlannerPage() {
 		image: ogPageImage("plans"),
 	}));
 
-	return (
-		<Show when={isHydrated()} fallback={<PlannerFrame />}>
-			<Loading fallback={<PlannerFrame />}>
-				<MapPlanner noteTeams={noteTeams()} />
-			</Loading>
-		</Show>
-	);
+	return <MapPlanner noteTeams={noteTeams()} fallback={<PlannerFrame />} />;
 }

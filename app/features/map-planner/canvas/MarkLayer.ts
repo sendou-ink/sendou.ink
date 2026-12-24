@@ -9,7 +9,7 @@
  * `MapMarks`'s to say; the spawner's picture is `../spawner.png`, made from
  * the game's model. Plain Konva and DOM, no React.
  */
-import Konva from "konva";
+
 import * as R from "remeda";
 import * as MapMarks from "../core/MapMarks";
 import type { Projection } from "../core/MapProjection";
@@ -22,6 +22,7 @@ import {
 import type * as PlanMap from "../core/PlanMap";
 import spawnerUrl from "../spawner.png";
 import type { BoardView } from "./BoardView";
+import * as Konva from "./Konva";
 
 /** Neighbouring pieces of a solid are drawn this much over each other, in map pixels, so no seam shows between them. */
 const SEAM_OVERLAP = 0.4;

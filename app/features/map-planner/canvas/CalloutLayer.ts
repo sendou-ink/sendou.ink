@@ -4,11 +4,12 @@
  * growing with the zoom between a smallest and a largest size on screen.
  * Loads a stage's callouts when they are first shown. Plain Konva, no React.
  */
-import Konva from "konva";
+
 import type { StageId } from "~/modules/in-game-lists/types";
 import * as PlanCallouts from "../core/PlanCallouts";
 import type { PlanEditor } from "../core/PlanEditor";
 import { TEXT_FONT_FAMILY, TEXT_FONT_WEIGHT } from "./DrawingLook";
+import * as Konva from "./Konva";
 
 /** Font size in map coordinates, and the screen sizes it stays between whatever the zoom. */
 const FONT_SIZE = 13;

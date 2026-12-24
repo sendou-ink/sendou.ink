@@ -5,7 +5,7 @@
  * tabs has on the map fades in or out, and at its end a token's new state is
  * slapped on. Plain Konva, no React.
  */
-import Konva from "konva";
+
 import * as PlanCommands from "../core/PlanCommands";
 import {
 	type PlanDocument,
@@ -18,6 +18,7 @@ import {
 import type { PlanEditor } from "../core/PlanEditor";
 import * as PlanSelection from "../core/PlanSelection";
 import type { BoardView } from "./BoardView";
+import * as Konva from "./Konva";
 import * as LongPress from "./LongPress";
 import * as TokenLook from "./TokenLook";
 

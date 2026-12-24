@@ -6,13 +6,14 @@
  * with its anchor shaded in it. During a tab switch a zone changing hands
  * fades from one look to the other. Plain Konva and DOM, no React.
  */
-import Konva from "konva";
+
 import type { PlanDocument, Point } from "../core/PlanDocument";
 import * as PlanGeometry from "../core/PlanGeometry";
 import type * as PlanMap from "../core/PlanMap";
 import { plannerZoneHatchingUrl } from "../plans-urls";
 import anchorUrl from "../zone-anchor.png";
 import type { BoardView } from "./BoardView";
+import * as Konva from "./Konva";
 
 /** The hatching of a zone nobody controls: the neutral colour of the game's captures. */
 const NEUTRAL_COLOR = "#c44abe";

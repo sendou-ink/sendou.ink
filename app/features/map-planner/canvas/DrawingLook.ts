@@ -5,7 +5,7 @@
  * the contrasting colour so they read on any part of the map. Shared by the
  * drawing layer and the text editor. Plain Konva, no React.
  */
-import Konva from "konva";
+
 import * as PlanArrows from "../core/PlanArrows";
 import type {
 	DrawingSize,
@@ -15,6 +15,7 @@ import type {
 	TextDrawing,
 } from "../core/PlanDocument";
 import * as PlanGeometry from "../core/PlanGeometry";
+import * as Konva from "./Konva";
 
 const STROKE_WIDTHS: Record<DrawingSize, number> = { S: 4, M: 8, L: 14 };
 const FONT_SIZES: Record<DrawingSize, number> = { S: 28, M: 40, L: 64 };

@@ -8,7 +8,7 @@
  * token from big to its size. Shared by the token layer and the ghost dragged
  * onto the map, so both draw exactly the same pixels. Plain Konva, no React.
  */
-import Konva from "konva";
+
 import {
 	outlinedMainWeaponImageUrl,
 	specialWeaponImageUrl,
@@ -17,6 +17,7 @@ import { type PlanPlayer, TOKEN_RADIUS } from "../core/PlanDocument";
 import * as PlanKit from "../core/PlanKit";
 import { plannerRainmakerUrl } from "../plans-urls";
 import anchorUrl from "../zone-anchor.png";
+import * as Konva from "./Konva";
 
 /** Width and height of a token's weapon image in map coordinates. */
 const TOKEN_IMAGE_SIZE = 56;
@@ -374,7 +375,7 @@ function showImage(
 
 	node.image(image);
 	const filters = [
-		...(isDead ? [Konva.Filters.Grayscale] : []),
+		...(isDead ? [Konva.Grayscale] : []),
 		...(isEnemy ? [enemyTint] : []),
 	];
 	node.filters(filters);

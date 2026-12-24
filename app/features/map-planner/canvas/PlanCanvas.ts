@@ -6,7 +6,7 @@
  * edges) and hands every other press to the drawing tool in hand. A switch
  * between tabs on the same map is animated (see `BoardView`).
  */
-import Konva from "konva";
+
 import * as R from "remeda";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import { stageMinimapImageUrlWithEnding } from "~/utils/urls";
@@ -38,6 +38,7 @@ import * as DrawingLayer from "./DrawingLayer";
 import * as DrawingTools from "./DrawingTools";
 import * as Hotkeys from "./Hotkeys";
 import * as InkLayer from "./InkLayer";
+import * as Konva from "./Konva";
 import * as LongPress from "./LongPress";
 import * as MarkerLayer from "./MarkerLayer";
 import * as MarkLayer from "./MarkLayer";
@@ -152,59 +153,52 @@ export function create({
 		container.style.pointerEvents = "none";
 		stage.listening(false);
 	}
-	const mapLayer = new Konva.Layer({ listening: false });
-	const mapImage = new Konva.Image({ image: undefined });
-	mapLayer.add(mapImage);
-	const inkLayer = new Konva.Layer({ listening: false });
-	/** Over the ink, so the objective's state always shows. */
-	const objectiveLayer = new Konva.Layer();
+	// every layer is a canvas of its own to clear, draw and composite, so only what changes apart gets one
+	/** The map, the ink on it and the objective, over the ink so its state always shows. */
+	const boardLayer = new Konva.Layer();
+	const mapImage = new Konva.Image({ image: undefined, listening: false });
+	boardLayer.add(mapImage);
 	const drawingLayer = new Konva.Layer();
 	/** Radii, markers and tokens, in this order. Only markers and tokens listen. */
 	const pieceLayer = new Konva.Layer();
-	const calloutLayer = new Konva.Layer({ listening: false });
-	/** What the tools show over everything: the selection and its handles. */
+	/** The callouts and {@link toolOverlay}. */
 	const overlayLayer = new Konva.Layer();
-	stage.add(
-		mapLayer,
-		inkLayer,
-		objectiveLayer,
-		drawingLayer,
-		pieceLayer,
-		calloutLayer,
-		overlayLayer,
-	);
+	stage.add(boardLayer, drawingLayer, pieceLayer, overlayLayer);
 	const view = BoardView.create({
 		editor,
 		isAnimated: () =>
 			!window.matchMedia("(prefers-reduced-motion: reduce)").matches,
 	});
-	const callouts = CalloutLayer.create({ parent: calloutLayer, editor });
-	const zones = ZoneLayer.create({ parent: objectiveLayer, view });
+	const callouts = CalloutLayer.create({ parent: overlayLayer, editor });
+	/** What the tools show over everything: the selection, its handles and the ink brush. */
+	const toolOverlay = new Konva.Group();
+	overlayLayer.add(toolOverlay);
+	const ink = InkLayer.create({
+		parent: boardLayer,
+		overlay: toolOverlay,
+		editor,
+		view,
+	});
+	const zones = ZoneLayer.create({ parent: boardLayer, view });
 	const rainmakerCount = RainmakerCountLayer.create({
-		parent: objectiveLayer,
+		parent: boardLayer,
 		view,
 		onCountsLoaded: () => rainmaker.refresh(),
 	});
-	const clams = ClamLayer.create({ parent: objectiveLayer, view });
-	const marks = MarkLayer.create({ parent: objectiveLayer, view });
+	const clams = ClamLayer.create({ parent: boardLayer, view });
+	const marks = MarkLayer.create({ parent: boardLayer, view });
 	const tower = TowerLayer.create({
-		parent: objectiveLayer,
+		parent: boardLayer,
 		editor,
 		view,
 		canGrab: () => canGrabPieces(),
 	});
 	const rainmaker = RainmakerLayer.create({
-		parent: objectiveLayer,
+		parent: boardLayer,
 		editor,
 		view,
 		canGrab: () => canGrabPieces(),
 		countsAt: rainmakerCount.countsAt,
-	});
-	const ink = InkLayer.create({
-		parent: inkLayer,
-		overlay: overlayLayer,
-		editor,
-		view,
 	});
 
 	let mapKey = PlanMap.keyOfPlan(editor.getDocument());
@@ -347,7 +341,7 @@ export function create({
 	const drawingArea = () => PlanCamera.drawingArea(viewport());
 	drawings = DrawingLayer.create({
 		parent: drawingLayer,
-		overlay: overlayLayer,
+		overlay: toolOverlay,
 		editor,
 		selection,
 		drawingArea,
@@ -390,7 +384,7 @@ export function create({
 						if (
 							drawings?.isOnHandle(point) ||
 							pieceLayer.getIntersection({ x, y }) !== null ||
-							objectiveLayer.getIntersection({ x, y }) !== null
+							boardLayer.getIntersection({ x, y }) !== null
 						) {
 							return null;
 						}
@@ -704,7 +698,7 @@ export function create({
 				PlanMap.boundsOf(mapKey),
 				drawings?.extent() ?? null,
 			);
-			overlayLayer.visible(false);
+			toolOverlay.visible(false);
 			stage.scale({ x: 1, y: 1 });
 			stage.position({ x: -bounds.x, y: -bounds.y });
 			let image: HTMLCanvasElement;
@@ -719,7 +713,7 @@ export function create({
 			} finally {
 				stage.scale({ x: camera.scale, y: camera.scale });
 				stage.position({ x: camera.x, y: camera.y });
-				overlayLayer.visible(true);
+				toolOverlay.visible(true);
 			}
 
 			return new Promise((resolve, reject) =>

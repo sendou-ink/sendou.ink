@@ -4,13 +4,14 @@
  * brush's outline under the pointer while the ink tool is in hand. During a tab switch the view hands it the ink on its way
  * from one tab's to the other's. Plain Konva, no React.
  */
-import Konva from "konva";
+
 import type { InkCell, PlanDocument, Point } from "../core/PlanDocument";
 import type { PlanEditor } from "../core/PlanEditor";
 import type * as PlanGeometry from "../core/PlanGeometry";
 import * as PlanInk from "../core/PlanInk";
 import type { BoardView } from "./BoardView";
 import * as Color from "./Color";
+import * as Konva from "./Konva";
 
 const FILL_ALPHA = 0.5;
 const EDGE_ALPHA = 0.9;
@@ -48,7 +49,7 @@ export function create({
 	view,
 }: {
 	parent: Konva.Layer;
-	overlay: Konva.Layer;
+	overlay: Konva.Container;
 	editor: PlanEditor;
 	view: BoardView;
 }): InkLayer {
@@ -199,10 +200,7 @@ export function create({
 		mask: () => mask,
 		showBrush: (center, value = 0) => {
 			if (!center) {
-				if (brush.visible()) {
-					brush.visible(false);
-					overlay.batchDraw();
-				}
+				brush.visible(false);
 				return;
 			}
 
@@ -215,7 +213,6 @@ export function create({
 				fill: color ? Color.withAlpha(color, BRUSH_FILL_ALPHA) : undefined,
 				dash: color ? undefined : [6, 4],
 			});
-			overlay.batchDraw();
 		},
 		destroy: () => {
 			unsubscribe();

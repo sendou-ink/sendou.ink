@@ -7,7 +7,7 @@
  * redrawn as the pieces move. Answers what is under a point or inside a box
  * for the tools. Plain Konva, no React.
  */
-import Konva from "konva";
+
 import * as R from "remeda";
 import * as PlanArrows from "../core/PlanArrows";
 import * as PlanCommands from "../core/PlanCommands";
@@ -22,6 +22,7 @@ import type { PlanEditor } from "../core/PlanEditor";
 import * as PlanGeometry from "../core/PlanGeometry";
 import * as PlanSelection from "../core/PlanSelection";
 import * as DrawingLook from "./DrawingLook";
+import * as Konva from "./Konva";
 
 /** How far from a drawing's line a pointer still hits it, in screen pixels. */
 const HIT_SLOP = 6;
@@ -66,7 +67,7 @@ export interface DrawingLayer {
 }
 
 /**
- * Adds the drawings to `parent` and what shows and edits the selection to `overlay`, a layer
+ * Adds the drawings to `parent` and what shows and edits the selection to `overlay`, on a layer
  * above every other so its handles can always be grabbed.
  */
 export function create({
@@ -77,7 +78,7 @@ export function create({
 	drawingArea,
 }: {
 	parent: Konva.Layer;
-	overlay: Konva.Layer;
+	overlay: Konva.Container;
 	editor: PlanEditor;
 	selection: PlanSelection.PlanSelection;
 	/** Where drawings are kept, see `PlanCamera.drawingArea`. */
@@ -275,7 +276,8 @@ export function create({
 			transformer.nodes([]);
 		}
 
-		outlines.destroyChildren();
+		// destroying none would still redraw the layer, on every move of a dragged token
+		if (outlines.hasChildren()) outlines.destroyChildren();
 		if (resizable || withLineHandles) return;
 
 		const padding = SELECTION_OUTLINE.padding / zoom();
@@ -386,7 +388,7 @@ export function create({
 				? root.getClientRect({ relativeTo: parent })
 				: null,
 		isOnHandle: ([x, y]) => {
-			const shape = overlay.getIntersection({ x, y });
+			const shape = overlay.getLayer()?.getIntersection({ x, y });
 			const handleParent = shape?.getParent();
 			return handleParent === transformer || handleParent === lineHandles;
 		},

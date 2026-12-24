@@ -5,11 +5,12 @@
  * special is thrown or aimed and what a special does there.
  * Plain Konva, no React.
  */
-import Konva from "konva";
+
 import type { Point } from "../core/PlanDocument";
 import * as PlanReach from "../core/PlanReach";
 import type { BoardView } from "./BoardView";
 import * as Color from "./Color";
+import * as Konva from "./Konva";
 
 const FILL_ALPHA = { reach: 0.16, blast: 0.08 };
 const STROKE_ALPHA = 0.85;

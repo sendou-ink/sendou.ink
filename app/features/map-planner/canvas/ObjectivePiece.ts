@@ -4,10 +4,11 @@
  * with it, that team's count written over it. One undo step per drag; where
  * a drag may take it is its layer's to say. Plain Konva and DOM, no React.
  */
-import Konva from "konva";
+
 import type { Point } from "../core/PlanDocument";
 import type { PlanEditor } from "../core/PlanEditor";
 import { TEXT_FONT_FAMILY, TEXT_FONT_WEIGHT } from "./DrawingLook";
+import * as Konva from "./Konva";
 
 const LEFT_MOUSE_BUTTON = 0;
 /** Sizes in map pixels. */

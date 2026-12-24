@@ -7,7 +7,7 @@
  * glides along the track and a checkpoint cleared on one tab only fades. What
  * the counts are is `MapTower`'s to say. Plain Konva and DOM, no React.
  */
-import Konva from "konva";
+
 import * as R from "remeda";
 import * as MapProjection from "../core/MapProjection";
 import * as MapTower from "../core/MapTower";
@@ -17,6 +17,7 @@ import type { PlanEditor } from "../core/PlanEditor";
 import anchorUrl from "../zone-anchor.png";
 import type { BoardView } from "./BoardView";
 import { TEXT_FONT_FAMILY, TEXT_FONT_WEIGHT } from "./DrawingLook";
+import * as Konva from "./Konva";
 import * as ObjectivePiece from "./ObjectivePiece";
 
 /** The track: a light line on a dark one, widths in map pixels. */
