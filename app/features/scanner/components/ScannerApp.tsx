@@ -5,7 +5,7 @@
  * switch, so moving between views never stops them; only leaving the page
  * cancels a scan, while a capture keeps running until Stop.
  */
-import { createEffect, Match, onSettled, Switch } from "solid-js";
+import { createEffect, lazy, Match, onSettled, Switch } from "solid-js";
 import { useUser } from "~/features/auth/core/user";
 import { useSearchParam } from "~/modules/search-params/hooks";
 import { scannerSearchParams } from "../scanner-search-params";
@@ -18,14 +18,17 @@ import {
 	settleClipStore,
 	useLiveSession,
 } from "./live-session";
-import { MontageView } from "./MontageView";
-import { cancelMontageScan } from "./montage";
 import { PastSessionView } from "./PastSessionView";
 import styles from "./ScannerApp.module.css";
 import { ScreenshotPage } from "./ScreenshotPage";
 import { setUploadUser } from "./upload";
 import { VodView } from "./VodView";
 import { cancelVodScan } from "./vod-scan";
+
+const MontageView =
+	process.env.NODE_ENV === "development"
+		? lazy(() => import("./MontageView"), { export: "MontageView" })
+		: null;
 
 export function ScannerApp() {
 	const [view] = useSearchParam(scannerSearchParams, "view");
@@ -46,7 +49,9 @@ export function ScannerApp() {
 
 	// a file scan has no Cancel button: leaving the page is how it is stopped
 	onSettled(() => () => {
-		cancelMontageScan();
+		if (process.env.NODE_ENV === "development") {
+			void import("./montage").then((montage) => montage.cancelMontageScan());
+		}
 		cancelVodScan();
 	});
 
@@ -74,11 +79,11 @@ export function ScannerApp() {
 				<Match when={view() === "debug"}>
 					<ScreenshotPage />
 				</Match>
-				<Match
-					when={view() === "montage" && process.env.NODE_ENV === "development"}
-				>
-					<MontageView />
-				</Match>
+				{MontageView ? (
+					<Match when={view() === "montage"}>
+						<MontageView />
+					</Match>
+				) : null}
 			</Switch>
 		</div>
 	);
