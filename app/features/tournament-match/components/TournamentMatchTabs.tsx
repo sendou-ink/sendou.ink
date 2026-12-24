@@ -1,3 +1,4 @@
+import { revalidate } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
 import { createMemo, Show } from "solid-js";
 import {
@@ -177,7 +178,13 @@ function BothTeamsTabs(props: {
 			) : null}
 			{match.tabs().includes(TAB_KEYS.NOTES) ? (
 				<Show when={match.currentMap()}>
-					{(currentMap) => <MatchNotesTab stageId={currentMap().stageId} />}
+					{(currentMap) => (
+						<MatchNotesTab
+							stageId={currentMap().stageId}
+							// the tab is only shown while the stage has notes
+							onDeleted={() => void revalidate(queries.tournamentMatch.key)}
+						/>
+					)}
 				</Show>
 			) : null}
 			{match.tabs().includes(TAB_KEYS.ADMIN) ? (
