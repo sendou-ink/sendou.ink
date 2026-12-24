@@ -70,6 +70,7 @@ import { useKnownScrollPosition } from "./hooks/useKnownScrollPosition";
 import { useMetaTags } from "./hooks/useMetaTags";
 import { pendingMutations } from "./hooks/useMutation";
 import { useReloadOnStaleBuild } from "./hooks/useReloadOnNewDeploy";
+import { useReloadOnSameUrlLink } from "./hooks/useReloadOnSameUrlLink";
 import { ALWAYS_LOADED_NAMESPACES } from "./modules/i18n/config";
 import { languageSearchParams } from "./modules/i18n/i18n-search-params";
 import "./modules/i18n/request-locals";
@@ -124,6 +125,7 @@ export default function App() {
 function Root(props: { children: JSX.Element }) {
 	useDocumentNavigation(routes, resourcePatterns);
 	useDocumentLoadOnMissingChunk();
+	useReloadOnSameUrlLink();
 	useKnownScrollPosition();
 	const pickedLanguages = useLocationSearchParams(languageSearchParams);
 	const viewer = useRootQuery(() => rootQueries.viewer());
