@@ -51,6 +51,15 @@ export class CalendarPage {
 		return this.locators.tournamentCards.filter({ hasText: name });
 	}
 
+	/** The card of an event as the column of a day lists it, e.g. "Tuesday" (the browser's language being English). */
+	tournamentCardOn(weekday: string, name: string) {
+		return this.page
+			.getByTestId("day-column")
+			.filter({ hasText: weekday })
+			.getByTestId("tournament-card")
+			.filter({ hasText: name });
+	}
+
 	tentativeTierPill(tournamentName: string) {
 		return this.tournamentCard(tournamentName).getByTestId("tentative-tier");
 	}

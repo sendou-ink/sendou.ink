@@ -31,9 +31,12 @@ export function useUserIntlPreference() {
 	return {
 		language,
 		hourCycle: () => resolveHourCycle(user()?.preferences?.clockFormat),
-		/** `undefined` once hydrated: the browser's own zone */
+		/**
+		 * `undefined` once hydrated: the browser's own zone. UTC while unknown, so the server and the hydrating
+		 * browser group dates the same
+		 */
 		timeZone: () =>
-			hydrated() ? undefined : (serverIntl()?.timezone ?? undefined),
+			hydrated() ? undefined : (serverIntl()?.timezone ?? "UTC"),
 		isLoaded: () => hydrated() || Boolean(serverIntl()?.timezone),
 	};
 }

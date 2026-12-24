@@ -286,7 +286,10 @@ function DayEventsColumn(props: {
 	const eventTimesCollapsed = useCollapsableEvents(() => props.eventTimes);
 
 	return (
-		<div data-today-column={props.isToday ? "true" : undefined}>
+		<div
+			data-today-column={props.isToday ? "true" : undefined}
+			data-testid="day-column"
+		>
 			<DayHeader
 				date={props.date}
 				month={props.month}
