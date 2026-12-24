@@ -1,7 +1,7 @@
 import * as v from "valibot";
 import * as SearchParams from "~/modules/search-params/search-params";
 import { SP } from "~/modules/search-params/search-params";
-import { FEED_CATEGORIES } from "./feed-constants";
+import { FEED_CATEGORIES } from "./feed-categories";
 
 const FEED_TABS = [
 	"FRIENDS",

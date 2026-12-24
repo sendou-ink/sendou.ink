@@ -36,8 +36,8 @@ import * as mutations from "../api/feed-mutations";
 import type { FeedItem } from "../core/FeedItems.server";
 import type { FeedItemInteractions } from "../core/FeedPage.server";
 import type { ScoreBreakdown } from "../core/FeedRanking";
+import { FEED_CATEGORIES } from "../feed-categories";
 import {
-	FEED_CATEGORIES,
 	FEED_FEEDBACK_COMMENT_MAX_LENGTH,
 	FEED_FEEDBACK_KINDS,
 	FEED_ITEM_TYPES,
