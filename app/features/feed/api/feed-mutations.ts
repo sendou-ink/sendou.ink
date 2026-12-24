@@ -25,7 +25,9 @@ export const commentOnFeedItem = defineMutation(
 		await requireSendableCustomImages(contents);
 		await FeedCommentRepository.insert({ itemId, publicId, contents });
 
-		return reload({ revalidate: [queries.feedItem.key] });
+		return reload({
+			revalidate: [queries.feedPage.key, queries.feedItem.key],
+		});
 	},
 );
 
