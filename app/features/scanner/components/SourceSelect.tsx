@@ -8,7 +8,7 @@ import clsx from "clsx";
  * opening a select while it is still anonymous asks for the permission
  * right there. Both choices are remembered in localStorage.
  */
-import { createEffect, createSignal, For } from "solid-js";
+import { createEffect, createMemo, createSignal, For } from "solid-js";
 import {
 	audioInputFor,
 	inputsRevealed,
@@ -31,10 +31,11 @@ export function SourceSelect(props: { disabled?: boolean }) {
 	const [inputs, setInputs] = createSignal<MediaInputs>(NO_INPUTS);
 	const [revision, setRevision] = createSignal(0);
 
+	const status = createMemo(() => live().status);
 	// device enumeration is a browser API, not Solid state; a capture starting
 	// is what grants the permission that reveals the list
 	createEffect(
-		() => [live().status, revision()],
+		() => [status(), revision()],
 		() => {
 			let stale = false;
 			const load = () => {
