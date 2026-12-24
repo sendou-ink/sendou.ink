@@ -15,7 +15,6 @@ import * as SQGroupRepository from "~/features/sendouq/SQGroupRepository.server"
 import * as ReportedWeaponRepository from "~/features/sendouq-match/ReportedWeaponRepository.server";
 import * as TeamRepository from "~/features/team/TeamRepository.server";
 import { getViewerTimezone } from "~/features/timezone/timezone-context.server";
-import { tournamentLandingPage } from "~/features/tournament/tournament-urls";
 import type { Standing } from "~/features/tournament-bracket/core/Bracket";
 import type {
 	BracketDerivedMeta,
@@ -70,6 +69,7 @@ import {
 	getBracketProgressionLabel,
 	seedsByStartingBracket,
 } from "../tournament-utils";
+import { tournamentLandingPageOf } from "../tournament-utils.server";
 
 export type TournamentLayoutQueryData = Awaited<
 	ReturnType<typeof tournamentLayout>
@@ -170,21 +170,11 @@ export const TOURNAMENT_LAYOUT_KEYS = [
 	tournamentBracketsState.key,
 ];
 
-/** Where `/to/:id` leads, always a redirect (see `tournamentLandingPage`). */
+/** Where `/to/:id` leads, always a redirect (see `tournamentLandingPage`). A document request is redirected by `tournamentLandingMiddleware`. */
 export const tournamentLanding = query(async (tournamentId: string) => {
 	"use server";
 
-	const { tournament } = await tournamentFromParams(
-		{ id: tournamentId },
-		{ for: "view" },
-	);
-
-	throw redirect(
-		tournamentLandingPage({
-			tournamentId: tournament.ctx.id,
-			status: tournament.status,
-		}),
-	);
+	throw redirect(await tournamentLandingPageOf({ id: tournamentId }));
 }, "tournamentLanding");
 
 /**

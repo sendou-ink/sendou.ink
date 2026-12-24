@@ -134,7 +134,8 @@ function compiledPattern(pattern: string, asPrefix: boolean) {
 		.join("");
 
 	const compiled = {
-		regex: new RegExp(`^${source}${asPrefix ? "(?:/.*)?" : "/?"}$`),
+		// in any case, as the router matches
+		regex: new RegExp(`^${source}${asPrefix ? "(?:/.*)?" : "/?"}$`, "i"),
 		names,
 	};
 	compiledPatterns.set(cacheKey, compiled);

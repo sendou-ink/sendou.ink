@@ -27,6 +27,10 @@ const publicApi = async () => [
 	(await import("./features/api-public/api-auth-middleware.server"))
 		.apiAuthMiddleware,
 ];
+const tournamentLanding = async () => [
+	(await import("./features/tournament/tournament-landing-middleware.server"))
+		.tournamentLandingMiddleware,
+];
 const timezone = async () => [
 	(await import("./features/timezone/timezone-middleware.server"))
 		.timezoneMiddleware,
@@ -331,6 +335,7 @@ export const resourceRoutes: Record<ResourcePattern, ResourceRouteEntry> = {
  * overlays sets the document's language.
  */
 export const pageMiddleware: Record<string, () => Promise<unknown[]>> = {
+	"/to/:id": tournamentLanding,
 	"/to/:id/register": timezone,
 	"/u/:identifier": userPageRedirect,
 	"/u/:identifier/art": userPageRedirect,

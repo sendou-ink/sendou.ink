@@ -65,9 +65,11 @@ import { UnsavedChangesGuard } from "./form/UnsavedChangesGuard";
 import { ServerIntlProvider } from "./hooks/intl/ServerIntl";
 import { useDocumentLoadOnMissingChunk } from "./hooks/useDocumentLoadOnMissingChunk";
 import { useHydrated } from "./hooks/useHydrated";
+import { useKnownScrollPosition } from "./hooks/useKnownScrollPosition";
 import { useMetaTags } from "./hooks/useMetaTags";
 import { pendingMutations } from "./hooks/useMutation";
 import { useReloadOnStaleBuild } from "./hooks/useReloadOnNewDeploy";
+import { useReloadOnSameUrlLink } from "./hooks/useReloadOnSameUrlLink";
 import { ALWAYS_LOADED_NAMESPACES } from "./modules/i18n/config";
 import { languageSearchParams } from "./modules/i18n/i18n-search-params";
 import "./modules/i18n/request-locals";
@@ -112,7 +114,8 @@ NProgress.configure({ parent: `#${NPROGRESS_ANCHOR_ID}` });
 
 export const Router = createRouter({
 	routes,
-	preloadLinks: intentPreload(),
+	// long enough that a pointer passing over links loads none of them
+	preloadLinks: intentPreload({ delay: 75 }),
 });
 
 export default function App() {
@@ -122,6 +125,8 @@ export default function App() {
 function Root(props: { children: JSX.Element }) {
 	useDocumentNavigation(routes, resourcePatterns);
 	useDocumentLoadOnMissingChunk();
+	useReloadOnSameUrlLink();
+	useKnownScrollPosition();
 	const pickedLanguages = useLocationSearchParams(languageSearchParams);
 	const viewer = useRootQuery(() => rootQueries.viewer());
 	const sitePreferences = useRootQuery(() =>
@@ -162,17 +167,24 @@ function useRootQuery<T>(read: () => Promise<T>) {
 		return null;
 	});
 
-	return createMemo(() => {
+	return createMemo<T>((previous) => {
 		followPagePath();
+		const loaded = loadForPage(pagePath, read);
 
-		return loadForPage(pagePath, read);
+		// no error boundary is above the root queries: a refresh that fails keeps what is shown
+		return previous === undefined ? loaded : loaded.catch(() => previous);
 	});
 }
 
 /** The root error boundary: the error page in place of the routes when none of them has a boundary for what was thrown, or when no page matches. */
 function RootErrorBoundary(props: { children: JSX.Element }) {
 	const matches = useMatches();
-	const isNotFound = () => matches().some((match) => match.info?.notFound);
+	// the router matches no route at all, not even the catch-all, for a path with an empty segment (`/to//5`)
+	const isNotFound = () => {
+		const leaf = matches().at(-1);
+
+		return !leaf?.info || Boolean(leaf.info.notFound);
+	};
 
 	return (
 		<Show

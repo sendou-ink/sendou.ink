@@ -40,6 +40,12 @@ describe("matchPattern", () => {
 	});
 });
 
+describe("matchPattern casing", () => {
+	test("matches in any case, keeping the param's", () => {
+		expect(matchPattern("/to/:id/subs", "/To/AbC/Subs")).toEqual({ id: "AbC" });
+	});
+});
+
 describe("leafPatternMatch", () => {
 	test("picks the most specific pattern whatever their order", () => {
 		const patterns = ["*", "/to/:id", "/to/new"];

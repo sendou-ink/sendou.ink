@@ -13,6 +13,7 @@ import {
 import * as v from "valibot";
 import { RefreshCcw } from "~/components/icons/lucide";
 import { useUser } from "~/features/auth/core/user";
+import * as rootQueries from "~/features/layout/api/root-queries";
 import * as PersistedState from "~/modules/persisted-state/persisted-state";
 import * as Redirect from "~/modules/redirects/core/Redirect";
 import { getSessionId } from "~/utils/session-id";
@@ -42,14 +43,18 @@ export function Catcher(props: { error: unknown }) {
 
 	const errorStatus = createMemo(() => errorStatusOf(props.error));
 
-	// refresh user data so e.g. a removed cookie shows the prompt to log back in
+	// refresh what the layout shows of the user so e.g. a removed cookie shows the prompt to log back in
 	let hasRevalidated = false;
 	createEffect(errorStatus, (status) => {
 		if (status !== 401) return;
 		if (hasRevalidated) return;
 
 		hasRevalidated = true;
-		revalidate();
+		revalidate([
+			rootQueries.viewer.key,
+			rootQueries.layoutData.key,
+			rootQueries.chatRoomList.key,
+		]);
 	});
 
 	const isNetworkError = () =>

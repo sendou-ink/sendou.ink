@@ -487,7 +487,7 @@ function SiteTitle(props: { logoSeason: LogoSeason }) {
 
 			{hasBreadcrumbs() ? (
 				<>
-					<For each={breadcrumbs()} keyed={false}>
+					<For each={breadcrumbs()} keyed={(crumb) => crumb.href}>
 						{(crumb) => (
 							<>
 								<span class={styles.separator}>/</span>

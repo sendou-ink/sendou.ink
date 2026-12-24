@@ -62,7 +62,11 @@ export const resourceRoutesMiddleware: StartMiddleware = async (
 	return chain();
 };
 
-/** The resource route a path is served by, if any. */
+/**
+ * The resource route a path is served by, if any.
+ *
+ * @internal
+ */
 export function matchResourceRoute(pathname: string) {
 	const match = matchResourcePattern({
 		pathname,

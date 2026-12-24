@@ -8,6 +8,7 @@ import {
 	For,
 	Loading,
 	lazy,
+	Show,
 } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { Badge } from "~/components/Badge";
@@ -106,57 +107,59 @@ export default function TournamentFinalizePage(
 	const error = () => badgesError() ?? trophyError();
 
 	return (
-		<SendouDialog
-			isOpen
-			onCloseTo={bracketUrl()}
-			heading={t("tournament:actions.finalize")}
-		>
-			<FinalizeForm
-				error={error()}
-				isAssigningBadges={
-					!isAssignBadgesLaterSelected() &&
-					tournamentHasBadges() &&
-					!tournamentHasTrophy()
-				}
-				trophyReceiver={trophyReceiver()}
-				badgeReceivers={
-					!trophyReceiver() &&
-					tournamentHasBadges() &&
-					!isAssignBadgesLaterSelected()
-						? badgeReceivers()
-						: null
-				}
+		<Show when={data()}>
+			<SendouDialog
+				isOpen
+				onCloseTo={bracketUrl()}
+				heading={t("tournament:actions.finalize")}
 			>
-				{tournamentHasTrophy() &&
-				data().trophy &&
-				winnerStandings().length > 0 ? (
-					<NewTrophyReceiversSelector
-						trophy={data().trophy!}
-						winnerStandings={winnerStandings()}
-						trophyReceiverUserIds={trophyReceiverUserIds()}
-						setTrophyReceiverUserIds={setTrophyReceiverUserIds}
-					/>
-				) : tournamentHasBadges() ? (
-					<>
-						<SendouSwitch
-							isSelected={isAssignBadgesLaterSelected()}
-							onChange={setIsAssignBadgesLaterSelected}
-							data-testid="assign-badges-later-switch"
-						>
-							{t("tournament:actions.finalize.assignBadgesLater")}
-						</SendouSwitch>
-						{!isAssignBadgesLaterSelected() ? (
-							<NewBadgeReceiversSelector
-								badges={data().badges}
-								standings={data().standings}
-								badgeReceivers={badgeReceivers()}
-								setBadgeReceivers={setBadgeReceivers}
-							/>
-						) : null}
-					</>
-				) : null}
-			</FinalizeForm>
-		</SendouDialog>
+				<FinalizeForm
+					error={error()}
+					isAssigningBadges={
+						!isAssignBadgesLaterSelected() &&
+						tournamentHasBadges() &&
+						!tournamentHasTrophy()
+					}
+					trophyReceiver={trophyReceiver()}
+					badgeReceivers={
+						!trophyReceiver() &&
+						tournamentHasBadges() &&
+						!isAssignBadgesLaterSelected()
+							? badgeReceivers()
+							: null
+					}
+				>
+					{tournamentHasTrophy() &&
+					data().trophy &&
+					winnerStandings().length > 0 ? (
+						<NewTrophyReceiversSelector
+							trophy={data().trophy!}
+							winnerStandings={winnerStandings()}
+							trophyReceiverUserIds={trophyReceiverUserIds()}
+							setTrophyReceiverUserIds={setTrophyReceiverUserIds}
+						/>
+					) : tournamentHasBadges() ? (
+						<>
+							<SendouSwitch
+								isSelected={isAssignBadgesLaterSelected()}
+								onChange={setIsAssignBadgesLaterSelected}
+								data-testid="assign-badges-later-switch"
+							>
+								{t("tournament:actions.finalize.assignBadgesLater")}
+							</SendouSwitch>
+							{!isAssignBadgesLaterSelected() ? (
+								<NewBadgeReceiversSelector
+									badges={data().badges}
+									standings={data().standings}
+									badgeReceivers={badgeReceivers()}
+									setBadgeReceivers={setBadgeReceivers}
+								/>
+							) : null}
+						</>
+					) : null}
+				</FinalizeForm>
+			</SendouDialog>
+		</Show>
 	);
 }
 

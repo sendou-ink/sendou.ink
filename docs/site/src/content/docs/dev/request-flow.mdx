@@ -98,6 +98,7 @@ The docs site's Routes reference lists every route with the repository functions
 
 Every request, a page load, a server function call or a resource route, goes first through the middleware of [middleware.server.ts](https://github.com/sendou-ink/sendou.ink/blob/main/app/middleware.server.ts), in order:
 
+- `missingAssetMiddleware`: a build asset that is gone gets an empty 404 instead of the error page
 - `forwardedProtoMiddleware`: the scheme behind the TLS proxy, so redirects stay on `https`
 - `legacyReactClientMiddleware`: tabs still running the React Router client of before the move to Solid are told to load the document again
 - `cacheControlMiddleware`: responses are private unless a route says otherwise
