@@ -122,4 +122,21 @@ describe("POST /api/tournament/:id/teams/upsert", () => {
 			avatarImgId: before.avatarImgId,
 		});
 	});
+
+	test("refuses a token holder who doesn't organize the tournament", async () => {
+		const { player, tournament } = await namedPlayerTeam();
+
+		const response = await callHandler(POST, {
+			user: player.id,
+			params: { id: String(tournament.id) },
+			body: {
+				name: "New Team",
+				ownerUserId: player.id,
+				members: [{ userId: player.id }],
+			},
+		});
+
+		expect(response.status).toBe(400);
+		expect(await response.json()).toEqual({ error: "Not an organizer" });
+	});
 });

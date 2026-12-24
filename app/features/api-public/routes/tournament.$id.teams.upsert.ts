@@ -5,7 +5,10 @@ import * as TournamentTeamRepository from "~/features/tournament/TournamentTeamR
 import { TOURNAMENT } from "~/features/tournament/tournament-constants";
 import * as Registration from "~/features/tournament-admin/core/Registration.server";
 import { adminRegistrationFormSchemaServer } from "~/features/tournament-admin/tournament-admin-registration-schemas.server";
-import { tournamentFromParams } from "~/features/tournament-bracket/core/Tournament.server";
+import {
+	requireTournamentOrganizer,
+	tournamentFromParams,
+} from "~/features/tournament-bracket/core/Tournament.server";
 import { existingImage } from "~/form/image-field";
 import { fieldErrorsFromIssues, resolveImageFields } from "~/form/parse.server";
 import { defineHandler } from "~/modules/resource-routes/resource-route-handler.server";
@@ -63,8 +66,10 @@ export const POST = defineHandler(
 		return wrapActionForApi(async () => {
 			const { tournament, user } = await tournamentFromParams(
 				{ id: String(tournamentId) },
-				{ for: "organizer" },
+				{ for: "action" },
 			);
+			// not `for: "organizer"`: only this error toast maps to a 400
+			requireTournamentOrganizer(tournament, user);
 
 			// the admin registration form's submission, which may not change tournament names
 			const schema = adminRegistrationFormSchemaServer({ tournament });
