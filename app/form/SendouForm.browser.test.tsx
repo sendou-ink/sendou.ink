@@ -684,6 +684,36 @@ describe("SendouForm", () => {
 
 			await expect.element(screen.getByRole("switch")).toBeChecked();
 		});
+
+		test("follows every click while an auto submit waits for its answer", async () => {
+			const { promise: answer, resolve } = Promise.withResolvers<void>();
+			const mutation = vi.fn((..._args: unknown[]) => answer);
+			const screen = await render(() => (
+				<SendouForm
+					schema={TOGGLE}
+					mutation={formMutation<{ noScreen?: boolean }>(mutation)}
+					mode="autoSubmit"
+				>
+					<FormField name="noScreen" />
+				</SendouForm>
+			));
+			const switchElement = screen.getByRole("switch");
+			const label = screen
+				.getByText("[Accessibility] Avoid Splattercolor Screen")
+				.element();
+
+			await userEvent.click(label);
+			await expect.element(switchElement).toBeChecked();
+
+			await userEvent.click(label);
+			await expect.element(switchElement).not.toBeChecked();
+
+			resolve();
+			expect(mutation.mock.calls).toEqual([
+				[{ noScreen: true }],
+				[{ noScreen: false }],
+			]);
+		});
 	});
 
 	describe("radio group field", () => {

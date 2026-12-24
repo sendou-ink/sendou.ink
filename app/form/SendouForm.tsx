@@ -909,6 +909,8 @@ function createFormActions({
 		wallClocksToInstants(schema(), values, props.timeZone);
 
 	const submitValues = (values: Record<string, unknown>) => {
+		// without this the form's own writes join the mutation and only show once it has answered
+		flush();
 		setSubmitInFlight(true);
 		void submit(toInstants(values)).finally(() => setSubmitInFlight(false));
 	};
