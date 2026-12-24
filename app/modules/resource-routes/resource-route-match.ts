@@ -27,3 +27,28 @@ export function matchResourcePattern({
 
 	return resource;
 }
+
+/**
+ * Whether going from one path of the app to another has to load the document: the router has no page for a resource
+ * route, and a `bare` page doesn't share the layout the others render in.
+ */
+export function needsDocumentLoad({
+	from,
+	to,
+	resourcePatterns,
+	pagePatterns,
+	barePatterns,
+}: {
+	from: string;
+	to: string;
+	resourcePatterns: readonly string[];
+	pagePatterns: readonly string[];
+	barePatterns: readonly string[];
+}) {
+	if (matchResourcePattern({ pathname: to, resourcePatterns, pagePatterns })) {
+		return true;
+	}
+	if (from === to) return false;
+
+	return [from, to].some((path) => leafPatternMatch(barePatterns, path));
+}

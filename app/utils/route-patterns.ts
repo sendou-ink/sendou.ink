@@ -9,16 +9,22 @@ export interface PatternMatch {
 const compiledPatterns = new Map<string, { regex: RegExp; names: string[] }>();
 const sortedPatterns = new WeakMap<readonly string[], string[]>();
 
-/** The full patterns of every page route, the catch-all 404 route left out. */
-export function pagePatternsOf(routes: RouteDefinition[]): string[] {
+/** The full patterns of every page route or only the `bare` ones, the catch-all 404 route left out. */
+export function pagePatternsOf(
+	routes: RouteDefinition[],
+	{ bareOnly = false }: { bareOnly?: boolean } = {},
+): string[] {
 	return routes.flatMap((route) => {
 		const page = route.info?.page as
-			| { pattern: string; notFound?: boolean }
+			| { pattern: string; notFound?: boolean; bare?: boolean }
 			| undefined;
+		const isIncluded = page && !page.notFound && (!bareOnly || page.bare);
 
 		return [
-			...(page && !page.notFound ? [page.pattern] : []),
-			...pagePatternsOf((route.children ?? []) as RouteDefinition[]),
+			...(isIncluded ? [page.pattern] : []),
+			...pagePatternsOf((route.children ?? []) as RouteDefinition[], {
+				bareOnly,
+			}),
 		];
 	});
 }

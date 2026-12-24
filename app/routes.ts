@@ -719,6 +719,7 @@ export const routes = [
 		id: "features/tournament-stations/routes/to.$id.stations.display",
 		path: "/to/:id/stations/display",
 		pattern: "/to/:id/stations/display",
+		bare: true,
 		module: lazyModule(
 			() =>
 				import(
@@ -1393,6 +1394,7 @@ export const routes = [
 		id: "features/broadcast-cast/routes/to.$id.broadcast.$channel.program",
 		path: "/to/:id/broadcast/:channel/program",
 		pattern: "/to/:id/broadcast/:channel/program",
+		bare: true,
 		module: lazyModule(
 			() =>
 				import(
@@ -1416,6 +1418,7 @@ export const routes = [
 		id: "features/broadcast-cast/routes/to.$id.broadcast.$channel.design.canvas",
 		path: "/to/:id/broadcast/:channel/design/canvas",
 		pattern: "/to/:id/broadcast/:channel/design/canvas",
+		bare: true,
 		module: lazyModule(
 			() =>
 				import(
@@ -1434,6 +1437,7 @@ export const routes = [
 		id: "features/broadcast-cast/routes/broadcast.program",
 		path: "/broadcast/program",
 		pattern: "/broadcast/program",
+		bare: true,
 		module: lazyModule(
 			() => import("./features/broadcast-cast/routes/broadcast.program.tsx"),
 		),

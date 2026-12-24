@@ -36,7 +36,6 @@ const STREAM_SILENCE_LIMIT_MS = HEARTBEAT_INTERVAL_MS * 2.5;
 
 export const handle: SendouRouteHandle = {
 	i18n: ["tournament"],
-	bare: true,
 };
 
 export default function TournamentStationsDisplayPage(

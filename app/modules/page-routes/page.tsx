@@ -37,6 +37,7 @@ export interface PageRouteInfo {
 	module?: LazyRouteModule;
 	/** The catch-all route of URLs no page matches, showing the root error boundary's 404. */
 	notFound?: boolean;
+	bare?: PageOptions["bare"];
 	chatRooms?: PageOptions["chatRooms"];
 	customTheme?: PageOptions["customTheme"];
 }
@@ -53,6 +54,11 @@ interface PageOptions {
 	pattern: string;
 	module: LazyRouteModule;
 	component: PageComponent;
+	/**
+	 * Renders the page alone on a transparent body: no layout, ads, chat or other providers.
+	 * For pages embedded elsewhere, e.g. broadcast overlays in OBS. Entering and leaving one loads the document.
+	 */
+	bare?: boolean;
 	/** Starts the queries the page reads (`void queries.vodDetails(params.id)`) on navigation and link intent, alongside its module. */
 	preload?: RoutePreloadFunc;
 	/**
@@ -78,6 +84,7 @@ export function page(options: PageOptions): RouteDefinition {
 		id: options.id,
 		pattern: options.pattern,
 		module: options.module,
+		bare: options.bare,
 		chatRooms: options.chatRooms,
 		customTheme: options.customTheme,
 	};

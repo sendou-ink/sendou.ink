@@ -80,7 +80,7 @@ import {
 	RouteMatchesProvider,
 	useMatches,
 } from "./modules/page-routes/matches";
-import { useResourceRouteNavigation } from "./modules/resource-routes/resource-navigation";
+import { useDocumentNavigation } from "./modules/resource-routes/resource-navigation";
 import { useLocationSearchParams } from "./modules/search-params/hooks";
 import { loadForPage } from "./modules/server-functions/page-path";
 import { resourcePatterns, routes } from "./routes";
@@ -121,7 +121,7 @@ export default function App() {
 }
 
 function Root(props: { children: JSX.Element }) {
-	useResourceRouteNavigation(routes, resourcePatterns);
+	useDocumentNavigation(routes, resourcePatterns);
 	useDocumentLoadOnMissingChunk();
 	const pickedLanguages = useLocationSearchParams(languageSearchParams);
 	const viewer = useRootQuery(() => rootQueries.viewer());
@@ -419,7 +419,7 @@ function useIsBareRoute() {
 
 	return () =>
 		isOverlayPath(location.pathname) ||
-		matches().some((match) => match.handle?.bare);
+		matches().some((match) => match.info?.bare);
 }
 
 function DevToolbarMount(props: { Toolbar: () => JSX.Element }) {

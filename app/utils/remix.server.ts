@@ -342,12 +342,6 @@ export type SendouRouteHandle = {
 	 */
 	mainBreakout?: boolean;
 
-	/**
-	 * Renders the page alone on a transparent body: no layout, ads, chat or other providers.
-	 * For pages embedded elsewhere, e.g. broadcast overlays in OBS.
-	 */
-	bare?: boolean;
-
 	/** The header offers the scanner's capture on this route even if this browser never captured before. */
 	showScanner?: boolean;
 };

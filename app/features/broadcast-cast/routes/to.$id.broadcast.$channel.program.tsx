@@ -8,7 +8,6 @@ import { CAST_SCENE_SET } from "../components/CastScene";
 
 export const handle: SendouRouteHandle = {
 	i18n: ["broadcast"],
-	bare: true,
 };
 
 export default function BroadcastOverlayPage(

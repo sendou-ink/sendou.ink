@@ -9,7 +9,6 @@ import { CAST_SCENE_SET } from "../components/CastScene";
 
 export const handle: SendouRouteHandle = {
 	i18n: ["broadcast"],
-	bare: true,
 };
 
 /** A user's OBS URL, showing the broadcast it is pointed at. */
