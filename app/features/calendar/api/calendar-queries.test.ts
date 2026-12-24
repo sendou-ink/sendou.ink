@@ -58,4 +58,15 @@ describe("calendarWeek", () => {
 
 		expect(eventNames(data)).toContain("Midweek Cup");
 	});
+
+	test("throws a 404 for more excluded organizations than the filters can have", async () => {
+		const thrown = await readQuery(() =>
+			queries.calendarWeek({
+				...calendarSearchParams.parse(new URLSearchParams()),
+				orgsExcluded: Array.from({ length: 11 }, (_, i) => `Org ${i}`),
+			}),
+		).catch((error: unknown) => error);
+
+		expect((thrown as Response).status).toBe(404);
+	});
 });

@@ -55,66 +55,89 @@ const yearNumber = v.pipe(
 
 const FILTER_DEFAULTS = CalendarEvent.defaultFilters();
 
+/** The decoded values of {@link calendarSearchParams}, for the query taking them. */
+export const calendarSearchParamsSchema = v.object({
+	modes: calendarFilterModesArr,
+	modesExact: v.boolean(),
+	games: calendarFilterGamesArr,
+	preferredVersus: calendarFilterPreferredVersusArr,
+	preferredStartTime: calendarFilterPreferredStartTime,
+	tagsIncluded: calendarFilterTagsArr,
+	tagsExcluded: calendarFilterTagsArr,
+	isSendou: v.boolean(),
+	isRanked: v.boolean(),
+	hasTrophy: v.boolean(),
+	minTeamCount: v.pipe(v.number(), v.integer(), v.minValue(0)),
+	minTier: tierNumber,
+	maxTier: tierNumber,
+	orgsIncluded: calendarFiltersPlainStringArr,
+	orgsExcluded: calendarFiltersPlainStringArr,
+	authorIdsExcluded: v.pipe(
+		v.array(v.pipe(v.number(), v.integer(), v.gtValue(0))),
+		v.maxLength(10),
+	),
+	useDefaults: v.boolean(),
+	day: v.nullable(dayNumber),
+	month: v.nullable(monthNumber),
+	year: v.nullable(yearNumber),
+});
+
+const valueSchemas = calendarSearchParamsSchema.entries;
+
 export const calendarSearchParams = SearchParams.define({
-	modes: SP.param(calendarFilterModesArr, {
+	modes: SP.param(valueSchemas.modes, {
 		default: FILTER_DEFAULTS.modes,
 	}),
-	modesExact: SP.param(v.boolean(), {
+	modesExact: SP.param(valueSchemas.modesExact, {
 		default: FILTER_DEFAULTS.modesExact,
 	}),
-	games: SP.param(calendarFilterGamesArr, {
+	games: SP.param(valueSchemas.games, {
 		default: FILTER_DEFAULTS.games,
 	}),
-	preferredVersus: SP.param(calendarFilterPreferredVersusArr, {
+	preferredVersus: SP.param(valueSchemas.preferredVersus, {
 		default: FILTER_DEFAULTS.preferredVersus,
 	}),
-	preferredStartTime: SP.param(calendarFilterPreferredStartTime, {
+	preferredStartTime: SP.param(valueSchemas.preferredStartTime, {
 		default: FILTER_DEFAULTS.preferredStartTime,
 	}),
-	tagsIncluded: SP.param(calendarFilterTagsArr, {
+	tagsIncluded: SP.param(valueSchemas.tagsIncluded, {
 		default: FILTER_DEFAULTS.tagsIncluded,
 	}),
-	tagsExcluded: SP.param(calendarFilterTagsArr, {
+	tagsExcluded: SP.param(valueSchemas.tagsExcluded, {
 		default: FILTER_DEFAULTS.tagsExcluded,
 	}),
-	isSendou: SP.param(v.boolean(), {
+	isSendou: SP.param(valueSchemas.isSendou, {
 		default: FILTER_DEFAULTS.isSendou,
 	}),
-	isRanked: SP.param(v.boolean(), {
+	isRanked: SP.param(valueSchemas.isRanked, {
 		default: FILTER_DEFAULTS.isRanked,
 	}),
-	hasTrophy: SP.param(v.boolean(), {
+	hasTrophy: SP.param(valueSchemas.hasTrophy, {
 		default: FILTER_DEFAULTS.hasTrophy,
 	}),
-	minTeamCount: SP.param(v.pipe(v.number(), v.integer(), v.minValue(0)), {
+	minTeamCount: SP.param(valueSchemas.minTeamCount, {
 		default: FILTER_DEFAULTS.minTeamCount,
 	}),
-	minTier: SP.param(tierNumber, {
+	minTier: SP.param(valueSchemas.minTier, {
 		default: FILTER_DEFAULTS.minTier,
 	}),
-	maxTier: SP.param(tierNumber, {
+	maxTier: SP.param(valueSchemas.maxTier, {
 		default: FILTER_DEFAULTS.maxTier,
 	}),
-	orgsIncluded: SP.param(calendarFiltersPlainStringArr, {
+	orgsIncluded: SP.param(valueSchemas.orgsIncluded, {
 		default: FILTER_DEFAULTS.orgsIncluded,
 	}),
-	orgsExcluded: SP.param(calendarFiltersPlainStringArr, {
+	orgsExcluded: SP.param(valueSchemas.orgsExcluded, {
 		default: FILTER_DEFAULTS.orgsExcluded,
 	}),
-	authorIdsExcluded: SP.param(
-		v.pipe(
-			v.array(v.pipe(v.number(), v.integer(), v.gtValue(0))),
-			v.maxLength(10),
-		),
-		{
-			default: FILTER_DEFAULTS.authorIdsExcluded,
-		},
-	),
+	authorIdsExcluded: SP.param(valueSchemas.authorIdsExcluded, {
+		default: FILTER_DEFAULTS.authorIdsExcluded,
+	}),
 	/** False once the user has edited the filters, making the URL win over their saved defaults. */
-	useDefaults: SP.param(v.boolean(), { default: true }),
-	day: SP.param(v.nullable(dayNumber)),
-	month: SP.param(v.nullable(monthNumber)),
-	year: SP.param(v.nullable(yearNumber)),
+	useDefaults: SP.param(valueSchemas.useDefaults, { default: true }),
+	day: SP.param(valueSchemas.day),
+	month: SP.param(valueSchemas.month),
+	year: SP.param(valueSchemas.year),
 });
 
 export const calendarEventsSearchParams = SearchParams.define({

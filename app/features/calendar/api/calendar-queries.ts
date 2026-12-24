@@ -5,11 +5,15 @@ import * as v from "valibot";
 import type { UserPreferences } from "~/db/tables-json";
 import { getUser } from "~/features/auth/core/user.server";
 import type { SearchParamsValues } from "~/modules/search-params/search-params";
+import { notFound } from "~/utils/remix.server";
 import type { NoArgsQueryData } from "~/utils/types";
 import * as CalendarRepository from "../CalendarRepository.server";
 import { DAYS_SHOWN_AT_A_TIME } from "../calendar-constants";
 import { calendarFiltersSearchParamsSchema } from "../calendar-schemas";
-import type { calendarSearchParams } from "../calendar-search-params";
+import {
+	type calendarSearchParams,
+	calendarSearchParamsSchema,
+} from "../calendar-search-params";
 import * as CalendarEvent from "../core/CalendarEvent";
 import * as LanVenue from "../core/LanVenue";
 
@@ -27,8 +31,14 @@ export const calendarWeek = query(
 	) => {
 		"use server";
 
+		const parsedSearchParams = v.safeParse(
+			calendarSearchParamsSchema,
+			searchParams,
+		);
+		if (!parsedSearchParams.success) notFound();
+		const { day, month, year } = parsedSearchParams.output;
+
 		const user = getUser();
-		const { day, month, year } = searchParams;
 
 		const dateViewed =
 			typeof day === "number" &&
@@ -51,7 +61,10 @@ export const calendarWeek = query(
 			endTime: add(weekStart, { days: DAYS_SHOWN_AT_A_TIME * 2 + 1 }),
 		});
 
-		const filters = resolveFilters(searchParams, user?.preferences);
+		const filters = resolveFilters(
+			parsedSearchParams.output,
+			user?.preferences,
+		);
 
 		const canSaveAsDefault =
 			user !== undefined &&
