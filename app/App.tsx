@@ -173,7 +173,12 @@ function useRootQuery<T>(read: () => Promise<T>) {
 /** The root error boundary: the error page in place of the routes when none of them has a boundary for what was thrown, or when no page matches. */
 function RootErrorBoundary(props: { children: JSX.Element }) {
 	const matches = useMatches();
-	const isNotFound = () => matches().some((match) => match.info?.notFound);
+	// the router matches no route at all, not even the catch-all, for a path with an empty segment (`/to//5`)
+	const isNotFound = () => {
+		const leaf = matches().at(-1);
+
+		return !leaf?.info || Boolean(leaf.info.notFound);
+	};
 
 	return (
 		<Show
