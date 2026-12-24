@@ -4,6 +4,7 @@ import { reload } from "@solidjs/web";
 import { db } from "~/db/sql";
 import type { AuthenticatedUser } from "~/features/auth/core/user.server";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
+import type { RevalidateScope } from "~/features/chat/chat-types";
 import { chatRoomChannel } from "~/features/events/events-types";
 import * as Seasons from "~/features/mmr/core/Seasons";
 import { refreshUserSkillsOf } from "~/features/mmr/tiered.server";
@@ -106,7 +107,7 @@ export const reportScore = defineMutation(
 						authorUserId: user.id,
 					});
 				} else {
-					broadcastMatchUpdate(match);
+					broadcastMatchUpdate(match, "MATCH_RESULTS");
 				}
 			}
 
@@ -314,7 +315,7 @@ export const reportWeapon = defineMutation(
 				weaponSplId,
 			});
 
-			broadcastMatchUpdate(match);
+			broadcastMatchUpdate(match, "REPORTED_WEAPONS");
 
 			return reportedWeaponsRefreshed();
 		}),
@@ -330,7 +331,7 @@ export const undoWeaponReport = defineMutation(
 				mapIndex,
 			});
 
-			broadcastMatchUpdate(match);
+			broadcastMatchUpdate(match, "REPORTED_WEAPONS");
 
 			return reportedWeaponsRefreshed();
 		}),
@@ -357,7 +358,7 @@ export const undoMatchReport = defineMutation(
 			await refreshSendouQInstance();
 
 			notifyMatchStatusChanged(match);
-			broadcastMatchUpdate(match);
+			broadcastMatchUpdate(match, "MATCH_RESULTS");
 
 			return matchRefreshed();
 		}),
@@ -383,7 +384,7 @@ export const undoMapReport = defineMutation(
 			await refreshSendouQInstance();
 
 			notifyMatchStatusChanged(match);
-			broadcastMatchUpdate(match);
+			broadcastMatchUpdate(match, "MATCH_RESULTS");
 
 			return matchRefreshed();
 		}),
@@ -572,10 +573,16 @@ function notifyMatchStatusChanged(match: MatchById) {
 	);
 }
 
-/** Tells the other pages showing the match, through its chat room, to refresh. */
-function broadcastMatchUpdate(match: MatchById) {
+/** Tells the other pages showing the match, through its chat room, to refresh what `revalidateScope` can have changed. */
+function broadcastMatchUpdate(
+	match: MatchById,
+	revalidateScope?: RevalidateScope,
+) {
 	if (!match.chatRoomId) return;
-	ChatSystemMessage.send({ channel: chatRoomChannel(match.chatRoomId) });
+	ChatSystemMessage.send({
+		channel: chatRoomChannel(match.chatRoomId),
+		revalidateScope,
+	});
 }
 
 /** The match refreshed with its reported weapons, which a map's report (a scanned match linking) or undo changes. */

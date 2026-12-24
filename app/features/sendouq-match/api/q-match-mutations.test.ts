@@ -1,7 +1,12 @@
-import { beforeEach, describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import * as SQGroupFactory from "~/db/seed/factories/SQGroupFactory";
 import * as SQMatchFactory from "~/db/seed/factories/SQMatchFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
+import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
+import {
+	revalidateWithScope,
+	skipsRevalidationInFlight,
+} from "~/features/chat/revalidation-scope";
 import { refreshSendouQInstance } from "~/features/sendouq/core/SendouQ.server";
 import { FULL_GROUP_SIZE } from "~/features/sendouq/q-constants";
 import { assertResponseErrored, callMutationAnswer } from "~/utils/Test";
@@ -9,6 +14,13 @@ import * as ReportedWeaponRepository from "../ReportedWeaponRepository.server";
 import * as SQMatchRepository from "../SQMatchRepository.server";
 import * as mutations from "./q-match-mutations";
 import * as queries from "./q-match-queries";
+
+vi.mock("~/features/chat/ChatSystemMessage.server", async (importOriginal) => ({
+	...(await importOriginal<
+		typeof import("~/features/chat/ChatSystemMessage.server")
+	>()),
+	send: vi.fn(),
+}));
 
 const WEAPON_SPL_ID = 40;
 
@@ -117,5 +129,82 @@ describe("lookAgain", () => {
 		expect((answer as Response).headers.get("X-Revalidate")).toBe(
 			queries.sqMatch.key,
 		);
+	});
+});
+
+describe("the broadcast to the other viewers of the match", () => {
+	const matchKey = queries.sqMatch.key;
+	const chatRoomsKey = queries.sqMatchChatRooms.key;
+
+	let match: Awaited<ReturnType<typeof createMatch>>;
+
+	const createMatch = () =>
+		SQMatchFactory.create({
+			alphaUserIds: users.ids().slice(0, FULL_GROUP_SIZE),
+			bravoUserIds: users.ids().slice(FULL_GROUP_SIZE, FULL_GROUP_SIZE * 2),
+		});
+
+	const reportScore = () =>
+		mutations.reportScore({
+			matchId: match.id,
+			winnerId: match.alphaGroup.id,
+			reportedCount: 0,
+		});
+	const reportWeapon = () =>
+		mutations.reportWeapon({
+			matchId: match.id,
+			mapIndex: 0,
+			weaponSplId: WEAPON_SPL_ID,
+		});
+
+	/** Which of the match and its chat rooms a page refetches on the broadcast sent last. */
+	const refetchedOnBroadcast = async () => {
+		const [broadcast] = vi.mocked(ChatSystemMessage.send).mock.lastCall!;
+		const { revalidateScope } = [broadcast].flat()[0];
+
+		return new Promise<string[]>((resolve) =>
+			revalidateWithScope(
+				async () =>
+					resolve(
+						[matchKey, chatRoomsKey].filter(
+							(key) => !skipsRevalidationInFlight(key),
+						),
+					),
+				revalidateScope,
+			),
+		);
+	};
+
+	beforeEach(async () => {
+		await users.create(FULL_GROUP_SIZE * 2);
+		match = await createMatch();
+	});
+
+	test.each([
+		{ why: "a reported map", calls: [reportScore], expected: [matchKey] },
+		{
+			why: "an undone map",
+			calls: [
+				reportScore,
+				() => mutations.undoMapReport({ matchId: match.id, mapIndex: 0 }),
+			],
+			expected: [matchKey],
+		},
+		{ why: "a reported weapon", calls: [reportWeapon], expected: [] },
+		{
+			why: "an undone weapon",
+			calls: [
+				reportWeapon,
+				() => mutations.undoWeaponReport({ matchId: match.id, mapIndex: 0 }),
+			],
+			expected: [],
+		},
+	])("$why refetches only what it changed", async ({ calls, expected }) => {
+		for (const call of calls) {
+			vi.mocked(ChatSystemMessage.send).mockClear();
+			await callMutationAnswer<unknown>(call, { user: playerId() });
+		}
+
+		expect(await refetchedOnBroadcast()).toEqual(expected);
 	});
 });

@@ -20,6 +20,10 @@ const UNCHANGED_WITHIN_SCOPE: Record<string, RevalidateScope> = {
 	tournamentMatchChatRooms: "MATCH_RESULTS",
 	// the reported weapons are a query of their own
 	tournamentMatchDetails: "REPORTED_WEAPONS",
+	// the rooms change as the match ends or a group requeues, not with its maps' results
+	sqMatchChatRooms: "MATCH_RESULTS",
+	// the reported weapons are a query of their own
+	sqMatchDetails: "REPORTED_WEAPONS",
 };
 
 /** The query keys of `useLiveQueries`, by how many mounted components named each. Browser only. */
