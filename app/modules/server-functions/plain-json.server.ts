@@ -7,31 +7,20 @@
 
 const NOT_PLAIN = Symbol("not plain JSON");
 
-const JS_LITERAL_ESCAPES: Record<string, string> = {
-	"<": "\\u003C",
-	"\u2028": "\\u2028",
-	"\u2029": "\\u2029",
-};
-
-const plainAnswers = new WeakSet<object>();
-
 /** The value without its `undefined` fields, itself when it has none. Never writes to the value, which may be cached. */
 export function plainJson<T>(value: T): T {
-	if (typeof value !== "object" || value === null) return value;
-
 	const plain = withoutUndefined(value, 0);
-	if (plain === NOT_PLAIN) return value;
 
-	plainAnswers.add(plain as object);
-
-	return plain as T;
+	return plain === NOT_PLAIN ? value : (plain as T);
 }
 
-/** Hydration serializer plugin writing the answers {@link plainJson} returned as JSON literals. */
+/** Hydration serializer plugin writing what the document carries for hydration as JSON literals, where JSON can hold it. */
 export const plainJsonHydrationPlugin = {
 	tag: "sendou/plain-json",
 	test: (value: unknown) =>
-		typeof value === "object" && value !== null && plainAnswers.has(value),
+		typeof value === "object" &&
+		value !== null &&
+		withoutUndefined(value, 0) !== NOT_PLAIN,
 	parse: {
 		sync: jsonNode,
 		async: async (value: unknown) => jsonNode(value),
@@ -47,14 +36,9 @@ function jsonNode(value: unknown) {
 	return { json: jsLiteral(value) };
 }
 
-/** JSON is a JS expression once `<` can't close the script it is in. */
+/** JSON is a JS expression once `<` can't close the script it is in (JS strings may hold U+2028 and U+2029). */
 function jsLiteral(value: unknown) {
-	const json = JSON.stringify(value).replace(
-		/[<\u2028\u2029]/g,
-		(character) => JS_LITERAL_ESCAPES[character],
-	);
-
-	return `(${json})`;
+	return `(${JSON.stringify(value).replaceAll("<", "\\u003C")})`;
 }
 
 /** Deeper than any answer: a cyclic one ends up here too. */

@@ -1,15 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { plainJson, plainJsonHydrationPlugin } from "./plain-json.server";
 
-const literalOf = (value: unknown) => {
-	const plain = plainJson(value);
-	expect(plainJsonHydrationPlugin.test(plain)).toBe(true);
-
-	return plainJsonHydrationPlugin.serialize(
-		plainJsonHydrationPlugin.parse.sync(plain),
-	);
-};
-
 describe("plainJson", () => {
 	test("leaves out undefined fields at any depth without writing to the value", () => {
 		const value = {
@@ -55,12 +46,23 @@ describe("plainJson", () => {
 
 describe("plainJsonHydrationPlugin", () => {
 	test("writes a literal that can't close its script and reads back the same", () => {
-		const value = { text: "</script><!--\u2028\u2029", list: [1, "ä", null] };
+		const value = {
+			text: "</script><!--\u2028\u2029",
+			gone: undefined,
+			list: [1, "ä", null],
+		};
 
-		const literal = literalOf(value);
+		expect(plainJsonHydrationPlugin.test(value)).toBe(true);
+		const literal = plainJsonHydrationPlugin.serialize(
+			plainJsonHydrationPlugin.parse.sync(value),
+		);
 
-		expect(literal).not.toMatch(/[<\u2028\u2029]/);
+		expect(literal).not.toContain("<");
 		// biome-ignore lint/security/noGlobalEval: how the browser reads it
 		expect(globalThis.eval(literal)).toEqual(value);
+	});
+
+	test.each([null, undefined, "text", 5])("leaves %s to Solid", (value) => {
+		expect(plainJsonHydrationPlugin.test(value)).toBe(false);
 	});
 });

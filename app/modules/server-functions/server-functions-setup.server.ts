@@ -43,8 +43,6 @@ configureServerFunctionsServer({
 	},
 	transformResult: (_event, result, { thrown }) =>
 		thrown ? result : plainAnswer(result),
-	// a query called while a document renders or a mutation collects its flight data
-	transformDirectResult: (value) => plainJson(value),
 });
 
 /**
@@ -64,7 +62,7 @@ async function settledFlightData(
 		if (result.status === "rejected" || result.value === undefined) continue;
 		if (result.value instanceof Response) continue;
 
-		settled[entries[i][0]] = result.value;
+		settled[entries[i][0]] = plainJson(result.value);
 	}
 
 	return Object.keys(settled).length > 0 ? settled : undefined;
