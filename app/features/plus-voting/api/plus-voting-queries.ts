@@ -127,23 +127,21 @@ export const plusVotingResults = query(async () => {
 		await PlusVotingRepository.findResultsByMonthYear(votingMonthYear);
 
 	return {
-		results: censorScores(results),
+		results: shownResults(results),
 		ownScores: ownScores({ results, user }),
 		lastCompletedVoting: votingMonthYear,
 	};
 }, "plusVotingResults");
 
-function censorScores(results: PlusVotingRepository.ResultsByMonthYearItem[]) {
+function shownResults(results: PlusVotingRepository.ResultsByMonthYearItem[]) {
+	const shownFields = (
+		result: PlusVotingRepository.ResultsByMonthYearItem["passed"][number],
+	) => R.pick(result, ["id", "username", "customUrl", "wasSuggested"]);
+
 	return results.map((tier) => ({
-		...tier,
-		passed: tier.passed.map((result) => ({
-			...result,
-			score: undefined,
-		})),
-		failed: tier.failed.map((result) => ({
-			...result,
-			score: undefined,
-		})),
+		tier: tier.tier,
+		passed: tier.passed.map(shownFields),
+		failed: tier.failed.map(shownFields),
 	}));
 }
 
