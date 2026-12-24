@@ -12,7 +12,7 @@ index a33f762640800279edef6415f59041f062cba696..38dc4b284afcfb9f01ccc30aaba5b200
  }
  function createAssetTracking(lowPriorityPreloads) {
 diff --git a/dist/server.js b/dist/server.js
-index 4e7bff11513b78ac12d1d0b52bf804ea3b1b5850..d5b2c708b7d76a26ff82ffe72073a0d0501c46a8 100644
+index 4e7bff11513b78ac12d1d0b52bf804ea3b1b5850..9e901afaf7eb0857a27fe276dce3481c77dc3ffd 100644
 --- a/dist/server.js
 +++ b/dist/server.js
 @@ -1064,7 +1064,7 @@ function appendEntryLinkHeader(assets, noScripts) {
@@ -24,6 +24,15 @@ index 4e7bff11513b78ac12d1d0b52bf804ea3b1b5850..d5b2c708b7d76a26ff82ffe72073a0d0
    if (links.length) headers.append("link", links.join(", "));
  }
  function createAssetTracking(lowPriorityPreloads) {
+@@ -1523,7 +1523,7 @@ function renderShellHead(registry, nonce, isPendingFragment, noScripts, traceMet
+     for (let i = 0; i < winner.tags.length; i++) {
+       const t = winner.tags[i];
+       const markup = renderHeadTagMarkup(t.tag, t.props, identity, nonce);
+-      if (identity === "charset" || identity === "base") prelude += markup;else if (t.tag === "link" || t.tag === "style") links += markup;else if (t.tag === "meta") metas += markup;else if (t.tag === "script") scripts += markup;else others += markup;
++      if (identity === "charset" || identity === "base" || t.tag === "meta") prelude += markup;else if (t.tag === "link" || t.tag === "style") links += markup;else if (t.tag === "meta") metas += markup;else if (t.tag === "script") scripts += markup;else others += markup;
+     }
+   }
+   return {
 @@ -2114,7 +2114,7 @@ function renderToStream(code, options = {}) {
        }
      },
@@ -92,7 +101,7 @@ index 4e7bff11513b78ac12d1d0b52bf804ea3b1b5850..d5b2c708b7d76a26ff82ffe72073a0d0
              buffer.flush();
              firstFlushed = true;
              if (completed) {
-@@ -4270,15 +4277,60 @@ function withShellEnd(html, context, renderId, nonce, noScripts) {
+@@ -4270,21 +4277,66 @@ function withShellEnd(html, context, renderId, nonce, noScripts) {
    const at = html.indexOf("</body>", html.length - 512);
    return at < 0 ? html + marker : html.slice(0, at) + marker + html.slice(at);
  }
@@ -157,6 +166,13 @@ index 4e7bff11513b78ac12d1d0b52bf804ea3b1b5850..d5b2c708b7d76a26ff82ffe72073a0d0
    }
    if (headPrelude) {
      const open = html.match(/<head(?:\s[^>]*)?>/);
+     if (open) {
+       const at = open.index + open[0].length;
+-      html = html.slice(0, at) + headPrelude + html.slice(at);
++      inserts.push([at, headPrelude]);
+     }
+   }
+   let headIdx = html.indexOf("</head>");
 @@ -4296,9 +4348,7 @@ function assembleDocument(html, emittedAssets, preloadLinks, inlineStyles, scrip
        }
        onHead(headPrelude + headTagsHtml + titleHtml + renderHeadAssets(emittedAssets, preloadLinks, inlineStyles, nonce, lowModules));
@@ -168,7 +184,14 @@ index 4e7bff11513b78ac12d1d0b52bf804ea3b1b5850..d5b2c708b7d76a26ff82ffe72073a0d0
    }
    if (title != null) {
      const winner = escape(title);
-@@ -4315,10 +4365,8 @@ function assembleDocument(html, emittedAssets, preloadLinks, inlineStyles, scrip
+@@ -4310,15 +4360,15 @@ function assembleDocument(html, emittedAssets, preloadLinks, inlineStyles, scrip
+       const stash = m[2].replace(/"/g, "&quot;");
+       html = html.slice(0, at) + `<title${m[1] || ""} data-dh="title" data-dhf="${stash}">${winner}</title>` + html.slice(at + m[0].length);
+       headIdx = html.indexOf("</head>");
++    } else if (open) {
++      inserts.push([from, `<title data-dh="title">${winner}</title>`]);
+     } else {
+       headTagsHtml = `<title data-dh="title">${winner}</title>` + headTagsHtml;
      }
    }
    const head = headTagsHtml + renderHeadAssets(emittedAssets, preloadLinks, inlineStyles, nonce, lowModules);
@@ -181,7 +204,7 @@ index 4e7bff11513b78ac12d1d0b52bf804ea3b1b5850..d5b2c708b7d76a26ff82ffe72073a0d0
  }
  function renderHeadAssets(emittedAssets, preloadLinks, inlineStyles, nonce, lowModules) {
    let head = "";
-@@ -4814,7 +4862,7 @@ function createSSRResponse(result, event, options = {}) {
+@@ -4814,7 +4864,7 @@ function createSSRResponse(result, event, options = {}) {
      transformChunk
    } = options;
    const nonce = normalizeNonce(options.nonce);
@@ -190,7 +213,7 @@ index 4e7bff11513b78ac12d1d0b52bf804ea3b1b5850..d5b2c708b7d76a26ff82ffe72073a0d0
      if (stub) commitResponseStub(stub, {
        event
      });
-@@ -4828,7 +4876,7 @@ function createSSRResponse(result, event, options = {}) {
+@@ -4828,7 +4878,7 @@ function createSSRResponse(result, event, options = {}) {
      if (!head.headers.has("content-type")) {
        head.headers.set("content-type", "text/html; charset=utf-8");
      }
