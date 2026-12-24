@@ -138,18 +138,10 @@ export const editOrganization = defineFormMutation(
 			badges: data.badges,
 		});
 
-		// members may have changed: clear the participation info map (front page)
-		ShowcaseTournaments.clearParticipationInfoMap();
+		await clearMemberCaches(organization.id);
 
 		// which tournaments belong to which series may have changed
 		await refreshTentativeTiersCache();
-
-		// and tournament data caches so permission changes show immediately
-		for (const tournament of await TournamentOrganizationRepository.findAllUnfinalizedEvents(
-			organization.id,
-		)) {
-			clearTournamentDataCache(tournament.id);
-		}
 
 		return redirect(
 			tournamentOrganizationPage({ organizationSlug: newOrganization.slug }),
@@ -266,6 +258,7 @@ export const leaveOrganization = defineMutation(
 		}
 
 		await TournamentOrganizationRepository.deleteOwnMembership(organization.id);
+		await clearMemberCaches(organization.id);
 
 		logger.info(
 			`User left organization: organization=${organization.name} (${organization.id}), userId=${user.id}`,
@@ -367,4 +360,15 @@ async function activeOrganization(slug: string) {
 	}
 
 	return organization;
+}
+
+/** Clears what is cached by who the organization's members are: whose tournaments the front page shows as theirs and the permissions of its running and upcoming ones. */
+async function clearMemberCaches(organizationId: number) {
+	ShowcaseTournaments.clearParticipationInfoMap();
+
+	for (const tournament of await TournamentOrganizationRepository.findAllUnfinalizedEvents(
+		organizationId,
+	)) {
+		clearTournamentDataCache(tournament.id);
+	}
 }

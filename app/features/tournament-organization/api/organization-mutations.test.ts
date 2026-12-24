@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test } from "vitest";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as TournamentOrganizationFactory from "~/db/seed/factories/TournamentOrganizationFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
+import { tournamentSharedCached } from "~/features/tournament-bracket/core/Tournament.server";
 import {
 	assertResponseErrored,
 	callMutationAnswer,
@@ -131,6 +132,37 @@ describe("organization page mutations", () => {
 		expect(organization?.members.map((member) => member.id)).toContain(
 			orgMemberId(),
 		);
+	});
+});
+
+describe("leaveOrganization", () => {
+	const organizerId = () => users.id(2);
+
+	beforeEach(async () => {
+		await users.create(2);
+	});
+
+	test("takes the organizer permissions of the organization's tournaments with it", async () => {
+		const org = await TournamentOrganizationFactory.create(
+			{ ownerId: orgAdminId() },
+			{ members: [{ userId: organizerId(), role: "ORGANIZER" }] },
+		);
+		const tournament = await TournamentFactory.create({
+			authorId: orgAdminId(),
+			organizationId: org.id,
+		});
+		const isOrganizer = async () =>
+			(await tournamentSharedCached(tournament.id)).isOrganizer({
+				id: organizerId(),
+			});
+		expect(await isOrganizer()).toBe(true);
+
+		await orgPageMutation("leaveOrganization", {
+			user: organizerId(),
+			slug: org.slug,
+		});
+
+		expect(await isOrganizer()).toBe(false);
 	});
 });
 
