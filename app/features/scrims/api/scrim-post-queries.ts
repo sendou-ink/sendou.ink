@@ -65,7 +65,8 @@ export const scrimPosts = query(async (associationId: number | null) => {
 		: [];
 
 	return {
-		...(await UserCardRepository.findAllByUserIds({
+		// cached: every viewer refetches on each change to the posts
+		...(await UserCardRepository.findAllByUserIdsCached({
 			userIds: cardUserIds,
 		})),
 		posts: dividedPosts,
