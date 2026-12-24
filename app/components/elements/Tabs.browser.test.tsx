@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
-import { render } from "~/utils/test-render";
+import { render, renderByNavigation } from "~/utils/test-render";
 import { SendouTab, SendouTabList, SendouTabPanel, SendouTabs } from "./Tabs";
 
 interface TabsProps {
@@ -32,6 +32,26 @@ async function renderTabs(props: TabsProps = {}) {
 }
 
 describe("SendouTabs", () => {
+	test("scrolls the selected tab into view on a page reached by a link", async () => {
+		const screen = await renderByNavigation(() => (
+			<div style={{ width: "120px" }}>
+				<SendouTabs defaultSelectedKey="tab-9">
+					<SendouTabList>
+						{Array.from({ length: 10 }, (_, idx) => (
+							<SendouTab id={`tab-${idx}`}>Tab number {idx}</SendouTab>
+						))}
+					</SendouTabList>
+				</SendouTabs>
+			</div>
+		));
+
+		await expect
+			.poll(
+				() => screen.getByRole("tablist").element().parentElement!.scrollLeft,
+			)
+			.toBeGreaterThan(0);
+	});
+
 	test("selects the first tab and shows its panel without a default", async () => {
 		const screen = await renderTabs();
 

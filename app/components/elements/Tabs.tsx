@@ -13,7 +13,7 @@ import { useHydrated } from "~/hooks/useHydrated";
 import { useMainContentWidth } from "~/hooks/useMainContentWidth";
 import { useSwipeablePanes } from "~/hooks/useSwipeablePanes";
 import { focusMoveForKey, rovingFocusIndex } from "~/utils/roving-focus";
-
+import { whenAttached } from "~/utils/when-attached";
 import { ButtonLook } from "./Button";
 import styles from "./Tabs.module.css";
 
@@ -357,11 +357,17 @@ export function SendouTabList(props: SendouTabListProps) {
 		() => ({ selectedKey: tabs.selectedKey, orientation: tabs.orientation }),
 		({ orientation }) => {
 			if (!container || orientation === "vertical") return;
+			const list = container;
 
-			const selectedTab = container.querySelector<HTMLElement>(
-				'[role="tab"][aria-selected="true"]',
+			return whenAttached(
+				() => list,
+				() => {
+					const selectedTab = list.querySelector<HTMLElement>(
+						'[role="tab"][aria-selected="true"]',
+					);
+					if (selectedTab) scrollTabIntoView(list, selectedTab);
+				},
 			);
-			if (selectedTab) scrollTabIntoView(container, selectedTab);
 		},
 	);
 
