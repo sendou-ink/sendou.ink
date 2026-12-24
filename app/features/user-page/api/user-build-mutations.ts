@@ -78,7 +78,11 @@ export const saveBuild = defineFormMutation(
 	},
 );
 
-/** What a build added or removed changes: the builds and the user page's builds count (its tab and the build form's limit). */
+/** What a build added or removed changes: the builds, the user page's builds widget and count (its tab and the build form's limit). */
 function buildsChangedKeys() {
-	return [queries.userBuilds.key, userPageQueries.userPageLayout.key];
+	return [
+		queries.userBuilds.key,
+		userPageQueries.userPageLayout.key,
+		userPageQueries.userWidgets.key,
+	];
 }

@@ -142,7 +142,11 @@ export const updateResultHighlights = defineMutation(
 		});
 
 		return redirect(userResultsPage(user), {
-			revalidate: [queries.userResults.key, queries.userResultHighlights.key],
+			revalidate: [
+				queries.userResults.key,
+				queries.userResultHighlights.key,
+				queries.userWidgets.key,
+			],
 		});
 	},
 );

@@ -71,6 +71,7 @@ function ownAvatarChanged() {
 			rootQueries.viewer.key,
 			rootQueries.chatRoomList.key,
 			userPageQueries.userPageLayout.key,
+			userPageQueries.userWidgets.key,
 			userPageQueries.userProfileForm.key,
 		],
 	});

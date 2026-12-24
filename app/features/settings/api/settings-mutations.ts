@@ -25,6 +25,8 @@ import {
 	sqGroupChannel,
 } from "~/features/sendouq/q-constants";
 import * as ThemePalette from "~/features/theme/core/ThemePalette";
+import * as userBuildQueries from "~/features/user-page/api/user-build-queries";
+import * as userPageQueries from "~/features/user-page/api/user-page-queries";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import {
 	defineFormMutation,
@@ -63,14 +65,23 @@ export const updateCustomTheme = defineMutation(
 			newValue ? ThemePalette.build(newValue) : null,
 		);
 
-		return reload({ revalidate: [rootQueries.viewer.key] });
+		return reload({
+			revalidate: [
+				rootQueries.viewer.key,
+				userPageQueries.userPageLayout.key,
+				userPageQueries.userWidgets.key,
+			],
+		});
 	},
 );
 
 /** Saves whether the viewer's builds keep their abilities in the order they were added. */
 export const updateDisableBuildAbilitySorting = defineFormMutation(
 	disableBuildAbilitySortingSchema,
-	({ newValue }) => updatePreferences({ disableBuildAbilitySorting: newValue }),
+	({ newValue }) =>
+		updatePreferences({ disableBuildAbilitySorting: newValue }, [
+			userBuildQueries.userBuilds.key,
+		]),
 );
 
 /** Saves whether scrim pickups of the viewer's posts are limited to trusted users. */
@@ -142,6 +153,9 @@ export const updateMatchProfile = defineFormMutation(
 				lfgQueries.lfgPostForm.key,
 				frontPageQueries.ownWeaponPool.key,
 				weaponLandingQueries.ownPoolWeaponIds.key,
+				// builds are ordered by the weapon pool
+				userBuildQueries.userBuilds.key,
+				userPageQueries.userWidgets.key,
 				rootQueries.viewer.key,
 			],
 		});
@@ -299,10 +313,13 @@ export const deleteChatEmote = defineMutation(id, async (emoteId) => {
 	return reload({ revalidate: [queries.ownChatImages.key] });
 });
 
-async function updatePreferences(preferences: UserPreferences) {
+async function updatePreferences(
+	preferences: UserPreferences,
+	changedKeys: string[] = [],
+) {
 	await UserRepository.updateOwnPreferences(preferences);
 
-	return reload({ revalidate: [rootQueries.viewer.key] });
+	return reload({ revalidate: [rootQueries.viewer.key, ...changedKeys] });
 }
 
 function emoteNameTaken() {
