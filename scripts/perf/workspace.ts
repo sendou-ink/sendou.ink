@@ -38,8 +38,8 @@ export const PORTS: Record<
 	},
 };
 
-/** The last commit of the React Router app, before the cutover to Solid. */
-export const REACT_REF = process.env.PERF_REACT_REF ?? "28c6ec1c8";
+/** The commit of `main` the branch was last merged with, still the React Router app: the same features as the working tree. */
+export const REACT_REF = process.env.PERF_REACT_REF ?? "2f948c59e";
 
 /** Signs the minted session cookie; never a production secret. */
 export const PERF_SESSION_SECRET = "perf-harness-session-secret-7d1c";

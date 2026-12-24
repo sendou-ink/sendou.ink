@@ -26,7 +26,6 @@ const SNAPSHOT_ITEMS = [
 	"app",
 	"public",
 	"locales",
-	"content",
 	"changelog",
 	"migrations",
 	"patches",
@@ -40,6 +39,7 @@ const SNAPSHOT_ITEMS = [
 ];
 /** What the React app's build needs of its commit, besides `SNAPSHOT_ITEMS`. */
 const REACT_EXTRA_ITEMS = [
+	"content",
 	"pnpm-lock.yaml",
 	"pnpm-workspace.yaml",
 	"tsconfig.solid.json",
@@ -89,6 +89,8 @@ function snapshot(app: AppName) {
 		"rsync",
 		[
 			"-a",
+			// local files linked into public/ would dangle in the snapshot
+			"--no-links",
 			"--delete",
 			...SNAPSHOT_EXCLUDES.map((pattern) => `--exclude=${pattern}`),
 			...SNAPSHOT_ITEMS.map((item) => path.join(REPO_ROOT, item)),
@@ -112,7 +114,15 @@ function exportReactCommit() {
 		}
 	}
 
-	const items = [...SNAPSHOT_ITEMS, ...REACT_EXTRA_ITEMS];
+	const itemsOfCommit = new Set(
+		execFileSync("git", ["ls-tree", "--name-only", REACT_REF], {
+			cwd: REPO_ROOT,
+			encoding: "utf8",
+		}).split("\n"),
+	);
+	const items = [...SNAPSHOT_ITEMS, ...REACT_EXTRA_ITEMS].filter((item) =>
+		itemsOfCommit.has(item),
+	);
 	const archive = execFileSync(
 		"git",
 		["archive", "--format=tar", REACT_REF, ...items],

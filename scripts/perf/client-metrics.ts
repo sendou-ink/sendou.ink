@@ -596,16 +596,26 @@ function armNavigationTimer(targetPath: string) {
 		},
 		{ capture: true, once: true },
 	);
+	// the first frame after the page last changed, taken once no request has been running for a moment: a request
+	// changing nothing (the page view report) may end after it
+	const SETTLED_AFTER_MS = 150;
+	let paintAt: number | null = null;
+	let paintedMutationAt = 0;
 	const check = (frameAt: number) => {
 		const startedAt = perf.navigationClickAt ?? armedAt;
+		if (lastMutationAt > Math.max(startedAt, paintedMutationAt)) {
+			paintedMutationAt = lastMutationAt;
+			paintAt = frameAt;
+		}
 		if (
 			decodeURIComponent(location.pathname).startsWith(
 				decodeURIComponent(targetPath),
 			) &&
 			perf.fetchesInFlight === 0 &&
-			lastMutationAt > Math.max(startedAt, perf.lastFetchEndAt)
+			performance.now() - perf.lastFetchEndAt > SETTLED_AFTER_MS &&
+			paintAt !== null
 		) {
-			perf.navigationPaintAt = frameAt;
+			perf.navigationPaintAt = paintAt;
 			perf.navigationClickAt ??= armedAt;
 			observer.disconnect();
 			return;
