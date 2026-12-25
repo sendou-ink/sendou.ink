@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { createRouterContextProvider } from "~/utils/http";
 import { getViewerTimezone } from "./timezone-context.server";
 import { timezoneMiddleware } from "./timezone-middleware.server";
@@ -37,4 +37,17 @@ describe("timezoneMiddleware", () => {
 	])("%s: %s -> %s", async (_why, name, expected) => {
 		expect(await viewerTimezoneOf(`timezone=${name}`)).toBe(expected);
 	});
+
+	test.each(["America/New_York", "America/Indianapolis"])(
+		"creates no formatter on every request for %s",
+		async (name) => {
+			await viewerTimezoneOf(`timezone=${name}`);
+			const createFormatter = vi.spyOn(Intl, "DateTimeFormat");
+
+			await viewerTimezoneOf(`timezone=${name}`);
+
+			expect(createFormatter).not.toHaveBeenCalled();
+			createFormatter.mockRestore();
+		},
+	);
 });
