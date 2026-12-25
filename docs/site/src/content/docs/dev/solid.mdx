@@ -32,6 +32,7 @@ Dev builds print reactivity defects and hydration problems to the console as `[C
 - `class` takes a string, an array and an object, so conditional classes are written `class={[styles.row, isActive() && styles.active, { [styles.wide]: wide() }]}`. When every entry can be falsy give the element a base class: the server renders `class=""` where the client renders none.
 - `style` takes kebab-case keys and explicit units: `style={{ "background-color": c, width: "10px" }}`.
 - An `aria-*` or `data-*` attribute that would be `false` is removed and `true` renders empty, so write `aria-expanded={open() ? "true" : "false"}`. Real boolean attributes (`disabled`, `hidden`, `checked`…) take booleans.
+- Dynamic attributes are set in the order they are written, so on an `<img>` put `src` after `loading` and `crossorigin`: the image starts loading as soon as it has a source.
 - `innerHTML={html}`, never with user content.
 - Events are native: `e.currentTarget`, `onDblClick`. `onFocus`/`onBlur` don't bubble, on a container use `onFocusIn`/`onFocusOut`. A text input or textarea listens to `onInput`, checkboxes, radios and selects to `onChange`.
 - An event binding is not reactive: `onClick={cond() ? a : b}` is bound once. Decide inside one handler.
