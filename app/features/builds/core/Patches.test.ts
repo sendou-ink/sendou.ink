@@ -1,9 +1,8 @@
-import { describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test } from "vitest";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
 import * as Patches from "./Patches";
 
-const atNoon = (date: string) =>
-	dateToDatabaseTimestamp(new Date(`${date}T12:00:00`));
+const at = (isoTime: string) => dateToDatabaseTimestamp(new Date(isoTime));
 
 describe("Patches.ofTimestamp", () => {
 	test.each([
@@ -13,6 +12,28 @@ describe("Patches.ofTimestamp", () => {
 		{ why: "the game's launch day", date: "2022-09-09", patch: "1.1.0" },
 		{ why: "before every patch", date: "2022-01-01", patch: null },
 	])("$why → $patch", ({ date, patch }) => {
-		expect(Patches.ofTimestamp(atNoon(date))).toBe(patch);
+		expect(Patches.ofTimestamp(at(`${date}T12:00:00Z`))).toBe(patch);
+	});
+
+	describe("in any timezone", () => {
+		const originalTimezone = process.env.TZ;
+
+		afterEach(() => {
+			if (originalTimezone === undefined) {
+				delete process.env.TZ;
+			} else {
+				process.env.TZ = originalTimezone;
+			}
+		});
+
+		test.each(["UTC", "America/Los_Angeles", "Pacific/Auckland"])(
+			"%s gets the patch of the UTC date",
+			(timezone) => {
+				process.env.TZ = timezone;
+
+				expect(Patches.ofTimestamp(at("2026-06-09T23:30:00Z"))).toBe("11.1.0");
+				expect(Patches.ofTimestamp(at("2026-06-10T00:30:00Z"))).toBe("11.2.0");
+			},
+		);
 	});
 });
