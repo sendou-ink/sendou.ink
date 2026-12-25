@@ -428,3 +428,21 @@ export const TIMEZONES = [
 	"Pacific/Wake",
 	"Pacific/Wallis",
 ];
+
+/** The listed name of the time zone (Chrome reports `Asia/Calcutta` for `Asia/Kolkata`), the first of the list when it has none. */
+export function selectableTimezone(timezone: string) {
+	if (TIMEZONES.includes(timezone)) return timezone;
+
+	const resolved = resolvedTimezoneName(timezone);
+
+	return (
+		TIMEZONES.find(
+			(candidate) => resolvedTimezoneName(candidate) === resolved,
+		) ?? TIMEZONES[0]
+	);
+}
+
+/** The runtime's own name of the time zone, the same for every alias and letter case. */
+export function resolvedTimezoneName(timeZone: string) {
+	return new Intl.DateTimeFormat("en", { timeZone }).resolvedOptions().timeZone;
+}

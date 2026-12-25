@@ -20,7 +20,7 @@ import { useLocationSearchParams } from "~/modules/search-params/hooks";
 import { localTimeZone } from "~/utils/dates";
 import { ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
-import { TIMEZONES } from "~/utils/timezones";
+import { selectableTimezone, TIMEZONES } from "~/utils/timezones";
 import { LFG_PAGE, navIconUrl } from "~/utils/urls";
 import * as mutations from "../api/lfg-mutations";
 import * as queries from "../api/lfg-queries";
@@ -224,8 +224,4 @@ function defaultTeamMemberIds(
 	};
 
 	return members.filter(isShown).map((member) => String(member.id));
-}
-
-function selectableTimezone(timezone: string) {
-	return TIMEZONES.includes(timezone) ? timezone : TIMEZONES[0];
 }
