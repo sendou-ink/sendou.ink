@@ -3,7 +3,7 @@
  * patterns and font sizes in map coordinates. Arrows are drawn along their
  * curve, to the pieces they are attached to. Texts are bold with an outline in
  * the contrasting colour so they read on any part of the map. Shared by the
- * drawing layer and the text editor. Plain Konva, no React.
+ * drawing layer and the text editor. Plain Konva, no Solid.
  */
 
 import * as PlanArrows from "../core/PlanArrows";

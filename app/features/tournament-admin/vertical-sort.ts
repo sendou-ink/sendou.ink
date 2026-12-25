@@ -1,8 +1,7 @@
 /**
- * Reordering a vertical list by dragging, the Solid stand-in for the dnd-kit setup (`closestCenter`
- * collisions, `verticalListSortingStrategy`, `sortableKeyboardCoordinates`) of the seeding and bracket
- * order lists of the tournament admin pages. Items keep their place in the DOM while dragged and
- * move by transforms, the list only changes once the item is dropped.
+ * Reordering a vertical list by dragging, for the seeding and bracket order lists of the tournament admin
+ * pages. Items keep their place in the DOM while dragged and move by transforms, the list only changes once
+ * the item is dropped.
  */
 import type { JSX } from "@solidjs/web";
 import { createSignal, onSettled } from "solid-js";
@@ -20,7 +19,7 @@ const AUTO_SCROLL_EDGE_SHARE = 0.2;
 const AUTO_SCROLL_MAX_SPEED_PX = 20;
 const OVERLAY_Z_INDEX = 999;
 const KEYBOARD_OVERLAY_TRANSITION = "transform 250ms ease";
-/** dnd-kit's default drop animation of a `DragOverlay`: the preview moves into the item's new place. */
+/** The preview moves into the item's new place. */
 const DROP_ANIMATION_MS = 250;
 const DROP_ANIMATION_TRANSITION = `transform ${DROP_ANIMATION_MS}ms ease`;
 const FOCUSABLE = "a, button, input, select, textarea, [tabindex]";
@@ -46,7 +45,7 @@ interface Drag<Id> {
 	/** How far the pointer moved on screen, without scrolling. */
 	pointerDelta: Point;
 	isKeyboard: boolean;
-	/** What had focus when a keyboard drag started, focus returns there as dnd-kit's `RestoreFocus` does. */
+	/** What had focus when a keyboard drag started, focus returns there. */
 	keyboardTarget: EventTarget | null;
 }
 
@@ -72,13 +71,13 @@ export function createVerticalSort<Id extends string | number>(args: {
 	activation?: (event: PointerEvent) => ActivationConstraint;
 	/** The dragged item stays in its target place, `overlayStyle()` positions a preview under the pointer. */
 	withOverlay?: boolean;
-	/** The `id` the React build gave its `DndContext`. */
+	/** The id of the screen reader instructions. */
 	contextId?: string;
 	disabled?: () => boolean;
 }) {
 	const [drag, setDrag] = createSignal<Drag<Id> | null>(null);
 	const [drop, setDrop] = createSignal<Drop<Id> | null>(null);
-	// React's `style` stays as an empty attribute on the items once a drag has styled them
+	// the items keep an empty `style` attribute once a drag has styled them
 	const [hasDragged, setHasDragged] = createSignal(false);
 	const accessibility = createDndAccessibility({ id: args.contextId });
 	const itemElements = new Map<Id, HTMLElement>();
@@ -127,7 +126,7 @@ export function createVerticalSort<Id extends string | number>(args: {
 			keyboardTarget: keyboardEvent?.target ?? null,
 		});
 		setHasDragged(true);
-		// as dnd-kit's keyboard sensor: the window's keys drive the drag, the handle may lose focus (an invisible item)
+		// the window's keys drive the drag, the handle may lose focus (an invisible item)
 		if (keyboardEvent) {
 			const onKeyDown = (event: KeyboardEvent) => {
 				// the starting key bubbles on to the window, the handle's listener being delegated to the document
@@ -416,7 +415,7 @@ function closestIndex(target: Point, rects: Rect[]) {
 	return closest;
 }
 
-/** dnd-kit's `verticalListSortingStrategy`: the items between the dragged one and its target shift by its height. */
+/** The items between the dragged one and its target shift by its height. */
 function sortingOffset<Id>(drag: Drag<Id>, index: number): Point {
 	const { rects, fromIndex, overIndex } = drag;
 	const active = rects[fromIndex];
@@ -458,7 +457,7 @@ function itemGap(rects: Rect[], index: number, activeIndex: number) {
 	);
 }
 
-/** Scrolls the page while the pointer is near the top or bottom edge of the viewport, as dnd-kit's auto scroll does. */
+/** Scrolls the page while the pointer is near the top or bottom edge of the viewport. */
 function autoScrollDocument(pointer: () => Point, onScroll: () => void) {
 	let frame = requestAnimationFrame(function scroll() {
 		const edge = window.innerHeight * AUTO_SCROLL_EDGE_SHARE;

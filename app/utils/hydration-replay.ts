@@ -3,8 +3,7 @@
  * and replays them through the delegated handlers once their elements hydrate. A click whose element
  * has a native action of its own (a link, a `popovertarget`/`commandfor` button, `<summary>`, a
  * checkbox or its label, a submit button) already did it before hydration, so replaying it would do
- * it twice: a handler toggling the same popover, details or state undoes the native toggle. React
- * never saw those clicks. Such clicks are dropped from the replay; a checkbox or radio toggled that
+ * it twice: a handler toggling the same popover, details or state undoes the native toggle. Such clicks are dropped from the replay; a checkbox or radio toggled that
  * way is announced with a `change` event once hydrated instead, so its state catches up, and so is a
  * `<select>`, whose `change` Solid doesn't record.
  */

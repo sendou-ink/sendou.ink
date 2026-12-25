@@ -116,7 +116,6 @@ export function BroadcastProgram<State extends BroadcastState>(
 			}}
 		>
 			<BroadcastObsAudioContext value={obsAudio}>
-				{/* an empty style once loaded, as React left the attribute */}
 				<div style={isLoaded() ? {} : HIDDEN_STYLE}>
 					<Show when={shownState()}>
 						{(visibleState) => (

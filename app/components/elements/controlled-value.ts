@@ -1,5 +1,5 @@
 /**
- * Controlled date and time inputs the way React does it: the input's value is written only when it differs from the
+ * Controlled date and time inputs: the input's value is written only when it differs from the
  * input's own and only real value changes are reported, so a partially typed date (value "") is neither cleared nor
  * re-reported. The input also takes the value as its `defaultValue`, for the server render. Not as its `value`, which
  * Solid writes again whenever another attribute of the input changes.

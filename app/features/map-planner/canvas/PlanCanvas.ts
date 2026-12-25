@@ -1,6 +1,6 @@
 /**
  * Draws a plan on a Konva stage inside a container element and redraws it
- * on every change of the editor's document. Plain Konva and DOM, no React,
+ * on every change of the editor's document. Plain Konva and DOM, no Solid,
  * so any UI framework can host it. Owns the camera (wheel and pinch zoom,
  * pans with Space, the middle button or two fingers, never past the map's
  * edges) and hands every other press to the drawing tool in hand. A switch

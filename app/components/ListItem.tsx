@@ -21,7 +21,7 @@ export function ListLink(props: {
 		<a
 			href={props.to}
 			class={styles.listLink}
-			// authored, so the router leaves it: React's Link doesn't mark a link to the current page as current
+			// always set, so the router doesn't mark a link to the current page as current by itself
 			aria-current={props.isActive ? "page" : "false"}
 		>
 			<ListItemContent

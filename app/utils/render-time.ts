@@ -1,8 +1,7 @@
 /**
  * The time a server render used, carried to the client for its hydration: text derived from "now" (a
  * countdown, "x minutes ago") then hydrates to exactly what the server rendered, and moves on to the real
- * clock once it updates after hydration. Hydration keeps the server's text without comparing (as React's
- * `suppressHydrationWarning` did) but remembers the client's value as written, so a value computed from a
+ * clock once it updates after hydration. Hydration keeps the server's text without comparing but remembers the client's value as written, so a value computed from a
  * later clock would never be written if it stayed the same afterwards.
  */
 import {

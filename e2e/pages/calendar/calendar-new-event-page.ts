@@ -257,7 +257,7 @@ export class CalendarNewEventPage {
 		await this.goToStep("format");
 		const count = await this.locators.bracketCards.count();
 		// last one first, each dropped right below the first card so the order is kept
-		// and the pointer stays clear of the viewport bottom where dnd-kit auto scrolls
+		// and the pointer stays clear of the viewport bottom where dragging auto scrolls
 		for (let nth = count - 1; nth >= 1; nth--) {
 			await dragAndDrop(this.page, {
 				from: this.locators.bracketCards.nth(nth),

@@ -7,7 +7,7 @@
  * the basket it has as open without its barrier. During a tab switch a mark
  * that looks otherwise on the tab shown fades into its new look. What each looks like is
  * `MapMarks`'s to say; the spawner's picture is `../spawner.png`, made from
- * the game's model. Plain Konva and DOM, no React.
+ * the game's model. Plain Konva and DOM, no Solid.
  */
 
 import * as R from "remeda";

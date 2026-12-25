@@ -85,7 +85,7 @@ export function clear() {
 	emit();
 }
 
-/** Whether the message is React telling the server and client render disagreed. */
+/** Whether the message tells the server and client render disagreed. */
 export function isHydrationMessage(message: string) {
 	return /hydrat/i.test(message);
 }

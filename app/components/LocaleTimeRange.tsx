@@ -35,7 +35,6 @@ export function LocaleTimeRange(props: LocaleTimeRangeProps) {
 	return (
 		<span
 			data-testid={props["data-testid"]}
-			// a string, so that no class left renders `class=""` as React's `clsx` result did
 			class={[
 				props.inline ? null : "block",
 				isLoaded() ? null : "invisible",

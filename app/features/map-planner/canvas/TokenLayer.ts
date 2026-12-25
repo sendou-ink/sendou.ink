@@ -3,7 +3,7 @@
  * a token moves the player, one undo step per drag; a right click or a long
  * press opens its context menu. During a tab switch a token only one of the
  * tabs has on the map fades in or out, and at its end a token's new state is
- * slapped on. Plain Konva, no React.
+ * slapped on. Plain Konva, no Solid.
  */
 
 import * as PlanCommands from "../core/PlanCommands";

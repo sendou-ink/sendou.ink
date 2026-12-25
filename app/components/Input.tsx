@@ -22,7 +22,7 @@ export function Input(props: {
 	"aria-label"?: string;
 	value?: string;
 	placeholder?: string;
-	/** Fires on every keystroke like React's `onChange` (bound to the native `input` event). */
+	/** Fires on every keystroke (bound to the native `input` event). */
 	onChange?: JSX.EventHandler<HTMLInputElement, Event>;
 	onKeyDown?: JSX.EventHandler<HTMLInputElement, KeyboardEvent>;
 	onBlur?: JSX.EventHandler<HTMLInputElement, FocusEvent>;
@@ -33,7 +33,7 @@ export function Input(props: {
 }) {
 	let input!: HTMLInputElement;
 
-	// React focuses an autoFocus input it mounts on the client, the attribute only covers the server render
+	// the attribute only covers the server render, not an input mounted on the client
 	onSettled(() => {
 		if (!props.autoFocus) return;
 

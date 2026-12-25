@@ -108,7 +108,7 @@ function DialogElement(
 			class={[props.class, { [styles.blurredBackdrop]: props.blurredBackdrop }]}
 			aria-label={props["aria-label"]}
 			aria-labelledby={props["aria-labelledby"]}
-			// the JSX types forbid it on <dialog>, React rendered it
+			// the JSX types forbid it on <dialog>
 			{...({ tabindex: -1 } as object)}
 			closedby="closerequest"
 			onClose={() => props.onClose?.()}

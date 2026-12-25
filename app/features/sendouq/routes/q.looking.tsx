@@ -464,9 +464,8 @@ function JoinQueuePrompt() {
 }
 
 /**
- * Keeps the viewer's scroll position when a card floats up its list. React reinserts every card the floating card jumped
- * over, which stops the browser's scroll anchoring from following them, while Solid moves only the floating card and the
- * browser would scroll along with the cards pushed down: anchoring is off for that update.
+ * Keeps the viewer's scroll position when a card floats up its list. Solid moves only the floating card, so the browser's
+ * scroll anchoring would scroll along with the cards pushed down: anchoring is off for that update.
  */
 function useKeepScrollWhenCardsFloatUp(
 	lists: Accessor<Array<Array<{ id: number }>>>,

@@ -5,7 +5,7 @@
  * select tool, snapping to the checkpoints and to where it starts, clearing
  * the checkpoints it is pushed past and taking the players on it along. During a tab switch the tower
  * glides along the track and a checkpoint cleared on one tab only fades. What
- * the counts are is `MapTower`'s to say. Plain Konva and DOM, no React.
+ * the counts are is `MapTower`'s to say. Plain Konva and DOM, no Solid.
  */
 
 import * as R from "remeda";

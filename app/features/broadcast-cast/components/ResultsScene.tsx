@@ -166,7 +166,7 @@ function MapPanel(props: {
 						src={stageVideoUrl(Number(stageId) as BroadcastMap["stageId"])}
 						class={styles.mapVideo}
 						autoplay
-						// a property, as React set it on the client (its server render writes the attribute)
+						// an attribute on the server only, the client sets the property
 						muted={isServer ? true : undefined}
 						ref={(video) => {
 							video.muted = true;
@@ -442,7 +442,7 @@ function ObjectiveChart(props: {
 	);
 }
 
-/** No ink known gives no `style` attribute, as an empty style object did in React. */
+/** No ink known gives no `style` attribute. */
 function inkStyle(ink: Parameters<typeof inkColorVars>[0]) {
 	const vars = inkColorVars(ink);
 

@@ -25,7 +25,7 @@ export function ScrimMapListManager(props: Props) {
 	const hasOwnList = createMemo(() =>
 		mapByMap().mapLists.some((l) => l.side === props.viewerSide),
 	);
-	// seeded once like React's useState initializer: submitting the own list keeps it open
+	// seeded once: submitting the own list keeps it open
 	const [isOpen, setIsOpen] = createSeededSignal(() => !hasOwnList());
 
 	return (

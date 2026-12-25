@@ -32,7 +32,7 @@ export function StreamDeckKeys(props: {
 function ConnectedKeys(props: {
 	connection: StreamDeck.Connection;
 	faces: StreamDeck.KeyFace[];
-	/** Read so a change of the deck's state tries the keys not drawn yet again, as a React re-render did. */
+	/** Read so a change of the deck's state tries the keys not drawn yet again. */
 	problem: StreamDeck.State["problem"];
 	onPress: (keyIndex: number) => void;
 }) {

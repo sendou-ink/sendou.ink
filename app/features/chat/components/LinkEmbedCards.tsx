@@ -1070,7 +1070,7 @@ function CoverImage(props: { to: string; src: string }) {
 
 	return (
 		<Show when={!failed()}>
-			{/* biome-ignore lint/a11y/noAriaHiddenOnFocusable: a duplicate of the card's links kept out of the tab order, as in React */}
+			{/* biome-ignore lint/a11y/noAriaHiddenOnFocusable: a duplicate of the card's links kept out of the tab order */}
 			{/* biome-ignore lint/a11y/useAnchorContent: the cover image is its content */}
 			<a
 				href={props.to}
@@ -1184,7 +1184,7 @@ function TitleLink(props: { to: string; children: JSX.Element }) {
 
 function FooterLink(props: {
 	to: string;
-	/** A Lucide icon, `aria-hidden` by default as React's cloned in. */
+	/** A Lucide icon, `aria-hidden` by default. */
 	icon: JSX.Element;
 	children: JSX.Element;
 }) {

@@ -69,7 +69,7 @@ const VOID_TAGS = new Set([
 	"set",
 ]);
 
-/** Allowlisted attributes React renders for `true` (it drops every other boolean value), the first two in any case */
+/** Allowlisted attributes rendered for `true` (every other boolean value is dropped), the first two in any case */
 const BOOLEAN_ATTRIBUTES = new Set(["autoplay", "readonly"]);
 const LOWER_CASE_BOOLEAN_ATTRIBUTES = new Set([
 	"open",

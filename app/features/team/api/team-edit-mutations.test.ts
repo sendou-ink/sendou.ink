@@ -139,7 +139,7 @@ describe("team page editing", () => {
 				{ user: "regular", customUrl },
 			);
 
-			// the team page renders bio directly as a React child; an object would 500 the page
+			// the team page renders bio directly as a JSX child; an object would 500 the page
 			expect(typeof (await teamRow()).bio).toBe("string");
 		});
 	});

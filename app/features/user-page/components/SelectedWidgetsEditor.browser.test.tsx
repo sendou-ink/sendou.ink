@@ -126,7 +126,7 @@ function arrayMove<T>(items: T[], from: number, to: number) {
 	return result;
 }
 
-/** Presses a widget's drag handle; the pointer then moves and lifts on it, the way dnd-kit listens to a drag. */
+/** Presses a widget's drag handle; the pointer then moves and lifts on it. */
 function startDrag(widgetId: string) {
 	const handle = dragHandle(widgetId);
 	const box = handle.getBoundingClientRect();

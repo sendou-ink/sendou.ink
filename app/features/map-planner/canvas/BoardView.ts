@@ -8,7 +8,7 @@
  * Then, in place, the tokens change to their new state (dead,
  * in special, another weapon…), which the token layer lands on them by {@link BoardView.landing}.
  * A step with nothing to show is left out. A view concern only: the editor and the chrome are on
- * the new tab at once. Plain DOM, no Konva or React.
+ * the new tab at once. Plain DOM, no Konva or Solid.
  */
 import * as R from "remeda";
 import type { PlanDocument, PlanPlayer, Point } from "../core/PlanDocument";

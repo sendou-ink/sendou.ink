@@ -157,7 +157,7 @@ describe("StreamDeckKeys", () => {
 		expect(device.drawnKeyCount()).toBe(0);
 
 		device.isFailingWrites = false;
-		// a re-render with equal faces, as React's rerender did
+		// new but equal faces
 		setFaces(keyFaces());
 
 		await expectEveryKeyDrawn();

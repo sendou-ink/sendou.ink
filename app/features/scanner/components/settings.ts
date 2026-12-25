@@ -2,7 +2,7 @@
  * The scanner's settings, kept in localStorage: the capture source, what
  * clips hear, whether that audio also plays on the page, whether results
  * upload to sendou.ink, whether live clips are saved and whether matching
- * runs on the GPU. Read through a store so the controllers (outside React) and
+ * runs on the GPU. Read through a store so the controllers (outside Solid) and
  * the views see one value.
  */
 import * as v from "valibot";

@@ -51,7 +51,7 @@ export function SelectedWidgetsEditor(props: SelectedWidgetsEditorProps) {
 			onDragStart: () => props.onDragStart(),
 			layout: "vertical-list",
 			withOverlay: true,
-			// dnd-kit assumes page scroll moves the list, which it doesn't inside a sticky element
+			// page scroll doesn't move a list inside a sticky element
 			canScrollDocument: () => !isInsideSticky(root ?? null),
 			instanceId: dndInstanceId,
 		});
@@ -185,7 +185,7 @@ function DraggableWidgetItem(props: DraggableWidgetItemProps) {
 	const widgetDef = () => findWidgetById(props.widget.id);
 
 	return (
-		// biome-ignore lint/a11y/useSemanticElements: the sortable item attributes of @dnd-kit, which the React version renders
+		// biome-ignore lint/a11y/useSemanticElements: the attributes of a sortable item
 		// biome-ignore lint/a11y/useFocusableInteractive: tabindex is set
 		<div
 			ref={(element) => props.dragSort.itemRef(element, widgetId())}
@@ -294,7 +294,6 @@ function hasSettings(widgetDef: ReturnType<typeof findWidgetById>) {
 	return Boolean(widgetDef && "schema" in widgetDef);
 }
 
-/** dnd-kit assumes page scroll moves the list, which it doesn't inside a sticky element */
 function isInsideSticky(element: HTMLElement | null) {
 	for (let current = element; current; current = current.parentElement) {
 		if (getComputedStyle(current).position === "sticky") return true;

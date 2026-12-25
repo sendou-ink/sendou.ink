@@ -1,7 +1,7 @@
 /**
  * A map as the planner draws it for an untouched plan, as an image: for the
  * page that shows every map a build wrote. Mounts a planner canvas off screen
- * just long enough to export it. Plain DOM, no React.
+ * just long enough to export it. Plain DOM, no Solid.
  */
 import * as PlanDocument from "../core/PlanDocument";
 import * as PlanEditor from "../core/PlanEditor";

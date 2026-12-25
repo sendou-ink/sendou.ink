@@ -33,7 +33,7 @@ export function SceneBackdrop(props: {
 							src={stageVideoUrl(Number(stageId) as StageId)}
 							class={styles.video}
 							autoplay
-							// a property, as React set it on the client (its server render writes the attribute)
+							// an attribute on the server only, the client sets the property
 							muted={isServer ? true : undefined}
 							ref={(video) => {
 								video.muted = true;

@@ -88,7 +88,7 @@ function BracketOrder() {
 			tournament().bracketsMeta.length,
 		);
 
-	// remounts the list (dropping an unsaved order) when the saved order changes, as React's `key`
+	// remounts the list (dropping an unsaved order) when the saved order changes
 	return (
 		<Show when={`order:${savedOrder().join()}`} keyed>
 			{(_key) => (

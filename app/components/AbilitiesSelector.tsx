@@ -42,7 +42,6 @@ interface AbilitiesSelectorProps {
 
 export function AbilitiesSelector(props: AbilitiesSelectorProps) {
 	const [dragging, setDragging] = createSignal<ActiveDrag | null>(null);
-	// the hidden instructions and live region dnd-kit's `DndContext` renders in the React build
 	const dndAccessibility = createDndAccessibility();
 	const [pointerDelta, setPointerDelta] = createSignal<Point>({ x: 0, y: 0 });
 	const [dropTarget, setDropTarget] = createSignal<DropTarget>(null);

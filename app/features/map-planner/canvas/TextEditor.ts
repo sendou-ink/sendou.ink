@@ -4,7 +4,7 @@
  * clicking elsewhere saves it, Shift+Enter starts a new line and Escape
  * throws the edit away. A label being edited is selected, so picking a
  * colour or size restyles it; a new one takes the tools' style as it changes.
- * Plain DOM, no React.
+ * Plain DOM, no Solid.
  */
 import type * as PlanCamera from "../core/PlanCamera";
 import * as PlanCommands from "../core/PlanCommands";

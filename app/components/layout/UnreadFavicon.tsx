@@ -10,8 +10,8 @@ const BADGE_TEXT_COLOR = "#ffffff";
 
 /**
  * Draws the user's unread chat messages and unseen notifications as a badge over `baseHref` onto the
- * page's `<link rel="icon">`: 1-9, then "9+". Solid doesn't hoist a `<link>` into `<head>` as React
- * does, so the root renders the link (with `baseHref`) and this only swaps its `href` on the client.
+ * page's `<link rel="icon">`: 1-9, then "9+". Solid doesn't hoist a `<link>` into `<head>`,
+ * so the root renders the link (with `baseHref`) and this only swaps its `href` on the client.
  */
 export function UnreadFavicon(props: { baseHref: string }) {
 	const chatContext = useChatContext();

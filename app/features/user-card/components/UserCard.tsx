@@ -73,7 +73,7 @@ import type {
 } from "../user-card-types";
 import styles from "./UserCard.module.css";
 
-// lazy so the form stack (SendouForm, dnd-kit, search fields) stays out of every page that renders a user card
+// lazy so the form stack (SendouForm, drag and drop, search fields) stays out of every page that renders a user card
 const AddPrivateNoteDialog = lazy(() => import("./AddPrivateNoteDialog"), {
 	export: "AddPrivateNoteDialog",
 });

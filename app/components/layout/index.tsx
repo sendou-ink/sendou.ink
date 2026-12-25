@@ -780,7 +780,7 @@ function SideNavUserPanel() {
 								</a>
 							)}
 						</Show>
-						{/* re-created on navigation like React's `key={location.pathname}`, closing the popover */}
+						{/* re-created on navigation, closing the popover */}
 						<Show when={location.pathname} keyed>
 							{(_pathname) => (
 								<div class={styles.sideNavFooterNotification}>

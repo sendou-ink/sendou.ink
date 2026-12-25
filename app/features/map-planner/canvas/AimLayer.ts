@@ -2,7 +2,7 @@
  * Handles at the end of the line to where a special used from the player
  * (Trizooka, Reefslider…) is aimed, shown while its player's range is. Dragging
  * one aims the special, kept within its reach, one undo step per drag.
- * Plain Konva, no React.
+ * Plain Konva, no Solid.
  */
 
 import * as PlanCommands from "../core/PlanCommands";

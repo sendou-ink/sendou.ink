@@ -2,7 +2,7 @@
  * The stage's callouts as labels over everything on the map, shown on
  * demand: white on a black outline like the community's callout images,
  * growing with the zoom between a smallest and a largest size on screen.
- * Loads a stage's callouts when they are first shown. Plain Konva, no React.
+ * Loads a stage's callouts when they are first shown. Plain Konva, no Solid.
  */
 
 import type { StageId } from "~/modules/in-game-lists/types";

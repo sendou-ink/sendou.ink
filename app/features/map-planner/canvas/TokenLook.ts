@@ -6,7 +6,7 @@
  * badge when playing the tower. A state the player just
  * got (at the end of a tab switch) is slapped on: its mark comes down onto the
  * token from big to its size. Shared by the token layer and the ghost dragged
- * onto the map, so both draw exactly the same pixels. Plain Konva, no React.
+ * onto the map, so both draw exactly the same pixels. Plain Konva, no Solid.
  */
 
 import {

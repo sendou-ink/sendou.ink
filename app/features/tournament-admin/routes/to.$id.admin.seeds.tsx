@@ -56,7 +56,7 @@ function SeedsView(props: { data: queries.TournamentAdminSeedsData }) {
 	const updateStartingBrackets = useMutation(mutations.updateStartingBrackets);
 	const updateAbDivisions = useMutation(mutations.updateAbDivisions);
 	const isRouting = useIsRouting();
-	// initialised once, as React's useState: later query data does not reset the order being edited
+	// initialised once: later query data does not reset the order being edited
 	const [localTeamOrder, setTeamOrder] = createSeededSignal<number[]>(() =>
 		data().teams.map((t) => t.id),
 	);
@@ -161,7 +161,7 @@ function SeedsView(props: { data: queries.TournamentAdminSeedsData }) {
 		setTeamOrder(sortedTeams.map((t) => t.id));
 	};
 
-	// remounts the dialogs (dropping their unsaved edits) when the saved values change, as React's `key`
+	// remounts the dialogs (dropping their unsaved edits) when the saved values change
 	const startingBracketsKey = () =>
 		`starting:${data()
 			.teams.map((team) => `${team.id}-${team.startingBracketIdx ?? 0}`)

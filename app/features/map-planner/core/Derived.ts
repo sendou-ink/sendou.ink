@@ -2,7 +2,7 @@
  * A value computed from stores that tell when they change (the editor, the selection, the
  * tools), whose subscribers hear only of changes of the value itself, as `isEqual` judges them.
  * How a part of the UI follows only what it shows of the plan and not, say, every step of a drag.
- * Framework-free: React reads one with `useSyncExternalStore`, a signal library by subscribing.
+ * Framework-free: the UI reads one by subscribing.
  */
 
 /** See {@link create}. */

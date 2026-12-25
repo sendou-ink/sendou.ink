@@ -1,6 +1,6 @@
 /**
- * Reorderable lists for Solid: a pointer drag and a keyboard drag (space or enter picks an item up, the arrow
- * keys move it, space drops it and escape restores the order), in place of the React build's dnd-kit.
+ * Reorderable lists: a pointer drag and a keyboard drag (space or enter picks an item up, the arrow
+ * keys move it, space drops it and escape restores the order).
  */
 import type { JSX } from "@solidjs/web";
 import { createSignal, flush, onSettled } from "solid-js";

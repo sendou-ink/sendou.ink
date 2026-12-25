@@ -5,7 +5,7 @@
  * selected rectangle, ellipse or text and handles moving the ends of a single
  * selected arrow or line and bending an arrow. Arrows attached to pieces are
  * redrawn as the pieces move. Answers what is under a point or inside a box
- * for the tools. Plain Konva, no React.
+ * for the tools. Plain Konva, no Solid.
  */
 
 import * as R from "remeda";

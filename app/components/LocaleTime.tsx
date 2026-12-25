@@ -31,7 +31,6 @@ export function LocaleTime(props: LocaleTimeProps) {
 		<time
 			data-testid={props["data-testid"]}
 			datetime={dateObject().toISOString()}
-			// a string, so an empty one still renders `class=""` as React's `clsx` result does
 			class={[
 				props.inline ? null : "block",
 				isLoaded() ? null : "invisible",

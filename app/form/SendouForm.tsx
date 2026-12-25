@@ -282,7 +282,7 @@ function SendouFormInner(props: AnyFormProps & { reset: () => void }) {
 		props.steps as ReadonlyArray<FormStepDefinition> | undefined;
 	const schema = () => props.schema as FormObjectSchema;
 
-	// a one-time snapshot, like React's state initializers: later default values (a revalidation) must not reset typed input
+	// a one-time snapshot: later default values (a revalidation) must not reset typed input
 	const initial = untrack(() => {
 		const initialValues = instantsToWallClocks(
 			schema(),

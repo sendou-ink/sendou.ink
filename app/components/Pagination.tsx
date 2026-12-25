@@ -152,7 +152,7 @@ function JumpToEllipsis(props: {
 function JumpToInput(props: { pagesCount: number; onBlur: () => void }) {
 	let input!: HTMLInputElement;
 
-	// React's autoFocus, the attribute isn't rendered for an element mounted on the client
+	// the `autofocus` attribute isn't rendered for an element mounted on the client
 	onSettled(() => {
 		input.focus();
 	});

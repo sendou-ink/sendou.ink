@@ -342,7 +342,7 @@ function Document(props: {
 					<ThemeHead />
 					<link rel="manifest" href="/app.webmanifest" />
 					<PWALinks />
-					{/* where React hoisted `UnreadFavicon`'s link to */}
+					{/* `UnreadFavicon` swaps its `href` */}
 					<link
 						rel="icon"
 						href={faviconHref(props.sitePreferences.devFaviconColors)}

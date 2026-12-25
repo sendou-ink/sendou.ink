@@ -1,16 +1,15 @@
 /**
- * Drag to reorder for the widget editor and the game badge picker, in place of the React build's dnd-kit. The
- * dragged item's center picks the closest item of the list as the drop target (measured afresh as the page
+ * Drag to reorder for the widget editor and the game badge picker. The dragged item's center picks the closest item of the list as the drop target (measured afresh as the page
  * scrolls), the other items make room for it and nearby scroll containers auto scroll near their edges.
  * A vertical list can leave the dragged item in place as a placeholder while a preview follows the pointer
- * (dnd-kit's `DragOverlay`); a grid moves the dragged item itself and also reorders with the keyboard.
+ * (`withOverlay`); a grid moves the dragged item itself and also reorders with the keyboard.
  */
 import type { JSX } from "@solidjs/web";
 import { createSignal, createUniqueId, flush, onSettled, Show } from "solid-js";
 import { useHydrated } from "~/hooks/useHydrated";
 
 const SORT_TRANSITION = "transform 250ms ease";
-/** What dnd-kit's `useSortable` leaves on an item at rest. */
+/** Of an item at rest. */
 const RESTING_TRANSITION = "transform 0ms linear";
 const AUTO_SCROLL_EDGE_SHARE = 0.2;
 const AUTO_SCROLL_MAX_SPEED_PX = 20;
@@ -68,7 +67,7 @@ export function createDragSort<Id extends string>(args: {
 	withOverlay?: boolean;
 	/** Whether the page itself may auto scroll during a drag, by default it may. */
 	canScrollDocument?: () => boolean;
-	/** Shared by lists that are one dnd-kit `DndContext` in React, which render a single `Accessibility`. */
+	/** Shared by lists that render a single `Accessibility` between them. */
 	instanceId?: string;
 }) {
 	const [pointerDrag, setPointerDrag] = createSignal<PointerDrag<Id> | null>(
@@ -303,7 +302,7 @@ export function createDragSort<Id extends string>(args: {
 	const instanceId = args.instanceId ?? createUniqueId();
 	const describedById = `DndDescribedBy-${instanceId}`;
 
-	/** The screen reader instructions items point to with `aria-describedby` and a live region, rendered where dnd-kit's `DndContext` renders them once mounted. */
+	/** The screen reader instructions items point to with `aria-describedby` and a live region, rendered once mounted. */
 	function Accessibility() {
 		const isHydrated = useHydrated();
 
@@ -411,7 +410,7 @@ function closestIndexInDirection(args: {
 	return closest;
 }
 
-/** dnd-kit's `verticalListSortingStrategy`: the items between the dragged one and its target shift by its height. */
+/** The items between the dragged one and its target shift by its height. */
 function verticalListOffset<Id extends string>(
 	drag: PointerDrag<Id>,
 	index: number,
@@ -456,7 +455,7 @@ function itemGap(rects: Rect[], index: number, activeIndex: number) {
 	);
 }
 
-/** dnd-kit's `rectSortingStrategy`: every item moves to the place it takes in the new order. */
+/** Every item moves to the place it takes in the new order. */
 function gridOffset<Id extends string>(
 	drag: PointerDrag<Id>,
 	index: number,

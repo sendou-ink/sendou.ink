@@ -239,7 +239,7 @@ test.describe("Badges", () => {
 
 		// Opening the bell marks its notifications as seen, which reloads the open page's data. That
 		// reload landing while the click's navigation still looks up its route once ended the navigation
-		// on the old page: the URL of the badge with the front page under it (React Router 8.5.0).
+		// on the old page: the URL of the badge with the front page under it.
 		test("a notification clicked while the bell is still marking it as seen opens the badge", async ({
 			page,
 			factories,

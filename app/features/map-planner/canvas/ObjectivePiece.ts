@@ -2,7 +2,7 @@
  * An objective the user drags over the map with the select tool, the tower
  * or the Rainmaker: its picture on a disc in the colour of the team ahead
  * with it, that team's count written over it. One undo step per drag; where
- * a drag may take it is its layer's to say. Plain Konva and DOM, no React.
+ * a drag may take it is its layer's to say. Plain Konva and DOM, no Solid.
  */
 
 import type { Point } from "../core/PlanDocument";

@@ -1,7 +1,7 @@
 /**
  * Listens to the page's key presses and runs the planner's hotkeys (see
  * `PlanHotkeys`), leaving alone the ones meant for a focused field, menu,
- * popover or dialog. Plain DOM, no React.
+ * popover or dialog. Plain DOM, no Solid.
  */
 import * as PlanHotkeys from "../core/PlanHotkeys";
 import type { PlanSelection } from "../core/PlanSelection";

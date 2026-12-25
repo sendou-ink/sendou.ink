@@ -1,7 +1,6 @@
 /**
- * Pointer event drag and drop for the Solid build, standing in for `@dnd-kit` (React only). Pages that
- * used dnd-kit keep its DOM: the sortable attributes on the dragged elements and the hidden screen
- * reader instructions and live region a `DndContext` renders after its children.
+ * The shared parts of drag and drop: following the pointer, the attributes of a sortable element and the
+ * hidden screen reader instructions and live region.
  */
 import {
 	type Accessor,
@@ -28,12 +27,12 @@ const LIVE_REGION_STYLE = {
 	"white-space": "nowrap",
 } as const;
 
-/** Click suppression after a drop, as dnd-kit's sensors do (their document listeners outlive the drag by this long). */
+/** How long clicks are suppressed after a drop. */
 const CLICK_SUPPRESSION_MS = 50;
 
-/** The transition dnd-kit's `useSortable` gives the items moving out of the way of a dragged one. */
+/** Of the items moving out of the way of a dragged one. */
 export const SORT_TRANSITION = "transform 200ms ease";
-/** What dnd-kit's `useSortable` leaves on an item at rest once its list has rendered again. */
+/** Of an item at rest. */
 export const IDLE_SORTABLE_TRANSITION = "transform 0ms linear";
 
 export interface Point {
@@ -47,7 +46,7 @@ type Distance =
 	| { y: number }
 	| { x: number; y: number };
 
-/** dnd-kit's activation constraint: moved past `distance`, or held for `delay` without moving past `tolerance`. None starts the drag at once. */
+/** What starts the drag: moved past `distance`, or held for `delay` without moving past `tolerance`. None starts the drag at once. */
 export type ActivationConstraint =
 	| { distance: Distance; tolerance?: Distance; delay?: number }
 	| { delay: number; tolerance: Distance; distance?: Distance }
@@ -192,10 +191,10 @@ export function trackPointerDrag(
 /**
  * The screen reader side of a drag context: `describedById` for the sortable elements' `aria-describedby`,
  * `announce` for the live region and `Markup`, the hidden instructions and the live region, rendered once
- * mounted (where the `DndContext` rendered them, after its children).
+ * mounted.
  */
 export function createDndAccessibility(options?: {
-	/** The `id` the `DndContext` was given, which dnd-kit takes as the instructions' id. */
+	/** The id of the instructions, a generated one by default. */
 	id?: string;
 }) {
 	const describedById = options?.id ?? createUniqueId();
@@ -235,7 +234,7 @@ export function createDndAccessibility(options?: {
 	};
 }
 
-/** What dnd-kit's live region says, by default, about a drag. */
+/** What the live region says about a drag. */
 export const announcements = {
 	dragStart: (activeId: string) => `Picked up draggable item ${activeId}.`,
 	dragOver: (activeId: string, overId: string | null) =>
@@ -250,7 +249,7 @@ export const announcements = {
 		`Dragging was cancelled. Draggable item ${activeId} was dropped.`,
 };
 
-/** The attributes dnd-kit's `useSortable` puts on a sortable element (`aria-pressed` while it is dragged). */
+/** The attributes of a sortable element (`aria-pressed` while it is dragged). */
 export function sortableAttributes(
 	describedById: string,
 	isDragging: Accessor<boolean>,
@@ -267,14 +266,13 @@ export function sortableAttributes(
 	} as const;
 }
 
-/** A `translate3d` transform as dnd-kit's `CSS.Transform` writes it, `undefined` without a transform. */
+/** The CSS `transform`, in whole pixels, `undefined` without a transform. */
 export function transformToString(
 	transform: Point | null,
 	{ scale = true } = {},
 ) {
 	if (!transform) return undefined;
 
-	// rounded as dnd-kit's `CSS.Transform` does
 	const translate = `translate3d(${transform.x ? Math.round(transform.x) : 0}px, ${transform.y ? Math.round(transform.y) : 0}px, 0)`;
 	return scale ? `${translate} scaleX(1) scaleY(1)` : translate;
 }

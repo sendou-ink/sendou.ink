@@ -393,7 +393,7 @@ export function Widget(props: {
 	);
 }
 
-/** Whether the widget renders nothing, the React version's `null` content (the whole widget is then left out). */
+/** Whether the widget renders nothing (the whole widget is then left out). */
 function isWidgetEmpty(widget: LoadedWidget) {
 	switch (widget.id) {
 		case "bio":

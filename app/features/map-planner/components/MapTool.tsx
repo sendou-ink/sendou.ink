@@ -312,7 +312,7 @@ function MapEditor(
 			const currentCutter = cutter;
 			if (!target || !currentCutter || !loaded || loaded === "failed") return;
 
-			// deferred like React's `useDeferredValue`: the slider updates first and a fast drag cuts only its latest settings
+			// deferred: the slider updates first and a fast drag cuts only its latest settings
 			const timeout = setTimeout(() => {
 				const { segmentation, cutout } = currentCutter.cut(drawn);
 				draw(target, loaded, cutout, shown);

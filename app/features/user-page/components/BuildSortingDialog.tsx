@@ -200,7 +200,7 @@ function SortableRule(props: {
 				type="button"
 				class={styles.dragHandle}
 				aria-label={`${label()} (drag to reorder)`}
-				// biome-ignore lint/a11y/noRedundantRoles: dnd-kit's handle attributes, kept as the React build renders them
+				// biome-ignore lint/a11y/noRedundantRoles: the attributes of a sortable item's handle
 				role="button"
 				tabindex={0}
 				aria-disabled="false"

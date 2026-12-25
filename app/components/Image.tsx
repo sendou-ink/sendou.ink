@@ -361,7 +361,6 @@ function outlineMaskImage(path: string) {
 	return Array(8).fill(cssImageUrl(path)).join(", ");
 }
 
-/** A length as React writes a numeric style value. */
 function cssPx(value: number | undefined) {
 	if (value === undefined) return undefined;
 

@@ -1,7 +1,7 @@
 /**
  * A plan to look at with no planner around it, e.g. a map note on the match page: the tab its
  * playback shows drawn in a container, a switch between tabs animated as in the planner. The
- * canvas is only there while the container is on screen. Plain Konva and DOM, no React.
+ * canvas is only there while the container is on screen. Plain Konva and DOM, no Solid.
  */
 
 import * as PlanDocument from "../core/PlanDocument";

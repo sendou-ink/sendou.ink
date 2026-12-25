@@ -7,7 +7,7 @@
  * checkpoints, the count being another before a team has broken one. The
  * counts are read out of the map's count image (see `MapRainmaker`), loaded
  * when a count is first needed. It also tells the count at a single spot, for
- * a Rainmaker dropped on the map. Plain Konva and DOM, no React.
+ * a Rainmaker dropped on the map. Plain Konva and DOM, no Solid.
  */
 
 import * as MapMarks from "../core/MapMarks";

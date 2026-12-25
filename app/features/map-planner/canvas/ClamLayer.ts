@@ -1,6 +1,6 @@
 /**
  * Where clams appear during a Clam Blitz game, shown on demand: a ringed dot
- * on each of the map's spawn points. Plain Konva, no React.
+ * on each of the map's spawn points. Plain Konva, no Solid.
  */
 
 import * as MapProjection from "../core/MapProjection";

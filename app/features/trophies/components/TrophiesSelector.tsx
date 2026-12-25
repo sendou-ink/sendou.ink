@@ -56,7 +56,7 @@ export function TrophiesSelector(
 					<ul ref={sortable.listRef} class={styles.list}>
 						<For each={selectedTrophiesInOrder()}>
 							{(trophy, index) => (
-								// biome-ignore lint/a11y/useSemanticElements: the sortable item attributes of @dnd-kit, which the React version renders
+								// biome-ignore lint/a11y/useSemanticElements: the attributes of a sortable item
 								// biome-ignore lint/a11y/useFocusableInteractive: tabindex is set
 								<li
 									ref={(element) => sortable.itemRef(element, trophy.id)}
@@ -65,7 +65,7 @@ export function TrophiesSelector(
 										styles.item,
 										{ [styles.isDragging]: sortable.isDragging(trophy.id) },
 									]}
-									// biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: the sortable item attributes of @dnd-kit, which the React version renders
+									// biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: the attributes of a sortable item
 									role="button"
 									tabindex={0}
 									aria-disabled="false"

@@ -1,7 +1,7 @@
 import { isServer } from "@solidjs/web";
 import { type Accessor, createSignal, isHydrating, onSettled } from "solid-js";
 
-/** React's `useSyncExternalStore` for Solid: `getServerSnapshot()` on the server and the hydration render, the store's snapshot from then on. */
+/** The value of a store outside Solid: `getServerSnapshot()` on the server and the hydration render, the store's snapshot from then on. */
 export function useExternalStore<T>(
 	subscribe: (listener: () => void) => () => void,
 	getSnapshot: () => T,

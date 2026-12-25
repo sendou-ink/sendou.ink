@@ -21,8 +21,7 @@ const placementModePersisted = PersistedState.define({
 /**
  * The tier list maker's state. What the URL records (the list, its title and the pool's settings) is
  * the `params` store, changed through `setParams` which also writes it to the URL. The drag handlers
- * take the ids of what is dragged and what it is over (the drag and drop of `tier-list-maker-dnd`
- * calls them as dnd-kit called the React ones).
+ * take the ids of what is dragged and what it is over (`tier-list-maker-dnd` calls them).
  */
 export function useTierList() {
 	const [params, setParams] = useSearchParamsStore(tierListMakerSearchParams);

@@ -1587,11 +1587,7 @@ function APCompare(props: {
 								]}
 								style={{ width: `${ap2()}px` }}
 							/>
-							<div
-								// a string keeps the empty class="" React renders
-								class={ap2() ? "" : "invisible"}
-								data-testid="ap-compare-2"
-							>
+							<div class={ap2() ? "" : "invisible"} data-testid="ap-compare-2">
 								{ap2()}
 								{t("analyzer:abilityPoints.short")}
 							</div>

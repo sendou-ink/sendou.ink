@@ -92,7 +92,7 @@ export function BracketMapListDialog(props: {
 				})
 			: untrimmedPreparedMaps();
 
-	// a one-time snapshot like React's state initializers: the tournament revalidating must not reset the selections
+	// a one-time snapshot: the tournament revalidating must not reset the selections
 	const initial = untrack(() => {
 		const initialPreparedMaps = preparedMaps();
 

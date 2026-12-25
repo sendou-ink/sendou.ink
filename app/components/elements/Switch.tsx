@@ -58,7 +58,7 @@ export function SendouSwitch(props: SendouSwitchProps) {
 				onChange={(event) => {
 					const checked = event.currentTarget.checked;
 					setUncontrolledSelected(checked);
-					// a controlled switch shows `isSelected` until the parent changes it, as React does
+					// a controlled switch shows `isSelected` until the parent changes it
 					if (props.isSelected !== undefined) {
 						event.currentTarget.checked = props.isSelected;
 					}

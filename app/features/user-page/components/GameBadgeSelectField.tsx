@@ -137,7 +137,7 @@ function SortableSelectedBadge(props: {
 				class={`${styles.badgeButton} ${styles.dragButton}`}
 				title={name()}
 				aria-label={`${name()} (drag to reorder)`}
-				// biome-ignore lint/a11y/noRedundantRoles: the sortable item attributes of @dnd-kit, which the React version renders
+				// biome-ignore lint/a11y/noRedundantRoles: the attributes of a sortable item
 				role="button"
 				tabindex={0}
 				aria-disabled="false"

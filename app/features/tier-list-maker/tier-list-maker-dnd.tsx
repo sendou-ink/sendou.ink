@@ -1,8 +1,7 @@
 /**
- * Drag and drop of the tier list maker, the Solid stand-in for its dnd-kit setup: items are dragged
- * between the pool and the tiers (and sorted within a tier), tier rows by their handle. One drag context
- * shared by both kinds, each colliding only with its own kind of target, as the React page's
- * `tierAwareCollisionDetection` did.
+ * Drag and drop of the tier list maker: items are dragged between the pool and the tiers (and sorted
+ * within a tier), tier rows by their handle. One drag context shared by both kinds, each colliding only
+ * with its own kind of target.
  */
 
 import type { JSX } from "@solidjs/web";
@@ -35,7 +34,7 @@ const TOUCH_HOLD_MS = 150;
 const TOUCH_MOVE_PX = 8;
 /** How far a pool item has to be moved before a tier takes it: let go sooner it stays in the pool, as the docked pool has slid away by then and the tier uncovered under the finger is not where the item was headed. */
 const POOL_ITEM_MIN_TRAVEL_PX = 48;
-/** dnd-kit eases its overlay between the spots a keyboard drag jumps to. */
+/** Eases the overlay between the spots a keyboard drag jumps to. */
 const KEYBOARD_OVERLAY_TRANSITION = "transform 250ms ease";
 const AUTO_SCROLL_EDGE_SHARE = 0.2;
 const AUTO_SCROLL_MAX_PX_PER_FRAME = 20;
@@ -101,7 +100,7 @@ export function useTierListDnd() {
 	return useContext(TierListDndContext);
 }
 
-/** Runs the drags of the tier list; renders the drag preview and dnd-kit's screen reader markup after its children. */
+/** Runs the drags of the tier list; renders the drag preview and the screen reader markup after its children. */
 export function TierListDndProvider(props: {
 	children: JSX.Element;
 	renderOverlay: (itemId: string) => JSX.Element;
@@ -191,7 +190,7 @@ export function TierListDndProvider(props: {
 			return DragIds.POOL_ID;
 		}
 
-		// dnd-kit has no pointer for a keyboard drag, so its pointer based detection finds nothing to drop on
+		// a keyboard drag has no pointer, so it finds nothing to drop on
 		const pointer = dragPointer;
 		if (!pointer) return null;
 
@@ -455,7 +454,7 @@ export function TierListDndProvider(props: {
 
 	const activeId = () => active()?.id ?? null;
 
-	/** Where every sortable is displaced while sorting, as dnd-kit's strategies place them. */
+	/** Where every sortable is displaced while sorting. */
 	const transforms = createMemo(
 		() => {
 			const current = active();
@@ -528,7 +527,7 @@ export function TierListDndProvider(props: {
 		if (current.isTierDrag && current.id === id && !current.isKeyboard) {
 			return undefined;
 		}
-		// a tier's items render again with every move, which keeps the ones staying put on dnd-kit's resting transition
+		// a tier's items render again with every move, which keeps the ones staying put on the resting transition
 		const isPlacedItem =
 			!options?.isInPool &&
 			current.id !== id &&

@@ -77,7 +77,7 @@ const TOUCH_ACTIVATION: ActivationConstraint = {
 	delay: TOUCH_DRAG_DELAY_MS,
 	tolerance: TOUCH_DRAG_TOLERANCE,
 };
-/** dnd-kit's auto scroll: the edge share of a scroll container that scrolls it, at up to this many px per 5ms. */
+/** Auto scroll: the edge share of a scroll container that scrolls it, at up to this many px per 5ms. */
 const AUTO_SCROLL_EDGE_SHARE = 0.2;
 const AUTO_SCROLL_ACCELERATION = 10;
 const AUTO_SCROLL_INTERVAL_MS = 5;
@@ -144,7 +144,7 @@ interface DragSession {
 	startBoardRect: Rect;
 	pointer: Point;
 	pointerDelta: Point;
-	/** Pointer movement plus how far scrolling moved the board, in board pixels as dnd-kit's `delta` */
+	/** Pointer movement plus how far scrolling moved the board, in board pixels */
 	delta: Point;
 	over: Droppable | null;
 }
@@ -614,7 +614,7 @@ export function BracketProgressionBuilder(props: { isInvitational: boolean }) {
 		};
 	};
 
-	/** dnd-kit's `pointerWithin`, a card under the pointer winning over its column. */
+	/** What is under the pointer, a card winning over its column. */
 	const droppableAt = (point: Point): Droppable | null => {
 		let columnHit: Droppable | null = null;
 		for (const [id, { data, element }] of droppables) {
@@ -2060,7 +2060,7 @@ function scrollToStartIfOutOfView(element: HTMLElement | undefined) {
 	element.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
-/** dnd-kit's auto scroll of a scroll container the pointer is near the edge of, true when it scrolled. */
+/** Scrolls a scroll container the pointer is near the edge of, true when it scrolled. */
 function scrollNearEdge(
 	container: HTMLElement,
 	pointer: Point,

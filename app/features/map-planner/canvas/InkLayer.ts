@@ -2,7 +2,7 @@
  * The plan's map control ink in the team colours, as smooth blobs clipped to
  * the map's outline and kept off the floor ink doesn't stick to, and the
  * brush's outline under the pointer while the ink tool is in hand. During a tab switch the view hands it the ink on its way
- * from one tab's to the other's. Plain Konva, no React.
+ * from one tab's to the other's. Plain Konva, no Solid.
  */
 
 import type { InkCell, PlanDocument, Point } from "../core/PlanDocument";

@@ -1188,7 +1188,7 @@ async function playStinger(
 
 type OverlayProps = ComponentProps<typeof BroadcastOverlay<CastBroadcastState>>;
 
-/** Renders the overlay, `rerender` giving it new props as React's rerender did. */
+/** Renders the overlay, `rerender` giving it new props. */
 async function renderOverlay(props: OverlayProps) {
 	const [current, setCurrent] = createSignal(props);
 	const screen = await render(() => (

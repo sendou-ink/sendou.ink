@@ -413,7 +413,7 @@ function useHasScrolledIntoView(element: () => HTMLElement | undefined) {
 	return hasScrolledIntoView;
 }
 
-// fetched once per page load like the React build's immutable SWR cache; client-only
+// fetched once per page load; client-only
 let patronsRequest: Promise<Patron[] | undefined> | null = null;
 
 function usePatrons() {

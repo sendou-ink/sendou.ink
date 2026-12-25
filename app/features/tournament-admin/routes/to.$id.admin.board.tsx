@@ -57,7 +57,7 @@ import * as queries from "../api/tournament-admin-queries";
 import styles from "./to.$id.admin.board.module.css";
 
 const WAITING_LANE = "waiting";
-/** The id the React page gives its `DndContext`, which dnd-kit uses as the screen reader instructions' id. */
+/** The id of the screen reader instructions. */
 const DND_CONTEXT_ID = "stations-board";
 const KEYBOARD_OVERLAY_TRANSITION = "transform 250ms ease";
 const OVERLAY_Z_INDEX = 999;
@@ -604,7 +604,7 @@ function Board(props: { data: queries.TournamentStationsBoardData }) {
 		);
 	};
 
-	/** Where dnd-kit's `sortableKeyboardCoordinates` moves the dragged card for the arrow key. */
+	/** Where the arrow key moves the dragged card. */
 	const keyboardCoordinates = (current: ActiveDrag, code: string) => {
 		const rect = collisionRect();
 		if (!rect) return null;
@@ -660,7 +660,7 @@ function Board(props: { data: queries.TournamentStationsBoardData }) {
 			: { x: targetRect.left - offset.x, y: targetRect.top - offset.y };
 	};
 
-	/** Where every card of the dragged card's lane is displaced, as dnd-kit's `verticalListSortingStrategy` places them. */
+	/** Where every card of the dragged card's lane is displaced. */
 	const transforms = createMemo(() => {
 		const active = activeMatchId();
 		const over = overId();
@@ -1177,7 +1177,7 @@ function optionalStationId(lane: LaneId) {
 	return stationId === undefined ? {} : { stationId };
 }
 
-/** The element's rect without the transform it is displaced by while sorting, as dnd-kit measures droppables. */
+/** The element's rect without the transform it is displaced by while sorting. */
 function layoutRect(element: HTMLElement): Rect {
 	const rect = element.getBoundingClientRect();
 	const transform = getComputedStyle(element).transform;
@@ -1205,7 +1205,7 @@ function corners(rect: Rect): Point[] {
 	];
 }
 
-/** dnd-kit's `closestCorners`: the candidates by the average distance between their corners and the rect's. */
+/** The candidates by the average distance between their corners and the rect's. */
 function sortedByCorners(
 	rect: Rect,
 	candidates: Array<{ id: DroppableId; rect: Rect }>,

@@ -4,7 +4,7 @@
  * anchor icon (`../zone-anchor.png`, the game's). A neutral zone is hatched
  * in the game's neutral colour, a zone a team controls in the team's colour
  * with its anchor shaded in it. During a tab switch a zone changing hands
- * fades from one look to the other. Plain Konva and DOM, no React.
+ * fades from one look to the other. Plain Konva and DOM, no Solid.
  */
 
 import type { PlanDocument, Point } from "../core/PlanDocument";

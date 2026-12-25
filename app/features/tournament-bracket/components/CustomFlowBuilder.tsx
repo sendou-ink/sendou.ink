@@ -68,9 +68,8 @@ const BEFORE_SET_INVALID_WHO: ReadonlySet<WhoSide> = new Set([
 	"LOSER",
 ]);
 
-/** dnd-kit's `PointerSensor` activation distance the React build used. */
 const POINTER_ACTIVATION_DISTANCE_PX = 8;
-/** What dnd-kit's `useSortable` transitions the rows of the list being sorted with. */
+/** Of the rows of the list being sorted. */
 const SORTING_TRANSITION = "transform 250ms ease";
 const OVERLAY_Z_INDEX = "999";
 
@@ -106,7 +105,7 @@ export function CustomFlowBuilder(props: {
 	onChange: (flow: CustomPickBanFlow | null) => void;
 }) {
 	const { t } = useTranslation(["tournament"]);
-	// a one-time snapshot like React's state initializers: the value is what the steps report up, it must not reset them
+	// a one-time snapshot: the value is what the steps report up, it must not reset them
 	const initialSteps = untrack(() => ({
 		preSet: props.value?.preSet.length
 			? props.value.preSet.map((s) => ({ id: nanoid(), ...s }))
@@ -642,7 +641,7 @@ function stepsToFlow(steps: PartialStep[]): CustomPickBanStep[] | null {
 	return result;
 }
 
-// --- drag and drop, standing in for the React build's dnd-kit setup (pointer within collisions, a drag overlay, sortable rows) ---
+// --- drag and drop ---
 
 interface Rect {
 	left: number;
@@ -741,7 +740,7 @@ function createFlowDnd(handlers: {
 		return measured;
 	};
 
-	/** dnd-kit's `pointerWithin`: the droppables under the pointer, the one whose corners are closest to it first. */
+	/** The droppables under the pointer, the one whose corners are closest to it first. */
 	const detectOver = (pointer: Point | null) => {
 		if (!pointer) return null;
 
@@ -835,7 +834,7 @@ function createFlowDnd(handlers: {
 		);
 	};
 
-	// a keyboard drag has no pointer, so dnd-kit's pointer based detection never finds a target: it picks up and drops in place
+	// a keyboard drag has no pointer, so it never finds a target: it picks up and drops in place
 	const handleKeyDown = (
 		event: KeyboardEvent,
 		id: string,
@@ -870,7 +869,7 @@ function createFlowDnd(handlers: {
 				? "postGame"
 				: null;
 
-	/** dnd-kit's `verticalListSortingStrategy` with a drag overlay: the dragged row takes the spot it would drop into, the rows in between make room. */
+	/** The dragged row takes the spot it would drop into, the rows in between make room. */
 	const transforms = createMemo(() => {
 		const current = active();
 		const over = overId();

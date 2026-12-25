@@ -112,7 +112,7 @@ function Filters(
 	const [params, setParams] = useSearchParamsTyped(
 		translateLanguageSearchParams,
 	);
-	// like React's state initializer: the URL's value until the user types
+	// the URL's value until the user types
 	const [typedSearch, setSearchInputValue] = createSignal<string | null>(null);
 	const searchInputValue = () => typedSearch() ?? params().search;
 

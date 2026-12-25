@@ -141,7 +141,7 @@ type UnderlayArgs = {
 	obsAudio?: BroadcastObsAudio | null;
 };
 
-/** Renders the underlay, `rerender` giving it new props as React's rerender did. */
+/** Renders the underlay, `rerender` giving it new props. */
 async function renderUnderlay(args: UnderlayArgs) {
 	const [current, setCurrent] = createSignal(args);
 	const obsAudio = () => {

@@ -348,7 +348,7 @@ function KeyStat(props: { label: string; value: string; sub: JSX.Element }) {
 		<SendouSection title={props.label}>
 			<div class={styles.keyStat}>
 				<div class={styles.keyStatValue}>{props.value}</div>
-				{/* an empty string is a sub rendering nothing, React still rendered its container */}
+				{/* an empty string still renders the container */}
 				{sub() !== null && sub() !== undefined ? (
 					<div class="text-sm text-lighter">{sub()}</div>
 				) : null}
