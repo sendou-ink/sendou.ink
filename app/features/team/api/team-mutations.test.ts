@@ -2,6 +2,9 @@ import { beforeEach, describe, expect, test } from "vitest";
 import { REGULAR_USER_TEST_ID } from "~/db/seed/constants";
 import * as TeamFactory from "~/db/seed/factories/TeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
+import * as friendsQueries from "~/features/friends/api/friends-queries";
+import * as rootQueries from "~/features/layout/api/root-queries";
+import * as sqQueries from "~/features/sendouq/api/q-queries";
 import { invariant } from "~/utils/invariant";
 import {
 	assertResponseErrored,
@@ -310,6 +313,30 @@ describe("updateRoster and resetInviteCode", () => {
 		);
 
 		expect(await memberIds()).not.toContain(memberId());
+	});
+
+	test("refreshes where the teammates are listed once one is kicked", async () => {
+		const loaded = await rosterAsLoaded();
+		const teammatesListed = [
+			rootQueries.layoutData.key,
+			friendsQueries.friendsPage.key,
+			sqQueries.friendsForAdding.key,
+		];
+		const refreshedOnSave = async (members: typeof loaded.members) => {
+			const response = await as("regular", () =>
+				mutations.updateRoster({ ...loaded, members }),
+			);
+			const revalidated = response.headers.get("X-Revalidate")?.split(",");
+
+			return teammatesListed.filter((key) => revalidated?.includes(key));
+		};
+
+		expect(await refreshedOnSave(loaded.members)).toEqual([]);
+		expect(
+			await refreshedOnSave(
+				loaded.members.filter((member) => member.userId !== memberId()),
+			),
+		).toEqual(teammatesListed);
 	});
 
 	// lateJoinerId never joins here, so they stand in for a user outside the team

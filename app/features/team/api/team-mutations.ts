@@ -48,6 +48,13 @@ import * as queries from "./team-queries";
 // a team's posts go with it and its members, and the post form offers the viewer's main team
 const LFG_KEYS = [lfgQueries.lfgPosts.key, lfgQueries.lfgPostForm.key];
 
+/** Where the viewer's teammates are listed: the sidebar, the friends page and the picker of SendouQ group members. */
+const TEAMMATES_KEYS = [
+	rootQueries.layoutData.key,
+	friendsQueries.friendsPage.key,
+	sqQueries.friendsForAdding.key,
+];
+
 /**
  * Where the viewer's teams show besides the team's own page: their main team, the top nav's menu, the map planner's note
  * teams, their teammates (the picker of SendouQ group members too), the teams' events, the team widget and whether they can add another.
@@ -340,6 +347,7 @@ export const updateRoster = defineFormMutation(
 				teamSchedule.key,
 				userPageQueries.userWidgets.key,
 				...LFG_KEYS,
+				...(kickedUserIds.length > 0 ? TEAMMATES_KEYS : []),
 			],
 		});
 	},
