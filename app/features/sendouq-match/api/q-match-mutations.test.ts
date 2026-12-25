@@ -3,10 +3,7 @@ import * as SQGroupFactory from "~/db/seed/factories/SQGroupFactory";
 import * as SQMatchFactory from "~/db/seed/factories/SQMatchFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
-import {
-	revalidateWithScope,
-	skipsRevalidationInFlight,
-} from "~/features/chat/revalidation-scope";
+import { mayHaveChanged } from "~/features/chat/revalidation-scope";
 import { refreshSendouQInstance } from "~/features/sendouq/core/SendouQ.server";
 import { FULL_GROUP_SIZE } from "~/features/sendouq/q-constants";
 import { assertResponseErrored, callMutationAnswer } from "~/utils/Test";
@@ -158,20 +155,12 @@ describe("the broadcast to the other viewers of the match", () => {
 		});
 
 	/** Which of the match and its chat rooms a page refetches on the broadcast sent last. */
-	const refetchedOnBroadcast = async () => {
+	const refetchedOnBroadcast = () => {
 		const [broadcast] = vi.mocked(ChatSystemMessage.send).mock.lastCall!;
 		const { revalidateScope } = [broadcast].flat()[0];
 
-		return new Promise<string[]>((resolve) =>
-			revalidateWithScope(
-				async () =>
-					resolve(
-						[matchKey, chatRoomsKey].filter(
-							(key) => !skipsRevalidationInFlight(key),
-						),
-					),
-				revalidateScope,
-			),
+		return [matchKey, chatRoomsKey].filter((key) =>
+			mayHaveChanged(key, revalidateScope),
 		);
 	};
 
@@ -205,6 +194,6 @@ describe("the broadcast to the other viewers of the match", () => {
 			await callMutationAnswer<unknown>(call, { user: playerId() });
 		}
 
-		expect(await refetchedOnBroadcast()).toEqual(expected);
+		expect(refetchedOnBroadcast()).toEqual(expected);
 	});
 });

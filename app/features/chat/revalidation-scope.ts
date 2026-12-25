@@ -3,8 +3,6 @@ import type { RevalidateScope } from "./chat-types";
 import * as RevalidateScopes from "./core/RevalidateScopes";
 
 const BROADCAST_REVALIDATE_MAX_JITTER_MS = IS_E2E_TEST_RUN ? 250 : 1_500;
-// past this a revalidation still counted as in flight is taken to be orphaned, not slow
-const PENDING_REVALIDATION_STALE_MS = 30 * 1000;
 
 /**
  * By query key, the scope whose changes can't touch the query's data: revalidations of a broadcast within it
@@ -36,15 +34,14 @@ const liveQueryKeyCounts = new Map<string, number>();
 /** Live query keys no page listens to anymore, whose cached results may have missed broadcasts since. */
 const leftLiveQueryKeys = new Set<string>();
 
-let activeScope: RevalidateScope | null = null;
-let pendingRevalidations = 0;
-let oldestPendingStartedAt: number | null = null;
-let revalidationGeneration = 0;
-let scheduledBroadcast: { scope: RevalidateScope | null } | null = null;
+/** Refetches what a change of `scope` may have touched, anything when there is none. */
+type Revalidate = (scope: RevalidateScope | undefined) => void;
+
+let scheduledBroadcast: { scope: RevalidateScope | undefined } | null = null;
 let heldSubmissions = 0;
 let deferredRevalidation: {
-	revalidate: () => Promise<void>;
-	scope: RevalidateScope | null;
+	revalidate: Revalidate;
+	scope: RevalidateScope | undefined;
 } | null = null;
 
 /**
@@ -63,49 +60,28 @@ export function holdRevalidations() {
 		if (heldSubmissions === 0 && deferredRevalidation) {
 			const { revalidate, scope } = deferredRevalidation;
 			deferredRevalidation = null;
-			revalidateWithScope(revalidate, scope ?? undefined);
+			revalidate(scope);
 		}
 	};
 }
 
-/** Runs a broadcast triggered revalidation, remembering its scope while in flight so queries the broadcast cannot have changed are skipped. */
+/** Runs a broadcast triggered revalidation, once the mutations in flight are over (see {@link holdRevalidations}). */
 export function revalidateWithScope(
-	revalidate: () => Promise<void>,
+	revalidate: Revalidate,
 	scope: RevalidateScope | undefined,
 ) {
-	if (heldSubmissions > 0) {
-		// like an absorbed broadcast, a deferred revalidation widens to cover both scopes
-		deferredRevalidation = {
-			revalidate,
-			scope: deferredRevalidation
-				? widerScope(deferredRevalidation.scope, scope)
-				: (scope ?? null),
-		};
+	if (heldSubmissions === 0) {
+		revalidate(scope);
 		return;
 	}
 
-	forgetStalePendingRevalidations();
-
-	// never narrow the scope of a revalidation already in flight
-	activeScope =
-		pendingRevalidations === 0
-			? (scope ?? null)
-			: widerScope(activeScope, scope);
-
-	const generation = revalidationGeneration;
-	if (pendingRevalidations === 0) {
-		oldestPendingStartedAt = Date.now();
-	}
-	pendingRevalidations++;
-	void revalidate().finally(() => {
-		if (generation !== revalidationGeneration) return;
-
-		pendingRevalidations--;
-		if (pendingRevalidations === 0) {
-			activeScope = null;
-			oldestPendingStartedAt = null;
-		}
-	});
+	// like an absorbed broadcast, a deferred revalidation widens to cover both scopes
+	deferredRevalidation = {
+		revalidate,
+		scope: deferredRevalidation
+			? RevalidateScopes.wider(deferredRevalidation.scope, scope)
+			: scope,
+	};
 }
 
 /**
@@ -114,19 +90,22 @@ export function revalidateWithScope(
  * arriving while one is scheduled is absorbed into it, widening its scope as needed.
  */
 export function scheduleBroadcastRevalidation(
-	revalidate: () => Promise<void>,
+	revalidate: Revalidate,
 	scope: RevalidateScope | undefined,
 ) {
 	if (scheduledBroadcast) {
-		scheduledBroadcast.scope = widerScope(scheduledBroadcast.scope, scope);
+		scheduledBroadcast.scope = RevalidateScopes.wider(
+			scheduledBroadcast.scope,
+			scope,
+		);
 		return;
 	}
 
-	const pending: { scope: RevalidateScope | null } = { scope: scope ?? null };
+	const pending = { scope };
 	scheduledBroadcast = pending;
 	setTimeout(() => {
 		scheduledBroadcast = null;
-		revalidateWithScope(revalidate, pending.scope ?? undefined);
+		revalidateWithScope(revalidate, pending.scope);
 	}, Math.random() * BROADCAST_REVALIDATE_MAX_JITTER_MS);
 }
 
@@ -163,38 +142,15 @@ export function liveQueryKeys() {
 }
 
 /**
- * Whether the query is left out of the broadcast revalidation in flight: the broadcast's scope
- * lies within the one that can't touch the query's data (see {@link UNCHANGED_WITHIN_SCOPE}), e.g. the
- * tournament's data for match results, the most frequent broadcast of a live tournament.
+ * Whether a change of `scope` may have touched the query's data. Not when it lies within the scope that can't
+ * (see {@link UNCHANGED_WITHIN_SCOPE}), e.g. the tournament's data for match results, the most frequent broadcast of
+ * a live tournament.
  */
-export function skipsRevalidationInFlight(queryKey: string) {
-	const scope = UNCHANGED_WITHIN_SCOPE[queryKey];
-
-	return Boolean(
-		scope && RevalidateScopes.isWithin(activeScope ?? undefined, scope),
-	);
-}
-
-/**
- * Forgets revalidations counted as in flight for implausibly long: a `revalidate()` interrupted
- * by a navigation never settles and would leave `activeScope` stuck for the life of the tab.
- * Only the stuck case is forgotten, so a genuine in-flight one keeps its scope.
- */
-function forgetStalePendingRevalidations() {
-	const isStale =
-		oldestPendingStartedAt !== null &&
-		Date.now() - oldestPendingStartedAt >= PENDING_REVALIDATION_STALE_MS;
-	if (!isStale) return;
-
-	pendingRevalidations = 0;
-	oldestPendingStartedAt = null;
-	activeScope = null;
-	revalidationGeneration++;
-}
-
-function widerScope(
-	a: RevalidateScope | null,
-	b: RevalidateScope | null | undefined,
+export function mayHaveChanged(
+	queryKey: string,
+	scope: RevalidateScope | undefined,
 ) {
-	return RevalidateScopes.wider(a ?? undefined, b ?? undefined) ?? null;
+	const unchangedWithin = UNCHANGED_WITHIN_SCOPE[queryKey];
+
+	return !unchangedWithin || !RevalidateScopes.isWithin(scope, unchangedWithin);
 }

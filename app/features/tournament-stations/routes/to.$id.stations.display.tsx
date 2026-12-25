@@ -358,9 +358,10 @@ function useStationsDisplayStream(
 	>,
 ) {
 	const onChanged = () =>
-		scheduleBroadcastRevalidation(async () => {
-			await revalidate(tournamentStationsDisplay.key);
-		}, undefined);
+		scheduleBroadcastRevalidation(
+			() => revalidate(tournamentStationsDisplay.key),
+			undefined,
+		);
 
 	const streamTournamentId = createMemo(() => stream().tournamentId);
 	const streamTopicsKey = createMemo(() => stream().topicsKey);

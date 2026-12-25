@@ -18,14 +18,18 @@ import { logger } from "~/utils/logger";
 import { getSessionId } from "~/utils/session-id";
 import { useUser } from "../auth/core/user";
 import * as chatQueries from "./api/chat-queries";
-import type { ClientChatMessage, CustomChatImage } from "./chat-types";
+import type {
+	ClientChatMessage,
+	CustomChatImage,
+	RevalidateScope,
+} from "./chat-types";
 import * as Attention from "./core/Attention";
 import {
 	holdRevalidations,
 	liveQueryKeys,
+	mayHaveChanged,
 	revalidateWithScope,
 	scheduleBroadcastRevalidation,
-	skipsRevalidationInFlight,
 	trackLiveQueryKeys,
 } from "./revalidation-scope";
 
@@ -289,7 +293,7 @@ export function useLiveQueries(keys: string[]) {
 	onSettled(() => {
 		const { missedKeys, release } = trackLiveQueryKeys(keys);
 		if (navigationType() === "POP" && missedKeys.length > 0) {
-			void revalidate(missedKeys);
+			revalidate(missedKeys);
 		}
 
 		return release;
@@ -389,10 +393,8 @@ export function useOwnCustomImages() {
 	};
 }
 
-/** Revalidates the queries of {@link useLiveQueries}, but not the ones the revalidation's scope can't have changed. */
-function revalidateLiveQueries() {
-	const keys = liveQueryKeys().filter((key) => !skipsRevalidationInFlight(key));
-	if (keys.length > 0) void revalidate(keys);
-
-	return Promise.resolve();
+/** Revalidates the queries of {@link useLiveQueries} a change of `scope` may have touched. */
+function revalidateLiveQueries(scope: RevalidateScope | undefined) {
+	const keys = liveQueryKeys().filter((key) => mayHaveChanged(key, scope));
+	if (keys.length > 0) revalidate(keys);
 }
