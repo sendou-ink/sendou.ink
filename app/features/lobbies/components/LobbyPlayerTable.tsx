@@ -1,5 +1,5 @@
 import type { JSX } from "@solidjs/web";
-import { For, Show } from "solid-js";
+import { type Accessor, For, Show } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouPopover } from "~/components/elements/Popover";
 import { Crown, LogOut, Pause } from "~/components/icons/lucide";
@@ -15,7 +15,8 @@ import styles from "./LobbyPlayerTable.module.css";
 export interface LobbyPlayerTableColumn<T> {
 	header: string;
 	isNumeric?: boolean;
-	cell: (row: T) => JSX.Element;
+	/** Called once per row: reading `row` in the JSX keeps the cell's elements when the row updates. */
+	cell: (row: Accessor<T>) => JSX.Element;
 }
 
 /** The lobby's players a row each: their place, the host's actions for them, the player and the given columns. */
@@ -83,7 +84,7 @@ export function LobbyPlayerTable<
 													{ [styles.number]: column().isNumeric },
 												]}
 											>
-												{column().cell(row())}
+												{column().cell(row)}
 											</td>
 										)}
 									</For>

@@ -73,18 +73,22 @@ export function LobbyLeaderboardTab() {
 									{
 										header: t("lobbies:leaderboard.sets"),
 										isNumeric: true,
-										cell: (row) => `${row.setWins}-${row.setLosses}`,
+										cell: (row) => (
+											<>
+												{row().setWins}-{row().setLosses}
+											</>
+										),
 									},
 									{
 										header: t("lobbies:leaderboard.maps"),
 										isNumeric: true,
 										cell: (row) => (
 											<>
-												{row.mapWins}-{row.mapLosses}
-												{row.mapWinPercentage !== null ? (
+												{row().mapWins}-{row().mapLosses}
+												{row().mapWinPercentage !== null ? (
 													<span class="text-lighter">
 														{" "}
-														({row.mapWinPercentage}%)
+														({row().mapWinPercentage}%)
 													</span>
 												) : null}
 											</>
@@ -94,7 +98,7 @@ export function LobbyLeaderboardTab() {
 										header: t("lobbies:leaderboard.weapons"),
 										cell: (row) => (
 											<span class={styles.weapons}>
-												<For each={row.weaponSplIds.slice(0, WEAPONS_SHOWN)}>
+												<For each={row().weaponSplIds.slice(0, WEAPONS_SHOWN)}>
 													{(weaponSplId) => (
 														<WeaponImage
 															weaponSplId={weaponSplId}

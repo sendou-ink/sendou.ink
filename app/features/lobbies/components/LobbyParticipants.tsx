@@ -1,3 +1,4 @@
+import { Show } from "solid-js";
 import { WeaponPool } from "~/components/match-page/WeaponPool";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { LobbyData } from "../api/lobby-queries";
@@ -61,10 +62,11 @@ export function LobbyParticipantTable(props: {
 			columns={[
 				{
 					header: t("lobbies:leaderboard.weapons"),
-					cell: ({ user }) =>
-						user.weaponPool.length > 0 ? (
-							<WeaponPool weapons={user.weaponPool} size={24} />
-						) : null,
+					cell: (row) => (
+						<Show when={row().user.weaponPool.length > 0}>
+							<WeaponPool weapons={row().user.weaponPool} size={24} />
+						</Show>
+					),
 				},
 			]}
 		/>
