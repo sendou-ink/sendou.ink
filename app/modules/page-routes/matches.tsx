@@ -13,6 +13,7 @@ import {
 	createMemo,
 	Errored,
 	mapArray,
+	untrack,
 	useContext,
 } from "solid-js";
 import type { SendouRouteHandle } from "~/utils/remix.server";
@@ -111,19 +112,26 @@ export function RenderErrorBoundary(props: {
 	children: JSX.Element;
 }) {
 	const location = useLocation();
-	let resetShownError: (() => void) | undefined;
+	let shownError: { pathname: string; reset: () => void } | undefined;
 
 	// here, as a memo or effect created at the top of a server-rendered fallback shifts its hydration keys
 	createEffect(
 		() => location.pathname,
-		() => resetShownError?.(),
+		(pathname) => {
+			// the navigation that led to the error lands here too
+			if (!shownError || shownError.pathname === pathname) return;
+
+			// set here as well: an error following another does not run the fallback again
+			shownError.pathname = pathname;
+			shownError.reset();
+		},
 		{ defer: true },
 	);
 
 	return (
 		<Errored
 			fallback={(error, reset) => {
-				resetShownError = reset;
+				shownError = { pathname: untrack(() => location.pathname), reset };
 
 				return (
 					<RouteErrorBoundary
