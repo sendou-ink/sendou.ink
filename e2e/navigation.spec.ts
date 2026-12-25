@@ -22,6 +22,7 @@ import { AnalyzerPage } from "./pages/analyzer/analyzer-page";
 import { BadgesPage } from "./pages/badges/badges-page";
 import { BuildsPage } from "./pages/builds/builds-page";
 import { FaqPage } from "./pages/info/faq-page";
+import { ErrorPage } from "./pages/layout/error-page";
 import { MobileNav } from "./pages/layout/mobile-nav";
 import { SideNav } from "./pages/layout/side-nav";
 import { TopNavMenus } from "./pages/layout/top-nav-menus";
@@ -39,6 +40,7 @@ test.describe("Navigation", () => {
 	missingFileTests();
 	failedRefreshTests();
 	preloadTests();
+	errorPageTests();
 });
 
 // the mobile nav menu is a native popover of links, so it works before
@@ -236,6 +238,31 @@ function preloadTests() {
 			.poll(() => queryRequests)
 			.toContainEqual(expect.stringContaining("weaponsWithBuildCount"));
 		expect(queryRequests.join()).not.toMatch(/scrim|calendar/i);
+	});
+}
+
+function errorPageTests() {
+	test("going back from an error page returns to where the page was scrolled", async ({
+		page,
+	}) => {
+		const scrollY = () => page.evaluate(() => window.scrollY);
+		// this page is taller than the error page here, at desktop width the sidebar makes them equally tall
+		await page.setViewportSize(TABLET_VIEWPORT);
+		await navigate({ page, url: BUILDS_PAGE });
+		await page.evaluate(() => window.scrollTo(0, 1_200));
+		await expect.poll(scrollY).toBe(1_200);
+
+		await page.route(isQueryRequest, (route) => route.fulfill({ status: 404 }));
+		// unlike a click, doesn't scroll the link into view
+		await new TopNavMenus(page)
+			.quickAccessLink("Calendar")
+			.dispatchEvent("click");
+		const errorPage = new ErrorPage(page);
+		await expect(errorPage.locators.notFoundHeading).toBeVisible();
+		await page.goBack();
+
+		await expect(errorPage.locators.root).not.toBeAttached();
+		await expect.poll(scrollY).toBe(1_200);
 	});
 }
 

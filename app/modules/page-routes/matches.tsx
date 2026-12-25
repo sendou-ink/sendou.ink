@@ -9,11 +9,11 @@ import { isDeepEqual } from "remeda";
 import {
 	type Accessor,
 	createContext,
-	createEffect,
 	createMemo,
 	Errored,
 	mapArray,
-	untrack,
+	onCleanup,
+	Show,
 	useContext,
 } from "solid-js";
 import type { SendouRouteHandle } from "~/utils/remix.server";
@@ -112,38 +112,41 @@ export function RenderErrorBoundary(props: {
 	children: JSX.Element;
 }) {
 	const location = useLocation();
-	let shownError: { pathname: string; reset: () => void } | undefined;
 
-	// here, as a memo or effect created at the top of a server-rendered fallback shifts its hydration keys
-	createEffect(
-		() => location.pathname,
-		(pathname) => {
-			// the navigation that led to the error lands here too
-			if (!shownError || shownError.pathname === pathname) return;
+	// a page opened from an error page gets a new boundary: what loads behind a shown error doesn't hold the page change
+	const boundary = createMemo<{ pathname: string; showsError: boolean }>(
+		(current) => {
+			const { pathname } = location;
 
-			// set here as well: an error following another does not run the fallback again
-			shownError.pathname = pathname;
-			shownError.reset();
+			return current && !current.showsError
+				? current
+				: { pathname, showsError: false };
 		},
-		{ defer: true },
 	);
 
 	return (
-		<Errored
-			fallback={(error, reset) => {
-				shownError = { pathname: untrack(() => location.pathname), reset };
+		<Show when={boundary()} keyed>
+			{(ownBoundary) => (
+				<Errored
+					fallback={(error) => {
+						ownBoundary.showsError = true;
+						onCleanup(() => {
+							ownBoundary.showsError = false;
+						});
 
-				return (
-					<RouteErrorBoundary
-						status={renderErrorStatus(error())}
-						error={error()}
-						component={props.component}
-					/>
-				);
-			}}
-		>
-			{props.children}
-		</Errored>
+						return (
+							<RouteErrorBoundary
+								status={renderErrorStatus(error())}
+								error={error()}
+								component={props.component}
+							/>
+						);
+					}}
+				>
+					{props.children}
+				</Errored>
+			)}
+		</Show>
 	);
 }
 

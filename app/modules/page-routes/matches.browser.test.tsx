@@ -1,6 +1,6 @@
 import { query, useIsRouting, useNavigate } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
-import { createEffect, createMemo } from "solid-js";
+import { createMemo } from "solid-js";
 import { describe, expect, test } from "vitest";
 import { renderRoutes } from "~/utils/test-render";
 import { RenderErrorBoundary, useMatches } from "./matches";
@@ -89,6 +89,25 @@ describe("RenderErrorBoundary", () => {
 		expect(pages.reads).toEqual(["first"]);
 	});
 
+	test("keeps the error page, as loading, until the page a link leads to has its data", async () => {
+		let isFailing = true;
+		const pages = pagesSharingData({ failing: () => isFailing });
+		const screen = await renderRoutes(pages.routes);
+
+		await screen.getByRole("link", { name: "To first" }).click();
+		await expect.element(screen.getByTestId("boundary")).toBeInTheDocument();
+		isFailing = false;
+		await screen.getByRole("link", { name: "To second" }).click();
+
+		await expect.element(screen.getByText("Loading")).toBeInTheDocument();
+		await expect.element(screen.getByTestId("boundary")).toBeInTheDocument();
+		await expect
+			.element(screen.getByTestId("data"))
+			.toHaveTextContent("data of first");
+		await expect.element(screen.getByText("Loading")).not.toBeInTheDocument();
+		expect(pages.reads).toEqual(["first", "first"]);
+	});
+
 	test("shows a page working again when gone back to after another error", async () => {
 		let isFailing = true;
 		const pages = pagesSharingData({ failing: () => isFailing });
@@ -138,7 +157,6 @@ function pagesSharingData({ failing }: { failing: () => boolean }) {
 		const navigate = useNavigate();
 		// read by the app's loading bar
 		const isRouting = useIsRouting();
-		createEffect(isRouting, () => {});
 
 		return (
 			<>
@@ -147,6 +165,7 @@ function pagesSharingData({ failing }: { failing: () => boolean }) {
 				<button type="button" onClick={() => navigate(-1)}>
 					Back
 				</button>
+				{isRouting() ? <p>Loading</p> : null}
 				<RenderErrorBoundary
 					component={(boundary) => (
 						<p data-testid="boundary">{(boundary.error as Error).message}</p>
