@@ -335,7 +335,11 @@ function UpdateTrophySection(props: { trophies: EditableTrophy[] }) {
 				each={selectedTrophy() ? [selectedTrophy()!] : []}
 				keyed={(trophy) => trophy.id}
 			>
-				{(trophy) => <UpdateTrophyForm trophy={trophy()} />}
+				{(trophy) => (
+					<Loading fallback={<Placeholder />}>
+						<UpdateTrophyForm trophy={trophy()} />
+					</Loading>
+				)}
 			</For>
 		</div>
 	);
@@ -343,6 +347,7 @@ function UpdateTrophySection(props: { trophies: EditableTrophy[] }) {
 
 function UpdateTrophyForm(props: { trophy: EditableTrophy }) {
 	const { t } = useTranslation(["forms"]);
+	const model = createMemo(() => queries.trophyModel(props.trophy.id));
 
 	return (
 		<SendouForm
@@ -351,7 +356,7 @@ function UpdateTrophyForm(props: { trophy: EditableTrophy }) {
 			defaultValues={{
 				targetTrophyId: props.trophy.id,
 				name: props.trophy.name,
-				model: decompressTrophyModel(props.trophy.model) ?? "",
+				model: decompressTrophyModel(model()) ?? "",
 				organizationId: props.trophy.organizationId,
 				managerId: props.trophy.managerId,
 				creatorId: props.trophy.creatorId,

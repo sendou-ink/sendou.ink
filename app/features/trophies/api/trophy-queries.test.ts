@@ -137,6 +137,17 @@ describe("manageableTrophies", () => {
 		]);
 	});
 
+	test("leaves the models out of both lists", async () => {
+		const { editableTrophies, backfillTrophies } = await readQuery(
+			() => queries.manageableTrophies(),
+			{ user: DEV_TEST_ID },
+		);
+
+		for (const trophy of [...editableTrophies, ...backfillTrophies]) {
+			expect(trophy).not.toHaveProperty("model");
+		}
+	});
+
 	test("a manager can't backfill even their own trophy", async () => {
 		expect(await trophyIds(managerId(), "backfillTrophies")).toEqual([]);
 	});

@@ -618,7 +618,7 @@ export function findXpWeaponCountsById({
 export async function findAllForEditing() {
 	const rows = await db
 		.selectFrom("Trophy")
-		.select(["id", "name", "model", "organizationId", "managerId", "creatorId"])
+		.select(["id", "name", "organizationId", "managerId", "creatorId"])
 		.where("code", "is", null)
 		.execute();
 
