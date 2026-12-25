@@ -94,6 +94,25 @@ test("keeps a move still in flight when older board data arrives", async () => {
 	await expect.element(matchIn(screen, "station-1")).toBeVisible();
 });
 
+test("keeps a move still in flight when the match is picked up after older board data arrived", async () => {
+	const screen = await renderBoard({ streamChannelName: null });
+	await moveToWaiting(screen);
+	await expect.element(matchIn(screen, "waiting")).toBeVisible();
+	receiveBoard({ stations: [station([match([1, 0])])], waiting: [] });
+	await expect
+		.element(matchIn(screen, "waiting"))
+		.toHaveTextContent(/Alpha\s*1/);
+	const handle = screen.getByTestId(`board-match-${MATCH_ID}-handle`);
+	(handle.element() as HTMLElement).focus();
+
+	await userEvent.keyboard("[Space]");
+
+	await expect.element(matchIn(screen, "waiting")).toBeVisible();
+	await expect.element(matchIn(screen, "station-1")).not.toBeInTheDocument();
+	await userEvent.keyboard("[Escape]");
+	mocks.answer.resolve(undefined);
+});
+
 test("keeps a dropped match in its new lane when an earlier move was answered during the drag", async () => {
 	const screen = await renderBoard({ streamChannelName: null });
 	await moveToWaiting(screen);
