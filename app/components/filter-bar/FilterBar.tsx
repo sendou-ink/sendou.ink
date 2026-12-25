@@ -1,6 +1,13 @@
 import type { JSX } from "@solidjs/web";
 import clsx from "clsx";
-import { children, createMemo, createSignal, For, Show } from "solid-js";
+import {
+	children,
+	createMemo,
+	createSignal,
+	For,
+	onFlush,
+	Show,
+} from "solid-js";
 import { ChevronDown, Plus, RotateCcw, X } from "~/components/icons/lucide";
 import { useUser } from "~/features/auth/core/user";
 import { useTranslation } from "~/modules/i18n/useTranslation";
@@ -68,7 +75,7 @@ export function FilterBar(props: {
 	const addPill = (pill: FilterBarPill) => {
 		setJustAddedKeys((prev) => new Set(prev).add(pill.key));
 		setOpenPillKey(pill.key);
-		pill.onAdd?.();
+		onFlush(() => pill.onAdd?.());
 	};
 
 	const removePill = (pill: FilterBarPill) => {
@@ -80,13 +87,13 @@ export function FilterBar(props: {
 		if (openPillKey() === pill.key) {
 			setOpenPillKey(null);
 		}
-		pill.onRemove?.();
+		onFlush(() => pill.onRemove?.());
 	};
 
 	const resetPills = () => {
 		setJustAddedKeys(new Set<string>());
 		setOpenPillKey(null);
-		props.onReset?.();
+		onFlush(() => props.onReset?.());
 	};
 
 	return (

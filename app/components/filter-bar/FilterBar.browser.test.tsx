@@ -1,4 +1,4 @@
-import { createSignal, For } from "solid-js";
+import { createMemo, createSignal, For } from "solid-js";
 import { describe, expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
 import type { LoggedInUser } from "~/features/auth/core/user";
@@ -126,6 +126,33 @@ function TestHighlightsFilterBar() {
 	);
 }
 
+function TestSlowResultsFilterBar() {
+	const [type, setType] = createSignal<string | null>(null);
+	const results = createMemo(() =>
+		type() === null ? "all" : new Promise<string>(() => {}),
+	);
+
+	return (
+		<>
+			<FilterBar
+				pills={[
+					{
+						key: "type",
+						name: "Type",
+						formattedValue: null,
+						onAdd: () => setType("any"),
+						onRemove: () => setType("none"),
+						get popover() {
+							return <div>Type options</div>;
+						},
+					},
+				]}
+			/>
+			<div>Results: {results()}</div>
+		</>
+	);
+}
+
 describe("FilterBar", () => {
 	test("renders a set pill with its name and formatted value", async () => {
 		const screen = await render(
@@ -208,6 +235,22 @@ describe("FilterBar", () => {
 		await expect
 			.element(screen.getByRole("button", { name: /Rank.*S\+/ }))
 			.toBeVisible();
+	});
+
+	test("adds and removes a pill without waiting for the results it filters", async () => {
+		const screen = await render(() => <TestSlowResultsFilterBar />, LOGGED_IN);
+
+		await screen.getByRole("button", { name: "Filter" }).click();
+		await screen.getByRole("menuitem", { name: "Type" }).click();
+
+		await expect.element(screen.getByText("Type options")).toBeVisible();
+
+		await userEvent.keyboard("{Escape}");
+		await screen.getByRole("button", { name: "Remove Type filter" }).click();
+
+		await expect
+			.element(screen.getByRole("button", { name: "Remove Type filter" }))
+			.not.toBeInTheDocument();
 	});
 
 	test("renders the reset button and the actions slot", async () => {
