@@ -38,6 +38,7 @@ test.describe("Navigation", () => {
 	teamShortcutTests();
 	missingFileTests();
 	failedRefreshTests();
+	preloadTests();
 });
 
 // the mobile nav menu is a native popover of links, so it works before
@@ -211,6 +212,30 @@ function failedRefreshTests() {
 		await new TopNavMenus(page).quickAccessLink("Calendar").click();
 
 		await expect(page).toHaveURL(CALENDAR_PAGE, { timeout: 3_000 });
+	});
+}
+
+function preloadTests() {
+	test("preloads a page once the pointer rests on its link, not as the keyboard passes it", async ({
+		page,
+	}) => {
+		await navigate({ page, url: BADGES_PAGE });
+		const topNav = new TopNavMenus(page);
+		const queryRequests: string[] = [];
+		page.on("request", (request) => {
+			if (isQueryRequest(new URL(request.url())))
+				queryRequests.push(request.url());
+		});
+
+		await topNav.quickAccessLink("Scrims").focus();
+		await page.keyboard.press("Tab");
+		await expect(topNav.quickAccessLink("Calendar")).toBeFocused();
+		await topNav.quickAccessLink("Builds").hover();
+
+		await expect
+			.poll(() => queryRequests)
+			.toContainEqual(expect.stringContaining("weaponsWithBuildCount"));
+		expect(queryRequests.join()).not.toMatch(/scrim|calendar/i);
 	});
 }
 

@@ -6,6 +6,7 @@
 import {
 	createRouter,
 	intentPreload,
+	type LinkPreload,
 	useIsRouting,
 	useLocation,
 } from "@solidjs/router";
@@ -114,10 +115,18 @@ const ROOT_HANDLE: SendouRouteHandle = {
 // anchors the loading bar to the header (between the sidebars)
 NProgress.configure({ parent: `#${NPROGRESS_ANCHOR_ID}` });
 
+/** Preloads the link a pointer rests on or a finger touches, not each one the keyboard passes on its way. */
+const preloadOnPointerIntent: LinkPreload = (context) =>
+	// long enough that a pointer passing over links loads none of them
+	intentPreload({ delay: 75 })({
+		...context,
+		anchor: (event) =>
+			event.type === "focusin" ? undefined : context.anchor(event),
+	});
+
 export const Router = createRouter({
 	routes,
-	// long enough that a pointer passing over links loads none of them
-	preloadLinks: intentPreload({ delay: 75 }),
+	preloadLinks: preloadOnPointerIntent,
 });
 
 export default function App() {
