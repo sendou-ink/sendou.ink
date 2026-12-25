@@ -213,6 +213,27 @@ test.describe("LFG", () => {
 		});
 	});
 
+	test("a post's image export opened before the page has hydrated stays open", async ({
+		page,
+		factories,
+	}) => {
+		await createPost(factories, {
+			authorId: NZAP_TEST_ID,
+			text: "looking for a team",
+		});
+		await impersonate(page, NZAP_TEST_ID);
+
+		const releaseScripts = await holdScripts(page);
+		const lfg = new LFGPage(page);
+		await lfg.gotoWithoutHydrating();
+		await lfg.openImageExport("looking for a team");
+		await expect(lfg.locators.imageExportDialog).toBeVisible();
+
+		releaseScripts();
+		await expectIsHydrated(page);
+		await expect(lfg.locators.downloadImageButton).toBeVisible();
+	});
+
 	test.describe("Editing", () => {
 		test("edits post languages", async ({ page, factories }) => {
 			await createPost(factories, {

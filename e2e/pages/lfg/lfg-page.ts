@@ -20,11 +20,19 @@ export class LFGPage {
 			addFilterButton: page.getByTestId("add-filter-button"),
 			/** Shown above the viewer's own post from a week before it expires on. */
 			expiryAlert: page.getByText("Post is expiring. Still looking?"),
+			imageExportDialog: page.getByRole("dialog"),
+			downloadImageButton: page
+				.getByRole("dialog")
+				.getByRole("button", { name: "Download" }),
 		};
 	}
 
 	async goto() {
 		await navigate({ page: this.page, url: LFG_PAGE });
+	}
+
+	async gotoWithoutHydrating() {
+		await this.page.goto(LFG_PAGE, { waitUntil: "commit" });
 	}
 
 	/** The type a post is listed under e.g. "Looking for team". */
@@ -64,6 +72,13 @@ export class LFGPage {
 	async editPost(text: string) {
 		await this.postCard(text).getByRole("link", { name: "Edit" }).click();
 		return new NewLFGPostPage(this.page);
+	}
+
+	/** Opens the dialog the viewer's own post with the text is exported as an image from. */
+	async openImageExport(text: string) {
+		await this.postCard(text)
+			.getByRole("button", { name: "Export image" })
+			.click();
 	}
 
 	/** Deletes the viewer's own post with the text, confirming the dialog. */

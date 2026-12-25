@@ -9,6 +9,7 @@ import {
 import { Avatar } from "~/components/Avatar";
 import { Divider } from "~/components/Divider";
 import { SendouButton } from "~/components/elements/Button";
+import { WithTriggerProps } from "~/components/elements/Trigger";
 import { Flag } from "~/components/Flag";
 import { FormWithConfirm } from "~/components/FormWithConfirm";
 import { WeaponImage } from "~/components/Image";
@@ -395,10 +396,14 @@ function PostImageExportDialog(props: { post: BoardPost }) {
 	return (
 		<ImageExportDialog
 			trigger={
-				<button type="button" class={styles.editButton}>
-					<HardDriveDownload />
-					{t("common:imageExport.export")}
-				</button>
+				<WithTriggerProps>
+					{(trigger) => (
+						<button type="button" class={styles.editButton} {...trigger}>
+							<HardDriveDownload />
+							{t("common:imageExport.export")}
+						</button>
+					)}
+				</WithTriggerProps>
 			}
 			heading={t("common:imageExport.export")}
 			filename={`lfg-post-${props.post.id}`}
