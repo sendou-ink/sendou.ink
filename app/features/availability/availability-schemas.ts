@@ -12,6 +12,7 @@ import {
 	textField,
 } from "~/form/fields";
 import { id, superRefine, type ValidationCtx } from "~/utils/schema";
+import { resolvedTimezoneName } from "~/utils/timezones";
 import { AVAILABILITY } from "./availability-constants";
 
 const DAY_MINUTES = 24 * 60;
@@ -53,7 +54,7 @@ const editorDaySchema = v.object({
 export const saveWeekSchema = v.object({
 	days: v.pipe(v.array(editorDaySchema), v.length(7)),
 	/** The editor's timezone, which the days' dates and ranges are wall-clock times in. */
-	timezone: ianaTimezone,
+	timezone: v.pipe(ianaTimezone, v.transform(resolvedTimezoneName)),
 });
 
 export const saveScheduleVisibilitySchema = v.object({

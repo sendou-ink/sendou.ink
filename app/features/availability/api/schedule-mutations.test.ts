@@ -67,6 +67,19 @@ const savedSlotsOf = async (userId: number) => {
 };
 
 describe("saveWeek", () => {
+	test("saves one spelling of a time zone sent in other letter cases", async () => {
+		const user = await UserFactory.createRegular();
+
+		await saveWeek(
+			{ days: weekDays(0, HELSINKI), timezone: "eUROPE/hELSINKI" },
+			{ user: "regular" },
+		);
+
+		expect((await savedSlotsOf(user.id)).map((week) => week.timezone)).toEqual([
+			HELSINKI,
+		]);
+	});
+
 	test("saves the current week", async () => {
 		const user = await UserFactory.createRegular();
 
