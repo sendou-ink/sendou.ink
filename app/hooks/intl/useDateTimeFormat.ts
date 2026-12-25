@@ -1,4 +1,5 @@
 import type { Accessor } from "solid-js";
+import { LRUCache } from "~/modules/cache";
 import { databaseTimestampToDate } from "~/utils/dates";
 import { useUserIntlPreference } from "./useUserIntlPreference";
 
@@ -86,7 +87,9 @@ function access<T>(value: MaybeAccessor<T>): T {
 	return typeof value === "function" ? (value as Accessor<T>)() : value;
 }
 
-const dateTimeFormatCache = new Map<string, Intl.DateTimeFormat>();
+const dateTimeFormatCache = new LRUCache<string, Intl.DateTimeFormat>({
+	max: 1000,
+});
 
 function cachedDateTimeFormat(
 	language: string,

@@ -1,4 +1,5 @@
 import type { MiddlewareFunction } from "~/utils/http";
+import { resolvedTimezoneName, TIMEZONES } from "~/utils/timezones";
 import { viewerTimezoneAsyncLocalStorage } from "./timezone-context.server";
 import { viewerTimezoneFromCookieHeader } from "./timezone-cookie";
 
@@ -8,6 +9,16 @@ export const timezoneMiddleware: MiddlewareFunction<Response> = (
 	next,
 ) =>
 	viewerTimezoneAsyncLocalStorage.run(
-		{ timezone: viewerTimezoneFromCookieHeader(request.headers.get("Cookie")) },
+		{ timezone: viewerTimezone(request) },
 		() => next(),
 	);
+
+/** The cookie's name as browsers spell it: `Intl` ignores letter case, and formatters are cached by name. */
+function viewerTimezone(request: Request) {
+	const timezone = viewerTimezoneFromCookieHeader(
+		request.headers.get("Cookie"),
+	);
+	if (!timezone || TIMEZONES.includes(timezone)) return timezone;
+
+	return resolvedTimezoneName(timezone);
+}
