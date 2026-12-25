@@ -1,5 +1,6 @@
 import { flush, Loading } from "solid-js";
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 import { TournamentProvider } from "~/features/tournament/tournament-context";
 import { testTournament } from "~/features/tournament-bracket/core/tests/test-utils";
 import type {
@@ -79,6 +80,31 @@ test("keeps a move still in flight when older board data arrives", async () => {
 	await expect.element(matchIn(screen, "station-1")).toBeVisible();
 });
 
+test("keeps a dropped match in its new lane when an earlier move was answered during the drag", async () => {
+	const screen = await renderBoard({ streamChannelName: null });
+	await moveToWaiting(screen);
+	await expect.poll(() => mocks.moves).toHaveLength(1);
+	const earlierMove = mocks.answer;
+	mocks.answer = Promise.withResolvers();
+	const handle = screen.getByTestId(`board-match-${MATCH_ID}-handle`);
+	(handle.element() as HTMLElement).focus();
+
+	await userEvent.keyboard("[Space]");
+	await userEvent.keyboard("[ArrowDown]");
+	await expect.element(matchIn(screen, "station-1")).toBeInTheDocument();
+	mocks.setBoard(boardWithMatchWaiting());
+	earlierMove.resolve(undefined);
+	await earlierMove.promise;
+	await new Promise((resolve) => setTimeout(resolve, 50));
+	await userEvent.keyboard("[Space]");
+
+	await expect.poll(() => mocks.moves).toHaveLength(2);
+	await expect.element(matchIn(screen, "station-1")).toBeVisible();
+	await expect.element(matchIn(screen, "waiting")).not.toBeInTheDocument();
+	mocks.answer.resolve(undefined);
+	await expect.element(matchIn(screen, "waiting")).toBeVisible();
+});
+
 describe("moving the match played on stream", () => {
 	test("closes the confirmation and keeps the move once confirmed, before the server has answered", async () => {
 		const screen = await renderBoard({ streamChannelName: "dapple" });
@@ -155,6 +181,19 @@ function renderBoard({
 			</TournamentProvider>
 		),
 	});
+}
+
+function boardWithMatchWaiting() {
+	const board = mocks.board as {
+		stations: StationsBoardStation[];
+		waiting: StationsBoardMatch[];
+	};
+
+	return {
+		...board,
+		stations: board.stations.map((station) => ({ ...station, matches: [] })),
+		waiting: board.stations.flatMap((station) => station.matches),
+	};
 }
 
 async function moveToWaiting(screen: Screen) {
