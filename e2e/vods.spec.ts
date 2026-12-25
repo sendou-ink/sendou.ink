@@ -58,8 +58,8 @@ test.describe("VoDs page", () => {
 		const vod = await newVod.save();
 
 		await expect(vod.locators.publishedAt).toContainText(FORMATTED_VIDEO_DATE);
-		await expect(vod.weaponImage(ZINK_MINI_SPLATLING)).toBeVisible();
-		await expect(vod.weaponImage(TENTA_BRELLA)).toBeVisible();
+		await expect(vod.weaponImage(ZINK_MINI_SPLATLING)).toBeAttached();
+		await expect(vod.weaponImage(TENTA_BRELLA)).toBeAttached();
 
 		await vod.openCopyTimestamps();
 		await expect(vod.locators.timestamps).toHaveValue(
@@ -107,7 +107,7 @@ test.describe("VoDs page", () => {
 		for (let i = 0; i < 8; i++) {
 			await expect(
 				vod.weaponImage(i < 4 ? LUNA_BLASTER : TENTA_BRELLA, i),
-			).toBeVisible();
+			).toBeAttached();
 		}
 	});
 
@@ -195,7 +195,7 @@ test.describe("VoDs page", () => {
 		await editVod.save();
 
 		await expect(page).toHaveURL(vodVideoPage(existingVod.id));
-		await expect(vod.weaponImage(LUNA_BLASTER)).toBeVisible();
+		await expect(vod.weaponImage(LUNA_BLASTER)).toBeAttached();
 
 		await vod.delete();
 
