@@ -1,7 +1,7 @@
 import { tz } from "@date-fns/tz";
 import { format } from "date-fns";
 import * as R from "remeda";
-import { createMemo, createSignal, For, Show } from "solid-js";
+import { createMemo, createSignal, For, latest, Show } from "solid-js";
 import * as v from "valibot";
 import { EmptyState } from "~/components/EmptyState";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
@@ -417,7 +417,7 @@ function TimeRangePopover(props: {
 	return (
 		<TimeRangeFormField
 			name={props.name}
-			value={draft()}
+			value={latest(draft)}
 			onChange={handleChange}
 			startLabel={t("forms:labels.start")}
 			endLabel={t("forms:labels.end")}
@@ -455,7 +455,7 @@ function DivsPopover(props: {
 				{ label: t("forms:labels.scrimMaxDiv"), items: DIV_ITEMS },
 				{ label: t("forms:labels.scrimMinDiv"), items: DIV_ITEMS },
 			]}
-			value={draft()}
+			value={latest(draft)}
 			onChange={handleChange}
 			onBlur={() => {}}
 		/>
