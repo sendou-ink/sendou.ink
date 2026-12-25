@@ -83,6 +83,7 @@ function SendFriendRequestSection() {
 			<h2 class="text-lg mb-2">{t("friends:sendRequest.title")}</h2>
 			<SendouForm
 				schema={sendFriendRequestFormSchema}
+				pageSearchParams={friendsSearchParams}
 				mutation={mutations.sendFriendRequestForm}
 				submitButtonText={t("friends:sendRequest.submit")}
 			>
