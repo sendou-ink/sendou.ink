@@ -115,7 +115,7 @@ Define in a core folder:
  */
 import { something } from "~/somewhere";
 
-/** Descriptive JSDoc goes here */
+/** Only what the name, types and body don't tell */
 export function doTheThing() {
 
 }
@@ -124,7 +124,7 @@ function implementationDetail() {
 }
 ```
 
-Start the file with a JSDoc block above the imports explaining the module's purpose as a whole (e.g. `app/features/scrims/core/Scrim.ts`), and document any functions exported by the module well.
+Start the file with a JSDoc block above the imports explaining the module's purpose as a whole (e.g. `app/features/scrims/core/Scrim.ts`), and give its functions JSDoc only for what their name, types and body don't tell: a unit, what `null` means, a side effect, scoping, why the obvious way is wrong.
 
 Usage:
 

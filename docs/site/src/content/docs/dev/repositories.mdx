@@ -174,9 +174,7 @@ return Pagination.findPage({
 
 ## Documentation
 
-Repositories are modules, so exported functions get a JSDoc one-liner saying what they return, plus any scoping that isn't visible from the name ("excludes private builds", "latest row per season"). Non-obvious SQL gets a comment explaining *why* it's written that way — especially when the obvious form was rejected for performance reasons.
-
-Private helpers can skip the JSDoc or keep it to a line.
+A function gets a JSDoc one-liner for what isn't visible from its name and types, most often scoping ("excludes private builds", "latest row per season"). `deleteById` needs none. Non-obvious SQL gets a comment explaining *why* it's written that way — especially when the obvious form was rejected for performance reasons.
 
 The JSDoc is shown on the feature's Repositories page of the docs site (see [living-docs.md](/dev/living-docs/)), next to the tables each function reads and writes.
 

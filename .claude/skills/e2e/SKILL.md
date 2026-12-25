@@ -8,7 +8,7 @@ description: Run, debug, and manage Playwright e2e tests. Use when running e2e t
 ## Architecture overview
 
 - Tests live in `e2e/*.spec.ts`, config in `playwright.config.ts`
-- Page objects live in `e2e/pages/<feature>/` — every spec uses them. One class per page (e.g. `e2e/pages/builds/builds-page.ts`): a `goto()` wrapping `navigate()`, locator methods, and action methods named after what the user does (with JSDoc, they become the living docs' step names, see `docs/site/src/content/docs/dev/living-docs.mdx`)
+- Page objects live in `e2e/pages/<feature>/` — every spec uses them. One class per page (e.g. `e2e/pages/builds/builds-page.ts`): a `goto()` wrapping `navigate()`, locator methods, and action methods named after what the user does (the names become the living docs' step names, see `docs/site/src/content/docs/dev/living-docs.mdx`)
 - Global setup (`e2e/global-setup.ts`) builds the app (skipped when no build input changed since the last e2e build — tracked via `.e2e-build-marker`), creates/migrates per-worker databases (via `scripts/ensure-test-db.ts`: pending migrations are applied, drifted databases are rebuilt), and starts one server per worker
 - Port calculation: `E2E_BASE_PORT = PORT (from .env) + 500`. Worker N uses port base+N, except ports on the WHATWG fetch bad port list (e.g. 6679) are skipped — see `e2eWorkerPort` in `e2e/helpers/playwright.ts`
 - Worker count: `E2E_WORKERS` env, defaulting to `min(8, max(4, cores - 2))`

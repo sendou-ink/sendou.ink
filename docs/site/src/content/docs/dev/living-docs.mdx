@@ -62,9 +62,9 @@ Scrims (`app/features/scrims`, `e2e/scrims.spec.ts`) has every source filled in:
 
 - **Feature README**: what the feature is, its vocabulary, a lifecycle diagram (`<Mermaid>`) and where to start reading, `feature-readmes/scrims.mdx` being the reference. Leave the rules (limits, timings, who can do what) to the JSDoc of the e2e `describe`s, which the overview lists as its behaviour: a rule next to the tests establishing it is far less likely to go stale.
 - **Module overview**: start a `Module.ts` file with a comment describing what the module is about, separated from the first export by the imports or an empty line.
-- **JSDoc**: every module export should have one, exports without are flagged.
+- **JSDoc**: shown with a module's exports, written only for what the name and signature don't tell.
 - **Unit tests**: `describe("Module.fn")` (or `describe("fn")`) is what links a test to the export it is about. Tests under other `describe`s are listed at the end of the module as "Unit tests not about one export".
-- **Page objects**: e2e steps are generated from page object method and locator names, e.g. `scrims.requestFirst()` reads "Request first". Name methods after what the user does and give them JSDoc, hovering a step shows it together with the code.
+- **Page objects**: e2e steps are generated from page object method and locator names, e.g. `scrims.requestFirst()` reads "Request first". Name methods after what the user does. JSDoc, when the name doesn't tell everything, is shown together with the code when hovering a step.
 - **Users**: impersonate the seeded users through their constants (`ADMIN_ID`, `NZAP_TEST_ID`…), or give created users descriptive variable names (`owner.id` reads "owner").
 - **Forms**: `form.fill("postText", …)` reads with the field's English label (from the schema's `label` and `locales/en/forms.json`) when the form helpers are created with `createFormHelpers(page, schema)`, select values read as their option labels.
 - **Spec constants**: literal constants at the top of a spec (`const TOURNAMENT_NAME = "Swim or Sink"`) are shown with their value.

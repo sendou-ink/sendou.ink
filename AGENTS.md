@@ -3,12 +3,12 @@
 - only rarely use comments, prefer descriptive variable and function names (leave existing comments as is).
 - if you encounter an existing TODO or xxx comment assume it is there for a reason and do not remove it unless you specifically addressed what the comment is about
 - when a comment is needed, brevity is the key, less is more
+- a comment (JSDoc included) says only what the name, types and body don't: a unit, what `null` means, a side effect, scoping, outside behaviour, why the obvious way is wrong. One that restates the code is left out
 - task is not considered completely until `pnpm run checks` passes
 - the browser tests and the docs site build are left out of `checks` and run before a push (`pnpm run checks:push`): when a change touches a component with a `*.browser.test.tsx` run that file (`pnpm run test:browser <file>`), and when it touches the docs site or what the living docs read from the code run `pnpm run checks:push`
 - normal file structure has constants at the top immediately followed by the main function body of the file. Helpers are used to structure the code and they are at the bottom of the file (main implementation first, at the top of the file)
 - note: any formatting issue (such as tabs vs. spaces) can be resolved by running the `pnpm run biome:fix` command
-- typical way to structure pure logic is into Modules divided by logical domains which are imported with the "* as Module" import and then used like so "Module.foo()". A module file starts with a JSDoc block above its imports explaining what the module is about as a whole (see `app/features/scrims/core/Scrim.ts`), and its exported functions always need JSDoc.
-- non-exported functions typically do not need JSDoc or at least it can be kept short
+- typical way to structure pure logic is into Modules divided by logical domains which are imported with the "* as Module" import and then used like so "Module.foo()". A module file starts with a JSDoc block above its imports explaining what the module is about as a whole (see `app/features/scrims/core/Scrim.ts`). Its functions get JSDoc only when there is something to say by the rule above, exported or not.
 - more topic docs live in `docs/site/src/content/docs/dev/` — notably [architecture.mdx](./docs/site/src/content/docs/dev/architecture.mdx) (feature folder layout), [request-flow.mdx](./docs/site/src/content/docs/dev/request-flow.mdx) (one request followed through every layer), [permissions.mdx](./docs/site/src/content/docs/dev/permissions.mdx) (authorization: global roles via `requireRole()`/`useHasRole()`, per-object `permissions` computed in repositories), [overlays.mdx](./docs/site/src/content/docs/dev/overlays.mdx) (popovers, menus, selects and dialogs: the floating layer, scroll lock and mobile keyboard handling) and [solid.mdx](./docs/site/src/content/docs/dev/solid.mdx) (Solid rules for this codebase, loading and changing data with queries and mutations)
 
 ## Commands
