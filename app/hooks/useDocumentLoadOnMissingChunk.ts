@@ -7,23 +7,30 @@ import { onSettled } from "solid-js";
  */
 export function useDocumentLoadOnMissingChunk() {
 	const isRouting = useIsRouting();
-	let target: string | null = null;
+	let loadDocument: (() => void) | null = null;
 	let isChunkMissing = false;
 
 	useBeforeLeave((event) => {
-		if (event.defaultPrevented || typeof event.to !== "string") return;
+		if (event.defaultPrevented) return;
 
-		target = event.to;
+		const { to } = event;
+		if (typeof to !== "string") {
+			// a history step is asked about on `popstate`, when the browser is already at its URL
+			loadDocument = () => window.location.reload();
+			return;
+		}
+
+		loadDocument = () => window.location.assign(to);
 		if (!isChunkMissing) return;
 
 		event.preventDefault();
-		window.location.assign(target);
+		loadDocument();
 	});
 
 	onSettled(() => {
 		const handlePreloadError = () => {
 			isChunkMissing = true;
-			if (isRouting() && target) window.location.assign(target);
+			if (isRouting()) loadDocument?.();
 		};
 
 		window.addEventListener("vite:preloadError", handlePreloadError);

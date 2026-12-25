@@ -1,7 +1,14 @@
 import { NZAP_TEST_ID } from "~/db/seed/constants";
-import { SENDOUQ_PAGE, teamPage, weaponBuildPage } from "~/utils/urls";
+import {
+	BADGES_PAGE,
+	CALENDAR_PAGE,
+	SENDOUQ_PAGE,
+	teamPage,
+	weaponBuildPage,
+} from "~/utils/urls";
 import {
 	expect,
+	expectIsHydrated,
 	impersonate,
 	MOBILE_VIEWPORT,
 	navigate,
@@ -9,6 +16,7 @@ import {
 	test,
 } from "./helpers/playwright";
 import { AnalyzerPage } from "./pages/analyzer/analyzer-page";
+import { BadgesPage } from "./pages/badges/badges-page";
 import { BuildsPage } from "./pages/builds/builds-page";
 import { MobileNav } from "./pages/layout/mobile-nav";
 import { SideNav } from "./pages/layout/side-nav";
@@ -22,6 +30,7 @@ test.describe("Navigation", () => {
 	topNavMenuTests();
 	mobileNavigationTests();
 	teamShortcutTests();
+	missingFileTests();
 });
 
 // the mobile nav menu is a native popover of links, so it works before
@@ -139,5 +148,29 @@ function teamShortcutTests() {
 		await mobileNav.locators.youPanelTeamLink.click();
 		await expect(page).toHaveURL(teamPage(team.customUrl));
 		await expect(new TeamPage(page).name(team.name)).toBeVisible();
+	});
+}
+
+function missingFileTests() {
+	test("going back loads the document when the page's file is gone, as after a deploy", async ({
+		page,
+	}) => {
+		await navigate({ page, url: BADGES_PAGE });
+		await new TopNavMenus(page).quickAccessLink("Calendar").click();
+		await expect(page).toHaveURL(CALENDAR_PAGE);
+		await page.reload();
+		await expectIsHydrated(page);
+
+		let isDocumentLoaded = false;
+		page.on("request", (request) => {
+			if (request.isNavigationRequest()) isDocumentLoaded = true;
+		});
+		await page.route(/\/assets\/badges-[^/]*\.js/, (route) =>
+			isDocumentLoaded ? route.continue() : route.fulfill({ status: 404 }),
+		);
+		await page.goBack({ waitUntil: "commit" });
+
+		await expect(page).toHaveURL(BADGES_PAGE);
+		await expect(new BadgesPage(page).locators.searchInput).toBeVisible();
 	});
 }
