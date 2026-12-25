@@ -779,16 +779,16 @@ function RowContents(props: {
 							</div>
 						)}
 					</For>
-					<For each={props.team.members}>
+					<For each={props.team.members} keyed={(member) => member.userId}>
 						{(member) => {
-							const isNew = () => props.newPlayerIds?.has(member.userId);
+							const isNew = () => props.newPlayerIds?.has(member().userId);
 
 							return (
 								<div
 									class={[styles.playerBadge, { [styles.playerNew]: isNew() }]}
 								>
-									<UserCard userId={member.userId}>
-										<span class="truncate">{member.username}</span>
+									<UserCard userId={member().userId}>
+										<span class="truncate">{member().username}</span>
 									</UserCard>
 									{isNew() ? (
 										<span class={styles.playerNewBadge}>NEW</span>
