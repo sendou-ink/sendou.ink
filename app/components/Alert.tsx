@@ -4,13 +4,10 @@ import { createIcon } from "~/components/icons/Icon";
 import { Check, ExclamationMark, X } from "~/components/icons/lucide";
 import styles from "./Alert.module.css";
 
-const InfoMark = createIcon({
-	name: "info-mark",
-	node: [
-		["path", { d: "M12 20V10" }],
-		["path", { d: "M12 4h.01" }],
-	],
-});
+const InfoMark = createIcon("info-mark", [
+	["path", { d: "M12 20V10" }],
+	["path", { d: "M12 4h.01" }],
+]);
 
 export type AlertVariation = "INFO" | "WARNING" | "ERROR" | "SUCCESS";
 

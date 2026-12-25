@@ -80,7 +80,7 @@ Shared primitives (`app/hooks/`, the modules' hooks) take accessors for argument
 
 Translations come from `useTranslation()` (`~/modules/i18n/useTranslation`), which returns `{ t, i18n }`. Call `t` in JSX or a memo so it follows a language switch. `Trans` from the same module takes its tag components as an array or record of `(text) => JSX` functions.
 
-Lucide icons are components in `~/components/icons/lucide`, under Lucide's own names: a new one is added by hand, its SVG children copied from lucide.dev into a `createIcon` entry. A button styles the icon it is given through `IconClassContext` (`~/components/icons/Icon`) rather than by cloning it; an icon component of our own reads `useIconClass()` and merges it into its class.
+Lucide icons are components in `~/components/icons/lucide`, under Lucide's own names: a new one is a `createIcon` entry wrapping its data from the `lucide` package. A button styles the icon it is given through `IconClassContext` (`~/components/icons/Icon`) rather than by cloning it; an icon component of our own reads `useIconClass()` and merges it into its class.
 
 ## Data and mutations
 

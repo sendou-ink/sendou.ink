@@ -106,6 +106,7 @@
 		"isbot": "5.2.5",
 		"konva": "10.14.0",
 		"kysely": "0.29.0",
+		"lucide": "1.96.0",
 		"maplibre-gl": "6.21.0",
 		"markdown-to-jsx": "9.11.0",
 		"mediabunny": "1.66.6",

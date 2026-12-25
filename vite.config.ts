@@ -146,6 +146,7 @@ export default defineConfig((config) => {
 				"konva/lib/shapes/Rect",
 				"konva/lib/shapes/Text",
 				"konva/lib/shapes/Transformer",
+				"lucide",
 				"markdown-to-jsx",
 				"mediabunny",
 				"nanoid",

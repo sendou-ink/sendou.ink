@@ -3,6 +3,7 @@
  * renders (e.g. a button styling its `icon` prop) through {@link IconClassContext}.
  */
 import { dynamic, type JSX } from "@solidjs/web";
+import type { IconNode } from "lucide";
 import {
 	type Accessor,
 	children,
@@ -10,12 +11,6 @@ import {
 	omit,
 	useContext,
 } from "solid-js";
-
-interface IconData {
-	name: string;
-	aliases?: string[];
-	node: Array<[string, Record<string, string>]>;
-}
 
 interface IconProps extends Omit<JSX.SvgSVGAttributes<SVGSVGElement>, "class"> {
 	class?: string;
@@ -36,17 +31,13 @@ export function useIconClass() {
 	return useContext(IconClassContext);
 }
 
-export function createIcon(data: IconData): LucideIcon {
-	const baseClass = [
-		"lucide",
-		`lucide-${data.name}`,
-		...(data.aliases ?? []).map((alias) => `lucide-${alias}`),
-	].join(" ");
+export function createIcon(name: string, node: IconNode): LucideIcon {
+	const baseClass = `lucide lucide-${name}`;
 	// static markup: no component or reactive node per path, the icon data never changes
-	const innerMarkup = data.node
+	const innerMarkup = node
 		.map(([tag, attrs]) => nodeMarkup(tag, attrs))
 		.join("");
-	const nodeElements = data.node.map(([tag, attrs]) => ({
+	const nodeElements = node.map(([tag, attrs]) => ({
 		Element: dynamic(() => tag, { static: true }),
 		attrs,
 	}));
@@ -125,9 +116,11 @@ export function createIcon(data: IconData): LucideIcon {
 	};
 }
 
-function nodeMarkup(tag: string, attrs: Record<string, string>) {
+function nodeMarkup(tag: string, attrs: IconNode[number][1]) {
 	const attributes = Object.entries(attrs)
-		.map(([name, value]) => `${name}="${value.replaceAll('"', "&quot;")}"`)
+		.map(
+			([name, value]) => `${name}="${String(value).replaceAll('"', "&quot;")}"`,
+		)
 		.join(" ");
 
 	return `<${tag} ${attributes}></${tag}>`;
