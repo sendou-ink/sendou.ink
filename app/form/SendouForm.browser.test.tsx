@@ -250,6 +250,20 @@ describe("SendouForm", () => {
 			expect(errorElement).toBeNull();
 		});
 
+		test("clears the error of a blurred field as soon as its value is valid", async () => {
+			const screen = await renderForm(SINGLE_TEXT_FIELD);
+			const input = screen.getByLabelText("Name");
+			const error = screen.getByText("This field is required");
+
+			await userEvent.click(input.element());
+			await userEvent.tab();
+			await expect.element(error).toBeVisible();
+			await userEvent.type(input.element(), "V");
+
+			await expect.element(error).not.toBeInTheDocument();
+			await expect.element(input).toHaveFocus();
+		});
+
 		test("optional text field does not show error when empty", async () => {
 			const schema = v.object({
 				bio: textFieldOptional({ label: "labels.bio", maxLength: 500 }),

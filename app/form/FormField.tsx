@@ -223,11 +223,13 @@ export function FormField(props: FormFieldProps) {
 		const previousValues = context.state.latest.values;
 		context.setValue(props.name, newValue);
 		context.clearServerError(props.name);
-		if (
-			context.hasSubmitted() &&
-			!isArrayAppend(previousValues, props.name, newValue)
-		) {
-			context.revalidateAll(context.state.latest.values);
+		if (context.hasSubmitted()) {
+			if (!isArrayAppend(previousValues, props.name, newValue)) {
+				context.revalidateAll(context.state.latest.values);
+			}
+		} else if (clientError()) {
+			// not left for the blur: the submit button would move up from under the click as the error goes
+			runValidation(newValue);
 		}
 		context.onFieldChange(props.name, newValue);
 		props.onValueChange?.(newValue);
