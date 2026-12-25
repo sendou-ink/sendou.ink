@@ -223,7 +223,7 @@ index 5bb2451adf1e01dafc70dd2e93cf2e62bf1c0de8..c7431de7927f404ce4bbceb1f2acc2d0
        statusText: head.statusText,
        headers: head.headers
 diff --git a/dist/web.dev.js b/dist/web.dev.js
-index 1ab8992dfd3a24abce378b596dee1c13b1b4ea01..75ba43392eaeb25a842c210a20b0a5017dd2ca14 100644
+index 1ab8992dfd3a24abce378b596dee1c13b1b4ea01..0283fed66d92abaef3f5aaff104c461c20700255 100644
 --- a/dist/web.dev.js
 +++ b/dist/web.dev.js
 @@ -1557,7 +1557,8 @@ function gateHeadResource(props) {
@@ -244,8 +244,19 @@ index 1ab8992dfd3a24abce378b596dee1c13b1b4ea01..75ba43392eaeb25a842c210a20b0a501
      if (headRegistrations.indexOf(reg) === -1) headRegistrations.push(reg);
      scheduleHeadApply();
      return () => {
+@@ -2544,7 +2544,9 @@ function createElement(tagName, is = undefined, xmlns = undefined) {
+   });
+ }
+ function loadClientOnly(fn, setComp, exportName) {
+-  fn().then(m => setComp(() => exportName ? m[exportName] : m.default));
++  fn().then(m => setComp(() => exportName ? m[exportName] : m.default), error => setComp(() => () => {
++    throw error;
++  }));
+ }
+ function clientOnly(fn, options = {},
+ _moduleUrl) {
 diff --git a/dist/web.js b/dist/web.js
-index b6c59b6cfc189afbebe9dfcb59dadb3a97c66068..9576da63ce6d68c5ecc171e36ab68f62819696d7 100644
+index b6c59b6cfc189afbebe9dfcb59dadb3a97c66068..34d4a794684d5f82d4957f6f1786d5cfcb7c4a62 100644
 --- a/dist/web.js
 +++ b/dist/web.js
 @@ -1295,7 +1295,8 @@ function gateHeadResource(props) {
@@ -266,8 +277,19 @@ index b6c59b6cfc189afbebe9dfcb59dadb3a97c66068..9576da63ce6d68c5ecc171e36ab68f62
      if (headRegistrations.indexOf(reg) === -1) headRegistrations.push(reg);
      scheduleHeadApply();
      return () => {
+@@ -2206,7 +2206,9 @@ function createElement(tagName, is = undefined, xmlns = undefined) {
+   });
+ }
+ function loadClientOnly(fn, setComp, exportName) {
+-  fn().then(m => setComp(() => exportName ? m[exportName] : m.default));
++  fn().then(m => setComp(() => exportName ? m[exportName] : m.default), error => setComp(() => () => {
++    throw error;
++  }));
+ }
+ function clientOnly(fn, options = {},
+ _moduleUrl) {
 diff --git a/dist/web.observe.js b/dist/web.observe.js
-index 9a587090e6a1adfa9763a46ee7334e3d064cd534..ca842de8b477d540deb02eba3fd1a6607b6faaca 100644
+index 9a587090e6a1adfa9763a46ee7334e3d064cd534..9b8a512000f3a502a5ee545f8d24e06b819408f8 100644
 --- a/dist/web.observe.js
 +++ b/dist/web.observe.js
 @@ -1346,7 +1346,8 @@ function gateHeadResource(props) {
@@ -288,3 +310,14 @@ index 9a587090e6a1adfa9763a46ee7334e3d064cd534..ca842de8b477d540deb02eba3fd1a660
      if (headRegistrations.indexOf(reg) === -1) headRegistrations.push(reg);
      scheduleHeadApply();
      return () => {
+@@ -2257,7 +2257,9 @@ function createElement(tagName, is = undefined, xmlns = undefined) {
+   });
+ }
+ function loadClientOnly(fn, setComp, exportName) {
+-  fn().then(m => setComp(() => exportName ? m[exportName] : m.default));
++  fn().then(m => setComp(() => exportName ? m[exportName] : m.default), error => setComp(() => () => {
++    throw error;
++  }));
+ }
+ function clientOnly(fn, options = {},
+ _moduleUrl) {
