@@ -3,7 +3,12 @@
  * used dnd-kit keep its DOM: the sortable attributes on the dragged elements and the hidden screen
  * reader instructions and live region a `DndContext` renders after its children.
  */
-import { type Accessor, createSignal, onSettled } from "solid-js";
+import {
+	type Accessor,
+	createSignal,
+	createUniqueId,
+	onSettled,
+} from "solid-js";
 
 const SCREEN_READER_INSTRUCTIONS =
 	"\n    To pick up a draggable item, press the space bar.\n    While dragging, use the arrow keys to move the item.\n    Press space again to drop the item in its new position, or press escape to cancel.\n  ";
@@ -25,8 +30,6 @@ const LIVE_REGION_STYLE = {
 
 /** Click suppression after a drop, as dnd-kit's sensors do (their document listeners outlive the drag by this long). */
 const CLICK_SUPPRESSION_MS = 50;
-
-const uniqueIdCounters: Record<string, number> = {};
 
 /** The transition dnd-kit's `useSortable` gives the items moving out of the way of a dragged one. */
 export const SORT_TRANSITION = "transform 200ms ease";
@@ -195,13 +198,7 @@ export function createDndAccessibility(options?: {
 	/** The `id` the `DndContext` was given, which dnd-kit takes as the instructions' id. */
 	id?: string;
 }) {
-	const describedById = options?.id ?? uniqueId("DndDescribedBy");
-	// numbered when first rendered, as dnd-kit numbers it only once a `DndContext` renders
-	let liveRegionId: string | undefined;
-	const liveRegionIdOnRender = () => {
-		liveRegionId ??= uniqueId("DndLiveRegion");
-		return liveRegionId;
-	};
+	const describedById = options?.id ?? createUniqueId();
 	const [isMounted, setIsMounted] = createSignal(false);
 	const [announcement, setAnnouncement] = createSignal("");
 
@@ -218,7 +215,6 @@ export function createDndAccessibility(options?: {
 							{SCREEN_READER_INSTRUCTIONS}
 						</div>
 						<div
-							id={liveRegionIdOnRender()}
 							style={LIVE_REGION_STYLE}
 							role="status"
 							aria-live="assertive"
@@ -281,13 +277,6 @@ export function transformToString(
 	// rounded as dnd-kit's `CSS.Transform` does
 	const translate = `translate3d(${transform.x ? Math.round(transform.x) : 0}px, ${transform.y ? Math.round(transform.y) : 0}px, 0)`;
 	return scale ? `${translate} scaleX(1) scaleY(1)` : translate;
-}
-
-function uniqueId(prefix: string) {
-	const id = (uniqueIdCounters[prefix] ?? -1) + 1;
-	uniqueIdCounters[prefix] = id;
-
-	return `${prefix}-${id}`;
 }
 
 function suppressClicks() {
