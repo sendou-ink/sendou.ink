@@ -21,6 +21,7 @@ import * as ReportedWeaponRepository from "~/features/sendouq-match/ReportedWeap
 import * as tournamentQueries from "~/features/tournament/api/tournament-queries";
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
 import * as TournamentTeamRepository from "~/features/tournament/TournamentTeamRepository.server";
+import * as bracketQueries from "~/features/tournament-bracket/api/tournament-bracket-queries";
 import * as Engine from "~/features/tournament-bracket/core/engine";
 import { executeBracketOperation } from "~/features/tournament-bracket/core/executeBracketOperation.server";
 import * as PickBan from "~/features/tournament-bracket/core/PickBan";
@@ -84,6 +85,13 @@ const SET_KEYS = [
 	queries.tournamentMatches.key,
 ];
 
+/** The brackets, standings and teams' records, which a set's result changes. */
+const RESULTS_SHOWN_KEYS = [
+	bracketQueries.tournamentBracketView.key,
+	tournamentQueries.tournamentResults.key,
+	tournamentQueries.tournamentTeamPage.key,
+];
+
 const PROPOSAL_ERROR_MESSAGES: Record<LeagueScheduling.ProposalError, string> =
 	{
 		NOT_OPEN: "Scheduling is not open for this set",
@@ -140,6 +148,7 @@ export const reportScore = defineMutation(
 			return reload({
 				revalidate: [
 					...SET_KEYS,
+					...RESULTS_SHOWN_KEYS,
 					queries.tournamentMatchReportedWeapons.key,
 					...(bracketProgressed
 						? [tournamentQueries.tournamentBracketsState.key]
@@ -279,7 +288,7 @@ export const undoReportScore = defineMutation(
 				},
 			);
 
-			return reload({ revalidate: SET_KEYS });
+			return reload({ revalidate: [...SET_KEYS, ...RESULTS_SHOWN_KEYS] });
 		}),
 );
 
@@ -374,6 +383,7 @@ export const updateReportedScore = defineMutation(
 				{
 					revalidate: [
 						queries.tournamentMatchDetails.key,
+						...RESULTS_SHOWN_KEYS,
 						...tournamentQueries.TOURNAMENT_LAYOUT_KEYS,
 					],
 				},
@@ -654,7 +664,11 @@ export const reopenMatch = defineMutation(
 			);
 
 			return reload({
-				revalidate: [...SET_KEYS, ...tournamentQueries.TOURNAMENT_LAYOUT_KEYS],
+				revalidate: [
+					...SET_KEYS,
+					...RESULTS_SHOWN_KEYS,
+					...tournamentQueries.TOURNAMENT_LAYOUT_KEYS,
+				],
 			});
 		}),
 );
@@ -723,6 +737,7 @@ export const endSet = defineMutation(endSetSchema, async (input, { user }) =>
 		return reload({
 			revalidate: [
 				...SET_KEYS,
+				...RESULTS_SHOWN_KEYS,
 				queries.tournamentMatchReportedWeapons.key,
 				tournamentQueries.tournamentBracketsState.key,
 			],

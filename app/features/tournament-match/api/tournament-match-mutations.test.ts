@@ -13,6 +13,7 @@ import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import { POST as sendChatMessage } from "~/features/chat/routes/api.chat.rooms.$id.messages";
 import * as ReportedWeaponRepository from "~/features/sendouq-match/ReportedWeaponRepository.server";
 import * as tournamentQueries from "~/features/tournament/api/tournament-queries";
+import * as bracketQueries from "~/features/tournament-bracket/api/tournament-bracket-queries";
 import {
 	tournamentDataCached,
 	tournamentFromDB,
@@ -41,10 +42,17 @@ const DAY_SECONDS = 24 * 60 * 60;
 const UNPLAYABLE_SET_ERROR =
 	"Set can't be played before a time is agreed and its round is playable";
 
+/** The other pages a changed result shows on, kept in the router's cache. */
+const RESULTS_SHOWN = [
+	bracketQueries.tournamentBracketView.key,
+	tournamentQueries.tournamentResults.key,
+	tournamentQueries.tournamentTeamPage.key,
+];
 /** What a game report leaving the set going has the page refetch. */
 const MATCH_RESULTS_CHANGED = [
 	queries.tournamentMatchDetails.key,
 	queries.tournamentMatches.key,
+	...RESULTS_SHOWN,
 	queries.tournamentMatchReportedWeapons.key,
 ];
 /** What a game report ending the set has the page refetch: the brackets' state too. */
@@ -625,14 +633,57 @@ describe("undoReportScore", () => {
 
 		const res = await undoReportScore({ position: 0, user: poolCaptainId() });
 
-		expect(revalidatedQueries(res)).toContain(
+		expect(revalidatedQueries(res)).toEqual([
 			queries.tournamentMatchDetails.key,
-		);
-		expect(revalidatedQueries(res)).not.toContain(
-			tournamentQueries.tournamentBracketsState.key,
-		);
+			queries.tournamentMatches.key,
+			...RESULTS_SHOWN,
+		]);
 		expect((await loadMatch(pageMatch())).results).toHaveLength(0);
 	});
+});
+
+describe("an organizer changing the results", () => {
+	beforeEach(startPage);
+
+	const endSet = () =>
+		mutations.endSet({ ...pageMatch(), winnerTeamId: page.teamOneId });
+
+	const editResult = async () => {
+		const [result] = await TournamentMatchRepository.findResultsByMatchId(
+			page.matchId,
+		);
+
+		return mutations.updateReportedScore({
+			...pageMatch(),
+			resultId: result.id,
+			rosters: [activeRoster(), players.ids(9).slice(5)],
+		});
+	};
+
+	test.each([
+		{ why: "ending the set", reportedCount: 0, change: endSet },
+		{
+			why: "reopening the set",
+			reportedCount: 2,
+			change: () => mutations.reopenMatch(pageMatch()),
+		},
+		{ why: "editing a game", reportedCount: 1, change: editResult },
+	])(
+		"$why refreshes the brackets, results and team pages",
+		async ({ reportedCount, change }) => {
+			await setActiveRoster();
+			for (let position = 0; position < reportedCount; position++) {
+				await reportScore({ position });
+			}
+
+			const revalidated = await callMutationAnswer(
+				async () => revalidatedQueries((await change()) as unknown as Response),
+				{ user: "admin" },
+			);
+
+			expect(revalidated).toEqual(expect.arrayContaining(RESULTS_SHOWN));
+		},
+	);
 });
 
 describe("reportWeapon", () => {
