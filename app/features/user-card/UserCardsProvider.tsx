@@ -3,6 +3,7 @@ import * as R from "remeda";
 import {
 	createContext,
 	createEffect,
+	createMemo,
 	createStore,
 	reconcile,
 	useContext,
@@ -122,18 +123,17 @@ export function UserCardsProvider(props: { children: JSX.Element }) {
 		if (wasEmpty && queued.size > 0) queueMicrotask(() => void flush());
 	};
 
-	createEffect(
-		() => user()?.id,
-		(_viewerId, previousViewerId) => {
-			// the viewer reads as logged out for a moment as the page starts in the browser, and a login loads a new page
-			if (previousViewerId === undefined) return;
+	// a memo, as effects never compare: the viewer's other data changes too
+	const viewerId = createMemo(() => user()?.id);
+	createEffect(viewerId, (_viewerId, previousViewerId) => {
+		// the viewer reads as logged out for a moment as the page starts in the browser, and a login loads a new page
+		if (previousViewerId === undefined) return;
 
-			viewerGeneration++;
-			loadedAt.clear();
-			inFlight.clear();
-			setState(() => ({ cards: {}, loading: {} }));
-		},
-	);
+		viewerGeneration++;
+		loadedAt.clear();
+		inFlight.clear();
+		setState(() => ({ cards: {}, loading: {} }));
+	});
 
 	const store: UserCardsStore = {
 		card: (userId) => state.cards[userId],

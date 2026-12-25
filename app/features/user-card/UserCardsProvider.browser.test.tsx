@@ -93,6 +93,17 @@ describe("UserCardsProvider", () => {
 		await expect.poll(() => userCardsServer.calls).toEqual([[1], [1]]);
 	});
 
+	test("keeps the loaded cards when the viewer's other data changes", async () => {
+		const { store, setViewer } = await renderStoreOfViewer(viewerOf(10));
+		store.request([1]);
+		await expect.poll(() => store.card(1)).toBeDefined();
+
+		setViewer({ ...viewerOf(10), username: "Renamed" });
+		flush();
+
+		expect(store.card(1)).toBeDefined();
+	});
+
 	test("keeps the loaded cards when the viewer shows up after reading as logged out", async () => {
 		const { store, setViewer } = await renderStoreOfViewer(undefined);
 		store.request([1]);
