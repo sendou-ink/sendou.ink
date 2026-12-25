@@ -304,6 +304,8 @@ function BracketProgressionEdit() {
 			fullWidth
 			timeZone={tournament().venue?.timezone}
 			onApply={(values) => {
+				if (updateTournamentProgression.pending()) return;
+
 				const inputBrackets = formValuesToInputBrackets(
 					values.brackets,
 					values.progression,

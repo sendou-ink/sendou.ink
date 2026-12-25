@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Page, Request } from "@playwright/test";
 import { addSubForUserFormSchema } from "~/features/tournament-lfg/tournament-lfg-schemas";
 import { tournamentAdminPage } from "~/utils/urls";
 import {
@@ -166,6 +166,25 @@ export class TournamentAdminPage {
 
 	async saveProgression() {
 		await submit(this.page);
+	}
+
+	/** Double clicks Save changes, returning how many requests that sent. */
+	async saveProgressionWithDoubleClick() {
+		let requestCount = 0;
+		const countRequest = (request: Request) => {
+			const { pathname } = new URL(request.url());
+			if (request.method() === "POST" && pathname.startsWith("/_server/")) {
+				requestCount++;
+			}
+		};
+
+		this.page.on("request", countRequest);
+		await waitForPOSTResponse(this.page, () =>
+			this.page.getByTestId("submit-button").dblclick(),
+		);
+		this.page.off("request", countRequest);
+
+		return requestCount;
 	}
 
 	/** Resets a bracket from the admin Brackets tab, typing out its name to confirm. */

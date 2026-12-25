@@ -446,6 +446,28 @@ test.describe("Tournament admin bracket progression editing", () => {
 			"Top Cut",
 		);
 	});
+
+	test("a double click on save sends the brackets once", async ({
+		page,
+		factories,
+	}) => {
+		const tournament = await factories.TournamentFactory.create({
+			authorId: NZAP_TEST_ID,
+			startTimes: startedTournamentTimes(),
+			bracketProgression: RR_TO_SE,
+		});
+		await createTeams(factories, tournament.id, teamSeeds(4));
+		await factories.TournamentFactory.startBracket(tournament.id);
+
+		await impersonate(page, NZAP_TEST_ID);
+
+		const admin = new TournamentAdminPage(page);
+		await admin.goto(tournament.id);
+		await admin.openBrackets();
+		await admin.renameBracket(1, "Top Cut");
+
+		expect(await admin.saveProgressionWithDoubleClick()).toBe(1);
+	});
 });
 
 test.describe("Tournament admin bracket order", () => {
