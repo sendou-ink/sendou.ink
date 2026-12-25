@@ -3,8 +3,10 @@
 import { redirect, reload } from "@solidjs/web";
 import * as R from "remeda";
 import { OWN_EVENTS_KEYS } from "~/features/availability/api/schedule-queries";
+import * as calendarQueries from "~/features/calendar/api/calendar-queries";
 import * as eventsQueries from "~/features/calendar/api/events-queries";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
+import * as frontPageQueries from "~/features/front-page/api/front-page-queries";
 import * as ShowcaseTournaments from "~/features/front-page/core/ShowcaseTournaments.server";
 import * as rootQueries from "~/features/layout/api/root-queries";
 import { MapPool } from "~/features/map-list-generator/core/map-pool";
@@ -61,10 +63,12 @@ import { validateCanJoinTeam } from "../tournament-utils";
 import { tournamentTeamNameTaken } from "../tournament-utils.server";
 import * as queries from "./tournament-queries";
 
-/** What a change to a team's registration refreshes: the tournament and the pages showing its teams' rosters. */
+/** What a change to a team's registration refreshes: the tournament, its teams' rosters and where their count is listed. */
 const REGISTRATION_KEYS = [
 	...queries.TOURNAMENT_LAYOUT_KEYS,
 	...queries.TOURNAMENT_ROSTER_KEYS,
+	calendarQueries.calendarWeek.key,
+	frontPageQueries.showcaseTournaments.key,
 ];
 
 /** Where the tournaments the user saved show. */

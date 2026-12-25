@@ -8,7 +8,9 @@ import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as TournamentTeamFactory from "~/db/seed/factories/TournamentTeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { db } from "~/db/sql";
+import * as calendarQueries from "~/features/calendar/api/calendar-queries";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
+import * as frontPageQueries from "~/features/front-page/api/front-page-queries";
 import * as LobbyActivity from "~/features/lobbies/core/LobbyActivity.server";
 import { clearSentNotificationsForTesting } from "~/features/notifications/core/notify.server";
 import * as NotificationRepository from "~/features/notifications/NotificationRepository.server";
@@ -535,6 +537,31 @@ describe("leaveTeam", () => {
 		for (const userId of remainingMemberIds) {
 			expect(await teamMemberLeftNotificationsOf(userId)).toEqual([]);
 		}
+	});
+});
+
+describe("unregister", () => {
+	test("refreshes the calendar and the front page, which list the tournament's team count", async () => {
+		await users.create(1);
+		const tournament = await createTournamentStartingAt(addDays(new Date(), 1));
+		await TournamentTeamFactory.create({
+			tournamentId: tournament.id,
+			memberUserIds: [users.id(1)],
+		});
+
+		const response = await callMutation(
+			() => mutations.unregister(tournament.id),
+			{ user: users.id(1) },
+		);
+
+		expect(
+			(response as unknown as Response).headers.get("X-Revalidate")?.split(","),
+		).toEqual(
+			expect.arrayContaining([
+				calendarQueries.calendarWeek.key,
+				frontPageQueries.showcaseTournaments.key,
+			]),
+		);
 	});
 });
 
