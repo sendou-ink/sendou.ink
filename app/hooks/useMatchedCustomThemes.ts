@@ -3,6 +3,8 @@ import type { CustomTheme } from "~/db/tables-json";
 import { useOwnCustomTheme } from "~/features/auth/core/user";
 import { useMatches } from "~/modules/page-routes/matches";
 
+const NO_THEMES: CustomTheme[] = [];
+
 export interface MatchedCustomTheme {
 	/** The viewer's own theme, the others being the user's or team's whose page it is. */
 	isOwn: boolean;
@@ -26,7 +28,7 @@ export function useMatchedCustomThemes(): Accessor<MatchedCustomTheme[]> {
 		);
 
 		// async only on a page having a theme, so other navigations don't wait on it
-		return themes.length > 0 ? Promise.all(themes) : [];
+		return themes.length > 0 ? Promise.all(themes) : NO_THEMES;
 	});
 
 	return () => [
