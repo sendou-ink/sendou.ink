@@ -249,12 +249,12 @@ export function WeaponLanding<W extends WeaponLandingWeapon>(props: {
 						>
 							{(family) => (
 								<div class={styles.family}>
-									<For each={family()}>
+									<For each={family()} keyed={(weapon) => weapon.id}>
 										{(weapon) => (
 											<WeaponRow
-												weapon={weapon}
-												href={props.weaponHref(weapon.id)}
-												suffix={props.weaponSuffix?.(weapon)}
+												weapon={weapon()}
+												href={props.weaponHref(weapon().id)}
+												suffix={props.weaponSuffix?.(weapon())}
 											/>
 										)}
 									</For>
