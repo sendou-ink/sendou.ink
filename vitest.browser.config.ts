@@ -19,6 +19,8 @@ export default defineConfig({
 			},
 		}),
 	],
+	// only imported dynamically, finding it in the middle of a run would reload the tests
+	optimizeDeps: { include: ["@zumer/snapdom"] },
 	define: {
 		"process.env.NODE_ENV": JSON.stringify("test"),
 		__GIT_COMMIT__: JSON.stringify(""),

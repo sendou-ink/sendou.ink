@@ -109,7 +109,9 @@ function ListPane() {
 			</div>
 
 			<div ref={tierListElement} class={styles.tierList}>
-				<For each={params.state.tiers}>{(tier) => <TierRow tier={tier} />}</For>
+				<For each={params.state.tiers} keyed={(tier) => tier.id}>
+					{(tier) => <TierRow tier={tier()} />}
+				</For>
 				<button type="button" class={styles.addTier} onClick={handleAddTier}>
 					<Plus class={styles.addTierIcon} />
 					{t("tier-list-maker:addTier")}
