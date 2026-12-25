@@ -42,7 +42,7 @@ export type OrganizationEventsData = NonNullable<
 >;
 
 export type OrganizationBannedUsers = NonNullable<
-	Awaited<ReturnType<typeof organizationBannedUsers>>
+	ActiveOrganizationData["bannedUsers"]
 >;
 
 export type OrganizationStatsData = Awaited<
@@ -55,10 +55,11 @@ export type OrganizationSearchParams = SearchParamsValues<
 
 type PickedSeriesParams = Pick<OrganizationSearchParams, "series" | "source">;
 
-/** The organization of `/org/:slug`, only its name and avatar when it is archived. */
+/** The organization of `/org/:slug` with the users it banned for who may ban, only its name and avatar when it is archived. */
 export const organizationDetails = query(async (slug: string) => {
 	"use server";
 
+	const user = getUser();
 	const org = await organizationBySlug(slug, {
 		allowArchived: true,
 	});
@@ -81,6 +82,11 @@ export const organizationDetails = query(async (slug: string) => {
 			org.id,
 		),
 		hasTrophies: await TrophyRepository.existsByOrganizationId(org.id),
+		bannedUsers: hasPermission(org, "BAN", user)
+			? await TournamentOrganizationRepository.findAllBannedUsersByOrganizationId(
+					org.id,
+				)
+			: null,
 	};
 }, "organizationDetails");
 
@@ -185,24 +191,6 @@ export const organizationSeries = query(
 	},
 	"organizationSeries",
 );
-
-/** The users the organization banned, `null` unless the viewer may ban (or the organization is archived). */
-export const organizationBannedUsers = query(async (slug: string) => {
-	"use server";
-
-	const user = getUser();
-	const org = await organizationBySlug(slug, {
-		allowArchived: true,
-	});
-
-	if (org.isArchived || !hasPermission(org, "BAN", user)) {
-		return null;
-	}
-
-	return TournamentOrganizationRepository.findAllBannedUsersByOrganizationId(
-		org.id,
-	);
-}, "organizationBannedUsers");
 
 /** What the organization edit form starts from, for the organization's admins. */
 export const organizationEditForm = query(async (slug: string) => {

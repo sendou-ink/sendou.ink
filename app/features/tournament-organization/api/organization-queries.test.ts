@@ -99,7 +99,7 @@ describe("organizationStats", () => {
 	});
 });
 
-describe("organizationBannedUsers", () => {
+describe("organizationDetails: the banned users", () => {
 	const orgAdminId = () => users.id(1);
 	const orgMemberId = () => users.id(2);
 	const bannedUserId = () => users.id(3);
@@ -121,12 +121,12 @@ describe("organizationBannedUsers", () => {
 	test("lists the banned users for an admin of the organization", async () => {
 		const org = await createOrgWithBan();
 
-		const bannedUsers = await readQuery(
-			() => queries.organizationBannedUsers(org.slug),
+		const details = await readQuery(
+			() => queries.organizationDetails(org.slug),
 			{ user: orgAdminId() },
 		);
 
-		expect(bannedUsers?.map((bannedUser) => bannedUser.id)).toEqual([
+		expect(bannedUsersOf(details)?.map((bannedUser) => bannedUser.id)).toEqual([
 			bannedUserId(),
 		]);
 	});
@@ -138,23 +138,23 @@ describe("organizationBannedUsers", () => {
 	])("returns null for $why", async ({ user }) => {
 		const org = await createOrgWithBan();
 
-		const bannedUsers = await readQuery(
-			() => queries.organizationBannedUsers(org.slug),
+		const details = await readQuery(
+			() => queries.organizationDetails(org.slug),
 			{ user: user() },
 		);
 
-		expect(bannedUsers).toBeNull();
+		expect(bannedUsersOf(details)).toBeNull();
 	});
 
 	test("returns null for an archived organization", async () => {
 		const org = await createOrgWithBan({ isArchived: true });
 
-		const bannedUsers = await readQuery(
-			() => queries.organizationBannedUsers(org.slug),
+		const details = await readQuery(
+			() => queries.organizationDetails(org.slug),
 			{ user: orgAdminId() },
 		);
 
-		expect(bannedUsers).toBeNull();
+		expect(bannedUsersOf(details)).toBeNull();
 	});
 });
 
@@ -245,3 +245,9 @@ describe("organizationDetails", () => {
 		expect(trophies.map(({ id }) => id)).toEqual([trophy.id]);
 	});
 });
+
+function bannedUsersOf(
+	details: Awaited<ReturnType<typeof queries.organizationDetails>>,
+) {
+	return details.isArchived ? null : details.bannedUsers;
+}

@@ -40,7 +40,6 @@ const ORGANIZATION_PAGE_KEYS = [
 	queries.organizationDetails.key,
 	queries.organizationEvents.key,
 	queries.organizationSeries.key,
-	queries.organizationBannedUsers.key,
 ];
 
 /** Where a member's organizations show: the top nav's menu and a widget of their user page. */
@@ -194,7 +193,7 @@ export const banUser = defineFormMutation(
 			`User banned: organization=${organization.name} (${organization.id}), userId=${values.userId}, banned by userId=${user.id}`,
 		);
 
-		return reload({ revalidate: [queries.organizationBannedUsers.key] });
+		return reload({ revalidate: [queries.organizationDetails.key] });
 	},
 );
 
@@ -215,7 +214,7 @@ export const unbanUser = defineMutation(
 			`User unbanned: organization=${organization.name} (${organization.id}), userId=${userId}, unbanned by userId=${user.id}`,
 		);
 
-		return reload({ revalidate: [queries.organizationBannedUsers.key] });
+		return reload({ revalidate: [queries.organizationDetails.key] });
 	},
 );
 

@@ -446,9 +446,7 @@ function InfoTabs() {
 				</SendouTabPanel>
 				{canBanPlayers() ? (
 					<SendouTabPanel id="banned-users">
-						<Loading fallback={null}>
-							<BannedUsersPanel />
-						</Loading>
+						<BannedUsersPanel />
 					</SendouTabPanel>
 				) : null}
 				{isAdmin() ? (
@@ -500,14 +498,12 @@ function OrganizationTrophyGrid(props: { slug: string }) {
 
 function BannedUsersPanel() {
 	const page = useOrganizationPage();
-	const slug = () => page.organization().organization.slug;
-	const bannedUsers = createMemo(() => queries.organizationBannedUsers(slug()));
 
 	return (
-		<Show when={bannedUsers()}>
+		<Show when={page.organization().bannedUsers}>
 			{(shownBannedUsers) => (
 				<BannedUsersList
-					organizationSlug={slug()}
+					organizationSlug={page.organization().organization.slug}
 					bannedUsers={shownBannedUsers()}
 				/>
 			)}

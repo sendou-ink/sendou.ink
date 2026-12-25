@@ -10,6 +10,7 @@ import {
 } from "~/utils/Test";
 import * as TournamentOrganizationRepository from "../TournamentOrganizationRepository.server";
 import * as mutations from "./organization-mutations";
+import * as queries from "./organization-queries";
 
 const ORGANIZATION_PAGE_MUTATIONS = {
 	archiveOrganization: mutations.archiveOrganization,
@@ -235,6 +236,18 @@ describe("banUser and unbanUser", () => {
 		expect(await bannedUsers(org.id)).toEqual([
 			{ id: bannedUserId(), privateNote: "Toxic in chat" },
 		]);
+	});
+
+	test("a ban and lifting it answer with the page's data, the banned users in it", async () => {
+		const org = await createOrg({ withPlayedTournament: false });
+
+		for (const change of [banUser, unbanUser]) {
+			const response = await change(orgAdminId(), org.slug);
+
+			expect(
+				(response as unknown as Response).headers.get("X-Revalidate"),
+			).toBe(queries.organizationDetails.key);
+		}
 	});
 
 	test("rejects a ban by a member of the organization", async () => {
