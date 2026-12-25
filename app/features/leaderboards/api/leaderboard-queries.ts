@@ -1,5 +1,6 @@
 import { query } from "@solidjs/router";
 import { respond } from "@solidjs/web";
+import * as R from "remeda";
 import * as v from "valibot";
 import { getUser } from "~/features/auth/core/user.server";
 import * as LeaderboardRepository from "~/features/leaderboards/LeaderboardRepository.server";
@@ -49,10 +50,7 @@ export const leaderboard = query(
 				: null,
 			teamLeaderboard:
 				type === "TEAM" || type === "TEAM-ALL"
-					? await cachedTeamLeaderboard({
-							season,
-							onlyOneEntryPerUser: type !== "TEAM-ALL",
-						})
+					? await teamLeaderboardOfType({ type, season })
 					: null,
 			xpLeaderboard: type.startsWith("XP")
 				? await xpLeaderboardOfType(type)
@@ -117,6 +115,25 @@ async function userLeaderboardOfType({
 		fullLeaderboard,
 		type.split("-")[1] as (typeof weaponCategories)[number]["name"],
 	).slice(0, WEAPON_LEADERBOARD_MAX_SIZE);
+}
+
+/** Without what the table doesn't show: the avatars alone are a tenth of the page. */
+async function teamLeaderboardOfType({
+	type,
+	season,
+}: {
+	type: "TEAM" | "TEAM-ALL";
+	season: number;
+}) {
+	const entries = await cachedTeamLeaderboard({
+		season,
+		onlyOneEntryPerUser: type === "TEAM",
+	});
+
+	return entries.map((entry) => ({
+		...R.omit(entry, ["ordinal"]),
+		members: entry.members.map((member) => R.omit(member, ["avatar"])),
+	}));
 }
 
 function xpLeaderboardOfType(type: LeaderboardsSearchParams["type"]) {

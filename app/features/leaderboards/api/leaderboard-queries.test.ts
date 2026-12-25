@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import * as SkillFactory from "~/db/seed/factories/SkillFactory";
+import * as TeamSkillFactory from "~/db/seed/factories/TeamSkillFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { db } from "~/db/sql";
 import * as Seasons from "~/features/mmr/core/Seasons";
+import { userIdsToIdentifier } from "~/features/mmr/mmr-utils";
 import { readQuery } from "~/utils/Test";
 import { MATCHES_COUNT_NEEDED_FOR_LEADERBOARD } from "../leaderboards-constants";
 import * as queries from "./leaderboard-queries";
@@ -60,6 +62,29 @@ describe("leaderboard", () => {
 
 		expect(skippedEntry).toBeDefined();
 		expect(skippedEntry).not.toHaveProperty("plusSkippedForSeasonNth");
+	});
+
+	test("leaves out of a team what the table doesn't show", async () => {
+		await users.create(4);
+		const identifier = userIdsToIdentifier(users.ids());
+		await TeamSkillFactory.create({
+			identifier,
+			season: SEASON,
+			matchesCount: MATCHES_COUNT_NEEDED_FOR_LEADERBOARD,
+		});
+
+		const { teamLeaderboard } = await readQuery(() =>
+			queries.leaderboard({ type: "TEAM-ALL", season: null }),
+		);
+
+		expect(teamLeaderboard).toHaveLength(1);
+		const [entry] = teamLeaderboard!;
+		expect(entry).toMatchObject({ identifier, entryId: expect.any(Number) });
+		expect(entry).not.toHaveProperty("ordinal");
+		expect(entry.members).toHaveLength(4);
+		for (const member of entry.members) {
+			expect(member).not.toHaveProperty("avatar");
+		}
 	});
 });
 
