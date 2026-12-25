@@ -330,7 +330,8 @@ function LogoHeader() {
 						{currentMember() ? (
 							isSoleAdmin() ? (
 								<SendouDialog
-									showHeading={false}
+									heading={t("org:leave.action")}
+									showCloseButton
 									trigger={
 										<SendouButton
 											icon={<LogOut />}
