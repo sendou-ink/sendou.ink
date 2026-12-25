@@ -1,9 +1,8 @@
-import {
-	type Expression,
-	type ExpressionBuilder,
-	type SelectQueryBuilder,
-	type SqlBool,
-	sql,
+import type {
+	Expression,
+	ExpressionBuilder,
+	SelectQueryBuilder,
+	SqlBool,
 } from "kysely";
 import * as R from "remeda";
 import { db } from "~/db/sql";
@@ -45,10 +44,11 @@ export async function findVods({
 	const result = await vodsWithMatches()
 		.leftJoin("User", "VideoMatchPlayer.playerUserId", "User.id")
 		.selectAll("Video")
-		.select(({ ref, eb }) => [
-			sql<
-				Array<number>
-			>`json_group_array(distinct ${ref("VideoMatchPlayer.weaponSplId")}) filter (where ${ref("VideoMatchPlayer.weaponSplId")} is not null)`
+		.select((eb) => [
+			eb.fn
+				.agg("json_group_array", ["VideoMatchPlayer.weaponSplId"])
+				.distinct()
+				.filterWhere("VideoMatchPlayer.weaponSplId", "is not", null)
 				.$castTo<MainWeaponId[]>()
 				.as("weapons"),
 			...povAggregates(eb),
