@@ -105,6 +105,7 @@ function LobbyMapPool(props: {
 						<SendouButton
 							variant="minimal"
 							size="small"
+							class="h-max"
 							data-testid="lobby-map-pool-button"
 						>
 							{t("lobbies:details.mapPoolCount", {
