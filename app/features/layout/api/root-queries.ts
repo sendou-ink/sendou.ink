@@ -107,7 +107,7 @@ const readLayoutData = async () => {
 
 /**
  * The sidebar and global status the page starts with, kept fresh by `LayoutDataProvider` from there. Like the chat rooms
- * it is empty when reading it fails: no error boundary is above the root queries, the page would show nothing.
+ * it is empty when reading it fails: the error page would replace the whole layout, the page included.
  */
 export const layoutData = query(readLayoutData, "layoutData");
 
