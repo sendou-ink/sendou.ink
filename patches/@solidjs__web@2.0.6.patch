@@ -13,7 +13,7 @@ index bc7d00093eafa239202fba3c0ce0a6f71d00f1a0..d87067b610488abd24a9e180b175a6ed
      ...responseInit,
      headers
 diff --git a/dist/server.js b/dist/server.js
-index 5bb2451adf1e01dafc70dd2e93cf2e62bf1c0de8..f06644a370cabd187fa4a5c527679b47aa753cea 100644
+index 5bb2451adf1e01dafc70dd2e93cf2e62bf1c0de8..fc4fb348febfa855fbaf3743e84a2e5a06d46b5f 100644
 --- a/dist/server.js
 +++ b/dist/server.js
 @@ -811,6 +811,9 @@ function respond(value, init = {}) {
@@ -68,7 +68,62 @@ index 5bb2451adf1e01dafc70dd2e93cf2e62bf1c0de8..f06644a370cabd187fa4a5c527679b47
      }
    };
    const tracking = createAssetTracking(options.lowPriorityPreloads);
-@@ -2769,7 +2780,7 @@ function renderToStream(code, options = {}) {
+@@ -2610,28 +2621,36 @@ function renderToStream(code, options = {}) {
+   function resolveRootHoles() {
+     if (!rootHoles) return true;
+     const pending = [];
+-    for (const {
++    // resolved first: an error boundary can edit the html meanwhile
++    const resolved = rootHoles.map(({
+       id,
+       fn
+-    } of rootHoles) {
+-      const marker = `<!--rh${id}-->`;
+-      const res = resolveSSRNode(fn);
+-      if (!res.h.length) {
+-        html = html.replace(marker, () => res.t[0]);
+-      } else {
+-        let out = res.t[0];
+-        for (let j = 0; j < res.h.length; j++) {
+-          const newId = nextHoleId++;
+-          pending.push({
+-            id: newId,
+-            fn: res.h[j]
+-          });
+-          out += `<!--rh${newId}-->` + res.t[j + 1];
+-        }
+-        html = html.replace(marker, () => out);
+-        for (const p of res.p) blockingPromises.add(p);
++    }) => ({
++      marker: `<!--rh${id}-->`,
++      res: resolveSSRNode(fn)
++    }));
++    const parts = [];
++    let pos = 0;
++    for (const {
++      marker,
++      res
++    } of resolved) {
++      const at = html.indexOf(marker, pos);
++      if (at === -1) continue;
++      parts.push(html.slice(pos, at), res.t[0]);
++      pos = at + marker.length;
++      for (let j = 0; j < res.h.length; j++) {
++        const newId = nextHoleId++;
++        pending.push({
++          id: newId,
++          fn: res.h[j]
++        });
++        parts.push(`<!--rh${newId}-->`, res.t[j + 1]);
+       }
++      for (const p of res.p) blockingPromises.add(p);
+     }
++    parts.push(html.slice(pos));
++    html = parts.join("");
+     if (parkedInlines) {
+       for (const [key, {
+         value,
+@@ -2769,7 +2788,7 @@ function renderToStream(code, options = {}) {
                resolve();
              });
            });
@@ -77,7 +132,7 @@ index 5bb2451adf1e01dafc70dd2e93cf2e62bf1c0de8..f06644a370cabd187fa4a5c527679b47
            buffer.flush();
            firstFlushed = true;
            if (completed) {
-@@ -2794,7 +2805,7 @@ function renderToStream(code, options = {}) {
+@@ -2794,7 +2813,7 @@ function renderToStream(code, options = {}) {
          function complete() {
            freezeHead();
            dispose();
@@ -86,7 +141,7 @@ index 5bb2451adf1e01dafc70dd2e93cf2e62bf1c0de8..f06644a370cabd187fa4a5c527679b47
          }
          if (onCompleteAll) {
            let ogComplete = onCompleteAll;
-@@ -2803,7 +2814,7 @@ function renderToStream(code, options = {}) {
+@@ -2803,7 +2822,7 @@ function renderToStream(code, options = {}) {
              complete();
            };
          } else onCompleteAll = complete;
@@ -95,7 +150,7 @@ index 5bb2451adf1e01dafc70dd2e93cf2e62bf1c0de8..f06644a370cabd187fa4a5c527679b47
          function flush() {
            allSettled(blockingPromises).then(awaited => {
              scheduleFlush(() => {
-@@ -2847,7 +2858,7 @@ function renderToStream(code, options = {}) {
+@@ -2847,7 +2866,7 @@ function renderToStream(code, options = {}) {
              if (claim()) return abandon();
              const sink = guardSink(w);
              buffer = writable = coalesceWrites(sink.write, sink.end);
@@ -104,7 +159,7 @@ index 5bb2451adf1e01dafc70dd2e93cf2e62bf1c0de8..f06644a370cabd187fa4a5c527679b47
              buffer.flush();
              firstFlushed = true;
              if (completed) {
-@@ -4264,21 +4275,66 @@ function withShellEnd(html, context, renderId, nonce, noScripts, tail) {
+@@ -4264,21 +4283,66 @@ function withShellEnd(html, context, renderId, nonce, noScripts, tail) {
    const at = tail ? -1 : html.indexOf("</body>", html.length - 512);
    return at < 0 ? html + marker : html.slice(0, at) + marker + html.slice(at);
  }
@@ -131,7 +186,7 @@ index 5bb2451adf1e01dafc70dd2e93cf2e62bf1c0de8..f06644a370cabd187fa4a5c527679b47
 +function composeDocument(html, prefix, inserts, scriptTag, bodyEnd, asParts) {
 +  if (bodyEnd) {
 +    // the data goes after the page: ahead of the stylesheets it would hold the first paint back
-+    const at = html.lastIndexOf("</body>");
++    const at = html.indexOf("</body>", html.length - 512);
 +    inserts.push([at === -1 ? html.length : at, scriptTag + bodyEnd]);
 +  } else if (scriptTag) {
 +    const xs = html.indexOf("<!--xs-->");
@@ -176,7 +231,7 @@ index 5bb2451adf1e01dafc70dd2e93cf2e62bf1c0de8..f06644a370cabd187fa4a5c527679b47
      }
    }
    let headIdx = html.indexOf("</head>");
-@@ -4287,9 +4343,7 @@ function assembleDocument(html, emittedAssets, preloadLinks, inlineStyles, scrip
+@@ -4287,9 +4351,7 @@ function assembleDocument(html, emittedAssets, preloadLinks, inlineStyles, scrip
        const titleHtml = title != null ? `<title data-dh="title">${escape(title)}</title>` : "";
        onHead(headPrelude + headTagsHtml + titleHtml + renderHeadAssets(emittedAssets, preloadLinks, inlineStyles, nonce, lowModules));
      }
@@ -187,7 +242,7 @@ index 5bb2451adf1e01dafc70dd2e93cf2e62bf1c0de8..f06644a370cabd187fa4a5c527679b47
    }
    if (title != null) {
      const winner = escape(title);
-@@ -4301,23 +4355,26 @@ function assembleDocument(html, emittedAssets, preloadLinks, inlineStyles, scrip
+@@ -4301,23 +4363,26 @@ function assembleDocument(html, emittedAssets, preloadLinks, inlineStyles, scrip
        const stash = m[2].replace(/"/g, "&quot;");
        html = html.slice(0, at) + `<title${m[1] || ""} data-dh="title" data-dhf="${stash}">${winner}</title>` + html.slice(at + m[0].length);
        headIdx = html.indexOf("</head>");
@@ -219,7 +274,7 @@ index 5bb2451adf1e01dafc70dd2e93cf2e62bf1c0de8..f06644a370cabd187fa4a5c527679b47
      }
    }
    if (preloadLinks) {
-@@ -4330,7 +4387,7 @@ function renderHeadAssets(emittedAssets, preloadLinks, inlineStyles, nonce, lowM
+@@ -4330,7 +4395,7 @@ function renderHeadAssets(emittedAssets, preloadLinks, inlineStyles, nonce, lowM
        head += renderInlineStyle(entry, nonce);
      }
    }
@@ -228,7 +283,7 @@ index 5bb2451adf1e01dafc70dd2e93cf2e62bf1c0de8..f06644a370cabd187fa4a5c527679b47
  }
  function serializeFragmentAssets(key, boundaryModules, context, name = key) {
    const map = boundaryModules.get(key);
-@@ -4805,7 +4862,7 @@ function createSSRResponse(result, event, options = {}) {
+@@ -4805,7 +4870,7 @@ function createSSRResponse(result, event, options = {}) {
      transformChunk
    } = options;
    const nonce = normalizeNonce(options.nonce);
@@ -237,7 +292,7 @@ index 5bb2451adf1e01dafc70dd2e93cf2e62bf1c0de8..f06644a370cabd187fa4a5c527679b47
      if (stub) commitResponseStub(stub, {
        event
      });
-@@ -4819,7 +4876,7 @@ function createSSRResponse(result, event, options = {}) {
+@@ -4819,7 +4884,7 @@ function createSSRResponse(result, event, options = {}) {
      if (!head.headers.has("content-type")) {
        head.headers.set("content-type", "text/html; charset=utf-8");
      }
