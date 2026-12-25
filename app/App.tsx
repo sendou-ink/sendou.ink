@@ -341,9 +341,11 @@ function Document(props: {
 						<TranslationPreview />
 						{DevToolbar ? <DevToolbarMount Toolbar={DevToolbar} /> : null}
 						<MyFuse />
-						<AppShell sitePreferences={props.sitePreferences}>
-							{props.children}
-						</AppShell>
+						<RenderErrorBoundary component={RootError}>
+							<AppShell sitePreferences={props.sitePreferences}>
+								{props.children}
+							</AppShell>
+						</RenderErrorBoundary>
 					</ServerIntlProvider>
 				</body>
 			</html>

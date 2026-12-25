@@ -4,6 +4,7 @@ import {
 	createEffect,
 	createMemo,
 	createSignal,
+	Errored,
 	For,
 	Loading,
 	lazy,
@@ -12,6 +13,7 @@ import {
 	Show,
 	Switch,
 } from "solid-js";
+import { SendouButton } from "~/components/elements/Button";
 import {
 	SendouTab,
 	SendouTabList,
@@ -714,28 +716,41 @@ function RoomChat(props: { room: ChatRoomListItem }) {
 	);
 
 	return (
-		<Loading fallback={null}>
-			<Chat
-				messages={messages()}
-				firstUnreadMessageId={firstUnreadMessageId()}
-				onSend={(message) => chatContext.sendMessage(props.room.id, message)}
-				onRetry={(publicId) =>
-					chatContext.retryMessage(props.room.id, publicId)
-				}
-				onMarkRead={() => chatContext.markAllRead(props.room.id)}
-				labelByUserId={props.room.labelByUserId}
-				noteSentimentByUserId={props.room.noteSentimentByUserId}
-				mentionableUsers={props.room.participants}
-				messageMaxLength={messageMaxLength(props.room.type)}
-				disabled={expired()}
-				readOnly={!expired() && !props.room.canPost}
-				readOnlyNote={
-					props.room.type === "HELPDESK_POST" && props.room.inactive
-						? t("common:chat.helpdeskResolved")
-						: undefined
-				}
-			/>
-		</Loading>
+		<Errored fallback={<ChatLoadError />}>
+			<Loading fallback={null}>
+				<Chat
+					messages={messages()}
+					firstUnreadMessageId={firstUnreadMessageId()}
+					onSend={(message) => chatContext.sendMessage(props.room.id, message)}
+					onRetry={(publicId) =>
+						chatContext.retryMessage(props.room.id, publicId)
+					}
+					onMarkRead={() => chatContext.markAllRead(props.room.id)}
+					labelByUserId={props.room.labelByUserId}
+					noteSentimentByUserId={props.room.noteSentimentByUserId}
+					mentionableUsers={props.room.participants}
+					messageMaxLength={messageMaxLength(props.room.type)}
+					disabled={expired()}
+					readOnly={!expired() && !props.room.canPost}
+					readOnlyNote={
+						props.room.type === "HELPDESK_POST" && props.room.inactive
+							? t("common:chat.helpdeskResolved")
+							: undefined
+					}
+				/>
+			</Loading>
+		</Errored>
+	);
+}
+
+function ChatLoadError() {
+	return (
+		<div class={["stack sm items-center", styles.emptyState]}>
+			Chat couldn't be loaded
+			<SendouButton size="small" onClick={() => window.location.reload()}>
+				Refresh page
+			</SendouButton>
+		</div>
 	);
 }
 

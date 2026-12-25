@@ -7,6 +7,7 @@ import {
 	createMemo,
 	createSignal,
 	createUniqueId,
+	Errored,
 	For,
 	Loading,
 	lazy,
@@ -457,9 +458,11 @@ export function Layout(props: {
 			</div>
 			<DesktopChatSidebar showLeaderboard={showLeaderboard()} />
 			{typeof authError() === "string" ? (
-				<Loading>
-					<AuthErrorDialog />
-				</Loading>
+				<Errored fallback={null}>
+					<Loading>
+						<AuthErrorDialog />
+					</Loading>
+				</Errored>
 			) : null}
 		</>
 	);

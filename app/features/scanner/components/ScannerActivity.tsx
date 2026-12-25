@@ -1,5 +1,5 @@
 import type { JSX } from "@solidjs/web";
-import { Loading, lazy, Show } from "solid-js";
+import { Errored, Loading, lazy, Show } from "solid-js";
 import { Spinner } from "~/components/elements/Spinner";
 import { Image } from "~/components/Image";
 import {
@@ -64,9 +64,11 @@ export function ScannerActivity() {
 					<Show
 						when={overridden()}
 						fallback={
-							<Loading fallback={<Spinner class={styles.spinner} />}>
-								<ScannerActivityLive />
-							</Loading>
+							<Errored fallback={null}>
+								<Loading fallback={<Spinner class={styles.spinner} />}>
+									<ScannerActivityLive />
+								</Loading>
+							</Errored>
 						}
 					>
 						{(activity) => (

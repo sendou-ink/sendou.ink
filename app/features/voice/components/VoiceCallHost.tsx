@@ -1,6 +1,7 @@
 import {
 	createEffect,
 	createMemo,
+	Errored,
 	Loading,
 	lazy,
 	onSettled,
@@ -54,13 +55,15 @@ export function VoiceCallHost() {
 	return (
 		<Show when={voiceSessionId()} keyed>
 			{(_voiceSessionId) => (
-				<Loading fallback={null}>
-					<VoiceCall
-						roomId={call()?.roomId ?? 0}
-						roomUrl={call()?.credentials?.roomUrl ?? ""}
-						token={call()?.credentials?.token ?? ""}
-					/>
-				</Loading>
+				<Errored fallback={null}>
+					<Loading fallback={null}>
+						<VoiceCall
+							roomId={call()?.roomId ?? 0}
+							roomUrl={call()?.credentials?.roomUrl ?? ""}
+							token={call()?.credentials?.token ?? ""}
+						/>
+					</Loading>
+				</Errored>
 			)}
 		</Show>
 	);
