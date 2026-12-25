@@ -471,7 +471,7 @@ function JoinQueuePrompt() {
 function useKeepScrollWhenCardsFloatUp(
 	lists: Accessor<Array<Array<{ id: number }>>>,
 ) {
-	// the compute phase runs before the DOM is updated, the effect after the layout Flipper measures (or forces it)
+	// the compute phase runs before the DOM is updated, the effect after
 	createEffect(
 		(previous: number[][] | undefined) => {
 			const ids = lists().map((list) => list.map((group) => group.id));
@@ -482,6 +482,8 @@ function useKeepScrollWhenCardsFloatUp(
 				);
 			if (aCardFloatsUp && !isServer) {
 				document.documentElement.style.overflowAnchor = "none";
+				// WebKit only stops anchoring once a layout has seen the style
+				document.documentElement.getBoundingClientRect();
 			}
 
 			return ids;
@@ -489,8 +491,12 @@ function useKeepScrollWhenCardsFloatUp(
 		() => {
 			if (isServer || !document.documentElement.style.overflowAnchor) return;
 
-			document.documentElement.getBoundingClientRect();
-			document.documentElement.style.overflowAnchor = "";
+			// Chromium anchors at the next layout, WebKit when it renders the frame
+			requestAnimationFrame(() =>
+				requestAnimationFrame(() => {
+					document.documentElement.style.overflowAnchor = "";
+				}),
+			);
 		},
 	);
 }
