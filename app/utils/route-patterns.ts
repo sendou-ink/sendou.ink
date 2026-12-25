@@ -6,7 +6,13 @@ export interface PatternMatch {
 	params: Record<string, string>;
 }
 
-const compiledPatterns = new Map<string, { regex: RegExp; names: string[] }>();
+interface CompiledPattern {
+	regex: RegExp;
+	names: string[];
+}
+
+const compiledFull = new Map<string, CompiledPattern>();
+const compiledAsPrefix = new Map<string, CompiledPattern>();
 const sortedPatterns = new WeakMap<readonly string[], string[]>();
 
 /** The full patterns of every page route or only the `bare` ones, the catch-all 404 route left out. */
@@ -50,7 +56,7 @@ export function matchPattern(
 ): Record<string, string> | null {
 	const { regex, names } = compiledPattern(pattern, asPrefix);
 	const result = regex.exec(
-		pathname === "/" ? "" : pathname.replace(/\/$/, ""),
+		pathname.endsWith("/") ? pathname.slice(0, -1) : pathname,
 	);
 	if (!result) return null;
 
@@ -110,8 +116,8 @@ function mostSpecificFirst(patterns: readonly string[]) {
 }
 
 function compiledPattern(pattern: string, asPrefix: boolean) {
-	const cacheKey = `${asPrefix ? "prefix" : "full"}:${pattern}`;
-	const cached = compiledPatterns.get(cacheKey);
+	const compiledPatterns = asPrefix ? compiledAsPrefix : compiledFull;
+	const cached = compiledPatterns.get(pattern);
 	if (cached) return cached;
 
 	const names: string[] = [];
@@ -138,7 +144,7 @@ function compiledPattern(pattern: string, asPrefix: boolean) {
 		regex: new RegExp(`^${source}${asPrefix ? "(?:/.*)?" : "/?"}$`, "i"),
 		names,
 	};
-	compiledPatterns.set(cacheKey, compiled);
+	compiledPatterns.set(pattern, compiled);
 
 	return compiled;
 }
