@@ -94,7 +94,7 @@ A page reads its data through `query()` server functions and changes it through 
 | `useMatches()` | Every matched page route with its `handle` and params (`~/modules/page-routes/matches`) |
 | `handle`, `ErrorBoundary` | Exports of a route module. `ErrorBoundary` shows what the page or one below it throws, with `errorBoundary: true` in the `page()` entry |
 
-Plain anchors are links: the router intercepts every same-origin `<a href>`, and an `href` is always an absolute path from a URL builder. Navigations to resource routes (the public API, auth, downloads) become document loads on their own; `rel="external"` makes any other link one. `useNavigate`, `useLocation`, `useIsRouting`, `useBeforeLeave` and `revalidate` come straight from `@solidjs/router`.
+Plain anchors are links: the router intercepts every same-origin `<a href>`, and an `href` is always an absolute path from a URL builder. Navigations to resource routes (the public API, auth, downloads) become document loads on their own; `rel="external"` makes any other link one. The router marks the link to the current URL `aria-current="page"` and links to it or a path above it `data-active` (style these), and removes both on leaving: a link our own code marks as current (`isNavLinkActive()`) gets `aria-current="true"`, never `"page"`. `useNavigate`, `useLocation`, `useIsRouting`, `useBeforeLeave` and `revalidate` come straight from `@solidjs/router`.
 
 Don't reimplement what Solid's router and server functions provide natively: single-flight mutations, query caching, preloading and revalidation keys come free with them.
 

@@ -129,7 +129,7 @@ export function TournamentNav(props: {
 					{ active: isNavLinkActive(location.pathname, homeHref()) },
 				]}
 				aria-current={
-					isNavLinkActive(location.pathname, homeHref()) ? "page" : undefined
+					isNavLinkActive(location.pathname, homeHref()) ? "true" : undefined
 				}
 				noscroll=""
 			>
@@ -426,7 +426,7 @@ function NavItemLink(props: {
 				props.overflow ? styles.overflowLink : styles.link,
 				{ [styles.linkActive]: isActive() },
 			]}
-			aria-current={isActive() ? "page" : undefined}
+			aria-current={isActive() ? "true" : undefined}
 			onClick={() => props.onNavigate?.()}
 			data-testid={props.item.testId}
 		>

@@ -30,7 +30,7 @@ export function UserPageIconNav(props: { items: UserPageNavItem[] }) {
 						href={item().to}
 						data-testid={item().testId}
 						class={[styles.iconNavItem, { [styles.active]: isActive(item()) }]}
-						aria-current={isActive(item()) ? "page" : undefined}
+						aria-current={isActive(item()) ? "true" : undefined}
 						aria-label={
 							item().count !== undefined
 								? `${item().label} (${item().count})`

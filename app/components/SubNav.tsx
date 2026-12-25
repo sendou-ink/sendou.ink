@@ -68,7 +68,7 @@ export function SubNavLink(props: SubNavLinkProps) {
 		<a
 			class={[styles.linkContainer, { [styles.active]: isActive() }]}
 			href={href()}
-			aria-current={isRouteActive() ? "page" : undefined}
+			aria-current={isRouteActive() ? "true" : undefined}
 			preload={props.prefetch === "none" ? "false" : undefined}
 			noscroll={props.preventScrollReset ? "" : undefined}
 			{...rest}

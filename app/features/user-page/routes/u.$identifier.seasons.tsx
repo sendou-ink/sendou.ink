@@ -211,7 +211,7 @@ function SeasonPicker(props: {
 									class={styles.seasonPickerItem}
 									aria-current={
 										overview().season === props.seasonViewed
-											? "page"
+											? "true"
 											: undefined
 									}
 									noscroll=""

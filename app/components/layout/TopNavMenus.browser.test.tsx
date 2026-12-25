@@ -262,6 +262,43 @@ describe("TopNavMenus", () => {
 			.toBeVisible();
 	});
 
+	test("the quick access icon of a section stays highlighted on the pages below it", async () => {
+		const screen = await renderRoutes([
+			{
+				path: "/",
+				component: (props: ParentProps) => (
+					<>
+						<TopNavMenus />
+						{props.children}
+					</>
+				),
+				children: [
+					{ path: "/" },
+					{
+						path: "/builds",
+						component: () => <a href="/builds/splattershot">Splattershot</a>,
+					},
+					{ path: "/builds/splattershot", component: () => <p>Weapon page</p> },
+				],
+			},
+		]);
+		const buildsIcon = () =>
+			quickAccessLinks().find((link) => link.pathname === "/builds")!;
+		const background = () => getComputedStyle(buildsIcon()).backgroundColor;
+		const idleBackground = background();
+
+		buildsIcon().click();
+		const weaponLink = screen.getByRole("link", { name: "Splattershot" });
+		await expect.element(weaponLink).toBeInTheDocument();
+		(weaponLink.element() as HTMLAnchorElement).click();
+		await expect.element(screen.getByText("Weapon page")).toBeVisible();
+
+		await vi.waitFor(() => {
+			expect(background()).not.toBe(idleBackground);
+			expect(buildsIcon().getAnimations()).toHaveLength(0);
+		});
+	});
+
 	test("quick access icons that don't fit are taken out of the tab order", async () => {
 		await render(() => (
 			<div style={{ display: "flex", width: "300px" }}>

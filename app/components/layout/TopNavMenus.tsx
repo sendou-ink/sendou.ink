@@ -1,4 +1,3 @@
-import { useLocation } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
 import {
 	createSignal,
@@ -13,7 +12,6 @@ import { Config } from "~/config";
 import { useUser } from "~/features/auth/core/user";
 import type { SidebarData } from "~/features/layout/api/root-queries";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { isNavLinkActive } from "~/utils/nav-link";
 import { navIconUrl, userPage } from "~/utils/urls";
 import { Avatar } from "../Avatar";
 import { SendouPopover } from "../elements/Popover";
@@ -380,21 +378,16 @@ function QuickAccessIcons() {
 
 function QuickAccessLink(props: { page: NavPage; isCutOff: boolean }) {
 	const { t } = useTranslation(["common"]);
-	const location = useLocation();
 	const pageName = () => t(`common:pages.${props.page.name}`);
-	const href = () => `/${props.page.url}`;
 
 	return (
 		<>
 			{/* biome-ignore lint/a11y/useAnchorContent: hidden only while cut off from view */}
 			<a
-				href={href()}
+				href={`/${props.page.url}`}
 				class={styles.quickAccessLink}
 				title={pageName()}
 				aria-label={pageName()}
-				aria-current={
-					isNavLinkActive(location.pathname, href(), false) ? "page" : undefined
-				}
 				tabindex={props.isCutOff ? -1 : undefined}
 				aria-hidden={props.isCutOff ? "true" : undefined}
 			>

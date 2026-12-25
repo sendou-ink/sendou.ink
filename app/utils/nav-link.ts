@@ -2,7 +2,8 @@
 
 /**
  * Whether a link to `to` is active at `pathname`: the same path (case-insensitive,
- * search and hash ignored) or, without `end`, a path below it. Such a link gets `aria-current="page"`.
+ * search and hash ignored) or, without `end`, a path below it. Such a link gets `aria-current="true"`:
+ * `"page"` is the router's, which removes it once the URL is no longer exactly the link's.
  */
 export function isNavLinkActive(pathname: string, to: string, end = true) {
 	const locationPathname = withoutTrailingSlash(pathname.toLowerCase());
