@@ -459,7 +459,8 @@ function SendouFormInner(props: AnyFormProps & { reset: () => void }) {
 			) : (
 				<form
 					ref={formElement}
-					method="post"
+					// before hydration "post" would load the page again with the form empty
+					method="dialog"
 					class={resolvedClass()}
 					novalidate
 					autocomplete="off"

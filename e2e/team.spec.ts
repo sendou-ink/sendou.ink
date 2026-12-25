@@ -4,6 +4,8 @@ import { teamPage } from "~/utils/urls";
 import type { Factories } from "./helpers/factories";
 import {
 	expect,
+	expectIsHydrated,
+	holdScripts,
 	impersonate,
 	isNotVisible,
 	navigate,
@@ -39,6 +41,25 @@ test.describe("New team creation", () => {
 		const team = new TeamPage(page);
 		await expect(team.name("Chimera")).toBeVisible();
 		await expect(team.ownerBadge(NZAP_TEST_ID)).toBeVisible();
+	});
+
+	test("submitting before the page has hydrated keeps the typed name", async ({
+		page,
+	}) => {
+		await impersonate(page, NZAP_TEST_ID);
+
+		const releaseScripts = await holdScripts(page);
+		const newTeam = new NewTeamPage(page);
+		await newTeam.gotoWithoutHydrating();
+		await newTeam.nameInput.fill("Chimera");
+		await newTeam.nameInput.press("Enter");
+
+		releaseScripts();
+		await expectIsHydrated(page);
+		await expect(newTeam.nameInput).toHaveValue("Chimera");
+		await newTeam.form.submit();
+
+		await expect(new TeamPage(page).name("Chimera")).toBeVisible();
 	});
 });
 
