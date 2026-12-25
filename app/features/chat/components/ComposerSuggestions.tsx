@@ -54,7 +54,7 @@ export function ComposerSuggestions<T extends ComposerSuggestion>(props: {
 								styles.option,
 								{ [styles.optionActive]: suggestion().key === props.activeKey },
 							]}
-							onPointerDown={(event) => event.preventDefault()}
+							onMouseDown={(event) => event.preventDefault()}
 							onClick={() => props.onSelect(suggestion())}
 						>
 							{suggestion().image}

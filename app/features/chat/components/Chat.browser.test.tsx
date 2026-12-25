@@ -1528,6 +1528,22 @@ describe("Chat", () => {
 			await expect.poll(() => draftOf(composer)).toBe("@Bob ");
 			await expect.element(composer).toHaveFocus();
 		});
+
+		test("pressing a suggestion leaves the focus, and a phone's keyboard, in the composer", async () => {
+			const { screen } = await renderComposer();
+
+			await userEvent.keyboard("@b");
+			const option = screen.getByRole("option", { name: "Bob" });
+			await expect.element(option).toBeVisible();
+			// iOS moves the focus on the mouse events after a tap, whatever was done with the pointer ones
+			const mouseDown = new MouseEvent("mousedown", {
+				bubbles: true,
+				cancelable: true,
+			});
+			option.element().dispatchEvent(mouseDown);
+
+			expect(mouseDown.defaultPrevented).toBe(true);
+		});
 	});
 
 	describe("tokens in the chat box", () => {
