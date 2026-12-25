@@ -48,7 +48,7 @@ export async function findVods({
 		.select(({ ref, eb }) => [
 			sql<
 				Array<number>
-			>`json_group_array(distinct ${ref("VideoMatchPlayer.weaponSplId")})`
+			>`json_group_array(distinct ${ref("VideoMatchPlayer.weaponSplId")}) filter (where ${ref("VideoMatchPlayer.weaponSplId")} is not null)`
 				.$castTo<MainWeaponId[]>()
 				.as("weapons"),
 			...povAggregates(eb),
@@ -117,6 +117,7 @@ export async function findVodById(id: Tables["Video"]["id"]) {
 		.select((eb) => [
 			eb.fn
 				.agg("json_group_array", ["VideoMatchPlayer.weaponSplId"])
+				.filterWhere("VideoMatchPlayer.weaponSplId", "is not", null)
 				.$castTo<MainWeaponId[]>()
 				.as("weapons"),
 			...povAggregates(eb),
