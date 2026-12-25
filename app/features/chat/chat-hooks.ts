@@ -5,7 +5,6 @@ import {
 	createEffect,
 	createMemo,
 	createSignal,
-	onCleanup,
 	onSettled,
 } from "solid-js";
 import {
@@ -353,12 +352,15 @@ export function useIsAttending(): Accessor<boolean> {
  */
 export function useOwnCustomImages() {
 	const user = useUser();
-	ownCustomImagesUsers++;
-	onCleanup(() => {
-		ownCustomImagesUsers--;
-		if (ownCustomImagesUsers === 0) {
-			setOwnCustomImages(null);
-		}
+	onSettled(() => {
+		ownCustomImagesUsers++;
+
+		return () => {
+			ownCustomImagesUsers--;
+			if (ownCustomImagesUsers === 0) {
+				setOwnCustomImages(null);
+			}
+		};
 	});
 
 	const images = () => {
