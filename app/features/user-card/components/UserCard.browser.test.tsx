@@ -87,6 +87,34 @@ describe("UserCard", () => {
 		).toEqual([]);
 	});
 
+	test("closing the card opened for the first time returns focus to its trigger", async () => {
+		const screen = await renderCard();
+		const trigger = screen.getByRole("button", { name: "Shown user" });
+
+		await trigger.click();
+		await expect
+			.element(screen.getByRole("button", { name: "Send friend request" }))
+			.toBeVisible();
+		await userEvent.keyboard("{Escape}");
+
+		await expect.element(trigger).toHaveFocus();
+	});
+
+	test("the press that opens the card for the first time has no default action left to press its new trigger", async () => {
+		const presses: MouseEvent[] = [];
+		const onPress = (event: MouseEvent) => presses.push(event);
+		window.addEventListener("click", onPress);
+		const screen = await renderCard();
+
+		await screen.getByRole("button", { name: "Shown user" }).click();
+		await expect
+			.element(screen.getByRole("button", { name: "Send friend request" }))
+			.toBeVisible();
+		window.removeEventListener("click", onPress);
+
+		expect(presses.map((press) => press.defaultPrevented)).toEqual([true]);
+	});
+
 	test("closing the note dialog without saving loads nothing", async () => {
 		const screen = await renderCard();
 

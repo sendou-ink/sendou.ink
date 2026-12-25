@@ -158,7 +158,6 @@ function LazyUserCardPopover(props: {
 	const activate = () => {
 		const wasActivated = isActivated();
 		setIsActivated(true);
-		setIsOpen(true);
 
 		if (!data()) cards.request([props.userId]);
 
@@ -181,7 +180,11 @@ function LazyUserCardPopover(props: {
 					class={[styles.trigger, props.class]}
 					aria-haspopup="dialog"
 					aria-busy={cards.isLoading(props.userId) ? "true" : undefined}
-					onClick={activate}
+					onClick={(event) => {
+						// WebKit would press the trigger that takes this button's place too, closing the card again
+						event.preventDefault();
+						activate();
+					}}
 				>
 					{props.children}
 				</button>
@@ -196,7 +199,9 @@ function LazyUserCardPopover(props: {
 					isOpen={isOpen()}
 					onOpenChange={setIsOpen}
 					trigger={
-						<CardTrigger class={props.class}>{props.children}</CardTrigger>
+						<CardTrigger class={props.class} onMount={() => setIsOpen(true)}>
+							{props.children}
+						</CardTrigger>
 					}
 					onNoteChange={refreshStoredCard}
 				/>
@@ -205,15 +210,17 @@ function LazyUserCardPopover(props: {
 	);
 }
 
-/** The card's own trigger: replaces the pressed placeholder button, focused so closing the card returns focus here. */
+/** The card's own trigger: replaces the pressed placeholder button, focused before the card opens so closing it returns focus here. */
 function CardTrigger(props: {
 	class: string | undefined;
+	onMount: () => void;
 	children: JSX.Element;
 }) {
 	let triggerButton: HTMLButtonElement | undefined;
 
 	onSettled(() => {
 		triggerButton?.focus();
+		props.onMount();
 	});
 
 	return (
