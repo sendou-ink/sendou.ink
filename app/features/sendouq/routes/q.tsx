@@ -126,7 +126,7 @@ export default function QPage() {
 					</Show>
 					{user()?.friendCode ? (
 						<div class="stack md">
-							<div class="stack horizontal md items-center mt-4 mx-auto">
+							<div class="stack horizontal md items-center justify-center flex-wrap mt-4 mx-auto">
 								<SendouButton
 									icon={<Users />}
 									isDisabled={queueJoinStatus() !== "NOW"}
