@@ -5,6 +5,7 @@ import {
 	type Accessor,
 	children,
 	createContext,
+	createEffect,
 	createSignal,
 	For,
 	Loading,
@@ -303,6 +304,16 @@ function UserCardPopover(props: {
 	onNoteChange: () => void;
 }) {
 	const { t } = useTranslation(["common", "q"]);
+	const cards = useUserCardsStore();
+
+	// a card from the tab's store is fetched again when opened once it is no longer fresh
+	createEffect(
+		() =>
+			props.isOpen && cards.card(props.data.id) ? props.data.id : undefined,
+		(storedUserId) => {
+			if (storedUserId !== undefined) cards.request([storedUserId]);
+		},
+	);
 
 	// on narrow viewports the card is placed vertically so it can shift to stay on-screen
 	const layoutSize = useLayoutSize();

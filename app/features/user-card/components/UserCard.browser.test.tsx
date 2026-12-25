@@ -1,10 +1,12 @@
 import { query } from "@solidjs/router";
+import { createSignal, flush } from "solid-js";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import type { LoggedInUser } from "~/features/auth/core/user";
 import { render } from "~/utils/test-render";
+import { UserCardsProvider } from "../UserCardsProvider";
 import type { UserCardData } from "../user-card-types";
-import { UserCard } from "./UserCard";
+import { AnchoredUserCard, UserCard } from "./UserCard";
 
 const VIEWER = { id: 1, username: "Viewer", roles: [] };
 const SHOWN_CARD: UserCardData = {
@@ -28,6 +30,7 @@ const server = vi.hoisted(() => ({
 	sentFriendRequest: false,
 	friendshipCalls: 0,
 	userCardCalls: [] as number[][],
+	cards: {} as Record<number, unknown>,
 }));
 
 vi.mock("../api/user-card-friendship-queries", () => ({
@@ -46,7 +49,7 @@ vi.mock("../api/user-card-queries", () => ({
 	userCards: async (userIds: number[]) => {
 		server.userCardCalls.push(userIds);
 
-		return {};
+		return server.cards;
 	},
 }));
 vi.mock("~/features/friends/api/friends-mutations", () => ({
@@ -63,6 +66,8 @@ afterEach(() => {
 	server.sentFriendRequest = false;
 	server.friendshipCalls = 0;
 	server.userCardCalls = [];
+	server.cards = {};
+	vi.restoreAllMocks();
 });
 
 describe("UserCard", () => {
@@ -127,7 +132,74 @@ describe("UserCard", () => {
 		await expect.poll(() => screen.getByRole("dialog").elements()).toEqual([]);
 		expect(server.userCardCalls).toEqual([]);
 	});
+
+	test("a card loaded on its press is loaded again when opened after a while", async () => {
+		server.cards = { [SHOWN_CARD.id]: { ...SHOWN_CARD, shortBio: "Old bio" } };
+		const screen = await render(
+			() => (
+				<UserCardsProvider>
+					<UserCard userId={SHOWN_CARD.id} loadOnOpen>
+						Shown user
+					</UserCard>
+				</UserCardsProvider>
+			),
+			{ user: VIEWER as unknown as LoggedInUser },
+		);
+		const trigger = screen.getByRole("button", { name: "Shown user" });
+		await trigger.click();
+		await expect.element(screen.getByText("Old bio")).toBeVisible();
+		await userEvent.keyboard("{Escape}");
+		await trigger.click();
+		await expect.element(screen.getByText("Old bio")).toBeVisible();
+		await userEvent.keyboard("{Escape}");
+		expect(server.userCardCalls).toHaveLength(1);
+
+		server.cards = { [SHOWN_CARD.id]: { ...SHOWN_CARD, shortBio: "New bio" } };
+		passMinutes(10);
+		await trigger.click();
+
+		await expect.element(screen.getByText("New bio")).toBeVisible();
+		expect(server.userCardCalls).toHaveLength(2);
+	});
 });
+
+describe("AnchoredUserCard", () => {
+	test("is loaded again when opened after a while", async () => {
+		server.cards = { [SHOWN_CARD.id]: { ...SHOWN_CARD, shortBio: "Old bio" } };
+		const [isOpen, setIsOpen] = createSignal(true);
+		let anchor: HTMLDivElement | undefined;
+		const screen = await render(
+			() => (
+				<UserCardsProvider>
+					<div ref={anchor}>Anchor</div>
+					<AnchoredUserCard
+						userId={SHOWN_CARD.id}
+						isOpen={isOpen()}
+						onOpenChange={setIsOpen}
+						triggerRef={() => anchor}
+					/>
+				</UserCardsProvider>
+			),
+			{ user: VIEWER as unknown as LoggedInUser },
+		);
+		await expect.element(screen.getByText("Old bio")).toBeVisible();
+		setIsOpen(false);
+		flush();
+
+		server.cards = { [SHOWN_CARD.id]: { ...SHOWN_CARD, shortBio: "New bio" } };
+		passMinutes(10);
+		setIsOpen(true);
+		flush();
+
+		await expect.element(screen.getByText("New bio")).toBeVisible();
+		expect(server.userCardCalls).toHaveLength(2);
+	});
+});
+
+function passMinutes(minutes: number) {
+	const now = Date.now();
+	vi.spyOn(Date, "now").mockReturnValue(now + minutes * 60 * 1000);
+}
 
 function renderCard() {
 	return render(() => <UserCard data={SHOWN_CARD}>Shown user</UserCard>, {
