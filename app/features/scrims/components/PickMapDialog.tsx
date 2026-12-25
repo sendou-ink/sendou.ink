@@ -11,7 +11,11 @@ export function PickMapDialog(props: {
 	heading: string;
 }) {
 	return (
-		<SendouDialog heading={props.heading} trigger={props.trigger}>
+		<SendouDialog
+			heading={props.heading}
+			trigger={props.trigger}
+			showCloseButton
+		>
 			<SendouForm
 				schema={pickMapFormSchema}
 				mutation={mutations.pickMap}
