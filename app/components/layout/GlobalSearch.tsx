@@ -204,14 +204,8 @@ export function GlobalSearch() {
 			NavigationProgress.release();
 			return;
 		}
-		const current = params();
-		if (
-			current.search === null &&
-			current.type === null &&
-			current.weapon === null
-		) {
-			return;
-		}
+		// without the search's own param, type and weapon belong to the page
+		if (!searchParamOpen()) return;
 
 		setParams({ search: null, type: null, weapon: null });
 	};
@@ -279,8 +273,8 @@ export function GlobalSearch() {
 						onClose={() => handleOpenChange(false)}
 						onNavigationStart={handleNavigationStart}
 						isNavigationPending={isNavigationPending()}
-						initialSearchType={params().type}
-						initialWeaponId={params().weapon}
+						initialSearchType={searchParamOpen() ? params().type : null}
+						initialWeaponId={searchParamOpen() ? params().weapon : null}
 					/>
 				</SendouModal>
 			</Show>

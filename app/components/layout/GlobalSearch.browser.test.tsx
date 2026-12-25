@@ -51,6 +51,23 @@ describe("GlobalSearch", () => {
 		expect(currentSearchParams().get("mode")).toBe("SZ");
 	});
 
+	test("leaves the page's own weapon and type params alone", async () => {
+		const url = new URL(window.location.href);
+		url.searchParams.set("weapon", "1000");
+		url.searchParams.set("type", "teams");
+		window.history.replaceState(null, "", url);
+
+		await render(() => <GlobalSearch />, { history: "browser" });
+		await page.getByRole("link", { name: /search/i }).click();
+		await expect.element(page.getByRole("searchbox")).toHaveValue("");
+
+		await userEvent.keyboard("{Escape}");
+
+		await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+		expect(currentSearchParams().get("weapon")).toBe("1000");
+		expect(currentSearchParams().get("type")).toBe("teams");
+	});
+
 	test("the close button closes the search on a phone", async () => {
 		await page.viewport(375, 812);
 		pushSearchParamOpen();
