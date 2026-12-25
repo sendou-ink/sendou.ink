@@ -2238,7 +2238,6 @@ export const routes = [
 				),
 				preload: () => void plusVotingQueries.plusVotingResults(),
 			}),
-			{ path: "/" },
 		],
 	}),
 	page({

@@ -1,5 +1,6 @@
 import type { RouteDefinition } from "@solidjs/router";
 import { afterEach, describe, expect, test, vi } from "vitest";
+import * as Redirect from "~/modules/redirects/core/Redirect";
 import { pagePatternsOf } from "~/utils/route-patterns";
 
 // the route table imports every page's queries and so all of the server code
@@ -53,6 +54,21 @@ describe("routes", () => {
 	);
 
 	test(
+		"no page is matched at a redirected path: a link to it would show that page instead of being redirected",
+		async () => {
+			vi.stubEnv("DEV", true);
+			const { routes } = await import("./routes");
+
+			expect(
+				leafPatternsOf(routes).filter((pathname) =>
+					Redirect.resolve({ pathname }),
+				),
+			).toEqual([]);
+		},
+		IMPORTS_ALL_ROUTES_TIMEOUT_MS,
+	);
+
+	test(
 		"no query's name starts with another's: the router revalidates by prefix, so naming one would refresh both",
 		async () => {
 			const queryModules = import.meta.glob<Record<string, unknown>>([
@@ -96,9 +112,7 @@ function mismatchedPatternsOf(
 ): string[] {
 	return routes.flatMap((route) => {
 		const info = route.info?.page;
-		const pattern = `${parentPattern}/${route.path ?? ""}`
-			.replace(/\/+/g, "/")
-			.replace(/(.)\/$/, "$1");
+		const pattern = patternBelow(parentPattern, route);
 		const mismatched =
 			info && !info.notFound && info.pattern !== pattern ? [info.pattern] : [];
 
@@ -110,4 +124,24 @@ function mismatchedPatternsOf(
 			),
 		];
 	});
+}
+
+/** The patterns the router matches: a route with children only matches through one of them. */
+function leafPatternsOf(
+	routes: RouteDefinition[],
+	parentPattern = "",
+): string[] {
+	return routes.flatMap((route) => {
+		const pattern = patternBelow(parentPattern, route);
+
+		return route.children
+			? leafPatternsOf(route.children as RouteDefinition[], pattern)
+			: [pattern];
+	});
+}
+
+function patternBelow(parentPattern: string, route: RouteDefinition) {
+	return `${parentPattern}/${route.path ?? ""}`
+		.replace(/\/+/g, "/")
+		.replace(/(.)\/$/, "$1");
 }
