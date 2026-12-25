@@ -25,6 +25,7 @@ interface LayoutDataContextValue {
 	sidebar: Accessor<LayoutData["sidebar"] | undefined>;
 	globalStatus: Accessor<LayoutData["globalStatus"] | undefined>;
 	buildCommit: Accessor<LayoutData["buildCommit"] | undefined>;
+	refresh: () => void;
 }
 
 const LayoutDataContext = createContext<LayoutDataContextValue>({
@@ -32,6 +33,7 @@ const LayoutDataContext = createContext<LayoutDataContextValue>({
 	sidebar: () => undefined,
 	globalStatus: () => undefined,
 	buildCommit: () => undefined,
+	refresh: () => {},
 });
 
 /**
@@ -94,6 +96,7 @@ export function LayoutDataProvider(props: {
 		sidebar: () => newest().sidebar,
 		globalStatus: () => newest().globalStatus,
 		buildCommit: () => newest().buildCommit,
+		refresh,
 	};
 
 	return <LayoutDataContext value={value}>{props.children}</LayoutDataContext>;

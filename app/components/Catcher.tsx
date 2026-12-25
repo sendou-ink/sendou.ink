@@ -14,6 +14,7 @@ import * as v from "valibot";
 import { RefreshCcw } from "~/components/icons/lucide";
 import { useUser } from "~/features/auth/core/user";
 import * as rootQueries from "~/features/layout/api/root-queries";
+import { useLayoutData } from "~/features/layout/LayoutDataProvider";
 import * as PersistedState from "~/modules/persisted-state/persisted-state";
 import * as Redirect from "~/modules/redirects/core/Redirect";
 import { getSessionId } from "~/utils/session-id";
@@ -36,9 +37,13 @@ const maintenanceReloadedAtPersisted = PersistedState.define({
 export function Catcher(props: { error: unknown }) {
 	const user = useUser();
 	const location = useLocation();
+	const layoutData = useLayoutData();
+	const isOfDocumentLoad = isHydrating();
 
 	onSettled(() => {
 		window.scrollTo(0, 0);
+		// a tab open since before a deploy may have failed on the new build's answer: its commit reloads the page
+		if (!isOfDocumentLoad) layoutData.refresh();
 	});
 
 	const errorStatus = createMemo(() => errorStatusOf(props.error));
