@@ -91,7 +91,7 @@ export default function UserBuildsPage(
 
 	const closeSortingDialog = () => setParams({ sorting: false });
 
-	const showVisibilityFilter = () => data().counts.private > 0;
+	const showVisibilityFilter = createMemo(() => data().counts.private > 0);
 
 	const hasFilters = () =>
 		params().weapon !== null ||
