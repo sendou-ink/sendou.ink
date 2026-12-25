@@ -30,7 +30,7 @@ interface Distribution {
 
 /**
  * Lays its children out in `columnsCount` columns: first round robin, then (unless `sequential`) once they are
- * measured after a change, each to the shortest column so far.
+ * measured after a change, each to the shortest column so far. Stays round robin when images are still loading at that point.
  */
 export function Masonry(props: MasonryProps) {
 	const merged = merge(
@@ -80,9 +80,14 @@ export function Masonry(props: MasonryProps) {
 			return whenAttached(
 				() => itemElements.get(0),
 				() => {
-					const heights = currentItems.map(
-						(_, index) =>
-							itemElements.get(index)?.getBoundingClientRect().height,
+					const elements = currentItems.map((_, index) =>
+						itemElements.get(index),
+					);
+					// an image has no height before it has loaded
+					if (!elements.every(hasLoadedImages)) return;
+
+					const heights = elements.map(
+						(element) => element?.getBoundingClientRect().height,
 					);
 					if (!heights.every(Boolean)) return;
 
@@ -161,6 +166,12 @@ export function Masonry(props: MasonryProps) {
 				)}
 			</For>
 		</Container>
+	);
+}
+
+function hasLoadedImages(element: HTMLElement | undefined) {
+	return [...(element?.querySelectorAll("img") ?? [])].every(
+		(image) => image.complete,
 	);
 }
 
