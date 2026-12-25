@@ -57,7 +57,6 @@ export function Image(props: ImageProps) {
 		>
 			<img
 				alt={props.alt}
-				src={`${props.path}.avif`}
 				class={props.class}
 				width={props.size ?? props.width}
 				height={props.size ?? props.height}
@@ -65,6 +64,8 @@ export function Image(props: ImageProps) {
 				draggable="false"
 				loading={props.loading ?? "lazy"}
 				crossorigin={props.crossOrigin}
+				// after `loading` and `crossorigin`: attributes are set in this order, and `src` starts the request
+				src={`${props.path}.avif`}
 				data-testid={props.testId}
 			/>
 		</div>

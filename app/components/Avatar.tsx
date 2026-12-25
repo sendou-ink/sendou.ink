@@ -147,12 +147,13 @@ export function Avatar(
 		<div class={[styles.avatarWrapper, props.class]}>
 			<img
 				ref={img}
-				src={src()}
 				alt={alt()}
 				title={alt() ? alt() : undefined}
 				width={dimensions[props.size]}
 				height={dimensions[props.size]}
 				loading={props.loading ?? "lazy"}
+				// after `loading`: attributes are set in this order, and an image not lazy yet starts loading at once
+				src={src()}
 				onError={() => setIsErrored(true)}
 				{...rest}
 			/>
