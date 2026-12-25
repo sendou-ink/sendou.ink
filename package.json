@@ -120,6 +120,7 @@
 		"remeda": "2.62.4",
 		"slugify": "1.6.9",
 		"solid-js": "2.0.6",
+		"uqr": "0.1.3",
 		"valibot": "^1.6.0",
 		"web-haptics": "0.0.6",
 		"web-push": "4.0.0"

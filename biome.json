@@ -16,8 +16,7 @@
 			"!app/features/scanner/tests/tapes",
 			"!test-results/**/*",
 			"!playwright-report/**/*",
-			"!**/*.svg",
-			"!app/components/qrcodegen.ts"
+			"!**/*.svg"
 		]
 	},
 	"linter": {

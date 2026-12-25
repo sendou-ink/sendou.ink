@@ -155,6 +155,7 @@ export default defineConfig((config) => {
 				"picocad2-web",
 				"remeda",
 				"slugify",
+				"uqr",
 				"valibot",
 				"web-haptics",
 			],

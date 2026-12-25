@@ -1,23 +1,14 @@
 import { createMemo } from "solid-js";
-import { qrcodegen } from "./qrcodegen";
+import { encode } from "uqr";
 
-/** The Solid side of `qrcode.react`'s `QRCodeSVG` (default level, colors and no margin), rendering the same SVG. */
 export function QRCodeSVG(props: {
 	value: string;
 	size: number;
 	class?: string;
 }) {
-	const cells = createMemo((): boolean[][] => {
-		const segments = qrcodegen.QrSegment.makeSegments(props.value);
-		return qrcodegen.QrCode.encodeSegments(
-			segments,
-			qrcodegen.QrCode.Ecc.LOW,
-			1,
-			undefined,
-			undefined,
-			undefined,
-		).getModules();
-	});
+	const cells = createMemo(
+		() => encode(props.value, { border: 0, boostEcc: true }).data,
+	);
 	const numCells = () => cells().length;
 
 	return (
