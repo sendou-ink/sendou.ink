@@ -79,7 +79,6 @@ export function modesOfMaps(maps: LobbyMaps): ModeShort[] | null {
 	}
 }
 
-/** Values of the lobby's maps fields: its option of the maps select and the tournament or custom map pool it has. */
 export function mapsFormValues(lobby: {
 	modes: ModeShort[];
 	mapPool: ModeWithStage[] | null;

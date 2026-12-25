@@ -168,7 +168,6 @@ export const deleteSuggestionEntry = defineMutation(
 	},
 );
 
-/** Deletes the suggestion of the viewer themselves to a tier with its comments, before the voting starts. */
 export const deleteSuggestionOfSelf = defineMutation(
 	v.picklist(PLUS_TIERS),
 	async (tier, { user }) => {

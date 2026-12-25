@@ -154,7 +154,6 @@ export function removeMemberIssues({
 	});
 }
 
-/** Issues of making the user the team's captain. */
 export function captainIssues({
 	team,
 	userId,

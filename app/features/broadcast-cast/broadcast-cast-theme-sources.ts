@@ -68,7 +68,6 @@ export const BROADCAST_THEME_SETTINGS = Object.fromEntries(
 	]),
 ) as Record<Stylesheet, ThemeSettings.ThemeSetting[]>;
 
-/** Variable names of every setting of the cast overlay, the shared ones and each stylesheet's. */
 export const BROADCAST_THEME_SETTING_NAMES: ReadonlySet<string> = new Set([
 	...BROADCAST_SHARED_SETTINGS.flatMap(({ settings }) =>
 		settings.map((setting) => setting.name),

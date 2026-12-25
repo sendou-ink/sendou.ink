@@ -13,7 +13,6 @@ export interface Derived<T> {
 	subscribe: (listener: () => void) => () => void;
 }
 
-/** A store of what `compute` makes of `sources`, computed again on each change of any of them. */
 export function create<T>({
 	sources,
 	compute,

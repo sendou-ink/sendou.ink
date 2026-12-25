@@ -128,7 +128,6 @@ export const createPost = defineFormMutation(
 	},
 );
 
-/** Deletes one of the viewer's posts nobody has been accepted to yet. */
 export const deletePost = defineMutation(id, async (scrimPostId) => {
 	const post = await findPost(scrimPostId);
 	requirePermission(post, "DELETE_POST");
@@ -338,7 +337,6 @@ export const cancelRequest = defineMutation(id, async (scrimPostRequestId) => {
 	return postsChanged();
 });
 
-/** Saves the filters as the ones the scrims page starts from for the viewer, and goes to it to show them. */
 export const saveFiltersAsDefault = defineMutation(
 	scrimsFiltersSchema,
 	async (filters) => {
@@ -350,7 +348,6 @@ export const saveFiltersAsDefault = defineMutation(
 	},
 );
 
-/** What a change to the posts answers with: the posts refreshed, and the others on the scrims page told. */
 function postsChanged() {
 	ChatSystemMessage.send({ channel: SCRIMS_CHANNEL });
 
@@ -461,7 +458,6 @@ async function usersListForPost({
 	return result.includes(authorId) ? result : [authorId, ...result];
 }
 
-/** Validates that a pickup roster can be put together by the author. */
 async function validatePickup(userIds: number[], authorId: number) {
 	if (userIds.includes(authorId)) {
 		return { error: "Don't add yourself to the pickup member list" };

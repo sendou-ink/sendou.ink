@@ -27,10 +27,8 @@ import type { ModeShort, StageId } from "~/modules/in-game-lists/types";
 import { modeImageUrl, stageBannerImageUrl } from "~/utils/urls";
 import styles from "./MapPoolPicker.module.css";
 
-/** A preset offered in the picker's quick fill row. */
 export type MapPoolQuickFill = { label: string; mapPool: MapPool };
 
-/** Picks stages of a map pool, one tab per mode. */
 export function MapPoolPicker(props: {
 	mapPool: MapPool;
 	onChange: (mapPool: MapPool) => void;

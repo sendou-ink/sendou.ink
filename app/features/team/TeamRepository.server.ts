@@ -102,7 +102,6 @@ export function findMainTeamByUserId(userId: number) {
 }
 
 interface FindAllByMemberUserIdOptions<WithMembers extends boolean> {
-	/** Include each team's `members` roster. */
 	withMembers?: WithMembers;
 }
 
@@ -153,7 +152,6 @@ export async function findAllByMemberUserId<
 	>;
 }
 
-/** How many teams the user is a member of. */
 export async function countByMemberUserId(
 	userId: number,
 	trx?: Transaction<DB>,

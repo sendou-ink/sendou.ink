@@ -10,7 +10,6 @@ export function englishWeaponName(weapon: AnyWeapon): string {
 	return englishWeaponNames[key as keyof typeof englishWeaponNames];
 }
 
-/** URL slug of the weapon, always derived from its English name */
 export function weaponSlug(weapon: AnyWeapon): string {
 	return mySlugify(englishWeaponName(weapon));
 }

@@ -48,7 +48,6 @@ export const saveMapNote = defineMutation(
 	},
 );
 
-/** Deletes one of the viewer's notes. */
 export const deleteMapNote = defineMutation(id, async (noteId) => {
 	await MapNoteRepository.deleteOwnById(noteId);
 

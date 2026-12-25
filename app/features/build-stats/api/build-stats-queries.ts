@@ -30,7 +30,6 @@ type BuildStatsDate = SearchParamsValues<
 	typeof buildStatsSearchParams.shape
 >["date"];
 
-/** The weapon's ability point averages, distributions and main-only ability usage against every weapon's. */
 export const weaponAbilityStats = query(
 	async (slug: string, selectedDate: BuildStatsDate) => {
 		"use server";
@@ -87,7 +86,6 @@ export const weaponAbilityStats = query(
 	"weaponAbilityStats",
 );
 
-/** The weapon's most popular ability combinations, the staples among them and how varied its builds are. */
 export const weaponPopularBuilds = query(
 	async (slug: string, selectedDate: BuildStatsDate) => {
 		"use server";

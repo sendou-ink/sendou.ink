@@ -49,7 +49,6 @@ const STALE_SUBMISSION = { revalidate: SUBMISSION_KEYS };
 /** For errors of a picked tournament having got a trophy since. */
 const STALE_BACKFILL = { revalidate: [queries.backfillableTournaments.key] };
 
-/** Submits a new trophy for review. */
 export const submitTrophy = defineFormMutation(
 	createTrophyFormSchema,
 	async (values, { user }) => {
@@ -77,7 +76,6 @@ export const submitTrophy = defineFormMutation(
 	},
 );
 
-/** Submits an edit of a trophy for review, by someone who can edit it. */
 export const submitTrophyUpdate = defineFormMutation(
 	updateTrophyFormSchema,
 	async (values, { user }) => {
@@ -115,7 +113,6 @@ export const submitTrophyUpdate = defineFormMutation(
 	},
 );
 
-/** Deletes a trophy submission, by its submitter or a reviewer. */
 export const deleteSubmission = defineMutation(
 	id,
 	async (pendingTrophyId, { user }) => {

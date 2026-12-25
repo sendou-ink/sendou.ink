@@ -13,7 +13,6 @@ type MessagePart =
 	| { type: "text"; text: string }
 	| { type: "mention"; userId: number };
 
-/** The token a mention of the user is sent as. */
 export function token(userId: number) {
 	return `<mention-${userId}>`;
 }

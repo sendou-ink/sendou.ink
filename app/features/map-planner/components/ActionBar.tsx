@@ -83,7 +83,6 @@ export function ActionBar(props: {
 		onChange: (isOn: boolean) => void;
 		isBlocked: boolean;
 	} | null;
-	/** Opens the cheat sheet of the keyboard shortcuts. */
 	onShowHotkeys: () => void;
 	fileActions: PlanFileActions;
 	class?: string;
@@ -431,7 +430,6 @@ export function usePlanFileActions(options: {
 		copyLink,
 		downloadImage,
 		downloadFile,
-		/** Asks for a plan file to open. */
 		openFile: () => fileInput?.click(),
 		fileInput: (
 			<input

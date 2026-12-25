@@ -41,7 +41,6 @@ import {
 	type TournamentStream,
 } from "./Tournament";
 
-/** Everything a tournament is made of including brackets and streams. */
 export async function tournamentData(tournamentId: number) {
 	const ctx = await TournamentRepository.findById(tournamentId);
 	if (!ctx) return null;
@@ -189,7 +188,6 @@ export type TournamentDataTeam = Omit<
 	logoUrl: string | null;
 };
 
-/** The parts of a tournament that decide whether it may be seen at all. */
 type TournamentVisibilityCtx = Pick<
 	TournamentData["ctx"],
 	"permissions" | "settings"
@@ -501,7 +499,6 @@ function tournamentDataCacheEntry(tournamentId: number) {
 	return entry;
 }
 
-/** Team with its full roster. */
 export type TournamentTeamFull = Unwrapped<typeof tournamentTeamsFullCached>;
 
 type TournamentTeamsCacheEntry = {

@@ -105,7 +105,6 @@ export const joinQueue = defineMutation(
 		}, frontPageRefreshed),
 );
 
-/** Joins the group of the invite code the viewer followed. */
 export const joinGroup = defineMutation(
 	v.string(),
 	async (inviteCode, { user }) =>
@@ -481,7 +480,6 @@ export const leaveGroup = defineMutation(v.void(), async (_, { user }) => {
 	}, groupPagesRefreshed);
 });
 
-/** Kicks a member who missed a ready check out of the viewer's group. */
 export const kickFromGroup = defineMutation(id, async (userId, { user }) =>
 	inLookingPool(user, async (ownGroup) => {
 		errorToastIfFalsy(userId !== user.id, "Can't kick yourself");

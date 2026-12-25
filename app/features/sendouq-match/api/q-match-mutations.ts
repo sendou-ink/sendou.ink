@@ -301,7 +301,6 @@ export const castContinueVote = defineMutation(
 		}),
 );
 
-/** Reports the weapon the viewer played on a map of the match. */
 export const reportWeapon = defineMutation(
 	reportWeaponSchema,
 	async ({ matchId, mapIndex, weaponSplId }, { user }) =>
@@ -321,7 +320,6 @@ export const reportWeapon = defineMutation(
 		}),
 );
 
-/** Takes back the weapon the viewer reported for a map of the match. */
 export const undoWeaponReport = defineMutation(
 	matchMapIndexSchema,
 	async ({ matchId, mapIndex }, { user }) =>
@@ -364,7 +362,6 @@ export const undoMatchReport = defineMutation(
 		}),
 );
 
-/** Takes back the winner reported for a map of a match in progress. */
 export const undoMapReport = defineMutation(
 	matchMapIndexSchema,
 	async ({ matchId, mapIndex }, { user }) =>
@@ -461,7 +458,6 @@ export const acceptCancel = defineFormMutation(
 		}),
 );
 
-/** Refuses the other team's cancel request, the match going on. */
 export const refuseCancel = defineMutation(
 	matchIdSchema,
 	async ({ matchId }, { user }) =>
@@ -495,7 +491,6 @@ export const refuseCancel = defineMutation(
 		}),
 );
 
-/** Cancels the match as staff, no team's request needed. */
 export const adminCancel = defineMutation(
 	matchIdSchema,
 	async ({ matchId }, { user }) =>

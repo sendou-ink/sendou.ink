@@ -14,7 +14,6 @@ import {
 
 const CONTEXT_KEY = "routerContext";
 
-/** Wraps one of the app's middleware for the Solid server's chain. */
 export function asStartMiddleware(
 	middleware: MiddlewareFunction<Response>,
 ): StartMiddleware {
@@ -87,7 +86,6 @@ function asServerFunctionRedirect(response: Response, url: URL) {
 	return new Response(null, { status: 200, headers });
 }
 
-/** The context object shared by the request's middleware, created on first use. */
 export function routerContextOf(event: StartRequestEvent) {
 	const locals = event.locals as Record<string, unknown>;
 	let context = locals[CONTEXT_KEY] as RouterContextProvider | undefined;

@@ -18,7 +18,6 @@ export const addPairToQueueSchema = v.object({
 	channel: streamAccountSchema,
 });
 
-/** A stream queue entry a mutation acts on. */
 export const streamQueueEntryRefSchema = v.object({
 	tournamentId: id,
 	entryId: id,

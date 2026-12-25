@@ -45,7 +45,6 @@ export const sendFriendRequest = defineMutation(
 	},
 );
 
-/** Takes back a friend request the viewer sent. */
 export const cancelFriendRequest = defineMutation(
 	id,
 	async (friendRequestId, { user }) => {
@@ -67,7 +66,6 @@ export const cancelFriendRequest = defineMutation(
 	},
 );
 
-/** Accepts a friend request the user sent to the viewer, answering `true`. */
 export const acceptFriendRequest = defineMutation(
 	id,
 	async (friendRequestId, { user }) => {
@@ -82,7 +80,6 @@ export const acceptFriendRequest = defineMutation(
 	},
 );
 
-/** Declines a friend request the user sent to the viewer. */
 export const declineFriendRequest = defineMutation(
 	id,
 	async (friendRequestId, { user }) => {
@@ -109,7 +106,6 @@ export const declineFriendRequest = defineMutation(
 	},
 );
 
-/** Ends one of the viewer's friendships. */
 export const deleteFriend = defineMutation(id, async (friendshipId) => {
 	await FriendRepository.deleteOwnFriendshipById(friendshipId);
 

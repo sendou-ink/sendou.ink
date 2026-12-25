@@ -85,7 +85,6 @@ const DATE_OPTIONS = {
 	minute: "numeric",
 } as const;
 
-/** A helpdesk post with its conversation: what its requester sees, and for a handler also what they can do to it. */
 export function HelpdeskPostDetail(props: {
 	detail: HelpdeskPostDetailData;
 	/** Whether the page has it mounted but hidden, see `HelpdeskConversation`. */
@@ -371,7 +370,6 @@ function HandlerBar(props: { detail: HelpdeskPostDetailData }) {
 	);
 }
 
-/** Runs the handler actions on the post, telling for each whether it is in flight. */
 function useHandlerActions(postId: () => number) {
 	const assignPost = useMutation(mutations.assignPost);
 	const unassignPost = useMutation(mutations.unassignPost);
@@ -543,7 +541,6 @@ function AddParticipantDialog(props: { postId: number; onClose: () => void }) {
 	);
 }
 
-/** The users a handler added to the thread, with a button for a handler to take each out again. */
 function AddedUsersFact(props: { detail: HelpdeskPostDetailData }) {
 	const { t } = useTranslation(["helpdesk"]);
 	const post = () => props.detail.post;

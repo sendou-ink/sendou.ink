@@ -12,7 +12,6 @@ import * as CalendarEvent from "~/features/calendar/core/CalendarEvent";
 /** The event form of `/calendar/new` (`queries.eventForm`), for the page's fields and steps. */
 export const EventFormContext = createContext<Accessor<EventFormData>>();
 
-/** What the event form of `/calendar/new` offers, an accessor. */
 export function useEventForm() {
 	return useContext(EventFormContext);
 }

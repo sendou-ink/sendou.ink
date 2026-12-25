@@ -3,7 +3,6 @@ import { tournamentInfoPage } from "~/utils/urls";
 import { navigate } from "../../helpers/playwright";
 import { TournamentNav } from "./tournament-nav";
 
-/** `/to/:id/info` */
 export class TournamentInfoPage {
 	private readonly page: Page;
 	readonly nav;
@@ -31,7 +30,6 @@ export class TournamentInfoPage {
 		return this.page.locator(`time[datetime="${date.toISOString()}"]`);
 	}
 
-	/** The name of the venue of a LAN tournament. */
 	venueName(name: string) {
 		return this.page.getByText(name).first();
 	}

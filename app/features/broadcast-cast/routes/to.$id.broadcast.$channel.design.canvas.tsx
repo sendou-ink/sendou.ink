@@ -7,7 +7,6 @@ export const handle: SendouRouteHandle = {
 	i18n: ["broadcast"],
 };
 
-/** The designer's preview: the cast overlay rendering the mock state the designer embedding it posts. */
 export default function BroadcastDesignCanvasPage() {
 	useMetaTags(() => ({ title: "Broadcast designer" }));
 

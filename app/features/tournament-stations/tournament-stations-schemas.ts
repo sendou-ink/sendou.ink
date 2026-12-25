@@ -76,7 +76,6 @@ export const stationsFormSchema = v.pipe(
 
 export type StationsFormValues = v.InferOutput<typeof stationsFormSchema>;
 
-/** Moving a match on the stations board. */
 export const moveBoardMatchSchema = v.object({
 	tournamentId: id,
 	matchId: id,

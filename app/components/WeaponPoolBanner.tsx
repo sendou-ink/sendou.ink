@@ -64,7 +64,6 @@ export function WeaponPoolBanner(
 								fallback={
 									<a
 										href={props.weaponHref?.(weaponId)}
-										// the Solid router's preventScrollReset
 										noscroll={props.preventScrollReset ? true : undefined}
 										class={styles.weapon}
 									>

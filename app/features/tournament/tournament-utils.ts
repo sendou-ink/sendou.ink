@@ -428,7 +428,6 @@ export function bracketProgressionLabel(progression: ParsedBracket[]): {
 	};
 }
 
-/** Short code of every given bracket, arrow separated, consecutive duplicates collapsed. */
 function labelOfBrackets(bracketIdxs: number[], progression: ParsedBracket[]) {
 	const codes: string[] = [];
 

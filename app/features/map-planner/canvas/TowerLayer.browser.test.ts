@@ -121,7 +121,6 @@ function setUp({
 		container.remove();
 	};
 
-	/** Presses the mouse at the first point of the stage, moves it through the others and lets go at the last. */
 	const drag = (points: PlanDocument.Point[]) => {
 		const rect = container.getBoundingClientRect();
 		const at = ([x, y]: PlanDocument.Point, buttons = 1) => ({

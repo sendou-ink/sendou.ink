@@ -100,7 +100,6 @@ export function t(
 	return translate(translations().catalog, key, options, namespaces);
 }
 
-/** Whether `t` finds a text for the key. */
 export function exists(key: string, namespaces?: readonly string[]): boolean {
 	const { namespaces: lookupNamespaces, key: lookupKey } = splitKey(
 		key,

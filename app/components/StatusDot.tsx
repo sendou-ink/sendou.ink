@@ -32,7 +32,6 @@ const SIZE_CLASS = {
 
 export type StatusDotSize = keyof typeof SIZE_CLASS;
 
-/** A user's site status as a dot whose shape and color tell it, with a tooltip and an accessible label naming it. */
 export function StatusDot(props: {
 	status: PresenceStatus;
 	size?: StatusDotSize;

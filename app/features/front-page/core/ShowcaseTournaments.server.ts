@@ -29,7 +29,6 @@ export async function upcomingTournaments(): Promise<ShowcaseCalendarEvent[]> {
 	return tournaments.upcoming;
 }
 
-/** Front page: the showcased upcoming tournaments and the recent results. */
 export async function frontPageTournaments(): Promise<{
 	showcase: ShowcaseCalendarEvent[];
 	results: ShowcaseCalendarEvent[];

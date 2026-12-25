@@ -117,7 +117,6 @@ export const lobbyView = query(
 			status,
 			isCheckInOpen,
 			sets,
-			/** Players of the current set who voted for the map being played */
 			currentMapVoterIds: await currentMapVoterIds(latestSet),
 			readyChecks: progression?.readyChecks ?? [],
 			viewer: viewer

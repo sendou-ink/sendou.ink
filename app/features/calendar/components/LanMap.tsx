@@ -45,7 +45,6 @@ setWorkerUrl(workerUrl);
 
 type Lan = LanMapData["lans"][number];
 
-/** Upcoming LANs on a world map: clustered markers and a card per LAN. */
 export function LanMap(props: { lans: Lan[] }) {
 	const { t } = useTranslation(["calendar"]);
 	const { htmlThemeClass } = useTheme();

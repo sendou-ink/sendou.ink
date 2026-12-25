@@ -31,7 +31,6 @@ function createAbDivisionRoundRobin(creator: StageCreator): void {
 		);
 }
 
-/** Slots in groups for a round-robin stage. */
 function getRoundRobinGroups(creator: StageCreator): ParticipantSlot[][] {
 	if (
 		creator.settings.groupCount === undefined ||

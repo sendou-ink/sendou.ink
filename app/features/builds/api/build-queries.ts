@@ -18,7 +18,6 @@ import {
 import { buildsWeaponIdFromSlug } from "../core/builds-weapon.server";
 import { cachedPublicBuildCounts } from "../core/public-build-counts.server";
 
-/** Every weapon of `/builds` (alt skins excluded) with its kit and public build count. */
 export const weaponsWithBuildCount = query(async () => {
 	"use server";
 

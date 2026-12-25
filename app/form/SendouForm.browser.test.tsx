@@ -46,7 +46,6 @@ import type {
 } from "./types";
 import { UnsavedChangesGuard } from "./UnsavedChangesGuard";
 
-/** What the form's mutation answers a submit with. */
 let submitAnswer: unknown;
 const submitMutation = vi.fn(async () => submitAnswer);
 let venueSearchAnswer: unknown;
@@ -1748,7 +1747,6 @@ describe("SendouForm", () => {
 			expect((moveUpButtons[0] as HTMLButtonElement).disabled).toBe(true);
 			expect((moveDownButtons[1] as HTMLButtonElement).disabled).toBe(true);
 
-			// move the first item down past the second
 			await userEvent.click(moveDownButtons[0]);
 
 			const inputs = screen.container.querySelectorAll('input[type="text"]');
@@ -1794,13 +1792,11 @@ describe("SendouForm", () => {
 			const removeButtonEls = () =>
 				screen.container.querySelectorAll('button[aria-label="Remove item"]');
 
-			// Single starter row: remove button present but hidden.
 			expect(removeButtonEls().length).toBe(1);
 			expect(removeButtonEls()[0].classList.contains("invisible")).toBe(true);
 
 			await screen.getByRole("button", { name: "Add" }).click();
 
-			// Two rows now, both with visible remove buttons.
 			await expect.element(screen.getByText("#2")).toBeVisible();
 			expect(removeButtonEls().length).toBe(2);
 			for (const button of removeButtonEls()) {
@@ -2750,7 +2746,6 @@ describe("SendouForm", () => {
 	});
 });
 
-/** Counts the writes to the input's `value` property from now on. */
 function countValueWrites(input: HTMLInputElement) {
 	const descriptor = Object.getOwnPropertyDescriptor(
 		HTMLInputElement.prototype,

@@ -3,7 +3,6 @@ import { requireUser } from "~/features/auth/core/user.server";
 import * as CalendarFeedRepository from "../CalendarFeedRepository.server";
 import * as UserEvents from "../core/UserEvents.server";
 
-/** The viewer's events of `/events`, by the category they relate to the viewer through (registered, hosting…). */
 export const userEvents = query(async () => {
 	"use server";
 

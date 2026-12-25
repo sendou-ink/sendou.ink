@@ -45,7 +45,6 @@ const fetchVotes = (groupId: number) =>
 const castYesVote = (userId: number, groupId: number) =>
 	GroupMatchContinueVoteFactory.create({ userId, groupId });
 
-/** Creates a full team's worth of users and the team they are all members of. */
 const setupTeam = async () => {
 	const members = await UserFactory.createMany(FULL_GROUP_SIZE);
 	const team = await TeamFactory.create({
@@ -55,7 +54,6 @@ const setupTeam = async () => {
 	return { team, members };
 };
 
-/** Each member of the group mapped to who quick added them. */
 const addedByUserIds = async (groupId: number) => {
 	const members = await db
 		.selectFrom("GroupMember")

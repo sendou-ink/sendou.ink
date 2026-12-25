@@ -28,7 +28,6 @@ export function hourDifference(timezone: string, otherTimezone: string) {
 	return ((((rawDifference + 12) % 24) + 24) % 24) - 12;
 }
 
-/** The timezones LFG posts can be in whose local clock is at most `maxHours` hours from `timezone`'s either way. */
 export function timezonesWithin(timezone: string, maxHours: number) {
 	return TIMEZONES.filter(
 		(otherTimezone) =>

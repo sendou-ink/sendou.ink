@@ -23,7 +23,6 @@ export const saveCutout = definePublicMutation(
 	},
 );
 
-/** Writes the stage's callouts into the checkout. */
 export const saveCallouts = definePublicMutation(
 	saveCalloutsSchema,
 	async ({ stageId, callouts }) => {

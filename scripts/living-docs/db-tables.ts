@@ -61,9 +61,7 @@ export interface DbTable {
 	file: string;
 	line: number;
 	columns: DbColumn[];
-	/** Foreign keys of this table. */
 	references: DbRelation[];
-	/** Foreign keys of other tables pointing to this one. */
 	referencedBy: DbRelation[];
 	/** For a view, the tables it selects from. */
 	viewOf: string[] | null;
@@ -252,7 +250,6 @@ function tableRelations(db: DatabaseSync, table: string): DbRelation[] {
 	}));
 }
 
-/** Tables (or views) a view's SQL selects from or joins. */
 function selectedTables(sql: string, view: string) {
 	const names = [...sql.matchAll(/\b(?:from|join)\s+"?(\w+)"?/gi)].map(
 		(match) => match[1],

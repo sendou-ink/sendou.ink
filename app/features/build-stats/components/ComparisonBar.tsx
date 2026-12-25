@@ -29,7 +29,6 @@ export function ComparisonBar(props: {
 	);
 }
 
-/** Explains the colors of `<ComparisonBar />`. */
 export function ComparisonBarLegend(props: { weaponName: string }) {
 	const { t } = useTranslation(["builds"]);
 

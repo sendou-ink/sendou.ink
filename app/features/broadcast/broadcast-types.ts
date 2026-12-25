@@ -209,7 +209,6 @@ interface BroadcastOnAirMatch {
 	swapSides: boolean;
 }
 
-/** What the designer posts to its canvas to render. */
 export interface BroadcastDesignMessage<
 	State extends BroadcastState = BroadcastState,
 > {
@@ -255,7 +254,6 @@ export type BroadcastStreamMessage<
 	| { kind: "peers"; peers: BroadcastPeer[] }
 	| { kind: "signal"; from: string; description: BroadcastSessionDescription };
 
-/** Identifies a broadcast: the tournament's broadcast of a cast channel. */
 export interface BroadcastKey {
 	tournamentId: number;
 	/** See {@link BroadcastChannel.slug}. */
@@ -355,7 +353,6 @@ export interface BroadcastGameSummaryPlayer {
 	abilities: AbilityWithUnknown[];
 }
 
-/** One read of the objective counter. */
 export interface BroadcastObjectiveRead {
 	/** Seconds into the game. */
 	t: number;

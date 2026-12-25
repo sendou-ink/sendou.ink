@@ -36,7 +36,6 @@ interface PaletteGroup {
 
 /** Every ability grouped into rows by type (stackable, then the main-only abilities per gear piece). */
 export function AbilityPalette(props: {
-	/** Renders one ability's button, typically an `<AbilityPaletteButton />`. */
 	renderAbility: (ability: AbilityName) => JSX.Element;
 }) {
 	return (

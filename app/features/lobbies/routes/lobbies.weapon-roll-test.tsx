@@ -23,7 +23,6 @@ import styles from "./lobbies.weapon-roll-test.module.css";
 
 const BATCH_SIZES = [100, 500, 2000] as const;
 
-/** A team's shape rarer than this counts as a rare shape in the batch stats. */
 const RARE_SHAPE_SHARE = 0.01;
 
 const HISTORY_LENGTH = 12;

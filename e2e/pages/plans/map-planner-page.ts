@@ -26,20 +26,17 @@ export class MapPlannerPage {
 		return this.page.getByTestId(`plan-slot-${slot}`);
 	}
 
-	/** The picked map's image on the stage picker button. */
 	pickedStageImage(stageName: string) {
 		return this.locators.stagePickerButton.getByRole("img", {
 			name: stageName,
 		});
 	}
 
-	/** Picks the map to plan on in the stage picker. */
 	async pickStage(stageId: StageId) {
 		await this.page.getByTestId(`plan-stage-${stageId}`).click();
 		await expect(this.locators.canvas).toBeVisible();
 	}
 
-	/** Gives the player of an empty slot their weapon. */
 	async addPlayer(slot: number, weaponId: MainWeaponId) {
 		await this.slot(slot).click();
 		await this.page.getByTestId(`plan-weapon-${weaponId}`).click();
@@ -49,7 +46,6 @@ export class MapPlannerPage {
 		);
 	}
 
-	/** Takes the player out of their slot. */
 	async removePlayer(slot: number) {
 		await this.page.getByTestId(`plan-slot-${slot}-remove`).click();
 		await expect(this.slot(slot)).toHaveAttribute("aria-label", "Add player");
@@ -62,7 +58,6 @@ export class MapPlannerPage {
 		await expect(this.locators.canvas).toBeVisible();
 	}
 
-	/** Downloads the plan as a file from the file menu. */
 	async downloadPlanFile() {
 		await this.locators.fileMenuButton.click();
 		const downloadPromise = this.page.waitForEvent("download");
@@ -70,7 +65,6 @@ export class MapPlannerPage {
 		return downloadPromise;
 	}
 
-	/** Opens a plan file from the file menu. */
 	async openPlanFile(
 		file: string | { name: string; mimeType: string; buffer: Buffer },
 	) {

@@ -58,7 +58,6 @@ export const createAssociation = defineFormMutation(
 	},
 );
 
-/** Joins the association the invite code is of. */
 export const joinAssociation = defineMutation(
 	inviteCodeSchema,
 	async (inviteCode, { user }) => {
@@ -120,7 +119,6 @@ export const leaveAssociation = defineMutation(
 	},
 );
 
-/** Deletes the association, by its admin. */
 export const deleteAssociation = defineMutation(id, async (associationId) => {
 	await requireAssociationPermission(associationId, "MANAGE");
 
@@ -144,7 +142,6 @@ export const refreshInviteCode = defineMutation(id, async (associationId) => {
 	});
 });
 
-/** Removes a member from the association. */
 export const removeMember = defineMutation(
 	associationMemberSchema,
 	async ({ associationId, userId }) => {

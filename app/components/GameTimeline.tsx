@@ -37,7 +37,6 @@ import {
 /** Cursor position past this fraction of the plot flips the readout to its left side. */
 const READOUT_FLIP_RATIO = 0.55;
 const READOUT_CURSOR_GAP_PX = 12;
-/** Kill ticks this close to the cursor show up in the readout. */
 const KILL_READOUT_RADIUS_PX = 4;
 
 interface GameTimelineProps {
@@ -385,7 +384,6 @@ function chartedObjective(
 	);
 }
 
-/** `ratio` of the way across the plot (0 = left edge, 1 = right) as a time */
 function timeAt([min, max]: [number, number], ratio: number): number {
 	return min + ratio * (max - min);
 }

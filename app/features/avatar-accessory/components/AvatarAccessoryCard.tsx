@@ -23,7 +23,6 @@ interface AvatarAccessoryCardProps {
 	} | null;
 }
 
-/** Lets the user put on, adjust and take off the avatar accessories that are in season. */
 export function AvatarAccessoryCard(props: AvatarAccessoryCardProps) {
 	const { t } = useTranslation(["user"]);
 	const [editing, setEditing] =

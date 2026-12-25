@@ -319,8 +319,6 @@ export class SwissBracket extends Bracket {
 					continue;
 				}
 
-				// they are different teams and are tied, let's check who won
-
 				const finishedMatchesBetweenTeams = matches.filter((match) => {
 					const isBetweenTeams =
 						(match.opponent1?.id === team.id &&

@@ -39,7 +39,6 @@ export const DRAWING_COLORS = [
 /** See {@link TOOLS}. */
 export type Tool = (typeof TOOLS)[number];
 
-/** The tool in hand and the style of what it draws. */
 interface ToolState {
 	tool: Tool;
 	color: string;
@@ -53,11 +52,9 @@ interface ToolState {
 export interface PlanTools {
 	get: () => ToolState;
 	set: (patch: Partial<ToolState>) => void;
-	/** Calls `listener` after every change, returns the unsubscribe function. */
 	subscribe: (listener: () => void) => () => void;
 }
 
-/** The select tool in hand, new drawings white and medium sized, the brush painting team A's ink. */
 export function create(): PlanTools {
 	let state: ToolState = {
 		tool: "select",

@@ -28,7 +28,6 @@ import * as TournamentDuration from "./TournamentDuration.server";
 
 const DAY_SECONDS = 24 * 60 * 60;
 
-/** The schedule editor's data as the events page's `mySchedule` query hands it to the browser. */
 export type MyScheduleData = SerializeFrom<
 	Awaited<ReturnType<typeof myScheduleData>>
 >;
@@ -253,7 +252,6 @@ export async function registrationAvailability({
 	return { beyondHorizon: null, window, entries };
 }
 
-/** The roster members' weeks as a query hands them to the browser. */
 export type RosterScheduleData = SerializeFrom<
 	Awaited<ReturnType<typeof rosterScheduleData>>
 >;

@@ -475,7 +475,6 @@ function GlobalSearchContent(props: {
 		setSelectedWeaponId(null);
 	};
 
-	// clicking the selected type deselects it, back to searching all of them
 	const handleSearchTypeClick = (type: CategoryType) => {
 		if (type === searchType()) {
 			handleSearchTypeChange("all");

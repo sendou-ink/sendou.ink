@@ -16,7 +16,6 @@ import { FormMessage } from "./FormMessage";
 export function FormWithConfirm(props: {
 	children?: JSX.Element;
 	dialogHeading: string;
-	/** shown below the heading in the confirm dialog */
 	description?: JSX.Element;
 	submitButtonText?: string;
 	submitButtonTestId?: string;

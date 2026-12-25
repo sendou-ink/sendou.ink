@@ -410,7 +410,6 @@ function isPartOfFriendship(userId: number) {
 		]);
 }
 
-/** The friend's id in a friendship the user is part of. */
 function otherUserIdOf(
 	userId: number,
 	userOneId: Expression<number>,

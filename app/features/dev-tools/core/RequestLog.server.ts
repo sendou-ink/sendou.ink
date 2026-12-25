@@ -115,7 +115,6 @@ export function recent() {
 	return requests;
 }
 
-/** Forgets every tracked request. */
 export function clear() {
 	requests = [];
 }

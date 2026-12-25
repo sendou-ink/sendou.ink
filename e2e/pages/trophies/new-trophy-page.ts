@@ -7,7 +7,6 @@ import {
 	waitForPOSTResponse,
 } from "../../helpers/playwright";
 
-/** `/trophies/new` */
 export class NewTrophyPage {
 	private readonly page: Page;
 	readonly locators;

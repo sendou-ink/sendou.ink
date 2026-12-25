@@ -134,7 +134,6 @@ async function tournamentPartOf({
 	};
 }
 
-/** The requester's ban a handler weighs a ban appeal against: its reason, when it was given and by whom, and when it ends. */
 async function banAppealPartOf(authorId: number) {
 	const ban = await AdminRepository.findBanByUserId(authorId);
 	if (!ban) return null;

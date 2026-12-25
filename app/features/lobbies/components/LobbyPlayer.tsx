@@ -6,7 +6,6 @@ import {
 import type { CommonUser } from "~/utils/kysely.server";
 import styles from "./LobbyPlayer.module.css";
 
-/** A player's avatar and name, opening their user card. */
 export function LobbyPlayer(props: {
 	user: Pick<CommonUser, "id" | "avatar" | "username">;
 }) {

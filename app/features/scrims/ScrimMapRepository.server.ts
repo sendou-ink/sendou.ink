@@ -106,7 +106,6 @@ export async function replaceCurrentMap(
 	return result.numUpdatedRows > 0n;
 }
 
-/** Returns the scrim's maps ordered by index ascending. */
 export function findMapsByScrimPostId(scrimPostId: number) {
 	return db
 		.selectFrom("ScrimMap")

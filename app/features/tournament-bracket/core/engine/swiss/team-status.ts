@@ -35,7 +35,6 @@ export function maxAdvanceThreshold({ roundCount }: { roundCount: number }) {
 	return Math.ceil(roundCount / 2) + 1;
 }
 
-/** Losses that eliminate a team. */
 export function eliminationThreshold({
 	roundCount,
 	advanceThreshold,
@@ -46,7 +45,6 @@ export function eliminationThreshold({
 	return roundCount - advanceThreshold + 1;
 }
 
-/** Whether the advance threshold is valid for the round count. */
 export function isValidAdvanceThreshold({
 	roundCount,
 	advanceThreshold,

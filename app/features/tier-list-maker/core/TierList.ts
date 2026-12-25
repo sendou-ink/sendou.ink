@@ -37,12 +37,10 @@ export class TierList implements TierListData {
 		);
 	}
 
-	/** Whether any tier has an item placed in it. */
 	hasItems() {
 		return Object.values(this.tierItems).some((items) => items.length > 0);
 	}
 
-	/** Items placed in the tier, left to right. */
 	itemsIn(tierId: string): readonly TierListItem[] {
 		return this.tierItems[tierId] ?? NO_ITEMS;
 	}
@@ -111,7 +109,6 @@ export class TierList implements TierListData {
 		moveIndex(items, oldIndex, newIndex);
 	}
 
-	/** Takes the item out of its tier, back to the pool. */
 	removeItem(item: TierListItem) {
 		for (const items of Object.values(this.tierItems)) {
 			const index = items.findIndex((placed) => isSameItem(placed, item));
@@ -119,12 +116,10 @@ export class TierList implements TierListData {
 		}
 	}
 
-	/** Adds a new empty tier, named "New" and colored grey, to the bottom. */
 	addTier(tierId: string) {
 		this.tiers.push({ id: tierId, name: NEW_TIER_NAME, color: NEW_TIER_COLOR });
 	}
 
-	/** Deletes the tier, its items going back to the pool. */
 	removeTier(tierId: string) {
 		const index = this.tiers.findIndex((tier) => tier.id === tierId);
 		if (index !== -1) this.tiers.splice(index, 1);
@@ -132,7 +127,6 @@ export class TierList implements TierListData {
 		delete this.tierItems[tierId];
 	}
 
-	/** Renames and/or recolors the tier. */
 	updateTier(
 		tierId: string,
 		update: Partial<Pick<TierListMakerTier, "name" | "color">>,

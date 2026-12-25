@@ -139,7 +139,6 @@ function setUp(
 		);
 	};
 
-	/** Presses at the first map point, moves through the others and lets go at the last. */
 	const drag = async (
 		points: PlanDocument.Point[],
 		init: PointerEventInit = {},

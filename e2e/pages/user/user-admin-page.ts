@@ -4,7 +4,6 @@ import { userAdminPage } from "~/utils/urls";
 import { navigate } from "../../helpers/playwright";
 import { createFormHelpers } from "../../helpers/playwright-form";
 
-/** `/u/:identifier/admin` */
 export class UserAdminPage {
 	private readonly page: Page;
 	readonly locators;
@@ -34,7 +33,6 @@ export class UserAdminPage {
 		return this.page.getByText(content);
 	}
 
-	/** Writes a new mod note about the user and saves it. */
 	async addModNote(text: string) {
 		await this.page.getByRole("button", { name: "New note" }).click();
 		const form = createFormHelpers(this.page, addModNoteSchema);

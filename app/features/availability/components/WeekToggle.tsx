@@ -9,7 +9,6 @@ const WEEK_VALUES = ["current", "next"] as const;
 
 export type WeekToggleValue = (typeof WEEK_VALUES)[number];
 
-/** The current/next week chip toggle shared by the schedule surfaces. */
 export function WeekToggle(props: {
 	name: string;
 	value: WeekToggleValue;

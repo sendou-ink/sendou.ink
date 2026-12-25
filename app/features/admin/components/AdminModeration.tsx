@@ -13,7 +13,6 @@ import type {
 } from "../api/admin-queries";
 import styles from "./AdminModeration.module.css";
 
-/** The season's most nominated users in SendouQ cancels and the latest cancels, read-only. */
 export function AdminCancels(props: { cancels: SeasonCancelsData }) {
 	const formatDistanceToNow = useFormatDistanceToNow();
 
@@ -112,7 +111,6 @@ export function AdminCancels(props: { cancels: SeasonCancelsData }) {
 	);
 }
 
-/** The season's most reported users and the latest reports, read-only. */
 export function AdminReports(props: { reports: SeasonReportsData }) {
 	const formatDistanceToNow = useFormatDistanceToNow();
 

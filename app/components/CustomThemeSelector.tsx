@@ -193,7 +193,6 @@ export function CustomThemeSelector(props: {
 	onSave: (themeInput: ThemePalette.ThemeInput) => void;
 	onReset: () => void;
 	hidePatreonInfo?: boolean;
-	/** A save or reset is in flight. */
 	isPending?: boolean;
 }) {
 	const { t } = useTranslation(["common"]);

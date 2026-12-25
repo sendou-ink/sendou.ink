@@ -182,7 +182,6 @@ function SectionTitle(props: { children: JSX.Element }) {
 	);
 }
 
-/** A card of the roster: the player's avatar with their name and weapons under it. */
 function Player(props: {
 	player: BroadcastPlayer;
 	weaponImages: BroadcastWeaponImages;
@@ -390,7 +389,6 @@ function Showcase(props: {
 	);
 }
 
-/** The members' best results, a row per event with who of the members got it. */
 function Results(props: {
 	title: string;
 	results: BroadcastPlayerResult[];

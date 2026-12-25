@@ -6,7 +6,6 @@
 import * as PlanHotkeys from "../core/PlanHotkeys";
 import type { PlanSelection } from "../core/PlanSelection";
 
-/** Calls `onCommand` with the command of every hotkey pressed, returns the function stopping it. */
 export function listen({
 	selection,
 	onCommand,

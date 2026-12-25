@@ -442,7 +442,6 @@ function ObjectiveChart(props: {
 	);
 }
 
-/** No ink known gives no `style` attribute. */
 function inkStyle(ink: Parameters<typeof inkColorVars>[0]) {
 	const vars = inkColorVars(ink);
 
@@ -483,7 +482,6 @@ function controlSpans(sorted: BroadcastObjectiveRead[]) {
 	return spans;
 }
 
-/** The team's counter at each read, an unreadable count carrying the last one read. */
 function linePoints(sorted: BroadcastObjectiveRead[], index: 0 | 1) {
 	const points: Array<{ t: number; count: number }> = [];
 	let last: number | null = null;

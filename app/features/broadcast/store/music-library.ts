@@ -15,7 +15,6 @@ interface StoredTrack extends BroadcastMusicTrack {
 	position: number;
 }
 
-/** The library's tracks in order. */
 export async function list(): Promise<BroadcastMusicTrack[]> {
 	const stored = await storedTracks();
 
@@ -55,7 +54,6 @@ export async function save(tracks: BroadcastMusicTrack[]) {
 	});
 }
 
-/** Takes the track out of the library, its files with it. */
 export async function remove(trackId: string) {
 	await readwrite([MUSIC_TRACKS_STORE, MUSIC_FILES_STORE], (transaction) => {
 		transaction.objectStore(MUSIC_TRACKS_STORE).delete(trackId);
@@ -63,7 +61,6 @@ export async function remove(trackId: string) {
 	});
 }
 
-/** The tracks' audio files as sent to the overlays. */
 export async function files(
 	tracks: BroadcastMusicTrack[],
 ): Promise<ClipTransfer.ClipSource[]> {

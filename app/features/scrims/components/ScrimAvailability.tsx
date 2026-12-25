@@ -111,7 +111,6 @@ export function ScrimFitStripe(props: { post: ScrimPost }) {
 	);
 }
 
-/** The roster's members and how each of them relates to the scrim being requested. */
 export function ScrimAvailabilityRows(props: { fit: ScrimRosterFit }) {
 	const entryByUserId = createMemo(
 		() => new Map(props.fit.fit.entries.map((entry) => [entry.userId, entry])),
@@ -134,7 +133,6 @@ export function ScrimAvailabilityRows(props: { fit: ScrimRosterFit }) {
 	);
 }
 
-/** How each of the roster relates to the scrim, in roster order. */
 function rosterStatuses(fit: ScrimRosterFit) {
 	const entryByUserId = new Map(
 		fit.fit.entries.map((entry) => [entry.userId, entry]),

@@ -47,7 +47,6 @@ export function CompGraphic(props: {
 	showCombos?: boolean;
 	/** Ways of shooting each weapon drawn in the range chart, its default when none */
 	enabledVariantKeys?: (weaponId: MainWeaponId) => RangeVariantKey[];
-	/** Weapons left out of the range chart */
 	hiddenRangeWeaponIds?: MainWeaponId[];
 	showSpecialRanges?: boolean;
 }) {

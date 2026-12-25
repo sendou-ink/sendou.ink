@@ -4,7 +4,6 @@ import { EmptyState } from "~/components/EmptyState";
 import { StreamHelpDialog } from "./StreamHelpDialog";
 import styles from "./StreamsPage.module.css";
 
-/** Stream cards in a grid with help on getting your own stream shown below, or an empty state when nobody is live. */
 export function StreamsPage(props: {
 	navItem: string;
 	emptyText: string;

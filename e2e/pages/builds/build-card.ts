@@ -27,7 +27,6 @@ export class BuildCard {
 		return this.root.getByTestId(/-ability$/);
 	}
 
-	/** The ability slots holding the given ability. */
 	abilitiesOf(ability: Ability) {
 		return this.root.getByTestId(`${ability}-ability`);
 	}

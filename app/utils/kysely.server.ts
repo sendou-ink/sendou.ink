@@ -251,12 +251,10 @@ export type CommonUser = Pick<
 	avatar: string | null;
 };
 
-/** Represents User joined with PlusTier table */
 export type UserWithPlusTier = Tables["User"] & {
 	plusTier: Tables["PlusTier"]["tier"] | null;
 };
 
-/** Whether the joined `User` is a supporter now. */
 export const userIsSupporter = sql<SqlBool>`COALESCE("User"."patronTier", 0) >= ${sql.lit(SUPPORTER_MIN_PATRON_TIER)}`;
 
 /** The user's custom theme, null unless they are a supporter (lapsed supporters lose theirs). */
@@ -403,14 +401,12 @@ export function isStartingDivisionTier(
 	]);
 }
 
-/** Whether the `Group` is one of the two sides of the `GroupMatch`. */
 export function isGroupOfMatch(
 	eb: ExpressionBuilder<DB, "GroupMatch" | "Group">,
 ) {
 	return isSideOfMatch(eb, eb.ref("Group.id"));
 }
 
-/** Whether the `GroupMember` is in one of the two sides of the `GroupMatch`. */
 export function isMemberOfMatch(
 	eb: ExpressionBuilder<DB, "GroupMatch" | "GroupMember">,
 ) {
@@ -421,7 +417,6 @@ export function isMemberOfMatch(
 export const opponentOneId = sql<number>`"TournamentMatch"."opponentOne" ->> '$.id'`;
 export const opponentTwoId = sql<number>`"TournamentMatch"."opponentTwo" ->> '$.id'`;
 
-/** Whether the team is one of the `TournamentMatch`'s opponents. */
 export function isOpponentOfMatch(
 	eb: ExpressionBuilder<DB, "TournamentMatch">,
 	tournamentTeamId: number | Expression<number>,
@@ -851,7 +846,6 @@ export function avoidsScreen(alias = "User") {
 	)} = 1)`;
 }
 
-/** Whether the `LiveStream` row is on one of the user's connected Twitch/YouTube accounts. */
 export function isLiveStreamOf(alias = "User") {
 	return sql<boolean>`(("LiveStream"."platform" = 'TWITCH' and "LiveStream"."account" = ${sql.ref(
 		`${alias}.twitch`,
@@ -860,7 +854,6 @@ export function isLiveStreamOf(alias = "User") {
 	)}))`;
 }
 
-/** Whether the `LiveStream` row is on one of the accounts of a `Tournament.castAccounts` value. */
 export function isCastLiveStreamOf(castAccounts: Expression<unknown>) {
 	return sql<boolean>`exists (
 		select 1 from json_each(${castAccounts}) as "castAccount"

@@ -8,7 +8,6 @@ import { modeImageUrl, stageImageUrl } from "~/utils/urls";
 
 import styles from "./MapPoolStages.module.css";
 
-/** Read-only view of a map pool: a row per stage in it with the modes it is played in. */
 export function MapPoolStages(props: { mapPool: MapPool }) {
 	const { t } = useTranslation(["game-misc"]);
 

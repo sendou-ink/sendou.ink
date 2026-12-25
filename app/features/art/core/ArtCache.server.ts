@@ -29,7 +29,6 @@ export function recentlyUploadedArts() {
 	});
 }
 
-/** Every art tag. */
 export function allTags() {
 	return cachified({
 		key: "art-tags",

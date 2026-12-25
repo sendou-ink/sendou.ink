@@ -28,7 +28,6 @@ let progressCache: Array<{
 	translated: number;
 }> | null = null;
 
-/** Translatable units of the language, derived from the deployed English translations */
 export function units(
 	language: TranslatableLanguage,
 ): TranslationUnits.TranslationUnit[] {
@@ -91,7 +90,6 @@ export function inherited(
 	return parent ? translations(parent) : {};
 }
 
-/** Translation progress of every translatable language */
 export function progressByLanguage() {
 	progressCache ??= TRANSLATABLE_LANGUAGES.map((language) => ({
 		language,

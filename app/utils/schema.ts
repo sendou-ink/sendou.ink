@@ -13,13 +13,10 @@ import { SHORT_NANOID_LENGTH } from "./id";
 import type { Unpacked } from "./types";
 import { assertType } from "./types";
 
-/** Any synchronous valibot schema. */
 export type AnySyncSchema = v.GenericSchema<any, any>;
 
-/** Any valibot schema, sync or async. */
 export type AnySchema = AnySyncSchema | v.GenericSchemaAsync<any, any>;
 
-/** Runs `fn` on the raw input before validating it with `schema`. */
 export function preprocess<TSchema extends AnySyncSchema>(
 	fn: (value: unknown) => unknown,
 	schema: TSchema,
@@ -118,7 +115,6 @@ function toIssuePath(
 	return items as unknown as [v.IssuePathItem, ...v.IssuePathItem[]];
 }
 
-/** Coerces the input with `Number()` before validating. */
 export function coerceNumber(message?: string) {
 	return v.pipe(v.unknown(), v.transform(Number), v.number(message));
 }
@@ -336,7 +332,6 @@ export const stackableAbility = v.pipe(
 	),
 );
 
-/** Whether the value is a friend code, ignoring dashes and spaces wherever they are and an optional "SW" prefix. */
 export const isValidFriendCode = (value: string) =>
 	/^(SW)?\d{12}$/i.test(value.replace(/[-\s]/g, ""));
 

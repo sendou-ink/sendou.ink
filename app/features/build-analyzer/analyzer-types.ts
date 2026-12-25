@@ -129,9 +129,7 @@ export interface BaseWeaponStats extends RangeParams {
 	// Range parameters for chargers (direct distance values)
 	/** Charger full charge range */
 	DistanceFullCharge?: number;
-	/** Charger max charge range */
 	DistanceMaxCharge?: number;
-	/** Charger min charge range */
 	DistanceMinCharge?: number;
 
 	/** Which way of shooting the `Range_*` params describe, set when the weapon has `Range_Variants` */

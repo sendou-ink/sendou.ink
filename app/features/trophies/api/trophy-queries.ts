@@ -47,7 +47,6 @@ export const trophies = query(async () => {
 	return TrophyCache.all();
 }, "trophies");
 
-/** Every X Power trophy, in the order of its category and milestone. */
 export const xpTrophies = query(async () => {
 	"use server";
 
@@ -192,7 +191,6 @@ export const manageableTrophies = query(async () => {
 	};
 }, "manageableTrophies");
 
-/** The past tournaments of a series the trophy can be awarded for with their winners, for who can do so. */
 export const backfillableTournaments = query(
 	async (args: v.InferOutput<typeof trophyOfSeriesSchema>) => {
 		"use server";

@@ -7,7 +7,6 @@ import type {
 } from "./broadcast-cast-types";
 import { needsFeaturedMatch } from "./broadcast-cast-utils";
 
-/** Scenes the cast overlay can show. */
 export const BROADCAST_SCENES = [
 	"starting",
 	"casters",

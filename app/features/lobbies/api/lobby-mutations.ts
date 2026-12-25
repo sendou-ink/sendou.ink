@@ -79,7 +79,6 @@ const CONFLICT_MESSAGES = {
 	LOBBY: "Leave the other lobby before checking in to this one",
 } as const;
 
-/** Makes a new lobby hosted by the viewer and opens its page. */
 export const createLobby = defineFormMutation(
 	newLobbySchema,
 	async (values, { user }) => {
@@ -115,7 +114,6 @@ export const createLobby = defineFormMutation(
 	},
 );
 
-/** Signs the viewer up for the lobby, or sends the host their application when it requires one. */
 export const signUp = defineMutation(lobbySchema, async (input, { user }) =>
 	withLobby(input, user, async ({ lobby, viewer, viewerActions }) => {
 		errorToastIfFalsy(!viewer, "Already signed up");
@@ -152,7 +150,6 @@ export const signUp = defineMutation(lobbySchema, async (input, { user }) =>
 	}),
 );
 
-/** Takes back the viewer's pending application to the lobby. */
 export const withdrawApplication = defineMutation(
 	lobbySchema,
 	async (input, { user }) =>
@@ -304,7 +301,6 @@ export const leave = defineMutation(lobbySchema, async (input, { user }) =>
 	}),
 );
 
-/** Marks the viewer as leaving once the set they play is over, or takes that back. */
 export const toggleDropAfterSet = defineMutation(
 	lobbySchema,
 	async (input, { user }) =>
@@ -433,7 +429,6 @@ export const hostConfirmSet = defineMutation(
 		}),
 );
 
-/** Reports the weapon the viewer played on a map of the latest set they played. */
 export const reportWeapon = defineMutation(
 	reportWeaponSchema,
 	async (input, { user }) =>
@@ -451,7 +446,6 @@ export const reportWeapon = defineMutation(
 		}),
 );
 
-/** Takes back the weapon the viewer reported for a map of the latest set they played. */
 export const undoWeaponReport = defineMutation(
 	undoWeaponReportSchema,
 	async (input, { user }) =>
@@ -610,7 +604,6 @@ export const kick = defineMutation(lobbyUserSchema, async (input, { user }) =>
 	}),
 );
 
-/** Sits the participant out of the room's next sets as the host, or has them play again. */
 export const toggleSitOut = defineMutation(
 	lobbyUserSchema,
 	async (input, { user }) =>
@@ -896,7 +889,6 @@ function setEndingMessageType(
 	return null;
 }
 
-/** The latest set the user played a side of, the one whose weapons they report. */
 function latestPlayedSetOf(
 	sets: LobbyMatchRepository.LobbySetWithGames[],
 	userId: number,

@@ -29,7 +29,6 @@ export interface RadiusLayer {
 	destroy: () => void;
 }
 
-/** Adds the range shapes to `parent`, following the view's board. */
 export function create({
 	parent,
 	view,

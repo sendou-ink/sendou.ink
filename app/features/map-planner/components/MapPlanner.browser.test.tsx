@@ -35,7 +35,6 @@ async function renderPlanner(search = "") {
 	return render(() => <MapPlanner noteTeams={[]} />, { history: "browser" });
 }
 
-/** The tabs of the autosaved plan. */
 function autosavedTabs() {
 	const saved = PersistedState.read(autosavedPlanPersisted);
 	if (!saved) return null;
@@ -44,7 +43,6 @@ function autosavedTabs() {
 	return decoded.ok ? decoded.plan.tabs : null;
 }
 
-/** The board of the first tab of the autosaved plan. */
 function autosavedPlan() {
 	return autosavedTabs()?.[0].board ?? null;
 }

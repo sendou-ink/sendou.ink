@@ -110,7 +110,6 @@ export const deleteArt = defineMutation(id, async (artId) => {
 	return successToast("Deleting art successful", { revalidate: ART_KEYS });
 });
 
-/** Removes the viewer from the users an art piece is made of. */
 export const unlinkArt = defineMutation(id, async (artId, { user }) => {
 	logger.info("Unlinking art", {
 		userId: user.id,

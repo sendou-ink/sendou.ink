@@ -50,7 +50,6 @@ export function useGlobalStatusSounds(status: Accessor<GlobalStatus | null>) {
 	});
 }
 
-/** Records the status as the latest seen by any tab, returning whether it already was. */
 function markSeenAcrossTabs(status: GlobalStatus | null) {
 	const key = status ? statusKey(status) : null;
 	if (PersistedState.read(lastSeenStatusPersisted) === key) return true;

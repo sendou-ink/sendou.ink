@@ -37,7 +37,6 @@ export function key({ platform, account }: StreamAccount) {
 	return `${platform}:${platform === "TWITCH" ? account.toLowerCase() : account}`;
 }
 
-/** Whether both point to the same account on the same platform. */
 export function isSameAccount(a: StreamAccount, b: StreamAccount) {
 	return key(a) === key(b);
 }

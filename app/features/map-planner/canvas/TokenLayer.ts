@@ -34,7 +34,6 @@ interface Token {
 	parts: TokenLook.TokenParts;
 }
 
-/** Adds the tokens to `parent`, drawing the view's players and the selection. */
 export function create({
 	parent,
 	editor,
@@ -213,7 +212,6 @@ export function create({
 	};
 }
 
-/** The slot's player if its token is on the map. */
 function playerOnMap(document: PlanDocument, slot: SlotIndex) {
 	const player = document.slots[slot];
 

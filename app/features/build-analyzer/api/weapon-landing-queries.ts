@@ -6,7 +6,6 @@ import {
 	viewerWeaponPoolIds,
 } from "../core/weapon-landing.server";
 
-/** Every weapon `<WeaponLanding />` lists (alt skins excluded) with its kit. */
 export const weaponsWithKit = query(async () => {
 	"use server";
 

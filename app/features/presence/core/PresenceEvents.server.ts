@@ -31,7 +31,6 @@ globalThis.__presenceSweepInterval = setInterval(() => {
 }, PRESENCE.SWEEP_INTERVAL_MS);
 globalThis.__presenceSweepInterval.unref?.();
 
-/** Reads who is live on stream (as last synced) into the presence store and tells about the statuses that changed by it. */
 export async function refreshStreaming() {
 	const userIds = await LiveStreamRepository.findStreamingUserIds();
 

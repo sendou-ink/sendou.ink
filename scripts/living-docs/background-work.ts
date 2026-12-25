@@ -602,7 +602,6 @@ function readCron(expression: string) {
 	return expression;
 }
 
-/** The `//` lines directly above a statement, joined. */
 function lineCommentAbove(file: ParsedFile, start: number) {
 	const lines: string[] = [];
 	let boundary = start;
@@ -622,7 +621,6 @@ function lineCommentAbove(file: ParsedFile, start: number) {
 	return lines.length > 0 ? lines.join(" ") : null;
 }
 
-/** The `//` comment at the top of a file, before its imports. */
 function fileComment(file: ParsedFile) {
 	const firstStatement = file.program.body[0];
 	const lines = file.comments
@@ -704,7 +702,6 @@ function callsIn(file: ParsedFile, name: string) {
 	});
 }
 
-/** The exported functions of a file that call `callee`. */
 function exportedFunctionsCalling(file: ParsedFile, callee: string) {
 	return file.program.body.flatMap((statement) => {
 		if (statement.type !== "ExportNamedDeclaration") return [];
@@ -805,7 +802,6 @@ function switchReturns(filePath: string, functionName: string) {
 	return returns;
 }
 
-/** The string values of a top-level object literal constant, by key. */
 function objectLiteralValues(filePath: string, constName: string) {
 	const file = parseFile(filePath);
 	const statement = file.program.body.find(

@@ -22,7 +22,6 @@ const skippedUserId = () => users.id(1);
 const firstUserId = () => users.id(1);
 const secondUserId = () => users.id(2);
 
-/** Marks a user as skipping the plus server for the given season. */
 const skipPlusForSeason = (userId: number, seasonNth: number) =>
 	// the app only ever reads the column; the one thing that sets it is
 	// `scripts/skip-plus.ts`, itself a raw update with no repository function behind it

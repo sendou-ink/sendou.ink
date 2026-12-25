@@ -4,7 +4,6 @@ import { useTranslation } from "~/modules/i18n/useTranslation";
 import * as mutations from "../api/q-mutations";
 import { updateGroupNoteSchema } from "../q-schemas";
 
-/** Edits the viewer's own note shown in their group's card. */
 export function GroupNoteForm(props: {
 	note?: string | null;
 	stopEditing: () => void;

@@ -55,7 +55,6 @@ export function SubNavLink(props: SubNavLinkProps) {
 	);
 	const location = useLocation();
 
-	// a search or hash only `to` is resolved against the current path
 	const href = () =>
 		/^[?#]/.test(props.to) ? `${location.pathname}${props.to}` : props.to;
 

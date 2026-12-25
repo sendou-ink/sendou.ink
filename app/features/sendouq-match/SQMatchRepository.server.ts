@@ -77,7 +77,6 @@ interface SeasonResultsArgs extends UserSeason {
 	source?: SeasonResultSource;
 }
 
-/** Whether a GroupMatch with the given id exists. */
 export async function exists(id: number) {
 	const row = await db
 		.selectFrom("GroupMatch")
@@ -1113,7 +1112,6 @@ export function insert({
 	});
 }
 
-/** Tiers of a starting match's two groups and of the members they are made of. */
 export interface MatchTiers {
 	groups: Array<{
 		id: number;
@@ -1537,7 +1535,6 @@ async function handleMatchConfirmation({
 	confirmingReportedAt?: number;
 	isStaffReport?: boolean;
 }): Promise<ReportMapWinnerResult> {
-	// Find the deciding map (last map with a winner)
 	const decidingMap = match.mapList.findLast((m) => m.winnerGroupId !== null);
 	invariant(decidingMap, "No deciding map found");
 
@@ -1568,7 +1565,6 @@ async function handleMatchConfirmation({
 			return { status: "STALE" };
 		}
 
-		// Other team reports a different winner for the deciding map
 		if (winnerId !== decidingMap.winnerGroupId) {
 			await SQGroupRepository.setAsInactive(groupToDeactivate);
 			return { status: "SCORE_DISAGREEMENT" };
@@ -1577,7 +1573,6 @@ async function handleMatchConfirmation({
 		return { status: "STALE" };
 	}
 
-	// Other team confirms the score — finalize
 	const finalized = await finalizeMatch({
 		match,
 		winnerGroupId: decisiveWinnerGroupId(match),

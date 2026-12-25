@@ -21,7 +21,6 @@ const dotStatus = (screen: Awaited<ReturnType<typeof render>>) =>
 const createdAt = (offsetMs: number) =>
 	dateToDatabaseTimestamp(new Date(Date.now() + offsetMs));
 
-/** Runs the fake clock forward and applies the updates it caused. */
 const advanceTimers = async (ms: number) => {
 	await vi.advanceTimersByTimeAsync(ms);
 	flush();

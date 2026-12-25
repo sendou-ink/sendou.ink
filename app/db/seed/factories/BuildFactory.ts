@@ -32,7 +32,6 @@ export const { create, createMany } = defineFactory({
 	insert: BuildRepository.insert,
 });
 
-/** Moves a build's `updatedAt` into the past, along with its `BuildWeapon` rows' mirror of it. */
 export async function backdate(buildId: number, updatedAt: Date) {
 	await backdateRow("Build", buildId, { updatedAt });
 	await db

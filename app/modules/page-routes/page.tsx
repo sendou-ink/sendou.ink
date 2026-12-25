@@ -78,7 +78,6 @@ interface PageOptions {
 	children?: RouteDefinition[];
 }
 
-/** A page route. */
 export function page(options: PageOptions): RouteDefinition {
 	const info: PageRouteInfo = {
 		id: options.id,

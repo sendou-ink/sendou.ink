@@ -143,7 +143,6 @@ export const addCastChannels = defineFormMutation(
 	},
 );
 
-/** Sets the scene of a staged item. */
 export const setScene = defineMutation(
 	schemas.setScene,
 	async (input, { user }) => {
@@ -154,7 +153,6 @@ export const setScene = defineMutation(
 	},
 );
 
-/** Sets the transition a staged item goes on air with. */
 export const setTransition = defineMutation(
 	schemas.setTransition,
 	async (input, { user }) => {
@@ -187,7 +185,6 @@ export const setInk = defineMutation(
 	},
 );
 
-/** Swaps the sides the featured match's teams show on. */
 export const setSwapSides = defineMutation(
 	schemas.setSwapSides,
 	async (input, { user }) => {
@@ -204,7 +201,6 @@ export const setSwapSides = defineMutation(
 	},
 );
 
-/** Sets the bracket a staged item's bracket scene shows. */
 export const setBracket = defineMutation(
 	schemas.setBracket,
 	async (input, { user }) => {
@@ -215,7 +211,6 @@ export const setBracket = defineMutation(
 	},
 );
 
-/** Sets what one side of a staged item's bracket scene focuses on. */
 export const setBracketSide = defineMutation(
 	schemas.setBracketSide,
 	async (input, { user }) => {
@@ -235,7 +230,6 @@ export const setBracketSide = defineMutation(
 	},
 );
 
-/** Sets the team a staged item's team scene shows. */
 export const setTeam = defineMutation(
 	schemas.setTeam,
 	async (input, { user }) => {
@@ -333,7 +327,6 @@ export const setMusicTracks = defineMutation(
 	},
 );
 
-/** Pauses the music. */
 export const pauseMusic = defineMutation(
 	schemas.channel,
 	async (input, { user }) => {
@@ -344,7 +337,6 @@ export const pauseMusic = defineMutation(
 	},
 );
 
-/** Stops the music, its tracks forgotten. */
 export const stopMusic = defineMutation(
 	schemas.channel,
 	async (input, { user }) => {
@@ -373,7 +365,6 @@ export const skipMusic = defineMutation(
 	},
 );
 
-/** Shuffles the music's tracks, or plays them in order again. */
 export const setMusicShuffle = defineMutation(
 	schemas.setMusicShuffle,
 	async (input, { user }) => {
@@ -390,7 +381,6 @@ export const setMusicShuffle = defineMutation(
 	},
 );
 
-/** Sets the music's volume. */
 export const setMusicVolume = defineMutation(
 	schemas.setMusicVolume,
 	async (input, { user }) => {
@@ -401,7 +391,6 @@ export const setMusicVolume = defineMutation(
 	},
 );
 
-/** Sets the music's volume while the casters talk. */
 export const setMusicVolumeUnderCasters = defineMutation(
 	schemas.setMusicVolume,
 	async (input, { user }) => {
@@ -415,7 +404,6 @@ export const setMusicVolumeUnderCasters = defineMutation(
 	},
 );
 
-/** Stages a new item at the end of the queue. */
 export const addToQueue = defineMutation(
 	schemas.channel,
 	async (input, { user }) => {
@@ -430,7 +418,6 @@ export const addToQueue = defineMutation(
 	},
 );
 
-/** Removes a staged item from the queue. */
 export const removeFromQueue = defineMutation(
 	schemas.removeFromQueue,
 	async (input, { user }) => {
@@ -443,7 +430,6 @@ export const removeFromQueue = defineMutation(
 	},
 );
 
-/** Moves a staged item to another place in the queue. */
 export const moveInQueue = defineMutation(
 	schemas.moveInQueue,
 	async (input, { user }) => {
@@ -513,7 +499,6 @@ export const take = defineMutation(schemas.take, async (input, { user }) => {
 	return cast.refreshed();
 });
 
-/** Shows the results reported so far of the match on air. */
 export const showResults = defineMutation(
 	schemas.showResults,
 	async (input, { user }) => {
@@ -577,7 +562,6 @@ export const updateNowPlaying = defineFormMutation(
 	},
 );
 
-/** Sets the broadcast's headline. */
 export const updateHeadline = defineFormMutation(
 	broadcastHeadlineFormSchema,
 	async (values, { user }) => {
@@ -662,7 +646,6 @@ export const updateObsAudio = defineFormMutation(
 	},
 );
 
-/** Sets the volume of one of the casters in the mixer. */
 export const setCasterVolume = defineMutation(
 	schemas.setCasterVolume,
 	async (input, { user }) => {
@@ -688,7 +671,6 @@ export const setCasterVolume = defineMutation(
 	},
 );
 
-/** Mutes the casters, or unmutes them. */
 export const setCastersMuted = defineMutation(
 	schemas.setCastersMuted,
 	async (input, { user }) => {

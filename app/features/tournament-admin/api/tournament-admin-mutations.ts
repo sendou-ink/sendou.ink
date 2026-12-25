@@ -154,7 +154,6 @@ export const checkOut = defineMutation(
 		}),
 );
 
-/** Unregisters a team, deleting its registration, before the tournament starts. */
 export const deleteTeam = defineMutation(adminTeamSchema, async (input) =>
 	withTeamsChange(input, async (tournament) => {
 		const team = teamOf(tournament, input.teamId);
@@ -201,7 +200,6 @@ export const dropTeamOut = defineMutation(adminTeamSchema, async (input) =>
 	}),
 );
 
-/** Takes a dropped out team back in. */
 export const undoDropTeamOut = defineMutation(adminTeamSchema, async (input) =>
 	withTeamsChange(input, async (tournament) => {
 		const team = teamOf(tournament, input.teamId);
@@ -212,7 +210,6 @@ export const undoDropTeamOut = defineMutation(adminTeamSchema, async (input) =>
 	}),
 );
 
-/** Registers teams of fake players to a test tournament, before it starts. */
 export const addFakeTeams = defineFormMutation(
 	addFakeTeamsFormSchema,
 	async (values) =>
@@ -303,7 +300,6 @@ export const updateSeeds = defineMutation(
 	},
 );
 
-/** Saves the bracket each team starts in. */
 export const updateStartingBrackets = defineMutation(
 	updateStartingBracketsSchema,
 	async (input, { user }) => {
@@ -320,7 +316,6 @@ export const updateStartingBrackets = defineMutation(
 	},
 );
 
-/** Saves the A/B division of each team. */
 export const updateAbDivisions = defineMutation(
 	updateAbDivisionsSchema,
 	async (input, { user }) => {

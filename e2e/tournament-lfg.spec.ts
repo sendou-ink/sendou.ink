@@ -606,7 +606,6 @@ function createClosedTournament(factories: Factories) {
 	});
 }
 
-/** A user who can voice chat in English and German and plays Splattershot. */
 function createPlayerWithMatchProfile(factories: Factories, name: string) {
 	return factories.UserFactory.create(
 		{ defaultName: name },
@@ -620,12 +619,10 @@ function createPlayerWithMatchProfile(factories: Factories, name: string) {
 	);
 }
 
-/** A user shown on the page by the name given to them. */
 function createNamedUser(factories: Factories, name: string) {
 	return factories.UserFactory.create({ defaultName: name });
 }
 
-/** A registered team in the queue, looking for more members. */
 function createLookingTeam(
 	factories: Factories,
 	{

@@ -32,7 +32,6 @@ export interface ComposerEditor {
 	detach: () => void;
 }
 
-/** Makes `root` the chat box, calling `callbacks` as it is edited. */
 export function attachComposerEditor(
 	root: HTMLElement,
 	callbacks: ComposerEditorCallbacks,

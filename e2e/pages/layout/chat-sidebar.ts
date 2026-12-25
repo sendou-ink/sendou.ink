@@ -45,12 +45,10 @@ export class ChatSidebar {
 		await this.locators.closeButton.click();
 	}
 
-	/** Leaves the open room (or split view) for the room list. */
 	async backToRoomList() {
 		await this.locators.backButton.click();
 	}
 
-	/** Follows the open room's header link to the page the room belongs to. */
 	async followRoomLink() {
 		await this.locators.headerLink.click();
 	}
@@ -78,7 +76,6 @@ export class ChatSidebar {
 	}
 }
 
-/** The messages and composer of one open chat. */
 class ChatRoom {
 	private readonly root: Locator;
 	readonly locators;
@@ -104,7 +101,6 @@ class ChatRoom {
 		return this.locators.messages.filter({ hasText: text });
 	}
 
-	/** Opens the user card of the message's author from their avatar. */
 	openAuthorCard(text: string) {
 		return UserCard.open(
 			this.root.page(),
@@ -122,7 +118,6 @@ class ChatRoom {
 		await this.locators.composer.press("Enter");
 	}
 
-	/** A sticker shown in a message, by its name. */
 	sticker(name: string) {
 		return this.locators.stickers.getByAltText(name, { exact: true });
 	}
@@ -135,7 +130,6 @@ class ChatRoom {
 		await this.locators.sendButton.click();
 	}
 
-	/** A custom or site emote shown in a message, by its shortcode. */
 	emote(shortcode: string) {
 		return this.locators.messages.getByAltText(`:${shortcode}:`, {
 			exact: true,

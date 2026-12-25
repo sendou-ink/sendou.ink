@@ -24,7 +24,6 @@ export type PlanTabsOperation =
 	/** Replaces every tab, e.g. with the plan of an opened file. */
 	| { type: "setTabs"; tabs: PlanTab[] };
 
-/** A plan of one unnamed tab with the board. */
 export function single(board: PlanDocument): Plan {
 	return { tabs: [{ id: newId(), name: "", board }] };
 }
@@ -142,7 +141,6 @@ export function targetOf(operation: PlanTabsOperation) {
 	}
 }
 
-/** The tab of `id`, if the plan has it. */
 export function tabOf(plan: Plan, id: string) {
 	return plan.tabs.find((tab) => tab.id === id);
 }
@@ -198,7 +196,6 @@ export function replacePlan(plan: Plan, next: Plan): PlanTabsOperation[] {
 	return [{ type: "setTabs", tabs: next.tabs }];
 }
 
-/** The id of the tab `step` tabs after the tab of `id` (before it when negative), going around at the ends. */
 export function adjacentTabId(plan: Plan, id: string, step: number) {
 	const index = indexOf(plan, id);
 	const count = plan.tabs.length;

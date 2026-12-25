@@ -82,7 +82,6 @@ export interface SendouSelectProps<T extends object>
 	/** Id of the trigger button, for an outside `<label for>`. */
 	id?: string;
 	label?: string;
-	/** Renders a required marker next to the label. */
 	labelRequired?: boolean;
 	placeholder?: string;
 	selectedKey?: SelectKey | null;
@@ -93,14 +92,12 @@ export interface SendouSelectProps<T extends object>
 	disabledKeys?: SelectKey[];
 	isDisabled?: boolean;
 	isRequired?: boolean;
-	/** Submits the selected key with the surrounding form. */
 	name?: string;
 	"data-testid"?: string;
 	"aria-label"?: string;
 	class?: string;
 	popoverClassName?: string;
 	search?: { placeholder?: string; testId?: string; inputClassName?: string };
-	/** controlled search input value */
 	searchInputValue?: string;
 	/** When defined, the caller filters `items` (automatic filtering disabled). */
 	onSearchInputChange?: (value: string) => void;
@@ -322,7 +319,6 @@ export function SendouSelect<T extends object>(props: SendouSelectProps<T>) {
 		return render ? { render } : undefined;
 	});
 
-	/** Keys of the enabled options in DOM order. */
 	const orderedKeys = () => {
 		if (!listbox) return [];
 
@@ -453,7 +449,6 @@ export function SendouSelect<T extends object>(props: SendouSelectProps<T>) {
 		typeahead = { query: "", at: 0 };
 	};
 
-	/** Focuses the next option starting with what was typed, like the native select. */
 	const typeaheadTo = (character: string) => {
 		const now = Date.now();
 		const query =
@@ -649,7 +644,6 @@ export function SendouSelect<T extends object>(props: SendouSelectProps<T>) {
 	);
 }
 
-/** Renders the select's children, mapping `items` through them when they are a render function. */
 function SelectChildren<T>(props: {
 	items?: Iterable<T>;
 	children: JSX.Element | ((item: T) => JSX.Element);

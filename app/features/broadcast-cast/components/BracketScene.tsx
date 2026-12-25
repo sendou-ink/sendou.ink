@@ -357,7 +357,6 @@ function SwissRound(props: {
 	);
 }
 
-/** Matches of a round robin round or of a Swiss round's record pool, under its name. */
 function GroupRow(props: {
 	name: string;
 	matches: BroadcastBracketMatch[];

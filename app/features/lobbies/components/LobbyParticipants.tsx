@@ -45,7 +45,6 @@ export function LobbyParticipants() {
 	);
 }
 
-/** Participants of the lobby a row each, with their weapon pool. */
 export function LobbyParticipantTable(props: {
 	title: string;
 	participants: Participant[];

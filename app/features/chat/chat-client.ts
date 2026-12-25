@@ -79,7 +79,6 @@ export interface ChatClient {
 	/** Stops event handling and resets all held data. */
 	stop: () => void;
 	getSnapshot: () => ChatSnapshot;
-	/** Subscribes to snapshot changes, for `useSyncExternalStore`. Returns an unsubscribe function. */
 	subscribe: (listener: () => void) => () => void;
 	refreshRooms: () => Promise<void>;
 	/** Fetches the room's history unless it is already loaded or loading. An observed room's held history is refetched instead of trusted: messages only reach an observer while the route surfacing the room keeps its subscription. */
@@ -168,7 +167,6 @@ export function createChatClient(deps: ChatClientDeps): ChatClient {
 		messagesByRoomId.set(roomId, messages);
 	};
 
-	/** Inserts a persisted message into a loaded history, replacing a pending send or older copy with the same `publicId`. */
 	const insertPersisted = (message: ChatMessageWithAuthor) => {
 		const existing = messagesByRoomId.get(message.roomId);
 		if (!existing) return;
@@ -720,7 +718,6 @@ export function createChatClient(deps: ChatClientDeps): ChatClient {
 	};
 }
 
-/** Persisted messages by id ascending, optimistic pending sends after them in send order. */
 function sortedMessages(messages: ClientChatMessage[]): ClientChatMessage[] {
 	const [persisted, pending] = R.partition(
 		messages,

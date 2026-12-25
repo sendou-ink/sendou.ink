@@ -745,7 +745,6 @@ function DayHeading(props: { posts: ScrimPost[] }) {
 	);
 }
 
-/** The posts grouped by the local day they start on, earliest day first. */
 function postsByDay(posts: ScrimPost[], timeZone: string | undefined) {
 	const grouped = R.groupBy(posts, (post) =>
 		format(databaseTimestampToDate(post.startsAt), "yyyy-MM-dd", {

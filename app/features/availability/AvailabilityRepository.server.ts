@@ -362,7 +362,6 @@ export function deleteWeeksStartedBefore(weekStartsAt: number) {
 		.executeTakeFirstOrThrow();
 }
 
-/** Deletes team events that ended before the given timestamp. */
 export function deleteTeamEventsEndedBefore(endsAt: number) {
 	return db
 		.deleteFrom("TeamEvent")

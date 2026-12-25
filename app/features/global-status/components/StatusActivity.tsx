@@ -55,7 +55,6 @@ const WAITING_STATES: GlobalStatusState[] = [
 	"LOBBY_WAITING",
 ];
 
-/** The user's ongoing SendouQ or tournament activity in the header. */
 export function StatusActivity() {
 	const { t } = useTranslation(["common"]);
 	const { status } = useGlobalStatus();
@@ -130,7 +129,6 @@ function StatusPanel(props: { status: GlobalStatus }) {
 	);
 }
 
-/** Where (LAN station) and when (estimated start) the tournament match is played. */
 function StatusMatchStation(props: { status: GlobalStatus }) {
 	const { t } = useTranslation(["common"]);
 	const startsIn = useStartsInText(() => props.status.eta);

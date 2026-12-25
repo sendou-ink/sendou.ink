@@ -39,7 +39,6 @@ export const validateImages = defineMutation(
 	},
 );
 
-/** Deletes an image that breaks the rules. */
 export const rejectImage = defineMutation(id, async (imageId) => {
 	requireRole("STAFF");
 

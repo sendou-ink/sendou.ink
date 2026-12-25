@@ -457,7 +457,6 @@ function itemGap(rects: Rect[], index: number, activeIndex: number) {
 	);
 }
 
-/** Scrolls the page while the pointer is near the top or bottom edge of the viewport. */
 function autoScrollDocument(pointer: () => Point, onScroll: () => void) {
 	let frame = requestAnimationFrame(function scroll() {
 		const edge = window.innerHeight * AUTO_SCROLL_EDGE_SHARE;

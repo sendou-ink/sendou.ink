@@ -3,7 +3,6 @@ import { children } from "solid-js";
 import type { LucideIcon } from "~/components/icons/lucide";
 import styles from "./Section.module.css";
 
-/** Card-like container used to group related content, with an optional header row of title, action and icon. */
 export function SendouSection(props: {
 	title?: string;
 	icon?: LucideIcon;

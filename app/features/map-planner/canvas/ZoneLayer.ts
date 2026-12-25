@@ -199,7 +199,6 @@ export function create({
 	};
 }
 
-/** Loads the image, settling once it has loaded (after `onLoad`) or failed to. */
 function loaded(image: HTMLImageElement, url: string, onLoad: () => void) {
 	return new Promise<void>((resolve) => {
 		image.onload = () => {

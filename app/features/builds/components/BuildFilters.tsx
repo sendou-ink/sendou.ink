@@ -51,7 +51,6 @@ interface BuildFiltersPagination {
 	setPage: (page: number) => void;
 }
 
-/** Build filters (mode, abilities & date, plus any `leadingFilters`) around the build results. */
 export function BuildFiltersLayout(props: {
 	values: BuildFilterValues;
 	onChange: (newValues: Partial<BuildFilterValues>) => void;
@@ -432,7 +431,6 @@ export function BuildDateFilter(props: {
 	);
 }
 
-/** Vertical list of `BuildFilterRadioOption`s. */
 export function BuildFilterRadioGroup(props: {
 	label: string;
 	children: JSX.Element;
@@ -444,7 +442,6 @@ export function BuildFilterRadioGroup(props: {
 	);
 }
 
-/** Radio styled like the other build filter options. */
 export function BuildFilterRadioOption(props: {
 	name: string;
 	checked: boolean;

@@ -35,7 +35,6 @@ interface MarkerNode {
 	image: Konva.Image;
 }
 
-/** Adds the markers to `parent`, drawing the editor's markers. */
 export function create({
 	parent,
 	editor,

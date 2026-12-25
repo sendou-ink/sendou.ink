@@ -19,7 +19,6 @@ export interface LobbyPlayerTableColumn<T> {
 	cell: (row: Accessor<T>) => JSX.Element;
 }
 
-/** The lobby's players a row each: their place, the host's actions for them, the player and the given columns. */
 export function LobbyPlayerTable<
 	T extends { user: Pick<CommonUser, "id" | "avatar" | "username"> },
 >(props: {

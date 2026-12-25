@@ -2,7 +2,6 @@ import * as R from "remeda";
 import { ChevronDown, ChevronUp } from "~/components/icons/lucide";
 import styles from "./SpDelta.module.css";
 
-/** SP change as a colored chevron (none for zero) and the size. */
 export function SpDelta(props: { diff: number }) {
 	const rounded = () => R.round(props.diff, 2);
 

@@ -96,7 +96,6 @@ async function setUp({
 	layer.setTeam(0);
 	await layer.ready();
 
-	/** The pixels the layer has drawn in a box of the stage around a point. */
 	const pixelsAround = ([x, y]: PlanDocument.Point, reach: number) => {
 		parent.draw();
 		const canvas = container.querySelector("canvas")!;

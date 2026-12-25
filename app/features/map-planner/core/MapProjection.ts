@@ -22,7 +22,6 @@ export interface Projection {
 	origin: Point;
 }
 
-/** Where the world position is drawn on the render. */
 export function toRender(projection: Projection, [x, y, z]: WorldPoint): Point {
 	const { turnedX, turnedZ } = turned(projection, x, z);
 	const tilt = radians(projection.tilt);

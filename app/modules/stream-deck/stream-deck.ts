@@ -96,7 +96,7 @@ export function webHid() {
 	return navigator.hid as WebHid;
 }
 
-/** The Stream Deck connected in this tab, for `useSyncExternalStore` with {@link subscribe}. */
+/** The Stream Deck connected in this tab, for `useExternalStore` with {@link subscribe}. */
 export function current() {
 	return state;
 }
@@ -190,7 +190,6 @@ export function fillKey(
 	});
 }
 
-/** Blanks every key while `connection` is still the connected deck. */
 export function clearKeys(connection: Connection) {
 	return serialized(async () => {
 		if (state.connection !== connection) return;

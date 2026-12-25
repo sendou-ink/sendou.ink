@@ -331,7 +331,6 @@ test.describe("Tournament bracket elimination", () => {
 	});
 });
 
-/** How many team slots the first round has and how many of its matches are byes. */
 async function firstRoundSlots(brackets: TournamentBracketsPage) {
 	const names = await brackets.firstRoundTeamNames();
 

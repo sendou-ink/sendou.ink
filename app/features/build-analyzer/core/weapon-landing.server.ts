@@ -19,7 +19,6 @@ export function landingWeapons() {
 		});
 }
 
-/** The logged in user's weapon pool as canonical weapon ids, empty when logged out. */
 export async function viewerWeaponPoolIds() {
 	const user = getUser();
 	if (!user) return [];

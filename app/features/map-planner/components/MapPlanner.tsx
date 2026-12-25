@@ -46,10 +46,7 @@ const LINK_ERROR_KEYS = {
 	unsupportedVersion: "plans:newerVersion",
 } as const;
 
-export function MapPlanner(props: {
-	/** Teams the viewer can share a map note with. */
-	noteTeams: NoteTeam[];
-}) {
+export function MapPlanner(props: { noteTeams: NoteTeam[] }) {
 	const { t } = useTranslation(["plans", "common"]);
 	const user = useUser();
 	const [, setLinkParams] = useSearchParamsTyped(plansSearchParams);

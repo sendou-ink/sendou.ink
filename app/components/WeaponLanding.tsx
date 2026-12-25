@@ -70,7 +70,6 @@ export function WeaponLanding<W extends WeaponLandingWeapon>(props: {
 	weapons: W[];
 	weaponPoolIds: MainWeaponId[];
 	weaponHref: (weaponId: MainWeaponId) => string;
-	/** Href of the current page with the `category` search param set to the given value */
 	categoryHref: (category: WeaponLandingCategory | null) => string;
 	/** Extra info shown after the sub & special of each weapon */
 	weaponSuffix?: (weapon: W) => JSX.Element;

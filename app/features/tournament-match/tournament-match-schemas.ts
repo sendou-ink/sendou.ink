@@ -25,7 +25,6 @@ const matchRefEntries = {
 	matchId: numericId,
 };
 
-/** The set a mutation of the match page acts on. */
 export const matchRefSchema = v.object(matchRefEntries);
 
 export const reportScoreSchema = v.object({
@@ -103,7 +102,6 @@ export const proposeLeagueTimesSchema = v.object({
 	}),
 });
 
-/** The organizer's final say on when the set is played. */
 export const organizerSetLeagueTimeSchema = v.object({
 	tournamentId: idConstant(),
 	matchId: idConstant(),

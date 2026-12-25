@@ -5,7 +5,6 @@ import { useTranslation } from "~/modules/i18n/useTranslation";
 import { openStreetMapUrl } from "~/utils/urls";
 import styles from "./VenueInfo.module.css";
 
-/** Where a LAN is held: venue name, address and a link to it on OpenStreetMap. */
 export function VenueInfo(props: {
 	/** Of the full width row the venue card sits in, e.g. `justify-center` to center it. */
 	class?: string;

@@ -7,7 +7,6 @@ import { PRESENCE_CHOICES } from "../presence-constants";
 import type { PresenceChoice } from "../presence-types";
 import styles from "./OwnPresencePicker.module.css";
 
-/** Radio list of the statuses the logged in user can pick, each with its dot and a short help line. */
 export function OwnPresencePicker(props: {
 	choice: PresenceChoice;
 	onPick: (choice: PresenceChoice) => void;

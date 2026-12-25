@@ -110,7 +110,6 @@ export function dateInTimezone(timestamp: number, timezone: string) {
 	return format(inTimezone(timestamp, timezone), "yyyy-MM-dd");
 }
 
-/** `HH:mm` of the timestamp in `timezone`. */
 export function timeInTimezone(timestamp: number, timezone: string) {
 	return format(inTimezone(timestamp, timezone), "HH:mm");
 }

@@ -244,7 +244,6 @@ function TeamPanel(props: { side: MatchSide }) {
 	);
 }
 
-/** No ink known gives no `style` attribute. */
 function inkStyle(ink: Parameters<typeof inkColorVars>[0]) {
 	const vars = inkColorVars(ink);
 

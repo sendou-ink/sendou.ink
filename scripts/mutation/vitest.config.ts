@@ -23,7 +23,6 @@ const experimental = {
 	fsModuleCachePath: run.moduleCacheDir,
 };
 
-/** Runs the test files in the order the runner listed them. */
 class ListedOrderSequencer extends BaseSequencer {
 	override async sort(files: TestSpecification[]) {
 		if (run.mode !== "mutant") return files;

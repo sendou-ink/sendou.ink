@@ -20,7 +20,6 @@ const styles = combineStyles(look, layout);
 
 /** What a scene set registers into the overlay: how it draws its scenes and the stinger over them, and its theme stylesheets. */
 export interface BroadcastSceneSet<State extends BroadcastState> {
-	/** Draws the scene of the view, `state[view].scene`. */
 	Scene: Component<{ state: State; view: BroadcastView }>;
 	/**
 	 * Covers the screen as a stinger Take plays, the scene underneath changing once it calls `onCovered`. Calls

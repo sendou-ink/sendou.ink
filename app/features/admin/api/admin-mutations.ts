@@ -125,7 +125,6 @@ export const claimPlaceholder = defineMutation(
 	},
 );
 
-/** Recomputes the members of the Plus server from the latest voting and leaderboard. */
 export const refreshPlusTiers = defineFormMutation(
 	refreshPlusTiersSchema,
 	async () => {
@@ -182,7 +181,6 @@ export const forcePatron = defineFormMutation(
 	},
 );
 
-/** Lets the user upload art. */
 export const giveArtist = defineFormMutation(
 	userActionSchema,
 	async ({ user: userId }) => {
@@ -197,7 +195,6 @@ export const giveArtist = defineFormMutation(
 	},
 );
 
-/** Lets the user add VoDs. */
 export const giveVideoAdder = defineFormMutation(
 	userActionSchema,
 	async ({ user: userId }) => {
@@ -215,7 +212,6 @@ export const giveVideoAdder = defineFormMutation(
 	},
 );
 
-/** Lets the user write map notes everyone sees. */
 export const givePublicMapNoteAdder = defineFormMutation(
 	userActionSchema,
 	async ({ user: userId }) => {
@@ -233,7 +229,6 @@ export const givePublicMapNoteAdder = defineFormMutation(
 	},
 );
 
-/** Lets the user create tournaments. */
 export const giveTournamentOrganizer = defineFormMutation(
 	userActionSchema,
 	async ({ user: userId }) => {
@@ -251,7 +246,6 @@ export const giveTournamentOrganizer = defineFormMutation(
 	},
 );
 
-/** Lets the user generate tokens of the public API. */
 export const giveApiAccess = defineFormMutation(
 	userActionSchema,
 	async ({ user: userId }) => {
@@ -319,7 +313,6 @@ export const banUser = defineFormMutation(
 	},
 );
 
-/** Ends the user's ban. */
 export const unbanUser = defineFormMutation(
 	userActionSchema,
 	async ({ user: userId }, { user }) => {

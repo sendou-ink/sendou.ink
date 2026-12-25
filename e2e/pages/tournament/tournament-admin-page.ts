@@ -135,7 +135,6 @@ export class TournamentAdminPage {
 		);
 	}
 
-	/** Checks a team in to a bracket that requires its own check-in. */
 	async checkTeamInToBracket(tournamentTeamId: number, bracketName: string) {
 		await this.openTeamActions(tournamentTeamId);
 		await waitForPOSTResponse(this.page, async () => {
@@ -148,7 +147,6 @@ export class TournamentAdminPage {
 		await this.adminTab("Brackets").click();
 	}
 
-	/** Drags a bracket of the Brackets tab's bracket order list onto another one's spot. */
 	async dragBracket({ from, to }: { from: string; to: string }) {
 		const handle = (name: string) =>
 			this.page.getByRole("button", { name: `${name} (drag to reorder)` });
@@ -168,7 +166,6 @@ export class TournamentAdminPage {
 		await submit(this.page);
 	}
 
-	/** Double clicks Save changes, returning how many requests that sent. */
 	async saveProgressionWithDoubleClick() {
 		let requestCount = 0;
 		const countRequest = (request: Request) => {
@@ -187,7 +184,6 @@ export class TournamentAdminPage {
 		return requestCount;
 	}
 
-	/** Resets a bracket from the admin Brackets tab, typing out its name to confirm. */
 	async resetBracket(bracketName: string) {
 		await this.adminTab("Brackets").click();
 		await this.page

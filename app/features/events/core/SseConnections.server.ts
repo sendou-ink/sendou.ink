@@ -16,17 +16,14 @@ export function register(connectionId: string, connection: SseConnection) {
 	connections.set(connectionId, connection);
 }
 
-/** Removes a closed SSE connection from the registry. */
 export function unregister(connectionId: string) {
 	connections.delete(connectionId);
 }
 
-/** Whether the connection is live and the user's own. */
 export function isOwnedBy(connectionId: string, userId: number): boolean {
 	return connections.get(connectionId)?.userId === userId;
 }
 
-/** Replaces the connection's topic set wholesale. Returns false when the user has no live connection with the given id. */
 export function replaceTopics(
 	connectionId: string,
 	userId: number,

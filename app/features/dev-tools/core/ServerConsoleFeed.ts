@@ -28,7 +28,7 @@ export function getSnapshot() {
 	return entries;
 }
 
-/** For `useSyncExternalStore`. Returns an unsubscribe function. */
+/** For `useExternalStore`. Returns an unsubscribe function. */
 export function subscribe(listener: () => void) {
 	listeners.add(listener);
 	return () => {

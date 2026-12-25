@@ -28,7 +28,6 @@ export function useTournament(): Accessor<Tournament> {
 	return tournament;
 }
 
-/** What the tournament layout shares with its child routes. */
 export interface TournamentLayoutContextValue {
 	bracketExpanded: Accessor<boolean>;
 	setBracketExpanded: (expanded: boolean) => void;
@@ -39,7 +38,6 @@ export interface TournamentLayoutContextValue {
 export const TournamentLayoutContext =
 	createContext<TournamentLayoutContextValue>();
 
-/** `bracketExpanded` is an accessor. */
 export function useBracketExpanded() {
 	const { bracketExpanded, setBracketExpanded } = useContext(
 		TournamentLayoutContext,

@@ -17,7 +17,6 @@ const CATCH_UP_MAX_JITTER_MS = 3_000;
 // a first connect slower than this was not part of page load, so what was published in between must be caught up on
 const LATE_FIRST_CONNECT_MS = 2_000;
 
-/** Keeps the shared SSE connection open while mounted and enabled. */
 export function useEventsConnection(enabled: Accessor<boolean>) {
 	createEffect(createMemo(enabled), (isEnabled) => {
 		if (!isEnabled) return;
@@ -27,7 +26,6 @@ export function useEventsConnection(enabled: Accessor<boolean>) {
 	});
 }
 
-/** Connection state of the shared SSE connection. */
 export function useEventsReadyState(): Accessor<EventsReadyState> {
 	return useExternalStore<EventsReadyState>(
 		eventsClient.subscribeToReadyState,
@@ -43,12 +41,10 @@ export function useEventsConnected(): Accessor<boolean> {
 	return createMemo(() => readyState() === "CONNECTED");
 }
 
-/** Calls `listener` for every server event received over the shared SSE connection. */
 export function useServerEventListener(listener: (event: ServerEvent) => void) {
 	onSettled(() => eventsClient.addEventListener(listener));
 }
 
-/** Subscribes the shared SSE connection to the topic while mounted and enabled. */
 export function useEventsTopic(
 	topic: Accessor<string>,
 	enabled: Accessor<boolean> = () => true,

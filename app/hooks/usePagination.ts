@@ -1,9 +1,5 @@
 import { type Accessor, createMemo, createSignal } from "solid-js";
 
-/**
- * Pages through a list held fully on the client. `items` and `pageSize` are accessors;
- * `pagesCount`, `currentPage`, `itemsToDisplay` and `everythingVisible` are returned as accessors.
- */
 export function usePagination<T>(options: {
 	items: Accessor<T[]>;
 	pageSize: Accessor<number>;

@@ -370,7 +370,6 @@ export function MatchBannerInfoBadge(
 	);
 }
 
-/** How many players voted for the map being played, listing them in a popover. Nothing when no one did. */
 export function MatchBannerVotersBadge(props: {
 	voters: Array<Pick<CommonUser, "id" | "username" | "avatar">>;
 }) {

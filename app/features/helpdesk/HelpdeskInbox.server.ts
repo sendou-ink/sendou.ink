@@ -118,7 +118,6 @@ export async function load({
 	return {
 		/** The status tab the posts are of, behind the search params while a new tab loads. */
 		status,
-		/** The category the posts are filtered by. */
 		category,
 		posts: posts.map(
 			({ chatRoomId, internalChatRoomId, authorPatronTier, ...post }) => ({
@@ -153,7 +152,6 @@ export async function chatRoomsOf({
 	return RouteChatRooms.resolve(user, selected?.chatRoomInputs ?? []);
 }
 
-/** How many posts of the site's helpdesk are open, whatever their category. */
 export async function openCountOfSite() {
 	const counts = await HelpdeskRepository.countAllForInboxByStatus({
 		tournamentId: null,
@@ -244,7 +242,6 @@ async function redirectToListOfPost({
 	throw redirect(inboxHref(url, { status, category, page, post: postId }));
 }
 
-/** The URL with the inbox's search params replaced by `values`, the other params kept. */
 function inboxHref(url: URL, values: InboxParams) {
 	const otherSearch = SearchParams.omitFromSearch(
 		helpdeskInboxSearchParams.keys,

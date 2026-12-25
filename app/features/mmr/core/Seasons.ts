@@ -108,10 +108,8 @@ export const list =
 				},
 			] as const);
 
-/** An item of `Seasons.list`. */
 export type ListItem = (typeof list)[number];
 
-/** The current season at `date` (default now), falling back to the previous one. */
 export function currentOrPrevious(date?: Date): ListItem | null {
 	const _currentSeason = current(date);
 	if (_currentSeason) return _currentSeason;
@@ -119,7 +117,6 @@ export function currentOrPrevious(date?: Date): ListItem | null {
 	return previous(date);
 }
 
-/** The previous season relative to `date` (default now). */
 export function previous(date = new Date()): ListItem | null {
 	let latestPreviousSeason: ListItem | null = null;
 	for (const season of list) {
@@ -141,7 +138,6 @@ export function isSeasonEndedOverridden() {
 	return seasonEndedOverride;
 }
 
-/** The ongoing season at `date` (default now), if any. */
 export function current(date?: Date): ListItem | null {
 	if (seasonEndedOverride && !date) return null;
 
@@ -156,7 +152,6 @@ export function current(date?: Date): ListItem | null {
 	return null;
 }
 
-/** The next upcoming season relative to `date` (default now), if any. */
 export function next(date = new Date()): ListItem | null {
 	for (const season of list) {
 		if (date < season.starts) return season;

@@ -31,7 +31,6 @@ export function defaultCount(modeCount: number) {
 	return DEFAULT_COUNT_BY_MODE_COUNT[modeCount - 1] ?? DEFAULT_COUNT_MANY_MODES;
 }
 
-/** Team pick settings for the given modes with the default count for each and the SendouQ pool. */
 export function defaultSettings(modes: ModeShort[]): TeamPickSettings {
 	const count = defaultCount(modes.length);
 
@@ -46,7 +45,6 @@ export function sortModes(modes: ModeShort[]) {
 	return modesShort.filter((mode) => modes.includes(mode));
 }
 
-/** Modes teams pick maps for. */
 export function pickedModes(teamPick: TeamPickSettings) {
 	return teamPick.modes.map((m) => m.mode);
 }

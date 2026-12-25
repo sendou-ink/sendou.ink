@@ -17,7 +17,6 @@ export interface ToastAnswer {
 	toast: ServerToast;
 }
 
-/** Whether a mutation answered with a toast. */
 export function isToastAnswer(answer: unknown): answer is ToastAnswer {
 	return typeof answer === "object" && answer !== null && "toast" in answer;
 }

@@ -61,7 +61,6 @@ export interface TowerLayer {
 	checkpointAt: (point: Point) => string | null;
 	/** Where the tower stands on the map, `null` when it is hidden, the map has no track or the mode isn't Tower Control. */
 	towerPoint: () => Point | null;
-	/** Whether a token dropped at a map point is dropped on the tower. */
 	isOnTower: (point: Point) => boolean;
 	/** Settles once the tower's icon has loaded, or failed to. */
 	ready: Promise<void>;

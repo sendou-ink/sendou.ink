@@ -92,7 +92,6 @@ export const ADMIN_NAV_ITEM = {
 	icon: "settings",
 } as const;
 
-/** Whether the nav menus list the staff only pages: to staff, and to everyone in development */
 export function showsStaffOnlyNavItems(
 	user: { roles: readonly string[] } | undefined,
 ) {

@@ -53,7 +53,6 @@ export interface DrawingLayer {
 	drawingsInBox: (box: PlanGeometry.Box) => string[];
 	/** The box around everything drawn, in map coordinates, `null` while there are no drawings. */
 	extent: () => PlanGeometry.Box | null;
-	/** Whether a point of the stage's container is on a resize handle. */
 	isOnHandle: (containerPoint: Point) => boolean;
 	/** Draws a drawing that isn't part of the plan yet on top of the others, `null` to stop. */
 	showPreview: (drawing: PlanDrawing | null) => void;

@@ -20,7 +20,6 @@ export class GlobalSearchDialog {
 			dialog: page.getByRole("dialog", { name: "Search" }),
 			input: page.getByPlaceholder("Search..."),
 			firstOption: page.getByRole("option").first(),
-			/** The site-wide navigation loading bar under the top nav. */
 			siteLoadingBar: page.locator("#nprogress .bar"),
 		};
 	}

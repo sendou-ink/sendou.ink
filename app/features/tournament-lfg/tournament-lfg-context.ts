@@ -11,7 +11,6 @@ interface LfgPageContextValue {
 	mutations: LfgPageMutations;
 }
 
-/** The `/to/:id/looking` page's data and mutations, for its components. */
 export const LfgPageContext = createContext<LfgPageContextValue>();
 
 /** Creates the mutations of {@link LfgPageContext}, in the page that outlives their callers. */

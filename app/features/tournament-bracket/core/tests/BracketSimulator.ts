@@ -78,7 +78,6 @@ export function initialState(scenario: Scenario): State {
 	};
 }
 
-/** The state as the app sees it. */
 export function tournamentOf(state: State): Tournament {
 	return testTournament({
 		data: state.data,
@@ -89,7 +88,6 @@ export function tournamentOf(state: State): Tournament {
 	});
 }
 
-/** Data of one started stage. */
 export function stageData(data: BracketData, stageId: number): BracketData {
 	return {
 		stage: data.stage.filter((stage) => stage.id === stageId),

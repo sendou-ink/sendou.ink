@@ -47,7 +47,6 @@ const imagesArray = v.pipe(
 /** Images attached to a request as data URLs, offered on every category's form. */
 const images = customField({ initialValue: [] }, imagesArray);
 
-/** Images added to an already filed post. */
 export const addPostImagesSchema = v.object({
 	postId: idConstant(),
 	images: customField(
@@ -201,7 +200,6 @@ const rulesQuestionSchema = v.object({
 	images,
 });
 
-/** Each category's request form, by category. */
 export const HELPDESK_REQUEST_SCHEMAS = {
 	REQUEST_ROLE: requestRoleSchema,
 	CHANGE_FRIEND_CODE: changeFriendCodeSchema,
@@ -221,7 +219,6 @@ export const HELPDESK_REQUEST_SCHEMAS = {
 	v.ObjectSchema<v.ObjectEntries, undefined>
 >;
 
-/** A request filed on the site helpdesk: one of its categories' forms. */
 // variant over union: it picks the form by `category`, so a failing field still comes back as that field's error
 export const newSitePostSchema = v.variant("category", [
 	requestRoleSchema,
@@ -234,7 +231,6 @@ export const newSitePostSchema = v.variant("category", [
 	banAppealSchema,
 ]);
 
-/** A request filed on a tournament's helpdesk: one of its categories' forms. */
 export const newTournamentPostSchema = v.variant("category", [
 	addPlayerSchema,
 	removePlayerSchema,
@@ -258,7 +254,6 @@ export const createTournamentPostSchema = v.variant("category", [
 	withTournamentId(otherSchema),
 ]);
 
-/** A handler adding a user to the post's thread. */
 export const addParticipantSchema = v.object({
 	postId: idConstant(),
 	userId: userSearch({
@@ -280,14 +275,12 @@ export const setPostEscalatedSchema = v.object({
 	isEscalated: v.boolean(),
 });
 
-/** A category's form as it is submitted on a tournament's helpdesk. */
 export function withTournamentId<TEntries extends v.ObjectEntries>(schema: {
 	readonly entries: TEntries;
 }) {
 	return v.object({ ...schema.entries, tournamentId: idConstant() });
 }
 
-/** Reduces a pasted link of a player page to the player's id, keeping anything else as typed. */
 function pastedXRankPlayerUrlToId(value: string) {
 	return value.match(/\/xsearch\/player\/(\d+)/)?.[1] ?? value.trim();
 }

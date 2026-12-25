@@ -143,7 +143,6 @@ class SendouQClass {
 		return this.groups.find((group) => group.id === groupId);
 	}
 
-	/** A group by its invite code. */
 	findGroupByInviteCode(inviteCode: string) {
 		return this.groups.find((group) => group.inviteCode === inviteCode);
 	}

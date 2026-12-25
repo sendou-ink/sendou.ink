@@ -23,7 +23,6 @@ type Week = Parameters<typeof mutations.saveWeek>[0];
 const saveWeek = (week: Week, { user }: { user: "regular" }) =>
 	callMutation(() => mutations.saveWeek(week), { user });
 
-/** A rejected week's error toast. */
 const saveWeekError = (week: Week) =>
 	saveWeek(week, { user: "regular" }).then(
 		() => {

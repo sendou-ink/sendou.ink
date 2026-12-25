@@ -1531,7 +1531,6 @@ function selectParam<const Value extends string>(
 	return { kind: "select", label, options, default: defaultValue };
 }
 
-/** The parameter values, or a message saying which one is wrong. */
 function resolveParams(
 	specs: Record<string, ParamSpec>,
 	rawParams: Record<string, unknown>,
@@ -1620,7 +1619,6 @@ async function registerTeams(
 	return teams;
 }
 
-/** Full rosters of fresh users, one per team. */
 async function freshTeamRosters(count: number) {
 	const rosters: number[][] = [];
 	for (let teamNth = 1; teamNth <= count; teamNth++) {

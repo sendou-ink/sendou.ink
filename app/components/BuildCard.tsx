@@ -67,7 +67,6 @@ export interface BuildCardProps {
 		Partial<Pick<BuildGraphicOwner, "customUrl" | "avatar">>;
 	/** false when the page already shows the owner (e.g. their own builds page) */
 	showOwner?: boolean;
-	/** Shown at the end of the owner row */
 	ownerAction?: JSX.Element;
 	/** Shows the edit and delete buttons, `onDelete` running once the deletion is confirmed */
 	canEdit?: boolean;

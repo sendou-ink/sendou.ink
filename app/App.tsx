@@ -425,7 +425,6 @@ function useCustomThemeVars() {
 			if (!customTheme) continue;
 
 			for (const [key, value] of Object.entries(customTheme)) {
-				// Skips size and border variables for themes that arent the user's own
 				if (!isOwn && (key.includes("--_size") || key.includes("--_border")))
 					continue;
 				if (value === null) continue;

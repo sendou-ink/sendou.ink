@@ -12,7 +12,6 @@ const LOW_SAMPLE_MAPS_COUNT = 5;
 /** How much the distance from an even win rate is stretched on the bar, so typical differences stay visible. */
 const BAR_STRETCH = 2;
 
-/** Maps won and lost by a player on one stage of a mode. */
 export type MapResult = {
 	mode: ModeShort;
 	stageId: StageId;
@@ -20,13 +19,11 @@ export type MapResult = {
 	losses: number;
 };
 
-/** A record of maps won and lost. */
 export type WinLoss = Pick<MapResult, "wins" | "losses">;
 
 /** How stages are ordered in the picker: as listed, best win rate first or worst first. */
 export type SortOrder = "DEFAULT" | "BEST" | "WORST";
 
-/** Sums the records of a mode, or of one stage in it when `stageId` is given. */
 export function record(
 	results: MapResult[],
 	{ mode, stageId }: { mode: ModeShort; stageId?: StageId },
@@ -52,7 +49,6 @@ export function rate({ wins, losses }: WinLoss): number | null {
 	return wins / total;
 }
 
-/** Whether too few maps were played for the win rate to mean much. */
 export function isLowSample({ wins, losses }: WinLoss) {
 	return wins + losses < LOW_SAMPLE_MAPS_COUNT;
 }

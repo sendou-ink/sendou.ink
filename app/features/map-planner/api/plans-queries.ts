@@ -8,7 +8,6 @@ import * as MapCutout from "../core/MapCutout";
 import * as PlanMap from "../core/PlanMap";
 import { readCallouts, readCutoutSettings } from "../plans-map-files.server";
 
-/** Teams the viewer can share a map note with, none when logged out. */
 export const mapNoteTeams = query(async () => {
 	"use server";
 

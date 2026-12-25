@@ -87,7 +87,6 @@ export function GroupCard(props: {
 	hideWeapons?: SqlBool;
 	hideNote?: boolean;
 	ownGroup?: SQOwnGroup;
-	/** Members the viewer can kick out of the group. */
 	kickableUserIds?: number[];
 }) {
 	const { t } = useTranslation(["q"]);

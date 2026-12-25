@@ -298,7 +298,6 @@ function TournamentBracketsView(props: {
 
 /** Location state accepted by the brackets page (e.g. from the match page's "Back to bracket" link). */
 export interface BracketsPageState {
-	/** If set, the referenced match is scrolled into view on load. */
 	scrollToMatchId?: number;
 }
 

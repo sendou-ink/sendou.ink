@@ -25,7 +25,6 @@ export interface SendouCalendarProps {
 	value: Date | null;
 	onChange: (date: Date) => void;
 	class?: string;
-	/** Selecting a day selects (and highlights) its whole week. */
 	weekSelection?: boolean;
 	firstDayOfWeek?: "sun" | "mon";
 }
@@ -89,7 +88,6 @@ export function SendouCalendar(props: SendouCalendarProps) {
 		moveFocusTo(target);
 	};
 
-	// the one day reachable with Tab: the focused day in this month, else the selection, else the first
 	const tabStop = createMemo(() => {
 		const focused = focusedDate();
 		const month = viewMonth();

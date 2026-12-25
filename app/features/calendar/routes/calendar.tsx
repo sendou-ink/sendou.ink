@@ -225,7 +225,6 @@ function CalendarDatePicker(props: { dayMonthYear: DayMonthYear }) {
 	);
 }
 
-/** Href to another day, carrying the current filter search params over unchanged. */
 function useCalendarDayHref() {
 	const [params] = useSearchParamsTyped(calendarSearchParams);
 

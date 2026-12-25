@@ -100,7 +100,6 @@ export function useSwipeablePanes(options: {
 		});
 		resizeObserver.observe(element);
 
-		// panes coming and going
 		const mutationObserver = new MutationObserver(() =>
 			alignIfChanged(options.selectedKey()),
 		);

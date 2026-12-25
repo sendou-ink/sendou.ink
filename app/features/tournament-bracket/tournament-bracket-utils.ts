@@ -74,7 +74,6 @@ export function startedBracketChannels(tournament: Tournament) {
 		});
 }
 
-/** Single or double elimination. */
 export const isEliminationType = (
 	type: Tables["TournamentStage"]["type"],
 ): type is "single_elimination" | "double_elimination" =>

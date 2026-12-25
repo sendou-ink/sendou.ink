@@ -35,7 +35,6 @@ export async function findByInviteCode(inviteCode: string) {
 	return association ? withPermissions(association) : undefined;
 }
 
-/** The associations the user is a member of, with their members. */
 export async function findAllWithMembersByUserId(userId: number) {
 	const associations = await db
 		.selectFrom("AssociationMember")
@@ -51,7 +50,6 @@ export async function findAllWithMembersByUserId(userId: number) {
 	return associations.map(withPermissions);
 }
 
-/** The ids and names of the associations the user is a member of. */
 export function findAllByMemberUserId(userId: number) {
 	return db
 		.selectFrom("AssociationMember")

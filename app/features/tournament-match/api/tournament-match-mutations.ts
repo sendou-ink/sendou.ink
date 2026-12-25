@@ -769,7 +769,6 @@ export const reportWeapon = defineMutation(
 		}),
 );
 
-/** Takes back the weapon the viewer reported for a map of the set. */
 export const undoWeaponReport = defineMutation(
 	undoWeaponReportSchema,
 	async (input, { user }) =>

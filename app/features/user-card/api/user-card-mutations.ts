@@ -73,7 +73,6 @@ export const updateUserCard = defineFormMutation(
 	},
 );
 
-/** Saves the viewer's private note on a user, deleting it when it says nothing (no text, neutral). */
 export const saveUserCardNote = defineFormMutation(
 	userCardNoteSaveSchema,
 	async (values) => {
@@ -91,7 +90,6 @@ export const saveUserCardNote = defineFormMutation(
 	},
 );
 
-/** Deletes the viewer's private note on the user. */
 export const deleteUserCardNote = defineMutation(id, async (targetUserId) => {
 	await PrivateUserNoteRepository.deleteOwnNoteById(targetUserId);
 

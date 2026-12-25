@@ -53,11 +53,9 @@ const STATUS_CHIPS: Array<{ status: HelpdeskPostStatus; icon: LucideIcon }> = [
  */
 export function HelpdeskInbox(props: {
 	inbox: InboxData;
-	/** The helpdesk's categories, for the filter. */
 	categories: readonly HelpdeskCategory[];
 	/** List items shown above the open posts while no category is picked, counted as open, e.g. a tournament's TO requests. */
 	pinned?: JSX.Element;
-	/** How many items `pinned` has. */
 	pinnedCount?: number;
 }) {
 	const { t } = useTranslation(["helpdesk"]);

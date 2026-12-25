@@ -218,7 +218,6 @@ export function decodeParam<T>(def: ParamDef<T>, values: string[]): T {
 	return decoded;
 }
 
-/** Encodes to URL values; empty (param absent) for the default. */
 export function encodeParam<T>(
 	def: ParamDef<T>,
 	value: T,

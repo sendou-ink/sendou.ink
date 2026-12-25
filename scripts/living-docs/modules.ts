@@ -128,7 +128,6 @@ export function featureModulePaths(featureDir: string) {
 		.map((name) => `${coreDir}/${name}`);
 }
 
-/** Documentation of a Module.ts file: its overview, exports with their JSDoc and where they are used. */
 export function documentModule(
 	modulePath: string,
 	sourceFiles: string[],

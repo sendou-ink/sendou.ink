@@ -354,7 +354,6 @@ export function useServerRevalidationEvents(userId: Accessor<number>) {
 	});
 }
 
-/** Holds broadcast revalidations while any mutation is in flight. */
 export function useHoldRevalidationsDuringSubmissions() {
 	const isSubmitting = createMemo(() => pendingMutations() > 0);
 
@@ -365,7 +364,6 @@ export function useHoldRevalidationsDuringSubmissions() {
 	});
 }
 
-/** Whether the user is paying attention to this tab right now, `false` on the server and the hydration render. */
 export function useIsAttending(): Accessor<boolean> {
 	return useExternalStore(
 		Attention.tracker.subscribe,

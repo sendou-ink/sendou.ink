@@ -26,13 +26,11 @@ import * as ThemeSettings from "../core/ThemeSettings";
 import { Choice } from "./Choice";
 import styles from "./ThemeEditor.module.css";
 
-/** A theme as the designer saves it: the settings set in its form and the custom CSS. */
 export interface Theme {
 	css: string;
 	variables: ThemeSettings.ThemeVariables;
 }
 
-/** A ready-made theme the editor loads in place of what is being edited. */
 export interface ThemePreset extends Theme {
 	key: string;
 	label: string;

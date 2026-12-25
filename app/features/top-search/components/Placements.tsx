@@ -19,7 +19,6 @@ import type * as XRankPlacementRepository from "../XRankPlacementRepository.serv
 import { DivisionImage } from "./DivisionImage";
 import styles from "./Placements.module.css";
 
-/** One month's leaderboard: rank, weapon, name and power, each row linking to the player's placements. */
 export function LeaderboardPlacementsTable(props: {
 	placements: Array<XRankPlacementRepository.FindMonthPlacement>;
 }) {
@@ -44,7 +43,6 @@ export function LeaderboardPlacementsTable(props: {
 	);
 }
 
-/** One player's placements: division, mode and season of each, each row linking to its leaderboard. */
 export function PlayerPlacementsTable(props: {
 	placements: Array<XRankPlacementRepository.FindPlacement>;
 }) {

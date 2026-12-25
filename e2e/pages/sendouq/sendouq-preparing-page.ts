@@ -37,7 +37,6 @@ export class SendouQPreparingPage {
 		return code;
 	}
 
-	/** Adds the first friend the quick add dropdown offers to the group. */
 	async addFirstFriend() {
 		await this.locators.friendSelect.selectOption({ index: 1 });
 		await expect(this.locators.addFriendButton).toBeEnabled();

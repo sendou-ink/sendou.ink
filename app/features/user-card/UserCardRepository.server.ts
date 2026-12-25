@@ -43,7 +43,6 @@ export async function findAllByUserIds({
 	includeHiddenStats = false,
 }: {
 	userIds: Array<number>;
-	/** Opt-in fields skipped from the query by default. */
 	include?: { friendCode?: boolean };
 	/** Keep hidden stats in `stats`; only the edit page opts in, so hidden values never reach a viewer. */
 	includeHiddenStats?: boolean;
@@ -79,7 +78,6 @@ export async function findAllByUserIdsCached({
 	include,
 }: {
 	userIds: Array<number>;
-	/** Opt-in fields skipped from the query by default. */
 	include?: { friendCode?: boolean };
 }): Promise<{ userCards: UserCardsById }> {
 	if (ServerConfig.disableCache) return findAllByUserIds({ userIds, include });
@@ -149,7 +147,6 @@ export async function findRosterFieldsByUserIds({
 	});
 }
 
-/** Drops every cached card. */
 export function clearUserCardCache() {
 	cardCache.clear();
 }

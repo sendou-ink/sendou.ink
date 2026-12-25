@@ -121,7 +121,6 @@ export function ejectLeaversFromCalls({
 }
 
 interface Effects {
-	/** Users whose chat rooms may have changed */
 	roomsChangedUserIds: Set<number>;
 	notifications: Array<Parameters<typeof notify>[0]>;
 	listingChanged: boolean;

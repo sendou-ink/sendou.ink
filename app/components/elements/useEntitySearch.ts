@@ -26,7 +26,6 @@ interface UseEntitySearchArgs<TItem extends { id: number }, TData> {
 	onChange?: (item: TItem | null) => void;
 }
 
-/** `filterText`, `items` and `selectedKey` are accessors. */
 export interface EntitySearch<TItem extends { id: number }> {
 	filterText: Accessor<string>;
 	setFilterText: (text: string) => void;
@@ -43,7 +42,6 @@ export function useEntitySearch<TItem extends { id: number }, TData>(
 	const [filterText, setFilterText] = createSignal("");
 	// a memo, so that the initial item refetched with the same id keeps the user's pick
 	const initialSelectedId = createMemo(() => args.initialSelectedId?.());
-	// a new preselected id selects it, its removal keeps the current selection
 	const [selectedKey, setSelectedKey] = createSignal<number | null>((prev) => {
 		const id = initialSelectedId();
 		return typeof id === "number" ? id : (prev ?? null);

@@ -98,7 +98,6 @@ export function GlobalStatusPreviewProvider(props: {
 	);
 }
 
-/** The user's current SendouQ/tournament status shown in the app header; `status` is an accessor. */
 export function useGlobalStatus() {
 	return useContext(GlobalStatusContext);
 }

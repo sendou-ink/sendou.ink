@@ -99,7 +99,6 @@ export function create({
 		drawn.set(objective, marks);
 		return marks;
 	};
-	/** The mark of a kind whose ring a map point is in. */
 	const reachedMark = (kind: PlanMap.MapMark["kind"], [x, y]: Point) =>
 		map?.marks.findIndex((mark) => {
 			if (mark.kind !== kind || hiddenKinds.has(kind)) return false;

@@ -22,7 +22,6 @@ const queuedStatus = (expiresInMs: number): GlobalStatus => ({
 	expiresAt: Date.now() + expiresInMs,
 });
 
-/** Runs the fake clock forward and applies the updates it caused. */
 const advanceTimers = async (ms: number) => {
 	await vi.advanceTimersByTimeAsync(ms);
 	flush();

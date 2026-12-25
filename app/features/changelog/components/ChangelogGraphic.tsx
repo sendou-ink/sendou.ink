@@ -103,7 +103,6 @@ function LongFeature(props: { entry: ChangelogGraphicEntry }) {
 	);
 }
 
-/** Renders the `**bold**` markdown of a bullet. */
 function BulletText(props: { text: string }) {
 	return (
 		<>

@@ -17,7 +17,6 @@ import {
 	translateLanguageSearchParamsSchema,
 } from "../translate-search-params";
 
-/** The languages of `/translate`, each with how much of the site is translated to it. */
 export const translatableLanguages = query(async () => {
 	"use server";
 

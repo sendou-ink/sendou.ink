@@ -28,7 +28,6 @@ const TEAM_KEY_PREFIX = "TEAM-";
 /** The texts being written for a plan's tabs, by tab id. */
 export type NoteTexts = Record<string, string>;
 
-/** A team the note can be shared with. */
 export interface NoteTeam {
 	id: number;
 	name: string;
@@ -42,7 +41,6 @@ export function NotePanel(props: {
 	editor: PlanEditor;
 	texts: NoteTexts;
 	onTextsChange: (texts: NoteTexts) => void;
-	/** Teams the viewer is a member of. */
 	teams: NoteTeam[];
 	saving: MapNoteSaving;
 	onClose: () => void;

@@ -656,7 +656,6 @@ function isCheckInBracket(bracket: BracketMeta) {
 	return bracket.requiresCheckIn;
 }
 
-/** Is the team going to play (or pending check-in) in this bracket? */
 function isTeamInBracket(bracket: BracketMeta, teamId: number) {
 	return Boolean(
 		bracket.previewSeeding?.includes(teamId) ||
@@ -664,7 +663,6 @@ function isTeamInBracket(bracket: BracketMeta, teamId: number) {
 	);
 }
 
-/** Check-in brackets the given team is a participant of. */
 function checkInBracketsForTeam(
 	tournament: Tournament,
 	team: TournamentTeamFull,
@@ -674,7 +672,6 @@ function checkInBracketsForTeam(
 	);
 }
 
-/** The event and the team's check-in brackets paired with its status in each. */
 function checkInScopes(tournament: Tournament, team: TournamentTeamFull) {
 	return [
 		{ label: "Event", checkedIn: isTournamentCheckedIn(team) },

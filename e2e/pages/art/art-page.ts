@@ -24,7 +24,6 @@ export class ArtPage {
 		await navigate({ page: this.page, url: artPage() });
 	}
 
-	/** Each art's link to the page of the artist who made it. */
 	artistLink(username: string) {
 		return this.page.getByRole("link", { name: username });
 	}
@@ -34,7 +33,6 @@ export class ArtPage {
 		await this.locators.showcaseTab.click();
 	}
 
-	/** Narrows the showcase down to the art having the tag. */
 	async filterByTag(tag: string) {
 		await this.locators.tagSelect.click();
 		await this.page.getByRole("option", { name: tag, exact: true }).click();
@@ -44,7 +42,6 @@ export class ArtPage {
 		await this.locators.clearTagFilterButton.click();
 	}
 
-	/** Shows only the art of artists taking commissions, or everyone's again. */
 	async showCommissionsOpenOnly(isOn: boolean) {
 		await setSwitch(this.locators.commissionsOpenSwitch, isOn);
 	}

@@ -20,7 +20,6 @@ import styles from "./NotificationPopover.module.css";
 
 export type LoaderNotification = NonNullable<NotificationsData>[number];
 
-/** The bell's notifications: `notifications`, `unseenIds` and `showUnseenDot` are accessors. */
 export function useNotifications() {
 	const { notifications } = useNotificationsData();
 

@@ -51,7 +51,6 @@ export type LFGGroupMember = {
 	plusTier: number | null;
 };
 
-/** A group in the queue. */
 export type LFGGroup = {
 	id: number;
 	isPlaceholder: boolean;

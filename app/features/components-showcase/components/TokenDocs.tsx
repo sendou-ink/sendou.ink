@@ -23,7 +23,6 @@ export function DocSection(props: { title: string; children: JSX.Element }) {
 	);
 }
 
-/** A token's name, with a swatch of it when it is a color */
 export function TokenName(props: { token: string }) {
 	return (
 		<span class={styles.tokenName}>

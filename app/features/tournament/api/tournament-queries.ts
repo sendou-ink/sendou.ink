@@ -271,7 +271,6 @@ export const tournamentRegistration = query(async (tournamentId: string) => {
 	};
 }, "tournamentRegistration");
 
-/** The rules page's rules written by the organizer. */
 export const tournamentRules = query(async (tournamentId: string) => {
 	"use server";
 

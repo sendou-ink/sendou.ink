@@ -9,7 +9,6 @@ type InsertMatchSkills = Pick<
 	"groupMatchId" | "identifier" | "mu" | "season" | "sigma" | "userId"
 >[];
 
-/** Inserts the new skill rows resulting from a match. */
 export async function insertMatchSkills(
 	skills: InsertMatchSkills,
 	trx?: Transaction<DB>,

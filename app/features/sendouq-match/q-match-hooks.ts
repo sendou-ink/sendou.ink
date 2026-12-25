@@ -11,12 +11,10 @@ export const SendouQMatchContext = createContext<Store<SendouQMatchData>>();
 export const SendouQMatchReportedWeaponsContext =
 	createContext<Accessor<SendouQMatchReportedWeapons>>();
 
-/** The match of the SendouQ match page, a store. */
 export function useSendouQMatch() {
 	return useContext(SendouQMatchContext);
 }
 
-/** The weapons reported for the match of the SendouQ match page, an accessor. */
 export function useSendouQMatchReportedWeapons() {
 	return useContext(SendouQMatchReportedWeaponsContext);
 }

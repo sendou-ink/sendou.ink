@@ -232,7 +232,6 @@ function mostCommonLayout(builds: [NewestBuild, ...NewestBuild[]]) {
 		.abilities;
 }
 
-/** Modes more than half of the builds are marked for. */
 function frequentModes(builds: NewestBuild[]) {
 	return modesShort.filter(
 		(mode) =>

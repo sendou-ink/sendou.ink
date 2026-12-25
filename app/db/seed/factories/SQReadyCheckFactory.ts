@@ -4,7 +4,6 @@ import { defineFactory } from "../core/defineFactory";
 type InsertArgs = Parameters<typeof SQGroupRepository.insertReadyCheck>[0];
 
 type Options = {
-	/** Members who confirm they are ready right after the check starts. */
 	confirmedByUserIds?: number[];
 };
 

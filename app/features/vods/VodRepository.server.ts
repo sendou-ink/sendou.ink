@@ -74,7 +74,6 @@ export async function findVods({
 	}));
 }
 
-/** How many vods match the filters. */
 export async function countVods(filters: VodFilters) {
 	const result = await db
 		.selectFrom(filteredVideoIds(filters).as("filtered"))

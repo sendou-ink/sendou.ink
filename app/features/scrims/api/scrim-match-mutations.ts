@@ -170,7 +170,6 @@ export const submitMapList = defineFormMutation(
 	},
 );
 
-/** Removes the viewer's side's map list. */
 export const removeMapList = defineMutation(
 	id,
 	async (scrimPostId, { user }) => {
@@ -306,7 +305,6 @@ async function loadMapByMapContext({
 	return { viewerSide, maps, mapLists };
 }
 
-/** What a change to the maps answers with: the maps refreshed, and the other side's pages told through its chat room. */
 function mapByMapChanged(post: ScrimPost) {
 	broadcastRevalidate(post);
 

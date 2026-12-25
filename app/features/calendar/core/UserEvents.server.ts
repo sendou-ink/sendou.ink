@@ -132,7 +132,6 @@ function sortByStart(events: Array<SidebarEvent>) {
 	return events.sort((a, b) => a.startsAt - b.startsAt);
 }
 
-/** Ongoing team events and those starting within two weeks. */
 function findUpcomingTeamEvents(userId: number) {
 	const now = new Date();
 

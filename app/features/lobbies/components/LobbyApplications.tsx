@@ -10,7 +10,6 @@ import { useLobbyView } from "../lobbies-hooks";
 import styles from "./LobbyApplications.module.css";
 import { LobbyPlayer } from "./LobbyPlayer";
 
-/** The host's pending applications to the lobby, each accepted (signing the applicant up) or declined. */
 export function LobbyApplications() {
 	const { t } = useTranslation(["lobbies", "common"]);
 	const { data, lobbyRef } = useLobbyView();

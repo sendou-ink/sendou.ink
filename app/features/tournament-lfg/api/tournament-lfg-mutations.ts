@@ -149,7 +149,6 @@ export const likeGroup = defineMutation(
 		}),
 );
 
-/** Takes back the user's group's invitation of the target group. */
 export const unlikeGroup = defineMutation(
 	targetGroupSchema,
 	async (input, { user }) =>
@@ -303,7 +302,6 @@ export const removeManager = defineMutation(
 	async (input, { user }) => updateMemberRole({ input, user, role: "REGULAR" }),
 );
 
-/** Saves the note of the user's own group. */
 export const updateGroupNote = defineFormMutation(
 	updateGroupFormSchema,
 	async (values, { user }) =>
@@ -363,7 +361,6 @@ export const leaveGroup = defineMutation(
 		}),
 );
 
-/** Takes the group of the given user out of the queue, by an organizer. */
 export const deleteGroup = defineMutation(
 	targetUserSchema,
 	async (input, { user }) =>
@@ -456,7 +453,6 @@ export const addSubForUser = defineFormMutation(
 		}),
 );
 
-/** Deletes a sub post, the user's own or, by an organizer, anyone's. */
 export const deleteSub = defineMutation(
 	targetUserSchema,
 	async (input, { user }) =>

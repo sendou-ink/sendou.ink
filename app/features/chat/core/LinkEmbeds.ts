@@ -52,7 +52,6 @@ type LocalTarget = Extract<Target, { type: "build" }>;
 /** A target whose card data comes from the server. */
 export type RemoteTarget = Exclude<Target, LocalTarget>;
 
-/** One card of a message. */
 export interface MessageEmbed {
 	target: Target;
 	/** The site path the link pointed to, where the card leads. */
@@ -163,7 +162,6 @@ export function targetOf(path: string): Target | null {
 	}
 }
 
-/** Whether a target's card needs data from the server. */
 export function isRemote(target: Target): target is RemoteTarget {
 	return target.type !== "build";
 }

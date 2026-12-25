@@ -144,7 +144,6 @@ export function decompressTrophyModel(modelBase64: string) {
 	return decompressed;
 }
 
-/** `hasAgreedToTerms` is an accessor. */
 export function useTrophyTermsAgreement() {
 	const [hasAgreedToTerms, setHasAgreedToTerms] = usePersistedState(
 		trophyTermsAgreedPersisted,

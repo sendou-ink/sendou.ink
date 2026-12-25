@@ -3,7 +3,6 @@ import { translateLanguageSearchParams } from "~/features/translate/translate-se
 import { translatePage } from "~/utils/urls";
 import { navigate } from "../../helpers/playwright";
 
-/** `/translate/:language` */
 export class TranslateLanguagePage {
 	private readonly page: Page;
 	readonly locators;

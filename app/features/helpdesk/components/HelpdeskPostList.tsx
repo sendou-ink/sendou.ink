@@ -22,7 +22,6 @@ interface ListedPost {
 	outcome: HelpdeskOutcome | null;
 }
 
-/** A requester's posts, open ones and past ones under their own headings. */
 export function HelpdeskPostList(props: { posts: ListedPost[] }) {
 	const { t } = useTranslation(["helpdesk"]);
 

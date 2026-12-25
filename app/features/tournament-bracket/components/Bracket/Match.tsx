@@ -47,11 +47,8 @@ interface MatchProps {
 	lineType?: LineType;
 	lineVerticalExtend?: number;
 	spoilerCensor?: "full" | "score-only";
-	/** Brackets the teams leaving the bracket from this match continue to. */
 	exitDestinations?: MatchExitDestinations;
-	/** Groups of the destination brackets the teams leaving from this match landed in. */
 	exitGroups?: MatchExitGroups;
-	/** The viewer's team, highlighted in the matches it plays. */
 	ownTeamId?: number | null;
 }
 
@@ -476,7 +473,6 @@ function MatchRow(props: MatchProps & { side: 1 | 2 }) {
 							(showAvatar() || isBigSeedNumber()) &&
 								!(showAvatar() && isBigSeedNumber()),
 						),
-						// both
 						[styles.matchTeamNameNarrowest]: Boolean(
 							showAvatar() && isBigSeedNumber(),
 						),

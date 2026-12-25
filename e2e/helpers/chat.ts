@@ -5,7 +5,6 @@ import { expect } from "./playwright";
 /** A first connect of the event stream slower than this counts as late, see `LATE_FIRST_CONNECT_MS` of `events-hooks.ts`. */
 const LATE_FIRST_CONNECT_MS = 2_000;
 
-/** The rooms the API lists for whoever the page is logged in as. */
 export async function fetchChatRooms(page: Page) {
 	const response = await page.request.get(CHAT_ROOMS_DATA_ROUTE);
 	expect(response.ok()).toBe(true);

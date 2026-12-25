@@ -43,7 +43,6 @@ const countPlusTierMembers = (tier = 1) =>
 		.executeTakeFirstOrThrow()
 		.then((row) => row.count);
 
-/** Ranks the given users, the first of them topping the leaderboard. */
 const createLeaderboard = (userIds: number[]) =>
 	SkillFactory.createMany(
 		userIds.length,
@@ -51,7 +50,6 @@ const createLeaderboard = (userIds: number[]) =>
 		{ matchesCount: MATCHES_COUNT_NEEDED_FOR_LEADERBOARD },
 	);
 
-/** Marks a user as skipping the plus server for the given season. */
 const skipPlusForSeason = (userId: number, seasonNth: number) =>
 	// the app only ever reads the column; the one thing that sets it is
 	// `scripts/skip-plus.ts`, itself a raw update with no repository function behind it

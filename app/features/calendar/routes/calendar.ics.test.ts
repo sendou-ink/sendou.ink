@@ -9,7 +9,6 @@ import * as CalendarEvent from "../core/CalendarEvent";
 import { GET } from "./calendar.ics";
 
 const DAY = 24 * 60 * 60;
-/** How far ahead the feed lists events. */
 const FEED_DAYS = 14;
 
 const users = UserFactory.pool();

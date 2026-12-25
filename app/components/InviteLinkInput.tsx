@@ -6,12 +6,7 @@ import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import styles from "./InviteLinkInput.module.css";
 
-/** A labeled read-only invite link with a copy to clipboard button. */
-export function InviteLinkInput(props: {
-	link: string;
-	/** Overrides the default "Invite link" label. */
-	label?: string;
-}) {
+export function InviteLinkInput(props: { link: string; label?: string }) {
 	const { t } = useTranslation(["common"]);
 	const id = createUniqueId();
 	const { copyToClipboard, copySuccess } = useCopyToClipboard();

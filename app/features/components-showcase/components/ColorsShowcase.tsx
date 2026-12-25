@@ -363,7 +363,6 @@ const REFERENCE = [
 	},
 ] as const;
 
-/** Live documentation of the color tokens of `app/styles/vars.css`, a page of the components showcase. */
 export function ColorsShowcase() {
 	const [scheme, setScheme] = createSignal<Scheme>("current");
 

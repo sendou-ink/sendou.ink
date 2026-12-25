@@ -52,7 +52,6 @@ const SCOPE_LABEL_KEYS = {
 	drawings: "plans:hotkeys.withDrawings",
 } as const;
 
-/** The cheat sheet of every hotkey of the planner, by group, read from the hotkey table. */
 export function HotkeySheet(props: { onClose: () => void }) {
 	const { t } = useTranslation(["plans", "common"]);
 	const isMac = Hotkeys.isMac();

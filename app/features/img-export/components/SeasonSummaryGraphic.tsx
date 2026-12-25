@@ -77,7 +77,6 @@ export interface SeasonSummaryGraphicStats {
 		setsCount: number;
 	}>;
 	bestStage?: { stageId: StageId; winratePercentage: number };
-	/** Highest SP reached during the season */
 	peakSp: number;
 	/** SP at the end of each day played, dates in "yyyy-MM-dd" format */
 	spProgression: Array<{ date: string; sp: number }>;

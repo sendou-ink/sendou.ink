@@ -16,7 +16,6 @@ import type {
 import * as LeagueScheduling from "./core/LeagueScheduling";
 import { matchIsLocked, resolveJoinInfo } from "./tournament-match-utils";
 
-/** The set of the match page (`queries.tournamentMatchDetails`) with its reported weapons (`queries.tournamentMatchReportedWeapons`). */
 export type TournamentMatchData = TournamentMatchQueryData & {
 	reportedWeapons: TournamentMatchReportedWeapons;
 };

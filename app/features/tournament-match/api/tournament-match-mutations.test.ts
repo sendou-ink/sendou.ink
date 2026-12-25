@@ -61,7 +61,6 @@ const BRACKET_PROGRESSED = [
 	tournamentQueries.tournamentBracketsState.key,
 ];
 
-/** The queries a mutation's answer has the page refetch. */
 const revalidatedQueries = (answer: Response) =>
 	answer.headers.get("X-Revalidate")?.split(",") ?? [];
 

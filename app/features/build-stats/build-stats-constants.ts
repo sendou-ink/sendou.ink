@@ -26,7 +26,6 @@ export const AP_DISTRIBUTION_BINS = [
 	{ min: 30, max: MAX_AP },
 ] as const;
 
-/** Date filter value including builds updated whenever. */
 export const ANY_TIME = "ANY";
 
 /** Date filter value used when none is selected, the oldest patch the filter offers so the stats cover about a year. Falls back to `ANY_TIME` if the weapon has no builds since it. */

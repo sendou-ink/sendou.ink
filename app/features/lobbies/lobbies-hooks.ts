@@ -30,7 +30,6 @@ export const LobbyContext = createContext<{
 	lobbyRef: Accessor<{ lobbyId: number; shareKey: string | null }>;
 }>();
 
-/** The lobby page's data plus the room's current set and members, all accessors. */
 export function useLobbyView() {
 	const { data, weapons, lobbyRef } = useContext(LobbyContext);
 
@@ -60,7 +59,6 @@ export function useLobbyView() {
 		/** The room has formed at some point */
 		hasStarted: () => roomMembers().length > 0 || currentSet() !== null,
 		viewerSide: () => data().viewer?.side ?? null,
-		/** The in-game private battle to join, shown to those with a place in the room */
 		joinInfo: () =>
 			hasPlaceInRoom()
 				? {

@@ -37,7 +37,6 @@ export const teamLayout = query(async (customUrl: string) => {
 	};
 }, "teamLayout");
 
-/** Whether the viewer can create another team, for `/t/new`. */
 export const newTeam = query(async () => {
 	"use server";
 
@@ -69,7 +68,6 @@ export const teamEditForm = query(async (customUrl: string) => {
 	};
 }, "teamEditForm");
 
-/** The team with its invite code, for its roster page, to one who manages its roster. */
 export const teamRoster = query(async (customUrl: string) => {
 	"use server";
 
@@ -113,7 +111,6 @@ export const teamJoin = query(
 	"teamJoin",
 );
 
-/** Every tournament result of the team, for its results page. */
 export const teamResults = query(async (customUrl: string) => {
 	"use server";
 

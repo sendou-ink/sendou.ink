@@ -10,17 +10,14 @@ const SERVER_FUNCTION_PATH_PREFIX = "/_server/";
 
 let isEnabled = false;
 
-/** Whether mutation server function calls are slowed down. */
 export function enabled() {
 	return isEnabled;
 }
 
-/** Turns slowing down mutation server function calls on or off. */
 export function setEnabled(value: boolean) {
 	isEnabled = value;
 }
 
-/** Waits before a mutation server function call is handled while the switch is on. */
 export async function delay(request: Request) {
 	if (!isEnabled || !isMutationCall(request)) return;
 

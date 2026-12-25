@@ -534,7 +534,6 @@ function StorageSection() {
 	);
 }
 
-/** The module file of the route a match renders. */
 function routeModuleFile(match: Match) {
 	if (match.id === "root") return "app/App.tsx";
 	if (!match.info || match.info.notFound) return null;

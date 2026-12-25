@@ -120,7 +120,6 @@ describe("smoothLinePath", () => {
 	});
 });
 
-/** The path's cubic segments with the point each starts from. */
 function segments(path: string) {
 	const numbers = (text: string) =>
 		text.split(/[ ,]/).filter(Boolean).map(Number);

@@ -87,13 +87,11 @@ export type ContextMenuTarget =
 
 /** See {@link create}. */
 export interface PlanCanvas {
-	/** Shows the whole map. */
 	fitView: () => void;
 	/** Moves the view to show the map point in the middle, if zoomed in. */
 	centerOn: (point: Point) => void;
 	/** Stops the drawing tool's press under way, returning whether there was one. */
 	cancelGesture: () => boolean;
-	/** Starts editing the text of a label. */
 	editText: (id: string) => void;
 	/**
 	 * Gives the slot a player with the weapon and lets the pointer carry its token onto the map,
@@ -122,7 +120,6 @@ export interface PlanCanvas {
 	 * a tab switch under way has ended and its images have loaded.
 	 */
 	exportImage: () => Promise<Blob>;
-	/** Removes the stage and every listener from the page. */
 	destroy: () => void;
 }
 
@@ -438,7 +435,6 @@ export function create({
 		onContextMenu({ type: "drawings", ids }, clientPoint);
 		return true;
 	};
-	/** Opens the menu of the zone at a point of the page, returning whether there was one. */
 	const openZoneMenu = (clientPoint: Point) => {
 		const point = localPoint(container, {
 			clientX: clientPoint[0],
@@ -767,7 +763,6 @@ export function create({
 	};
 }
 
-/** The map's bounds grown to take in the drawings beside the map. */
 function exportedBox(bounds: Box, drawingsExtent: Box | null): Box {
 	if (!drawingsExtent) return bounds;
 
@@ -874,7 +869,6 @@ function listenToPointerInput({
 	getCamera: () => PlanCamera.Camera;
 	setCamera: (camera: PlanCamera.Camera) => void;
 	viewport: () => PlanCamera.Viewport;
-	/** The cursor of the tool in hand. */
 	toolCursor: () => string;
 	/** The tool's gesture for a press at a container point, `null` to leave the press to Konva. */
 	startToolGesture: (
@@ -1077,7 +1071,6 @@ function boxPolygon({ x, y, width, height }: Box): Point[] {
 	];
 }
 
-/** A point of the page as a point of the container. */
 function localPoint(
 	container: HTMLElement,
 	event: Pick<MouseEvent, "clientX" | "clientY">,

@@ -11,7 +11,6 @@ const usedUniqueValues = new Set<unknown>();
 
 const seededFakers: Faker[] = [faker];
 
-/** A deterministic faker for another locale, reseeded by `resetFaker` with the rest. */
 export function createSeededFaker(
 	locale: ConstructorParameters<typeof Faker>[0]["locale"],
 ) {
@@ -39,7 +38,6 @@ export function unique<T>(generate: () => T): T {
 	);
 }
 
-/** Reseeds every faker instance and forgets every value drawn via `unique`. */
 export function resetFaker() {
 	for (const instance of seededFakers) {
 		instance.seed(FAKER_SEED);

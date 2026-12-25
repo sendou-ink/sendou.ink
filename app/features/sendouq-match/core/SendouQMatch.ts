@@ -4,7 +4,6 @@ import type { TierName } from "~/features/mmr/mmr-constants";
 import { SENDOUQ_BEST_OF } from "~/features/sendouq/q-constants";
 import { databaseTimestampToDate } from "~/utils/dates";
 
-/** Each group's map win count and whether one has reached the best-of's required wins. */
 export function score(match: {
 	mapList: Array<{ winnerGroupId: number | null }>;
 	groupAlpha: { id: number };
@@ -48,7 +47,6 @@ export function currentGameNumber(match: Parameters<typeof score>[0]) {
 	return Math.min(reportedCount + 1, match.mapList.length);
 }
 
-/** Members of both groups of the match, alpha's first. */
 export function allMembers<T>(match: {
 	groupAlpha: { members: T[] };
 	groupBravo: { members: T[] };

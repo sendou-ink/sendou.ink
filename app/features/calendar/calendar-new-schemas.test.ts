@@ -23,7 +23,6 @@ import {
 const stages = (count: number) =>
 	Array.from({ length: count }, (_, i) => i as StageId);
 
-/** Serialized custom pool with the given amount of stages in Splat Zones and Tower Control. */
 const customPool = (szStages: number, tcStages: number) =>
 	new MapPool({
 		...MapPool.EMPTY.parsed,

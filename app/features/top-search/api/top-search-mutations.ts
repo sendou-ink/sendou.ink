@@ -16,7 +16,6 @@ import { id } from "~/utils/schema";
 import * as XRankPlacementRepository from "../XRankPlacementRepository.server";
 import * as queries from "./top-search-queries";
 
-/** Unlinks the viewer's user from the X Battle player it is linked to. */
 export const unlinkPlayer = defineMutation(id, async (playerId, { user }) => {
 	const placements = notFoundIfNullish(
 		await XRankPlacementRepository.findPlacementsByPlayerId(playerId),

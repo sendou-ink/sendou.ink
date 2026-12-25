@@ -334,7 +334,6 @@ export function useFitText<T extends HTMLElement>(options: {
 			};
 
 			fit();
-			// the text is measured again with the real font once it has loaded
 			document.fonts.ready.then(fit);
 			document.fonts.addEventListener("loadingdone", fit);
 
@@ -476,7 +475,6 @@ export function useCamera<T extends HTMLElement>(options: {
 			};
 
 			frame();
-			// measured again with the real font once it has loaded
 			document.fonts.ready.then(frame);
 			document.fonts.addEventListener("loadingdone", frame);
 

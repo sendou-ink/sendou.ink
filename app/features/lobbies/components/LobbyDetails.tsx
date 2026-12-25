@@ -12,7 +12,6 @@ import { tournamentRulesPage } from "~/utils/urls";
 import { useLobbyView } from "../lobbies-hooks";
 import styles from "./LobbyDetails.module.css";
 
-/** The lobby's settings and the host's description of it. */
 export function LobbyDetails() {
 	const { t } = useTranslation(["lobbies"]);
 	const { data } = useLobbyView();

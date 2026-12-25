@@ -207,7 +207,6 @@ export const createTournamentPost = defineFormMutation(
 	},
 );
 
-/** Cancels the user's own request. */
 export const cancelPost = defineMutation(id, async (postId) => {
 	const post = await requirePost(postId);
 	requirePermission(post, "CANCEL");
@@ -223,7 +222,6 @@ export const cancelPost = defineMutation(id, async (postId) => {
 	return reloadPost(post);
 });
 
-/** Adds images to an already filed request, up to `HELPDESK_POST.IMAGES_MAX_COUNT` in all. */
 export const addPostImages = defineFormMutation(
 	addPostImagesSchema,
 	async ({ postId, images }, { user }) => {
@@ -278,7 +276,6 @@ export const assignPost = defineMutation(id, async (postId, { user }) => {
 	return reloadPost(post);
 });
 
-/** Puts the request back to waiting for any handler. */
 export const unassignPost = defineMutation(id, async (postId) => {
 	const post = await requireAnswerablePost(postId);
 
@@ -345,7 +342,6 @@ export const runOneClickAction = defineMutation(
 	},
 );
 
-/** Opens the resolved request again. */
 export const reopenPost = defineMutation(id, async (postId) => {
 	const post = await requireAnswerablePost(postId);
 

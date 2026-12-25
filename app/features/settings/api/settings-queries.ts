@@ -27,7 +27,6 @@ export const matchProfile = query(async () => {
 	};
 }, "matchProfile");
 
-/** The viewer's custom chat stickers and emotes, none when logged out. */
 export const ownChatImages = query(async () => {
 	"use server";
 
@@ -46,7 +45,6 @@ export const ownChatImages = query(async () => {
 	};
 }, "ownChatImages");
 
-/** How much of the site is translated to each language. */
 export const translationProgress = query(async () => {
 	"use server";
 

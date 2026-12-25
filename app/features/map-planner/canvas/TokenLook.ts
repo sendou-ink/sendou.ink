@@ -60,7 +60,6 @@ const SLAP_OPAQUE_AT = 0.3;
 /** Loaded images by url, shared so a token drawn anywhere finds its image already loaded. */
 const images = new Map<string, HTMLImageElement>();
 
-/** A player as their token shows them. */
 export type TokenPlayer = PlanPlayer & {
 	carriesRainmaker?: boolean;
 	ridesTower?: boolean;

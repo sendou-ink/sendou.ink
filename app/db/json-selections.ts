@@ -43,7 +43,6 @@ export function selectionOutputName(
 	return undefined;
 }
 
-/** Whether a select list entry resolves to a JSON document. */
 export function jsonValuedSelection(
 	selection: OperationNode,
 	sources?: SourceOutputNames,
@@ -53,7 +52,6 @@ export function jsonValuedSelection(
 	return jsonValuedReference(selection, sources);
 }
 
-/** Whether an expression resolves to a JSON document. */
 export function jsonValuedNode(
 	node: OperationNode,
 	sources?: SourceOutputNames,

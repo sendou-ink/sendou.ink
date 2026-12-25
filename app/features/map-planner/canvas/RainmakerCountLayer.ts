@@ -266,7 +266,6 @@ function hasBrokenCheckpoint(document: PlanDocument, team: TeamIndex) {
 	);
 }
 
-/** The pixels of the count image at the url, read off a canvas. */
 async function loadCountImage(url: string): Promise<CountImage> {
 	const image = new window.Image();
 	image.crossOrigin = "anonymous";

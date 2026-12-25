@@ -48,7 +48,6 @@ function db(): Promise<IDBDatabase> {
 	return dbPromise;
 }
 
-/** One request to one store. */
 export async function request<T>(
 	storeName: string,
 	mode: IDBTransactionMode,

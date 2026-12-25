@@ -30,7 +30,6 @@ import { useTranslation } from "~/modules/i18n/useTranslation";
 import * as mutations from "../api/helpdesk-mutations";
 import styles from "./HelpdeskConversation.module.css";
 
-/** A helpdesk post's thread with its requester and, for the handlers, the internal notes behind a switch. */
 export function HelpdeskConversation(props: {
 	postId: number;
 	threadRoomId: number;

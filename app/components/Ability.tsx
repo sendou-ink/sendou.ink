@@ -23,7 +23,6 @@ export function Ability(props: {
 	const { t } = useTranslation(["game-misc", "builds"]);
 	const sizeNumber = () => sizeMap[props.size];
 
-	// Force "UNKNOWN" ability icons to be readonly
 	const readonly = () =>
 		typeof props.onClick === "undefined" || props.ability === "UNKNOWN";
 

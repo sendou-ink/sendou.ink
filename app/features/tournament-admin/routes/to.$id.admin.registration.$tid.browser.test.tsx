@@ -72,7 +72,6 @@ const SEARCHABLE_USERS = [
 	},
 ];
 
-/** Stands in for the search query: users found by their id or name. */
 function searchResponse(query: string) {
 	return {
 		query,

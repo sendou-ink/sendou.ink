@@ -31,7 +31,6 @@ const FORMAT_OPTIONS: { value: FormatType; label: string }[] = [
 	{ value: "swiss", label: "Swiss" },
 ];
 
-/** The mock bracket the layout builds. */
 export const BracketTestContext = createContext<Accessor<BracketType>>();
 
 export default function BracketTestLayout(props: { children?: JSX.Element }) {

@@ -153,7 +153,6 @@ export function describeStorage({
 	};
 }
 
-/** The storage key, or prefix for a keyed family, a definition writes to. */
 export function definitionKey(definition: AnyPersistedDefinition) {
 	return "key" in definition ? definition.key : `${definition.keyPrefix}*`;
 }

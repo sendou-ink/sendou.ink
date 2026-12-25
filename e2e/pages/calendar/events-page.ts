@@ -56,7 +56,6 @@ export class EventsPage {
 		return this.page.getByTestId(`week-not-filled-${week}`);
 	}
 
-	/** The pencil button opening the day editor popover of a day track. */
 	dayEditButton(dayIndex: number) {
 		return this.page.getByTestId(`availability-day-edit-${dayIndex}`);
 	}
@@ -76,7 +75,6 @@ export class EventsPage {
 		await this.page.mouse.up();
 	}
 
-	/** Drags an availability bar sideways by `deltaX` pixels, moving the whole range. */
 	async dragAvailabilityBar(bar: Locator, deltaX: number) {
 		const box = await bar.boundingBox();
 		if (!box) {
@@ -108,7 +106,6 @@ export class EventsPage {
 		await this.page.keyboard.press("Escape");
 	}
 
-	/** The note field of the open day editor popover. */
 	dayNote() {
 		return this.locators.dayEditorPopover.getByLabel("Note");
 	}
@@ -121,7 +118,6 @@ export class EventsPage {
 			.click();
 	}
 
-	/** Saves the shown week, waiting for the confirmation toast. */
 	async saveWeek() {
 		await this.locators.saveWeekButton.click();
 		await expect(this.locators.savedToast).toBeAttached();

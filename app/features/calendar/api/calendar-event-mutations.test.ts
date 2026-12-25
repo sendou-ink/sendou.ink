@@ -54,7 +54,6 @@ const savedEventId = async (res: unknown) => {
 		: Number(location.split("/").at(-1));
 };
 
-/** The queries a mutation's answer has the page refetch. */
 const revalidatedQueries = (answer: unknown) =>
 	(answer as Response).headers.get("X-Revalidate")?.split(",") ?? [];
 

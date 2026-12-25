@@ -22,7 +22,6 @@ import { RostersScene } from "./RostersScene";
 import { Stinger } from "./Stinger";
 import { TeamScene } from "./TeamScene";
 
-/** The cast overlay's scenes as they register into `BroadcastOverlay`. */
 export const CAST_SCENE_SET: BroadcastSceneSet<CastBroadcastState> = {
 	Scene: CastScene,
 	Stinger,

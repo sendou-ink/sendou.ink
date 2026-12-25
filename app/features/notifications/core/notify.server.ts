@@ -88,7 +88,6 @@ export async function notify({
 	allowRepeats,
 }: {
 	userIds: Array<number>;
-	/** User ids that get the notification already marked as seen */
 	defaultSeenUserIds?: Array<number>;
 	notification: Notification;
 	/** Send push notifications right away and await them (used by the send-test-notification script) */

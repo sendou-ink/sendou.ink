@@ -339,7 +339,6 @@ function unchanged(document: PlanDocument) {
 	return { document, inverse: null };
 }
 
-/** Whether applying the patch would change any value of `current`. */
 function changes<T extends object>(current: T, patch: Partial<T>) {
 	return (Object.keys(patch) as Array<keyof T>).some(
 		(key) => !R.isDeepEqual(current[key], patch[key]),

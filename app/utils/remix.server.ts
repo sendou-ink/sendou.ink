@@ -20,17 +20,14 @@ export function notFound(): never {
 	throw statusResponse(404);
 }
 
-/** Throws a HTTP 400 (Bad Request) response, ending execution of the query/mutation early */
 export function badRequest(): never {
 	throw statusResponse(400);
 }
 
-/** Throws a HTTP 401 (Unauthorized) response, ending execution of the query/mutation early */
 export function unauthorized(): never {
 	throw statusResponse(401);
 }
 
-/** Throws a HTTP 403 (Forbidden) response, ending execution of the query/mutation early */
 export function forbidden(): never {
 	throw statusResponse(403);
 }

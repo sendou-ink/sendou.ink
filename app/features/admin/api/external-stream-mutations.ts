@@ -34,7 +34,6 @@ export const createExternalStream = defineFormMutation(
 	},
 );
 
-/** Takes an external stream out of the sidebar. */
 export const deleteExternalStream = defineMutation(id, async (streamId) => {
 	requireRole("ADMIN");
 

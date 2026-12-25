@@ -44,7 +44,6 @@ export class OrganizationPage {
 		});
 	}
 
-	/** The organization's name next to its logo. */
 	name(organizationName: string) {
 		return this.page
 			.getByRole("main")

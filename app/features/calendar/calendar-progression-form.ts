@@ -190,7 +190,6 @@ export const bracketProgressionFormSchema = v.pipe(
 	}),
 );
 
-/** Form field values of a new tournament's single starting bracket. Used to seed form default values. */
 export function defaultBracketsFormValues(): {
 	brackets: BracketFormValue[];
 	progression: ProgressionFormValue[];
@@ -201,7 +200,6 @@ export function defaultBracketsFormValues(): {
 	};
 }
 
-/** Form field values of a freshly added bracket, double elimination with the format defaults. */
 export function newBracketFormValue(): BracketFormValue {
 	return {
 		name: "",
@@ -219,12 +217,10 @@ export function newBracketFormValue(): BracketFormValue {
 	};
 }
 
-/** Progression entry of a newly added bracket: a follow-up sourcing teams from the first bracket. */
 export function newFollowUpProgressionEntry(): ProgressionFormValue {
 	return { source: "BRACKET", sources: [newProgressionSource()] };
 }
 
-/** Source form field value of a bracket that takes its teams from the first bracket. */
 export function newProgressionSource(): ProgressionSourceFormValue {
 	return { bracketIdx: "0", placements: "" };
 }
@@ -273,7 +269,6 @@ export function formValuesToInputBrackets(
 	});
 }
 
-/** Converts stored bracket progression into the `brackets` + `progression` form field values. */
 export function progressionToFormValues(
 	progression: Progression.ParsedBracket[],
 ): {

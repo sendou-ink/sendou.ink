@@ -209,7 +209,6 @@ function Fader(props: {
 	);
 }
 
-/** The store's feeds, none on the server and as the page hydrates. */
 function useFeeds(feedStore: () => AudioFeeds.Store) {
 	return useExternalStore(
 		(listener) => feedStore().subscribe(listener),

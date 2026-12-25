@@ -4,7 +4,6 @@ import type * as ClipTransfer from "./core/ClipTransfer";
 
 /** The fields that change (`files`, `isMuted`, `clockOffsetMs`) are read where used: a provider passes getters. */
 export interface BroadcastClips {
-	/** Object URLs of the files the overlay has received (replay clips and music), by kind and file id. */
 	files: ClipTransfer.ReceivedClips;
 	/** Not the page OBS takes the sound from (the dashboard's previews, the designer): clips play muted, music and cameras are left out. */
 	isMuted: boolean;

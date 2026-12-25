@@ -102,7 +102,6 @@ export function Stinger(props: {
 	);
 }
 
-/** The full screen shapes covering the scene, team colored ones carry the team in `data-team`. */
 function Panels() {
 	return PANELS.map((team, i) => (
 		<div
@@ -120,7 +119,6 @@ function Panels() {
 	));
 }
 
-/** The teams facing each other over a header with the tournament, which going into the game also has the round. */
 function TeamsCard(props: {
 	state: CastBroadcastState;
 	view: BroadcastView;

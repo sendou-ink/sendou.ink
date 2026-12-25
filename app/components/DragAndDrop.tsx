@@ -27,7 +27,6 @@ const LIVE_REGION_STYLE = {
 	"white-space": "nowrap",
 } as const;
 
-/** How long clicks are suppressed after a drop. */
 const CLICK_SUPPRESSION_MS = 50;
 
 /** Of the items moving out of the way of a dragged one. */
@@ -193,10 +192,7 @@ export function trackPointerDrag(
  * `announce` for the live region and `Markup`, the hidden instructions and the live region, rendered once
  * mounted.
  */
-export function createDndAccessibility(options?: {
-	/** The id of the instructions, a generated one by default. */
-	id?: string;
-}) {
+export function createDndAccessibility(options?: { id?: string }) {
 	const describedById = options?.id ?? createUniqueId();
 	const [isMounted, setIsMounted] = createSignal(false);
 	const [announcement, setAnnouncement] = createSignal("");
@@ -234,7 +230,6 @@ export function createDndAccessibility(options?: {
 	};
 }
 
-/** What the live region says about a drag. */
 export const announcements = {
 	dragStart: (activeId: string) => `Picked up draggable item ${activeId}.`,
 	dragOver: (activeId: string, overId: string | null) =>
@@ -249,7 +244,6 @@ export const announcements = {
 		`Dragging was cancelled. Draggable item ${activeId} was dropped.`,
 };
 
-/** The attributes of a sortable element (`aria-pressed` while it is dragged). */
 export function sortableAttributes(
 	describedById: string,
 	isDragging: Accessor<boolean>,

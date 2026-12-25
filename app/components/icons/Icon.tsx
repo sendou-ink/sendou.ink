@@ -36,7 +36,6 @@ export function useIconClass() {
 	return useContext(IconClassContext);
 }
 
-/** Creates an icon component from Lucide icon data. */
 export function createIcon(data: IconData): LucideIcon {
 	const baseClass = [
 		"lucide",

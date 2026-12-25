@@ -308,7 +308,6 @@ export function findWidgetById(widgetId: string) {
 	return allWidgetsFlat().find((w) => w.id === widgetId);
 }
 
-/** How many widgets fit in each slot, supporters get more. */
 export function maxWidgetsPerSlot(isSupporter: boolean) {
 	return isSupporter
 		? {
@@ -443,7 +442,6 @@ const EDITOR_WIDGET_NAME_KEYS = {
 	"game-badges-small": "user:widgets.editorName.game-badges-small",
 } as const;
 
-/** Translation key of a widget's name as the widget editor shows it. */
 export function widgetNameKey(widgetId: WidgetId) {
 	return widgetId in EDITOR_WIDGET_NAME_KEYS
 		? EDITOR_WIDGET_NAME_KEYS[widgetId as keyof typeof EDITOR_WIDGET_NAME_KEYS]

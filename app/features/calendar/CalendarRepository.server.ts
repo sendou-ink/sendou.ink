@@ -91,7 +91,6 @@ const withMapPool = (eb: ExpressionBuilder<DB, "CalendarEvent">) => {
 	).as("mapPool");
 };
 
-/** The event's badge prizes as a JSON array. */
 export const withBadgePrizes = (eb: ExpressionBuilder<DB, "CalendarEvent">) => {
 	return jsonArrayFrom(
 		eb

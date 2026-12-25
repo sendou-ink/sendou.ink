@@ -80,7 +80,6 @@ async function openStream(url: string) {
 	};
 }
 
-/** Closes the server as a graceful shutdown does, resolving to how long it took. */
 function closeServer() {
 	const startedAt = Date.now();
 

@@ -4,7 +4,6 @@ export type EntityWithPermissions = {
 	permissions: Permissions;
 };
 
-/** Represents a "global" role with permissions associated to it */
 export type Role =
 	| "ADMIN"
 	| "STAFF"

@@ -12,7 +12,6 @@ import type { ModeShort, StageId } from "~/modules/in-game-lists/types";
 
 export type { MapResult };
 
-/** Adds up the records that are of the same mode and stage. */
 export function merge(results: MapResult[]): MapResult[] {
 	return Object.values(
 		R.groupBy(results, ({ mode, stageId }) => `${mode}-${stageId}`),
@@ -23,7 +22,6 @@ export function merge(results: MapResult[]): MapResult[] {
 	}));
 }
 
-/** The record over every mode and stage. */
 export function total(results: MapResult[]): WinLoss {
 	return {
 		wins: R.sumBy(results, (result) => result.wins),

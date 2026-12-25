@@ -93,7 +93,6 @@ const STATUS_BADGE_ICONS: Record<
 export function SlotBar(props: {
 	editor: PlanEditor;
 	selection: PlanSelection.PlanSelection;
-	/** The slot whose weapon picker is open. */
 	pickerSlot: SlotIndex | null;
 	onPickerSlotChange: (slot: SlotIndex | null) => void;
 	/** A filled slot was clicked: its token should go on the map and be selected. */

@@ -24,7 +24,6 @@ interface ImageToValidate {
 	submitter: CommonUser | null;
 }
 
-/** The next unvalidated images for staff to approve all at once or reject one by one. */
 export function ImageValidationQueue(props: {
 	images: ImageToValidate[];
 	unvalidatedCount: number;

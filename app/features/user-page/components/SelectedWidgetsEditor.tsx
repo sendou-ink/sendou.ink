@@ -37,7 +37,6 @@ interface SelectedWidgetsEditorProps {
 
 type WidgetDragSort = ReturnType<typeof createDragSort<WidgetId>>;
 
-/** The user's chosen main and side widgets, reordered by dragging within their slot. */
 export function SelectedWidgetsEditor(props: SelectedWidgetsEditorProps) {
 	const { t } = useTranslation(["user"]);
 	let root: HTMLDivElement | undefined;

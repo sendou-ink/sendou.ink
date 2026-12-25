@@ -909,7 +909,6 @@ async function renderCasterCameras(
 	}));
 }
 
-/** Waits out the music's fades. */
 const FADE_POLL = { timeout: 5_000 };
 
 interface MusicOverlayOptions {
@@ -917,7 +916,6 @@ interface MusicOverlayOptions {
 	hasCasters?: boolean;
 }
 
-/** Renders the program on a music scene, its music at 80% and at 20% under the casters, `rerender` giving it new options. */
 async function renderMusicOverlay(options: MusicOverlayOptions) {
 	const state = stateOf({ ...SCENARIO, scene: "break", casters: 1 });
 	const music = { ...state.music!, volume: 80, volumeUnderCasters: 20 };
@@ -969,7 +967,6 @@ function musicVolume() {
 	return document.querySelector("audio")?.volume ?? 0;
 }
 
-/** A message as the VDO.ninja page in the iframe posts it to the overlay. */
 function postFromIframe(iframe: HTMLIFrameElement | null, data: unknown) {
 	window.dispatchEvent(
 		new MessageEvent("message", { data, source: iframe?.contentWindow }),
@@ -1164,7 +1161,6 @@ async function overflowsOfStinger(
 	return overflows({ root: stinger, marquees: new Set() });
 }
 
-/** Renders the `from` scene on air (the state's own by default), then takes the state to play its stinger. */
 async function playStinger(
 	state: CastBroadcastState,
 	{
@@ -1188,7 +1184,6 @@ async function playStinger(
 
 type OverlayProps = ComponentProps<typeof BroadcastOverlay<CastBroadcastState>>;
 
-/** Renders the overlay, `rerender` giving it new props. */
 async function renderOverlay(props: OverlayProps) {
 	const [current, setCurrent] = createSignal(props);
 	const screen = await render(() => (

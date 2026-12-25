@@ -49,7 +49,6 @@ const helpdeskWebhookUrlField = (
 		},
 	});
 
-/** The organization a form edits, by its slug. */
 const organizationSlugField = () => hidden(v.pipe(v.string(), v.minLength(1)));
 
 export const newOrganizationSchema = v.object({

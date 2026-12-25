@@ -54,7 +54,6 @@ const TONES: Partial<Record<HelpdeskIconKey, string>> = {
 	TO_REQUEST: styles.warning,
 };
 
-/** The category's icon on a tinted square. */
 export function HelpdeskCategoryIcon(props: {
 	category: HelpdeskIconKey;
 	size?: "sm" | "md";

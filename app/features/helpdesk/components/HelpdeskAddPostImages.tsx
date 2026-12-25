@@ -10,7 +10,6 @@ import { addPostImagesSchema } from "../helpdesk-schemas";
 import styles from "./HelpdeskAddPostImages.module.css";
 import { HelpdeskImagesFormField } from "./HelpdeskImagesFormField";
 
-/** A tile next to a post's images that opens a dialog for its requester to add more of them, at most `maxCount`. */
 export function HelpdeskAddPostImages(props: {
 	postId: number;
 	maxCount: number;

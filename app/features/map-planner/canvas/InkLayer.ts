@@ -36,12 +36,10 @@ export interface InkLayer {
 	) => void;
 	/** Where ink can be painted, `null` until the map's outline is set. */
 	mask: () => PlanInk.InkMask | null;
-	/** Shows the brush at a map point, painting `value`, or hides it. */
 	showBrush: (center: Point | null, value?: InkCell) => void;
 	destroy: () => void;
 }
 
-/** Adds the ink to `parent` and the brush to `overlay`, following the view's board. */
 export function create({
 	parent,
 	overlay,
@@ -59,7 +57,6 @@ export function create({
 		ink: PlanDocument["ink"];
 		outlines: [Point[][], Point[][]];
 	} | null = null;
-	/** Traced again only when the ink or the mask changed. */
 	const outlinesOf = (ink: PlanDocument["ink"]) => {
 		if (traced?.ink !== ink) {
 			traced = { ink, outlines: PlanInk.outlinesOf(ink, mask) };

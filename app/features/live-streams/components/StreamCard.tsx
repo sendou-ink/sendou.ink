@@ -117,7 +117,6 @@ export function StreamCard(props: {
 	);
 }
 
-/** Avatar and name of the streamer, opening their user card. */
 export function StreamCardUser(props: {
 	user: ComponentProps<typeof Avatar>["user"] & {
 		id: number;

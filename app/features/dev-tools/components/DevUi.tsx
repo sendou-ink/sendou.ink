@@ -20,7 +20,6 @@ export function DevChip(props: {
 	);
 }
 
-/** Count overlaid on an app's bar icon. */
 export function DevBadge(props: { count: number; tone: "warning" | "error" }) {
 	return (
 		<Show when={props.count !== 0}>
@@ -31,7 +30,6 @@ export function DevBadge(props: { count: number; tone: "warning" | "error" }) {
 	);
 }
 
-/** Status dot overlaid on an app's bar icon. */
 export function DevStatusDot(props: {
 	tone: "neutral" | "warning" | "success";
 	title: string;

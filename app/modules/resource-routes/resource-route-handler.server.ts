@@ -13,7 +13,6 @@ import { logger } from "~/utils/logger";
 import { badRequest, parseParams } from "~/utils/remix.server";
 import type { AnySchema, AnySyncSchema } from "~/utils/schema";
 
-/** What a handler is called with. */
 export interface HandlerArgs {
 	request: Request;
 	/** The request's URL. */

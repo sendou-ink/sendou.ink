@@ -71,7 +71,6 @@ function setUp({
 	return { container, playback, viewer };
 }
 
-/** How much of the canvas is drawn on, over all its layers. */
 function drawnPixels(container: HTMLElement) {
 	let drawn = 0;
 	for (const canvas of container.querySelectorAll("canvas")) {

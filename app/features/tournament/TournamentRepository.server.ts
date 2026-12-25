@@ -723,7 +723,6 @@ export async function findDescriptionById(tournamentId: number) {
 	};
 }
 
-/** Loads a tournament's seeding snapshot. */
 export async function findSeedingSnapshotById(tournamentId: number) {
 	const row = await db
 		.selectFrom("Tournament")

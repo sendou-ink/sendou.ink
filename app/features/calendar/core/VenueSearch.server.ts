@@ -25,7 +25,6 @@ const MAX_PHOTON_REQUESTS = 60;
 const PHOTON_TIMEOUT_MS = 5_000;
 /** Photon result type of a city, town or village, whose name is the city itself, e.g. "Austin". */
 const PHOTON_SETTLEMENT_TYPE = "city";
-/** Countries where the house number is written before the street. */
 const HOUSE_NUMBER_FIRST_COUNTRIES = new Set([
 	"US",
 	"CA",

@@ -7,7 +7,6 @@ import {
 import { StreamPlatformIcon } from "./StreamPlatformIcon";
 import styles from "./StreamWatchLinks.module.css";
 
-/** One link per platform the streamer is live on. */
 export function StreamWatchLinks(props: {
 	streams: Array<StreamAccount & { videoId: string | null }>;
 	class?: string;

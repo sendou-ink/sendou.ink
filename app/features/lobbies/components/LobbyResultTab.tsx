@@ -24,7 +24,6 @@ import { type LobbySetData, useLobbyView } from "../lobbies-hooks";
 import { usersOf } from "./LobbyMatchBanner";
 import styles from "./LobbyResultTab.module.css";
 
-/** Timeline of the latest played set, earlier sets selectable. */
 export function LobbyResultTab() {
 	const { t } = useTranslation(["lobbies"]);
 	const { data } = useLobbyView();

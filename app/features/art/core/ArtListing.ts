@@ -51,7 +51,6 @@ export function tagCounts(arts: Pick<ListedArt, "tags">[]) {
 	return Array.from(counts.entries()).sort((a, b) => b[1] - a[1]);
 }
 
-/** The art whose author has their commissions open. */
 export function withCommissionsOpen<T extends Pick<ListedArt, "author">>(
 	arts: T[],
 ) {

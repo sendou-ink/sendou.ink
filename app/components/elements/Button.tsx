@@ -182,7 +182,6 @@ export function LinkButton(props: LinkButtonProps) {
 	);
 }
 
-/** The `icon` of a button, given the button's icon classes through `IconClassContext`. */
 function ButtonIcon(props: { icon: JSX.Element | undefined; class: string }) {
 	return (
 		<IconClassContext value={() => props.class}>{props.icon}</IconClassContext>

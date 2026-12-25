@@ -444,7 +444,6 @@ function NoteBoard(props: {
 	);
 }
 
-/** The state of the playback, following it as it plays. */
 function usePlaybackState(playback: () => PlanPlayback.PlanPlayback) {
 	const [state, setState] = createSignal(() => playback().getState());
 

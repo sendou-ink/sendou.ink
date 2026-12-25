@@ -62,7 +62,6 @@ function message(
 	};
 }
 
-/** A route's room as its query serves it, with the history an opening room brings along. */
 function routeRoom(
 	listItem: ChatRoomListItem,
 	messages: ChatMessageWithAuthor[] | null = null,

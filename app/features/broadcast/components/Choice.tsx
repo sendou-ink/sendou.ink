@@ -4,7 +4,6 @@ import {
 	SendouSelectItem,
 } from "~/components/elements/Select";
 
-/** A select of the designer's controls, its options given as values with their labels. */
 export function Choice<Value extends SelectKey>(props: {
 	label: string;
 	value: Value;

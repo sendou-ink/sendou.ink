@@ -2,7 +2,6 @@ import type { Page } from "@playwright/test";
 import { TROPHIES_PAGE, trophyPage } from "~/utils/urls";
 import { navigate } from "../../helpers/playwright";
 
-/** `/trophies` */
 export class TrophiesPage {
 	private readonly page: Page;
 	readonly locators;

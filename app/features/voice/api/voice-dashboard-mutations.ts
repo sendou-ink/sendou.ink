@@ -22,7 +22,6 @@ export const setVoiceDisabled = defineMutation(
 	},
 );
 
-/** Turns the voice of one feature off or back on. */
 export const setVoiceFeatureDisabled = defineMutation(
 	voiceFeatureKillSwitchSchema,
 	async ({ feature, isDisabled }) => {

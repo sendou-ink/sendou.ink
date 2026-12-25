@@ -1,7 +1,6 @@
 import { Show } from "solid-js";
 import * as Romaji from "~/modules/romaji/Romaji";
 
-/** The romanized reading of a player's name written in Japanese kana, nothing for other names. */
 export function PlayerReading(props: {
 	name: string;
 	class: string;

@@ -92,7 +92,6 @@ export class ScrimsPage {
 		await this.page.getByTestId("divs-filter-remove").click();
 	}
 
-	/** Persists the current filters as the user's default. */
 	async saveFiltersAsDefault() {
 		await waitForPOSTResponse(this.page, () =>
 			this.locators.saveFiltersAsDefaultButton.click(),
@@ -124,7 +123,6 @@ export class ScrimsPage {
 		await this.locators.togglePendingRequestsButton.first().click();
 	}
 
-	/** Withdraws the viewer's only pending request. */
 	async cancelPendingRequest() {
 		await this.locators.viewRequestButtons.click();
 		await waitForPOSTResponse(this.page, () =>
@@ -138,20 +136,17 @@ export class ScrimsPage {
 		await modalClickConfirmButton(this.page);
 	}
 
-	/** Deletes the viewer's own post with the text, confirming the dialog. */
 	async deletePost(text: string) {
 		await this.postCard(text).getByRole("button", { name: "Delete" }).click();
 		await modalClickConfirmButton(this.page);
 	}
 
-	/** Opens the page of the only scrim listed as booked. */
 	async openBookedScrim() {
 		await this.locators.contactLinks.click();
 		return new ScrimPage(this.page);
 	}
 }
 
-/** The dialog for requesting a scrim of somebody else's post. */
 class ScrimRequestModal {
 	private readonly page: Page;
 	readonly form;

@@ -144,7 +144,6 @@ export function BroadcastProgram<State extends BroadcastState>(
 	);
 }
 
-/** Renders nothing, resets the error boundary it is the fallback of once `value` changes. */
 export function ResetOnChange(props: { value: unknown; reset: () => void }) {
 	createEffect(
 		() => ({ value: props.value, reset: props.reset }),

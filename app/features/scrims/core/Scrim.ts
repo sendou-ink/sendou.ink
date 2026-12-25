@@ -32,17 +32,14 @@ import {
 } from "../scrims-constants";
 import type { ScrimFilters, ScrimPost, ScrimSide } from "../scrims-types";
 
-/** Whether the team has enough members to post or request a scrim with. */
 export function hasEnoughMembersToScrim(team: { members: unknown[] }) {
 	return team.members.length >= SCRIM.MIN_MEMBERS_PER_TEAM;
 }
 
-/** Returns true if the original poster has accepted any of the requests. */
 export function isAccepted(post: ScrimPost) {
 	return post.requests.some((request) => request.isAccepted);
 }
 
-/** Returns true if the user is participating in the scrim, either in the original post users list or the request. */
 export function isParticipating(post: ScrimPost, userId: number) {
 	return (
 		post.requests.some((request) =>
@@ -71,7 +68,6 @@ export function participantIdsListFromAccepted(post: ScrimPost) {
 		.concat(acceptedRequest?.users.map((u) => u.id) ?? []);
 }
 
-/** Display name of a scrim side: the team name, else "{ownerUsername}'s pickup". */
 export function sideDisplayName(side: {
 	team: { name: string } | null;
 	users: Array<{ username: string; isOwner: boolean }>;
@@ -158,7 +154,6 @@ export function defaultFilters(): ScrimFilters {
 	};
 }
 
-/** Whether no filter is set. */
 export function filtersAreDefault(filters: ScrimFilters): boolean {
 	return R.isShallowEqual(filters, defaultFilters());
 }

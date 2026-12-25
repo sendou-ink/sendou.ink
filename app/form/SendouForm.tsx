@@ -1078,7 +1078,6 @@ function formIdentity(
 	return `${location.pathname}?${SearchParams.omitFromSearch([...formSearchParams.keys, ...pageKeys], location.search)}`;
 }
 
-/** Index of the step rendering the field (a top-level or nested name like `brackets[0].name`), -1 if none does. */
 function stepIdxOfField(
 	steps: ReadonlyArray<FormStepDefinition> | undefined,
 	fieldName: string,

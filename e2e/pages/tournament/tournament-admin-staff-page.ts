@@ -6,7 +6,6 @@ import {
 	waitForPOSTResponse,
 } from "../../helpers/playwright";
 
-/** `/to/:id/admin/staff` */
 export class TournamentAdminStaffPage {
 	private readonly page: Page;
 	readonly locators;

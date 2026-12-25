@@ -24,7 +24,6 @@ export class UserCard {
 		};
 	}
 
-	/** Opens the card popover through its trigger. */
 	static async open(page: Page, trigger: Locator) {
 		const card = new UserCard(page);
 		await trigger.click();

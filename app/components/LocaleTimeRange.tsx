@@ -8,7 +8,6 @@ interface LocaleTimeRangeProps {
 	to: Date | number;
 	options: Intl.DateTimeFormatOptions;
 	class?: string;
-	/** defaults to block */
 	inline?: boolean;
 	/** The date is built from local date parts, see `useDateTimeFormat` */
 	wallClock?: boolean;

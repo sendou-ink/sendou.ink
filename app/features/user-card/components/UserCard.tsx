@@ -297,7 +297,6 @@ function UserCardPopover(props: {
 	withMutualFriends: boolean;
 	isOpen: boolean;
 	onOpenChange: (isOpen: boolean) => void;
-	/** The card's own trigger, when it has one. */
 	trigger?: JSX.Element;
 	/** Returns the element the card is placed at when opened from elsewhere, instead of `trigger`. */
 	triggerRef?: () => HTMLElement | null | undefined;
@@ -328,7 +327,6 @@ function UserCardPopover(props: {
 	const [isReportDialogOpen, setIsReportDialogOpen] = createSignal(false);
 	const deleteNote = useMutation(mutations.deleteUserCardNote);
 
-	// close the popover so only the modal is shown
 	const openNoteDialog = () => {
 		props.onOpenChange(false);
 		setIsNoteDialogOpen(true);
@@ -466,7 +464,6 @@ function CardContent(props: {
 			returnTo: `${location.pathname}${location.search}`,
 		});
 
-	// an existing note shows in-place (toggled); with no note the button opens the add modal directly
 	const showNoteView = () => isNoteOpen() && props.data.privateNote !== null;
 	const onNoteButtonPress = () => {
 		if (props.data.privateNote === null) {

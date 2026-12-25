@@ -15,7 +15,6 @@ import {
 } from "../translate-drafts";
 import { previewLanguagePersisted } from "../translate-persisted";
 
-/** Previewing, downloading and importing the drafts kept in this browser */
 export function DraftActions(props: {
 	language: TranslatableLanguage;
 	catalog: TranslationDrafts.Catalog;

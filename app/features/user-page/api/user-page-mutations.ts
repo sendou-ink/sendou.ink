@@ -151,7 +151,6 @@ export const updateResultHighlights = defineMutation(
 	},
 );
 
-/** Adds a mod note of the user, by staff. */
 export const addModNote = defineFormMutation(
 	addModNoteSchema,
 	async ({ userId, value }) => {
@@ -168,7 +167,6 @@ export const addModNote = defineFormMutation(
 	},
 );
 
-/** Deletes a mod note, by the staff member who wrote it. */
 export const deleteModNote = defineMutation(id, async (noteId, { user }) => {
 	requireRole("STAFF");
 

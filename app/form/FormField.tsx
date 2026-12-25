@@ -274,9 +274,7 @@ type CommonFieldProps = {
 };
 
 interface FieldControlProps<T extends FieldType> {
-	/** The schema settings of the field. */
 	settings: Extract<FormFieldType, { type: T }>;
-	/** The props `FormField` was given. */
 	fieldProps: FormFieldProps;
 	common: CommonFieldProps;
 	value: unknown;
@@ -285,7 +283,6 @@ interface FieldControlProps<T extends FieldType> {
 	isReadOnly: boolean;
 }
 
-/** What renders each field type. */
 const FIELD_CONTROLS: {
 	[T in FieldType]: Component<FieldControlProps<T>>;
 } = {

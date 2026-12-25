@@ -32,7 +32,6 @@ export class MatchActionTab {
 		};
 	}
 
-	/** The option reporting the map as won by `winner`. */
 	winnerRadio(winner: MapWinner) {
 		return winner === "own"
 			? this.locators.winnerRadios.filter({ hasText: "My team" })

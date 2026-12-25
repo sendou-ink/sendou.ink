@@ -63,7 +63,6 @@ export const vods = query(
 	"vods",
 );
 
-/** The VoD of `/vods/:id` with its matches. */
 export const vodDetails = query(async (vodId: string) => {
 	"use server";
 

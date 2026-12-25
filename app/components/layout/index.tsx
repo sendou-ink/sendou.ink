@@ -83,7 +83,6 @@ import { TopRightButtons } from "./TopRightButtons";
 
 const SIDENAV_ACTION = "/sidenav";
 
-// lazy loaded to stay out of the eager bundle
 const AuthErrorDialog = lazy(() => import("./AuthErrorDialog"), {
 	export: "AuthErrorDialog",
 });

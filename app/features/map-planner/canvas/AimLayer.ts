@@ -23,7 +23,6 @@ export interface AimLayer {
 	destroy: () => void;
 }
 
-/** Adds the aim handles to `parent`, following the view's board. */
 export function create({
 	parent,
 	editor,

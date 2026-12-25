@@ -14,7 +14,6 @@ import { BAN_REASON_MAX_LENGTH } from "./admin-constants";
 
 const userField = userSearch({ label: "labels.user" });
 
-/** The staff actions that need only the user they are done to. */
 export const userActionSchema = v.object({ user: userField });
 
 export const friendCodeSearchSchema = v.object({

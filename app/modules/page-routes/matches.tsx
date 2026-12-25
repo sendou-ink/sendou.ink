@@ -150,7 +150,6 @@ export function RenderErrorBoundary(props: {
 	);
 }
 
-/** A route's `ErrorBoundary` showing `error`, answering the document request with its status. */
 export function RouteErrorBoundary(props: {
 	status: number;
 	error: unknown;

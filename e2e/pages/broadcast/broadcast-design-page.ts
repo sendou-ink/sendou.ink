@@ -46,7 +46,6 @@ export class BroadcastDesignPage {
 		await this.page.getByRole("option", { name, exact: true }).click();
 	}
 
-	/** Opens the custom CSS editor under "Advanced". */
 	async openCustomCss() {
 		if (await this.locators.editor.isVisible()) return;
 

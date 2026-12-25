@@ -11,7 +11,6 @@ interface EmptyStateProps {
 	action?: JSX.Element;
 }
 
-/** Message for a page or tab with no content, with the feature's nav icon above it when it has one. */
 export function EmptyState(props: EmptyStateProps) {
 	return (
 		<div class={styles.container}>

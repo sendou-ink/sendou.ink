@@ -2522,7 +2522,6 @@ export const RESOURCE_PATTERNS = [
 	"/discord/oauth-callback",
 ] as const;
 
-/** Resource routes of the dev tools, served in development only. */
 export const DEV_RESOURCE_PATTERNS = [
 	"/dev/identity",
 	"/dev/scenarios",
@@ -2539,7 +2538,6 @@ export const resourcePatterns: readonly string[] = devOnly
 	? [...RESOURCE_PATTERNS, ...DEV_RESOURCE_PATTERNS]
 	: RESOURCE_PATTERNS;
 
-/** Starts the query of the `/admin` tab the search params pick, each tab reading its own. */
 function preloadAdminTab(searchParams: URLSearchParams) {
 	const adminParams = adminSearchParams.parse(searchParams);
 

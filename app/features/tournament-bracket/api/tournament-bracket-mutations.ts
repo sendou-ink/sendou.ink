@@ -362,7 +362,6 @@ export const unadvanceBracket = defineMutation(
 		}),
 );
 
-/** Checks the viewer's team in to a bracket that requires it. */
 export const checkInToBracket = defineMutation(
 	bracketCheckInSchema,
 	async (input, { user }) =>

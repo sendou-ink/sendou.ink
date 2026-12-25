@@ -2171,7 +2171,6 @@ interface TakenPlacements {
 	isAnyAfter: (placement: number) => boolean;
 }
 
-/** Placements other lines from the same bracket already take. */
 function takenPlacements(
 	lines: BracketBuilder.Connection[],
 	line: BracketBuilder.Connection,

@@ -7,7 +7,6 @@ import { useDebounce } from "~/hooks/useDebounce";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { broadcastObsInputNameSelectField } from "../broadcast-cast-schemas";
 
-/** How long the port and password stay unchanged before the sources are read from OBS with them. */
 const LOAD_SOURCES_DEBOUNCE_MS = 500;
 
 /** Why the sources didn't load, for the message under the field. */

@@ -5,7 +5,6 @@ import { NoScreenSetting } from "./NoScreenSetting";
 
 const submittedActions: string[] = [];
 
-// stub standing in for the settings mutations, recording what was called
 vi.mock("../api/settings-mutations", () => ({
 	enableNoScreen: async () => {
 		submittedActions.push("enableNoScreen");

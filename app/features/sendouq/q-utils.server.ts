@@ -25,7 +25,6 @@ export async function seasonInitialSkillsExist(season: number) {
 	return !(await SkillRepository.existsBySeason(season - 1));
 }
 
-/** Clears the in-process cache backing `seasonInitialSkillsExist`. */
 export function clearSeasonSkillsCache() {
 	seasonsKnownToHaveSkills.clear();
 }

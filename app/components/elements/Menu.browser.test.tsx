@@ -17,7 +17,6 @@ function Menu(props: { onThird?: () => void }) {
 	);
 }
 
-/** Opens the menu and waits for it to show and take focus on the next frame. */
 async function openMenu(screen: Awaited<ReturnType<typeof render>>) {
 	await screen.getByRole("button", { name: "Open" }).click();
 	const menu = screen.getByRole("menu");

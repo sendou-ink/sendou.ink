@@ -196,7 +196,6 @@ const lobbyFields = {
 
 export const lobbySchema = v.object(lobbyFields);
 
-/** A participant or applicant of the lobby, acted on by its host. */
 export const lobbyUserSchema = v.object({ ...lobbyFields, userId: id });
 
 /** See `LobbySet.ShownResult` */

@@ -101,7 +101,6 @@ export async function findLatestUserSkillsBySeason(season: number) {
 		.execute();
 }
 
-/** Whether any user has a skill in the season. */
 export async function existsBySeason(season: number) {
 	const row = await db
 		.selectFrom("Skill")
@@ -135,7 +134,6 @@ export async function findSeedingSkills({
 	);
 }
 
-/** Adds a user's starting skill of a season. */
 export async function addInitialSkill(
 	{
 		mu,

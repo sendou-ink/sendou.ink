@@ -24,7 +24,6 @@ import styles from "./TabBar.module.css";
  */
 export function TabBar(props: {
 	editor: PlanEditor;
-	/** The tab whose name is being typed. */
 	renamingTabId: string | null;
 	onRenamingTabIdChange: (id: string | null) => void;
 	/** A tab was right clicked or long pressed at a point of the page. */
@@ -180,7 +179,6 @@ function Tab(props: {
 	);
 }
 
-/** The field the tab's name is typed in, focused as it opens. */
 function TabNameInput(props: {
 	name: string | undefined;
 	onRenamed: (name: string | null) => void;

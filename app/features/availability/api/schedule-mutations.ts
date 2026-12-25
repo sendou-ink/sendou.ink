@@ -124,7 +124,6 @@ export const dismissScheduleNudge = defineMutation(v.void(), async () => {
 	});
 });
 
-/** Sets who the viewer's schedule is shared with: their friends and the picked teams of theirs. */
 export const saveScheduleVisibility = defineFormMutation(
 	saveScheduleVisibilitySchema,
 	async ({ sharedWith }, { user }) => {
@@ -181,7 +180,6 @@ export const addTeamEvent = defineFormMutation(
 	},
 );
 
-/** Saves the edited event of the team's schedule. */
 export const editTeamEvent = defineFormMutation(
 	editTeamEventSchema,
 	async (values) => {
@@ -202,7 +200,6 @@ export const editTeamEvent = defineFormMutation(
 	},
 );
 
-/** Deletes an event of the team's schedule. */
 export const deleteTeamEvent = defineMutation(
 	deleteTeamEventSchema,
 	async ({ customUrl, eventId }) => {

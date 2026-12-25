@@ -5,7 +5,6 @@ import type {
 } from "~/modules/in-game-lists/types";
 import { getAbilityChunksMapAsArray } from "./abilityChunksCalc";
 
-// order-agnostic check that abilityChunksArray contains all expected elements
 function validateAbilityChunksArray(
 	abilityChunksArray: [AbilityWithUnknown, number][],
 	expectedOutput: (string | number)[][],

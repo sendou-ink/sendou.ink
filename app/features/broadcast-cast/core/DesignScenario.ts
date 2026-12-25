@@ -44,7 +44,6 @@ export type Scenario = Omit<
 	"footage"
 >;
 
-/** The producer's per side bracket focus each of the designer's focuses stands for. */
 const BRACKET_SIDES: Record<
 	Scenario["bracketFocus"],
 	BroadcastBracketSidesFocus
@@ -343,7 +342,6 @@ const MOCK_HEADLINE = "Top 8 starts at 18:00 CEST";
 
 const MOCK_NOW_PLAYING_TEXT = "Lofi Squid Beats · Chill Ink";
 
-/** The track the designer's music plays. */
 const DESIGN_MUSIC_TRACK: BroadcastMusicTrack = {
 	id: "design-track",
 	durationMs: 3 * 60_000 + 24_000,
@@ -501,7 +499,6 @@ const SWISS_POOLS: Array<{
 	},
 ];
 
-/** The stinger the scenario's transition previews, whichever scenes it goes between. */
 export function stingerOf(
 	scenario: Pick<Scenario, "transition">,
 ): BroadcastStingerVariant {

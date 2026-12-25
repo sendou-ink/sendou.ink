@@ -17,7 +17,6 @@ const EVENT_TYPE_SWITCH_LABELS = {
 	isRanked: "Only ranked events",
 };
 
-/** `/calendar` */
 export class CalendarPage {
 	private readonly page: Page;
 	readonly locators;
@@ -89,7 +88,6 @@ export class CalendarPage {
 		await this.page.getByTestId("event-type-filter-remove").click();
 	}
 
-	/** Persists the current filters as the user's default. */
 	async saveFiltersAsDefault() {
 		await waitForPOSTResponse(this.page, () =>
 			this.locators.saveFiltersAsDefaultButton.click(),
@@ -101,7 +99,6 @@ export class CalendarPage {
 		await this.locators.hiddenEventsButtons.first().click();
 	}
 
-	/** Opens the iCal popover and reads the feed URL it offers to copy. */
 	async icalFeedUrl() {
 		await this.locators.icalButton.click();
 		return this.page.getByRole("dialog").getByRole("textbox").inputValue();
@@ -124,7 +121,6 @@ export class CalendarPage {
 		await this.locators.navigateButtons.nth(1).click();
 	}
 
-	/** Follows the link to the map of upcoming LANs. */
 	async openLanMap() {
 		const lanMap = new LanMapPage(this.page);
 		await lanMap.stubMapStyle();

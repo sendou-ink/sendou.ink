@@ -6,7 +6,6 @@ import { navigate, selectUser, setSwitch } from "../../helpers/playwright";
 import { createFormHelpers } from "../../helpers/playwright-form";
 import { UserArtPage } from "./user-art-page";
 
-/** `/art/new` */
 export class NewArtPage {
 	private readonly page: Page;
 	readonly locators;
@@ -35,7 +34,6 @@ export class NewArtPage {
 		await navigate({ page: this.page, url: newArtPage(artId) });
 	}
 
-	/** `image` is a file path or a file made in the test. */
 	async selectImage(
 		image: string | { name: string; mimeType: string; buffer: Buffer },
 	) {

@@ -27,7 +27,6 @@ interface PopularBuild {
 	abilityPoints: Array<{ ability: AbilityType; abilityPoints: number }>;
 }
 
-/** An ability combination many players run: how many, its most common gear layout and links to try it out or find builds like it. */
 export function PopularBuildCard(props: {
 	build: PopularBuild;
 	/** The bar showing the players count is relative to this. */

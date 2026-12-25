@@ -1,7 +1,6 @@
 import type { JSX } from "@solidjs/web";
 import styles from "./FilterChip.module.css";
 
-/** A chip toggling one filter of the item pool, pressed while the filter is on. */
 export function FilterChip(props: {
 	isSelected: boolean;
 	onChange: (isSelected: boolean) => void;

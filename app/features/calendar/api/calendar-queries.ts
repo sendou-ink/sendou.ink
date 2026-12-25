@@ -84,7 +84,6 @@ export const calendarWeek = query(
 	"calendarWeek",
 );
 
-/** The upcoming LANs of `/calendar/lan-map`, the next one of each venue. */
 export const lanMap = query(async () => {
 	"use server";
 

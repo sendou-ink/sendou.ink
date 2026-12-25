@@ -727,7 +727,6 @@ function weekSlot(
 	return { startsAt: at(start), endsAt: at(end) };
 }
 
-/** A pick-up sized group of users, `userId` its owner if one is given. */
 async function createGroup(factories: Factories, userId?: number) {
 	const others = await factories.UserFactory.createMany(
 		userId ? GROUP_SIZE - 1 : GROUP_SIZE,

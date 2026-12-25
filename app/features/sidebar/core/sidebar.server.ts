@@ -72,7 +72,6 @@ const MAX_EVENTS_VISIBLE = 5;
 const MAX_STREAMS_VISIBLE = 5;
 const UPCOMING_TOURNAMENT_WINDOW_DAYS = 3;
 
-/** The sidebar with nothing in it. */
 export const EMPTY_SIDEBAR_DATA = {
 	events: [] as UserEvents.SidebarEvent[],
 	friends: [] as SidebarFriend[],

@@ -47,7 +47,7 @@ opens it, for anyone, through the same handoff Inspect uses.
   keeps a session-storage marker (`captureInProgressPersisted`) from which the
   landing tells a capture that ended without Stop (reload, discarded tab,
   crash).
-  Views subscribe through `useSyncExternalStore` hooks, as they do to the
+  Views subscribe through `useExternalStore` hooks, as they do to the
   event feed (`components/events-feed.ts`, sessions built once per refresh),
   the clip list (`clips-feed.ts`), the VoD list (`vods-feed.ts`) and the
   localStorage settings (`settings.ts`: source, upload toggle, clip toggle).

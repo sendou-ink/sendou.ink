@@ -36,7 +36,6 @@ export type TranslateLanguageOutletContext = {
 	catalog: TranslationDrafts.Catalog;
 };
 
-/** What the layout shares with its child routes. */
 export const TranslateLanguageContext =
 	createContext<TranslateLanguageOutletContext>();
 

@@ -212,7 +212,6 @@ const VALIDATION_CHECKS: ValidationCheck[] = [
 	},
 ];
 
-/** Validated brackets in the format ready for user input. */
 export function validatedBracketsToInputFormat(
 	brackets: ParsedBracket[],
 ): InputBracket[] {
@@ -278,7 +277,6 @@ export function placementsToString(
 	return ranges.join(",");
 }
 
-/** User-entered bracket progression to validated brackets ready for the database, or errors. */
 export function validatedBrackets(
 	brackets: InputBracket[],
 ): ParsedBracket[] | ValidationError {
@@ -305,7 +303,6 @@ export function validatedBrackets(
 	return parsed;
 }
 
-/** Errors in how the progression is laid out. */
 export function bracketsToValidationError(
 	brackets: ParsedBracket[],
 ): ValidationError | null {
@@ -352,7 +349,6 @@ function toOutputBracketFormat(brackets: InputBracket[]): ParsedBracket[] {
 				);
 				const sourceBracket = brackets[sourceBracketIdx];
 
-				// Allow empty placements only for Swiss brackets with early advance
 				if (parsed && parsed.placements.length === 0) {
 					const isSwissWithEarlyAdvance =
 						sourceBracket?.type === "swiss" &&
@@ -744,14 +740,12 @@ function startingAncestors(
 	);
 }
 
-/** Narrows the return type of `Progression.validatedBrackets` to a successful validation. */
 export function isBrackets(
 	input: ParsedBracket[] | ValidationError,
 ): input is ParsedBracket[] {
 	return Array.isArray(input);
 }
 
-/** Narrows the return type of `Progression.validatedBrackets` to a failed validation. */
 export function isError(
 	input: ParsedBracket[] | ValidationError,
 ): input is ValidationError {
@@ -766,7 +760,6 @@ export function finalsBracketIdx(
 	return resolveMainBracketProgression(brackets, startBracketIdx).at(-1)!;
 }
 
-/** Whether the finals bracket is an A/B divisions round robin. */
 export function hasAbDivisionsFinals(brackets: ParsedBracket[]): boolean {
 	const finals = brackets.at(finalsBracketIdx(brackets));
 
@@ -902,7 +895,6 @@ export function changedBracketProgression(
 	return changed;
 }
 
-/** Whether any field affecting the format changed. */
 export function changedBracketProgressionFormat(
 	oldProgression: ParsedBracket[],
 	newProgression: ParsedBracket[],
@@ -935,7 +927,6 @@ export function changedFormatBracketIdxs(
 	return changed;
 }
 
-/** Returns true if the set of brackets that teams can start in changed */
 export function changedStartingBrackets(
 	oldProgression: ParsedBracket[],
 	newProgression: ParsedBracket[],
@@ -1140,7 +1131,6 @@ export function destinationByPlacement({
 	return destination ?? null;
 }
 
-/** Whether the source takes the team at `placement`: listed explicitly, or covered by `rest` (the last listed placement and everything below it). */
 export function sourceClaimsPlacement(
 	source: Pick<DBSource, "placements" | "rest">,
 	placement: number,
@@ -1177,7 +1167,6 @@ export function bracketIdxsInOrder(
 	];
 }
 
-/** Is `bracketOrder` every bracket idx of the progression exactly once? */
 export function isBracketOrder(
 	bracketOrder: number[],
 	progression: ParsedBracket[],
@@ -1308,7 +1297,6 @@ function mergeMinPlacement(
 	}
 }
 
-/** Compares two routes by the placement they got in the deepest bracket they have in common. */
 function compareSourcedPlacements(
 	placementsA: Map<number, number>,
 	placementsB: Map<number, number>,

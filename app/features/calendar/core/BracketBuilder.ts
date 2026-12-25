@@ -25,7 +25,6 @@ import {
 const LARGEST_ROUND_LISTED = 64;
 const DOUBLE_ELIMINATION_TIERS_LISTED = 10;
 
-/** The `brackets` + `progression` form values the builder edits. */
 export interface BuilderValues {
 	brackets: BracketFormValue[];
 	progression: ProgressionFormValue[];
@@ -456,7 +455,6 @@ export function placementTiers(
 	}
 }
 
-/** Single or double elimination split into groups. */
 export function isGrouped(bracket: BracketFormValue) {
 	return (
 		isEliminationType(bracket.type) && Number(bracket.eliminationGroupCount) > 1
@@ -706,7 +704,6 @@ export function boardLayout(
 	};
 }
 
-/** Whether teams of `fromIdx` can (transitively) end up in `toIdx`. */
 function reaches(values: BuilderValues, fromIdx: number, toIdx: number) {
 	const lines = connections(values);
 	const visited = new Set<number>();

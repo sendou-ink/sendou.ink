@@ -63,7 +63,6 @@ export function insert(
 		.executeTakeFirstOrThrow();
 }
 
-/** Every badge with who may manage it, for the list of `/badges`. */
 export async function findAll() {
 	const rows = await db
 		.selectFrom("Badge")
@@ -160,7 +159,6 @@ export async function findByOwnerUserId(
 	});
 }
 
-/** The badges the user drew. */
 export function findByAuthorUserId(userId: number) {
 	return db
 		.selectFrom("Badge")
@@ -170,7 +168,6 @@ export function findByAuthorUserId(userId: number) {
 		.execute();
 }
 
-/** Sets who manages the badge, replacing the previous managers. */
 export function replaceManagers({
 	badgeId,
 	managerIds,

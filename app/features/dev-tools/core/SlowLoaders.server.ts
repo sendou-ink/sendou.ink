@@ -10,12 +10,10 @@ const DEV_TOOLS_PATH_PREFIX = "/dev/";
 
 let isEnabled = false;
 
-/** Whether GET requests are slowed down. */
 export function enabled() {
 	return isEnabled;
 }
 
-/** Turns slowing down GET requests on or off. */
 export function setEnabled(value: boolean) {
 	isEnabled = value;
 }

@@ -28,7 +28,6 @@ export interface RouterContextProvider {
 	): void;
 }
 
-/** What middleware is called with. */
 interface MiddlewareArgs {
 	request: Request;
 	/** The request's URL, for a read of a root query the one of the page it is read for. */
@@ -53,7 +52,6 @@ export function createRouterContext<T>(defaultValue?: T): RouterContext<T> {
 	return { defaultValue };
 }
 
-/** The request-scoped values of one request. */
 export function createRouterContextProvider(): RouterContextProvider {
 	const values = new Map<RouterContext, unknown>();
 

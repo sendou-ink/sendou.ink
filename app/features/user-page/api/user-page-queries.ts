@@ -98,7 +98,6 @@ export const userPageRedirect = query(
 	"userPageRedirect",
 );
 
-/** The widgets of the user's profile, with the user's own card. */
 export const userWidgets = query(async (identifier: string) => {
 	"use server";
 
@@ -227,7 +226,6 @@ export const userResultHighlights = query(
 	"userResultHighlights",
 );
 
-/** The profile edit form of the viewer's own page, a redirect to the page for anyone else's. */
 export const userProfileForm = query(async (identifier: string) => {
 	"use server";
 

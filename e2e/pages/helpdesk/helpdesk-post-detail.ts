@@ -58,7 +58,6 @@ export class HelpdeskPostDetail {
 		return this.locators.messages.filter({ hasText: text });
 	}
 
-	/** Writes in the post's thread, the requester's conversation with the handlers. */
 	async reply(contents: string) {
 		await this.locators.composer.fill(contents);
 		await this.locators.composer.press("Enter");
@@ -66,7 +65,6 @@ export class HelpdeskPostDetail {
 		await expect(this.locators.pendingMessages).toHaveCount(0);
 	}
 
-	/** As a handler, marks the request resolved. */
 	resolve() {
 		return submit(this.page, "helpdesk-resolve-button");
 	}
@@ -80,7 +78,6 @@ export class HelpdeskPostDetail {
 		await modalClickConfirmButton(this.page);
 	}
 
-	/** As a handler, adds the user to the request's conversation through the more actions menu. */
 	async addParticipant(username: string) {
 		await this.openMoreActions();
 		await this.page.getByTestId("helpdesk-add-participant-button").click();

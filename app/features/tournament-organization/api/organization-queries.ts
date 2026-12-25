@@ -192,7 +192,6 @@ export const organizationSeries = query(
 	"organizationSeries",
 );
 
-/** What the organization edit form starts from, for the organization's admins. */
 export const organizationEditForm = query(async (slug: string) => {
 	"use server";
 
@@ -316,7 +315,6 @@ async function seriesStuff({
 	};
 }
 
-/** The `count` most recent full months (excluding the current), most recent first. */
 function recentFullMonths(count: number) {
 	const months: Date[] = [];
 	const thisMonthStart = startOfMonth(new Date());

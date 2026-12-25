@@ -26,7 +26,6 @@ export class TournamentSeedsPage {
 		return this.page.getByTestId(`seed-team-${tournamentTeamId}-handle`);
 	}
 
-	/** Opens the card of a player on a listed team. */
 	openUserCard(username: string) {
 		return UserCard.open(
 			this.page,
@@ -34,7 +33,6 @@ export class TournamentSeedsPage {
 		);
 	}
 
-	/** Drags a team to the spot of another team in the seeding list. */
 	dragTeamTo(tournamentTeamId: number, targetTournamentTeamId: number) {
 		return dragAndDrop(this.page, {
 			from: this.teamHandle(tournamentTeamId),

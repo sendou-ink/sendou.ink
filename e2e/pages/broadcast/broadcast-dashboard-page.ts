@@ -116,14 +116,12 @@ export class BroadcastDashboardPage {
 		return response.status();
 	}
 
-	/** The chip of a cast channel in the channel switcher. */
 	channelChip(name: string) {
 		return this.page
 			.getByRole("radiogroup", { name: "Channel" })
 			.getByText(name, { exact: true });
 	}
 
-	/** Heading of the live or the next view, naming the scene it shows. */
 	viewHeading(view: BroadcastView, scene: CastScene) {
 		return this.page.getByRole("heading", {
 			level: 2,
@@ -137,7 +135,6 @@ export class BroadcastDashboardPage {
 		return this.page.getByTestId(`broadcast-queue-item-${idx}`);
 	}
 
-	/** Opens the channel's stream queue in a dialog, waiting for it to load. */
 	async openStreamQueue() {
 		await this.page.getByTestId("stream-queue-button").click();
 		await this.locators.streamQueueDialog
@@ -230,12 +227,10 @@ export class BroadcastDashboardPage {
 		return () => released.resolve();
 	}
 
-	/** Selects a staged item for the scene editor. */
 	selectQueueItem(idx: number) {
 		return this.queueItem(idx).click();
 	}
 
-	/** Changes the selected staged item's scene. */
 	pickScene(scene: CastScene) {
 		return submit(this.page, `broadcast-scene-${scene}`);
 	}

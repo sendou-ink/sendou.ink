@@ -19,7 +19,6 @@ export function UserLink(props: {
 	user: UserLinkUser | UnlinkedPlayer;
 	size?: ComponentProps<typeof Avatar>["size"];
 	class?: string;
-	/** Defaults to the user's page */
 	to?: string;
 	/** Replaces the plain username text (avatar is always rendered) */
 	children?: JSX.Element;

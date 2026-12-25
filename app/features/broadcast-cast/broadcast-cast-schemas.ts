@@ -106,7 +106,6 @@ const castChannelInput = <TEntries extends v.ObjectEntries>(
 		...entries,
 	});
 
-/** The hidden fields of a dashboard form naming its cast channel. */
 const castChannelFields = () => ({
 	tournamentId: idConstant(),
 	channel: hidden(broadcastParamsSchema.entries.channel),
@@ -182,7 +181,6 @@ export const broadcastObsInputNameSelectField = selectDynamicOptional({
 	bottomText: "bottomTexts.broadcastObsInputNameSelect",
 });
 
-/** The arguments of the dashboard's mutations (`api/broadcast-cast-mutations.ts`), each naming its cast channel. */
 export const broadcastMutationSchemas = {
 	setScene: castChannelInput({ itemId: id, scene }),
 	setTransition: castChannelInput({ itemId: id, transition }),

@@ -49,7 +49,6 @@ export const fromSchema = v.union([
 	v.object({ mode: v.literal("TEAM"), teamId: id }),
 ]);
 
-/** A scrim request as the request form sends it. */
 export const newRequestSchema = v.object({
 	scrimPostId: id,
 	from: fromSchema,

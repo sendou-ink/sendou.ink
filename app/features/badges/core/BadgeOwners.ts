@@ -15,12 +15,10 @@ interface TournamentWin {
 	tournamentId: number;
 }
 
-/** The owners as a list of user ids, a user listed once per copy they own. */
 export function toOwnerIds(owners: CountedOwner[]) {
 	return owners.flatMap((owner) => Array<number>(owner.count).fill(owner.id));
 }
 
-/** How many copies of the badge have been awarded in total. */
 export function total(owners: CountedOwner[]) {
 	return owners.reduce((sum, owner) => sum + owner.count, 0);
 }

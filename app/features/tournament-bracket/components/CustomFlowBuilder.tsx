@@ -160,7 +160,6 @@ export function CustomFlowBuilder(props: {
 		if (slotType === "who" && !isWhoChip) return;
 		if (slotType === "action" && !isActionChip) return;
 
-		// validate Winner/Loser in Before set
 		if (
 			section === "preSet" &&
 			slotType === "who" &&
@@ -228,13 +227,11 @@ export function CustomFlowBuilder(props: {
 
 			if (!overId) return;
 
-			// palette chip drop onto a slot
 			if (activeId.startsWith("palette-")) {
 				handlePaletteDrop(activeId, overId);
 				return;
 			}
 
-			// row reordering within a section
 			handleRowReorder(activeId, overId);
 		},
 		onDragCancel: () => {

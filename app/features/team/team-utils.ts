@@ -101,7 +101,6 @@ export function canAddCustomizedColors(team: {
 	return team.members.some(isSupporter);
 }
 
-/** How many teams the user may be a member of at once. */
 export function maxTeamCount(user: { patronTier: number | null }) {
 	return isSupporter(user)
 		? TEAM.MAX_TEAM_COUNT_PATRON

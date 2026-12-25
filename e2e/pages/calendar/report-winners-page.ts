@@ -3,7 +3,6 @@ import type { Tables } from "~/db/tables";
 import { calendarReportWinnersPage } from "~/utils/urls";
 import { navigate, selectUser, submit } from "../../helpers/playwright";
 
-/** `/calendar/:id/report-winners` */
 export class ReportWinnersPage {
 	private readonly page: Page;
 	readonly locators;

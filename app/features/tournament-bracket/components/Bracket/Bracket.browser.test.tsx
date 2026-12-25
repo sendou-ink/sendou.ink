@@ -1018,7 +1018,6 @@ describe("Single Elimination Bracket", () => {
 			/>
 		));
 
-		// Should show exactly 2 round columns (Semifinals and Finals)
 		const roundColumns = screen.container.querySelectorAll(
 			'[data-testid="round-column"]',
 		);
@@ -1033,7 +1032,6 @@ describe("Single Elimination Bracket", () => {
 			<EliminationBracketSide bracket={bracket} type="single" isExpanded />
 		));
 
-		// All 4 rounds should be visible
 		await expect.element(screen.getByText("Round 1")).toBeVisible();
 		await expect.element(screen.getByText("Round 2")).toBeVisible();
 		await expect.element(screen.getByText("Semis")).toBeVisible();

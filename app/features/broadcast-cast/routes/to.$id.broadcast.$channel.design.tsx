@@ -341,7 +341,6 @@ function useIsBrokenImage(url: () => string | null) {
 	return () => brokenUrl() === url();
 }
 
-/** The overlay over the footage screenshot, rendering the state posted to it. */
 function DesignPreview(props: {
 	src: string;
 	footageUrl: string | null;
@@ -411,7 +410,6 @@ function postDesign(
 	iframeWindow.postMessage(message, window.location.origin);
 }
 
-/** The default styles of the stylesheets as theme CSS, each one's look followed by its layout and motion. */
 function defaultCssOf(stylesheets: Stylesheet[]) {
 	return stylesheets
 		.flatMap((stylesheet) => [

@@ -109,7 +109,6 @@ export class LobbyPage {
 		};
 	}
 
-	/** Opens the lobby's page, on the given tab when one is passed. */
 	async goto(lobbyId: number, tab?: Tab) {
 		await navigate({
 			page: this.page,
@@ -123,7 +122,6 @@ export class LobbyPage {
 		await navigate({ page: this.page, url: url.pathname + url.search });
 	}
 
-	/** As the host, picks who sees the lobby, by the option's label, on its edit page. */
 	async changeVisibility(label: string) {
 		await this.openEditPage();
 		await this.page.getByLabel("Visibility").selectOption({ label });
@@ -139,7 +137,6 @@ export class LobbyPage {
 		await this.page.keyboard.press("Escape");
 	}
 
-	/** Copies the lobby's invite link and reads it off the clipboard. */
 	async copyShareLink(): Promise<string> {
 		await this.locators.copyShareLinkButton.click();
 		// the button turns into a check once the clipboard has taken the link
@@ -150,7 +147,6 @@ export class LobbyPage {
 		return this.page.evaluate("navigator.clipboard.readText()");
 	}
 
-	/** As the host, copies the lobby's invite link from its invite link dialog and reads it off the clipboard. */
 	async copyShareLinkAsHost(): Promise<string> {
 		await this.locators.inviteLinkButton.click();
 		const link = await this.copyShareLink();
@@ -159,7 +155,6 @@ export class LobbyPage {
 		return link;
 	}
 
-	/** The page heading with the lobby's name. */
 	heading(name: string) {
 		return this.page.getByRole("heading", { name, exact: true });
 	}
@@ -187,12 +182,10 @@ export class LobbyPage {
 		return this.locators.tabPanel.getByRole("img", { name }).first();
 	}
 
-	/** Switches to one of the match page tabs. */
 	async openTab(tab: Tab) {
 		await this.page.getByRole("tab", { name: TAB_NAMES[tab] }).click();
 	}
 
-	/** The players on the side's roster of the set being played, on the Rosters tab. */
 	rosterPlayers(side: "Alpha" | "Bravo") {
 		const otherSide = side === "Alpha" ? "Bravo" : "Alpha";
 
@@ -218,14 +211,12 @@ export class LobbyPage {
 		);
 	}
 
-	/** Withdraws the viewer's pending application. */
 	async withdrawApplication() {
 		await waitForPOSTResponse(this.page, () =>
 			this.locators.withdrawApplicationButton.click(),
 		);
 	}
 
-	/** As the host, accepts the user's application, signing them up. */
 	async acceptApplication(userId: number) {
 		await waitForPOSTResponse(this.page, () =>
 			this.page.getByTestId(`lobby-accept-application-${userId}`).click(),
@@ -239,7 +230,6 @@ export class LobbyPage {
 		);
 	}
 
-	/** Checks the viewer in, confirming they are there to play. */
 	async checkIn() {
 		await waitForPOSTResponse(this.page, () =>
 			this.locators.checkInButton.click(),
@@ -253,13 +243,11 @@ export class LobbyPage {
 		);
 	}
 
-	/** Leaves the lobby through the confirmation dialog. */
 	async leave() {
 		await this.locators.leaveButton.click();
 		await modalClickConfirmButton(this.page);
 	}
 
-	/** Leaves in the middle of a set through the Action tab's menu and its confirmation dialog. */
 	async leaveMidSet() {
 		await this.page.getByTestId("lobby-viewer-menu-button").click();
 		await this.page.getByTestId("lobby-leave-now-menu-item").click();
@@ -283,7 +271,6 @@ export class LobbyPage {
 		await this.actionTab.reportMapWinner("own");
 	}
 
-	/** The player's row on the Rankings tab. */
 	rankingsRow(username: string) {
 		return this.locators.leaderboardRows.filter({ hasText: username });
 	}
@@ -296,12 +283,10 @@ export class LobbyPage {
 		});
 	}
 
-	/** A weapon the player has reported playing, on their Rankings row. */
 	rankingsWeapon(username: string, weaponName: string) {
 		return this.rankingsRow(username).getByRole("img", { name: weaponName });
 	}
 
-	/** The mark on the host's Rankings row. */
 	hostMarker(username: string) {
 		return this.rankingsRow(username).getByRole("button", {
 			name: "Host",
@@ -316,7 +301,6 @@ export class LobbyPage {
 		});
 	}
 
-	/** Reports the weapon the viewer plays on the current map. */
 	async reportWeapon(name: string) {
 		await this.actionTab.reportWeapon(name);
 	}
@@ -341,7 +325,6 @@ export class LobbyPage {
 		);
 	}
 
-	/** Undoes the latest map report. */
 	async undoReport() {
 		await waitForPOSTResponse(this.page, () =>
 			this.locators.undoReportButton.click(),
@@ -364,7 +347,6 @@ export class LobbyPage {
 		await modalClickConfirmButton(this.page);
 	}
 
-	/** As the host, hands hosting over to the participant through their player menu, confirming it. */
 	async makeHost(userId: number) {
 		await this.openPlayerMenu(userId);
 		await this.page.getByRole("menuitem", { name: "Make host" }).click();
@@ -387,7 +369,6 @@ export class LobbyPage {
 		);
 	}
 
-	/** As the host, renames the lobby on its edit page. */
 	async rename(name: string) {
 		await this.openEditPage();
 		await this.editForm.fill("name", name);
@@ -408,7 +389,6 @@ export class LobbyPage {
 		await this.saveEdit();
 	}
 
-	/** A stage listed in the popover of the lobby's custom map pool. */
 	mapPoolStage(stageName: string) {
 		return this.page.getByRole("dialog").getByText(stageName, { exact: true });
 	}
@@ -431,7 +411,6 @@ export class LobbyPage {
 		await this.saveEdit();
 	}
 
-	/** As the host, ends the lobby for everyone. */
 	async endLobby() {
 		await this.locators.endLobbyButton.click();
 		await modalClickConfirmButton(this.page);

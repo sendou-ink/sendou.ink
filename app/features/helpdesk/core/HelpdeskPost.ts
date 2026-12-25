@@ -21,7 +21,6 @@ export type NewPostBlockReason =
 	| "TOURNAMENT_FINALIZED"
 	| "ORG_BANNED";
 
-/** Open while waiting for a handler, assigned once one has it and resolved once it has an outcome. */
 export function statusOf(post: {
 	resolvedAt: number | null;
 	assignedUserId: number | null;

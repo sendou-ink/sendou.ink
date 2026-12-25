@@ -60,7 +60,6 @@ export function run(seed: string, stepCount: number): Failure | null {
 	};
 }
 
-/** Readable report of a failure: seed, scenario and the minimal steps. */
 export function describeFailure(failure: Failure) {
 	return [
 		`${failure.violation.class}: ${failure.violation.detail}`,

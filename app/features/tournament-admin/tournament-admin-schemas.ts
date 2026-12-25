@@ -45,7 +45,6 @@ export function adminStaffRulesServer({
 	);
 }
 
-/** Test tournaments' "Add fake teams" form of the admin teams page. */
 export const addFakeTeamsFormSchema = v.object({
 	tournamentId: idConstant(),
 	count: numberField({

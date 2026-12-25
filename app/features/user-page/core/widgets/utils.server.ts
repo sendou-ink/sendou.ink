@@ -27,7 +27,6 @@ export async function topSQLeaderboardSeasons({
 	return seasons.length > 0 ? { times: seasons.length, seasons } : null;
 }
 
-/** Per user: their placement rank in the X Rank leaderboard of all weapons. */
 export function cachedUserXPLeaderboardRanks() {
 	return cachedXPLeaderboardMap("ALL", async () =>
 		firstValuePerUser(
@@ -37,7 +36,6 @@ export function cachedUserXPLeaderboardRanks() {
 	);
 }
 
-/** Per user: their 1-based position in the X Rank leaderboard of one weapon. */
 export function cachedUserWeaponXPLeaderboardPositions(
 	weaponSplId: MainWeaponId,
 ) {

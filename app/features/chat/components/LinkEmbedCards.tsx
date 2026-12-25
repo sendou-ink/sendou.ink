@@ -1058,7 +1058,6 @@ function TrophyEmbed(props: { embed: EmbedOf<"trophy">; path: string }) {
 	);
 }
 
-/** A cover image leading to the page, left out when it fails to load. */
 function CoverImage(props: { to: string; src: string }) {
 	const [failed, setFailed] = createSignal(false);
 	let image: HTMLImageElement | undefined;

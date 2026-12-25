@@ -61,7 +61,6 @@ export function recent() {
 	return globalThis.__devToolsServerConsole?.entries ?? [];
 }
 
-/** Forgets every recorded entry. */
 export function clear() {
 	if (globalThis.__devToolsServerConsole) {
 		globalThis.__devToolsServerConsole.entries = [];

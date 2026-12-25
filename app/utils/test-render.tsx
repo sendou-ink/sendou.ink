@@ -39,7 +39,6 @@ afterEach(() => {
 	for (const dispose of mounted.splice(0)) dispose();
 });
 
-/** Mounts the component into the document. */
 export function render(ui: () => JSX.Element, options: RenderOptions = {}) {
 	const Wrapper = options.wrapper ?? ((props) => props.children);
 

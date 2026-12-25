@@ -164,7 +164,6 @@ export function TournamentMatchActionTab(props: {
 	);
 }
 
-/** Jumps to the schedule tab, where the set's agreed time can be moved. */
 function RescheduleButton() {
 	const { t } = useTranslation(["tournament"]);
 	const [, setTab] = useSearchParam(matchPageSearchParams, "tab");

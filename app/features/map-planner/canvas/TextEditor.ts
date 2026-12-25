@@ -28,7 +28,6 @@ const CARET_ROOM = 4;
 export interface TextEditor {
 	/** Starts typing a new label with its top left corner at a map point, in the tools' style. */
 	openNew: (position: Point) => void;
-	/** Starts editing the text of an existing label. */
 	openExisting: (id: string) => void;
 	isOpen: () => boolean;
 	/** Moves and sizes the field after the camera changed. */

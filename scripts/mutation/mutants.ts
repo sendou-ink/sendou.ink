@@ -410,7 +410,6 @@ export function planMutations(filePath: string, source: string): MutationPlan {
 	return { mutants, scopes };
 }
 
-/** The source with one mutant applied. */
 export function applyMutant(
 	source: string,
 	mutant: Pick<Mutant, "start" | "end" | "replacement">,

@@ -80,7 +80,6 @@ export const updateCustomTheme = defineMutation(
 	},
 );
 
-/** Saves whether the viewer's builds keep their abilities in the order they were added. */
 export const updateDisableBuildAbilitySorting = defineFormMutation(
 	disableBuildAbilitySortingSchema,
 	({ newValue }) =>
@@ -89,7 +88,6 @@ export const updateDisableBuildAbilitySorting = defineFormMutation(
 		]),
 );
 
-/** Saves whether scrim pickups of the viewer's posts are limited to trusted users. */
 export const updateDisallowScrimPickupsFromUntrusted = defineFormMutation(
 	disallowScrimPickupsFromUntrustedSchema,
 	({ newValue }) =>
@@ -108,7 +106,6 @@ export const updateVoicePushToTalk = defineFormMutation(
 	({ newValue }) => updatePreferences({ voicePushToTalk: newValue }),
 );
 
-/** Saves how times are shown to the viewer, 12 or 24 hour clock or by their locale. */
 export const updateClockFormat = defineFormMutation(
 	clockFormatSchema,
 	({ newValue }) => updatePreferences({ clockFormat: newValue }),
@@ -173,7 +170,6 @@ export const enableNoScreen = defineMutation(v.void(), async (_, { user }) => {
 	});
 });
 
-/** Uploads a custom chat sticker of the viewer. For supporters only. */
 export const addChatSticker = defineFormMutation(
 	addChatStickerSchema,
 	async ({ image, name }, { user }) => {
@@ -199,7 +195,6 @@ export const addChatSticker = defineFormMutation(
 	},
 );
 
-/** Renames a custom chat sticker of the viewer. */
 export const renameChatSticker = defineFormMutation(
 	renameChatStickerSchema,
 	async ({ stickerId, name }) => {
@@ -217,7 +212,6 @@ export const renameChatSticker = defineFormMutation(
 	},
 );
 
-/** Deletes a custom chat sticker of the viewer. */
 export const deleteChatSticker = defineMutation(id, async (stickerId) => {
 	errorToastIfFalsy(
 		await ChatCustomImageRepository.deleteOwnById({
@@ -266,7 +260,6 @@ export const addChatEmote = defineFormMutation(
 	},
 );
 
-/** Renames a custom chat emote of the viewer, the new name unique among their emotes. */
 export const renameChatEmote = defineFormMutation(
 	renameChatEmoteSchema,
 	async ({ emoteId, name: typedName }, { user }) => {
@@ -295,7 +288,6 @@ export const renameChatEmote = defineFormMutation(
 	},
 );
 
-/** Deletes a custom chat emote of the viewer. */
 export const deleteChatEmote = defineMutation(id, async (emoteId) => {
 	errorToastIfFalsy(
 		await ChatCustomImageRepository.deleteOwnById({

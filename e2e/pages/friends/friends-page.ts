@@ -9,7 +9,6 @@ import {
 } from "../../helpers/playwright";
 import { createFormHelpers } from "../../helpers/playwright-form";
 
-/** `/friends` */
 export class FriendsPage {
 	private readonly page: Page;
 	readonly form;

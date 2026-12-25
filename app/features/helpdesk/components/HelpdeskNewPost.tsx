@@ -60,9 +60,7 @@ const ReportUserDialog = lazy(
  * among the entries opens the user report dialog instead of a form.
  */
 export function HelpdeskNewPost(props: {
-	/** Files the request, on the site helpdesk or the tournament's. */
 	mutation: typeof mutations.createPost | typeof mutations.createTournamentPost;
-	/** The tournament whose helpdesk it is, sent with the form. */
 	tournamentId?: number;
 	/** `from` names who wrote the note, `readKey` remembers in this browser that the user read it. */
 	note: Note | null;
@@ -71,13 +69,11 @@ export function HelpdeskNewPost(props: {
 	entries: HelpdeskPickerEntry[];
 	/** The helpdesk's new post page with the step in its search params. */
 	newPage: (values?: NewPageValues) => string;
-	/** The helpdesk's page listing the user's posts. */
 	listPage: string;
 	/** Options of the forms' dynamic fields, by field name. */
 	fieldOptions?: Record<string, SelectOption[]>;
 	/** Told above every category's form, e.g. who else sees the request. */
 	formNote?: string;
-	/** Whether the form tells that supporters' requests are handled first. */
 	showsSupporterPriority?: boolean;
 }) {
 	const { t } = useTranslation(["helpdesk"]);

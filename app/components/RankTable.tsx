@@ -10,7 +10,6 @@ export function RankTable(props: { children: JSX.Element }) {
 }
 
 export function RankTableRow(props: {
-	/** when given the row is a link to the entry's own page */
 	to?: string;
 	testId?: string;
 	children: JSX.Element;

@@ -19,7 +19,6 @@ import { newBuildSchemaServer } from "../user-page-schemas.server";
 import * as queries from "./user-build-queries";
 import * as userPageQueries from "./user-page-queries";
 
-/** Deletes one of the viewer's builds. */
 export const deleteBuild = defineMutation(id, async (buildId, { user }) => {
 	const ownerId = await BuildRepository.findOwnerIdById(buildId);
 	errorToastIfFalsy(ownerId === user.id, "Build to delete not found", {

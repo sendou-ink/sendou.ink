@@ -37,7 +37,6 @@ const HELPDESK_OPEN_PATH_PREFIXES = [
 
 const SSE_TOPICS_PATH = /^\/sse\/[^/]+\/topics$/;
 
-/** Whether a banned user may open the path. */
 export function isOpenPath(
 	pathname: string,
 	{ isHelpdeskRevoked }: { isHelpdeskRevoked: boolean },

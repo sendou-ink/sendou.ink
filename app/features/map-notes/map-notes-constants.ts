@@ -1,4 +1,3 @@
-/** Limits of map notes. */
 export const MAP_NOTE = {
 	/** Of one tab's text. */
 	TEXT_MAX_LENGTH: 10_000,

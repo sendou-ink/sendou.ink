@@ -71,7 +71,6 @@ export function getSnapshot() {
 	return entries;
 }
 
-/** For `useSyncExternalStore`. Returns an unsubscribe function. */
 export function subscribe(listener: () => void) {
 	listeners.add(listener);
 	return () => {
@@ -79,13 +78,11 @@ export function subscribe(listener: () => void) {
 	};
 }
 
-/** Forgets every recorded entry. */
 export function clear() {
 	entries = [];
 	emit();
 }
 
-/** Whether the message tells the server and client render disagreed. */
 export function isHydrationMessage(message: string) {
 	return /hydrat/i.test(message);
 }

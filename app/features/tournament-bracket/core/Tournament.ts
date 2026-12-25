@@ -892,7 +892,6 @@ export class Tournament {
 		);
 	}
 
-	/** What Splatoon modes are played in this tournament */
 	get modesIncluded(): ModeShort[] {
 		return modesIncluded(
 			this.teamPickSettings ?? undefined,
@@ -983,7 +982,6 @@ export class Tournament {
 		return this.hasStarted ? "ONGOING" : "UPCOMING";
 	}
 
-	/** Is every bracket over (bracket is over when every match is over). */
 	get everyBracketOver() {
 		if (this.ctx.isFinalized) return true;
 
@@ -1009,7 +1007,6 @@ export class Tournament {
 		);
 	}
 
-	/** Status of the given match, derived from the state of its bracket. */
 	matchStatusById(matchId: number) {
 		for (const bracket of this.brackets) {
 			// preview brackets have locally generated match ids that can collide with real ones
@@ -1150,7 +1147,6 @@ export class Tournament {
 		return this.lfgEnabled && !this.isInvitational;
 	}
 
-	/** Can a new sub post be made at this time? */
 	get canAddNewSubPost() {
 		if (!this.hasSubList) return false;
 		if (this.ctx.isFinalized) return false;
@@ -1235,7 +1231,6 @@ export class Tournament {
 		return this.ctx.settings.autonomousSubs ?? true;
 	}
 
-	/** Can players join a team by its invite link at this time? Before the start while registration is open, after it only with autonomous subs. */
 	get playersCanJoinTeams() {
 		return this.hasStarted ? this.autonomousSubs : this.registrationOpen;
 	}
@@ -1771,7 +1766,6 @@ export class Tournament {
 		return hasPermission(this.ctx, "EDIT_EVENT_INFO", user);
 	}
 
-	/** In-game names of the tournament's players. */
 	canEditTournamentNames(user: OptionalIdObject) {
 		return hasPermission(this.ctx, "EDIT_IN_GAME_NAMES", user);
 	}

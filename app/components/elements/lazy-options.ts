@@ -4,7 +4,6 @@
  */
 import { type Accessor, createSignal } from "solid-js";
 
-/** Whether a select has been opened, set by passing the select's open changes to `onOpenChange`. */
 export function createOpenedOnce(): {
 	hasOpened: Accessor<boolean>;
 	onOpenChange: (isOpen: boolean) => void;
@@ -28,7 +27,6 @@ interface ShownGroups<Group extends { items: readonly unknown[] }> {
 	itemsOf: (group: Group) => Group["items"];
 }
 
-/** Every group with all of its items. */
 export function allGroups<Group extends { items: readonly unknown[] }>(
 	groups: Group[],
 ): ShownGroups<Group> {

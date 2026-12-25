@@ -6,7 +6,6 @@ export const ADMIN_ID = process.env.NODE_ENV === "test" ? 1 : 274;
 
 //                        Panda  Scep  Acing Baja   Michi  hfcRed
 export const STAFF_IDS = [11329, 9719, 9342, 20774, 23094, 27883];
-/** The site staff, the admin included. */
 export const SITE_STAFF_IDS = [ADMIN_ID, ...STAFF_IDS];
 //                      hfcRed
 export const DEV_IDS = [27883];
@@ -37,7 +36,6 @@ export const ADMIN_TABS = [
 	"CHAT_CUSTOM_IMAGES",
 ] as const;
 
-/** How many entries one page of the mod log on `/admin` shows. */
 export const MOD_ACTION_LOG_PAGE_SIZE = 50;
 
 /** The roles staff can give a user from `/admin` (or a helpdesk one-click action). */
@@ -78,7 +76,6 @@ interface ModActionLogMetadataByType {
 
 export type ModActionLogType = keyof ModActionLogMetadataByType;
 
-/** One mod log entry as logged, its metadata matching its type. */
 export type ModActionLogEntry = {
 	[Type in ModActionLogType]: {
 		type: Type;

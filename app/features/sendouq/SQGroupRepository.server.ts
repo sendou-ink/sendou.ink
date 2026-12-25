@@ -1004,7 +1004,6 @@ export async function findReadyCheckByGroupId(
 	return { ...readyCheck, members };
 }
 
-/** Ready checks that were started before the given time. */
 export function findAllReadyChecksStartedBefore(date: Date) {
 	return db
 		.selectFrom("GroupReadyCheck")
@@ -1222,7 +1221,6 @@ async function recordImplicitRejoinNoVote(
 	return candidate.matchChatRoomId;
 }
 
-/** Matches the `Group` rows the given user has already voted against continuing with. */
 function hasVotedNo(eb: ExpressionBuilder<DB, "Group">, userId: number) {
 	return eb.exists(
 		eb
@@ -1234,7 +1232,6 @@ function hasVotedNo(eb: ExpressionBuilder<DB, "Group">, userId: number) {
 	);
 }
 
-/** Matches the `Group` rows whose continue vote has concluded, every member having voted. */
 function hasEveryMemberVoted(eb: ExpressionBuilder<DB, "Group">) {
 	return eb(
 		eb
@@ -1246,7 +1243,6 @@ function hasEveryMemberVoted(eb: ExpressionBuilder<DB, "Group">) {
 	);
 }
 
-/** Matches the `GroupMember` rows that have no confirmation for the given ready check. */
 function didNotConfirmReadyCheck(
 	eb: ExpressionBuilder<DB, "GroupMember">,
 	readyCheckId: number,
@@ -1293,7 +1289,6 @@ function insertActivity(userIds: number[], trx: Transaction<DB>) {
 		.execute();
 }
 
-/** Extends the lifetime of the chat room, or inserts a new one if there is none. Returns the room's id. */
 async function extendOrInsertRoom(
 	chatRoomId: number | null,
 	trx: Transaction<DB>,

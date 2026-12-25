@@ -184,7 +184,6 @@ interface SendouDialogProps {
 	heading?: string;
 	showHeading?: boolean;
 	onClose?: () => void;
-	/** URL to navigate to on close */
 	onCloseTo?: string;
 	onOpenChange?: (isOpen: boolean) => void;
 	isOpen?: boolean;
@@ -192,7 +191,6 @@ interface SendouDialogProps {
 	isDismissable?: boolean;
 	class?: string;
 	"aria-label"?: string;
-	/** takes over the full screen, hiding the content below */
 	isFullScreen?: boolean;
 	/** show the close button even without onClose */
 	showCloseButton?: boolean;

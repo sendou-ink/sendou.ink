@@ -68,7 +68,6 @@ export const { create } = defineFactory({
 	},
 });
 
-/** The factory's real place in `city`, to put a LAN in a timezone of choice. */
 export function placeIn(city: string): Venue {
 	const place = PLACES.find((candidate) => candidate.city === city);
 	invariant(place, `No venue factory place in ${city}`);

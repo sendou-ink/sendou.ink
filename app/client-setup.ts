@@ -96,7 +96,6 @@ async function fetchWithRetry(
 		try {
 			const response = await originalFetch(input, init);
 
-			// retry on server errors, but let the caller handle other statuses
 			if (response.status >= 500 && attempt < FETCH_RETRY_DELAYS_MS.length) {
 				continue;
 			}

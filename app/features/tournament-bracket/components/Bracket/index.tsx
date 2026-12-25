@@ -141,7 +141,6 @@ type BracketFocus = ReturnType<typeof BracketViewport.focus>;
 
 interface BracketContainerProps {
 	children: JSX.Element;
-	/** Identifies the bracket view whose scroll position is remembered. */
 	scrollMemoryKey: string;
 }
 

@@ -113,7 +113,6 @@ function allItemIdsOfType(
 	}
 }
 
-/** One more than the highest `nth` of the item's copies in any tier, the original counting as 0. */
 function nextNth(item: TierListItem, state: TierListData) {
 	let maxNth = 0;
 	for (const tierItems of Object.values(state.tierItems)) {

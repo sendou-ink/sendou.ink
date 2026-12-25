@@ -5,14 +5,12 @@ import * as BadgeRepository from "../BadgeRepository.server";
 
 export type BadgeData = Awaited<ReturnType<typeof badgeDetails>>;
 
-/** Every badge, for the list of `/badges`. */
 export const badges = query(async () => {
 	"use server";
 
 	return BadgeRepository.findAll();
 }, "badges");
 
-/** The badge of `/badges/:id` with its author, managers and owners. */
 export const badgeDetails = query(async (badgeId: string) => {
 	"use server";
 

@@ -903,7 +903,6 @@ describe("Swiss", () => {
 		});
 
 		test("handles different tournament configurations", () => {
-			// 4-round tournament with advance threshold 2
 			expect(
 				Swiss.calculateTeamStatus({
 					wins: 2,
@@ -929,7 +928,6 @@ describe("Swiss", () => {
 				}),
 			).toBe("active");
 
-			// 6-round tournament with advance threshold 4
 			expect(
 				Swiss.calculateTeamStatus({
 					wins: 4,
@@ -1025,7 +1023,6 @@ describe("Swiss", () => {
 			});
 
 			test("rejects invalid thresholds", () => {
-				// Threshold too high
 				expect(
 					Swiss.isValidAdvanceThreshold({ roundCount: 5, advanceThreshold: 5 }),
 				).toBe(false); // equals round count
@@ -1033,7 +1030,6 @@ describe("Swiss", () => {
 					Swiss.isValidAdvanceThreshold({ roundCount: 5, advanceThreshold: 6 }),
 				).toBe(false); // exceeds round count
 
-				// Threshold too low
 				expect(
 					Swiss.isValidAdvanceThreshold({ roundCount: 5, advanceThreshold: 0 }),
 				).toBe(false);

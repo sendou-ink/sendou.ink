@@ -19,7 +19,6 @@ const Theme = {
 type Theme = (typeof Theme)[keyof typeof Theme];
 const themes = Object.values(Theme);
 
-/** Values are accessors, `setUserTheme` a plain function. */
 type ThemeContextType = {
 	htmlThemeClass: Accessor<Theme | "">;
 	metaColorScheme: Accessor<"light dark" | "dark light">;
@@ -138,7 +137,6 @@ function ThemeHead() {
 	);
 }
 
-/** The theme context: `htmlThemeClass`, `metaColorScheme` and `userTheme` are accessors. */
 function useTheme() {
 	return useContext(ThemeContext);
 }

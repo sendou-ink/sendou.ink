@@ -264,7 +264,6 @@ function viewer() {
 		: ({ id: currentUser.id, roles: currentUser.roles } as LoggedInUser);
 }
 
-/** Renders the page of the route matching the current path, the children elsewhere. */
 function WithPages(props: { routes: TestRoute[]; children: JSX.Element }) {
 	const location = useLocation();
 	const page = () =>

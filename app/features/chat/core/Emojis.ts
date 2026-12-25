@@ -61,14 +61,12 @@ export function collapseTokens(contents: string) {
 	return contents.replace(EMOJI_TOKEN_REGEX, "e");
 }
 
-/** Whether every emoji token of a message decodes to a single emoji. */
 export function hasValid(contents: string) {
 	return Array.from(contents.matchAll(EMOJI_TOKEN_REGEX)).every((match) =>
 		isEmoji(decode(match[1]) ?? ""),
 	);
 }
 
-/** Turns every emoji glyph of the text into an emoji token. */
 export function encode(text: string) {
 	const regex = emojiRegex();
 

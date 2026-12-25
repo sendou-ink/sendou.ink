@@ -236,7 +236,6 @@ export async function findResolvedPageOf({
 	return Math.floor(listedBefore / INBOX_RESOLVED_PAGE_SIZE) + 1;
 }
 
-/** How many posts a helpdesk's inbox has in each status, of one category when `category` is given. */
 export function countAllForInboxByStatus(
 	filter: InboxFilter,
 ): Promise<Record<HelpdeskPostStatus, number>> {
@@ -541,7 +540,6 @@ export async function resolve({
 	return result.numUpdatedRows > 0n;
 }
 
-/** Resolves every unresolved post of the tournament as the actor, returning the ones it resolved. */
 export function resolveAllByTournamentId(tournamentId: number) {
 	return db
 		.updateTable("HelpdeskPost")
@@ -614,7 +612,6 @@ export async function reopen(id: number) {
 	return result.numUpdatedRows > 0n;
 }
 
-/** Marks the post as escalated to the admin, or takes the mark off. */
 export async function updateIsEscalated({
 	id,
 	isEscalated,

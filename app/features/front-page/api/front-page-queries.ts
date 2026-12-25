@@ -22,7 +22,6 @@ import { FRONT_PAGE_CACHE_CONTROL } from "../front-page-constants";
 
 export type SplatoonRotationsData = NoArgsQueryData<typeof splatoonRotations>;
 
-/** The upcoming tournaments the front page showcases and the recent results. */
 export const showcaseTournaments = query(async () => {
 	"use server";
 

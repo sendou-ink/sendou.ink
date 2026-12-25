@@ -7,7 +7,6 @@ import { useTranslation } from "~/modules/i18n/useTranslation";
 import styles from "./StreamHelpDialog.module.css";
 import { StreamPlatformIcon } from "./StreamPlatformIcon";
 
-/** Help button opening a dialog explaining how to get your own stream shown on sendou.ink. */
 export function StreamHelpDialog(props: { class?: string }) {
 	const { t } = useTranslation(["common"]);
 

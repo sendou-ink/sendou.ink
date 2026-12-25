@@ -63,7 +63,6 @@ export function findAllLastGameReportedAtByMatchIds(matchIds: number[]) {
 		.execute();
 }
 
-/** Maps the team picked for the tournament's map lists. */
 export function findMapPoolByTournamentTeamId(tournamentTeamId: number) {
 	return db
 		.selectFrom("MapPoolMap")

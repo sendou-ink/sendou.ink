@@ -172,7 +172,6 @@ const SECTION_COMPONENTS: Record<ShowcaseSectionId, () => JSX.Element> = {
 /** `ComponentRow` label → the syntax highlighted source of its example (HTML), shown under it. */
 const ExamplesContext = createContext<Record<string, string>>({});
 
-/** One section of the components showcase: example usages of a shared component, each with its highlighted source (`examples`, by label). */
 export function ShowcaseSection(props: {
 	id: ShowcaseSectionId;
 	examples: Record<string, string>;

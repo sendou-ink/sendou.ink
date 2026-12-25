@@ -58,7 +58,6 @@ export const TOURNAMENT_TEAM_CATEGORIES: TournamentHelpdeskCategory[] = [
 	"CHECK_IN_PROBLEM",
 ];
 
-/** Every category of every helpdesk. */
 export const HELPDESK_CATEGORIES = [
 	...SITE_HELPDESK_CATEGORIES,
 	...TOURNAMENT_HELPDESK_CATEGORIES.filter((category) => category !== "OTHER"),
@@ -68,7 +67,6 @@ export type HelpdeskCategory =
 	| (typeof SITE_HELPDESK_CATEGORIES)[number]
 	| TournamentHelpdeskCategory;
 
-/** How a resolved post ended. */
 const HELPDESK_OUTCOMES = ["RESOLVED", "CANCELED"] as const;
 
 export type HelpdeskOutcome = (typeof HELPDESK_OUTCOMES)[number];

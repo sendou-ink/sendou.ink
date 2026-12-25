@@ -56,7 +56,6 @@ const STATUS_ICONS: Record<PlayerStatus, LucideIcon> = {
 	dead: X,
 };
 
-/** What a context menu of the planner is about: something on the map, or a tab of the tab bar. */
 export type PlanContextMenuTarget =
 	| ContextMenuTarget
 	| { type: "tab"; id: string };
@@ -67,9 +66,7 @@ export function PlanContextMenu(props: {
 	target: PlanContextMenuTarget;
 	clientPoint: Point;
 	onClose: () => void;
-	/** Opens the weapon picker of the slot. */
 	onSwitchWeapon: (slot: SlotIndex) => void;
-	/** Starts typing the name of the tab. */
 	onRenameTab: (id: string) => void;
 	/** Where the Tower Control tower stands on the map, `null` while it isn't shown. */
 	towerPoint: () => Point | null;

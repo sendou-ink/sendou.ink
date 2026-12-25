@@ -168,7 +168,6 @@ export function insertPost(
 		.executeTakeFirstOrThrow();
 }
 
-/** Replaces the fields of a post, which also bumps it. */
 export function updatePost(
 	postId: number,
 	args: Omit<TablesInsertable["LFGPost"], "updatedAt" | "authorId">,
@@ -189,7 +188,6 @@ export function bumpPost(postId: number) {
 		.execute();
 }
 
-/** Deletes a post. */
 export function deletePost(id: number) {
 	return db.deleteFrom("LFGPost").where("id", "=", id).execute();
 }
@@ -214,7 +212,6 @@ export function deleteTeamPostsByAuthorId(
 		.execute();
 }
 
-/** Whether the team member is one the `LFGPost` in scope shows: the picked ones, or all of them when none were picked. */
 function isShownTeamMember(userId: Expression<number>) {
 	return sql<SqlBool>`("LFGPost"."teamMemberIds" is null or ${userId} in (select "value" from json_each("LFGPost"."teamMemberIds")))`;
 }

@@ -184,7 +184,6 @@ function dashOf(drawing: LinedDrawing) {
 	};
 }
 
-/** Black for light colours, white for dark ones. */
 function contrastingColor(hexColor: string) {
 	const value = Number.parseInt(hexColor.slice(1), 16);
 	const luminance =

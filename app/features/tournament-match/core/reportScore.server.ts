@@ -15,7 +15,6 @@ import { matchIsLocked } from "../tournament-match-utils";
 import * as LeagueScheduling from "./LeagueScheduling";
 
 export interface ReportScoreResult {
-	/** Did this game end the set? */
 	setOver: boolean;
 	/** Matches of teams that dropped out, ended as a side effect of the bracket advancing. */
 	endedMatchIds: number[];

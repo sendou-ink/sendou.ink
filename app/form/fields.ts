@@ -63,7 +63,6 @@ function register<T extends AnySyncSchema>(schema: T, metadata: FormField): T {
 	return clone;
 }
 
-/** Looks up a schema's form field metadata. */
 export function getFormFieldMetadata(
 	schema: AnySyncSchema,
 ): FormField | undefined {

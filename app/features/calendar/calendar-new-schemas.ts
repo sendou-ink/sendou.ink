@@ -315,7 +315,6 @@ function calendarNewSyncRefine(
 	data: v.InferOutput<typeof calendarNewBaseSchema>,
 	ctx: ValidationCtx,
 ) {
-	// a calendar event needs at least one date; a tournament needs its single start time
 	if (!data.toToolsEnabled && data.date.length < 1) {
 		ctx.addIssue({
 			path: ["date"],
@@ -594,7 +593,6 @@ export function teamPickSettingsFromFormValues(data: {
 	};
 }
 
-/** The custom pool of a team picked tournament, limited to the picked modes. */
 export function customTeamPickPool(data: {
 	teamPickModes: ModeShort[];
 	pool?: string;

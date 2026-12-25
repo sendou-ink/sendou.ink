@@ -23,7 +23,6 @@ import {
 } from "./team-constants";
 import { teamCustomUrl } from "./team-utils";
 
-/** The `customUrl` of the team a mutation acts on. */
 export const teamCustomUrlSchema = v.pipe(v.string(), v.minLength(1));
 
 const teamCustomUrlField = () => hidden(teamCustomUrlSchema);

@@ -42,7 +42,6 @@ export interface Gesture {
 	cancel: () => void;
 }
 
-/** What the tools need of the canvas. */
 export interface ToolContext {
 	editor: PlanEditor;
 	selection: PlanSelection.PlanSelection;
@@ -65,7 +64,6 @@ export interface ToolContext {
 	zoom: () => number;
 }
 
-/** Follows a press of the tool in hand at a point of the stage's container. */
 export function startGesture(
 	context: ToolContext,
 	containerPoint: Point,

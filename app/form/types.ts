@@ -297,7 +297,6 @@ export type FieldWithOptionalOptions<TOptions> = {
 	_optionalOptions: TOptions;
 };
 
-/** Render props for FormField children */
 export type CustomFieldRenderProps<TValue = unknown> = {
 	name: string;
 	error: string | undefined;

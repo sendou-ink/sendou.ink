@@ -3,7 +3,6 @@ import { VODS_PAGE } from "~/utils/urls";
 import { navigate, selectWeapon } from "../../helpers/playwright";
 import { VodPage } from "./vod-page";
 
-/** `/vods` */
 export class VodsPage {
 	private readonly page: Page;
 	readonly locators;
@@ -20,7 +19,6 @@ export class VodsPage {
 		await navigate({ page: this.page, url: VODS_PAGE });
 	}
 
-	/** The point of view user of a listing, doubling as a link to their profile. */
 	povLink(userName: string) {
 		return this.page.getByRole("link", { name: userName });
 	}

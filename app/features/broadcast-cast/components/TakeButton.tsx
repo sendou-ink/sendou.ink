@@ -72,7 +72,6 @@ export function useTakePress(options: {
 	};
 }
 
-/** What a Take of the state sends besides its cast channel. */
 export function takeFields(state: CastBroadcastState) {
 	return {
 		takeId: state.takeId,

@@ -65,7 +65,6 @@ export class TournamentBracketsPage {
 		await expectIsHydrated(this.page);
 	}
 
-	/** Opens the streams of the first match shown as live. */
 	async openMatchStreams() {
 		await this.locators.liveBadges.first().click();
 		await expect(this.locators.streamPopover).toBeVisible();
@@ -144,7 +143,6 @@ export class TournamentBracketsPage {
 		});
 	}
 
-	/** Scrolls the page and the bracket's own scroll container back to their start. */
 	async scrollToStart() {
 		await this.page.evaluate(() => {
 			window.scrollTo(0, 0);
@@ -152,7 +150,6 @@ export class TournamentBracketsPage {
 		});
 	}
 
-	/** Where the match is on the screen. */
 	matchViewportPosition(matchId: number) {
 		return this.match(matchId).evaluate((element) => {
 			const { top, left } = element.getBoundingClientRect();
@@ -197,12 +194,10 @@ export class TournamentBracketsPage {
 		);
 	}
 
-	/** Both sides' scores of the match, top to bottom. */
 	matchScores(matchId: number) {
 		return this.match(matchId).getByTestId("match-score");
 	}
 
-	/** The match's countdown timer, a sibling of the match link. */
 	matchTimer(matchId: number) {
 		return this.match(matchId).locator("..").getByTestId("bracket-match-timer");
 	}
@@ -292,7 +287,6 @@ export class TournamentBracketsPage {
 		await match.backToBracket();
 	}
 
-	/** Checks the own team in to a bracket that requires a check-in. */
 	checkInBracket() {
 		return submit(this.page, "check-in-bracket-button");
 	}

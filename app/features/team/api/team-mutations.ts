@@ -122,7 +122,6 @@ export const leaveTeam = defineMutation(
 	},
 );
 
-/** Makes the team the viewer's main team. */
 export const makeMainTeam = defineMutation(
 	teamMutationSchema,
 	async ({ customUrl }) => {
@@ -134,7 +133,6 @@ export const makeMainTeam = defineMutation(
 	},
 );
 
-/** Deletes the team, by one allowed to, and goes to the front page. */
 export const deleteTeam = defineMutation(
 	teamMutationSchema,
 	async ({ customUrl }) => {
@@ -151,7 +149,6 @@ export const deleteTeam = defineMutation(
 	},
 );
 
-/** The team's owner hands its ownership to another member. */
 export const transferOwnership = defineMutation(
 	transferOwnershipSchema,
 	async ({ customUrl, newOwnerUserId }, { user }) => {
@@ -239,7 +236,6 @@ export const updateTeamCustomTheme = defineMutation(
 	},
 );
 
-/** Saves the team's map and mode preferences. */
 export const updateTeamMapModePreferences = defineFormMutation(
 	updateTeamMapModePreferencesSchema,
 	async ({ customUrl, mapModePreferences }) => {
@@ -254,7 +250,6 @@ export const updateTeamMapModePreferences = defineFormMutation(
 	},
 );
 
-/** Clears the team's map and mode preferences. */
 export const removeTeamMapModePreferences = defineMutation(
 	teamMutationSchema,
 	async ({ customUrl }) => {
@@ -381,7 +376,6 @@ export const joinTeam = defineMutation(
 	},
 );
 
-/** What a change to the viewer's teams changes: the team's page and where their teams show. */
 function ownTeamsChangedKeys() {
 	return [queries.teamLayout.key, ...OWN_TEAMS_LISTED_KEYS];
 }

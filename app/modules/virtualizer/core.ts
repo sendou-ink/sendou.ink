@@ -52,7 +52,6 @@ export class VirtualizerCore {
 		this.count = count;
 	}
 
-	/** Records a row's measured size. Returns true when the size changed. */
 	measure(index: number, size: number) {
 		if (this.measuredSizes.get(index) === size) return false;
 		this.measuredSizes.set(index, size);

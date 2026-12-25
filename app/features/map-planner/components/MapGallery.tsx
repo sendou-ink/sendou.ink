@@ -191,7 +191,6 @@ export function MapGallery() {
 	);
 }
 
-/** A picture of the gallery. */
 type Card = NonNullable<ReturnType<typeof PlanMap.parseKey>> & {
 	/** Tells a map's pictures apart. */
 	id: string;

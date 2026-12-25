@@ -58,7 +58,6 @@ export const wearAvatarAccessory = defineMutation(
 	},
 );
 
-/** Takes the accessory off the viewer's avatar. */
 export const takeOffAvatarAccessory = defineMutation(v.void(), async () => {
 	await deleteFiles(await AvatarAccessoryRepository.deleteOwn());
 

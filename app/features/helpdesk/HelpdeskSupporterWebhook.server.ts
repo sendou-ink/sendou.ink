@@ -21,7 +21,6 @@ import { helpdeskPostPage } from "./helpdesk-urls";
 /** Discord's fuchsia, the color of its own supporter perks. */
 const SUPPORTER_EMBED_COLOR = 0xeb459e;
 
-/** Tells the site staff a supporter filed a request. */
 export async function sendNewPost({
 	post,
 	requester,

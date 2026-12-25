@@ -11,7 +11,6 @@ import * as mutations from "../api/lobby-mutations";
 import { useLobbyView } from "../lobbies-hooks";
 import { lobbySearchParams } from "../lobbies-search-params";
 
-/** The lobby's invite link to copy, for the host in a dialog that also resets it. */
 export function LobbyInviteLink(props: { link: string; isHost: boolean }) {
 	return (
 		<>

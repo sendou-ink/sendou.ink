@@ -11,7 +11,6 @@ import { TakeButton, useTakePress } from "./TakeButton";
 
 const posted = vi.hoisted(() => ({ takes: [] as Array<{ takeId: number }> }));
 
-// stub standing in for the dashboard's mutation, recording the Takes made
 vi.mock("../api/broadcast-cast-mutations", () => ({
 	take: async (input: { takeId: number }) => {
 		posted.takes.push(input);

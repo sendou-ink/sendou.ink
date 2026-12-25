@@ -17,7 +17,6 @@ import { applySpecialEffects, SPECIAL_EFFECTS } from "./core/specialEffects";
 import { buildStats } from "./core/stats";
 import { buildIsEmpty } from "./core/utils";
 
-/** Builds and their analysis from the search params; values are accessors, `handleChange` writes the params. */
 export function useAnalyzeBuild(mainWeaponId: Accessor<MainWeaponId>) {
 	const [params, setParams] = useSearchParamsTyped(analyzerSearchParams);
 
@@ -150,7 +149,6 @@ function validatedEffects({
 		result.push(effect);
 	}
 
-	// LDE is always considered active when in the build
 	if (buildAbilities.includes("LDE") && !result.includes("LDE")) {
 		result.push("LDE");
 	}

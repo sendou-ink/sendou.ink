@@ -25,7 +25,6 @@ export interface AppRoute {
 	file: string;
 	/** File of the route's declaration, `app/routes.ts` or `app/resource-routes.server.ts`. */
 	declarationFile: string;
-	/** Line of the route's declaration. */
 	line: number;
 	isIndex: boolean;
 	/** Wraps its child routes without a path segment of its own. */

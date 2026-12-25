@@ -336,7 +336,6 @@ function tournamentVodsQuery(tournamentId: number) {
 		.where("TournamentStage.tournamentId", "=", tournamentId);
 }
 
-/** The tournament's matches joined with their stage. */
 function tournamentMatchesQuery(tournamentId: number) {
 	return db
 		.selectFrom("TournamentMatch")
@@ -348,7 +347,6 @@ function tournamentMatchesQuery(tournamentId: number) {
 		.where("TournamentStage.tournamentId", "=", tournamentId);
 }
 
-/** Whether the team id `column` is one of the in-scope `TournamentMatch`'s opponents. */
 function isOpponentOfMatch(column: string) {
 	return sql<boolean>`${sql.ref(column)} in (json_extract("TournamentMatch"."opponentOne", '$.id'), json_extract("TournamentMatch"."opponentTwo", '$.id'))`;
 }

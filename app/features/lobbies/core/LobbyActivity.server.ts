@@ -21,7 +21,6 @@ export function findReadyCheckLobbyIdByUserId(userId: number): number | null {
 	return index.readyCheckLobbyIdByUserId.get(userId) ?? null;
 }
 
-/** Reloads who is active in which lobby from the database. */
 export async function refresh() {
 	index = await load();
 }

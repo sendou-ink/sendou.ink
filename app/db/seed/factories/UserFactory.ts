@@ -162,7 +162,6 @@ export function createFakePlayerPool() {
 	return TournamentTeamRepository.insertFakePlayerPool();
 }
 
-/** Sets the user's friend code as submitted by themselves. */
 export function setFriendCode(userId: number, friendCode = fakeFriendCode()) {
 	return UserRepository.insertFriendCode({
 		userId,
@@ -189,7 +188,6 @@ export function discordIdCreatedAt(date: Date, seq = 0) {
 	);
 }
 
-/** Saves profile fields as the user; like the profile page, fields left out keep their current value. */
 export async function updateProfile(
 	userId: number,
 	profile: Partial<ProfileArgs>,
@@ -354,18 +352,15 @@ export function pool() {
 	let created: Array<{ id: number }> = [];
 
 	return {
-		/** Creates `count` users, replacing the ones the pool held before. */
 		create: async (...args: Parameters<typeof createMany>) => {
 			created = await createMany(...args);
 		},
-		/** Id of the `position`th user of the pool, counting from one. */
 		id: (position: number) => {
 			const user = created[position - 1];
 			invariant(user, `No user at position ${position} in the pool`);
 
 			return user.id;
 		},
-		/** Ids of the first `count` users of the pool, all of them by default. */
 		ids: (count = created.length) => {
 			invariant(
 				created.length >= count,

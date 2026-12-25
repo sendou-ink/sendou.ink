@@ -260,7 +260,6 @@ export function BracketFields(props: {
 	);
 }
 
-/** Groups and rounds played of a single or double elimination bracket. */
 function EliminationFields(props: {
 	type: "single_elimination" | "double_elimination";
 	itemName: string;
@@ -418,7 +417,6 @@ function SourceFields(props: {
 	);
 }
 
-/** Explains the syntax of the placements input. */
 function PlacementsSyntaxPopover() {
 	return (
 		<InfoPopover tiny>

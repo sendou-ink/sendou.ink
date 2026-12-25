@@ -53,7 +53,6 @@ export function drawingArea(viewport: Viewport): Box {
 	};
 }
 
-/** The camera moved and zoomed back inside the map's edges and the zoom limits. */
 export function clamp(camera: Camera, viewport: Viewport): Camera {
 	const scale = clampScale(camera.scale, viewport);
 
@@ -111,12 +110,10 @@ export function centerOn(
 	);
 }
 
-/** Whether the camera shows the whole map, i.e. is at the smallest zoom. */
 export function isFitted(camera: Camera, viewport: Viewport) {
 	return camera.scale <= fitScale(viewport) + Number.EPSILON;
 }
 
-/** The map point under a screen point. */
 export function toMap(camera: Camera, [screenX, screenY]: Point): Point {
 	return [
 		(screenX - camera.x) / camera.scale,

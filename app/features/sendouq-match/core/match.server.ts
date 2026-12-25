@@ -280,7 +280,6 @@ function alternatingTeamFilters({
 	};
 }
 
-/** Tiers of the two groups in a starting match and of their members, taken as it is created. */
 export async function matchTiers(
 	groups: SQUncensoredGroup[],
 ): Promise<MatchTiers> {

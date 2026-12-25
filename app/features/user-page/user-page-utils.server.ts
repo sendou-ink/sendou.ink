@@ -10,7 +10,6 @@ export async function pageUserOf(identifier: string) {
 	);
 }
 
-/** Id of the user of a user page, by the `identifier` of its URL, a 404 when there is none. */
 export async function pageUserId(identifier: string) {
 	return (await pageUserOf(identifier)).id;
 }

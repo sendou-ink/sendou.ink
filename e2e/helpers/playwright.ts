@@ -64,7 +64,6 @@ const UNSAFE_PORTS = new Set([
 	6566, 6665, 6666, 6667, 6668, 6669, 6679, 6697, 10080,
 ]);
 
-/** The port of the given worker's server: base port + index, skipping unsafe ports. */
 export function e2eWorkerPort(workerIndex: number) {
 	let port = E2E_BASE_PORT - 1;
 	for (let i = 0; i <= workerIndex; i++) {
@@ -491,17 +490,14 @@ export async function selectTournament({
 	await item.first().click();
 }
 
-/** The value a native `datetime-local` input takes for a local `Date`. */
 export function datetimeLocalValue(date: Date) {
 	return format(date, "yyyy-MM-dd'T'HH:mm");
 }
 
-/** The value a native `date` input takes for a local `Date`. */
 export function dateInputValue(date: Date) {
 	return format(date, "yyyy-MM-dd");
 }
 
-/** Fills a native datetime field, targeting it by its label. */
 export async function fillDateTimeField({
 	scope,
 	label,
@@ -560,7 +556,6 @@ export async function holdScripts(page: Page) {
 	};
 }
 
-/** Waits and expects the page to be hydrated (click handlers etc. ready for testing) */
 export async function expectIsHydrated(page: Page) {
 	// waitFor reacts within a frame of the marker appearing, where the expect
 	// poll would wait out its current back-off interval first. A context's first
@@ -911,7 +906,6 @@ export async function trackScrollYAtPress(page: Page) {
 	};
 }
 
-/** Asserts the page rendered rather than the error boundary catching something. */
 export async function expectNoErrorPage(page: Page) {
 	await expect(page.getByTestId("error-page")).toHaveCount(0);
 }

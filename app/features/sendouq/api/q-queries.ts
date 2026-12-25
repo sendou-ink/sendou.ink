@@ -196,7 +196,6 @@ export const sqPreparing = query(async () => {
 	};
 }, "sqPreparing");
 
-/** Who the viewer could add to their group: their friends and the members of their teams. */
 export const friendsForAdding = query(async () => {
 	"use server";
 

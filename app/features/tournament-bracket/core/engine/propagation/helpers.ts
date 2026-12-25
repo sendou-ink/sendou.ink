@@ -32,12 +32,10 @@ export function getMatchResult(match: MatchResults): Side | null {
 	return null;
 }
 
-/** The other side of a match. */
 export function getOtherSide(side: Side): Side {
 	return side === "opponent1" ? "opponent2" : "opponent1";
 }
 
-/** Whether a match has at least one BYE. */
 export function hasBye(match: MatchResults): boolean {
 	return match.opponent1 === null || match.opponent2 === null;
 }
@@ -120,7 +118,6 @@ export function getNextSideLoserBracket(
 	return "opponent2";
 }
 
-/** Moves the opponent at `currentSide` of `match` to `nextSide` of `nextMatch`. */
 export function setNextOpponent(
 	nextMatch: MatchData,
 	nextSide: Side,
@@ -135,7 +132,6 @@ export function setNextOpponent(
 	nextMatch.winnerSide = null; // A match whose opponents changed can't keep its winner.
 }
 
-/** Resets an opponent in the match following the current one. */
 export function resetNextOpponent(nextMatch: MatchData, nextSide: Side): void {
 	nextMatch[nextSide] = nextMatch[nextSide] && {
 		// Keep BYE.
@@ -163,7 +159,6 @@ export function findLoserMatchNumber(
 	return matchNumberLB;
 }
 
-/** Ordering method of a loser bracket round. */
 export function getLoserOrdering(
 	participantCount: number,
 	roundNumber: number,
@@ -176,17 +171,14 @@ export function getDiagonalMatchNumber(matchNumber: number): number {
 	return Math.ceil(matchNumber / 2);
 }
 
-/** Whether a stage is round robin. */
 export function isRoundRobin(stage: StageData): boolean {
 	return stage.type === "round_robin";
 }
 
-/** Whether a stage is swiss. */
 export function isSwiss(stage: StageData): boolean {
 	return stage.type === "swiss";
 }
 
-/** Where in the elimination stage a match of a round with the section is located. */
 export function getMatchLocation(
 	stageType: StageType,
 	section: RoundSection | null,

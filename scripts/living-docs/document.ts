@@ -234,7 +234,6 @@ function traceServerFunctions(refs: DeclarationRef[]) {
 	});
 }
 
-/** What a declaration reads and writes, through the repository functions it calls. */
 export function dataTraceOf(ref: DeclarationRef): RouteDataTrace {
 	const trace = traceDeclaration(ref);
 

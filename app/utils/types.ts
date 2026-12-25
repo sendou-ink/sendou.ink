@@ -1,4 +1,3 @@
-/** Exhaustiveness check for switches / discriminated unions; throws if reached. */
 export function assertUnreachable(x: never): never {
 	throw new Error(
 		`Didn't expect to get here. Unexpected value: ${JSON.stringify(x)}`,

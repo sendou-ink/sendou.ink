@@ -64,7 +64,6 @@ export const saveVod = defineFormMutation(
 	},
 );
 
-/** Deletes a VoD the user can edit and goes to their own VoDs. */
 export const deleteVod = defineMutation(id, async (vodId, { user }) => {
 	const vod = badRequestIfFalsy(await VodRepository.findVodById(vodId));
 

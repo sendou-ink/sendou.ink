@@ -15,7 +15,6 @@ export class BuildFormPage {
 		this.form = createFormHelpers(page, newBuildBaseSchema);
 	}
 
-	/** Opens an empty build form. */
 	async gotoNew(userId: number) {
 		await navigate({ page: this.page, url: userNewBuildPage({ id: userId }) });
 	}

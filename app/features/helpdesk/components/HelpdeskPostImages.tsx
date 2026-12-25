@@ -4,7 +4,6 @@ import { SendouModal } from "~/components/elements/Dialog";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import styles from "./HelpdeskPostImages.module.css";
 
-/** A post's images as thumbnails, each opening in full size over the page. */
 export function HelpdeskPostImages(props: {
 	images: Array<{ id: number; url: string }>;
 	/** Shown after the thumbnails as one more tile, e.g. a button to add images. */

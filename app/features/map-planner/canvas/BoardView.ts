@@ -27,7 +27,6 @@ const TOKEN_STATE_KEYS = [
 	"specialActive",
 ] as const satisfies Array<keyof PlanPlayer>;
 
-/** What subscribers of a view are told on every change of what to draw. */
 interface BoardViewChange {
 	document: PlanDocument;
 	previous: PlanDocument;

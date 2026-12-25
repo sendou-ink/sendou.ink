@@ -31,7 +31,6 @@ export function ActivityPanelHeader(props: {
 	);
 }
 
-/** The panel's action row, separated from the content above it. */
 export function ActivityPanelControls(props: {
 	class?: string;
 	children: JSX.Element;

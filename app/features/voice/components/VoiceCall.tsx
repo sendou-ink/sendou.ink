@@ -162,7 +162,6 @@ export function VoiceCall(props: {
 	);
 }
 
-/** The meeting state and participants of the call, followed from its events like daily-react's provider did. */
 function createDailyScope(daily: DailyCall): DailyScope {
 	const [meetingState, setMeetingState] = createSignal<DailyMeetingState>(
 		daily.meetingState(),
@@ -652,7 +651,6 @@ function ScreenWakeLock() {
 	return null;
 }
 
-/** Listens to the call's `event` while the component is mounted. */
 function useDailyEvent<T extends DailyEvent>(
 	event: T,
 	handler: (event: DailyEventObject<T>) => void,

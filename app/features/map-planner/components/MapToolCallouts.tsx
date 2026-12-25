@@ -18,7 +18,6 @@ const BIG_NUDGE = 10;
 
 interface CalloutEditing {
 	callouts: PlanCallouts.Callout[];
-	/** Index of the callout being edited. */
 	selected: number | null;
 	onChange: (callouts: PlanCallouts.Callout[]) => void;
 	onSelect: (index: number | null) => void;

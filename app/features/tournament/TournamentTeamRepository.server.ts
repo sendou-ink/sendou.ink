@@ -31,7 +31,6 @@ interface MemberInGameName {
 	inGameName: string;
 }
 
-/** Teams owning the given chat rooms, with their members' user ids and the tournament they belong to. */
 export async function findAllByChatRoomIds(chatRoomIds: number[]) {
 	return db
 		.selectFrom("TournamentTeam")
@@ -66,7 +65,6 @@ export async function findAllByChatRoomIds(chatRoomIds: number[]) {
 		.execute();
 }
 
-/** Members of the given teams, one row per member. */
 export async function findAllMembersByTeamIds(tournamentTeamIds: number[]) {
 	return db
 		.selectFrom("TournamentTeamMember")
@@ -1053,7 +1051,6 @@ export function deleteFakeTeams(tournamentId: number) {
 	});
 }
 
-/** Whether the organizer added the user to the team rather than the user joining on their own. */
 export async function isOrganizerAddedMember({
 	tournamentTeamId,
 	userId,

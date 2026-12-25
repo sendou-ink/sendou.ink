@@ -26,7 +26,6 @@ export interface Trigger {
 	ref: (element: HTMLElement) => void;
 }
 
-/** Spreadable props of a trigger: its attributes, `onClick` and `ref`. */
 export type TriggerProps = TriggerAttributes & {
 	onClick?: (event: MouseEvent) => void;
 	ref?: (element: HTMLElement) => void;

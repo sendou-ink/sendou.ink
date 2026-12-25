@@ -15,17 +15,14 @@ export const ScrimMatchContext = createContext<Accessor<ScrimMatchData>>();
 export const ScrimMapByMapContext =
 	createContext<Accessor<ScrimMapByMapData>>();
 
-/** The posts of the scrims page, an accessor. */
 export function useScrimPosts() {
 	return useContext(ScrimPostsContext);
 }
 
-/** The scrim of the scrim match page, an accessor. */
 export function useScrimMatch() {
 	return useContext(ScrimMatchContext);
 }
 
-/** The maps of the scrim of the scrim match page, an accessor. */
 export function useScrimMapByMap() {
 	return useContext(ScrimMapByMapContext);
 }

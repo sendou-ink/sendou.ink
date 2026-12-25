@@ -174,7 +174,6 @@ function SetTopRow(props: { set: LobbySetData }) {
 	);
 }
 
-/** The players of the side in the set. */
 export function usersOf(set: LobbySetData, side: "ALPHA" | "BRAVO") {
 	return set.participants.filter((participant) => participant.side === side);
 }

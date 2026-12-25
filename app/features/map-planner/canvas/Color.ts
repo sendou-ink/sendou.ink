@@ -2,7 +2,6 @@
  * Colours as the canvas draws them.
  */
 
-/** A `#rrggbb` colour as `rgba()` with the given opacity. */
 export function withAlpha(hexColor: string, alpha: number) {
 	const value = Number.parseInt(hexColor.slice(1), 16);
 

@@ -197,7 +197,6 @@ export const banUser = defineFormMutation(
 	},
 );
 
-/** Lifts the organization's ban of a user, by one of its admins. */
 export const unbanUser = defineMutation(
 	v.object({ organizationSlug: slugSchema, userId: id }),
 	async ({ organizationSlug, userId }, { user }) => {
@@ -218,7 +217,6 @@ export const unbanUser = defineMutation(
 	},
 );
 
-/** Sets whether the organization counts as established, by a site admin. */
 export const updateIsEstablished = defineFormMutation(
 	updateIsEstablishedSchema,
 	async (values, { user }) => {
@@ -324,7 +322,6 @@ export const archiveOrganization = defineMutation(
 	},
 );
 
-/** Brings an archived organization back, by a site admin. */
 export const unarchiveOrganization = defineMutation(
 	slugSchema,
 	async (slug, { user }) => {

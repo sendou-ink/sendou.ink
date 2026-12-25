@@ -121,7 +121,6 @@ export function WeaponReporter(props: WeaponReporterProps) {
 	);
 }
 
-/** Keyed by map so the selection stays put while submitting and resets once the report lands. */
 function WeaponInput(props: {
 	map: WeaponReporterMap;
 	quickSelectWeaponIds?: MainWeaponId[];

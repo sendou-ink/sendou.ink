@@ -95,7 +95,6 @@ export const saveTournament = defineMutation(
 	},
 );
 
-/** Removes the tournament from the user's calendar. */
 export const unsaveTournament = defineMutation(
 	id,
 	async (tournamentId, { user }) => {

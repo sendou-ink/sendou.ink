@@ -31,7 +31,6 @@ export const USER_SUBMITTED_IMAGE_ROOT =
 		? "http://127.0.0.1:9000/sendou"
 		: "https://sendou.nyc3.cdn.digitaloceanspaces.com";
 
-/** Full URL of an image in the user submitted image storage by its file name. */
 const userSubmittedImageUrl = (fileName: string) =>
 	`${USER_SUBMITTED_IMAGE_ROOT}/${fileName}`;
 

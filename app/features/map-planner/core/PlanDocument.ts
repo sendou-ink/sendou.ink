@@ -19,7 +19,6 @@ export const MAP_SIZE = { width: 1920, height: 1080 } as const;
 /** Side of one ink cell in map coordinates. */
 export const INK_CELL_SIZE = 20;
 
-/** Ink grid columns and rows, covering the whole render. */
 export const INK_GRID = {
 	columns: MAP_SIZE.width / INK_CELL_SIZE,
 	rows: MAP_SIZE.height / INK_CELL_SIZE,
@@ -45,19 +44,15 @@ export const PLAYER_STATUSES = [
 /** Longest label shown under a token and in its slot. */
 export const PLAYER_LABEL_MAX_LENGTH = 16;
 
-/** Most tabs a plan holds. */
 export const MAX_TABS = 6;
 
-/** Longest name of a tab. */
 export const TAB_NAME_MAX_LENGTH = 24;
 
-/** Longest text label drawn on the map. */
 export const DRAWING_TEXT_MAX_LENGTH = 200;
 
 /** Stroke width or font size of a drawing, the pixels decided by the renderer. */
 export const DRAWING_SIZES = ["S", "M", "L"] as const;
 
-/** How the line of a pen stroke, arrow, line or shape is drawn. */
 export const LINE_STYLES = ["solid", "dashed", "dotted"] as const;
 
 /** How far a text label can be shrunk or grown from its size's font. */
@@ -132,11 +127,9 @@ interface DrawingBase {
 }
 
 interface LinedDrawingBase extends DrawingBase {
-	/** Left out for a solid line. */
 	lineStyle?: Exclude<LineStyle, "solid">;
 }
 
-/** A freehand pen stroke. */
 export interface StrokeDrawing extends LinedDrawingBase {
 	type: "stroke";
 	points: Point[];
@@ -178,14 +171,12 @@ export interface TextDrawing extends DrawingBase {
 	scale?: number;
 }
 
-/** Anything drawn with the drawing tools. */
 export type PlanDrawing =
 	| StrokeDrawing
 	| SpanDrawing
 	| ArrowDrawing
 	| TextDrawing;
 
-/** A drawing with a line, which can be dashed or dotted. */
 export type LinedDrawing = Exclude<PlanDrawing, TextDrawing>;
 
 /** `0` neutral, `1` team A, `2` team B. */
@@ -267,7 +258,6 @@ export interface PlanDocument {
 	objective: PlanObjective;
 }
 
-/** One tab of a plan. */
 export interface PlanTab {
 	id: string;
 	/** Empty for a tab known by its number. */
@@ -336,7 +326,6 @@ export function newId() {
 	return nanoid(8);
 }
 
-/** The team a slot belongs to. */
 export function teamOfSlot(slot: SlotIndex): TeamIndex {
 	return slot < SLOTS_PER_TEAM ? 0 : 1;
 }
@@ -349,7 +338,6 @@ export function rainmakerCarrier(document: PlanDocument): SlotIndex | null {
 	return "carrier" in objective.rainmaker ? objective.rainmaker.carrier : null;
 }
 
-/** The slots of the players playing the tower, none outside Tower Control. */
 export function towerRiders(document: PlanDocument): SlotIndex[] {
 	return document.objective.mode === "TC" ? document.objective.riders : [];
 }

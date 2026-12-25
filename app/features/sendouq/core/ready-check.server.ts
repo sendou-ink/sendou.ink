@@ -38,7 +38,6 @@ export function expiresAt(readyCheck: { createdAt: number }) {
 	);
 }
 
-/** Has the ready check run out of time to be confirmed? */
 export function hasExpired(readyCheck: { createdAt: number }) {
 	return expiresAt(readyCheck) <= new Date();
 }

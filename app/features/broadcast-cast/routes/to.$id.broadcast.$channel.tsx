@@ -200,7 +200,6 @@ const TAB_ICONS: Record<DashboardTab, LucideIcon> = {
 	theme: Palette,
 };
 
-/** The dashboard's data and the producer's own OBS URL, for its components. */
 const BroadcastDashboardContext = createContext<{
 	data: Accessor<BroadcastDashboardData>;
 	program: Accessor<BroadcastOwnProgramData>;
@@ -234,7 +233,6 @@ export default function BroadcastDashboardPage(
 	);
 }
 
-/** The dashboard's data (`queries.broadcastDashboard`), an accessor. */
 function useDashboardData() {
 	return useContext(BroadcastDashboardContext)!.data;
 }
@@ -560,7 +558,6 @@ function BroadcastDashboard() {
 	);
 }
 
-/** Switches to the dashboard of another of the tournament's cast channels, organizers can also add channels. */
 function ChannelSwitcher(props: { channels: BroadcastChannel[] }) {
 	const { t } = useTranslation(["broadcast"]);
 	const tournament = useTournament();
@@ -1870,7 +1867,6 @@ function QueueGap(props: {
 	);
 }
 
-/** The selected staged item: its scene and only the settings that scene uses. */
 function SceneEditor(props: {
 	state: CastBroadcastState;
 	selected: CastProducerState;
@@ -2709,7 +2705,6 @@ function Theme(props: { state: CastBroadcastState; designUrl: string }) {
 	);
 }
 
-/** Whether every OBS source has the clip. */
 function isOnEverySource(
 	statuses: ClipTransfer.ClipPeerStatus[],
 	clipId: string,
@@ -2723,7 +2718,6 @@ function hasEveryClip(status: ClipTransfer.ClipPeerStatus) {
 	return status.receivedClipIds?.length === status.clipCount;
 }
 
-/** The dashboard's live and next previews as one row, the one still missing clips if either is. */
 function withOnePreview(statuses: ClipTransfer.ClipPeerStatus[]) {
 	const previews = statuses.filter((status) => status.peer.role === "preview");
 	const preview =

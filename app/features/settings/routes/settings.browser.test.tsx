@@ -13,7 +13,6 @@ const ownChatImages = vi.hoisted(() =>
 	})),
 );
 
-// stands in for the settings page's server functions
 vi.mock("../api/settings-queries", () => ({
 	matchProfile: query(async () => null, "matchProfile"),
 	ownChatImages: query(ownChatImages, "ownChatImages"),

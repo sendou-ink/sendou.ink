@@ -65,7 +65,6 @@ export async function resolveImageFields<T extends AnySchema>({
 	return resolved as ResolvedImages<v.InferOutput<T>>;
 }
 
-/** Every `image()` field across an object or union/variant of objects, with its upload flags. */
 function imageFields(
 	schema: AnySchema,
 ): Array<{ key: string; autoValidate: boolean; withSmallCopy: boolean }> {

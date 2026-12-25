@@ -36,12 +36,10 @@ export class LanMapPage {
 		return this.locators.map.getByRole("button", { name });
 	}
 
-	/** The open card's link to the event of the LAN. */
 	cardLink(name: string) {
 		return this.locators.card.getByRole("link", { name });
 	}
 
-	/** Opens the card of a LAN from its marker. */
 	async openCard(name: string) {
 		await this.marker(name).click();
 	}

@@ -160,7 +160,6 @@ async function typecheckResult() {
 	return !early.ok && hasFixedFiles ? run(TYPECHECK) : logged(early);
 }
 
-/** Stops at the first one that fails. */
 async function runInOrder(writingSteps: Check[]) {
 	const stepResults: CheckResult[] = [];
 	for (const step of writingSteps) {

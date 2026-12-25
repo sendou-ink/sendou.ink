@@ -56,7 +56,6 @@ export interface Standing {
 	};
 }
 
-/** One team's stats in its group, gathered from the group's matches. */
 interface GroupTeamStats {
 	id: number;
 	stats: NonNullable<Standing["stats"]>;
@@ -197,7 +196,6 @@ export abstract class Bracket {
 				// picked from the state the pass started with, the reports land after
 				const results: Engine.ReportResultInput[] = [];
 				for (const match of simulation.data.match) {
-					// we have a result already
 					if (match.winnerSide) {
 						continue;
 					}
@@ -464,7 +462,6 @@ export abstract class Bracket {
 		return result;
 	}
 
-	/** Teams start their tournament from this bracket. There can be more than one. */
 	get isStartingBracket() {
 		return !this.sources || this.sources.length === 0;
 	}
@@ -782,7 +779,6 @@ export abstract class Bracket {
 		);
 	}
 
-	/** No further match can change the standings. */
 	get standingsAreFinal() {
 		return this.everyMatchOver;
 	}
@@ -868,7 +864,6 @@ export abstract class Bracket {
 		return (placement: number) => uniquePlacements.indexOf(placement) + 1;
 	}
 
-	/** Tier of the decided match each team left the bracket from, keyed by tournament team id. */
 	private exitTierByTeamId(exits: Map<number, MatchExit>) {
 		const result = new Map<number, number>();
 
@@ -892,7 +887,6 @@ export abstract class Bracket {
 		return result;
 	}
 
-	/** Statuses of every match of the bracket, keyed by match id. */
 	matchStatuses() {
 		if (!this._matchStatuses) {
 			this._matchStatuses = Engine.matchStatuses(this.data);
@@ -901,7 +895,6 @@ export abstract class Bracket {
 		return this._matchStatuses;
 	}
 
-	/** Status of one match of the bracket. */
 	matchStatus(matchId: number) {
 		const status = this.matchStatuses().get(matchId);
 		invariant(status, `Match not found: ${matchId}`);
@@ -912,7 +905,6 @@ export abstract class Bracket {
 	abstract defaultRoundBestOfs(data: BracketData): BracketMapCounts;
 }
 
-/** Every match of the group played out or a BYE. */
 function groupIsFinished(matches: MatchData[]) {
 	return matches.every(
 		(match) =>

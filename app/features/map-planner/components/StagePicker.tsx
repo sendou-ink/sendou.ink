@@ -18,7 +18,6 @@ import styles from "./StagePicker.module.css";
  */
 export function StagePicker(props: {
 	editor: PlanEditor;
-	/** The map of the tab shown. */
 	map: PlanChrome.MapShown;
 	isOpen: boolean;
 	onOpenChange: (isOpen: boolean) => void;
