@@ -9,8 +9,10 @@ const testPageUrl = window.location.href;
 
 let reads = 0;
 let testNumber = 0;
+let answerGate: Promise<void> | undefined;
 const pageData = query(async (_testNumber: number) => {
 	reads++;
+	await answerGate;
 
 	return reads;
 }, "sameUrlLinkTestPageData");
@@ -18,6 +20,7 @@ const pageData = query(async (_testNumber: number) => {
 describe("useReloadOnSameUrlLink", () => {
 	beforeEach(() => {
 		reads = 0;
+		answerGate = undefined;
 		testNumber++;
 		window.history.replaceState(null, "", "/page");
 	});
@@ -32,9 +35,14 @@ describe("useReloadOnSameUrlLink", () => {
 				{
 					path: "/",
 					component: (props: { children?: JSX.Element }) => {
-						useReloadOnSameUrlLink();
+						const isReloading = useReloadOnSameUrlLink();
 
-						return <>{props.children}</>;
+						return (
+							<>
+								{props.children}
+								{isReloading() ? <p>Reloading</p> : null}
+							</>
+						);
 					},
 					children: [{ path: "/page", component: Page }],
 				},
@@ -62,6 +70,20 @@ describe("useReloadOnSameUrlLink", () => {
 			expect(window.scrollY).toBe(scrollY);
 		},
 	);
+
+	test("tells the data is loading until it has landed", async () => {
+		const screen = await renderPage();
+		const answer = Promise.withResolvers<void>();
+		answerGate = answer.promise;
+
+		await screen.getByRole("link", { name: "Same page", exact: true }).click();
+		await expect.element(screen.getByText("Reloading")).toBeInTheDocument();
+		await expect.element(screen.getByText("Read 1")).toBeInTheDocument();
+
+		answer.resolve();
+		await expect.element(screen.getByText("Read 2")).toBeInTheDocument();
+		await expect.element(screen.getByText("Reloading")).not.toBeInTheDocument();
+	});
 
 	test.each([
 		{ why: "a replacing navigation", role: "button", name: "Replace" },

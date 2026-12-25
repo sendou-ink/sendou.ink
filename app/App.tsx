@@ -142,7 +142,6 @@ function Root(props: { children: JSX.Element }) {
 	}
 	useDocumentNavigation(routes, resourcePatterns);
 	useDocumentLoadOnMissingChunk();
-	useReloadOnSameUrlLink();
 	useKnownScrollPosition();
 	const pickedLanguages = useLocationSearchParams(languageSearchParams);
 	const viewer = useRootQuery(() => rootQueries.viewer());
@@ -410,12 +409,10 @@ function useFlashToast() {
 
 function useLoadingIndicator() {
 	const isRouting = useIsRouting();
+	const isReloading = useReloadOnSameUrlLink();
+	const isLoading = () => isRouting() || isReloading();
 
-	useDebounce(
-		() => NavigationProgress.setLoading(isRouting()),
-		150,
-		() => isRouting(),
-	);
+	useDebounce(() => NavigationProgress.setLoading(isLoading()), 150, isLoading);
 }
 
 function useCustomThemeVars() {
