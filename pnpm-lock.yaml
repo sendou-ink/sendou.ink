@@ -8,6 +8,7 @@ overrides:
   satteri: 0.11.7
 
 patchedDependencies:
+  '@solidjs/signals@2.0.6': 9581b5ec8d19b4cd24957b86ea458a56e9d4ad14c81f4a2b6b7669ca3905de48
   '@solidjs/vite-plugin@3.0.1': df24a632f845624346bb27aaa06f92a7103f25032c6bfe91cc909035869e29b1
   '@solidjs/web@2.0.6': c9f13d7aaf903d623bb4f73a62284f7e5b019cd5eb46e2bd5c7f06819e6b0202
   i18next@27.0.1: 6959e80e043ebfc22eed9c7aa799500797c0068b700dc20657bd7c3999856d43
@@ -5989,7 +5990,7 @@ snapshots:
 
   '@solidjs/diagnostics@2.0.6(@solidjs/web@2.0.6(patch_hash=c9f13d7aaf903d623bb4f73a62284f7e5b019cd5eb46e2bd5c7f06819e6b0202)(solid-js@2.0.6))(solid-js@2.0.6)(vitest@4.1.12)':
     dependencies:
-      '@solidjs/signals': 2.0.6
+      '@solidjs/signals': 2.0.6(patch_hash=9581b5ec8d19b4cd24957b86ea458a56e9d4ad14c81f4a2b6b7669ca3905de48)
       '@solidjs/web': 2.0.6(patch_hash=c9f13d7aaf903d623bb4f73a62284f7e5b019cd5eb46e2bd5c7f06819e6b0202)(solid-js@2.0.6)
       solid-js: 2.0.6
     optionalDependencies:
@@ -6000,7 +6001,7 @@ snapshots:
       '@solidjs/web': 2.0.6(patch_hash=c9f13d7aaf903d623bb4f73a62284f7e5b019cd5eb46e2bd5c7f06819e6b0202)(solid-js@2.0.6)
       solid-js: 2.0.6
 
-  '@solidjs/signals@2.0.6': {}
+  '@solidjs/signals@2.0.6(patch_hash=9581b5ec8d19b4cd24957b86ea458a56e9d4ad14c81f4a2b6b7669ca3905de48)': {}
 
   '@solidjs/vite-plugin@3.0.1(patch_hash=df24a632f845624346bb27aaa06f92a7103f25032c6bfe91cc909035869e29b1)(@solidjs/web@2.0.6(patch_hash=c9f13d7aaf903d623bb4f73a62284f7e5b019cd5eb46e2bd5c7f06819e6b0202)(solid-js@2.0.6))(solid-js@2.0.6)(vite@8.4.2(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1))':
     dependencies:
@@ -8938,7 +8939,7 @@ snapshots:
 
   solid-js@2.0.6:
     dependencies:
-      '@solidjs/signals': 2.0.6
+      '@solidjs/signals': 2.0.6(patch_hash=9581b5ec8d19b4cd24957b86ea458a56e9d4ad14c81f4a2b6b7669ca3905de48)
       seroval: 1.9.1
       seroval-plugins: 1.9.0(seroval@1.9.1)
 
