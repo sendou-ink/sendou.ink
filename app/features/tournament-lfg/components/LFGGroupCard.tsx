@@ -276,8 +276,8 @@ function LFGGroupMemberRow(props: {
 				>
 					{(weapons) => (
 						<div class={styles.extraInfo}>
-							<For each={weapons()}>
-								{(weapon) => <WeaponImage weapon={weapon} size={26} />}
+							<For each={weapons()} keyed={(weapon) => weapon.weaponSplId}>
+								{(weapon) => <WeaponImage weapon={weapon()} size={26} />}
 							</For>
 						</div>
 					)}

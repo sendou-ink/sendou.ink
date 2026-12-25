@@ -121,6 +121,21 @@ describe("note editor", () => {
 	});
 });
 
+test("a refetch keeps the weapon images", async () => {
+	const { screen, setIsStayAsSub } = await renderOwnGroup();
+	const weaponImages = () => [
+		...screen.container.querySelectorAll('img[alt^="Splo"], img[alt^="Spla"]'),
+	];
+	const before = weaponImages();
+	expect(before).toHaveLength(2);
+
+	setIsStayAsSub(true);
+	flush();
+
+	const after = weaponImages();
+	expect(before.every((image, i) => image === after[i])).toBe(true);
+});
+
 async function renderOwnGroup() {
 	const [isStayAsSub, setIsStayAsSub] = createSignal(false);
 	const [note, setNote] = createSignal<string | null>(null);

@@ -357,10 +357,10 @@ function SubCard(props: { sub: SubEntry }) {
 								{t("tournament:subs.prefersToPlay")}
 							</div>
 							<div class={styles.subsSectionWeaponImages}>
-								<For each={weapons()}>
+								<For each={weapons()} keyed={(wpn) => wpn.weaponSplId}>
 									{(wpn) => (
 										<WeaponImage
-											weaponSplId={wpn.weaponSplId}
+											weaponSplId={wpn().weaponSplId}
 											size={32}
 											variant="badge"
 										/>
