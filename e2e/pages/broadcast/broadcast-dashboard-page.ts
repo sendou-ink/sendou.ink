@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import type * as v from "valibot";
+import { BROADCAST_TAKE_AFTER_TAKE_MS } from "~/features/broadcast/broadcast-constants";
 import type { broadcastGameSignalSchema } from "~/features/broadcast/broadcast-schemas";
 import type { BroadcastView } from "~/features/broadcast/broadcast-types";
 import {
@@ -169,9 +170,11 @@ export class BroadcastDashboardPage {
 		await this.page.getByTestId("broadcast-next-match-button").click();
 	}
 
-	/** Puts next on air. */
-	take() {
-		return submit(this.page, "broadcast-take-button");
+	/** Puts next on air, once a Take is no longer refused for coming right after the last one. */
+	async take() {
+		// biome-ignore lint/suspicious/noPlaywrightWaitForTimeout: the refusal window has no observable end
+		await this.page.waitForTimeout(BROADCAST_TAKE_AFTER_TAKE_MS);
+		await submit(this.page, "broadcast-take-button");
 	}
 
 	/** Presses Take while the server can't be reached: the request fails on the network. */
