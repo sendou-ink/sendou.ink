@@ -6,6 +6,7 @@ import * as LobbyFactory from "~/db/seed/factories/LobbyFactory";
 import * as SQGroupFactory from "~/db/seed/factories/SQGroupFactory";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
+import * as associationQueries from "~/features/associations/api/association-queries";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import { notify } from "~/features/notifications/core/notify.server";
 import { refreshSendouQInstance } from "~/features/sendouq/core/SendouQ.server";
@@ -547,6 +548,18 @@ describe("lobby mutations", () => {
 		expect(
 			(await LobbyRepository.findProgressionStateById(lobby.id))?.endedAt,
 		).not.toBeNull();
+	});
+
+	test("ending the lobby refreshes the associations, which can't be deleted while it is open", async () => {
+		const lobby = await LobbyFactory.create({ hostUserId: hostId() });
+
+		const response = await actAs(hostId(), () =>
+			mutations.endLobby(lobbyRef(lobby.id)),
+		);
+
+		expect(
+			(response as unknown as Response).headers.get("X-Revalidate")?.split(","),
+		).toContain(associationQueries.ownAssociations.key);
 	});
 
 	test("a participant can't make themselves the host", async () => {

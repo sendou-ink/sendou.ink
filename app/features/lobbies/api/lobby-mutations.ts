@@ -2,6 +2,7 @@
 
 import { redirect, reload, respond } from "@solidjs/web";
 import type * as v from "valibot";
+import * as associationQueries from "~/features/associations/api/association-queries";
 import * as Visibility from "~/features/associations/core/Visibility";
 import type { AuthenticatedUser } from "~/features/auth/core/user.server";
 import { OWN_EVENTS_KEYS } from "~/features/availability/api/schedule-queries";
@@ -62,7 +63,12 @@ import { mapsFromForm } from "../lobbies-utils.server";
 import * as queries from "./lobby-queries";
 
 /** Where the viewer's lobbies show besides their own pages. */
-const OWN_LOBBIES_LISTED_KEYS = [queries.lobbies.key, ...OWN_EVENTS_KEYS];
+const OWN_LOBBIES_LISTED_KEYS = [
+	queries.lobbies.key,
+	// an association can't be deleted while open lobbies are limited to it
+	associationQueries.ownAssociations.key,
+	...OWN_EVENTS_KEYS,
+];
 
 /** What a lobby the viewer is in being made, edited, joined, left or ended changes. */
 const OWN_LOBBY_KEYS = [...queries.LOBBY_PAGE_KEYS, ...OWN_LOBBIES_LISTED_KEYS];
