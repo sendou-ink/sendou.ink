@@ -1,5 +1,7 @@
 import { createSignal, flush } from "solid-js";
 import { describe, expect, test, vi } from "vitest";
+import { SendouToastRegion } from "~/components/elements/Toast";
+import { JUST_UPDATED_TOAST, takeFlashToast } from "~/utils/server-toast";
 import { render } from "~/utils/test-render";
 import { pendingMutations, useKeyedMutation, useMutation } from "./useMutation";
 
@@ -87,6 +89,33 @@ describe("useMutation", () => {
 		expect(await answer).toBeUndefined();
 		expect(onResult).not.toHaveBeenCalled();
 		await vi.waitFor(() => expect(pendingMutations()).toBe(0));
+	});
+
+	test("tells of an update when the server's build doesn't have the mutation, also after the reload", async () => {
+		const unknownFunction = Object.assign(new Error("Unknown function"), {
+			status: 404,
+			unknownFunction: true,
+		});
+
+		const screen = await render(() => {
+			const save = useMutation(() => Promise.reject(unknownFunction));
+
+			return (
+				<>
+					<SendouToastRegion />
+					<button type="button" onClick={() => save()}>
+						Save
+					</button>
+				</>
+			);
+		});
+
+		await screen.getByRole("button", { name: "Save" }).click();
+
+		await expect
+			.element(screen.getByText(JUST_UPDATED_TOAST.message))
+			.toBeVisible();
+		expect(takeFlashToast()).toEqual(JUST_UPDATED_TOAST);
 	});
 });
 

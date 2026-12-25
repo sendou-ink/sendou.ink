@@ -7,7 +7,7 @@ import { Bell, Clapperboard, Zap } from "~/components/icons/lucide";
 import { useUser } from "~/features/auth/core/user";
 import { scannerSearchParams } from "~/features/scanner/scanner-search-params";
 import { usePersistedState } from "~/modules/persisted-state/hooks";
-import { flashToastCookie } from "~/utils/server-toast";
+import { leaveFlashToast } from "~/utils/server-toast";
 import { SCANNER_PAGE } from "~/utils/urls";
 import { postDev } from "../../core/dev-api";
 import type { DEV_ERROR_KINDS } from "../../dev-tools-constants";
@@ -52,8 +52,7 @@ function TriggersApp() {
 
 function ToastsSection() {
 	const reloadWithFlashToast = () => {
-		// biome-ignore lint/suspicious/noDocumentCookie: the Cookie Store API is not available in every supported browser
-		document.cookie = flashToastCookie({
+		leaveFlashToast({
 			message: "Toast set by a document redirect",
 			variant: "success",
 		});

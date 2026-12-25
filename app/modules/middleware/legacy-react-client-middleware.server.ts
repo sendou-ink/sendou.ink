@@ -1,11 +1,10 @@
 import type { StartMiddleware } from "@solidjs/vite-plugin";
 import { pagePatternOf } from "~/modules/page-routes/page-middleware.server";
-import { flashToastCookie } from "~/utils/server-toast";
+import { flashToastCookie, JUST_UPDATED_TOAST } from "~/utils/server-toast";
 
 const RELOAD_DOCUMENT_HEADER = "X-Remix-Reload-Document";
 const REDIRECT_HEADER = "X-Remix-Redirect";
 const DATA_SUFFIX = ".data";
-const UPDATED_MESSAGE = "sendou.ink was just updated. Please try again";
 
 /**
  * Tabs opened before the move off React Router still run its client, which reads page data from
@@ -32,10 +31,7 @@ export const legacyReactClientMiddleware: StartMiddleware = (event, next) => {
 		"Cache-Control": "no-store",
 	});
 	if (event.request.method !== "GET") {
-		headers.set(
-			"Set-Cookie",
-			flashToastCookie({ message: UPDATED_MESSAGE, variant: "error" }),
-		);
+		headers.set("Set-Cookie", flashToastCookie(JUST_UPDATED_TOAST));
 	}
 
 	return new Response(null, { status: 204, headers });

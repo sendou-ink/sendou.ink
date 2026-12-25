@@ -27,6 +27,12 @@ export function isErrorToastAnswer(answer: unknown): answer is ToastAnswer {
 	return isToastAnswer(answer) && answer.toast.variant === "error";
 }
 
+/** Tells a user whose submission came from the previous build's client, which a page load then replaces. */
+export const JUST_UPDATED_TOAST: ServerToast = {
+	message: "sendou.ink was just updated. Please try again",
+	variant: "error",
+};
+
 /** The cookie that has the next page load show the toast. */
 export function flashToastCookie({ message, variant }: ServerToast) {
 	return `${FLASH_COOKIE_NAME}=${variant}.${encodeURIComponent(message)}; Path=/; Max-Age=${FLASH_MAX_AGE_SECONDS}; SameSite=Lax`;
@@ -56,6 +62,12 @@ export function flashToastFromCookies(cookies: string): ServerToast | null {
 	} catch {
 		return null;
 	}
+}
+
+/** Leaves a toast for the next page load. Browser only. */
+export function leaveFlashToast(toast: ServerToast) {
+	// biome-ignore lint/suspicious/noDocumentCookie: the Cookie Store API is not available in every supported browser
+	document.cookie = flashToastCookie(toast);
 }
 
 /** Reads the toast left for this page load and clears it. Browser only. */

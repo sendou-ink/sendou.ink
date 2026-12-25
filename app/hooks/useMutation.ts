@@ -9,7 +9,12 @@ import {
 } from "solid-js";
 import { showServerToast, toastQueue } from "~/components/elements/Toast";
 import { logger } from "~/utils/logger";
-import { isErrorToastAnswer, isToastAnswer } from "~/utils/server-toast";
+import {
+	isErrorToastAnswer,
+	isToastAnswer,
+	JUST_UPDATED_TOAST,
+	leaveFlashToast,
+} from "~/utils/server-toast";
 
 const UNREACHABLE_SERVER_MESSAGE =
 	"Couldn't reach sendou.ink. Try again in a moment";
@@ -113,8 +118,12 @@ export function useKeyedMutation<TArgs extends unknown[], TResult>(
 }
 
 function showFailure(error: unknown) {
-	// a tab left open across a deploy: `useReloadOnNewDeploy` loads the page again
-	if (isServerFunctionError(error) && error.unknownFunction) return;
+	// a tab left open across a deploy: `useReloadOnNewDeploy` loads the page again, after a voice call at the latest
+	if (isServerFunctionError(error) && error.unknownFunction) {
+		showServerToast(JUST_UPDATED_TOAST);
+		leaveFlashToast(JUST_UPDATED_TOAST);
+		return;
+	}
 
 	logger.warn("Mutation failed", error);
 
