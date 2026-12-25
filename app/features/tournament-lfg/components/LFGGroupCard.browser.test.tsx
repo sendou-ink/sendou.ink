@@ -1,5 +1,5 @@
 import type { JSX } from "@solidjs/web";
-import { createSignal } from "solid-js";
+import { createSignal, flush } from "solid-js";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { TournamentProvider } from "~/features/tournament/tournament-context";
 import { testTournament } from "~/features/tournament-bracket/core/tests/test-utils";
@@ -12,6 +12,7 @@ import { type LFGGroup, LFGGroupCard } from "./LFGGroupCard";
 const mocks = vi.hoisted(() => ({
 	answer: Promise.withResolvers<unknown>(),
 	submitted: [] as unknown[],
+	saveNote: undefined as ((note: string | null) => void) | undefined,
 }));
 
 vi.mock("../api/tournament-lfg-mutations", () => ({
@@ -19,16 +20,23 @@ vi.mock("../api/tournament-lfg-mutations", () => ({
 		mocks.submitted.push(stayAsSub);
 		return mocks.answer.promise;
 	},
+	updateGroupNote: async ({ note }: { note: string | null }) => {
+		mocks.saveNote?.(note);
+		return null;
+	},
 }));
 
 const USER_ID = 1;
 
-const ownGroup = (isStayAsSub: boolean): LFGGroup => ({
+const ownGroup = (
+	isStayAsSub: boolean,
+	note: string | null = null,
+): LFGGroup => ({
 	id: 10,
 	isPlaceholder: true,
 	teamName: null,
 	teamAvatarUrl: null,
-	note: null,
+	note,
 	members: [
 		{
 			id: USER_ID,
@@ -39,7 +47,10 @@ const ownGroup = (isStayAsSub: boolean): LFGGroup => ({
 			vc: null,
 			role: "OWNER",
 			isStayAsSub,
-			weapons: null,
+			weapons: [
+				{ weaponSplId: 0, isFavorite: false, isTenStar: false },
+				{ weaponSplId: 10, isFavorite: false, isTenStar: false },
+			],
 			plusTier: null,
 		},
 	],
@@ -54,6 +65,7 @@ const ownGroup = (isStayAsSub: boolean): LFGGroup => ({
 beforeEach(() => {
 	mocks.answer = Promise.withResolvers();
 	mocks.submitted = [];
+	mocks.saveNote = undefined;
 });
 
 describe("stay as sub switch", () => {
@@ -83,8 +95,35 @@ describe("stay as sub switch", () => {
 	});
 });
 
+describe("note editor", () => {
+	test("stays open with the typed text when the group is refetched", async () => {
+		const { screen, setNote, setIsStayAsSub } = await renderOwnGroup();
+		setNote("Old note");
+		await screen.getByRole("button", { name: "Edit note" }).click();
+		await screen.getByRole("textbox").fill("Half typed");
+
+		setIsStayAsSub(true);
+		flush();
+
+		await expect.element(screen.getByRole("textbox")).toHaveValue("Half typed");
+	});
+
+	test("closes once the note is saved", async () => {
+		const { screen, setNote } = await renderOwnGroup();
+		mocks.saveNote = setNote;
+		await screen.getByRole("button", { name: "Add note" }).click();
+		await screen.getByRole("textbox").fill("New note");
+
+		await screen.getByRole("button", { name: "Save" }).click();
+
+		await expect.element(screen.getByText("New note")).toBeVisible();
+		await expect.element(screen.getByRole("textbox")).not.toBeInTheDocument();
+	});
+});
+
 async function renderOwnGroup() {
 	const [isStayAsSub, setIsStayAsSub] = createSignal(false);
+	const [note, setNote] = createSignal<string | null>(null);
 	const tournament = testTournament({});
 
 	const screen = await render(
@@ -92,8 +131,8 @@ async function renderOwnGroup() {
 			<TournamentProvider tournament={tournament}>
 				<LfgPage>
 					<LFGGroupCard
-						group={ownGroup(isStayAsSub())}
-						ownGroup={ownGroup(isStayAsSub())}
+						group={ownGroup(isStayAsSub(), note())}
+						ownGroup={ownGroup(isStayAsSub(), note())}
 					/>
 				</LfgPage>
 			</TournamentProvider>
@@ -104,6 +143,7 @@ async function renderOwnGroup() {
 	return {
 		screen,
 		setIsStayAsSub,
+		setNote,
 		stayAsSub: () => screen.getByRole("switch"),
 	};
 }

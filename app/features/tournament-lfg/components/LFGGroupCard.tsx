@@ -1,11 +1,5 @@
 import { dynamic } from "@solidjs/web";
-import {
-	createEffect,
-	createOptimistic,
-	createSignal,
-	For,
-	Show,
-} from "solid-js";
+import { createOptimistic, createSignal, For, Show } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { Divider } from "~/components/Divider";
 import { SendouButton } from "~/components/elements/Button";
@@ -302,15 +296,6 @@ function LFGOwnGroupControls(props: {
 	const { t } = useTranslation(["q"]);
 	const [editing, setEditing] = createSignal(false);
 
-	// a saved note remounts the controls in React (keyed by the note), closing the form
-	createEffect(
-		() => props.note,
-		() => {
-			setEditing(false);
-		},
-		{ defer: true },
-	);
-
 	return (
 		<Show
 			when={!editing()}
@@ -391,6 +376,7 @@ function LFGEditGroupForm(props: {
 				tournamentId: tournament().ctx.id,
 				note: props.note ?? undefined,
 			}}
+			onSuccess={props.stopEditing}
 			submitButtonText={t("common:actions.save")}
 			secondarySubmit={
 				<SendouButton
