@@ -1,5 +1,6 @@
 import { addDays, subDays } from "date-fns";
 import { beforeEach, describe, expect, test } from "vitest";
+import { REGULAR_USER_TEST_ID } from "~/db/seed/constants";
 import * as BadgeFactory from "~/db/seed/factories/BadgeFactory";
 import * as ScrimPostFactory from "~/db/seed/factories/ScrimPostFactory";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
@@ -9,6 +10,8 @@ import * as TournamentTeamFactory from "~/db/seed/factories/TournamentTeamFactor
 import * as TrophyFactory from "~/db/seed/factories/TrophyFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as CalendarRepository from "~/features/calendar/CalendarRepository.server";
+import * as ShowcaseTournaments from "~/features/front-page/core/ShowcaseTournaments.server";
+import * as rootQueries from "~/features/layout/api/root-queries";
 import { MapPool } from "~/features/map-list-generator/core/map-pool";
 import * as ScrimMapListRepository from "~/features/scrims/ScrimMapListRepository.server";
 import { tournamentFromDB } from "~/features/tournament-bracket/core/Tournament.server";
@@ -49,6 +52,18 @@ const savedEventId = async (res: unknown) => {
 		? (await tournamentFromDB(Number(tournamentId))).ctx.eventId
 		: Number(location.split("/").at(-1));
 };
+
+/** The queries a mutation's answer has the page refetch. */
+const revalidatedQueries = (answer: unknown) =>
+	(answer as Response).headers.get("X-Revalidate")?.split(",") ?? [];
+
+const deleteAs = (user: TestUser, eventId: number) =>
+	callMutation(() => mutations.deleteEvent(eventId), { user }).catch(
+		(error: unknown) => {
+			if (error instanceof Response && error.status === 302) return error;
+			throw error;
+		},
+	);
 
 const users = UserFactory.pool();
 
@@ -743,15 +758,76 @@ describe("saveEvent: helpdesk", () => {
 	});
 });
 
-describe("deleteEvent", () => {
-	const deleteAs = (user: TestUser, eventId: number) =>
-		callMutation(() => mutations.deleteEvent(eventId), { user }).catch(
-			(error: unknown) => {
-				if (error instanceof Response && error.status === 302) return error;
-				throw error;
-			},
+describe("the sidebar's events", () => {
+	beforeEach(async () => {
+		await UserFactory.createRegular(null, { roles: ["TOURNAMENT_ORGANIZER"] });
+		ShowcaseTournaments.clearCachedTournaments();
+		ShowcaseTournaments.clearParticipationInfoMap();
+	});
+
+	const hostedTournamentNames = async () => {
+		const { organizingFor } =
+			await ShowcaseTournaments.upcomingOfUser(REGULAR_USER_TEST_ID);
+
+		return organizingFor.map((tournament) => tournament.name);
+	};
+
+	const createTournament = () =>
+		TournamentFactory.create({
+			authorId: REGULAR_USER_TEST_ID,
+			name: "Low Ink",
+			startTimes: [dateToDatabaseTimestamp(addDays(new Date(), 1))],
+		});
+
+	test("are refreshed with the tournament added", async () => {
+		const res = await saveEvent(calendarNewFormValues(), {
+			user: "regular",
+		});
+
+		expect(revalidatedQueries(res)).toContain(rootQueries.layoutData.key);
+	});
+
+	test("show the edited tournament's new name", async () => {
+		const tournament = await createTournament();
+		expect(await hostedTournamentNames()).toEqual(["Low Ink"]);
+
+		const res = await saveEvent(
+			calendarNewFormValues({
+				eventToEditId: tournament.eventId,
+				name: "Low Ink (edited)",
+				bracketUrl: "https://sendou.ink",
+			}),
+			{ user: "regular" },
 		);
 
+		expect(revalidatedQueries(res)).toContain(rootQueries.layoutData.key);
+		expect(await hostedTournamentNames()).toEqual(["Low Ink (edited)"]);
+	});
+
+	test("are refreshed without the tournament deleted", async () => {
+		const tournament = await createTournament();
+
+		const res = await deleteAs("regular", tournament.eventId);
+
+		expect(revalidatedQueries(res)).toContain(rootQueries.layoutData.key);
+	});
+
+	test("are left alone by a calendar event, which they never list", async () => {
+		const res = await saveEvent(
+			calendarNewFormValues({
+				toToolsEnabled: false,
+				date: [addDays(new Date(), 7).toISOString() as never],
+				startTime: null,
+				bracketUrl: "https://sendou.ink",
+			}),
+			{ user: "regular" },
+		);
+
+		expect(revalidatedQueries(res)).not.toContain(rootQueries.layoutData.key);
+	});
+});
+
+describe("deleteEvent", () => {
 	test("doesn't let a user delete someone else's tournament", async () => {
 		const admin = await UserFactory.createAdmin();
 		await UserFactory.createRegular();

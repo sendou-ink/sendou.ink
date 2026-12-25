@@ -2,7 +2,9 @@
 
 import { redirect } from "@solidjs/web";
 import * as Badges from "~/features/badges/core/Badges.server";
+import * as frontPageQueries from "~/features/front-page/api/front-page-queries";
 import * as ShowcaseTournaments from "~/features/front-page/core/ShowcaseTournaments.server";
+import * as rootQueries from "~/features/layout/api/root-queries";
 import { MapPool } from "~/features/map-list-generator/core/map-pool";
 import { notify } from "~/features/notifications/core/notify.server";
 import * as Progression from "~/features/tournament-bracket/core/Progression";
@@ -54,7 +56,14 @@ import * as eventsQueries from "./events-queries";
 const LISTED_EVENTS_KEYS = [
 	calendarQueries.calendarWeek.key,
 	calendarQueries.lanMap.key,
+];
+
+/** Where a tournament is listed: also among its organizers' own events and on the front page. */
+const LISTED_TOURNAMENTS_KEYS = [
+	...LISTED_EVENTS_KEYS,
 	eventsQueries.userEvents.key,
+	rootQueries.layoutData.key,
+	frontPageQueries.showcaseTournaments.key,
 ];
 
 /** Adds the calendar event or tournament of the event form, or saves the edits of the one it edits, and goes to its page. */
@@ -236,6 +245,7 @@ export const saveEvent = defineFormMutation(
 			if (eventToEdit.tournamentId) {
 				clearTournamentDataCache(eventToEdit.tournamentId);
 				ShowcaseTournaments.clearParticipationInfoMap();
+				ShowcaseTournaments.clearCachedTournaments();
 			}
 
 			return eventSaved(eventToEdit);
@@ -300,7 +310,9 @@ export const deleteEvent = defineMutation(id, async (eventId, { user }) => {
 	}
 
 	return redirect(CALENDAR_PAGE, {
-		revalidate: LISTED_EVENTS_KEYS,
+		revalidate: event.tournamentId
+			? LISTED_TOURNAMENTS_KEYS
+			: LISTED_EVENTS_KEYS,
 	});
 });
 
@@ -328,7 +340,7 @@ function eventSaved(event: { eventId: number; tournamentId: number | null }) {
 	if (event.tournamentId) {
 		// where `/to/:id` would redirect a tournament that hasn't started: its query's redirect can't fold into this response
 		return redirect(tournamentInfoPage(event.tournamentId), {
-			revalidate: LISTED_EVENTS_KEYS,
+			revalidate: LISTED_TOURNAMENTS_KEYS,
 		});
 	}
 
