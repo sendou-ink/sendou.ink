@@ -111,14 +111,17 @@ export function Avatar(
 	const [isErrored, setIsErrored] = createSignal(false);
 	let img!: HTMLImageElement;
 
-	// an <img> can finish loading (and fail) before hydration attaches onError, so that
-	// error is missed — re-check on mount and fall back manually so SSR'd avatars still heal
-	onSettled(() => {
-		// a client-mounted <img> may still be detached here, where it reads as complete with no width
+	const fallBackIfErrored = () => {
+		// a client-mounted <img> can still be detached, where it reads as complete with no width,
+		// and Firefox fires "error" for a lazy one it has not loaded yet
 		if (img.isConnected && img.complete && img.naturalWidth === 0) {
 			setIsErrored(true);
 		}
-	});
+	};
+
+	// an <img> can finish loading (and fail) before hydration attaches onError, so that
+	// error is missed — re-check on mount and fall back manually so SSR'd avatars still heal
+	onSettled(fallBackIfErrored);
 
 	const alt = () => props.alt ?? "";
 	const identiconSource = () =>
@@ -154,7 +157,7 @@ export function Avatar(
 				loading={props.loading ?? "lazy"}
 				// after `loading`: attributes are set in this order, and an image not lazy yet starts loading at once
 				src={src()}
-				onError={() => setIsErrored(true)}
+				onError={fallBackIfErrored}
 				{...rest}
 			/>
 		</div>
