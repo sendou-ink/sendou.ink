@@ -176,6 +176,12 @@ describe("SendouForm", () => {
 				.toBeVisible();
 		});
 
+		test("keeps the browser from restoring values the form does not hold after a reload", async () => {
+			const screen = await renderForm(SINGLE_TEXT_FIELD);
+
+			expect(screen.container.querySelector("form")?.autocomplete).toBe("off");
+		});
+
 		test("hides submit button in autoSubmit mode", async () => {
 			const screen = await renderForm(SINGLE_TEXT_FIELD, {
 				mode: "autoSubmit",

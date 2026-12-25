@@ -462,6 +462,7 @@ function SendouFormInner(props: AnyFormProps & { reset: () => void }) {
 					method="post"
 					class={resolvedClass()}
 					novalidate
+					autocomplete="off"
 					onSubmit={actions.handleSubmit}
 				>
 					{formContent()}
