@@ -4,6 +4,7 @@ import { reload } from "@solidjs/web";
 import type { AuthenticatedUser } from "~/features/auth/core/user.server";
 import { OWN_EVENTS_KEYS } from "~/features/availability/api/schedule-queries";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
+import * as frontPageQueries from "~/features/front-page/api/front-page-queries";
 import { notify } from "~/features/notifications/core/notify.server";
 import { resolveNotifications } from "~/features/notifications/core/resolve.server";
 import * as tournamentQueries from "~/features/tournament/api/tournament-queries";
@@ -48,6 +49,7 @@ const LFG_KEYS = [queries.tournamentLfg.key];
 const LFG_AND_TOURNAMENT_KEYS = [
 	...LFG_KEYS,
 	...tournamentQueries.TOURNAMENT_LAYOUT_KEYS,
+	...frontPageQueries.TEAM_COUNT_KEYS,
 ];
 
 /**

@@ -3,7 +3,6 @@
 import { redirect, reload } from "@solidjs/web";
 import * as R from "remeda";
 import { OWN_EVENTS_KEYS } from "~/features/availability/api/schedule-queries";
-import * as calendarQueries from "~/features/calendar/api/calendar-queries";
 import * as eventsQueries from "~/features/calendar/api/events-queries";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import * as frontPageQueries from "~/features/front-page/api/front-page-queries";
@@ -67,8 +66,7 @@ import * as queries from "./tournament-queries";
 const REGISTRATION_KEYS = [
 	...queries.TOURNAMENT_LAYOUT_KEYS,
 	...queries.TOURNAMENT_ROSTER_KEYS,
-	calendarQueries.calendarWeek.key,
-	frontPageQueries.showcaseTournaments.key,
+	...frontPageQueries.TEAM_COUNT_KEYS,
 ];
 
 /** Where the tournaments the user saved show. */

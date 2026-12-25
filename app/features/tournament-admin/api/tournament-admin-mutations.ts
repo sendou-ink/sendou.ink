@@ -7,6 +7,7 @@ import { db } from "~/db/sql";
 import { DANGEROUS_CAN_ACCESS_DEV_CONTROLS } from "~/features/admin/core/dev-controls";
 import * as BroadcastHub from "~/features/broadcast/core/BroadcastHub.server";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
+import * as frontPageQueries from "~/features/front-page/api/front-page-queries";
 import * as ShowcaseTournaments from "~/features/front-page/core/ShowcaseTournaments.server";
 import * as LiveStream from "~/features/live-streams/core/LiveStream";
 import * as tournamentQueries from "~/features/tournament/api/tournament-queries";
@@ -100,6 +101,9 @@ const TOURNAMENT_KEYS = [
 	tournamentQueries.tournamentResults.key,
 	tournamentQueries.tournamentStreams.key,
 ];
+
+/** What adding, removing or editing teams touches: also where the tournament is listed with its team count. */
+const TEAMS_KEYS = [...TOURNAMENT_KEYS, ...frontPageQueries.TEAM_COUNT_KEYS];
 
 /** Checks a team in to the event (`bracketIdx` 0) or to a bracket with its own check-in. */
 export const checkIn = defineMutation(adminTeamCheckInSchema, async (input) =>
@@ -280,7 +284,7 @@ export const upsertRegistration = defineFormMutation(
 		});
 
 		return redirect(tournamentAdminPage(tournament.ctx.id), {
-			revalidate: TOURNAMENT_KEYS,
+			revalidate: TEAMS_KEYS,
 		});
 	},
 );
@@ -786,7 +790,7 @@ async function withTeamsChange(
 		ChatSystemMessage.send({ channel: tournamentLFGChannel(tournamentId) });
 	}
 
-	return reload({ revalidate: TOURNAMENT_KEYS });
+	return reload({ revalidate: TEAMS_KEYS });
 }
 
 /** Runs a change to the brackets by an organizer, answering with a success toast of the message `run` returns. */

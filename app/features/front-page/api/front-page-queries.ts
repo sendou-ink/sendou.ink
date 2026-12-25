@@ -4,6 +4,7 @@ import { respond } from "@solidjs/web";
 import { hoursToMilliseconds } from "date-fns";
 import type { Tables } from "~/db/tables";
 import { getUser } from "~/features/auth/core/user.server";
+import * as calendarQueries from "~/features/calendar/api/calendar-queries";
 import * as Changelog from "~/features/front-page/core/Changelog.server";
 import {
 	cachedFullUserLeaderboard,
@@ -29,6 +30,12 @@ export const showcaseTournaments = query(async () => {
 		headers: { "Cache-Control": FRONT_PAGE_CACHE_CONTROL },
 	});
 }, "showcaseTournaments");
+
+/** Where the team count of a tournament is listed, for what adds or removes teams. */
+export const TEAM_COUNT_KEYS = [
+	calendarQueries.calendarWeek.key,
+	showcaseTournaments.key,
+];
 
 /** The latest sendou.ink updates posted on Bluesky. */
 export const latestChangelog = query(async () => {

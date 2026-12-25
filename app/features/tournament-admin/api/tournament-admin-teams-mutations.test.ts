@@ -5,6 +5,7 @@ import * as TournamentMatchStationFactory from "~/db/seed/factories/TournamentMa
 import * as TournamentTeamFactory from "~/db/seed/factories/TournamentTeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
+import * as frontPageQueries from "~/features/front-page/api/front-page-queries";
 import { MapPool } from "~/features/map-list-generator/core/map-pool";
 import * as TeamPick from "~/features/tournament/core/TeamPick";
 import * as TournamentTeamRepository from "~/features/tournament/TournamentTeamRepository.server";
@@ -33,6 +34,30 @@ const TEAM_COUNT = 4;
 const users = UserFactory.pool();
 const organizerId = () => users.id(TEAM_COUNT + 1);
 const otherOrganizerId = () => users.id(TEAM_COUNT + 2);
+
+describe("deleteTeam", () => {
+	test("refreshes the calendar and the front page, which list the tournament's team count", async () => {
+		await users.create(TEAM_COUNT + 1);
+		const tournament = await TournamentFactory.create({
+			authorId: organizerId(),
+			minMembersPerTeam: 1,
+		});
+		const team = await TournamentTeamFactory.create({
+			tournamentId: tournament.id,
+			memberUserIds: [users.id(1)],
+		});
+
+		const response = await callMutationAnswer(
+			() =>
+				mutations.deleteTeam({ tournamentId: tournament.id, teamId: team.id }),
+			{ user: organizerId() },
+		);
+
+		expect(
+			(response as Response).headers.get("X-Revalidate")?.split(","),
+		).toEqual(expect.arrayContaining(frontPageQueries.TEAM_COUNT_KEYS));
+	});
+});
 
 describe("undoDropTeamOut", () => {
 	beforeEach(async () => {
