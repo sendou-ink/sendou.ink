@@ -217,7 +217,9 @@ function useRevealNavOnStatusChange(revealNav: () => void) {
 		return current ? `${current.state}:${current.count ?? ""}` : null;
 	});
 
-	createEffect(statusKey, () => revealNav(), { defer: true });
+	createEffect(statusKey, (key, previousKey) => {
+		if (previousKey !== undefined && key !== previousKey) revealNav();
+	});
 }
 
 export function Layout(props: {
