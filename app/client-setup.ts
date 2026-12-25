@@ -16,6 +16,8 @@ const FETCH_RETRY_DELAYS_MS = [0, 5000, 15000];
 /** avoids a thundering herd against a struggling server */
 const FETCH_RETRY_JITTER_MS = 1000;
 
+const waitingRetries = new Set<() => void>();
+
 // before hydration so the dev toolbar sees hydration mismatches too
 if (import.meta.env.DEV) ConsoleCapture.install();
 
@@ -53,8 +55,23 @@ const isRetryableMethod = (method: string) => {
 	return normalized === "GET" || normalized === "HEAD";
 };
 
-const wait = (ms: number) =>
-	new Promise<void>((resolve) => setTimeout(resolve, ms));
+/** Waits for `ms`, cut short once the server is reached again: a page change waits for the retries of a refresh too. */
+const waitBeforeRetry = (ms: number) =>
+	new Promise<void>((resolve) => {
+		const timeout = setTimeout(retry, ms);
+		waitingRetries.add(retry);
+
+		function retry() {
+			clearTimeout(timeout);
+			waitingRetries.delete(retry);
+			resolve();
+		}
+	});
+
+const retryWaiting = () => {
+	for (const retry of waitingRetries) retry();
+};
+window.addEventListener("online", retryWaiting);
 
 async function fetchWithRetry(
 	input: RequestInfo | URL,
@@ -70,7 +87,7 @@ async function fetchWithRetry(
 	let lastError: unknown;
 	for (let attempt = 0; attempt <= FETCH_RETRY_DELAYS_MS.length; attempt++) {
 		if (attempt > 0) {
-			await wait(
+			await waitBeforeRetry(
 				FETCH_RETRY_DELAYS_MS[attempt - 1] +
 					Math.random() * FETCH_RETRY_JITTER_MS,
 			);
@@ -83,6 +100,8 @@ async function fetchWithRetry(
 			if (response.status >= 500 && attempt < FETCH_RETRY_DELAYS_MS.length) {
 				continue;
 			}
+
+			retryWaiting();
 
 			return response;
 		} catch (error) {

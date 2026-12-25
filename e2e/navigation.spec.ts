@@ -1,7 +1,10 @@
+import type { Page } from "@playwright/test";
 import { NZAP_TEST_ID } from "~/db/seed/constants";
 import {
 	BADGES_PAGE,
+	BUILDS_PAGE,
 	CALENDAR_PAGE,
+	FAQ_PAGE,
 	SENDOUQ_PAGE,
 	teamPage,
 	weaponBuildPage,
@@ -18,6 +21,7 @@ import {
 import { AnalyzerPage } from "./pages/analyzer/analyzer-page";
 import { BadgesPage } from "./pages/badges/badges-page";
 import { BuildsPage } from "./pages/builds/builds-page";
+import { FaqPage } from "./pages/info/faq-page";
 import { MobileNav } from "./pages/layout/mobile-nav";
 import { SideNav } from "./pages/layout/side-nav";
 import { TopNavMenus } from "./pages/layout/top-nav-menus";
@@ -26,11 +30,14 @@ import { TeamPage } from "./pages/team/team-page";
 const SENDOUQ_TITLE = /SendouQ/;
 const SPLATTERSHOT_ID = 40;
 
+const isQueryRequest = (url: URL) => url.pathname.startsWith("/_server/data/");
+
 test.describe("Navigation", () => {
 	topNavMenuTests();
 	mobileNavigationTests();
 	teamShortcutTests();
 	missingFileTests();
+	failedRefreshTests();
 });
 
 // the mobile nav menu is a native popover of links, so it works before
@@ -172,5 +179,48 @@ function missingFileTests() {
 
 		await expect(page).toHaveURL(BADGES_PAGE);
 		await expect(new BadgesPage(page).locators.searchInput).toBeVisible();
+	});
+}
+
+function failedRefreshTests() {
+	test("opens a page at once when back online after a refresh failed", async ({
+		page,
+	}) => {
+		await navigate({ page, url: BUILDS_PAGE });
+
+		const refreshFailedTwice = waitForFailedRetry(page);
+		await page.context().setOffline(true);
+		await new TopNavMenus(page).quickAccessLink("Builds").click();
+		await refreshFailedTwice;
+		await page.context().setOffline(false);
+		await new FaqPage(page).openFromFooter();
+
+		await expect(page).toHaveURL(FAQ_PAGE, { timeout: 3_000 });
+	});
+
+	test("opens a page at once when the server answers again after a refresh failed", async ({
+		page,
+	}) => {
+		await navigate({ page, url: BUILDS_PAGE });
+
+		const refreshFailedTwice = waitForFailedRetry(page);
+		await page.route(isQueryRequest, (route) => route.abort());
+		await new TopNavMenus(page).quickAccessLink("Builds").click();
+		await refreshFailedTwice;
+		await page.unroute(isQueryRequest);
+		await new TopNavMenus(page).quickAccessLink("Calendar").click();
+
+		await expect(page).toHaveURL(CALENDAR_PAGE, { timeout: 3_000 });
+	});
+}
+
+/** Resolves once a query every page reads failed and so did its first retry, the next one being at least 5 seconds away. */
+async function waitForFailedRetry(page: Page) {
+	let failures = 0;
+
+	await page.waitForEvent("requestfailed", (request) => {
+		if (request.url().includes("/_server/data/readViewer-")) failures++;
+
+		return failures === 2;
 	});
 }
