@@ -7,11 +7,16 @@ import type { UserPageLayoutData } from "../api/user-page-queries";
 import { UserPageLayoutContext } from "../user-page-hooks";
 import EditWidgetsPage from "./u.$identifier.edit-widgets";
 
-const mocks = vi.hoisted(() => ({ saveWidgets: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+	saveWidgets: vi.fn(),
+	currentWidgets: vi.fn(
+		() => [{ id: "bio", settings: { bio: "Hello" } }] as unknown[],
+	),
+}));
 
 vi.mock("../api/user-page-queries", () => ({
 	widgetsForm: async () => ({
-		currentWidgets: [{ id: "bio", settings: { bio: "Hello" } }],
+		currentWidgets: mocks.currentWidgets(),
 		ownedBadges: [],
 		ownedTrophies: [],
 		authoredTrophies: [],
@@ -58,5 +63,40 @@ describe("EditWidgetsPage", () => {
 		await expect
 			.element(screen.getByText("Saving failed", { exact: false }))
 			.toBeVisible();
+	});
+
+	test("sends an edited countdown date as a string", async () => {
+		mocks.currentWidgets.mockReturnValueOnce([
+			{
+				id: "countdown",
+				settings: { title: "Party", date: "2027-01-01T12:00:00.000Z" },
+			},
+		]);
+		mocks.saveWidgets.mockClear();
+		mocks.saveWidgets.mockResolvedValueOnce(null);
+
+		const screen = await render(() => <EditWidgetsPage />, {
+			wrapper: (props) => (
+				<UserPageLayoutContext value={() => LAYOUT_DATA}>
+					<Loading>{props.children}</Loading>
+				</UserPageLayoutContext>
+			),
+		});
+		await screen.getByTestId("widget-settings-countdown").click();
+		await screen.getByLabelText("Date").fill("2027-06-01T12:00");
+		await screen.getByRole("button", { name: "Save" }).click();
+		await expect.poll(() => mocks.saveWidgets).toHaveBeenCalled();
+
+		expect(mocks.saveWidgets.mock.lastCall?.[0]).toEqual({
+			widgets: [
+				{
+					id: "countdown",
+					settings: {
+						title: "Party",
+						date: new Date("2027-06-01T12:00").toISOString(),
+					},
+				},
+			],
+		});
 	});
 });

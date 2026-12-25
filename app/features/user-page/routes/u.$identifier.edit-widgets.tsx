@@ -142,9 +142,8 @@ export default function EditWidgetsPage() {
 		}
 
 		setSaveRejected(false);
-		void saveWidgets({
-			widgets,
-		} as unknown as Parameters<typeof mutations.saveWidgets>[0]);
+		// as plain JSON: dates as strings
+		void saveWidgets(JSON.parse(JSON.stringify({ widgets })));
 	};
 
 	const handleSettingsChange = (widgetId: string, settings: any) => {
