@@ -14,7 +14,7 @@
 		"perf:compare": "node scripts/perf/compare.ts",
 		"dev:tools": "node --env-file-if-exists=.env scripts/dev-tools.ts",
 		"dev:sandbox": "cross-env DB_PATH=db-sandbox.sqlite3 VITE_PROD_MODE=true vite dev --host",
-		"start": "pnpm run migrate up && node scripts/vacuum-db.ts && NODE_ENV=production node --env-file-if-exists=.env dist/server/node.js",
+		"start": "pnpm run migrate up && node scripts/vacuum-db.ts && NODE_ENV=production node --min-semi-space-size=64 --max-semi-space-size=64 --env-file-if-exists=.env dist/server/node.js",
 		"migrate": "node scripts/migrate.ts",
 		"migrate:new": "node scripts/create-migration.ts",
 		"migrate:sandbox": "cross-env DB_PATH=db-sandbox.sqlite3 pnpm run migrate up",
