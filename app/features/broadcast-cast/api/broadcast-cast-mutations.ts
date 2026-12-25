@@ -22,6 +22,7 @@ import * as BroadcastHub from "~/features/broadcast/core/BroadcastHub.server";
 import * as MusicPlayback from "~/features/broadcast/core/MusicPlayback";
 import * as Producer from "~/features/broadcast/core/Producer";
 import * as LiveStream from "~/features/live-streams/core/LiveStream";
+import * as tournamentQueries from "~/features/tournament/api/tournament-queries";
 import { castAccountsFormSchema } from "~/features/tournament-admin/tournament-admin-staff-schemas";
 import { resolvedCastAccountsSchema } from "~/features/tournament-admin/tournament-admin-staff-schemas.server";
 import {
@@ -131,7 +132,13 @@ export const addCastChannels = defineFormMutation(
 				tournamentId: tournament.ctx.id,
 				slug: channel.slug,
 			}),
-			{ revalidate: DASHBOARD_PAGE_KEYS },
+			{
+				// the tournament's other pages offer its cast channels too
+				revalidate: [
+					...DASHBOARD_PAGE_KEYS,
+					tournamentQueries.tournamentLayout.key,
+				],
+			},
 		);
 	},
 );

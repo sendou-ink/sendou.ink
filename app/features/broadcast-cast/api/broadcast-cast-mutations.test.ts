@@ -7,6 +7,7 @@ import * as BroadcastRepository from "~/features/broadcast/BroadcastRepository.s
 import type { BroadcastMusicTrack } from "~/features/broadcast/broadcast-types";
 import * as BroadcastHub from "~/features/broadcast/core/BroadcastHub.server";
 import * as MusicPlayback from "~/features/broadcast/core/MusicPlayback";
+import * as tournamentQueries from "~/features/tournament/api/tournament-queries";
 import { tournamentFromDB } from "~/features/tournament-bracket/core/Tournament.server";
 import { assertResponseErrored, callMutationAnswer } from "~/utils/Test";
 import type {
@@ -144,6 +145,27 @@ beforeEach(async () => {
 
 afterEach(() => {
 	vi.restoreAllMocks();
+});
+
+describe("addCastChannels", () => {
+	test("refreshes the tournament, whose match pages offer the channel's stream queue", async () => {
+		const { id: tournamentId } = await TournamentFactory.create({
+			authorId: organizerId(),
+		});
+
+		const response = await callMutationAnswer(
+			() =>
+				mutations.addCastChannels({
+					tournamentId,
+					castAccounts: ["sendouink"],
+				}),
+			{ user: organizerId() },
+		);
+
+		expect(
+			(response as unknown as Response).headers.get("X-Revalidate")?.split(","),
+		).toContain(tournamentQueries.tournamentLayout.key);
+	});
 });
 
 describe("take", () => {
