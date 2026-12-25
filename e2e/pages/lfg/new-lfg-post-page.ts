@@ -26,6 +26,10 @@ export class NewLFGPostPage {
 		await navigate({ page: this.page, url: lfgNewPostPage() });
 	}
 
+	async gotoWithoutHydrating() {
+		await this.page.goto(lfgNewPostPage(), { waitUntil: "commit" });
+	}
+
 	/** The language checkboxes are labeled by their own name e.g. "日本語". */
 	checkLanguage(name: string) {
 		return this.page.getByLabel(name).check();

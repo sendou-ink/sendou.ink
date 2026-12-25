@@ -9,7 +9,7 @@ import {
 	useIsRouting,
 	useLocation,
 } from "@solidjs/router";
-import { HydrationScript, type JSX } from "@solidjs/web";
+import { HydrationScript, isServer, type JSX } from "@solidjs/web";
 import NProgress from "nprogress";
 import {
 	createMemo,
@@ -17,6 +17,7 @@ import {
 	Loading,
 	latest,
 	lazy,
+	onHydrationEnd,
 	onSettled,
 	Show,
 } from "solid-js";
@@ -86,6 +87,7 @@ import { useLocationSearchParams } from "./modules/search-params/hooks";
 import { loadForPage } from "./modules/server-functions/page-path";
 import { resourcePatterns, routes } from "./routes";
 import { IS_E2E_TEST_RUN } from "./utils/e2e";
+import { adoptInputBeforeHydration } from "./utils/hydration-replay";
 import {
 	APP_ICON_URL,
 	DEFAULT_OG_IMAGE,
@@ -123,6 +125,12 @@ export default function App() {
 }
 
 function Root(props: { children: JSX.Element }) {
+	if (!isServer) {
+		adoptInputBeforeHydration();
+		onHydrationEnd(() => {
+			document.documentElement.dataset.hydrated = "true";
+		});
+	}
 	useDocumentNavigation(routes, resourcePatterns);
 	useDocumentLoadOnMissingChunk();
 	useReloadOnSameUrlLink();

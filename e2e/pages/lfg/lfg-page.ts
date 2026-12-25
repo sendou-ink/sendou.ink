@@ -27,6 +27,11 @@ export class LFGPage {
 		await navigate({ page: this.page, url: LFG_PAGE });
 	}
 
+	/** The type a post is listed under e.g. "Looking for team". */
+	typeHeading(name: string) {
+		return this.page.getByRole("main").getByText(name);
+	}
+
 	post(text: string) {
 		return this.page.getByText(text);
 	}

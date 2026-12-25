@@ -8,6 +8,8 @@ import type { UnifiedLanguageCode } from "~/modules/i18n/config";
 import type { Factories } from "./helpers/factories";
 import {
 	expect,
+	expectIsHydrated,
+	holdScripts,
 	impersonate,
 	navigate,
 	setTimezoneCookie,
@@ -73,6 +75,32 @@ test.describe("LFG", () => {
 				await expect(newPost.locators.timezoneSelect).toHaveValue(timezoneId);
 			});
 		}
+
+		test("choices made before the page has hydrated are saved", async ({
+			page,
+		}) => {
+			await impersonate(page, NZAP_TEST_ID);
+
+			const releaseScripts = await holdScripts(page);
+			const newPost = new NewLFGPostPage(page);
+			await newPost.gotoWithoutHydrating();
+			await newPost.form.select("type", "Looking for a personal coach");
+			await newPost.checkLanguage("日本語");
+			await newPost.checkLanguage("한국어");
+			await newPost.form.fill("postText", "picked while loading");
+
+			releaseScripts();
+			await expectIsHydrated(page);
+			await newPost.save();
+
+			const lfg = new LFGPage(page);
+			await expect(
+				lfg.languagePill("JA / KO", "picked while loading"),
+			).toBeVisible();
+			await expect(
+				lfg.typeHeading("Looking for a personal coach"),
+			).toBeVisible();
+		});
 
 		/** A post of a team type is made for the author's main team, shown with its members. */
 		test("a team post shows the team and its members", async ({

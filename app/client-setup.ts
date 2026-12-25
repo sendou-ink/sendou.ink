@@ -3,12 +3,10 @@
  * timezone cookie, the service worker, and the date-fns locale the server rendered with (translations are
  * compiled into the client, see `vite-i18n-plugin.ts`).
  */
-import { onHydrationEnd } from "solid-js";
 import * as ConsoleCapture from "~/features/dev-tools/core/ConsoleCapture";
 import type { LanguageCode } from "~/modules/i18n/config";
 import { sendPagePathWithServerFunctionCalls } from "~/modules/server-functions/page-path";
 import { readServerFunctionsByBuild } from "~/modules/server-functions/reads-by-build";
-import { skipReplayOfNativelyHandledClicks } from "~/utils/hydration-replay";
 import { writeViewerTimezoneCookie } from "./features/timezone/timezone-cookie";
 import { loadDateFnsLocale } from "./utils/dates";
 import { logger } from "./utils/logger";
@@ -22,7 +20,6 @@ const FETCH_RETRY_JITTER_MS = 1000;
 if (import.meta.env.DEV) ConsoleCapture.install();
 
 void writeViewerTimezoneCookie();
-skipReplayOfNativelyHandledClicks();
 sendPagePathWithServerFunctionCalls();
 readServerFunctionsByBuild();
 
@@ -112,10 +109,6 @@ if ("serviceWorker" in navigator) {
 		void navigator.serviceWorker.register("/sw-2.js");
 	});
 }
-
-onHydrationEnd(() => {
-	document.documentElement.dataset.hydrated = "true";
-});
 
 // the server rendered with the page language's date-fns locale, so cache it before hydration
 try {
