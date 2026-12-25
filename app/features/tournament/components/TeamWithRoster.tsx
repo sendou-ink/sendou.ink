@@ -5,16 +5,18 @@ import type { Tables } from "~/db/tables";
 import { useUser } from "~/features/auth/core/user";
 import { useTournament } from "~/features/tournament/tournament-context";
 import type { TournamentTeamFull } from "~/features/tournament-bracket/core/Tournament.server";
-import {
-	UserCard,
-	useUserCardData,
-} from "~/features/user-card/components/UserCard";
+import { UserCard } from "~/features/user-card/components/UserCard";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { modesShort } from "~/modules/in-game-lists/modes";
 import styles from "./TeamWithRoster.module.css";
 
+type RosterMember = TournamentTeamFull["members"][number] & {
+	noteSentiment: Tables["PrivateUserNote"]["sentiment"] | null;
+	friendCode: string | null;
+};
+
 export function TeamWithRoster(props: {
-	team: TournamentTeamFull;
+	team: Omit<TournamentTeamFull, "members"> & { members: RosterMember[] };
 	mapPool?: Array<Pick<Tables["MapPoolMap"], "stageId" | "mode">> | null;
 	seed?: number;
 	bracketLabel?: string;
@@ -60,9 +62,6 @@ export function TeamWithRoster(props: {
 				<ul class={styles.teamWithRosterMembers}>
 					<For each={props.team.members} keyed={(member) => member.userId}>
 						{(member) => {
-							const cardData = useUserCardData(() => member().userId);
-							const friendCode = () => cardData()?.friendCode;
-
 							const name = () => {
 								if (!tournament().ctx.settings.requireInGameNames) {
 									return member().username;
@@ -93,13 +92,13 @@ export function TeamWithRoster(props: {
 												!props.activePlayers.includes(member().userId),
 										)}
 									/>
-									{friendCode() ? (
+									{member().friendCode ? (
 										<div class="text-xs text-lighter">
 											{tournament().isOrganizer(user()) &&
 											member().isFreshAccount ? (
 												<FreshAccountEmoji />
 											) : null}
-											SW-{friendCode()}
+											SW-{member().friendCode}
 										</div>
 									) : null}
 								</li>
@@ -116,14 +115,12 @@ export function TeamWithRoster(props: {
 }
 
 function TeamMember(props: {
-	member: TournamentTeamFull["members"][number];
+	member: RosterMember;
 	name: string;
 	isInactive: boolean;
 }) {
-	const cardData = useUserCardData(() => props.member.userId);
-
 	return (
-		<UserCard userId={props.member.userId}>
+		<UserCard userId={props.member.userId} loadOnOpen>
 			<span
 				class={[
 					styles.teamWithRosterMember,
@@ -140,7 +137,7 @@ function TeamMember(props: {
 							? styles.teamWithRosterMemberAvatarInactive
 							: undefined
 					}
-					sentiment={cardData()?.privateNote?.sentiment}
+					sentiment={props.member.noteSentiment ?? undefined}
 				/>
 				<span
 					class={[styles.teamMemberName, "truncate"]}

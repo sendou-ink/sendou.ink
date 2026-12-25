@@ -111,7 +111,7 @@ export function UserCard(props: {
 	data?: UserCardData;
 	/** Fetch and show the mutual friends row. Off by default. */
 	withMutualFriends?: boolean;
-	/** Load the card on the first press when nothing provides it, for data from API routes (the chat). */
+	/** Load the card on the first press when nothing provides it: for long lists, whose cards mostly stay closed, and data from API routes (the chat). */
 	loadOnOpen?: boolean;
 	/** Class of the trigger button. */
 	class?: string;

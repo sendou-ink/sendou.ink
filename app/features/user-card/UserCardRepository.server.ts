@@ -127,6 +127,28 @@ export async function findAllByUserIdsCached({
 	return { userCards };
 }
 
+/**
+ * What a roster shows of its players' cards before one is opened, for a page whose cards are loaded on the press
+ * (`loadOnOpen`): the sentiment of the acting user's private note, and the friend code where opted into.
+ */
+export async function findRosterFieldsByUserIds({
+	userIds,
+	include,
+}: {
+	userIds: Array<number>;
+	include?: { friendCode?: boolean };
+}) {
+	const privateNotes = await findPrivateNotesByTargetIds(userIds);
+	const friendCodes = include?.friendCode
+		? await findFriendCodesByUserIds(userIds)
+		: new Map<number, string>();
+
+	return (userId: number) => ({
+		noteSentiment: privateNotes.get(userId)?.sentiment ?? null,
+		friendCode: friendCodes.get(userId) ?? null,
+	});
+}
+
 /** Drops every cached card. */
 export function clearUserCardCache() {
 	cardCache.clear();

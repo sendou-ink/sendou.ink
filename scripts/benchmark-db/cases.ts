@@ -2116,6 +2116,15 @@ export function buildCases(fx: Fixtures): {
 	add("UserCardRepository.findAllByUserIdsCached", fx.manyUserIds, (userIds) =>
 		UserCardRepository.findAllByUserIdsCached({ userIds }),
 	);
+	add(
+		"UserCardRepository.findRosterFieldsByUserIds",
+		fx.manyUserIds,
+		(userIds) =>
+			UserCardRepository.findRosterFieldsByUserIds({
+				userIds,
+				include: { friendCode: true },
+			}),
+	);
 	add("UserCardRepository.findCardEditExtrasByUserId", fx.heavyUser, (user) =>
 		UserCardRepository.findCardEditExtrasByUserId(user.id),
 	);

@@ -1,6 +1,7 @@
 import * as R from "remeda";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as HelpdeskPostFactory from "~/db/seed/factories/HelpdeskPostFactory";
+import * as PrivateUserNoteFactory from "~/db/seed/factories/PrivateUserNoteFactory";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as TournamentMatchToRequestFactory from "~/db/seed/factories/TournamentMatchToRequestFactory";
 import * as TournamentTeamFactory from "~/db/seed/factories/TournamentTeamFactory";
@@ -140,7 +141,7 @@ describe("private fields of the rosters", () => {
 			read: async (tournamentId: string, _teamId: string) => {
 				const data = await queries.tournamentTeamList(tournamentId, 1);
 
-				return { teams: data.teams, userCards: data.userCards };
+				return data.teams;
 			},
 		},
 		{
@@ -148,7 +149,7 @@ describe("private fields of the rosters", () => {
 			read: async (tournamentId: string, teamId: string) => {
 				const data = await queries.tournamentTeamPage(tournamentId, teamId);
 
-				return { teams: [data.team], userCards: data.userCards };
+				return [data.team];
 			},
 		},
 	];
@@ -200,20 +201,66 @@ describe("private fields of the rosters", () => {
 		async ({ read, user, isOrganizer, isStarted }) => {
 			const { tournamentId, teamId } = await createTournament({ isStarted });
 
-			const { teams, userCards } = await readQuery(
-				() => read(tournamentId, teamId),
-				{ user: user() },
-			);
+			const teams = await readQuery(() => read(tournamentId, teamId), {
+				user: user(),
+			});
 
 			const player = teams
 				.flatMap((team) => team.members)
 				.find((member) => member.userId === playerId());
 			expect(player?.isFreshAccount).toBe(isOrganizer);
-			expect(userCards[playerId()]?.friendCode).toEqual(
+			expect(player?.friendCode).toEqual(
 				isOrganizer ? expect.any(String) : null,
 			);
 		},
 	);
+
+	const noteViewers: Array<{
+		viewer: string;
+		user: () => number | undefined;
+		sentiment: "NEGATIVE" | null;
+	}> = [
+		{ viewer: "its author", user: organizerId, sentiment: "NEGATIVE" },
+		{ viewer: "another viewer", user: playerId, sentiment: null },
+		{ viewer: "a logged out viewer", user: () => undefined, sentiment: null },
+	];
+
+	test.each(
+		rosterReads.flatMap((read) =>
+			noteViewers.map((viewer) => ({ ...read, ...viewer })),
+		),
+	)(
+		"$query: the sentiment of a private note is $sentiment for $viewer",
+		async ({ read, user, sentiment }) => {
+			const { tournamentId, teamId } = await createTournament({
+				isStarted: false,
+			});
+			await PrivateUserNoteFactory.create({
+				authorId: organizerId(),
+				targetId: playerId(),
+				sentiment: "NEGATIVE",
+			});
+
+			const teams = await readQuery(() => read(tournamentId, teamId), {
+				user: user(),
+			});
+
+			const player = teams
+				.flatMap((team) => team.members)
+				.find((member) => member.userId === playerId());
+			expect(player?.noteSentiment).toBe(sentiment);
+		},
+	);
+
+	test("tournamentTeamList: leaves the user cards out, a pressed one loads on its own", async () => {
+		const { tournamentId } = await createTournament({ isStarted: false });
+
+		const data = await readQuery(() =>
+			queries.tournamentTeamList(tournamentId, 1),
+		);
+
+		expect(data).not.toHaveProperty("userCards");
+	});
 });
 
 describe("draft tournament", () => {

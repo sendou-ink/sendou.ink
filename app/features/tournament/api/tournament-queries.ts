@@ -315,20 +315,22 @@ export const tournamentTeamList = query(
 			items: teams,
 		});
 
+		const rosterFields = await UserCardRepository.findRosterFieldsByUserIds({
+			userIds: pageTeams.flatMap((team) =>
+				team.members.map((member) => member.userId),
+			),
+			include: {
+				friendCode: canSeeTournamentFriendCodes({ ctx: tournament.ctx, user }),
+			},
+		});
+
 		return {
-			...(await UserCardRepository.findAllByUserIdsCached({
-				userIds: pageTeams.flatMap((team) =>
-					team.members.map((member) => member.userId),
-				),
-				include: {
-					friendCode: canSeeTournamentFriendCodes({
-						ctx: tournament.ctx,
-						user,
-					}),
-				},
-			})),
 			teams: pageTeams.map((team) => ({
 				...team,
+				members: team.members.map((member) => ({
+					...member,
+					...rosterFields(member.userId),
+				})),
 				seedInfo: seedInfoByTeamId.get(team.id),
 			})),
 			currentPage,
@@ -394,20 +396,30 @@ export const tournamentTeamPage = query(
 			(bracket) => bracket.isUnderground,
 		)?.idx;
 
+		const { userCards } = await UserCardRepository.findAllByUserIdsCached({
+			userIds: R.unique([
+				...team.members.map((member) => member.userId),
+				...sets.flatMap((set) =>
+					set.opponent.roster.map((opponent) => opponent.id),
+				),
+			]),
+			include: {
+				friendCode: canSeeTournamentFriendCodes({ ctx, user }),
+			},
+		});
+
 		return {
-			...(await UserCardRepository.findAllByUserIdsCached({
-				userIds: R.unique([
-					...team.members.map((member) => member.userId),
-					...sets.flatMap((set) =>
-						set.opponent.roster.map((opponent) => opponent.id),
-					),
-				]),
-				include: {
-					friendCode: canSeeTournamentFriendCodes({ ctx, user }),
-				},
-			})),
+			userCards,
 			tournamentTeamId: parsedTournamentTeamId,
-			team,
+			team: {
+				...team,
+				members: team.members.map((member) => ({
+					...member,
+					noteSentiment:
+						userCards[member.userId]?.privateNote?.sentiment ?? null,
+					friendCode: userCards[member.userId]?.friendCode ?? null,
+				})),
+			},
 			// the invite link of the add sub popover, only the team's own captain gets it
 			subInviteCode: canAddSubs(fullTournament, parsedTournamentTeamId, user)
 				? await TournamentTeamRepository.findInviteCodeById(
