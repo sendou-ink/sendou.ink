@@ -55,6 +55,29 @@ test.describe("Tournament bracket", () => {
 		await expect(matchPage.tab("action")).toBeVisible();
 	});
 
+	test("shows an opponent's friend code on their card in the rosters", async ({
+		page,
+		factories,
+	}) => {
+		const opponent = await factories.UserFactory.create({
+			defaultName: "Opposing Olive",
+			friendCode: "1234-5678-9012",
+		});
+		const { tournament, matchId } = await createInProgressMatch(factories, {
+			name: "Card Cup",
+			friendId: NZAP_TEST_ID,
+			opponentId: opponent.id,
+		});
+
+		await impersonate(page, NZAP_TEST_ID);
+		const matchPage = new TournamentMatchPage(page);
+		await matchPage.goto({ tournamentId: tournament.id, matchId });
+		await matchPage.openTab("rosters");
+
+		const card = await matchPage.openUserCard("Opposing Olive");
+		await expect(card.friendCode("1234-5678-9012")).toBeVisible();
+	});
+
 	test("only asks for weapons of the maps played", async ({
 		page,
 		factories,

@@ -36,6 +36,10 @@ export class UserCard {
 		return this.page.getByText(text);
 	}
 
+	friendCode(code: string) {
+		return this.page.getByText(`SW-${code}`);
+	}
+
 	xp(points: number) {
 		return this.page.getByText(`${points}XP`);
 	}

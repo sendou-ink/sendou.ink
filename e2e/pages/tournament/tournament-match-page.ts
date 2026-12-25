@@ -9,6 +9,7 @@ import {
 	waitForPOSTResponse,
 } from "../../helpers/playwright";
 import { MatchActionTab } from "../match/match-action-tab";
+import { UserCard } from "../user/user-card";
 import { TournamentBracketsPage } from "./tournament-brackets-page";
 import { TournamentNav } from "./tournament-nav";
 
@@ -274,6 +275,16 @@ export class TournamentMatchPage {
 
 	saveResult(nth: number) {
 		return submit(this.page, `save-result-${nth}-button`);
+	}
+
+	/** Opens a player's card from the rosters tab. */
+	openUserCard(username: string) {
+		return UserCard.open(
+			this.page,
+			this.page
+				.getByRole("tabpanel", { name: TAB_LABELS.rosters })
+				.getByRole("button", { name: username }),
+		);
 	}
 
 	/** Adds the match to the stream queue of a Twitch channel via the admin tab. */

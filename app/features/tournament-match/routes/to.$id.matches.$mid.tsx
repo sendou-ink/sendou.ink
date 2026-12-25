@@ -6,6 +6,7 @@ import { useLiveQueries } from "~/features/chat/chat-hooks";
 import { useEventsTopic } from "~/features/events/events-hooks";
 import { useTournament } from "~/features/tournament/tournament-context";
 import { tournamentStationsChannel } from "~/features/tournament-stations/tournament-stations-utils";
+import { UserCardsContext } from "~/features/user-card/components/UserCard";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import * as queries from "../api/tournament-match-queries";
 import { TournamentMatchBanner } from "../components/TournamentMatchBanner";
@@ -53,14 +54,16 @@ export default function TournamentMatchPage(
 	);
 
 	return (
-		<MatchPageProvider data={data()}>
-			<MatchPage class={containerClassName("normal")}>
-				<TournamentMatchHeader data={data()} />
-				<Show when={data().match.id} keyed>
-					{(_matchId) => <TournamentMatchBanner data={data()} />}
-				</Show>
-				<TournamentMatchTabs data={data()} />
-			</MatchPage>
-		</MatchPageProvider>
+		<UserCardsContext value={() => data().userCards}>
+			<MatchPageProvider data={data()}>
+				<MatchPage class={containerClassName("normal")}>
+					<TournamentMatchHeader data={data()} />
+					<Show when={data().match.id} keyed>
+						{(_matchId) => <TournamentMatchBanner data={data()} />}
+					</Show>
+					<TournamentMatchTabs data={data()} />
+				</MatchPage>
+			</MatchPageProvider>
+		</UserCardsContext>
 	);
 }
