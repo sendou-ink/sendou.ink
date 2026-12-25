@@ -219,14 +219,15 @@ function Board(props: { data: queries.TournamentStationsBoardData }) {
 		waiting: props.data.waiting,
 	});
 
-	// a revalidation brings the server's board, replacing the optimistic one (but not under a drag)
+	// a revalidation brings the server's board, replacing the optimistic one (but not under a drag or a move still saving)
 	const lanes = createMemo(() => {
 		const current = optimistic();
 		if (
 			current &&
 			((current.basis.stations === props.data.stations &&
 				current.basis.waiting === props.data.waiting) ||
-				activeMatchId() !== null)
+				activeMatchId() !== null ||
+				moveBoardMatch.pending())
 		) {
 			return current.lanes;
 		}
@@ -376,7 +377,6 @@ function Board(props: { data: queries.TournamentStationsBoardData }) {
 					...currentLanes,
 					[lane]: arrayMove(currentLanes[lane], from, to),
 				};
-				setLanes(finalLanes);
 			}
 		}
 
@@ -386,6 +386,7 @@ function Board(props: { data: queries.TournamentStationsBoardData }) {
 			(lane === WAITING_LANE || index === current.origin.index);
 		if (isUnchanged) return;
 
+		setLanes(finalLanes);
 		moveMatch(current.matchId, lane, index, finalLanes);
 	};
 

@@ -1,4 +1,4 @@
-import { Loading } from "solid-js";
+import { flush, Loading } from "solid-js";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { TournamentProvider } from "~/features/tournament/tournament-context";
 import { testTournament } from "~/features/tournament-bracket/core/tests/test-utils";
@@ -11,15 +11,23 @@ import TournamentAdminBoardPage from "./to.$id.admin.board";
 
 const mocks = vi.hoisted(() => ({
 	board: {} as unknown,
+	setBoard: (_board: unknown) => {},
 	answer: Promise.withResolvers<unknown>(),
 	moves: [] as unknown[],
 }));
 
-vi.mock("../api/tournament-admin-queries", () => ({
-	tournamentStationsBoard: Object.assign(async () => mocks.board, {
-		key: "tournamentStationsBoard",
-	}),
-}));
+vi.mock("../api/tournament-admin-queries", async () => {
+	const { createSignal } = await import("solid-js");
+	const [refetched, setRefetched] = createSignal<unknown>(null);
+	mocks.setBoard = setRefetched;
+
+	return {
+		tournamentStationsBoard: Object.assign(
+			() => refetched() ?? Promise.resolve(mocks.board),
+			{ key: "tournamentStationsBoard" },
+		),
+	};
+});
 vi.mock("../api/tournament-admin-mutations", () => ({
 	moveBoardMatch: (move: unknown) => {
 		mocks.moves.push(move);
@@ -32,6 +40,7 @@ const MATCH_ID = 10;
 beforeEach(() => {
 	mocks.answer = Promise.withResolvers();
 	mocks.moves = [];
+	mocks.setBoard(null);
 });
 
 describe("moving a match from its menu", () => {
@@ -54,6 +63,20 @@ describe("moving a match from its menu", () => {
 
 		await expect.element(matchIn(screen, "station-1")).toBeVisible();
 	});
+});
+
+test("keeps a move still in flight when older board data arrives", async () => {
+	const screen = await renderBoard({ streamChannelName: null });
+
+	await moveToWaiting(screen);
+	await expect.element(matchIn(screen, "waiting")).toBeVisible();
+	mocks.setBoard(structuredClone(mocks.board));
+	flush();
+
+	await expect.element(matchIn(screen, "waiting")).toBeVisible();
+	await expect.element(matchIn(screen, "station-1")).not.toBeInTheDocument();
+	mocks.answer.resolve(undefined);
+	await expect.element(matchIn(screen, "station-1")).toBeVisible();
 });
 
 describe("moving the match played on stream", () => {
