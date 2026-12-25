@@ -8,6 +8,7 @@ import { MatchPage } from "~/components/match-page/MatchPage";
 import { useLiveQueries } from "~/features/chat/chat-hooks";
 import { useEventsTopic } from "~/features/events/events-hooks";
 import { UserCardsContext } from "~/features/user-card/components/UserCard";
+import { useUserCardFriendCodes } from "~/features/user-card/user-card-hooks";
 import { useVoiceFollow } from "~/features/voice/voice-hooks";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
@@ -58,6 +59,8 @@ export default function LobbyPage(props: RouteProps<"/lobbies/:id">) {
 		lobbyId: data().lobby.id,
 		shareKey: searchParams().key,
 	});
+
+	useUserCardFriendCodes(() => data().userCards);
 
 	useMetaTags(() => ({
 		title: data().lobby.name,

@@ -7,6 +7,7 @@ import { useEventsTopic } from "~/features/events/events-hooks";
 import { useTournament } from "~/features/tournament/tournament-context";
 import { tournamentStationsChannel } from "~/features/tournament-stations/tournament-stations-utils";
 import { UserCardsContext } from "~/features/user-card/components/UserCard";
+import { useUserCardFriendCodes } from "~/features/user-card/user-card-hooks";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import * as queries from "../api/tournament-match-queries";
 import { TournamentMatchBanner } from "../components/TournamentMatchBanner";
@@ -33,6 +34,8 @@ export default function TournamentMatchPage(
 		...matchData(),
 		reportedWeapons: reportedWeapons(),
 	}));
+
+	useUserCardFriendCodes(() => data().userCards);
 
 	// the chat rooms too: the set's opens once both of its teams are known
 	useLiveQueries([

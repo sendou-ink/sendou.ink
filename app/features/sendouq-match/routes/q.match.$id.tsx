@@ -1,11 +1,13 @@
 import type { RouteProps } from "@solidjs/router";
+import * as R from "remeda";
 import { createMemo, createStore } from "solid-js";
 import { Main } from "~/components/Main";
 import { MatchPage } from "~/components/match-page/MatchPage";
 import { useLiveQueries } from "~/features/chat/chat-hooks";
-import { UserCardsContext } from "~/features/user-card/components/UserCard";
-import { useUserCards } from "~/features/user-card/user-card-hooks";
-import type { UserCardsById } from "~/features/user-card/user-card-types";
+import {
+	useUserCardFriendCodes,
+	useUserCards,
+} from "~/features/user-card/user-card-hooks";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
@@ -41,10 +43,10 @@ export default function SendouQMatchPage(props: RouteProps<"/q/match/:id">) {
 		queries.sqMatchReportedWeapons.key,
 		queries.sqMatchChatRooms.key,
 	]);
-	const matchUserCards = useUserCards(() =>
-		matchMembers(data.match).map((member) => member.id),
+	useUserCards(() => matchMembers(data.match).map((member) => member.id));
+	useUserCardFriendCodes(() =>
+		R.indexBy(matchMembers(data.match), (member) => member.id),
 	);
-	const userCards = () => withFriendCodes(matchUserCards(), data.match);
 
 	useMetaTags(() => ({
 		title: `SendouQ - Match #${data.match.id}`,
@@ -59,15 +61,13 @@ export default function SendouQMatchPage(props: RouteProps<"/q/match/:id">) {
 	return (
 		<SendouQMatchContext value={data}>
 			<SendouQMatchReportedWeaponsContext value={reportedWeapons}>
-				<UserCardsContext value={userCards}>
-					<Main>
-						<MatchPage>
-							<SendouQMatchHeader />
-							<SendouQMatchBanner />
-							<SendouQMatchTabs />
-						</MatchPage>
-					</Main>
-				</UserCardsContext>
+				<Main>
+					<MatchPage>
+						<SendouQMatchHeader />
+						<SendouQMatchBanner />
+						<SendouQMatchTabs />
+					</MatchPage>
+				</Main>
 			</SendouQMatchReportedWeaponsContext>
 		</SendouQMatchContext>
 	);
@@ -75,19 +75,4 @@ export default function SendouQMatchPage(props: RouteProps<"/q/match/:id">) {
 
 function matchMembers(match: SendouQMatchData["match"]) {
 	return [...match.groupAlpha.members, ...match.groupBravo.members];
-}
-
-// the cards come without friend codes, the match has them for the viewers who may see them
-function withFriendCodes(
-	cards: UserCardsById,
-	match: SendouQMatchData["match"],
-): UserCardsById {
-	const result: UserCardsById = {};
-	for (const member of matchMembers(match)) {
-		const card = cards[member.id];
-		if (card)
-			result[member.id] = { ...card, friendCode: member.friendCode ?? null };
-	}
-
-	return result;
 }

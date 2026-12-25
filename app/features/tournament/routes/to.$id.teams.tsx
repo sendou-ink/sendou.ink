@@ -1,8 +1,10 @@
 import type { RouteProps } from "@solidjs/router";
+import * as R from "remeda";
 import { createMemo, For, Show } from "solid-js";
 import { EmptyState } from "~/components/EmptyState";
 import { Pagination } from "~/components/Pagination";
 import { useTournament } from "~/features/tournament/tournament-context";
+import { useUserCardFriendCodes } from "~/features/user-card/user-card-hooks";
 import { useSearchParamPagination } from "~/hooks/useSearchParamPagination";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useLocationSearchParams } from "~/modules/search-params/hooks";
@@ -25,6 +27,13 @@ export default function TournamentTeamsPage(
 		currentPage: () => data().currentPage,
 		pagesCount: () => data().pagesCount,
 	});
+
+	useUserCardFriendCodes(() =>
+		R.indexBy(
+			data().teams.flatMap((team) => team.members),
+			(member) => member.userId,
+		),
+	);
 
 	return (
 		<Show

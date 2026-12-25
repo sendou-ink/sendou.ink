@@ -31,6 +31,7 @@ import {
 	UserCardsContext,
 	useUserCardData,
 } from "~/features/user-card/components/UserCard";
+import { useUserCardFriendCodes } from "~/features/user-card/user-card-hooks";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { TournamentMaplistSource } from "~/modules/tournament-map-list-generator/types";
@@ -57,6 +58,8 @@ export default function TournamentTeamPage(
 	const data = createMemo(() =>
 		queries.tournamentTeamPage(props.params.id, props.params.tid),
 	);
+
+	useUserCardFriendCodes(() => data().userCards);
 
 	useMetaTags(() => ({
 		title: `${data().team.name} @ ${data().tournamentName}`,

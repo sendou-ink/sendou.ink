@@ -1,9 +1,10 @@
-import { createSignal, flush } from "solid-js";
+import { createSignal, flush, Show } from "solid-js";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import type { LoggedInUser } from "~/features/auth/core/user";
 import { UserProvider } from "~/features/auth/core/user";
 import { render } from "~/utils/test-render";
 import { UserCardsProvider, useUserCardsStore } from "./UserCardsProvider";
+import { useUserCardFriendCodes } from "./user-card-hooks";
 import type { UserCardData } from "./user-card-types";
 
 const userCardsServer = vi.hoisted(() => ({
@@ -117,6 +118,48 @@ describe("UserCardsProvider", () => {
 		expect(userCardsServer.calls).toEqual([[1]]);
 	});
 });
+
+describe("useUserCardFriendCodes", () => {
+	test("adds the open page's friend codes to the cards until the page is left", async () => {
+		const [openPage, setOpenPage] = createSignal<string | null>(null);
+		let store: ReturnType<typeof useUserCardsStore> | undefined;
+		await render(() => (
+			<UserCardsProvider>
+				<StoreProbe
+					onStore={(value) => {
+						store = value;
+					}}
+				/>
+				<Show when={openPage()} keyed>
+					{(friendCode) => <PageOfUser1 friendCode={friendCode} />}
+				</Show>
+			</UserCardsProvider>
+		));
+		store!.request([1, 2]);
+		await expect.poll(() => store!.card(2)).toBeDefined();
+		const shownFriendCodes = () =>
+			[1, 2].map((id) => store!.card(id)?.friendCode);
+		const open = (page: string | null) => {
+			setOpenPage(page);
+			flush();
+		};
+		expect(shownFriendCodes()).toEqual([null, null]);
+
+		open("1111-1111-1111");
+		expect(shownFriendCodes()).toEqual(["1111-1111-1111", null]);
+
+		open("2222-2222-2222");
+		expect(shownFriendCodes()).toEqual(["2222-2222-2222", null]);
+
+		open(null);
+		expect(shownFriendCodes()).toEqual([null, null]);
+	});
+});
+
+function PageOfUser1(props: { friendCode: string }) {
+	useUserCardFriendCodes(() => ({ 1: { friendCode: props.friendCode } }));
+	return null;
+}
 
 async function renderStore() {
 	let store: ReturnType<typeof useUserCardsStore> | undefined;

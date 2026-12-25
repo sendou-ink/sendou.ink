@@ -107,7 +107,7 @@ export const UserCardsContext = createContext<
 export function UserCard(props: {
 	userId?: number;
 	// XXX: once every page has moved to lazy cards, take them only from the `UserCardsProvider`: drop `data`, and
-	// the `UserCardsContext` lookup of `useUserCardData` (friend codes then need another way in)
+	// the `UserCardsContext` lookup of `useUserCardData` (friend codes come in with `useUserCardFriendCodes`)
 	data?: UserCardData;
 	/** Fetch and show the mutual friends row. Off by default. */
 	withMutualFriends?: boolean;

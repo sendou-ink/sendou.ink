@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { UserCard } from "../user/user-card";
 
 /**
  * The chat sidebar and the chats open inside it. The same component renders in the desktop
@@ -101,6 +102,14 @@ class ChatRoom {
 
 	message(text: string | RegExp) {
 		return this.locators.messages.filter({ hasText: text });
+	}
+
+	/** Opens the user card of the message's author from their avatar. */
+	openAuthorCard(text: string) {
+		return UserCard.open(
+			this.root.page(),
+			this.message(text).getByRole("button").first(),
+		);
 	}
 
 	/** The role badge (e.g. "TO") a non-participant author's message is marked with. */

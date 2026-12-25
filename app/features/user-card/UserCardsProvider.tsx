@@ -4,6 +4,7 @@ import {
 	createContext,
 	createEffect,
 	createMemo,
+	createSignal,
 	createStore,
 	reconcile,
 	useContext,
@@ -29,13 +30,20 @@ interface UserCardsStore {
 	request: (userIds: number[]) => void;
 	/** Fetches the user's card again if this tab has loaded it, e.g. after the viewer changed their private note or edited their own card. */
 	refresh: (userId: number) => void;
+	/** See `useUserCardFriendCodes`. */
+	setFriendCodes: (friendCodes: FriendCodesByUserId) => void;
 }
+
+export type FriendCodesByUserId = Partial<
+	Record<number, { friendCode?: string | null }>
+>;
 
 const UserCardsStoreContext = createContext<UserCardsStore>({
 	card: () => undefined,
 	isLoading: () => false,
 	request: () => {},
 	refresh: () => {},
+	setFriendCodes: () => {},
 });
 
 /**
@@ -50,6 +58,7 @@ export function UserCardsProvider(props: { children: JSX.Element }) {
 		cards: Record<number, UserCardData>;
 		loading: Record<number, true>;
 	}>({ cards: {}, loading: {} });
+	const [friendCodes, setFriendCodes] = createSignal<FriendCodesByUserId>({});
 	// plain, read when deciding what to fetch (in handlers and effects), never rendered
 	const loadedAt = new Map<number, number>();
 	const inFlight = new Set<number>();
@@ -136,12 +145,18 @@ export function UserCardsProvider(props: { children: JSX.Element }) {
 	});
 
 	const store: UserCardsStore = {
-		card: (userId) => state.cards[userId],
+		card: (userId) => {
+			const card = state.cards[userId];
+			const friendCode = friendCodes()[userId]?.friendCode;
+
+			return card && friendCode ? { ...card, friendCode } : card;
+		},
 		isLoading: (userId) => Boolean(state.loading[userId]),
 		request: (userIds) => queue(userIds, { force: false }),
 		refresh: (userId) => {
 			if (loadedAt.has(userId)) queue([userId], { force: true });
 		},
+		setFriendCodes: (codes) => void setFriendCodes(codes),
 	};
 
 	return (
