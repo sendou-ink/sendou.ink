@@ -32,6 +32,10 @@ export class NewScrimPostPage {
 		await navigate({ page: this.page, url: newScrimPostPage() });
 	}
 
+	async gotoWithoutHydrating() {
+		await this.page.goto(newScrimPostPage(), { waitUntil: "commit" });
+	}
+
 	/** Posts as a pick-up instead of as a team, the author being its first user. */
 	async selectPickupUsers(userNames: string[]) {
 		await this.selectWith("Pick-up");

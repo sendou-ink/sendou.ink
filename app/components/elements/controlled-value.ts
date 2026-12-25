@@ -11,8 +11,13 @@ export function createControlledValue(value: Accessor<string>) {
 	let input: HTMLInputElement | undefined;
 	let trackedValue = "";
 
-	createEffect(value, (next) => {
+	createEffect(value, (next, previous) => {
 		if (!input) return;
+		// changed before hydration: the replayed event reports it
+		if (previous === undefined && input.value !== input.defaultValue) {
+			trackedValue = next;
+			return;
+		}
 		if (input.value !== next) input.value = next;
 		trackedValue = input.value;
 	});

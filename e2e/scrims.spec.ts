@@ -16,7 +16,10 @@ import { toDBBoolean } from "~/utils/sql";
 import { scrimPage } from "~/utils/urls";
 import type { Factories } from "./helpers/factories";
 import {
+	datetimeLocalValue,
 	expect,
+	expectIsHydrated,
+	holdScripts,
 	impersonate,
 	isNotVisible,
 	MACHINE_TIMEZONE,
@@ -129,6 +132,23 @@ test.describe("Scrims", () => {
 			const scrims = new ScrimsPage(page);
 			await expect(scrims.post("+2h")).toBeVisible();
 			await expect(scrims.locators.tournamentPopover).toBeVisible();
+		});
+
+		test("a start picked before the page has hydrated stays", async ({
+			page,
+		}) => {
+			await impersonate(page, NZAP_TEST_ID);
+			const start = datetimeLocalValue(tomorrowEvening());
+
+			const releaseScripts = await holdScripts(page);
+			const newPost = new NewScrimPostPage(page);
+			await newPost.gotoWithoutHydrating();
+			await newPost.startInput.fill(start);
+
+			releaseScripts();
+			await expectIsHydrated(page);
+
+			await expect(newPost.startInput).toHaveValue(start);
 		});
 	});
 
