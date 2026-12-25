@@ -1,10 +1,10 @@
 import type { RouteProps } from "@solidjs/router";
-import { createMemo, createSignal, For, Show } from "solid-js";
+import { createSignal, For, Show } from "solid-js";
 import { Alert } from "~/components/Alert";
 import { SendouButton } from "~/components/elements/Button";
 import { Pencil } from "~/components/icons/lucide";
 import type { CastAccount } from "~/db/tables-json";
-import { useLiveQueries } from "~/features/chat/chat-hooks";
+import { createLiveData, useLiveQueries } from "~/features/chat/chat-hooks";
 import { StreamPlatformIcon } from "~/features/live-streams/components/StreamPlatformIcon";
 import * as LiveStream from "~/features/live-streams/core/LiveStream";
 import { useTournament } from "~/features/tournament/tournament-context";
@@ -22,9 +22,9 @@ export default function TournamentAdminStreamPage(
 	props: RouteProps<"/to/:id/admin/stream">,
 ) {
 	const { t } = useTranslation(["tournament"]);
-	const data = createMemo(() =>
-		streamQueueQueries.tournamentAdminStream(props.params.id),
-	);
+	const data = createLiveData(streamQueueQueries.tournamentAdminStream, () => [
+		props.params.id,
+	]);
 
 	useLiveQueries([streamQueueQueries.tournamentAdminStream.key]);
 

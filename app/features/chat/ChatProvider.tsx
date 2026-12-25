@@ -4,6 +4,7 @@ import { isDeepEqual } from "remeda";
 import {
 	type Accessor,
 	createContext,
+	createDeferred,
 	createEffect,
 	createMemo,
 	createSignal,
@@ -558,24 +559,25 @@ export function useCurrentRouteChatRooms(): Accessor<RouteChatRoom[]> {
 	const matches = useMatches();
 	const location = useLocation();
 
-	// a revalidation handing over equal rooms is no change
-	return createMemo(
-		() => {
-			for (const match of matches()) {
-				const readChatRooms = match.info?.chatRooms;
-				if (readChatRooms) {
-					// the chat is no part of the page, a failed read leaves it without the page's rooms
-					return readChatRooms(match.params, location).then(
-						(rooms) => (rooms.length > 0 ? rooms : EMPTY_ROUTE_ROOMS),
-						() => EMPTY_ROUTE_ROOMS,
-					);
-				}
-			}
+	const roomsOfPage = createMemo(() => {
+		const match = matches().find(({ info }) => info?.chatRooms);
+		const readChatRooms = match?.info?.chatRooms;
+		if (!match || !readChatRooms) return () => EMPTY_ROUTE_ROOMS;
 
-			return EMPTY_ROUTE_ROOMS;
-		},
-		{ equals: isDeepEqual },
-	);
+		const { params } = match;
+
+		// deferred, as the rooms are kept live
+		return createDeferred(() =>
+			// the chat is no part of the page, a failed read leaves it without the page's rooms
+			readChatRooms(params, location).then(
+				(rooms) => (rooms.length > 0 ? rooms : EMPTY_ROUTE_ROOMS),
+				() => EMPTY_ROUTE_ROOMS,
+			),
+		);
+	});
+
+	// a revalidation handing over equal rooms is no change
+	return createMemo(() => roomsOfPage()(), { equals: isDeepEqual });
 }
 
 function roomIdsFromKey(key: string) {

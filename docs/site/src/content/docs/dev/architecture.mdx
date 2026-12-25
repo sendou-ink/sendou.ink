@@ -251,7 +251,7 @@ Cron jobs to perform actions on the server at certain intervals. To add a new on
 
 An in-process event bus (`app/features/events`) fans events out to the browser over a single Server-Sent Events connection per user (`/sse`). Every connection is subscribed to the user's own channel; further topics are subscribed by the client via `PUT /sse/:connectionId/topics`.
 
-A page subscribes to a topic with `useEventsTopic` and names the queries to refresh with `useLiveQueries`, and a mutation publishes to that topic via the `ChatSystemMessage` module:
+A page subscribes to a topic with `useEventsTopic` and names the queries to refresh with `useLiveQueries` (reading them with `createLiveData`), and a mutation publishes to that topic via the `ChatSystemMessage` module:
 
 ```ts
 ChatSystemMessage.send([

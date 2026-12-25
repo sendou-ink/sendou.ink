@@ -1,9 +1,8 @@
 import type { RouteProps } from "@solidjs/router";
-import { createMemo } from "solid-js";
 import { BackLink } from "~/components/BackLink";
 import { Main } from "~/components/Main";
 import { PageHeader } from "~/components/PageHeader";
-import { useLiveQueries } from "~/features/chat/chat-hooks";
+import { createLiveData, useLiveQueries } from "~/features/chat/chat-hooks";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasPermission } from "~/modules/permissions/hooks";
@@ -19,7 +18,9 @@ export const handle: SendouRouteHandle = {
 export default function HelpdeskPostPage(props: RouteProps<"/helpdesk/:id">) {
 	useMetaTags(() => ({ title: "Helpdesk request" }));
 	const { t } = useTranslation(["helpdesk"]);
-	const detail = createMemo(() => queries.helpdeskPostDetails(props.params.id));
+	const detail = createLiveData(queries.helpdeskPostDetails, () => [
+		props.params.id,
+	]);
 	useLiveQueries([
 		queries.helpdeskPostDetails.key,
 		queries.helpdeskPostChatRooms.key,

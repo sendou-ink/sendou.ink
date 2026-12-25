@@ -18,10 +18,8 @@ vi.mock("../api/q-queries", async () => {
 	};
 });
 vi.mock("../api/q-mutations", () => ({ confirmReady: async () => {} }));
-vi.mock("~/features/chat/chat-hooks", () => ({
-	useLiveQueries: () => {},
-}));
-vi.mock("~/features/events/events-hooks", () => ({
+vi.mock("~/features/events/events-hooks", async (importOriginal) => ({
+	...(await importOriginal<typeof import("~/features/events/events-hooks")>()),
 	useEventsTopic: () => {},
 }));
 vi.mock("../components/GroupLeaver", () => ({ GroupLeaver: () => null }));

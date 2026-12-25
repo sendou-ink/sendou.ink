@@ -2,7 +2,7 @@ import type { RouteProps } from "@solidjs/router";
 import { createMemo, Show } from "solid-js";
 import { containerClassName } from "~/components/Main";
 import { MatchPage } from "~/components/match-page/MatchPage";
-import { useLiveQueries } from "~/features/chat/chat-hooks";
+import { createLiveData, useLiveQueries } from "~/features/chat/chat-hooks";
 import { useEventsTopic } from "~/features/events/events-hooks";
 import { useTournament } from "~/features/tournament/tournament-context";
 import { tournamentStationsChannel } from "~/features/tournament-stations/tournament-stations-utils";
@@ -24,11 +24,13 @@ export default function TournamentMatchPage(
 	props: RouteProps<"/to/:id/matches/:mid">,
 ) {
 	const tournament = useTournament();
-	const matchData = createMemo(() =>
-		queries.tournamentMatchDetails(props.params.id, props.params.mid),
-	);
-	const reportedWeapons = createMemo(() =>
-		queries.tournamentMatchReportedWeapons(props.params.id, props.params.mid),
+	const matchData = createLiveData(queries.tournamentMatchDetails, () => [
+		props.params.id,
+		props.params.mid,
+	]);
+	const reportedWeapons = createLiveData(
+		queries.tournamentMatchReportedWeapons,
+		() => [props.params.id, props.params.mid],
 	);
 	const data = createMemo(() => ({
 		...matchData(),

@@ -31,7 +31,7 @@ import {
 } from "~/components/icons/lucide";
 import { VenueLocaleTime } from "~/components/VenueLocaleTime";
 import { useUser } from "~/features/auth/core/user";
-import { useLiveQueries } from "~/features/chat/chat-hooks";
+import { createLiveData, useLiveQueries } from "~/features/chat/chat-hooks";
 import { useEventsTopic } from "~/features/events/events-hooks";
 import * as tournamentQueries from "~/features/tournament/api/tournament-queries";
 import { TOURNAMENT } from "~/features/tournament/tournament-constants";
@@ -90,9 +90,10 @@ export default function TournamentBracketsPage(
 	props: RouteProps<"/to/:id/brackets"> & { children?: JSX.Element },
 ) {
 	const view = useLocationSearchParams(tournamentBracketsSearchParams);
-	const data = createMemo(() =>
-		queries.tournamentBracketView(props.params.id, view()),
-	);
+	const data = createLiveData(queries.tournamentBracketView, () => [
+		props.params.id,
+		view(),
+	]);
 	const layoutTournament = useTournament();
 	const pageMutations = useBracketsPageMutations();
 

@@ -1,12 +1,12 @@
 import { revalidate } from "@solidjs/router";
 import { differenceInSeconds } from "date-fns";
-import { createEffect, createMemo, For, Repeat } from "solid-js";
+import { createEffect, For, Repeat } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { SendouButton } from "~/components/elements/Button";
 import { Check, Hourglass } from "~/components/icons/lucide";
 import { Main } from "~/components/Main";
 import { useUser } from "~/features/auth/core/user";
-import { useLiveQueries } from "~/features/chat/chat-hooks";
+import { createLiveData, useLiveQueries } from "~/features/chat/chat-hooks";
 import { useEventsTopic } from "~/features/events/events-hooks";
 import {
 	UserCard,
@@ -47,7 +47,7 @@ export const handle: SendouRouteHandle = {
 export default function QReadyPage() {
 	const { t } = useTranslation(["q"]);
 	const user = useUser();
-	const data = createMemo(() => queries.sqReadyCheck());
+	const data = createLiveData(queries.sqReadyCheck);
 	const confirmReady = useMutation(mutations.confirmReady);
 
 	useEventsTopic(() => sqGroupChannel(data().group.id));

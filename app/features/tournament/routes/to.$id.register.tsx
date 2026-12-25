@@ -40,7 +40,7 @@ import {
 	availabilityRowStatus,
 	RegistrationAvailabilityPanel,
 } from "~/features/availability/components/RegistrationAvailabilityPanel";
-import { useLiveQueries } from "~/features/chat/chat-hooks";
+import { createLiveData, useLiveQueries } from "~/features/chat/chat-hooks";
 import { useEventsTopic } from "~/features/events/events-hooks";
 import type {
 	MemberRole,
@@ -124,9 +124,9 @@ export default function TournamentRegisterPage(
 	const user = useUser();
 	const tournament = useTournament();
 	const { t } = useTranslation(["tournament"]);
-	const data = createMemo(() =>
-		queries.tournamentRegistration(props.params.id),
-	);
+	const data = createLiveData(queries.tournamentRegistration, () => [
+		props.params.id,
+	]);
 
 	const teamMemberOf = () => tournament().teamMemberOfByUser(user());
 	const teamOwned = () => tournament().ownedTeamByUser(user());

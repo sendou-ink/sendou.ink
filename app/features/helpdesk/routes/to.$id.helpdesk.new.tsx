@@ -1,7 +1,6 @@
 import type { RouteProps } from "@solidjs/router";
-import { createMemo } from "solid-js";
 import { containerClassName } from "~/components/Main";
-import { useLiveQueries } from "~/features/chat/chat-hooks";
+import { createLiveData, useLiveQueries } from "~/features/chat/chat-hooks";
 import { useTournament } from "~/features/tournament/tournament-context";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
@@ -23,9 +22,9 @@ export default function TournamentHelpdeskNewPage(
 ) {
 	useMetaTags(() => ({ title: "New helpdesk request" }));
 	const { t } = useTranslation(["helpdesk"]);
-	const newPost = createMemo(() =>
-		queries.tournamentHelpdeskNewPost(props.params.id),
-	);
+	const newPost = createLiveData(queries.tournamentHelpdeskNewPost, () => [
+		props.params.id,
+	]);
 	useLiveQueries([queries.tournamentHelpdeskNewPost.key]);
 	const tournament = useTournament();
 	const tournamentId = () => tournament().ctx.id;

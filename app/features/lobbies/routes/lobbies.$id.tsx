@@ -1,11 +1,10 @@
 import type { RouteProps } from "@solidjs/router";
-import { createMemo } from "solid-js";
 import { Catcher } from "~/components/Catcher";
 import { LinkButton } from "~/components/elements/Button";
 import { Lock } from "~/components/icons/lucide";
 import { Main } from "~/components/Main";
 import { MatchPage } from "~/components/match-page/MatchPage";
-import { useLiveQueries } from "~/features/chat/chat-hooks";
+import { createLiveData, useLiveQueries } from "~/features/chat/chat-hooks";
 import { useEventsTopic } from "~/features/events/events-hooks";
 import { UserCardsContext } from "~/features/user-card/components/UserCard";
 import { useUserCardFriendCodes } from "~/features/user-card/user-card-hooks";
@@ -49,12 +48,14 @@ export const handle: SendouRouteHandle = {
 
 export default function LobbyPage(props: RouteProps<"/lobbies/:id">) {
 	const searchParams = useLocationSearchParams(lobbySearchParams);
-	const data = createMemo(() =>
-		queries.lobbyView(props.params.id, searchParams().key),
-	);
-	const weapons = createMemo(() =>
-		queries.lobbyWeapons(props.params.id, searchParams().key),
-	);
+	const data = createLiveData(queries.lobbyView, () => [
+		props.params.id,
+		searchParams().key,
+	]);
+	const weapons = createLiveData(queries.lobbyWeapons, () => [
+		props.params.id,
+		searchParams().key,
+	]);
 	const lobbyRef = () => ({
 		lobbyId: data().lobby.id,
 		shareKey: searchParams().key,

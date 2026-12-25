@@ -1,10 +1,10 @@
 import type { RouteProps } from "@solidjs/router";
-import { createMemo, For, Match, Switch } from "solid-js";
+import { For, Match, Switch } from "solid-js";
 import { EmptyState } from "~/components/EmptyState";
 import { LinkButton } from "~/components/elements/Button";
 import { Plus } from "~/components/icons/lucide";
 import { containerClassName } from "~/components/Main";
-import { useLiveQueries } from "~/features/chat/chat-hooks";
+import { createLiveData, useLiveQueries } from "~/features/chat/chat-hooks";
 import { useEventsTopic } from "~/features/events/events-hooks";
 import { useTournament } from "~/features/tournament/tournament-context";
 import { useMetaTags } from "~/hooks/useMetaTags";
@@ -31,9 +31,10 @@ export default function TournamentHelpdeskPage(
 ) {
 	useMetaTags(() => ({ title: "Helpdesk" }));
 	const inboxParams = useLocationSearchParams(helpdeskInboxSearchParams);
-	const data = createMemo(() =>
-		queries.tournamentHelpdeskInbox(props.params.id, inboxParams()),
-	);
+	const data = createLiveData(queries.tournamentHelpdeskInbox, () => [
+		props.params.id,
+		inboxParams(),
+	]);
 	useLiveQueries([
 		queries.tournamentHelpdeskInbox.key,
 		queries.tournamentHelpdeskChatRooms.key,

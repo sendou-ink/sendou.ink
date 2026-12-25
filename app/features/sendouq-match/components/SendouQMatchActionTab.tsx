@@ -549,6 +549,7 @@ function InProgressTab(props: {
 	// the reported counts this viewer's own report or undo in flight can leave the match at; a change to any other
 	// count came from someone else
 	const ownReportedCounts = new Set<number>();
+	let ownChangeFrom: number | undefined;
 	const isOwnChangePending = () =>
 		props.reportMap.pending() || props.undoMapReport.pending();
 	const [mapChangeCooldownUntil, setMapChangeCooldownUntil] = createSignal<
@@ -566,12 +567,13 @@ function InProgressTab(props: {
 				);
 			}
 			previousCount = count;
-			// the call settled together with the count it left the match at
-			if (!isPending) ownReportedCounts.clear();
+			// a call is over slightly before the count it left the match at arrives
+			if (!isPending && count !== ownChangeFrom) ownReportedCounts.clear();
 		},
 	);
 	const ownChange = (movesTo: number, call: () => Promise<unknown>) => {
-		ownReportedCounts.add(movesTo).add(props.reportedCount);
+		ownChangeFrom = props.reportedCount;
+		ownReportedCounts.add(movesTo).add(ownChangeFrom);
 		void call();
 	};
 

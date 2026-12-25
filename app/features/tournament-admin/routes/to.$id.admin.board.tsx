@@ -36,7 +36,7 @@ import {
 	WandSparkles,
 } from "~/components/icons/lucide";
 import { useUser } from "~/features/auth/core/user";
-import { useLiveQueries } from "~/features/chat/chat-hooks";
+import { createLiveData, useLiveQueries } from "~/features/chat/chat-hooks";
 import { useEventsTopic } from "~/features/events/events-hooks";
 import { useTournament } from "~/features/tournament/tournament-context";
 import type {
@@ -79,9 +79,9 @@ export default function TournamentAdminBoardPage(
 	props: RouteProps<"/to/:id/admin/board">,
 ) {
 	const { t } = useTranslation(["tournament"]);
-	const data = createMemo(() =>
-		queries.tournamentStationsBoard(props.params.id),
-	);
+	const data = createLiveData(queries.tournamentStationsBoard, () => [
+		props.params.id,
+	]);
 	const tournament = useTournament();
 	const user = useUser();
 

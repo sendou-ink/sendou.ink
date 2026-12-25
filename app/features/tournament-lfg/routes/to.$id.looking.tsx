@@ -12,7 +12,7 @@ import { WeaponImage } from "~/components/Image";
 import { LogIn, Trash } from "~/components/icons/lucide";
 import { LogInButtonContainer } from "~/components/layout/LogInButtonContainer";
 import { useUser } from "~/features/auth/core/user";
-import { useLiveQueries } from "~/features/chat/chat-hooks";
+import { createLiveData, useLiveQueries } from "~/features/chat/chat-hooks";
 import { useEventsTopic } from "~/features/events/events-hooks";
 import {
 	MatchProfileSummary,
@@ -67,7 +67,7 @@ export const handle: SendouRouteHandle = {
 export default function TournamentLFGPage(
 	props: RouteProps<"/to/:id/looking">,
 ) {
-	const data = createMemo(() => queries.tournamentLfg(props.params.id));
+	const data = createLiveData(queries.tournamentLfg, () => [props.params.id]);
 	const tournament = useTournament();
 	const pageMutations = useLfgPageMutations();
 

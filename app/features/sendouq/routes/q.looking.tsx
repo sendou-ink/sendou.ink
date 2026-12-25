@@ -12,7 +12,7 @@ import { LinkButton, SendouButton } from "~/components/elements/Button";
 import { Image } from "~/components/Image";
 import { Main } from "~/components/Main";
 import { useUser } from "~/features/auth/core/user";
-import { useLiveQueries } from "~/features/chat/chat-hooks";
+import { createLiveData, useLiveQueries } from "~/features/chat/chat-hooks";
 import { useEventsTopic } from "~/features/events/events-hooks";
 import { useGlobalStatus } from "~/features/global-status/GlobalStatusProvider";
 import { useMarkSqLikesSeen } from "~/features/global-status/global-status-likes-seen";
@@ -74,9 +74,9 @@ export default function QLookingPage() {
 	const { t } = useTranslation(["q"]);
 	const user = useUser();
 	const searchParams = useLocationSearchParams(qLookingSearchParams);
-	const data = createMemo(() =>
-		queries.sqLookingGroups(searchParams().preview),
-	);
+	const data = createLiveData(queries.sqLookingGroups, () => [
+		searchParams().preview,
+	]);
 	const [joining] = useSearchParam(qLookingSearchParams, "joining");
 
 	const { status } = useGlobalStatus();

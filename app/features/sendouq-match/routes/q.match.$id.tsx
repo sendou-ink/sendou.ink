@@ -1,9 +1,9 @@
 import type { RouteProps } from "@solidjs/router";
 import * as R from "remeda";
-import { createMemo, createStore } from "solid-js";
+import { createStore } from "solid-js";
 import { Main } from "~/components/Main";
 import { MatchPage } from "~/components/match-page/MatchPage";
-import { useLiveQueries } from "~/features/chat/chat-hooks";
+import { createLiveData, useLiveQueries } from "~/features/chat/chat-hooks";
 import {
 	useUserCardFriendCodes,
 	useUserCards,
@@ -32,10 +32,13 @@ export const handle: SendouRouteHandle = {
 };
 
 export default function SendouQMatchPage(props: RouteProps<"/q/match/:id">) {
-	const [data] = createStore(() => queries.sqMatchDetails(props.params.id));
-	const reportedWeapons = createMemo(() =>
-		queries.sqMatchReportedWeapons(props.params.id),
-	);
+	const details = createLiveData(queries.sqMatchDetails, () => [
+		props.params.id,
+	]);
+	const [data] = createStore(() => details());
+	const reportedWeapons = createLiveData(queries.sqMatchReportedWeapons, () => [
+		props.params.id,
+	]);
 	// the page's updates are broadcast to its chat room, subscribed to by the chat
 	// provider via the page's chatRooms rather than by a topic of our own
 	useLiveQueries([

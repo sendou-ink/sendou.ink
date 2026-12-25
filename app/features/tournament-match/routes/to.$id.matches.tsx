@@ -1,7 +1,7 @@
 import type { RouteProps } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
 import * as R from "remeda";
-import { children, createMemo, For, Show } from "solid-js";
+import { children, For, Show } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { SendouSelect, SendouSelectItem } from "~/components/elements/Select";
 import {
@@ -12,7 +12,7 @@ import {
 } from "~/components/elements/Tabs";
 import { Tv } from "~/components/icons/lucide";
 import { LocaleTime } from "~/components/LocaleTime";
-import { useLiveQueries } from "~/features/chat/chat-hooks";
+import { createLiveData, useLiveQueries } from "~/features/chat/chat-hooks";
 import { useTournament } from "~/features/tournament/tournament-context";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import {
@@ -47,9 +47,10 @@ export default function TournamentMatchesPage(
 		tournamentMatchesSearchParams,
 	);
 	const locationParams = useLocationSearchParams(tournamentMatchesSearchParams);
-	const data = createMemo(() =>
-		queries.tournamentMatches(props.params.id, locationParams().division),
-	);
+	const data = createLiveData(queries.tournamentMatches, () => [
+		props.params.id,
+		locationParams().division,
+	]);
 
 	useLiveQueries([queries.tournamentMatches.key]);
 

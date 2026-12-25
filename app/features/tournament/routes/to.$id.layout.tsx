@@ -2,7 +2,7 @@ import type { RouteProps } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
 import { createEffect, createMemo, createSignal } from "solid-js";
 import { containerClassName, Main } from "~/components/Main";
-import { useLiveQueries } from "~/features/chat/chat-hooks";
+import { createLiveData, useLiveQueries } from "~/features/chat/chat-hooks";
 import { useEventsTopic } from "~/features/events/events-hooks";
 import { tournamentHelpdeskInboxChannel } from "~/features/helpdesk/helpdesk-constants";
 import {
@@ -18,10 +18,17 @@ import { TournamentNav } from "../components/TournamentNav";
 export default function TournamentLayout(
 	props: RouteProps<"/to/:id"> & { children?: JSX.Element },
 ) {
-	const data = createMemo(() => queries.tournamentLayout(props.params.id));
-	const bracketsMeta = createMemo(() =>
-		queries.tournamentBracketsState(props.params.id),
+	// read as one, the tournament is built from both
+	const layout = createLiveData(
+		(id: string) =>
+			Promise.all([
+				queries.tournamentLayout(id),
+				queries.tournamentBracketsState(id),
+			]),
+		() => [props.params.id],
 	);
+	const data = createMemo(() => layout()[0]);
+	const bracketsMeta = createMemo(() => layout()[1]);
 	const ctx = createMemo(() => data().tournament.ctx);
 	const tournament = createMemo(
 		() => new Tournament({ ctx: ctx(), bracketsMeta: bracketsMeta() }),

@@ -66,8 +66,10 @@ export const handle: SendouRouteHandle = {
 };
 
 export default function ScrimPage(props: RouteProps<"/scrims/:id">) {
-	const scrim = createMemo(() => queries.scrimMatch(props.params.id));
-	const mapByMap = createMemo(() => queries.scrimMapByMap(props.params.id));
+	const scrim = createLiveData(queries.scrimMatch, () => [props.params.id]);
+	const mapByMap = createLiveData(queries.scrimMapByMap, () => [
+		props.params.id,
+	]);
 	useLiveQueries([queries.scrimMatch.key, queries.scrimMapByMap.key]);
 
 	useMetaTags(() => ({ title: "Scrim", image: ogPageImage("scrims") }));
@@ -90,7 +92,7 @@ export default function ScrimPage(props: RouteProps<"/scrims/:id">) {
 }
 ```
 
-The page reads two queries, split along what changes together: `scrimMatch` is the scrim itself (its post, the players' user cards), `scrimMapByMap` the maps being played, which change with every reported map. Reporting a map then refreshes only the second. The components read them from `ScrimMatchContext` and `ScrimMapByMapContext`, the `UserCard`s of the players from `UserCardsContext`. With no `<Loading>` above them, the navigation and the server render wait for both before showing the page.
+The page reads two queries, split along what changes together: `scrimMatch` is the scrim itself (its post, the players' user cards), `scrimMapByMap` the maps being played, which change with every reported map. Reporting a map then refreshes only the second. As the other side's reports refetch them while the page is in use, it reads them with `createLiveData`, which keeps the page usable meanwhile (a query not kept live is read with `createMemo`, see [solid.md](/dev/solid/#data-and-mutations)). The components read them from `ScrimMatchContext` and `ScrimMapByMapContext`, the `UserCard`s of the players from `UserCardsContext`. With no `<Loading>` above them, the navigation and the server render wait for both before showing the page.
 
 The docs site's Routes reference lists every route with the repository functions and tables it reaches.
 

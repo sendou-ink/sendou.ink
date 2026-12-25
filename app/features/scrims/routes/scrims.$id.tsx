@@ -1,8 +1,7 @@
 import type { RouteProps } from "@solidjs/router";
-import { createMemo } from "solid-js";
 import { Main } from "~/components/Main";
 import { MatchPage } from "~/components/match-page/MatchPage";
-import { useLiveQueries } from "~/features/chat/chat-hooks";
+import { createLiveData, useLiveQueries } from "~/features/chat/chat-hooks";
 import { UserCardsContext } from "~/features/user-card/components/UserCard";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { ogPageImage } from "~/utils/remix";
@@ -24,8 +23,10 @@ export const handle: SendouRouteHandle = {
 };
 
 export default function ScrimPage(props: RouteProps<"/scrims/:id">) {
-	const scrim = createMemo(() => queries.scrimMatch(props.params.id));
-	const mapByMap = createMemo(() => queries.scrimMapByMap(props.params.id));
+	const scrim = createLiveData(queries.scrimMatch, () => [props.params.id]);
+	const mapByMap = createLiveData(queries.scrimMapByMap, () => [
+		props.params.id,
+	]);
 	useLiveQueries([queries.scrimMatch.key, queries.scrimMapByMap.key]);
 
 	useMetaTags(() => ({

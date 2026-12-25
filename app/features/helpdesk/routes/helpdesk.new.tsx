@@ -1,6 +1,5 @@
-import { createMemo } from "solid-js";
 import { Main } from "~/components/Main";
-import { useLiveQueries } from "~/features/chat/chat-hooks";
+import { createLiveData, useLiveQueries } from "~/features/chat/chat-hooks";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { HELPDESK_PAGE } from "~/utils/urls";
@@ -32,7 +31,7 @@ const BANNED_PICKER_ENTRIES: HelpdeskPickerEntry[] = [
 
 export default function HelpdeskNewPage() {
 	useMetaTags(() => ({ title: "New helpdesk request" }));
-	const newPost = createMemo(() => queries.helpdeskNewPost());
+	const newPost = createLiveData(queries.helpdeskNewPost);
 	useLiveQueries([queries.helpdeskNewPost.key]);
 
 	return (

@@ -3,6 +3,7 @@ import type { JSX } from "@solidjs/web";
 import clsx from "clsx";
 import {
 	type Accessor,
+	createDeferred,
 	createEffect,
 	createMemo,
 	createSignal,
@@ -94,8 +95,8 @@ function useBreadcrumbData() {
 	const { t } = useTranslation();
 	const matches = useMatches();
 
-	// async only while a route's breadcrumb reads a query
-	const breadcrumbs = createMemo(() => {
+	// async only while a route's breadcrumb reads a query, deferred as that may be one kept live
+	const breadcrumbs = createDeferred(() => {
 		const resolved = [...matches()].reverse().map((match) => {
 			const handle = match.handle as SendouRouteHandle | undefined;
 

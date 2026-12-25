@@ -24,7 +24,7 @@ import {
 import { LocaleTime } from "~/components/LocaleTime";
 import { Main } from "~/components/Main";
 import { UserLink } from "~/components/UserLink";
-import { useLiveQueries } from "~/features/chat/chat-hooks";
+import { createLiveData, useLiveQueries } from "~/features/chat/chat-hooks";
 import { CustomImageTile } from "~/features/chat/components/CustomImageTile";
 import { useEventsTopic } from "~/features/events/events-hooks";
 import { HelpdeskInbox } from "~/features/helpdesk/components/HelpdeskInbox";
@@ -78,7 +78,7 @@ type AdminPageData = NoArgsQueryData<typeof queries.adminPage>;
 export default function AdminPage() {
 	useMetaTags(() => ({ title: "Admin Panel" }));
 	const isStaff = useHasRole("STAFF");
-	const data = createMemo(() => queries.adminPage());
+	const data = createLiveData(queries.adminPage);
 
 	// is dev user or is someone impersonating another user (allow them to stop)
 	return (
@@ -176,12 +176,10 @@ function AdminTabs(props: { data: AdminPageData }) {
 function Helpdesk() {
 	const inboxParams = useLocationSearchParams(helpdeskInboxSearchParams);
 	const adminParams = useLocationSearchParams(adminSearchParams);
-	const inbox = createMemo(() =>
-		queries.siteHelpdeskInbox(inboxParams(), {
-			...adminParams(),
-			tab: "HELPDESK",
-		}),
-	);
+	const inbox = createLiveData(queries.siteHelpdeskInbox, () => [
+		inboxParams(),
+		{ ...adminParams(), tab: "HELPDESK" },
+	]);
 
 	useEventsTopic(() => SITE_HELPDESK_INBOX_CHANNEL);
 	useLiveQueries([

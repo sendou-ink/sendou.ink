@@ -1,7 +1,6 @@
-import { createMemo } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { Main } from "~/components/Main";
-import { useLiveQueries } from "~/features/chat/chat-hooks";
+import { createLiveData, useLiveQueries } from "~/features/chat/chat-hooks";
 import { useEventsTopic } from "~/features/events/events-hooks";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useMutation } from "~/hooks/useMutation";
@@ -28,7 +27,7 @@ export const handle: SendouRouteHandle = {
 
 export default function QPreparingPage() {
 	const { t } = useTranslation(["q"]);
-	const data = createMemo(() => queries.sqPreparing());
+	const data = createLiveData(queries.sqPreparing);
 	const startLooking = useMutation(mutations.startLooking);
 
 	useEventsTopic(() => sqGroupChannel(data().group.id));

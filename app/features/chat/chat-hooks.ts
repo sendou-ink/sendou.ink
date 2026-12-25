@@ -2,6 +2,7 @@ import { revalidate } from "@solidjs/router";
 import * as R from "remeda";
 import {
 	type Accessor,
+	createDeferred,
 	createEffect,
 	createMemo,
 	createSignal,
@@ -298,6 +299,30 @@ export function useLiveQueries(keys: string[]) {
 
 		return release;
 	});
+}
+
+/**
+ * Reads a query kept live. A refetch holds nothing on the page back, the data staying as it was until the answer
+ * lands, while a navigation changing the `args` waits for theirs.
+ *
+ * @example
+ * const scrim = createLiveData(queries.scrimMatch, () => [props.params.id]);
+ */
+export function createLiveData<TArgs extends unknown[], TData>(
+	load: (...args: TArgs) => Promise<TData>,
+	// left out only for a query without any
+	...[args]: [] extends TArgs ? [args?: Accessor<TArgs>] : [Accessor<TArgs>]
+): Accessor<TData> {
+	const currentArgs = createMemo(() => args?.() ?? ([] as unknown[] as TArgs), {
+		equals: R.isDeepEqual,
+	});
+	const current = createMemo(() => {
+		const loadedArgs = currentArgs();
+
+		return createDeferred(() => load(...loadedArgs));
+	});
+
+	return () => current()();
 }
 
 /**

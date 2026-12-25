@@ -20,7 +20,7 @@ import {
 import { LocaleTime } from "~/components/LocaleTime";
 import { associationsPage } from "~/features/associations/associations-urls";
 import { useUser } from "~/features/auth/core/user";
-import { useLiveQueries } from "~/features/chat/chat-hooks";
+import { createLiveData, useLiveQueries } from "~/features/chat/chat-hooks";
 import { useEventsTopic } from "~/features/events/events-hooks";
 import { UserCardsContext } from "~/features/user-card/components/UserCard";
 import { DualSelectFormField } from "~/form/fields/DualSelectFormField";
@@ -78,9 +78,9 @@ export default function ScrimsPage() {
 	const { t } = useTranslation(["calendar", "scrims"]);
 	const { timeZone, isLoaded } = useUserIntlPreference();
 	const filtersParams = useLocationSearchParams(scrimsFiltersSearchParams);
-	const posts = createMemo(() =>
-		queries.scrimPosts(filtersParams().associationId),
-	);
+	const posts = createLiveData(queries.scrimPosts, () => [
+		filtersParams().associationId,
+	]);
 	const filters = createMemo(() => queries.scrimFilters(filtersParams()));
 	useEventsTopic(() => SCRIMS_CHANNEL);
 	useLiveQueries([queries.scrimPosts.key]);

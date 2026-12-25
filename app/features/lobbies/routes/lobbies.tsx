@@ -1,5 +1,5 @@
 import type { JSX } from "@solidjs/web";
-import { createMemo, For } from "solid-js";
+import { For } from "solid-js";
 import { EmptyState } from "~/components/EmptyState";
 import {
 	SendouTab,
@@ -9,7 +9,7 @@ import {
 } from "~/components/elements/Tabs";
 import { CalendarClock, History, Play } from "~/components/icons/lucide";
 import { Main } from "~/components/Main";
-import { useLiveQueries } from "~/features/chat/chat-hooks";
+import { createLiveData, useLiveQueries } from "~/features/chat/chat-hooks";
 import { useEventsTopic } from "~/features/events/events-hooks";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
@@ -44,7 +44,7 @@ export const handle: SendouRouteHandle = {
 
 export default function LobbiesPage() {
 	const { t } = useTranslation(["lobbies"]);
-	const data = createMemo(() => queries.lobbies());
+	const data = createLiveData(queries.lobbies);
 	const [tabFromUrl, setTab] = useSearchParam(lobbiesSearchParams, "tab");
 	useEventsTopic(() => LOBBIES_CHANNEL);
 	useLiveQueries([queries.lobbies.key]);

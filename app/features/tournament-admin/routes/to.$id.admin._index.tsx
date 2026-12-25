@@ -27,7 +27,7 @@ import {
 	type SortState,
 } from "~/components/SortableTableHeader";
 import { Table } from "~/components/Table";
-import { useLiveQueries } from "~/features/chat/chat-hooks";
+import { createLiveData, useLiveQueries } from "~/features/chat/chat-hooks";
 import { useEventsTopic } from "~/features/events/events-hooks";
 import { DroppedOutPopover } from "~/features/tournament/components/DroppedOutPopover";
 import { TOURNAMENT } from "~/features/tournament/tournament-constants";
@@ -74,7 +74,9 @@ export default function TournamentAdminTeamsPage(
 	props: RouteProps<"/to/:id/admin">,
 ) {
 	const tournament = useTournament();
-	const data = createMemo(() => queries.tournamentAdminTeams(props.params.id));
+	const data = createLiveData(queries.tournamentAdminTeams, () => [
+		props.params.id,
+	]);
 
 	const [search, setSearch] = createSignal("");
 	const [sort, setSort] = createSignal<SortState<SortKey>>(null);

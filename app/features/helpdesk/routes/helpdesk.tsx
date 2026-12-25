@@ -1,8 +1,7 @@
-import { createMemo } from "solid-js";
 import { EmptyState } from "~/components/EmptyState";
 import { Main } from "~/components/Main";
 import { PageHeader } from "~/components/PageHeader";
-import { useLiveQueries } from "~/features/chat/chat-hooks";
+import { createLiveData, useLiveQueries } from "~/features/chat/chat-hooks";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { SendouRouteHandle } from "~/utils/remix.server";
@@ -16,7 +15,7 @@ export const handle: SendouRouteHandle = {
 export default function HelpdeskPage() {
 	useMetaTags(() => ({ title: "Helpdesk" }));
 	const { t } = useTranslation(["helpdesk"]);
-	const posts = createMemo(() => queries.helpdeskPosts());
+	const posts = createLiveData(queries.helpdeskPosts);
 	useLiveQueries([queries.helpdeskPosts.key]);
 
 	return (
