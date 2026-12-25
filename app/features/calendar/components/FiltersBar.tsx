@@ -1,5 +1,12 @@
 import * as R from "remeda";
-import { createMemo, createSignal, For, Show, snapshot } from "solid-js";
+import {
+	createMemo,
+	createSignal,
+	For,
+	onFlush,
+	Show,
+	snapshot,
+} from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouSelect, SendouSelectItem } from "~/components/elements/Select";
 import { SendouSwitch } from "~/components/elements/Switch";
@@ -520,8 +527,8 @@ function OrgListEditor(props: {
 		const org = draft().trim();
 		if (!org || props.values.includes(org)) return;
 
-		props.onChange([...props.values, org]);
 		setDraft("");
+		onFlush(() => props.onChange([...props.values, org]));
 	};
 
 	return (
