@@ -7,6 +7,7 @@ import {
 	createSignal,
 	Errored,
 	For,
+	isPending,
 	Loading,
 	lazy,
 	Show,
@@ -396,6 +397,9 @@ function isInView(element: Element) {
 /** The layout does not revalidate on navigations within the tournament, so it can lack teams registered since it loaded. */
 function useRevalidateOnUnknownTeams(bracket: () => BracketType | null) {
 	const hasUnknownTeams = createMemo(() => {
+		// the bracket and the layout refetched by one broadcast land one after the other
+		if (isPending(bracket)) return false;
+
 		const shown = bracket();
 
 		return (
