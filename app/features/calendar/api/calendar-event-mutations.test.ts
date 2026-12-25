@@ -29,6 +29,7 @@ import {
 	calendarNewFormValues,
 } from "../tests/fixtures";
 import * as mutations from "./calendar-event-mutations";
+import * as queries from "./calendar-event-queries";
 
 /** Saves the event form as `user`, its redirect or error toast returned as the `Response` it is. */
 const saveEvent = (
@@ -756,6 +757,24 @@ describe("saveEvent: helpdesk", () => {
 			readBeforeAsking: "Check the rules first",
 		});
 	});
+});
+
+test("going back to the form after saving an edit loads it again", async () => {
+	const author = await UserFactory.createRegular(null, {
+		roles: ["TOURNAMENT_ORGANIZER"],
+	});
+	const tournament = await TournamentFactory.create({ authorId: author.id });
+
+	const res = await saveEvent(
+		calendarNewFormValues({
+			eventToEditId: tournament.eventId,
+			name: "Low Ink (edited)",
+			bracketUrl: "https://sendou.ink",
+		}),
+		{ user: "regular" },
+	);
+
+	expect(revalidatedQueries(res)).toContain(queries.eventForm.key);
 });
 
 describe("the sidebar's events", () => {

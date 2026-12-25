@@ -52,10 +52,11 @@ import * as queries from "./calendar-event-queries";
 import * as calendarQueries from "./calendar-queries";
 import * as eventsQueries from "./events-queries";
 
-/** Where an event or tournament is listed. */
+/** Where an event or tournament is listed, and the event form, which loads it and offers recent tournaments to copy. */
 const LISTED_EVENTS_KEYS = [
 	calendarQueries.calendarWeek.key,
 	calendarQueries.lanMap.key,
+	queries.eventForm.key,
 ];
 
 /** Where a tournament is listed: also among its organizers' own events and on the front page. */
