@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { viewerTimezoneFromCookieHeader } from "./timezone-cookie";
 
 describe("viewerTimezoneFromCookieHeader", () => {
@@ -18,5 +18,16 @@ describe("viewerTimezoneFromCookieHeader", () => {
 		["$why: only a prefix of the name matches", "mytimezone=Asia/Tokyo"],
 	])("%s", (_why, header) => {
 		expect(viewerTimezoneFromCookieHeader(header)).toBeNull();
+	});
+
+	test("checks a timezone once, not on every request", () => {
+		const createFormatter = vi.spyOn(Intl, "DateTimeFormat");
+
+		for (let i = 0; i < 3; i++) {
+			viewerTimezoneFromCookieHeader("timezone=Pacific/Auckland");
+		}
+
+		expect(createFormatter).toHaveBeenCalledTimes(1);
+		createFormatter.mockRestore();
 	});
 });
