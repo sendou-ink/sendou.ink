@@ -457,6 +457,8 @@ export function BuildFilterRadioOption(props: {
 		<label class={[styles.option, { [styles.optionChecked]: props.checked }]}>
 			<input
 				type="radio"
+				// Firefox would restore every option unchecked after a reload
+				autocomplete="off"
 				name={props.name}
 				checked={props.checked}
 				onChange={() => props.onChange()}
