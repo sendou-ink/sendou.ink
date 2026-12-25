@@ -43,7 +43,7 @@ export default function LFGNewPostPage() {
 	const data = createMemo(() => queries.lfgPostForm(searchParams().postId));
 	const { t } = useTranslation(["common", "lfg"]);
 	const user = useUser();
-	const { timeZone } = useUserIntlPreference();
+	const { timeZone, isLoaded } = useUserIntlPreference();
 
 	useMetaTags(() => ({ title: "New LFG post", image: ogPageImage("lfg") }));
 
@@ -94,39 +94,42 @@ export default function LFGNewPostPage() {
 			}
 		>
 			<Main halfWidth>
-				<SendouForm
-					schema={lfgNewSchema}
-					mutation={mutations.savePost}
-					title={data().postToEdit ? "Editing LFG post" : "New LFG post"}
-					defaultValues={{
-						postId: data().postToEdit?.id,
-						type: data().postToEdit?.type ?? availableTypes()[0],
-						timezone:
-							data().postToEdit?.timezone ??
-							selectableTimezone(timeZone() ?? localTimeZone()),
-						postText: data().postToEdit?.text ?? "",
-						teamMemberIds: defaultTeamMemberIds(data(), user()?.id),
-						plusTierVisibility: data().postToEdit?.plusTierVisibility
-							? String(data().postToEdit!.plusTierVisibility)
-							: null,
-						languages: (data().languages ?? []) as UnifiedLanguageCode[],
-					}}
-				>
-					<FormField
-						name="type"
-						options={typeOptions()}
-						disabled={!!data().postToEdit}
-					/>
-					<FormField name="timezone" options={timezoneOptions} />
-					<FormField name="postText" />
-					<ConditionalTeamMembers team={data().team} />
-					<ConditionalFields
-						isPlusServerMember={isPlusServerMember()}
-						plusTierOptions={plusTierOptions()}
-					/>
-					<FormField name="languages" />
-					<ConditionalWeaponPool weaponPool={data().weaponPool} />
-				</SendouForm>
+				{/* the form reads its default values once, the time zone has to be known by then */}
+				{isLoaded() ? (
+					<SendouForm
+						schema={lfgNewSchema}
+						mutation={mutations.savePost}
+						title={data().postToEdit ? "Editing LFG post" : "New LFG post"}
+						defaultValues={{
+							postId: data().postToEdit?.id,
+							type: data().postToEdit?.type ?? availableTypes()[0],
+							timezone:
+								data().postToEdit?.timezone ??
+								selectableTimezone(timeZone() ?? localTimeZone()),
+							postText: data().postToEdit?.text ?? "",
+							teamMemberIds: defaultTeamMemberIds(data(), user()?.id),
+							plusTierVisibility: data().postToEdit?.plusTierVisibility
+								? String(data().postToEdit!.plusTierVisibility)
+								: null,
+							languages: (data().languages ?? []) as UnifiedLanguageCode[],
+						}}
+					>
+						<FormField
+							name="type"
+							options={typeOptions()}
+							disabled={!!data().postToEdit}
+						/>
+						<FormField name="timezone" options={timezoneOptions} />
+						<FormField name="postText" />
+						<ConditionalTeamMembers team={data().team} />
+						<ConditionalFields
+							isPlusServerMember={isPlusServerMember()}
+							plusTierOptions={plusTierOptions()}
+						/>
+						<FormField name="languages" />
+						<ConditionalWeaponPool weaponPool={data().weaponPool} />
+					</SendouForm>
+				) : null}
 			</Main>
 		</Show>
 	);

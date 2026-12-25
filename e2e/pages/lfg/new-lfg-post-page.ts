@@ -17,6 +17,7 @@ export class NewLFGPostPage {
 			typeSelect: page.locator('select[name="type"]'),
 			/** The types the user can still pick, by their name e.g. "Looking for team". */
 			typeOptions: page.locator('select[name="type"] option'),
+			timezoneSelect: page.locator('select[name="timezone"]'),
 			noMorePostsText: page.getByText("You can't create any more posts"),
 		};
 	}

@@ -56,6 +56,24 @@ test.describe("LFG", () => {
 			).toBeVisible();
 		});
 
+		/** Chrome reports some time zones by a name older than the one listed, here Asia/Calcutta. */
+		for (const timezoneId of ["America/New_York", "Asia/Kolkata"]) {
+			test(`preselects the time zone of a browser in ${timezoneId} on a device's first visit`, async ({
+				openContext,
+			}) => {
+				const context = await openContext({ timezoneId });
+				const page = await context.newPage();
+				await impersonate(page, NZAP_TEST_ID);
+				// the server doesn't know the viewer's time zone yet
+				await context.clearCookies({ name: "timezone" });
+
+				const newPost = new NewLFGPostPage(page);
+				await newPost.goto();
+
+				await expect(newPost.locators.timezoneSelect).toHaveValue(timezoneId);
+			});
+		}
+
 		/** A post of a team type is made for the author's main team, shown with its members. */
 		test("a team post shows the team and its members", async ({
 			page,
