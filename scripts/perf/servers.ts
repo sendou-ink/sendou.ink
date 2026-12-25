@@ -22,7 +22,7 @@ import {
 const SANDBOX_DB = path.join(REPO_ROOT, "db-sandbox.sqlite3");
 const children: ChildProcess[] = [];
 
-/** Fresh copies of the sandbox database, migrated to the working tree's schema. */
+/** Fresh copies of the sandbox database, each migrated with its app's own migrations: a later one may drop what React reads. */
 export function prepareDatabases() {
 	if (!fs.existsSync(SANDBOX_DB)) {
 		throw new Error(
@@ -35,7 +35,7 @@ export function prepareDatabases() {
 		}
 		execFileSync("cp", ["-c", SANDBOX_DB, dbPath(app)]);
 		execFileSync("node", ["scripts/migrate.ts", "up"], {
-			cwd: REPO_ROOT,
+			cwd: appDir(app),
 			env: { ...process.env, DB_PATH: dbPath(app) },
 			stdio: "ignore",
 		});
