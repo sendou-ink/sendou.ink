@@ -30,7 +30,8 @@ export function visibleViewportRect(): VisibleViewportRect {
 		};
 	}
 
-	const top = viewport.offsetTop;
+	// not `offsetTop`: with the keyboard open iOS measures client rects from the visual viewport already
+	const top = viewport.pageTop + root.getBoundingClientRect().top;
 	const left = viewport.offsetLeft;
 	const right = Math.min(layoutWidth, left + viewport.width);
 	const bottom = Math.min(layoutHeight, top + viewport.height);

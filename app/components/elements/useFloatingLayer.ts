@@ -126,12 +126,12 @@ export function useFloatingLayer(options: {
 					rtl,
 					viewport: { width: root.clientWidth, height: root.clientHeight },
 				});
-				const insets = viewportAnchored
-					? viewportInsets
-					: FloatingLayer.documentInsets(viewportInsets, {
-							x: window.scrollX,
-							y: window.scrollY,
-						});
+				const insets = FloatingLayer.documentInsets(
+					viewportInsets,
+					viewportAnchored
+						? { x: 0, y: fixedOriginOffset() }
+						: { x: window.scrollX, y: window.scrollY },
+				);
 				for (const property of INSET_PROPERTIES) {
 					const value = insets[property];
 					floating.style.setProperty(
@@ -293,6 +293,11 @@ function isViewportAnchored(anchor: Element) {
 	}
 
 	return false;
+}
+
+// how far above the visible area iOS places fixed elements while the keyboard is open, 0 elsewhere
+function fixedOriginOffset() {
+	return (window.visualViewport?.offsetTop ?? 0) - visibleViewportRect().top;
 }
 
 function sameBounds(a: FloatingLayer.Bounds, b: FloatingLayer.Bounds | null) {
