@@ -132,12 +132,18 @@ export function GlobalSearch() {
 	const [isOpen, setIsOpen] = createSeededSignal(() => searchParamOpen());
 	// a result was picked and its page is loading
 	const [isNavigationPending, setIsNavigationPending] = createSignal(false);
+	/** Where the picked page was navigated to from, `null` when none is loading. */
+	let navigationStartUrl: string | null = null;
+	const stopWaiting = () => {
+		navigationStartUrl = null;
+		setIsNavigationPending(false);
+	};
 
 	createEffect(
 		searchParamOpen,
 		(open) => {
 			setIsOpen(open);
-			if (open) setIsNavigationPending(false);
+			if (open) stopWaiting();
 		},
 		{ defer: true },
 	);
@@ -146,25 +152,21 @@ export function GlobalSearch() {
 	const currentUrl = createMemo(
 		() => location.pathname + location.search + location.hash,
 	);
-	let navigationStartUrl: string | null = null;
 	let wasRouting = false;
+	// isNavigationPending is left out of the compute: the effect writes it
 	createEffect(
-		() => ({
-			url: currentUrl(),
-			routing: isRouting(),
-			pending: isNavigationPending(),
-		}),
-		({ url, routing, pending }) => {
+		() => ({ url: currentUrl(), routing: isRouting() }),
+		({ url, routing }) => {
 			const stoppedRouting = wasRouting && !routing;
 			wasRouting = routing;
-			if (!pending) return;
+			if (navigationStartUrl === null) return;
 
 			if (url !== navigationStartUrl) {
-				setIsNavigationPending(false);
+				stopWaiting();
 				setIsOpen(false);
 			} else if (stoppedRouting) {
 				// the navigation was cancelled without leaving the page
-				setIsNavigationPending(false);
+				stopWaiting();
 			}
 		},
 	);
@@ -188,7 +190,7 @@ export function GlobalSearch() {
 			if (modifierKey && e.key === "k") {
 				e.preventDefault();
 				setIsOpen(true);
-				setIsNavigationPending(false);
+				stopWaiting();
 			}
 		};
 
@@ -235,7 +237,7 @@ export function GlobalSearch() {
 
 		event.preventDefault();
 		setIsOpen(true);
-		setIsNavigationPending(false);
+		stopWaiting();
 	};
 
 	return (
