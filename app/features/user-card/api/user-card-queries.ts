@@ -8,11 +8,7 @@ const userIdsSchema = v.pipe(
 	v.maxLength(MAX_USER_CARDS_PER_CALL),
 );
 
-/**
- * The cards of `userIds` keyed by user id (an unknown user has none), for the tab's `UserCardsProvider`. Without
- * friend codes, which a page adds where it may show them.
- */
-export const userCards = GET(async (userIds: number[]) => {
+const readUserCards = async (userIds: number[]) => {
 	"use server";
 	const parsedUserIds = v.parse(userIdsSchema, userIds);
 
@@ -21,4 +17,13 @@ export const userCards = GET(async (userIds: number[]) => {
 			userIds: parsedUserIds,
 		})
 	).userCards;
-});
+};
+
+/**
+ * The cards of `userIds` keyed by user id (an unknown user has none), for the tab's `UserCardsProvider`. Without
+ * friend codes, which a page adds where it may show them.
+ */
+export const userCards = GET(readUserCards);
+
+/** The server function of {@link userCards}, which the ban check lets a banned user call. */
+export const USER_CARDS_FUNCTION = readUserCards;

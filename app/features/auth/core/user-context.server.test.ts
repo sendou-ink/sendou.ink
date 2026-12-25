@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, describe, expect, test } from "vitest";
+import { beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as AdminRepository from "~/features/admin/AdminRepository.server";
 import { OWN_BAN_FUNCTION } from "~/features/ban/api/suspended-queries";
@@ -6,21 +6,36 @@ import * as Bans from "~/features/ban/core/Bans.server";
 import { CHAT_QUERY_FUNCTIONS } from "~/features/chat/api/chat-queries";
 import * as helpdeskMutations from "~/features/helpdesk/api/helpdesk-mutations";
 import { HELPDESK_QUERY_FUNCTIONS } from "~/features/helpdesk/api/helpdesk-queries";
+import * as layoutMutations from "~/features/layout/api/layout-mutations";
 import * as notificationMutations from "~/features/notifications/api/notification-mutations";
 import { SEARCH_FUNCTION } from "~/features/search/api/search-queries";
+import { USER_CARD_FRIENDSHIP_FUNCTION } from "~/features/user-card/api/user-card-friendship-queries";
+import { USER_CARDS_FUNCTION } from "~/features/user-card/api/user-card-queries";
 import { authSessionStorage, SESSION_KEY } from "./session.server";
 import { getUserFromRequest } from "./user-context.server";
 
+// `userCards` declares its method on the reference the build makes of a server function
+vi.mock("@solidjs/web/server-functions", async (importOriginal) => ({
+	...(await importOriginal<object>()),
+	GET: (fn: unknown) => fn,
+}));
+
 const REQUESTER_MUTATIONS = ["createPost", "cancelPost", "addPostImages"];
-const OPEN_MUTATIONS = [...REQUESTER_MUTATIONS, "markNotificationsSeen"];
+const OPEN_MUTATIONS = [
+	...REQUESTER_MUTATIONS,
+	"markNotificationsSeen",
+	"setSideNavCollapsed",
+];
 const HANDLER_MUTATIONS = Object.keys(helpdeskMutations).filter(
 	(name) => !REQUESTER_MUTATIONS.includes(name),
 );
-/** The queries of the helpdesk's pages: its own, the chats' and the header's search. */
+/** The queries of the helpdesk's pages: its own, the chats' (with their authors' cards) and the header's search. */
 const OPEN_QUERY_FUNCTIONS = [
 	...HELPDESK_QUERY_FUNCTIONS,
 	...CHAT_QUERY_FUNCTIONS,
 	SEARCH_FUNCTION,
+	USER_CARDS_FUNCTION,
+	USER_CARD_FRIENDSHIP_FUNCTION,
 ];
 const OPEN_QUERY_IDS = OPEN_QUERY_FUNCTIONS.map(
 	(_, index) => `openQuery${index}-id`,
@@ -41,6 +56,7 @@ describe("getUserFromRequest", () => {
 		// the build gives server functions their ids
 		for (const [name, mutation] of Object.entries({
 			...helpdeskMutations,
+			...layoutMutations,
 			...notificationMutations,
 		})) {
 			Object.assign(mutation, { id: `${name}-id` });

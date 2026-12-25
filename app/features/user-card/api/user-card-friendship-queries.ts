@@ -13,47 +13,52 @@ const NO_FRIENDSHIP: UserCardFriendship = {
 	mutualFriends: [],
 };
 
+const readUserCardFriendship = async (
+	targetUserId: number,
+	withMutualFriends: boolean,
+): Promise<UserCardFriendship> => {
+	"use server";
+	if (!v.is(id, targetUserId) || typeof withMutualFriends !== "boolean") {
+		badRequest();
+	}
+
+	const viewer = getUser();
+	if (!viewer) return NO_FRIENDSHIP;
+
+	const friendship = await FriendRepository.findFriendship({
+		userOneId: viewer.id,
+		userTwoId: targetUserId,
+	});
+	const pendingRequest = await FriendRepository.findFriendRequestBetween({
+		senderId: viewer.id,
+		receiverId: targetUserId,
+	});
+	const mutualFriends = withMutualFriends
+		? await FriendRepository.findMutualFriends({
+				loggedInUserId: viewer.id,
+				targetUserId,
+			})
+		: [];
+
+	return {
+		isFriend: Boolean(friendship),
+		sentFriendRequest: pendingRequest?.senderId === viewer.id,
+		incomingFriendRequestId:
+			pendingRequest && pendingRequest.senderId !== viewer.id
+				? pendingRequest.id
+				: null,
+		mutualFriends,
+	};
+};
+
 /**
  * The viewer's friendship with the user of a card, loaded when the card opens. Empty without a logged-in viewer;
  * mutual friends only `withMutualFriends`, skipping that query otherwise.
  */
 export const userCardFriendship = query(
-	async (
-		targetUserId: number,
-		withMutualFriends: boolean,
-	): Promise<UserCardFriendship> => {
-		"use server";
-		if (!v.is(id, targetUserId) || typeof withMutualFriends !== "boolean") {
-			badRequest();
-		}
-
-		const viewer = getUser();
-		if (!viewer) return NO_FRIENDSHIP;
-
-		const friendship = await FriendRepository.findFriendship({
-			userOneId: viewer.id,
-			userTwoId: targetUserId,
-		});
-		const pendingRequest = await FriendRepository.findFriendRequestBetween({
-			senderId: viewer.id,
-			receiverId: targetUserId,
-		});
-		const mutualFriends = withMutualFriends
-			? await FriendRepository.findMutualFriends({
-					loggedInUserId: viewer.id,
-					targetUserId,
-				})
-			: [];
-
-		return {
-			isFriend: Boolean(friendship),
-			sentFriendRequest: pendingRequest?.senderId === viewer.id,
-			incomingFriendRequestId:
-				pendingRequest && pendingRequest.senderId !== viewer.id
-					? pendingRequest.id
-					: null,
-			mutualFriends,
-		};
-	},
+	readUserCardFriendship,
 	"userCardFriendship",
 );
+
+/** The server function of {@link userCardFriendship}, which the ban check lets a banned user call. */
+export const USER_CARD_FRIENDSHIP_FUNCTION = readUserCardFriendship;
