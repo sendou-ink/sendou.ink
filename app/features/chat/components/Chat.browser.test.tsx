@@ -411,6 +411,21 @@ describe("Chat", () => {
 		expect(getComputedStyle(messageRow!).position).toBe("absolute");
 	});
 
+	test.each([
+		{ why: "no space without messages", count: 0, min: 0, max: 0 },
+		{ why: "the height of a single message", count: 1, min: 30, max: 120 },
+		{ why: "a scrolling log at the limit", count: 100, min: 311, max: 520 },
+	])("a log fitting its messages takes $why", async (row) => {
+		const screen = await renderChat(manyMessages(row.count), {
+			fitsMessages: true,
+		});
+		const height = () =>
+			screen.getByRole("log").element().getBoundingClientRect().height;
+
+		await expect.poll(height).toBeGreaterThanOrEqual(row.min);
+		await expect.poll(height).toBeLessThanOrEqual(row.max);
+	});
+
 	test("renders system messages with the author interpolated", async () => {
 		const screen = await renderChat([
 			createMessage({

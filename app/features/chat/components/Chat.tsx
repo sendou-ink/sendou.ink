@@ -25,7 +25,8 @@ export interface ChatProps {
 	firstUnreadMessageId?: number | null;
 	mentionableUsers?: CommonUser[];
 	class?: string;
-	messagesContainerClassName?: string;
+	/** Makes the log as tall as its messages up to a limit, instead of a fixed height. */
+	fitsMessages?: boolean;
 	/** Renders the room read-only with an expiry note, e.g. once it has expired. */
 	disabled?: boolean;
 	/** Renders the room read-only for a viewer who may never post in it (staff reading a private room). */
@@ -96,9 +97,7 @@ export function Chat(props: ChatProps) {
 				<div class={styles.inputContainer}>
 					<Show
 						when={hydrated()}
-						fallback={
-							<MessageLogFallback class={props.messagesContainerClassName} />
-						}
+						fallback={<MessageLogFallback fitsMessages={props.fitsMessages} />}
 					>
 						<MessageLog
 							messages={messages()}
@@ -109,7 +108,7 @@ export function Chat(props: ChatProps) {
 							firstUnreadMessageId={props.firstUnreadMessageId}
 							onRetry={props.onRetry}
 							onMarkRead={props.onMarkRead}
-							class={props.messagesContainerClassName}
+							fitsMessages={props.fitsMessages}
 						/>
 					</Show>
 					{props.readOnly ? (

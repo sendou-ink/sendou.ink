@@ -21,10 +21,10 @@ export function MessageLog(
 		| "firstUnreadMessageId"
 		| "onRetry"
 		| "onMarkRead"
+		| "fitsMessages"
 	> & {
 		/** Receives the function scrolling to a message and flashing it, e.g. for a reply's reference. */
 		jumpToMessageRef: (jumpToMessage: (messageId: number) => void) => void;
-		class?: string;
 	},
 ) {
 	const { t } = useTranslation(["common"]);
@@ -257,7 +257,14 @@ export function MessageLog(
 				ref={messagesContainer}
 				role="log"
 				aria-label="Chat messages"
-				class={[styles.messages, props.class]}
+				class={[
+					styles.messages,
+					{
+						[styles.messagesFitted]: props.fitsMessages,
+						[styles.messagesFittedEmpty]:
+							props.fitsMessages && props.messages.length === 0,
+					},
+				]}
 			>
 				<div
 					class={styles.messagesSizer}
@@ -359,12 +366,12 @@ export function MessageLog(
 	);
 }
 
-export function MessageLogFallback(props: { class?: string }) {
+export function MessageLogFallback(props: Pick<ChatProps, "fitsMessages">) {
 	return (
 		<div
 			role="log"
 			aria-label="Chat messages"
-			class={[styles.messages, props.class]}
+			class={[styles.messages, { [styles.messagesFitted]: props.fitsMessages }]}
 		/>
 	);
 }

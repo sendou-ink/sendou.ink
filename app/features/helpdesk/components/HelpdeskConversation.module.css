@@ -52,14 +52,3 @@
 .noteTabIcon {
 	color: var(--color-fg-warning);
 }
-
-.log {
-	height: auto;
-	max-height: min(60dvh, 520px);
-	padding: var(--s-3) var(--s-2) var(--s-2);
-}
-
-.logEmpty {
-	height: 0;
-	padding: 0;
-}

@@ -171,8 +171,6 @@ function RoomConversation(props: {
 	};
 	const chatClass = () =>
 		props.isInternal ? `${styles.chat} ${styles.chatInternal}` : styles.chat;
-	const logClass = () =>
-		messages().length === 0 ? `${styles.log} ${styles.logEmpty}` : styles.log;
 
 	return (
 		<>
@@ -198,7 +196,7 @@ function RoomConversation(props: {
 						readOnlyNote={props.closedNote}
 						hideComposerSeparator={messages().length === 0}
 						class={chatClass()}
-						messagesContainerClassName={logClass()}
+						fitsMessages
 					/>
 				</Show>
 			) : null}

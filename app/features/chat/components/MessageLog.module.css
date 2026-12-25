@@ -7,6 +7,17 @@
 	overscroll-behavior: contain;
 }
 
+.messagesFitted {
+	height: auto;
+	max-height: min(60dvh, 520px);
+	padding: var(--s-3) var(--s-2) var(--s-2);
+}
+
+.messagesFittedEmpty {
+	height: 0;
+	padding: 0;
+}
+
 .newMessagesBar {
 	position: absolute;
 	inset-block-start: 0;
