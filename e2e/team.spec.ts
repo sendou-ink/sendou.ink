@@ -14,6 +14,7 @@ import {
 import { ROSTER_SIZE } from "./helpers/tournament";
 import { FrontPage } from "./pages/front-page/front-page";
 import { AnythingAdder } from "./pages/layout/anything-adder";
+import { ErrorPage } from "./pages/layout/error-page";
 import { JoinTeamPage } from "./pages/team/join-team-page";
 import { NewTeamPage } from "./pages/team/new-team-page";
 import { TeamEditPage } from "./pages/team/team-edit-page";
@@ -64,6 +65,15 @@ test.describe("New team creation", () => {
 });
 
 test.describe("Team page", () => {
+	test("invite link of a team that doesn't exist shows the 404 page to a logged out visitor", async ({
+		page,
+	}) => {
+		const errorPage = new ErrorPage(page);
+		await errorPage.goto(`${teamPage("no-such-team")}/join?code=x`);
+
+		await expect(errorPage.locators.notFoundHeading).toBeVisible();
+	});
+
 	test("edit team info", async ({ page, factories }) => {
 		const { customUrl } = await factories.TeamFactory.create({
 			name: TEAM_NAME,

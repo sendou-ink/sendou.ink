@@ -66,7 +66,8 @@ export default function TeamPage(
 							<TeamBanner />
 						</div>
 						<MobileTeamNameCountry />
-						{props.children}
+						{/* the server left the page out when the team is missing */}
+						{data() ? props.children : null}
 					</div>
 				</Main>
 			</UserCardsContext>
