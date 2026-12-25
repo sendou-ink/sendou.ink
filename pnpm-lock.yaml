@@ -8,6 +8,7 @@ overrides:
   satteri: 0.11.7
 
 patchedDependencies:
+  '@solidjs/router@2.0.1': a34bdb4dc1ff8da5d47a3665079e3ce05a10495f3a1e31279e2e7bf50eaf1e56
   '@solidjs/signals@2.0.6': 9581b5ec8d19b4cd24957b86ea458a56e9d4ad14c81f4a2b6b7669ca3905de48
   '@solidjs/vite-plugin@3.0.1': df24a632f845624346bb27aaa06f92a7103f25032c6bfe91cc909035869e29b1
   '@solidjs/web@2.0.6': dc27b67017789221312070be25866ee6ab37c74467820eb45b9c4d8e688e5003
@@ -41,7 +42,7 @@ importers:
         version: 0.4.2
       '@solidjs/router':
         specifier: 2.0.1
-        version: 2.0.1(@solidjs/web@2.0.6(patch_hash=dc27b67017789221312070be25866ee6ab37c74467820eb45b9c4d8e688e5003)(solid-js@2.0.6))(solid-js@2.0.6)
+        version: 2.0.1(patch_hash=a34bdb4dc1ff8da5d47a3665079e3ce05a10495f3a1e31279e2e7bf50eaf1e56)(@solidjs/web@2.0.6(patch_hash=dc27b67017789221312070be25866ee6ab37c74467820eb45b9c4d8e688e5003)(solid-js@2.0.6))(solid-js@2.0.6)
       '@solidjs/web':
         specifier: 2.0.6
         version: 2.0.6(patch_hash=dc27b67017789221312070be25866ee6ab37c74467820eb45b9c4d8e688e5003)(solid-js@2.0.6)
@@ -5996,7 +5997,7 @@ snapshots:
     optionalDependencies:
       vitest: 4.1.12(@types/node@26.6.11)(@vitest/browser-playwright@4.1.12)(@vitest/ui@4.1.12)(vite@8.4.2(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1))
 
-  '@solidjs/router@2.0.1(@solidjs/web@2.0.6(patch_hash=dc27b67017789221312070be25866ee6ab37c74467820eb45b9c4d8e688e5003)(solid-js@2.0.6))(solid-js@2.0.6)':
+  '@solidjs/router@2.0.1(patch_hash=a34bdb4dc1ff8da5d47a3665079e3ce05a10495f3a1e31279e2e7bf50eaf1e56)(@solidjs/web@2.0.6(patch_hash=dc27b67017789221312070be25866ee6ab37c74467820eb45b9c4d8e688e5003)(solid-js@2.0.6))(solid-js@2.0.6)':
     dependencies:
       '@solidjs/web': 2.0.6(patch_hash=dc27b67017789221312070be25866ee6ab37c74467820eb45b9c4d8e688e5003)(solid-js@2.0.6)
       solid-js: 2.0.6

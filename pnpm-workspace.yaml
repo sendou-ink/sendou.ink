@@ -3,6 +3,7 @@ allowBuilds:
   core-js: false
   esbuild: true
 patchedDependencies:
+  '@solidjs/router@2.0.1': patches/@solidjs__router@2.0.1.patch
   '@solidjs/signals@2.0.6': patches/@solidjs__signals@2.0.6.patch
   '@solidjs/vite-plugin@3.0.1': patches/@solidjs__vite-plugin@3.0.1.patch
   '@solidjs/web@2.0.6': patches/@solidjs__web@2.0.6.patch
