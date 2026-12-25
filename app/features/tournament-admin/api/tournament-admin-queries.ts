@@ -152,7 +152,7 @@ export const tournamentImportableTeams = query(
 	"tournamentImportableTeams",
 );
 
-/** The teams of the admin seeds page in seed order, the seeding as last saved and the members' user cards. */
+/** The teams of the admin seeds page in seed order and the seeding as last saved. */
 export const tournamentAdminSeeds = query(async (tournamentId: string) => {
 	"use server";
 

@@ -287,8 +287,8 @@ export const tournamentRules = query(async (tournamentId: string) => {
 
 /**
  * One page (`page`, the page's `page` search param) of the teams tab's rosters in seed order, each with its seed
- * (and its starting bracket in a tournament with several), and the user cards of their members, with their friend
- * codes for who may see them. A page past the last redirects to the last.
+ * (and its starting bracket in a tournament with several). The members come with the sentiment of the viewer's private
+ * note and, for who may see them, their friend codes. A page past the last redirects to the last.
  */
 export const tournamentTeamList = query(
 	async (tournamentId: string, page: number) => {
