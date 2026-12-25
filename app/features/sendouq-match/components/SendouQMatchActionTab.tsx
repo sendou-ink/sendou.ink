@@ -615,91 +615,88 @@ function InProgressTab(props: {
 	const groupNames = () => resolveGroupNames(match(), t);
 
 	return (
-		<Show when={String(reportedCount())} keyed>
-			{(_reportedCountKey) => (
-				<MatchActionTab
-					teams={[
-						{ id: match().groupAlpha.id, name: groupNames().alpha },
-						{ id: match().groupBravo.id, name: groupNames().bravo },
-					]}
-					ownTeamId={props.ownTeamId}
-					stageId={props.currentMap.stageId}
-					mode={props.currentMap.mode}
-					withKo={false}
-					isSubmitting={props.reportMap.pending()}
-					setEnding={setEnding()}
-					submitCooldownUntil={mapChangeCooldownUntil()}
-					onSubmit={({ winnerId }) => {
-						ownChange(props.reportedCount + 1, () =>
-							props.reportMap({
-								matchId: match().id,
-								winnerId,
-								reportedCount: props.reportedCount,
-							}),
-						);
-					}}
-					secondaryAction={
-						isStaffOnly() ? null : <WeaponReporter {...weaponReport} />
-					}
-					actionButtons={
-						<>
-							{isStaffOnly() ? (
-								<FormWithConfirm
-									dialogHeading={t("q:match.adminCancel.confirm")}
-									submitButtonText={t("common:actions.confirm")}
-									onConfirm={() => void adminCancel({ matchId: match().id })}
-								>
-									<SendouButton
-										variant="minimal-destructive"
-										size="miniscule"
-										icon={<Ban size={16} />}
-									>
-										{t("q:match.action.adminCancel")}
-									</SendouButton>
-								</FormWithConfirm>
-							) : (
-								<SendouDialog
-									trigger={
-										<SendouButton
-											variant="minimal-destructive"
-											size="miniscule"
-											icon={<Ban size={16} />}
-										>
-											{t("q:match.action.requestCancel")}
-										</SendouButton>
-									}
-									heading={t("q:match.cancelMatch")}
-									showCloseButton
-								>
-									<CancelMatchForm
-										match={match()}
-										mutation={mutations.requestCancel}
-									/>
-								</SendouDialog>
-							)}
+		<MatchActionTab
+			mapKey={reportedCount()}
+			teams={[
+				{ id: match().groupAlpha.id, name: groupNames().alpha },
+				{ id: match().groupBravo.id, name: groupNames().bravo },
+			]}
+			ownTeamId={props.ownTeamId}
+			stageId={props.currentMap.stageId}
+			mode={props.currentMap.mode}
+			withKo={false}
+			isSubmitting={props.reportMap.pending()}
+			setEnding={setEnding()}
+			submitCooldownUntil={mapChangeCooldownUntil()}
+			onSubmit={({ winnerId }) => {
+				ownChange(props.reportedCount + 1, () =>
+					props.reportMap({
+						matchId: match().id,
+						winnerId,
+						reportedCount: props.reportedCount,
+					}),
+				);
+			}}
+			secondaryAction={
+				isStaffOnly() ? null : <WeaponReporter {...weaponReport} />
+			}
+			actionButtons={
+				<>
+					{isStaffOnly() ? (
+						<FormWithConfirm
+							dialogHeading={t("q:match.adminCancel.confirm")}
+							submitButtonText={t("common:actions.confirm")}
+							onConfirm={() => void adminCancel({ matchId: match().id })}
+						>
 							<SendouButton
 								variant="minimal-destructive"
 								size="miniscule"
-								icon={<Undo2 size={16} />}
-								isPending={props.undoMapReport.pending()}
-								isDisabled={!scoreIsNotZero()}
-								onClick={() => {
-									const mapIndex = match().mapList.findLastIndex(
-										(m) => m.winnerGroupId !== null,
-									);
-									if (mapIndex < 0) return;
-									ownChange(props.reportedCount - 1, () =>
-										props.undoMapReport({ matchId: match().id, mapIndex }),
-									);
-								}}
+								icon={<Ban size={16} />}
 							>
-								{t("q:match.undoReport")}
+								{t("q:match.action.adminCancel")}
 							</SendouButton>
-						</>
-					}
-				/>
-			)}
-		</Show>
+						</FormWithConfirm>
+					) : (
+						<SendouDialog
+							trigger={
+								<SendouButton
+									variant="minimal-destructive"
+									size="miniscule"
+									icon={<Ban size={16} />}
+								>
+									{t("q:match.action.requestCancel")}
+								</SendouButton>
+							}
+							heading={t("q:match.cancelMatch")}
+							showCloseButton
+						>
+							<CancelMatchForm
+								match={match()}
+								mutation={mutations.requestCancel}
+							/>
+						</SendouDialog>
+					)}
+					<SendouButton
+						variant="minimal-destructive"
+						size="miniscule"
+						icon={<Undo2 size={16} />}
+						isPending={props.undoMapReport.pending()}
+						isDisabled={!scoreIsNotZero()}
+						onClick={() => {
+							const mapIndex = match().mapList.findLastIndex(
+								(m) => m.winnerGroupId !== null,
+							);
+							if (mapIndex < 0) return;
+							ownChange(props.reportedCount - 1, () =>
+								props.undoMapReport({ matchId: match().id, mapIndex }),
+							);
+						}}
+					>
+						{t("q:match.undoReport")}
+					</SendouButton>
+				</>
+			}
+		/>
 	);
 }
 

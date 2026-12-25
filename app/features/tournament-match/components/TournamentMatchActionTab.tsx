@@ -117,52 +117,47 @@ export function TournamentMatchActionTab(props: {
 			</Match>
 			<Match when={reportable()}>
 				{(ready) => (
-					<Show when={String(match.scoreSum())} keyed>
-						{(_scoreKey) => (
-							<MatchActionTab
-								teams={[
-									{
-										id: ready().teams[0].id,
-										name: ready().teams[0].name,
-										avatar: ready().teams[0].logoUrl ?? undefined,
-									},
-									{
-										id: ready().teams[1].id,
-										name: ready().teams[1].name,
-										avatar: ready().teams[1].logoUrl ?? undefined,
-									},
-								]}
-								ownTeamId={props.ownTeamId}
-								stageId={ready().currentMap.stageId}
-								mode={ready().currentMap.mode}
-								withKo={props.data.bracketContext.collectsKos}
-								setEnding={setEnding()}
-								isSubmitting={match.mutations.reportScore.pending()}
-								onSubmit={({ winnerId, ko }) => {
-									void match.mutations.reportScore({
-										...match.ref(),
-										winnerTeamId: winnerId,
-										position: match.scoreSum(),
-										...(typeof ko === "boolean" ? { ko } : {}),
-									});
-								}}
-								actionButtons={
-									<>
-										<UndoReportButton scoreSum={match.scoreSum()} />
-										{props.data.schedule.canSeeBoard ? (
-											<RescheduleButton />
-										) : null}
-										<RequestToButton data={props.data} />
-									</>
-								}
-								secondaryAction={
-									<Show when={weaponReport()}>
-										{(report) => <WeaponReporter {...report()} />}
-									</Show>
-								}
-							/>
-						)}
-					</Show>
+					<MatchActionTab
+						mapKey={match.scoreSum()}
+						teams={[
+							{
+								id: ready().teams[0].id,
+								name: ready().teams[0].name,
+								avatar: ready().teams[0].logoUrl ?? undefined,
+							},
+							{
+								id: ready().teams[1].id,
+								name: ready().teams[1].name,
+								avatar: ready().teams[1].logoUrl ?? undefined,
+							},
+						]}
+						ownTeamId={props.ownTeamId}
+						stageId={ready().currentMap.stageId}
+						mode={ready().currentMap.mode}
+						withKo={props.data.bracketContext.collectsKos}
+						setEnding={setEnding()}
+						isSubmitting={match.mutations.reportScore.pending()}
+						onSubmit={({ winnerId, ko }) => {
+							void match.mutations.reportScore({
+								...match.ref(),
+								winnerTeamId: winnerId,
+								position: match.scoreSum(),
+								...(typeof ko === "boolean" ? { ko } : {}),
+							});
+						}}
+						actionButtons={
+							<>
+								<UndoReportButton scoreSum={match.scoreSum()} />
+								{props.data.schedule.canSeeBoard ? <RescheduleButton /> : null}
+								<RequestToButton data={props.data} />
+							</>
+						}
+						secondaryAction={
+							<Show when={weaponReport()}>
+								{(report) => <WeaponReporter {...report()} />}
+							</Show>
+						}
+					/>
 				)}
 			</Match>
 		</Switch>

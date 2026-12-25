@@ -87,87 +87,83 @@ function ReportingTab(props: { set: LobbySetData; viewerSide: LobbySide }) {
 	});
 
 	return (
-		// keyed so a reported map resets the selection
-		<Show when={String(reportedCount())} keyed>
-			{(_reportedCountKey) => (
-				<MatchActionTab
-					teams={[teams().ALPHA, teams().BRAVO]}
-					ownTeamId={LOBBY_SIDE_TEAM_ID[props.viewerSide]}
-					stageId={currentGame().stageId}
-					mode={currentGame().mode}
-					withKo={false}
-					isSubmitting={reportMap.pending()}
-					setEnding={
-						setEndingTeamIds().length > 0
-							? {
-									teams: {
-										alpha: { name: teams().ALPHA.name },
-										bravo: { name: teams().BRAVO.name },
-									},
-									score: { alpha: score().alpha, bravo: score().bravo },
-									maps: props.set.games
-										.filter((game) => game.winnerSide !== null)
-										.map((game) => ({
-											stageId: game.stageId,
-											mode: game.mode,
-											timestamp: Date.now(),
-											winner: game.winnerSide!,
-											rosters: rosters(),
-										})),
-									currentRosters: rosters(),
-									setEndingTeamIds: setEndingTeamIds(),
-								}
-							: undefined
-					}
-					onSubmit={({ winnerId }) =>
-						reportMap({
-							...lobbyRef(),
-							setId: props.set.id,
-							winnerSide: sideOfTeamId(winnerId),
-							reportedCount: reportedCount(),
-						})
-					}
-					besideSubmit={
-						props.set.rolledWeapons
-							? [
-									<LobbyRolledWeapons
-										weapons={props.set.rolledWeapons.ALPHA}
-										isOwnTeam={props.viewerSide === "ALPHA"}
-										narrowLabel={t("lobbies:side.ALPHA")}
-									/>,
-									<LobbyRolledWeapons
-										weapons={props.set.rolledWeapons.BRAVO}
-										isOwnTeam={props.viewerSide === "BRAVO"}
-										narrowLabel={t("lobbies:side.BRAVO")}
-									/>,
-								]
-							: undefined
-					}
-					secondaryAction={<WeaponReporter {...weaponReport} />}
-					actionButtons={
-						<>
-							<SendouButton
-								variant="minimal-destructive"
-								size="miniscule"
-								icon={<Undo2 size={16} />}
-								isPending={undoReport.pending()}
-								isDisabled={reportedCount() === 0}
-								onClick={() =>
-									undoReport({
-										...lobbyRef(),
-										setId: props.set.id,
-										reportedCount: reportedCount(),
-									})
-								}
-							>
-								{t("q:match.undoReport")}
-							</SendouButton>
-							<LeaveActions set={props.set} />
-						</>
-					}
-				/>
-			)}
-		</Show>
+		<MatchActionTab
+			mapKey={reportedCount()}
+			teams={[teams().ALPHA, teams().BRAVO]}
+			ownTeamId={LOBBY_SIDE_TEAM_ID[props.viewerSide]}
+			stageId={currentGame().stageId}
+			mode={currentGame().mode}
+			withKo={false}
+			isSubmitting={reportMap.pending()}
+			setEnding={
+				setEndingTeamIds().length > 0
+					? {
+							teams: {
+								alpha: { name: teams().ALPHA.name },
+								bravo: { name: teams().BRAVO.name },
+							},
+							score: { alpha: score().alpha, bravo: score().bravo },
+							maps: props.set.games
+								.filter((game) => game.winnerSide !== null)
+								.map((game) => ({
+									stageId: game.stageId,
+									mode: game.mode,
+									timestamp: Date.now(),
+									winner: game.winnerSide!,
+									rosters: rosters(),
+								})),
+							currentRosters: rosters(),
+							setEndingTeamIds: setEndingTeamIds(),
+						}
+					: undefined
+			}
+			onSubmit={({ winnerId }) =>
+				reportMap({
+					...lobbyRef(),
+					setId: props.set.id,
+					winnerSide: sideOfTeamId(winnerId),
+					reportedCount: reportedCount(),
+				})
+			}
+			besideSubmit={
+				props.set.rolledWeapons
+					? [
+							<LobbyRolledWeapons
+								weapons={props.set.rolledWeapons.ALPHA}
+								isOwnTeam={props.viewerSide === "ALPHA"}
+								narrowLabel={t("lobbies:side.ALPHA")}
+							/>,
+							<LobbyRolledWeapons
+								weapons={props.set.rolledWeapons.BRAVO}
+								isOwnTeam={props.viewerSide === "BRAVO"}
+								narrowLabel={t("lobbies:side.BRAVO")}
+							/>,
+						]
+					: undefined
+			}
+			secondaryAction={<WeaponReporter {...weaponReport} />}
+			actionButtons={
+				<>
+					<SendouButton
+						variant="minimal-destructive"
+						size="miniscule"
+						icon={<Undo2 size={16} />}
+						isPending={undoReport.pending()}
+						isDisabled={reportedCount() === 0}
+						onClick={() =>
+							undoReport({
+								...lobbyRef(),
+								setId: props.set.id,
+								reportedCount: reportedCount(),
+							})
+						}
+					>
+						{t("q:match.undoReport")}
+					</SendouButton>
+					<LeaveActions set={props.set} />
+				</>
+			}
+		/>
 	);
 }
 

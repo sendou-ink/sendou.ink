@@ -99,4 +99,49 @@ describe("SendouQMatchActionTab", () => {
 		await expect.element(undoReportButton).not.toBeInTheDocument();
 		await expect.element(submitButton()).toBeEnabled();
 	});
+
+	test("keeps the picked weapon when someone else reports a map", async () => {
+		const unreported = structuredClone(REPORTED_MATCH);
+		for (const map of unreported.match.mapList) map.winnerGroupId = null;
+		const [data, setData] = createStore(unreported);
+		const [reportedCount, setReportedCount] = createSignal(0);
+
+		await render(
+			() => (
+				<SendouQMatchContext value={data}>
+					<SendouQMatchReportedWeaponsContext value={() => null}>
+						<SendouTabs selectedKey={TAB_KEYS.ACTION}>
+							<SendouQMatchActionTab
+								currentMap={{ stageId: 1, mode: "SZ" }}
+								ownTeamId={ALPHA_ID}
+								reportedCount={reportedCount()}
+								viewerSide="ALPHA"
+							/>
+						</SendouTabs>
+					</SendouQMatchReportedWeaponsContext>
+				</SendouQMatchContext>
+			),
+			{
+				user: {
+					id: VIEWER_ID,
+					roles: [],
+					preferences: { weaponReportDefaultOpen: true },
+				} as unknown as LoggedInUser,
+			},
+		);
+		await page
+			.getByRole("button", { name: "Splattershot", exact: true })
+			.click();
+		await expect.element(submitButton()).toBeEnabled();
+
+		setData((draft) => {
+			draft.match.mapList[0]!.winnerGroupId = BRAVO_ID;
+		});
+		setReportedCount(1);
+
+		await expect
+			.element(page.getByRole("button", { name: "Undo report" }))
+			.toBeEnabled();
+		await expect.element(submitButton()).toBeEnabled();
+	});
 });

@@ -39,6 +39,8 @@ interface MatchActionTabProps {
 	ownTeamId: number | null;
 	stageId: StageId;
 	mode: ModeShort;
+	/** Tells the map being reported from the others (its id, the count of maps before it): a new one clears the picks. */
+	mapKey?: number;
 	withKo: boolean;
 	onSubmit?: (data: { winnerId: number; ko?: boolean }) => void;
 	isSubmitting?: boolean;
@@ -52,9 +54,19 @@ interface MatchActionTabProps {
 
 export function MatchActionTab(props: MatchActionTabProps) {
 	const { t } = useTranslation(["q", "game-misc", "common"]);
-	const [winnerId, setWinnerId] = createSignal<number | null>(null);
-	const [isKo, setIsKo] = createSignal(false);
-	const [confirming, setConfirming] = createSignal(false);
+	const mapKey = createMemo(() => props.mapKey);
+	const [winnerId, setWinnerId] = createSignal<number | null>(() => {
+		mapKey();
+		return null;
+	});
+	const [isKo, setIsKo] = createSignal<boolean>(() => {
+		mapKey();
+		return false;
+	});
+	const [confirming, setConfirming] = createSignal<boolean>(() => {
+		mapKey();
+		return false;
+	});
 	const haptics = useWebHaptics();
 	const cooldownSecondsLeft = useCooldown(
 		() => props.submitCooldownUntil ?? null,

@@ -83,34 +83,27 @@ function ReportMapSection(props: { viewerSide: ScrimSide; map: CurrentMap }) {
 			: t("q:match.groupBravo");
 
 	return (
-		<Show when={props.map.id} keyed>
-			{(mapId) => (
-				<MatchActionTab
-					teams={[
-						{ id: ALPHA_TEAM_ID, name: alphaName() },
-						{ id: BRAVO_TEAM_ID, name: bravoName() },
-					]}
-					ownTeamId={
-						props.viewerSide === "ALPHA" ? ALPHA_TEAM_ID : BRAVO_TEAM_ID
-					}
-					stageId={props.map.stageId}
-					mode={props.map.mode}
-					withKo={false}
-					isSubmitting={reportMap.pending()}
-					onSubmit={({ winnerId }) => {
-						void reportMap({
-							scrimPostId: scrim().post.id,
-							mapId,
-							winnerSide: winnerId === ALPHA_TEAM_ID ? "ALPHA" : "BRAVO",
-						});
-					}}
-					actionButtons={<MapActionButtons currentMap={props.map} />}
-					secondaryAction={
-						<ScrimMapListManager viewerSide={props.viewerSide} />
-					}
-				/>
-			)}
-		</Show>
+		<MatchActionTab
+			mapKey={props.map.id}
+			teams={[
+				{ id: ALPHA_TEAM_ID, name: alphaName() },
+				{ id: BRAVO_TEAM_ID, name: bravoName() },
+			]}
+			ownTeamId={props.viewerSide === "ALPHA" ? ALPHA_TEAM_ID : BRAVO_TEAM_ID}
+			stageId={props.map.stageId}
+			mode={props.map.mode}
+			withKo={false}
+			isSubmitting={reportMap.pending()}
+			onSubmit={({ winnerId }) => {
+				void reportMap({
+					scrimPostId: scrim().post.id,
+					mapId: props.map.id,
+					winnerSide: winnerId === ALPHA_TEAM_ID ? "ALPHA" : "BRAVO",
+				});
+			}}
+			actionButtons={<MapActionButtons currentMap={props.map} />}
+			secondaryAction={<ScrimMapListManager viewerSide={props.viewerSide} />}
+		/>
 	);
 }
 
