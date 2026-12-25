@@ -19,10 +19,7 @@ import { useTournament } from "~/features/tournament/tournament-context";
 import * as AbDivisions from "~/features/tournament-bracket/core/AbDivisions";
 import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import type { TournamentTeamFull } from "~/features/tournament-bracket/core/Tournament.server";
-import {
-	UserCard,
-	UserCardsContext,
-} from "~/features/user-card/components/UserCard";
+import { UserCard } from "~/features/user-card/components/UserCard";
 import { useUnsavedChangesChecker } from "~/form/UnsavedChangesGuard";
 import { createSeededSignal } from "~/hooks/seeded-signal";
 import { type Mutation, useMutation } from "~/hooks/useMutation";
@@ -49,11 +46,7 @@ export default function TournamentAdminSeedsPage(
 ) {
 	const data = createMemo(() => queries.tournamentAdminSeeds(props.params.id));
 
-	return (
-		<UserCardsContext value={() => data().userCards}>
-			<SeedsView data={data()} />
-		</UserCardsContext>
-	);
+	return <SeedsView data={data()} />;
 }
 
 function SeedsView(props: { data: queries.TournamentAdminSeedsData }) {
@@ -787,7 +780,7 @@ function RowContents(props: {
 								<div
 									class={[styles.playerBadge, { [styles.playerNew]: isNew() }]}
 								>
-									<UserCard userId={member().userId}>
+									<UserCard userId={member().userId} loadOnOpen>
 										<span class="truncate">{member().username}</span>
 									</UserCard>
 									{isNew() ? (

@@ -352,10 +352,14 @@ test.describe("Tournament", () => {
 			authorId: ADMIN_ID,
 			startTimes: upcomingTournamentTimes(),
 		});
+		const seededPlayer = await factories.UserFactory.create({
+			defaultName: "Seeded Sanna",
+		});
 		const teams = await createTeams(
 			factories,
 			tournament.id,
-			teamSeeds(SEEDED_TEAM_COUNT).map(() => ({
+			teamSeeds(SEEDED_TEAM_COUNT).map((_, i) => ({
+				members: i === 0 ? [seededPlayer.id] : undefined,
 				rosterSize: 1,
 				isCheckedIn: false,
 			})),
@@ -371,6 +375,9 @@ test.describe("Tournament", () => {
 
 		const seeds = new TournamentSeedsPage(page);
 		await seeds.goto(tournament.id);
+
+		const card = await seeds.openUserCard("Seeded Sanna");
+		await card.close();
 
 		await seeds.dragTeamTo(teams[0].id, teams[2].id);
 		await seeds.save();

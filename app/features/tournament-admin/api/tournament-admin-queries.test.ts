@@ -70,6 +70,30 @@ describe("tournamentImportableTeams", () => {
 	});
 });
 
+describe("tournamentAdminSeeds", () => {
+	beforeEach(async () => {
+		await users.create(2);
+	});
+
+	test("leaves the players' user cards out, a pressed one loads on its own", async () => {
+		const tournament = await TournamentFactory.create({
+			authorId: organizerId(),
+		});
+		await TournamentTeamFactory.create({
+			tournamentId: tournament.id,
+			memberUserIds: [users.id(2)],
+		});
+
+		const data = await readQuery(
+			() => queries.tournamentAdminSeeds(String(tournament.id)),
+			{ user: organizerId() },
+		);
+
+		expect(data.teams).toHaveLength(1);
+		expect(data).not.toHaveProperty("userCards");
+	});
+});
+
 describe("tournamentStationsBoard", () => {
 	const otherUserId = () => users.id(18);
 

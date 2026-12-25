@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { tournamentAdminPage } from "~/utils/urls";
 import { dragAndDrop, navigate, submit } from "../../helpers/playwright";
+import { UserCard } from "../user/user-card";
 
 export class TournamentSeedsPage {
 	private readonly page: Page;
@@ -23,6 +24,14 @@ export class TournamentSeedsPage {
 
 	teamHandle(tournamentTeamId: number) {
 		return this.page.getByTestId(`seed-team-${tournamentTeamId}-handle`);
+	}
+
+	/** Opens the card of a player on a listed team. */
+	openUserCard(username: string) {
+		return UserCard.open(
+			this.page,
+			this.page.getByRole("button", { name: username, exact: true }),
+		);
 	}
 
 	/** Drags a team to the spot of another team in the seeding list. */

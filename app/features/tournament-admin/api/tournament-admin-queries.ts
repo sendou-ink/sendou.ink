@@ -1,5 +1,4 @@
 import { query } from "@solidjs/router";
-import * as R from "remeda";
 import * as v from "valibot";
 import { requireUser } from "~/features/auth/core/user.server";
 import { MapPool } from "~/features/map-list-generator/core/map-pool";
@@ -22,7 +21,6 @@ import * as StationsBoard from "~/features/tournament-stations/core/StationsBoar
 import { tournamentStationsState } from "~/features/tournament-stations/core/tournamentStationsState.server";
 import * as TournamentStationRepository from "~/features/tournament-stations/TournamentStationRepository.server";
 import { stationsBoardTopics } from "~/features/tournament-stations/tournament-stations-utils";
-import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import type { SearchParamsValues } from "~/modules/search-params/search-params";
 import { redirect } from "~/utils/http";
@@ -165,18 +163,11 @@ export const tournamentAdminSeeds = query(async (tournamentId: string) => {
 
 	const teams = await tournamentTeamsFullInSeedOrder({ tournament, user });
 
-	const userIds = R.unique(
-		teams.flatMap((team) => team.members.map((member) => member.userId)),
-	);
-
 	return {
 		teams,
 		seedingSnapshot: await TournamentRepository.findSeedingSnapshotById(
 			tournament.ctx.id,
 		),
-		...(await UserCardRepository.findAllByUserIds({
-			userIds,
-		})),
 	};
 }, "tournamentAdminSeeds");
 
