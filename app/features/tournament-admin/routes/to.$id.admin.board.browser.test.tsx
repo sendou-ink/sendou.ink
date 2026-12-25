@@ -1,4 +1,5 @@
-import { flush, Loading } from "solid-js";
+import { query, revalidate } from "@solidjs/router";
+import { Loading } from "solid-js";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { TournamentProvider } from "~/features/tournament/tournament-context";
@@ -8,24 +9,22 @@ import type {
 	StationsBoardStation,
 } from "~/features/tournament-stations/core/StationsBoard";
 import { render } from "~/utils/test-render";
+import { tournamentStationsBoard } from "../api/tournament-admin-queries";
 import TournamentAdminBoardPage from "./to.$id.admin.board";
 
 const mocks = vi.hoisted(() => ({
 	board: {} as unknown,
-	setBoard: (_board: unknown) => {},
 	answer: Promise.withResolvers<unknown>(),
 	moves: [] as unknown[],
 }));
 
 vi.mock("../api/tournament-admin-queries", async () => {
-	const { createSignal } = await import("solid-js");
-	const [refetched, setRefetched] = createSignal<unknown>(null);
-	mocks.setBoard = setRefetched;
+	const router = await import("@solidjs/router");
 
 	return {
-		tournamentStationsBoard: Object.assign(
-			() => refetched() ?? Promise.resolve(mocks.board),
-			{ key: "tournamentStationsBoard" },
+		tournamentStationsBoard: router.query(
+			async () => mocks.board,
+			"tournamentStationsBoard",
 		),
 	};
 });
@@ -39,9 +38,9 @@ vi.mock("../api/tournament-admin-mutations", () => ({
 const MATCH_ID = 10;
 
 beforeEach(() => {
+	query.clear();
 	mocks.answer = Promise.withResolvers();
 	mocks.moves = [];
-	mocks.setBoard(null);
 });
 
 describe("moving a match from its menu", () => {
@@ -53,6 +52,20 @@ describe("moving a match from its menu", () => {
 		await expect.element(matchIn(screen, "waiting")).toBeVisible();
 		expect(mocks.moves).toHaveLength(1);
 		mocks.answer.resolve(undefined);
+	});
+
+	test("keeps the card in its new lane as the server's board replaces the shown one", async () => {
+		const screen = await renderBoard({ streamChannelName: null });
+		await moveToWaiting(screen);
+		await expect.element(matchIn(screen, "waiting")).toBeVisible();
+		const card = matchIn(screen, "waiting").element();
+
+		answerWithBoard({ stations: [station([])], waiting: [match([1, 0])] });
+
+		await expect
+			.element(matchIn(screen, "waiting"))
+			.toHaveTextContent(/Alpha\s*1/);
+		expect(matchIn(screen, "waiting").element()).toBe(card);
 	});
 
 	test("puts it back when the server refuses the move", async () => {
@@ -71,12 +84,13 @@ test("keeps a move still in flight when older board data arrives", async () => {
 
 	await moveToWaiting(screen);
 	await expect.element(matchIn(screen, "waiting")).toBeVisible();
-	mocks.setBoard(structuredClone(mocks.board));
-	flush();
+	receiveBoard({ stations: [station([match([1, 0])])], waiting: [] });
 
-	await expect.element(matchIn(screen, "waiting")).toBeVisible();
+	await expect
+		.element(matchIn(screen, "waiting"))
+		.toHaveTextContent(/Alpha\s*1/);
 	await expect.element(matchIn(screen, "station-1")).not.toBeInTheDocument();
-	mocks.answer.resolve(undefined);
+	mocks.answer.reject(new Error("refused"));
 	await expect.element(matchIn(screen, "station-1")).toBeVisible();
 });
 
@@ -84,24 +98,23 @@ test("keeps a dropped match in its new lane when an earlier move was answered du
 	const screen = await renderBoard({ streamChannelName: null });
 	await moveToWaiting(screen);
 	await expect.poll(() => mocks.moves).toHaveLength(1);
-	const earlierMove = mocks.answer;
-	mocks.answer = Promise.withResolvers();
 	const handle = screen.getByTestId(`board-match-${MATCH_ID}-handle`);
 	(handle.element() as HTMLElement).focus();
 
 	await userEvent.keyboard("[Space]");
 	await userEvent.keyboard("[ArrowDown]");
 	await expect.element(matchIn(screen, "station-1")).toBeInTheDocument();
-	mocks.setBoard(boardWithMatchWaiting());
-	earlierMove.resolve(undefined);
-	await earlierMove.promise;
-	await new Promise((resolve) => setTimeout(resolve, 50));
+	answerWithBoard({ stations: [station([])], waiting: [match([1, 0])] });
+	mocks.answer = Promise.withResolvers();
+	await expect
+		.element(matchIn(screen, "station-1"))
+		.toHaveTextContent(/Alpha\s*1/);
 	await userEvent.keyboard("[Space]");
 
 	await expect.poll(() => mocks.moves).toHaveLength(2);
 	await expect.element(matchIn(screen, "station-1")).toBeVisible();
 	await expect.element(matchIn(screen, "waiting")).not.toBeInTheDocument();
-	mocks.answer.resolve(undefined);
+	mocks.answer.reject(new Error("refused"));
 	await expect.element(matchIn(screen, "waiting")).toBeVisible();
 });
 
@@ -140,35 +153,12 @@ function renderBoard({
 }: {
 	streamChannelName: string | null;
 }) {
-	const match: StationsBoardMatch = {
-		id: MATCH_ID,
-		roundName: "Round 1.1",
-		bracketName: null,
-		teams: [
-			{ id: 1, name: "Alpha" },
-			{ id: 2, name: "Bravo" },
+	mocks.board = board({
+		stations: [
+			station([match([0, 0], streamChannelName !== null)], streamChannelName),
 		],
-		score: [0, 0],
-		isPlayable: true,
-		slot: "NOW",
-		isAutoAssigned: false,
-		isHeld: false,
-		isOnStream: streamChannelName !== null,
-		startsIn: null,
-	};
-	const station: StationsBoardStation = {
-		id: 1,
-		name: "Station 1",
-		locationNote: null,
-		streamChannelName,
-		matches: [match],
-	};
-	mocks.board = {
-		stations: [station],
 		waiting: [],
-		canEdit: true,
-		topics: [],
-	};
+	});
 
 	const pageProps = {
 		params: { id: "1" },
@@ -183,18 +173,53 @@ function renderBoard({
 	});
 }
 
-function boardWithMatchWaiting() {
-	const board = mocks.board as {
-		stations: StationsBoardStation[];
-		waiting: StationsBoardMatch[];
-	};
-
-	return {
-		...board,
-		stations: board.stations.map((station) => ({ ...station, matches: [] })),
-		waiting: board.stations.flatMap((station) => station.matches),
-	};
+/** Answers the move with the board it left, as the router reads one from a mutation's answer. */
+function answerWithBoard(lanes: BoardLanes) {
+	mocks.answer.resolve(Promise.resolve().then(() => receiveBoard(lanes)));
 }
+
+function receiveBoard(lanes: BoardLanes) {
+	query.set(tournamentStationsBoard.keyFor("1"), board(lanes) as never);
+	revalidate(tournamentStationsBoard.key, false);
+}
+
+interface BoardLanes {
+	stations: StationsBoardStation[];
+	waiting: StationsBoardMatch[];
+}
+
+const board = (lanes: BoardLanes) => ({ ...lanes, canEdit: true, topics: [] });
+
+const station = (
+	matches: StationsBoardMatch[],
+	streamChannelName: string | null = null,
+): StationsBoardStation => ({
+	id: 1,
+	name: "Station 1",
+	locationNote: null,
+	streamChannelName,
+	matches,
+});
+
+const match = (
+	score: [number, number],
+	isOnStream = false,
+): StationsBoardMatch => ({
+	id: MATCH_ID,
+	roundName: "Round 1.1",
+	bracketName: null,
+	teams: [
+		{ id: 1, name: "Alpha" },
+		{ id: 2, name: "Bravo" },
+	],
+	score,
+	isPlayable: true,
+	slot: "NOW",
+	isAutoAssigned: false,
+	isHeld: false,
+	isOnStream,
+	startsIn: null,
+});
 
 async function moveToWaiting(screen: Screen) {
 	await screen.getByTestId(`board-match-${MATCH_ID}-move`).click();

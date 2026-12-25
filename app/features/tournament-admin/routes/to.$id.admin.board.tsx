@@ -166,7 +166,14 @@ interface LanesBasis {
 function Board(props: { data: queries.TournamentStationsBoardData }) {
 	const { t } = useTranslation(["tournament"]);
 	const tournament = useTournament();
-	const moveBoardMatch = useMutation(mutations.moveBoardMatch);
+	// a rejected move changes nothing on the server, so no new data arrives to undo the optimistic one
+	let isMoveUnsettled = false;
+	const moveBoardMatch = useMutation(mutations.moveBoardMatch, {
+		onResult: () => {
+			// the board in the answer replaces the optimistic one, slightly after the move is over
+			isMoveUnsettled = false;
+		},
+	});
 	const state = () => (moveBoardMatch.pending() ? "submitting" : "idle");
 	const accessibility = createDndAccessibility({ id: DND_CONTEXT_ID });
 	const [unconfirmedMove, setUnconfirmedMove] = createSignal<{
@@ -205,8 +212,6 @@ function Board(props: { data: queries.TournamentStationsBoardData }) {
 	let stopPointerTracking: (() => void) | undefined;
 	let stopKeyboardTracking: (() => void) | undefined;
 	let autoScrollFrame: number | undefined;
-	// a rejected move changes nothing on the server, so no new data arrives to undo the optimistic one
-	let isMoveUnsettled = false;
 
 	onSettled(() => () => {
 		stopPointerTracking?.();
@@ -219,13 +224,16 @@ function Board(props: { data: queries.TournamentStationsBoardData }) {
 		waiting: props.data.waiting,
 	});
 
+	const isBasedOnShownData = (basis: LanesBasis) =>
+		basis.stations === props.data.stations &&
+		basis.waiting === props.data.waiting;
+
 	// a revalidation brings the server's board, replacing the optimistic one (but not under a drag or a move still saving)
 	const lanes = createMemo(() => {
 		const current = optimistic();
 		if (
 			current &&
-			((current.basis.stations === props.data.stations &&
-				current.basis.waiting === props.data.waiting) ||
+			(isBasedOnShownData(current.basis) ||
 				activeMatchId() !== null ||
 				moveBoardMatch.pending())
 		) {
@@ -238,14 +246,26 @@ function Board(props: { data: queries.TournamentStationsBoardData }) {
 	const setLanes = (next: Lanes) => {
 		const current = optimistic();
 		const isCurrentShown =
-			current &&
-			((current.basis.stations === props.data.stations &&
-				current.basis.waiting === props.data.waiting) ||
-				drag !== null);
+			current && (isBasedOnShownData(current.basis) || drag !== null);
 		setOptimistic({
 			lanes: next,
 			basis: isCurrentShown ? current.basis : dataBasis(),
 		});
+	};
+
+	/** Under a drag the optimistic board shows whatever the data, so one replaced already can't be left for it. */
+	const forgetReplacedLanes = () => {
+		const current = optimistic();
+		if (
+			!current ||
+			isBasedOnShownData(current.basis) ||
+			moveBoardMatch.pending()
+		) {
+			return;
+		}
+
+		setOptimistic(null);
+		flush();
 	};
 
 	const settleMove = () => {
@@ -426,6 +446,8 @@ function Board(props: { data: queries.TournamentStationsBoardData }) {
 	};
 
 	const start = (matchId: number, isKeyboard: boolean) => {
+		forgetReplacedLanes();
+
 		const node = sortables.get(matchId);
 		const lane = findLane(matchId);
 		if (!node || !lane) return false;
