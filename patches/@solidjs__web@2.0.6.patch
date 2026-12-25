@@ -1,8 +1,32 @@
+diff --git a/dist/server.dev.js b/dist/server.dev.js
+index bc7d00093eafa239202fba3c0ce0a6f71d00f1a0..d87067b610488abd24a9e180b175a6edb58e5a4d 100644
+--- a/dist/server.dev.js
++++ b/dist/server.dev.js
+@@ -907,6 +907,9 @@ function respond(value, init = {}) {
+       controller.enqueue(new TextEncoder().encode(JSON.stringify(value)));
+       controller.close();
+     }
++  }, {
++    // only when read: scripted calls and renders take the value
++    highWaterMark: 0
+   }), {
+     ...responseInit,
+     headers
 diff --git a/dist/server.js b/dist/server.js
-index 5bb2451adf1e01dafc70dd2e93cf2e62bf1c0de8..c7431de7927f404ce4bbceb1f2acc2d01d0fc114 100644
+index 5bb2451adf1e01dafc70dd2e93cf2e62bf1c0de8..f06644a370cabd187fa4a5c527679b47aa753cea 100644
 --- a/dist/server.js
 +++ b/dist/server.js
-@@ -1508,7 +1508,7 @@ function renderShellHead(registry, nonce, isPendingFragment, traceMetas = "") {
+@@ -811,6 +811,9 @@ function respond(value, init = {}) {
+       controller.enqueue(new TextEncoder().encode(JSON.stringify(value)));
+       controller.close();
+     }
++  }, {
++    // only when read: scripted calls and renders take the value
++    highWaterMark: 0
+   }), {
+     ...responseInit,
+     headers
+@@ -1508,7 +1511,7 @@ function renderShellHead(registry, nonce, isPendingFragment, traceMetas = "") {
      for (let i = 0; i < winner.tags.length; i++) {
        const t = winner.tags[i];
        const markup = renderHeadTagMarkup(t.tag, t.props, identity, nonce);
@@ -11,7 +35,7 @@ index 5bb2451adf1e01dafc70dd2e93cf2e62bf1c0de8..c7431de7927f404ce4bbceb1f2acc2d0
      }
    }
    return {
-@@ -2102,7 +2102,7 @@ function renderToStream(code, options = {}) {
+@@ -2102,7 +2105,7 @@ function renderToStream(code, options = {}) {
      shell(shellHtml, meta) {
        heldTail = documentTail(shellHtml);
        if (heldTail) shellHtml = shellHtml.slice(0, -heldTail.length);
@@ -20,7 +44,7 @@ index 5bb2451adf1e01dafc70dd2e93cf2e62bf1c0de8..c7431de7927f404ce4bbceb1f2acc2d0
      },
      ...options.sink
    };
-@@ -2253,6 +2253,10 @@ function renderToStream(code, options = {}) {
+@@ -2253,6 +2256,10 @@ function renderToStream(code, options = {}) {
    let context;
    let writable;
    let tmp = "";
@@ -31,7 +55,7 @@ index 5bb2451adf1e01dafc70dd2e93cf2e62bf1c0de8..c7431de7927f404ce4bbceb1f2acc2d0
    let tasks = "";
    let firstFlushed = false;
    let completed = false;
-@@ -2314,7 +2318,11 @@ function renderToStream(code, options = {}) {
+@@ -2314,7 +2321,11 @@ function renderToStream(code, options = {}) {
    }
    let buffer = {
      write(payload) {
@@ -44,7 +68,7 @@ index 5bb2451adf1e01dafc70dd2e93cf2e62bf1c0de8..c7431de7927f404ce4bbceb1f2acc2d0
      }
    };
    const tracking = createAssetTracking(options.lowPriorityPreloads);
-@@ -2769,7 +2777,7 @@ function renderToStream(code, options = {}) {
+@@ -2769,7 +2780,7 @@ function renderToStream(code, options = {}) {
                resolve();
              });
            });
@@ -53,7 +77,7 @@ index 5bb2451adf1e01dafc70dd2e93cf2e62bf1c0de8..c7431de7927f404ce4bbceb1f2acc2d0
            buffer.flush();
            firstFlushed = true;
            if (completed) {
-@@ -2794,7 +2802,7 @@ function renderToStream(code, options = {}) {
+@@ -2794,7 +2805,7 @@ function renderToStream(code, options = {}) {
          function complete() {
            freezeHead();
            dispose();
@@ -62,7 +86,7 @@ index 5bb2451adf1e01dafc70dd2e93cf2e62bf1c0de8..c7431de7927f404ce4bbceb1f2acc2d0
          }
          if (onCompleteAll) {
            let ogComplete = onCompleteAll;
-@@ -2803,7 +2811,7 @@ function renderToStream(code, options = {}) {
+@@ -2803,7 +2814,7 @@ function renderToStream(code, options = {}) {
              complete();
            };
          } else onCompleteAll = complete;
@@ -71,7 +95,7 @@ index 5bb2451adf1e01dafc70dd2e93cf2e62bf1c0de8..c7431de7927f404ce4bbceb1f2acc2d0
          function flush() {
            allSettled(blockingPromises).then(awaited => {
              scheduleFlush(() => {
-@@ -2847,7 +2855,7 @@ function renderToStream(code, options = {}) {
+@@ -2847,7 +2858,7 @@ function renderToStream(code, options = {}) {
              if (claim()) return abandon();
              const sink = guardSink(w);
              buffer = writable = coalesceWrites(sink.write, sink.end);
@@ -80,7 +104,7 @@ index 5bb2451adf1e01dafc70dd2e93cf2e62bf1c0de8..c7431de7927f404ce4bbceb1f2acc2d0
              buffer.flush();
              firstFlushed = true;
              if (completed) {
-@@ -4264,21 +4272,66 @@ function withShellEnd(html, context, renderId, nonce, noScripts, tail) {
+@@ -4264,21 +4275,66 @@ function withShellEnd(html, context, renderId, nonce, noScripts, tail) {
    const at = tail ? -1 : html.indexOf("</body>", html.length - 512);
    return at < 0 ? html + marker : html.slice(0, at) + marker + html.slice(at);
  }
@@ -152,7 +176,7 @@ index 5bb2451adf1e01dafc70dd2e93cf2e62bf1c0de8..c7431de7927f404ce4bbceb1f2acc2d0
      }
    }
    let headIdx = html.indexOf("</head>");
-@@ -4287,9 +4340,7 @@ function assembleDocument(html, emittedAssets, preloadLinks, inlineStyles, scrip
+@@ -4287,9 +4343,7 @@ function assembleDocument(html, emittedAssets, preloadLinks, inlineStyles, scrip
        const titleHtml = title != null ? `<title data-dh="title">${escape(title)}</title>` : "";
        onHead(headPrelude + headTagsHtml + titleHtml + renderHeadAssets(emittedAssets, preloadLinks, inlineStyles, nonce, lowModules));
      }
@@ -163,7 +187,7 @@ index 5bb2451adf1e01dafc70dd2e93cf2e62bf1c0de8..c7431de7927f404ce4bbceb1f2acc2d0
    }
    if (title != null) {
      const winner = escape(title);
-@@ -4301,23 +4352,26 @@ function assembleDocument(html, emittedAssets, preloadLinks, inlineStyles, scrip
+@@ -4301,23 +4355,26 @@ function assembleDocument(html, emittedAssets, preloadLinks, inlineStyles, scrip
        const stash = m[2].replace(/"/g, "&quot;");
        html = html.slice(0, at) + `<title${m[1] || ""} data-dh="title" data-dhf="${stash}">${winner}</title>` + html.slice(at + m[0].length);
        headIdx = html.indexOf("</head>");
@@ -195,7 +219,7 @@ index 5bb2451adf1e01dafc70dd2e93cf2e62bf1c0de8..c7431de7927f404ce4bbceb1f2acc2d0
      }
    }
    if (preloadLinks) {
-@@ -4330,7 +4384,7 @@ function renderHeadAssets(emittedAssets, preloadLinks, inlineStyles, nonce, lowM
+@@ -4330,7 +4387,7 @@ function renderHeadAssets(emittedAssets, preloadLinks, inlineStyles, nonce, lowM
        head += renderInlineStyle(entry, nonce);
      }
    }
@@ -204,7 +228,7 @@ index 5bb2451adf1e01dafc70dd2e93cf2e62bf1c0de8..c7431de7927f404ce4bbceb1f2acc2d0
  }
  function serializeFragmentAssets(key, boundaryModules, context, name = key) {
    const map = boundaryModules.get(key);
-@@ -4805,7 +4859,7 @@ function createSSRResponse(result, event, options = {}) {
+@@ -4805,7 +4862,7 @@ function createSSRResponse(result, event, options = {}) {
      transformChunk
    } = options;
    const nonce = normalizeNonce(options.nonce);
@@ -213,7 +237,7 @@ index 5bb2451adf1e01dafc70dd2e93cf2e62bf1c0de8..c7431de7927f404ce4bbceb1f2acc2d0
      if (stub) commitResponseStub(stub, {
        event
      });
-@@ -4819,7 +4873,7 @@ function createSSRResponse(result, event, options = {}) {
+@@ -4819,7 +4876,7 @@ function createSSRResponse(result, event, options = {}) {
      if (!head.headers.has("content-type")) {
        head.headers.set("content-type", "text/html; charset=utf-8");
      }
