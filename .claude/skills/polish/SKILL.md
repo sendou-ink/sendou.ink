@@ -176,7 +176,7 @@ If the user keeps audit notes outside the repo (an Obsidian vault), write the sa
        [--skip=<part of a finding title>,..] [--note=<sentence for every note>] [--commit=<sha audited>]
   ```
 
-  It writes `Polish: <Section>.md` notes (frontmatter `status: open`, tags `sendou-ink`, `design`, `polish`) with every finding, its reproduce line and its evidence copied into the folder's `attachments/`, and the working instructions of "Fixing findings" below. Notes that exist are left alone (`--force` overwrites). The user's task notes live in their Obsidian vault (`~/Vault/sendou.ink/tasks`)
+  It writes `Polish: <Section>.md` notes (frontmatter `status: open`, tags `sendou-ink`, `design`, `polish`) with every finding, its reproduce line and its evidence copied into the folder's `attachments/`, and the working instructions of "Fixing findings" below. Notes that exist are left alone (`--force` overwrites). Ask the user where their task notes live if you don't know the folder
 
 ## Fixing findings
 

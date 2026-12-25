@@ -1218,7 +1218,7 @@ to start with any (its games would upload unread — an unread lobby passes
   `img/**`, atlases at `scanner/**` (base URL rides the worker init
   message; the DO Space needs CORS for GET from sendou.ink + localhost).
   Local dev against fresh regens:
-  `npx serve /Users/kalle/Developer/assets/assets -l 9100 --cors` and
+  `npx serve ../assets/assets -l 9100 --cors` and
   `VITE_STATIC_ASSETS_URL=http://localhost:9100` in `.env`.
 - Node (tests/scripts): both sets from the sibling `../assets` checkout,
   never the CDN. AVIF decodes through `sharp` (`node/image-io.ts`) —
