@@ -642,7 +642,7 @@ describe("undoReportScore", () => {
 	});
 });
 
-describe("an organizer changing the results", () => {
+describe("endSet, reopenMatch and updateReportedScore", () => {
 	beforeEach(startPage);
 
 	const endSet = () =>

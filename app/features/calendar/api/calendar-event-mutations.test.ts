@@ -759,25 +759,27 @@ describe("saveEvent: helpdesk", () => {
 	});
 });
 
-test("going back to the form after saving an edit loads it again", async () => {
-	const author = await UserFactory.createRegular(null, {
-		roles: ["TOURNAMENT_ORGANIZER"],
+describe("saveEvent: the event form", () => {
+	test("is loaded again when going back to it after saving an edit", async () => {
+		const author = await UserFactory.createRegular(null, {
+			roles: ["TOURNAMENT_ORGANIZER"],
+		});
+		const tournament = await TournamentFactory.create({ authorId: author.id });
+
+		const res = await saveEvent(
+			calendarNewFormValues({
+				eventToEditId: tournament.eventId,
+				name: "Low Ink (edited)",
+				bracketUrl: "https://sendou.ink",
+			}),
+			{ user: "regular" },
+		);
+
+		expect(revalidatedQueries(res)).toContain(queries.eventForm.key);
 	});
-	const tournament = await TournamentFactory.create({ authorId: author.id });
-
-	const res = await saveEvent(
-		calendarNewFormValues({
-			eventToEditId: tournament.eventId,
-			name: "Low Ink (edited)",
-			bracketUrl: "https://sendou.ink",
-		}),
-		{ user: "regular" },
-	);
-
-	expect(revalidatedQueries(res)).toContain(queries.eventForm.key);
 });
 
-describe("the sidebar's events", () => {
+describe("saveEvent and deleteEvent: the sidebar's events", () => {
 	beforeEach(async () => {
 		await UserFactory.createRegular(null, { roles: ["TOURNAMENT_ORGANIZER"] });
 		ShowcaseTournaments.clearCachedTournaments();
