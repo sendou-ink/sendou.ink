@@ -46,10 +46,7 @@ import type {
 	FormStepDefinition,
 	FormTimeZone,
 } from "./types";
-import {
-	type UnsavedChangesChecker,
-	useUnsavedChangesChecker,
-} from "./UnsavedChangesGuard";
+import { useUnsavedChangesChecker } from "./UnsavedChangesGuard";
 import {
 	buildFieldPath,
 	errorMessageId,
@@ -168,6 +165,8 @@ type BaseFormProps<T extends v.ObjectEntries> = {
 	 * Moving forward validates the fields of the steps passed. The current step is kept in the `step` search param.
 	 */
 	steps?: ReadonlyArray<FormStepDefinition<keyof T & string>>;
+	/** Search params of the page around the form (a tab, a filter): a change to them leaves the form as it is, any other URL change starts it over. */
+	pageSearchParams?: { keys: string[] };
 	/** Shows the submit button on every step, not only the last, e.g. when editing something already valid. */
 	submitOnEveryStep?: boolean;
 	/**
@@ -227,7 +226,7 @@ export function SendouForm<T extends v.ObjectEntries>(
 	const [resetCount, setResetCount] = createSignal(0);
 	const formKey = createMemo(
 		() =>
-			`${resetCount()}:${location.pathname}?${SearchParams.omitFromSearch(formSearchParams.keys, location.search)}`,
+			`${resetCount()}:${formIdentity(location, props.pageSearchParams?.keys)}`,
 	);
 
 	return (
@@ -369,7 +368,14 @@ function SendouFormInner(props: AnyFormProps & { reset: () => void }) {
 			state.latest.dirty &&
 			!isSubmitInFlight &&
 			!formMutation.pending() &&
-			!(navigation && isStepChangeOnly(navigation)),
+			!(
+				navigation &&
+				formIdentity(
+					navigation.currentLocation,
+					props.pageSearchParams?.keys,
+				) ===
+					formIdentity(navigation.nextLocation, props.pageSearchParams?.keys)
+			),
 	);
 
 	const contextValue: FormFieldContextValue = {
@@ -1064,18 +1070,12 @@ function stepIdxByName(
 	return Math.max(steps?.findIndex((step) => step.name === stepName) ?? 0, 0);
 }
 
-function isStepChangeOnly({
-	currentLocation,
-	nextLocation,
-}: NonNullable<Parameters<UnsavedChangesChecker>[0]>) {
-	return (
-		currentLocation.pathname === nextLocation.pathname &&
-		SearchParams.omitFromSearch(
-			formSearchParams.keys,
-			currentLocation.search,
-		) ===
-			SearchParams.omitFromSearch(formSearchParams.keys, nextLocation.search)
-	);
+/** What the form at a location is for: the page without the params that only change what is shown around or of it. */
+function formIdentity(
+	location: { pathname: string; search: string },
+	pageKeys: string[] = [],
+) {
+	return `${location.pathname}?${SearchParams.omitFromSearch([...formSearchParams.keys, ...pageKeys], location.search)}`;
 }
 
 /** Index of the step rendering the field (a top-level or nested name like `brackets[0].name`), -1 if none does. */

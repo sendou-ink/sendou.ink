@@ -3,6 +3,8 @@ import * as v from "valibot";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { SendouToastRegion, toastQueue } from "~/components/elements/Toast";
+import * as SearchParams from "~/modules/search-params/search-params";
+import { SP } from "~/modules/search-params/search-params";
 import { render } from "~/utils/test-render";
 import { CALENDAR_VENUE_SEARCH_ROUTE } from "~/utils/urls";
 import { FormField } from "./FormField";
@@ -42,6 +44,7 @@ import type {
 	FormObjectSchema,
 	FormTimeZone,
 } from "./types";
+import { UnsavedChangesGuard } from "./UnsavedChangesGuard";
 
 /** What the form's mutation answers a submit with. */
 let submitAnswer: unknown;
@@ -2293,6 +2296,58 @@ describe("SendouForm", () => {
 
 			expect(nameRenders).toBeGreaterThanOrEqual(5);
 			expect(bioRenders).toBe(0);
+		});
+	});
+
+	describe("search params around the form", () => {
+		const PAGE_SEARCH_PARAMS = SearchParams.define({
+			tab: SP.param(v.string(), { default: "" }),
+		});
+
+		async function renderFormBetweenTabs() {
+			const screen = await render(
+				() => (
+					<>
+						<UnsavedChangesGuard />
+						<a href="/?id=1&tab=theme">Theme tab</a>
+						<a href="/?id=2">Other item</a>
+						<SendouForm
+							schema={SINGLE_TEXT_FIELD}
+							pageSearchParams={PAGE_SEARCH_PARAMS}
+							mutation={formMutation(submitMutation)}
+						>
+							<FormField name="name" />
+						</SendouForm>
+					</>
+				),
+				{ path: "/?id=1" },
+			);
+			await userEvent.type(screen.getByLabelText("Name").element(), "Typed");
+
+			return screen;
+		}
+
+		test("a param of the page leaves what is typed as it is", async () => {
+			const screen = await renderFormBetweenTabs();
+			const input = screen.getByLabelText("Name").element();
+
+			await screen.getByRole("link", { name: "Theme tab" }).click();
+
+			await expect
+				.element(screen.getByText("Unsaved changes"))
+				.not.toBeInTheDocument();
+			expect(screen.getByLabelText("Name").element()).toBe(input);
+			await expect.element(screen.getByLabelText("Name")).toHaveValue("Typed");
+		});
+
+		test("another param asks first, then starts the form over", async () => {
+			const screen = await renderFormBetweenTabs();
+
+			await screen.getByRole("link", { name: "Other item" }).click();
+			await expect.element(screen.getByText("Unsaved changes")).toBeVisible();
+			await screen.getByTestId("discard-changes-button").click();
+
+			await expect.element(screen.getByLabelText("Name")).toHaveValue("");
 		});
 	});
 

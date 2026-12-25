@@ -2336,6 +2336,7 @@ function HeadlineForm(props: { headline: string }) {
 	return (
 		<SendouForm
 			schema={broadcastHeadlineFormSchema}
+			pageSearchParams={broadcastDashboardSearchParams}
 			mutation={mutations.updateHeadline}
 			defaultValues={{
 				...useCastChannel(),
@@ -2353,6 +2354,7 @@ function NowPlayingForm(props: { nowPlaying: string }) {
 	return (
 		<SendouForm
 			schema={broadcastNowPlayingFormSchema}
+			pageSearchParams={broadcastDashboardSearchParams}
 			mutation={mutations.updateNowPlaying}
 			defaultValues={{
 				...useCastChannel(),

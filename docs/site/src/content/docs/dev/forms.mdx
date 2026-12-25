@@ -271,6 +271,8 @@ const data = createMemo(() => queries.item(props.params.id));
 
 `defaultValues` are read once when the form mounts, so a revalidation bringing new data doesn't reset what the user typed.
 
+A navigation to another URL, search params included, asks about unsaved changes and starts the form over, as the URL usually says what is edited (`/calendar/new?eventId=1`). Params that only change the page around the form, like a tab or a filter, are given as `pageSearchParams={xSearchParams}` and leave it alone. Not when changing them unmounts the form (one inside of the tab): what is typed would be lost without asking.
+
 ### Form Modes
 
 The `mode` prop controls how submitting works:

@@ -11,6 +11,7 @@ import { useTournament } from "~/features/tournament/tournament-context";
 import * as streamQueueMutations from "~/features/tournament-stream-queue/api/tournament-stream-queue-mutations";
 import * as streamQueueQueries from "~/features/tournament-stream-queue/api/tournament-stream-queue-queries";
 import { StreamQueueManager } from "~/features/tournament-stream-queue/components/StreamQueues";
+import { upcomingMatchesSearchParams } from "~/features/tournament-stream-queue/tournament-stream-queue-search-params";
 import { SendouForm } from "~/form/SendouForm";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { youtubeUrl } from "~/utils/urls";
@@ -57,6 +58,7 @@ function Channels() {
 			fallback={
 				<SendouForm
 					schema={castAccountsFormSchema}
+					pageSearchParams={upcomingMatchesSearchParams}
 					mutation={streamQueueMutations.updateCastAccounts}
 					fullWidth
 					submitButtonTestId="save-cast-accounts-button"
