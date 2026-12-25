@@ -282,9 +282,11 @@ function RegistrationFields(props: { team: TournamentTeamFull | null }) {
 	createEffect(
 		() => ({
 			options: ownerOptions(),
-			ownerId: form.values().ownerId,
+			values: form.values(),
+			hasSubmitted: form.hasSubmitted(),
 		}),
-		({ options, ownerId }) => {
+		({ options, values, hasSubmitted }) => {
+			const ownerId = values.ownerId;
 			const optionsKey = options.map((option) => option.value).join(",");
 			if (optionsKey === syncedOwnerOptionsKey) return;
 			syncedOwnerOptionsKey = optionsKey;
@@ -298,11 +300,15 @@ function RegistrationFields(props: { team: TournamentTeamFull | null }) {
 
 			if (options.length === 0) return;
 
+			const setOwner = (value: string) => {
+				form.setValue("ownerId", value);
+				if (hasSubmitted) form.revalidateAll({ ...values, ownerId: value });
+			};
 			const defaultOption =
 				options.find((option) => !option.isPlaceholder) ?? options[0];
 			const setDefaultOwner = () => {
 				defaultedOwnerRowKey = defaultOption.rowKey ?? null;
-				form.setValue("ownerId", defaultOption.value);
+				setOwner(defaultOption.value);
 			};
 
 			const currentOption = options.find((option) => option.value === ownerId);
@@ -322,7 +328,7 @@ function RegistrationFields(props: { team: TournamentTeamFull | null }) {
 				? options.find((option) => option.rowKey === ownerRowKey)
 				: undefined;
 			if (sameRowOption) {
-				form.setValue("ownerId", sameRowOption.value);
+				setOwner(sameRowOption.value);
 				return;
 			}
 

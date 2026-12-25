@@ -139,6 +139,27 @@ describe("tournament admin registration - captain field", () => {
 			.element(screen.getByText(CAPTAIN_NOT_A_MEMBER_ERROR))
 			.not.toBeInTheDocument();
 	});
+
+	test("filling the captain in by default clears the error of the empty field", async () => {
+		registrationMock.data = { team: null };
+
+		const screen = await renderPage();
+		await screen.getByRole("button", { name: "Submit" }).click();
+		const captain = screen.getByLabelText("Captain");
+		await expect.element(captain).toHaveAttribute("aria-invalid", "true");
+
+		await userEvent.click(
+			screen.getByRole("button", { name: "Player User search" }),
+		);
+		await userEvent.type(
+			screen.getByTestId("user-search-input").element(),
+			"Jolt",
+		);
+		await screen.getByTestId("user-search-item").click();
+
+		await expect.element(captain).toHaveValue("2");
+		await expect.element(captain).not.toHaveAttribute("aria-invalid", "true");
+	});
 });
 
 describe("tournament admin registration - tournament name field", () => {
