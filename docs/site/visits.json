@@ -563,20 +563,6 @@
 			"/t/team-olive/schedule"
 		]
 	},
-	"e2e/feed.spec.ts": {
-		"Feed › a comment and a reaction on a post are saved": [
-			"/",
-			"/feed/FRIEND_NEW-1796495749-375y3o"
-		],
-		"Feed › a share link shows the post to someone it isn't in the feed of": [
-			"/",
-			"/feed/FRIEND_NEW-1796495749-375y3o"
-		],
-		"Feed › turning on the new home page shows the feed on the front page": [
-			"/",
-			"/settings"
-		]
-	},
 	"e2e/friends.spec.ts": {
 		"Friends › Pinning › pinned friends sort to the top of their section, on the page and in the sidebar": [
 			"/friends"

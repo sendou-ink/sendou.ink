@@ -79,7 +79,7 @@ export function PWAInstallBanner() {
 	);
 }
 
-export function InstallAction(props: {
+function InstallAction(props: {
 	installState: Exclude<InstallState, "hidden">;
 }) {
 	const { t } = useTranslation(["front"]);
@@ -119,23 +119,13 @@ export function InstallAction(props: {
 
 function useInstallState(): Accessor<InstallState> {
 	const [bannerDismissed] = usePersistedState(bannerDismissedPersisted);
-	const promptInstallState = usePromptInstallState();
-
-	return () => (bannerDismissed() ? "hidden" : promptInstallState());
-}
-
-/** How the site can be installed on this device, "hidden" when it can't be or already is. */
-export function usePromptInstallState(): Accessor<InstallState> {
-	return useExternalStore(
+	const promptInstallState = useExternalStore(
 		subscribeToInstallState,
 		getInstallStateSnapshot,
 		getServerInstallStateSnapshot,
 	);
-}
 
-/** Whether the site is open as an installed app. */
-export function useIsStandalone(): Accessor<boolean> {
-	return useExternalStore(subscribeToInstallState, isStandalone, () => false);
+	return () => (bannerDismissed() ? "hidden" : promptInstallState());
 }
 
 function subscribeToInstallState(callback: () => void) {

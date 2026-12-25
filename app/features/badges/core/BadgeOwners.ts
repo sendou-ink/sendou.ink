@@ -1,7 +1,7 @@
 /**
  * Who owns a badge and how many times. A user can own several copies of a badge, one per win: in the edit
  * dialog the owners are a count per user, sent to the server as a list with one user id per copy. Copies come
- * either from a finalized tournament (tied to it, shown in its winners' feed) or from a manager granting them
+ * either from a finalized tournament (tied to it) or from a manager granting them
  * by hand.
  */
 

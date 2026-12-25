@@ -4,7 +4,7 @@ import * as BadgeFactory from "~/db/seed/factories/BadgeFactory";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as XRankPlacementFactory from "~/db/seed/factories/XRankPlacementFactory";
-import * as FeedRepository from "~/features/feed/FeedRepository.server";
+import { db } from "~/db/sql";
 import * as BadgeRepository from "./BadgeRepository.server";
 import { SPLATOON_3_XP_BADGE_VALUES } from "./badges-constants";
 
@@ -191,8 +191,11 @@ describe("replaceOwners", () => {
 });
 
 async function tournamentWinnerIds() {
-	const owners =
-		await FeedRepository.findAllTournamentBadgeOwnersStartedAfter(0);
+	const owners = await db
+		.selectFrom("TournamentBadgeOwner")
+		.select("userId")
+		.where("tournamentId", "is not", null)
+		.execute();
 	return owners.map((owner) => owner.userId);
 }
 

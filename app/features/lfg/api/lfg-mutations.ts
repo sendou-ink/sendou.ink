@@ -2,7 +2,6 @@
 
 import { redirect, reload } from "@solidjs/web";
 import type { Tables } from "~/db/tables";
-import * as feedQueries from "~/features/feed/api/feed-queries";
 import * as TeamRepository from "~/features/team/TeamRepository.server";
 import * as userPageQueries from "~/features/user-page/api/user-page-queries";
 import { defineFormMutation, defineMutation } from "~/form/mutation.server";
@@ -19,8 +18,6 @@ const POST_KEYS = [
 	queries.lfgPosts.key,
 	queries.lfgPostForm.key,
 	userPageQueries.userWidgets.key,
-	feedQueries.feedPage.key,
-	feedQueries.feedItem.key,
 ];
 
 /** Adds the post of the post form, or saves the edits of the one it edits, and goes to `/lfg`. */

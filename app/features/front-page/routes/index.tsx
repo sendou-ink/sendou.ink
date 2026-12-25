@@ -1,6 +1,6 @@
 import type { JSX } from "@solidjs/web";
 import { subMonths } from "date-fns";
-import { createMemo, For, lazy, Show } from "solid-js";
+import { createMemo, For, Show } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { Divider } from "~/components/Divider";
 import { Image } from "~/components/Image";
@@ -41,35 +41,17 @@ export const handle: SendouRouteHandle = {
 	i18n: ["front", "game-misc"],
 };
 
-const FeedFrontPage = lazy(
-	() => import("~/features/feed/components/FeedFrontPage"),
-	{ export: "FeedFrontPage" },
-);
-
 export default function FrontPage() {
-	const user = useUser();
-	const isFeedShown = () =>
-		Boolean(
-			user()?.roles.includes("FEED_TESTER") && user()?.preferences.newHomePage,
-		);
-
 	return (
-		<Show
-			when={isFeedShown()}
-			fallback={
-				<Main class={styles.frontPageContainer}>
-					<LeagueBanner />
-					<SeasonBanner />
-					<SplatoonRotations />
-					<TournamentShowcase />
-					<ResultHighlights />
-					<DiscoverFeatures />
-					<ChangelogList />
-				</Main>
-			}
-		>
-			<FeedFrontPage />
-		</Show>
+		<Main class={styles.frontPageContainer}>
+			<LeagueBanner />
+			<SeasonBanner />
+			<SplatoonRotations />
+			<TournamentShowcase />
+			<ResultHighlights />
+			<DiscoverFeatures />
+			<ChangelogList />
+		</Main>
 	);
 }
 

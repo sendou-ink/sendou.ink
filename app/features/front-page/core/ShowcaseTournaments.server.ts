@@ -68,7 +68,7 @@ export async function upcomingOfUser(userId: number): Promise<{
 }
 
 /** The tournaments starting in the range the front page would showcase, soonest first. */
-export async function showcaseTournamentsBetween(range: {
+async function showcaseTournamentsBetween(range: {
 	from: number;
 	to: number;
 }): Promise<ShowcaseCalendarEvent[]> {

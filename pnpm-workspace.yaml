@@ -4,7 +4,7 @@ allowBuilds:
   esbuild: true
 patchedDependencies:
   '@solidjs/vite-plugin@3.0.1': patches/@solidjs__vite-plugin@3.0.1.patch
-  '@solidjs/web@2.0.5': patches/@solidjs__web@2.0.5.patch
+  '@solidjs/web@2.0.6': patches/@solidjs__web@2.0.6.patch
   i18next@27.0.1: patches/i18next@27.0.1.patch
   kysely@0.29.0: patches/kysely@0.29.0.patch
 overrides:

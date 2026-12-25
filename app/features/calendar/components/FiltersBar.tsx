@@ -39,10 +39,14 @@ export function FiltersBar(props: { data: CalendarWeekData }) {
 	// once edited the URL is the whole truth, and it is ahead of the query while a change loads;
 	// equal filters from a revalidation keep the popovers' half typed drafts
 	const filters = createMemo(
-		() =>
-			params().useDefaults
-				? props.data.filters
-				: R.pick(params(), [...CalendarEvent.FILTERS_KEYS]),
+		() => {
+			// always read: switching sources mid navigation never commits it with @solidjs/signals 2.0.6
+			const loadedFilters = props.data.filters;
+
+			return params().useDefaults
+				? loadedFilters
+				: R.pick(params(), [...CalendarEvent.FILTERS_KEYS]);
+		},
 		{ equals: R.isDeepEqual },
 	);
 	const defaults = CalendarEvent.defaultFilters();

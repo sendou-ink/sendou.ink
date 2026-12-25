@@ -56,13 +56,6 @@ export const voicePushToTalkSchema = v.object({
 	}),
 });
 
-export const newHomePageSchema = v.object({
-	newValue: toggle({
-		label: "labels.newHomePage",
-		bottomText: "bottomTexts.newHomePage",
-	}),
-});
-
 const chatStickerName = () =>
 	textField({
 		label: "labels.stickerName",

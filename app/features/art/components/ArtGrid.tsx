@@ -1,25 +1,10 @@
 import type { JSX } from "@solidjs/web";
-import {
-	createEffect,
-	createSignal,
-	For,
-	Match,
-	onSettled,
-	Show,
-	Switch,
-} from "solid-js";
+import { createSignal, For, Match, onSettled, Show, Switch } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
 import { SendouModal } from "~/components/elements/Dialog";
 import { FormWithConfirm } from "~/components/FormWithConfirm";
-import {
-	ChevronLeft,
-	ChevronRight,
-	ImageOff,
-	SquarePen,
-	Trash,
-	Unlink,
-} from "~/components/icons/lucide";
+import { ImageOff, SquarePen, Trash, Unlink } from "~/components/icons/lucide";
 import { Pagination } from "~/components/Pagination";
 import { artPage, newArtPage, userArtPage } from "~/features/art/art-urls";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
@@ -41,8 +26,6 @@ import * as ArtListing from "../core/ArtListing";
 import styles from "./ArtGrid.module.css";
 
 const preloadedImageUrls = new Set<string>();
-
-const SWIPE_MIN_DISTANCE_PX = 50;
 
 type PaginationProps = Parameters<typeof Pagination>[0];
 
@@ -139,22 +122,8 @@ export function ArtGridPage(props: {
 	);
 }
 
-export function BigImageDialog(props: {
-	close: () => void;
-	art: Pick<
-		ListedArt,
-		"url" | "createdAt" | "description" | "tags" | "linkedUsers"
-	>;
-	/** Moving between the images of a set, with the arrow keys, buttons or by swiping */
-	navigation?: {
-		index: number;
-		count: number;
-		onChange: (index: number) => void;
-	};
-}) {
+function BigImageDialog(props: { close: () => void; art: ListedArt }) {
 	let dialog: HTMLDialogElement | undefined;
-	let swipeStart: { x: number; y: number } | null = null;
-	let wasSwipe = false;
 	const [infoVisible, setInfoVisible] = createSignal(true);
 	const { formatter } = useDateTimeFormat({
 		year: "numeric",
@@ -165,69 +134,14 @@ export function BigImageDialog(props: {
 	const dateText = () =>
 		formatter().format(databaseTimestampToDate(props.art.createdAt));
 
-	const goTo = (offset: -1 | 1) => {
-		const navigation = props.navigation;
-		if (!navigation) return;
-
-		const index = navigation.index + offset;
-		if (index < 0 || index >= navigation.count) return;
-
-		navigation.onChange(index);
-	};
-	const hasNavigation = () => Boolean(props.navigation);
-
-	createEffect(hasNavigation, (isNavigable) => {
-		if (!isNavigable) return;
-
-		const onKeyDown = (event: KeyboardEvent) => {
-			if (event.key === "ArrowLeft") goTo(-1);
-			if (event.key === "ArrowRight") goTo(1);
-		};
-		window.addEventListener("keydown", onKeyDown);
-
-		return () => window.removeEventListener("keydown", onKeyDown);
-	});
-
 	const handleClick = (event: MouseEvent) => {
-		if (wasSwipe) {
-			wasSwipe = false;
-			return;
-		}
-
 		const target = event.target as HTMLElement;
-		if (target.closest("a, button")) return;
+		if (target.closest("a")) return;
 		if (target.closest("figure") && !deviceCanHover()) {
 			setInfoVisible((visible) => !visible);
 			return;
 		}
 		dialog?.close();
-	};
-
-	const handlePointerDown = (event: PointerEvent) => {
-		if (!props.navigation) return;
-
-		wasSwipe = false;
-		swipeStart = { x: event.clientX, y: event.clientY };
-	};
-
-	const handlePointerUp = (event: PointerEvent) => {
-		if (!props.navigation) return;
-
-		const start = swipeStart;
-		swipeStart = null;
-		if (!start) return;
-
-		const deltaX = event.clientX - start.x;
-		const deltaY = event.clientY - start.y;
-		if (
-			Math.abs(deltaX) < SWIPE_MIN_DISTANCE_PX ||
-			Math.abs(deltaX) < Math.abs(deltaY)
-		) {
-			return;
-		}
-
-		wasSwipe = true;
-		goTo(deltaX < 0 ? 1 : -1);
 	};
 
 	return (
@@ -241,15 +155,7 @@ export function BigImageDialog(props: {
 			aria-label={props.art.description || dateText()}
 		>
 			{/* biome-ignore lint/a11y/noStaticElementInteractions: click-anywhere to close, Escape is handled by the dialog */}
-			<div
-				class={[
-					styles.lightboxBody,
-					{ [styles.lightboxBodySwipeable]: hasNavigation() },
-				]}
-				onClick={handleClick}
-				onPointerDown={handlePointerDown}
-				onPointerUp={handlePointerUp}
-			>
+			<div class={styles.lightboxBody} onClick={handleClick}>
 				<For each={[props.art]} keyed={(art) => art.url}>
 					{(art) => (
 						<LightboxFigure
@@ -259,41 +165,6 @@ export function BigImageDialog(props: {
 						/>
 					)}
 				</For>
-				<Show
-					when={
-						props.navigation && props.navigation.count > 1
-							? props.navigation
-							: undefined
-					}
-				>
-					{(navigation) => (
-						<>
-							<span class={styles.lightboxCounter}>
-								{navigation().index + 1} / {navigation().count}
-							</span>
-							{navigation().index > 0 ? (
-								<button
-									type="button"
-									class={[styles.lightboxNav, styles.lightboxNavPrevious]}
-									onClick={() => goTo(-1)}
-									aria-label="Previous image"
-								>
-									<ChevronLeft />
-								</button>
-							) : null}
-							{navigation().index < navigation().count - 1 ? (
-								<button
-									type="button"
-									class={[styles.lightboxNav, styles.lightboxNavNext]}
-									onClick={() => goTo(1)}
-									aria-label="Next image"
-								>
-									<ChevronRight />
-								</button>
-							) : null}
-						</>
-					)}
-				</Show>
 			</div>
 		</SendouModal>
 	);

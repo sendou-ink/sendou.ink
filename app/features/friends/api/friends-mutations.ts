@@ -27,7 +27,7 @@ export const sendFriendRequestForm = defineFormMutation(
 	},
 );
 
-/** Sends the user a friend request from the viewer (a user card, the feed), answering `true` once sent. */
+/** Sends the user a friend request from the viewer (a user card), answering `true` once sent. */
 export const sendFriendRequest = defineMutation(
 	id,
 	async (userId, { user }) => {

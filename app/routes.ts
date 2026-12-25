@@ -29,8 +29,6 @@ import {
 import * as changelogImageQueries from "./features/changelog/api/changelog-image-queries";
 import { changelogSearchParams } from "./features/changelog/changelog-search-params";
 import * as devErrorQueries from "./features/dev-tools/api/dev-error-queries";
-import * as feedQueries from "./features/feed/api/feed-queries";
-import { feedSearchParams } from "./features/feed/feed-search-params";
 import * as friendsQueries from "./features/friends/api/friends-queries";
 import * as frontPageQueries from "./features/front-page/api/front-page-queries";
 import * as helpdeskQueries from "./features/helpdesk/api/helpdesk-queries";
@@ -131,24 +129,6 @@ export const routes = [
 			void frontPageQueries.topLeaderboards();
 			void frontPageQueries.latestChangelog();
 			void frontPageQueries.ownWeaponPool();
-		},
-	}),
-	page({
-		id: "features/feed/routes/feed.$id",
-		path: "/feed/:id",
-		pattern: "/feed/:id",
-		module: lazyModule(() => import("./features/feed/routes/feed.$id.tsx")),
-		component: lazy(() => import("./features/feed/routes/feed.$id.tsx")),
-		preload: ({ params, location }) => {
-			const { viewAs, sharedBy, token } = feedSearchParams.parse(
-				new URLSearchParams(location.search),
-			);
-			void feedQueries.feedItem({
-				id: params.id as string,
-				viewAs,
-				sharedBy,
-				token,
-			});
 		},
 	}),
 	page({
@@ -2390,21 +2370,6 @@ export const routes = [
 					component: lazy(
 						() =>
 							import("./features/match-page-test/routes/match-page-test.tsx"),
-					),
-				}),
-			]
-		: []),
-	...(devOnly
-		? [
-				page({
-					id: "features/feed/routes/feed-sources",
-					path: "/feed-sources",
-					pattern: "/feed-sources",
-					module: lazyModule(
-						() => import("./features/feed/routes/feed-sources.tsx"),
-					),
-					component: lazy(
-						() => import("./features/feed/routes/feed-sources.tsx"),
 					),
 				}),
 			]

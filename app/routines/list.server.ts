@@ -18,7 +18,6 @@ import { EvictStaleRunningTournamentsRoutine } from "./evictStaleRunningTourname
 import { ExpireReadyChecksRoutine } from "./expireReadyChecks";
 import { FlushDailyCountersRoutine } from "./flushDailyCounters";
 import { HelpdeskRecapRoutine } from "./helpdeskRecap";
-import { IndexFeedEventsRoutine } from "./indexFeedEvents";
 import { LobbiesRoutine } from "./lobbies";
 import { NotifyCheckInStartRoutine } from "./notifyCheckInStart";
 import { NotifyLeagueMatchStartingSoonRoutine } from "./notifyLeagueMatchStartingSoon";
@@ -90,7 +89,6 @@ export const everyTwoMinutes = [
 	NotifyCheckInStartRoutine,
 	ExpireReadyChecksRoutine,
 	LobbiesRoutine,
-	IndexFeedEventsRoutine,
 	// last so a slow Twitch or YouTube holds none of the others back
 	SyncLiveStreamsRoutine,
 ];

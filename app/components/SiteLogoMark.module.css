@@ -1,4 +1,4 @@
-/* em-sized so the same tile scales from the feed's avatar slot down to the entry icons */
+/* em-sized so the same tile scales from the changelog image's header down to the entry icons */
 .logo {
 	width: 2.25em;
 }

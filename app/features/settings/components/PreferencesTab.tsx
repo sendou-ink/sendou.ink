@@ -13,20 +13,17 @@ import {
 import { SendouForm } from "~/form/SendouForm";
 import { useHydrated } from "~/hooks/useHydrated";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { useHasRole } from "~/modules/permissions/hooks";
 import { logger } from "~/utils/logger";
 import * as mutations from "../api/settings-mutations";
 import {
 	disableBuildAbilitySortingSchema,
 	disallowScrimPickupsFromUntrustedSchema,
-	newHomePageSchema,
 	spoilerFreeModeSchema,
 	voicePushToTalkSchema,
 } from "../settings-schemas";
 
 export function PreferencesTab() {
 	const user = useUser();
-	const isFeedTester = useHasRole("FEED_TESTER");
 
 	return (
 		<Show when={user()}>
@@ -83,19 +80,6 @@ export function PreferencesTab() {
 						>
 							{({ FormField }) => <FormField name="newValue" />}
 						</SendouForm>
-						{isFeedTester() ? (
-							<SendouForm
-								schema={newHomePageSchema}
-								mutation={mutations.updateNewHomePage}
-								defaultValues={{
-									newValue: loggedInUser().preferences.newHomePage ?? false,
-								}}
-								mode="autoSubmit"
-								fullWidth
-							>
-								{({ FormField }) => <FormField name="newValue" />}
-							</SendouForm>
-						) : null}
 					</div>
 				</div>
 			)}

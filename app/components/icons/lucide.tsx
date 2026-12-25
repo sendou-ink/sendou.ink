@@ -1618,23 +1618,6 @@ export const MessageSquare = createIcon({
 		],
 	],
 });
-export const MessageSquareHeart = createIcon({
-	name: "message-square-heart",
-	node: [
-		[
-			"path",
-			{
-				d: "M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z",
-			},
-		],
-		[
-			"path",
-			{
-				d: "M7.5 9.5c0 .687.265 1.383.697 1.844l3.009 3.264a1.14 1.14 0 0 0 .407.314 1 1 0 0 0 .783-.004 1.14 1.14 0 0 0 .398-.31l3.008-3.264A2.77 2.77 0 0 0 16.5 9.5 2.5 2.5 0 0 0 12 8a2.5 2.5 0 0 0-4.5 1.5",
-			},
-		],
-	],
-});
 export const Mic = createIcon({
 	name: "mic",
 	node: [
@@ -2199,14 +2182,6 @@ export const Shapes = createIcon({
 		["circle", { cx: "17.5", cy: "17.5", r: "3.5" }],
 	],
 });
-export const Share = createIcon({
-	name: "share",
-	node: [
-		["path", { d: "M12 2v13" }],
-		["path", { d: "m16 6-4-4-4 4" }],
-		["path", { d: "M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" }],
-	],
-});
 export const Share2 = createIcon({
 	name: "share-2",
 	node: [
@@ -2590,18 +2565,6 @@ export const Target = createIcon({
 		["circle", { cx: "12", cy: "12", r: "10" }],
 		["circle", { cx: "12", cy: "12", r: "6" }],
 		["circle", { cx: "12", cy: "12", r: "2" }],
-	],
-});
-export const ThumbsUp = createIcon({
-	name: "thumbs-up",
-	node: [
-		[
-			"path",
-			{
-				d: "M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z",
-			},
-		],
-		["path", { d: "M7 10v12" }],
 	],
 });
 export const Trash = createIcon({

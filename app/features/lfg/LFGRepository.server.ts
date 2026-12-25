@@ -215,7 +215,7 @@ export function deleteTeamPostsByAuthorId(
 }
 
 /** Whether the team member is one the `LFGPost` in scope shows: the picked ones, or all of them when none were picked. */
-export function isShownTeamMember(userId: Expression<number>) {
+function isShownTeamMember(userId: Expression<number>) {
 	return sql<SqlBool>`("LFGPost"."teamMemberIds" is null or ${userId} in (select "value" from json_each("LFGPost"."teamMemberIds")))`;
 }
 

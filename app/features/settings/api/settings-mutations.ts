@@ -35,7 +35,6 @@ import {
 	defineMutation,
 	fieldErrors,
 } from "~/form/mutation.server";
-import { requireRole } from "~/modules/permissions/guards.server";
 import { isSupporter } from "~/modules/permissions/utils";
 import { errorToast, errorToastIfFalsy } from "~/utils/remix.server";
 import { id } from "~/utils/schema";
@@ -47,7 +46,6 @@ import {
 	customThemeSchema,
 	disableBuildAbilitySortingSchema,
 	disallowScrimPickupsFromUntrustedSchema,
-	newHomePageSchema,
 	renameChatEmoteSchema,
 	renameChatStickerSchema,
 	spoilerFreeModeSchema,
@@ -108,16 +106,6 @@ export const updateSpoilerFreeMode = defineFormMutation(
 export const updateVoicePushToTalk = defineFormMutation(
 	voicePushToTalkSchema,
 	({ newValue }) => updatePreferences({ voicePushToTalk: newValue }),
-);
-
-/** Saves whether the viewer's front page is the feed. For feed testers only. */
-export const updateNewHomePage = defineFormMutation(
-	newHomePageSchema,
-	({ newValue }) => {
-		requireRole("FEED_TESTER");
-
-		return updatePreferences({ newHomePage: newValue });
-	},
 );
 
 /** Saves how times are shown to the viewer, 12 or 24 hour clock or by their locale. */
