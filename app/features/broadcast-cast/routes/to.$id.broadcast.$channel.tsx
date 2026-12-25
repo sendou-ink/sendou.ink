@@ -282,8 +282,12 @@ function BroadcastDashboard() {
 	const [selectedItemId, setSelectedItemId] = createSignal<number | null>(null);
 	const staged = () => Producer.stagedItems(state());
 	// an item gone on air leaves the staged one selected
-	const selected = () =>
-		staged().find((item) => item.id === selectedItemId()) ?? state().next;
+	const selected = createMemo<CastProducerState>((previous) => {
+		const isBeingQueued = (selectedItemId() ?? 0) > state().lastItemId;
+		const shownItemId = isBeingQueued ? previous?.id : selectedItemId();
+
+		return staged().find((item) => item.id === shownItemId) ?? state().next;
+	});
 	const take = () => CastTake.status({ state: state(), now: now() });
 	// what the dashboard shows may not be what is on air, so nothing is put on air from it
 	const canControl = () => isConnected() && !isOutdated();

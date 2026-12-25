@@ -209,6 +209,24 @@ export class BroadcastDashboardPage {
 		);
 	}
 
+	/** Adds a scene to the queue, its answer held back until the returned function is called. */
+	async queueSceneUnanswered() {
+		const isAction = (url: URL) => url.pathname.startsWith("/_server/");
+		const released = Promise.withResolvers<void>();
+		await this.page.route(isAction, async (route) => {
+			if (route.request().method() === "POST") await released.promise;
+			await route.continue();
+		});
+		const requested = this.page.waitForRequest(
+			(request) =>
+				request.method() === "POST" && isAction(new URL(request.url())),
+		);
+		await this.page.getByTestId("broadcast-queue-add").click();
+		await requested;
+
+		return () => released.resolve();
+	}
+
 	/** Selects a staged item for the scene editor. */
 	selectQueueItem(idx: number) {
 		return this.queueItem(idx).click();
