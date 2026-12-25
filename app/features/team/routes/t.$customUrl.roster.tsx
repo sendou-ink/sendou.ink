@@ -1,4 +1,5 @@
 import type { RouteProps } from "@solidjs/router";
+import { defineFileRoute } from "@solidjs/router/fs";
 import { type Accessor, createMemo, Show } from "solid-js";
 import { Alert } from "~/components/Alert";
 import { Avatar } from "~/components/Avatar";
@@ -20,6 +21,10 @@ import * as mutations from "../api/team-mutations";
 import * as queries from "../api/team-queries";
 import { CUSTOM_ROLE_VALUE, updateRosterSchema } from "../team-schemas";
 import { isTeamFull } from "../team-utils";
+
+export const route = defineFileRoute("/t/:customUrl/roster", {
+	preload: ({ params }) => void queries.teamRoster(params.customUrl),
+});
 
 type RosterData = Awaited<ReturnType<typeof queries.teamRoster>>;
 

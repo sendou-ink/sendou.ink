@@ -11,7 +11,7 @@ import { INAPPROPRIATE_NICKNAME_CATEGORY } from "../user-report-constants";
 import { reportUserSchema } from "../user-report-schemas";
 import styles from "./ReportUserDialog.module.css";
 
-const SENDOUQ_MATCH_ROUTE_ID = "features/sendouq-match/routes/q.match.$id";
+const SENDOUQ_MATCH_ROUTE_ID = "features/sendouq-match/routes/q_.match.$id";
 
 type ReportFormFieldComponent = FormRenderProps<
 	typeof reportUserSchema.entries

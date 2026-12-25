@@ -1,3 +1,4 @@
+import { defineFileRoute } from "@solidjs/router/fs";
 import { createMemo, Show } from "solid-js";
 import { Alert } from "~/components/Alert";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
@@ -20,6 +21,15 @@ import * as queries from "../api/tournament-queries";
 import { tournamentJoinSearchParams } from "../tournament-search-params";
 import { validateCanJoinTeam } from "../tournament-utils";
 import styles from "./to.$id.join.module.css";
+
+export const route = defineFileRoute("/to/:id/join", {
+	preload: ({ location }) => {
+		void queries.tournamentJoinTeam(
+			tournamentJoinSearchParams.parse(new URLSearchParams(location.search))
+				.code,
+		);
+	},
+});
 
 export default function JoinTeamPage() {
 	const { t } = useTranslation(["tournament", "common"]);

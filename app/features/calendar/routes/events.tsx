@@ -1,3 +1,4 @@
+import { defineFileRoute } from "@solidjs/router/fs";
 import { createMemo, Show } from "solid-js";
 import { EmptyState } from "~/components/EmptyState";
 import { EventsList } from "~/components/EventsList";
@@ -31,6 +32,14 @@ import {
 } from "../calendar-search-params";
 import { eventsIcalFeed } from "../calendar-urls";
 import styles from "./events.module.css";
+
+export const route = defineFileRoute("/events", {
+	preload: () => {
+		void queries.userEvents();
+		void queries.calendarFeedToken();
+		void scheduleQueries.mySchedule();
+	},
+});
 
 export const handle: SendouRouteHandle = {
 	i18n: ["calendar", "schedule"],

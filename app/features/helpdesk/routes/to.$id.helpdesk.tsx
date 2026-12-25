@@ -1,4 +1,5 @@
 import type { RouteProps } from "@solidjs/router";
+import { defineFileRoute } from "@solidjs/router/fs";
 import { For, Match, Switch } from "solid-js";
 import { EmptyState } from "~/components/EmptyState";
 import { LinkButton } from "~/components/elements/Button";
@@ -21,6 +22,23 @@ import { tournamentHelpdeskInboxChannel } from "../helpdesk-constants";
 import { helpdeskInboxSearchParams } from "../helpdesk-search-params";
 import { tournamentHelpdeskNewPage } from "../helpdesk-urls";
 import styles from "./to.$id.helpdesk.module.css";
+
+export const route = defineFileRoute("/to/:id/helpdesk", {
+	preload: ({ params, location }) => {
+		void queries.tournamentHelpdeskInbox(
+			params.id,
+			helpdeskInboxSearchParams.parse(new URLSearchParams(location.search)),
+		);
+	},
+	info: {
+		chatRooms: (params, location) =>
+			queries.tournamentHelpdeskChatRooms(
+				params.id,
+				helpdeskInboxSearchParams.parse(new URLSearchParams(location.search))
+					.post,
+			),
+	},
+});
 
 export const handle: SendouRouteHandle = {
 	i18n: ["helpdesk"],

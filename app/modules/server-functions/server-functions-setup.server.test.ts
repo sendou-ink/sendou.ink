@@ -19,7 +19,7 @@ vi.mock("@solidjs/router/server", () => ({
 	createFlightDataCollector: () => async () => collected.current,
 }));
 
-vi.mock("~/routes", () => ({ routes: [] }));
+vi.mock("~/modules/page-routes/file-routes", () => ({ routes: [] }));
 
 const { collectFlightData } = vi.mocked(configureServerFunctionsServer).mock
 	.calls[0][0] as { collectFlightData: (...args: unknown[]) => unknown };

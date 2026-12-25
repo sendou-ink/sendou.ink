@@ -141,6 +141,7 @@
 		"astro": "7.4.14",
 		"cross-env": "10.1.0",
 		"emojibase-data": "18.0.0",
+		"filesystem-routing": "0.5.0",
 		"knip": "6.55.0",
 		"magic-string": "1.4.5",
 		"mermaid": "12.4.1",

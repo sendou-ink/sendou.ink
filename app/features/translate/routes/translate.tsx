@@ -1,3 +1,4 @@
+import { defineFileRoute } from "@solidjs/router/fs";
 import { createMemo, For } from "solid-js";
 import { Main } from "~/components/Main";
 import { useMetaTags } from "~/hooks/useMetaTags";
@@ -6,6 +7,10 @@ import { translatePage } from "~/utils/urls";
 import * as queries from "../api/translate-queries";
 import { TranslationProgressBar } from "../components/TranslationProgressBar";
 import styles from "./translate.module.css";
+
+export const route = defineFileRoute("/translate", {
+	preload: () => void queries.translatableLanguages(),
+});
 
 export default function TranslatePage() {
 	const translatable = createMemo(() => queries.translatableLanguages());

@@ -1,3 +1,4 @@
+import { defineFileRoute } from "@solidjs/router/fs";
 import { createMemo } from "solid-js";
 import { TierImage } from "~/components/Image";
 import { Main } from "~/components/Main";
@@ -11,6 +12,12 @@ import { useTranslation } from "~/modules/i18n/useTranslation";
 import { ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import * as queries from "../api/q-queries";
+
+export const route = defineFileRoute("/tiers", {
+	preload: () => {
+		void queries.sqTiers();
+	},
+});
 
 export const handle: SendouRouteHandle = {
 	i18n: ["q"],

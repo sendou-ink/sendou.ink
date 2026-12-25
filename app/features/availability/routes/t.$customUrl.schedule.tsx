@@ -1,5 +1,6 @@
 import { tz } from "@date-fns/tz";
 import type { RouteProps } from "@solidjs/router";
+import { defineFileRoute } from "@solidjs/router/fs";
 import { isSameDay } from "date-fns";
 import * as R from "remeda";
 import { createMemo, createSignal, For, Show } from "solid-js";
@@ -55,6 +56,10 @@ import { ScheduleDayCell } from "../components/ScheduleDayCell";
 import { ScheduleHeatmap } from "../components/ScheduleHeatmap";
 import { WeekToggle } from "../components/WeekToggle";
 import styles from "./t.$customUrl.schedule.module.css";
+
+export const route = defineFileRoute("/t/:customUrl/schedule", {
+	preload: ({ params }) => void queries.teamSchedule(params.customUrl),
+});
 
 export const handle: SendouRouteHandle = {
 	i18n: ["schedule"],

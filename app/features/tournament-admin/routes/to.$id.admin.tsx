@@ -1,4 +1,5 @@
 import { useLocation } from "@solidjs/router";
+import { defineFileRoute } from "@solidjs/router/fs";
 import type { JSX } from "@solidjs/web";
 import { Show } from "solid-js";
 import { Catcher } from "~/components/Catcher";
@@ -34,6 +35,10 @@ import { useTranslation } from "~/modules/i18n/useTranslation";
 import { RouteErrorBoundary } from "~/modules/page-routes/matches";
 import { tournamentAdminPage } from "~/utils/urls";
 import styles from "./to.$id.admin.module.css";
+
+export const route = defineFileRoute("/to/:id/admin", {
+	info: { standalone: true },
+});
 
 type AdminTab =
 	| "teams"

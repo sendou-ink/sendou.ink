@@ -1,3 +1,4 @@
+import { defineFileRoute } from "@solidjs/router/fs";
 import { createMemo } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import {
@@ -34,6 +35,14 @@ import { ThemeTab } from "../components/ThemeTab";
 import type { SettingsTabSlug } from "../settings-constants";
 import { settingsSearchParams } from "../settings-search-params";
 import { defaultTab, resolveActiveTab } from "../settings-utils";
+
+export const route = defineFileRoute("/settings", {
+	preload: () => {
+		void queries.matchProfile();
+		void queries.ownChatImages();
+		void queries.translationProgress();
+	},
+});
 
 export const handle: SendouRouteHandle = {
 	i18n: ["settings", "user"],

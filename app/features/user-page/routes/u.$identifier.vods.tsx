@@ -1,4 +1,5 @@
 import type { RouteProps } from "@solidjs/router";
+import { defineFileRoute } from "@solidjs/router/fs";
 import { createMemo, For } from "solid-js";
 import { EmptyState } from "~/components/EmptyState";
 import { Pagination } from "~/components/Pagination";
@@ -14,6 +15,15 @@ import type { SendouRouteHandle } from "~/utils/remix.server";
 import * as queries from "../api/user-page-queries";
 import { SubPageHeader } from "../components/SubPageHeader";
 import { useUserPageLayoutData } from "../user-page-hooks";
+
+export const route = defineFileRoute("/u/:identifier/vods", {
+	preload: ({ params, location }) => {
+		void queries.userVods(
+			params.identifier,
+			userVodsSearchParams.parse(new URLSearchParams(location.search)),
+		);
+	},
+});
 
 export const handle: SendouRouteHandle = {
 	i18n: ["vods"],

@@ -3,6 +3,7 @@
  * method it answers, named after it: `export const GET = async ({ params }: HandlerArgs) => …`. One reading a body
  * is defined with {@link defineHandler}. Returns and throws are answers alike, see {@link responseOf}.
  */
+import type { StartMiddleware } from "@solidjs/vite-plugin";
 import * as v from "valibot";
 import {
 	DEFAULT_MAX_BODY_BYTES,
@@ -27,7 +28,10 @@ export type Handler = (args: HandlerArgs) => unknown;
 /** The exports of a resource route's module that answer requests. */
 export type ResourceRouteModule = Partial<
 	Record<"GET" | "POST" | "PUT" | "PATCH" | "DELETE", Handler>
->;
+> & {
+	/** Runs around the handlers, the first outermost. */
+	middleware?: StartMiddleware[];
+};
 
 type HandlerInputs<
 	TParams extends AnySyncSchema | undefined,

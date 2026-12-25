@@ -1,3 +1,4 @@
+import { defineFileRoute } from "@solidjs/router/fs";
 import { createMemo, Show } from "solid-js";
 import { Alert } from "~/components/Alert";
 import { Main } from "~/components/Main";
@@ -9,6 +10,10 @@ import { NEW_TEAM_PAGE, navIconUrl } from "~/utils/urls";
 import * as mutations from "../api/team-mutations";
 import * as queries from "../api/team-queries";
 import { createTeamSchema } from "../team-schemas";
+
+export const route = defineFileRoute("/t/new", {
+	preload: () => void queries.newTeam(),
+});
 
 export const handle: SendouRouteHandle = {
 	i18n: ["team", "forms"],

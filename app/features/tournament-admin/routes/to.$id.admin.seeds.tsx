@@ -1,4 +1,5 @@
 import { type RouteProps, useIsRouting } from "@solidjs/router";
+import { defineFileRoute } from "@solidjs/router/fs";
 import type { JSX } from "@solidjs/web";
 import * as R from "remeda";
 import { createMemo, createSignal, For, Show } from "solid-js";
@@ -30,6 +31,10 @@ import * as mutations from "../api/tournament-admin-mutations";
 import * as queries from "../api/tournament-admin-queries";
 import { createVerticalSort } from "../vertical-sort";
 import styles from "./to.$id.admin.seeds.module.css";
+
+export const route = defineFileRoute("/to/:id/admin/seeds", {
+	preload: ({ params }) => void queries.tournamentAdminSeeds(params.id),
+});
 
 export const handle: SendouRouteHandle = {
 	i18n: ["user", "q"],

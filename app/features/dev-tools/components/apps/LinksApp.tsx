@@ -49,7 +49,7 @@ function LinksApp() {
 
 			<SendouSection title="Dev only pages">
 				<p class="text-xs text-lighter">
-					Registered in the dev only part of <code>routes.ts</code>
+					Route files whose name ends with <code>.dev</code>
 				</p>
 				<div class="stack horizontal sm flex-wrap">
 					{DEV_ONLY_PAGES.map((page) => (

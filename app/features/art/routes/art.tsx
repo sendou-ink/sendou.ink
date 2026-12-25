@@ -1,3 +1,4 @@
+import { defineFileRoute } from "@solidjs/router/fs";
 import { createMemo, createSignal, createUniqueId, For } from "solid-js";
 import { EmptyState } from "~/components/EmptyState";
 import { SendouButton } from "~/components/elements/Button";
@@ -27,6 +28,13 @@ import * as queries from "../api/art-queries";
 import { ART_TABS, artSearchParams } from "../art-search-params";
 import { ArtGridPage } from "../components/ArtGrid";
 import { TagSelect } from "../components/TagSelect";
+
+export const route = defineFileRoute("/art", {
+	preload: ({ location }) =>
+		void queries.artListing(
+			artSearchParams.parse(new URLSearchParams(location.search)),
+		),
+});
 
 export const handle: SendouRouteHandle = {
 	i18n: ["art"],

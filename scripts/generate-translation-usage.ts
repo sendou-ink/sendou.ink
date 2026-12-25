@@ -19,7 +19,6 @@ const APP = path.join(ROOT, "app");
 const OUTPUT_PATH = path.join(ROOT, "translation-usage.json");
 const ENGLISH_LOCALES_PATH = path.join(ROOT, "locales", "en");
 const ROOT_MODULE = "App.tsx";
-const ROUTES_MODULE = "routes.ts";
 const DEFAULT_NAMESPACE = "common";
 // keyed by in-game ids that are listed in app/modules/in-game-lists and translated as t(`game-badges:${id}`)
 const GAME_DATA_NAMESPACES = ["game-badges"];
@@ -61,7 +60,7 @@ const routes = appRoutes().map((route) => ({
 		.join("/"),
 	path: route.path,
 }));
-const siteWideFiles = reachableFrom(ROOT_MODULE, ROUTES_MODULE);
+const siteWideFiles = reachableFrom(ROOT_MODULE);
 // a layout route and its index route share a path
 const routePaths = [...new Set(routes.map((route) => route.path))];
 const routesByFile = new Map<string, Set<number>>();

@@ -99,7 +99,7 @@ node .claude/skills/polish/scripts/crawl.mjs --as=anon       # a logged out visi
 node .claude/skills/polish/scripts/crawl.mjs --as=regular    # a user without roles: manifest-regular.json
 ```
 
-Follows links from the front page, keeps two URLs per route of `app/routes.ts` plus every seeded page (content stress, states), then tries the routes nothing linked to with params borrowed from a found sibling. Prints the routes it could not reach: those need a state in `states.ts`, a stress target, or a manual look. A guessed page behind a per-object permission answers 403 and is listed as a failed link: give it a target with the right `viewerId`. `--include-admin` adds `/admin`, `--as=<user id>` is anyone else.
+Follows links from the front page, keeps two URLs per page route plus every seeded page (content stress, states), then tries the routes nothing linked to with params borrowed from a found sibling. Prints the routes it could not reach: those need a state in `states.ts`, a stress target, or a manual look. A guessed page behind a per-object permission answers 403 and is listed as a failed link: give it a target with the right `viewerId`. `--include-admin` adds `/admin`, `--as=<user id>` is anyone else.
 
 Most visitors are logged out or have no roles: a whole-site audit sweeps all three (`sweep.mjs --as=admin,anon,regular`). A page seen by several viewers is still one finding.
 

@@ -1,3 +1,4 @@
+import { defineFileRoute } from "@solidjs/router/fs";
 import type { JSX } from "@solidjs/web";
 import { createMemo, createSignal, For } from "solid-js";
 import { Badge } from "~/components/Badge";
@@ -19,6 +20,11 @@ import {
 import * as queries from "../api/badge-queries";
 import * as BadgeListing from "../core/BadgeListing";
 import styles from "./badges.module.css";
+
+export const route = defineFileRoute("/badges", {
+	preload: () => void queries.badges(),
+	info: { standalone: true },
+});
 
 export const handle: SendouRouteHandle = {
 	i18n: "badges",

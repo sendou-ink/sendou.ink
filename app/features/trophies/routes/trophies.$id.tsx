@@ -1,4 +1,5 @@
 import type { RouteProps } from "@solidjs/router";
+import { defineFileRoute } from "@solidjs/router/fs";
 import * as R from "remeda";
 import { createMemo, For, Show } from "solid-js";
 import { Divider } from "~/components/Divider";
@@ -13,6 +14,10 @@ import { TrophyShowcase } from "../components/TrophyShowcase";
 import { TrophyTournamentHistory } from "../components/TrophyTournamentHistory";
 import * as XpTrophy from "../core/XpTrophy";
 import styles from "./trophies.$id.module.css";
+
+export const route = defineFileRoute("/trophies/:id", {
+	preload: ({ params }) => void queries.trophyDetails(params.id),
+});
 
 export default function TrophyDetailsPage(props: RouteProps<"/trophies/:id">) {
 	const { t } = useTranslation(["trophies", "common"]);

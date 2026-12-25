@@ -60,8 +60,6 @@ sendou.ink/
 │   ├── App.tsx -- The router and the root layout: HTML document, context providers, toasts
 │   ├── client-setup.ts -- Runs in the browser before hydration
 │   ├── middleware.server.ts -- Middleware every request goes through
-│   ├── resource-routes.server.ts -- Resource routes and page route middleware
-│   ├── routes.ts -- Route table
 │   ├── server-render-setup.server.tsx -- Runs before each server render (i18n, route modules)
 │   └── server-setup.server.ts -- Runs once per server start (cron routines, shutdown)
 ├── docs/ -- Documentation to developers and users
@@ -85,7 +83,7 @@ You should aim to colocate code that "changes together" as much as possible. Fea
 - **components/**: Components
 - **core/**: "Core logic" meaning modules (see below) or other logic that is not typically rendering components or calling database
 - **data/**: Static generated data (e.g. JSON dumps of in-game values)
-- **routes/**: Route modules (default export the page component, `handle`); resource route modules (a handler per HTTP method: `GET`, `POST`…)
+- **routes/**: Route files, whose name is their URL (see "Route files" below)
 - **FeatureRepository.server.ts**: Database queries & mappers (see `repositories.md`)
 - **feature-constants.ts**: Constant values
 - **feature-hooks.ts**: Hooks
@@ -99,9 +97,32 @@ You should aim to colocate code that "changes together" as much as possible. Fea
 - **Component.module.css**: CSS module matching the component file of the same root name
 - **README.md**: Overview of the feature, shown on its page of the docs site (see `living-docs.md`)
 
-:::note
-We are not using file-based routing. A new page route needs a `page()` entry in `routes.ts`, whose `preload` starts the queries the page reads (see [solid.md](/dev/solid/#data-and-mutations)).
-:::
+### Route files
+
+Routing is file based: every file in a feature's `routes/` folder is a route, its name (not its feature) the URL. The naming is the flat one of `filesystem-routing`, the package behind Solid's file routes, pointed at the feature folders by `vite-file-routes.ts`:
+
+| File name | URL | |
+| --- | --- | --- |
+| `vods.tsx` | `/vods` | |
+| `to.$id.teams.tsx` | `/to/:id/teams` | `.` separates segments, `$id` is a param. Rendered inside the layout `to.$id.tsx` (its `props.children`) |
+| `to.$id.registration.($tid).tsx` | `/to/:id/registration/:tid?` | An optional param |
+| `to.$id._index.tsx` | `/to/:id` | The page a layout shows at its own URL. Without one (or `standalone`) that URL is a 404 |
+| `vods_.$id.tsx` | `/vods/:id` | A trailing `_` leaves the layout of that segment: `vods.tsx` is a page of its own, not a layout around this one |
+| `to.$id.admin._teams.tsx` | | A leading `_` adds no segment: a layout shared by `to.$id.admin._teams.*.tsx` |
+| `calendar[.]ics.ts` | `/calendar.ics` | `[.]` is a dot of the URL |
+| `admin_.og-images.dev.tsx`, `dev.*.ts` | `/admin/og-images` | Dev only: a name ending with `.dev` (not part of the URL) or starting with `dev.` is left out of production builds |
+
+A page route file exports:
+
+- `default`: the page component, rendering `props.children` if it is a layout
+- `route`: what the router needs before the page's code is loaded, `defineFileRoute("/vods/:id", { preload, info })` of `@solidjs/router/fs`. The pattern types `params` and is checked by a test to be the file's own. `preload` starts the queries the page reads, `info` takes `chatRooms`, `customTheme`, `standalone` and `bare` (`~/modules/page-routes/page`). Left out when there is neither
+- `handle`: translation namespaces, breadcrumb
+- `ErrorBoundary`: shows what the page or one below it throws
+- `middleware`: runs around the server render of the page and of those below it
+
+A resource route file (`.ts`) exports a handler per HTTP method it answers (`GET`, `POST`…), and `middleware` if it needs any.
+
+The router loads a route file as a module of its own, so another file importing it gets a second instance of it. State they are to share, such as a context a layout provides to the pages below it, goes in a file of the feature (`translate-context.ts`).
 
 ### Feature modules
 
@@ -268,7 +289,7 @@ There is a single `ChatProvider` mounted near the root, glue over the framework-
 Two things drive which rooms the client cares about:
 
 1) **The user's own rooms.** Every room the user participates in, resolved from the owning entity (SendouQ group/match, tournament match/team, scrim). The `chatRoomList` root query serves the list with the page and `GET /api/chat/rooms` refetches it on events and reconnects. These show up in the chat list regardless of which page the user is on.
-2) **Route-exposed `chatRooms`.** A `page()` entry can name a query answering `RouteChatRoom[]` as its `chatRooms`, built with `RouteChatRooms.resolve()` so the page arrives with each room as the sidebar lists it and, for rooms opening on arrival, its latest messages (no fetch after mount, no content shift). The provider finds it through `useMatches()` and surfaces those rooms for the duration of the route being active — used for rooms the user is viewing but is not a participant of (e.g. a tournament match chat viewed by a TO). An `autoOpen` room is opened for the viewer, the rest are only listed in the chat sidebar (e.g. the private group chats of a SendouQ match, which staff may read but not post in). The query decides who gets which rooms; the helper drops any the user may not view.
+2) **Route-exposed `chatRooms`.** A page's `route` export can name a query answering `RouteChatRoom[]` as its `chatRooms`, built with `RouteChatRooms.resolve()` so the page arrives with each room as the sidebar lists it and, for rooms opening on arrival, its latest messages (no fetch after mount, no content shift). The provider finds it through `useMatches()` and surfaces those rooms for the duration of the route being active — used for rooms the user is viewing but is not a participant of (e.g. a tournament match chat viewed by a TO). An `autoOpen` room is opened for the viewer, the rest are only listed in the chat sidebar (e.g. the private group chats of a SendouQ match, which staff may read but not post in). The query decides who gets which rooms; the helper drops any the user may not view.
 
 Example query:
 

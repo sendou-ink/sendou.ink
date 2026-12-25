@@ -1,4 +1,5 @@
 import type { RouteProps } from "@solidjs/router";
+import { defineFileRoute } from "@solidjs/router/fs";
 import { createMemo } from "solid-js";
 import { Alert } from "~/components/Alert";
 import { Avatar } from "~/components/Avatar";
@@ -17,6 +18,15 @@ import { ResultsFiltersBar } from "../components/ResultsFiltersBar";
 import { SubPageHeader } from "../components/SubPageHeader";
 import { useUserPageLayoutData } from "../user-page-hooks";
 import { userResultsSearchParams } from "../user-page-search-params";
+
+export const route = defineFileRoute("/u/:identifier/results", {
+	preload: ({ params, location }) => {
+		void queries.userResults(
+			params.identifier,
+			userResultsSearchParams.parse(new URLSearchParams(location.search)),
+		);
+	},
+});
 
 export default function UserResultsPage(
 	props: RouteProps<"/u/:identifier/results">,

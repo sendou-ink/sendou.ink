@@ -28,7 +28,7 @@ import {
 import { invariant } from "~/utils/invariant";
 import { callHandler, readQuery, withUserId } from "~/utils/Test";
 import * as StoredMatches from "../core/StoredMatches.server";
-import { POST } from "../routes/scanner-ingest";
+import { POST } from "../routes/ingest";
 import type { IngestResponse } from "../scanner-ingest-schemas";
 
 /** In-game names of the SendouQ world's alpha group, in member order. */

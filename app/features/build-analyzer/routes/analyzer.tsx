@@ -1,3 +1,4 @@
+import { defineFileRoute } from "@solidjs/router/fs";
 import type { JSX } from "@solidjs/web";
 import * as R from "remeda";
 import { type ComponentProps, createMemo, For, Show } from "solid-js";
@@ -111,6 +112,13 @@ import {
 import { buildStats } from "../core/stats";
 import { buildIsEmpty, damageIsSubWeaponDamage } from "../core/utils";
 import styles from "./analyzer.module.css";
+
+export const route = defineFileRoute("/analyzer", {
+	preload: () => {
+		void weaponLandingQueries.weaponsWithKit();
+		void weaponLandingQueries.ownPoolWeaponIds();
+	},
+});
 
 export const handle: SendouRouteHandle = {
 	i18n: ["weapons", "analyzer", "builds"],

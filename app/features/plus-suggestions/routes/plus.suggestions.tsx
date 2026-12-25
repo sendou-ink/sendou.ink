@@ -1,3 +1,4 @@
+import { defineFileRoute } from "@solidjs/router/fs";
 import type { JSX } from "@solidjs/web";
 import { createMemo, For, Show } from "solid-js";
 import { Alert } from "~/components/Alert";
@@ -46,6 +47,15 @@ import {
 	canSuggestNewUser,
 } from "../plus-suggestions-utils";
 import styles from "./plus.suggestions.module.css";
+
+export const route = defineFileRoute("/plus/suggestions", {
+	preload: ({ location }) =>
+		void queries.plusSuggestions(
+			plusSuggestionsSearchParams.parse(new URLSearchParams(location.search))
+				.tier,
+		),
+	info: { standalone: true },
+});
 
 type PlusSuggestionsData = Awaited<ReturnType<typeof queries.plusSuggestions>>;
 

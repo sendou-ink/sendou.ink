@@ -1,3 +1,4 @@
+import { defineFileRoute } from "@solidjs/router/fs";
 import { createMemo, For, Show } from "solid-js";
 import { EmptyState } from "~/components/EmptyState";
 import {
@@ -26,6 +27,13 @@ import * as queries from "../api/vod-queries";
 import { VodListing, VodListingList } from "../components/VodListing";
 import { videoMatchTypes } from "../vods-constants";
 import { vodsSearchParams } from "../vods-search-params";
+
+export const route = defineFileRoute("/vods", {
+	preload: ({ location }) =>
+		void queries.vods(
+			vodsSearchParams.parse(new URLSearchParams(location.search)),
+		),
+});
 
 export const handle: SendouRouteHandle = {
 	i18n: ["vods"],

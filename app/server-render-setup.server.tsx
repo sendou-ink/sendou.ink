@@ -6,9 +6,9 @@ import { loadAllDateFnsLocales } from "~/utils/dates";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import "./modules/i18n/request-locals";
 import { routerContextOf } from "./modules/middleware/start-middleware.server";
+import { routes } from "./modules/page-routes/file-routes";
 import type { RouteModule } from "./modules/page-routes/page";
 import { plainJsonHydrationPlugin } from "./modules/server-functions/plain-json.server";
-import { routes } from "./routes";
 import { matchPattern } from "./utils/route-patterns";
 
 const dateFnsLocalesLoaded = loadAllDateFnsLocales();

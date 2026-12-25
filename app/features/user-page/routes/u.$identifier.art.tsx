@@ -1,4 +1,5 @@
 import type { RouteProps } from "@solidjs/router";
+import { defineFileRoute } from "@solidjs/router/fs";
 import { createMemo, For } from "solid-js";
 import { EmptyState } from "~/components/EmptyState";
 import { ArtGrid } from "~/features/art/components/ArtGrid";
@@ -10,6 +11,12 @@ import * as queries from "../api/user-page-queries";
 import { SubPageHeader } from "../components/SubPageHeader";
 import { useUserPageLayoutData } from "../user-page-hooks";
 import { userArtSearchParams } from "../user-page-search-params";
+
+export const route = defineFileRoute("/u/:identifier/art", {
+	preload: ({ params }) => {
+		void queries.userArt(params.identifier);
+	},
+});
 
 export const handle: SendouRouteHandle = {
 	i18n: ["art"],

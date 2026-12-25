@@ -1,4 +1,5 @@
 import type { RouteProps } from "@solidjs/router";
+import { defineFileRoute } from "@solidjs/router/fs";
 import type { JSX } from "@solidjs/web";
 import * as R from "remeda";
 import { createMemo, For } from "solid-js";
@@ -12,6 +13,14 @@ import { bskyUrl, navIconUrl, TEAM_SEARCH_PAGE, teamPage } from "~/utils/urls";
 import * as queries from "../api/team-queries";
 import { TeamContext, useTeamData } from "../team-hooks";
 import styles from "./t.$customUrl.module.css";
+
+export const route = defineFileRoute("/t/:customUrl", {
+	preload: ({ params }) => void queries.teamLayout(params.customUrl),
+	info: {
+		customTheme: (params) =>
+			queries.teamLayout(params.customUrl).then((data) => data.customTheme),
+	},
+});
 
 export const handle: SendouRouteHandle = {
 	i18n: ["team"],

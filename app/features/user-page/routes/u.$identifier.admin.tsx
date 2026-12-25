@@ -1,4 +1,5 @@
 import type { RouteProps } from "@solidjs/router";
+import { defineFileRoute } from "@solidjs/router/fs";
 import {
 	type Accessor,
 	createContext,
@@ -26,6 +27,12 @@ import * as mutations from "../api/user-page-mutations";
 import * as queries from "../api/user-page-queries";
 import { SubPageHeader } from "../components/SubPageHeader";
 import { useUserPageLayoutData } from "../user-page-hooks";
+
+export const route = defineFileRoute("/u/:identifier/admin", {
+	preload: ({ params }) => {
+		void queries.userAdminInfo(params.identifier);
+	},
+});
 
 type UserAdminInfo = Awaited<ReturnType<typeof queries.userAdminInfo>>;
 

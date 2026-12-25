@@ -1,4 +1,5 @@
 import type { RouteProps } from "@solidjs/router";
+import { defineFileRoute } from "@solidjs/router/fs";
 import { type Accessor, createMemo, Show } from "solid-js";
 import { CustomThemeSelector } from "~/components/CustomThemeSelector";
 import { Divider } from "~/components/Divider";
@@ -25,6 +26,10 @@ import {
 	updateTeamMapModePreferencesSchema,
 } from "../team-schemas";
 import styles from "./t.$customUrl.edit.module.css";
+
+export const route = defineFileRoute("/t/:customUrl/edit", {
+	preload: ({ params }) => void queries.teamEditForm(params.customUrl),
+});
 
 export const handle: SendouRouteHandle = {
 	i18n: ["settings"],

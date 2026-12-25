@@ -38,26 +38,21 @@ The code below is trimmed to what matters for the flow, follow the links for the
 
 ## 1. Route
 
-Routes are not file-based, every page route is a `page()` entry in [routes.ts](https://github.com/sendou-ink/sendou.ink/blob/main/app/routes.ts):
+Routes are file based: [scrims_.$id.tsx](https://github.com/sendou-ink/sendou.ink/blob/main/app/features/scrims/routes/scrims_.$id.tsx) is the page of `/scrims/:id` by its name (see [Route files](/dev/architecture/#route-files)). Its `route` export is what the router knows of the page before loading its code:
 
 ```ts
-page({
-	id: "features/scrims/routes/scrims.$id",
-	path: "/scrims/:id",
-	pattern: "/scrims/:id",
-	module: lazyModule(() => import("./features/scrims/routes/scrims.$id.tsx")),
-	component: lazy(() => import("./features/scrims/routes/scrims.$id.tsx")),
+export const route = defineFileRoute("/scrims/:id", {
 	preload: ({ params }) => {
-		void scrimMatchQueries.scrimMatch(params.id as string);
-		void scrimMatchQueries.scrimMapByMap(params.id as string);
+		void queries.scrimMatch(params.id);
+		void queries.scrimMapByMap(params.id);
 	},
-	chatRooms: (params) => scrimMatchQueries.scrimChatRooms(params.id),
-}),
+	info: { chatRooms: (params) => queries.scrimChatRooms(params.id) },
+});
 ```
 
-`page()` (`app/modules/page-routes/page.tsx`) turns it into a Solid router route: the lazily loaded route module as its component, and a `preload` the router calls on a document request, a navigation and a hovered link, starting the queries the page reads (`scrimMatchQueries` is `import * as` of [api/scrim-match-queries.ts](https://github.com/sendou-ink/sendou.ink/blob/main/app/features/scrims/api/scrim-match-queries.ts)). `chatRooms` names the chat room the page surfaces, which also matters for [revalidation](#8-revalidation).
+`app/modules/page-routes/file-routes.ts` turns the files into Solid router routes: the lazily loaded route module as the component, and a `preload` the router calls on a document request, a navigation and a hovered link, starting the queries the page reads (`queries` is `import * as` of [api/scrim-match-queries.ts](https://github.com/sendou-ink/sendou.ink/blob/main/app/features/scrims/api/scrim-match-queries.ts)). `chatRooms` names the chat room the page surfaces, which also matters for [revalidation](#8-revalidation).
 
-The route module ([scrims.$id.tsx](https://github.com/sendou-ink/sendou.ink/blob/main/app/features/scrims/routes/scrims.$id.tsx)) declares the translation namespaces the page needs in `handle` and default exports the page component, which reads the query the preload started and hands it to the components below:
+The same file declares the translation namespaces the page needs in `handle` and default exports the page component, which reads the query the preload started and hands it to the components below:
 
 ```tsx
 export const handle: SendouRouteHandle = {
@@ -110,8 +105,8 @@ Every request, a page load, a server function call or a resource route, goes fir
 - `pageViewMiddleware`: answers the browser's page view report, see below
 - `i18nMiddleware` and `compiledTranslationsMiddleware`: the language
 - `timezoneMiddleware`: the viewer's timezone cookie
-- `resourceRoutesMiddleware`: answers resource routes (the public API, `/sse`, auth callbacks, images), listed in [resource-routes.server.ts](https://github.com/sendou-ink/sendou.ink/blob/main/app/resource-routes.server.ts), with the handler their module exports for the request's method (`GET`, `POST`…), no page rendered
-- `pageRouteMiddleware`: runs the middleware the same file's `pageMiddleware` lists for the matched page route around its render
+- `resourceRoutesMiddleware`: answers resource routes (the public API, `/sse`, auth callbacks, images), with the handler their route file exports for the request's method (`GET`, `POST`…) inside the `middleware` it exports, no page rendered
+- `pageRouteMiddleware`: runs the `middleware` exported by the matched page's route file and its layouts around the render
 
 They resolve per request state once and keep it in an `AsyncLocalStorage`, which is why the code further down never passes the request around: `requireUser()` and `getUser()` take no arguments and `getViewerTimezone()` works anywhere on the server. A server function call's own URL is its endpoint's, so the browser sends the page it is made for along (the `Sendou-Page-Path` header) and the middleware sees the page's URL.
 
@@ -336,7 +331,7 @@ function broadcastRevalidate(post: ScrimPost) {
 }
 ```
 
-Every page subscribes to the channels of the rooms its route surfaces (`ChatProvider`, here the `chatRooms` of the `page()` entry), which is how both sides of this scrim, and only they, hear about it. On the event the page refreshes the queries it named with `useLiveQueries` after a random delay of up to 1.5s, so a busy channel doesn't make every client refetch at once, skipping the event in the browser tab whose mutation caused it (that mutation refreshed it already, the user's other tabs and devices do refetch). Broadcasts arriving while a mutation is in flight wait until it settles. See "Real time" in [architecture.md](/dev/architecture/#real-time) and [ChatSystemMessage.server.ts](https://github.com/sendou-ink/sendou.ink/blob/main/app/features/chat/ChatSystemMessage.server.ts).
+Every page subscribes to the channels of the rooms its route surfaces (`ChatProvider`, here the `chatRooms` of the `route` export), which is how both sides of this scrim, and only they, hear about it. On the event the page refreshes the queries it named with `useLiveQueries` after a random delay of up to 1.5s, so a busy channel doesn't make every client refetch at once, skipping the event in the browser tab whose mutation caused it (that mutation refreshed it already, the user's other tabs and devices do refetch). Broadcasts arriving while a mutation is in flight wait until it settles. See "Real time" in [architecture.md](/dev/architecture/#real-time) and [ChatSystemMessage.server.ts](https://github.com/sendou-ink/sendou.ink/blob/main/app/features/chat/ChatSystemMessage.server.ts).
 
 No event carries data. The server only says "something changed", the query stays the one place deciding what a page shows and who may see it.
 

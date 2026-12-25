@@ -1,4 +1,5 @@
 import type { RouteProps } from "@solidjs/router";
+import { defineFileRoute } from "@solidjs/router/fs";
 import { createMemo, Show } from "solid-js";
 import { FriendCodePopover } from "~/components/FriendCodePopover";
 import { AvatarAccessoryCard } from "~/features/avatar-accessory/components/AvatarAccessoryCard";
@@ -14,6 +15,12 @@ import { DiscordSyncCard } from "../components/DiscordSyncCard";
 import { SubPageHeader } from "../components/SubPageHeader";
 import { useUserPageLayoutData } from "../user-page-hooks";
 import { userEditProfileBaseSchema } from "../user-page-schemas";
+
+export const route = defineFileRoute("/u/:identifier/edit", {
+	preload: ({ params }) => {
+		void queries.userProfileForm(params.identifier);
+	},
+});
 
 export const handle: SendouRouteHandle = {
 	i18n: ["common", "user"],

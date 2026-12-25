@@ -1,4 +1,5 @@
 import { tz } from "@date-fns/tz";
+import { defineFileRoute } from "@solidjs/router/fs";
 import { format } from "date-fns";
 import * as R from "remeda";
 import { createMemo, createSignal, For, latest, Show } from "solid-js";
@@ -59,6 +60,16 @@ import {
 } from "../scrims-search-params";
 import type { LutiDiv, ScrimFilters, ScrimPost } from "../scrims-types";
 import styles from "./scrims.module.css";
+
+export const route = defineFileRoute("/scrims", {
+	preload: ({ location }) => {
+		const filters = scrimsFiltersSearchParams.parse(
+			new URLSearchParams(location.search),
+		);
+		void queries.scrimPosts(filters.associationId);
+		void queries.scrimFilters(filters);
+	},
+});
 
 export const handle: SendouRouteHandle = {
 	i18n: ["calendar", "schedule", "scrims", "user", "q"],

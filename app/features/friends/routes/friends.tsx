@@ -1,3 +1,4 @@
+import { defineFileRoute } from "@solidjs/router/fs";
 import {
 	type Accessor,
 	createContext,
@@ -35,6 +36,10 @@ import {
 	type ViewFilter,
 } from "../friends-search-params";
 import styles from "./friends.module.css";
+
+export const route = defineFileRoute("/friends", {
+	preload: () => void queries.friendsPage(),
+});
 
 const FriendsPageContext = createContext<Accessor<FriendsPageData>>();
 

@@ -1,3 +1,4 @@
+import { defineFileRoute } from "@solidjs/router/fs";
 import type { JSX } from "@solidjs/web";
 import { createMemo, createUniqueId, For, Show } from "solid-js";
 import { Alert } from "~/components/Alert";
@@ -22,6 +23,17 @@ import { SENDOU_INK_BASE_URL } from "~/utils/urls";
 import * as mutations from "../api/association-mutations";
 import * as queries from "../api/association-queries";
 import { associationsSearchParams } from "../associations-search-params";
+
+export const route = defineFileRoute("/associations", {
+	preload: ({ location }) => {
+		const { inviteCode } = associationsSearchParams.parse(
+			new URLSearchParams(location.search),
+		);
+		void queries.ownAssociations();
+		void queries.associationInvite(inviteCode);
+	},
+	info: { standalone: true },
+});
 
 export const handle: SendouRouteHandle = {
 	i18n: "scrims",

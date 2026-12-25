@@ -1,4 +1,5 @@
 import type { RouteProps } from "@solidjs/router";
+import { defineFileRoute } from "@solidjs/router/fs";
 import type { JSX } from "@solidjs/web";
 import { createMemo, For, Loading, Show } from "solid-js";
 import { Avatar } from "~/components/Avatar";
@@ -57,6 +58,15 @@ import { SubPageHeader } from "../components/SubPageHeader";
 import { useUserPageLayoutData } from "../user-page-hooks";
 import { userSeasonsSearchParams } from "../user-page-search-params";
 import styles from "./u.$identifier.seasons.module.css";
+
+export const route = defineFileRoute("/u/:identifier/seasons", {
+	preload: ({ params, location }) => {
+		void queries.userSeasons(
+			params.identifier,
+			userSeasonsSearchParams.parse(new URLSearchParams(location.search)),
+		);
+	},
+});
 
 export const handle: SendouRouteHandle = {
 	i18n: ["user", "calendar"],

@@ -1,4 +1,5 @@
 import type { RouteProps } from "@solidjs/router";
+import { defineFileRoute } from "@solidjs/router/fs";
 import {
 	type Accessor,
 	createContext,
@@ -31,6 +32,10 @@ import {
 import * as TrophyMacro from "../core/TrophyMacro";
 import { bracketProgressionLabel } from "../tournament-utils";
 import styles from "./to.$id.info.module.css";
+
+export const route = defineFileRoute("/to/:id/info", {
+	preload: ({ params }) => void queries.tournamentInfo(params.id),
+});
 
 const DESCRIPTION_OVERRIDES = { trophy: { component: TrophyMacroTrophy } };
 

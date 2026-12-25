@@ -1,4 +1,5 @@
 import type { RouteProps } from "@solidjs/router";
+import { defineFileRoute } from "@solidjs/router/fs";
 import type { JSX } from "@solidjs/web";
 import { differenceInDays } from "date-fns";
 import { createMemo, For, Match, Show, Switch } from "solid-js";
@@ -26,6 +27,10 @@ import {
 import * as queries from "../api/tournament-queries";
 import { TOURNAMENT } from "../tournament-constants";
 import styles from "./to.$id.results.module.css";
+
+export const route = defineFileRoute("/to/:id/results", {
+	preload: ({ params }) => void queries.tournamentResults(params.id),
+});
 
 type TournamentResultsData = Awaited<
 	ReturnType<typeof queries.tournamentResults>

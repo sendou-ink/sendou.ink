@@ -1,3 +1,4 @@
+import { defineFileRoute } from "@solidjs/router/fs";
 import type { JSX } from "@solidjs/web";
 import * as R from "remeda";
 import { createMemo, createSignal, For, Show } from "solid-js";
@@ -28,6 +29,14 @@ import {
 	useProgressiveRender,
 } from "../trophies-utils";
 import styles from "./trophies.module.css";
+
+export const route = defineFileRoute("/trophies", {
+	preload: () => {
+		void queries.trophies();
+		void queries.xpTrophies();
+	},
+	info: { standalone: true },
+});
 
 export const handle: SendouRouteHandle = {
 	i18n: "trophies",

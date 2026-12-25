@@ -50,6 +50,7 @@ const config = {
 		"!scripts/benchmark-db.ts!",
 		"!scripts/benchmark-db/**!",
 		"!vite-css-plugins.ts!",
+		"!vite-file-routes.ts!",
 		"!vite-i18n-plugin.ts!",
 		"!app/utils/test-render.tsx!",
 		"!docs/site/src/plugins/**!",

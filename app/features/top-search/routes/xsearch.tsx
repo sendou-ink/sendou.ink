@@ -1,3 +1,4 @@
+import { defineFileRoute } from "@solidjs/router/fs";
 import { createMemo, For } from "solid-js";
 import {
 	SendouChipRadio,
@@ -29,6 +30,15 @@ import { DivisionImage } from "../components/DivisionImage";
 import { LeaderboardPlacementsTable } from "../components/Placements";
 import { topSearchSearchParams } from "../top-search-search-params";
 import { type MonthYear, monthYearToSpan } from "../top-search-utils";
+
+export const route = defineFileRoute("/xsearch", {
+	preload: ({ location }) => {
+		void queries.topSearchMonthYears();
+		void queries.topSearchPlacements(
+			topSearchSearchParams.parse(new URLSearchParams(location.search)),
+		);
+	},
+});
 
 const DIVISIONS = ["WEST", "JPN"] as const;
 

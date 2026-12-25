@@ -1,6 +1,8 @@
+/// <reference types="filesystem-routing/types" />
+
+import manifest, { type FileRouteLazyRef } from "virtual:file-routes";
 import type { StartMiddleware } from "@solidjs/vite-plugin";
-import { resourceRoutes } from "~/resource-routes.server";
-import { resourcePatterns, routes } from "~/routes";
+import { resourcePatterns, routes } from "~/modules/page-routes/file-routes";
 import { logger } from "~/utils/logger";
 import { pagePatternsOf } from "~/utils/route-patterns";
 import {
@@ -14,10 +16,16 @@ const METHODS = new Set(["GET", "HEAD", "OPTIONS", ...WRITE_METHODS]);
 
 const pagePatterns = pagePatternsOf(routes);
 
+const resourceRouteRefs = new Map(
+	manifest
+		.filter((entry) => !entry.page)
+		.map((entry) => [entry.path, entry.$handlers as FileRouteLazyRef]),
+);
+
 /**
- * Answers requests to the resource routes of `resource-routes.server.ts` (the public API, `/sse`, auth callbacks,
- * images…) with the handler their module exports for the method, inside the route's own middleware. An error the
- * handler throws is logged and answered with a 500, which goes through that middleware too.
+ * Answers requests to the resource routes (the public API, `/sse`, auth callbacks, images…) with the handler their
+ * module exports for the method, inside the `middleware` it exports. An error the handler throws is logged and
+ * answered with a 500, which goes through that middleware too.
  */
 export const resourceRoutesMiddleware: StartMiddleware = async (
 	event,
@@ -30,8 +38,9 @@ export const resourceRoutesMiddleware: StartMiddleware = async (
 	const method = event.request.method.toUpperCase();
 	if (!METHODS.has(method)) return new Response(null, { status: 405 });
 
-	const { load, middleware } = resourceRoutes[match.pattern];
-	const route = await load();
+	const route = (await resourceRouteRefs
+		.get(match.pattern)!
+		.import()) as ResourceRouteModule;
 
 	const respond = async () => {
 		const handler = handlerOf(route, method);
@@ -55,9 +64,10 @@ export const resourceRoutesMiddleware: StartMiddleware = async (
 	};
 
 	// a method without a handler goes through the middleware too, which answers e.g. a CORS preflight
-	const chain = ((await middleware?.()) ?? []).reduceRight<
-		() => Promise<Response>
-	>((inner, current) => async () => current(event, inner), respond);
+	const chain = (route.middleware ?? []).reduceRight<() => Promise<Response>>(
+		(inner, current) => async () => current(event, inner),
+		respond,
+	);
 
 	return chain();
 };
@@ -68,21 +78,13 @@ export const resourceRoutesMiddleware: StartMiddleware = async (
  * @internal
  */
 export function matchResourceRoute(pathname: string) {
-	const match = matchResourcePattern({
-		pathname,
-		resourcePatterns,
-		pagePatterns,
-	});
-
-	return match
-		? { ...match, pattern: match.pattern as keyof typeof resourceRoutes }
-		: null;
+	return matchResourcePattern({ pathname, resourcePatterns, pagePatterns });
 }
 
 /** `GET` answers `HEAD` and `OPTIONS` too, and `POST` the write methods without a handler of their own. */
 function handlerOf(route: ResourceRouteModule, method: string) {
 	return (
-		route[method as keyof ResourceRouteModule] ??
+		route[method as keyof Omit<ResourceRouteModule, "middleware">] ??
 		(WRITE_METHODS.has(method) ? route.POST : route.GET)
 	);
 }

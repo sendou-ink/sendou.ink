@@ -301,7 +301,7 @@ export interface RouteChatRoomInput {
 	embedded?: boolean;
 }
 
-/** A room the current route surfaces to the viewer, from its `page()` entry's `chatRooms`, arriving with everything the chat opens with. */
+/** A room the current route surfaces to the viewer, from the `chatRooms` of its `route` export, arriving with everything the chat opens with. */
 export interface RouteChatRoom extends Omit<RouteChatRoomInput, "roomId"> {
 	room: ChatRoomListItem;
 	/** Latest messages oldest first; `null` for a room only listed, whose history is fetched when opened. */

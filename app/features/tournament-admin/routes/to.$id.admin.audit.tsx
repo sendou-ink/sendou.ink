@@ -1,4 +1,5 @@
 import type { RouteProps } from "@solidjs/router";
+import { defineFileRoute } from "@solidjs/router/fs";
 import { createMemo, For, Show } from "solid-js";
 import { Label } from "~/components/Label";
 import { LocaleTime } from "~/components/LocaleTime";
@@ -21,6 +22,14 @@ import { tournamentTeamPage } from "~/utils/urls";
 import * as queries from "../api/tournament-admin-queries";
 import { tournamentAuditSearchParams } from "../tournament-admin-search-params";
 import styles from "./to.$id.admin.audit.module.css";
+
+export const route = defineFileRoute("/to/:id/admin/audit", {
+	preload: ({ params, location }) =>
+		void queries.tournamentAuditLog(
+			params.id,
+			tournamentAuditSearchParams.parse(new URLSearchParams(location.search)),
+		),
+});
 
 const WHEN_FORMAT_OPTIONS = {
 	day: "numeric",

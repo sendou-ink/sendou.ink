@@ -26,34 +26,36 @@ const mocks = vi.hoisted(() => {
 			return response;
 		};
 
+	const resourceRoute = (path: string, module: object) => ({
+		path,
+		page: false,
+		$handlers: { src: path, import: async () => module },
+	});
+
 	return {
-		resourceRoutes: {
-			"/read/:id": { load: async () => ({ GET: answerWithMethod }) },
-			"/post": { load: async () => ({ POST: answerWithMethod }) },
-			"/put": { load: async () => ({ PUT: answerWithMethod }) },
-			"/wrapped": {
-				load: async () => ({ GET: answerWithMethod }),
-				middleware: async () => [tagging("outer"), tagging("inner")],
-			},
-			"/failing": {
-				load: async () => ({
-					GET: () => {
-						throw new Error("handler failed");
-					},
-				}),
-				middleware: async () => [tagging("outer")],
-			},
-		},
+		manifest: [
+			resourceRoute("/read/:id", { GET: answerWithMethod }),
+			resourceRoute("/post", { POST: answerWithMethod }),
+			resourceRoute("/put", { PUT: answerWithMethod }),
+			resourceRoute("/wrapped", {
+				GET: answerWithMethod,
+				middleware: [tagging("outer"), tagging("inner")],
+			}),
+			resourceRoute("/failing", {
+				GET: () => {
+					throw new Error("handler failed");
+				},
+				middleware: [tagging("outer")],
+			}),
+		],
 		page: (pattern: string) => ({ path: pattern, info: { page: { pattern } } }),
 	};
 });
 
-vi.mock("~/resource-routes.server", () => ({
-	resourceRoutes: mocks.resourceRoutes,
-}));
-vi.mock("~/routes", () => ({
+vi.mock("virtual:file-routes", () => ({ default: mocks.manifest }));
+vi.mock("~/modules/page-routes/file-routes", () => ({
 	routes: [mocks.page("/read/edit"), mocks.page("/:slug")],
-	resourcePatterns: Object.keys(mocks.resourceRoutes),
+	resourcePatterns: mocks.manifest.map((route) => route.path),
 }));
 
 describe("resourceRoutesMiddleware", () => {

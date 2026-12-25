@@ -1,3 +1,4 @@
+import { defineFileRoute } from "@solidjs/router/fs";
 import type { JSX } from "@solidjs/web";
 import * as R from "remeda";
 import { type ComponentProps, createMemo, For, Show } from "solid-js";
@@ -70,6 +71,13 @@ import { useObjectDamage } from "../calculator-hooks";
 import { calculatorSearchParams } from "../calculator-search-params";
 import type { DamageReceiver } from "../calculator-types";
 import styles from "./object-damage-calculator.module.css";
+
+export const route = defineFileRoute("/object-damage-calculator", {
+	preload: () => {
+		void weaponLandingQueries.weaponsWithKit();
+		void weaponLandingQueries.ownPoolWeaponIds();
+	},
+});
 
 export const handle: SendouRouteHandle = {
 	i18n: ["weapons", "analyzer", "builds", "game-misc"],

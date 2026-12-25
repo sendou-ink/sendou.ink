@@ -1,4 +1,5 @@
 import { type RouteProps, useLocation } from "@solidjs/router";
+import { defineFileRoute } from "@solidjs/router/fs";
 import { createMemo } from "solid-js";
 import { Main } from "~/components/Main";
 import { useUser } from "~/features/auth/core/user";
@@ -12,8 +13,23 @@ import {
 	UserPageLayoutContext,
 	UserPageNavItemsContext,
 } from "../user-page-hooks";
+import { userPageRedirectMiddleware } from "../user-page-middleware.server";
 import { userPageNavItems } from "../user-page-nav";
 import { userPageRedirectPath } from "../user-page-urls";
+
+export const middleware = [userPageRedirectMiddleware];
+
+export const route = defineFileRoute("/u/:identifier", {
+	preload: ({ params }) => {
+		void queries.userPageLayout(params.identifier);
+	},
+	info: {
+		customTheme: (params) =>
+			queries
+				.userPageLayout(params.identifier)
+				.then((data) => data.customTheme),
+	},
+});
 
 export const handle: SendouRouteHandle = {
 	i18n: ["user", "badges"],

@@ -1,4 +1,5 @@
 import { type RouteProps, revalidate, useLocation } from "@solidjs/router";
+import { defineFileRoute } from "@solidjs/router/fs";
 import type { JSX } from "@solidjs/web";
 import {
 	children,
@@ -77,6 +78,17 @@ import {
 	tournamentChannel,
 } from "../tournament-bracket-utils";
 import styles from "./to.$id.brackets.module.css";
+
+export const route = defineFileRoute("/to/:id/brackets", {
+	preload: ({ params, location }) =>
+		void queries.tournamentBracketView(
+			params.id,
+			tournamentBracketsSearchParams.parse(
+				new URLSearchParams(location.search),
+			),
+		),
+	info: { standalone: true },
+});
 
 const BracketMapListDialog = lazy(
 	() => import("../components/BracketMapListDialog"),

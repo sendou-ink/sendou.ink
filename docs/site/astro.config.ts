@@ -115,10 +115,7 @@ export default defineConfig({
 		}),
 	],
 	vite: {
-		plugins: [
-			cssModulesLayer(),
-			stubServerFunctions(path.join(REPO_ROOT, "app/routes.ts")),
-		],
+		plugins: [cssModulesLayer(), stubServerFunctions()],
 		envPrefix: ["PUBLIC_", "VITE_"],
 		// what the app's vite.config.ts defines, read by `app/utils/git-commit.ts`
 		define: { __GIT_COMMIT__: JSON.stringify("") },

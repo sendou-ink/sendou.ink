@@ -1,4 +1,5 @@
 import type { RouteProps } from "@solidjs/router";
+import { defineFileRoute } from "@solidjs/router/fs";
 import * as R from "remeda";
 import {
 	createMemo,
@@ -52,6 +53,15 @@ import {
 	userBuildsSearchParams,
 } from "../user-page-search-params";
 import styles from "./u.$identifier.builds.module.css";
+
+export const route = defineFileRoute("/u/:identifier/builds", {
+	preload: ({ params, location }) => {
+		void queries.userBuilds(
+			params.identifier,
+			userBuildsListSearchParams.parse(new URLSearchParams(location.search)),
+		);
+	},
+});
 
 const WEAPON_FILTER_COLLAPSED_COUNT = 8;
 

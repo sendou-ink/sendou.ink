@@ -13,7 +13,7 @@ export interface MatchedCustomTheme {
 
 /**
  * The custom themes the page shows, outermost first: the viewer's own and that of the user or team whose page it is
- * (the `customTheme` of the route's `page()` entry).
+ * (the `customTheme` of its `route` export).
  */
 export function useMatchedCustomThemes(): Accessor<MatchedCustomTheme[]> {
 	const matches = useMatches();

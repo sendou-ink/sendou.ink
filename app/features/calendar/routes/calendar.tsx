@@ -1,5 +1,6 @@
 import { TZDate } from "@date-fns/tz";
 import { useNavigate } from "@solidjs/router";
+import { defineFileRoute } from "@solidjs/router/fs";
 import type { JSX } from "@solidjs/web";
 import * as R from "remeda";
 import { createMemo, For, onSettled, Show } from "solid-js";
@@ -43,6 +44,14 @@ import { FiltersBar } from "../components/FiltersBar";
 import { TournamentCard } from "../components/TournamentCard";
 import * as CalendarWeek from "../core/CalendarWeek";
 import styles from "./calendar.module.css";
+
+export const route = defineFileRoute("/calendar", {
+	preload: ({ location }) => {
+		void queries.calendarWeek(
+			calendarSearchParams.parse(new URLSearchParams(location.search)),
+		);
+	},
+});
 
 export const handle: SendouRouteHandle = {
 	i18n: ["calendar", "front"],

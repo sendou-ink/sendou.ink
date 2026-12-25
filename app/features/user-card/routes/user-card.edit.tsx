@@ -1,3 +1,4 @@
+import { defineFileRoute } from "@solidjs/router/fs";
 import { createMemo, For } from "solid-js";
 import { Main } from "~/components/Main";
 import { useUser } from "~/features/auth/core/user";
@@ -18,6 +19,10 @@ import { updateUserCardSchema } from "../user-card-schemas";
 import { userCardEditSearchParams } from "../user-card-search-params";
 import { isValidUnverifiedXp } from "../user-card-utils";
 import styles from "./user-card.edit.module.css";
+
+export const route = defineFileRoute("/user-card/edit", {
+	preload: () => void queries.userCardEditForm(),
+});
 
 export const handle: SendouRouteHandle = {
 	i18n: ["user"],

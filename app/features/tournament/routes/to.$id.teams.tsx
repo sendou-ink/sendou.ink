@@ -1,4 +1,5 @@
 import type { RouteProps } from "@solidjs/router";
+import { defineFileRoute } from "@solidjs/router/fs";
 import * as R from "remeda";
 import { createMemo, For, Show } from "solid-js";
 import { EmptyState } from "~/components/EmptyState";
@@ -12,6 +13,16 @@ import { tournamentTeamPage } from "~/utils/urls";
 import * as queries from "../api/tournament-queries";
 import { TeamWithRoster } from "../components/TeamWithRoster";
 import { tournamentTeamsSearchParams } from "../tournament-search-params";
+
+export const route = defineFileRoute("/to/:id/teams", {
+	preload: ({ params, location }) => {
+		void queries.tournamentTeamList(
+			params.id,
+			tournamentTeamsSearchParams.parse(new URLSearchParams(location.search))
+				.page,
+		);
+	},
+});
 
 export default function TournamentTeamsPage(
 	props: RouteProps<"/to/:id/teams">,

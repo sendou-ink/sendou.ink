@@ -1,4 +1,5 @@
 import type { RouteProps } from "@solidjs/router";
+import { defineFileRoute } from "@solidjs/router/fs";
 import { createMemo } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { Main } from "~/components/Main";
@@ -10,6 +11,14 @@ import * as mutations from "../api/team-mutations";
 import * as queries from "../api/team-queries";
 import { teamJoinSearchParams } from "../team-search-params";
 import styles from "./t.$customUrl.join.module.css";
+
+export const route = defineFileRoute("/t/:customUrl/join", {
+	preload: ({ params, location }) =>
+		void queries.teamJoin(
+			params.customUrl,
+			teamJoinSearchParams.parse(new URLSearchParams(location.search)).code,
+		),
+});
 
 export const handle: SendouRouteHandle = {
 	i18n: ["team"],

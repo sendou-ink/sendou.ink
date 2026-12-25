@@ -1,8 +1,5 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
-import { pageMiddleware } from "~/resource-routes.server";
-import { routes } from "~/routes";
-import { pagePatternsOf } from "~/utils/route-patterns";
 import { userPageRedirectMiddleware } from "./user-page-middleware.server";
 
 const users = UserFactory.pool();
@@ -39,15 +36,5 @@ describe("userPageRedirectMiddleware", () => {
 		{ why: "an unknown user, for the page's 404", identifier: "999" },
 	])("renders the page of $why", async ({ identifier }) => {
 		expect(await locationOf(identifier, `/u/${identifier}`)).toBeNull();
-	});
-
-	test("runs for every page of a user", () => {
-		const userPagePatterns = pagePatternsOf(routes).filter((pattern) =>
-			pattern.startsWith("/u/:identifier"),
-		);
-
-		expect(
-			userPagePatterns.filter((pattern) => !pageMiddleware[pattern]),
-		).toEqual([]);
 	});
 });

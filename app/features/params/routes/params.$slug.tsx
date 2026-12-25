@@ -1,4 +1,5 @@
 import type { RouteProps } from "@solidjs/router";
+import { defineFileRoute } from "@solidjs/router/fs";
 import { createMemo } from "solid-js";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import type {
@@ -16,6 +17,10 @@ import {
 import * as queries from "../api/params-queries";
 import { WeaponParamsView } from "../components/WeaponParamsView";
 import type { WeaponParamKind } from "../weapon-params-types";
+
+export const route = defineFileRoute("/params/:slug", {
+	preload: ({ params }) => void queries.weaponParams(params.slug),
+});
 
 export const handle: SendouRouteHandle = {
 	i18n: ["weapons", "common", "analyzer", "params"],

@@ -1,3 +1,4 @@
+import { defineFileRoute } from "@solidjs/router/fs";
 import { createMemo } from "solid-js";
 import { Bell } from "~/components/icons/lucide";
 import { Main } from "~/components/Main";
@@ -11,6 +12,10 @@ import {
 	useStickyUnseenIds,
 } from "../notifications-hooks";
 import styles from "./notifications.module.css";
+
+export const route = defineFileRoute("/notifications", {
+	preload: () => void queries.notifications(),
+});
 
 export default function NotificationsPage() {
 	const { t } = useTranslation(["common"]);

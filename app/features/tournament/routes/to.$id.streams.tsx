@@ -1,4 +1,5 @@
 import type { RouteProps } from "@solidjs/router";
+import { defineFileRoute } from "@solidjs/router/fs";
 import { createMemo, For, Show } from "solid-js";
 import { Redirect } from "~/components/Redirect";
 import { StreamsPage } from "~/features/live-streams/components/StreamsPage";
@@ -9,6 +10,10 @@ import { useTranslation } from "~/modules/i18n/useTranslation";
 import { tournamentRegisterPage } from "~/utils/urls";
 import * as queries from "../api/tournament-queries";
 import { TournamentStream } from "../components/TournamentStream";
+
+export const route = defineFileRoute("/to/:id/streams", {
+	preload: ({ params }) => void queries.tournamentStreams(params.id),
+});
 
 export default function TournamentStreamsPage(
 	props: RouteProps<"/to/:id/streams">,

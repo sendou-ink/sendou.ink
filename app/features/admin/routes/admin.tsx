@@ -1,3 +1,4 @@
+import { defineFileRoute } from "@solidjs/router/fs";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import type * as v from "valibot";
 import { Catcher } from "~/components/Catcher";
@@ -68,6 +69,23 @@ import { AdminCancels, AdminReports } from "../components/AdminModeration";
 import { ModLog } from "../components/ModLog";
 import { DANGEROUS_CAN_ACCESS_DEV_CONTROLS } from "../core/dev-controls";
 import styles from "./admin.module.css";
+
+export const route = defineFileRoute("/admin", {
+	preload: ({ location }) => {
+		void queries.adminPage();
+		preloadAdminTab(new URLSearchParams(location.search));
+	},
+	info: {
+		chatRooms: async (_params, location) => {
+			const searchParams = new URLSearchParams(location.search);
+			if (adminSearchParams.parse(searchParams).tab !== "HELPDESK") return [];
+
+			return queries.siteHelpdeskChatRooms(
+				helpdeskInboxSearchParams.parse(searchParams).post,
+			);
+		},
+	},
+});
 
 export const handle: SendouRouteHandle = {
 	i18n: ["helpdesk"],
@@ -713,3 +731,41 @@ function RefreshPlusTiers() {
 }
 
 export const ErrorBoundary = Catcher;
+
+function preloadAdminTab(searchParams: URLSearchParams) {
+	const adminParams = adminSearchParams.parse(searchParams);
+
+	switch (adminParams.tab) {
+		case "HELPDESK":
+			void queries.siteHelpdeskInbox(
+				helpdeskInboxSearchParams.parse(searchParams),
+				adminParams,
+			);
+			break;
+		case "IMAGES":
+			void imageValidationQueries.imageValidationQueue();
+			break;
+		case "CANCELS":
+			void queries.seasonCancels();
+			break;
+		case "REPORTS":
+			void queries.seasonReports();
+			break;
+		case "MOD_LOG":
+			void queries.modLog({
+				month: adminParams.modLogMonth,
+				page: adminParams.modLogPage,
+			});
+			break;
+		case "FRIEND_CODE":
+			if (adminParams.friendCode) {
+				void queries.usersByFriendCode(adminParams.friendCode);
+			}
+			break;
+		case "CHAT_CUSTOM_IMAGES":
+			if (adminParams.chatCustomImage) {
+				void queries.chatCustomImage(adminParams.chatCustomImage);
+			}
+			break;
+	}
+}

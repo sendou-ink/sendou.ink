@@ -12,6 +12,7 @@ import {
 	cssModulesLayer,
 	hoverOnlyOnHoverDevices,
 } from "./vite-css-plugins.ts";
+import { featureFileRoutes } from "./vite-file-routes.ts";
 import { compiledTranslations } from "./vite-i18n-plugin.ts";
 
 export default defineConfig((config) => {
@@ -41,6 +42,7 @@ export default defineConfig((config) => {
 			serverFileBoundary(),
 			eagerlyCompileSharedChunks(),
 			compiledTranslations(),
+			featureFileRoutes({ devRoutes: !isBuild }),
 			solid({
 				ssr: true,
 				env: false,

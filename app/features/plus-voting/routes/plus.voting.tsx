@@ -1,3 +1,4 @@
+import { defineFileRoute } from "@solidjs/router/fs";
 import { createMemo, Match, Show, Switch } from "solid-js";
 import { Alert } from "~/components/Alert";
 import { Avatar } from "~/components/Avatar";
@@ -19,6 +20,10 @@ import { PlusSuggestionComments } from "../../plus-suggestions/routes/plus.sugge
 import * as mutations from "../api/plus-voting-mutations";
 import * as queries from "../api/plus-voting-queries";
 import styles from "./plus.voting.module.css";
+
+export const route = defineFileRoute("/plus/voting", {
+	preload: () => void queries.plusVotingStatus(),
+});
 
 type TimeInfoData = Extract<queries.PlusVotingData, { type: "timeInfo" }>;
 type VotingData = Extract<queries.PlusVotingData, { type: "voting" }>;

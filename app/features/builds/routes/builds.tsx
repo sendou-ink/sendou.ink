@@ -1,3 +1,4 @@
+import { defineFileRoute } from "@solidjs/router/fs";
 import { createMemo } from "solid-js";
 import { Main } from "~/components/Main";
 import { WeaponLanding } from "~/components/WeaponLanding";
@@ -10,6 +11,13 @@ import { ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { BUILDS_PAGE, navIconUrl, weaponBuildPage } from "~/utils/urls";
 import * as queries from "../api/build-queries";
+
+export const route = defineFileRoute("/builds", {
+	preload: () => {
+		void queries.weaponsWithBuildCount();
+		void weaponLandingQueries.ownPoolWeaponIds();
+	},
+});
 
 export const handle: SendouRouteHandle = {
 	i18n: ["weapons", "builds"],

@@ -1,4 +1,5 @@
 import type { RouteProps } from "@solidjs/router";
+import { defineFileRoute } from "@solidjs/router/fs";
 import type { JSX } from "@solidjs/web";
 import * as R from "remeda";
 import { children, For, Show } from "solid-js";
@@ -29,6 +30,15 @@ import {
 	tournamentMatchesSearchParams,
 } from "../tournament-matches-search-params";
 import styles from "./to.$id.matches.module.css";
+
+export const route = defineFileRoute("/to/:id/matches", {
+	preload: ({ params, location }) =>
+		void queries.tournamentMatches(
+			params.id,
+			tournamentMatchesSearchParams.parse(new URLSearchParams(location.search))
+				.division,
+		),
+});
 
 const TIME_FORMAT: Intl.DateTimeFormatOptions = {
 	weekday: "short",

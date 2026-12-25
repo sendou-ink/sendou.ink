@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 import { backdate } from "~/db/seed/core/backdate";
 import * as SQReportedWeaponFactory from "~/db/seed/factories/SQReportedWeaponFactory";
 import { db } from "~/db/sql";
-import { GET as getTournamentMatches } from "~/features/api-public/routes/tournament.$id.matches";
+import { GET as getTournamentMatches } from "~/features/api-public/routes/api.tournament.$id.matches";
 import type { GetTournamentMatchesResponse } from "~/features/api-public/schema";
 import * as lobbyQueries from "~/features/lobbies/api/lobby-queries";
 import type {

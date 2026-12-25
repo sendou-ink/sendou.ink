@@ -37,7 +37,7 @@
 
 ## Solid
 
-- the UI is Solid 2.0 (`solid-js`, `@solidjs/web`, `@solidjs/router`), which is neither React nor Solid 1.x: read `node_modules/solid-js/CHEATSHEET.md` and `node_modules/solid-js/skills/solid-2.0/SKILL.md` before writing Solid code. The rules for this codebase are in [solid.mdx](./docs/site/src/content/docs/dev/solid.mdx)
+- the UI is Solid 2.0 (`solid-js`, `@solidjs/web`, `@solidjs/router`), which is neither React nor Solid 1.x: read `node_modules/solid-js/CHEATSHEET.md` and `node_modules/solid-js/skills/solid-2.0/SKILL.md` before writing Solid code. The official docs are indexed for LLMs at https://docs.solidjs.com/llms.txt. The rules for this codebase are in [solid.mdx](./docs/site/src/content/docs/dev/solid.mdx)
 - a `[CODE]` diagnostic or hydration warning in the console is a bug: fix its cause (`node_modules/solid-js/skills/reactivity-diagnostics/SKILL.md`), never silence it with `untrack`
 - never destructure props: `function C(props: Props)`, read `props.x` where it is used. Defaults where read (`props.size ?? "medium"`), the rest with `omit(props, "class")`
 - a component body runs once: no reactive reads at its top (`const label = () => props.a + 1`), and no early returns that depend on props, state or data; use `<Show>`, `<Switch>`/`<Match>` or a ternary in the JSX
@@ -73,13 +73,14 @@
 
 ## Routing
 
-- page routes are `page()` entries in `app/routes.ts` (`~/modules/page-routes/page`). A route module (`routes/x.tsx`) default exports the page (rendering `props.children` where child routes go) and may export `handle` and `ErrorBoundary`
-- a page reads its data through `query()` functions of the feature's `api/x-queries.ts`: the `page()` entry's `preload` starts them and the component reads them with `createMemo(() => queries.x(props.params.id))`. Writes are the mutations of `api/x-mutations.ts`, each naming the queries it changed in `reload({ revalidate })` or `redirect(url, { revalidate })`
+- routing is file based: a file in `app/features/<feature>/routes/` is a route and its name the URL, see "Route files" in [architecture.mdx](./docs/site/src/content/docs/dev/architecture.mdx). `.` separates segments, `$id` is a param, `($id)` an optional one, `_index` the page a layout shows at its own URL, a leading `_` a layout without a segment, `[.]` a dot. `x.$id.tsx` renders inside `x.tsx`; when `x.tsx` is not a layout name it `x_.$id.tsx`. A name ending with `.dev` or starting with `dev.` is left out of production
+- a page's file default exports the page (rendering `props.children` where child routes go) and may export `route` (`defineFileRoute("/x/:id", { preload, info })` of `@solidjs/router/fs`, `info` taking `chatRooms`, `customTheme`, `standalone` and `bare`), `handle`, `ErrorBoundary` and `middleware` (server only, also runs for the pages below). What `route` uses is loaded on every page: only queries and search params, never a component
+- a page reads its data through `query()` functions of the feature's `api/x-queries.ts`: the `preload` of its `route` export starts them and the component reads them with `createMemo(() => queries.x(props.params.id))`. Writes are the mutations of `api/x-mutations.ts`, each naming the queries it changed in `reload({ revalidate })` or `redirect(url, { revalidate })`
 - anyone can call a query or mutation with anything: it checks its arguments and authorizes itself, whatever the page calling it did
 - title and preview tags are set with `useMetaTags(() => ({ … }))` (`~/hooks/useMetaTags`) in the page
 - a page kept live names its queries with `useLiveQueries([queries.x.key])` (`~/features/chat/chat-hooks`) and subscribes to its topic with `useEventsTopic` (`~/features/events/events-hooks`)
 - server code takes `redirect` and the middleware types from `~/utils/http`, never from a router package
-- resource routes (modules exporting a handler per HTTP method, `GET`, `POST`…: the public API, `/sse`, auth callbacks…) are entries of `resourceRoutes` in `app/resource-routes.server.ts`, with their pattern also listed in `RESOURCE_PATTERNS` (or `DEV_RESOURCE_PATTERNS`) of `app/routes.ts` (the type check catches a mismatch); the same file's `pageMiddleware` lists the middleware of page routes that need one. `resourceRoutesMiddleware` (`app/modules/resource-routes/`) serves them, tests call their handlers with `callHandler` (`~/utils/Test`)
+- resource routes (modules exporting a handler per HTTP method, `GET`, `POST`…: the public API, `/sse`, auth callbacks…) are `.ts` files of the same `routes/` folders, exporting `middleware` too if they need any (public API routes `publicApiMiddleware`). `resourceRoutesMiddleware` (`app/modules/resource-routes/`) serves them, tests call their handlers with `callHandler` (`~/utils/Test`)
 - don't reimplement what Solid's router or server functions provide natively (single-flight mutations, query caching, preloading, revalidation keys), see "Data and mutations" in [solid.mdx](./docs/site/src/content/docs/dev/solid.mdx)
 
 ## Search params

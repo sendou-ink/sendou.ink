@@ -1,7 +1,7 @@
 /**
- * The app's pages as Solid router definitions: `page()` makes one of a route module, carrying along what the layout
+ * The app's pages as Solid router definitions: `page()` makes one of a route file, carrying along what the layout
  * and the server need to know of the matched pages outside the router (`handle`, chat rooms, custom theme, the full
- * pattern), read through `useMatches()` of `matches.tsx`.
+ * pattern), read through `useMatches()` of `matches.tsx`. A page declares it in the `info` of its `route` export.
  */
 import type {
 	Location,
@@ -20,7 +20,7 @@ type PageComponent = Component<RouteSectionProps<unknown, any>>;
 export type RouteModule = {
 	default: PageComponent;
 	handle?: unknown;
-	/** Renders in place of the route when it or a page below it threw, for a `page()` with `errorBoundary`. */
+	/** Renders in place of the route when it or a page below it threw. */
 	ErrorBoundary?: Component<{ error: unknown }>;
 };
 
@@ -30,37 +30,15 @@ export type LazyRouteModule = (() => Promise<RouteModule>) & {
 	peek: () => RouteModule | undefined;
 };
 
-export interface PageRouteInfo {
-	id: string;
-	/** The full path pattern of the route, parents included. */
-	pattern: string;
-	module?: LazyRouteModule;
-	/** The catch-all route of URLs no page matches, showing the root error boundary's 404. */
-	notFound?: boolean;
-	bare?: PageOptions["bare"];
-	chatRooms?: PageOptions["chatRooms"];
-	customTheme?: PageOptions["customTheme"];
-}
-
-declare module "@solidjs/router" {
-	interface RouteInfo {
-		page?: PageRouteInfo;
-	}
-}
-
-interface PageOptions {
-	id: string;
-	path?: string;
-	pattern: string;
-	module: LazyRouteModule;
-	component: PageComponent;
+/** What a page declares of itself in the `info` of its `route` export. */
+interface PageDeclaration {
 	/**
 	 * Renders the page alone on a transparent body: no layout, ads, chat or other providers.
 	 * For pages embedded elsewhere, e.g. broadcast overlays in OBS. Entering and leaving one loads the document.
 	 */
 	bare?: boolean;
-	/** Starts the queries the page reads (`void queries.vodDetails(params.id)`) on navigation and link intent, alongside its module. */
-	preload?: RoutePreloadFunc;
+	/** A page with pages below it that is also shown by itself, at its own path. Otherwise that path is a 404 without an `_index` page. */
+	standalone?: boolean;
 	/**
 	 * Reads the chat rooms the page surfaces (`queries.x(params.id)`), preloaded with the page. Read by the chat outside
 	 * the page, so it must not throw.
@@ -73,6 +51,31 @@ interface PageOptions {
 	customTheme?: (
 		params: Record<string, string>,
 	) => Promise<CustomTheme | null | undefined>;
+}
+
+export interface PageRouteInfo
+	extends Pick<PageDeclaration, "bare" | "chatRooms" | "customTheme"> {
+	id: string;
+	/** The full path pattern of the route, parents included. */
+	pattern: string;
+	module?: LazyRouteModule;
+	/** The catch-all route of URLs no page matches, showing the root error boundary's 404. */
+	notFound?: boolean;
+}
+
+declare module "@solidjs/router" {
+	interface RouteInfo extends PageDeclaration {
+		page?: PageRouteInfo;
+	}
+}
+
+interface PageOptions extends PageDeclaration {
+	id: string;
+	path?: string;
+	pattern: string;
+	module: LazyRouteModule;
+	component: PageComponent;
+	preload?: RoutePreloadFunc;
 	/** The module exports an `ErrorBoundary`, which shows what the route or a page below it throws. */
 	errorBoundary?: boolean;
 	children?: RouteDefinition[];
@@ -91,7 +94,9 @@ export function page(options: PageOptions): RouteDefinition {
 	return {
 		path: options.path,
 		info: { page: info },
-		children: options.children,
+		children: options.standalone
+			? [...(options.children ?? []), { path: "/" }]
+			: options.children,
 		preload: (args) => {
 			void options.module.preload();
 			options.preload?.(args);

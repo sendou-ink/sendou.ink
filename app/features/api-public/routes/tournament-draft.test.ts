@@ -4,15 +4,15 @@ import * as TournamentTeamFactory from "~/db/seed/factories/TournamentTeamFactor
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import type { Handler } from "~/modules/resource-routes/resource-route-handler.server";
 import { callHandler } from "~/utils/Test";
-import { GET as tournamentHandler } from "./tournament.$id";
-import { GET as bracketHandler } from "./tournament.$id.brackets.$bidx";
-import { GET as standingsHandler } from "./tournament.$id.brackets.$bidx.standings";
-import { GET as castedHandler } from "./tournament.$id.casted";
-import { GET as matchesHandler } from "./tournament.$id.matches";
-import { GET as playersHandler } from "./tournament.$id.players";
-import { GET as streamsHandler } from "./tournament.$id.streams";
-import { GET as teamsHandler } from "./tournament.$id.teams";
-import { GET as matchHandler } from "./tournament-match.$id";
+import { GET as tournamentHandler } from "./api.tournament.$id";
+import { GET as bracketHandler } from "./api.tournament.$id.brackets.$bidx";
+import { GET as standingsHandler } from "./api.tournament.$id.brackets.$bidx.standings";
+import { GET as castedHandler } from "./api.tournament.$id.casted";
+import { GET as matchesHandler } from "./api.tournament.$id.matches";
+import { GET as playersHandler } from "./api.tournament.$id.players";
+import { GET as streamsHandler } from "./api.tournament.$id.streams";
+import { GET as teamsHandler } from "./api.tournament.$id.teams";
+import { GET as matchHandler } from "./api.tournament-match.$id";
 
 const users = UserFactory.pool();
 const organizerId = () => users.id(1);

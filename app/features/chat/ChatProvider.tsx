@@ -551,7 +551,7 @@ function useChatRouteSync(options: {
 }
 
 /**
- * Chat rooms the current route surfaces (the `chatRooms` of its `page()` entry). `autoOpen`
+ * Chat rooms the current route surfaces (the `chatRooms` of its `route` export). `autoOpen`
  * ones open for the viewer (a SendouQ match opens match chat and group chat as one split view); the rest are only
  * listed for the viewer to open (staff reading group chats of a match they are not in). An accessor.
  */

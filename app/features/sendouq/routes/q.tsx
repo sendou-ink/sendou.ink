@@ -1,3 +1,4 @@
+import { defineFileRoute } from "@solidjs/router/fs";
 import { createMemo, createSignal, Show } from "solid-js";
 import { Alert } from "~/components/Alert";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
@@ -38,6 +39,13 @@ import * as queries from "../api/q-queries";
 import { FULL_GROUP_SIZE } from "../q-constants";
 import { qSearchParams } from "../q-search-params";
 import styles from "./q.module.css";
+
+export const route = defineFileRoute("/q", {
+	preload: ({ location }) => {
+		const { join } = qSearchParams.parse(new URLSearchParams(location.search));
+		void queries.sqFrontPage(join);
+	},
+});
 
 export const handle: SendouRouteHandle = {
 	i18n: ["q"],

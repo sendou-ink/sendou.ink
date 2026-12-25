@@ -17,7 +17,7 @@ import * as Bans from "~/features/ban/core/Bans.server";
 import { NEW_POST_MAX_BODY_BYTES } from "~/features/helpdesk/helpdesk-schemas";
 import { preloadRootQueries } from "~/features/layout/api/root-queries";
 import { DEFAULT_MAX_BODY_BYTES } from "~/form/parse.server";
-import { routes } from "~/routes";
+import { routes } from "~/modules/page-routes/file-routes";
 import { plainJson } from "./plain-json.server";
 
 const collectFlightData = createFlightDataCollector({

@@ -1,4 +1,5 @@
 import type { RouteProps } from "@solidjs/router";
+import { defineFileRoute } from "@solidjs/router/fs";
 import { createMemo, Show } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { FormWithConfirm } from "~/components/FormWithConfirm";
@@ -12,6 +13,10 @@ import type { ArrayItemRenderContext, SelectOption } from "~/form/types";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import * as mutations from "../api/tournament-admin-mutations";
 import * as queries from "../api/tournament-admin-queries";
+
+export const route = defineFileRoute("/to/:id/admin/stations", {
+	preload: ({ params }) => void queries.tournamentAdminStations(params.id),
+});
 
 type LoadedStation = queries.TournamentAdminStationsData["stations"][number];
 

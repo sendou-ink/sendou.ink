@@ -1,3 +1,4 @@
+import { defineFileRoute } from "@solidjs/router/fs";
 import * as R from "remeda";
 import { createMemo, For, Show } from "solid-js";
 import { Alert } from "~/components/Alert";
@@ -33,6 +34,13 @@ import * as LFGPost from "../core/LFGPost";
 import { LFG } from "../lfg-constants";
 import { lfgSearchParams } from "../lfg-search-params";
 import styles from "./lfg.module.css";
+
+export const route = defineFileRoute("/lfg", {
+	preload: ({ location }) =>
+		void queries.lfgPosts(
+			lfgSearchParams.parse(new URLSearchParams(location.search)),
+		),
+});
 
 export const handle: SendouRouteHandle = {
 	i18n: ["lfg", "user", "q"],

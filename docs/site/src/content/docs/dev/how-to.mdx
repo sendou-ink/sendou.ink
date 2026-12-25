@@ -69,19 +69,18 @@ Notes:
 
 ## Add a new page route
 
-1) Write the route module `app/features/<feature>/routes/<name>.tsx`: the page component as its default export (rendering `props.children` where child routes go), plus `handle` (translation namespaces, breadcrumb) as needed. Its title and preview tags are set with `useMetaTags` in the page.
+1) Write the route file `app/features/<feature>/routes/<name>.tsx`, its name being the URL (`vods_.$id.tsx` is `/vods/:id`, see [Route files](/dev/architecture/#route-files)): the page component as its default export (rendering `props.children` where child routes go), plus `handle` (translation namespaces, breadcrumb) as needed. Its title and preview tags are set with `useMetaTags` in the page.
 2) If the page loads or changes data, write its queries (`api/<name>-queries.ts`) and mutations (`api/<name>-mutations.ts`), see [solid.md](/dev/solid/#data-and-mutations).
-3) Add a `page()` entry to `app/routes.ts` next to its siblings, its `preload` starting the queries the page reads.
-4) If the page needs route middleware (e.g. `timezoneMiddleware`), add it to `pageMiddleware` in `app/resource-routes.server.ts` under the route's pattern.
+3) Export its `route`, the `preload` starting the queries the page reads: `export const route = defineFileRoute("/vods/:id", { preload: ({ params }) => void queries.vodDetails(params.id) })`.
+4) If the page needs middleware of its own, export it: `export const middleware = [xMiddleware]`. It also runs for the pages below.
 
 ## Add a new resource route
 
 A resource route answers requests with the handlers its module exports and renders no page: the public API, `/sse`, auth callbacks, image endpoints.
 
-1) Write the module `app/features/<feature>/routes/<name>.ts` exporting a handler per HTTP method it answers: `export const GET = async ({ request, url, params }: HandlerArgs) => …`, and `POST`, `PUT`, `PATCH` or `DELETE` defined with `defineHandler` (both from `~/modules/resource-routes/resource-route-handler.server`), which parses the params (404 on failure) and the body (400). A returned or thrown `Response` is the answer, anything else is sent as JSON.
-2) Add its pattern to `RESOURCE_PATTERNS` in `app/routes.ts` (`DEV_RESOURCE_PATTERNS` for a dev only one), which is what the router leaves to the server.
-3) Add the matching entry to `resourceRoutes` in `app/resource-routes.server.ts`, with its `middleware` if it needs any. The type check fails while the two lists disagree.
-4) Test it by calling its handler with `callHandler(GET, { user, params, url, body })` (`~/utils/Test`).
+1) Write the route file `app/features/<feature>/routes/<name>.ts`, its name being the URL (see [Route files](/dev/architecture/#route-files)), exporting a handler per HTTP method it answers: `export const GET = async ({ request, url, params }: HandlerArgs) => …`, and `POST`, `PUT`, `PATCH` or `DELETE` defined with `defineHandler` (both from `~/modules/resource-routes/resource-route-handler.server`), which parses the params (404 on failure) and the body (400). A returned or thrown `Response` is the answer, anything else is sent as JSON.
+2) If it needs middleware, export it: `export const middleware = [xMiddleware]` (a public API route exports `publicApiMiddleware`).
+3) Test it by calling its handler with `callHandler(GET, { user, params, url, body })` (`~/utils/Test`).
 
 ## Update the OG images
 

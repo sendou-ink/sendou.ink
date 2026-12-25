@@ -74,12 +74,14 @@ Since decoding happens before the value schema ever runs, a compressed arrival t
 A `query()` reading search params takes their parsed values as arguments, the same in the route's `preload` and in the page, so both read the one cache entry:
 
 ```ts
-// app/routes.ts
-preload: ({ params, location }) => {
-	const { limit, f } = buildsSearchParams.parse(new URLSearchParams(location.search));
-	// fully typed, all defaults resolved, never throws
-	void buildQueries.weaponBuilds({ slug: params.slug, limit, f });
-},
+// routes/builds_.$slug.tsx
+export const route = defineFileRoute("/builds/:slug", {
+	preload: ({ params, location }) => {
+		const { limit, f } = buildsSearchParams.parse(new URLSearchParams(location.search));
+		// fully typed, all defaults resolved, never throws
+		void queries.weaponBuilds({ slug: params.slug, limit, f });
+	},
+});
 
 // the page
 const params = useLocationSearchParams(buildsSearchParams);

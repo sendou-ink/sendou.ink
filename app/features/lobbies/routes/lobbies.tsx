@@ -1,3 +1,4 @@
+import { defineFileRoute } from "@solidjs/router/fs";
 import type { JSX } from "@solidjs/web";
 import { For } from "solid-js";
 import { EmptyState } from "~/components/EmptyState";
@@ -26,6 +27,12 @@ import {
 } from "../lobbies-constants";
 import { lobbiesSearchParams } from "../lobbies-search-params";
 import styles from "./lobbies.module.css";
+
+export const route = defineFileRoute("/lobbies", {
+	preload: () => {
+		void queries.lobbies();
+	},
+});
 
 const TAB_ICONS: Record<LobbyIndexTab, () => JSX.Element> = {
 	running: () => <Play />,

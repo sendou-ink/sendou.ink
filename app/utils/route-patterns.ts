@@ -35,6 +35,13 @@ export function pagePatternsOf(
 	});
 }
 
+/** The full pattern of a route given its parent's. */
+export function patternBelow(parentPattern: string, path: string) {
+	return (
+		`${parentPattern}/${path}`.replace(/\/+/g, "/").replace(/\/$/, "") || "/"
+	);
+}
+
 /** The most specific of the patterns that fully matches the path, and its params. */
 export function leafPatternMatch(
 	patterns: readonly string[],

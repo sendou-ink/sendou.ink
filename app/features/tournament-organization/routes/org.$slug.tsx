@@ -1,5 +1,6 @@
 import { TZDate } from "@date-fns/tz";
 import type { RouteProps } from "@solidjs/router";
+import { defineFileRoute } from "@solidjs/router/fs";
 import type { JSX } from "@solidjs/web";
 import {
 	type Accessor,
@@ -77,6 +78,23 @@ import { TOURNAMENT_SERIES_EVENTS_PER_PAGE } from "../tournament-organization-co
 import { updateIsEstablishedSchema } from "../tournament-organization-schemas";
 import { tournamentOrganizationSearchParams } from "../tournament-organization-search-params";
 import styles from "./org.$slug.module.css";
+
+export const route = defineFileRoute("/org/:slug", {
+	preload: ({ params, location }) => {
+		void queries.organizationDetails(params.slug);
+		const searchParams = tournamentOrganizationSearchParams.parse(
+			new URLSearchParams(location.search),
+		);
+		void queries.organizationEvents(params.slug, searchParams);
+		const { series, source } = searchParams;
+		if (series || source) {
+			void queries.organizationSeries(params.slug, {
+				series,
+				source,
+			});
+		}
+	},
+});
 
 type LeaderboardEntry = NonNullable<
 	OrganizationSeriesData["leaderboard"]

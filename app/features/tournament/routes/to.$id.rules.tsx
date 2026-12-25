@@ -1,4 +1,5 @@
 import type { RouteProps } from "@solidjs/router";
+import { defineFileRoute } from "@solidjs/router/fs";
 import { createMemo, Show } from "solid-js";
 import { SendouSection } from "~/components/elements/Section";
 import { containerClassName } from "~/components/Main";
@@ -9,6 +10,10 @@ import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import * as queries from "../api/tournament-queries";
 import { MarkdownSection } from "../components/MarkdownSection";
+
+export const route = defineFileRoute("/to/:id/rules", {
+	preload: ({ params }) => void queries.tournamentRules(params.id),
+});
 
 export const handle: SendouRouteHandle = {
 	i18n: ["tournament", "calendar", "game-misc"],

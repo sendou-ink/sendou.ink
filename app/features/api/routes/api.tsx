@@ -1,3 +1,4 @@
+import { defineFileRoute } from "@solidjs/router/fs";
 import { createMemo } from "solid-js";
 import { CopyToClipboardPopover } from "~/components/CopyToClipboardPopover";
 import { SendouButton } from "~/components/elements/Button";
@@ -12,6 +13,10 @@ import { API_DOC_LINK } from "~/utils/urls";
 import * as mutations from "../api/api-token-mutations";
 import * as queries from "../api/api-token-queries";
 import type { ApiTokenType } from "../api-types";
+
+export const route = defineFileRoute("/api", {
+	preload: () => void queries.apiTokens(),
+});
 
 export default function ApiPage() {
 	useMetaTags(() => ({ title: "API Access" }));

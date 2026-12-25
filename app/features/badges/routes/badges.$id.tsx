@@ -1,4 +1,5 @@
 import type { RouteProps } from "@solidjs/router";
+import { defineFileRoute } from "@solidjs/router/fs";
 import { createMemo, For, Show } from "solid-js";
 import { Badge } from "~/components/Badge";
 import { LinkButton } from "~/components/elements/Button";
@@ -11,6 +12,11 @@ import { BadgeExplanation } from "../components/BadgeExplanation";
 import * as BadgeOrigin from "../core/BadgeOrigin";
 import * as BadgeOwners from "../core/BadgeOwners";
 import styles from "./badges.$id.module.css";
+
+export const route = defineFileRoute("/badges/:id", {
+	preload: ({ params }) => void queries.badgeDetails(params.id),
+	info: { standalone: true },
+});
 
 export default function BadgeDetailsPage(props: RouteProps<"/badges/:id">) {
 	const isStaff = useHasRole("STAFF");

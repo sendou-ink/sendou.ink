@@ -1,3 +1,4 @@
+import { defineFileRoute } from "@solidjs/router/fs";
 import * as R from "remeda";
 import { createMemo, createSignal, For, flush, Show } from "solid-js";
 import * as v from "valibot";
@@ -34,6 +35,12 @@ import { SubPageHeader } from "../components/SubPageHeader";
 import { WidgetNavIcon } from "../components/WidgetNavIcon";
 import { useUserPageLayoutData, WidgetsFormContext } from "../user-page-hooks";
 import styles from "./u.$identifier.edit-widgets.module.css";
+
+export const route = defineFileRoute("/u/:identifier/edit-widgets", {
+	preload: () => {
+		void queries.widgetsForm();
+	},
+});
 
 export const handle: SendouRouteHandle = {
 	i18n: ["game-badges"],

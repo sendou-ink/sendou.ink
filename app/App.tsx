@@ -77,6 +77,7 @@ import { languageSearchParams } from "./modules/i18n/i18n-search-params";
 import "./modules/i18n/request-locals";
 import { useChangeLanguage } from "./modules/i18n/useChangeLanguage";
 import { useTranslation } from "./modules/i18n/useTranslation";
+import { resourcePatterns, routes } from "./modules/page-routes/file-routes";
 import {
 	RenderErrorBoundary,
 	RouteErrorBoundary,
@@ -86,7 +87,6 @@ import {
 import { useDocumentNavigation } from "./modules/resource-routes/resource-navigation";
 import { useLocationSearchParams } from "./modules/search-params/hooks";
 import { loadForPage } from "./modules/server-functions/page-path";
-import { resourcePatterns, routes } from "./routes";
 import { IS_E2E_TEST_RUN } from "./utils/e2e";
 import { adoptInputBeforeHydration } from "./utils/hydration-replay";
 import {

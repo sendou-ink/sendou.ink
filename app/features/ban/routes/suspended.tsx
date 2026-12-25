@@ -1,3 +1,4 @@
+import { defineFileRoute } from "@solidjs/router/fs";
 import { createMemo, Show } from "solid-js";
 import { LocaleTime } from "~/components/LocaleTime";
 import { Main } from "~/components/Main";
@@ -5,6 +6,10 @@ import { LogOutButton } from "~/features/auth/components/LogOutButton";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import * as queries from "../api/suspended-queries";
 import * as BanStatus from "../core/BanStatus";
+
+export const route = defineFileRoute("/suspended", {
+	preload: () => void queries.ownBan(),
+});
 
 export default function SuspendedPage() {
 	const ban = createMemo(() => queries.ownBan());

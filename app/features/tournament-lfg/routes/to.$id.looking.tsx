@@ -1,4 +1,5 @@
 import type { RouteProps } from "@solidjs/router";
+import { defineFileRoute } from "@solidjs/router/fs";
 import { createMemo, For, Match, Show, Switch } from "solid-js";
 import { Alert } from "~/components/Alert";
 import { Avatar } from "~/components/Avatar";
@@ -56,6 +57,10 @@ import {
 	tournamentLFGGroupChannel,
 } from "../tournament-lfg-utils";
 import styles from "./to.$id.looking.module.css";
+
+export const route = defineFileRoute("/to/:id/looking", {
+	preload: ({ params }) => void queries.tournamentLfg(params.id),
+});
 
 type GroupsData = Extract<TournamentLfgData, { mode: "looking" }>;
 type SubsData = Extract<TournamentLfgData, { mode: "subs" }>;

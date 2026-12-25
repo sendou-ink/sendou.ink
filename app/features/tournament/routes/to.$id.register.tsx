@@ -1,4 +1,5 @@
 import type { RouteProps } from "@solidjs/router";
+import { defineFileRoute } from "@solidjs/router/fs";
 import * as R from "remeda";
 import {
 	type Accessor,
@@ -77,6 +78,10 @@ import {
 	registerTeamFormSchema,
 } from "../tournament-register-schemas";
 import styles from "./to.$id.register.module.css";
+
+export const route = defineFileRoute("/to/:id/register", {
+	preload: ({ params }) => void queries.tournamentRegistration(params.id),
+});
 
 const QUICK_ADD_STATUS_ORDER: Record<AvailabilityRowStatus, number> = {
 	available: 0,

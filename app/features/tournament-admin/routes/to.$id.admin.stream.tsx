@@ -1,4 +1,5 @@
 import type { RouteProps } from "@solidjs/router";
+import { defineFileRoute } from "@solidjs/router/fs";
 import { createSignal, For, Show } from "solid-js";
 import { Alert } from "~/components/Alert";
 import { SendouButton } from "~/components/elements/Button";
@@ -17,6 +18,11 @@ import { useTranslation } from "~/modules/i18n/useTranslation";
 import { youtubeUrl } from "~/utils/urls";
 import { castAccountsFormSchema } from "../tournament-admin-staff-schemas";
 import styles from "./to.$id.admin.stream.module.css";
+
+export const route = defineFileRoute("/to/:id/admin/stream", {
+	preload: ({ params }) =>
+		void streamQueueQueries.tournamentAdminStream(params.id),
+});
 
 export default function TournamentAdminStreamPage(
 	props: RouteProps<"/to/:id/admin/stream">,

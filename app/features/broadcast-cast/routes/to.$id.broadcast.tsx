@@ -1,4 +1,5 @@
 import type { RouteProps } from "@solidjs/router";
+import { defineFileRoute } from "@solidjs/router/fs";
 import { createMemo } from "solid-js";
 import { SendouSection } from "~/components/elements/Section";
 import { useUser } from "~/features/auth/core/user";
@@ -9,6 +10,10 @@ import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import * as mutations from "../api/broadcast-cast-mutations";
 import * as queries from "../api/broadcast-cast-queries";
+
+export const route = defineFileRoute("/to/:id/broadcast", {
+	preload: ({ params }) => void queries.broadcastLanding(params.id),
+});
 
 export const handle: SendouRouteHandle = {
 	i18n: ["broadcast"],

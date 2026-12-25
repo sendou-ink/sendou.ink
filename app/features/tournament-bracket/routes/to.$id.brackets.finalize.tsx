@@ -1,4 +1,5 @@
 import { type RouteProps, useLocation } from "@solidjs/router";
+import { defineFileRoute } from "@solidjs/router/fs";
 import type { JSX } from "@solidjs/web";
 import * as R from "remeda";
 import {
@@ -31,12 +32,18 @@ import { ParticipationPill } from "~/features/user-page/components/Participation
 import { createSeededSignal } from "~/hooks/seeded-signal";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { invariant } from "~/utils/invariant";
+import * as tournamentBracketQueries from "../api/tournament-bracket-queries";
 import {
 	type TournamentFinalizeData,
 	tournamentFinalize,
 } from "../api/tournament-bracket-queries";
 import { useBracketsPage } from "../brackets-page-context";
 import styles from "./to.$id.brackets.finalize.module.css";
+
+export const route = defineFileRoute("/to/:id/brackets/finalize", {
+	preload: ({ params }) =>
+		void tournamentBracketQueries.tournamentFinalize(params.id),
+});
 
 const Trophy = lazy(() => import("~/features/trophies/components/Trophy"), {
 	export: "Trophy",

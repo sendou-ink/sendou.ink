@@ -1,3 +1,4 @@
+import { defineFileRoute } from "@solidjs/router/fs";
 import { createMemo } from "solid-js";
 import { SendouDialog } from "~/components/elements/Dialog";
 import { plusSuggestionPage } from "~/features/plus-suggestions/plus-suggestions-urls";
@@ -7,6 +8,10 @@ import * as mutations from "../api/plus-suggestion-mutations";
 import * as queries from "../api/plus-suggestion-queries";
 import { newSuggestionFormSchema } from "../plus-suggestions-schemas";
 import { plusSuggestionsSearchParams } from "../plus-suggestions-search-params";
+
+export const route = defineFileRoute("/plus/suggestions/new", {
+	preload: () => void queries.suggestableTiers(),
+});
 
 export default function PlusNewSuggestionModalPage() {
 	const suggestableTiers = createMemo(() => queries.suggestableTiers());

@@ -8,7 +8,7 @@ import * as TournamentStaffFactory from "~/db/seed/factories/TournamentStaffFact
 import * as TournamentTeamFactory from "~/db/seed/factories/TournamentTeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { db } from "~/db/sql";
-import { POST as removeMemberViaApi } from "~/features/api-public/routes/tournament.$id.teams.$teamId.remove-member";
+import { POST as removeMemberViaApi } from "~/features/api-public/routes/api.tournament.$id.teams.$teamId.remove-member";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import { POST as sendChatMessage } from "~/features/chat/routes/api.chat.rooms.$id.messages";
 import * as ReportedWeaponRepository from "~/features/sendouq-match/ReportedWeaponRepository.server";

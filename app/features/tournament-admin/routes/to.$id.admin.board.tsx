@@ -1,4 +1,5 @@
 import type { RouteProps } from "@solidjs/router";
+import { defineFileRoute } from "@solidjs/router/fs";
 import type { JSX } from "@solidjs/web";
 import {
 	type Accessor,
@@ -55,6 +56,10 @@ import {
 import * as mutations from "../api/tournament-admin-mutations";
 import * as queries from "../api/tournament-admin-queries";
 import styles from "./to.$id.admin.board.module.css";
+
+export const route = defineFileRoute("/to/:id/admin/board", {
+	preload: ({ params }) => void queries.tournamentStationsBoard(params.id),
+});
 
 const WAITING_LANE = "waiting";
 /** The id of the screen reader instructions. */

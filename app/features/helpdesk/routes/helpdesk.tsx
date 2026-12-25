@@ -1,3 +1,4 @@
+import { defineFileRoute } from "@solidjs/router/fs";
 import { EmptyState } from "~/components/EmptyState";
 import { Main } from "~/components/Main";
 import { PageHeader } from "~/components/PageHeader";
@@ -7,6 +8,10 @@ import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import * as queries from "../api/helpdesk-queries";
 import { HelpdeskPostList } from "../components/HelpdeskPostList";
+
+export const route = defineFileRoute("/helpdesk", {
+	preload: () => void queries.helpdeskPosts(),
+});
 
 export const handle: SendouRouteHandle = {
 	i18n: ["helpdesk"],

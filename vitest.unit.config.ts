@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import solid from "@solidjs/vite-plugin";
 import { configDefaults, defineConfig } from "vitest/config";
+import { featureFileRoutes } from "./vite-file-routes.ts";
 
 export const UNIT_TEST_GLOB = "**/*.test.{ts,tsx}";
 
@@ -43,7 +44,7 @@ export function unitProjectConfig({
 }) {
 	return defineConfig({
 		// server posture (`environment: "node"` below): SSR codegen and Solid's server build, for `renderToString`
-		plugins: [solid({ ssr: true })],
+		plugins: [featureFileRoutes({ devRoutes: true }), solid({ ssr: true })],
 		define: {
 			__GIT_COMMIT__: JSON.stringify(""),
 		},

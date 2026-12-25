@@ -1,3 +1,4 @@
+import { defineFileRoute } from "@solidjs/router/fs";
 import { createMemo, For } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { EmptyState } from "~/components/EmptyState";
@@ -66,6 +67,18 @@ import { TEAM_LEADERBOARD_QUALIFYING_COUNT } from "../leaderboards-constants";
 import { leaderboardsSearchParams } from "../leaderboards-search-params";
 import { shownSeason } from "../leaderboards-utils";
 import leaderboardsStyles from "./leaderboards.module.css";
+
+export const route = defineFileRoute("/leaderboards", {
+	preload: ({ location }) => {
+		const searchParams = leaderboardsSearchParams.parse(
+			new URLSearchParams(location.search),
+		);
+		void queries.leaderboard(searchParams);
+		if (searchParams.type === "USER") {
+			void queries.ownLeaderboardEntry(searchParams.season);
+		}
+	},
+});
 
 export const handle: SendouRouteHandle = {
 	i18n: ["vods"],

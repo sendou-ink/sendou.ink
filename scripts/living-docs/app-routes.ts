@@ -1,19 +1,17 @@
 import fs from "node:fs";
 import path from "node:path";
-import type { Argument, Expression, Node, ObjectExpression } from "oxc-parser";
 import {
-	createCache,
-	lineOf,
-	type ParsedFile,
-	parseFile,
-	ROOT,
-	walk,
-} from "./ast.ts";
+	buildRouteTree,
+	type ModuleRef,
+	type RouteManifestEntry,
+	type RouteTreeEntry,
+} from "filesystem-routing";
+import { patternBelow } from "../../app/utils/route-patterns.ts";
+import { FeatureFileRouter } from "../../vite-file-routes.ts";
+import { createCache, type ParsedFile, parseFile, ROOT, walk } from "./ast.ts";
 import type { DeclarationRef } from "./data-access.ts";
 import { resolveImport } from "./source-index.ts";
 
-const ROUTES_FILE = "app/routes.ts";
-const RESOURCE_ROUTES_FILE = "app/resource-routes.server.ts";
 const WRITE_METHODS = ["POST", "PUT", "PATCH", "DELETE"];
 /** Files declaring the server functions pages call. */
 const SERVER_FUNCTIONS_FILE_REGEX = /^app\/features\/[^/]+\/api\/[^/]+\.ts$/;
@@ -23,9 +21,6 @@ export interface AppRoute {
 	path: string;
 	/** The route module: a page's component, a resource route's module of handlers. */
 	file: string;
-	/** File of the route's declaration, `app/routes.ts` or `app/resource-routes.server.ts`. */
-	declarationFile: string;
-	line: number;
 	isIndex: boolean;
 	/** Wraps its child routes without a path segment of its own. */
 	isLayout: boolean;
@@ -39,14 +34,18 @@ export interface AppRoute {
 	parents: AppRoute[];
 }
 
-/** Every page route of `app/routes.ts` and resource route of `app/resource-routes.server.ts`, dev only routes left out. */
+/** Every page and resource route of the route files, dev only routes left out. */
 export function appRoutes(): AppRoute[] {
-	const pages = pageRoutes();
-	const pageFiles = new Set(pages.map((route) => route.file));
+	const router = new FeatureFileRouter({ devRoutes: false, isServer: true });
+	const entries = fs
+		.globSync(router.glob())
+		.sort()
+		.map((file) => router.toRoute(file))
+		.filter((entry) => entry !== undefined);
 
 	return [
-		...pages,
-		...resourceRoutes().filter((route) => !pageFiles.has(route.file)),
+		...pageRoutes(entries.filter((entry) => entry.page)),
+		...entries.filter((entry) => !entry.page).map(resourceRoute),
 	];
 }
 
@@ -65,76 +64,55 @@ export function matchRoute(routes: AppRoute[], pathname: string) {
 	return best?.route ?? null;
 }
 
-function pageRoutes() {
-	const file = parseFile(ROUTES_FILE);
+function pageRoutes(entries: RouteManifestEntry[]) {
 	const routes: AppRoute[] = [];
 
-	const visit = (elements: Argument[], parents: AppRoute[]) => {
-		for (const element of elements) {
-			// `...(devOnly ? [...] : [])`: the dev only routes
-			if (element.type === "SpreadElement") continue;
-			const node = unwrap(element);
-			if (node.type !== "CallExpression" || node.callee.type !== "Identifier") {
-				continue;
-			}
-			const options = node.arguments[0];
-			if (options?.type !== "ObjectExpression") continue;
+	const visit = (nodes: RouteTreeEntry[], parents: AppRoute[]) => {
+		for (const node of nodes) {
+			const parentPath = parents.at(-1)?.path ?? "";
+			const routePath = patternBelow(parentPath, node.path);
+			const file = repoPath(node.$component!.src);
+			const serverFunctions = serverFunctionsOf(file);
+			const hasOwnSegment = routePath !== parentPath;
 
-			const route = describePage(
-				node.callee.name,
-				options,
-				lineOf(file, node.start),
+			const route: AppRoute = {
+				path: routePath,
+				file,
+				isIndex: !hasOwnSegment && !node.children,
+				isLayout: !hasOwnSegment && Boolean(node.children),
+				hasComponent: true,
+				reads: serverFunctions.filter(isQuery),
+				writes: serverFunctions.filter((ref) => !isQuery(ref)),
 				parents,
-			);
-			if (!route) continue;
+			};
 			routes.push(route);
-			visit(arrayOf(property(options, "children")), [...parents, route]);
+			visit(node.children ?? [], [...parents, route]);
 		}
 	};
-
-	for (const statement of file.program.body) {
-		if (statement.type !== "ExportNamedDeclaration") continue;
-		const declaration = statement.declaration;
-		if (declaration?.type !== "VariableDeclaration") continue;
-		for (const declarator of declaration.declarations) {
-			if (
-				declarator.id.type === "Identifier" &&
-				declarator.id.name === "routes" &&
-				declarator.init
-			) {
-				visit(arrayOf(declarator.init), []);
-			}
-		}
-	}
+	visit(buildRouteTree(entries), []);
 
 	return routes;
 }
 
-function describePage(
-	helper: string,
-	options: ObjectExpression,
-	line: number,
-	parents: AppRoute[],
-): AppRoute | null {
-	if (helper !== "page") return null;
-
-	const pattern = stringOf(property(options, "pattern")) || "/";
-	const routeFile = importPathOf(property(options, "component")) ?? ROUTES_FILE;
-	const serverFunctions = serverFunctionsOf(routeFile);
-	const isLayout = property(options, "path") === undefined;
+function resourceRoute(entry: RouteManifestEntry): AppRoute {
+	const { src, pick } = entry.$handlers as ModuleRef;
+	const file = repoPath(src);
+	const toRef = (name: string) => ({ file, name });
 
 	return {
-		path: pattern,
-		file: routeFile,
-		declarationFile: ROUTES_FILE,
-		line,
-		isIndex: !isLayout && parents.at(-1)?.path === pattern,
-		isLayout,
-		hasComponent: true,
-		reads: serverFunctions.filter(isQuery),
-		writes: serverFunctions.filter((ref) => !isQuery(ref)),
-		parents,
+		path: entry.path,
+		file,
+		isIndex: false,
+		isLayout: false,
+		hasComponent: false,
+		reads: pick.filter((name) => name === "GET").map(toRef),
+		writes: WRITE_METHODS.filter((name) => pick.includes(name)).map(toRef),
+		parents: [],
 	};
+}
+
+function repoPath(file: string) {
+	return path.relative(ROOT, file).split(path.sep).join("/");
 }
 
 function isQuery(ref: DeclarationRef) {
@@ -234,143 +212,10 @@ function membersOf(file: ParsedFile, namespace: string) {
 	return [...members];
 }
 
-function resourceRoutes() {
-	const file = parseFile(RESOURCE_ROUTES_FILE);
-	const devPatterns = devResourcePatterns();
-	const routes: AppRoute[] = [];
-
-	for (const statement of file.program.body) {
-		if (statement.type !== "ExportNamedDeclaration") continue;
-		const declaration = statement.declaration;
-		if (declaration?.type !== "VariableDeclaration") continue;
-		for (const declarator of declaration.declarations) {
-			if (
-				declarator.id.type !== "Identifier" ||
-				declarator.id.name !== "resourceRoutes" ||
-				declarator.init?.type !== "ObjectExpression"
-			) {
-				continue;
-			}
-
-			for (const entry of declarator.init.properties) {
-				if (
-					entry.type !== "Property" ||
-					entry.value.type !== "ObjectExpression"
-				) {
-					continue;
-				}
-				const pattern = stringOf(entry.key as Argument);
-				if (!pattern || devPatterns.has(pattern)) continue;
-
-				const specifier = importSpecifierOf(property(entry.value, "load"));
-				const routeFile = specifier
-					? resolveImport(RESOURCE_ROUTES_FILE, specifier)
-					: null;
-				if (!routeFile) continue;
-
-				const source = readSource(routeFile);
-				const toRef = (name: string) => ({ file: routeFile, name });
-				routes.push({
-					path: pattern,
-					file: routeFile,
-					declarationFile: RESOURCE_ROUTES_FILE,
-					line: lineOf(file, entry.start),
-					isIndex: false,
-					isLayout: false,
-					hasComponent: false,
-					reads: exportsOf(source, ["GET"]).map(toRef),
-					writes: exportsOf(source, WRITE_METHODS).map(toRef),
-					parents: [],
-				});
-			}
-		}
-	}
-
-	return routes;
-}
-
-function devResourcePatterns() {
-	const file = parseFile(ROUTES_FILE);
-	const patterns = new Set<string>();
-
-	for (const statement of file.program.body) {
-		if (statement.type !== "ExportNamedDeclaration") continue;
-		const declaration = statement.declaration;
-		if (declaration?.type !== "VariableDeclaration") continue;
-		for (const declarator of declaration.declarations) {
-			if (
-				declarator.id.type === "Identifier" &&
-				declarator.id.name === "DEV_RESOURCE_PATTERNS" &&
-				declarator.init
-			) {
-				for (const element of arrayOf(declarator.init)) {
-					patterns.add(stringOf(element));
-				}
-			}
-		}
-	}
-
-	return patterns;
-}
-
-/** `lazy(() => import("./x.tsx"))` → `app/x.tsx`. */
-function importPathOf(node: Node | undefined) {
-	const specifier = importSpecifierOf(node);
-
-	return specifier ? resolveImport(ROUTES_FILE, specifier) : null;
-}
-
-function importSpecifierOf(node: Node | undefined): string | null {
-	if (!node) return null;
-	let found: string | null = null;
-
-	const visit = (current: unknown) => {
-		if (found || !current || typeof current !== "object") return;
-		const candidate = current as Node;
-		if (
-			candidate.type === "ImportExpression" &&
-			candidate.source.type === "Literal" &&
-			typeof candidate.source.value === "string"
-		) {
-			found = candidate.source.value;
-			return;
-		}
-		for (const value of Object.values(candidate)) {
-			if (Array.isArray(value)) value.forEach(visit);
-			else if (value && typeof value === "object") visit(value);
-		}
-	};
-	visit(node);
-
-	return found;
-}
-
-function property(object: ObjectExpression, name: string) {
-	for (const entry of object.properties) {
-		if (
-			entry.type === "Property" &&
-			((entry.key.type === "Identifier" && entry.key.name === name) ||
-				(entry.key.type === "Literal" && entry.key.value === name))
-		) {
-			return entry.value as Expression;
-		}
-	}
-
-	return undefined;
-}
-
 function readSource(file: string) {
 	return fs.existsSync(path.join(ROOT, file))
 		? fs.readFileSync(path.join(ROOT, file), "utf8")
 		: "";
-}
-
-function exportsOf(source: string, names: string[]) {
-	return names.filter((name) =>
-		new RegExp(
-			`export (async )?(const|function|let) ${name}\\b|export \\{[^}]*\\b${name}\\b[^}]*\\}`,
-		).test(source),
-	);
 }
 
 function matchScore(pattern: string, pathname: string): number | null {
@@ -402,29 +247,4 @@ function matchScore(pattern: string, pathname: string): number | null {
 	}
 
 	return index === pathSegments.length ? score : null;
-}
-
-function arrayOf(node: Node | undefined): Argument[] {
-	const unwrapped = node ? unwrap(node) : null;
-	return unwrapped?.type === "ArrayExpression"
-		? (unwrapped.elements.filter(Boolean) as Argument[])
-		: [];
-}
-
-function stringOf(node: Node | undefined) {
-	return node?.type === "Literal" && typeof node.value === "string"
-		? node.value
-		: "";
-}
-
-function unwrap(node: Node): Expression {
-	const expression = node as Expression;
-	if (
-		expression.type === "TSAsExpression" ||
-		expression.type === "TSSatisfiesExpression" ||
-		expression.type === "ParenthesizedExpression"
-	) {
-		return unwrap(expression.expression);
-	}
-	return expression;
 }
