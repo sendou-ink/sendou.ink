@@ -1,4 +1,4 @@
-import { createSignal, flush } from "solid-js";
+import { createMemo, createSignal, flush } from "solid-js";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { render } from "~/utils/test-render";
 import { compressTrophyModel } from "../trophies-utils";
@@ -91,6 +91,31 @@ describe("Trophy", () => {
 		await expect
 			.poll(() => container(screen.container)?.getAttribute("aria-busy"))
 			.toBe("false");
+	});
+
+	test("stays drawn when its data is refetched unchanged", async () => {
+		const model = compressTrophyModel(JSON.stringify(OLD));
+		const [refetches, setRefetches] = createSignal(0);
+		const data = () => (refetches() === 0 ? model : Promise.resolve(model));
+		const screen = await render(() => {
+			const loaded = createMemo(data);
+
+			return (
+				<TrophyContextProvider>
+					<Trophy model={loaded()} />
+				</TrophyContextProvider>
+			);
+		});
+		await expect
+			.poll(() => container(screen.container)?.getAttribute("aria-busy"))
+			.toBe("false");
+
+		setRefetches(1);
+		await new Promise((resolve) => setTimeout(resolve, 50));
+
+		expect(container(screen.container)?.getAttribute("aria-busy")).toBe(
+			"false",
+		);
 	});
 
 	test("shows the new trophy right away when the old one wasn't drawn yet", async () => {

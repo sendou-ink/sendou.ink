@@ -293,14 +293,12 @@ export function Trophy(props: {
 	});
 	const active = () => shown().active;
 
-	createEffect(
-		source,
-		() => {
-			setError(false);
-			setDrawn(false);
-		},
-		{ defer: true },
-	);
+	createEffect(source, (_source, previousSource) => {
+		if (!previousSource) return;
+
+		setError(false);
+		setDrawn(false);
+	});
 
 	const swapping = () => !isSameSource(active(), source());
 	const siteColorScheme = useTrophyColorScheme();
