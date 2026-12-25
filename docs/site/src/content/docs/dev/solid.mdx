@@ -145,3 +145,33 @@ Don't reimplement what Solid's router and server functions provide natively: sin
 4. **Pick the revalidation keys** of each mutation. Add optimistic updates only where the user benefits.
 5. **Test the server functions** by calling them, a query through `readQuery(() => queries.x(…), { user })` and a mutation through `callMutation(() => mutations.x(…), { user })` (`~/utils/Test`).
 6. **Stream a slow region** with `<Loading>` if the page has one, below guards that settle before the shell.
+
+## Patched packages
+
+`patches/` holds what we changed in the packages (`pnpm patch`, applied on install). A patch belongs to one exact version, so an upgrade means going through its list here: drop what the new version fixed, carry the rest over. Everything about Solid's packages is worth offering upstream. After switching to a commit that differs only in a patch, install with `pnpm install --config.optimistic-repeat-install=false`: the plain install says it is up to date and leaves the old patch in place.
+
+`@solidjs/web`, the client builds (`web.js`, `web.dev.js`, `web.observe.js`):
+
+- `useHead` numbers a registration when it is created and not when its effect runs, so a nested page's title wins over its layout's also when it is opened by a link. Goes once upstream orders them so.
+- `loadClientOnly` turns a chunk that can't be loaded into a component that throws, so the page's error boundary shows instead of nothing. Goes once `clientOnly()` handles the failure itself. Test: `app/utils/client-only.browser.test.tsx`.
+
+`@solidjs/web`, the production server build (`server.js`):
+
+- `respond` builds the JSON body only when something reads it (`highWaterMark: 0`, in `server.dev.js` too, which the unit tests load). Goes once upstream does the same. Test: `app/utils/respond.server.test.ts`.
+- `renderShellHead` and `assembleDocument` put the title and meta tags at the start of the head. Goes once upstream does or offers a setting for it.
+- `renderHeadAssets` puts the stylesheets ahead of the module preloads, and `composeDocument` the hydration data after the page: both would hold back the first paint on a slow connection. Goes once upstream orders them so.
+- `resolveRootHoles` fills all holes of a round in one pass, `composeDocument` makes all inserts at once and looks for `</body>` only at the end of the page, and `DocumentParts` sends the pieces without joining them: the page's HTML is not copied and searched again for each of them. For speed only, and can go at any time at that cost.
+
+`@solidjs/vite-plugin`:
+
+- `documentShell` hands the doctype and the entry script to the render, which `composeDocument` above needs in place of rewriting the finished HTML. Goes together with it.
+- `hydrationPlugins` hands the serializer plugins of `app/server-render-setup.server.tsx` to the render. Goes once start mode has an option for them.
+
+`@solidjs/signals`:
+
+- `release` keeps a store's unread nodes for optimistic guesses only when `createOptimisticStore` is part of the build. The code that lets them go again is part of it too, so without it every page reading a query through `createStore` stayed in memory once left. Production build only, the dev one always has both. Goes once upstream fixes the leak. Test: "Leaving the page" of `e2e/sendouq-match.spec.ts`.
+
+The others:
+
+- `i18next`: `t()` calls without variables are cached, and options are copied only for selector functions. For speed only.
+- `kysely`: a multi-row insert whose rows miss a key is a type error (the rows missing it would get `null`), text that isn't JSON is not logged as an error, and query nodes are not frozen in production (speed).
