@@ -174,20 +174,20 @@ function ModNotes() {
 			}
 		>
 			<div class="stack lg">
-				<For each={data().modNotes}>
+				<For each={data().modNotes} keyed={(note) => note.noteId}>
 					{(note) => (
 						<div>
 							<LocaleTime
-								date={note.createdAt}
+								date={note().createdAt}
 								options={DATE_TIME_OPTIONS}
 								class="font-bold"
 							/>
-							<p class="ml-2">By: {note.username}</p>
-							<p class="ml-2 whitespace-pre-wrap">Note: {note.text}</p>
-							{note.id === user()?.id ? (
+							<p class="ml-2">By: {note().username}</p>
+							<p class="ml-2 whitespace-pre-wrap">Note: {note().text}</p>
+							{note().id === user()?.id ? (
 								<FormWithConfirm
 									dialogHeading="Delete mod note?"
-									onConfirm={() => void deleteModNote(note.noteId)}
+									onConfirm={() => void deleteModNote(note().noteId)}
 								>
 									<SendouButton
 										variant="minimal-destructive"
@@ -246,31 +246,31 @@ function Reports() {
 				<p class="font-bold">{data().reports.length} total</p>
 				<ReportsBarChart monthlyCounts={data().reportsMonthlyCounts} />
 				<div class="stack sm" data-testid="user-reports-list">
-					<For each={data().reports}>
+					<For each={data().reports} keyed={(report) => report.id}>
 						{(report) => (
 							<details>
 								<summary>
 									<span class="font-bold">
-										{USER_REPORT_CATEGORY_LABELS[report.category]}
+										{USER_REPORT_CATEGORY_LABELS[report().category]}
 									</span>{" "}
 									- By:{" "}
 									<a
 										href={userPage({
-											id: report.reporterUserId,
-											customUrl: report.reporterCustomUrl,
+											id: report().reporterUserId,
+											customUrl: report().reporterCustomUrl,
 										})}
 									>
-										{report.reporterUsername}
+										{report().reporterUsername}
 									</a>{" "}
-									- {formatDistanceToNow(report.createdAt)}
+									- {formatDistanceToNow(report().createdAt)}
 								</summary>
-								<p class="ml-2 whitespace-pre-wrap">{report.description}</p>
-								{report.matchId !== null ? (
+								<p class="ml-2 whitespace-pre-wrap">{report().description}</p>
+								{report().matchId !== null ? (
 									<a
 										class="ml-2 text-xs"
-										href={sendouQMatchPage(report.matchId)}
+										href={sendouQMatchPage(report().matchId!)}
 									>
-										SendouQ match #{report.matchId}
+										SendouQ match #{report().matchId}
 									</a>
 								) : null}
 							</details>
@@ -291,26 +291,26 @@ function BanLog() {
 			fallback={<p class="text-center text-lighter italic">No bans</p>}
 		>
 			<div class="stack lg" data-testid="ban-log">
-				<For each={data().banLogs}>
+				<For each={data().banLogs} keyed={(ban) => ban.createdAt}>
 					{(ban) => (
 						<div>
 							<LocaleTime
-								date={ban.createdAt}
+								date={ban().createdAt}
 								options={DATE_TIME_OPTIONS}
 								class="font-bold"
 							/>
-							{ban.banned === 0 ? (
+							{ban().banned === 0 ? (
 								<p class="text-success ml-2">Unbanned</p>
 							) : (
 								<p class="text-warning ml-2">Banned</p>
 							)}
-							<p class="ml-2">By: {ban.username}</p>
-							{typeof ban.banned === "number" && ban.banned !== 0 ? (
+							<p class="ml-2">By: {ban().username}</p>
+							{typeof ban().banned === "number" && ban().banned !== 0 ? (
 								<p class="ml-2">
 									Banned till:{" "}
-									{ban.banned !== 1 ? (
+									{ban().banned !== 1 ? (
 										<LocaleTime
-											date={ban.banned as number}
+											date={ban().banned as number}
 											options={DATE_TIME_OPTIONS}
 											inline
 										/>
@@ -319,10 +319,10 @@ function BanLog() {
 									)}
 								</p>
 							) : null}
-							{ban.banned !== 0 ? (
+							{ban().banned !== 0 ? (
 								<p class="ml-2">
 									Reason:{" "}
-									{ban.bannedReason || (
+									{ban().bannedReason || (
 										<span class="italic">No reason set</span>
 									)}
 								</p>
@@ -344,19 +344,19 @@ function FriendCodes() {
 			fallback={<p class="text-center text-lighter italic">No friend codes</p>}
 		>
 			<div class="stack lg">
-				<For each={data().friendCodes}>
+				<For each={data().friendCodes} keyed={(fc) => fc.createdAt}>
 					{(fc, index) => (
 						<div>
-							<p class="font-bold">{fc.friendCode}</p>
+							<p class="font-bold">{fc().friendCode}</p>
 							<p class="ml-2">
 								{index() === 0 ? "Current" : "Past"} - Added on{" "}
 								<LocaleTime
-									date={fc.createdAt}
+									date={fc().createdAt}
 									options={DATE_TIME_OPTIONS}
 									inline
 								/>
 							</p>
-							<p class="ml-2">Submitted by: {fc.submitterUsername}</p>
+							<p class="ml-2">Submitted by: {fc().submitterUsername}</p>
 						</div>
 					)}
 				</For>

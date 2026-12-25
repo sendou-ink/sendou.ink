@@ -153,24 +153,30 @@ function Chart(props: {
 							height={layout().plotBottom - layout().plotTop}
 						/>
 					) : null}
-					<For each={props.monthlyCounts}>
+					<For
+						each={props.monthlyCounts}
+						keyed={(monthlyCount) => monthlyCount.month}
+					>
 						{(monthlyCount, index) => (
 							<>
-								{monthlyCount.count > 0 ? (
+								{monthlyCount().count > 0 ? (
 									<path
 										class={styles.bar}
 										d={roundedTopBarPath({
 											x: bandCenterX(index()) - layout().barWidth / 2,
-											y: yAt(monthlyCount.count),
+											y: yAt(monthlyCount().count),
 											width: layout().barWidth,
-											height: yAt(0) - yAt(monthlyCount.count),
+											height: yAt(0) - yAt(monthlyCount().count),
 										})}
 									/>
 								) : null}
 							</>
 						)}
 					</For>
-					<For each={props.monthlyCounts}>
+					<For
+						each={props.monthlyCounts}
+						keyed={(monthlyCount) => monthlyCount.month}
+					>
 						{(monthlyCount, index) => (
 							<>
 								{index() % layout().monthLabelEvery === 0 ? (
@@ -180,7 +186,7 @@ function Chart(props: {
 										y={layout().height - 6}
 										text-anchor="middle"
 									>
-										{monthLabel(monthlyCount.month)}
+										{monthLabel(monthlyCount().month)}
 									</text>
 								) : null}
 							</>

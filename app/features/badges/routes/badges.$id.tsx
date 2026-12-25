@@ -64,20 +64,20 @@ export default function BadgeDetailsPage(props: RouteProps<"/badges/:id">) {
 			) : null}
 			<div class={styles.ownersContainer}>
 				<ul class={styles.owners} data-testid="badge-owners">
-					<For each={badge().owners}>
+					<For each={badge().owners} keyed={(owner) => owner.id}>
 						{(owner) => (
 							<li>
 								<span
 									class={[
 										styles.count,
 										{
-											invisible: owner.count <= 1,
+											invisible: owner().count <= 1,
 										},
 									]}
 								>
-									×{owner.count}
+									×{owner().count}
 								</span>
-								<span>{owner.username}</span>
+								<span>{owner().username}</span>
 							</li>
 						)}
 					</For>
@@ -91,10 +91,10 @@ function BadgeManagers(props: { badge: queries.BadgeData }) {
 	return (
 		<Show when={props.badge.managers.length > 0} fallback={<span>???</span>}>
 			<span>
-				<For each={props.badge.managers}>
+				<For each={props.badge.managers} keyed={(manager) => manager.userId}>
 					{(manager, idx) => (
 						<span>
-							<a href={userPage(manager)}>{manager.username}</a>
+							<a href={userPage(manager())}>{manager().username}</a>
 							{idx() < props.badge.managers.length - 1 ? ", " : ""}
 						</span>
 					)}
