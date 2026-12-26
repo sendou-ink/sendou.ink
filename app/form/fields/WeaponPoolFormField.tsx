@@ -1,6 +1,5 @@
 import type { JSX } from "@solidjs/web";
 import { createMemo, createUniqueId, For } from "solid-js";
-import { createDndAccessibility } from "~/components/DragAndDrop";
 import { SendouButton } from "~/components/elements/Button";
 import { WeaponImage } from "~/components/Image";
 import { Star, Trash } from "~/components/icons/lucide";
@@ -29,7 +28,6 @@ type WeaponPoolFormFieldProps = FormFieldProps<"weapon-pool"> & {
 export function WeaponPoolFormField(props: WeaponPoolFormFieldProps) {
 	const { t } = useTranslation(["forms"]);
 	const id = createUniqueId();
-	const dndAccessibility = createDndAccessibility({ id });
 	const isFull = () => props.value.length >= props.maxCount;
 	const isSortable = () => !props.disableSorting && !props.disabled;
 
@@ -80,13 +78,11 @@ export function WeaponPoolFormField(props: WeaponPoolFormFieldProps) {
 
 	const sortable = createSortable({
 		ids: () => props.value.map((weapon) => weapon.id),
-		onChange: (newOrder) => {
+		onReorder: (newOrder) => {
 			const weaponsById = new Map(
 				props.value.map((weapon) => [weapon.id, weapon]),
 			);
-			props.onChange(
-				newOrder.map((weaponId) => weaponsById.get(weaponId as MainWeaponId)!),
-			);
+			props.onChange(newOrder.map((weaponId) => weaponsById.get(weaponId)!));
 		},
 	});
 
@@ -124,12 +120,14 @@ export function WeaponPoolFormField(props: WeaponPoolFormFieldProps) {
 			/>
 
 			{props.value.length > 0 ? (
-				<ul ref={sortable.listRef} class={styles.list}>
+				<ul class={styles.list}>
 					<For each={props.value} keyed={(weapon) => weapon.id}>
-						{(weapon, index) => (
+						{(weapon) => (
 							<li
 								ref={(element) => sortable.itemRef(element, weapon().id)}
-								style={isSortable() ? sortable.itemStyle(index()) : undefined}
+								style={
+									isSortable() ? sortable.itemStyle(weapon().id) : undefined
+								}
 								class={[
 									styles.item,
 									{
@@ -143,22 +141,8 @@ export function WeaponPoolFormField(props: WeaponPoolFormFieldProps) {
 										type="button"
 										class={styles.dragHandle}
 										aria-label="Drag to reorder"
-										// biome-ignore lint/a11y/noRedundantRoles: the attributes of a sortable item's handle
-										role="button"
-										tabindex={0}
-										aria-disabled="false"
-										aria-pressed={
-											sortable.isDragging(weapon().id) ? "true" : undefined
-										}
-										aria-roledescription="sortable"
-										aria-describedby={dndAccessibility.describedById}
-										onPointerDown={(event) =>
-											sortable.startPointerDrag(event, weapon().id)
-										}
-										onKeyDown={(event) =>
-											sortable.handleKeyDown(event, weapon().id)
-										}
-										onBlur={() => sortable.handleBlur()}
+										{...sortable.attributes(weapon().id)}
+										{...sortable.handleProps(weapon().id)}
 									>
 										☰
 									</button>
@@ -209,7 +193,7 @@ export function WeaponPoolFormField(props: WeaponPoolFormFieldProps) {
 				</ul>
 			) : null}
 			{isSortable() && props.value.length > 0 ? (
-				<dndAccessibility.Markup />
+				<sortable.Accessibility />
 			) : null}
 		</FormFieldWrapper>
 	);

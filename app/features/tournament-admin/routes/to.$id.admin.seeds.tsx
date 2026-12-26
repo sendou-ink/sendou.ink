@@ -5,7 +5,6 @@ import * as R from "remeda";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { Alert } from "~/components/Alert";
 import { Avatar } from "~/components/Avatar";
-import { sortableAttributes } from "~/components/DragAndDrop";
 import { SendouButton } from "~/components/elements/Button";
 import {
 	SendouChipRadio,
@@ -13,6 +12,7 @@ import {
 } from "~/components/elements/ChipRadio";
 import { SendouDialog } from "~/components/elements/Dialog";
 import { InfoPopover } from "~/components/InfoPopover";
+import { createSortable } from "~/components/sortable";
 import { Table } from "~/components/Table";
 import type { SeedingSnapshot } from "~/db/tables-json";
 import { TOURNAMENT } from "~/features/tournament/tournament-constants";
@@ -24,12 +24,10 @@ import { UserCard } from "~/features/user-card/components/UserCard";
 import { useUnsavedChangesChecker } from "~/form/UnsavedChangesGuard";
 import { createSeededSignal } from "~/hooks/seeded-signal";
 import { type Mutation, useMutation } from "~/hooks/useMutation";
-import { arrayMove } from "~/utils/arrays";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { ordinalToRoundedSp } from "../../mmr/mmr-utils";
 import * as mutations from "../api/tournament-admin-mutations";
 import * as queries from "../api/tournament-admin-queries";
-import { createVerticalSort } from "../vertical-sort";
 import styles from "./to.$id.admin.seeds.module.css";
 
 export const route = defineFileRoute("/to/:id/admin/seeds", {
@@ -73,26 +71,16 @@ function SeedsView(props: { data: queries.TournamentAdminSeedsData }) {
 			),
 		{ equals: R.isDeepEqual },
 	);
-	const [activeTeamId, setActiveTeamId] = createSignal<number | null>(null);
 
-	const sort = createVerticalSort<number>({
+	const sortable = createSortable({
 		ids: teamOrder,
-		contextId: "team-seed-sorter",
 		withOverlay: true,
 		disabled: () => isRouting(),
 		activation: (event) =>
 			event.pointerType === "touch"
 				? { delay: 200, tolerance: 5 }
 				: { distance: 8 },
-		onDragStart: (id) => setActiveTeamId(id),
-		onDragEnd: () => setActiveTeamId(null),
-		onDrop: (activeId, overId) => {
-			const order = teamOrder();
-
-			setTeamOrder(
-				arrayMove(order, order.indexOf(activeId), order.indexOf(overId)),
-			);
-		},
+		onReorder: (newOrder) => setTeamOrder(newOrder),
 	});
 
 	const newTeamIds = createMemo(() =>
@@ -114,7 +102,7 @@ function SeedsView(props: { data: queries.TournamentAdminSeedsData }) {
 	});
 
 	const activeTeam = () =>
-		data().teams.find((team) => team.id === activeTeamId()) ?? null;
+		data().teams.find((team) => team.id === sortable.overlayId()) ?? null;
 
 	const isOutOfOrder = (
 		team: TournamentTeamFull,
@@ -240,19 +228,9 @@ function SeedsView(props: { data: queries.TournamentAdminSeedsData }) {
 				<For each={teamsSorted()} keyed={(team) => team.id}>
 					{(team, i) => (
 						<SeedingDraggable
-							ref={(element) => sort.itemRef(element, team().id)}
-							testId={`seed-team-${team().id}`}
+							teamId={team().id}
 							disabled={isRouting()}
-							isActive={activeTeamId() === team().id}
-							isDragging={sort.isDragging(team().id)}
-							describedById={sort.describedById}
-							style={sort.itemStyle(team().id)}
-							onHandlePointerDown={(event) =>
-								sort.onHandlePointerDown(event, team().id)
-							}
-							onHandleKeyDown={(event) =>
-								sort.onHandleKeyDown(event, team().id)
-							}
+							sortable={sortable}
 						>
 							<RowContents
 								team={team()}
@@ -273,7 +251,7 @@ function SeedsView(props: { data: queries.TournamentAdminSeedsData }) {
 				</For>
 				<Show when={activeTeam()}>
 					{(overlayTeam) => (
-						<div style={sort.overlayStyle()}>
+						<div style={sortable.overlayStyle()}>
 							<li class={[styles.teamCard, styles.overlay]}>
 								<div class={styles.handleArea}>
 									<button class={styles.dragHandle} type="button">
@@ -297,47 +275,42 @@ function SeedsView(props: { data: queries.TournamentAdminSeedsData }) {
 						</div>
 					)}
 				</Show>
-				<sort.Accessibility />
+				<sortable.Accessibility />
 			</ul>
 		</div>
 	);
 }
 
 function SeedingDraggable(props: {
-	ref: (element: HTMLLIElement) => void;
+	teamId: number;
 	disabled: boolean;
 	children: JSX.Element;
-	testId?: string;
-	isActive: boolean;
-	isDragging: boolean;
-	describedById: string;
-	style: JSX.CSSProperties | undefined;
-	onHandlePointerDown: (event: PointerEvent) => void;
-	onHandleKeyDown: (event: KeyboardEvent) => void;
+	sortable: ReturnType<typeof createSortable<number>>;
 }) {
+	const testId = () => `seed-team-${props.teamId}`;
+
 	return (
 		<li
 			class={[
 				styles.teamCard,
 				{
-					[styles.teamCardDragging]: props.isDragging,
-					invisible: props.isActive,
+					[styles.teamCardDragging]: props.sortable.isDragging(props.teamId),
+					invisible: props.sortable.overlayId() === props.teamId,
 				},
 			]}
-			style={props.style}
-			ref={props.ref}
-			data-testid={props.testId}
-			{...sortableAttributes(props.describedById, () => props.isDragging)}
+			style={props.sortable.itemStyle(props.teamId)}
+			ref={(element) => props.sortable.itemRef(element, props.teamId)}
+			data-testid={testId()}
+			{...props.sortable.attributes(props.teamId)}
 			aria-disabled={props.disabled ? "true" : "false"}
 		>
 			<div class={styles.handleArea}>
 				<button
 					class={styles.dragHandle}
-					onPointerDown={(event) => props.onHandlePointerDown(event)}
-					onKeyDown={(event) => props.onHandleKeyDown(event)}
+					{...props.sortable.handleProps(props.teamId)}
 					disabled={props.disabled}
 					type="button"
-					data-testid={`${props.testId}-handle`}
+					data-testid={`${testId()}-handle`}
 				>
 					☰
 				</button>

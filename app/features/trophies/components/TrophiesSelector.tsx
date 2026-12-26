@@ -1,6 +1,5 @@
 import type { JSX } from "@solidjs/web";
 import { createMemo, For } from "solid-js";
-import { createDndAccessibility } from "~/components/DragAndDrop";
 import { SendouButton } from "~/components/elements/Button";
 import { Trash } from "~/components/icons/lucide";
 import { createSortable } from "~/components/sortable";
@@ -26,7 +25,6 @@ export function TrophiesSelector(
 	>,
 ) {
 	const { t } = useTranslation(["common"]);
-	const dndAccessibility = createDndAccessibility();
 
 	const selectedTrophiesInOrder = createMemo(() =>
 		props.selectedTrophies
@@ -46,46 +44,30 @@ export function TrophiesSelector(
 
 	const sortable = createSortable({
 		ids: () => selectedTrophiesInOrder().map((trophy) => trophy.id),
-		onChange: (newOrder) => props.onChange(newOrder),
+		onReorder: (newOrder) => props.onChange(newOrder),
 	});
 
 	return (
 		<div class="stack md">
 			{selectedTrophiesInOrder().length > 0 ? (
 				<TrophyContextProvider>
-					<ul ref={sortable.listRef} class={styles.list}>
+					<ul class={styles.list}>
 						<For each={selectedTrophiesInOrder()}>
-							{(trophy, index) => (
-								// biome-ignore lint/a11y/useSemanticElements: the attributes of a sortable item
-								// biome-ignore lint/a11y/useFocusableInteractive: tabindex is set
+							{(trophy) => (
 								<li
 									ref={(element) => sortable.itemRef(element, trophy.id)}
-									style={sortable.itemStyle(index())}
+									style={sortable.itemStyle(trophy.id)}
 									class={[
 										styles.item,
 										{ [styles.isDragging]: sortable.isDragging(trophy.id) },
 									]}
-									// biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: the attributes of a sortable item
-									role="button"
-									tabindex={0}
-									aria-disabled="false"
-									aria-pressed={
-										sortable.isDragging(trophy.id) ? "true" : undefined
-									}
-									aria-roledescription="sortable"
-									aria-describedby={dndAccessibility.describedById}
+									{...sortable.attributes(trophy.id)}
 								>
 									<button
 										type="button"
 										class={styles.dragHandle}
 										aria-label="Drag to reorder"
-										onPointerDown={(event) =>
-											sortable.startPointerDrag(event, trophy.id)
-										}
-										onKeyDown={(event) =>
-											sortable.handleKeyDown(event, trophy.id)
-										}
-										onBlur={() => sortable.handleBlur()}
+										{...sortable.handleProps(trophy.id)}
 									>
 										☰
 									</button>
@@ -104,7 +86,7 @@ export function TrophiesSelector(
 							)}
 						</For>
 					</ul>
-					<dndAccessibility.Markup />
+					<sortable.Accessibility />
 				</TrophyContextProvider>
 			) : (
 				<div class="text-lighter text-md font-bold">

@@ -1,9 +1,10 @@
 import { Portal } from "@solidjs/web";
-import { createUniqueId, For, Show } from "solid-js";
+import { For, Show } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { Trash } from "~/components/icons/lucide";
 import { MainSlotIcon } from "~/components/icons/MainSlot";
 import { SideSlotIcon } from "~/components/icons/SideSlot";
+import { createSortable } from "~/components/sortable";
 import type { Tables } from "~/db/tables";
 import {
 	findWidgetById,
@@ -14,7 +15,6 @@ import type { WidgetId } from "~/features/user-page/core/widgets/types";
 import { USER } from "~/features/user-page/user-page-constants";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { SUPPORT_PAGE } from "~/utils/urls";
-import { createDragSort } from "./drag-sort";
 import styles from "./SelectedWidgetsEditor.module.css";
 import { WidgetNavIcon } from "./WidgetNavIcon";
 import { WidgetSettingsForm } from "./WidgetSettingsForm";
@@ -35,37 +35,31 @@ interface SelectedWidgetsEditorProps {
 	saveAttempted: boolean;
 }
 
-type WidgetDragSort = ReturnType<typeof createDragSort<WidgetId>>;
+type WidgetSortable = ReturnType<typeof createSortable<WidgetId>>;
 
 export function SelectedWidgetsEditor(props: SelectedWidgetsEditorProps) {
 	const { t } = useTranslation(["user"]);
-	let root: HTMLDivElement | undefined;
-	const dndInstanceId = createUniqueId();
 
-	const createSlotDragSort = (widgets: () => Array<StoredWidget>) =>
-		createDragSort<WidgetId>({
+	const createSlotSortable = (widgets: () => Array<StoredWidget>) =>
+		createSortable({
 			ids: () => widgets().map((widget) => widget.id as WidgetId),
-			onMove: (widgetId, targetWidgetId) =>
+			onReorder: (_ids, widgetId, targetWidgetId) =>
 				props.onMoveWidget(widgetId, targetWidgetId),
 			onDragStart: () => props.onDragStart(),
-			layout: "vertical-list",
 			withOverlay: true,
-			// page scroll doesn't move a list inside a sticky element
-			canScrollDocument: () => !isInsideSticky(root ?? null),
-			instanceId: dndInstanceId,
 		});
 
-	const mainDragSort = createSlotDragSort(() => props.mainWidgets);
-	const sideDragSort = createSlotDragSort(() => props.sideWidgets);
+	const mainSortable = createSlotSortable(() => props.mainWidgets);
+	const sideSortable = createSlotSortable(() => props.sideWidgets);
 
 	const draggedWidgetId = () =>
-		mainDragSort.draggedId() ?? sideDragSort.draggedId();
+		mainSortable.overlayId() ?? sideSortable.overlayId();
 	const overlayStyle = () =>
-		mainDragSort.overlayStyle() ?? sideDragSort.overlayStyle();
+		mainSortable.overlayStyle() ?? sideSortable.overlayStyle();
 
 	return (
 		<>
-			<div ref={root} class={styles.selectedWidgetsList}>
+			<div class={styles.selectedWidgetsList}>
 				<div class={styles.slotSection}>
 					<div class={styles.slotHeader}>
 						<span class="stack horizontal xs">
@@ -77,7 +71,7 @@ export function SelectedWidgetsEditor(props: SelectedWidgetsEditorProps) {
 							supporterMax={USER.MAX_MAIN_WIDGETS_SUPPORTER}
 						/>
 					</div>
-					<div ref={mainDragSort.listRef} class={styles.widgetList}>
+					<div class={styles.widgetList}>
 						{props.mainWidgets.length === 0 ? (
 							<div class={styles.empty}>
 								{t("user:widgets.add")} {t("user:widgets.mainSlot")}
@@ -87,7 +81,7 @@ export function SelectedWidgetsEditor(props: SelectedWidgetsEditorProps) {
 								{(widget) => (
 									<DraggableWidgetItem
 										widget={widget()}
-										dragSort={mainDragSort}
+										sortable={mainSortable}
 										onRemove={props.onRemoveWidget}
 										onSettingsChange={props.onSettingsChange}
 										isExpanded={props.expandedWidgetId === widget().id}
@@ -111,7 +105,7 @@ export function SelectedWidgetsEditor(props: SelectedWidgetsEditorProps) {
 							supporterMax={USER.MAX_SIDE_WIDGETS_SUPPORTER}
 						/>
 					</div>
-					<div ref={sideDragSort.listRef} class={styles.widgetList}>
+					<div class={styles.widgetList}>
 						{props.sideWidgets.length === 0 ? (
 							<div class={styles.empty}>
 								{t("user:widgets.add")} {t("user:widgets.sideSlot")}
@@ -121,7 +115,7 @@ export function SelectedWidgetsEditor(props: SelectedWidgetsEditorProps) {
 								{(widget) => (
 									<DraggableWidgetItem
 										widget={widget()}
-										dragSort={sideDragSort}
+										sortable={sideSortable}
 										onRemove={props.onRemoveWidget}
 										onSettingsChange={props.onSettingsChange}
 										isExpanded={props.expandedWidgetId === widget().id}
@@ -134,7 +128,8 @@ export function SelectedWidgetsEditor(props: SelectedWidgetsEditorProps) {
 					</div>
 				</div>
 			</div>
-			<mainDragSort.Accessibility />
+			<mainSortable.Accessibility />
+			<sideSortable.Accessibility />
 			<Show when={draggedWidgetId()}>
 				{(widgetId) => (
 					<Portal>
@@ -169,7 +164,7 @@ function SlotCount(props: {
 
 interface DraggableWidgetItemProps {
 	widget: StoredWidget;
-	dragSort: WidgetDragSort;
+	sortable: WidgetSortable;
 	onRemove: (widgetId: string) => void;
 	onSettingsChange: (widgetId: string, settings: any) => void;
 	isExpanded: boolean;
@@ -184,29 +179,20 @@ function DraggableWidgetItem(props: DraggableWidgetItemProps) {
 	const widgetDef = () => findWidgetById(props.widget.id);
 
 	return (
-		// biome-ignore lint/a11y/useSemanticElements: the attributes of a sortable item
-		// biome-ignore lint/a11y/useFocusableInteractive: tabindex is set
 		<div
-			ref={(element) => props.dragSort.itemRef(element, widgetId())}
-			style={props.dragSort.itemStyle(widgetId())}
+			ref={(element) => props.sortable.itemRef(element, widgetId())}
+			style={props.sortable.itemStyle(widgetId())}
 			class={[
 				styles.draggableWidget,
-				{ [styles.isDragging]: props.dragSort.isDragging(widgetId()) },
+				{ [styles.isDragging]: props.sortable.isDragging(widgetId()) },
 			]}
-			role="button"
-			tabindex={0}
-			aria-disabled="false"
-			aria-pressed={props.dragSort.isDragging(widgetId()) ? "true" : undefined}
-			aria-roledescription="sortable"
-			aria-describedby={props.dragSort.describedById}
+			{...props.sortable.attributes(widgetId())}
 		>
 			<div class={styles.widgetHeader}>
 				<span
 					class={styles.widgetName}
 					data-testid={`drag-widget-${props.widget.id}`}
-					onPointerDown={(event) =>
-						props.dragSort.startPointerDrag(event, widgetId())
-					}
+					{...props.sortable.handleProps(widgetId())}
 				>
 					<span class={styles.dragHandle}>☰</span>
 					<WidgetNavIcon navItem={widgetDef()?.navItem} />
@@ -291,12 +277,4 @@ function DraggedWidgetPreview(props: { widgetId: WidgetId }) {
 
 function hasSettings(widgetDef: ReturnType<typeof findWidgetById>) {
 	return Boolean(widgetDef && "schema" in widgetDef);
-}
-
-function isInsideSticky(element: HTMLElement | null) {
-	for (let current = element; current; current = current.parentElement) {
-		if (getComputedStyle(current).position === "sticky") return true;
-	}
-
-	return false;
 }

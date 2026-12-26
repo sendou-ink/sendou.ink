@@ -1,5 +1,4 @@
 import { For, onFlush } from "solid-js";
-import { createDndAccessibility } from "~/components/DragAndDrop";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouDialog } from "~/components/elements/Dialog";
 import { InfoPopover } from "~/components/InfoPopover";
@@ -37,10 +36,6 @@ const MUTUALLY_EXCLUSIVE_SORT: Partial<Record<BuildSort, BuildSort>> = {
 	PRIVATE_BUILD: "PUBLIC_BUILD",
 };
 
-// the sortable list orders numeric ids
-const sortId = (sort: BuildSort) => BUILD_SORT_IDENTIFIERS.indexOf(sort);
-const sortOfId = (id: number) => BUILD_SORT_IDENTIFIERS[id];
-
 export function BuildSortingDialog(props: {
 	initialSorting: ReadonlyArray<BuildSort> | null;
 	close: () => void;
@@ -48,7 +43,6 @@ export function BuildSortingDialog(props: {
 	save: (buildSorting: BuildSort[]) => void;
 }) {
 	const { t } = useTranslation(["common", "user"]);
-	const dndAccessibility = createDndAccessibility();
 	const [buildSorting, setBuildSorting] = createSeededSignal<BuildSort[]>(
 		() => [...(props.initialSorting ?? DEFAULT_BUILD_SORT)],
 	);
@@ -73,8 +67,8 @@ export function BuildSortingDialog(props: {
 		setBuildSorting((prev) => prev.filter((sort) => sort !== sortToRemove));
 
 	const sortable = createSortable({
-		ids: () => buildSorting().map(sortId),
-		onChange: (newOrder) => setBuildSorting(newOrder.map(sortOfId)),
+		ids: buildSorting,
+		onReorder: (newOrder) => setBuildSorting(newOrder),
 	});
 
 	return (
@@ -111,21 +105,19 @@ export function BuildSortingDialog(props: {
 						<div class={styles.empty}>{t("user:builds.sorting.empty")}</div>
 					) : (
 						<>
-							<ol ref={sortable.listRef} class={styles.rules}>
+							<ol class={styles.rules}>
 								<For each={buildSorting()}>
 									{(sort, i) => (
 										<SortableRule
 											sort={sort}
 											position={i() + 1}
-											instructionsId={dndAccessibility.describedById}
 											sortable={sortable}
-											index={i()}
 											onRemove={() => removeSort(sort)}
 										/>
 									)}
 								</For>
 							</ol>
-							<dndAccessibility.Markup />
+							<sortable.Accessibility />
 						</>
 					)}
 				</section>
@@ -179,41 +171,29 @@ export function BuildSortingDialog(props: {
 function SortableRule(props: {
 	sort: BuildSort;
 	position: number;
-	index: number;
-	instructionsId: string;
-	sortable: ReturnType<typeof createSortable>;
+	sortable: ReturnType<typeof createSortable<BuildSort>>;
 	onRemove: () => void;
 }) {
 	const { t } = useTranslation(["common", "user"]);
 
 	const label = () => t(`user:builds.sorting.${props.sort}`);
-	const isDragging = () => props.sortable.isDragging(sortId(props.sort));
 
 	return (
 		<li
-			ref={(element) => props.sortable.itemRef(element, sortId(props.sort))}
-			style={props.sortable.itemStyle(props.index)}
-			class={[styles.rule, { [styles.isDragging]: isDragging() }]}
+			ref={(element) => props.sortable.itemRef(element, props.sort)}
+			style={props.sortable.itemStyle(props.sort)}
+			class={[
+				styles.rule,
+				{ [styles.isDragging]: props.sortable.isDragging(props.sort) },
+			]}
 			data-testid="sorting-rule"
 		>
 			<button
 				type="button"
 				class={styles.dragHandle}
 				aria-label={`${label()} (drag to reorder)`}
-				// biome-ignore lint/a11y/noRedundantRoles: the attributes of a sortable item's handle
-				role="button"
-				tabindex={0}
-				aria-disabled="false"
-				aria-pressed={isDragging() ? "true" : undefined}
-				aria-roledescription="sortable"
-				aria-describedby={props.instructionsId}
-				onPointerDown={(event) =>
-					props.sortable.startPointerDrag(event, sortId(props.sort))
-				}
-				onKeyDown={(event) =>
-					props.sortable.handleKeyDown(event, sortId(props.sort))
-				}
-				onBlur={() => props.sortable.handleBlur()}
+				{...props.sortable.attributes(props.sort)}
+				{...props.sortable.handleProps(props.sort)}
 			>
 				<GripVertical aria-hidden="true" />
 			</button>

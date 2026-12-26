@@ -1,6 +1,7 @@
 import { createMemo, createSignal, For } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { Trash } from "~/components/icons/lucide";
+import { createSortable } from "~/components/sortable";
 import type { CustomFieldRenderProps } from "~/form/FormField";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import {
@@ -8,7 +9,6 @@ import {
 	type GameBadgeId,
 } from "~/modules/in-game-lists/game-badge-ids";
 import { gameBadgeUrl } from "~/utils/urls";
-import { createDragSort } from "./drag-sort";
 import styles from "./GameBadgeSelectField.module.css";
 
 const MIN_SEARCH_LENGTH = 2;
@@ -44,37 +44,27 @@ export function GameBadgeSelectField(
 		props.onChange(selectedIds().filter((selectedId) => selectedId !== id));
 	};
 
-	const dragSort = createDragSort<GameBadgeId>({
+	const sortable = createSortable({
 		ids: () => selectedIds() as GameBadgeId[],
 		layout: "grid",
-		onMove: (activeId, overId) => {
-			const oldIndex = selectedIds().indexOf(activeId);
-			const newIndex = selectedIds().indexOf(overId);
-			if (oldIndex === -1 || newIndex === -1) return;
-
-			const newIds = [...selectedIds()];
-			const [removed] = newIds.splice(oldIndex, 1);
-			newIds.splice(newIndex, 0, removed);
-
-			props.onChange(newIds);
-		},
+		onReorder: (newIds) => props.onChange(newIds),
 	});
 
 	return (
 		<div class={styles.container}>
 			<div>
 				<label>{t("user:widgets.forms.gameBadges")}</label>
-				<div ref={dragSort.listRef} class={styles.selectedBadges}>
+				<div class={styles.selectedBadges}>
 					<For each={selectedIds() as GameBadgeId[]}>
 						{(id) => (
 							<SortableSelectedBadge
 								id={id}
-								dragSort={dragSort}
+								sortable={sortable}
 								onRemove={handleRemove}
 							/>
 						)}
 					</For>
-					<dragSort.Accessibility />
+					<sortable.Accessibility />
 					<span class={styles.count}>
 						{selectedIds().length}/{props.maxCount}
 					</span>
@@ -116,7 +106,7 @@ export function GameBadgeSelectField(
 
 function SortableSelectedBadge(props: {
 	id: GameBadgeId;
-	dragSort: ReturnType<typeof createDragSort<GameBadgeId>>;
+	sortable: ReturnType<typeof createSortable<GameBadgeId>>;
 	onRemove: (id: string) => void;
 }) {
 	const { t } = useTranslation(["common", "game-badges"]);
@@ -125,11 +115,11 @@ function SortableSelectedBadge(props: {
 
 	return (
 		<div
-			ref={(element) => props.dragSort.itemRef(element, props.id)}
-			style={props.dragSort.itemStyle(props.id)}
+			ref={(element) => props.sortable.itemRef(element, props.id)}
+			style={props.sortable.itemStyle(props.id)}
 			class={[
 				styles.selectedBadge,
-				{ [styles.isDragging]: props.dragSort.isDragging(props.id) },
+				{ [styles.isDragging]: props.sortable.isDragging(props.id) },
 			]}
 		>
 			<button
@@ -137,18 +127,8 @@ function SortableSelectedBadge(props: {
 				class={`${styles.badgeButton} ${styles.dragButton}`}
 				title={name()}
 				aria-label={`${name()} (drag to reorder)`}
-				// biome-ignore lint/a11y/noRedundantRoles: the attributes of a sortable item
-				role="button"
-				tabindex={0}
-				aria-disabled="false"
-				aria-pressed={props.dragSort.isDragging(props.id) ? "true" : undefined}
-				aria-roledescription="sortable"
-				aria-describedby={props.dragSort.describedById}
-				onPointerDown={(event) =>
-					props.dragSort.startPointerDrag(event, props.id)
-				}
-				onKeyDown={(event) => props.dragSort.handleKeyDown(event, props.id)}
-				onBlur={() => props.dragSort.handleBlur()}
+				{...props.sortable.attributes(props.id)}
+				{...props.sortable.handleProps(props.id)}
 			>
 				<img src={gameBadgeUrl(props.id)} alt="" class={styles.badgeImage} />
 			</button>

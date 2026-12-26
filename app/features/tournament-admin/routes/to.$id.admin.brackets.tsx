@@ -1,12 +1,11 @@
-import type { JSX } from "@solidjs/web";
 import { createSignal, For, Show } from "solid-js";
 import { Divider } from "~/components/Divider";
-import { sortableAttributes } from "~/components/DragAndDrop";
 import { SendouButton } from "~/components/elements/Button";
 import { FormMessage } from "~/components/FormMessage";
 import { Input } from "~/components/Input";
 import { GripVertical } from "~/components/icons/lucide";
 import { Redirect } from "~/components/Redirect";
+import { createSortable } from "~/components/sortable";
 import { DANGEROUS_CAN_ACCESS_DEV_CONTROLS } from "~/features/admin/core/dev-controls";
 import { useUser } from "~/features/auth/core/user";
 import { useTournament } from "~/features/tournament/tournament-context";
@@ -14,7 +13,6 @@ import * as Progression from "~/features/tournament-bracket/core/Progression";
 import { SendouForm } from "~/form/SendouForm";
 import { createSeededSignal } from "~/hooks/seeded-signal";
 import { type Mutation, useMutation } from "~/hooks/useMutation";
-import { arrayMove } from "~/utils/arrays";
 import { invariant } from "~/utils/invariant";
 import { tournamentAdminPage } from "~/utils/urls";
 import {
@@ -25,7 +23,6 @@ import {
 import { BracketProgressionFormFields } from "../../calendar/components/BracketProgressionFormFields";
 import { VenueTimeNotice } from "../../calendar/components/VenueTimeNotice";
 import * as mutations from "../api/tournament-admin-mutations";
-import { createVerticalSort } from "../vertical-sort";
 import styles from "./to.$id.admin.brackets.module.css";
 
 export default function TournamentAdminBracketsPage() {
@@ -108,12 +105,9 @@ function BracketOrderList(props: {
 		() => props.savedOrder,
 	);
 
-	const sort = createVerticalSort<number>({
+	const sortable = createSortable({
 		ids: order,
-		onDrop: (activeId, overId) =>
-			setOrder((prev) =>
-				arrayMove(prev, prev.indexOf(activeId), prev.indexOf(overId)),
-			),
+		onReorder: (newOrder) => setOrder(newOrder),
 	});
 
 	const isChanged = () => order().some((idx, i) => idx !== props.savedOrder[i]);
@@ -124,22 +118,14 @@ function BracketOrderList(props: {
 				<For each={order()}>
 					{(bracketIdx) => (
 						<SortableBracket
-							ref={(element) => sort.itemRef(element, bracketIdx)}
+							bracketIdx={bracketIdx}
 							name={tournament().bracketsMeta[bracketIdx].name}
-							isDragging={sort.isDragging(bracketIdx)}
-							describedById={sort.describedById}
-							style={sort.itemStyle(bracketIdx)}
-							onHandlePointerDown={(event) =>
-								sort.onHandlePointerDown(event, bracketIdx)
-							}
-							onHandleKeyDown={(event) =>
-								sort.onHandleKeyDown(event, bracketIdx)
-							}
+							sortable={sortable}
 						/>
 					)}
 				</For>
 			</ol>
-			<sort.Accessibility />
+			<sortable.Accessibility />
 			<div class="stack horizontal sm items-center justify-between">
 				<FormMessage type="info">
 					Drag to change the order the brackets are shown in on the brackets
@@ -165,28 +151,26 @@ function BracketOrderList(props: {
 }
 
 function SortableBracket(props: {
-	ref: (element: HTMLLIElement) => void;
+	bracketIdx: number;
 	name: string;
-	isDragging: boolean;
-	describedById: string;
-	style: JSX.CSSProperties | undefined;
-	onHandlePointerDown: (event: PointerEvent) => void;
-	onHandleKeyDown: (event: KeyboardEvent) => void;
+	sortable: ReturnType<typeof createSortable<number>>;
 }) {
 	return (
 		<li
-			ref={props.ref}
-			style={props.style}
-			class={[styles.bracket, { [styles.isDragging]: props.isDragging }]}
+			ref={(element) => props.sortable.itemRef(element, props.bracketIdx)}
+			style={props.sortable.itemStyle(props.bracketIdx)}
+			class={[
+				styles.bracket,
+				{ [styles.isDragging]: props.sortable.isDragging(props.bracketIdx) },
+			]}
 			data-testid="bracket-order-item"
 		>
 			<button
 				type="button"
 				class={styles.dragHandle}
 				aria-label={`${props.name} (drag to reorder)`}
-				{...sortableAttributes(props.describedById, () => props.isDragging)}
-				onPointerDown={(event) => props.onHandlePointerDown(event)}
-				onKeyDown={(event) => props.onHandleKeyDown(event)}
+				{...props.sortable.attributes(props.bracketIdx)}
+				{...props.sortable.handleProps(props.bracketIdx)}
 			>
 				<GripVertical aria-hidden="true" />
 			</button>
