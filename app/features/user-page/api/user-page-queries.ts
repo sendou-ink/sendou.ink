@@ -23,7 +23,7 @@ import { databaseTimestampToDate } from "~/utils/dates";
 import { redirect } from "~/utils/http";
 import { notFoundIfNullish } from "~/utils/http-errors.server";
 import { logger } from "~/utils/logger";
-import { paginateQuery } from "~/utils/pagination.server";
+import { paginate } from "~/utils/pagination.server";
 import type { NoArgsQueryData } from "~/utils/types";
 import {
 	userPage,
@@ -155,7 +155,7 @@ export const userVods = query(
 
 		return {
 			vods,
-			...paginateQuery({
+			...paginate({
 				page,
 				pageSize: VODS_PAGE_BATCH_SIZE,
 				totalCount,
@@ -381,7 +381,7 @@ async function resultsPage({
 	return {
 		results: {
 			value: results,
-			...paginateQuery({
+			...paginate({
 				page,
 				pageSize: RESULTS_PER_PAGE,
 				totalCount,

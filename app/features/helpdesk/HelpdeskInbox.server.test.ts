@@ -209,8 +209,8 @@ describe("HelpdeskInbox.load", () => {
 			{ resolved: { outcome: "RESOLVED", at: hoursAgo(1) } },
 		);
 
-		expect(await redirectOf(adminId(), "?status=RESOLVED&page=3")).toContain(
-			"page=1",
+		expect(await redirectOf(adminId(), "?status=RESOLVED&page=3")).toBe(
+			"/admin?status=RESOLVED",
 		);
 	});
 

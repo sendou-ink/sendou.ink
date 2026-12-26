@@ -24,7 +24,7 @@ import { isAdmin, isDev, isStaff } from "~/modules/permissions/utils";
 import type { SearchParamsValues } from "~/modules/search-params/search-params";
 import { databaseTimestampToDate } from "~/utils/dates";
 import { forbidden, notFound } from "~/utils/http-errors.server";
-import { paginateQuery } from "~/utils/pagination.server";
+import { paginate } from "~/utils/pagination.server";
 import { id, normalizeFriendCode } from "~/utils/schema";
 import type { NoArgsQueryData } from "~/utils/types";
 import { ADMIN_PAGE } from "~/utils/urls";
@@ -199,7 +199,7 @@ export const modLog = query(
 		const earliestCreatedAt =
 			await ModActionLogRepository.findEarliestCreatedAt();
 
-		const pagination = paginateQuery({
+		const pagination = paginate({
 			page: parsedParams.output.page,
 			pageSize: MOD_ACTION_LOG_PAGE_SIZE,
 			totalCount: await ModActionLogRepository.countByPeriod(period),

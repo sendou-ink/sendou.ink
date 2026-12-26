@@ -2,7 +2,7 @@ import { query } from "@solidjs/router";
 import * as v from "valibot";
 import type { SearchParamsValues } from "~/modules/search-params/search-params";
 import { badRequest, parseParams } from "~/utils/http-errors.server";
-import { paginateQueryItems } from "~/utils/pagination.server";
+import { paginateItems } from "~/utils/pagination.server";
 import { translatePage } from "~/utils/urls";
 import * as TranslationCatalog from "../core/TranslationCatalog.server";
 import * as TranslationEntries from "../core/TranslationEntries.server";
@@ -91,7 +91,7 @@ export const translationEntries = query(
 								(status === "translated"),
 					);
 
-		const { items, ...pagination } = paginateQueryItems({
+		const { items, ...pagination } = paginateItems({
 			page,
 			pageSize: TRANSLATE.PAGE_SIZE,
 			items: filtered,

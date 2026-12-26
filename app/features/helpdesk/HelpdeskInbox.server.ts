@@ -65,10 +65,10 @@ export async function load({
 	const pagination =
 		status === "RESOLVED"
 			? paginate({
-					url,
 					page,
 					pageSize: HelpdeskRepository.INBOX_RESOLVED_PAGE_SIZE,
 					totalCount: counts.RESOLVED,
+					pageHref: (lastPage) => inboxHref(url, { ...params, page: lastPage }),
 				})
 			: { currentPage: 1, pagesCount: 1 };
 

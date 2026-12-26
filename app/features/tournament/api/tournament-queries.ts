@@ -65,6 +65,7 @@ import * as SavedCalendarEventRepository from "../SavedCalendarEventRepository.s
 import * as TournamentRepository from "../TournamentRepository.server";
 import * as TournamentTeamRepository from "../TournamentTeamRepository.server";
 import { TOURNAMENT } from "../tournament-constants";
+import { tournamentTeamsSearchParams } from "../tournament-search-params";
 import {
 	getBracketProgressionLabel,
 	seedsByStartingBracket,
@@ -308,10 +309,14 @@ export const tournamentTeamList = query(
 			currentPage,
 			pagesCount,
 		} = paginateItems({
-			url: new URL(tournamentTeamsPage(tournament.ctx.id), "http://localhost"),
 			page: parsedPage.output,
 			pageSize: TEAMS_PAGE_SIZE,
 			items: teams,
+			pageHref: (lastPage) =>
+				tournamentTeamsSearchParams.href(
+					tournamentTeamsPage(tournament.ctx.id),
+					{ page: lastPage },
+				),
 		});
 
 		const rosterFields = await UserCardRepository.findRosterFieldsByUserIds({

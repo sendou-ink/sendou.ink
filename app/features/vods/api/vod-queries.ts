@@ -10,7 +10,7 @@ import {
 	notFoundIfNullish,
 	parseParams,
 } from "~/utils/http-errors.server";
-import { paginateQuery } from "~/utils/pagination.server";
+import { paginate } from "~/utils/pagination.server";
 import { idObject, modeShort, numericEnum } from "~/utils/schema";
 import { VODS_PAGE } from "~/utils/urls";
 import * as VodRepository from "../VodRepository.server";
@@ -48,7 +48,7 @@ export const vods = query(
 
 		return {
 			vods: pageVods,
-			...paginateQuery({
+			...paginate({
 				page,
 				pageSize: VODS_PAGE_BATCH_SIZE,
 				totalCount,

@@ -282,16 +282,14 @@ export const tournamentAuditLog = query(
 			events,
 			teams,
 			...paginate({
-				url: new URL(
-					tournamentAuditSearchParams.href(
-						`${tournamentAdminPage(tournament.ctx.id)}/audit`,
-						{ auditType, auditTeam },
-					),
-					"http://localhost",
-				),
 				page,
 				pageSize: AUDIT_LOG_PAGE_SIZE,
 				totalCount,
+				pageHref: (lastPage) =>
+					tournamentAuditSearchParams.href(
+						`${tournamentAdminPage(tournament.ctx.id)}/audit`,
+						{ page: lastPage, auditType, auditTeam },
+					),
 			}),
 		};
 	},

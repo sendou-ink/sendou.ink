@@ -12,7 +12,7 @@ import { getViewerTimezone } from "~/features/timezone/timezone-context.server";
 import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
 import type { SearchParamsValues } from "~/modules/search-params/search-params";
 import { notFound } from "~/utils/http-errors.server";
-import { paginateQuery } from "~/utils/pagination.server";
+import { paginate } from "~/utils/pagination.server";
 import { LFG_PAGE } from "~/utils/urls";
 import * as LFGPost from "../core/LFGPost";
 import * as TimezoneDistance from "../core/TimezoneDistance";
@@ -56,7 +56,7 @@ export const lfgPosts = query(
 			containingPostId: post,
 		});
 
-		const pagination = paginateQuery({
+		const pagination = paginate({
 			page: board.currentPage,
 			pageSize: LFG.POSTS_PER_PAGE,
 			totalCount: board.totalCount,

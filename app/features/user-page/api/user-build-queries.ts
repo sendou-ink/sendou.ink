@@ -7,7 +7,7 @@ import type { WeaponPoolItem } from "~/form/fields/WeaponPoolFormField";
 import type { Ability, MainWeaponId } from "~/modules/in-game-lists/types";
 import type { SearchParamsValues } from "~/modules/search-params/search-params";
 import { notFound, notFoundIfNullish } from "~/utils/http-errors.server";
-import { paginateQuery } from "~/utils/pagination.server";
+import { paginate } from "~/utils/pagination.server";
 import { userBuildsPage } from "~/utils/urls";
 import * as UserRepository from "../UserRepository.server";
 import type { newBuildBaseSchema } from "../user-page-schemas";
@@ -73,7 +73,7 @@ export const userBuilds = query(
 			buildSorting: user.buildSorting,
 			builds,
 			filteredBuildsCount: totalCount,
-			...paginateQuery({
+			...paginate({
 				page,
 				pageSize: BUILDS_PAGE_SIZE,
 				totalCount,

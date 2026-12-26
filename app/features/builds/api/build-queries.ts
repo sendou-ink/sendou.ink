@@ -5,7 +5,7 @@ import { landingWeapons } from "~/features/build-analyzer/core/weapon-landing.se
 import type { SearchParamsValues } from "~/modules/search-params/search-params";
 import { weaponSlug } from "~/utils/english-weapon-names";
 import { notFound } from "~/utils/http-errors.server";
-import { paginateQuery } from "~/utils/pagination.server";
+import { paginate } from "~/utils/pagination.server";
 import { weaponBuildPage } from "~/utils/urls";
 import * as BuildRepository from "../BuildRepository.server";
 import {
@@ -65,7 +65,7 @@ export const weaponBuilds = query(
 			weaponId,
 			builds,
 			filteredBuildsCount: buildCount,
-			...paginateQuery({
+			...paginate({
 				page,
 				pageSize: BUILDS_PAGE_SIZE,
 				totalCount: ownerCount,

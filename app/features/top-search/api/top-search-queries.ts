@@ -11,7 +11,7 @@ import {
 	notFoundIfNullish,
 	parseParams,
 } from "~/utils/http-errors.server";
-import { paginateQueryItems } from "~/utils/pagination.server";
+import { paginateItems } from "~/utils/pagination.server";
 import { idObject } from "~/utils/schema";
 import {
 	PLACEMENTS_PAGE_SIZE,
@@ -79,7 +79,7 @@ export const topSearchPlacements = query(
 				})
 			: [];
 
-		const { items, ...pagination } = paginateQueryItems({
+		const { items, ...pagination } = paginateItems({
 			page,
 			pageSize: PLACEMENTS_PAGE_SIZE,
 			items: placements,
