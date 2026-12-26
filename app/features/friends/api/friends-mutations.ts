@@ -4,6 +4,7 @@ import { reload, respond } from "@solidjs/web";
 import * as v from "valibot";
 import * as rootQueries from "~/features/layout/api/root-queries";
 import { resolveNotifications } from "~/features/notifications/core/resolve.server";
+import * as scrimPostQueries from "~/features/scrims/api/scrim-post-queries";
 import * as sqQueries from "~/features/sendouq/api/q-queries";
 import * as userCardFriendshipQueries from "~/features/user-card/api/user-card-friendship-queries";
 import * as userPageQueries from "~/features/user-page/api/user-page-queries";
@@ -121,7 +122,9 @@ export const setFriendPinned = defineMutation(
 			isPinned,
 		});
 
-		return reload({ revalidate: friendListKeys() });
+		return reload({
+			revalidate: [queries.friendsPage.key, rootQueries.layoutData.key],
+		});
 	},
 );
 
@@ -133,12 +136,15 @@ function friendRequestKeys() {
 	];
 }
 
-// the sidebar of every page lists the friends too, as do a widget of the user page and the picker of SendouQ group members
+// the sidebar of every page lists the friends too, as do user pages (mutual friends, a widget), the picker of SendouQ
+// group members and the new scrim form
 function friendListKeys() {
 	return [
 		queries.friendsPage.key,
 		rootQueries.layoutData.key,
+		userPageQueries.userPageLayout.key,
 		userPageQueries.userWidgets.key,
 		sqQueries.friendsForAdding.key,
+		scrimPostQueries.scrimPostForm.key,
 	];
 }

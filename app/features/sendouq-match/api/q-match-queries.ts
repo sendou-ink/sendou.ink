@@ -1,4 +1,5 @@
 import { query } from "@solidjs/router";
+import * as R from "remeda";
 import * as v from "valibot";
 import {
 	type AuthenticatedUser,
@@ -27,7 +28,8 @@ export type SendouQMatchReportedWeapons = Awaited<
  * The SendouQ match of the `/q/match/:id` page as the viewer sees it (friend codes for its players and staff while
  * it is recent, user cards come from `useUserCards`), with the scoreboards the scanner read of it and whether the
  * viewer's group can still requeue.
- * Viewing it resolves a player's new match notification. Its reported weapons are {@link sqMatchReportedWeapons}.
+ * Viewing it resolves a player's new match notification. Its reported weapons are {@link sqMatchReportedWeapons},
+ * the samples of the scoreboards {@link sqScannedTimelines}.
  */
 export const sqMatchDetails = query(async (matchId: string) => {
 	"use server";
@@ -78,7 +80,10 @@ export const sqMatchDetails = query(async (matchId: string) => {
 			viewerGroup?.members.some((member) => joinedNewGroup(member.id)),
 		),
 		match,
-		ingestedScoreboards,
+		ingestedScoreboards: ingestedScoreboards.map((scoreboard) => ({
+			...scoreboard,
+			data: R.omit(scoreboard.data, ["objective", "playerStatus"]),
+		})),
 		// of the map being played, which gives the viewer the notes tab
 		hasMapNotes: currentMap
 			? await MapNoteRepository.existsVisibleByStageId(currentMap.stageId)
@@ -96,6 +101,22 @@ export const sqMatchReportedWeapons = query(async (matchId: string) => {
 
 	return ReportedWeaponRepository.findByMatchId(parsedMatchId);
 }, "sqMatchReportedWeapons");
+
+/** The samples the scanner read of the maps of the `/q/match/:id` page's match, charted in a map's opened details. */
+export const sqScannedTimelines = query(async (matchId: string) => {
+	"use server";
+
+	const parsedMatchId = parsedId(matchId) ?? notFound();
+	if (!(await SQMatchRepository.exists(parsedMatchId))) notFound();
+
+	const scoreboards =
+		await ScannerIngestRepository.findScoreboardsByGroupMatchId(parsedMatchId);
+
+	return scoreboards.map(({ mapIndex, data }) => ({
+		mapIndex,
+		...R.pick(data, ["objective", "playerStatus"]),
+	}));
+}, "sqScannedTimelines");
 
 /**
  * The chat rooms the `/q/match/:id` page surfaces: for a player the match's and their own group's, both opening on

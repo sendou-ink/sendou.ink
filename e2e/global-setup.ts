@@ -25,6 +25,7 @@ const BUILD_INPUTS = [
 	"tsconfig.json",
 	"vite.config.ts",
 	"vite-css-plugins.ts",
+	"vite-file-routes.ts",
 	"vite-i18n-plugin.ts",
 ];
 /** What the command line of a worker's server contains, telling a leftover of an earlier run from anything else on the ports. */

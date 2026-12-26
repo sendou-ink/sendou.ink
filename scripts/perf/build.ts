@@ -35,6 +35,7 @@ const SNAPSHOT_ITEMS = [
 	"tsconfig.json",
 	"vite.config.ts",
 	"vite-css-plugins.ts",
+	"vite-file-routes.ts",
 	"vite-i18n-plugin.ts",
 ];
 /** What the React app's build needs of its commit, besides `SNAPSHOT_ITEMS`. */

@@ -6,6 +6,7 @@ import * as v from "valibot";
 import * as rootQueries from "~/features/layout/api/root-queries";
 import { notify } from "~/features/notifications/core/notify.server";
 import { resolveNotifications } from "~/features/notifications/core/resolve.server";
+import * as scrimPostQueries from "~/features/scrims/api/scrim-post-queries";
 import * as TeamRepository from "~/features/team/TeamRepository.server";
 import { getViewerTimezone } from "~/features/timezone/timezone-context.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
@@ -101,6 +102,7 @@ export const saveWeek = defineMutation(
 				revalidate: [
 					queries.mySchedule.key,
 					queries.teamSchedule.key,
+					scrimPostQueries.scrimPostForm.key,
 					// the sidebar's nudge to fill in the next week
 					...(isNextWeek ? [rootQueries.layoutData.key] : []),
 				],

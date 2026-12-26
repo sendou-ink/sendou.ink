@@ -672,6 +672,21 @@ describe("group permissions", () => {
 		).toEqual([{ teamId: target.id }]);
 	});
 
+	test("the owner can't give up their own role", async () => {
+		const { tournament } = await createGroups();
+
+		const response = await callMutationAnswer(
+			() =>
+				mutations.giveManager({
+					tournamentId: tournament.id,
+					userId: ownerId(),
+				}),
+			{ user: ownerId() },
+		);
+
+		assertResponseErrored(response, "Can't change your own role");
+	});
+
 	test("a regular member can't take the team out of the queue", async () => {
 		const { tournament, group, target } = await createGroups();
 		await like(tournament.id, target.id, ownerId());

@@ -12,6 +12,7 @@ import type {
 	SendouQMatchData,
 	SendouQMatchReportedWeapons,
 } from "../api/q-match-queries";
+import * as queries from "../api/q-match-queries";
 
 type MatchData = SendouQMatchData["match"];
 
@@ -89,6 +90,7 @@ export function resolveTimelineMaps(
 				scoreboard: resolveTimelineScoreboard(
 					ingestedScoreboard?.data,
 					alphaIsWinner,
+					() => loadTimelines(match.id, mapIndex),
 				),
 			};
 		});
@@ -134,4 +136,10 @@ export function resolveTimelineSpChanges(
 			skillDifference: match.groupBravo.skillDifference,
 		},
 	};
+}
+
+async function loadTimelines(matchId: number, mapIndex: number) {
+	const timelines = await queries.sqScannedTimelines(String(matchId));
+
+	return timelines.find((map) => map.mapIndex === mapIndex) ?? {};
 }

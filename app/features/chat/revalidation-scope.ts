@@ -27,6 +27,7 @@ const UNCHANGED_WITHIN_SCOPE: Record<string, RevalidateScope> = {
 	// what the scanner read doesn't depend on the reported weapons
 	tournamentScannedTimelines: "REPORTED_WEAPONS",
 	lobbyScannedTimelines: "REPORTED_WEAPONS",
+	sqScannedTimelines: "REPORTED_WEAPONS",
 };
 
 /** The query keys of `useLiveQueries`, by how many mounted components named each. Browser only. */

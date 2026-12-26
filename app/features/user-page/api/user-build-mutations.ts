@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect, reload } from "@solidjs/web";
+import * as buildQueries from "~/features/builds/api/build-queries";
 import * as BuildRepository from "~/features/builds/BuildRepository.server";
 import {
 	defineFormMutation,
@@ -77,10 +78,11 @@ export const saveBuild = defineFormMutation(
 	},
 );
 
-/** What a build saved or removed changes: the builds, the form's starting values, the user page's builds widget and count (its tab and the build form's limit). */
+/** What a build saved or removed changes: the builds of the user and of its weapons, the form's starting values, the user page's builds widget and count (its tab and the build form's limit). */
 function buildsChangedKeys() {
 	return [
 		queries.userBuilds.key,
+		buildQueries.weaponBuilds.key,
 		queries.buildForm.key,
 		userPageQueries.userPageLayout.key,
 		userPageQueries.userWidgets.key,

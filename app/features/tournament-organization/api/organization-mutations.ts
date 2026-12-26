@@ -3,6 +3,7 @@
 import { redirect, reload } from "@solidjs/web";
 import * as v from "valibot";
 import * as Badges from "~/features/badges/core/Badges.server";
+import * as calendarEventQueries from "~/features/calendar/api/calendar-event-queries";
 import * as ShowcaseTournaments from "~/features/front-page/core/ShowcaseTournaments.server";
 import * as rootQueries from "~/features/layout/api/root-queries";
 import { clearTournamentDataCache } from "~/features/tournament-bracket/core/Tournament.server";
@@ -42,10 +43,11 @@ const ORGANIZATION_PAGE_KEYS = [
 	queries.organizationSeries.key,
 ];
 
-/** Where a member's organizations show: the top nav's menu and a widget of their user page. */
+/** Where a member's organizations show: the top nav's menu, a widget of their user page and the event form. */
 const ORGANIZATIONS_LISTED_KEYS = [
 	rootQueries.layoutData.key,
 	userPageQueries.userWidgets.key,
+	calendarEventQueries.eventForm.key,
 ];
 
 const slugSchema = v.pipe(v.string(), v.minLength(1));

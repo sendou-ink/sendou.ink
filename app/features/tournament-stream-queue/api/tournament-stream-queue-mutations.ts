@@ -301,6 +301,7 @@ export const updateCastAccounts = defineFormMutation(
 		return reload({
 			revalidate: [
 				queries.tournamentAdminStream.key,
+				broadcastCastQueries.broadcastLanding.key,
 				...tournamentQueries.TOURNAMENT_LAYOUT_KEYS,
 			],
 		});

@@ -22,6 +22,7 @@ import * as HelpdeskCategory from "./core/HelpdeskCategory";
 import * as HelpdeskPost from "./core/HelpdeskPost";
 import {
 	HELPDESK_CHAT_ROOM_EXPIRES_AT,
+	HELPDESK_POST,
 	type HelpdeskCategory as HelpdeskCategoryName,
 	type HelpdeskOutcome,
 	type HelpdeskPostStatus,
@@ -480,16 +481,26 @@ export async function insert({
 
 /**
  * Attaches images to an already filed post (`imageUrls`, file names of uploaded images), which like the
- * ones it was filed with stay unvalidated and out of the validation queue.
+ * ones it was filed with stay unvalidated and out of the validation queue. Throws `LimitReachedError` (and
+ * attaches nothing) if the post would have more images than it may.
  */
 export function insertImages(args: {
 	postId: number;
 	submitterUserId: number;
 	imageUrls: string[];
 }) {
-	return db
-		.transaction()
-		.execute((trx) => insertImagesInTransaction(args, trx));
+	return db.transaction().execute(async (trx) => {
+		const { count } = await trx
+			.selectFrom("HelpdeskPostImage")
+			.select((eb) => eb.fn.countAll<number>().as("count"))
+			.where("HelpdeskPostImage.postId", "=", args.postId)
+			.executeTakeFirstOrThrow();
+		if (count + args.imageUrls.length > HELPDESK_POST.IMAGES_MAX_COUNT) {
+			throw new LimitReachedError("Max amount of helpdesk post images reached");
+		}
+
+		await insertImagesInTransaction(args, trx);
+	});
 }
 
 /** Gives the post its internal notes room unless it has one, returning the post's notes room id. */

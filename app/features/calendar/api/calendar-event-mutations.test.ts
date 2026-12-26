@@ -14,7 +14,9 @@ import * as ShowcaseTournaments from "~/features/front-page/core/ShowcaseTournam
 import * as rootQueries from "~/features/layout/api/root-queries";
 import { MapPool } from "~/features/map-list-generator/core/map-pool";
 import * as ScrimMapListRepository from "~/features/scrims/ScrimMapListRepository.server";
+import * as tournamentQueries from "~/features/tournament/api/tournament-queries";
 import { tournamentFromDB } from "~/features/tournament-bracket/core/Tournament.server";
+import * as organizationQueries from "~/features/tournament-organization/api/organization-queries";
 import * as TournamentStationRepository from "~/features/tournament-stations/TournamentStationRepository.server";
 import * as XpTrophy from "~/features/trophies/core/XpTrophy";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
@@ -758,8 +760,8 @@ describe("saveEvent: helpdesk", () => {
 	});
 });
 
-describe("saveEvent: the event form", () => {
-	test("is loaded again when going back to it after saving an edit", async () => {
+describe("saveEvent: the pages showing the event", () => {
+	test("are loaded again when going back to them after saving an edit", async () => {
 		const author = await UserFactory.createRegular(null, {
 			roles: ["TOURNAMENT_ORGANIZER"],
 		});
@@ -774,7 +776,13 @@ describe("saveEvent: the event form", () => {
 			{ user: "regular" },
 		);
 
-		expect(revalidatedQueries(res)).toContain(queries.eventForm.key);
+		expect(revalidatedQueries(res)).toEqual(
+			expect.arrayContaining([
+				queries.eventForm.key,
+				tournamentQueries.tournamentRules.key,
+				organizationQueries.organizationEvents.key,
+			]),
+		);
 	});
 });
 

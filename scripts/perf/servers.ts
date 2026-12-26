@@ -16,6 +16,7 @@ import {
 	REPO_ROOT,
 	serverCommand,
 	serverEnv,
+	serverNodeFlags,
 	workDir,
 } from "./workspace.ts";
 
@@ -53,8 +54,7 @@ export async function startAll() {
 		const child = spawn(
 			"node",
 			[
-				...(process.env[`PERF_NODE_FLAGS_${app.toUpperCase()}`]?.split(" ") ??
-					[]),
+				...serverNodeFlags(app),
 				"--expose-gc",
 				"--import",
 				path.join(REPO_ROOT, "scripts/perf/probe.ts"),

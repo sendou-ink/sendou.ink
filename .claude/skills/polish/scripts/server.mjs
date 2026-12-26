@@ -26,6 +26,7 @@ const BUILD_INPUTS = [
 	"tsconfig.json",
 	"vite.config.ts",
 	"vite-css-plugins.ts",
+	"vite-file-routes.ts",
 	"vite-i18n-plugin.ts",
 ];
 const SERVER_ENTRY = "dist/server/node.js";

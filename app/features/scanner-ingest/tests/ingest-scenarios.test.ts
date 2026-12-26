@@ -11,6 +11,7 @@ import type {
 	ScannerMatchObjective,
 	ScannerMatchTeam,
 } from "~/features/scanner/core/scanner-match";
+import * as sendouqMatchQueries from "~/features/sendouq-match/api/q-match-queries";
 import * as SQMatchRepository from "~/features/sendouq-match/SQMatchRepository.server";
 import * as tournamentMatchQueries from "~/features/tournament-match/api/tournament-match-queries";
 import * as TournamentMatchRepository from "~/features/tournament-match/TournamentMatchRepository.server";
@@ -233,7 +234,7 @@ describe("SendouQ flow", () => {
 		]);
 	});
 
-	test("Q16 timelines: stored compressed apart from the JSON, shown on the match page", async () => {
+	test("Q16 timelines: stored compressed apart from the JSON, read with the match page's timelines", async () => {
 		const w = await sendouqWorld();
 		await w.conclude();
 		const special: [boolean, boolean, boolean, boolean] = [
@@ -264,20 +265,18 @@ describe("SendouQ flow", () => {
 		expect(raw!.data).not.toHaveProperty("objective");
 		expect(raw!.data).not.toHaveProperty("playerStatus");
 		expect(raw!.timelines).not.toBeNull();
-		const scoreboard = (await qMatchPage(w.match.id)).ingestedScoreboards[0]!;
-		expect(scoreboard.data.objective).toEqual({
+		const page = await qMatchPage(w.match.id);
+		const timelines = await readQuery(() =>
+			sendouqMatchQueries.sqScannedTimelines(String(w.match.id)),
+		);
+		expect(page.ingestedScoreboards[0]!.data).not.toHaveProperty("objective");
+		expect(page.ingestedScoreboards[0]!.data.hasTimelines).toBe(true);
+		expect(timelines).toHaveLength(1);
+		expect(timelines[0]!.objective).toEqual({
 			mode: "SZ",
-			samples: [
-				{
-					t: 0,
-					time: 290,
-					score: [100, 90],
-					penalty: [null, null],
-					control: 0,
-				},
-			],
+			samples: [{ ...OBJECTIVE.samples[0], t: 0 }],
 		});
-		expect(scoreboard.data.playerStatus!.samples[0]!.special).toEqual([
+		expect(timelines[0]!.playerStatus!.samples[0]!.special).toEqual([
 			special,
 			none,
 		]);

@@ -133,6 +133,7 @@ export const addCastChannels = defineFormMutation(
 				// the tournament's other pages offer its cast channels too
 				revalidate: [
 					...DASHBOARD_PAGE_KEYS,
+					queries.broadcastLanding.key,
 					tournamentQueries.tournamentLayout.key,
 				],
 			},
@@ -540,7 +541,7 @@ export const updateTheme = defineMutation(
 				}),
 				{ tab: "theme" },
 			),
-			{ revalidate: DASHBOARD_PAGE_KEYS },
+			{ revalidate: [...DASHBOARD_PAGE_KEYS, queries.broadcastDesign.key] },
 		);
 	},
 );

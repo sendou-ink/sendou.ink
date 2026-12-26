@@ -540,6 +540,7 @@ function updateMemberRole({
 			const ownGroup = await findOwnGroup(tournament.ctx.id, user.id);
 			errorToastIfFalsy(ownGroup, "Not in a group");
 			requirePermission(ownGroup, "MANAGE_ROLES");
+			errorToastIfFalsy(input.userId !== user.id, "Can't change your own role");
 
 			await TournamentLFGRepository.updateMemberRole({
 				teamId: ownGroup.id,

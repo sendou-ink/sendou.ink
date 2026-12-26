@@ -4,6 +4,7 @@ import { getUser, requireUser } from "~/features/auth/core/user.server";
 import * as eventsQueries from "~/features/calendar/api/events-queries";
 import * as rootQueries from "~/features/layout/api/root-queries";
 import { resolveNotifications } from "~/features/notifications/core/resolve.server";
+import * as scrimPostQueries from "~/features/scrims/api/scrim-post-queries";
 import * as TeamRepository from "~/features/team/TeamRepository.server";
 import { getMemberRoleType, isTeamMember } from "~/features/team/team-utils";
 import { getViewerTimezone } from "~/features/timezone/timezone-context.server";
@@ -98,12 +99,13 @@ export const teamSchedule = query(async (customUrl: string) => {
 
 /**
  * What a change to the viewer's own upcoming events (signing up, a scrim, a team event…) changes: `/events`, the
- * schedules they are busy in and the sidebar.
+ * schedules they are busy in (the new scrim form's included) and the sidebar.
  */
 export const OWN_EVENTS_KEYS = [
 	eventsQueries.userEvents.key,
 	mySchedule.key,
 	teamSchedule.key,
+	scrimPostQueries.scrimPostForm.key,
 	rootQueries.layoutData.key,
 ];
 

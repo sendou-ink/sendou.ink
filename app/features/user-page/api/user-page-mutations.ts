@@ -3,6 +3,7 @@
 import { redirect, reload } from "@solidjs/web";
 import * as v from "valibot";
 import * as AdminRepository from "~/features/admin/AdminRepository.server";
+import * as adminQueries from "~/features/admin/api/admin-queries";
 import * as ModActionLogRepository from "~/features/admin/ModActionLogRepository.server";
 import * as rootQueries from "~/features/layout/api/root-queries";
 import { clearTournamentDataCache } from "~/features/tournament-bracket/core/Tournament.server";
@@ -33,6 +34,8 @@ import {
 	widgetsEditSchema,
 } from "../user-page-schemas";
 import * as queries from "./user-page-queries";
+
+const MOD_NOTE_KEYS = [queries.userAdminInfo.key, adminQueries.modLog.key];
 
 /** Saves the profile edit form of the viewer and goes to their page (at its new custom URL if it changed). */
 export const editProfile = defineFormMutation(
@@ -160,7 +163,7 @@ export const addModNote = defineFormMutation(
 			metadata: { text: value },
 		});
 
-		return reload({ revalidate: [queries.userAdminInfo.key] });
+		return reload({ revalidate: MOD_NOTE_KEYS });
 	},
 );
 
@@ -180,7 +183,7 @@ export const deleteModNote = defineMutation(id, async (noteId, { user }) => {
 		metadata: { text: note.text },
 	});
 
-	return reload({ revalidate: [queries.userAdminInfo.key] });
+	return reload({ revalidate: MOD_NOTE_KEYS });
 });
 
 /** Favorite trophies are a supporter perk, and a hidden trophy can't be a favorite. */

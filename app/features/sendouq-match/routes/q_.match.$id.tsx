@@ -53,6 +53,7 @@ export default function SendouQMatchPage(props: RouteProps<"/q/match/:id">) {
 	useLiveQueries([
 		queries.sqMatchDetails.key,
 		queries.sqMatchReportedWeapons.key,
+		queries.sqScannedTimelines.key,
 		queries.sqMatchChatRooms.key,
 	]);
 	useUserCards(() => matchMembers(data.match).map((member) => member.id));

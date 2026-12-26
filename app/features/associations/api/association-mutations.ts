@@ -138,7 +138,7 @@ export const refreshInviteCode = defineMutation(id, async (associationId) => {
 	await AssociationRepository.refreshInviteCode(associationId);
 
 	return successToast("Invite code reset", {
-		revalidate: OWN_ASSOCIATIONS_KEYS,
+		revalidate: [queries.ownAssociations.key, queries.associationInvite.key],
 	});
 });
 

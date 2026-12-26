@@ -7,12 +7,14 @@ import * as ShowcaseTournaments from "~/features/front-page/core/ShowcaseTournam
 import * as rootQueries from "~/features/layout/api/root-queries";
 import { MapPool } from "~/features/map-list-generator/core/map-pool";
 import { notify } from "~/features/notifications/core/notify.server";
+import * as tournamentQueries from "~/features/tournament/api/tournament-queries";
 import * as Progression from "~/features/tournament-bracket/core/Progression";
 import {
 	clearTournamentDataCache,
 	requireVisibleTournament,
 	tournamentFromDB,
 } from "~/features/tournament-bracket/core/Tournament.server";
+import * as organizationQueries from "~/features/tournament-organization/api/organization-queries";
 import * as TrophyRepository from "~/features/trophies/TrophyRepository.server";
 import { defineFormMutation, defineMutation } from "~/form/mutation.server";
 import { resolveImageFields } from "~/form/parse.server";
@@ -51,11 +53,13 @@ import * as queries from "./calendar-event-queries";
 import * as calendarQueries from "./calendar-queries";
 import * as eventsQueries from "./events-queries";
 
-/** Where an event or tournament is listed, and the event form, which loads it and offers recent tournaments to copy. */
+/** Where an event or tournament is listed, its organization included, and the event form, which loads it and offers recent tournaments to copy. */
 const LISTED_EVENTS_KEYS = [
 	calendarQueries.calendarWeek.key,
 	calendarQueries.lanMap.key,
 	queries.eventForm.key,
+	organizationQueries.organizationEvents.key,
+	organizationQueries.organizationSeries.key,
 ];
 
 /** Where a tournament is listed: also among its organizers' own events and on the front page. */
@@ -339,7 +343,10 @@ function eventSaved(event: { eventId: number; tournamentId: number | null }) {
 	if (event.tournamentId) {
 		// where `/to/:id` would redirect a tournament that hasn't started: its query's redirect can't fold into this response
 		return redirect(tournamentInfoPage(event.tournamentId), {
-			revalidate: LISTED_TOURNAMENTS_KEYS,
+			revalidate: [
+				tournamentQueries.tournamentRules.key,
+				...LISTED_TOURNAMENTS_KEYS,
+			],
 		});
 	}
 

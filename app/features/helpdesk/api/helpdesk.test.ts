@@ -201,6 +201,15 @@ describe("adding images to a helpdesk post", () => {
 		expect((await HelpdeskRepository.findById(postId))?.images).toHaveLength(2);
 	});
 
+	test("images sent at the same time don't go over the maximum together", async () => {
+		await Promise.all([
+			addImages(requesterId(), { count: 2 }),
+			addImages(requesterId(), { count: 2 }),
+		]);
+
+		expect((await HelpdeskRepository.findById(postId))?.images).toHaveLength(2);
+	});
+
 	test("nobody but the requesters can add images, not even the staff", async () => {
 		const staff = await UserFactory.createStaff();
 

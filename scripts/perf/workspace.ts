@@ -73,6 +73,16 @@ export function serverCommand(app: AppName): string[] {
 		: ["./dist/server/node.js"];
 }
 
+/** Node flags of each app's `start` script in package.json. `PERF_NODE_FLAGS_REACT` and `PERF_NODE_FLAGS_SOLID` override. */
+export function serverNodeFlags(app: AppName): string[] {
+	const override = process.env[`PERF_NODE_FLAGS_${app.toUpperCase()}`];
+	if (override !== undefined) return override.split(" ").filter(Boolean);
+
+	return app === "react"
+		? []
+		: ["--min-semi-space-size=64", "--max-semi-space-size=64"];
+}
+
 /** Production environment for both servers (prod config validation rejects the dev fallbacks). */
 export function serverEnv(app: AppName): NodeJS.ProcessEnv {
 	return {

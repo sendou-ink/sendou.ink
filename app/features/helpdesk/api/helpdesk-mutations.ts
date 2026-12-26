@@ -50,6 +50,8 @@ import { helpdeskPostPage, tournamentHelpdeskPostPage } from "../helpdesk-urls";
 import * as queries from "./helpdesk-queries";
 import * as tournamentHelpdeskQueries from "./tournament-helpdesk-queries";
 
+const TOO_MANY_IMAGES_ERROR = `A request can have up to ${HELPDESK_POST.IMAGES_MAX_COUNT} images`;
+
 type PostRow = NonNullable<
 	Awaited<ReturnType<typeof HelpdeskRepository.findById>>
 >;
@@ -226,10 +228,10 @@ export const addPostImages = defineFormMutation(
 		requirePermission(post, "ADD_IMAGES");
 		errorToastIfFalsy(
 			post.images.length + images.length <= HELPDESK_POST.IMAGES_MAX_COUNT,
-			`A request can have up to ${HELPDESK_POST.IMAGES_MAX_COUNT} images`,
+			TOO_MANY_IMAGES_ERROR,
 		);
 
-		await HelpdeskRepository.insertImages({
+		await insertImagesWithinLimit({
 			postId: post.id,
 			submitterUserId: user.id,
 			imageUrls: await uploadPostImages(images),
@@ -334,6 +336,8 @@ export const runOneClickAction = defineMutation(
 		return reloadPost(post, [
 			tournamentAdminQueries.tournamentAdminTeams.key,
 			tournamentAdminQueries.tournamentAdminRegistration.key,
+			tournamentAdminQueries.tournamentAdminSeeds.key,
+			tournamentAdminQueries.tournamentAuditLog.key,
 			...tournamentQueries.TOURNAMENT_ROSTER_KEYS,
 		]);
 	},
@@ -410,6 +414,18 @@ async function insertPostWithinLimits(
 		if (error instanceof LimitReachedError) {
 			errorToast("You have reached the maximum number of requests");
 		}
+		throw error;
+	}
+}
+
+/** Attaches the images unless ones sent at the same time already took the post's last free places. */
+async function insertImagesWithinLimit(
+	args: Parameters<typeof HelpdeskRepository.insertImages>[0],
+) {
+	try {
+		await HelpdeskRepository.insertImages(args);
+	} catch (error) {
+		if (error instanceof LimitReachedError) errorToast(TOO_MANY_IMAGES_ERROR);
 		throw error;
 	}
 }
