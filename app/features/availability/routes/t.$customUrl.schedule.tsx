@@ -31,7 +31,7 @@ import { TeamGoBackButton } from "~/features/team/components/TeamGoBackButton";
 import { useTeamData } from "~/features/team/team-hooks";
 import { getMemberRoleType } from "~/features/team/team-utils";
 import { FormField } from "~/form/FormField";
-import { SendouForm, useFormFieldContext } from "~/form/SendouForm";
+import { SendouForm, useFormValue } from "~/form/SendouForm";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
@@ -508,11 +508,11 @@ function TeamEventFormFields() {
 }
 
 function ParticipantUserIdsFormField() {
-	const { values } = useFormFieldContext();
+	const participants = useFormValue("participants");
 	const members = useTeamMembers();
 
 	return (
-		<Show when={values().participants === "SELECTED"}>
+		<Show when={participants() === "SELECTED"}>
 			<FormField
 				name="participantUserIds"
 				options={members().map((member) => ({

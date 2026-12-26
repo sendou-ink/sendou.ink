@@ -5,7 +5,7 @@ import { useUser } from "~/features/auth/core/user";
 import { HowToLinkPopover } from "~/features/top-search/components/HowToLinkPopover";
 import { type CustomFieldRenderProps, FormField } from "~/form/FormField";
 import { existingImage } from "~/form/image-field";
-import { SendouForm, useFormFieldContext } from "~/form/SendouForm";
+import { SendouForm, useFormValue } from "~/form/SendouForm";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParam } from "~/modules/search-params/hooks";
@@ -98,9 +98,10 @@ function CardEditFields(props: {
 	presentStats: UserCardEditFormData["presentStats"];
 }) {
 	const { t } = useTranslation(["user"]);
-	const { values } = useFormFieldContext();
-
-	const bannerType = () => values().bannerType as "COLOR" | "STAGE" | "URL";
+	const bannerType = useFormValue("bannerType") as () =>
+		| "COLOR"
+		| "STAGE"
+		| "URL";
 
 	return (
 		<div class="stack md">

@@ -7,6 +7,7 @@ import {
 	createEffect,
 	createMemo,
 	createSignal,
+	createStore,
 	For,
 	flush,
 	onSettled,
@@ -35,6 +36,7 @@ import {
 } from "./FormField";
 import { getFormFieldMetadata } from "./fields";
 import { formSearchParams } from "./form-search-params";
+import * as FormValues from "./form-values";
 import type {
 	FormMutation,
 	FormMutationAnswer,
@@ -69,8 +71,8 @@ type HasRequiredDefaults<T extends v.ObjectEntries> =
 type FieldErrors = Partial<Record<string, string>>;
 
 /**
- * What `useFormFieldContext` returns. Values that change are accessors; `values` and `clientErrors`
- * always return the latest state, also right after a write in the same event handler.
+ * What `useFormFieldContext` returns. Values that change are accessors; `values` always returns the
+ * latest state, also right after a write in the same event handler.
  */
 export interface FormContextValue<T extends v.ObjectEntries = v.ObjectEntries> {
 	schema: FormObjectSchema<T>;
@@ -90,21 +92,17 @@ export interface FormContextValue<T extends v.ObjectEntries = v.ObjectEntries> {
 	submitToServer: (values: Record<string, unknown>) => void;
 }
 
-/**
- * Values and client errors are plain immutable objects behind one signal each: a write replaces the
- * object, and every field reads its own slice through a memo, so only fields whose slice changed update.
- * The plain copy (`latest`) is what handlers read, as signal reads lag writes until the next flush.
- */
 interface FormState {
-	values: Accessor<Record<string, unknown>>;
-	clientErrors: Accessor<FieldErrors>;
+	values: FormValues.FormValues;
+	/** Keyed by field name, so a field tracks only its own error. Lags writes until the next flush. */
+	clientErrors: FieldErrors;
+	/** What handlers read, in step with every write. */
 	latest: {
-		values: Record<string, unknown>;
+		readonly values: Record<string, unknown>;
 		clientErrors: FieldErrors;
 		/** Has the user edited any field since mount / the last successful submit? */
 		dirty: boolean;
 	};
-	setValues: (values: Record<string, unknown>) => void;
 	setClientErrors: (errors: FieldErrors) => void;
 }
 
@@ -505,7 +503,7 @@ function SubmitRow(props: {
 		const hideWhen = props.hideWhen;
 		if (!hideWhen || !context) return false;
 
-		return hideWhen(context.state.values());
+		return hideWhen(context.state.values.all());
 	};
 
 	return (
@@ -574,7 +572,7 @@ function FormStepper() {
 	const erroredStepIdxs = createMemo(() => {
 		if (!context) return new Set<number>();
 		const fieldNames = [
-			...Object.keys(context.state.clientErrors()),
+			...Object.keys(context.state.clientErrors),
 			...Object.keys(context.serverErrors()),
 		];
 		return new Set(
@@ -692,31 +690,24 @@ function createFormState(
 	initialValues: Record<string, unknown>,
 	initialClientErrors: FieldErrors,
 ): FormState {
-	const [values, setValuesSignal] = createSignal(initialValues);
-	const [clientErrors, setClientErrorsSignal] =
-		createSignal(initialClientErrors);
+	const values = FormValues.create(initialValues);
+	const [clientErrors, setClientErrors] = createStore<FieldErrors>({
+		...initialClientErrors,
+	});
 
 	const state: FormState = {
-		values: () => {
-			values();
-			return state.latest.values;
-		},
-		clientErrors: () => {
-			clientErrors();
-			return state.latest.clientErrors;
-		},
+		values,
+		clientErrors,
 		latest: {
-			values: initialValues,
+			get values() {
+				return values.all();
+			},
 			clientErrors: initialClientErrors,
 			dirty: false,
 		},
-		setValues(next) {
-			state.latest.values = next;
-			setValuesSignal(() => next);
-		},
 		setClientErrors(next) {
 			state.latest.clientErrors = next;
-			setClientErrorsSignal(() => next);
+			setClientErrors(() => next);
 		},
 	};
 
@@ -959,7 +950,7 @@ function createFormActions({
 		state.latest.dirty = true;
 		const values = state.latest.values;
 		if (name.includes(".") || name.includes("[")) {
-			state.setValues(
+			state.values.set(
 				setNestedValue(
 					seedArrayItemDefaults(schema(), values, name),
 					name,
@@ -967,7 +958,7 @@ function createFormActions({
 				),
 			);
 		} else {
-			state.setValues({ ...values, [name]: newValue });
+			state.values.set({ ...values, [name]: newValue });
 		}
 	};
 
@@ -977,7 +968,7 @@ function createFormActions({
 	) => {
 		state.latest.dirty = true;
 		const values = state.latest.values;
-		state.setValues({ ...values, [name]: updater(values[name]) });
+		state.values.set({ ...values, [name]: updater(values[name]) });
 	};
 
 	const revalidateAll = (updatedValues: Record<string, unknown>) => {
@@ -1219,13 +1210,13 @@ export function useFormFieldContext(): FormContextValue {
 			return context.defaultValues;
 		},
 		serverErrors: context.serverErrors,
-		clientErrors: context.state.clientErrors,
+		clientErrors: () => context.state.clientErrors,
 		hasSubmitted: context.hasSubmitted,
 		setClientError: context.setClientError,
 		clearServerError: context.clearServerError,
 		onFieldChange: context.onFieldChange,
 		readOnly: context.readOnly,
-		values: context.state.values,
+		values: context.state.values.all,
 		setValue: context.setValue,
 		setValueFromPrev: context.setValueFromPrev,
 		revalidateAll: context.revalidateAll,
@@ -1249,14 +1240,12 @@ export function useOptionalFormFieldContext() {
 	return useContext(FormContext);
 }
 
-/** One value by path (e.g. `"matches[2].mode"`), updating only when it changes, unlike `useFormFieldContext().values`. */
+/** One value by path (e.g. `"matches[2].mode"`), tracking only it, unlike `useFormFieldContext().values`. */
 export function useFormValue(name: string | (() => string)): Accessor<unknown> {
 	const context = useContext(FormContext);
 	const path = typeof name === "function" ? name : () => name;
 
-	return createMemo(() =>
-		context ? getNestedValue(context.state.values(), path()) : undefined,
-	);
+	return () => context?.state.values.at(path());
 }
 
 /** DOM order, not error-map order: schema order need not match rendered order. */

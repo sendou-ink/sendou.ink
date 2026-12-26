@@ -1,3 +1,4 @@
+import { captureArtifact } from "@solidjs/diagnostics";
 import { createEffect, createSignal, flush } from "solid-js";
 import * as v from "valibot";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
@@ -38,7 +39,12 @@ import {
 } from "./fields";
 import { TimeRangeFormField } from "./fields/TimeRangeFormField";
 import type { FormMutation } from "./mutation.server";
-import { FormStep, SendouForm, useFormFieldContext } from "./SendouForm";
+import {
+	FormStep,
+	SendouForm,
+	useFormFieldContext,
+	useFormValue,
+} from "./SendouForm";
 import type {
 	ArrayItemRenderContext,
 	FormObjectSchema,
@@ -2765,3 +2771,138 @@ function countValueWrites(input: HTMLInputElement) {
 
 	return () => writes;
 }
+
+describe("updates of an edit", () => {
+	/** Counts how many times what it renders was computed. */
+	function ReadCounter(props: { read: () => unknown; onRead: () => void }) {
+		const text = () => {
+			props.onRead();
+			return JSON.stringify(props.read());
+		};
+
+		return <output>{text()}</output>;
+	}
+
+	function ValueCounter(props: { path: string; onRead: () => void }) {
+		const value = useFormValue(() => props.path);
+
+		return <ReadCounter read={value} onRead={props.onRead} />;
+	}
+
+	type MembersValues = { members: Array<{ name: string }> };
+
+	const TWO_MEMBERS: MembersValues = {
+		members: [{ name: "Alpha" }, { name: "Bravo" }],
+	};
+
+	test.each([
+		{ why: "before a submit", isSubmitted: false },
+		{ why: "after a submit", isSubmitted: true },
+	])("cost the same in a form of any size, $why", async ({ isSubmitted }) => {
+		const rerunsOfEdit = async (memberCount: number) => {
+			const screen = await renderForm(FIELDSET_ARRAY, {
+				defaultValues: {
+					members: Array.from({ length: memberCount }, () => ({ name: "A" })),
+				},
+			});
+			const input = screen.container.querySelector("input")!;
+			const type = (value: string) => {
+				input.value = value;
+				input.dispatchEvent(new InputEvent("input", { bubbles: true }));
+				flush();
+			};
+			if (isSubmitted) {
+				type("");
+				screen.container.querySelector("form")!.requestSubmit();
+				flush();
+			}
+
+			const { artifact } = await captureArtifact(() => type("B"));
+			screen.unmount();
+
+			return artifact.attribution!.reruns.length;
+		};
+
+		const small = await rerunsOfEdit(2);
+
+		expect(small).toBeGreaterThan(0);
+		expect(await rerunsOfEdit(10)).toBe(small);
+	});
+
+	test("reach only the readers of the edited path and of what contains it", async () => {
+		const reads = { edited: 0, sibling: 0, siblingItem: 0, array: 0 };
+		const screen = await render(() => (
+			<SendouForm
+				schema={FIELDSET_ARRAY}
+				mutation={formMutation<MembersValues>(submitMutation)}
+				defaultValues={TWO_MEMBERS}
+			>
+				<FormField name="members" />
+				<ValueCounter path="members[0].name" onRead={() => reads.edited++} />
+				<ValueCounter path="members[1].name" onRead={() => reads.sibling++} />
+				<ValueCounter path="members[1]" onRead={() => reads.siblingItem++} />
+				<ValueCounter path="members" onRead={() => reads.array++} />
+			</SendouForm>
+		));
+		const readsBefore = { ...reads };
+
+		await userEvent.type(screen.getByLabelText("Name").first(), "!");
+
+		await expect.element(screen.getByText('"Alpha!"').first()).toBeVisible();
+		expect(reads).toEqual({
+			...readsBefore,
+			edited: readsBefore.edited + 1,
+			array: readsBefore.array + 1,
+		});
+	});
+
+	test("leave the other items of a custom rendered array alone", async () => {
+		const reads = [0, 0];
+		const screen = await render(() => (
+			<SendouForm
+				schema={FIELDSET_ARRAY}
+				mutation={formMutation<MembersValues>(submitMutation)}
+				defaultValues={TWO_MEMBERS}
+			>
+				<FormField name="members">
+					{(item: ArrayItemRenderContext) => (
+						<>
+							<FormField name={`${item.itemName}.name`} />
+							<ReadCounter
+								read={() => item.values}
+								onRead={() => reads[item.index]++}
+							/>
+						</>
+					)}
+				</FormField>
+			</SendouForm>
+		));
+		const [firstBefore, secondBefore] = reads;
+
+		await userEvent.type(screen.getByLabelText("Name").nth(1), "!");
+
+		await expect.element(screen.getByText("Bravo!")).toBeVisible();
+		expect(reads).toEqual([firstBefore, secondBefore + 1]);
+	});
+
+	test("follow an item whose index changes", async () => {
+		const screen = await render(() => (
+			<SendouForm
+				schema={FIELDSET_ARRAY}
+				mutation={formMutation<MembersValues>(submitMutation)}
+				defaultValues={TWO_MEMBERS}
+			>
+				<FormField name="members" />
+				<ValueCounter path="members[0].name" onRead={() => {}} />
+				<ValueCounter path="members[1].name" onRead={() => {}} />
+			</SendouForm>
+		));
+
+		await screen.getByTestId("members-remove-item-button").first().click();
+		await userEvent.type(screen.getByLabelText("Name"), "!");
+
+		await expect.element(screen.getByText('"Bravo!"')).toBeVisible();
+		await expect.element(screen.getByLabelText("Name")).toHaveValue("Bravo!");
+		await expect.element(screen.getByText('"Alpha"')).not.toBeInTheDocument();
+	});
+});

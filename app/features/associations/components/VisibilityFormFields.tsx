@@ -4,7 +4,7 @@ import { FormMessage } from "~/components/FormMessage";
 import { Label } from "~/components/Label";
 import { DatetimeFormField } from "~/form/fields/DatetimeFormField";
 import { FormFieldWrapper } from "~/form/fields/FormFieldWrapper";
-import { useFormFieldContext } from "~/form/SendouForm";
+import { useFormFieldContext, useFormValue } from "~/form/SendouForm";
 import { ariaAttributes } from "~/form/utils";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { notFoundVisibilityField } from "../associations-schemas";
@@ -88,13 +88,11 @@ export function NotFoundVisibilityFormField(props: {
 	associations: VisibilityAssociations;
 }) {
 	const { t } = useTranslation(["scrims", "forms"]);
-	const { values, setValue, clientErrors, serverErrors } =
-		useFormFieldContext();
-	const baseVisibility = () => values().baseVisibility as string;
-	const notFoundVisibility = () =>
-		values().notFoundVisibility as v.InferOutput<
-			typeof notFoundVisibilityField
-		>;
+	const { setValue, clientErrors, serverErrors } = useFormFieldContext();
+	const baseVisibility = useFormValue("baseVisibility") as () => string;
+	const notFoundVisibility = useFormValue(
+		"notFoundVisibility",
+	) as () => v.InferOutput<typeof notFoundVisibilityField>;
 
 	const error = () =>
 		serverErrors().notFoundVisibility ?? clientErrors().notFoundVisibility;

@@ -3,7 +3,11 @@ import type { Tables } from "~/db/tables";
 import { BADGE } from "~/features/badges/badges-constants";
 import { SMALL_TROPHIES_PER_DISPLAY_PAGE } from "~/features/trophies/trophies-constants";
 import { type CustomFieldRenderProps, FormField } from "~/form/FormField";
-import { SendouForm, useFormFieldContext } from "~/form/SendouForm";
+import {
+	SendouForm,
+	useFormFieldContext,
+	useFormValue,
+} from "~/form/SendouForm";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
 import { rawSensToString } from "~/utils/strings";
@@ -197,10 +201,12 @@ function FavoriteAuthoredTrophiesField() {
 
 function SensFields() {
 	const { t } = useTranslation(["user"]);
-	const { values, setValue, onFieldChange } = useFormFieldContext();
+	const { setValue, onFieldChange } = useFormFieldContext();
+	const motionSensValue = useFormValue("motionSens");
+	const stickSensValue = useFormValue("stickSens");
 
-	const motionSens = () => (values().motionSens as number | null) ?? null;
-	const stickSens = () => (values().stickSens as number | null) ?? null;
+	const motionSens = () => (motionSensValue() as number | null) ?? null;
+	const stickSens = () => (stickSensValue() as number | null) ?? null;
 
 	const handleMotionSensChange = (sens: number | null) => {
 		setValue("motionSens", sens);

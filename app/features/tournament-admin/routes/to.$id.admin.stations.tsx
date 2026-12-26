@@ -8,7 +8,11 @@ import * as LiveStream from "~/features/live-streams/core/LiveStream";
 import { STREAM_PLATFORM_NAMES } from "~/features/live-streams/live-streams-constants";
 import { useTournament } from "~/features/tournament/tournament-context";
 import { stationsFormSchema } from "~/features/tournament-stations/tournament-stations-schemas";
-import { SendouForm, useFormFieldContext } from "~/form/SendouForm";
+import {
+	SendouForm,
+	useFormFieldContext,
+	useFormValue,
+} from "~/form/SendouForm";
 import type { ArrayItemRenderContext, SelectOption } from "~/form/types";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import * as mutations from "../api/tournament-admin-mutations";
@@ -111,11 +115,12 @@ export default function TournamentAdminStationsPage(
 function SubmitWithDeleteConfirm(props: { stations: LoadedStation[] }) {
 	const { t } = useTranslation(["tournament", "forms"]);
 	const form = useFormFieldContext();
+	const stations = useFormValue("stations");
 
 	const deleted = () =>
 		deletedStationsWithMatches(
 			props.stations,
-			form.values().stations as Array<{ stationId?: unknown }> | undefined,
+			stations() as Array<{ stationId?: unknown }> | undefined,
 		);
 
 	return (

@@ -1,5 +1,5 @@
 import type { JSX } from "@solidjs/web";
-import { isDeepEqual, omit } from "remeda";
+import { isDeepEqual, isShallowEqual, omit } from "remeda";
 import { type Accessor, createMemo, createUniqueId, For } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouLabel } from "~/components/elements/Label";
@@ -36,7 +36,7 @@ export function ArrayFormField(props: ArrayFormFieldProps) {
 		});
 
 	const min = () => props.min ?? 0;
-	const count = () => props.value.length;
+	const count = createMemo(() => props.value.length);
 	// an empty array still shows one input; the value stays empty until edited
 	const minVisible = () => Math.max(min(), 1);
 	const visibleCount = () => Math.max(count(), minVisible());
@@ -95,14 +95,12 @@ export function ArrayFormField(props: ArrayFormFieldProps) {
 		props.onChange(next.length === 1 && isPristineItem(next[0]) ? [] : next);
 	};
 
-	const rows = createMemo(() =>
-		Array.from({ length: visibleCount() }, (_, idx) => ({
-			key: props.isObjectArray
-				? (((props.value[idx] as Record<string, unknown> | undefined)?._key as
-						| string
-						| undefined) ?? idx)
-				: idx,
-		})),
+	const rowKeys = createMemo(
+		() =>
+			Array.from({ length: visibleCount() }, (_, idx) =>
+				props.isObjectArray ? (itemKey(props.value[idx]) ?? idx) : idx,
+			),
+		{ equals: isShallowEqual },
 	);
 
 	// primitive arrays render inline without the fieldset header that carries the reorder controls
@@ -131,16 +129,18 @@ export function ArrayFormField(props: ArrayFormFieldProps) {
 					{translatedLabel()}
 				</div>
 			) : null}
-			<For each={rows()} keyed={(row) => row.key}>
+			<For each={rowKeys()}>
 				{(_, index) => {
 					const itemName = () => `${props.name}[${index()}]`;
+					// an edit replaces the array, most of the time without a change to what can be removed
+					const canRemove = createMemo(() => canRemoveAt(index()));
 
 					return (
 						<>
 							{props.isObjectArray ? (
 								<ArrayItemFieldset
 									index={index()}
-									canRemove={canRemoveAt(index())}
+									canRemove={canRemove()}
 									removeButtonTestId={`${props.name}-remove-item-button`}
 									onRemove={() => handleRemoveAt(index())}
 									sortable={isSortable()}
@@ -156,7 +156,7 @@ export function ArrayFormField(props: ArrayFormFieldProps) {
 									<div class={styles.itemInput}>
 										{props.renderItem(index, itemName)}
 									</div>
-									{canRemoveAt(index()) ? (
+									{canRemove() ? (
 										<div class={styles.removeButtonColumn}>
 											{/* same height as the item's label so the button lines up with the input, not the error below it */}
 											<span aria-hidden="true" class={styles.labelSpacer}>
@@ -204,6 +204,10 @@ export function ArrayFormField(props: ArrayFormFieldProps) {
 			) : null}
 		</FormFieldGroup>
 	);
+}
+
+function itemKey(item: unknown) {
+	return (item as { _key?: string } | null | undefined)?._key;
 }
 
 function ArrayItemFieldset(props: {

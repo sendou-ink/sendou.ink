@@ -641,6 +641,7 @@ function VenueFields() {
 	const data = useEventForm();
 	const form = useFormFieldContext();
 	const isLan = useFormValue("isLan");
+	const venueTimezone = useFormValue("venueTimezone");
 	const [filledVenueName, setFilledVenueName] =
 		createSeededSignal<FilledVenueName>(() => ({
 			name: data().eventToCopy?.venue?.name ?? "",
@@ -649,7 +650,11 @@ function VenueFields() {
 	// a tournament can't switch between LAN and online after it's created
 	const isLanLocked = () =>
 		Boolean(data().eventToEdit) && data().isAddingTournament;
-	const timeZone = () => venueTimeZoneFromFormValues(form.values());
+	const timeZone = () =>
+		venueTimeZoneFromFormValues({
+			isLan: isLan(),
+			venueTimezone: venueTimezone(),
+		});
 	const savedTimeZone = () => {
 		const eventToEdit = data().eventToEdit;
 

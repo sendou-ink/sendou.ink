@@ -18,7 +18,11 @@ import { useTournament } from "~/features/tournament/tournament-context";
 import type { TournamentTeamFull } from "~/features/tournament-bracket/core/Tournament.server";
 import { FormField } from "~/form/FormField";
 import { FormFieldMessages } from "~/form/fields/FormFieldWrapper";
-import { SendouForm, useFormFieldContext } from "~/form/SendouForm";
+import {
+	SendouForm,
+	useFormFieldContext,
+	useFormValue,
+} from "~/form/SendouForm";
 import type {
 	ArrayItemRenderContext,
 	CustomFieldRenderProps,
@@ -168,9 +172,11 @@ function RegistrationFields(props: { team: TournamentTeamFull | null }) {
 	const [importedLinkedTeam, setImportedLinkedTeam] =
 		createSignal<LinkedTeamPrefill | null>(null);
 
-	const linkedTeam = () => Boolean(form.values().linkedTeam);
+	const linkedTeamValue = useFormValue("linkedTeam");
+	const linkedTeam = () => Boolean(linkedTeamValue());
+	const membersValue = useFormValue("members");
 	const members = () =>
-		(form.values().members as RosterMemberValue[] | undefined) ?? [];
+		(membersValue() as RosterMemberValue[] | undefined) ?? [];
 	const requireInGameNames = () => tournament().ctx.settings.requireInGameNames;
 	const canEditTournamentNames = () =>
 		tournament().canEditTournamentNames(user());
@@ -592,6 +598,7 @@ function ImportTeamFields(props: {
 	teamsRef: { current: ImportableTeam[] };
 }) {
 	const form = useFormFieldContext();
+	const sourceTournamentTeamId = useFormValue("sourceTournamentTeamId");
 	const [teams, setTeams] = createSignal<ImportableTeam[]>([]);
 	let pickedTournamentId: number | undefined;
 
@@ -601,7 +608,7 @@ function ImportTeamFields(props: {
 	createEffect(
 		() => ({
 			teams: teams(),
-			current: form.values().sourceTournamentTeamId,
+			current: sourceTournamentTeamId(),
 		}),
 		({ teams: loadedTeams, current }) => {
 			props.teamsRef.current = loadedTeams;

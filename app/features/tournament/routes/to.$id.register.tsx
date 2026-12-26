@@ -61,7 +61,7 @@ import type { TournamentTeamFull } from "~/features/tournament-bracket/core/Tour
 import { tournamentTeamChannel } from "~/features/tournament-bracket/tournament-bracket-utils";
 import { LUTI_ORGANIZATION_ID } from "~/features/tournament-organization/tournament-organization-constants";
 import { FormField } from "~/form/FormField";
-import { SendouForm, useFormFieldContext } from "~/form/SendouForm";
+import { SendouForm, useFormValue } from "~/form/SendouForm";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useVenueTimeFormat } from "~/hooks/intl/useVenueTimeFormat";
 import { useAutoRerender } from "~/hooks/useAutoRerender";
@@ -694,9 +694,9 @@ function TeamInfo(props: {
 function RegisterTeamFields(props: { readOnly?: boolean }) {
 	const { data } = useRegistration();
 	const tournament = useTournament();
-	const { values } = useFormFieldContext();
+	const teamId = useFormValue("teamId");
 
-	const isLinked = () => Boolean(values().teamId);
+	const isLinked = () => Boolean(teamId());
 
 	const teamOptions = createMemo(() => {
 		const entryByUserId = availabilityEntryByUserId(data());
@@ -1275,9 +1275,9 @@ function TeamCounterPickMapPoolPicker(props: {
 function SelectedTeamAvailability() {
 	const { data } = useRegistration();
 	const tournament = useTournament();
-	const { values } = useFormFieldContext();
+	const teamIdValue = useFormValue("teamId");
 
-	const teamId = () => (values().teamId ? Number(values().teamId) : null);
+	const teamId = () => (teamIdValue() ? Number(teamIdValue()) : null);
 
 	const inTournament = (userId: number) =>
 		tournament().ctx.teams.some((team) => team.memberUserIds.includes(userId));

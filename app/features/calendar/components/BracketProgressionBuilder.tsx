@@ -34,6 +34,7 @@ import * as Progression from "~/features/tournament-bracket/core/Progression";
 import {
 	useFieldRevealer,
 	useFormFieldContext,
+	useFormValue,
 	useFormWallClockZone,
 } from "~/form/SendouForm";
 import type { ArrayItemRenderContext } from "~/form/types";
@@ -177,9 +178,14 @@ export function BracketProgressionBuilder(props: { isInvitational: boolean }) {
 		timeZone: wallClockZone(),
 	}));
 	const form = useFormFieldContext();
-	const values = createMemo(() => builderValuesOf(form.values()));
+	const bracketsValue = useFormValue("brackets");
+	const progressionValue = useFormValue("progression");
 	// handlers act on what the form holds now, also right after a write of the same handler
-	const latestValues = () => builderValuesOf(form.values());
+	const latestValues = (): BracketBuilder.BuilderValues => ({
+		brackets: (bracketsValue() ?? []) as BracketFormValue[],
+		progression: (progressionValue() ?? []) as ProgressionFormValue[],
+	});
+	const values = createMemo(latestValues);
 
 	const [selection, setSelection] = createSignal<Selection | null>(null);
 	const [minColumns, setMinColumns] = createSignal<Array<number | undefined>>(
@@ -2039,15 +2045,6 @@ function CardFacts(props: { texts: string[]; class: string }) {
 			</For>
 		</span>
 	);
-}
-
-function builderValuesOf(
-	formValues: Record<string, unknown>,
-): BracketBuilder.BuilderValues {
-	return {
-		brackets: (formValues.brackets ?? []) as BracketFormValue[],
-		progression: (formValues.progression ?? []) as ProgressionFormValue[],
-	};
 }
 
 /** Scrolls the page so the element starts near the top, unless its start is already in the upper half of the viewport. */

@@ -49,7 +49,7 @@ import {
 } from "./fields/WeaponPoolFormField";
 import { WeaponSelectFormField } from "./fields/WeaponSelectFormField";
 import type { ImageFieldValue } from "./image-field";
-import { useOptionalFormFieldContext } from "./SendouForm";
+import { useFormValue, useOptionalFormFieldContext } from "./SendouForm";
 import type {
 	AddressFieldValue,
 	AddressSearchFieldOptions,
@@ -172,39 +172,30 @@ const FIELD_TYPES_WITH_RENDER_PROP = ["custom", "array"];
 export function FormField(props: FormFieldProps) {
 	const context = useOptionalFormFieldContext();
 	const isDisabled = () => props.disabled ?? context?.readOnly() ?? false;
+	// an array item's name is put together through every level around it, and read many times
+	const name = createMemo(() => props.name);
 
 	const formField = createMemo(() =>
 		resolveFormField(
-			resolveFieldSchema(props.field, context?.schema, props.name),
-			props.name,
+			resolveFieldSchema(props.field, context?.schema, name()),
+			name(),
 			props.label,
 			props.required,
 		),
 	);
 
-	const isNestedPath = () =>
-		props.name.includes(".") || props.name.includes("[");
-	const valueIn = (values: Record<string, unknown>) =>
-		isNestedPath() ? getNestedValue(values, props.name) : values[props.name];
+	const value = () =>
+		context?.state.values.at(name()) ?? formField().initialValue;
 
-	const storedValue = createMemo(() =>
-		context ? valueIn(context.state.values()) : undefined,
+	const displayedError = createMemo(
+		() =>
+			context?.serverErrors()[name()] ?? context?.state.clientErrors[name()],
 	);
-	const value = () => storedValue() ?? formField().initialValue;
-	const latestValue = () =>
-		(context ? valueIn(context.state.latest.values) : undefined) ??
-		formField().initialValue;
-
-	const clientError = createMemo(
-		() => context?.state.clientErrors()[props.name],
-	);
-	const serverError = createMemo(() => context?.serverErrors()[props.name]);
-	const displayedError = () => serverError() ?? clientError();
 
 	const runValidation = (val: unknown) => {
 		if (!context) return;
-		const validationError = validateField(context.schema, props.name, val);
-		context.setClientError(props.name, validationError);
+		const validationError = validateField(context.schema, name(), val);
+		context.setClientError(name(), validationError);
 	};
 
 	// after the first submit array appends don't revalidate (a fresh empty item shouldn't error at once),
@@ -215,30 +206,30 @@ export function FormField(props: FormFieldProps) {
 			context.revalidateAll(context.state.latest.values);
 			return;
 		}
-		runValidation(blurredValue ?? latestValue());
+		runValidation(blurredValue ?? value());
 	};
 
 	const handleChange = (newValue: unknown) => {
 		if (!context) return;
 		const previousValues = context.state.latest.values;
-		context.setValue(props.name, newValue);
-		context.clearServerError(props.name);
+		context.setValue(name(), newValue);
+		context.clearServerError(name());
 		if (context.hasSubmitted()) {
-			if (!isArrayAppend(previousValues, props.name, newValue)) {
+			if (!isArrayAppend(previousValues, name(), newValue)) {
 				context.revalidateAll(context.state.latest.values);
 			}
-		} else if (clientError()) {
+		} else if (context.state.latest.clientErrors[name()]) {
 			// not left for the blur: the submit button would move up from under the click as the error goes
 			runValidation(newValue);
 		}
-		context.onFieldChange(props.name, newValue);
+		context.onFieldChange(name(), newValue);
 		props.onValueChange?.(newValue);
 	};
 
 	// what every field gets next to its schema settings, read lazily
 	const commonProps: CommonFieldProps = {
 		get name() {
-			return props.name;
+			return name();
 		},
 		get error() {
 			return displayedError();
@@ -248,7 +239,7 @@ export function FormField(props: FormFieldProps) {
 
 	const Control = dynamicComponent(() => {
 		const { type } = formField();
-		assertRenderChild(props.children, type, props.name);
+		assertRenderChild(props.children, type, name());
 		return controlOf(type);
 	});
 
@@ -685,6 +676,7 @@ function ArrayField(props: {
 			: meta?.initialValue;
 	};
 	const hasCustomRender = () => typeof props.arrayProps.children === "function";
+	const count = createMemo(() => props.value.length);
 
 	return (
 		<ArrayFormField
@@ -704,11 +696,7 @@ function ArrayField(props: {
 						arrayName={props.arrayProps.name}
 						index={index()}
 						itemName={itemName()}
-						itemValues={
-							(props.value as Record<string, unknown>[])[index()] ??
-							EMPTY_ITEM_VALUES
-						}
-						canRemove={props.value.length > (formField().min ?? 0)}
+						canRemove={count() > (formField().min ?? 0)}
 						onArrayChange={props.onChange as (v: unknown[]) => void}
 						renderChildren={
 							props.arrayProps.children as (
@@ -732,7 +720,6 @@ interface ArrayItemCustomRenderProps {
 	arrayName: string;
 	index: number;
 	itemName: string;
-	itemValues: Record<string, unknown>;
 	canRemove: boolean;
 	onArrayChange: (value: unknown[]) => void;
 	renderChildren: (props: ArrayItemRenderContext) => JSX.Element;
@@ -744,6 +731,7 @@ interface ArrayItemCustomRenderProps {
  */
 function ArrayItemCustomRender(props: ArrayItemCustomRenderProps) {
 	const context = useOptionalFormFieldContext();
+	const itemValues = useFormValue(() => props.itemName);
 
 	const setItemField = (fieldName: string, fieldValue: unknown) => {
 		context?.setValueFromPrev(props.arrayName, (prev) => {
@@ -760,10 +748,8 @@ function ArrayItemCustomRender(props: ArrayItemCustomRenderProps) {
 	const remove = () => {
 		if (!context) return;
 
-		const currentArray = (getNestedValue(
-			context.state.latest.values,
-			props.arrayName,
-		) ?? []) as unknown[];
+		const currentArray = (context.state.values.at(props.arrayName) ??
+			[]) as unknown[];
 		props.onArrayChange(currentArray.filter((_, i) => i !== props.index));
 	};
 
@@ -776,7 +762,7 @@ function ArrayItemCustomRender(props: ArrayItemCustomRenderProps) {
 				return props.itemName;
 			},
 			get values() {
-				return props.itemValues;
+				return (itemValues() ?? EMPTY_ITEM_VALUES) as Record<string, unknown>;
 			},
 			setItemField: setItemField as ArrayItemRenderContext["setItemField"],
 			get canRemove() {
@@ -793,8 +779,7 @@ function isArrayAppend(
 	newValue: unknown,
 ): boolean {
 	if (!Array.isArray(newValue)) return false;
-	const isNestedPath = name.includes(".") || name.includes("[");
-	const prevValue = isNestedPath ? getNestedValue(values, name) : values[name];
+	const prevValue = getNestedValue(values, name);
 	return Array.isArray(prevValue) && newValue.length > prevValue.length;
 }
 
@@ -858,6 +843,9 @@ function resolveFormField(
 	if (!result) {
 		throw new Error(`Form field metadata not found for name: ${name}`);
 	}
+
+	// the same object for every name, so moving an array item updates nothing that reads the settings
+	if (!label && typeof required !== "boolean") return result;
 
 	return {
 		...result,
