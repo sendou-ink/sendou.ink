@@ -1,8 +1,13 @@
 import { addMilliseconds } from "date-fns";
 import * as v from "valibot";
 import type { Tables } from "~/db/tables";
-import type { SkippableRound, TournamentStageSettings } from "~/db/tables-json";
+import type {
+	SkippableRound,
+	TournamentStageSettings,
+	TournamentTiebreaker,
+} from "~/db/tables-json";
 import { TOURNAMENT } from "~/features/tournament/tournament-constants";
+import * as Tiebreakers from "~/features/tournament-bracket/core/Bracket/Tiebreakers";
 import * as Progression from "~/features/tournament-bracket/core/Progression";
 import * as SkippedRounds from "~/features/tournament-bracket/core/SkippedRounds";
 import { isEliminationType } from "~/features/tournament-bracket/tournament-bracket-utils";
@@ -26,6 +31,7 @@ const SWISS_DEFAULT_ADVANCE_THRESHOLD = 3;
 export interface BracketFormValue {
 	name: string;
 	type: Tables["TournamentStage"]["type"];
+	tiebreakers: TournamentTiebreaker[];
 	/** (SE & DE) Rounds not played, see `SkippedRounds`. */
 	skippedRounds: SkippableRound[];
 	/** (SE & DE) More than 1 = split into groups, each playing its own elimination bracket. */
@@ -84,6 +90,10 @@ const bracketFieldset = fieldset({
 			maxLength: TOURNAMENT.BRACKET_NAME_MAX_LENGTH,
 		}),
 		type: bracketTypeField,
+		tiebreakers: customField(
+			{ initialValue: [] },
+			v.array(v.picklist(Tiebreakers.ALL_IDS)),
+		),
 		skippedRounds: customField(
 			{ initialValue: [] },
 			v.array(v.picklist(SkippedRounds.ALL_SKIPPABLE_ROUNDS)),
@@ -206,6 +216,7 @@ export function newBracketFormValue(): BracketFormValue {
 	return {
 		name: "",
 		type: "double_elimination",
+		tiebreakers: [],
 		skippedRounds: [],
 		eliminationGroupCount: "1",
 		teamsPerGroup: String(TOURNAMENT.RR_DEFAULT_TEAM_COUNT_PER_GROUP),
@@ -286,6 +297,10 @@ export function progressionToFormValues(
 		brackets: input.map((bracket) => ({
 			name: bracket.name,
 			type: bracket.type,
+			tiebreakers: customTiebreakerOrder(
+				bracket.type,
+				bracket.settings.tiebreakers,
+			),
 			skippedRounds: bracket.settings.skippedRounds ?? [],
 			eliminationGroupCount: String(
 				isEliminationType(bracket.type)
@@ -352,6 +367,20 @@ export function validateBracketProgressionFormValues(
 	progression: ProgressionFormValue[],
 	ctx: ValidationCtx,
 ) {
+	for (const [bracketIdx, bracket] of brackets.entries()) {
+		if (
+			(bracket.type === "round_robin" || bracket.type === "swiss") &&
+			bracket.tiebreakers.length > 0 &&
+			!Tiebreakers.isValidOrder(bracket.type, bracket.tiebreakers)
+		) {
+			ctx.addIssue({
+				message: "forms:errors.invalidTiebreakerOrder",
+				path: ["brackets", bracketIdx, "tiebreakers"],
+			});
+			return;
+		}
+	}
+
 	for (const [entryIdx, entry] of progression.entries()) {
 		if (entryIdx === 0 || entry.source !== "BRACKET") continue;
 
@@ -450,6 +479,7 @@ function settingsFromFormValues(
 		case "round_robin":
 			return {
 				teamsPerGroup: Number(bracket.teamsPerGroup),
+				...tiebreakerOrderSetting("round_robin", bracket.tiebreakers),
 				...(isStartingBracket && bracket.hasAbDivisions
 					? { hasAbDivisions: true }
 					: {}),
@@ -458,6 +488,7 @@ function settingsFromFormValues(
 			return {
 				groupCount: Number(bracket.groupCount),
 				roundCount: Number(bracket.roundCount),
+				...tiebreakerOrderSetting("swiss", bracket.tiebreakers),
 				...(bracket.earlyAdvance
 					? { advanceThreshold: Number(bracket.advanceThreshold) }
 					: {}),
@@ -465,4 +496,30 @@ function settingsFromFormValues(
 		default:
 			assertUnreachable(bracket.type);
 	}
+}
+
+function tiebreakerOrderSetting(
+	type: "round_robin" | "swiss",
+	order: TournamentTiebreaker[],
+): Pick<TournamentStageSettings, "tiebreakers"> {
+	if (order.length === 0) return {};
+
+	const selected = Tiebreakers.orderableForStage(type, order).map(
+		({ id }) => id,
+	);
+
+	return { tiebreakers: selected };
+}
+
+function customTiebreakerOrder(
+	type: Tables["TournamentStage"]["type"],
+	order?: readonly TournamentTiebreaker[] | null,
+): TournamentTiebreaker[] {
+	if (!order?.length) return [];
+
+	const selected = Tiebreakers.orderableForStage(type, order).map(
+		({ id }) => id,
+	);
+
+	return selected;
 }

@@ -42,6 +42,33 @@ const RR_TO_SE_WITH_UNDERGROUND: Progression.ParsedBracket[] = [
 	},
 ];
 
+const CUSTOM_TIEBREAKER_ORDERS: Progression.ParsedBracket[] = [
+	{
+		name: "Groups",
+		type: "round_robin",
+		settings: {
+			teamsPerGroup: 4,
+			tiebreakers: ["MAP_RECORD", "WINS_AGAINST_TIED", "KNOCKOUTS"],
+		},
+		requiresCheckIn: false,
+	},
+	{
+		name: "Swiss",
+		type: "swiss",
+		settings: {
+			groupCount: 1,
+			roundCount: 4,
+			tiebreakers: [
+				"OPPONENT_SET_WIN_PERCENTAGE",
+				"LOSSES_AGAINST_TIED",
+				"MAP_RECORD",
+				"OPPONENT_MAP_WIN_PERCENTAGE",
+			],
+		},
+		requiresCheckIn: false,
+	},
+];
+
 const SWISS_EARLY_ADVANCE_TO_TOP_CUT: Progression.ParsedBracket[] = [
 	{
 		name: "Swiss",
@@ -98,6 +125,83 @@ describe("progressionToFormValues + formValuesToInputBrackets", () => {
 		expect(roundTrip(SWISS_EARLY_ADVANCE_TO_TOP_CUT)).toEqual(
 			SWISS_EARLY_ADVANCE_TO_TOP_CUT,
 		);
+	});
+
+	test("round-trips custom round robin and Swiss tiebreaker orders", () => {
+		expect(roundTrip(CUSTOM_TIEBREAKER_ORDERS)).toEqual(
+			CUSTOM_TIEBREAKER_ORDERS,
+		);
+	});
+
+	test("loads stages without a saved order in default-order mode", () => {
+		const progression: Progression.ParsedBracket[] = [
+			{
+				name: "Groups",
+				type: "round_robin",
+				settings: { teamsPerGroup: 4 },
+				requiresCheckIn: false,
+			},
+		];
+		const formValues = progressionToFormValues(progression);
+
+		expect(formValues.brackets[0]?.tiebreakers).toEqual([]);
+		expect(
+			Progression.validatedBrackets(
+				formValuesToInputBrackets(formValues.brackets, formValues.progression),
+			),
+		).toEqual(progression);
+	});
+
+	test("preserves a customized order even when it matches the default sequence", () => {
+		const progression: Progression.ParsedBracket[] = [
+			{
+				name: "Groups",
+				type: "round_robin",
+				settings: {
+					teamsPerGroup: 4,
+					tiebreakers: ["WINS_AGAINST_TIED", "MAP_RECORD", "KNOCKOUTS"],
+				},
+				requiresCheckIn: false,
+			},
+		];
+		const formValues = progressionToFormValues(progression);
+
+		expect(formValues.brackets[0]?.tiebreakers).toEqual(
+			progression[0]?.settings.tiebreakers,
+		);
+		expect(roundTrip(progression)).toEqual(progression);
+	});
+
+	test("removes set record from a previously saved custom order", () => {
+		const progression: Progression.ParsedBracket[] = [
+			{
+				name: "Groups",
+				type: "round_robin",
+				settings: {
+					teamsPerGroup: 4,
+					tiebreakers: [
+						"MAP_RECORD",
+						"SET_RECORD",
+						"WINS_AGAINST_TIED",
+						"KNOCKOUTS",
+					],
+				},
+				requiresCheckIn: false,
+			},
+		];
+
+		expect(
+			progressionToFormValues(progression).brackets[0]?.tiebreakers,
+		).toEqual(["MAP_RECORD", "WINS_AGAINST_TIED", "KNOCKOUTS"]);
+		expect(roundTrip(progression)).toEqual([
+			{
+				...progression[0],
+				settings: {
+					teamsPerGroup: 4,
+					tiebreakers: ["MAP_RECORD", "WINS_AGAINST_TIED", "KNOCKOUTS"],
+				},
+			},
+		]);
 	});
 
 	test("round-trips the N+ rest placements syntax", () => {
@@ -181,6 +285,19 @@ describe("progressionToFormValues + formValuesToInputBrackets", () => {
 describe("validateBracketProgressionFormValues", () => {
 	test("accepts the default form values", () => {
 		expect(validationIssues(defaultBracketsFormValues())).toHaveLength(0);
+	});
+
+	test("rejects duplicate tiebreakers", () => {
+		const formValues = defaultBracketsFormValues();
+		formValues.brackets[0] = {
+			...formValues.brackets[0],
+			type: "round_robin",
+			tiebreakers: ["MAP_RECORD", "MAP_RECORD"],
+		};
+
+		expect(validationIssues(formValues).map((issue) => issue.path)).toEqual([
+			["brackets", 0, "tiebreakers"],
+		]);
 	});
 
 	test("attaches unparseable placements to the progression entry", () => {

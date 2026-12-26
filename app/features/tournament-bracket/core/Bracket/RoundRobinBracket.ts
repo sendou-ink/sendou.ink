@@ -8,7 +8,6 @@ import { invariant } from "~/utils/invariant";
 import * as Progression from "../Progression";
 import { bestOfThreeForEveryRound } from "../toMapList";
 import { Bracket, type Standing } from "./Bracket";
-import * as Tiebreakers from "./Tiebreakers";
 
 export class RoundRobinBracket extends Bracket {
 	override get collectsKos() {
@@ -269,10 +268,6 @@ export class RoundRobinBracket extends Bracket {
 
 	get type(): Tables["TournamentStage"]["type"] {
 		return "round_robin";
-	}
-
-	override get tiebreakers() {
-		return Tiebreakers.ROUND_ROBIN;
 	}
 
 	defaultRoundBestOfs(data: BracketData) {

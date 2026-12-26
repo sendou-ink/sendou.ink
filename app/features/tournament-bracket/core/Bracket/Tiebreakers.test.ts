@@ -14,8 +14,8 @@ const statsWith = (
 
 describe("Tiebreakers.compare", () => {
 	test.each([
-		{ name: "ROUND_ROBIN", tiebreakers: Tiebreakers.ROUND_ROBIN },
-		{ name: "SWISS", tiebreakers: Tiebreakers.SWISS },
+		{ name: "ROUND_ROBIN", tiebreakers: Tiebreakers.forStage("round_robin") },
+		{ name: "SWISS", tiebreakers: Tiebreakers.forStage("swiss") },
 	])("$name ranks more map wins above fewer map losses", ({ tiebreakers }) => {
 		const moreMapWins = statsWith({ mapWins: 5, mapLosses: 3 });
 		const fewerMapLosses = statsWith({ mapWins: 4, mapLosses: 1 });
@@ -24,9 +24,56 @@ describe("Tiebreakers.compare", () => {
 			Tiebreakers.compare(tiebreakers, moreMapWins, fewerMapLosses),
 		).toBeLessThan(0);
 	});
+
+	test("keeps set record first when comparing teams with a custom order", () => {
+		const moreSetWins = statsWith({ setWins: 3, mapWins: 2 });
+		const moreMapWins = statsWith({ setWins: 2, mapWins: 5 });
+		const tiebreakers = Tiebreakers.forStage("round_robin", [
+			"MAP_RECORD",
+			"WINS_AGAINST_TIED",
+			"KNOCKOUTS",
+		]);
+
+		expect(
+			Tiebreakers.compare(tiebreakers, moreMapWins, moreSetWins),
+		).toBeGreaterThan(0);
+	});
+
+	test("uses fewer set losses as the primary tiebreaker when set wins are equal", () => {
+		const fewerLosses = statsWith({ setWins: 2, setLosses: 1, mapWins: 1 });
+		const moreLosses = statsWith({ setWins: 2, setLosses: 2, mapWins: 10 });
+
+		expect(
+			Tiebreakers.compare(
+				Tiebreakers.forStage("round_robin"),
+				moreLosses,
+				fewerLosses,
+			),
+		).toBeGreaterThan(0);
+	});
+
+	test("appends missing and skips unsupported or repeated tiebreakers", () => {
+		expect(
+			Tiebreakers.orderableForStage("round_robin", [
+				"MAP_RECORD",
+				"MAP_RECORD",
+				"SET_RECORD",
+				"LOSSES_AGAINST_TIED",
+			]).map(({ id }) => id),
+		).toEqual(["MAP_RECORD", "WINS_AGAINST_TIED", "KNOCKOUTS"]);
+	});
+
+	test("always places set record before the configurable tiebreakers", () => {
+		expect(
+			Tiebreakers.forStage("round_robin", [
+				"MAP_RECORD",
+				"WINS_AGAINST_TIED",
+			]).map(({ id }) => id),
+		).toEqual(["SET_RECORD", "MAP_RECORD", "WINS_AGAINST_TIED", "KNOCKOUTS"]);
+	});
 });
 
-describe("Tiebreakers.SWISS", () => {
+describe("Swiss tiebreaker formatting", () => {
 	test.each([
 		{
 			label: "TB",
@@ -53,7 +100,7 @@ describe("Tiebreakers.SWISS", () => {
 			expected: "0.67",
 		},
 	])("the $label column shows $why", ({ label, stats, expected }) => {
-		const tiebreaker = Tiebreakers.SWISS.find(
+		const tiebreaker = Tiebreakers.forStage("swiss").find(
 			(candidate) => candidate.label === label,
 		)!;
 

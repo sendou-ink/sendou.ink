@@ -3,6 +3,7 @@ import {
 	TOURNAMENT,
 	TOURNAMENT_STAGE_TYPES,
 } from "~/features/tournament/tournament-constants";
+import * as Tiebreakers from "~/features/tournament-bracket/core/Bracket/Tiebreakers";
 import * as Swiss from "~/features/tournament-bracket/core/engine/swiss/team-status";
 import * as Progression from "~/features/tournament-bracket/core/Progression";
 import * as SkippedRounds from "~/features/tournament-bracket/core/SkippedRounds";
@@ -99,6 +100,7 @@ const bracketProgressionSchema = preprocess(
 						groupCount: v.optional(v.pipe(v.number(), v.integer())),
 						roundCount: v.optional(v.pipe(v.number(), v.integer())),
 						advanceThreshold: v.optional(v.pipe(v.number(), v.integer())),
+						tiebreakers: v.optional(v.array(v.picklist(Tiebreakers.ALL_IDS))),
 					}),
 					superRefine((settings, ctx) => {
 						if (!settings.advanceThreshold) return;

@@ -1473,6 +1473,19 @@ describe("changedFormatBracketIdxs", () => {
 			expected: [1],
 		},
 		{
+			why: "only tiebreaker order changed",
+			newProgression: [
+				D1,
+				{
+					...D2,
+					settings: {
+						tiebreakers: ["MAP_RECORD", "WINS_AGAINST_TIED"],
+					},
+				},
+			],
+			expected: [],
+		},
+		{
 			why: "type changed",
 			newProgression: [{ ...D1, type: "double_elimination" }, D2],
 			expected: [0],

@@ -1,3 +1,4 @@
+import type { TournamentTiebreaker } from "~/db/tables-json";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
 import { MapPool } from "~/features/map-list-generator/core/map-pool";
 import { expect, impersonate, isNotVisible, test } from "./helpers/playwright";
@@ -36,6 +37,60 @@ test.describe("Tournament bracket round robin", () => {
 
 		// bracket starts without an "Invalid map count" error -> matches are rendered
 		await expect(brackets.locators.matches.first()).toBeVisible();
+	});
+
+	test("applies a custom tiebreaker order to standings", async ({
+		page,
+		factories,
+	}) => {
+		const tiebreakers: TournamentTiebreaker[] = [
+			"MAP_RECORD",
+			"WINS_AGAINST_TIED",
+			"KNOCKOUTS",
+		];
+		const tournament = await factories.TournamentFactory.create({
+			authorId: ADMIN_ID,
+			startTimes: startedTournamentTimes(),
+			bracketProgression: ROUND_ROBIN.map((stage) => ({
+				...stage,
+				settings: { ...stage.settings, tiebreakers },
+			})),
+			mapPoolMaps: TO_MAP_POOL,
+		});
+		const teams = await createTeams(factories, tournament.id, teamSeeds(4));
+		await factories.TournamentFactory.startBracket(tournament.id, {
+			maps: ({ number }) => {
+				const count = number === 2 ? 5 : 3;
+				return {
+					count,
+					type: "BEST_OF",
+					list: TO_MAP_POOL.slice(0, count),
+				};
+			},
+		});
+		await factories.TournamentFactory.playMatches(tournament.id, {
+			roundNumbers: [1],
+			winnerTeamIds: [teams[0].id, teams[1].id],
+		});
+		await factories.TournamentFactory.playMatches(tournament.id, {
+			roundNumbers: [2],
+			winnerTeamIds: [teams[1].id, teams[2].id],
+		});
+		await factories.TournamentFactory.playMatches(tournament.id, {
+			roundNumbers: [3],
+			winnerTeamIds: [teams[0].id, teams[3].id],
+		});
+
+		await impersonate(page);
+		const brackets = new TournamentBracketsPage(page);
+		await brackets.goto(tournament.id);
+
+		await expect
+			.poll(() => brackets.groupStandingsTeamNames())
+			.toEqual([["Team 2", "Team 1", "Team 3", "Team 4"]]);
+		await expect
+			.poll(() => brackets.groupStandingsTiebreakerLabels())
+			.toEqual([["W/L", "W/L (M)", "TB", "KOs"]]);
 	});
 
 	test("organizer edits a match after it is done", async ({

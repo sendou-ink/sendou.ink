@@ -28,3 +28,43 @@
 		border-color: var(--color-border);
 	}
 }
+
+.tiebreakers {
+	display: grid;
+	gap: var(--s-2);
+}
+
+.tiebreakerOrderPanel {
+	display: grid;
+	gap: var(--s-2);
+	width: 100%;
+	padding: var(--s-2);
+	border-radius: var(--radius-box);
+	background-color: var(--color-bg-high);
+}
+
+.tiebreaker {
+	display: flex;
+	align-items: center;
+	gap: var(--s-2);
+	padding: var(--s-1) var(--s-2);
+	background-color: var(--color-bg-high);
+	border: var(--border-style);
+	border-radius: var(--radius-box);
+
+	&.isDragging {
+		position: relative;
+		z-index: 1;
+		border-color: var(--color-fg-accent);
+		box-shadow: 0 12px 28px rgb(0 0 0 / 0.35);
+	}
+}
+
+.dragHandle {
+	touch-action: none;
+	cursor: grab;
+}
+
+.tiebreakerName {
+	flex: 1;
+}
