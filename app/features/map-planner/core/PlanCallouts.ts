@@ -16,7 +16,6 @@ export const CREDIT = {
 	url: "https://drive.google.com/drive/folders/1qJ2j1VtQnHWvJEqf0Qv0L0WiLHADV0Bv",
 } as const;
 
-/** The longest callout text the map tool takes. */
 export const TEXT_MAX_LENGTH = 40;
 
 const calloutSchema = v.strictObject({
@@ -38,7 +37,6 @@ const calloutFiles = import.meta.glob<unknown>("../callouts/*.json", {
 	import: "default",
 });
 
-/** Whether the stage has callouts to show. */
 export function hasCallouts(stageId: StageId) {
 	return `../callouts/${stageId}.json` in calloutFiles;
 }
@@ -51,7 +49,6 @@ export async function load(stageId: StageId): Promise<Callout[]> {
 	return v.parse(CALLOUTS_SCHEMA, await loadFile());
 }
 
-/** The callouts that apply in the mode. */
 export function inMode(callouts: Callout[], mode: ModeShort) {
 	return callouts.filter(
 		(callout) => !callout.modes || callout.modes.includes(mode),

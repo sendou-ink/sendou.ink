@@ -1,36 +1,46 @@
 import type { TFunction } from "i18next";
-import { Ban, Check, Undo2, X } from "lucide-react";
-import { useState } from "react";
-import { useTranslation } from "react-i18next";
-import { useFetcher } from "react-router";
+import {
+	type Accessor,
+	createEffect,
+	createMemo,
+	createSignal,
+	Match,
+	Show,
+	Switch,
+} from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouDialog } from "~/components/elements/Dialog";
 import { SendouTabPanel } from "~/components/elements/Tabs";
 import { FormWithConfirm } from "~/components/FormWithConfirm";
+import { Ban, Check, Undo2, X } from "~/components/icons/lucide";
 import { MatchActionTab } from "~/components/match-page/MatchActionTab";
 import { TAB_KEYS } from "~/components/match-page/MatchTabs";
 import { MatchTimeline } from "~/components/match-page/MatchTimeline";
 import { useMatchWeaponReport } from "~/components/match-page/useMatchWeaponReport";
-import { WeaponReporter } from "~/components/match-page/WeaponReporter";
+import {
+	WeaponReporter,
+	type WeaponReporterMap,
+} from "~/components/match-page/WeaponReporter";
 import { useUser } from "~/features/auth/core/user";
 import { FormField } from "~/form/FormField";
 import { SendouForm } from "~/form/SendouForm";
-import type { FormObjectSchema } from "~/form/types";
-import { useActionSubmit } from "~/hooks/useActionSubmit";
 import { useCooldown } from "~/hooks/useCooldown";
+import { type Mutation, useMutation } from "~/hooks/useMutation";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { ModeShort, StageId } from "~/modules/in-game-lists/types";
+import * as mutations from "../api/q-match-mutations";
+import type { SendouQMatchData } from "../api/q-match-queries";
 import {
 	resolveGroupNames,
 	resolveTimelineMaps,
 	resolveTimelineTeams,
 } from "../core/match-timeline";
 import * as SendouQMatch from "../core/SendouQMatch";
-import type { SendouQMatchLoaderData } from "../loaders/q.match.$id.server";
 import {
-	acceptCancelSchema,
-	matchSchema,
-	requestCancelSchema,
-} from "../q-match-schemas";
+	useSendouQMatch,
+	useSendouQMatchReportedWeapons,
+} from "../q-match-hooks";
+import { cancelMatchFormSchema } from "../q-match-schemas";
 import {
 	MatchmadeRejoinSection,
 	OffSeasonRejoinSection,
@@ -44,124 +54,120 @@ const CONFIRM_LOSS_ARMED_MS = 5_000;
 const CONFIRM_LOSS_MIN_GAP_MS = 300;
 const MAP_CHANGED_COOLDOWN_MS = 10_000;
 
-export function SendouQMatchActionTab({
-	data,
-	currentMap,
-	ownTeamId,
-	reportedCount,
-	viewerSide,
-}: {
-	data: SendouQMatchLoaderData;
+type ViewerSide = "ALPHA" | "BRAVO" | null;
+
+export function SendouQMatchActionTab(props: {
 	currentMap?: { stageId: StageId; mode: ModeShort };
 	ownTeamId: number | null;
 	reportedCount: number;
-	viewerSide: "ALPHA" | "BRAVO" | null;
+	viewerSide: ViewerSide;
 }) {
 	const user = useUser();
-	if (!user) return null;
+	const data = useSendouQMatch();
 
-	const isStaffOnly = ownTeamId === null;
+	const match = () => data.match;
+	const isStaffOnly = () => props.ownTeamId === null;
 
-	const { isDecisive } = SendouQMatch.score(data.match);
-	const awaitingConfirmation = !data.match.isLocked && isDecisive;
-	const isLocked = data.match.isLocked;
+	const reportMap = useMutation(mutations.reportScore);
+	const undoMapReport = useMutation(mutations.undoMapReport);
+	const undoMatchReport = useMutation(mutations.undoMatchReport);
 
-	const cancelRequesterSide = SendouQMatch.resolveGroupMemberOf({
-		groupAlpha: data.match.groupAlpha,
-		groupBravo: data.match.groupBravo,
-		userId: data.match.cancelRequestedByUserId,
-	});
-	const cancelRequestedByGroupId =
-		cancelRequesterSide === "ALPHA"
-			? data.match.groupAlpha.id
+	const awaitingConfirmation = () =>
+		!match().isLocked && SendouQMatch.score(match()).isDecisive;
+	const isLocked = () => Boolean(match().isLocked);
+
+	const cancelRequestedByGroupId = () => {
+		const cancelRequesterSide = SendouQMatch.resolveGroupMemberOf({
+			groupAlpha: match().groupAlpha,
+			groupBravo: match().groupBravo,
+			userId: match().cancelRequestedByUserId,
+		});
+
+		return cancelRequesterSide === "ALPHA"
+			? match().groupAlpha.id
 			: cancelRequesterSide === "BRAVO"
-				? data.match.groupBravo.id
+				? match().groupBravo.id
 				: undefined;
+	};
 
-	if (
-		!awaitingConfirmation &&
-		!isLocked &&
-		!isStaffOnly &&
-		cancelRequestedByGroupId === ownTeamId
-	) {
-		return <CancelPendingTab />;
-	}
+	const isCancelOpen = () =>
+		!awaitingConfirmation() && !isLocked() && !isStaffOnly();
 
-	if (
-		!awaitingConfirmation &&
-		!isLocked &&
-		!isStaffOnly &&
-		cancelRequestedByGroupId !== undefined &&
-		cancelRequestedByGroupId !== ownTeamId
-	) {
-		return <CancelRespondTab data={data} />;
-	}
-
-	if (isLocked) {
-		return (
-			<RequeueTab
-				data={data}
-				viewerSide={viewerSide}
-				isStaffOnly={isStaffOnly}
-				awaitingConfirmation={false}
-			/>
-		);
-	}
-
-	if (awaitingConfirmation) {
-		return (
-			<RequeueTab
-				data={data}
-				viewerSide={viewerSide}
-				isStaffOnly={isStaffOnly}
-				awaitingConfirmation={true}
-			/>
-		);
-	}
-
-	if (currentMap) {
-		return (
-			<InProgressTab
-				data={data}
-				currentMap={currentMap}
-				ownTeamId={ownTeamId}
-				reportedCount={reportedCount}
-				user={user}
-			/>
-		);
-	}
-
-	return null;
+	return (
+		<Show when={user()}>
+			{(loggedInUser) => (
+				<Switch>
+					<Match
+						when={
+							isCancelOpen() && cancelRequestedByGroupId() === props.ownTeamId
+						}
+					>
+						<CancelPendingTab />
+					</Match>
+					<Match
+						when={
+							isCancelOpen() &&
+							cancelRequestedByGroupId() !== undefined &&
+							cancelRequestedByGroupId() !== props.ownTeamId
+						}
+					>
+						<CancelRespondTab />
+					</Match>
+					<Match when={isLocked() || awaitingConfirmation()}>
+						<RequeueTab
+							viewerSide={props.viewerSide}
+							isStaffOnly={isStaffOnly()}
+							awaitingConfirmation={awaitingConfirmation()}
+							undoMatchReport={undoMatchReport}
+						/>
+					</Match>
+					<Match when={props.currentMap}>
+						{(currentMap) => (
+							<InProgressTab
+								currentMap={currentMap()}
+								ownTeamId={props.ownTeamId}
+								reportedCount={props.reportedCount}
+								userId={loggedInUser().id}
+								reportMap={reportMap}
+								undoMapReport={undoMapReport}
+							/>
+						)}
+					</Match>
+				</Switch>
+			)}
+		</Show>
+	);
 }
 
 function CancelPendingTab() {
 	const { t } = useTranslation(["q"]);
 	return (
 		<SendouTabPanel id={TAB_KEYS.ACTION}>
-			<div className={styles.cancelWaiting}>
+			<div class={styles.cancelWaiting}>
 				{t("q:match.cancelPendingConfirmation")}
 			</div>
 		</SendouTabPanel>
 	);
 }
 
-function CancelRespondTab({ data }: { data: SendouQMatchLoaderData }) {
+function CancelRespondTab() {
 	const { t } = useTranslation(["q", "common"]);
-	const refuseCancel = useActionSubmit(matchSchema);
+	const data = useSendouQMatch();
+	const refuseCancel = useMutation(mutations.refuseCancel);
 
 	return (
 		<SendouTabPanel id={TAB_KEYS.ACTION}>
-			<div className={styles.cancelRespondRoot}>
-				<div className={styles.cancelRespondHeader}>
+			<div class={styles.cancelRespondRoot}>
+				<div class={styles.cancelRespondHeader}>
 					{t("q:match.action.acceptCancelingSet")}
 				</div>
-				<div className={styles.cancelRespondButtons}>
+				<div class={styles.cancelRespondButtons}>
 					<SendouButton
 						variant="outlined"
 						icon={<X />}
-						isDisabled={refuseCancel.state !== "idle"}
+						isDisabled={refuseCancel.pending()}
 						onClick={() => {
-							refuseCancel.submit("REFUSE_CANCEL");
+							void refuseCancel({ matchId: data.match.id });
 						}}
 					>
 						{t("common:actions.refuse")}
@@ -175,7 +181,10 @@ function CancelRespondTab({ data }: { data: SendouQMatchLoaderData }) {
 						heading={t("q:match.cancelMatch")}
 						showCloseButton
 					>
-						<CancelMatchForm match={data.match} action="ACCEPT_CANCEL" />
+						<CancelMatchForm
+							match={data.match}
+							mutation={mutations.acceptCancel}
+						/>
 					</SendouDialog>
 				</div>
 			</div>
@@ -183,271 +192,290 @@ function CancelRespondTab({ data }: { data: SendouQMatchLoaderData }) {
 	);
 }
 
-function CancelMatchForm({
-	match,
-	action,
-}: {
-	match: SendouQMatchLoaderData["match"];
-	action: "REQUEST_CANCEL" | "ACCEPT_CANCEL";
+function CancelMatchForm(props: {
+	match: SendouQMatchData["match"];
+	mutation: typeof mutations.requestCancel | typeof mutations.acceptCancel;
 }) {
 	const { t } = useTranslation(["q"]);
 
-	const playerOptions = SendouQMatch.allMembers(match).map((member) => ({
-		value: String(member.id),
-		label: () => member.username,
-	}));
-
-	const schema: FormObjectSchema =
-		action === "REQUEST_CANCEL" ? requestCancelSchema : acceptCancelSchema;
+	const playerOptions = () =>
+		SendouQMatch.allMembers(props.match).map((member) => ({
+			value: String(member.id),
+			label: () => member.username,
+		}));
 
 	return (
-		<div className="stack md">
-			<p className="text-lighter text-sm">
-				{t("q:match.cancelMatch.explanation")}
-			</p>
-			<SendouForm schema={schema} submitButtonTestId="cancel-match-submit">
-				<FormField name="nominatedUserIds" options={playerOptions} />
+		<div class="stack md">
+			<p class="text-lighter text-sm">{t("q:match.cancelMatch.explanation")}</p>
+			<SendouForm
+				schema={cancelMatchFormSchema}
+				mutation={props.mutation}
+				defaultValues={{ matchId: props.match.id }}
+				submitButtonTestId="cancel-match-submit"
+			>
+				<FormField name="nominatedUserIds" options={playerOptions()} />
 				<FormField name="reason" />
 			</SendouForm>
 		</div>
 	);
 }
 
-function RequeueTab({
-	data,
-	viewerSide,
-	isStaffOnly,
-	awaitingConfirmation,
-}: {
-	data: SendouQMatchLoaderData;
-	viewerSide: "ALPHA" | "BRAVO" | null;
+function RequeueTab(props: {
+	viewerSide: ViewerSide;
 	isStaffOnly: boolean;
 	awaitingConfirmation: boolean;
+	undoMatchReport: Mutation<
+		Parameters<typeof mutations.undoMatchReport>,
+		unknown
+	>;
 }) {
 	const { t } = useTranslation(["q"]);
 	const user = useUser();
+	const data = useSendouQMatch();
+	const reportedWeapons = useSendouQMatchReportedWeapons();
 
-	const { alphaWins, bravoWins } = SendouQMatch.score(data.match);
-	const score = { alpha: alphaWins, bravo: bravoWins };
-	const teams = resolveTimelineTeams(data.match, t);
-	const maps = resolveTimelineMaps(
-		data.match,
-		data.reportedWeapons,
-		data.ingestedScoreboards,
-	);
+	const match = () => data.match;
+	const score = () => {
+		const { alphaWins, bravoWins } = SendouQMatch.score(match());
+		return { alpha: alphaWins, bravo: bravoWins };
+	};
+	const teams = () => resolveTimelineTeams(match(), t);
+	const maps = () =>
+		resolveTimelineMaps(match(), reportedWeapons(), data.ingestedScoreboards);
 
-	const viewerGroup =
-		viewerSide === "ALPHA"
-			? data.match.groupAlpha
-			: viewerSide === "BRAVO"
-				? data.match.groupBravo
+	const viewerGroup = () =>
+		props.viewerSide === "ALPHA"
+			? match().groupAlpha
+			: props.viewerSide === "BRAVO"
+				? match().groupBravo
 				: null;
 
-	const decidingReportedByUserId = [...data.match.mapList]
-		.reverse()
-		.find((m) => m.winnerGroupId !== null)?.reportedByUserId;
-	const reporterSide = SendouQMatch.resolveGroupMemberOf({
-		groupAlpha: data.match.groupAlpha,
-		groupBravo: data.match.groupBravo,
-		userId: decidingReportedByUserId,
-	});
-	const isOnReporterTeam = awaitingConfirmation && reporterSide === viewerSide;
-	const isOnConfirmerTeam =
-		awaitingConfirmation &&
-		reporterSide !== null &&
-		reporterSide !== viewerSide;
+	const reporterSide = () => {
+		const decidingReportedByUserId = [...match().mapList]
+			.reverse()
+			.find((m) => m.winnerGroupId !== null)?.reportedByUserId;
 
-	const showTimeline = !data.match.isLocked;
+		return SendouQMatch.resolveGroupMemberOf({
+			groupAlpha: match().groupAlpha,
+			groupBravo: match().groupBravo,
+			userId: decidingReportedByUserId,
+		});
+	};
+	const isOnReporterTeam = () =>
+		props.awaitingConfirmation && reporterSide() === props.viewerSide;
+	const isOnConfirmerTeam = () =>
+		props.awaitingConfirmation &&
+		reporterSide() !== null &&
+		reporterSide() !== props.viewerSide;
+
+	const showTimeline = () => !match().isLocked;
 
 	return (
 		<SendouTabPanel id={TAB_KEYS.ACTION}>
-			{isStaffOnly || !viewerGroup || !user ? (
-				<div className={styles.rematchContent}>
-					{showTimeline ? (
-						<MatchTimeline compact teams={teams} score={score} maps={maps} />
-					) : null}
-					{isStaffOnly && awaitingConfirmation ? (
-						<ScoreConfirmerSection data={data} viewerSide={null} />
-					) : null}
-				</div>
-			) : (
-				<div className={styles.rematchContent}>
-					{data.isOffSeason ? <OffSeasonRejoinSection /> : null}
-					{!data.isOffSeason && viewerGroup.matchmade ? (
-						<MatchmadeRejoinSection
-							data={data}
-							viewerGroup={viewerGroup}
-							viewerUserId={user.id}
-							awaitingConfirmation={awaitingConfirmation}
-							isOnReporterTeam={isOnReporterTeam}
-						/>
-					) : null}
-					{!data.isOffSeason &&
-					!viewerGroup.matchmade &&
-					(!awaitingConfirmation || isOnReporterTeam) ? (
-						<TrustedRejoinSection
-							viewerGroup={viewerGroup}
-							hasJoinedNewGroup={data.hasJoinedNewGroup}
-							someGroupMemberHasJoinedNewGroup={
-								data.someGroupMemberHasJoinedNewGroup
-							}
-						/>
-					) : null}
-					{isOnReporterTeam ? <hr className={styles.divider} /> : null}
+			<Show
+				when={
+					!props.isStaffOnly && viewerGroup() && user()
+						? { group: viewerGroup()!, user: user()! }
+						: null
+				}
+				fallback={
+					<div class={styles.rematchContent}>
+						{showTimeline() ? (
+							<MatchTimeline
+								compact
+								teams={teams()}
+								score={score()}
+								maps={maps()}
+							/>
+						) : null}
+						{props.isStaffOnly && props.awaitingConfirmation ? (
+							<ScoreConfirmerSection viewerSide={null} />
+						) : null}
+					</div>
+				}
+			>
+				{(viewer) => (
+					<div class={styles.rematchContent}>
+						{data.isOffSeason ? <OffSeasonRejoinSection /> : null}
+						{!data.isOffSeason && viewer().group.matchmade ? (
+							<MatchmadeRejoinSection
+								viewerGroup={viewer().group}
+								viewerUserId={viewer().user.id}
+								awaitingConfirmation={props.awaitingConfirmation}
+								isOnReporterTeam={isOnReporterTeam()}
+							/>
+						) : null}
+						{!data.isOffSeason &&
+						!viewer().group.matchmade &&
+						(!props.awaitingConfirmation || isOnReporterTeam()) ? (
+							<TrustedRejoinSection
+								viewerGroup={viewer().group}
+								hasJoinedNewGroup={data.hasJoinedNewGroup}
+								someGroupMemberHasJoinedNewGroup={
+									data.someGroupMemberHasJoinedNewGroup
+								}
+							/>
+						) : null}
+						{isOnReporterTeam() ? <hr class={styles.divider} /> : null}
 
-					{showTimeline ? (
-						<MatchTimeline compact teams={teams} score={score} maps={maps} />
-					) : null}
-					{isOnConfirmerTeam ? (
-						<ScoreConfirmerSection data={data} viewerSide={viewerSide} />
-					) : null}
-					{isOnReporterTeam ? <ReporterUndoSection /> : null}
-					{data.match.isCanceled ? null : (
-						<WeaponReportSection data={data} viewerUserId={user.id} />
-					)}
-				</div>
-			)}
+						{showTimeline() ? (
+							<MatchTimeline
+								compact
+								teams={teams()}
+								score={score()}
+								maps={maps()}
+							/>
+						) : null}
+						{isOnConfirmerTeam() ? (
+							<ScoreConfirmerSection viewerSide={props.viewerSide} />
+						) : null}
+						{isOnReporterTeam() ? (
+							<ReporterUndoSection undoReport={props.undoMatchReport} />
+						) : null}
+						{match().isCanceled ? null : (
+							<WeaponReportSection viewerUserId={viewer().user.id} />
+						)}
+					</div>
+				)}
+			</Show>
 		</SendouTabPanel>
 	);
 }
 
-function WeaponReportSection({
-	data,
-	viewerUserId,
-}: {
-	data: SendouQMatchLoaderData;
-	viewerUserId: number;
-}) {
-	const completedMaps = data.match.mapList.filter(
-		(m) => m.winnerGroupId !== null,
-	);
+function WeaponReportSection(props: { viewerUserId: number }) {
+	const data = useSendouQMatch();
 
-	const pastReported = data.reportedWeapons
-		? data.reportedWeapons
-				.filter((w) => w.userId === viewerUserId)
-				.map((w) => ({ mapIndex: w.mapIndex, weaponSplId: w.weaponSplId }))
-		: [];
+	const completedMaps = () =>
+		data.match.mapList.filter((m) => m.winnerGroupId !== null);
 
-	const weaponReport = useMatchWeaponReport({
-		maps: completedMaps.map((m, mapIndex) => ({
+	const weaponReport = useViewerWeaponReport(() => ({
+		maps: completedMaps().map((m, mapIndex) => ({
 			mapIndex,
 			stageId: m.stageId,
 			mode: m.mode,
 		})),
-		pastReported,
-		weaponPoolIds: viewerWeaponPoolIds(data, viewerUserId),
-	});
+		viewerUserId: props.viewerUserId,
+	}));
 
-	if (completedMaps.length === 0) return null;
-
-	return <WeaponReporter {...weaponReport} />;
+	return (
+		<Show when={completedMaps().length > 0}>
+			<WeaponReporter {...weaponReport} />
+		</Show>
+	);
 }
 
-function ScoreConfirmerSection({
-	data,
-	viewerSide,
-}: {
-	data: SendouQMatchLoaderData;
+function ScoreConfirmerSection(props: {
 	/** `null` for staff confirming on a team's behalf, who get a neutral button. */
-	viewerSide: "ALPHA" | "BRAVO" | null;
+	viewerSide: ViewerSide;
 }) {
 	const { t } = useTranslation(["q"]);
-	const confirmScore = useActionSubmit(matchSchema);
-	const disputeScore = useActionSubmit(matchSchema);
-	const [cooldownUntil] = useState(() => Date.now() + CONFIRM_COOLDOWN_MS);
-	const cooldownSecondsLeft = useCooldown(cooldownUntil);
-	const [lossArmedAt, setLossArmedAt] = useState<number | null>(null);
-	const isLossArmed =
-		useCooldown(
-			typeof lossArmedAt === "number"
-				? lossArmedAt + CONFIRM_LOSS_ARMED_MS
-				: null,
-		) > 0;
-	const [hasDisputed, setHasDisputed] = useState(false);
-
-	const decidingMap = [...data.match.mapList]
-		.reverse()
-		.find((m) => m.winnerGroupId !== null);
-	const reportedCount = data.match.mapList.filter(
-		(m) => m.winnerGroupId !== null,
-	).length;
-
-	const { alphaWins, bravoWins } = SendouQMatch.score(data.match);
-	const winnerSide =
-		decidingMap?.winnerGroupId === data.match.groupAlpha.id ? "ALPHA" : "BRAVO";
-	const reporterSide = SendouQMatch.resolveGroupMemberOf({
-		groupAlpha: data.match.groupAlpha,
-		groupBravo: data.match.groupBravo,
-		userId: decidingMap?.reportedByUserId,
+	const data = useSendouQMatch();
+	const confirmScore = useMutation(mutations.reportScore);
+	const disputeScore = useMutation(mutations.disputeScore);
+	const cooldownUntil = Date.now() + CONFIRM_COOLDOWN_MS;
+	const cooldownSecondsLeft = useCooldown(() => cooldownUntil);
+	const [lossArmedAt, setLossArmedAt] = createSignal<number | null>(null);
+	const lossArmedSecondsLeft = useCooldown(() => {
+		const armedAt = lossArmedAt();
+		return typeof armedAt === "number" ? armedAt + CONFIRM_LOSS_ARMED_MS : null;
 	});
-	const groupNames = resolveGroupNames(data.match, t);
+	const isLossArmed = () => lossArmedSecondsLeft() > 0;
+	const [hasDisputed, setHasDisputed] = createSignal(false);
+
+	const match = () => data.match;
+
+	const decidingMap = () =>
+		[...match().mapList].reverse().find((m) => m.winnerGroupId !== null);
+	const reportedCount = () =>
+		match().mapList.filter((m) => m.winnerGroupId !== null).length;
+
+	const score = () => SendouQMatch.score(match());
+	const winnerSide = () =>
+		decidingMap()?.winnerGroupId === match().groupAlpha.id ? "ALPHA" : "BRAVO";
+	const reporterSide = () =>
+		SendouQMatch.resolveGroupMemberOf({
+			groupAlpha: match().groupAlpha,
+			groupBravo: match().groupBravo,
+			userId: decidingMap()?.reportedByUserId,
+		});
+	const groupNames = () => resolveGroupNames(match(), t);
 	const scoreFor = (side: "ALPHA" | "BRAVO") =>
 		side === "ALPHA"
-			? `${alphaWins}-${bravoWins}`
-			: `${bravoWins}-${alphaWins}`;
+			? `${score().alphaWins}-${score().bravoWins}`
+			: `${score().bravoWins}-${score().alphaWins}`;
 
-	const outcome =
-		viewerSide === null ? null : viewerSide === winnerSide ? "win" : "loss";
-	const ownScore = viewerSide === null ? null : scoreFor(viewerSide);
+	const outcome = () =>
+		props.viewerSide === null
+			? null
+			: props.viewerSide === winnerSide()
+				? "win"
+				: "loss";
+	const ownScore = () =>
+		props.viewerSide === null ? null : scoreFor(props.viewerSide);
 
 	const buttonLabel = () => {
-		if (outcome === "win") {
-			return t("q:match.confirmScore.win", { score: ownScore });
+		if (outcome() === "win") {
+			return t("q:match.confirmScore.win", { score: ownScore() });
 		}
-		if (outcome === "loss") {
-			return isLossArmed
+		if (outcome() === "loss") {
+			return isLossArmed()
 				? t("q:match.confirmScore.lossAgain")
-				: t("q:match.confirmScore.loss", { score: ownScore });
+				: t("q:match.confirmScore.loss", { score: ownScore() });
 		}
 		return t("q:match.confirmScore");
 	};
 
 	const submitConfirmation = () => {
-		if (!decidingMap?.winnerGroupId) return;
-		confirmScore.submit("REPORT_SCORE", {
-			winnerId: decidingMap.winnerGroupId,
-			reportedCount,
-			confirmingReportedAt: decidingMap.reportedAt ?? undefined,
+		const map = decidingMap();
+		if (!map?.winnerGroupId) return;
+		void confirmScore({
+			matchId: match().id,
+			winnerId: map.winnerGroupId,
+			reportedCount: reportedCount(),
+			confirmingReportedAt: map.reportedAt ?? undefined,
 		});
 	};
 
 	return (
-		<div className="stack md items-center">
-			{reporterSide ? (
-				<p className="text-sm text-center">
-					{reporterSide === winnerSide
-						? t("q:match.confirmScore.reportedWin", {
-								team: groupNames[reporterSide === "ALPHA" ? "alpha" : "bravo"],
-								score: scoreFor(reporterSide),
-							})
-						: t("q:match.confirmScore.reportedLoss", {
-								team: groupNames[reporterSide === "ALPHA" ? "alpha" : "bravo"],
-								score: scoreFor(reporterSide),
-							})}
-				</p>
-			) : null}
-			<p className="text-lighter text-xs text-center">
+		<div class="stack md items-center">
+			<Show when={reporterSide()}>
+				{(side) => (
+					<p class="text-sm text-center">
+						{side() === winnerSide()
+							? t("q:match.confirmScore.reportedWin", {
+									team: groupNames()[side() === "ALPHA" ? "alpha" : "bravo"],
+									score: scoreFor(side()),
+								})
+							: t("q:match.confirmScore.reportedLoss", {
+									team: groupNames()[side() === "ALPHA" ? "alpha" : "bravo"],
+									score: scoreFor(side()),
+								})}
+					</p>
+				)}
+			</Show>
+			<p class="text-lighter text-xs text-center">
 				{t("q:match.confirmScore.check")}
 			</p>
 			<SendouButton
 				variant={
-					outcome === "win"
+					outcome() === "win"
 						? "success"
-						: outcome === "loss"
+						: outcome() === "loss"
 							? "destructive"
 							: "primary"
 				}
-				isDisabled={cooldownSecondsLeft > 0}
-				isPending={confirmScore.state !== "idle"}
+				isDisabled={cooldownSecondsLeft() > 0}
+				isPending={confirmScore.pending()}
 				onClick={() => {
-					if (outcome === "loss") {
-						if (!isLossArmed) {
+					if (outcome() === "loss") {
+						if (!isLossArmed()) {
 							setLossArmedAt(Date.now());
 							return;
 						}
+						const armedAt = lossArmedAt();
 						if (
-							typeof lossArmedAt === "number" &&
-							Date.now() - lossArmedAt < CONFIRM_LOSS_MIN_GAP_MS
+							typeof armedAt === "number" &&
+							Date.now() - armedAt < CONFIRM_LOSS_MIN_GAP_MS
 						) {
 							return;
 						}
@@ -456,22 +484,22 @@ function ScoreConfirmerSection({
 				}}
 				testId="confirm-score-button"
 			>
-				{cooldownSecondsLeft > 0
-					? `${buttonLabel()} (${cooldownSecondsLeft})`
+				{cooldownSecondsLeft() > 0
+					? `${buttonLabel()} (${cooldownSecondsLeft()})`
 					: buttonLabel()}
 			</SendouButton>
-			{viewerSide === null ? null : hasDisputed ? (
-				<p className="text-lighter text-xs text-center">
+			{props.viewerSide === null ? null : hasDisputed() ? (
+				<p class="text-lighter text-xs text-center">
 					{t("q:match.confirmScore.wrongSent")}
 				</p>
 			) : (
 				<SendouButton
 					variant="minimal-destructive"
 					size="small"
-					isPending={disputeScore.state !== "idle"}
+					isPending={disputeScore.pending()}
 					onClick={() => {
 						setHasDisputed(true);
-						disputeScore.submit("DISPUTE_SCORE");
+						void disputeScore({ matchId: match().id });
 					}}
 				>
 					{t("q:match.confirmScore.wrong")}
@@ -481,21 +509,21 @@ function ScoreConfirmerSection({
 	);
 }
 
-function ReporterUndoSection() {
+function ReporterUndoSection(props: {
+	undoReport: Mutation<Parameters<typeof mutations.undoMatchReport>, unknown>;
+}) {
 	const { t } = useTranslation(["q"]);
-	const undoReport = useActionSubmit(matchSchema);
+	const data = useSendouQMatch();
 
 	return (
-		<div className="stack md items-center">
-			<p className="text-lighter text-sm">
-				{t("q:match.waitingForConfirmation")}
-			</p>
+		<div class="stack md items-center">
+			<p class="text-lighter text-sm">{t("q:match.waitingForConfirmation")}</p>
 			<SendouButton
 				variant="outlined"
 				size="small"
-				isPending={undoReport.state !== "idle"}
+				isPending={props.undoReport.pending()}
 				onClick={() => {
-					undoReport.submit("UNDO_MATCH_REPORT");
+					void props.undoReport({ matchId: data.match.id });
 				}}
 			>
 				{t("q:match.undoReport")}
@@ -504,119 +532,123 @@ function ReporterUndoSection() {
 	);
 }
 
-function InProgressTab({
-	data,
-	currentMap,
-	ownTeamId,
-	reportedCount,
-	user,
-}: {
-	data: SendouQMatchLoaderData;
+function InProgressTab(props: {
 	currentMap: { stageId: StageId; mode: ModeShort };
 	ownTeamId: number | null;
 	reportedCount: number;
-	user: { id: number };
+	userId: number;
+	reportMap: Mutation<Parameters<typeof mutations.reportScore>, unknown>;
+	undoMapReport: Mutation<Parameters<typeof mutations.undoMapReport>, unknown>;
 }) {
 	const { t } = useTranslation(["q", "common"]);
-	const reportScore = useActionSubmit(matchSchema);
-	const undoReport = useActionSubmit(matchSchema);
-	const cancelFetcher = useFetcher();
+	const data = useSendouQMatch();
+	const adminCancel = useMutation(mutations.adminCancel);
 
-	// the reported count this viewer's own last report or undo would move the match
-	// to; a change to any other count came from someone else
-	const [expectedReportedCount, setExpectedReportedCount] = useState<
+	const reportedCount = createMemo(() => props.reportedCount);
+
+	// the reported counts this viewer's own report or undo in flight can leave the match at; a change to any other
+	// count came from someone else
+	const ownReportedCounts = new Set<number>();
+	let ownChangeFrom: number | undefined;
+	const isOwnChangePending = () =>
+		props.reportMap.pending() || props.undoMapReport.pending();
+	const [mapChangeCooldownUntil, setMapChangeCooldownUntil] = createSignal<
 		number | null
 	>(null);
-	const [mapChange, setMapChange] = useState({
-		reportedCount,
-		cooldownUntil: null as number | null,
-	});
-	if (mapChange.reportedCount !== reportedCount) {
-		const changedByOthers = expectedReportedCount !== reportedCount;
-		setMapChange({
-			reportedCount,
-			cooldownUntil: changedByOthers
-				? Date.now() + MAP_CHANGED_COOLDOWN_MS
-				: null,
-		});
-		setExpectedReportedCount(null);
-	}
+	let previousCount: number | undefined;
+	createEffect(
+		() => ({ count: reportedCount(), isPending: isOwnChangePending() }),
+		({ count, isPending }) => {
+			if (previousCount !== undefined && count !== previousCount) {
+				setMapChangeCooldownUntil(
+					ownReportedCounts.has(count)
+						? null
+						: Date.now() + MAP_CHANGED_COOLDOWN_MS,
+				);
+			}
+			previousCount = count;
+			// a call is over slightly before the count it left the match at arrives
+			if (!isPending && count !== ownChangeFrom) ownReportedCounts.clear();
+		},
+	);
+	const ownChange = (movesTo: number, call: () => Promise<unknown>) => {
+		ownChangeFrom = props.reportedCount;
+		ownReportedCounts.add(movesTo).add(ownChangeFrom);
+		void call();
+	};
 
-	const isStaffOnly = ownTeamId === null;
+	const isStaffOnly = () => props.ownTeamId === null;
 
-	const {
-		mapsToWin,
-		alphaWins: alphaScore,
-		bravoWins: bravoScore,
-	} = SendouQMatch.score(data.match);
+	const match = () => data.match;
+	const score = () => SendouQMatch.score(match());
 
-	const scores: [number, number] = [alphaScore, bravoScore];
+	const setEnding = () => {
+		const { mapsToWin, alphaWins: alphaScore, bravoWins: bravoScore } = score();
 
-	const setEndingTeamIds: number[] = [];
-	if (alphaScore + 1 === mapsToWin) {
-		setEndingTeamIds.push(data.match.groupAlpha.id);
-	}
-	if (bravoScore + 1 === mapsToWin) {
-		setEndingTeamIds.push(data.match.groupBravo.id);
-	}
+		const setEndingTeamIds: number[] = [];
+		if (alphaScore + 1 === mapsToWin) {
+			setEndingTeamIds.push(match().groupAlpha.id);
+		}
+		if (bravoScore + 1 === mapsToWin) {
+			setEndingTeamIds.push(match().groupBravo.id);
+		}
 
-	const setEnding =
-		setEndingTeamIds.length > 0
+		return setEndingTeamIds.length > 0
 			? {
 					...buildSendouQSetEndingData({
-						match: data.match,
-						scores,
+						match: match(),
+						scores: [alphaScore, bravoScore],
 						t,
 					}),
 					setEndingTeamIds,
 				}
 			: undefined;
+	};
 
-	const scoreIsNotZero = alphaScore > 0 || bravoScore > 0;
+	const scoreIsNotZero = () => score().alphaWins > 0 || score().bravoWins > 0;
 
-	const weaponReport = useMatchWeaponReport({
-		maps: data.match.mapList
-			.slice(0, reportedCount + 1)
+	const weaponReport = useViewerWeaponReport(() => ({
+		maps: match()
+			.mapList.slice(0, props.reportedCount + 1)
 			.map((m, mapIndex) => ({ mapIndex, stageId: m.stageId, mode: m.mode })),
-		pastReported: data.reportedWeapons
-			? data.reportedWeapons
-					.filter((w) => w.userId === user.id)
-					.map((w) => ({ mapIndex: w.mapIndex, weaponSplId: w.weaponSplId }))
-			: [],
-		weaponPoolIds: viewerWeaponPoolIds(data, user.id),
-	});
+		viewerUserId: props.userId,
+	}));
 
-	const groupNames = resolveGroupNames(data.match, t);
+	const groupNames = () => resolveGroupNames(match(), t);
 
 	return (
 		<MatchActionTab
-			key={reportedCount}
+			mapKey={reportedCount()}
 			teams={[
-				{ id: data.match.groupAlpha.id, name: groupNames.alpha },
-				{ id: data.match.groupBravo.id, name: groupNames.bravo },
+				{ id: match().groupAlpha.id, name: groupNames().alpha },
+				{ id: match().groupBravo.id, name: groupNames().bravo },
 			]}
-			ownTeamId={ownTeamId}
-			stageId={currentMap.stageId}
-			mode={currentMap.mode}
+			ownTeamId={props.ownTeamId}
+			stageId={props.currentMap.stageId}
+			mode={props.currentMap.mode}
 			withKo={false}
-			isSubmitting={reportScore.state !== "idle"}
-			setEnding={setEnding}
-			submitCooldownUntil={mapChange.cooldownUntil}
+			isSubmitting={props.reportMap.pending()}
+			setEnding={setEnding()}
+			submitCooldownUntil={mapChangeCooldownUntil()}
 			onSubmit={({ winnerId }) => {
-				setExpectedReportedCount(reportedCount + 1);
-				reportScore.submit("REPORT_SCORE", { winnerId, reportedCount });
+				ownChange(props.reportedCount + 1, () =>
+					props.reportMap({
+						matchId: match().id,
+						winnerId,
+						reportedCount: props.reportedCount,
+					}),
+				);
 			}}
 			secondaryAction={
-				isStaffOnly ? null : <WeaponReporter {...weaponReport} />
+				isStaffOnly() ? null : <WeaponReporter {...weaponReport} />
 			}
 			actionButtons={
 				<>
-					{isStaffOnly ? (
+					{isStaffOnly() ? (
 						<FormWithConfirm
-							fields={[["_action", "ADMIN_CANCEL"]]}
 							dialogHeading={t("q:match.adminCancel.confirm")}
 							submitButtonText={t("common:actions.confirm")}
-							fetcher={cancelFetcher}
+							onConfirm={() => void adminCancel({ matchId: match().id })}
 						>
 							<SendouButton
 								variant="minimal-destructive"
@@ -640,22 +672,26 @@ function InProgressTab({
 							heading={t("q:match.cancelMatch")}
 							showCloseButton
 						>
-							<CancelMatchForm match={data.match} action="REQUEST_CANCEL" />
+							<CancelMatchForm
+								match={match()}
+								mutation={mutations.requestCancel}
+							/>
 						</SendouDialog>
 					)}
 					<SendouButton
 						variant="minimal-destructive"
 						size="miniscule"
 						icon={<Undo2 size={16} />}
-						isPending={undoReport.state !== "idle"}
-						isDisabled={!scoreIsNotZero}
+						isPending={props.undoMapReport.pending()}
+						isDisabled={!scoreIsNotZero()}
 						onClick={() => {
-							const mapIndex = data.match.mapList.findLastIndex(
+							const mapIndex = match().mapList.findLastIndex(
 								(m) => m.winnerGroupId !== null,
 							);
 							if (mapIndex < 0) return;
-							setExpectedReportedCount(reportedCount - 1);
-							undoReport.submit("UNDO_MAP_REPORT", { mapIndex });
+							ownChange(props.reportedCount - 1, () =>
+								props.undoMapReport({ matchId: match().id, mapIndex }),
+							);
 						}}
 					>
 						{t("q:match.undoReport")}
@@ -671,7 +707,7 @@ function buildSendouQSetEndingData({
 	scores,
 	t,
 }: {
-	match: SendouQMatchLoaderData["match"];
+	match: SendouQMatchData["match"];
 	scores: [number, number];
 	t: TFunction<["q"]>;
 }) {
@@ -702,11 +738,28 @@ function buildSendouQSetEndingData({
 	};
 }
 
-function viewerWeaponPoolIds(
-	data: SendouQMatchLoaderData,
-	viewerUserId: number,
+/** The viewer's weapon report of the maps given, through the match's weapon report mutations. */
+function useViewerWeaponReport(
+	args: Accessor<{ maps: WeaponReporterMap[]; viewerUserId: number }>,
 ) {
-	return [...data.match.groupAlpha.members, ...data.match.groupBravo.members]
-		.find((member) => member.id === viewerUserId)
-		?.weapons?.map((weapon) => weapon.weaponSplId);
+	const data = useSendouQMatch();
+	const reportedWeapons = useSendouQMatchReportedWeapons();
+
+	return useMatchWeaponReport(
+		() => ({
+			maps: args().maps,
+			pastReported: (reportedWeapons() ?? [])
+				.filter((w) => w.userId === args().viewerUserId)
+				.map((w) => ({ mapIndex: w.mapIndex, weaponSplId: w.weaponSplId })),
+			weaponPoolIds: SendouQMatch.allMembers(data.match)
+				.find((member) => member.id === args().viewerUserId)
+				?.weapons?.map((weapon) => weapon.weaponSplId),
+		}),
+		{
+			report: (report) =>
+				mutations.reportWeapon({ matchId: data.match.id, ...report }),
+			undo: (undo) =>
+				mutations.undoWeaponReport({ matchId: data.match.id, ...undo }),
+		},
+	);
 }

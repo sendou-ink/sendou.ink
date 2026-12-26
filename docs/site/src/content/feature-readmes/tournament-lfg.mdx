@@ -23,4 +23,4 @@ A group of two or more gets a chat room (`TOURNAMENT_TEAM`, through `TournamentT
 
 ## Where to start reading
 
-The route (`routes/to.$id.looking.tsx`) renders one of two views depending on whether registration is open, the loader building the data of each (`lookingMode` and `subsMode`). Every mutation is an `_action` of the one action (`actions/to.$id.looking.server.ts`), the rules shared by the action and the UI are in `core/TournamentLFG.ts` and the queries in `TournamentLFGRepository.server.ts`. The old `/to/:id/subs` URL redirects here from the `tournament-subs` feature.
+The route (`routes/to.$id.looking.tsx`) renders one of two views depending on whether registration is open, the query building the data of each (`lookingMode` and `subsMode`). Its queries and mutations are in `api/`, the rules shared by the mutations and the UI are in `core/TournamentLFG.ts` and the queries in `TournamentLFGRepository.server.ts`. The old `/to/:id/subs` URL redirects here from the `tournament-subs` feature.

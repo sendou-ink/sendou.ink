@@ -1,4 +1,8 @@
-import clsx from "clsx";
+import { createSignal } from "solid-js";
+import { LinkButton, SendouButton } from "~/components/elements/Button";
+import { SendouMenu, SendouMenuItem } from "~/components/elements/Menu";
+import { toastQueue } from "~/components/elements/Toast";
+import { FormWithConfirm } from "~/components/FormWithConfirm";
 import {
 	BrushCleaning,
 	Download,
@@ -17,13 +21,8 @@ import {
 	Shell,
 	Signpost,
 	SkipForward,
-} from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
-import { LinkButton, SendouButton } from "~/components/elements/Button";
-import { SendouMenu, SendouMenuItem } from "~/components/elements/Menu";
-import { toastQueue } from "~/components/elements/Toast";
-import { FormWithConfirm } from "~/components/FormWithConfirm";
+} from "~/components/icons/lucide";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { downloadBlob } from "~/utils/download";
 import { logger } from "~/utils/logger";
 import * as PlanCallouts from "../core/PlanCallouts";
@@ -62,23 +61,7 @@ const RAINMAKER_COUNT_LABELS = {
 } as const;
 
 /** Map choice, view controls, sharing and files, on the right of the map. */
-export function ActionBar({
-	editor,
-	isStagePickerOpen,
-	onStagePickerOpenChange,
-	onFitView,
-	fullScreen,
-	areCalloutsShown,
-	onCalloutsShownChange,
-	rainmakerCountTeam,
-	onRainmakerCountTeamChange,
-	areClamSpawnsShown,
-	onClamSpawnsShownChange,
-	noteMode,
-	onShowHotkeys,
-	fileActions,
-	className,
-}: {
+export function ActionBar(props: {
 	editor: PlanEditor;
 	isStagePickerOpen: boolean;
 	onStagePickerOpenChange: (isOpen: boolean) => void;
@@ -100,39 +83,40 @@ export function ActionBar({
 		onChange: (isOn: boolean) => void;
 		isBlocked: boolean;
 	} | null;
-	/** Opens the cheat sheet of the keyboard shortcuts. */
 	onShowHotkeys: () => void;
 	fileActions: PlanFileActions;
-	className?: string;
+	class?: string;
 }) {
 	const { t } = useTranslation(["plans", "common"]);
-	const [isExpanded, setIsExpanded] = React.useState(false);
-	const [isConfirmingClear, setIsConfirmingClear] = React.useState(false);
-	const fullScreenLabel = fullScreen.isFullScreen
-		? t("plans:exitFullScreen")
-		: t("plans:fullScreen");
-	const map = useDerived(() => PlanChrome.map(editor));
-	const isBlank = map.stageId === null;
-	const hasCallouts =
-		map.stageId !== null && PlanCallouts.hasCallouts(map.stageId);
-	const calloutsLabel = hasCallouts
-		? t("plans:callouts.toggle")
-		: t("plans:callouts.none");
-	const { mode } = map;
-	const hasPhases = PlanMap.variantsOf(map.stageId, mode).length > 0;
-	const rainmakerCountLabel =
-		RAINMAKER_COUNT_LABELS[rainmakerCountTeam ?? "none"];
+	const [isExpanded, setIsExpanded] = createSignal(false);
+	const [isConfirmingClear, setIsConfirmingClear] = createSignal(false);
+	const fullScreenLabel = () =>
+		props.fullScreen.isFullScreen()
+			? t("plans:exitFullScreen")
+			: t("plans:fullScreen");
+	const map = useDerived(() => PlanChrome.map(props.editor));
+	const isBlank = () => map().stageId === null;
+	const hasCallouts = () => {
+		const stageId = map().stageId;
+		return stageId !== null && PlanCallouts.hasCallouts(stageId);
+	};
+	const calloutsLabel = () =>
+		hasCallouts() ? t("plans:callouts.toggle") : t("plans:callouts.none");
+	const mode = () => map().mode;
+	const hasPhases = () => PlanMap.variantsOf(map().stageId, mode()).length > 0;
+	const rainmakerCountLabel = () =>
+		RAINMAKER_COUNT_LABELS[props.rainmakerCountTeam ?? "none"];
 
 	return (
 		<div
-			className={clsx(styles.actionBar, className)}
-			data-expanded={isExpanded}
+			class={[styles.actionBar, props.class]}
+			data-expanded={String(isExpanded())}
 		>
 			<StagePicker
-				editor={editor}
-				map={map}
-				isOpen={isStagePickerOpen}
-				onOpenChange={onStagePickerOpenChange}
+				editor={props.editor}
+				map={map()}
+				isOpen={props.isStagePickerOpen}
+				onOpenChange={props.onStagePickerOpenChange}
 			/>
 			<SendouButton
 				variant="minimal"
@@ -140,36 +124,38 @@ export function ActionBar({
 				icon={<EllipsisVertical />}
 				aria-label={t("plans:moreActions")}
 				title={t("plans:moreActions")}
-				aria-expanded={isExpanded}
-				className={styles.expandButton}
-				onClick={() => setIsExpanded(!isExpanded)}
+				aria-expanded={isExpanded() ? "true" : "false"}
+				class={styles.expandButton}
+				onClick={() => setIsExpanded(!isExpanded())}
 				testId="plan-more-actions-button"
 			/>
-			<div className={styles.collapsible}>
+			<div class={styles.collapsible}>
 				<SendouButton
 					variant="minimal"
 					shape="square"
 					icon={<Scan />}
 					aria-label={t("plans:fitView")}
 					title={t("plans:fitView")}
-					className={styles.action}
-					onClick={onFitView}
+					class={styles.action}
+					onClick={() => props.onFitView()}
 					testId="plan-fit-view-button"
 				>
-					<span className={styles.label}>{t("plans:actionLabel.fitView")}</span>
+					<span class={styles.label}>{t("plans:actionLabel.fitView")}</span>
 				</SendouButton>
-				{fullScreen.isSupported ? (
+				{props.fullScreen.isSupported ? (
 					<SendouButton
 						variant="minimal"
 						shape="square"
-						icon={fullScreen.isFullScreen ? <Minimize /> : <Fullscreen />}
-						aria-label={fullScreenLabel}
-						title={fullScreenLabel}
-						className={styles.action}
-						onClick={fullScreen.toggle}
+						icon={
+							props.fullScreen.isFullScreen() ? <Minimize /> : <Fullscreen />
+						}
+						aria-label={fullScreenLabel()}
+						title={fullScreenLabel()}
+						class={styles.action}
+						onClick={() => props.fullScreen.toggle()}
 						testId="plan-full-screen-button"
 					>
-						<span className={styles.label}>
+						<span class={styles.label}>
 							{t("plans:actionLabel.fullScreen")}
 						</span>
 					</SendouButton>
@@ -178,76 +164,78 @@ export function ActionBar({
 					variant="minimal"
 					shape="square"
 					icon={<Signpost />}
-					aria-label={calloutsLabel}
-					title={calloutsLabel}
-					aria-pressed={areCalloutsShown && hasCallouts}
-					className={clsx(styles.action, styles.toggle)}
-					onClick={() => onCalloutsShownChange(!areCalloutsShown)}
-					isDisabled={!hasCallouts}
+					aria-label={calloutsLabel()}
+					title={calloutsLabel()}
+					aria-pressed={
+						props.areCalloutsShown && hasCallouts() ? "true" : "false"
+					}
+					class={`${styles.action} ${styles.toggle}`}
+					onClick={() => props.onCalloutsShownChange(!props.areCalloutsShown)}
+					isDisabled={!hasCallouts()}
 					testId="plan-callouts-button"
 				>
-					<span className={styles.label}>
-						{t("plans:actionLabel.callouts")}
-					</span>
+					<span class={styles.label}>{t("plans:actionLabel.callouts")}</span>
 				</SendouButton>
-				{hasPhases ? (
+				{hasPhases() ? (
 					<SendouButton
 						variant="minimal"
 						shape="square"
 						icon={<SkipForward />}
 						aria-label={NEXT_PHASE_LABEL}
 						title={NEXT_PHASE_LABEL}
-						className={styles.action}
+						class={styles.action}
 						onClick={() =>
-							editor.apply(PlanCommands.switchPhase(editor.getDocument()))
+							props.editor.apply(
+								PlanCommands.switchPhase(props.editor.getDocument()),
+							)
 						}
 						testId="plan-next-phase-button"
 					>
-						<span className={styles.label}>
-							{t("plans:actionLabel.nextPhase")}
-						</span>
+						<span class={styles.label}>{t("plans:actionLabel.nextPhase")}</span>
 					</SendouButton>
 				) : null}
-				{mode === "RM" ? (
+				{mode() === "RM" ? (
 					<SendouButton
 						variant="minimal"
 						shape="square"
 						icon={<Gauge />}
-						aria-label={rainmakerCountLabel}
-						title={rainmakerCountLabel}
-						aria-pressed={rainmakerCountTeam !== null}
-						className={clsx(styles.action, styles.toggle)}
+						aria-label={rainmakerCountLabel()}
+						title={rainmakerCountLabel()}
+						aria-pressed={props.rainmakerCountTeam !== null ? "true" : "false"}
+						class={`${styles.action} ${styles.toggle}`}
 						onClick={() =>
-							onRainmakerCountTeamChange(
-								rainmakerCountTeam === null
+							props.onRainmakerCountTeamChange(
+								props.rainmakerCountTeam === null
 									? 0
-									: rainmakerCountTeam === 0
+									: props.rainmakerCountTeam === 0
 										? 1
 										: null,
 							)
 						}
-						isDisabled={isBlank}
+						isDisabled={isBlank()}
 						testId="plan-rainmaker-count-button"
 					>
-						<span className={styles.label}>
+						<span class={styles.label}>
 							{t("plans:actionLabel.rainmakerCount")}
 						</span>
 					</SendouButton>
 				) : null}
-				{mode === "CB" ? (
+				{mode() === "CB" ? (
 					<SendouButton
 						variant="minimal"
 						shape="square"
 						icon={<Shell />}
 						aria-label={CLAM_SPAWNS_LABEL}
 						title={CLAM_SPAWNS_LABEL}
-						aria-pressed={areClamSpawnsShown}
-						className={clsx(styles.action, styles.toggle)}
-						onClick={() => onClamSpawnsShownChange(!areClamSpawnsShown)}
-						isDisabled={isBlank}
+						aria-pressed={props.areClamSpawnsShown ? "true" : "false"}
+						class={`${styles.action} ${styles.toggle}`}
+						onClick={() =>
+							props.onClamSpawnsShownChange(!props.areClamSpawnsShown)
+						}
+						isDisabled={isBlank()}
 						testId="plan-clam-spawns-button"
 					>
-						<span className={styles.label}>
+						<span class={styles.label}>
 							{t("plans:actionLabel.clamSpawns")}
 						</span>
 					</SendouButton>
@@ -258,31 +246,35 @@ export function ActionBar({
 					icon={<Link2 />}
 					aria-label={t("plans:link.copy")}
 					title={t("plans:link.copy")}
-					className={styles.action}
-					onClick={fileActions.copyLink}
+					class={styles.action}
+					onClick={() => props.fileActions.copyLink()}
 					testId="plan-copy-link-button"
 				>
-					<span className={styles.label}>{t("plans:actionLabel.link")}</span>
+					<span class={styles.label}>{t("plans:actionLabel.link")}</span>
 				</SendouButton>
-				<PlanFileMenu fileActions={fileActions} />
-				{noteMode ? (
+				<PlanFileMenu fileActions={props.fileActions} />
+				{props.noteMode ? (
 					<SendouButton
 						variant="minimal"
 						shape="square"
 						icon={<NotebookPen />}
 						aria-label={t("common:mapNotes.title")}
 						title={
-							noteMode.isBlocked
+							props.noteMode?.isBlocked
 								? t("plans:notes.needsMap")
 								: t("common:mapNotes.title")
 						}
-						aria-pressed={noteMode.isOn && !noteMode.isBlocked}
-						className={clsx(styles.action, styles.toggle)}
-						onClick={() => noteMode.onChange(!noteMode.isOn)}
-						isDisabled={noteMode.isBlocked}
+						aria-pressed={
+							props.noteMode?.isOn && !props.noteMode.isBlocked
+								? "true"
+								: "false"
+						}
+						class={`${styles.action} ${styles.toggle}`}
+						onClick={() => props.noteMode?.onChange(!props.noteMode.isOn)}
+						isDisabled={props.noteMode?.isBlocked}
 						testId="plan-notes-button"
 					>
-						<span className={styles.label}>{t("plans:actionLabel.notes")}</span>
+						<span class={styles.label}>{t("plans:actionLabel.notes")}</span>
 					</SendouButton>
 				) : null}
 				<SendouButton
@@ -291,11 +283,11 @@ export function ActionBar({
 					icon={<Keyboard />}
 					aria-label={t("plans:hotkeys.title")}
 					title={t("plans:hotkeys.title")}
-					className={styles.action}
-					onClick={onShowHotkeys}
+					class={styles.action}
+					onClick={() => props.onShowHotkeys()}
 					testId="plan-hotkeys-button"
 				>
-					<span className={styles.label}>{t("plans:actionLabel.hotkeys")}</span>
+					<span class={styles.label}>{t("plans:actionLabel.hotkeys")}</span>
 				</SendouButton>
 				<SendouButton
 					variant="minimal"
@@ -303,11 +295,11 @@ export function ActionBar({
 					icon={<BrushCleaning />}
 					aria-label={t("plans:clear.title")}
 					title={t("plans:clear.title")}
-					className={styles.action}
+					class={styles.action}
 					onClick={() => setIsConfirmingClear(true)}
 					testId="plan-clear-button"
 				>
-					<span className={styles.label}>{t("plans:actionLabel.clear")}</span>
+					<span class={styles.label}>{t("plans:actionLabel.clear")}</span>
 				</SendouButton>
 				<LinkButton
 					to="/"
@@ -315,19 +307,21 @@ export function ActionBar({
 					shape="square"
 					icon={<LogOut />}
 					aria-label={t("plans:leave")}
-					className={styles.action}
+					class={styles.action}
 				>
-					<span className={styles.label}>{t("plans:actionLabel.leave")}</span>
+					<span class={styles.label}>{t("plans:actionLabel.leave")}</span>
 				</LinkButton>
 			</div>
 			<FormWithConfirm
-				isOpen={isConfirmingClear}
+				isOpen={isConfirmingClear()}
 				onOpenChange={setIsConfirmingClear}
 				dialogHeading={t("plans:clear.heading")}
 				description={t("plans:clear.description")}
 				submitButtonText={t("common:actions.clear")}
 				onConfirm={() =>
-					editor.apply(PlanCommands.clearBoard(editor.getDocument()))
+					props.editor.apply(
+						PlanCommands.clearBoard(props.editor.getDocument()),
+					)
 				}
 			/>
 		</div>
@@ -342,18 +336,14 @@ export type PlanFileActions = ReturnType<typeof usePlanFileActions>;
  * plan, download it as a file (both with every tab) or the tab shown as an image, open a file
  * (`fileInput` has to be rendered for that).
  */
-export function usePlanFileActions({
-	editor,
-	exportImage,
-	onPlanOpened,
-}: {
+export function usePlanFileActions(options: {
 	editor: PlanEditor;
 	exportImage: () => Promise<Blob>;
 	/** A plan file replaced the plan. */
 	onPlanOpened: () => void;
 }) {
 	const { t } = useTranslation(["plans", "common"]);
-	const fileInputRef = React.useRef<HTMLInputElement>(null);
+	const editor = options.editor;
 
 	const copyLink = () => {
 		const path = planLinkPath(editor.getPlan());
@@ -387,7 +377,7 @@ export function usePlanFileActions({
 		try {
 			downloadBlob(
 				`${planFileName(editor.getDocument(), new Date())}.png`,
-				await exportImage(),
+				await options.exportImage(),
 			);
 		} catch (error) {
 			logger.error("Failed to export plan as image", error);
@@ -406,10 +396,13 @@ export function usePlanFileActions({
 			}),
 		);
 
-	const openFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
-		const file = event.target.files?.[0];
+	const openFile = async (
+		event: Event & { currentTarget: HTMLInputElement },
+	) => {
+		const input = event.currentTarget;
+		const file = input.files?.[0];
 		// cleared so picking the same file again still fires a change
-		event.target.value = "";
+		input.value = "";
 		if (!file) return;
 
 		const result: PlanEncoding.DecodeResult =
@@ -428,18 +421,21 @@ export function usePlanFileActions({
 		}
 
 		editor.applyToPlan(PlanTabs.replacePlan(editor.getPlan(), result.plan));
-		onPlanOpened();
+		options.onPlanOpened();
 	};
+
+	let fileInput: HTMLInputElement | undefined;
 
 	return {
 		copyLink,
 		downloadImage,
 		downloadFile,
-		/** Asks for a plan file to open. */
-		openFile: () => fileInputRef.current?.click(),
+		openFile: () => fileInput?.click(),
 		fileInput: (
 			<input
-				ref={fileInputRef}
+				ref={(element) => {
+					fileInput = element;
+				}}
 				type="file"
 				accept=".json,.tldr"
 				onChange={openFile}
@@ -450,7 +446,7 @@ export function usePlanFileActions({
 	};
 }
 
-function PlanFileMenu({ fileActions }: { fileActions: PlanFileActions }) {
+function PlanFileMenu(props: { fileActions: PlanFileActions }) {
 	const { t } = useTranslation(["plans", "common"]);
 
 	return (
@@ -464,36 +460,36 @@ function PlanFileMenu({ fileActions }: { fileActions: PlanFileActions }) {
 						shape="square"
 						aria-label={t("plans:file.menu")}
 						title={t("plans:file.menu")}
-						className={styles.action}
+						class={styles.action}
 						testId="plan-file-menu-button"
 					>
-						<span className={styles.label}>{t("plans:actionLabel.file")}</span>
+						<span class={styles.label}>{t("plans:actionLabel.file")}</span>
 					</SendouButton>
 				}
 			>
 				<SendouMenuItem
 					icon={<ImageDown />}
-					onAction={fileActions.downloadImage}
+					onAction={() => void props.fileActions.downloadImage()}
 					data-testid="plan-download-image"
 				>
 					{t("plans:file.downloadImage")}
 				</SendouMenuItem>
 				<SendouMenuItem
 					icon={<FileDown />}
-					onAction={fileActions.downloadFile}
+					onAction={() => props.fileActions.downloadFile()}
 					data-testid="plan-download-file"
 				>
 					{t("plans:file.downloadFile")}
 				</SendouMenuItem>
 				<SendouMenuItem
 					icon={<FolderOpen />}
-					onAction={fileActions.openFile}
+					onAction={() => props.fileActions.openFile()}
 					data-testid="plan-open-file"
 				>
 					{t("plans:file.open")}
 				</SendouMenuItem>
 			</SendouMenu>
-			{fileActions.fileInput}
+			{props.fileActions.fileInput}
 		</>
 	);
 }

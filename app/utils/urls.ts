@@ -31,7 +31,6 @@ export const USER_SUBMITTED_IMAGE_ROOT =
 		? "http://127.0.0.1:9000/sendou"
 		: "https://sendou.nyc3.cdn.digitaloceanspaces.com";
 
-/** Full URL of an image in the user submitted image storage by its file name. */
 const userSubmittedImageUrl = (fileName: string) =>
 	`${USER_SUBMITTED_IMAGE_ROOT}/${fileName}`;
 
@@ -93,8 +92,7 @@ export const PATREON_HOW_TO_CONNECT_DISCORD_URL =
 export const SENDOU_INK_GITHUB_URL = "https://github.com/sendou-ink/sendou.ink";
 export const GITHUB_CONTRIBUTORS_URL =
 	"https://github.com/sendou-ink/sendou.ink/graphs/contributors";
-export const ipLabsMaps = (pool: string) =>
-	`https://maps.iplabs.ink/?3&pool=${pool}`;
+export const SUNKEN_SCROLLS_URL = "https://sunkenscrolls.ink";
 export const SPLATOON_3_INK = "https://splatoon3.ink/";
 /** Opens the replay in the Nintendo Switch app's Splatoon 3 service (SplatNet 3). */
 export const nintendoReplayUrl = (replayCode: string) =>
@@ -132,11 +130,9 @@ export const LOG_IN_URL = "/auth";
 export const LOG_IN_RETURN_TO_MAX_LENGTH = 1000;
 export const LOG_OUT_URL = "/auth/logout";
 export const DISCORD_REFRESH_URL = "/auth/refresh";
-export const AVATAR_ACCESSORY_URL = "/avatar-accessory";
 export const AVATAR_ACCESSORY_DOWNLOAD_URL = "/avatar-accessory/download";
 export const ADMIN_PAGE = "/admin";
 export const API_PAGE = "/api";
-export const ARTICLES_MAIN_PAGE = "/a";
 export const FAQ_PAGE = "/faq";
 export const HELPDESK_PAGE = "/helpdesk";
 export const WELCOME_PAGE = "/welcome";
@@ -157,7 +153,6 @@ export const TOURNAMENT_NEW_PAGE = "/calendar/new?tournament=true";
 export const ORGANIZATION_NEW_PAGE = "/org/new";
 export const STOP_IMPERSONATING_URL = "/auth/impersonate/stop";
 export const PLANNER_URL = "/plans";
-export const MAPS_URL = "/maps";
 export const TIER_LIST_MAKER_URL = "/tier-list-maker";
 export const ANALYZER_URL = "/analyzer";
 export const COMP_ANALYZER_URL = "/comp-analyzer";
@@ -168,7 +163,6 @@ export const ART_PAGE = "/art";
 export const XSEARCH_PAGE = "/xsearch";
 export const ASSOCIATIONS_PAGE = "/associations";
 export const LEADERBOARDS_PAGE = "/leaderboards";
-export const LINKS_PAGE = "/links";
 export const SENDOUQ_PAGE = "/q";
 export const SENDOUQ_RULES_PAGE = "/q/rules";
 export const SENDOUQ_INFO_PAGE = "/q/info";
@@ -211,12 +205,9 @@ export const OG_IMAGE_PAGES = [
 	"calendar",
 	"plus",
 	"xsearch",
-	"articles",
 	"vods",
 	"art",
 	"tier-list-maker",
-	"links",
-	"maps",
 	"lobbies",
 ] as const;
 
@@ -232,6 +223,9 @@ export const NAV_ICONS = [
 	"badges",
 	"luti",
 	"scanner",
+	"maps",
+	"articles",
+	"links",
 ] as const;
 
 export type NavIcon = (typeof NAV_ICONS)[number];
@@ -262,12 +256,10 @@ export const chatStickerUrl = (stickerId: string) =>
 export const customChatImageUrl = (fileName: string) =>
 	userSubmittedImageUrl(fileName);
 
-export const GET_FRIENDS_FOR_ADDING_ROUTE = "/friends-for-adding";
 export const PATRONS_LIST_ROUTE = "/patrons-list";
 
 export const LAYOUT_DATA_ROUTE = "/api/layout";
 export const NOTIFICATIONS_URL = "/notifications";
-export const NOTIFICATIONS_MARK_AS_SEEN_ROUTE = "/notifications/seen";
 export const PRESENCE_ACTIVITY_ROUTE = "/presence/activity";
 export const PRESENCE_CHOICE_ROUTE = "/presence/choice";
 export const NOTIFICATIONS_SUBSCRIBE_ROUTE = "/notifications/subscribe";
@@ -288,32 +280,7 @@ export const voiceRoomDataRoute = (roomId: number) =>
 	`/api/voice/rooms/${roomId}`;
 export const VOICE_TELEMETRY_ROUTE = "/api/voice/telemetry";
 
-export const userCardPage = (userId: number) => `/user-card/${userId}`;
-
-export const userCardFriendshipPage = (userId: number) =>
-	`/user-card/${userId}/friendship`;
-
-export const userCardNotePage = (userId: number) => `/user-card/${userId}/note`;
-
-export const userReportPage = (userId: number) => `/user-report/${userId}`;
-
 export const trophyPage = (trophyId: number) => `${TROPHIES_PAGE}/${trophyId}`;
-
-export const trophyWinsPage = (args: { trophyId: number; userId: number }) =>
-	`${TROPHIES_PAGE}/${args.trophyId}/wins/${args.userId}`;
-
-export const trophyPlacementsPage = (args: {
-	trophyId: number;
-	userId: number;
-}) => `${TROPHIES_PAGE}/${args.trophyId}/placements/${args.userId}`;
-export const trophyModelPage = (trophyId: number) =>
-	`${TROPHIES_PAGE}/${trophyId}/model`;
-export const trophyTournamentsPage = (trophyId: number) =>
-	`${TROPHIES_PAGE}/${trophyId}/tournaments`;
-export const trophyBackfillPage = (args: {
-	trophyId: number;
-	seriesId: number;
-}) => `${TROPHIES_PAGE}/${args.trophyId}/backfill/${args.seriesId}`;
 
 export interface UserLinkArgs {
 	id: Tables["User"]["id"];
@@ -377,13 +344,6 @@ export const tournamentTeamPage = ({
 	tournamentId: number;
 	tournamentTeamId: number;
 }) => `/to/${tournamentId}/teams/${tournamentTeamId}`;
-export const tournamentTeamCompsPage = ({
-	tournamentId,
-	tournamentTeamId,
-}: {
-	tournamentId: number;
-	tournamentTeamId: number;
-}) => `${tournamentTeamPage({ tournamentId, tournamentTeamId })}/comps`;
 export const tournamentInfoPage = (tournamentId: number) =>
 	`/to/${tournamentId}/info`;
 export const tournamentRegisterPage = (tournamentId: number) =>
@@ -452,8 +412,6 @@ export const newAssociationsPage = () => {
 	return "/associations/new";
 };
 
-export const articlePage = (slug: string) => `${ARTICLES_MAIN_PAGE}/${slug}`;
-
 export const vodVideoPage = (videoId: number) => `${VODS_PAGE}/${videoId}`;
 
 export const badgeUrl = ({
@@ -465,8 +423,6 @@ export const badgeUrl = ({
 }) => `${STATIC_ASSETS_URL}/badges/${code}${extension ? `.${extension}` : ""}`;
 export const gameBadgeUrl = (id: string) =>
 	`${STATIC_ASSETS_URL}/img/badges/${id}.avif`;
-export const articlePreviewUrl = (slug: string) =>
-	`${STATIC_ASSETS_URL}/img/article-previews/${slug}.png`;
 
 export const navIconUrl = (navItem: string) =>
 	`${STATIC_ASSETS_URL}/img/layout/${navItem}`;

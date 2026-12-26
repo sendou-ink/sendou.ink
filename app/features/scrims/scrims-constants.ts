@@ -36,11 +36,10 @@ export const SCRIM = {
 	CANCEL_REASON_MAX_LENGTH: 500,
 	POST_TEXT_MAX_LENGTH: 500,
 	REQUEST_MESSAGE_MAX_LENGTH: 200,
-	MAX_TIME_RANGE_MS: 3 * 60 * 60 * 1000, // 3 hours
+	MAX_TIME_RANGE_MS: 3 * 60 * 60 * 1000,
 	AUTO_CANCEL_WINDOW_HOURS: 1,
 	/** How long after a start passes a request for it is still accepted, the open request modal may not have dropped it yet */
 	REQUEST_START_GRACE_SECONDS: 30 * 60,
-	/** How long after its start a post is still listed */
 	LISTED_HOURS_AFTER_START: 3,
 };
 

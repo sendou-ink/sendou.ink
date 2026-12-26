@@ -1,26 +1,11 @@
-import type { DragEndEvent } from "@dnd-kit/core";
-import {
-	closestCenter,
-	DndContext,
-	KeyboardSensor,
-	PointerSensor,
-	useSensor,
-	useSensors,
-} from "@dnd-kit/core";
-import {
-	SortableContext,
-	sortableKeyboardCoordinates,
-	useSortable,
-	verticalListSortingStrategy,
-} from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
-import clsx from "clsx";
-import { Star, Trash } from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
+import type { JSX } from "@solidjs/web";
+import { createMemo, createUniqueId, For } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { WeaponImage } from "~/components/Image";
+import { Star, Trash } from "~/components/icons/lucide";
+import { createSortable } from "~/components/sortable";
 import { WeaponSelect } from "~/components/WeaponSelect";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import { weaponIdToArrayWithAlts } from "~/modules/in-game-lists/weapon-ids";
 import type { FormFieldProps } from "../types";
@@ -40,43 +25,26 @@ type WeaponPoolFormFieldProps = FormFieldProps<"weapon-pool"> & {
 	disabled?: boolean;
 };
 
-export function WeaponPoolFormField({
-	name,
-	label,
-	bottomText,
-	error,
-	maxCount,
-	disableSorting,
-	insertInGameOrder,
-	disableFavorites,
-	disableAltSkinDuplicates,
-	value,
-	onChange,
-	onBlur,
-	disabled,
-}: WeaponPoolFormFieldProps) {
+export function WeaponPoolFormField(props: WeaponPoolFormFieldProps) {
 	const { t } = useTranslation(["forms"]);
-	const id = React.useId();
-	const isFull = value.length >= maxCount;
+	const id = createUniqueId();
+	const isFull = () => props.value.length >= props.maxCount;
+	const isSortable = () => !props.disableSorting && !props.disabled;
 
-	const sensors = useSensors(
-		useSensor(PointerSensor),
-		useSensor(KeyboardSensor, {
-			coordinateGetter: sortableKeyboardCoordinates,
-		}),
+	const disabledWeaponIds = createMemo(() =>
+		props.disableAltSkinDuplicates
+			? props.value.flatMap((weapon) => weaponIdToArrayWithAlts(weapon.id))
+			: props.value.map((weapon) => weapon.id),
 	);
 
-	const disabledWeaponIds = disableAltSkinDuplicates
-		? value.flatMap((weapon) => weaponIdToArrayWithAlts(weapon.id))
-		: value.map((weapon) => weapon.id);
-
 	const handleSelect = (weaponId: MainWeaponId) => {
+		const value = props.value;
 		const newWeapon = {
 			id: weaponId,
 			isFavorite: false,
 		};
 
-		const inGameOrderIndex = insertInGameOrder
+		const inGameOrderIndex = props.insertInGameOrder
 			? value.findIndex((weapon) => weapon.id > weaponId)
 			: -1;
 		const newValue =
@@ -84,17 +52,17 @@ export function WeaponPoolFormField({
 				? [...value, newWeapon]
 				: value.toSpliced(inGameOrderIndex, 0, newWeapon);
 
-		if (disableSorting) {
+		if (props.disableSorting) {
 			newValue.sort((a, b) => a.id - b.id);
 		}
 
-		onChange(newValue);
-		onBlur(newValue);
+		props.onChange(newValue);
+		props.onBlur(newValue);
 	};
 
 	const handleToggleFavorite = (weaponId: MainWeaponId) => {
-		onChange(
-			value.map((weapon) =>
+		props.onChange(
+			props.value.map((weapon) =>
 				weapon.id === weaponId
 					? { ...weapon, isFavorite: !weapon.isFavorite }
 					: weapon,
@@ -103,236 +71,140 @@ export function WeaponPoolFormField({
 	};
 
 	const handleRemove = (weaponId: MainWeaponId) => {
-		const newValue = value.filter((weapon) => weapon.id !== weaponId);
-		onChange(newValue);
-		onBlur(newValue);
+		const newValue = props.value.filter((weapon) => weapon.id !== weaponId);
+		props.onChange(newValue);
+		props.onBlur(newValue);
 	};
 
-	const handleDragEnd = (event: DragEndEvent) => {
-		const { active, over } = event;
+	const sortable = createSortable({
+		ids: () => props.value.map((weapon) => weapon.id),
+		onReorder: (newOrder) => {
+			const weaponsById = new Map(
+				props.value.map((weapon) => [weapon.id, weapon]),
+			);
+			props.onChange(newOrder.map((weaponId) => weaponsById.get(weaponId)!));
+		},
+	});
 
-		if (over && active.id !== over.id) {
-			const oldIndex = value.findIndex((weapon) => weapon.id === active.id);
-			const newIndex = value.findIndex((weapon) => weapon.id === over.id);
-
-			const newValue = [...value];
-			const [removed] = newValue.splice(oldIndex, 1);
-			newValue.splice(newIndex, 0, removed);
-
-			onChange(newValue);
-		}
-	};
-
-	const weaponList = (
-		<ul className={styles.list}>
-			{value.map((weapon) =>
-				disableSorting || disabled ? (
-					<StaticWeaponItem
-						key={weapon.id}
-						weapon={weapon}
-						showFavoriteToggle={!disableFavorites}
-						onToggleFavorite={handleToggleFavorite}
-						onRemove={handleRemove}
-						disabled={disabled}
-					/>
-				) : (
-					<SortableWeaponItem
-						key={weapon.id}
-						weapon={weapon}
-						showFavoriteToggle={!disableFavorites}
-						onToggleFavorite={handleToggleFavorite}
-						onRemove={handleRemove}
-					/>
-				),
-			)}
-		</ul>
-	);
+	const labelledBy = () => (props.label ? labelId(id) : undefined);
+	const placeholder = () =>
+		isFull() ? t("forms:placeholders.weaponPoolFull") : undefined;
 
 	return (
 		<FormFieldWrapper
 			id={id}
-			name={name}
-			label={label}
-			error={error}
-			bottomText={bottomText}
+			name={props.name}
+			label={props.label}
+			error={props.error}
+			bottomText={props.bottomText}
 		>
 			<WeaponSelect
-				key={value.length}
 				id={id}
-				aria-labelledby={label ? labelId(id) : undefined}
-				{...ariaAttributes({ name, error, bottomText })}
+				aria-labelledby={labelledBy()}
+				{...ariaAttributes({
+					name: props.name,
+					error: props.error,
+					bottomText: props.bottomText,
+				})}
+				// always empty: picking a weapon adds it to the list below
+				value={null}
 				onChange={(weaponId) => {
 					if (weaponId !== null) {
 						handleSelect(weaponId);
 					}
 				}}
-				disabledWeaponIds={disabledWeaponIds}
+				disabledWeaponIds={disabledWeaponIds()}
 				clearable
-				isDisabled={isFull || disabled}
-				placeholder={
-					isFull ? t("forms:placeholders.weaponPoolFull") : undefined
-				}
+				isDisabled={isFull() || props.disabled}
+				placeholder={placeholder()}
 			/>
 
-			{value.length > 0 ? (
-				disableSorting ? (
-					weaponList
-				) : (
-					<DndContext
-						id={id}
-						sensors={sensors}
-						collisionDetection={closestCenter}
-						onDragEnd={handleDragEnd}
-					>
-						<SortableContext
-							items={value.map((weapon) => weapon.id)}
-							strategy={verticalListSortingStrategy}
-						>
-							{weaponList}
-						</SortableContext>
-					</DndContext>
-				)
+			{props.value.length > 0 ? (
+				<ul class={styles.list}>
+					<For each={props.value} keyed={(weapon) => weapon.id}>
+						{(weapon) => (
+							<li
+								ref={(element) => sortable.itemRef(element, weapon().id)}
+								style={
+									isSortable() ? sortable.itemStyle(weapon().id) : undefined
+								}
+								class={[
+									styles.item,
+									{
+										[styles.isDragging]:
+											isSortable() && sortable.isDragging(weapon().id),
+									},
+								]}
+							>
+								{isSortable() ? (
+									<button
+										type="button"
+										class={styles.dragHandle}
+										aria-label="Drag to reorder"
+										{...sortable.attributes(weapon().id)}
+										{...sortable.handleProps(weapon().id)}
+									>
+										☰
+									</button>
+								) : null}
+								<WeaponImage
+									weaponSplId={weapon().id}
+									variant={
+										!props.disableFavorites && weapon().isFavorite
+											? "badge-5-star"
+											: "badge"
+									}
+									size={32}
+									class={styles.weaponImage}
+								/>
+								<WeaponName weaponId={weapon().id} />
+								<div class={styles.actions}>
+									{!props.disableFavorites ? (
+										<SendouButton
+											variant="minimal"
+											size="small"
+											icon={
+												weapon().isFavorite ? (
+													<Star
+														class={styles.starIconFilled}
+														fill="currentColor"
+													/>
+												) : (
+													<Star class={styles.starIconOutlined} />
+												)
+											}
+											aria-label="Toggle favorite"
+											onClick={() => handleToggleFavorite(weapon().id)}
+											isDisabled={props.disabled}
+										/>
+									) : null}
+									<SendouButton
+										variant="minimal-destructive"
+										size="small"
+										icon={<Trash />}
+										aria-label="Delete"
+										onClick={() => handleRemove(weapon().id)}
+										isDisabled={props.disabled}
+									/>
+								</div>
+							</li>
+						)}
+					</For>
+				</ul>
+			) : null}
+			{isSortable() && props.value.length > 0 ? (
+				<sortable.Accessibility />
 			) : null}
 		</FormFieldWrapper>
 	);
 }
 
-function StaticWeaponItem({
-	weapon,
-	showFavoriteToggle,
-	onToggleFavorite,
-	onRemove,
-	disabled,
-}: {
-	weapon: WeaponPoolItem;
-	showFavoriteToggle: boolean;
-	onToggleFavorite: (id: MainWeaponId) => void;
-	onRemove: (id: MainWeaponId) => void;
-	disabled?: boolean;
-}) {
+function WeaponName(props: { weaponId: MainWeaponId }): JSX.Element {
 	const { t } = useTranslation(["weapons"]);
 
 	return (
-		<li className={styles.item}>
-			<WeaponImage
-				weaponSplId={weapon.id}
-				variant={
-					showFavoriteToggle && weapon.isFavorite ? "badge-5-star" : "badge"
-				}
-				size={32}
-				className={styles.weaponImage}
-			/>
-			<span className={clsx(styles.weaponName, "truncate")}>
-				{t(`weapons:MAIN_${weapon.id}`)}
-			</span>
-			<div className={styles.actions}>
-				{showFavoriteToggle ? (
-					<SendouButton
-						variant="minimal"
-						size="small"
-						icon={
-							weapon.isFavorite ? (
-								<Star className={styles.starIconFilled} fill="currentColor" />
-							) : (
-								<Star className={styles.starIconOutlined} />
-							)
-						}
-						aria-label="Toggle favorite"
-						onClick={() => onToggleFavorite(weapon.id)}
-						isDisabled={disabled}
-					/>
-				) : null}
-				<SendouButton
-					variant="minimal-destructive"
-					size="small"
-					icon={<Trash />}
-					aria-label="Delete"
-					onClick={() => onRemove(weapon.id)}
-					isDisabled={disabled}
-				/>
-			</div>
-		</li>
-	);
-}
-
-function SortableWeaponItem({
-	weapon,
-	showFavoriteToggle,
-	onToggleFavorite,
-	onRemove,
-}: {
-	weapon: WeaponPoolItem;
-	showFavoriteToggle: boolean;
-	onToggleFavorite: (id: MainWeaponId) => void;
-	onRemove: (id: MainWeaponId) => void;
-}) {
-	const { t } = useTranslation(["weapons"]);
-	const {
-		attributes,
-		listeners,
-		setNodeRef,
-		setActivatorNodeRef,
-		transform,
-		transition,
-		isDragging,
-	} = useSortable({ id: weapon.id });
-
-	const style = {
-		transform: CSS.Transform.toString(transform),
-		transition,
-	};
-
-	return (
-		<li
-			ref={setNodeRef}
-			style={style}
-			className={clsx(styles.item, { [styles.isDragging]: isDragging })}
-		>
-			<button
-				ref={setActivatorNodeRef}
-				type="button"
-				className={styles.dragHandle}
-				aria-label="Drag to reorder"
-				{...attributes}
-				{...listeners}
-			>
-				☰
-			</button>
-			<WeaponImage
-				weaponSplId={weapon.id}
-				variant={
-					showFavoriteToggle && weapon.isFavorite ? "badge-5-star" : "badge"
-				}
-				size={32}
-				className={styles.weaponImage}
-			/>
-			<span className={clsx(styles.weaponName, "truncate")}>
-				{t(`weapons:MAIN_${weapon.id}`)}
-			</span>
-			<div className={styles.actions}>
-				{showFavoriteToggle ? (
-					<SendouButton
-						variant="minimal"
-						size="small"
-						icon={
-							weapon.isFavorite ? (
-								<Star className={styles.starIconFilled} fill="currentColor" />
-							) : (
-								<Star className={styles.starIconOutlined} />
-							)
-						}
-						aria-label="Toggle favorite"
-						onClick={() => onToggleFavorite(weapon.id)}
-					/>
-				) : null}
-				<SendouButton
-					variant="minimal-destructive"
-					size="small"
-					icon={<Trash />}
-					aria-label="Delete"
-					onClick={() => onRemove(weapon.id)}
-				/>
-			</div>
-		</li>
+		<span class={[styles.weaponName, "truncate"]}>
+			{t(`weapons:MAIN_${props.weaponId}`)}
+		</span>
 	);
 }

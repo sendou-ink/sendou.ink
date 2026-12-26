@@ -57,6 +57,12 @@ export class SettingsPage {
 			themeSelect: page.getByRole("combobox", { name: "Theme" }),
 			htmlRoot: page.locator("html"),
 			volumeSlider: page.getByRole("slider"),
+			refreshFromDiscordButton: page.getByRole("button", {
+				name: "Refresh from Discord",
+			}),
+			refreshWhileImpersonatingToast: page.getByText(
+				"Can't refresh from Discord while impersonating",
+			),
 			logOutButton: page.getByRole("button", { name: "Log out" }),
 			stickersSection,
 			customStickers: page.getByTestId("custom-sticker"),
@@ -116,7 +122,6 @@ export class SettingsPage {
 		);
 	}
 
-	/** Selects an interface language on the locale tab by its native name. */
 	async selectLanguage(name: "English" | "日本語") {
 		await this.locators.languageSelect.selectOption({ label: name });
 	}
@@ -127,7 +132,6 @@ export class SettingsPage {
 		await expect(this.page).toHaveURL(/gameLng=/);
 	}
 
-	/** Selects dark/light/auto on the theme tab; persisted via a POST to /theme. */
 	async setTheme(theme: "Auto" | "Dark" | "Light") {
 		await waitForPOSTResponse(this.page, async () => {
 			await this.locators.themeSelect.selectOption({ label: theme });
@@ -156,7 +160,6 @@ export class SettingsPage {
 		);
 	}
 
-	/** Renames a custom sticker or emote, typing `to` in the dialog's name field. */
 	async renameCustomImage({ from, to }: { from: string; to: string }) {
 		await this.page.getByRole("button", { name: `Rename ${from}` }).click();
 		const dialog = this.page.getByRole("dialog");

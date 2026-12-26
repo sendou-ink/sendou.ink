@@ -302,7 +302,6 @@ function placeFixtureBaselines(name: string, glyphs: GlyphBitmap[]): void {
 	}
 }
 
-/** Pack glyphs into rows (wrapping at maxWidth) and write PNG + JSON. */
 function writeAtlas(name: string, height: number, glyphs: GlyphBitmap[]): void {
 	const spacing = 2;
 	const maxWidth = 1600;
@@ -400,7 +399,6 @@ async function build(
 	writeAtlas(name, height, glyphs);
 }
 
-/** NAME_SYMBOLS and NAME_LATIN_EXTENDED chars the font actually maps. */
 function nameExtras(family: string): string[] {
 	const covers = fontCoverage[family]!;
 	return [...NAME_SYMBOLS, ...NAME_LATIN_EXTENDED].filter((ch) =>
@@ -408,7 +406,6 @@ function nameExtras(family: string): string[] {
 	);
 }
 
-/** Unique non-space characters across a set of known strings. */
 function charsOf(entries: readonly string[]): string[] {
 	return [...new Set(entries.flatMap((e) => [...e.replace(/ /g, "")]))];
 }

@@ -38,7 +38,6 @@ export function expiresAt(readyCheck: { createdAt: number }) {
 	);
 }
 
-/** Has the ready check run out of time to be confirmed? */
 export function hasExpired(readyCheck: { createdAt: number }) {
 	return expiresAt(readyCheck) <= new Date();
 }
@@ -61,7 +60,7 @@ export async function start({
 
 	await refreshSendouQInstance();
 
-	// both groups revalidate (→ sent to the ready check by their looking loader); sent to the
+	// both groups revalidate (→ sent to the ready check by their looking query); sent to the
 	// groups' topics so it reaches every member, not just chat participants
 	ChatSystemMessage.send([
 		{
@@ -119,7 +118,7 @@ export async function confirm({
 
 	// the season ended while the groups were confirming, so there is no rated match
 	// to make. nobody is at fault for that, so it ends without missed check marks
-	// and the ready page's loader sends both groups back to looking
+	// and the ready page's query sends both groups back to looking
 	if (!Seasons.current()) {
 		await abort(readyCheck);
 

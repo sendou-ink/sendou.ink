@@ -410,7 +410,6 @@ export async function findPageByWeaponId({
 	};
 }
 
-/** A page of the user's builds matching the filters, in their chosen sort order. */
 export async function findPageByUserId({
 	userId,
 	showPrivate,
@@ -872,7 +871,6 @@ function ownBuildRowToResult<T extends BuildRowToResultInput>(
 	};
 }
 
-/** The `Build` columns written by both `insert` and `update`. */
 function buildColumns({
 	args,
 	computed,

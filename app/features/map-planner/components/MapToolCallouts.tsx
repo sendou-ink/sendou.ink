@@ -1,4 +1,4 @@
-import * as React from "react";
+import { For } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { modesShort } from "~/modules/in-game-lists/modes";
 import type { ModeShort } from "~/modules/in-game-lists/types";
@@ -18,7 +18,6 @@ const BIG_NUDGE = 10;
 
 interface CalloutEditing {
 	callouts: PlanCallouts.Callout[];
-	/** Index of the callout being edited. */
 	selected: number | null;
 	onChange: (callouts: PlanCallouts.Callout[]) => void;
 	onSelect: (index: number | null) => void;
@@ -29,34 +28,30 @@ interface CalloutEditing {
  * (with Shift every callout moves along), clicked to select, nudged with the arrow keys.
  * The ones that don't apply in the mode shown are dimmed.
  */
-export function CalloutOverlay({
-	callouts,
-	selected,
-	onChange,
-	onSelect,
-	mode,
-}: CalloutEditing & { mode: ModeShort }) {
-	const dragRef = React.useRef<{
+export function CalloutOverlay(props: CalloutEditing & { mode: ModeShort }) {
+	let drag: {
 		index: number;
 		start: Point;
 		origin: PlanCallouts.Callout[];
 		moved: boolean;
-	} | null>(null);
+	} | null = null;
 
-	const onPointerMove = (event: React.PointerEvent<SVGSVGElement>) => {
-		const drag = dragRef.current;
-		if (!drag) return;
+	const onPointerMove = (
+		event: PointerEvent & { currentTarget: SVGSVGElement },
+	) => {
+		const current = drag;
+		if (!current) return;
 
-		const dx = event.clientX - drag.start[0];
-		const dy = event.clientY - drag.start[1];
-		if (!drag.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
-		drag.moved = true;
+		const dx = event.clientX - current.start[0];
+		const dy = event.clientY - current.start[1];
+		if (!current.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+		current.moved = true;
 
 		const scale =
 			MAP_SIZE.width / event.currentTarget.getBoundingClientRect().width;
-		onChange(
-			drag.origin.map((callout, index) =>
-				index === drag.index || event.shiftKey
+		props.onChange(
+			current.origin.map((callout, index) =>
+				index === current.index || event.shiftKey
 					? {
 							...callout,
 							at: [
@@ -71,27 +66,28 @@ export function CalloutOverlay({
 
 	return (
 		<svg
-			className={styles.overlay}
+			class={styles.overlay}
 			viewBox={`0 0 ${MAP_SIZE.width} ${MAP_SIZE.height}`}
 			role="application"
 			aria-label="Callouts"
-			// biome-ignore lint/a11y/noNoninteractiveTabindex: focusable so the arrow keys nudge the selected callout
-			tabIndex={0}
+			// biome-ignore lint/a11y/noNoninteractiveTabindex: the callouts are moved with the keyboard, an application region
+			tabindex={0}
 			onPointerMove={onPointerMove}
 			onPointerUp={() => {
-				dragRef.current = null;
+				drag = null;
 			}}
 			onPointerDown={(event) => {
-				if (event.target === event.currentTarget) onSelect(null);
+				if (event.target === event.currentTarget) props.onSelect(null);
 			}}
 			onKeyDown={(event) => {
 				const nudge = NUDGE_KEYS[event.key];
+				const selected = props.selected;
 				if (!nudge || selected === null) return;
 
 				event.preventDefault();
 				const by = event.shiftKey ? BIG_NUDGE : 1;
-				onChange(
-					callouts.map((callout, index) =>
+				props.onChange(
+					props.callouts.map((callout, index) =>
 						index === selected
 							? {
 									...callout,
@@ -105,71 +101,71 @@ export function CalloutOverlay({
 				);
 			}}
 		>
-			{callouts.map((callout, index) => {
-				const lines = callout.text.split("\n");
-				return (
-					<text
-						key={index}
-						className={styles.callout}
-						data-selected={index === selected}
-						data-dimmed={Boolean(
-							callout.modes && !callout.modes.includes(mode),
-						)}
-						x={callout.at[0]}
-						y={callout.at[1]}
-						onPointerDown={(event) => {
-							event.currentTarget.ownerSVGElement?.setPointerCapture(
-								event.pointerId,
-							);
-							dragRef.current = {
-								index,
-								start: [event.clientX, event.clientY],
-								origin: callouts,
-								moved: false,
-							};
-							onSelect(index);
-						}}
-					>
-						{lines.map((line, lineIndex) => (
-							<tspan
-								key={lineIndex}
-								x={callout.at[0]}
-								dy={
-									lineIndex === 0 ? `${-(lines.length - 1) * 0.55}em` : "1.1em"
-								}
-							>
-								{line}
-							</tspan>
-						))}
-					</text>
-				);
-			})}
+			<For each={props.callouts} keyed={false}>
+				{(callout, index) => {
+					const lines = () => callout().text.split("\n");
+					return (
+						<text
+							class={styles.callout}
+							data-selected={String(index === props.selected)}
+							data-dimmed={String(
+								Boolean(
+									callout().modes && !callout().modes?.includes(props.mode),
+								),
+							)}
+							x={callout().at[0]}
+							y={callout().at[1]}
+							onPointerDown={(event) => {
+								event.currentTarget.ownerSVGElement?.setPointerCapture(
+									event.pointerId,
+								);
+								drag = {
+									index,
+									start: [event.clientX, event.clientY],
+									origin: props.callouts,
+									moved: false,
+								};
+								props.onSelect(index);
+							}}
+						>
+							<For each={lines()} keyed={false}>
+								{(line, lineIndex) => (
+									<tspan
+										x={callout().at[0]}
+										dy={
+											lineIndex === 0
+												? `${-(lines().length - 1) * 0.55}em`
+												: "1.1em"
+										}
+									>
+										{line()}
+									</tspan>
+								)}
+							</For>
+						</text>
+					);
+				}}
+			</For>
 		</svg>
 	);
 }
 
 /** The callout list and the editor of the selected one: text, modes, remove, and adding one. */
-export function CalloutRail({
-	callouts,
-	selected,
-	onChange,
-	onSelect,
-	newCalloutAt,
-	onSave,
-	isSaving,
-	isUnsaved,
-}: CalloutEditing & {
-	/** Where a new callout goes, in render pixels. */
-	newCalloutAt: Point;
-	onSave: () => void;
-	isSaving: boolean;
-	isUnsaved: boolean;
-}) {
-	const edited = selected === null ? null : callouts[selected];
+export function CalloutRail(
+	props: CalloutEditing & {
+		/** Where a new callout goes, in render pixels. */
+		newCalloutAt: Point;
+		onSave: () => void;
+		isSaving: boolean;
+		isUnsaved: boolean;
+	},
+) {
+	const edited = () =>
+		props.selected === null ? null : props.callouts[props.selected];
 	const update = (patch: Partial<PlanCallouts.Callout>) =>
-		onChange(
-			callouts.map((callout, index) => {
-				if (index !== selected) return callout;
+		props.onChange(
+			props.callouts.map((callout, index) => {
+				if (index !== props.selected) return callout;
 
 				const { modes, ...rest } = { ...callout, ...patch };
 				return modes && modes.length > 0 ? { ...rest, modes } : rest;
@@ -177,8 +173,8 @@ export function CalloutRail({
 		);
 
 	return (
-		<div className={styles.rail}>
-			<span className={styles.hint}>
+		<div class={styles.rail}>
+			<span class={styles.hint}>
 				Drag a callout to move it (Shift moves all of them), click to edit,
 				arrow keys nudge. Dimmed ones don't apply in the mode shown.
 			</span>
@@ -186,83 +182,93 @@ export function CalloutRail({
 				variant="outlined"
 				size="small"
 				onClick={() => {
-					onChange([...callouts, { text: "NEW", at: newCalloutAt }]);
-					onSelect(callouts.length);
+					props.onChange([
+						...props.callouts,
+						{ text: "NEW", at: props.newCalloutAt },
+					]);
+					props.onSelect(props.callouts.length);
 				}}
 				testId="map-tool-add-callout"
 			>
 				Add callout
 			</SendouButton>
-			{edited ? (
-				<div className={styles.editor}>
+			{edited() ? (
+				<div class={styles.editor}>
 					<textarea
 						aria-label="Callout text"
 						rows={2}
-						maxLength={PlanCallouts.TEXT_MAX_LENGTH}
-						value={edited.text}
-						onChange={(event) => update({ text: event.target.value })}
+						maxlength={PlanCallouts.TEXT_MAX_LENGTH}
+						value={edited()?.text}
+						onInput={(event) => update({ text: event.currentTarget.value })}
 					/>
-					<div className={styles.modes}>
+					<div class={styles.modes}>
 						{modesShort.map((modeShort) => (
-							<label key={modeShort}>
+							<label>
 								<input
 									type="checkbox"
-									checked={edited.modes?.includes(modeShort) ?? false}
-									onChange={(event) =>
+									checked={edited()?.modes?.includes(modeShort) ?? false}
+									onChange={(event) => {
+										const isChecked = event.currentTarget.checked;
 										update({
 											modes: modesShort.filter((candidate) =>
 												candidate === modeShort
-													? event.target.checked
-													: edited.modes?.includes(candidate),
+													? isChecked
+													: edited()?.modes?.includes(candidate),
 											),
-										})
-									}
+										});
+									}}
 								/>
 								{modeShort}
 							</label>
 						))}
 					</div>
-					<span className={styles.hint}>
-						No mode ticked: shown in every mode. At {edited.at[0]},{" "}
-						{edited.at[1]}.
+					<span class={styles.hint}>
+						No mode ticked: shown in every mode. At {edited()?.at[0]},{" "}
+						{edited()?.at[1]}.
 					</span>
 					<SendouButton
 						variant="outlined-destructive"
 						size="small"
 						onClick={() => {
-							onChange(callouts.filter((_, index) => index !== selected));
-							onSelect(null);
+							props.onChange(
+								props.callouts.filter((_, index) => index !== props.selected),
+							);
+							props.onSelect(null);
 						}}
 					>
 						Remove
 					</SendouButton>
 				</div>
 			) : null}
-			<ul className={styles.list}>
-				{callouts.map((callout, index) => (
-					<li key={index}>
-						<button
-							type="button"
-							aria-pressed={index === selected}
-							onClick={() => onSelect(index)}
-						>
-							{callout.text.replaceAll("\n", " ")}
-							{callout.modes ? ` [${callout.modes.join(", ")}]` : ""}
-						</button>
-					</li>
-				))}
+			<ul class={styles.list}>
+				<For each={props.callouts} keyed={false}>
+					{(callout, index) => (
+						<li>
+							<button
+								type="button"
+								aria-pressed={index === props.selected ? "true" : "false"}
+								onClick={() => props.onSelect(index)}
+							>
+								{callout().text.replaceAll("\n", " ")}
+								{callout().modes ? ` [${callout().modes?.join(", ")}]` : ""}
+							</button>
+						</li>
+					)}
+				</For>
 			</ul>
 			<SendouButton
-				onClick={onSave}
-				isPending={isSaving}
-				isDisabled={callouts.some((callout) => callout.text.trim() === "")}
+				onClick={() => props.onSave()}
+				isPending={props.isSaving}
+				isDisabled={props.callouts.some(
+					(callout) => callout.text.trim() === "",
+				)}
 				testId="map-tool-save-callouts"
 			>
-				{isUnsaved ? "Save callouts" : "Save callouts again"}
+				{props.isUnsaved ? "Save callouts" : "Save callouts again"}
 			</SendouButton>
-			<span className={styles.hint}>
-				{callouts.length} callouts of the stage, shared by its modes
-				{isUnsaved ? " · unsaved changes" : ""}
+			<span class={styles.hint}>
+				{props.callouts.length} callouts of the stage, shared by its modes
+				{props.isUnsaved ? " · unsaved changes" : ""}
 			</span>
 		</div>
 	);

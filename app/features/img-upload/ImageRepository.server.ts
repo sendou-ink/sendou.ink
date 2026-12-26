@@ -29,7 +29,6 @@ export function findById(id: number) {
 		.executeTakeFirst();
 }
 
-/** Deletes an image and its art entry. */
 export function deleteById(id: number) {
 	return db.transaction().execute(async (trx) => {
 		await trx.deleteFrom("Art").where("Art.imgId", "=", id).execute();
@@ -40,7 +39,6 @@ export function deleteById(id: number) {
 	});
 }
 
-/** Count of the author's unvalidated art images. */
 export async function countUnvalidatedArt(authorId: number) {
 	const result = await db
 		.selectFrom("UnvalidatedUserSubmittedImage")
@@ -120,7 +118,6 @@ export async function countUnvalidatedBySubmitterUserId(userId: number) {
 	return result.count;
 }
 
-/** Marks an image as validated. */
 export function validateById(id: number) {
 	return db
 		.updateTable("UnvalidatedUserSubmittedImage")
@@ -141,7 +138,6 @@ export function insert(
 		.executeTakeFirstOrThrow();
 }
 
-/** Conditions for what the image is used as. */
 function imageUsages(
 	eb: ExpressionBuilder<DB, "UnvalidatedUserSubmittedImage">,
 ) {

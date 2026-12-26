@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { tournamentAdminPage } from "~/utils/urls";
 import { dragAndDrop, navigate, submit } from "../../helpers/playwright";
+import { UserCard } from "../user/user-card";
 
 export class TournamentSeedsPage {
 	private readonly page: Page;
@@ -25,7 +26,13 @@ export class TournamentSeedsPage {
 		return this.page.getByTestId(`seed-team-${tournamentTeamId}-handle`);
 	}
 
-	/** Drags a team to the spot of another team in the seeding list. */
+	openUserCard(username: string) {
+		return UserCard.open(
+			this.page,
+			this.page.getByRole("button", { name: username, exact: true }),
+		);
+	}
+
 	dragTeamTo(tournamentTeamId: number, targetTournamentTeamId: number) {
 		return dragAndDrop(this.page, {
 			from: this.teamHandle(tournamentTeamId),

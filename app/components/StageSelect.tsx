@@ -1,5 +1,4 @@
-import clsx from "clsx";
-import { useTranslation } from "react-i18next";
+import { createMemo, createSignal, omit } from "solid-js";
 import {
 	type SelectFieldAriaProps,
 	type SelectKey,
@@ -7,6 +6,8 @@ import {
 	SendouSelectItem,
 } from "~/components/elements/Select";
 import { StageImage } from "~/components/Image";
+import { createSeededSignal } from "~/hooks/seeded-signal";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { stageIds } from "~/modules/in-game-lists/stage-ids";
 import type { StageId } from "~/modules/in-game-lists/types";
 import styles from "./StageSelect.module.css";
@@ -25,78 +26,94 @@ interface StageSelectProps<Clearable extends boolean | undefined = undefined>
 	isDisabled?: boolean;
 }
 
-export function StageSelect<Clearable extends boolean | undefined = undefined>({
-	label,
-	value,
-	initialValue,
-	onChange,
-	clearable,
-	testId = "stage-select",
-	isRequired,
-	isDisabled,
-	...triggerProps
-}: StageSelectProps<Clearable>) {
+/**
+ * A searchable select of the stages. The options are created when the select first opens: until then
+ * only the selected one is, which is all a closed select shows.
+ */
+export function StageSelect<Clearable extends boolean | undefined = undefined>(
+	props: StageSelectProps<Clearable>,
+) {
 	const { t } = useTranslation(["common", "game-misc"]);
-	const items = useStageItems();
+	const triggerProps = omit(
+		props as StageSelectProps<Clearable>,
+		"label",
+		"value",
+		"initialValue",
+		"onChange",
+		"clearable",
+		"testId",
+		"isRequired",
+		"isDisabled",
+	);
+	const isControlled = () => props.value !== undefined;
+	const [uncontrolledKey, setUncontrolledKey] =
+		createSeededSignal<StageId | null>(() => props.initialValue ?? null);
+	const selectedKey = () =>
+		isControlled() ? (props.value ?? null) : uncontrolledKey();
+	const [hasOpened, setHasOpened] = createSignal(false);
 
-	const isControlled = value !== undefined;
+	const stageItem = (id: StageId) => ({
+		id,
+		name: t(`game-misc:STAGE_${id}`),
+	});
+	const items = createMemo(() => {
+		if (hasOpened()) return stageIds.map(stageItem);
+
+		const selected = selectedKey();
+		return selected === null ? [] : [stageItem(selected)];
+	});
 
 	const handleOnChange = (key: SelectKey | null) => {
-		if (key === null) return onChange?.(null as any);
-		onChange?.(Number(key) as any);
+		const stageId = key === null ? null : (Number(key) as StageId);
+		if (!isControlled()) setUncontrolledKey(stageId);
+		props.onChange?.(stageId as never);
 	};
 
 	return (
 		<SendouSelect
 			aria-label={
-				!label && !triggerProps["aria-labelledby"]
+				!props.label && !props["aria-labelledby"]
 					? t("common:forms.stageSearch.placeholder")
 					: undefined
 			}
 			{...triggerProps}
-			items={items}
-			label={label}
+			items={items()}
+			label={props.label}
 			placeholder={t("common:forms.stageSearch.placeholder")}
 			search={{
 				placeholder: t("common:forms.stageSearch.search.placeholder"),
 			}}
-			selectedKey={isControlled ? value : undefined}
+			selectedKey={isControlled() ? props.value : undefined}
 			defaultSelectedKey={
-				isControlled ? undefined : (initialValue as SelectKey)
+				isControlled() ? undefined : (props.initialValue as SelectKey)
 			}
 			onSelectionChange={handleOnChange}
-			clearable={clearable}
-			data-testid={testId}
-			isRequired={isRequired}
-			isDisabled={isDisabled}
+			onOpenChange={(isOpen) => {
+				if (isOpen) setHasOpened(true);
+			}}
+			clearable={props.clearable}
+			data-testid={props.testId ?? "stage-select"}
+			isRequired={props.isRequired}
+			isDisabled={props.isDisabled}
 		>
-			{({ id, name }) => (
-				<SendouSelectItem key={id} id={id} textValue={name}>
-					<div className={styles.item}>
+			{(item: { id: StageId; name: string }) => (
+				<SendouSelectItem id={item.id} textValue={item.name}>
+					<div class={styles.item}>
 						<StageImage
-							stageId={id as StageId}
+							stageId={item.id}
 							width={42}
-							className={styles.stageImg}
+							class={styles.stageImg}
 							alt=""
 						/>
 						<span
-							className={clsx(styles.stageLabel, "truncate")}
-							data-testid={`stage-select-option-${name}`}
+							class={[styles.stageLabel, "truncate"]}
+							data-testid={`stage-select-option-${item.name}`}
 						>
-							{name}
+							{item.name}
 						</span>
 					</div>
 				</SendouSelectItem>
 			)}
 		</SendouSelect>
 	);
-}
-
-function useStageItems() {
-	const { t } = useTranslation(["game-misc"]);
-
-	return stageIds.map((id) => ({
-		id,
-		name: t(`game-misc:STAGE_${id}`),
-	}));
 }

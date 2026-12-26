@@ -139,7 +139,6 @@ function setUp(
 		);
 	};
 
-	/** Presses at the first map point, moves through the others and lets go at the last. */
 	const drag = async (
 		points: PlanDocument.Point[],
 		init: PointerEventInit = {},
@@ -1462,12 +1461,12 @@ describe("PlanCanvas tabs", () => {
 		return planOf(inked, PlanDocument.empty({ stageId: null, mode: "TW" }));
 	};
 
-	/** How opaque the ink layer is on screen at a map point, 0–255. */
+	/** How opaque the board is on screen at a map point, 0–255: only the ink on a blank map. */
 	const inkAlphaAt = (container: HTMLElement, [x, y]: PlanDocument.Point) => {
-		const inkCanvas = container.querySelectorAll("canvas")[1];
-		const scale = inkCanvas.width / CONTAINER_SIZE.width;
+		const boardCanvas = container.querySelectorAll("canvas")[0];
+		const scale = boardCanvas.width / CONTAINER_SIZE.width;
 
-		return inkCanvas
+		return boardCanvas
 			.getContext("2d")!
 			.getImageData(
 				Math.round((x / MAP_TO_CONTAINER) * scale),

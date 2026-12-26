@@ -1,10 +1,10 @@
-import clsx from "clsx";
 import { roundToNearestHours } from "date-fns";
-import { Check, Lock, X } from "lucide-react";
-import { useTranslation } from "react-i18next";
-import { ActionButton } from "~/components/ActionButton";
+import { createMemo, For, Show } from "solid-js";
 import { Alert } from "~/components/Alert";
+import { SendouButton } from "~/components/elements/Button";
 import { SendouTabPanel } from "~/components/elements/Tabs";
+import { FormWithConfirm } from "~/components/FormWithConfirm";
+import { Check, Lock, X } from "~/components/icons/lucide";
 import { LocaleTime } from "~/components/LocaleTime";
 import { TAB_KEYS } from "~/components/match-page/MatchTabs";
 import { matchPageSearchParams } from "~/components/match-page/match-page-search-params";
@@ -26,14 +26,18 @@ import {
 } from "~/features/availability/components/RegistrationAvailabilityPanel";
 import * as Availability from "~/features/availability/core/Availability";
 import { useTournament } from "~/features/tournament/tournament-context";
-import { matchSchema } from "~/features/tournament-bracket/tournament-bracket-schemas";
 import { SendouForm } from "~/form/SendouForm";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParam } from "~/modules/search-params/hooks";
 import { databaseTimestampToDate } from "~/utils/dates";
+import * as mutations from "../api/tournament-match-mutations";
 import * as LeagueScheduling from "../core/LeagueScheduling";
-import type { TournamentMatchLoaderData } from "../loaders/to.$id.matches.$mid.server";
-import { type MatchPageTeam, useMatch } from "../match-page-context";
+import {
+	type MatchPageTeam,
+	type TournamentMatchData,
+	useMatch,
+} from "../match-page-context";
 import { proposeLeagueTimesSchema } from "../tournament-match-schemas";
 import styles from "./TournamentMatchScheduleTab.module.css";
 
@@ -45,45 +49,67 @@ const CANDIDATE_TIME_FORMAT: Intl.DateTimeFormatOptions = {
 	minute: "2-digit",
 };
 
-type Schedule = TournamentMatchLoaderData["schedule"];
+type Schedule = TournamentMatchData["schedule"];
 type Proposal = Schedule["proposals"][number];
 
 /**
  * Where the two teams agree on when the set is played: each side's candidate times, of which only
  * the other side's can be picked, and how the candidates fit the viewer's own roster.
  */
-export function TournamentMatchScheduleTab({
-	data,
-}: {
-	data: TournamentMatchLoaderData;
+export function TournamentMatchScheduleTab(props: {
+	data: TournamentMatchData;
+}) {
+	const match = useMatch();
+
+	const bothTeams = (): [MatchPageTeam, MatchPageTeam] | null => {
+		const [teamOne, teamTwo] = match.teams();
+
+		return teamOne && teamTwo ? [teamOne, teamTwo] : null;
+	};
+
+	return (
+		<Show when={bothTeams()}>
+			{(teams) => <ScheduleBoard data={props.data} teams={teams()} />}
+		</Show>
+	);
+}
+
+function ScheduleBoard(props: {
+	data: TournamentMatchData;
+	teams: [MatchPageTeam, MatchPageTeam];
 }) {
 	const { t } = useTranslation(["tournament"]);
 	const tournament = useTournament();
 	const user = useUser();
-	const {
-		teams: [teamOne, teamTwo],
-		ownTeamId,
-	} = useMatch();
-	const { schedule } = data;
+	const match = useMatch();
 
-	if (!teamOne || !teamTwo) return null;
+	const schedule = () => props.data.schedule;
+	const ownTeamId = () => match.ownTeamId();
 
-	const isOrganizer = tournament.isOrganizer(user);
-	const isScheduled =
-		schedule.phase === "SCHEDULED" || schedule.phase === "SCHEDULED_LOCKED";
-	const boardClosed = schedule.scheduleSetByOrganizer;
+	const isOrganizer = () => tournament().isOrganizer(user());
+	const isScheduled = () =>
+		schedule().phase === "SCHEDULED" || schedule().phase === "SCHEDULED_LOCKED";
+	const boardClosed = () => schedule().scheduleSetByOrganizer;
 
-	const playableWindows = schedule.availability
-		? Availability.playableWindows({
-				members: schedule.availability.members,
-				minPlayers: schedule.availability.minPlayers,
-			})
-		: null;
+	const playableWindows = createMemo(
+		() => {
+			const availability = schedule().availability;
+
+			return availability
+				? Availability.playableWindows({
+						members: availability.members,
+						minPlayers: availability.minPlayers,
+					})
+				: null;
+		},
+		{ lazy: true },
+	);
 	const candidateTier = (proposedAt: number): PlayableWindowTier | null => {
-		if (!playableWindows) return null;
+		const windows = playableWindows();
+		if (!windows) return null;
 
 		const set = LeagueScheduling.busyBlock(proposedAt);
-		const covering = playableWindows.filter(
+		const covering = windows.filter(
 			(window) =>
 				window.startsAt <= set.startsAt && window.endsAt >= set.endsAt,
 		);
@@ -93,101 +119,111 @@ export function TournamentMatchScheduleTab({
 	};
 
 	// the viewer's own team first, so their candidates are the left column
-	const orderedTeams =
-		ownTeamId === teamTwo.id ? [teamTwo, teamOne] : [teamOne, teamTwo];
+	const orderedTeams = (): [MatchPageTeam, MatchPageTeam] => {
+		const [teamOne, teamTwo] = props.teams;
+
+		return ownTeamId() === teamTwo.id ? [teamTwo, teamOne] : [teamOne, teamTwo];
+	};
+
+	const ownProposedAts = () =>
+		schedule()
+			.proposals.filter(
+				(proposal) =>
+					proposal.tournamentTeamId === ownTeamId() &&
+					LeagueScheduling.isAcceptableProposal({
+						proposedAt: proposal.proposedAt,
+						now: schedule().now,
+					}),
+			)
+			.map((proposal) => proposal.proposedAt);
 
 	return (
 		<SendouTabPanel id={TAB_KEYS.SCHEDULE}>
-			<div className={styles.root} data-testid="schedule-tab">
-				{isScheduled && schedule.scheduledAt ? (
-					<div className={styles.agreedTime} data-testid="agreed-time">
-						<Check size={18} className={styles.agreedTimeIcon} />
-						<span>{t("tournament:match.schedule.agreedTime")}</span>
-						<LocaleTime
-							date={schedule.scheduledAt}
-							options={CANDIDATE_TIME_FORMAT}
-							className={styles.agreedTimeValue}
-							inline
-						/>
-						{boardClosed ? (
-							<span className={styles.setByOrganizer}>
-								<Lock size={12} />{" "}
-								{t("tournament:match.schedule.setByOrganizer")}
-							</span>
-						) : null}
-					</div>
-				) : null}
-				{boardClosed ? (
+			<div class={styles.root} data-testid="schedule-tab">
+				<Show when={isScheduled() ? schedule().scheduledAt : null}>
+					{(scheduledAt) => (
+						<div class={styles.agreedTime} data-testid="agreed-time">
+							<Check size={18} class={styles.agreedTimeIcon} />
+							<span>{t("tournament:match.schedule.agreedTime")}</span>
+							<LocaleTime
+								date={scheduledAt()}
+								options={CANDIDATE_TIME_FORMAT}
+								class={styles.agreedTimeValue}
+								inline
+							/>
+							{boardClosed() ? (
+								<span class={styles.setByOrganizer}>
+									<Lock size={12} />{" "}
+									{t("tournament:match.schedule.setByOrganizer")}
+								</span>
+							) : null}
+						</div>
+					)}
+				</Show>
+				{boardClosed() ? (
 					<Alert variation="INFO" tiny>
 						{t("tournament:match.schedule.boardClosed")}
 					</Alert>
 				) : (
 					<>
-						{isScheduled ? (
-							<div className="text-xs text-lighter">
+						{isScheduled() ? (
+							<div class="text-xs text-lighter">
 								{t("tournament:match.schedule.rescheduleInfo")}
 							</div>
 						) : null}
-						<div className={styles.board}>
-							{orderedTeams.map((team) => (
-								<CandidateColumn
-									key={team.id}
-									team={team}
-									proposals={schedule.proposals.filter(
-										(proposal) => proposal.tournamentTeamId === team.id,
-									)}
-									isOwn={team.id === ownTeamId}
-									canPick={
-										(ownTeamId !== null && team.id !== ownTeamId) ||
-										(isOrganizer && ownTeamId === null)
-									}
-									canReject={
-										isScheduled && ownTeamId !== null && team.id !== ownTeamId
-									}
-									now={schedule.now}
-									candidateTier={candidateTier}
-								/>
-							))}
+						<div class={styles.board}>
+							<For each={orderedTeams()} keyed={(team) => team.id}>
+								{(team) => (
+									<CandidateColumn
+										team={team()}
+										proposals={schedule().proposals.filter(
+											(proposal) => proposal.tournamentTeamId === team().id,
+										)}
+										isOwn={team().id === ownTeamId()}
+										canPick={
+											(ownTeamId() !== null && team().id !== ownTeamId()) ||
+											(isOrganizer() && ownTeamId() === null)
+										}
+										canReject={
+											isScheduled() &&
+											ownTeamId() !== null &&
+											team().id !== ownTeamId()
+										}
+										now={schedule().now}
+										candidateTier={candidateTier}
+									/>
+								)}
+							</For>
 						</div>
-						{ownTeamId !== null ? (
-							<ProposeTimesForm
-								isReschedule={isScheduled}
-								isPlayableAt={schedule.isPlayableAt}
-								ownProposedAts={schedule.proposals
-									.filter(
-										(proposal) =>
-											proposal.tournamentTeamId === ownTeamId &&
-											LeagueScheduling.isAcceptableProposal({
-												proposedAt: proposal.proposedAt,
-												now: schedule.now,
-											}),
-									)
-									.map((proposal) => proposal.proposedAt)}
-							/>
+						{/* remount when the board changes so the form keeps mirroring what the team has up */}
+						{ownTeamId() !== null ? (
+							<Show when={`proposals:${ownProposedAts().join(",")}`} keyed>
+								{(_proposalsKey) => (
+									<ProposeTimesForm
+										isReschedule={isScheduled()}
+										isPlayableAt={schedule().isPlayableAt}
+										ownProposedAts={ownProposedAts()}
+									/>
+								)}
+							</Show>
 						) : null}
 					</>
 				)}
-				{schedule.availability && ownTeamId !== null ? (
-					<OwnTeamAvailability
-						availability={schedule.availability}
-						team={orderedTeams[0]}
-						windows={playableWindows ?? []}
-					/>
-				) : null}
+				<Show when={ownTeamId() !== null ? schedule().availability : null}>
+					{(availability) => (
+						<OwnTeamAvailability
+							availability={availability()}
+							team={orderedTeams()[0]}
+							windows={playableWindows() ?? []}
+						/>
+					)}
+				</Show>
 			</div>
 		</SendouTabPanel>
 	);
 }
 
-function CandidateColumn({
-	team,
-	proposals,
-	isOwn,
-	canPick,
-	canReject,
-	now,
-	candidateTier,
-}: {
+function CandidateColumn(props: {
 	team: MatchPageTeam;
 	proposals: Array<Proposal>;
 	isOwn: boolean;
@@ -197,6 +233,7 @@ function CandidateColumn({
 	candidateTier: (proposedAt: number) => PlayableWindowTier | null;
 }) {
 	const { t } = useTranslation(["tournament"]);
+	const match = useMatch();
 	const [, setTab] = useSearchParam(matchPageSearchParams, "tab");
 	// the tab is the default one only while the set has no time, so acting pins it in the URL
 	const stayOnTab = () => setTab(TAB_KEYS.SCHEDULE);
@@ -204,134 +241,150 @@ function CandidateColumn({
 		CANDIDATE_TIME_FORMAT,
 	);
 	const tierOf = (proposedAt: number) =>
-		isOwn ? null : candidateTier(proposedAt);
-	const someCandidateHasTier = proposals.some(
-		(proposal) => tierOf(proposal.proposedAt) !== null,
-	);
+		props.isOwn ? null : props.candidateTier(proposedAt);
+	const someCandidateHasTier = () =>
+		props.proposals.some((proposal) => tierOf(proposal.proposedAt) !== null);
 
 	return (
 		<section
-			className={styles.column}
-			data-testid={isOwn ? "own-candidates" : "opponent-candidates"}
+			class={styles.column}
+			data-testid={props.isOwn ? "own-candidates" : "opponent-candidates"}
 		>
-			<h3 className={styles.columnHeading}>{team.name}</h3>
-			{proposals.length === 0 ? (
-				<div className="text-xs text-lighter">
-					{t("tournament:match.schedule.noCandidates")}
-				</div>
-			) : (
-				<ul className={styles.candidates}>
-					{proposals.map((proposal) => {
-						const tier = tierOf(proposal.proposedAt);
-						const passed = !LeagueScheduling.isAcceptableProposal({
-							proposedAt: proposal.proposedAt,
-							now,
-						});
+			<h3 class={styles.columnHeading}>{props.team.name}</h3>
+			<Show
+				when={props.proposals.length > 0}
+				fallback={
+					<div class="text-xs text-lighter">
+						{t("tournament:match.schedule.noCandidates")}
+					</div>
+				}
+			>
+				<ul class={styles.candidates}>
+					<For each={props.proposals} keyed={(proposal) => proposal.id}>
+						{(proposal) => {
+							const tier = () => tierOf(proposal().proposedAt);
+							const passed = () =>
+								!LeagueScheduling.isAcceptableProposal({
+									proposedAt: proposal().proposedAt,
+									now: props.now,
+								});
 
-						return (
-							<li
-								key={proposal.id}
-								className={clsx(styles.candidate, {
-									[styles.candidatePassed]: passed,
-								})}
-								data-testid="candidate-time"
-							>
-								{someCandidateHasTier ? (
-									<span className={styles.candidateDot}>
-										{tier ? <TierDot full={tier === "FULL"} /> : null}
+							return (
+								<li
+									class={[
+										styles.candidate,
+										{ [styles.candidatePassed]: passed() },
+									]}
+									data-testid="candidate-time"
+								>
+									{someCandidateHasTier() ? (
+										<span class={styles.candidateDot}>
+											<Show when={tier()}>
+												{(currentTier) => (
+													<TierDot full={currentTier() === "FULL"} />
+												)}
+											</Show>
+										</span>
+									) : null}
+									<span class={styles.candidateTime}>
+										<LocaleTime
+											date={proposal().proposedAt}
+											options={CANDIDATE_TIME_FORMAT}
+											inline
+										/>
 									</span>
-								) : null}
-								<span className={styles.candidateTime}>
-									<LocaleTime
-										date={proposal.proposedAt}
-										options={CANDIDATE_TIME_FORMAT}
-										inline
-									/>
-								</span>
-								{canPick && !passed ? (
-									<ActionButton
-										schema={matchSchema}
-										action="ACCEPT_PROPOSAL"
-										fields={{ proposalId: proposal.id }}
-										size="small"
-										icon={<Check />}
-										testId="pick-candidate-button"
-										confirm={{
-											dialogHeading: t(
+									{props.canPick && !passed() ? (
+										<FormWithConfirm
+											dialogHeading={t(
 												"tournament:match.schedule.pickConfirm",
 												{
-													time: candidateTimeFormatter.format(
-														proposal.proposedAt,
+													time: candidateTimeFormatter().format(
+														proposal().proposedAt,
 													),
 												},
-											),
-											submitButtonText: t("tournament:match.schedule.pick"),
-											submitButtonVariant: "primary",
-										}}
-										onClick={stayOnTab}
-									>
-										{t("tournament:match.schedule.pick")}
-									</ActionButton>
-								) : null}
-							</li>
-						);
-					})}
+											)}
+											submitButtonText={t("tournament:match.schedule.pick")}
+											submitButtonVariant="primary"
+											onConfirm={() =>
+												void match.mutations.acceptProposal({
+													...match.ref(),
+													proposalId: proposal().id,
+												})
+											}
+										>
+											<SendouButton
+												size="small"
+												icon={<Check />}
+												isPending={match.mutations.acceptProposal.pending()}
+												testId="pick-candidate-button"
+												onClick={stayOnTab}
+											>
+												{t("tournament:match.schedule.pick")}
+											</SendouButton>
+										</FormWithConfirm>
+									) : null}
+								</li>
+							);
+						}}
+					</For>
 				</ul>
-			)}
-			{canReject && proposals.length > 0 ? (
-				<ActionButton
-					schema={matchSchema}
-					action="REJECT_RESCHEDULE"
+			</Show>
+			{props.canReject && props.proposals.length > 0 ? (
+				<SendouButton
 					variant="minimal-destructive"
 					size="small"
 					icon={<X />}
-					className="mt-2"
+					class="mt-2"
+					isPending={match.mutations.rejectReschedule.pending()}
 					testId="reject-reschedule-button"
-					onClick={stayOnTab}
+					onClick={() => {
+						stayOnTab();
+						void match.mutations.rejectReschedule(match.ref());
+					}}
 				>
 					{t("tournament:match.schedule.keepCurrentTime")}
-				</ActionButton>
+				</SendouButton>
 			) : null}
 		</section>
 	);
 }
 
-function ProposeTimesForm({
-	isReschedule,
-	isPlayableAt,
-	ownProposedAts,
-}: {
+function ProposeTimesForm(props: {
 	isReschedule: boolean;
 	isPlayableAt: number | null;
 	/** The team's candidates still ahead, which the form starts from and a submit replaces. */
 	ownProposedAts: Array<number>;
 }) {
 	const { t } = useTranslation(["tournament"]);
+	const match = useMatch();
 
-	const earliest = Math.max(
-		roundToNearestHours(new Date(), { roundingMethod: "ceil" }).getTime(),
-		isPlayableAt !== null ? databaseTimestampToDate(isPlayableAt).getTime() : 0,
-	);
-	const hasProposed = ownProposedAts.length > 0;
+	const earliest = () =>
+		Math.max(
+			roundToNearestHours(new Date(), { roundingMethod: "ceil" }).getTime(),
+			props.isPlayableAt !== null
+				? databaseTimestampToDate(props.isPlayableAt).getTime()
+				: 0,
+		);
+	const hasProposed = () => props.ownProposedAts.length > 0;
 
 	return (
-		<section className={styles.proposeSection}>
-			<h3 className={styles.columnHeading}>
-				{isReschedule
+		<section class={styles.proposeSection}>
+			<h3 class={styles.columnHeading}>
+				{props.isReschedule
 					? t("tournament:match.schedule.requestAnotherTime")
 					: t("tournament:match.schedule.proposeTimes")}
 			</h3>
 			<SendouForm
-				// remount when the board changes so the form keeps mirroring what the team has up
-				key={ownProposedAts.join(",")}
 				schema={proposeLeagueTimesSchema}
+				mutation={mutations.proposeTimes}
 				defaultValues={{
-					times: hasProposed
-						? ownProposedAts.map(databaseTimestampToDate)
-						: [new Date(earliest)],
+					...match.ref(),
+					times: hasProposed()
+						? props.ownProposedAts.map(databaseTimestampToDate)
+						: [new Date(earliest())],
 				}}
 				submitButtonText={
-					hasProposed
+					hasProposed()
 						? t("tournament:match.schedule.updateTimes")
 						: t("tournament:match.schedule.propose")
 				}
@@ -345,11 +398,7 @@ function ProposeTimesForm({
 	);
 }
 
-function OwnTeamAvailability({
-	availability,
-	team,
-	windows,
-}: {
+function OwnTeamAvailability(props: {
 	availability: NonNullable<Schedule["availability"]>;
 	team: MatchPageTeam;
 	windows: ReturnType<typeof Availability.playableWindows>;
@@ -357,13 +406,15 @@ function OwnTeamAvailability({
 	const { t } = useTranslation(["schedule", "tournament"]);
 	const { formatter } = useDateTimeFormat(CANDIDATE_TIME_FORMAT);
 
-	const scheduleByUserId = new Map(
-		availability.members.map((member) => [member.userId, member]),
-	);
-	const roster: Array<AvailabilityPanelUser> = team.members.map((member) => ({
-		...member,
-		id: member.userId,
-	}));
+	const scheduleByUserId = () =>
+		new Map(
+			props.availability.members.map((member) => [member.userId, member]),
+		);
+	const roster = (): Array<AvailabilityPanelUser> =>
+		props.team.members.map((member) => ({
+			...member,
+			id: member.userId,
+		}));
 	const entryOf = (member: WindowSchedule | undefined) =>
 		member
 			? {
@@ -372,39 +423,42 @@ function OwnTeamAvailability({
 						reported: member.reported,
 						slots: member.ranges,
 						busy: member.busy,
-						window: availability.window,
+						window: props.availability.window,
 					}),
 				}
 			: undefined;
 
 	return (
-		<section className={styles.availability} data-testid="own-availability">
-			<h3 className={styles.columnHeading}>
-				{t("tournament:match.schedule.availabilityTitle", { team: team.name })}{" "}
-				<span className={styles.windowText}>
-					{formatter.formatRange(
-						availability.window.startsAt,
-						availability.window.endsAt,
+		<section class={styles.availability} data-testid="own-availability">
+			<h3 class={styles.columnHeading}>
+				{t("tournament:match.schedule.availabilityTitle", {
+					team: props.team.name,
+				})}{" "}
+				<span class={styles.windowText}>
+					{formatter().formatRange(
+						props.availability.window.startsAt,
+						props.availability.window.endsAt,
 					)}
 				</span>
 			</h3>
 			<AvailabilityMemberRows>
-				{roster.map((member) => (
-					<AvailabilityMemberRow
-						key={member.id}
-						user={member}
-						entry={entryOf(scheduleByUserId.get(member.id))}
-					/>
-				))}
+				<For each={roster()} keyed={(member) => member.id}>
+					{(member) => (
+						<AvailabilityMemberRow
+							user={member()}
+							entry={entryOf(scheduleByUserId().get(member().id))}
+						/>
+					)}
+				</For>
 			</AvailabilityMemberRows>
 			<AvailabilitySummary
-				statuses={roster.map((member) =>
-					availabilityRowStatus(entryOf(scheduleByUserId.get(member.id))),
+				statuses={roster().map((member) =>
+					availabilityRowStatus(entryOf(scheduleByUserId().get(member.id))),
 				)}
 			/>
 			<PlayableWindowsSummary
-				windows={windows}
-				minPlayers={availability.minPlayers}
+				windows={props.windows}
+				minPlayers={props.availability.minPlayers}
 			/>
 		</section>
 	);

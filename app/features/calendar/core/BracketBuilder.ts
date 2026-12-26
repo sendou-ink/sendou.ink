@@ -3,7 +3,7 @@
  * right, and lines between them sending teams of one bracket on to the next. A **starting bracket** (column 0) gets
  * its teams from sign-up, a **follow-up** from the placements of the brackets its lines come from: the top 4 of
  * the groups, or the teams knocked out in the first rounds of an elimination bracket. Works on the `brackets` +
- * `progression` form values (`calendar-progression-form.ts`), which the action validates into a
+ * `progression` form values (`calendar-progression-form.ts`), which the mutation validates into a
  * `Progression` of the tournament bracket feature.
  */
 import * as R from "remeda";
@@ -25,7 +25,6 @@ import {
 const LARGEST_ROUND_LISTED = 64;
 const DOUBLE_ELIMINATION_TIERS_LISTED = 10;
 
-/** The `brackets` + `progression` form values the builder edits. */
 export interface BuilderValues {
 	brackets: BracketFormValue[];
 	progression: ProgressionFormValue[];
@@ -456,7 +455,6 @@ export function placementTiers(
 	}
 }
 
-/** Single or double elimination split into groups. */
 export function isGrouped(bracket: BracketFormValue) {
 	return (
 		isEliminationType(bracket.type) && Number(bracket.eliminationGroupCount) > 1
@@ -706,7 +704,6 @@ export function boardLayout(
 	};
 }
 
-/** Whether teams of `fromIdx` can (transitively) end up in `toIdx`. */
 function reaches(values: BuilderValues, fromIdx: number, toIdx: number) {
 	const lines = connections(values);
 	const visited = new Set<number>();

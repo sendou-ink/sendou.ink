@@ -1,3 +1,4 @@
+import { For } from "solid-js";
 import { useTierListState } from "../contexts/TierListContext";
 import * as DragIds from "../core/DragIds";
 import type { TierListItem } from "../tier-list-maker-schemas";
@@ -5,46 +6,40 @@ import { DraggableItem } from "./DraggableItem";
 import styles from "./ItemPool.module.css";
 import { TierListItemImage } from "./TierListItemImage";
 
-export function ItemPool({
-	items,
-	emptyText,
-}: {
-	items: TierListItem[];
-	emptyText?: string;
-}) {
-	const { itemType, placementMode, selectedTierId, handleAddItemToTier } =
+export function ItemPool(props: { items: TierListItem[]; emptyText?: string }) {
+	const { params, placementMode, selectedTierId, handleAddItemToTier } =
 		useTierListState();
 
 	return (
-		<div className={styles.scroller} data-testid="item-pool">
-			{items.length === 0 && emptyText ? (
-				<div className={styles.empty}>{emptyText}</div>
+		<div class={styles.scroller} data-testid="item-pool">
+			{props.items.length === 0 && props.emptyText ? (
+				<div class={styles.empty}>{props.emptyText}</div>
 			) : null}
-			<div className={styles.pool} data-item-type={itemType}>
-				{items.map((item) =>
-					placementMode === "click" ? (
-						<ClickableItem
-							key={DragIds.itemId(item)}
-							item={item}
-							disabled={!selectedTierId}
-							onClick={() =>
-								selectedTierId && handleAddItemToTier(item, selectedTierId)
-							}
-						/>
-					) : (
-						<DraggableItem key={DragIds.itemId(item)} item={item} isInPool />
-					),
-				)}
+			<div class={styles.pool} data-item-type={params.type}>
+				<For each={props.items} keyed={(item) => DragIds.itemId(item)}>
+					{(item) => (
+						<>
+							{placementMode() === "click" ? (
+								<ClickableItem
+									item={item()}
+									disabled={!selectedTierId()}
+									onClick={() => {
+										const tierId = selectedTierId();
+										if (tierId) handleAddItemToTier(item(), tierId);
+									}}
+								/>
+							) : (
+								<DraggableItem item={item()} isInPool />
+							)}
+						</>
+					)}
+				</For>
 			</div>
 		</div>
 	);
 }
 
-function ClickableItem({
-	item,
-	onClick,
-	disabled,
-}: {
+function ClickableItem(props: {
 	item: TierListItem;
 	onClick: () => void;
 	disabled: boolean;
@@ -52,12 +47,12 @@ function ClickableItem({
 	return (
 		<button
 			type="button"
-			data-item-id={DragIds.itemId(item)}
-			className={styles.clickableItem}
-			onClick={onClick}
-			disabled={disabled}
+			data-item-id={DragIds.itemId(props.item)}
+			class={styles.clickableItem}
+			onClick={() => props.onClick()}
+			disabled={props.disabled}
 		>
-			<TierListItemImage item={item} />
+			<TierListItemImage item={props.item} />
 		</button>
 	);
 }

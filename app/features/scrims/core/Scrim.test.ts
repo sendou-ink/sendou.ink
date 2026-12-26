@@ -363,6 +363,53 @@ describe("Scrim.applyFilters", () => {
 		);
 	});
 
+	describe("in a given time zone", () => {
+		// Friday 16:00-18:00 in New York, Saturday 06:00-08:00 in Tokyo
+		const post = createPostForFilters(
+			new Date("2025-01-17T21:00:00Z"),
+			new Date("2025-01-17T23:00:00Z"),
+		);
+		const TOKYO = "Asia/Tokyo";
+		const NEW_YORK = "America/New_York";
+		const AFTERNOON = { start: "15:00", end: "17:00" };
+		const MORNING = { start: "07:00", end: "09:00" };
+
+		test.each([
+			{
+				why: "a Friday afternoon there",
+				timeZone: NEW_YORK,
+				weekdayTimes: AFTERNOON,
+				weekendTimes: MORNING,
+				expected: true,
+			},
+			{
+				why: "a Saturday morning there",
+				timeZone: TOKYO,
+				weekdayTimes: AFTERNOON,
+				weekendTimes: MORNING,
+				expected: true,
+			},
+			{
+				why: "not a Saturday afternoon there",
+				timeZone: TOKYO,
+				weekdayTimes: MORNING,
+				weekendTimes: AFTERNOON,
+				expected: false,
+			},
+		])(
+			"takes the post for $why",
+			({ timeZone, weekdayTimes, weekendTimes, expected }) => {
+				expect(
+					applyFilters(
+						post,
+						{ divs: null, weekdayTimes, weekendTimes },
+						timeZone,
+					),
+				).toBe(expected);
+			},
+		);
+	});
+
 	describe("weekday time filters", () => {
 		test("returns true when the post starts exactly when the filter's time ends", () => {
 			const post = createPostForFilters(new Date("2025-01-15T16:00:00"));

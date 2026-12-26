@@ -9,17 +9,17 @@ import {
 	badges,
 	datetimeOptional,
 	fieldset,
+	hidden,
 	idConstantOptional,
 	image,
 	select,
-	stringConstant,
 	textAreaOptional,
 	textField,
 	textFieldOptional,
 	toggle,
 	userSearch,
 } from "~/form/fields";
-import { _action, id, superRefine } from "~/utils/schema";
+import { superRefine } from "~/utils/schema";
 import { mySlugify } from "~/utils/urls";
 
 const orgNameField = textField({
@@ -49,12 +49,15 @@ const helpdeskWebhookUrlField = (
 		},
 	});
 
+const organizationSlugField = () => hidden(v.pipe(v.string(), v.minLength(1)));
+
 export const newOrganizationSchema = v.object({
 	name: orgNameField,
 });
 
 export const organizationEditFormSchema = v.pipe(
 	v.object({
+		organizationSlug: organizationSlugField(),
 		name: orgNameField,
 		logo: image({ label: "labels.logo", autoValidate: true }),
 		description: textAreaOptional({
@@ -135,8 +138,8 @@ export const organizationEditFormSchema = v.pipe(
 	}),
 );
 
-export const banUserActionSchema = v.object({
-	_action: stringConstant("BAN_USER"),
+export const banUserFormSchema = v.object({
+	organizationSlug: organizationSlugField(),
 	userId: userSearch({ label: "labels.player" }),
 	privateNote: textAreaOptional({
 		label: "labels.banUserNote",
@@ -151,40 +154,9 @@ export const banUserActionSchema = v.object({
 	}),
 });
 
-const unbanUserActionSchema = v.object({
-	_action: _action("UNBAN_USER"),
-	userId: id,
-});
-
 export const updateIsEstablishedSchema = v.object({
-	_action: stringConstant("UPDATE_IS_ESTABLISHED"),
+	organizationSlug: organizationSlugField(),
 	isEstablished: toggle({
 		label: "labels.isEstablished",
 	}),
 });
-
-const deleteOrganizationActionSchema = v.object({
-	_action: _action("DELETE_ORGANIZATION"),
-});
-
-const archiveOrganizationActionSchema = v.object({
-	_action: _action("ARCHIVE_ORGANIZATION"),
-});
-
-const unarchiveOrganizationActionSchema = v.object({
-	_action: _action("UNARCHIVE_ORGANIZATION"),
-});
-
-const leaveOrganizationActionSchema = v.object({
-	_action: _action("LEAVE_ORGANIZATION"),
-});
-
-export const orgPageActionSchema = v.union([
-	banUserActionSchema,
-	unbanUserActionSchema,
-	updateIsEstablishedSchema,
-	deleteOrganizationActionSchema,
-	archiveOrganizationActionSchema,
-	unarchiveOrganizationActionSchema,
-	leaveOrganizationActionSchema,
-]);

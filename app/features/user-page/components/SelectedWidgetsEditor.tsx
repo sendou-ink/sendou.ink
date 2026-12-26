@@ -1,33 +1,10 @@
-import type {
-	CollisionDetection,
-	DragEndEvent,
-	DragStartEvent,
-} from "@dnd-kit/core";
-import {
-	closestCenter,
-	DndContext,
-	DragOverlay,
-	getClientRect,
-	KeyboardSensor,
-	PointerSensor,
-	TouchSensor,
-	useSensor,
-	useSensors,
-} from "@dnd-kit/core";
-import {
-	SortableContext,
-	sortableKeyboardCoordinates,
-	useSortable,
-} from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
-import { Trash } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
-import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
+import { Portal } from "@solidjs/web";
+import { For, Show } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
+import { Trash } from "~/components/icons/lucide";
 import { MainSlotIcon } from "~/components/icons/MainSlot";
 import { SideSlotIcon } from "~/components/icons/SideSlot";
+import { createSortable } from "~/components/sortable";
 import type { Tables } from "~/db/tables";
 import {
 	findWidgetById,
@@ -36,14 +13,17 @@ import {
 } from "~/features/user-page/core/widgets/portfolio";
 import type { WidgetId } from "~/features/user-page/core/widgets/types";
 import { USER } from "~/features/user-page/user-page-constants";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { SUPPORT_PAGE } from "~/utils/urls";
 import styles from "./SelectedWidgetsEditor.module.css";
 import { WidgetNavIcon } from "./WidgetNavIcon";
 import { WidgetSettingsForm } from "./WidgetSettingsForm";
 
+type StoredWidget = Tables["UserWidget"]["widget"];
+
 interface SelectedWidgetsEditorProps {
-	mainWidgets: Array<Tables["UserWidget"]["widget"]>;
-	sideWidgets: Array<Tables["UserWidget"]["widget"]>;
+	mainWidgets: Array<StoredWidget>;
+	sideWidgets: Array<StoredWidget>;
 	maxWidgets: ReturnType<typeof maxWidgetsPerSlot>;
 	/** Called when a widget is dropped onto another one of its slot, taking its place. */
 	onMoveWidget: (widgetId: string, targetWidgetId: string) => void;
@@ -55,157 +35,115 @@ interface SelectedWidgetsEditorProps {
 	saveAttempted: boolean;
 }
 
-/** The user's chosen main and side widgets, reordered by dragging within their slot. */
-export function SelectedWidgetsEditor({
-	mainWidgets,
-	sideWidgets,
-	maxWidgets,
-	onMoveWidget,
-	onDragStart,
-	onRemoveWidget,
-	onSettingsChange,
-	expandedWidgetId,
-	onToggleExpanded,
-	saveAttempted,
-}: SelectedWidgetsEditorProps) {
+type WidgetSortable = ReturnType<typeof createSortable<WidgetId>>;
+
+export function SelectedWidgetsEditor(props: SelectedWidgetsEditorProps) {
 	const { t } = useTranslation(["user"]);
-	const rootRef = useRef<HTMLDivElement>(null);
-	const [draggedWidgetId, setDraggedWidgetId] = useState<WidgetId | null>(null);
 
-	const sensors = useSensors(
-		useSensor(PointerSensor),
-		useSensor(TouchSensor, {
-			activationConstraint: {
-				delay: 200,
-				tolerance: 5,
-			},
-		}),
-		useSensor(KeyboardSensor, {
-			coordinateGetter: sortableKeyboardCoordinates,
-		}),
-	);
+	const createSlotSortable = (widgets: () => Array<StoredWidget>) =>
+		createSortable({
+			ids: () => widgets().map((widget) => widget.id as WidgetId),
+			onReorder: (_ids, widgetId, targetWidgetId) =>
+				props.onMoveWidget(widgetId, targetWidgetId),
+			onDragStart: () => props.onDragStart(),
+			withOverlay: true,
+		});
 
-	// stable because dnd-kit's auto scroll effect depends on canScroll
-	const autoScroll = useMemo(
-		() => ({
-			canScroll: (element: Element) =>
-				element !== document.scrollingElement ||
-				!isInsideSticky(rootRef.current),
-		}),
-		[],
-	);
+	const mainSortable = createSlotSortable(() => props.mainWidgets);
+	const sideSortable = createSlotSortable(() => props.sideWidgets);
 
-	const handleDragStart = (event: DragStartEvent) => {
-		onDragStart();
-		setDraggedWidgetId(event.active.id as WidgetId);
-	};
-
-	const handleDragEnd = (event: DragEndEvent) => {
-		const { active, over } = event;
-		setDraggedWidgetId(null);
-
-		if (!over || active.id === over.id) {
-			return;
-		}
-
-		onMoveWidget(String(active.id), String(over.id));
-	};
+	const draggedWidgetId = () =>
+		mainSortable.overlayId() ?? sideSortable.overlayId();
+	const overlayStyle = () =>
+		mainSortable.overlayStyle() ?? sideSortable.overlayStyle();
 
 	return (
-		<DndContext
-			sensors={sensors}
-			autoScroll={autoScroll}
-			collisionDetection={closestWidgetOfSameSlot}
-			onDragStart={handleDragStart}
-			onDragEnd={handleDragEnd}
-			onDragCancel={() => setDraggedWidgetId(null)}
-		>
-			<div ref={rootRef} className={styles.selectedWidgetsList}>
-				<div className={styles.slotSection}>
-					<div className={styles.slotHeader}>
-						<span className="stack horizontal xs">
+		<>
+			<div class={styles.selectedWidgetsList}>
+				<div class={styles.slotSection}>
+					<div class={styles.slotHeader}>
+						<span class="stack horizontal xs">
 							<MainSlotIcon size={24} /> {t("user:widgets.mainSlot")}
 						</span>
 						<SlotCount
-							count={mainWidgets.length}
-							max={maxWidgets.main}
+							count={props.mainWidgets.length}
+							max={props.maxWidgets.main}
 							supporterMax={USER.MAX_MAIN_WIDGETS_SUPPORTER}
 						/>
 					</div>
-					<SortableContext items={mainWidgets.map((w) => w.id)}>
-						<div className={styles.widgetList}>
-							{mainWidgets.length === 0 ? (
-								<div className={styles.empty}>
-									{t("user:widgets.add")} {t("user:widgets.mainSlot")}
-								</div>
-							) : (
-								mainWidgets.map((widget) => (
+					<div class={styles.widgetList}>
+						{props.mainWidgets.length === 0 ? (
+							<div class={styles.empty}>
+								{t("user:widgets.add")} {t("user:widgets.mainSlot")}
+							</div>
+						) : (
+							<For each={props.mainWidgets} keyed={(widget) => widget.id}>
+								{(widget) => (
 									<DraggableWidgetItem
-										key={widget.id}
-										widget={widget}
-										onRemove={onRemoveWidget}
-										onSettingsChange={onSettingsChange}
-										isExpanded={expandedWidgetId === widget.id}
-										onToggleExpanded={onToggleExpanded}
-										saveAttempted={saveAttempted}
+										widget={widget()}
+										sortable={mainSortable}
+										onRemove={props.onRemoveWidget}
+										onSettingsChange={props.onSettingsChange}
+										isExpanded={props.expandedWidgetId === widget().id}
+										onToggleExpanded={props.onToggleExpanded}
+										saveAttempted={props.saveAttempted}
 									/>
-								))
-							)}
-						</div>
-					</SortableContext>
+								)}
+							</For>
+						)}
+					</div>
 				</div>
 
-				<div className={`${styles.slotSection} ${styles.sideSlotSection}`}>
-					<div className={styles.slotHeader}>
-						<span className="stack horizontal xs">
+				<div class={`${styles.slotSection} ${styles.sideSlotSection}`}>
+					<div class={styles.slotHeader}>
+						<span class="stack horizontal xs">
 							<SideSlotIcon size={24} /> {t("user:widgets.sideSlot")}
 						</span>
 						<SlotCount
-							count={sideWidgets.length}
-							max={maxWidgets.side}
+							count={props.sideWidgets.length}
+							max={props.maxWidgets.side}
 							supporterMax={USER.MAX_SIDE_WIDGETS_SUPPORTER}
 						/>
 					</div>
-					<SortableContext items={sideWidgets.map((w) => w.id)}>
-						<div className={styles.widgetList}>
-							{sideWidgets.length === 0 ? (
-								<div className={styles.empty}>
-									{t("user:widgets.add")} {t("user:widgets.sideSlot")}
-								</div>
-							) : (
-								sideWidgets.map((widget) => (
+					<div class={styles.widgetList}>
+						{props.sideWidgets.length === 0 ? (
+							<div class={styles.empty}>
+								{t("user:widgets.add")} {t("user:widgets.sideSlot")}
+							</div>
+						) : (
+							<For each={props.sideWidgets} keyed={(widget) => widget.id}>
+								{(widget) => (
 									<DraggableWidgetItem
-										key={widget.id}
-										widget={widget}
-										onRemove={onRemoveWidget}
-										onSettingsChange={onSettingsChange}
-										isExpanded={expandedWidgetId === widget.id}
-										onToggleExpanded={onToggleExpanded}
-										saveAttempted={saveAttempted}
+										widget={widget()}
+										sortable={sideSortable}
+										onRemove={props.onRemoveWidget}
+										onSettingsChange={props.onSettingsChange}
+										isExpanded={props.expandedWidgetId === widget().id}
+										onToggleExpanded={props.onToggleExpanded}
+										saveAttempted={props.saveAttempted}
 									/>
-								))
-							)}
-						</div>
-					</SortableContext>
+								)}
+							</For>
+						)}
+					</div>
 				</div>
 			</div>
-			{createPortal(
-				<DragOverlay>
-					{draggedWidgetId ? (
-						<DraggedWidgetPreview widgetId={draggedWidgetId} />
-					) : null}
-				</DragOverlay>,
-				document.body,
-			)}
-		</DndContext>
+			<mainSortable.Accessibility />
+			<sideSortable.Accessibility />
+			<Show when={draggedWidgetId()}>
+				{(widgetId) => (
+					<Portal>
+						<div style={overlayStyle()}>
+							<DraggedWidgetPreview widgetId={widgetId()} />
+						</div>
+					</Portal>
+				)}
+			</Show>
+		</>
 	);
 }
 
-function SlotCount({
-	count,
-	max,
-	supporterMax,
-}: {
+function SlotCount(props: {
 	count: number;
 	max: number;
 	supporterMax: number;
@@ -213,19 +151,20 @@ function SlotCount({
 	const { t } = useTranslation(["user"]);
 
 	return (
-		<span className={styles.slotCount}>
-			{count}/{max}
-			{max === supporterMax ? null : (
-				<Link to={SUPPORT_PAGE} className={styles.supporterMax}>
-					{t("user:widgets.supporterMax", { max: supporterMax })}
-				</Link>
+		<span class={styles.slotCount}>
+			{props.count}/{props.max}
+			{props.max === props.supporterMax ? null : (
+				<a href={SUPPORT_PAGE} class={styles.supporterMax}>
+					{t("user:widgets.supporterMax", { max: props.supporterMax })}
+				</a>
 			)}
 		</span>
 	);
 }
 
 interface DraggableWidgetItemProps {
-	widget: Tables["UserWidget"]["widget"];
+	widget: StoredWidget;
+	sortable: WidgetSortable;
 	onRemove: (widgetId: string) => void;
 	onSettingsChange: (widgetId: string, settings: any) => void;
 	isExpanded: boolean;
@@ -233,59 +172,41 @@ interface DraggableWidgetItemProps {
 	saveAttempted: boolean;
 }
 
-function DraggableWidgetItem({
-	widget,
-	onRemove,
-	onSettingsChange,
-	isExpanded,
-	onToggleExpanded,
-	saveAttempted,
-}: DraggableWidgetItemProps) {
+function DraggableWidgetItem(props: DraggableWidgetItemProps) {
 	const { t } = useTranslation(["user", "common"]);
 
-	const {
-		attributes,
-		listeners,
-		setNodeRef,
-		transform,
-		transition,
-		isDragging,
-	} = useSortable({ id: widget.id });
-
-	const style = {
-		transform: CSS.Transform.toString(transform),
-		transition,
-	};
-
-	const widgetDef = findWidgetById(widget.id);
-	const hasSettings = widgetDef && "schema" in widgetDef;
+	const widgetId = () => props.widget.id as WidgetId;
+	const widgetDef = () => findWidgetById(props.widget.id);
 
 	return (
 		<div
-			ref={setNodeRef}
-			style={style}
-			className={`${styles.draggableWidget} ${isDragging ? styles.isDragging : ""}`}
-			{...attributes}
+			ref={(element) => props.sortable.itemRef(element, widgetId())}
+			style={props.sortable.itemStyle(widgetId())}
+			class={[
+				styles.draggableWidget,
+				{ [styles.isDragging]: props.sortable.isDragging(widgetId()) },
+			]}
+			{...props.sortable.attributes(widgetId())}
 		>
-			<div className={styles.widgetHeader}>
+			<div class={styles.widgetHeader}>
 				<span
-					className={styles.widgetName}
-					data-testid={`drag-widget-${widget.id}`}
-					{...listeners}
+					class={styles.widgetName}
+					data-testid={`drag-widget-${props.widget.id}`}
+					{...props.sortable.handleProps(widgetId())}
 				>
-					<span className={styles.dragHandle}>☰</span>
-					<WidgetNavIcon navItem={widgetDef?.navItem} />
-					{t(widgetNameKey(widget.id))}
+					<span class={styles.dragHandle}>☰</span>
+					<WidgetNavIcon navItem={widgetDef()?.navItem} />
+					{t(widgetNameKey(props.widget.id))}
 				</span>
-				<div className={styles.widgetActions}>
-					{hasSettings ? (
+				<div class={styles.widgetActions}>
+					{hasSettings(widgetDef()) ? (
 						<SendouButton
 							size="miniscule"
 							variant="outlined"
-							onClick={() => onToggleExpanded(widget.id)}
-							testId={`widget-settings-${widget.id}`}
+							onClick={() => props.onToggleExpanded(props.widget.id)}
+							testId={`widget-settings-${props.widget.id}`}
 						>
-							{isExpanded
+							{props.isExpanded
 								? t("common:actions.hide")
 								: t("common:actions.settings")}
 						</SendouButton>
@@ -295,19 +216,22 @@ function DraggableWidgetItem({
 						variant="minimal-destructive"
 						shape="circle"
 						icon={<Trash />}
-						aria-label={`${t("common:actions.remove")} ${t(widgetNameKey(widget.id))}`}
-						onClick={() => onRemove(widget.id)}
-						testId={`remove-widget-${widget.id}`}
+						aria-label={`${t("common:actions.remove")} ${t(widgetNameKey(props.widget.id))}`}
+						onClick={() => props.onRemove(props.widget.id)}
+						testId={`remove-widget-${props.widget.id}`}
 					/>
 				</div>
 			</div>
 
-			{isExpanded && hasSettings ? (
-				<div data-widget-settings={widget.id} className={styles.widgetSettings}>
+			{props.isExpanded && hasSettings(widgetDef()) ? (
+				<div
+					data-widget-settings={props.widget.id}
+					class={styles.widgetSettings}
+				>
 					<WidgetSettingsForm
-						widget={widget}
-						onSettingsChange={onSettingsChange}
-						saveAttempted={saveAttempted}
+						widget={props.widget}
+						onSettingsChange={props.onSettingsChange}
+						saveAttempted={props.saveAttempted}
 					/>
 				</div>
 			) : null}
@@ -315,26 +239,26 @@ function DraggableWidgetItem({
 	);
 }
 
-function DraggedWidgetPreview({ widgetId }: { widgetId: WidgetId }) {
+function DraggedWidgetPreview(props: { widgetId: WidgetId }) {
 	const { t } = useTranslation(["user", "common"]);
 
-	const widgetDef = findWidgetById(widgetId);
+	const widgetDef = () => findWidgetById(props.widgetId);
 
 	return (
 		<div
-			className={`${styles.draggableWidget} ${styles.dragPreview}`}
+			class={`${styles.draggableWidget} ${styles.dragPreview}`}
 			data-testid="dragged-widget-preview"
-			aria-hidden
+			aria-hidden="true"
 		>
-			<div className={styles.widgetHeader}>
-				<span className={styles.widgetName}>
-					<span className={styles.dragHandle}>☰</span>
-					<WidgetNavIcon navItem={widgetDef?.navItem} />
-					{t(widgetNameKey(widgetId))}
+			<div class={styles.widgetHeader}>
+				<span class={styles.widgetName}>
+					<span class={styles.dragHandle}>☰</span>
+					<WidgetNavIcon navItem={widgetDef()?.navItem} />
+					{t(widgetNameKey(props.widgetId))}
 				</span>
-				<div className={styles.widgetActions}>
-					{widgetDef && "schema" in widgetDef ? (
-						<SendouButton size="miniscule" variant="outlined" tabIndex={-1}>
+				<div class={styles.widgetActions}>
+					{hasSettings(widgetDef()) ? (
+						<SendouButton size="miniscule" variant="outlined" tabindex={-1}>
 							{t("common:actions.settings")}
 						</SendouButton>
 					) : null}
@@ -343,7 +267,7 @@ function DraggedWidgetPreview({ widgetId }: { widgetId: WidgetId }) {
 						variant="minimal-destructive"
 						shape="circle"
 						icon={<Trash />}
-						tabIndex={-1}
+						tabindex={-1}
 					/>
 				</div>
 			</div>
@@ -351,36 +275,6 @@ function DraggedWidgetPreview({ widgetId }: { widgetId: WidgetId }) {
 	);
 }
 
-/**
- * Keeps a widget dragged past either end of its list previewing at that end, never in the other slot's list.
- * Measures the widgets afresh: dnd-kit's cached rects follow page scroll, which the sticky list doesn't.
- */
-const closestWidgetOfSameSlot: CollisionDetection = (args) => {
-	const activeSlot = findWidgetById(String(args.active.id))?.slot;
-	const droppableContainers = args.droppableContainers.filter(
-		(container) => findWidgetById(String(container.id))?.slot === activeSlot,
-	);
-	const droppableRects = new Map(
-		droppableContainers.flatMap((container) =>
-			container.node.current
-				? [
-						[
-							container.id,
-							getClientRect(container.node.current, { ignoreTransform: true }),
-						] as const,
-					]
-				: [],
-		),
-	);
-
-	return closestCenter({ ...args, droppableContainers, droppableRects });
-};
-
-/** dnd-kit assumes page scroll moves the list, which it doesn't inside a sticky element */
-function isInsideSticky(element: HTMLElement | null) {
-	for (let current = element; current; current = current.parentElement) {
-		if (getComputedStyle(current).position === "sticky") return true;
-	}
-
-	return false;
+function hasSettings(widgetDef: ReturnType<typeof findWidgetById>) {
+	return Boolean(widgetDef && "schema" in widgetDef);
 }

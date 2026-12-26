@@ -20,6 +20,10 @@ export class LFGPage {
 			addFilterButton: page.getByTestId("add-filter-button"),
 			/** Shown above the viewer's own post from a week before it expires on. */
 			expiryAlert: page.getByText("Post is expiring. Still looking?"),
+			imageExportDialog: page.getByRole("dialog"),
+			downloadImageButton: page
+				.getByRole("dialog")
+				.getByRole("button", { name: "Download" }),
 		};
 	}
 
@@ -27,11 +31,19 @@ export class LFGPage {
 		await navigate({ page: this.page, url: LFG_PAGE });
 	}
 
+	async gotoWithoutHydrating() {
+		await this.page.goto(LFG_PAGE, { waitUntil: "commit" });
+	}
+
+	/** The type a post is listed under e.g. "Looking for team". */
+	typeHeading(name: string) {
+		return this.page.getByRole("main").getByText(name);
+	}
+
 	post(text: string) {
 		return this.page.getByText(text);
 	}
 
-	/** The whole card of the post with the text: who is looking, its pills and the controls its author gets. */
 	postCard(text: string) {
 		return this.page.locator("[class*='wideLayout']").filter({ hasText: text });
 	}
@@ -55,13 +67,17 @@ export class LFGPage {
 		);
 	}
 
-	/** Opens the form of the viewer's own post with the text. */
 	async editPost(text: string) {
 		await this.postCard(text).getByRole("link", { name: "Edit" }).click();
 		return new NewLFGPostPage(this.page);
 	}
 
-	/** Deletes the viewer's own post with the text, confirming the dialog. */
+	async openImageExport(text: string) {
+		await this.postCard(text)
+			.getByRole("button", { name: "Export image" })
+			.click();
+	}
+
 	async deletePost(text: string) {
 		await this.postCard(text).getByRole("button", { name: "Delete" }).click();
 		await modalClickConfirmButton(this.page);
@@ -78,7 +94,6 @@ export class LFGPage {
 		await this.filterSelect("Post type").selectOption({ label: typeName });
 	}
 
-	/** Adds the spoken language filter and picks the language. */
 	async filterByLanguage(code: UnifiedLanguageCode) {
 		await this.addFilter("Spoken language");
 		await this.filterSelect("Spoken language").selectOption(code);

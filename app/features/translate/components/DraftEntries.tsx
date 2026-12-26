@@ -1,3 +1,4 @@
+import { createMemo, For, Show } from "solid-js";
 import { EmptyState } from "~/components/EmptyState";
 import { Pagination } from "~/components/Pagination";
 import { usePagination } from "~/hooks/usePagination";
@@ -8,53 +9,62 @@ import { useTranslationDrafts } from "../translate-drafts";
 import { TranslationEntry } from "./TranslationEntry";
 
 /** The texts with drafts, which only the browser knows of */
-export function DraftEntries({
-	language,
-	catalog,
-	namespace,
-	search,
-}: {
+export function DraftEntries(props: {
 	language: string;
 	catalog: TranslationDrafts.Catalog;
 	namespace: string | null;
 	search: string;
 }) {
-	const drafts = useTranslationDrafts(language);
-	const { pending } = TranslationDrafts.sort({ catalog, drafts });
+	const drafts = useTranslationDrafts(() => props.language);
 
-	const entries = TranslationUnits.filter({
-		units: TranslationDrafts.units(catalog).filter((unit) =>
-			unit.forms.some((form) => pending[unit.namespace]?.[form.key]),
-		),
-		translations: catalog.translations,
-		namespace,
-		search,
-	}).map((unit) => ({
-		...TranslationUnits.withTranslations(unit, catalog.translations),
-		usage: null,
-	}));
+	const entries = createMemo(() => {
+		const { pending } = TranslationDrafts.sort({
+			catalog: props.catalog,
+			drafts: drafts(),
+		});
+
+		return TranslationUnits.filter({
+			units: TranslationDrafts.units(props.catalog).filter((unit) =>
+				unit.forms.some((form) => pending[unit.namespace]?.[form.key]),
+			),
+			translations: props.catalog.translations,
+			namespace: props.namespace,
+			search: props.search,
+		}).map((unit) => ({
+			...TranslationUnits.withTranslations(unit, props.catalog.translations),
+			usage: null,
+		}));
+	});
 
 	const pagination = usePagination({
 		items: entries,
-		pageSize: TRANSLATE.PAGE_SIZE,
+		pageSize: () => TRANSLATE.PAGE_SIZE,
 	});
 
-	if (entries.length === 0) {
-		return (
-			<EmptyState navItem="settings">No texts match the filters</EmptyState>
-		);
-	}
-
 	return (
-		<>
-			{pagination.itemsToDisplay.map((entry) => (
-				<TranslationEntry
-					key={`${entry.namespace}:${entry.id}`}
-					entry={entry}
-					language={language}
+		<Show
+			when={entries().length > 0}
+			fallback={
+				<EmptyState navItem="settings">No texts match the filters</EmptyState>
+			}
+		>
+			<For
+				each={pagination.itemsToDisplay()}
+				keyed={(entry) => `${entry.namespace}:${entry.id}`}
+			>
+				{(entry) => (
+					<TranslationEntry entry={entry()} language={props.language} />
+				)}
+			</For>
+			{pagination.pagesCount() > 1 ? (
+				<Pagination
+					currentPage={pagination.currentPage()}
+					pagesCount={pagination.pagesCount()}
+					nextPage={pagination.nextPage}
+					previousPage={pagination.previousPage}
+					setPage={pagination.setPage}
 				/>
-			))}
-			{pagination.pagesCount > 1 ? <Pagination {...pagination} /> : null}
-		</>
+			) : null}
+		</Show>
 	);
 }

@@ -1,112 +1,126 @@
-import clsx from "clsx";
-import { useTranslation } from "react-i18next";
-import { type MetaFunction, useLoaderData } from "react-router";
+import { defineFileRoute } from "@solidjs/router/fs";
+import { createMemo, For } from "solid-js";
 import { Main } from "~/components/Main";
+import { useUser } from "~/features/auth/core/user";
 import { HowToLinkPopover } from "~/features/top-search/components/HowToLinkPopover";
-import { userCardEditPage } from "~/features/user-card/user-card-urls";
 import { type CustomFieldRenderProps, FormField } from "~/form/FormField";
 import { existingImage } from "~/form/image-field";
 import { SendouForm, useFormFieldContext } from "~/form/SendouForm";
+import { useMetaTags } from "~/hooks/useMetaTags";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParam } from "~/modules/search-params/hooks";
-import { metaTags } from "~/utils/remix";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import type { SendouRouteHandle } from "~/utils/route-handle";
+import type { NoArgsQueryData } from "~/utils/types";
 import { PRESET_COLORS } from "../../tier-list-maker/tier-list-maker-constants";
-import { action } from "../actions/user-card.edit.server";
-import { loader } from "../loaders/user-card.edit.server";
+import * as queries from "../api/user-card-edit-queries";
+import * as mutations from "../api/user-card-mutations";
+import { useUserCardsStore } from "../UserCardsProvider";
 import { updateUserCardSchema } from "../user-card-schemas";
 import { userCardEditSearchParams } from "../user-card-search-params";
 import { isValidUnverifiedXp } from "../user-card-utils";
 import styles from "./user-card.edit.module.css";
 
-export { action, loader };
+export const route = defineFileRoute("/user-card/edit", {
+	preload: () => void queries.userCardEditForm(),
+});
 
 export const handle: SendouRouteHandle = {
 	i18n: ["user"],
 };
 
-export const meta: MetaFunction = (args) => {
-	return metaTags({
-		title: "Edit user card",
-		location: args.location,
-	});
-};
+type UserCardEditFormData = NoArgsQueryData<typeof queries.userCardEditForm>;
 
 export default function UserCardEditPage() {
 	const { t } = useTranslation(["user"]);
-	const data = useLoaderData<typeof loader>();
+	const user = useUser();
+	const cards = useUserCardsStore();
+	const data = createMemo(() => queries.userCardEditForm());
 	const [returnTo] = useSearchParam(userCardEditSearchParams, "returnTo");
+
+	useMetaTags(() => ({ title: "Edit user card" }));
 
 	return (
 		<Main halfWidth>
-			<div className="stack md">
+			<div class="stack md">
 				<div>
-					<h2 className="text-lg">{t("user:card.edit.title")}</h2>
-					{!data.hasLinkedPlayer ? <HowToLinkPopover /> : null}
+					<h2 class="text-lg">{t("user:card.edit.title")}</h2>
+					{!data().hasLinkedPlayer ? <HowToLinkPopover /> : null}
 				</div>
 				<SendouForm
 					schema={updateUserCardSchema}
-					action={returnTo ? userCardEditPage({ returnTo }) : undefined}
-					defaultValues={defaultValues(data)}
+					mutation={mutations.updateUserCard}
+					defaultValues={{ ...defaultValues(data()), returnTo: returnTo() }}
+					onSuccess={() => {
+						const viewer = user();
+						if (viewer) cards.refresh(viewer.id);
+					}}
 				>
-					<CardEditFields />
+					<CardEditFields
+						isSupporter={data().isSupporter}
+						presentStats={data().presentStats}
+					/>
 				</SendouForm>
 			</div>
 		</Main>
 	);
 }
 
-function defaultValues(data: Awaited<ReturnType<typeof loader>>) {
-	const { card, extras } = data;
-	const banner = card.banner;
+function defaultValues(data: UserCardEditFormData) {
+	const banner = data.card.banner;
 	// a stored self-reported peak XP is only autofilled while it's still a valid (submittable) claim
 	const peakXp =
-		extras.unverifiedPeakXP &&
+		data.extras.unverifiedPeakXP &&
 		isValidUnverifiedXp({
-			unverified: extras.unverifiedPeakXP.overall,
+			unverified: data.extras.unverifiedPeakXP.overall,
 			verified: data.verifiedPeakXp,
 		})
-			? extras.unverifiedPeakXP
+			? data.extras.unverifiedPeakXP
 			: null;
 
 	return {
-		shortBio: card.shortBio ?? "",
+		shortBio: data.card.shortBio ?? "",
 		bannerType: banner.type,
 		bannerColor: banner.type === "COLOR" ? banner.hexCode : PRESET_COLORS[0],
 		bannerStageId: banner.type === "STAGE" ? banner.stageId : 1,
-		bannerImage: existingImage(extras.bannerImgId, extras.bannerImageUrl),
-		xpDivision: extras.xpDivision,
+		bannerImage: existingImage(
+			data.extras.bannerImgId,
+			data.extras.bannerImageUrl,
+		),
+		xpDivision: data.extras.xpDivision,
 		unverifiedXpPoints: peakXp?.overall,
-		hideXp: extras.hiddenCardStats.includes("XP"),
-		hideDiv: extras.hiddenCardStats.includes("DIV"),
+		hideXp: data.extras.hiddenCardStats.includes("XP"),
+		hideDiv: data.extras.hiddenCardStats.includes("DIV"),
 	};
 }
 
-function CardEditFields() {
+function CardEditFields(props: {
+	isSupporter: boolean;
+	presentStats: UserCardEditFormData["presentStats"];
+}) {
 	const { t } = useTranslation(["user"]);
-	const { isSupporter, presentStats } = useLoaderData<typeof loader>();
 	const { values } = useFormFieldContext();
 
-	const bannerType = values.bannerType as "COLOR" | "STAGE" | "URL";
+	const bannerType = () => values().bannerType as "COLOR" | "STAGE" | "URL";
 
 	return (
-		<div className="stack md">
+		<div class="stack md">
 			<FormField name="shortBio" />
 			<FormField name="bannerType" />
-			{bannerType === "COLOR" ? <BannerColorField /> : null}
-			{bannerType === "STAGE" ? <FormField name="bannerStageId" /> : null}
-			{bannerType === "URL" ? (
-				isSupporter ? (
+			{bannerType() === "COLOR" ? <BannerColorField /> : null}
+			{bannerType() === "STAGE" ? <FormField name="bannerStageId" /> : null}
+			{bannerType() === "URL" ? (
+				props.isSupporter ? (
 					<FormField name="bannerImage" />
 				) : (
-					<p className={styles.supporterOnly}>
+					<p class={styles.supporterOnly}>
 						{t("user:card.edit.supporterOnlyBanner")}
 					</p>
 				)
 			) : null}
 			<FormField name="xpDivision" />
 			<FormField name="unverifiedXpPoints" />
-			{presentStats.includes("XP") ? <FormField name="hideXp" /> : null}
-			{presentStats.includes("DIV") ? <FormField name="hideDiv" /> : null}
+			{props.presentStats.includes("XP") ? <FormField name="hideXp" /> : null}
+			{props.presentStats.includes("DIV") ? <FormField name="hideDiv" /> : null}
 		</div>
 	);
 }
@@ -116,25 +130,27 @@ function BannerColorField() {
 
 	return (
 		<FormField name="bannerColor">
-			{({ value, onChange }: CustomFieldRenderProps) => (
+			{(fieldProps: CustomFieldRenderProps) => (
 				<fieldset>
-					<legend className={styles.swatchesLegend}>
+					<legend class={styles.swatchesLegend}>
 						{t("user:card.edit.bannerColor")}
 					</legend>
-					<div className={styles.swatches}>
-						{PRESET_COLORS.map((color) => (
-							<button
-								key={color}
-								type="button"
-								className={clsx(styles.swatch, {
-									[styles.swatchSelected]: value === color,
-								})}
-								style={{ backgroundColor: color }}
-								onClick={() => onChange(color)}
-								aria-label={color}
-								aria-pressed={value === color}
-							/>
-						))}
+					<div class={styles.swatches}>
+						<For each={PRESET_COLORS}>
+							{(color) => (
+								<button
+									type="button"
+									class={[
+										styles.swatch,
+										{ [styles.swatchSelected]: fieldProps.value === color },
+									]}
+									style={{ "background-color": color }}
+									onClick={() => fieldProps.onChange(color)}
+									aria-label={color}
+									aria-pressed={fieldProps.value === color ? "true" : "false"}
+								/>
+							)}
+						</For>
 					</div>
 				</fieldset>
 			)}

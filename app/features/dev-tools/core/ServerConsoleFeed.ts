@@ -1,5 +1,5 @@
 import { DEV_SERVER_CONSOLE_URL } from "../dev-tools-urls";
-import type { DevServerConsoleLoaderData } from "../routes/dev.server-console";
+import type { DevServerConsoleResponse } from "../routes/dev.server-console";
 import { postDev } from "./dev-api";
 import type { ServerConsoleEntry } from "./ServerConsole.server";
 
@@ -28,7 +28,7 @@ export function getSnapshot() {
 	return entries;
 }
 
-/** For `useSyncExternalStore`. Returns an unsubscribe function. */
+/** For `useExternalStore`. Returns an unsubscribe function. */
 export function subscribe(listener: () => void) {
 	listeners.add(listener);
 	return () => {
@@ -43,7 +43,7 @@ export async function clear() {
 }
 
 async function poll() {
-	let data: DevServerConsoleLoaderData;
+	let data: DevServerConsoleResponse;
 	try {
 		const response = await fetch(DEV_SERVER_CONSOLE_URL);
 		if (!response.ok) return;

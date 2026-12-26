@@ -24,7 +24,7 @@ import * as TournamentTeamRepository from "~/features/tournament/TournamentTeamR
 import * as TournamentMatchRepository from "~/features/tournament-match/TournamentMatchRepository.server";
 import { requirePermission } from "~/modules/permissions/guards.server";
 import { databaseTimestampNow } from "~/utils/dates";
-import { notFound, notFoundIfNullish } from "~/utils/remix.server";
+import { notFound, notFoundIfNullish } from "~/utils/http-errors.server";
 import {
 	lobbyPage,
 	SENDOUQ_LOOKING_PAGE,

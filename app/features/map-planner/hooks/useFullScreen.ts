@@ -1,25 +1,23 @@
-import * as React from "react";
+import { onSettled } from "solid-js";
+import { useExternalStore } from "~/hooks/useExternalStore";
 import { logger } from "~/utils/logger";
 
 /**
  * Full screen through the Fullscreen API, left when the planner goes away. It is the whole page
  * that goes full screen (the planner already covers it), so everything drawn over the planner
  * outside of it, like the token dragged from the weapon picker, stays visible.
- * `isSupported` is `false` where the API is missing, e.g. on iPhones.
+ * `isSupported` is `false` where the API is missing, e.g. on iPhones. `isFullScreen` is an accessor.
  */
 export function useFullScreen() {
-	const isFullScreen = React.useSyncExternalStore(
+	const isFullScreen = useExternalStore(
 		subscribe,
 		() => document.fullscreenElement !== null,
 		() => false,
 	);
 
-	React.useEffect(
-		() => () => {
-			if (document.fullscreenElement) exit();
-		},
-		[],
-	);
+	onSettled(() => () => {
+		if (document.fullscreenElement) exit();
+	});
 
 	return {
 		isSupported: typeof document !== "undefined" && document.fullscreenEnabled,

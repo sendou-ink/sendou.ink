@@ -1,6 +1,4 @@
-import clsx from "clsx";
-import { Check, CircleAlert, LogOut, Star } from "lucide-react";
-import * as React from "react";
+import { createSignal, onSettled, Show } from "solid-js";
 import { Alert } from "~/components/Alert";
 import { SendouButton } from "~/components/elements/Button";
 import {
@@ -8,6 +6,7 @@ import {
 	SendouChipRadioGroup,
 } from "~/components/elements/ChipRadio";
 import { SendouSwitch } from "~/components/elements/Switch";
+import { Check, CircleAlert, LogOut, Star } from "~/components/icons/lucide";
 import { Table } from "~/components/Table";
 import styles from "./ColorsShowcase.module.css";
 import { Annotated, DocSection, type Note, TokenName } from "./TokenDocs";
@@ -364,27 +363,25 @@ const REFERENCE = [
 	},
 ] as const;
 
-/** Live documentation of the color tokens of `app/styles/vars.css`, a page of the components showcase. */
 export function ColorsShowcase() {
-	const [scheme, setScheme] = React.useState<Scheme>("current");
+	const [scheme, setScheme] = createSignal<Scheme>("current");
 
 	return (
-		<div className="stack lg">
-			<p className="text-lighter">
+		<div class="stack lg">
+			<p class="text-lighter">
 				Live documentation of the color tokens in{" "}
 				<code>app/styles/vars.css</code>. Every example below is rendered with
 				the real tokens. Hover a note to highlight what it points at.
 			</p>
 
-			<div className="stack horizontal sm items-center">
-				<span className="text-sm text-lighter">Preview in</span>
+			<div class="stack horizontal sm items-center">
+				<span class="text-sm text-lighter">Preview in</span>
 				<SendouChipRadioGroup>
 					{(["current", "light", "dark"] as const).map((option) => (
 						<SendouChipRadio
-							key={option}
 							name="scheme"
 							value={option}
-							checked={scheme === option}
+							checked={scheme() === option}
 							onChange={() => setScheme(option)}
 						>
 							{option === "current" ? "Current scheme" : option}
@@ -393,20 +390,24 @@ export function ColorsShowcase() {
 				</SendouChipRadioGroup>
 			</div>
 
-			<div
-				key={scheme}
-				data-theme={scheme === "current" ? undefined : scheme}
-				className={clsx(styles.preview, "stack xl")}
-			>
-				<OverviewSection />
-				<NeutralSection />
-				<AccentSection />
-				<SecondSection />
-				<StatusSection />
-				<PairingsSection />
-				<ReplacementsSection />
-				<ReferenceSection />
-			</div>
+			{/* a new scheme remounts the preview so every contrast is measured again */}
+			<Show when={scheme()} keyed>
+				{(currentScheme) => (
+					<div
+						data-theme={currentScheme === "current" ? undefined : currentScheme}
+						class={[styles.preview, "stack xl"]}
+					>
+						<OverviewSection />
+						<NeutralSection />
+						<AccentSection />
+						<SecondSection />
+						<StatusSection />
+						<PairingsSection />
+						<ReplacementsSection />
+						<ReferenceSection />
+					</div>
+				)}
+			</Show>
 		</div>
 	);
 }
@@ -414,7 +415,7 @@ export function ColorsShowcase() {
 function OverviewSection() {
 	return (
 		<DocSection title="The four kinds">
-			<div className="stack md">
+			<div class="stack md">
 				<p>
 					Accent and secondary colors are consumed through four kinds of token.
 					Pick the surface or fill first, then the foreground that belongs to
@@ -431,7 +432,7 @@ function OverviewSection() {
 					</thead>
 					<tbody>
 						{FAMILIES.map((family) => (
-							<tr key={family.pattern}>
+							<tr>
 								<td>
 									<code>{family.pattern}</code>
 								</td>
@@ -442,21 +443,21 @@ function OverviewSection() {
 					</tbody>
 				</Table>
 				<Annotated notes={OVERVIEW_NOTES}>
-					<div className={clsx(styles.mockCard, "stack md")}>
-						<div className="stack horizontal sm items-center justify-between">
-							<span className={styles.mockTitle}>In The Zone 42</span>
-							<span data-note="bg" className={styles.mockAccentChip}>
+					<div class={[styles.mockCard, "stack md"]}>
+						<div class="stack horizontal sm items-center justify-between">
+							<span class={styles.mockTitle}>In The Zone 42</span>
+							<span data-note="bg" class={styles.mockAccentChip}>
 								<Check size={14} /> Registered
 							</span>
 						</div>
-						<span className={styles.mockMeta}>Saturday 20:00 · 48 teams</span>
-						<div className="stack horizontal sm">
-							<span data-note="fg" className={styles.noteTarget}>
+						<span class={styles.mockMeta}>Saturday 20:00 · 48 teams</span>
+						<div class="stack horizontal sm">
+							<span data-note="fg" class={styles.noteTarget}>
 								<SendouButton variant="outlined" icon={<LogOut />}>
 									Leave
 								</SendouButton>
 							</span>
-							<span data-note="fill" className={styles.noteTarget}>
+							<span data-note="fill" class={styles.noteTarget}>
 								<SendouButton>
 									<span data-note="fg-on">Check in</span>
 								</SendouButton>
@@ -473,21 +474,21 @@ function NeutralSection() {
 	return (
 		<DocSection title="Neutral surfaces and text">
 			<Annotated notes={NEUTRAL_NOTES} stageNote="page">
-				<div data-note="card" className={clsx(styles.mockCard, "stack md")}>
-					<div className="stack xs">
-						<span data-note="title" className={styles.mockTitle}>
+				<div data-note="card" class={[styles.mockCard, "stack md"]}>
+					<div class="stack xs">
+						<span data-note="title" class={styles.mockTitle}>
 							Swim or Sink #17
 						</span>
-						<span data-note="meta" className={styles.mockMeta}>
+						<span data-note="meta" class={styles.mockMeta}>
 							Starts in 2 hours · 32 teams
 						</span>
 					</div>
-					<hr data-note="divider" className={styles.mockDivider} />
-					<div className="stack horizontal sm">
-						<span data-note="chip" className={styles.mockNeutralChip}>
+					<hr data-note="divider" class={styles.mockDivider} />
+					<div class="stack horizontal sm">
+						<span data-note="chip" class={styles.mockNeutralChip}>
 							Splat Zones
 						</span>
-						<span className={styles.mockNeutralChip}>Tower Control</span>
+						<span class={styles.mockNeutralChip}>Tower Control</span>
 					</div>
 				</div>
 			</Annotated>
@@ -499,40 +500,40 @@ function AccentSection() {
 	return (
 		<DocSection title="Accent">
 			<Annotated notes={ACCENT_NOTES}>
-				<div className={clsx(styles.mockCard, "stack md")}>
-					<div className={styles.mockTabs}>
-						<span data-note="tab" className={styles.mockTab} data-active>
+				<div class={[styles.mockCard, "stack md"]}>
+					<div class={styles.mockTabs}>
+						<span data-note="tab" class={styles.mockTab} data-active="true">
 							Standings
 						</span>
-						<span className={styles.mockTab}>Bracket</span>
-						<span className={styles.mockTab}>Teams</span>
+						<span class={styles.mockTab}>Bracket</span>
+						<span class={styles.mockTab}>Teams</span>
 					</div>
-					<div className="stack xs">
-						<div className={styles.mockRow}>
+					<div class="stack xs">
+						<div class={styles.mockRow}>
 							<span>Olive Branch</span>
 							<span>3-1</span>
 						</div>
-						<div data-note="highlight" className={styles.mockRowHighlighted}>
+						<div data-note="highlight" class={styles.mockRowHighlighted}>
 							<span>Your team</span>
 							<span>2-2</span>
 						</div>
-						<div className={styles.mockRow}>
+						<div class={styles.mockRow}>
 							<span>Inkling Squad</span>
 							<span>1-3</span>
 						</div>
 					</div>
-					<span data-note="link" className={styles.mockLink}>
+					<span data-note="link" class={styles.mockLink}>
 						View full standings
 					</span>
-					<div className="stack horizontal md items-center flex-wrap">
-						<span data-note="button" className={styles.noteTarget}>
+					<div class="stack horizontal md items-center flex-wrap">
+						<span data-note="button" class={styles.noteTarget}>
 							<SendouButton>Report score</SendouButton>
 						</span>
-						<span data-note="switch" className={styles.noteTarget}>
+						<span data-note="switch" class={styles.noteTarget}>
 							<SendouSwitch defaultSelected>Notify me</SendouSwitch>
 						</span>
 					</div>
-					<span data-note="focus" className={styles.mockFocused}>
+					<span data-note="focus" class={styles.mockFocused}>
 						Focused element
 					</span>
 				</div>
@@ -545,19 +546,19 @@ function SecondSection() {
 	return (
 		<DocSection title="Secondary">
 			<Annotated notes={SECOND_NOTES}>
-				<div className={clsx(styles.mockCard, "stack md")}>
-					<div className="stack horizontal sm items-center">
-						<span className={styles.mockTitle}>Season stats</span>
-						<span data-note="badge" className={styles.mockSecondBadge}>
+				<div class={[styles.mockCard, "stack md"]}>
+					<div class="stack horizontal sm items-center">
+						<span class={styles.mockTitle}>Season stats</span>
+						<span data-note="badge" class={styles.mockSecondBadge}>
 							NEW
 						</span>
 					</div>
-					<div className={styles.mockStat}>
-						<span className={styles.mockMeta}>Win rate</span>
-						<div className={styles.mockTrack}>
+					<div class={styles.mockStat}>
+						<span class={styles.mockMeta}>Win rate</span>
+						<div class={styles.mockTrack}>
 							<div
 								data-note="bar"
-								className={styles.mockBar}
+								class={styles.mockBar}
 								style={{ width: "64%" }}
 							/>
 						</div>
@@ -565,11 +566,11 @@ function SecondSection() {
 					</div>
 					<span
 						data-note="icon"
-						className={clsx(styles.mockIconText, "text-theme-secondary")}
+						class={[styles.mockIconText, "text-theme-secondary"]}
 					>
 						<Star size={16} /> Top 500
 					</span>
-					<div data-note="tint" className={styles.mockSecondTint}>
+					<div data-note="tint" class={styles.mockSecondTint}>
 						Season 8 ends in 3 days
 					</div>
 				</div>
@@ -582,20 +583,20 @@ function StatusSection() {
 	return (
 		<DocSection title="Status">
 			<Annotated notes={STATUS_NOTES}>
-				<div className={clsx(styles.mockCard, "stack md")}>
+				<div class={[styles.mockCard, "stack md"]}>
 					<div data-note="alert">
 						<Alert>Check-in opens in 30 minutes</Alert>
 					</div>
 					<Alert variation="WARNING">Your roster is not full</Alert>
 					<Alert variation="SUCCESS">Registration complete</Alert>
 					<Alert variation="ERROR">Match reported incorrectly</Alert>
-					<div className="stack horizontal sm">
-						<span data-note="success" className={styles.noteTarget}>
+					<div class="stack horizontal sm">
+						<span data-note="success" class={styles.noteTarget}>
 							<SendouButton variant="success">Confirm</SendouButton>
 						</span>
 						<SendouButton variant="destructive">Delete</SendouButton>
 					</div>
-					<div data-note="error-border" className={styles.mockErrorInput}>
+					<div data-note="error-border" class={styles.mockErrorInput}>
 						<span>abc</span>
 						<CircleAlert size={18} />
 					</div>
@@ -608,16 +609,16 @@ function StatusSection() {
 function PairingsSection() {
 	return (
 		<DocSection title="Pairings">
-			<div className="stack md">
+			<div class="stack md">
 				<p>
 					Contrast ratios are measured live for the current preview. A
 					&quot;don&apos;t&quot; can pass here and still fail for another scheme
 					or custom theme, which is why the pairing matters and not the number
 					you happen to see.
 				</p>
-				<div className={styles.pairings}>
+				<div class={styles.pairings}>
 					{PAIRINGS.map((pairing) => (
-						<ContrastSample key={`${pairing.fg}-${pairing.bg}`} {...pairing} />
+						<ContrastSample {...pairing} />
 					))}
 				</div>
 			</div>
@@ -628,7 +629,7 @@ function PairingsSection() {
 function ReplacementsSection() {
 	return (
 		<DocSection title="Don't consume directly">
-			<div className="stack md">
+			<div class="stack md">
 				<p>
 					These are the building blocks behind the tokens above. They change
 					meaning between light and dark mode and custom themes can push them to
@@ -643,11 +644,9 @@ function ReplacementsSection() {
 					</thead>
 					<tbody>
 						{REPLACEMENTS.map((replacement) => (
-							<tr key={replacement.legacy}>
+							<tr>
 								<td>
-									<code className={styles.strikethrough}>
-										{replacement.legacy}
-									</code>
+									<code class={styles.strikethrough}>{replacement.legacy}</code>
 								</td>
 								<td>{replacement.use}</td>
 							</tr>
@@ -671,11 +670,11 @@ function ReferenceSection() {
 				</thead>
 				<tbody>
 					{REFERENCE.map((row) => (
-						<tr key={row.tokens.join()}>
+						<tr>
 							<td>
-								<div className="stack xs">
+								<div class="stack xs">
 									{row.tokens.map((token) => (
-										<TokenName key={token} token={token} />
+										<TokenName token={token} />
 									))}
 								</div>
 							</td>
@@ -688,64 +687,60 @@ function ReferenceSection() {
 	);
 }
 
-function ContrastSample({
-	fg,
-	bg,
-	verdict,
-	why,
-}: {
+function ContrastSample(props: {
 	fg: string;
 	bg: string;
 	verdict: "do" | "dont";
 	why: string;
 }) {
-	const sampleRef = React.useRef<HTMLDivElement>(null);
-	const [ratio, setRatio] = React.useState<number | null>(null);
+	let sample!: HTMLDivElement;
+	const [ratio, setRatio] = createSignal<number | null>(null);
 
-	React.useLayoutEffect(() => {
-		if (!sampleRef.current) return;
-
-		const style = getComputedStyle(sampleRef.current);
+	onSettled(() => {
+		const style = getComputedStyle(sample);
 		setRatio(contrastRatio(style.color, style.backgroundColor));
-	}, []);
+	});
 
 	return (
-		<div className={styles.pairing} data-verdict={verdict}>
+		<div class={styles.pairing} data-verdict={props.verdict}>
 			<div
-				ref={sampleRef}
-				className={styles.pairingSample}
-				style={{ color: `var(${fg})`, backgroundColor: `var(${bg})` }}
+				ref={sample}
+				class={styles.pairingSample}
+				style={{
+					color: `var(${props.fg})`,
+					"background-color": `var(${props.bg})`,
+				}}
 			>
 				Aa Check in
 			</div>
-			<div className="stack xs">
-				<div className="stack horizontal sm items-center justify-between">
-					<span className={styles.verdict} data-verdict={verdict}>
-						{verdict === "do" ? "Do" : "Don't"}
+			<div class="stack xs">
+				<div class="stack horizontal sm items-center justify-between">
+					<span class={styles.verdict} data-verdict={props.verdict}>
+						{props.verdict === "do" ? "Do" : "Don't"}
 					</span>
-					{ratio !== null ? <ContrastBadge ratio={ratio} /> : null}
+					{ratio() !== null ? <ContrastBadge ratio={ratio()!} /> : null}
 				</div>
-				<TokenName token={fg} />
-				<span className="text-xs text-lighter">on</span>
-				<TokenName token={bg} />
-				<span className="text-xs text-lighter">{why}</span>
+				<TokenName token={props.fg} />
+				<span class="text-xs text-lighter">on</span>
+				<TokenName token={props.bg} />
+				<span class="text-xs text-lighter">{props.why}</span>
 			</div>
 		</div>
 	);
 }
 
-function ContrastBadge({ ratio }: { ratio: number }) {
-	const level =
-		ratio >= MIN_AA_CONTRAST
+function ContrastBadge(props: { ratio: number }) {
+	const level = () =>
+		props.ratio >= MIN_AA_CONTRAST
 			? "pass"
-			: ratio >= MIN_LARGE_TEXT_CONTRAST
+			: props.ratio >= MIN_LARGE_TEXT_CONTRAST
 				? "large"
 				: "fail";
 
 	return (
-		<span className={styles.contrastBadge} data-level={level}>
-			{ratio.toFixed(1)}:1{" "}
-			{level === "pass" ? "AA" : level === "large" ? "AA large" : "fail"}
+		<span class={styles.contrastBadge} data-level={level()}>
+			{props.ratio.toFixed(1)}:1{" "}
+			{level() === "pass" ? "AA" : level() === "large" ? "AA large" : "fail"}
 		</span>
 	);
 }

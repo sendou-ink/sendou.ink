@@ -1,44 +1,45 @@
-import { useTranslation } from "react-i18next";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import styles from "./ComparisonBar.module.css";
 
 /** Bar filled up to the weapon's value with a marker at all weapons' value, both given as a percentage of the bar. */
-export function ComparisonBar({
-	value,
-	comparisonValue,
-	label,
-	size = "medium",
-}: {
+export function ComparisonBar(props: {
 	value: number;
 	comparisonValue: number;
 	label: string;
 	size?: "small" | "medium";
 }) {
 	return (
-		<div role="img" aria-label={label} className={styles.bar} data-size={size}>
+		<div
+			role="img"
+			aria-label={props.label}
+			class={styles.bar}
+			data-size={props.size ?? "medium"}
+		>
 			<div
-				className={styles.fill}
-				style={{ width: `${Math.min(value, 100)}%` }}
+				class={styles.fill}
+				style={{ width: `${Math.min(props.value, 100)}%` }}
 			/>
 			<div
-				className={styles.marker}
-				style={{ insetInlineStart: `${Math.min(comparisonValue, 100)}%` }}
+				class={styles.marker}
+				style={{
+					"inset-inline-start": `${Math.min(props.comparisonValue, 100)}%`,
+				}}
 			/>
 		</div>
 	);
 }
 
-/** Explains the colors of `<ComparisonBar />`. */
-export function ComparisonBarLegend({ weaponName }: { weaponName: string }) {
+export function ComparisonBarLegend(props: { weaponName: string }) {
 	const { t } = useTranslation(["builds"]);
 
 	return (
-		<div className="stack horizontal md flex-wrap text-xs text-lighter">
-			<span className="stack horizontal xs items-center">
-				<span className={styles.fillSwatch} />
-				{weaponName}
+		<div class="stack horizontal md flex-wrap text-xs text-lighter">
+			<span class="stack horizontal xs items-center">
+				<span class={styles.fillSwatch} />
+				{props.weaponName}
 			</span>
-			<span className="stack horizontal xs items-center">
-				<span className={styles.markerSwatch} />
+			<span class="stack horizontal xs items-center">
+				<span class={styles.markerSwatch} />
 				{t("builds:stats.allWeapons")}
 			</span>
 		</div>

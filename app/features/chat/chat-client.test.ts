@@ -3,7 +3,7 @@ import type { ServerEvent } from "~/features/events/events-types";
 import {
 	type ChatClient,
 	createChatClient,
-	snapshotFromLoaderData,
+	snapshotFromQueryData,
 } from "./chat-client";
 import type {
 	ChatMessageAuthor,
@@ -62,7 +62,6 @@ function message(
 	};
 }
 
-/** A route's room as its loader serves it, with the history an opening room brings along. */
 function routeRoom(
 	listItem: ChatRoomListItem,
 	messages: ChatMessageWithAuthor[] | null = null,
@@ -789,6 +788,50 @@ describe("createChatClient", () => {
 		expect(client.getSnapshot().messagesByRoomId.get(50)).toHaveLength(2);
 	});
 
+	test("coming back to an observed room's route refetches the history its cached query predates", async () => {
+		const observed = room({ id: 50 });
+		const cachedRouteRooms = [
+			routeRoom(observed, [message({ id: 1, roomId: 50 })]),
+		];
+		const harness = createHarness({
+			messages: [
+				message({ id: 1, roomId: 50 }),
+				message({ id: 2, roomId: 50 }),
+			],
+		});
+		const client = await startedClient(harness);
+
+		client.applyRouteRooms(cachedRouteRooms);
+		client.applyRouteRooms(cachedRouteRooms);
+		await flush();
+		expect(harness.fetchMessages).not.toHaveBeenCalled();
+
+		client.applyRouteRooms([]);
+		client.applyRouteRooms(cachedRouteRooms);
+		await flush();
+
+		expect(harness.fetchMessages).toHaveBeenCalledTimes(1);
+		expect(
+			client
+				.getSnapshot()
+				.messagesByRoomId.get(50)
+				?.map((m) => m.id),
+		).toEqual([1, 2]);
+	});
+
+	test("coming back to the route of a room of the user's own trusts the held history", async () => {
+		const harness = createHarness();
+		const client = await startedClient(harness);
+		const routeRooms = [routeRoom(room(), [message({ id: 1 })])];
+
+		client.applyRouteRooms(routeRooms);
+		client.applyRouteRooms([]);
+		client.applyRouteRooms(routeRooms);
+		await flush();
+
+		expect(harness.fetchMessages).not.toHaveBeenCalled();
+	});
+
 	test("an observed room the user's list later carries is superseded by the list version", async () => {
 		const observed = room({ id: 50 });
 		const harness = createHarness();
@@ -807,7 +850,7 @@ describe("createChatClient", () => {
 		expect(client.getSnapshot().observedRoomIds.size).toBe(0);
 	});
 
-	test("start does not fetch a room list a loader already supplied", async () => {
+	test("start does not fetch a room list a query already supplied", async () => {
 		const harness = createHarness();
 		harness.client.applyRoomList([room({ id: 1, unreadCount: 2 })]);
 
@@ -1079,9 +1122,9 @@ describe("createChatClient", () => {
 	});
 });
 
-describe("snapshotFromLoaderData", () => {
-	test("holds the loader data the way the live client will", () => {
-		const snapshot = snapshotFromLoaderData(
+describe("snapshotFromQueryData", () => {
+	test("holds the query data the way the live client will", () => {
+		const snapshot = snapshotFromQueryData(
 			[room({ id: 1, unreadCount: 2 })],
 			[
 				routeRoom(room({ id: 1, unreadCount: 0 }), [message({ id: 1 })]),

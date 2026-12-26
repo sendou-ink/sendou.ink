@@ -1,5 +1,4 @@
-import * as React from "react";
-import { useTranslation } from "react-i18next";
+import { createEffect, createSignal, onSettled, Show } from "solid-js";
 import { toastQueue } from "~/components/elements/Toast";
 import { useUser } from "~/features/auth/core/user";
 import {
@@ -8,7 +7,8 @@ import {
 	type NoteTexts,
 	useMapNoteSaving,
 } from "~/features/map-notes/components/NotePanel";
-import { useLatestRef } from "~/hooks/useLatestRef";
+import { useTranslation } from "~/modules/i18n/useTranslation";
+import type { StageId } from "~/modules/in-game-lists/types";
 import * as PersistedState from "~/modules/persisted-state/persisted-state";
 import { useSearchParamsTyped } from "~/modules/search-params/hooks";
 import type { SearchParamsValues } from "~/modules/search-params/search-params";
@@ -46,40 +46,37 @@ const LINK_ERROR_KEYS = {
 	unsupportedVersion: "plans:newerVersion",
 } as const;
 
-export function MapPlanner({
-	noteTeams,
-}: {
-	/** Teams the viewer can share a map note with. */
-	noteTeams: NoteTeam[];
-}) {
+export function MapPlanner(props: { noteTeams: NoteTeam[] }) {
 	const { t } = useTranslation(["plans", "common"]);
 	const user = useUser();
-	const [linkParams, setLinkParams] = useSearchParamsTyped(plansSearchParams);
-	const [opened] = React.useState(() => openPlan(linkParams));
-	const editor = opened.editor;
-	const [selection] = React.useState(() => PlanSelection.create());
-	const [tools] = React.useState(() => PlanTools.create());
-	const { stageId } = useDerived(() => PlanChrome.map(editor));
-	const hasBlankTab = useDerived(() => PlanChrome.tabs(editor)).some(
-		(tab) => tab.stageId === null,
+	const [, setLinkParams] = useSearchParamsTyped(plansSearchParams);
+	// the link is read once, as the planner opens, and then removed from the URL
+	const opened = openPlan(
+		plansSearchParams.parse(new URLSearchParams(window.location.search)),
 	);
-	const [renamingTabId, setRenamingTabId] = React.useState<string | null>(null);
+	const editor = opened.editor;
+	const selection = PlanSelection.create();
+	const tools = PlanTools.create();
+	const map = useDerived(() => PlanChrome.map(editor));
+	const tabs = useDerived(() => PlanChrome.tabs(editor));
+	const hasBlankTab = () => tabs().some((tab) => tab.stageId === null);
+	const [renamingTabId, setRenamingTabId] = createSignal<string | null>(null);
 	/** `false` while a fresh plan's stage picker hasn't been closed yet, by picking or dismissing it. */
-	const [isStarted, setIsStarted] = React.useState(opened.isStarted);
-	const [isStagePickerOpen, setIsStagePickerOpen] = React.useState(
+	const [isStarted, setIsStarted] = createSignal(opened.isStarted);
+	const [isStagePickerOpen, setIsStagePickerOpen] = createSignal(
 		!opened.isStarted,
 	);
 	const changeStagePickerOpen = (isOpen: boolean) => {
 		setIsStagePickerOpen(isOpen);
 		if (!isOpen) setIsStarted(true);
 	};
-	const [isHotkeySheetOpen, setIsHotkeySheetOpen] = React.useState(false);
-	const [areCalloutsShown, setAreCalloutsShown] = React.useState(false);
+	const [isHotkeySheetOpen, setIsHotkeySheetOpen] = createSignal(false);
+	const [areCalloutsShown, setAreCalloutsShown] = createSignal(false);
 	const [rainmakerCountTeam, setRainmakerCountTeam] =
-		React.useState<PlanDocument.TeamIndex | null>(null);
-	const [areClamSpawnsShown, setAreClamSpawnsShown] = React.useState(false);
-	const [isNoteMode, setIsNoteMode] = React.useState(false);
-	const [noteTexts, setNoteTexts] = React.useState<NoteTexts>({});
+		createSignal<PlanDocument.TeamIndex | null>(null);
+	const [areClamSpawnsShown, setAreClamSpawnsShown] = createSignal(false);
+	const [isNoteMode, setIsNoteMode] = createSignal(false);
+	const [noteTexts, setNoteTexts] = createSignal<NoteTexts>({});
 	const noteSaving = useMapNoteSaving({
 		editor,
 		onSaved: () => {
@@ -89,23 +86,22 @@ export function MapPlanner({
 	});
 	const fullScreen = useFullScreen();
 	const [pickerSlot, setPickerSlot] =
-		React.useState<PlanDocument.SlotIndex | null>(null);
-	const [contextMenu, setContextMenu] = React.useState<{
+		createSignal<PlanDocument.SlotIndex | null>(null);
+	const [contextMenu, setContextMenu] = createSignal<{
 		target: PlanContextMenuTarget;
 		clientPoint: PlanDocument.Point;
 	} | null>(null);
-	const canvasRef = React.useRef<PlanCanvas.PlanCanvas | null>(null);
-	const containerRef = React.useRef<HTMLDivElement>(null);
-	const labelInputsRef = React.useRef(
-		new Map<PlanDocument.SlotIndex, HTMLInputElement>(),
-	);
+	const [canvas, setCanvas] = createSignal<PlanCanvas.PlanCanvas | null>(null);
+	let container!: HTMLDivElement;
+	const labelInputs = new Map<PlanDocument.SlotIndex, HTMLInputElement>();
 	const fileActions = usePlanFileActions({
 		editor,
 		exportImage: () => {
-			if (!canvasRef.current) {
+			const shown = canvas();
+			if (!shown) {
 				return Promise.reject(new Error("No canvas to export"));
 			}
-			return canvasRef.current.exportImage();
+			return shown.exportImage();
 		},
 		onPlanOpened: () => {
 			selection.set(null);
@@ -118,18 +114,18 @@ export function MapPlanner({
 		editor.apply(PlanCommands.placePlayer(editor.getDocument(), slot));
 		selection.set({ type: "player", slot });
 		const position = editor.getDocument().slots[slot]?.position;
-		if (position) canvasRef.current?.centerOn(position);
+		if (position) canvas()?.centerOn(position);
 	};
 
 	const runHotkey = (command: PlanHotkeys.HotkeyCommand) => {
 		if (PlanHotkeys.runOnPlan(command, { editor, selection, tools })) return;
 
-		const canvas = canvasRef.current;
+		const shownCanvas = canvas();
 		const selected = selection.get();
 		const selectedSlot = PlanSelection.selectedSlot(selected);
 		switch (command.type) {
 			case "escape":
-				if (canvas?.cancelGesture()) return;
+				if (shownCanvas?.cancelGesture()) return;
 				if (selected) {
 					selection.set(null);
 				} else {
@@ -151,9 +147,7 @@ export function MapPlanner({
 				return;
 			case "editLabel": {
 				const input =
-					selectedSlot === null
-						? null
-						: labelInputsRef.current.get(selectedSlot);
+					selectedSlot === null ? null : labelInputs.get(selectedSlot);
 				input?.focus();
 				input?.select();
 				return;
@@ -164,7 +158,7 @@ export function MapPlanner({
 					.getDocument()
 					.drawings.find((candidate) => candidate.id === ids[0]);
 				if (ids.length === 1 && drawing?.type === "text") {
-					canvas?.editText(drawing.id);
+					shownCanvas?.editText(drawing.id);
 				}
 				return;
 			}
@@ -172,22 +166,22 @@ export function MapPlanner({
 				setRenamingTabId(editor.getActiveTabId());
 				return;
 			case "stagePicker":
-				changeStagePickerOpen(!isStagePickerOpen);
+				changeStagePickerOpen(!isStagePickerOpen());
 				return;
 			case "fitView":
-				canvas?.fitView();
+				shownCanvas?.fitView();
 				return;
 			case "fullScreen":
 				if (fullScreen.isSupported) fullScreen.toggle();
 				return;
 			case "callouts":
-				setAreCalloutsShown(!areCalloutsShown);
+				setAreCalloutsShown(!areCalloutsShown());
 				return;
 			case "copyLink":
 				fileActions.copyLink();
 				return;
 			case "downloadImage":
-				fileActions.downloadImage();
+				void fileActions.downloadImage();
 				return;
 			case "downloadFile":
 				fileActions.downloadFile();
@@ -197,52 +191,45 @@ export function MapPlanner({
 				return;
 		}
 	};
-	const runHotkeyRef = useLatestRef(runHotkey);
 
-	React.useEffect(() => {
-		if (!containerRef.current) return;
-
-		const canvas = PlanCanvas.create({
-			container: containerRef.current,
+	onSettled(() => {
+		const created = PlanCanvas.create({
+			container,
 			editor,
 			selection,
 			tools,
 			onContextMenu: (target, clientPoint) =>
 				setContextMenu({ target, clientPoint }),
 		});
-		canvasRef.current = canvas;
+		setCanvas(() => created);
 
-		return () => {
-			canvas.destroy();
-			canvasRef.current = null;
-		};
-	}, [editor, selection, tools]);
+		return () => created.destroy();
+	});
 
-	React.useEffect(() => {
-		canvasRef.current?.setCalloutsShown(areCalloutsShown);
-	}, [areCalloutsShown]);
-
-	React.useEffect(() => {
-		canvasRef.current?.setRainmakerCountTeam(rainmakerCountTeam);
-	}, [rainmakerCountTeam]);
-
-	React.useEffect(() => {
-		canvasRef.current?.setClamSpawnsShown(areClamSpawnsShown);
-	}, [areClamSpawnsShown]);
-
-	React.useEffect(
-		() =>
-			Hotkeys.listen({
-				selection,
-				onCommand: (command) => runHotkeyRef.current(command),
-			}),
-		[selection, runHotkeyRef],
+	createEffect(
+		() => [canvas(), areCalloutsShown()] as const,
+		([shownCanvas, shown]) => shownCanvas?.setCalloutsShown(shown),
 	);
 
-	const linkHandledRef = React.useRef(false);
-	React.useEffect(() => {
-		if (linkHandledRef.current || !opened.isFromLink) return;
-		linkHandledRef.current = true;
+	createEffect(
+		() => [canvas(), rainmakerCountTeam()] as const,
+		([shownCanvas, team]) => shownCanvas?.setRainmakerCountTeam(team),
+	);
+
+	createEffect(
+		() => [canvas(), areClamSpawnsShown()] as const,
+		([shownCanvas, shown]) => shownCanvas?.setClamSpawnsShown(shown),
+	);
+
+	onSettled(() =>
+		Hotkeys.listen({
+			selection,
+			onCommand: (command) => runHotkey(command),
+		}),
+	);
+
+	onSettled(() => {
+		if (!opened.isFromLink) return;
 
 		setLinkParams({ plan: null, stage: null, mode: null });
 		if (opened.linkError) {
@@ -251,26 +238,27 @@ export function MapPlanner({
 				variant: "error",
 			});
 		}
-	}, [opened, setLinkParams, t]);
+	});
 
-	React.useEffect(() => {
-		if (!isStarted) return;
+	createEffect(isStarted, (started) => {
+		if (!started) return;
 
 		return startAutosave(editor);
-	}, [editor, isStarted]);
-	const isNoteShown = isNoteMode && !hasBlankTab;
+	});
+
+	const isNoteShown = () => isNoteMode() && !hasBlankTab();
 
 	return (
 		<PlannerFrame
 			onDragStart={(event) => {
-				if (!isTextField(event.target)) event.preventDefault();
+				if (event.target && !isTextField(event.target)) event.preventDefault();
 			}}
 		>
-			<div className={styles.layout} data-note-mode={isNoteShown}>
+			<div class={styles.layout} data-note-mode={String(isNoteShown())}>
 				<SlotBar
 					editor={editor}
 					selection={selection}
-					pickerSlot={pickerSlot}
+					pickerSlot={pickerSlot()}
 					onPickerSlotChange={setPickerSlot}
 					onPlayerContextMenu={(slot, clientPoint) => {
 						if (tools.get().tool === "select") {
@@ -280,26 +268,20 @@ export function MapPlanner({
 					}}
 					onPlayerClick={selectPlayer}
 					onWeaponDragOut={(slot, weaponId, clientPoint) =>
-						canvasRef.current?.dragNewPlayer({ slot, weaponId, clientPoint })
+						canvas()?.dragNewPlayer({ slot, weaponId, clientPoint })
 					}
-					labelInputs={labelInputsRef}
-					className={styles.slotBar}
+					labelInputs={labelInputs}
+					class={styles.slotBar}
 				/>
 				<ToolSidebar
 					editor={editor}
 					selection={selection}
 					tools={tools}
-					className={styles.toolSidebar}
+					class={styles.toolSidebar}
 				/>
-				<div
-					ref={containerRef}
-					className={styles.canvas}
-					data-testid="plan-canvas"
-				/>
-				{areCalloutsShown &&
-				stageId !== null &&
-				PlanCallouts.hasCallouts(stageId) ? (
-					<p className={styles.calloutsCredit}>
+				<div ref={container} class={styles.canvas} data-testid="plan-canvas" />
+				{areCalloutsShown() && hasCalloutsShown(map().stageId) ? (
+					<p class={styles.calloutsCredit}>
 						{t("plans:callouts.credit")}{" "}
 						<a href={PlanCallouts.CREDIT.url} target="_blank" rel="noreferrer">
 							{PlanCallouts.CREDIT.name}
@@ -308,64 +290,66 @@ export function MapPlanner({
 				) : null}
 				<ActionBar
 					editor={editor}
-					isStagePickerOpen={isStagePickerOpen}
+					isStagePickerOpen={isStagePickerOpen()}
 					onStagePickerOpenChange={changeStagePickerOpen}
-					onFitView={() => canvasRef.current?.fitView()}
+					onFitView={() => canvas()?.fitView()}
 					fullScreen={fullScreen}
-					areCalloutsShown={areCalloutsShown}
+					areCalloutsShown={areCalloutsShown()}
 					onCalloutsShownChange={setAreCalloutsShown}
-					rainmakerCountTeam={rainmakerCountTeam}
+					rainmakerCountTeam={rainmakerCountTeam()}
 					onRainmakerCountTeamChange={setRainmakerCountTeam}
-					areClamSpawnsShown={areClamSpawnsShown}
+					areClamSpawnsShown={areClamSpawnsShown()}
 					onClamSpawnsShownChange={setAreClamSpawnsShown}
 					noteMode={
-						user
+						user()
 							? {
-									isOn: isNoteMode,
+									isOn: isNoteMode(),
 									onChange: setIsNoteMode,
-									isBlocked: hasBlankTab,
+									isBlocked: hasBlankTab(),
 								}
 							: null
 					}
 					onShowHotkeys={() => setIsHotkeySheetOpen(true)}
 					fileActions={fileActions}
-					className={styles.actionBar}
+					class={styles.actionBar}
 				/>
-				{isNoteShown ? (
+				{isNoteShown() ? (
 					<NotePanel
 						editor={editor}
-						texts={noteTexts}
+						texts={noteTexts()}
 						onTextsChange={setNoteTexts}
-						teams={noteTeams}
+						teams={props.noteTeams}
 						saving={noteSaving}
 						onClose={() => setIsNoteMode(false)}
-						className={styles.notePanel}
+						class={styles.notePanel}
 					/>
 				) : null}
 				<TabBar
 					editor={editor}
-					renamingTabId={renamingTabId}
+					renamingTabId={renamingTabId()}
 					onRenamingTabIdChange={setRenamingTabId}
 					onTabContextMenu={(id, clientPoint) =>
 						setContextMenu({ target: { type: "tab", id }, clientPoint })
 					}
-					className={styles.tabBar}
+					class={styles.tabBar}
 				/>
-				{isHotkeySheetOpen ? (
+				{isHotkeySheetOpen() ? (
 					<HotkeySheet onClose={() => setIsHotkeySheetOpen(false)} />
 				) : null}
 			</div>
-			{contextMenu ? (
-				<PlanContextMenu
-					editor={editor}
-					target={contextMenu.target}
-					clientPoint={contextMenu.clientPoint}
-					onClose={() => setContextMenu(null)}
-					onSwitchWeapon={setPickerSlot}
-					onRenameTab={setRenamingTabId}
-					towerPoint={() => canvasRef.current?.towerPoint() ?? null}
-				/>
-			) : null}
+			<Show when={contextMenu()}>
+				{(menu) => (
+					<PlanContextMenu
+						editor={editor}
+						target={menu().target}
+						clientPoint={menu().clientPoint}
+						onClose={() => setContextMenu(null)}
+						onSwitchWeapon={setPickerSlot}
+						onRenameTab={setRenamingTabId}
+						towerPoint={() => canvas()?.towerPoint() ?? null}
+					/>
+				)}
+			</Show>
 		</PlannerFrame>
 	);
 }
@@ -434,6 +418,10 @@ function startAutosave(editor: PlanEditor.PlanEditor) {
 		window.document.removeEventListener("visibilitychange", onVisibilityChange);
 		autosave.stop();
 	};
+}
+
+function hasCalloutsShown(stageId: StageId | null) {
+	return stageId !== null && PlanCallouts.hasCallouts(stageId);
 }
 
 function isTextField(target: EventTarget) {

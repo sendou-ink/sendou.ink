@@ -19,7 +19,6 @@ import * as PlanSelection from "./PlanSelection";
 import * as PlanTabs from "./PlanTabs";
 import * as PlanTools from "./PlanTools";
 
-/** What a hotkey does. */
 export type HotkeyCommand =
 	| { type: "undo" }
 	| { type: "redo" }
@@ -80,7 +79,6 @@ export const HOTKEY_GROUPS = [
 /** See {@link HOTKEY_GROUPS}. */
 export type HotkeyGroup = (typeof HOTKEY_GROUPS)[number];
 
-/** One shortcut: a command with the keys that run it. */
 export interface Hotkey {
 	command: HotkeyCommand;
 	/**

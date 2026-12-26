@@ -1,37 +1,43 @@
-import { useTranslation } from "react-i18next";
-import { useLoaderData } from "react-router";
+import { Match, Switch } from "solid-js";
 import { useMapPoolQuickFill } from "~/components/MapPoolPicker";
 import { FormField } from "~/form/FormField";
-import { SendouForm, useFormFieldContext } from "~/form/SendouForm";
-import type { loader } from "../loaders/scrims.$id.server";
+import { SendouForm, useFormValue } from "~/form/SendouForm";
+import { useTranslation } from "~/modules/i18n/useTranslation";
+import * as mutations from "../api/scrim-match-mutations";
+import { useScrimMapByMap, useScrimMatch } from "../scrims-hooks";
 import { submitMapListFormSchema } from "../scrims-schemas";
 
 type SourceValue = "POOL" | "TOURNAMENT" | "FROM_POST";
 
 export function ScrimMapListForm() {
 	const { t } = useTranslation(["scrims"]);
-	const data = useLoaderData<typeof loader>();
-	const postTournament = data.post.mapsTournament;
-	const isPostAuthorSide = data.mapByMap.viewerSide === "ALPHA";
-	const useFromPost = postTournament !== null && isPostAuthorSide;
-	const defaultSource: SourceValue = useFromPost ? "FROM_POST" : "TOURNAMENT";
+	const scrim = useScrimMatch();
+	const mapByMap = useScrimMapByMap();
+	const postTournamentName = () => {
+		const postTournament = scrim().post.mapsTournament;
+		const isPostAuthorSide = mapByMap().viewerSide === "ALPHA";
+
+		return postTournament !== null && isPostAuthorSide
+			? postTournament.name
+			: null;
+	};
 
 	return (
 		<div data-testid="scrim-map-list-form">
 			<SendouForm
 				title={t("scrims:mapByMap.submitListHeading")}
 				schema={submitMapListFormSchema}
+				mutation={mutations.submitMapList}
 				submitButtonTestId="submit-map-list-button"
 				fullWidth
-				defaultValues={{ source: defaultSource }}
+				defaultValues={{
+					scrimPostId: scrim().post.id,
+					source: postTournamentName() !== null ? "FROM_POST" : "TOURNAMENT",
+				}}
 			>
 				{() => (
 					<>
-						<SourceField
-							postTournamentName={
-								useFromPost ? (postTournament?.name ?? null) : null
-							}
-						/>
+						<SourceField postTournamentName={postTournamentName()} />
 						<SourceDependentFields />
 					</>
 				)}
@@ -40,43 +46,47 @@ export function ScrimMapListForm() {
 	);
 }
 
-function SourceField({
-	postTournamentName,
-}: {
-	postTournamentName: string | null;
-}) {
+function SourceField(props: { postTournamentName: string | null }) {
 	const { t } = useTranslation(["forms"]);
 
-	const items = postTournamentName
-		? [
-				{ value: "FROM_POST", label: () => postTournamentName },
-				{
-					value: "POOL",
-					label: () => t("forms:options.scrimMapSource.POOL"),
-				},
-			]
-		: [
-				{
-					value: "TOURNAMENT",
-					label: () => t("forms:options.scrimMapSource.TOURNAMENT"),
-				},
-				{
-					value: "POOL",
-					label: () => t("forms:options.scrimMapSource.POOL"),
-				},
-			];
+	const items = () => {
+		const postTournamentName = props.postTournamentName;
 
-	return <FormField name="source" options={items} />;
+		return postTournamentName
+			? [
+					{ value: "FROM_POST", label: () => postTournamentName },
+					{
+						value: "POOL",
+						label: () => t("forms:options.scrimMapSource.POOL"),
+					},
+				]
+			: [
+					{
+						value: "TOURNAMENT",
+						label: () => t("forms:options.scrimMapSource.TOURNAMENT"),
+					},
+					{
+						value: "POOL",
+						label: () => t("forms:options.scrimMapSource.POOL"),
+					},
+				];
+	};
+
+	return <FormField name="source" options={items()} />;
 }
 
 function SourceDependentFields() {
-	const { values } = useFormFieldContext();
+	const source = useFormValue("source") as () => SourceValue;
 	const quickFill = useMapPoolQuickFill();
-	const source = values.source as SourceValue;
 
-	if (source === "POOL") {
-		return <FormField name="serializedPool" options={{ quickFill }} />;
-	}
-	if (source === "TOURNAMENT") return <FormField name="tournamentId" />;
-	return null;
+	return (
+		<Switch>
+			<Match when={source() === "POOL"}>
+				<FormField name="serializedPool" options={{ quickFill: quickFill() }} />
+			</Match>
+			<Match when={source() === "TOURNAMENT"}>
+				<FormField name="tournamentId" />
+			</Match>
+		</Switch>
+	);
 }

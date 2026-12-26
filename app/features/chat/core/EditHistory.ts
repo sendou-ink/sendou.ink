@@ -21,7 +21,6 @@ export interface History {
 	lastEdit: { kind: EditKind; at: number } | null;
 }
 
-/** A history holding the empty draft. */
 export function create(): History {
 	return { entries: [{ draft: "", caret: 0 }], index: 0, lastEdit: null };
 }

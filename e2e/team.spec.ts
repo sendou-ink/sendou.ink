@@ -4,6 +4,8 @@ import { teamPage } from "~/utils/urls";
 import type { Factories } from "./helpers/factories";
 import {
 	expect,
+	expectIsHydrated,
+	holdScripts,
 	impersonate,
 	isNotVisible,
 	navigate,
@@ -12,6 +14,7 @@ import {
 import { ROSTER_SIZE } from "./helpers/tournament";
 import { FrontPage } from "./pages/front-page/front-page";
 import { AnythingAdder } from "./pages/layout/anything-adder";
+import { ErrorPage } from "./pages/layout/error-page";
 import { JoinTeamPage } from "./pages/team/join-team-page";
 import { NewTeamPage } from "./pages/team/new-team-page";
 import { TeamEditPage } from "./pages/team/team-edit-page";
@@ -40,9 +43,37 @@ test.describe("New team creation", () => {
 		await expect(team.name("Chimera")).toBeVisible();
 		await expect(team.ownerBadge(NZAP_TEST_ID)).toBeVisible();
 	});
+
+	test("submitting before the page has hydrated keeps the typed name", async ({
+		page,
+	}) => {
+		await impersonate(page, NZAP_TEST_ID);
+
+		const releaseScripts = await holdScripts(page);
+		const newTeam = new NewTeamPage(page);
+		await newTeam.gotoWithoutHydrating();
+		await newTeam.nameInput.fill("Chimera");
+		await newTeam.nameInput.press("Enter");
+
+		releaseScripts();
+		await expectIsHydrated(page);
+		await expect(newTeam.nameInput).toHaveValue("Chimera");
+		await newTeam.form.submit();
+
+		await expect(new TeamPage(page).name("Chimera")).toBeVisible();
+	});
 });
 
 test.describe("Team page", () => {
+	test("invite link of a team that doesn't exist shows the 404 page to a logged out visitor", async ({
+		page,
+	}) => {
+		const errorPage = new ErrorPage(page);
+		await errorPage.goto(`${teamPage("no-such-team")}/join?code=x`);
+
+		await expect(errorPage.locators.notFoundHeading).toBeVisible();
+	});
+
 	test("edit team info", async ({ page, factories }) => {
 		const { customUrl } = await factories.TeamFactory.create({
 			name: TEAM_NAME,

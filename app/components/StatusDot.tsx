@@ -1,6 +1,5 @@
-import clsx from "clsx";
-import { useTranslation } from "react-i18next";
 import type { PresenceStatus } from "~/features/presence/presence-types";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import styles from "./StatusDot.module.css";
 
 const CIRCLE = "M0 8a8 8 0 1 0 16 0a8 8 0 1 0-16 0Z";
@@ -33,34 +32,29 @@ const SIZE_CLASS = {
 
 export type StatusDotSize = keyof typeof SIZE_CLASS;
 
-/** A user's site status as a dot whose shape and color tell it, with a tooltip and an accessible label naming it. */
-export function StatusDot({
-	status,
-	size = "md",
-	className,
-}: {
+export function StatusDot(props: {
 	status: PresenceStatus;
 	size?: StatusDotSize;
-	className?: string;
+	class?: string;
 }) {
 	const { t } = useTranslation(["common"]);
-	const label = t(`common:presence.${status}`);
+	const label = () => t(`common:presence.${props.status}`);
 
 	return (
 		<span
-			className={clsx(
+			class={[
 				styles.dot,
-				SIZE_CLASS[size],
-				STATUS_CLASS[status],
-				className,
-			)}
+				SIZE_CLASS[props.size ?? "md"],
+				STATUS_CLASS[props.status],
+				props.class,
+			]}
 			role="img"
-			aria-label={label}
-			title={label}
-			data-status={status}
+			aria-label={label()}
+			title={label()}
+			data-status={props.status}
 		>
-			<svg viewBox="0 0 16 16" aria-hidden>
-				<path d={SHAPE_PATH[status]} fillRule="evenodd" />
+			<svg viewBox="0 0 16 16" aria-hidden="true">
+				<path d={SHAPE_PATH[props.status]} fill-rule="evenodd" />
 			</svg>
 		</span>
 	);

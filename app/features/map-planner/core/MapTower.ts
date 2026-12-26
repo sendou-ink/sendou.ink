@@ -127,7 +127,6 @@ export function trackOf(data: MapTowerData): Track {
 	};
 }
 
-/** The world position of a place on the track. */
 export function positionAt(track: Track, fraction: number): WorldPoint {
 	const { points, distances } = track;
 	const along = clamped(fraction) * distances[distances.length - 1];

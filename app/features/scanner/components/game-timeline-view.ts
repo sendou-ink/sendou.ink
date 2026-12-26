@@ -1,7 +1,7 @@
 /** Prop derivation for rendering a ScannerMatch with the shared <GameTimeline />. */
 
-import type { ComponentProps } from "react";
 import * as R from "remeda";
+import type { ComponentProps } from "solid-js";
 import type { GameTimeline } from "~/components/GameTimeline";
 import type {
 	PlayerStatusTimelineKiller,

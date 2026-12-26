@@ -11,21 +11,18 @@ export const plansSearchParams = SearchParams.define({
 	/** A whole plan, `PlanEncoding.toUrlParam` */
 	plan: SP.param(
 		v.nullable(v.pipe(v.string(), v.maxLength(PLAN_URL_PARAM_MAX_LENGTH))),
-		{ loader: false },
 	),
 	/** With `mode`, an empty plan on that map */
-	stage: SP.param(v.nullable(numericEnum(stageIds)), { loader: false }),
-	mode: SP.param(v.nullable(modeShort), { loader: false }),
+	stage: SP.param(v.nullable(numericEnum(stageIds))),
+	mode: SP.param(v.nullable(modeShort)),
 });
 
 /** What the map tool (a development page) shows. */
 export const mapToolSearchParams = SearchParams.define({
 	map: SP.param(v.picklist(PlanMap.allKeys()), {
 		default: "0-SZ",
-		loader: false,
 	}),
 	layer: SP.param(v.picklist(["cutout", "callouts"]), {
 		default: "cutout",
-		loader: false,
 	}),
 });

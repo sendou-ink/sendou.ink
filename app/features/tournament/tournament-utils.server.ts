@@ -1,8 +1,21 @@
 import * as Engine from "~/features/tournament-bracket/core/engine";
+import { tournamentFromParams } from "~/features/tournament-bracket/core/Tournament.server";
 import * as TournamentOrganizationRepository from "~/features/tournament-organization/TournamentOrganizationRepository.server";
+import type { Params } from "~/utils/http";
 import { logger } from "~/utils/logger";
-import { errorToast } from "~/utils/remix.server";
+import { errorToast } from "~/utils/toasts.server";
 import type { Tournament } from "../tournament-bracket/core/Tournament";
+import { tournamentLandingPage } from "./tournament-urls";
+
+/** The page `/to/:id` leads to. Throws a 404 for a tournament that is missing or hidden from the viewer. */
+export async function tournamentLandingPageOf(params: Params) {
+	const { tournament } = await tournamentFromParams(params, { for: "view" });
+
+	return tournamentLandingPage({
+		tournamentId: tournament.ctx.id,
+		status: tournament.status,
+	});
+}
 
 export async function requireNotBannedByOrganization({
 	tournament,

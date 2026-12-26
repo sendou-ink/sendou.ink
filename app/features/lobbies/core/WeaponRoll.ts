@@ -161,7 +161,6 @@ const MOST_COMMON_SHAPE_SHARE = Math.max(
 	...Object.values(WEAPON_ROLL_DATA.shapes),
 );
 
-/** Weapons that can be rolled: every weapon with its own kit, alt skins left out. */
 export const ROLLABLE_WEAPON_IDS = mainWeaponIds.filter(
 	(weaponId) => weaponIdToType(weaponId) !== "ALT_SKIN",
 );
@@ -331,7 +330,6 @@ export function shapeMismatchCost(
 	);
 }
 
-/** Weapons of the team whose special another weapon of the team already has. */
 export function specialStackCost(team: MainWeaponId[]) {
 	return team.length - new Set(team.map(specialOf)).size;
 }
@@ -395,7 +393,6 @@ export function usageOf(weaponId: MainWeaponId) {
 }
 
 const specialCache = new Map<MainWeaponId, SpecialWeaponId>();
-/** Special of the weapon's kit. */
 export function specialOf(weaponId: MainWeaponId): SpecialWeaponId {
 	const cached = specialCache.get(weaponId);
 	if (cached !== undefined) return cached;

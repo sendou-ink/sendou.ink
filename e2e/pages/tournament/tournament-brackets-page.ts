@@ -12,7 +12,7 @@ import {
 import { TournamentMatchPage } from "./tournament-match-page";
 import { TournamentNav } from "./tournament-nav";
 
-/** A followed link's loaders can take longer than the default expect timeout when the full suite is loading all workers. */
+/** A followed link's queries can take longer than the default expect timeout when the full suite is loading all workers. */
 export const LINK_NAVIGATION_TIMEOUT_MS = 15_000;
 
 export class TournamentBracketsPage {
@@ -36,6 +36,7 @@ export class TournamentBracketsPage {
 			castBadges: page.getByTestId("brackets-viewer").getByText("CAST"),
 			streamPopover: page.getByTestId("stream-popover"),
 			finalizeTournamentButton: page.getByTestId("finalize-tournament-button"),
+			tournamentFinalizedToast: page.getByText("Tournament finalized"),
 			finalizeBracketButton: page.getByTestId("finalize-bracket-button"),
 			teamsPendingFromSourcesText: page.getByText(
 				"Teams pending from the source brackets",
@@ -64,7 +65,6 @@ export class TournamentBracketsPage {
 		await expectIsHydrated(this.page);
 	}
 
-	/** Opens the streams of the first match shown as live. */
 	async openMatchStreams() {
 		await this.locators.liveBadges.first().click();
 		await expect(this.locators.streamPopover).toBeVisible();
@@ -143,7 +143,6 @@ export class TournamentBracketsPage {
 		});
 	}
 
-	/** Scrolls the page and the bracket's own scroll container back to their start. */
 	async scrollToStart() {
 		await this.page.evaluate(() => {
 			window.scrollTo(0, 0);
@@ -151,7 +150,6 @@ export class TournamentBracketsPage {
 		});
 	}
 
-	/** Where the match is on the screen. */
 	matchViewportPosition(matchId: number) {
 		return this.match(matchId).evaluate((element) => {
 			const { top, left } = element.getBoundingClientRect();
@@ -196,12 +194,10 @@ export class TournamentBracketsPage {
 		);
 	}
 
-	/** Both sides' scores of the match, top to bottom. */
 	matchScores(matchId: number) {
 		return this.match(matchId).getByTestId("match-score");
 	}
 
-	/** The match's countdown timer, a sibling of the match link. */
 	matchTimer(matchId: number) {
 		return this.match(matchId).locator("..").getByTestId("bracket-match-timer");
 	}
@@ -291,7 +287,6 @@ export class TournamentBracketsPage {
 		await match.backToBracket();
 	}
 
-	/** Checks the own team in to a bracket that requires a check-in. */
 	checkInBracket() {
 		return submit(this.page, "check-in-bracket-button");
 	}

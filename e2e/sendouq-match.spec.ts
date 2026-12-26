@@ -1,10 +1,11 @@
-import type { Page } from "@playwright/test";
+import type { JSHandle, Page } from "@playwright/test";
 import { sub } from "date-fns";
 import { FULL_GROUP_SIZE } from "~/features/sendouq/q-constants";
-import { SENDOUQ_LOOKING_PAGE } from "~/utils/urls";
+import { BUILDS_PAGE, SENDOUQ_LOOKING_PAGE } from "~/utils/urls";
 import { expect, impersonate, runRoutine, test } from "./helpers/playwright";
 import { createSendouQMatch } from "./helpers/sendouq";
 import { ChatSidebar } from "./pages/layout/chat-sidebar";
+import { TopNavMenus } from "./pages/layout/top-nav-menus";
 import { SendouQLookingPage } from "./pages/sendouq/sendouq-looking-page";
 import { SendouQMatchPage } from "./pages/sendouq/sendouq-match-page";
 import { SendouQPage } from "./pages/sendouq/sendouq-page";
@@ -387,6 +388,39 @@ test.describe("SendouQ match page", () => {
 		// the member who voted no is left behind
 		await voteToContinue(page, sqMatch.id, [memberC, memberD]);
 		await expectRequeuedInGroupOf(page, owner.id, 3);
+	});
+
+	test("Leaving the page: nothing keeps the left page in memory", async ({
+		page,
+		factories,
+	}) => {
+		const { match: sqMatch } = await createSendouQMatch(factories);
+		const match = new SendouQMatchPage(page);
+		const nav = new TopNavMenus(page);
+
+		await match.goto(sqMatch.id);
+
+		const leftScores: JSHandle<WeakRef<Element>>[] = [];
+		for (let visit = 0; visit < 3; visit++) {
+			leftScores.push(
+				await match.locators.score.evaluateHandle((el) => new WeakRef(el)),
+			);
+			await nav.quickAccessLink("Builds").click();
+			await expect(page).toHaveURL(BUILDS_PAGE);
+			await page.goBack();
+			await expect(match.locators.score).toBeVisible();
+		}
+
+		await expect
+			.poll(async () => {
+				await page.requestGC();
+				return Promise.all(
+					leftScores.map((score) =>
+						score.evaluate((ref) => Boolean(ref.deref())),
+					),
+				);
+			})
+			.toEqual([false, false, false]);
 	});
 });
 

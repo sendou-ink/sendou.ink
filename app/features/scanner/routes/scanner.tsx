@@ -1,11 +1,9 @@
-import { lazy } from "react";
-import type { MetaFunction } from "react-router";
+import { clientOnly } from "@solidjs/web";
 import { Main } from "~/components/Main";
 import { Placeholder } from "~/components/Placeholder";
-import { useHydrated } from "~/hooks/useHydrated";
+import { useMetaTags } from "~/hooks/useMetaTags";
 import { useSearchParam } from "~/modules/search-params/hooks";
-import { metaTags } from "~/utils/remix";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import { navIconUrl, SCANNER_PAGE } from "~/utils/urls";
 import { scannerSearchParams } from "../scanner-search-params";
 
@@ -20,31 +18,25 @@ export const handle: SendouRouteHandle = {
 	}),
 };
 
-export const meta: MetaFunction = (args) => {
-	return metaTags({
-		title: "Scanner",
-		description:
-			"Keep it running while you play: reads your Splatoon 3 games off a capture card or a VoD, uploads the results to sendou.ink and clips your best moments",
-		location: args.location,
-	});
-};
-
 // Everything below the shell assumes a browser (analyzer worker, IndexedDB,
 // WebCodecs, getUserMedia): nothing from core/worker/capture/store may be
 // imported at route-module top level — only inside this lazy client tree.
-const ScannerApp = lazy(() =>
-	import("~/features/scanner/components/ScannerApp").then((m) => ({
-		default: m.ScannerApp,
-	})),
+const ScannerApp = clientOnly(
+	() => import("~/features/scanner/components/ScannerApp"),
+	{ export: "ScannerApp" },
 );
 
 export default function ScannerPage() {
-	const isHydrated = useHydrated();
+	useMetaTags(() => ({
+		title: "Scanner",
+		description:
+			"Keep it running while you play: reads your Splatoon 3 games off a capture card or a VoD, uploads the results to sendou.ink and clips your best moments",
+	}));
 	const [view] = useSearchParam(scannerSearchParams, "view");
 
 	return (
-		<Main bigger breakoutContainer={view === "coach"}>
-			{isHydrated ? <ScannerApp /> : <Placeholder />}
+		<Main bigger breakoutContainer={view() === "coach"}>
+			<ScannerApp fallback={<Placeholder />} />
 		</Main>
 	);
 }

@@ -220,7 +220,6 @@ export function simulateTrajectory(
 	return points;
 }
 
-/** Velocity after bouncing off the ground: going up again, its speed capped at `maxSpeed`. */
 function bounce(vz: number, vy: number, maxSpeed: number): [number, number] {
 	const speed = Math.hypot(vz, vy);
 	const scale = speed > maxSpeed ? maxSpeed / speed : 1;
@@ -278,7 +277,6 @@ export interface WeaponRangeVariant extends WeaponRangeResult {
 	isDefault: boolean;
 }
 
-/** Range of a main weapon's default way of shooting with the trajectory it was measured from. */
 export function ofMainWeapon(weaponId: MainWeaponId): WeaponRangeResult {
 	return variantsOf(weaponId)[0];
 }
@@ -439,14 +437,12 @@ export function shorterReach(weapon: WeaponWithRange): number | null {
 /** Weapons drawn under every comp's ranges for scale: Splattershot and Snipewriter 5H. */
 export const BENCHMARK_WEAPON_IDS = [40, 2070] satisfies MainWeaponId[];
 
-/** Trajectory of a benchmark weapon. */
 export interface BenchmarkTrajectory {
 	id: MainWeaponId;
 	range: number;
 	trajectory?: TrajectoryPoint[];
 }
 
-/** Trajectories of the benchmark weapons. */
 export function benchmarkTrajectories(): BenchmarkTrajectory[] {
 	return BENCHMARK_WEAPON_IDS.map((weaponId) => {
 		const result = ofMainWeapon(weaponId);

@@ -1,4 +1,3 @@
-import clsx from "clsx";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { databaseTimestampToDate } from "~/utils/dates";
 
@@ -6,8 +5,7 @@ interface LocaleTimeProps {
 	/** `Date` or database timestamp */
 	date: Date | number;
 	options: Intl.DateTimeFormatOptions;
-	className?: string;
-	/** defaults to block */
+	class?: string;
 	inline?: boolean;
 	/** The date is built from local date parts, see `useDateTimeFormat` */
 	wallClock?: boolean;
@@ -18,35 +16,29 @@ interface LocaleTimeProps {
  * `<time>` formatted per the user's locale preferences. Before the preference has loaded (SSR)
  * the text is `invisible` but still reserves one line of height to avoid layout shift.
  */
-export function LocaleTime({
-	date,
-	options,
-	className,
-	inline,
-	wallClock,
-	"data-testid": testId,
-}: LocaleTimeProps) {
-	const { formatter, isLoaded } = useDateTimeFormat(options, { wallClock });
+export function LocaleTime(props: LocaleTimeProps) {
+	const { formatter, isLoaded } = useDateTimeFormat(() => props.options, {
+		wallClock: () => props.wallClock,
+	});
 
-	const dateObject =
-		typeof date === "number" ? databaseTimestampToDate(date) : date;
+	const dateObject = () =>
+		typeof props.date === "number"
+			? databaseTimestampToDate(props.date)
+			: props.date;
 
 	return (
 		<time
-			// a live "now" value (e.g. a clock) differs slightly between server and client render,
-			// which would mismatch `dateTime`; fixed dates are deterministic so nothing real is masked
-			suppressHydrationWarning
-			data-testid={testId}
-			dateTime={dateObject.toISOString()}
-			className={clsx(
-				{
-					block: !inline,
-					invisible: !isLoaded,
-				},
-				className,
-			)}
+			data-testid={props["data-testid"]}
+			datetime={dateObject().toISOString()}
+			class={[
+				props.inline ? null : "block",
+				isLoaded() ? null : "invisible",
+				props.class,
+			]
+				.filter(Boolean)
+				.join(" ")}
 		>
-			{formatter.format(dateObject)}
+			{formatter().format(dateObject())}
 		</time>
 	);
 }

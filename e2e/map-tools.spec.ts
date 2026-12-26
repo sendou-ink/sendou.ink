@@ -1,44 +1,9 @@
-import { stageIds, stagesObj } from "~/modules/in-game-lists/stage-ids";
+import { stagesObj } from "~/modules/in-game-lists/stage-ids";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import { expect, expectNoErrorPage, test } from "./helpers/playwright";
-import { MapListGeneratorPage } from "./pages/maps/map-list-generator-page";
 import { MapPlannerPage } from "./pages/plans/map-planner-page";
 
-const GENERATED_MAP_LIST_LENGTH = stageIds.length * 2;
 const SPLATTERSHOT_ID: MainWeaponId = 40;
-
-test.describe("Map List Generator", () => {
-	test("generates a map list from a custom map pool", async ({ page }) => {
-		const mapListPage = new MapListGeneratorPage(page);
-		await mapListPage.goto();
-
-		await mapListPage.clearMapPool();
-		await expect(mapListPage.locators.createMapListButton).toBeDisabled();
-
-		await mapListPage.toggleMode("Museum d'Alfonsino", "Splat Zones");
-		await mapListPage.toggleMode("Hagglefish Market", "Splat Zones");
-		await mapListPage.toggleMode("Manta Maria", "Tower Control");
-		await expect(mapListPage.stageCheckbox("Manta Maria")).toBeChecked();
-
-		await mapListPage.reloadWithPersistedPool();
-		// the picker opens on the first mode that has stages
-		await expect(mapListPage.stageCheckbox("Museum d'Alfonsino")).toBeChecked();
-
-		await mapListPage.createMapList();
-
-		const items = mapListPage.locators.generatedMapListItems;
-		await expect(items).toHaveCount(GENERATED_MAP_LIST_LENGTH);
-		await expect(items).toHaveText(
-			Array.from(
-				{ length: GENERATED_MAP_LIST_LENGTH },
-				() => /^(SZ (Museum d'Alfonsino|Hagglefish Market)|TC Manta Maria)$/,
-			),
-		);
-		await expect(
-			items.filter({ hasText: "Manta Maria" }).first(),
-		).toBeVisible();
-	});
-});
 
 test.describe("Map Planner", () => {
 	test("puts a player on a picked map and restores the plan after a reload", async ({

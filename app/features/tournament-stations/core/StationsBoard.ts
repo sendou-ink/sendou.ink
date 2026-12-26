@@ -13,7 +13,6 @@ import type * as EtaSimulation from "./EtaSimulation";
 import * as PlayOrder from "./PlayOrder";
 import * as StartsIn from "./StartsIn";
 
-/** A match as shown on the stations board. */
 export interface StationsBoardMatch {
 	id: number;
 	/** E.g. "Winners Round 2.3". */

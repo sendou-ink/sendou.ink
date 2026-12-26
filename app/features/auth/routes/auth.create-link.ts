@@ -1,1 +1,1 @@
-export { createLogInLinkAction as action } from "~/features/auth/core/routes.server";
+export { createLogInLinkHandler as POST } from "~/features/auth/core/routes.server";

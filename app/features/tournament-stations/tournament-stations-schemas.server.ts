@@ -3,10 +3,10 @@ import * as LiveStream from "~/features/live-streams/core/LiveStream";
 import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import { superRefine, superRefineAsync } from "~/utils/schema";
 import * as TournamentStationRepository from "./TournamentStationRepository.server";
-import { stationsFormSchema } from "./tournament-stations-schemas";
+import type { StationsFormValues } from "./tournament-stations-schemas";
 
-/** {@link stationsFormSchema} plus the rules needing the tournament: edited stations and linked cast accounts must be its own. */
-export function stationsFormSchemaServer({
+/** The rules of the stations form needing the tournament, over the values it parsed: edited stations and linked cast accounts must be its own. */
+export function stationsFormRulesServer({
 	tournament,
 }: {
 	tournament: Tournament;
@@ -16,7 +16,7 @@ export function stationsFormSchemaServer({
 	);
 
 	return v.pipeAsync(
-		stationsFormSchema,
+		v.custom<StationsFormValues>(() => true),
 		superRefine((data, ctx) => {
 			for (const [index, station] of data.stations.entries()) {
 				if (

@@ -8,7 +8,7 @@ import type { RouteChatRoom, RouteChatRoomInput } from "./chat-types";
 /**
  * Resolves the rooms a route surfaces into what its page arrives with: each room as the sidebar
  * lists it and, for the rooms opening on arrival or embedded in the page, their latest messages. A room the user may not
- * view is left out, the loader's own access logic being the one that decides who gets it.
+ * view is left out, the query's own access logic being the one that decides who gets it.
  */
 export async function resolve(
 	user: { id: number } | undefined,

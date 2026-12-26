@@ -5,11 +5,9 @@
  * an image opens the screenshot view instead, through the same handoff
  * Inspect uses.
  */
-import clsx from "clsx";
-import { Play, SquareArrowOutUpRight, Upload } from "lucide-react";
-import { useState } from "react";
-import { Link } from "react-router";
+import { createMemo, createSignal, For, Match, Show, Switch } from "solid-js";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
+import { Play, SquareArrowOutUpRight, Upload } from "~/components/icons/lucide";
 import { LocaleTime } from "~/components/LocaleTime";
 import { LocaleTimeRange } from "~/components/LocaleTimeRange";
 import { usePersistedState } from "~/modules/persisted-state/hooks";
@@ -22,6 +20,7 @@ import { captureInProgressPersisted } from "../scanner-persisted";
 import { scannerSearchParams } from "../scanner-search-params";
 import { MAX_HISTORY_CLIPS, type ScannerClip } from "../store/clips";
 import { newInspectKey, putInspectFrame } from "../store/inspect";
+import type { VodSummary } from "../store/vods";
 import { ClipDialog } from "./ClipDialog";
 import { ClipStrip } from "./ClipStrip";
 import { useClips } from "./clips-feed";
@@ -59,15 +58,15 @@ export function LandingView() {
 	const clips = useClips();
 	const [telemetry] = useSearchParam(scannerSearchParams, "telemetry");
 	const [, setParams] = useSearchParamsTyped(scannerSearchParams);
-	const [over, setOver] = useState(false);
-	const [playing, setPlaying] = useState<ScannerClip | null>(null);
+	const [over, setOver] = createSignal(false);
+	const [playing, setPlaying] = createSignal<ScannerClip | null>(null);
 
 	const canCapture = supportsCapture();
-	const history = clips.filter((clip) => clip.bucket === "history");
-	const rows = sessionRows(feed, vods, clips);
+	const history = () => clips().filter((clip) => clip.bucket === "history");
+	const rows = createMemo(() => sessionRows(feed(), vods(), clips()));
 
 	const startLive = async () => {
-		if (live.status === "running") {
+		if (live().status === "running") {
 			setParams({ view: "live" });
 			return;
 		}
@@ -80,7 +79,7 @@ export function LandingView() {
 			void inspectScreenshot(file);
 			return;
 		}
-		void startVodScan(file, { telemetry });
+		void startVodScan(file, { telemetry: telemetry() });
 		setParams({ view: "vod", name: file.name });
 	};
 
@@ -93,7 +92,7 @@ export function LandingView() {
 	return (
 		// biome-ignore lint/a11y/noStaticElementInteractions: drag-and-drop target for the whole landing; the file input is the accessible path
 		<div
-			className={clsx(styles.landing, { [styles.over]: over })}
+			class={[styles.landing, { [styles.over]: over() }]}
 			onDragOver={(e) => {
 				e.preventDefault();
 				setOver(true);
@@ -102,13 +101,13 @@ export function LandingView() {
 			onDrop={(e) => {
 				e.preventDefault();
 				setOver(false);
-				const file = e.dataTransfer.files[0];
+				const file = e.dataTransfer?.files[0];
 				if (file) scanFile(file);
 			}}
 		>
-			<header className={styles.header}>
-				<h1 className={styles.title}>Scanner</h1>
-				<div className={styles.titleActions}>
+			<header class={styles.header}>
+				<h1 class={styles.title}>Scanner</h1>
+				<div class={styles.titleActions}>
 					<LinkButton
 						to={SCANNER_DOC_LINK}
 						isExternal
@@ -122,61 +121,61 @@ export function LandingView() {
 				</div>
 			</header>
 
-			<div className={styles.cards}>
-				<section className={styles.card}>
-					<h2 className={styles.cardTitle}>
-						<Play size={16} aria-hidden />
+			<div class={styles.cards}>
+				<section class={styles.card}>
+					<h2 class={styles.cardTitle}>
+						<Play size={16} aria-hidden="true" />
 						Live
 					</h2>
-					<p className={styles.cardText}>
+					<p class={styles.cardText}>
 						{canCapture
 							? "Watch your capture card while you play. Results upload as each game ends."
 							: "Needs a desktop browser and a capture card."}
 					</p>
-					<div className={styles.cardActions}>
+					<div class={styles.cardActions}>
 						<SendouButton
 							icon={<Play />}
-							isDisabled={!canCapture || live.status === "starting"}
+							isDisabled={!canCapture || live().status === "starting"}
 							onClick={() => void startLive()}
 						>
-							{live.status === "running"
+							{live().status === "running"
 								? "Open live session"
-								: live.status === "starting"
+								: live().status === "starting"
 									? "Starting…"
 									: "Start capture"}
 						</SendouButton>
 						{canCapture ? (
-							<SourceSelect disabled={live.status !== "idle"} />
+							<SourceSelect disabled={live().status !== "idle"} />
 						) : null}
 					</div>
-					{live.status === "error" && live.error ? (
-						<p className={styles.error} data-testid="live-capture-error">
-							{live.error}
+					{live().status === "error" && live().error ? (
+						<p class={styles.error} data-testid="live-capture-error">
+							{live().error}
 						</p>
 					) : null}
-					{live.status !== "running" && live.status !== "starting" ? (
+					{live().status !== "running" && live().status !== "starting" ? (
 						<EndedCaptureNotice />
 					) : null}
 				</section>
-				<section className={styles.card}>
-					<h2 className={styles.cardTitle}>
-						<Upload size={16} aria-hidden />
+				<section class={styles.card}>
+					<h2 class={styles.cardTitle}>
+						<Upload size={16} aria-hidden="true" />
 						File
 					</h2>
-					<p className={styles.cardText}>
+					<p class={styles.cardText}>
 						Scan a recorded VoD, or a screenshot to see what the scanner reads
 						from it.
 					</p>
-					<label className={styles.dropzone}>
+					<label class={styles.dropzone}>
 						Drop a video or screenshot here or{" "}
-						<span className={styles.choose}>choose file</span>
+						<span class={styles.choose}>choose file</span>
 						<input
 							type="file"
 							accept={`${VOD_FILE_ACCEPT},image/png,image/webp,image/jpeg`}
-							className={styles.fileInput}
+							class={styles.fileInput}
 							onChange={(e) => {
-								const file = e.target.files?.[0];
-								e.target.value = ""; // allow re-picking the same file
+								const file = e.currentTarget.files?.[0];
+								e.currentTarget.value = ""; // allow re-picking the same file
 								if (file) scanFile(file);
 							}}
 						/>
@@ -186,69 +185,84 @@ export function LandingView() {
 
 			<ClipStrip
 				title="Clip history"
-				count={`${history.length} / ${MAX_HISTORY_CLIPS}`}
-				clips={history.slice(0, LANDING_CLIPS)}
+				count={`${history().length} / ${MAX_HISTORY_CLIPS}`}
+				clips={history().slice(0, LANDING_CLIPS)}
 				onPlay={setPlaying}
 				seeAllHref={scannerSearchParams.href(SCANNER_PAGE, { view: "clips" })}
 			/>
 
-			<section className={styles.sessions}>
-				<h2 className={styles.sectionTitle}>Sessions</h2>
-				{rows.length === 0 ? (
-					<p className={styles.empty}>
-						{feed.loaded
-							? "Your sessions show up here once you have played with the scanner running."
-							: ""}
-					</p>
-				) : (
-					<div className={styles.rows}>
-						{rows.map((row) => (
-							<SessionRowItem key={rowKey(row)} row={row} />
-						))}
+			<section class={styles.sessions}>
+				<h2 class={styles.sectionTitle}>Sessions</h2>
+				<Show
+					when={rows().length > 0}
+					fallback={
+						<p class={styles.empty}>
+							{feed().loaded
+								? "Your sessions show up here once you have played with the scanner running."
+								: ""}
+						</p>
+					}
+				>
+					<div class={styles.rows}>
+						<For each={rows()} keyed={rowKey}>
+							{(row) => <SessionRowItem row={row()} />}
+						</For>
 					</div>
-				)}
+				</Show>
 			</section>
 
-			{playing ? (
-				<ClipDialog
-					clip={playing}
-					clips={history}
-					onPlay={setPlaying}
-					onClose={() => setPlaying(null)}
-				/>
-			) : null}
+			<Show when={playing()}>
+				{(clip) => (
+					<ClipDialog
+						clip={clip()}
+						clips={history()}
+						onPlay={setPlaying}
+						onClose={() => setPlaying(null)}
+					/>
+				)}
+			</Show>
 		</div>
 	);
 }
 
 /** A capture this tab was running when the page went away, so it ended without Stop or an error to show. */
 function EndedCaptureNotice() {
-	const [ended] = usePersistedState(captureInProgressPersisted);
-	if (!ended) return null;
+	const [endedCapture] = usePersistedState(captureInProgressPersisted);
 
-	const reason = wasDiscarded()
-		? "because the browser discarded the tab to save memory"
-		: ended.endedAt
-			? "because the page was reloaded or left"
-			: "because the tab crashed or was closed by the browser";
+	const reason = (endedAt: number | null) =>
+		wasDiscarded()
+			? "because the browser discarded the tab to save memory"
+			: endedAt
+				? "because the page was reloaded or left"
+				: "because the tab crashed or was closed by the browser";
 
 	return (
-		<p className={styles.endedNotice} data-testid="ended-capture-notice">
-			The capture started at <ShortTime at={ended.since} /> stopped
-			{ended.endedAt ? (
-				<>
-					{" "}
-					at <ShortTime at={ended.endedAt} />
-				</>
-			) : null}{" "}
-			{reason}. Start the capture again to keep scanning.
-		</p>
+		<Show when={endedCapture()}>
+			{(ended) => (
+				<p class={styles.endedNotice} data-testid="ended-capture-notice">
+					The capture started at <ShortTime at={ended().since} /> stopped
+					<Show when={ended().endedAt}>
+						{(endedAt) => (
+							<>
+								{" "}
+								at <ShortTime at={endedAt()} />
+							</>
+						)}
+					</Show>{" "}
+					{reason(ended().endedAt)}. Start the capture again to keep scanning.
+				</p>
+			)}
+		</Show>
 	);
 }
 
-function ShortTime({ at }: { at: number }) {
+function ShortTime(props: { at: number }) {
 	return (
-		<LocaleTime date={new Date(at)} options={{ timeStyle: "short" }} inline />
+		<LocaleTime
+			date={new Date(props.at)}
+			options={{ timeStyle: "short" }}
+			inline
+		/>
 	);
 }
 
@@ -257,9 +271,10 @@ function wasDiscarded(): boolean {
 	return (document as { wasDiscarded?: boolean }).wasDiscarded === true;
 }
 
-function SessionRowItem({ row }: { row: SessionRow }) {
-	const href =
-		row.kind === "live"
+function SessionRowItem(props: { row: SessionRow }) {
+	const href = () => {
+		const row = props.row;
+		return row.kind === "live"
 			? scannerSearchParams.href(SCANNER_PAGE, {
 					view: "session",
 					id: row.key,
@@ -268,35 +283,43 @@ function SessionRowItem({ row }: { row: SessionRow }) {
 					view: "vod",
 					name: row.name,
 				});
+	};
 	return (
-		<Link to={href} className={styles.row} defaultShouldRevalidate={false}>
-			<span className={styles.rowTitle}>
-				{row.kind === "live" ? (
-					<LocaleTimeRange
-						from={new Date(row.startedAt)}
-						to={new Date(row.endedAt)}
-						options={{ dateStyle: "medium", timeStyle: "short" }}
-						inline
-					/>
-				) : (
-					<>
-						<span className="truncate">{row.name}</span>
-						<span className={styles.tag}>VoD</span>
-						<LocaleTime
-							date={new Date(row.savedAt)}
-							options={{ dateStyle: "medium" }}
-							inline
-							className={styles.rowDate}
-						/>
-					</>
-				)}
+		<a href={href()} class={styles.row}>
+			<span class={styles.rowTitle}>
+				<Switch>
+					<Match when={props.row.kind === "live" ? props.row : null}>
+						{(row) => (
+							<LocaleTimeRange
+								from={new Date(row().startedAt)}
+								to={new Date(row().endedAt)}
+								options={{ dateStyle: "medium", timeStyle: "short" }}
+								inline
+							/>
+						)}
+					</Match>
+					<Match when={props.row.kind === "vod" ? props.row : null}>
+						{(row) => (
+							<>
+								<span class="truncate">{row().name}</span>
+								<span class={styles.tag}>VoD</span>
+								<LocaleTime
+									date={new Date(row().savedAt)}
+									options={{ dateStyle: "medium" }}
+									inline
+									class={styles.rowDate}
+								/>
+							</>
+						)}
+					</Match>
+				</Switch>
 			</span>
-			<span className={styles.rowStats}>
-				{row.clips > 0
-					? `${row.clips} ${row.clips === 1 ? "clip" : "clips"}`
+			<span class={styles.rowStats}>
+				{props.row.clips > 0
+					? `${props.row.clips} ${props.row.clips === 1 ? "clip" : "clips"}`
 					: null}
 			</span>
-		</Link>
+		</a>
 	);
 }
 
@@ -306,7 +329,7 @@ function rowKey(row: SessionRow): string {
 
 function sessionRows(
 	feed: FeedSnapshot,
-	vods: ReturnType<typeof useVods>,
+	vods: readonly VodSummary[],
 	clips: readonly ScannerClip[],
 ): SessionRow[] {
 	const liveRows: SessionRow[] = feed.sessions.map((session) => ({

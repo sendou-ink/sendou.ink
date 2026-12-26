@@ -14,7 +14,6 @@ export class OwnPresencePopover {
 		};
 	}
 
-	/** Picks the status and waits for it to be saved, closing the popover again. */
 	async pick(choice: PresenceChoice) {
 		await this.locators.trigger.click();
 		await Promise.all([

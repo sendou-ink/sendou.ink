@@ -118,3 +118,24 @@ describe("SendouQMatch.canSeeFriendCodes()", () => {
 		).toBe(expected);
 	});
 });
+
+describe("SendouQMatch.currentMap()", () => {
+	test.each([
+		{
+			why: "the first map without a winner",
+			winners: [ALPHA_ID, null, null],
+			expected: 1,
+		},
+		{
+			why: "none once every map has one",
+			winners: [ALPHA_ID, BRAVO_ID],
+			expected: undefined,
+		},
+	])("$why", ({ winners, expected }) => {
+		const match = {
+			mapList: winners.map((winnerGroupId, id) => ({ id, winnerGroupId })),
+		};
+
+		expect(SendouQMatch.currentMap(match)?.id).toBe(expected);
+	});
+});

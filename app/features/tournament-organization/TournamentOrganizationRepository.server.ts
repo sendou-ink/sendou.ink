@@ -12,6 +12,7 @@ import {
 	submittedImageUrl,
 	tournamentLogoWithDefault,
 	tournamentRegisteredTeamCount,
+	tournamentStatus,
 } from "~/utils/kysely.server";
 import { toDBBoolean } from "~/utils/sql";
 import { removeDiacritics } from "~/utils/strings";
@@ -158,7 +159,6 @@ export function findByUserId(
 	{
 		roles = [],
 	}: {
-		/** If set, filters organizations by user's org member role */
 		roles?: Array<Tables["TournamentOrganizationMember"]["role"]>;
 	} = {},
 ) {
@@ -229,6 +229,7 @@ export function findNextEventByOrganizationId(organizationId: number) {
 			"CalendarEvent.id as eventId",
 			"CalendarEvent.name",
 			"CalendarEvent.tournamentId",
+			tournamentStatus(eb).as("tournamentStatus"),
 			"CalendarEventDate.startsAt",
 			tournamentLogoWithDefault(eb).as("logoUrl"),
 		])
@@ -275,7 +276,6 @@ export async function findEventsByMonth({
 	return events.map(mapEvent);
 }
 
-/** Every tournament series of every organization. */
 export function findAllSeries() {
 	return db
 		.selectFrom("TournamentOrganizationSeries")
@@ -380,6 +380,7 @@ export async function findAllEventsBySeries({
 		.select(({ eb }) => [
 			"CalendarEvent.id as eventId",
 			"CalendarEvent.tournamentId",
+			tournamentStatus(eb).as("tournamentStatus"),
 			eb.fn.min("CalendarEventDate.startsAt").as("startsAt"),
 			tournamentLogoWithDefault(eb).as("logoUrl"),
 		])
@@ -390,7 +391,6 @@ export async function findAllEventsBySeries({
 	return events.map(mapEvent);
 }
 
-/** Series belonging to any of the given organizations. */
 export async function findAllSeriesByOrganizationIds(
 	organizationIds: number[],
 ) {
@@ -650,7 +650,6 @@ export function upsertBannedUser(
 		.execute();
 }
 
-/** Removes a user from the organization's banned list. */
 export function unbanUser({
 	organizationId,
 	userId,
@@ -665,7 +664,6 @@ export function unbanUser({
 		.execute();
 }
 
-/** All users banned by the organization. */
 export function findAllBannedUsersByOrganizationId(organizationId: number) {
 	return db
 		.selectFrom("TournamentOrganizationBannedUser")
@@ -685,7 +683,6 @@ export function findAllBannedUsersByOrganizationId(organizationId: number) {
 		.execute();
 }
 
-/** Whether the organization has banned the user. */
 export async function isUserBannedByOrganization({
 	organizationId,
 	userId,
@@ -724,7 +721,6 @@ export async function countOrganizationsByUserId(userId: number) {
 	return Number(result.count);
 }
 
-/** Sets the organization's `isEstablished` flag. */
 export function updateIsEstablished(
 	organizationId: number,
 	isEstablished: boolean,
@@ -736,7 +732,6 @@ export function updateIsEstablished(
 		.execute();
 }
 
-/** Archives or unarchives the organization. */
 export function updateIsArchived(organizationId: number, isArchived: boolean) {
 	return db
 		.updateTable("TournamentOrganization")
@@ -808,6 +803,7 @@ function eventsWithWinnersQuery(organizationId: number) {
 		"CalendarEvent.id as eventId",
 		"CalendarEvent.name",
 		"CalendarEvent.tournamentId",
+		tournamentStatus(eb).as("tournamentStatus"),
 		eb.fn.min("CalendarEventDate.startsAt").as("startsAt"),
 		tournamentLogoWithDefault(eb).as("logoUrl"),
 		jsonArrayFrom(

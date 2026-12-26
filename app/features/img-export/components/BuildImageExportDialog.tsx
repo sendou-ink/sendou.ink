@@ -1,8 +1,9 @@
-import * as React from "react";
-import { useTranslation } from "react-i18next";
+import type { JSX } from "@solidjs/web";
+import { createSignal } from "solid-js";
 import { SendouSwitch } from "~/components/elements/Switch";
 import { analyzerPage } from "~/features/build-analyzer/analyzer-urls";
 import { BUILD } from "~/features/builds/builds-constants";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { weaponSlug } from "~/utils/english-weapon-names";
 import { mySlugify } from "~/utils/urls";
 import {
@@ -16,58 +17,61 @@ import { ImageExportDialog } from "./ImageExportDialog";
  * Exports a build as a {@link BuildGraphic}, with settings for which parts of it are shown.
  * A build without a title of its own (e.g. the analyzer's) gets one typed in the dialog.
  */
-export function BuildImageExportDialog({
-	trigger,
-	build,
-	owner,
-}: {
-	trigger: React.ComponentProps<typeof ImageExportDialog>["trigger"];
+export function BuildImageExportDialog(props: {
+	trigger: JSX.Element;
 	build: BuildGraphicBuild;
 	owner?: BuildGraphicOwner;
 }) {
 	const { t } = useTranslation(["common"]);
-	const [showTitle, setShowTitle] = React.useState(true);
-	const [showAbilityPoints, setShowAbilityPoints] = React.useState(true);
-	const [showAbilityChunks, setShowAbilityChunks] = React.useState(false);
-	const [typedTitle, setTypedTitle] = React.useState("");
+	const [showTitle, setShowTitle] = createSignal(true);
+	const [showAbilityPoints, setShowAbilityPoints] = createSignal(true);
+	const [showAbilityChunks, setShowAbilityChunks] = createSignal(false);
+	const [typedTitle, setTypedTitle] = createSignal("");
 
-	const isTitleEditable = !build.title;
-	const title = isTitleEditable ? typedTitle.trim() : build.title;
-	const mainWeaponId = build.weapons[0].weaponSplId;
+	const isTitleEditable = () => !props.build.title;
+	const title = () =>
+		isTitleEditable() ? typedTitle().trim() : props.build.title;
+	const mainWeaponId = () => props.build.weapons[0].weaponSplId;
+	const filenameSlug = () => {
+		const currentTitle = title();
+		return currentTitle
+			? mySlugify(currentTitle)
+			: weaponSlug({ type: "MAIN", id: mainWeaponId() });
+	};
 
 	return (
 		<ImageExportDialog
-			trigger={trigger}
+			trigger={props.trigger}
 			heading={t("common:imageExport.export")}
-			filename={`build-${title ? mySlugify(title) : weaponSlug({ type: "MAIN", id: mainWeaponId })}`}
+			filename={`build-${filenameSlug()}`}
 			qrCodePath={analyzerPage({
-				weaponId: mainWeaponId,
-				abilities: build.abilities.flat(),
+				weaponId: mainWeaponId(),
+				abilities: props.build.abilities.flat(),
 			})}
 			settings={
 				<>
-					{isTitleEditable ? (
+					{isTitleEditable() ? (
 						<input
 							type="text"
-							value={typedTitle}
-							onChange={(e) => setTypedTitle(e.target.value)}
-							maxLength={BUILD.TITLE_MAX_LENGTH}
+							value={typedTitle()}
+							onInput={(e) => setTypedTitle(e.currentTarget.value)}
+							maxlength={BUILD.TITLE_MAX_LENGTH}
 							placeholder={t("common:imageExport.buildTitle")}
 							aria-label={t("common:imageExport.buildTitle")}
 						/>
 					) : (
-						<SendouSwitch isSelected={showTitle} onChange={setShowTitle}>
+						<SendouSwitch isSelected={showTitle()} onChange={setShowTitle}>
 							{t("common:imageExport.buildTitle")}
 						</SendouSwitch>
 					)}
 					<SendouSwitch
-						isSelected={showAbilityPoints}
+						isSelected={showAbilityPoints()}
 						onChange={setShowAbilityPoints}
 					>
 						{t("common:imageExport.abilityPoints")}
 					</SendouSwitch>
 					<SendouSwitch
-						isSelected={showAbilityChunks}
+						isSelected={showAbilityChunks()}
 						onChange={setShowAbilityChunks}
 					>
 						{t("common:imageExport.abilityChunks")}
@@ -76,11 +80,11 @@ export function BuildImageExportDialog({
 			}
 		>
 			<BuildGraphic
-				build={{ ...build, title: title || undefined }}
-				owner={owner}
-				showTitle={showTitle}
-				showAbilityPoints={showAbilityPoints}
-				showAbilityChunks={showAbilityChunks}
+				build={{ ...props.build, title: title() || undefined }}
+				owner={props.owner}
+				showTitle={showTitle()}
+				showAbilityPoints={showAbilityPoints()}
+				showAbilityChunks={showAbilityChunks()}
 			/>
 		</ImageExportDialog>
 	);

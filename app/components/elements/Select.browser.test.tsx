@@ -1,6 +1,7 @@
+import { For, Show } from "solid-js";
 import { describe, expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
-import { render } from "vitest-browser-react";
+import { render } from "~/utils/test-render";
 import {
 	SendouSelect,
 	SendouSelectItem,
@@ -31,12 +32,10 @@ function GroupedSelect(props: {
 			selectedKey={props.selectedKey}
 			placeholder="Pick a season"
 		>
-			{({ heading, items, key }: (typeof SECTIONS)[number]) => (
-				<SendouSelectItemSection heading={heading} key={key}>
-					{items.map((item) => (
-						<SendouSelectItem key={item.id} id={item.id}>
-							{item.name}
-						</SendouSelectItem>
+			{(section: (typeof SECTIONS)[number]) => (
+				<SendouSelectItemSection heading={section.heading}>
+					{section.items.map((item) => (
+						<SendouSelectItem id={item.id}>{item.name}</SendouSelectItem>
 					))}
 				</SendouSelectItemSection>
 			)}
@@ -46,7 +45,7 @@ function GroupedSelect(props: {
 
 describe("SendouSelect", () => {
 	test("renders an item with a falsy (0) key when there is no search", async () => {
-		const screen = await render(<GroupedSelect />);
+		const screen = await render(() => <GroupedSelect />);
 
 		await screen.getByRole("button").click();
 
@@ -56,7 +55,7 @@ describe("SendouSelect", () => {
 	});
 
 	test("filters items when search is enabled", async () => {
-		const screen = await render(<GroupedSelect search={{}} />);
+		const screen = await render(() => <GroupedSelect search={{}} />);
 
 		await screen.getByRole("button").click();
 		await screen.getByRole("combobox").fill("Season 1");
@@ -70,7 +69,7 @@ describe("SendouSelect", () => {
 	});
 
 	test("focuses the search input within the opening click", async () => {
-		const screen = await render(<GroupedSelect search={{}} />);
+		const screen = await render(() => <GroupedSelect search={{}} />);
 		const trigger = screen.getByRole("button").element() as HTMLButtonElement;
 
 		trigger.click();
@@ -79,7 +78,7 @@ describe("SendouSelect", () => {
 	});
 
 	test("shows the empty state when nothing matches the search", async () => {
-		const screen = await render(<GroupedSelect search={{}} />);
+		const screen = await render(() => <GroupedSelect search={{}} />);
 
 		await screen.getByRole("button").click();
 		await screen.getByRole("combobox").fill("nope");
@@ -91,7 +90,7 @@ describe("SendouSelect", () => {
 	});
 
 	test("keeps the popover open when Enter has no match to commit", async () => {
-		const screen = await render(<GroupedSelect search={{}} />);
+		const screen = await render(() => <GroupedSelect search={{}} />);
 
 		await screen.getByRole("button").click();
 		await screen.getByRole("combobox").fill("Season 1");
@@ -111,7 +110,7 @@ describe("SendouSelect", () => {
 	});
 
 	test("commits the focused search result on Enter", async () => {
-		const screen = await render(<GroupedSelect search={{}} />);
+		const screen = await render(() => <GroupedSelect search={{}} />);
 
 		await screen.getByRole("button").click();
 		await screen.getByRole("combobox").fill("Season 1");
@@ -124,7 +123,7 @@ describe("SendouSelect", () => {
 	});
 
 	test("mounts only the selected option while closed", async () => {
-		const screen = await render(<GroupedSelect selectedKey={1} />);
+		const screen = await render(() => <GroupedSelect selectedKey={1} />);
 
 		const options = () =>
 			screen.container.querySelectorAll('[role="option"]').length;
@@ -141,12 +140,12 @@ describe("SendouSelect", () => {
 	});
 
 	test("tabbing out of the open listbox closes it", async () => {
-		const screen = await render(
+		const screen = await render(() => (
 			<>
 				<GroupedSelect />
 				<button type="button">After</button>
-			</>,
-		);
+			</>
+		));
 
 		await screen.getByRole("button", { name: /Season/ }).click();
 		await expect.element(screen.getByRole("listbox")).toBeVisible();
@@ -160,7 +159,7 @@ describe("SendouSelect", () => {
 	});
 
 	test("type-ahead focuses the option matching what was typed", async () => {
-		const screen = await render(<GroupedSelect />);
+		const screen = await render(() => <GroupedSelect />);
 
 		await screen.getByRole("button").click();
 		await expect.element(screen.getByRole("listbox")).toHaveFocus();
@@ -173,7 +172,7 @@ describe("SendouSelect", () => {
 	});
 
 	test("repeating a type-ahead character cycles through the matches", async () => {
-		const screen = await render(<GroupedSelect />);
+		const screen = await render(() => <GroupedSelect />);
 
 		await screen.getByRole("button").click();
 		await expect.element(screen.getByRole("listbox")).toHaveFocus();
@@ -186,7 +185,7 @@ describe("SendouSelect", () => {
 	});
 
 	test("hovering an option moves the active descendant to it", async () => {
-		const screen = await render(<GroupedSelect />);
+		const screen = await render(() => <GroupedSelect />);
 
 		await screen.getByRole("button").click();
 		const option = screen.getByRole("option", { name: "Season 0" });
@@ -234,7 +233,7 @@ describe("SendouSelect", () => {
 			name: "Season 1",
 		},
 	])("names the trigger from its $why", async ({ props, name }) => {
-		const screen = await render(
+		const screen = await render(() => (
 			<>
 				<span id="outside-label">Head</span>
 				<SendouSelect
@@ -243,19 +242,17 @@ describe("SendouSelect", () => {
 					{...props}
 				>
 					{(item) => (
-						<SendouSelectItem key={item.id} id={item.id}>
-							{item.name}
-						</SendouSelectItem>
+						<SendouSelectItem id={item.id}>{item.name}</SendouSelectItem>
 					)}
 				</SendouSelect>
-			</>,
-		);
+			</>
+		));
 
 		await expect.element(screen.getByRole("button")).toHaveAccessibleName(name);
 	});
 
 	test("ties the trigger to the field's error text", async () => {
-		const screen = await render(
+		const screen = await render(() => (
 			<>
 				<div id="season-error">Pick a season first</div>
 				<SendouSelect
@@ -265,13 +262,11 @@ describe("SendouSelect", () => {
 					aria-invalid="true"
 				>
 					{(item) => (
-						<SendouSelectItem key={item.id} id={item.id}>
-							{item.name}
-						</SendouSelectItem>
+						<SendouSelectItem id={item.id}>{item.name}</SendouSelectItem>
 					)}
 				</SendouSelect>
-			</>,
-		);
+			</>
+		));
 
 		const trigger = screen.getByRole("button", { name: "Season" });
 		await expect
@@ -279,4 +274,51 @@ describe("SendouSelect", () => {
 			.toHaveAccessibleDescription("Pick a season first");
 		await expect.element(trigger).toHaveAttribute("aria-invalid", "true");
 	});
+
+	test("shows the selection of JSX `<For>` children while closed", async () => {
+		const screen = await render(() => (
+			<SendouSelect aria-label="Season" selectedKey={1}>
+				<For each={SECTIONS[0].items}>
+					{(item) => (
+						<SendouSelectItem id={item.id}>{item.name}</SendouSelectItem>
+					)}
+				</For>
+			</SendouSelect>
+		));
+
+		await expect
+			.element(screen.getByRole("button"))
+			.toHaveTextContent("Season 1");
+	});
+
+	test("shows the selection of keyed `<For>` children after a static item while closed", async () => {
+		const screen = await render(() => (
+			<SendouSelect aria-label="Season" selectedKey="season-1">
+				<SendouSelectItem id="all">All</SendouSelectItem>
+				<Show when={false} fallback={seasonItems()}>
+					{null}
+				</Show>
+			</SendouSelect>
+		));
+
+		await expect
+			.element(screen.getByRole("button"))
+			.toHaveTextContent("Season 1");
+	});
 });
+
+function seasonItems() {
+	return (
+		<For
+			each={SECTIONS[0].items.map((item) => ({
+				...item,
+				key: `season-${item.id}`,
+			}))}
+			keyed={(item) => item.key}
+		>
+			{(item) => (
+				<SendouSelectItem id={item().key}>{item().name}</SendouSelectItem>
+			)}
+		</For>
+	);
+}

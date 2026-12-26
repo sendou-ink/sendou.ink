@@ -5,11 +5,9 @@ import { defineFactory } from "../core/defineFactory";
 type InsertArgs = Parameters<
 	typeof PrivateUserNoteRepository.upsertOwnNote
 >[0] & {
-	/** User writing the note, saving it as they would themselves. */
 	authorId: number;
 };
 
-/** A private note one user keeps about another. */
 export const { create } = defineFactory({
 	defaults: () => ({
 		sentiment: "NEUTRAL" as const,

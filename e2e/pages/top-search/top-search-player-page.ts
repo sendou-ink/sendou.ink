@@ -4,7 +4,6 @@ import { navigate } from "../../helpers/playwright";
 import { PlacementsTable } from "./placements-table";
 import { TopSearchPage } from "./top-search-page";
 
-/** `/xsearch/player/:id` */
 export class TopSearchPlayerPage {
 	private readonly page: Page;
 	readonly placements;

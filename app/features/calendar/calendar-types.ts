@@ -40,6 +40,8 @@ export interface CalendarEvent extends CommonEvent {
 	/** The date of the event in UNIX timestamp (JS format) */
 	at: number;
 	type: "calendar";
+	/** `null` when not hosted on sendou.ink */
+	tournamentId: number | null;
 	tags: Array<CalendarEventTag>;
 	/** Team count weighted by team size (4v4, 3v3, 2v2, 1v1), for comparison */
 	normalizedTeamCount: number;

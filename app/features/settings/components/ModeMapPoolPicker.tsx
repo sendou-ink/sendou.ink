@@ -1,23 +1,14 @@
-import clsx from "clsx";
-import { Check } from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
-import * as R from "remeda";
+import { createSignal, For, Repeat } from "solid-js";
 import { Divider } from "~/components/Divider";
 import { ModeImage } from "~/components/Image";
+import { Check } from "~/components/icons/lucide";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { shortStageName, stageIds } from "~/modules/in-game-lists/stage-ids";
 import type { ModeShort, StageId } from "~/modules/in-game-lists/types";
 import { stageImageUrl } from "~/utils/urls";
 import styles from "./ModeMapPoolPicker.module.css";
 
-export function ModeMapPoolPicker({
-	mode,
-	amountToPick,
-	pool,
-	allowedStages,
-	onChange,
-	disabled,
-}: {
+export function ModeMapPoolPicker(props: {
 	mode: ModeShort;
 	amountToPick: number;
 	pool: StageId[];
@@ -27,106 +18,88 @@ export function ModeMapPoolPicker({
 	disabled?: boolean;
 }) {
 	const { t } = useTranslation(["game-misc"]);
-	const [wigglingStageId, setWigglingStageId] = React.useState<StageId | null>(
+	const [wigglingStageId, setWigglingStageId] = createSignal<StageId | null>(
 		null,
 	);
 
-	const stages: (StageId | null)[] = [
-		...pool,
-		...R.times(amountToPick - pool.length, () => null),
-	];
-
 	const handlePickedStageClick = (stageId: StageId) => {
-		onChange(pool.filter((s) => s !== stageId));
+		props.onChange(props.pool.filter((s) => s !== stageId));
 	};
 
 	const handleUnpickedStageClick = (stageId: StageId) => {
-		if (stages[amountToPick - 1] !== null) {
+		if (props.pool.length >= props.amountToPick) {
 			setWigglingStageId(stageId);
 			return;
 		}
 
-		if (pool.includes(stageId)) {
+		if (props.pool.includes(stageId)) {
 			return;
 		}
 
-		onChange([...pool, stageId].sort((a, b) => a - b));
+		props.onChange([...props.pool, stageId].sort((a, b) => a - b));
 	};
 
 	return (
 		// biome-ignore lint/a11y/useSemanticElements: a fieldset would restyle the picker and need the mode image divider as its legend
 		<div
-			className={clsx(styles.container, "stack sm")}
+			class={[styles.container, "stack sm"]}
 			role="group"
-			aria-label={t(`game-misc:MODE_LONG_${mode}`)}
+			aria-label={t(`game-misc:MODE_LONG_${props.mode}`)}
 		>
-			<div className="stack sm horizontal justify-center">
-				{R.times(amountToPick, (index) => {
-					return (
-						<MapSlot
-							key={index}
-							number={index + 1}
-							picked={stages[index] !== null}
-						/>
-					);
-				})}
+			<div class="stack sm horizontal justify-center">
+				<Repeat count={props.amountToPick}>
+					{(index) => (
+						<MapSlot number={index + 1} picked={index < props.pool.length} />
+					)}
+				</Repeat>
 			</div>
-			<Divider className={styles.divider}>
-				<ModeImage mode={mode} size={32} />
+			<Divider class={styles.divider}>
+				<ModeImage mode={props.mode} size={32} />
 			</Divider>
-			<div className="stack sm horizontal flex-wrap justify-center mt-1">
-				{stageIds.map((stageId) => {
-					if (!allowedStages.includes(stageId)) return null;
-					const selected = stages.includes(stageId);
+			<div class="stack sm horizontal flex-wrap justify-center mt-1">
+				<For
+					each={stageIds.filter((stageId) =>
+						props.allowedStages.includes(stageId),
+					)}
+				>
+					{(stageId) => {
+						const selected = () => props.pool.includes(stageId);
 
-					const onClick = () => {
-						if (disabled) return;
-						if (selected) return handlePickedStageClick(stageId);
+						const onClick = () => {
+							if (props.disabled) return;
+							if (selected()) return handlePickedStageClick(stageId);
 
-						handleUnpickedStageClick(stageId);
-					};
+							handleUnpickedStageClick(stageId);
+						};
 
-					return (
-						<MapButton
-							key={stageId}
-							stageId={stageId}
-							mode={mode}
-							onClick={onClick}
-							selected={selected}
-							wiggle={wigglingStageId === stageId}
-							onWiggleEnd={() => setWigglingStageId(null)}
-							disabled={disabled}
-							testId={`map-pool-${mode}-${stageId}`}
-						/>
-					);
-				})}
+						return (
+							<MapButton
+								stageId={stageId}
+								mode={props.mode}
+								onClick={onClick}
+								selected={selected()}
+								wiggle={wigglingStageId() === stageId}
+								onWiggleEnd={() => setWigglingStageId(null)}
+								disabled={props.disabled}
+								testId={`map-pool-${props.mode}-${stageId}`}
+							/>
+						);
+					}}
+				</For>
 			</div>
 		</div>
 	);
 }
 
-function MapSlot({ number, picked }: { number: number; picked: boolean }) {
+function MapSlot(props: { number: number; picked: boolean }) {
 	return (
-		<div
-			className={clsx(styles.slot, {
-				[styles.slotPicked]: picked,
-			})}
-		>
-			{picked ? <Check className={styles.slotIcon} /> : number}
+		<div class={[styles.slot, { [styles.slotPicked]: props.picked }]}>
+			{props.picked ? <Check class={styles.slotIcon} /> : props.number}
 		</div>
 	);
 }
 
-function MapButton({
-	stageId,
-	mode,
-	onClick,
-	selected,
-	wiggle,
-	onWiggleEnd,
-	disabled,
-	testId,
-}: {
+function MapButton(props: {
 	stageId: StageId;
 	mode: ModeShort;
 	onClick: () => void;
@@ -139,32 +112,37 @@ function MapButton({
 	const { t } = useTranslation(["game-misc"]);
 
 	return (
-		<div
-			className={clsx("stack items-center relative", styles.mapButtonContainer)}
-		>
+		<div class={["stack items-center relative", styles.mapButtonContainer]}>
 			<button
-				className={clsx(styles.mapButton, {
-					[styles.mapButtonWiggle]: wiggle,
-					[styles.mapButtonGreyedOut]: selected,
-				})}
-				style={{ "--map-image-url": `url("${stageImageUrl(stageId)}.avif")` }}
-				onClick={onClick}
-				onAnimationEnd={wiggle ? onWiggleEnd : undefined}
-				disabled={disabled}
+				class={[
+					styles.mapButton,
+					{
+						[styles.mapButtonWiggle]: props.wiggle,
+						[styles.mapButtonGreyedOut]: props.selected,
+					},
+				]}
+				style={{
+					"--map-image-url": `url("${stageImageUrl(props.stageId)}.avif")`,
+				}}
+				onClick={() => props.onClick()}
+				onAnimationEnd={() => {
+					if (props.wiggle) props.onWiggleEnd?.();
+				}}
+				disabled={props.disabled}
 				type="button"
-				aria-pressed={Boolean(selected)}
-				aria-label={`${t(`game-misc:STAGE_${stageId}`)} (${t(`game-misc:MODE_LONG_${mode}`)})`}
-				data-testid={testId}
+				aria-pressed={props.selected ? "true" : "false"}
+				aria-label={`${t(`game-misc:STAGE_${props.stageId}`)} (${t(`game-misc:MODE_LONG_${props.mode}`)})`}
+				data-testid={props.testId}
 			/>
-			{selected ? (
+			{props.selected ? (
 				<Check
-					className={styles.mapButtonIcon}
-					onClick={onClick}
-					data-testid={`${testId}-picked`}
+					class={styles.mapButtonIcon}
+					onClick={() => props.onClick()}
+					data-testid={`${props.testId}-picked`}
 				/>
 			) : null}
-			<div className={styles.mapButtonLabel}>
-				{shortStageName(t(`game-misc:STAGE_${stageId}`))}
+			<div class={styles.mapButtonLabel}>
+				{shortStageName(t(`game-misc:STAGE_${props.stageId}`))}
 			</div>
 		</div>
 	);

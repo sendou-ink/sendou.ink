@@ -199,7 +199,7 @@
 	transition: background-color 0.15s;
 
 	&:hover,
-	&[aria-current="page"] {
+	&[data-active] {
 		background-color: var(--color-bg-high);
 	}
 

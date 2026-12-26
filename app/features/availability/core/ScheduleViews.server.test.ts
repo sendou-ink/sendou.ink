@@ -8,8 +8,8 @@ import * as TeamFactory from "~/db/seed/factories/TeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { viewerTimezoneAsyncLocalStorage } from "~/features/timezone/timezone-context.server";
 import { databaseTimestampToDate } from "~/utils/dates";
-import { wrappedAction } from "~/utils/Test";
-import { action as eventsAction } from "../actions/events.server";
+import { callMutation } from "~/utils/Test";
+import * as mutations from "../api/schedule-mutations";
 import { AVAILABILITY } from "../availability-constants";
 import { saveWeekSchema } from "../availability-schemas";
 import * as Availability from "./Availability";
@@ -33,10 +33,10 @@ const currentWeekStartsAt = () =>
 	Availability.weekStartsAt(new Date(), HELSINKI);
 
 describe("ScheduleViews.myScheduleData", () => {
-	const saveWeek = wrappedAction<typeof saveWeekSchema>({
-		action: eventsAction,
-		isJsonSubmission: true,
-	});
+	const saveWeek = (
+		week: Parameters<typeof mutations.saveWeek>[0],
+		{ user }: { user: "regular" },
+	) => callMutation(() => mutations.saveWeek(week), { user });
 
 	const weekDays = () =>
 		daysOfWeekStarting(
@@ -71,10 +71,10 @@ describe("ScheduleViews.myScheduleData", () => {
 		days[SATURDAY].ranges = [{ start: 6 * 60, end: 10 * 60 }];
 
 		const response = await saveWeek(
-			{ _action: "SAVE_WEEK", days, timezone: TIMEZONE },
+			{ days, timezone: TIMEZONE },
 			{ user: "regular" },
 		);
-		expect(response).toBeNull();
+		expect(response).toEqual({ saved: true });
 
 		const data = await ScheduleViews.myScheduleData(user.id);
 		const nextWeek = data.weeks[1];
@@ -94,10 +94,10 @@ describe("ScheduleViews.myScheduleData", () => {
 		days[SATURDAY].ranges = [WHOLE_TRACK];
 
 		const response = await saveWeek(
-			{ _action: "SAVE_WEEK", days, timezone: TIMEZONE },
+			{ days, timezone: TIMEZONE },
 			{ user: "regular" },
 		);
-		expect(response).toBeNull();
+		expect(response).toEqual({ saved: true });
 
 		const data = await ScheduleViews.myScheduleData(user.id);
 		const nextWeek = data.weeks[1];
@@ -111,16 +111,12 @@ describe("ScheduleViews.myScheduleData", () => {
 		days[FRIDAY].ranges = [WHOLE_TRACK];
 		days[SATURDAY].ranges = [WHOLE_TRACK];
 
-		await saveWeek(
-			{ _action: "SAVE_WEEK", days, timezone: TIMEZONE },
-			{ user: "regular" },
-		);
+		await saveWeek({ days, timezone: TIMEZONE }, { user: "regular" });
 
 		const data = await ScheduleViews.myScheduleData(user.id);
 		const nextWeek = data.weeks[1];
 
 		const resubmission = v.safeParse(saveWeekSchema, {
-			_action: "SAVE_WEEK",
 			days: nextWeek.days,
 			timezone: data.timezone,
 		});
@@ -142,12 +138,9 @@ describe("ScheduleViews.myScheduleData", () => {
 			days[SATURDAY].ranges = [SATURDAY_NIGHT];
 
 			const response = await inViewerTimezone(() =>
-				saveWeek(
-					{ _action: "SAVE_WEEK", days, timezone: HELSINKI },
-					{ user: "regular" },
-				),
+				saveWeek({ days, timezone: HELSINKI }, { user: "regular" }),
 			);
-			expect(response).toBeNull();
+			expect(response).toEqual({ saved: true });
 
 			const data = await inViewerTimezone(() =>
 				ScheduleViews.myScheduleData(user.id),
@@ -162,10 +155,7 @@ describe("ScheduleViews.myScheduleData", () => {
 			days[SATURDAY].ranges = [SATURDAY_NIGHT];
 
 			await inViewerTimezone(() =>
-				saveWeek(
-					{ _action: "SAVE_WEEK", days, timezone: HELSINKI },
-					{ user: "regular" },
-				),
+				saveWeek({ days, timezone: HELSINKI }, { user: "regular" }),
 			);
 			const firstRead = await inViewerTimezone(() =>
 				ScheduleViews.myScheduleData(user.id),
@@ -174,7 +164,6 @@ describe("ScheduleViews.myScheduleData", () => {
 			await inViewerTimezone(() =>
 				saveWeek(
 					{
-						_action: "SAVE_WEEK",
 						days: firstRead.weeks[0].days,
 						timezone: firstRead.timezone,
 					},
@@ -239,7 +228,6 @@ describe("ScheduleViews.myScheduleData", () => {
 			const response = await inNewYork(() =>
 				saveWeek(
 					{
-						_action: "SAVE_WEEK",
 						days: daysOfWeekStarting(nextWeekStartsAt, NEW_YORK),
 						timezone: NEW_YORK,
 					},
@@ -247,7 +235,7 @@ describe("ScheduleViews.myScheduleData", () => {
 				),
 			);
 
-			expect(response).toBeNull();
+			expect(response).toEqual({ saved: true });
 		});
 	});
 });

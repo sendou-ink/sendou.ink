@@ -5,7 +5,6 @@ import {
 	scannerAbilitySchema,
 	stageIdSchema,
 } from "~/features/scanner/scanner-schemas";
-import { stringConstant } from "~/form/fields";
 import { id } from "~/utils/schema";
 import {
 	BROADCAST_CSS_MAX_LENGTH,
@@ -24,7 +23,6 @@ export const broadcastParamsSchema = v.object({ id, channel: channelSlug });
 
 /** The designer saving its theme: the weapon images, the settings (variables set in its form) and the custom CSS (left out when empty). */
 export const broadcastThemeSchema = v.object({
-	_action: stringConstant("UPDATE_THEME"),
 	weaponImages: v.picklist(BROADCAST_WEAPON_IMAGES),
 	variables: v.optional(
 		v.pipe(

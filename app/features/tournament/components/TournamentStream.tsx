@@ -1,5 +1,4 @@
-import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
+import { Show } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import {
 	StreamCard,
@@ -8,13 +7,10 @@ import {
 import * as LiveStream from "~/features/live-streams/core/LiveStream";
 import { useTournament } from "~/features/tournament/tournament-context";
 import type { TournamentStream as TournamentStreamType } from "~/features/tournament-bracket/core/Tournament";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { tournamentTeamPage } from "~/utils/urls";
 
-export function TournamentStream({
-	streamer,
-	withThumbnail = true,
-	screenLegal,
-}: {
+export function TournamentStream(props: {
 	streamer: LiveStream.StreamerStreams<TournamentStreamType>;
 	withThumbnail?: boolean;
 	/** Whether Splattercolor Screen can be played in the match the stream shows, for a viewer who avoids it. */
@@ -22,47 +18,58 @@ export function TournamentStream({
 }) {
 	const { t } = useTranslation(["tournament"]);
 	const tournament = useTournament();
-	const mostViewed = streamer.streams[0];
+	const mostViewed = () => props.streamer.streams[0];
 
-	const team =
-		mostViewed.teamId !== null ? tournament.teamById(mostViewed.teamId) : null;
+	const team = () => {
+		const teamId = mostViewed().teamId;
+		return teamId !== null ? tournament().teamById(teamId) : null;
+	};
 
-	const castName =
-		tournament.ctx.castAccounts?.find((castAccount) =>
-			LiveStream.isSameAccount(castAccount, mostViewed),
-		)?.name ?? mostViewed.account;
+	const castName = () =>
+		tournament().ctx.castAccounts?.find((castAccount) =>
+			LiveStream.isSameAccount(castAccount, mostViewed()),
+		)?.name ?? mostViewed().account;
 
 	return (
 		<StreamCard
-			streamer={streamer}
-			withThumbnail={withThumbnail}
-			screenLegal={screenLegal}
+			streamer={props.streamer}
+			withThumbnail={props.withThumbnail ?? true}
+			screenLegal={props.screenLegal}
 			testId="tournament-stream"
 			title={
-				mostViewed.user ? (
-					<StreamCardUser user={mostViewed.user} />
-				) : (
-					<span className="stack horizontal sm items-center">
-						<Avatar size="xxs" url={tournament.ctx.logoUrl} />
-						{t("tournament:streams.cast")}
-						<span className="text-lighter truncate">{castName}</span>
-					</span>
-				)
+				<Show
+					when={mostViewed().user}
+					fallback={
+						<span class="stack horizontal sm items-center">
+							<Avatar size="xxs" url={tournament().ctx.logoUrl} />
+							{t("tournament:streams.cast")}
+							<span class="text-lighter truncate">{castName()}</span>
+						</span>
+					}
+				>
+					{(user) => <StreamCardUser user={user()} />}
+				</Show>
 			}
 			aside={
-				team ? (
-					<Link
-						to={tournamentTeamPage({
-							tournamentId: tournament.ctx.id,
-							tournamentTeamId: team.id,
-						})}
-						className="stack horizontal xs items-center text-theme-secondary"
-						title={team.name}
-					>
-						<Avatar size="xxs" url={team.logoUrl} identiconInput={team.name} />
-						<span className="truncate">{team.name}</span>
-					</Link>
-				) : null
+				<Show when={team()}>
+					{(shownTeam) => (
+						<a
+							href={tournamentTeamPage({
+								tournamentId: tournament().ctx.id,
+								tournamentTeamId: shownTeam().id,
+							})}
+							class="stack horizontal xs items-center text-theme-secondary"
+							title={shownTeam().name}
+						>
+							<Avatar
+								size="xxs"
+								url={shownTeam().logoUrl}
+								identiconInput={shownTeam().name}
+							/>
+							<span class="truncate">{shownTeam().name}</span>
+						</a>
+					)}
+				</Show>
 			}
 		/>
 	);

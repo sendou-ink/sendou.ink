@@ -1,8 +1,6 @@
-import * as React from "react";
-import { createMemoryRouter, RouterProvider } from "react-router";
+import { createSignal, For } from "solid-js";
 import { describe, expect, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import { render } from "vitest-browser-react";
 import {
 	SendouTab,
 	SendouTabList,
@@ -10,21 +8,16 @@ import {
 	SendouTabPanels,
 	SendouTabs,
 } from "~/components/elements/Tabs";
+import { render } from "~/utils/test-render";
 
 const NARROW_WIDTH = 400;
 const WIDE_WIDTH = 1000;
 
 type PaneKey = "zero" | "one" | "two" | "three";
 
-function SwipeableTabs({
-	width = NARROW_WIDTH,
-	panes = ["one", "two", "three"],
-	paneHeight = 100,
-	defaultSelectedKey,
-	selectedKey,
-	onSelectionChange,
-	spaceAbove = 0,
-}: {
+const DEFAULT_PANES: PaneKey[] = ["one", "two", "three"];
+
+function SwipeableTabs(props: {
 	width?: number;
 	panes?: PaneKey[];
 	paneHeight?: number;
@@ -33,34 +26,44 @@ function SwipeableTabs({
 	onSelectionChange?: (key: PaneKey) => void;
 	spaceAbove?: number;
 }) {
+	const panes = () => props.panes ?? DEFAULT_PANES;
+
 	return (
-		<div style={{ width }}>
-			<div style={{ height: spaceAbove }} />
+		<div style={{ width: `${props.width ?? NARROW_WIDTH}px` }}>
+			<div style={{ height: `${props.spaceAbove ?? 0}px` }} />
 			<SendouTabs
 				swipeable
-				defaultSelectedKey={defaultSelectedKey}
-				selectedKey={selectedKey}
-				onSelectionChange={(key) => onSelectionChange?.(key as PaneKey)}
+				defaultSelectedKey={props.defaultSelectedKey}
+				selectedKey={props.selectedKey}
+				onSelectionChange={(key) => props.onSelectionChange?.(key as PaneKey)}
 			>
 				<SendouTabList>
-					{panes.map((key) => (
-						<SendouTab key={key} id={key}>
-							Tab {key}
-						</SendouTab>
-					))}
+					<For each={panes()}>
+						{(key) => <SendouTab id={key}>Tab {key}</SendouTab>}
+					</For>
 				</SendouTabList>
 				<SendouTabPanels>
-					{panes.map((key) => (
-						<SendouTabPanel key={key} id={key}>
-							<div style={{ height: key === "one" ? paneHeight : 100 }}>
-								Panel {key}
-								<input
-									aria-label={`Hidden input ${key}`}
-									style={{ position: "absolute", width: 1, height: 1 }}
-								/>
-							</div>
-						</SendouTabPanel>
-					))}
+					<For each={panes()}>
+						{(key) => (
+							<SendouTabPanel id={key}>
+								<div
+									style={{
+										height: `${key === "one" ? (props.paneHeight ?? 100) : 100}px`,
+									}}
+								>
+									Panel {key}
+									<input
+										aria-label={`Hidden input ${key}`}
+										style={{
+											position: "absolute",
+											width: "1px",
+											height: "1px",
+										}}
+									/>
+								</div>
+							</SendouTabPanel>
+						)}
+					</For>
 				</SendouTabPanels>
 			</SendouTabs>
 		</div>
@@ -68,20 +71,20 @@ function SwipeableTabs({
 }
 
 function SwipeableTabsGainingAPane() {
-	const [panes, setPanes] = React.useState<PaneKey[]>(["one", "two", "three"]);
+	const [panes, setPanes] = createSignal<PaneKey[]>(["one", "two", "three"]);
 
 	return (
 		<>
-			<button type="button" onClick={() => setPanes(["zero", ...panes])}>
+			<button type="button" onClick={() => setPanes(["zero", ...panes()])}>
 				Add
 			</button>
-			<SwipeableTabs panes={panes} />
+			<SwipeableTabs panes={panes()} />
 		</>
 	);
 }
 
 function SwipeableTabsSelectedElsewhere() {
-	const [selectedKey, setSelectedKey] = React.useState<PaneKey>("one");
+	const [selectedKey, setSelectedKey] = createSignal<PaneKey>("one");
 
 	return (
 		<>
@@ -89,39 +92,32 @@ function SwipeableTabsSelectedElsewhere() {
 				Select three
 			</button>
 			<SwipeableTabs
-				selectedKey={selectedKey}
+				selectedKey={selectedKey()}
 				onSelectionChange={setSelectedKey}
 			/>
 		</>
 	);
 }
 
-function ResizableSwipeableTabs({
-	initialWidth,
-	defaultSelectedKey,
-}: {
+function ResizableSwipeableTabs(props: {
 	initialWidth: number;
 	defaultSelectedKey?: PaneKey;
 }) {
-	const [width, setWidth] = React.useState(initialWidth);
+	const [width, setWidth] = createSignal(() => props.initialWidth);
 
 	return (
 		<>
 			<button type="button" onClick={() => setWidth(300)}>
 				Narrow
 			</button>
-			<div style={{ marginInlineStart: 50 }}>
-				<SwipeableTabs width={width} defaultSelectedKey={defaultSelectedKey} />
+			<div style={{ "margin-inline-start": "50px" }}>
+				<SwipeableTabs
+					width={width()}
+					defaultSelectedKey={props.defaultSelectedKey}
+				/>
 			</div>
 		</>
 	);
-}
-
-function renderInRouter(element: React.ReactNode) {
-	const router = createMemoryRouter([{ path: "*", element }], {
-		initialEntries: ["/"],
-	});
-	return render(<RouterProvider router={router} />);
 }
 
 function tab(name: PaneKey) {
@@ -170,7 +166,7 @@ function recordSelectedTabs() {
 
 describe("useSwipeablePanes", () => {
 	test("selects the tab of the pane scrolled into view", async () => {
-		await renderInRouter(<SwipeableTabs />);
+		await render(() => <SwipeableTabs />);
 
 		pane("two").scrollIntoView({ inline: "start", block: "nearest" });
 
@@ -178,7 +174,7 @@ describe("useSwipeablePanes", () => {
 	});
 
 	test("scrolls to a tab's pane when it is clicked", async () => {
-		await renderInRouter(<SwipeableTabs />);
+		await render(() => <SwipeableTabs />);
 
 		await userEvent.click(tab("three"));
 
@@ -187,7 +183,7 @@ describe("useSwipeablePanes", () => {
 	});
 
 	test("keeps the clicked tab selected while scrolling past the panes in between", async () => {
-		await renderInRouter(<SwipeableTabs />);
+		await render(() => <SwipeableTabs />);
 		const selectedTabs = recordSelectedTabs();
 
 		await userEvent.click(tab("three"));
@@ -197,7 +193,7 @@ describe("useSwipeablePanes", () => {
 	});
 
 	test("hands the tabs back to the scroll position when a swipe interrupts a tab click's scroll", async () => {
-		await renderInRouter(<SwipeableTabs />);
+		await render(() => <SwipeableTabs />);
 
 		await userEvent.click(tab("three"));
 		await vi.waitFor(() => {
@@ -214,14 +210,14 @@ describe("useSwipeablePanes", () => {
 	});
 
 	test("opens on the selected pane", async () => {
-		await renderInRouter(<SwipeableTabs defaultSelectedKey="three" />);
+		await render(() => <SwipeableTabs defaultSelectedKey="three" />);
 
 		await expect.element(tab("three")).toHaveAttribute("aria-selected", "true");
 		expect(isPaneInView("three")).toBe(true);
 	});
 
 	test("stays on the selected pane when a pane is added before it", async () => {
-		const screen = await renderInRouter(<SwipeableTabsGainingAPane />);
+		const screen = await render(() => <SwipeableTabsGainingAPane />);
 		await userEvent.click(tab("two"));
 		await waitUntilPaneInView("two");
 
@@ -232,7 +228,7 @@ describe("useSwipeablePanes", () => {
 	});
 
 	test("moves to the pane selected from outside the strip", async () => {
-		const screen = await renderInRouter(<SwipeableTabsSelectedElsewhere />);
+		const screen = await render(() => <SwipeableTabsSelectedElsewhere />);
 
 		await userEvent.click(screen.getByRole("button", { name: "Select three" }));
 
@@ -241,12 +237,12 @@ describe("useSwipeablePanes", () => {
 	});
 
 	test("stays on the selected pane when the strip gets narrower", async () => {
-		const screen = await renderInRouter(
+		const screen = await render(() => (
 			<ResizableSwipeableTabs
 				initialWidth={NARROW_WIDTH}
 				defaultSelectedKey="three"
-			/>,
-		);
+			/>
+		));
 
 		await userEvent.click(screen.getByRole("button", { name: "Narrow" }));
 
@@ -254,9 +250,9 @@ describe("useSwipeablePanes", () => {
 	});
 
 	test("shows the pane of a tab clicked on a wide screen once the screen narrows", async () => {
-		const screen = await renderInRouter(
-			<ResizableSwipeableTabs initialWidth={WIDE_WIDTH} />,
-		);
+		const screen = await render(() => (
+			<ResizableSwipeableTabs initialWidth={WIDE_WIDTH} />
+		));
 
 		await userEvent.click(tab("two"));
 		await userEvent.click(screen.getByRole("button", { name: "Narrow" }));
@@ -266,7 +262,7 @@ describe("useSwipeablePanes", () => {
 	});
 
 	test("makes the panes out of view inert", async () => {
-		await renderInRouter(<SwipeableTabs />);
+		await render(() => <SwipeableTabs />);
 
 		expect(pane("one").inert).toBe(false);
 		expect(pane("two").inert).toBe(true);
@@ -274,7 +270,7 @@ describe("useSwipeablePanes", () => {
 	});
 
 	test("keeps absolutely positioned bits of the panes from widening the page", async () => {
-		await renderInRouter(<SwipeableTabs defaultSelectedKey="three" />);
+		await render(() => <SwipeableTabs defaultSelectedKey="three" />);
 		const pageWidth = document.documentElement.clientWidth;
 
 		await expect
@@ -283,7 +279,7 @@ describe("useSwipeablePanes", () => {
 	});
 
 	test("shows only the selected panel on wide screens", async () => {
-		const screen = await renderInRouter(<SwipeableTabs width={WIDE_WIDTH} />);
+		const screen = await render(() => <SwipeableTabs width={WIDE_WIDTH} />);
 
 		await expect.element(screen.getByText("Panel one")).toBeVisible();
 		await expect.element(screen.getByText("Panel two")).not.toBeVisible();
@@ -295,7 +291,7 @@ describe("useSwipeablePanes", () => {
 	});
 
 	test("scrolls the page back up to the tabs when swiping to another pane from deep down a pane", async () => {
-		const screen = await renderInRouter(<SwipeableTabs paneHeight={3000} />);
+		const screen = await render(() => <SwipeableTabs paneHeight={3000} />);
 		const tabs = screen.getByRole("tablist").element();
 		window.scrollTo({ top: 2000, behavior: "instant" });
 
@@ -307,7 +303,7 @@ describe("useSwipeablePanes", () => {
 	});
 
 	test("waits for the finger to lift before scrolling the page back up", async () => {
-		const screen = await renderInRouter(<SwipeableTabs paneHeight={3000} />);
+		const screen = await render(() => <SwipeableTabs paneHeight={3000} />);
 		const tabs = screen.getByRole("tablist").element();
 		window.scrollTo({ top: 2000, behavior: "instant" });
 
@@ -325,9 +321,9 @@ describe("useSwipeablePanes", () => {
 	});
 
 	test("leaves the page where it is when swiping to another pane with the tabs still in view", async () => {
-		const screen = await renderInRouter(
-			<SwipeableTabs paneHeight={3000} spaceAbove={1000} />,
-		);
+		const screen = await render(() => (
+			<SwipeableTabs paneHeight={3000} spaceAbove={1000} />
+		));
 		const tabs = screen.getByRole("tablist").element();
 		const stickyHeaderHeight =
 			Number.parseFloat(

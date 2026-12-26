@@ -1,16 +1,17 @@
 import type { TFunction } from "i18next";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
+import { isDeepEqual } from "remeda";
+import { type Accessor, createMemo } from "solid-js";
 import { useUser } from "~/features/auth/core/user";
 import {
 	useChatContext,
 	useCurrentRouteChatRooms,
 } from "~/features/chat/ChatProvider";
 import type { ChatRoomListItem } from "~/features/chat/chat-types";
-import { voicePushToTalkSchema } from "~/features/settings/settings-schemas";
-import { useActionSubmit } from "~/hooks/useActionSubmit";
+import * as settingsMutations from "~/features/settings/api/settings-mutations";
+import { useExternalStore } from "~/hooks/useExternalStore";
+import { useMutation } from "~/hooks/useMutation";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { CommonUser } from "~/utils/kysely.server";
-import { SETTINGS_PAGE } from "~/utils/urls";
 import {
 	type VoiceCall,
 	type VoiceCallStatus,
@@ -79,8 +80,10 @@ export function setVoiceActivityOverride(
 	for (const listener of overrideListeners) listener();
 }
 
-export function useVoiceActivityOverride() {
-	return React.useSyncExternalStore(
+export function useVoiceActivityOverride(): Accessor<
+	VoiceActivityState | null | undefined
+> {
+	return useExternalStore(
 		subscribeOverride,
 		() => override,
 		() => undefined,
@@ -91,65 +94,84 @@ export function useVoiceActivityOverride() {
  * The voice chats of the user's rooms and the ones the page surfaces (an organizer on a match page): the call
  * they are in first, then the ones they can join. Empty when there is none.
  */
-export function useVoiceActivities(): VoiceActivity[] {
+export function useVoiceActivities(): Accessor<VoiceActivity[]> {
 	const overridden = useVoiceActivityOverride();
 	const real = useRealVoiceActivities();
 
-	if (overridden === undefined) return real;
-	if (overridden === null) return [];
+	return createMemo(() => {
+		const current = overridden();
+		if (current === undefined) return real();
+		if (current === null) return [];
 
-	return [{ state: overridden, actions: OVERRIDE_ACTIONS }];
+		return [{ state: current, actions: OVERRIDE_ACTIONS }];
+	});
 }
 
-function useRealVoiceActivities(): VoiceActivity[] {
+function useRealVoiceActivities(): Accessor<VoiceActivity[]> {
 	const { t } = useTranslation(["common"]);
 	const chatContext = useChatContext();
-	const localUserId = useUser()?.id;
-	const { call, volumeByUserId, inputMode } = useVoiceSnapshot();
-	const pushToTalkPreference = useActionSubmit(voicePushToTalkSchema, {
-		action: SETTINGS_PAGE,
-	});
+	const user = useUser();
+	const snapshot = useVoiceSnapshot();
+	const savePushToTalk = useMutation(settingsMutations.updateVoicePushToTalk);
 	const setInputMode = (mode: VoiceInputMode) => {
 		voiceClient.setInputMode(mode);
-		pushToTalkPreference.submit("UPDATE_VOICE_PUSH_TO_TALK", {
-			newValue: mode === "PUSH_TO_TALK",
-		});
+		void savePushToTalk({ newValue: mode === "PUSH_TO_TALK" });
 	};
 
 	const routeRooms = useCurrentRouteChatRooms();
 
-	const callRoom = call ? chatContext?.roomForId(call.roomId) : undefined;
-	const listedRooms = chatContext?.rooms ?? [];
-	const observedRouteRooms = routeRooms
-		.filter((entry) => !listedRooms.some((room) => room.id === entry.room.id))
-		.map((entry) => chatContext?.roomForId(entry.room.id) ?? entry.room);
-	const joinableRooms = [...listedRooms, ...observedRouteRooms].filter(
-		(room) => !room.inactive && room.id !== callRoom?.id,
+	// equal rooms on a chat update (every message is one) are no change
+	const roomList = createMemo(
+		() => {
+			const call = snapshot().call;
+			const callRoom = call ? chatContext?.roomForId(call.roomId) : undefined;
+			const listedRooms = chatContext?.rooms() ?? [];
+			// the chat client's route rooms, not the route's own: the client takes them in an effect, reading both would
+			// show the new route's rooms before the client has them
+			const observedRouteRooms = chatContext
+				? chatContext.observedRooms()
+				: routeRooms().map((entry) => entry.room);
+			const joinableRooms = [...listedRooms, ...observedRouteRooms].filter(
+				(room) => !room.inactive && room.id !== callRoom?.id,
+			);
+
+			return {
+				callRoom,
+				rooms: callRoom ? [callRoom, ...joinableRooms] : joinableRooms,
+			};
+		},
+		{ equals: isDeepEqual },
 	);
-	const rooms = callRoom ? [callRoom, ...joinableRooms] : joinableRooms;
-	const voiceRoomsById = useVoiceRooms(rooms);
-	const volumeOf = (userId: number) => volumeByUserId.get(userId) ?? 1;
+	const voiceRoomsById = useVoiceRooms(() => roomList().rooms);
 
-	return rooms.flatMap((room) => {
-		const voiceRoom = voiceRoomsById.get(room.id) ?? null;
-		const roomCall = room === callRoom ? call : null;
-		const isJoinable = voiceRoom
-			? voiceRoom.available && voiceRoom.canJoin
-			: room.voiceJoinable;
-		if (!roomCall && !isJoinable) return [];
+	return createMemo(() => {
+		const { call, volumeByUserId, inputMode } = snapshot();
+		const { callRoom, rooms } = roomList();
+		const roomsById = voiceRoomsById();
+		const localUserId = user()?.id;
+		const volumeOf = (userId: number) => volumeByUserId.get(userId) ?? 1;
 
-		return [
-			toVoiceActivity({
-				room,
-				call: roomCall,
-				voiceRoom,
-				localUserId,
-				inputMode,
-				setInputMode,
-				volumeOf,
-				t,
-			}),
-		];
+		return rooms.flatMap((room) => {
+			const voiceRoom = roomsById.get(room.id) ?? null;
+			const roomCall = room === callRoom ? call : null;
+			const isJoinable = voiceRoom
+				? voiceRoom.available && voiceRoom.canJoin
+				: room.voiceJoinable;
+			if (!roomCall && !isJoinable) return [];
+
+			return [
+				toVoiceActivity({
+					room,
+					call: roomCall,
+					voiceRoom,
+					localUserId,
+					inputMode,
+					setInputMode,
+					volumeOf,
+					t,
+				}),
+			];
+		});
 	});
 }
 

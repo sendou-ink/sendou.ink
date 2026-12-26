@@ -1,45 +1,22 @@
 import * as v from "valibot";
-import {
-	_action,
-	id,
-	modeShort,
-	preprocess,
-	safeJSONParse,
-	stageId,
-} from "~/utils/schema";
-
-export const checkInSchema = v.object({
-	_action: _action("CHECK_IN"),
-});
+import { id, modeShort, stageId } from "~/utils/schema";
 
 export const updateMapPoolSchema = v.object({
-	_action: _action("UPDATE_MAP_POOL"),
-	mapPool: preprocess(
-		safeJSONParse,
-		v.array(v.object({ stageId, mode: modeShort })),
-	),
+	tournamentId: id,
+	mapPool: v.array(v.object({ stageId, mode: modeShort })),
 });
 
-export const addPlayerSchema = v.object({
-	_action: _action("ADD_PLAYER"),
+export const tournamentUserSchema = v.object({
+	tournamentId: id,
 	userId: id,
 });
 
 export const addTeamPlayersSchema = v.object({
-	_action: _action("ADD_TEAM_PLAYERS"),
+	tournamentId: id,
 	teamId: id,
 });
 
-export const deleteTeamMemberSchema = v.object({
-	_action: _action("DELETE_TEAM_MEMBER"),
-	userId: id,
+export const joinTeamSchema = v.object({
+	tournamentId: id,
+	inviteCode: v.pipe(v.string(), v.maxLength(100)),
 });
-
-export const saveTournamentSchema = v.union([
-	v.object({
-		_action: _action("SAVE_TOURNAMENT"),
-	}),
-	v.object({
-		_action: _action("UNSAVE_TOURNAMENT"),
-	}),
-]);

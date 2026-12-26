@@ -34,7 +34,6 @@ export function findMapModePreferencesByUserId(userId: number) {
 		.then((row) => row.mapModePreferences);
 }
 
-/** Map/mode preferences of the users, for the users that exist. */
 export async function findAllMapModePreferencesByUserIds(userIds: number[]) {
 	return db
 		.selectFrom("User")
@@ -76,7 +75,6 @@ export async function findAllOldNoScreenUserIds() {
 	return rows.map((row) => row.id);
 }
 
-/** Map/mode preferences and weapon pools of the users, for the users that exist. */
 export async function findAllByUserIds(userIds: number[]) {
 	const rows = await db
 		.selectFrom("User")

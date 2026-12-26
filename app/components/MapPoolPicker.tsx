@@ -1,6 +1,12 @@
-import * as React from "react";
-import { useTranslation } from "react-i18next";
+import {
+	type Accessor,
+	createMemo,
+	createSignal,
+	createUniqueId,
+	For,
+} from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
+import { initialCheckedAttribute } from "~/components/elements/initial-checked-attribute";
 import { SendouPopover } from "~/components/elements/Popover";
 import { SendouSwitch } from "~/components/elements/Switch";
 import {
@@ -14,25 +20,16 @@ import { FormWithConfirm } from "~/components/FormWithConfirm";
 import { Image } from "~/components/Image";
 import { MapPool } from "~/features/map-list-generator/core/map-pool";
 import { SENDOUQ_MAP_POOL } from "~/features/match-profile/banned-maps";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { modesShort } from "~/modules/in-game-lists/modes";
 import { stageIds } from "~/modules/in-game-lists/stage-ids";
 import type { ModeShort, StageId } from "~/modules/in-game-lists/types";
 import { modeImageUrl, stageBannerImageUrl } from "~/utils/urls";
 import styles from "./MapPoolPicker.module.css";
 
-/** A preset offered in the picker's quick fill row. */
 export type MapPoolQuickFill = { label: string; mapPool: MapPool };
 
-/** Picks stages of a map pool, one tab per mode. */
-export function MapPoolPicker({
-	mapPool,
-	onChange,
-	quickFill,
-	modes = modesShort,
-	sendouQFilter,
-	disabled,
-	"aria-label": ariaLabel,
-}: {
+export function MapPoolPicker(props: {
 	mapPool: MapPool;
 	onChange: (mapPool: MapPool) => void;
 	/** Shows a quick fill row with these presets plus clearing and pasting a map pool link. Presets apply only to an empty pool. */
@@ -45,32 +42,44 @@ export function MapPoolPicker({
 	"aria-label"?: string;
 }) {
 	const { t } = useTranslation(["game-misc", "forms", "common"]);
-	const id = React.useId();
-	const [isSendouQLegalOnly, setIsSendouQLegalOnly] = React.useState(false);
+	const id = createUniqueId();
+	const [isSendouQLegalOnly, setIsSendouQLegalOnly] = createSignal(false);
 	const [
 		isSendouQIllegalRemovalConfirmOpen,
 		setIsSendouQIllegalRemovalConfirmOpen,
-	] = React.useState(false);
+	] = createSignal(false);
 
-	const [selectedMode, setSelectedMode] = React.useState(() =>
-		initialMode(mapPool, modes),
-	);
-	const shownMode = modes.includes(selectedMode) ? selectedMode : modes[0];
+	const modes = () => props.modes ?? modesShort;
+
+	const [selectedMode, setSelectedMode] = createSignal<ModeShort | null>(null);
+	// the tab first shown follows the pool it was mounted with, later pool changes don't move it
+	let initiallySelectedMode: ModeShort | undefined;
+	const shownMode = createMemo(() => {
+		if (!initiallySelectedMode) {
+			initiallySelectedMode = initialMode(props.mapPool, modes());
+		}
+		const selected = selectedMode() ?? initiallySelectedMode;
+		return modes().includes(selected) ? selected : modes()[0];
+	});
 
 	const handleChange = (newMapPool: MapPool) => {
-		onChange(
+		const allowedModes = modes();
+		props.onChange(
 			new MapPool(
-				newMapPool.stageModePairs.filter((pair) => modes.includes(pair.mode)),
+				newMapPool.stageModePairs.filter((pair) =>
+					allowedModes.includes(pair.mode),
+				),
 			),
 		);
 	};
 
 	const toggleStage = (mode: ModeShort, stageId: StageId) => {
-		const stages = mapPool.parsed[mode];
+		const parsed = props.mapPool.parsed;
+		const stages = parsed[mode];
 
 		handleChange(
 			new MapPool({
-				...mapPool.parsed,
+				...parsed,
 				[mode]: stages.includes(stageId)
 					? stages.filter((poolStageId) => poolStageId !== stageId)
 					: [...stages, stageId],
@@ -78,15 +87,16 @@ export function MapPoolPicker({
 		);
 	};
 
-	const sendouQIllegalPairs = mapPool.stageModePairs.filter(
-		(pair) => !SENDOUQ_MAP_POOL.has(pair),
-	);
+	const sendouQIllegalPairs = () =>
+		props.mapPool.stageModePairs.filter((pair) => !SENDOUQ_MAP_POOL.has(pair));
 
 	const enableSendouQLegalOnly = () => {
 		setIsSendouQLegalOnly(true);
 		handleChange(
 			new MapPool(
-				mapPool.stageModePairs.filter((pair) => SENDOUQ_MAP_POOL.has(pair)),
+				props.mapPool.stageModePairs.filter((pair) =>
+					SENDOUQ_MAP_POOL.has(pair),
+				),
 			),
 		);
 	};
@@ -94,7 +104,7 @@ export function MapPoolPicker({
 	const handleSendouQLegalOnlyChange = (isLegalOnly: boolean) => {
 		if (!isLegalOnly) {
 			setIsSendouQLegalOnly(false);
-		} else if (sendouQIllegalPairs.length > 0) {
+		} else if (sendouQIllegalPairs().length > 0) {
 			setIsSendouQIllegalRemovalConfirmOpen(true);
 		} else {
 			enableSendouQLegalOnly();
@@ -104,92 +114,75 @@ export function MapPoolPicker({
 	const tabKey = (mode: ModeShort) => `${id}-${mode}`;
 
 	return (
-		<div className={styles.root}>
-			{quickFill ? (
+		<div class={styles.root}>
+			{props.quickFill ? (
 				<QuickFillRow
-					presets={quickFill}
-					disabled={disabled}
-					isPoolEmpty={mapPool.isEmpty()}
+					presets={props.quickFill}
+					disabled={props.disabled}
+					isPoolEmpty={props.mapPool.isEmpty()}
 					onFill={handleChange}
 				/>
 			) : null}
 			<SendouTabs
-				className={styles.tabs}
-				selectedKey={tabKey(shownMode)}
+				class={styles.tabs}
+				selectedKey={tabKey(shownMode())}
 				onSelectionChange={(key) =>
 					setSelectedMode(
-						modes.find((mode) => tabKey(mode) === key) ?? shownMode,
+						modes().find((mode) => tabKey(mode) === key) ?? shownMode(),
 					)
 				}
 			>
-				<SendouTabList aria-label={ariaLabel}>
-					{modes.map((mode) => (
-						<SendouTab
-							key={mode}
-							id={tabKey(mode)}
-							icon={
-								<Image
-									path={modeImageUrl(mode)}
-									alt=""
-									width={18}
-									height={18}
-								/>
-							}
-						>
-							{t(`game-misc:MODE_LONG_${mode}`)}
-							<span className={styles.count}>
-								{mapPool.countMapsByMode(mode)}
-							</span>
-						</SendouTab>
-					))}
+				<SendouTabList aria-label={props["aria-label"]}>
+					<For each={modes()}>
+						{(mode) => (
+							<SendouTab
+								id={tabKey(mode)}
+								icon={
+									<Image
+										path={modeImageUrl(mode)}
+										alt=""
+										width={18}
+										height={18}
+									/>
+								}
+							>
+								{t(`game-misc:MODE_LONG_${mode}`)}
+								<span class={styles.count}>
+									{props.mapPool.countMapsByMode(mode)}
+								</span>
+							</SendouTab>
+						)}
+					</For>
 				</SendouTabList>
-				{modes.map((mode) => (
-					<SendouTabPanel key={mode} id={tabKey(mode)}>
-						<div className={styles.stages}>
-							{stageIds
-								.filter(
-									(stageId) =>
-										!isSendouQLegalOnly ||
-										SENDOUQ_MAP_POOL.has({ stageId, mode }),
-								)
-								.map((stageId) => (
-									<label
-										key={stageId}
-										className={styles.stage}
-										style={
-											{
-												"--stage-banner": `url(${stageBannerImageUrl(stageId)})`,
-											} as React.CSSProperties
-										}
-									>
-										<input
-											type="checkbox"
-											checked={mapPool.has({ stageId, mode })}
-											onChange={() => toggleStage(mode, stageId)}
-											disabled={disabled}
-										/>
-										{t(`game-misc:STAGE_${stageId}`)}
-									</label>
-								))}
-						</div>
-					</SendouTabPanel>
-				))}
+				<For each={modes()}>
+					{(mode) => (
+						<SendouTabPanel id={tabKey(mode)}>
+							<StageGrid
+								mode={mode}
+								mapPool={props.mapPool}
+								isSendouQLegalOnly={isSendouQLegalOnly()}
+								disabled={props.disabled}
+								onToggle={(stageId) => toggleStage(mode, stageId)}
+							/>
+						</SendouTabPanel>
+					)}
+				</For>
 			</SendouTabs>
-			{sendouQFilter ? (
+			{props.sendouQFilter ? (
 				<>
 					<SendouSwitch
 						size="small"
-						isSelected={isSendouQLegalOnly}
+						isSelected={isSendouQLegalOnly()}
 						onChange={handleSendouQLegalOnlyChange}
-						isDisabled={disabled}
+						isDisabled={props.disabled}
 					>
 						{t("forms:mapPool.sendouQLegalOnly")}
 					</SendouSwitch>
 					<FormWithConfirm
-						isOpen={isSendouQIllegalRemovalConfirmOpen}
+						isOpen={isSendouQIllegalRemovalConfirmOpen()}
 						onOpenChange={setIsSendouQIllegalRemovalConfirmOpen}
 						dialogHeading={t("forms:mapPool.sendouQLegalOnlyConfirm")}
-						description={sendouQIllegalPairs
+						description={sendouQIllegalPairs()
 							.map(
 								(pair) =>
 									`${t(`common:modes.short.${pair.mode}`)} ${t(`game-misc:STAGE_${pair.stageId}`)}`,
@@ -205,10 +198,10 @@ export function MapPoolPicker({
 }
 
 /** The quick fill presets offered everywhere a map pool is picked: SendouQ's pool and every stage in the ranked modes. */
-export function useMapPoolQuickFill(): MapPoolQuickFill[] {
+export function useMapPoolQuickFill(): Accessor<MapPoolQuickFill[]> {
 	const { t } = useTranslation(["forms"]);
 
-	return [
+	return createMemo(() => [
 		{
 			label: t("forms:mapPool.quickFill.sendouQ"),
 			mapPool: new MapPool(
@@ -219,64 +212,106 @@ export function useMapPoolQuickFill(): MapPoolQuickFill[] {
 			label: t("forms:mapPool.quickFill.rankedModes"),
 			mapPool: MapPool.ANARCHY,
 		},
-	];
+	]);
 }
 
-function QuickFillRow({
-	presets,
-	disabled,
-	isPoolEmpty,
-	onFill,
-}: {
+function StageGrid(props: {
+	mode: ModeShort;
+	mapPool: MapPool;
+	isSendouQLegalOnly: boolean;
+	disabled?: boolean;
+	onToggle: (stageId: StageId) => void;
+}) {
+	const { t } = useTranslation(["game-misc"]);
+
+	const shownStageIds = createMemo(() =>
+		props.isSendouQLegalOnly
+			? stageIds.filter((stageId) =>
+					SENDOUQ_MAP_POOL.has({ stageId, mode: props.mode }),
+				)
+			: stageIds,
+	);
+
+	return (
+		<div class={styles.stages}>
+			<For each={shownStageIds()}>
+				{(stageId) => {
+					const isPicked = createMemo(() =>
+						props.mapPool.has({ stageId, mode: props.mode }),
+					);
+
+					return (
+						<label
+							class={styles.stage}
+							style={{
+								"--stage-banner": `url(${stageBannerImageUrl(stageId)})`,
+							}}
+						>
+							<input
+								type="checkbox"
+								checked={isPicked()}
+								ref={initialCheckedAttribute(isPicked)}
+								onChange={() => props.onToggle(stageId)}
+								disabled={props.disabled}
+							/>
+							{t(`game-misc:STAGE_${stageId}`)}
+						</label>
+					);
+				}}
+			</For>
+		</div>
+	);
+}
+
+function QuickFillRow(props: {
 	presets: MapPoolQuickFill[];
 	disabled?: boolean;
 	isPoolEmpty: boolean;
 	onFill: (mapPool: MapPool) => void;
 }) {
 	const { t } = useTranslation(["forms", "common"]);
-	const [isPasteOpen, setIsPasteOpen] = React.useState(false);
+	const [isPasteOpen, setIsPasteOpen] = createSignal(false);
 
 	return (
-		<div className={styles.quickFill}>
-			<span className={styles.quickFillLabel}>
-				{t("forms:mapPool.quickFill")}
-			</span>
-			{presets.map((preset) => (
-				<SendouButton
-					key={preset.label}
-					variant="outlined"
-					size="small"
-					className={styles.quickFillButton}
-					isDisabled={disabled || !isPoolEmpty}
-					onClick={() => onFill(preset.mapPool)}
-				>
-					{preset.label}
-				</SendouButton>
-			))}
+		<div class={styles.quickFill}>
+			<span class={styles.quickFillLabel}>{t("forms:mapPool.quickFill")}</span>
+			<For each={props.presets} keyed={false}>
+				{(preset) => (
+					<SendouButton
+						variant="outlined"
+						size="small"
+						class={styles.quickFillButton}
+						isDisabled={props.disabled || !props.isPoolEmpty}
+						onClick={() => props.onFill(preset().mapPool)}
+					>
+						{preset().label}
+					</SendouButton>
+				)}
+			</For>
 			<FormWithConfirm
 				dialogHeading={t("forms:mapPool.clearConfirm")}
 				submitButtonText={t("common:actions.clear")}
-				onConfirm={() => onFill(MapPool.EMPTY)}
+				onConfirm={() => props.onFill(MapPool.EMPTY)}
 			>
 				<SendouButton
 					variant="outlined-destructive"
 					size="small"
-					className={styles.quickFillButton}
-					isDisabled={disabled || isPoolEmpty}
+					class={styles.quickFillButton}
+					isDisabled={props.disabled || props.isPoolEmpty}
 				>
 					{t("common:actions.clear")}
 				</SendouButton>
 			</FormWithConfirm>
 			<SendouPopover
-				isOpen={isPasteOpen}
+				isOpen={isPasteOpen()}
 				onOpenChange={setIsPasteOpen}
 				popoverClassName={styles.pastePopover}
 				trigger={
 					<SendouButton
 						variant="outlined"
 						size="small"
-						className={styles.quickFillButton}
-						isDisabled={disabled || !isPoolEmpty}
+						class={styles.quickFillButton}
+						isDisabled={props.disabled || !props.isPoolEmpty}
 					>
 						{t("forms:mapPool.pasteLink")}
 					</SendouButton>
@@ -284,7 +319,7 @@ function QuickFillRow({
 			>
 				<PasteMapPoolLink
 					onPaste={(mapPool) => {
-						onFill(mapPool);
+						props.onFill(mapPool);
 						setIsPasteOpen(false);
 					}}
 				/>
@@ -293,39 +328,36 @@ function QuickFillRow({
 	);
 }
 
-function PasteMapPoolLink({
-	onPaste,
-}: {
-	onPaste: (mapPool: MapPool) => void;
-}) {
+function PasteMapPoolLink(props: { onPaste: (mapPool: MapPool) => void }) {
 	const { t } = useTranslation(["forms"]);
-	const id = React.useId();
-	const [link, setLink] = React.useState("");
+	const id = createUniqueId();
+	const [link, setLink] = createSignal("");
 
-	const isInvalid = link.trim() !== "" && !MapPool.fromUserInput(link);
+	const isInvalid = () =>
+		link().trim() !== "" && !MapPool.fromUserInput(link());
 
 	const handleChange = (newLink: string) => {
 		setLink(newLink);
 
 		const mapPool = MapPool.fromUserInput(newLink);
-		if (mapPool) onPaste(mapPool);
+		if (mapPool) props.onPaste(mapPool);
 	};
 
 	return (
-		<div className={styles.paste}>
-			<label htmlFor={id}>{t("forms:mapPool.pasteLinkLabel")}</label>
+		<div class={styles.paste}>
+			<label for={id}>{t("forms:mapPool.pasteLinkLabel")}</label>
 			<input
 				id={id}
-				value={link}
-				data-autofocus
+				value={link()}
+				data-autofocus="true"
 				placeholder={t("forms:placeholders.scrimMapPool")}
-				onChange={(event) => handleChange(event.target.value)}
+				onInput={(event) => handleChange(event.currentTarget.value)}
 				// the popover may sit inside a form, enter would submit it
 				onKeyDown={(event) => {
 					if (event.key === "Enter") event.preventDefault();
 				}}
 			/>
-			{isInvalid ? (
+			{isInvalid() ? (
 				<FormMessage type="error">
 					{t("forms:errors.invalidMapPool")}
 				</FormMessage>

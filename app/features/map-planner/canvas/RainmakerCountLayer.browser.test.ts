@@ -1,10 +1,10 @@
-import Konva from "konva";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import * as MapProjection from "../core/MapProjection";
 import * as MapRainmaker from "../core/MapRainmaker";
 import * as PlanDocument from "../core/PlanDocument";
 import * as PlanMap from "../core/PlanMap";
 import type { BoardView } from "./BoardView";
+import * as Konva from "./Konva";
 import * as RainmakerCountLayer from "./RainmakerCountLayer";
 
 const KEY = "2-RM";
@@ -96,7 +96,6 @@ async function setUp({
 	layer.setTeam(0);
 	await layer.ready();
 
-	/** The pixels the layer has drawn in a box of the stage around a point. */
 	const pixelsAround = ([x, y]: PlanDocument.Point, reach: number) => {
 		parent.draw();
 		const canvas = container.querySelector("canvas")!;

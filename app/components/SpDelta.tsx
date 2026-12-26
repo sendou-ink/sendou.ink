@@ -1,26 +1,26 @@
-import clsx from "clsx";
-import { ChevronDown, ChevronUp } from "lucide-react";
 import * as R from "remeda";
+import { ChevronDown, ChevronUp } from "~/components/icons/lucide";
 import styles from "./SpDelta.module.css";
 
-/** SP change as a colored chevron (none for zero) and the size. */
-export function SpDelta({ diff }: { diff: number }) {
-	const rounded = R.round(diff, 2);
-	const Icon = rounded > 0 ? ChevronUp : ChevronDown;
+export function SpDelta(props: { diff: number }) {
+	const rounded = () => R.round(props.diff, 2);
 
 	return (
-		<span className={styles.container}>
-			{rounded === 0 ? null : (
-				<Icon
+		<span class={styles.container}>
+			{rounded() === 0 ? null : rounded() > 0 ? (
+				<ChevronUp
 					size="1.25em"
 					strokeWidth={3}
-					className={clsx(
-						styles.icon,
-						rounded > 0 ? "text-success" : "text-warning",
-					)}
+					class={`${styles.icon} text-success`}
+				/>
+			) : (
+				<ChevronDown
+					size="1.25em"
+					strokeWidth={3}
+					class={`${styles.icon} text-warning`}
 				/>
 			)}
-			<span>{Math.abs(rounded)}SP</span>
+			<span>{Math.abs(rounded())}SP</span>
 		</span>
 	);
 }

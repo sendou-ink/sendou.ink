@@ -12,6 +12,7 @@ import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { superRefineAsync } from "~/utils/schema";
 import { assertUnreachable } from "~/utils/types";
 import {
+	type AdminRegistrationFormData,
 	adminRegistrationFormSchema,
 	placeholderNameKey,
 } from "./tournament-admin-registration-schemas";
@@ -27,6 +28,18 @@ export function adminRegistrationFormSchemaServer({
 }) {
 	return v.pipeAsync(
 		adminRegistrationFormSchema,
+		adminRegistrationRulesServer({ tournament }),
+	);
+}
+
+/** The server-only validations of {@link adminRegistrationFormSchemaServer}, over the values the form's schema parsed. */
+export function adminRegistrationRulesServer({
+	tournament,
+}: {
+	tournament: Tournament;
+}) {
+	return v.pipeAsync(
+		v.custom<AdminRegistrationFormData>(() => true),
 		superRefineAsync(async (data, ctx) => {
 			const name = data.linkedTeam
 				? typeof data.teamId === "number"

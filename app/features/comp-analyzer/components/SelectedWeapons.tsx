@@ -1,31 +1,14 @@
-import type { DragEndEvent } from "@dnd-kit/core";
-import {
-	closestCenter,
-	DndContext,
-	KeyboardSensor,
-	PointerSensor,
-	useSensor,
-	useSensors,
-} from "@dnd-kit/core";
-import {
-	arrayMove,
-	SortableContext,
-	sortableKeyboardCoordinates,
-	useSortable,
-	verticalListSortingStrategy,
-} from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
-import clsx from "clsx";
 import { nanoid } from "nanoid";
-import { useState } from "react";
-import { useTranslation } from "react-i18next";
+import { createSignal, For, Repeat } from "solid-js";
 import {
 	OutlinedImage,
 	SpecialWeaponImage,
 	SubWeaponImage,
 	WeaponImage,
 } from "~/components/Image";
+import { createSortable } from "~/components/sortable";
 import { mainWeaponParams } from "~/features/build-analyzer/core/utils";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import { abilityImageUrl } from "~/utils/urls";
 import { MAX_WEAPONS } from "../comp-analyzer-constants";
@@ -37,83 +20,55 @@ interface SelectedWeaponsProps {
 	onReorder: (newIds: MainWeaponId[]) => void;
 }
 
-export function SelectedWeapons({
-	selectedWeaponIds,
-	onRemove,
-	onReorder,
-}: SelectedWeaponsProps) {
+export function SelectedWeapons(props: SelectedWeaponsProps) {
 	const { t } = useTranslation(["weapons", "analyzer"]);
-	const [rowsState, setRows] = useState(() =>
-		reconcileRows([], selectedWeaponIds),
+	const [rows, setRows] = createSignal<WeaponRow[]>((previousRows) =>
+		reconcileRows(previousRows ?? [], props.selectedWeaponIds),
 	);
+	const sortable = createSortable({
+		ids: () => rows().map((row) => row.id),
+		onReorder: (newOrder) => {
+			const newRows = newOrder.map(
+				(id) => rows().find((row) => row.id === id)!,
+			);
+			setRows(newRows);
+			props.onReorder(newRows.map((row) => row.weaponId));
+		},
+	});
 
-	const rows = reconcileRows(rowsState, selectedWeaponIds);
-	if (rows !== rowsState) {
-		setRows(rows);
-	}
-
-	const sensors = useSensors(
-		useSensor(PointerSensor),
-		useSensor(KeyboardSensor, {
-			coordinateGetter: sortableKeyboardCoordinates,
-		}),
-	);
-
-	const handleDragEnd = (event: DragEndEvent) => {
-		const { active, over } = event;
-
-		if (!over || active.id === over.id) return;
-
-		const oldIndex = rows.findIndex((row) => row.id === active.id);
-		const newIndex = rows.findIndex((row) => row.id === over.id);
-
-		if (oldIndex === -1 || newIndex === -1) return;
-
-		const newRows = arrayMove(rows, oldIndex, newIndex);
-		setRows(newRows);
-		onReorder(newRows.map((row) => row.weaponId));
-	};
-
-	const emptySlotCount = MAX_WEAPONS - selectedWeaponIds.length;
-	const showDragHandle = selectedWeaponIds.length > 1;
+	const emptySlotCount = () => MAX_WEAPONS - props.selectedWeaponIds.length;
+	const showDragHandle = () => props.selectedWeaponIds.length > 1;
 
 	return (
-		<div className={styles.selectedWeapons} data-testid="selected-weapons">
-			<DndContext
-				sensors={sensors}
-				collisionDetection={closestCenter}
-				onDragEnd={handleDragEnd}
-			>
-				<SortableContext
-					items={rows.map((row) => row.id)}
-					strategy={verticalListSortingStrategy}
-				>
-					{rows.map((row, index) => (
-						<SortableWeaponRow
-							key={row.id}
-							rowId={row.id}
-							weaponId={row.weaponId}
-							index={index}
-							onRemove={onRemove}
-							showDragHandle={showDragHandle}
-						/>
-					))}
-				</SortableContext>
-			</DndContext>
-			{Array.from({ length: emptySlotCount }, (_, i) => (
-				<div
-					key={`empty-${i}`}
-					className={clsx(styles.selectedWeaponRow, styles.emptyRow)}
-					data-testid="empty-weapon-slot"
-				>
-					<OutlinedImage path={abilityImageUrl("UNKNOWN")} alt="" size={40} />
-					{i === 0 ? (
-						<span className={styles.weaponNameEmpty}>
-							{t("analyzer:comp.pickWeapon")}
-						</span>
-					) : null}
-				</div>
-			))}
+		<div class={styles.selectedWeapons} data-testid="selected-weapons">
+			<For each={rows()} keyed={(row) => row.id}>
+				{(row, index) => (
+					<SortableWeaponRow
+						rowId={row().id}
+						weaponId={row().weaponId}
+						index={index()}
+						onRemove={props.onRemove}
+						showDragHandle={showDragHandle()}
+						sortable={sortable}
+					/>
+				)}
+			</For>
+			<sortable.Accessibility />
+			<Repeat count={Math.max(emptySlotCount(), 0)}>
+				{(i) => (
+					<div
+						class={[styles.selectedWeaponRow, styles.emptyRow]}
+						data-testid="empty-weapon-slot"
+					>
+						<OutlinedImage path={abilityImageUrl("UNKNOWN")} alt="" size={40} />
+						{i === 0 ? (
+							<span class={styles.weaponNameEmpty}>
+								{t("analyzer:comp.pickWeapon")}
+							</span>
+						) : null}
+					</div>
+				)}
+			</Repeat>
 		</div>
 	);
 }
@@ -152,65 +107,50 @@ interface SortableWeaponRowProps {
 	index: number;
 	onRemove: (index: number) => void;
 	showDragHandle: boolean;
+	sortable: ReturnType<typeof createSortable<string>>;
 }
 
-function SortableWeaponRow({
-	rowId,
-	weaponId,
-	index,
-	onRemove,
-	showDragHandle,
-}: SortableWeaponRowProps) {
+function SortableWeaponRow(props: SortableWeaponRowProps) {
 	const { t } = useTranslation(["weapons", "analyzer"]);
-	const {
-		attributes,
-		listeners,
-		setNodeRef,
-		transform,
-		transition,
-		isDragging,
-	} = useSortable({ id: rowId });
-
-	const style = {
-		transform: CSS.Transform.toString(transform),
-		transition,
-	};
-
-	const params = mainWeaponParams(weaponId);
+	const params = () => mainWeaponParams(props.weaponId);
 
 	return (
 		<div
-			ref={setNodeRef}
-			style={style}
-			className={clsx(styles.selectedWeaponRow, {
-				[styles.isDragging]: isDragging,
-			})}
-			data-testid={`selected-weapon-${index}`}
-			{...attributes}
+			ref={(element) => props.sortable.itemRef(element, props.rowId)}
+			style={props.sortable.itemStyle(props.rowId)}
+			class={[
+				styles.selectedWeaponRow,
+				{ [styles.isDragging]: props.sortable.isDragging(props.rowId) },
+			]}
+			data-testid={`selected-weapon-${props.index}`}
+			{...props.sortable.attributes(props.rowId)}
 		>
-			<WeaponImage weaponSplId={weaponId} variant="build" size={40} />
-			<span className={clsx(styles.weaponName, "truncate")}>
-				{t(`weapons:MAIN_${weaponId}`)}
+			<WeaponImage weaponSplId={props.weaponId} variant="build" size={40} />
+			<span class={[styles.weaponName, "truncate"]}>
+				{t(`weapons:MAIN_${props.weaponId}`)}
 			</span>
-			<SubWeaponImage subWeaponId={params.subWeaponId} size={24} />
-			<SpecialWeaponImage specialWeaponId={params.specialWeaponId} size={24} />
-			<div className={styles.rowActions}>
-				{showDragHandle ? (
+			<SubWeaponImage subWeaponId={params().subWeaponId} size={24} />
+			<SpecialWeaponImage
+				specialWeaponId={params().specialWeaponId}
+				size={24}
+			/>
+			<div class={styles.rowActions}>
+				{props.showDragHandle ? (
 					<button
 						type="button"
-						className={styles.dragHandle}
+						class={styles.dragHandle}
 						aria-label={t("analyzer:comp.reorderWeapon")}
-						{...listeners}
+						{...props.sortable.handleProps(props.rowId)}
 					>
 						☰
 					</button>
 				) : null}
 				<button
 					type="button"
-					className={styles.removeButton}
-					onClick={() => onRemove(index)}
+					class={styles.removeButton}
+					onClick={() => props.onRemove(props.index)}
 					aria-label={t("analyzer:comp.removeWeapon")}
-					data-testid={`remove-weapon-${index}`}
+					data-testid={`remove-weapon-${props.index}`}
 				>
 					&times;
 				</button>

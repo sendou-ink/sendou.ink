@@ -1,5 +1,4 @@
-import * as React from "react";
-import { useTranslation } from "react-i18next";
+import { createUniqueId, For } from "solid-js";
 import type * as v from "valibot";
 import { FormMessage } from "~/components/FormMessage";
 import { Label } from "~/components/Label";
@@ -7,6 +6,7 @@ import { DatetimeFormField } from "~/form/fields/DatetimeFormField";
 import { FormFieldWrapper } from "~/form/fields/FormFieldWrapper";
 import { useFormFieldContext } from "~/form/SendouForm";
 import { ariaAttributes } from "~/form/utils";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { notFoundVisibilityField } from "../associations-schemas";
 import styles from "./VisibilityFormFields.module.css";
 
@@ -25,15 +25,7 @@ const DEFAULT_NOT_FOUND_VISIBILITY = {
  * Picks who sees the content at first, for a form schema using `baseVisibilityField` (or
  * `baseVisibilityWithLinkOnlyField` with `isLinkOnlyAvailable`). Uses the "scrims" namespace.
  */
-export function BaseVisibilityFormField({
-	associations,
-	isLinkOnlyAvailable = false,
-	bottomText,
-	name,
-	value,
-	onChange,
-	error,
-}: {
+export function BaseVisibilityFormField(props: {
 	associations: VisibilityAssociations;
 	isLinkOnlyAvailable?: boolean;
 	bottomText?: string;
@@ -44,35 +36,41 @@ export function BaseVisibilityFormField({
 }) {
 	const { t } = useTranslation(["scrims"]);
 	const { setValue } = useFormFieldContext();
-	const id = React.useId();
+	const id = createUniqueId();
 
-	const noAssociations =
-		associations.virtual.length === 0 && associations.actual.length === 0;
+	const noAssociations = () =>
+		props.associations.virtual.length === 0 &&
+		props.associations.actual.length === 0;
 
 	return (
 		<FormFieldWrapper
 			id={id}
-			name={name}
+			name={props.name}
 			label={t("scrims:forms.visibility.title")}
-			error={error}
-			bottomText={bottomText}
+			error={props.error}
+			bottomText={props.bottomText}
 		>
-			{noAssociations && !isLinkOnlyAvailable ? (
+			{noAssociations() && !props.isLinkOnlyAvailable ? (
 				<FormMessage type="info">
 					{t("scrims:forms.visibility.noneAvailable")}
 				</FormMessage>
 			) : (
 				<AssociationSelect
-					associations={associations}
-					isLinkOnlyAvailable={isLinkOnlyAvailable}
+					associations={props.associations}
+					isLinkOnlyAvailable={props.isLinkOnlyAvailable}
 					id={id}
-					value={String(value)}
+					value={String(props.value)}
 					ariaDescribedBy={
-						ariaAttributes({ name, error, bottomText })["aria-describedby"]
+						ariaAttributes({
+							name: props.name,
+							error: props.error,
+							bottomText: props.bottomText,
+						})["aria-describedby"]
 					}
 					onChange={(e) => {
-						onChange(e.target.value);
-						if (e.target.value === "PUBLIC" || e.target.value === "LINK_ONLY") {
+						const value = e.currentTarget.value;
+						props.onChange(value);
+						if (value === "PUBLIC" || value === "LINK_ONLY") {
 							setValue("notFoundVisibility", DEFAULT_NOT_FOUND_VISIBILITY);
 						}
 					}}
@@ -86,130 +84,138 @@ export function BaseVisibilityFormField({
  * Picks who sees the content in addition from a later time on, for a form schema using `notFoundVisibilityField`.
  * Hidden while the base visibility is public.
  */
-export function NotFoundVisibilityFormField({
-	associations,
-}: {
+export function NotFoundVisibilityFormField(props: {
 	associations: VisibilityAssociations;
 }) {
 	const { t } = useTranslation(["scrims", "forms"]);
 	const { values, setValue, clientErrors, serverErrors } =
 		useFormFieldContext();
-	const baseVisibility = values.baseVisibility as string;
-	const notFoundVisibility = values.notFoundVisibility as v.InferOutput<
-		typeof notFoundVisibilityField
-	>;
+	const baseVisibility = () => values().baseVisibility as string;
+	const notFoundVisibility = () =>
+		values().notFoundVisibility as v.InferOutput<
+			typeof notFoundVisibilityField
+		>;
 
-	const error =
-		serverErrors.notFoundVisibility ?? clientErrors.notFoundVisibility;
+	const error = () =>
+		serverErrors().notFoundVisibility ?? clientErrors().notFoundVisibility;
 
-	const noAssociations =
-		associations.virtual.length === 0 && associations.actual.length === 0;
+	const noAssociations = () =>
+		props.associations.virtual.length === 0 &&
+		props.associations.actual.length === 0;
 
-	if (
-		noAssociations ||
-		baseVisibility === "PUBLIC" ||
-		baseVisibility === "LINK_ONLY"
-	) {
-		return null;
-	}
+	const isHidden = () =>
+		noAssociations() ||
+		baseVisibility() === "PUBLIC" ||
+		baseVisibility() === "LINK_ONLY";
 
 	const handleDateChange = (val: Date | undefined) => {
 		setValue("notFoundVisibility", {
-			...notFoundVisibility,
+			...notFoundVisibility(),
 			at: val ?? null,
 		});
 	};
 
-	const handleAssociationChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+	const handleAssociationChange = (
+		e: Event & { currentTarget: HTMLSelectElement },
+	) => {
 		setValue("notFoundVisibility", {
-			...notFoundVisibility,
-			forAssociation: e.target.value,
+			...notFoundVisibility(),
+			forAssociation: e.currentTarget.value,
 		});
 	};
 
-	const dateValue = notFoundVisibility.at
-		? new Date(notFoundVisibility.at)
-		: undefined;
+	const dateValue = () => {
+		const at = notFoundVisibility().at;
+		return at ? new Date(at) : undefined;
+	};
 
 	return (
-		<div>
-			<div className="stack horizontal sm">
-				<div className={styles.datePickerFullWidth}>
-					<DatetimeFormField
-						name="notFoundVisibility"
-						label="scrims:forms.notFoundVisibility.title"
-						required={false}
-						error={error}
-						value={dateValue}
-						onChange={handleDateChange}
-						bottomText={
-							notFoundVisibility.at
-								? undefined
-								: "scrims:forms.notFoundVisibility.explanation"
-						}
-					/>
-				</div>
-				{notFoundVisibility.at ? (
-					<div className="w-full">
-						<Label htmlFor="not-found-visibility">
-							{t("scrims:forms.visibility.title")}
-						</Label>
-						<AssociationSelect
-							associations={associations}
-							id="not-found-visibility"
-							value={String(notFoundVisibility.forAssociation)}
-							onChange={handleAssociationChange}
-						/>
+		<>
+			{isHidden() ? null : (
+				<div>
+					<div class="stack horizontal sm">
+						<div class={styles.datePickerFullWidth}>
+							<DatetimeFormField
+								name="notFoundVisibility"
+								label="scrims:forms.notFoundVisibility.title"
+								required={false}
+								error={error()}
+								value={dateValue()}
+								onChange={handleDateChange}
+								bottomText={
+									notFoundVisibility().at
+										? undefined
+										: "scrims:forms.notFoundVisibility.explanation"
+								}
+							/>
+						</div>
+						{notFoundVisibility().at ? (
+							<div class="w-full">
+								<Label for="not-found-visibility">
+									{t("scrims:forms.visibility.title")}
+								</Label>
+								<AssociationSelect
+									associations={props.associations}
+									id="not-found-visibility"
+									value={String(notFoundVisibility().forAssociation)}
+									onChange={handleAssociationChange}
+								/>
+							</div>
+						) : null}
 					</div>
-				) : null}
-			</div>
-		</div>
+				</div>
+			)}
+		</>
 	);
 }
 
-function AssociationSelect({
-	associations,
-	isLinkOnlyAvailable = false,
-	id,
-	value,
-	ariaDescribedBy,
-	onChange,
-}: {
+function AssociationSelect(props: {
 	associations: VisibilityAssociations;
 	isLinkOnlyAvailable?: boolean;
 	id: string;
 	value: string;
 	ariaDescribedBy?: string;
-	onChange: (e: React.ChangeEvent<HTMLSelectElement>) => void;
+	onChange: (e: Event & { currentTarget: HTMLSelectElement }) => void;
 }) {
 	const { t } = useTranslation(["scrims"]);
 
 	return (
 		<select
-			id={id}
-			className="w-full"
-			value={value}
-			aria-describedby={ariaDescribedBy}
-			onChange={onChange}
+			id={props.id}
+			class="w-full"
+			aria-describedby={props.ariaDescribedBy}
+			onChange={(e) => props.onChange(e)}
 		>
-			<option value="PUBLIC">{t("scrims:forms.visibility.public")}</option>
-			{isLinkOnlyAvailable ? (
-				<option value="LINK_ONLY">
+			<option value="PUBLIC" selected={props.value === "PUBLIC"}>
+				{t("scrims:forms.visibility.public")}
+			</option>
+			{props.isLinkOnlyAvailable ? (
+				<option value="LINK_ONLY" selected={props.value === "LINK_ONLY"}>
 					{t("scrims:forms.visibility.linkOnly")}
 				</option>
 			) : null}
-			{associations.virtual.map((association) => (
-				<option key={association} value={association}>
-					{association === "FRIENDS"
-						? t("scrims:forms.visibility.friends")
-						: association}
-				</option>
-			))}
-			{associations.actual.map((association) => (
-				<option key={association.id} value={association.id}>
-					{association.name}
-				</option>
-			))}
+			<For each={props.associations.virtual}>
+				{(association) => (
+					<option value={association} selected={props.value === association}>
+						{association === "FRIENDS"
+							? t("scrims:forms.visibility.friends")
+							: association}
+					</option>
+				)}
+			</For>
+			<For
+				each={props.associations.actual}
+				keyed={(association) => association.id}
+			>
+				{(association) => (
+					<option
+						value={association().id}
+						selected={props.value === String(association().id)}
+					>
+						{association().name}
+					</option>
+				)}
+			</For>
 		</select>
 	);
 }

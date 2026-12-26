@@ -1,144 +1,164 @@
-import clsx from "clsx";
-import type { MetaFunction } from "react-router";
-import { Outlet, useLoaderData } from "react-router";
+import type { RouteProps } from "@solidjs/router";
+import { defineFileRoute } from "@solidjs/router/fs";
+import type { JSX } from "@solidjs/web";
 import * as R from "remeda";
+import { createMemo, For } from "solid-js";
 import { Flag } from "~/components/Flag";
 import { BskyIcon } from "~/components/icons/Bsky";
 import { containerClassName, Main } from "~/components/Main";
-import { metaTags, type SerializeFrom } from "~/utils/remix";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import { UserCardsContext } from "~/features/user-card/components/UserCard";
+import { useMetaTags } from "~/hooks/useMetaTags";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import { bskyUrl, navIconUrl, TEAM_SEARCH_PAGE, teamPage } from "~/utils/urls";
-import { loader } from "../loaders/t.$customUrl.server";
+import * as queries from "../api/team-queries";
+import { TeamContext, useTeamData } from "../team-hooks";
 import styles from "./t.$customUrl.module.css";
 
-export { loader };
-
-export const meta: MetaFunction<typeof loader> = (args) => {
-	if (!args.loaderData) return [];
-
-	return metaTags({
-		title: args.loaderData.team.name,
-		description: args.loaderData.team.bio ?? undefined,
-		location: args.location,
-		image: args.loaderData.team.avatarUrl
-			? {
-					url: args.loaderData.team.avatarUrl,
-					dimensions: {
-						width: 124,
-						height: 124,
-					},
-				}
-			: undefined,
-	});
-};
+export const route = defineFileRoute("/t/:customUrl", {
+	preload: ({ params }) => void queries.teamLayout(params.customUrl),
+	info: {
+		customTheme: (params) =>
+			queries.teamLayout(params.customUrl).then((data) => data.customTheme),
+	},
+});
 
 export const handle: SendouRouteHandle = {
 	i18n: ["team"],
-	breadcrumb: ({ match }) => {
-		const data = match.loaderData as SerializeFrom<typeof loader> | undefined;
-
+	breadcrumb: async ({ match }) => {
+		// the page shows the query's error (a missing team), the breadcrumb just leaves it out
+		const data = await queries
+			.teamLayout(match.params.customUrl as string)
+			.catch(() => null);
 		if (!data) return [];
 
 		return [
 			{
 				imgPath: navIconUrl("t"),
 				href: TEAM_SEARCH_PAGE,
-				type: "IMAGE",
+				type: "IMAGE" as const,
 			},
 			{
 				text: data.team.name,
 				href: teamPage(data.team.customUrl),
-				type: "TEXT",
+				type: "TEXT" as const,
 			},
 		];
 	},
 };
 
-export default function TeamPage() {
+export default function TeamPage(
+	props: RouteProps<"/t/:customUrl"> & { children?: JSX.Element },
+) {
+	const data = createMemo(() => queries.teamLayout(props.params.customUrl));
+
+	useMetaTags(() => ({
+		title: data().team.name,
+		description: data().team.bio ?? undefined,
+		image: data().team.avatarUrl
+			? {
+					url: data().team.avatarUrl!,
+					dimensions: {
+						width: 124,
+						height: 124,
+					},
+				}
+			: undefined,
+	}));
+
 	// breakout container so the schedule tab's table can use the full content area
 	return (
-		<Main breakoutContainer>
-			<div className={clsx(containerClassName("normal"), "stack sm")}>
-				<div className="stack sm">
-					<TeamBanner />
-				</div>
-				<MobileTeamNameCountry />
-				<Outlet />
-			</div>
-		</Main>
+		<TeamContext value={data}>
+			<UserCardsContext value={() => data().userCards}>
+				<Main breakoutContainer>
+					<div class={`${containerClassName("normal")} stack sm`}>
+						<div class="stack sm">
+							<TeamBanner />
+						</div>
+						<MobileTeamNameCountry />
+						{/* the server left the page out when the team is missing */}
+						{data() ? props.children : null}
+					</div>
+				</Main>
+			</UserCardsContext>
+		</TeamContext>
 	);
 }
 
+function useMemberCountries() {
+	const data = useTeamData();
+
+	return () =>
+		R.unique(
+			data()
+				.team.members.map((member) => member.country)
+				.filter((country) => country !== null),
+		);
+}
+
 function TeamBanner() {
-	const { team } = useLoaderData<typeof loader>();
+	const data = useTeamData();
+	const countries = useMemberCountries();
 
 	return (
 		<>
 			<div
-				className={clsx(
+				class={[
 					styles.banner,
-					!team.bannerUrl && styles.bannerPlaceholder,
-				)}
-				style={{
-					"--team-banner-img": team.bannerUrl
-						? `url("${team.bannerUrl}")`
-						: undefined,
-				}}
+					{ [styles.bannerPlaceholder]: !data().team.bannerUrl },
+				]}
+				style={
+					data().team.bannerUrl
+						? { "--team-banner-img": `url("${data().team.bannerUrl}")` }
+						: undefined
+				}
 			>
-				{team.avatarUrl ? (
-					<div className={styles.bannerAvatar}>
+				{data().team.avatarUrl ? (
+					<div class={styles.bannerAvatar}>
 						<div>
-							<img src={team.avatarUrl} alt="" />
+							<img src={data().team.avatarUrl!} alt="" />
 						</div>
 					</div>
 				) : null}
-				<div className={styles.bannerFlags}>
-					{R.unique(
-						team.members
-							.map((member) => member.country)
-							.filter((country) => country !== null),
-					).map((country) => {
-						return <Flag key={country} countryCode={country} />;
-					})}
+				<div class={styles.bannerFlags}>
+					<For each={countries()}>
+						{(country) => <Flag countryCode={country} />}
+					</For>
 				</div>
-				<div className={styles.bannerName}>
-					{team.tag ? (
-						<div className={`${styles.bannerTag} ${styles.bannerTagDesktop}`}>
-							{team.tag}
+				<div class={styles.bannerName}>
+					{data().team.tag ? (
+						<div class={`${styles.bannerTag} ${styles.bannerTagDesktop}`}>
+							{data().team.tag}
 						</div>
 					) : null}
-					<div className={styles.bannerNameRow}>
-						<span className={styles.bannerNameText}>{team.name}</span>
+					<div class={styles.bannerNameRow}>
+						<span class={styles.bannerNameText}>{data().team.name}</span>
 						<BskyLink />
 					</div>
 				</div>
 			</div>
-			{team.avatarUrl ? <div className={styles.bannerAvatarSpacer} /> : null}
+			{data().team.avatarUrl ? <div class={styles.bannerAvatarSpacer} /> : null}
 		</>
 	);
 }
 
 function MobileTeamNameCountry() {
-	const { team } = useLoaderData<typeof loader>();
+	const data = useTeamData();
+	const countries = useMemberCountries();
 
 	return (
-		<div className={styles.mobileNameCountry}>
-			<div className="stack horizontal sm">
-				{R.unique(
-					team.members
-						.map((member) => member.country)
-						.filter((country) => country !== null),
-				).map((country) => {
-					return <Flag key={country} countryCode={country} tiny />;
-				})}
+		<div class={styles.mobileNameCountry}>
+			<div class="stack horizontal sm">
+				<For each={countries()}>
+					{(country) => <Flag countryCode={country} tiny />}
+				</For>
 			</div>
-			<div className={styles.mobileTeamName}>
-				{team.name}
+			<div class={styles.mobileTeamName}>
+				{data().team.name}
 				<BskyLink />
 			</div>
-			{team.tag ? (
-				<div className={`${styles.bannerTag} ${styles.bannerTagMobile}`}>
-					{team.tag}
+			{data().team.tag ? (
+				<div class={`${styles.bannerTag} ${styles.bannerTagMobile}`}>
+					{data().team.tag}
 				</div>
 			) : null}
 		</div>
@@ -146,19 +166,21 @@ function MobileTeamNameCountry() {
 }
 
 function BskyLink() {
-	const { team } = useLoaderData<typeof loader>();
-
-	if (!team.bsky) return null;
+	const data = useTeamData();
 
 	return (
-		<a
-			className={styles.bskyLink}
-			data-testid="bsky-link"
-			href={bskyUrl(team.bsky)}
-			target="_blank"
-			rel="noreferrer"
-		>
-			<BskyIcon />
-		</a>
+		<>
+			{data().team.bsky ? (
+				<a
+					class={styles.bskyLink}
+					data-testid="bsky-link"
+					href={bskyUrl(data().team.bsky!)}
+					target="_blank"
+					rel="noreferrer"
+				>
+					<BskyIcon />
+				</a>
+			) : null}
+		</>
 	);
 }

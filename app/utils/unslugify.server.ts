@@ -1,5 +1,4 @@
 import type {
-	MainWeaponId,
 	SpecialWeaponId,
 	SubWeaponId,
 } from "~/modules/in-game-lists/types";
@@ -17,15 +16,8 @@ function buildSlugToIdMap<T extends number>(prefix: string): Record<string, T> {
 	) as Record<string, T>;
 }
 
-const SLUG_TO_WEAPON_ID = buildSlugToIdMap<MainWeaponId>("MAIN");
 const SLUG_TO_SUB_WEAPON_ID = buildSlugToIdMap<SubWeaponId>("SUB");
 const SLUG_TO_SPECIAL_WEAPON_ID = buildSlugToIdMap<SpecialWeaponId>("SPECIAL");
-
-export function weaponNameSlugToId(slug?: string) {
-	if (!slug) return null;
-
-	return SLUG_TO_WEAPON_ID[slug.toLowerCase()] ?? null;
-}
 
 export function subWeaponNameSlugToId(slug?: string) {
 	if (!slug) return null;

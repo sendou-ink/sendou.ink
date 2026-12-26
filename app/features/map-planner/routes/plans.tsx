@@ -1,24 +1,16 @@
-import { lazy } from "react";
-import { type MetaFunction, useLoaderData } from "react-router";
-import { useHydrated } from "~/hooks/useHydrated";
-import { metaTags, ogPageImage } from "~/utils/remix";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import { defineFileRoute } from "@solidjs/router/fs";
+import { clientOnly } from "@solidjs/web";
+import { createMemo } from "solid-js";
+import { useMetaTags } from "~/hooks/useMetaTags";
+import { ogPageImage } from "~/utils/meta-tags";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import { navIconUrl, PLANNER_URL } from "~/utils/urls";
+import * as queries from "../api/plans-queries";
 import { PlannerFrame } from "../components/PlannerFrame";
-import { loader } from "../loaders/plans.server";
 
-export { loader };
-
-export const meta: MetaFunction = (args) => {
-	return metaTags({
-		title: "Map Planner",
-		ogTitle: "Splatoon 3 Map planner",
-		description:
-			"Plan Splatoon 3 battles on the map with both teams' weapons, ranges and drawings",
-		image: ogPageImage("plans"),
-		location: args.location,
-	});
-};
+export const route = defineFileRoute("/plans", {
+	preload: () => void queries.mapNoteTeams(),
+});
 
 export const handle: SendouRouteHandle = {
 	i18n: ["plans"],
@@ -29,17 +21,21 @@ export const handle: SendouRouteHandle = {
 	}),
 };
 
-const MapPlanner = lazy(() =>
-	import("~/features/map-planner/components/MapPlanner").then((module) => ({
-		default: module.MapPlanner,
-	})),
+const MapPlanner = clientOnly(
+	() => import("~/features/map-planner/components/MapPlanner"),
+	{ export: "MapPlanner" },
 );
 
 export default function MapPlannerPage() {
-	const data = useLoaderData<typeof loader>();
-	const isHydrated = useHydrated();
+	const noteTeams = createMemo(() => queries.mapNoteTeams());
 
-	if (!isHydrated) return <PlannerFrame />;
+	useMetaTags(() => ({
+		title: "Map Planner",
+		ogTitle: "Splatoon 3 Map planner",
+		description:
+			"Plan Splatoon 3 battles on the map with both teams' weapons, ranges and drawings",
+		image: ogPageImage("plans"),
+	}));
 
-	return <MapPlanner noteTeams={data.noteTeams} />;
+	return <MapPlanner noteTeams={noteTeams()} fallback={<PlannerFrame />} />;
 }

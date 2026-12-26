@@ -1,7 +1,7 @@
-import type * as React from "react";
+import { omit } from "solid-js";
 import { VENUE_SEARCH_QUERY_MAX_LENGTH } from "~/features/calendar/calendar-constants";
 import { venueSearchSearchParams } from "~/features/calendar/calendar-search-params";
-import type { VenueSearchLoaderData } from "~/features/calendar/routes/calendar.venue-search";
+import type { VenueSearchResponse } from "~/features/calendar/routes/calendar.venue-search";
 import { CALENDAR_VENUE_SEARCH_ROUTE } from "~/utils/urls";
 import {
 	SearchSelect,
@@ -11,7 +11,7 @@ import {
 } from "./SearchSelect";
 import { useEntitySearch } from "./useEntitySearch";
 
-export type AddressSearchResult = VenueSearchLoaderData["results"][number];
+export type AddressSearchResult = VenueSearchResponse["results"][number];
 
 interface AddressSearchProps extends SearchSelectFieldProps {
 	/** preselected on mount (e.g. when editing an event with a venue) */
@@ -19,27 +19,25 @@ interface AddressSearchProps extends SearchSelectFieldProps {
 	/** Tournament being edited, lets its editors search even without the right to add tournaments. */
 	tournamentId?: number;
 	onChange?: (address: AddressSearchResult | null) => void;
-	ref?: React.Ref<HTMLButtonElement>;
+	ref?: (element: HTMLButtonElement) => void;
 }
 
 /** Searches addresses and places (OpenStreetMap), e.g. for an event's venue. */
-export function AddressSearch({
-	initialAddress,
-	tournamentId,
-	onChange,
-	ref,
-	...rest
-}: AddressSearchProps) {
-	const search = useEntitySearch<AddressSearchResult>({
-		buildUrl: (query) =>
-			venueSearchSearchParams.href(CALENDAR_VENUE_SEARCH_ROUTE, {
-				q: truncateQuery(query),
-				tournamentId: tournamentId ?? null,
-			}),
+export function AddressSearch(props: AddressSearchProps) {
+	const rest = omit(props, "initialAddress", "tournamentId", "onChange", "ref");
+
+	const search = useEntitySearch({
+		load: (query) =>
+			loadVenues(
+				venueSearchSearchParams.href(CALENDAR_VENUE_SEARCH_ROUTE, {
+					q: truncateQuery(query),
+					tournamentId: props.tournamentId ?? null,
+				}),
+			),
 		parseResults: parseAddressResults,
-		initialItem: initialAddress,
-		initialSelectedId: initialAddress?.id,
-		onChange,
+		initialItem: () => props.initialAddress,
+		initialSelectedId: () => props.initialAddress?.id,
+		onChange: (address) => props.onChange?.(address),
 	});
 
 	return (
@@ -49,42 +47,49 @@ export function AddressSearch({
 			inputTestId="address-search-input"
 			i18nKey="addressSearch"
 			search={search}
-			buttonRef={ref}
+			buttonRef={props.ref}
 			renderItem={(item) => <AddressItem item={item} />}
 		/>
 	);
 }
 
 function parseAddressResults(
-	data: unknown,
+	searchData: VenueSearchResponse | undefined,
 	query: string,
 ): AddressSearchResult[] | null | "UNAVAILABLE" {
-	const searchData = data as VenueSearchLoaderData | undefined;
 	if (!searchData || searchData.query !== truncateQuery(query)) return null;
 	if (searchData.isUnavailable) return "UNAVAILABLE";
 	return searchData.results;
+}
+
+async function loadVenues(url: string): Promise<VenueSearchResponse> {
+	const response = await fetch(url);
+	if (!response.ok) throw new Error(`Venue search failed: ${response.status}`);
+
+	return response.json();
 }
 
 function truncateQuery(query: string) {
 	return query.slice(0, VENUE_SEARCH_QUERY_MAX_LENGTH);
 }
 
-function AddressItem({ item }: { item: AddressSearchResult }) {
-	const [firstLine, ...rest] = item.placeName
-		? [item.placeName, item.address]
-		: item.address.split(", ");
+function AddressItem(props: { item: AddressSearchResult }) {
+	const lines = () =>
+		props.item.placeName
+			? [props.item.placeName, props.item.address]
+			: props.item.address.split(", ");
 
 	return (
 		<SearchSelectItem
-			id={item.id}
-			textValue={item.name}
+			id={props.item.id}
+			textValue={props.item.name}
 			testId="address-search-item"
 			isWide
-			triggerText={item.address}
+			triggerText={props.item.address}
 		>
-			<span>{firstLine}</span>
+			<span>{lines()[0]}</span>
 			<SearchSelectItemAdditionalText>
-				{rest.join(", ")}
+				{lines().slice(1).join(", ")}
 			</SearchSelectItemAdditionalText>
 		</SearchSelectItem>
 	);

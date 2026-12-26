@@ -23,7 +23,6 @@ export interface PlayOptions {
 	fadeDuration?: number;
 }
 
-/** Records the on-screen rect of every `data-flip-id` element inside `root`. */
 export function snapshot(root: ParentNode): Snapshot {
 	const items: Snapshot = new Map();
 

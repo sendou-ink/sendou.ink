@@ -1,3 +1,5 @@
+import { randomBytes } from "node:crypto";
+import sharp from "sharp";
 import { NZAP_TEST_ID } from "~/db/seed/constants";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
 import { TEST_IMAGE_PATH } from "./helpers/fixtures";
@@ -6,6 +8,7 @@ import { ArtPage } from "./pages/art/art-page";
 import { NewArtPage } from "./pages/art/new-art-page";
 import { UserArtPage } from "./pages/art/user-art-page";
 import { ImageValidationPage } from "./pages/img-upload/image-validation-page";
+import { ErrorPage } from "./pages/layout/error-page";
 import { NotificationPopover } from "./pages/layout/notification-popover";
 
 const DESCRIPTION = "Squid drawing";
@@ -74,6 +77,35 @@ test.describe("Art", () => {
 
 			await expect(userArt.locators.images).toHaveCount(1);
 			await isNotVisible(userArt.locators.pendingApprovalText);
+		});
+
+		test("art over a megabyte can be uploaded", async ({ page, factories }) => {
+			await factories.UserFactory.grant(NZAP_TEST_ID, {
+				roles: ["ARTIST"],
+				patronTier: 2,
+			});
+
+			await impersonate(page, NZAP_TEST_ID);
+			const newArt = new NewArtPage(page);
+			await newArt.goto();
+			await newArt.selectImage({
+				name: "noise.png",
+				mimeType: "image/png",
+				buffer: await noisePng(1000),
+			});
+			const userArt = await newArt.save();
+
+			await expect(userArt.locators.images).toHaveCount(1);
+		});
+
+		test("a logged out visitor is asked to log in", async ({ page }) => {
+			const newArt = new NewArtPage(page);
+			await newArt.goto();
+
+			await expect(
+				new ErrorPage(page).heading("Authentication required"),
+			).toBeVisible();
+			await isNotVisible(newArt.locators.gainPermissionsText);
 		});
 
 		test("users without the artist role are told how to get it instead of the form", async ({
@@ -343,3 +375,12 @@ test.describe("Art", () => {
 		});
 	});
 });
+
+/** Random pixels, which png can't compress: about 3 bytes for each. */
+function noisePng(size: number) {
+	return sharp(randomBytes(size * size * 3), {
+		raw: { width: size, height: size, channels: 3 },
+	})
+		.png()
+		.toBuffer();
+}

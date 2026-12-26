@@ -2,7 +2,6 @@ import type { Page } from "@playwright/test";
 import { CONTRIBUTIONS_PAGE } from "~/utils/urls";
 import { navigate } from "../../helpers/playwright";
 
-/** `/contributions` */
 export class ContributionsPage {
 	private readonly page: Page;
 

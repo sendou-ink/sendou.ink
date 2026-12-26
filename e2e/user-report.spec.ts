@@ -48,6 +48,33 @@ test.describe("User report", () => {
 		await expect(adminPage.text(description)).toBeVisible();
 	});
 
+	test("a report being read stays open when a mod note is added", async ({
+		page,
+		factories,
+	}) => {
+		const reporters = await factories.UserFactory.createMany(2);
+		for (const reporter of reporters) {
+			await factories.UserReportFactory.create({
+				reporterUserId: reporter.id,
+				reportedUserId: NZAP_TEST_ID,
+			});
+		}
+
+		await impersonate(page);
+		const adminPage = new UserAdminPage(page);
+		await adminPage.goto(NZAP_TEST_ID);
+		await adminPage.openFirstReport();
+
+		await adminPage.addModNote("Warned about the match chat");
+
+		await expect(
+			adminPage.text("Note: Warned about the match chat"),
+		).toBeVisible();
+		await expect(adminPage.locators.reportDetails.first()).toHaveAttribute(
+			"open",
+		);
+	});
+
 	test("points elsewhere instead of reporting an inappropriate nickname", async ({
 		page,
 		factories,

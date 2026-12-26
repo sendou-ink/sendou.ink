@@ -1096,7 +1096,6 @@ function abDivisionsTournament() {
 	});
 }
 
-/** Plays every match of the bracket data, the lower team id always winning. */
 function playOutLowerIdWins(data: BracketData) {
 	return playOut(data, (one, two) => one < two);
 }

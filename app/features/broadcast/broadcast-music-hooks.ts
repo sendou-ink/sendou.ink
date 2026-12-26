@@ -1,4 +1,4 @@
-import * as React from "react";
+import { createSignal, onSettled } from "solid-js";
 import { logger } from "~/utils/logger";
 import {
 	BROADCAST_MUSIC_MAX_FILE_BYTES,
@@ -19,26 +19,25 @@ export type MusicFileProblem = "tooBig" | "unplayable" | "full";
 /**
  * The music library of this browser (see `MusicLibrary`), `null` while it loads. Its tracks' files are
  * `files`, as the dashboard sends them to the overlays. Every change resolves with the library's tracks after it.
+ * `tracks` and `files` are accessors.
  */
 export function useMusicLibrary() {
-	const [tracks, setTracks] = React.useState<BroadcastMusicTrack[] | null>(
-		null,
-	);
-	const [files, setFiles] = React.useState<ClipTransfer.ClipSource[]>([]);
+	const [tracks, setTracks] = createSignal<BroadcastMusicTrack[] | null>(null);
+	const [files, setFiles] = createSignal<ClipTransfer.ClipSource[]>([]);
 
-	const reload = React.useCallback(async () => {
+	const reload = async () => {
 		const listed = await MusicLibrary.list();
 		setTracks(listed);
 		setFiles(await MusicLibrary.files(listed));
 
 		return listed;
-	}, []);
+	};
 
-	React.useEffect(() => {
+	onSettled(() => {
 		reload().catch((error) =>
 			logger.error("Loading the music library failed", error),
 		);
-	}, [reload]);
+	});
 
 	const save = async (changed: BroadcastMusicTrack[]) => {
 		setTracks(changed);
@@ -74,13 +73,13 @@ export function useMusicLibrary() {
 		},
 		update(track: BroadcastMusicTrack) {
 			return save(
-				(tracks ?? []).map((existing) =>
+				(tracks() ?? []).map((existing) =>
 					existing.id === track.id ? track : existing,
 				),
 			);
 		},
 		move(trackId: string, toIndex: number) {
-			const current = tracks ?? [];
+			const current = tracks() ?? [];
 			const moved = current.find((track) => track.id === trackId);
 			if (!moved) return Promise.resolve(current);
 

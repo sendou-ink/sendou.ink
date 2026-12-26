@@ -32,6 +32,10 @@ export class NewScrimPostPage {
 		await navigate({ page: this.page, url: newScrimPostPage() });
 	}
 
+	async gotoWithoutHydrating() {
+		await this.page.goto(newScrimPostPage(), { waitUntil: "commit" });
+	}
+
 	/** Posts as a pick-up instead of as a team, the author being its first user. */
 	async selectPickupUsers(userNames: string[]) {
 		await this.selectWith("Pick-up");
@@ -45,7 +49,6 @@ export class NewScrimPostPage {
 		}
 	}
 
-	/** Posts as a pick-up saved from an earlier post, identified by its member names. */
 	async selectSavedPickup(userNames: string[]) {
 		await this.selectWith(`Pick-up ${userNames.join(", ")}`);
 	}
@@ -62,12 +65,10 @@ export class NewScrimPostPage {
 		return this.page.getByLabel(`User ${nth}`);
 	}
 
-	/** The Start datetime input. */
 	get startInput() {
 		return this.page.getByLabel(/^Start *\*?$/);
 	}
 
-	/** Limits who sees the post to one of the author's associations. */
 	async selectVisibility(associationName: string) {
 		await this.page
 			.getByLabel("Visibility")

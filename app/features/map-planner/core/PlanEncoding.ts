@@ -326,7 +326,6 @@ export function decode(text: string): DecodeResult {
 	return fromStored(json);
 }
 
-/** The plan compressed into a base64url string to go in a URL. */
 export function toUrlParam(plan: Plan) {
 	return compressToBase64(encode(plan), { urlSafe: true });
 }

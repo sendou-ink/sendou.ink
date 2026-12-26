@@ -17,7 +17,7 @@ export const POOL_ID = "item-pool";
 
 /**
  * Id of an item, unique within the tier list as duplicates of the same item differ by their
- * `nth` (`main-weapon:40`, `main-weapon:40:2`). Also its React key.
+ * `nth` (`main-weapon:40`, `main-weapon:40:2`).
  */
 export function itemId(item: TierListItem) {
 	return `${item.type}:${item.id}${item.nth ? `:${item.nth}` : ""}`;

@@ -45,11 +45,4 @@
 .actionSlot {
 	display: flex;
 	width: 18px;
-	& > button {
-		height: auto;
-	}
-}
-
-.pinForm {
-	display: contents;
 }

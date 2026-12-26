@@ -14,5 +14,5 @@ const MATCH_PAGE_TABS = [
 ] as const;
 
 export const matchPageSearchParams = SearchParams.define({
-	tab: SP.param(v.nullable(v.picklist(MATCH_PAGE_TABS)), { loader: false }),
+	tab: SP.param(v.nullable(v.picklist(MATCH_PAGE_TABS))),
 });

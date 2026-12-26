@@ -75,13 +75,4 @@ describe("ServerConsole.install", () => {
 
 		expect(ServerConsole.recent()).toMatchObject([{ count: 1 }]);
 	});
-
-	test("attaches the request it is told about", () => {
-		ServerConsole.withRequest(
-			new Request("http://localhost/to/1.data?_routes=root"),
-			() => console.error("in handleError"),
-		);
-
-		expect(ServerConsole.recent()[0].path).toBe("GET /to/1");
-	});
 });

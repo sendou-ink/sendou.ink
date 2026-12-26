@@ -81,17 +81,14 @@ export function databaseTimestampNow() {
 	return dateToDatabaseTimestamp(new Date());
 }
 
-/** Day/month/year to a Date at noon UTC. */
 export function dayMonthYearToDate({ day, month, year }: DayMonthYear) {
 	return new Date(Date.UTC(year, month, day, 12));
 }
 
-/** Day/month/year to a Date at local midnight. */
 export function dayMonthYearToLocalDate({ day, month, year }: DayMonthYear) {
 	return new Date(year, month, day);
 }
 
-/** The local calendar day of a Date as day/month/year. */
 export function localDateToDayMonthYear(date: Date): DayMonthYear {
 	return {
 		day: date.getDate(),
@@ -162,9 +159,35 @@ export function zonesReadSameClock(a: string, b: string, from = new Date()) {
 	return true;
 }
 
-/** The browser's (or server's) own IANA zone. */
 export function localTimeZone() {
 	return Intl.DateTimeFormat().resolvedOptions().timeZone;
+}
+
+const calendarDayFormatters = new Map<
+	string | undefined,
+	Intl.DateTimeFormat
+>();
+
+/** How many calendar days of the zone (the browser's or server's own by default) `date` is after `from`: 0 on the same day, 1 on the next. */
+export function calendarDaysFrom(from: Date, date: Date, timeZone?: string) {
+	return calendarDayNumber(date, timeZone) - calendarDayNumber(from, timeZone);
+}
+
+/** Days since the epoch of the date's calendar day in the zone. */
+function calendarDayNumber(date: Date, timeZone: string | undefined) {
+	let formatter = calendarDayFormatters.get(timeZone);
+	if (!formatter) {
+		formatter = new Intl.DateTimeFormat("en-US", {
+			timeZone,
+			year: "numeric",
+			month: "numeric",
+			day: "numeric",
+		});
+		calendarDayFormatters.set(timeZone, formatter);
+	}
+	const [month, day, year] = formatter.format(date).split("/").map(Number);
+
+	return Date.UTC(year, month - 1, day) / DAY_MS;
 }
 
 /** Day/month/year to a database timestamp, noon UTC. */
@@ -212,7 +235,6 @@ export function dateToYYYYMMDD(date: Date) {
 	return date.toISOString().split("T")[0];
 }
 
-/** The `yyyy-MM-dd` date `date` falls on in `timeZone`. */
 export function dateToYYYYMMDDInTimeZone(date: Date, timeZone: string) {
 	return format(new TZDate(date.getTime(), timeZone), "yyyy-MM-dd");
 }

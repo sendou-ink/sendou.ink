@@ -1,26 +1,20 @@
-import type * as React from "react";
-import { useTranslation } from "react-i18next";
+import type { JSX } from "@solidjs/web";
 import {
 	SendouChipRadio,
 	SendouChipRadioGroup,
 } from "~/components/elements/ChipRadio";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 
 const WEEK_VALUES = ["current", "next"] as const;
 
 export type WeekToggleValue = (typeof WEEK_VALUES)[number];
 
-/** The current/next week chip toggle shared by the schedule surfaces. */
-export function WeekToggle({
-	name,
-	value,
-	onChange,
-	renderExtra,
-}: {
+export function WeekToggle(props: {
 	name: string;
 	value: WeekToggleValue;
 	onChange: (value: WeekToggleValue) => void;
 	/** Rendered after a chip's label, e.g. the editor's "not filled" marker. */
-	renderExtra?: (week: WeekToggleValue) => React.ReactNode;
+	renderExtra?: (week: WeekToggleValue) => JSX.Element;
 }) {
 	const { t } = useTranslation(["schedule"]);
 
@@ -33,16 +27,15 @@ export function WeekToggle({
 		<SendouChipRadioGroup>
 			{WEEK_VALUES.map((week) => (
 				<SendouChipRadio
-					key={week}
-					name={name}
+					name={props.name}
 					value={week}
-					checked={value === week}
-					onChange={() => onChange(week)}
+					checked={props.value === week}
+					onChange={() => props.onChange(week)}
 				>
-					{renderExtra ? (
+					{props.renderExtra ? (
 						<span>
 							{label(week)}
-							{renderExtra(week)}
+							{props.renderExtra(week)}
 						</span>
 					) : (
 						label(week)

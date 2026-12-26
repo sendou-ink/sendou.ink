@@ -25,6 +25,6 @@ Deleting an association would delete its rows too, hiding content limited only t
 
 ## Where to start reading
 
-`routes/associations.tsx` is the management page, its actions in `actions/associations.server.ts`. `AssociationRepository.server.ts` reads the associations and computes their permissions from the members' roles, `core/Association.ts` holds the membership rules (limits, the Plus tier audiences, who takes over from a leaving admin).
+`routes/associations.tsx` is the management page, its mutations in `api/association-mutations.ts`. `AssociationRepository.server.ts` reads the associations and computes their permissions from the members' roles, `core/Association.ts` holds the membership rules (limits, the Plus tier audiences, who takes over from a leaving admin).
 
 The audience side is shared with the scrims and lobbies features: the form fields are `baseVisibilityField` and `notFoundVisibilityField` of `associations-schemas.ts` rendered by `components/VisibilityFormFields.tsx`, `core/Visibility.ts` maps them to the stored rows and back and checks them against the start time, and the SQL deciding who sees what is `visibleTo()` in `app/utils/kysely.server.ts`.

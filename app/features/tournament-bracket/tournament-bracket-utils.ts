@@ -5,7 +5,7 @@ import type {
 	TournamentBadgeReceivers,
 	TournamentTrophyReceiver,
 } from "~/features/tournament-bracket/tournament-bracket-schemas";
-import type { TournamentLoaderData } from "../tournament/loaders/to.$id.server";
+import type { TournamentLayoutQueryData } from "../tournament/api/tournament-queries";
 import type { Standing } from "./core/Bracket";
 import type {
 	Tournament,
@@ -74,7 +74,6 @@ export function startedBracketChannels(tournament: Tournament) {
 		});
 }
 
-/** Single or double elimination. */
 export const isEliminationType = (
 	type: Tables["TournamentStage"]["type"],
 ): type is "single_elimination" | "double_elimination" =>
@@ -110,7 +109,7 @@ export function groupNumberToLetters(groupNumber: number) {
 }
 
 export function tournamentTeamToActiveRosterUserIds(
-	team: TournamentLoaderData["tournament"]["ctx"]["teams"][number],
+	team: TournamentLayoutQueryData["tournament"]["ctx"]["teams"][number],
 	teamMinMemberCount: number,
 ) {
 	if (

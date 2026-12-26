@@ -1,4 +1,5 @@
-import { useTranslation } from "react-i18next";
+import { Match, Switch } from "solid-js";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { ordinalSuffix } from "~/utils/i18n";
 import {
 	FIRST_PLACEMENT_ICON_PATH,
@@ -29,45 +30,44 @@ const getSpecialPlacementIconPath = (placement: number): string | null => {
 	}
 };
 
-export function Placement({
-	placement,
-	iconClassName,
-	size = 20,
-	textOnly = false,
-	showAsSuperscript = true,
-	plain = false,
-}: PlacementProps) {
+export function Placement(props: PlacementProps) {
 	const { i18n } = useTranslation();
 
-	const suffix = ordinalSuffix(placement, i18n.language);
-	const isSuperscript = showAsSuperscript && suffix.startsWith("^");
-	const ordinalSuffixText = suffix.replace(/^\^/, "");
+	const suffix = () => ordinalSuffix(props.placement, i18n.language);
+	const isSuperscript = () =>
+		(props.showAsSuperscript ?? true) && suffix().startsWith("^");
+	const ordinalSuffixText = () => suffix().replace(/^\^/, "");
 
-	const iconPath = textOnly ? null : getSpecialPlacementIconPath(placement);
+	const iconPath = () =>
+		props.textOnly ? null : getSpecialPlacementIconPath(props.placement);
 
-	if (plain) {
-		return `${placement}${ordinalSuffixText}`;
-	}
-
-	if (!iconPath) {
-		return (
-			<span>
-				{placement}
-				{isSuperscript ? <sup>{ordinalSuffixText}</sup> : ordinalSuffixText}
-			</span>
-		);
-	}
-
-	const placementString = `${placement}${ordinalSuffixText}`;
+	const placementString = () => `${props.placement}${ordinalSuffixText()}`;
 
 	return (
-		<img
-			alt={placementString}
-			title={placementString}
-			src={iconPath}
-			className={iconClassName}
-			height={size}
-			width={size}
-		/>
+		<Switch>
+			<Match when={props.plain}>{placementString()}</Match>
+			<Match when={iconPath()}>
+				{(path) => (
+					<img
+						alt={placementString()}
+						title={placementString()}
+						src={path()}
+						class={props.iconClassName}
+						height={props.size ?? 20}
+						width={props.size ?? 20}
+					/>
+				)}
+			</Match>
+			<Match when={true}>
+				<span>
+					{props.placement}
+					{isSuperscript() ? (
+						<sup>{ordinalSuffixText()}</sup>
+					) : (
+						ordinalSuffixText()
+					)}
+				</span>
+			</Match>
+		</Switch>
 	);
 }

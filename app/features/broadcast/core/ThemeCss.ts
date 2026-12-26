@@ -33,7 +33,6 @@ export function fromModuleSource({
 	return root.toString();
 }
 
-/** Where CSS fails to parse and why. */
 export interface CssError {
 	line: number;
 	reason: string;

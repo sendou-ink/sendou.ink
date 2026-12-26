@@ -3,7 +3,6 @@ import { actAs } from "../core/actAs";
 import { defineFactory } from "../core/defineFactory";
 
 type InsertArgs = {
-	/** Who saved the tournament. */
 	userId: number;
 	tournamentId: number;
 };

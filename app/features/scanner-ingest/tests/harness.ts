@@ -1,4 +1,4 @@
-/** Everything ingest scenario cases need: world builders (arrange), ingest wrapper (act), page-loader wrappers and row fetchers (assert). See README.md. */
+/** Everything ingest scenario cases need: world builders (arrange), ingest wrapper (act), page query wrappers and row fetchers (assert). See README.md. */
 import { addHours, addMinutes, subDays, subMinutes } from "date-fns";
 import * as R from "remeda";
 import { backdate } from "~/db/seed/core/backdate";
@@ -11,17 +11,11 @@ import * as LobbyProgression from "~/features/lobbies/core/LobbyProgression.serv
 import * as LobbySet from "~/features/lobbies/core/LobbySet";
 import * as LobbyMatchRepository from "~/features/lobbies/LobbyMatchRepository.server";
 import type { ScannerMatch } from "~/features/scanner/core/scanner-match";
-import {
-	loader as qMatchLoader,
-	type SendouQMatchLoaderData,
-} from "~/features/sendouq-match/loaders/q.match.$id.server";
+import * as sendouqMatchQueries from "~/features/sendouq-match/api/q-match-queries";
 import * as SQMatchRepository from "~/features/sendouq-match/SQMatchRepository.server";
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
 import { clearAllTournamentDataCache } from "~/features/tournament-bracket/core/Tournament.server";
-import {
-	type TournamentMatchLoaderData,
-	loader as tournamentMatchLoader,
-} from "~/features/tournament-match/loaders/to.$id.matches.$mid.server";
+import * as tournamentMatchQueries from "~/features/tournament-match/api/tournament-match-queries";
 import type {
 	MainWeaponId,
 	ModeShort,
@@ -32,13 +26,10 @@ import {
 	dateToDatabaseTimestamp,
 } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
-import { withUserId, wrappedAction, wrappedLoader } from "~/utils/Test";
-import { action } from "../actions/scanner-ingest.server";
+import { callHandler, readQuery, withUserId } from "~/utils/Test";
 import * as StoredMatches from "../core/StoredMatches.server";
-import type {
-	IngestResponse,
-	ingestBodySchema,
-} from "../scanner-ingest-schemas";
+import { POST } from "../routes/ingest";
+import type { IngestResponse } from "../scanner-ingest-schemas";
 
 /** In-game names of the SendouQ world's alpha group, in member order. */
 export const ALPHA_NAMES = ["Alpha1", "Alpha2", "Alpha3", "Alpha4"];
@@ -400,36 +391,42 @@ export function renamed(
 	};
 }
 
-const ingestAction = wrappedAction<typeof ingestBodySchema>({
-	action,
-	isJsonSubmission: true,
-});
-
-/** Sends matches through the real ingest action, authenticated as `user`. */
+/** Sends matches through the real ingest route, authenticated as `user`. */
 export function ingest(
 	user: { id: number },
 	matches: ScannerMatch[],
 ): Promise<IngestResponse> {
-	return ingestAction({ matches }, { user: user.id });
+	return callHandler(POST, { user: user.id, body: { matches } });
 }
 
-const qMatchLoaderWrapped = wrappedLoader<SendouQMatchLoaderData>({
-	loader: qMatchLoader,
-});
-const tournamentMatchLoaderWrapped = wrappedLoader<TournamentMatchLoaderData>({
-	loader: tournamentMatchLoader,
-});
+/** The real `/q/match/:id` page's match and reported weapons, as an anonymous visitor sees them. */
+export async function qMatchPage(matchId: number) {
+	const id = String(matchId);
 
-/** The real `/q/match/:id` loader's data, as an anonymous visitor sees it. */
-export function qMatchPage(matchId: number) {
-	return qMatchLoaderWrapped({ params: { id: String(matchId) } });
+	return {
+		...(await readQuery(() => sendouqMatchQueries.sqMatchDetails(id))),
+		reportedWeapons: await readQuery(() =>
+			sendouqMatchQueries.sqMatchReportedWeapons(id),
+		),
+	};
 }
 
-/** The real `/to/:id/matches/:mid` loader's data, as an anonymous visitor sees it. */
-export function tournamentMatchPage(tournamentId: number, matchId: number) {
-	return tournamentMatchLoaderWrapped({
-		params: { id: String(tournamentId), mid: String(matchId) },
-	});
+/** The real `/to/:id/matches/:mid` page's match and reported weapons, as an anonymous visitor sees them. */
+export async function tournamentMatchPage(
+	tournamentId: number,
+	matchId: number,
+) {
+	const id = String(tournamentId);
+	const mid = String(matchId);
+
+	return {
+		...(await readQuery(() =>
+			tournamentMatchQueries.tournamentMatchDetails(id, mid),
+		)),
+		reportedWeapons: await readQuery(() =>
+			tournamentMatchQueries.tournamentMatchReportedWeapons(id, mid),
+		),
+	};
 }
 
 /** Every stored match, timelines decompressed back into `data`. */

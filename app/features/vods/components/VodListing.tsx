@@ -1,68 +1,61 @@
-import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
+import type { JSX } from "@solidjs/web";
+import { For } from "solid-js";
 import { WeaponImage } from "~/components/Image";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { vodVideoPage, youtubeThumbnailUrl } from "~/utils/urls";
 import type { ListVod } from "../vods-types";
 import styles from "./VodListing.module.css";
 import { PovUser } from "./VodPov";
 
-export function VodListing({
-	vod,
-	showUser = true,
-}: {
-	vod: ListVod;
-	showUser?: boolean;
-}) {
+export function VodListing(props: { vod: ListVod; showUser?: boolean }) {
 	const { t } = useTranslation(["vods"]);
 
 	return (
-		<div className={styles.listing}>
-			<Link to={vodVideoPage(vod.id)} className="stack sm">
+		<div class={styles.listing}>
+			<a href={vodVideoPage(props.vod.id)} class="stack sm">
 				<img
-					className={styles.thumbnail}
+					class={styles.thumbnail}
 					alt=""
-					src={youtubeThumbnailUrl(vod.youtubeId, "hqdefault")}
+					src={youtubeThumbnailUrl(props.vod.youtubeId, "hqdefault")}
 				/>
-				<h2 className="text-sm text-main-forced">{vod.title}</h2>
-			</Link>
-			<div className={styles.info}>
-				{vod.type === "CAST" || !showUser ? (
-					<div className={styles.castText}>{t(`vods:type.${vod.type}`)}</div>
+				<h2 class="text-sm text-main-forced">{props.vod.title}</h2>
+			</a>
+			<div class={styles.info}>
+				{props.vod.type === "CAST" || !(props.showUser ?? true) ? (
+					<div class={styles.castText}>{t(`vods:type.${props.vod.type}`)}</div>
 				) : (
-					<PovUser pov={vod.pov} />
+					<PovUser pov={props.vod.pov} />
 				)}
-				<WeaponsPeek weapons={vod.weapons} />
+				<WeaponsPeek weapons={props.vod.weapons} />
 			</div>
 		</div>
 	);
 }
 
 const MAX_WEAPONS_TO_SHOW = 4;
-function WeaponsPeek({ weapons }: { weapons: ListVod["weapons"] }) {
-	const limitedWeapons =
-		weapons.length <= MAX_WEAPONS_TO_SHOW
-			? weapons
-			: weapons.slice(0, MAX_WEAPONS_TO_SHOW - 1);
+function WeaponsPeek(props: { weapons: ListVod["weapons"] }) {
+	const limitedWeapons = () =>
+		props.weapons.length <= MAX_WEAPONS_TO_SHOW
+			? props.weapons
+			: props.weapons.slice(0, MAX_WEAPONS_TO_SHOW - 1);
 
-	const amountOfWeaponsNotShown = weapons.length - limitedWeapons.length;
+	const amountOfWeaponsNotShown = () =>
+		props.weapons.length - limitedWeapons().length;
 
 	return (
-		<div className="stack horizontal xs">
-			{limitedWeapons.map((weapon) => (
-				<WeaponImage
-					key={weapon}
-					variant="build"
-					weaponSplId={weapon}
-					width={38}
-				/>
-			))}
-			{amountOfWeaponsNotShown > 0 ? (
-				<div className={styles.weaponsNotShown}>+{amountOfWeaponsNotShown}</div>
+		<div class="stack horizontal xs">
+			<For each={limitedWeapons()}>
+				{(weapon) => (
+					<WeaponImage variant="build" weaponSplId={weapon} width={38} />
+				)}
+			</For>
+			{amountOfWeaponsNotShown() > 0 ? (
+				<div class={styles.weaponsNotShown}>+{amountOfWeaponsNotShown()}</div>
 			) : null}
 		</div>
 	);
 }
 
-export function VodListingList({ children }: { children: React.ReactNode }) {
-	return <div className={styles.list}>{children}</div>;
+export function VodListingList(props: { children: JSX.Element }) {
+	return <div class={styles.list}>{props.children}</div>;
 }

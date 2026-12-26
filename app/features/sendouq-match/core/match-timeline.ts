@@ -8,9 +8,13 @@ import type {
 	TimelineSpChanges,
 } from "~/components/match-page/MatchTimeline";
 import { databaseTimestampToJavascriptTimestamp } from "~/utils/dates";
-import type { SendouQMatchLoaderData } from "../loaders/q.match.$id.server";
+import type {
+	SendouQMatchData,
+	SendouQMatchReportedWeapons,
+} from "../api/q-match-queries";
+import * as queries from "../api/q-match-queries";
 
-type MatchData = SendouQMatchLoaderData["match"];
+type MatchData = SendouQMatchData["match"];
 
 /** Display names of a match's two groups, translated "Group Alpha"/"Group Bravo" for ones without a registered team. */
 export function resolveGroupNames(match: MatchData, t: TFunction<["q"]>) {
@@ -36,8 +40,8 @@ export function resolveTimelineTeams(match: MatchData, t: TFunction<["q"]>) {
 
 export function resolveTimelineMaps(
 	match: MatchData,
-	reportedWeapons: SendouQMatchLoaderData["reportedWeapons"],
-	ingestedScoreboards: SendouQMatchLoaderData["ingestedScoreboards"],
+	reportedWeapons: SendouQMatchReportedWeapons,
+	ingestedScoreboards: SendouQMatchData["ingestedScoreboards"],
 ): TimelineMap[] {
 	return match.mapList
 		.map((map, mapIndex) => ({ map, mapIndex }))
@@ -86,6 +90,7 @@ export function resolveTimelineMaps(
 				scoreboard: resolveTimelineScoreboard(
 					ingestedScoreboard?.data,
 					alphaIsWinner,
+					() => loadTimelines(match.id, mapIndex),
 				),
 			};
 		});
@@ -131,4 +136,10 @@ export function resolveTimelineSpChanges(
 			skillDifference: match.groupBravo.skillDifference,
 		},
 	};
+}
+
+async function loadTimelines(matchId: number, mapIndex: number) {
+	const timelines = await queries.sqScannedTimelines(String(matchId));
+
+	return timelines.find((map) => map.mapIndex === mapIndex) ?? {};
 }

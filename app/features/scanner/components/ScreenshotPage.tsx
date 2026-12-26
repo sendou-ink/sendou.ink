@@ -1,12 +1,13 @@
-import clsx from "clsx";
-import {
-	type ReactNode,
-	useCallback,
-	useEffect,
-	useRef,
-	useState,
-} from "react";
+import type { JSX } from "@solidjs/web";
 import * as R from "remeda";
+import {
+	createEffect,
+	createMemo,
+	createSignal,
+	For,
+	onSettled,
+	Show,
+} from "solid-js";
 import { Dropzone, DropzoneAction } from "~/components/Dropzone";
 import { SendouButton } from "~/components/elements/Button";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
@@ -53,6 +54,8 @@ import { X_SET_COUNT_EVENT_TYPE } from "../core/detectors/x-rank/set-count";
 import { X_SET_RESULT_EVENT_TYPE } from "../core/detectors/x-rank/set-result";
 import {
 	type DetectedEvent,
+	type EventOfType,
+	type EventType,
 	isComplete,
 	isScoreboardEvent,
 } from "../core/events";
@@ -94,36 +97,34 @@ function RoiCrop(props: {
 	roi: Roi;
 	scale?: number;
 }) {
-	const { frame, roi, scale = 1.5 } = props;
-	const ref = useRef<HTMLCanvasElement>(null);
-	useEffect(() => {
-		const canvas = ref.current!;
-		canvas.width = Math.round(roi.w * scale);
-		canvas.height = Math.round(roi.h * scale);
-		const ctx = canvas.getContext("2d")!;
-		ctx.imageSmoothingEnabled = false;
-		ctx.drawImage(
-			frame,
-			roi.x,
-			roi.y,
-			roi.w,
-			roi.h,
-			0,
-			0,
-			canvas.width,
-			canvas.height,
-		);
-	}, [frame, roi.x, roi.y, roi.w, roi.h, scale]);
-	return <canvas ref={ref} />;
+	let canvas!: HTMLCanvasElement;
+	createEffect(
+		() => ({
+			frame: props.frame,
+			x: props.roi.x,
+			y: props.roi.y,
+			w: props.roi.w,
+			h: props.roi.h,
+			scale: props.scale ?? 1.5,
+		}),
+		({ frame, x, y, w, h, scale }) => {
+			canvas.width = Math.round(w * scale);
+			canvas.height = Math.round(h * scale);
+			const ctx = canvas.getContext("2d")!;
+			ctx.imageSmoothingEnabled = false;
+			ctx.drawImage(frame, x, y, w, h, 0, 0, canvas.width, canvas.height);
+		},
+	);
+	return <canvas ref={canvas} />;
 }
 
-function Stat(props: { label: string; raw?: unknown; children: ReactNode }) {
+function Stat(props: { label: string; raw?: unknown; children: JSX.Element }) {
 	return (
-		<span className={styles.stat}>
-			<span className={styles.statLabel}>{props.label}</span>
-			<span className={styles.statValue}>{props.children}</span>
+		<span class={styles.stat}>
+			<span class={styles.statLabel}>{props.label}</span>
+			<span class={styles.statValue}>{props.children}</span>
 			{R.isNonNullish(props.raw) && props.raw !== "" ? (
-				<span className={styles.statRaw}>raw: {String(props.raw)}</span>
+				<span class={styles.statRaw}>raw: {String(props.raw)}</span>
 			) : null}
 		</span>
 	);
@@ -149,22 +150,28 @@ function StatusSlots(props: {
 	tone: "special" | "dead";
 }) {
 	return (
-		<span className={styles.statusSlots}>
-			{props.flags.map((side, sideIndex) => (
-				<span key={sideIndex} className={styles.statusSide}>
-					{side.map((on, slot) => (
-						<span
-							key={slot}
-							className={clsx(styles.statusSlot, {
-								[styles.dead]: on && props.tone === "dead",
-								[styles.special]: on && props.tone === "special",
-							})}
-						>
-							{slot + 1}
-						</span>
-					))}
-				</span>
-			))}
+		<span class={styles.statusSlots}>
+			<For each={props.flags} keyed={false}>
+				{(side) => (
+					<span class={styles.statusSide}>
+						<For each={side()} keyed={false}>
+							{(on, slot) => (
+								<span
+									class={[
+										styles.statusSlot,
+										{
+											[styles.dead]: on() && props.tone === "dead",
+											[styles.special]: on() && props.tone === "special",
+										},
+									]}
+								>
+									{slot + 1}
+								</span>
+							)}
+						</For>
+					</span>
+				)}
+			</For>
 		</span>
 	);
 }
@@ -558,50 +565,55 @@ function drawOverlay(ctx: CanvasRenderingContext2D, detector: string) {
 }
 
 export function ScreenshotPage() {
-	const displayRef = useRef<HTMLCanvasElement>(null);
-	const clientRef = useRef<AnalyzerClient | null>(null);
-	const resultRef = useRef<(r: Result) => void>(() => {});
-	const doneRef = useRef<() => void>(() => {});
+	let display!: HTMLCanvasElement;
+	let client: AnalyzerClient | null = null;
+	let onResult: (r: Result) => void = () => {};
+	let onDone: () => void = () => {};
+	let isBusy = false;
 
-	const [frame, setFrame] = useState<HTMLCanvasElement | null>(null);
-	const [results, setResults] = useState<Record<string, Result>>({});
-	const [busy, setBusy] = useState(false);
-	const busyRef = useRef(false);
-	const [error, setError] = useState<string | null>(null);
+	const [frame, setFrame] = createSignal<HTMLCanvasElement | null>(null);
+	const [results, setResults] = createSignal<Record<string, Result>>({});
+	const [busy, setBusy] = createSignal(false);
+	const [error, setError] = createSignal<string | null>(null);
 
-	useEffect(() => {
-		clientRef.current = new AnalyzerClient(
-			(r) => resultRef.current(r),
+	onSettled(() => {
+		const analyzer = new AnalyzerClient(
+			(r) => onResult(r),
 			(message) => {
 				setError(message);
 				setBusy(false);
 			},
-			() => doneRef.current(),
+			() => onDone(),
 			// one-shot analyses: re-running the same screenshot must always parse
 			{ suppressSteadyFrames: false },
 		);
-		return () => clientRef.current?.dispose();
-	}, []);
+		client = analyzer;
+		return () => analyzer.dispose();
+	});
 
 	// the detector whose inspector/overlay is shown: the one that fired
-	const active = Object.values(results).find((r) => r.events.length > 0);
-	const activeDetector = active?.detector ?? "scoreboard";
+	const active = createMemo(() =>
+		Object.values(results()).find((r) => r.events.length > 0),
+	);
+	const activeDetector = createMemo(() => active()?.detector ?? "scoreboard");
 
-	useEffect(() => {
-		if (!frame) return;
-		const display = displayRef.current!;
-		display.width = CANONICAL_WIDTH;
-		display.height = CANONICAL_HEIGHT;
-		const ctx = display.getContext("2d")!;
-		ctx.drawImage(frame, 0, 0);
-		drawOverlay(ctx, activeDetector);
-	}, [frame, activeDetector]);
+	createEffect(
+		() => ({ shownFrame: frame(), detector: activeDetector() }),
+		({ shownFrame, detector }) => {
+			if (!shownFrame) return;
+			display.width = CANONICAL_WIDTH;
+			display.height = CANONICAL_HEIGHT;
+			const ctx = display.getContext("2d")!;
+			ctx.drawImage(shownFrame, 0, 0);
+			drawOverlay(ctx, detector);
+		},
+	);
 
-	const analyze = useCallback(async (file: File | Blob) => {
+	const analyze = async (file: File | Blob) => {
 		// one file at a time: in-flight worker results would land in the next
-		// file's state through the shared resultRef otherwise
-		if (busyRef.current) return;
-		busyRef.current = true;
+		// file's state through the shared result handler otherwise
+		if (isBusy) return;
+		isBusy = true;
 		setError(null);
 		setBusy(true);
 		setResults({});
@@ -611,25 +623,25 @@ export function ScreenshotPage() {
 			// normalized frame for local crop display, same as the pipeline does
 			setFrame(drawNormalizedCanvas(bitmap, bitmap.width, bitmap.height));
 
-			resultRef.current = (r) => {
+			onResult = (r) => {
 				setResults((prev) => ({ ...prev, [r.detector]: r }));
 			};
-			doneRef.current = () => {
-				busyRef.current = false;
+			onDone = () => {
+				isBusy = false;
 				setBusy(false);
 			};
-			const client = clientRef.current!;
-			await client.whenReady();
-			if (!client.analyze(bitmap, 0)) {
-				busyRef.current = false;
+			const analyzer = client!;
+			await analyzer.whenReady();
+			if (!analyzer.analyze(bitmap, 0)) {
+				isBusy = false;
 				setBusy(false);
 			}
 		} catch (e) {
 			setError(String(e));
-			busyRef.current = false;
+			isBusy = false;
 			setBusy(false);
 		}
-	}, []);
+	};
 
 	// frame handed off from an Inspect click in another browser tab; the
 	// handoff write races this tab's load, so the claim polls briefly
@@ -637,10 +649,10 @@ export function ScreenshotPage() {
 		scannerSearchParams,
 		"inspect",
 	);
-	useEffect(() => {
-		if (!inspectKey) return;
+	createEffect(inspectKey, (key) => {
+		if (!key) return;
 		setInspectKey(null);
-		claimInspectFrame(inspectKey).then(
+		claimInspectFrame(key).then(
 			(claimedFrame) => {
 				if (claimedFrame) void analyze(claimedFrame);
 				else
@@ -650,22 +662,33 @@ export function ScreenshotPage() {
 			},
 			(e) => setError(String(e)),
 		);
-	}, [inspectKey, setInspectKey, analyze]);
+	});
 
-	const event = active?.events[0];
-	const rows = (event?.debug?.rows ?? []) as ScoreboardRowDebug[];
-	const isReplay = activeDetector === "scoreboard-battle-log-replay";
-	const isScoreboardBattleLog = activeDetector === "scoreboard-battle-log";
-	const isQuickScoreboardBattleLog =
-		activeDetector === "quick-scoreboard-battle-log";
-	const winnerSide = String(event?.debug?.winnerSide ?? "left");
-	const rowRois = isReplay
-		? replayRows(winnerSide)
-		: isScoreboardBattleLog
-			? battleLogRows(bl, winnerSide)
-			: isQuickScoreboardBattleLog
-				? battleLogRows(quick, winnerSide, onRawFrame)
-				: scoreboardRows();
+	const event = () => active()?.events[0];
+	const rows = () => (event()?.debug?.rows ?? []) as ScoreboardRowDebug[];
+	const isQuickScoreboardBattleLog = () =>
+		activeDetector() === "quick-scoreboard-battle-log";
+	const winnerSide = () => String(event()?.debug?.winnerSide ?? "left");
+	const rowRois = createMemo(() =>
+		activeDetector() === "scoreboard-battle-log-replay"
+			? replayRows(winnerSide())
+			: activeDetector() === "scoreboard-battle-log"
+				? battleLogRows(bl, winnerSide())
+				: isQuickScoreboardBattleLog()
+					? battleLogRows(quick, winnerSide(), onRawFrame)
+					: scoreboardRows(),
+	);
+	/** The fired event when a frame is shown and it is of `types`. */
+	const shownEvent = <T extends EventType>(...types: T[]) => {
+		const current = event();
+		return frame() && current && types.includes(current.type as T)
+			? (current as EventOfType<T>)
+			: null;
+	};
+	const scoreboardEvent = () => {
+		const current = event();
+		return frame() && current && isScoreboardEvent(current) ? current : null;
+	};
 
 	return (
 		<div>
@@ -676,35 +699,32 @@ export function ScreenshotPage() {
 				>
 					Drop a frame (PNG/WebP/JPEG) here, or{" "}
 					<DropzoneAction>pick a file</DropzoneAction>
-					{busy ? " — analyzing…" : null}
+					{busy() ? " — analyzing…" : null}
 				</Dropzone>
 			</SessionHeader>
-			{error ? <p className="text-error">{error}</p> : null}
+			{error() ? <p class="text-error">{error()}</p> : null}
 
-			<div
-				className={styles.frame}
-				style={{ display: frame ? "block" : "none" }}
-			>
-				<canvas ref={displayRef} />
+			<div class={styles.frame} style={{ display: frame() ? "block" : "none" }}>
+				<canvas ref={display} />
 			</div>
 
-			{frame && !busy ? (
-				<div className={styles.downloads}>
+			{frame() && !busy() ? (
+				<div class={styles.downloads}>
 					<SendouButton
 						variant="outlined"
 						size="small"
-						onClick={() => downloadExpectedJson(event ?? null)}
+						onClick={() => downloadExpectedJson(event() ?? null)}
 					>
 						Download expected.json
 					</SendouButton>
 					<SendouButton
 						variant="outlined"
 						size="small"
-						isDisabled={!event}
+						isDisabled={!event()}
 						onClick={() =>
 							downloadCsv(
 								"screenshot-events.csv",
-								eventsToCsv(Object.values(results).flatMap((r) => r.events)),
+								eventsToCsv(Object.values(results()).flatMap((r) => r.events)),
 							)
 						}
 					>
@@ -713,448 +733,464 @@ export function ScreenshotPage() {
 				</div>
 			) : null}
 
-			{Object.keys(results).length > 0 ? (
-				<div className={styles.gateList}>
-					{Object.values(results).map((result) => (
-						<div
-							key={result.detector}
-							className={clsx(styles.gateRow, {
-								[styles.fired]: result.gate.pass,
-							})}
-						>
-							<span className={styles.gateBadge}>
-								{result.gate.pass ? "fired" : "no fire"}
-							</span>
-							<span className={styles.gateName}>{result.detector}</span>
-							<span className={styles.gateScore}>
-								{result.gate.score.toFixed(3)}
-							</span>
-							<span className={styles.gateNote}>{gateSummary(result)}</span>
+			{Object.keys(results()).length > 0 ? (
+				<div class={styles.gateList}>
+					<For each={Object.values(results())} keyed={(r) => r.detector}>
+						{(result) => (
+							<div
+								class={[styles.gateRow, { [styles.fired]: result().gate.pass }]}
+							>
+								<span class={styles.gateBadge}>
+									{result().gate.pass ? "fired" : "no fire"}
+								</span>
+								<span class={styles.gateName}>{result().detector}</span>
+								<span class={styles.gateScore}>
+									{result().gate.score.toFixed(3)}
+								</span>
+								<span class={styles.gateNote}>{gateSummary(result())}</span>
+							</div>
+						)}
+					</For>
+				</div>
+			) : null}
+
+			<Show when={shownEvent(SCOREBOARD_BATTLE_LOG_REPLAY_EVENT_TYPE)}>
+				{(replayEvent) => (
+					<div class={styles.detail}>
+						<div class={styles.detailStats}>
+							<Stat label="timestamp">
+								{replayEvent().data.timestamp ?? "?"}
+							</Stat>
+							<Stat label="code" raw={replayEvent().debug?.codeRaw}>
+								{replayEvent().data.replayCode ?? "?"}
+							</Stat>
+							<Stat label="match scores">
+								{JSON.stringify(replayEvent().data.matchScores)}
+							</Stat>
+							<Stat label="winner panel">{winnerSide()}</Stat>
 						</div>
-					))}
-				</div>
-			) : null}
-
-			{frame && event?.type === SCOREBOARD_BATTLE_LOG_REPLAY_EVENT_TYPE ? (
-				<div className={styles.detail}>
-					<div className={styles.detailStats}>
-						<Stat label="timestamp">{event.data.timestamp ?? "?"}</Stat>
-						<Stat label="code" raw={event.debug?.codeRaw}>
-							{event.data.replayCode ?? "?"}
-						</Stat>
-						<Stat label="match scores">
-							{JSON.stringify(event.data.matchScores)}
-						</Stat>
-						<Stat label="winner panel">{winnerSide}</Stat>
+						<div class={styles.detailCrops}>
+							<LabeledCrop
+								label="header"
+								frame={frame()!}
+								roi={replay.HEADER_TOP_BAND}
+							/>
+							<LabeledCrop
+								label="replay code"
+								frame={frame()!}
+								roi={replay.REPLAY_CODE_ROI}
+							/>
+						</div>
 					</div>
-					<div className={styles.detailCrops}>
-						<LabeledCrop
-							label="header"
-							frame={frame}
-							roi={replay.HEADER_TOP_BAND}
-						/>
-						<LabeledCrop
-							label="replay code"
-							frame={frame}
-							roi={replay.REPLAY_CODE_ROI}
-						/>
+				)}
+			</Show>
+
+			<Show
+				when={shownEvent(
+					SCOREBOARD_BATTLE_LOG_EVENT_TYPE,
+					QUICK_SCOREBOARD_BATTLE_LOG_EVENT_TYPE,
+				)}
+			>
+				{(battleLogEvent) => (
+					<div class={styles.detail}>
+						<div class={styles.detailStats}>
+							<Stat label="timestamp">
+								{battleLogEvent().data.timestamp ?? "?"}
+							</Stat>
+							<Stat label="match scores">
+								{JSON.stringify(battleLogEvent().data.matchScores)}
+							</Stat>
+							<Stat label="winner panel">{winnerSide()}</Stat>
+						</div>
+						<div class={styles.detailCrops}>
+							<LabeledCrop
+								label="header top"
+								frame={frame()!}
+								roi={
+									isQuickScoreboardBattleLog()
+										? onRawFrame(quick.HEADER_TOP_BAND)
+										: bl.HEADER_TOP_BAND
+								}
+							/>
+							<LabeledCrop
+								label="header bottom"
+								frame={frame()!}
+								roi={
+									isQuickScoreboardBattleLog()
+										? onRawFrame(quick.HEADER_BOTTOM_BAND)
+										: bl.HEADER_BOTTOM_BAND
+								}
+							/>
+						</div>
 					</div>
-				</div>
-			) : null}
+				)}
+			</Show>
 
-			{frame &&
-			(event?.type === SCOREBOARD_BATTLE_LOG_EVENT_TYPE ||
-				event?.type === QUICK_SCOREBOARD_BATTLE_LOG_EVENT_TYPE) ? (
-				<div className={styles.detail}>
-					<div className={styles.detailStats}>
-						<Stat label="timestamp">{event.data.timestamp ?? "?"}</Stat>
-						<Stat label="match scores">
-							{JSON.stringify(event.data.matchScores)}
-						</Stat>
-						<Stat label="winner panel">{winnerSide}</Stat>
+			<Show when={shownEvent(DEATH_EVENT_TYPE)}>
+				{(deathEvent) => (
+					<div class={styles.detail}>
+						<div class={styles.detailStats}>
+							<Stat label="weapon" raw={deathEvent().debug?.weaponRaw}>
+								{weaponLabel(
+									deathEvent().data.weaponType,
+									deathEvent().data.weaponId,
+								) ?? "?"}
+							</Stat>
+							<Stat label="name" raw={deathEvent().debug?.nameRaw}>
+								{deathEvent().data.name ?? "?"}
+							</Stat>
+							<Stat label="abilities">
+								{deathEvent()
+									.data.abilities.map((row) => row.join(" "))
+									.join(" | ")}
+							</Stat>
+						</div>
+						<div class={styles.detailCrops}>
+							<LabeledCrop
+								label="weapon line"
+								frame={frame()!}
+								roi={death.WEAPON_LINE_ROI}
+							/>
+							<LabeledCrop
+								label="name tag"
+								frame={frame()!}
+								roi={death.TAG_NAME_OUTER}
+							/>
+						</div>
 					</div>
-					<div className={styles.detailCrops}>
-						<LabeledCrop
-							label="header top"
-							frame={frame}
-							roi={
-								isQuickScoreboardBattleLog
-									? onRawFrame(quick.HEADER_TOP_BAND)
-									: bl.HEADER_TOP_BAND
-							}
-						/>
-						<LabeledCrop
-							label="header bottom"
-							frame={frame}
-							roi={
-								isQuickScoreboardBattleLog
-									? onRawFrame(quick.HEADER_BOTTOM_BAND)
-									: bl.HEADER_BOTTOM_BAND
-							}
-						/>
+				)}
+			</Show>
+
+			<Show when={shownEvent(MAP_START_EVENT_TYPE)}>
+				{(mapStartEvent) => (
+					<div class={styles.detail}>
+						<div class={styles.detailStats}>
+							<Stat label="mode" raw={mapStartEvent().debug?.modeReading}>
+								{modeLabel(mapStartEvent().data.mode) ?? "?"}
+							</Stat>
+							<Stat label="stage" raw={mapStartEvent().debug?.stageReading}>
+								{stageLabel(mapStartEvent().data.stage) ?? "?"}
+							</Stat>
+						</div>
+						<div class={styles.detailCrops}>
+							<LabeledCrop
+								label="mode block"
+								frame={frame()!}
+								roi={mapStart.MODE_BLOCK_ROI}
+								scale={0.75}
+							/>
+							<LabeledCrop
+								label="stage"
+								frame={frame()!}
+								roi={mapStart.STAGE_ROI}
+							/>
+						</div>
 					</div>
-				</div>
-			) : null}
+				)}
+			</Show>
 
-			{frame && event?.type === DEATH_EVENT_TYPE ? (
-				<div className={styles.detail}>
-					{(() => {
-						const { data } = event;
-						return (
-							<>
-								<div className={styles.detailStats}>
-									<Stat label="weapon" raw={event.debug?.weaponRaw}>
-										{weaponLabel(data.weaponType, data.weaponId) ?? "?"}
-									</Stat>
-									<Stat label="name" raw={event.debug?.nameRaw}>
-										{data.name ?? "?"}
-									</Stat>
-									<Stat label="abilities">
-										{data.abilities.map((row) => row.join(" ")).join(" | ")}
-									</Stat>
-								</div>
-								<div className={styles.detailCrops}>
-									<LabeledCrop
-										label="weapon line"
-										frame={frame}
-										roi={death.WEAPON_LINE_ROI}
-									/>
-									<LabeledCrop
-										label="name tag"
-										frame={frame}
-										roi={death.TAG_NAME_OUTER}
-									/>
-								</div>
-							</>
-						);
-					})()}
-				</div>
-			) : null}
+			<Show when={shownEvent(SCOREBOARD_OWN_EVENT_TYPE)}>
+				{(ownEvent) => (
+					<div class={styles.detail}>
+						<div class={styles.detailStats}>
+							<Stat label="weapon" raw={ownEvent().debug?.weaponReading}>
+								{mainWeaponLabel(ownEvent().data.weaponId) ?? "?"}
+							</Stat>
+							<Stat label="abilities">
+								{ownEvent()
+									.data.abilities.map((row) => row.join(" "))
+									.join(" | ")}
+							</Stat>
+						</div>
+						<div class={styles.detailCrops}>
+							<LabeledCrop
+								label="title band"
+								frame={frame()!}
+								roi={own.WEAPON_TITLE_BAND}
+							/>
+							{[0, 1, 2].map((row) => (
+								<LabeledCrop
+									label={`gear ${row + 1}`}
+									frame={frame()!}
+									roi={{
+										x: own.GEAR_MAIN_CXS[row]! - 36,
+										y: own.GEAR_BADGE_CY - 32,
+										w: 200,
+										h: 64,
+									}}
+								/>
+							))}
+						</div>
+					</div>
+				)}
+			</Show>
 
-			{frame && event?.type === MAP_START_EVENT_TYPE ? (
-				<div className={styles.detail}>
-					{(() => {
-						const { data } = event;
-						return (
-							<>
-								<div className={styles.detailStats}>
-									<Stat label="mode" raw={event.debug?.modeReading}>
-										{modeLabel(data.mode) ?? "?"}
-									</Stat>
-									<Stat label="stage" raw={event.debug?.stageReading}>
-										{stageLabel(data.stage) ?? "?"}
-									</Stat>
-								</div>
-								<div className={styles.detailCrops}>
+			<Show when={shownEvent(MINIMAP_EVENT_TYPE)}>
+				{(minimapEvent) => (
+					<div class={styles.detail}>
+						<div class={styles.detailStats}>
+							<Stat label="stage">
+								{stageLabel(minimapEvent().data.stage) ?? "?"}
+							</Stat>
+							<Stat label="view">
+								{minimapEvent().data.spectator
+									? "spectator map"
+									: "POV overlay"}
+							</Stat>
+							<Stat label="team">
+								{minimapEvent()
+									.data.teammates.map(
+										(p) =>
+											`${p.self ? "self: " : ""}${p.name ?? "?"} (${mainWeaponLabel(p.weaponId) ?? "?"})${playerFlags(p)}`,
+									)
+									.join(", ") || "—"}
+							</Stat>
+							{minimapEvent().data.enemies.length > 0 ? (
+								<Stat label="enemies">
+									{minimapEvent()
+										.data.enemies.map(
+											(p) =>
+												`${p.name ?? "?"} (${mainWeaponLabel(p.weaponId) ?? "?"})${playerFlags(p)}`,
+										)
+										.join(", ")}
+								</Stat>
+							) : null}
+						</div>
+						{!minimapEvent().data.spectator ? (
+							<div class={styles.detailCrops}>
+								{minimap.CARD_LAYOUTS.map((card, i) => (
 									<LabeledCrop
-										label="mode block"
-										frame={frame}
-										roi={mapStart.MODE_BLOCK_ROI}
-										scale={0.75}
+										label={card.self ? "self card" : `card ${i + 1}`}
+										frame={frame()!}
+										roi={card.name}
 									/>
-									<LabeledCrop
-										label="stage"
-										frame={frame}
-										roi={mapStart.STAGE_ROI}
-									/>
-								</div>
-							</>
-						);
-					})()}
-				</div>
-			) : null}
+								))}
+							</div>
+						) : null}
+					</div>
+				)}
+			</Show>
 
-			{frame && event?.type === SCOREBOARD_OWN_EVENT_TYPE ? (
-				<div className={styles.detail}>
-					{(() => {
-						const { data } = event;
-						return (
-							<>
-								<div className={styles.detailStats}>
-									<Stat label="weapon" raw={event.debug?.weaponReading}>
-										{mainWeaponLabel(data.weaponId) ?? "?"}
+			<Show when={shownEvent(OBJECTIVE_EVENT_TYPE)}>
+				{(objectiveEvent) => {
+					const status = () =>
+						active()?.events.find((e) => e.type === PLAYER_STATUS_EVENT_TYPE) as
+							| EventOfType<typeof PLAYER_STATUS_EVENT_TYPE>
+							| undefined;
+					const penalty = () => {
+						const data = objectiveEvent().data;
+						return data.mode === "SZ" ? data.penalty : null;
+					};
+					const position = () => {
+						const data = objectiveEvent().data;
+						return data.mode === "SZ" ? null : data.position;
+					};
+					return (
+						<div class={styles.detail}>
+							<div class={styles.detailStats}>
+								<Stat label="timer">
+									{formatTimer(objectiveEvent().data.time)}
+								</Stat>
+								<Stat label="score">
+									{objectiveEvent().data.score[0] ?? "?"}–
+									{objectiveEvent().data.score[1] ?? "?"}
+								</Stat>
+								{objectiveEvent().data.mode === "SZ" ? (
+									<Stat label="penalty">
+										{penalty()?.[0] ?? "—"} / {penalty()?.[1] ?? "—"}
 									</Stat>
-									<Stat label="abilities">
-										{data.abilities.map((row) => row.join(" ")).join(" | ")}
-									</Stat>
-								</div>
-								<div className={styles.detailCrops}>
-									<LabeledCrop
-										label="title band"
-										frame={frame}
-										roi={own.WEAPON_TITLE_BAND}
-									/>
-									{[0, 1, 2].map((row) => (
-										<LabeledCrop
-											key={row}
-											label={`gear ${row + 1}`}
-											frame={frame}
-											roi={{
-												x: own.GEAR_MAIN_CXS[row]! - 36,
-												y: own.GEAR_BADGE_CY - 32,
-												w: 200,
-												h: 64,
-											}}
-										/>
-									))}
-								</div>
-							</>
-						);
-					})()}
-				</div>
-			) : null}
-
-			{frame && event?.type === MINIMAP_EVENT_TYPE ? (
-				<div className={styles.detail}>
-					{(() => {
-						const { data } = event;
-						return (
-							<>
-								<div className={styles.detailStats}>
-									<Stat label="stage">{stageLabel(data.stage) ?? "?"}</Stat>
-									<Stat label="view">
-										{data.spectator ? "spectator map" : "POV overlay"}
-									</Stat>
-									<Stat label="team">
-										{data.teammates
-											.map(
-												(p) =>
-													`${p.self ? "self: " : ""}${p.name ?? "?"} (${mainWeaponLabel(p.weaponId) ?? "?"})${playerFlags(p)}`,
-											)
-											.join(", ") || "—"}
-									</Stat>
-									{data.enemies.length > 0 ? (
-										<Stat label="enemies">
-											{data.enemies
-												.map(
-													(p) =>
-														`${p.name ?? "?"} (${mainWeaponLabel(p.weaponId) ?? "?"})${playerFlags(p)}`,
-												)
-												.join(", ")}
-										</Stat>
-									) : null}
-								</div>
-								{!data.spectator ? (
-									<div className={styles.detailCrops}>
-										{minimap.CARD_LAYOUTS.map((card, i) => (
-											<LabeledCrop
-												key={i}
-												label={card.self ? "self card" : `card ${i + 1}`}
-												frame={frame}
-												roi={card.name}
-											/>
-										))}
-									</div>
-								) : null}
-							</>
-						);
-					})()}
-				</div>
-			) : null}
-
-			{frame && event?.type === OBJECTIVE_EVENT_TYPE ? (
-				<div className={styles.detail}>
-					{(() => {
-						const { data } = event;
-						const status = active?.events.find(
-							(e) => e.type === PLAYER_STATUS_EVENT_TYPE,
-						);
-						return (
-							<>
-								<div className={styles.detailStats}>
-									<Stat label="timer">{formatTimer(data.time)}</Stat>
-									<Stat label="score">
-										{data.score[0] ?? "?"}–{data.score[1] ?? "?"}
-									</Stat>
-									{data.mode === "SZ" ? (
-										<Stat label="penalty">
-											{data.penalty[0] ?? "—"} / {data.penalty[1] ?? "—"}
-										</Stat>
-									) : (
-										<Stat label="position">{data.position ?? "—"}</Stat>
-									)}
-									<Stat label="control">
-										{data.control === 0
-											? "left"
-											: data.control === 1
-												? "right"
-												: "none"}
-									</Stat>
-									{status ? (
+								) : (
+									<Stat label="position">{position() ?? "—"}</Stat>
+								)}
+								<Stat label="control">
+									{objectiveEvent().data.control === 0
+										? "left"
+										: objectiveEvent().data.control === 1
+											? "right"
+											: "none"}
+								</Stat>
+								<Show when={status()}>
+									{(shownStatus) => (
 										<>
 											<Stat label="pitch">
-												{(status.debug?.pitches as number[] | undefined)?.join(
-													" / ",
-												) ?? "?"}
+												{(
+													shownStatus().debug?.pitches as number[] | undefined
+												)?.join(" / ") ?? "?"}
 											</Stat>
 											<Stat label="special">
 												<StatusSlots
-													flags={statusFlagsOf(status.data).special}
+													flags={statusFlagsOf(shownStatus().data).special}
 													tone="special"
 												/>
 											</Stat>
 											<Stat label="splatted">
 												<StatusSlots
-													flags={statusFlagsOf(status.data).dead}
+													flags={statusFlagsOf(shownStatus().data).dead}
 													tone="dead"
 												/>
 											</Stat>
 										</>
-									) : null}
-								</div>
-								<div className={styles.detailCrops}>
-									<LabeledCrop
-										label="left count"
-										frame={frame}
-										roi={objective.SCORE_ROIS[0]}
-									/>
-									<LabeledCrop
-										label="timer"
-										frame={frame}
-										roi={objective.TIMER_DIGIT_ROI}
-									/>
-									<LabeledCrop
-										label="right count"
-										frame={frame}
-										roi={objective.SCORE_ROIS[1]}
-									/>
-									{status
-										? ([0, 1] as const).map((side) => (
-												<LabeledCrop
-													key={side}
-													label={side === 0 ? "left team" : "right team"}
-													frame={frame}
-													roi={objective.STATUS_STRIP_ROIS[side]}
-													scale={0.75}
-												/>
-											))
-										: null}
-								</div>
-							</>
-						);
-					})()}
-				</div>
-			) : null}
+									)}
+								</Show>
+							</div>
+							<div class={styles.detailCrops}>
+								<LabeledCrop
+									label="left count"
+									frame={frame()!}
+									roi={objective.SCORE_ROIS[0]}
+								/>
+								<LabeledCrop
+									label="timer"
+									frame={frame()!}
+									roi={objective.TIMER_DIGIT_ROI}
+								/>
+								<LabeledCrop
+									label="right count"
+									frame={frame()!}
+									roi={objective.SCORE_ROIS[1]}
+								/>
+								{status()
+									? ([0, 1] as const).map((side) => (
+											<LabeledCrop
+												label={side === 0 ? "left team" : "right team"}
+												frame={frame()!}
+												roi={objective.STATUS_STRIP_ROIS[side]}
+												scale={0.75}
+											/>
+										))
+									: null}
+							</div>
+						</div>
+					);
+				}}
+			</Show>
 
-			{frame && event?.type === KILL_EVENT_TYPE ? (
-				<div className={styles.detail}>
-					{(() => {
-						const { data } = event;
-						const killRows = (event.debug?.rows ?? []) as { raw?: string }[];
-						return (
-							<>
-								<div className={styles.detailStats}>
-									<Stat label="timer" raw={event.debug?.timerRaw}>
-										{formatTimer(data.time)}
-									</Stat>
-									{data.names.map((name, row) => (
-										<Stat
-											key={row}
-											label={`row ${row}`}
-											raw={killRows[row]?.raw}
-										>
-											{name ?? "?"}
+			<Show when={shownEvent(KILL_EVENT_TYPE)}>
+				{(killEvent) => {
+					const killRows = () =>
+						(killEvent().debug?.rows ?? []) as { raw?: string }[];
+					return (
+						<div class={styles.detail}>
+							<div class={styles.detailStats}>
+								<Stat label="timer" raw={killEvent().debug?.timerRaw}>
+									{formatTimer(killEvent().data.time)}
+								</Stat>
+								<For each={killEvent().data.names} keyed={false}>
+									{(name, row) => (
+										<Stat label={`row ${row}`} raw={killRows()[row]?.raw}>
+											{name() ?? "?"}
 										</Stat>
-									))}
-								</div>
-								<div className={styles.detailCrops}>
-									{data.names.map((_, row) => (
+									)}
+								</For>
+							</div>
+							<div class={styles.detailCrops}>
+								<For each={killEvent().data.names} keyed={false}>
+									{(_, row) => (
 										<LabeledCrop
-											key={row}
 											label={`row ${row}`}
-											frame={frame}
+											frame={frame()!}
 											roi={kill.textRoi(row)}
 										/>
-									))}
-									<LabeledCrop
-										label="timer"
-										frame={frame}
-										roi={objective.TIMER_DIGIT_ROI}
-									/>
-								</div>
-							</>
-						);
-					})()}
-				</div>
-			) : null}
+									)}
+								</For>
+								<LabeledCrop
+									label="timer"
+									frame={frame()!}
+									roi={objective.TIMER_DIGIT_ROI}
+								/>
+							</div>
+						</div>
+					);
+				}}
+			</Show>
 
-			{frame && event && isScoreboardEvent(event) ? (
-				<table className={styles.inspector}>
-					<thead>
-						<tr>
-							<th>row</th>
-							<th>weapon crop</th>
-							<th>top candidates</th>
-							<th>name</th>
-							<th>paint</th>
-							<th>stats (splats / deaths / specials)</th>
-						</tr>
-					</thead>
-					<tbody>
-						{rowRois.map((roi, i) => {
-							const player = event.data.players[i];
-							const dbg = rows[i];
-							return (
-								<tr key={i}>
-									<td>{i}</td>
-									<td>
-										<RoiCrop frame={frame} roi={roi.weapon} />
-									</td>
-									<td>
-										<div
-											className={clsx(
-												styles.candidates,
-												styles.weaponCandidates,
-											)}
-										>
-											{dbg?.weapon?.top.map((c) => (
-												<span className={styles.candidate} key={c.id}>
-													<img
-														className={styles.weaponIcon}
-														src={`${mainWeaponImageUrl(Number(c.id) as MainWeaponId)}.avif`}
-														alt={c.id}
-													/>
-													{c.id}
-													<span className="text-xxs text-lighter">
-														{c.score.toFixed(3)}
-													</span>
+			<Show when={scoreboardEvent()}>
+				{(scoreboard) => (
+					<table class={styles.inspector}>
+						<thead>
+							<tr>
+								<th>row</th>
+								<th>weapon crop</th>
+								<th>top candidates</th>
+								<th>name</th>
+								<th>paint</th>
+								<th>stats (splats / deaths / specials)</th>
+							</tr>
+						</thead>
+						<tbody>
+							<For each={rowRois()} keyed={false}>
+								{(roi, i) => {
+									const player = () => scoreboard().data.players[i];
+									const dbg = () => rows()[i];
+									return (
+										<tr>
+											<td>{i}</td>
+											<td>
+												<RoiCrop frame={frame()!} roi={roi().weapon} />
+											</td>
+											<td>
+												<div
+													class={[styles.candidates, styles.weaponCandidates]}
+												>
+													<For each={dbg()?.weapon?.top}>
+														{(c) => (
+															<span class={styles.candidate}>
+																<img
+																	class={styles.weaponIcon}
+																	src={`${mainWeaponImageUrl(Number(c.id) as MainWeaponId)}.avif`}
+																	alt={c.id}
+																/>
+																{c.id}
+																<span class="text-xxs text-lighter">
+																	{c.score.toFixed(3)}
+																</span>
+															</span>
+														)}
+													</For>
+												</div>
+											</td>
+											<td>
+												<RoiCrop frame={frame()!} roi={roi().name} />
+												<b>{player()?.name || "—"}</b>{" "}
+												<span class="text-xxs text-lighter">
+													{dbg()?.nameScore.toFixed(3)}
 												</span>
-											))}
-										</div>
-									</td>
-									<td>
-										<RoiCrop frame={frame} roi={roi.name} />
-										<b>{player?.name || "—"}</b>{" "}
-										<span className="text-xxs text-lighter">
-											{dbg?.nameScore.toFixed(3)}
-										</span>
-									</td>
-									<td>
-										<RoiCrop frame={frame} roi={roi.paint} />
-										<b>{player?.paint ?? "—"}</b>{" "}
-										<span className="text-xxs text-lighter">
-											{dbg?.paintScore.toFixed(3)}
-										</span>
-									</td>
-									<td>
-										<div className={styles.candidates}>
-											{([0, 1, 2] as const).map((s) => (
-												<span className={styles.candidate} key={s}>
-													<RoiCrop frame={frame} roi={roi.stats[s]} scale={2} />
-													<b>{[player?.ka, player?.d, player?.s][s] ?? "—"}</b>
-													<span className="text-xxs text-lighter">
-														{dbg?.statScores[s].toFixed(2)}
-													</span>
+											</td>
+											<td>
+												<RoiCrop frame={frame()!} roi={roi().paint} />
+												<b>{player()?.paint ?? "—"}</b>{" "}
+												<span class="text-xxs text-lighter">
+													{dbg()?.paintScore.toFixed(3)}
 												</span>
-											))}
-										</div>
-									</td>
-								</tr>
-							);
-						})}
-					</tbody>
-				</table>
-			) : null}
+											</td>
+											<td>
+												<div class={styles.candidates}>
+													{([0, 1, 2] as const).map((s) => (
+														<span class={styles.candidate}>
+															<RoiCrop
+																frame={frame()!}
+																roi={roi().stats[s]}
+																scale={2}
+															/>
+															<b>
+																{[player()?.ka, player()?.d, player()?.s][s] ??
+																	"—"}
+															</b>
+															<span class="text-xxs text-lighter">
+																{dbg()?.statScores[s].toFixed(2)}
+															</span>
+														</span>
+													))}
+												</div>
+											</td>
+										</tr>
+									);
+								}}
+							</For>
+						</tbody>
+					</table>
+				)}
+			</Show>
 		</div>
 	);
 }

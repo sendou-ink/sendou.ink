@@ -8,7 +8,7 @@ import clsx from "clsx";
  * opening a select while it is still anonymous asks for the permission
  * right there. Both choices are remembered in localStorage.
  */
-import { useEffect, useState } from "react";
+import { createEffect, createMemo, createSignal, For } from "solid-js";
 import {
 	audioInputFor,
 	inputsRevealed,
@@ -20,42 +20,43 @@ import {
 } from "../capture/sampler";
 import { useLiveSession } from "./live-session";
 import styles from "./SourceSelect.module.css";
-import {
-	type AudioSource,
-	updateSettings,
-	useScannerSettings,
-} from "./settings";
+import { type AudioSource, updateSettings } from "./settings";
+import { useScannerSettings } from "./useScannerSettings";
 
 const NO_INPUTS: MediaInputs = { video: [], audio: [] };
 
-export function SourceSelect({ disabled }: { disabled?: boolean }) {
+export function SourceSelect(props: { disabled?: boolean }) {
 	const settings = useScannerSettings();
 	const live = useLiveSession();
-	const [inputs, setInputs] = useState<MediaInputs>(NO_INPUTS);
-	const [revision, setRevision] = useState(0);
+	const [inputs, setInputs] = createSignal<MediaInputs>(NO_INPUTS);
+	const [revision, setRevision] = createSignal(0);
 
-	// device enumeration is a browser API, not React state; a capture starting
+	const status = createMemo(() => live().status);
+	// device enumeration is a browser API, not Solid state; a capture starting
 	// is what grants the permission that reveals the list
-	useEffect(() => {
-		let stale = false;
-		const load = () => {
-			void listMediaInputs().then(
-				(next) => {
-					if (!stale) setInputs(next);
-				},
-				() => {},
-			);
-		};
-		load();
-		navigator.mediaDevices?.addEventListener("devicechange", load);
-		return () => {
-			stale = true;
-			navigator.mediaDevices?.removeEventListener("devicechange", load);
-		};
-	}, [live.status, revision]);
+	createEffect(
+		() => [status(), revision()],
+		() => {
+			let stale = false;
+			const load = () => {
+				void listMediaInputs().then(
+					(next) => {
+						if (!stale) setInputs(next);
+					},
+					() => {},
+				);
+			};
+			load();
+			navigator.mediaDevices?.addEventListener("devicechange", load);
+			return () => {
+				stale = true;
+				navigator.mediaDevices?.removeEventListener("devicechange", load);
+			};
+		},
+	);
 
 	const reveal = () => {
-		if (inputsRevealed(inputs)) return;
+		if (inputsRevealed(inputs())) return;
 		void requestInputAccess().then((granted) => {
 			if (granted) setRevision((r) => r + 1);
 		});
@@ -63,58 +64,85 @@ export function SourceSelect({ disabled }: { disabled?: boolean }) {
 
 	// before the first granted permission Chromium lists devices with empty
 	// ids and labels, which would collide with the placeholder entry
-	const videoInputs = inputs.video.filter((device) => device.deviceId !== "");
-	const audioInputs = inputs.audio.filter((device) => device.deviceId !== "");
-	const selected =
-		resolveVideoInput(videoInputs, settings.sourceDeviceId) ?? undefined;
-	const sourceAudio = selected ? audioInputFor(selected, inputs.audio) : null;
+	const videoInputs = () =>
+		inputs().video.filter((device) => device.deviceId !== "");
+	const audioInputs = () =>
+		inputs().audio.filter((device) => device.deviceId !== "");
+	const selected = () =>
+		resolveVideoInput(videoInputs(), settings().sourceDeviceId) ?? undefined;
+	const sourceAudio = () => {
+		const video = selected();
+		return video ? audioInputFor(video, inputs().audio) : null;
+	};
 
 	return (
-		<div className={styles.source}>
+		<div class={styles.source}>
 			<select
-				className={clsx(styles.select, "truncate")}
+				class={clsx(styles.select, "truncate")}
 				aria-label="Source"
-				disabled={disabled}
+				disabled={props.disabled}
 				onPointerDown={reveal}
 				onKeyDown={reveal}
-				value={selected?.deviceId ?? ""}
-				onChange={(e) => updateSettings({ sourceDeviceId: e.target.value })}
+				value={selected()?.deviceId ?? ""}
+				onChange={(e) =>
+					updateSettings({ sourceDeviceId: e.currentTarget.value })
+				}
 			>
-				{selected ? null : (
-					<option value="" disabled>
+				{selected() ? null : (
+					<option value="" disabled selected={selected() === undefined}>
 						Pick the source
 					</option>
 				)}
-				{videoInputs.map((device) => (
-					<option key={device.deviceId} value={device.deviceId}>
-						{deviceLabel(device)}
-					</option>
-				))}
+				<For each={videoInputs()} keyed={(device) => device.deviceId}>
+					{(device) => (
+						<option
+							value={device().deviceId}
+							selected={selected()?.deviceId === device().deviceId}
+						>
+							{deviceLabel(device())}
+						</option>
+					)}
+				</For>
 			</select>
 			<select
-				className={clsx(styles.select, "truncate")}
+				class={clsx(styles.select, "truncate")}
 				aria-label="Audio for clips"
-				disabled={disabled}
+				disabled={props.disabled}
 				onPointerDown={reveal}
 				onKeyDown={reveal}
-				value={settings.audioSource}
+				value={settings().audioSource}
 				onChange={(e) =>
-					updateSettings({ audioSource: e.target.value as AudioSource })
+					updateSettings({ audioSource: e.currentTarget.value as AudioSource })
 				}
 			>
-				<option value="source">Source audio</option>
-				<option value="desktop" disabled={!supportsDesktopAudio()}>
+				<option value="source" selected={settings().audioSource === "source"}>
+					Source audio
+				</option>
+				<option
+					value="desktop"
+					disabled={!supportsDesktopAudio()}
+					selected={settings().audioSource === "desktop"}
+				>
 					Desktop audio
 				</option>
-				{audioInputs.map((device) => (
-					<option key={device.deviceId} value={`device:${device.deviceId}`}>
-						{device.label || `Audio input ${device.deviceId.slice(0, 6)}`}
-					</option>
-				))}
-				<option value="off">No audio</option>
+				<For each={audioInputs()} keyed={(device) => device.deviceId}>
+					{(device) => (
+						<option
+							value={`device:${device().deviceId}`}
+							selected={
+								settings().audioSource === `device:${device().deviceId}`
+							}
+						>
+							{device().label || `Audio input ${device().deviceId.slice(0, 6)}`}
+						</option>
+					)}
+				</For>
+				<option value="off" selected={settings().audioSource === "off"}>
+					No audio
+				</option>
 			</select>
-			<span className={styles.audio}>
-				{audioNote(settings.audioSource, selected, sourceAudio)}
+			<span class={styles.audio}>
+				{audioNote(settings().audioSource, selected(), sourceAudio())}
 			</span>
 		</div>
 	);

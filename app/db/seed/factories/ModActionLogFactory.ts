@@ -15,7 +15,6 @@ type Options = {
 	createdAt?: Date;
 };
 
-/** Logs an action `actorUserId` took for the mod log. */
 export const { create } = defineFactory({
 	insert: ({ actorUserId, entry }: InsertArgs) =>
 		actAs(actorUserId, () => ModActionLogRepository.insert(entry)),

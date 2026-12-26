@@ -1,5 +1,4 @@
-import * as React from "react";
-import { useTranslation } from "react-i18next";
+import { createSignal, For, Show } from "solid-js";
 import {
 	SendouChipRadio,
 	SendouChipRadioGroup,
@@ -14,83 +13,105 @@ import {
 	MatchTimeline,
 	type TimelineMap,
 } from "~/components/match-page/MatchTimeline";
+import type { IngestedScoreboardTimelines } from "~/features/scanner-ingest/core/Scoreboards";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { databaseTimestampToJavascriptTimestamp } from "~/utils/dates";
+import type { LobbyWeaponsData } from "../api/lobby-queries";
+import * as queries from "../api/lobby-queries";
 import * as LobbySet from "../core/LobbySet";
 import { LOBBY_SIDE_TEAM_ID, type LobbySide } from "../lobbies-constants";
 import { type LobbySetData, useLobbyView } from "../lobbies-hooks";
 import { usersOf } from "./LobbyMatchBanner";
 import styles from "./LobbyResultTab.module.css";
 
-/** Timeline of the latest played set, earlier sets selectable. */
 export function LobbyResultTab() {
 	const { t } = useTranslation(["lobbies"]);
 	const { data } = useLobbyView();
-	const [selectedSetId, setSelectedSetId] = React.useState<number | null>(null);
+	const [selectedSetId, setSelectedSetId] = createSignal<number | null>(null);
 
-	const playedSets = data.sets
-		.map((set, i) => ({ set, number: i + 1 }))
-		.filter(
-			({ set }) =>
-				set.forfeitingSide !== null ||
-				set.games.some((game) => game.winnerSide !== null),
-		)
-		.toReversed();
-	const selected =
-		playedSets.find(({ set }) => set.id === selectedSetId) ?? playedSets[0];
+	const playedSets = () =>
+		data()
+			.sets.map((set, i) => ({ set, number: i + 1 }))
+			.filter(
+				({ set }) =>
+					set.forfeitingSide !== null ||
+					set.games.some((game) => game.winnerSide !== null),
+			)
+			.toReversed();
+	const selected = () =>
+		playedSets().find(({ set }) => set.id === selectedSetId()) ??
+		playedSets()[0];
 
 	return (
 		<SendouTabPanel id={TAB_KEYS.RESULT}>
-			<div className={styles.sets}>
-				{playedSets.length > 1 ? (
+			<div class={styles.sets}>
+				{playedSets().length > 1 ? (
 					<SendouChipRadioGroup wrap>
-						{playedSets.map(({ set, number }) => (
-							<SendouChipRadio
-								key={set.id}
-								name="lobby-set"
-								value={String(set.id)}
-								checked={set.id === selected?.set.id}
-								onChange={() => setSelectedSetId(set.id)}
-							>
-								{t("lobbies:result.set", { number })}
-							</SendouChipRadio>
-						))}
+						<For each={playedSets()} keyed={({ set }) => set.id}>
+							{(played) => (
+								<SendouChipRadio
+									name="lobby-set"
+									value={String(played().set.id)}
+									checked={played().set.id === selected()?.set.id}
+									onChange={() => setSelectedSetId(played().set.id)}
+								>
+									{t("lobbies:result.set", { number: played().number })}
+								</SendouChipRadio>
+							)}
+						</For>
 					</SendouChipRadioGroup>
 				) : null}
-				{selected ? <SetTimeline set={selected.set} /> : null}
+				<Show when={selected()}>
+					{(played) => <SetTimeline set={played().set} />}
+				</Show>
 			</div>
 		</SendouTabPanel>
 	);
 }
 
-function SetTimeline({ set }: { set: LobbySetData }) {
+function SetTimeline(props: { set: LobbySetData }) {
 	const { t } = useTranslation(["lobbies"]);
-	const { data } = useLobbyView();
-	const { alpha, bravo } = LobbySet.score(set);
-	const winner = LobbySet.winnerSide(set);
+	const { data, weapons, lobbyRef } = useLobbyView();
+	const loadTimelines = async (mapIndex: number) => {
+		const timelines = await queries.lobbyScannedTimelines(
+			String(lobbyRef().lobbyId),
+			lobbyRef().shareKey,
+			props.set.id,
+		);
+
+		return timelines.find((map) => map.mapIndex === mapIndex) ?? {};
+	};
+	const score = () => LobbySet.score(props.set);
+	const winner = () => LobbySet.winnerSide(props.set);
 
 	return (
 		<>
-			{set.forfeitingSide && winner ? (
-				<p
-					className="text-sm text-lighter text-center"
-					data-testid="lobby-forfeit-note"
-				>
-					{t("lobbies:result.forfeit", {
-						side: t(`lobbies:side.${winner}`),
-					})}
-				</p>
-			) : null}
+			<Show when={props.set.forfeitingSide ? winner() : null}>
+				{(forfeitWinner) => (
+					<p
+						class="text-sm text-lighter text-center"
+						data-testid="lobby-forfeit-note"
+					>
+						{t("lobbies:result.forfeit", {
+							side: t(`lobbies:side.${forfeitWinner()}`),
+						})}
+					</p>
+				)}
+			</Show>
 			<MatchTimeline
 				teams={{
 					alpha: { name: t("lobbies:side.ALPHA") },
 					bravo: { name: t("lobbies:side.BRAVO") },
 				}}
-				score={{ alpha, bravo }}
-				isOngoing={!LobbySet.isFinished(set) && data.lobby.endedAt === null}
+				score={{ alpha: score().alpha, bravo: score().bravo }}
+				isOngoing={
+					!LobbySet.isFinished(props.set) && data().lobby.endedAt === null
+				}
 				maps={timelineMaps({
-					set,
-					reportedWeapons: data.reportedWeapons,
-					ingestedScoreboards: data.ingestedScoreboards,
+					set: props.set,
+					reportedWeapons: weapons().reportedWeapons,
+					ingestedScoreboards: weapons().ingestedScoreboards,
+					loadTimelines,
 				})}
 			/>
 		</>
@@ -101,12 +122,12 @@ function timelineMaps({
 	set,
 	reportedWeapons,
 	ingestedScoreboards,
+	loadTimelines,
 }: {
 	set: LobbySetData;
-	reportedWeapons: ReturnType<typeof useLobbyView>["data"]["reportedWeapons"];
-	ingestedScoreboards: ReturnType<
-		typeof useLobbyView
-	>["data"]["ingestedScoreboards"];
+	reportedWeapons: LobbyWeaponsData["reportedWeapons"];
+	ingestedScoreboards: LobbyWeaponsData["ingestedScoreboards"];
+	loadTimelines: (mapIndex: number) => Promise<IngestedScoreboardTimelines>;
 }): TimelineMap[] {
 	const rosters = {
 		alpha: usersOf(set, "ALPHA"),
@@ -146,6 +167,7 @@ function timelineMaps({
 				scoreboard: resolveTimelineScoreboard(
 					scoreboard?.data,
 					game.winnerSide === "ALPHA",
+					() => loadTimelines(game.index),
 				),
 			},
 		];

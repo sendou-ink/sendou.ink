@@ -18,7 +18,6 @@ function setUp() {
 	return onCommand;
 }
 
-/** An element on the page, inside a wrapper made by `wrap` when given. */
 function element(tag: string, wrap?: (child: HTMLElement) => HTMLElement) {
 	const child = document.createElement(tag);
 	const root = wrap ? wrap(child) : child;

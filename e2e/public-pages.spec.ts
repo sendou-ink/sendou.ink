@@ -7,7 +7,6 @@ import { CalendarPage } from "./pages/calendar/calendar-page";
 import { FrontPage } from "./pages/front-page/front-page";
 import { ContributionsPage } from "./pages/info/contributions-page";
 import { FaqPage } from "./pages/info/faq-page";
-import { LinksPage } from "./pages/info/links-page";
 import { SupportPage } from "./pages/info/support-page";
 import { ErrorPage } from "./pages/layout/error-page";
 import { LogInPopover } from "./pages/layout/log-in-popover";
@@ -86,9 +85,12 @@ test.describe("Public pages", () => {
 		await expect(tournamentPage.heading(TOURNAMENT_NAME)).toBeVisible();
 
 		const faq = new FaqPage(page);
-		await faq.goto();
+		await faq.openFromFooter();
+		await faq.question("What is the Plus Server?").click();
 		await expectNoErrorPage(page);
-		await expect(faq.question("What is the Plus Server?")).toBeVisible();
+		await expect(
+			faq.answer("Plus Server is a Discord server for high-level players"),
+		).toBeVisible();
 
 		const support = new SupportPage(page);
 		await support.goto();
@@ -100,11 +102,6 @@ test.describe("Public pages", () => {
 		await contributions.goto();
 		await expectNoErrorPage(page);
 		await expect(contributions.contributor("hfcRed")).toBeVisible();
-
-		const links = new LinksPage(page);
-		await links.goto();
-		await expectNoErrorPage(page);
-		await expect(links.resourceLink("Inkipedia")).toBeVisible();
 
 		// anyone can capture and scan; only uploading needs a login
 		const scanner = new ScannerPage(page);
@@ -153,7 +150,7 @@ test.describe("Public pages", () => {
 		const calendar = new CalendarPage(page);
 		const feed = await calendar.fetchICalFeed();
 		expect(feed.status).toBe(200);
-		// which events the feed lists is covered by the loader's unit test
+		// which events the feed lists is covered by the route's unit test
 		expect(feed.body).toContain("BEGIN:VCALENDAR");
 		expect(feed.body).toContain(ICS_EVENT_NAME);
 	});

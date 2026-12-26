@@ -10,7 +10,6 @@ import * as Scrim from "./core/Scrim";
 import { LUTI_DIVS, SCRIM } from "./scrims-constants";
 import type { LutiDiv, ScrimPost } from "./scrims-types";
 
-/** Database timestamp of the earliest start a post can have and still be listed. */
 export function listedPostsCutoff() {
 	return dateToDatabaseTimestamp(
 		sub(new Date(), { hours: SCRIM.LISTED_HOURS_AFTER_START }),

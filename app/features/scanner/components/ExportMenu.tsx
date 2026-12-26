@@ -4,9 +4,10 @@
  * or file. A compacted session no longer has its raw detections, so that
  * option is disabled rather than exporting the few events compaction kept.
  */
-import { Download, FileText, ListTree } from "lucide-react";
+
 import { SendouButton } from "~/components/elements/Button";
 import { SendouMenu, SendouMenuItem } from "~/components/elements/Menu";
+import { Download, FileText, ListTree } from "~/components/icons/lucide";
 import { downloadCsv } from "~/utils/download";
 import { eventsToCsv } from "../core/csv/events";
 import {
@@ -20,13 +21,7 @@ import type { ScanEvent } from "./session-data";
 
 const RAW_KEPT_DAYS = SESSION_COMPACT_AFTER_MS / (24 * 60 * 60 * 1000);
 
-export function ExportMenu({
-	built,
-	events,
-	source,
-	clipsByMatch,
-	fileBase,
-}: {
+export function ExportMenu(props: {
 	/** chronological */
 	built: readonly BuiltMatch<ScanEvent>[];
 	/** null once the session is compacted */
@@ -44,7 +39,7 @@ export function ExportMenu({
 					variant="minimal"
 					size="small"
 					icon={<Download />}
-					isDisabled={built.length === 0 && !events?.length}
+					isDisabled={props.built.length === 0 && !props.events?.length}
 				>
 					CSV
 				</SendouButton>
@@ -55,8 +50,8 @@ export function ExportMenu({
 				icon={<FileText />}
 				onAction={() =>
 					downloadCsv(
-						`${fileBase}-matches.csv`,
-						matchesToCsv(built, source, clipsByMatch),
+						`${props.fileBase}-matches.csv`,
+						matchesToCsv(props.built, props.source, props.clipsByMatch),
 					)
 				}
 			>
@@ -64,19 +59,20 @@ export function ExportMenu({
 			</SendouMenuItem>
 			<SendouMenuItem
 				icon={<ListTree />}
-				isDisabled={events === null}
+				isDisabled={props.events === null}
 				onAction={() => {
+					const events = props.events;
 					if (!events) return;
 					downloadCsv(
-						`${fileBase}-events.csv`,
+						`${props.fileBase}-events.csv`,
 						eventsToCsv(
 							events.toSorted((a, b) => a.t - b.t),
-							source.originT,
+							props.source.originT,
 						),
 					);
 				}}
 			>
-				{events === null
+				{props.events === null
 					? `Raw detections (removed ${RAW_KEPT_DAYS} days after the session)`
 					: "Raw detections"}
 			</SendouMenuItem>

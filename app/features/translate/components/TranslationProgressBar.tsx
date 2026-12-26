@@ -1,22 +1,22 @@
 import styles from "./TranslationProgressBar.module.css";
 
-export function TranslationProgressBar({
-	translated,
-	total,
-}: {
+export function TranslationProgressBar(props: {
 	translated: number;
 	total: number;
 }) {
-	const percentage = total === 0 ? 100 : Math.floor((translated / total) * 100);
+	const percentage = () =>
+		props.total === 0
+			? 100
+			: Math.floor((props.translated / props.total) * 100);
 
 	return (
-		<div className={styles.container}>
-			<progress className={styles.bar} value={translated} max={total} />
-			<div className={styles.labels}>
+		<div class={styles.container}>
+			<progress class={styles.bar} value={props.translated} max={props.total} />
+			<div class={styles.labels}>
 				<span>
-					{translated} / {total} translated
+					{props.translated} / {props.total} translated
 				</span>
-				<span>{percentage}%</span>
+				<span>{percentage()}%</span>
 			</div>
 		</div>
 	);

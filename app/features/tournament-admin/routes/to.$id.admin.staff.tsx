@@ -1,38 +1,39 @@
-import { SquarePen } from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
+import type { JSX } from "@solidjs/web";
+import { createSignal, For, Show } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { Divider } from "~/components/Divider";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
+import { SquarePen } from "~/components/icons/lucide";
 import type { Tables } from "~/db/tables";
 import { useTournament } from "~/features/tournament/tournament-context";
 import { TOURNAMENT_ORGANIZATION_ROLES } from "~/features/tournament-organization/tournament-organization-constants";
 import { tournamentOrganizationEditPage } from "~/features/tournament-organization/tournament-organization-urls";
 import { SendouForm } from "~/form/SendouForm";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { CommonUser } from "~/utils/kysely.server";
+import * as mutations from "../api/tournament-admin-mutations";
 import { adminStaffFormSchema } from "../tournament-admin-staff-schemas";
 
-export { action } from "../actions/to.$id.admin.staff.server";
-
 export default function TournamentAdminStaffPage() {
-	const [isEditing, setIsEditing] = React.useState(false);
+	const [isEditing, setIsEditing] = createSignal(false);
 	const tournament = useTournament();
 
-	const staff = tournament.ctx.staff.filter(
-		(staffer) => staffer.id !== tournament.ctx.author.id,
-	);
+	const staff = () =>
+		tournament().ctx.staff.filter(
+			(staffer) => staffer.id !== tournament().ctx.author.id,
+		);
 
 	return (
-		<div className="stack lg">
+		<div class="stack lg">
 			<ImplicitStaffRows />
-			{isEditing ? (
+			{isEditing() ? (
 				<AddedForEventForm
-					staff={staff}
+					staff={staff()}
 					onSuccess={() => setIsEditing(false)}
 					onCancel={() => setIsEditing(false)}
 				/>
 			) : (
-				<AddedForEventRows staff={staff} onEdit={() => setIsEditing(true)} />
+				<AddedForEventRows staff={staff()} onEdit={() => setIsEditing(true)} />
 			)}
 		</div>
 	);
@@ -44,11 +45,7 @@ type EventStaff = Array<
 	}
 >;
 
-function AddedForEventForm({
-	staff,
-	onSuccess,
-	onCancel,
-}: {
+function AddedForEventForm(props: {
 	staff: EventStaff;
 	onSuccess: () => void;
 	onCancel: () => void;
@@ -58,17 +55,19 @@ function AddedForEventForm({
 
 	return (
 		<SendouForm
-			schema={adminStaffFormSchema({ isLan: tournament.isLan })}
+			schema={adminStaffFormSchema({ isLan: tournament().isLan })}
+			mutation={mutations.saveStaff}
 			fullWidth
 			submitButtonText={t("common:actions.save")}
-			onSuccess={onSuccess}
+			onSuccess={() => props.onSuccess()}
 			secondarySubmit={
-				<SendouButton variant="destructive" onClick={onCancel}>
+				<SendouButton variant="destructive" onClick={() => props.onCancel()}>
 					{t("common:actions.cancel")}
 				</SendouButton>
 			}
 			defaultValues={{
-				staff: staff.map((staffer) => ({
+				tournamentId: tournament().ctx.id,
+				staff: props.staff.map((staffer) => ({
 					userId: staffer.id,
 					role: staffer.role,
 				})),
@@ -83,35 +82,30 @@ function AddedForEventForm({
 	);
 }
 
-function AddedForEventRows({
-	staff,
-	onEdit,
-}: {
-	staff: EventStaff;
-	onEdit: () => void;
-}) {
+function AddedForEventRows(props: { staff: EventStaff; onEdit: () => void }) {
 	const { t } = useTranslation(["common", "tournament"]);
 
 	return (
 		<AddedForEventSection>
-			{staff.length > 0 ? (
-				<div className="stack sm">
-					{staff.map((staffer) => (
-						<StaffInfoRow
-							key={staffer.id}
-							user={staffer}
-							testId={`staff-row-${staffer.username}`}
-							roleText={t(`tournament:staff.role.${staffer.role}`)}
-						/>
-					))}
+			{props.staff.length > 0 ? (
+				<div class="stack sm">
+					<For each={props.staff} keyed={(staffer) => staffer.id}>
+						{(staffer) => (
+							<StaffInfoRow
+								user={staffer()}
+								testId={`staff-row-${staffer().username}`}
+								roleText={t(`tournament:staff.role.${staffer().role}`)}
+							/>
+						)}
+					</For>
 				</div>
 			) : null}
 			<SendouButton
 				icon={<SquarePen />}
 				variant="outlined"
 				size="small"
-				onClick={onEdit}
-				className="m-0-auto"
+				onClick={() => props.onEdit()}
+				class="m-0-auto"
 				data-testid="edit-staff-button"
 			>
 				{t("common:actions.edit")}
@@ -120,13 +114,13 @@ function AddedForEventRows({
 	);
 }
 
-function AddedForEventSection({ children }: { children: React.ReactNode }) {
+function AddedForEventSection(props: { children: JSX.Element }) {
 	const { t } = useTranslation(["tournament"]);
 
 	return (
-		<div className="stack md">
+		<div class="stack md">
 			<Divider smallText>{t("tournament:staff.divider.addedForEvent")}</Divider>
-			{children}
+			{props.children}
 		</div>
 	);
 }
@@ -139,76 +133,72 @@ const ORGANIZATION_STAFF_ROLES: ReadonlyArray<
 function ImplicitStaffRows() {
 	const { t } = useTranslation(["tournament"]);
 	const tournament = useTournament();
-	const author = tournament.ctx.author;
-	const organization = tournament.ctx.organization;
+	const author = () => tournament().ctx.author;
+	const organization = () => tournament().ctx.organization;
 
-	const organizationStaff = (organization?.members ?? []).filter(
-		(member) =>
-			member.userId !== author.id &&
-			ORGANIZATION_STAFF_ROLES.includes(member.role),
-	);
+	const organizationStaff = () =>
+		(organization()?.members ?? []).filter(
+			(member) =>
+				member.userId !== author().id &&
+				ORGANIZATION_STAFF_ROLES.includes(member.role),
+		);
 
 	return (
-		<div className="stack md">
+		<div class="stack md">
 			<Divider smallText>
 				{t("tournament:staff.divider.fromOrganization")}
 			</Divider>
-			<div className="stack sm">
+			<div class="stack sm">
 				<StaffInfoRow
-					user={author}
+					user={author()}
 					testId="staff-author"
 					roleText={`${t("tournament:staff.role.ORGANIZER")} (${t(
 						"tournament:staff.author",
 					)})`}
 				/>
-				{organizationStaff.map((member) => {
-					const roleKey = member.role === "STREAMER" ? "STREAMER" : "ORGANIZER";
-
-					return (
+				<For each={organizationStaff()} keyed={(member) => member.userId}>
+					{(member) => (
 						<StaffInfoRow
-							key={member.userId}
-							user={member}
-							roleText={`${t(`tournament:staff.role.${roleKey}`)} (${t(
-								"tournament:staff.organization",
-							)})`}
+							user={member()}
+							roleText={`${t(
+								`tournament:staff.role.${member().role === "STREAMER" ? "STREAMER" : "ORGANIZER"}`,
+							)} (${t("tournament:staff.organization")})`}
 						/>
-					);
-				})}
+					)}
+				</For>
 			</div>
-			{organization ? (
-				<LinkButton
-					to={tournamentOrganizationEditPage(organization.slug)}
-					icon={<SquarePen />}
-					variant="outlined"
-					size="small"
-					className="m-0-auto"
-					testId="edit-org-button"
-				>
-					{t("tournament:staff.editOrganization")}
-				</LinkButton>
-			) : null}
+			<Show when={organization()}>
+				{(org) => (
+					<LinkButton
+						to={tournamentOrganizationEditPage(org().slug)}
+						icon={<SquarePen />}
+						variant="outlined"
+						size="small"
+						class="m-0-auto"
+						testId="edit-org-button"
+					>
+						{t("tournament:staff.editOrganization")}
+					</LinkButton>
+				)}
+			</Show>
 		</div>
 	);
 }
 
-function StaffInfoRow({
-	user,
-	roleText,
-	testId,
-}: {
+function StaffInfoRow(props: {
 	user: Pick<CommonUser, "id" | "username" | "avatar">;
 	roleText: string;
 	testId?: string;
 }) {
 	return (
 		<div
-			className="stack horizontal sm items-center text-lighter"
-			data-testid={testId}
+			class="stack horizontal sm items-center text-lighter"
+			data-testid={props.testId}
 		>
-			<Avatar size="xs" user={user} />
+			<Avatar size="xs" user={props.user} />
 			<div>
-				<div>{user.username}</div>
-				<div className="text-xs text-capitalize">{roleText}</div>
+				<div>{props.user.username}</div>
+				<div class="text-xs text-capitalize">{props.roleText}</div>
 			</div>
 		</div>
 	);

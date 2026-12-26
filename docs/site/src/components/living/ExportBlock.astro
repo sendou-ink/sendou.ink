@@ -40,11 +40,6 @@ const dataAccess =
 		<h3 class="export-name" id={exportAnchor(module.name, exported)}>
 			<code>{exported.name}</code>
 		</h3>
-		{
-			exported.doc ? null : (
-				<Badge text="no JSDoc" title="Module functions should always have JSDoc" variant="caution" size="small" />
-			)
-		}
 		<FileLink file={module.path} line={exported.line} label={`:${exported.line}`} />
 	</div>
 	{

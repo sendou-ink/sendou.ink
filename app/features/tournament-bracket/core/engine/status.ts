@@ -15,7 +15,6 @@ import type {
  */
 export type MatchStatus = "PENDING" | "STARTED" | "COMPLETED";
 
-/** Derives the status of every match of the bracket, keyed by match id. */
 export function matchStatuses(data: BracketData): Map<number, MatchStatus> {
 	const context = bracketContext(data);
 
@@ -42,7 +41,6 @@ export function isMatchStarted(match: MatchResults): boolean {
 	);
 }
 
-/** Whether the match is completed. */
 export function isMatchCompleted(match: MatchResults): boolean {
 	return isMatchByeCompleted(match) || Boolean(match.winnerSide);
 }
@@ -56,7 +54,6 @@ export function isMatchByeCompleted(match: MatchResults): boolean {
 	); // BYE vs. BYE
 }
 
-/** Whether a set is decided given the games each side has won and the round's count settings. */
 export function isSetOverByScore({
 	scores,
 	count,

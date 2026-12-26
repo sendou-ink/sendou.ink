@@ -27,7 +27,6 @@ export function cumulativeEliminationsByRound(
 	return result;
 }
 
-/** Tournament team ids appearing in the matches. */
 export function participantIdsOf(matches: BracketData["match"]): number[] {
 	return R.unique(
 		matches

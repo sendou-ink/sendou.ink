@@ -567,7 +567,6 @@ interface MoveArgs {
 	toUserId: number;
 }
 
-/** Columns of the table that can hold a user's id. */
 type UserIdColumn<Table extends keyof DB> = {
 	[Column in keyof Updateable<DB[Table]> &
 		`${string}Id`]: number extends Updateable<DB[Table]>[Column]
@@ -575,7 +574,6 @@ type UserIdColumn<Table extends keyof DB> = {
 		: never;
 }[keyof Updateable<DB[Table]> & `${string}Id`];
 
-/** Updates the rows having the one user's id in the column to have the other's. */
 function moveRows<Table extends keyof DB>(
 	trx: Transaction<DB>,
 	table: Table,

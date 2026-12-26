@@ -67,10 +67,6 @@ export function userRoles(
 		result.push("PUBLIC_MAP_NOTE_ADDER");
 	}
 
-	if (isAdmin(user) || isDev(user)) {
-		result.push("FEED_TESTER");
-	}
-
 	if (userDiscordIdIsAged(user) || isSupporter(user)) {
 		result.push("CALENDAR_EVENT_ADDER");
 	}

@@ -1,5 +1,4 @@
 import { subHours } from "date-fns";
-import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import * as ChatCustomImageFactory from "~/db/seed/factories/ChatCustomImageFactory";
 import * as HelpdeskPostFactory from "~/db/seed/factories/HelpdeskPostFactory";
@@ -22,14 +21,14 @@ import * as Emotes from "../core/Emotes";
 import * as Mentions from "../core/Mentions";
 import * as Stickers from "../core/Stickers";
 import { setupSqMatch } from "../tests/fixtures";
-import { loader as roomsLoader } from "./api.chat.rooms";
-import { loader as roomLoader } from "./api.chat.rooms.$id";
-import { action as mentionsSeenAction } from "./api.chat.rooms.$id.mentions.seen";
+import { GET as getRooms } from "./api.chat.rooms";
+import { GET as getRoom } from "./api.chat.rooms.$id";
+import { POST as postMentionsSeen } from "./api.chat.rooms.$id.mentions.seen";
 import {
-	loader as messagesLoader,
-	action as sendAction,
+	GET as getMessages,
+	POST as postMessage,
 } from "./api.chat.rooms.$id.messages";
-import { action as readAction } from "./api.chat.rooms.$id.read";
+import { POST as postRead } from "./api.chat.rooms.$id.read";
 
 const users = UserFactory.pool();
 
@@ -858,13 +857,11 @@ function sendMessage(
 	);
 
 	return withUserId(userId, () =>
-		sendAction({
+		postMessage({
 			request,
 			params: { id: String(roomId) },
-			context: {} as any,
-			pattern: "",
 			url: new URL(request.url),
-		} as ActionFunctionArgs),
+		}),
 	);
 }
 
@@ -873,12 +870,7 @@ async function sendMessageOk(
 	roomId: number,
 	body: Record<string, unknown>,
 ) {
-	const result = await sendMessage(userId, roomId, body);
-	if ("fieldErrors" in result) {
-		throw new Error(`send failed: ${JSON.stringify(result.fieldErrors)}`);
-	}
-
-	return result.message;
+	return (await sendMessage(userId, roomId, body)).message;
 }
 
 function markRead(userId: number, roomId: number, lastSeenMessageId: number) {
@@ -889,13 +881,11 @@ function markRead(userId: number, roomId: number, lastSeenMessageId: number) {
 	});
 
 	return withUserId(userId, () =>
-		readAction({
+		postRead({
 			request,
 			params: { id: String(roomId) },
-			context: {} as any,
-			pattern: "",
 			url: new URL(request.url),
-		} as ActionFunctionArgs),
+		}),
 	);
 }
 
@@ -906,13 +896,11 @@ function resolveMentions(userId: number, roomId: number) {
 	);
 
 	return withUserId(userId, () =>
-		mentionsSeenAction({
+		postMentionsSeen({
 			request,
 			params: { id: String(roomId) },
-			context: {} as any,
-			pattern: "",
 			url: new URL(request.url),
-		} as ActionFunctionArgs),
+		}),
 	);
 }
 
@@ -925,20 +913,18 @@ async function mentionNotifications(userId: number) {
 }
 
 function loadRooms(userId: number) {
-	return withUserId(userId, () => roomsLoader());
+	return withUserId(userId, () => getRooms());
 }
 
 function loadRoom(userId: number, roomId: number) {
 	const request = new Request(`http://app.com/api/chat/rooms/${roomId}`);
 
 	return withUserId(userId, () =>
-		roomLoader({
+		getRoom({
 			request,
 			params: { id: String(roomId) },
-			context: {} as any,
-			pattern: "",
 			url: new URL(request.url),
-		} as LoaderFunctionArgs),
+		}),
 	);
 }
 
@@ -948,13 +934,11 @@ function loadMessages(userId: number, roomId: number) {
 	);
 
 	return withUserId(userId, () =>
-		messagesLoader({
+		getMessages({
 			request,
 			params: { id: String(roomId) },
-			context: {} as any,
-			pattern: "",
 			url: new URL(request.url),
-		} as LoaderFunctionArgs),
+		}),
 	);
 }
 

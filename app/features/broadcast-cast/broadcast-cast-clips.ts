@@ -1,6 +1,11 @@
 import type { TFunction } from "i18next";
-import * as React from "react";
 import * as R from "remeda";
+import {
+	type Accessor,
+	createEffect,
+	createMemo,
+	createSignal,
+} from "solid-js";
 import type * as ClipTransfer from "~/features/broadcast/core/ClipTransfer";
 import type { BroadcastTarget } from "~/features/scanner/scanner-activity";
 import {
@@ -17,20 +22,26 @@ const CLIPS_ON_OVERLAYS = 5;
 /**
  * The clips this browser's scanner cut while following the broadcast, newest first. Only the browser running the
  * scanner has them, so elsewhere (or with `broadcast` `null`, a browser that never captured) this is empty.
+ * `broadcast` is an accessor, so is the result.
  */
-export function useScannerClips(broadcast: BroadcastTarget | null) {
-	const [clips, setClips] = React.useState<ScannerClip[]>([]);
-	const tournamentId = broadcast?.tournamentId ?? null;
-	const slug = broadcast?.slug ?? null;
+export function useScannerClips(
+	broadcast: () => BroadcastTarget | null,
+): Accessor<ScannerClip[]> {
+	const [clips, setClips] = createSignal<ScannerClip[]>([]);
 
-	React.useEffect(() => {
-		if (tournamentId === null || slug === null) return;
+	const target = createMemo(broadcast, {
+		equals: (a, b) =>
+			a?.tournamentId === b?.tournamentId && a?.slug === b?.slug,
+	});
+
+	createEffect(target, (followed) => {
+		if (!followed) return;
 
 		let isCancelled = false;
 		const refresh = () =>
 			listClips()
 				.then((all) => {
-					if (!isCancelled) setClips(clipsFor(all, { tournamentId, slug }));
+					if (!isCancelled) setClips(clipsFor(all, followed));
 				})
 				.catch(() => {
 					// storage unavailable: no clips to pick
@@ -42,9 +53,9 @@ export function useScannerClips(broadcast: BroadcastTarget | null) {
 			isCancelled = true;
 			clearInterval(interval);
 		};
-	}, [tournamentId, slug]);
+	});
 
-	return broadcast ? clips : [];
+	return () => (broadcast() ? clips() : []);
 }
 
 /** The scanner's clip as the replays scene plays it. */
@@ -60,44 +71,56 @@ export function broadcastClipOf(clip: ScannerClip): BroadcastClip {
 /**
  * The clips the overlays hold, in the order they get them: the ones the live, next and queued items play, then the
  * ones picked lately (picking one again plays it right away) and the newest cut (the likeliest picks), at most
- * `CLIPS_ON_OVERLAYS` unless more are picked. A clip is tens of MB, each overlay holding it in memory.
+ * `CLIPS_ON_OVERLAYS` unless more are picked. A clip is tens of MB, each overlay holding it in memory. `state` and
+ * `scannerClips` are accessors, so is the result.
  */
 export function useClipSources(
-	state: CastBroadcastState,
-	scannerClips: ScannerClip[],
-): ClipTransfer.ClipSource[] {
-	const pickedIds = R.unique(
-		[state.live, state.next, ...state.queue].flatMap((item) =>
-			item.scene === "replays" && item.clip ? [item.clip.id] : [],
-		),
-	);
-	const [recentIds, setRecentIds] = React.useState<string[]>([]);
-	const nextRecentIds = recentClipIds({ pickedIds, recentIds });
-	if (!R.isDeepEqual(nextRecentIds, recentIds)) setRecentIds(nextRecentIds);
+	state: () => CastBroadcastState,
+	scannerClips: () => ScannerClip[],
+): Accessor<ClipTransfer.ClipSource[]> {
+	const pickedIds = () => {
+		const current = state();
 
-	const byId = new Map(
-		scannerClips.map((clip) => [broadcastClipId(clip), clip]),
-	);
-	const keptIds = keptClipIds({
-		pickedIds,
-		recentIds: nextRecentIds,
-		storedIds: scannerClips.map(broadcastClipId),
+		return R.unique(
+			[current.live, current.next, ...current.queue].flatMap((item) =>
+				item.scene === "replays" && item.clip ? [item.clip.id] : [],
+			),
+		);
+	};
+	// the picks before stay recent after their items are gone
+	const recentIds = createMemo<string[]>((previous: string[] | undefined) => {
+		const next = recentClipIds({
+			pickedIds: pickedIds(),
+			recentIds: previous ?? [],
+		});
+
+		return previous && R.isDeepEqual(next, previous) ? previous : next;
 	});
 
-	return keptIds.map((id) => {
-		const clip = byId.get(id)!;
+	return () => {
+		const clips = scannerClips();
+		const byId = new Map(clips.map((clip) => [broadcastClipId(clip), clip]));
+		const keptIds = keptClipIds({
+			pickedIds: pickedIds(),
+			recentIds: recentIds(),
+			storedIds: clips.map(broadcastClipId),
+		});
 
-		return {
-			id,
-			kind: "clip",
-			load: async () => {
-				const blob = await loadClipBlob(clip.id);
-				if (!blob) throw new Error("The clip was deleted");
+		return keptIds.map((id) => {
+			const clip = byId.get(id)!;
 
-				return blob;
-			},
-		};
-	});
+			return {
+				id,
+				kind: "clip",
+				load: async () => {
+					const blob = await loadClipBlob(clip.id);
+					if (!blob) throw new Error("The clip was deleted");
+
+					return blob;
+				},
+			};
+		});
+	};
 }
 
 /**

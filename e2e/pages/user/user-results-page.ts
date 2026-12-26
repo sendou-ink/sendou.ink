@@ -3,7 +3,6 @@ import { userResultsPage } from "~/utils/urls";
 import { navigate, setSwitch } from "../../helpers/playwright";
 import { UserResultsHighlightsPage } from "./user-results-highlights-page";
 
-/** `/u/:identifier/results` */
 export class UserResultsPage {
 	private readonly page: Page;
 	readonly locators;
@@ -54,7 +53,6 @@ export class UserResultsPage {
 		await this.locators.matesButtons.nth(nth).click();
 	}
 
-	/** The teammates listed for the `nth` expanded result row. */
 	matesListItems(nth: number) {
 		return this.page.locator(`[data-testid="mates-cell-placement-${nth}"] li`);
 	}

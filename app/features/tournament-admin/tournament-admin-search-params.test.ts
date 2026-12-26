@@ -3,10 +3,7 @@ import {
 	assertDecodesToDefault,
 	assertRoundTrips,
 } from "~/modules/search-params/search-params-test-utils";
-import {
-	tournamentAuditSearchParams,
-	tournamentImportTeamsSearchParams,
-} from "./tournament-admin-search-params";
+import { tournamentAuditSearchParams } from "./tournament-admin-search-params";
 
 describe("tournamentAuditSearchParams", () => {
 	test("round-trips", () => {
@@ -31,21 +28,5 @@ describe("tournamentAuditSearchParams", () => {
 			["-5"],
 			["abc"],
 		]);
-	});
-});
-
-describe("tournamentImportTeamsSearchParams", () => {
-	test("round-trips", () => {
-		assertRoundTrips(tournamentImportTeamsSearchParams, {
-			fromTournamentId: [1, 999999],
-		});
-	});
-
-	test("decodes garbage to defaults", () => {
-		assertDecodesToDefault(
-			tournamentImportTeamsSearchParams,
-			"fromTournamentId",
-			[["0"], ["abc"]],
-		);
 	});
 });

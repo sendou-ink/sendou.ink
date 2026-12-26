@@ -1,5 +1,5 @@
-import * as React from "react";
-import { useTranslation } from "react-i18next";
+import type { JSX } from "@solidjs/web";
+import { children, createSignal } from "solid-js";
 import {
 	SendouTab,
 	SendouTabList,
@@ -7,6 +7,7 @@ import {
 } from "~/components/elements/Tabs";
 import { Flipper } from "~/components/Flipper";
 import { useSwipeablePanes } from "~/hooks/useSwipeablePanes";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import styles from "./LookingColumns.module.css";
 
 /**
@@ -15,99 +16,100 @@ import styles from "./LookingColumns.module.css";
  * groups share one list. The tabs follow the scroll position and scroll to a pane when clicked. The switch is a container query
  * so the page renders on the server without knowing the screen size.
  */
-export function LookingColumns({
-	flipKey,
-	isFullGroup = false,
-	own,
-	invited,
-	available,
-	availableCount,
-	pinned,
-	received,
-	receivedCount,
-}: {
+export function LookingColumns(props: {
 	/** Changes whenever the cards might have moved, see `Flipper`. */
 	flipKey: unknown;
 	/** Picks the challenge wording over the invitation one. */
 	isFullGroup?: boolean;
-	own: { memberCount: number; content: React.ReactNode } | null;
+	own: { memberCount: number; content: JSX.Element } | null;
 	/** Groups the own group has invited, `null` when there is no own group to invite with. */
-	invited: React.ReactNode | null;
-	available: React.ReactNode;
+	invited: JSX.Element | null;
+	available: JSX.Element;
 	availableCount: number;
 	/** Shown above the available groups, first in the merged list on narrow screens. */
-	pinned?: React.ReactNode;
-	/** `null` hides the column, e.g. for a logged out visitor who can't be invited. */
-	received: React.ReactNode | null;
+	pinned?: JSX.Element;
+	/** `null` (or a `<Show>` showing nothing) hides the column, e.g. for a logged out visitor who can't be invited. */
+	received: JSX.Element | null;
 	receivedCount: number;
 }) {
 	const { t } = useTranslation(["q"]);
-	const [selectedPane, setSelectedPane] = React.useState("groups");
+	const [selectedPane, setSelectedPane] = createSignal("groups");
 	const swipeablePanes = useSwipeablePanes({
 		selectedKey: selectedPane,
 		onSelectionChange: setSelectedPane,
 	});
 
-	const receivedHeader = t(
-		isFullGroup
-			? "q:looking.columns.challenges"
-			: "q:looking.columns.invitations",
-	);
+	const ownContent = children(() => props.own?.content);
+	const invited = children(() => props.invited);
+	const available = children(() => props.available);
+	const pinned = children(() => props.pinned);
+	const received = children(() => props.received);
+
+	const hasOwn = () => props.own !== null;
+	const hasInvited = () => invited() !== null && invited() !== undefined;
+	const hasReceived = () => received() !== null && received() !== undefined;
+
+	const receivedHeader = () =>
+		t(
+			props.isFullGroup
+				? "q:looking.columns.challenges"
+				: "q:looking.columns.invitations",
+		);
 
 	return (
-		<div ref={swipeablePanes.layoutRef} className={styles.layout}>
+		<div ref={swipeablePanes.layoutRef} class={styles.layout}>
 			<SendouTabs
-				selectedKey={selectedPane}
+				selectedKey={selectedPane()}
 				onSelectionChange={swipeablePanes.scrollToPane}
-				className={styles.tabs}
+				class={styles.tabs}
 			>
 				<SendouTabList>
-					<SendouTab id="groups" number={availableCount}>
+					<SendouTab id="groups" number={props.availableCount}>
 						{t("q:looking.columns.groups")}
 					</SendouTab>
-					{received !== null ? (
-						<SendouTab id="received" number={receivedCount}>
-							{receivedHeader}
+					{hasReceived() ? (
+						<SendouTab id="received" number={props.receivedCount}>
+							{receivedHeader()}
 						</SendouTab>
 					) : null}
-					{own ? (
-						<SendouTab id="own" number={own.memberCount}>
+					{hasOwn() ? (
+						<SendouTab id="own" number={props.own?.memberCount}>
 							{t("q:looking.columns.myGroup")}
 						</SendouTab>
 					) : null}
 				</SendouTabList>
 			</SendouTabs>
-			<div {...swipeablePanes.stripProps} className={styles.strip}>
-				<Flipper flipKey={flipKey} className={styles.columns}>
-					{own ? (
-						<div className={styles.own} data-pane="own">
+			<div {...swipeablePanes.stripProps} class={styles.strip}>
+				<Flipper flipKey={props.flipKey} class={styles.columns}>
+					{hasOwn() ? (
+						<div class={styles.own} data-pane="own">
 							<ColumnHeader>{t("q:looking.columns.myGroup")}</ColumnHeader>
-							{own.content}
+							{ownContent()}
 						</div>
 					) : null}
-					<div className={styles.groups} data-pane="groups">
-						{invited !== null ? (
-							<div className={styles.invited}>
+					<div class={styles.groups} data-pane="groups">
+						{hasInvited() ? (
+							<div class={styles.invited}>
 								<ColumnHeader>
 									{t(
-										isFullGroup
+										props.isFullGroup
 											? "q:looking.columns.challenged"
 											: "q:looking.columns.invited",
 									)}
 								</ColumnHeader>
-								{invited}
+								{invited()}
 							</div>
 						) : null}
-						<div className={styles.available}>
+						<div class={styles.available}>
 							<ColumnHeader>{t("q:looking.columns.available")}</ColumnHeader>
-							{pinned ? <div className={styles.pinned}>{pinned}</div> : null}
-							{available}
+							{pinned() ? <div class={styles.pinned}>{pinned()}</div> : null}
+							{available()}
 						</div>
 					</div>
-					{received !== null ? (
-						<div className={styles.received} data-pane="received">
-							<ColumnHeader>{receivedHeader}</ColumnHeader>
-							{received}
+					{hasReceived() ? (
+						<div class={styles.received} data-pane="received">
+							<ColumnHeader>{receivedHeader()}</ColumnHeader>
+							{received()}
 						</div>
 					) : null}
 				</Flipper>
@@ -117,16 +119,13 @@ export function LookingColumns({
 }
 
 /** Wraps an invited or available group's card, keeping the sorted order once narrow screens merge the two into one list. */
-export function SortedCard({
-	sortIndex,
-	children,
-}: {
+export function SortedCard(props: {
 	sortIndex: number;
-	children: React.ReactNode;
+	children: JSX.Element;
 }) {
-	return <div style={{ order: sortIndex }}>{children}</div>;
+	return <div style={{ order: props.sortIndex }}>{props.children}</div>;
 }
 
-function ColumnHeader({ children }: { children: React.ReactNode }) {
-	return <div className={styles.header}>{children}</div>;
+function ColumnHeader(props: { children: JSX.Element }) {
+	return <div class={styles.header}>{props.children}</div>;
 }

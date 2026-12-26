@@ -240,7 +240,6 @@ export function findLayoutDataById(userId: number, loggedInUserId?: number) {
 		.executeTakeFirst();
 }
 
-/** The fields the edit-profile form prefills. */
 export function findEditableProfileById(userId: number) {
 	return userByIdQuery(userId)
 		.select((eb) => [
@@ -1597,7 +1596,6 @@ export async function findSocialLinksByUserId(userId: number) {
 	return links;
 }
 
-/** Users whose connected Twitch login or YouTube channel id is among the given ones. */
 export function findIdsByStreamAccounts({
 	twitchNames,
 	youtubeIds,

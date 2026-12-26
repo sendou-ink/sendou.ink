@@ -2,7 +2,7 @@
 
 import path from "node:path";
 import { satteri } from "@astrojs/markdown-satteri";
-import react from "@astrojs/react";
+import solid from "@astrojs/solid-js";
 import starlight from "@astrojs/starlight";
 import type { StarlightUserConfig } from "@astrojs/starlight/types";
 import { defineConfig } from "astro/config";
@@ -14,6 +14,7 @@ import {
 	hoverOnlyOnHoverDevices,
 } from "../../vite-css-plugins.ts";
 import { scopeAppStyles } from "./src/plugins/scope-app-styles.ts";
+import { stubServerFunctions } from "./src/plugins/stub-server-functions.ts";
 
 const REPO_URL = "https://github.com/sendou-ink/sendou.ink";
 const REPO_ROOT = path.resolve(import.meta.dirname, "../..");
@@ -44,7 +45,7 @@ process.env.VITE_TOURNAMENT_DEFAULT_LOGO ??= "tournament-logo-default.avif";
 export default defineConfig({
 	site: "https://docs.sendou.ink",
 	integrations: [
-		react(),
+		solid(),
 		starlight({
 			title: "sendou.ink docs",
 			favicon: "/favicon.ico",
@@ -114,7 +115,7 @@ export default defineConfig({
 		}),
 	],
 	vite: {
-		plugins: [cssModulesLayer()],
+		plugins: [cssModulesLayer(), stubServerFunctions()],
 		envPrefix: ["PUBLIC_", "VITE_"],
 		// what the app's vite.config.ts defines, read by `app/utils/git-commit.ts`
 		define: { __GIT_COMMIT__: JSON.stringify("") },

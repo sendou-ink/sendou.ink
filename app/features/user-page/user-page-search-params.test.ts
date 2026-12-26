@@ -18,10 +18,10 @@ import {
 } from "./user-page-constants";
 import {
 	userArtSearchParams,
+	userBuildsListSearchParams,
 	userBuildsSearchParams,
 	userResultsSearchParams,
 	userSeasonResultsSearchParams,
-	userSeasonSummaryGraphicSearchParams,
 	userSeasonsSearchParams,
 	userSeasonsStatsSearchParams,
 } from "./user-page-search-params";
@@ -168,21 +168,6 @@ describe("userSeasonsStatsSearchParams", () => {
 	});
 });
 
-describe("userSeasonSummaryGraphicSearchParams", () => {
-	test("round-trips", () => {
-		assertRoundTrips(userSeasonSummaryGraphicSearchParams, {
-			season: [null, newestSeason, oldestSeason],
-		});
-	});
-
-	test("malformed values decode to defaults", () => {
-		assertDecodesToDefault(userSeasonSummaryGraphicSearchParams, "season", [
-			[String(notStartedSeason)],
-			["abc"],
-		]);
-	});
-});
-
 describe("userBuildsSearchParams", () => {
 	test("round-trips", () => {
 		assertRoundTrips(userBuildsSearchParams, {
@@ -211,6 +196,19 @@ describe("userBuildsSearchParams", () => {
 		]);
 		assertDecodesToDefault(userBuildsSearchParams, "visibility", [["ALL"]]);
 		assertDecodesToDefault(userBuildsSearchParams, "sorting", [["1"], ["yes"]]);
+	});
+});
+
+describe("userBuildsListSearchParams", () => {
+	test("round-trips", () => {
+		assertRoundTrips(userBuildsListSearchParams, {
+			page: [1, 2, 10],
+			weapon: [null, 0, 40, 8010],
+			visibility: [null, "PUBLIC", "PRIVATE"],
+			abilities: [[], [{ type: "HAS", ability: "ISM" }]],
+			mode: [null, "SZ", "TW"],
+			date: [null, "2026-01-28"],
+		});
 	});
 });
 

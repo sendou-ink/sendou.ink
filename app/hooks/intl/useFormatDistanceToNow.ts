@@ -1,5 +1,5 @@
-import { useTranslation } from "react-i18next";
 import type { LanguageCode } from "~/modules/i18n/config";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import {
 	databaseTimestampToDate,
 	formatDistanceToNow as formatDistanceToNowUtil,
@@ -8,7 +8,7 @@ import {
 /**
  * date-fns `formatDistanceToNow` bound to the site language, taking a `Date` or database timestamp. Unlike
  * `useDateTimeFormat` it ignores the "always use browser language" preference: that language may have no
- * date-fns locale loaded.
+ * date-fns locale loaded. Call the returned function in JSX or a memo so it follows the language.
  */
 export function useFormatDistanceToNow() {
 	const { i18n } = useTranslation();

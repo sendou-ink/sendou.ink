@@ -25,3 +25,6 @@ export const LEADERBOARD_TYPES = [
 		(id) => `XP-WEAPON-${id}`,
 	) as `XP-WEAPON-${(typeof mainWeaponIds)[number]}`[]),
 ] as const;
+
+/** The user leaderboards, the same for everyone and recalculated every 30 minutes: kept by the browser and a CDN for 10 minutes. */
+export const LEADERBOARDS_CACHE_CONTROL = "public, max-age=600";

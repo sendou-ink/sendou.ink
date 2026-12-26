@@ -1,21 +1,49 @@
-import { createBrowserRouter, RouterProvider } from "react-router";
+import { query } from "@solidjs/router";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { render } from "vitest-browser-react";
-import { UserProvider } from "~/features/auth/core/user";
+import type { LoggedInUser } from "~/features/auth/core/user";
 import * as PlanDocument from "~/features/map-planner/core/PlanDocument";
 import type { PlanPlayback } from "~/features/map-planner/core/PlanPlayback";
 import { planLinkPath } from "~/features/map-planner/plans-urls";
 import { planOf, typicalPlan } from "~/features/map-planner/tests/fixtures";
+import { render } from "~/utils/test-render";
+import type * as queries from "../api/map-notes-queries";
 import * as MapNote from "../core/MapNote";
-import { MAP_NOTES_URL } from "../map-notes-urls";
-import type { MapNotesLoaderData } from "../routes/map-notes";
 import { MapNoteList } from "./MapNoteList";
 
 const UNDRAWABLE_PLAN = "undrawable";
 const VIEWER = { id: 1, username: "Viewer", customUrl: null, avatar: null };
 const TEAMMATE = { id: 2, username: "Teammate", customUrl: null, avatar: null };
 
-vi.mock("../routes/map-notes", () => ({}));
+/** What the server has, deleting taking from it; it answers the list once `answered` settles. */
+const notesServer = vi.hoisted(() => ({
+	notes: [] as unknown[],
+	answered: Promise.resolve(),
+	loadedStageIds: [] as number[],
+}));
+
+vi.mock("../api/map-notes-queries", async () => {
+	const router = await import("@solidjs/router");
+
+	return {
+		mapNotes: router.query(async (stageId: number) => {
+			notesServer.loadedStageIds.push(stageId);
+			await notesServer.answered;
+			return notesServer.notes;
+		}, "mapNotes"),
+	};
+});
+vi.mock("../api/map-notes-mutations", async () => {
+	const { revalidate } = await import("@solidjs/router");
+
+	return {
+		deleteMapNote: async (noteId: number) => {
+			notesServer.notes = notesServer.notes.filter(
+				(note) => (note as ListedNote).id !== noteId,
+			);
+			await revalidate("mapNotes");
+		},
+	};
+});
 /** The canvas left out: a viewer whose plan is on screen at once. */
 vi.mock("~/features/map-planner/canvas/PlanViewer", () => ({
 	create: ({
@@ -32,7 +60,7 @@ vi.mock("~/features/map-planner/canvas/PlanViewer", () => ({
 	},
 }));
 
-type ListedNote = MapNotesLoaderData["notes"][number];
+type ListedNote = Awaited<ReturnType<typeof queries.mapNotes>>[number];
 type MapNoteTab = ListedNote["tabs"][number];
 
 let nextTabId = 1;
@@ -57,65 +85,39 @@ const noteOf = (id: number, ...tabs: MapNoteTab[]): ListedNote => ({
 });
 
 afterEach(() => {
+	// every test's list is a fresh load of the stage
+	query.clear();
+	vi.restoreAllMocks();
 	window.history.replaceState(null, "", "/");
 });
 
-/**
- * The list of a stage with the notes as what the server has, deleting taking them from it.
- * The server answers once `answered` settles.
- */
+/** The list of a stage with the notes as what the server has, which answers once `answered` settles. */
 async function renderList(
 	savedNotes: ListedNote[],
 	answered = Promise.resolve(),
 ) {
-	let notes = savedNotes;
-	const loaded: string[] = [];
-	const router = createBrowserRouter([
-		{
-			path: "*",
-			element: (
-				<div style={{ width: "100vw" }}>
-					<MapNoteList stageId={3} />
-				</div>
-			),
-		},
-		{
-			path: MAP_NOTES_URL,
-			loader: async ({ request }) => {
-				loaded.push(new URL(request.url).search);
-				await answered;
-				return { notes };
-			},
-			action: async ({ request }) => {
-				// biome-ignore lint/plugin: stub action standing in for the route's, deleting from the stubbed notes
-				const formData = await request.formData();
-				notes = notes.filter(
-					(note) => note.id !== Number(formData.get("noteId")),
-				);
-				return null;
-			},
-		},
-	]);
+	notesServer.notes = savedNotes;
+	notesServer.answered = answered;
+	notesServer.loadedStageIds = [];
 
 	const screen = await render(
-		<UserProvider
-			user={
-				{ id: VIEWER.id } as React.ComponentProps<typeof UserProvider>["user"]
-			}
-		>
-			<RouterProvider router={router} />
-		</UserProvider>,
+		() => (
+			<div style={{ width: "100vw" }}>
+				<MapNoteList stageId={3} />
+			</div>
+		),
+		{ user: { id: VIEWER.id } as LoggedInUser },
 	);
 
-	return { screen, loaded };
+	return { screen, loadedStageIds: notesServer.loadedStageIds };
 }
 
 describe("MapNoteList", () => {
 	test("loads the notes of its stage", async () => {
-		const { screen, loaded } = await renderList([noteOf(1, tabOf())]);
+		const { screen, loadedStageIds } = await renderList([noteOf(1, tabOf())]);
 
 		await expect.element(screen.getByTestId("map-note")).toBeInTheDocument();
-		expect(loaded).toEqual(["?stage=3"]);
+		expect(loadedStageIds).toEqual([3]);
 	});
 
 	test("shows a spinner until the notes arrive", async () => {
@@ -230,6 +232,8 @@ describe("MapNoteList note of many tabs", () => {
 				tabOf(),
 			),
 		]);
+		// the notes are fetched after the first render
+		await expect.element(screen.getByTestId("map-note")).toBeInTheDocument();
 		const step = (number: number) =>
 			screen.getByTestId(`map-note-tab-${number}`);
 

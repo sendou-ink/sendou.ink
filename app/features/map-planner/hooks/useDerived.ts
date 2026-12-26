@@ -1,13 +1,10 @@
-import * as React from "react";
+import type { Accessor } from "solid-js";
+import { useExternalStore } from "~/hooks/useExternalStore";
 import type * as Derived from "../core/Derived";
 
-/** The value of the store `create` makes on the first render, re-rendering only when it changes. */
-export function useDerived<T>(create: () => Derived.Derived<T>): T {
-	const [derived] = React.useState(create);
+/** The value of the store `create` makes when the component is created, as an accessor following its changes. */
+export function useDerived<T>(create: () => Derived.Derived<T>): Accessor<T> {
+	const derived = create();
 
-	return React.useSyncExternalStore(
-		derived.subscribe,
-		derived.get,
-		derived.get,
-	);
+	return useExternalStore(derived.subscribe, derived.get, derived.get);
 }

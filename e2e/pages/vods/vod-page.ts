@@ -4,7 +4,6 @@ import { vodVideoPage } from "~/utils/urls";
 import { modalClickConfirmButton, navigate } from "../../helpers/playwright";
 import { NewVodPage } from "./new-vod-page";
 
-/** `/vods/:id` */
 export class VodPage {
 	private readonly page: Page;
 	readonly locators;

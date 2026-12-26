@@ -14,7 +14,6 @@ export class TrophyDialog {
 		};
 	}
 
-	/** The link to a tournament the trophy was won in. */
 	tournamentLink(tournamentId: number) {
 		return this.locators.dialog.locator(`a[href^='/to/${tournamentId}']`);
 	}

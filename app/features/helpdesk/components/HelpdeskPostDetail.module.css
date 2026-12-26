@@ -117,11 +117,7 @@
 .primaryButton {
 	@container (width < 30rem) {
 		flex: 1;
-
-		& button {
-			justify-content: center;
-			width: 100%;
-		}
+		justify-content: center;
 	}
 }
 

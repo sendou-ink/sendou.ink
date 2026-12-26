@@ -7,6 +7,7 @@ import {
 	expect,
 	type Locator,
 	type Page,
+	type Request,
 } from "@playwright/test";
 import { format } from "date-fns";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
@@ -49,8 +50,8 @@ window.YT = {
 };
 `;
 
-/** Minified React errors for a hydration mismatch (418, 425) or a boundary hydration gave up on (421, 422, 423). */
-const HYDRATION_ERROR_REGEX = /Minified React error #(418|421|422|423|425)\b/;
+/** Solid's production error for server HTML hydration could not match. */
+const HYDRATION_ERROR_REGEX = /Hydration Mismatch/;
 
 export const MOBILE_VIEWPORT = { width: 375, height: 667 };
 export const TABLET_VIEWPORT = { width: 768, height: 1024 };
@@ -63,7 +64,6 @@ const UNSAFE_PORTS = new Set([
 	6566, 6665, 6666, 6667, 6668, 6669, 6679, 6697, 10080,
 ]);
 
-/** The port of the given worker's server: base port + index, skipping unsafe ports. */
 export function e2eWorkerPort(workerIndex: number) {
 	let port = E2E_BASE_PORT - 1;
 	for (let i = 0; i <= workerIndex; i++) {
@@ -302,8 +302,7 @@ async function prepareContext({
 	});
 
 	return () => {
-		// React recovers from these silently by rendering the boundary again on the client
-		expect(hydrationErrors, "React hydration errors").toEqual([]);
+		expect(hydrationErrors, "Hydration errors").toEqual([]);
 		// neither shows on the page unless the test happens to look at what broke
 		expect(uncaughtErrors, "Uncaught errors in the page").toEqual([]);
 		expect(
@@ -491,17 +490,14 @@ export async function selectTournament({
 	await item.first().click();
 }
 
-/** The value a native `datetime-local` input takes for a local `Date`. */
 export function datetimeLocalValue(date: Date) {
 	return format(date, "yyyy-MM-dd'T'HH:mm");
 }
 
-/** The value a native `date` input takes for a local `Date`. */
 export function dateInputValue(date: Date) {
 	return format(date, "yyyy-MM-dd");
 }
 
-/** Fills a native datetime field, targeting it by its label. */
 export async function fillDateTimeField({
 	scope,
 	label,
@@ -535,7 +531,7 @@ export async function navigate({ page, url }: { page: Page; url: string }) {
 
 /** Whether the page's scripts execute, which a `javaScriptEnabled: false` test has turned off. */
 function scriptsRan(page: Page) {
-	return page.evaluate(() => "__reactRouterContext" in window);
+	return page.evaluate(() => "_$HY" in window);
 }
 
 /**
@@ -560,7 +556,6 @@ export async function holdScripts(page: Page) {
 	};
 }
 
-/** Waits and expects the page to be hydrated (click handlers etc. ready for testing) */
 export async function expectIsHydrated(page: Page) {
 	// waitFor reacts within a frame of the marker appearing, where the expect
 	// poll would wait out its current back-off interval first. A context's first
@@ -682,17 +677,6 @@ export async function submit(page: Page, target?: string | Locator) {
 	await waitForPOSTResponse(page, async () => {
 		await button.click();
 	});
-
-	// An action's toast redirect adds flash params that a replace navigation
-	// strips right after (without revalidation), remounting every form on the
-	// page twice. Waiting on the rendered search rather than the browser's URL
-	// covers the commit those remounts land in, which trails the history entry
-	// — otherwise the second remount tears down whatever the test opens next.
-	await page
-		.locator(
-			'[data-testid="hydrated"]:not([data-location-search*="__success"]):not([data-location-search*="__error"])',
-		)
-		.waitFor({ state: "attached", timeout: 5_000 });
 }
 
 /**
@@ -709,23 +693,23 @@ export async function waitForRenderedSearch(page: Page, fragment: string) {
 export async function waitForPOSTResponse(page: Page, cb: () => Promise<void>) {
 	await flushIfDirty(page);
 
-	// A submission aborts in-flight fetcher loads (e.g. UserSearch's initial user) to rerun them
-	// later, but if the action redirects off their route React Router never does and they stay
-	// "loading" forever. The probe below also can't see an already busy router turn busy.
+	// The probe below can't see an already busy router turn busy.
 	await expectRouterIdle(page);
 
 	await armRouterProbe(page);
 
 	const responsePromise = page.waitForResponse(
-		(res) => res.request().method() === "POST" && isDataRequest(res.url()),
+		(res) =>
+			res.request().method() === "POST" &&
+			(isDataRequest(res.url()) || isResourceRoutePost(page, res.request())),
 		{ timeout: 10_000 },
 	);
 	await cb();
 	const response = await responsePromise;
 
-	// React commits the submission before the POST leaves the browser, but on a
+	// The submission turns the router busy before the POST leaves the browser, but on a
 	// loaded machine it can lag behind the response; without waiting for it the
-	// idle of the *previous* render reads as the action having settled.
+	// idle of the *previous* render reads as the mutation having settled.
 	if (!(await routerWentBusy(page))) {
 		await page
 			.waitForFunction(
@@ -736,7 +720,7 @@ export async function waitForPOSTResponse(page: Page, cb: () => Promise<void>) {
 					polling: 50,
 				},
 			)
-			// a POST that no fetcher or navigation drives never turns the router busy
+			// a POST that no mutation or navigation drives never turns the router busy
 			.catch(() => {});
 	}
 
@@ -748,8 +732,33 @@ export async function waitForPOSTResponse(page: Page, cb: () => Promise<void>) {
 	return response;
 }
 
+/** A submission to a resource route (`/api/chat/*`), posted to the route's own URL. */
+function isResourceRoutePost(page: Page, request: Request) {
+	return (
+		request.resourceType() === "fetch" &&
+		new URL(request.url()).origin === new URL(page.url()).origin
+	);
+}
+
+/** The next response to a call of the server function exported as `functionName` (its id starts with the name). */
+export function waitForServerFunctionResponse(
+	page: Page,
+	functionName: string,
+) {
+	return page.waitForResponse((res) => {
+		if (!isDataRequest(res.url())) return false;
+
+		const { pathname } = new URL(res.url());
+		const id = decodeURIComponent(pathname.split("/").at(-1) ?? "");
+
+		return id.startsWith(`${functionName}-`);
+	});
+}
+
 function isDataRequest(url: string) {
-	return new URL(url).pathname.endsWith(".data");
+	const { pathname } = new URL(url);
+
+	return pathname.startsWith("/_server");
 }
 
 /** Records whether the router turns busy: a fast action holds the marker for a frame or two, which a polled wait misses. */
@@ -802,9 +811,9 @@ export async function waitForNavigationRendered(page: Page) {
 	);
 }
 
-/** Waits until no navigation, revalidation or fetcher is in flight. */
+/** Waits until no navigation or mutation is in flight. */
 async function expectRouterIdle(page: Page) {
-	// A submit's redirect plus the target page's loaders can exceed the default
+	// A submit's redirect plus the target page's queries can exceed the default
 	// expect timeout when the full suite is loading all workers.
 	try {
 		await page
@@ -825,17 +834,17 @@ async function expectRouterIdle(page: Page) {
 	}
 }
 
-/** dnd-kit stops every click in the document for this long after a drop (`PointerSensor.detach`). */
-const DND_KIT_CLICK_SUPPRESSION_MS = 50;
+/** The drag and drop (`app/components/DragAndDrop.tsx`) stops every click in the document for this long after a drop. */
+const DROP_CLICK_SUPPRESSION_MS = 50;
 
-/** Waits out dnd-kit's post-drop click suppression, which nothing observable marks the end of. Call after the `mouse.up()` of a drag. */
+/** Waits out the post-drop click suppression, which nothing observable marks the end of. Call after the `mouse.up()` of a drag. */
 export async function waitForDropToSettle(page: Page) {
 	// biome-ignore lint/suspicious/noPlaywrightWaitForTimeout: the suppression window has no observable end
-	await page.waitForTimeout(2 * DND_KIT_CLICK_SUPPRESSION_MS);
+	await page.waitForTimeout(2 * DROP_CLICK_SUPPRESSION_MS);
 }
 
 /**
- * Drags `from` onto `to` with a dnd-kit compatible stepped pointer move, then waits for the drop to settle.
+ * Drags `from` onto `to` with a stepped pointer move, then waits for the drop to settle.
  * Dropped at the center of `to` unless `at` gives the spot, relative to its top left corner.
  */
 export async function dragAndDrop(
@@ -897,22 +906,8 @@ export async function trackScrollYAtPress(page: Page) {
 	};
 }
 
-/** Asserts the page rendered rather than the error boundary catching something. */
 export async function expectNoErrorPage(page: Page) {
 	await expect(page.getByTestId("error-page")).toHaveCount(0);
-}
-
-/** The loader data of every route rendered on the page, as JSON, e.g. to assert a secret never reaches the client. */
-export function loaderDataJson(page: Page): Promise<string> {
-	return page.evaluate(() =>
-		JSON.stringify(
-			(
-				window as unknown as {
-					__reactRouterDataRouter: { state: { loaderData: unknown } };
-				}
-			).__reactRouterDataRouter.state.loaderData,
-		),
-	);
 }
 
 const SMALL_IMAGE_COPY_WIDTH_PX = 80;

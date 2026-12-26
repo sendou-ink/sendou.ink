@@ -6,7 +6,6 @@ import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as TournamentTeamFactory from "~/db/seed/factories/TournamentTeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { db } from "~/db/sql";
-import * as FeedRepository from "~/features/feed/FeedRepository.server";
 import * as LFGRepository from "~/features/lfg/LFGRepository.server";
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
 import { databaseTimestampNow } from "~/utils/dates";
@@ -194,10 +193,14 @@ describe("insertOwnMembership", () => {
 
 		await leaveAndRejoin(team.id);
 
-		const joins = await FeedRepository.findAllTeamJoinsAfter(
-			databaseTimestampNow() - 60,
-		);
-		expect(joins.map((join) => join.userId)).toContain(rejoinerId());
+		const membership = await db
+			.selectFrom("AllTeamMember")
+			.select(["createdAt", "leftAt"])
+			.where("teamId", "=", team.id)
+			.where("userId", "=", rejoinerId())
+			.executeTakeFirstOrThrow();
+		expect(membership.leftAt).toBeNull();
+		expect(membership.createdAt).toBeGreaterThan(databaseTimestampNow() - 60);
 	});
 });
 

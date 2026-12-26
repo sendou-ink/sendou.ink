@@ -4,7 +4,6 @@ import type { TierName } from "~/features/mmr/mmr-constants";
 import { SENDOUQ_BEST_OF } from "~/features/sendouq/q-constants";
 import { databaseTimestampToDate } from "~/utils/dates";
 
-/** Each group's map win count and whether one has reached the best-of's required wins. */
 export function score(match: {
 	mapList: Array<{ winnerGroupId: number | null }>;
 	groupAlpha: { id: number };
@@ -26,6 +25,13 @@ export function score(match: {
 	};
 }
 
+/** The map being played: the first one without a winner, `undefined` once every map of the list has one. */
+export function currentMap<
+	TMap extends { winnerGroupId: number | null },
+>(match: { mapList: TMap[] }) {
+	return match.mapList.find((map) => map.winnerGroupId === null);
+}
+
 /**
  * Game being played, starting from 1: the first unreported map. Once the score
  * is decisive (e.g. awaiting the other team's confirmation) it stays on the
@@ -41,7 +47,6 @@ export function currentGameNumber(match: Parameters<typeof score>[0]) {
 	return Math.min(reportedCount + 1, match.mapList.length);
 }
 
-/** Members of both groups of the match, alpha's first. */
 export function allMembers<T>(match: {
 	groupAlpha: { members: T[] };
 	groupBravo: { members: T[] };

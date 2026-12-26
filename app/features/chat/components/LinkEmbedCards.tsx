@@ -1,7 +1,24 @@
-import clsx from "clsx";
+import type { JSX } from "@solidjs/web";
+import type { TFunction } from "i18next";
+import {
+	type Accessor,
+	children,
+	createEffect,
+	createMemo,
+	createSignal,
+	For,
+	Loading,
+	lazy,
+	Match,
+	onSettled,
+	Show,
+	Switch,
+} from "solid-js";
+import { Avatar } from "~/components/Avatar";
+import { Badge } from "~/components/Badge";
+import { ModeImage, TierImage, WeaponImage } from "~/components/Image";
 import {
 	ArrowUpRight,
-	BookOpen,
 	Calculator,
 	IdCard,
 	Network,
@@ -9,22 +26,18 @@ import {
 	Swords,
 	Trophy,
 	Users,
-} from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
-import { Link, useFetcher } from "react-router";
-import { Avatar } from "~/components/Avatar";
-import { Badge } from "~/components/Badge";
-import { ModeImage, TierImage, WeaponImage } from "~/components/Image";
+} from "~/components/icons/lucide";
 import { LocaleTime } from "~/components/LocaleTime";
 import { Placement } from "~/components/Placement";
 import { Config } from "~/config";
+import { tournamentLandingPage } from "~/features/tournament/tournament-urls";
 import { tournamentBracketsPage } from "~/features/tournament-bracket/tournament-bracket-urls";
 import { UserCard } from "~/features/user-card/components/UserCard";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { CommonUser } from "~/utils/kysely.server";
+import { logger } from "~/utils/logger";
 import {
 	abilityImageUrl,
-	articlePreviewUrl,
 	calendarEventPage,
 	mainWeaponImageUrl,
 	type NavIcon as NavIconName,
@@ -33,6 +46,7 @@ import {
 	tournamentTeamsPage,
 	youtubeThumbnailUrl,
 } from "~/utils/urls";
+import * as chatQueries from "../api/chat-queries";
 import type { LinkEmbedData } from "../chat-types";
 import * as LinkEmbeds from "../core/LinkEmbeds";
 import styles from "./LinkEmbedCards.module.css";
@@ -51,139 +65,176 @@ const DATE_TIME_OPTIONS: Intl.DateTimeFormatOptions = {
 };
 
 // lazy so the WebGL renderer stays out of the chat's bundle until a trophy link is shown
-const LazyTrophy = React.lazy(() =>
-	import("~/features/trophies/components/Trophy").then((module) => ({
-		default: module.Trophy,
-	})),
-);
+const LazyTrophy = lazy(() => import("~/features/trophies/components/Trophy"), {
+	export: "Trophy",
+});
 const MAX_MEMBERS_SHOWN = 8;
 const MAX_WEAPONS_SHOWN = 16;
 
-// virtualized message rows unmount when scrolled away, this keeps a row scrolled back to from loading again
-const recentEmbeds = new Map<
-	string,
-	{ embed: LinkEmbedData | null; fetchedAt: number }
->();
+interface RecentEmbed {
+	/** The card data loaded last, `undefined` until the first load. */
+	embed: LinkEmbedData | null | undefined;
+	request: Promise<LinkEmbedData | null | undefined>;
+	requestedAt: number;
+}
+
+// browser only: virtualized message rows unmount when scrolled away, this keeps a row scrolled back to from
+// loading again, and messages linking the same page share one load
+const recentEmbeds = new Map<string, RecentEmbed>();
+
+type EmbedOf<T extends LinkEmbedData["type"]> = Extract<
+	LinkEmbedData,
+	{ type: T }
+>;
 
 /** Cards under a message for its links to this site, see `LinkEmbeds`. */
-export function LinkEmbedCards({ text }: { text: string }) {
-	const embeds = LinkEmbeds.forText(text, Config.siteDomain);
-	if (embeds.length === 0) return null;
+export function LinkEmbedCards(props: { text: string }) {
+	const embeds = createMemo(() =>
+		LinkEmbeds.forText(props.text, Config.siteDomain),
+	);
 
 	return (
-		<div className={styles.embeds} data-testid="chat-link-embeds">
-			{embeds.map((embed) =>
-				LinkEmbeds.isRemote(embed.target) ? (
-					<RemoteEmbed
-						key={embed.key}
-						target={embed.target}
-						path={embed.path}
-					/>
-				) : (
-					<BuildEmbed key={embed.key} target={embed.target} path={embed.path} />
-				),
-			)}
-		</div>
+		<Show when={embeds().length > 0}>
+			<div class={styles.embeds} data-testid="chat-link-embeds">
+				<For each={embeds()} keyed={(embed) => embed.key}>
+					{(embed) => {
+						const remoteTarget = () => {
+							const target = embed().target;
+							return LinkEmbeds.isRemote(target) ? target : null;
+						};
+						const buildTarget = () => {
+							const target = embed().target;
+							return target.type === "build" ? target : null;
+						};
+
+						return (
+							<Switch>
+								<Match when={remoteTarget()}>
+									{(target) => (
+										<RemoteEmbed target={target()} path={embed().path} />
+									)}
+								</Match>
+								<Match when={buildTarget()}>
+									{(target) => (
+										<BuildEmbed target={target()} path={embed().path} />
+									)}
+								</Match>
+							</Switch>
+						);
+					}}
+				</For>
+			</div>
+		</Show>
 	);
 }
 
-function RemoteEmbed({
-	target,
-	path,
-}: {
-	target: LinkEmbeds.RemoteTarget;
-	path: string;
-}) {
-	const embed = useLinkEmbed(target);
+function RemoteEmbed(props: { target: LinkEmbeds.RemoteTarget; path: string }) {
+	const embed = useLinkEmbed(() => props.target);
+	const tournamentId = () =>
+		(props.target as { tournamentId: number }).tournamentId;
+	const ofType = <T extends LinkEmbedData["type"]>(type: T) => {
+		const current = embed();
+		return current?.type === type ? (current as EmbedOf<T>) : null;
+	};
 
-	if (embed === null) return null;
-	if (embed === undefined) return <EmbedSkeleton target={target} />;
-
-	switch (embed.type) {
-		case "user":
-			return <UserEmbed embed={embed} path={path} />;
-		case "tournament":
-			return (
-				<TournamentEmbed
-					embed={embed}
-					path={path}
-					tournamentId={(target as { tournamentId: number }).tournamentId}
-				/>
-			);
-		case "tournamentTeam":
-			return (
-				<TournamentTeamEmbed
-					embed={embed}
-					path={path}
-					tournamentId={(target as { tournamentId: number }).tournamentId}
-				/>
-			);
-		case "tournamentMatch":
-			return <TournamentMatchEmbed embed={embed} path={path} />;
-		case "team":
-			return <TeamEmbed embed={embed} path={path} />;
-		case "tournamentBracket":
-			return <TournamentBracketEmbed embed={embed} path={path} />;
-		case "userSeasons":
-			return <UserSeasonsEmbed embed={embed} path={path} />;
-		case "userResults":
-			return <UserResultsEmbed embed={embed} path={path} />;
-		case "organization":
-			return <OrganizationEmbed embed={embed} path={path} />;
-		case "sendouqMatch":
-			return <SendouQMatchEmbed embed={embed} path={path} />;
-		case "scrim":
-			return <ScrimEmbed embed={embed} path={path} />;
-		case "lobby":
-			return <LobbyEmbed embed={embed} path={path} />;
-		case "article":
-			return <ArticleEmbed embed={embed} path={path} />;
-		case "vod":
-			return <VodEmbed embed={embed} path={path} />;
-		case "badge":
-			return <BadgeEmbed embed={embed} path={path} />;
-		case "trophy":
-			return <TrophyEmbed embed={embed} path={path} />;
-	}
+	return (
+		<Switch>
+			<Match when={embed() === undefined}>
+				<EmbedSkeleton target={props.target} />
+			</Match>
+			<Match when={ofType("user")}>
+				{(e) => <UserEmbed embed={e()} path={props.path} />}
+			</Match>
+			<Match when={ofType("tournament")}>
+				{(e) => (
+					<TournamentEmbed
+						embed={e()}
+						path={props.path}
+						tournamentId={tournamentId()}
+					/>
+				)}
+			</Match>
+			<Match when={ofType("tournamentTeam")}>
+				{(e) => (
+					<TournamentTeamEmbed
+						embed={e()}
+						path={props.path}
+						tournamentId={tournamentId()}
+					/>
+				)}
+			</Match>
+			<Match when={ofType("tournamentMatch")}>
+				{(e) => <TournamentMatchEmbed embed={e()} path={props.path} />}
+			</Match>
+			<Match when={ofType("team")}>
+				{(e) => <TeamEmbed embed={e()} path={props.path} />}
+			</Match>
+			<Match when={ofType("tournamentBracket")}>
+				{(e) => <TournamentBracketEmbed embed={e()} path={props.path} />}
+			</Match>
+			<Match when={ofType("userSeasons")}>
+				{(e) => <UserSeasonsEmbed embed={e()} path={props.path} />}
+			</Match>
+			<Match when={ofType("userResults")}>
+				{(e) => <UserResultsEmbed embed={e()} path={props.path} />}
+			</Match>
+			<Match when={ofType("organization")}>
+				{(e) => <OrganizationEmbed embed={e()} path={props.path} />}
+			</Match>
+			<Match when={ofType("sendouqMatch")}>
+				{(e) => <SendouQMatchEmbed embed={e()} path={props.path} />}
+			</Match>
+			<Match when={ofType("scrim")}>
+				{(e) => <ScrimEmbed embed={e()} path={props.path} />}
+			</Match>
+			<Match when={ofType("lobby")}>
+				{(e) => <LobbyEmbed embed={e()} path={props.path} />}
+			</Match>
+			<Match when={ofType("vod")}>
+				{(e) => <VodEmbed embed={e()} path={props.path} />}
+			</Match>
+			<Match when={ofType("badge")}>
+				{(e) => <BadgeEmbed embed={e()} path={props.path} />}
+			</Match>
+			<Match when={ofType("trophy")}>
+				{(e) => <TrophyEmbed embed={e()} path={props.path} />}
+			</Match>
+		</Switch>
+	);
 }
 
-function UserEmbed({
-	embed,
-	path,
-}: {
-	embed: Extract<LinkEmbedData, { type: "user" }>;
-	path: string;
-}) {
+function UserEmbed(props: { embed: EmbedOf<"user">; path: string }) {
 	const { t } = useTranslation(["common"]);
-	const { card } = embed;
 
 	return (
 		<Embed
 			header={
 				<EmbedHeader
-					image={<Avatar user={card} size="xxsm" />}
+					image={<Avatar user={props.embed.card} size="xxsm" />}
 					title={
-						<UserCard data={card} className={styles.titleButton}>
-							<span className={styles.truncate}>{card.username}</span>
+						<UserCard data={props.embed.card} class={styles.titleButton}>
+							<span class={styles.truncate}>{props.embed.card.username}</span>
 						</UserCard>
 					}
 					subtitle={
-						card.pronouns
-							? `${card.pronouns.subject}/${card.pronouns.object}`
+						props.embed.card.pronouns
+							? `${props.embed.card.pronouns.subject}/${props.embed.card.pronouns.object}`
 							: null
 					}
 				/>
 			}
 			body={
-				card.shortBio ? <p className={styles.bio}>{card.shortBio}</p> : null
+				props.embed.card.shortBio ? (
+					<p class={styles.bio}>{props.embed.card.shortBio}</p>
+				) : null
 			}
 			footer={
 				<>
-					<UserCard data={card} className={styles.footerAction}>
-						<IdCard aria-hidden />
+					<UserCard data={props.embed.card} class={styles.footerAction}>
+						<IdCard />
 						{t("common:chat.embed.profileCard")}
 					</UserCard>
-					<FooterLink to={path} icon={<ArrowUpRight />}>
+					<FooterLink to={props.path} icon={<ArrowUpRight />}>
 						{t("common:chat.embed.profile")}
 					</FooterLink>
 				</>
@@ -192,41 +243,41 @@ function UserEmbed({
 	);
 }
 
-function TournamentEmbed({
-	embed,
-	path,
-	tournamentId,
-}: {
-	embed: Extract<LinkEmbedData, { type: "tournament" }>;
+function TournamentEmbed(props: {
+	embed: EmbedOf<"tournament">;
 	path: string;
 	tournamentId: number;
 }) {
 	const { t } = useTranslation(["common"]);
+	const titlePath = () =>
+		props.path === tournamentPage(props.tournamentId)
+			? tournamentLandingPage({
+					tournamentId: props.tournamentId,
+					status: props.embed.status,
+				})
+			: props.path;
 
 	return (
 		<Embed
 			header={
 				<EmbedHeader
-					image={<Avatar url={embed.logoUrl} size="xxsm" />}
-					title={<TitleLink to={path}>{embed.name}</TitleLink>}
+					image={<Avatar url={props.embed.logoUrl} size="xxsm" />}
+					title={<TitleLink to={titlePath()}>{props.embed.name}</TitleLink>}
 					subtitle={
 						<>
-							{embed.status === "UPCOMING" ? (
+							{props.embed.status === "UPCOMING" ? (
 								<LocaleTime
-									date={embed.startsAt}
-									options={{
-										day: "numeric",
-										month: "short",
-										hour: "numeric",
-										minute: "numeric",
-									}}
+									date={props.embed.startsAt}
+									options={DATE_TIME_OPTIONS}
 									inline
 								/>
 							) : (
-								statusText(t, embed.status)
+								statusText(t, props.embed.status)
 							)}
 							{" · "}
-							{t("common:chat.embed.teamsCount", { count: embed.teamsCount })}
+							{t("common:chat.embed.teamsCount", {
+								count: props.embed.teamsCount,
+							})}
 						</>
 					}
 				/>
@@ -234,12 +285,15 @@ function TournamentEmbed({
 			footer={
 				<>
 					<FooterLink
-						to={tournamentBracketsPage({ tournamentId })}
+						to={tournamentBracketsPage({ tournamentId: props.tournamentId })}
 						icon={<Network />}
 					>
 						{t("common:chat.embed.brackets")}
 					</FooterLink>
-					<FooterLink to={tournamentTeamsPage(tournamentId)} icon={<Users />}>
+					<FooterLink
+						to={tournamentTeamsPage(props.tournamentId)}
+						icon={<Users />}
+					>
 						{t("common:chat.embed.teams")}
 					</FooterLink>
 				</>
@@ -248,12 +302,8 @@ function TournamentEmbed({
 	);
 }
 
-function TournamentTeamEmbed({
-	embed,
-	path,
-	tournamentId,
-}: {
-	embed: Extract<LinkEmbedData, { type: "tournamentTeam" }>;
+function TournamentTeamEmbed(props: {
+	embed: EmbedOf<"tournamentTeam">;
 	path: string;
 	tournamentId: number;
 }) {
@@ -265,31 +315,39 @@ function TournamentTeamEmbed({
 				<EmbedHeader
 					image={
 						<Avatar
-							url={embed.logoUrl}
-							identiconInput={embed.name}
+							url={props.embed.logoUrl}
+							identiconInput={props.embed.name}
 							size="xxsm"
 						/>
 					}
-					title={<TitleLink to={path}>{embed.name}</TitleLink>}
+					title={<TitleLink to={props.path}>{props.embed.name}</TitleLink>}
 					subtitle={[
-						embed.seed !== null
-							? t("common:chat.embed.seed", { seed: embed.seed })
+						props.embed.seed !== null
+							? t("common:chat.embed.seed", { seed: props.embed.seed })
 							: null,
-						embed.tournamentName,
+						props.embed.tournamentName,
 					]
 						.filter(Boolean)
 						.join(" · ")}
 				/>
 			}
 			body={
-				embed.members.length > 0 ? <Members members={embed.members} /> : null
+				props.embed.members.length > 0 ? (
+					<Members members={props.embed.members} />
+				) : null
 			}
 			footer={
 				<>
-					<FooterLink to={path} icon={<ArrowUpRight />}>
+					<FooterLink to={props.path} icon={<ArrowUpRight />}>
 						{t("common:chat.embed.viewTeam")}
 					</FooterLink>
-					<FooterLink to={tournamentPage(tournamentId)} icon={<Trophy />}>
+					<FooterLink
+						to={tournamentLandingPage({
+							tournamentId: props.tournamentId,
+							status: props.embed.tournamentStatus,
+						})}
+						icon={<Trophy />}
+					>
 						{t("common:chat.link.tournament")}
 					</FooterLink>
 				</>
@@ -298,11 +356,8 @@ function TournamentTeamEmbed({
 	);
 }
 
-function TournamentMatchEmbed({
-	embed,
-	path,
-}: {
-	embed: Extract<LinkEmbedData, { type: "tournamentMatch" }>;
+function TournamentMatchEmbed(props: {
+	embed: EmbedOf<"tournamentMatch">;
 	path: string;
 }) {
 	const { t } = useTranslation(["common"]);
@@ -311,39 +366,43 @@ function TournamentMatchEmbed({
 		<Embed
 			header={
 				<EmbedHeader
-					image={<Avatar url={embed.logoUrl} size="xxsm" />}
-					title={<TitleLink to={path}>{embed.tournamentName}</TitleLink>}
-					subtitle={[embed.roundName, embed.bracketName]
+					image={<Avatar url={props.embed.logoUrl} size="xxsm" />}
+					title={
+						<TitleLink to={props.path}>{props.embed.tournamentName}</TitleLink>
+					}
+					subtitle={[props.embed.roundName, props.embed.bracketName]
 						.filter(Boolean)
 						.join(" · ")}
 				/>
 			}
 			body={
-				<ul className={styles.scoreboard}>
-					{embed.teams.map((team, idx) => (
-						<li
-							key={idx}
-							className={clsx(styles.scoreboardRow, {
-								[styles.winner]: team.isWinner,
-							})}
-						>
-							<Avatar
-								url={team.logoUrl}
-								identiconInput={team.name}
-								size="xxxsm"
-							/>
-							<span className={styles.truncate}>{team.name}</span>
-							<span className={styles.score}>{team.score}</span>
-						</li>
-					))}
+				<ul class={styles.scoreboard}>
+					<For each={props.embed.teams} keyed={false}>
+						{(team) => (
+							<li
+								class={[
+									styles.scoreboardRow,
+									{ [styles.winner]: team().isWinner },
+								]}
+							>
+								<Avatar
+									url={team().logoUrl}
+									identiconInput={team().name}
+									size="xxxsm"
+								/>
+								<span class={styles.truncate}>{team().name}</span>
+								<span class={styles.score}>{team().score}</span>
+							</li>
+						)}
+					</For>
 				</ul>
 			}
 			footer={
 				<>
-					<span className={styles.footerStatus}>
-						{statusText(t, embed.status)}
+					<span class={styles.footerStatus}>
+						{statusText(t, props.embed.status)}
 					</span>
-					<FooterLink to={path} icon={<Swords />}>
+					<FooterLink to={props.path} icon={<Swords />}>
 						{t("common:chat.embed.openMatch")}
 					</FooterLink>
 				</>
@@ -352,13 +411,7 @@ function TournamentMatchEmbed({
 	);
 }
 
-function TeamEmbed({
-	embed,
-	path,
-}: {
-	embed: Extract<LinkEmbedData, { type: "team" }>;
-	path: string;
-}) {
+function TeamEmbed(props: { embed: EmbedOf<"team">; path: string }) {
 	const { t } = useTranslation(["common"]);
 
 	return (
@@ -367,22 +420,24 @@ function TeamEmbed({
 				<EmbedHeader
 					image={
 						<Avatar
-							url={embed.avatarUrl}
-							identiconInput={embed.name}
+							url={props.embed.avatarUrl}
+							identiconInput={props.embed.name}
 							size="xxsm"
 						/>
 					}
-					title={<TitleLink to={path}>{embed.name}</TitleLink>}
+					title={<TitleLink to={props.path}>{props.embed.name}</TitleLink>}
 					subtitle={t("common:chat.embed.membersCount", {
-						count: embed.members.length,
+						count: props.embed.members.length,
 					})}
 				/>
 			}
 			body={
-				embed.members.length > 0 ? <Members members={embed.members} /> : null
+				props.embed.members.length > 0 ? (
+					<Members members={props.embed.members} />
+				) : null
 			}
 			footer={
-				<FooterLink to={path} icon={<ArrowUpRight />}>
+				<FooterLink to={props.path} icon={<ArrowUpRight />}>
 					{t("common:chat.embed.viewTeam")}
 				</FooterLink>
 			}
@@ -390,10 +445,7 @@ function TeamEmbed({
 	);
 }
 
-function BuildEmbed({
-	target,
-	path,
-}: {
+function BuildEmbed(props: {
 	target: Extract<LinkEmbeds.Target, { type: "build" }>;
 	path: string;
 }) {
@@ -405,48 +457,54 @@ function BuildEmbed({
 				<EmbedHeader
 					image={
 						<img
-							src={`${mainWeaponImageUrl(target.weaponId)}.avif`}
+							src={`${mainWeaponImageUrl(props.target.weaponId)}.avif`}
 							alt=""
 							width={32}
 							height={32}
 						/>
 					}
 					title={
-						<TitleLink to={path}>
-							{t(`weapons:MAIN_${target.weaponId}`)}
+						<TitleLink to={props.path}>
+							{t(`weapons:MAIN_${props.target.weaponId}`)}
 						</TitleLink>
 					}
 				/>
 			}
 			body={
-				<div className={styles.abilities}>
-					{target.build.map((gear, gearIdx) => (
-						<div key={gearIdx} className={styles.gear}>
-							{gear.map((ability, abilityIdx) => (
-								<img
-									key={abilityIdx}
-									src={`${abilityImageUrl(ability)}.avif`}
-									alt={
-										ability === "UNKNOWN"
-											? ""
-											: t(`game-misc:ABILITY_${ability}`)
-									}
-									title={
-										ability === "UNKNOWN"
-											? undefined
-											: t(`game-misc:ABILITY_${ability}`)
-									}
-									className={
-										abilityIdx === 0 ? styles.mainAbility : styles.subAbility
-									}
-								/>
-							))}
-						</div>
-					))}
+				<div class={styles.abilities}>
+					<For each={props.target.build} keyed={false}>
+						{(gear) => (
+							<div class={styles.gear}>
+								<For each={gear()} keyed={false}>
+									{(ability, abilityIdx) => {
+										const abilityName = () => {
+											const current = ability();
+											return current === "UNKNOWN"
+												? undefined
+												: t(`game-misc:ABILITY_${current}`);
+										};
+
+										return (
+											<img
+												src={`${abilityImageUrl(ability())}.avif`}
+												alt={abilityName() ?? ""}
+												title={abilityName()}
+												class={
+													abilityIdx === 0
+														? styles.mainAbility
+														: styles.subAbility
+												}
+											/>
+										);
+									}}
+								</For>
+							</div>
+						)}
+					</For>
 				</div>
 			}
 			footer={
-				<FooterLink to={path} icon={<Calculator />}>
+				<FooterLink to={props.path} icon={<Calculator />}>
 					{t("common:chat.embed.openInAnalyzer")}
 				</FooterLink>
 			}
@@ -454,60 +512,58 @@ function BuildEmbed({
 	);
 }
 
-function TournamentBracketEmbed({
-	embed,
-	path,
-}: {
-	embed: Extract<LinkEmbedData, { type: "tournamentBracket" }>;
+function TournamentBracketEmbed(props: {
+	embed: EmbedOf<"tournamentBracket">;
 	path: string;
 }) {
 	const { t } = useTranslation(["common", "forms"]);
-	const progress =
-		embed.setsTotal > 0 ? (embed.setsDone / embed.setsTotal) * 100 : 0;
+	const progress = () =>
+		props.embed.setsTotal > 0
+			? (props.embed.setsDone / props.embed.setsTotal) * 100
+			: 0;
+	const setsPlayed = () =>
+		t("common:chat.embed.setsPlayed", {
+			done: props.embed.setsDone,
+			total: props.embed.setsTotal,
+		});
 
 	return (
 		<Embed
 			header={
 				<EmbedHeader
-					image={<Avatar url={embed.logoUrl} size="xxsm" />}
-					title={<TitleLink to={path}>{embed.bracketName}</TitleLink>}
-					subtitle={`${embed.tournamentName} · ${t(`forms:options.format.${embed.bracketType}`)}`}
+					image={<Avatar url={props.embed.logoUrl} size="xxsm" />}
+					title={
+						<TitleLink to={props.path}>{props.embed.bracketName}</TitleLink>
+					}
+					subtitle={`${props.embed.tournamentName} · ${t(`forms:options.format.${props.embed.bracketType}`)}`}
 				/>
 			}
 			body={
-				embed.status === "UPCOMING" ? null : (
-					<div className={styles.progress}>
+				props.embed.status === "UPCOMING" ? null : (
+					<div class={styles.progress}>
 						<div
-							className={styles.progressBar}
+							class={styles.progressBar}
 							role="progressbar"
 							aria-valuemin={0}
-							aria-valuemax={embed.setsTotal}
-							aria-valuenow={embed.setsDone}
-							aria-label={t("common:chat.embed.setsPlayed", {
-								done: embed.setsDone,
-								total: embed.setsTotal,
-							})}
+							aria-valuemax={props.embed.setsTotal}
+							aria-valuenow={props.embed.setsDone}
+							aria-label={setsPlayed()}
 						>
 							<div
-								className={styles.progressFill}
-								style={{ width: `${progress}%` }}
+								class={styles.progressFill}
+								style={{ width: `${progress()}%` }}
 							/>
 						</div>
-						<span className={styles.progressText}>
-							{t("common:chat.embed.setsPlayed", {
-								done: embed.setsDone,
-								total: embed.setsTotal,
-							})}
-						</span>
+						<span class={styles.progressText}>{setsPlayed()}</span>
 					</div>
 				)
 			}
 			footer={
 				<>
-					<span className={styles.footerStatus}>
-						{statusText(t, embed.status)}
+					<span class={styles.footerStatus}>
+						{statusText(t, props.embed.status)}
 					</span>
-					<FooterLink to={path} icon={<Network />}>
+					<FooterLink to={props.path} icon={<Network />}>
 						{t("common:chat.embed.openBracket")}
 					</FooterLink>
 				</>
@@ -516,11 +572,8 @@ function TournamentBracketEmbed({
 	);
 }
 
-function UserSeasonsEmbed({
-	embed,
-	path,
-}: {
-	embed: Extract<LinkEmbedData, { type: "userSeasons" }>;
+function UserSeasonsEmbed(props: {
+	embed: EmbedOf<"userSeasons">;
 	path: string;
 }) {
 	const { t } = useTranslation(["common"]);
@@ -529,30 +582,32 @@ function UserSeasonsEmbed({
 		<Embed
 			header={
 				<EmbedHeader
-					image={<Avatar user={embed.user} size="xxsm" />}
-					title={<TitleLink to={path}>{embed.user.username}</TitleLink>}
+					image={<Avatar user={props.embed.user} size="xxsm" />}
+					title={
+						<TitleLink to={props.path}>{props.embed.user.username}</TitleLink>
+					}
 					subtitle={
-						embed.season !== null
-							? t("common:chat.embed.season", { season: embed.season })
+						props.embed.season !== null
+							? t("common:chat.embed.season", { season: props.embed.season })
 							: t("common:chat.embed.noSeasons")
 					}
 				/>
 			}
 			body={
-				embed.season === null ? null : embed.rank ? (
-					<div className={styles.rank}>
-						<TierImage tier={embed.rank.tier} width={40} />
-						<span className={styles.rankText}>
-							<span className={styles.rankTier}>
-								{embed.rank.tier.name}
-								{embed.rank.tier.isPlus ? "+" : ""}
+				props.embed.season === null ? null : props.embed.rank ? (
+					<div class={styles.rank}>
+						<TierImage tier={props.embed.rank.tier} width={40} />
+						<span class={styles.rankText}>
+							<span class={styles.rankTier}>
+								{props.embed.rank.tier.name}
+								{props.embed.rank.tier.isPlus ? "+" : ""}
 							</span>
-							<span className={styles.subtitle}>
+							<span class={styles.subtitle}>
 								{[
-									t("common:chat.embed.sp", { sp: embed.rank.sp }),
-									embed.rank.leaderboardPlacement
+									t("common:chat.embed.sp", { sp: props.embed.rank.sp }),
+									props.embed.rank.leaderboardPlacement
 										? t("common:chat.embed.leaderboardPlacement", {
-												placement: embed.rank.leaderboardPlacement,
+												placement: props.embed.rank.leaderboardPlacement,
 											})
 										: null,
 								]
@@ -562,11 +617,11 @@ function UserSeasonsEmbed({
 						</span>
 					</div>
 				) : (
-					<p className={styles.muted}>{t("common:chat.embed.notRankedYet")}</p>
+					<p class={styles.muted}>{t("common:chat.embed.notRankedYet")}</p>
 				)
 			}
 			footer={
-				<FooterLink to={path} icon={<ArrowUpRight />}>
+				<FooterLink to={props.path} icon={<ArrowUpRight />}>
 					{t("common:chat.embed.seasons")}
 				</FooterLink>
 			}
@@ -574,11 +629,8 @@ function UserSeasonsEmbed({
 	);
 }
 
-function UserResultsEmbed({
-	embed,
-	path,
-}: {
-	embed: Extract<LinkEmbedData, { type: "userResults" }>;
+function UserResultsEmbed(props: {
+	embed: EmbedOf<"userResults">;
 	path: string;
 }) {
 	const { t } = useTranslation(["common"]);
@@ -587,35 +639,39 @@ function UserResultsEmbed({
 		<Embed
 			header={
 				<EmbedHeader
-					image={<Avatar user={embed.user} size="xxsm" />}
-					title={<TitleLink to={path}>{embed.user.username}</TitleLink>}
+					image={<Avatar user={props.embed.user} size="xxsm" />}
+					title={
+						<TitleLink to={props.path}>{props.embed.user.username}</TitleLink>
+					}
 					subtitle={t("common:chat.embed.latestResults")}
 				/>
 			}
 			body={
-				embed.results.length > 0 ? (
-					<ul className={styles.results}>
-						{embed.results.map((result, idx) => (
-							<li key={idx} className={styles.result}>
-								<span className={styles.resultPlacement}>
-									<Placement placement={result.placement} size={18} />
-								</span>
-								<span className={styles.truncate}>{result.eventName}</span>
-								<LocaleTime
-									date={result.startsAt}
-									options={DATE_OPTIONS}
-									inline
-									className={styles.resultDate}
-								/>
-							</li>
-						))}
+				props.embed.results.length > 0 ? (
+					<ul class={styles.results}>
+						<For each={props.embed.results} keyed={false}>
+							{(result) => (
+								<li class={styles.result}>
+									<span class={styles.resultPlacement}>
+										<Placement placement={result().placement} size={18} />
+									</span>
+									<span class={styles.truncate}>{result().eventName}</span>
+									<LocaleTime
+										date={result().startsAt}
+										options={DATE_OPTIONS}
+										inline
+										class={styles.resultDate}
+									/>
+								</li>
+							)}
+						</For>
 					</ul>
 				) : (
-					<p className={styles.muted}>{t("common:chat.embed.noResults")}</p>
+					<p class={styles.muted}>{t("common:chat.embed.noResults")}</p>
 				)
 			}
 			footer={
-				<FooterLink to={path} icon={<ArrowUpRight />}>
+				<FooterLink to={props.path} icon={<ArrowUpRight />}>
 					{t("common:chat.embed.allResults")}
 				</FooterLink>
 			}
@@ -623,15 +679,11 @@ function UserResultsEmbed({
 	);
 }
 
-function OrganizationEmbed({
-	embed,
-	path,
-}: {
-	embed: Extract<LinkEmbedData, { type: "organization" }>;
+function OrganizationEmbed(props: {
+	embed: EmbedOf<"organization">;
 	path: string;
 }) {
 	const { t } = useTranslation(["common"]);
-	const { nextEvent } = embed;
 
 	return (
 		<Embed
@@ -639,42 +691,37 @@ function OrganizationEmbed({
 				<EmbedHeader
 					image={
 						<Avatar
-							url={embed.avatarUrl}
-							identiconInput={embed.name}
+							url={props.embed.avatarUrl}
+							identiconInput={props.embed.name}
 							size="xxsm"
 						/>
 					}
-					title={<TitleLink to={path}>{embed.name}</TitleLink>}
+					title={<TitleLink to={props.path}>{props.embed.name}</TitleLink>}
 					subtitle={t("common:chat.link.organization")}
 				/>
 			}
 			body={
-				nextEvent ? (
-					<Link
-						to={
-							nextEvent.tournamentId
-								? tournamentPage(nextEvent.tournamentId)
-								: calendarEventPage(nextEvent.eventId)
-						}
-						className={styles.nextEvent}
-					>
-						<Avatar url={nextEvent.logoUrl} size="xxxsm" />
-						<span className={styles.headerText}>
-							<span className={styles.truncate}>{nextEvent.name}</span>
-							<span className={styles.subtitle}>
-								{t("common:chat.embed.nextEvent")}{" "}
-								<LocaleTime
-									date={nextEvent.startsAt}
-									options={DATE_TIME_OPTIONS}
-									inline
-								/>
+				<Show when={props.embed.nextEvent}>
+					{(nextEvent) => (
+						<a href={nextEventPage(nextEvent())} class={styles.nextEvent}>
+							<Avatar url={nextEvent().logoUrl} size="xxxsm" />
+							<span class={styles.headerText}>
+								<span class={styles.truncate}>{nextEvent().name}</span>
+								<span class={styles.subtitle}>
+									{t("common:chat.embed.nextEvent")}{" "}
+									<LocaleTime
+										date={nextEvent().startsAt}
+										options={DATE_TIME_OPTIONS}
+										inline
+									/>
+								</span>
 							</span>
-						</span>
-					</Link>
-				) : null
+						</a>
+					)}
+				</Show>
 			}
 			footer={
-				<FooterLink to={path} icon={<ArrowUpRight />}>
+				<FooterLink to={props.path} icon={<ArrowUpRight />}>
 					{t("common:chat.embed.viewOrganization")}
 				</FooterLink>
 			}
@@ -682,11 +729,19 @@ function OrganizationEmbed({
 	);
 }
 
-function SendouQMatchEmbed({
-	embed,
-	path,
-}: {
-	embed: Extract<LinkEmbedData, { type: "sendouqMatch" }>;
+function nextEventPage(
+	nextEvent: NonNullable<EmbedOf<"organization">["nextEvent"]>,
+) {
+	return nextEvent.tournamentId
+		? tournamentLandingPage({
+				tournamentId: nextEvent.tournamentId,
+				status: nextEvent.tournamentStatus,
+			})
+		: calendarEventPage(nextEvent.eventId);
+}
+
+function SendouQMatchEmbed(props: {
+	embed: EmbedOf<"sendouqMatch">;
 	path: string;
 }) {
 	const { t } = useTranslation(["common"]);
@@ -697,13 +752,13 @@ function SendouQMatchEmbed({
 				<EmbedHeader
 					image={<NavIcon name="sendouq" />}
 					title={
-						<TitleLink to={path}>
-							{t("common:chat.embed.sendouqMatch", { id: embed.matchId })}
+						<TitleLink to={props.path}>
+							{t("common:chat.embed.sendouqMatch", { id: props.embed.matchId })}
 						</TitleLink>
 					}
 					subtitle={
 						<LocaleTime
-							date={embed.createdAt}
+							date={props.embed.createdAt}
 							options={DATE_TIME_OPTIONS}
 							inline
 						/>
@@ -711,36 +766,40 @@ function SendouQMatchEmbed({
 				/>
 			}
 			body={
-				<ul className={styles.scoreboard}>
-					{embed.groups.map((group, idx) => (
-						<li
-							key={idx}
-							className={clsx(styles.scoreboardRow, {
-								[styles.winner]: group.isWinner,
-							})}
-						>
-							<AvatarStack users={group.members} />
-							<span className={styles.truncate}>
-								{group.teamName ??
-									group.members.map((member) => member.username).join(", ")}
-							</span>
-							<span className={styles.score}>{group.score}</span>
-						</li>
-					))}
+				<ul class={styles.scoreboard}>
+					<For each={props.embed.groups} keyed={false}>
+						{(group) => (
+							<li
+								class={[
+									styles.scoreboardRow,
+									{ [styles.winner]: group().isWinner },
+								]}
+							>
+								<AvatarStack users={group().members} />
+								<span class={styles.truncate}>
+									{group().teamName ??
+										group()
+											.members.map((member) => member.username)
+											.join(", ")}
+								</span>
+								<span class={styles.score}>{group().score}</span>
+							</li>
+						)}
+					</For>
 				</ul>
 			}
 			footer={
 				<>
-					<span className={styles.footerStatus}>
-						{embed.status === "ONGOING"
+					<span class={styles.footerStatus}>
+						{props.embed.status === "ONGOING"
 							? t("common:chat.embed.inProgress")
-							: embed.status === "REPORTED"
+							: props.embed.status === "REPORTED"
 								? t("common:chat.embed.awaitingConfirmation")
-								: embed.status === "CONFIRMED"
+								: props.embed.status === "CONFIRMED"
 									? t("common:chat.embed.finished")
 									: t("common:chat.embed.canceled")}
 					</span>
-					<FooterLink to={path} icon={<Swords />}>
+					<FooterLink to={props.path} icon={<Swords />}>
 						{t("common:chat.embed.openMatch")}
 					</FooterLink>
 				</>
@@ -749,15 +808,8 @@ function SendouQMatchEmbed({
 	);
 }
 
-function ScrimEmbed({
-	embed,
-	path,
-}: {
-	embed: Extract<LinkEmbedData, { type: "scrim" }>;
-	path: string;
-}) {
+function ScrimEmbed(props: { embed: EmbedOf<"scrim">; path: string }) {
 	const { t } = useTranslation(["common"]);
-	const [sideOne, sideTwo] = embed.sides;
 
 	return (
 		<Embed
@@ -765,16 +817,16 @@ function ScrimEmbed({
 				<EmbedHeader
 					image={<NavIcon name="scrims" />}
 					title={
-						<TitleLink to={path}>
+						<TitleLink to={props.path}>
 							{t("common:chat.embed.versus", {
-								one: sideOne.name,
-								two: sideTwo.name,
+								one: props.embed.sides[0].name,
+								two: props.embed.sides[1].name,
 							})}
 						</TitleLink>
 					}
 					subtitle={
 						<LocaleTime
-							date={embed.startsAt}
+							date={props.embed.startsAt}
 							options={DATE_TIME_OPTIONS}
 							inline
 						/>
@@ -782,32 +834,36 @@ function ScrimEmbed({
 				/>
 			}
 			body={
-				<ul className={styles.scoreboard}>
-					{embed.sides.map((side, idx) => (
-						<li key={idx} className={styles.scoreboardRow}>
-							{side.avatarUrl ? (
-								<Avatar url={side.avatarUrl} size="xxxsm" />
-							) : (
-								<AvatarStack users={side.members} />
-							)}
-							<span className={styles.truncate}>
-								{side.members.map((member) => member.username).join(", ")}
-							</span>
-							<span />
-						</li>
-					))}
+				<ul class={styles.scoreboard}>
+					<For each={props.embed.sides} keyed={false}>
+						{(side) => (
+							<li class={styles.scoreboardRow}>
+								{side().avatarUrl ? (
+									<Avatar url={side().avatarUrl} size="xxxsm" />
+								) : (
+									<AvatarStack users={side().members} />
+								)}
+								<span class={styles.truncate}>
+									{side()
+										.members.map((member) => member.username)
+										.join(", ")}
+								</span>
+								<span />
+							</li>
+						)}
+					</For>
 				</ul>
 			}
 			footer={
 				<>
-					<span className={styles.footerStatus}>
-						{embed.status === "BOOKED"
+					<span class={styles.footerStatus}>
+						{props.embed.status === "BOOKED"
 							? t("common:chat.embed.booked")
-							: embed.status === "PLAYED"
+							: props.embed.status === "PLAYED"
 								? t("common:chat.embed.played")
 								: t("common:chat.embed.canceled")}
 					</span>
-					<FooterLink to={path} icon={<ArrowUpRight />}>
+					<FooterLink to={props.path} icon={<ArrowUpRight />}>
 						{t("common:chat.embed.openScrim")}
 					</FooterLink>
 				</>
@@ -816,13 +872,7 @@ function ScrimEmbed({
 	);
 }
 
-function LobbyEmbed({
-	embed,
-	path,
-}: {
-	embed: Extract<LinkEmbedData, { type: "lobby" }>;
-	path: string;
-}) {
+function LobbyEmbed(props: { embed: EmbedOf<"lobby">; path: string }) {
 	const { t } = useTranslation(["common", "forms"]);
 
 	return (
@@ -830,37 +880,37 @@ function LobbyEmbed({
 			header={
 				<EmbedHeader
 					image={<NavIcon name="lobbies" />}
-					title={<TitleLink to={path}>{embed.name}</TitleLink>}
-					subtitle={`${t(`forms:options.lobbyLabel.${embed.label}`)} · ${embed.hostUsername}`}
+					title={<TitleLink to={props.path}>{props.embed.name}</TitleLink>}
+					subtitle={`${t(`forms:options.lobbyLabel.${props.embed.label}`)} · ${props.embed.hostUsername}`}
 				/>
 			}
 			body={
-				<div className={styles.lobby}>
-					<span className={styles.modes}>
-						{embed.modes.map((mode) => (
-							<ModeImage key={mode} mode={mode} size={20} />
-						))}
+				<div class={styles.lobby}>
+					<span class={styles.modes}>
+						<For each={props.embed.modes}>
+							{(mode) => <ModeImage mode={mode} size={20} />}
+						</For>
 					</span>
-					<span className={styles.lobbyDetail}>
+					<span class={styles.lobbyDetail}>
 						{t("common:chat.embed.players", {
-							current: embed.playerCount,
-							max: embed.roomSize,
+							current: props.embed.playerCount,
+							max: props.embed.roomSize,
 						})}
 					</span>
 					<LocaleTime
-						date={embed.startsAt}
+						date={props.embed.startsAt}
 						options={DATE_TIME_OPTIONS}
 						inline
-						className={styles.lobbyDetail}
+						class={styles.lobbyDetail}
 					/>
 				</div>
 			}
 			footer={
 				<>
-					<span className={styles.footerStatus}>
-						{statusText(t, embed.status)}
+					<span class={styles.footerStatus}>
+						{statusText(t, props.embed.status)}
 					</span>
-					<FooterLink to={path} icon={<ArrowUpRight />}>
+					<FooterLink to={props.path} icon={<ArrowUpRight />}>
 						{t("common:chat.embed.openLobby")}
 					</FooterLink>
 				</>
@@ -869,75 +919,24 @@ function LobbyEmbed({
 	);
 }
 
-function ArticleEmbed({
-	embed,
-	path,
-}: {
-	embed: Extract<LinkEmbedData, { type: "article" }>;
-	path: string;
-}) {
+function VodEmbed(props: { embed: EmbedOf<"vod">; path: string }) {
 	const { t } = useTranslation(["common"]);
-
-	return (
-		<Embed
-			header={
-				<EmbedHeader
-					image={<NavIcon name="articles" />}
-					title={<TitleLink to={path}>{embed.title}</TitleLink>}
-					subtitle={
-						<>
-							{embed.authors.join(", ")} ·{" "}
-							<LocaleTime
-								date={new Date(embed.date)}
-								options={DATE_OPTIONS}
-								inline
-							/>
-						</>
-					}
-				/>
-			}
-			flushBody
-			body={
-				<>
-					<CoverImage to={path} src={articlePreviewUrl(embed.slug)} />
-					{embed.description ? (
-						<p className={clsx(styles.bio, styles.flushText)}>
-							{embed.description}
-						</p>
-					) : null}
-				</>
-			}
-			footer={
-				<FooterLink to={path} icon={<BookOpen />}>
-					{t("common:chat.embed.readArticle")}
-				</FooterLink>
-			}
-		/>
-	);
-}
-
-function VodEmbed({
-	embed,
-	path,
-}: {
-	embed: Extract<LinkEmbedData, { type: "vod" }>;
-	path: string;
-}) {
-	const { t } = useTranslation(["common"]);
-	const povName =
-		typeof embed.pov === "string" ? embed.pov : embed.pov?.username;
+	const povName = () =>
+		typeof props.embed.pov === "string"
+			? props.embed.pov
+			: props.embed.pov?.username;
 
 	return (
 		<Embed
 			header={
 				<EmbedHeader
 					image={<NavIcon name="vods" />}
-					title={<TitleLink to={path}>{embed.title}</TitleLink>}
+					title={<TitleLink to={props.path}>{props.embed.title}</TitleLink>}
 					subtitle={
 						<>
-							{povName ? `${povName} · ` : null}
+							{povName() ? `${povName()} · ` : null}
 							<LocaleTime
-								date={embed.publishedAt}
+								date={props.embed.publishedAt}
 								options={DATE_OPTIONS}
 								inline
 							/>
@@ -949,22 +948,23 @@ function VodEmbed({
 			body={
 				<>
 					<CoverImage
-						to={path}
-						src={youtubeThumbnailUrl(embed.youtubeId, "mqdefault")}
+						to={props.path}
+						src={youtubeThumbnailUrl(props.embed.youtubeId, "mqdefault")}
 					/>
-					{embed.weapons.length > 0 ? (
-						<div className={styles.weapons}>
-							{embed.weapons.slice(0, MAX_WEAPONS_SHOWN).map((weaponId) => (
-								<WeaponImage
-									key={weaponId}
-									weaponSplId={weaponId}
-									variant="build"
-									size={24}
-								/>
-							))}
-							{embed.weapons.length > MAX_WEAPONS_SHOWN ? (
-								<span className={styles.moreWeapons}>
-									+{embed.weapons.length - MAX_WEAPONS_SHOWN}
+					{props.embed.weapons.length > 0 ? (
+						<div class={styles.weapons}>
+							<For each={props.embed.weapons.slice(0, MAX_WEAPONS_SHOWN)}>
+								{(weaponId) => (
+									<WeaponImage
+										weaponSplId={weaponId}
+										variant="build"
+										size={24}
+									/>
+								)}
+							</For>
+							{props.embed.weapons.length > MAX_WEAPONS_SHOWN ? (
+								<span class={styles.moreWeapons}>
+									+{props.embed.weapons.length - MAX_WEAPONS_SHOWN}
 								</span>
 							) : null}
 						</div>
@@ -972,7 +972,7 @@ function VodEmbed({
 				</>
 			}
 			footer={
-				<FooterLink to={path} icon={<Play />}>
+				<FooterLink to={props.path} icon={<Play />}>
 					{t("common:chat.embed.watchVod")}
 				</FooterLink>
 			}
@@ -980,26 +980,24 @@ function VodEmbed({
 	);
 }
 
-function BadgeEmbed({
-	embed,
-	path,
-}: {
-	embed: Extract<LinkEmbedData, { type: "badge" }>;
-	path: string;
-}) {
+function BadgeEmbed(props: { embed: EmbedOf<"badge">; path: string }) {
 	const { t } = useTranslation(["common"]);
 
 	return (
 		<Embed
 			header={
 				<EmbedHeader
-					image={<Badge badge={embed} size={32} isAnimated={false} />}
-					title={<TitleLink to={path}>{embed.displayName}</TitleLink>}
+					image={<Badge badge={props.embed} size={32} isAnimated={false} />}
+					title={
+						<TitleLink to={props.path}>{props.embed.displayName}</TitleLink>
+					}
 					subtitle={[
-						t("common:chat.embed.ownersCount", { count: embed.ownerCount }),
-						embed.author
+						t("common:chat.embed.ownersCount", {
+							count: props.embed.ownerCount,
+						}),
+						props.embed.author
 							? t("common:chat.embed.madeBy", {
-									username: embed.author.username,
+									username: props.embed.author.username,
 								})
 							: null,
 					]
@@ -1008,12 +1006,12 @@ function BadgeEmbed({
 				/>
 			}
 			body={
-				<div className={styles.showcase}>
-					<Badge badge={embed} size={80} isAnimated />
+				<div class={styles.showcase}>
+					<Badge badge={props.embed} size={80} isAnimated />
 				</div>
 			}
 			footer={
-				<FooterLink to={path} icon={<ArrowUpRight />}>
+				<FooterLink to={props.path} icon={<ArrowUpRight />}>
 					{t("common:chat.embed.viewBadge")}
 				</FooterLink>
 			}
@@ -1021,13 +1019,7 @@ function BadgeEmbed({
 	);
 }
 
-function TrophyEmbed({
-	embed,
-	path,
-}: {
-	embed: Extract<LinkEmbedData, { type: "trophy" }>;
-	path: string;
-}) {
+function TrophyEmbed(props: { embed: EmbedOf<"trophy">; path: string }) {
 	const { t } = useTranslation(["common"]);
 
 	return (
@@ -1035,24 +1027,30 @@ function TrophyEmbed({
 			header={
 				<EmbedHeader
 					image={<NavIcon name="trophies" />}
-					title={<TitleLink to={path}>{embed.name}</TitleLink>}
+					title={<TitleLink to={props.path}>{props.embed.name}</TitleLink>}
 					subtitle={[
-						embed.organizationName,
-						t("common:chat.embed.ownersCount", { count: embed.ownerCount }),
+						props.embed.organizationName,
+						t("common:chat.embed.ownersCount", {
+							count: props.embed.ownerCount,
+						}),
 					]
 						.filter(Boolean)
 						.join(" · ")}
 				/>
 			}
 			body={
-				<div className={clsx(styles.showcase, styles.trophy)}>
-					<React.Suspense fallback={null}>
-						<LazyTrophy model={embed.model} code={embed.code} liveOnInteract />
-					</React.Suspense>
+				<div class={[styles.showcase, styles.trophy]}>
+					<Loading fallback={null}>
+						<LazyTrophy
+							model={props.embed.model}
+							code={props.embed.code}
+							liveOnInteract
+						/>
+					</Loading>
 				</div>
 			}
 			footer={
-				<FooterLink to={path} icon={<Trophy />}>
+				<FooterLink to={props.path} icon={<Trophy />}>
 					{t("common:chat.embed.viewTrophy")}
 				</FooterLink>
 			}
@@ -1060,59 +1058,72 @@ function TrophyEmbed({
 	);
 }
 
-/** A cover image leading to the page, left out when it fails to load (not every article has one). */
-function CoverImage({ to, src }: { to: string; src: string }) {
-	const [failed, setFailed] = React.useState(false);
+function CoverImage(props: { to: string; src: string }) {
+	const [failed, setFailed] = createSignal(false);
+	let image: HTMLImageElement | undefined;
 
-	if (failed) return null;
+	// an image failing before hydration fires its error before the listener is attached
+	onSettled(() => {
+		if (image?.complete && image.naturalWidth === 0) setFailed(true);
+	});
 
 	return (
-		<Link to={to} tabIndex={-1} aria-hidden className={styles.coverLink}>
-			<img
-				src={src}
-				alt=""
-				className={styles.cover}
-				loading="lazy"
-				onError={() => setFailed(true)}
-				// an image failing before hydration fires its error before React listens
-				ref={(img) => {
-					if (img?.complete && img.naturalWidth === 0) setFailed(true);
-				}}
-			/>
-		</Link>
+		<Show when={!failed()}>
+			{/* biome-ignore lint/a11y/noAriaHiddenOnFocusable: a duplicate of the card's links kept out of the tab order */}
+			{/* biome-ignore lint/a11y/useAnchorContent: the cover image is its content */}
+			<a
+				href={props.to}
+				tabindex={-1}
+				aria-hidden="true"
+				class={styles.coverLink}
+			>
+				<img
+					ref={image}
+					src={props.src}
+					alt=""
+					class={styles.cover}
+					loading="lazy"
+					onError={() => setFailed(true)}
+				/>
+			</a>
+		</Show>
 	);
 }
 
-function NavIcon({ name }: { name: NavIconName }) {
-	return <img src={`${navIconUrl(name)}.avif`} alt="" width={32} height={32} />;
+function NavIcon(props: { name: NavIconName }) {
+	return (
+		<img src={`${navIconUrl(props.name)}.avif`} alt="" width={32} height={32} />
+	);
 }
 
-function AvatarStack({ users }: { users: CommonUser[] }) {
+function AvatarStack(props: { users: CommonUser[] }) {
 	return (
-		<span className={styles.avatarStack}>
-			{users.slice(0, 4).map((user) => (
-				<Avatar key={user.id} user={user} size="xxxsm" />
-			))}
+		<span class={styles.avatarStack}>
+			<For each={props.users.slice(0, 4)}>
+				{(user) => <Avatar user={user} size="xxxsm" />}
+			</For>
 		</span>
 	);
 }
 
-function Members({ members }: { members: CommonUser[] }) {
+function Members(props: { members: CommonUser[] }) {
 	const { t } = useTranslation(["common"]);
-	const shown = members.slice(0, MAX_MEMBERS_SHOWN);
-	const hiddenCount = members.length - shown.length;
+	const shown = () => props.members.slice(0, MAX_MEMBERS_SHOWN);
+	const hiddenCount = () => props.members.length - shown().length;
 
 	return (
-		<ul className={styles.members}>
-			{shown.map((member) => (
-				<li key={member.id} className={styles.member}>
-					<Avatar user={member} size="xxxsm" />
-					<span className={styles.truncate}>{member.username}</span>
-				</li>
-			))}
-			{hiddenCount > 0 ? (
-				<li className={styles.moreMembers}>
-					{t("common:chat.embed.moreMembers", { count: hiddenCount })}
+		<ul class={styles.members}>
+			<For each={shown()}>
+				{(member) => (
+					<li class={styles.member}>
+						<Avatar user={member} size="xxxsm" />
+						<span class={styles.truncate}>{member.username}</span>
+					</li>
+				)}
+			</For>
+			{hiddenCount() > 0 ? (
+				<li class={styles.moreMembers}>
+					{t("common:chat.embed.moreMembers", { count: hiddenCount() })}
 				</li>
 			) : null}
 		</ul>
@@ -1120,109 +1131,97 @@ function Members({ members }: { members: CommonUser[] }) {
 }
 
 /** A card of up to three sections, each optional, split by dividers: a summary, rich content and links/actions. */
-function Embed({
-	header,
-	body,
-	flushBody = false,
-	footer,
-}: {
-	header?: React.ReactNode;
-	body?: React.ReactNode;
+function Embed(props: {
+	header?: JSX.Element;
+	body?: JSX.Element;
 	/** The body's content runs to the card's edges, e.g. a cover image. */
 	flushBody?: boolean;
-	footer?: React.ReactNode;
+	footer?: JSX.Element;
 }) {
+	const header = children(() => props.header);
+	const body = children(() => props.body);
+	const footer = children(() => props.footer);
+
 	return (
-		<div className={styles.embed}>
-			{header ? <div className={styles.header}>{header}</div> : null}
-			{body ? (
-				<div className={clsx(styles.body, { [styles.bodyFlush]: flushBody })}>
-					{body}
+		<div class={styles.embed}>
+			{header() ? <div class={styles.header}>{header()}</div> : null}
+			{body() ? (
+				<div class={[styles.body, { [styles.bodyFlush]: props.flushBody }]}>
+					{body()}
 				</div>
 			) : null}
-			{footer ? <div className={styles.footer}>{footer}</div> : null}
+			{footer() ? <div class={styles.footer}>{footer()}</div> : null}
 		</div>
 	);
 }
 
-function EmbedHeader({
-	image,
-	title,
-	subtitle,
-}: {
-	image: React.ReactNode;
-	title: React.ReactNode;
-	subtitle?: React.ReactNode;
+function EmbedHeader(props: {
+	image: JSX.Element;
+	title: JSX.Element;
+	subtitle?: JSX.Element;
 }) {
+	const subtitle = children(() => props.subtitle);
+
 	return (
 		<>
-			<span className={styles.image}>{image}</span>
-			<span className={styles.headerText}>
-				<span className={styles.title}>{title}</span>
-				{subtitle ? <span className={styles.subtitle}>{subtitle}</span> : null}
+			<span class={styles.image}>{props.image}</span>
+			<span class={styles.headerText}>
+				<span class={styles.title}>{props.title}</span>
+				{subtitle() ? <span class={styles.subtitle}>{subtitle()}</span> : null}
 			</span>
 		</>
 	);
 }
 
-function TitleLink({
-	to,
-	children,
-}: {
-	to: string;
-	children: React.ReactNode;
-}) {
+function TitleLink(props: { to: string; children: JSX.Element }) {
 	return (
-		<Link to={to} className={styles.titleLink}>
-			{children}
-		</Link>
+		<a href={props.to} class={styles.titleLink}>
+			{props.children}
+		</a>
 	);
 }
 
-function FooterLink({
-	to,
-	icon,
-	children,
-}: {
+function FooterLink(props: {
 	to: string;
-	icon: React.ReactElement<{ "aria-hidden"?: boolean }>;
-	children: React.ReactNode;
+	/** A Lucide icon, `aria-hidden` by default. */
+	icon: JSX.Element;
+	children: JSX.Element;
 }) {
 	return (
-		<Link to={to} className={styles.footerAction}>
-			{React.cloneElement(icon, { "aria-hidden": true })}
-			{children}
-		</Link>
+		<a href={props.to} class={styles.footerAction}>
+			{props.icon}
+			{props.children}
+		</a>
 	);
 }
 
-function EmbedSkeleton({ target }: { target: LinkEmbeds.RemoteTarget }) {
+function EmbedSkeleton(props: { target: LinkEmbeds.RemoteTarget }) {
 	return (
-		<div className={clsx(styles.embed, styles.skeleton)} aria-hidden>
-			<div className={styles.header}>
-				<span className={styles.image} />
-				<span className={styles.headerText}>
-					<span className={styles.title} />
-					<span className={styles.subtitle} />
+		<div class={[styles.embed, styles.skeleton]} aria-hidden="true">
+			<div class={styles.header}>
+				<span class={styles.image} />
+				<span class={styles.headerText}>
+					<span class={styles.title} />
+					<span class={styles.subtitle} />
 				</span>
 			</div>
-			{target.type === "tournamentMatch" ? (
-				<div className={styles.body}>
-					<ul className={styles.scoreboard}>
-						<li className={styles.scoreboardRow} />
-						<li className={styles.scoreboardRow} />
+			{props.target.type === "tournamentMatch" ? (
+				<div class={styles.body}>
+					<ul class={styles.scoreboard}>
+						<li class={styles.scoreboardRow} />
+						<li class={styles.scoreboardRow} />
 					</ul>
 				</div>
 			) : null}
-			<div className={styles.footer}>
-				<span className={styles.footerAction} />
+			<div class={styles.footer}>
+				<span class={styles.footerAction} />
 			</div>
 		</div>
 	);
 }
 
 function statusText(
-	t: ReturnType<typeof useTranslation<["common"]>>["t"],
+	t: TFunction<["common"]>,
 	status: "UPCOMING" | "ONGOING" | "FINISHED",
 ) {
 	switch (status) {
@@ -1236,29 +1235,59 @@ function statusText(
 }
 
 /** `undefined` while loading, `null` when the link gets no card. */
-function useLinkEmbed(target: LinkEmbeds.RemoteTarget) {
-	const url = LinkEmbeds.resourceUrl(target);
-	const fetcher = useFetcher<{ embed: LinkEmbedData | null }>({
-		key: `link-embed:${url}`,
+function useLinkEmbed(
+	target: Accessor<LinkEmbeds.RemoteTarget>,
+): Accessor<LinkEmbedData | null | undefined> {
+	const path = createMemo(() => LinkEmbeds.canonicalPath(target()));
+	const [loaded, setLoaded] = createSignal<{
+		path: string;
+		embed: LinkEmbedData | null;
+	} | null>(null);
+
+	createEffect(path, (currentPath) => {
+		let isCurrent = true;
+		void requestLinkEmbed(currentPath).then((embed) => {
+			if (isCurrent && embed !== undefined) {
+				setLoaded({ path: currentPath, embed });
+			}
+		});
+
+		return () => {
+			isCurrent = false;
+		};
 	});
 
-	React.useEffect(() => {
-		if (fetcher.data) {
-			recentEmbeds.set(url, {
-				embed: fetcher.data.embed,
-				fetchedAt: Date.now(),
-			});
-			return;
-		}
-		if (fetcher.state !== "idle") return;
+	return () => {
+		const current = loaded();
+		return current?.path === path()
+			? current.embed
+			: recentEmbeds.get(path())?.embed;
+	};
+}
 
-		const recent = recentEmbeds.get(url);
-		if (recent && Date.now() - recent.fetchedAt < RECENT_EMBED_FRESH_MS) {
-			return;
-		}
+/** Loads the card data of the path unless it was loaded (or asked for) within {@link RECENT_EMBED_FRESH_MS}, `undefined` when loading failed. */
+function requestLinkEmbed(path: string) {
+	const recent = recentEmbeds.get(path);
+	if (recent && Date.now() - recent.requestedAt < RECENT_EMBED_FRESH_MS) {
+		return recent.request;
+	}
 
-		fetcher.load(url);
-	}, [fetcher, url]);
+	const entry: RecentEmbed = {
+		requestedAt: Date.now(),
+		embed: recent?.embed,
+		request: chatQueries.linkEmbed(path).then(
+			(embed) => {
+				entry.embed = embed;
+				return embed;
+			},
+			(error) => {
+				logger.warn("Loading a link embed failed", error);
+				recentEmbeds.delete(path);
+				return undefined;
+			},
+		),
+	};
+	recentEmbeds.set(path, entry);
 
-	return fetcher.data ? fetcher.data.embed : recentEmbeds.get(url)?.embed;
+	return entry.request;
 }

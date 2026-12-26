@@ -1,23 +1,22 @@
-import * as React from "react";
+import { createSignal, Show } from "solid-js";
 import { describe, expect, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import { render } from "vitest-browser-react";
+import { render } from "~/utils/test-render";
 import { SendouContextMenu, SendouMenu, SendouMenuItem } from "./Menu";
 
-function Menu({ onThird }: { onThird?: () => void }) {
+function Menu(props: { onThird?: () => void }) {
 	return (
 		<>
 			<SendouMenu trigger={<button type="button">Open</button>}>
 				<SendouMenuItem>First</SendouMenuItem>
 				<SendouMenuItem isDisabled>Second</SendouMenuItem>
-				<SendouMenuItem onAction={onThird}>Third</SendouMenuItem>
+				<SendouMenuItem onAction={props.onThird}>Third</SendouMenuItem>
 			</SendouMenu>
 			<button type="button">After</button>
 		</>
 	);
 }
 
-/** Opens the menu and waits for it to show and take focus on the next frame. */
 async function openMenu(screen: Awaited<ReturnType<typeof render>>) {
 	await screen.getByRole("button", { name: "Open" }).click();
 	const menu = screen.getByRole("menu");
@@ -29,7 +28,7 @@ async function openMenu(screen: Awaited<ReturnType<typeof render>>) {
 
 describe("SendouMenu", () => {
 	test("ArrowUp right after opening focuses the last item", async () => {
-		const screen = await render(<Menu />);
+		const screen = await render(() => <Menu />);
 
 		await openMenu(screen);
 		await userEvent.keyboard("{ArrowUp}");
@@ -40,7 +39,7 @@ describe("SendouMenu", () => {
 	});
 
 	test("ArrowDown cycles through the enabled items, skipping disabled ones", async () => {
-		const screen = await render(<Menu />);
+		const screen = await render(() => <Menu />);
 
 		await openMenu(screen);
 
@@ -61,7 +60,7 @@ describe("SendouMenu", () => {
 	});
 
 	test("Home and End jump to the ends", async () => {
-		const screen = await render(<Menu />);
+		const screen = await render(() => <Menu />);
 
 		await openMenu(screen);
 
@@ -77,7 +76,7 @@ describe("SendouMenu", () => {
 	});
 
 	test("Escape closes the menu and returns focus to the trigger", async () => {
-		const screen = await render(<Menu />);
+		const screen = await render(() => <Menu />);
 
 		await openMenu(screen);
 
@@ -91,7 +90,7 @@ describe("SendouMenu", () => {
 	});
 
 	test("tabbing out closes the menu", async () => {
-		const screen = await render(<Menu />);
+		const screen = await render(() => <Menu />);
 
 		await openMenu(screen);
 
@@ -105,7 +104,7 @@ describe("SendouMenu", () => {
 
 	test("Enter on a focused item runs its action and closes the menu", async () => {
 		const onThird = vi.fn();
-		const screen = await render(<Menu onThird={onThird} />);
+		const screen = await render(() => <Menu onThird={onThird} />);
 
 		await openMenu(screen);
 
@@ -117,16 +116,8 @@ describe("SendouMenu", () => {
 	});
 });
 
-function ContextMenu({
-	onPick,
-	fillerCount = 0,
-}: {
-	onPick?: () => void;
-	fillerCount?: number;
-}) {
-	const [point, setPoint] = React.useState<{ x: number; y: number } | null>(
-		null,
-	);
+function ContextMenu(props: { onPick?: () => void; fillerCount?: number }) {
+	const [point, setPoint] = createSignal<{ x: number; y: number } | null>(null);
 
 	return (
 		<>
@@ -134,19 +125,21 @@ function ContextMenu({
 				Open
 			</button>
 			<button type="button">Outside</button>
-			{point ? (
-				<SendouContextMenu
-					clientPoint={point}
-					onClose={() => setPoint(null)}
-					data-testid="context-menu"
-				>
-					<SendouMenuItem onAction={onPick}>Pick</SendouMenuItem>
-					<SendouMenuItem>Other</SendouMenuItem>
-					{Array.from({ length: fillerCount }, (_, index) => (
-						<SendouMenuItem key={index}>{`Filler ${index}`}</SendouMenuItem>
-					))}
-				</SendouContextMenu>
-			) : null}
+			<Show when={point()}>
+				{(clientPoint) => (
+					<SendouContextMenu
+						clientPoint={clientPoint()}
+						onClose={() => setPoint(null)}
+						data-testid="context-menu"
+					>
+						<SendouMenuItem onAction={props.onPick}>Pick</SendouMenuItem>
+						<SendouMenuItem>Other</SendouMenuItem>
+						{Array.from({ length: props.fillerCount ?? 0 }, (_, index) => (
+							<SendouMenuItem>{`Filler ${index}`}</SendouMenuItem>
+						))}
+					</SendouContextMenu>
+				)}
+			</Show>
 		</>
 	);
 }
@@ -160,7 +153,7 @@ async function openContextMenu(screen: Awaited<ReturnType<typeof render>>) {
 
 describe("SendouContextMenu", () => {
 	test("opens at the point with focus inside, arrow keys moving through the items", async () => {
-		const screen = await render(<ContextMenu />);
+		const screen = await render(() => <ContextMenu />);
 
 		const menu = await openContextMenu(screen);
 
@@ -175,7 +168,7 @@ describe("SendouContextMenu", () => {
 
 	test("picking an item runs its action and closes the menu", async () => {
 		const onPick = vi.fn();
-		const screen = await render(<ContextMenu onPick={onPick} />);
+		const screen = await render(() => <ContextMenu onPick={onPick} />);
 
 		await openContextMenu(screen);
 		await screen.getByRole("menuitem", { name: "Pick" }).click();
@@ -185,7 +178,7 @@ describe("SendouContextMenu", () => {
 	});
 
 	test("Escape closes the menu", async () => {
-		const screen = await render(<ContextMenu />);
+		const screen = await render(() => <ContextMenu />);
 
 		await openContextMenu(screen);
 		await userEvent.keyboard("{Escape}");
@@ -194,7 +187,7 @@ describe("SendouContextMenu", () => {
 	});
 
 	test("a press outside closes the menu", async () => {
-		const screen = await render(<ContextMenu />);
+		const screen = await render(() => <ContextMenu />);
 
 		await openContextMenu(screen);
 		await screen.getByRole("button", { name: "Outside" }).click();
@@ -203,7 +196,7 @@ describe("SendouContextMenu", () => {
 	});
 
 	test("scrolls inside the viewport when its items don't fit", async () => {
-		const screen = await render(<ContextMenu fillerCount={100} />);
+		const screen = await render(() => <ContextMenu fillerCount={100} />);
 
 		await openContextMenu(screen);
 

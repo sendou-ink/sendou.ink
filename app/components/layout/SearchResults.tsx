@@ -1,8 +1,7 @@
 /** Result list chrome (list box, items, empty state) shared by the global search and its weapon sub-view. */
 
-import clsx from "clsx";
-import * as React from "react";
-import { Link } from "react-router";
+import type { JSX } from "@solidjs/web";
+import { children, createContext, onSettled, useContext } from "solid-js";
 import { Spinner } from "~/components/elements/Spinner";
 import {
 	type FocusMove,
@@ -11,28 +10,17 @@ import {
 } from "~/utils/roving-focus";
 import styles from "./SearchResults.module.css";
 
-const ListBoxContext = React.createContext<{
+const ListBoxContext = createContext<{
 	onAction?: (key: string) => void;
-	pendingKey?: string | null;
+	pendingKey?: () => string | null | undefined;
 }>({});
 
-export function SearchResultsListBox({
-	className,
-	ref,
-	children,
-	onAction,
-	renderEmptyState,
-	autoFocus,
-	"aria-label": ariaLabel,
-	selectionMode,
-	onArrowUpFromFirst,
-	pendingKey,
-}: {
-	className?: string;
-	ref?: React.Ref<HTMLDivElement>;
-	children: React.ReactNode;
+export function SearchResultsListBox(props: {
+	class?: string;
+	ref?: (element: HTMLDivElement) => void;
+	children: JSX.Element;
 	onAction?: (key: string) => void;
-	renderEmptyState?: () => React.ReactNode;
+	renderEmptyState?: () => JSX.Element;
 	/** Move focus to the first option when the list mounts. */
 	autoFocus?: "first";
 	"aria-label"?: string;
@@ -42,11 +30,10 @@ export function SearchResultsListBox({
 	/** The option whose page is loading, it shows a spinner. */
 	pendingKey?: string | null;
 }) {
-	const localRef = React.useRef<HTMLDivElement | null>(null);
+	let element!: HTMLDivElement;
 
 	const options = () => [
-		...(localRef.current?.querySelectorAll<HTMLElement>('[role="option"]') ??
-			[]),
+		...element.querySelectorAll<HTMLElement>('[role="option"]'),
 	];
 
 	const moveFocus = (move: FocusMove) => {
@@ -54,8 +41,8 @@ export function SearchResultsListBox({
 		if (elements.length === 0) return;
 
 		const activeIndex = elements.indexOf(document.activeElement as HTMLElement);
-		if (move === "previous" && activeIndex === 0 && onArrowUpFromFirst) {
-			onArrowUpFromFirst();
+		if (move === "previous" && activeIndex === 0 && props.onArrowUpFromFirst) {
+			props.onArrowUpFromFirst();
 			return;
 		}
 		elements[
@@ -63,37 +50,35 @@ export function SearchResultsListBox({
 		].focus();
 	};
 
-	const onKeyDown = (event: React.KeyboardEvent) => {
+	const onKeyDown = (event: KeyboardEvent) => {
 		const move = focusMoveForKey(event.key);
 		if (!move) return;
 		event.preventDefault();
 		moveFocus(move);
 	};
 
-	const isEmpty = React.Children.count(children) === 0;
+	onSettled(() => {
+		if (props.autoFocus !== "first") return;
+		// a tap keeps the focus in the search field, and with it the phone's keyboard
+		if (isTextFieldFocused()) return;
+
+		// the parent dialog isn't open yet when the list mounts, so a plain focus would scroll the page to it
+		element
+			.querySelector<HTMLElement>('[role="option"]')
+			?.focus({ preventScroll: true });
+	});
 
 	return (
 		<div
-			ref={(element) => {
-				localRef.current = element;
-				if (typeof ref === "function") {
-					ref(element);
-				} else if (ref) {
-					ref.current = element;
-				}
-				// a tap keeps the focus in the search field, and with it the phone's keyboard
-				if (element && autoFocus === "first" && !isTextFieldFocused()) {
-					// the parent dialog isn't open yet when this ref attaches, so a plain focus would scroll the page to it
-					element
-						.querySelector<HTMLElement>('[role="option"]')
-						?.focus({ preventScroll: true });
-				}
+			ref={(el) => {
+				element = el;
+				props.ref?.(el);
 			}}
 			role="listbox"
-			aria-label={ariaLabel}
-			data-selection-mode={selectionMode}
-			tabIndex={0}
-			className={clsx(styles.listBox, className)}
+			aria-label={props["aria-label"]}
+			data-selection-mode={props.selectionMode}
+			tabindex={0}
+			class={[styles.listBox, props.class]}
 			onKeyDown={onKeyDown}
 			onFocus={(event) => {
 				if (event.target === event.currentTarget) {
@@ -101,89 +86,107 @@ export function SearchResultsListBox({
 				}
 			}}
 		>
-			<ListBoxContext value={{ onAction, pendingKey }}>
-				{isEmpty ? renderEmptyState?.() : children}
+			<ListBoxContext
+				value={{
+					onAction: (key: string) => props.onAction?.(key),
+					pendingKey: () => props.pendingKey,
+				}}
+			>
+				<ListBoxItems renderEmptyState={props.renderEmptyState}>
+					{props.children}
+				</ListBoxItems>
 			</ListBoxContext>
 		</div>
 	);
 }
 
-export function SearchResultsEmptyState({
-	children,
-}: {
-	children: React.ReactNode;
+// resolves the items inside the context so they can reach `onAction`
+function ListBoxItems(props: {
+	children: JSX.Element;
+	renderEmptyState?: () => JSX.Element;
 }) {
-	return <div className={styles.emptyState}>{children}</div>;
+	const items = children(() => props.children);
+
+	return (
+		<>{items.toArray().length === 0 ? props.renderEmptyState?.() : items()}</>
+	);
 }
 
-export function SearchResultsItem({
-	id,
-	href,
-	textValue,
-	children,
-}: {
+export function SearchResultsEmptyState(props: { children: JSX.Element }) {
+	return <div class={styles.emptyState}>{props.children}</div>;
+}
+
+export function SearchResultsItem(props: {
 	id: string;
 	href?: string;
 	textValue?: string;
-	children: React.ReactNode;
+	children: JSX.Element;
 }) {
-	const { onAction, pendingKey } = React.use(ListBoxContext);
-	const isPending = pendingKey === id;
+	const listBox = useContext(ListBoxContext);
 
-	const sharedProps = {
-		role: "option",
-		tabIndex: -1,
-		className: styles.listBoxItem,
-		"aria-label": textValue,
-		"aria-busy": isPending || undefined,
-		onClick: () => onAction?.(id),
-		// keeps the focus in the search field, so a phone's keyboard stays up while the picked page loads
-		onMouseDown: (event: React.MouseEvent) => event.preventDefault(),
-		onKeyDown: href
-			? undefined
-			: (event: React.KeyboardEvent) => {
-					if (event.key === "Enter" || event.key === " ") {
-						event.preventDefault();
-						onAction?.(id);
-					}
-				},
-	};
+	const onClick = () => listBox.onAction?.(props.id);
+	const isPending = () => listBox.pendingKey?.() === props.id;
 
-	const content = (
+	const content = () => (
 		<>
-			{children}
-			{isPending ? <Spinner className={styles.pendingSpinner} /> : null}
+			{props.children}
+			{isPending() ? <Spinner class={styles.pendingSpinner} /> : null}
 		</>
 	);
 
-	if (href) {
-		return (
-			<Link to={href} {...sharedProps}>
-				{content}
-			</Link>
-		);
-	}
-
-	return <div {...sharedProps}>{content}</div>;
+	return (
+		<>
+			{props.href ? (
+				<a
+					href={props.href}
+					role="option"
+					tabindex={-1}
+					class={styles.listBoxItem}
+					aria-label={props.textValue}
+					aria-busy={isPending() ? "true" : undefined}
+					onClick={onClick}
+					onMouseDown={keepFocusInSearchField}
+				>
+					{content()}
+				</a>
+			) : (
+				// biome-ignore lint/a11y/useFocusableInteractive: focusable through `tabindex`, which the rule does not read in lowercase
+				<div
+					role="option"
+					tabindex={-1}
+					class={styles.listBoxItem}
+					aria-label={props.textValue}
+					aria-busy={isPending() ? "true" : undefined}
+					onClick={onClick}
+					onMouseDown={keepFocusInSearchField}
+					onKeyDown={(event) => {
+						if (event.key === "Enter" || event.key === " ") {
+							event.preventDefault();
+							listBox.onAction?.(props.id);
+						}
+					}}
+				>
+					{content()}
+				</div>
+			)}
+		</>
+	);
 }
 
 /** the icon + texts row inside one result */
-export function SearchResultsItemRow({
-	children,
-}: {
-	children: React.ReactNode;
-}) {
-	return <div className={styles.resultItem}>{children}</div>;
+export function SearchResultsItemRow(props: { children: JSX.Element }) {
+	return <div class={styles.resultItem}>{props.children}</div>;
 }
 
-export function SearchResultsItemName({
-	children,
-}: {
-	children: React.ReactNode;
-}) {
-	return <span className="truncate">{children}</span>;
+export function SearchResultsItemName(props: { children: JSX.Element }) {
+	return <span class="truncate">{props.children}</span>;
 }
 
 function isTextFieldFocused() {
 	return document.activeElement instanceof HTMLInputElement;
+}
+
+// keeps the focus in the search field, so a phone's keyboard stays up while the picked page loads
+function keepFocusInSearchField(event: MouseEvent) {
+	event.preventDefault();
 }

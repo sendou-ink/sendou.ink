@@ -1,19 +1,23 @@
+import { type Accessor, createMemo } from "solid-js";
 import { useLivePresences } from "~/features/presence/presence-hooks";
 import type { PresenceStatus } from "~/features/presence/presence-types";
 
 /**
- * The friends put in `order` with their live status, the one the loader saw until the client knows it, so the list
- * reorders as statuses change.
+ * The friends `friends()` returns put in `order` with their live status, the one the query saw until the client
+ * knows it, so the list reorders as statuses change. An accessor of fresh objects: render it with
+ * `<For keyed={(friend) => friend.id}>`.
  */
 export function useLiveFriendOrder<
 	T extends { id: number; presence: PresenceStatus },
->(friends: T[], order: (friends: T[]) => T[]) {
-	const statuses = useLivePresences(friends.map((friend) => friend.id));
+>(friends: Accessor<T[]>, order: (friends: T[]) => T[]): Accessor<T[]> {
+	const statuses = useLivePresences(() => friends().map((friend) => friend.id));
 
-	return order(
-		friends.map((friend) => ({
-			...friend,
-			presence: statuses.get(friend.id) ?? friend.presence,
-		})),
+	return createMemo(() =>
+		order(
+			friends().map((friend) => ({
+				...friend,
+				presence: statuses().get(friend.id) ?? friend.presence,
+			})),
+		),
 	);
 }

@@ -1,12 +1,19 @@
-import clsx from "clsx";
-import { QRCodeSVG } from "qrcode.react";
-import * as React from "react";
+import { dynamic, type JSX } from "@solidjs/web";
+import {
+	type Accessor,
+	children,
+	createContext,
+	For,
+	Show,
+	useContext,
+} from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { Flag } from "~/components/Flag";
 import { SpecialWeaponImage, WeaponImage } from "~/components/Image";
 import { LocaleTime } from "~/components/LocaleTime";
 import { LocaleTimeRange } from "~/components/LocaleTimeRange";
 import { Placement } from "~/components/Placement";
+import { QRCodeSVG } from "~/components/QRCodeSVG";
 import { weaponKits } from "~/features/build-analyzer/data/weapon-kits";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import styles from "./Graphic.module.css";
@@ -26,8 +33,10 @@ const QR_CODE_SIZE_BREAKPOINTS = [
 
 const QR_CODE_SIZE_MAX = 144;
 
-/** URL the QR code links to, provided by `ImageExportDialog` (null = no QR code) */
-export const GraphicQrCodeContext = React.createContext<string | null>(null);
+/** URL the QR code links to, provided by `ImageExportDialog` (null = no QR code); an accessor since it follows the dialog's settings */
+export const GraphicQrCodeContext = createContext<Accessor<string | null>>(
+	() => null,
+);
 
 export interface GraphicPlayer {
 	name: string;
@@ -42,273 +51,249 @@ export interface GraphicTeam {
 	weapons: MainWeaponId[];
 }
 
-export function GraphicContainer({
-	children,
-	width,
-	className,
-}: {
-	children: React.ReactNode;
+export function GraphicContainer(props: {
+	children: JSX.Element;
 	width?: number;
 	/** Overrides the container's own styles (e.g. its padding or background) */
-	className?: string;
+	class?: string;
 }) {
-	const qrCodeUrl = React.useContext(GraphicQrCodeContext);
+	const qrCodeUrl = useContext(GraphicQrCodeContext);
 
 	return (
 		<div
-			className={clsx(styles.container, className)}
-			style={width ? { width } : undefined}
+			class={[styles.container, props.class]}
+			style={props.width ? { width: `${props.width}px` } : undefined}
 		>
-			{children}
-			{qrCodeUrl ? (
-				<div className={styles.qrCodeRow}>
-					<div className={styles.qrCode}>
-						<QRCodeSVG value={qrCodeUrl} size={qrCodeSize(qrCodeUrl)} />
+			{props.children}
+			<Show when={qrCodeUrl()}>
+				{(url) => (
+					<div class={styles.qrCodeRow}>
+						<div class={styles.qrCode}>
+							<QRCodeSVG value={url()} size={qrCodeSize(url())} />
+						</div>
 					</div>
-				</div>
-			) : null}
+				)}
+			</Show>
 		</div>
 	);
 }
 
-export function GraphicHeader({
-	avatarUrl,
-	identiconInput,
-	leading,
-	titleRow,
-	subtitle,
-	trailing,
-	alignTrailingWithTitle = false,
-}: {
-	titleRow: React.ReactNode;
-	subtitle: React.ReactNode;
-	trailing?: React.ReactNode;
+type GraphicHeaderProps = {
+	titleRow: JSX.Element;
+	subtitle: JSX.Element;
+	trailing?: JSX.Element;
 	/** Align the trailing content with the title instead of the title + subtitle block */
 	alignTrailingWithTitle?: boolean;
 } & (
 	| { avatarUrl?: string; identiconInput: string; leading?: never }
-	| { leading: React.ReactNode; avatarUrl?: never; identiconInput?: never }
-)) {
-	const trailingContent = trailing ? (
-		<div className={styles.headerTrailing}>{trailing}</div>
-	) : null;
+	| { leading: JSX.Element; avatarUrl?: never; identiconInput?: never }
+);
+
+export function GraphicHeader(props: GraphicHeaderProps) {
+	const trailing = children(() => props.trailing);
+	const trailingContent = () =>
+		trailing() ? <div class={styles.headerTrailing}>{trailing()}</div> : null;
 
 	return (
-		<header className={styles.header}>
-			{leading ?? (
+		<header class={styles.header}>
+			{props.leading ?? (
 				<Avatar
-					url={avatarUrl}
-					identiconInput={identiconInput ?? ""}
+					url={props.avatarUrl}
+					identiconInput={props.identiconInput ?? ""}
 					size="sm"
 					alt=""
 				/>
 			)}
-			<div className={styles.headerText}>
-				<div className={styles.headerTitleRow}>
-					{titleRow}
-					{alignTrailingWithTitle ? trailingContent : null}
+			<div class={styles.headerText}>
+				<div class={styles.headerTitleRow}>
+					{props.titleRow}
+					{props.alignTrailingWithTitle ? trailingContent() : null}
 				</div>
-				{subtitle}
+				{props.subtitle}
 			</div>
-			{alignTrailingWithTitle ? null : trailingContent}
+			{props.alignTrailingWithTitle ? null : trailingContent()}
 		</header>
 	);
 }
 
-export function GraphicTitle({ children }: { children: React.ReactNode }) {
-	return (
-		<span className={clsx(styles.headerTitle, "truncate")}>{children}</span>
-	);
+export function GraphicTitle(props: { children: JSX.Element }) {
+	return <span class={[styles.headerTitle, "truncate"]}>{props.children}</span>;
 }
 
-export function GraphicDateSubtitle({ date }: { date: number | Date }) {
+export function GraphicDateSubtitle(props: { date: number | Date }) {
 	return (
 		<LocaleTime
-			date={date}
+			date={props.date}
 			options={GRAPHIC_DATE_FORMAT_OPTIONS}
-			className={styles.headerSubtitle}
+			class={styles.headerSubtitle}
 		/>
 	);
 }
 
-export function GraphicDateRangeSubtitle({
-	from,
-	to,
-}: {
+export function GraphicDateRangeSubtitle(props: {
 	from: number | Date;
 	to: number | Date;
 }) {
 	return (
 		<LocaleTimeRange
-			from={from}
-			to={to}
+			from={props.from}
+			to={props.to}
 			options={GRAPHIC_DATE_FORMAT_OPTIONS}
-			className={styles.headerSubtitle}
+			class={styles.headerSubtitle}
 		/>
 	);
 }
 
-export function GraphicBoxLabel({
-	className,
-	children,
-}: {
-	className?: string;
-	children: React.ReactNode;
+export function GraphicBoxLabel(props: {
+	class?: string;
+	children: JSX.Element;
 }) {
-	return <div className={clsx(styles.boxLabel, className)}>{children}</div>;
+	return <div class={[styles.boxLabel, props.class]}>{props.children}</div>;
 }
 
-export function GraphicTeamsList({ children }: { children: React.ReactNode }) {
-	return <ol className={styles.teamsList}>{children}</ol>;
+export function GraphicTeamsList(props: { children: JSX.Element }) {
+	return <ol class={styles.teamsList}>{props.children}</ol>;
 }
 
-export function GraphicTeamRow({
-	team,
-	leading,
-	highlighted = false,
-	className,
-	as: Element = "li",
-}: {
+export function GraphicTeamRow(props: {
 	team: GraphicTeam;
-	leading?: React.ReactNode;
+	leading?: JSX.Element;
 	highlighted?: boolean;
-	className?: string;
+	class?: string;
 	as?: "li" | "div";
 }) {
+	const Root = dynamic(() => props.as ?? "li");
+
 	return (
-		<Element
-			className={clsx(styles.teamRow, className, {
-				[styles.teamRowFirst]: highlighted,
-			})}
+		<Root
+			class={[
+				styles.teamRow,
+				props.class,
+				{ [styles.teamRowFirst]: props.highlighted },
+			]}
 		>
-			{leading}
-			<div className={styles.avatarCell}>
+			{props.leading}
+			<div class={styles.avatarCell}>
 				<Avatar
-					url={team.logoUrl}
-					identiconInput={team.name}
+					url={props.team.logoUrl}
+					identiconInput={props.team.name}
 					size="sm"
 					alt=""
 				/>
-				{typeof team.seed === "number" ? (
-					<div className={styles.teamSeed}>#{team.seed}</div>
-				) : null}
+				<Show when={typeof props.team.seed === "number"}>
+					<div class={styles.teamSeed}>#{props.team.seed}</div>
+				</Show>
 			</div>
-			<div className={styles.teamInfo}>
-				<div className={clsx(styles.teamName, "truncate")}>{team.name}</div>
-				<div className={styles.playersList}>
-					{team.players.map((player) => (
-						<GraphicPlayerChip key={player.name} player={player} />
-					))}
+			<div class={styles.teamInfo}>
+				<div class={[styles.teamName, "truncate"]}>{props.team.name}</div>
+				<div class={styles.playersList}>
+					<For each={props.team.players} keyed={false}>
+						{(player) => <GraphicPlayerChip player={player()} />}
+					</For>
 				</div>
 			</div>
-			{team.weapons.length > 0 ? (
-				<div className={styles.weapons}>
-					{team.weapons.map((weaponSplId, index) => (
-						<div key={`${weaponSplId}-${index}`} className={styles.weaponKit}>
-							<WeaponImage
-								weaponSplId={weaponSplId}
-								variant="badge"
-								size={38}
-							/>
-							<SpecialWeaponImage
-								specialWeaponId={weaponKits[weaponSplId].specialWeaponId}
-								size={24}
-							/>
-						</div>
-					))}
+			<Show when={props.team.weapons.length > 0}>
+				<div class={styles.weapons}>
+					<For each={props.team.weapons} keyed={false}>
+						{(weaponSplId) => (
+							<div class={styles.weaponKit}>
+								<WeaponImage
+									weaponSplId={weaponSplId()}
+									variant="badge"
+									size={38}
+								/>
+								<SpecialWeaponImage
+									specialWeaponId={weaponKits[weaponSplId()].specialWeaponId}
+									size={24}
+								/>
+							</div>
+						)}
+					</For>
 				</div>
-			) : null}
-		</Element>
+			</Show>
+		</Root>
 	);
 }
 
 /** Must stay a `span`: the export freezes block widths and would clip the content-sized name. */
-export function GraphicPlayerChip({ player }: { player: GraphicPlayer }) {
+export function GraphicPlayerChip(props: { player: GraphicPlayer }) {
 	return (
-		<span className={styles.player}>
-			{player.countryCode ? (
-				<Flag countryCode={player.countryCode} tiny />
-			) : null}
-			<span className={styles.playerName}>{player.name}</span>
+		<span class={styles.player}>
+			<Show when={props.player.countryCode}>
+				{(countryCode) => <Flag countryCode={countryCode()} tiny />}
+			</Show>
+			<span class={styles.playerName}>{props.player.name}</span>
 		</span>
 	);
 }
 
-export function GraphicPlacementCell({ placement }: { placement: number }) {
+export function GraphicPlacementCell(props: { placement: number }) {
 	return (
-		<div className={clsx(styles.placement, placementAccentClass(placement))}>
-			<Placement placement={placement} textOnly />
+		<div class={[styles.placement, placementAccentClass(props.placement)]}>
+			<Placement placement={props.placement} textOnly />
 		</div>
 	);
 }
 
-export function GraphicStatsRow({ children }: { children: React.ReactNode }) {
-	return <div className={styles.statsRow}>{children}</div>;
+export function GraphicStatsRow(props: { children: JSX.Element }) {
+	return <div class={styles.statsRow}>{props.children}</div>;
 }
 
-export function GraphicStat({
-	label,
-	children,
-}: {
-	label: string;
-	children: React.ReactNode;
-}) {
+export function GraphicStat(props: { label: string; children: JSX.Element }) {
 	return (
-		<div className={styles.stat}>
-			<div className={styles.boxLabel}>{label}</div>
-			<div className={styles.statValue}>{children}</div>
+		<div class={styles.stat}>
+			<div class={styles.boxLabel}>{props.label}</div>
+			<div class={styles.statValue}>{props.children}</div>
 		</div>
 	);
 }
 
-export function GraphicWonLost({ won, lost }: { won: number; lost: number }) {
+export function GraphicWonLost(props: { won: number; lost: number }) {
 	return (
 		<>
-			<span className={styles.statWin}>{won}</span>
-			<span className={styles.statSeparator}>-</span>
-			<span className={styles.statLoss}>{lost}</span>
+			<span class={styles.statWin}>{props.won}</span>
+			<span class={styles.statSeparator}>-</span>
+			<span class={styles.statLoss}>{props.lost}</span>
 		</>
 	);
 }
 
-export function GraphicScore({
-	ownScore,
-	opponentScore,
-}: {
+export function GraphicScore(props: {
 	ownScore: number;
 	opponentScore: number;
 }) {
 	return (
 		<div
-			className={clsx(
+			class={[
 				styles.score,
-				ownScore > opponentScore ? styles.scoreWin : styles.scoreLoss,
-			)}
+				props.ownScore > props.opponentScore
+					? styles.scoreWin
+					: styles.scoreLoss,
+			]}
 		>
-			{ownScore}-{opponentScore}
+			{props.ownScore}-{props.opponentScore}
 		</div>
 	);
 }
 
-export function GraphicSectionDivider({
-	children,
-	as: Element = "div",
-}: {
-	children: React.ReactNode;
+export function GraphicSectionDivider(props: {
+	children: JSX.Element;
 	as?: "div" | "li";
 }) {
-	return <Element className={styles.sectionDivider}>{children}</Element>;
+	const Root = dynamic(() => props.as ?? "div");
+
+	return <Root class={styles.sectionDivider}>{props.children}</Root>;
 }
 
-export function GraphicFooter({ children }: { children: React.ReactNode }) {
-	return <footer className={styles.footer}>{children}</footer>;
+export function GraphicFooter(props: { children: JSX.Element }) {
+	return <footer class={styles.footer}>{props.children}</footer>;
 }
 
-export function GraphicSiteUrl({ path }: { path: string }) {
+export function GraphicSiteUrl(props: { path: string }) {
 	return (
 		<div>
-			sendou<span className={styles.footerAccent}>.ink</span>
-			{path}
+			sendou<span class={styles.footerAccent}>.ink</span>
+			{props.path}
 		</div>
 	);
 }

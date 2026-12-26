@@ -1,40 +1,42 @@
-import { useTranslation } from "react-i18next";
-import { useLoaderData } from "react-router";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouDialog } from "~/components/elements/Dialog";
 import { MatchPageHeader } from "~/components/match-page/MatchPageHeader";
 import { SendouForm } from "~/form/SendouForm";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasPermission } from "~/modules/permissions/hooks";
 import { databaseTimestampToDate } from "~/utils/dates";
+import * as mutations from "../api/scrim-match-mutations";
 import * as Scrim from "../core/Scrim";
-import type { loader } from "../loaders/scrims.$id.server";
+import { useScrimMapByMap, useScrimMatch } from "../scrims-hooks";
 import { cancelScrimFormSchema } from "../scrims-schemas";
 
 export function ScrimMatchHeader() {
 	const { t } = useTranslation(["common", "scrims"]);
-	const data = useLoaderData<typeof loader>();
+	const scrim = useScrimMatch();
+	const mapByMap = useScrimMapByMap();
 
-	const allowedToCancel = useHasPermission(data.post, "CANCEL");
-	const isCanceled = Boolean(data.post.canceled);
-	const canCancel =
-		allowedToCancel &&
-		!isCanceled &&
-		databaseTimestampToDate(data.post.startsAt) > new Date();
+	const allowedToCancel = useHasPermission(() => scrim().post, "CANCEL");
+	const canCancel = () =>
+		allowedToCancel() &&
+		!scrim().post.canceled &&
+		databaseTimestampToDate(scrim().post.startsAt) > new Date();
 
-	const acceptedRequest = data.post.requests.find((r) => r.isAccepted);
-	const viewerSide = data.mapByMap.viewerSide;
-	const opponentSide =
-		viewerSide === "ALPHA"
+	const opponentSide = () => {
+		const acceptedRequest = scrim().post.requests.find((r) => r.isAccepted);
+		const viewerSide = mapByMap().viewerSide;
+
+		return viewerSide === "ALPHA"
 			? acceptedRequest
 			: viewerSide === "BRAVO"
-				? data.post
+				? scrim().post
 				: acceptedRequest;
+	};
 
 	return (
 		<MatchPageHeader
 			subtitle={t("scrims:page.scheduledScrim")}
 			topRight={
-				canCancel ? (
+				canCancel() ? (
 					<SendouDialog
 						trigger={
 							<SendouButton size="small" variant="minimal-destructive">
@@ -44,24 +46,26 @@ export function ScrimMatchHeader() {
 						heading={t("scrims:cancelModal.scrim.title")}
 						showCloseButton
 					>
-						<CancelScrimForm />
+						<CancelScrimForm scrimPostId={scrim().post.id} />
 					</SendouDialog>
 				) : undefined
 			}
 		>
-			{opponentSide
+			{opponentSide()
 				? t("scrims:page.vs", {
-						opponent: Scrim.sideDisplayName(opponentSide),
+						opponent: Scrim.sideDisplayName(opponentSide()!),
 					})
 				: null}
 		</MatchPageHeader>
 	);
 }
 
-function CancelScrimForm() {
+function CancelScrimForm(props: { scrimPostId: number }) {
 	return (
 		<SendouForm
 			schema={cancelScrimFormSchema}
+			mutation={mutations.cancelScrim}
+			defaultValues={{ scrimPostId: props.scrimPostId }}
 			submitButtonTestId="cancel-scrim-submit"
 		>
 			{({ FormField }) => <FormField name="reason" />}

@@ -1,7 +1,7 @@
-import { Map as MapIcon, SquareDashed } from "lucide-react";
-import { useTranslation } from "react-i18next";
 import { SendouPopover } from "~/components/elements/Popover";
 import { Image, ModeImage, StageImage } from "~/components/Image";
+import { Map as MapIcon, SquareDashed } from "~/components/icons/lucide";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { modesShort } from "~/modules/in-game-lists/modes";
 import { stageIds } from "~/modules/in-game-lists/stage-ids";
 import type { StageId } from "~/modules/in-game-lists/types";
@@ -16,63 +16,61 @@ import styles from "./StagePicker.module.css";
  * closes it, picking only a mode leaves it open. The layouts of a stage that changes during a game
  * (e.g. Mahi-Mahi Resort's water level) are gone through with the action bar's next phase button.
  */
-export function StagePicker({
-	editor,
-	map,
-	isOpen,
-	onOpenChange,
-}: {
+export function StagePicker(props: {
 	editor: PlanEditor;
-	/** The map of the tab shown. */
 	map: PlanChrome.MapShown;
 	isOpen: boolean;
 	onOpenChange: (isOpen: boolean) => void;
 }) {
 	const { t } = useTranslation(["plans", "common", "game-misc"]);
-	const { mode } = map;
+	const mode = () => props.map.mode;
 
 	const pickStage = (stageId: StageId | null) => {
-		editor.apply(PlanCommands.switchMap(editor.getDocument(), { stageId }));
-		onOpenChange(false);
+		props.editor.apply(
+			PlanCommands.switchMap(props.editor.getDocument(), { stageId }),
+		);
+		props.onOpenChange(false);
 	};
 
 	return (
 		<SendouPopover
-			isOpen={isOpen}
-			onOpenChange={onOpenChange}
+			isOpen={props.isOpen}
+			onOpenChange={props.onOpenChange}
 			placement="bottom end"
 			popoverClassName={styles.popover}
 			trigger={
 				<button
 					type="button"
-					className={styles.trigger}
+					class={styles.trigger}
 					aria-label={t("plans:changeMap")}
 					data-testid="plan-stage-picker-button"
 				>
-					{map.stageId !== null ? (
-						<StageImage stageId={map.stageId} width={64} />
+					{props.map.stageId !== null ? (
+						<StageImage stageId={props.map.stageId} width={64} />
 					) : (
-						<span className={styles.triggerPlaceholder}>
+						<span class={styles.triggerPlaceholder}>
 							<MapIcon />
 						</span>
 					)}
-					<ModeImage mode={mode} size={20} className={styles.triggerMode} />
+					<ModeImage mode={mode()} size={20} class={styles.triggerMode} />
 				</button>
 			}
 		>
-			<div className={styles.picker}>
-				<div className={styles.header}>
-					<div className={styles.segments}>
+			<div class={styles.picker}>
+				<div class={styles.header}>
+					<div class={styles.segments}>
 						{modesShort.map((optionMode) => (
 							<button
-								key={optionMode}
 								type="button"
-								className={styles.segment}
+								class={styles.segment}
 								title={t(`game-misc:MODE_LONG_${optionMode}`)}
-								aria-pressed={optionMode === mode}
+								aria-pressed={optionMode === mode() ? "true" : "false"}
 								onClick={() =>
-									editor.apply(
-										PlanCommands.switchMode(editor.getDocument(), optionMode),
+									props.editor.apply(
+										PlanCommands.switchMode(
+											props.editor.getDocument(),
+											optionMode,
+										),
 									)
 								}
 								data-testid={`plan-mode-${optionMode}`}
@@ -81,9 +79,9 @@ export function StagePicker({
 									path={modeImageUrl(optionMode)}
 									alt=""
 									size={20}
-									className={styles.segmentIcon}
+									class={styles.segmentIcon}
 								/>
-								<span className={styles.modeName}>
+								<span class={styles.modeName}>
 									{t(`game-misc:MODE_LONG_${optionMode}`)}
 								</span>
 							</button>
@@ -91,33 +89,32 @@ export function StagePicker({
 					</div>
 					<button
 						type="button"
-						className={styles.blank}
+						class={styles.blank}
 						title={t("plans:blankMap")}
-						aria-pressed={map.stageId === null}
+						aria-pressed={props.map.stageId === null ? "true" : "false"}
 						onClick={() => pickStage(null)}
 						data-testid="plan-stage-blank"
 					>
 						<SquareDashed />
-						<span className={styles.blankLabel}>{t("plans:blankMap")}</span>
+						<span class={styles.blankLabel}>{t("plans:blankMap")}</span>
 					</button>
 				</div>
-				<div className={styles.stages}>
+				<div class={styles.stages}>
 					{stageIds.map((stageId) => (
 						<button
-							key={stageId}
 							type="button"
-							className={styles.stage}
-							aria-pressed={stageId === map.stageId}
+							class={styles.stage}
+							aria-pressed={stageId === props.map.stageId ? "true" : "false"}
 							onClick={() => pickStage(stageId)}
 							data-testid={`plan-stage-${stageId}`}
 						>
 							<StageImage
 								stageId={stageId}
 								width={144}
-								className={styles.stageImage}
+								class={styles.stageImage}
 								containerClassName={styles.stageImageContainer}
 							/>
-							<span className={styles.stageName}>
+							<span class={styles.stageName}>
 								{t(`game-misc:STAGE_${stageId}`)}
 							</span>
 						</button>

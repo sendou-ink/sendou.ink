@@ -5,8 +5,7 @@
  * it must be right.
  */
 import { millisecondsInDay } from "date-fns/constants";
-import { Bug, Camera, Settings } from "lucide-react";
-import { Link } from "react-router";
+import { For } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import {
 	SendouChipRadio,
@@ -14,6 +13,7 @@ import {
 } from "~/components/elements/ChipRadio";
 import { SendouPopover } from "~/components/elements/Popover";
 import { SendouSwitch } from "~/components/elements/Switch";
+import { Bug, Camera, Settings } from "~/components/icons/lucide";
 import { useSearchParam } from "~/modules/search-params/hooks";
 import { SCANNER_PAGE } from "~/utils/urls";
 import { MAX_SESSIONS, SESSION_MAX_AGE_MS } from "../core/sessions";
@@ -27,28 +27,26 @@ import {
 	CLIP_MIN_KILLS_OPTIONS,
 	canPlaySourceAudio,
 	updateSettings,
-	useScannerSettings,
 } from "./settings";
 import { isLoggedIn } from "./upload";
 import { useDebug } from "./use-debug";
+import { useScannerSettings } from "./useScannerSettings";
 
 /** a step of one frame-ish: fine enough to tune by ear, coarse enough to reach a second in a few clicks */
 const AUDIO_OFFSET_STEP_MS = 25;
 
-export function SettingsPopover({
-	onSaveFrame,
-}: {
+export function SettingsPopover(props: {
 	/** set while capturing: downloads the current live frame */
 	onSaveFrame?: () => void;
 }) {
 	const settings = useScannerSettings();
-	const loggedIn = isLoggedIn();
+	const loggedIn = () => isLoggedIn();
 	const debug = useDebug();
 	const [, setDebugParam] = useSearchParam(scannerSearchParams, "debug");
 	const showDevLinks = process.env.NODE_ENV === "development";
-	const showSaveFrame = debug && onSaveFrame !== undefined;
+	const showSaveFrame = () => debug() && props.onSaveFrame !== undefined;
 	const gpuSupported = "gpu" in navigator;
-	const sourceAudioPlayable = canPlaySourceAudio(settings.audioSource);
+	const sourceAudioPlayable = () => canPlaySourceAudio(settings().audioSource);
 
 	return (
 		<SendouPopover
@@ -65,52 +63,49 @@ export function SettingsPopover({
 			popoverClassName={styles.popover}
 			placement="bottom end"
 		>
-			<div className={styles.settings}>
-				<section className={styles.section}>
+			<div class={styles.settings}>
+				<section class={styles.section}>
 					<SendouSwitch
 						size="small"
-						isSelected={settings.upload}
-						isDisabled={!loggedIn}
+						isSelected={settings().upload}
+						isDisabled={!loggedIn()}
 						onChange={(upload) => updateSettings({ upload })}
 					>
-						{loggedIn
+						{loggedIn()
 							? "Upload results to sendou.ink"
 							: "Upload results to sendou.ink (log in first)"}
 					</SendouSwitch>
 					<SendouSwitch
 						size="small"
-						isSelected={settings.saveClips}
+						isSelected={settings().saveClips}
 						onChange={(saveClips) => updateSettings({ saveClips })}
 					>
 						Save clips
 					</SendouSwitch>
 					<SendouSwitch
 						size="small"
-						isSelected={sourceAudioPlayable && settings.playSourceAudio}
-						isDisabled={!sourceAudioPlayable}
+						isSelected={sourceAudioPlayable() && settings().playSourceAudio}
+						isDisabled={!sourceAudioPlayable()}
 						onChange={(playSourceAudio) => updateSettings({ playSourceAudio })}
 					>
-						{playSourceAudioLabel(settings.audioSource)}
+						{playSourceAudioLabel(settings().audioSource)}
 					</SendouSwitch>
-					{sourceAudioPlayable && settings.playSourceAudio ? (
-						<div className={styles.row}>
-							<label
-								className={styles.rowLabel}
-								htmlFor="scanner-source-audio-volume"
-							>
+					{sourceAudioPlayable() && settings().playSourceAudio ? (
+						<div class={styles.row}>
+							<label class={styles.rowLabel} for="scanner-source-audio-volume">
 								Game sound volume
 							</label>
 							<input
 								id="scanner-source-audio-volume"
 								type="range"
-								className={styles.range}
+								class={styles.range}
 								min={0}
 								max={100}
 								step={1}
-								value={Math.round(settings.sourceAudioVolume * 100)}
-								onChange={(e) =>
+								value={Math.round(settings().sourceAudioVolume * 100)}
+								onInput={(e) =>
 									updateSettings({
-										sourceAudioVolume: e.target.valueAsNumber / 100,
+										sourceAudioVolume: e.currentTarget.valueAsNumber / 100,
 									})
 								}
 							/>
@@ -118,7 +113,7 @@ export function SettingsPopover({
 					) : null}
 					<SendouSwitch
 						size="small"
-						isSelected={gpuSupported && settings.webgpu}
+						isSelected={gpuSupported && settings().webgpu}
 						isDisabled={!gpuSupported}
 						onChange={(webgpu) => updateSettings({ webgpu })}
 					>
@@ -126,38 +121,39 @@ export function SettingsPopover({
 							? "Use the graphics card"
 							: "Use the graphics card (not supported by this browser)"}
 					</SendouSwitch>
-					<div className={styles.row}>
-						<span className={styles.rowLabel}>
+					<div class={styles.row}>
+						<span class={styles.rowLabel}>
 							Clip live games on splats in a row
 						</span>
 						<SendouChipRadioGroup>
-							{CLIP_MIN_KILLS_OPTIONS.map((n) => (
-								<SendouChipRadio
-									key={n}
-									name="clip-min-kills"
-									value={String(n)}
-									checked={settings.clipMinKills === n}
-									onChange={() => updateSettings({ clipMinKills: n })}
-								>
-									{n}
-								</SendouChipRadio>
-							))}
+							<For each={CLIP_MIN_KILLS_OPTIONS}>
+								{(n) => (
+									<SendouChipRadio
+										name="clip-min-kills"
+										value={String(n)}
+										checked={settings().clipMinKills === n}
+										onChange={() => updateSettings({ clipMinKills: n })}
+									>
+										{n}
+									</SendouChipRadio>
+								)}
+							</For>
 						</SendouChipRadioGroup>
 					</div>
-					<div className={styles.row}>
-						<label className={styles.rowLabel} htmlFor="scanner-audio-offset">
+					<div class={styles.row}>
+						<label class={styles.rowLabel} for="scanner-audio-offset">
 							Clip audio offset (ms)
 						</label>
 						<input
 							id="scanner-audio-offset"
 							type="number"
-							className={styles.number}
-							value={settings.audioOffsetMs}
+							class={styles.number}
+							value={settings().audioOffsetMs}
 							min={-AUDIO_OFFSET_LIMIT_MS}
 							max={AUDIO_OFFSET_LIMIT_MS}
 							step={AUDIO_OFFSET_STEP_MS}
-							onChange={(e) => {
-								const value = e.target.valueAsNumber;
+							onInput={(e) => {
+								const value = e.currentTarget.valueAsNumber;
 								if (Number.isFinite(value)) {
 									updateSettings({
 										audioOffsetMs: Math.max(
@@ -168,13 +164,13 @@ export function SettingsPopover({
 								}
 							}}
 						/>
-						<span className={styles.hint}>
+						<span class={styles.hint}>
 							Sound ahead of the picture? Raise it. Behind? Lower it. Desktop
 							audio and a capture card usually need a few hundred ms.
 						</span>
 					</div>
 				</section>
-				<p className={styles.note}>
+				<p class={styles.note}>
 					Clip history keeps the {MAX_HISTORY_CLIPS} best; the lowest is
 					replaced when full. Download what you want to keep. This session's
 					clips are kept until you stop, unless clips outgrow{" "}
@@ -187,11 +183,11 @@ export function SettingsPopover({
 					Game data frames: last {FRAME_MAX_AGE_MS / millisecondsInDay} days, up
 					to {MAX_FRAME_BYTES / (1024 * 1024)} MB.
 				</p>
-				{!debug || showSaveFrame || showDevLinks ? (
-					<section className={styles.section}>
-						<span className={styles.label}>Debug</span>
-						<div className={styles.row}>
-							{!debug ? (
+				{!debug() || showSaveFrame() || showDevLinks ? (
+					<section class={styles.section}>
+						<span class={styles.label}>Debug</span>
+						<div class={styles.row}>
+							{!debug() ? (
 								<SendouButton
 									size="small"
 									variant="minimal"
@@ -201,25 +197,24 @@ export function SettingsPopover({
 									Enable debug
 								</SendouButton>
 							) : null}
-							{showSaveFrame ? (
+							{showSaveFrame() ? (
 								<SendouButton
 									size="small"
 									variant="minimal"
 									icon={<Camera />}
-									onClick={onSaveFrame}
+									onClick={() => props.onSaveFrame?.()}
 								>
 									Save frame as fixture
 								</SendouButton>
 							) : null}
 							{showDevLinks ? (
-								<Link
-									to={scannerSearchParams.href(SCANNER_PAGE, {
+								<a
+									href={scannerSearchParams.href(SCANNER_PAGE, {
 										view: "montage",
 									})}
-									defaultShouldRevalidate={false}
 								>
 									Tournament montage
-								</Link>
+								</a>
 							) : null}
 						</div>
 					</section>

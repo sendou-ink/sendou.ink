@@ -6,9 +6,9 @@
  * badge when playing the tower. A state the player just
  * got (at the end of a tab switch) is slapped on: its mark comes down onto the
  * token from big to its size. Shared by the token layer and the ghost dragged
- * onto the map, so both draw exactly the same pixels. Plain Konva, no React.
+ * onto the map, so both draw exactly the same pixels. Plain Konva, no Solid.
  */
-import Konva from "konva";
+
 import {
 	outlinedMainWeaponImageUrl,
 	specialWeaponImageUrl,
@@ -17,6 +17,7 @@ import { type PlanPlayer, TOKEN_RADIUS } from "../core/PlanDocument";
 import * as PlanKit from "../core/PlanKit";
 import { plannerRainmakerUrl } from "../plans-urls";
 import anchorUrl from "../zone-anchor.png";
+import * as Konva from "./Konva";
 
 /** Width and height of a token's weapon image in map coordinates. */
 const TOKEN_IMAGE_SIZE = 56;
@@ -59,7 +60,6 @@ const SLAP_OPAQUE_AT = 0.3;
 /** Loaded images by url, shared so a token drawn anywhere finds its image already loaded. */
 const images = new Map<string, HTMLImageElement>();
 
-/** A player as their token shows them. */
 export type TokenPlayer = PlanPlayer & {
 	carriesRainmaker?: boolean;
 	ridesTower?: boolean;
@@ -374,7 +374,7 @@ function showImage(
 
 	node.image(image);
 	const filters = [
-		...(isDead ? [Konva.Filters.Grayscale] : []),
+		...(isDead ? [Konva.Grayscale] : []),
 		...(isEnemy ? [enemyTint] : []),
 	];
 	node.filters(filters);

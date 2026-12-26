@@ -1,12 +1,19 @@
-import clsx from "clsx";
-import { ChevronsUp, EyeOff, Plus, Waves, X } from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
+import { dynamic } from "@solidjs/web";
 import * as R from "remeda";
+import { For, onSettled } from "solid-js";
 import { SendouPopover } from "~/components/elements/Popover";
 import { SpecialWeaponImage, WeaponImage } from "~/components/Image";
+import {
+	ChevronsUp,
+	EyeOff,
+	type LucideIcon,
+	Plus,
+	Waves,
+	X,
+} from "~/components/icons/lucide";
 import { mainWeaponParams } from "~/features/build-analyzer/core/utils";
-import { useLatestRef } from "~/hooks/useLatestRef";
+import { useExternalStore } from "~/hooks/useExternalStore";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import * as LongPress from "../canvas/LongPress";
 import * as PlanChrome from "../core/PlanChrome";
@@ -71,7 +78,7 @@ const SLOT_TEAM_BAR_PATH = `M 0 ${SLOT_SHAPE.height - SLOT_SHAPE.inset} H ${SLOT
 /** Statuses shown as a badge, dead players are greyed and crossed out instead. */
 const STATUS_BADGE_ICONS: Record<
 	Exclude<PlayerStatus, "normal" | "dead">,
-	React.ComponentType<{ className?: string }>
+	LucideIcon
 > = {
 	sharking: Waves,
 	jumping: ChevronsUp,
@@ -83,20 +90,9 @@ const STATUS_BADGE_ICONS: Record<
  * double click opens the picker to switch the weapon and a right click or long press opens the
  * player's context menu.
  */
-export function SlotBar({
-	editor,
-	selection,
-	pickerSlot,
-	onPickerSlotChange,
-	onPlayerClick,
-	onPlayerContextMenu,
-	onWeaponDragOut,
-	labelInputs,
-	className,
-}: {
+export function SlotBar(props: {
 	editor: PlanEditor;
 	selection: PlanSelection.PlanSelection;
-	/** The slot whose weapon picker is open. */
 	pickerSlot: SlotIndex | null;
 	onPickerSlotChange: (slot: SlotIndex | null) => void;
 	/** A filled slot was clicked: its token should go on the map and be selected. */
@@ -110,64 +106,64 @@ export function SlotBar({
 		clientPoint: Point,
 	) => void;
 	/** Filled with the label field of every filled slot, e.g. to focus one from a hotkey. */
-	labelInputs: React.RefObject<Map<SlotIndex, HTMLInputElement>>;
-	className?: string;
+	labelInputs: Map<SlotIndex, HTMLInputElement>;
+	class?: string;
 }) {
-	const selectedSlot = React.useSyncExternalStore(
+	const selection = props.selection;
+	const editor = props.editor;
+	const selectedSlot = useExternalStore(
 		selection.subscribe,
 		() => PlanSelection.selectedSlot(selection.get()),
 		() => null,
 	);
 	const pickWeapon = (slot: SlotIndex, weaponId: MainWeaponId) => {
 		editor.apply(PlanCommands.setWeapon(editor.getDocument(), slot, weaponId));
-		onPickerSlotChange(null);
+		props.onPickerSlotChange(null);
 		selection.set({ type: "player", slot });
 	};
-	const { players, teamColors, rainmakerCarrier, towerRiders } = useDerived(
-		() => PlanChrome.slots(editor),
-	);
+	const slots = useDerived(() => PlanChrome.slots(editor));
 
 	return (
-		<div className={clsx(styles.slotBar, className)}>
+		<div class={[styles.slotBar, props.class]}>
 			{TEAMS.map((team) => (
 				<div
-					key={team}
-					className={styles.team}
-					style={{ "--team-color": teamColors[team] }}
+					class={styles.team}
+					style={{ "--team-color": slots().teamColors[team] }}
 				>
 					{R.range(0, SLOTS_PER_TEAM).map((index) => {
 						const slot = (team * SLOTS_PER_TEAM + index) as SlotIndex;
-						const player = players[slot];
+						const player = () => slots().players[slot];
 
 						return (
 							<SendouPopover
-								key={slot}
-								isOpen={pickerSlot === slot}
+								isOpen={props.pickerSlot === slot}
 								onOpenChange={(isOpen) => {
-									if (isOpen) onPickerSlotChange(slot);
-									else if (pickerSlot === slot) onPickerSlotChange(null);
+									if (isOpen) props.onPickerSlotChange(slot);
+									else if (props.pickerSlot === slot) {
+										props.onPickerSlotChange(null);
+									}
 								}}
 								placement="bottom"
 								popoverClassName={styles.pickerPopover}
 								trigger={
-									<div className={styles.column}>
-										{player ? (
+									<div class={styles.column}>
+										{player() ? (
 											<FilledSlot
 												slot={slot}
-												player={player}
-												carriesRainmaker={rainmakerCarrier === slot}
-												ridesTower={towerRiders.includes(slot)}
-												isSelected={selectedSlot === slot}
-												onClick={() => onPlayerClick(slot)}
-												onDoubleClick={() => onPickerSlotChange(slot)}
+												player={player()!}
+												carriesRainmaker={slots().rainmakerCarrier === slot}
+												ridesTower={slots().towerRiders.includes(slot)}
+												isSelected={selectedSlot() === slot}
+												onClick={() => props.onPlayerClick(slot)}
+												onDoubleClick={() => props.onPickerSlotChange(slot)}
 												onContextMenu={(clientPoint) =>
-													onPlayerContextMenu(slot, clientPoint)
+													props.onPlayerContextMenu(slot, clientPoint)
 												}
 												onRemove={() => {
 													editor.apply(
 														PlanCommands.emptySlot(editor.getDocument(), slot),
 													);
-													if (selectedSlot === slot) selection.set(null);
+													if (selectedSlot() === slot) selection.set(null);
 												}}
 												onLabelChange={(label) =>
 													editor.apply({
@@ -176,31 +172,23 @@ export function SlotBar({
 														patch: { label },
 													})
 												}
-												labelInputRef={(input) => {
-													if (!input) return;
-													labelInputs.current.set(slot, input);
-													return () => {
-														if (labelInputs.current.get(slot) === input) {
-															labelInputs.current.delete(slot);
-														}
-													};
-												}}
+												labelInputs={props.labelInputs}
 											/>
 										) : (
 											<EmptySlot
 												slot={slot}
-												onClick={() => onPickerSlotChange(slot)}
+												onClick={() => props.onPickerSlotChange(slot)}
 											/>
 										)}
 									</div>
 								}
 							>
 								<WeaponPicker
-									currentWeaponId={player?.weaponId}
+									currentWeaponId={player()?.weaponId}
 									onPick={(weaponId) => pickWeapon(slot, weaponId)}
 									onWeaponDragStart={(weaponId, clientPoint) => {
-										onWeaponDragOut(slot, weaponId, clientPoint);
-										onPickerSlotChange(null);
+										props.onWeaponDragOut(slot, weaponId, clientPoint);
+										props.onPickerSlotChange(null);
 									}}
 								/>
 							</SendouPopover>
@@ -212,48 +200,30 @@ export function SlotBar({
 	);
 }
 
-function EmptySlot({
-	slot,
-	onClick,
-}: {
-	slot: SlotIndex;
-	onClick: () => void;
-}) {
+function EmptySlot(props: { slot: SlotIndex; onClick: () => void }) {
 	const { t } = useTranslation(["plans", "common"]);
 
 	return (
 		<>
-			<div className={styles.frame}>
+			<div class={styles.frame}>
 				<button
 					type="button"
-					className={styles.slot}
-					onClick={onClick}
+					class={styles.slot}
+					onClick={() => props.onClick()}
 					aria-label={t("plans:addPlayer")}
 					title={t("plans:addPlayer")}
-					data-testid={`plan-slot-${slot}`}
+					data-testid={`plan-slot-${props.slot}`}
 				>
 					<SlotShape />
-					<Plus className={styles.addIcon} />
+					<Plus class={styles.addIcon} />
 				</button>
 			</div>
-			<span className={styles.label} />
+			<span class={styles.label} />
 		</>
 	);
 }
 
-function FilledSlot({
-	slot,
-	player,
-	carriesRainmaker,
-	ridesTower,
-	isSelected,
-	onClick,
-	onDoubleClick,
-	onContextMenu,
-	onRemove,
-	onLabelChange,
-	labelInputRef,
-}: {
+function FilledSlot(props: {
 	slot: SlotIndex;
 	player: PlanChrome.SlotPlayer;
 	carriesRainmaker: boolean;
@@ -265,156 +235,184 @@ function FilledSlot({
 	onContextMenu: (clientPoint: Point) => void;
 	onRemove: () => void;
 	onLabelChange: (label: string) => void;
-	labelInputRef: React.RefCallback<HTMLInputElement>;
+	labelInputs: Map<SlotIndex, HTMLInputElement>;
 }) {
 	const { t } = useTranslation(["plans", "common", "game-misc"]);
-	const onContextMenuRef = useLatestRef(onContextMenu);
-	const [longPress] = React.useState(() =>
-		LongPress.create((clientPoint) => onContextMenuRef.current(clientPoint)),
+	const longPress = LongPress.create((clientPoint) =>
+		props.onContextMenu(clientPoint),
 	);
-	const badgeStatus =
-		player.status === "sharking" || player.status === "jumping"
-			? player.status
+	const badgeStatus = () =>
+		props.player.status === "sharking" || props.player.status === "jumping"
+			? props.player.status
 			: null;
 
 	return (
 		<>
-			<div className={styles.frame}>
+			<div class={styles.frame}>
 				<button
 					type="button"
-					className={styles.slot}
-					aria-pressed={isSelected}
-					data-status={player.status}
-					data-on-map={player.isOnMap}
+					class={styles.slot}
+					aria-pressed={props.isSelected ? "true" : "false"}
+					data-status={props.player.status}
+					data-on-map={String(props.player.isOnMap)}
 					onClick={() => {
-						if (!longPress.didFire()) onClick();
+						if (!longPress.didFire()) props.onClick();
 					}}
-					onDoubleClick={onDoubleClick}
+					onDblClick={() => props.onDoubleClick()}
 					onContextMenu={(event) => {
 						event.preventDefault();
-						onContextMenu([event.clientX, event.clientY]);
+						props.onContextMenu([event.clientX, event.clientY]);
 					}}
-					onPointerDown={(event) => longPress.pointerDown(event.nativeEvent)}
-					onPointerMove={(event) => longPress.pointerMove(event.nativeEvent)}
-					onPointerUp={longPress.cancel}
-					onPointerCancel={longPress.cancel}
-					data-testid={`plan-slot-${slot}`}
+					onPointerDown={(event) => longPress.pointerDown(event)}
+					onPointerMove={(event) => longPress.pointerMove(event)}
+					onPointerUp={() => longPress.cancel()}
+					onPointerCancel={() => longPress.cancel()}
+					data-testid={`plan-slot-${props.slot}`}
 				>
 					<SlotShape />
-					{carriesRainmaker || player.specialActive ? (
-						<span className={styles.inSpecial}>
-							{carriesRainmaker ? (
+					{props.carriesRainmaker || props.player.specialActive ? (
+						<span class={styles.inSpecial}>
+							{props.carriesRainmaker ? (
 								<img
 									src={plannerRainmakerUrl()}
 									alt={t("game-misc:MODE_LONG_RM")}
 									title={t("game-misc:MODE_LONG_RM")}
 									width={BIG_IMAGE_SIZE}
 									height={BIG_IMAGE_SIZE}
-									data-testid={`plan-slot-${slot}-rainmaker`}
+									data-testid={`plan-slot-${props.slot}-rainmaker`}
 								/>
 							) : (
 								<SpecialWeaponImage
 									specialWeaponId={
-										mainWeaponParams(player.weaponId).specialWeaponId
+										mainWeaponParams(props.player.weaponId).specialWeaponId
 									}
 									size={BIG_IMAGE_SIZE}
 								/>
 							)}
 							<WeaponImage
-								weaponSplId={player.weaponId}
+								weaponSplId={props.player.weaponId}
 								variant="badge"
 								size={22}
-								className={styles.specialWeaponBadge}
+								class={styles.specialWeaponBadge}
 							/>
 						</span>
 					) : (
 						<WeaponImage
-							weaponSplId={player.weaponId}
+							weaponSplId={props.player.weaponId}
 							variant="badge"
 							size={40}
 						/>
 					)}
-					{player.status === "dead" ? (
-						<X
-							className={styles.deadCross}
-							aria-label={t("plans:status.dead")}
-						/>
+					{props.player.status === "dead" ? (
+						<X class={styles.deadCross} aria-label={t("plans:status.dead")} />
 					) : null}
 				</button>
-				{badgeStatus ? (
+				{badgeStatus() ? (
 					<StatusBadge
-						status={badgeStatus}
-						title={t(`plans:status.${badgeStatus}`)}
+						status={badgeStatus()!}
+						title={t(`plans:status.${badgeStatus()!}`)}
 					/>
 				) : null}
-				{ridesTower ? (
+				{props.ridesTower ? (
 					<span
-						className={clsx(styles.badge, styles.towerBadge)}
+						class={`${styles.badge} ${styles.towerBadge}`}
 						title={t("plans:ridesTower")}
-						data-testid={`plan-slot-${slot}-tower`}
+						data-testid={`plan-slot-${props.slot}-tower`}
 					>
-						<img src={anchorUrl} alt="" className={styles.towerBadgeIcon} />
+						<img src={anchorUrl} alt="" class={styles.towerBadgeIcon} />
 					</span>
 				) : null}
-				{player.hidden ? (
+				{props.player.hidden ? (
 					<span
-						className={clsx(styles.badge, styles.hiddenBadge)}
+						class={`${styles.badge} ${styles.hiddenBadge}`}
 						title={t("plans:hidden")}
 					>
-						<EyeOff className={styles.badgeIcon} />
+						<EyeOff class={styles.badgeIcon} />
 					</span>
 				) : null}
 				<button
 					type="button"
-					className={styles.removeButton}
-					onClick={onRemove}
+					class={styles.removeButton}
+					onClick={() => props.onRemove()}
 					aria-label={t("plans:removePlayer")}
 					title={t("plans:removePlayer")}
-					data-testid={`plan-slot-${slot}-remove`}
+					data-testid={`plan-slot-${props.slot}-remove`}
 				>
 					<X />
 				</button>
 			</div>
-			<input
-				key={player.label}
-				ref={labelInputRef}
-				className={styles.label}
-				defaultValue={player.label}
-				maxLength={PLAYER_LABEL_MAX_LENGTH}
-				placeholder={t("plans:playerLabel")}
-				aria-label={t("plans:playerLabel")}
-				onBlur={(event) => {
-					const label = event.currentTarget.value.trim();
-					if (label !== player.label) onLabelChange(label);
-				}}
-				onKeyDown={(event) => {
-					if (isComposing(event.nativeEvent)) return;
-
-					if (event.key === "Escape") {
-						event.currentTarget.value = player.label;
-					}
-					if (event.key === "Enter" || event.key === "Escape") {
-						event.currentTarget.blur();
-					}
-				}}
-				data-testid={`plan-slot-${slot}-label`}
-			/>
+			{/* a label changed elsewhere (undo) gives a fresh field showing it */}
+			<For each={[props.player.label]}>
+				{(label) => (
+					<LabelInput
+						slot={props.slot}
+						label={label}
+						onLabelChange={props.onLabelChange}
+						labelInputs={props.labelInputs}
+					/>
+				)}
+			</For>
 		</>
 	);
 }
 
-function StatusBadge({
-	status,
-	title,
-}: {
+function LabelInput(props: {
+	slot: SlotIndex;
+	label: string;
+	onLabelChange: (label: string) => void;
+	labelInputs: Map<SlotIndex, HTMLInputElement>;
+}) {
+	const { t } = useTranslation(["plans", "common"]);
+	let input!: HTMLInputElement;
+
+	onSettled(() => {
+		const registered = input;
+		const slot = props.slot;
+		props.labelInputs.set(slot, registered);
+
+		return () => {
+			if (props.labelInputs.get(slot) === registered) {
+				props.labelInputs.delete(slot);
+			}
+		};
+	});
+
+	return (
+		<input
+			ref={input}
+			class={styles.label}
+			defaultValue={props.label}
+			maxlength={PLAYER_LABEL_MAX_LENGTH}
+			placeholder={t("plans:playerLabel")}
+			aria-label={t("plans:playerLabel")}
+			onBlur={(event) => {
+				const label = event.currentTarget.value.trim();
+				if (label !== props.label) props.onLabelChange(label);
+			}}
+			onKeyDown={(event) => {
+				if (isComposing(event)) return;
+
+				if (event.key === "Escape") {
+					event.currentTarget.value = props.label;
+				}
+				if (event.key === "Enter" || event.key === "Escape") {
+					event.currentTarget.blur();
+				}
+			}}
+			data-testid={`plan-slot-${props.slot}-label`}
+		/>
+	);
+}
+
+function StatusBadge(props: {
 	status: keyof typeof STATUS_BADGE_ICONS;
 	title: string;
 }) {
-	const Icon = STATUS_BADGE_ICONS[status];
+	const Icon = dynamic(() => STATUS_BADGE_ICONS[props.status]);
 
 	return (
-		<span className={styles.badge} title={title}>
-			<Icon className={styles.badgeIcon} />
+		<span class={styles.badge} title={props.title}>
+			<Icon class={styles.badgeIcon} />
 		</span>
 	);
 }
@@ -422,12 +420,12 @@ function StatusBadge({
 function SlotShape() {
 	return (
 		<svg
-			className={styles.slotShape}
+			class={styles.slotShape}
 			viewBox={`0 0 ${SLOT_SHAPE.width} ${SLOT_SHAPE.height}`}
-			aria-hidden
+			aria-hidden="true"
 		>
-			<path className={styles.slotOutline} d={SLOT_OUTLINE_PATH} />
-			<path className={styles.slotTeamBar} d={SLOT_TEAM_BAR_PATH} />
+			<path class={styles.slotOutline} d={SLOT_OUTLINE_PATH} />
+			<path class={styles.slotTeamBar} d={SLOT_TEAM_BAR_PATH} />
 		</svg>
 	);
 }

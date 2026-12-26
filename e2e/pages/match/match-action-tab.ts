@@ -32,7 +32,6 @@ export class MatchActionTab {
 		};
 	}
 
-	/** The option reporting the map as won by `winner`. */
 	winnerRadio(winner: MapWinner) {
 		return winner === "own"
 			? this.locators.winnerRadios.filter({ hasText: "My team" })
@@ -45,7 +44,7 @@ export class MatchActionTab {
 		await waitForPOSTResponse(this.page, () =>
 			this.locators.reportScoreButton.click(),
 		);
-		// the POST is followed by the loader revalidation that swaps the next map in, remounting the
+		// the POST is followed by the query revalidation that swaps the next map in, remounting the
 		// tab; a click landing on the tab about to unmount is lost with it
 		await expect(this.locators.selectedWinner).toHaveCount(0);
 	}

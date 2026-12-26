@@ -1,5 +1,4 @@
-import clsx from "clsx";
-import { useTranslation } from "react-i18next";
+import { createMemo, For, Show } from "solid-js";
 import { Divider } from "~/components/Divider";
 import {
 	SendouChipRadio,
@@ -17,6 +16,7 @@ import {
 	translateDamageReceiver,
 } from "~/features/object-damage-calculator/calculator-constants";
 import type { DamageReceiver } from "~/features/object-damage-calculator/calculator-types";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import type {
 	MainWeaponId,
 	SpecialWeaponId,
@@ -44,46 +44,52 @@ const PATCH_DATE_OPTIONS: Intl.DateTimeFormatOptions = {
 	year: "numeric",
 };
 
-export function WeaponPatchHistory({ patches }: { patches: WeaponPatch[] }) {
+export function WeaponPatchHistory(props: { patches: WeaponPatch[] }) {
 	const { t } = useTranslation(["params"]);
 
-	if (patches.length === 0) {
-		return <div className={styles.empty}>{t("params:noPatches")}</div>;
-	}
-
 	return (
-		<div className={styles.container}>
-			{patches.map((patch) => (
-				<div key={patch.version} className={styles.column}>
-					<PatchColumnHeader version={patch.version} date={patch.date} />
-					<div className={styles.changes}>
-						{patch.changes.map((change, i) => (
-							<ChangeBadge key={changeKey(change, i)} change={change} />
-						))}
-					</div>
-				</div>
-			))}
-		</div>
+		<Show
+			when={props.patches.length > 0}
+			fallback={<div class={styles.empty}>{t("params:noPatches")}</div>}
+		>
+			<div class={styles.container}>
+				<For each={props.patches} keyed={(patch) => patch.version}>
+					{(patch) => (
+						<div class={styles.column}>
+							<PatchColumnHeader
+								version={patch().version}
+								date={patch().date}
+							/>
+							<div class={styles.changes}>
+								<For each={patch().changes}>
+									{(change) => <ChangeBadge change={change} />}
+								</For>
+							</div>
+						</div>
+					)}
+				</For>
+			</div>
+		</Show>
 	);
 }
 
 /** Patch history one kit at a time, main/sub/special changes under dividers in the same column. */
-export function WeaponPatchHistoryByKit({
-	kits,
-	defaultWeaponId,
-}: {
+export function WeaponPatchHistoryByKit(props: {
 	kits: KitPatchHistory[];
 	defaultWeaponId: MainWeaponId;
 }) {
 	const { t } = useTranslation(["params"]);
 
-	const kitIds = kits.map((weaponKit) => weaponKit.weaponId);
-
 	const [kit, setKit] = useSearchParam(weaponParamsSearchParams, "kit");
-	const selectedWeaponId =
-		typeof kit === "number" && kitIds.includes(kit) ? kit : defaultWeaponId;
+	const selectedWeaponId = () => {
+		const kitParam = kit();
+		const kitIds = props.kits.map((weaponKit) => weaponKit.weaponId);
+		return typeof kitParam === "number" && kitIds.includes(kitParam)
+			? kitParam
+			: props.defaultWeaponId;
+	};
 	const selectKit = (weaponId: MainWeaponId) => {
-		setKit(weaponId === defaultWeaponId ? null : weaponId);
+		setKit(weaponId === props.defaultWeaponId ? null : weaponId);
 	};
 
 	const [showSubSpecial, setShowSubSpecial] = useSearchParam(
@@ -91,55 +97,53 @@ export function WeaponPatchHistoryByKit({
 		"kitExtras",
 	);
 
-	const selectedKit =
-		kits.find((candidate) => candidate.weaponId === selectedWeaponId) ??
-		kits[0];
+	const selectedKit = () =>
+		props.kits.find((candidate) => candidate.weaponId === selectedWeaponId()) ??
+		props.kits[0];
 
-	const patches = selectedKit.patches
-		.map((patch) => ({
-			...patch,
-			changes: showSubSpecial
-				? patch.changes
-				: patch.changes.filter((change) => change.source === "main"),
-		}))
-		.filter((patch) => patch.changes.length > 0);
+	const patches = createMemo(() =>
+		selectedKit()
+			.patches.map((patch) => ({
+				...patch,
+				changes: showSubSpecial()
+					? patch.changes
+					: patch.changes.filter((change) => change.source === "main"),
+			}))
+			.filter((patch) => patch.changes.length > 0),
+	);
 
 	return (
-		<div className={styles.kitHistory}>
-			<div className={styles.controls}>
-				{kits.length > 1 ? (
+		<div class={styles.kitHistory}>
+			<div class={styles.controls}>
+				{props.kits.length > 1 ? (
 					<KitFilter
-						kits={kits}
-						selectedWeaponId={selectedKit.weaponId}
+						kits={props.kits}
+						selectedWeaponId={selectedKit().weaponId}
 						onSelect={selectKit}
 					/>
 				) : null}
-				<SendouSwitch isSelected={showSubSpecial} onChange={setShowSubSpecial}>
+				<SendouSwitch
+					isSelected={showSubSpecial()}
+					onChange={setShowSubSpecial}
+				>
 					{t("params:patches.showSubSpecial")}
 				</SendouSwitch>
 			</div>
-			{patches.length === 0 ? (
-				<div className={styles.empty}>{t("params:noPatches")}</div>
-			) : (
-				<div className={styles.container}>
-					{patches.map((patch) => (
-						<KitPatchColumn
-							key={patch.version}
-							patch={patch}
-							kit={selectedKit}
-						/>
-					))}
+			<Show
+				when={patches().length > 0}
+				fallback={<div class={styles.empty}>{t("params:noPatches")}</div>}
+			>
+				<div class={styles.container}>
+					<For each={patches()} keyed={(patch) => patch.version}>
+						{(patch) => <KitPatchColumn patch={patch()} kit={selectedKit()} />}
+					</For>
 				</div>
-			)}
+			</Show>
 		</div>
 	);
 }
 
-function KitFilter({
-	kits,
-	selectedWeaponId,
-	onSelect,
-}: {
+function KitFilter(props: {
 	kits: KitPatchHistory[];
 	selectedWeaponId: MainWeaponId;
 	onSelect: (weaponId: MainWeaponId) => void;
@@ -148,60 +152,61 @@ function KitFilter({
 
 	return (
 		<SendouChipRadioGroup wrap>
-			{kits.map((kit) => (
-				<SendouChipRadio
-					key={kit.weaponId}
-					name="patch-history-kit"
-					value={String(kit.weaponId)}
-					checked={kit.weaponId === selectedWeaponId}
-					onChange={(value) => onSelect(Number(value) as MainWeaponId)}
-				>
-					<span className={styles.kitChip}>
-						<WeaponImage weaponSplId={kit.weaponId} variant="badge" size={20} />
-						{t(`weapons:MAIN_${kit.weaponId}`)}
-					</span>
-				</SendouChipRadio>
-			))}
+			<For each={props.kits} keyed={(kit) => kit.weaponId}>
+				{(kit) => (
+					<SendouChipRadio
+						name="patch-history-kit"
+						value={String(kit().weaponId)}
+						checked={kit().weaponId === props.selectedWeaponId}
+						onChange={(value) => props.onSelect(Number(value) as MainWeaponId)}
+					>
+						<span class={styles.kitChip}>
+							<WeaponImage
+								weaponSplId={kit().weaponId}
+								variant="badge"
+								size={20}
+							/>
+							{t(`weapons:MAIN_${kit().weaponId}`)}
+						</span>
+					</SendouChipRadio>
+				)}
+			</For>
 		</SendouChipRadioGroup>
 	);
 }
 
-function KitPatchColumn({
-	patch,
-	kit,
-}: {
-	patch: WeaponPatch;
-	kit: KitPatchHistory;
-}) {
-	const mainChanges = patch.changes.filter(
-		(change) => change.source === "main",
-	);
-	const subChanges = patch.changes.filter((change) => change.source === "sub");
-	const specialChanges = patch.changes.filter(
-		(change) => change.source === "special",
-	);
+function KitPatchColumn(props: { patch: WeaponPatch; kit: KitPatchHistory }) {
+	const mainChanges = () =>
+		props.patch.changes.filter((change) => change.source === "main");
+	const subChanges = () =>
+		props.patch.changes.filter((change) => change.source === "sub");
+	const specialChanges = () =>
+		props.patch.changes.filter((change) => change.source === "special");
 
 	return (
-		<div className={styles.column}>
-			<PatchColumnHeader version={patch.version} date={patch.date} />
-			<div className={styles.changes}>
-				{mainChanges.map((change, i) => (
-					<ChangeBadge key={changeKey(change, i)} change={change} />
-				))}
-				{subChanges.length > 0 ? (
+		<div class={styles.column}>
+			<PatchColumnHeader
+				version={props.patch.version}
+				date={props.patch.date}
+			/>
+			<div class={styles.changes}>
+				<For each={mainChanges()}>
+					{(change) => <ChangeBadge change={change} />}
+				</For>
+				{subChanges().length > 0 ? (
 					<>
-						<SubWeaponDivider subWeaponId={kit.subWeaponId} />
-						{subChanges.map((change, i) => (
-							<ChangeBadge key={changeKey(change, i)} change={change} />
-						))}
+						<SubWeaponDivider subWeaponId={props.kit.subWeaponId} />
+						<For each={subChanges()}>
+							{(change) => <ChangeBadge change={change} />}
+						</For>
 					</>
 				) : null}
-				{specialChanges.length > 0 ? (
+				{specialChanges().length > 0 ? (
 					<>
-						<SpecialWeaponDivider specialWeaponId={kit.specialWeaponId} />
-						{specialChanges.map((change, i) => (
-							<ChangeBadge key={changeKey(change, i)} change={change} />
-						))}
+						<SpecialWeaponDivider specialWeaponId={props.kit.specialWeaponId} />
+						<For each={specialChanges()}>
+							{(change) => <ChangeBadge change={change} />}
+						</For>
 					</>
 				) : null}
 			</div>
@@ -209,165 +214,157 @@ function KitPatchColumn({
 	);
 }
 
-function SubWeaponDivider({ subWeaponId }: { subWeaponId: SubWeaponId }) {
+function SubWeaponDivider(props: { subWeaponId: SubWeaponId }) {
 	const { t } = useTranslation(["weapons"]);
 
 	return (
-		<Divider smallText className={styles.divider}>
-			<span className={clsx(styles.dividerLabel, "truncate")}>
-				<SubWeaponImage subWeaponId={subWeaponId} size={18} />
-				{t(`weapons:SUB_${subWeaponId}`)}
+		<Divider smallText class={styles.divider}>
+			<span class={[styles.dividerLabel, "truncate"]}>
+				<SubWeaponImage subWeaponId={props.subWeaponId} size={18} />
+				{t(`weapons:SUB_${props.subWeaponId}`)}
 			</span>
 		</Divider>
 	);
 }
 
-function SpecialWeaponDivider({
-	specialWeaponId,
-}: {
-	specialWeaponId: SpecialWeaponId;
-}) {
+function SpecialWeaponDivider(props: { specialWeaponId: SpecialWeaponId }) {
 	const { t } = useTranslation(["weapons"]);
 
 	return (
-		<Divider smallText className={styles.divider}>
-			<span className={clsx(styles.dividerLabel, "truncate")}>
-				<SpecialWeaponImage specialWeaponId={specialWeaponId} size={18} />
-				{t(`weapons:SPECIAL_${specialWeaponId}`)}
+		<Divider smallText class={styles.divider}>
+			<span class={[styles.dividerLabel, "truncate"]}>
+				<SpecialWeaponImage specialWeaponId={props.specialWeaponId} size={18} />
+				{t(`weapons:SPECIAL_${props.specialWeaponId}`)}
 			</span>
 		</Divider>
 	);
 }
 
-function PatchColumnHeader({
-	version,
-	date,
-}: {
-	version: string;
-	date: string | null;
-}) {
+function PatchColumnHeader(props: { version: string; date: string | null }) {
 	return (
-		<div className={styles.header}>
-			<div className={styles.version}>{version}</div>
-			{date ? (
+		<div class={styles.header}>
+			<div class={styles.version}>{props.version}</div>
+			{props.date ? (
 				<LocaleTime
-					date={new Date(date)}
+					date={new Date(props.date)}
 					options={PATCH_DATE_OPTIONS}
-					className={styles.date}
+					class={styles.date}
 				/>
 			) : null}
 		</div>
 	);
 }
 
-function changeKey(change: PatchChange, index: number) {
-	return `${change.category}.${change.key}.${change.weaponId ?? ""}.${change.source ?? ""}.${index}`;
-}
-
-function ChangeBadge({ change }: { change: PatchChange }) {
+function ChangeBadge(props: { change: PatchChange }) {
 	const { t } = useTranslation(["analyzer", "weapons", "game-misc"]);
 
-	if (
-		change.category === INCOMING_DAMAGE_MULTIPLIER_PARAM_KEY &&
-		change.attackers
-	) {
-		return <IncomingChangeBadge change={change} attackers={change.attackers} />;
-	}
-
-	const isSpecialPoints = change.category === SPECIAL_POINTS_PARAM_KEY;
-	const isDamageMultiplier = change.category === DAMAGE_MULTIPLIER_PARAM_KEY;
+	const isSpecialPoints = () =>
+		props.change.category === SPECIAL_POINTS_PARAM_KEY;
+	const isDamageMultiplier = () =>
+		props.change.category === DAMAGE_MULTIPLIER_PARAM_KEY;
 	// falloff curves serialize to long "damage @ distance" lists
-	const isWideValue =
-		typeof change.from === "string" && change.from.includes("@");
+	const isWideValue = () =>
+		typeof props.change.from === "string" && props.change.from.includes("@");
 
-	const label = isSpecialPoints
-		? t("analyzer:stat.specialPoints")
-		: isDamageMultiplier
-			? translateDamageReceiver(t, change.key as DamageReceiver)
-			: change.key;
+	const label = () =>
+		isSpecialPoints()
+			? t("analyzer:stat.specialPoints")
+			: isDamageMultiplier()
+				? translateDamageReceiver(t, props.change.key as DamageReceiver)
+				: props.change.key;
+
+	const incomingAttackers = () =>
+		props.change.category === INCOMING_DAMAGE_MULTIPLIER_PARAM_KEY
+			? props.change.attackers
+			: undefined;
 
 	return (
-		<div
-			className={clsx(styles.change, {
-				[styles.buff]: change.kind === "buff",
-				[styles.nerf]: change.kind === "nerf",
-				[styles.wide]: isWideValue,
-			})}
-			title={
-				isSpecialPoints || isDamageMultiplier
-					? undefined
-					: `${change.category}.${change.key}`
+		<Show
+			when={incomingAttackers()}
+			fallback={
+				<div
+					class={[
+						styles.change,
+						{
+							[styles.buff]: props.change.kind === "buff",
+							[styles.nerf]: props.change.kind === "nerf",
+							[styles.wide]: isWideValue(),
+						},
+					]}
+					title={
+						isSpecialPoints() || isDamageMultiplier()
+							? undefined
+							: `${props.change.category}.${props.change.key}`
+					}
+				>
+					<span class={styles.changeName}>
+						{isSpecialPoints() && props.change.weaponId ? (
+							<WeaponImage
+								weaponSplId={props.change.weaponId}
+								variant="badge"
+								size={20}
+								class={styles.changeIcon}
+							/>
+						) : null}
+						{label()}
+					</span>
+					<span class={styles.changeValues}>
+						{WeaponParams.formatValue(props.change.from)}
+						<span class={styles.arrow}>→</span>
+						{WeaponParams.formatValue(props.change.to)}
+					</span>
+				</div>
 			}
 		>
-			<span className={styles.changeName}>
-				{isSpecialPoints && change.weaponId ? (
-					<WeaponImage
-						weaponSplId={change.weaponId}
-						variant="badge"
-						size={20}
-						className={styles.changeIcon}
-					/>
-				) : null}
-				{label}
-			</span>
-			<span className={styles.changeValues}>
-				{WeaponParams.formatValue(change.from)}
-				<span className={styles.arrow}>→</span>
-				{WeaponParams.formatValue(change.to)}
-			</span>
-		</div>
+			{(attackers) => (
+				<IncomingChangeBadge change={props.change} attackers={attackers()} />
+			)}
+		</Show>
 	);
 }
 
 /** Attacking weapons' icons (suffixed for multi-part objects, e.g. Big Bubbler shield vs. weak point) and the from→to rate. */
-function IncomingChangeBadge({
-	change,
-	attackers,
-}: {
+function IncomingChangeBadge(props: {
 	change: PatchChange;
 	attackers: IncomingDamageAttackers;
 }) {
 	const { t } = useTranslation(["analyzer", "weapons", "game-misc"]);
 
-	const suffix = damageReceiverSuffix(t, change.key as DamageReceiver);
+	const suffix = () =>
+		damageReceiverSuffix(t, props.change.key as DamageReceiver);
 
 	return (
 		<div
-			className={clsx(styles.change, styles.incoming, {
-				[styles.buff]: change.kind === "buff",
-				[styles.nerf]: change.kind === "nerf",
-			})}
-			title={translateDamageReceiver(t, change.key as DamageReceiver)}
+			class={[
+				styles.change,
+				styles.incoming,
+				{
+					[styles.buff]: props.change.kind === "buff",
+					[styles.nerf]: props.change.kind === "nerf",
+				},
+			]}
+			title={translateDamageReceiver(t, props.change.key as DamageReceiver)}
 		>
-			<div className={styles.attackers}>
-				<span className={styles.attackerIcons}>
-					{attackers.mainWeaponIds.map((id) => (
-						<WeaponImage
-							key={`m-${id}`}
-							weaponSplId={id}
-							variant="badge"
-							size={20}
-						/>
-					))}
-					{attackers.subWeaponIds.map((id) => (
-						<SubWeaponImage key={`s-${id}`} subWeaponId={id} size={20} />
-					))}
-					{attackers.specialWeaponIds.map((id) => (
-						<SpecialWeaponImage
-							key={`x-${id}`}
-							specialWeaponId={id}
-							size={20}
-						/>
-					))}
+			<div class={styles.attackers}>
+				<span class={styles.attackerIcons}>
+					<For each={props.attackers.mainWeaponIds}>
+						{(id) => <WeaponImage weaponSplId={id} variant="badge" size={20} />}
+					</For>
+					<For each={props.attackers.subWeaponIds}>
+						{(id) => <SubWeaponImage subWeaponId={id} size={20} />}
+					</For>
+					<For each={props.attackers.specialWeaponIds}>
+						{(id) => <SpecialWeaponImage specialWeaponId={id} size={20} />}
+					</For>
 				</span>
-				{suffix ? (
-					<span className={styles.attackerSuffix}>{suffix}</span>
+				{suffix() ? (
+					<span class={styles.attackerSuffix}>{suffix()}</span>
 				) : null}
 			</div>
-			<span className={styles.changeValues}>
-				{WeaponParams.formatValue(change.from)}
-				<span className={styles.arrow}>→</span>
-				{WeaponParams.formatValue(change.to)}
+			<span class={styles.changeValues}>
+				{WeaponParams.formatValue(props.change.from)}
+				<span class={styles.arrow}>→</span>
+				{WeaponParams.formatValue(props.change.to)}
 			</span>
 		</div>
 	);

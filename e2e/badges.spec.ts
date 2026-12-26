@@ -2,7 +2,12 @@ import { NZAP_TEST_ID } from "~/db/seed/constants";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
 import { badgePage } from "~/utils/urls";
 import { expect, impersonate, isNotVisible, test } from "./helpers/playwright";
-import { holdRequests, routerInFlight } from "./helpers/request-order";
+import {
+	holdRequests,
+	isFrontPageDataReload,
+	isRouteLookup,
+	routerInFlight,
+} from "./helpers/request-order";
 import { BadgePage } from "./pages/badges/badge-page";
 import { BadgesPage } from "./pages/badges/badges-page";
 import { NotificationPopover } from "./pages/layout/notification-popover";
@@ -234,7 +239,7 @@ test.describe("Badges", () => {
 
 		// Opening the bell marks its notifications as seen, which reloads the open page's data. That
 		// reload landing while the click's navigation still looks up its route once ended the navigation
-		// on the old page: the URL of the badge with the front page under it (React Router 8.5.0).
+		// on the old page: the URL of the badge with the front page under it.
 		test("a notification clicked while the bell is still marking it as seen opens the badge", async ({
 			page,
 			factories,
@@ -254,14 +259,10 @@ test.describe("Badges", () => {
 			await impersonate(page, NZAP_TEST_ID);
 			const reloadAfterMarkingSeen = await holdRequests(
 				page,
-				(request, url) =>
-					request.method() === "GET" && url.pathname === "/_.data",
+				isFrontPageDataReload,
 			);
-			const badgeRouteLookup = await holdRequests(
-				page,
-				(_request, url) =>
-					url.pathname === "/__manifest" &&
-					(url.searchParams.get("paths") ?? "").includes("/badges"),
+			const badgeRouteLookup = await holdRequests(page, (_request, url) =>
+				isRouteLookup(url, { routeFile: "badges._id" }),
 			);
 
 			const notifications = new NotificationPopover(page);
@@ -275,7 +276,7 @@ test.describe("Badges", () => {
 			await badgeRouteLookup.waitForHeld();
 
 			reloadAfterMarkingSeen.release();
-			await expect.poll(() => routerInFlight(page)).not.toContain("fetcher");
+			await expect.poll(() => routerInFlight(page)).not.toContain("mutations");
 			badgeRouteLookup.release();
 
 			const badgeDetails = new BadgePage(page);

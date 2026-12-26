@@ -1,17 +1,24 @@
-import { Search, UserRound } from "lucide-react";
-import * as React from "react";
-import { useFetcher, useLocation } from "react-router";
+import { useLocation } from "@solidjs/router";
+import {
+	type ComponentProps,
+	createSignal,
+	For,
+	onSettled,
+	Show,
+} from "solid-js";
 import { Alert } from "~/components/Alert";
 import { Avatar } from "~/components/Avatar";
 import { SendouSection } from "~/components/elements/Section";
 import { Input } from "~/components/Input";
+import { Search, UserRound } from "~/components/icons/lucide";
 import { useUser } from "~/features/auth/core/user";
-import type { SearchLoaderData } from "~/features/search/routes/search";
-import { searchSearchParams } from "~/features/search/search-search-params";
+import * as searchQueries from "~/features/search/api/search-queries";
 import { useDebounce } from "~/hooks/useDebounce";
+import { logger } from "~/utils/logger";
+import { useDevData } from "../../dev-tools-hooks";
 import type { DevApp } from "../../dev-tools-types";
 import { DEV_IDENTITY_URL, logInAsUrl } from "../../dev-tools-urls";
-import type { DevIdentityLoaderData } from "../../routes/dev.identity";
+import type { DevIdentityResponse } from "../../routes/dev.identity";
 import { DevChip } from "../DevUi";
 import styles from "./IdentityApp.module.css";
 
@@ -19,7 +26,7 @@ export const identityDevApp: DevApp = {
 	id: "identity",
 	title: "Identity",
 	description: "Who you are and who else you could be",
-	icon: <IdentityIcon />,
+	icon: () => <IdentityIcon />,
 	size: "md",
 	Component: IdentityApp,
 };
@@ -28,110 +35,126 @@ const SEARCH_DEBOUNCE_MS = 200;
 
 function IdentityApp() {
 	const user = useUser();
-	const { load, data } = useFetcher<DevIdentityLoaderData>();
+	const dev = useDevData<DevIdentityResponse>();
 	const location = useLocation();
-	const returnTo = `${location.pathname}${location.search}`;
+	const returnTo = () => `${location.pathname}${location.search}`;
 
-	React.useEffect(() => {
-		load(DEV_IDENTITY_URL);
-	}, [load]);
+	onSettled(() => {
+		void dev.load(DEV_IDENTITY_URL);
+	});
 
 	return (
-		<div className="stack md">
+		<div class="stack md">
 			<SendouSection title="You">
-				{user ? (
-					<div className="stack horizontal sm items-center">
-						<Avatar user={user} size="xs" />
-						<div className="stack xs">
-							<span className="font-semi-bold">
-								{user.username}{" "}
-								<span className="text-xs text-lighter">#{user.id}</span>
-							</span>
-							<span className={styles.roles}>
-								{user.plusTier ? (
-									<DevChip tone="accent">+{user.plusTier}</DevChip>
-								) : null}
-								{user.roles.map((role) => (
-									<DevChip key={role} tone="info">
-										{role}
-									</DevChip>
-								))}
-								{user.roles.length === 0 && !user.plusTier ? (
-									<DevChip>No roles</DevChip>
-								) : null}
-							</span>
+				<Show when={user()} fallback={<p class="text-lighter">Logged out</p>}>
+					{(loggedInUser) => (
+						<div class="stack horizontal sm items-center">
+							<Avatar user={loggedInUser()} size="xs" />
+							<div class="stack xs">
+								<span class="font-semi-bold">
+									{loggedInUser().username}{" "}
+									<span class="text-xs text-lighter">#{loggedInUser().id}</span>
+								</span>
+								<span class={styles.roles}>
+									{loggedInUser().plusTier ? (
+										<DevChip tone="accent">+{loggedInUser().plusTier}</DevChip>
+									) : null}
+									<For each={loggedInUser().roles}>
+										{(role) => <DevChip tone="info">{role}</DevChip>}
+									</For>
+									{loggedInUser().roles.length === 0 &&
+									!loggedInUser().plusTier ? (
+										<DevChip>No roles</DevChip>
+									) : null}
+								</span>
+							</div>
 						</div>
-					</div>
-				) : (
-					<p className="text-lighter">Logged out</p>
-				)}
-				{data?.isImpersonating ? (
-					<Alert variation="WARNING" tiny>
-						{data.realUser
-							? `Impersonating. Really ${data.realUser.username} (#${data.realUser.id}). `
-							: "Impersonating without a session of your own. "}
-						<a href={logInAsUrl({ userId: null, returnTo })}>
-							{data.realUser ? "Back to own account" : "Log out"}
-						</a>
-					</Alert>
-				) : null}
+					)}
+				</Show>
+				<Show when={dev.data()?.isImpersonating ? dev.data() : null}>
+					{(data) => (
+						<Alert variation="WARNING" tiny>
+							{data().realUser
+								? `Impersonating. Really ${data().realUser?.username} (#${data().realUser?.id}). `
+								: "Impersonating without a session of your own. "}
+							{/* a resource route: the router would render it as a page instead of loading it */}
+							<a
+								href={logInAsUrl({ userId: null, returnTo: returnTo() })}
+								rel="external"
+							>
+								{data().realUser ? "Back to own account" : "Log out"}
+							</a>
+						</Alert>
+					)}
+				</Show>
 			</SendouSection>
 
 			<SendouSection title="Seeded users">
-				<p className="text-xs text-lighter">
+				<p class="text-xs text-lighter">
 					Their ids grant them roles, see QUICK_LOG_IN_USERS
 				</p>
-				<div className={styles.userGrid}>
-					{data?.quickUsers.map((quickUser) => (
-						<UserLink
-							key={quickUser.id}
-							user={quickUser}
-							caption={quickUser.label}
-							href={logInAsUrl({ userId: quickUser.id, returnTo })}
-							isCurrent={quickUser.id === user?.id}
-						/>
-					))}
+				<div class={styles.userGrid}>
+					<For each={dev.data()?.quickUsers ?? []}>
+						{(quickUser) => (
+							<UserLink
+								user={quickUser}
+								caption={quickUser.label}
+								href={logInAsUrl({
+									userId: quickUser.id,
+									returnTo: returnTo(),
+								})}
+								isCurrent={quickUser.id === user()?.id}
+							/>
+						)}
+					</For>
 				</div>
-				{data && data.quickUsers.length === 0 ? (
-					<p className="no-results">
+				{dev.data() && dev.data()?.quickUsers.length === 0 ? (
+					<p class="no-results">
 						None of them exist, reseed from the Server app
 					</p>
 				) : null}
 			</SendouSection>
 
-			{data && data.scenarioRuns.length > 0 ? (
-				<SendouSection title="From scenarios">
-					<p className="text-xs text-lighter">
-						Opens the page the scenario landed on
-					</p>
-					<div className={styles.userGrid}>
-						{data.scenarioRuns.map((run) => (
-							<UserLink
-								key={`${run.userId}-${run.ranAt}`}
-								user={run.user}
-								caption={run.title}
-								href={logInAsUrl({ userId: run.userId, returnTo: run.path })}
-								isCurrent={run.userId === user?.id}
-							/>
-						))}
-					</div>
-				</SendouSection>
-			) : null}
+			<Show
+				when={
+					dev.data() && (dev.data()?.scenarioRuns.length ?? 0) > 0
+						? dev.data()
+						: null
+				}
+			>
+				{(data) => (
+					<SendouSection title="From scenarios">
+						<p class="text-xs text-lighter">
+							Opens the page the scenario landed on
+						</p>
+						<div class={styles.userGrid}>
+							<For each={data().scenarioRuns}>
+								{(run) => (
+									<UserLink
+										user={run.user}
+										caption={run.title}
+										href={logInAsUrl({
+											userId: run.userId,
+											returnTo: run.path,
+										})}
+										isCurrent={run.userId === user()?.id}
+									/>
+								)}
+							</For>
+						</div>
+					</SendouSection>
+				)}
+			</Show>
 
 			<SendouSection title="Anyone else">
-				<UserSearch returnTo={returnTo} />
+				<UserSearch returnTo={returnTo()} />
 			</SendouSection>
 		</div>
 	);
 }
 
-function UserLink({
-	user,
-	caption,
-	href,
-	isCurrent,
-}: {
-	user: React.ComponentProps<typeof Avatar>["user"] & {
+function UserLink(props: {
+	user: ComponentProps<typeof Avatar>["user"] & {
 		id: number;
 		username: string;
 	};
@@ -141,73 +164,85 @@ function UserLink({
 }) {
 	return (
 		<a
-			className={styles.userLink}
-			href={href}
-			aria-current={isCurrent || undefined}
+			class={styles.userLink}
+			href={props.href}
+			// a resource route: the router would render it as a page instead of loading it
+			rel="external"
+			aria-current={props.isCurrent ? "true" : undefined}
 		>
-			<Avatar user={user} size="xxs" />
-			<span className={styles.userLinkText}>
-				<span className="truncate font-semi-bold">
-					{user.username}{" "}
-					<span className="text-xs text-lighter">#{user.id}</span>
+			<Avatar user={props.user} size="xxs" />
+			<span class={styles.userLinkText}>
+				<span class="truncate font-semi-bold">
+					{props.user.username}{" "}
+					<span class="text-xs text-lighter">#{props.user.id}</span>
 				</span>
-				<span className="truncate text-xs text-lighter">{caption}</span>
+				<span class="truncate text-xs text-lighter">{props.caption}</span>
 			</span>
 		</a>
 	);
 }
 
-function UserSearch({ returnTo }: { returnTo: string }) {
-	const [query, setQuery] = React.useState("");
-	const { load, data } = useFetcher<SearchLoaderData>();
+function UserSearch(props: { returnTo: string }) {
+	const [query, setQuery] = createSignal("");
+	const [searchData, setSearchData] = createSignal<searchQueries.SearchData>();
+	let latestSearch = 0;
 
 	useDebounce(
 		() => {
-			if (query.trim()) {
-				load(
-					searchSearchParams.href("/search", {
-						q: query.trim(),
-						type: "users",
-						limit: 8,
-					}),
+			if (!query().trim()) return;
+
+			const searchId = ++latestSearch;
+			void searchQueries
+				.search({ query: query().trim(), type: "users", limit: 8 })
+				.then(
+					(data) => {
+						if (searchId === latestSearch) setSearchData(() => data);
+					},
+					(error) => logger.warn("Search failed", error),
 				);
-			}
 		},
 		SEARCH_DEBOUNCE_MS,
-		[query],
+		() => query(),
 	);
 
-	const users =
-		query.trim() && data
+	const users = () => {
+		const data = searchData();
+
+		return query().trim() && data
 			? data.results.flatMap((result) =>
 					result.type === "user" ? [result] : [],
 				)
 			: [];
+	};
 
 	return (
-		<div className="stack sm">
+		<div class="stack sm">
 			<Input
 				placeholder="Username, Discord id or profile URL"
 				aria-label="Search users"
-				value={query}
-				onChange={(event) => setQuery(event.target.value)}
+				value={query()}
+				onChange={(event) => setQuery(event.currentTarget.value)}
 				icon={<Search />}
 			/>
-			{users.length > 0 ? (
-				<div className={styles.userGrid}>
-					{users.map((result) => (
-						<UserLink
-							key={result.id}
-							user={{ ...result, username: result.name }}
-							caption={result.inGameName ?? `#${result.id}`}
-							href={logInAsUrl({ userId: result.id, returnTo })}
-							isCurrent={false}
-						/>
-					))}
+			{users().length > 0 ? (
+				<div class={styles.userGrid}>
+					<For each={users()} keyed={(result) => result.id}>
+						{(result) => (
+							<UserLink
+								user={{ ...result(), username: result().name }}
+								caption={result().inGameName ?? `#${result().id}`}
+								href={logInAsUrl({
+									userId: result().id,
+									returnTo: props.returnTo,
+								})}
+								isCurrent={false}
+							/>
+						)}
+					</For>
 				</div>
 			) : null}
-			{query.trim() && data && users.length === 0 ? (
-				<p className="no-results">No users found</p>
+			{query().trim() && searchData() && users().length === 0 ? (
+				<p class="no-results">No users found</p>
 			) : null}
 		</div>
 	);
@@ -216,7 +251,15 @@ function UserSearch({ returnTo }: { returnTo: string }) {
 function IdentityIcon() {
 	const user = useUser();
 
-	if (!user) return <UserRound />;
-
-	return <Avatar user={user} size="xxxsm" className={styles.toolbarAvatar} />;
+	return (
+		<Show when={user()} fallback={<UserRound />}>
+			{(loggedInUser) => (
+				<Avatar
+					user={loggedInUser()}
+					size="xxxsm"
+					class={styles.toolbarAvatar}
+				/>
+			)}
+		</Show>
+	);
 }

@@ -1,5 +1,4 @@
-import * as React from "react";
-import { useTranslation } from "react-i18next";
+import { createUniqueId } from "solid-js";
 import { AbilitiesSelector } from "~/components/AbilitiesSelector";
 import { GearSelect } from "~/components/GearSelect";
 import type { CustomFieldRenderProps } from "~/form/FormField";
@@ -9,11 +8,13 @@ import {
 } from "~/form/fields/FormFieldWrapper";
 import { SendouForm, useFormFieldContext } from "~/form/SendouForm";
 import { ariaAttributes, labelId } from "~/form/utils";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { rankedModesShort } from "~/modules/in-game-lists/modes";
 import type {
 	BuildAbilitiesTupleWithUnknown,
 	GearType,
 } from "~/modules/in-game-lists/types";
+import * as mutations from "../api/user-build-mutations";
 import { newBuildSchema } from "../user-page-schemas";
 
 interface NewBuildFormProps {
@@ -22,58 +23,55 @@ interface NewBuildFormProps {
 	isEditing?: boolean;
 }
 
-export function NewBuildForm({
-	defaultValues,
-	gearIdToAbilities,
-	isEditing,
-}: NewBuildFormProps) {
+export function NewBuildForm(props: NewBuildFormProps) {
 	const { t } = useTranslation(["builds"]);
 
 	return (
 		<SendouForm
 			schema={newBuildSchema}
+			mutation={mutations.saveBuild}
 			defaultValues={
-				defaultValues ?? {
+				props.defaultValues ?? {
 					modes: [...rankedModesShort],
 				}
 			}
 			title={t(
-				isEditing ? "builds:forms.title.edit" : "builds:forms.title.new",
+				props.isEditing ? "builds:forms.title.edit" : "builds:forms.title.new",
 			)}
 		>
 			{({ FormField }) => (
 				<>
 					<FormField name="weapons" />
 					<FormField name="head">
-						{(props: CustomFieldRenderProps) => (
+						{(fieldProps: CustomFieldRenderProps) => (
 							<GearFormField
 								type="HEAD"
-								gearIdToAbilities={gearIdToAbilities}
-								{...props}
+								gearIdToAbilities={props.gearIdToAbilities}
+								{...fieldProps}
 							/>
 						)}
 					</FormField>
 					<FormField name="clothes">
-						{(props: CustomFieldRenderProps) => (
+						{(fieldProps: CustomFieldRenderProps) => (
 							<GearFormField
 								type="CLOTHES"
-								gearIdToAbilities={gearIdToAbilities}
-								{...props}
+								gearIdToAbilities={props.gearIdToAbilities}
+								{...fieldProps}
 							/>
 						)}
 					</FormField>
 					<FormField name="shoes">
-						{(props: CustomFieldRenderProps) => (
+						{(fieldProps: CustomFieldRenderProps) => (
 							<GearFormField
 								type="SHOES"
-								gearIdToAbilities={gearIdToAbilities}
-								{...props}
+								gearIdToAbilities={props.gearIdToAbilities}
+								{...fieldProps}
 							/>
 						)}
 					</FormField>
 					<FormField name="abilities">
-						{(props: CustomFieldRenderProps) => (
-							<AbilitiesFormField {...props} />
+						{(fieldProps: CustomFieldRenderProps) => (
+							<AbilitiesFormField {...fieldProps} />
 						)}
 					</FormField>
 					<FormField name="title" />
@@ -86,14 +84,7 @@ export function NewBuildForm({
 	);
 }
 
-function GearFormField({
-	type,
-	name,
-	value,
-	onChange,
-	error,
-	gearIdToAbilities,
-}: {
+function GearFormField(props: {
 	type: GearType;
 	name: string;
 	value: unknown;
@@ -101,20 +92,22 @@ function GearFormField({
 	error: string | undefined;
 	gearIdToAbilities: Record<string, BuildAbilitiesTupleWithUnknown[number]>;
 }) {
-	const { t } = useTranslation("builds");
+	const { t } = useTranslation(["builds"]);
 	const { values, setValue } = useFormFieldContext();
-	const id = React.useId();
+	const id = createUniqueId();
 
 	const handleChange = (gearId: number | null) => {
-		onChange(gearId);
+		props.onChange(gearId);
 
 		if (!gearId) return;
 
-		const abilitiesFromExistingGear = gearIdToAbilities[`${type}_${gearId}`];
+		const abilitiesFromExistingGear =
+			props.gearIdToAbilities[`${props.type}_${gearId}`];
 		if (!abilitiesFromExistingGear) return;
 
-		const abilities = values.abilities as BuildAbilitiesTupleWithUnknown;
-		const gearIndex = type === "HEAD" ? 0 : type === "CLOTHES" ? 1 : 2;
+		const abilities = values().abilities as BuildAbilitiesTupleWithUnknown;
+		const gearIndex =
+			props.type === "HEAD" ? 0 : props.type === "CLOTHES" ? 1 : 2;
 		const currentAbilities = abilities[gearIndex];
 
 		if (!currentAbilities.every((a) => a === "UNKNOWN")) return;
@@ -127,16 +120,16 @@ function GearFormField({
 	return (
 		<FormFieldWrapper
 			id={id}
-			name={name}
-			label={t(`forms.gear.${type}`)}
-			error={error}
+			name={props.name}
+			label={t(`builds:forms.gear.${props.type}`)}
+			error={props.error}
 		>
 			<GearSelect
 				id={id}
 				aria-labelledby={labelId(id)}
-				{...ariaAttributes({ name, error })}
-				type={type}
-				value={value as number | null}
+				{...ariaAttributes({ name: props.name, error: props.error })}
+				type={props.type}
+				value={props.value as number | null}
 				clearable
 				onChange={handleChange}
 			/>
@@ -144,32 +137,31 @@ function GearFormField({
 	);
 }
 
-function AbilitiesFormField({
-	name,
-	value,
-	onChange,
-	error,
-}: {
+function AbilitiesFormField(props: {
 	name: string;
 	value: unknown;
 	onChange: (value: unknown) => void;
 	error: string | undefined;
 }) {
-	const { t } = useTranslation("builds");
-	const id = `${name}-abilities`;
+	const { t } = useTranslation(["builds"]);
+	const id = () => `${props.name}-abilities`;
 
 	return (
 		<FormFieldWrapper
-			id={id}
-			name={name}
-			label={t("forms.abilities")}
-			error={error}
+			id={id()}
+			name={props.name}
+			label={t("builds:forms.abilities")}
+			error={props.error}
 			isGroup
 		>
-			<FormFieldGroup labelledBy={labelId(id)} name={name} error={error}>
+			<FormFieldGroup
+				labelledBy={labelId(id())}
+				name={props.name}
+				error={props.error}
+			>
 				<AbilitiesSelector
-					selectedAbilities={value as BuildAbilitiesTupleWithUnknown}
-					onChange={onChange}
+					selectedAbilities={props.value as BuildAbilitiesTupleWithUnknown}
+					onChange={props.onChange}
 				/>
 			</FormFieldGroup>
 		</FormFieldWrapper>

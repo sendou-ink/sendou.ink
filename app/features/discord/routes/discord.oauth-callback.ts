@@ -1,15 +1,15 @@
-import type { LoaderFunctionArgs } from "react-router";
 import * as DiscordOAuth from "~/features/auth/core/DiscordOAuth.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
+import type { HandlerArgs } from "~/modules/resource-routes/resource-route-handler.server";
 import { logger } from "~/utils/logger";
 import {
 	errorToastWithRedirect,
 	successToastWithRedirect,
-} from "~/utils/remix.server";
+} from "~/utils/toasts.server";
 import * as DiscordAPI from "../core/DiscordAPI.server";
 import * as LinkedRoles from "../core/LinkedRoles.server";
 
-export const loader = async ({ request }: LoaderFunctionArgs) => {
+export const GET = async ({ request }: HandlerArgs) => {
 	const tokens = await authenticate(request);
 
 	const discordId = await DiscordAPI.fetchUserId(tokens.accessToken);

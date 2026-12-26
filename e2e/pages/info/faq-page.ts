@@ -2,7 +2,6 @@ import type { Page } from "@playwright/test";
 import { FAQ_PAGE } from "~/utils/urls";
 import { navigate } from "../../helpers/playwright";
 
-/** `/faq` */
 export class FaqPage {
 	private readonly page: Page;
 
@@ -14,7 +13,19 @@ export class FaqPage {
 		await navigate({ page: this.page, url: FAQ_PAGE });
 	}
 
+	async openFromFooter() {
+		await this.page
+			.getByRole("contentinfo")
+			.getByRole("link", { name: "FAQ" })
+			.click();
+	}
+
 	question(text: string) {
+		return this.page.getByText(text);
+	}
+
+	/** Visible once its question is clicked. */
+	answer(text: string) {
 		return this.page.getByText(text);
 	}
 }

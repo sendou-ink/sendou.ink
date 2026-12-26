@@ -2,7 +2,6 @@ import { addMilliseconds } from "date-fns";
 import * as v from "valibot";
 import type { TeamPickSettings } from "~/db/tables-json";
 import { HELPDESK_POST } from "~/features/helpdesk/helpdesk-constants";
-import { TIMEZONES } from "~/features/lfg/lfg-constants";
 import { MapPool } from "~/features/map-list-generator/core/map-pool";
 import * as TeamPick from "~/features/tournament/core/TeamPick";
 import {
@@ -33,6 +32,7 @@ import type { FormStepDefinition } from "~/form/types";
 import { modesShort } from "~/modules/in-game-lists/modes";
 import type { ModeShort } from "~/modules/in-game-lists/types";
 import { id, modeShort, superRefine, type ValidationCtx } from "~/utils/schema";
+import { TIMEZONES } from "~/utils/timezones";
 import { CALENDAR_EVENT } from "./calendar-constants";
 import {
 	type BracketFormValue,
@@ -101,7 +101,7 @@ const teamPickCountsField = customField(
 );
 
 export const calendarNewBaseSchema = v.object({
-	// discriminates between a calendar event and a tournament; seeded from the loader, no visible control
+	// discriminates between a calendar event and a tournament; seeded from the query, no visible control
 	toToolsEnabled: hidden(v.boolean(), false),
 	eventToEditId: idConstantOptional(),
 	tournamentToCopyId: idConstantOptional(),
@@ -315,7 +315,6 @@ function calendarNewSyncRefine(
 	data: v.InferOutput<typeof calendarNewBaseSchema>,
 	ctx: ValidationCtx,
 ) {
-	// a calendar event needs at least one date; a tournament needs its single start time
 	if (!data.toToolsEnabled && data.date.length < 1) {
 		ctx.addIssue({
 			path: ["date"],
@@ -334,7 +333,7 @@ function calendarNewSyncRefine(
 		validateVenue(data, ctx);
 	}
 
-	// a calendar event needs a bracket URL; tournaments default to sendou.ink in the action
+	// a calendar event needs a bracket URL; tournaments default to sendou.ink in the mutation
 	if (!data.toToolsEnabled && !data.bracketUrl) {
 		ctx.addIssue({
 			path: ["bracketUrl"],
@@ -594,7 +593,6 @@ export function teamPickSettingsFromFormValues(data: {
 	};
 }
 
-/** The custom pool of a team picked tournament, limited to the picked modes. */
 export function customTeamPickPool(data: {
 	teamPickModes: ModeShort[];
 	pool?: string;

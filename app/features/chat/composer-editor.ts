@@ -32,24 +32,23 @@ export interface ComposerEditor {
 	detach: () => void;
 }
 
-/** Makes `root` the chat box, calling the latest `callbacks` as it is edited. */
 export function attachComposerEditor(
 	root: HTMLElement,
-	callbacks: { current: ComposerEditorCallbacks },
+	callbacks: ComposerEditorCallbacks,
 ): ComposerEditor {
 	let draft = "";
 	let history = EditHistory.create();
 
 	const write = (next: string, caret: number) => {
-		render(root, next, callbacks.current.createAtom);
+		render(root, next, callbacks.createAtom);
 		if (document.activeElement === root) placeCaret(root, caret);
 	};
 
 	const publish = (caret: number, typed: string | null) => {
-		callbacks.current.onAtomsChange(
+		callbacks.onAtomsChange(
 			Array.from(root.querySelectorAll<HTMLElement>(`[${TOKEN_ATTRIBUTE}]`)),
 		);
-		callbacks.current.onChange(draft, caret, typed);
+		callbacks.onChange(draft, caret, typed);
 	};
 
 	const commit = (
@@ -70,7 +69,7 @@ export function attachComposerEditor(
 
 	const replace = (start: number, end: number, text: string) => {
 		const next = draft.slice(0, start) + text + draft.slice(end);
-		if (!callbacks.current.isAllowed(next)) return false;
+		if (!callbacks.isAllowed(next)) return false;
 
 		const caret = start + text.length;
 		write(next, caret);
@@ -85,9 +84,9 @@ export function attachComposerEditor(
 		const { start, end } = selection();
 		const characters = Array.from(pasted);
 		const textOf = (count: number) =>
-			callbacks.current.transformPasted(characters.slice(0, count).join(""));
+			callbacks.transformPasted(characters.slice(0, count).join(""));
 		const fits = (count: number) =>
-			callbacks.current.isAllowed(
+			callbacks.isAllowed(
 				draft.slice(0, start) + textOf(count) + draft.slice(end),
 			);
 
@@ -150,7 +149,7 @@ export function attachComposerEditor(
 				if (event.isComposing || !event.data) return;
 				const { start, end } = selection();
 				const next = draft.slice(0, start) + event.data + draft.slice(end);
-				if (!callbacks.current.isAllowed(next)) event.preventDefault();
+				if (!callbacks.isAllowed(next)) event.preventDefault();
 				return;
 			}
 		}
@@ -227,7 +226,7 @@ export function attachComposerEditor(
 		if (document.activeElement !== root) return;
 
 		const offsets = selectionOffsets(root);
-		if (offsets) callbacks.current.onCaretChange(offsets.start);
+		if (offsets) callbacks.onCaretChange(offsets.start);
 	};
 
 	root.addEventListener("beforeinput", onBeforeInput);

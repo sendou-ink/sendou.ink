@@ -23,7 +23,6 @@ export function assertRoundTrips<T>(
 	}
 }
 
-/** Asserts that each given raw stored string decodes to the definition's default. */
 export function assertDecodesToDefault<T>(
 	definition: PersistedDefinition<T> | PersistedMapDefinition<T>,
 	raws: string[],

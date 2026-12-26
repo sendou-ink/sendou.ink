@@ -15,25 +15,17 @@ const SCANNER_VIEWS = [
 ] as const;
 
 export const scannerSearchParams = SearchParams.define({
-	view: SP.param(v.picklist(SCANNER_VIEWS), { default: "home", loader: false }),
+	view: SP.param(v.picklist(SCANNER_VIEWS), { default: "home" }),
 	/** `view=session`: the session's key — its first detection's wall-clock ms */
-	id: SP.param(v.nullable(v.pipe(v.number(), v.integer(), v.minValue(0))), {
-		loader: false,
-	}),
+	id: SP.param(v.nullable(v.pipe(v.number(), v.integer(), v.minValue(0)))),
 	/** `view=vod`, `view=coach`: the scanned file's name */
-	name: SP.param(v.nullable(v.pipe(v.string(), v.maxLength(300))), {
-		loader: false,
-	}),
+	name: SP.param(v.nullable(v.pipe(v.string(), v.maxLength(300)))),
 	/** `view=coach`: the file second the video opens at (a game card's start) */
-	t: SP.param(v.nullable(v.pipe(v.number(), v.integer(), v.minValue(0))), {
-		loader: false,
-	}),
+	t: SP.param(v.nullable(v.pipe(v.number(), v.integer(), v.minValue(0)))),
 	/** Inspect handoff key: the debug view claims this frame on load */
-	inspect: SP.param(v.nullable(v.pipe(v.string(), v.maxLength(100))), {
-		loader: false,
-	}),
+	inspect: SP.param(v.nullable(v.pipe(v.string(), v.maxLength(100)))),
 	/** Opt-in scan telemetry: accumulated and shown only when set by hand in the URL (no link points at it) */
-	telemetry: SP.param(v.boolean(), { default: false, loader: false }),
+	telemetry: SP.param(v.boolean(), { default: false }),
 	/** Opens the debug tools for anyone (devs and admins have them regardless) */
-	debug: SP.param(v.boolean(), { default: false, loader: false }),
+	debug: SP.param(v.boolean(), { default: false }),
 });

@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import {
+	calendarDaysFrom,
 	dateToYYYYMMDDInTimeZone,
 	instantToWallClock,
 	utcOffsetPeriods,
@@ -221,6 +222,64 @@ describe("dateToYYYYMMDDInTimeZone", () => {
 		expect(
 			dateToYYYYMMDDInTimeZone(SUNDAY_EVENING_IN_LOS_ANGELES, timeZone),
 		).toBe(expected);
+	});
+});
+
+describe("calendarDaysFrom", () => {
+	test.each([
+		{
+			$why: "the same day",
+			from: "2024-06-01T06:00:00Z",
+			date: "2024-06-01T18:00:00Z",
+			expected: 0,
+		},
+		{
+			$why: "minutes later on the next day",
+			from: "2024-06-01T20:55:00Z",
+			date: "2024-06-01T21:05:00Z",
+			expected: 1,
+		},
+		{
+			$why: "almost two days later on the next day",
+			from: "2024-05-31T21:05:00Z",
+			date: "2024-06-02T20:55:00Z",
+			expected: 1,
+		},
+		{
+			$why: "the day before",
+			from: "2024-06-01T06:00:00Z",
+			date: "2024-05-31T06:00:00Z",
+			expected: -1,
+		},
+		{
+			$why: "the day after a 23 hour one",
+			from: "2024-03-30T22:05:00Z",
+			date: "2024-03-31T21:05:00Z",
+			expected: 1,
+		},
+		{
+			$why: "the end of a 25 hour day",
+			from: "2024-10-26T21:05:00Z",
+			date: "2024-10-27T21:55:00Z",
+			expected: 0,
+		},
+		{
+			$why: "the first day of the next year",
+			from: "2024-12-31T12:00:00Z",
+			date: "2025-01-01T12:00:00Z",
+			expected: 1,
+		},
+	])("counts $why in Helsinki", ({ from, date, expected }) => {
+		expect(
+			calendarDaysFrom(new Date(from), new Date(date), "Europe/Helsinki"),
+		).toBe(expected);
+	});
+
+	test("counts the days of the given zone", () => {
+		const from = new Date("2024-06-01T20:55:00Z");
+		const date = new Date("2024-06-01T21:05:00Z");
+
+		expect(calendarDaysFrom(from, date, "America/New_York")).toBe(0);
 	});
 });
 

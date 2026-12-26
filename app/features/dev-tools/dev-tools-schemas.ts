@@ -13,6 +13,7 @@ export const DEV_SWITCHES = [
 	"seasonEnded",
 	"plusVotingActive",
 	"slowLoaders",
+	"slowMutations",
 ] as const;
 
 export const devServerActionSchema = v.variant("_action", [

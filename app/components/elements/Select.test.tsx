@@ -1,5 +1,11 @@
-import { renderToString } from "react-dom/server";
+import { AsyncLocalStorage } from "node:async_hooks";
+import type { JSX } from "@solidjs/web";
+import { renderToStream, renderToString } from "@solidjs/web";
+import { createInstance } from "i18next";
+import { createMemo } from "solid-js";
 import { describe, expect, test } from "vitest";
+import { config } from "~/modules/i18n/config";
+import { resources } from "~/modules/i18n/resources.server";
 import {
 	SendouSelect,
 	SendouSelectItem,
@@ -12,55 +18,84 @@ const SEASONS = [
 	{ id: 1, name: "Season 1" },
 ];
 
-function SeasonItem({ season }: { season: (typeof SEASONS)[number] }) {
-	return <SendouSelectItem id={season.id}>{season.name}</SendouSelectItem>;
+function SeasonItem(props: { season: (typeof SEASONS)[number] }) {
+	return (
+		<SendouSelectItem id={props.season.id}>
+			{props.season.name}
+		</SendouSelectItem>
+	);
 }
 
 describe("SendouSelect", () => {
 	test("server renders the selected item's content in the trigger", () => {
-		const html = renderToString(
+		const html = renderInRequest(() => (
 			<SendouSelect
 				label="Season"
 				items={SEASONS}
 				selectedKey={1}
 				placeholder="Pick a season"
 			>
-				{(season) => (
-					<SendouSelectItem key={season.id} id={season.id}>
-						{season.name}
-					</SendouSelectItem>
+				{(season: (typeof SEASONS)[number]) => (
+					<SendouSelectItem id={season.id}>{season.name}</SendouSelectItem>
 				)}
-			</SendouSelect>,
-		);
+			</SendouSelect>
+		));
 
 		expect(html).toContain("Season 1");
 		expect(html).not.toContain("data-placeholder");
 		expect(html).not.toContain("Pick a season");
 	});
 
-	test("server renders the selection rendered through a wrapper component keyed by its id", () => {
-		const html = renderToString(
+	test("server renders the selection of items still loading", async () => {
+		function SeasonSelect() {
+			const seasons = createMemo(async () => {
+				await Promise.resolve();
+				return SEASONS;
+			});
+
+			return (
+				<SendouSelect
+					label="Season"
+					items={seasons()}
+					selectedKey={1}
+					placeholder="Pick a season"
+				>
+					{(season: (typeof SEASONS)[number]) => (
+						<SendouSelectItem id={season.id}>{season.name}</SendouSelectItem>
+					)}
+				</SendouSelect>
+			);
+		}
+
+		const html = await inRequest(() => renderToStream(() => <SeasonSelect />));
+
+		expect(html).not.toContain("data-placeholder");
+		expect(html).not.toContain("Pick a season");
+	});
+
+	test("server renders the selection rendered through a wrapper component", () => {
+		const html = renderInRequest(() => (
 			<SendouSelect label="Season" selectedKey={1} placeholder="Pick a season">
 				{SEASONS.map((season) => (
-					<SeasonItem key={season.id} season={season} />
+					<SeasonItem season={season} />
 				))}
-			</SendouSelect>,
-		);
+			</SendouSelect>
+		));
 
 		expect(html).toContain("Season 1");
 		expect(html).not.toContain("Pick a season");
 	});
 
 	test("server renders the placeholder and no options without a selection", () => {
-		const html = renderToString(
+		const html = renderInRequest(() => (
 			<SendouSelect label="Season" items={SEASONS} placeholder="Pick a season">
-				{(season) => (
-					<SendouSelectItemSection heading="2023" key={season.id}>
+				{(season: (typeof SEASONS)[number]) => (
+					<SendouSelectItemSection heading="2023">
 						<SendouSelectItem id={season.id}>{season.name}</SendouSelectItem>
 					</SendouSelectItemSection>
 				)}
-			</SendouSelect>,
-		);
+			</SendouSelect>
+		));
 
 		expect(html).toContain("Pick a season");
 		expect(html).not.toContain('role="option"');
@@ -94,3 +129,26 @@ describe("searchContains", () => {
 		expect(searchContains("Ink-wash Shirt", "ink washer")).toBe(false);
 	});
 });
+
+function renderInRequest(fn: () => JSX.Element) {
+	return inRequest(() => renderToString(fn));
+}
+
+/** Runs `render` inside a request event carrying the i18next instance, as the server render has. */
+function inRequest<T>(render: () => T): T {
+	const i18n = createInstance();
+	void i18n.init({ ...config, resources, lng: "en", initAsync: false });
+	const requestContext = new AsyncLocalStorage<{
+		locals: { i18n: typeof i18n };
+	}>();
+	const globals = globalThis as Record<symbol, unknown>;
+	const requestContextKey = Symbol.for("solid.RequestContext");
+	const previous = globals[requestContextKey];
+	globals[requestContextKey] = requestContext;
+
+	try {
+		return requestContext.run({ locals: { i18n } }, render);
+	} finally {
+		globals[requestContextKey] = previous;
+	}
+}

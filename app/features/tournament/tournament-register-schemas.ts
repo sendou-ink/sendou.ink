@@ -1,8 +1,8 @@
 import * as v from "valibot";
 import {
+	idConstant,
 	image,
 	selectDynamicOptional,
-	stringConstant,
 	textFieldOptional,
 	toggle,
 } from "~/form/fields";
@@ -11,7 +11,7 @@ import { TOURNAMENT } from "./tournament-constants";
 
 export const registerTeamFormSchema = v.pipe(
 	v.object({
-		_action: stringConstant("UPSERT_TEAM"),
+		tournamentId: idConstant(),
 		/** `String(teamId)` of one of the user's sendou.ink teams, or null for a pickup team. */
 		teamId: selectDynamicOptional({ label: "labels.regSignUpAs" }),
 		pickUpName: textFieldOptional({

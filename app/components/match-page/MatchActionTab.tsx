@@ -1,10 +1,9 @@
-import clsx from "clsx";
-import { Check } from "lucide-react";
-import type * as React from "react";
-import { useState } from "react";
-import { useTranslation } from "react-i18next";
-import { useWebHaptics } from "web-haptics/react";
+import type { JSX } from "@solidjs/web";
+import { children, createMemo, createSignal, onSettled, Show } from "solid-js";
+import { WebHaptics } from "web-haptics";
+import { Check } from "~/components/icons/lucide";
 import { useCooldown } from "~/hooks/useCooldown";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { shortStageName } from "~/modules/in-game-lists/stage-ids";
 import type { ModeShort, StageId } from "~/modules/in-game-lists/types";
 import type { CommonUser } from "~/utils/kysely.server";
@@ -40,184 +39,219 @@ interface MatchActionTabProps {
 	ownTeamId: number | null;
 	stageId: StageId;
 	mode: ModeShort;
+	/** Tells the map being reported from the others (its id, the count of maps before it): a new one clears the picks. */
+	mapKey?: number;
 	withKo: boolean;
 	onSubmit?: (data: { winnerId: number; ko?: boolean }) => void;
 	isSubmitting?: boolean;
 	setEnding?: SetEndingData;
 	submitCooldownUntil?: number | null;
-	actionButtons?: React.ReactNode;
+	actionButtons?: JSX.Element;
 	/** Shown on the submit button's row under each team's option, e.g. the weapons the teams play */
-	besideSubmit?: [React.ReactNode, React.ReactNode];
-	secondaryAction?: React.ReactNode;
+	besideSubmit?: [JSX.Element, JSX.Element];
+	secondaryAction?: JSX.Element;
 }
 
-export function MatchActionTab({
-	teams,
-	ownTeamId,
-	stageId,
-	mode,
-	withKo,
-	onSubmit,
-	isSubmitting,
-	setEnding,
-	submitCooldownUntil = null,
-	actionButtons,
-	besideSubmit,
-	secondaryAction,
-}: MatchActionTabProps) {
+export function MatchActionTab(props: MatchActionTabProps) {
 	const { t } = useTranslation(["q", "game-misc", "common"]);
-	const [winnerId, setWinnerId] = useState<number | null>(null);
-	const [isKo, setIsKo] = useState(false);
-	const [confirming, setConfirming] = useState(false);
-	const { trigger } = useWebHaptics();
-	const cooldownSecondsLeft = useCooldown(submitCooldownUntil);
+	const mapKey = createMemo(() => props.mapKey);
+	const [winnerId, setWinnerId] = createSignal<number | null>(() => {
+		mapKey();
+		return null;
+	});
+	const [isKo, setIsKo] = createSignal<boolean>(() => {
+		mapKey();
+		return false;
+	});
+	const [confirming, setConfirming] = createSignal<boolean>(() => {
+		mapKey();
+		return false;
+	});
+	const haptics = useWebHaptics();
+	const cooldownSecondsLeft = useCooldown(
+		() => props.submitCooldownUntil ?? null,
+	);
+	const actionButtons = children(() => props.actionButtons);
+	// read once, every read of the prop creates its elements anew
+	const besideSubmit = createMemo(() => props.besideSubmit, { lazy: true });
 
-	const canSubmit = winnerId !== null && cooldownSecondsLeft === 0;
+	const canSubmit = () => winnerId() !== null && cooldownSecondsLeft() === 0;
 
-	const isOnTeam =
-		ownTeamId !== null &&
-		(teams[0].id === ownTeamId || teams[1].id === ownTeamId);
+	const isOnTeam = () =>
+		props.ownTeamId !== null &&
+		(props.teams[0].id === props.ownTeamId ||
+			props.teams[1].id === props.ownTeamId);
 
 	const submit = () => {
-		if (winnerId === null) return;
-		onSubmit?.({ winnerId, ko: withKo ? isKo : undefined });
+		const winner = winnerId();
+		if (winner === null) return;
+		props.onSubmit?.({
+			winnerId: winner,
+			ko: props.withKo ? isKo() : undefined,
+		});
+	};
+
+	const confirmation = () => {
+		const winner = winnerId();
+		if (!confirming() || winner === null || !props.setEnding) return null;
+
+		return { winnerId: winner, setEnding: props.setEnding };
 	};
 
 	return (
 		<SendouTabPanel id={TAB_KEYS.ACTION}>
-			{confirming && winnerId !== null && setEnding ? (
-				<SetEndingConfirmation
-					setEnding={setEnding}
-					stageId={stageId}
-					mode={mode}
-					winnerId={winnerId}
-					teams={teams}
-					withKo={withKo}
-					isKo={isKo}
-					isSubmitting={isSubmitting}
-					onBack={() => setConfirming(false)}
-					onConfirm={submit}
-				/>
-			) : (
-				<div className={clsx(styles.root, { [styles.withKo]: withKo })}>
-					<div className={styles.title}>{t("q:match.action.selectWinner")}</div>
-					{actionButtons ? (
-						<div className={styles.actionButtons}>{actionButtons}</div>
-					) : null}
-
-					<SendouRadioGroup
-						value={winnerId !== null ? String(winnerId) : null}
-						onChange={(value) => {
-							const selectedId = Number(value);
-							setWinnerId(selectedId);
-
-							const isEnemySelection = isOnTeam && selectedId !== ownTeamId;
-							if (isEnemySelection) {
-								trigger([
-									{ duration: 40, intensity: 0.7 },
-									{ delay: 40, duration: 40, intensity: 0.7 },
-									{ delay: 40, duration: 40, intensity: 0.9 },
-									{ delay: 40, duration: 50, intensity: 0.6 },
-								]);
-							} else {
-								trigger([
-									{ duration: 30 },
-									{ delay: 60, duration: 40, intensity: 1 },
-								]);
-							}
-						}}
-						isDisabled={isSubmitting}
-						aria-label={t("q:match.action.selectWinner")}
-						className={styles.selectionRow}
-					>
-						<TeamRadioOption
-							team={teams[0]}
-							isOwnTeam={teams[0].id === ownTeamId}
-							hideLabel={ownTeamId === null}
-							className={styles.alpha}
-							testId="winner-radio-1"
-						/>
-						<StageImage
-							stageId={stageId}
-							width={90}
-							className={styles.stageImage}
-							containerClassName={styles.stageImageWrapper}
-						/>
-						<div className={styles.stageLabel}>
-							<ModeImage mode={mode} size={14} />
-							<span>{shortStageName(t(`game-misc:STAGE_${stageId}`))}</span>
-						</div>
-						<TeamRadioOption
-							team={teams[1]}
-							isOwnTeam={teams[1].id === ownTeamId}
-							hideLabel={ownTeamId === null}
-							className={clsx(styles.bravo)}
-							testId="winner-radio-2"
-						/>
-					</SendouRadioGroup>
-
-					{withKo ? (
-						<div className={styles.ko}>
-							<label className={styles.koLabel}>
-								<input
-									type="checkbox"
-									checked={isKo}
-									onChange={(e) => setIsKo(e.target.checked)}
-									data-testid="ko-checkbox"
-								/>
-								{t("q:match.action.ko")}
-							</label>
-						</div>
-					) : null}
-
-					<div
-						className={clsx(styles.submitRow, {
-							[styles.submitRowWithSides]: besideSubmit,
-						})}
-					>
-						{besideSubmit ? (
-							<div className={styles.submitRowAlpha}>{besideSubmit[0]}</div>
+			<Show
+				when={confirmation()}
+				fallback={
+					<div class={[styles.root, { [styles.withKo]: props.withKo }]}>
+						<div class={styles.title}>{t("q:match.action.selectWinner")}</div>
+						{actionButtons() ? (
+							<div class={styles.actionButtons}>{actionButtons()}</div>
 						) : null}
-						<SendouButton
-							variant="primary"
-							isDisabled={!canSubmit || isSubmitting}
-							onClick={() => {
-								if (winnerId === null) return;
-								if (setEnding?.setEndingTeamIds.includes(winnerId)) {
-									setConfirming(true);
+
+						<SendouRadioGroup
+							value={winnerId() !== null ? String(winnerId()) : null}
+							onChange={(value) => {
+								const selectedId = Number(value);
+								setWinnerId(selectedId);
+
+								const isEnemySelection =
+									isOnTeam() && selectedId !== props.ownTeamId;
+								if (isEnemySelection) {
+									haptics.trigger([
+										{ duration: 40, intensity: 0.7 },
+										{ delay: 40, duration: 40, intensity: 0.7 },
+										{ delay: 40, duration: 40, intensity: 0.9 },
+										{ delay: 40, duration: 50, intensity: 0.6 },
+									]);
 								} else {
-									submit();
+									haptics.trigger([
+										{ duration: 30 },
+										{ delay: 60, duration: 40, intensity: 1 },
+									]);
 								}
 							}}
-							testId="report-score-button"
+							isDisabled={props.isSubmitting}
+							aria-label={t("q:match.action.selectWinner")}
+							class={styles.selectionRow}
 						>
-							{cooldownSecondsLeft > 0
-								? `${t("common:actions.submit")} (${cooldownSecondsLeft})`
-								: t("common:actions.submit")}
-						</SendouButton>
-						{besideSubmit ? (
-							<div className={styles.submitRowBravo}>{besideSubmit[1]}</div>
+							<TeamRadioOption
+								team={props.teams[0]}
+								isOwnTeam={props.teams[0].id === props.ownTeamId}
+								hideLabel={props.ownTeamId === null}
+								class={styles.alpha}
+								testId="winner-radio-1"
+							/>
+							<StageImage
+								stageId={props.stageId}
+								width={90}
+								class={styles.stageImage}
+								containerClassName={styles.stageImageWrapper}
+							/>
+							<div class={styles.stageLabel}>
+								<ModeImage mode={props.mode} size={14} />
+								<span>
+									{shortStageName(t(`game-misc:STAGE_${props.stageId}`))}
+								</span>
+							</div>
+							<TeamRadioOption
+								team={props.teams[1]}
+								isOwnTeam={props.teams[1].id === props.ownTeamId}
+								hideLabel={props.ownTeamId === null}
+								class={styles.bravo}
+								testId="winner-radio-2"
+							/>
+						</SendouRadioGroup>
+
+						{props.withKo ? (
+							<div class={styles.ko}>
+								<label class={styles.koLabel}>
+									<input
+										type="checkbox"
+										checked={isKo()}
+										onChange={(e) => setIsKo(e.currentTarget.checked)}
+										data-testid="ko-checkbox"
+									/>
+									{t("q:match.action.ko")}
+								</label>
+							</div>
 						) : null}
+
+						<div
+							class={[
+								styles.submitRow,
+								{ [styles.submitRowWithSides]: Boolean(besideSubmit()) },
+							]}
+						>
+							{besideSubmit() ? (
+								<div class={styles.submitRowAlpha}>{besideSubmit()?.[0]}</div>
+							) : null}
+							<SendouButton
+								variant="primary"
+								isDisabled={!canSubmit() || props.isSubmitting}
+								onClick={() => {
+									const winner = winnerId();
+									if (winner === null) return;
+									if (props.setEnding?.setEndingTeamIds.includes(winner)) {
+										setConfirming(true);
+									} else {
+										submit();
+									}
+								}}
+								testId="report-score-button"
+							>
+								{cooldownSecondsLeft() > 0
+									? `${t("common:actions.submit")} (${cooldownSecondsLeft()})`
+									: t("common:actions.submit")}
+							</SendouButton>
+							{besideSubmit() ? (
+								<div class={styles.submitRowBravo}>{besideSubmit()?.[1]}</div>
+							) : null}
+						</div>
 					</div>
-				</div>
-			)}
-			{secondaryAction}
+				}
+			>
+				{(confirmed) => (
+					<SetEndingConfirmation
+						setEnding={confirmed().setEnding}
+						stageId={props.stageId}
+						mode={props.mode}
+						winnerId={confirmed().winnerId}
+						teams={props.teams}
+						withKo={props.withKo}
+						isKo={isKo()}
+						isSubmitting={props.isSubmitting}
+						onBack={() => setConfirming(false)}
+						onConfirm={submit}
+					/>
+				)}
+			</Show>
+			{props.secondaryAction}
 		</SendouTabPanel>
 	);
 }
 
-function SetEndingConfirmation({
-	setEnding,
-	stageId,
-	mode,
-	winnerId,
-	teams,
-	withKo,
-	isKo,
-	isSubmitting,
-	onBack,
-	onConfirm,
-}: {
+/** `web-haptics/react`'s `useWebHaptics`: the instance lives while the component is mounted. */
+function useWebHaptics() {
+	let haptics: WebHaptics | null = null;
+
+	onSettled(() => {
+		const instance = new WebHaptics();
+		haptics = instance;
+
+		return () => {
+			instance.destroy();
+			haptics = null;
+		};
+	});
+
+	return {
+		trigger: (...args: Parameters<WebHaptics["trigger"]>) =>
+			haptics?.trigger(...args),
+	};
+}
+
+function SetEndingConfirmation(props: {
 	setEnding: SetEndingData;
 	stageId: StageId;
 	mode: ModeShort;
@@ -231,42 +265,47 @@ function SetEndingConfirmation({
 }) {
 	const { t } = useTranslation(["q", "common"]);
 
-	const winnerSide = winnerId === teams[0].id ? "ALPHA" : "BRAVO";
+	const winnerSide = () =>
+		props.winnerId === props.teams[0].id ? "ALPHA" : "BRAVO";
 
-	const newMap: TimelineMap = {
-		stageId,
-		mode,
-		timestamp: Date.now(),
-		winner: winnerSide,
-		rosters: setEnding.currentRosters,
-		ko: withKo ? isKo : undefined,
-	};
+	// memoized so the timeline gets one timestamp for the new map
+	const timelineMaps = createMemo((): TimelineMap[] => [
+		...props.setEnding.maps,
+		{
+			stageId: props.stageId,
+			mode: props.mode,
+			timestamp: Date.now(),
+			winner: winnerSide(),
+			rosters: props.setEnding.currentRosters,
+			ko: props.withKo ? props.isKo : undefined,
+		},
+	]);
 
-	const updatedScore = {
-		alpha: setEnding.score.alpha + (winnerSide === "ALPHA" ? 1 : 0),
-		bravo: setEnding.score.bravo + (winnerSide === "BRAVO" ? 1 : 0),
-	};
+	const updatedScore = () => ({
+		alpha: props.setEnding.score.alpha + (winnerSide() === "ALPHA" ? 1 : 0),
+		bravo: props.setEnding.score.bravo + (winnerSide() === "BRAVO" ? 1 : 0),
+	});
 
 	return (
-		<div className={styles.confirmationRoot}>
-			<div className={styles.confirmationMessage}>
+		<div class={styles.confirmationRoot}>
+			<div class={styles.confirmationMessage}>
 				{t("q:match.action.confirmSetEnding")}
 			</div>
 			<MatchTimeline
-				teams={setEnding.teams}
-				score={updatedScore}
-				maps={[...setEnding.maps, newMap]}
+				teams={props.setEnding.teams}
+				score={updatedScore()}
+				maps={timelineMaps()}
 			/>
-			<div className={styles.confirmationButtons}>
+			<div class={styles.confirmationButtons}>
 				<SendouButton
 					variant="primary"
-					isDisabled={isSubmitting}
-					onClick={onConfirm}
+					isDisabled={props.isSubmitting}
+					onClick={() => props.onConfirm()}
 					testId="confirm-set-end-button"
 				>
 					{t("common:actions.confirm")}
 				</SendouButton>
-				<SendouButton variant="outlined" onClick={onBack}>
+				<SendouButton variant="outlined" onClick={() => props.onBack()}>
 					{t("common:actions.back")}
 				</SendouButton>
 			</div>
@@ -274,62 +313,69 @@ function SetEndingConfirmation({
 	);
 }
 
-function TeamRadioOption({
-	team,
-	isOwnTeam,
-	hideLabel,
-	className,
-	testId,
-}: {
+function TeamRadioOption(props: {
 	team: ActionTabTeam;
 	isOwnTeam: boolean;
 	hideLabel?: boolean;
-	className?: string;
+	class?: string;
 	testId?: string;
 }) {
 	const { t } = useTranslation(["q"]);
 
-	const isLongName = team.name.length > LONG_TEAM_NAME_THRESHOLD;
+	const isLongName = () => props.team.name.length > LONG_TEAM_NAME_THRESHOLD;
 
 	return (
 		<SendouRadio
-			value={String(team.id)}
-			aria-label={team.name}
-			className={clsx(styles.teamRadioContainer, className)}
-			data-testid={testId}
+			value={String(props.team.id)}
+			aria-label={props.team.name}
+			class={`${styles.teamRadioContainer} ${props.class}`}
+			data-testid={props.testId}
 		>
-			{({ isSelected, isFocusVisible }) => (
+			{(renderProps) => (
 				<span
-					className={clsx(styles.teamRadio, {
-						[styles.selected]: isSelected,
-						[styles.focusVisible]: isFocusVisible,
-					})}
+					class={[
+						styles.teamRadio,
+						{
+							[styles.selected]: renderProps.isSelected,
+							[styles.focusVisible]: renderProps.isFocusVisible,
+						},
+					]}
 				>
 					<span
-						className={clsx(styles.checkCircle, {
-							[styles.checkCircleSelected]: isSelected,
-						})}
+						class={[
+							styles.checkCircle,
+							{ [styles.checkCircleSelected]: renderProps.isSelected },
+						]}
 					>
-						{isSelected ? <Check size={14} /> : null}
+						{renderProps.isSelected ? <Check size={14} /> : null}
 					</span>
-					<span className={styles.teamAvatarInfo}>
-						<Avatar url={team.avatar} identiconInput={team.name} size="xxs" />
-						<span className={styles.teamInfo}>
+					<span class={styles.teamAvatarInfo}>
+						<Avatar
+							url={props.team.avatar}
+							identiconInput={props.team.name}
+							size="xxs"
+						/>
+						<span class={styles.teamInfo}>
 							<span
-								className={clsx(styles.teamName, "truncate", {
-									[styles.teamNameLong]: isLongName,
-								})}
+								class={[
+									styles.teamName,
+									"truncate",
+									{ [styles.teamNameLong]: isLongName() },
+								]}
 							>
-								{team.name}
+								{props.team.name}
 							</span>
-							{hideLabel ? null : (
+							{props.hideLabel ? null : (
 								<span
-									className={clsx(styles.teamLabel, {
-										[styles.myTeamLabel]: isOwnTeam,
-										[styles.opponentLabel]: !isOwnTeam,
-									})}
+									class={[
+										styles.teamLabel,
+										{
+											[styles.myTeamLabel]: props.isOwnTeam,
+											[styles.opponentLabel]: !props.isOwnTeam,
+										},
+									]}
 								>
-									{isOwnTeam
+									{props.isOwnTeam
 										? t("q:match.action.myTeam")
 										: t("q:match.action.opponent")}
 								</span>

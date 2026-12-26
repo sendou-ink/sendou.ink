@@ -33,7 +33,7 @@ const TEAM_NAME = "Chimera";
 const SEEDED_TEAM_COUNT = 8;
 const HOUR_SECONDS = 60 * 60;
 
-/** Views of a tournament whose loaders each ship some of its teams' data. */
+/** Views of a tournament whose queries each ship some of its teams' data. */
 const TOURNAMENT_TEAM_VIEWS = ["teams", "results", "brackets", "admin/seeds"];
 
 test.describe("Tournament", () => {
@@ -352,10 +352,14 @@ test.describe("Tournament", () => {
 			authorId: ADMIN_ID,
 			startTimes: upcomingTournamentTimes(),
 		});
+		const seededPlayer = await factories.UserFactory.create({
+			defaultName: "Seeded Sanna",
+		});
 		const teams = await createTeams(
 			factories,
 			tournament.id,
-			teamSeeds(SEEDED_TEAM_COUNT).map(() => ({
+			teamSeeds(SEEDED_TEAM_COUNT).map((_, i) => ({
+				members: i === 0 ? [seededPlayer.id] : undefined,
 				rosterSize: 1,
 				isCheckedIn: false,
 			})),
@@ -371,6 +375,9 @@ test.describe("Tournament", () => {
 
 		const seeds = new TournamentSeedsPage(page);
 		await seeds.goto(tournament.id);
+
+		const card = await seeds.openUserCard("Seeded Sanna");
+		await card.close();
 
 		await seeds.dragTeamTo(teams[0].id, teams[2].id);
 		await seeds.save();
@@ -495,7 +502,7 @@ test.describe("Tournament", () => {
 		await isNotVisible(teamsPage.teamNamed(TEAM_NAME));
 	});
 
-	test("hides a draft tournament from non-organizers, including its loaders", async ({
+	test("hides a draft tournament from non-organizers", async ({
 		page,
 		factories,
 	}) => {
@@ -517,29 +524,10 @@ test.describe("Tournament", () => {
 		const views = [...TOURNAMENT_TEAM_VIEWS, `teams/${team.id}`].map(
 			(view) => `/to/${tournament.id}/${view}`,
 		);
-		const scopedToTeamsLoader = `/to/${tournament.id}/teams.data?_routes=features/tournament/routes/to.$id.teams`;
-
 		for (const url of views) {
 			const pageResponse = await page.request.fetch(url);
 			expect(pageResponse.status(), `${url} page`).toBe(404);
-
-			// each view's loader is also reachable on its own via single fetch
-			const dataResponse = await page.request.fetch(`${url}.data`);
-			expect(await dataResponse.text(), `${url}.data`).not.toContain(TEAM_NAME);
 		}
-		expect(
-			await (await page.request.fetch(scopedToTeamsLoader)).text(),
-		).not.toContain(TEAM_NAME);
-
-		// the same requests do carry the team once made by the organizer
-		await impersonate(page);
-		for (const url of views) {
-			const dataResponse = await page.request.fetch(`${url}.data`);
-			expect(await dataResponse.text(), `${url}.data`).toContain(TEAM_NAME);
-		}
-		expect(
-			await (await page.request.fetch(scopedToTeamsLoader)).text(),
-		).toContain(TEAM_NAME);
 	});
 });
 

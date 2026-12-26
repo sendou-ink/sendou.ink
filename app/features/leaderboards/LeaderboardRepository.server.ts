@@ -49,14 +49,12 @@ function addPlacementRank<T extends TeamLeaderboardEntryFlags>(entries: T[]) {
 	});
 }
 
-const teamLeaderboardBySeasonQuery = (season: number, before?: number) =>
+const teamLeaderboardBySeasonQuery = (season: number) =>
 	db
 		.selectFrom((eb) =>
 			eb
 				.selectFrom(
-					latestSkillPerSeason({ season, by: "identifier", before }).as(
-						"LatestOfTeam",
-					),
+					latestSkillPerSeason({ season, by: "identifier" }).as("LatestOfTeam"),
 				)
 				.select([
 					"LatestOfTeam.latestId as entryId",
@@ -137,22 +135,19 @@ function isUnplaced(entry: TeamLeaderboardEntryFlags) {
 export async function findTeamLeaderboardBySeason({
 	season,
 	onlyOneEntryPerUser,
-	before,
 }: {
 	season: number;
 	onlyOneEntryPerUser: boolean;
-	/** Standings as they were at this database timestamp */
-	before?: number;
 }) {
 	// skipping concerns season finale qualification, not the all rosters leaderboard
 	const entries = addSkipped({
-		entries: await teamLeaderboardBySeasonQuery(season, before).execute(),
+		entries: await teamLeaderboardBySeasonQuery(season).execute(),
 		skippedIdentifiers: onlyOneEntryPerUser
 			? await findAllTeamSkipIdentifiersBySeason(season)
 			: new Set<SkillTeamIdentifier>(),
 	});
 	const withNonSqPlayersMarked = onlyOneEntryPerUser
-		? await markNonSqPlayers({ season, entries, before })
+		? await markNonSqPlayers({ season, entries })
 		: entries;
 	// once the season is over, no more sets can be played to qualify
 	const withNonSqPlayersHandled =
@@ -184,13 +179,9 @@ function addSkipped(args: {
 async function markNonSqPlayers(args: {
 	entries: TeamLeaderboardEntry[];
 	season: number;
-	before?: number;
 }) {
 	const validUserIds = new Set(
-		await userIdsWithEnoughSqMatchesForTeamLeaderboard(
-			args.season,
-			args.before,
-		),
+		await userIdsWithEnoughSqMatchesForTeamLeaderboard(args.season),
 	);
 
 	return args.entries.map((entry) => ({
@@ -201,10 +192,7 @@ async function markNonSqPlayers(args: {
 	}));
 }
 
-async function userIdsWithEnoughSqMatchesForTeamLeaderboard(
-	seasonNth: number,
-	before?: number,
-) {
+async function userIdsWithEnoughSqMatchesForTeamLeaderboard(seasonNth: number) {
 	// a Skill row with groupMatchId set exists exactly once per user per
 	// completed (not canceled) SendouQ match of the season
 	const rows = await db
@@ -213,7 +201,6 @@ async function userIdsWithEnoughSqMatchesForTeamLeaderboard(
 		.where("season", "=", seasonNth)
 		.where("groupMatchId", "is not", null)
 		.where("userId", "is not", null)
-		.$if(before !== undefined, (qb) => qb.where("createdAt", "<=", before!))
 		.groupBy("userId")
 		.having(
 			(eb) => eb.fn.countAll(),
@@ -428,14 +415,9 @@ export type UserSPLeaderboardItem = Awaited<
 	ReturnType<typeof findUserSPLeaderboard>
 >[number];
 
-export async function findUserSPLeaderboard(
-	season: number,
-	{ before }: { before?: number } = {},
-) {
+export async function findUserSPLeaderboard(season: number) {
 	const rows = await db
-		.selectFrom(
-			latestSkillPerSeason({ season, by: "userId", before }).as("Latest"),
-		)
+		.selectFrom(latestSkillPerSeason({ season, by: "userId" }).as("Latest"))
 		.innerJoin("User", "User.id", "Latest.userId")
 		.select((eb) => [
 			...commonUserSelect(eb),

@@ -1,19 +1,25 @@
+import { useNavigate } from "@solidjs/router";
+import { type JSX, Portal } from "@solidjs/web";
 import clsx from "clsx";
-import { X } from "lucide-react";
-import * as React from "react";
-import { createPortal, flushSync } from "react-dom";
-import { useNavigate } from "react-router";
 import {
-	SendouButton,
-	type SendouButtonProps,
-} from "~/components/elements/Button";
+	children,
+	createSignal,
+	createUniqueId,
+	For,
+	flush,
+	onSettled,
+	Show,
+} from "solid-js";
+import { SendouButton } from "~/components/elements/Button";
+import { X } from "~/components/icons/lucide";
 import { useHydrated } from "~/hooks/useHydrated";
 import { useScrollLockWhileOpen } from "~/hooks/useScrollLock";
 import styles from "./Dialog.module.css";
+import { createTrigger, TriggerContext } from "./Trigger";
 
 interface DialogElementProps {
 	id?: string;
-	className?: string;
+	class?: string;
 	/** The standard dialog backdrop: dimmed and blurred page behind. */
 	blurredBackdrop?: boolean;
 	isDismissable?: boolean;
@@ -22,8 +28,8 @@ interface DialogElementProps {
 	onCloseRequest?: () => void;
 	"aria-label"?: string;
 	"aria-labelledby"?: string;
-	children: React.ReactNode;
-	ref?: React.Ref<HTMLDialogElement>;
+	children: JSX.Element;
+	ref?: (dialog: HTMLDialogElement) => void;
 }
 
 /**
@@ -37,117 +43,101 @@ interface DialogElementProps {
  * another form without nesting the `<form>` elements. Renders nothing on the
  * server.
  */
-export function SendouModal({ ref, ...rest }: DialogElementProps) {
-	const isHydrated = useHydrated();
-	const { dialogRef, rememberFocus } = useReturnFocusOnUnmount();
-	if (!isHydrated) return null;
+export function SendouModal(props: DialogElementProps) {
+	const hydrated = useHydrated();
+	let dialog: HTMLDialogElement | undefined;
+	let focusedBeforeOpen: Element | null = null;
 
-	return createPortal(
-		<DialogElement
-			ref={(dialog) => {
-				if (typeof ref === "function") {
-					ref(dialog);
-				} else if (ref) {
-					ref.current = dialog;
-				}
-				dialogRef.current = dialog;
-				if (dialog && !dialog.open) {
-					rememberFocus();
-					dialog.showModal();
-					dialog.focus();
-				}
-			}}
-			{...rest}
-		/>,
-		document.body,
+	// closing natively returns the focus but unmounting an open dialog drops it on <body>
+	onSettled(() => () => {
+		const unmountedDialog = dialog;
+		const returnFocusTo = focusedBeforeOpen;
+		queueMicrotask(() => {
+			if (unmountedDialog?.isConnected) return;
+			if (document.activeElement && document.activeElement !== document.body) {
+				return;
+			}
+			if (returnFocusTo instanceof HTMLElement) {
+				returnFocusTo.focus();
+			}
+		});
+	});
+
+	return (
+		<Show when={hydrated()}>
+			<Portal mount={document.body}>
+				<DialogElement
+					{...props}
+					ref={(element) => {
+						dialog = element;
+						props.ref?.(element);
+					}}
+					onMounted={(element) => {
+						if (element.open) return;
+						focusedBeforeOpen = document.activeElement;
+						element.showModal();
+						element.focus();
+					}}
+				/>
+			</Portal>
+		</Show>
 	);
 }
 
-// Closing natively returns the focus but unmounting an open dialog drops it on <body>
-function useReturnFocusOnUnmount() {
-	const dialogRef = React.useRef<HTMLDialogElement | null>(null);
-	const focusedBeforeOpenRef = React.useRef<Element | null>(null);
+function DialogElement(
+	props: DialogElementProps & {
+		/** Runs once the dialog is in the document, before its scroll lock looks whether it is open. */
+		onMounted?: (dialog: HTMLDialogElement) => void;
+	},
+) {
+	let dialog: HTMLDialogElement | undefined;
+	let pressStartedOnBackdrop = false;
 
-	React.useLayoutEffect(() => {
-		return () => {
-			const dialog = dialogRef.current;
-			const focusedBeforeOpen = focusedBeforeOpenRef.current;
-			// after the commit, so Strict Mode's simulated unmount (dialog still connected) is skipped
-			queueMicrotask(() => {
-				if (dialog?.isConnected) return;
-				if (
-					document.activeElement &&
-					document.activeElement !== document.body
-				) {
-					return;
-				}
-				if (focusedBeforeOpen instanceof HTMLElement) {
-					focusedBeforeOpen.focus();
-				}
-			});
-		};
-	}, []);
-
-	return {
-		dialogRef,
-		rememberFocus: () => {
-			focusedBeforeOpenRef.current = document.activeElement;
-		},
-	};
-}
-
-function DialogElement({
-	id,
-	className,
-	blurredBackdrop,
-	isDismissable,
-	onClose,
-	onCloseRequest,
-	"aria-label": ariaLabel,
-	"aria-labelledby": ariaLabelledby,
-	children,
-	ref,
-}: DialogElementProps) {
-	const dialogRef = React.useRef<HTMLDialogElement>(null);
-	const backdropPressHandlers = useBackdropDismiss(
-		isDismissable,
-		onCloseRequest,
-	);
-	useScrollLockWhileOpen(dialogRef);
+	onSettled(() => {
+		if (dialog) props.onMounted?.(dialog);
+	});
+	useScrollLockWhileOpen(() => dialog);
 
 	return (
 		<dialog
-			ref={(dialog) => {
-				dialogRef.current = dialog;
-				if (typeof ref === "function") {
-					ref(dialog);
-				} else if (ref) {
-					ref.current = dialog;
+			ref={(element) => {
+				dialog = element;
+				props.ref?.(element);
+			}}
+			id={props.id}
+			class={[props.class, { [styles.blurredBackdrop]: props.blurredBackdrop }]}
+			aria-label={props["aria-label"]}
+			aria-labelledby={props["aria-labelledby"]}
+			// the JSX types forbid it on <dialog>
+			{...({ tabindex: -1 } as object)}
+			closedby="closerequest"
+			onClose={() => props.onClose?.()}
+			onCancel={(event) => {
+				if (!props.onCloseRequest) return;
+				event.preventDefault();
+				props.onCloseRequest();
+			}}
+			// a portal doesn't stop events from bubbling to an outer form
+			onSubmit={(event) => event.stopPropagation()}
+			// Native `closedby` closes on pointer up so the click can land on stuff like buttons underneath the backdrop
+			// We just roll our own click handler here because that can't "leak" through
+			onPointerDown={(event) => {
+				if (!props.isDismissable) return;
+				pressStartedOnBackdrop = isOnBackdrop(event);
+			}}
+			onClick={(event) => {
+				if (!props.isDismissable) return;
+				if (pressStartedOnBackdrop && isOnBackdrop(event)) {
+					if (props.onCloseRequest) {
+						props.onCloseRequest();
+					} else {
+						event.currentTarget.close();
+					}
 				}
 			}}
-			id={id}
-			className={clsx(className, {
-				[styles.blurredBackdrop]: blurredBackdrop,
-			})}
-			aria-label={ariaLabel}
-			aria-labelledby={ariaLabelledby}
-			tabIndex={-1}
-			closedby="closerequest"
-			onClose={onClose}
-			onCancel={
-				onCloseRequest
-					? (event) => {
-							event.preventDefault();
-							onCloseRequest();
-						}
-					: undefined
-			}
-			// a portal doesn't stop React events from bubbling to an outer form
-			onSubmit={(e) => e.stopPropagation()}
-			{...backdropPressHandlers}
 		>
 			<InitialFocusSink />
-			{children}
+			{props.children}
 		</dialog>
 	);
 }
@@ -157,40 +147,16 @@ function DialogElement({
 function InitialFocusSink() {
 	return (
 		<span
-			ref={(sink) => sink?.setAttribute("autofocus", "")}
-			tabIndex={-1}
-			className={styles.initialFocusSink}
+			ref={(sink) => sink.setAttribute("autofocus", "")}
+			tabindex={-1}
+			class={styles.initialFocusSink}
 		/>
 	);
 }
 
-// Native `closedby` closes on pointer up so the click can land on stuff like buttons underneath the backdrop
-// We just roll our own click handler here because that can't "leak" through
-function useBackdropDismiss(
-	enabled: boolean | undefined,
-	onCloseRequest: (() => void) | undefined,
+function isOnBackdrop(
+	event: MouseEvent & { currentTarget: HTMLDialogElement },
 ) {
-	const pressStartedOnBackdropRef = React.useRef(false);
-
-	if (!enabled) return {};
-
-	return {
-		onPointerDown: (event: React.PointerEvent<HTMLDialogElement>) => {
-			pressStartedOnBackdropRef.current = isOnBackdrop(event);
-		},
-		onClick: (event: React.MouseEvent<HTMLDialogElement>) => {
-			if (pressStartedOnBackdropRef.current && isOnBackdrop(event)) {
-				if (onCloseRequest) {
-					onCloseRequest();
-				} else {
-					event.currentTarget.close();
-				}
-			}
-		},
-	};
-}
-
-function isOnBackdrop(event: React.MouseEvent<HTMLDialogElement>) {
 	if (event.target !== event.currentTarget) return false;
 	const rect = event.currentTarget.getBoundingClientRect();
 
@@ -213,22 +179,18 @@ interface SendouDialogProps {
 	 * trigger the dialog is rendered in place, closed, so it opens even before
 	 * hydration. Its content is remounted on every close.
 	 */
-	trigger?: React.ReactElement<
-		Pick<SendouButtonProps, "onClick" | "commandfor" | "command">
-	>;
-	children?: React.ReactNode;
+	trigger?: JSX.Element;
+	children?: JSX.Element;
 	heading?: string;
 	showHeading?: boolean;
 	onClose?: () => void;
-	/** URL to navigate to on close */
 	onCloseTo?: string;
 	onOpenChange?: (isOpen: boolean) => void;
 	isOpen?: boolean;
 	/** Closing by clicking outside the dialog. */
 	isDismissable?: boolean;
-	className?: string;
+	class?: string;
 	"aria-label"?: string;
-	/** takes over the full screen, hiding the content below */
 	isFullScreen?: boolean;
 	/** show the close button even without onClose */
 	showCloseButton?: boolean;
@@ -243,30 +205,52 @@ interface SendouDialogProps {
  * Dialog that is open by default without a `trigger` (or controlled via `isOpen`), or opened by
  * the given `trigger` element.
  */
-export function SendouDialog({
-	trigger,
-	lazy,
-	children,
-	...rest
-}: SendouDialogProps) {
-	if (trigger) {
-		return (
-			<TriggeredDialog trigger={trigger} lazy={lazy} {...rest}>
-				{children}
-			</TriggeredDialog>
-		);
-	}
+export function SendouDialog(props: SendouDialogProps) {
+	const dialogId = createUniqueId();
+	let triggeredDialog: HTMLDialogElement | undefined;
 
-	const props =
-		typeof rest.isOpen === "boolean" ? rest : { ...rest, isOpen: true };
-	return <PortaledDialog {...props}>{children}</PortaledDialog>;
+	const trigger = createTrigger({
+		attributes: { commandfor: dialogId, command: "show-modal" },
+		onClick: () => {
+			const dialog = document.getElementById(dialogId);
+			if (!supportsInvokerCommands() && dialog instanceof HTMLDialogElement) {
+				dialog.showModal();
+			}
+		},
+		fallbackElement: () => triggeredDialog?.previousElementSibling,
+	});
+	const resolvedTrigger = children(() => (
+		<TriggerContext value={trigger}>{props.trigger}</TriggerContext>
+	));
+
+	return (
+		<Show
+			when={resolvedTrigger.toArray().length > 0}
+			fallback={
+				<PortaledDialog
+					{...props}
+					dialogId={dialogId}
+					isOpen={typeof props.isOpen === "boolean" ? props.isOpen : true}
+				/>
+			}
+		>
+			<TriggeredDialog
+				{...props}
+				dialogId={dialogId}
+				trigger={resolvedTrigger()}
+				dialogRef={(element) => {
+					triggeredDialog = element;
+				}}
+			/>
+		</Show>
+	);
 }
 
 type DialogChromeProps = Pick<
 	SendouDialogProps,
 	| "heading"
 	| "showHeading"
-	| "className"
+	| "class"
 	| "showCloseButton"
 	| "isDismissable"
 	| "isFullScreen"
@@ -275,53 +259,44 @@ type DialogChromeProps = Pick<
 	| "aria-label"
 >;
 
-function TriggeredDialog({
-	trigger,
-	lazy,
-	children,
-	...chrome
-}: DialogChromeProps & {
-	trigger: NonNullable<SendouDialogProps["trigger"]>;
-	lazy?: boolean;
-	children?: React.ReactNode;
-}) {
+function TriggeredDialog(
+	props: DialogChromeProps & {
+		dialogId: string;
+		trigger: JSX.Element;
+		dialogRef: (dialog: HTMLDialogElement) => void;
+		lazy?: boolean;
+		children?: JSX.Element;
+	},
+) {
 	const navigate = useNavigate();
-	const dialogId = React.useId();
-	const dialogRef = React.useRef<HTMLDialogElement>(null);
-	const [open, setOpen] = React.useState(false);
-
-	const [contentKey, remountContent] = React.useReducer(
-		(key: number) => key + 1,
-		0,
-	);
+	let dialog: HTMLDialogElement | undefined;
+	const [open, setOpen] = createSignal(false);
+	const [contentKey, setContentKey] = createSignal(0);
 
 	const handleClosed = () => {
-		remountContent();
-		if (chrome.onCloseTo) {
-			navigate(chrome.onCloseTo);
+		setContentKey((key) => key + 1);
+		if (props.onCloseTo) {
+			navigate(props.onCloseTo);
 		} else {
-			chrome.onClose?.();
+			props.onClose?.();
 		}
 	};
 
-	// React wires `onToggle` on a hydrated <dialog> only when it is also a
-	// popover, so opens are observed natively (also seeding from a dialog
-	// opened before hydration). Lazy content is committed on `beforetoggle`,
-	// which fires synchronously before the dialog shows, so it is in the
-	// dialog's first painted frame rather than a frame behind it. Wired once
-	// on mount: a ref callback would rerun on every render and, on an open
-	// dialog, take the focus back from whatever inside it the user is typing in.
-	React.useEffect(() => {
-		const dialog = dialogRef.current;
-		if (!dialog) return;
+	// opens are observed natively (also seeding from a dialog opened before hydration);
+	// lazy content is committed on `beforetoggle`, which fires synchronously before the
+	// dialog shows, so it is in the dialog's first painted frame rather than a frame behind it
+	onSettled(() => {
+		const element = dialog;
+		if (!element) return;
 
 		const handleOpened = () => {
 			setOpen(true);
-			dialog.focus();
+			element.focus();
 		};
 		const onBeforeToggle = (event: Event) => {
 			if ((event as ToggleEvent).newState === "open") {
-				flushSync(() => setOpen(true));
+				setOpen(true);
+				flush();
 			}
 		};
 		const onToggle = (event: Event) => {
@@ -331,110 +306,106 @@ function TriggeredDialog({
 				setOpen(false);
 			}
 		};
-		dialog.addEventListener("beforetoggle", onBeforeToggle);
-		dialog.addEventListener("toggle", onToggle);
-		if (dialog.open) handleOpened();
+		element.addEventListener("beforetoggle", onBeforeToggle);
+		element.addEventListener("toggle", onToggle);
+		if (element.open) handleOpened();
 		return () => {
-			dialog.removeEventListener("beforetoggle", onBeforeToggle);
-			dialog.removeEventListener("toggle", onToggle);
+			element.removeEventListener("beforetoggle", onBeforeToggle);
+			element.removeEventListener("toggle", onToggle);
 		};
-	}, []);
+	});
 
 	return (
 		<>
-			{React.cloneElement(trigger, {
-				commandfor: dialogId,
-				command: "show-modal",
-				onClick: (event) => {
-					trigger.props.onClick?.(event);
-					const dialog = document.getElementById(dialogId);
-					if (
-						!supportsInvokerCommands() &&
-						dialog instanceof HTMLDialogElement
-					) {
-						dialog.showModal();
-					}
-				},
-			})}
+			{props.trigger}
 			<DialogElement
-				ref={dialogRef}
-				id={dialogId}
-				{...dialogElementProps(chrome, dialogId, handleClosed)}
+				ref={(element) => {
+					dialog = element;
+					props.dialogRef(element);
+				}}
+				id={props.dialogId}
+				{...dialogElementProps(props, props.dialogId, handleClosed)}
 			>
-				<DialogChrome key={contentKey} {...chrome} dialogId={dialogId}>
-					{lazy && !open ? null : children}
-				</DialogChrome>
+				<For each={[contentKey()]}>
+					{() => (
+						<DialogChrome {...props} dialogId={props.dialogId}>
+							{props.lazy && !open() ? null : props.children}
+						</DialogChrome>
+					)}
+				</For>
 			</DialogElement>
 		</>
 	);
 }
 
-function PortaledDialog({
-	children,
-	isOpen,
-	onOpenChange,
-	...chrome
-}: DialogChromeProps &
-	Pick<SendouDialogProps, "isOpen" | "onOpenChange" | "children">) {
+function PortaledDialog(
+	props: DialogChromeProps &
+		Pick<SendouDialogProps, "isOpen" | "onOpenChange" | "children"> & {
+			dialogId: string;
+		},
+) {
 	const navigate = useNavigate();
-	const dialogId = React.useId();
 
 	const handleClosed = () => {
-		if (onOpenChange) {
-			onOpenChange(false);
-		} else if (chrome.onCloseTo) {
-			navigate(chrome.onCloseTo);
+		if (props.onOpenChange) {
+			props.onOpenChange(false);
+		} else if (props.onCloseTo) {
+			navigate(props.onCloseTo);
 		} else {
-			chrome.onClose?.();
+			props.onClose?.();
 		}
 	};
 
 	// stays open until the route unmounts it, so a blocked navigation (unsaved changes) keeps it under the guard dialog
-	const navigateToCloseTarget =
-		!onOpenChange && chrome.onCloseTo
-			? () => navigate(chrome.onCloseTo!)
-			: undefined;
-
-	if (!isOpen) return null;
+	const navigateToCloseTarget = () => {
+		const closeTo = props.onCloseTo;
+		return !props.onOpenChange && closeTo ? () => navigate(closeTo) : undefined;
+	};
 
 	return (
-		<SendouModal
-			id={dialogId}
-			{...dialogElementProps(chrome, dialogId, handleClosed)}
-			onCloseRequest={navigateToCloseTarget}
-		>
-			<DialogChrome
-				{...chrome}
-				dialogId={dialogId}
-				onCloseRequest={navigateToCloseTarget}
+		<Show when={props.isOpen}>
+			<SendouModal
+				id={props.dialogId}
+				{...dialogElementProps(props, props.dialogId, handleClosed)}
+				onCloseRequest={navigateToCloseTarget()}
 			>
-				{children}
-			</DialogChrome>
-		</SendouModal>
+				<DialogChrome
+					{...props}
+					dialogId={props.dialogId}
+					onCloseRequest={navigateToCloseTarget()}
+				>
+					{props.children}
+				</DialogChrome>
+			</SendouModal>
+		</Show>
 	);
 }
 
+/** Props of the dialog element (getters, so they follow `chrome`). */
 function dialogElementProps(
-	{
-		className,
-		isFullScreen,
-		isDismissable,
-		heading,
-		"aria-label": ariaLabel,
-	}: DialogChromeProps,
+	chrome: DialogChromeProps,
 	dialogId: string,
 	onClose: () => void,
 ) {
 	return {
-		className: clsx(className, styles.modal, {
-			[styles.fullScreenModal]: isFullScreen,
-		}),
+		get class() {
+			return clsx(chrome.class, styles.modal, {
+				[styles.fullScreenModal]: chrome.isFullScreen,
+			});
+		},
 		blurredBackdrop: true,
-		isDismissable,
+		get isDismissable() {
+			return chrome.isDismissable;
+		},
 		onClose,
-		"aria-label": ariaLabel,
-		"aria-labelledby":
-			!ariaLabel && heading ? headingIdFor(dialogId) : undefined,
+		get "aria-label"() {
+			return chrome["aria-label"];
+		},
+		get "aria-labelledby"() {
+			return !chrome["aria-label"] && chrome.heading
+				? headingIdFor(dialogId)
+				: undefined;
+		},
 	};
 }
 
@@ -442,55 +413,49 @@ function headingIdFor(dialogId: string) {
 	return `${dialogId}-heading`;
 }
 
-function DialogChrome({
-	dialogId,
-	heading,
-	showHeading = true,
-	showCloseButton,
-	onClose,
-	onCloseTo,
-	onCloseRequest,
-	children,
-}: DialogChromeProps & {
-	dialogId: string;
-	/** The close button calls this instead of closing the dialog */
-	onCloseRequest?: () => void;
-	children: React.ReactNode;
-}) {
-	if (!showHeading) return children;
-
+function DialogChrome(
+	props: DialogChromeProps & {
+		dialogId: string;
+		/** The close button calls this instead of closing the dialog */
+		onCloseRequest?: () => void;
+		children: JSX.Element;
+	},
+) {
 	return (
-		<>
-			<div
-				className={clsx(styles.headingContainer, {
-					[styles.noHeading]: !heading,
-				})}
-			>
-				{heading ? (
-					<h2 id={headingIdFor(dialogId)} className={styles.heading}>
-						{heading}
-					</h2>
-				) : null}
-				{showCloseButton || onClose || onCloseTo ? (
-					<SendouButton
-						icon={<X />}
-						shape="circle"
-						variant="minimal-destructive"
-						className="ml-auto"
-						aria-label="Close"
-						commandfor={onCloseRequest ? undefined : dialogId}
-						command={onCloseRequest ? undefined : "close"}
-						onClick={(event) => {
-							if (onCloseRequest) {
-								onCloseRequest();
-							} else if (!supportsInvokerCommands()) {
-								event.currentTarget.closest("dialog")?.close();
-							}
-						}}
-					/>
-				) : null}
-			</div>
-			{children}
-		</>
+		<TriggerContext value={null}>
+			<Show when={props.showHeading ?? true} fallback={props.children}>
+				<div
+					class={[
+						styles.headingContainer,
+						{ [styles.noHeading]: !props.heading },
+					]}
+				>
+					{props.heading ? (
+						<h2 id={headingIdFor(props.dialogId)} class={styles.heading}>
+							{props.heading}
+						</h2>
+					) : null}
+					{props.showCloseButton || props.onClose || props.onCloseTo ? (
+						<SendouButton
+							icon={<X />}
+							shape="circle"
+							variant="minimal-destructive"
+							class="ml-auto"
+							aria-label="Close"
+							commandfor={props.onCloseRequest ? undefined : props.dialogId}
+							command={props.onCloseRequest ? undefined : "close"}
+							onClick={(event) => {
+								if (props.onCloseRequest) {
+									props.onCloseRequest();
+								} else if (!supportsInvokerCommands()) {
+									event.currentTarget.closest("dialog")?.close();
+								}
+							}}
+						/>
+					) : null}
+				</div>
+				{props.children}
+			</Show>
+		</TriggerContext>
 	);
 }

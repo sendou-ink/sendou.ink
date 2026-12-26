@@ -15,7 +15,8 @@ import {
 	weaponIdToType,
 } from "~/modules/in-game-lists/weapon-ids";
 import { assertUnreachable } from "~/utils/types";
-import type { TierListItem, TierListState } from "../tier-list-maker-schemas";
+import type { TierListItem } from "../tier-list-maker-schemas";
+import type { TierListData } from "./TierList";
 
 /**
  * Items the pool offers, in game order. An item already placed is left out, unless duplicates are
@@ -30,7 +31,7 @@ export function items({
 	hideAltSkins,
 	modes,
 }: {
-	state: TierListState;
+	state: TierListData;
 	type: TierListItem["type"];
 	canAddDuplicates: boolean;
 	hideAltKits: boolean;
@@ -38,7 +39,7 @@ export function items({
 	modes: ModeShort[];
 }): TierListItem[] {
 	const placedItems = new Set<string>();
-	for (const tierItems of state.tierItems.values()) {
+	for (const tierItems of Object.values(state.tierItems)) {
 		for (const item of tierItems) {
 			placedItems.add(`${item.type}:${item.id}`);
 		}
@@ -112,10 +113,9 @@ function allItemIdsOfType(
 	}
 }
 
-/** One more than the highest `nth` of the item's copies in any tier, the original counting as 0. */
-function nextNth(item: TierListItem, state: TierListState) {
+function nextNth(item: TierListItem, state: TierListData) {
 	let maxNth = 0;
-	for (const tierItems of state.tierItems.values()) {
+	for (const tierItems of Object.values(state.tierItems)) {
 		for (const placed of tierItems) {
 			if (placed.id === item.id && placed.type === item.type) {
 				maxNth = Math.max(maxNth, placed.nth ?? 0);

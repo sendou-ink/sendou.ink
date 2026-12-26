@@ -1,4 +1,3 @@
-import type { ShouldRevalidateFunction } from "react-router";
 import { isDeepEqual } from "remeda";
 import * as v from "valibot";
 import { compressToBase64, decompressFromBase64 } from "~/utils/compression";
@@ -19,8 +18,6 @@ type ScalarBase = "string" | "number" | "boolean";
 type EncodeMode = "canonical" | "compact";
 
 interface ParamOptionsBase {
-	/** Whether changing this param must run loaders. `false` params write through `history.replaceState` and never trigger revalidation. */
-	loader: boolean;
 	/** Param keys reset to their defaults whenever this param is written. */
 	resets?: string[];
 	/** The param's canonical encoding is the compressed form. Only for params whose values are inherently large. */
@@ -34,21 +31,17 @@ type DefaultOption<T> = {
 	default: T;
 };
 
-type ParamOptions<T> = ParamOptionsBase &
-	(unknown extends T
-		? DefaultOption<T>
-		: null extends T
-			? {
-					/** Omit it: a nullable param's default is always `null`. */
-					default?: null;
-				}
-			: DefaultOption<T>);
+/** The options argument, which only a nullable param can leave out: its default is always `null`. */
+type ParamOptionsArgs<T> = unknown extends T
+	? [opts: ParamOptionsBase & DefaultOption<T>]
+	: null extends T
+		? [opts?: ParamOptionsBase & { default?: null }]
+		: [opts: ParamOptionsBase & DefaultOption<T>];
 
 type ResolvedParamOptions<T> = ParamOptionsBase & { default: T };
 
 export interface ParamDef<T> {
 	default: T;
-	loader: boolean;
 	resets: string[];
 	compress: boolean;
 	timeDependent: boolean;
@@ -74,14 +67,9 @@ export interface SearchParamsDefinition<Shape extends AnyShape> {
 		values: Partial<SearchParamsValues<Shape>>,
 		opts?: { compress?: boolean },
 	) => string;
-	/**
-	 * On a search-only navigation, revalidates only when a `loader: true` param's decoded canonical value changed.
-	 * Params outside the definition are ignored: the route's loader must read search params only through it.
-	 */
-	shouldRevalidate: ShouldRevalidateFunction;
 }
 
-/** One definition per route/feature (from `SP.*` declarations) drives parsing, client state, hrefs and revalidation. */
+/** One definition per route/feature (from `SP.*` declarations) drives parsing, client state and hrefs. */
 export function define<Shape extends AnyShape>(
 	shape: Shape,
 ): SearchParamsDefinition<Shape> {
@@ -122,7 +110,6 @@ export function define<Shape extends AnyShape>(
 
 			return `${path}${path.includes("?") ? "&" : "?"}${queryString}`;
 		},
-		shouldRevalidate: createShouldRevalidate(shape),
 	};
 
 	if (IS_DEV_BUILD)
@@ -209,10 +196,6 @@ function registerForDevTools(
 	});
 }
 
-/** `shouldRevalidate` for a route whose loader reads no search params: search-only navigations never rerun it. */
-export const skipSearchOnlyRevalidation: ShouldRevalidateFunction =
-	createShouldRevalidate({});
-
 /**
  * Decodes raw URL values, resolving to the default when missing or malformed. Cached per raw values
  * so the same string returns the same reference; `timeDependent` params skip the cache.
@@ -235,7 +218,6 @@ export function decodeParam<T>(def: ParamDef<T>, values: string[]): T {
 	return decoded;
 }
 
-/** Encodes to URL values; empty (param absent) for the default. */
 export function encodeParam<T>(
 	def: ParamDef<T>,
 	value: T,
@@ -254,9 +236,8 @@ export function applyToSearchParams<Shape extends AnyShape>(
 	definition: SearchParamsDefinition<Shape>,
 	current: URLSearchParams,
 	updates: Partial<SearchParamsValues<Shape>>,
-): { next: URLSearchParams; navigationNeeded: boolean } {
+): URLSearchParams {
 	const next = new URLSearchParams(current);
-	let navigationNeeded = false;
 
 	const updatedKeys = definition.keys.filter((key) => key in updates);
 
@@ -269,10 +250,6 @@ export function applyToSearchParams<Shape extends AnyShape>(
 
 	for (const key of updatedKeys) {
 		const def = definition.shape[key];
-		if (def.loader) {
-			navigationNeeded = true;
-		}
-
 		next.delete(key);
 		for (const encoded of encodeParam(def, updates[key])) {
 			next.append(key, encoded);
@@ -280,13 +257,10 @@ export function applyToSearchParams<Shape extends AnyShape>(
 	}
 
 	for (const resetKey of resetKeys) {
-		if (definition.shape[resetKey].loader && next.has(resetKey)) {
-			navigationNeeded = true;
-		}
 		next.delete(resetKey);
 	}
 
-	return { next, navigationNeeded };
+	return next;
 }
 
 /** Only the definition's keys of a search string; a fingerprint that changes exactly when one of them does. */
@@ -361,7 +335,7 @@ export const SP = {
 	 */
 	param<S extends AnySchema>(
 		schema: S,
-		opts: ParamOptions<v.InferOutput<S>>,
+		...[opts]: ParamOptionsArgs<v.InferOutput<S>>
 	): ParamDef<v.InferOutput<S>> {
 		const resolved = resolveOptions(opts);
 		let core: AnySchema = schema;
@@ -409,14 +383,14 @@ export const SP = {
 				v.minValue(1),
 				v.maxValue(opts?.max ?? DEFAULT_MAX_PAGE),
 			),
-			{ default: 1, loader: true, resets: opts?.resets },
+			{ default: 1, resets: opts?.resets },
 		);
 	},
 
 	/** Declares a param encoded as `JSON.stringify` in a single value. For objects and whole-array-as-one-param values. */
 	json<S extends AnySchema>(
 		schema: S,
-		opts: ParamOptions<v.InferOutput<S>>,
+		...[opts]: ParamOptionsArgs<v.InferOutput<S>>
 	): ParamDef<v.InferOutput<S>> {
 		const resolved = resolveOptions(opts);
 
@@ -442,7 +416,7 @@ export const SP = {
 	/** Escape hatch taking a {@link ParamCodec}; `decode` may accept legacy formats, `encode` emits the canonical one. */
 	custom<Value>(
 		paramCodec: ParamCodec<Value>,
-		opts: ParamOptions<Value>,
+		...[opts]: ParamOptionsArgs<Value>
 	): ParamDef<Value> {
 		const resolved = resolveOptions(opts);
 
@@ -460,10 +434,10 @@ export const SP = {
 	},
 };
 
-function resolveOptions<T>(opts: ParamOptions<T>): ResolvedParamOptions<T> {
-	const { default: defaultValue, ...rest } = opts as ParamOptionsBase & {
-		default?: T;
-	};
+function resolveOptions<T>(
+	opts: (ParamOptionsBase & { default?: T | null }) | undefined,
+): ResolvedParamOptions<T> {
+	const { default: defaultValue, ...rest } = opts ?? {};
 
 	return { ...rest, default: (defaultValue ?? null) as T };
 }
@@ -472,11 +446,10 @@ function baseDef<T>(
 	opts: ResolvedParamOptions<T>,
 ): Pick<
 	ParamDef<T>,
-	"default" | "loader" | "resets" | "compress" | "timeDependent" | "decodeCache"
+	"default" | "resets" | "compress" | "timeDependent" | "decodeCache"
 > {
 	return {
 		default: opts.default,
-		loader: opts.loader,
 		resets: opts.resets ?? [],
 		compress: opts.compress ?? false,
 		timeDependent: opts.timeDependent ?? false,
@@ -687,35 +660,4 @@ function unwrapValue(raw: string): string | typeof DECODE_FAILED {
 	}
 
 	return raw;
-}
-
-function createShouldRevalidate(shape: AnyShape): ShouldRevalidateFunction {
-	const keys = Object.keys(shape);
-
-	return (args) => {
-		if (args.currentUrl.pathname !== args.nextUrl.pathname) {
-			return args.defaultShouldRevalidate;
-		}
-		if (args.formMethod && args.formMethod !== "GET") {
-			return args.defaultShouldRevalidate;
-		}
-		if (args.currentUrl.href === args.nextUrl.href) {
-			return args.defaultShouldRevalidate;
-		}
-		const current = args.currentUrl.searchParams;
-		const next = args.nextUrl.searchParams;
-		for (const key of keys) {
-			const def = shape[key];
-			if (!def.loader) continue;
-			if (
-				!isDeepEqual(
-					decodeParam(def, current.getAll(key)),
-					decodeParam(def, next.getAll(key)),
-				)
-			) {
-				return true;
-			}
-		}
-		return false;
-	};
 }

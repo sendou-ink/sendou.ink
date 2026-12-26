@@ -1,17 +1,15 @@
+import type { JSX } from "@solidjs/web";
 import styles from "./Label.module.css";
 
-export function SendouLabel({
-	children,
-	required,
-	htmlFor,
-}: {
-	children: React.ReactNode;
+export function SendouLabel(props: {
+	children: JSX.Element;
 	required?: boolean;
-	htmlFor?: string;
+	for?: string;
 }) {
 	return (
-		<label className={styles.label} htmlFor={htmlFor}>
-			{children} {required ? <span className="text-error">*</span> : null}
+		<label class={styles.label} for={props.for}>
+			{props.children}{" "}
+			{props.required ? <span class="text-error">*</span> : null}
 		</label>
 	);
 }

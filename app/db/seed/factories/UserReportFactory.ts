@@ -9,7 +9,6 @@ type Options = {
 	createdAt?: Date;
 };
 
-/** Creates user reports: `reporterUserId` reporting `reportedUserId`. */
 export const { create } = defineFactory({
 	defaults: () => ({
 		category: faker.helpers.arrayElement(USER_REPORT_CATEGORIES),

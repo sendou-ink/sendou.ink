@@ -595,7 +595,6 @@ export function moveDrawingEnd(
 	];
 }
 
-/** Removes the drawings of `ids` that exist. */
 export function removeDrawings(
 	document: PlanDocument,
 	ids: string[],
@@ -1198,7 +1197,6 @@ function distanceBetween([ax, ay]: Point, [bx, by]: Point) {
 	return Math.hypot(ax - bx, ay - by);
 }
 
-/** Gets the slot's player off the tower if they play it. */
 function leftTowerOf(document: PlanDocument, slot: SlotIndex): PlanOperation[] {
 	const { objective } = document;
 	if (objective.mode !== "TC" || !objective.riders.includes(slot)) return [];

@@ -1,5 +1,6 @@
 import type { Tables } from "~/db/tables";
 import type { TierName } from "~/features/mmr/mmr-constants";
+import type { TournamentStatus } from "~/features/tournament/tournament-urls";
 import type { UserCardData } from "~/features/user-card/user-card-types";
 import type { MainWeaponId, ModeShort } from "~/modules/in-game-lists/types";
 import type { CommonUser } from "~/utils/kysely.server";
@@ -91,7 +92,7 @@ export type MessageCustomImage =
 	| (CustomChatImage & { removed: false })
 	| { id: number; removed: true };
 
-/** What a link embed's card shows, for the link kinds loaded from `/link-embed/*` (see `LinkEmbeds`). */
+/** What a link embed's card shows, for the link kinds whose data is loaded (`linkEmbed` of the chat queries, see `LinkEmbeds`). */
 export type LinkEmbedData =
 	| { type: "user"; card: UserCardData }
 	| {
@@ -101,7 +102,7 @@ export type LinkEmbedData =
 			/** databaseTimestamp */
 			startsAt: number;
 			teamsCount: number;
-			status: LinkEmbedStatus;
+			status: TournamentStatus;
 	  }
 	| {
 			type: "tournamentTeam";
@@ -109,6 +110,7 @@ export type LinkEmbedData =
 			logoUrl: string;
 			seed: number | null;
 			tournamentName: string;
+			tournamentStatus: TournamentStatus;
 			members: CommonUser[];
 	  }
 	| {
@@ -117,7 +119,7 @@ export type LinkEmbedData =
 			logoUrl: string;
 			roundName: string | null;
 			bracketName: string;
-			status: LinkEmbedStatus;
+			status: TournamentStatus;
 			teams: [LinkEmbedMatchTeam, LinkEmbedMatchTeam];
 	  }
 	| {
@@ -135,7 +137,7 @@ export type LinkEmbedData =
 			/** Sets played out of every set of the bracket (those still waiting for their teams included), byes left out. */
 			setsDone: number;
 			setsTotal: number;
-			status: LinkEmbedStatus;
+			status: TournamentStatus;
 	  }
 	| {
 			type: "userSeasons";
@@ -168,6 +170,7 @@ export type LinkEmbedData =
 			nextEvent: {
 				name: string;
 				tournamentId: number | null;
+				tournamentStatus: TournamentStatus | null;
 				eventId: number;
 				/** databaseTimestamp */
 				startsAt: number;
@@ -199,16 +202,7 @@ export type LinkEmbedData =
 			startsAt: number;
 			playerCount: number;
 			roomSize: number;
-			status: LinkEmbedStatus;
-	  }
-	| {
-			type: "article";
-			slug: string;
-			title: string;
-			description: string | null;
-			authors: string[];
-			/** milliseconds */
-			date: number;
+			status: TournamentStatus;
 	  }
 	| {
 			type: "vod";
@@ -235,8 +229,6 @@ export type LinkEmbedData =
 			ownerCount: number;
 			organizationName: string | null;
 	  };
-
-type LinkEmbedStatus = "UPCOMING" | "ONGOING" | "FINISHED";
 
 interface LinkEmbedSendouQGroup {
 	teamName: string | null;
@@ -309,7 +301,7 @@ export interface RouteChatRoomInput {
 	embedded?: boolean;
 }
 
-/** A room the current route surfaces to the viewer, from its loader's `chatRooms`, arriving with everything the chat opens with. */
+/** A room the current route surfaces to the viewer, from the `chatRooms` of its `route` export, arriving with everything the chat opens with. */
 export interface RouteChatRoom extends Omit<RouteChatRoomInput, "roomId"> {
 	room: ChatRoomListItem;
 	/** Latest messages oldest first; `null` for a room only listed, whose history is fetched when opened. */
@@ -317,4 +309,7 @@ export interface RouteChatRoom extends Omit<RouteChatRoomInput, "roomId"> {
 }
 
 /** What a `revalidate` broadcast can have changed, see `RevalidateScopes`. */
-export type RevalidateScope = "MATCH_RESULTS" | "BRACKET_PROGRESS";
+export type RevalidateScope =
+	| "REPORTED_WEAPONS"
+	| "MATCH_RESULTS"
+	| "BRACKET_PROGRESS";

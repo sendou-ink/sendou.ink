@@ -41,8 +41,8 @@ const usages = tableUsages(
 interface TableUsage {
 	/** Repository functions querying the table, by repository. */
 	repositories: Map<string, Array<{ name: string; writes: boolean }>>;
-	/** Routes whose loader or action reaches the table. */
-	routes: Array<{ route: RouteDoc; kinds: string[]; writes: boolean }>;
+	/** Routes whose queries, mutations or handlers reach the table. */
+	routes: Array<{ route: RouteDoc; callers: string[]; writes: boolean }>;
 }
 
 /** Who queries each table: the repository functions doing it and the routes reaching them. */
@@ -68,12 +68,8 @@ function tableUsages(features: FeatureDoc[]) {
 		}
 
 		for (const { route, data } of feature.routes) {
-			const reached = new Map<string, { kinds: string[]; writes: boolean }>();
-			for (const [kind, trace] of [
-				["loader", data.loader],
-				["action", data.action],
-			] as const) {
-				if (!trace) continue;
+			const reached = new Map<string, { callers: string[]; writes: boolean }>();
+			for (const trace of [...data.reads, ...data.writes]) {
 				const accesses = mergeTableAccesses([
 					...trace.tables,
 					...trace.calls.flatMap((call) => call.tables),
@@ -81,14 +77,14 @@ function tableUsages(features: FeatureDoc[]) {
 				for (const access of accesses) {
 					const existing = reached.get(access.table);
 					reached.set(access.table, {
-						kinds: [...(existing?.kinds ?? []), kind],
+						callers: [...(existing?.callers ?? []), trace.name],
 						writes: access.writes || (existing?.writes ?? false),
 					});
 				}
 			}
 
-			for (const [table, { kinds, writes }] of reached) {
-				usageOf(table).routes.push({ route, kinds, writes });
+			for (const [table, { callers, writes }] of reached) {
+				usageOf(table).routes.push({ route, callers, writes });
 			}
 		}
 	}
@@ -239,11 +235,11 @@ function inGroupOrder(all: DbTable[], parent: string | null = null, depth = 0) {
 							))}
 							{usage.routes.length > 0 ? (
 								<p>
-									{usage.routes.map(({ route, kinds, writes }) => (
+									{usage.routes.map(({ route, callers, writes }) => (
 										<a
 											class:list={["chip", "access-chip", { "access-write": writes }]}
 											href={sitePath(`reference/routes/#${routeAnchor(route)}`)}
-											title={kinds.join(", ")}
+											title={callers.join(", ")}
 										>
 											{route.path}
 										</a>

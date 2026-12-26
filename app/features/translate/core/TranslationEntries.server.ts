@@ -16,7 +16,6 @@ export function toEntry(
 	};
 }
 
-/** Translation progress per namespace */
 export function namespaceSummaries(
 	units: TranslationUnits.TranslationUnit[],
 	translations: TranslationUnits.Translations,

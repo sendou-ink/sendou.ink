@@ -1,12 +1,12 @@
 /**
  * Draws a plan on a Konva stage inside a container element and redraws it
- * on every change of the editor's document. Plain Konva and DOM, no React,
+ * on every change of the editor's document. Plain Konva and DOM, no Solid,
  * so any UI framework can host it. Owns the camera (wheel and pinch zoom,
  * pans with Space, the middle button or two fingers, never past the map's
  * edges) and hands every other press to the drawing tool in hand. A switch
  * between tabs on the same map is animated (see `BoardView`).
  */
-import Konva from "konva";
+
 import * as R from "remeda";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import { stageMinimapImageUrlWithEnding } from "~/utils/urls";
@@ -38,6 +38,7 @@ import * as DrawingLayer from "./DrawingLayer";
 import * as DrawingTools from "./DrawingTools";
 import * as Hotkeys from "./Hotkeys";
 import * as InkLayer from "./InkLayer";
+import * as Konva from "./Konva";
 import * as LongPress from "./LongPress";
 import * as MarkerLayer from "./MarkerLayer";
 import * as MarkLayer from "./MarkLayer";
@@ -86,13 +87,11 @@ export type ContextMenuTarget =
 
 /** See {@link create}. */
 export interface PlanCanvas {
-	/** Shows the whole map. */
 	fitView: () => void;
 	/** Moves the view to show the map point in the middle, if zoomed in. */
 	centerOn: (point: Point) => void;
 	/** Stops the drawing tool's press under way, returning whether there was one. */
 	cancelGesture: () => boolean;
-	/** Starts editing the text of a label. */
 	editText: (id: string) => void;
 	/**
 	 * Gives the slot a player with the weapon and lets the pointer carry its token onto the map,
@@ -121,7 +120,6 @@ export interface PlanCanvas {
 	 * a tab switch under way has ended and its images have loaded.
 	 */
 	exportImage: () => Promise<Blob>;
-	/** Removes the stage and every listener from the page. */
 	destroy: () => void;
 }
 
@@ -152,59 +150,52 @@ export function create({
 		container.style.pointerEvents = "none";
 		stage.listening(false);
 	}
-	const mapLayer = new Konva.Layer({ listening: false });
-	const mapImage = new Konva.Image({ image: undefined });
-	mapLayer.add(mapImage);
-	const inkLayer = new Konva.Layer({ listening: false });
-	/** Over the ink, so the objective's state always shows. */
-	const objectiveLayer = new Konva.Layer();
+	// every layer is a canvas of its own to clear, draw and composite, so only what changes apart gets one
+	/** The map, the ink on it and the objective, over the ink so its state always shows. */
+	const boardLayer = new Konva.Layer();
+	const mapImage = new Konva.Image({ image: undefined, listening: false });
+	boardLayer.add(mapImage);
 	const drawingLayer = new Konva.Layer();
 	/** Radii, markers and tokens, in this order. Only markers and tokens listen. */
 	const pieceLayer = new Konva.Layer();
-	const calloutLayer = new Konva.Layer({ listening: false });
-	/** What the tools show over everything: the selection and its handles. */
+	/** The callouts and {@link toolOverlay}. */
 	const overlayLayer = new Konva.Layer();
-	stage.add(
-		mapLayer,
-		inkLayer,
-		objectiveLayer,
-		drawingLayer,
-		pieceLayer,
-		calloutLayer,
-		overlayLayer,
-	);
+	stage.add(boardLayer, drawingLayer, pieceLayer, overlayLayer);
 	const view = BoardView.create({
 		editor,
 		isAnimated: () =>
 			!window.matchMedia("(prefers-reduced-motion: reduce)").matches,
 	});
-	const callouts = CalloutLayer.create({ parent: calloutLayer, editor });
-	const zones = ZoneLayer.create({ parent: objectiveLayer, view });
+	const callouts = CalloutLayer.create({ parent: overlayLayer, editor });
+	/** What the tools show over everything: the selection, its handles and the ink brush. */
+	const toolOverlay = new Konva.Group();
+	overlayLayer.add(toolOverlay);
+	const ink = InkLayer.create({
+		parent: boardLayer,
+		overlay: toolOverlay,
+		editor,
+		view,
+	});
+	const zones = ZoneLayer.create({ parent: boardLayer, view });
 	const rainmakerCount = RainmakerCountLayer.create({
-		parent: objectiveLayer,
+		parent: boardLayer,
 		view,
 		onCountsLoaded: () => rainmaker.refresh(),
 	});
-	const clams = ClamLayer.create({ parent: objectiveLayer, view });
-	const marks = MarkLayer.create({ parent: objectiveLayer, view });
+	const clams = ClamLayer.create({ parent: boardLayer, view });
+	const marks = MarkLayer.create({ parent: boardLayer, view });
 	const tower = TowerLayer.create({
-		parent: objectiveLayer,
+		parent: boardLayer,
 		editor,
 		view,
 		canGrab: () => canGrabPieces(),
 	});
 	const rainmaker = RainmakerLayer.create({
-		parent: objectiveLayer,
+		parent: boardLayer,
 		editor,
 		view,
 		canGrab: () => canGrabPieces(),
 		countsAt: rainmakerCount.countsAt,
-	});
-	const ink = InkLayer.create({
-		parent: inkLayer,
-		overlay: overlayLayer,
-		editor,
-		view,
 	});
 
 	let mapKey = PlanMap.keyOfPlan(editor.getDocument());
@@ -347,7 +338,7 @@ export function create({
 	const drawingArea = () => PlanCamera.drawingArea(viewport());
 	drawings = DrawingLayer.create({
 		parent: drawingLayer,
-		overlay: overlayLayer,
+		overlay: toolOverlay,
 		editor,
 		selection,
 		drawingArea,
@@ -390,7 +381,7 @@ export function create({
 						if (
 							drawings?.isOnHandle(point) ||
 							pieceLayer.getIntersection({ x, y }) !== null ||
-							objectiveLayer.getIntersection({ x, y }) !== null
+							boardLayer.getIntersection({ x, y }) !== null
 						) {
 							return null;
 						}
@@ -444,7 +435,6 @@ export function create({
 		onContextMenu({ type: "drawings", ids }, clientPoint);
 		return true;
 	};
-	/** Opens the menu of the zone at a point of the page, returning whether there was one. */
 	const openZoneMenu = (clientPoint: Point) => {
 		const point = localPoint(container, {
 			clientX: clientPoint[0],
@@ -704,7 +694,7 @@ export function create({
 				PlanMap.boundsOf(mapKey),
 				drawings?.extent() ?? null,
 			);
-			overlayLayer.visible(false);
+			toolOverlay.visible(false);
 			stage.scale({ x: 1, y: 1 });
 			stage.position({ x: -bounds.x, y: -bounds.y });
 			let image: HTMLCanvasElement;
@@ -719,7 +709,7 @@ export function create({
 			} finally {
 				stage.scale({ x: camera.scale, y: camera.scale });
 				stage.position({ x: camera.x, y: camera.y });
-				overlayLayer.visible(true);
+				toolOverlay.visible(true);
 			}
 
 			return new Promise((resolve, reject) =>
@@ -773,7 +763,6 @@ export function create({
 	};
 }
 
-/** The map's bounds grown to take in the drawings beside the map. */
 function exportedBox(bounds: Box, drawingsExtent: Box | null): Box {
 	if (!drawingsExtent) return bounds;
 
@@ -880,7 +869,6 @@ function listenToPointerInput({
 	getCamera: () => PlanCamera.Camera;
 	setCamera: (camera: PlanCamera.Camera) => void;
 	viewport: () => PlanCamera.Viewport;
-	/** The cursor of the tool in hand. */
 	toolCursor: () => string;
 	/** The tool's gesture for a press at a container point, `null` to leave the press to Konva. */
 	startToolGesture: (
@@ -1083,7 +1071,6 @@ function boxPolygon({ x, y, width, height }: Box): Point[] {
 	];
 }
 
-/** A point of the page as a point of the container. */
 function localPoint(
 	container: HTMLElement,
 	event: Pick<MouseEvent, "clientX" | "clientY">,

@@ -1,9 +1,9 @@
-import * as React from "react";
+import { createContext } from "solid-js";
 import type { BroadcastAudioFeed } from "./broadcast-types";
 import type * as ClipTransfer from "./core/ClipTransfer";
 
+/** The fields that change (`files`, `isMuted`, `clockOffsetMs`) are read where used: a provider passes getters. */
 export interface BroadcastClips {
-	/** Object URLs of the files the overlay has received (replay clips and music), by kind and file id. */
 	files: ClipTransfer.ReceivedClips;
 	/** Not the page OBS takes the sound from (the dashboard's previews, the designer): clips play muted, music and cameras are left out. */
 	isMuted: boolean;
@@ -26,4 +26,4 @@ export const NO_BROADCAST_CLIPS: BroadcastClips = {
 
 /** Replay clips and music the overlay page received from the dashboard over WebRTC. */
 export const BroadcastClipsContext =
-	React.createContext<BroadcastClips>(NO_BROADCAST_CLIPS);
+	createContext<BroadcastClips>(NO_BROADCAST_CLIPS);

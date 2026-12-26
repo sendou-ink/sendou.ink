@@ -23,7 +23,6 @@ export class BroadcastPage {
 		});
 	}
 
-	/** Adds the tournament's first cast channel from the empty page. */
 	async addChannel(account: string) {
 		await this.locators.accountInput.fill(account);
 		await submit(this.page, "add-cast-channel-button");

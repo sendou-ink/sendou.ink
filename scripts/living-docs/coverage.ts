@@ -72,7 +72,6 @@ export function buildCoverage(
 	};
 }
 
-/** The feature folder a route's module lives in. */
 export function routeFeature(route: AppRoute) {
 	return route.file.match(/^app\/features\/([^/]+)\//)?.[1] ?? null;
 }

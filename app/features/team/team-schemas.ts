@@ -10,19 +10,12 @@ import {
 	image,
 	select,
 	selectOptional,
-	stringConstant,
 	textAreaOptional,
 	textField,
 	textFieldOptional,
 	toggle,
 } from "~/form/fields";
-import {
-	_action,
-	id,
-	preprocess,
-	superRefine,
-	themeInputSchema,
-} from "~/utils/schema";
+import { id, superRefine, themeInputSchema } from "~/utils/schema";
 import {
 	CUSTOM_ROLE_MAX_LENGTH,
 	TEAM,
@@ -30,25 +23,23 @@ import {
 } from "./team-constants";
 import { teamCustomUrl } from "./team-utils";
 
-export const resetInviteLinkSchema = v.object({
-	_action: _action("RESET_INVITE_LINK"),
+export const teamCustomUrlSchema = v.pipe(v.string(), v.minLength(1));
+
+const teamCustomUrlField = () => hidden(teamCustomUrlSchema);
+
+export const teamMutationSchema = v.object({
+	customUrl: teamCustomUrlSchema,
 });
 
-export const teamProfilePageActionSchema = v.union([
-	v.object({
-		_action: _action("LEAVE_TEAM"),
-	}),
-	v.object({
-		_action: _action("MAKE_MAIN_TEAM"),
-	}),
-	v.object({
-		_action: _action("DELETE_TEAM"),
-	}),
-	v.object({
-		_action: _action("TRANSFER_OWNERSHIP"),
-		newOwnerUserId: id,
-	}),
-]);
+export const transferOwnershipSchema = v.object({
+	customUrl: teamCustomUrlSchema,
+	newOwnerUserId: id,
+});
+
+export const joinTeamSchema = v.object({
+	customUrl: teamCustomUrlSchema,
+	inviteCode: v.pipe(v.string(), v.maxLength(100)),
+});
 
 const teamNameValidate = {
 	func: (teamName: string) => {
@@ -69,7 +60,7 @@ export const createTeamSchema = v.object({
 });
 
 export const editTeamFormSchema = v.object({
-	_action: stringConstant("EDIT"),
+	customUrl: teamCustomUrlField(),
 	name: textField({
 		label: "labels.name",
 		bottomText: "bottomTexts.name",
@@ -97,39 +88,24 @@ export const editTeamFormSchema = v.object({
 });
 
 export const updateTeamCustomThemeSchema = v.object({
-	_action: _action("UPDATE_CUSTOM_THEME"),
-	newValue: preprocess(
-		(val) => (!val || val === "null" ? null : val),
-		v.nullable(themeInputSchema),
-	),
+	customUrl: teamCustomUrlSchema,
+	newValue: v.nullable(themeInputSchema),
 });
 
 export const updateTeamMapModePreferencesSchema = v.object({
-	_action: stringConstant("UPDATE_MAP_MODE_PREFERENCES"),
+	customUrl: teamCustomUrlField(),
 	mapModePreferences: customField(
 		{ initialValue: { modes: [], pool: [] } satisfies UserMapModePreferences },
 		mapModePreferencesValueSchema,
 	),
 });
 
-const removeTeamMapModePreferencesSchema = v.object({
-	_action: _action("REMOVE_MAP_MODE_PREFERENCES"),
-});
-
-/** Every payload the team edit route action accepts, discriminated by `_action`. */
-export const editTeamActionSchema = v.union([
-	editTeamFormSchema,
-	updateTeamCustomThemeSchema,
-	updateTeamMapModePreferencesSchema,
-	removeTeamMapModePreferencesSchema,
-]);
-
 /** Sentinel `role` value selected to switch a member to a free-text custom role. Never stored. */
 export const CUSTOM_ROLE_VALUE = "CUSTOM" as const;
 
 export const updateRosterSchema = v.pipe(
 	v.object({
-		_action: stringConstant("UPDATE_ROSTER"),
+		customUrl: teamCustomUrlField(),
 		/** Members shown when the page loaded, so ones who joined later aren't kicked for being absent from `members`. */
 		loadedMemberIds: hidden(
 			v.pipe(v.array(id), v.maxLength(TEAM.MAX_MEMBER_COUNT)),

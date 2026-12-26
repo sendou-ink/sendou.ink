@@ -2,14 +2,10 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { logger } from "~/utils/logger";
-import { wrappedLoader } from "~/utils/Test";
+import { callHandler } from "~/utils/Test";
 import { CALENDAR_VENUE_SEARCH_ROUTE } from "~/utils/urls";
 import { venueSearchSearchParams } from "../calendar-search-params";
-import { loader } from "./calendar.venue-search";
-
-const venueSearchLoader = wrappedLoader<Awaited<ReturnType<typeof loader>>>({
-	loader,
-});
+import { GET } from "./calendar.venue-search";
 
 const PHOTON_RESPONSE = {
 	type: "FeatureCollection",
@@ -44,7 +40,7 @@ const search = ({
 	user: number;
 	tournamentId?: number | null;
 }) =>
-	venueSearchLoader({
+	callHandler(GET, {
 		user,
 		url: venueSearchSearchParams.href(CALENDAR_VENUE_SEARCH_ROUTE, {
 			q: `austin ${++queryCount}`,
@@ -52,7 +48,7 @@ const search = ({
 		}),
 	});
 
-describe("venue search loader", () => {
+describe("GET /calendar/venue-search", () => {
 	beforeEach(async () => {
 		await users.create(4, (index) =>
 			// a Discord account created now is too new to add calendar events

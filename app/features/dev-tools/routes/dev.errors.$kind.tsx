@@ -1,47 +1,26 @@
-import type { LoaderFunctionArgs } from "react-router";
-import { useLoaderData } from "react-router";
-import * as v from "valibot";
+import type { RouteProps } from "@solidjs/router";
+import { defineFileRoute } from "@solidjs/router/fs";
+import type { JSX } from "@solidjs/web";
+import { createMemo } from "solid-js";
 import { Catcher } from "~/components/Catcher";
-import {
-	forbidden,
-	notFound,
-	parseParams,
-	unauthorized,
-} from "~/utils/remix.server";
-import { DEV_ERROR_KINDS } from "../dev-tools-constants";
-import { requireDevTools } from "../dev-tools-utils.server";
+import * as queries from "../api/dev-error-queries";
 
-export const loader = ({ request, params }: LoaderFunctionArgs) => {
-	requireDevTools(request);
+export const route = defineFileRoute("/dev/errors/:kind", {
+	preload: ({ params }) => void queries.devError(params.kind),
+});
 
-	const { kind } = parseParams({
-		params,
-		schema: v.object({ kind: v.picklist(DEV_ERROR_KINDS) }),
-	});
+export default function DevErrorPage(
+	props: RouteProps<"/dev/errors/:kind">,
+): JSX.Element {
+	const data = createMemo(() => queries.devError(props.params.kind));
 
-	switch (kind) {
-		case "404":
-			notFound();
-			break;
-		case "401":
-			unauthorized();
-			break;
-		case "403":
-			forbidden();
-			break;
-		case "500":
-			throw new Error("Thrown on purpose by the dev tools");
-	}
+	return <>{throwRenderError(data().kind)}</>;
+}
 
-	return { kind };
-};
+export const ErrorBoundary = Catcher;
 
-export default function DevErrorPage() {
-	const { kind } = useLoaderData<typeof loader>();
-
+function throwRenderError(kind: string): never {
 	throw new Error(
 		`Thrown on purpose by the dev tools while rendering (${kind})`,
 	);
 }
-
-export const ErrorBoundary = Catcher;

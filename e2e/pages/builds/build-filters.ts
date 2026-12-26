@@ -9,7 +9,6 @@ export class BuildFilters {
 		this.page = page;
 	}
 
-	/** The mode filter's options, shown with the other filters. */
 	get modeOptions() {
 		return this.page.getByRole("radiogroup", { name: "Mode" });
 	}

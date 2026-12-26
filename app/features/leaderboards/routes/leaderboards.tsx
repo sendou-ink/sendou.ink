@@ -1,9 +1,5 @@
-import clsx from "clsx";
-import { Ban, MoreHorizontal, RotateCcw, TriangleAlert } from "lucide-react";
-import React from "react";
-import { useTranslation } from "react-i18next";
-import type { MetaFunction } from "react-router";
-import { Link, useLoaderData } from "react-router";
+import { defineFileRoute } from "@solidjs/router/fs";
+import { createMemo, For } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { EmptyState } from "~/components/EmptyState";
 import { SendouButton } from "~/components/elements/Button";
@@ -19,7 +15,14 @@ import {
 	SendouTabPanel,
 	SendouTabs,
 } from "~/components/elements/Tabs";
+import { WithTriggerProps } from "~/components/elements/Trigger";
 import { Image, ModeImage, TierImage } from "~/components/Image";
+import {
+	Ban,
+	MoreHorizontal,
+	RotateCcw,
+	TriangleAlert,
+} from "~/components/icons/lucide";
 import { Main } from "~/components/Main";
 import {
 	RankTable,
@@ -36,17 +39,19 @@ import { ordinalToSp } from "~/features/mmr/mmr-utils";
 import type { SkillTierInterval } from "~/features/mmr/tiered.server";
 import { topSearchPlayerPage } from "~/features/top-search/top-search-urls";
 import { userSeasonsPage } from "~/features/user-page/user-page-urls";
-import { useActionSubmit } from "~/hooks/useActionSubmit";
+import { useMetaTags } from "~/hooks/useMetaTags";
+import { useMutation } from "~/hooks/useMutation";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { rankedModesShort } from "~/modules/in-game-lists/modes";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import { weaponCategories } from "~/modules/in-game-lists/weapon-ids";
 import { useHasRole } from "~/modules/permissions/hooks";
 import {
-	useSearchParam,
+	useLocationSearchParams,
 	useSearchParamsTyped,
 } from "~/modules/search-params/hooks";
-import { metaTags, ogPageImage, type SerializeFrom } from "~/utils/remix";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import { ogPageImage } from "~/utils/meta-tags";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import {
 	LEADERBOARDS_PAGE,
 	navIconUrl,
@@ -55,15 +60,25 @@ import {
 	weaponCategoryUrl,
 } from "~/utils/urls";
 import { InfoPopover } from "../../../components/InfoPopover";
-import { action } from "../actions/leaderboards.server";
+import * as mutations from "../api/leaderboard-mutations";
+import * as queries from "../api/leaderboard-queries";
 import type { XPLeaderboardItem } from "../LeaderboardRepository.server";
 import { TEAM_LEADERBOARD_QUALIFYING_COUNT } from "../leaderboards-constants";
-import { leaderboardsActionSchema } from "../leaderboards-schemas";
 import { leaderboardsSearchParams } from "../leaderboards-search-params";
-import { loader } from "../loaders/leaderboards.server";
+import { shownSeason } from "../leaderboards-utils";
 import leaderboardsStyles from "./leaderboards.module.css";
 
-export { action, loader };
+export const route = defineFileRoute("/leaderboards", {
+	preload: ({ location }) => {
+		const searchParams = leaderboardsSearchParams.parse(
+			new URLSearchParams(location.search),
+		);
+		void queries.leaderboard(searchParams);
+		if (searchParams.type === "USER") {
+			void queries.ownLeaderboardEntry(searchParams.season);
+		}
+	},
+});
 
 export const handle: SendouRouteHandle = {
 	i18n: ["vods"],
@@ -74,44 +89,51 @@ export const handle: SendouRouteHandle = {
 	}),
 };
 
-export const meta: MetaFunction = (args) => {
-	const data = args.loaderData as SerializeFrom<typeof loader> | null;
+type UserLeaderboardEntry = NonNullable<
+	queries.LeaderboardData["userLeaderboard"]
+>[number];
+type TeamLeaderboardEntry = NonNullable<
+	queries.LeaderboardData["teamLeaderboard"]
+>[number];
 
-	if (!data) return [];
+export default function LeaderboardsPage() {
+	const { t } = useTranslation(["common"]);
+	const [params, setParams] = useSearchParamsTyped(leaderboardsSearchParams);
+	const searchParams = useLocationSearchParams(leaderboardsSearchParams);
+	const data = createMemo(() => queries.leaderboard(searchParams()));
+	const ownEntryPeek = createMemo(() =>
+		searchParams().type === "USER"
+			? queries.ownLeaderboardEntry(searchParams().season)
+			: null,
+	);
 
-	return metaTags({
+	useMetaTags(() => ({
 		title: "Leaderboards",
 		ogTitle: "Splatoon leaderboards",
 		description:
 			"Leaderboards of top Splatoon players ranked by their X Battle placements as well as tournament and SendouQ results. Categories per weapon and mode.",
 		image: ogPageImage("leaderboards"),
-		location: args.location,
-	});
-};
+	}));
 
-export default function LeaderboardsPage() {
-	const { t } = useTranslation(["common"]);
-	const [params, setParams] = useSearchParamsTyped(leaderboardsSearchParams);
-	const data = useLoaderData<typeof loader>();
+	const isAllUserLeaderboard = () => searchParams().type === "USER";
 
-	const isAllUserLeaderboard = params.type === "USER";
+	const selectedTab = () =>
+		params().type.startsWith("XP")
+			? "XP"
+			: params().type.startsWith("TEAM")
+				? "TEAMS"
+				: "PLAYERS";
 
-	const selectedTab = params.type.startsWith("XP")
-		? "XP"
-		: params.type.startsWith("TEAM")
-			? "TEAMS"
-			: "PLAYERS";
-
-	const renderNoEntries =
-		(data.userLeaderboard && data.userLeaderboard.length === 0) ||
-		(data.teamLeaderboard && data.teamLeaderboard.length === 0);
+	const renderNoEntries = () =>
+		data().userLeaderboard?.length === 0 ||
+		data().teamLeaderboard?.length === 0;
 
 	return (
-		<Main halfWidth className="stack lg">
+		<Main halfWidth class="stack lg">
 			<SendouTabs
-				selectedKey={selectedTab}
+				selectedKey={selectedTab()}
 				onSelectionChange={(key) => {
-					if (key === selectedTab) return;
+					if (key === selectedTab()) return;
 					if (key === "PLAYERS") return setParams({ type: "USER" });
 					if (key === "TEAMS") return setParams({ type: "TEAM" });
 					setParams({ type: "XP-ALL", season: null });
@@ -138,55 +160,60 @@ export default function LeaderboardsPage() {
 					</SendouTab>
 				</SendouTabList>
 				<SendouTabPanel id="PLAYERS">
-					<div className="stack md">
+					<div class="stack md">
 						<LeaderboardSeasonSelect />
 						<WeaponCategoryFilter />
 					</div>
 				</SendouTabPanel>
 				<SendouTabPanel id="TEAMS">
-					<div className="stack md">
+					<div class="stack md">
 						<LeaderboardSeasonSelect />
 						<TeamScopeFilter />
 					</div>
 				</SendouTabPanel>
 				<SendouTabPanel id="XP">
-					<div className="stack md">
+					<div class="stack md">
 						<XPModeFilter />
 						<XPWeaponSelect />
 					</div>
 				</SendouTabPanel>
 			</SendouTabs>
-			{data.ownEntryPeek ? (
+			{ownEntryPeek() ? (
 				<OwnEntryPeek
-					entry={data.ownEntryPeek.entry}
-					nextTier={data.ownEntryPeek.nextTier}
+					entry={ownEntryPeek()!.entry}
+					nextTier={ownEntryPeek()!.nextTier}
+					season={data().season}
 				/>
 			) : null}
 
-			{data.userLeaderboard ? (
+			{data().userLeaderboard ? (
 				<PlayersTable
-					entries={data.userLeaderboard}
-					showTiers={isAllUserLeaderboard}
+					entries={data().userLeaderboard!}
+					season={data().season}
+					showTiers={isAllUserLeaderboard()}
 				/>
 			) : null}
-			{data.teamLeaderboard ? (
+			{data().teamLeaderboard ? (
 				<TeamTable
-					entries={data.teamLeaderboard}
-					showQualificationDividers={params.type !== "TEAM-ALL"}
+					entries={data().teamLeaderboard!}
+					season={data().season}
+					isAllRosters={searchParams().type === "TEAM-ALL"}
 				/>
 			) : null}
-			{data.xpLeaderboard ? <XPTable entries={data.xpLeaderboard} /> : null}
+			{data().xpLeaderboard ? (
+				<XPTable entries={data().xpLeaderboard!} />
+			) : null}
 
-			{renderNoEntries ? (
+			{renderNoEntries() ? (
 				<EmptyState navItem="leaderboards">
-					{data.userLeaderboard
+					{data().userLeaderboard
 						? t("common:leaderboard.noPlayers")
 						: t("common:leaderboard.noTeams")}
 				</EmptyState>
 			) : null}
 
-			{!data.xpLeaderboard && data.season === Seasons.current()?.nth ? (
-				<div className="text-xs text-lighter text-center">
+			{!data().xpLeaderboard && data().season === Seasons.current()?.nth ? (
+				<div class="text-xs text-lighter text-center">
 					{t("common:leaderboard.updateInfo")}
 				</div>
 			) : null}
@@ -196,13 +223,12 @@ export default function LeaderboardsPage() {
 
 function LeaderboardSeasonSelect() {
 	const { t } = useTranslation(["common"]);
-	const data = useLoaderData<typeof loader>();
-	const [, setParams] = useSearchParamsTyped(leaderboardsSearchParams);
+	const [params, setParams] = useSearchParamsTyped(leaderboardsSearchParams);
 
 	return (
 		<SeasonSelect
 			label={t("common:leaderboard.season")}
-			season={data.season}
+			season={shownSeason(params().season)}
 			onChange={(season) => setParams({ season })}
 		/>
 	);
@@ -217,20 +243,19 @@ function WeaponCategoryFilter() {
 			<SendouChipRadio
 				name="weapon-category"
 				value="ALL"
-				checked={params.type === "USER"}
+				checked={params().type === "USER"}
 				onChange={() => setParams({ type: "USER" })}
 			>
 				{t("common:leaderboard.filter.all")}
 			</SendouChipRadio>
 			{weaponCategories.map((category) => (
 				<SendouChipRadio
-					key={category.name}
 					name="weapon-category"
 					value={category.name}
-					checked={params.type === `USER-${category.name}`}
+					checked={params().type === `USER-${category.name}`}
 					onChange={() => setParams({ type: `USER-${category.name}` })}
 				>
-					<span className="stack horizontal xs items-center">
+					<span class="stack horizontal xs items-center">
 						<Image path={weaponCategoryUrl(category.name)} size={18} alt="" />
 						{t(`common:weapon.category.${category.name}`)}
 					</span>
@@ -249,7 +274,7 @@ function TeamScopeFilter() {
 			<SendouChipRadio
 				name="team-scope"
 				value="TEAM"
-				checked={params.type === "TEAM"}
+				checked={params().type === "TEAM"}
 				onChange={() => setParams({ type: "TEAM" })}
 			>
 				{t("common:leaderboard.teams.best")}
@@ -257,7 +282,7 @@ function TeamScopeFilter() {
 			<SendouChipRadio
 				name="team-scope"
 				value="TEAM-ALL"
-				checked={params.type === "TEAM-ALL"}
+				checked={params().type === "TEAM-ALL"}
 				onChange={() => setParams({ type: "TEAM-ALL" })}
 			>
 				{t("common:leaderboard.teams.all")}
@@ -275,20 +300,19 @@ function XPModeFilter() {
 			<SendouChipRadio
 				name="xp-mode"
 				value="XP-ALL"
-				checked={params.type === "XP-ALL"}
+				checked={params().type === "XP-ALL"}
 				onChange={() => setParams({ type: "XP-ALL" })}
 			>
 				{t("common:leaderboard.filter.allModes")}
 			</SendouChipRadio>
 			{rankedModesShort.map((mode) => (
 				<SendouChipRadio
-					key={mode}
 					name="xp-mode"
 					value={`XP-MODE-${mode}`}
-					checked={params.type === `XP-MODE-${mode}`}
+					checked={params().type === `XP-MODE-${mode}`}
 					onChange={() => setParams({ type: `XP-MODE-${mode}` })}
 				>
-					<span className="stack horizontal xs items-center">
+					<span class="stack horizontal xs items-center">
 						<ModeImage mode={mode} size={18} />
 						{t(`game-misc:MODE_LONG_${mode}`)}
 					</span>
@@ -301,14 +325,15 @@ function XPModeFilter() {
 function XPWeaponSelect() {
 	const [params, setParams] = useSearchParamsTyped(leaderboardsSearchParams);
 
-	const selectedWeaponId = params.type.startsWith("XP-WEAPON")
-		? (Number(params.type.split("-")[2]) as MainWeaponId)
-		: null;
+	const selectedWeaponId = () =>
+		params().type.startsWith("XP-WEAPON")
+			? (Number(params().type.split("-")[2]) as MainWeaponId)
+			: null;
 
 	return (
 		<WeaponSelect
 			clearable
-			value={selectedWeaponId}
+			value={selectedWeaponId()}
 			onChange={(weaponId) =>
 				setParams({
 					type: weaponId === null ? "XP-ALL" : `XP-WEAPON-${weaponId}`,
@@ -318,45 +343,50 @@ function XPWeaponSelect() {
 	);
 }
 
-function OwnEntryPeek({
-	entry,
-	nextTier,
-}: {
-	entry: NonNullable<SerializeFrom<typeof loader>["userLeaderboard"]>[number];
-	nextTier?: SkillTierInterval;
+function TierHeader(props: {
+	tier: NonNullable<UserLeaderboardEntry["firstOfTier"]>;
 }) {
-	const data = useLoaderData<typeof loader>();
+	return (
+		<div class={leaderboardsStyles.tierHeader}>
+			<TierImage tier={props.tier} width={32} />
+			{props.tier.name}
+			{props.tier.isPlus ? "+" : ""}
+		</div>
+	);
+}
 
+function OwnEntryPeek(props: {
+	entry: UserLeaderboardEntry;
+	nextTier?: SkillTierInterval;
+	season: number;
+}) {
 	return (
 		<div>
-			{entry.firstOfTier ? (
-				<div className={leaderboardsStyles.tierHeader}>
-					<TierImage tier={entry.firstOfTier} width={32} />
-					{entry.firstOfTier.name}
-					{entry.firstOfTier.isPlus ? "+" : ""}
-				</div>
+			{props.entry.firstOfTier ? (
+				<TierHeader tier={props.entry.firstOfTier} />
 			) : null}
 			<div>
 				<RankTableRow
-					to={userSeasonsPage({ user: entry, season: data.season })}
+					to={userSeasonsPage({ user: props.entry, season: props.season })}
 				>
 					<RankTableInnerRow>
-						<RankTableRank>{entry.placementRank}</RankTableRank>
+						<RankTableRank>{props.entry.placementRank}</RankTableRank>
 						<div>
-							<Avatar size="xxs" user={entry} />
+							<Avatar size="xxs" user={props.entry} />
 						</div>
-						{typeof entry.weaponSplId === "number" ? (
-							<RankTableWeaponImage weaponSplId={entry.weaponSplId} />
+						{typeof props.entry.weaponSplId === "number" ? (
+							<RankTableWeaponImage weaponSplId={props.entry.weaponSplId} />
 						) : null}
-						<div className="truncate">{entry.username}</div>
-						<div className={leaderboardsStyles.tablePower}>{entry.power}</div>
+						<div class="truncate">{props.entry.username}</div>
+						<div class={leaderboardsStyles.tablePower}>{props.entry.power}</div>
 					</RankTableInnerRow>
 				</RankTableRow>
 			</div>
-			{nextTier ? (
-				<div className="text-xs text-lighter ml-auto stack items-end">
-					{nextTier.name}
-					{nextTier.isPlus ? "+" : ""} @ {ordinalToSp(nextTier.neededOrdinal!)}
+			{props.nextTier ? (
+				<div class="text-xs text-lighter ml-auto stack items-end">
+					{props.nextTier.name}
+					{props.nextTier.isPlus ? "+" : ""} @{" "}
+					{ordinalToSp(props.nextTier.neededOrdinal!)}
 					SP
 				</div>
 			) : null}
@@ -364,122 +394,114 @@ function OwnEntryPeek({
 	);
 }
 
-function PlayersTable({
-	entries,
-	showTiers,
-}: {
-	entries: NonNullable<SerializeFrom<typeof loader>["userLeaderboard"]>;
+function PlayersTable(props: {
+	entries: UserLeaderboardEntry[];
+	season: number;
 	showTiers?: boolean;
 }) {
-	const data = useLoaderData<typeof loader>();
-
 	return (
 		<RankTable>
-			{entries.map((entry) => {
-				return (
-					<React.Fragment key={entry.entryId}>
-						{entry.firstOfTier && showTiers ? (
-							<div className={leaderboardsStyles.tierHeader}>
-								<TierImage tier={entry.firstOfTier} width={32} />
-								{entry.firstOfTier.name}
-								{entry.firstOfTier.isPlus ? "+" : ""}
-							</div>
+			<For each={props.entries} keyed={(entry) => entry.entryId}>
+				{(entry) => (
+					<>
+						{entry().firstOfTier && props.showTiers ? (
+							<TierHeader tier={entry().firstOfTier!} />
 						) : null}
 						<RankTableRow
-							to={userSeasonsPage({ user: entry, season: data.season })}
+							to={userSeasonsPage({ user: entry(), season: props.season })}
 						>
 							<RankTableInnerRow>
-								<RankTableRank>{entry.placementRank}</RankTableRank>
+								<RankTableRank>{entry().placementRank}</RankTableRank>
 								<div>
-									<Avatar size="xxs" user={entry} />
+									<Avatar size="xxs" user={entry()} />
 								</div>
-								{typeof entry.weaponSplId === "number" ? (
-									<RankTableWeaponImage weaponSplId={entry.weaponSplId} />
+								{typeof entry().weaponSplId === "number" ? (
+									<RankTableWeaponImage weaponSplId={entry().weaponSplId!} />
 								) : null}
-								<div className="truncate">{entry.username}</div>
-								{entry.pendingPlusTier ? (
-									<div className="text-xs text-theme whitespace-nowrap">
-										➜ +{entry.pendingPlusTier}
+								<div class="truncate">{entry().username}</div>
+								{entry().pendingPlusTier ? (
+									<div class="text-xs text-theme whitespace-nowrap">
+										➜ +{entry().pendingPlusTier}
 									</div>
 								) : null}
-								<div className={leaderboardsStyles.tablePower}>
-									{entry.power.toFixed(2)}
+								<div class={leaderboardsStyles.tablePower}>
+									{entry().power.toFixed(2)}
 								</div>
 							</RankTableInnerRow>
 						</RankTableRow>
-					</React.Fragment>
-				);
-			})}
+					</>
+				)}
+			</For>
 		</RankTable>
 	);
 }
 
-function TeamTable({
-	entries,
-	showQualificationDividers: _showQualificationDividers,
-}: {
-	entries: NonNullable<SerializeFrom<typeof loader>["teamLeaderboard"]>;
-	showQualificationDividers?: boolean;
+function TeamTable(props: {
+	entries: TeamLeaderboardEntry[];
+	season: number;
+	isAllRosters: boolean;
 }) {
 	const { t } = useTranslation(["common"]);
-	const data = useLoaderData<typeof loader>();
-	const [type] = useSearchParam(leaderboardsSearchParams, "type");
 	const isStaff = useHasRole("STAFF");
-	const showStaffActions = isStaff && type !== "TEAM-ALL";
-	const isCurrentSeason = data.season === Seasons.current()?.nth;
-	const showQualificationDividers =
-		_showQualificationDividers && isCurrentSeason && entries.length > 20;
+	const showStaffActions = () => isStaff() && !props.isAllRosters;
+	const isCurrentSeason = () => props.season === Seasons.current()?.nth;
+	const showQualificationDividers = () =>
+		!props.isAllRosters && isCurrentSeason() && props.entries.length > 20;
 
 	return (
 		<RankTable>
-			{entries.map((entry) => {
-				return (
-					<React.Fragment key={entry.entryId}>
+			<For each={props.entries} keyed={(entry) => entry.entryId}>
+				{(entry) => (
+					<>
 						<RankTableRow>
 							<RankTableInnerRow>
 								<RankTableRank>
-									{entry.userIdsWithoutEnoughSets.length > 0 ? (
-										<NotEnoughSetsWarning entry={entry} />
+									{entry().userIdsWithoutEnoughSets.length > 0 ? (
+										<NotEnoughSetsWarning entry={entry()} />
 									) : (
-										entry.placementRank
+										entry().placementRank
 									)}
 								</RankTableRank>
-								{entry.team?.avatarUrl ? (
-									<Link
-										to={teamPage(entry.team.customUrl)}
-										title={entry.team.name}
+								{entry().team?.avatarUrl ? (
+									<a
+										href={teamPage(entry().team!.customUrl)}
+										title={entry().team!.name}
 									>
 										<Avatar
 											size="xxs"
-											url={entry.team.avatarUrl}
-											className={leaderboardsStyles.avatar}
+											url={entry().team!.avatarUrl}
+											class={leaderboardsStyles.avatar}
 										/>
-									</Link>
+									</a>
 								) : (
-									<div className={leaderboardsStyles.avatarPlaceholder} />
+									<div class={leaderboardsStyles.avatarPlaceholder} />
 								)}
 								<div
-									className={clsx("text-xs", leaderboardsStyles.roster, {
-										[leaderboardsStyles.skippedTeam]: entry.isSkipped,
-									})}
+									class={[
+										"text-xs",
+										leaderboardsStyles.roster,
+										{ [leaderboardsStyles.skippedTeam]: entry().isSkipped },
+									]}
 								>
-									{entry.members.map((member, i) => {
-										return (
-											<React.Fragment key={member.id}>
-												<Link to={userPage(member)}>{member.username}</Link>
-												{i !== entry.members.length - 1 ? ", " : null}
-											</React.Fragment>
-										);
-									})}
+									<For each={entry().members} keyed={(member) => member.id}>
+										{(member, i) => (
+											<>
+												<a href={userPage(member())}>{member().username}</a>
+												{i() !== entry().members.length - 1 ? ", " : null}
+											</>
+										)}
+									</For>
 								</div>
-								<div className={leaderboardsStyles.tablePower}>
-									{entry.power.toFixed(2)}
+								<div class={leaderboardsStyles.tablePower}>
+									{entry().power.toFixed(2)}
 								</div>
-								{showStaffActions ? <TeamStaffMenu entry={entry} /> : null}
+								{showStaffActions() ? (
+									<TeamStaffMenu entry={entry()} season={props.season} />
+								) : null}
 							</RankTableInnerRow>
 						</RankTableRow>
-						{entry.placementRank === TEAM_LEADERBOARD_QUALIFYING_COUNT &&
-						showQualificationDividers ? (
+						{entry().placementRank === TEAM_LEADERBOARD_QUALIFYING_COUNT &&
+						showQualificationDividers() ? (
 							<RankTableDividerRow>
 								{t("common:leaderboard.qualification")}
 								<InfoPopover tiny>
@@ -487,64 +509,60 @@ function TeamTable({
 								</InfoPopover>
 							</RankTableDividerRow>
 						) : null}
-					</React.Fragment>
-				);
-			})}
+					</>
+				)}
+			</For>
 		</RankTable>
 	);
 }
 
-function NotEnoughSetsWarning({
-	entry,
-}: {
-	entry: NonNullable<SerializeFrom<typeof loader>["teamLeaderboard"]>[number];
-}) {
+function NotEnoughSetsWarning(props: { entry: TeamLeaderboardEntry }) {
 	const { t } = useTranslation(["common"]);
 
-	const membersWithoutEnoughSets = entry.members.filter((member) =>
-		entry.userIdsWithoutEnoughSets.includes(member.id),
-	);
+	const membersWithoutEnoughSets = () =>
+		props.entry.members.filter((member) =>
+			props.entry.userIdsWithoutEnoughSets.includes(member.id),
+		);
 
 	return (
 		<SendouPopover
 			trigger={
-				<button
-					type="button"
-					className={leaderboardsStyles.notEnoughSetsTrigger}
-					aria-label={t("common:leaderboard.notEnoughSets.label")}
-				>
-					<TriangleAlert size={16} />
-				</button>
+				<WithTriggerProps>
+					{(triggerProps) => (
+						<button
+							type="button"
+							class={leaderboardsStyles.notEnoughSetsTrigger}
+							aria-label={t("common:leaderboard.notEnoughSets.label")}
+							{...triggerProps}
+						>
+							<TriangleAlert size={16} />
+						</button>
+					)}
+				</WithTriggerProps>
 			}
 		>
 			<div
-				className={clsx(
-					"stack sm text-sm",
-					leaderboardsStyles.notEnoughSetsContent,
-				)}
+				class={["stack sm text-sm", leaderboardsStyles.notEnoughSetsContent]}
 			>
 				<div>{t("common:leaderboard.notEnoughSets.info")}</div>
-				<ul className={leaderboardsStyles.notEnoughSetsList}>
-					{membersWithoutEnoughSets.map((member) => (
-						<li key={member.id}>{member.username}</li>
-					))}
+				<ul class={leaderboardsStyles.notEnoughSetsList}>
+					<For each={membersWithoutEnoughSets()} keyed={(member) => member.id}>
+						{(member) => <li>{member().username}</li>}
+					</For>
 				</ul>
 			</div>
 		</SendouPopover>
 	);
 }
 
-function TeamStaffMenu({
-	entry,
-}: {
-	entry: NonNullable<SerializeFrom<typeof loader>["teamLeaderboard"]>[number];
-}) {
-	const data = useLoaderData<typeof loader>();
-	const { submit } = useActionSubmit(leaderboardsActionSchema, {
-		encType: "application/json",
-	});
+function TeamStaffMenu(props: { entry: TeamLeaderboardEntry; season: number }) {
+	const skipTeam = useMutation(mutations.skipTeam);
+	const unskipTeam = useMutation(mutations.unskipTeam);
 
-	const fields = { season: data.season, identifier: entry.identifier };
+	const leaderboardEntry = () => ({
+		season: props.season,
+		identifier: props.entry.identifier,
+	});
 
 	return (
 		<SendouMenu
@@ -557,10 +575,10 @@ function TeamStaffMenu({
 				/>
 			}
 		>
-			{entry.isSkipped ? (
+			{props.entry.isSkipped ? (
 				<SendouMenuItem
 					icon={<RotateCcw />}
-					onAction={() => submit("UNSKIP_TEAM", fields)}
+					onAction={() => void unskipTeam(leaderboardEntry())}
 				>
 					Unskip
 				</SendouMenuItem>
@@ -568,7 +586,7 @@ function TeamStaffMenu({
 				<SendouMenuItem
 					icon={<Ban />}
 					isDestructive
-					onAction={() => submit("SKIP_TEAM", fields)}
+					onAction={() => void skipTeam(leaderboardEntry())}
 				>
 					Skip
 				</SendouMenuItem>
@@ -577,31 +595,28 @@ function TeamStaffMenu({
 	);
 }
 
-function XPTable({ entries }: { entries: XPLeaderboardItem[] }) {
+function XPTable(props: { entries: XPLeaderboardItem[] }) {
 	return (
 		<RankTable>
-			{entries.map((entry) => {
-				return (
-					<RankTableRow
-						to={topSearchPlayerPage(entry.playerId)}
-						key={entry.entryId}
-					>
+			<For each={props.entries} keyed={(entry) => entry.entryId}>
+				{(entry) => (
+					<RankTableRow to={topSearchPlayerPage(entry().playerId)}>
 						<RankTableInnerRow>
-							<RankTableRank>{entry.placementRank}</RankTableRank>
-							{entry.id ? (
-								<Avatar size="xxs" user={entry as any} />
+							<RankTableRank>{entry().placementRank}</RankTableRank>
+							{entry().id ? (
+								<Avatar size="xxs" user={entry() as any} />
 							) : (
-								<div className={leaderboardsStyles.avatarPlaceholder} />
+								<div class={leaderboardsStyles.avatarPlaceholder} />
 							)}
-							<RankTableWeaponImage weaponSplId={entry.weaponSplId} />
-							<div>{entry.name}</div>
-							<div className={leaderboardsStyles.tablePower}>
-								{entry.power.toFixed(1)}
+							<RankTableWeaponImage weaponSplId={entry().weaponSplId} />
+							<div>{entry().name}</div>
+							<div class={leaderboardsStyles.tablePower}>
+								{entry().power.toFixed(1)}
 							</div>
 						</RankTableInnerRow>
 					</RankTableRow>
-				);
-			})}
+				)}
+			</For>
 		</RankTable>
 	);
 }

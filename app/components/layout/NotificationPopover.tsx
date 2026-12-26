@@ -1,15 +1,14 @@
 import clsx from "clsx";
-import { Bell, ChevronRight } from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
+import { type Accessor, createMemo, createSignal } from "solid-js";
 import { SendouPopover } from "~/components/elements/Popover";
+import { Bell, ChevronRight } from "~/components/icons/lucide";
 import { NotificationsList } from "~/features/notifications/components/NotificationList";
 import {
 	type NotificationsData,
 	useNotificationsData,
 } from "~/features/notifications/NotificationsProvider";
 import { NOTIFICATIONS } from "~/features/notifications/notifications-constants";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { NOTIFICATIONS_URL } from "~/utils/urls";
 import {
 	useMarkNotificationsAsSeen,
@@ -24,12 +23,11 @@ export type LoaderNotification = NonNullable<NotificationsData>[number];
 export function useNotifications() {
 	const { notifications } = useNotificationsData();
 
-	const unseenIds = React.useMemo(
+	const unseenIds = createMemo(
 		() =>
-			notifications
+			notifications()
 				?.filter((notification) => !notification.seen)
 				.map((notification) => notification.id) ?? [],
-		[notifications],
 	);
 
 	const showUnseenDot = useShowUnseenDot(notifications);
@@ -37,17 +35,13 @@ export function useNotifications() {
 	return { notifications, unseenIds, showUnseenDot };
 }
 
-export function NotificationPopover({
-	notifications,
-	unseenIds,
-	triggerClassName,
-}: {
+export function NotificationPopover(props: {
 	notifications: LoaderNotification[] | undefined;
 	unseenIds: number[];
 	triggerClassName?: string;
 }) {
-	const [isOpen, setIsOpen] = React.useState(false);
-	useMarkNotificationsSeenWhileOpen(unseenIds, isOpen);
+	const [isOpen, setIsOpen] = createSignal(false);
+	useMarkNotificationsSeenWhileOpen(() => props.unseenIds, isOpen);
 
 	return (
 		<SendouPopover
@@ -55,17 +49,20 @@ export function NotificationPopover({
 			trigger={
 				<button
 					type="button"
-					className={triggerClassName}
+					class={props.triggerClassName}
 					data-testid="notifications-button"
 				>
 					<Bell />
 				</button>
 			}
 			popoverClassName={clsx(styles.popoverContainer, {
-				[styles.noNotificationsContainer]: !notifications?.length,
+				[styles.noNotificationsContainer]: !props.notifications?.length,
 			})}
 		>
-			<NotificationContent notifications={notifications} isOpen={isOpen} />
+			<NotificationContent
+				notifications={props.notifications}
+				isOpen={isOpen()}
+			/>
 		</SendouPopover>
 	);
 }
@@ -75,46 +72,43 @@ const NO_NOTIFICATIONS: LoaderNotification[] = [];
 
 /** Lives outside `NotificationContent` so that the marking outlives the list unmounting on close. */
 export function useMarkNotificationsSeenWhileOpen(
-	unseenIds: number[],
-	isOpen: boolean,
+	unseenIds: Accessor<number[]>,
+	isOpen: Accessor<boolean>,
 ) {
-	useMarkNotificationsAsSeen(isOpen ? unseenIds : NO_IDS);
+	useMarkNotificationsAsSeen(() => (isOpen() ? unseenIds() : NO_IDS));
 }
 
 /** The list of the bell popover and the mobile "You" panel, mounted only once opened. */
-export function NotificationContent({
-	notifications,
-	isOpen,
-}: {
+export function NotificationContent(props: {
 	/** `undefined` until the peek fetch lands; the header & its space are held meanwhile. */
 	notifications: LoaderNotification[] | undefined;
 	isOpen: boolean;
 }) {
 	const { t } = useTranslation(["common"]);
 	const stickyUnseenIds = useStickyUnseenIds(
-		notifications ?? NO_NOTIFICATIONS,
-		isOpen,
+		() => props.notifications ?? NO_NOTIFICATIONS,
+		() => props.isOpen,
 	);
 
 	return (
 		<>
-			<h2 className={styles.header}>
+			<h2 class={styles.header}>
 				<Bell /> {t("common:notifications.title")}
 			</h2>
-			<hr className={styles.divider} />
-			{!notifications ? (
-				<div className={styles.pending} />
-			) : notifications.length === 0 ? (
-				<div className={styles.noNotifications}>
+			<hr class={styles.divider} />
+			{!props.notifications ? (
+				<div class={styles.pending} />
+			) : props.notifications.length === 0 ? (
+				<div class={styles.noNotifications}>
 					{t("common:notifications.empty")}
 				</div>
 			) : (
 				<NotificationsList
-					notifications={notifications}
-					unseenIds={stickyUnseenIds}
+					notifications={props.notifications}
+					unseenIds={stickyUnseenIds()}
 				/>
 			)}
-			{notifications?.length === NOTIFICATIONS.PEEK_COUNT ? (
+			{props.notifications?.length === NOTIFICATIONS.PEEK_COUNT ? (
 				<NotificationsFooter />
 			) : null}
 		</>
@@ -126,16 +120,15 @@ function NotificationsFooter() {
 
 	return (
 		<div>
-			<hr className={styles.divider} />
-			<Link
-				to={NOTIFICATIONS_URL}
-				prefetch="intent"
-				className={styles.viewAllLink}
+			<hr class={styles.divider} />
+			<a
+				href={NOTIFICATIONS_URL}
+				class={styles.viewAllLink}
 				data-testid="notifications-see-all-button"
 			>
 				{t("common:actions.viewAll")}
 				<ChevronRight size={14} />
-			</Link>
+			</a>
 		</div>
 	);
 }

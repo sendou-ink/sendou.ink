@@ -1,8 +1,9 @@
 import type { ChatCustomImageKind } from "~/db/tables";
 import { dataUrlToImageBuffer } from "~/features/img-upload/image-bytes.server";
 import { uploadImmutableToS3 } from "~/features/img-upload/s3.server";
+import { badRequestIfFalsy } from "~/utils/http-errors.server";
 import { shortNanoid } from "~/utils/id";
-import { badRequestIfFalsy, errorToastIfFalsy } from "~/utils/remix.server";
+import { errorToastIfFalsy } from "~/utils/toasts.server";
 import * as ChatCustomImageRepository from "./ChatCustomImageRepository.server";
 import { CUSTOM_IMAGE_LIMITS } from "./chat-constants";
 import * as Emotes from "./core/Emotes";

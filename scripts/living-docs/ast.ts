@@ -35,7 +35,6 @@ export function clearCaches() {
 	for (const map of caches) map.clear();
 }
 
-/** Parses (once) a repo relative TypeScript file. */
 export function parseFile(relativePath: string): ParsedFile {
 	const cached = cache.get(relativePath);
 	if (cached) return cached;
@@ -105,7 +104,6 @@ export function walk(node: Node, visit: (node: Node) => boolean | undefined) {
 	}
 }
 
-/** The `/** … *\/` comment directly above a node (only whitespace between). */
 export function jsDocOf(file: ParsedFile, start: number) {
 	const comment = file.comments.findLast(
 		(candidate) =>

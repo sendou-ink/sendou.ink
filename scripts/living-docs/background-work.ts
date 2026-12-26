@@ -14,16 +14,11 @@ import {
 	textOf,
 	walk,
 } from "./ast.ts";
-import {
-	type DeclarationRef,
-	reachableTables,
-	resolveDeclaration,
-	traceDeclaration,
-} from "./data-access.ts";
-import type { RouteDataTrace } from "./document.ts";
+import { type DeclarationRef, resolveDeclaration } from "./data-access.ts";
+import { dataTraceOf, type RouteDataTrace } from "./document.ts";
 import { allSourceFiles, usagesOf } from "./source-index.ts";
 
-const ENTRY_SERVER_FILE = "app/entry.server.tsx";
+const SERVER_SETUP_FILE = "app/server-setup.server.ts";
 const ROUTINES_LIST_FILE = "app/routines/list.server.ts";
 const DISCORD_WEBHOOK_FILE = "app/modules/discord-webhook.server.ts";
 const NOTIFICATION_TYPES_FILE =
@@ -41,7 +36,7 @@ const WEEKDAYS = [
 	"Friday",
 	"Saturday",
 ];
-/** Checks of a loader or action that make it an endpoint for machines rather than users. */
+/** Checks of a route handler that make it an endpoint for machines rather than users. */
 const ENDPOINT_GUARDS = [
 	{ auth: "lohi", pattern: /\bcanAccessLohiEndpoint\(/ },
 	{
@@ -88,7 +83,7 @@ export interface InternalEndpoint {
 	/** Who calls it: the Lohi bot and cron jobs (`Lohi-Token` header), a third party's webhook or the dev tools and e2e tests. */
 	auth: "lohi" | "webhook" | "dev-controls";
 	description: string | null;
-	handlers: Array<{ method: "GET" | "POST"; data: RouteDataTrace }>;
+	handlers: Array<{ method: string; data: RouteDataTrace }>;
 }
 
 export interface CallSite {
@@ -96,7 +91,7 @@ export interface CallSite {
 	line: number;
 	/** The top-level declaration the call is made in. */
 	declaration: string;
-	/** Routes served by the file, empty when it is not a loader or action. */
+	/** Routes served by the file, empty when no route calls it. */
 	routes: Array<{ path: string; file: string }>;
 	/** Name of the routine whose file it is. */
 	routine: string | null;
@@ -197,7 +192,7 @@ export function documentBackgroundWork(): BackgroundWork {
 }
 
 function cronSchedules() {
-	const file = parseFile(ENTRY_SERVER_FILE);
+	const file = parseFile(SERVER_SETUP_FILE);
 	const lists = routineLists();
 	const schedules: Array<
 		Omit<CronSchedule, "routines"> & { routines: DeclarationRef[] }
@@ -333,34 +328,28 @@ function documentRoutine(
 		description:
 			(statement ? jsDocOf(file, statement.start)?.description : null) ||
 			fileComment(file),
-		data: dataTrace(ref),
+		data: dataTraceOf(ref),
 	};
 }
 
-/** Loaders and actions guarded for machines (`canAccessLohiEndpoint`, dev controls) and routes with `webhook` in their path. */
+/** Route handlers guarded for machines (`canAccessLohiEndpoint`, dev controls) and routes with `webhook` in their path. */
 function internalEndpoints() {
 	const endpoints: InternalEndpoint[] = [];
 
 	for (const route of appRoutes()) {
-		const handlers = (
-			[
-				["GET", "loader", route.hasLoader],
-				["POST", "action", route.hasAction],
-			] as const
-		).flatMap(([method, exportName, exists]) => {
-			const ref = exists ? resolveDeclaration(route.file, exportName) : null;
-			return ref ? [{ method, ref }] : [];
+		if (route.hasComponent) continue;
+
+		const handlers = [...route.reads, ...route.writes].flatMap((handler) => {
+			const ref = resolveDeclaration(handler.file, handler.name);
+			return ref ? [{ method: handler.name, ref }] : [];
 		});
 
 		const sources = handlers.map(({ ref }) => declarationSource(ref));
-		// pages guard some of their actions too, e.g. impersonating on /admin, but are for users
 		const auth = route.path.includes("webhook")
 			? "webhook"
-			: route.hasComponent
-				? undefined
-				: ENDPOINT_GUARDS.find(({ pattern }) =>
-						sources.some((source) => pattern.test(source)),
-					)?.auth;
+			: ENDPOINT_GUARDS.find(({ pattern }) =>
+					sources.some((source) => pattern.test(source)),
+				)?.auth;
 		if (!auth) continue;
 
 		const file = parseFile(route.file);
@@ -374,7 +363,7 @@ function internalEndpoints() {
 					.find((doc) => doc !== null) ?? fileComment(file),
 			handlers: handlers.map(({ method, ref }) => ({
 				method,
-				data: dataTrace(ref),
+				data: dataTraceOf(ref),
 			})),
 		});
 	}
@@ -570,12 +559,12 @@ function notifyCallSites(sourceFiles: string[]) {
 	return sites;
 }
 
-/** Repo relative files declaring a loader or action → the routes they serve. */
+/** Repo relative files declaring a query, mutation or handler → the routes they serve. */
 function routesOfHandlerFiles() {
 	const byFile = new Map<string, Array<{ path: string; file: string }>>();
 	for (const route of appRoutes()) {
-		for (const name of ["loader", "action"]) {
-			const declaration = resolveDeclaration(route.file, name);
+		for (const ref of [...route.reads, ...route.writes]) {
+			const declaration = resolveDeclaration(ref.file, ref.name);
 			if (!declaration) continue;
 			const routes = byFile.get(declaration.file) ?? [];
 			if (!routes.some((existing) => existing.path === route.path)) {
@@ -588,20 +577,6 @@ function routesOfHandlerFiles() {
 	}
 
 	return byFile;
-}
-
-function dataTrace(ref: DeclarationRef): RouteDataTrace {
-	const trace = traceDeclaration(ref);
-
-	return {
-		file: ref.file,
-		line: trace.line,
-		tables: trace.tables,
-		calls: trace.repositoryCalls.map((call) => ({
-			...call,
-			tables: reachableTables({ file: call.repository, name: call.name }),
-		})),
-	};
 }
 
 function readCron(expression: string) {
@@ -627,7 +602,6 @@ function readCron(expression: string) {
 	return expression;
 }
 
-/** The `//` lines directly above a statement, joined. */
 function lineCommentAbove(file: ParsedFile, start: number) {
 	const lines: string[] = [];
 	let boundary = start;
@@ -647,7 +621,6 @@ function lineCommentAbove(file: ParsedFile, start: number) {
 	return lines.length > 0 ? lines.join(" ") : null;
 }
 
-/** The `//` comment at the top of a file, before its imports. */
 function fileComment(file: ParsedFile) {
 	const firstStatement = file.program.body[0];
 	const lines = file.comments
@@ -729,7 +702,6 @@ function callsIn(file: ParsedFile, name: string) {
 	});
 }
 
-/** The exported functions of a file that call `callee`. */
 function exportedFunctionsCalling(file: ParsedFile, callee: string) {
 	return file.program.body.flatMap((statement) => {
 		if (statement.type !== "ExportNamedDeclaration") return [];
@@ -830,7 +802,6 @@ function switchReturns(filePath: string, functionName: string) {
 	return returns;
 }
 
-/** The string values of a top-level object literal constant, by key. */
 function objectLiteralValues(filePath: string, constName: string) {
 	const file = parseFile(filePath);
 	const statement = file.program.body.find(

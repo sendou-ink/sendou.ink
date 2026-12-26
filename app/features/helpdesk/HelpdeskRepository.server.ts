@@ -10,6 +10,7 @@ import * as ChatRepository from "~/features/chat/ChatRepository.server";
 import * as ImageRepository from "~/features/img-upload/ImageRepository.server";
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
 import { databaseTimestampNow, dateToDatabaseTimestamp } from "~/utils/dates";
+import { LimitReachedError } from "~/utils/errors";
 import {
 	commonUserJsonObject,
 	commonUserSelect,
@@ -21,6 +22,7 @@ import * as HelpdeskCategory from "./core/HelpdeskCategory";
 import * as HelpdeskPost from "./core/HelpdeskPost";
 import {
 	HELPDESK_CHAT_ROOM_EXPIRES_AT,
+	HELPDESK_POST,
 	type HelpdeskCategory as HelpdeskCategoryName,
 	type HelpdeskOutcome,
 	type HelpdeskPostStatus,
@@ -235,7 +237,6 @@ export async function findResolvedPageOf({
 	return Math.floor(listedBefore / INBOX_RESOLVED_PAGE_SIZE) + 1;
 }
 
-/** How many posts a helpdesk's inbox has in each status, of one category when `category` is given. */
 export function countAllForInboxByStatus(
 	filter: InboxFilter,
 ): Promise<Record<HelpdeskPostStatus, number>> {
@@ -332,14 +333,17 @@ export function findAllByTournamentIdForRequester({
 }
 
 /** How many unresolved posts the user has on one helpdesk: the site's when `tournamentId` is `null`. */
-export async function countOpenByAuthorId({
-	authorId,
-	tournamentId,
-}: {
-	authorId: number;
-	tournamentId: number | null;
-}) {
-	const row = await db
+export async function countOpenByAuthorId(
+	{
+		authorId,
+		tournamentId,
+	}: {
+		authorId: number;
+		tournamentId: number | null;
+	},
+	trx?: Transaction<DB>,
+) {
+	const row = await (trx ?? db)
 		.selectFrom("HelpdeskPost")
 		.select((eb) => eb.fn.countAll<number>().as("count"))
 		.where("HelpdeskPost.authorId", "=", authorId)
@@ -351,8 +355,11 @@ export async function countOpenByAuthorId({
 }
 
 /** How many posts the user filed in the last 24 hours on every helpdesk, resolved ones included. */
-export async function countRecentByAuthorId(authorId: number) {
-	const row = await db
+export async function countRecentByAuthorId(
+	authorId: number,
+	trx?: Transaction<DB>,
+) {
+	const row = await (trx ?? db)
 		.selectFrom("HelpdeskPost")
 		.select((eb) => eb.fn.countAll<number>().as("count"))
 		.where("HelpdeskPost.authorId", "=", authorId)
@@ -409,15 +416,31 @@ export async function findAllByChatRoomIds(
 /**
  * Files a new post together with its thread, which opens with a "created" line, and its images
  * (`imageUrls`, file names of uploaded images), which stay unvalidated and out of the validation queue.
+ * With `enforceLimits` throws `LimitReachedError` (and files nothing) if the author has as many posts as they may.
  */
 export async function insert({
 	imageUrls = [],
+	enforceLimits = false,
 	...args
 }: Omit<TablesInsertable["HelpdeskPost"], "fields" | "chatRoomId"> & {
 	fields: Tables["HelpdeskPost"]["fields"];
 	imageUrls?: string[];
+	enforceLimits?: boolean;
 }) {
 	const inserted = await db.transaction().execute(async (trx) => {
+		if (enforceLimits) {
+			const blockReason = HelpdeskPost.newPostBlockReason({
+				openPostCount: await countOpenByAuthorId(
+					{ authorId: args.authorId, tournamentId: args.tournamentId ?? null },
+					trx,
+				),
+				recentPostCount: await countRecentByAuthorId(args.authorId, trx),
+			});
+			if (blockReason) {
+				throw new LimitReachedError("Max amount of helpdesk posts reached");
+			}
+		}
+
 		const room = await ChatRepository.insertRoom(
 			{ type: "HELPDESK_POST", expiresAt: HELPDESK_CHAT_ROOM_EXPIRES_AT },
 			trx,
@@ -458,16 +481,26 @@ export async function insert({
 
 /**
  * Attaches images to an already filed post (`imageUrls`, file names of uploaded images), which like the
- * ones it was filed with stay unvalidated and out of the validation queue.
+ * ones it was filed with stay unvalidated and out of the validation queue. Throws `LimitReachedError` (and
+ * attaches nothing) if the post would have more images than it may.
  */
 export function insertImages(args: {
 	postId: number;
 	submitterUserId: number;
 	imageUrls: string[];
 }) {
-	return db
-		.transaction()
-		.execute((trx) => insertImagesInTransaction(args, trx));
+	return db.transaction().execute(async (trx) => {
+		const { count } = await trx
+			.selectFrom("HelpdeskPostImage")
+			.select((eb) => eb.fn.countAll<number>().as("count"))
+			.where("HelpdeskPostImage.postId", "=", args.postId)
+			.executeTakeFirstOrThrow();
+		if (count + args.imageUrls.length > HELPDESK_POST.IMAGES_MAX_COUNT) {
+			throw new LimitReachedError("Max amount of helpdesk post images reached");
+		}
+
+		await insertImagesInTransaction(args, trx);
+	});
 }
 
 /** Gives the post its internal notes room unless it has one, returning the post's notes room id. */
@@ -518,7 +551,6 @@ export async function resolve({
 	return result.numUpdatedRows > 0n;
 }
 
-/** Resolves every unresolved post of the tournament as the actor, returning the ones it resolved. */
 export function resolveAllByTournamentId(tournamentId: number) {
 	return db
 		.updateTable("HelpdeskPost")
@@ -591,7 +623,6 @@ export async function reopen(id: number) {
 	return result.numUpdatedRows > 0n;
 }
 
-/** Marks the post as escalated to the admin, or takes the mark off. */
 export async function updateIsEscalated({
 	id,
 	isEscalated,

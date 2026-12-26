@@ -1,33 +1,43 @@
-import type * as React from "react";
-import { createMemoryRouter, Outlet, RouterProvider } from "react-router";
+import { query } from "@solidjs/router";
+import { createMemo, type ParentProps } from "solid-js";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { render } from "vitest-browser-react";
-import type { PresenceChoice } from "~/features/presence/presence-types";
+import type { LoggedInUser } from "~/features/auth/core/user";
+import { ChatProvider } from "~/features/chat/ChatProvider";
+import type { ChatRoomListItem } from "~/features/chat/chat-types";
+import {
+	type LazyRouteModule,
+	page as pageRoute,
+} from "~/modules/page-routes/page";
+import { render, renderRoutes } from "~/utils/test-render";
 import { PRESENCE_CHOICE_ROUTE } from "~/utils/urls";
 import { MobileNav } from "./MobileNav";
 
-const loggedInUser = vi.hoisted(() => ({
-	current: null as {
-		id: number;
-		username: string;
-		roles: string[];
-		presenceChoice?: PresenceChoice;
-	} | null,
-}));
+const MENTIONED_ROOM_ID = 5;
+const MENTION_URL = `/match?chat=${MENTIONED_ROOM_ID}`;
+const MENTIONED_USER = {
+	id: 1,
+	username: "Sendou",
+	roles: [],
+} as unknown as LoggedInUser;
 
-vi.mock("~/features/auth/core/user", () => ({
-	useUser: () => loggedInUser.current,
+vi.mock("~/features/events/events-hooks", () => ({
+	useEventsConnection: () => {},
+	useEventsReadyState: () => () => "CONNECTED",
+	useEventsConnected: () => () => true,
+	useServerEventListener: () => {},
+	useEventsTopic: () => {},
+	useEventStreamCatchUp: () => {},
 }));
 
 let cleanupFns: Array<() => void> = [];
+let routeCount = 0;
 
 beforeEach(async () => {
 	await page.viewport(375, 667);
 });
 
 afterEach(() => {
-	loggedInUser.current = null;
 	vi.restoreAllMocks();
 	for (const cleanup of cleanupFns) {
 		cleanup();
@@ -37,7 +47,7 @@ afterEach(() => {
 
 describe("MobileNav", () => {
 	test("does not cover the consent dialog's buttons", async () => {
-		await render(withRouter(<MobileNav sidebarData={undefined} />));
+		await render(() => <MobileNav sidebarData={undefined} />);
 		const bar = mobileNav();
 		await vi.waitFor(() => expect(bar.matches(":popover-open")).toBe(true));
 
@@ -47,7 +57,7 @@ describe("MobileNav", () => {
 	});
 
 	test("a panel keeps covering the whole page under an open keyboard, its content starting where the visible part does", async () => {
-		await render(withRouter(<MobileNav sidebarData={undefined} />));
+		await render(() => <MobileNav sidebarData={undefined} />);
 
 		await page.getByRole("button", { name: "Menu" }).click();
 		const panel = page.getByRole("dialog", { name: "Menu" });
@@ -70,7 +80,7 @@ describe("MobileNav", () => {
 			pageContent.remove();
 			window.scrollTo(0, 0);
 		});
-		await render(withRouter(<MobileNav sidebarData={undefined} />));
+		await render(() => <MobileNav sidebarData={undefined} />);
 
 		await page.getByRole("button", { name: "Menu" }).click();
 		const panel = page.getByRole("dialog", { name: "Menu" });
@@ -86,8 +96,9 @@ describe("MobileNav", () => {
 	});
 
 	test("the chat panel focuses a tapped text field itself, so iOS doesn't scroll the page", async () => {
-		loggedInUser.current = { id: 1, username: "Sendou", roles: [] };
-		await render(withRouter(<MobileNav sidebarData={undefined} />));
+		await render(() => <MobileNav sidebarData={undefined} />, {
+			user: { id: 1, username: "Sendou", roles: [] } as unknown as LoggedInUser,
+		});
 
 		await page.getByRole("button", { name: "Chat" }).click();
 		const panel = page.getByRole("dialog", { name: "Chat" });
@@ -103,16 +114,17 @@ describe("MobileNav", () => {
 	});
 
 	test("the You panel shows the own status on the avatar and saves a picked one", async () => {
-		loggedInUser.current = {
-			id: 1,
-			username: "Sendou",
-			roles: [],
-			presenceChoice: "ONLINE",
-		};
 		const fetchSpy = vi
 			.spyOn(window, "fetch")
 			.mockResolvedValue(new Response(null, { status: 200 }));
-		await render(withRouter(<MobileNav sidebarData={undefined} />));
+		await render(() => <MobileNav sidebarData={undefined} />, {
+			user: {
+				id: 1,
+				username: "Sendou",
+				roles: [],
+				presenceChoice: "ONLINE",
+			} as unknown as LoggedInUser,
+		});
 
 		await page.getByRole("button", { name: "You" }).click();
 		const panel = page.getByRole("dialog", { name: "You" });
@@ -140,31 +152,39 @@ describe("MobileNav", () => {
 	});
 
 	test("a picked page's item shows a spinner and the menu closes once the page is shown", async () => {
+		const suffix = ++routeCount;
 		const { promise: buildsLoaded, resolve: finishLoadingBuilds } =
-			Promise.withResolvers<null>();
-		const router = createMemoryRouter(
-			[
-				{
-					path: "/",
-					element: (
-						<>
-							<MobileNav sidebarData={undefined} />
-							<Outlet />
-						</>
-					),
-					children: [
-						{ index: true, element: null },
-						{
-							path: "builds",
-							loader: () => buildsLoaded,
-							element: <p>Builds page</p>,
-						},
-					],
-				},
-			],
-			{ initialEntries: ["/"] },
+			Promise.withResolvers<string>();
+		const buildsQuery = query(
+			() => buildsLoaded,
+			`mobile-nav-builds-${suffix}`,
 		);
-		await render(<RouterProvider router={router} />);
+		function BuildsPage() {
+			const title = createMemo(() => buildsQuery());
+
+			return <p>{title()}</p>;
+		}
+		await renderRoutes([
+			{
+				path: "/",
+				component: (props: ParentProps) => (
+					<>
+						<MobileNav sidebarData={undefined} />
+						{props.children}
+					</>
+				),
+				children: [
+					{ path: "/" },
+					pageRoute({
+						id: `mobile-nav-builds-${suffix}`,
+						path: "/builds",
+						pattern: "/builds",
+						module: routeModule(BuildsPage),
+						component: BuildsPage,
+					}),
+				],
+			},
+		]);
 
 		await page.getByRole("button", { name: "Menu" }).click();
 		const panel = page.getByRole("dialog", { name: "Menu" });
@@ -174,13 +194,150 @@ describe("MobileNav", () => {
 		await expect.element(buildsLink).toHaveAttribute("aria-busy", "true");
 		await expect.element(panel).toBeVisible();
 
-		finishLoadingBuilds(null);
+		finishLoadingBuilds("Builds page");
 
 		await expect.element(page.getByText("Builds page")).toBeVisible();
 		await expect.element(panel).not.toBeInTheDocument();
 		expect(document.querySelector("[aria-busy]")).toBeNull();
 	});
+
+	test.each([
+		{
+			why: "a document load",
+			isClientNavigation: false,
+			isListed: true,
+		},
+		{
+			why: "a link in the app",
+			isClientNavigation: true,
+			isListed: true,
+		},
+		{
+			why: "a link in the app to a room only its page surfaces",
+			isClientNavigation: true,
+			isListed: false,
+		},
+	])(
+		"opens the chat room of the URL after $why",
+		async ({ isClientNavigation, isListed }) => {
+			mockChatRequests();
+			const initialUrl = window.location.href;
+			cleanupFns.push(() => window.history.replaceState(null, "", initialUrl));
+			window.history.replaceState(
+				null,
+				"",
+				isClientNavigation ? "/" : MENTION_URL,
+			);
+			const room = chatRoomListItem(MENTIONED_ROOM_ID);
+
+			await renderRoutes(
+				[
+					{
+						path: "/",
+						component: (props: ParentProps) => (
+							<ChatProvider
+								user={MENTIONED_USER}
+								roomList={isListed ? [room] : []}
+							>
+								<MobileNav sidebarData={undefined} />
+								{props.children}
+							</ChatProvider>
+						),
+						children: [
+							{
+								path: "/",
+								component: () => <a href={MENTION_URL}>Mention</a>,
+							},
+							pageRoute({
+								id: `mobile-nav-mention-${++routeCount}`,
+								path: "/match",
+								pattern: "/match",
+								module: routeModule(MatchPage),
+								component: MatchPage,
+								chatRooms: async () =>
+									isListed ? [] : [{ room, messages: [], autoOpen: false }],
+							}),
+						],
+					},
+				],
+				{ history: "browser", user: MENTIONED_USER },
+			);
+			if (isClientNavigation) {
+				await page.getByRole("link", { name: "Mention" }).click();
+			}
+
+			await expect.element(page.getByText("Match page")).toBeVisible();
+			await vi.waitFor(() => expect(window.location.search).toBe(""));
+			// the panel closing again would do so right after the navigation
+			await new Promise((resolve) => setTimeout(resolve, 100));
+			await expect
+				.element(page.getByRole("dialog", { name: "Chat" }))
+				.toBeVisible();
+			await expect.element(page.getByRole("log")).toBeInTheDocument();
+		},
+	);
+
+	test("the menu closes on a press of the link to the page already open", async () => {
+		const testPageUrl = window.location.href;
+		cleanupFns.push(() => window.history.replaceState(null, "", testPageUrl));
+		window.history.replaceState(null, "", "/builds");
+		await renderRoutes(
+			[
+				{
+					path: "/builds",
+					component: () => <MobileNav sidebarData={undefined} />,
+				},
+			],
+			{ history: "browser" },
+		);
+
+		await page.getByRole("button", { name: "Menu" }).click();
+		const panel = page.getByRole("dialog", { name: "Menu" });
+		await panel.getByRole("link", { name: "Builds" }).click();
+
+		await expect.element(panel).not.toBeInTheDocument();
+	});
 });
+
+function MatchPage() {
+	return <p>Match page</p>;
+}
+
+function mockChatRequests() {
+	vi.spyOn(window, "fetch").mockImplementation(
+		async () => new Response(JSON.stringify({ messages: [], rooms: [] })),
+	);
+}
+
+function chatRoomListItem(roomId: number): ChatRoomListItem {
+	return {
+		id: roomId,
+		type: "SQ_GROUP",
+		titleParams: {},
+		url: "/match",
+		imageUrl: null,
+		participantUserIds: [MENTIONED_USER.id],
+		participants: [],
+		noteSentimentByUserId: {},
+		labelByUserId: {},
+		expiresAt: Math.floor(Date.now() / 1000) + 3600,
+		inactive: false,
+		canPost: true,
+		unreadCount: 0,
+		latestMessageId: null,
+		latestMessageAt: null,
+		voiceJoinable: false,
+	};
+}
+
+function routeModule(component: () => unknown): LazyRouteModule {
+	const module = { default: component } as Awaited<ReturnType<LazyRouteModule>>;
+
+	return Object.assign(async () => module, {
+		preload: async () => module,
+		peek: () => module,
+	});
+}
 
 function simulateOpenKeyboard({
 	offsetTop,
@@ -199,13 +356,6 @@ function simulateOpenKeyboard({
 		root.style.removeProperty("--visual-viewport-offset-top");
 		root.style.removeProperty("--visual-viewport-height");
 	});
-}
-
-function withRouter(element: React.ReactElement) {
-	const router = createMemoryRouter([{ path: "*", element }], {
-		initialEntries: ["/"],
-	});
-	return <RouterProvider router={router} />;
 }
 
 function mobileNav() {

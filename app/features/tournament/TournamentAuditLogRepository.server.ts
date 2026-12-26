@@ -182,7 +182,6 @@ export async function countByTournamentId(filters: LogFilters) {
 	return result.count;
 }
 
-/** Deletes audit log events older than three months. */
 export function deleteOld() {
 	return db
 		.deleteFrom("TournamentAuditLog")

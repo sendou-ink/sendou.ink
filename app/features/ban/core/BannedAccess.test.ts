@@ -25,11 +25,6 @@ describe("BannedAccess.isOpenPath", () => {
 		{ why: "front page", pathname: "/", expected: false },
 		{ why: "tournament helpdesk", pathname: "/to/1/helpdesk", expected: false },
 		{ why: "lookalike path", pathname: "/helpdesks", expected: false },
-		{
-			why: "custom chat images",
-			pathname: "/api/chat/custom-images",
-			expected: false,
-		},
 	])("$why: $pathname → $expected", ({ pathname, expected }) => {
 		expect(
 			BannedAccess.isOpenPath(pathname, { isHelpdeskRevoked: false }),

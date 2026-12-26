@@ -1,18 +1,17 @@
 const EASE_IN_OUT = "0.42,0,0.58,1;0.42,0,0.58,1;0.42,0,0.58,1";
 
-/** Indeterminate loading indicator drawn in `currentColor`, sized by `className`. */
-export function Spinner({ className }: { className?: string }) {
+export function Spinner(props: { class?: string }) {
 	return (
 		<svg
 			xmlns="http://www.w3.org/2000/svg"
 			viewBox="0 0 24 24"
 			fill="none"
 			stroke="currentColor"
-			strokeWidth={3}
-			strokeLinecap="round"
-			strokeLinejoin="round"
-			className={className}
-			aria-hidden
+			stroke-width={3}
+			stroke-linecap="round"
+			stroke-linejoin="round"
+			class={props.class}
+			aria-hidden="true"
 		>
 			<g>
 				<circle cx="12" cy="12" r="9.5">

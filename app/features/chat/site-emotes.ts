@@ -13,7 +13,6 @@ const NAV_ICON_LABEL_KEYS: Partial<Record<NavIcon, string>> = {
 	badges: "common:chat.link.badges",
 };
 
-/** A site emote's name in the viewer's language: the weapon's, ability's, mode's or page's. */
 export function siteEmoteName(emote: Emotes.SiteEmote, t: SiteEmoteT) {
 	switch (emote.type) {
 		case "weapon":
@@ -33,12 +32,10 @@ export function siteEmoteName(emote: Emotes.SiteEmote, t: SiteEmoteT) {
 	}
 }
 
-/** The shortcode a site emote is typed and shown as, from its name in the viewer's language. */
 export function siteEmoteShortcode(emote: Emotes.SiteEmote, t: SiteEmoteT) {
 	return Shortcodes.fromName(siteEmoteName(emote, t));
 }
 
-/** Every site emote as a picker entry. */
 export function siteEmoteEntries(t: SiteEmoteT): Shortcodes.Entry[] {
 	return Emotes.SITE_EMOTES.map((emote) => ({
 		kind: "emote",

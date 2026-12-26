@@ -1,4 +1,4 @@
-import { useTranslation } from "react-i18next";
+import { For } from "solid-js";
 import { Image } from "~/components/Image";
 import { LocaleTimeRange } from "~/components/LocaleTimeRange";
 import {
@@ -12,103 +12,97 @@ import {
 	topSearchPage,
 	topSearchPlayerPage,
 } from "~/features/top-search/top-search-urls";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { modeImageUrl } from "~/utils/urls";
 import { monthYearToSpan } from "../top-search-utils";
 import type * as XRankPlacementRepository from "../XRankPlacementRepository.server";
 import { DivisionImage } from "./DivisionImage";
 import styles from "./Placements.module.css";
 
-/** One month's leaderboard: rank, weapon, name and power, each row linking to the player's placements. */
-export function LeaderboardPlacementsTable({
-	placements,
-}: {
+export function LeaderboardPlacementsTable(props: {
 	placements: Array<XRankPlacementRepository.FindMonthPlacement>;
 }) {
 	return (
 		<RankTable>
-			{placements.map((placement, i) => (
-				<RankTableRow
-					to={topSearchPlayerPage(placement.playerId)}
-					key={placement.id}
-					testId={`placement-row-${i}`}
-				>
-					<RankTableInnerRow>
-						<RankTableRank>{placement.rank}</RankTableRank>
-						<RankTableWeaponImage weaponSplId={placement.weaponSplId} />
-						<div>{placement.name}</div>
-					</RankTableInnerRow>
-					<PlacementPower power={placement.power} />
-				</RankTableRow>
-			))}
+			<For each={props.placements} keyed={(placement) => placement.id}>
+				{(placement, i) => (
+					<RankTableRow
+						to={topSearchPlayerPage(placement().playerId)}
+						testId={`placement-row-${i()}`}
+					>
+						<RankTableInnerRow>
+							<RankTableRank>{placement().rank}</RankTableRank>
+							<RankTableWeaponImage weaponSplId={placement().weaponSplId} />
+							<div>{placement().name}</div>
+						</RankTableInnerRow>
+						<PlacementPower power={placement().power} />
+					</RankTableRow>
+				)}
+			</For>
 		</RankTable>
 	);
 }
 
-/** One player's placements: division, mode and season of each, each row linking to its leaderboard. */
-export function PlayerPlacementsTable({
-	placements,
-}: {
+export function PlayerPlacementsTable(props: {
 	placements: Array<XRankPlacementRepository.FindPlacement>;
 }) {
 	const { t } = useTranslation(["game-misc", "common"]);
 
 	return (
 		<RankTable>
-			{placements.map((placement, i) => (
-				<RankTableRow
-					to={topSearchPage(placement)}
-					key={placement.id}
-					testId={`placement-row-${i}`}
-				>
-					<RankTableInnerRow>
-						<RankTableRank>{placement.rank}</RankTableRank>
-						<div className={styles.tableMode}>
-							<DivisionImage
-								region={placement.region}
-								alt={t(`common:divisions.${placement.region}`)}
-								size={24}
+			<For each={props.placements} keyed={(placement) => placement.id}>
+				{(placement, i) => (
+					<RankTableRow
+						to={topSearchPage(placement())}
+						testId={`placement-row-${i()}`}
+					>
+						<RankTableInnerRow>
+							<RankTableRank>{placement().rank}</RankTableRank>
+							<div class={styles.tableMode}>
+								<DivisionImage
+									region={placement().region}
+									alt={t(`common:divisions.${placement().region}`)}
+									size={24}
+								/>
+							</div>
+							<div class={styles.tableMode}>
+								<Image
+									alt={t(`game-misc:MODE_LONG_${placement().mode}`)}
+									path={modeImageUrl(placement().mode)}
+									width={24}
+									height={24}
+								/>
+							</div>
+							<RankTableWeaponImage weaponSplId={placement().weaponSplId} />
+							<PlacementSeasonSpan
+								placement={placement()}
+								class={styles.time}
 							/>
-						</div>
-						<div className={styles.tableMode}>
-							<Image
-								alt={t(`game-misc:MODE_LONG_${placement.mode}`)}
-								path={modeImageUrl(placement.mode)}
-								width={24}
-								height={24}
-							/>
-						</div>
-						<RankTableWeaponImage weaponSplId={placement.weaponSplId} />
-						<PlacementSeasonSpan
-							placement={placement}
-							className={styles.time}
-						/>
-					</RankTableInnerRow>
-					<PlacementPower power={placement.power} />
-				</RankTableRow>
-			))}
+						</RankTableInnerRow>
+						<PlacementPower power={placement().power} />
+					</RankTableRow>
+				)}
+			</For>
 		</RankTable>
 	);
 }
 
-function PlacementPower({ power }: { power: number }) {
-	return <div className={styles.power}>{power.toFixed(1)}</div>;
+function PlacementPower(props: { power: number }) {
+	return <div class={styles.power}>{props.power.toFixed(1)}</div>;
 }
 
-function PlacementSeasonSpan({
-	placement,
-	className,
-}: {
+function PlacementSeasonSpan(props: {
 	placement: XRankPlacementRepository.FindPlacement;
-	className: string;
+	class: string;
 }) {
-	const span = monthYearToSpan(placement);
+	const span = () => monthYearToSpan(props.placement);
 
 	return (
 		<LocaleTimeRange
-			from={span.from}
-			to={span.to}
+			from={span().from}
+			to={span().to}
 			options={{ month: "numeric", year: "numeric" }}
-			className={className}
+			class={props.class}
 			wallClock
 		/>
 	);

@@ -53,7 +53,6 @@ export async function storeAvatarWithAccessory({
 	return fileName;
 }
 
-/** Deletes stored avatars with an accessory, with their small copies. */
 export function deleteAvatarsWithAccessory(fileNames: string[]) {
 	return deleteFromS3(
 		fileNames.flatMap((fileName) => [fileName, smallImageFileName(fileName)]),

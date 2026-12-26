@@ -6,10 +6,10 @@ interface ItemDragPreviewProps {
 	item: TierListItem;
 }
 
-export function ItemDragPreview({ item }: ItemDragPreviewProps) {
+export function ItemDragPreview(props: ItemDragPreviewProps) {
 	return (
-		<div className={styles.preview}>
-			<TierListItemImage item={item} />
+		<div class={styles.preview}>
+			<TierListItemImage item={props.item} />
 		</div>
 	);
 }

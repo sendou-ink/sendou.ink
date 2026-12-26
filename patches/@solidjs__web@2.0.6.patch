@@ -1,0 +1,402 @@
+diff --git a/dist/server.dev.js b/dist/server.dev.js
+index bc7d00093eafa239202fba3c0ce0a6f71d00f1a0..d87067b610488abd24a9e180b175a6edb58e5a4d 100644
+--- a/dist/server.dev.js
++++ b/dist/server.dev.js
+@@ -907,6 +907,9 @@ function respond(value, init = {}) {
+       controller.enqueue(new TextEncoder().encode(JSON.stringify(value)));
+       controller.close();
+     }
++  }, {
++    // only when read: scripted calls and renders take the value
++    highWaterMark: 0
+   }), {
+     ...responseInit,
+     headers
+diff --git a/dist/server.js b/dist/server.js
+index 5bb2451adf1e01dafc70dd2e93cf2e62bf1c0de8..fc4fb348febfa855fbaf3743e84a2e5a06d46b5f 100644
+--- a/dist/server.js
++++ b/dist/server.js
+@@ -811,6 +811,9 @@ function respond(value, init = {}) {
+       controller.enqueue(new TextEncoder().encode(JSON.stringify(value)));
+       controller.close();
+     }
++  }, {
++    // only when read: scripted calls and renders take the value
++    highWaterMark: 0
+   }), {
+     ...responseInit,
+     headers
+@@ -1508,7 +1511,7 @@ function renderShellHead(registry, nonce, isPendingFragment, traceMetas = "") {
+     for (let i = 0; i < winner.tags.length; i++) {
+       const t = winner.tags[i];
+       const markup = renderHeadTagMarkup(t.tag, t.props, identity, nonce);
+-      if (identity === "charset" || identity === "base") prelude += markup;else if (t.tag === "link" || t.tag === "style") links += markup;else if (t.tag === "meta") metas += markup;else if (t.tag === "script") scripts += markup;else others += markup;
++      if (identity === "charset" || identity === "base" || t.tag === "meta") prelude += markup;else if (t.tag === "link" || t.tag === "style") links += markup;else if (t.tag === "meta") metas += markup;else if (t.tag === "script") scripts += markup;else others += markup;
+     }
+   }
+   return {
+@@ -2102,7 +2105,7 @@ function renderToStream(code, options = {}) {
+     shell(shellHtml, meta) {
+       heldTail = documentTail(shellHtml);
+       if (heldTail) shellHtml = shellHtml.slice(0, -heldTail.length);
+-      buffer.write(withShellEnd(assembleDocument(shellHtml, meta.preloads, meta.preloadLinks, meta.inlineStyles, meta.tasks.length ? meta.tasks : "", nonce, meta.head, onHead, tracking.lowModules), context, renderId, nonce, noScripts, heldTail));
++      buffer.write(assembleDocument(shellHtml, meta.preloads, meta.preloadLinks, meta.inlineStyles, meta.tasks.length ? meta.tasks : "", nonce, meta.head, onHead, tracking.lowModules, { ...options.document, bodyEnd: shellEndMarker(context, renderId, nonce, noScripts) }));
+     },
+     ...options.sink
+   };
+@@ -2253,6 +2256,10 @@ function renderToStream(code, options = {}) {
+   let context;
+   let writable;
+   let tmp = "";
++  let tmpParts = null;
++  const takeTmp = () => tmpParts ? tmpParts.join("") : tmp;
++  // copied: the held tail is still written to the buffer after the result is taken
++  const takeResult = (tail = "") => tmpParts ? new DocumentParts([...tmpParts, tail]) : tmp + tail;
+   let tasks = "";
+   let firstFlushed = false;
+   let completed = false;
+@@ -2314,7 +2321,11 @@ function renderToStream(code, options = {}) {
+   }
+   let buffer = {
+     write(payload) {
+-      tmp += payload;
++      if (tmpParts) {
++        if (Array.isArray(payload)) tmpParts.push(...payload);else tmpParts.push(payload);
++      } else if (Array.isArray(payload)) {
++        tmpParts = tmp ? [tmp, ...payload] : payload;
++      } else tmp += payload;
+     }
+   };
+   const tracking = createAssetTracking(options.lowPriorityPreloads);
+@@ -2610,28 +2621,36 @@ function renderToStream(code, options = {}) {
+   function resolveRootHoles() {
+     if (!rootHoles) return true;
+     const pending = [];
+-    for (const {
++    // resolved first: an error boundary can edit the html meanwhile
++    const resolved = rootHoles.map(({
+       id,
+       fn
+-    } of rootHoles) {
+-      const marker = `<!--rh${id}-->`;
+-      const res = resolveSSRNode(fn);
+-      if (!res.h.length) {
+-        html = html.replace(marker, () => res.t[0]);
+-      } else {
+-        let out = res.t[0];
+-        for (let j = 0; j < res.h.length; j++) {
+-          const newId = nextHoleId++;
+-          pending.push({
+-            id: newId,
+-            fn: res.h[j]
+-          });
+-          out += `<!--rh${newId}-->` + res.t[j + 1];
+-        }
+-        html = html.replace(marker, () => out);
+-        for (const p of res.p) blockingPromises.add(p);
++    }) => ({
++      marker: `<!--rh${id}-->`,
++      res: resolveSSRNode(fn)
++    }));
++    const parts = [];
++    let pos = 0;
++    for (const {
++      marker,
++      res
++    } of resolved) {
++      const at = html.indexOf(marker, pos);
++      if (at === -1) continue;
++      parts.push(html.slice(pos, at), res.t[0]);
++      pos = at + marker.length;
++      for (let j = 0; j < res.h.length; j++) {
++        const newId = nextHoleId++;
++        pending.push({
++          id: newId,
++          fn: res.h[j]
++        });
++        parts.push(`<!--rh${newId}-->`, res.t[j + 1]);
+       }
++      for (const p of res.p) blockingPromises.add(p);
+     }
++    parts.push(html.slice(pos));
++    html = parts.join("");
+     if (parkedInlines) {
+       for (const [key, {
+         value,
+@@ -2769,7 +2788,7 @@ function renderToStream(code, options = {}) {
+               resolve();
+             });
+           });
+-          buffer.write(tmp);
++          buffer.write(takeTmp());
+           buffer.flush();
+           firstFlushed = true;
+           if (completed) {
+@@ -2794,7 +2813,7 @@ function renderToStream(code, options = {}) {
+         function complete() {
+           freezeHead();
+           dispose();
+-          resolve(tmp + heldTail);
++          resolve(takeResult(heldTail));
+         }
+         if (onCompleteAll) {
+           let ogComplete = onCompleteAll;
+@@ -2803,7 +2822,7 @@ function renderToStream(code, options = {}) {
+             complete();
+           };
+         } else onCompleteAll = complete;
+-        onFailure(() => cancelled ? reject(signal.reason) : resolve(tmp));
++        onFailure(() => cancelled ? reject(signal.reason) : resolve(takeResult()));
+         function flush() {
+           allSettled(blockingPromises).then(awaited => {
+             scheduleFlush(() => {
+@@ -2847,7 +2866,7 @@ function renderToStream(code, options = {}) {
+             if (claim()) return abandon();
+             const sink = guardSink(w);
+             buffer = writable = coalesceWrites(sink.write, sink.end);
+-            buffer.write(tmp);
++            buffer.write(takeTmp());
+             buffer.flush();
+             firstFlushed = true;
+             if (completed) {
+@@ -4264,21 +4283,66 @@ function withShellEnd(html, context, renderId, nonce, noScripts, tail) {
+   const at = tail ? -1 : html.indexOf("</body>", html.length - 512);
+   return at < 0 ? html + marker : html.slice(0, at) + marker + html.slice(at);
+ }
+-function assembleDocument(html, emittedAssets, preloadLinks, inlineStyles, scripts, nonce, headTags, onHead, lowModules) {
++function shellEndMarker(context, renderId, nonce, noScripts) {
++  if (noScripts || !context || !context.bootstrap) return "";
++  const id = JSON.stringify(renderId).replace(/</g, "\\u003C");
++  return `<script${nonceAttr(nonce, "script")}>_$HY.s[${id}]=1,_$HY.sw&&_$HY.sw(${id})</script>`;
++}
++class DocumentParts {
++  constructor(parts) {
++    this.parts = parts;
++  }
++}
++function documentPartsStream(parts) {
++  return new ReadableStream({
++    start(controller) {
++      const encoder = new TextEncoder();
++      for (let i = 0; i < parts.length; i++) if (parts[i]) controller.enqueue(encoder.encode(parts[i]));
++      controller.close();
++    }
++  });
++}
++function composeDocument(html, prefix, inserts, scriptTag, bodyEnd, asParts) {
++  if (bodyEnd) {
++    // the data goes after the page: ahead of the stylesheets it would hold the first paint back
++    const at = html.indexOf("</body>", html.length - 512);
++    inserts.push([at === -1 ? html.length : at, scriptTag + bodyEnd]);
++  } else if (scriptTag) {
++    const xs = html.indexOf("<!--xs-->");
++    inserts.push([xs === -1 ? html.length : xs, scriptTag]);
++  }
++  if (!prefix && !inserts.length) return html;
++  inserts.sort((a, b) => a[0] - b[0]);
++  const parts = [prefix];
++  let pos = 0;
++  for (const [at, text] of inserts) {
++    parts.push(html.slice(pos, at), text);
++    pos = at;
++  }
++  parts.push(html.slice(pos));
++  return asParts ? parts : parts.join("");
++}
++function assembleDocument(html, emittedAssets, preloadLinks, inlineStyles, scripts, nonce, headTags, onHead, lowModules, extras) {
++  const prefix = extras && extras.prefix || "";
++  const headEnd = extras && extras.headEnd || "";
++  const bodyEnd = extras && extras.bodyEnd || "";
+   const scriptTag = scripts ? `<script${nonceAttr(nonce, "script")}>${scripts}</script>` : "";
+   const title = headTags ? headTags.title : null;
+   let headTagsHtml = headTags ? headTags.html : "";
+   const headPrelude = headTags ? headTags.prelude : "";
++  const inserts = [];
+   if (!onHead && title == null && !headTagsHtml && !headPrelude && !(emittedAssets && emittedAssets.size) && !preloadLinks && !(inlineStyles && inlineStyles.size)) {
+-    if (!scriptTag) return html;
+-    const xs = html.indexOf("<!--xs-->");
+-    return xs === -1 ? html + scriptTag : html.slice(0, xs) + scriptTag + html.slice(xs);
++    if (headEnd) {
++      const at = html.indexOf("</head>");
++      if (at !== -1) inserts.push([at, headEnd]);
++    }
++    return composeDocument(html, prefix, inserts, scriptTag, bodyEnd, extras && extras.parts);
+   }
+   if (headPrelude) {
+     const open = html.match(/<head(?:\s[^>]*)?>/);
+     if (open) {
+       const at = open.index + open[0].length;
+-      html = html.slice(0, at) + headPrelude + html.slice(at);
++      inserts.push([at, headPrelude]);
+     }
+   }
+   let headIdx = html.indexOf("</head>");
+@@ -4287,9 +4351,7 @@ function assembleDocument(html, emittedAssets, preloadLinks, inlineStyles, scrip
+       const titleHtml = title != null ? `<title data-dh="title">${escape(title)}</title>` : "";
+       onHead(headPrelude + headTagsHtml + titleHtml + renderHeadAssets(emittedAssets, preloadLinks, inlineStyles, nonce, lowModules));
+     }
+-    if (!scriptTag) return html;
+-    const xs = html.indexOf("<!--xs-->");
+-    return xs === -1 ? html + scriptTag : html.slice(0, xs) + scriptTag + html.slice(xs);
++    return composeDocument(html, prefix, inserts, scriptTag, bodyEnd, extras && extras.parts);
+   }
+   if (title != null) {
+     const winner = escape(title);
+@@ -4301,23 +4363,26 @@ function assembleDocument(html, emittedAssets, preloadLinks, inlineStyles, scrip
+       const stash = m[2].replace(/"/g, "&quot;");
+       html = html.slice(0, at) + `<title${m[1] || ""} data-dh="title" data-dhf="${stash}">${winner}</title>` + html.slice(at + m[0].length);
+       headIdx = html.indexOf("</head>");
++    } else if (open) {
++      inserts.push([from, `<title data-dh="title">${winner}</title>`]);
+     } else {
+       headTagsHtml = `<title data-dh="title">${winner}</title>` + headTagsHtml;
+     }
+   }
+   const head = headTagsHtml + renderHeadAssets(emittedAssets, preloadLinks, inlineStyles, nonce, lowModules);
+-  if (!scriptTag) return html.slice(0, headIdx) + head + html.slice(headIdx);
+-  const xsIdx = html.indexOf("<!--xs-->");
+-  if (xsIdx === -1) return html.slice(0, headIdx) + head + html.slice(headIdx) + scriptTag;
+-  return xsIdx < headIdx ? html.slice(0, xsIdx) + scriptTag + html.slice(xsIdx, headIdx) + head + html.slice(headIdx) : html.slice(0, headIdx) + head + html.slice(headIdx, xsIdx) + scriptTag + html.slice(xsIdx);
++  inserts.push([headIdx, head + headEnd]);
++  return composeDocument(html, prefix, inserts, scriptTag, bodyEnd, extras && extras.parts);
+ }
+ function renderHeadAssets(emittedAssets, preloadLinks, inlineStyles, nonce, lowModules) {
+   let head = "";
+   const styleAttr = nonceAttr(nonce, "style");
+   const scriptAttr = nonceAttr(nonce, "script");
++  // stylesheets first: they block the first paint, and a slow connection answers in request order
++  let modulePreloads = "";
+   if (emittedAssets && emittedAssets.size) {
+     for (const url of emittedAssets) {
+-      head += isCssUrl(url) ? `<link rel="stylesheet" href="${url}"${styleAttr}>` : modulePreloadLink(url, scriptAttr, lowModules);
++      if (isCssUrl(url)) head += `<link rel="stylesheet" href="${url}"${styleAttr}>`;
++      else modulePreloads += modulePreloadLink(url, scriptAttr, lowModules);
+     }
+   }
+   if (preloadLinks) {
+@@ -4330,7 +4395,7 @@ function renderHeadAssets(emittedAssets, preloadLinks, inlineStyles, nonce, lowM
+       head += renderInlineStyle(entry, nonce);
+     }
+   }
+-  return head;
++  return head + modulePreloads;
+ }
+ function serializeFragmentAssets(key, boundaryModules, context, name = key) {
+   const map = boundaryModules.get(key);
+@@ -4805,7 +4870,7 @@ function createSSRResponse(result, event, options = {}) {
+     transformChunk
+   } = options;
+   const nonce = normalizeNonce(options.nonce);
+-  if (typeof result === "string") {
++  if (typeof result === "string" || result instanceof DocumentParts) {
+     if (stub) commitResponseStub(stub, {
+       event
+     });
+@@ -4819,7 +4884,7 @@ function createSSRResponse(result, event, options = {}) {
+     if (!head.headers.has("content-type")) {
+       head.headers.set("content-type", "text/html; charset=utf-8");
+     }
+-    return new Response(transformChunk ? transformChunk(result) : result, {
++    return new Response(result instanceof DocumentParts ? documentPartsStream(result.parts) : transformChunk ? transformChunk(result) : result, {
+       status: head.status,
+       statusText: head.statusText,
+       headers: head.headers
+diff --git a/dist/web.dev.js b/dist/web.dev.js
+index 1ab8992dfd3a24abce378b596dee1c13b1b4ea01..0283fed66d92abaef3f5aaff104c461c20700255 100644
+--- a/dist/web.dev.js
++++ b/dist/web.dev.js
+@@ -1557,7 +1557,8 @@ function gateHeadResource(props) {
+ function useHead(tags) {
+   initHeadRegistry();
+   const reg = {
+-    seq: -1,
++    // numbered at creation: a nested page's effect can run before its layout's
++    seq: ++headSeq,
+     tags: null,
+     node: null
+   };
+@@ -1607,7 +1608,6 @@ function useHead(tags) {
+       mountHeadResource(evaluated.resources[i].tag, evaluated.resources[i].props);
+     }
+     reg.tags = evaluated.replaceable;
+-    if (reg.seq < 0) reg.seq = ++headSeq;
+     if (headRegistrations.indexOf(reg) === -1) headRegistrations.push(reg);
+     scheduleHeadApply();
+     return () => {
+@@ -2544,7 +2544,9 @@ function createElement(tagName, is = undefined, xmlns = undefined) {
+   });
+ }
+ function loadClientOnly(fn, setComp, exportName) {
+-  fn().then(m => setComp(() => exportName ? m[exportName] : m.default));
++  fn().then(m => setComp(() => exportName ? m[exportName] : m.default), error => setComp(() => () => {
++    throw error;
++  }));
+ }
+ function clientOnly(fn, options = {},
+ _moduleUrl) {
+diff --git a/dist/web.js b/dist/web.js
+index b6c59b6cfc189afbebe9dfcb59dadb3a97c66068..34d4a794684d5f82d4957f6f1786d5cfcb7c4a62 100644
+--- a/dist/web.js
++++ b/dist/web.js
+@@ -1295,7 +1295,8 @@ function gateHeadResource(props) {
+ function useHead(tags) {
+   initHeadRegistry();
+   const reg = {
+-    seq: -1,
++    // numbered at creation: a nested page's effect can run before its layout's
++    seq: ++headSeq,
+     tags: null,
+     node: null
+   };
+@@ -1344,7 +1345,6 @@ function useHead(tags) {
+       mountHeadResource(evaluated.resources[i].tag, evaluated.resources[i].props);
+     }
+     reg.tags = evaluated.replaceable;
+-    if (reg.seq < 0) reg.seq = ++headSeq;
+     if (headRegistrations.indexOf(reg) === -1) headRegistrations.push(reg);
+     scheduleHeadApply();
+     return () => {
+@@ -2206,7 +2206,9 @@ function createElement(tagName, is = undefined, xmlns = undefined) {
+   });
+ }
+ function loadClientOnly(fn, setComp, exportName) {
+-  fn().then(m => setComp(() => exportName ? m[exportName] : m.default));
++  fn().then(m => setComp(() => exportName ? m[exportName] : m.default), error => setComp(() => () => {
++    throw error;
++  }));
+ }
+ function clientOnly(fn, options = {},
+ _moduleUrl) {
+diff --git a/dist/web.observe.js b/dist/web.observe.js
+index 9a587090e6a1adfa9763a46ee7334e3d064cd534..9b8a512000f3a502a5ee545f8d24e06b819408f8 100644
+--- a/dist/web.observe.js
++++ b/dist/web.observe.js
+@@ -1346,7 +1346,8 @@ function gateHeadResource(props) {
+ function useHead(tags) {
+   initHeadRegistry();
+   const reg = {
+-    seq: -1,
++    // numbered at creation: a nested page's effect can run before its layout's
++    seq: ++headSeq,
+     tags: null,
+     node: null
+   };
+@@ -1395,7 +1396,6 @@ function useHead(tags) {
+       mountHeadResource(evaluated.resources[i].tag, evaluated.resources[i].props);
+     }
+     reg.tags = evaluated.replaceable;
+-    if (reg.seq < 0) reg.seq = ++headSeq;
+     if (headRegistrations.indexOf(reg) === -1) headRegistrations.push(reg);
+     scheduleHeadApply();
+     return () => {
+@@ -2257,7 +2257,9 @@ function createElement(tagName, is = undefined, xmlns = undefined) {
+   });
+ }
+ function loadClientOnly(fn, setComp, exportName) {
+-  fn().then(m => setComp(() => exportName ? m[exportName] : m.default));
++  fn().then(m => setComp(() => exportName ? m[exportName] : m.default), error => setComp(() => () => {
++    throw error;
++  }));
+ }
+ function clientOnly(fn, options = {},
+ _moduleUrl) {

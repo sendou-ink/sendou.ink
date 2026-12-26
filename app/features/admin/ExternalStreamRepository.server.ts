@@ -6,7 +6,6 @@ import { submittedImageUrl } from "~/utils/kysely.server";
 const SIDEBAR_VISIBLE_SECONDS = 6 * 60 * 60;
 const RETENTION_SECONDS = 24 * 60 * 60;
 
-/** Inserts an admin-curated external stream. */
 export function insert(
 	args: Pick<
 		TablesInsertable["ExternalStream"],
@@ -16,19 +15,16 @@ export function insert(
 	return db.insertInto("ExternalStream").values(args).execute();
 }
 
-/** Deletes an external stream by its id. */
 export function deleteById(id: number) {
 	return db.deleteFrom("ExternalStream").where("id", "=", id).execute();
 }
 
-/** All external streams, soonest first. */
 export function findAll() {
 	return externalStreamsQuery()
 		.orderBy("ExternalStream.startsAt", "asc")
 		.execute();
 }
 
-/** Streams started under 6h ago or upcoming. */
 export function findAllForSidebar() {
 	return externalStreamsQuery()
 		.where(
@@ -39,7 +35,6 @@ export function findAllForSidebar() {
 		.execute();
 }
 
-/** Deletes streams that started over 24h ago. */
 export function deleteOld() {
 	return db
 		.deleteFrom("ExternalStream")

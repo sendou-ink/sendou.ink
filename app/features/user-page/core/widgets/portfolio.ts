@@ -1,8 +1,8 @@
 import * as R from "remeda";
 import type * as v from "valibot";
-import { TIMEZONES } from "~/features/lfg/lfg-constants";
 import { USER } from "~/features/user-page/user-page-constants";
 import type { FormObjectSchema } from "~/form/types";
+import { TIMEZONES } from "~/utils/timezones";
 import type { ExtractWidgetSettings, StoredWidget, WidgetId } from "./types";
 import {
 	artSchema,
@@ -308,7 +308,6 @@ export function findWidgetById(widgetId: string) {
 	return allWidgetsFlat().find((w) => w.id === widgetId);
 }
 
-/** How many widgets fit in each slot, supporters get more. */
 export function maxWidgetsPerSlot(isSupporter: boolean) {
 	return isSupporter
 		? {
@@ -443,7 +442,6 @@ const EDITOR_WIDGET_NAME_KEYS = {
 	"game-badges-small": "user:widgets.editorName.game-badges-small",
 } as const;
 
-/** Translation key of a widget's name as the widget editor shows it. */
 export function widgetNameKey(widgetId: WidgetId) {
 	return widgetId in EDITOR_WIDGET_NAME_KEYS
 		? EDITOR_WIDGET_NAME_KEYS[widgetId as keyof typeof EDITOR_WIDGET_NAME_KEYS]

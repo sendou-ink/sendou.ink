@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { UserCard } from "../user/user-card";
 
 /**
  * The chat sidebar and the chats open inside it. The same component renders in the desktop
@@ -44,12 +45,10 @@ export class ChatSidebar {
 		await this.locators.closeButton.click();
 	}
 
-	/** Leaves the open room (or split view) for the room list. */
 	async backToRoomList() {
 		await this.locators.backButton.click();
 	}
 
-	/** Follows the open room's header link to the page the room belongs to. */
 	async followRoomLink() {
 		await this.locators.headerLink.click();
 	}
@@ -77,7 +76,6 @@ export class ChatSidebar {
 	}
 }
 
-/** The messages and composer of one open chat. */
 class ChatRoom {
 	private readonly root: Locator;
 	readonly locators;
@@ -103,6 +101,13 @@ class ChatRoom {
 		return this.locators.messages.filter({ hasText: text });
 	}
 
+	openAuthorCard(text: string) {
+		return UserCard.open(
+			this.root.page(),
+			this.message(text).getByRole("button").first(),
+		);
+	}
+
 	/** The role badge (e.g. "TO") a non-participant author's message is marked with. */
 	authorLabel(label: string) {
 		return this.root.locator("[class*='avatarBadge']", { hasText: label });
@@ -113,7 +118,6 @@ class ChatRoom {
 		await this.locators.composer.press("Enter");
 	}
 
-	/** A sticker shown in a message, by its name. */
 	sticker(name: string) {
 		return this.locators.stickers.getByAltText(name, { exact: true });
 	}
@@ -126,7 +130,6 @@ class ChatRoom {
 		await this.locators.sendButton.click();
 	}
 
-	/** A custom or site emote shown in a message, by its shortcode. */
 	emote(shortcode: string) {
 		return this.locators.messages.getByAltText(`:${shortcode}:`, {
 			exact: true,

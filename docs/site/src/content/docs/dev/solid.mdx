@@ -1,0 +1,179 @@
+---
+title: "Solid"
+description: "Writing UI on Solid 2.0, and loading and changing data with queries and mutations."
+---
+
+The UI runs on Solid 2.0: `solid-js`, `@solidjs/web` (DOM, SSR, server functions) and `@solidjs/router`. `@solidjs/vite-plugin` in start mode renders on the server and serves the app, there is no SolidStart.
+
+Solid 2.0 is not React and it is not Solid 1.x, and code pattern-matched from either is the most common source of bugs. Before writing Solid code read `node_modules/solid-js/CHEATSHEET.md` and `node_modules/solid-js/skills/solid-2.0/SKILL.md`. They are short and authoritative: `createResource`, `onMount`, `Suspense`, `<Index>`, `mergeProps`, `splitProps`, `classList`, `batch`, one-argument `createEffect` and path-style store setters don't exist in 2.0.
+
+## Diagnostics
+
+Dev builds print reactivity defects and hydration problems to the console as `[CODE] message` (`STRICT_READ_UNTRACKED`, `UNSTABLE_LIST_IDENTITY`, `SERVER_WRITE`, "Hydration key miss"…). Each one is a bug: fix the cause, the code's section in `node_modules/solid-js/skills/reactivity-diagnostics/SKILL.md` explains it. Never silence one with `untrack`, the value still goes stale and the warning was the only sign of it. Browser tests fail on any diagnostic printed while they run (`app/browser-test-setup.ts`). Check the console of the pages you touched on the dev server too.
+
+## Components
+
+- **Props are never destructured.** Write `function C(props: Props)` and read `props.x` where it is used. A default goes where the prop is read (`props.size ?? "medium"`), the rest of the props come from `omit(props, "class", "children")`. Avoid `merge({ size: "medium" }, props)` for defaults: a caller passing `size={undefined}` overrides the default.
+- **A component body runs once.** Nothing reactive is read at its top: `const x = props.a + 1` becomes `const x = () => props.a + 1`, or a `createMemo` when the derivation is expensive or shared. Props, signals, stores and query data are read in JSX, memos, effect computes and handlers.
+- **No early returns that depend on props, state or data.** `if (!user()) return null` would freeze the first branch. Use `<Show>`, `<Switch>`/`<Match>` or a ternary in the JSX, and `<Show when={x()}>{(x) => …}</Show>` when the branch needs the narrowed value.
+- **Pass values to JSX props, not accessors**: `<Counter value={count()} />`.
+- **An inline conditional as a component prop with a dynamic branch** (`team={isAlpha() ? props.alpha : props.bravo}`, a `t()` call or JSX in a branch, `a() && b()`) compiles to a getter that creates a memo on every read. In hot lists, and for props read in several places, hoist it into a function (`const team = () => …`) and pass `team={team()}`. Where server and client read it in different places it shifts hydration ids. A conditional whose branches are literals or plain variables (`theme={dark() ? "dark" : "light"}`), a `??`, a comparison and an object or array literal create no memo, and neither does any attribute of a native element.
+- **Read a JSX-valued prop once.** Every read of `props.icon` creates new elements, so `props.icon ? <span>{props.icon}</span> : null` makes an orphan that steals a hydration key. Resolve it with `const icon = children(() => props.icon)` and read `icon()`. The same goes for `typeof props.children === "function"` checks.
+- **Context**: `<Ctx value={v}>` is the provider. `createContext<T>()` without a default throws when no provider is mounted, use `createContext<T | null>(null)` when the provider is optional. Values that change go through context as accessors or stores, never snapshots.
+- **No `cloneElement` or `Children`**: use context, a render prop or `children()`. An overlay hands its trigger the attributes it needs through `TriggerContext` (see [overlays.md](/dev/overlays/#triggers)).
+- **Refs**: `let el!: HTMLDivElement` with `ref={el}`, or `ref={(el) => …}` for DOM wiring. A component forwarding a ref takes a `ref` prop. Mutable instance values are plain `let`s.
+- **Lazy components**: `lazy(() => import("./X"), { export: "X" })` for a named export. The `.then((m) => ({ default: m.X }))` form breaks the hydration of a server-rendered lazy component.
+- **Browser-only components** (a canvas, an editor): `clientOnly(() => import("./X"), { export: "X" })` of `@solidjs/web`, with what the server renders as its `fallback` prop (`routes/plans.tsx`). Its chunks are preloaded from the document, where a `lazy()` behind `useHydrated()` only starts loading them after the hydration.
+- **Portals**: `<Portal>` throws on the server. Render it only after hydration (`<Show when={hydrated()}>`) or from client-only state.
+
+### JSX
+
+- `class`, `for` and lowercase HTML attribute names (`tabindex`, `autocomplete`, `readonly`, `maxlength`, `popovertarget`, `commandfor`…). SVG attributes are kebab-case (`stroke-width`), `viewBox` keeps its case. Our own components take `class` too, never `className`.
+- `class` takes a string, an array and an object, so conditional classes are written `class={[styles.row, isActive() && styles.active, { [styles.wide]: wide() }]}`. When every entry can be falsy give the element a base class: the server renders `class=""` where the client renders none.
+- `style` takes kebab-case keys and explicit units: `style={{ "background-color": c, width: "10px" }}`.
+- An `aria-*` or `data-*` attribute that would be `false` is removed and `true` renders empty, so write `aria-expanded={open() ? "true" : "false"}`. Real boolean attributes (`disabled`, `hidden`, `checked`…) take booleans.
+- Dynamic attributes are set in the order they are written, so on an `<img>` put `src` after `loading` and `crossorigin`: the image starts loading as soon as it has a source.
+- `innerHTML={html}`, never with user content.
+- Events are native: `e.currentTarget`, `onDblClick`. `onFocus`/`onBlur` don't bubble, on a container use `onFocusIn`/`onFocusOut`. A text input or textarea listens to `onInput`, checkboxes, radios and selects to `onChange`.
+- An event binding is not reactive: `onClick={cond() ? a : b}` is bound once. Decide inside one handler.
+- `createUniqueId()` for ids.
+
+### Lists
+
+- Data that can change (query data, state) is rendered with `<For each={…}>`. A constant array may keep `.map`.
+- A list rebuilt from fresh objects (a `.map` in a memo, translated options) needs `<For keyed={(item) => item.id}>`. Otherwise every row is recreated whenever the array is rebuilt (`UNSTABLE_LIST_IDENTITY`).
+- In `<For>` the item is a plain value and the index an accessor; with `keyed={false}` or a key function the item is an accessor. Flow callbacks (`<For>`, `<Show>`, `<Match>`) are owners, not tracking scopes: read their accessor arguments in JSX, not at the top of the callback.
+
+## State and effects
+
+- `createSignal` for a value, `createStore` for an object, written through its draft: `setStore((s) => { s.user.name = "B"; })`.
+- State seeded from a prop and edited locally afterwards is `createSeededSignal(() => props.x)` (`~/hooks/seeded-signal`). Not `createSignal(() => props.x)`: that is a writable derived signal, which recomputes and drops the local writes whenever `props.x` changes (after a revalidation, say). Use the derived form only where the state should reset when its source changes.
+- Most effects are derivations in disguise: derive the value, or do the work in the event handler.
+- What remains is `createEffect(compute, apply)` with two functions: the compute tracks, the apply runs the side effect and may return its cleanup. Effects never compare, so read a memo in the compute to skip unchanged values. With `{ defer: true }` even a memo fed by a query runs the effect once on the query's first refetch, unchanged or not (a bug of Solid 2.0.6): leave `defer` out and return from the apply when there is no previous value.
+- `onSettled(() => { …; return cleanup; })` for setup once mounted (subscriptions, timers, measuring the DOM). It never runs on the server.
+- Never write a signal or store in a component body, a memo or an effect's compute. Writes go in handlers, `onSettled` and an effect's apply. Reads lag writes until the next microtask; `flush()` applies them now (tests mostly).
+- To land a write on its own before something that starts async work (closing a menu before `props.onSelect` navigates), wrap it in `onFlush(() => setOpen(false))`.
+- An input bound with `value={draft()}` keeps the typing in a draft signal written from `onInput` (`UNCOMMITTED_INPUT_OVERWRITTEN` otherwise).
+- Hand plain objects to non-reactive code (a class constructor, `JSON.stringify`, a worker) with `snapshot()`.
+
+## Server rendering and hydration
+
+The server renders every request in the same process and the client hydrates the result, so the first client render must produce exactly what the server did.
+
+- No `window`, `document` or storage at module scope or in a component body.
+- No module-scope signals or stores for request-dependent state, and no writes to signals during the server render (`SERVER_WRITE`). State belongs in a component or a provider.
+- A value only the browser knows (the viewport, storage, a subscription) starts as what the server rendered and switches in `onSettled`: `useHydrated()`, `useMediaQuery()`, `useExternalStore()` and `usePersistedState()` do this already. Render a `<Placeholder />` until hydrated when the server can't know the content.
+- Text derived from "now" (a countdown, "x minutes ago") reads the clock through `renderTimeNow()` (`~/utils/render-time`, used by `useAutoRerender`), so it hydrates to what the server rendered.
+- Data fetched only on the client lands in a signal filled from `onSettled`, so the server and the hydration render show the same loading state.
+- Don't read `useParams()` keys lazily in shared code: each first read creates a router memo that shifts hydration ids. Params come from the route props or `useMatches()`.
+- An element made with `dynamic()` gets no `children` when it has none (`<Element {...attrs} />`, not `<Element>{list.length > 0 ? … : undefined}</Element>`): the server never reads the children of a void element (`<br>`, `<img>`), the client does, and the conditional's memo shifts every hydration id after it. Production prints nothing for the miss, the elements after it are orphaned or claimed by the wrong component.
+- Server output with nothing interactive in it that is costly to build again (rendered markdown) goes inside `<NoHydration>`, in an element the component owns and replaces whole when the input changes (`<Show keyed>`): hydration then leaves the server's elements as they are, and nothing tracks them afterwards. See `~/components/Markdown.tsx`.
+- JSX elements are cloned from a template's inert document: moving a live `<video>` or `<audio>` into one resets it. A holder for live media is made with `document.createElement`.
+
+## Primitives and hooks
+
+Shared primitives (`app/hooks/`, the modules' hooks) take accessors for arguments that can change (`useThing(() => props.id)`, constant arguments stay plain) and return accessors:
+
+- one value: `useUser()` returns `Accessor<LoggedInUser | undefined>`, called as `user()?.id`
+- an object: the fields that can change are accessors, functions stay functions, documented in the JSDoc
+- a tuple: `[Accessor<T>, setter]`, as `useSearchParamsTyped()` and `usePersistedState()` return
+
+Translations come from `useTranslation()` (`~/modules/i18n/useTranslation`), which returns `{ t, i18n }`. Call `t` in JSX or a memo so it follows a language switch. `Trans` from the same module takes its tag components as an array or record of `(text) => JSX` functions.
+
+Lucide icons are components in `~/components/icons/lucide`, under Lucide's own names: a new one is a `createIcon` entry wrapping its data from the `lucide` package. A button styles the icon it is given through `IconClassContext` (`~/components/icons/Icon`) rather than by cloning it; an icon component of our own reads `useIconClass()` and merges it into its class.
+
+## Data and mutations
+
+A page reads its data through `query()` server functions and changes it through mutations, both in the feature's `api/` folder. The request side is followed end to end in [request-flow.md](/dev/request-flow/).
+
+| Piece | What it does |
+| --- | --- |
+| `route` | Export of a route file, `defineFileRoute(pattern, { preload, info })` (`@solidjs/router/fs`): the `preload` starting the page's queries, and in `info` what the layout needs from outside the page (`chatRooms`, `customTheme`). See [Route files](/dev/architecture/#route-files) |
+| `api/x-queries.ts` | The `query()`s of a feature, each read where its data is shown |
+| `api/x-mutations.ts` | The mutations of a feature, each naming the queries it changed |
+| `useMatches()` | Every matched page route with its `handle` and params (`~/modules/page-routes/matches`) |
+| `handle`, `ErrorBoundary` | Exports of a route file. `ErrorBoundary` shows what the page or one below it throws |
+
+Plain anchors are links: the router intercepts every same-origin `<a href>`, and an `href` is always an absolute path from a URL builder. Navigations to resource routes (the public API, auth, downloads) become document loads on their own; `rel="external"` makes any other link one. The router marks the link to the current URL `aria-current="page"` and links to it or a path above it `data-active` (style these), and removes both on leaving: a link our own code marks as current (`isNavLinkActive()`) gets `aria-current="true"`, never `"page"`. `useNavigate`, `useLocation`, `useIsRouting`, `useBeforeLeave` and `revalidate` come straight from `@solidjs/router`.
+
+Don't reimplement what Solid's router and server functions provide natively: single-flight mutations, query caching, preloading and revalidation keys come free with them.
+
+### Examples to copy
+
+| Case | Where |
+| --- | --- |
+| A page with one query | VODs: `app/features/vods/api/`, `routes/vods_.$id.tsx` |
+| Queries keyed by search params | builds: `app/features/builds/api/` |
+| Mutations, a form | user builds: `app/features/user-page/api/user-build-mutations.ts` |
+| A page kept live by SSE, with a chat room | scrims: `app/features/scrims/api/` |
+| Image uploads (`resolveImageFields`) | calendar event form: `app/features/calendar/api/` |
+| Queries redirecting between pages as the state changes | SendouQ: `app/features/sendouq/api/` |
+| Data split so a mutation refreshes only its part | lobbies: `app/features/lobbies/api/` |
+| A layout query its child pages read through a context | tournament, user and team pages: `app/features/tournament/api/`, `app/features/user-page/api/`, `app/features/team/api/` |
+| Mutations whose callers unmount once the data lands, created by the page and handed down in a context | tournament match and brackets: `app/features/tournament-match/api/`, `app/features/tournament-bracket/api/` |
+| Form rules needing the loaded object, answered with `fieldErrors` | tournament admin and stations: `app/features/tournament-stations/api/` |
+| Many small mutations sharing an argument (`useCastMutation`) | broadcast dashboard: `app/features/broadcast-cast/api/` |
+| The viewer's own part apart from what is cached for everyone | front page, leaderboards: `app/features/front-page/api/`, `app/features/leaderboards/api/` |
+| Mutations of logged out visitors (`definePublicMutation`) | theme and side nav preferences: `app/features/theme/api/`, `app/features/layout/api/` |
+| A query read once a component is shown, under its own `<Loading>` | trophy popovers, map notes: `app/features/trophies/api/`, `app/features/map-notes/api/` |
+| Tabs each reading their own query | admin page: `app/features/admin/api/` |
+
+### What a page is made of
+
+- **Queries** are `query(async (…args) => { "use server"; … }, "name")` in a file of the feature's `api/` folder, e.g. `api/vod-queries.ts` (no JSDoc block at the top of the file, unlike a core module: what `*-queries.ts` and `*-mutations.ts` files are is said here, so it would only be noise), imported as `import * as queries from "../api/vod-queries"` so the names leave out "query" (`queries.vodDetails(id)`) (the server file boundary lets only `features/*/api/*.ts` modules import `.server` code; the client build keeps the query and drops the body and its imports). No name may start with another query's (`vods` and `vodDetails`, not `vod`): the router matches the keys to revalidate by prefix, so naming the shorter one would refresh both. `app/modules/page-routes/file-routes.test.ts` checks it. A query is a GET request when read over HTTP, its arguments in the URL: anyone can call it with any values, whatever their TypeScript types say, so check them before they reach a file path, a size limit, a pattern or raw SQL, and never put a secret in them.
+- **Cache headers**: a query whose answer is the same for everyone returns `respond(value, { headers: { "Cache-Control": "public, max-age=…" } })` (`@solidjs/web`), so the browser and a CDN keep it. The client names its build in the URL of every query (`app/modules/server-functions/reads-by-build.ts`), so a new build doesn't read the answers an older one cached, whose shape may differ. The router copies those headers onto the document when the server render reads the query; `cacheControlMiddleware` keeps documents and responses setting a cookie private whatever the query said.
+- **Preload and read**: the `preload` of the `route` export starts the queries (`preload: ({ params }) => void queries.vodDetails(params.id)`) together with the module, on navigation and link intent. The page gets the router's route props (`props: RouteProps<"/vods/:id">`) and reads with `createMemo(() => queries.vodDetails(props.params.id))`. With no `<Loading>` above it the navigation, and the server render, wait for it.
+- **Layout work in effects**: content rendered once a navigation's data arrives runs its effects, `onSettled` included, just before the page is swapped in (Solid holds the swap back a round while anything reads `useIsRouting()`, as the loading bar does). An element measured, scrolled or focused there is not in the document yet (no size, scrolls clamped to nothing, `closest` stopping short, `document.querySelector` finding the page left). Such work goes through `return whenAttached(() => el, run)` (`~/utils/when-attached`), whose return value is the effect's cleanup; a `ResizeObserver` or `IntersectionObserver` needs no wait. A browser test mounts with `renderByNavigation` to cover it, a document load or a plain `render` does not show the problem.
+- **Head tags**: `useMetaTags(() => ({ title, description, image }))` (`~/hooks/useMetaTags`, `metaTags()`' arguments, the location filled in) in the page. It goes through Solid's head registry (`useHead`), so the page's tags override the root's. Set them where the data is known.
+- **Not found**: a query throws for what doesn't exist (`notFoundIfNullish()`, `notFound()` of `~/utils/http-errors.server`), so the page reads a value that is always there. The thrown `Response` reaches the error page: in the server render with its status, which also answers the document, and on the client as the server function's failure carrying the same status. These helpers mark it with `markSafeError`, or production would hand the client a generic `Error` and the hydrating page would lose the error page; a query throwing anything else meant for the client marks it too.
+- **Search params**: a query reading the page's search params takes their parsed values, `definition.parse(new URLSearchParams(location.search))` in `preload` and `useLocationSearchParams(definition)` in the page (not the values of `useSearchParamsTyped`, which show a write ahead of its navigation), so both read the same cache entry (and CDN URL). Values that differ per viewer (a preference) stay off the arguments of a shared query, applied on the client instead (`routes/builds_.$slug.tsx` sorts the abilities).
+- A `handle` (breadcrumbs) can't see the data: it gets none, only the match's params. Its `breadcrumb` may be async and read the page's query itself (`routes/to.$id.tsx`), which hits the router's cache the page read.
+- **Sharing a query's value** with the components of a page: the page reads it once and hands the accessor down in a context (`ScrimMatchContext` of `scrims-hooks.ts`, read with `useScrimMatch()`). A query's type is `Awaited<ReturnType<typeof queries.x>>`, except for a query taking no arguments, which `ReturnType` makes `any` (it is typed `(...args: never[])`): infer it instead, `typeof queries.x extends (...args: never[]) => Promise<infer T> ? T : never`.
+- **User cards**: a query spreading `UserCardRepository.findAllByUserIds` into its value hands its `userCards` to the `UserCard`s below through `<UserCardsContext value={() => data().userCards}>` (`~/features/user-card/components/UserCard`). A long list, where most cards are never opened, sends none and loads the pressed one (`<UserCard userId={member.userId} loadOnOpen>`), with only what its rows show of the cards from `UserCardRepository.findRosterFieldsByUserIds` (`/to/:id/teams`). Cards loaded in the tab, those of the chat too, come without friend codes: a page whose data has them adds them with `useUserCardFriendCodes(() => data().userCards)` (`~/features/user-card/user-card-hooks`) while it is open.
+- **Kept live by SSE**: `useLiveQueries([queries.x.key])` (`~/features/chat/chat-hooks`) in the page has a broadcast revalidation refresh those queries, and the page reads them with `createLiveData(queries.x, () => [props.params.id])` instead of a `createMemo`. It also refetches them after the event stream reconnects, as the broadcasts sent meanwhile are lost. The event still has to reach the page: through a topic subscribed with `useEventsTopic` (`~/features/events/events-hooks`) or its chat room. While a mutation is in flight broadcasts wait. A revalidation scope that can't touch a query's data skips it, by query key in `UNCHANGED_WITHIN_SCOPE` (`~/features/chat/revalidation-scope`), e.g. `tournamentBracketsState` for match results.
+- **Reading what is kept live**: a `createMemo` over a query that is being refetched holds back every update that recomputes it, so a click on a tab or typing in a filter does nothing until the answer of a broadcast nobody asked for is there. `createLiveData` (a `createDeferred` made anew for other arguments) shows the data it has meanwhile, while a navigation to other data still waits for it. It only works when everything reading the query does so: one `createMemo(() => queries.x(…))` in the layout, a breadcrumb or a child brings the wait back for the whole page, so hand the data down or wrap that read in `createDeferred` too. Queries refetched together can arrive one after the other, so the ones that have to agree are read as one, `createLiveData((id) => Promise.all([queries.x(id), queries.y(id)]), …)`. For the same reason a mutation's `pending()` ends slightly before the data of its answer arrives (in the same frame): an effect must not take the two to change together. Local state showing the outcome ahead of the answer is likewise given up once the new data is there or the call has failed, not as the call ends: that would put the old data back for a moment, taking the focus with it (`routes/to.$id.admin.board.tsx`).
+- **Chat rooms**: the `info` of the `route` export, `chatRooms: (params) => queries.xChatRooms(params.id)` gives the global chat the rooms the page surfaces. It is read outside the page, so the query answers `[]` rather than throwing. A page whose rooms depend on its search params reads them from the second argument, the router's `location` (`/admin`, the post picked in its inbox).
+- **Custom themes**: the `info` of the `route` export, `customTheme: (params) => queries.x(params.id).then((data) => data.customTheme)` gives the document the colors of the user or team whose page it is (`useMatchedCustomThemes`). Like `chatRooms` it is read outside the page; a failed read leaves the theme out.
+- **Root queries**: what every page reads is `app/features/layout/api/root-queries.ts`: `viewer` (the logged in user and their custom theme, read with `useUser()` and `useOwnCustomTheme()`), `sitePreferences` (languages, theme, timezone), `layoutData` (the sidebar, top nav and global status) and `chatRoomList`. A mutation that changed one names its key (the viewer's name and avatar are in `chatRoomList` too). No error boundary is above them, so one that can fail answers with empty data instead. A new one is added to `ROOT_QUERY_FUNCTIONS`, which keeps it open to banned users on the pages they may see, and to `preloadRootQueries`, which has mutations refresh it in their response.
+- **Mutations** are the exports of the feature's `api/*-mutations.ts`, a module starting with `"use server"`, imported as `* as mutations`. Each is `export const x = defineMutation(schema, async (input, { user }) => …)` (`~/form/mutation.server`). Like a query, anyone can call it with anything, so the wrapper requires a logged in user and parses the one argument with the schema (a 400 when it doesn't fit), and the argument's type comes from the schema. What a logged out visitor may do too (a preference kept in a cookie) is a `definePublicMutation`, which only parses. The directive has to be the module's: a function-level `"use server"` can't capture the schema and handler of a wrapper around it, so the check would run in the browser. Every export of such a module is a server function, so its helpers stay unexported. A mutation returns `reload({ revalidate: [...] })` or `redirect(url, { revalidate: [...] })` (`@solidjs/web`) naming the query keys it changed (`queries.userBuilds.key` refreshes every call of it); every query it makes stale, those of other pages too (a user page widget listing what it deleted): a link to such a page would refetch it anyway (the router reuses a kept result for 5 seconds only), but browser back and forward show the router's kept result at any age, up to a few minutes. Naming a query no page on screen reads is free: only those of the page shown next are read into the response, the rest are fetched once a page asks for them. Data embedded in many queries, like the user cards, is not worth naming them all for. A redirect target's routes are collected in full whatever the keys, so a mutation never redirects to a page whose data redirects in turn (`/to/:id` does, to its info, brackets or results page): the client gets an error, so it names the final page (`saveEvent` goes to `/to/:id/info`, `joinTeam` to `tournamentLandingPage(…)`). A toast is a mutation's answer (`~/utils/toasts.server`), which `useMutation` and `SendouForm` show. `return successToast("…", { revalidate: [...] })` names the queries it changed like a `reload()` (`REVALIDATE_ALL` of `@solidjs/web` for what shows all over the site), and goes to a page too with `redirectTo`. `errorToast()`, `errorToastIfFalsy()` and `errorToastIfErr()` throw theirs, from core code too, and refresh nothing: one telling that the page is out of date ("Post not found") names the queries to refresh, `errorToastIfFalsy(post, "…", { revalidate: [...] })`, unless the page is kept live anyway. A query can't show a toast. A document redirect (log in, account linking) has no answer to put one in: `errorToastWithRedirect()` and `successToastWithRedirect()` leave it in a cookie the next page load shows and clears. A mutation racing other requests wraps its work in `refreshedOnConflict(run, refreshed)` (`~/form/mutation.server`): a `ConcurrentModificationError` (`~/utils/errors`, which `SendouQError` extends) answers with `refreshed()`, typically a `reload()` of the page's queries, so the user sees the current state instead of an error. The queries refreshed into its response run in the same request, for which `server-functions-setup.server.ts` reads the logged in user again first, so they see a change to the user's own row (a preference).
+- **Calling a mutation**: `useMutation(mutations.x)` (`~/hooks/useMutation`) wraps it in an `action()`, which is what makes it single-flight: the response carries the refreshed data of the named queries for the page shown next (the redirect target included, collected by `app/modules/server-functions/server-functions-setup.server.ts`), so the page updates once and reads nothing again. It has a `pending()` accessor, shows an error toast when the call fails and the toast the mutation answered with (resolving to `undefined` after an error one, as for a failed call), and is created in the component that outlives the call (a dialog that closes on submit calls a mutation of its page). A write made just before the call joins the action's transaction and waits with it: `onFlush(() => close())` lands it now. That goes for any local state showing the outcome ahead of the answer (a moved item, a fader's value), and is why `isPending` never comes from a signal of the component's own. `FormWithConfirm` takes the call as `onConfirm` and closes its dialog that way.
+- **Forms**: `SendouForm` takes `mutation={mutations.x}`, a mutation defined with `defineFormMutation(schemaServer, handler)`, which answers invalid values with the field errors the form shows (the prop takes no other kind). The handler returns `fieldErrors({ field: "ns:key" })` for its own. Neither refreshes anything, unless the handler's error tells that the page is out of date (a time that can't be picked anymore) and names the queries: `fieldErrors({ … }, { revalidate: [...] })`. `onSuccess` runs in the submit handler once the mutation has answered, so it may read and write reactive state freely, and only when the submit was accepted: field errors, an error toast and a failed call leave the form open as typed. `resetOnSuccess` empties a form that stays on the page to be filled again.
+
+### A new page
+
+1. **Write the queries**: the guards (`requireUser`, argument parsing) first, then one query per independent piece of data, split along what the mutations change so each can name only that (the scrim match page's maps are a query of their own, refreshed by every reported map, apart from the scrim).
+2. **Preload and read.** The route's `preload` calls every query the page needs, which is what a mutation refreshes in the same response. Components read the query they display.
+3. **Write the mutations**, one per thing the user can do, defined with `defineMutation` or `defineFormMutation`, called through `useMutation` or `SendouForm`'s `mutation` (a button calls one in its `onClick`, with `isPending={x.pending()}`).
+4. **Pick the revalidation keys** of each mutation. Add optimistic updates only where the user benefits.
+5. **Test the server functions** by calling them, a query through `readQuery(() => queries.x(…), { user })` and a mutation through `callMutation(() => mutations.x(…), { user })` (`~/utils/Test`).
+6. **Stream a slow region** with `<Loading>` if the page has one, below guards that settle before the shell.
+
+## Patched packages
+
+`patches/` holds what we changed in the packages (`pnpm patch`, applied on install). A patch belongs to one exact version, so an upgrade means going through its list here: drop what the new version fixed, carry the rest over. Everything about Solid's packages is worth offering upstream. After switching to a commit that differs only in a patch, install with `pnpm install --config.optimistic-repeat-install=false`: the plain install says it is up to date and leaves the old patch in place.
+
+`@solidjs/web`, the client builds (`web.js`, `web.dev.js`, `web.observe.js`):
+
+- `useHead` numbers a registration when it is created and not when its effect runs, so a nested page's title wins over its layout's also when it is opened by a link. Goes once upstream orders them so.
+- `loadClientOnly` turns a chunk that can't be loaded into a component that throws, so the page's error boundary shows instead of nothing. Goes once `clientOnly()` handles the failure itself. Test: `app/utils/client-only.browser.test.tsx`.
+
+`@solidjs/web`, the production server build (`server.js`):
+
+- `respond` builds the JSON body only when something reads it (`highWaterMark: 0`, in `server.dev.js` too, which the unit tests load). Goes once upstream does the same. Test: `app/utils/respond.server.test.ts`.
+- `renderShellHead` and `assembleDocument` put the title and meta tags at the start of the head. Goes once upstream does or offers a setting for it.
+- `renderHeadAssets` puts the stylesheets ahead of the module preloads, and `composeDocument` the hydration data after the page: both would hold back the first paint on a slow connection. Goes once upstream orders them so.
+- `resolveRootHoles` fills all holes of a round in one pass, `composeDocument` makes all inserts at once and looks for `</body>` only at the end of the page, and `DocumentParts` sends the pieces without joining them: the page's HTML is not copied and searched again for each of them. For speed only, and can go at any time at that cost.
+
+`@solidjs/vite-plugin`:
+
+- `documentShell` hands the doctype and the entry script to the render, which `composeDocument` above needs in place of rewriting the finished HTML. Goes together with it.
+- `hydrationPlugins` hands the serializer plugins of `app/server-render-setup.server.tsx` to the render. Goes once start mode has an option for them.
+
+`@solidjs/signals`:
+
+- `release` keeps a store's unread nodes for optimistic guesses only when `createOptimisticStore` is part of the build. The code that lets them go again is part of it too, so without it every page reading a query through `createStore` stayed in memory once left. Production build only, the dev one always has both. Goes once upstream fixes the leak. Test: "Leaving the page" of `e2e/sendouq-match.spec.ts`.
+
+The others:
+
+- `i18next`: `t()` calls without variables are cached, and options are copied only for selector functions. For speed only.
+- `kysely`: a multi-row insert whose rows miss a key is a type error (the rows missing it would get `null`), text that isn't JSON is not logged as an error, and query nodes are not frozen in production (speed).

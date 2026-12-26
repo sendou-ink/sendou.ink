@@ -6,7 +6,6 @@ import {
 	waitForPOSTResponse,
 } from "../../helpers/playwright";
 
-/** `/badges/:id` */
 export class BadgePage {
 	private readonly page: Page;
 	readonly locators;

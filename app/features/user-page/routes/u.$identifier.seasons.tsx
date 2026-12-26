@@ -1,14 +1,7 @@
-import clsx from "clsx";
-import {
-	CalendarDays,
-	ChartColumn,
-	ChevronRight,
-	HardDriveDownload,
-	Users,
-} from "lucide-react";
-import type * as React from "react";
-import { useTranslation } from "react-i18next";
-import { Link, Outlet, useFetcher, useLoaderData } from "react-router";
+import type { RouteProps } from "@solidjs/router";
+import { defineFileRoute } from "@solidjs/router/fs";
+import type { JSX } from "@solidjs/web";
+import { createMemo, For, Loading, Show } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { EmptyState } from "~/components/EmptyState";
 import { SendouButton } from "~/components/elements/Button";
@@ -22,6 +15,13 @@ import {
 	TierImage,
 	WeaponImage,
 } from "~/components/Image";
+import {
+	CalendarDays,
+	ChartColumn,
+	ChevronRight,
+	HardDriveDownload,
+	Users,
+} from "~/components/icons/lucide";
 import { LocaleTime } from "~/components/LocaleTime";
 import { LocaleTimeRange } from "~/components/LocaleTimeRange";
 import { useUser } from "~/features/auth/core/user";
@@ -33,14 +33,17 @@ import { SeasonActivityCalendar } from "~/features/mmr/components/SeasonActivity
 import * as Seasons from "~/features/mmr/core/Seasons";
 import { CancelReportsSummary } from "~/features/sendouq-match/components/CancelReportsSummary";
 import {
-	userSeasonSummaryGraphicPage,
 	userSeasonsPage,
 	userSeasonsStatsPage,
 } from "~/features/user-page/user-page-urls";
 import { useFormatDistanceToNow } from "~/hooks/intl/useFormatDistanceToNow";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
-import { useSearchParamsTyped } from "~/modules/search-params/hooks";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import {
+	useLocationSearchParams,
+	useSearchParamsTyped,
+} from "~/modules/search-params/hooks";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import {
 	avatarUrl,
 	sendouQMatchPage,
@@ -48,110 +51,126 @@ import {
 	tierImageUrl,
 	userPage,
 } from "~/utils/urls";
+import type { UserPageLayoutData } from "../api/user-page-queries";
+import type { UserSeasonsData } from "../api/user-season-queries";
+import * as queries from "../api/user-season-queries";
 import { SubPageHeader } from "../components/SubPageHeader";
-import {
-	loader,
-	type UserSeasonsPageLoaderData,
-} from "../loaders/u.$identifier.seasons.server";
-import type { UserSeasonSummaryGraphicLoaderData } from "../loaders/u.$identifier.seasons.summary-graphic.server";
-import type { UserPageLoaderData } from "../loaders/u.$identifier.server";
 import { useUserPageLayoutData } from "../user-page-hooks";
 import { userSeasonsSearchParams } from "../user-page-search-params";
 import styles from "./u.$identifier.seasons.module.css";
 
-export { loader };
+export const route = defineFileRoute("/u/:identifier/seasons", {
+	preload: ({ params, location }) => {
+		void queries.userSeasons(
+			params.identifier,
+			userSeasonsSearchParams.parse(new URLSearchParams(location.search)),
+		);
+	},
+});
 
 export const handle: SendouRouteHandle = {
 	i18n: ["user", "calendar"],
 };
 
-export const shouldRevalidate = userSeasonsSearchParams.shouldRevalidate;
-
-export default function UserSeasonsPage() {
+export default function UserSeasonsPage(
+	props: RouteProps<"/u/:identifier/seasons"> & { children?: JSX.Element },
+) {
 	const { t } = useTranslation(["user"]);
-	const data = useLoaderData<typeof loader>();
+	const searchParams = useLocationSearchParams(userSeasonsSearchParams);
+	// null for a user without seasons
+	const loadedData = createMemo(() =>
+		queries.userSeasons(props.params.identifier, searchParams()),
+	);
 	const layoutData = useUserPageLayoutData();
 
-	if (!data) {
-		return (
-			<div>
-				<SubPageHeader user={layoutData.user} title={t("user:seasons")} />
-				<EmptyState navItem="sendouq">{t("user:seasons.noSeasons")}</EmptyState>
-			</div>
-		);
-	}
-
 	return (
-		<div className={clsx(styles.container, "stack lg")}>
-			<SubPageHeader
-				user={layoutData.user}
-				title={`${t("user:seasons.season")} ${data.season}`}
-				subtitle={<SeasonDates season={data.season} />}
-			>
-				<SeasonSummaryExport
-					profileUser={layoutData.user}
-					season={data.season}
-					seasonsParticipatedIn={data.seasonsParticipatedIn}
-					hasCalculatedSkill={data.hasCalculatedSkill}
-				/>
-			</SubPageHeader>
-			<SeasonPicker
-				user={layoutData.user}
-				seasonViewed={data.season}
-				seasonOverviews={data.seasonOverviews}
-			/>
-			{data.seasonsParticipatedIn.includes(data.season) ? (
-				<>
-					<div
-						className={styles.overview}
-						data-has-team={String(Boolean(data.teamEntry))}
+		<Show
+			when={loadedData()}
+			fallback={
+				<div>
+					<SubPageHeader user={layoutData().user} title={t("user:seasons")} />
+					<EmptyState navItem="sendouq">
+						{t("user:seasons.noSeasons")}
+					</EmptyState>
+				</div>
+			}
+		>
+			{(data) => (
+				<div class={[styles.container, "stack lg"]}>
+					<SubPageHeader
+						user={layoutData().user}
+						title={`${t("user:seasons.season")} ${data().season}`}
+						subtitle={<SeasonDates season={data().season} />}
 					>
-						{data.teamEntry ? (
-							<TeamRank season={data.season} teamEntry={data.teamEntry} />
-						) : null}
-						<SendouSection
-							title={t("user:seasons.summary.activity")}
-							icon={CalendarDays}
-							className={styles.activity}
-						>
-							<SeasonActivityCalendar
-								seasonDateRange={Seasons.nthToDateRange(data.season)}
-								activeDays={data.activeDays}
-								today={new Date()}
-								monthNames="short"
-								className={styles.activityCalendar}
-							/>
-						</SendouSection>
-						<StatsPeek
-							user={layoutData.user}
-							season={data.season}
-							peek={data.statsPeek}
+						<SeasonSummaryExport
+							profileUser={layoutData().user}
+							season={data().season}
+							seasonsParticipatedIn={data().seasonsParticipatedIn}
+							hasCalculatedSkill={data().hasCalculatedSkill}
 						/>
-					</div>
-					<Outlet />
-				</>
-			) : (
-				<EmptyState navItem="sendouq">{t("user:seasons.noQ")}</EmptyState>
+					</SubPageHeader>
+					<SeasonPicker
+						user={layoutData().user}
+						seasonViewed={data().season}
+						seasonOverviews={data().seasonOverviews}
+					/>
+					{data().seasonsParticipatedIn.includes(data().season) ? (
+						<>
+							<div
+								class={styles.overview}
+								data-has-team={String(Boolean(data().teamEntry))}
+							>
+								{data().teamEntry ? (
+									<TeamRank
+										season={data().season}
+										teamEntry={data().teamEntry!}
+									/>
+								) : null}
+								<SendouSection
+									title={t("user:seasons.summary.activity")}
+									icon={CalendarDays}
+									class={styles.activity}
+								>
+									<SeasonActivityCalendar
+										seasonDateRange={Seasons.nthToDateRange(data().season)}
+										activeDays={data().activeDays}
+										today={new Date()}
+										monthNames="short"
+										class={styles.activityCalendar}
+									/>
+								</SendouSection>
+								<StatsPeek
+									user={layoutData().user}
+									season={data().season}
+									peek={data().statsPeek}
+								/>
+							</div>
+							{props.children}
+						</>
+					) : (
+						<EmptyState navItem="sendouq">{t("user:seasons.noQ")}</EmptyState>
+					)}
+					<StaffDialogs
+						canceledMatches={data().canceled}
+						publicNotes={data().publicNotes}
+					/>
+				</div>
 			)}
-			<StaffDialogs
-				canceledMatches={data.canceled}
-				publicNotes={data.publicNotes}
-			/>
-		</div>
+		</Show>
 	);
 }
 
-function SeasonDates({ season }: { season: number }) {
+function SeasonDates(props: { season: number }) {
 	const { t } = useTranslation(["user"]);
 	const formatDistanceToNow = useFormatDistanceToNow();
-	const { starts, ends } = Seasons.nthToDateRange(season);
-	const isCurrent = Seasons.current()?.nth === season;
+	const dateRange = () => Seasons.nthToDateRange(props.season);
+	const isCurrent = () => Seasons.current()?.nth === props.season;
 
 	return (
 		<span>
 			<LocaleTimeRange
-				from={new Date(starts)}
-				to={new Date(ends)}
+				from={new Date(dateRange().starts)}
+				to={new Date(dateRange().ends)}
 				options={{
 					day: "numeric",
 					month: "short",
@@ -159,79 +178,93 @@ function SeasonDates({ season }: { season: number }) {
 				}}
 				inline
 			/>
-			{isCurrent
+			{isCurrent()
 				? ` · ${t("user:seasons.ends", {
-						time: formatDistanceToNow(new Date(ends), { addSuffix: true }),
+						time: formatDistanceToNow(new Date(dateRange().ends), {
+							addSuffix: true,
+						}),
 					})}`
 				: null}
 		</span>
 	);
 }
 
-function SeasonPicker({
-	user,
-	seasonViewed,
-	seasonOverviews,
-}: {
-	user: UserPageLoaderData["user"];
+function SeasonPicker(props: {
+	user: UserPageLayoutData["user"];
 	seasonViewed: number;
-	seasonOverviews: UserSeasonsPageLoaderData["seasonOverviews"];
+	seasonOverviews: UserSeasonsData["seasonOverviews"];
 }) {
 	const { t } = useTranslation(["user"]);
 
 	return (
-		<nav className={styles.seasonPicker} aria-label={t("user:seasons.season")}>
-			{seasonPickerItems(seasonOverviews).map((item) => {
-				if (item.type === "CUTOFF") {
-					return <SeasonCutoff key={item.key} />;
+		<nav class={styles.seasonPicker} aria-label={t("user:seasons.season")}>
+			<For
+				each={seasonPickerItems(props.seasonOverviews)}
+				keyed={(item) =>
+					item.type === "CUTOFF" ? item.key : String(item.overview.season)
 				}
+			>
+				{(item) => {
+					const seasonOverview = () => {
+						const current = item();
+						return current.type === "SEASON" ? current.overview : null;
+					};
 
-				const { overview } = item;
-
-				return (
-					<Link
-						key={overview.season}
-						to={userSeasonsPage({ user, season: overview.season })}
-						className={styles.seasonPickerItem}
-						aria-current={overview.season === seasonViewed ? "page" : undefined}
-						preventScrollReset
-					>
-						<span className="stack horizontal sm justify-between items-center">
-							<span className="text-md font-bold">
-								{t("user:seasons.season.short")}
-								{overview.season}
-							</span>
-							{typeof overview.sp === "number" ? (
-								<span className="text-xs text-lighter font-semi-bold">
-									{overview.sp}SP
-								</span>
-							) : null}
-						</span>
-						{overview.tier ? (
-							<span className="stack horizontal xs items-center text-xs text-lighter font-semi-bold">
-								<TierImage tier={overview.tier} width={20} />
-								{overview.tier.name}
-								{overview.tier.isPlus ? "+" : ""}
-							</span>
-						) : (
-							<span className="stack horizontal xs items-center text-xs text-lighter font-semi-bold text-uppercase">
-								<Image
-									path={tierImageUrl("CALCULATING")}
-									alt=""
-									width={20}
-									height={20 * 0.8675}
-								/>
-								{t("user:seasons.unranked")}
-							</span>
-						)}
-					</Link>
-				);
-			})}
+					return (
+						<Show when={seasonOverview()} fallback={<SeasonCutoff />}>
+							{(overview) => (
+								<a
+									href={userSeasonsPage({
+										user: props.user,
+										season: overview().season,
+									})}
+									class={styles.seasonPickerItem}
+									aria-current={
+										overview().season === props.seasonViewed
+											? "true"
+											: undefined
+									}
+									noscroll=""
+								>
+									<span class="stack horizontal sm justify-between items-center">
+										<span class="text-md font-bold">
+											{t("user:seasons.season.short")}
+											{overview().season}
+										</span>
+										{typeof overview().sp === "number" ? (
+											<span class="text-xs text-lighter font-semi-bold">
+												{overview().sp}SP
+											</span>
+										) : null}
+									</span>
+									{overview().tier ? (
+										<span class="stack horizontal xs items-center text-xs text-lighter font-semi-bold">
+											<TierImage tier={overview().tier!} width={20} />
+											{overview().tier!.name}
+											{overview().tier!.isPlus ? "+" : ""}
+										</span>
+									) : (
+										<span class="stack horizontal xs items-center text-xs text-lighter font-semi-bold text-uppercase">
+											<Image
+												path={tierImageUrl("CALCULATING")}
+												alt=""
+												width={20}
+												height={20 * 0.8675}
+											/>
+											{t("user:seasons.unranked")}
+										</span>
+									)}
+								</a>
+							)}
+						</Show>
+					);
+				}}
+			</For>
 		</nav>
 	);
 }
 
-type SeasonOverview = UserSeasonsPageLoaderData["seasonOverviews"][number];
+type SeasonOverview = UserSeasonsData["seasonOverviews"][number];
 
 /** Played seasons newest first, with a cutoff marking each run of seasons not played in between */
 function seasonPickerItems(seasonOverviews: SeasonOverview[]) {
@@ -260,29 +293,26 @@ function seasonPickerItems(seasonOverviews: SeasonOverview[]) {
 function SeasonCutoff() {
 	return (
 		<svg
-			className={styles.seasonCutoff}
+			class={styles.seasonCutoff}
 			viewBox="0 0 12 64"
 			preserveAspectRatio="none"
-			aria-hidden
+			aria-hidden="true"
 		>
 			<path
 				d="M6 0 Q 11 4 6 8 T 6 16 T 6 24 T 6 32 T 6 40 T 6 48 T 6 56 T 6 64"
 				fill="none"
 				stroke="currentColor"
-				strokeWidth={2}
-				strokeLinecap="round"
-				vectorEffect="non-scaling-stroke"
+				stroke-width={2}
+				stroke-linecap="round"
+				vector-effect="non-scaling-stroke"
 			/>
 		</svg>
 	);
 }
 
-function TeamRank({
-	season,
-	teamEntry,
-}: {
+function TeamRank(props: {
 	season: number;
-	teamEntry: NonNullable<UserSeasonsPageLoaderData["teamEntry"]>;
+	teamEntry: NonNullable<UserSeasonsData["teamEntry"]>;
 }) {
 	const { t } = useTranslation(["user"]);
 
@@ -290,156 +320,143 @@ function TeamRank({
 		<SendouSection
 			title={t("user:seasons.summary.teamRank")}
 			icon={Users}
-			className={styles.teamRank}
+			class={styles.teamRank}
 		>
-			<div className={styles.teamRankSummary}>
-				{teamEntry.placement ? (
-					<Link
-						to={leaderboardsPage({ season, type: "TEAM-ALL" })}
-						className={styles.teamRankPlacement}
+			<div class={styles.teamRankSummary}>
+				{props.teamEntry.placement ? (
+					<a
+						href={leaderboardsPage({ season: props.season, type: "TEAM-ALL" })}
+						class={styles.teamRankPlacement}
 					>
-						#{teamEntry.placement}
-					</Link>
+						#{props.teamEntry.placement}
+					</a>
 				) : (
-					<span className={styles.teamRankPlacement}>–</span>
+					<span class={styles.teamRankPlacement}>–</span>
 				)}
-				<div className={styles.teamRankDetails}>
-					<span className="text-lighter">{Math.round(teamEntry.sp)}SP</span>
-					{teamEntry.team ? (
-						<span className={styles.teamRankTeam}>
-							{teamEntry.team.avatarUrl ? (
+				<div class={styles.teamRankDetails}>
+					<span class="text-lighter">{Math.round(props.teamEntry.sp)}SP</span>
+					{props.teamEntry.team ? (
+						<span class={styles.teamRankTeam}>
+							{props.teamEntry.team.avatarUrl ? (
 								<img
-									src={smallImageUrl(teamEntry.team.avatarUrl)}
+									src={smallImageUrl(props.teamEntry.team.avatarUrl)}
 									width={16}
 									height={16}
 									alt=""
-									className="rounded-full"
+									class="rounded-full"
 								/>
 							) : null}
-							<span className={clsx(styles.statsPeekValue, "truncate")}>
-								{teamEntry.team.name}
+							<span class={[styles.statsPeekValue, "truncate"]}>
+								{props.teamEntry.team.name}
 							</span>
 						</span>
 					) : null}
 				</div>
 			</div>
-			<ul className={styles.teamRankMembers}>
-				{teamEntry.members.map((member) => (
-					<li key={member.id}>
-						<Link to={userPage(member)} className={styles.teamRankMember}>
-							<Avatar user={member} size="xxs" />
-							<span className={clsx(styles.statsPeekValue, "truncate")}>
-								{member.username}
-							</span>
-						</Link>
-					</li>
-				))}
+			<ul class={styles.teamRankMembers}>
+				<For each={props.teamEntry.members} keyed={(member) => member.id}>
+					{(member) => (
+						<li>
+							<a href={userPage(member())} class={styles.teamRankMember}>
+								<Avatar user={member()} size="xxs" />
+								<span class={[styles.statsPeekValue, "truncate"]}>
+									{member().username}
+								</span>
+							</a>
+						</li>
+					)}
+				</For>
 			</ul>
 		</SendouSection>
 	);
 }
 
-function StatsPeek({
-	user,
-	season,
-	peek,
-}: {
-	user: UserPageLoaderData["user"];
+function StatsPeek(props: {
+	user: UserPageLayoutData["user"];
 	season: number;
-	peek: UserSeasonsPageLoaderData["statsPeek"];
+	peek: UserSeasonsData["statsPeek"];
 }) {
 	const { t } = useTranslation(["user", "game-misc", "weapons"]);
 
 	return (
 		<SendouSection title={t("user:seasons.summary.stats")} icon={ChartColumn}>
-			<dl className={styles.statsPeekList}>
-				{peek.bestStage ? (
+			<dl class={styles.statsPeekList}>
+				{props.peek.bestStage ? (
 					<StatsPeekItem label={t("user:seasons.summary.bestStage")}>
 						<StageImage
-							stageId={peek.bestStage.stageId}
+							stageId={props.peek.bestStage.stageId}
 							width={40}
-							className="rounded"
+							class="rounded"
 						/>
-						<span className={clsx(styles.statsPeekValue, "truncate")}>
-							{t(`game-misc:STAGE_${peek.bestStage.stageId}`)}
+						<span class={[styles.statsPeekValue, "truncate"]}>
+							{t(`game-misc:STAGE_${props.peek.bestStage.stageId}`)}
 						</span>
-						<span className="text-lighter">
-							{Math.round(peek.bestStage.winratePercentage)}%
+						<span class="text-lighter">
+							{Math.round(props.peek.bestStage.winratePercentage)}%
 						</span>
 					</StatsPeekItem>
 				) : null}
-				{peek.topWeapon ? (
+				{props.peek.topWeapon ? (
 					<StatsPeekItem label={t("user:seasons.stats.mostPlayedWeapon")}>
 						<WeaponImage
-							weaponSplId={peek.topWeapon.weaponSplId}
+							weaponSplId={props.peek.topWeapon.weaponSplId}
 							variant="badge"
 							size={24}
 						/>
-						<span className={clsx(styles.statsPeekValue, "truncate")}>
-							{t(`weapons:MAIN_${peek.topWeapon.weaponSplId}`)}
+						<span class={[styles.statsPeekValue, "truncate"]}>
+							{t(`weapons:MAIN_${props.peek.topWeapon.weaponSplId}`)}
 						</span>
-						<span className="text-lighter">
-							{Math.round(peek.topWeapon.usagePercentage)}%
+						<span class="text-lighter">
+							{Math.round(props.peek.topWeapon.usagePercentage)}%
 						</span>
 					</StatsPeekItem>
-				) : peek.topMode ? (
+				) : props.peek.topMode ? (
 					<StatsPeekItem label={t("user:seasons.stats.mostPlayedMode")}>
-						<ModeImage mode={peek.topMode.mode} size={24} />
-						<span className={clsx(styles.statsPeekValue, "truncate")}>
-							{t(`game-misc:MODE_LONG_${peek.topMode.mode}`)}
+						<ModeImage mode={props.peek.topMode.mode} size={24} />
+						<span class={[styles.statsPeekValue, "truncate"]}>
+							{t(`game-misc:MODE_LONG_${props.peek.topMode.mode}`)}
 						</span>
-						<span className="text-lighter">
-							{Math.round(peek.topMode.usagePercentage)}%
+						<span class="text-lighter">
+							{Math.round(props.peek.topMode.usagePercentage)}%
 						</span>
 					</StatsPeekItem>
 				) : null}
-				{peek.topMate ? (
+				{props.peek.topMate ? (
 					<StatsPeekItem label={t("user:seasons.stats.topTeammate")}>
-						<Avatar user={peek.topMate.user} size="xxs" />
-						<span className={clsx(styles.statsPeekValue, "truncate")}>
-							{peek.topMate.user.username}
+						<Avatar user={props.peek.topMate.user} size="xxs" />
+						<span class={[styles.statsPeekValue, "truncate"]}>
+							{props.peek.topMate.user.username}
 						</span>
-						<span className="text-lighter">
+						<span class="text-lighter">
 							{t("user:seasons.summary.count.sets", {
-								count: peek.topMate.setsCount,
+								count: props.peek.topMate.setsCount,
 							})}
 						</span>
 					</StatsPeekItem>
 				) : null}
 			</dl>
-			<Link
-				to={userSeasonsStatsPage({ user, season })}
-				className={styles.statsPeekLink}
+			<a
+				href={userSeasonsStatsPage({ user: props.user, season: props.season })}
+				class={styles.statsPeekLink}
 			>
 				{t("user:seasons.stats.seeAll")}
 				<ChevronRight size={16} />
-			</Link>
+			</a>
 		</SendouSection>
 	);
 }
 
-function StatsPeekItem({
-	label,
-	children,
-}: {
-	label: string;
-	children: React.ReactNode;
-}) {
+function StatsPeekItem(props: { label: string; children: JSX.Element }) {
 	return (
-		<div className={styles.statsPeekItem}>
-			<dt className="text-xs text-lighter">{label}</dt>
-			<dd>{children}</dd>
+		<div class={styles.statsPeekItem}>
+			<dt class="text-xs text-lighter">{props.label}</dt>
+			<dd>{props.children}</dd>
 		</div>
 	);
 }
 
-function SeasonSummaryExport({
-	profileUser,
-	season,
-	seasonsParticipatedIn,
-	hasCalculatedSkill,
-}: {
-	profileUser: UserPageLoaderData["user"];
+function SeasonSummaryExport(props: {
+	profileUser: UserPageLayoutData["user"];
 	season: number;
 	seasonsParticipatedIn: number[];
 	hasCalculatedSkill: boolean;
@@ -447,67 +464,69 @@ function SeasonSummaryExport({
 	const { t } = useTranslation(["user"]);
 	const loggedInUser = useUser();
 
-	if (
-		!loggedInUser ||
-		loggedInUser.id !== profileUser.id ||
-		!hasCalculatedSkill ||
-		!SeasonSummary.isSeasonFinished(season)
-	) {
-		return null;
-	}
+	const isShown = () => {
+		const user = loggedInUser();
 
-	const canExport = SeasonSummary.canExportSeasonSummary({
-		loggedInUser,
-		profileUserId: profileUser.id,
-		season,
-		seasonsParticipatedIn,
-		hasCalculatedSkill,
-	});
-
-	if (!canExport) {
 		return (
-			<SendouPopover
-				trigger={
-					<SendouButton
-						size="small"
-						variant="outlined"
-						icon={<HardDriveDownload />}
-					>
-						{t("user:seasons.summary.export")}
-					</SendouButton>
-				}
-			>
-				{t("user:seasons.summary.export.supporterPerk")}
-			</SendouPopover>
+			Boolean(user) &&
+			user!.id === props.profileUser.id &&
+			props.hasCalculatedSkill &&
+			SeasonSummary.isSeasonFinished(props.season)
 		);
-	}
+	};
+
+	const canExport = () => {
+		const user = loggedInUser();
+		if (!user) return false;
+
+		return SeasonSummary.canExportSeasonSummary({
+			loggedInUser: user,
+			profileUserId: props.profileUser.id,
+			season: props.season,
+			seasonsParticipatedIn: props.seasonsParticipatedIn,
+			hasCalculatedSkill: props.hasCalculatedSkill,
+		});
+	};
 
 	return (
-		<SeasonSummaryExportDialog
-			key={season}
-			profileUser={profileUser}
-			season={season}
-		/>
+		<Show when={isShown()}>
+			<Show
+				when={canExport()}
+				fallback={
+					<SendouPopover
+						trigger={
+							<SendouButton
+								size="small"
+								variant="outlined"
+								icon={<HardDriveDownload />}
+							>
+								{t("user:seasons.summary.export")}
+							</SendouButton>
+						}
+					>
+						{t("user:seasons.summary.export.supporterPerk")}
+					</SendouPopover>
+				}
+			>
+				{/* a new season gets a dialog of its own, its graphic loaded anew */}
+				<For each={[props.season]}>
+					{(season) => (
+						<SeasonSummaryExportDialog
+							profileUser={props.profileUser}
+							season={season}
+						/>
+					)}
+				</For>
+			</Show>
+		</Show>
 	);
 }
 
-function SeasonSummaryExportDialog({
-	profileUser,
-	season,
-}: {
-	profileUser: UserPageLoaderData["user"];
+function SeasonSummaryExportDialog(props: {
+	profileUser: UserPageLayoutData["user"];
 	season: number;
 }) {
 	const { t } = useTranslation(["user"]);
-	const fetcher = useFetcher<UserSeasonSummaryGraphicLoaderData>();
-
-	const handleOpen = () => {
-		if (fetcher.state === "idle" && !fetcher.data) {
-			fetcher.load(userSeasonSummaryGraphicPage({ user: profileUser, season }));
-		}
-	};
-
-	const data = fetcher.data;
 
 	return (
 		<ImageExportDialog
@@ -516,148 +535,164 @@ function SeasonSummaryExportDialog({
 					size="small"
 					variant="outlined"
 					icon={<HardDriveDownload />}
-					onClick={handleOpen}
 				>
 					{t("user:seasons.summary.export")}
 				</SendouButton>
 			}
 			heading={t("user:seasons.summary.export")}
-			filename={`season-${season}-summary`}
-			qrCodePath={userSeasonsPage({ user: profileUser, season })}
+			filename={`season-${props.season}-summary`}
+			qrCodePath={userSeasonsPage({
+				user: props.profileUser,
+				season: props.season,
+			})}
 		>
-			{data ? (
-				<SeasonSummaryGraphic
-					user={{
-						id: profileUser.id,
-						name: profileUser.username,
-						customUrl: profileUser.customUrl ?? undefined,
-						countryCode: profileUser.country ?? undefined,
-						avatarUrl: profileUser.avatar
-							? avatarUrl(profileUser.avatar, "lg")
-							: undefined,
-					}}
-					season={data.season}
-					seasonDateRange={Seasons.nthToDateRange(data.season)}
-					stats={data}
+			{/* the dialog's content mounts as it opens, reading the graphic's data then */}
+			<Loading>
+				<LoadedSeasonSummaryGraphic
+					profileUser={props.profileUser}
+					season={props.season}
 				/>
-			) : null}
+			</Loading>
 		</ImageExportDialog>
 	);
 }
 
+function LoadedSeasonSummaryGraphic(props: {
+	profileUser: UserPageLayoutData["user"];
+	season: number;
+}) {
+	const data = createMemo(() =>
+		queries.seasonSummaryGraphic(
+			props.profileUser.customUrl ?? String(props.profileUser.id),
+			props.season,
+		),
+	);
+
+	return (
+		<SeasonSummaryGraphic
+			user={{
+				id: props.profileUser.id,
+				name: props.profileUser.username,
+				customUrl: props.profileUser.customUrl ?? undefined,
+				countryCode: props.profileUser.country ?? undefined,
+				avatarUrl: props.profileUser.avatar
+					? avatarUrl(props.profileUser.avatar, "lg")
+					: undefined,
+			}}
+			season={data().season}
+			seasonDateRange={Seasons.nthToDateRange(data().season)}
+			stats={data()}
+		/>
+	);
+}
+
 /** Staff views of the user's season, each loaded only once its dialog is opened */
-function StaffDialogs({
-	canceledMatches,
-	publicNotes,
-}: {
-	canceledMatches: UserSeasonsPageLoaderData["canceled"];
-	publicNotes: UserSeasonsPageLoaderData["publicNotes"];
+function StaffDialogs(props: {
+	canceledMatches: UserSeasonsData["canceled"];
+	publicNotes: UserSeasonsData["publicNotes"];
 }) {
 	const isStaff = useHasRole("STAFF");
 	const [, setParams] = useSearchParamsTyped(userSeasonsSearchParams);
 
-	if (!isStaff) return null;
-
 	const closeDialog = () => setParams({ staffDialog: null });
 
 	return (
-		<div className="stack horizontal md justify-center">
-			<SendouButton
-				variant="minimal"
-				onClick={() => setParams({ staffDialog: "canceled-matches" })}
-			>
-				Canceled Matches
-			</SendouButton>
-			<SendouButton
-				variant="minimal"
-				onClick={() => setParams({ staffDialog: "public-notes" })}
-			>
-				Public Notes
-			</SendouButton>
-			{canceledMatches ? (
-				<CanceledMatchesDialog
-					canceledMatches={canceledMatches}
-					onClose={closeDialog}
-				/>
-			) : null}
-			{publicNotes ? (
-				<PublicNotesDialog publicNotes={publicNotes} onClose={closeDialog} />
-			) : null}
-		</div>
+		<Show when={isStaff()}>
+			<div class="stack horizontal md justify-center">
+				<SendouButton
+					variant="minimal"
+					onClick={() => setParams({ staffDialog: "canceled-matches" })}
+				>
+					Canceled Matches
+				</SendouButton>
+				<SendouButton
+					variant="minimal"
+					onClick={() => setParams({ staffDialog: "public-notes" })}
+				>
+					Public Notes
+				</SendouButton>
+				{props.canceledMatches ? (
+					<CanceledMatchesDialog
+						canceledMatches={props.canceledMatches}
+						onClose={closeDialog}
+					/>
+				) : null}
+				{props.publicNotes ? (
+					<PublicNotesDialog
+						publicNotes={props.publicNotes}
+						onClose={closeDialog}
+					/>
+				) : null}
+			</div>
+		</Show>
 	);
 }
 
-function CanceledMatchesDialog({
-	canceledMatches,
-	onClose,
-}: {
-	canceledMatches: NonNullable<UserSeasonsPageLoaderData["canceled"]>;
+const STAFF_DIALOG_TIME_OPTIONS: Intl.DateTimeFormatOptions = {
+	year: "numeric",
+	month: "numeric",
+	day: "numeric",
+	hour: "numeric",
+	minute: "numeric",
+};
+
+function CanceledMatchesDialog(props: {
+	canceledMatches: NonNullable<UserSeasonsData["canceled"]>;
 	onClose: () => void;
 }) {
 	return (
 		<SendouDialog
-			heading={`Season's canceled matches for this user (${canceledMatches.length})`}
-			onClose={onClose}
+			heading={`Season's canceled matches for this user (${props.canceledMatches.length})`}
+			onClose={props.onClose}
 		>
-			<div className="stack lg">
-				{canceledMatches.length === 0 ? (
-					<div className="text-lighter text-sm">No canceled matches</div>
+			<div class="stack lg">
+				{props.canceledMatches.length === 0 ? (
+					<div class="text-lighter text-sm">No canceled matches</div>
 				) : null}
-				{canceledMatches.map((match) => (
-					<div key={match.id} className="stack sm">
-						<div>
-							<Link to={sendouQMatchPage(match.id)}>#{match.id}</Link>
-							<LocaleTime
-								date={match.createdAt}
-								options={{
-									year: "numeric",
-									month: "numeric",
-									day: "numeric",
-									hour: "numeric",
-									minute: "numeric",
-								}}
-							/>
+				<For each={props.canceledMatches} keyed={(match) => match.id}>
+					{(match) => (
+						<div class="stack sm">
+							<div>
+								<a href={sendouQMatchPage(match().id)}>#{match().id}</a>
+								<LocaleTime
+									date={match().createdAt}
+									options={STAFF_DIALOG_TIME_OPTIONS}
+								/>
+							</div>
+							<CancelReportsSummary cancelReports={match().cancelReports} />
 						</div>
-						<CancelReportsSummary cancelReports={match.cancelReports} />
-					</div>
-				))}
+					)}
+				</For>
 			</div>
 		</SendouDialog>
 	);
 }
 
-function PublicNotesDialog({
-	publicNotes,
-	onClose,
-}: {
-	publicNotes: NonNullable<UserSeasonsPageLoaderData["publicNotes"]>;
+function PublicNotesDialog(props: {
+	publicNotes: NonNullable<UserSeasonsData["publicNotes"]>;
 	onClose: () => void;
 }) {
 	return (
 		<SendouDialog
-			heading={`Season's SendouQ public notes by this user (${publicNotes.length})`}
-			onClose={onClose}
+			heading={`Season's SendouQ public notes by this user (${props.publicNotes.length})`}
+			onClose={props.onClose}
 		>
-			<div className="stack md">
-				{publicNotes.length === 0 ? (
-					<div className="text-lighter text-sm">No public notes</div>
+			<div class="stack md">
+				{props.publicNotes.length === 0 ? (
+					<div class="text-lighter text-sm">No public notes</div>
 				) : null}
-				{publicNotes.map((note) => (
-					<div key={note.id} className="stack xs">
-						<LocaleTime
-							date={note.createdAt}
-							className="text-lighter text-xs"
-							options={{
-								year: "numeric",
-								month: "numeric",
-								day: "numeric",
-								hour: "numeric",
-								minute: "numeric",
-							}}
-						/>
-						<div className="text-sm">{note.text}</div>
-					</div>
-				))}
+				<For each={props.publicNotes} keyed={(note) => note.id}>
+					{(note) => (
+						<div class="stack xs">
+							<LocaleTime
+								date={note().createdAt}
+								class="text-lighter text-xs"
+								options={STAFF_DIALOG_TIME_OPTIONS}
+							/>
+							<div class="text-sm">{note().text}</div>
+						</div>
+					)}
+				</For>
 			</div>
 		</SendouDialog>
 	);

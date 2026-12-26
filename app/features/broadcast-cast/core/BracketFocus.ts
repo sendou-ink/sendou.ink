@@ -135,7 +135,6 @@ export function resolveGroupId({
 	);
 }
 
-/** Brackets the bracket scene can show: the elimination, round robin and Swiss ones that have started. */
 export function showableBracketIdxs(
 	tournament: Pick<Tournament, "bracketsMeta">,
 ) {

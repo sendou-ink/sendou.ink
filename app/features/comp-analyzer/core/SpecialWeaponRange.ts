@@ -59,12 +59,10 @@ export function ofSpecial(
 	};
 }
 
-/** A special with its range. */
 export interface SpecialWeaponWithRange extends SpecialWeaponRangeResult {
 	specialWeaponId: SpecialWeaponId;
 }
 
-/** The special of a comp's weapon with its range. */
 export interface CompSpecialWithRange extends SpecialWeaponWithRange {
 	/** Position of the weapon in the comp */
 	slot: number;
@@ -79,7 +77,6 @@ export function ofWeapons(weaponIds: MainWeaponId[]): CompSpecialWithRange[] {
 	});
 }
 
-/** Every special with a range to draw, widest first. */
 export function allSpecials(): SpecialWeaponWithRange[] {
 	return specialWeaponIds
 		.flatMap((specialWeaponId): SpecialWeaponWithRange[] => {

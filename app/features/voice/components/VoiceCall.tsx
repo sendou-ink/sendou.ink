@@ -1,23 +1,24 @@
 import Daily, {
 	type DailyCall,
-	type DailyEventObjectCameraError,
-	type DailyEventObjectFatalError,
-	type DailyEventObjectNetworkConnectionEvent,
+	type DailyEvent,
+	type DailyEventObject,
+	type DailyMeetingState,
+	type DailyParticipant,
+	type DailyParticipantsObject,
+	type DailyTrackState,
 } from "@daily-co/daily-js";
-import {
-	DailyAudioTrack,
-	DailyProvider,
-	useAudioLevelObserver,
-	useAudioTrack,
-	useDaily,
-	useDailyEvent,
-	useMeetingState,
-	useNetwork,
-	useParticipantIds,
-} from "@daily-co/daily-react";
-import * as React from "react";
 import * as R from "remeda";
-import { useLatestRef } from "~/hooks/useLatestRef";
+import {
+	type Accessor,
+	createContext,
+	createEffect,
+	createMemo,
+	createSignal,
+	For,
+	onSettled,
+	Show,
+	useContext,
+} from "solid-js";
 import { usePersistedState } from "~/modules/persisted-state/hooks";
 import * as PersistedState from "~/modules/persisted-state/persisted-state";
 import { logger } from "~/utils/logger";
@@ -42,18 +43,29 @@ const audioElements = new Set<HTMLAudioElement>();
 let previousTeardown: Promise<void> = Promise.resolve();
 let pendingMic: Promise<boolean> | null = null;
 
-export function VoiceCall({
-	roomId,
-	roomUrl,
-	token,
-}: {
+/** The call object and the state of it the call's parts share, what daily-react's provider kept. */
+interface DailyScope {
+	daily: DailyCall;
+	isJoined: Accessor<boolean>;
+	/** Session ids of everyone in the call, the local participant included. */
+	sessionIds: Accessor<string[]>;
+	localSessionId: Accessor<string | null>;
+}
+
+const DailyScopeContext = createContext<DailyScope>();
+
+export function VoiceCall(props: {
 	roomId: number;
 	roomUrl: string;
 	token: string;
 }) {
-	const [callObject, setCallObject] = React.useState<DailyCall | null>(null);
+	const [createdCallObject, setCallObject] = createSignal<DailyCall | null>(
+		null,
+	);
+	const joinUrl = createMemo(() => props.roomUrl);
+	const joinToken = createMemo(() => props.token);
 
-	React.useEffect(() => {
+	onSettled(() => {
 		let unmounted = false;
 		let created: DailyCall | null = null;
 
@@ -61,14 +73,15 @@ export function VoiceCall({
 			if (unmounted) return;
 
 			// the mic is only acquired on unmute, see `ensureMic`
-			created = Daily.createCallObject({
+			const newCallObject = Daily.createCallObject({
 				audioSource: false,
 				videoSource: false,
 				startVideoOff: true,
 				startAudioOff: true,
 				subscribeToTracksAutomatically: true,
 			});
-			setCallObject(created);
+			created = newCallObject;
+			setCallObject(() => newCallObject);
 		});
 
 		return () => {
@@ -80,157 +93,245 @@ export function VoiceCall({
 					logger.error("Tearing down the voice call failed", error);
 				});
 		};
-	}, []);
+	});
 
-	React.useEffect(() => {
-		if (!callObject) return;
+	createEffect(
+		() => ({
+			callObject: createdCallObject(),
+			roomUrl: joinUrl(),
+			token: joinToken(),
+		}),
+		({ callObject, roomUrl, token }) => {
+			if (!callObject) return;
 
-		let superseded = false;
+			let superseded = false;
 
-		callObject.setLocalVideo(false);
-		voiceClient.registerCallHandle({
-			setLocalAudio: (enabled) => callObject.setLocalAudio(enabled),
-			ensureMic: (options) => ensureMic(callObject, options),
-			leave: () => callObject.leave(),
-			resumeAudio: () => {
-				micCapture.resume();
-				void voicePlayback.resume().catch(flagIfAutoplayBlocked);
-				for (const audio of audioElements) {
-					void audio.play().catch(flagIfAutoplayBlocked);
-				}
-			},
-		});
-
-		callObject
-			.join({ url: roomUrl, token, startVideoOff: true, startAudioOff: true })
-			.then(() => {
-				if (superseded) return;
-				voiceClient.markConnected(callObject.participants().local.session_id);
-			})
-			.catch((error: unknown) => {
-				if (superseded) return;
-				logger.error("Joining the voice call failed", error);
-				voiceClient.markFailed("JOIN_FAILED", String(error));
+			callObject.setLocalVideo(false);
+			voiceClient.registerCallHandle({
+				setLocalAudio: (enabled) => callObject.setLocalAudio(enabled),
+				ensureMic: (options) => ensureMic(callObject, options),
+				leave: () => callObject.leave(),
+				resumeAudio: () => {
+					micCapture.resume();
+					void voicePlayback.resume().catch(flagIfAutoplayBlocked);
+					for (const audio of audioElements) {
+						void audio.play().catch(flagIfAutoplayBlocked);
+					}
+				},
 			});
 
-		return () => {
-			superseded = true;
-			voiceClient.registerCallHandle(null);
-		};
-	}, [callObject, roomUrl, token]);
+			callObject
+				.join({ url: roomUrl, token, startVideoOff: true, startAudioOff: true })
+				.then(() => {
+					if (superseded) return;
+					voiceClient.markConnected(callObject.participants().local.session_id);
+				})
+				.catch((error: unknown) => {
+					if (superseded) return;
+					logger.error("Joining the voice call failed", error);
+					voiceClient.markFailed("JOIN_FAILED", String(error));
+				});
 
-	if (!callObject) return null;
+			return () => {
+				superseded = true;
+				voiceClient.registerCallHandle(null);
+			};
+		},
+	);
 
 	return (
-		<DailyProvider callObject={callObject}>
-			<CallEvents roomId={roomId} />
-			<MicSettingsSync />
-			<DeafenedSync />
-			<ParticipantsSync />
-			<RemoteAudio />
-			<Telemetry />
-			<Latency />
-			<ScreenWakeLock />
-			<ResumeCheck />
-		</DailyProvider>
+		<Show when={createdCallObject()} keyed>
+			{(daily) => {
+				const scope = createDailyScope(daily);
+
+				return (
+					<DailyScopeContext value={scope}>
+						<CallEvents roomId={props.roomId} />
+						<MicSettingsSync />
+						<DeafenedSync />
+						<ParticipantsSync />
+						<RemoteAudio />
+						<Telemetry />
+						<Latency />
+						<ScreenWakeLock />
+						<ResumeCheck />
+					</DailyScopeContext>
+				);
+			}}
+		</Show>
 	);
 }
 
-function CallEvents({ roomId }: { roomId: number }) {
-	useDailyEvent(
-		"error",
-		React.useCallback(
-			(event: DailyEventObjectFatalError) => {
-				switch (event.error?.type) {
-					case "exp-token": {
-						void voiceClient.leave("TOKEN_EXPIRED").then(() => {
-							if (document.visibilityState === "visible") {
-								void voiceClient.join(roomId);
-							}
-						});
-						return;
-					}
-					case "ejected":
-					case "exp-room": {
-						void voiceClient.leave("EJECTED");
-						return;
-					}
-					case "connection-error": {
-						void voiceClient.reconnect(event.errorMsg);
-						return;
-					}
-					default: {
-						voiceClient.markFailed("JOIN_FAILED", event.errorMsg);
-					}
-				}
-			},
-			[roomId],
+function createDailyScope(daily: DailyCall): DailyScope {
+	const [meetingState, setMeetingState] = createSignal<DailyMeetingState>(
+		daily.meetingState(),
+	);
+	const [participants, setParticipants] = createSignal<
+		Array<{ sessionId: string; isLocal: boolean }>
+	>(participantEntries(daily.participants()));
+
+	onSettled(() => {
+		const updateMeetingState = () => setMeetingState(daily.meetingState());
+		const initParticipants = (all: DailyParticipantsObject) => {
+			if (!all.local) return;
+			setParticipants(participantEntries(all));
+		};
+		const clearParticipants = () => setParticipants([]);
+
+		return combineCleanups([
+			onDailyEvent(daily, "loading", updateMeetingState),
+			onDailyEvent(daily, "loaded", updateMeetingState),
+			onDailyEvent(daily, "joining-meeting", () => {
+				updateMeetingState();
+				initParticipants(daily.participants());
+			}),
+			onDailyEvent(daily, "joined-meeting", (event) => {
+				updateMeetingState();
+				initParticipants(event.participants);
+			}),
+			onDailyEvent(daily, "left-meeting", () => {
+				updateMeetingState();
+				clearParticipants();
+			}),
+			onDailyEvent(daily, "error", updateMeetingState),
+			onDailyEvent(daily, "call-instance-destroyed", () => {
+				setMeetingState("new");
+				clearParticipants();
+			}),
+			onDailyEvent(daily, "participant-joined", (event) => {
+				const { session_id: sessionId, local: isLocal } = event.participant;
+				setParticipants((previous) =>
+					previous.some((entry) => entry.sessionId === sessionId)
+						? previous
+						: [...previous, { sessionId, isLocal }],
+				);
+			}),
+			onDailyEvent(daily, "participant-updated", (event) => {
+				const { session_id: sessionId, local: isLocal } = event.participant;
+				if (!isLocal) return;
+				setParticipants((previous) =>
+					previous.some((entry) => entry.sessionId === sessionId)
+						? previous
+						: [
+								...previous.filter((entry) => !entry.isLocal),
+								{ sessionId, isLocal },
+							],
+				);
+			}),
+			onDailyEvent(daily, "participant-left", (event) => {
+				const sessionId = event.participant.session_id;
+				setParticipants((previous) =>
+					previous.filter((entry) => entry.sessionId !== sessionId),
+				);
+			}),
+		]);
+	});
+
+	return {
+		daily,
+		isJoined: createMemo(() => meetingState() === "joined-meeting"),
+		sessionIds: createMemo(
+			() => participants().map((entry) => entry.sessionId),
+			{ equals: isSameIds },
 		),
-	);
+		localSessionId: createMemo(
+			() => participants().find((entry) => entry.isLocal)?.sessionId ?? null,
+		),
+	};
+}
 
-	const interruptedConnections = React.useRef(new Set<string>());
-	useDailyEvent(
-		"network-connection",
-		React.useCallback((event: DailyEventObjectNetworkConnectionEvent) => {
-			if (!WATCHED_CONNECTIONS.includes(event.type)) return;
+function CallEvents(props: { roomId: number }) {
+	const interruptedConnections = new Set<string>();
 
-			const interrupted = interruptedConnections.current;
-			if (event.event === "interrupted") interrupted.add(event.type);
-			if (event.event === "connected") interrupted.delete(event.type);
-			voiceClient.setConnectionInterrupted(interrupted.size > 0);
-		}, []),
-	);
-
-	useDailyEvent(
-		"camera-error",
-		React.useCallback((event: DailyEventObjectCameraError) => {
-			const { error } = event;
-			if (error.type === "permissions") {
-				voiceClient.flagError("MIC_DENIED", error.msg);
-			} else if (error.type === "not-found") {
-				voiceClient.flagError("MIC_NOT_FOUND", error.msg);
+	useDailyEvent("error", (event) => {
+		switch (event.error?.type) {
+			case "exp-token": {
+				void voiceClient.leave("TOKEN_EXPIRED").then(() => {
+					if (document.visibilityState === "visible") {
+						void voiceClient.join(props.roomId);
+					}
+				});
+				return;
 			}
-		}, []),
-	);
+			case "ejected":
+			case "exp-room": {
+				void voiceClient.leave("EJECTED");
+				return;
+			}
+			case "connection-error": {
+				void voiceClient.reconnect(event.errorMsg);
+				return;
+			}
+			default: {
+				voiceClient.markFailed("JOIN_FAILED", event.errorMsg);
+			}
+		}
+	});
+
+	useDailyEvent("network-connection", (event) => {
+		if (!WATCHED_CONNECTIONS.includes(event.type)) return;
+
+		if (event.event === "interrupted") interruptedConnections.add(event.type);
+		if (event.event === "connected") interruptedConnections.delete(event.type);
+		voiceClient.setConnectionInterrupted(interruptedConnections.size > 0);
+	});
+
+	useDailyEvent("camera-error", (event) => {
+		const { error } = event;
+		if (error.type === "permissions") {
+			voiceClient.flagError("MIC_DENIED", error.msg);
+		} else if (error.type === "not-found") {
+			voiceClient.flagError("MIC_NOT_FOUND", error.msg);
+		}
+	});
 
 	return null;
 }
 
 function MicSettingsSync() {
 	const [settings] = usePersistedState(voiceSettingsPersisted);
-	const { call } = useVoiceSnapshot();
-	const gateAlwaysOpen = call?.inputMode === "PUSH_TO_TALK";
+	const snapshot = useVoiceSnapshot();
+	const gateAlwaysOpen = createMemo(
+		() => snapshot().call?.inputMode === "PUSH_TO_TALK",
+	);
 
-	React.useEffect(() => {
-		micCapture.update(settings, { gateAlwaysOpen });
-	}, [settings, gateAlwaysOpen]);
+	createEffect(
+		() => ({ settings: settings(), gateAlwaysOpen: gateAlwaysOpen() }),
+		(current) => {
+			micCapture.update(current.settings, {
+				gateAlwaysOpen: current.gateAlwaysOpen,
+			});
+		},
+	);
 
 	return null;
 }
 
 function DeafenedSync() {
-	const daily = useDaily();
-	const isJoined = useMeetingState() === "joined-meeting";
-	const deafened = useVoiceSnapshot().call?.deafened ?? false;
+	const { daily, isJoined } = useContext(DailyScopeContext);
+	const snapshot = useVoiceSnapshot();
+	const deafened = createMemo(() => snapshot().call?.deafened ?? false);
 
-	React.useEffect(() => {
-		if (!daily || !isJoined) return;
+	createEffect(
+		() => ({ isJoined: isJoined(), deafened: deafened() }),
+		(current) => {
+			if (!current.isJoined) return;
 
-		daily.setUserData({ deafened }).catch((error: unknown) => {
-			logger.warn("Sharing the deafen state failed", error);
-		});
-	}, [daily, isJoined, deafened]);
+			daily
+				.setUserData({ deafened: current.deafened })
+				.catch((error: unknown) => {
+					logger.warn("Sharing the deafen state failed", error);
+				});
+		},
+	);
 
 	return null;
 }
 
 function ParticipantsSync() {
-	const daily = useDaily();
-	const sessionIds = useParticipantIds();
+	const { daily, sessionIds } = useContext(DailyScopeContext);
 
-	const sync = React.useCallback(() => {
-		if (daily) voiceClient.updateParticipants(participantsOf(daily));
-	}, [daily]);
+	const sync = () => voiceClient.updateParticipants(participantsOf(daily));
 
 	useDailyEvent("participant-joined", sync);
 	useDailyEvent("participant-updated", sync);
@@ -238,154 +339,218 @@ function ParticipantsSync() {
 	useDailyEvent("joined-meeting", sync);
 
 	return (
-		<>
-			{sessionIds.map((sessionId) => (
-				<SpeakingObserver key={sessionId} sessionId={sessionId} />
-			))}
-		</>
+		<For each={sessionIds()}>
+			{(sessionId) => <SpeakingObserver sessionId={sessionId} />}
+		</For>
 	);
 }
 
-function SpeakingObserver({ sessionId }: { sessionId: string }) {
-	useAudioLevelObserver(
-		sessionId,
-		React.useCallback(
-			(level: number) =>
-				voiceClient.setSpeaking(sessionId, level > SPEAKING_LEVEL),
-			[sessionId],
-		),
-	);
+function SpeakingObserver(props: { sessionId: string }) {
+	const { daily, localSessionId } = useContext(DailyScopeContext);
+	const isLocal = () => props.sessionId === localSessionId();
 
-	React.useEffect(
-		() => () => voiceClient.setSpeaking(sessionId, false),
-		[sessionId],
-	);
+	useDailyEvent("local-audio-level", (event) => {
+		if (!isLocal()) return;
+		voiceClient.setSpeaking(props.sessionId, event.audioLevel > SPEAKING_LEVEL);
+	});
+	useDailyEvent("remote-participants-audio-level", (event) => {
+		if (isLocal()) return;
+		voiceClient.setSpeaking(
+			props.sessionId,
+			event.participantsAudioLevel[props.sessionId] > SPEAKING_LEVEL,
+		);
+	});
+
+	createEffect(isLocal, (local) => {
+		if (daily.isDestroyed()) return;
+
+		if (local) {
+			if (daily.isLocalAudioLevelObserverRunning()) return;
+			try {
+				void daily.startLocalAudioLevelObserver();
+			} catch {
+				// not supported in this browser
+			}
+			return;
+		}
+
+		if (daily.isRemoteParticipantsAudioLevelObserverRunning()) return;
+		void daily.startRemoteParticipantsAudioLevelObserver();
+	});
+
+	onSettled(() => () => voiceClient.setSpeaking(props.sessionId, false));
 
 	return null;
 }
 
 function RemoteAudio() {
-	const daily = useDaily();
-	const remoteSessionIds = useParticipantIds({ filter: "remote" });
-	const [{ outputDeviceId }] = usePersistedState(voiceSettingsPersisted);
+	const { daily, sessionIds, localSessionId } = useContext(DailyScopeContext);
+	const remoteSessionIds = createMemo(
+		() => sessionIds().filter((sessionId) => sessionId !== localSessionId()),
+		{ equals: isSameIds },
+	);
+	const [settings] = usePersistedState(voiceSettingsPersisted);
+	const outputDeviceId = createMemo(() => settings().outputDeviceId);
 
-	React.useEffect(() => {
-		voicePlayback.setDevice(outputDeviceId);
-	}, [outputDeviceId]);
+	createEffect(outputDeviceId, (deviceId) => {
+		voicePlayback.setDevice(deviceId);
+	});
 
 	return (
-		<>
-			{remoteSessionIds.map((sessionId) => (
+		<For each={remoteSessionIds()}>
+			{(sessionId) => (
 				<ParticipantAudio
-					key={sessionId}
 					sessionId={sessionId}
-					userId={Number(daily?.participants()[sessionId]?.user_id)}
+					userId={Number(daily.participants()[sessionId]?.user_id)}
 				/>
-			))}
-		</>
+			)}
+		</For>
 	);
 }
 
-function ParticipantAudio({
-	sessionId,
-	userId,
-}: {
-	sessionId: string;
-	userId: number;
-}) {
-	const { volumeByUserId, call } = useVoiceSnapshot();
-	const [{ outputVolume, outputDeviceId }] = usePersistedState(
-		voiceSettingsPersisted,
+function ParticipantAudio(props: { sessionId: string; userId: number }) {
+	const { daily } = useContext(DailyScopeContext);
+	const snapshot = useVoiceSnapshot();
+	const [settings] = usePersistedState(voiceSettingsPersisted);
+	const [trackState, setTrackState] = createSignal<DailyTrackState | undefined>(
+		() => daily.participants()[props.sessionId]?.tracks.audio,
 	);
-	const audioRef = React.useRef<HTMLAudioElement>(null);
-	const track = useAudioTrack(sessionId).persistentTrack;
-	const volume = (volumeByUserId.get(userId) ?? 1) * (outputVolume / 100);
-	const deafened = call?.deafened ?? false;
-	const isBoosted = volume > 1 && !deafened && Boolean(track);
-	const volumeRef = useLatestRef(volume);
-	const boostRef = React.useRef<PlaybackBoost | null>(null);
+	const track = createMemo(() => trackState()?.persistentTrack);
+	const subscribed = createMemo(() => trackState()?.subscribed ?? false);
+	const volume = createMemo(
+		() =>
+			(snapshot().volumeByUserId.get(props.userId) ?? 1) *
+			(settings().outputVolume / 100),
+	);
+	const deafened = createMemo(() => snapshot().call?.deafened ?? false);
+	const isBoosted = createMemo(
+		() => volume() > 1 && !deafened() && Boolean(track()),
+	);
+	const outputDeviceId = createMemo(() => settings().outputDeviceId);
+	let audio!: HTMLAudioElement;
+	let boost: PlaybackBoost | null = null;
+	let latestVolume = 1;
 
-	React.useEffect(() => {
-		const audio = audioRef.current;
-		if (!audio) return;
+	const followTrack = (participant: DailyParticipant) => {
+		if (participant.session_id !== props.sessionId) return;
+		setTrackState(() => participant.tracks.audio);
+	};
+	useDailyEvent("participant-joined", (event) =>
+		followTrack(event.participant),
+	);
+	useDailyEvent("participant-updated", (event) =>
+		followTrack(event.participant),
+	);
+	useDailyEvent("participant-left", (event) => {
+		if (event.participant.session_id !== props.sessionId) return;
+		audio.srcObject = null;
+	});
+	// releases the element fully so a later join starts clean, iOS Safari breaks otherwise
+	useDailyEvent("left-meeting", () => {
+		audio.pause();
+		audio.srcObject = null;
+	});
 
-		// iOS ignores `volume` (lol), muting at least works everywhere
-		audio.volume = Math.min(1, volume);
-		audio.muted = volume === 0 || deafened || isBoosted;
-	}, [volume, deafened, isBoosted]);
+	createEffect(
+		() => ({ volume: volume(), deafened: deafened(), isBoosted: isBoosted() }),
+		(current) => {
+			latestVolume = current.volume;
+			// iOS ignores `volume` (lol), muting at least works everywhere
+			audio.volume = Math.min(1, current.volume);
+			audio.muted =
+				current.volume === 0 || current.deafened || current.isBoosted;
+			boost?.setGain(current.volume);
+		},
+	);
 
-	React.useEffect(() => {
-		if (!isBoosted || !track) return;
+	createEffect(
+		() => ({ isBoosted: isBoosted(), track: track() }),
+		(current) => {
+			if (!current.isBoosted || !current.track) return;
 
-		const boost = voicePlayback.boost(
-			track,
-			volumeRef.current,
-			flagIfAutoplayBlocked,
-		);
-		boostRef.current = boost;
-		return () => {
-			boost.stop();
-			boostRef.current = null;
-		};
-	}, [isBoosted, track, volumeRef]);
+			const started = voicePlayback.boost(
+				current.track,
+				latestVolume,
+				flagIfAutoplayBlocked,
+			);
+			boost = started;
+			return () => {
+				started.stop();
+				boost = null;
+			};
+		},
+	);
 
-	React.useEffect(() => {
-		boostRef.current?.setGain(volume);
-	}, [volume]);
-
-	React.useEffect(() => {
-		const audio = audioRef.current;
-		if (!audio || !canPickOutputDevice()) return;
+	createEffect(outputDeviceId, (deviceId) => {
+		if (!canPickOutputDevice()) return;
 
 		audio
-			.setSinkId(outputDeviceId === DEFAULT_DEVICE_ID ? "" : outputDeviceId)
+			.setSinkId(deviceId === DEFAULT_DEVICE_ID ? "" : deviceId)
 			.catch((error: unknown) => {
 				logger.warn(
 					"Playing the voice call on the picked device failed",
 					error,
 				);
 			});
-	}, [outputDeviceId]);
+	});
 
-	React.useEffect(() => {
-		const audio = audioRef.current;
-		if (!audio) return;
+	// Safari can skip `canplay` after a `srcObject` swap, `load()` makes it pick the new stream up
+	createEffect(track, (persistentTrack) => {
+		if (!persistentTrack) return;
 
+		const handleLoadedMetadata = () => {
+			audio.play().catch((error: DOMException) => {
+				if (error.name === "NotAllowedError") {
+					voiceClient.setAudioBlocked(true);
+					voiceClient.flagError("AUTOPLAY_BLOCKED", error.message ?? null);
+				}
+			});
+		};
+		audio.addEventListener("loadedmetadata", handleLoadedMetadata);
+		audio.srcObject = new MediaStream([persistentTrack]);
+		audio.load();
+
+		return () =>
+			audio.removeEventListener("loadedmetadata", handleLoadedMetadata);
+	});
+
+	onSettled(() => {
 		audioElements.add(audio);
 		return () => {
 			audioElements.delete(audio);
 		};
-	}, []);
+	});
 
 	return (
-		<DailyAudioTrack
-			ref={audioRef}
-			sessionId={sessionId}
-			onPlayFailed={(event) => {
-				if (event.name === "NotAllowedError") {
-					voiceClient.setAudioBlocked(true);
-					voiceClient.flagError("AUTOPLAY_BLOCKED", event.message ?? null);
-				}
-			}}
+		// biome-ignore lint/a11y/useMediaCaption: a voice call has no captions
+		<audio
+			ref={audio}
+			autoplay
+			data-session-id={props.sessionId}
+			data-audio-type="audio"
+			data-subscribed={String(subscribed())}
 		/>
 	);
 }
 
 function Telemetry() {
-	const { networkState } = useNetwork();
-	const networkStateRef = useLatestRef(networkState);
+	let networkState = "unknown";
 
-	React.useEffect(() => {
+	useDailyEvent("network-quality-change", (event) => {
+		networkState = event.networkState;
+	});
+	useDailyEvent("left-meeting", () => {
+		networkState = "unknown";
+	});
+
+	onSettled(() => {
 		const totals = { lowQualitySeconds: 0, talkSeconds: 0 };
 
 		const tick = setInterval(() => {
 			const call = voiceClient.getSnapshot().call;
 			if (call?.status !== "CONNECTED") return;
 
-			if (
-				networkStateRef.current === "bad" ||
-				networkStateRef.current === "warning"
-			) {
+			if (networkState === "bad" || networkState === "warning") {
 				totals.lowQualitySeconds++;
 			}
 			if (call.micEnabled) totals.talkSeconds++;
@@ -400,17 +565,16 @@ function Telemetry() {
 			clearInterval(tick);
 			clearInterval(flush);
 		};
-	}, []);
+	});
 
 	return null;
 }
 
 function Latency() {
-	const daily = useDaily();
-	const isJoined = useMeetingState() === "joined-meeting";
+	const { daily, isJoined } = useContext(DailyScopeContext);
 
-	React.useEffect(() => {
-		if (!daily || !isJoined) return;
+	createEffect(isJoined, (joined) => {
+		if (!joined) return;
 
 		const poll = setInterval(async () => {
 			try {
@@ -431,18 +595,16 @@ function Latency() {
 			clearInterval(poll);
 			voiceClient.setLatency(null);
 		};
-	}, [daily, isJoined]);
+	});
 
 	return null;
 }
 
 /** A page the browser froze in the background can come back to a call Daily has ended without a word. */
 function ResumeCheck() {
-	const daily = useDaily();
+	const { daily } = useContext(DailyScopeContext);
 
-	React.useEffect(() => {
-		if (!daily) return;
-
+	onSettled(() => {
 		const check = () => {
 			if (document.visibilityState !== "visible") return;
 			if (voiceClient.getSnapshot().call?.status !== "CONNECTED") return;
@@ -455,13 +617,13 @@ function ResumeCheck() {
 
 		document.addEventListener("visibilitychange", check);
 		return () => document.removeEventListener("visibilitychange", check);
-	}, [daily]);
+	});
 
 	return null;
 }
 
 function ScreenWakeLock() {
-	React.useEffect(() => {
+	onSettled(() => {
 		if (!("wakeLock" in navigator)) return;
 
 		let sentinel: WakeLockSentinel | null = null;
@@ -484,9 +646,46 @@ function ScreenWakeLock() {
 			document.removeEventListener("visibilitychange", acquire);
 			void sentinel?.release().catch(() => {});
 		};
-	}, []);
+	});
 
 	return null;
+}
+
+function useDailyEvent<T extends DailyEvent>(
+	event: T,
+	handler: (event: DailyEventObject<T>) => void,
+) {
+	const { daily } = useContext(DailyScopeContext);
+
+	onSettled(() => onDailyEvent(daily, event, handler));
+}
+
+function onDailyEvent<T extends DailyEvent>(
+	daily: DailyCall,
+	event: T,
+	handler: (event: DailyEventObject<T>) => void,
+) {
+	daily.on(event, handler);
+	return () => {
+		daily.off(event, handler);
+	};
+}
+
+function combineCleanups(cleanups: Array<() => void>) {
+	return () => {
+		for (const cleanup of cleanups) cleanup();
+	};
+}
+
+function participantEntries(participants: DailyParticipantsObject) {
+	return Object.values(participants).map((participant) => ({
+		sessionId: participant.session_id,
+		isLocal: participant.local,
+	}));
+}
+
+function isSameIds(a: string[], b: string[]) {
+	return a.length === b.length && a.every((id, index) => id === b[index]);
 }
 
 function participantsOf(daily: DailyCall): VoiceCallParticipant[] {

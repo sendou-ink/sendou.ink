@@ -1,6 +1,13 @@
+import { isServer } from "@solidjs/web";
 import { addWeeks } from "date-fns";
 import type { RawPicoCAD2File } from "picocad2-web";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import {
+	type Accessor,
+	createEffect,
+	createMemo,
+	createSignal,
+	isHydrating,
+} from "solid-js";
 import { ADMIN_ID, QA_IDS } from "~/features/admin/admin-constants";
 import type { Role } from "~/modules/permissions/types";
 import { usePersistedState } from "~/modules/persisted-state/hooks";
@@ -19,21 +26,40 @@ const xpTrophyStates = new Map<string, string>();
 
 // Downloads and parses the master file containing ALL XP trophies to create a model file for the requested variant.
 // We get an overall smaller file size and better performance with this.
-export function useXpTrophyState(variant: XpTrophy.Variant | null) {
-	const master = useSyncExternalStore(
-		variant ? subscribeToXpTrophyMaster : subscribeToNothing,
-		() => xpTrophyMaster,
-		() => null,
+export function useXpTrophyState(
+	variant: Accessor<XpTrophy.Variant | null>,
+): Accessor<string | null> {
+	const [master, setMaster] = createSignal<RawPicoCAD2File | null>(
+		isServer || isHydrating() ? null : xpTrophyMaster,
 	);
-	if (!variant || !master) return null;
 
-	const code = XpTrophy.code(variant);
-	const cached = xpTrophyStates.get(code);
-	if (cached) return cached;
+	createEffect(
+		() => Boolean(variant()),
+		(hasVariant) => {
+			if (!hasVariant) return;
 
-	const state = JSON.stringify(XpTrophy.variantState(master, variant));
-	xpTrophyStates.set(code, state);
-	return state;
+			const sync = () => setMaster(() => xpTrophyMaster);
+			sync();
+
+			return subscribeToXpTrophyMaster(sync);
+		},
+	);
+
+	return () => {
+		const currentVariant = variant();
+		const currentMaster = master();
+		if (!currentVariant || !currentMaster) return null;
+
+		const code = XpTrophy.code(currentVariant);
+		const cached = xpTrophyStates.get(code);
+		if (cached) return cached;
+
+		const state = JSON.stringify(
+			XpTrophy.variantState(currentMaster, currentVariant),
+		);
+		xpTrophyStates.set(code, state);
+		return state;
+	};
 }
 
 function subscribeToXpTrophyMaster(listener: () => void) {
@@ -53,10 +79,6 @@ function subscribeToXpTrophyMaster(listener: () => void) {
 	return () => {
 		xpTrophyMasterListeners.delete(listener);
 	};
-}
-
-function subscribeToNothing() {
-	return () => {};
 }
 
 export function canBackfillTrophies(user?: { roles: Array<Role> } | null) {
@@ -134,24 +156,29 @@ function cacheEntryChars(key: string, value: string | null) {
 	return key.length + (value?.length ?? 0);
 }
 
-export function useProgressiveRender(total: number, resetKey: string) {
-	const [count, setCount] = useState(1);
-	const [prevKey, setPrevKey] = useState(resetKey);
+/** How many items to render, growing by one per animation frame up to `total`; starts over from one when `resetKey` changes. */
+export function useProgressiveRender(
+	total: Accessor<number>,
+	resetKey: Accessor<string>,
+): Accessor<number> {
+	const [count, setCount] = createSignal(() => {
+		resetKey();
+		return 1;
+	});
 
-	if (prevKey !== resetKey) {
-		setPrevKey(resetKey);
-		setCount(1);
-	}
+	const isGrowing = createMemo(() => count() < total());
 
-	useEffect(() => {
-		if (count >= total) return;
+	// grows frame by frame until `isGrowing` flips, which cancels the loop
+	createEffect(isGrowing, (growing) => {
+		if (!growing) return;
 
-		const id = requestAnimationFrame(() => {
+		let id = requestAnimationFrame(function grow() {
 			setCount((c) => c + 1);
+			id = requestAnimationFrame(grow);
 		});
 
 		return () => cancelAnimationFrame(id);
-	}, [count, total]);
+	});
 
 	return count;
 }

@@ -103,7 +103,6 @@ export function setChoice(
 	return update(userId, entry, now);
 }
 
-/** Replaces who is live on stream, reporting the users whose status changed by it. */
 export function setStreaming(
 	userIds: Iterable<number>,
 	now = Date.now(),

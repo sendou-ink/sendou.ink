@@ -25,9 +25,11 @@ const BUILD_INPUTS = [
 	"tsconfig.json",
 	"vite.config.ts",
 	"vite-css-plugins.ts",
+	"vite-file-routes.ts",
+	"vite-i18n-plugin.ts",
 ];
 /** What the command line of a worker's server contains, telling a leftover of an earlier run from anything else on the ports. */
-const SERVER_ENTRY = "./build/server/index.js";
+const SERVER_ENTRY = "./dist/server/node.js";
 const SERVER_LOG_TAIL_LINES = 30;
 
 declare global {
@@ -178,7 +180,7 @@ function logTail(logPath: string) {
 function isBuildFresh(): boolean {
 	if (process.env.E2E_FORCE_BUILD === "true") return false;
 	if (!fs.existsSync(BUILD_MARKER_FILE)) return false;
-	if (!fs.existsSync("build/server/index.js")) return false;
+	if (!fs.existsSync(SERVER_ENTRY)) return false;
 
 	try {
 		const marker = JSON.parse(fs.readFileSync(BUILD_MARKER_FILE, "utf8"));
@@ -188,7 +190,7 @@ function isBuildFresh(): boolean {
 	}
 
 	const markerMtime = fs.statSync(BUILD_MARKER_FILE).mtimeMs;
-	if (fs.statSync("build/server/index.js").mtimeMs > markerMtime) return false;
+	if (fs.statSync(SERVER_ENTRY).mtimeMs > markerMtime) return false;
 
 	try {
 		const changedInput = execSync(
@@ -262,39 +264,35 @@ async function globalSetup(config: FullConfig) {
 
 		// biome-ignore lint/suspicious/noConsole: CLI script output
 		console.log(`Starting server for worker ${i} on port ${port}...`);
-		// react-router-serve directly instead of `pnpm start`: ensureMigratedDb
+		// the server entry directly instead of `pnpm start`: ensureMigratedDb
 		// above already migrated, making the script's `migrate up` step redundant
-		const serverProcess = spawn(
-			process.execPath,
-			["./node_modules/@react-router/serve/bin.cjs", SERVER_ENTRY],
-			{
-				env: {
-					...process.env,
-					NODE_ENV: "production",
-					DB_PATH: dbPath,
-					PORT: String(port),
-					DISCORD_CLIENT_ID: "123",
-					DISCORD_CLIENT_SECRET: "secret",
-					SESSION_SECRET: "secret",
-					VITE_SITE_DOMAIN: `http://localhost:${port}`,
-					VITE_E2E_TEST_RUN: "true",
-					STORAGE_END_POINT: "http://127.0.0.1:9000",
-					STORAGE_ACCESS_KEY: "seaweedfs-user",
-					STORAGE_SECRET: "seaweedfs-password",
-					STORAGE_REGION: "us-east-1",
-					STORAGE_BUCKET,
-					// creds from .env must not reach test servers (SyncLiveStreams would
-					// hit the real Twitch API and overwrite factory-seeded streams)
-					TWITCH_CLIENT_ID: "",
-					TWITCH_CLIENT_SECRET: "",
-					// makes voice available, the calls to Daily go to its stand-in (FakeDaily.server.ts)
-					DAILY_API_KEY: "e2e",
-					DAILY_DOMAIN: "e2e",
-					DAILY_WEBHOOK_SECRET: "",
-				},
-				detached: false,
+		const serverProcess = spawn(process.execPath, [SERVER_ENTRY], {
+			env: {
+				...process.env,
+				NODE_ENV: "production",
+				DB_PATH: dbPath,
+				PORT: String(port),
+				DISCORD_CLIENT_ID: "123",
+				DISCORD_CLIENT_SECRET: "secret",
+				SESSION_SECRET: "secret",
+				VITE_SITE_DOMAIN: `http://localhost:${port}`,
+				VITE_E2E_TEST_RUN: "true",
+				STORAGE_END_POINT: "http://127.0.0.1:9000",
+				STORAGE_ACCESS_KEY: "seaweedfs-user",
+				STORAGE_SECRET: "seaweedfs-password",
+				STORAGE_REGION: "us-east-1",
+				STORAGE_BUCKET,
+				// creds from .env must not reach test servers (SyncLiveStreams would
+				// hit the real Twitch API and overwrite factory-seeded streams)
+				TWITCH_CLIENT_ID: "",
+				TWITCH_CLIENT_SECRET: "",
+				// makes voice available, the calls to Daily go to its stand-in (FakeDaily.server.ts)
+				DAILY_API_KEY: "e2e",
+				DAILY_DOMAIN: "e2e",
+				DAILY_WEBHOOK_SECRET: "",
 			},
-		);
+			detached: false,
+		});
 
 		SERVER_PROCESSES.push(serverProcess);
 

@@ -12,7 +12,6 @@ interface Period {
 	end: Date | null;
 }
 
-/** Logs an action the acting user (staff) took, in the caller's transaction if given. */
 export function insert(
 	{ type, targetUserId, metadata }: ModActionLogEntry,
 	trx?: Transaction<DB>,
@@ -29,7 +28,6 @@ export function insert(
 		.executeTakeFirstOrThrow();
 }
 
-/** Logs the acting user (staff) giving the user a role. */
 export function insertRoleGiven({
 	userId,
 	role,

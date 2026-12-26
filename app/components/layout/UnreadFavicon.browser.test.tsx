@@ -1,30 +1,35 @@
+import { flush } from "solid-js";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { render } from "vitest-browser-react";
+import { render } from "~/utils/test-render";
 import { faviconBadgeText, UnreadFavicon } from "./UnreadFavicon";
 
 const BASE_HREF = `data:image/svg+xml,${encodeURIComponent(
 	'<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="#eae4c8" /></svg>',
 )}`;
 
-const unread = vi.hoisted(() => ({
-	chat: 0,
-	notificationsSeen: [] as boolean[],
-}));
+const unread = await vi.hoisted(async () => {
+	const { createSignal } = await import("solid-js");
+	const [chat, setChat] = createSignal(0);
+	const [notificationsSeen, setNotificationsSeen] = createSignal<boolean[]>([]);
+	return { chat, setChat, notificationsSeen, setNotificationsSeen };
+});
 
 vi.mock("~/features/chat/ChatProvider", () => ({
-	useChatContext: () => ({ totalUnreadCount: unread.chat }),
+	useChatContext: () => ({ totalUnreadCount: () => unread.chat() }),
 }));
 
 vi.mock("~/features/notifications/NotificationsProvider", () => ({
 	useNotificationsData: () => ({
-		notifications: unread.notificationsSeen.map((seen, id) => ({ id, seen })),
+		notifications: () =>
+			unread.notificationsSeen().map((seen, id) => ({ id, seen })),
 		refresh: () => {},
 	}),
 }));
 
 afterEach(() => {
-	unread.chat = 0;
-	unread.notificationsSeen = [];
+	unread.setChat(0);
+	unread.setNotificationsSeen([]);
+	flush();
 });
 
 describe("faviconBadgeText", () => {
@@ -41,38 +46,40 @@ describe("faviconBadgeText", () => {
 
 describe("UnreadFavicon", () => {
 	test("uses the plain icon when nothing is unread", async () => {
-		unread.notificationsSeen = [true, true];
+		unread.setNotificationsSeen([true, true]);
+		flush();
 
-		await render(<UnreadFavicon baseHref={BASE_HREF} />);
+		await render(() => <UnreadFavicon baseHref={BASE_HREF} />);
 
 		expect(faviconHref()).toBe(BASE_HREF);
 	});
 
 	test("draws a badge when chat messages or notifications are unread, and drops it once read", async () => {
-		unread.chat = 2;
-		unread.notificationsSeen = [false, true];
+		unread.setChat(2);
+		unread.setNotificationsSeen([false, true]);
+		flush();
 
-		const screen = await render(<UnreadFavicon baseHref={BASE_HREF} />);
+		await render(() => <UnreadFavicon baseHref={BASE_HREF} />);
 
 		await vi.waitFor(() =>
 			expect(faviconHref()).toMatch(/^data:image\/png;base64,/),
 		);
 		const badgedThree = faviconHref();
 
-		unread.chat = 7;
-		await screen.rerender(<UnreadFavicon baseHref={BASE_HREF} />);
+		unread.setChat(7);
+		flush();
 		await vi.waitFor(() => expect(faviconHref()).not.toBe(badgedThree));
 		expect(faviconHref()).toMatch(/^data:image\/png;base64,/);
 
-		unread.chat = 0;
-		unread.notificationsSeen = [true, true];
-		await screen.rerender(<UnreadFavicon baseHref={BASE_HREF} />);
+		unread.setChat(0);
+		unread.setNotificationsSeen([true, true]);
+		flush();
 
 		expect(faviconHref()).toBe(BASE_HREF);
 	});
 
 	test("is placed in the document head", async () => {
-		const screen = await render(<UnreadFavicon baseHref={BASE_HREF} />);
+		const screen = await render(() => <UnreadFavicon baseHref={BASE_HREF} />);
 
 		expect(screen.container.querySelector("link")).toBeNull();
 		expect(faviconHref()).toBe(BASE_HREF);

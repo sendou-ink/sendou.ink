@@ -286,7 +286,6 @@ export function categoryWeaponIds(weaponId: MainWeaponId): MainWeaponId[] {
 	return [weaponId, ...baseWeapons.filter((id) => id !== currentWeaponBaseId)];
 }
 
-/** Whether the given parameter has any tracked per-version history. */
 export function hasHistory(param: ParamValueWithHistory): boolean {
 	return param.history.length > 0;
 }
@@ -444,7 +443,6 @@ function changesFromHistory(
 	return result;
 }
 
-/** Every tracked change of one weapon grouped by the patch that introduced it, optionally with special points. */
 function computeWeaponPatchChanges(
 	parsed: ParsedWeaponParams,
 	versions: string[],
@@ -710,7 +708,6 @@ export function kitPatchHistories({
 	});
 }
 
-/** Formats a parameter value for display, trimming trailing zeroes from non-integer numbers. */
 export function formatValue(value: number | string): string {
 	if (typeof value === "number") {
 		if (Number.isInteger(value)) {

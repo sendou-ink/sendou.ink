@@ -1,3 +1,4 @@
+import { Match, Switch } from "solid-js";
 import { useMapPoolQuickFill } from "~/components/MapPoolPicker";
 import { FormField } from "~/form/FormField";
 import { useFormFieldContext } from "~/form/SendouForm";
@@ -16,12 +17,14 @@ function MapsSourceFormField() {
 	const { values } = useFormFieldContext();
 	const quickFill = useMapPoolQuickFill();
 
-	if (values.maps === "TOURNAMENT") {
-		return <FormField name="mapsTournamentId" />;
-	}
-	if (values.maps === "CUSTOM") {
-		return <FormField name="mapPool" options={{ quickFill }} />;
-	}
-
-	return null;
+	return (
+		<Switch>
+			<Match when={values().maps === "TOURNAMENT"}>
+				<FormField name="mapsTournamentId" />
+			</Match>
+			<Match when={values().maps === "CUSTOM"}>
+				<FormField name="mapPool" options={{ quickFill: quickFill() }} />
+			</Match>
+		</Switch>
+	);
 }

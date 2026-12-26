@@ -1,3 +1,4 @@
+import { TZDate } from "@date-fns/tz";
 import {
 	addDays,
 	addHours,
@@ -112,6 +113,38 @@ test.describe("Browsing the calendar", () => {
 		const gbTime = await clockHeaderTimeIn("en-GB");
 		await expect(gbTime).toHaveText(/\d{1,2}:\d{2}/);
 		await expect(gbTime).not.toHaveText(AM_PM);
+	});
+
+	test("lists an event under the viewer's day on a device's first visit", async ({
+		openContext,
+		factories,
+	}) => {
+		// Wednesday where the server is, still Tuesday for the viewer
+		const startsAt = set(nextWednesday(new TZDate(Date.now(), "UTC")), {
+			hours: 2,
+			minutes: 0,
+			seconds: 0,
+			milliseconds: 0,
+		});
+		await factories.CalendarEventFactory.create({
+			authorId: ADMIN_ID,
+			name: EVENT_NAME,
+			startTimes: [dateToDatabaseTimestamp(startsAt)],
+		});
+
+		const context = await openContext({
+			locale: "en-US",
+			timezoneId: "America/New_York",
+		});
+		// the server doesn't know the viewer's timezone yet
+		await context.clearCookies({ name: "timezone" });
+		const calendar = new CalendarPage(await context.newPage());
+		await calendar.goto(localDateToDayMonthYear(startsAt));
+
+		await expect(
+			calendar.tournamentCardOn("Tuesday", EVENT_NAME),
+		).toBeVisible();
+		await expect(calendar.tournamentCard(EVENT_NAME)).toHaveCount(1);
 	});
 });
 

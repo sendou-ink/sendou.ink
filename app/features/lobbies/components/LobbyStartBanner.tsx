@@ -1,6 +1,5 @@
 import { differenceInSeconds } from "date-fns";
-import { CalendarClock } from "lucide-react";
-import { useTranslation } from "react-i18next";
+import { CalendarClock } from "~/components/icons/lucide";
 import {
 	IconBanner,
 	MatchBannerContainer,
@@ -8,6 +7,7 @@ import {
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useFormatDistanceToNow } from "~/hooks/intl/useFormatDistanceToNow";
 import { useAutoRerender } from "~/hooks/useAutoRerender";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { databaseTimestampToDate } from "~/utils/dates";
 import { formatDuration } from "~/utils/duration";
 import * as LobbyState from "../core/LobbyState";
@@ -36,58 +36,54 @@ export function LobbyStartBanner() {
 		minute: "numeric",
 	});
 
-	const secondsLeft = differenceInSeconds(
-		databaseTimestampToDate(data.lobby.startsAt),
-		now,
-	);
-	const checkedInCount = data.lobby.participants.filter(
-		(participant) => participant.status === "CHECKED_IN",
-	).length;
-	const signedUpCount = LobbyState.signedUpCount(data.lobby.participants);
+	const secondsLeft = () =>
+		differenceInSeconds(databaseTimestampToDate(data().lobby.startsAt), now());
+	const checkedInCount = () =>
+		data().lobby.participants.filter(
+			(participant) => participant.status === "CHECKED_IN",
+		).length;
+	const signedUpCount = () =>
+		LobbyState.signedUpCount(data().lobby.participants);
 
 	return (
 		<MatchBannerContainer>
 			<IconBanner
 				icon={<CalendarClock size={32} />}
 				header={
-					<span
-						className={styles.countdown}
-						data-testid="lobby-start-countdown"
-						// the clock has moved on since the server rendered
-						suppressHydrationWarning
-					>
-						{secondsLeft > 0
+					// the clock has moved on since the server rendered
+					<span class={styles.countdown} data-testid="lobby-start-countdown">
+						{secondsLeft() > 0
 							? t("lobbies:start.countdown", {
 									time:
-										secondsLeft >= SECONDS_PER_DAY
-											? formatDistanceToNow(data.lobby.startsAt)
-											: formatDuration(secondsLeft),
+										secondsLeft() >= SECONDS_PER_DAY
+											? formatDistanceToNow(data().lobby.startsAt)
+											: formatDuration(secondsLeft()),
 								})
-							: data.isCheckInOpen
+							: data().isCheckInOpen
 								? t("lobbies:start.waitingForCheckIns")
 								: t("lobbies:start.waitingForSignUps")}
 					</span>
 				}
 				subtitle={
-					data.isCheckInOpen
+					data().isCheckInOpen
 						? t("lobbies:start.checkedIn", {
-								count: checkedInCount,
+								count: checkedInCount(),
 								needed: PLAYERS_PER_SET,
 							})
-						: signedUpCount >= PLAYERS_PER_SET
+						: signedUpCount() >= PLAYERS_PER_SET
 							? t("lobbies:start.checkInOpens", {
-									time: (secondsLeft >= SECONDS_PER_DAY
-										? dayTimeFormatter
-										: timeFormatter
-									).format(LobbyState.checkInOpensAt(data.lobby.startsAt)),
+									time: (secondsLeft() >= SECONDS_PER_DAY
+										? dayTimeFormatter()
+										: timeFormatter()
+									).format(LobbyState.checkInOpensAt(data().lobby.startsAt)),
 								})
 							: t("lobbies:start.signedUp", {
-									count: signedUpCount,
+									count: signedUpCount(),
 									needed: PLAYERS_PER_SET,
 								})
 				}
-				joinPool={joinInfo?.pool}
-				joinPass={joinInfo?.pass}
+				joinPool={joinInfo()?.pool}
+				joinPass={joinInfo()?.pass}
 				testId="lobby-start-banner"
 			/>
 		</MatchBannerContainer>

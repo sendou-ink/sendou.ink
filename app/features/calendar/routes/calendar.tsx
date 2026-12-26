@@ -1,5 +1,13 @@
 import { TZDate } from "@date-fns/tz";
-import clsx from "clsx";
+import { useNavigate } from "@solidjs/router";
+import { defineFileRoute } from "@solidjs/router/fs";
+import type { JSX } from "@solidjs/web";
+import * as R from "remeda";
+import { createMemo, For, onSettled, Show } from "solid-js";
+import { CopyToClipboardPopover } from "~/components/CopyToClipboardPopover";
+import { LinkButton, SendouButton } from "~/components/elements/Button";
+import { SendouCalendar } from "~/components/elements/Calendar";
+import { SendouPopover } from "~/components/elements/Popover";
 import {
 	Calendar,
 	ChevronLeft,
@@ -8,19 +16,7 @@ import {
 	EyeOff,
 	Link as LinkIcon,
 	MapPinned,
-} from "lucide-react";
-import type * as React from "react";
-import { useTranslation } from "react-i18next";
-import type { MetaFunction } from "react-router";
-import { Link, useLoaderData, useNavigate } from "react-router";
-import { CopyToClipboardPopover } from "~/components/CopyToClipboardPopover";
-import {
-	LinkButton,
-	SendouButton,
-	type SendouButtonProps,
-} from "~/components/elements/Button";
-import { SendouCalendar } from "~/components/elements/Calendar";
-import { SendouPopover } from "~/components/elements/Popover";
+} from "~/components/icons/lucide";
 import { LocaleTime } from "~/components/LocaleTime";
 import { LocaleTimeRange } from "~/components/LocaleTimeRange";
 import { Main } from "~/components/Main";
@@ -30,31 +26,32 @@ import { calendarSearchParams } from "~/features/calendar/calendar-search-params
 import { calendarIcalFeed } from "~/features/calendar/calendar-urls";
 import { useUserIntlPreference } from "~/hooks/intl/useUserIntlPreference";
 import { dragToScroll } from "~/hooks/useDragToScroll";
-import { useSearchParamsTyped } from "~/modules/search-params/hooks";
+import { useMetaTags } from "~/hooks/useMetaTags";
+import { useTranslation } from "~/modules/i18n/useTranslation";
+import {
+	useLocationSearchParams,
+	useSearchParamsTyped,
+} from "~/modules/search-params/hooks";
 import { localDateToDayMonthYear } from "~/utils/dates";
-import { metaTags, ogPageImage } from "~/utils/remix";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import { ogPageImage } from "~/utils/meta-tags";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import type { DayMonthYear } from "~/utils/schema";
 import { CALENDAR_PAGE, LAN_MAP_PAGE, navIconUrl } from "~/utils/urls";
-import { action } from "../actions/calendar";
+import { whenAttached } from "~/utils/when-attached";
+import type { CalendarWeekData } from "../api/calendar-queries";
+import * as queries from "../api/calendar-queries";
 import { FiltersBar } from "../components/FiltersBar";
 import { TournamentCard } from "../components/TournamentCard";
 import * as CalendarWeek from "../core/CalendarWeek";
-import { type CalendarLoaderData, loader } from "../loaders/calendar.server";
 import styles from "./calendar.module.css";
 
-export { action, loader };
-
-export const meta: MetaFunction = (args) => {
-	return metaTags({
-		title: "Calendar",
-		ogTitle: "Splatoon competitive event calendar",
-		image: ogPageImage("calendar"),
-		location: args.location,
-		description:
-			"Browser Splatoon competitive tournaments and events both local and online. Events for players of all skill levels from newcomer to pro.",
-	});
-};
+export const route = defineFileRoute("/calendar", {
+	preload: ({ location }) => {
+		void queries.calendarWeek(
+			calendarSearchParams.parse(new URLSearchParams(location.search)),
+		);
+	},
+});
 
 export const handle: SendouRouteHandle = {
 	i18n: ["calendar", "front"],
@@ -67,39 +64,59 @@ export const handle: SendouRouteHandle = {
 
 export default function CalendarPage() {
 	const { t } = useTranslation(["calendar", "common"]);
-	const data = useLoaderData<typeof loader>();
+	const searchParams = useLocationSearchParams(calendarSearchParams);
+	const data = createMemo(() => queries.calendarWeek(searchParams()));
 	const { timeZone } = useUserIntlPreference();
 
-	const inViewerZone = (date: number) =>
-		timeZone ? new TZDate(date, timeZone) : new Date(date);
-	const today = localDateToDayMonthYear(inViewerZone(Date.now()));
+	useMetaTags(() => ({
+		title: "Calendar",
+		ogTitle: "Splatoon competitive event calendar",
+		image: ogPageImage("calendar"),
+		description:
+			"Browser Splatoon competitive tournaments and events both local and online. Events for players of all skill levels from newcomer to pro.",
+	}));
 
-	const { previous, shown, next, current } = CalendarWeek.around(
-		data.dateViewed ?? today,
+	const inViewerZone = (date: number) => {
+		const zone = timeZone();
+		return zone ? new TZDate(date, zone) : new Date(date);
+	};
+	const today = createMemo(() =>
+		localDateToDayMonthYear(inViewerZone(Date.now())),
+	);
+
+	const week = createMemo(() =>
+		CalendarWeek.around(data().dateViewed ?? today()),
+	);
+	const shownStartKey = () => {
+		const first = week().shown[0];
+		return `${first.year}-${first.month}-${first.day}`;
+	};
+	const eventTimesByDay = createMemo(() =>
+		R.groupBy(data().eventTimes, (eventTime) => {
+			const eventDate = inViewerZone(eventTime.at);
+			return dayKey({ month: eventDate.getMonth(), day: eventDate.getDate() });
+		}),
 	);
 
 	return (
 		<Main
 			breakoutContainer
-			className={clsx("stack lg", styles.container)}
-			style={{ "--columns-count": DAYS_SHOWN_AT_A_TIME } as React.CSSProperties}
+			class={`stack lg ${styles.container}`}
+			style={{ "--columns-count": String(DAYS_SHOWN_AT_A_TIME) }}
 		>
-			<div
-				className={clsx(styles.columnsWidthContainer, styles.buttonsContainer)}
-			>
-				<div className={styles.navigateButtonsContainer}>
-					<NavigateButton icon={<ChevronLeft />} daysInterval={previous}>
+			<div class={`${styles.columnsWidthContainer} ${styles.buttonsContainer}`}>
+				<div class={styles.navigateButtonsContainer}>
+					<NavigateButton icon={<ChevronLeft />} daysInterval={week().previous}>
 						{t("common:actions.previous")}
 					</NavigateButton>
-					<NavigateButton icon={<ChevronRight />} daysInterval={next}>
+					<NavigateButton icon={<ChevronRight />} daysInterval={week().next}>
 						{t("common:actions.next")}
 					</NavigateButton>
-					<CalendarDatePicker
-						dayMonthYear={current}
-						key={JSON.stringify(current)}
-					/>
+					<Show when={JSON.stringify(week().current)} keyed>
+						{(_current) => <CalendarDatePicker dayMonthYear={week().current} />}
+					</Show>
 				</div>
-				<div className="stack sm horizontal ml-auto">
+				<div class="stack sm horizontal ml-auto">
 					<LinkButton
 						to={LAN_MAP_PAGE}
 						icon={<MapPinned />}
@@ -115,83 +132,72 @@ export default function CalendarPage() {
 								{t("calendar:icalFeed")}
 							</SendouButton>
 						}
-						url={calendarIcalFeed(data.filters)}
+						url={calendarIcalFeed(data().filters)}
 					/>
 				</div>
 			</div>
-			<div className={styles.columnsWidthContainer}>
-				<FiltersBar />
+			<div class={styles.columnsWidthContainer}>
+				<FiltersBar data={data()} />
 			</div>
-			<div
-				key={`${shown[0].year}-${shown[0].month}-${shown[0].day}`}
-				ref={setUpColumnsContainer}
-				className={styles.columnsContainer}
-			>
-				{shown.map((date) => (
-					<DayEventsColumn
-						key={`${date.month}-${date.day}`}
-						date={date.day}
-						month={date.month}
-						year={date.year}
-						isToday={
-							date.day === today.day &&
-							date.month === today.month &&
-							date.year === today.year
-						}
-						eventTimes={data.eventTimes.filter((event) => {
-							const eventDate = inViewerZone(event.at);
-
-							return (
-								eventDate.getDate() === date.day &&
-								eventDate.getMonth() === date.month
-							);
-						})}
-					/>
-				))}
-			</div>
+			<Show when={shownStartKey()} keyed>
+				{(_shownStartKey) => (
+					<ColumnsContainer>
+						<For each={week().shown} keyed={dayKey}>
+							{(date) => (
+								<DayEventsColumn
+									date={date().day}
+									month={date().month}
+									year={date().year}
+									isToday={
+										date().day === today().day &&
+										date().month === today().month &&
+										date().year === today().year
+									}
+									eventTimes={eventTimesByDay()[dayKey(date())] ?? []}
+								/>
+							)}
+						</For>
+					</ColumnsContainer>
+				)}
+			</Show>
 		</Main>
 	);
 }
 
-function NavigateButton({
-	icon,
-	children,
-	daysInterval,
-}: {
-	icon: SendouButtonProps["icon"];
-	children: React.ReactNode;
+function NavigateButton(props: {
+	icon: JSX.Element;
+	children: JSX.Element;
 	daysInterval: ReturnType<typeof CalendarWeek.around>["shown"];
 }) {
 	const dayHref = useCalendarDayHref();
 
-	const lowestDate = daysInterval[0];
-	const highestDate = daysInterval[daysInterval.length - 1];
+	const lowestDate = () => props.daysInterval[0];
+	const highestDate = () => props.daysInterval[props.daysInterval.length - 1];
 
 	const year = new Date().getFullYear();
 
 	return (
-		<Link
-			to={dayHref(lowestDate)}
-			prefetch="intent"
-			className={clsx(styles.navigateButton, styles.navigateArrowButton)}
+		<a
+			href={dayHref(lowestDate())}
+			class={`${styles.navigateButton} ${styles.navigateArrowButton}`}
 			data-testid="calendar-navigate-button"
 		>
-			{icon}
+			{props.icon}
 			<div>
-				<div>{children}</div>
+				<div>{props.children}</div>
 				<LocaleTimeRange
-					from={new Date(year, lowestDate.month, lowestDate.day)}
-					to={new Date(year, highestDate.month, highestDate.day)}
+					from={new Date(year, lowestDate().month, lowestDate().day)}
+					to={new Date(year, highestDate().month, highestDate().day)}
 					options={{ day: "numeric", month: "numeric" }}
-					className={styles.navigateArrowButtonRange}
+					class={styles.navigateArrowButtonRange}
 					wallClock
 				/>
 			</div>
-		</Link>
+		</a>
 	);
 }
 
-function CalendarDatePicker({ dayMonthYear }: { dayMonthYear: DayMonthYear }) {
+function CalendarDatePicker(props: { dayMonthYear: DayMonthYear }) {
 	const navigate = useNavigate();
 	const dayHref = useCalendarDayHref();
 
@@ -208,13 +214,17 @@ function CalendarDatePicker({ dayMonthYear }: { dayMonthYear: DayMonthYear }) {
 	return (
 		<SendouPopover
 			trigger={
-				<SendouButton className={styles.navigateButton} icon={<Calendar />} />
+				<SendouButton class={styles.navigateButton} icon={<Calendar />} />
 			}
 		>
 			<SendouCalendar
-				className={styles.calendar}
+				class={styles.calendar}
 				value={
-					new Date(dayMonthYear.year, dayMonthYear.month, dayMonthYear.day)
+					new Date(
+						props.dayMonthYear.year,
+						props.dayMonthYear.month,
+						props.dayMonthYear.day,
+					)
 				}
 				onChange={onChange}
 				firstDayOfWeek="mon"
@@ -224,25 +234,42 @@ function CalendarDatePicker({ dayMonthYear }: { dayMonthYear: DayMonthYear }) {
 	);
 }
 
-/** Href to another day, carrying the current filter search params over unchanged. */
 function useCalendarDayHref() {
 	const [params] = useSearchParamsTyped(calendarSearchParams);
 
 	return (dayMonthYear: DayMonthYear) =>
-		calendarSearchParams.href(CALENDAR_PAGE, { ...params, ...dayMonthYear });
+		calendarSearchParams.href(CALENDAR_PAGE, { ...params(), ...dayMonthYear });
 }
 
-function setUpColumnsContainer(container: HTMLDivElement | null) {
-	scrollTodayToCenter(container);
-	if (!container) return;
+function dayKey(date: Pick<DayMonthYear, "day" | "month">) {
+	return `${date.month}-${date.day}`;
+}
 
-	return dragToScroll(container);
+function ColumnsContainer(props: { children: JSX.Element }) {
+	let container!: HTMLDivElement;
+
+	onSettled(() => {
+		const cancelScroll = whenAttached(
+			() => container,
+			() => scrollTodayToCenter(container),
+		);
+		const stopDragging = dragToScroll(container);
+
+		return () => {
+			cancelScroll();
+			stopDragging();
+		};
+	});
+
+	return (
+		<div ref={container} class={styles.columnsContainer}>
+			{props.children}
+		</div>
+	);
 }
 
 /** Centers today's column, leaving weeks that don't contain today scrolled to their first day. */
-function scrollTodayToCenter(container: HTMLDivElement | null) {
-	if (!container) return;
-
+function scrollTodayToCenter(container: HTMLDivElement) {
 	const todayColumn = container.querySelector<HTMLElement>(
 		"[data-today-column]",
 	);
@@ -257,42 +284,47 @@ function scrollTodayToCenter(container: HTMLDivElement | null) {
 		(containerRect.width - columnRect.width) / 2;
 }
 
-function DayEventsColumn({
-	date,
-	month,
-	year,
-	isToday: isCurrentDay,
-	eventTimes,
-}: {
+function DayEventsColumn(props: {
 	date: number;
 	month: number;
 	year: number;
 	isToday: boolean;
-	eventTimes: CalendarLoaderData["eventTimes"];
+	eventTimes: CalendarWeekData["eventTimes"];
 }) {
-	const eventTimesCollapsed = useCollapsableEvents(eventTimes);
+	const eventTimesCollapsed = useCollapsableEvents(() => props.eventTimes);
 
 	return (
-		<div data-today-column={isCurrentDay || undefined}>
-			<DayHeader date={date} month={month} year={year} isToday={isCurrentDay} />
-			<div className={styles.dayEvents}>
-				{eventTimesCollapsed.map((eventTime, i) => {
-					return (
-						<div key={eventTime.date.from.getTime()} className="stack md">
+		<div
+			data-today-column={props.isToday ? "true" : undefined}
+			data-testid="day-column"
+		>
+			<DayHeader
+				date={props.date}
+				month={props.month}
+				year={props.year}
+				isToday={props.isToday}
+			/>
+			<div class={styles.dayEvents}>
+				<For
+					each={eventTimesCollapsed()}
+					keyed={(eventTime) => eventTime.date.from.getTime()}
+				>
+					{(eventTime, i) => (
+						<div class="stack md">
 							<ClockHeader
-								date={eventTime.date.from}
-								toDate={eventTime.date.to}
-								hiddenEventsCount={eventTime.hiddenCount}
-								hiddenShown={eventTime.hiddenShown}
-								onToggleHidden={eventTime.onToggleHidden}
-								className={i !== 0 ? "mt-4" : undefined}
+								date={eventTime().date.from}
+								toDate={eventTime().date.to}
+								hiddenEventsCount={eventTime().hiddenCount}
+								hiddenShown={eventTime().hiddenShown}
+								onToggleHidden={() => eventTime().onToggleHidden()}
+								class={i() !== 0 ? "mt-4" : undefined}
 							/>
-							{eventTime.eventsShown.map((event) => (
-								<TournamentCard key={event.id} tournament={event} />
-							))}
+							<For each={eventTime().eventsShown} keyed={(event) => event.id}>
+								{(event) => <TournamentCard tournament={event()} />}
+							</For>
 						</div>
-					);
-				})}
+					)}
+				</For>
 			</div>
 		</div>
 	);
@@ -304,26 +336,24 @@ function DayHeader(props: {
 	year: number;
 	isToday: boolean;
 }) {
-	const date = new Date(props.year, props.month, props.date);
+	const date = () => new Date(props.year, props.month, props.date);
 
 	return (
 		<div
-			className={clsx(styles.dayHeader, {
-				[styles.dayHeaderToday]: props.isToday,
-			})}
+			class={[styles.dayHeader, { [styles.dayHeaderToday]: props.isToday }]}
 			data-testid={props.isToday ? "today-header" : undefined}
 		>
 			<LocaleTime
-				date={date}
+				date={date()}
 				options={{
 					day: "numeric",
 					month: "long",
 				}}
 				wallClock
 			/>
-			<div className={styles.dayHeaderWeekday}>
+			<div class={styles.dayHeaderWeekday}>
 				<LocaleTime
-					date={date}
+					date={date()}
 					options={{
 						weekday: "long",
 					}}
@@ -334,63 +364,53 @@ function DayHeader(props: {
 	);
 }
 
-function ClockHeader({
-	date,
-	toDate,
-	hiddenEventsCount = 0,
-	onToggleHidden,
-	hiddenShown,
-	className,
-}: {
+function ClockHeader(props: {
 	date: Date;
 	toDate?: Date;
 	hiddenEventsCount?: number;
 	onToggleHidden: () => void;
 	hiddenShown: boolean;
-	className?: string;
+	class?: string;
 }) {
-	const isInThePast = (toDate ?? date).getTime() < Date.now();
+	const isInThePast = () => (props.toDate ?? props.date).getTime() < Date.now();
 	const timeOptions: Intl.DateTimeFormatOptions = {
 		hour: "numeric",
 		minute: "numeric",
 	};
+	const timeClass = () => (isInThePast() ? "text-lighter italic" : undefined);
 
 	return (
-		<div className={clsx(className, styles.clockHeader)}>
-			<div className="stack horizontal justify-between">
-				{toDate ? (
+		<div class={[props.class, styles.clockHeader]}>
+			<div class="stack horizontal justify-between">
+				{props.toDate ? (
 					<LocaleTimeRange
-						from={date}
-						to={toDate}
+						from={props.date}
+						to={props.toDate}
 						options={timeOptions}
-						className={clsx({
-							"text-lighter italic": isInThePast,
-						})}
+						class={timeClass()}
 						data-testid="clock-header-time"
 					/>
 				) : (
 					<LocaleTime
-						className={clsx({
-							"text-lighter italic": isInThePast,
-						})}
-						date={date}
+						class={timeClass()}
+						date={props.date}
 						options={timeOptions}
 						data-testid="clock-header-time"
 					/>
 				)}
-				{hiddenEventsCount > 0 ? (
+				{(props.hiddenEventsCount ?? 0) > 0 ? (
 					<SendouButton
-						icon={hiddenShown ? <Eye /> : <EyeOff />}
-						onClick={onToggleHidden}
+						icon={props.hiddenShown ? <Eye /> : <EyeOff />}
+						onClick={props.onToggleHidden}
 						variant="minimal"
-						className={styles.hiddenEventsButton}
+						class={styles.hiddenEventsButton}
 						data-testid="hidden-events-button"
 					>
-						{hiddenEventsCount}
+						{props.hiddenEventsCount}
 					</SendouButton>
 				) : null}
 			</div>
-			<div className={styles.clockHeaderDivider} />
+			<div class={styles.clockHeaderDivider} />
 		</div>
 	);
 }

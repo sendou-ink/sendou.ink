@@ -1,31 +1,26 @@
-import { ChevronRight } from "lucide-react";
-import type * as React from "react";
-import { Link } from "react-router";
+import type { JSX } from "@solidjs/web";
+import { ChevronRight } from "~/components/icons/lucide";
 import styles from "./HelpdeskListLink.module.css";
 
 /** A row of the helpdesk's lists: an icon, a title with a line under it, something small at the end (e.g. a status icon) and a chevron. */
-export function HelpdeskListLink({
-	to,
-	icon,
-	title,
-	subtitle,
-	end,
-}: {
+export function HelpdeskListLink(props: {
 	to: string;
-	icon: React.ReactNode;
-	title: React.ReactNode;
-	subtitle?: React.ReactNode;
-	end?: React.ReactNode;
+	icon: JSX.Element;
+	title: string;
+	subtitle?: string | null;
+	end?: JSX.Element;
 }) {
 	return (
-		<Link to={to} className={styles.row}>
-			{icon}
-			<span className={styles.texts}>
-				<span className={styles.title}>{title}</span>
-				{subtitle ? <span className={styles.subtitle}>{subtitle}</span> : null}
+		<a href={props.to} class={styles.row}>
+			{props.icon}
+			<span class={styles.texts}>
+				<span class={styles.title}>{props.title}</span>
+				{props.subtitle ? (
+					<span class={styles.subtitle}>{props.subtitle}</span>
+				) : null}
 			</span>
-			{end}
-			<ChevronRight className={styles.chevron} size={18} aria-hidden />
-		</Link>
+			{props.end}
+			<ChevronRight class={styles.chevron} size={18} aria-hidden="true" />
+		</a>
 	);
 }

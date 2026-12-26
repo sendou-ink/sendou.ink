@@ -5,10 +5,9 @@
  * Given `onSeek`, releasing a press on the plot picks that moment, and `playhead` marks one.
  */
 
-import clsx from "clsx";
-import { memo, useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
 import { clamp, isNonNullish } from "remeda";
+import { createMemo, createSignal, For, Show } from "solid-js";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import { formatDuration } from "~/utils/duration";
 import { abilityImageUrl } from "~/utils/urls";
@@ -38,7 +37,6 @@ import {
 /** Cursor position past this fraction of the plot flips the readout to its left side. */
 const READOUT_FLIP_RATIO = 0.55;
 const READOUT_CURSOR_GAP_PX = 12;
-/** Kill ticks this close to the cursor show up in the readout. */
 const KILL_READOUT_RADIUS_PX = 4;
 
 interface GameTimelineProps {
@@ -65,25 +63,23 @@ interface ScrubPosition {
 	pinned: boolean;
 }
 
-export function GameTimeline({
-	objectiveEvents,
-	playerStatusSamples,
-	teams,
-	killers,
-	onSeek,
-	playhead,
-}: GameTimelineProps & SeekProps) {
-	const [scrub, setScrub] = useState<ScrubPosition | null>(null);
-	const plotRef = useRef<HTMLDivElement>(null);
+export function GameTimeline(props: GameTimelineProps & SeekProps) {
+	const [scrub, setScrub] = createSignal<ScrubPosition | null>(null);
+	let plot!: HTMLDivElement;
 
-	const samples = (playerStatusSamples ?? []).toSorted((a, b) => a.t - b.t);
-	const objective = chartedObjective(objectiveEvents, samples);
-	const domain = timelineDomain(objective, samples, killers);
-	if (!domain) return null;
+	const samples = createMemo(() =>
+		(props.playerStatusSamples ?? []).toSorted((a, b) => a.t - b.t),
+	);
+	const objective = createMemo(() =>
+		chartedObjective(props.objectiveEvents, samples()),
+	);
+	const domain = createMemo(() =>
+		timelineDomain(objective(), samples(), props.killers),
+	);
 
-	const handlePointer = (event: React.PointerEvent) => {
-		const rect = plotRef.current?.getBoundingClientRect();
-		if (!rect || rect.width <= 0) return;
+	const handlePointer = (event: PointerEvent) => {
+		const rect = plot.getBoundingClientRect();
+		if (rect.width <= 0) return;
 		setScrub({
 			x: clamp(event.clientX - rect.left, { min: 0, max: rect.width }),
 			y: clamp(event.clientY - rect.top, { min: 0, max: rect.height }),
@@ -92,106 +88,104 @@ export function GameTimeline({
 		});
 	};
 
-	const handleSeek = (event: React.PointerEvent) => {
-		const rect = plotRef.current?.getBoundingClientRect();
-		if (!onSeek || !rect || rect.width <= 0) return;
+	const handleSeek = (event: PointerEvent) => {
+		const currentDomain = domain();
+		const rect = plot.getBoundingClientRect();
+		if (!props.onSeek || !currentDomain || rect.width <= 0) return;
 		const x = event.clientX - rect.left;
 		if (x < 0 || x > rect.width) return;
-		onSeek(timeAt(domain, x / rect.width));
+		props.onSeek(timeAt(currentDomain, x / rect.width));
 	};
 
 	return (
-		<div
-			className={clsx(styles.root, { [styles.seekable]: onSeek !== undefined })}
-			style={
-				{
-					"--plot-gutter": `${TIMELINE_PLOT_GUTTER_PX}px`,
-				} as React.CSSProperties
-			}
-			onPointerDown={handlePointer}
-			onPointerMove={handlePointer}
-			onPointerUp={handleSeek}
-			onPointerLeave={(event) => {
-				// touch fires a leave as the finger lifts; keep the readout up instead
-				if (event.pointerType !== "touch") setScrub(null);
-			}}
-		>
-			<TimelineCharts
-				objectiveEvents={objectiveEvents}
-				playerStatusSamples={playerStatusSamples}
-				teams={teams}
-				killers={killers}
-			/>
-			<div className={styles.plotOverlay} ref={plotRef}>
-				{playhead !== undefined &&
-				playhead >= domain[0] &&
-				playhead <= domain[1] ? (
-					<div
-						className={styles.playhead}
-						style={{ left: `${ratioAt(domain, playhead) * 100}%` }}
+		<Show when={domain()}>
+			{(shownDomain) => (
+				<div
+					class={[
+						styles.root,
+						{ [styles.seekable]: props.onSeek !== undefined },
+					]}
+					style={{ "--plot-gutter": `${TIMELINE_PLOT_GUTTER_PX}px` }}
+					onPointerDown={handlePointer}
+					onPointerMove={handlePointer}
+					onPointerUp={handleSeek}
+					onPointerLeave={(event) => {
+						// touch fires a leave as the finger lifts; keep the readout up instead
+						if (event.pointerType !== "touch") setScrub(null);
+					}}
+				>
+					<TimelineCharts
+						samples={samples()}
+						objective={objective()}
+						domain={shownDomain()}
+						teams={props.teams}
+						killers={props.killers}
 					/>
-				) : null}
-				{scrub ? (
-					<ScrubReadout
-						scrub={scrub}
-						domain={domain}
-						objective={objective}
-						samples={samples}
-						teams={teams}
-						killers={samples.length > 0 ? killers : undefined}
-					/>
-				) : null}
-			</div>
-		</div>
+					<div class={styles.plotOverlay} ref={plot}>
+						{props.playhead !== undefined &&
+						props.playhead >= shownDomain()[0] &&
+						props.playhead <= shownDomain()[1] ? (
+							<div
+								class={styles.playhead}
+								style={{
+									left: `${ratioAt(shownDomain(), props.playhead) * 100}%`,
+								}}
+							/>
+						) : null}
+						<Show when={scrub()}>
+							{(shownScrub) => (
+								<ScrubReadout
+									scrub={shownScrub()}
+									domain={shownDomain()}
+									objective={objective()}
+									samples={samples()}
+									teams={props.teams}
+									killers={samples().length > 0 ? props.killers : undefined}
+								/>
+							)}
+						</Show>
+					</div>
+				</div>
+			)}
+		</Show>
 	);
 }
 
-/** Memoized so scrubbing re-renders only the overlay, not the chart canvas. */
-// biome-ignore lint/nursery/useReactFunctionComponentDefinition: memo() takes a function expression
-// biome-ignore lint/suspicious/noShadow: the function expression is named for devtools, it is the same component
-const TimelineCharts = memo(function TimelineCharts({
-	objectiveEvents,
-	playerStatusSamples,
-	teams,
-	killers,
-}: GameTimelineProps) {
-	const samples = (playerStatusSamples ?? []).toSorted((a, b) => a.t - b.t);
-	const objective = chartedObjective(objectiveEvents, samples);
-	const domain = timelineDomain(objective, samples, killers);
-	if (!domain) return null;
-
+function TimelineCharts(props: {
+	samples: readonly PlayerStatusTimelineSample[];
+	objective: readonly ObjectiveTimelineEvent[];
+	domain: [number, number];
+	teams: GameTimelineProps["teams"];
+	killers?: readonly PlayerStatusTimelineKiller[];
+}) {
 	return (
 		<>
-			{samples.length > 0 ? (
+			{props.samples.length > 0 ? (
 				<PlayerStatusTimeline
-					samples={samples}
-					teams={teams}
-					domain={domain}
-					killers={killers}
+					samples={props.samples}
+					teams={props.teams}
+					domain={props.domain}
+					killers={props.killers}
 				/>
 			) : null}
-			{objective.length > 0 ? (
+			{props.objective.length > 0 ? (
 				<ObjectiveTimeline
-					events={objective}
-					teamLabels={[teams[0].label, teams[1].label]}
-					domain={domain}
+					events={props.objective}
+					teamLabels={[props.teams[0].label, props.teams[1].label]}
+					domain={props.domain}
 				/>
 			) : null}
-			{objective.some((event) => event.data.position !== undefined) ? (
-				<ObjectivePositionTimeline events={objective} domain={domain} />
+			{props.objective.some((event) => event.data.position !== undefined) ? (
+				<ObjectivePositionTimeline
+					events={props.objective}
+					domain={props.domain}
+				/>
 			) : null}
 		</>
 	);
-});
+}
 
-function ScrubReadout({
-	scrub,
-	domain,
-	objective,
-	samples,
-	teams,
-	killers = [],
-}: {
+function ScrubReadout(props: {
 	scrub: ScrubPosition;
 	domain: [number, number];
 	objective: readonly ObjectiveTimelineEvent[];
@@ -200,96 +194,102 @@ function ScrubReadout({
 	killers?: readonly PlayerStatusTimelineKiller[];
 }) {
 	const { t } = useTranslation(["common"]);
-	const [min, max] = domain;
-	const time = timeAt(domain, scrub.x / scrub.width);
-	const objectiveNow = objectiveStateAt(objective, time);
-	const statusNow = playerStatusAt(samples, time);
-	const killRadius = (KILL_READOUT_RADIUS_PX / scrub.width) * (max - min);
-	const killsNow = (side: 0 | 1) =>
-		killers
+	const time = createMemo(() =>
+		timeAt(props.domain, props.scrub.x / props.scrub.width),
+	);
+	const objectiveNow = createMemo(() =>
+		objectiveStateAt(props.objective, time()),
+	);
+	const statusNow = createMemo(() => playerStatusAt(props.samples, time()));
+	const killsNow = (side: 0 | 1) => {
+		const [min, max] = props.domain;
+		const killRadius =
+			(KILL_READOUT_RADIUS_PX / props.scrub.width) * (max - min);
+		return (props.killers ?? [])
 			.filter((killer) => killer.side === side)
 			.flatMap((killer) => killer.kills)
-			.filter((kill) => Math.abs(kill.t - time) <= killRadius);
-	const flipped = scrub.x > scrub.width * READOUT_FLIP_RATIO;
+			.filter((kill) => Math.abs(kill.t - time()) <= killRadius);
+	};
+	const flipped = () => props.scrub.x > props.scrub.width * READOUT_FLIP_RATIO;
 
 	return (
 		<>
-			<div className={styles.scrubLine} style={{ left: scrub.x }} />
+			<div class={styles.scrubLine} style={{ left: `${props.scrub.x}px` }} />
 			<div
-				className={clsx(styles.readout, {
-					[styles.readoutPinned]: scrub.pinned,
-				})}
+				class={[styles.readout, { [styles.readoutPinned]: props.scrub.pinned }]}
 				style={
-					scrub.pinned
+					props.scrub.pinned
 						? undefined
 						: {
-								top: scrub.y,
-								left: flipped ? undefined : scrub.x + READOUT_CURSOR_GAP_PX,
-								right: flipped
-									? scrub.width - scrub.x + READOUT_CURSOR_GAP_PX
+								top: `${props.scrub.y}px`,
+								left: flipped()
+									? undefined
+									: `${props.scrub.x + READOUT_CURSOR_GAP_PX}px`,
+								right: flipped()
+									? `${props.scrub.width - props.scrub.x + READOUT_CURSOR_GAP_PX}px`
 									: undefined,
 							}
 				}
 			>
-				<div className={styles.readoutTitle}>
-					{formatDuration(time)}
-					{isNonNullish(objectiveNow?.clock)
+				<div class={styles.readoutTitle}>
+					{formatDuration(time())}
+					{isNonNullish(objectiveNow()?.clock)
 						? ` · ${t("common:objectiveTimeline.timeLeft", {
-								time: formatDuration(objectiveNow.clock),
+								time: formatDuration(objectiveNow()!.clock!),
 							})}`
 						: null}
 				</div>
 				{([0, 1] as const).map((side) => (
-					<div key={side} className={styles.readoutTeam}>
-						<div className={styles.readoutTeamHeader}>
+					<div class={styles.readoutTeam}>
+						<div class={styles.readoutTeamHeader}>
 							<span
-								className={clsx(
+								class={[
 									styles.swatch,
 									side === 0 ? styles.swatchAlpha : styles.swatchBravo,
-								)}
+								]}
 							/>
-							<span className={styles.readoutTeamName}>
-								{teams[side].label}
+							<span class={styles.readoutTeamName}>
+								{props.teams[side].label}
 							</span>
-							{objectiveNow ? (
-								<span className={styles.readoutScore}>
-									{objectiveNow.scores[side] ?? "?"}
+							{objectiveNow() ? (
+								<span class={styles.readoutScore}>
+									{objectiveNow()!.scores[side] ?? "?"}
 								</span>
 							) : null}
-							{isNonNullish(objectiveNow?.penalties[side]) ? (
-								<span className={styles.readoutPenalty}>
+							{isNonNullish(objectiveNow()?.penalties[side]) ? (
+								<span class={styles.readoutPenalty}>
 									{t("common:objectiveTimeline.penalty", {
-										value: objectiveNow.penalties[side],
+										value: objectiveNow()!.penalties[side]!,
 									})}
 								</span>
 							) : null}
-							{objectiveNow?.control === side ? (
-								<span className={styles.readoutControl}>
+							{objectiveNow()?.control === side ? (
+								<span class={styles.readoutControl}>
 									{t("common:objectiveTimeline.inControl")}
 								</span>
 							) : null}
-							{isNonNullish(objectiveNow?.position) &&
-							pushingSide(objectiveNow.position) === side ? (
-								<span className={styles.readoutControl}>
+							{isNonNullish(objectiveNow()?.position) &&
+							pushingSide(objectiveNow()!.position!) === side ? (
+								<span class={styles.readoutControl}>
 									{t("common:objectiveTimeline.pushed", {
-										value: Math.abs(objectiveNow.position),
+										value: Math.abs(objectiveNow()!.position!),
 									})}
 								</span>
 							) : null}
 						</div>
-						{statusNow ? (
+						{statusNow() ? (
 							<>
 								<StatusWeaponsRow
 									label={t("common:playerStatusTimeline.splatted")}
 									kind="dead"
-									slots={statusNow.dead[side]}
-									weapons={teams[side].weapons}
+									slots={statusNow()!.dead[side]}
+									weapons={props.teams[side].weapons}
 								/>
 								<StatusWeaponsRow
 									label={t("common:playerStatusTimeline.specialReady")}
 									kind="special"
-									slots={statusNow.special[side]}
-									weapons={teams[side].weapons}
+									slots={statusNow()!.special[side]}
+									weapons={props.teams[side].weapons}
 								/>
 							</>
 						) : null}
@@ -301,64 +301,71 @@ function ScrubReadout({
 	);
 }
 
-function StatusWeaponsRow({
-	label,
-	kind,
-	slots,
-	weapons,
-}: {
+function StatusWeaponsRow(props: {
 	label: string;
 	kind: "dead" | "special";
 	slots: number[];
 	weapons: (MainWeaponId | null)[];
 }) {
-	if (slots.length === 0) return null;
-
 	return (
-		<div className={styles.readoutStatusRow}>
-			<span
-				className={clsx(
-					styles.readoutStatusLabel,
-					kind === "dead" ? styles.statusLabelDead : styles.statusLabelSpecial,
-				)}
-			>
-				{label}
-			</span>
-			<span className={styles.readoutWeapons}>
-				{slots.map((slot) =>
-					isNonNullish(weapons[slot]) ? (
-						<WeaponImage
-							key={slot}
-							weaponSplId={weapons[slot]}
-							variant="badge"
-							size={20}
-						/>
-					) : (
-						<Image
-							key={slot}
-							path={abilityImageUrl("UNKNOWN")}
-							alt="?"
-							size={20}
-							className={styles.unknownWeapon}
-						/>
-					),
-				)}
-			</span>
-		</div>
+		<>
+			{props.slots.length === 0 ? null : (
+				<div class={styles.readoutStatusRow}>
+					<span
+						class={[
+							styles.readoutStatusLabel,
+							props.kind === "dead"
+								? styles.statusLabelDead
+								: styles.statusLabelSpecial,
+						]}
+					>
+						{props.label}
+					</span>
+					<span class={styles.readoutWeapons}>
+						<For each={props.slots}>
+							{(slot) => {
+								const weaponSplId = () => props.weapons[slot];
+								return (
+									<>
+										{isNonNullish(weaponSplId()) ? (
+											<WeaponImage
+												weaponSplId={weaponSplId()!}
+												variant="badge"
+												size={20}
+											/>
+										) : (
+											<Image
+												path={abilityImageUrl("UNKNOWN")}
+												alt="?"
+												size={20}
+												class={styles.unknownWeapon}
+											/>
+										)}
+									</>
+								);
+							}}
+						</For>
+					</span>
+				</div>
+			)}
+		</>
 	);
 }
 
-function KillsRow({ kills }: { kills: PlayerStatusTimelineKill[] }) {
+function KillsRow(props: { kills: PlayerStatusTimelineKill[] }) {
 	const { t } = useTranslation(["common"]);
-	if (kills.length === 0) return null;
 
 	return (
-		<div className={styles.readoutStatusRow}>
-			<span className={clsx(styles.readoutStatusLabel, styles.statusLabelKill)}>
-				{t("common:playerStatusTimeline.kill")}
-			</span>
-			<span>{kills.map((kill) => kill.name ?? "?").join(" · ")}</span>
-		</div>
+		<>
+			{props.kills.length === 0 ? null : (
+				<div class={styles.readoutStatusRow}>
+					<span class={[styles.readoutStatusLabel, styles.statusLabelKill]}>
+						{t("common:playerStatusTimeline.kill")}
+					</span>
+					<span>{props.kills.map((kill) => kill.name ?? "?").join(" · ")}</span>
+				</div>
+			)}
+		</>
 	);
 }
 
@@ -377,7 +384,6 @@ function chartedObjective(
 	);
 }
 
-/** `ratio` of the way across the plot (0 = left edge, 1 = right) as a time */
 function timeAt([min, max]: [number, number], ratio: number): number {
 	return min + ratio * (max - min);
 }

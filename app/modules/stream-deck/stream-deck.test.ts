@@ -1,5 +1,5 @@
-import { Clock } from "lucide-react";
 import { describe, expect, test } from "vitest";
+import { Clock } from "~/components/icons/lucide";
 import * as StreamDeck from "./stream-deck";
 
 describe("StreamDeck.isSupported", () => {

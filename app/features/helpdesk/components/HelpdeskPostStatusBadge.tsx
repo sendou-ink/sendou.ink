@@ -1,12 +1,12 @@
-import clsx from "clsx";
+import { dynamic } from "@solidjs/web";
 import {
 	Ban,
 	CircleCheck,
 	Clock,
 	type LucideIcon,
 	UserCheck,
-} from "lucide-react";
-import { useTranslation } from "react-i18next";
+} from "~/components/icons/lucide";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import type {
 	HelpdeskOutcome,
 	HelpdeskPostStatus,
@@ -14,12 +14,7 @@ import type {
 import styles from "./HelpdeskPostStatusBadge.module.css";
 
 /** The post's status, or its outcome once resolved. `iconOnly` shows just its icon, with the text as its label, for rows short on space. */
-export function HelpdeskPostStatusBadge({
-	status,
-	outcome,
-	iconOnly,
-	isTournament = false,
-}: {
+export function HelpdeskPostStatusBadge(props: {
 	status: HelpdeskPostStatus;
 	outcome: HelpdeskOutcome | null;
 	iconOnly?: boolean;
@@ -28,31 +23,34 @@ export function HelpdeskPostStatusBadge({
 }) {
 	const { t } = useTranslation(["helpdesk"]);
 
-	const label =
-		status === "RESOLVED" && outcome
-			? t(`helpdesk:post.outcome.${outcome}`)
-			: status === "ASSIGNED"
+	const label = () =>
+		props.status === "RESOLVED" && props.outcome
+			? t(`helpdesk:post.outcome.${props.outcome}`)
+			: props.status === "ASSIGNED"
 				? t("helpdesk:post.status.ASSIGNED")
-				: isTournament
+				: props.isTournament
 					? t("helpdesk:post.status.OPEN_TOURNAMENT")
 					: t("helpdesk:post.status.OPEN");
 
-	const Icon = iconOf(status, outcome);
+	const Icon = dynamic(() => iconOf(props.status, props.outcome));
 
 	return (
 		<span
-			className={clsx(styles.badge, {
-				[styles.iconOnly]: iconOnly,
-				[styles.open]: status === "OPEN",
-				[styles.assigned]: status === "ASSIGNED",
-				[styles.granted]: outcome === "RESOLVED",
-			})}
-			title={iconOnly ? label : undefined}
+			class={[
+				styles.badge,
+				{
+					[styles.iconOnly]: Boolean(props.iconOnly),
+					[styles.open]: props.status === "OPEN",
+					[styles.assigned]: props.status === "ASSIGNED",
+					[styles.granted]: props.outcome === "RESOLVED",
+				},
+			]}
+			title={props.iconOnly ? label() : undefined}
 			data-testid="helpdesk-post-status"
 		>
-			<Icon size={iconOnly ? 16 : 14} aria-hidden />
-			<span className={clsx({ [styles.visuallyHidden]: iconOnly })}>
-				{label}
+			<Icon size={props.iconOnly ? 16 : 14} aria-hidden="true" />
+			<span class={props.iconOnly ? styles.visuallyHidden : undefined}>
+				{label()}
 			</span>
 		</span>
 	);

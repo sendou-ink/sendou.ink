@@ -7,7 +7,12 @@ import * as StreamAccountInput from "~/features/live-streams/core/StreamAccountI
 import { superTransformAsync } from "~/utils/schema";
 import { adminStreamFormSchema } from "./tournament-admin-staff-schemas";
 
-/** {@link adminStreamFormSchema} with the inputs resolved to unique cast accounts, unknown YouTube channels surfacing as field errors. */
+type AdminStreamFormValues = v.InferOutput<typeof adminStreamFormSchema>;
+
+/**
+ * {@link adminStreamFormSchema} with the inputs resolved to unique cast accounts, unknown YouTube channels surfacing as field errors.
+ * @internal
+ */
 export function adminStreamFormSchemaServer({
 	currentCastAccounts,
 }: {
@@ -15,30 +20,47 @@ export function adminStreamFormSchemaServer({
 }) {
 	return v.pipeAsync(
 		adminStreamFormSchema,
-		superTransformAsync(async (data, ctx) => {
-			const resolved = await Promise.all(
-				data.castAccounts.map((input) => {
-					const parsed = StreamAccountInput.parse(input);
-					return parsed
-						? resolveCastAccount(parsed, currentCastAccounts)
-						: null;
-				}),
-			);
+		resolveCastAccounts(currentCastAccounts),
+	);
+}
 
-			const castAccounts: CastAccount[] = [];
-			for (const [index, castAccount] of resolved.entries()) {
-				if (!castAccount) {
-					ctx.addIssue({
-						message: "forms:errors.youtubeChannelNotFound",
-						path: ["castAccounts", index],
-					});
-					continue;
-				}
+/**
+ * The cast accounts of values {@link adminStreamFormSchema} already parsed resolved as {@link adminStreamFormSchemaServer}
+ * does, for a form mutation that loads the tournament after parsing them.
+ */
+export function resolvedCastAccountsSchema({
+	currentCastAccounts,
+}: {
+	currentCastAccounts: CastAccount[];
+}) {
+	return v.pipeAsync(
+		v.custom<AdminStreamFormValues>(() => true),
+		resolveCastAccounts(currentCastAccounts),
+	);
+}
 
-				castAccounts.push(castAccount);
+function resolveCastAccounts(currentCastAccounts: CastAccount[]) {
+	return superTransformAsync(async (data: AdminStreamFormValues, ctx) => {
+		const resolved = await Promise.all(
+			data.castAccounts.map((input) => {
+				const parsed = StreamAccountInput.parse(input);
+				return parsed ? resolveCastAccount(parsed, currentCastAccounts) : null;
+			}),
+		);
+
+		const castAccounts: CastAccount[] = [];
+		for (const [index, castAccount] of resolved.entries()) {
+			if (!castAccount) {
+				ctx.addIssue({
+					message: "forms:errors.youtubeChannelNotFound",
+					path: ["castAccounts", index],
+				});
+				continue;
 			}
 
-			return { castAccounts: R.uniqueBy(castAccounts, LiveStream.key) };
-		}),
-	);
+			castAccounts.push(castAccount);
+		}
+
+		return { castAccounts: R.uniqueBy(castAccounts, LiveStream.key) };
+	});
 }

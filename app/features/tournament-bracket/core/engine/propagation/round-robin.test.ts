@@ -74,8 +74,8 @@ describe("Update scores in a round-robin stage", () => {
 		}).data;
 
 		// round 2 still locked because teams 3 and 4 haven't finished
-		expect(Engine.matchStatus(data, 2)).toBe("PENDING"); // Still Locked
-		expect(Engine.matchStatus(data, 3)).toBe("PENDING"); // Still Locked
+		expect(Engine.matchStatus(data, 2)).toBe("PENDING");
+		expect(Engine.matchStatus(data, 3)).toBe("PENDING");
 
 		data = Engine.reportResult(data, {
 			matchId: 1,
@@ -83,8 +83,8 @@ describe("Update scores in a round-robin stage", () => {
 			winnerSide: "opponent2", // Team 4 wins
 		}).data;
 
-		expect(Engine.matchStatus(data, 2)).toBe("STARTED"); // Ready
-		expect(Engine.matchStatus(data, 3)).toBe("STARTED"); // Ready
+		expect(Engine.matchStatus(data, 2)).toBe("STARTED");
+		expect(Engine.matchStatus(data, 3)).toBe("STARTED");
 	});
 
 	test("locks the next round again if a result of the previous round is reset", () => {

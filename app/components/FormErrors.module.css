@@ -1,7 +1,0 @@
-.container {
-	font-size: var(--font-sm);
-
-	& > h4 {
-		color: var(--color-error);
-	}
-}

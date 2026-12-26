@@ -13,7 +13,7 @@ type MessageStats = Awaited<
 	ReturnType<typeof ChatRepository.findMessageStatsByRoomIds>
 >[number];
 
-/** The user's open rooms as the chat sidebar lists them, with unread counts; the root loader's first snapshot and the `GET /api/chat/rooms` refetch alike. */
+/** The user's open rooms as the chat sidebar lists them, with unread counts; the `chatRoomList` query's first snapshot and the `GET /api/chat/rooms` refetch alike. */
 export async function resolveRoomList(user: {
 	id: number;
 }): Promise<ChatRoomListItem[]> {

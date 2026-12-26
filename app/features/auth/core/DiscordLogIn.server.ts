@@ -3,10 +3,11 @@
  * or updating the sendou.ink user from them.
  */
 import { add } from "date-fns";
-import { createCookie } from "react-router";
+
 import * as v from "valibot";
 import { ServerConfig } from "~/config.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
+import { createCookie } from "~/utils/cookies.server";
 import { IS_E2E_TEST_RUN } from "~/utils/e2e";
 import { logger } from "~/utils/logger";
 import { actuallyNonEmptyStringOrNull } from "~/utils/schema";

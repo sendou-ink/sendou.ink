@@ -3,17 +3,17 @@
 - only rarely use comments, prefer descriptive variable and function names (leave existing comments as is).
 - if you encounter an existing TODO or xxx comment assume it is there for a reason and do not remove it unless you specifically addressed what the comment is about
 - when a comment is needed, brevity is the key, less is more
+- a comment (JSDoc included) says only what the name, types and body don't: a unit, what `null` means, a side effect, scoping, outside behaviour, why the obvious way is wrong. One that restates the code is left out
 - task is not considered completely until `pnpm run checks` passes
 - the browser tests and the docs site build are left out of `checks` and run before a push (`pnpm run checks:push`): when a change touches a component with a `*.browser.test.tsx` run that file (`pnpm run test:browser <file>`), and when it touches the docs site or what the living docs read from the code run `pnpm run checks:push`
 - normal file structure has constants at the top immediately followed by the main function body of the file. Helpers are used to structure the code and they are at the bottom of the file (main implementation first, at the top of the file)
 - note: any formatting issue (such as tabs vs. spaces) can be resolved by running the `pnpm run biome:fix` command
-- typical way to structure pure logic is into Modules divided by logical domains which are imported with the "* as Module" import and then used like so "Module.foo()". A module file starts with a JSDoc block above its imports explaining what the module is about as a whole (see `app/features/scrims/core/Scrim.ts`), and its exported functions always need JSDoc.
-- non-exported functions typically do not need JSDoc or at least it can be kept short
-- more topic docs live in `docs/site/src/content/docs/dev/` — notably [architecture.mdx](./docs/site/src/content/docs/dev/architecture.mdx) (feature folder layout), [request-flow.mdx](./docs/site/src/content/docs/dev/request-flow.mdx) (one request followed through every layer), [permissions.mdx](./docs/site/src/content/docs/dev/permissions.mdx) (authorization: global roles via `requireRole()`/`useHasRole()`, per-object `permissions` computed in repositories) and [overlays.mdx](./docs/site/src/content/docs/dev/overlays.mdx) (popovers, menus, selects and dialogs: the floating layer, scroll lock and mobile keyboard handling)
+- typical way to structure pure logic is into Modules divided by logical domains which are imported with the "* as Module" import and then used like so "Module.foo()". A module file starts with a JSDoc block above its imports explaining what the module is about as a whole (see `app/features/scrims/core/Scrim.ts`). Its functions get JSDoc only when there is something to say by the rule above, exported or not.
+- more topic docs live in `docs/site/src/content/docs/dev/` — notably [architecture.mdx](./docs/site/src/content/docs/dev/architecture.mdx) (feature folder layout), [request-flow.mdx](./docs/site/src/content/docs/dev/request-flow.mdx) (one request followed through every layer), [permissions.mdx](./docs/site/src/content/docs/dev/permissions.mdx) (authorization: global roles via `requireRole()`/`useHasRole()`, per-object `permissions` computed in repositories), [overlays.mdx](./docs/site/src/content/docs/dev/overlays.mdx) (popovers, menus, selects and dialogs: the floating layer, scroll lock and mobile keyboard handling) and [solid.mdx](./docs/site/src/content/docs/dev/solid.mdx) (Solid rules for this codebase, loading and changing data with queries and mutations)
 
 ## Commands
 
-- `pnpm run checks` ([scripts/checks.ts](./scripts/checks.ts)) first runs the steps that write files (biome:fix without the GritQL plugins, translation json format, route typegen), then in parallel: unit tests, typecheck (app and scripts, started already next to the writing steps), knip, the Biome GritQL plugins (only over the files that changed since they last passed, [scripts/check-biome-plugins.ts](./scripts/check-biome-plugins.ts)) and the translation (plural collapse, sync with English, unused keys) and CSS custom property checks. `pnpm run checks:push` runs the slow ones it leaves out, the browser tests and the docs site build (with its internal link check) and type check, and writes no tracked file; `pnpm run checks:all` runs both sets, which is what CI covers. Only a failing check's output is printed — knip means unused exports fail checks, so remove exports nothing imports. It also runs in production mode (`knip --production`, test code left out): an export only tests use is reported too, so delete it if production code doesn't need it, or tag it `@internal` in its JSDoc if it is a helper exported for testing (on a line of its own: `/** @internal */`, or ` * @internal` as the last line of a multi-line block)
+- `pnpm run checks` ([scripts/checks.ts](./scripts/checks.ts)) first runs the steps that write files (biome:fix without the GritQL plugins, translation json format), then in parallel: unit tests, typecheck (app and scripts, started already next to the writing steps), knip, the Biome GritQL plugins (only over the files that changed since they last passed, [scripts/check-biome-plugins.ts](./scripts/check-biome-plugins.ts)) and the translation (plural collapse, sync with English, unused keys) and CSS custom property checks. `pnpm run checks:push` runs the slow ones it leaves out, the browser tests and the docs site build (with its internal link check) and type check, and writes no tracked file; `pnpm run checks:all` runs both sets, which is what CI covers. Only a failing check's output is printed — knip means unused exports fail checks, so remove exports nothing imports. It also runs in production mode (`knip --production`, test code left out): an export only tests use is reported too, so delete it if production code doesn't need it, or tag it `@internal` in its JSDoc if it is a helper exported for testing (on a line of its own: `/** @internal */`, or ` * @internal` as the last line of a multi-line block)
 - `pnpm run dev:docs` serves the docs site (`docs/site/`, Astro Starlight, live at https://docs.sendou.ink): the MDX docs of `docs/site/src/content/docs/` plus the living docs generated from the core modules, e2e specs and routes; `pnpm run docs:capture` refreshes its route coverage and screenshots from an e2e run, see [living-docs.mdx](./docs/site/src/content/docs/dev/living-docs.mdx)
 - `pnpm run typecheck` runs TypeScript type checking
 - `pnpm run biome:fix` runs Biome code formatter and linter
@@ -35,18 +35,31 @@
 - date-fns should be used for date related logic
 - do not use `forEach`, prefer `for...of`
 
-## React
+## Solid
 
-- do not use `useMemo`, `useCallback` unless it is to stabilize a `useEffect` dependency array value
-- state management is done via plain `useState` and React Context API
-- avoid using `useEffect`
-- all texts should be provided translations via the react-i18next library's `useTranslation` hook's `t` function
+- the UI is Solid 2.0 (`solid-js`, `@solidjs/web`, `@solidjs/router`), which is neither React nor Solid 1.x: read `node_modules/solid-js/CHEATSHEET.md` and `node_modules/solid-js/skills/solid-2.0/SKILL.md` before writing Solid code. The official docs are indexed for LLMs at https://docs.solidjs.com/llms.txt. The rules for this codebase are in [solid.mdx](./docs/site/src/content/docs/dev/solid.mdx)
+- a `[CODE]` diagnostic or hydration warning in the console is a bug: fix its cause (`node_modules/solid-js/skills/reactivity-diagnostics/SKILL.md`), never silence it with `untrack`
+- never destructure props: `function C(props: Props)`, read `props.x` where it is used. Defaults where read (`props.size ?? "medium"`), the rest with `omit(props, "class")`
+- a component body runs once: no reactive reads at its top (`const label = () => props.a + 1`), and no early returns that depend on props, state or data; use `<Show>`, `<Switch>`/`<Match>` or a ternary in the JSX
+- state is `createSignal`, `createStore` (written through its draft) and context (holding accessors or stores, not snapshots). State seeded from a prop and edited locally is `createSeededSignal(() => props.x)` (`~/hooks/seeded-signal`), never `createSignal(() => props.x)`, which drops local writes whenever the prop changes
+- avoid effects: derive the value or do the work in the event handler. When one is needed it is `createEffect(compute, apply)` with two functions, or `onSettled(() => { …; return cleanup; })` for setup once mounted. Never write a signal in a component body, a memo or an effect's compute
+- `createMemo` only when a derivation is expensive or shared, a plain function otherwise
+- lists that can change render with `<For>`; a list rebuilt from fresh objects (a mapped or translated array) needs `<For keyed={(item) => item.id}>`
+- an inline conditional passed as a component prop creates a memo on every read when one of its branches is itself dynamic (`team={isAlpha() ? props.alpha : props.bravo}`, a `t()` call or JSX in a branch, `a() && b()`): in hot lists hoist it into a function and pass `team={team()}`. Literal or plain-variable branches (`size={big() ? "lg" : "sm"}`) create none
+- read a JSX-valued prop once, through `children(() => props.icon)`
+- lazy load a named export with `lazy(() => import("./X"), { export: "X" })`
+- JSX uses HTML names: `class` (our own components' props too, never `className`), `for`, `tabindex`, kebab-case `style` keys with units. Conditional classes go in an array or object (`class={[styles.row, active() && styles.active]}`), and `aria-*` values are `"true"`/`"false"` strings
+- text inputs listen to `onInput`; an event binding is not reactive, decide inside one handler instead of `onClick={cond() ? a : b}`
+- everything renders on the server first: no `window`/`document`/storage at module scope or in a component body, no module-scope signals for request-dependent state. Browser-only values start as the server rendered them and switch once hydrated (`useHydrated`, `useMediaQuery`, `usePersistedState`)
+- shared hooks take accessors for arguments that can change (`useThing(() => props.id)`) and return accessors
+- links are plain `<a href>` with an absolute path from a URL builder; `rel="external"` forces a document load
+- all texts should be provided translations via the `t` function of `useTranslation` (`~/modules/i18n/useTranslation`), called in JSX or a memo
 - instead of `&&` operator for conditional rendering, use the ternary operator; enforced by the `no-and-conditional-rendering` Biome plugin
 - for localized user-readable time strings use `<LocaleTime />`, `<LocaleTimeRange>` or `useFormatDistanceToNow`. If needed use `useDateTimeFormat` directly. NEVER use e.g. `toLocaleString` directly as it does not include users' language selection.
 
 ## Showing a user
 
-- wrap a user in `<UserCard>` (`~/features/user-card/components/UserCard`, its loader spreads `UserCardRepository.findAllByUserIds(Cached)`) when the viewer is sizing them up: people they might play with or against (SendouQ, lobbies, scrims, LFG, match and tournament rosters), people they judge (plus voting/suggestions, seeding) and pages about people (team members, streams, profile). Give its `<Avatar>` the private note `sentiment` so it shows, and `withStatus` for their live status dot only where the existing usages have it
+- wrap a user in `<UserCard>` (`~/features/user-card/components/UserCard`, its query spreads `UserCardRepository.findAllByUserIds(Cached)`, or the page asks the tab's `UserCardsProvider` for them with `useUserCards(ids)`, as the SendouQ match does) when the viewer is sizing them up: people they might play with or against (SendouQ, lobbies, scrims, LFG, match and tournament rosters), people they judge (plus voting/suggestions, seeding) and pages about people (team members, streams, profile). Give its `<Avatar>` the private note `sentiment` so it shows, and `withStatus` for their live status dot only where the existing usages have it
 - link straight to the user page (`<UserLink>` or `userPage()`) when the name is a credit (author, organizer, creator, reporter), part of a record (results tables, leaderboards, season history, audit logs), navigation (own account, sidebar, search) or on admin/dev pages
 - `withMutualFriends` only where the existing usages have it
 
@@ -54,12 +67,21 @@
 
 - forms are built with the `SendouForm` schema-based system: a valibot schema using field builders from `~/form/fields` generates both the UI and server-side validation, see [forms.mdx](./docs/site/src/content/docs/dev/forms.mdx)
 - form label/help translations go in `locales/en/forms.json`
-- actions are defined with `defineAction` (`~/form/define-action.server`), which parses route params (404 on failure) and the body (`fieldErrors` for SendouForm, error toast otherwise) before the handler runs, see [forms.mdx](./docs/site/src/content/docs/dev/forms.mdx); enforced by the `no-raw-actions` Biome plugin
-- fixed-field mutations (an `_action` plus hidden inputs) use `<ActionButton>` which type checks the action and fields against the route's action schema; real multi-input forms instead pass `schema` alongside `_action` to `SubmitButton`; enforced by the `no-raw-action-forms` Biome plugin
+- a form calls a mutation: `<SendouForm schema={xSchema} mutation={mutations.x}>`, defined with `defineFormMutation(schema, handler)` (`~/form/mutation.server`) in the feature's `api/*-mutations.ts`, which parses the values and answers invalid ones with the field errors the form shows, see [forms.mdx](./docs/site/src/content/docs/dev/forms.mdx)
+- a write without a form is a `defineMutation`, called with `useMutation(mutations.x)` from a button's `onClick` (`isPending={x.pending()}`) or the `onConfirm` of a `<FormWithConfirm>`
+- a resource route's `POST`/`PUT`/`PATCH`/`DELETE` handler is defined with `defineHandler` (`~/modules/resource-routes/resource-route-handler.server`), which parses the params and body; enforced by the `no-raw-handlers` Biome plugin
 
-## Remix/React Router
+## Routing
 
-- new routes need to be added to `routes.ts`
+- routing is file based: a file in `app/features/<feature>/routes/` is a route and its name the URL, see "Route files" in [architecture.mdx](./docs/site/src/content/docs/dev/architecture.mdx). `.` separates segments, `$id` is a param, `($id)` an optional one, `_index` the page a layout shows at its own URL, a leading `_` a layout without a segment, `[.]` a dot. `x.$id.tsx` renders inside `x.tsx`; when `x.tsx` is not a layout name it `x_.$id.tsx`. A name ending with `.dev` or starting with `dev.` is left out of production
+- a page's file default exports the page (rendering `props.children` where child routes go) and may export `route` (`defineFileRoute("/x/:id", { preload, info })` of `@solidjs/router/fs`, `info` taking `chatRooms`, `customTheme`, `standalone` and `bare`), `handle`, `ErrorBoundary` and `middleware` (server only, also runs for the pages below). What `route` uses is loaded on every page: only queries and search params, never a component
+- a page reads its data through `query()` functions of the feature's `api/x-queries.ts`: the `preload` of its `route` export starts them and the component reads them with `createMemo(() => queries.x(props.params.id))`. Writes are the mutations of `api/x-mutations.ts`, each naming the queries it changed in `reload({ revalidate })` or `redirect(url, { revalidate })`
+- anyone can call a query or mutation with anything: it checks its arguments and authorizes itself, whatever the page calling it did
+- title and preview tags are set with `useMetaTags(() => ({ … }))` (`~/hooks/useMetaTags`) in the page
+- a page kept live names its queries with `useLiveQueries([queries.x.key])` (`~/features/chat/chat-hooks`) and subscribes to its topic with `useEventsTopic` (`~/features/events/events-hooks`)
+- server code takes `redirect` and the middleware types from `~/utils/http`, never from a router package
+- resource routes (modules exporting a handler per HTTP method, `GET`, `POST`…: the public API, `/sse`, auth callbacks…) are `.ts` files of the same `routes/` folders, exporting `middleware` too if they need any (public API routes `publicApiMiddleware`). `resourceRoutesMiddleware` (`app/modules/resource-routes/`) serves them, tests call their handlers with `callHandler` (`~/utils/Test`)
+- don't reimplement what Solid's router or server functions provide natively (single-flight mutations, query caching, preloading, revalidation keys), see "Data and mutations" in [solid.mdx](./docs/site/src/content/docs/dev/solid.mdx)
 
 ## Search params
 
@@ -75,7 +97,7 @@
 ## Styling
 
 - use CSS modules
-- one file containing React code should have a matching CSS module file e.g. `Component.tsx` should have a file with the same root name i.e. `Component.module.css`
+- one file containing JSX should have a matching CSS module file e.g. `Component.tsx` should have a file with the same root name i.e. `Component.module.css`
 - prefer using [CSS variables](./app/styles/vars.css) for theming
 - for any CSS variable used, make sure it is defined either locally or in the `vars.css` file
 - for simple styling, prefer [utility classes](./app/styles/utils.css) over creating a new class
@@ -101,7 +123,7 @@
 ## Unit testing
 
 - library used for unit testing is Vitest
-- Vitest browser mode can be used to write tests for components
+- Vitest browser mode can be used to write tests for components: `*.browser.test.tsx` files mount with `render(() => <C />, { user, path, wrapper })` (or `renderRoutes` for a route tree) from `~/utils/test-render` and query through the Vitest locators it returns. Reads lag writes, so `flush()` after a synchronous interaction before asserting. A Solid diagnostic printed during a test fails it
 - name a test after the behaviour it establishes, with no `"should "` prefix (`test("returns null for an unknown id")`)
 - `describe` takes the bare function name, except for files consumed through a `* as Module` import, where it takes `Module.fn` — the way callers write it
 - when a test is `input -> expected output` with no setup, make it a `test.each` table rather than a run of near-identical `test` blocks; give every row a short label (`$why`, `%s`) so a failure names the case

@@ -1,16 +1,16 @@
-import * as React from "react";
-import {
-	createMemoryRouter,
-	type RouteObject,
-	RouterProvider,
-} from "react-router";
+import { useLocation } from "@solidjs/router";
+import type { JSX } from "@solidjs/web";
+import { type ComponentProps, createSignal, Show } from "solid-js";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { type Locator, userEvent } from "vitest/browser";
-import { render } from "vitest-browser-react";
 import avatarStyles from "~/components/Avatar.module.css";
 import { Config } from "~/config";
+import type { LoggedInUser } from "~/features/auth/core/user";
 import type { EventsReadyState } from "~/features/events/events-client";
 import type { UserCardData } from "~/features/user-card/user-card-types";
+import * as PersistedState from "~/modules/persisted-state/persisted-state";
+import { render } from "~/utils/test-render";
+import { cooldownsPersisted } from "../chat-persisted";
 import type {
 	ChatMessageAuthor,
 	ClientChatMessage,
@@ -22,17 +22,10 @@ import styles from "./Message.module.css";
 
 const CONNECTION_STATUS_GRACE_MS = 1_500;
 
-const currentUser = vi.hoisted(() => ({
+const currentUser = {
 	id: null as number | null,
 	roles: [] as string[],
-}));
-
-vi.mock("~/features/auth/core/user", () => ({
-	useUser: () =>
-		currentUser.id === null
-			? undefined
-			: { id: currentUser.id, roles: currentUser.roles },
-}));
+};
 
 // the composer only sends over a live event stream, which the tests have none of
 const readyStateStore = vi.hoisted(() => {
@@ -47,25 +40,69 @@ const readyStateStore = vi.hoisted(() => {
 		},
 		subscribe: (listener: () => void) => {
 			listeners.add(listener);
-			return () => listeners.delete(listener);
+			return () => {
+				listeners.delete(listener);
+			};
 		},
 	};
 });
 
 vi.mock("~/features/events/events-hooks", async (importOriginal) => {
-	const react = await import("react");
+	const { useExternalStore } = await import("~/hooks/useExternalStore");
 
 	return {
 		...(await importOriginal<
 			typeof import("~/features/events/events-hooks")
 		>()),
 		useEventsReadyState: () =>
-			react.useSyncExternalStore(
+			useExternalStore(
 				readyStateStore.subscribe,
+				readyStateStore.get,
 				readyStateStore.get,
 			),
 	};
 });
+
+// stands in for the server function the tab's user card store loads cards with
+const userCardsServer = vi.hoisted(() => ({
+	cards: [] as UserCardData[],
+	onLoad: undefined as (() => void) | undefined,
+}));
+
+vi.mock("~/features/user-card/api/user-card-queries", () => ({
+	userCards: async (userIds: number[]) => {
+		userCardsServer.onLoad?.();
+
+		return Object.fromEntries(
+			userCardsServer.cards
+				.filter((card) => userIds.includes(card.id))
+				.map((card) => [card.id, card]),
+		);
+	},
+}));
+
+vi.mock("~/features/user-card/api/user-card-friendship-queries", () => ({
+	userCardFriendship: async () => ({
+		isFriend: false,
+		sentFriendRequest: false,
+		incomingFriendRequestId: null,
+		mutualFriends: [],
+	}),
+}));
+
+// stands in for the chat's server functions: the own custom images the pickers load and the link embeds
+const chatQueriesServer = vi.hoisted(() => ({
+	ownImages: { stickers: [], emotes: [] } as {
+		stickers: { id: number; name: string; fileName: string }[];
+		emotes: { id: number; name: string; fileName: string }[];
+	},
+	linkEmbed: async (_path: string): Promise<unknown> => null,
+}));
+
+vi.mock("~/features/chat/api/chat-queries", () => ({
+	ownCustomChatImages: async () => chatQueriesServer.ownImages,
+	linkEmbed: (path: string) => chatQueriesServer.linkEmbed(path),
+}));
 
 const setReadyState = (next: EventsReadyState) => readyStateStore.set(next);
 
@@ -84,7 +121,9 @@ afterEach(() => {
 	setReadyState("CONNECTED");
 	currentUser.id = null;
 	currentUser.roles = [];
-	localStorage.removeItem("chat__cooldowns");
+	PersistedState.write(cooldownsPersisted, {});
+	chatQueriesServer.ownImages = { stickers: [], emotes: [] };
+	chatQueriesServer.linkEmbed = async () => null;
 	vi.restoreAllMocks();
 });
 
@@ -135,31 +174,24 @@ function userCardData(
 	};
 }
 
-// stand-ins for the `/user-card/:id` resource routes a `loadOnOpen` user card fetches
-const userCardRoutes = (cards: UserCardData[], onLoad?: () => void) => [
-	{
-		path: "/user-card/:id",
-		loader: ({ params }: { params: { id?: string } }) => {
-			onLoad?.();
-			return {
-				card: cards.find((card) => card.id === Number(params.id)) ?? null,
-			};
-		},
-	},
-	{
-		path: "/user-card/:id/friendship",
-		loader: () => ({
-			isFriend: false,
-			sentFriendRequest: false,
-			incomingFriendRequestId: null,
-			mutualFriends: [],
-		}),
-	},
-];
+/** A resource route the components fetch, answered by a stubbed `fetch`; or a page the router renders by `element`. */
+type TestRoute = {
+	path: string;
+	loader?: (args: { params: Record<string, string> }) => unknown;
+	element?: JSX.Element;
+};
+
+// the cards a `loadOnOpen` user card loads
+const stubUserCards = (cards: UserCardData[], onLoad?: () => void) => {
+	userCardsServer.cards = cards;
+	userCardsServer.onLoad = onLoad;
+};
+
+type ChatTestProps = Partial<ComponentProps<typeof Chat>>;
 
 function renderChat(
 	messages: ClientChatMessage[],
-	props: Partial<React.ComponentProps<typeof Chat>> = {},
+	props: ChatTestProps = {},
 	{
 		userCards = [],
 		onUserCardLoad,
@@ -167,50 +199,47 @@ function renderChat(
 	}: {
 		userCards?: UserCardData[];
 		onUserCardLoad?: () => void;
-		extraRoutes?: RouteObject[];
+		extraRoutes?: TestRoute[];
 	} = {},
 ) {
-	const router = createMemoryRouter(
-		[
-			{
-				path: "/",
-				element: (
-					<div style={{ width: 400 }}>
-						<Chat messages={messages} onSend={() => {}} {...props} />
-					</div>
-				),
-			},
-			...userCardRoutes(userCards, onUserCardLoad),
-			...extraRoutes,
-		],
-		{ initialEntries: ["/"] },
-	);
+	stubUserCards(userCards, onUserCardLoad);
+	const routes = extraRoutes;
+	stubResourceRoutes(routes);
 
-	return render(<RouterProvider router={router} />);
+	return render(
+		() => (
+			<WithPages routes={routes}>
+				<div style={{ width: "400px" }}>
+					<Chat messages={messages} onSend={() => {}} {...props} />
+				</div>
+			</WithPages>
+		),
+		{ user: viewer() },
+	);
 }
 
 async function renderChatWithControls(
 	initialMessages: ClientChatMessage[],
-	props: Partial<React.ComponentProps<typeof Chat>> = {},
+	props: ChatTestProps = {},
 ) {
 	const controls = {
 		addMessage: (_msg: ClientChatMessage) => {},
 	};
 
 	function ChatHarness() {
-		const [messages, setMessages] = React.useState(initialMessages);
-		const [firstUnreadMessageId, setFirstUnreadMessageId] = React.useState(
+		const [messages, setMessages] = createSignal(initialMessages);
+		const [firstUnreadMessageId, setFirstUnreadMessageId] = createSignal(
 			props.firstUnreadMessageId ?? null,
 		);
 		controls.addMessage = (msg) => setMessages((prev) => [...prev, msg]);
 
 		return (
-			<div style={{ width: 400 }}>
+			<div style={{ width: "400px" }}>
 				<Chat
-					messages={messages}
+					messages={messages()}
 					onSend={() => {}}
 					{...props}
-					firstUnreadMessageId={firstUnreadMessageId}
+					firstUnreadMessageId={firstUnreadMessageId()}
 					onMarkRead={() => {
 						setFirstUnreadMessageId(null);
 						props.onMarkRead?.();
@@ -220,11 +249,68 @@ async function renderChatWithControls(
 		);
 	}
 
-	const router = createMemoryRouter([{ path: "/", element: <ChatHarness /> }], {
-		initialEntries: ["/"],
-	});
+	stubUserCards([]);
+	stubResourceRoutes([]);
 
-	return { screen: await render(<RouterProvider router={router} />), controls };
+	return {
+		screen: await render(() => <ChatHarness />, { user: viewer() }),
+		controls,
+	};
+}
+
+function viewer() {
+	return currentUser.id === null
+		? undefined
+		: ({ id: currentUser.id, roles: currentUser.roles } as LoggedInUser);
+}
+
+function WithPages(props: { routes: TestRoute[]; children: JSX.Element }) {
+	const location = useLocation();
+	const page = () =>
+		props.routes.find(
+			(route) =>
+				route.element !== undefined && matchPath(route.path, location.pathname),
+		)?.element;
+
+	return (
+		<Show when={page()} fallback={props.children}>
+			{(element) => <>{element()}</>}
+		</Show>
+	);
+}
+
+function stubResourceRoutes(routes: TestRoute[]) {
+	const originalFetch = window.fetch.bind(window);
+	vi.spyOn(window, "fetch").mockImplementation(async (input, init) => {
+		const url = new URL(
+			input instanceof Request ? input.url : String(input),
+			window.location.href,
+		);
+		for (const route of routes) {
+			const params = route.loader ? matchPath(route.path, url.pathname) : null;
+			if (params) {
+				return Response.json(await route.loader!({ params }));
+			}
+		}
+		return originalFetch(input, init);
+	});
+}
+
+function matchPath(pattern: string, pathname: string) {
+	const patternSegments = pattern.split("/");
+	const pathSegments = pathname.split("/");
+	const params: Record<string, string> = {};
+	for (const [idx, segment] of patternSegments.entries()) {
+		if (segment === "*") return params;
+		const pathSegment = pathSegments[idx];
+		if (pathSegment === undefined) return null;
+		if (segment.startsWith(":")) {
+			params[segment.slice(1)] = pathSegment;
+		} else if (segment !== pathSegment) {
+			return null;
+		}
+	}
+	return patternSegments.length === pathSegments.length ? params : null;
 }
 
 function manyMessages(count: number) {
@@ -253,7 +339,7 @@ function distanceFromLogTop(element: Element, log: HTMLElement) {
 
 async function renderScrolledAwayFromUnread(
 	scrollBy: number,
-	props: Partial<React.ComponentProps<typeof Chat>> = {},
+	props: ChatTestProps = {},
 ) {
 	const { screen, controls } = await renderChatWithControls(manyMessages(100), {
 		firstUnreadMessageId: 31,
@@ -322,6 +408,21 @@ describe("Chat", () => {
 		expect(scrollContent).not.toBeNull();
 		expect(scrollContent!.offsetHeight).toBeGreaterThan(log.clientHeight);
 		expect(getComputedStyle(messageRow!).position).toBe("absolute");
+	});
+
+	test.each([
+		{ why: "no space without messages", count: 0, min: 0, max: 0 },
+		{ why: "the height of a single message", count: 1, min: 30, max: 120 },
+		{ why: "a scrolling log at the limit", count: 100, min: 311, max: 520 },
+	])("a log fitting its messages takes $why", async (row) => {
+		const screen = await renderChat(manyMessages(row.count), {
+			fitsMessages: true,
+		});
+		const height = () =>
+			screen.getByRole("log").element().getBoundingClientRect().height;
+
+		await expect.poll(height).toBeGreaterThanOrEqual(row.min);
+		await expect.poll(height).toBeLessThanOrEqual(row.max);
 	});
 
 	test("renders system messages with the author interpolated", async () => {
@@ -871,21 +972,16 @@ describe("Chat", () => {
 				{ id: 5, name: "Booyah wow", fileName: "chat-sticker-1-1-a.gif" },
 				{ id: 6, name: "Party", fileName: "chat-sticker-1-2-b.png" },
 			];
-			// stand-in for the `/api/chat/custom-images` resource route the picker loads on focus
-			const ownStickersRoute = {
-				path: "/api/chat/custom-images",
-				loader: () => ({ stickers: OWN_STICKERS, emotes: [] }),
+			const serveOwnStickers = () => {
+				chatQueriesServer.ownImages = { stickers: OWN_STICKERS, emotes: [] };
 			};
 
 			test("a supporter's own stickers are listed first and sent by their id", async () => {
 				currentUser.id = ALICE.id;
 				currentUser.roles = ["SUPPORTER"];
 				const onSend = vi.fn();
-				const screen = await renderChat(
-					[],
-					{ onSend },
-					{ extraRoutes: [ownStickersRoute] },
-				);
+				serveOwnStickers();
+				const screen = await renderChat([], { onSend });
 				await composerOf(screen).click();
 
 				await userEvent.keyboard("+boo");
@@ -900,13 +996,28 @@ describe("Chat", () => {
 				});
 			});
 
+			test("a sticker added since is listed once the message box is focused again", async () => {
+				currentUser.id = ALICE.id;
+				currentUser.roles = ["SUPPORTER"];
+				const screen = await renderChat([]);
+				await composerOf(screen).click();
+				await userEvent.keyboard("+party");
+				await expect.element(composerOf(screen)).toHaveTextContent("+party");
+				expect(screen.getByRole("option").elements()).toHaveLength(0);
+
+				serveOwnStickers();
+				composerOf(screen).element().blur();
+				await composerOf(screen).click();
+
+				await expect
+					.element(screen.getByRole("option", { name: "Party" }))
+					.toBeInTheDocument();
+			});
+
 			test("someone who isn't a supporter gets only the built-in stickers", async () => {
 				currentUser.id = ALICE.id;
-				const screen = await renderChat(
-					[],
-					{},
-					{ extraRoutes: [ownStickersRoute] },
-				);
+				serveOwnStickers();
+				const screen = await renderChat([]);
 				await composerOf(screen).click();
 
 				await userEvent.keyboard("+");
@@ -1142,21 +1253,16 @@ describe("Chat", () => {
 				{ id: 5, name: "splat_party", fileName: "chat-emote-1-1-party.png" },
 				{ id: 6, name: "joy", fileName: "chat-emote-1-2-joy.png" },
 			];
-			// stand-in for the `/api/chat/custom-images` resource route the pickers load on focus
-			const ownEmotesRoute = {
-				path: "/api/chat/custom-images",
-				loader: () => ({ stickers: [], emotes: OWN_EMOTES }),
+			const serveOwnEmotes = () => {
+				chatQueriesServer.ownImages = { stickers: [], emotes: OWN_EMOTES };
 			};
 
 			const renderAsSupporter = async () => {
 				currentUser.id = ALICE.id;
 				currentUser.roles = ["SUPPORTER"];
 				const onSend = vi.fn();
-				const screen = await renderChat(
-					[],
-					{ onSend },
-					{ extraRoutes: [ownEmotesRoute] },
-				);
+				serveOwnEmotes();
+				const screen = await renderChat([], { onSend });
 				const composer = composerOf(screen);
 				await composer.click();
 
@@ -1219,11 +1325,8 @@ describe("Chat", () => {
 
 			test("someone who isn't a supporter gets no custom emotes", async () => {
 				currentUser.id = ALICE.id;
-				const screen = await renderChat(
-					[],
-					{},
-					{ extraRoutes: [ownEmotesRoute] },
-				);
+				serveOwnEmotes();
+				const screen = await renderChat([]);
 				await composerOf(screen).click();
 
 				await userEvent.keyboard(":splat");
@@ -1438,6 +1541,22 @@ describe("Chat", () => {
 
 			await expect.poll(() => draftOf(composer)).toBe("@Bob ");
 			await expect.element(composer).toHaveFocus();
+		});
+
+		test("pressing a suggestion leaves the focus, and a phone's keyboard, in the composer", async () => {
+			const { screen } = await renderComposer();
+
+			await userEvent.keyboard("@b");
+			const option = screen.getByRole("option", { name: "Bob" });
+			await expect.element(option).toBeVisible();
+			// iOS moves the focus on the mouse events after a tap, whatever was done with the pointer ones
+			const mouseDown = new MouseEvent("mousedown", {
+				bubbles: true,
+				cancelable: true,
+			});
+			option.element().dispatchEvent(mouseDown);
+
+			expect(mouseDown.defaultPrevented).toBe(true);
 		});
 	});
 
@@ -1789,17 +1908,16 @@ describe("Chat", () => {
 	});
 
 	describe("link embeds", () => {
-		const embedRoute = (
+		const serveEmbed = (
 			embed: LinkEmbedData | null,
 			{ onLoad, until }: { onLoad?: () => void; until?: Promise<void> } = {},
-		): RouteObject => ({
-			path: "/link-embed/*",
-			loader: async () => {
+		) => {
+			chatQueriesServer.linkEmbed = async () => {
 				onLoad?.();
 				await until;
-				return { embed };
-			},
-		});
+				return embed;
+			};
+		};
 
 		const MATCH_EMBED: LinkEmbedData = {
 			type: "tournamentMatch",
@@ -1815,6 +1933,7 @@ describe("Chat", () => {
 		};
 
 		test("a tournament match link gets a card with a header, the scoreboard and a footer link", async () => {
+			serveEmbed(MATCH_EMBED);
 			const screen = await renderChat(
 				[
 					createMessage({
@@ -1822,7 +1941,6 @@ describe("Chat", () => {
 					}),
 				],
 				{},
-				{ extraRoutes: [embedRoute(MATCH_EMBED)] },
 			);
 
 			const embeds = screen.getByTestId("chat-link-embeds");
@@ -1842,15 +1960,48 @@ describe("Chat", () => {
 				.toHaveAttribute("href", "/to/1/matches/2");
 		});
 
+		test.each([
+			{ why: "bare link", path: "/to/41", expected: "/to/41/info" },
+			{
+				why: "link to one of its pages",
+				path: "/to/42/join?code=abc",
+				expected: "/to/42/join?code=abc",
+			},
+		])(
+			"a tournament card's title leads where the link does ($why)",
+			async ({ path, expected }) => {
+				serveEmbed({
+					type: "tournament",
+					name: "Squid Sprint 19",
+					logoUrl: "/static-assets/img/logo.png",
+					startsAt: 1_900_000_000,
+					teamsCount: 12,
+					status: "UPCOMING",
+				});
+				const screen = await renderChat(
+					[createMessage({ contents: `join ${Config.siteDomain}${path}` })],
+					{},
+				);
+
+				await expect
+					.element(
+						screen
+							.getByTestId("chat-link-embeds")
+							.getByRole("link", { name: "Squid Sprint 19" }),
+					)
+					.toHaveAttribute("href", expected);
+			},
+		);
+
 		test("a match card takes the same space loading as loaded", async () => {
 			let finishLoading = () => {};
 			const until = new Promise<void>((resolve) => {
 				finishLoading = resolve;
 			});
+			serveEmbed(MATCH_EMBED, { until });
 			const screen = await renderChat(
 				[createMessage({ contents: `${Config.siteDomain}/to/3/matches/4` })],
 				{},
-				{ extraRoutes: [embedRoute(MATCH_EMBED, { until })] },
 			);
 
 			const embeds = screen.getByTestId("chat-link-embeds");
@@ -1874,19 +2025,15 @@ describe("Chat", () => {
 				customUrl: null,
 				avatar: null,
 			}));
+			serveEmbed({
+				type: "team",
+				name: "Team Olive",
+				avatarUrl: null,
+				members,
+			});
 			const screen = await renderChat(
 				[createMessage({ contents: `${Config.siteDomain}/t/team-olive` })],
 				{},
-				{
-					extraRoutes: [
-						embedRoute({
-							type: "team",
-							name: "Team Olive",
-							avatarUrl: null,
-							members,
-						}),
-					],
-				},
 			);
 
 			const embeds = screen.getByTestId("chat-link-embeds");
@@ -1898,10 +2045,10 @@ describe("Chat", () => {
 
 		test("a user link's card opens their mini profile from its footer", async () => {
 			const bob = userCardData({ id: 2, username: "Bob" });
+			serveEmbed({ type: "user", card: bob });
 			const screen = await renderChat(
 				[createMessage({ contents: `ask ${Config.siteDomain}/u/bob` })],
 				{},
-				{ extraRoutes: [embedRoute({ type: "user", card: bob })] },
 			);
 
 			const embeds = screen.getByTestId("chat-link-embeds");
@@ -1921,10 +2068,10 @@ describe("Chat", () => {
 			const onLoad = vi.fn();
 			const path =
 				"/analyzer?weapon=40&build=CB,ISM,ISM,SSU,NS,SSU,SSU,ISM,SJ,QR,QR,RSU";
+			serveEmbed(null, { onLoad });
 			const screen = await renderChat(
 				[createMessage({ contents: `${Config.siteDomain}${path}` })],
 				{},
-				{ extraRoutes: [embedRoute(null, { onLoad })] },
 			);
 
 			const embeds = screen.getByTestId("chat-link-embeds");
@@ -1960,10 +2107,10 @@ describe("Chat", () => {
 
 		test("a link with nothing to show gets no card", async () => {
 			const onLoad = vi.fn();
+			serveEmbed(null, { onLoad });
 			const screen = await renderChat(
 				[createMessage({ contents: `${Config.siteDomain}/to/404` })],
 				{},
-				{ extraRoutes: [embedRoute(null, { onLoad })] },
 			);
 
 			await expect.poll(() => onLoad).toHaveBeenCalled();
@@ -1996,20 +2143,11 @@ describe("Chat", () => {
 	});
 
 	test("a long log mounted while hidden lays out its rows once shown", async () => {
-		const router = createMemoryRouter(
-			[
-				{
-					path: "/",
-					element: (
-						<div data-testid="chat-wrapper" style={{ display: "none" }}>
-							<Chat messages={manyMessages(400)} onSend={() => {}} />
-						</div>
-					),
-				},
-			],
-			{ initialEntries: ["/"] },
-		);
-		const screen = await render(<RouterProvider router={router} />);
+		const screen = await render(() => (
+			<div data-testid="chat-wrapper" style={{ display: "none" }}>
+				<Chat messages={manyMessages(400)} onSend={() => {}} />
+			</div>
+		));
 
 		const log = screen.getByRole("log", { includeHidden: true });
 		await expect.element(log).toBeInTheDocument();
@@ -2029,20 +2167,11 @@ describe("Chat", () => {
 	});
 
 	test("a log hidden and shown again keeps its row sizes", async () => {
-		const router = createMemoryRouter(
-			[
-				{
-					path: "/",
-					element: (
-						<div data-testid="chat-wrapper" style={{ width: 400 }}>
-							<Chat messages={manyMessages(400)} onSend={() => {}} />
-						</div>
-					),
-				},
-			],
-			{ initialEntries: ["/"] },
-		);
-		const screen = await render(<RouterProvider router={router} />);
+		const screen = await render(() => (
+			<div data-testid="chat-wrapper" style={{ width: "400px" }}>
+				<Chat messages={manyMessages(400)} onSend={() => {}} />
+			</div>
+		));
 
 		const log = screen.getByRole("log", { includeHidden: true });
 		await vi.waitFor(() => {

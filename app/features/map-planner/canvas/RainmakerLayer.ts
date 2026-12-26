@@ -6,15 +6,16 @@
  * layer's to say). A Rainmaker a player carries is not drawn here, their
  * token showing it instead. During a tab switch it glides from its place on
  * the tab left, or fades when only one of the tabs has it on the map. Plain
- * Konva and DOM, no React.
+ * Konva and DOM, no Solid.
  */
-import type Konva from "konva";
+
 import * as MapProjection from "../core/MapProjection";
 import * as PlanCommands from "../core/PlanCommands";
 import type { PlanDocument, Point } from "../core/PlanDocument";
 import type { PlanEditor } from "../core/PlanEditor";
 import anchorUrl from "../zone-anchor.png";
 import type { BoardView } from "./BoardView";
+import type * as Konva from "./Konva";
 import * as ObjectivePiece from "./ObjectivePiece";
 
 const FULL_COUNT = 100;

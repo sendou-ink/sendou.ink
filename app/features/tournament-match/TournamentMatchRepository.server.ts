@@ -40,7 +40,6 @@ interface TimeWindow {
 	endsAt: number;
 }
 
-/** Matches owning the given chat rooms, with the tournament they belong to. */
 export async function findAllByChatRoomIds(chatRoomIds: number[]) {
 	return matchWithStageQuery()
 		.innerJoin(
@@ -172,7 +171,6 @@ export function insertResult(
 		.executeTakeFirstOrThrow();
 }
 
-/** Updates the KO status of a single game result. */
 export function updateResultKo(
 	args: { id: number; ko: boolean },
 	trx?: Transaction<DB>,
@@ -217,7 +215,6 @@ export async function setParticipants(
 		.execute();
 }
 
-/** Deletes a single game result by its id. */
 export function deleteResultById(id: number, trx?: Transaction<DB>) {
 	return (trx ?? db)
 		.deleteFrom("TournamentMatchGameResult")
@@ -225,7 +222,6 @@ export function deleteResultById(id: number, trx?: Transaction<DB>) {
 		.execute();
 }
 
-/** Deletes all pick/ban events belonging to a match. */
 export function deletePickBanEventsByMatchId(
 	matchId: number,
 	trx?: Transaction<DB>,
@@ -236,7 +232,6 @@ export function deletePickBanEventsByMatchId(
 		.execute();
 }
 
-/** Deletes a single pick/ban event by its match and event number. */
 export function deletePickBanEvent(
 	args: { matchId: number; number: number },
 	trx?: Transaction<DB>,
@@ -602,7 +597,6 @@ export function findScheduleProposalsByMatchId(matchId: number) {
 		.execute();
 }
 
-/** The match's open TO request. */
 export function findOpenToRequestByMatchId(matchId: number) {
 	return db
 		.selectFrom("TournamentMatchToRequest")
@@ -646,7 +640,6 @@ export function findAllOpenToRequestsByTournamentId(tournamentId: number) {
 		.execute();
 }
 
-/** Per match of the tournament, when its last game was reported. */
 export function findLastResultAtsByTournamentId(tournamentId: number) {
 	return matchWithStageQuery()
 		.select((eb) => [
@@ -880,7 +873,6 @@ export async function clearOpenToRequestsByMatchIds(
 		.execute();
 }
 
-/** `TournamentMatch` joined with the `TournamentStage` it belongs to. */
 function matchWithStageQuery() {
 	return db
 		.selectFrom("TournamentMatch")
@@ -922,7 +914,6 @@ function scheduledMemberMatchesQuery({ startsAt, endsAt }: TimeWindow) {
 		.$narrowType<{ scheduledAt: NotNull }>();
 }
 
-/** Game results of the `TournamentMatch` in scope. */
 function gameResultsOfMatch(eb: ExpressionBuilder<DB, "TournamentMatch">) {
 	return eb
 		.selectFrom("TournamentMatchGameResult")

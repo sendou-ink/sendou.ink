@@ -1,7 +1,6 @@
 import type { Duel, ParticipantSlot, SeedOrdering, StageType } from "../types";
 import { ordering } from "./seeding";
 
-/** Rounds of matches for a round-robin group. */
 export function makeRoundRobinMatches<T>(participants: T[]): [T, T][][] {
 	const n = participants.length;
 	const n1 = n % 2 === 0 ? n : n + 1;
@@ -111,7 +110,6 @@ export function makeAbDivisionGroups<T>(
 	return groups;
 }
 
-/** Distributes elements in groups of equal size. */
 export function makeGroups<T>(elements: T[], groupCount: number): T[][] {
 	const groupSize = Math.ceil(elements.length / groupCount);
 	const result: T[][] = [];
@@ -132,7 +130,6 @@ export function makePairs<T>(array: T[]): [T, T][] {
 		.filter((v): v is [T, T] => v.length === 2);
 }
 
-/** Throws if the seeding has a duplicate participant. */
 export function ensureNoDuplicates<T>(array: (T | null)[]): void {
 	const nonNull = getNonNull(array);
 	const unique = nonNull.filter((item, index) => {
@@ -147,7 +144,6 @@ export function ensureNoDuplicates<T>(array: (T | null)[]): void {
 		throw new Error("The seeding has a duplicate participant.");
 }
 
-/** Throws if the participant count is invalid for the stage type. */
 export function ensureValidSize(
 	stageType: StageType,
 	participantCount: number,
@@ -245,7 +241,6 @@ export function transitionToMinor(
 	return currentDuels;
 }
 
-/** Number of rounds in an upper bracket. */
 export function getUpperBracketRoundCount(participantCount: number): number {
 	return Math.log2(participantCount);
 }

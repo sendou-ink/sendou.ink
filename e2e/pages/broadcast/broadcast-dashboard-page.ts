@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import type * as v from "valibot";
+import { BROADCAST_TAKE_AFTER_TAKE_MS } from "~/features/broadcast/broadcast-constants";
 import type { broadcastGameSignalSchema } from "~/features/broadcast/broadcast-schemas";
 import type { BroadcastView } from "~/features/broadcast/broadcast-types";
 import {
@@ -115,14 +116,12 @@ export class BroadcastDashboardPage {
 		return response.status();
 	}
 
-	/** The chip of a cast channel in the channel switcher. */
 	channelChip(name: string) {
 		return this.page
 			.getByRole("radiogroup", { name: "Channel" })
 			.getByText(name, { exact: true });
 	}
 
-	/** Heading of the live or the next view, naming the scene it shows. */
 	viewHeading(view: BroadcastView, scene: CastScene) {
 		return this.page.getByRole("heading", {
 			level: 2,
@@ -136,7 +135,6 @@ export class BroadcastDashboardPage {
 		return this.page.getByTestId(`broadcast-queue-item-${idx}`);
 	}
 
-	/** Opens the channel's stream queue in a dialog, waiting for it to load. */
 	async openStreamQueue() {
 		await this.page.getByTestId("stream-queue-button").click();
 		await this.locators.streamQueueDialog
@@ -169,22 +167,25 @@ export class BroadcastDashboardPage {
 		await this.page.getByTestId("broadcast-next-match-button").click();
 	}
 
-	/** Puts next on air. */
-	take() {
-		return submit(this.page, "broadcast-take-button");
+	/** Puts next on air, once a Take is no longer refused for coming right after the last one. */
+	async take() {
+		// biome-ignore lint/suspicious/noPlaywrightWaitForTimeout: the refusal window has no observable end
+		await this.page.waitForTimeout(BROADCAST_TAKE_AFTER_TAKE_MS);
+		await submit(this.page, "broadcast-take-button");
 	}
 
 	/** Presses Take while the server can't be reached: the request fails on the network. */
 	async takeUnreachable() {
-		const isAction = (url: URL) =>
-			url.pathname === `${broadcastDashboardPage(this.pageArgs)}.data`;
+		const isAction = (url: URL) => url.pathname.startsWith("/_server/");
 		await this.page.route(isAction, (route) =>
 			route.request().method() === "POST"
 				? route.abort("connectionrefused")
 				: route.continue(),
 		);
-		const failed = this.page.waitForEvent("requestfailed", (request) =>
-			isAction(new URL(request.url())),
+		const failed = this.page.waitForEvent(
+			"requestfailed",
+			(request) =>
+				request.method() === "POST" && isAction(new URL(request.url())),
 		);
 		await this.locators.takeButton.click();
 		await failed;
@@ -208,12 +209,28 @@ export class BroadcastDashboardPage {
 		);
 	}
 
-	/** Selects a staged item for the scene editor. */
+	/** Adds a scene to the queue, its answer held back until the returned function is called. */
+	async queueSceneUnanswered() {
+		const isAction = (url: URL) => url.pathname.startsWith("/_server/");
+		const released = Promise.withResolvers<void>();
+		await this.page.route(isAction, async (route) => {
+			if (route.request().method() === "POST") await released.promise;
+			await route.continue();
+		});
+		const requested = this.page.waitForRequest(
+			(request) =>
+				request.method() === "POST" && isAction(new URL(request.url())),
+		);
+		await this.page.getByTestId("broadcast-queue-add").click();
+		await requested;
+
+		return () => released.resolve();
+	}
+
 	selectQueueItem(idx: number) {
 		return this.queueItem(idx).click();
 	}
 
-	/** Changes the selected staged item's scene. */
 	pickScene(scene: CastScene) {
 		return submit(this.page, `broadcast-scene-${scene}`);
 	}

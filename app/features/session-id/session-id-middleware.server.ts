@@ -1,7 +1,7 @@
-import type { MiddlewareFunction } from "react-router";
+import type { StartMiddleware } from "@solidjs/vite-plugin";
 import { sessionIdAsyncLocalStorage } from "./session-id-context.server";
 
-export const sessionIdMiddleware: MiddlewareFunction<Response> = async (
+export const sessionIdMiddleware: StartMiddleware = async (
 	{ request },
 	next,
 ) => {

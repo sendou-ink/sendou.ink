@@ -1,44 +1,43 @@
+import type { RouteProps } from "@solidjs/router";
+import { defineFileRoute } from "@solidjs/router/fs";
+import type { JSX } from "@solidjs/web";
 import {
-	closestCorners,
-	DndContext,
-	type DragEndEvent,
-	type DragOverEvent,
-	DragOverlay,
-	type DragStartEvent,
-	KeyboardSensor,
-	PointerSensor,
-	TouchSensor,
-	type UniqueIdentifier,
-	useDroppable,
-	useSensor,
-	useSensors,
-} from "@dnd-kit/core";
+	type Accessor,
+	children,
+	createContext,
+	createEffect,
+	createMemo,
+	createSignal,
+	For,
+	flush,
+	onSettled,
+	Show,
+	useContext,
+} from "solid-js";
+import { Alert } from "~/components/Alert";
 import {
-	arrayMove,
-	SortableContext,
-	sortableKeyboardCoordinates,
-	useSortable,
-	verticalListSortingStrategy,
-} from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
-import clsx from "clsx";
+	announcements,
+	createDndAccessibility,
+	IDLE_SORTABLE_TRANSITION,
+	type Point,
+	SORT_TRANSITION,
+	sortableAttributes,
+	trackPointerDrag,
+	transformToString,
+} from "~/components/DragAndDrop";
+import { LinkButton, SendouButton } from "~/components/elements/Button";
+import { SendouMenu, SendouMenuItem } from "~/components/elements/Menu";
+import { SendouPopover } from "~/components/elements/Popover";
+import { FormWithConfirm } from "~/components/FormWithConfirm";
 import {
 	ArrowRightLeft,
 	GripVertical,
 	MonitorPlay,
 	Tv,
 	WandSparkles,
-} from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
-import { Link, useLoaderData } from "react-router";
-import { Alert } from "~/components/Alert";
-import { LinkButton, SendouButton } from "~/components/elements/Button";
-import { SendouMenu, SendouMenuItem } from "~/components/elements/Menu";
-import { SendouPopover } from "~/components/elements/Popover";
-import { FormWithConfirm } from "~/components/FormWithConfirm";
+} from "~/components/icons/lucide";
 import { useUser } from "~/features/auth/core/user";
-import { useLiveRevalidation } from "~/features/chat/chat-hooks";
+import { createLiveData, useLiveQueries } from "~/features/chat/chat-hooks";
 import { useEventsTopic } from "~/features/events/events-hooks";
 import { useTournament } from "~/features/tournament/tournament-context";
 import type {
@@ -46,44 +45,65 @@ import type {
 	StationsBoardStation,
 } from "~/features/tournament-stations/core/StationsBoard";
 import { useFormatStartsIn } from "~/features/tournament-stations/tournament-stations-hooks";
-import { stationsBoardActionSchema } from "~/features/tournament-stations/tournament-stations-schemas";
-import { useActionSubmit } from "~/hooks/useActionSubmit";
+import { useMutation } from "~/hooks/useMutation";
+import { useTranslation } from "~/modules/i18n/useTranslation";
+import { arrayMove } from "~/utils/arrays";
 import {
 	tournamentAdminPage,
 	tournamentMatchPage,
 	tournamentStationsDisplayPage,
 } from "~/utils/urls";
-import type { TournamentAdminBoardLoaderData } from "../loaders/to.$id.admin.board.server";
+import * as mutations from "../api/tournament-admin-mutations";
+import * as queries from "../api/tournament-admin-queries";
 import styles from "./to.$id.admin.board.module.css";
 
-export { action } from "../actions/to.$id.admin.board.server";
-export { loader } from "../loaders/to.$id.admin.board.server";
+export const route = defineFileRoute("/to/:id/admin/board", {
+	preload: ({ params }) => void queries.tournamentStationsBoard(params.id),
+});
 
 const WAITING_LANE = "waiting";
+/** The id of the screen reader instructions. */
+const DND_CONTEXT_ID = "stations-board";
+const KEYBOARD_OVERLAY_TRANSITION = "transform 250ms ease";
+const OVERLAY_Z_INDEX = 999;
+const AUTO_SCROLL_EDGE_SHARE = 0.2;
+const AUTO_SCROLL_MAX_PX_PER_FRAME = 20;
 
 type LaneId = typeof WAITING_LANE | `station-${number}`;
 type Lanes = Record<LaneId, number[]>;
+type DroppableId = LaneId | number;
 
-export default function TournamentAdminBoardPage() {
+interface Rect {
+	left: number;
+	top: number;
+	width: number;
+	height: number;
+}
+
+export default function TournamentAdminBoardPage(
+	props: RouteProps<"/to/:id/admin/board">,
+) {
 	const { t } = useTranslation(["tournament"]);
-	const data = useLoaderData<TournamentAdminBoardLoaderData>();
+	const data = createLiveData(queries.tournamentStationsBoard, () => [
+		props.params.id,
+	]);
 	const tournament = useTournament();
 	const user = useUser();
 
-	useLiveRevalidation();
+	useLiveQueries([queries.tournamentStationsBoard.key]);
 
 	return (
-		<div className="stack md">
-			{data.topics.map((topic) => (
-				<TopicSubscription key={topic} topic={topic} />
-			))}
-			{data.stations.length === 0 ? (
+		<div class="stack md">
+			<For each={data().topics}>
+				{(topic) => <TopicSubscription topic={topic} />}
+			</For>
+			{data().stations.length === 0 ? (
 				<Alert
 					action={
-						tournament.isOrganizer(user) ? (
+						tournament().isOrganizer(user()) ? (
 							<LinkButton
 								size="small"
-								to={`${tournamentAdminPage(tournament.ctx.id)}/stations`}
+								to={`${tournamentAdminPage(tournament().ctx.id)}/stations`}
 							>
 								{t("tournament:stations.board.addStations")}
 							</LinkButton>
@@ -94,89 +114,193 @@ export default function TournamentAdminBoardPage() {
 				</Alert>
 			) : (
 				<>
-					{!tournament.hasStarted ? (
+					{!tournament().hasStarted ? (
 						<Alert>{t("tournament:stations.board.notStarted")}</Alert>
 					) : null}
-					{!data.canEdit ? (
+					{!data().canEdit ? (
 						<Alert tiny>{t("tournament:stations.board.readOnly")}</Alert>
 					) : null}
 					<LinkButton
 						size="small"
 						variant="outlined"
 						icon={<MonitorPlay />}
-						to={tournamentStationsDisplayPage(tournament.ctx.id)}
-						className="self-start"
+						to={tournamentStationsDisplayPage(tournament().ctx.id)}
+						class="self-start"
 						isExternal
 					>
 						{t("tournament:stations.board.openDisplay")}
 					</LinkButton>
-					<Board data={data} />
+					<Board data={data()} />
 				</>
 			)}
 		</div>
 	);
 }
 
-function TopicSubscription({ topic }: { topic: string }) {
-	useEventsTopic(topic);
+function TopicSubscription(props: { topic: string }) {
+	useEventsTopic(() => props.topic);
 
 	return null;
 }
 
-function Board({ data }: { data: TournamentAdminBoardLoaderData }) {
+interface BoardDnd {
+	describedById: string;
+	activeMatchId: Accessor<number | null>;
+	registerSortable: (matchId: number, element: HTMLElement) => () => void;
+	registerLane: (laneId: LaneId, element: HTMLElement) => () => void;
+	startPointerDrag: (event: PointerEvent, matchId: number) => void;
+	handleKeyDown: (event: KeyboardEvent, matchId: number) => void;
+	itemStyle: (matchId: number) => JSX.CSSProperties | undefined;
+}
+
+const BoardDndContext = createContext<BoardDnd>();
+
+interface ActiveDrag {
+	matchId: number;
+	origin: { lane: LaneId; index: number };
+	initialRect: Rect;
+	isKeyboard: boolean;
+}
+
+/** The query data the optimistic lanes were moved from: a revalidation replaces these arrays. */
+interface LanesBasis {
+	stations: StationsBoardStation[];
+	waiting: StationsBoardMatch[];
+}
+
+function Board(props: { data: queries.TournamentStationsBoardData }) {
 	const { t } = useTranslation(["tournament"]);
-	const { submit, state } = useActionSubmit(stationsBoardActionSchema);
-	const [unconfirmedMove, setUnconfirmedMove] = React.useState<{
+	const tournament = useTournament();
+	// a rejected move changes nothing on the server, so no new data arrives to undo the optimistic one
+	let isMoveUnsettled = false;
+	const moveBoardMatch = useMutation(mutations.moveBoardMatch, {
+		onResult: () => {
+			// the board in the answer replaces the optimistic one, slightly after the move is over
+			isMoveUnsettled = false;
+		},
+	});
+	const state = () => (moveBoardMatch.pending() ? "submitting" : "idle");
+	const accessibility = createDndAccessibility({ id: DND_CONTEXT_ID });
+	const [unconfirmedMove, setUnconfirmedMove] = createSignal<{
 		matchId: number;
 		lane: LaneId;
 		index: number;
 		stationName: string;
 		lanes: Lanes;
 	} | null>(null);
-	const [isConfirmOpen, setIsConfirmOpen] = React.useState(false);
-	const [lanes, setLanes] = React.useState(() => lanesOf(data));
-	const [lanesOfData, setLanesOfData] = React.useState(data);
-	const [isMoveUnsettled, setIsMoveUnsettled] = React.useState(false);
-	const [activeMatchId, setActiveMatchId] = React.useState<number | null>(null);
-	const [dragOrigin, setDragOrigin] = React.useState<{
+	const [isConfirmOpen, setIsConfirmOpen] = createSignal(false);
+	const [optimistic, setOptimistic] = createSignal<{
+		lanes: Lanes;
+		basis: LanesBasis;
+	} | null>(null);
+	const [activeMatchId, setActiveMatchId] = createSignal<number | null>(null);
+	const [dragOrigin, setDragOrigin] = createSignal<{
 		lane: LaneId;
 		index: number;
 	} | null>(null);
+	const [dragDeltaShown, setDragDeltaShown] = createSignal<Point>({
+		x: 0,
+		y: 0,
+	});
+	const [isKeyboardDrag, setIsKeyboardDrag] = createSignal(false);
+	const [overId, setOverId] = createSignal<DroppableId | null>(null);
+	const [rects, setRects] = createSignal<Map<DroppableId, Rect>>(new Map());
+	const [hasDragged, setHasDragged] = createSignal(false);
 
-	// a revalidation brings the server's board, replacing the optimistic one (but not under a drag)
-	if (lanesOfData !== data && activeMatchId === null) {
-		setLanesOfData(data);
-		setLanes(lanesOf(data));
-	}
+	const sortables = new Map<number, HTMLElement>();
+	const laneElements = new Map<LaneId, HTMLElement>();
+	// plain copies of the drag for the handlers, as signal reads lag their writes until the next flush
+	let drag: ActiveDrag | null = null;
+	let dragDelta: Point = { x: 0, y: 0 };
+	let dragPointer: Point | null = null;
+	let dragOverId: DroppableId | null = null;
+	let stopPointerTracking: (() => void) | undefined;
+	let stopKeyboardTracking: (() => void) | undefined;
+	let autoScrollFrame: number | undefined;
 
-	// a rejected move changes nothing on the server, so no new data arrives to undo the optimistic one
-	if (state !== "idle" && !isMoveUnsettled) {
-		setIsMoveUnsettled(true);
-	}
-	if (state === "idle" && isMoveUnsettled && activeMatchId === null) {
-		setIsMoveUnsettled(false);
-		setLanes(lanesOf(data));
-	}
+	onSettled(() => () => {
+		stopPointerTracking?.();
+		stopKeyboardTracking?.();
+		stopAutoScroll();
+	});
 
-	const sensors = useSensors(
-		useSensor(PointerSensor),
-		useSensor(TouchSensor, {
-			activationConstraint: { delay: 200, tolerance: 5 },
-		}),
-		useSensor(KeyboardSensor, {
-			coordinateGetter: sortableKeyboardCoordinates,
-		}),
+	const dataBasis = (): LanesBasis => ({
+		stations: props.data.stations,
+		waiting: props.data.waiting,
+	});
+
+	const isBasedOnShownData = (basis: LanesBasis) =>
+		basis.stations === props.data.stations &&
+		basis.waiting === props.data.waiting;
+
+	// a revalidation brings the server's board, replacing the optimistic one (but not under a drag or a move still saving)
+	const lanes = createMemo(() => {
+		const current = optimistic();
+		if (
+			current &&
+			(isBasedOnShownData(current.basis) ||
+				activeMatchId() !== null ||
+				moveBoardMatch.pending())
+		) {
+			return current.lanes;
+		}
+
+		return lanesOf(props.data);
+	});
+
+	const setLanes = (next: Lanes) => {
+		const current = optimistic();
+		const isCurrentShown =
+			current && (isBasedOnShownData(current.basis) || drag !== null);
+		setOptimistic({
+			lanes: next,
+			basis: isCurrentShown ? current.basis : dataBasis(),
+		});
+	};
+
+	/** Under a drag the optimistic board shows whatever the data, so one replaced already can't be left for it. */
+	const forgetReplacedLanes = () => {
+		const current = optimistic();
+		if (
+			!current ||
+			isBasedOnShownData(current.basis) ||
+			moveBoardMatch.pending()
+		) {
+			return;
+		}
+
+		setOptimistic(null);
+		flush();
+	};
+
+	const settleMove = () => {
+		if (!isMoveUnsettled || drag) return;
+
+		isMoveUnsettled = false;
+		setOptimistic(null);
+	};
+
+	createEffect(state, (current) => {
+		if (current !== "idle") {
+			isMoveUnsettled = true;
+			return;
+		}
+
+		settleMove();
+	});
+
+	const matchesById = createMemo(
+		() =>
+			new Map(
+				[
+					...props.data.stations.flatMap((station) => station.matches),
+					...props.data.waiting,
+				].map((match) => [match.id, match]),
+			),
 	);
 
-	const matchesById = new Map(
-		[
-			...data.stations.flatMap((station) => station.matches),
-			...data.waiting,
-		].map((match) => [match.id, match]),
-	);
-
-	const findLane = (id: UniqueIdentifier, from: Lanes = lanes) => {
-		if (typeof id === "string") return id in from ? (id as LaneId) : null;
+	const findLane = (id: DroppableId, from: Lanes = lanes()) => {
+		if (typeof id === "string") return id in from ? id : null;
 
 		return (
 			(Object.keys(from) as LaneId[]).find((lane) => from[lane].includes(id)) ??
@@ -192,7 +316,7 @@ function Board({ data }: { data: TournamentAdminBoardLoaderData }) {
 		movedLanes: Lanes,
 	) => {
 		// a stream station is playing the match on stream: taking it off needs a confirmation
-		const playingStreamStation = data.stations.find(
+		const playingStreamStation = props.data.stations.find(
 			(station) =>
 				station.streamChannelName !== null &&
 				stationLaneId(station.id) !== lane &&
@@ -212,51 +336,46 @@ function Board({ data }: { data: TournamentAdminBoardLoaderData }) {
 			return;
 		}
 
-		submit("MOVE_MATCH", {
+		// the move shows at once instead of with the answer
+		flush();
+		void moveBoardMatch({
+			tournamentId: tournament().ctx.id,
 			matchId,
-			stationId: stationIdOfLane(lane),
+			...optionalStationId(lane),
 			index,
 		});
 	};
 
 	const handleMoveFromMenu = (matchId: number, lane: LaneId) => {
-		const fromLane = findLane(matchId);
+		const current = lanes();
+		const fromLane = findLane(matchId, current);
 		if (!fromLane || fromLane === lane) return;
 
-		const index = lanes[lane].length;
+		const index = current[lane].length;
 		const movedLanes = {
-			...lanes,
-			[fromLane]: lanes[fromLane].filter((id) => id !== matchId),
-			[lane]: [...lanes[lane], matchId],
+			...current,
+			[fromLane]: current[fromLane].filter((id) => id !== matchId),
+			[lane]: [...current[lane], matchId],
 		};
 		setLanes(movedLanes);
 		moveMatch(matchId, lane, index, movedLanes);
 	};
 
-	const handleDragStart = ({ active }: DragStartEvent) => {
-		const lane = findLane(active.id);
-		if (!lane || typeof active.id !== "number") return;
+	const handleDragOver = (matchId: number, over: DroppableId | null) => {
+		if (over === null) return;
 
-		setActiveMatchId(active.id);
-		setDragOrigin({ lane, index: lanes[lane].indexOf(active.id) });
-	};
-
-	const handleDragOver = ({ active, over }: DragOverEvent) => {
-		if (!over || typeof active.id !== "number") return;
-
-		const activeLane = findLane(active.id);
-		const overLane = findLane(over.id);
-		// reordering within a lane happens on drop, here it would loop render → drag over
+		const current = lanes();
+		const activeLane = findLane(matchId, current);
+		const overLane = findLane(over, current);
+		// reordering within a lane happens on drop
 		if (!activeLane || !overLane || activeLane === overLane) return;
 
-		const overItems = lanes[overLane];
-		const overIndex =
-			typeof over.id === "number" ? overItems.indexOf(over.id) : -1;
-		const matchId = active.id;
+		const overItems = current[overLane];
+		const overIndex = typeof over === "number" ? overItems.indexOf(over) : -1;
 
 		setLanes({
-			...lanes,
-			[activeLane]: lanes[activeLane].filter((id) => id !== matchId),
+			...current,
+			[activeLane]: current[activeLane].filter((id) => id !== matchId),
 			[overLane]: overItems.toSpliced(
 				overIndex === -1 ? overItems.length : overIndex,
 				0,
@@ -265,144 +384,498 @@ function Board({ data }: { data: TournamentAdminBoardLoaderData }) {
 		});
 	};
 
-	const handleDragEnd = ({ active, over }: DragEndEvent) => {
-		setActiveMatchId(null);
-		setDragOrigin(null);
+	const handleDragEnd = (current: ActiveDrag, over: DroppableId | null) => {
+		const currentLanes = lanes();
+		const lane = findLane(current.matchId, currentLanes);
+		if (!lane) return;
 
-		const lane = findLane(active.id);
-		if (!lane || !dragOrigin || typeof active.id !== "number") return;
-
-		let finalLanes = lanes;
-		if (over && typeof over.id === "number" && findLane(over.id) === lane) {
-			const from = lanes[lane].indexOf(active.id);
-			const to = lanes[lane].indexOf(over.id);
+		let finalLanes = currentLanes;
+		if (
+			over !== null &&
+			typeof over === "number" &&
+			findLane(over, currentLanes) === lane
+		) {
+			const from = currentLanes[lane].indexOf(current.matchId);
+			const to = currentLanes[lane].indexOf(over);
 			if (from !== to) {
-				finalLanes = { ...lanes, [lane]: arrayMove(lanes[lane], from, to) };
-				setLanes(finalLanes);
+				finalLanes = {
+					...currentLanes,
+					[lane]: arrayMove(currentLanes[lane], from, to),
+				};
 			}
 		}
 
-		const index = finalLanes[lane].indexOf(active.id);
+		const index = finalLanes[lane].indexOf(current.matchId);
 		const isUnchanged =
-			lane === dragOrigin.lane &&
-			(lane === WAITING_LANE || index === dragOrigin.index);
+			lane === current.origin.lane &&
+			(lane === WAITING_LANE || index === current.origin.index);
 		if (isUnchanged) return;
 
-		moveMatch(active.id, lane, index, finalLanes);
+		setLanes(finalLanes);
+		moveMatch(current.matchId, lane, index, finalLanes);
 	};
 
-	const handleDragCancel = () => {
+	const measure = () => {
+		const measured = new Map<DroppableId, Rect>();
+		for (const [id, element] of laneElements) {
+			measured.set(id, layoutRect(element));
+		}
+		for (const [id, element] of sortables) {
+			measured.set(id, layoutRect(element));
+		}
+		setRects(measured);
+
+		return measured;
+	};
+
+	const collisionRect = () =>
+		drag ? translate(drag.initialRect, dragDelta) : null;
+
+	const updateOver = () => {
+		const current = drag;
+		const rect = collisionRect();
+		if (!current || !rect) return;
+
+		const nextOverId = closestCorners(rect, measure());
+		if (nextOverId === dragOverId) return;
+
+		dragOverId = nextOverId;
+		setOverId(nextOverId);
+		accessibility.announce(
+			announcements.dragOver(
+				String(current.matchId),
+				nextOverId === null ? null : String(nextOverId),
+			),
+		);
+		handleDragOver(current.matchId, nextOverId);
+	};
+
+	const start = (matchId: number, isKeyboard: boolean) => {
+		forgetReplacedLanes();
+
+		const node = sortables.get(matchId);
+		const lane = findLane(matchId);
+		if (!node || !lane) return false;
+
+		const origin = { lane, index: lanes()[lane].indexOf(matchId) };
+		drag = { matchId, origin, initialRect: layoutRect(node), isKeyboard };
+		dragDelta = { x: 0, y: 0 };
+		dragOverId = null;
+		setActiveMatchId(matchId);
+		setDragOrigin(origin);
+		setDragDeltaShown(dragDelta);
+		setIsKeyboardDrag(isKeyboard);
+		setOverId(null);
+		setHasDragged(true);
+		accessibility.announce(announcements.dragStart(String(matchId)));
+		updateOver();
+
+		return true;
+	};
+
+	const move = (delta: Point, pointer: Point | null) => {
+		if (!drag) return;
+
+		dragDelta = delta;
+		dragPointer = pointer;
+		setDragDeltaShown(delta);
+		updateOver();
+	};
+
+	const finish = (outcome: "end" | "cancel") => {
+		const current = drag;
+		const finalOverId = dragOverId;
+		drag = null;
+		dragPointer = null;
+		dragOverId = null;
+		stopPointerTracking = undefined;
+		stopKeyboardTracking?.();
+		stopKeyboardTracking = undefined;
+		stopAutoScroll();
 		setActiveMatchId(null);
 		setDragOrigin(null);
-		setLanes(lanesOf(data));
+		setOverId(null);
+		setDragDeltaShown({ x: 0, y: 0 });
+		if (!current) return;
+
+		if (current.isKeyboard) restoreFocus(current.matchId);
+
+		if (outcome === "cancel") {
+			accessibility.announce(announcements.dragCancel(String(current.matchId)));
+			setOptimistic(null);
+			return;
+		}
+
+		accessibility.announce(
+			announcements.dragEnd(
+				String(current.matchId),
+				finalOverId === null ? null : String(finalOverId),
+			),
+		);
+		if (state() === "idle") settleMove();
+		handleDragEnd(current, finalOverId);
 	};
 
-	const laneOptions: Array<{ id: LaneId; name: string }> = [
-		...data.stations.map((station) => ({
+	const autoScroll = () => {
+		autoScrollFrame = undefined;
+		if (!drag || !dragPointer) return;
+
+		const edge = window.innerHeight * AUTO_SCROLL_EDGE_SHARE;
+		const speed =
+			dragPointer.y < edge
+				? -(1 - dragPointer.y / edge)
+				: dragPointer.y > window.innerHeight - edge
+					? 1 - (window.innerHeight - dragPointer.y) / edge
+					: 0;
+		if (speed !== 0) {
+			window.scrollBy(0, speed * AUTO_SCROLL_MAX_PX_PER_FRAME);
+			updateOver();
+		}
+		autoScrollFrame = requestAnimationFrame(autoScroll);
+	};
+
+	const stopAutoScroll = () => {
+		if (autoScrollFrame !== undefined) cancelAnimationFrame(autoScrollFrame);
+		autoScrollFrame = undefined;
+	};
+
+	const startPointerDrag = (event: PointerEvent, matchId: number) => {
+		if (drag) return;
+
+		stopPointerTracking = trackPointerDrag(
+			event,
+			{
+				onStart: (delta, point) => {
+					if (!start(matchId, false)) return;
+					move(delta, point);
+					autoScrollFrame ??= requestAnimationFrame(autoScroll);
+				},
+				onMove: (delta, point) => move(delta, point),
+				onEnd: () => finish("end"),
+				onCancel: () => finish("cancel"),
+			},
+			undefined,
+		);
+	};
+
+	const handleKeyDown = (event: KeyboardEvent, matchId: number) => {
+		if (drag || (event.code !== "Space" && event.code !== "Enter")) return;
+
+		event.preventDefault();
+		if (!start(matchId, true)) return;
+
+		// the dragged card may move to another lane, its handle losing focus: the keys are followed on the document
+		const listeners = new AbortController();
+		const timeout = setTimeout(() => {
+			document.addEventListener("keydown", handleDragKeyDown, {
+				signal: listeners.signal,
+			});
+		});
+		stopKeyboardTracking = () => {
+			clearTimeout(timeout);
+			listeners.abort();
+		};
+	};
+
+	const handleDragKeyDown = (event: KeyboardEvent) => {
+		const current = drag;
+		if (!current?.isKeyboard) return;
+
+		if (
+			event.code === "Space" ||
+			event.code === "Enter" ||
+			event.code === "Tab"
+		) {
+			event.preventDefault();
+			finish("end");
+			return;
+		}
+		if (event.code === "Escape") {
+			event.preventDefault();
+			finish("cancel");
+			return;
+		}
+
+		const target = keyboardCoordinates(current, event.code);
+		if (!target) return;
+
+		event.preventDefault();
+		move(
+			{
+				x: target.x - current.initialRect.left,
+				y: target.y - current.initialRect.top,
+			},
+			null,
+		);
+	};
+
+	/** Where the arrow key moves the dragged card. */
+	const keyboardCoordinates = (current: ActiveDrag, code: string) => {
+		const rect = collisionRect();
+		if (!rect) return null;
+
+		const measured = measure();
+		const candidates = [...measured.entries()].filter(([, candidate]) => {
+			switch (code) {
+				case "ArrowDown":
+					return rect.top < candidate.top;
+				case "ArrowUp":
+					return rect.top > candidate.top;
+				case "ArrowLeft":
+					return rect.left > candidate.left;
+				case "ArrowRight":
+					return rect.left < candidate.left;
+				default:
+					return false;
+			}
+		});
+		const collisions = sortedByCorners(
+			rect,
+			candidates.map(([id, candidateRect]) => ({ id, rect: candidateRect })),
+		);
+		let closest = collisions[0]?.id ?? null;
+		if (closest === dragOverId && collisions.length > 1) {
+			closest = collisions[1].id;
+		}
+		if (closest === null) return null;
+
+		const targetRect = measured.get(closest);
+		if (!targetRect) return null;
+
+		const currentLanes = lanes();
+		const activeLane = findLane(current.matchId, currentLanes);
+		const isSameLane =
+			typeof closest === "number" &&
+			activeLane !== null &&
+			findLane(closest, currentLanes) === activeLane;
+		const isAfterActive =
+			isSameLane &&
+			activeLane !== null &&
+			currentLanes[activeLane].indexOf(closest as number) >
+				currentLanes[activeLane].indexOf(current.matchId);
+		const offset = isSameLane
+			? {
+					x: isAfterActive ? rect.width - targetRect.width : 0,
+					y: isAfterActive ? rect.height - targetRect.height : 0,
+				}
+			: { x: 0, y: 0 };
+
+		return offset.x && offset.y
+			? { x: targetRect.left, y: targetRect.top }
+			: { x: targetRect.left - offset.x, y: targetRect.top - offset.y };
+	};
+
+	/** Where every card of the dragged card's lane is displaced. */
+	const transforms = createMemo(() => {
+		const active = activeMatchId();
+		const over = overId();
+		const result = new Map<number, Point>();
+		if (active === null || over === null || typeof over !== "number") {
+			return result;
+		}
+
+		const currentLanes = lanes();
+		const lane = findLane(active, currentLanes);
+		if (!lane || findLane(over, currentLanes) !== lane) return result;
+
+		const ids = currentLanes[lane];
+		const measured = rects();
+		const itemRects = ids.map((id) => measured.get(id));
+		const activeIndex = ids.indexOf(active);
+		const overIndex = ids.indexOf(over);
+		const activeRect = itemRects[activeIndex];
+		const overRect = itemRects[overIndex];
+		if (!activeRect || !overRect) return result;
+
+		for (const [index, id] of ids.entries()) {
+			if (index === activeIndex) {
+				result.set(id, {
+					x: 0,
+					y:
+						activeIndex < overIndex
+							? overRect.top +
+								overRect.height -
+								(activeRect.top + activeRect.height)
+							: overRect.top - activeRect.top,
+				});
+				continue;
+			}
+
+			const gap = itemGap(itemRects, index, activeIndex);
+			if (index > activeIndex && index <= overIndex) {
+				result.set(id, { x: 0, y: -activeRect.height - gap });
+			} else if (index < activeIndex && index >= overIndex) {
+				result.set(id, { x: 0, y: activeRect.height + gap });
+			} else {
+				result.set(id, { x: 0, y: 0 });
+			}
+		}
+
+		return result;
+	});
+
+	const itemStyle = (matchId: number): JSX.CSSProperties | undefined => {
+		const transform = transformToString(transforms().get(matchId) ?? null);
+		const transition =
+			activeMatchId() !== null
+				? SORT_TRANSITION
+				: hasDragged()
+					? IDLE_SORTABLE_TRANSITION
+					: undefined;
+		if (!transform && !transition) return undefined;
+
+		return { transform, transition };
+	};
+
+	const laneOptions = () =>
+		props.data.stations.map((station) => ({
 			id: stationLaneId(station.id),
 			name: station.name,
-		})),
-	];
+		}));
 
-	const renderLane = (laneId: LaneId, station: StationsBoardStation | null) => (
-		<Lane
-			key={laneId}
-			laneId={laneId}
-			station={station}
-			matches={lanes[laneId].flatMap((matchId) => {
-				const match = matchesById.get(matchId);
-				return match ? [match] : [];
-			})}
-			canEdit={data.canEdit}
-			moveOptions={laneOptions.filter((option) => option.id !== laneId)}
-			onMove={handleMoveFromMenu}
-		/>
-	);
+	const laneMatches = (laneId: LaneId) =>
+		(lanes()[laneId] ?? []).flatMap((matchId) => {
+			const match = matchesById().get(matchId);
+			return match ? [match] : [];
+		});
 
-	const activeMatch =
-		activeMatchId !== null ? matchesById.get(activeMatchId) : undefined;
+	const activeMatch = () => {
+		const matchId = activeMatchId();
+		return matchId !== null ? matchesById().get(matchId) : undefined;
+	};
+
+	const overlayStyle = (): JSX.CSSProperties | undefined => {
+		const current = drag;
+		if (!current) return undefined;
+
+		const delta = dragDeltaShown();
+		return {
+			position: "fixed",
+			width: `${current.initialRect.width}px`,
+			height: `${current.initialRect.height}px`,
+			top: `${current.initialRect.top}px`,
+			left: `${current.initialRect.left}px`,
+			transform: `translate3d(${delta.x}px, ${delta.y}px, 0) scaleX(1) scaleY(1)`,
+			"transform-origin": "0 0",
+			"touch-action": "none",
+			transition: isKeyboardDrag() ? KEYBOARD_OVERLAY_TRANSITION : undefined,
+			"z-index": OVERLAY_Z_INDEX,
+		};
+	};
+
+	const dnd: BoardDnd = {
+		describedById: accessibility.describedById,
+		activeMatchId,
+		registerSortable: (matchId, element) => {
+			sortables.set(matchId, element);
+
+			return () => {
+				if (sortables.get(matchId) === element) sortables.delete(matchId);
+			};
+		},
+		registerLane: (laneId, element) => {
+			laneElements.set(laneId, element);
+
+			return () => {
+				if (laneElements.get(laneId) === element) laneElements.delete(laneId);
+			};
+		},
+		startPointerDrag,
+		handleKeyDown,
+		itemStyle,
+	};
 
 	return (
-		<DndContext
-			id="stations-board"
-			sensors={sensors}
-			collisionDetection={closestCorners}
-			onDragStart={handleDragStart}
-			onDragOver={handleDragOver}
-			onDragEnd={handleDragEnd}
-			onDragCancel={handleDragCancel}
-		>
-			<div className={styles.board}>
-				{renderLane(WAITING_LANE, null)}
-				{data.stations.map((station) =>
-					renderLane(stationLaneId(station.id), station),
-				)}
+		<BoardDndContext value={dnd}>
+			<div class={styles.board}>
+				<Lane
+					laneId={WAITING_LANE}
+					station={null}
+					matches={laneMatches(WAITING_LANE)}
+					canEdit={props.data.canEdit}
+					moveOptions={laneOptions()}
+					onMove={handleMoveFromMenu}
+				/>
+				<For each={props.data.stations} keyed={(station) => station.id}>
+					{(station) => (
+						<Lane
+							laneId={stationLaneId(station().id)}
+							station={station()}
+							matches={laneMatches(stationLaneId(station().id))}
+							canEdit={props.data.canEdit}
+							moveOptions={laneOptions().filter(
+								(option) => option.id !== stationLaneId(station().id),
+							)}
+							onMove={handleMoveFromMenu}
+						/>
+					)}
+				</For>
 			</div>
-			<DragOverlay>
-				{activeMatch ? (
-					<MatchCardContent
-						match={activeMatch}
-						showSlot={dragOrigin?.lane !== WAITING_LANE}
-						dragHandle={
-							<span
-								className={clsx(styles.dragHandle, styles.dragHandleGrabbed)}
-								aria-hidden
-							>
-								<GripVertical />
-							</span>
-						}
-						menu={
-							<SendouButton
-								size="miniscule"
-								variant="minimal"
-								icon={<ArrowRightLeft />}
-								aria-hidden
-								tabIndex={-1}
-							/>
-						}
-					/>
-				) : null}
-			</DragOverlay>
+			<Show when={activeMatch()}>
+				{(match) => (
+					<div style={overlayStyle()}>
+						<MatchCardContent
+							match={match()}
+							showSlot={dragOrigin()?.lane !== WAITING_LANE}
+							dragHandle={
+								<span
+									class={[styles.dragHandle, styles.dragHandleGrabbed]}
+									aria-hidden="true"
+								>
+									<GripVertical />
+								</span>
+							}
+							menu={
+								<SendouButton
+									size="miniscule"
+									variant="minimal"
+									icon={<ArrowRightLeft />}
+									aria-hidden="true"
+									tabindex={-1}
+								/>
+							}
+						/>
+					</div>
+				)}
+			</Show>
 			<FormWithConfirm
 				dialogHeading={t("tournament:stations.board.takeOffStream.heading", {
-					station: unconfirmedMove?.stationName,
+					station: unconfirmedMove()?.stationName,
 				})}
 				description={t("tournament:stations.board.takeOffStream.description", {
-					station: unconfirmedMove?.stationName,
+					station: unconfirmedMove()?.stationName,
 				})}
 				submitButtonText={t("tournament:stations.board.takeOffStream.submit")}
-				isOpen={isConfirmOpen}
+				isOpen={isConfirmOpen()}
 				onOpenChange={(isOpen) => {
-					if (isOpen) return;
+					// confirming has closed it already, only cancelling puts the match back
+					if (isOpen || !isConfirmOpen()) return;
 
 					setIsConfirmOpen(false);
-					setLanes(lanesOf(data));
+					setOptimistic(null);
 				}}
 				onConfirm={() => {
-					if (!unconfirmedMove) return;
+					const pendingMove = unconfirmedMove();
+					if (!pendingMove) return;
 
-					// closing the dialog put the match back, as cancelling does
-					setLanes(unconfirmedMove.lanes);
-					submit("MOVE_MATCH", {
-						matchId: unconfirmedMove.matchId,
-						stationId: stationIdOfLane(unconfirmedMove.lane),
-						index: unconfirmedMove.index,
+					setIsConfirmOpen(false);
+					setLanes(pendingMove.lanes);
+					flush();
+					void moveBoardMatch({
+						tournamentId: tournament().ctx.id,
+						matchId: pendingMove.matchId,
+						...optionalStationId(pendingMove.lane),
+						index: pendingMove.index,
 						isConfirmed: true,
 					});
 				}}
 			/>
-		</DndContext>
+			<accessibility.Markup />
+		</BoardDndContext>
 	);
 }
 
-function Lane({
-	laneId,
-	station,
-	matches,
-	canEdit,
-	moveOptions,
-	onMove,
-}: {
+function Lane(props: {
 	laneId: LaneId;
 	/** `null` for the Waiting lane. */
 	station: StationsBoardStation | null;
@@ -412,83 +885,82 @@ function Lane({
 	onMove: (matchId: number, lane: LaneId) => void;
 }) {
 	const { t } = useTranslation(["tournament"]);
-	const { setNodeRef } = useDroppable({ id: laneId, disabled: !canEdit });
+	const dnd = useContext(BoardDndContext);
+	let list!: HTMLOListElement;
 
-	const options = station
-		? [
-				{
-					id: WAITING_LANE as LaneId,
-					name: t("tournament:stations.board.waiting"),
-				},
-				...moveOptions,
-			]
-		: moveOptions;
+	onSettled(() => {
+		if (!props.canEdit) return;
+
+		return dnd.registerLane(props.laneId, list);
+	});
+
+	const options = () =>
+		props.station
+			? [
+					{
+						id: WAITING_LANE as LaneId,
+						name: t("tournament:stations.board.waiting"),
+					},
+					...props.moveOptions,
+				]
+			: props.moveOptions;
 
 	return (
 		<section
-			className={clsx(styles.lane, { [styles.waitingLane]: !station })}
-			data-testid={`board-lane-${laneId}`}
+			class={[styles.lane, { [styles.waitingLane]: !props.station }]}
+			data-testid={`board-lane-${props.laneId}`}
 		>
-			<header className={styles.laneHeader}>
-				<h2 className={styles.laneName}>
-					{station?.streamChannelName ? (
+			<header class={styles.laneHeader}>
+				<h2 class={styles.laneName}>
+					{props.station?.streamChannelName ? (
 						<Tv
-							className={styles.streamIcon}
+							class={styles.streamIcon}
 							aria-label={t("tournament:stations.board.stream")}
 						/>
 					) : null}
-					{station ? station.name : t("tournament:stations.board.waiting")}
+					{props.station
+						? props.station.name
+						: t("tournament:stations.board.waiting")}
 				</h2>
-				{station?.locationNote ? (
-					<div className={styles.laneNote}>{station.locationNote}</div>
+				{props.station?.locationNote ? (
+					<div class={styles.laneNote}>{props.station.locationNote}</div>
 				) : null}
-				{station?.streamChannelName ? (
-					<div className={styles.laneNote}>
+				{props.station?.streamChannelName ? (
+					<div class={styles.laneNote}>
 						{t("tournament:stations.board.streamQueueOf", {
-							channel: station.streamChannelName,
+							channel: props.station.streamChannelName,
 						})}
 					</div>
 				) : null}
-				{!station ? (
-					<div className={styles.laneNote}>
+				{!props.station ? (
+					<div class={styles.laneNote}>
 						{t("tournament:stations.board.waiting.explanation")}
 					</div>
 				) : null}
 			</header>
-			<SortableContext
-				id={laneId}
-				items={matches.map((match) => match.id)}
-				strategy={verticalListSortingStrategy}
-			>
-				<ol ref={setNodeRef} className={styles.matches}>
-					{matches.map((match) => (
+			<ol ref={list} class={styles.matches}>
+				<For each={props.matches} keyed={(match) => match.id}>
+					{(match) => (
 						<SortableMatchCard
-							key={match.id}
-							match={match}
-							showSlot={station !== null}
-							canEdit={canEdit}
-							moveOptions={options}
-							onMove={onMove}
+							match={match()}
+							showSlot={props.station !== null}
+							canEdit={props.canEdit}
+							moveOptions={options()}
+							onMove={props.onMove}
 						/>
-					))}
-					{matches.length === 0 ? (
-						<li className={styles.emptyLane}>
-							{t("tournament:stations.board.empty")}
-						</li>
-					) : null}
-				</ol>
-			</SortableContext>
+					)}
+				</For>
+				{props.matches.length === 0 ? (
+					<li class={styles.emptyLane}>
+						{t("tournament:stations.board.empty")}
+					</li>
+				) : null}
+			</ol>
 		</section>
 	);
 }
 
-function SortableMatchCard({
-	match,
-	showSlot,
-	canEdit,
-	moveOptions,
-	onMove,
-}: {
+function SortableMatchCard(props: {
 	match: StationsBoardMatch;
 	showSlot: boolean;
 	canEdit: boolean;
@@ -496,43 +968,42 @@ function SortableMatchCard({
 	onMove: (matchId: number, lane: LaneId) => void;
 }) {
 	const { t } = useTranslation(["tournament"]);
-	const {
-		attributes,
-		listeners,
-		setNodeRef,
-		setActivatorNodeRef,
-		transform,
-		transition,
-		isDragging,
-	} = useSortable({ id: match.id, disabled: !canEdit });
+	const dnd = useContext(BoardDndContext);
+	const isDragging = () => dnd.activeMatchId() === props.match.id;
+	let node!: HTMLLIElement;
+
+	onSettled(() => dnd.registerSortable(props.match.id, node));
 
 	return (
 		<li
-			ref={setNodeRef}
-			className={clsx({ [styles.dragging]: isDragging })}
-			style={{ transform: CSS.Transform.toString(transform), transition }}
-			data-testid={`board-match-${match.id}`}
-			{...attributes}
+			ref={node}
+			class={{ [styles.dragging]: isDragging() }}
+			style={dnd.itemStyle(props.match.id)}
+			data-testid={`board-match-${props.match.id}`}
+			{...sortableAttributes(dnd.describedById, isDragging)}
+			aria-disabled={props.canEdit ? "false" : "true"}
 		>
 			<MatchCardContent
-				match={match}
-				showSlot={showSlot}
+				match={props.match}
+				showSlot={props.showSlot}
 				dragHandle={
-					canEdit ? (
+					props.canEdit ? (
 						<button
-							ref={setActivatorNodeRef}
 							type="button"
-							className={styles.dragHandle}
+							class={styles.dragHandle}
 							aria-label={t("tournament:stations.board.drag")}
-							data-testid={`board-match-${match.id}-handle`}
-							{...listeners}
+							data-testid={`board-match-${props.match.id}-handle`}
+							onPointerDown={(event) =>
+								dnd.startPointerDrag(event, props.match.id)
+							}
+							onKeyDown={(event) => dnd.handleKeyDown(event, props.match.id)}
 						>
 							<GripVertical />
 						</button>
 					) : null
 				}
 				menu={
-					canEdit && moveOptions.length > 0 ? (
+					props.canEdit && props.moveOptions.length > 0 ? (
 						<SendouMenu
 							opensLeft
 							trigger={
@@ -541,19 +1012,20 @@ function SortableMatchCard({
 									variant="minimal"
 									icon={<ArrowRightLeft />}
 									aria-label={t("tournament:stations.board.moveTo")}
-									testId={`board-match-${match.id}-move`}
+									testId={`board-match-${props.match.id}-move`}
 								/>
 							}
 						>
-							{moveOptions.map((option) => (
-								<SendouMenuItem
-									key={option.id}
-									onAction={() => onMove(match.id, option.id)}
-									data-testid={`board-move-to-${option.id}`}
-								>
-									{option.name}
-								</SendouMenuItem>
-							))}
+							<For each={props.moveOptions} keyed={(option) => option.id}>
+								{(option) => (
+									<SendouMenuItem
+										onAction={() => props.onMove(props.match.id, option().id)}
+										data-testid={`board-move-to-${option().id}`}
+									>
+										{option().name}
+									</SendouMenuItem>
+								)}
+							</For>
 						</SendouMenu>
 					) : null
 				}
@@ -562,55 +1034,46 @@ function SortableMatchCard({
 	);
 }
 
-function MatchCardContent({
-	match,
-	showSlot,
-	dragHandle,
-	menu,
-}: {
+function MatchCardContent(props: {
 	match: StationsBoardMatch;
 	showSlot: boolean;
-	dragHandle?: React.ReactNode;
-	menu?: React.ReactNode;
+	dragHandle?: JSX.Element;
+	menu?: JSX.Element;
 }) {
 	const { t } = useTranslation(["tournament", "common"]);
 	const tournament = useTournament();
 	const formatStartsIn = useFormatStartsIn();
+	const dragHandle = children(() => props.dragHandle);
+	const menu = children(() => props.menu);
 
-	const slot = showSlot ? match.slot : null;
-	const hasScore = match.score[0] > 0 || match.score[1] > 0;
+	const slot = () => (props.showSlot ? props.match.slot : null);
+	const hasScore = () => props.match.score[0] > 0 || props.match.score[1] > 0;
 
 	return (
 		<div
-			className={clsx(styles.card, {
-				[styles.cardPending]: !match.isPlayable,
-			})}
+			class={[styles.card, { [styles.cardPending]: !props.match.isPlayable }]}
 		>
-			{dragHandle}
-			<div className={styles.cardBody}>
-				<div className={styles.cardMeta}>
-					{match.isHeld && !showSlot ? (
+			{dragHandle()}
+			<div class={styles.cardBody}>
+				<div class={styles.cardMeta}>
+					{props.match.isHeld && !props.showSlot ? (
 						<span
-							className={styles.slot}
+							class={styles.slot}
 							title={t("tournament:stations.board.held.explanation")}
 						>
 							{t("tournament:stations.board.held")}
 						</span>
 					) : null}
-					{slot ? (
-						<span
-							className={clsx(styles.slot, {
-								[styles.slotNow]: slot === "NOW",
-							})}
-						>
-							{slot === "NOW"
+					{slot() ? (
+						<span class={[styles.slot, { [styles.slotNow]: slot() === "NOW" }]}>
+							{slot() === "NOW"
 								? t("tournament:stations.board.now")
 								: t("tournament:stations.board.next")}
 						</span>
 					) : null}
-					{match.isOnStream ? (
+					{props.match.isOnStream ? (
 						<Tv
-							className={styles.onStreamIcon}
+							class={styles.onStreamIcon}
 							role="img"
 							aria-label={t("tournament:streamQueue.onStream")}
 							data-testid="board-match-on-stream"
@@ -618,39 +1081,40 @@ function MatchCardContent({
 							<title>{t("tournament:streamQueue.onStream")}</title>
 						</Tv>
 					) : null}
-					{match.isAutoAssigned ? <AutoAssignedPopover /> : null}
-					<Link
-						to={tournamentMatchPage({
-							tournamentId: tournament.ctx.id,
-							matchId: match.id,
+					{props.match.isAutoAssigned ? <AutoAssignedPopover /> : null}
+					<a
+						href={tournamentMatchPage({
+							tournamentId: tournament().ctx.id,
+							matchId: props.match.id,
 						})}
-						className={styles.roundName}
+						class={styles.roundName}
 					>
-						{[match.bracketName, match.roundName].filter(Boolean).join(" · ")}
-					</Link>
-					{match.startsIn && match.startsIn.max > 0 ? (
-						<span
-							className={styles.eta}
-							title={t("common:startsIn.explanation")}
-						>
-							{formatStartsIn(match.startsIn)}
+						{[props.match.bracketName, props.match.roundName]
+							.filter(Boolean)
+							.join(" · ")}
+					</a>
+					{props.match.startsIn && props.match.startsIn.max > 0 ? (
+						<span class={styles.eta} title={t("common:startsIn.explanation")}>
+							{formatStartsIn(props.match.startsIn)}
 						</span>
 					) : null}
 				</div>
-				<div className={styles.teams}>
-					{match.teams.map((team, idx) => (
-						<div key={idx} className={styles.team}>
-							<span className={styles.teamName}>
-								{team?.name ?? t("tournament:match.tbd")}
-							</span>
-							{hasScore ? (
-								<span className={styles.score}>{match.score[idx]}</span>
-							) : null}
-						</div>
-					))}
+				<div class={styles.teams}>
+					<For each={props.match.teams} keyed={false}>
+						{(team, idx) => (
+							<div class={styles.team}>
+								<span class={styles.teamName}>
+									{team()?.name ?? t("tournament:match.tbd")}
+								</span>
+								{hasScore() ? (
+									<span class={styles.score}>{props.match.score[idx]}</span>
+								) : null}
+							</div>
+						)}
+					</For>
 				</div>
 			</div>
-			{menu}
+			{menu()}
 		</div>
 	);
 }
@@ -665,16 +1129,26 @@ function AutoAssignedPopover() {
 					size="miniscule"
 					variant="minimal"
 					icon={<WandSparkles />}
-					className={styles.autoAssigned}
+					class={styles.autoAssigned}
 					aria-label={t("tournament:stations.board.autoAssigned")}
 				/>
 			}
 		>
-			<div className="text-sm">
+			<div class="text-sm">
 				{t("tournament:stations.board.autoAssigned.explanation")}
 			</div>
 		</SendouPopover>
 	);
+}
+
+function restoreFocus(matchId: number) {
+	requestAnimationFrame(() => {
+		document
+			.querySelector<HTMLElement>(
+				`[data-testid="board-match-${matchId}-handle"]`,
+			)
+			?.focus();
+	});
 }
 
 function lanesOf(data: {
@@ -699,4 +1173,97 @@ function stationIdOfLane(lane: LaneId) {
 	if (lane === WAITING_LANE) return undefined;
 
 	return Number(lane.replace("station-", ""));
+}
+
+/** A move's station, left out for the Waiting lane: a server function's argument can't hold `undefined`. */
+function optionalStationId(lane: LaneId) {
+	const stationId = stationIdOfLane(lane);
+
+	return stationId === undefined ? {} : { stationId };
+}
+
+/** The element's rect without the transform it is displaced by while sorting. */
+function layoutRect(element: HTMLElement): Rect {
+	const rect = element.getBoundingClientRect();
+	const transform = getComputedStyle(element).transform;
+	const matrix =
+		transform && transform !== "none" ? new DOMMatrix(transform) : null;
+
+	return {
+		left: rect.left - (matrix?.e ?? 0),
+		top: rect.top - (matrix?.f ?? 0),
+		width: rect.width,
+		height: rect.height,
+	};
+}
+
+function translate(rect: Rect, by: Point): Rect {
+	return { ...rect, left: rect.left + by.x, top: rect.top + by.y };
+}
+
+function corners(rect: Rect): Point[] {
+	return [
+		{ x: rect.left, y: rect.top },
+		{ x: rect.left + rect.width, y: rect.top },
+		{ x: rect.left, y: rect.top + rect.height },
+		{ x: rect.left + rect.width, y: rect.top + rect.height },
+	];
+}
+
+/** The candidates by the average distance between their corners and the rect's. */
+function sortedByCorners(
+	rect: Rect,
+	candidates: Array<{ id: DroppableId; rect: Rect }>,
+) {
+	const rectCorners = corners(rect);
+
+	return candidates
+		.map((candidate) => {
+			const candidateCorners = corners(candidate.rect);
+			const total = rectCorners.reduce(
+				(sum, corner, i) =>
+					sum +
+					Math.hypot(
+						corner.x - candidateCorners[i].x,
+						corner.y - candidateCorners[i].y,
+					),
+				0,
+			);
+
+			return { id: candidate.id, distance: total / 4 };
+		})
+		.sort((a, b) => a.distance - b.distance);
+}
+
+function closestCorners(rect: Rect, measured: Map<DroppableId, Rect>) {
+	return (
+		sortedByCorners(
+			rect,
+			[...measured.entries()].map(([id, candidateRect]) => ({
+				id,
+				rect: candidateRect,
+			})),
+		)[0]?.id ?? null
+	);
+}
+
+function itemGap(
+	rects: Array<Rect | undefined>,
+	index: number,
+	activeIndex: number,
+) {
+	const current = rects[index];
+	const previous = rects[index - 1];
+	const next = rects[index + 1];
+	if (!current) return 0;
+
+	const gapBefore = previous
+		? current.top - (previous.top + previous.height)
+		: null;
+	const gapAfter = next ? next.top - (current.top + current.height) : null;
+
+	return (
+		(activeIndex < index ? (gapBefore ?? gapAfter) : (gapAfter ?? gapBefore)) ??
+		0
+	);
 }

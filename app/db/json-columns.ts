@@ -8,7 +8,6 @@ export const JSON_COLUMNS: ReadonlySet<string> = new Set([
 	"Build.abilities",
 	"Build.modes",
 	"CalendarEvent.tags",
-	"FeedEvent.data",
 	"HelpdeskPost.fields",
 	"IngestedMatch.data",
 	"LFGPost.languages",

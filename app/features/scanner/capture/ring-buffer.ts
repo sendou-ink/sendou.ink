@@ -3,7 +3,7 @@
  * capture's tracks into MediaStreamTrackProcessor streams and hands them to
  * ring-buffer.worker.ts, which encodes and keeps the last `seconds` and
  * cuts clips out of them; nothing here touches a frame, so the page being
- * busy (React, the sampler, a cut) never costs the footage a frame. The
+ * busy (rendering, the sampler, a cut) never costs the footage a frame. The
  * processors queue a few frames for the moments the worker is behind.
  */
 import type {

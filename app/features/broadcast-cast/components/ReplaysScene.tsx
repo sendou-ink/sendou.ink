@@ -1,10 +1,10 @@
-import * as React from "react";
-import { useTranslation } from "react-i18next";
+import { onSettled, Show, useContext } from "solid-js";
 import { ModeImage } from "~/components/Image";
 import { BroadcastClipsContext } from "~/features/broadcast/broadcast-clips-context";
 import type { BroadcastView } from "~/features/broadcast/broadcast-types";
 import { combineStyles } from "~/features/broadcast/broadcast-utils";
 import * as Producer from "~/features/broadcast/core/Producer";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { CastBroadcastState } from "../broadcast-cast-types";
 import { scenePart } from "../broadcast-cast-utils";
 import layout from "./ReplaysScene.layout.module.css";
@@ -22,65 +22,67 @@ const CLIP_CATCH_UP_THRESHOLD_MS = 1_500;
  * the picked clip once the overlay has received it, otherwise whatever OBS has under the overlay. On air the clip
  * plays from where it is by the time it went on air, so it ends when the next scene is timed to go on air.
  */
-export function ReplaysScene({
-	state,
-	view,
-}: {
+export function ReplaysScene(props: {
 	state: CastBroadcastState;
 	view: BroadcastView;
 }) {
 	const { t } = useTranslation(["broadcast", "game-misc"]);
-	const progress = state.match?.progress[view];
-	const lastPlayed = progress?.games[progress.resultCount - 1];
-	const clips = React.useContext(BroadcastClipsContext);
-	const clip = state[view].clip;
-	const clipUrl = clip ? clips.files.clip.get(clip.id) : undefined;
-	const startedAt = view === "live" ? Producer.liveStartedAt(state) : null;
+	const clips = useContext(BroadcastClipsContext);
+	const progress = () => props.state.match?.progress[props.view];
+	const lastPlayed = () => {
+		const current = progress();
+
+		return current?.games[current.resultCount - 1];
+	};
+	const clipUrl = () => {
+		const clip = props.state[props.view].clip;
+
+		return clip ? clips.files.clip.get(clip.id) : undefined;
+	};
+	const startedAt = () => {
+		const liveStartedAt =
+			props.view === "live" ? Producer.liveStartedAt(props.state) : null;
+
+		return liveStartedAt === null ? null : liveStartedAt - clips.clockOffsetMs;
+	};
 
 	return (
-		<div className={styles.replays}>
-			{clipUrl ? (
-				<ClipVideo
-					key={clipUrl}
-					url={clipUrl}
-					isMuted={clips.isMuted}
-					isLooping={view === "next"}
-					startedAt={
-						startedAt === null ? null : startedAt - clips.clockOffsetMs
-					}
-				/>
-			) : null}
+		<div class={styles.replays}>
+			<Show when={clipUrl()} keyed>
+				{(url) => (
+					<ClipVideo
+						url={url}
+						isMuted={clips.isMuted}
+						isLooping={props.view === "next"}
+						startedAt={startedAt()}
+					/>
+				)}
+			</Show>
 			{(["tl", "tr", "bl", "br"] as const).map((corner) => (
-				<span
-					key={corner}
-					className={styles.corner}
-					data-corner={corner}
-					{...part("corner")}
-				/>
+				<span class={styles.corner} data-corner={corner} {...part("corner")} />
 			))}
-			<div className={styles.bug} {...part("replay-bug")}>
-				<span className={styles.dot} {...part("replay-dot")} />
-				<span className={styles.label} {...part("replay-label")}>
+			<div class={styles.bug} {...part("replay-bug")}>
+				<span class={styles.dot} {...part("replay-dot")} />
+				<span class={styles.label} {...part("replay-label")}>
 					{t("broadcast:overlay.title.replays")}
 				</span>
-				{lastPlayed?.map ? (
-					<span className={styles.game} {...part("game")}>
-						<ModeImage mode={lastPlayed.map.mode} size={26} loading="eager" />
-						{t("broadcast:overlay.game", { number: progress?.resultCount })} ·{" "}
-						{t(`game-misc:STAGE_${lastPlayed.map.stageId}`)}
-					</span>
-				) : null}
+				<Show when={lastPlayed()?.map}>
+					{(map) => (
+						<span class={styles.game} {...part("game")}>
+							<ModeImage mode={map().mode} size={26} loading="eager" />
+							{`${t("broadcast:overlay.game", {
+								number: progress()?.resultCount,
+							})} ·`}{" "}
+							{t(`game-misc:STAGE_${map().stageId}`)}
+						</span>
+					)}
+				</Show>
 			</div>
 		</div>
 	);
 }
 
-function ClipVideo({
-	url,
-	isMuted,
-	isLooping,
-	startedAt,
-}: {
+function ClipVideo(props: {
 	url: string;
 	isMuted: boolean;
 	/** The staged scene's preview plays the clip over and over, on air it plays once. */
@@ -88,20 +90,30 @@ function ClipVideo({
 	/** When the clip went on air in this clock (epoch ms), `null` plays it from the start. */
 	startedAt: number | null;
 }) {
-	const [startSeconds] = React.useState(() => {
-		const lateMs = startedAt === null ? 0 : Date.now() - startedAt;
+	let video!: HTMLVideoElement;
+	let startSeconds = 0;
 
-		return lateMs > CLIP_CATCH_UP_THRESHOLD_MS ? lateMs / 1000 : 0;
+	onSettled(() => {
+		const lateMs = props.startedAt === null ? 0 : Date.now() - props.startedAt;
+		startSeconds = lateMs > CLIP_CATCH_UP_THRESHOLD_MS ? lateMs / 1000 : 0;
+		if (
+			startSeconds > 0 &&
+			video.readyState >= HTMLMediaElement.HAVE_METADATA
+		) {
+			video.currentTime = startSeconds;
+		}
+
+		playWithMutedFallback(video);
 	});
 
 	return (
 		<video
-			ref={playWithMutedFallback}
-			className={styles.clip}
-			src={url}
-			muted={isMuted}
-			loop={isLooping}
-			playsInline
+			ref={video}
+			class={styles.clip}
+			src={props.url}
+			muted={props.isMuted}
+			loop={props.isLooping}
+			playsinline
 			onLoadedMetadata={(event) => {
 				// past its end it stays on the last frame
 				if (startSeconds > 0) event.currentTarget.currentTime = startSeconds;
@@ -112,8 +124,8 @@ function ClipVideo({
 }
 
 /** OBS plays with sound on its own, a browser tab outside it only muted until interacted with. */
-function playWithMutedFallback(video: HTMLVideoElement | null) {
-	video?.play().catch(() => {
+function playWithMutedFallback(video: HTMLVideoElement) {
+	video.play().catch(() => {
 		video.muted = true;
 		void video.play();
 	});

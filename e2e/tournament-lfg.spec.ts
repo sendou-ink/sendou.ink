@@ -551,6 +551,42 @@ test.describe("Tournament LFG", () => {
 				await expect(subs.subPostText(SUB_MESSAGE)).toBeVisible();
 			});
 		});
+
+		test("a refused sub post keeps the dialog as typed, to pick another player", async ({
+			page,
+			factories,
+		}) => {
+			const tournament = await createOpenTournament(factories);
+			const teamMember = await createNamedUser(factories, INVITEE_NAME);
+			await createNamedUser(factories, SUB_NAME);
+			await createTeams(factories, tournament.id, [
+				{ members: [teamMember.id] },
+			]);
+
+			await impersonate(page, ADMIN_ID);
+			const admin = new TournamentAdminPage(page);
+			await admin.goto(tournament.id);
+			await admin.openAddSubDialog();
+			await admin.addSubForm.fill("message", SUB_MESSAGE);
+
+			await test.step("A player already on a team is refused", async () => {
+				await admin.addSubForm.selectUser("userId", INVITEE_NAME);
+				await admin.addSubForm.submit();
+
+				// toasts render hidden in e2e runs
+				await expect(admin.locators.alreadyOnTeamToast).toBeAttached();
+				await expect(admin.locators.addSubMessageInput).toHaveValue(
+					SUB_MESSAGE,
+				);
+			});
+
+			await test.step("The same dialog adds another player", async () => {
+				await admin.addSubForm.selectUser("userId", SUB_NAME);
+				await admin.addSubForm.submit();
+
+				await expect(admin.locators.addSubDialogHeading).toHaveCount(0);
+			});
+		});
 	});
 });
 
@@ -570,7 +606,6 @@ function createClosedTournament(factories: Factories) {
 	});
 }
 
-/** A user who can voice chat in English and German and plays Splattershot. */
 function createPlayerWithMatchProfile(factories: Factories, name: string) {
 	return factories.UserFactory.create(
 		{ defaultName: name },
@@ -584,12 +619,10 @@ function createPlayerWithMatchProfile(factories: Factories, name: string) {
 	);
 }
 
-/** A user shown on the page by the name given to them. */
 function createNamedUser(factories: Factories, name: string) {
 	return factories.UserFactory.create({ defaultName: name });
 }
 
-/** A registered team in the queue, looking for more members. */
 function createLookingTeam(
 	factories: Factories,
 	{

@@ -1,19 +1,21 @@
 import { addMinutes, subHours } from "date-fns";
-import type { LoaderFunctionArgs } from "react-router";
 import * as R from "remeda";
 import { requireUser } from "~/features/auth/core/user.server";
 import * as ChatRoomResolver from "~/features/chat/ChatRoomResolver.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
-import { defineAction } from "~/form/define-action.server";
+import {
+	defineHandler,
+	type HandlerArgs,
+} from "~/modules/resource-routes/resource-route-handler.server";
 import { databaseTimestampNow, dateToDatabaseTimestamp } from "~/utils/dates";
-import { logger } from "~/utils/logger";
 import {
 	badRequest,
 	badRequestIfFalsy,
 	forbidden,
 	notFoundIfNullish,
 	parseParams,
-} from "~/utils/remix.server";
+} from "~/utils/http-errors.server";
+import { logger } from "~/utils/logger";
 import { idObject } from "~/utils/schema";
 import * as Daily from "../core/Daily.server";
 import * as VoiceAccess from "../core/VoiceAccess";
@@ -28,7 +30,7 @@ import {
 } from "../voice-constants";
 import { voiceRoomActionSchema } from "../voice-schemas";
 
-export const loader = async ({ params }: LoaderFunctionArgs) => {
+export const GET = async ({ params }: HandlerArgs) => {
 	const user = requireUser();
 	const { id: roomId } = parseParams({ params, schema: idObject });
 
@@ -54,11 +56,10 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
 	};
 };
 
-export const action = defineAction(
+export const POST = defineHandler(
 	{
 		params: idObject,
 		body: voiceRoomActionSchema,
-		onInvalidBody: "badRequest",
 	},
 	async ({ params: { id: roomId }, body: data }) => {
 		const user = requireUser();

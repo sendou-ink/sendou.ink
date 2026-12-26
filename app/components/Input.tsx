@@ -1,42 +1,18 @@
-import clsx from "clsx";
+import type { JSX } from "@solidjs/web";
+import { onSettled } from "solid-js";
+import { whenAttached } from "~/utils/when-attached";
 import styles from "./Input.module.css";
 
-export function Input({
-	name,
-	id,
-	className,
-	minLength,
-	maxLength,
-	required,
-	defaultValue,
-	leftAddon,
-	icon,
-	type,
-	min,
-	max,
-	pattern,
-	list,
-	testId,
-	"aria-label": ariaLabel,
-	value,
-	placeholder,
-	onChange,
-	onKeyDown,
-	onBlur,
-	disableAutoComplete = false,
-	readOnly,
-	autoFocus,
-	ref,
-}: {
+export function Input(props: {
 	name?: string;
 	id?: string;
-	className?: string;
+	class?: string;
 	minLength?: number;
 	maxLength?: number;
 	required?: boolean;
 	defaultValue?: string;
 	leftAddon?: string;
-	icon?: React.ReactNode;
+	icon?: JSX.Element;
 	type?: "number" | "date" | "search";
 	min?: number;
 	max?: number | string;
@@ -46,49 +22,70 @@ export function Input({
 	"aria-label"?: string;
 	value?: string;
 	placeholder?: string;
-	onChange?: (e: React.ChangeEvent<HTMLInputElement>) => void;
-	onKeyDown?: (e: React.KeyboardEvent<HTMLInputElement>) => void;
-	onBlur?: (e: React.FocusEvent<HTMLInputElement>) => void;
+	/** Fires on every keystroke (bound to the native `input` event). */
+	onChange?: JSX.EventHandler<HTMLInputElement, Event>;
+	onKeyDown?: JSX.EventHandler<HTMLInputElement, KeyboardEvent>;
+	onBlur?: JSX.EventHandler<HTMLInputElement, FocusEvent>;
 	disableAutoComplete?: boolean;
 	readOnly?: boolean;
 	autoFocus?: boolean;
-	ref?: React.Ref<HTMLInputElement>;
+	ref?: (el: HTMLInputElement) => void;
 }) {
+	let input!: HTMLInputElement;
+
+	// the attribute only covers the server render, not an input mounted on the client
+	onSettled(() => {
+		if (!props.autoFocus) return;
+
+		return whenAttached(
+			() => input,
+			() => {
+				if (document.activeElement !== input) input.focus();
+			},
+		);
+	});
+
 	return (
 		<div
-			className={clsx(styles.container, className, {
-				[styles.readOnly]: readOnly,
-			})}
+			class={[
+				styles.container,
+				props.class,
+				{ [styles.readOnly]: props.readOnly },
+			]}
 		>
-			{leftAddon ? <div className={styles.addon}>{leftAddon}</div> : null}
+			{props.leftAddon ? (
+				<div class={styles.addon}>{props.leftAddon}</div>
+			) : null}
 			<input
-				ref={ref}
-				className="in-container"
-				name={name}
-				id={id}
-				minLength={minLength}
-				maxLength={maxLength}
-				min={min}
-				max={max}
-				defaultValue={defaultValue}
-				pattern={pattern}
-				list={list}
-				data-testid={testId}
-				value={value}
-				onChange={onChange}
-				onKeyDown={onKeyDown}
-				onBlur={onBlur}
-				aria-label={ariaLabel}
-				required={required}
-				placeholder={placeholder}
-				type={type}
-				enterKeyHint={type === "search" ? "search" : undefined}
-				autoComplete={disableAutoComplete ? "one-time-code" : undefined}
-				readOnly={readOnly}
-				// biome-ignore lint/a11y/noAutofocus: opt-in per call site
-				autoFocus={autoFocus}
+				ref={(el) => {
+					input = el;
+					props.ref?.(el);
+				}}
+				class="in-container"
+				name={props.name}
+				id={props.id}
+				minlength={props.minLength}
+				maxlength={props.maxLength}
+				min={props.min}
+				max={props.max}
+				pattern={props.pattern}
+				list={props.list}
+				data-testid={props.testId}
+				// one `value` binding: with `defaultValue` next to it the server render drops the attribute
+				value={props.value ?? props.defaultValue}
+				onInput={(event) => props.onChange?.(event)}
+				onKeyDown={(event) => props.onKeyDown?.(event)}
+				onBlur={(event) => props.onBlur?.(event)}
+				aria-label={props["aria-label"]}
+				required={props.required}
+				placeholder={props.placeholder}
+				type={props.type}
+				enterkeyhint={props.type === "search" ? "search" : undefined}
+				autocomplete={props.disableAutoComplete ? "one-time-code" : undefined}
+				readonly={props.readOnly}
+				autofocus={props.autoFocus}
 			/>
-			{icon}
+			{props.icon}
 		</div>
 	);
 }

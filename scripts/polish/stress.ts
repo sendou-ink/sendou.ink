@@ -55,7 +55,7 @@ import {
 } from "~/features/calendar/calendar-constants";
 import * as CalendarEvent from "~/features/calendar/core/CalendarEvent";
 import { MESSAGE_MAX_LENGTH } from "~/features/chat/chat-constants";
-import { LFG, TIMEZONES } from "~/features/lfg/lfg-constants";
+import { LFG } from "~/features/lfg/lfg-constants";
 import * as LobbyRepository from "~/features/lobbies/LobbyRepository.server";
 import {
 	LOBBY_DESCRIPTION_MAX_LENGTH,
@@ -102,6 +102,7 @@ import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import { withoutInfoLogs } from "~/utils/logger";
 import { toDBBoolean } from "~/utils/sql";
+import { TIMEZONES } from "~/utils/timezones";
 import {
 	ASSOCIATIONS_PAGE,
 	CALENDAR_PAGE,

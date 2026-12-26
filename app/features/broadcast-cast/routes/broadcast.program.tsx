@@ -1,44 +1,43 @@
-import type { MetaFunction } from "react-router";
-import { useLoaderData } from "react-router";
+import { defineFileRoute } from "@solidjs/router/fs";
+import { createMemo } from "solid-js";
+import { broadcastProgramSearchParams } from "~/features/broadcast/broadcast-search-params";
 import { BroadcastProgram } from "~/features/broadcast/components/BroadcastProgram";
+import { useMetaTags } from "~/hooks/useMetaTags";
 import { fixedLanguageMiddleware } from "~/modules/i18n/i18next.server";
-import { metaTags } from "~/utils/remix";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import { useLocationSearchParams } from "~/modules/search-params/hooks";
+import type { SendouRouteHandle } from "~/utils/route-handle";
+import * as queries from "../api/broadcast-cast-queries";
 import { CAST_SCENE_SET } from "../components/CastScene";
-import { loader } from "../loaders/broadcast.program.server";
-import type { Route } from "./+types/broadcast.program";
 
-export { loader };
+export const middleware = [fixedLanguageMiddleware("en")];
 
-export const middleware: Route.MiddlewareFunction[] = [
-	fixedLanguageMiddleware("en"),
-];
+export const route = defineFileRoute("/broadcast/program", {
+	preload: ({ location }) =>
+		void queries.broadcastProgram(
+			broadcastProgramSearchParams.parse(new URLSearchParams(location.search))
+				.key,
+		),
+	info: { bare: true },
+});
 
 export const handle: SendouRouteHandle = {
 	i18n: ["broadcast"],
-	bare: true,
 };
-
-export const meta: MetaFunction = (args) => {
-	return metaTags({
-		title: "Broadcast overlay",
-		location: args.location,
-	});
-};
-
-export const shouldRevalidate = () => false;
 
 /** A user's OBS URL, showing the broadcast it is pointed at. */
 export default function BroadcastProgramPage() {
-	const data = useLoaderData<typeof loader>();
+	const searchParams = useLocationSearchParams(broadcastProgramSearchParams);
+	const data = createMemo(() => queries.broadcastProgram(searchParams().key));
+
+	useMetaTags(() => ({ title: "Broadcast overlay" }));
 
 	return (
 		<BroadcastProgram
 			sceneSet={CAST_SCENE_SET}
-			broadcast={data.broadcast}
-			initialState={data.state}
-			programKey={data.programKey}
-			initialObsAudio={data.obsAudio}
+			broadcast={data().broadcast}
+			initialState={data().state}
+			programKey={data().programKey}
+			initialObsAudio={data().obsAudio}
 		/>
 	);
 }

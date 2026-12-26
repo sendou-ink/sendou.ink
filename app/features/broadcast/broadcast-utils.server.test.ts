@@ -209,7 +209,6 @@ describe("updateObsAudio", () => {
 	});
 });
 
-/** An OBS source connected to the broadcast through the user's OBS URL. */
 function connectOverlay({
 	tournamentId,
 	programId,

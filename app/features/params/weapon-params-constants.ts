@@ -1,5 +1,8 @@
 import type { DamageReceiver } from "~/features/object-damage-calculator/calculator-types";
 
+/** The parameters only change with a deploy: a client or the CDN may keep them for an hour. */
+export const WEAPON_PARAMS_CACHE_CONTROL = "public, max-age=3600";
+
 /** Sentinel `category` (and `key`) of special points patch changes, which are not a regular param. */
 export const SPECIAL_POINTS_PARAM_KEY = "__specialPoints__";
 

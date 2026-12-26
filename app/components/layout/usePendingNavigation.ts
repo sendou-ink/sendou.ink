@@ -1,38 +1,45 @@
-import * as React from "react";
-import { useLocation, useNavigation } from "react-router";
+import { useIsRouting, useLocation } from "@solidjs/router";
+import { createEffect, createMemo, createSignal, onFlush } from "solid-js";
 import * as NavigationProgress from "./navigation-progress";
 
 /**
  * The page a nav menu's item was picked for, while it loads: the item shows a spinner in place of
  * the site-wide loading bar, and the menu stays open until the page is shown (`onShown`).
+ * `pendingKey` is an accessor.
  */
-export function usePendingNavigation({
-	onShown,
-}: {
-	onShown?: () => void;
-} = {}) {
-	const [pendingKey, setPendingKey] = React.useState<string | null>(null);
-
+export function usePendingNavigation(options: { onShown?: () => void } = {}) {
 	const location = useLocation();
-	const isNavigating = useNavigation().state !== "idle";
-	const [prevLocationKey, setPrevLocationKey] = React.useState(location.key);
-	const [wasNavigating, setWasNavigating] = React.useState(isNavigating);
-	if (location.key !== prevLocationKey) {
-		setPrevLocationKey(location.key);
-		if (pendingKey !== null) {
-			setPendingKey(null);
-			onShown?.();
-		}
-	} else if (wasNavigating && !isNavigating && pendingKey !== null) {
-		// the navigation was cancelled without leaving the page
-		setPendingKey(null);
-	}
-	if (isNavigating !== wasNavigating) {
-		setWasNavigating(isNavigating);
-	}
+	const isRouting = useIsRouting();
+	const [pendingKey, setPendingKey] = createSignal<string | null>(null);
+
+	const currentUrl = createMemo(
+		() => location.pathname + location.search + location.hash,
+	);
+	/** Where the picked page was navigated to from, `null` when none is loading. */
+	let navigationStartUrl: string | null = null;
+	let wasRouting = false;
+	// the pending key is left out of the compute: read next to the location, its writes would wait for the navigation
+	createEffect(
+		() => ({ url: currentUrl(), routing: isRouting() }),
+		({ url, routing }) => {
+			const stoppedRouting = wasRouting && !routing;
+			wasRouting = routing;
+			if (navigationStartUrl === null) return;
+
+			// done without leaving the page: the picked page redirected back here, or the navigation was cancelled
+			if (url !== navigationStartUrl || stoppedRouting) {
+				navigationStartUrl = null;
+				setPendingKey(null);
+				options.onShown?.();
+			}
+		},
+	);
 
 	/** Call from the item's click handler, returns whether it started. A modifier click opens the page in a new tab, so it is left alone. */
-	const start = (event: React.MouseEvent, key: string) => {
+	const start = (
+		event: MouseEvent & { currentTarget: HTMLAnchorElement },
+		key: string,
+	) => {
 		if (
 			event.button !== 0 ||
 			event.metaKey ||
@@ -43,15 +50,25 @@ export function usePendingNavigation({
 			return false;
 		}
 
-		setPendingKey(key);
+		// the router doesn't navigate to the page already shown, nothing to wait for
+		const target = new URL(event.currentTarget.href);
+		if (target.pathname + target.search + target.hash === currentUrl()) {
+			options.onShown?.();
+			return false;
+		}
+
+		navigationStartUrl = currentUrl();
 		NavigationProgress.claim();
+		// lands on its own, not held until the navigation it waits for is done
+		onFlush(() => setPendingKey(key));
 		return true;
 	};
 
 	/** The menu closed before the page was shown: the loading bar takes over. */
 	const cancel = () => {
-		if (pendingKey === null) return;
+		if (navigationStartUrl === null) return;
 
+		navigationStartUrl = null;
 		setPendingKey(null);
 		NavigationProgress.release();
 	};

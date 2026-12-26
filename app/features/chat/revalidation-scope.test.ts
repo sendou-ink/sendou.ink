@@ -1,92 +1,69 @@
-import type { ShouldRevalidateFunctionArgs } from "react-router";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import * as lobbyQueries from "~/features/lobbies/api/lobby-queries";
+import * as scrimQueries from "~/features/scrims/api/scrim-match-queries";
+import * as sqMatchQueries from "~/features/sendouq-match/api/q-match-queries";
+import * as tournamentQueries from "~/features/tournament/api/tournament-queries";
+import * as matchQueries from "~/features/tournament-match/api/tournament-match-queries";
 import {
 	holdRevalidations,
-	holdRevalidationsDuring,
-	isBroadcastRevalidation,
-	isRevalidationWithinScope,
-	isSubmissionWithinScope,
+	mayHaveChanged,
 	revalidateWithScope,
 	scheduleBroadcastRevalidation,
 } from "./revalidation-scope";
 
-const PENDING_REVALIDATION_STALE_MS = 30 * 1000;
-
-const revalidationArgs = () =>
-	({
-		currentUrl: new URL("https://sendou.ink/to/1/brackets"),
-		nextUrl: new URL("https://sendou.ink/to/1/brackets"),
-		defaultShouldRevalidate: true,
-		formMethod: undefined,
-	}) as unknown as ShouldRevalidateFunctionArgs;
-
-const deferred = () => {
-	let resolve!: () => void;
-	const promise = new Promise<void>((res) => {
-		resolve = res;
+describe("mayHaveChanged", () => {
+	test("an unscoped change touches every query", () => {
+		expect(
+			mayHaveChanged(tournamentQueries.tournamentLayout.key, undefined),
+		).toBe(true);
 	});
-	return { promise, resolve };
-};
 
-const flushMicrotasks = () => new Promise<void>((res) => setTimeout(res));
+	test("a query without a scope of its own is touched by every change", () => {
+		expect(
+			mayHaveChanged(scrimQueries.scrimMatch.key, "REPORTED_WEAPONS"),
+		).toBe(true);
+	});
 
-describe("revalidateWithScope", () => {
-	test("scope is active while a scoped revalidation is in flight and cleared after", async () => {
-		const { promise, resolve } = deferred();
+	test("a wider change than the one leaving a query as it was touches it", () => {
+		const { tournamentLayout, tournamentBracketsState } = tournamentQueries;
 
-		revalidateWithScope(() => promise, "MATCH_RESULTS");
-		expect(isRevalidationWithinScope(revalidationArgs(), "MATCH_RESULTS")).toBe(
-			true,
+		expect(mayHaveChanged(tournamentBracketsState.key, "MATCH_RESULTS")).toBe(
+			false,
 		);
-
-		resolve();
-		await flushMicrotasks();
-		expect(isRevalidationWithinScope(revalidationArgs(), "MATCH_RESULTS")).toBe(
+		expect(
+			mayHaveChanged(tournamentBracketsState.key, "BRACKET_PROGRESS"),
+		).toBe(true);
+		expect(mayHaveChanged(tournamentLayout.key, "MATCH_RESULTS")).toBe(false);
+		expect(mayHaveChanged(tournamentLayout.key, "BRACKET_PROGRESS")).toBe(
 			false,
 		);
 	});
 
-	test("no scope is active for an unscoped revalidation", async () => {
-		const { promise, resolve } = deferred();
+	test.each([
+		{ key: matchQueries.tournamentMatchDetails.key },
+		{ key: matchQueries.tournamentScannedTimelines.key },
+		{ key: sqMatchQueries.sqMatchDetails.key },
+		{ key: lobbyQueries.lobbyView.key },
+		{ key: lobbyQueries.lobbyChatRooms.key },
+		{ key: lobbyQueries.lobbyScannedTimelines.key },
+	])(
+		"a reported weapon leaves $key as it was, a reported result doesn't",
+		({ key }) => {
+			expect(mayHaveChanged(key, "REPORTED_WEAPONS")).toBe(false);
+			expect(mayHaveChanged(key, "MATCH_RESULTS")).toBe(true);
+		},
+	);
 
-		revalidateWithScope(() => promise, undefined);
-		expect(isRevalidationWithinScope(revalidationArgs(), "MATCH_RESULTS")).toBe(
-			false,
-		);
-
-		resolve();
-		await flushMicrotasks();
-	});
-
-	test("a scoped revalidation does not narrow an unscoped one in flight", async () => {
-		const unscoped = deferred();
-		const scoped = deferred();
-
-		revalidateWithScope(() => unscoped.promise, undefined);
-		revalidateWithScope(() => scoped.promise, "MATCH_RESULTS");
-		expect(isRevalidationWithinScope(revalidationArgs(), "MATCH_RESULTS")).toBe(
-			false,
-		);
-
-		unscoped.resolve();
-		scoped.resolve();
-		await flushMicrotasks();
-	});
-
-	test("an unscoped revalidation broadens a scoped one in flight", async () => {
-		const scoped = deferred();
-		const unscoped = deferred();
-
-		revalidateWithScope(() => scoped.promise, "MATCH_RESULTS");
-		revalidateWithScope(() => unscoped.promise, undefined);
-		expect(isRevalidationWithinScope(revalidationArgs(), "MATCH_RESULTS")).toBe(
-			false,
-		);
-
-		scoped.resolve();
-		unscoped.resolve();
-		await flushMicrotasks();
-	});
+	test.each([
+		{ key: matchQueries.tournamentMatchChatRooms.key },
+		{ key: sqMatchQueries.sqMatchChatRooms.key },
+	])(
+		"a reported result leaves $key as it was, a set ending doesn't",
+		({ key }) => {
+			expect(mayHaveChanged(key, "MATCH_RESULTS")).toBe(false);
+			expect(mayHaveChanged(key, "BRACKET_PROGRESS")).toBe(true);
+		},
+	);
 });
 
 describe("scheduleBroadcastRevalidation", () => {
@@ -100,7 +77,7 @@ describe("scheduleBroadcastRevalidation", () => {
 	});
 
 	test("revalidates once after a delay instead of immediately", () => {
-		const revalidate = vi.fn(() => Promise.resolve());
+		const revalidate = vi.fn();
 
 		scheduleBroadcastRevalidation(revalidate, undefined);
 		expect(revalidate).not.toHaveBeenCalled();
@@ -109,233 +86,62 @@ describe("scheduleBroadcastRevalidation", () => {
 		expect(revalidate).toHaveBeenCalledTimes(1);
 	});
 
-	test("broadcasts arriving while one is scheduled are absorbed into it", () => {
-		const revalidate = vi.fn(() => Promise.resolve());
+	test.each([
+		{
+			why: "same scope",
+			scopes: ["MATCH_RESULTS", "MATCH_RESULTS"] as const,
+			expected: "MATCH_RESULTS",
+		},
+		{
+			why: "nested scopes",
+			scopes: ["MATCH_RESULTS", "BRACKET_PROGRESS"] as const,
+			expected: "BRACKET_PROGRESS",
+		},
+		{
+			why: "an unscoped one",
+			scopes: ["MATCH_RESULTS", undefined] as const,
+			expected: undefined,
+		},
+	])(
+		"broadcasts arriving while one is scheduled are absorbed into it: $why",
+		({ scopes, expected }) => {
+			const revalidate = vi.fn();
 
-		scheduleBroadcastRevalidation(revalidate, undefined);
-		scheduleBroadcastRevalidation(revalidate, undefined);
-		scheduleBroadcastRevalidation(revalidate, undefined);
+			for (const scope of scopes) {
+				scheduleBroadcastRevalidation(revalidate, scope);
+			}
+			vi.runAllTimers();
 
-		vi.runAllTimers();
-		expect(revalidate).toHaveBeenCalledTimes(1);
-	});
-
-	test("same-scope broadcasts keep the scope active during the revalidation", () => {
-		const { promise, resolve } = deferred();
-
-		scheduleBroadcastRevalidation(() => promise, "MATCH_RESULTS");
-		scheduleBroadcastRevalidation(() => promise, "MATCH_RESULTS");
-
-		vi.runAllTimers();
-		expect(isRevalidationWithinScope(revalidationArgs(), "MATCH_RESULTS")).toBe(
-			true,
-		);
-
-		resolve();
-	});
-
-	test("an absorbed unscoped broadcast widens the scheduled scope", () => {
-		const { promise, resolve } = deferred();
-
-		scheduleBroadcastRevalidation(() => promise, "MATCH_RESULTS");
-		scheduleBroadcastRevalidation(() => promise, undefined);
-
-		vi.runAllTimers();
-		expect(isRevalidationWithinScope(revalidationArgs(), "MATCH_RESULTS")).toBe(
-			false,
-		);
-
-		resolve();
-	});
-
-	test("absorbed broadcasts of nested scopes widen to the wider one", () => {
-		const { promise, resolve } = deferred();
-
-		scheduleBroadcastRevalidation(() => promise, "MATCH_RESULTS");
-		scheduleBroadcastRevalidation(() => promise, "BRACKET_PROGRESS");
-
-		vi.runAllTimers();
-		expect(
-			isRevalidationWithinScope(revalidationArgs(), "BRACKET_PROGRESS"),
-		).toBe(true);
-		expect(isRevalidationWithinScope(revalidationArgs(), "MATCH_RESULTS")).toBe(
-			false,
-		);
-
-		resolve();
-	});
-
-	test("a wider scoped broadcast widens a narrower revalidation still in flight", async () => {
-		await vi.runAllTimersAsync();
-
-		const scoped = deferred();
-		revalidateWithScope(() => scoped.promise, "MATCH_RESULTS");
-		revalidateWithScope(() => Promise.resolve(), "BRACKET_PROGRESS");
-
-		expect(isRevalidationWithinScope(revalidationArgs(), "MATCH_RESULTS")).toBe(
-			false,
-		);
-		expect(
-			isRevalidationWithinScope(revalidationArgs(), "BRACKET_PROGRESS"),
-		).toBe(true);
-
-		scoped.resolve();
-		await vi.runAllTimersAsync();
-	});
-
-	test("a scoped broadcast does not narrow an unscoped revalidation still in flight", async () => {
-		// let anything still in flight from an earlier test settle first
-		await vi.runAllTimersAsync();
-
-		const unscoped = deferred();
-		revalidateWithScope(() => unscoped.promise, undefined);
-
-		scheduleBroadcastRevalidation(() => Promise.resolve(), "MATCH_RESULTS");
-		vi.runAllTimers();
-		expect(isRevalidationWithinScope(revalidationArgs(), "MATCH_RESULTS")).toBe(
-			false,
-		);
-
-		unscoped.resolve();
-		await vi.runAllTimersAsync();
-	});
-
-	test("a scope left stuck by a never settling revalidation is forgotten once stale", async () => {
-		// let anything still in flight from an earlier test settle first
-		await vi.runAllTimersAsync();
-
-		const neverSettles = new Promise<void>(() => {});
-
-		// a revalidation interrupted by a navigation never settles
-		revalidateWithScope(() => neverSettles, "MATCH_RESULTS");
-		expect(isRevalidationWithinScope(revalidationArgs(), "MATCH_RESULTS")).toBe(
-			true,
-		);
-
-		await vi.advanceTimersByTimeAsync(PENDING_REVALIDATION_STALE_MS);
-
-		const unscoped = deferred();
-		scheduleBroadcastRevalidation(() => unscoped.promise, undefined);
-		vi.runAllTimers();
-		expect(isRevalidationWithinScope(revalidationArgs(), "MATCH_RESULTS")).toBe(
-			false,
-		);
-
-		unscoped.resolve();
-		await vi.runAllTimersAsync();
-
-		const scoped = deferred();
-		scheduleBroadcastRevalidation(() => scoped.promise, "MATCH_RESULTS");
-		vi.runAllTimers();
-		expect(isRevalidationWithinScope(revalidationArgs(), "MATCH_RESULTS")).toBe(
-			true,
-		);
-
-		scoped.resolve();
-		await vi.runAllTimersAsync();
-		expect(isRevalidationWithinScope(revalidationArgs(), "MATCH_RESULTS")).toBe(
-			false,
-		);
-	});
-});
-
-describe("holdRevalidationsDuring", () => {
-	test("a revalidation requested during a submission runs once it has settled", async () => {
-		const submission = deferred();
-		const revalidate = vi.fn(() => Promise.resolve());
-
-		const held = holdRevalidationsDuring(() => submission.promise);
-		revalidateWithScope(revalidate, undefined);
-		expect(revalidate).not.toHaveBeenCalled();
-
-		submission.resolve();
-		await held;
-		expect(revalidate).toHaveBeenCalledTimes(1);
-	});
-
-	test("revalidations requested during a submission collapse into one", async () => {
-		const submission = deferred();
-		const revalidate = vi.fn(() => Promise.resolve());
-
-		const held = holdRevalidationsDuring(() => submission.promise);
-		revalidateWithScope(revalidate, "MATCH_RESULTS");
-		revalidateWithScope(revalidate, "MATCH_RESULTS");
-
-		submission.resolve();
-		await held;
-		expect(revalidate).toHaveBeenCalledTimes(1);
-	});
-
-	test("a deferred revalidation of another scope widens to unscoped", async () => {
-		const submission = deferred();
-		const revalidation = deferred();
-
-		const held = holdRevalidationsDuring(() => submission.promise);
-		revalidateWithScope(() => revalidation.promise, "MATCH_RESULTS");
-		revalidateWithScope(() => revalidation.promise, undefined);
-
-		submission.resolve();
-		await held;
-		expect(isRevalidationWithinScope(revalidationArgs(), "MATCH_RESULTS")).toBe(
-			false,
-		);
-
-		revalidation.resolve();
-		await flushMicrotasks();
-	});
-
-	test("the hold lasts until every overlapping submission has settled", async () => {
-		const first = deferred();
-		const second = deferred();
-		const revalidate = vi.fn(() => Promise.resolve());
-
-		const firstHeld = holdRevalidationsDuring(() => first.promise);
-		const secondHeld = holdRevalidationsDuring(() => second.promise);
-		revalidateWithScope(revalidate, undefined);
-
-		first.resolve();
-		await firstHeld;
-		expect(revalidate).not.toHaveBeenCalled();
-
-		second.resolve();
-		await secondHeld;
-		expect(revalidate).toHaveBeenCalledTimes(1);
-	});
-
-	test("a failing submission releases the hold", async () => {
-		const revalidate = vi.fn(() => Promise.resolve());
-
-		const held = holdRevalidationsDuring(() =>
-			Promise.reject(new Error("network")),
-		);
-		revalidateWithScope(revalidate, undefined);
-
-		await expect(held).rejects.toThrow("network");
-		expect(revalidate).toHaveBeenCalledTimes(1);
-	});
-
-	test("nothing is held outside a submission", () => {
-		const revalidate = vi.fn(() => Promise.resolve());
-
-		revalidateWithScope(revalidate, undefined);
-		expect(revalidate).toHaveBeenCalledTimes(1);
-	});
+			expect(revalidate).toHaveBeenCalledExactlyOnceWith(expected);
+		},
+	);
 });
 
 describe("holdRevalidations", () => {
 	test("a revalidation requested during the hold runs on release", () => {
-		const revalidate = vi.fn(() => Promise.resolve());
+		const revalidate = vi.fn();
 
 		const release = holdRevalidations();
-		revalidateWithScope(revalidate, undefined);
+		revalidateWithScope(revalidate, "MATCH_RESULTS");
 		expect(revalidate).not.toHaveBeenCalled();
 
 		release();
-		expect(revalidate).toHaveBeenCalledTimes(1);
+		expect(revalidate).toHaveBeenCalledExactlyOnceWith("MATCH_RESULTS");
+	});
+
+	test("revalidations requested during the hold collapse into one covering their scopes", () => {
+		const revalidate = vi.fn();
+
+		const release = holdRevalidations();
+		revalidateWithScope(revalidate, "MATCH_RESULTS");
+		revalidateWithScope(revalidate, undefined);
+
+		release();
+		expect(revalidate).toHaveBeenCalledExactlyOnceWith(undefined);
 	});
 
 	test("releasing twice does not release another hold", () => {
-		const revalidate = vi.fn(() => Promise.resolve());
+		const revalidate = vi.fn();
 
 		const release = holdRevalidations();
 		const otherRelease = holdRevalidations();
@@ -347,101 +153,5 @@ describe("holdRevalidations", () => {
 
 		otherRelease();
 		expect(revalidate).toHaveBeenCalledTimes(1);
-	});
-});
-
-describe("isBroadcastRevalidation", () => {
-	beforeEach(() => {
-		vi.useFakeTimers();
-	});
-
-	afterEach(() => {
-		vi.useRealTimers();
-	});
-
-	test.each([
-		{ why: "unscoped", scope: undefined },
-		{ why: "match results scoped", scope: "MATCH_RESULTS" as const },
-	])(
-		"is true while a $why broadcast revalidation is in flight and false after",
-		async ({ scope }) => {
-			const { promise, resolve } = deferred();
-
-			scheduleBroadcastRevalidation(() => promise, scope);
-			vi.runAllTimers();
-			expect(isBroadcastRevalidation(revalidationArgs())).toBe(true);
-
-			resolve();
-			await vi.runAllTimersAsync();
-			expect(isBroadcastRevalidation(revalidationArgs())).toBe(false);
-		},
-	);
-
-	test.each([
-		{
-			why: "a navigation",
-			args: { nextUrl: new URL("https://sendou.ink/to/1/teams") },
-		},
-		{ why: "a submission", args: { formMethod: "POST" as const } },
-	])("is false for $why during a broadcast revalidation", async ({ args }) => {
-		const { promise, resolve } = deferred();
-
-		revalidateWithScope(() => promise, undefined);
-		expect(isBroadcastRevalidation({ ...revalidationArgs(), ...args })).toBe(
-			false,
-		);
-
-		resolve();
-		await vi.runAllTimersAsync();
-	});
-
-	test("is false once a never settling broadcast revalidation is stale", async () => {
-		revalidateWithScope(() => new Promise<void>(() => {}), undefined);
-		expect(isBroadcastRevalidation(revalidationArgs())).toBe(true);
-
-		await vi.advanceTimersByTimeAsync(PENDING_REVALIDATION_STALE_MS);
-		expect(isBroadcastRevalidation(revalidationArgs())).toBe(false);
-	});
-});
-
-describe("isSubmissionWithinScope", () => {
-	test.each([
-		{
-			why: "match results answer within match results",
-			actionResult: { revalidateScope: "MATCH_RESULTS" },
-			scope: "MATCH_RESULTS",
-			expected: true,
-		},
-		{
-			why: "match results answer within bracket progress",
-			actionResult: { revalidateScope: "MATCH_RESULTS" },
-			scope: "BRACKET_PROGRESS",
-			expected: true,
-		},
-		{
-			why: "bracket progress answer within match results",
-			actionResult: { revalidateScope: "BRACKET_PROGRESS" },
-			scope: "MATCH_RESULTS",
-			expected: false,
-		},
-		{
-			why: "null answer",
-			actionResult: null,
-			scope: "BRACKET_PROGRESS",
-			expected: false,
-		},
-		{
-			why: "a revalidation",
-			actionResult: undefined,
-			scope: "BRACKET_PROGRESS",
-			expected: false,
-		},
-	] as const)("$why: $expected", ({ actionResult, scope, expected }) => {
-		expect(
-			isSubmissionWithinScope(
-				{ ...revalidationArgs(), formMethod: "POST", actionResult },
-				scope,
-			),
-		).toBe(expected);
 	});
 });

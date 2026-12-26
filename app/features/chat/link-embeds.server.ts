@@ -1,5 +1,4 @@
 import * as R from "remeda";
-import * as Articles from "~/features/articles/core/Articles.server";
 import type { AuthenticatedUser } from "~/features/auth/core/user-context.server";
 import * as BadgeRepository from "~/features/badges/BadgeRepository.server";
 import * as LeaderboardRepository from "~/features/leaderboards/LeaderboardRepository.server";
@@ -60,8 +59,6 @@ export async function resolveLinkEmbed({
 			return user ? resolveScrim({ scrimId: target.scrimId, user }) : null;
 		case "lobby":
 			return resolveLobby(target);
-		case "article":
-			return resolveArticle(target.slug);
 		case "vod":
 			return resolveVod(target.vodId);
 		case "badge":
@@ -98,7 +95,7 @@ export async function resolveLinkEmbed({
 				logoUrl: tournament.ctx.logoUrl,
 				startsAt: dateToDatabaseTimestamp(tournament.ctx.startsAt),
 				teamsCount: tournament.ctx.teams.length,
-				status: tournamentStatus(tournament),
+				status: tournament.status,
 			};
 		}
 	}
@@ -165,6 +162,7 @@ async function resolveTournamentTeam({
 		logoUrl: team.logoUrl ?? tournament.ctx.logoUrl,
 		seed: tournament.teamById(team.id)?.seed ?? null,
 		tournamentName: tournament.ctx.name,
+		tournamentStatus: tournament.status,
 		members: team.members.map((member) =>
 			commonUserOf({ ...member, id: member.userId }),
 		),
@@ -227,12 +225,6 @@ function commonUserOf(user: CommonUser): CommonUser {
 		customUrl: user.customUrl,
 		avatar: user.avatar,
 	};
-}
-
-function tournamentStatus(tournament: Tournament) {
-	if (tournament.ctx.isFinalized) return "FINISHED";
-
-	return tournament.hasStarted ? "ONGOING" : "UPCOMING";
 }
 
 function resolveTournamentBracket({
@@ -353,6 +345,7 @@ async function resolveOrganization(
 			? {
 					name: nextEvent.name,
 					tournamentId: nextEvent.tournamentId,
+					tournamentStatus: nextEvent.tournamentStatus,
 					eventId: nextEvent.eventId,
 					startsAt: nextEvent.startsAt,
 					logoUrl: nextEvent.logoUrl,
@@ -460,20 +453,6 @@ async function resolveLobby({
 			: lobby.startsAt > databaseTimestampNow()
 				? "UPCOMING"
 				: "ONGOING",
-	};
-}
-
-function resolveArticle(slug: string): LinkEmbedData | null {
-	const article = Articles.findBySlug(slug);
-	if (!article) return null;
-
-	return {
-		type: "article",
-		slug,
-		title: article.title,
-		description: article.description,
-		authors: article.authors.map((author) => author.name),
-		date: article.date,
 	};
 }
 

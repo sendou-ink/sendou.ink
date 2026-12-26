@@ -17,7 +17,10 @@ export class BroadcastDesignPage {
 		this.page = page;
 		this.pageArgs = pageArgs;
 		this.locators = {
-			presetSelect: page.getByLabel("Preset", { exact: true }),
+			// the open list has the same label
+			presetSelect: page
+				.getByLabel("Preset", { exact: true })
+				.and(page.getByRole("button")),
 			advancedToggle: page.getByText("Advanced: custom CSS", { exact: true }),
 			editor: page.getByTestId("broadcast-design-editor"),
 			/** The text input of the setting of the variable, e.g. `--bc-text`. */
@@ -43,7 +46,6 @@ export class BroadcastDesignPage {
 		await this.page.getByRole("option", { name, exact: true }).click();
 	}
 
-	/** Opens the custom CSS editor under "Advanced". */
 	async openCustomCss() {
 		if (await this.locators.editor.isVisible()) return;
 

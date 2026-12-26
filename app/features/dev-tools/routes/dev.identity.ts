@@ -1,17 +1,17 @@
-import type { LoaderFunctionArgs } from "react-router";
 import * as R from "remeda";
 import {
 	getRealUserId,
 	isImpersonating,
 } from "~/features/auth/core/user.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
+import type { HandlerArgs } from "~/modules/resource-routes/resource-route-handler.server";
 import * as Scenarios from "../core/Scenarios.server";
 import { QUICK_LOG_IN_USERS } from "../dev-tools-constants";
 import { requireDevTools } from "../dev-tools-utils.server";
 
-export type DevIdentityLoaderData = Awaited<ReturnType<typeof loader>>;
+export type DevIdentityResponse = Awaited<ReturnType<typeof GET>>;
 
-export const loader = async ({ request }: LoaderFunctionArgs) => {
+export const GET = async ({ request }: HandlerArgs) => {
 	requireDevTools(request);
 
 	const impersonating = await isImpersonating(request);

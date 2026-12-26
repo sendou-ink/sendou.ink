@@ -93,8 +93,10 @@ test.describe("Tournament admin team management", () => {
 
 		await impersonate(page, NZAP_TEST_ID);
 
-		const registration = new TournamentAdminRegistrationPage(page);
-		await registration.gotoNew(tournament.id);
+		const admin = new TournamentAdminPage(page);
+		await admin.goto(tournament.id);
+
+		const registration = await admin.openAddTeam();
 		await expect(registration.locators.addHeading).toBeVisible();
 
 		await registration.form.fill("pickUpName", "Panda Squad");
@@ -102,7 +104,6 @@ test.describe("Tournament admin team management", () => {
 		await registration.selectCaptain(player.id);
 		await registration.save();
 
-		const admin = new TournamentAdminPage(page);
 		await expect(admin.teamName("Panda Squad")).toBeVisible();
 
 		const audit = new TournamentAdminAuditPage(page);
@@ -444,6 +445,28 @@ test.describe("Tournament admin bracket progression editing", () => {
 		await expect(admin.locators.bracketNameInputs.nth(1)).toHaveValue(
 			"Top Cut",
 		);
+	});
+
+	test("a double click on save sends the brackets once", async ({
+		page,
+		factories,
+	}) => {
+		const tournament = await factories.TournamentFactory.create({
+			authorId: NZAP_TEST_ID,
+			startTimes: startedTournamentTimes(),
+			bracketProgression: RR_TO_SE,
+		});
+		await createTeams(factories, tournament.id, teamSeeds(4));
+		await factories.TournamentFactory.startBracket(tournament.id);
+
+		await impersonate(page, NZAP_TEST_ID);
+
+		const admin = new TournamentAdminPage(page);
+		await admin.goto(tournament.id);
+		await admin.openBrackets();
+		await admin.renameBracket(1, "Top Cut");
+
+		expect(await admin.saveProgressionWithDoubleClick()).toBe(1);
 	});
 });
 

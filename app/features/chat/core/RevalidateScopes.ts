@@ -1,11 +1,16 @@
 /**
- * What a `revalidate` broadcast can have changed, so loaders it can't have touched skip the refetch.
- * Scopes nest: `MATCH_RESULTS` (a reported game, pick/ban or weapon) lies within `BRACKET_PROGRESS`
- * (a set ending or reopening, moving the brackets' state too), and no scope means anything may have changed.
+ * What a `revalidate` broadcast can have changed, so queries it can't have touched skip the refetch.
+ * Scopes nest: `REPORTED_WEAPONS` (a weapon reported for a map of a set) lies within `MATCH_RESULTS` (a reported game
+ * or pick/ban), that within `BRACKET_PROGRESS` (a set ending or reopening, moving the brackets' state too), and no
+ * scope means anything may have changed.
  */
 import type { RevalidateScope } from "../chat-types";
 
-const NARROW_TO_WIDE: RevalidateScope[] = ["MATCH_RESULTS", "BRACKET_PROGRESS"];
+const NARROW_TO_WIDE: RevalidateScope[] = [
+	"REPORTED_WEAPONS",
+	"MATCH_RESULTS",
+	"BRACKET_PROGRESS",
+];
 
 /** The narrowest scope covering both, `undefined` (anything changed) when either is. */
 export function wider(

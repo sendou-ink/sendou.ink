@@ -5,9 +5,9 @@
  * select tool, snapping to the checkpoints and to where it starts, clearing
  * the checkpoints it is pushed past and taking the players on it along. During a tab switch the tower
  * glides along the track and a checkpoint cleared on one tab only fades. What
- * the counts are is `MapTower`'s to say. Plain Konva and DOM, no React.
+ * the counts are is `MapTower`'s to say. Plain Konva and DOM, no Solid.
  */
-import Konva from "konva";
+
 import * as R from "remeda";
 import * as MapProjection from "../core/MapProjection";
 import * as MapTower from "../core/MapTower";
@@ -17,6 +17,7 @@ import type { PlanEditor } from "../core/PlanEditor";
 import anchorUrl from "../zone-anchor.png";
 import type { BoardView } from "./BoardView";
 import { TEXT_FONT_FAMILY, TEXT_FONT_WEIGHT } from "./DrawingLook";
+import * as Konva from "./Konva";
 import * as ObjectivePiece from "./ObjectivePiece";
 
 /** The track: a light line on a dark one, widths in map pixels. */
@@ -60,7 +61,6 @@ export interface TowerLayer {
 	checkpointAt: (point: Point) => string | null;
 	/** Where the tower stands on the map, `null` when it is hidden, the map has no track or the mode isn't Tower Control. */
 	towerPoint: () => Point | null;
-	/** Whether a token dropped at a map point is dropped on the tower. */
 	isOnTower: (point: Point) => boolean;
 	/** Settles once the tower's icon has loaded, or failed to. */
 	ready: Promise<void>;

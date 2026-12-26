@@ -24,7 +24,6 @@ type SettingKind = "color" | "number" | "font" | "image" | "text";
 /** The unit of a `number` setting, `null` for a plain number (a font weight, say). */
 export type SettingUnit = "px" | "ms" | "s" | null;
 
-/** A theme variable set in the form. */
 export interface ThemeSetting {
 	name: string;
 	/** Its value in the overlays' own styles. */
@@ -200,7 +199,6 @@ export function numberOf(value: string, unit: SettingUnit) {
 	return number;
 }
 
-/** A `number` setting's value of the number. */
 export function numberValue(number: number, unit: SettingUnit) {
 	return `${number}${unit ?? ""}`;
 }
@@ -210,7 +208,6 @@ export function imageUrlOf(value: string) {
 	return IMAGE_URL.exec(value.trim())?.[1] ?? null;
 }
 
-/** An `image` setting's value showing the URL. */
 export function imageValue(url: string) {
 	return `url("${encodeURI(decodeURISafe(url.trim()))}")`;
 }

@@ -7,7 +7,6 @@
 import * as PlanArrows from "./PlanArrows";
 import type { PlanDocument, PlanDrawing, Point } from "./PlanDocument";
 
-/** Corners of the polygon standing in for an ellipse's outline. */
 const ELLIPSE_OUTLINE_POINTS = 32;
 
 /** An axis aligned box in map coordinates. */
@@ -18,7 +17,6 @@ export interface Box {
 	height: number;
 }
 
-/** The box spanned by two corners given in any order. */
 export function boxFromCorners([ax, ay]: Point, [bx, by]: Point): Box {
 	return {
 		x: Math.min(ax, bx),
@@ -28,7 +26,6 @@ export function boxFromCorners([ax, ay]: Point, [bx, by]: Point): Box {
 	};
 }
 
-/** The drawing moved by `delta`. */
 export function translated(drawing: PlanDrawing, [dx, dy]: Point): PlanDrawing {
 	const move = ([x, y]: Point): Point => [x + dx, y + dy];
 
@@ -89,7 +86,6 @@ export function outlineOf(
 	}
 }
 
-/** The four sides of a box as a closed outline. */
 export function boxOutline(box: Box): Point[] {
 	const right = box.x + box.width;
 	const bottom = box.y + box.height;
@@ -103,7 +99,6 @@ export function boxOutline(box: Box): Point[] {
 	];
 }
 
-/** Whether a line through `points` touches the box: a point inside it or a segment crossing it. */
 export function polylineTouchesBox(points: Point[], box: Box) {
 	if (points.some((point) => isInBox(point, box))) return true;
 
@@ -148,7 +143,6 @@ function clamp(value: number, min: number, max: number) {
 	return Math.min(Math.max(value, Math.min(min, 0)), Math.max(max, 0));
 }
 
-/** Whether the point is inside the box or on its edge. */
 function isInBox([x, y]: Point, box: Box) {
 	return (
 		x >= box.x &&

@@ -8,10 +8,10 @@ import tzLookup from "@photostructure/tz-lookup";
 import { minutesToMilliseconds } from "date-fns";
 import * as R from "remeda";
 import * as v from "valibot";
-import { TIMEZONES } from "~/features/lfg/lfg-constants";
 import { LRUCache } from "~/modules/cache";
 import { IS_E2E_TEST_RUN } from "~/utils/e2e";
 import { logger } from "~/utils/logger";
+import { TIMEZONES } from "~/utils/timezones";
 
 const PHOTON_API_URL = "https://photon.komoot.io/api/";
 const RESULT_LIMIT = 6;
@@ -25,7 +25,6 @@ const MAX_PHOTON_REQUESTS = 60;
 const PHOTON_TIMEOUT_MS = 5_000;
 /** Photon result type of a city, town or village, whose name is the city itself, e.g. "Austin". */
 const PHOTON_SETTLEMENT_TYPE = "city";
-/** Countries where the house number is written before the street. */
 const HOUSE_NUMBER_FIRST_COUNTRIES = new Set([
 	"US",
 	"CA",

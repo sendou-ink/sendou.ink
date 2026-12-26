@@ -4,13 +4,48 @@ import {
 	openKeyboard,
 	shrinkViewport,
 } from "~/components/elements/tests/keyboard";
-import { focusWithoutPanning, keyboardIsOpen } from "./visual-viewport";
+import {
+	focusWithoutPanning,
+	keyboardIsOpen,
+	visibleViewportRect,
+} from "./visual-viewport";
 
 const FOCUSED_ELEMENT_ID = "test-focused-element";
 
 afterEach(() => {
 	document.getElementById(FOCUSED_ELEMENT_ID)?.remove();
 	closeKeyboard();
+});
+
+describe("visibleViewportRect", () => {
+	const PANNED = 108;
+
+	afterEach(() => {
+		document.body.style.height = "";
+		window.scrollTo(0, 0);
+		for (const property of ["offsetTop", "pageTop"]) {
+			Reflect.deleteProperty(window.visualViewport!, property);
+		}
+	});
+
+	test.each([
+		{
+			why: "where client rects are measured from the layout viewport",
+			pageTop: PANNED * 2,
+			expected: PANNED,
+		},
+		{
+			why: "where they are measured from the visual viewport already (iOS with the keyboard open)",
+			pageTop: PANNED,
+			expected: 0,
+		},
+	])("has the top of the visible area $why", ({ pageTop, expected }) => {
+		document.body.style.height = "5000px";
+		window.scrollTo(0, PANNED);
+		fakeViewport({ offsetTop: PANNED, pageTop });
+
+		expect(visibleViewportRect().top).toBe(expected);
+	});
 });
 
 describe("keyboardIsOpen", () => {
@@ -78,6 +113,15 @@ describe("focusWithoutPanning", () => {
 		expect(touchEnd(element).defaultPrevented).toBe(false);
 	});
 });
+
+function fakeViewport(properties: { offsetTop: number; pageTop: number }) {
+	for (const [property, value] of Object.entries(properties)) {
+		Object.defineProperty(window.visualViewport!, property, {
+			configurable: true,
+			value,
+		});
+	}
+}
 
 function addElement(html: string) {
 	const template = document.createElement("template");

@@ -1,64 +1,51 @@
 /** Rows of ranked entries (rank, avatar, weapon, name, power) for the leaderboards and X Rank top search pages. */
 
-import clsx from "clsx";
-import type * as React from "react";
-import { Link } from "react-router";
+import type { JSX } from "@solidjs/web";
 import { WeaponImage } from "~/components/Image";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import styles from "./RankTable.module.css";
 
-export function RankTable({ children }: { children: React.ReactNode }) {
-	return <div className={styles.table}>{children}</div>;
+export function RankTable(props: { children: JSX.Element }) {
+	return <div class={styles.table}>{props.children}</div>;
 }
 
-export function RankTableRow({
-	to,
-	testId,
-	children,
-}: {
-	/** when given the row is a link to the entry's own page */
+export function RankTableRow(props: {
 	to?: string;
 	testId?: string;
-	children: React.ReactNode;
+	children: JSX.Element;
 }) {
-	if (!to) {
-		return <div className={styles.row}>{children}</div>;
-	}
-
 	return (
-		<Link to={to} className={styles.row} data-testid={testId}>
-			{children}
-		</Link>
+		<>
+			{props.to ? (
+				<a href={props.to} class={styles.row} data-testid={props.testId}>
+					{props.children}
+				</a>
+			) : (
+				<div class={styles.row}>{props.children}</div>
+			)}
+		</>
 	);
 }
 
 /** Row that separates the rows above and below it, e.g. to mark a cutoff point */
-export function RankTableDividerRow({
-	children,
-}: {
-	children: React.ReactNode;
-}) {
-	return <div className={clsx(styles.row, styles.dividerRow)}>{children}</div>;
+export function RankTableDividerRow(props: { children: JSX.Element }) {
+	return <div class={[styles.row, styles.dividerRow]}>{props.children}</div>;
 }
 
-export function RankTableInnerRow({ children }: { children: React.ReactNode }) {
-	return <div className={styles.innerRow}>{children}</div>;
+export function RankTableInnerRow(props: { children: JSX.Element }) {
+	return <div class={styles.innerRow}>{props.children}</div>;
 }
 
-export function RankTableRank({ children }: { children: React.ReactNode }) {
-	return <div className={styles.rank}>{children}</div>;
+export function RankTableRank(props: { children: JSX.Element }) {
+	return <div class={styles.rank}>{props.children}</div>;
 }
 
-export function RankTableWeaponImage({
-	weaponSplId,
-}: {
-	weaponSplId: MainWeaponId;
-}) {
+export function RankTableWeaponImage(props: { weaponSplId: MainWeaponId }) {
 	return (
 		<WeaponImage
-			className={styles.weapon}
+			class={styles.weapon}
 			variant="build"
-			weaponSplId={weaponSplId}
+			weaponSplId={props.weaponSplId}
 			width={32}
 			height={32}
 		/>

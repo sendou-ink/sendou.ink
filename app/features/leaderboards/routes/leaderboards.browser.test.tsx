@@ -1,27 +1,34 @@
-import { createBrowserRouter, RouterProvider } from "react-router";
+import { Loading } from "solid-js";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { render } from "vitest-browser-react";
+import type { LoggedInUser } from "~/features/auth/core/user";
+import { render } from "~/utils/test-render";
 import { leaderboardsSearchParams } from "../leaderboards-search-params";
 import LeaderboardsPage from "./leaderboards";
 
-vi.mock("../loaders/leaderboards.server", () => ({ loader: vi.fn() }));
-vi.mock("../actions/leaderboards.server", () => ({ action: vi.fn() }));
 const mocks = vi.hoisted(() => ({
 	user: undefined as { id: number; roles: Array<string> } | undefined,
+	leaderboard: {} as Record<string, unknown> | Promise<Record<string, unknown>>,
+	ownLeaderboardEntry: vi.fn(async () => null),
 }));
-vi.mock("~/features/auth/core/user", () => ({ useUser: () => mocks.user }));
+
+vi.mock("../api/leaderboard-queries", () => ({
+	leaderboard: async () => mocks.leaderboard,
+	ownLeaderboardEntry: mocks.ownLeaderboardEntry,
+}));
+vi.mock("../api/leaderboard-mutations", () => ({
+	skipTeam: async () => {},
+	unskipTeam: async () => {},
+}));
 
 const userLeaderboardData = {
 	userLeaderboard: [],
-	ownEntryPeek: null,
 	teamLeaderboard: null,
 	xpLeaderboard: null,
 	season: 9,
 };
 
 const xpLeaderboardData = {
-	userLeaderboard: undefined,
-	ownEntryPeek: null,
+	userLeaderboard: null,
 	teamLeaderboard: null,
 	xpLeaderboard: [],
 	season: 9,
@@ -52,8 +59,7 @@ const teamEntry = ({
 });
 
 const teamLeaderboardData = {
-	userLeaderboard: undefined,
-	ownEntryPeek: null,
+	userLeaderboard: null,
 	teamLeaderboard: [
 		teamEntry({
 			entryId: 1,
@@ -72,26 +78,25 @@ const teamLeaderboardData = {
 	season: 9,
 };
 
-function renderPage(loaderData: unknown) {
+async function renderPage(leaderboard: Record<string, unknown>) {
+	mocks.leaderboard = leaderboard;
+
+	const screen = await render(() => <LeaderboardsPage />, {
+		history: "browser",
+		user: mocks.user as LoggedInUser | undefined,
+		wrapper: (props) => <Loading>{props.children}</Loading>,
+	});
 	// the app's flex body would otherwise size the render container to its
 	// content, laying the page out too narrow for its elements to be clickable
-	const container = document.body.appendChild(document.createElement("div"));
-	container.style.width = "100%";
+	screen.container.style.width = "100%";
 
-	const router = createBrowserRouter([
-		{
-			path: "*",
-			element: <LeaderboardsPage />,
-			loader: () => loaderData,
-		},
-	]);
-
-	return render(<RouterProvider router={router} />, { container });
+	return screen;
 }
 
 afterEach(() => {
 	window.history.replaceState(null, "", window.location.pathname);
 	mocks.user = undefined;
+	mocks.ownLeaderboardEntry.mockClear();
 });
 
 const showLeaderboard = (
@@ -135,6 +140,30 @@ describe("LeaderboardsPage", () => {
 
 		await expect.poll(() => currentSearchParams().get("type")).toBe("TEAM");
 		expect(currentSearchParams().get("season")).toBe("9");
+	});
+
+	test("shows a tab as picked while its leaderboard is loading", async () => {
+		showLeaderboard({ type: "USER", season: 9 });
+
+		const screen = await renderPage(userLeaderboardData);
+		const teamsTab = screen.getByRole("tab", { name: "Teams" });
+		await expect.element(teamsTab).toBeVisible();
+		mocks.leaderboard = new Promise(() => {});
+		await teamsTab.click();
+
+		await expect.element(teamsTab).toHaveAttribute("aria-selected", "true");
+	});
+
+	test("reads the viewer's own entry only for the leaderboard of all players", async () => {
+		showLeaderboard({ type: "USER", season: 9 });
+
+		const screen = await renderPage(userLeaderboardData);
+		await screen.getByText("Shooters").click();
+		await expect
+			.poll(() => currentSearchParams().get("type"))
+			.toBe("USER-SHOOTERS");
+
+		expect(mocks.ownLeaderboardEntry.mock.calls).toEqual([[9]]);
 	});
 
 	test("switches the team leaderboard to all rosters from the scope chips", async () => {

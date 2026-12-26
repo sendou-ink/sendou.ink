@@ -2,7 +2,6 @@ import { expect, type Page } from "@playwright/test";
 import { navigate, waitForNavigationRendered } from "../../helpers/playwright";
 import { NotificationsPage } from "../notifications/notifications-page";
 
-/** The notification bell of the layout, and the popover it opens. */
 export class NotificationPopover {
 	private readonly page: Page;
 	readonly locators;

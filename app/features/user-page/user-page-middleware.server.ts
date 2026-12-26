@@ -1,15 +1,19 @@
-import type { MiddlewareFunction } from "react-router";
-import { notFoundIfNullish } from "~/utils/remix.server";
+import { type PageMiddleware, redirect } from "~/utils/http";
 import * as UserRepository from "./UserRepository.server";
-import { userPageAsyncLocalStorage } from "./user-page-context.server";
+import { userPageRedirectPath } from "./user-page-urls";
 
-export const userPageMiddleware: MiddlewareFunction<Response> = async (
-	{ params },
+/** Redirects a document request of a user page to the user's preferred URL before it renders, as the `userPageRedirect` query does a client navigation. */
+export const userPageRedirectMiddleware: PageMiddleware = async (
+	{ request },
 	next,
+	{ params },
 ) => {
-	const user = notFoundIfNullish(
-		await UserRepository.findPageUserByIdentifier(params.identifier!),
+	const user = await UserRepository.findPageUserByIdentifier(
+		params.identifier!,
 	);
+	const redirectPath = user
+		? userPageRedirectPath(new URL(request.url), user)
+		: null;
 
-	return userPageAsyncLocalStorage.run({ user }, () => next());
+	return redirectPath ? redirect(redirectPath) : next();
 };

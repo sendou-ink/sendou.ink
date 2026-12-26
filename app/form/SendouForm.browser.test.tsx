@@ -1,14 +1,12 @@
-import { type ComponentProps, Profiler } from "react";
-import {
-	createBrowserRouter,
-	createMemoryRouter,
-	RouterProvider,
-	useLocation,
-} from "react-router";
+import { createEffect, createSignal, flush } from "solid-js";
 import * as v from "valibot";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import { render } from "vitest-browser-react";
+import { SendouToastRegion, toastQueue } from "~/components/elements/Toast";
+import * as SearchParams from "~/modules/search-params/search-params";
+import { SP } from "~/modules/search-params/search-params";
+import { render } from "~/utils/test-render";
+import { CALENDAR_VENUE_SEARCH_ROUTE } from "~/utils/urls";
 import { FormField } from "./FormField";
 import {
 	addressSearchOptional,
@@ -38,15 +36,19 @@ import {
 	weaponPool,
 	weaponSelect,
 } from "./fields";
+import { TimeRangeFormField } from "./fields/TimeRangeFormField";
+import type { FormMutation } from "./mutation.server";
 import { FormStep, SendouForm, useFormFieldContext } from "./SendouForm";
 import type {
 	ArrayItemRenderContext,
 	FormObjectSchema,
 	FormTimeZone,
 } from "./types";
+import { UnsavedChangesGuard } from "./UnsavedChangesGuard";
 
-let mockFetcherData: unknown;
-const mockFetcherSubmit = vi.fn();
+let submitAnswer: unknown;
+const submitMutation = vi.fn(async () => submitAnswer);
+let venueSearchAnswer: unknown;
 
 /** `fieldset` registers its metadata onto the object it is handed, so anything nested needs a fresh one. */
 const singleTextField = () =>
@@ -55,6 +57,13 @@ const singleTextField = () =>
 	});
 
 const SINGLE_TEXT_FIELD = singleTextField();
+
+const ERROR_TOAST_ANSWER = {
+	toast: { message: "Not today", variant: "error" },
+};
+const SUCCESS_TOAST_ANSWER = {
+	toast: { message: "Saved it", variant: "success" },
+};
 
 const NESTED_FIELDSET = v.object({
 	member: fieldset({
@@ -104,21 +113,6 @@ const TIME_RANGE = v.object({
 	times: timeRangeOptional({}),
 });
 
-vi.mock("react-router", async () => {
-	const actual = await vi.importActual("react-router");
-	return {
-		...actual,
-		useFetcher: () => ({
-			get data() {
-				return mockFetcherData;
-			},
-			state: "idle",
-			submit: mockFetcherSubmit,
-			load: vi.fn(),
-		}),
-	};
-});
-
 function renderForm(
 	schema: FormObjectSchema,
 	options?: {
@@ -128,38 +122,33 @@ function renderForm(
 		mode?: "autoSubmit";
 	},
 ) {
-	const props: ComponentProps<typeof SendouForm<v.ObjectEntries>> = {
-		schema,
-		defaultValues: options?.defaultValues,
-		title: options?.title,
-		submitButtonText: options?.submitButtonText,
-		mode: options?.mode,
-		children: (
-			<>
-				{Object.keys(schema.entries).map((name) => (
-					<FormField key={name} name={name} />
-				))}
-			</>
-		),
-	};
+	return render(() => (
+		<SendouForm
+			schema={schema}
+			mutation={formMutation<Record<string, unknown>>(submitMutation)}
+			defaultValues={options?.defaultValues}
+			title={options?.title}
+			submitButtonText={options?.submitButtonText}
+			mode={options?.mode}
+		>
+			{Object.keys(schema.entries).map((name) => (
+				<FormField name={name} />
+			))}
+		</SendouForm>
+	));
+}
 
-	const router = createMemoryRouter(
-		[
-			{
-				path: "/",
-				element: <SendouForm {...props} />,
-			},
-		],
-		{ initialEntries: ["/"] },
-	);
-
-	return render(<RouterProvider router={router} />);
+/** Stands in for a mutation defined with `defineFormMutation`. */
+function formMutation<Values = { name: string }>(
+	answer: () => Promise<unknown>,
+) {
+	return answer as unknown as FormMutation<Values>;
 }
 
 describe("SendouForm", () => {
 	beforeEach(() => {
-		mockFetcherData = undefined;
-		mockFetcherSubmit.mockClear();
+		submitAnswer = undefined;
+		submitMutation.mockClear();
 	});
 
 	describe("basic form rendering", () => {
@@ -187,6 +176,12 @@ describe("SendouForm", () => {
 			await expect
 				.element(screen.getByRole("button", { name: "Save Changes" }))
 				.toBeVisible();
+		});
+
+		test("keeps the browser from restoring values the form does not hold after a reload", async () => {
+			const screen = await renderForm(SINGLE_TEXT_FIELD);
+
+			expect(screen.container.querySelector("form")?.autocomplete).toBe("off");
 		});
 
 		test("hides submit button in autoSubmit mode", async () => {
@@ -254,6 +249,20 @@ describe("SendouForm", () => {
 			expect(errorElement).toBeNull();
 		});
 
+		test("clears the error of a blurred field as soon as its value is valid", async () => {
+			const screen = await renderForm(SINGLE_TEXT_FIELD);
+			const input = screen.getByLabelText("Name");
+			const error = screen.getByText("This field is required");
+
+			await userEvent.click(input.element());
+			await userEvent.tab();
+			await expect.element(error).toBeVisible();
+			await userEvent.type(input.element(), "V");
+
+			await expect.element(error).not.toBeInTheDocument();
+			await expect.element(input).toHaveFocus();
+		});
+
 		test("optional text field does not show error when empty", async () => {
 			const schema = v.object({
 				bio: textFieldOptional({ label: "labels.bio", maxLength: 500 }),
@@ -304,6 +313,62 @@ describe("SendouForm", () => {
 		});
 	});
 
+	describe("date and time inputs whose error clears", () => {
+		test("datetime keeps the date typed after a required error", async () => {
+			const screen = await renderForm(DATETIME);
+			const input = screen.getByLabelText("Start time");
+			const blur = () => (input.element() as HTMLInputElement).blur();
+
+			await input.click();
+			blur();
+			await expect
+				.element(screen.getByText("This field is required"))
+				.toBeVisible();
+
+			await input.fill("2027-02-15T10:30");
+			blur();
+
+			await expect
+				.element(screen.getByText("This field is required"))
+				.not.toBeInTheDocument();
+			await expect.element(input).toHaveValue("2027-02-15T10:30");
+		});
+
+		test("time range keeps its times as the error comes and goes", async () => {
+			const [error, setError] = createSignal<string | undefined>();
+			const [value, setValue] = createSignal<{
+				start: string;
+				end: string;
+			} | null>({ start: "10:00", end: "12:00" });
+			const screen = await render(() => (
+				<TimeRangeFormField
+					name="times"
+					startLabel="labels.start"
+					endLabel="labels.end"
+					value={value()}
+					onChange={setValue}
+					error={error()}
+				/>
+			));
+			const start = screen.getByLabelText("Start");
+			const end = screen.getByLabelText("End");
+
+			setError("errors.required");
+			flush();
+			await expect.element(start).toHaveAttribute("aria-invalid", "true");
+			await expect.element(start).toHaveValue("10:00");
+			await expect.element(end).toHaveValue("12:00");
+
+			await start.fill("11:15");
+			setError(undefined);
+			flush();
+			await expect.element(start).not.toHaveAttribute("aria-invalid", "true");
+			await expect.element(start).toHaveValue("11:15");
+			await expect.element(end).toHaveValue("12:00");
+			expect(value()).toEqual({ start: "11:15", end: "12:00" });
+		});
+	});
+
 	describe("datetime field with a time zone", () => {
 		// 10:00 in Chicago, whatever zone the test browser runs in
 		const CHICAGO_TEN_AM = new Date("2026-11-20T16:00:00.000Z");
@@ -328,31 +393,22 @@ describe("SendouForm", () => {
 			{ withOnApply = true }: { withOnApply?: boolean } = {},
 		) => {
 			const onApply = vi.fn();
-			const router = createMemoryRouter(
-				[
-					{
-						path: "/",
-						element: (
-							<SendouForm
-								schema={zonedSchema()}
-								defaultValues={{
-									zone: "America/Chicago",
-									startTime: CHICAGO_TEN_AM,
-									brackets: [{ startTime: CHICAGO_TEN_AM }],
-								}}
-								timeZone={timeZone}
-								onApply={withOnApply ? onApply : undefined}
-							>
-								<FormField name="zone" />
-								<FormField name="startTime" />
-							</SendouForm>
-						),
-					},
-				],
-				{ initialEntries: ["/"] },
-			);
-
-			const screen = await render(<RouterProvider router={router} />);
+			const screen = await render(() => (
+				<SendouForm
+					schema={zonedSchema()}
+					defaultValues={{
+						zone: "America/Chicago",
+						startTime: CHICAGO_TEN_AM,
+						brackets: [{ startTime: CHICAGO_TEN_AM }],
+					}}
+					timeZone={timeZone}
+					mutation={submitMutation as never}
+					onApply={withOnApply ? onApply : undefined}
+				>
+					<FormField name="zone" />
+					<FormField name="startTime" />
+				</SendouForm>
+			));
 			return { screen, onApply };
 		};
 
@@ -383,13 +439,13 @@ describe("SendouForm", () => {
 
 			await screen.getByRole("button", { name: "Submit" }).click();
 
-			const submitted = mockFetcherSubmit.mock.calls[0][0];
-			expect(submitted.startTime.toISOString()).toBe(
-				CHICAGO_TEN_AM.toISOString(),
-			);
-			expect(submitted.brackets[0].startTime.toISOString()).toBe(
-				CHICAGO_TEN_AM.toISOString(),
-			);
+			expect(submitMutation).toHaveBeenCalledWith({
+				zone: "America/Chicago",
+				startTime: CHICAGO_TEN_AM.toISOString(),
+				brackets: [
+					expect.objectContaining({ startTime: CHICAGO_TEN_AM.toISOString() }),
+				],
+			});
 		});
 
 		test("keeps a venue time that falls in the browser's spring-forward hour", async () => {
@@ -650,6 +706,36 @@ describe("SendouForm", () => {
 
 			await expect.element(screen.getByRole("switch")).toBeChecked();
 		});
+
+		test("follows every click while an auto submit waits for its answer", async () => {
+			const { promise: answer, resolve } = Promise.withResolvers<void>();
+			const mutation = vi.fn((..._args: unknown[]) => answer);
+			const screen = await render(() => (
+				<SendouForm
+					schema={TOGGLE}
+					mutation={formMutation<{ noScreen?: boolean }>(mutation)}
+					mode="autoSubmit"
+				>
+					<FormField name="noScreen" />
+				</SendouForm>
+			));
+			const switchElement = screen.getByRole("switch");
+			const label = screen
+				.getByText("[Accessibility] Avoid Splattercolor Screen")
+				.element();
+
+			await userEvent.click(label);
+			await expect.element(switchElement).toBeChecked();
+
+			await userEvent.click(label);
+			await expect.element(switchElement).not.toBeChecked();
+
+			resolve();
+			expect(mutation.mock.calls).toEqual([
+				[{ noScreen: true }],
+				[{ noScreen: false }],
+			]);
+		});
 	});
 
 	describe("radio group field", () => {
@@ -886,27 +972,17 @@ describe("SendouForm", () => {
 				}),
 			});
 
-			const router = createMemoryRouter(
-				[
-					{
-						path: "/",
-						element: (
-							<SendouForm schema={schema}>
-								<FormField
-									name="threshold"
-									options={["3", "4", "5"].map((value) => ({
-										value,
-										label: value,
-									}))}
-								/>
-							</SendouForm>
-						),
-					},
-				],
-				{ initialEntries: ["/"] },
-			);
-
-			const screen = await render(<RouterProvider router={router} />);
+			const screen = await render(() => (
+				<SendouForm schema={schema}>
+					<FormField
+						name="threshold"
+						options={["3", "4", "5"].map((value) => ({
+							value,
+							label: value,
+						}))}
+					/>
+				</SendouForm>
+			));
 
 			await expect
 				.element(screen.getByLabelText("Wins needed to advance"))
@@ -916,13 +992,14 @@ describe("SendouForm", () => {
 
 	describe("server error fallback", () => {
 		test("shows fallback error when server returns error for field without DOM element", async () => {
-			mockFetcherData = {
+			submitAnswer = {
 				fieldErrors: { hiddenField: "forms:errors.required" },
 			};
 
 			const screen = await renderForm(SINGLE_TEXT_FIELD, {
 				defaultValues: { name: "Test" },
 			});
+			await screen.getByRole("button", { name: "Submit" }).click();
 
 			await expect
 				.element(screen.getByText("This field is required (hiddenField)"))
@@ -930,26 +1007,32 @@ describe("SendouForm", () => {
 		});
 
 		test("does not show fallback error when server error has corresponding DOM element", async () => {
-			mockFetcherData = {
+			submitAnswer = {
 				fieldErrors: { name: "forms:errors.required" },
 			};
 
 			const screen = await renderForm(SINGLE_TEXT_FIELD, {
 				defaultValues: { name: "Test" },
 			});
+			await screen.getByRole("button", { name: "Submit" }).click();
 
-			const fallbackError = screen.getByTestId("fallback-form-error");
-			await expect.element(fallbackError).not.toBeInTheDocument();
+			await expect
+				.element(screen.getByText("This field is required"))
+				.toBeVisible();
+			await expect
+				.element(screen.getByTestId("fallback-form-error"))
+				.not.toBeInTheDocument();
 		});
 
 		test("does not show fallback error for an error of an array as a whole", async () => {
-			mockFetcherData = {
+			submitAnswer = {
 				fieldErrors: { members: "forms:errors.required" },
 			};
 
 			const screen = await renderForm(FIELDSET_ARRAY, {
 				defaultValues: { members: [{ name: "Alice" }] },
 			});
+			await screen.getByRole("button", { name: "Submit" }).click();
 
 			await expect
 				.element(screen.getByText("This field is required"))
@@ -960,37 +1043,144 @@ describe("SendouForm", () => {
 		});
 	});
 
-	describe("error toast redirect", () => {
-		test("keeps what the user typed", async () => {
-			const router = createMemoryRouter(
-				[
-					{
-						path: "/",
-						element: (
-							<>
-								<RenderedSearch />
-								<SendouForm schema={SINGLE_TEXT_FIELD}>
-									<FormField name="name" />
-								</SendouForm>
-							</>
-						),
-					},
-				],
-				{ initialEntries: ["/?tab=info"] },
-			);
-			const screen = await render(<RouterProvider router={router} />);
+	describe("toast answers", () => {
+		const renderToastForm = async (
+			answer: unknown,
+			props?: { resetOnSuccess?: boolean },
+		) => {
+			const mutation = vi.fn(async () => answer);
+			const screen = await render(() => (
+				<>
+					<SendouForm
+						schema={SINGLE_TEXT_FIELD}
+						mutation={formMutation(mutation)}
+						resetOnSuccess={props?.resetOnSuccess}
+					>
+						<FormField name="name" />
+					</SendouForm>
+					<SendouToastRegion />
+				</>
+			));
 			await userEvent.type(screen.getByLabelText("Name").element(), "Typed");
+			await screen.getByRole("button", { name: "Submit" }).click();
 
-			await router.navigate("/?tab=info&__error=Failed");
-			await expect
-				.element(screen.getByTestId("rendered-search"))
-				.toHaveTextContent("__error");
-			await router.navigate("/?tab=info", { replace: true });
-			await expect
-				.element(screen.getByTestId("rendered-search"))
-				.toHaveTextContent(/^\?tab=info$/);
+			return screen;
+		};
 
+		afterEach(() => {
+			for (const { key } of toastQueue.getSnapshot()) toastQueue.close(key);
+		});
+
+		test("an error toast is shown, keeping what the user typed", async () => {
+			const screen = await renderToastForm(ERROR_TOAST_ANSWER, {
+				resetOnSuccess: true,
+			});
+
+			await expect.element(screen.getByText("Not today")).toBeVisible();
 			await expect.element(screen.getByLabelText("Name")).toHaveValue("Typed");
+		});
+
+		test("a success toast is shown, the form keeping its values", async () => {
+			const screen = await renderToastForm(SUCCESS_TOAST_ANSWER);
+
+			await expect.element(screen.getByText("Saved it")).toBeVisible();
+			await expect.element(screen.getByLabelText("Name")).toHaveValue("Typed");
+		});
+
+		test("resetOnSuccess empties the form", async () => {
+			const screen = await renderToastForm(SUCCESS_TOAST_ANSWER, {
+				resetOnSuccess: true,
+			});
+
+			await expect.element(screen.getByLabelText("Name")).toHaveValue("");
+		});
+	});
+
+	describe("onSuccess with a mutation", () => {
+		const renderMutationForm = (
+			answer: () => Promise<unknown>,
+			onSuccess: () => void,
+		) =>
+			render(() => (
+				<SendouForm
+					schema={SINGLE_TEXT_FIELD}
+					mutation={formMutation(answer)}
+					defaultValues={{ name: "Test" }}
+					onSuccess={onSuccess}
+				>
+					<FormField name="name" />
+				</SendouForm>
+			));
+
+		test.each([
+			// what `reload()` and `redirect()` resolve to
+			{ why: "an answer without a value", answer: undefined },
+			{ why: "an answer with a value", answer: { id: 1 } },
+			{ why: "a success toast", answer: SUCCESS_TOAST_ANSWER },
+		])("is called after $why", async ({ answer }) => {
+			const onSuccess = vi.fn();
+			const screen = await renderMutationForm(async () => answer, onSuccess);
+
+			await screen.getByRole("button", { name: "Submit" }).click();
+
+			await expect.poll(() => onSuccess.mock.calls.length).toBe(1);
+		});
+
+		test("may read reactive state", async () => {
+			const [count, setCount] = createSignal(1);
+			const seen: number[] = [];
+			const screen = await renderMutationForm(
+				async () => undefined,
+				() => {
+					seen.push(count());
+					setCount((current) => current + 1);
+				},
+			);
+
+			await screen.getByRole("button", { name: "Submit" }).click();
+
+			await expect.poll(() => seen).toEqual([1]);
+			expect(count()).toBe(2);
+		});
+
+		test.each([
+			{
+				why: "field errors",
+				answer: async () => ({
+					fieldErrors: { name: "forms:errors.required" },
+				}),
+			},
+			{ why: "an error toast", answer: async () => ERROR_TOAST_ANSWER },
+			{
+				why: "a failed call",
+				answer: () => Promise.reject(new Error("Unreachable")),
+			},
+		])("is not called after $why", async ({ answer }) => {
+			const onSuccess = vi.fn();
+			const mutation = vi.fn(answer);
+			const screen = await renderMutationForm(mutation, onSuccess);
+			const submitButton = screen.getByRole("button", { name: "Submit" });
+
+			await submitButton.click();
+			await expect.poll(() => mutation.mock.calls.length).toBe(1);
+			await expect.element(submitButton).toBeEnabled();
+			await new Promise((resolve) => setTimeout(resolve, 50));
+
+			expect(onSuccess).not.toHaveBeenCalled();
+		});
+
+		test("focuses the first field the mutation answered an error for", async () => {
+			const screen = await renderMutationForm(
+				async () => ({ fieldErrors: { name: "forms:errors.required" } }),
+				() => {},
+			);
+
+			await screen.getByRole("button", { name: "Submit" }).click();
+
+			await expect
+				.element(screen.getByText("This field is required"))
+				.toBeVisible();
+			await expect.element(screen.getByLabelText("Name")).toHaveFocus();
 		});
 	});
 
@@ -1028,28 +1218,18 @@ describe("SendouForm", () => {
 	});
 
 	describe("onApply callback", () => {
-		test("calls onApply with form values instead of fetcher.submit", async () => {
+		test("calls onApply with the form values instead of the mutation", async () => {
 			const onApply = vi.fn();
 
-			const router = createMemoryRouter(
-				[
-					{
-						path: "/",
-						element: (
-							<SendouForm
-								schema={SINGLE_TEXT_FIELD}
-								defaultValues={{ name: "Test Value" }}
-								onApply={onApply}
-							>
-								<FormField name="name" />
-							</SendouForm>
-						),
-					},
-				],
-				{ initialEntries: ["/"] },
-			);
-
-			const screen = await render(<RouterProvider router={router} />);
+			const screen = await render(() => (
+				<SendouForm
+					schema={SINGLE_TEXT_FIELD}
+					defaultValues={{ name: "Test Value" }}
+					onApply={onApply}
+				>
+					<FormField name="name" />
+				</SendouForm>
+			));
 			await screen.getByRole("button", { name: "Submit" }).click();
 
 			expect(onApply).toHaveBeenCalledWith({ name: "Test Value" });
@@ -1058,21 +1238,11 @@ describe("SendouForm", () => {
 		test("does not call onApply when validation fails", async () => {
 			const onApply = vi.fn();
 
-			const router = createMemoryRouter(
-				[
-					{
-						path: "/",
-						element: (
-							<SendouForm schema={SINGLE_TEXT_FIELD} onApply={onApply}>
-								<FormField name="name" />
-							</SendouForm>
-						),
-					},
-				],
-				{ initialEntries: ["/"] },
-			);
-
-			const screen = await render(<RouterProvider router={router} />);
+			const screen = await render(() => (
+				<SendouForm schema={SINGLE_TEXT_FIELD} onApply={onApply}>
+					<FormField name="name" />
+				</SendouForm>
+			));
 			await screen.getByRole("button", { name: "Submit" }).click();
 
 			expect(onApply).not.toHaveBeenCalled();
@@ -1089,27 +1259,17 @@ describe("SendouForm", () => {
 		});
 
 		const renderClientForm = (saveAttempted?: boolean) => {
-			const router = createMemoryRouter(
-				[
-					{
-						path: "/",
-						element: (
-							<SendouForm
-								schema={TWO_TEXT_FIELDS}
-								mode="client"
-								onApply={vi.fn()}
-								saveAttempted={saveAttempted}
-							>
-								<FormField name="name" />
-								<FormField name="bio" />
-							</SendouForm>
-						),
-					},
-				],
-				{ initialEntries: ["/"] },
-			);
-
-			return render(<RouterProvider router={router} />);
+			return render(() => (
+				<SendouForm
+					schema={TWO_TEXT_FIELDS}
+					mode="client"
+					onApply={vi.fn()}
+					saveAttempted={saveAttempted}
+				>
+					<FormField name="name" />
+					<FormField name="bio" />
+				</SendouForm>
+			));
 		};
 
 		test("shows no errors on mount", async () => {
@@ -1161,6 +1321,19 @@ describe("SendouForm", () => {
 	});
 
 	describe("address search field", () => {
+		beforeEach(() => {
+			const realFetch = window.fetch;
+			const fetchSpy = vi
+				.spyOn(window, "fetch")
+				.mockImplementation((input, init) =>
+					String(input).startsWith(CALENDAR_VENUE_SEARCH_ROUTE)
+						? Promise.resolve(Response.json(venueSearchAnswer ?? null))
+						: realFetch(input, init),
+				);
+
+			return () => fetchSpy.mockRestore();
+		});
+
 		const ADDRESS_SEARCH = v.object({
 			venue: addressSearchOptional({ label: "labels.venueAddress" }),
 		});
@@ -1168,7 +1341,7 @@ describe("SendouForm", () => {
 			"550 10th Street, 94607 Oakland, California, United States";
 
 		test("shows the picked place's address in the trigger, not its name", async () => {
-			mockFetcherData = {
+			venueSearchAnswer = {
 				query: "oakland",
 				results: [
 					{
@@ -1215,31 +1388,22 @@ describe("SendouForm", () => {
 			defaultValues?: Record<string, unknown>,
 		) => {
 			const onApply = vi.fn();
-			const router = createMemoryRouter(
-				[
-					{
-						path: "/",
-						element: (
-							<SendouForm
-								schema={ADDRESS_SEARCH}
-								defaultValues={defaultValues}
-								onApply={onApply}
-							>
-								<FormField name="venue" />
-							</SendouForm>
-						),
-					},
-				],
-				{ initialEntries: ["/"] },
-			);
-			const screen = await render(<RouterProvider router={router} />);
+			const screen = await render(() => (
+				<SendouForm
+					schema={ADDRESS_SEARCH}
+					defaultValues={defaultValues}
+					onApply={onApply}
+				>
+					<FormField name="venue" />
+				</SendouForm>
+			));
 
 			return { screen, onApply };
 		};
 
 		test("shows results for a query cut to the longest one searched", async () => {
 			const longQuery = "oakland ".repeat(40).trim();
-			mockFetcherData = {
+			venueSearchAnswer = {
 				query: longQuery.slice(0, 200),
 				results: [
 					{
@@ -1286,12 +1450,19 @@ describe("SendouForm", () => {
 		});
 
 		test("ties the address's error to the address input entered by hand", async () => {
-			mockFetcherData = {
-				fieldErrors: { venue: "forms:errors.required" },
-			};
-			const { screen } = await renderAddressForm();
+			submitAnswer = { fieldErrors: { venue: "forms:errors.required" } };
+			const screen = await render(() => (
+				<SendouForm
+					schema={ADDRESS_SEARCH}
+					mutation={submitMutation as never}
+					defaultValues={{ venue: OAKLAND_VALUE }}
+				>
+					<FormField name="venue" />
+				</SendouForm>
+			));
 
 			await userEvent.click(screen.getByTestId("address-entry-mode-button"));
+			await screen.getByRole("button", { name: "Submit" }).click();
 
 			const address = screen.getByLabelText("Venue address");
 			await expect
@@ -1322,7 +1493,11 @@ describe("SendouForm", () => {
 		});
 
 		test("tells when the search is unavailable", async () => {
-			mockFetcherData = { query: "oakland", results: [], isUnavailable: true };
+			venueSearchAnswer = {
+				query: "oakland",
+				results: [],
+				isUnavailable: true,
+			};
 			const screen = await renderForm(ADDRESS_SEARCH);
 
 			await userEvent.click(screen.getByLabelText("Venue address"));
@@ -1572,7 +1747,6 @@ describe("SendouForm", () => {
 			expect((moveUpButtons[0] as HTMLButtonElement).disabled).toBe(true);
 			expect((moveDownButtons[1] as HTMLButtonElement).disabled).toBe(true);
 
-			// move the first item down past the second
 			await userEvent.click(moveDownButtons[0]);
 
 			const inputs = screen.container.querySelectorAll('input[type="text"]');
@@ -1618,13 +1792,11 @@ describe("SendouForm", () => {
 			const removeButtonEls = () =>
 				screen.container.querySelectorAll('button[aria-label="Remove item"]');
 
-			// Single starter row: remove button present but hidden.
 			expect(removeButtonEls().length).toBe(1);
 			expect(removeButtonEls()[0].classList.contains("invisible")).toBe(true);
 
 			await screen.getByRole("button", { name: "Add" }).click();
 
-			// Two rows now, both with visible remove buttons.
 			await expect.element(screen.getByText("#2")).toBeVisible();
 			expect(removeButtonEls().length).toBe(2);
 			for (const button of removeButtonEls()) {
@@ -1674,21 +1846,11 @@ describe("SendouForm", () => {
 				}),
 			});
 
-			const router = createMemoryRouter(
-				[
-					{
-						path: "/",
-						element: (
-							<SendouForm schema={schema} onApply={onApply}>
-								<FormField name="staff" />
-							</SendouForm>
-						),
-					},
-				],
-				{ initialEntries: ["/"] },
-			);
-
-			const screen = await render(<RouterProvider router={router} />);
+			const screen = await render(() => (
+				<SendouForm schema={schema} onApply={onApply}>
+					<FormField name="staff" />
+				</SendouForm>
+			));
 
 			await userEvent.type(screen.getByLabelText("Name").element(), "Alice");
 			await screen.getByRole("button", { name: "Submit" }).click();
@@ -1805,50 +1967,39 @@ describe("SendouForm", () => {
 			defaultValues?: Record<string, unknown>;
 			onApply?: (values: Record<string, unknown>) => void;
 		}) {
-			const router = createMemoryRouter(
-				[
-					{
-						path: "/",
-						element: (
-							<SendouForm
-								schema={memberSchema()}
-								defaultValues={options?.defaultValues}
-								onApply={options?.onApply}
-							>
-								<FormField name="members">
-									{(ctx: ArrayItemRenderContext) => (
-										<div>
-											<div data-testid={`member-${ctx.index}`}>
-												{ctx.values.name as string} /{" "}
-												{ctx.values.role as string}
-											</div>
-											<button
-												type="button"
-												onClick={() =>
-													ctx.setItemField(
-														"name",
-														`${ctx.values.name as string} edited`,
-													)
-												}
-											>
-												Edit member {ctx.index + 1}
-											</button>
-											{ctx.canRemove ? (
-												<button type="button" onClick={() => ctx.remove()}>
-													Remove member {ctx.index + 1}
-												</button>
-											) : null}
-										</div>
-									)}
-								</FormField>
-							</SendouForm>
-						),
-					},
-				],
-				{ initialEntries: ["/"] },
-			);
-
-			return render(<RouterProvider router={router} />);
+			return render(() => (
+				<SendouForm
+					schema={memberSchema()}
+					defaultValues={options?.defaultValues}
+					onApply={options?.onApply}
+				>
+					<FormField name="members">
+						{(ctx: ArrayItemRenderContext) => (
+							<div>
+								<div data-testid={`member-${ctx.index}`}>
+									{ctx.values.name as string} / {ctx.values.role as string}
+								</div>
+								<button
+									type="button"
+									onClick={() =>
+										ctx.setItemField(
+											"name",
+											`${ctx.values.name as string} edited`,
+										)
+									}
+								>
+									Edit member {ctx.index + 1}
+								</button>
+								{ctx.canRemove ? (
+									<button type="button" onClick={() => ctx.remove()}>
+										Remove member {ctx.index + 1}
+									</button>
+								) : null}
+							</div>
+						)}
+					</FormField>
+				</SendouForm>
+			));
 		}
 
 		const memberTestIds = (screen: Awaited<ReturnType<typeof render>>) =>
@@ -2000,31 +2151,21 @@ describe("SendouForm", () => {
 			const onApply = vi.fn();
 			const schema = memberSchema();
 
-			const router = createMemoryRouter(
-				[
-					{
-						path: "/",
-						element: (
-							<SendouForm
-								schema={schema}
-								defaultValues={{
-									members: [{ name: "Alice", role: "ORGANIZER" }],
-								}}
-								onApply={onApply}
-							>
-								<FormField name="members">
-									{(ctx: ArrayItemRenderContext) => (
-										<FormField name={`${ctx.itemName}.name`} />
-									)}
-								</FormField>
-							</SendouForm>
-						),
-					},
-				],
-				{ initialEntries: ["/"] },
-			);
-
-			const screen = await render(<RouterProvider router={router} />);
+			const screen = await render(() => (
+				<SendouForm
+					schema={schema}
+					defaultValues={{
+						members: [{ name: "Alice", role: "ORGANIZER" }],
+					}}
+					onApply={onApply}
+				>
+					<FormField name="members">
+						{(ctx: ArrayItemRenderContext) => (
+							<FormField name={`${ctx.itemName}.name`} />
+						)}
+					</FormField>
+				</SendouForm>
+			));
 			const input = screen.getByLabelText("Name");
 
 			await expect.element(input).toHaveValue("Alice");
@@ -2046,7 +2187,12 @@ describe("SendouForm", () => {
 
 			function ValueCapture() {
 				const ctx = useFormFieldContext();
-				latestValues = ctx.values;
+				createEffect(
+					() => ctx.values(),
+					(values) => {
+						latestValues = values;
+					},
+				);
 				return null;
 			}
 
@@ -2079,22 +2225,12 @@ describe("SendouForm", () => {
 				],
 			};
 
-			const router = createMemoryRouter(
-				[
-					{
-						path: "/",
-						element: (
-							<SendouForm schema={schema} defaultValues={defaultValues}>
-								<FormField name="members" />
-								<ValueCapture />
-							</SendouForm>
-						),
-					},
-				],
-				{ initialEntries: ["/"] },
-			);
-
-			const screen = await render(<RouterProvider router={router} />);
+			const screen = await render(() => (
+				<SendouForm schema={schema} defaultValues={defaultValues}>
+					<FormField name="members" />
+					<ValueCapture />
+				</SendouForm>
+			));
 
 			const removeButtons = screen.container.querySelectorAll(
 				'button[aria-label="Remove item"]',
@@ -2126,40 +2262,102 @@ describe("SendouForm", () => {
 				bio: textFieldOptional({ label: "labels.bio", maxLength: 100 }),
 			});
 
-			const profilerRenders: Record<string, number> = {};
-			const onRender = (id: string) => {
-				profilerRenders[id] = (profilerRenders[id] ?? 0) + 1;
-			};
-
-			const form = (
+			// Solid has no re-renders to count: count the writes to each input's value and the DOM changes around it
+			const screen = await render(() => (
 				<SendouForm schema={schema} defaultValues={{}}>
 					{({ FormField: TypedFormField }) => (
 						<>
-							<Profiler id="name" onRender={onRender}>
+							<div data-testid="name-field">
 								<TypedFormField name="name" />
-							</Profiler>
-							<Profiler id="bio" onRender={onRender}>
+							</div>
+							<div data-testid="bio-field">
 								<TypedFormField name="bio" />
-							</Profiler>
+							</div>
 						</>
 					)}
 				</SendouForm>
+			));
+
+			const nameInput = screen
+				.getByLabelText("Name")
+				.element() as HTMLInputElement;
+			const bioInput = screen
+				.getByLabelText("Bio")
+				.element() as HTMLInputElement;
+			const nameWrites = countValueWrites(nameInput);
+			const bioWrites = countValueWrites(bioInput);
+			const bioMutations: MutationRecord[] = [];
+			const observer = new MutationObserver((records) =>
+				bioMutations.push(...records),
 			);
-
-			const router = createMemoryRouter([{ path: "/", element: form }], {
-				initialEntries: ["/"],
+			observer.observe(screen.getByTestId("bio-field").element(), {
+				subtree: true,
+				childList: true,
+				attributes: true,
+				characterData: true,
 			});
-			const screen = await render(<RouterProvider router={router} />);
 
-			const baselineName = profilerRenders.name ?? 0;
-			const baselineBio = profilerRenders.bio ?? 0;
-			await userEvent.type(screen.getByLabelText("Name").element(), "hello");
+			await userEvent.type(nameInput, "hello");
+			bioMutations.push(...observer.takeRecords());
+			observer.disconnect();
 
-			const nameRenders = (profilerRenders.name ?? 0) - baselineName;
-			const bioRenders = (profilerRenders.bio ?? 0) - baselineBio;
+			const nameRenders = nameWrites();
+			const bioRenders = bioWrites() + bioMutations.length;
 
 			expect(nameRenders).toBeGreaterThanOrEqual(5);
 			expect(bioRenders).toBe(0);
+		});
+	});
+
+	describe("search params around the form", () => {
+		const PAGE_SEARCH_PARAMS = SearchParams.define({
+			tab: SP.param(v.string(), { default: "" }),
+		});
+
+		async function renderFormBetweenTabs() {
+			const screen = await render(
+				() => (
+					<>
+						<UnsavedChangesGuard />
+						<a href="/?id=1&tab=theme">Theme tab</a>
+						<a href="/?id=2">Other item</a>
+						<SendouForm
+							schema={SINGLE_TEXT_FIELD}
+							pageSearchParams={PAGE_SEARCH_PARAMS}
+							mutation={formMutation(submitMutation)}
+						>
+							<FormField name="name" />
+						</SendouForm>
+					</>
+				),
+				{ path: "/?id=1" },
+			);
+			await userEvent.type(screen.getByLabelText("Name").element(), "Typed");
+
+			return screen;
+		}
+
+		test("a param of the page leaves what is typed as it is", async () => {
+			const screen = await renderFormBetweenTabs();
+			const input = screen.getByLabelText("Name").element();
+
+			await screen.getByRole("link", { name: "Theme tab" }).click();
+
+			await expect
+				.element(screen.getByText("Unsaved changes"))
+				.not.toBeInTheDocument();
+			expect(screen.getByLabelText("Name").element()).toBe(input);
+			await expect.element(screen.getByLabelText("Name")).toHaveValue("Typed");
+		});
+
+		test("another param asks first, then starts the form over", async () => {
+			const screen = await renderFormBetweenTabs();
+
+			await screen.getByRole("link", { name: "Other item" }).click();
+			await expect.element(screen.getByText("Unsaved changes")).toBeVisible();
+			await screen.getByTestId("discard-changes-button").click();
+
+			await expect.element(screen.getByLabelText("Name")).toHaveValue("");
 		});
 	});
 
@@ -2181,24 +2379,26 @@ describe("SendouForm", () => {
 				onApply?: (values: unknown) => void;
 			},
 		) {
-			const form = (
-				<SendouForm
-					schema={STEPS_SCHEMA}
-					steps={STEPS}
-					defaultValues={defaultValues}
-					submitOnEveryStep={options?.submitOnEveryStep}
-					onApply={options?.onApply}
-				>
-					<FormStep name="first">
-						<FormField name="name" />
-					</FormStep>
-					<FormStep name="second">
-						<FormField name="bio" />
-					</FormStep>
-				</SendouForm>
+			return render(
+				() => (
+					<SendouForm
+						schema={STEPS_SCHEMA}
+						steps={STEPS}
+						defaultValues={defaultValues}
+						mutation={submitMutation as never}
+						submitOnEveryStep={options?.submitOnEveryStep}
+						onApply={options?.onApply}
+					>
+						<FormStep name="first">
+							<FormField name="name" />
+						</FormStep>
+						<FormStep name="second">
+							<FormField name="bio" />
+						</FormStep>
+					</SendouForm>
+				),
+				{ history: "browser" },
 			);
-			const router = createBrowserRouter([{ path: "*", element: form }]);
-			return render(<RouterProvider router={router} />);
 		}
 
 		afterEach(() => {
@@ -2315,11 +2515,13 @@ describe("SendouForm", () => {
 		});
 
 		test("switches to the step of a field the server returned an error for", async () => {
-			mockFetcherData = { fieldErrors: { bio: "forms:errors.required" } };
+			submitAnswer = { fieldErrors: { name: "forms:errors.required" } };
 
 			const screen = await renderStepsForm({ name: "Test", bio: "Bio" });
+			await userEvent.click(screen.getByTestId("form-next-step-button"));
+			await userEvent.click(screen.getByRole("button", { name: "Submit" }));
 
-			await expect.element(screen.getByLabelText("Bio")).toBeVisible();
+			await expect.element(screen.getByLabelText("Name")).toBeVisible();
 			await expect
 				.element(screen.getByText("This field is required"))
 				.toBeVisible();
@@ -2544,6 +2746,22 @@ describe("SendouForm", () => {
 	});
 });
 
-function RenderedSearch() {
-	return <div data-testid="rendered-search">{useLocation().search}</div>;
+function countValueWrites(input: HTMLInputElement) {
+	const descriptor = Object.getOwnPropertyDescriptor(
+		HTMLInputElement.prototype,
+		"value",
+	)!;
+	let writes = 0;
+	Object.defineProperty(input, "value", {
+		configurable: true,
+		get() {
+			return descriptor.get!.call(this);
+		},
+		set(value: string) {
+			writes++;
+			descriptor.set!.call(this, value);
+		},
+	});
+
+	return () => writes;
 }

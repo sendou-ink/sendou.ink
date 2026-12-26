@@ -1,11 +1,11 @@
 import { describe, expect, test } from "vitest";
-import { render } from "vitest-browser-react";
+import { render } from "~/utils/test-render";
 import * as PlanMap from "../core/PlanMap";
 import { MapGallery } from "./MapGallery";
 
 describe("MapGallery", () => {
 	test("draws the maps of the mode picked, each at its own size, a Rainmaker map with its count before and after a checkpoint is broken", async () => {
-		const screen = await render(<MapGallery />);
+		const screen = await render(() => <MapGallery />);
 
 		await screen.getByText("RM", { exact: true }).click();
 

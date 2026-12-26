@@ -85,7 +85,6 @@ export function truncateEmbedValue(text: string) {
 	return `${escaped.slice(0, EMBED_FIELD_VALUE_MAX_LENGTH)}…`;
 }
 
-/** Markdown link to the user's profile page. */
 export function userPageLink(user: WebhookUser) {
 	return `[${escapeMarkdown(user.username)}](${SENDOU_INK_BASE_URL}${userPage(user)})`;
 }

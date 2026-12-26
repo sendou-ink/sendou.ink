@@ -1,6 +1,5 @@
 import type { Page } from "@playwright/test";
 
-/** The button cluster at the right end of the site header. */
 export class TopRightButtons {
 	private readonly page: Page;
 	readonly locators;

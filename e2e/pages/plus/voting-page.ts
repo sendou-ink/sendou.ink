@@ -29,7 +29,6 @@ export class PlusVotingPage {
 		await this.locators.upvoteButton.click();
 	}
 
-	/** Votes with the desktop keyboard shortcuts: S for -1, K for +1. */
 	async voteWithKey(type: "upvote" | "downvote") {
 		await this.page.keyboard.press(type === "upvote" ? "k" : "s");
 	}

@@ -1,8 +1,8 @@
-import type { ComponentProps } from "react";
-import { createMemoryRouter, RouterProvider } from "react-router";
-import { describe, expect, test, vi } from "vitest";
-import { render } from "vitest-browser-react";
+import type { ComponentProps } from "solid-js";
+import { describe, expect, test } from "vitest";
+import type { LoggedInUser } from "~/features/auth/core/user";
 import type { TieredSkill } from "~/features/mmr/tiered.server";
+import { render } from "~/utils/test-render";
 import type {
 	SQGroup,
 	SQGroupMember,
@@ -10,10 +10,6 @@ import type {
 } from "../core/SendouQ.server";
 import type { TierRange } from "../q-types";
 import { GroupCard } from "./GroupCard";
-
-vi.mock("~/features/auth/core/user", () => ({
-	useUser: () => undefined,
-}));
 
 function createMember(overrides: Partial<SQGroupMember> = {}): SQGroupMember {
 	return {
@@ -124,19 +120,10 @@ function renderGroupCard(
 ) {
 	const group = props.group ?? createGroup();
 	const { displayOnly = true, ...restProps } = props;
-	const router = createMemoryRouter(
-		[
-			{
-				path: "/",
-				element: (
-					<GroupCard group={group} displayOnly={displayOnly} {...restProps} />
-				),
-			},
-		],
-		{ initialEntries: ["/"] },
-	);
 
-	return render(<RouterProvider router={router} />);
+	return render(() => (
+		<GroupCard group={group} displayOnly={displayOnly} {...restProps} />
+	));
 }
 
 describe("GroupCard", () => {
@@ -350,6 +337,44 @@ describe("GroupCard", () => {
 			});
 
 			await expect.element(screen.getByText("Start match")).toBeVisible();
+		});
+	});
+
+	describe("own note", () => {
+		const renderOwnNote = () => {
+			const member = createMember({ note: "Looking for a backline" });
+
+			return render(
+				() => (
+					<GroupCard
+						group={createGroup({ members: [member] })}
+						ownGroup={createOwnGroup()}
+					/>
+				),
+				{ user: { id: member.id } as LoggedInUser },
+			);
+		};
+
+		test("editing focuses the input holding the current note", async () => {
+			const screen = await renderOwnNote();
+
+			await screen.getByRole("button", { name: "Edit note" }).click();
+
+			const input = screen.getByRole("textbox");
+			await expect.element(input).toHaveValue("Looking for a backline");
+			await expect.element(input).toHaveFocus();
+		});
+
+		test("canceling shows the note again", async () => {
+			const screen = await renderOwnNote();
+
+			await screen.getByRole("button", { name: "Edit note" }).click();
+			await screen.getByRole("button", { name: "Cancel" }).click();
+
+			await expect
+				.element(screen.getByText("Looking for a backline"))
+				.toBeVisible();
+			await expect.element(screen.getByRole("textbox")).not.toBeInTheDocument();
 		});
 	});
 

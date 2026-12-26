@@ -1,20 +1,10 @@
 import { tz } from "@date-fns/tz";
+import type { RouteProps } from "@solidjs/router";
+import { defineFileRoute } from "@solidjs/router/fs";
 import { isSameDay } from "date-fns";
-import {
-	CalendarClock,
-	Flag,
-	Flame,
-	Pencil,
-	Plus,
-	Table,
-	Trash,
-} from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
-import { useLoaderData, useMatches } from "react-router";
 import * as R from "remeda";
+import { createMemo, createSignal, For, Show } from "solid-js";
 import type * as v from "valibot";
-import { ActionButton } from "~/components/ActionButton";
 import { Alert } from "~/components/Alert";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
 import { SendouDialog } from "~/components/elements/Dialog";
@@ -25,25 +15,37 @@ import {
 	SendouTabs,
 } from "~/components/elements/Tabs";
 import { FormMessage } from "~/components/FormMessage";
+import { FormWithConfirm } from "~/components/FormWithConfirm";
+import {
+	CalendarClock,
+	Flag,
+	Flame,
+	Pencil,
+	Plus,
+	Table,
+	Trash,
+} from "~/components/icons/lucide";
 import { UserLink } from "~/components/UserLink";
+import type { TeamData } from "~/features/team/api/team-queries";
 import { TeamGoBackButton } from "~/features/team/components/TeamGoBackButton";
-import type { TeamLoaderData } from "~/features/team/loaders/t.$customUrl.server";
+import { useTeamData } from "~/features/team/team-hooks";
 import { getMemberRoleType } from "~/features/team/team-utils";
-import { timezoneMiddleware } from "~/features/timezone/timezone-middleware.server";
 import { FormField } from "~/form/FormField";
 import { SendouForm, useFormFieldContext } from "~/form/SendouForm";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
+import { useMutation } from "~/hooks/useMutation";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasPermission } from "~/modules/permissions/hooks";
 import { useSearchParamsTyped } from "~/modules/search-params/hooks";
 import { databaseTimestampToDate } from "~/utils/dates";
-import { invariant } from "~/utils/invariant";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import { EVENTS_PAGE } from "~/utils/urls";
-import { action } from "../actions/t.$customUrl.schedule.server";
+import * as mutations from "../api/schedule-mutations";
+import type { TeamScheduleData } from "../api/schedule-queries";
+import * as queries from "../api/schedule-queries";
 import {
 	addTeamEventSchema,
 	editTeamEventSchema,
-	teamScheduleActionSchema,
 } from "../availability-schemas";
 import { scheduleWeekSearchParams } from "../availability-search-params";
 import {
@@ -53,69 +55,72 @@ import {
 import { ScheduleDayCell } from "../components/ScheduleDayCell";
 import { ScheduleHeatmap } from "../components/ScheduleHeatmap";
 import { WeekToggle } from "../components/WeekToggle";
-import type { TeamScheduleLoaderData } from "../loaders/t.$customUrl.schedule.server";
-import { loader } from "../loaders/t.$customUrl.schedule.server";
-import type { Route } from "./+types/t.$customUrl.schedule";
 import styles from "./t.$customUrl.schedule.module.css";
 
-export { action, loader };
-
-export const middleware: Route.MiddlewareFunction[] = [timezoneMiddleware];
+export const route = defineFileRoute("/t/:customUrl/schedule", {
+	preload: ({ params }) => void queries.teamSchedule(params.customUrl),
+});
 
 export const handle: SendouRouteHandle = {
 	i18n: ["schedule"],
 };
 
-type WeekData = NonNullable<TeamScheduleLoaderData["weeks"]>[number];
+type WeekData = NonNullable<TeamScheduleData["weeks"]>[number];
 type TeamEventData = WeekData["teamEvents"][number];
 type TeamEventDuration = v.InferOutput<typeof editTeamEventSchema>["duration"];
 type MemberWeekRow = WeekData["members"][number];
-type TeamMember = TeamLoaderData["team"]["members"][number];
+type TeamMember = TeamData["team"]["members"][number];
 
-export default function TeamSchedulePage() {
+export default function TeamSchedulePage(
+	props: RouteProps<"/t/:customUrl/schedule">,
+) {
 	const { t } = useTranslation(["schedule"]);
-	const data = useLoaderData<typeof loader>();
+	const data = createMemo(() => queries.teamSchedule(props.params.customUrl));
 
 	return (
-		<div className="stack md">
+		<div class="stack md">
 			<TeamGoBackButton />
-			{data.weeks ? (
-				<ScheduleWeeks weeks={data.weeks} />
-			) : (
-				<div data-testid="schedule-hidden">
-					<Alert variation="INFO">{t("schedule:team.hidden")}</Alert>
-				</div>
-			)}
+			<Show
+				when={data().weeks}
+				fallback={
+					<div data-testid="schedule-hidden">
+						<Alert variation="INFO">{t("schedule:team.hidden")}</Alert>
+					</div>
+				}
+			>
+				{(weeks) => <ScheduleWeeks weeks={weeks()} />}
+			</Show>
 		</div>
 	);
 }
 
-function ScheduleWeeks({ weeks }: { weeks: Array<WeekData> }) {
+function ScheduleWeeks(props: { weeks: Array<WeekData> }) {
 	const { t } = useTranslation(["schedule"]);
 	const members = useTeamMembers();
-	const [{ week, view }, setParams] = useSearchParamsTyped(
-		scheduleWeekSearchParams,
-	);
+	const [params, setParams] = useSearchParamsTyped(scheduleWeekSearchParams);
 	const { formatter: headingFormatter } = useDateTimeFormat({
 		month: "short",
 		day: "numeric",
 	});
 
-	const shownWeek = week === "next" ? weeks[1] : weeks[0];
+	const shownWeek = () =>
+		params().week === "next" ? props.weeks[1] : props.weeks[0];
 
 	return (
-		<div className="stack md">
-			<div className={styles.header}>
-				<h2 className={styles.heading}>
-					{t("schedule:team.weekHeading", { week: shownWeek.weekNumber })} ·{" "}
-					{headingFormatter.formatRange(
-						shownWeek.days[0].noonAt,
-						shownWeek.days[6].noonAt,
+		<div class="stack md">
+			<div class={styles.header}>
+				<h2 class={styles.heading}>
+					{t("schedule:team.weekHeading", { week: shownWeek().weekNumber })} ·{" "}
+					{headingFormatter().formatRange(
+						shownWeek().days[0].noonAt,
+						shownWeek().days[6].noonAt,
 					)}
 				</h2>
-				<div className={styles.headerActions}>
+				<div class={styles.headerActions}>
 					<LinkButton
-						to={scheduleWeekSearchParams.href(EVENTS_PAGE, { week })}
+						to={scheduleWeekSearchParams.href(EVENTS_PAGE, {
+							week: params().week,
+						})}
 						variant="minimal"
 						size="miniscule"
 						icon={<CalendarClock />}
@@ -125,14 +130,14 @@ function ScheduleWeeks({ weeks }: { weeks: Array<WeekData> }) {
 					</LinkButton>
 					<WeekToggle
 						name="schedule-week"
-						value={week}
+						value={params().week}
 						onChange={(value) => setParams({ week: value })}
 					/>
 				</div>
 			</div>
-			<TeamEvents week={shownWeek} />
+			<TeamEvents week={shownWeek()} />
 			<SendouTabs
-				selectedKey={view}
+				selectedKey={params().view}
 				onSelectionChange={(key) =>
 					setParams({ view: key === "grid" ? "grid" : "heatmap" })
 				}
@@ -146,24 +151,24 @@ function ScheduleWeeks({ weeks }: { weeks: Array<WeekData> }) {
 					</SendouTab>
 				</SendouTabList>
 				<SendouTabPanel id="heatmap">
-					<ScheduleHeatmap week={shownWeek} members={members} />
+					<ScheduleHeatmap week={shownWeek()} members={members()} />
 				</SendouTabPanel>
 				<SendouTabPanel id="grid">
-					<div className="stack md">
-						<ScheduleGrid week={shownWeek} />
+					<div class="stack md">
+						<ScheduleGrid week={shownWeek()} />
 						<PlayableWindowsSummary
-							windows={shownWeek.windows}
-							minPlayers={shownWeek.minPlayers}
+							windows={shownWeek().windows}
+							minPlayers={shownWeek().minPlayers}
 						/>
 					</div>
 				</SendouTabPanel>
 			</SendouTabs>
-			<WeekNotes week={shownWeek} />
+			<WeekNotes week={shownWeek()} />
 		</div>
 	);
 }
 
-function ScheduleGrid({ week }: { week: WeekData }) {
+function ScheduleGrid(props: { week: WeekData }) {
 	const { t } = useTranslation(["team"]);
 	const members = useTeamMembers();
 	const { formatter: dayFormatter } = useDateTimeFormat({
@@ -171,137 +176,139 @@ function ScheduleGrid({ week }: { week: WeekData }) {
 		day: "numeric",
 	});
 
-	const rows = week.members.flatMap((row) => {
-		const member = members.find((candidate) => candidate.id === row.userId);
+	const rows = () =>
+		props.week.members.flatMap((row) => {
+			const member = members().find((candidate) => candidate.id === row.userId);
 
-		return member ? [{ ...row, member }] : [];
-	});
-	const playerRows = rows.filter(
-		({ member }) => getMemberRoleType(member) !== "OTHER",
-	);
-	const otherRows = rows.filter(
-		({ member }) => getMemberRoleType(member) === "OTHER",
-	);
+			return member ? [{ ...row, member }] : [];
+		});
+	const playerRows = () =>
+		rows().filter(({ member }) => getMemberRoleType(member) !== "OTHER");
+	const otherRows = () =>
+		rows().filter(({ member }) => getMemberRoleType(member) === "OTHER");
 
-	const renderRow = (row: MemberWeekRow & { member: TeamMember }) => (
-		<tr key={row.userId} data-testid={`schedule-row-${row.userId}`}>
-			<th scope="row" className={styles.memberCell}>
-				<UserLink user={row.member} className={styles.memberLink} />
+	const renderRow = (row: () => MemberWeekRow & { member: TeamMember }) => (
+		<tr data-testid={`schedule-row-${row().userId}`}>
+			<th scope="row" class={styles.memberCell}>
+				<UserLink user={row().member} class={styles.memberLink} />
 			</th>
-			{row.days.map((day, dayIndex) => (
-				<ScheduleCell
-					key={week.days[dayIndex].date}
-					row={row}
-					day={day}
-					dayIndex={dayIndex}
-				/>
-			))}
+			<For each={row().days} keyed={false}>
+				{(day, dayIndex) => (
+					<ScheduleCell row={row()} day={day()} dayIndex={dayIndex} />
+				)}
+			</For>
 		</tr>
 	);
 
 	return (
-		<div className={styles.gridScroll}>
-			<table className={styles.grid} data-testid="schedule-grid">
+		<div class={styles.gridScroll}>
+			<table class={styles.grid} data-testid="schedule-grid">
 				<thead>
 					<tr>
 						<td />
-						{week.days.map((day, dayIndex) => (
-							<th key={day.date} scope="col" className={styles.dayHeader}>
-								{day.windowTier ? (
-									<TierDot
-										full={day.windowTier === "FULL"}
-										className={styles.dayDot}
-										testId={`schedule-day-dot-${dayIndex}`}
-									/>
-								) : null}
-								{dayFormatter.format(day.noonAt)}
-							</th>
-						))}
+						<For each={props.week.days} keyed={(day) => day.date}>
+							{(day, dayIndex) => (
+								<th scope="col" class={styles.dayHeader}>
+									{day().windowTier ? (
+										<TierDot
+											full={day().windowTier === "FULL"}
+											class={styles.dayDot}
+											testId={`schedule-day-dot-${dayIndex()}`}
+										/>
+									) : null}
+									{dayFormatter().format(day().noonAt)}
+								</th>
+							)}
+						</For>
 					</tr>
 				</thead>
 				<tbody>
-					{playerRows.map(renderRow)}
-					{otherRows.length > 0 ? (
+					<For each={playerRows()} keyed={(row) => row.userId}>
+						{(row) => renderRow(row)}
+					</For>
+					{otherRows().length > 0 ? (
 						<tr>
-							<th scope="colgroup" colSpan={8}>
+							<th scope="colgroup" colspan={8}>
 								{t("team:roster.sections.other")}
 							</th>
 						</tr>
 					) : null}
-					{otherRows.map(renderRow)}
+					<For each={otherRows()} keyed={(row) => row.userId}>
+						{(row) => renderRow(row)}
+					</For>
 				</tbody>
 			</table>
 		</div>
 	);
 }
 
-function ScheduleCell({
-	row,
-	day,
-	dayIndex,
-}: {
+function ScheduleCell(props: {
 	row: MemberWeekRow;
 	day: MemberWeekRow["days"][number];
 	dayIndex: number;
 }) {
-	const note = row.notes.find((candidate) => candidate.dayIndex === dayIndex);
+	const note = () =>
+		props.row.notes.find((candidate) => candidate.dayIndex === props.dayIndex);
 
 	return (
-		<td data-testid={`schedule-cell-${row.userId}-${dayIndex}`}>
+		<td data-testid={`schedule-cell-${props.row.userId}-${props.dayIndex}`}>
 			<ScheduleDayCell
-				reported={row.reported}
-				ranges={day.reportedRanges}
-				busy={day.busy}
-				note={note?.text}
+				reported={props.row.reported}
+				ranges={props.day.reportedRanges}
+				busy={props.day.busy}
+				note={note()?.text}
 			/>
 		</td>
 	);
 }
 
-function WeekNotes({ week }: { week: WeekData }) {
+function WeekNotes(props: { week: WeekData }) {
 	const members = useTeamMembers();
 	const { formatter: dayFormatter } = useDateTimeFormat({ weekday: "short" });
 
-	const notes = R.sortBy(
-		week.members.flatMap((row) =>
-			row.notes.map((note) => ({ ...note, userId: row.userId })),
-		),
-		(note) => note.dayIndex,
-	);
-
-	if (notes.length === 0) return null;
+	const notes = () =>
+		R.sortBy(
+			props.week.members.flatMap((row) =>
+				row.notes.map((note) => ({ ...note, userId: row.userId })),
+			),
+			(note) => note.dayIndex,
+		);
 
 	return (
-		<ul className={styles.notes}>
-			{notes.map((note) => (
-				<li
-					key={`${note.userId}-${note.dayIndex}`}
-					className={styles.note}
-					data-testid="schedule-note"
-				>
-					<Flag size={12} aria-hidden className={styles.noteFlag} />
-					<span className={styles.noteDay}>
-						{dayFormatter.format(week.days[note.dayIndex].noonAt)}
-					</span>
-					<span className={styles.noteAuthor}>
-						{members.find((member) => member.id === note.userId)?.username}
-					</span>
-					{note.text}
-				</li>
-			))}
-		</ul>
+		<Show when={notes().length > 0}>
+			<ul class={styles.notes}>
+				<For each={notes()} keyed={(note) => `${note.userId}-${note.dayIndex}`}>
+					{(note) => (
+						<li class={styles.note} data-testid="schedule-note">
+							<Flag size={12} aria-hidden="true" class={styles.noteFlag} />
+							<span class={styles.noteDay}>
+								{dayFormatter().format(props.week.days[note().dayIndex].noonAt)}
+							</span>
+							<span class={styles.noteAuthor}>
+								{
+									members().find((member) => member.id === note().userId)
+										?.username
+								}
+							</span>
+							{note().text}
+						</li>
+					)}
+				</For>
+			</ul>
+		</Show>
 	);
 }
 
-function TeamEvents({ week }: { week: WeekData }) {
+function TeamEvents(props: { week: WeekData }) {
 	const { t } = useTranslation(["schedule"]);
 	const team = useTeam();
 	const members = useTeamMembers();
 	const canEdit = useHasPermission(team, "EDIT");
-	const [addDialogOpen, setAddDialogOpen] = React.useState(false);
-	const [editedEvent, setEditedEvent] = React.useState<TeamEventData | null>(
+	const [addDialogOpen, setAddDialogOpen] = createSignal(false);
+	const [editedEvent, setEditedEvent] = createSignal<TeamEventData | null>(
 		null,
 	);
+	const deleteTeamEvent = useMutation(mutations.deleteTeamEvent);
 	const { formatter: dayFormatter } = useDateTimeFormat({
 		weekday: "short",
 		day: "numeric",
@@ -315,148 +322,164 @@ function TeamEvents({ week }: { week: WeekData }) {
 		event.participants
 			.map(
 				(participant) =>
-					members.find((member) => member.id === participant.userId)?.username,
+					members().find((member) => member.id === participant.userId)
+						?.username,
 			)
 			.filter(R.isDefined)
 			.join(", ");
 
 	// an event that already started can no longer pass the form's start time validation
 	const canEditEvent = (event: TeamEventData) =>
-		canEdit && databaseTimestampToDate(event.startsAt) > new Date();
+		canEdit() && databaseTimestampToDate(event.startsAt) > new Date();
 
-	if (week.teamEvents.length === 0 && !canEdit) return null;
+	const eventTimeText = (event: TeamEventData) => {
+		const zone = timeZone();
+		const startsAt = databaseTimestampToDate(event.startsAt);
+		const endsAt = databaseTimestampToDate(event.endsAt);
+
+		return isSameDay(startsAt, endsAt, { in: zone ? tz(zone) : undefined })
+			? timeFormatter().formatRange(startsAt, endsAt)
+			: `${timeFormatter().format(startsAt)} – ${timeFormatter().format(endsAt)}`;
+	};
 
 	return (
-		<div className={styles.events} data-testid="schedule-events">
-			<div className={styles.eventsHeader}>
-				<h3 className={styles.eventsHeading}>{t("schedule:events.title")}</h3>
-				{canEdit ? (
-					<SendouButton
-						size="small"
-						variant="outlined"
-						icon={<Plus />}
-						onClick={() => setAddDialogOpen(true)}
-						data-testid="add-team-event-button"
-					>
-						{t("schedule:events.add")}
-					</SendouButton>
-				) : null}
-			</div>
-			{week.teamEvents.length === 0 ? (
-				<div className="text-lighter text-xs">{t("schedule:events.none")}</div>
-			) : (
-				<ul className={styles.eventsList}>
-					{week.teamEvents.map((event) => (
-						<li
-							key={event.id}
-							className={styles.event}
-							data-testid="schedule-team-event"
+		<Show when={props.week.teamEvents.length > 0 || canEdit()}>
+			<div class={styles.events} data-testid="schedule-events">
+				<div class={styles.eventsHeader}>
+					<h3 class={styles.eventsHeading}>{t("schedule:events.title")}</h3>
+					{canEdit() ? (
+						<SendouButton
+							size="small"
+							variant="outlined"
+							icon={<Plus />}
+							onClick={() => setAddDialogOpen(true)}
+							data-testid="add-team-event-button"
 						>
-							<span className={styles.eventDay}>
-								{dayFormatter.format(databaseTimestampToDate(event.startsAt))}
-							</span>
-							<span className={styles.eventTime}>
-								{isSameDay(
-									databaseTimestampToDate(event.startsAt),
-									databaseTimestampToDate(event.endsAt),
-									{ in: timeZone ? tz(timeZone) : undefined },
-								)
-									? timeFormatter.formatRange(
-											databaseTimestampToDate(event.startsAt),
-											databaseTimestampToDate(event.endsAt),
-										)
-									: `${timeFormatter.format(databaseTimestampToDate(event.startsAt))} – ${timeFormatter.format(databaseTimestampToDate(event.endsAt))}`}
-							</span>
-							<span className="truncate">{event.name}</span>
-							{event.participants.length > 0 ? (
-								<span className="truncate text-lighter text-xs">
-									{participantNames(event)}
-								</span>
-							) : null}
-							{canEditEvent(event) ? (
-								<SendouButton
-									variant="minimal"
-									size="miniscule"
-									shape="square"
-									icon={<Pencil />}
-									onClick={() => setEditedEvent(event)}
-									aria-label={t("schedule:events.edit")}
-									data-testid={`edit-team-event-${event.id}`}
-								/>
-							) : null}
-							{canEdit ? (
-								<ActionButton
-									schema={teamScheduleActionSchema}
-									action="DELETE_EVENT"
-									fields={{ eventId: event.id }}
-									variant="minimal-destructive"
-									size="miniscule"
-									shape="square"
-									icon={<Trash />}
-									aria-label={t("schedule:events.delete")}
-									testId={`delete-team-event-${event.id}`}
-									confirm={{
-										dialogHeading: t("schedule:events.deleteConfirm", {
-											name: event.name,
-										}),
-									}}
-								/>
-							) : null}
-						</li>
-					))}
-				</ul>
-			)}
-			{addDialogOpen ? (
-				<AddTeamEventDialog close={() => setAddDialogOpen(false)} />
-			) : null}
-			{editedEvent ? (
-				<EditTeamEventDialog
-					event={editedEvent}
-					close={() => setEditedEvent(null)}
-				/>
-			) : null}
-		</div>
+							{t("schedule:events.add")}
+						</SendouButton>
+					) : null}
+				</div>
+				{props.week.teamEvents.length === 0 ? (
+					<div class="text-lighter text-xs">{t("schedule:events.none")}</div>
+				) : (
+					<ul class={styles.eventsList}>
+						<For each={props.week.teamEvents} keyed={(event) => event.id}>
+							{(event) => (
+								<li class={styles.event} data-testid="schedule-team-event">
+									<span class={styles.eventDay}>
+										{dayFormatter().format(
+											databaseTimestampToDate(event().startsAt),
+										)}
+									</span>
+									<span class={styles.eventTime}>{eventTimeText(event())}</span>
+									<span class="truncate">{event().name}</span>
+									{event().participants.length > 0 ? (
+										<span class="truncate text-lighter text-xs">
+											{participantNames(event())}
+										</span>
+									) : null}
+									{canEditEvent(event()) ? (
+										<SendouButton
+											variant="minimal"
+											size="miniscule"
+											shape="square"
+											icon={<Pencil />}
+											onClick={() => setEditedEvent(event())}
+											aria-label={t("schedule:events.edit")}
+											data-testid={`edit-team-event-${event().id}`}
+										/>
+									) : null}
+									{canEdit() ? (
+										<FormWithConfirm
+											dialogHeading={t("schedule:events.deleteConfirm", {
+												name: event().name,
+											})}
+											onConfirm={() =>
+												void deleteTeamEvent({
+													customUrl: team().customUrl,
+													eventId: event().id,
+												})
+											}
+										>
+											<SendouButton
+												variant="minimal-destructive"
+												size="miniscule"
+												shape="square"
+												icon={<Trash />}
+												aria-label={t("schedule:events.delete")}
+												testId={`delete-team-event-${event().id}`}
+											/>
+										</FormWithConfirm>
+									) : null}
+								</li>
+							)}
+						</For>
+					</ul>
+				)}
+				{addDialogOpen() ? (
+					<AddTeamEventDialog close={() => setAddDialogOpen(false)} />
+				) : null}
+				<Show when={editedEvent()} keyed>
+					{(event) => (
+						<EditTeamEventDialog
+							event={event}
+							close={() => setEditedEvent(null)}
+						/>
+					)}
+				</Show>
+			</div>
+		</Show>
 	);
 }
 
-function AddTeamEventDialog({ close }: { close: () => void }) {
+function AddTeamEventDialog(props: { close: () => void }) {
 	const { t } = useTranslation(["schedule"]);
+	const team = useTeam();
 
 	return (
-		<SendouDialog heading={t("schedule:events.addDialogTitle")} onClose={close}>
-			<SendouForm schema={addTeamEventSchema} onSuccess={close}>
+		<SendouDialog
+			heading={t("schedule:events.addDialogTitle")}
+			onClose={props.close}
+		>
+			<SendouForm
+				schema={addTeamEventSchema}
+				mutation={mutations.addTeamEvent}
+				defaultValues={{ customUrl: team().customUrl }}
+				onSuccess={props.close}
+			>
 				<TeamEventFormFields />
 			</SendouForm>
 		</SendouDialog>
 	);
 }
 
-function EditTeamEventDialog({
-	event,
-	close,
-}: {
+function EditTeamEventDialog(props: {
 	event: TeamEventData;
 	close: () => void;
 }) {
 	const { t } = useTranslation(["schedule"]);
+	const team = useTeam();
 
 	return (
 		<SendouDialog
 			heading={t("schedule:events.editDialogTitle")}
-			onClose={close}
+			onClose={props.close}
 		>
 			<SendouForm
 				schema={editTeamEventSchema}
-				onSuccess={close}
+				mutation={mutations.editTeamEvent}
+				onSuccess={props.close}
 				defaultValues={{
-					eventId: event.id,
-					name: event.name,
-					startsAt: databaseTimestampToDate(event.startsAt),
+					customUrl: team().customUrl,
+					eventId: props.event.id,
+					name: props.event.name,
+					startsAt: databaseTimestampToDate(props.event.startsAt),
 					duration: String(
-						(event.endsAt - event.startsAt) / 60,
+						(props.event.endsAt - props.event.startsAt) / 60,
 					) as TeamEventDuration,
-					participants: event.participants.length > 0 ? "SELECTED" : "ALL",
-					participantUserIds: event.participants.map((participant) =>
+					participants:
+						props.event.participants.length > 0 ? "SELECTED" : "ALL",
+					participantUserIds: props.event.participants.map((participant) =>
 						String(participant.userId),
 					),
 				}}
@@ -488,27 +511,27 @@ function ParticipantUserIdsFormField() {
 	const { values } = useFormFieldContext();
 	const members = useTeamMembers();
 
-	if (values.participants !== "SELECTED") return null;
-
 	return (
-		<FormField
-			name="participantUserIds"
-			options={members.map((member) => ({
-				value: String(member.id),
-				label: () => member.username,
-			}))}
-		/>
+		<Show when={values().participants === "SELECTED"}>
+			<FormField
+				name="participantUserIds"
+				options={members().map((member) => ({
+					value: String(member.id),
+					label: () => member.username,
+				}))}
+			/>
+		</Show>
 	);
 }
 
 function useTeam() {
-	const [, parentRoute] = useMatches();
-	invariant(parentRoute);
-	const layoutData = parentRoute.loaderData as TeamLoaderData;
+	const data = useTeamData();
 
-	return layoutData.team;
+	return () => data().team;
 }
 
 function useTeamMembers() {
-	return useTeam().members;
+	const team = useTeam();
+
+	return () => team().members;
 }

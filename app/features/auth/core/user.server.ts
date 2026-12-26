@@ -1,4 +1,4 @@
-import { unauthorized } from "~/utils/remix.server";
+import { unauthorized } from "~/utils/http-errors.server";
 import {
 	authSessionStorage,
 	IMPERSONATED_SESSION_KEY,

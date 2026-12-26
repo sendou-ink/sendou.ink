@@ -7,7 +7,7 @@ import * as ics from "ics";
 import type { CalendarEvent } from "~/features/calendar/calendar-types";
 import type { SidebarEvent } from "~/features/calendar/core/UserEvents.server";
 import { logger } from "~/utils/logger";
-import { SENDOU_INK_BASE_URL } from "~/utils/urls";
+import { SENDOU_INK_BASE_URL, tournamentPage } from "~/utils/urls";
 
 /** Events without an end of their own get an arbitrary length. */
 const DURATION_HOURS: Record<SidebarEvent["type"], number> = {
@@ -18,7 +18,6 @@ const DURATION_HOURS: Record<SidebarEvent["type"], number> = {
 	lobby: 2,
 };
 
-/** An event of a feed, built from a calendar event or a user's event. */
 export interface Event {
 	/** Stable across fetches so calendar apps update the event instead of duplicating it. */
 	uid: string;
@@ -27,7 +26,7 @@ export interface Event {
 	startsAt: number;
 	/** Timestamp in milliseconds */
 	endsAt: number;
-	/** Relative URL of the event's page */
+	/** Relative URL of the event's page, for a tournament one right at any time as calendar apps keep it */
 	url: string;
 	categories?: string[];
 }
@@ -63,7 +62,10 @@ export function fromCalendarEvent(event: CalendarEvent): Event {
 		title: event.name,
 		startsAt: event.at,
 		endsAt: addHours(event.at, DURATION_HOURS.tournament).getTime(),
-		url: event.url,
+		url:
+			event.tournamentId === null
+				? event.url
+				: tournamentPage(event.tournamentId),
 		categories: event.tags,
 	};
 }
@@ -79,7 +81,7 @@ export function fromSidebarEvent(event: SidebarEvent): Event {
 		endsAt: event.endsAt
 			? event.endsAt * 1000
 			: addHours(startsAt, DURATION_HOURS[event.type]).getTime(),
-		url: event.url,
+		url: event.type === "tournament" ? tournamentPage(event.id) : event.url,
 	};
 }
 

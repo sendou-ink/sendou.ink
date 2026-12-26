@@ -4,6 +4,7 @@ import type {
 	MemberRoleType,
 } from "~/features/team/team-constants";
 import { isSupporter } from "~/modules/permissions/utils";
+import { SHORT_NANOID_LENGTH } from "~/utils/id";
 import { mySlugify } from "~/utils/urls";
 import type * as TeamRepository from "./TeamRepository.server";
 import { NON_PLAYER_TEAM_ROLES, TEAM } from "./team-constants";
@@ -53,13 +54,53 @@ export function isTeamFull(team: TeamRepository.findByCustomUrl) {
 	return team.members.length >= TEAM.MAX_MEMBER_COUNT;
 }
 
+type InviteCodeValidation =
+	| "SHORT_CODE"
+	| "INVITE_CODE_WRONG"
+	| "TEAM_FULL"
+	| "ALREADY_JOINED"
+	| "REACHED_TEAM_COUNT_LIMIT"
+	| "VALID";
+
+/** Whether the user can join the team with the invite code, or why not. */
+export function validateInviteCode({
+	inviteCode,
+	realInviteCode,
+	team,
+	user,
+	reachedTeamCountLimit,
+}: {
+	inviteCode: string;
+	realInviteCode: string;
+	team: TeamRepository.findByCustomUrl;
+	user?: { id: number };
+	reachedTeamCountLimit: boolean;
+}): InviteCodeValidation {
+	if (inviteCode.length !== SHORT_NANOID_LENGTH) {
+		return "SHORT_CODE";
+	}
+	if (inviteCode !== realInviteCode) {
+		return "INVITE_CODE_WRONG";
+	}
+	if (isTeamFull(team)) {
+		return "TEAM_FULL";
+	}
+	if (isTeamMember({ team, user })) {
+		return "ALREADY_JOINED";
+	}
+	if (reachedTeamCountLimit) {
+		return "REACHED_TEAM_COUNT_LIMIT";
+	}
+
+	return "VALID";
+}
+
 export function canAddCustomizedColors(team: {
 	members: { patronTier: number | null }[];
 }) {
 	return team.members.some(isSupporter);
 }
 
-/** How many teams the user may be a member of at once. */
 export function maxTeamCount(user: { patronTier: number | null }) {
 	return isSupporter(user)
 		? TEAM.MAX_TEAM_COUNT_PATRON

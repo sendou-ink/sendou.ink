@@ -1,13 +1,23 @@
-import clsx from "clsx";
-import * as React from "react";
-import { useLocation, useNavigationType } from "react-router";
+import { useLocation } from "@solidjs/router";
+import type { JSX } from "@solidjs/web";
+import {
+	type Accessor,
+	createEffect,
+	createMemo,
+	createSignal,
+	For,
+	Match,
+	onSettled,
+	Switch,
+} from "solid-js";
 import { FUSE_STICKY_FOOTER_SELECTOR } from "~/components/fuse/Fuse";
 import { useUser } from "~/features/auth/core/user";
-import { useBracketExpanded } from "~/features/tournament/routes/to.$id";
+import { useBracketExpanded } from "~/features/tournament/tournament-context";
 import { useDragToScroll } from "~/hooks/useDragToScroll";
-import { useIsomorphicLayoutEffect } from "~/hooks/useIsomorphicLayoutEffect";
 import { MOBILE_LAYOUT_QUERY } from "~/hooks/useLayoutSize";
+import { useNavigationType } from "~/hooks/useNavigationType";
 import * as PersistedState from "~/modules/persisted-state/persisted-state";
+import { whenAttached } from "~/utils/when-attached";
 import type { Bracket as BracketType } from "../../core/Bracket";
 import type { MatchExitGroupsById } from "../../core/Bracket/Bracket";
 import * as BracketViewport from "../../core/BracketViewport";
@@ -26,130 +36,129 @@ import { SwissBracket } from "./Swiss";
 
 const WHEEL_ZOOM_SPEED = 0.002;
 
-export function Bracket({
-	bracket,
-	bracketIdx,
-	groupId,
-	exitGroups,
-}: {
+interface BracketProps {
 	bracket: BracketType;
 	bracketIdx: number;
 	/** Group whose matches were loaded, for the bracket types shown one group at a time. */
 	groupId?: number | null;
 	exitGroups?: MatchExitGroupsById;
-}) {
-	const { bracketExpanded, setBracketExpanded } = useBracketExpanded();
+}
+
+export function Bracket(props: BracketProps) {
 	const user = useUser();
-	// the resolved view rather than the URL: `?idx=0` and no param show the same bracket
-	const scrollMemoryKey = `${bracket.tournament.ctx.id}-${bracketIdx}-${
-		groupId ?? bracket.data.group[0]?.id
-	}`;
-
-	if (bracket.type === "round_robin") {
-		return (
-			<BracketContainer scrollMemoryKey={scrollMemoryKey}>
-				<RoundRobinBracket bracket={bracket} />
-			</BracketContainer>
-		);
-	}
-
-	if (bracket.type === "swiss") {
-		return (
-			<BracketContainer scrollMemoryKey={scrollMemoryKey}>
-				<SwissBracket
-					bracket={bracket}
-					bracketIdx={bracketIdx}
-					groupId={groupId}
-				/>
-			</BracketContainer>
-		);
-	}
-
-	// group of the shipped matches rather than the search param's, so a switch shows once its matches loaded
-	const selectedGroupId = groupId ?? bracket.data.group[0]?.id;
-	const teamId = user
-		? (bracket.tournament.teamMemberOfByUser(user)?.id ?? null)
-		: null;
-	const sides =
-		bracket.type === "single_elimination"
-			? (["single"] as const)
-			: (["winners", "losers"] as const);
-	const focus = BracketViewport.focus({
-		roundIds: bracket.preview
-			? []
-			: sides.flatMap((type) =>
-					getRounds({
-						type,
-						bracketData: bracket.data,
-						groupId: selectedGroupId,
-					}).map((round) => round.id),
-				),
-		matches: bracket.data.match,
-		teamId,
-	});
+	const scrollMemoryKey = () => scrollMemoryKeyOf(props);
+	const teamId = createMemo(
+		() => props.bracket.tournament.teamMemberOfByUser(user())?.id ?? null,
+	);
 
 	return (
-		<div className="stack lg">
-			{typeof selectedGroupId === "number" ? (
-				<GroupTabs bracket={bracket} selectedGroupId={selectedGroupId} />
-			) : null}
-			<BracketContainer
-				scrollMemoryKey={scrollMemoryKey}
-				scrollable
-				focus={focus}
-			>
-				{sides.map((type) => (
-					<EliminationBracketSide
-						key={type}
-						type={type}
-						bracket={bracket}
-						groupId={selectedGroupId}
-						isExpanded={bracketExpanded}
-						onExpand={() => setBracketExpanded(true)}
-						exitGroups={exitGroups}
-						teamId={teamId}
+		<Switch fallback={<EliminationBracket {...props} teamId={teamId()} />}>
+			<Match when={props.bracket.type === "round_robin"}>
+				<StaticBracketContainer scrollMemoryKey={scrollMemoryKey()}>
+					<RoundRobinBracket bracket={props.bracket} teamId={teamId()} />
+				</StaticBracketContainer>
+			</Match>
+			<Match when={props.bracket.type === "swiss"}>
+				<StaticBracketContainer scrollMemoryKey={scrollMemoryKey()}>
+					<SwissBracket
+						bracket={props.bracket}
+						bracketIdx={props.bracketIdx}
+						groupId={props.groupId}
+						teamId={teamId()}
 					/>
-				))}
-			</BracketContainer>
+				</StaticBracketContainer>
+			</Match>
+		</Switch>
+	);
+}
+
+function EliminationBracket(props: BracketProps & { teamId: number | null }) {
+	const { bracketExpanded, setBracketExpanded } = useBracketExpanded();
+	const scrollMemoryKey = () => scrollMemoryKeyOf(props);
+
+	// group of the shipped matches rather than the search param's, so a switch shows once its matches loaded
+	const selectedGroupId = () =>
+		props.groupId ?? props.bracket.data.group[0]?.id;
+	const sides = createMemo(() =>
+		props.bracket.type === "single_elimination"
+			? (["single"] as const)
+			: (["winners", "losers"] as const),
+	);
+	const focus = createMemo(() =>
+		BracketViewport.focus({
+			roundIds: props.bracket.preview
+				? []
+				: sides().flatMap((type) =>
+						getRounds({
+							type,
+							bracketData: props.bracket.data,
+							groupId: selectedGroupId(),
+						}).map((round) => round.id),
+					),
+			matches: props.bracket.data.match,
+			teamId: props.teamId,
+		}),
+	);
+
+	return (
+		<div class="stack lg">
+			{typeof selectedGroupId() === "number" ? (
+				<GroupTabs
+					bracket={props.bracket}
+					selectedGroupId={selectedGroupId()!}
+				/>
+			) : null}
+			<ScrollableBracketContainer
+				scrollMemoryKey={scrollMemoryKey()}
+				focus={focus()}
+			>
+				<For each={sides()}>
+					{(type) => (
+						<EliminationBracketSide
+							type={type}
+							bracket={props.bracket}
+							groupId={selectedGroupId()}
+							isExpanded={bracketExpanded()}
+							onExpand={() => setBracketExpanded(true)}
+							exitGroups={props.exitGroups}
+							teamId={props.teamId}
+						/>
+					)}
+				</For>
+			</ScrollableBracketContainer>
 		</div>
 	);
+}
+
+// the resolved view rather than the URL: `?idx=0` and no param show the same bracket
+function scrollMemoryKeyOf(props: BracketProps) {
+	return `${props.bracket.tournament.ctx.id}-${props.bracketIdx}-${
+		props.groupId ?? props.bracket.data.group[0]?.id
+	}`;
 }
 
 type BracketFocus = ReturnType<typeof BracketViewport.focus>;
 
 interface BracketContainerProps {
-	children: React.ReactNode;
-	/** Identifies the bracket view whose scroll position is remembered. */
+	children: JSX.Element;
 	scrollMemoryKey: string;
 }
 
-function BracketContainer({
-	scrollable = false,
-	focus,
-	...rest
-}: BracketContainerProps & { scrollable?: boolean; focus?: BracketFocus }) {
-	if (!scrollable || !focus) {
-		return <StaticBracketContainer {...rest} />;
-	}
-
-	return <ScrollableBracketContainer {...rest} focus={focus} />;
-}
-
-function StaticBracketContainer({
-	children,
-	scrollMemoryKey,
-}: BracketContainerProps) {
-	const ref = React.useRef<HTMLDivElement>(null);
-	useBracketScrollMemory(ref, scrollMemoryKey);
+function StaticBracketContainer(props: BracketContainerProps) {
+	let container: HTMLDivElement | undefined;
+	useBracketScrollMemory(
+		() => container,
+		() => props.scrollMemoryKey,
+	);
 
 	return (
 		<div
-			className={styles.bracket}
+			class={styles.bracket}
 			data-testid="brackets-viewer"
-			data-bracket-container
-			ref={ref}
+			data-bracket-container="true"
+			ref={container}
 		>
-			{children}
+			{props.children}
 		</div>
 	);
 }
@@ -160,49 +169,55 @@ function StaticBracketContainer({
  * to the viewer, with a minimap. Below that the page scrolls and each side shows two rounds at a time,
  * see `useRoundPager`.
  */
-function ScrollableBracketContainer({
-	children,
-	scrollMemoryKey,
-	focus,
-}: BracketContainerProps & { focus: BracketFocus }) {
-	const ref = useDragToScroll<HTMLDivElement>();
-	const contentRef = React.useRef<HTMLDivElement>(null);
-	usePublishStickyFooterAdHeight(ref);
+function ScrollableBracketContainer(
+	props: BracketContainerProps & { focus: BracketFocus },
+) {
+	const dragToScrollRef = useDragToScroll<HTMLDivElement>();
+	let scroller: HTMLDivElement | undefined;
+	let content: HTMLDivElement | undefined;
+	usePublishStickyFooterAdHeight(() => scroller);
 	const zoom = useBracketZoom({
-		scrollerRef: ref,
-		contentRef,
-		scrollMemoryKey,
-		focus,
+		scrollerRef: () => scroller,
+		contentRef: () => content,
+		scrollMemoryKey: () => props.scrollMemoryKey,
+		focus: () => props.focus,
 	});
-	useBracketScrollMemory(ref, scrollMemoryKey, contentRef);
+	useBracketScrollMemory(
+		() => scroller,
+		() => props.scrollMemoryKey,
+		() => content,
+	);
 
 	return (
-		<div className={styles.breakoutWrapper}>
-			<div className={styles.canvas}>
+		<div class={styles.breakoutWrapper}>
+			<div class={styles.canvas}>
 				<div
-					className={clsx(styles.bracket, styles.scrollingBracket)}
+					class={[styles.bracket, styles.scrollingBracket]}
 					data-testid="brackets-viewer"
-					data-bracket-container
-					data-bracket-scroller
-					ref={ref}
+					data-bracket-container="true"
+					data-bracket-scroller="true"
+					ref={(el) => {
+						scroller = el;
+						dragToScrollRef(el);
+					}}
 				>
 					<div
-						className={styles.zoomContent}
-						style={{ zoom: zoom.value }}
-						data-bracket-zoom
-						ref={contentRef}
+						class={styles.zoomContent}
+						style={{ zoom: String(zoom.value()) }}
+						data-bracket-zoom="true"
+						ref={content}
 					>
-						{children}
+						{props.children}
 					</div>
 				</div>
 				<BracketCanvasControls
-					zoom={zoom.value}
+					zoom={zoom.value()}
 					onZoomIn={() => zoom.step("in")}
 					onZoomOut={() => zoom.step("out")}
 					onResetZoom={zoom.reset}
 					onFit={zoom.fit}
-					scrollerRef={ref}
-					contentRef={contentRef}
+					scrollerRef={() => scroller}
+					contentRef={() => content}
 				/>
 			</div>
 		</div>
@@ -216,50 +231,46 @@ function ScrollableBracketContainer({
  * (also what a trackpad pinch sends) and Safari's pinch gesture zoom around the pointer.
  *
  * Applied to the element right away besides the state, so the scroll positions set in the same commit
- * (the remembered one, see {@link useBracketScrollMemory}) already see it.
+ * (the remembered one, see {@link useBracketScrollMemory}) already see it. `value` is an accessor.
  */
-function useBracketZoom({
-	scrollerRef,
-	contentRef,
-	scrollMemoryKey,
-	focus,
-}: {
-	scrollerRef: React.RefObject<HTMLElement | null>;
-	contentRef: React.RefObject<HTMLElement | null>;
-	scrollMemoryKey: string;
-	focus: BracketFocus;
+function useBracketZoom(args: {
+	scrollerRef: Accessor<HTMLElement | undefined>;
+	contentRef: Accessor<HTMLElement | undefined>;
+	scrollMemoryKey: Accessor<string>;
+	focus: Accessor<BracketFocus>;
 }) {
-	const [value, setValue] = React.useState(1);
-	const { any: restoring } = useIsRestoringBracketView();
+	const [value, setValue] = createSignal(1);
+	const restoring = useIsRestoringBracketView();
 	const location = useLocation();
-	const hasScrollToMatch =
+	const hasScrollToMatch = () =>
 		typeof (location.state as BracketsPageState | null)?.scrollToMatchId ===
 		"number";
 
 	const apply = (nextZoom: number) => {
-		if (contentRef.current) contentRef.current.style.zoom = String(nextZoom);
+		const content = args.contentRef();
+		if (content) content.style.zoom = String(nextZoom);
 		setValue(nextZoom);
 	};
 
 	// the box follows the bracket at the zoom it opened or was fitted at, not at the ones zoomed to after
-	const sizedAtZoomRef = React.useRef<number | null>(null);
+	let sizedAtZoom: number | null = null;
 	const applySizingBox = (nextZoom: number) => {
 		apply(nextZoom);
 
-		const scroller = scrollerRef.current;
-		const content = contentRef.current;
+		const scroller = args.scrollerRef();
+		const content = args.contentRef();
 		if (!scroller || !content) return;
 
 		sizeBoxToContent(scroller, content);
-		sizedAtZoomRef.current = nextZoom;
+		sizedAtZoom = nextZoom;
 	};
 
 	const zoomTo = (
 		nextZoom: number,
 		anchor?: { clientX: number; clientY: number },
 	) => {
-		const scroller = scrollerRef.current;
-		const content = contentRef.current;
+		const scroller = args.scrollerRef();
+		const content = args.contentRef();
 		if (!scroller || !content) return;
 
 		const zoom = currentZoom(content);
@@ -284,75 +295,82 @@ function useBracketZoom({
 		scroller.scrollTop = scroll.top;
 	};
 
-	const latestZoomTo = React.useRef(zoomTo);
-	latestZoomTo.current = zoomTo;
-
 	const fit = () => {
-		const scroller = scrollerRef.current;
-		const content = contentRef.current;
+		const scroller = args.scrollerRef();
+		const content = args.contentRef();
 		if (!scroller || !content) return;
 
 		applySizingBox(BracketViewport.clampZoom(fitZoomOf(scroller, content)));
 		scroller.scrollTo(0, 0);
 	};
 
-	useIsomorphicLayoutEffect(() => {
-		const scroller = scrollerRef.current;
-		const content = contentRef.current;
-		if (!scroller || !content) return;
+	// on opening a view (its key) only, not as what it reads changes while it is open
+	createEffect(
+		() => ({
+			scrollMemoryKey: args.scrollMemoryKey(),
+			isRestoring: restoring.any(),
+			hasScrollToMatch: hasScrollToMatch(),
+			focus: args.focus(),
+		}),
+		(opening, previous) => {
+			if (previous?.scrollMemoryKey === opening.scrollMemoryKey) return;
+			const { scrollMemoryKey, isRestoring, focus } = opening;
 
-		if (window.matchMedia(MOBILE_LAYOUT_QUERY).matches) {
-			apply(1);
-			sizedAtZoomRef.current = null;
-			return;
-		}
+			const scroller = args.scrollerRef();
+			const content = args.contentRef();
+			if (!scroller || !content) return;
 
-		const openZoomed = () => {
-			// a first load is a "POP" too, with nothing to restore
-			const saved = PersistedState.readMap(bracketScrollPositionPersisted)[
-				scrollMemoryKey
-			];
-			if (restoring && saved) {
-				applySizingBox(saved.zoom ?? 1);
-				return;
-			}
+			return whenAttached(args.scrollerRef, () => {
+				if (window.matchMedia(MOBILE_LAYOUT_QUERY).matches) {
+					apply(1);
+					sizedAtZoom = null;
+					return;
+				}
 
-			content.style.zoom = "1";
-			const zoom = fitZoomOf(scroller, content);
-			if (zoom >= BracketViewport.MIN_FIT_ZOOM) {
-				applySizingBox(zoom);
-				return;
-			}
+				// a first load is a "POP" too, with nothing to restore
+				const saved = PersistedState.readMap(bracketScrollPositionPersisted)[
+					scrollMemoryKey
+				];
+				if (isRestoring && saved) {
+					applySizingBox(saved.zoom ?? 1);
+					return;
+				}
 
-			applySizingBox(1);
-			// scrolled to by the page, see `useScrollToMatchOnLoad`
-			if (hasScrollToMatch) return;
+				content.style.zoom = "1";
+				const zoom = fitZoomOf(scroller, content);
+				if (zoom >= BracketViewport.MIN_FIT_ZOOM) {
+					applySizingBox(zoom);
+					return;
+				}
 
-			scrollToFocus(scroller, content, focus);
-		};
+				applySizingBox(1);
+				// scrolled to by the page, see `useScrollToMatchOnLoad`
+				if (opening.hasScrollToMatch) return;
 
-		openZoomed();
-	}, [scrollMemoryKey]);
+				scrollToFocus(scroller, content, focus);
+			});
+		},
+	);
 
 	// the bracket changing at that zoom (results coming in, finished rounds hidden or shown) resizes the box
-	React.useEffect(() => {
-		const scroller = scrollerRef.current;
-		const content = contentRef.current;
+	onSettled(() => {
+		const scroller = args.scrollerRef();
+		const content = args.contentRef();
 		if (!scroller || !content) return;
 
 		const resizeObserver = new ResizeObserver(() => {
-			if (currentZoom(content) !== sizedAtZoomRef.current) return;
+			if (currentZoom(content) !== sizedAtZoom) return;
 
 			sizeBoxToContent(scroller, content);
 		});
 		resizeObserver.observe(content);
 
 		return () => resizeObserver.disconnect();
-	}, [scrollerRef, contentRef]);
+	});
 
-	React.useEffect(() => {
-		const scroller = scrollerRef.current;
-		const content = contentRef.current;
+	onSettled(() => {
+		const scroller = args.scrollerRef();
+		const content = args.contentRef();
 		if (!scroller || !content) return;
 
 		const onWheel = (event: WheelEvent) => {
@@ -363,7 +381,7 @@ function useBracketZoom({
 				event.deltaMode === WheelEvent.DOM_DELTA_LINE
 					? event.deltaY * 16
 					: event.deltaY;
-			latestZoomTo.current(
+			zoomTo(
 				currentZoom(content) * Math.exp(-pixels * WHEEL_ZOOM_SPEED),
 				event,
 			);
@@ -382,7 +400,7 @@ function useBracketZoom({
 				clientX: number;
 				clientY: number;
 			};
-			latestZoomTo.current(gestureStartZoom * gesture.scale, gesture);
+			zoomTo(gestureStartZoom * gesture.scale, gesture);
 		};
 
 		scroller.addEventListener("wheel", onWheel, { passive: false });
@@ -393,12 +411,12 @@ function useBracketZoom({
 			scroller.removeEventListener("gesturestart", onGestureStart);
 			scroller.removeEventListener("gesturechange", onGestureChange);
 		};
-	}, [scrollerRef, contentRef]);
+	});
 
 	return {
 		value,
 		step: (direction: "in" | "out") => {
-			const content = contentRef.current;
+			const content = args.contentRef();
 			if (content) {
 				zoomTo(BracketViewport.steppedZoom(currentZoom(content), direction));
 			}
@@ -496,10 +514,10 @@ function scrollToFocus(
  * `--sticky-footer-ad-height`, which CSS keeps clear of when capping the bracket's height to the screen.
  */
 function usePublishStickyFooterAdHeight(
-	ref: React.RefObject<HTMLElement | null>,
+	ref: Accessor<HTMLElement | undefined>,
 ) {
-	useIsomorphicLayoutEffect(() => {
-		const el = ref.current;
+	const publish = () => {
+		const el = ref();
 		if (!el?.closest("[data-main-breakout]")) return;
 
 		let stickyFooterAd: Element | null = null;
@@ -532,20 +550,22 @@ function usePublishStickyFooterAdHeight(
 			resizeObserver.disconnect();
 			bodyChildrenObserver.disconnect();
 		};
-	}, [ref]);
+	};
+
+	onSettled(() => whenAttached(ref, publish));
 }
 
-/** Whether the bracket view opens where it was left: on back/forward and reload, and coming back from a match page. */
+/** Whether the bracket view opens where it was left: on back/forward and reload, and coming back from a match page. Fields are accessors. */
 function useIsRestoringBracketView() {
 	const location = useLocation();
 	const navigationType = useNavigationType();
-	const isBackFromMatch =
-		navigationType !== "POP" &&
+	const isBackFromMatch = () =>
+		navigationType() !== "POP" &&
 		typeof (location.state as BracketsPageState | null)?.scrollToMatchId ===
 			"number";
 
 	return {
-		any: navigationType === "POP" || isBackFromMatch,
+		any: () => navigationType() === "POP" || isBackFromMatch(),
 		isBackFromMatch,
 		navigationType,
 	} as const;
@@ -557,64 +577,78 @@ function useIsRestoringBracketView() {
  * on back/forward and reload).
  */
 function useBracketScrollMemory(
-	ref: React.RefObject<HTMLElement | null>,
-	key: string,
-	zoomedContentRef?: React.RefObject<HTMLElement | null>,
+	ref: Accessor<HTMLElement | undefined>,
+	key: Accessor<string>,
+	zoomedContentRef?: Accessor<HTMLElement | undefined>,
 ) {
-	const {
-		any: isRestoring,
-		isBackFromMatch,
-		navigationType,
-	} = useIsRestoringBracketView();
+	const restoring = useIsRestoringBracketView();
+	const currentKey = createMemo(key);
 
-	useIsomorphicLayoutEffect(() => {
-		const el = ref.current;
-		if (!el) return;
+	createEffect(
+		() => ({
+			key: currentKey(),
+			navigationType: restoring.navigationType(),
+			isBackFromMatch: restoring.isBackFromMatch(),
+			isRestoring: restoring.any(),
+		}),
+		({ key: memoryKey, isBackFromMatch, isRestoring }) => {
+			const el = ref();
+			if (!el) return;
 
-		const saved = PersistedState.readMap(bracketScrollPositionPersisted)[key];
-		let restoreFrame = 0;
-		if (saved && isRestoring) {
-			el.scrollLeft = saved.left;
-			el.scrollTop = saved.top;
-			if (isBackFromMatch) window.scrollTo(0, saved.windowY);
+			const saved = PersistedState.readMap(bracketScrollPositionPersisted)[
+				memoryKey
+			];
+			let restoreFrame = 0;
+			const cancelRestore = whenAttached(ref, () => {
+				if (!saved || !isRestoring) return;
 
-			// a spot in the room the canvas controls make past the bracket's end only exists once they render
-			if (el.scrollLeft !== saved.left || el.scrollTop !== saved.top) {
-				restoreFrame = requestAnimationFrame(() => {
-					el.scrollLeft = saved.left;
-					el.scrollTop = saved.top;
-				});
-			}
-		}
+				el.scrollLeft = saved.left;
+				el.scrollTop = saved.top;
+				if (isBackFromMatch) window.scrollTo(0, saved.windowY);
 
-		// tracked as it happens: by the time of unmount the element no longer reports its scroll
-		const read = () => ({
-			left: el.scrollLeft,
-			top: el.scrollTop,
-			windowY: window.scrollY,
-		});
-		let position = read();
-		const track = () => {
-			position = read();
-		};
-		// its inline style still tells after unmount
-		const zoomedContent = zoomedContentRef?.current;
-		const save = () => {
-			PersistedState.writeMapEntry(bracketScrollPositionPersisted, key, {
-				...position,
-				...(zoomedContent ? { zoom: currentZoom(zoomedContent) } : {}),
+				// a spot in the room the canvas controls make past the bracket's end only exists once they render
+				if (el.scrollLeft !== saved.left || el.scrollTop !== saved.top) {
+					restoreFrame = requestAnimationFrame(() => {
+						el.scrollLeft = saved.left;
+						el.scrollTop = saved.top;
+					});
+				}
 			});
-		};
 
-		el.addEventListener("scroll", track, { passive: true });
-		window.addEventListener("scroll", track, { passive: true });
-		window.addEventListener("pagehide", save);
-		return () => {
-			cancelAnimationFrame(restoreFrame);
-			el.removeEventListener("scroll", track);
-			window.removeEventListener("scroll", track);
-			window.removeEventListener("pagehide", save);
-			save();
-		};
-	}, [ref, key, navigationType, isBackFromMatch]);
+			// tracked as it happens: by the time of unmount the element no longer reports its scroll
+			const read = () => ({
+				left: el.scrollLeft,
+				top: el.scrollTop,
+				windowY: window.scrollY,
+			});
+			let position = read();
+			const track = () => {
+				position = read();
+			};
+			// its inline style still tells after unmount
+			const zoomedContent = zoomedContentRef?.();
+			const save = () => {
+				PersistedState.writeMapEntry(
+					bracketScrollPositionPersisted,
+					memoryKey,
+					{
+						...position,
+						...(zoomedContent ? { zoom: currentZoom(zoomedContent) } : {}),
+					},
+				);
+			};
+
+			el.addEventListener("scroll", track, { passive: true });
+			window.addEventListener("scroll", track, { passive: true });
+			window.addEventListener("pagehide", save);
+			return () => {
+				cancelRestore();
+				cancelAnimationFrame(restoreFrame);
+				el.removeEventListener("scroll", track);
+				window.removeEventListener("scroll", track);
+				window.removeEventListener("pagehide", save);
+				save();
+			};
+		},
+	);
 }

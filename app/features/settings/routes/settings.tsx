@@ -1,3 +1,12 @@
+import { defineFileRoute } from "@solidjs/router/fs";
+import { createMemo } from "solid-js";
+import { SendouButton } from "~/components/elements/Button";
+import {
+	SendouTab,
+	SendouTabList,
+	SendouTabPanel,
+	SendouTabs,
+} from "~/components/elements/Tabs";
 import {
 	Globe,
 	Map as MapIcon,
@@ -6,36 +15,34 @@ import {
 	RefreshCcw,
 	SlidersHorizontal,
 	Volume2,
-} from "lucide-react";
-import { useTranslation } from "react-i18next";
-import type { MetaFunction } from "react-router";
+} from "~/components/icons/lucide";
 import { Main } from "~/components/Main";
 import { LogOutButton } from "~/features/auth/components/LogOutButton";
 import { useUser } from "~/features/auth/core/user";
+import { useMetaTags } from "~/hooks/useMetaTags";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParam } from "~/modules/search-params/hooks";
-import { metaTags, ogPageImage } from "~/utils/remix";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import { ogPageImage } from "~/utils/meta-tags";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import { DISCORD_REFRESH_URL, navIconUrl, SETTINGS_PAGE } from "~/utils/urls";
-import { SendouButton } from "../../../components/elements/Button";
-import {
-	SendouTab,
-	SendouTabList,
-	SendouTabPanel,
-	SendouTabs,
-} from "../../../components/elements/Tabs";
-import { action } from "../actions/settings.server";
+import * as queries from "../api/settings-queries";
 import { ChatTab } from "../components/ChatTab";
 import { LocaleTab } from "../components/LocaleTab";
 import { MatchProfileTab } from "../components/MatchProfileTab";
 import { PreferencesTab } from "../components/PreferencesTab";
 import { SoundsTab } from "../components/SoundsTab";
 import { ThemeTab } from "../components/ThemeTab";
-import { loader } from "../loaders/settings.server";
 import type { SettingsTabSlug } from "../settings-constants";
 import { settingsSearchParams } from "../settings-search-params";
 import { defaultTab, resolveActiveTab } from "../settings-utils";
 
-export { action, loader };
+export const route = defineFileRoute("/settings", {
+	preload: () => {
+		void queries.matchProfile();
+		void queries.ownChatImages();
+		void queries.translationProgress();
+	},
+});
 
 export const handle: SendouRouteHandle = {
 	i18n: ["settings", "user"],
@@ -46,36 +53,38 @@ export const handle: SendouRouteHandle = {
 	}),
 };
 
-export const meta: MetaFunction = (args) => {
-	return metaTags({
-		title: "Settings",
-		image: ogPageImage("settings"),
-		location: args.location,
-	});
-};
-
 export default function SettingsPage() {
 	const user = useUser();
 	const { t } = useTranslation(["common", "settings"]);
 	const [tab, setTab] = useSearchParam(settingsSearchParams, "tab");
 
-	const isLoggedIn = Boolean(user);
-	const activeTab = resolveActiveTab(tab, isLoggedIn);
+	useMetaTags(() => ({
+		title: "Settings",
+		image: ogPageImage("settings"),
+	}));
 
-	const handleSelectionChange = (key: React.Key) => {
+	// the router drops a query nothing reads after 5 seconds, so these keep the closed tabs' ones ready
+	createMemo(() => queries.matchProfile());
+	createMemo(() => queries.ownChatImages());
+	createMemo(() => queries.translationProgress());
+
+	const isLoggedIn = () => Boolean(user());
+	const activeTab = () => resolveActiveTab(tab(), isLoggedIn());
+
+	const handleSelectionChange = (key: string) => {
 		const slug = key as SettingsTabSlug;
-		setTab(slug === defaultTab(isLoggedIn) ? null : slug);
+		setTab(slug === defaultTab(isLoggedIn()) ? null : slug);
 	};
 
 	return (
 		<Main>
-			<div className="stack md">
-				<div className="stack horizontal justify-between items-center">
-					<h2 className="text-lg whitespace-nowrap">
+			<div class="stack md">
+				<div class="stack horizontal justify-between items-center">
+					<h2 class="text-lg whitespace-nowrap">
 						{t("common:pages.settings")}
 					</h2>
-					{user ? (
-						<div className="stack horizontal sm flex-wrap justify-end">
+					{user() ? (
+						<div class="stack horizontal sm flex-wrap justify-end">
 							<form method="post" action={DISCORD_REFRESH_URL}>
 								<SendouButton
 									size="small"
@@ -92,16 +101,16 @@ export default function SettingsPage() {
 				</div>
 				<SendouTabs
 					orientation="vertical"
-					selectedKey={activeTab}
+					selectedKey={activeTab()}
 					onSelectionChange={handleSelectionChange}
 				>
 					<SendouTabList aria-label={t("common:pages.settings")}>
-						{user ? (
+						{user() ? (
 							<SendouTab id="match-profile" icon={<MapIcon />}>
 								{t("settings:tabs.matchProfile")}
 							</SendouTab>
 						) : null}
-						{user ? (
+						{user() ? (
 							<SendouTab id="preferences" icon={<SlidersHorizontal />}>
 								{t("settings:tabs.preferences")}
 							</SendouTab>
@@ -112,23 +121,23 @@ export default function SettingsPage() {
 						<SendouTab id="theme" icon={<Palette />}>
 							{t("settings:tabs.theme")}
 						</SendouTab>
-						{user ? (
+						{user() ? (
 							<SendouTab id="sounds" icon={<Volume2 />}>
 								{t("settings:tabs.sounds")}
 							</SendouTab>
 						) : null}
-						{user ? (
+						{user() ? (
 							<SendouTab id="chat" icon={<MessageSquare />}>
 								{t("settings:tabs.chat")}
 							</SendouTab>
 						) : null}
 					</SendouTabList>
-					{user ? (
+					{user() ? (
 						<SendouTabPanel id="preferences">
 							<PreferencesTab />
 						</SendouTabPanel>
 					) : null}
-					{user ? (
+					{user() ? (
 						<SendouTabPanel id="match-profile">
 							<MatchProfileTab />
 						</SendouTabPanel>
@@ -139,12 +148,12 @@ export default function SettingsPage() {
 					<SendouTabPanel id="theme">
 						<ThemeTab />
 					</SendouTabPanel>
-					{user ? (
+					{user() ? (
 						<SendouTabPanel id="sounds">
 							<SoundsTab />
 						</SendouTabPanel>
 					) : null}
-					{user ? (
+					{user() ? (
 						<SendouTabPanel id="chat">
 							<ChatTab />
 						</SendouTabPanel>

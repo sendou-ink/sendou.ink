@@ -2,7 +2,6 @@ import type { Page } from "@playwright/test";
 import { WELCOME_PAGE } from "~/utils/urls";
 import { navigate } from "../../helpers/playwright";
 
-/** `/welcome` */
 export class WelcomePage {
 	private readonly page: Page;
 	readonly locators;

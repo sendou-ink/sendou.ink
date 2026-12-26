@@ -32,6 +32,10 @@
 	font-weight: var(--weight-semi);
 }
 
+.mapPoolPopover {
+	width: min(24rem, 90vw);
+}
+
 .description {
 	font-size: var(--font-sm);
 	white-space: pre-wrap;

@@ -1,12 +1,10 @@
 import type { Page } from "@playwright/test";
-import { CHAT_CUSTOM_IMAGES_API_URL } from "~/features/chat/chat-urls";
 import { CHAT_ROOMS_DATA_ROUTE, chatRoomMessagesRoute } from "~/utils/urls";
 import { expect } from "./playwright";
 
 /** A first connect of the event stream slower than this counts as late, see `LATE_FIRST_CONNECT_MS` of `events-hooks.ts`. */
 const LATE_FIRST_CONNECT_MS = 2_000;
 
-/** The rooms the API lists for whoever the page is logged in as. */
 export async function fetchChatRooms(page: Page) {
 	const response = await page.request.get(CHAT_ROOMS_DATA_ROUTE);
 	expect(response.ok()).toBe(true);
@@ -57,20 +55,24 @@ export async function holdEventStream(page: Page) {
 	};
 }
 
-/** Ids of the custom stickers and emotes whoever the page is logged in as can send. */
-export async function fetchOwnCustomImageIds(page: Page) {
-	const response = await page.request.get(CHAT_CUSTOM_IMAGES_API_URL);
+/** Ids of the custom stickers and emotes sent in the room so far, read from its history as the page's user. */
+export async function fetchSentCustomImageIds(page: Page, roomId: number) {
+	const response = await page.request.get(chatRoomMessagesRoute(roomId));
 	expect(response.ok()).toBe(true);
 
-	const { stickers, emotes } = (await response.json()) as {
-		stickers: Array<{ id: number }>;
-		emotes: Array<{ id: number }>;
+	const { messages } = (await response.json()) as {
+		messages: Array<{ contents: string | null }>;
 	};
+	const idsOf = (kind: "sticker" | "emote") =>
+		messages.flatMap((message) =>
+			[
+				...(message.contents ?? "").matchAll(
+					new RegExp(`<${kind}-(\\d+)>`, "g"),
+				),
+			].map((match) => Number(match[1])),
+		);
 
-	return {
-		stickerIds: stickers.map((sticker) => sticker.id),
-		emoteIds: emotes.map((emote) => emote.id),
-	};
+	return { stickerIds: idsOf("sticker"), emoteIds: idsOf("emote") };
 }
 
 /** Status of posting a message straight to the API, for contents the chat box would never send. */

@@ -1,71 +1,67 @@
-import clsx from "clsx";
-import * as React from "react";
+import type { JSX } from "@solidjs/web";
+import { createEffect, createMemo, For } from "solid-js";
 import { useFloatingLayer } from "~/components/elements/useFloatingLayer";
-import { useIsomorphicLayoutEffect } from "~/hooks/useIsomorphicLayoutEffect";
 import styles from "./ComposerSuggestions.module.css";
 
 export interface ComposerSuggestion {
 	key: string;
 	label: string;
-	image: React.ReactNode;
+	image: JSX.Element;
 }
 
-export function ComposerSuggestions<T extends ComposerSuggestion>({
-	id,
-	anchorRef,
-	suggestions,
-	activeKey,
-	onSelect,
-	"aria-label": ariaLabel,
-}: {
+export function ComposerSuggestions<T extends ComposerSuggestion>(props: {
 	id: string;
-	anchorRef: React.RefObject<HTMLElement | null>;
+	anchorRef: () => HTMLElement | undefined;
 	suggestions: T[];
 	activeKey: string | null;
 	onSelect: (suggestion: T) => void;
 	"aria-label": string;
 }) {
-	const popoverRef = React.useRef<HTMLDivElement>(null);
-	const isOpen = suggestions.length > 0;
+	let popover: HTMLDivElement | undefined;
+	const isOpen = createMemo(() => props.suggestions.length > 0);
 
-	useIsomorphicLayoutEffect(() => {
-		const popover = popoverRef.current;
+	createEffect(isOpen, (open) => {
 		if (!popover) return;
 
-		if (isOpen && !popover.matches(":popover-open")) {
+		if (open && !popover.matches(":popover-open")) {
 			popover.showPopover();
-		} else if (!isOpen && popover.matches(":popover-open")) {
+		} else if (!open && popover.matches(":popover-open")) {
 			popover.hidePopover();
 		}
-	}, [isOpen]);
+	});
 
 	useFloatingLayer({
 		isOpen,
-		floatingRef: popoverRef,
-		getAnchor: () => anchorRef.current,
-		placement: "top",
+		floating: () => popover,
+		getAnchor: () => props.anchorRef() ?? null,
+		placement: () => "top",
 	});
 
 	return (
-		<div ref={popoverRef} popover="manual" className={styles.popover}>
-			<div id={id} role="listbox" aria-label={ariaLabel}>
-				{suggestions.map((suggestion) => (
-					<div
-						key={suggestion.key}
-						id={composerSuggestionId(id, suggestion.key)}
-						role="option"
-						tabIndex={-1}
-						aria-selected={suggestion.key === activeKey}
-						className={clsx(styles.option, {
-							[styles.optionActive]: suggestion.key === activeKey,
-						})}
-						onPointerDown={(event) => event.preventDefault()}
-						onClick={() => onSelect(suggestion)}
-					>
-						{suggestion.image}
-						<span className="truncate">{suggestion.label}</span>
-					</div>
-				))}
+		<div ref={popover} popover="manual" class={styles.popover}>
+			<div id={props.id} role="listbox" aria-label={props["aria-label"]}>
+				<For each={props.suggestions} keyed={(suggestion) => suggestion.key}>
+					{(suggestion) => (
+						// biome-ignore lint/a11y/useFocusableInteractive: tabindex is set, the rule reads only React's tabIndex
+						<div
+							id={composerSuggestionId(props.id, suggestion().key)}
+							role="option"
+							tabindex={-1}
+							aria-selected={
+								suggestion().key === props.activeKey ? "true" : "false"
+							}
+							class={[
+								styles.option,
+								{ [styles.optionActive]: suggestion().key === props.activeKey },
+							]}
+							onMouseDown={(event) => event.preventDefault()}
+							onClick={() => props.onSelect(suggestion())}
+						>
+							{suggestion().image}
+							<span class="truncate">{suggestion().label}</span>
+						</div>
+					)}
+				</For>
 			</div>
 		</div>
 	);

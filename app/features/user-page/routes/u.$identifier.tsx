@@ -1,43 +1,44 @@
-import { useTranslation } from "react-i18next";
-import type { MetaFunction } from "react-router";
-import { Outlet, useLoaderData, useLocation } from "react-router";
+import { type RouteProps, useLocation } from "@solidjs/router";
+import { defineFileRoute } from "@solidjs/router/fs";
+import { createMemo } from "solid-js";
 import { Main } from "~/components/Main";
 import { useUser } from "~/features/auth/core/user";
-import { userPageMiddleware } from "~/features/user-page/user-page-middleware.server";
+import { useMetaTags } from "~/hooks/useMetaTags";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
-import * as SearchParams from "~/modules/search-params/search-params";
-import { metaTags } from "~/utils/remix";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import { avatarUrl, userPage } from "~/utils/urls";
+import * as queries from "../api/user-page-queries";
 import {
-	loader,
-	type UserPageLoaderData,
-} from "../loaders/u.$identifier.server";
+	UserPageLayoutContext,
+	UserPageNavItemsContext,
+} from "../user-page-hooks";
+import { userPageRedirectMiddleware } from "../user-page-middleware.server";
 import { userPageNavItems } from "../user-page-nav";
-import type { Route } from "./+types/u.$identifier";
+import { userPageRedirectPath } from "../user-page-urls";
 
-export { loader };
+export const middleware = [userPageRedirectMiddleware];
 
-export const middleware: Route.MiddlewareFunction[] = [userPageMiddleware];
-
-export const shouldRevalidate = SearchParams.skipSearchOnlyRevalidation;
-
-export const meta: MetaFunction<typeof loader> = (args) => {
-	if (!args.loaderData) return [];
-
-	return metaTags({
-		title: args.loaderData.user.username,
-		description: `${args.loaderData.user.username}'s profile on sendou.ink including builds, tournament results, art and more.`,
-		location: args.location,
-	});
-};
+export const route = defineFileRoute("/u/:identifier", {
+	preload: ({ params }) => {
+		void queries.userPageLayout(params.identifier);
+	},
+	info: {
+		customTheme: (params) =>
+			queries
+				.userPageLayout(params.identifier)
+				.then((data) => data.customTheme),
+	},
+});
 
 export const handle: SendouRouteHandle = {
 	i18n: ["user", "badges"],
-	breadcrumb: ({ match }) => {
-		const data = match.loaderData as UserPageLoaderData | undefined;
-
-		if (!data) return [];
+	breadcrumb: async ({ match }) => {
+		// the page shows the query's error (a missing user), the breadcrumb just leaves it out
+		const data = await queries
+			.userPageLayout(match.params.identifier as string)
+			.catch(() => null);
+		if (!data) return;
 
 		const imgPath = data.user.avatar ? avatarUrl(data.user.avatar, "sm") : null;
 
@@ -45,14 +46,14 @@ export const handle: SendouRouteHandle = {
 			return {
 				text: data.user.username,
 				href: userPage(data.user),
-				type: "TEXT",
+				type: "TEXT" as const,
 			};
 		}
 
 		return {
 			imgPath,
 			href: userPage(data.user),
-			type: "IMAGE",
+			type: "IMAGE" as const,
 			text: data.user.username,
 			identiconInput: String(data.user.id),
 		};
@@ -61,31 +62,49 @@ export const handle: SendouRouteHandle = {
 
 const WIDE_LAYOUT_SUB_PAGES = ["results", "edit-widgets", "seasons"];
 
-export default function UserPageLayout() {
-	const data = useLoaderData<typeof loader>();
+export default function UserPageLayout(props: RouteProps<"/u/:identifier">) {
+	const data = createMemo(() =>
+		queries.userPageLayout(props.params.identifier),
+	);
 	const user = useUser();
 	const isStaff = useHasRole("STAFF");
 	const location = useLocation();
 	const { t } = useTranslation(["common"]);
 
-	const isOwnPage = data.user.id === user?.id;
+	// read only when the URL isn't the user's preferred one, the query throwing the redirect to it
+	const redirect = createMemo(() =>
+		userPageRedirectPath(location, data().user)
+			? queries.userPageRedirect(
+					props.params.identifier,
+					`${location.pathname}${location.search}`,
+				)
+			: null,
+	);
 
-	const allResultsCount =
-		data.user.calendarEventResultsCount + data.user.tournamentResultsCount;
+	useMetaTags(() => ({
+		title: data().user.username,
+		description: `${data().user.username}'s profile on sendou.ink including builds, tournament results, art and more.`,
+	}));
 
-	const navItems = userPageNavItems({
-		user: data.user,
-		t,
-		isOwnPage,
-		isStaff,
-		hasResults: allResultsCount > 0,
-		counts: {
-			results: allResultsCount,
-			builds: data.user.buildsCount,
-			vods: data.user.vodsCount,
-			art: data.user.artCount,
-		},
-	});
+	const navItems = () => {
+		const allResultsCount =
+			data().user.calendarEventResultsCount +
+			data().user.tournamentResultsCount;
+
+		return userPageNavItems({
+			user: data().user,
+			t,
+			isOwnPage: data().user.id === user()?.id,
+			isStaff: isStaff(),
+			hasResults: allResultsCount > 0,
+			counts: {
+				results: allResultsCount,
+				builds: data().user.buildsCount,
+				vods: data().user.vodsCount,
+				art: data().user.artCount,
+			},
+		});
+	};
 
 	return (
 		<Main
@@ -95,7 +114,11 @@ export default function UserPageLayout() {
 				) || location.pathname.endsWith("/builds")
 			}
 		>
-			<Outlet context={{ navItems }} />
+			<UserPageLayoutContext value={data}>
+				<UserPageNavItemsContext value={navItems}>
+					{redirect() === null ? props.children : null}
+				</UserPageNavItemsContext>
+			</UserPageLayoutContext>
 		</Main>
 	);
 }

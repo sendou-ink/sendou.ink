@@ -80,7 +80,6 @@ export function turnOf({
 		case "COUNTERPICK_MODE_REPEAT_OK":
 		case "COUNTERPICK": {
 			if (!mapList) return null;
-			// there exists an unplayed map
 			if (mapList.length > results.length) return null;
 			// match was completed without per-game results (e.g. drop-out)
 			if (results.length === 0) return null;

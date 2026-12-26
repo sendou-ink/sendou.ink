@@ -72,14 +72,7 @@ const tierSchema = v.object({
 
 export type TierListMakerTier = v.InferOutput<typeof tierSchema>;
 
-type TierListItemSchemaType = v.InferOutput<typeof tierListItemSchema>;
-
 export const tierListStateSerializedSchema = v.object({
 	tiers: v.array(tierSchema),
 	tierItems: v.array(v.tuple([v.string(), v.array(tierListItemSchema)])),
 });
-
-export type TierListState = {
-	tiers: Array<TierListMakerTier>;
-	tierItems: Map<string, TierListItemSchemaType[]>;
-};

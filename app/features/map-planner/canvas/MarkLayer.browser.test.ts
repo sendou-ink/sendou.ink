@@ -1,9 +1,9 @@
-import Konva from "konva";
 import { afterEach, describe, expect, test } from "vitest";
 import type { Projection } from "../core/MapProjection";
 import * as PlanDocument from "../core/PlanDocument";
 import type { MapMark } from "../core/PlanMap";
 import type { BoardView } from "./BoardView";
+import * as Konva from "./Konva";
 import * as MarkLayer from "./MarkLayer";
 
 /** Straight from above, ten map pixels a world unit, the world's origin in the middle of the stage. */

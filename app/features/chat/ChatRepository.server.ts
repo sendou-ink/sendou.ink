@@ -26,7 +26,6 @@ const MESSAGES_DEFAULT_LIMIT = 500;
  */
 const SQ_MEMBERSHIP_LOOKBACK_HOURS = 72;
 
-/** Chat rooms by id. */
 export async function findAllRoomsByIds(roomIds: number[]) {
 	return db
 		.selectFrom("ChatRoom")
@@ -595,7 +594,6 @@ function noOwner(
 	);
 }
 
-/** Whether the owner row's room is one the user can still be in: unexpired and unclosed. */
 function isOpenRoom(chatRoomIdColumn: string, now: number) {
 	return sql<SqlBool>`exists (
 		select 1 from "ChatRoom"

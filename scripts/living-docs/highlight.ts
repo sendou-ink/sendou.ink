@@ -58,7 +58,6 @@ const PRIMITIVE_TYPES = new Set([
 	"bigint",
 ]);
 
-/** TypeScript source as HTML with token classes for the code block styles. */
 export function highlight(code: string) {
 	let html = "";
 

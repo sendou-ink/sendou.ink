@@ -1,8 +1,10 @@
-import type { LoaderFunctionArgs } from "react-router";
 import * as NotificationFactory from "~/db/seed/factories/NotificationFactory";
 import { requireUser } from "~/features/auth/core/user.server";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
-import { defineAction } from "~/form/define-action.server";
+import {
+	defineHandler,
+	type HandlerArgs,
+} from "~/modules/resource-routes/resource-route-handler.server";
 import {
 	SAMPLE_NOTIFICATION_TYPES,
 	SAMPLE_NOTIFICATIONS,
@@ -10,17 +12,17 @@ import {
 import { sendNotificationSchema } from "../dev-tools-schemas";
 import { requireDevTools } from "../dev-tools-utils.server";
 
-export type DevNotificationsLoaderData = ReturnType<typeof loader>;
+export type DevNotificationsResponse = ReturnType<typeof GET>;
 
-export const loader = ({ request }: LoaderFunctionArgs) => {
+export const GET = ({ request }: HandlerArgs) => {
 	requireDevTools(request);
 
 	return { types: SAMPLE_NOTIFICATION_TYPES };
 };
 
 // in-app only: going around `notify` means no web push can ever leave from here
-export const action = defineAction(
-	{ body: sendNotificationSchema, onInvalidBody: "badRequest" },
+export const POST = defineHandler(
+	{ body: sendNotificationSchema },
 	async ({ request, body }) => {
 		requireDevTools(request);
 		const user = requireUser();

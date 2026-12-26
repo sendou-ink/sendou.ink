@@ -1,18 +1,17 @@
-import { Eye, EyeOff, Users } from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
-import type { FetcherWithComponents } from "react-router";
 import * as R from "remeda";
+import { createSignal, For, Show } from "solid-js";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
 import { toastQueue } from "~/components/elements/Toast";
 import { FormWithConfirm } from "~/components/FormWithConfirm";
+import { Eye, EyeOff, Users } from "~/components/icons/lucide";
 import { useUser } from "~/features/auth/core/user";
 import { useUnsavedChangesChecker } from "~/form/UnsavedChangesGuard";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
-import { useActionSubmit } from "~/hooks/useActionSubmit";
+import { useMutation } from "~/hooks/useMutation";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParamsTyped } from "~/modules/search-params/hooks";
 import { teamSchedulePage } from "~/utils/urls";
-import { saveWeekSchema } from "../availability-schemas";
+import * as mutations from "../api/schedule-mutations";
 import { scheduleWeekSearchParams } from "../availability-search-params";
 import type {
 	AvailabilityEditorWeek,
@@ -26,30 +25,40 @@ import { WeekAvailabilityEditor } from "./WeekAvailabilityEditor";
 import { WeekToggle } from "./WeekToggle";
 
 /** The events page's "My schedule": editor with current/next week toggle, "Copy last week" prefill and save. */
-export function MySchedule({
-	data,
-	teams,
-}: {
+export function MySchedule(props: {
 	data: MyScheduleData;
 	teams: Array<ScheduleAudienceTeam>;
 }) {
 	const { t } = useTranslation(["schedule", "common"]);
 	const user = useUser();
-	const [{ week }, setParams] = useSearchParamsTyped(scheduleWeekSearchParams);
-	const [weeks, setWeeks] = React.useState<Array<AvailabilityEditorWeek>>(() =>
-		data.weeks.map((editorWeek) => editorWeek.days),
-	);
-	const [visibilityDialogOpen, setVisibilityDialogOpen] = React.useState(false);
-	const [emptyWeekConfirmOpen, setEmptyWeekConfirmOpen] = React.useState(false);
-	const hiddenFrom = ScheduleVisibility.hiddenFrom({
-		visibility: user?.preferences.scheduleVisibility,
-		teams,
+	const [params, setParams] = useSearchParamsTyped(scheduleWeekSearchParams);
+	const loaderWeeks = () =>
+		props.data.weeks.map((editorWeek) => editorWeek.days);
+	// the editor's own copy once edited, until then the query's weeks
+	const [editedWeeks, setEditedWeeks] =
+		createSignal<Array<AvailabilityEditorWeek> | null>(null);
+	const weeks = () => editedWeeks() ?? loaderWeeks();
+	const setWeeks = (next: Array<AvailabilityEditorWeek>) =>
+		setEditedWeeks(() => next);
+	const [visibilityDialogOpen, setVisibilityDialogOpen] = createSignal(false);
+	const [emptyWeekConfirmOpen, setEmptyWeekConfirmOpen] = createSignal(false);
+	const hiddenFrom = () =>
+		ScheduleVisibility.hiddenFrom({
+			visibility: user()?.preferences.scheduleVisibility,
+			teams: props.teams,
+		});
+	const isRestricted = () =>
+		hiddenFrom().friends || hiddenFrom().teams.length > 0;
+	const saveWeekMutation = useMutation(mutations.saveWeek, {
+		onResult: (result) => {
+			if (!result?.saved) return;
+
+			toastQueue.add(
+				{ message: t("schedule:editor.saved"), variant: "success" },
+				{ timeout: 5000 },
+			);
+		},
 	});
-	const isRestricted = hiddenFrom.friends || hiddenFrom.teams.length > 0;
-	const { submit, fetcher, state } = useActionSubmit(saveWeekSchema, {
-		encType: "application/json",
-	});
-	useSavedToast(fetcher);
 	const { formatter: headingFormatter } = useDateTimeFormat(
 		{
 			month: "short",
@@ -58,40 +67,39 @@ export function MySchedule({
 		{ wallClock: true },
 	);
 
-	// dirty = editor differs from the loader (a save revalidates it, reading clean again) or the day
+	// dirty = editor differs from the query (a save revalidates it, reading clean again) or the day
 	// popover holds uncommitted edits. Edits survive same-route navigations (view tabs), so only a
 	// pathname change or a full unload warns
-	const hasPendingDraftRef = React.useRef(false);
+	let hasPendingDraft = false;
 	useUnsavedChangesChecker(
 		(navigation) =>
-			fetcher.state === "idle" &&
+			!saveWeekMutation.pending() &&
 			(!navigation ||
 				navigation.currentLocation.pathname !==
 					navigation.nextLocation.pathname) &&
-			(hasPendingDraftRef.current ||
-				!R.isDeepEqual(
-					weeks,
-					data.weeks.map((editorWeek) => editorWeek.days),
-				)),
+			(hasPendingDraft || !R.isDeepEqual(weeks(), loaderWeeks())),
 	);
 
-	const weekIndex = week === "next" ? 1 : 0;
-	const shownDays = weeks[weekIndex];
+	const weekIndex = () => (params().week === "next" ? 1 : 0);
+	const shownDays = () => weeks()[weekIndex()];
 
-	const copySourceRanges =
-		weekIndex === 0 ? data.lastWeekRanges : weeks[0].map((day) => day.ranges);
-	const canCopy =
-		copySourceRanges?.some((ranges) => ranges.length > 0) ?? false;
+	const copySourceRanges = () =>
+		weekIndex() === 0
+			? props.data.lastWeekRanges
+			: weeks()[0].map((day) => day.ranges);
+	const canCopy = () =>
+		copySourceRanges()?.some((ranges) => ranges.length > 0) ?? false;
 
 	const copyPreviousWeek = () => {
-		if (!copySourceRanges) return;
+		const sourceRanges = copySourceRanges();
+		if (!sourceRanges) return;
 
 		setWeeks(
-			weeks.map((days, index) =>
-				index === weekIndex
+			weeks().map((days, index) =>
+				index === weekIndex()
 					? days.map((day, dayIndex) => ({
 							...day,
-							ranges: copySourceRanges[dayIndex],
+							ranges: sourceRanges[dayIndex],
 						}))
 					: days,
 			),
@@ -99,9 +107,9 @@ export function MySchedule({
 	};
 
 	const saveWeek = () => {
-		submit("SAVE_WEEK", {
-			timezone: data.timezone,
-			days: shownDays.map((day) => ({
+		void saveWeekMutation({
+			timezone: props.data.timezone,
+			days: shownDays().map((day) => ({
 				date: day.date,
 				ranges: day.ranges,
 				note: day.note,
@@ -110,44 +118,46 @@ export function MySchedule({
 	};
 
 	return (
-		<section className="stack sm" data-testid="my-schedule">
-			<div className={styles.header}>
-				<div className={styles.title}>
-					<h2 className="text-lg mx-2">{t("schedule:editor.title")}</h2>
-					{user?.team ? (
-						<LinkButton
-							to={scheduleWeekSearchParams.href(
-								teamSchedulePage(user.team.customUrl),
-								{ week },
-							)}
-							variant="minimal"
-							size="miniscule"
-							icon={<Users />}
-							testId="team-schedule-link"
-						>
-							{t("schedule:editor.teamSchedule")}
-						</LinkButton>
-					) : null}
+		<section class="stack sm" data-testid="my-schedule">
+			<div class={styles.header}>
+				<div class={styles.title}>
+					<h2 class="text-lg mx-2">{t("schedule:editor.title")}</h2>
+					<Show when={user()?.team}>
+						{(team) => (
+							<LinkButton
+								to={scheduleWeekSearchParams.href(
+									teamSchedulePage(team().customUrl),
+									{ week: params().week },
+								)}
+								variant="minimal"
+								size="miniscule"
+								icon={<Users />}
+								testId="team-schedule-link"
+							>
+								{t("schedule:editor.teamSchedule")}
+							</LinkButton>
+						)}
+					</Show>
 					<SendouButton
 						variant="minimal"
 						size="miniscule"
-						icon={isRestricted ? <EyeOff /> : <Eye />}
+						icon={isRestricted() ? <EyeOff /> : <Eye />}
 						onClick={() => setVisibilityDialogOpen(true)}
 						testId="schedule-visibility-button"
 					>
-						{isRestricted
+						{isRestricted()
 							? t("schedule:visibility.limited")
 							: t("schedule:visibility.button")}
 					</SendouButton>
 				</div>
 				<WeekToggle
 					name="my-schedule-week"
-					value={week}
+					value={params().week}
 					onChange={(value) => setParams({ week: value })}
 					renderExtra={(value) =>
-						!data.weeks[value === "next" ? 1 : 0].submitted ? (
+						!props.data.weeks[value === "next" ? 1 : 0].submitted ? (
 							<span
-								className={styles.notFilled}
+								class={styles.notFilled}
 								data-testid={`week-not-filled-${value}`}
 							>
 								• {t("schedule:editor.notFilled")}
@@ -156,42 +166,50 @@ export function MySchedule({
 					}
 				/>
 			</div>
-			<h3 className={styles.weekHeading}>
+			<h3 class={styles.weekHeading}>
 				{t("schedule:team.weekHeading", {
-					week: data.weeks[weekIndex].weekNumber,
+					week: props.data.weeks[weekIndex()].weekNumber,
 				})}{" "}
 				·{" "}
-				{headingFormatter.formatRange(
-					dateAtNoon(shownDays[0].date),
-					dateAtNoon(shownDays[6].date),
+				{headingFormatter().formatRange(
+					dateAtNoon(shownDays()[0].date),
+					dateAtNoon(shownDays()[6].date),
 				)}
 			</h3>
-			<WeekAvailabilityEditor
-				key={data.weeks[weekIndex].weekStartsAt}
-				value={shownDays}
-				commitments={data.commitments.map((commitment) => ({
-					date: commitment.date,
-					range: commitment.range,
-					name: commitment.name ?? t("schedule:commitment.scrim"),
-				}))}
-				notSharedWith={[
-					...(hiddenFrom.friends ? [t("schedule:visibility.friends")] : []),
-					...hiddenFrom.teams.map((team) => team.name),
-				]}
-				onChange={(value) =>
-					setWeeks(
-						weeks.map((days, index) => (index === weekIndex ? value : days)),
-					)
-				}
-				onPendingDraftChange={(hasPendingDraft) => {
-					hasPendingDraftRef.current = hasPendingDraft;
-				}}
-			/>
-			<div className={styles.actions}>
+			{/* a new week remounts the editor */}
+			<For each={[props.data.weeks[weekIndex()].weekStartsAt]}>
+				{() => (
+					<WeekAvailabilityEditor
+						value={shownDays()}
+						commitments={props.data.commitments.map((commitment) => ({
+							date: commitment.date,
+							range: commitment.range,
+							name: commitment.name ?? t("schedule:commitment.scrim"),
+						}))}
+						notSharedWith={[
+							...(hiddenFrom().friends
+								? [t("schedule:visibility.friends")]
+								: []),
+							...hiddenFrom().teams.map((team) => team.name),
+						]}
+						onChange={(value) =>
+							setWeeks(
+								weeks().map((days, index) =>
+									index === weekIndex() ? value : days,
+								),
+							)
+						}
+						onPendingDraftChange={(pending) => {
+							hasPendingDraft = pending;
+						}}
+					/>
+				)}
+			</For>
+			<div class={styles.actions}>
 				<SendouButton
 					variant="outlined"
 					size="small"
-					isDisabled={!canCopy}
+					isDisabled={!canCopy()}
 					onClick={copyPreviousWeek}
 					testId="copy-last-week-button"
 				>
@@ -199,9 +217,9 @@ export function MySchedule({
 				</SendouButton>
 				<SendouButton
 					size="small"
-					isDisabled={state !== "idle"}
+					isDisabled={saveWeekMutation.pending()}
 					onClick={() =>
-						shownDays.every((day) => day.ranges.length === 0)
+						shownDays().every((day) => day.ranges.length === 0)
 							? setEmptyWeekConfirmOpen(true)
 							: saveWeek()
 					}
@@ -211,42 +229,20 @@ export function MySchedule({
 				</SendouButton>
 			</div>
 			<FormWithConfirm
-				isOpen={emptyWeekConfirmOpen}
+				isOpen={emptyWeekConfirmOpen()}
 				onOpenChange={setEmptyWeekConfirmOpen}
 				dialogHeading={t("schedule:editor.emptyWeekConfirm")}
 				submitButtonText={t("common:actions.confirm")}
 				onConfirm={saveWeek}
 			/>
-			{visibilityDialogOpen ? (
+			{visibilityDialogOpen() ? (
 				<ScheduleVisibilityDialog
-					teams={teams}
+					teams={props.teams}
 					close={() => setVisibilityDialogOpen(false)}
 				/>
 			) : null}
 		</section>
 	);
-}
-
-function useSavedToast(fetcher: FetcherWithComponents<unknown>) {
-	const { t } = useTranslation(["schedule"]);
-	const previousStateRef = React.useRef(fetcher.state);
-
-	React.useEffect(() => {
-		if (
-			previousStateRef.current !== "idle" &&
-			fetcher.state === "idle" &&
-			fetcher.data === null
-		) {
-			toastQueue.add(
-				{
-					message: t("schedule:editor.saved"),
-					variant: "success",
-				},
-				{ timeout: 5000 },
-			);
-		}
-		previousStateRef.current = fetcher.state;
-	}, [fetcher.state, fetcher.data, t]);
 }
 
 function dateAtNoon(date: string) {

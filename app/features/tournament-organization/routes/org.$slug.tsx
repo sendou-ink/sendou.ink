@@ -1,17 +1,18 @@
 import { TZDate } from "@date-fns/tz";
-import clsx from "clsx";
+import type { RouteProps } from "@solidjs/router";
+import { defineFileRoute } from "@solidjs/router/fs";
+import type { JSX } from "@solidjs/web";
 import {
-	ChartNoAxesColumn,
-	Link as LinkIcon,
-	Lock,
-	LogOut,
-	SquarePen,
-	Users,
-} from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
-import type { MetaFunction } from "react-router";
-import { Link, useLoaderData } from "react-router";
+	type Accessor,
+	createContext,
+	createMemo,
+	createSignal,
+	For,
+	Loading,
+	lazy,
+	Show,
+	useContext,
+} from "solid-js";
 import { Alert } from "~/components/Alert";
 import { Avatar } from "~/components/Avatar";
 import { Divider } from "~/components/Divider";
@@ -25,6 +26,14 @@ import {
 } from "~/components/elements/Tabs";
 import { FormWithConfirm } from "~/components/FormWithConfirm";
 import { Image } from "~/components/Image";
+import {
+	ChartNoAxesColumn,
+	Link as LinkIcon,
+	Lock,
+	LogOut,
+	SquarePen,
+	Users,
+} from "~/components/icons/lucide";
 import { LocaleTime } from "~/components/LocaleTime";
 import { Main } from "~/components/Main";
 import { Pagination } from "~/components/Pagination";
@@ -33,6 +42,7 @@ import { TierPill } from "~/components/TierPill";
 import { UserLink } from "~/components/UserLink";
 import { useUser } from "~/features/auth/core/user";
 import { BadgeDisplay } from "~/features/badges/components/BadgeDisplay";
+import { tournamentLandingPage } from "~/features/tournament/tournament-urls";
 import { BannedUsersList } from "~/features/tournament-organization/components/BannedPlayersList";
 import {
 	tournamentOrganizationEditPage,
@@ -41,63 +51,67 @@ import {
 } from "~/features/tournament-organization/tournament-organization-urls";
 import { SendouForm } from "~/form/SendouForm";
 import { useUserIntlPreference } from "~/hooks/intl/useUserIntlPreference";
+import { useMetaTags } from "~/hooks/useMetaTags";
+import { type Mutation, useMutation } from "~/hooks/useMutation";
 import { useSearchParamPagination } from "~/hooks/useSearchParamPagination";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasPermission, useHasRole } from "~/modules/permissions/hooks";
+import { useLocationSearchParams } from "~/modules/search-params/hooks";
 import { databaseTimestampToDate } from "~/utils/dates";
-import { invariant } from "~/utils/invariant";
-import { metaTags, type SerializeFrom } from "~/utils/remix";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import {
 	BLANK_IMAGE_URL,
 	calendarEventPage,
 	navIconUrl,
 	smallImageUrl,
-	tournamentPage,
 } from "~/utils/urls";
-import { action } from "../actions/org.$slug.server";
+import * as mutations from "../api/organization-mutations";
+import type {
+	ActiveOrganizationData,
+	OrganizationEventsData,
+	OrganizationSeriesData,
+} from "../api/organization-queries";
+import * as queries from "../api/organization-queries";
 import { EventCalendar } from "../components/EventCalendar";
 import { SocialLinksList } from "../components/SocialLinksList";
-import {
-	loader,
-	type OrganizationPageLoaderData,
-} from "../loaders/org.$slug.server";
 import { TOURNAMENT_SERIES_EVENTS_PER_PAGE } from "../tournament-organization-constants";
 import { updateIsEstablishedSchema } from "../tournament-organization-schemas";
 import { tournamentOrganizationSearchParams } from "../tournament-organization-search-params";
 import styles from "./org.$slug.module.css";
 
-export { action, loader };
+export const route = defineFileRoute("/org/:slug", {
+	preload: ({ params, location }) => {
+		void queries.organizationDetails(params.slug);
+		const searchParams = tournamentOrganizationSearchParams.parse(
+			new URLSearchParams(location.search),
+		);
+		void queries.organizationEvents(params.slug, searchParams);
+		const { series, source } = searchParams;
+		if (series || source) {
+			void queries.organizationSeries(params.slug, {
+				series,
+				source,
+			});
+		}
+	},
+});
+
+type LeaderboardEntry = NonNullable<
+	OrganizationSeriesData["leaderboard"]
+>[number];
 
 // lazy so the WebGL trophy renderer only loads for the few organizations with trophies
-const OrgTrophyGrid = React.lazy(() =>
-	import("../components/OrgTrophyGrid").then((module) => ({
-		default: module.OrgTrophyGrid,
-	})),
-);
-
-export const meta: MetaFunction<typeof loader> = (args) => {
-	if (!args.loaderData) return [];
-
-	return metaTags({
-		title: args.loaderData.organization.name,
-		location: args.location,
-		description: args.loaderData.isArchived
-			? undefined
-			: (args.loaderData.organization.description ?? undefined),
-		image: args.loaderData.organization.avatarUrl
-			? {
-					url: args.loaderData.organization.avatarUrl,
-					dimensions: { width: 124, height: 124 },
-				}
-			: undefined,
-	});
-};
+const OrgTrophyGrid = lazy(() => import("../components/OrgTrophyGrid"), {
+	export: "OrgTrophyGrid",
+});
 
 export const handle: SendouRouteHandle = {
 	i18n: ["badges", "org", "trophies"],
-	breadcrumb: ({ match }) => {
-		const data = match.loaderData as SerializeFrom<typeof loader> | undefined;
-
+	breadcrumb: async ({ match }) => {
+		// the page shows the query's error (a missing organization), the breadcrumb just leaves it out
+		const data = await queries
+			.organizationDetails(match.params.slug as string)
+			.catch(() => null);
 		if (!data) return [];
 
 		return [
@@ -121,42 +135,94 @@ export const handle: SendouRouteHandle = {
 	},
 };
 
-export default function TournamentOrganizationPage() {
-	const data = useLoaderData<typeof loader>();
-
-	if (data.isArchived) {
-		return <ArchivedOrganization organization={data.organization} />;
-	}
-
-	return <ActiveOrganization />;
+interface OrganizationPageValue {
+	organization: Accessor<ActiveOrganizationData>;
+	events: Accessor<OrganizationEventsData>;
+	archive: Mutation<[slug: string], unknown>;
+	delete: Mutation<[slug: string], unknown>;
 }
 
-function useActiveOrganizationData() {
-	const data = useLoaderData<typeof loader>();
-	invariant(!data.isArchived, "Organization is archived");
+const OrganizationPageContext = createContext<OrganizationPageValue>();
 
-	return data;
+export default function TournamentOrganizationPage(
+	props: RouteProps<"/org/:slug">,
+) {
+	const data = createMemo(() => queries.organizationDetails(props.params.slug));
+	// created here as the views calling them are gone once the data they change lands
+	const archive = useMutation(mutations.archiveOrganization);
+	const unarchive = useMutation(mutations.unarchiveOrganization);
+	const deleteOrganization = useMutation(mutations.deleteOrganization);
+
+	const activeOrganization = () => {
+		const value = data();
+
+		return value.isArchived ? null : value;
+	};
+
+	useMetaTags(() => {
+		const value = data();
+
+		return {
+			title: value.organization.name,
+			description: value.isArchived
+				? undefined
+				: (value.organization.description ?? undefined),
+			image: value.organization.avatarUrl
+				? {
+						url: value.organization.avatarUrl,
+						dimensions: { width: 124, height: 124 },
+					}
+				: undefined,
+		};
+	});
+
+	return (
+		<Show
+			when={activeOrganization()}
+			fallback={
+				<ArchivedOrganization
+					organization={data().organization}
+					onUnarchive={() => void unarchive(data().organization.slug)}
+				/>
+			}
+		>
+			{(organization) => (
+				<ActiveOrganization
+					organization={organization}
+					archive={archive}
+					delete={deleteOrganization}
+				/>
+			)}
+		</Show>
+	);
 }
 
-function ArchivedOrganization({
-	organization,
-}: {
+/** The data and mutations of the page of an organization that isn't archived, for its components. */
+function useOrganizationPage() {
+	const value = useContext(OrganizationPageContext);
+	if (!value) throw new Error("useOrganizationPage outside of its page");
+
+	return value;
+}
+
+function ArchivedOrganization(props: {
 	organization: { name: string; avatarUrl: string | null };
+	onUnarchive: () => void;
 }) {
 	const { t } = useTranslation(["org"]);
 	const isAdmin = useHasRole("ADMIN");
 
 	return (
-		<Main className="stack lg items-center">
-			<div className="stack md items-center text-center">
-				<Avatar size="lg" url={organization.avatarUrl ?? undefined} />
-				<div className="text-xl font-bold">{organization.name}</div>
+		<Main class="stack lg items-center">
+			<div class="stack md items-center text-center">
+				<Avatar size="lg" url={props.organization.avatarUrl ?? undefined} />
+				<div class="text-xl font-bold">{props.organization.name}</div>
 				<Alert variation="INFO">{t("org:archived.notice")}</Alert>
 			</div>
-			{isAdmin ? (
+			{isAdmin() ? (
 				<FormWithConfirm
-					dialogHeading={`Unarchive organization "${organization.name}"?`}
-					fields={[["_action", "UNARCHIVE_ORGANIZATION"]]}
+					dialogHeading={`Unarchive organization "${props.organization.name}"?`}
+					onConfirm={props.onUnarchive}
 					submitButtonText="Unarchive"
 					submitButtonVariant="primary"
 				>
@@ -169,53 +235,95 @@ function ArchivedOrganization({
 	);
 }
 
-function ActiveOrganization() {
-	const data = useActiveOrganizationData();
+function ActiveOrganization(props: {
+	organization: Accessor<ActiveOrganizationData>;
+	archive: OrganizationPageValue["archive"];
+	delete: OrganizationPageValue["delete"];
+}) {
+	const searchParams = useLocationSearchParams(
+		tournamentOrganizationSearchParams,
+	);
+	const slug = () => props.organization().organization.slug;
+	const events = createMemo(() =>
+		queries.organizationEvents(slug(), searchParams()),
+	);
+	const shownSeries = createMemo(() => {
+		const { series, source } = searchParams();
+
+		return series || source
+			? queries.organizationSeries(slug(), { series, source })
+			: null;
+	});
 
 	return (
-		<Main className="stack lg">
-			<LogoHeader />
-			<InfoTabs />
-			{data.organization.series.length > 0 ? (
-				<SeriesSelector series={data.organization.series} />
-			) : null}
-			{data.series ? (
-				<SeriesView series={data.series} />
-			) : (
-				<AllTournamentsView />
+		<Show when={events()}>
+			{(loadedEvents) => (
+				<OrganizationPageContext
+					value={{
+						organization: props.organization,
+						events: loadedEvents,
+						archive: props.archive,
+						delete: props.delete,
+					}}
+				>
+					<Main class="stack lg">
+						<LogoHeader />
+						<InfoTabs />
+						{props.organization().organization.series.length > 0 ? (
+							<SeriesSelector
+								series={props.organization().organization.series}
+							/>
+						) : null}
+						<Show when={shownSeries()} fallback={<AllTournamentsView />}>
+							{(series) => <SeriesView series={series()} />}
+						</Show>
+					</Main>
+				</OrganizationPageContext>
 			)}
-		</Main>
+		</Show>
 	);
 }
 
 function LogoHeader() {
 	const { t } = useTranslation(["common", "org"]);
-	const data = useActiveOrganizationData();
+	const page = useOrganizationPage();
 	const user = useUser();
-	const canEditOrganization = useHasPermission(data.organization, "EDIT");
+	const leave = useMutation(mutations.leaveOrganization);
+	const canEditOrganization = useHasPermission(
+		() => page.organization().organization,
+		"EDIT",
+	);
 
-	const currentMember = user
-		? data.organization.members.find((m) => m.id === user.id)
-		: undefined;
-	const isOrgAdmin = currentMember?.role === "ADMIN";
-	const isSoleAdmin =
-		isOrgAdmin &&
-		data.organization.members.filter((m) => m.role === "ADMIN").length === 1;
+	const currentMember = () => {
+		const userId = user()?.id;
+		return userId
+			? page.organization().organization.members.find((m) => m.id === userId)
+			: undefined;
+	};
+	const isOrgAdmin = () => currentMember()?.role === "ADMIN";
+	const isSoleAdmin = () =>
+		isOrgAdmin() &&
+		page.organization().organization.members.filter((m) => m.role === "ADMIN")
+			.length === 1;
 
 	return (
-		<div className="stack horizontal md">
+		<div class="stack horizontal md">
 			<Avatar
 				size="lg"
-				url={data.organization.avatarUrl ?? undefined}
+				url={page.organization().organization.avatarUrl ?? undefined}
 				loading="eager"
 			/>
-			<div className={clsx("stack sm", styles.logoHeaderText)}>
-				<div className="text-xl font-bold">{data.organization.name}</div>
-				{canEditOrganization || currentMember ? (
-					<div className="stack horizontal sm items-start flex-wrap">
-						{canEditOrganization ? (
+			<div class={["stack sm", styles.logoHeaderText]}>
+				<div class="text-xl font-bold">
+					{page.organization().organization.name}
+				</div>
+				{canEditOrganization() || currentMember() ? (
+					<div class="stack horizontal sm items-start flex-wrap">
+						{canEditOrganization() ? (
 							<LinkButton
-								to={tournamentOrganizationEditPage(data.organization.slug)}
+								to={tournamentOrganizationEditPage(
+									page.organization().organization.slug,
+								)}
 								icon={<SquarePen />}
 								size="small"
 								variant="outlined"
@@ -224,9 +332,11 @@ function LogoHeader() {
 								{t("common:actions.edit")}
 							</LinkButton>
 						) : null}
-						{isOrgAdmin ? (
+						{isOrgAdmin() ? (
 							<LinkButton
-								to={tournamentOrganizationStatsPage(data.organization.slug)}
+								to={tournamentOrganizationStatsPage(
+									page.organization().organization.slug,
+								)}
 								icon={<ChartNoAxesColumn />}
 								size="small"
 								variant="outlined"
@@ -235,10 +345,11 @@ function LogoHeader() {
 								{t("org:stats.title")}
 							</LinkButton>
 						) : null}
-						{currentMember ? (
-							isSoleAdmin ? (
+						{currentMember() ? (
+							isSoleAdmin() ? (
 								<SendouDialog
-									showHeading={false}
+									heading={t("org:leave.action")}
+									showCloseButton
 									trigger={
 										<SendouButton
 											icon={<LogOut />}
@@ -254,9 +365,11 @@ function LogoHeader() {
 							) : (
 								<FormWithConfirm
 									dialogHeading={t("org:leave.confirm", {
-										organizationName: data.organization.name,
+										organizationName: page.organization().organization.name,
 									})}
-									fields={[["_action", "LEAVE_ORGANIZATION"]]}
+									onConfirm={() =>
+										void leave(page.organization().organization.slug)
+									}
 									submitButtonText={t("org:leave.action")}
 								>
 									<SendouButton
@@ -271,8 +384,8 @@ function LogoHeader() {
 						) : null}
 					</div>
 				) : null}
-				<div className="whitespace-pre-wrap text-sm text-lighter">
-					{data.organization.description}
+				<div class="whitespace-pre-wrap text-sm text-lighter">
+					{page.organization().organization.description}
 				</div>
 			</div>
 		</div>
@@ -281,21 +394,35 @@ function LogoHeader() {
 
 function InfoTabs() {
 	const { t } = useTranslation(["org", "trophies"]);
-	const data = useActiveOrganizationData();
+	const page = useOrganizationPage();
 	const isAdmin = useHasRole("ADMIN");
-	const canBanPlayers = useHasPermission(data.organization, "BAN");
+	const canBanPlayers = useHasPermission(
+		() => page.organization().organization,
+		"BAN",
+	);
 
-	const hasSocials =
-		data.organization.socials && data.organization.socials.length > 0;
-	const hasBadges = data.organization.badges.length > 0;
-	const hasTrophies = data.trophies.length > 0;
-	const hasRewards = hasBadges || hasTrophies;
+	const hasSocials = () =>
+		(page.organization().organization.socials ?? []).length > 0;
+	const hasRewards = () =>
+		page.organization().organization.badges.length > 0 ||
+		page.organization().hasTrophies;
+	// the panel is mounted hidden, its trophies are loaded and drawn once it is first shown
+	const [hasOpenedRewards, setHasOpenedRewards] = createSignal(false);
 
 	return (
 		<div>
-			<SendouTabs keepPanelsMounted>
+			<SendouTabs
+				keepPanelsMounted
+				onSelectionChange={(key) => {
+					if (key === "rewards") setHasOpenedRewards(true);
+				}}
+			>
 				<SendouTabList>
-					<SendouTab id="socials" isDisabled={!hasSocials} icon={<LinkIcon />}>
+					<SendouTab
+						id="socials"
+						isDisabled={!hasSocials()}
+						icon={<LinkIcon />}
+					>
 						{t("org:edit.form.socialLinks.title")}
 					</SendouTab>
 					<SendouTab id="members" icon={<Users />}>
@@ -303,12 +430,12 @@ function InfoTabs() {
 					</SendouTab>
 					<SendouTab
 						id="rewards"
-						isDisabled={!hasRewards}
+						isDisabled={!hasRewards()}
 						icon={<Image path={navIconUrl("trophies")} alt="" width={16} />}
 					>
 						{t("org:edit.form.rewards.title")}
 					</SendouTab>
-					{canBanPlayers && data.bannedUsers ? (
+					{canBanPlayers() ? (
 						<SendouTab
 							id="banned-users"
 							icon={<Lock />}
@@ -317,30 +444,31 @@ function InfoTabs() {
 							{t("org:banned.title")}
 						</SendouTab>
 					) : null}
-					{isAdmin ? (
+					{isAdmin() ? (
 						<SendouTab id="admin" icon={<Lock />}>
 							Admin
 						</SendouTab>
 					) : null}
 				</SendouTabList>
 				<SendouTabPanel id="socials">
-					<SocialLinksList links={data.organization.socials ?? []} />
+					<SocialLinksList
+						links={page.organization().organization.socials ?? []}
+					/>
 				</SendouTabPanel>
 				<SendouTabPanel id="members">
 					<MembersList />
 				</SendouTabPanel>
 				<SendouTabPanel id="rewards">
-					<RewardsPanel
-						badges={data.organization.badges}
-						trophies={data.trophies}
-					/>
+					<Show when={hasOpenedRewards()}>
+						<RewardsPanel />
+					</Show>
 				</SendouTabPanel>
-				{data.bannedUsers ? (
+				{canBanPlayers() ? (
 					<SendouTabPanel id="banned-users">
-						<BannedUsersList bannedUsers={data.bannedUsers} />
+						<BannedUsersPanel />
 					</SendouTabPanel>
 				) : null}
-				{isAdmin ? (
+				{isAdmin() ? (
 					<SendouTabPanel id="admin">
 						<AdminControls />
 					</SendouTabPanel>
@@ -350,58 +478,83 @@ function InfoTabs() {
 	);
 }
 
-function RewardsPanel({
-	badges,
-	trophies,
-}: {
-	badges: OrganizationPageLoaderData["organization"]["badges"];
-	trophies: OrganizationPageLoaderData["trophies"];
-}) {
+function RewardsPanel() {
 	const { t } = useTranslation(["org", "trophies"]);
+	const page = useOrganizationPage();
+	const organization = () => page.organization().organization;
 
 	return (
-		<div className="stack sm">
-			{trophies.length > 0 ? (
+		<div class="stack sm">
+			{page.organization().hasTrophies ? (
 				<>
-					<Divider className="mt-2" smallText>
+					<Divider class="mt-2" smallText>
 						{t("trophies:title")}
 					</Divider>
-					<React.Suspense fallback={null}>
-						<OrgTrophyGrid trophies={trophies} />
-					</React.Suspense>
+					<OrganizationTrophyGrid slug={organization().slug} />
 				</>
 			) : null}
-			{badges.length > 0 ? (
+			{organization().badges.length > 0 ? (
 				<>
-					<Divider className="mt-2" smallText>
+					<Divider class="mt-2" smallText>
 						{t("org:edit.form.badges.title")}
 					</Divider>
-					<BadgeDisplay badges={badges} />
+					<BadgeDisplay badges={organization().badges} />
 				</>
 			) : null}
 		</div>
 	);
 }
 
-function AdminControls() {
-	const data = useActiveOrganizationData();
+function OrganizationTrophyGrid(props: { slug: string }) {
+	const trophies = createMemo(() => queries.organizationTrophies(props.slug));
 
 	return (
-		<div className="stack sm">
+		<Loading fallback={null}>
+			<OrgTrophyGrid trophies={trophies()} />
+		</Loading>
+	);
+}
+
+function BannedUsersPanel() {
+	const page = useOrganizationPage();
+
+	return (
+		<Show when={page.organization().bannedUsers}>
+			{(shownBannedUsers) => (
+				<BannedUsersList
+					organizationSlug={page.organization().organization.slug}
+					bannedUsers={shownBannedUsers()}
+				/>
+			)}
+		</Show>
+	);
+}
+
+function AdminControls() {
+	const page = useOrganizationPage();
+
+	return (
+		<div class="stack sm">
 			<SendouForm
-				className=""
+				class=""
 				schema={updateIsEstablishedSchema}
 				defaultValues={{
-					isEstablished: Boolean(data.organization.isEstablished),
+					organizationSlug: page.organization().organization.slug,
+					isEstablished: Boolean(
+						page.organization().organization.isEstablished,
+					),
 				}}
 				mode="autoSubmit"
+				mutation={mutations.updateIsEstablished}
 			>
 				{({ FormField }) => <FormField name="isEstablished" />}
 			</SendouForm>
-			{data.canBeArchived ? (
+			{page.organization().canBeArchived ? (
 				<FormWithConfirm
-					dialogHeading={`Archive organization "${data.organization.name}"?`}
-					fields={[["_action", "ARCHIVE_ORGANIZATION"]]}
+					dialogHeading={`Archive organization "${page.organization().organization.name}"?`}
+					onConfirm={() =>
+						void page.archive(page.organization().organization.slug)
+					}
 					submitButtonText="Archive"
 				>
 					<SendouButton variant="minimal-destructive">
@@ -409,13 +562,15 @@ function AdminControls() {
 					</SendouButton>
 				</FormWithConfirm>
 			) : (
-				<div className="text-xs text-lighter">
+				<div class="text-xs text-lighter">
 					Only an organization that has played a tournament can be archived
 				</div>
 			)}
 			<FormWithConfirm
-				dialogHeading={`Delete organization "${data.organization.name}"?`}
-				fields={[["_action", "DELETE_ORGANIZATION"]]}
+				dialogHeading={`Delete organization "${page.organization().organization.name}"?`}
+				onConfirm={() =>
+					void page.delete(page.organization().organization.slug)
+				}
 			>
 				<SendouButton variant="minimal-destructive">
 					Delete organization
@@ -427,40 +582,41 @@ function AdminControls() {
 
 function MembersList() {
 	const { t } = useTranslation(["org"]);
-	const data = useActiveOrganizationData();
+	const page = useOrganizationPage();
 
 	return (
-		<div className="stack sm text-sm">
-			{data.organization.members.map((member) => {
-				return (
-					<UserLink key={member.id} user={member} size="xs">
+		<div class="stack sm text-sm">
+			<For
+				each={page.organization().organization.members}
+				keyed={(member) => member.id}
+			>
+				{(member) => (
+					<UserLink user={member()} size="xs">
 						<div>
-							<div>{member.username}</div>
-							<div className="text-lighter text-xs">
-								{member.roleDisplayName ?? t(`org:roles.${member.role}`)}
+							<div>{member().username}</div>
+							<div class="text-lighter text-xs">
+								{member().roleDisplayName ?? t(`org:roles.${member().role}`)}
 							</div>
 						</div>
 					</UserLink>
-				);
-			})}
+				)}
+			</For>
 		</div>
 	);
 }
 
 function AllTournamentsView() {
-	const data = useActiveOrganizationData();
+	const page = useOrganizationPage();
 
 	return (
-		<div className={styles.eventsContainer}>
+		<div class={styles.eventsContainer}>
 			<EventCalendar
-				organizationSlug={data.organization.slug}
-				month={data.month}
-				year={data.year}
-				events={data.events}
+				organizationSlug={page.organization().organization.slug}
+				month={page.events().month}
+				year={page.events().year}
+				events={page.events().events}
 				fallbackLogoUrl={
-					data.organization.avatarUrl
-						? data.organization.avatarUrl
-						: BLANK_IMAGE_URL
+					page.organization().organization.avatarUrl || BLANK_IMAGE_URL
 				}
 			/>
 			<EventsList filteredByMonth />
@@ -468,41 +624,37 @@ function AllTournamentsView() {
 	);
 }
 
-function SeriesView({
-	series,
-}: {
-	series: NonNullable<OrganizationPageLoaderData["series"]>;
-}) {
+function SeriesView(props: { series: OrganizationSeriesData }) {
 	const { t } = useTranslation(["org"]);
 
-	const hasLeaderboard = Boolean(series.leaderboard);
-
 	return (
-		<div className="stack md">
-			<SeriesHeader series={series} />
+		<div class="stack md">
+			<SeriesHeader series={props.series} />
 			<div>
 				<SendouTabs keepPanelsMounted>
 					<SendouTabList>
-						<SendouTab id="events" number={series.eventsCount}>
+						<SendouTab id="events" number={props.series.eventsCount}>
 							{t("org:events.tabs.events")}
 						</SendouTab>
-						<SendouTab id="leaderboard" isDisabled={!hasLeaderboard}>
+						<SendouTab id="leaderboard" isDisabled={!props.series.leaderboard}>
 							{t("org:events.tabs.leaderboard")}
 						</SendouTab>
 					</SendouTabList>
 					<SendouTabPanel id="events">
-						<div className="stack lg">
+						<div class="stack lg">
 							<EventsList showYear />
-							<EventsPagination series={series} />
+							<EventsPagination eventsCount={props.series.eventsCount ?? 0} />
 						</div>
 					</SendouTabPanel>
 					<SendouTabPanel id="leaderboard">
-						{hasLeaderboard ? (
-							<EventLeaderboard
-								leaderboard={series.leaderboard!}
-								ownEntry={series.ownEntry}
-							/>
-						) : null}
+						<Show when={props.series.leaderboard}>
+							{(leaderboard) => (
+								<EventLeaderboard
+									leaderboard={leaderboard()}
+									ownEntry={props.series.ownEntry}
+								/>
+							)}
+						</Show>
 					</SendouTabPanel>
 				</SendouTabs>
 			</div>
@@ -510,76 +662,68 @@ function SeriesView({
 	);
 }
 
-function SeriesHeader({
-	series,
-}: {
-	series: NonNullable<OrganizationPageLoaderData["series"]>;
-}) {
+function SeriesHeader(props: { series: OrganizationSeriesData }) {
 	const { t } = useTranslation(["org"]);
 
 	return (
-		<div className="stack md">
-			<div className="stack horizontal md items-center">
-				{series.logoUrl ? (
+		<div class="stack md">
+			<div class="stack horizontal md items-center">
+				{props.series.logoUrl ? (
 					<img
 						alt=""
-						src={series.logoUrl}
+						src={props.series.logoUrl}
 						width={64}
 						height={64}
-						className="rounded-full"
+						class="rounded-full"
 					/>
 				) : null}
 				<div>
-					<div className="stack horizontal sm items-center">
-						<h2 className="text-lg">{series.name}</h2>
-						{series.tentativeTier ? (
-							<TierPill tier={series.tentativeTier} />
+					<div class="stack horizontal sm items-center">
+						<h2 class="text-lg">{props.series.name}</h2>
+						{props.series.tentativeTier ? (
+							<TierPill tier={props.series.tentativeTier} />
 						) : null}
 					</div>
-					{series.established ? (
-						<div className="text-lighter text-italic text-xs">
-							{t("org:events.established.short")}{" "}
-							<LocaleTime
-								date={series.established}
-								options={{ month: "numeric", year: "numeric" }}
-								inline
-							/>
-						</div>
-					) : null}
+					<Show when={props.series.established}>
+						{(established) => (
+							<div class="text-lighter text-italic text-xs">
+								{t("org:events.established.short")}{" "}
+								<LocaleTime
+									date={established()}
+									options={{ month: "numeric", year: "numeric" }}
+									inline
+								/>
+							</div>
+						)}
+					</Show>
 				</div>
 			</div>
-			<div className="text-sm whitespace-pre-wrap">{series.description}</div>
+			<div class="text-sm whitespace-pre-wrap">{props.series.description}</div>
 		</div>
 	);
 }
 
-function SeriesSelector({
-	series,
-}: {
-	series: OrganizationPageLoaderData["organization"]["series"];
+function SeriesSelector(props: {
+	series: ActiveOrganizationData["organization"]["series"];
 }) {
 	const { t } = useTranslation(["org"]);
 
 	return (
-		<div className="stack horizontal md flex-wrap">
+		<div class="stack horizontal md flex-wrap">
 			<SeriesButton>{t("org:events.all")}</SeriesButton>
-			{series.map((eachSeries) => (
-				<SeriesButton key={eachSeries.id} seriesId={eachSeries.id}>
-					{eachSeries.name}
-				</SeriesButton>
-			))}
+			<For each={props.series} keyed={(eachSeries) => eachSeries.id}>
+				{(eachSeries) => (
+					<SeriesButton seriesId={eachSeries().id}>
+						{eachSeries().name}
+					</SeriesButton>
+				)}
+			</For>
 		</div>
 	);
 }
 
-function SeriesButton({
-	children,
-	seriesId,
-}: {
-	children: React.ReactNode;
-	seriesId?: number;
-}) {
-	const data = useActiveOrganizationData();
+function SeriesButton(props: { children: JSX.Element; seriesId?: number }) {
+	const page = useOrganizationPage();
 
 	return (
 		<LinkButton
@@ -587,224 +731,226 @@ function SeriesButton({
 			size="small"
 			preventScrollReset
 			to={tournamentOrganizationPage({
-				organizationSlug: data.organization.slug,
-				seriesId,
+				organizationSlug: page.organization().organization.slug,
+				seriesId: props.seriesId,
 			})}
 		>
-			{children}
+			{props.children}
 		</LinkButton>
 	);
 }
 
-function EventsList({
-	showYear,
-	filteredByMonth,
-}: {
-	showYear?: boolean;
-	filteredByMonth?: boolean;
-}) {
+function EventsList(props: { showYear?: boolean; filteredByMonth?: boolean }) {
 	const { t } = useTranslation(["org"]);
-	const data = useActiveOrganizationData();
+	const page = useOrganizationPage();
 	const { timeZone } = useUserIntlPreference();
 
-	const startMonth = (startsAt: number) =>
-		(timeZone
-			? new TZDate(startsAt * 1000, timeZone)
-			: databaseTimestampToDate(startsAt)
-		).getMonth();
+	const startMonth = (startsAt: number) => {
+		const zone = timeZone();
 
-	const events = filteredByMonth
-		? data.events.filter((event) => startMonth(event.startsAt) === data.month)
-		: data.events;
-	const pastEvents = events.filter((event) => event.startsAt < data.now);
-	const upcomingEvents = events.filter((event) => event.startsAt >= data.now);
+		return (
+			zone
+				? new TZDate(startsAt * 1000, zone)
+				: databaseTimestampToDate(startsAt)
+		).getMonth();
+	};
+
+	const events = () =>
+		props.filteredByMonth
+			? page
+					.events()
+					.events.filter(
+						(event) => startMonth(event.startsAt) === page.events().month,
+					)
+			: page.events().events;
+	const pastEvents = () =>
+		events().filter((event) => event.startsAt < page.events().now);
+	const upcomingEvents = () =>
+		events().filter((event) => event.startsAt >= page.events().now);
 
 	return (
-		<div className="w-full stack xs">
-			{upcomingEvents.length > 0 ? (
+		<div class="w-full stack xs">
+			{upcomingEvents().length > 0 ? (
 				<SectionDivider>{t("org:events.upcoming")}</SectionDivider>
 			) : null}
-			<div className="stack md">
-				{upcomingEvents.map((event) => (
-					<EventInfo key={event.eventId} event={event} showYear={showYear} />
-				))}
+			<div class="stack md">
+				<For each={upcomingEvents()} keyed={(event) => event.eventId}>
+					{(event) => <EventInfo event={event()} showYear={props.showYear} />}
+				</For>
 			</div>
-			{pastEvents.length > 0 ? (
+			{pastEvents().length > 0 ? (
 				<SectionDivider>{t("org:events.past")}</SectionDivider>
 			) : null}
-			<div className="stack md">
-				{pastEvents.map((event) => (
-					<EventInfo key={event.eventId} event={event} showYear={showYear} />
-				))}
+			<div class="stack md">
+				<For each={pastEvents()} keyed={(event) => event.eventId}>
+					{(event) => <EventInfo event={event()} showYear={props.showYear} />}
+				</For>
 			</div>
 		</div>
 	);
 }
 
-function SectionDivider({ children }: { children: React.ReactNode }) {
-	return <div className={styles.sectionDivider}>{children}</div>;
+function SectionDivider(props: { children: JSX.Element }) {
+	return <div class={styles.sectionDivider}>{props.children}</div>;
 }
 
-function EventInfo({
-	event,
-	showYear,
-}: {
-	event: OrganizationPageLoaderData["events"][number];
+function EventInfo(props: {
+	event: OrganizationEventsData["events"][number];
 	showYear?: boolean;
 }) {
 	return (
-		<div className="stack sm">
-			<Link
-				to={
-					event.tournamentId
-						? tournamentPage(event.tournamentId)
-						: calendarEventPage(event.eventId)
+		<div class="stack sm">
+			<a
+				href={
+					props.event.tournamentId
+						? tournamentLandingPage({
+								tournamentId: props.event.tournamentId,
+								status: props.event.tournamentStatus,
+							})
+						: calendarEventPage(props.event.eventId)
 				}
-				className={styles.eventInfo}
+				class={styles.eventInfo}
 			>
-				{event.logoUrl ? (
+				{props.event.logoUrl ? (
 					<img
-						src={smallImageUrl(event.logoUrl)}
-						alt={event.name}
+						src={smallImageUrl(props.event.logoUrl)}
+						alt={props.event.name}
 						width={38}
 						height={38}
 					/>
 				) : null}
-				<div className={styles.eventName}>
-					<div>{event.name}</div>
+				<div class={styles.eventName}>
+					<div>{props.event.name}</div>
 					<LocaleTime
-						date={event.startsAt}
+						date={props.event.startsAt}
 						options={{
 							day: "numeric",
 							month: "numeric",
 							hour: "numeric",
 							minute: "numeric",
-							year: showYear ? "numeric" : undefined,
+							year: props.showYear ? "numeric" : undefined,
 						}}
-						className={styles.eventInfoTime}
+						class={styles.eventInfoTime}
 					/>
 				</div>
-			</Link>
+			</a>
 			<EventWinners
-				tournamentWinners={event.tournamentWinners}
-				eventWinners={event.eventWinners}
+				tournamentWinners={props.event.tournamentWinners}
+				eventWinners={props.event.eventWinners}
 			/>
 		</div>
 	);
 }
 
-function EventWinners({
-	tournamentWinners,
-	eventWinners,
-}: {
-	tournamentWinners: OrganizationPageLoaderData["events"][number]["tournamentWinners"];
-	eventWinners: OrganizationPageLoaderData["events"][number]["eventWinners"];
+function EventWinners(props: {
+	tournamentWinners: OrganizationEventsData["events"][number]["tournamentWinners"];
+	eventWinners: OrganizationEventsData["events"][number]["eventWinners"];
 }) {
-	const winners =
-		tournamentWinners.length > 0 ? tournamentWinners : eventWinners;
-
-	if (winners.length === 0) return null;
+	const winners = () =>
+		props.tournamentWinners.length > 0
+			? props.tournamentWinners
+			: props.eventWinners;
 
 	return (
-		<div className="stack md">
-			{winners.map((winner) => (
-				<div key={winner.id} className="stack xs">
-					<div
-						className={clsx(
-							styles.eventWinnerName,
-							"stack horizontal sm items-center font-semi-bold",
-						)}
-					>
-						<Placement placement={1} size={24} />
-						{winner.avatarUrl ? (
-							<img
-								src={smallImageUrl(winner.avatarUrl)}
-								alt=""
-								width={24}
-								height={24}
-								className="rounded-full"
-							/>
-						) : null}
-						{winner.name}
-					</div>
-					<div className="stack xs horizontal">
-						{winner.members.map((member) => (
-							<Avatar key={member.id} user={member} size="xxs" />
-						))}
-					</div>
-				</div>
-			))}
-		</div>
+		<Show when={winners().length > 0}>
+			<div class="stack md">
+				<For each={winners()} keyed={(winner) => winner.id}>
+					{(winner) => (
+						<div class="stack xs">
+							<div
+								class={[
+									styles.eventWinnerName,
+									"stack horizontal sm items-center font-semi-bold",
+								]}
+							>
+								<Placement placement={1} size={24} />
+								{winner().avatarUrl ? (
+									<img
+										src={smallImageUrl(winner().avatarUrl!)}
+										alt=""
+										width={24}
+										height={24}
+										class="rounded-full"
+									/>
+								) : null}
+								{winner().name}
+							</div>
+							<div class="stack xs horizontal">
+								<For each={winner().members} keyed={(member) => member.id}>
+									{(member) => <Avatar user={member()} size="xxs" />}
+								</For>
+							</div>
+						</div>
+					)}
+				</For>
+			</div>
+		</Show>
 	);
 }
 
-function EventsPagination({
-	series,
-}: {
-	series: NonNullable<OrganizationPageLoaderData["series"]>;
-}) {
-	const pagesCount = Math.ceil(
-		(series.eventsCount ?? 0) / TOURNAMENT_SERIES_EVENTS_PER_PAGE,
-	);
+function EventsPagination(props: { eventsCount: number }) {
+	const page = useOrganizationPage();
+	const pagesCount = () =>
+		Math.ceil(props.eventsCount / TOURNAMENT_SERIES_EVENTS_PER_PAGE);
 	const pagination = useSearchParamPagination({
 		definition: tournamentOrganizationSearchParams,
-		currentPage: series.page,
+		currentPage: () => page.events().page,
 		pagesCount,
 	});
 
-	if (!series.eventsCount) return null;
-	if (pagesCount <= 1) return null;
-
-	return <Pagination {...pagination} />;
+	return (
+		<Show when={pagesCount() > 1}>
+			<Pagination
+				currentPage={pagination.currentPage()}
+				pagesCount={pagination.pagesCount()}
+				nextPage={pagination.nextPage}
+				previousPage={pagination.previousPage}
+				setPage={pagination.setPage}
+			/>
+		</Show>
+	);
 }
 
-function EventLeaderboard({
-	leaderboard,
-	ownEntry,
-}: {
-	leaderboard: NonNullable<
-		NonNullable<OrganizationPageLoaderData["series"]>["leaderboard"]
-	>;
-	ownEntry?: NonNullable<OrganizationPageLoaderData["series"]>["ownEntry"];
+function EventLeaderboard(props: {
+	leaderboard: LeaderboardEntry[];
+	ownEntry?: OrganizationSeriesData["ownEntry"];
 }) {
 	return (
-		<div className="stack md">
-			{ownEntry ? (
-				<>
-					<ol className={styles.leaderboardList} start={ownEntry.placement}>
+		<div class="stack md">
+			<Show when={props.ownEntry}>
+				{(ownEntry) => (
+					<>
+						<ol class={styles.leaderboardList} start={ownEntry().placement}>
+							<li>
+								<EventLeaderboardRow entry={ownEntry().entry} />
+							</li>
+						</ol>
+						<Divider />
+					</>
+				)}
+			</Show>
+			<ol class={styles.leaderboardList}>
+				<For each={props.leaderboard} keyed={(entry) => entry.user.id}>
+					{(entry) => (
 						<li>
-							<EventLeaderboardRow entry={ownEntry.entry} />
+							<EventLeaderboardRow entry={entry()} />
 						</li>
-					</ol>
-					<Divider />
-				</>
-			) : null}
-			<ol className={styles.leaderboardList}>
-				{leaderboard.map((entry) => (
-					<li key={entry.user.id}>
-						<EventLeaderboardRow entry={entry} />
-					</li>
-				))}
+					)}
+				</For>
 			</ol>
 		</div>
 	);
 }
 
-function EventLeaderboardRow({
-	entry,
-}: {
-	entry: NonNullable<
-		NonNullable<OrganizationPageLoaderData["series"]>["leaderboard"]
-	>[number];
-}) {
+function EventLeaderboardRow(props: { entry: LeaderboardEntry }) {
 	return (
-		<div className={styles.leaderboardListRow}>
-			<UserLink user={entry.user} size="xs" className="font-semi-bold" />
-			<div className="stack sm horizontal items-center text-lighter font-semi-bold">
-				<span className="text-main-forced">{entry.points}p</span>{" "}
-				<Placement placement={1} /> ×{entry.placements.first}
-				<Placement placement={2} /> ×{entry.placements.second}
-				<Placement placement={3} /> ×{entry.placements.third}
+		<div class={styles.leaderboardListRow}>
+			<UserLink user={props.entry.user} size="xs" class="font-semi-bold" />
+			<div class="stack sm horizontal items-center text-lighter font-semi-bold">
+				<span class="text-main-forced">{props.entry.points}p</span>{" "}
+				<Placement placement={1} /> ×{props.entry.placements.first}
+				<Placement placement={2} /> ×{props.entry.placements.second}
+				<Placement placement={3} /> ×{props.entry.placements.third}
 			</div>
 		</div>
 	);

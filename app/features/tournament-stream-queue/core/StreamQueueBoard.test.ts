@@ -55,7 +55,6 @@ const createTournament = ({ isLan = false } = {}) =>
 		isLan,
 	});
 
-/** The board with its upcoming rounds flattened to their matches. */
 const boardOf = async (tournamentId: number) => {
 	const board = StreamQueueBoard.build(await tournamentFromDB(tournamentId));
 
@@ -468,7 +467,6 @@ const createUnstarted = (
 		bracketProgression,
 	});
 
-/** Each upcoming pair's teams, lower id first. */
 const upcomingPairs = (upcoming: StreamQueueBoard.StreamQueueUpcomingMatch[]) =>
 	upcoming.flatMap((match) =>
 		match.pair
@@ -1042,7 +1040,6 @@ describe("StreamQueueBoard.build, rounds of swiss groups on different rounds", (
 
 describe("StreamQueueBoard.streamEtaOf", () => {
 	const NOW = Date.UTC(2026, 11, 5, 12);
-	/** An estimate from `earliestMinutes` to `latestMinutes` from now. */
 	const range = (earliestMinutes: number, latestMinutes = earliestMinutes) => ({
 		earliest: NOW + earliestMinutes * 60_000,
 		latest: NOW + latestMinutes * 60_000,

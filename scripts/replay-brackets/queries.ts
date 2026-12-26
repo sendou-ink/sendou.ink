@@ -1,6 +1,5 @@
 import { db } from "~/db/sql";
 
-/** Ids of every finalized tournament, oldest first. */
 export async function finalizedTournamentIds() {
 	const rows = await db
 		.selectFrom("Tournament")
@@ -12,7 +11,6 @@ export async function finalizedTournamentIds() {
 	return rows.map((row) => row.id);
 }
 
-/** Every reported game of the tournament. */
 export function gameResults(tournamentId: number) {
 	return db
 		.selectFrom("TournamentMatchGameResult")

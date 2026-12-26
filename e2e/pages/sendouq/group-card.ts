@@ -38,7 +38,6 @@ export class GroupCard {
 		return submit(this.root.page(), this.suggestButton);
 	}
 
-	/** Kicks the first member the card offers a kick button for, confirming the dialog. */
 	async pressKick() {
 		await this.kickButtons.first().click();
 		await modalClickConfirmButton(this.root.page());

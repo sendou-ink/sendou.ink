@@ -1,4 +1,4 @@
-import clsx from "clsx";
+import { For, Show } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { useSearchParam } from "~/modules/search-params/hooks";
 import type { Bracket as BracketType } from "../../core/Bracket";
@@ -7,10 +7,7 @@ import { groupNumberToLetters } from "../../tournament-bracket-utils";
 import styles from "./GroupTabs.module.css";
 
 /** Switches the group shown of a bracket whose groups are viewed one at a time. Nothing with only one group. */
-export function GroupTabs({
-	bracket,
-	selectedGroupId,
-}: {
+export function GroupTabs(props: {
 	bracket: BracketType;
 	selectedGroupId: number;
 }) {
@@ -19,25 +16,31 @@ export function GroupTabs({
 		"group",
 	);
 
-	const groups = bracketGroups(bracket);
-	if (groups.length <= 1) return null;
+	const groups = () => bracketGroups(props.bracket);
 
 	return (
-		<div className="stack horizontal">
-			{groups.map((group) => (
-				<SendouButton
-					key={group.groupId}
-					onClick={() => setSelectedGroupId(group.groupId)}
-					className={clsx(styles.groupTab, styles.groupTabBig, {
-						[styles.groupTabSelected]: selectedGroupId === group.groupId,
-					})}
-					aria-pressed={selectedGroupId === group.groupId}
-					data-testid={`group-${group.letters}-button`}
-				>
-					{group.letters}
-				</SendouButton>
-			))}
-		</div>
+		<Show when={groups().length > 1}>
+			<div class="stack horizontal">
+				<For each={groups()} keyed={(group) => group.groupId}>
+					{(group) => (
+						<SendouButton
+							onClick={() => setSelectedGroupId(group().groupId)}
+							class={`${styles.groupTab} ${styles.groupTabBig}${
+								props.selectedGroupId === group().groupId
+									? ` ${styles.groupTabSelected}`
+									: ""
+							}`}
+							aria-pressed={
+								props.selectedGroupId === group().groupId ? "true" : "false"
+							}
+							data-testid={`group-${group().letters}-button`}
+						>
+							{group().letters}
+						</SendouButton>
+					)}
+				</For>
+			</div>
+		</Show>
 	);
 }
 

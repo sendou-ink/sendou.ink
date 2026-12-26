@@ -18,7 +18,6 @@ import * as TournamentHelpdesk from "./core/TournamentHelpdesk";
 import type { HelpdeskCategory } from "./helpdesk-constants";
 import { tournamentHelpdeskPostPage } from "./helpdesk-urls";
 
-/** Tells the organizers a helpdesk post was filed. */
 export async function sendNewPost({
 	tournament,
 	post,

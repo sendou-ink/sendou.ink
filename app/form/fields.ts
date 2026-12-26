@@ -63,7 +63,6 @@ function register<T extends AnySyncSchema>(schema: T, metadata: FormField): T {
 	return clone;
 }
 
-/** Looks up a schema's form field metadata. */
 export function getFormFieldMetadata(
 	schema: AnySyncSchema,
 ): FormField | undefined {
@@ -791,7 +790,7 @@ export function weaponPool(
 }
 
 /**
- * Renders no control, for values the user never edits (e.g. a discriminator from the loader). Without
+ * Renders no control, for values the user never edits (e.g. a discriminator from the page's data). Without
  * `initialValue` the field requires an entry in the form's `defaultValues`.
  */
 export function hidden<T extends AnySyncSchema>(

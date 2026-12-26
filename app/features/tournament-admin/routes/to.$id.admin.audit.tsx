@@ -1,5 +1,6 @@
-import { useTranslation } from "react-i18next";
-import { Link, useLoaderData } from "react-router";
+import type { RouteProps } from "@solidjs/router";
+import { defineFileRoute } from "@solidjs/router/fs";
+import { createMemo, For, Show } from "solid-js";
 import { Label } from "~/components/Label";
 import { LocaleTime } from "~/components/LocaleTime";
 import { Pagination } from "~/components/Pagination";
@@ -11,14 +12,24 @@ import {
 } from "~/features/tournament/tournament-constants";
 import { useTournament } from "~/features/tournament/tournament-context";
 import { useSearchParamPagination } from "~/hooks/useSearchParamPagination";
-import { useSearchParamsTyped } from "~/modules/search-params/hooks";
+import { useTranslation } from "~/modules/i18n/useTranslation";
+import {
+	useLocationSearchParams,
+	useSearchParamsTyped,
+} from "~/modules/search-params/hooks";
 import type { CommonUser } from "~/utils/kysely.server";
 import { tournamentTeamPage } from "~/utils/urls";
-import type { TournamentAdminAuditLoader } from "../loaders/to.$id.admin.audit.server";
+import * as queries from "../api/tournament-admin-queries";
 import { tournamentAuditSearchParams } from "../tournament-admin-search-params";
 import styles from "./to.$id.admin.audit.module.css";
 
-export { loader } from "../loaders/to.$id.admin.audit.server";
+export const route = defineFileRoute("/to/:id/admin/audit", {
+	preload: ({ params, location }) =>
+		void queries.tournamentAuditLog(
+			params.id,
+			tournamentAuditSearchParams.parse(new URLSearchParams(location.search)),
+		),
+});
 
 const WHEN_FORMAT_OPTIONS = {
 	day: "numeric",
@@ -28,24 +39,26 @@ const WHEN_FORMAT_OPTIONS = {
 	minute: "numeric",
 } as const;
 
-export default function TournamentAdminAuditLog() {
+export default function TournamentAdminAuditLog(
+	props: RouteProps<"/to/:id/admin/audit">,
+) {
 	const { t } = useTranslation(["tournament"]);
-	const data = useLoaderData<TournamentAdminAuditLoader>();
-	const auditLog = data?.auditLog;
+	const filters = useLocationSearchParams(tournamentAuditSearchParams);
+	const log = createMemo(() =>
+		queries.tournamentAuditLog(props.params.id, filters()),
+	);
 
 	const pagination = useSearchParamPagination({
 		definition: tournamentAuditSearchParams,
-		currentPage: auditLog?.currentPage ?? 1,
-		pagesCount: auditLog?.pagesCount ?? 1,
+		currentPage: () => log().currentPage,
+		pagesCount: () => log().pagesCount,
 	});
 
-	if (!auditLog) return null;
-
 	return (
-		<div className="stack md">
-			<AuditLogFilters teams={auditLog.teams} />
-			{auditLog.events.length === 0 ? (
-				<div className="text-lighter text-sm">
+		<div class="stack md">
+			<AuditLogFilters teams={log().teams} />
+			{log().events.length === 0 ? (
+				<div class="text-lighter text-sm">
 					{t("tournament:admin.audit.empty")}
 				</div>
 			) : (
@@ -61,32 +74,38 @@ export default function TournamentAdminAuditLog() {
 							</tr>
 						</thead>
 						<tbody>
-							{auditLog.events.map((event) => (
-								<AuditLogRow key={event.id} event={event} />
-							))}
+							<For each={log().events} keyed={(event) => event.id}>
+								{(event) => <AuditLogRow event={event()} />}
+							</For>
 						</tbody>
 					</Table>
-					{auditLog.pagesCount > 1 ? <Pagination {...pagination} /> : null}
+					{log().pagesCount > 1 ? (
+						<Pagination
+							currentPage={pagination.currentPage()}
+							pagesCount={pagination.pagesCount()}
+							nextPage={pagination.nextPage}
+							previousPage={pagination.previousPage}
+							setPage={pagination.setPage}
+						/>
+					) : null}
 				</>
 			)}
 		</div>
 	);
 }
 
-type AuditLogEvent = NonNullable<
-	NonNullable<
-		ReturnType<typeof useLoaderData<TournamentAdminAuditLoader>>
-	>["auditLog"]
->["events"][number];
+type AuditLogEvent = queries.TournamentAuditLogData["events"][number];
 
-function AuditLogRow({ event }: { event: AuditLogEvent }) {
+function AuditLogRow(props: { event: AuditLogEvent }) {
 	const { t } = useTranslation(["tournament"]);
 	const tournament = useTournament();
 
-	const waiting = t("tournament:stations.board.waiting");
-	const detail =
-		typeof event.metadata?.bracketIdx === "number"
-			? tournament.bracketsMeta[event.metadata.bracketIdx]?.name
+	const detail = () => {
+		const event = props.event;
+		const waiting = t("tournament:stations.board.waiting");
+
+		return typeof event.metadata?.bracketIdx === "number"
+			? tournament().bracketsMeta[event.metadata.bracketIdx]?.name
 			: event.type === "UPDATE_TOURNAMENT_NAME"
 				? (event.metadata?.tournamentName ??
 					t("tournament:admin.audit.detail.tournamentNameCleared"))
@@ -97,112 +116,118 @@ function AuditLogRow({ event }: { event: AuditLogEvent }) {
 							to: event.metadata?.toStationName ?? waiting,
 						})
 					: event.metadata?.inGameName;
+	};
 
 	return (
 		<tr>
 			<td>
 				<LocaleTime
-					date={event.createdAt}
+					date={props.event.createdAt}
 					options={WHEN_FORMAT_OPTIONS}
 					inline
 				/>
 			</td>
 			<td>
-				{t(`tournament:admin.audit.event.${event.type}`)}
-				{detail ? <div className="text-lighter text-xs">{detail}</div> : null}
+				{t(`tournament:admin.audit.event.${props.event.type}`)}
+				{detail() ? <div class="text-lighter text-xs">{detail()}</div> : null}
 			</td>
 			<td>
-				{event.team ? (
-					tournament.teamById(event.team.tournamentTeamId) ? (
-						<Link
-							to={tournamentTeamPage({
-								tournamentId: tournament.ctx.id,
-								tournamentTeamId: event.team.tournamentTeamId,
+				{props.event.team ? (
+					tournament().teamById(props.event.team.tournamentTeamId) ? (
+						<a
+							href={tournamentTeamPage({
+								tournamentId: tournament().ctx.id,
+								tournamentTeamId: props.event.team.tournamentTeamId,
 							})}
 						>
-							{event.team.name}
-						</Link>
+							{props.event.team.name}
+						</a>
 					) : (
-						event.team.name
+						props.event.team.name
 					)
 				) : (
 					"-"
 				)}
 			</td>
 			<td>
-				<UserCell user={event.actor} />
+				<UserCell user={props.event.actor} />
 			</td>
 			<td>
-				<UserCell user={event.subject} />
+				<UserCell user={props.event.subject} />
 			</td>
 		</tr>
 	);
 }
 
-function UserCell({ user }: { user: CommonUser | null }) {
-	if (!user) return <>-</>;
-
-	return <UserLink user={user} className={styles.userCell} />;
+function UserCell(props: { user: CommonUser | null }) {
+	return (
+		<Show when={props.user} fallback="-">
+			{(user) => <UserLink user={user()} class={styles.userCell} />}
+		</Show>
+	);
 }
 
-function AuditLogFilters({
-	teams,
-}: {
+function AuditLogFilters(props: {
 	teams: Array<{ id: number; name: string }>;
 }) {
 	const { t } = useTranslation(["tournament"]);
-	const [{ auditType, auditTeam }, setParams] = useSearchParamsTyped(
-		tournamentAuditSearchParams,
-	);
+	const [params, setParams] = useSearchParamsTyped(tournamentAuditSearchParams);
 
 	return (
-		<div className="stack horizontal sm flex-wrap">
+		<div class="stack horizontal sm flex-wrap">
 			<div>
-				<Label htmlFor="auditType">
+				<Label for="auditType">
 					{t("tournament:admin.audit.filter.event")}
 				</Label>
 				<select
 					id="auditType"
-					value={auditType ?? ""}
+					value={params().auditType ?? ""}
 					onChange={(e) =>
 						setParams({
-							auditType: e.target.value
-								? (e.target.value as TournamentAuditLogType)
+							auditType: e.currentTarget.value
+								? (e.currentTarget.value as TournamentAuditLogType)
 								: null,
 						})
 					}
 				>
-					<option value="">
+					<option value="" selected={!params().auditType}>
 						{t("tournament:admin.audit.filter.allEvents")}
 					</option>
-					{TOURNAMENT_AUDIT_LOG_TYPES.map((type) => (
-						<option key={type} value={type}>
-							{t(`tournament:admin.audit.event.${type}`)}
-						</option>
-					))}
+					<For each={TOURNAMENT_AUDIT_LOG_TYPES}>
+						{(type) => (
+							<option value={type} selected={params().auditType === type}>
+								{t(`tournament:admin.audit.event.${type}`)}
+							</option>
+						)}
+					</For>
 				</select>
 			</div>
 			<div>
-				<Label htmlFor="auditTeam">
-					{t("tournament:admin.audit.filter.team")}
-				</Label>
+				<Label for="auditTeam">{t("tournament:admin.audit.filter.team")}</Label>
 				<select
 					id="auditTeam"
-					value={auditTeam ?? ""}
+					value={params().auditTeam ?? ""}
 					onChange={(e) =>
 						setParams({
-							auditTeam: e.target.value ? Number(e.target.value) : null,
+							auditTeam: e.currentTarget.value
+								? Number(e.currentTarget.value)
+								: null,
 						})
 					}
 				>
-					<option value="">
+					<option value="" selected={!params().auditTeam}>
 						{t("tournament:admin.audit.filter.allTeams")}
 					</option>
-					{teams.map((team) => (
-						<option key={team.id} value={team.id}>
-							{team.name}
-						</option>
-					))}
+					<For each={props.teams} keyed={(team) => team.id}>
+						{(team) => (
+							<option
+								value={team().id}
+								selected={params().auditTeam === team().id}
+							>
+								{team().name}
+							</option>
+						)}
+					</For>
 				</select>
 			</div>
 		</div>

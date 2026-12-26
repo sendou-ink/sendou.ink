@@ -169,7 +169,6 @@ function nameScores(games: AttributionGame[], clusterIds: number[][]) {
 	return scores;
 }
 
-/** Per name cluster, its single top scorer. */
 function clusterOwners(scores: Map<number, Map<number, number>>) {
 	const owners = new Map<number, number>();
 

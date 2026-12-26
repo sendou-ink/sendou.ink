@@ -1,7 +1,5 @@
-import clsx from "clsx";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
 import * as R from "remeda";
+import { createMemo, createSignal, For, Show } from "solid-js";
 import { useUser } from "~/features/auth/core/user";
 import type {
 	DayTimeRange,
@@ -18,12 +16,13 @@ import { WeekToggle } from "~/features/availability/components/WeekToggle";
 import * as Availability from "~/features/availability/core/Availability";
 import type { RosterScheduleData } from "~/features/availability/core/ScheduleViews.server";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import {
 	databaseTimestampToDate,
 	dateToDatabaseTimestamp,
 } from "~/utils/dates";
+import type { ScrimPostFormData } from "../api/scrim-post-queries";
 import * as Scrim from "../core/Scrim";
-import type { ScrimsNewLoaderData } from "../loaders/scrims.new.server";
 import { SCRIM } from "../scrims-constants";
 import styles from "./ScrimSchedulePicker.module.css";
 
@@ -48,48 +47,42 @@ interface DaySlot extends Scrim.PickableSlot {
  * flexibility. Follows the "With" field, so it only appears once a team or full pick-up is picked.
  * Only a prefill: the start inputs stay authoritative, an uncovered start is warned about, never blocked.
  */
-export function ScrimSchedulePicker({
-	schedule,
-	scheduleUsers,
-	teams,
-	from,
-	at,
-	onPick,
-}: {
+export function ScrimSchedulePicker(props: {
 	schedule: RosterScheduleData;
-	scheduleUsers: ScrimsNewLoaderData["scheduleUsers"];
-	teams: ScrimsNewLoaderData["teams"];
+	scheduleUsers: ScrimPostFormData["scheduleUsers"];
+	teams: ScrimPostFormData["teams"];
 	from: FromValue;
 	at: Date | undefined;
 	onPick: (pick: { at: Date; rangeEnd: string | null }) => void;
 }) {
 	const user = useUser();
 
-	const roster = rosterUserIds({ from, teams, viewerId: user?.id });
-	if (roster.length < SCRIM.MIN_MEMBERS_PER_TEAM) return null;
+	const roster = createMemo(() =>
+		rosterUserIds({
+			from: props.from,
+			teams: props.teams,
+			viewerId: user()?.id,
+		}),
+	);
 
 	return (
-		<RosterTimeline
-			schedule={schedule}
-			names={[
-				...teams.flatMap((team) => team.members),
-				...scheduleUsers,
-				...(user ? [user] : []),
-			]}
-			roster={roster}
-			at={at}
-			onPick={onPick}
-		/>
+		<Show when={roster().length >= SCRIM.MIN_MEMBERS_PER_TEAM}>
+			<RosterTimeline
+				schedule={props.schedule}
+				names={[
+					...props.teams.flatMap((team) => team.members),
+					...props.scheduleUsers,
+					...(user() ? [user()!] : []),
+				]}
+				roster={roster()}
+				at={props.at}
+				onPick={props.onPick}
+			/>
+		</Show>
 	);
 }
 
-function RosterTimeline({
-	schedule,
-	names,
-	roster,
-	at,
-	onPick,
-}: {
+function RosterTimeline(props: {
 	schedule: RosterScheduleData;
 	/** Everyone whose name the timeline may need, the viewer included. */
 	names: Array<{ id: number; username: string }>;
@@ -98,7 +91,7 @@ function RosterTimeline({
 	onPick: (pick: { at: Date; rangeEnd: string | null }) => void;
 }) {
 	const { t } = useTranslation(["schedule"]);
-	const [weekIndex, setWeekIndex] = React.useState(0);
+	const [weekIndex, setWeekIndex] = createSignal(0);
 	const { formatter: dayFormatter } = useDateTimeFormat({
 		weekday: "short",
 		day: "numeric",
@@ -108,153 +101,171 @@ function RosterTimeline({
 		minute: "2-digit",
 	});
 
-	const week = schedule.weeks[weekIndex];
-	const memberById = new Map(
-		schedule.members.map((member) => [member.userId, member]),
+	const week = () => props.schedule.weeks[weekIndex()];
+	const minPlayers = () =>
+		Math.min(SCRIM.MIN_MEMBERS_PER_TEAM, props.roster.length);
+
+	const memberById = createMemo(
+		() =>
+			new Map(props.schedule.members.map((member) => [member.userId, member])),
 	);
-	const minPlayers = Math.min(SCRIM.MIN_MEMBERS_PER_TEAM, roster.length);
 
-	// only what can still be posted for: a start earlier today, let alone
-	// earlier this week, is not a start the form would accept
-	const pickableWeek = {
-		startsAt: Math.max(week.startsAt, schedule.now),
-		endsAt: week.endsAt,
-	};
-	const slots = Scrim.pickableSlots({
-		members: roster.map((userId) => ({
-			userId,
-			ranges: Availability.clip(
-				memberById.get(userId)?.ranges ?? [],
-				pickableWeek,
-			),
-		})),
-		minPlayers,
+	const dayRows = createMemo(() => {
+		const currentWeek = week();
+		// only what can still be posted for: a start earlier today, let alone
+		// earlier this week, is not a start the form would accept
+		const pickableWeek = {
+			startsAt: Math.max(currentWeek.startsAt, props.schedule.now),
+			endsAt: currentWeek.endsAt,
+		};
+		const slots = Scrim.pickableSlots({
+			members: props.roster.map((userId) => ({
+				userId,
+				ranges: Availability.clip(
+					memberById().get(userId)?.ranges ?? [],
+					pickableWeek,
+				),
+			})),
+			minPlayers: minPlayers(),
+		});
+
+		return currentWeek.days.map((day) => ({
+			day,
+			slots: slotsOfDay({ slots, day }),
+		}));
 	});
-
-	const dayRows = week.days.map((day) => ({
-		day,
-		slots: slotsOfDay({ slots, day }),
-	}));
 	const clockWindow = useClockWindow({
-		fitTo: dayRows.flatMap((row) => row.slots.map((slot) => slot.range)),
+		fitTo: () =>
+			dayRows().flatMap((row) => row.slots.map((slot) => slot.range)),
 	});
 
-	const nameById = new Map(names.map((member) => [member.id, member.username]));
+	const nameById = createMemo(
+		() => new Map(props.names.map((member) => [member.id, member.username])),
+	);
 	const namesOf = (userIds: Array<number>) =>
 		userIds.flatMap((userId) => {
-			const username = nameById.get(userId);
+			const username = nameById().get(userId);
 
 			return username ? [username] : [];
 		});
-	const unknownUserIds = roster.filter(
-		(userId) =>
-			!memberById.get(userId)?.reportedWeekStarts.includes(week.startsAt),
-	);
-	const unknownNamed = namesOf(unknownUserIds);
-	const unknownUnnamed = unknownUserIds.length - unknownNamed.length;
+	const unknownUserIds = () =>
+		props.roster.filter(
+			(userId) =>
+				!memberById().get(userId)?.reportedWeekStarts.includes(week().startsAt),
+		);
+	const unknownUsersText = () => {
+		const unknownNamed = namesOf(unknownUserIds());
+		const unknownUnnamed = unknownUserIds().length - unknownNamed.length;
 
-	const pickedAt = at ? dateToDatabaseTimestamp(at) : null;
+		return [
+			...unknownNamed,
+			...(unknownUnnamed > 0
+				? [t("schedule:picker.andOthers", { amount: unknownUnnamed })]
+				: []),
+		].join(", ");
+	};
+
+	const pickedAt = () => (props.at ? dateToDatabaseTimestamp(props.at) : null);
 
 	const pick = (slot: Scrim.PickableSlot) =>
-		onPick({
+		props.onPick({
 			at: databaseTimestampToDate(slot.pick.startsAt),
 			rangeEnd: slot.pick.rangeEnd,
 		});
 
 	const rangeText = (range: TimeRange) =>
-		`${timeFormatter.format(range.startsAt)} – ${timeFormatter.format(range.endsAt)}`;
-
-	const dayRow = ({ day, slots: daySlots }: (typeof dayRows)[number]) => {
-		return (
-			<React.Fragment key={day.startsAt}>
-				<div className={trackStyles.dayLabel}>
-					{dayFormatter.format(day.noonAt)}
-				</div>
-				<div className={trackStyles.track}>
-					<TrackTicks clockWindow={clockWindow} />
-					{daySlots.map((slot) => (
-						<SlotBar
-							key={slot.startsAt}
-							clockWindow={clockWindow}
-							slot={slot}
-							label={`${rangeText(slot)} · ${t("schedule:picker.free", {
-								amount: slot.userIds.length,
-							})}`}
-							members={namesOf(slot.userIds).join(", ")}
-							isPicked={slot.pick.startsAt === pickedAt}
-							onPick={() => pick(slot)}
-						/>
-					))}
-				</div>
-				{/* keeps the day rows in step with the axis row's "later" expander */}
-				<div />
-			</React.Fragment>
-		);
-	};
+		`${timeFormatter().format(range.startsAt)} – ${timeFormatter().format(range.endsAt)}`;
+	const freeText = (slot: DaySlot) =>
+		t("schedule:picker.free", {
+			amount: slot.userIds.length,
+		});
 
 	return (
-		<section className={styles.picker} data-testid="scrim-schedule-picker">
-			<div className={styles.header}>
-				<h3 className={styles.heading}>{t("schedule:picker.title")}</h3>
+		<section class={styles.picker} data-testid="scrim-schedule-picker">
+			<div class={styles.header}>
+				<h3 class={styles.heading}>{t("schedule:picker.title")}</h3>
 				<WeekToggle
 					name="scrim-schedule-week"
-					value={weekIndex === 0 ? "current" : "next"}
+					value={weekIndex() === 0 ? "current" : "next"}
 					onChange={(value) => setWeekIndex(value === "next" ? 1 : 0)}
 				/>
 			</div>
-			<div className={trackStyles.container}>
-				<div className={trackStyles.tracks}>
+			<div class={trackStyles.container}>
+				<div class={trackStyles.tracks}>
 					<ClockAxis
 						clockWindow={clockWindow}
-						dayStartsAt={databaseTimestampToDate(week.days[0].startsAt)}
+						dayStartsAt={databaseTimestampToDate(week().days[0].startsAt)}
 					/>
-					{dayRows.map(dayRow)}
-				</div>
-				<div className={trackStyles.list}>
-					{dayRows.map(({ day, slots: daySlots }) => {
-						return (
-							<div key={day.startsAt} className={trackStyles.listDay}>
-								<div className={trackStyles.listDayHeader}>
-									{dayFormatter.format(day.noonAt)}
+					<For each={dayRows()} keyed={(row) => row.day.startsAt}>
+						{(row) => (
+							<>
+								<div class={trackStyles.dayLabel}>
+									{dayFormatter().format(row().day.noonAt)}
 								</div>
-								{daySlots.length === 0 ? (
-									<span className="text-lighter text-xs">—</span>
+								<div class={trackStyles.track}>
+									<TrackTicks clockWindow={clockWindow} />
+									<For each={row().slots} keyed={(slot) => slot.startsAt}>
+										{(slot) => (
+											<SlotBar
+												clockWindow={clockWindow}
+												slot={slot()}
+												label={`${rangeText(slot())} · ${freeText(slot())}`}
+												members={namesOf(slot().userIds).join(", ")}
+												isPicked={slot().pick.startsAt === pickedAt()}
+												onPick={() => pick(slot())}
+											/>
+										)}
+									</For>
+								</div>
+								{/* keeps the day rows in step with the axis row's "later" expander */}
+								<div />
+							</>
+						)}
+					</For>
+				</div>
+				<div class={trackStyles.list}>
+					<For each={dayRows()} keyed={(row) => row.day.startsAt}>
+						{(row) => (
+							<div class={trackStyles.listDay}>
+								<div class={trackStyles.listDayHeader}>
+									{dayFormatter().format(row().day.noonAt)}
+								</div>
+								{row().slots.length === 0 ? (
+									<span class="text-lighter text-xs">—</span>
 								) : (
-									<div className={trackStyles.listDayBody}>
-										{daySlots.map((slot) => (
-											<button
-												key={slot.startsAt}
-												type="button"
-												className={clsx(trackStyles.timeChip, styles.slotChip, {
-													[styles.oneShort]: slot.tier === "ONE_SHORT",
-													[styles.picked]: slot.pick.startsAt === pickedAt,
-												})}
-												title={namesOf(slot.userIds).join(", ")}
-												onClick={() => pick(slot)}
-											>
-												{rangeText(slot)} ·{" "}
-												{t("schedule:picker.free", {
-													amount: slot.userIds.length,
-												})}
-											</button>
-										))}
+									<div class={trackStyles.listDayBody}>
+										<For each={row().slots} keyed={(slot) => slot.startsAt}>
+											{(slot) => (
+												<button
+													type="button"
+													class={[
+														trackStyles.timeChip,
+														styles.slotChip,
+														{
+															[styles.oneShort]: slot().tier === "ONE_SHORT",
+															[styles.picked]:
+																slot().pick.startsAt === pickedAt(),
+														},
+													]}
+													title={namesOf(slot().userIds).join(", ")}
+													onClick={() => pick(slot())}
+												>
+													{rangeText(slot())} · {freeText(slot())}
+												</button>
+											)}
+										</For>
 									</div>
 								)}
 							</div>
-						);
-					})}
+						)}
+					</For>
 				</div>
 			</div>
-			<Legend minPlayers={minPlayers} />
-			{unknownUserIds.length > 0 ? (
-				<div className={styles.unknown} data-testid="scrim-schedule-unknown">
+			<Legend minPlayers={minPlayers()} />
+			{unknownUserIds().length > 0 ? (
+				<div class={styles.unknown} data-testid="scrim-schedule-unknown">
 					{t("schedule:picker.noSchedule", {
-						users: [
-							...unknownNamed,
-							...(unknownUnnamed > 0
-								? [t("schedule:picker.andOthers", { amount: unknownUnnamed })]
-								: []),
-						].join(", "),
+						users: unknownUsersText(),
 					})}
 				</div>
 			) : null}
@@ -262,14 +273,7 @@ function RosterTimeline({
 	);
 }
 
-function SlotBar({
-	clockWindow,
-	slot,
-	label,
-	members,
-	isPicked,
-	onPick,
-}: {
+function SlotBar(props: {
 	clockWindow: ClockWindow;
 	slot: DaySlot;
 	label: string;
@@ -278,83 +282,92 @@ function SlotBar({
 	isPicked: boolean;
 	onPick: () => void;
 }) {
-	const barStart = clockWindow.pct(slot.range.start);
-	const barEnd = clockWindow.pct(slot.range.end);
-	if (barEnd <= barStart) return null;
+	const barStart = () => props.clockWindow.pct(props.slot.range.start);
+	const barEnd = () => props.clockWindow.pct(props.slot.range.end);
 
 	const withinBar = (minutes: number) =>
-		((clockWindow.pct(minutes) - barStart) / (barEnd - barStart)) * 100;
+		((props.clockWindow.pct(minutes) - barStart()) / (barEnd() - barStart())) *
+		100;
+
 	return (
-		<button
-			type="button"
-			className={clsx(styles.slotBar, {
-				[styles.oneShort]: slot.tier === "ONE_SHORT",
-				[styles.picked]: isPicked,
-			})}
-			style={clockWindow.barStyle(slot.range)}
-			title={members ? `${label} · ${members}` : label}
-			aria-label={label}
-			data-testid="scrim-schedule-slot"
-			data-tier={slot.tier}
-			data-picked={isPicked || undefined}
-			onClick={onPick}
-		>
-			{slot.fullRange ? (
-				<span
-					className={styles.slotFull}
-					style={{
-						left: `${withinBar(slot.fullRange.start)}%`,
-						right: `${100 - withinBar(slot.fullRange.end)}%`,
-					}}
-				/>
-			) : null}
-			<span className={clsx(styles.slotLabel, "truncate")}>{label}</span>
-		</button>
+		<Show when={barEnd() > barStart()}>
+			<button
+				type="button"
+				class={[
+					styles.slotBar,
+					{
+						[styles.oneShort]: props.slot.tier === "ONE_SHORT",
+						[styles.picked]: props.isPicked,
+					},
+				]}
+				style={props.clockWindow.barStyle(props.slot.range)}
+				title={
+					props.members ? `${props.label} · ${props.members}` : props.label
+				}
+				aria-label={props.label}
+				data-testid="scrim-schedule-slot"
+				data-tier={props.slot.tier}
+				data-picked={props.isPicked ? "true" : undefined}
+				onClick={() => props.onPick()}
+			>
+				<Show when={props.slot.fullRange}>
+					{(fullRange) => (
+						<span
+							class={styles.slotFull}
+							style={{
+								left: `${withinBar(fullRange().start)}%`,
+								right: `${100 - withinBar(fullRange().end)}%`,
+							}}
+						/>
+					)}
+				</Show>
+				<span class={[styles.slotLabel, "truncate"]}>{props.label}</span>
+			</button>
+		</Show>
 	);
 }
 
-function Legend({ minPlayers }: { minPlayers: number }) {
+function Legend(props: { minPlayers: number }) {
 	const { t } = useTranslation(["schedule"]);
 
 	return (
-		<div className={styles.legend}>
-			<span className={styles.legendItem}>
-				<span className={styles.slotSwatch} />
-				{t("schedule:picker.legend.full", { players: minPlayers })}
+		<div class={styles.legend}>
+			<span class={styles.legendItem}>
+				<span class={styles.slotSwatch} />
+				{t("schedule:picker.legend.full", { players: props.minPlayers })}
 			</span>
-			{minPlayers > 1 ? (
-				<span className={styles.legendItem}>
-					<span className={clsx(styles.slotSwatch, styles.oneShort)} />
-					{t("schedule:picker.legend.oneShort", { players: minPlayers - 1 })}
+			{props.minPlayers > 1 ? (
+				<span class={styles.legendItem}>
+					<span class={[styles.slotSwatch, styles.oneShort]} />
+					{t("schedule:picker.legend.oneShort", {
+						players: props.minPlayers - 1,
+					})}
 				</span>
 			) : null}
 		</div>
 	);
 }
 
-function rosterUserIds({
-	from,
-	teams,
-	viewerId,
-}: {
+function rosterUserIds(args: {
 	from: FromValue;
-	teams: ScrimsNewLoaderData["teams"];
+	teams: ScrimPostFormData["teams"];
 	viewerId?: number;
 }): Array<number> {
-	if (!viewerId) return [];
+	if (!args.viewerId) return [];
 
-	if (from.mode === "PICKUP") {
+	if (args.from.mode === "PICKUP") {
 		return R.unique([
-			viewerId,
-			...from.users.filter((userId) => typeof userId === "number"),
+			args.viewerId,
+			...args.from.users.filter((userId) => typeof userId === "number"),
 		]);
 	}
 
-	const team = teams.find((candidate) => candidate.id === from.teamId);
+	const teamId = args.from.teamId;
+	const team = args.teams.find((candidate) => candidate.id === teamId);
 	if (!team) return [];
 
 	return R.unique([
-		viewerId,
+		args.viewerId,
 		...Scrim.teamPlayers(team.members).map((member) => member.id),
 	]);
 }

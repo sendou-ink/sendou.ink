@@ -1,5 +1,5 @@
 import * as LFGRepository from "~/features/lfg/LFGRepository.server";
-import { TIMEZONES } from "~/features/lfg/lfg-constants";
+import { TIMEZONES } from "~/utils/timezones";
 import { backdate } from "../core/backdate";
 import { defineFactory } from "../core/defineFactory";
 import { faker } from "../core/faker";

@@ -87,6 +87,31 @@ test.describe("Broadcast", () => {
 		await expect(dashboard.viewHeading("live", "bracket")).toBeVisible();
 	});
 
+	test("keeps the open queue item open while a scene is being queued", async ({
+		page,
+		factories,
+	}) => {
+		const { dashboard } = await openDashboard(page, factories);
+		await dashboard.queueScene();
+		await dashboard.selectQueueItem(1);
+		await expect(dashboard.queueItem(1)).toHaveAttribute(
+			"aria-pressed",
+			"true",
+		);
+
+		const answer = await dashboard.queueSceneUnanswered();
+		await expect(dashboard.queueItem(1)).toHaveAttribute(
+			"aria-pressed",
+			"true",
+		);
+
+		answer();
+		await expect(dashboard.queueItem(2)).toHaveAttribute(
+			"aria-pressed",
+			"true",
+		);
+	});
+
 	test("cuts to the game on the program when the scanner sees it start and swaps its sides without a Take", async ({
 		page,
 		openContext,

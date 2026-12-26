@@ -137,7 +137,6 @@ export function withTranslations(
 	};
 }
 
-/** Whether every form of the unit has a translation */
 export function isTranslated(
 	unit: TranslationUnit,
 	translations: Translations,
@@ -147,7 +146,6 @@ export function isTranslated(
 	);
 }
 
-/** Count of units and how many of them are fully translated */
 export function progress(
 	units: TranslationUnit[],
 	translations: Translations,

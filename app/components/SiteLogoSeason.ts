@@ -1,7 +1,7 @@
 /**
  * The days of the year when the site's logo dresses up, and what it wears then: Christmas colors with snowfall
  * for the week up to Christmas Day, and on the day a Splatoon game came out the two inks of its cover art with a
- * badge saying which anniversary it is. Only the logo of the site's header does this: its tile (feed, changelog
+ * badge saying which anniversary it is. Only the logo of the site's header does this: its tile (changelog
  * image) and the favicon stay as they are.
  */
 

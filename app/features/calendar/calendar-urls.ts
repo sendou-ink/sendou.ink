@@ -23,7 +23,6 @@ export const calendarIcalFeed = (filters?: CalendarFilters) =>
 		...(filters ?? {}),
 	});
 
-/** The user's personal iCalendar feed of their own events. */
 export const eventsIcalFeed = (token: string) =>
 	eventsFeedSearchParams.href(`${SENDOU_INK_BASE_URL}/events.ics`, { token });
 

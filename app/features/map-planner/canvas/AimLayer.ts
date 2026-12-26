@@ -2,14 +2,15 @@
  * Handles at the end of the line to where a special used from the player
  * (Trizooka, Reefslider…) is aimed, shown while its player's range is. Dragging
  * one aims the special, kept within its reach, one undo step per drag.
- * Plain Konva, no React.
+ * Plain Konva, no Solid.
  */
-import Konva from "konva";
+
 import * as PlanCommands from "../core/PlanCommands";
 import { type SlotIndex, teamOfSlot } from "../core/PlanDocument";
 import type { PlanEditor } from "../core/PlanEditor";
 import * as PlanReach from "../core/PlanReach";
 import type { BoardView } from "./BoardView";
+import * as Konva from "./Konva";
 
 const LEFT_MOUSE_BUTTON = 0;
 /** Radius of a handle in map coordinates. */
@@ -22,7 +23,6 @@ export interface AimLayer {
 	destroy: () => void;
 }
 
-/** Adds the aim handles to `parent`, following the view's board. */
 export function create({
 	parent,
 	editor,

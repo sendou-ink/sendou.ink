@@ -223,8 +223,6 @@ export class RoundRobinBracket extends Bracket {
 				if (team.id === team2.id) continue;
 				if (team.setWins !== team2.setWins) continue;
 
-				// they are different teams and are tied, let's check who won
-
 				const wonTheirMatch = matches.some(
 					(match) =>
 						(match.opponent1?.id === team.id &&

@@ -26,7 +26,10 @@ const BUILD_INPUTS = [
 	"tsconfig.json",
 	"vite.config.ts",
 	"vite-css-plugins.ts",
+	"vite-file-routes.ts",
+	"vite-i18n-plugin.ts",
 ];
+const SERVER_ENTRY = "dist/server/node.js";
 const E2E_SITE_DOMAIN = `http://localhost:${POLISH_PORT - 400}`;
 
 process.chdir(ROOT);
@@ -66,35 +69,31 @@ if (!isBuildFresh()) {
 	);
 }
 
-const server = spawn(
-	process.execPath,
-	["./node_modules/@react-router/serve/bin.cjs", "./build/server/index.js"],
-	{
-		stdio: "inherit",
-		env: {
-			...process.env,
-			NODE_ENV: "production",
-			DB_PATH: POLISH_DB,
-			PORT: String(POLISH_PORT),
-			DISCORD_CLIENT_ID: "123",
-			DISCORD_CLIENT_SECRET: "secret",
-			SESSION_SECRET: "secret",
-			VITE_SITE_DOMAIN: BASE_URL,
-			VITE_E2E_TEST_RUN: "true",
-			STORAGE_END_POINT: "http://127.0.0.1:9000",
-			STORAGE_ACCESS_KEY: "seaweedfs-user",
-			STORAGE_SECRET: "seaweedfs-password",
-			STORAGE_REGION: "us-east-1",
-			STORAGE_BUCKET: "sendou",
-			// no real third party calls from a sweep
-			TWITCH_CLIENT_ID: "",
-			TWITCH_CLIENT_SECRET: "",
-			DAILY_API_KEY: "e2e",
-			DAILY_DOMAIN: "e2e",
-			DAILY_WEBHOOK_SECRET: "",
-		},
+const server = spawn(process.execPath, [`./${SERVER_ENTRY}`], {
+	stdio: "inherit",
+	env: {
+		...process.env,
+		NODE_ENV: "production",
+		DB_PATH: POLISH_DB,
+		PORT: String(POLISH_PORT),
+		DISCORD_CLIENT_ID: "123",
+		DISCORD_CLIENT_SECRET: "secret",
+		SESSION_SECRET: "secret",
+		VITE_SITE_DOMAIN: BASE_URL,
+		VITE_E2E_TEST_RUN: "true",
+		STORAGE_END_POINT: "http://127.0.0.1:9000",
+		STORAGE_ACCESS_KEY: "seaweedfs-user",
+		STORAGE_SECRET: "seaweedfs-password",
+		STORAGE_REGION: "us-east-1",
+		STORAGE_BUCKET: "sendou",
+		// no real third party calls from a sweep
+		TWITCH_CLIENT_ID: "",
+		TWITCH_CLIENT_SECRET: "",
+		DAILY_API_KEY: "e2e",
+		DAILY_DOMAIN: "e2e",
+		DAILY_WEBHOOK_SECRET: "",
 	},
-);
+});
 
 for (const signal of ["SIGINT", "SIGTERM"]) {
 	process.on(signal, () => {
@@ -126,10 +125,10 @@ async function isUp() {
 
 function isBuildFresh() {
 	if (!fs.existsSync(BUILD_MARKER_FILE)) return false;
-	if (!fs.existsSync("build/server/index.js")) return false;
+	if (!fs.existsSync(SERVER_ENTRY)) return false;
 
 	const markerMtime = fs.statSync(BUILD_MARKER_FILE).mtimeMs;
-	if (fs.statSync("build/server/index.js").mtimeMs > markerMtime) return false;
+	if (fs.statSync(SERVER_ENTRY).mtimeMs > markerMtime) return false;
 
 	const changedInput = execSync(
 		`find ${BUILD_INPUTS.join(" ")} -newer ${BUILD_MARKER_FILE} -print -quit`,

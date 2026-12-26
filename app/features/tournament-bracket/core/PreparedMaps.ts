@@ -110,7 +110,6 @@ export function eliminationTeamCountOptions({
 	return ranges.filter(({ max }) => max >= currentCount);
 }
 
-/** Whether the count is a known "max" elimination team count. */
 export function isValidMaxEliminationTeamCount(count: number) {
 	return [
 		...SINGLE_ELIMINATION_TEAM_RANGES,

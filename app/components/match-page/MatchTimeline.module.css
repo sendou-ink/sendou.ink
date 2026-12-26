@@ -188,6 +188,11 @@
 	font-size: var(--font-xs);
 }
 
+/* the charts' height for a game with both counter and icon strip reads */
+.scoreboardTimelinesLoading {
+	min-height: 614px;
+}
+
 .scoreboardTables {
 	display: flex;
 	flex-direction: column;

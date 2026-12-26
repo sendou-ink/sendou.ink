@@ -7,6 +7,7 @@ import { clearCaches, ROOT } from "./ast.ts";
 import { type ClientStateDoc, documentClientState } from "./client-state.ts";
 import { buildCoverage, routeFeature, type TestLink } from "./coverage.ts";
 import {
+	type DeclarationRef,
 	type RepositoryCall,
 	reachableTables,
 	resolveDeclaration,
@@ -48,9 +49,9 @@ export interface RouteLink {
 	anchor: string;
 }
 
-/** What a loader or action reads and writes, through the repository functions it calls. */
+/** What a query, mutation or route handler reads and writes, through the repository functions it calls. */
 export interface RouteDataTrace {
-	/** Where the loader or action is declared. */
+	name: string;
 	file: string;
 	line: number;
 	/** Tables it queries itself, outside of repositories. */
@@ -64,8 +65,10 @@ export interface RouteDataTrace {
 }
 
 export interface RouteData {
-	loader: RouteDataTrace | null;
-	action: RouteDataTrace | null;
+	/** A page's queries, a resource route's `GET`. */
+	reads: RouteDataTrace[];
+	/** A page's mutations, a resource route's `POST`, `PUT`, `PATCH` and `DELETE`. */
+	writes: RouteDataTrace[];
 }
 
 export interface FeatureDoc extends FeatureOutline {
@@ -193,12 +196,8 @@ export function documentFeatures(): FeatureDoc[] {
 					route,
 					visitedBy,
 					data: {
-						loader: route.hasLoader
-							? traceRouteExport(route.file, "loader")
-							: null,
-						action: route.hasAction
-							? traceRouteExport(route.file, "action")
-							: null,
+						reads: traceServerFunctions(route.reads),
+						writes: traceServerFunctions(route.writes),
 					},
 				})),
 			renderedRoutes,
@@ -208,7 +207,7 @@ export function documentFeatures(): FeatureDoc[] {
 	});
 }
 
-/** Route paths by the files serving them: the route modules and the files their loaders and actions are declared in. */
+/** Route paths by the files serving them: the route modules and the files their queries, mutations and handlers are declared in. */
 function routePathsOfFiles(routes: AppRoute[]) {
 	const byFile = new Map<string, string[]>();
 	const add = (file: string, routePath: string) => {
@@ -218,8 +217,8 @@ function routePathsOfFiles(routes: AppRoute[]) {
 
 	for (const route of routes) {
 		add(route.file, route.path);
-		for (const name of ["loader", "action"]) {
-			const declaration = resolveDeclaration(route.file, name);
+		for (const ref of [...route.reads, ...route.writes]) {
+			const declaration = resolveDeclaration(ref.file, ref.name);
 			if (declaration) add(declaration.file, route.path);
 		}
 	}
@@ -227,17 +226,20 @@ function routePathsOfFiles(routes: AppRoute[]) {
 	return byFile;
 }
 
-function traceRouteExport(
-	routeFile: string,
-	name: "loader" | "action",
-): RouteDataTrace | null {
-	const declaration = resolveDeclaration(routeFile, name);
-	if (!declaration) return null;
+function traceServerFunctions(refs: DeclarationRef[]) {
+	return refs.flatMap((ref) => {
+		const declaration = resolveDeclaration(ref.file, ref.name);
 
-	const trace = traceDeclaration(declaration);
+		return declaration ? [dataTraceOf(declaration)] : [];
+	});
+}
+
+export function dataTraceOf(ref: DeclarationRef): RouteDataTrace {
+	const trace = traceDeclaration(ref);
 
 	return {
-		file: declaration.file,
+		name: ref.name,
+		file: ref.file,
 		line: trace.line,
 		tables: trace.tables,
 		calls: trace.repositoryCalls.map((call) => ({

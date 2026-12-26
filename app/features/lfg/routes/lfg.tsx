@@ -1,9 +1,6 @@
-import * as React from "react";
-import { useTranslation } from "react-i18next";
-import type { MetaFunction } from "react-router";
-import { useLoaderData } from "react-router";
+import { defineFileRoute } from "@solidjs/router/fs";
 import * as R from "remeda";
-import { ActionButton } from "~/components/ActionButton";
+import { createMemo, For, Show } from "solid-js";
 import { Alert } from "~/components/Alert";
 import { EmptyState } from "~/components/EmptyState";
 import { SendouButton } from "~/components/elements/Button";
@@ -14,29 +11,36 @@ import { Pagination } from "~/components/Pagination";
 import { WeaponSelect } from "~/components/WeaponSelect";
 import { useUser } from "~/features/auth/core/user";
 import { TIERS } from "~/features/mmr/mmr-constants";
-import { timezoneMiddleware } from "~/features/timezone/timezone-middleware.server";
+import { UserCardsContext } from "~/features/user-card/components/UserCard";
+import { useMetaTags } from "~/hooks/useMetaTags";
+import { useKeyedMutation, useMutation } from "~/hooks/useMutation";
 import { useSearchParamPagination } from "~/hooks/useSearchParamPagination";
 import { languagesUnified } from "~/modules/i18n/config";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
-import { useSearchParamsTyped } from "~/modules/search-params/hooks";
+import {
+	useLocationSearchParams,
+	useSearchParamsTyped,
+} from "~/modules/search-params/hooks";
 import { databaseTimestampToDate } from "~/utils/dates";
-import { metaTags, ogPageImage, type SerializeFrom } from "~/utils/remix";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import { ogPageImage } from "~/utils/meta-tags";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import type { Unpacked } from "~/utils/types";
 import { LFG_PAGE, navIconUrl } from "~/utils/urls";
-import { action } from "../actions/lfg.server";
+import * as mutations from "../api/lfg-mutations";
+import * as queries from "../api/lfg-queries";
 import { LFGPostCard } from "../components/LFGPostCard";
 import * as LFGPost from "../core/LFGPost";
 import { LFG } from "../lfg-constants";
-import { lfgActionSchema } from "../lfg-schemas";
 import { lfgSearchParams } from "../lfg-search-params";
-import { loader } from "../loaders/lfg.server";
-import type { Route } from "./+types/lfg";
 import styles from "./lfg.module.css";
 
-export { action, loader };
-
-export const middleware: Route.MiddlewareFunction[] = [timezoneMiddleware];
+export const route = defineFileRoute("/lfg", {
+	preload: ({ location }) =>
+		void queries.lfgPosts(
+			lfgSearchParams.parse(new URLSearchParams(location.search)),
+		),
+});
 
 export const handle: SendouRouteHandle = {
 	i18n: ["lfg", "user", "q"],
@@ -47,292 +51,388 @@ export const handle: SendouRouteHandle = {
 	}),
 };
 
-export const meta: MetaFunction = (args) => {
-	return metaTags({
+type TierName = (typeof TIERS)[number]["name"];
+
+export default function LFGPage() {
+	const { t } = useTranslation(["common", "lfg"]);
+	const searchParams = useLocationSearchParams(lfgSearchParams);
+	const data = createMemo(() => queries.lfgPosts(searchParams()));
+	const deletePost = useMutation(mutations.deletePost);
+	const bumpPost = useKeyedMutation(mutations.bumpPost);
+
+	useMetaTags(() => ({
 		title: "LFG",
 		ogTitle: "Splatoon LFG (looking for players, teams & coaches)",
 		description:
 			"Find people to play Splatoon with. Create a post or browse existing ones. For looking players, teams, scrim partners and coaches alike.",
 		image: ogPageImage("lfg"),
-		location: args.location,
-	});
-};
-
-export type LFGLoaderData = SerializeFrom<typeof loader>;
-
-export default function LFGPage() {
-	const { t } = useTranslation(["common", "lfg"]);
-	const data = useLoaderData<typeof loader>();
+	}));
 
 	const pagination = useSearchParamPagination({
 		definition: lfgSearchParams,
-		currentPage: data.currentPage,
-		pagesCount: data.pagesCount,
+		currentPage: () => data().currentPage,
+		pagesCount: () => data().pagesCount,
 	});
 
 	return (
-		<Main className="stack xl">
-			<div className={styles.posts}>
-				<Filters />
-				{data.posts.length > 0 ? <PostsList posts={data.posts} /> : null}
+		<Main class="stack xl">
+			<div class={styles.posts}>
+				<Filters isViewerTimezoneKnown={data().viewerTimezone !== null} />
+				{data().posts.length > 0 ? (
+					<UserCardsContext value={() => data().userCards}>
+						<PostsList
+							posts={data().posts}
+							onDelete={(postId) => void deletePost(postId)}
+							onBump={(postId) => void bumpPost(postId, postId)}
+							isBumpPending={bumpPost.isPendingFor}
+						/>
+					</UserCardsContext>
+				) : null}
 			</div>
-			{data.posts.length > 0 ? (
-				data.pagesCount > 1 ? (
-					<Pagination {...pagination} />
-				) : null
-			) : (
-				<EmptyState navItem="lfg">{t("lfg:noPosts")}</EmptyState>
-			)}
+			<Show
+				when={data().posts.length > 0}
+				fallback={<EmptyState navItem="lfg">{t("lfg:noPosts")}</EmptyState>}
+			>
+				{data().pagesCount > 1 ? (
+					<Pagination
+						currentPage={pagination.currentPage()}
+						pagesCount={pagination.pagesCount()}
+						nextPage={pagination.nextPage}
+						previousPage={pagination.previousPage}
+						setPage={pagination.setPage}
+					/>
+				) : null}
+			</Show>
 		</Main>
 	);
 }
 
-function PostsList({ posts }: { posts: LFGLoaderData["posts"] }) {
+function PostsList(props: {
+	posts: queries.LfgPostsData["posts"];
+	onDelete: (postId: number) => void;
+	onBump: (postId: number) => void;
+	isBumpPending: (postId: number) => boolean;
+}) {
 	const user = useUser();
 
-	const showExpiryAlert = (post: Unpacked<LFGLoaderData["posts"]>) =>
-		post.author.id === user?.id &&
+	const showExpiryAlert = (post: Unpacked<queries.LfgPostsData["posts"]>) =>
+		post.author.id === user()?.id &&
 		LFGPost.needsBump(databaseTimestampToDate(post.updatedAt));
 
-	return posts.map((post) => (
-		<React.Fragment key={post.id}>
-			{showExpiryAlert(post) ? (
-				<PostExpiryAlert
-					postId={post.id}
-					isExpired={LFGPost.isExpired(databaseTimestampToDate(post.updatedAt))}
-				/>
-			) : null}
-			<div id={String(post.id)} className={styles.post}>
-				<LFGPostCard post={post} />
-			</div>
-		</React.Fragment>
-	));
+	return (
+		<For each={props.posts} keyed={(post) => post.id}>
+			{(post) => (
+				<>
+					{showExpiryAlert(post()) ? (
+						<PostExpiryAlert
+							isExpired={LFGPost.isExpired(
+								databaseTimestampToDate(post().updatedAt),
+							)}
+							onBump={() => props.onBump(post().id)}
+							isBumpPending={props.isBumpPending(post().id)}
+						/>
+					) : null}
+					<div id={String(post().id)} class={styles.post}>
+						<LFGPostCard
+							post={post()}
+							onDelete={() => props.onDelete(post().id)}
+						/>
+					</div>
+				</>
+			)}
+		</For>
+	);
 }
 
-function Filters() {
+function Filters(props: { isViewerTimezoneKnown: boolean }) {
 	const { t } = useTranslation(["lfg"]);
-	const { viewerTimezone } = useLoaderData<typeof loader>();
-	const [
-		{ weapons, type, timezone, language, plusTier, minTier, maxTier },
-		setParams,
-	] = useSearchParamsTyped(lfgSearchParams);
+	const [params, setParams] = useSearchParamsTyped(lfgSearchParams);
 
 	return (
 		<FilterBar
 			pills={[
 				{
 					key: "weapons",
-					name: t("lfg:filters.Weapon"),
-					formattedValue:
-						weapons.length > 0 ? (
-							<span className="stack horizontal xs">
-								{weapons.map((weaponSplId) => (
-									<WeaponImage
-										key={weaponSplId}
-										weaponSplId={weaponSplId}
-										size={18}
-										variant="badge"
-									/>
-								))}
+					get name() {
+						return t("lfg:filters.Weapon");
+					},
+					get formattedValue() {
+						const weapons = params().weapons;
+						return weapons.length > 0 ? (
+							<span class="stack horizontal xs">
+								<For each={weapons}>
+									{(weaponSplId) => (
+										<WeaponImage
+											weaponSplId={weaponSplId}
+											size={18}
+											variant="badge"
+										/>
+									)}
+								</For>
 							</span>
-						) : null,
+						) : null;
+					},
 					onRemove: () => setParams({ weapons: [] }),
-					popover: (
-						<WeaponsPopover
-							weapons={weapons}
-							onChange={(newWeapons) => setParams({ weapons: newWeapons })}
-						/>
-					),
+					get popover() {
+						return (
+							<WeaponsPopover
+								weapons={params().weapons}
+								onChange={(newWeapons) => setParams({ weapons: newWeapons })}
+							/>
+						);
+					},
 				},
 				{
 					key: "type",
-					name: t("lfg:filters.Type"),
-					formattedValue: type !== null ? t(`lfg:types.${type}`) : null,
+					get name() {
+						return t("lfg:filters.Type");
+					},
+					get formattedValue() {
+						const type = params().type;
+						return type !== null ? t(`lfg:types.${type}`) : null;
+					},
 					onAdd: () => setParams({ type: "PLAYER_FOR_TEAM" }),
 					onRemove: () => setParams({ type: null }),
-					popover: (
-						<select
-							aria-label={t("lfg:filters.Type")}
-							className="w-full"
-							value={type ?? "PLAYER_FOR_TEAM"}
-							onChange={(e) =>
-								setParams({ type: e.target.value as typeof type })
-							}
-						>
-							{LFG.types.map((option) => (
-								<option key={option} value={option}>
-									{t(`lfg:types.${option}`)}
-								</option>
-							))}
-						</select>
-					),
+					get popover() {
+						return (
+							<select
+								aria-label={t("lfg:filters.Type")}
+								class="w-full"
+								onChange={(e) =>
+									setParams({
+										type: e.currentTarget.value as (typeof LFG.types)[number],
+									})
+								}
+							>
+								{LFG.types.map((option) => (
+									<option
+										value={option}
+										selected={(params().type ?? "PLAYER_FOR_TEAM") === option}
+									>
+										{t(`lfg:types.${option}`)}
+									</option>
+								))}
+							</select>
+						);
+					},
 				},
 				{
 					key: "language",
-					name: t("lfg:filters.Language"),
-					formattedValue:
-						language !== null
+					get name() {
+						return t("lfg:filters.Language");
+					},
+					get formattedValue() {
+						const language = params().language;
+						return language !== null
 							? (languagesUnified.find((lang) => lang.code === language)
 									?.name ?? language)
-							: null,
+							: null;
+					},
 					onAdd: () => setParams({ language: "en" }),
 					onRemove: () => setParams({ language: null }),
-					popover: (
-						<select
-							aria-label={t("lfg:filters.Language")}
-							className="w-full"
-							value={language ?? "en"}
-							onChange={(e) =>
-								setParams({ language: e.target.value as typeof language })
-							}
-						>
-							{languagesUnified.map((option) => (
-								<option key={option.code} value={option.code}>
-									{option.name}
-								</option>
-							))}
-						</select>
-					),
+					get popover() {
+						return (
+							<select
+								aria-label={t("lfg:filters.Language")}
+								class="w-full"
+								onChange={(e) =>
+									setParams({
+										language: e.currentTarget
+											.value as (typeof languagesUnified)[number]["code"],
+									})
+								}
+							>
+								{languagesUnified.map((option) => (
+									<option
+										value={option.code}
+										selected={(params().language ?? "en") === option.code}
+									>
+										{option.name}
+									</option>
+								))}
+							</select>
+						);
+					},
 				},
 				{
 					key: "plusTier",
-					name: t("lfg:filters.PlusTier"),
-					formattedValue:
-						plusTier !== null
+					get name() {
+						return t("lfg:filters.PlusTier");
+					},
+					get formattedValue() {
+						const plusTier = params().plusTier;
+						return plusTier !== null
 							? plusTier === 1
 								? "+1"
 								: `+${plusTier} ${t("lfg:filters.orAbove")}`
-							: null,
+							: null;
+					},
 					onAdd: () => setParams({ plusTier: 3 }),
 					onRemove: () => setParams({ plusTier: null }),
-					popover: (
-						<select
-							aria-label={t("lfg:filters.PlusTier")}
-							className="w-full"
-							value={plusTier ?? 3}
-							onChange={(e) => setParams({ plusTier: Number(e.target.value) })}
-						>
-							<option value="1">+1</option>
-							<option value="2">+2 {t("lfg:filters.orAbove")}</option>
-							<option value="3">+3 {t("lfg:filters.orAbove")}</option>
-						</select>
-					),
+					get popover() {
+						const selectedTier = () => params().plusTier ?? 3;
+						return (
+							<select
+								aria-label={t("lfg:filters.PlusTier")}
+								class="w-full"
+								onChange={(e) =>
+									setParams({ plusTier: Number(e.currentTarget.value) })
+								}
+							>
+								<option value="1" selected={selectedTier() === 1}>
+									+1
+								</option>
+								<option value="2" selected={selectedTier() === 2}>
+									+2 {t("lfg:filters.orAbove")}
+								</option>
+								<option value="3" selected={selectedTier() === 3}>
+									+3 {t("lfg:filters.orAbove")}
+								</option>
+							</select>
+						);
+					},
 				},
 				{
 					key: "timezone",
-					name: t("lfg:filters.Timezone"),
-					// the filter is skipped by the loader while the viewer's timezone is
+					get name() {
+						return t("lfg:filters.Timezone");
+					},
+					// the filter is skipped by the query while the viewer's timezone is
 					// unknown, so showing a value would claim a filtering that is not happening
-					formattedValue:
-						timezone !== null && viewerTimezone !== null
+					get formattedValue() {
+						const timezone = params().timezone;
+						return timezone !== null && props.isViewerTimezoneKnown
 							? `±${timezone}h`
-							: null,
+							: null;
+					},
 					onAdd: () => setParams({ timezone: 3 }),
 					onRemove: () => setParams({ timezone: null }),
-					popover: (
-						<input
-							aria-label={t("lfg:filters.Timezone")}
-							className="w-full"
-							type="number"
-							value={timezone ?? 3}
-							min={0}
-							max={12}
-							onChange={(e) => setParams({ timezone: Number(e.target.value) })}
-						/>
-					),
+					get popover() {
+						return (
+							<input
+								aria-label={t("lfg:filters.Timezone")}
+								class="w-full"
+								type="number"
+								value={params().timezone ?? 3}
+								min={0}
+								max={12}
+								onInput={(e) =>
+									setParams({ timezone: Number(e.currentTarget.value) })
+								}
+							/>
+						);
+					},
 				},
 				{
 					key: "minTier",
-					name: t("lfg:filters.MinTier"),
-					formattedValue:
-						minTier !== null ? R.capitalize(minTier.toLowerCase()) : null,
+					get name() {
+						return t("lfg:filters.MinTier");
+					},
+					get formattedValue() {
+						const minTier = params().minTier;
+						return minTier !== null
+							? R.capitalize(minTier.toLowerCase())
+							: null;
+					},
 					onAdd: () => setParams({ minTier: "GOLD" }),
 					onRemove: () => setParams({ minTier: null }),
-					popover: (
-						<TierSelect
-							label={t("lfg:filters.MinTier")}
-							value={minTier ?? "GOLD"}
-							onChange={(tier) => setParams({ minTier: tier })}
-						/>
-					),
+					get popover() {
+						return (
+							<TierSelect
+								label={t("lfg:filters.MinTier")}
+								value={params().minTier ?? "GOLD"}
+								onChange={(tier) => setParams({ minTier: tier })}
+							/>
+						);
+					},
 				},
 				{
 					key: "maxTier",
-					name: t("lfg:filters.MaxTier"),
-					formattedValue:
-						maxTier !== null ? R.capitalize(maxTier.toLowerCase()) : null,
+					get name() {
+						return t("lfg:filters.MaxTier");
+					},
+					get formattedValue() {
+						const maxTier = params().maxTier;
+						return maxTier !== null
+							? R.capitalize(maxTier.toLowerCase())
+							: null;
+					},
 					onAdd: () => setParams({ maxTier: "PLATINUM" }),
 					onRemove: () => setParams({ maxTier: null }),
-					popover: (
-						<TierSelect
-							label={t("lfg:filters.MaxTier")}
-							value={maxTier ?? "PLATINUM"}
-							onChange={(tier) => setParams({ maxTier: tier })}
-						/>
-					),
+					get popover() {
+						return (
+							<TierSelect
+								label={t("lfg:filters.MaxTier")}
+								value={params().maxTier ?? "PLATINUM"}
+								onChange={(tier) => setParams({ maxTier: tier })}
+							/>
+						);
+					},
 				},
 			]}
 		/>
 	);
 }
 
-function WeaponsPopover({
-	weapons,
-	onChange,
-}: {
+function WeaponsPopover(props: {
 	weapons: MainWeaponId[];
 	onChange: (weapons: MainWeaponId[]) => void;
 }) {
 	return (
-		<div className="stack sm">
-			<WeaponSelect
-				disabledWeaponIds={weapons}
-				onChange={(weaponId) =>
-					onChange(
-						weapons.length >= LFG.MAX_WEAPON_FILTERS
-							? [...weapons.slice(1, LFG.MAX_WEAPON_FILTERS), weaponId]
-							: [...weapons, weaponId],
-					)
-				}
-				key={weapons.join("-")}
-			/>
-			{weapons.length > 0 ? (
-				<div className="stack horizontal sm flex-wrap">
-					{weapons.map((weapon) => (
-						<SendouButton
-							key={weapon}
-							variant="minimal"
-							onClick={() =>
-								onChange(weapons.filter((weaponId) => weaponId !== weapon))
-							}
-						>
-							<WeaponImage weaponSplId={weapon} size={32} variant="badge" />
-						</SendouButton>
-					))}
+		<div class="stack sm">
+			{/* a new selection remounts the select so it clears */}
+			<Show when={`weapons-${props.weapons.join("-")}`} keyed>
+				{(_selection) => (
+					<WeaponSelect
+						disabledWeaponIds={props.weapons}
+						onChange={(weaponId) =>
+							props.onChange(
+								props.weapons.length >= LFG.MAX_WEAPON_FILTERS
+									? [
+											...props.weapons.slice(1, LFG.MAX_WEAPON_FILTERS),
+											weaponId,
+										]
+									: [...props.weapons, weaponId],
+							)
+						}
+					/>
+				)}
+			</Show>
+			{props.weapons.length > 0 ? (
+				<div class="stack horizontal sm flex-wrap">
+					<For each={props.weapons}>
+						{(weapon) => (
+							<SendouButton
+								variant="minimal"
+								onClick={() =>
+									props.onChange(
+										props.weapons.filter((weaponId) => weaponId !== weapon),
+									)
+								}
+							>
+								<WeaponImage weaponSplId={weapon} size={32} variant="badge" />
+							</SendouButton>
+						)}
+					</For>
 				</div>
 			) : null}
 		</div>
 	);
 }
 
-function TierSelect({
-	label,
-	value,
-	onChange,
-}: {
+function TierSelect(props: {
 	label: string;
-	value: (typeof TIERS)[number]["name"];
-	onChange: (tier: (typeof TIERS)[number]["name"]) => void;
+	value: TierName;
+	onChange: (tier: TierName) => void;
 }) {
 	return (
 		<select
-			aria-label={label}
-			className="w-full"
-			value={value}
-			onChange={(e) => onChange(e.target.value as typeof value)}
+			aria-label={props.label}
+			class="w-full"
+			onChange={(e) => props.onChange(e.currentTarget.value as TierName)}
 		>
 			{TIERS.map((tier) => (
-				<option key={tier.name} value={tier.name}>
+				<option value={tier.name} selected={props.value === tier.name}>
 					{R.capitalize(tier.name.toLowerCase())}
 				</option>
 			))}
@@ -340,12 +440,10 @@ function TierSelect({
 	);
 }
 
-function PostExpiryAlert({
-	postId,
-	isExpired,
-}: {
-	postId: number;
+function PostExpiryAlert(props: {
 	isExpired: boolean;
+	onBump: () => void;
+	isBumpPending: boolean;
 }) {
 	const { t } = useTranslation(["common", "lfg"]);
 
@@ -354,17 +452,16 @@ function PostExpiryAlert({
 			variation="WARNING"
 			alertClassName={styles.expiryAlert}
 			action={
-				<ActionButton
-					schema={lfgActionSchema}
-					action="BUMP_POST"
-					fields={{ id: postId }}
+				<SendouButton
 					size="small"
+					onClick={() => props.onBump()}
+					isPending={props.isBumpPending}
 				>
 					{t("common:actions.clickHere")}
-				</ActionButton>
+				</SendouButton>
 			}
 		>
-			{isExpired ? t("lfg:expired") : t("lfg:expiring")}
+			{props.isExpired ? t("lfg:expired") : t("lfg:expiring")}
 		</Alert>
 	);
 }

@@ -29,6 +29,15 @@ export interface LoggedRequest {
 	queries: LoggedQuery[];
 	/** Queries past `MAX_QUERIES_PER_REQUEST`, counted but not kept. */
 	droppedQueryCount: number;
+	/** The query or mutation the request called (`features/x/api/x-queries#name`), `null` when it called none. */
+	serverFunction: string | null;
+}
+
+/** What to log a request as when its URL doesn't say, e.g. a server function call as the page it was made from. */
+export interface RequestDescription {
+	path: string;
+	kind: RequestKind;
+	serverFunction: string | null;
 }
 
 // created on first use, a module level `new` would keep this module in the production build
@@ -41,6 +50,7 @@ let nextId = 1;
 export async function track(
 	request: Request,
 	handle: () => Promise<Response>,
+	description?: RequestDescription | null,
 ): Promise<Response> {
 	const url = new URL(request.url);
 	if (
@@ -52,13 +62,14 @@ export async function track(
 	const entry: LoggedRequest = {
 		id: nextId++,
 		method: request.method,
-		path: displayPath(url),
-		kind: requestKind(request, url),
+		path: description?.path ?? displayPath(url),
+		kind: description?.kind ?? requestKind(request),
 		status: null,
 		startedAt: Date.now(),
 		durationMs: null,
 		queries: [],
 		droppedQueryCount: 0,
+		serverFunction: description?.serverFunction ?? null,
 	};
 	requests = [entry, ...requests].slice(0, MAX_REQUESTS);
 
@@ -99,17 +110,11 @@ export function currentPath() {
 	return `${entry.method} ${entry.path}`;
 }
 
-/** Method and path as {@link currentPath} shows them. */
-export function describeRequest(request: Request) {
-	return `${request.method} ${displayPath(new URL(request.url))}`;
-}
-
 /** The tracked requests, newest first. */
 export function recent() {
 	return requests;
 }
 
-/** Forgets every tracked request. */
 export function clear() {
 	requests = [];
 }
@@ -146,18 +151,11 @@ export function repeatedQueries(request: Pick<LoggedRequest, "queries">) {
 }
 
 function displayPath(url: URL) {
-	const pathname = url.pathname.replace(/\.data$/, "") || "/";
-	const search = new URLSearchParams(url.search);
-	// added by single fetch to say which loaders to run, noise when reading the log
-	search.delete("_routes");
-	const searchString = search.toString();
-
-	return searchString ? `${pathname}?${searchString}` : pathname;
+	return `${url.pathname}${url.search}`;
 }
 
-function requestKind(request: Request, url: URL): RequestKind {
+function requestKind(request: Request): RequestKind {
 	if (request.method !== "GET" && request.method !== "HEAD") return "action";
-	if (url.pathname.endsWith(".data")) return "data";
 	if (request.headers.get("Accept")?.includes("text/html")) return "document";
 
 	return "resource";

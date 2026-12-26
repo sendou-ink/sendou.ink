@@ -1,4 +1,4 @@
-import * as React from "react";
+import { onSettled } from "solid-js";
 import { keyboardIsOpen } from "~/utils/visual-viewport";
 
 const HEIGHT_PROPERTY = "--visual-viewport-height";
@@ -9,7 +9,7 @@ const KEYBOARD_OPEN_ATTRIBUTE = "data-keyboard-open";
 // so elements can respect the space taken by the mobile keyboard
 // (not written on mount: until the viewport changes the CSS fallbacks match, and every write restyles the whole document)
 export function useVisualViewport() {
-	React.useEffect(() => {
+	onSettled(() => {
 		const viewport = window.visualViewport;
 		if (!viewport) return;
 
@@ -42,5 +42,5 @@ export function useVisualViewport() {
 			document.documentElement.style.removeProperty(OFFSET_TOP_PROPERTY);
 			document.documentElement.removeAttribute(KEYBOARD_OPEN_ATTRIBUTE);
 		};
-	}, []);
+	});
 }

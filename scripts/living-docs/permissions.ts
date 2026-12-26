@@ -117,7 +117,6 @@ export interface GrantedPermission {
 	directReads: CodeSite[];
 }
 
-/** What a feature's permissions page shows. */
 export interface FeaturePermissions {
 	/** The per-object permissions the feature grants. */
 	granted: GrantedPermission[];

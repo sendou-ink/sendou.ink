@@ -33,7 +33,6 @@ export class TournamentDivisionsPage {
 		return this.locators.divisionLinks.filter({ hasText: name });
 	}
 
-	/** Follows a division's link to its bracket. */
 	async openDivision(name: string) {
 		await this.divisionLink(name).click();
 		await expect(this.page).toHaveURL(/\/brackets\?/, {

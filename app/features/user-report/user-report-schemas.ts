@@ -1,11 +1,12 @@
 import * as v from "valibot";
-import { select, textArea, textFieldOptional } from "~/form/fields";
+import { idConstant, select, textArea, textFieldOptional } from "~/form/fields";
 import {
 	INAPPROPRIATE_NICKNAME_CATEGORY,
 	USER_REPORT,
 } from "./user-report-constants";
 
 export const reportUserSchema = v.object({
+	userId: idConstant(),
 	category: select({
 		label: "labels.reportCategory",
 		items: [

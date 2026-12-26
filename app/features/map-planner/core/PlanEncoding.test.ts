@@ -458,12 +458,10 @@ describe("PlanEncoding.fromUrlParam", () => {
 	});
 });
 
-/** A plan whose only tab has the board, encoded. */
 function encodedBoard(board: PlanDocument.PlanDocument) {
 	return PlanEncoding.encode(planOf(board));
 }
 
-/** The board of the first tab of an encoded plan. */
 function decoded(text: string) {
 	const result = PlanEncoding.decode(text);
 	if (!result.ok) throw new Error(`Could not decode: ${result.error}`);
@@ -476,7 +474,6 @@ function withStored(edit: (stored: any) => void) {
 	return withStoredPlan((stored) => edit(stored.t[0].b));
 }
 
-/** A plan of two tabs encoded after `edit` changed its stored form. */
 function withStoredPlan(edit: (stored: any) => void) {
 	const stored = JSON.parse(
 		PlanEncoding.encode(planOf(typicalPlan(), PlanDocument.empty(OTHER_MAP))),
