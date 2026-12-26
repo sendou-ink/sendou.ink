@@ -9,8 +9,8 @@ import {
 import { ordinalToSp } from "~/features/mmr/mmr-utils";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { ogPageImage } from "~/utils/remix";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import { ogPageImage } from "~/utils/meta-tags";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import * as queries from "../api/q-queries";
 
 export const route = defineFileRoute("/tiers", {

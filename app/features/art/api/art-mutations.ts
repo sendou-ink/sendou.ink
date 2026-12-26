@@ -10,13 +10,10 @@ import {
 	requireRole,
 } from "~/modules/permissions/guards.server";
 import { databaseTimestampNow } from "~/utils/dates";
+import { badRequestIfFalsy } from "~/utils/http-errors.server";
 import { logger } from "~/utils/logger";
-import {
-	badRequestIfFalsy,
-	errorToastIfFalsy,
-	successToast,
-} from "~/utils/remix.server";
 import { id } from "~/utils/schema";
+import { errorToastIfFalsy, successToast } from "~/utils/toasts.server";
 import * as ArtRepository from "../ArtRepository.server";
 import { uploadArtImage } from "../art-image.server";
 import { artFormSchema } from "../art-schemas";

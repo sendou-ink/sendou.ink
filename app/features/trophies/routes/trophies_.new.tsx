@@ -42,7 +42,7 @@ import { useDebounce } from "~/hooks/useDebounce";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useKeyedMutation } from "~/hooks/useMutation";
 import { Trans, useTranslation } from "~/modules/i18n/useTranslation";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import {
 	navIconUrl,
 	PICOCAD2_WEB_VIEWER_URL,

@@ -9,14 +9,14 @@ import { CalendarClock, Search } from "~/components/icons/lucide";
 import { Main } from "~/components/Main";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import {
 	BADGES_PAGE,
 	navIconUrl,
 	TROPHIES_PAGE,
 	trophyPage,
 } from "~/utils/urls";
-import { ogPageImage } from "../../../utils/remix";
+import { ogPageImage } from "../../../utils/meta-tags";
 import * as queries from "../api/trophy-queries";
 import {
 	Trophy,

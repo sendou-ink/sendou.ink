@@ -3,7 +3,7 @@ import { DANGEROUS_CAN_ACCESS_DEV_CONTROLS } from "~/features/admin/core/dev-con
 import * as LobbySet from "~/features/lobbies/core/LobbySet";
 import * as LobbyMatchRepository from "~/features/lobbies/LobbyMatchRepository.server";
 import { defineHandler } from "~/modules/resource-routes/resource-route-handler.server";
-import { badRequest } from "~/utils/remix.server";
+import { badRequest } from "~/utils/http-errors.server";
 import { id } from "~/utils/schema";
 
 const userIds = v.optional(v.array(id), []);

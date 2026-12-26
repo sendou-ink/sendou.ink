@@ -37,8 +37,8 @@ import {
 	useSearchParamsTyped,
 } from "~/modules/search-params/hooks";
 import { databaseTimestampToDate, localTimeZone } from "~/utils/dates";
-import { ogPageImage } from "~/utils/remix";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import { ogPageImage } from "~/utils/meta-tags";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import { timeString } from "~/utils/schema";
 import { navIconUrl, scrimsPage } from "~/utils/urls";
 import {

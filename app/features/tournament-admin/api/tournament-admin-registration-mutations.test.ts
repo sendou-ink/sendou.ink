@@ -12,8 +12,8 @@ import * as SavedCalendarEventRepository from "~/features/tournament/SavedCalend
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
 import * as TournamentLFGRepository from "~/features/tournament-lfg/TournamentLFGRepository.server";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
-import { errorToastMessageOf } from "~/utils/remix.server";
 import { callMutationAnswer } from "~/utils/Test";
+import { errorToastMessageOf } from "~/utils/toasts.server";
 import { newPlaceholderOwnerId } from "../tournament-admin-registration-schemas";
 import * as mutations from "./tournament-admin-mutations";
 

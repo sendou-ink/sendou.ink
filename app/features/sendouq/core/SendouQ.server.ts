@@ -14,7 +14,7 @@ import type * as SQMatchRepository from "~/features/sendouq-match/SQMatchReposit
 import { modesShort } from "~/modules/in-game-lists/modes";
 import type { ModeShort } from "~/modules/in-game-lists/types";
 import { redirect } from "~/utils/http";
-import type { SerializeFrom } from "~/utils/remix";
+import type { SerializeFrom } from "~/utils/types";
 import {
 	SENDOUQ_LOOKING_PAGE,
 	SENDOUQ_PAGE,

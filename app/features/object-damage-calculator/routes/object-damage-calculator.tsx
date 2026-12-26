@@ -52,8 +52,8 @@ import {
 	useSearchParam,
 	useSearchParamsTyped,
 } from "~/modules/search-params/hooks";
-import { ogPageImage } from "~/utils/remix";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import { ogPageImage } from "~/utils/meta-tags";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import {
 	mainWeaponImageUrl,
 	mainWeaponVariantImageUrl,

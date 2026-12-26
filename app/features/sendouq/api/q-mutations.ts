@@ -18,8 +18,8 @@ import {
 	defineMutation,
 	refreshedOnConflict,
 } from "~/form/mutation.server";
-import { errorToast, errorToastIfFalsy } from "~/utils/remix.server";
 import { id, normalizeFriendCode } from "~/utils/schema";
+import { errorToast, errorToastIfFalsy } from "~/utils/toasts.server";
 import {
 	SENDOUQ_LOOKING_PAGE,
 	SENDOUQ_PAGE,

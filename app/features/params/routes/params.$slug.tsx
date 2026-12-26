@@ -7,7 +7,7 @@ import type {
 	SpecialWeaponId,
 	SubWeaponId,
 } from "~/modules/in-game-lists/types";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import {
 	outlinedMainWeaponImageUrl,
 	specialWeaponImageUrl,

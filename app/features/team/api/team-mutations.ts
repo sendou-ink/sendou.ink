@@ -19,7 +19,8 @@ import {
 } from "~/form/mutation.server";
 import { resolveImageFields } from "~/form/parse.server";
 import { requirePermission } from "~/modules/permissions/guards.server";
-import { errorToastIfFalsy, notFoundIfNullish } from "~/utils/remix.server";
+import { notFoundIfNullish } from "~/utils/http-errors.server";
+import { errorToastIfFalsy } from "~/utils/toasts.server";
 import { teamPage } from "~/utils/urls";
 import * as TeamRepository from "../TeamRepository.server";
 import type { MemberRole, MemberRoleType } from "../team-constants";

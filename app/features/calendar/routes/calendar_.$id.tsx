@@ -19,8 +19,8 @@ import { useMetaTags } from "~/hooks/useMetaTags";
 import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasPermission } from "~/modules/permissions/hooks";
-import { ogPageImage } from "~/utils/remix";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import { ogPageImage } from "~/utils/meta-tags";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import {
 	CALENDAR_PAGE,
 	calendarEventPage,

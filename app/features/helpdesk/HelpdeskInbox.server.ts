@@ -14,7 +14,7 @@ import { isAdmin, isSupporter } from "~/modules/permissions/utils";
 import type { SearchParamsValues } from "~/modules/search-params/search-params";
 import * as SearchParams from "~/modules/search-params/search-params";
 import { redirect } from "~/utils/http";
-import { isDocumentRequest, paginate } from "~/utils/remix.server";
+import { paginate } from "~/utils/pagination.server";
 import * as HelpdeskPost from "./core/HelpdeskPost";
 import * as HelpdeskPostDetail from "./HelpdeskPostDetail.server";
 import * as HelpdeskRepository from "./HelpdeskRepository.server";
@@ -259,4 +259,13 @@ function inboxChannelOf(tournamentId: number | null) {
 	return tournamentId === null
 		? SITE_HELPDESK_INBOX_CHANNEL
 		: tournamentHelpdeskInboxChannel(tournamentId);
+}
+
+/**
+ * Whether the request loads a whole page: a link opened from outside, a reload or a typed URL. A
+ * client-side navigation's or revalidation's data request is not one. Browsers lacking the
+ * `Sec-Fetch-Dest` header count as not.
+ */
+function isDocumentRequest(request: Request) {
+	return request.headers.get("Sec-Fetch-Dest") === "document";
 }

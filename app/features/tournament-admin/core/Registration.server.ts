@@ -22,7 +22,7 @@ import { tournamentLFGChannel } from "~/features/tournament-lfg/tournament-lfg-u
 import type { ResolvedImages } from "~/form/parse.server";
 import { invariant } from "~/utils/invariant";
 import { logger } from "~/utils/logger";
-import { errorToastIfFalsy } from "~/utils/remix.server";
+import { errorToastIfFalsy } from "~/utils/toasts.server";
 import {
 	type AdminRegistrationFormData,
 	newPlaceholderOwnerId,

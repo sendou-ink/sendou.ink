@@ -22,8 +22,8 @@ import {
 	useLocationSearchParams,
 	useSearchParamsTyped,
 } from "~/modules/search-params/hooks";
-import { ogPageImage } from "~/utils/remix";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import { ogPageImage } from "~/utils/meta-tags";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import { navIconUrl } from "~/utils/urls";
 import * as queries from "../api/top-search-queries";
 import { DivisionImage } from "../components/DivisionImage";

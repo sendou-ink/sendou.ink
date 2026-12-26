@@ -8,8 +8,8 @@ import * as TournamentMatchRepository from "~/features/tournament-match/Tourname
 import type * as MatchStations from "~/features/tournament-stations/core/MatchStations";
 import { tournamentStationsState } from "~/features/tournament-stations/core/tournamentStationsState.server";
 import { redirect } from "~/utils/http";
+import { notFound } from "~/utils/http-errors.server";
 import { invariant } from "~/utils/invariant";
-import { notFound } from "~/utils/remix.server";
 import { tournamentDivisionsPage } from "~/utils/urls";
 import type { Bracket } from "../core/Bracket";
 import { setParticipationByUserId } from "../core/summarizer.server";

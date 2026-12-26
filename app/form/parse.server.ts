@@ -1,7 +1,7 @@
 import type * as v from "valibot";
 import { requireUser } from "~/features/auth/core/user.server";
 import { imageFieldValueToImgId } from "~/features/img-upload/image-field.server";
-import { badRequest, formDataToObject } from "~/utils/remix.server";
+import { badRequest } from "~/utils/http-errors.server";
 import type { AnySchema } from "~/utils/schema";
 import { formRegistry } from "./fields";
 import type { ImageFieldValue } from "./image-field";
@@ -147,4 +147,23 @@ export async function readBodyWithin(request: Request, maxBytes: number) {
 
 function payloadTooLarge() {
 	return new Response(null, { status: 413 });
+}
+
+function formDataToObject(formData: FormData) {
+	const result: Record<string, string | string[]> = {};
+
+	for (const [key, value] of formData.entries()) {
+		const newValue = String(value);
+		const existingValue = result[key];
+
+		if (Array.isArray(existingValue)) {
+			existingValue.push(newValue);
+		} else if (typeof existingValue === "string") {
+			result[key] = [existingValue, newValue];
+		} else {
+			result[key] = newValue;
+		}
+	}
+
+	return result;
 }

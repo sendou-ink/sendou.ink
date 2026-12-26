@@ -43,7 +43,7 @@ import {
 	useLocationSearchParams,
 	useSearchParamsTyped,
 } from "~/modules/search-params/hooks";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import {
 	avatarUrl,
 	sendouQMatchPage,

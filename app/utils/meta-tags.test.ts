@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { metaTags } from "./remix";
+import { metaTags } from "./meta-tags";
 import { DEFAULT_OG_IMAGE } from "./urls";
 
 const location = { pathname: "/to/1/brackets" };

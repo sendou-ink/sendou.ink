@@ -12,7 +12,7 @@ import {
 } from "~/features/tournament/tournament-context";
 import { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import { useMetaTags } from "~/hooks/useMetaTags";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import { tournamentPage } from "~/utils/urls";
 import * as queries from "../api/tournament-queries";
 import { TournamentNav } from "../components/TournamentNav";

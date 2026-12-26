@@ -1,6 +1,6 @@
 import { query } from "@solidjs/router";
 import { tournamentFromParams } from "~/features/tournament-bracket/core/Tournament.server";
-import { notFound } from "~/utils/remix.server";
+import { notFound } from "~/utils/http-errors.server";
 import * as StationsBoard from "../core/StationsBoard";
 import * as StationsDisplay from "../core/StationsDisplay";
 import { tournamentStationsState } from "../core/tournamentStationsState.server";

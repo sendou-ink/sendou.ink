@@ -1,5 +1,5 @@
 import { defineHandler } from "~/modules/resource-routes/resource-route-handler.server";
-import { notFound } from "~/utils/remix.server";
+import { notFound } from "~/utils/http-errors.server";
 import {
 	broadcastParamsSchema,
 	broadcastSignalSchema,

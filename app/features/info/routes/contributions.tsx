@@ -2,7 +2,7 @@ import { Main } from "~/components/Main";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { type LanguageCode, languages } from "~/modules/i18n/config";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import {
 	GITHUB_CONTRIBUTORS_URL,
 	RHODESMAS_FREESOUND_PROFILE_URL,

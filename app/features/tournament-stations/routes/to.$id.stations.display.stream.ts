@@ -3,7 +3,7 @@ import { HEARTBEAT_INTERVAL_MS } from "~/features/events/events-types";
 import { tournamentFromParams } from "~/features/tournament-bracket/core/Tournament.server";
 import type { HandlerArgs } from "~/modules/resource-routes/resource-route-handler.server";
 import * as ServerShutdown from "~/modules/server-shutdown/ServerShutdown.server";
-import { notFound } from "~/utils/remix.server";
+import { notFound } from "~/utils/http-errors.server";
 import type { StationsDisplayStreamMessage } from "../tournament-stations-types";
 import { stationsBoardTopics } from "../tournament-stations-utils";
 

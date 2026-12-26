@@ -3,7 +3,7 @@ import type { StreamAccount } from "~/features/live-streams/live-streams-constan
 import { requireVisibleTournament } from "~/features/tournament-bracket/core/Tournament.server";
 import * as StreamQueue from "~/features/tournament-stream-queue/core/StreamQueue";
 import type { HandlerArgs } from "~/modules/resource-routes/resource-route-handler.server";
-import { parseParams } from "~/utils/remix.server";
+import { parseParams } from "~/utils/http-errors.server";
 import { idObject } from "~/utils/schema";
 import { publicApiMiddleware } from "../api-public-middleware.server";
 import type { GetCastedTournamentMatchesResponse } from "../schema";

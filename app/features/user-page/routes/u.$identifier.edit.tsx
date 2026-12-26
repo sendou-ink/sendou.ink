@@ -8,7 +8,7 @@ import { SendouForm } from "~/form/SendouForm";
 import { useCountryOptions } from "~/hooks/useCountryOptions";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import * as mutations from "../api/user-page-mutations";
 import * as queries from "../api/user-page-queries";
 import { DiscordSyncCard } from "../components/DiscordSyncCard";

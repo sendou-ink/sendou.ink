@@ -2,7 +2,7 @@ import { dataUrlToImageBuffer } from "~/features/img-upload/image-bytes.server";
 import { uploadImmutableToS3 } from "~/features/img-upload/s3.server";
 import { shortNanoid } from "~/utils/id";
 import { logger } from "~/utils/logger";
-import { errorToast } from "~/utils/remix.server";
+import { errorToast } from "~/utils/toasts.server";
 
 /**
  * Uploads the images attached to a new post or added to one, returning their file names in the same order.

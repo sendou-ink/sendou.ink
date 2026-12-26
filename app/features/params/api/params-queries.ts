@@ -1,6 +1,6 @@
 import { query } from "@solidjs/router";
 import { respond } from "@solidjs/web";
-import { notFoundIfNullish } from "~/utils/remix.server";
+import { notFoundIfNullish } from "~/utils/http-errors.server";
 import * as WeaponParamsData from "../core/WeaponParamsData.server";
 import { WEAPON_PARAMS_CACHE_CONTROL } from "../weapon-params-constants";
 

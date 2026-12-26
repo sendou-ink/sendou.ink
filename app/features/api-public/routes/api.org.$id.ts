@@ -2,11 +2,11 @@ import type { NotNull } from "kysely";
 import { db } from "~/db/sql";
 import { tournamentOrganizationPage } from "~/features/tournament-organization/tournament-organization-urls";
 import type { HandlerArgs } from "~/modules/resource-routes/resource-route-handler.server";
+import { notFoundIfNullish, parseParams } from "~/utils/http-errors.server";
 import {
 	concatUserSubmittedImagePrefix,
 	jsonArrayFrom,
 } from "~/utils/kysely.server";
-import { notFoundIfNullish, parseParams } from "~/utils/remix.server";
 import { idObject } from "~/utils/schema";
 import { SENDOU_INK_BASE_URL } from "~/utils/urls";
 import { publicApiMiddleware } from "../api-public-middleware.server";

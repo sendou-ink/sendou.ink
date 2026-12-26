@@ -7,7 +7,7 @@ import { resolveNotifications } from "~/features/notifications/core/resolve.serv
 import * as TeamRepository from "~/features/team/TeamRepository.server";
 import { getMemberRoleType, isTeamMember } from "~/features/team/team-utils";
 import { getViewerTimezone } from "~/features/timezone/timezone-context.server";
-import { notFoundIfNullish } from "~/utils/remix.server";
+import { notFoundIfNullish } from "~/utils/http-errors.server";
 import * as AvailabilityRepository from "../AvailabilityRepository.server";
 import { AVAILABILITY } from "../availability-constants";
 import type { BusyBlock, TimeRange } from "../availability-types";

@@ -15,9 +15,9 @@ import { useHydrated } from "~/hooks/useHydrated";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import { COMP_ANALYZER_URL, navIconUrl } from "~/utils/urls";
-import { ogPageImage } from "../../../utils/remix";
+import { ogPageImage } from "../../../utils/meta-tags";
 import { MAX_WEAPONS } from "../comp-analyzer-constants";
 import {
 	useCategorization,

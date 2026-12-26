@@ -31,7 +31,7 @@ import {
 import { BroadcastOnAirGuard } from "~/features/broadcast/components/BroadcastOnAirGuard";
 import { useDebounce } from "~/hooks/useDebounce";
 import { useMatchedCustomThemes } from "~/hooks/useMatchedCustomThemes";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import { takeFlashToast } from "~/utils/server-toast";
 import { Catcher } from "./components/Catcher";
 import {

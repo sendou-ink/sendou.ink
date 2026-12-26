@@ -5,7 +5,8 @@ import * as adminQueries from "~/features/admin/api/admin-queries";
 import * as userPageQueries from "~/features/user-page/api/user-page-queries";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { defineFormMutation } from "~/form/mutation.server";
-import { errorToastIfFalsy, notFoundIfNullish } from "~/utils/remix.server";
+import { notFoundIfNullish } from "~/utils/http-errors.server";
+import { errorToastIfFalsy } from "~/utils/toasts.server";
 import * as UserReportRepository from "../UserReportRepository.server";
 import { reportUserSchemaServer } from "../user-report-schemas.server";
 

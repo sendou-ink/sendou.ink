@@ -2,7 +2,7 @@ import { query } from "@solidjs/router";
 import * as v from "valibot";
 import { getUser } from "~/features/auth/core/user.server";
 import * as FriendRepository from "~/features/friends/FriendRepository.server";
-import { badRequest } from "~/utils/remix.server";
+import { badRequest } from "~/utils/http-errors.server";
 import { id } from "~/utils/schema";
 import type { UserCardFriendship } from "../user-card-types";
 

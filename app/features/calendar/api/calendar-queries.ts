@@ -6,7 +6,7 @@ import * as v from "valibot";
 import type { UserPreferences } from "~/db/tables-json";
 import { getUser } from "~/features/auth/core/user.server";
 import type { SearchParamsValues } from "~/modules/search-params/search-params";
-import { notFound } from "~/utils/remix.server";
+import { notFound } from "~/utils/http-errors.server";
 import type { DayMonthYear } from "~/utils/schema";
 import type { NoArgsQueryData } from "~/utils/types";
 import * as CalendarRepository from "../CalendarRepository.server";

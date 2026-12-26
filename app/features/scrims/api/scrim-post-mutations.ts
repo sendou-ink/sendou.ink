@@ -32,9 +32,9 @@ import {
 } from "~/utils/errors";
 import { invariant } from "~/utils/invariant";
 import { logger } from "~/utils/logger";
-import { errorToast, errorToastIfFalsy } from "~/utils/remix.server";
 import { id } from "~/utils/schema";
 import { toDBBoolean } from "~/utils/sql";
+import { errorToast, errorToastIfFalsy } from "~/utils/toasts.server";
 import { scrimsPage } from "~/utils/urls";
 import * as Scrim from "../core/Scrim";
 import * as ScrimPickupRosterRepository from "../ScrimPickupRosterRepository.server";

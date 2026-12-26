@@ -32,7 +32,7 @@ import {
 	useSearchParamsTyped,
 } from "~/modules/search-params/hooks";
 import { databaseTimestampToDate } from "~/utils/dates";
-import { ogPageImage } from "~/utils/remix";
+import { ogPageImage } from "~/utils/meta-tags";
 import * as mutations from "../api/plus-suggestion-mutations";
 import * as queries from "../api/plus-suggestion-queries";
 import type { PlusTier } from "../plus-suggestions-constants";

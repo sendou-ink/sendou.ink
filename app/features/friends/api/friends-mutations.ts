@@ -9,8 +9,8 @@ import * as userCardFriendshipQueries from "~/features/user-card/api/user-card-f
 import * as userPageQueries from "~/features/user-page/api/user-page-queries";
 import { defineFormMutation, defineMutation } from "~/form/mutation.server";
 import { getFixedTForLanguage } from "~/modules/i18n/i18next.server";
-import { errorToast } from "~/utils/remix.server";
 import { id } from "~/utils/schema";
+import { errorToast } from "~/utils/toasts.server";
 import * as FriendRequests from "../core/FriendRequests.server";
 import * as FriendRepository from "../FriendRepository.server";
 import { setFriendPinnedSchema } from "../friends-schemas";

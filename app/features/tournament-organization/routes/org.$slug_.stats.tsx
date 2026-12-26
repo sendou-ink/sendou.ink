@@ -7,7 +7,7 @@ import { Main } from "~/components/Main";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import type { OrganizationStatsData } from "../api/organization-queries";
 import * as queries from "../api/organization-queries";
 import {

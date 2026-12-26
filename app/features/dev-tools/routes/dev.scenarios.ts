@@ -3,7 +3,7 @@ import {
 	defineHandler,
 	type HandlerArgs,
 } from "~/modules/resource-routes/resource-route-handler.server";
-import { notFound } from "~/utils/remix.server";
+import { notFound } from "~/utils/http-errors.server";
 import * as Scenarios from "../core/Scenarios.server";
 import { runScenarioSchema } from "../dev-tools-schemas";
 import { logInAsUrl } from "../dev-tools-urls";

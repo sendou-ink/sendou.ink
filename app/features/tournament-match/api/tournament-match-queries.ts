@@ -31,7 +31,7 @@ import * as StreamQueue from "~/features/tournament-stream-queue/core/StreamQueu
 import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
 import { databaseTimestampNow } from "~/utils/dates";
 import { redirect } from "~/utils/http";
-import { notFound, notFoundIfNullish } from "~/utils/remix.server";
+import { notFound, notFoundIfNullish } from "~/utils/http-errors.server";
 import { executeRoll } from "../core/executeRoll.server";
 import * as LeagueScheduling from "../core/LeagueScheduling";
 import {

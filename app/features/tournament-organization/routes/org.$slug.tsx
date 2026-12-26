@@ -58,7 +58,7 @@ import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasPermission, useHasRole } from "~/modules/permissions/hooks";
 import { useLocationSearchParams } from "~/modules/search-params/hooks";
 import { databaseTimestampToDate } from "~/utils/dates";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import {
 	BLANK_IMAGE_URL,
 	calendarEventPage,

@@ -1,7 +1,7 @@
 import * as v from "valibot";
 import * as UserActivity from "~/features/user-activity/core/UserActivity.server";
 import type { HandlerArgs } from "~/modules/resource-routes/resource-route-handler.server";
-import { parseParams } from "~/utils/remix.server";
+import { parseParams } from "~/utils/http-errors.server";
 import { id } from "~/utils/schema";
 import { publicApiMiddleware } from "../api-public-middleware.server";
 import type { GetUsersActiveMatchResponse } from "../schema";

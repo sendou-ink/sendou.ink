@@ -5,7 +5,7 @@
 import type { AuthenticatedUser } from "~/features/auth/core/user.server";
 import { notify } from "~/features/notifications/core/notify.server";
 import { resolveNotifications } from "~/features/notifications/core/resolve.server";
-import { errorToastIfFalsy } from "~/utils/remix.server";
+import { errorToastIfFalsy } from "~/utils/toasts.server";
 import * as FriendRepository from "../FriendRepository.server";
 import { FRIEND } from "../friends-constants";
 

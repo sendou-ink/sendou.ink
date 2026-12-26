@@ -1,7 +1,7 @@
 import { Main } from "~/components/Main";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { Trans, useTranslation } from "~/modules/i18n/useTranslation";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import { HELPDESK_PAGE } from "~/utils/urls";
 
 import styles from "./faq.module.css";

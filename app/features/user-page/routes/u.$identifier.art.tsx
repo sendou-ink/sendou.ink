@@ -6,7 +6,7 @@ import { ArtGrid } from "~/features/art/components/ArtGrid";
 import * as ArtListing from "~/features/art/core/ArtListing";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParam } from "~/modules/search-params/hooks";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import * as queries from "../api/user-page-queries";
 import { SubPageHeader } from "../components/SubPageHeader";
 import { useUserPageLayoutData } from "../user-page-hooks";

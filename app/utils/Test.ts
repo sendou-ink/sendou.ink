@@ -14,7 +14,7 @@ import {
 } from "~/features/auth/core/user-context.server";
 import type { HandlerArgs } from "~/modules/resource-routes/resource-route-handler.server";
 import type { Params } from "./http";
-import { errorToastMessageOf } from "./remix.server";
+import { errorToastMessageOf } from "./toasts.server";
 
 /** User a query, mutation or handler runs as: a pinned seed user or any user id (e.g. one the test created). */
 export type TestUser = "admin" | "regular" | number;

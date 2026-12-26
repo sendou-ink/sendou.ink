@@ -22,6 +22,7 @@ import {
 import { getFixedTForLanguage } from "~/modules/i18n/i18next.server";
 import type { HandlerArgs } from "~/modules/resource-routes/resource-route-handler.server";
 import { databaseTimestampToDate } from "~/utils/dates";
+import { parseParams } from "~/utils/http-errors.server";
 import {
 	concatUserSubmittedImagePrefix,
 	jsonArrayFrom,
@@ -29,7 +30,6 @@ import {
 	tournamentUsername,
 	userAvatar,
 } from "~/utils/kysely.server";
-import { parseParams } from "~/utils/remix.server";
 import { idObject } from "~/utils/schema";
 import {
 	avatarUrl,

@@ -6,7 +6,7 @@ import {
 	defineHandler,
 	type HandlerArgs,
 } from "~/modules/resource-routes/resource-route-handler.server";
-import { badRequestIfFalsy, parseParams } from "~/utils/remix.server";
+import { badRequestIfFalsy, parseParams } from "~/utils/http-errors.server";
 import { idObject } from "~/utils/schema";
 import * as ChatMessageSend from "../ChatMessageSend.server";
 import * as ChatRepository from "../ChatRepository.server";

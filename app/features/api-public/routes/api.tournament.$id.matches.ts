@@ -7,8 +7,8 @@ import { requireVisibleTournament } from "~/features/tournament-bracket/core/Tou
 import { getFixedTForLanguage } from "~/modules/i18n/i18next.server";
 import type { HandlerArgs } from "~/modules/resource-routes/resource-route-handler.server";
 import { parseMaplistSource } from "~/modules/tournament-map-list-generator/source";
+import { parseParams } from "~/utils/http-errors.server";
 import { jsonArrayFrom } from "~/utils/kysely.server";
-import { parseParams } from "~/utils/remix.server";
 import { idObject } from "~/utils/schema";
 import { SENDOU_INK_BASE_URL, tournamentMatchPage } from "~/utils/urls";
 import { publicApiMiddleware } from "../api-public-middleware.server";

@@ -22,8 +22,8 @@ import {
 import * as TournamentLFGRepository from "~/features/tournament-lfg/TournamentLFGRepository.server";
 import { tournamentLFGChannel } from "~/features/tournament-lfg/tournament-lfg-utils";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
-import { errorToastMessageOf } from "~/utils/remix.server";
 import { callMutation, callMutationAnswer } from "~/utils/Test";
+import { errorToastMessageOf } from "~/utils/toasts.server";
 import * as SavedCalendarEventRepository from "../SavedCalendarEventRepository.server";
 import { TOURNAMENT } from "../tournament-constants";
 import * as mutations from "./tournament-mutations";

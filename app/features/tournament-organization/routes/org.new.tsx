@@ -5,7 +5,7 @@ import { SendouForm } from "~/form/SendouForm";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import * as mutations from "../api/organization-mutations";
 import { newOrganizationSchema } from "../tournament-organization-schemas";
 

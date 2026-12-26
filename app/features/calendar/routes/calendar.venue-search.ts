@@ -1,7 +1,7 @@
 import { requireUser } from "~/features/auth/core/user.server";
 import { tournamentSharedCached } from "~/features/tournament-bracket/core/Tournament.server";
 import type { HandlerArgs } from "~/modules/resource-routes/resource-route-handler.server";
-import type { SerializeFrom } from "~/utils/remix";
+import type { SerializeFrom } from "~/utils/types";
 import { venueSearchSearchParams } from "../calendar-search-params";
 import * as EventOrganizations from "../core/EventOrganizations.server";
 import * as VenueSearch from "../core/VenueSearch.server";

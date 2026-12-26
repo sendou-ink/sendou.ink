@@ -8,7 +8,7 @@ import { BskyIcon } from "~/components/icons/Bsky";
 import { containerClassName, Main } from "~/components/Main";
 import { UserCardsContext } from "~/features/user-card/components/UserCard";
 import { useMetaTags } from "~/hooks/useMetaTags";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import { bskyUrl, navIconUrl, TEAM_SEARCH_PAGE, teamPage } from "~/utils/urls";
 import * as queries from "../api/team-queries";
 import { TeamContext, useTeamData } from "../team-hooks";

@@ -12,7 +12,7 @@ import {
 } from "~/components/icons/lucide";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import type { SerializeFrom } from "~/utils/remix";
+import type { SerializeFrom } from "~/utils/types";
 import type { TimeRange, WindowAvailabilityEntry } from "../availability-types";
 import type { RegistrationAvailability } from "../core/ScheduleViews.server";
 import styles from "./RegistrationAvailabilityPanel.module.css";

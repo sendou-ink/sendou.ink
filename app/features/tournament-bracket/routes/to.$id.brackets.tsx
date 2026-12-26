@@ -54,7 +54,7 @@ import {
 	useLocationSearchParams,
 	useSearchParam,
 } from "~/modules/search-params/hooks";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import { whenAttached } from "~/utils/when-attached";
 import type { TournamentBracketData } from "../api/tournament-bracket-queries";
 import * as queries from "../api/tournament-bracket-queries";

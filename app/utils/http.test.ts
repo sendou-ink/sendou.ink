@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { redirect } from "./http";
+import { redirect, safeReturnTo } from "./http";
 
 describe("redirect", () => {
 	test("answers 302 with the Location header by default", () => {
@@ -33,5 +33,33 @@ describe("redirect", () => {
 		{ why: "single slash", url: "https:/evil.com" },
 	])("refuses an obfuscated external URL ($why)", ({ url }) => {
 		expect(() => redirect(url)).toThrow("External navigation is not allowed");
+	});
+});
+
+describe("safeReturnTo()", () => {
+	test.each([
+		["/u/sendou", "a same-site path"],
+		["/calendar?page=2", "a path with search params"],
+		["/", "the root path"],
+	])("returns %s (%s)", (value) => {
+		expect(safeReturnTo(value)).toBe(value);
+	});
+
+	test.each([
+		["//evil.com", "protocol-relative URL"],
+		["/\\evil.com", "backslash the browser normalises to a slash"],
+		["/\\\\evil.com", "double backslash"],
+		["https://evil.com", "absolute URL"],
+		["evil.com", "no leading slash"],
+		["\\/evil.com", "leading backslash"],
+		["/\t/evil.com", "tab the browser drops"],
+		["/\n/evil.com", "line break the browser drops"],
+		["/u/名前", "non-ASCII character"],
+	])("returns null for %s (%s)", (value) => {
+		expect(safeReturnTo(value)).toBeNull();
+	});
+
+	test("returns null for a non-string value", () => {
+		expect(safeReturnTo(null)).toBeNull();
 	});
 });

@@ -4,7 +4,7 @@ import { getUser, requireUser } from "~/features/auth/core/user.server";
 import * as Bans from "~/features/ban/core/Bans.server";
 import * as RouteChatRooms from "~/features/chat/RouteChatRooms.server";
 import { redirect } from "~/utils/http";
-import { notFoundIfNullish, parseParams } from "~/utils/remix.server";
+import { notFoundIfNullish, parseParams } from "~/utils/http-errors.server";
 import { id, idObject } from "~/utils/schema";
 import * as HelpdeskPost from "../core/HelpdeskPost";
 import * as HelpdeskPostDetail from "../HelpdeskPostDetail.server";

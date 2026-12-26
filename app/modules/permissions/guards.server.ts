@@ -1,6 +1,6 @@
 import { requireUser } from "~/features/auth/core/user.server";
 import type { EntityWithPermissions, Role } from "~/modules/permissions/types";
-import { forbidden } from "~/utils/remix.server";
+import { forbidden } from "~/utils/http-errors.server";
 import { hasPermission } from "./utils";
 
 /** @throws {Response} 403 if the user lacks the global role. */

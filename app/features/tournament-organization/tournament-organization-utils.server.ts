@@ -1,5 +1,5 @@
 import * as v from "valibot";
-import { badRequest, notFoundIfNullish } from "~/utils/remix.server";
+import { badRequest, notFoundIfNullish } from "~/utils/http-errors.server";
 import * as TournamentOrganizationRepository from "./TournamentOrganizationRepository.server";
 
 /** The organization with the `slug`, 404 if there is none or it is archived (unless `allowArchived`). */

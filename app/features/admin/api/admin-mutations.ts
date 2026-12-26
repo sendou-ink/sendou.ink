@@ -17,14 +17,14 @@ import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { defineFormMutation, defineMutation } from "~/form/mutation.server";
 import { requireRole } from "~/modules/permissions/guards.server";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { notFoundIfNullish } from "~/utils/http-errors.server";
+import { id, normalizeFriendCode } from "~/utils/schema";
+import { errorIsSqliteForeignKeyConstraintFailure } from "~/utils/sql";
 import {
 	errorToast,
 	errorToastIfFalsy,
-	notFoundIfNullish,
 	successToast,
-} from "~/utils/remix.server";
-import { id, normalizeFriendCode } from "~/utils/schema";
-import { errorIsSqliteForeignKeyConstraintFailure } from "~/utils/sql";
+} from "~/utils/toasts.server";
 import * as AdminRepository from "../AdminRepository.server";
 import {
 	banUserSchema,

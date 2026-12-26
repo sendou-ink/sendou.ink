@@ -5,7 +5,7 @@ import { logger } from "~/utils/logger";
 import {
 	errorToastWithRedirect,
 	successToastWithRedirect,
-} from "~/utils/remix.server";
+} from "~/utils/toasts.server";
 import * as DiscordAPI from "../core/DiscordAPI.server";
 import * as LinkedRoles from "../core/LinkedRoles.server";
 

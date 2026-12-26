@@ -29,8 +29,8 @@ import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { requireRole } from "~/modules/permissions/guards.server";
 import type { Role } from "~/modules/permissions/types";
 import { invariant } from "~/utils/invariant";
-import { errorToastIfFalsy } from "~/utils/remix.server";
 import { normalizeFriendCode } from "~/utils/schema";
+import { errorToastIfFalsy } from "~/utils/toasts.server";
 import * as HelpdeskCategory from "./core/HelpdeskCategory";
 import * as TournamentHelpdesk from "./core/TournamentHelpdesk";
 import type {

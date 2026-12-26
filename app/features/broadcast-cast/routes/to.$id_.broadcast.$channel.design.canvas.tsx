@@ -2,7 +2,7 @@ import { defineFileRoute } from "@solidjs/router/fs";
 import { BroadcastDesignCanvas } from "~/features/broadcast/components/BroadcastDesignCanvas";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { fixedLanguageMiddleware } from "~/modules/i18n/i18next.server";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import { CAST_SCENE_SET } from "../components/CastScene";
 
 export const middleware = [fixedLanguageMiddleware("en")];

@@ -2,7 +2,8 @@
 
 import { refreshApiTokensCache } from "~/features/api-public/api-public-utils.server";
 import { defineMutation } from "~/form/mutation.server";
-import { forbidden, successToast } from "~/utils/remix.server";
+import { forbidden } from "~/utils/http-errors.server";
+import { successToast } from "~/utils/toasts.server";
 import * as ApiRepository from "../ApiRepository.server";
 import { apiTokenTypeSchema } from "../api-schemas";
 import { checkUserHasApiAccess } from "../core/perms";

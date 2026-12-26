@@ -33,7 +33,7 @@ import { privateNoteSentimentScore } from "~/features/user-card/user-card-utils"
 import { SendouForm } from "~/form/SendouForm";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasPermission } from "~/modules/permissions/hooks";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import { userEditProfilePage } from "~/utils/urls";
 import * as mutations from "../api/tournament-lfg-mutations";
 import type {

@@ -9,7 +9,7 @@ import * as TournamentTeamRepository from "~/features/tournament/TournamentTeamR
 import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import { clearTournamentDataCache } from "~/features/tournament-bracket/core/Tournament.server";
 import { tournamentChannel } from "~/features/tournament-bracket/tournament-bracket-utils";
-import { errorToastIfFalsy } from "~/utils/remix.server";
+import { errorToastIfFalsy } from "~/utils/toasts.server";
 
 /** Saves the seeding, `seeds` the team ids from the first seed on. */
 export async function updateSeeds({

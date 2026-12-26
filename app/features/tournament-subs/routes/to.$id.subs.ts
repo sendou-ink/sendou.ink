@@ -1,6 +1,6 @@
 import type { HandlerArgs } from "~/modules/resource-routes/resource-route-handler.server";
 import { redirect } from "~/utils/http";
-import { parseParams } from "~/utils/remix.server";
+import { parseParams } from "~/utils/http-errors.server";
 import { idObject } from "~/utils/schema";
 import { tournamentSubsPage } from "~/utils/urls";
 

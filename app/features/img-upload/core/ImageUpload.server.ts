@@ -3,7 +3,7 @@
  * may wait in it at once.
  */
 import type { AuthenticatedUser } from "~/features/auth/core/user.server";
-import { errorToastIfFalsy } from "~/utils/remix.server";
+import { errorToastIfFalsy } from "~/utils/toasts.server";
 import * as ImageRepository from "../ImageRepository.server";
 import { MAX_UNVALIDATED_IMG_COUNT } from "../upload-constants";
 

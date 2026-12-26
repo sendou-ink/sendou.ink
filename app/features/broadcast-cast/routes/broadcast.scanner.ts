@@ -1,5 +1,5 @@
 import { getUser } from "~/features/auth/core/user.server";
-import type { SerializeFrom } from "~/utils/remix";
+import type { SerializeFrom } from "~/utils/types";
 import { findScannerBroadcast } from "../broadcast-cast-utils.server";
 
 export type BroadcastScannerResponse = SerializeFrom<typeof GET>;

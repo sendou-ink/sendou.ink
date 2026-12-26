@@ -8,7 +8,7 @@ import * as v from "valibot";
 import type { AuthenticatedUser } from "~/features/auth/core/user.server";
 import { requireUser } from "~/features/auth/core/user.server";
 import { ConcurrentModificationError } from "~/utils/errors";
-import { badRequest } from "~/utils/remix.server";
+import { badRequest } from "~/utils/http-errors.server";
 import type { AnySchema, AnySyncSchema } from "~/utils/schema";
 import { fieldErrorsFromIssues } from "./parse.server";
 

@@ -24,7 +24,7 @@ import { UserCard } from "~/features/user-card/components/UserCard";
 import { useUnsavedChangesChecker } from "~/form/UnsavedChangesGuard";
 import { createSeededSignal } from "~/hooks/seeded-signal";
 import { type Mutation, useMutation } from "~/hooks/useMutation";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import { ordinalToRoundedSp } from "../../mmr/mmr-utils";
 import * as mutations from "../api/tournament-admin-mutations";
 import * as queries from "../api/tournament-admin-queries";

@@ -38,7 +38,7 @@ import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasPermission } from "~/modules/permissions/hooks";
 import { useSearchParamsTyped } from "~/modules/search-params/hooks";
 import { databaseTimestampToDate } from "~/utils/dates";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import { EVENTS_PAGE } from "~/utils/urls";
 import * as mutations from "../api/schedule-mutations";
 import type { TeamScheduleData } from "../api/schedule-queries";

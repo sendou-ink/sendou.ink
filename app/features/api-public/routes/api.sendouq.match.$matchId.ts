@@ -3,7 +3,7 @@ import * as SendouQMatch from "~/features/sendouq-match/core/SendouQMatch";
 import * as SQMatchRepository from "~/features/sendouq-match/SQMatchRepository.server";
 import { getFixedTForLanguage } from "~/modules/i18n/i18next.server";
 import type { HandlerArgs } from "~/modules/resource-routes/resource-route-handler.server";
-import { notFoundIfNullish, parseParams } from "~/utils/remix.server";
+import { notFoundIfNullish, parseParams } from "~/utils/http-errors.server";
 import { id } from "~/utils/schema";
 import { publicApiMiddleware } from "../api-public-middleware.server";
 import type { GetSendouqMatchResponse, MapListMap } from "../schema";

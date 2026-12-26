@@ -12,8 +12,8 @@ import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import { useLocationSearchParams } from "~/modules/search-params/hooks";
 import { weaponNameSlugToId, weaponSlug } from "~/utils/english-weapon-names";
-import { ogPageImage } from "~/utils/remix";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import { ogPageImage } from "~/utils/meta-tags";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import {
 	BUILDS_PAGE,
 	navIconUrl,

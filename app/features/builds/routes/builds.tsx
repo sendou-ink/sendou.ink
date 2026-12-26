@@ -7,8 +7,8 @@ import * as weaponLandingQueries from "~/features/build-analyzer/api/weapon-land
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { weaponSlug } from "~/utils/english-weapon-names";
-import { ogPageImage } from "~/utils/remix";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import { ogPageImage } from "~/utils/meta-tags";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import { BUILDS_PAGE, navIconUrl, weaponBuildPage } from "~/utils/urls";
 import * as queries from "../api/build-queries";
 

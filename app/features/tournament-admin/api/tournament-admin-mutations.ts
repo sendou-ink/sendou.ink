@@ -57,8 +57,8 @@ import {
 import { fieldErrorsFromIssues, resolveImageFields } from "~/form/parse.server";
 import { invariant } from "~/utils/invariant";
 import { logger } from "~/utils/logger";
-import { errorToastIfFalsy, successToast } from "~/utils/remix.server";
 import { id } from "~/utils/schema";
+import { errorToastIfFalsy, successToast } from "~/utils/toasts.server";
 import { tournamentAdminPage } from "~/utils/urls";
 import { addFakeTeams as addFakeTeamsToTournament } from "../core/fakeTeams.server";
 import * as Registration from "../core/Registration.server";

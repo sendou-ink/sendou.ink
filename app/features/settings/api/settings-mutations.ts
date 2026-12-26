@@ -36,8 +36,8 @@ import {
 	fieldErrors,
 } from "~/form/mutation.server";
 import { isSupporter } from "~/modules/permissions/utils";
-import { errorToast, errorToastIfFalsy } from "~/utils/remix.server";
 import { id } from "~/utils/schema";
+import { errorToast, errorToastIfFalsy } from "~/utils/toasts.server";
 import { updateMatchProfileSchema } from "../match-profile-schemas";
 import {
 	addChatEmoteSchema,

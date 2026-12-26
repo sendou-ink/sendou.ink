@@ -2,7 +2,7 @@ import { defineFileRoute } from "@solidjs/router/fs";
 import { Main } from "~/components/Main";
 import { createLiveData, useLiveQueries } from "~/features/chat/chat-hooks";
 import { useMetaTags } from "~/hooks/useMetaTags";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import { HELPDESK_PAGE } from "~/utils/urls";
 import { createPost } from "../api/helpdesk-mutations";
 import * as queries from "../api/helpdesk-queries";

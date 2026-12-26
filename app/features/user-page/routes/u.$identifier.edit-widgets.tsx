@@ -26,7 +26,7 @@ import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
 import { arrayMove } from "~/utils/arrays";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import { SUPPORT_PAGE } from "~/utils/urls";
 import * as mutations from "../api/user-page-mutations";
 import * as queries from "../api/user-page-queries";

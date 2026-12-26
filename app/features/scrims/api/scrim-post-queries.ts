@@ -10,7 +10,7 @@ import { getViewerTimezone } from "~/features/timezone/timezone-context.server";
 import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
 import type { SearchParamsValues } from "~/modules/search-params/search-params";
 import { databaseTimestampNow } from "~/utils/dates";
-import { notFound } from "~/utils/remix.server";
+import { notFound } from "~/utils/http-errors.server";
 import type { NoArgsQueryData } from "~/utils/types";
 import * as Scrim from "../core/Scrim";
 import * as ScrimPickupRosterRepository from "../ScrimPickupRosterRepository.server";

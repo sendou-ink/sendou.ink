@@ -10,7 +10,7 @@ import type {
 } from "~/modules/in-game-lists/types";
 import type { weaponCategories } from "~/modules/in-game-lists/weapon-ids";
 import type { SearchParamsValues } from "~/modules/search-params/search-params";
-import { notFound } from "~/utils/remix.server";
+import { notFound } from "~/utils/http-errors.server";
 import {
 	cachedFullUserLeaderboard,
 	cachedTeamLeaderboard,

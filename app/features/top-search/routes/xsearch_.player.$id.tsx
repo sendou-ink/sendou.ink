@@ -13,8 +13,8 @@ import {
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { ogPageImage } from "~/utils/remix";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import { ogPageImage } from "~/utils/meta-tags";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import { navIconUrl, userPage } from "~/utils/urls";
 import * as mutations from "../api/top-search-mutations";
 import * as queries from "../api/top-search-queries";

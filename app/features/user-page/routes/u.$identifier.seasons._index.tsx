@@ -25,7 +25,7 @@ import {
 	useLocationSearchParams,
 	useSearchParam,
 } from "~/modules/search-params/hooks";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import {
 	navIconUrl,
 	sendouQMatchPage,

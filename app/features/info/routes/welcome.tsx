@@ -3,7 +3,7 @@ import { Main } from "~/components/Main";
 import { PagePill } from "~/components/PagePill";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import {
 	ANALYZER_URL,
 	BUILDS_PAGE,

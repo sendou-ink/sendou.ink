@@ -24,7 +24,8 @@ import { stationsBoardTopics } from "~/features/tournament-stations/tournament-s
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import type { SearchParamsValues } from "~/modules/search-params/search-params";
 import { redirect } from "~/utils/http";
-import { notFound, paginate } from "~/utils/remix.server";
+import { notFound } from "~/utils/http-errors.server";
+import { paginate } from "~/utils/pagination.server";
 import { id } from "~/utils/schema";
 import { tournamentAdminPage } from "~/utils/urls";
 import { tournamentAuditSearchParams } from "../tournament-admin-search-params";

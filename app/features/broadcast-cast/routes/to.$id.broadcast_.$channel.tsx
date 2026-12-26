@@ -126,7 +126,7 @@ import { useSearchParam } from "~/modules/search-params/hooks";
 import { StreamDeckKeys } from "~/modules/stream-deck/components/StreamDeckKeys";
 import { StreamDeckSetup } from "~/modules/stream-deck/components/StreamDeckSetup";
 import type * as StreamDeck from "~/modules/stream-deck/stream-deck";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import {
 	BROADCAST_OVERLAYS_DOC_LINK,
 	SCANNER_PAGE,

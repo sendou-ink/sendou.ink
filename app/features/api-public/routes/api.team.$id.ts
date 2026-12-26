@@ -1,7 +1,7 @@
 import { db } from "~/db/sql";
 import type { HandlerArgs } from "~/modules/resource-routes/resource-route-handler.server";
+import { notFoundIfNullish, parseParams } from "~/utils/http-errors.server";
 import { concatUserSubmittedImagePrefix } from "~/utils/kysely.server";
-import { notFoundIfNullish, parseParams } from "~/utils/remix.server";
 import { idObject } from "~/utils/schema";
 import { SENDOU_INK_BASE_URL, teamPage } from "~/utils/urls";
 import { publicApiMiddleware } from "../api-public-middleware.server";

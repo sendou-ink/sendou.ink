@@ -20,8 +20,8 @@ import {
 	useLocationSearchParams,
 	useSearchParamsTyped,
 } from "~/modules/search-params/hooks";
-import { ogPageImage } from "~/utils/remix";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import { ogPageImage } from "~/utils/meta-tags";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import { navIconUrl, VODS_PAGE } from "~/utils/urls";
 import * as queries from "../api/vod-queries";
 import { VodListing, VodListingList } from "../components/VodListing";

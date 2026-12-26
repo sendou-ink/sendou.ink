@@ -24,7 +24,7 @@ import {
 } from "~/features/tournament-bracket/tournament-bracket-utils";
 import { defineFormMutation, defineMutation } from "~/form/mutation.server";
 import { requirePermission } from "~/modules/permissions/guards.server";
-import { errorToastIfFalsy } from "~/utils/remix.server";
+import { errorToastIfFalsy } from "~/utils/toasts.server";
 import * as TournamentLFG from "../core/TournamentLFG";
 import * as TournamentLFGRepository from "../TournamentLFGRepository.server";
 import {

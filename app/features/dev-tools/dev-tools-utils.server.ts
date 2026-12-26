@@ -1,5 +1,5 @@
 import { IS_DEV_BUILD } from "~/utils/dev-build";
-import { forbidden, notFound } from "~/utils/remix.server";
+import { forbidden, notFound } from "~/utils/http-errors.server";
 
 /**
  * Every dev tools query and handler starts with this. The routes are only registered on the dev server, this

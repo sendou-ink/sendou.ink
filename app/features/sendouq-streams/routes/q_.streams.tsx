@@ -14,8 +14,8 @@ import { useHydrated } from "~/hooks/useHydrated";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { databaseTimestampToDate } from "~/utils/dates";
-import { ogPageImage } from "~/utils/remix";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import { ogPageImage } from "~/utils/meta-tags";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import { sendouQMatchPage } from "~/utils/urls";
 import styles from "./q_.streams.module.css";
 

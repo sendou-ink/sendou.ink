@@ -1,6 +1,6 @@
 import { requireUser } from "~/features/auth/core/user.server";
 import { defineHandler } from "~/modules/resource-routes/resource-route-handler.server";
-import { notFoundIfNullish } from "~/utils/remix.server";
+import { notFoundIfNullish } from "~/utils/http-errors.server";
 import * as VoiceRepository from "../VoiceRepository.server";
 import { voiceTelemetrySchema } from "../voice-schemas";
 

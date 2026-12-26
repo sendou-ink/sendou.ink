@@ -15,8 +15,8 @@ import {
 } from "~/form/SendouForm";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { ogPageImage } from "~/utils/remix";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import { ogPageImage } from "~/utils/meta-tags";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import { Main } from "../../../components/Main";
 import * as mutations from "../api/scrim-post-mutations";
 import type { ScrimPostFormData } from "../api/scrim-post-queries";

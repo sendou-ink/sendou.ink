@@ -5,7 +5,7 @@ import { Main } from "~/components/Main";
 import { BUILD } from "~/features/builds/builds-constants";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useLocationSearchParams } from "~/modules/search-params/hooks";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import * as queries from "../api/user-build-queries";
 import { NewBuildForm } from "../components/NewBuildForm";
 import { useUserPageLayoutData } from "../user-page-hooks";

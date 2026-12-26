@@ -9,7 +9,7 @@ import {
 } from "~/features/plus-voting/core";
 import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
 import { redirect } from "~/utils/http";
-import { notFound } from "~/utils/remix.server";
+import { notFound } from "~/utils/http-errors.server";
 import * as PlusSuggestionRepository from "../PlusSuggestionRepository.server";
 import {
 	PLUS_TIERS,

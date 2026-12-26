@@ -14,7 +14,7 @@ import { tournamentFromParams } from "~/features/tournament-bracket/core/Tournam
 import * as TournamentMatchRepository from "~/features/tournament-match/TournamentMatchRepository.server";
 import { resolveJoinInfo } from "~/features/tournament-match/tournament-match-utils";
 import { redirect } from "~/utils/http";
-import { notFoundIfNullish, parseParams } from "~/utils/remix.server";
+import { notFoundIfNullish, parseParams } from "~/utils/http-errors.server";
 import { CAST_LAYOUT } from "../broadcast-cast-layout.server";
 import { presetKeyOf } from "../broadcast-cast-theme-presets";
 import type { BroadcastBracketSide } from "../broadcast-cast-types";

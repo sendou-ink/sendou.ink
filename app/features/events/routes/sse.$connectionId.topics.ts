@@ -1,7 +1,7 @@
 import * as v from "valibot";
 import { requireUser } from "~/features/auth/core/user.server";
 import { defineHandler } from "~/modules/resource-routes/resource-route-handler.server";
-import { forbidden, notFound } from "~/utils/remix.server";
+import { forbidden, notFound } from "~/utils/http-errors.server";
 import * as SseConnections from "../core/SseConnections.server";
 import * as TopicAccess from "../core/TopicAccess.server";
 

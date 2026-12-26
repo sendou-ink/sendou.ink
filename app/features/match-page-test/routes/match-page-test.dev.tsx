@@ -26,7 +26,7 @@ import { matchScoresFromObjective } from "~/components/objective-timeline-utils"
 import type { PlayerStatusTimelineSample } from "~/components/PlayerStatusTimeline";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { logger } from "~/utils/logger";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 
 /** Counter reads of a made-up Rainmaker game, for previewing the timeline charts. */
 const MOCK_OBJECTIVE_EVENTS = mockObjectiveEvents();

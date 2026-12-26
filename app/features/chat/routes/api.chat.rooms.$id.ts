@@ -1,6 +1,6 @@
 import { requireUser } from "~/features/auth/core/user.server";
 import type { HandlerArgs } from "~/modules/resource-routes/resource-route-handler.server";
-import { parseParams } from "~/utils/remix.server";
+import { parseParams } from "~/utils/http-errors.server";
 import { idObject } from "~/utils/schema";
 import * as ChatRoomResolver from "../ChatRoomResolver.server";
 import { roomListItems } from "../chat-room-list.server";

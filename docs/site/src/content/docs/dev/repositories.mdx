@@ -170,7 +170,7 @@ return Pagination.findPage({
 - **Two phases.** `query` is sorted and sliced into one page's ids, the total riding along as a window count; `rowsByIds` then selects the expensive fields (JSON subqueries, aggregates) for those ids only. The rows come back in phase one's order whatever order `rowsByIds` returns them in.
 - **Filters must be SQL.** Filtering fetched rows in JS gives short pages; a filter SQL can't express (e.g. one over cached skill tiers) is resolved to an id list first and passed in as a filter.
 - **The order is total.** `id` is appended as the last sort key so equal keys never swap between pages.
-- Pair it with `paginate()` (`~/utils/remix.server`) in the query, which redirects a page past the end to the last one.
+- Pair it with `paginate()` (`~/utils/pagination.server`) in the query, which redirects a page past the end to the last one.
 
 ## Documentation
 

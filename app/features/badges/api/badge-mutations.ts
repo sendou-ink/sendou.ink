@@ -9,7 +9,7 @@ import {
 	requirePermission,
 	requireRole,
 } from "~/modules/permissions/guards.server";
-import { notFoundIfNullish } from "~/utils/remix.server";
+import { notFoundIfNullish } from "~/utils/http-errors.server";
 import { badgePage } from "~/utils/urls";
 import * as BadgeRepository from "../BadgeRepository.server";
 import {

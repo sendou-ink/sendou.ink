@@ -1,7 +1,7 @@
 import { query } from "@solidjs/router";
 import * as v from "valibot";
 import { requireUser } from "~/features/auth/core/user.server";
-import { notFound } from "~/utils/remix.server";
+import { notFound } from "~/utils/http-errors.server";
 import { inviteCode as inviteCodeSchema } from "~/utils/schema";
 import type { NoArgsQueryData } from "~/utils/types";
 import * as AssociationRepository from "../AssociationRepository.server";

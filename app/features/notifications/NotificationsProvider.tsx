@@ -13,7 +13,7 @@ import {
 } from "~/features/events/events-hooks";
 import { useBackgroundResource } from "~/hooks/useBackgroundResource";
 import { useLocationKey } from "~/hooks/useLocationKey";
-import type { SerializeFrom } from "~/utils/remix";
+import type { SerializeFrom } from "~/utils/types";
 import { NOTIFICATIONS_DATA_ROUTE } from "~/utils/urls";
 import { resyncPushSubscription } from "./core/pushSubscription";
 import type { GET } from "./routes/api.notifications";

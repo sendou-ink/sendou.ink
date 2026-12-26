@@ -1,7 +1,11 @@
 import * as v from "valibot";
 import { requireVisibleTournament } from "~/features/tournament-bracket/core/Tournament.server";
 import type { HandlerArgs } from "~/modules/resource-routes/resource-route-handler.server";
-import { notFound, notFoundIfNullish, parseParams } from "~/utils/remix.server";
+import {
+	notFound,
+	notFoundIfNullish,
+	parseParams,
+} from "~/utils/http-errors.server";
 import { coerceNumber, id } from "~/utils/schema";
 import { publicApiMiddleware } from "../api-public-middleware.server";
 import type { GetTournamentBracketStandingsResponse } from "../schema";

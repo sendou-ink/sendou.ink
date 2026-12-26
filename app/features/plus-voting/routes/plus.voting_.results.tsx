@@ -2,7 +2,7 @@ import { defineFileRoute } from "@solidjs/router/fs";
 import { createMemo, For } from "solid-js";
 import { LocaleTime } from "~/components/LocaleTime";
 import { useMetaTags } from "~/hooks/useMetaTags";
-import { ogPageImage } from "~/utils/remix";
+import { ogPageImage } from "~/utils/meta-tags";
 import { PLUS_SERVER_DISCORD_URL, userPage } from "~/utils/urls";
 import * as queries from "../api/plus-voting-queries";
 import styles from "../plus-voting-results.module.css";

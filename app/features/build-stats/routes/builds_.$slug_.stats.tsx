@@ -28,8 +28,8 @@ import type {
 import { weaponIdToCategory } from "~/modules/in-game-lists/weapon-ids";
 import { useLocationSearchParams } from "~/modules/search-params/hooks";
 import { weaponNameSlugToId } from "~/utils/english-weapon-names";
-import { ogPageImage } from "~/utils/remix";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import { ogPageImage } from "~/utils/meta-tags";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import {
 	BUILDS_PAGE,
 	navIconUrl,

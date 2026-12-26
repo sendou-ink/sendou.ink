@@ -5,7 +5,7 @@ import { Main } from "~/components/Main";
 import { SendouForm } from "~/form";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import { NEW_TEAM_PAGE, navIconUrl } from "~/utils/urls";
 import * as mutations from "../api/team-mutations";
 import * as queries from "../api/team-queries";

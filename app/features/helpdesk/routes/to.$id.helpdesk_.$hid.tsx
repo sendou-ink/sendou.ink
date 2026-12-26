@@ -7,7 +7,7 @@ import { createLiveData, useLiveQueries } from "~/features/chat/chat-hooks";
 import { useTournament } from "~/features/tournament/tournament-context";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import * as queries from "../api/tournament-helpdesk-queries";
 import { HelpdeskPostDetail } from "../components/HelpdeskPostDetail";
 import { tournamentHelpdeskPage } from "../helpdesk-urls";

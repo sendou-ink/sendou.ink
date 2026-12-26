@@ -13,8 +13,8 @@ import {
 } from "~/features/sendouq/core/SendouQ.server";
 import * as SQGroupRepository from "~/features/sendouq/SQGroupRepository.server";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
-import { errorToastMessageOf } from "~/utils/remix.server";
 import { callMutationAnswer } from "~/utils/Test";
+import { errorToastMessageOf } from "~/utils/toasts.server";
 import * as mutations from "./settings-mutations";
 
 vi.mock("~/features/img-upload/s3.server", () => ({

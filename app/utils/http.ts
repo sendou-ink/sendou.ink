@@ -4,6 +4,7 @@
  * header.
  */
 import type { StartRequestEvent } from "@solidjs/vite-plugin";
+import { isSameSitePath } from "./urls";
 
 const DEFAULT_REDIRECT_STATUS = 302;
 const ABSOLUTE_URL_REGEX = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i;
@@ -40,6 +41,13 @@ export function redirect(
 		status: responseInit.status ?? DEFAULT_REDIRECT_STATUS,
 		headers,
 	});
+}
+
+/** A `returnTo` form value narrowed to a same-site path, so that redirecting to it can not leave the site. */
+export function safeReturnTo(value: FormDataEntryValue | null) {
+	if (typeof value !== "string" || !isSameSitePath(value)) return null;
+
+	return value;
 }
 
 // an absolute URL must name its scheme plainly (e.g. not `http:/evil.com`)

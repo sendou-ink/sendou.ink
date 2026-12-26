@@ -44,7 +44,7 @@ import {
 	useSearchParam,
 } from "~/modules/search-params/hooks";
 import { cutToNDecimalPlaces, winPercentage } from "~/utils/number";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import type { UserSeasonStatsData } from "../api/user-season-queries";
 import * as queries from "../api/user-season-queries";
 import { SeasonPlayersTable } from "../components/SeasonPlayersTable";

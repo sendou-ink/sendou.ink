@@ -8,9 +8,9 @@ import type { SearchParamsValues } from "~/modules/search-params/search-params";
 import {
 	notFound,
 	notFoundIfNullish,
-	paginateQuery,
 	parseParams,
-} from "~/utils/remix.server";
+} from "~/utils/http-errors.server";
+import { paginateQuery } from "~/utils/pagination.server";
 import { idObject, modeShort, numericEnum } from "~/utils/schema";
 import { VODS_PAGE } from "~/utils/urls";
 import * as VodRepository from "../VodRepository.server";

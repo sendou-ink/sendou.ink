@@ -3,7 +3,7 @@ import type { StartServerRenderSetup } from "@solidjs/vite-plugin";
 import { ALWAYS_LOADED_NAMESPACES } from "~/modules/i18n/config";
 import { fallbackI18nInstance } from "~/modules/i18n/i18next.server";
 import { loadAllDateFnsLocales } from "~/utils/dates";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import "./modules/i18n/request-locals";
 import { routes } from "./modules/page-routes/file-routes";
 import type { RouteModule } from "./modules/page-routes/page";

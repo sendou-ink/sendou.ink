@@ -3,8 +3,8 @@ import { Main } from "~/components/Main";
 import { SubNav, SubNavLink } from "~/components/SubNav";
 import { plusSuggestionPage } from "~/features/plus-suggestions/plus-suggestions-urls";
 import { useMetaTags } from "~/hooks/useMetaTags";
-import { ogPageImage } from "~/utils/remix";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import { ogPageImage } from "~/utils/meta-tags";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import {
 	navIconUrl,
 	PLUS_SUGGESTIONS_PAGE,

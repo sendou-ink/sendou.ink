@@ -13,13 +13,13 @@ import {
 import { POST as postRoomRead } from "~/features/chat/routes/api.chat.rooms.$id.read";
 import { clearSentNotificationsForTesting } from "~/features/notifications/core/notify.server";
 import * as NotificationRepository from "~/features/notifications/NotificationRepository.server";
-import { errorToastMessageOf } from "~/utils/remix.server";
 import {
 	assertResponseErrored,
 	callHandler,
 	callMutationAnswer,
 	readQuery,
 } from "~/utils/Test";
+import { errorToastMessageOf } from "~/utils/toasts.server";
 import { SUSPENDED_PAGE } from "~/utils/urls";
 import * as HelpdeskRepository from "../HelpdeskRepository.server";
 import { helpdeskPostPage } from "../helpdesk-urls";

@@ -1,8 +1,8 @@
 import type { NotNull } from "kysely";
 import * as v from "valibot";
 import type { HandlerArgs } from "~/modules/resource-routes/resource-route-handler.server";
+import { notFoundIfNullish, parseParams } from "~/utils/http-errors.server";
 import { userByIdentifierQuery } from "~/utils/kysely.server";
-import { notFoundIfNullish, parseParams } from "~/utils/remix.server";
 import { publicApiMiddleware } from "../api-public-middleware.server";
 import type { GetUserIdsResponse } from "../schema";
 

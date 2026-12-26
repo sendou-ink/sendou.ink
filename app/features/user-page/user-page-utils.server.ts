@@ -1,4 +1,4 @@
-import { notFound, notFoundIfNullish } from "~/utils/remix.server";
+import { notFound, notFoundIfNullish } from "~/utils/http-errors.server";
 import * as UserRepository from "./UserRepository.server";
 
 /** The user of a user page, by the `identifier` of its URL (their id or custom URL), a 404 when there is none. */

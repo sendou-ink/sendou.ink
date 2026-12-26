@@ -4,8 +4,7 @@ import {
 	SESSION_KEY,
 } from "~/features/auth/core/session.server";
 import type { HandlerArgs } from "~/modules/resource-routes/resource-route-handler.server";
-import { redirect } from "~/utils/http";
-import { safeReturnTo } from "~/utils/remix.server";
+import { redirect, safeReturnTo } from "~/utils/http";
 import { logInAsSearchParams } from "../dev-tools-search-params";
 import { requireDevTools } from "../dev-tools-utils.server";
 

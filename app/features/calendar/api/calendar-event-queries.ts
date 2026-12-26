@@ -18,7 +18,7 @@ import {
 import { hasPermission } from "~/modules/permissions/utils";
 import type { SearchParamsValues } from "~/modules/search-params/search-params";
 import { redirect } from "~/utils/http";
-import { notFound, notFoundIfNullish } from "~/utils/remix.server";
+import { notFound, notFoundIfNullish } from "~/utils/http-errors.server";
 import { id } from "~/utils/schema";
 import * as CalendarRepository from "../CalendarRepository.server";
 import type { calendarNewSearchParams } from "../calendar-search-params";

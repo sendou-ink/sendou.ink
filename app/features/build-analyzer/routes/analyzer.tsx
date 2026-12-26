@@ -70,7 +70,7 @@ import {
 import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import { logger } from "~/utils/logger";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import {
 	ANALYZER_URL,
 	mainWeaponImageUrl,
@@ -79,7 +79,7 @@ import {
 } from "~/utils/urls";
 import { LinkButton, SendouButton } from "../../../components/elements/Button";
 import { SendouPopover } from "../../../components/elements/Popover";
-import { ogPageImage } from "../../../utils/remix";
+import { ogPageImage } from "../../../utils/meta-tags";
 import {
 	damageTypeToWeaponType,
 	LDE_CLOCK_INTENSITY,

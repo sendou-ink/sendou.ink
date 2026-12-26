@@ -7,7 +7,7 @@ import {
 	dateToDatabaseTimestamp,
 	weekNumberToDateRange,
 } from "~/utils/dates";
-import { parseParams } from "~/utils/remix.server";
+import { parseParams } from "~/utils/http-errors.server";
 import { coerceNumber } from "~/utils/schema";
 import { SENDOU_INK_BASE_URL } from "~/utils/urls";
 import { publicApiMiddleware } from "../api-public-middleware.server";

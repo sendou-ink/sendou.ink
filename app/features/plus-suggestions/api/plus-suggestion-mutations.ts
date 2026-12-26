@@ -12,9 +12,10 @@ import {
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { defineFormMutation, defineMutation } from "~/form/mutation.server";
 import { requirePermission } from "~/modules/permissions/guards.server";
+import { badRequestIfFalsy } from "~/utils/http-errors.server";
 import { invariant } from "~/utils/invariant";
-import { badRequestIfFalsy, errorToastIfFalsy } from "~/utils/remix.server";
 import { id } from "~/utils/schema";
+import { errorToastIfFalsy } from "~/utils/toasts.server";
 import * as PlusSuggestionRepository from "../PlusSuggestionRepository.server";
 import { PLUS_TIERS } from "../plus-suggestions-constants";
 import {

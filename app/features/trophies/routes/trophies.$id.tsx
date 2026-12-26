@@ -7,7 +7,7 @@ import { WeaponImage } from "~/components/Image";
 import { tournamentOrganizationPage } from "~/features/tournament-organization/tournament-organization-urls";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { Trans, useTranslation } from "~/modules/i18n/useTranslation";
-import { ogPageImage } from "~/utils/remix";
+import { ogPageImage } from "~/utils/meta-tags";
 import { userPage } from "~/utils/urls";
 import * as queries from "../api/trophy-queries";
 import { TrophyShowcase } from "../components/TrophyShowcase";

@@ -7,8 +7,8 @@ import { serializeMaplistSource } from "~/modules/tournament-map-list-generator/
 import type { TournamentMapListMap } from "~/modules/tournament-map-list-generator/types";
 import { databaseTimestampNow } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
-import { errorToastIfFalsy } from "~/utils/remix.server";
 import { errorIsSqliteUniqueConstraintFailure, toDBBoolean } from "~/utils/sql";
+import { errorToastIfFalsy } from "~/utils/toasts.server";
 import type { FindMatchById } from "../TournamentMatchRepository.server";
 import * as TournamentMatchRepository from "../TournamentMatchRepository.server";
 import { matchIsLocked } from "../tournament-match-utils";

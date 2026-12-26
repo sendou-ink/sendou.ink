@@ -3,7 +3,7 @@ import { tournamentFromParams } from "~/features/tournament-bracket/core/Tournam
 import * as TournamentOrganizationRepository from "~/features/tournament-organization/TournamentOrganizationRepository.server";
 import type { Params } from "~/utils/http";
 import { logger } from "~/utils/logger";
-import { errorToast } from "~/utils/remix.server";
+import { errorToast } from "~/utils/toasts.server";
 import type { Tournament } from "../tournament-bracket/core/Tournament";
 import { tournamentLandingPage } from "./tournament-urls";
 

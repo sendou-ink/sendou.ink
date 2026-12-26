@@ -13,7 +13,7 @@ import {
 	forbidden,
 	notFoundIfNullish,
 	parseParams,
-} from "~/utils/remix.server";
+} from "~/utils/http-errors.server";
 import { id, idObject } from "~/utils/schema";
 import type { NoArgsQueryData } from "~/utils/types";
 import * as TrophyBackfill from "../core/TrophyBackfill.server";

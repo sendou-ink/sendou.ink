@@ -21,9 +21,9 @@ import {
 	useSearchParamsTyped,
 } from "~/modules/search-params/hooks";
 import { logger } from "~/utils/logger";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import { navIconUrl } from "~/utils/urls";
-import { ogPageImage } from "../../../utils/remix";
+import { ogPageImage } from "../../../utils/meta-tags";
 import * as queries from "../api/art-queries";
 import { ART_TABS, artSearchParams } from "../art-search-params";
 import { ArtGridPage } from "../components/ArtGrid";

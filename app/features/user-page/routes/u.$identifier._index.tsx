@@ -16,7 +16,7 @@ import {
 import { useRomanizedName } from "~/hooks/useRomanizedName";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { countryCodeToTranslatedName } from "~/utils/i18n";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import * as queries from "../api/user-page-queries";
 import { MutualFriends } from "../components/MutualFriends";
 import { UserPageIconNav } from "../components/UserPageIconNav";

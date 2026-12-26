@@ -6,8 +6,8 @@ import {
 	tournamentFromDB,
 } from "~/features/tournament-bracket/core/Tournament.server";
 import { defineHandler } from "~/modules/resource-routes/resource-route-handler.server";
-import { errorToastIfFalsy } from "~/utils/remix.server";
 import { id } from "~/utils/schema";
+import { errorToastIfFalsy } from "~/utils/toasts.server";
 import { wrapActionForApi } from "../api-action-wrapper.server";
 import { publicApiMiddleware } from "../api-public-middleware.server";
 import { publishedBodySchema } from "../published-body-schema";

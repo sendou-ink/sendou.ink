@@ -7,7 +7,7 @@ import { requireBroadcastProducer } from "~/features/broadcast/broadcast-utils.s
 import * as BroadcastHub from "~/features/broadcast/core/BroadcastHub.server";
 import { tournamentFromDB } from "~/features/tournament-bracket/core/Tournament.server";
 import { defineHandler } from "~/modules/resource-routes/resource-route-handler.server";
-import { notFoundIfNullish } from "~/utils/remix.server";
+import { notFoundIfNullish } from "~/utils/http-errors.server";
 import { CAST_LAYOUT } from "../broadcast-cast-layout.server";
 import * as CastChannel from "../core/CastChannel";
 

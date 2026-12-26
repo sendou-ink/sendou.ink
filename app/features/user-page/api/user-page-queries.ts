@@ -21,8 +21,9 @@ import { requireRole } from "~/modules/permissions/guards.server";
 import type { SearchParamsValues } from "~/modules/search-params/search-params";
 import { databaseTimestampToDate } from "~/utils/dates";
 import { redirect } from "~/utils/http";
+import { notFoundIfNullish } from "~/utils/http-errors.server";
 import { logger } from "~/utils/logger";
-import { notFoundIfNullish, paginateQuery } from "~/utils/remix.server";
+import { paginateQuery } from "~/utils/pagination.server";
 import type { NoArgsQueryData } from "~/utils/types";
 import {
 	userPage,

@@ -16,8 +16,8 @@ import { useFormatDistanceToNow } from "~/hooks/intl/useFormatDistanceToNow";
 import { useAutoRerender } from "~/hooks/useAutoRerender";
 import { useHydrated } from "~/hooks/useHydrated";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { metaTitle } from "~/utils/remix";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import { metaTitle } from "~/utils/meta-tags";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import { tournamentStationsDisplayPage } from "~/utils/urls";
 import * as tournamentStationsQueries from "../api/tournament-stations-queries";
 import {

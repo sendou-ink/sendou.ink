@@ -4,7 +4,8 @@ import * as v from "valibot";
 import { landingWeapons } from "~/features/build-analyzer/core/weapon-landing.server";
 import type { SearchParamsValues } from "~/modules/search-params/search-params";
 import { weaponSlug } from "~/utils/english-weapon-names";
-import { notFound, paginateQuery } from "~/utils/remix.server";
+import { notFound } from "~/utils/http-errors.server";
+import { paginateQuery } from "~/utils/pagination.server";
 import { weaponBuildPage } from "~/utils/urls";
 import * as BuildRepository from "../BuildRepository.server";
 import {

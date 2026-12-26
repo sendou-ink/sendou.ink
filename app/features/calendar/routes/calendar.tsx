@@ -33,8 +33,8 @@ import {
 	useSearchParamsTyped,
 } from "~/modules/search-params/hooks";
 import { localDateToDayMonthYear } from "~/utils/dates";
-import { ogPageImage } from "~/utils/remix";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import { ogPageImage } from "~/utils/meta-tags";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import type { DayMonthYear } from "~/utils/schema";
 import { CALENDAR_PAGE, LAN_MAP_PAGE, navIconUrl } from "~/utils/urls";
 import { whenAttached } from "~/utils/when-attached";

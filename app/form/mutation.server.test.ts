@@ -2,12 +2,12 @@ import { isResponseEnvelope, redirect } from "@solidjs/web";
 import * as v from "valibot";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
-import { errorToast } from "~/utils/remix.server";
 import {
 	assertResponseErrored,
 	callMutation,
 	callMutationAnswer,
 } from "~/utils/Test";
+import { errorToast } from "~/utils/toasts.server";
 import { defineFormMutation, defineMutation } from "./mutation.server";
 
 const users = UserFactory.pool();

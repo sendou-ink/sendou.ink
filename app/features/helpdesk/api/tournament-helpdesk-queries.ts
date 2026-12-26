@@ -8,7 +8,7 @@ import * as TournamentMatchRepository from "~/features/tournament-match/Tourname
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import type { SearchParamsValues } from "~/modules/search-params/search-params";
 import { redirect } from "~/utils/http";
-import { notFound, notFoundIfNullish } from "~/utils/remix.server";
+import { notFound, notFoundIfNullish } from "~/utils/http-errors.server";
 import { id } from "~/utils/schema";
 import * as HelpdeskPost from "../core/HelpdeskPost";
 import * as TournamentHelpdesk from "../core/TournamentHelpdesk";

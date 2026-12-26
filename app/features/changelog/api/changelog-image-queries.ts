@@ -2,7 +2,7 @@ import { query } from "@solidjs/router";
 import { getRequestEvent } from "@solidjs/web";
 import * as v from "valibot";
 import { requireDevTools } from "~/features/dev-tools/dev-tools-utils.server";
-import { notFound } from "~/utils/remix.server";
+import { notFound } from "~/utils/http-errors.server";
 import { sinceSchema } from "../changelog-search-params";
 import * as Entries from "../core/entries.server";
 

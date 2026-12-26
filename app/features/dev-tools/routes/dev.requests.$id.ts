@@ -1,5 +1,5 @@
 import type { HandlerArgs } from "~/modules/resource-routes/resource-route-handler.server";
-import { notFoundIfNullish, parseParams } from "~/utils/remix.server";
+import { notFoundIfNullish, parseParams } from "~/utils/http-errors.server";
 import { idObject } from "~/utils/schema";
 import * as RequestLog from "../core/RequestLog.server";
 import { requireDevTools } from "../dev-tools-utils.server";

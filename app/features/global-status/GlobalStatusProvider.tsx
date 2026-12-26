@@ -6,7 +6,7 @@ import {
 } from "~/features/events/events-hooks";
 import { useLayoutData } from "~/features/layout/LayoutDataProvider";
 import { useBackgroundResource } from "~/hooks/useBackgroundResource";
-import type { SerializeFrom } from "~/utils/remix";
+import type { SerializeFrom } from "~/utils/types";
 import { STATUS_DATA_ROUTE } from "~/utils/urls";
 import { useHasSqGroupExpired } from "./global-status-expiry";
 import { useHasUnseenSqLikes } from "./global-status-likes-seen";

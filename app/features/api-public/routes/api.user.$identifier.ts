@@ -6,13 +6,13 @@ import * as Seasons from "~/features/mmr/core/Seasons";
 import { userSkills as _userSkills } from "~/features/mmr/tiered.server";
 import { getFixedTForLanguage } from "~/modules/i18n/i18next.server";
 import type { HandlerArgs } from "~/modules/resource-routes/resource-route-handler.server";
+import { notFoundIfNullish, parseParams } from "~/utils/http-errors.server";
 import {
 	jsonArrayFrom,
 	peakXpOverallSql,
 	userAvatar,
 	userByIdentifierQuery,
 } from "~/utils/kysely.server";
-import { notFoundIfNullish, parseParams } from "~/utils/remix.server";
 import {
 	avatarUrl,
 	badgeUrl,

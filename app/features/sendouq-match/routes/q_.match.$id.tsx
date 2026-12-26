@@ -10,8 +10,8 @@ import {
 	useUserCards,
 } from "~/features/user-card/user-card-hooks";
 import { useMetaTags } from "~/hooks/useMetaTags";
-import { ogPageImage } from "~/utils/remix";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import { ogPageImage } from "~/utils/meta-tags";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import { navIconUrl, SENDOUQ_PAGE } from "~/utils/urls";
 import type { SendouQMatchData } from "../api/q-match-queries";
 import * as queries from "../api/q-match-queries";

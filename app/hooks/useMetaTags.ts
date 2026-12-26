@@ -1,6 +1,6 @@
 import { useLocation } from "@solidjs/router";
 import { useHead } from "@solidjs/web";
-import { type MetaTagsArgs, metaTags } from "~/utils/remix";
+import { type MetaTagsArgs, metaTags } from "~/utils/meta-tags";
 
 /**
  * The page's title and meta tags (description, Open Graph, Twitter card) of {@link metaTags}, following

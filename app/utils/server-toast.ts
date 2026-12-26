@@ -1,5 +1,5 @@
 /**
- * How a toast of the server (`errorToast()`, `successToast()` of `~/utils/remix.server`) reaches the browser: in a
+ * How a toast of the server (`errorToast()`, `successToast()` of `~/utils/toasts.server`) reaches the browser: in a
  * mutation's answer, which `useMutation` shows, or in a short-lived cookie when a document redirect (log in, account
  * linking) leaves no answer to read. Only the browser reads the cookie, so no response depends on it.
  */

@@ -6,7 +6,7 @@ import { useUser } from "~/features/auth/core/user";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import { avatarUrl, userPage } from "~/utils/urls";
 import * as queries from "../api/user-page-queries";
 import {

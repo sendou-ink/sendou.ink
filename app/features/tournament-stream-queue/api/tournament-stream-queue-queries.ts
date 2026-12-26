@@ -3,7 +3,7 @@ import { requireUser } from "~/features/auth/core/user.server";
 import { tournamentLandingPage } from "~/features/tournament/tournament-urls";
 import { tournamentFromParams } from "~/features/tournament-bracket/core/Tournament.server";
 import { redirect } from "~/utils/http";
-import { forbidden } from "~/utils/remix.server";
+import { forbidden } from "~/utils/http-errors.server";
 import { streamQueueBoardData } from "../tournament-stream-queue-utils.server";
 
 /** The stream queues and the upcoming list, read by the broadcast dashboard's stream queue dialog as it opens. */

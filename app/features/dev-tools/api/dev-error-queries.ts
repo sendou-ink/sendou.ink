@@ -1,7 +1,7 @@
 import { query } from "@solidjs/router";
 import { getRequestEvent } from "@solidjs/web";
 import * as v from "valibot";
-import { forbidden, notFound, unauthorized } from "~/utils/remix.server";
+import { forbidden, notFound, unauthorized } from "~/utils/http-errors.server";
 import { DEV_ERROR_KINDS } from "../dev-tools-constants";
 import { requireDevTools } from "../dev-tools-utils.server";
 

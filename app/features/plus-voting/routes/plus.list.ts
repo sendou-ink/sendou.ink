@@ -1,6 +1,7 @@
+import { canAccessLohiEndpoint } from "~/features/auth/core/lohi.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import type { Handler } from "~/modules/resource-routes/resource-route-handler.server";
-import { canAccessLohiEndpoint, forbidden } from "~/utils/remix.server";
+import { forbidden } from "~/utils/http-errors.server";
 
 export interface PlusListResponse {
 	users: Record<string, number>;

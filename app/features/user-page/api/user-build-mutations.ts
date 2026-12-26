@@ -9,9 +9,9 @@ import {
 } from "~/form/mutation.server";
 import type { BuildAbilitiesTuple } from "~/modules/in-game-lists/types";
 import { LimitReachedError } from "~/utils/errors";
-import { errorToastIfFalsy } from "~/utils/remix.server";
 import { id } from "~/utils/schema";
 import { toDBBoolean } from "~/utils/sql";
+import { errorToastIfFalsy } from "~/utils/toasts.server";
 import { userBuildsPage } from "~/utils/urls";
 import * as UserRepository from "../UserRepository.server";
 import { buildSortingSchema } from "../user-page-schemas";

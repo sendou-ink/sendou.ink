@@ -4,8 +4,8 @@
  */
 import * as EventBus from "~/features/events/core/EventBus.server";
 import { chatRoomChannel, userChannel } from "~/features/events/events-types";
+import { badRequestIfFalsy } from "~/utils/http-errors.server";
 import { invariant } from "~/utils/invariant";
-import { badRequestIfFalsy } from "~/utils/remix.server";
 import * as ChatMentionNotification from "./ChatMentionNotification.server";
 import * as ChatRepository from "./ChatRepository.server";
 import type * as ChatRoomResolver from "./ChatRoomResolver.server";

@@ -5,7 +5,11 @@ import * as RouteChatRooms from "~/features/chat/RouteChatRooms.server";
 import { resolveNotifications } from "~/features/notifications/core/resolve.server";
 import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
-import { forbidden, notFound, notFoundIfNullish } from "~/utils/remix.server";
+import {
+	forbidden,
+	notFound,
+	notFoundIfNullish,
+} from "~/utils/http-errors.server";
 import { id } from "~/utils/schema";
 import * as Scrim from "../core/Scrim";
 import * as ScrimMapByMap from "../core/ScrimMapByMap";

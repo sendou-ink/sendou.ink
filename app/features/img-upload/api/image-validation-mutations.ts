@@ -8,9 +8,9 @@ import { requireRole } from "~/modules/permissions/guards.server";
 import {
 	badRequestIfFalsy,
 	notFoundIfNullish,
-	successToast,
-} from "~/utils/remix.server";
+} from "~/utils/http-errors.server";
 import { id } from "~/utils/schema";
+import { successToast } from "~/utils/toasts.server";
 import * as ImageRepository from "../ImageRepository.server";
 import { validateImagesSchema } from "../upload-schemas";
 

@@ -9,7 +9,7 @@ import { requirePermission } from "~/modules/permissions/guards.server";
 import { hasPermission } from "~/modules/permissions/utils";
 import type { SearchParamsValues } from "~/modules/search-params/search-params";
 import { databaseTimestampNow, dateToDatabaseTimestamp } from "~/utils/dates";
-import { notFound } from "~/utils/remix.server";
+import { notFound } from "~/utils/http-errors.server";
 import { eventLeaderboards } from "../core/leaderboards.server";
 import * as Series from "../core/Series";
 import { getSeriesTentativeTier } from "../core/tentativeTiers.server";

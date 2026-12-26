@@ -7,7 +7,7 @@ import { useTournament } from "~/features/tournament/tournament-context";
 import { castAccountsFormSchema } from "~/features/tournament-admin/tournament-admin-staff-schemas";
 import { SendouForm } from "~/form/SendouForm";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import * as mutations from "../api/broadcast-cast-mutations";
 import * as queries from "../api/broadcast-cast-queries";
 

@@ -15,7 +15,7 @@ import {
 } from "~/features/user-card/components/UserCard";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useMutation } from "~/hooks/useMutation";
-import { ogPageImage } from "~/utils/remix";
+import { ogPageImage } from "~/utils/meta-tags";
 import { PlusSuggestionComments } from "../../plus-suggestions/routes/plus.suggestions";
 import * as mutations from "../api/plus-voting-mutations";
 import * as queries from "../api/plus-voting-queries";

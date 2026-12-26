@@ -5,7 +5,7 @@ import { PageHeader } from "~/components/PageHeader";
 import { createLiveData, useLiveQueries } from "~/features/chat/chat-hooks";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import * as queries from "../api/helpdesk-queries";
 import { HelpdeskPostList } from "../components/HelpdeskPostList";
 

@@ -2,7 +2,7 @@ import * as LiveStream from "~/features/live-streams/core/LiveStream";
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
 import { requireVisibleTournament } from "~/features/tournament-bracket/core/Tournament.server";
 import type { HandlerArgs } from "~/modules/resource-routes/resource-route-handler.server";
-import { parseParams } from "~/utils/remix.server";
+import { parseParams } from "~/utils/http-errors.server";
 import { idObject } from "~/utils/schema";
 import { publicApiMiddleware } from "../api-public-middleware.server";
 import type { GetTournamentStreamsResponse } from "../schema";

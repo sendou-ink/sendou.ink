@@ -1,5 +1,5 @@
 import { query } from "@solidjs/router";
-import { notFoundIfNullish, parseParams } from "~/utils/remix.server";
+import { notFoundIfNullish, parseParams } from "~/utils/http-errors.server";
 import { idObject } from "~/utils/schema";
 import * as BadgeRepository from "../BadgeRepository.server";
 

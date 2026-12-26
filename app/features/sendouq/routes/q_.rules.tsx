@@ -1,7 +1,7 @@
 import { Main } from "~/components/Main";
 import { NO_SCREEN_RULES_ID } from "~/features/match-profile/match-profile-constants";
 import { useMetaTags } from "~/hooks/useMetaTags";
-import { ogPageImage } from "~/utils/remix";
+import { ogPageImage } from "~/utils/meta-tags";
 import { BANNING_POLICY_DOC_LINK, HELPDESK_PAGE } from "~/utils/urls";
 
 export default function SendouqRules() {

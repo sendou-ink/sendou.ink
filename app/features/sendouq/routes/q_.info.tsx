@@ -5,7 +5,7 @@ import { helpdeskNewPage } from "~/features/helpdesk/helpdesk-urls";
 import { MATCHES_COUNT_NEEDED_FOR_LEADERBOARD } from "~/features/leaderboards/leaderboards-constants";
 import { USER_LEADERBOARD_MIN_ENTRIES_FOR_LEVIATHAN } from "~/features/mmr/mmr-constants";
 import { useMetaTags } from "~/hooks/useMetaTags";
-import { ogPageImage } from "~/utils/remix";
+import { ogPageImage } from "~/utils/meta-tags";
 import {
 	CALENDAR_PAGE,
 	FAQ_PAGE,

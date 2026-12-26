@@ -6,7 +6,7 @@ import * as PresenceStore from "~/features/presence/core/PresenceStore.server";
 import { clearStationNotifications } from "~/features/tournament-stations/core/stationNotifications.server";
 import * as VoicePresence from "~/features/voice/core/VoicePresence.server";
 import { defineHandler } from "~/modules/resource-routes/resource-route-handler.server";
-import { badRequest } from "~/utils/remix.server";
+import { badRequest } from "~/utils/http-errors.server";
 import { refreshCaches } from "../core/refresh-caches.server";
 
 const refreshCachesSchema = v.object({

@@ -63,7 +63,7 @@ import {
 	localTimeZone,
 	zonesReadSameClock,
 } from "~/utils/dates";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import { TIMEZONES } from "~/utils/timezones";
 import {
 	CALENDAR_NEW_PAGE,

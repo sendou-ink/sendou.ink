@@ -4,17 +4,14 @@ import { DANGEROUS_CAN_ACCESS_DEV_CONTROLS } from "~/features/admin/core/dev-con
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { isAdmin, isStaff } from "~/modules/permissions/utils";
 import { defineHandler } from "~/modules/resource-routes/resource-route-handler.server";
-import { redirect } from "~/utils/http";
+import { redirect, safeReturnTo } from "~/utils/http";
+import { badRequest, forbidden } from "~/utils/http-errors.server";
 import { logger } from "~/utils/logger";
-import {
-	badRequest,
-	canAccessLohiEndpoint,
-	errorToastWithRedirect,
-	forbidden,
-	safeReturnTo,
-	successToastWithRedirect,
-} from "~/utils/remix.server";
 import type { AnySyncSchema } from "~/utils/schema";
+import {
+	errorToastWithRedirect,
+	successToastWithRedirect,
+} from "~/utils/toasts.server";
 import { ADMIN_PAGE, authErrorUrl, SETTINGS_PAGE } from "~/utils/urls";
 import * as LogInLinkRepository from "../LogInLinkRepository.server";
 import * as DiscordAvatar from "./DiscordAvatar.server";
@@ -22,6 +19,7 @@ import * as DiscordLogIn from "./DiscordLogIn.server";
 import * as DiscordOAuth from "./DiscordOAuth.server";
 import * as DiscordRefresh from "./DiscordRefresh.server";
 import type { AuthErrorCode } from "./errors";
+import { canAccessLohiEndpoint } from "./lohi.server";
 import {
 	authSessionStorage,
 	IMPERSONATED_SESSION_KEY,

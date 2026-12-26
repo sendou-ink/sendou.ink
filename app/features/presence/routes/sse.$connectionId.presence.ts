@@ -2,7 +2,7 @@ import * as v from "valibot";
 import { requireUser } from "~/features/auth/core/user.server";
 import * as SseConnections from "~/features/events/core/SseConnections.server";
 import { defineHandler } from "~/modules/resource-routes/resource-route-handler.server";
-import { notFound } from "~/utils/remix.server";
+import { notFound } from "~/utils/http-errors.server";
 import * as PresenceStore from "../core/PresenceStore.server";
 import * as PresenceWatchers from "../core/PresenceWatchers.server";
 import { PRESENCE } from "../presence-constants";

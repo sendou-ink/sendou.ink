@@ -5,7 +5,7 @@ import * as UserCardRepository from "~/features/user-card/UserCardRepository.ser
 import { requirePermission } from "~/modules/permissions/guards.server";
 import { hasPermission } from "~/modules/permissions/utils";
 import { redirect } from "~/utils/http";
-import { notFound, notFoundIfNullish } from "~/utils/remix.server";
+import { notFound, notFoundIfNullish } from "~/utils/http-errors.server";
 import { teamPage } from "~/utils/urls";
 import * as TeamRepository from "../TeamRepository.server";
 import { teamCustomUrlSchema } from "../team-schemas";

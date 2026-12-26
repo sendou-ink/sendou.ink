@@ -18,7 +18,7 @@ import { SendouForm } from "~/form/SendouForm";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import * as mutations from "../api/team-mutations";
 import * as queries from "../api/team-queries";
 import {

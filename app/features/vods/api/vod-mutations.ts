@@ -14,7 +14,7 @@ import {
 	requirePermission,
 	requireRole,
 } from "~/modules/permissions/guards.server";
-import { badRequestIfFalsy } from "~/utils/remix.server";
+import { badRequestIfFalsy } from "~/utils/http-errors.server";
 import { id } from "~/utils/schema";
 import { userVodsPage, vodVideoPage } from "~/utils/urls";
 import * as VodRepository from "../VodRepository.server";

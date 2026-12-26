@@ -1,7 +1,7 @@
 import { query } from "@solidjs/router";
 import { requireUser } from "~/features/auth/core/user.server";
 import type { SearchParamsValues } from "~/modules/search-params/search-params";
-import { paginateQueryItems } from "~/utils/remix.server";
+import { paginateQueryItems } from "~/utils/pagination.server";
 import type { NoArgsQueryData } from "~/utils/types";
 import * as ArtRepository from "../ArtRepository.server";
 import { ART_PER_PAGE } from "../art-constants";

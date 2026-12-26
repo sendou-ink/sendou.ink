@@ -11,7 +11,7 @@ import * as Seasons from "~/features/mmr/core/Seasons";
 import { resolveNotifications } from "~/features/notifications/core/resolve.server";
 import * as ScannerIngestRepository from "~/features/scanner-ingest/ScannerIngestRepository.server";
 import { SendouQ } from "~/features/sendouq/core/SendouQ.server";
-import { notFound, notFoundIfNullish } from "~/utils/remix.server";
+import { notFound, notFoundIfNullish } from "~/utils/http-errors.server";
 import { id } from "~/utils/schema";
 import * as SendouQMatch from "../core/SendouQMatch";
 import * as ReportedWeaponRepository from "../ReportedWeaponRepository.server";

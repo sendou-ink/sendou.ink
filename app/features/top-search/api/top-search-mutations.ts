@@ -6,13 +6,10 @@ import * as BuildRepository from "~/features/builds/BuildRepository.server";
 import * as TrophyRepository from "~/features/trophies/TrophyRepository.server";
 import { clearXPLeaderboardCaches } from "~/features/user-page/core/widgets/utils.server";
 import { defineMutation } from "~/form/mutation.server";
+import { notFoundIfNullish } from "~/utils/http-errors.server";
 import { logger } from "~/utils/logger";
-import {
-	errorToastIfFalsy,
-	notFoundIfNullish,
-	successToast,
-} from "~/utils/remix.server";
 import { id } from "~/utils/schema";
+import { errorToastIfFalsy, successToast } from "~/utils/toasts.server";
 import * as XRankPlacementRepository from "../XRankPlacementRepository.server";
 import * as queries from "./top-search-queries";
 

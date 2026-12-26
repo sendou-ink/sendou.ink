@@ -11,7 +11,7 @@ import { useTournament } from "~/features/tournament/tournament-context";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useLocationSearchParams } from "~/modules/search-params/hooks";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import type { TournamentHelpdeskData } from "../api/tournament-helpdesk-queries";
 import * as queries from "../api/tournament-helpdesk-queries";
 import { HelpdeskInbox } from "../components/HelpdeskInbox";

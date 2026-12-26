@@ -1,8 +1,7 @@
 import * as v from "valibot";
 import { getSidenavSession } from "~/features/layout/core/sidenav-session.server";
 import { defineHandler } from "~/modules/resource-routes/resource-route-handler.server";
-import { redirect } from "~/utils/http";
-import { safeReturnTo } from "~/utils/remix.server";
+import { redirect, safeReturnTo } from "~/utils/http";
 
 const sidenavSchema = v.object({
 	collapsed: v.optional(v.string()),

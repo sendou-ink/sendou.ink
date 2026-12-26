@@ -16,7 +16,7 @@ import {
 	Show,
 	useContext,
 } from "solid-js";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import { patternParams } from "~/utils/route-patterns";
 import type { PageRouteInfo, RouteModule } from "./page";
 

@@ -7,7 +7,7 @@ import * as userPageQueries from "~/features/user-page/api/user-page-queries";
 import { defineMutation } from "~/form/mutation.server";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { logger } from "~/utils/logger";
-import { errorToastIfFalsy } from "~/utils/remix.server";
+import { errorToastIfFalsy } from "~/utils/toasts.server";
 import * as AvatarAccessoryRepository from "../AvatarAccessoryRepository.server";
 import { wearAvatarAccessorySchema } from "../avatar-accessory-schemas";
 import * as AvatarAccessory from "../core/AvatarAccessory";

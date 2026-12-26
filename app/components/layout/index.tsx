@@ -41,7 +41,7 @@ import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useMatches } from "~/modules/page-routes/matches";
 import { useSearchParam } from "~/modules/search-params/hooks";
 import { generateIdenticon } from "~/utils/identicon";
-import type { Breadcrumb, SendouRouteHandle } from "~/utils/remix.server";
+import type { Breadcrumb, SendouRouteHandle } from "~/utils/route-handle";
 import {
 	EVENTS_PAGE,
 	FRIENDS_PAGE,

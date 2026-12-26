@@ -9,9 +9,9 @@ import { cache, ttl } from "~/utils/cache.server";
 import {
 	notFound,
 	notFoundIfNullish,
-	paginateQueryItems,
 	parseParams,
-} from "~/utils/remix.server";
+} from "~/utils/http-errors.server";
+import { paginateQueryItems } from "~/utils/pagination.server";
 import { idObject } from "~/utils/schema";
 import {
 	PLACEMENTS_PAGE_SIZE,

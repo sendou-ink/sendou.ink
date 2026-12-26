@@ -2,7 +2,7 @@ import { broadcastProgramSearchParams } from "~/features/broadcast/broadcast-sea
 import { broadcastStreamResponse } from "~/features/broadcast/broadcast-stream.server";
 import * as BroadcastHub from "~/features/broadcast/core/BroadcastHub.server";
 import type { HandlerArgs } from "~/modules/resource-routes/resource-route-handler.server";
-import { notFoundIfNullish } from "~/utils/remix.server";
+import { notFoundIfNullish } from "~/utils/http-errors.server";
 import { CAST_LAYOUT } from "../broadcast-cast-layout.server";
 import { findCastProgram } from "../broadcast-cast-utils.server";
 
