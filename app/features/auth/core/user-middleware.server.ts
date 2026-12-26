@@ -1,4 +1,5 @@
-import type { MiddlewareFunction } from "~/utils/http";
+import type { StartMiddleware } from "@solidjs/vite-plugin";
+import { pageUrlOf } from "~/modules/server-functions/page-url.server";
 import {
 	AUTH_SESSION_COOKIE_NAME,
 	legacySessionMigrationCookies,
@@ -8,11 +9,11 @@ import {
 	userAsyncLocalStorage,
 } from "./user-context.server";
 
-export const userMiddleware: MiddlewareFunction<Response> = async (
-	{ request, url },
-	next,
-) => {
-	const { user, staleSessionCookie } = await getUserFromRequest(request, url);
+export const userMiddleware: StartMiddleware = async ({ request }, next) => {
+	const { user, staleSessionCookie } = await getUserFromRequest(
+		request,
+		await pageUrlOf(request),
+	);
 
 	const response = await userAsyncLocalStorage.run({ user }, () => next());
 

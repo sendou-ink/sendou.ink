@@ -1,8 +1,9 @@
 /**
- * The vocabulary of middleware and redirects (`redirect`, the argument types), owned by the app so that server code
+ * The vocabulary of middleware and redirects (`redirect`, the page middleware type), owned by the app so that server code
  * doesn't depend on a router package. A redirect is a plain `Response` with a `Location`
  * header.
  */
+import type { StartRequestEvent } from "@solidjs/vite-plugin";
 
 const DEFAULT_REDIRECT_STATUS = 302;
 const ABSOLUTE_URL_REGEX = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i;
@@ -13,60 +14,15 @@ export type Params<Key extends string = string> = {
 	readonly [key in Key]: string | undefined;
 };
 
-/** A key for a request-scoped value that middleware sets on the {@link RouterContextProvider}. */
-export interface RouterContext<T = unknown> {
-	defaultValue?: T;
-}
-
-/** Request-scoped values shared by the middleware of one request. */
-export interface RouterContextProvider {
-	/** The value set for `context`, its default if none was set; throws without either. */
-	get<T>(context: RouterContext<T>): T;
-	set<C extends RouterContext>(
-		context: C,
-		value: C extends RouterContext<infer T> ? T : never,
-	): void;
-}
-
-interface MiddlewareArgs {
-	request: Request;
-	/** The request's URL, for a read of a root query the one of the page it is read for. */
-	url: URL;
-	params: Params;
-	/** The matched route pattern, e.g. `/to/:id`. */
-	pattern: string;
-	context: Readonly<RouterContextProvider>;
-}
-
 /**
- * Runs around the handling of a request: a page's render, a server function call or a resource route.
+ * Middleware a page's route file exports, run around the server render of the page and of those below it.
  * Returning or throwing a `Response` answers the request without calling `next`.
  */
-export type MiddlewareFunction<Result = Response> = (
-	args: MiddlewareArgs,
-	next: () => Promise<Result>,
-) => Result | undefined | Promise<Result | undefined>;
-
-/** Creates a key for a request-scoped value, read back with `context.get(key)`. */
-export function createRouterContext<T>(defaultValue?: T): RouterContext<T> {
-	return { defaultValue };
-}
-
-export function createRouterContextProvider(): RouterContextProvider {
-	const values = new Map<RouterContext, unknown>();
-
-	return {
-		get<T>(context: RouterContext<T>): T {
-			if (values.has(context)) return values.get(context) as T;
-			if (context.defaultValue !== undefined) return context.defaultValue;
-
-			throw new Error("No value found for context");
-		},
-		set(context, value) {
-			values.set(context, value);
-		},
-	};
-}
+export type PageMiddleware = (
+	event: StartRequestEvent,
+	next: () => Promise<Response>,
+	page: { params: Params },
+) => Response | Promise<Response>;
 
 /** A redirect `Response` (302 unless `init` says otherwise) to be returned or thrown from a server function or middleware. */
 export function redirect(

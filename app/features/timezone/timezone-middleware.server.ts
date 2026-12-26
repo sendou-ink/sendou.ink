@@ -1,4 +1,4 @@
-import type { MiddlewareFunction } from "~/utils/http";
+import type { StartMiddleware } from "@solidjs/vite-plugin";
 import { resolvedTimezoneName, TIMEZONES } from "~/utils/timezones";
 import { viewerTimezoneAsyncLocalStorage } from "./timezone-context.server";
 import { viewerTimezoneFromCookieHeader } from "./timezone-cookie";
@@ -10,10 +10,7 @@ const REPORTED_TIMEZONES = new Set([
 ]);
 
 /** Reads the timezone cookie into request context for `getViewerTimezone`. */
-export const timezoneMiddleware: MiddlewareFunction<Response> = (
-	{ request },
-	next,
-) =>
+export const timezoneMiddleware: StartMiddleware = ({ request }, next) =>
 	viewerTimezoneAsyncLocalStorage.run(
 		{ timezone: viewerTimezone(request) },
 		() => next(),

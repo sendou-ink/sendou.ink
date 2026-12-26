@@ -1,3 +1,4 @@
+import type { StartRequestEvent } from "@solidjs/vite-plugin";
 import { describe, expect, test } from "vitest";
 import { redirectsMiddleware } from "./redirects-middleware.server";
 
@@ -42,12 +43,10 @@ async function run(path: string, method = "GET") {
 	const request = new Request(`https://sendou.ink${path}`, { method });
 
 	try {
-		return (await redirectsMiddleware(
-			{ request, url: new URL(request.url) } as Parameters<
-				typeof redirectsMiddleware
-			>[0],
+		return await redirectsMiddleware(
+			{ request } as StartRequestEvent,
 			async () => new Response("page"),
-		)) as Response;
+		);
 	} catch (error) {
 		if (error instanceof Response) return error;
 		throw error;

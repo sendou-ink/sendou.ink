@@ -1,3 +1,4 @@
+import type { StartRequestEvent } from "@solidjs/vite-plugin";
 import { addDays } from "date-fns";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
@@ -17,14 +18,13 @@ describe("tournamentLandingMiddleware", () => {
 	const locationOf = async (id: string) => {
 		const response = await withNoUser(() =>
 			tournamentLandingMiddleware(
-				{ params: { id } } as unknown as Parameters<
-					typeof tournamentLandingMiddleware
-				>[0],
+				{} as StartRequestEvent,
 				async () => new Response("page"),
+				{ params: { id } },
 			),
 		);
 
-		return (response as Response).headers.get("Location");
+		return response.headers.get("Location");
 	};
 
 	test("redirects to the page the tournament opens on", async () => {

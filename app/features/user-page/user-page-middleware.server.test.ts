@@ -1,3 +1,4 @@
+import type { StartRequestEvent } from "@solidjs/vite-plugin";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { userPageRedirectMiddleware } from "./user-page-middleware.server";
@@ -14,13 +15,13 @@ describe("userPageRedirectMiddleware", () => {
 	const locationOf = async (identifier: string, path: string) => {
 		const response = await userPageRedirectMiddleware(
 			{
-				params: { identifier },
-				url: new URL(path, "https://sendou.ink"),
-			} as unknown as Parameters<typeof userPageRedirectMiddleware>[0],
+				request: new Request(new URL(path, "https://sendou.ink")),
+			} as StartRequestEvent,
 			async () => new Response("page"),
+			{ params: { identifier } },
 		);
 
-		return (response as Response).headers.get("Location");
+		return response.headers.get("Location");
 	};
 
 	test("redirects a page opened by id to the user's custom URL", async () => {

@@ -1,11 +1,10 @@
 import type { RouteDefinition } from "@solidjs/router";
 import type { StartServerRenderSetup } from "@solidjs/vite-plugin";
 import { ALWAYS_LOADED_NAMESPACES } from "~/modules/i18n/config";
-import { getI18nInstance } from "~/modules/i18n/i18next.server";
+import { fallbackI18nInstance } from "~/modules/i18n/i18next.server";
 import { loadAllDateFnsLocales } from "~/utils/dates";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import "./modules/i18n/request-locals";
-import { routerContextOf } from "./modules/middleware/start-middleware.server";
 import { routes } from "./modules/page-routes/file-routes";
 import type { RouteModule } from "./modules/page-routes/page";
 import { plainJsonHydrationPlugin } from "./modules/server-functions/plain-json.server";
@@ -26,7 +25,7 @@ const serverRenderSetup: StartServerRenderSetup = async (event) => {
 		modulesOfMatchedPages(routes, url.pathname),
 	);
 
-	event.locals.i18n = getI18nInstance(routerContextOf(event));
+	event.locals.i18n ??= fallbackI18nInstance();
 	event.locals.i18nNamespaces = [
 		...new Set([
 			...ALWAYS_LOADED_NAMESPACES,

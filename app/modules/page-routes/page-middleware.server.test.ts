@@ -13,8 +13,9 @@ const mocks = vi.hoisted(() => {
 					import: async () => ({
 						middleware: [
 							(
-								{ params }: { params: Record<string, string> },
+								_event: unknown,
 								next: () => Promise<Response>,
+								{ params }: { params: Record<string, string> },
 							) => {
 								calls.push(`${middleware} ${JSON.stringify(params)}`);
 

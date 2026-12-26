@@ -97,8 +97,8 @@ Every request, a page load, a server function call or a resource route, goes fir
 
 - `missingAssetMiddleware`: a build asset that is gone gets an empty 404 instead of the error page
 - `forwardedProtoMiddleware`: the scheme behind the TLS proxy, so redirects stay on `https`
-- `legacyReactClientMiddleware`: tabs still running the React Router client of before the move to Solid are told to load the document again
 - `cacheControlMiddleware`: responses are private unless a route says otherwise
+- `serverFunctionRedirectMiddleware`: a redirect the middleware below throws at a server function call, in the form the router follows
 - `redirectsMiddleware`: moved pages
 - `sessionIdMiddleware`
 - `userMiddleware`: the logged in user
@@ -108,7 +108,7 @@ Every request, a page load, a server function call or a resource route, goes fir
 - `resourceRoutesMiddleware`: answers resource routes (the public API, `/sse`, auth callbacks, images), with the handler their route file exports for the request's method (`GET`, `POST`…) inside the `middleware` it exports, no page rendered
 - `pageRouteMiddleware`: runs the `middleware` exported by the matched page's route file and its layouts around the render
 
-They resolve per request state once and keep it in an `AsyncLocalStorage`, which is why the code further down never passes the request around: `requireUser()` and `getUser()` take no arguments and `getViewerTimezone()` works anywhere on the server. A server function call's own URL is its endpoint's, so the browser sends the page it is made for along (the `Sendou-Page-Path` header) and the middleware sees the page's URL.
+They resolve per request state once and keep it in an `AsyncLocalStorage`, which is why the code further down never passes the request around: `requireUser()` and `getUser()` take no arguments and `getViewerTimezone()` works anywhere on the server. A server function call's own URL is its endpoint's, so the browser sends the page it is made for along (the `Sendou-Page-Path` header) and the middleware that decides by the page's URL reads it with `pageUrlOf(request)`, which gives it for the root queries only.
 
 App wide request logic belongs here and not in the root queries, which resource routes skip.
 

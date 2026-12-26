@@ -1,5 +1,5 @@
+import type { StartRequestEvent } from "@solidjs/vite-plugin";
 import { describe, expect, test, vi } from "vitest";
-import { createRouterContextProvider } from "~/utils/http";
 import { getViewerTimezone } from "./timezone-context.server";
 import { timezoneMiddleware } from "./timezone-middleware.server";
 
@@ -10,19 +10,10 @@ describe("timezoneMiddleware", () => {
 			headers: { Cookie: cookie },
 		});
 
-		await timezoneMiddleware(
-			{
-				request,
-				url: new URL(request.url),
-				params: {},
-				pattern: "/",
-				context: createRouterContextProvider(),
-			},
-			async () => {
-				timezone = getViewerTimezone();
-				return new Response();
-			},
-		);
+		await timezoneMiddleware({ request } as StartRequestEvent, async () => {
+			timezone = getViewerTimezone();
+			return new Response();
+		});
 
 		return timezone;
 	};

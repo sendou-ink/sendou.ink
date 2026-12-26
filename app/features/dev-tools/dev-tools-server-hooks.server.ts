@@ -1,5 +1,5 @@
+import type { StartMiddleware } from "@solidjs/vite-plugin";
 import type { LogEvent } from "kysely";
-import type { MiddlewareFunction } from "~/utils/http";
 import * as RequestLog from "./core/RequestLog.server";
 import * as ServerConsole from "./core/ServerConsole.server";
 import * as ServerFunctionCalls from "./core/ServerFunctionCalls.server";
@@ -8,7 +8,7 @@ import * as SlowMutations from "./core/SlowMutations.server";
 
 export interface DevToolsServerHooks {
 	/** Records each request's database queries and the server's console errors, and delays GET requests and mutations while "Slow loaders" or "Slow mutations" is on. */
-	middleware: MiddlewareFunction<Response>;
+	middleware: StartMiddleware;
 	/** Records a query against the request being handled, from the database's log hook. */
 	recordQuery: (event: LogEvent) => void;
 }

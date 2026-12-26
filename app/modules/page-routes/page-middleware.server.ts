@@ -11,8 +11,7 @@ import {
 	pageRoutes,
 } from "virtual:file-routes";
 import type { StartMiddleware } from "@solidjs/vite-plugin";
-import { routerContextOf } from "~/modules/middleware/start-middleware.server";
-import type { MiddlewareFunction } from "~/utils/http";
+import type { PageMiddleware } from "~/utils/http";
 import {
 	leafPatternMatch,
 	pagePatternsOf,
@@ -34,25 +33,15 @@ export const pageRouteMiddleware: StartMiddleware = async (event, next) => {
 
 	const modules = await Promise.all(refs.map((ref) => ref.import()));
 	const middleware = modules.flatMap(
-		(module) => module.middleware as MiddlewareFunction[],
+		(module) => module.middleware as PageMiddleware[],
 	);
-	const args = {
-		request: event.request,
-		params: page.params,
-		url,
-		context: routerContextOf(event),
-		pattern: page.pattern,
-	};
+	const chain = middleware.reduceRight<() => Promise<Response>>(
+		(inner, current) => async () =>
+			current(event, inner, { params: page.params }),
+		next,
+	);
 
-	const run = async (index: number): Promise<Response> => {
-		const current = middleware[index];
-		if (!current) return next();
-
-		const response = await current(args, () => run(index + 1));
-		return response instanceof Response ? response : run(index + 1);
-	};
-
-	return run(0);
+	return chain();
 };
 
 /** The full pattern of the page route the path matches (e.g. `/u/:identifier/builds`), `*` when none does. */
