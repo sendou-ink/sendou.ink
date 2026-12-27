@@ -5,6 +5,7 @@ import { OutlinedImage, WeaponImage } from "~/components/Image";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import { filterWeapon } from "~/modules/in-game-lists/utils";
 import { weaponCategories } from "~/modules/in-game-lists/weapon-ids";
+import { isComposing } from "~/utils/ime";
 import { weaponCategoryUrl } from "~/utils/urls";
 import type { Point } from "../core/PlanDocument";
 import styles from "./WeaponPicker.module.css";
@@ -45,7 +46,7 @@ export function WeaponPicker({
 		.filter((category) => category.weaponIds.length > 0);
 
 	const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
-		if (event.key !== "Enter") return;
+		if (event.key !== "Enter" || isComposing(event.nativeEvent)) return;
 
 		event.preventDefault();
 		const firstMatch = categories[0]?.weaponIds[0];

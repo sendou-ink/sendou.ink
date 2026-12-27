@@ -23,6 +23,7 @@ import {
 import { gamesShort, versusShort } from "~/modules/in-game-lists/games";
 import { modesShortWithSpecial } from "~/modules/in-game-lists/modes";
 import { useSearchParamsTyped } from "~/modules/search-params/hooks";
+import { isComposing } from "~/utils/ime";
 import * as CalendarEvent from "../core/CalendarEvent";
 import type { CalendarLoaderData } from "../loaders/calendar.server";
 
@@ -496,7 +497,7 @@ function OrgListEditor({
 						aria-label={label}
 						onChange={(e) => setDraft(e.target.value)}
 						onKeyDown={(e) => {
-							if (e.key === "Enter") {
+							if (e.key === "Enter" && !isComposing(e.nativeEvent)) {
 								e.preventDefault();
 								addDraft();
 							}

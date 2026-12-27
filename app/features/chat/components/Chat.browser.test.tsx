@@ -1356,6 +1356,24 @@ describe("Chat", () => {
 			});
 		});
 
+		test("picks no suggestion on the Enter that confirms Japanese text", async () => {
+			const { screen, composer } = await renderComposer();
+
+			await userEvent.keyboard("hi @ca");
+			await expect
+				.element(screen.getByRole("option", { name: "Carol" }))
+				.toBeVisible();
+			composer.element().dispatchEvent(
+				new KeyboardEvent("keydown", {
+					key: "Enter",
+					isComposing: true,
+					bubbles: true,
+				}),
+			);
+
+			expect(draftOf(composer)).toBe("hi @ca");
+		});
+
 		test("suggests the room's users and message authors, the arrow keys moving through them", async () => {
 			const { screen } = await renderComposer();
 

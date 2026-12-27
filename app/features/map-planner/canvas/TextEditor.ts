@@ -6,6 +6,8 @@
  * colour or size restyles it; a new one takes the tools' style as it changes.
  * Plain DOM, no React.
  */
+
+import { isComposing } from "~/utils/ime";
 import type * as PlanCamera from "../core/PlanCamera";
 import * as PlanCommands from "../core/PlanCommands";
 import {
@@ -17,7 +19,6 @@ import {
 import type { PlanEditor } from "../core/PlanEditor";
 import * as PlanSelection from "../core/PlanSelection";
 import type { PlanTools } from "../core/PlanTools";
-import { isComposing } from "../plans-utils";
 import * as DrawingLook from "./DrawingLook";
 
 const EDITING_OUTLINE = "1px dashed #38bdf8";

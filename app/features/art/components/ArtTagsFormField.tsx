@@ -8,6 +8,7 @@ import {
 	FormFieldWrapper,
 } from "~/form/fields/FormFieldWrapper";
 import { ariaAttributes, labelId } from "~/form/utils";
+import { isComposing } from "~/utils/ime";
 import { ART } from "../art-constants";
 import styles from "./ArtTagsFormField.module.css";
 import { TagSelect } from "./TagSelect";
@@ -90,7 +91,10 @@ export function ArtTagsFormField({
 								aria-invalid={ariaInvalid}
 								onChange={(e) => setNewTagValue(e.target.value)}
 								onKeyDown={(event) => {
-									if (event.code === "Enter") {
+									if (
+										event.code === "Enter" &&
+										!isComposing(event.nativeEvent)
+									) {
 										handleAddNewTag();
 									}
 								}}

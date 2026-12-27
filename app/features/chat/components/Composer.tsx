@@ -10,6 +10,7 @@ import { useCooldown } from "~/hooks/useCooldown";
 import { useDebounce } from "~/hooks/useDebounce";
 import { useHasRole } from "~/modules/permissions/hooks";
 import { shortNanoid } from "~/utils/id";
+import { isComposing } from "~/utils/ime";
 import type { CommonUser } from "~/utils/kysely.server";
 import { chatStickerUrl, customChatImageUrl } from "~/utils/urls";
 import { Avatar } from "../../../components/Avatar";
@@ -268,7 +269,7 @@ export function Composer({
 			if (
 				event.key === "Enter" &&
 				!event.shiftKey &&
-				!isComposing(event) &&
+				!isComposing(event.nativeEvent) &&
 				!matchMedia(PHONE_KEYBOARD_QUERY).matches
 			) {
 				event.preventDefault();
@@ -289,6 +290,8 @@ export function Composer({
 			}
 			return;
 		}
+
+		if (isComposing(event.nativeEvent)) return;
 
 		switch (event.key) {
 			case "ArrowDown":
@@ -592,11 +595,6 @@ function shortcodeSuggestionKey(entry: Shortcodes.Entry) {
 		case "customEmote":
 			return `custom-emote-${entry.emote.id}`;
 	}
-}
-
-function isComposing(event: React.KeyboardEvent) {
-	// Safari reports the Enter that confirms an IME composition as keyCode 229 after compositionend
-	return event.nativeEvent.isComposing || event.keyCode === 229;
 }
 
 /** The length the server holds a message to: a mention, emote or emoji counts as one character. */
