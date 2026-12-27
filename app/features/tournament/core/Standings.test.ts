@@ -1,3 +1,4 @@
+import * as R from "remeda";
 import { describe, expect, test } from "vitest";
 import type { Standing } from "~/features/tournament-bracket/core/Bracket";
 import * as Engine from "~/features/tournament-bracket/core/engine";
@@ -223,6 +224,75 @@ describe("tournamentStandings", () => {
 
 		expect([1, 2, 3, 4].map(placementOf)).toEqual([1, 2, 3, 4]);
 		expect([5, 6, 7, 8].map(placementOf)).toEqual([5, 5, 7, 7]);
+	});
+
+	test("ranks the top underground finals above the lower underground finals", () => {
+		const result = tournamentStandings(
+			singleEliminationWithTwoUndergroundFinalsTournament(),
+		);
+
+		invariant(result.type === "single");
+		expect(result.standings.map((s) => s.team.id)).toEqual([
+			1, 2, 3, 4, 6, 5, 7, 8,
+		]);
+		expect(result.standings.map((s) => s.placement)).toEqual([
+			1, 2, 3, 4, 5, 6, 7, 8,
+		]);
+	});
+
+	test("keeps teams that advanced to never started top underground finals above the lower underground finals", () => {
+		const tournament = singleEliminationWithTwoUndergroundFinalsTournament({
+			neverStarted: "Underground Top Finals",
+		});
+		expect(tournament.bracketByIdx(2)?.preview).toBe(true);
+
+		const result = tournamentStandings(tournament);
+
+		invariant(result.type === "single");
+		expect(result.standings.map((s) => s.team.id)).toEqual([
+			1, 2, 3, 4, 5, 6, 7, 8,
+		]);
+	});
+
+	test("breaks ties with the top underground finals when the lower underground finals were never started", () => {
+		const result = tournamentStandings(
+			singleEliminationWithTwoUndergroundFinalsTournament({
+				neverStarted: "Underground Lower Finals",
+			}),
+		);
+
+		invariant(result.type === "single");
+		expect(result.standings.map((s) => s.team.id)).toEqual([
+			1, 2, 3, 4, 6, 5, 7, 8,
+		]);
+	});
+
+	test("ranks teams that reached the underground finals above those that didn't when the finals take teams from two underground brackets", () => {
+		const result = tournamentStandings(
+			singleEliminationWithSharedUndergroundFinalsTournament(),
+		);
+
+		invariant(result.type === "single");
+		const placementOf = (teamId: number) =>
+			result.standings.find((standing) => standing.team.id === teamId)
+				?.placement;
+
+		// teams 5 and 6 advanced to the finals, where 6 placed higher
+		expect([6, 5, 7, 8].map(placementOf)).toEqual([5, 6, 7, 8]);
+	});
+
+	test("ranks teams that advanced from an underground bracket to another one above those that didn't", () => {
+		const result = tournamentStandings(
+			singleEliminationWithChainedUndergroundsTournament(),
+		);
+
+		invariant(result.type === "single");
+		const placementOf = (teamId: number) =>
+			result.standings.find((standing) => standing.team.id === teamId)
+				?.placement;
+
+		// teams 9 and 10 advanced, then finished last in the second underground bracket
+		expect([9, 10, 11, 12].map(placementOf)).toEqual([9, 10, 11, 12]);
 	});
 
 	test("keeps quarterfinal losers 5th while the third place match is still pending", () => {
@@ -1138,6 +1208,242 @@ function singleEliminationWithUndergroundFinalsTournament({
 	});
 }
 
+/**
+ * Teams 5-8 play one underground group (lower id wins), its top two the top finals (won by team 6)
+ * and the other two the lower finals (won by team 7).
+ */
+function singleEliminationWithTwoUndergroundFinalsTournament({
+	neverStarted,
+}: {
+	neverStarted?: "Underground Top Finals" | "Underground Lower Finals";
+} = {}) {
+	const stagesByName = {
+		"Main Bracket": playOutLowerIdWins(
+			createResolved({
+				type: "single_elimination",
+				seeding: [1, 2, 3, 4, 5, 6, 7, 8],
+				settings: { consolationFinal: true },
+			}),
+		),
+		Underground: playOutLowerIdWins(
+			createResolved({
+				type: "round_robin",
+				seeding: [5, 6, 7, 8],
+				settings: { groupCount: 1 },
+			}),
+		),
+		"Underground Top Finals": playOut(
+			createResolved({
+				type: "single_elimination",
+				seeding: [5, 6],
+				settings: {},
+			}),
+			(one, two) => one > two,
+		),
+		"Underground Lower Finals": playOutLowerIdWins(
+			createResolved({
+				type: "single_elimination",
+				seeding: [7, 8],
+				settings: {},
+			}),
+		),
+	};
+	const data = mergeNamedStages(
+		neverStarted ? R.omit(stagesByName, [neverStarted]) : stagesByName,
+	);
+
+	return testTournament({
+		ctx: {
+			settings: {
+				bracketProgression: [
+					{
+						type: "single_elimination",
+						name: "Main Bracket",
+						requiresCheckIn: false,
+						settings: {},
+					},
+					{
+						type: "round_robin",
+						name: "Underground",
+						requiresCheckIn: false,
+						settings: {},
+						sources: [{ bracketIdx: 0, placements: [-1] }],
+					},
+					{
+						type: "single_elimination",
+						name: "Underground Top Finals",
+						requiresCheckIn: false,
+						settings: {},
+						sources: [{ bracketIdx: 1, placements: [1, 2] }],
+					},
+					{
+						type: "single_elimination",
+						name: "Underground Lower Finals",
+						requiresCheckIn: false,
+						settings: {},
+						sources: [{ bracketIdx: 1, placements: [3, 4] }],
+					},
+				],
+			},
+			teams: [1, 2, 3, 4, 5, 6, 7, 8].map((id) =>
+				tournamentCtxTeam(id, { startingBracketIdx: 0, seed: id }),
+			),
+		},
+		data,
+	});
+}
+
+/**
+ * First round losers (9-16) and quarterfinal losers (5-8) have an underground bracket each (lower id wins).
+ * The top two of both play the same finals (higher id wins).
+ */
+function singleEliminationWithSharedUndergroundFinalsTournament() {
+	const teamIds = Array.from({ length: 16 }, (_, i) => i + 1);
+
+	const data = mergeNamedStages({
+		"Main Bracket": playOutLowerIdWins(
+			createResolved({
+				type: "single_elimination",
+				seeding: teamIds,
+				settings: { consolationFinal: true },
+			}),
+		),
+		"First Round Underground": playOutLowerIdWins(
+			createResolved({
+				type: "single_elimination",
+				seeding: [9, 10, 11, 12, 13, 14, 15, 16],
+				settings: { consolationFinal: true },
+			}),
+		),
+		"Quarterfinal Underground": playOutLowerIdWins(
+			createResolved({
+				type: "round_robin",
+				seeding: [5, 6, 7, 8],
+				settings: { groupCount: 1 },
+			}),
+		),
+		"Underground Finals": playOut(
+			createResolved({
+				type: "single_elimination",
+				seeding: [5, 6, 9, 10],
+				settings: { consolationFinal: true },
+			}),
+			(one, two) => one > two,
+		),
+	});
+
+	return testTournament({
+		ctx: {
+			settings: {
+				bracketProgression: [
+					{
+						type: "single_elimination",
+						name: "Main Bracket",
+						requiresCheckIn: false,
+						settings: {},
+					},
+					{
+						type: "single_elimination",
+						name: "First Round Underground",
+						requiresCheckIn: false,
+						settings: {},
+						sources: [{ bracketIdx: 0, placements: [-1] }],
+					},
+					{
+						type: "round_robin",
+						name: "Quarterfinal Underground",
+						requiresCheckIn: false,
+						settings: {},
+						sources: [{ bracketIdx: 0, placements: [-2] }],
+					},
+					{
+						type: "single_elimination",
+						name: "Underground Finals",
+						requiresCheckIn: false,
+						settings: {},
+						sources: [
+							{ bracketIdx: 1, placements: [1, 2] },
+							{ bracketIdx: 2, placements: [1, 2] },
+						],
+					},
+				],
+			},
+			teams: teamIds.map((id) =>
+				tournamentCtxTeam(id, { startingBracketIdx: 0, seed: id }),
+			),
+		},
+		data,
+	});
+}
+
+/**
+ * First round losers (9-16) play an underground bracket, its top two joining the quarterfinal losers (5-8)
+ * in a second one. Lower id wins every match.
+ */
+function singleEliminationWithChainedUndergroundsTournament() {
+	const teamIds = Array.from({ length: 16 }, (_, i) => i + 1);
+
+	const data = mergeNamedStages({
+		"Main Bracket": playOutLowerIdWins(
+			createResolved({
+				type: "single_elimination",
+				seeding: teamIds,
+				settings: { consolationFinal: true },
+			}),
+		),
+		"First Round Underground": playOutLowerIdWins(
+			createResolved({
+				type: "single_elimination",
+				seeding: [9, 10, 11, 12, 13, 14, 15, 16],
+				settings: { consolationFinal: true },
+			}),
+		),
+		"Second Underground": playOutLowerIdWins(
+			createResolved({
+				type: "round_robin",
+				seeding: [5, 6, 7, 8, 9, 10],
+				settings: { groupCount: 1 },
+			}),
+		),
+	});
+
+	return testTournament({
+		ctx: {
+			settings: {
+				bracketProgression: [
+					{
+						type: "single_elimination",
+						name: "Main Bracket",
+						requiresCheckIn: false,
+						settings: {},
+					},
+					{
+						type: "single_elimination",
+						name: "First Round Underground",
+						requiresCheckIn: false,
+						settings: {},
+						sources: [{ bracketIdx: 0, placements: [-1] }],
+					},
+					{
+						type: "round_robin",
+						name: "Second Underground",
+						requiresCheckIn: false,
+						settings: {},
+						sources: [
+							{ bracketIdx: 0, placements: [-2] },
+							{ bracketIdx: 1, placements: [1, 2] },
+						],
+					},
+				],
+			},
+			teams: teamIds.map((id) =>
+				tournamentCtxTeam(id, { startingBracketIdx: 0, seed: id }),
+			),
+		},
+		data,
+	});
+}
+
 function abDivisionsTournament() {
 	let data = createResolved({
 		type: "round_robin",
@@ -1194,6 +1500,19 @@ function abDivisionsTournament() {
 }
 
 /** Plays every match of the bracket data, the lower team id always winning. */
+function mergeNamedStages(stagesByName: Record<string, BracketData>) {
+	const merged = mergeStages(...Object.values(stagesByName));
+	const names = Object.keys(stagesByName);
+
+	return {
+		...merged,
+		stage: merged.stage.map((stage, stageIdx) => ({
+			...stage,
+			name: names[stageIdx],
+		})),
+	};
+}
+
 function playOutLowerIdWins(data: BracketData) {
 	return playOut(data, (one, two) => one < two);
 }

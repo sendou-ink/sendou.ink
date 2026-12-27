@@ -432,12 +432,6 @@ function tournamentStandingsForBracket(
 	return result;
 }
 
-/**
- * Underground brackets are left out of the standings, but their teams are tied in the source bracket
- * (e.g. all quarterfinal losers), so the underground run, its follow-up brackets included, orders each
- * such tie; teams that skipped it stay tied last. A bracket still in progress is ignored: its live teams
- * have no placement yet and would sort below the teams it already eliminated.
- */
 function tiebrokenByUndergroundBrackets({
 	tournament,
 	bracketIdx,
@@ -447,79 +441,67 @@ function tiebrokenByUndergroundBrackets({
 	bracketIdx: number;
 	standings: Standing[];
 }): Standing[] {
-	const progression = tournament.ctx.settings.bracketProgression;
-	const undergroundPlacements = new Map<number, number>();
-
-	for (const undergroundIdx of Progression.undergroundBracketIdxs(
+	const placementsOfEveryRun = Progression.undergroundBracketIdxs(
 		bracketIdx,
-		progression,
-	)) {
-		let teamsAboveCount = 0;
-
-		for (const idx of Progression.bracketIdxsForStandings(
-			progression,
-			undergroundIdx,
-		)) {
-			const bracket = tournament.bracketByIdx(idx);
-			if (!bracket?.everyMatchOver) continue;
-
-			const newStandings = bracket.standings.filter(
-				(standing) => !undergroundPlacements.has(standing.team.id),
-			);
-			for (const standing of newStandings) {
-				undergroundPlacements.set(
-					standing.team.id,
-					teamsAboveCount + standing.placement,
-				);
-			}
-			teamsAboveCount += newStandings.length;
-		}
-	}
+		tournament.ctx.settings.bracketProgression,
+	).flatMap((idx) => undergroundRunPlacements(tournament, idx));
+	// a team can advance from one underground bracket to another, its first one decides
+	const undergroundPlacements = new Map(
+		R.uniqueBy(placementsOfEveryRun, ([teamId]) => teamId),
+	);
 
 	if (undergroundPlacements.size === 0) return standings;
 
-	const result: Standing[] = [];
-
-	for (const tied of groupedByPlacement(standings)) {
-		const sorted = R.sortBy(
-			tied,
-			(standing) =>
-				undergroundPlacements.get(standing.team.id) ?? Number.POSITIVE_INFINITY,
+	return Object.values(
+		R.groupBy(standings, (standing) => standing.placement),
+	).flatMap((tied) => {
+		const tiebroken = R.sortBy(
+			tied.map((standing) => ({
+				...standing,
+				placement:
+					undergroundPlacements.get(standing.team.id) ??
+					Number.POSITIVE_INFINITY,
+			})),
+			(standing) => standing.placement,
 		);
 
-		let placement = tied[0].placement;
-		let previousUndergroundPlacement: number | null = null;
-
-		for (const [index, standing] of sorted.entries()) {
-			const undergroundPlacement =
-				undergroundPlacements.get(standing.team.id) ?? null;
-
-			if (index > 0 && undergroundPlacement !== previousUndergroundPlacement) {
-				placement = tied[0].placement + index;
-			}
-			previousUndergroundPlacement = undergroundPlacement;
-
-			result.push({ ...standing, placement });
-		}
-	}
-
-	return result;
+		return reNumberPlacements(tiebroken, tied[0].placement - 1);
+	});
 }
 
-function groupedByPlacement(standings: Standing[]): Standing[][] {
-	const result: Standing[][] = [];
+function undergroundRunPlacements(
+	tournament: Tournament,
+	undergroundIdx: number,
+): Array<[teamId: number, placement: number]> {
+	const underground = tournament.bracketByIdx(undergroundIdx);
+	if (!underground?.everyMatchOver) return [];
 
-	for (const standing of standings) {
-		const previous = result.at(-1);
+	const followUps = Progression.bracketIdxsForStandings(
+		tournament.ctx.settings.bracketProgression,
+		undergroundIdx,
+	)
+		.filter((idx) => idx !== undergroundIdx)
+		.flatMap((idx) => tournament.bracketByIdx(idx) ?? []);
+	const finishedFollowUps = R.takeWhile(
+		followUps,
+		(bracket) => bracket.everyMatchOver,
+	);
 
-		if (previous && previous[0].placement === standing.placement) {
-			previous.push(standing);
-		} else {
-			result.push([standing]);
+	const placements = new Map<number, number>();
+	let teamsAboveCount = 0;
+
+	for (const { standings } of [...finishedFollowUps, underground]) {
+		for (const { team, placement } of standings) {
+			if (placements.has(team.id)) continue;
+			placements.set(team.id, teamsAboveCount + placement);
 		}
+		teamsAboveCount += standings.length;
 	}
 
-	return result;
+	// a follow-up can also have teams of another underground bracket
+	return [...placements].filter(([teamId]) =>
+		underground.participantTournamentTeamIds.includes(teamId),
+	);
 }
 
 function standingsToMergeable<
