@@ -190,6 +190,23 @@ describe("PlanTabs.addTab", () => {
 		expect(copyIds.filter((id) => sourceIds.includes(id))).toEqual([]);
 	});
 
+	test("keeps the copy's arrows attached to the copy's own markers", () => {
+		const plan = twoTabs();
+
+		const [operation] = PlanTabs.addTab(plan, "tab00001");
+		const copy = PlanTabs.apply(plan, operation).plan.tabs[1].board;
+
+		const attachedArrows = copy.drawings.filter(
+			(drawing) => drawing.type === "arrow" && drawing.toPiece,
+		);
+		expect(attachedArrows).toMatchObject([
+			{
+				fromPiece: { type: "player", slot: 0 },
+				toPiece: { type: "marker", id: copy.markers[1].id },
+			},
+		]);
+	});
+
 	test.each([
 		{ why: "a full plan", plan: fullPlan(), sourceId: "tab00001" },
 		{ why: "a source that is gone", plan: twoTabs(), sourceId: "gone" },
@@ -283,6 +300,10 @@ function withoutIds(board: PlanDocument.PlanDocument) {
 	return {
 		...board,
 		markers: board.markers.map(({ id: _, ...marker }) => marker),
-		drawings: board.drawings.map(({ id: _, ...drawing }) => drawing),
+		drawings: board.drawings.map(({ id: _, ...drawing }) =>
+			"toPiece" in drawing && drawing.toPiece?.type === "marker"
+				? { ...drawing, toPiece: { ...drawing.toPiece, id: undefined } }
+				: drawing,
+		),
 	};
 }

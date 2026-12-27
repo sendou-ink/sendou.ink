@@ -7,6 +7,7 @@ import * as R from "remeda";
 import {
 	MAX_TABS,
 	newId,
+	type PieceRef,
 	type Plan,
 	type PlanDocument,
 	type PlanTab,
@@ -208,10 +209,28 @@ export function adjacentTabId(plan: Plan, id: string, step: number) {
 
 /** The board with new ids for everything that has one, so edits of the copy never touch the original's objects. */
 function copyOf(board: PlanDocument): PlanDocument {
+	const copiedMarkers = new Map(
+		board.markers.map((marker) => [marker.id, { ...marker, id: newId() }]),
+	);
+	const pieceOfCopy = (piece: PieceRef): PieceRef =>
+		piece.type === "marker"
+			? { ...piece, id: copiedMarkers.get(piece.id)?.id ?? piece.id }
+			: piece;
+
 	return {
 		...board,
-		markers: board.markers.map((marker) => ({ ...marker, id: newId() })),
-		drawings: board.drawings.map((drawing) => ({ ...drawing, id: newId() })),
+		markers: [...copiedMarkers.values()],
+		drawings: board.drawings.map((drawing) => {
+			if (drawing.type !== "arrow") return { ...drawing, id: newId() };
+
+			const { fromPiece, toPiece } = drawing;
+			return {
+				...drawing,
+				id: newId(),
+				...(fromPiece ? { fromPiece: pieceOfCopy(fromPiece) } : {}),
+				...(toPiece ? { toPiece: pieceOfCopy(toPiece) } : {}),
+			};
+		}),
 	};
 }
 
