@@ -1,6 +1,7 @@
 import { addHours } from "date-fns";
 import {
 	type ExpressionBuilder,
+	expressionBuilder,
 	type Insertable,
 	type NotNull,
 	type SqlBool,
@@ -234,7 +235,15 @@ const baseFindQuery = db
 	]);
 
 /** The booked start of a scrim: the accepted request's chosen time for a range post, the post's own otherwise. */
-const bookedStartsAt = sql<number>`coalesce((select "ScrimPostRequest"."startsAt" from "ScrimPostRequest" where "ScrimPostRequest"."scrimPostId" = "ScrimPost"."id" and "ScrimPostRequest"."isAccepted" = 1), "ScrimPost"."startsAt")`;
+const bookedStartsAt = expressionBuilder<DB, "ScrimPost">().fn.coalesce(
+	(eb) =>
+		eb
+			.selectFrom("ScrimPostRequest")
+			.select("ScrimPostRequest.startsAt")
+			.whereRef("ScrimPostRequest.scrimPostId", "=", "ScrimPost.id")
+			.where("ScrimPostRequest.isAccepted", "=", 1),
+	"ScrimPost.startsAt",
+);
 
 /**
  * Recent posts the viewer may see: their own, ones they requested and the rest by their visibility. With
@@ -835,14 +844,22 @@ export type SidebarScrim = {
 };
 
 const userScrimsQuery = precompileSelect(
-	({ userId, startsAfter }: { userId: number; startsAfter: number }) =>
+	({
+		userId,
+		startsAfter,
+		now,
+	}: {
+		userId: number;
+		startsAfter: number;
+		now: number;
+	}) =>
 		baseFindQuery
 			.where("ScrimPost.canceledAt", "is", null)
 			.where((eb) =>
 				eb.or([
 					eb(bookedStartsAt, ">=", startsAfter),
 					// a flexible start whose window is still open, once booked only its booked start counts (below)
-					eb("ScrimPost.rangeEndsAt", ">=", startsAfter),
+					eb("ScrimPost.rangeEndsAt", ">=", now),
 				]),
 			)
 			.where("ScrimPost.id", "in", (eb) =>
@@ -870,7 +887,7 @@ export async function findUserScrims(userId: number): Promise<SidebarScrim[]> {
 	const now = databaseTimestampNow();
 	// an ongoing scrim stays, its players still need the page
 	const startsAfter = now - AVAILABILITY.SCRIM_COMMITMENT_SECONDS;
-	const rows = await userScrimsQuery.execute({ userId, startsAfter });
+	const rows = await userScrimsQuery.execute({ userId, startsAfter, now });
 
 	return rows
 		.map(mapDBRowToScrimPost)
