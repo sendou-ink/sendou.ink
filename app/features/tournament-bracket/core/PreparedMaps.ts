@@ -41,7 +41,10 @@ export function resolvePreparedForTheBracket({
 		if (
 			bracket.type === bracketPreparingFor.type &&
 			depth === targetDepth &&
-			R.isDeepEqual(bracket.settings, bracketPreparingFor.settings)
+			Progression.hasSameFormatSettings(
+				bracket.settings,
+				bracketPreparingFor.settings,
+			)
 		) {
 			const siblingMaps = preparedByBracket?.[anotherBracketIdx];
 

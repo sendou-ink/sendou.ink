@@ -336,7 +336,7 @@ function classifyPixels(frame: Image, roi: Roi): PixelClasses {
  * TC or RM off the checkpoint markers: TC draws black-framed squares (a
  * crosshair over pale ink quadrants), RM team-ink pedestals between a white
  * cap and base. Markers the icon covers are skipped. Over the TC/RM VoDs:
- * pedestals score >=0.8 on RM and <=0.2 on TC; squares >=0.5 (mostly >=0.8,
+ * pedestals score >=0.8 on RM and mostly <=0.2 on TC; squares >=0.5 (mostly >=0.8,
  * lower as passed checkpoints vanish) on TC and <=0.7 on RM.
  */
 function markerMode(

@@ -926,16 +926,24 @@ export function changedFormatBracketIdxs(
 			!newBracket ||
 			newBracket.name !== oldBracket.name ||
 			newBracket.type !== oldBracket.type ||
-			!R.isDeepEqual(
-				R.omit(newBracket.settings, ["tiebreakers"]),
-				R.omit(oldBracket.settings, ["tiebreakers"]),
-			)
+			!hasSameFormatSettings(newBracket.settings, oldBracket.settings)
 		) {
 			changed.push(i);
 		}
 	}
 
 	return changed;
+}
+
+/** Whether two brackets of the same type have the same format. Tiebreakers only affect the standings. */
+export function hasSameFormatSettings(
+	a: ParsedBracket["settings"] | null | undefined,
+	b: ParsedBracket["settings"] | null | undefined,
+): boolean {
+	return R.isDeepEqual(
+		R.omit(a ?? {}, ["tiebreakers"]),
+		R.omit(b ?? {}, ["tiebreakers"]),
+	);
 }
 
 /** Returns true if the set of brackets that teams can start in changed */

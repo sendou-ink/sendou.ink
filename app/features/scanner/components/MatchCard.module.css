@@ -169,7 +169,7 @@
 }
 
 .win {
-	color: var(--color-fg-success);
+	color: var(--color-success-on-dark);
 	font-size: var(--font-2xs);
 	letter-spacing: 0.08em;
 }

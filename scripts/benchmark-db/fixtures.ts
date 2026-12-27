@@ -174,7 +174,6 @@ export interface Fixtures {
 	feedNow: number | null;
 	/** The latest season with SendouQ sets and its most active player, the feed's current season. */
 	feedSq: { userId: number; season: number } | null;
-	/** Most SendouQ teammate rows. */
 	/** The users with the most feed events, as many as a viewer's friends and teammates. */
 	feedEventUserIds: number[] | null;
 	/** Row id the tournament feed indexer starts from when indexing the whole retention window. */

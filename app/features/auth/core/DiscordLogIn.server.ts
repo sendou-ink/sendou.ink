@@ -31,6 +31,8 @@ const returnToCookie = createCookie("log_in_return_to", {
 	maxAge: 10 * 60,
 });
 
+const PROFILE_TIMEOUT_MS = 10_000;
+
 let discordApiCooldownUntil: number | null = null;
 
 const partialDiscordUserSchema = v.object({
@@ -214,11 +216,15 @@ function fetchProfileViaDiscordApi(token: string) {
 	const authHeader: [string, string] = ["Authorization", `Bearer ${token}`];
 
 	return Promise.all([
-		fetchWithTimeout("https://discord.com/api/users/@me", {
-			headers: [authHeader],
-		}).then(jsonIfOk),
-		fetchWithTimeout("https://discord.com/api/users/@me/connections", {
-			headers: [authHeader],
-		}).then(jsonIfOk),
+		fetchWithTimeout(
+			"https://discord.com/api/users/@me",
+			{ headers: [authHeader] },
+			PROFILE_TIMEOUT_MS,
+		).then(jsonIfOk),
+		fetchWithTimeout(
+			"https://discord.com/api/users/@me/connections",
+			{ headers: [authHeader] },
+			PROFILE_TIMEOUT_MS,
+		).then(jsonIfOk),
 	]);
 }
