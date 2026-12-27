@@ -58,9 +58,12 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
 	const sets = tournamentTeamSets({ sets: setHistory, allRounds });
 	const standingsResult = Standings.tournamentStandings(fullTournament);
 	const overallStandings = Standings.flattenStandings(standingsResult);
-	const undergroundBracketIdx = fullTournament.bracketsMeta.find(
-		(bracket) => bracket.isUnderground,
-	)?.idx;
+	const undergroundStanding = fullTournament.bracketsMeta
+		.filter((bracket) => bracket.isUnderground)
+		.flatMap(
+			(bracket) => fullTournament.bracketByIdx(bracket.idx)?.standings ?? [],
+		)
+		.find((standing) => standing.team.id === tournamentTeamId);
 
 	return {
 		...(await UserCardRepository.findAllByUserIdsCached({
@@ -103,14 +106,7 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
 		placement: overallStandings.find(
 			(standing) => standing.team.id === tournamentTeamId,
 		)?.placement,
-		undergroundPlacement:
-			typeof undergroundBracketIdx === "number"
-				? fullTournament
-						.bracketByIdx(undergroundBracketIdx)
-						?.standings.find(
-							(standing) => standing.team.id === tournamentTeamId,
-						)?.placement
-				: undefined,
+		undergroundPlacement: undergroundStanding?.placement,
 	};
 };
 
