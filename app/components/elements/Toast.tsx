@@ -23,6 +23,12 @@ class ToastQueue {
 	private readonly listeners = new Set<() => void>();
 	private counter = 0;
 
+	/** An error stays until closed, anything else needs a `timeout` or it piles up on the screen. */
+	add(
+		content: SendouToast & { variant: "error" },
+		options?: { timeout?: number },
+	): string;
+	add(content: SendouToast, options: { timeout: number }): string;
 	add(content: SendouToast, options?: { timeout?: number }) {
 		const key = `toast-${++this.counter}`;
 		this.update(() => {

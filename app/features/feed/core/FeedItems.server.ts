@@ -3517,7 +3517,7 @@ function usersById(userIds: number[]): Promise<Map<number, CommonUser>> {
 		prefix: "user",
 		ids: userIds,
 		ttlMs: 5 * MINUTE_MS,
-		fetch: UserRepository.findAllByIds,
+		fetchByIds: UserRepository.findAllByIds,
 		idOf: (user) => user.id,
 	});
 }
@@ -3527,7 +3527,7 @@ async function tournamentById(tournamentId: number) {
 		prefix: "tournament",
 		ids: [tournamentId],
 		ttlMs: 5 * MINUTE_MS,
-		fetch: FeedRepository.findTournamentsByIds,
+		fetchByIds: FeedRepository.findTournamentsByIds,
 		idOf: (tournament) => tournament.tournamentId,
 	});
 
@@ -3539,7 +3539,7 @@ function tournamentTeamsById(tournamentTeamIds: number[]) {
 		prefix: "tournament-team",
 		ids: tournamentTeamIds,
 		ttlMs: MINUTE_MS,
-		fetch: FeedRepository.findTournamentTeamsByIds,
+		fetchByIds: FeedRepository.findTournamentTeamsByIds,
 		idOf: (team) => team.id,
 	});
 }
@@ -3553,7 +3553,7 @@ async function teamById(teamId: number) {
 		prefix: "team",
 		ids: [teamId],
 		ttlMs: 5 * MINUTE_MS,
-		fetch: FeedRepository.findTeamsByIds,
+		fetchByIds: FeedRepository.findTeamsByIds,
 		idOf: (team) => team.id,
 	});
 

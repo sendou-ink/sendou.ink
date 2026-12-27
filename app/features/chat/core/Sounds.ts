@@ -39,7 +39,7 @@ export function playIgnoringSetting(soundCode: string) {
 	void audio.play().catch((err) => {
 		if (err instanceof DOMException && err.name === "AbortError") return;
 
-		logger.error(`Couldn't play sound: ${err}`);
+		logger.error("Couldn't play sound", err);
 	});
 }
 

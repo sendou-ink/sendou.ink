@@ -597,7 +597,7 @@ function StageWeaponUsageStats(props: {
 			<div
 				className={clsx(
 					styles.seasonWeaponUsageContainer,
-					"items-center justify-center text-lighter p-2",
+					"items-center justify-center text-lighter",
 				)}
 			>
 				{t("user:seasons.loading")}
@@ -612,7 +612,7 @@ function StageWeaponUsageStats(props: {
 			<div
 				className={clsx(
 					styles.seasonWeaponUsageContainer,
-					"items-center justify-center text-lighter p-2",
+					"items-center justify-center text-lighter",
 				)}
 			>
 				{t("user:seasons.noReportedWeapons")}

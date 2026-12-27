@@ -1,3 +1,4 @@
+/** biome-ignore-all lint/plugin: English images for social media, not pages for users */
 import { Divider } from "~/components/Divider";
 import { Image } from "~/components/Image";
 import { Main } from "~/components/Main";

@@ -30,7 +30,7 @@
 
 .icon {
 	width: 1rem;
-	color: var(--color-warning);
+	color: var(--color-fg-warning);
 }
 
 .weapons {

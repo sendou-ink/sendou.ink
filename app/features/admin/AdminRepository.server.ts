@@ -187,6 +187,7 @@ async function mergeAccountRows(trx: Transaction<DB>, args: MoveArgs) {
 	await moveRows(trx, "Trophy", "creatorId", args);
 	await moveRows(trx, "Trophy", "managerId", args);
 	await moveRows(trx, "PendingTrophy", "submitterUserId", args);
+	await moveRows(trx, "PendingTrophy", "creatorId", args);
 	await moveRows(trx, "PendingTrophy", "managerId", args);
 	await moveRows(trx, "PendingTrophy", "declinedByUserId", args);
 	await moveRows(trx, "PendingTrophyApproval", "userId", args);

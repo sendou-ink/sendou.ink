@@ -9,6 +9,7 @@ import fs from "node:fs";
 import path from "node:path";
 import matter from "gray-matter";
 import * as v from "valibot";
+import { dateToYYYYMMDD } from "~/utils/dates";
 import { IS_DEV_BUILD } from "~/utils/dev-build";
 import { ARTICLES_FOLDER_PATH } from "../articles-constants";
 import { articleDataSchema } from "../articles-schemas.server";
@@ -16,11 +17,11 @@ import * as Article from "./Article";
 
 const RESOLVED_ARTICLES_DIR = path.resolve(ARTICLES_FOLDER_PATH);
 
-/** An article as listed, without its body. `date` is a timestamp of midnight UTC of its date. */
+/** An article as listed, without its body. `date` is a calendar date (`2026-12-27`). */
 interface ArticleListing {
 	slug: string;
 	title: string;
-	date: number;
+	date: string;
 	authors: Article.ArticleAuthor[];
 }
 
@@ -91,7 +92,7 @@ async function readListingsByDateDesc() {
 		listings.push({ slug: file.replace(".md", ""), title, date, authors });
 	}
 
-	return listings.sort((a, b) => b.date - a.date);
+	return listings.sort((a, b) => b.date.localeCompare(a.date));
 }
 
 function parseFrontMatter(data: unknown) {
@@ -99,7 +100,7 @@ function parseFrontMatter(data: unknown) {
 
 	return {
 		title,
-		date: date.getTime(),
+		date: dateToYYYYMMDD(date),
 		authors: Article.normalizeAuthors(author),
 		description,
 	};

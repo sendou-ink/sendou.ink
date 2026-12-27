@@ -510,7 +510,7 @@ function SortableMatchCard({
 		<li
 			ref={setNodeRef}
 			className={clsx({ [styles.dragging]: isDragging })}
-			style={{ transform: CSS.Transform.toString(transform), transition }}
+			style={{ transform: CSS.Translate.toString(transform), transition }}
 			data-testid={`board-match-${match.id}`}
 			{...attributes}
 		>

@@ -530,6 +530,8 @@ interface MatchVodsProps {
 }
 
 function MatchVods({ vods }: MatchVodsProps) {
+	const { i18n } = useTranslation();
+
 	return (
 		<div className={styles.vodGrid}>
 			{vods.map((vod) => {
@@ -561,7 +563,7 @@ function MatchVods({ vods }: MatchVodsProps) {
 								className={styles.vodPlatformIcon}
 							/>
 							<Eye size={12} />
-							{vod.viewCount.toLocaleString()}
+							{new Intl.NumberFormat(i18n.language).format(vod.viewCount)}
 						</span>
 					</a>
 				);

@@ -1,0 +1,10 @@
+language js
+
+// A slug, URL or id made from a translated name differs by the viewer's language, so the link
+// only works for those reading the site in the same one.
+`mySlugify($name)` as $slug where {
+	$name <: contains `t($...)` as $translation where {
+		$translation <: not r"[\s\S]*[^\w]lng[^\w][\s\S]*"
+	},
+	register_diagnostic(span=$slug, message="Do not slugify a translated name, the slug would depend on the viewer's language. Use the English name (`app/utils/english-weapon-names.ts`, or `t(key, { lng: \"en\" })`).", severity="error")
+}

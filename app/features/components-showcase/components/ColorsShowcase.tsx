@@ -261,7 +261,7 @@ const PAIRINGS = [
 		fg: "--color-success",
 		bg: "--color-bg",
 		verdict: "dont",
-		why: "The plain success and warning colors are too bright for text in light mode. Use --color-fg-success or --color-fg-warning.",
+		why: "The plain success and warning colors are too bright for text and icons in light mode. Use --color-fg-success or --color-fg-warning.",
 	},
 ] as const;
 
@@ -335,7 +335,7 @@ const REFERENCE = [
 			"--color-warning",
 			"--color-error",
 		],
-		use: "Status borders, icons and solid fills (with --color-text-inverse)",
+		use: "Status borders and solid fills (with --color-text-inverse)",
 	},
 	{
 		tokens: [
@@ -348,7 +348,11 @@ const REFERENCE = [
 	},
 	{
 		tokens: ["--color-fg-success", "--color-fg-warning"],
-		use: "Success and warning text on the page surfaces (error text uses --color-error)",
+		use: "Success and warning text and icons on the page surfaces (error uses --color-error)",
+	},
+	{
+		tokens: ["--color-success-on-dark"],
+		use: "Success icons on images and other surfaces that are dark in both modes",
 	},
 	{
 		tokens: ["--color-bg-badge", "--color-bg-ability"],

@@ -67,7 +67,7 @@ function TeamPickRules() {
 		.join(", ");
 
 	return (
-		<div className="text-sm text-lighter text-semi-bold stack xs">
+		<div className="text-sm text-lighter stack xs">
 			<div>{t("tournament:rules.teamPick.picks", { picks })}</div>
 			<div>{t(`tournament:rules.teamPick.pool.${teamPick.pool}`)}</div>
 			<div>{t("tournament:rules.teamPick.mapList")}</div>

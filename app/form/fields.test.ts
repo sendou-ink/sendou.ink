@@ -1,6 +1,7 @@
 import * as v from "valibot";
 import { afterEach, describe, expect, test } from "vitest";
 import { localDateToDayMonthYear } from "~/utils/dates";
+import * as Fields from "./fields";
 import {
 	dayMonthYear,
 	textField,
@@ -97,5 +98,53 @@ describe("weaponSelectOptional", () => {
 
 		expect(result.success).toBe(true);
 		expect(result.output).toBe(output);
+	});
+});
+
+/** Every optional builder, a new one is a type error here until it is added. */
+const OPTIONAL_FIELDS: Record<
+	Extract<keyof typeof Fields, `${string}Optional`>,
+	v.GenericSchema
+> = {
+	textFieldOptional: Fields.textFieldOptional({ maxLength: 10 }),
+	numberFieldOptional: Fields.numberFieldOptional({}),
+	textAreaOptional: Fields.textAreaOptional({ maxLength: 10 }),
+	selectOptional: Fields.selectOptional({
+		label: "labels.name",
+		items: [{ label: () => "A", value: "A" }],
+	}),
+	selectDynamicOptional: Fields.selectDynamicOptional({ label: "labels.name" }),
+	dualSelectOptional: Fields.dualSelectOptional({
+		fields: [
+			{ items: [{ label: () => "A", value: "A" }] },
+			{ items: [{ label: () => "A", value: "A" }] },
+		],
+	}),
+	datetimeOptional: Fields.datetimeOptional({ label: "labels.date" }),
+	idConstantOptional: Fields.idConstantOptional(),
+	timeRangeOptional: Fields.timeRangeOptional({ label: "labels.name" }),
+	userSearchOptional: Fields.userSearchOptional({ label: "labels.name" }),
+	tournamentSearchOptional: Fields.tournamentSearchOptional({
+		label: "labels.name",
+	}),
+	teamSearchOptional: Fields.teamSearchOptional({ label: "labels.name" }),
+	addressSearchOptional: Fields.addressSearchOptional({ label: "labels.name" }),
+	mapPoolOptional: Fields.mapPoolOptional({ label: "labels.name" }),
+	weaponSelectOptional: Fields.weaponSelectOptional({ label: "labels.name" }),
+};
+
+describe("optional fields", () => {
+	const fields = Object.entries(OPTIONAL_FIELDS);
+
+	test.each(fields)("%s accepts being left untouched", (_, schema) => {
+		const untouched = Fields.getFormFieldMetadata(
+			schema as never,
+		)?.initialValue;
+
+		expect(v.safeParse(schema, untouched).issues).toBeUndefined();
+	});
+
+	test.each(fields)("%s accepts a missing key", (_, schema) => {
+		expect(v.safeParse(v.object({ field: schema }), {}).issues).toBeUndefined();
 	});
 });

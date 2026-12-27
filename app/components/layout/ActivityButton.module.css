@@ -31,7 +31,7 @@
 }
 
 .success {
-	color: var(--color-success);
+	color: var(--color-fg-success);
 }
 
 .error {

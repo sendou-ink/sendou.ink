@@ -38,6 +38,9 @@ jobs:
         run: pnpm run typecheck:docs
       - name: Unit tests
         run: pnpm run test:unit:browser
+        env:
+          # a zone at UTC+13:45 with DST fails code and tests that only work in UTC or on whole hours
+          TZ: Pacific/Chatham
       - name: Knip unused check
         run: pnpm run knip
       - name: Check translations jsons
@@ -50,5 +53,11 @@ jobs:
         run: pnpm run check-unused-translations
       - name: Check CSS custom properties
         run: pnpm run check-css-vars
+      - name: Check CSS rules
+        run: pnpm run check-css-rules
+      - name: Check global CSS classes
+        run: pnpm run check-global-classes
+      - name: Check truthiness tests of ids that can be 0
+        run: pnpm run check-falsy-zero-ids
       - name: Build docs site
         run: pnpm run docs:build

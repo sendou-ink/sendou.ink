@@ -578,7 +578,7 @@ function WeaponComparison({ ability }: { ability: StackableAbilityStats }) {
 									}}
 								/>
 							</div>
-							<span className="font-bold text-right">{peer.apAverage}</span>
+							<span className="font-bold">{peer.apAverage}</span>
 						</li>
 					);
 				})}

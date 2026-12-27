@@ -260,7 +260,7 @@ function NewBadgeReceiversSelector({
 				return (
 					<div key={badge.id} className="stack md">
 						<h2 className="stack sm horizontal items-center text-sm">
-							<div className="finalize__badge-container">
+							<div>
 								<Badge badge={badge} size={32} isAnimated />
 							</div>{" "}
 							{badge.displayName}

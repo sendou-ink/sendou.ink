@@ -89,7 +89,6 @@ export async function start({
 			type: "SQ_READY_CHECK",
 		},
 		// the same groups can match up again right after a check expires
-		allowRepeats: true,
 	});
 }
 

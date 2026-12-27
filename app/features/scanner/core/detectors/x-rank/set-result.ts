@@ -310,7 +310,7 @@ function tileResults(rgb: Image): XSetGameResult[] {
 					? DEFEAT_INK
 					: 0;
 			ink[y * cols + x] = kind;
-			if (kind) rowInk[y]!++;
+			if (kind !== 0) rowInk[y]!++;
 		}
 	}
 

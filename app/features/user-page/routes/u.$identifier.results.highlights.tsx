@@ -16,7 +16,7 @@ export default function ResultHighlightsEditPage() {
 	return (
 		<div className={styles.highlightsContainer}>
 			<Form id="highlights-form" method="post" className="stack md items-start">
-				<h2 className="text-start">{t("user:results.highlights.choose")}</h2>
+				<h2>{t("user:results.highlights.choose")}</h2>
 				<div className={styles.resultsTableWrapper}>
 					<fieldset className={styles.resultsTableHighlights}>
 						<legend>{t("user:results.highlights.explanation")}</legend>

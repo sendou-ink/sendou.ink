@@ -1,3 +1,4 @@
+import { fetchWithTimeout } from "~/utils/fetch";
 import { logger } from "~/utils/logger";
 import { SENDOU_INK_BASE_URL, userPage } from "~/utils/urls";
 
@@ -60,7 +61,7 @@ function postEmbed(webhookUrl: string, embed: WebhookEmbed) {
 		allowed_mentions: { parse: [] },
 	};
 
-	fetch(webhookUrl, {
+	fetchWithTimeout(webhookUrl, {
 		method: "POST",
 		headers: { "Content-Type": "application/json" },
 		body: JSON.stringify(body),

@@ -207,8 +207,8 @@ export type LinkEmbedData =
 			title: string;
 			description: string | null;
 			authors: string[];
-			/** milliseconds */
-			date: number;
+			/** calendar date (`2026-12-27`) */
+			date: string;
 	  }
 	| {
 			type: "vod";

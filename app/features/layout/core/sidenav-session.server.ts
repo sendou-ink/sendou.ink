@@ -16,7 +16,7 @@ const sidenavStorage = createCookieSessionStorage({
 	},
 });
 
-export async function getSidenavSession(request: Request) {
+export async function getSidenavSession(request: Pick<Request, "headers">) {
 	const session = await sidenavStorage.getSession(
 		request.headers.get("Cookie"),
 	);

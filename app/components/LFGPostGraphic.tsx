@@ -170,6 +170,7 @@ function languagesLabel(languages: UnifiedLanguageCode[]) {
 
 /** e.g. "GMT+3", absolute rather than relative to the viewer since the image travels */
 function timezoneOffsetLabel(timezone: string) {
+	// biome-ignore lint/plugin: text of an exported image, not of the page
 	const offsetPart = new Intl.DateTimeFormat("en", {
 		timeZone: timezone,
 		timeZoneName: "shortOffset",

@@ -108,6 +108,7 @@ function LinkOnlyLobby() {
 
 function metaDescription(lobby: LobbyLoaderData["lobby"]) {
 	// link previews (e.g. Discord) are rendered without the reader's time zone
+	// biome-ignore lint/plugin: text of a link preview, not of the page
 	const startsAt = new Intl.DateTimeFormat("en-US", {
 		timeZone: "UTC",
 		weekday: "short",

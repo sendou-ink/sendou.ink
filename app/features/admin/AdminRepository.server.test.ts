@@ -199,6 +199,11 @@ describe("migrate", () => {
 			managerId: newUserId,
 			approverUserIds: [newUserId],
 		});
+		// biome-ignore lint/plugin: the creator is set when editing a pending trophy; migrate only cares that it is there
+		await db
+			.updateTable("PendingTrophy")
+			.set({ creatorId: newUserId })
+			.execute();
 
 		expect(await AdminRepository.migrate({ newUserId, oldUserId })).toBe(null);
 
@@ -221,10 +226,11 @@ describe("migrate", () => {
 
 		const pending = await db
 			.selectFrom("PendingTrophy")
-			.select(["submitterUserId", "managerId"])
+			.select(["submitterUserId", "creatorId", "managerId"])
 			.executeTakeFirstOrThrow();
 		expect(pending).toEqual({
 			submitterUserId: oldUserId,
+			creatorId: oldUserId,
 			managerId: oldUserId,
 		});
 

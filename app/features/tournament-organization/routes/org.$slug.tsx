@@ -537,7 +537,7 @@ function SeriesHeader({
 						) : null}
 					</div>
 					{series.established ? (
-						<div className="text-lighter text-italic text-xs">
+						<div className="text-lighter text-xs">
 							{t("org:events.established.short")}{" "}
 							<LocaleTime
 								date={series.established}

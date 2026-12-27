@@ -137,7 +137,8 @@ export function image(args: {
 	label: FormsTranslationKey;
 	bottomText?: FormsTranslationKey;
 	dimensions?: "logo" | "thick-banner" | { width: number; height: number };
-	autoValidate?: boolean;
+	/** `false` keeps the image hidden from others until a moderator has approved it. */
+	autoValidate: boolean;
 }) {
 	const dimensions = args.dimensions ?? "logo";
 
@@ -145,7 +146,7 @@ export function image(args: {
 		label: prefixKey(args.label),
 		bottomText: prefixKey(args.bottomText),
 		dimensions,
-		autoValidate: args.autoValidate ?? false,
+		autoValidate: args.autoValidate,
 		withSmallCopy: dimensions === "logo",
 		type: "image",
 		initialValue: null,
@@ -866,11 +867,13 @@ const timeRangeEndpoint = v.pipe(
 
 export function timeRangeOptional(args: TimeRangeArgs) {
 	return register(
-		v.nullable(
-			v.object({
-				start: timeRangeEndpoint,
-				end: timeRangeEndpoint,
-			}),
+		optionalKey(
+			v.nullable(
+				v.object({
+					start: timeRangeEndpoint,
+					end: timeRangeEndpoint,
+				}),
+			),
 		),
 		{
 			...args,

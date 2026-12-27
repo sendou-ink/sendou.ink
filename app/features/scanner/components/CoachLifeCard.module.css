@@ -74,7 +74,7 @@
 
 .controlFlag {
 	&[data-outcome="better"] {
-		color: var(--color-success);
+		color: var(--color-success-on-dark);
 	}
 
 	&[data-outcome="worse"] {

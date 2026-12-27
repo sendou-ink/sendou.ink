@@ -180,7 +180,8 @@ async function resolveSqMatchRooms(
 		rooms.map((room) => room.id),
 	);
 
-	return joinOwners(rooms, owners, (owner) => ({
+	return joinOwners(rooms, owners, (owner, room) => ({
+		inactive: Boolean(room.inactive),
 		titleParams: { matchId: String(owner.id) },
 		url: sendouQMatchPage(owner.id),
 		imageUrl: null,
@@ -214,7 +215,7 @@ async function resolveTournamentMatchRooms(
 			R.unique(owners.map((owner) => owner.tournamentId)),
 		);
 
-	return joinOwners(rooms, owners, (owner) => {
+	return joinOwners(rooms, owners, (owner, room) => {
 		const opponentTeamIds = [
 			owner.opponentOne?.id,
 			owner.opponentTwo?.id,
@@ -222,6 +223,7 @@ async function resolveTournamentMatchRooms(
 		const permissions = organizers.get(owner.tournamentId);
 
 		return {
+			inactive: Boolean(room.inactive),
 			titleParams: {
 				tournamentName: owner.tournamentName,
 				matchId: String(owner.id),
@@ -324,7 +326,8 @@ async function resolveScrimRooms(
 		rooms.map((room) => room.id),
 	);
 
-	return joinOwners(rooms, owners, (owner) => ({
+	return joinOwners(rooms, owners, (owner, room) => ({
+		inactive: Boolean(room.inactive),
 		titleParams: {
 			startsAt: String(owner.acceptedRequestStartsAt ?? owner.startsAt),
 		},
@@ -437,10 +440,10 @@ async function resolveHelpdeskRooms(
 function joinOwners<T extends { chatRoomId: number }>(
 	rooms: ChatRoomRow[],
 	owners: T[],
-	build: (owner: T) => Pick<
-		ResolvedRoom,
-		"titleParams" | "url" | "imageUrl"
-	> & {
+	build: (
+		owner: T,
+		room: ChatRoomRow,
+	) => Pick<ResolvedRoom, "titleParams" | "url" | "imageUrl" | "inactive"> & {
 		participantUserIds: number[];
 		observerUserIds: number[];
 		/** Observers who may post in a room whose observers post, all of them (site staff included) when left out. */
@@ -450,10 +453,7 @@ function joinOwners<T extends { chatRoomId: number }>(
 	} & Partial<
 			Pick<
 				ResolvedRoom,
-				| "inactive"
-				| "labelByUserId"
-				| "isLookingForMembers"
-				| "isOpenToBannedUsers"
+				"labelByUserId" | "isLookingForMembers" | "isOpenToBannedUsers"
 			>
 		>,
 ): ResolvedRoom[] {
@@ -471,14 +471,13 @@ function joinOwners<T extends { chatRoomId: number }>(
 			labelByUserId,
 			acceptsMessages,
 			...built
-		} = build(owner);
+		} = build(owner, room);
 
 		return {
 			roomId: room.id,
 			type: room.type,
 			expiresAt: room.expiresAt,
 			closedAt: room.closedAt,
-			inactive: Boolean(room.inactive),
 			isLookingForMembers: false,
 			isOpenToBannedUsers: false,
 			...built,

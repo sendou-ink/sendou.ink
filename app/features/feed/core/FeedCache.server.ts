@@ -44,13 +44,13 @@ export async function cachedByIds<T>({
 	prefix,
 	ids,
 	ttlMs,
-	fetch,
+	fetchByIds,
 	idOf,
 }: {
 	prefix: string;
 	ids: number[];
 	ttlMs: number;
-	fetch: (ids: number[]) => Promise<T[]>;
+	fetchByIds: (ids: number[]) => Promise<T[]>;
 	idOf: (row: T) => number;
 }): Promise<Map<number, T>> {
 	const now = Date.now();
@@ -68,7 +68,7 @@ export async function cachedByIds<T>({
 
 	if (missingIds.length > 0) {
 		const expiresAt = now + ttl(ttlMs);
-		for (const row of await fetch(missingIds)) {
+		for (const row of await fetchByIds(missingIds)) {
 			byIdCache.set(`${prefix}-${idOf(row)}`, { value: row, expiresAt });
 			result.set(idOf(row), row);
 		}

@@ -94,8 +94,7 @@ async function runPass(tournament: Tournament) {
 				notice,
 				station,
 			})) {
-				// a match moved back and forth sends the same "Moved to" again
-				await notify({ ...args, allowRepeats: true });
+				await notify(args);
 			}
 			await TournamentStationRepository.upsertNotifiedStation({
 				matchId: notice.matchId,

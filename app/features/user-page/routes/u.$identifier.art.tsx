@@ -109,11 +109,11 @@ export default function UserArtPage() {
 			{layoutData.user.commissionsOpen || layoutData.user.commissionText ? (
 				<div className="whitespace-pre-wrap">
 					{layoutData.user.commissionsOpen ? (
-						<span className="art__comms-header">
+						<span>
 							{t("art:commissionsOpen")} {">>>"}
 						</span>
 					) : (
-						<span className="art__comms-header text-lighter">
+						<span className="text-lighter">
 							{t("art:commissionsClosed")} {">>>"}
 						</span>
 					)}{" "}

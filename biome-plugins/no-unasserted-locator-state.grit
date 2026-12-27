@@ -1,0 +1,19 @@
+language js
+
+// `await locator.isVisible()` returns whether it is, right now, and asserts nothing: as a
+// statement of its own the test passes whatever the page shows.
+JsExpressionStatement(expression=$expression) as $statement where {
+	$expression <: or {
+		`await $_.$check($...)`,
+		`$_.$check($...)`
+	},
+	$check <: or {
+		`isVisible`,
+		`isHidden`,
+		`isEnabled`,
+		`isDisabled`,
+		`isChecked`,
+		`isEditable`
+	},
+	register_diagnostic(span=$statement, message="This checks nothing, the result is thrown away. Assert it: `await expect(locator).toBeVisible()`.", severity="error")
+}

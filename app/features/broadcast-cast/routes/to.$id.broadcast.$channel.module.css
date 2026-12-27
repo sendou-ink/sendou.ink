@@ -295,7 +295,7 @@
 .queueWarning {
 	display: inline-flex;
 	flex-shrink: 0;
-	color: var(--color-warning);
+	color: var(--color-fg-warning);
 }
 
 .queueGap {
@@ -314,7 +314,7 @@
 }
 
 .queueGapAuto {
-	color: var(--color-success);
+	color: var(--color-fg-success);
 }
 
 .queueAdd {
@@ -528,7 +528,7 @@
 		color: var(--color-text);
 
 		& svg {
-			color: var(--color-success);
+			color: var(--color-fg-success);
 		}
 	}
 }

@@ -3,8 +3,8 @@ import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { databaseTimestampToDate } from "~/utils/dates";
 
 interface LocaleTimeProps {
-	/** `Date` or database timestamp */
-	date: Date | number;
+	/** `Date`, database timestamp or a calendar date without a time (`2026-12-27`), the same day everywhere */
+	date: Date | number | string;
 	options: Intl.DateTimeFormatOptions;
 	className?: string;
 	/** defaults to block */
@@ -26,10 +26,17 @@ export function LocaleTime({
 	wallClock,
 	"data-testid": testId,
 }: LocaleTimeProps) {
-	const { formatter, isLoaded } = useDateTimeFormat(options, { wallClock });
+	const { formatter, isLoaded } = useDateTimeFormat(
+		typeof date === "string" ? { ...options, timeZone: "UTC" } : options,
+		{ wallClock },
+	);
 
 	const dateObject =
-		typeof date === "number" ? databaseTimestampToDate(date) : date;
+		typeof date === "number"
+			? databaseTimestampToDate(date)
+			: typeof date === "string"
+				? new Date(date)
+				: date;
 
 	return (
 		<time

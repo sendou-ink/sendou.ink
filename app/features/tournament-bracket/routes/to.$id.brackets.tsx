@@ -484,7 +484,7 @@ function MapPreparer({
 			<div className="stack sm horizontal items-center">
 				{hasPreparedMaps ? (
 					<Check
-						className="color-success w-6"
+						className="text-success w-6"
 						data-testid="prepared-maps-check-icon"
 					/>
 				) : null}

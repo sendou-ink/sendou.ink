@@ -1,5 +1,6 @@
 import { requireDevTools } from "~/features/dev-tools/dev-tools-utils.server";
 import { defineAction } from "~/form/define-action.server";
+import { fetchWithTimeout } from "~/utils/fetch";
 import { stageMinimapImageUrlWithEnding } from "~/utils/urls";
 import * as PlanMap from "../core/PlanMap";
 import { exportCutout, writeCallouts } from "../plans-map-files.server";
@@ -32,7 +33,7 @@ export const action = defineAction(
 /** The map's MINI render, the same file the tool's page cut out. */
 async function fetchRender(key: PlanMap.MapKey) {
 	const { stageId, mode, variant } = PlanMap.parseKey(key)!;
-	const response = await fetch(
+	const response = await fetchWithTimeout(
 		stageMinimapImageUrlWithEnding({
 			stageId,
 			mode,

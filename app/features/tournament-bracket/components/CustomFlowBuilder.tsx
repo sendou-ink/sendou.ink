@@ -493,7 +493,7 @@ function StepRow({
 	} = useSortable({ id: sortableId });
 
 	const style = {
-		transform: CSS.Transform.toString(transform),
+		transform: CSS.Translate.toString(transform),
 		transition,
 	};
 

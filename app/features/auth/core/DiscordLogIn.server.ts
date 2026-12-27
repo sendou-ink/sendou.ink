@@ -8,6 +8,7 @@ import * as v from "valibot";
 import { ServerConfig } from "~/config.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { IS_E2E_TEST_RUN } from "~/utils/e2e";
+import { fetchWithTimeout } from "~/utils/fetch";
 import { logger } from "~/utils/logger";
 import { actuallyNonEmptyStringOrNull } from "~/utils/schema";
 import { LOG_IN_RETURN_TO_MAX_LENGTH } from "~/utils/urls";
@@ -213,10 +214,10 @@ function fetchProfileViaDiscordApi(token: string) {
 	const authHeader: [string, string] = ["Authorization", `Bearer ${token}`];
 
 	return Promise.all([
-		fetch("https://discord.com/api/users/@me", {
+		fetchWithTimeout("https://discord.com/api/users/@me", {
 			headers: [authHeader],
 		}).then(jsonIfOk),
-		fetch("https://discord.com/api/users/@me/connections", {
+		fetchWithTimeout("https://discord.com/api/users/@me/connections", {
 			headers: [authHeader],
 		}).then(jsonIfOk),
 	]);

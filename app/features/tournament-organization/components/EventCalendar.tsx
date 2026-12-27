@@ -1,7 +1,7 @@
 import clsx from "clsx";
-import { useTranslation } from "react-i18next";
 import { LinkButton } from "~/components/elements/Button";
 import { LocaleTime } from "~/components/LocaleTime";
+import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useHydrated } from "~/hooks/useHydrated";
 import { databaseTimestampToDate, nullPaddedDatesOfMonth } from "~/utils/dates";
 import { smallImageUrl } from "~/utils/urls";
@@ -26,14 +26,15 @@ export function EventCalendar({
 }: EventCalendarProps) {
 	const dates = nullPaddedDatesOfMonth({ month, year });
 	const isHydrated = useHydrated();
-	const { i18n } = useTranslation();
-
-	const dayHeaders = Array.from({ length: 7 }, (_, i) => {
-		const date = new Date(2024, 0, 1 + i);
-		return new Intl.DateTimeFormat(i18n.language, { weekday: "short" }).format(
-			date,
-		);
+	const { formatter: weekdayFormatter } = useDateTimeFormat({
+		weekday: "short",
+		timeZone: "UTC",
 	});
+
+	const weekDates = Array.from(
+		{ length: 7 },
+		(_, i) => new Date(Date.UTC(2024, 0, 1 + i)),
+	);
 
 	return (
 		<div className={styles.calendarContainer}>
@@ -43,9 +44,9 @@ export function EventCalendar({
 				year={year}
 			/>
 			<div className={styles.calendar}>
-				{dayHeaders.map((day) => (
-					<div key={day} className={styles.calendarDayHeader}>
-						{day}
+				{weekDates.map((date) => (
+					<div key={date.getTime()} className={styles.calendarDayHeader}>
+						{weekdayFormatter.format(date)}
 					</div>
 				))}
 				{dates.map((date, i) => {

@@ -292,10 +292,11 @@ describe("link embed loader, pages with their own rules", () => {
 		});
 	});
 
-	test("an article gets its title and description from its file", async () => {
+	test("an article gets its title and date from its file", async () => {
 		expect(await embedOf("/a/20xx-series-6-recap")).toMatchObject({
 			type: "article",
 			title: "20XX Series 6 Recap",
+			date: "2026-03-17",
 		});
 	});
 

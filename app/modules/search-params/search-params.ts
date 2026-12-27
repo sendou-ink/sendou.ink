@@ -67,7 +67,9 @@ export interface SearchParamsDefinition<Shape extends AnyShape> {
 	shape: Shape;
 	keys: string[];
 	/** Decodes all params of the definition. Total: defaults resolve for missing or malformed values, never throws. */
-	parse: (input: Request | URL | URLSearchParams) => SearchParamsValues<Shape>;
+	parse: (
+		input: Pick<Request, "url"> | URL | URLSearchParams,
+	) => SearchParamsValues<Shape>;
 	/** Builds a href with the given values encoded as search params. Values equal to their default are omitted. */
 	href: (
 		path: string,
@@ -633,7 +635,7 @@ function describeSchema(schema: AnySchema) {
 }
 
 function toSearchParams(
-	input: Request | URL | URLSearchParams,
+	input: Pick<Request, "url"> | URL | URLSearchParams,
 ): URLSearchParams {
 	if (input instanceof URLSearchParams) return input;
 	if (input instanceof URL) return input.searchParams;

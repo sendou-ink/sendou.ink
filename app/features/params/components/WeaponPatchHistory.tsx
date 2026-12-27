@@ -251,7 +251,7 @@ function PatchColumnHeader({
 			<div className={styles.version}>{version}</div>
 			{date ? (
 				<LocaleTime
-					date={new Date(date)}
+					date={date}
 					options={PATCH_DATE_OPTIONS}
 					className={styles.date}
 				/>
@@ -300,7 +300,7 @@ function ChangeBadge({ change }: { change: PatchChange }) {
 			}
 		>
 			<span className={styles.changeName}>
-				{isSpecialPoints && change.weaponId ? (
+				{isSpecialPoints && typeof change.weaponId === "number" ? (
 					<WeaponImage
 						weaponSplId={change.weaponId}
 						variant="badge"

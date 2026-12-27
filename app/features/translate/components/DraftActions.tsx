@@ -83,21 +83,25 @@ export function DraftActions({
 		);
 		const isSaved = addDrafts(language, imported);
 
+		if (!isSaved) {
+			toastQueue.add({
+				message: "Your browser didn't allow saving the drafts",
+				variant: "error",
+			});
+			return;
+		}
+
 		toastQueue.add(
-			!isSaved
+			count > 0
 				? {
-						message: "Your browser didn't allow saving the drafts",
-						variant: "error",
+						message: `Imported ${count} ${count === 1 ? "translation" : "translations"}`,
+						variant: "success",
 					}
-				: count > 0
-					? {
-							message: `Imported ${count} ${count === 1 ? "translation" : "translations"}`,
-							variant: "success",
-						}
-					: {
-							message: "No new translations found in the files",
-							variant: "info",
-						},
+				: {
+						message: "No new translations found in the files",
+						variant: "info",
+					},
+			{ timeout: 5000 },
 		);
 	};
 

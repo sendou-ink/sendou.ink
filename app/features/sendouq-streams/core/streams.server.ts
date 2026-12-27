@@ -48,7 +48,7 @@ export function refreshStreamsCache() {
 	cache.delete(SENDOUQ_STREAMS_KEY);
 	cache.delete(COMBINED_STREAMS_KEY);
 	void cachedStreams().catch((err) =>
-		logger.error(`Failed to refresh cache: ${err}`),
+		logger.error("Failed to refresh cache", err),
 	);
 }
 

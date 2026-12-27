@@ -72,6 +72,61 @@ const NOTIFICATION_URGENCY: Record<Notification["type"], Urgency> = {
 };
 
 /**
+ * Whether the same notification can go to the same users again within the hour. `true` when it can truly happen
+ * again (a second ready check) and the caller keeps track of what it sent, `false` drops the repeat as a duplicate.
+ */
+const CAN_REPEAT: Record<Notification["type"], boolean> = {
+	SQ_ADDED_TO_GROUP: false,
+	SQ_NEW_MATCH: false,
+	SQ_READY_CHECK: true,
+	TO_ADDED_TO_TEAM: false,
+	TO_TEAM_MEMBER_LEFT: false,
+	TO_BRACKET_STARTED: false,
+	TO_CHECK_IN_OPENED: false,
+	TO_TEST_CREATED: false,
+	TO_LIKE_RECEIVED: false,
+	TO_LIKE_ACCEPTED: false,
+	BADGE_ADDED: false,
+	BADGE_MANAGER_ADDED: false,
+	TROPHY_SUBMITTED: false,
+	TROPHY_SUBMISSION_ACCEPTED: false,
+	TROPHY_SUBMISSION_DECLINED: false,
+	PLUS_VOTING_STARTED: false,
+	PLUS_SUGGESTION_ADDED: false,
+	TAGGED_TO_ART: false,
+	SEASON_STARTED: false,
+	SEASON_ENDED: false,
+	SCRIM_NEW_REQUEST: false,
+	SCRIM_SCHEDULED: false,
+	SCRIM_CANCELED: false,
+	SCRIM_STARTING_SOON: false,
+	TO_LEAGUE_TIMES_PROPOSED: false,
+	TO_LEAGUE_MATCH_SCHEDULED: false,
+	TO_LEAGUE_MATCH_STARTING_SOON: false,
+	TO_MATCH_STATION_ASSIGNED: true,
+	TO_MATCH_STATION_MOVED: true,
+	SCRIM_AUTO_DELETED: false,
+	SCRIM_RELISTED: false,
+	COMMISSIONS_CLOSED: false,
+	NO_SCREEN_REENABLE: false,
+	FRIEND_REQUEST_RECEIVED: false,
+	TEAM_EVENT_ADDED: false,
+	SCHEDULE_TEAM_REMINDER: false,
+	CHAT_MENTION: false,
+	LOBBY_CHECK_IN_OPENED: false,
+	LOBBY_STARTED: false,
+	LOBBY_PROMOTED: true,
+	LOBBY_HOST: false,
+	LOBBY_READY_CHECK: true,
+	LOBBY_APPLICATION_RECEIVED: false,
+	LOBBY_APPLICATION_APPROVED: false,
+	HELPDESK_REPLY: true,
+	HELPDESK_RESOLVED: true,
+	HELPDESK_REQUESTER_REPLY: true,
+	HELPDESK_ADDED: true,
+};
+
+/**
  * How long a push is held back; anything marking the notification seen meanwhile (addressing it, opening the list, `defaultSeenUserIds`) cancels it for that user.
  * @internal
  */
@@ -85,7 +140,6 @@ export async function notify({
 	notification,
 	defaultSeenUserIds,
 	skipPushGracePeriod,
-	allowRepeats,
 }: {
 	userIds: Array<number>;
 	/** User ids that get the notification already marked as seen */
@@ -93,8 +147,6 @@ export async function notify({
 	notification: Notification;
 	/** Send push notifications right away and await them (used by the send-test-notification script) */
 	skipPushGracePeriod?: boolean;
-	/** Send it even when the same one went to the same users within the last hour, for a caller that keeps track of what it sent */
-	allowRepeats?: boolean;
 }) {
 	if (userIds.length === 0) {
 		return;
@@ -108,7 +160,7 @@ export async function notify({
 	}
 
 	if (
-		!allowRepeats &&
+		!CAN_REPEAT[notification.type] &&
 		isNotificationAlreadySent(notification, dededuplicatedUserIds)
 	) {
 		return;

@@ -151,7 +151,7 @@ function SortableTrophyItem({
 	} = useSortable({ id: trophy.id });
 
 	const style = {
-		transform: CSS.Transform.toString(transform),
+		transform: CSS.Translate.toString(transform),
 		transition,
 	};
 

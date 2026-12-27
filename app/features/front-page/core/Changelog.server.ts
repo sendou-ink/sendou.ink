@@ -83,7 +83,7 @@ export async function get() {
 		if (!(error instanceof Error)) {
 			throw error;
 		}
-		logger.error(`Failed to get changelog: ${error.message}`);
+		logger.error("Failed to get changelog", error);
 		return [];
 	}
 

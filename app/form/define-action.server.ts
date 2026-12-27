@@ -25,6 +25,28 @@ type BodySchemaOf<TBody> = TBody extends (...args: any[]) => infer TSchema
 	? Awaited<TSchema>
 	: TBody;
 
+/** Compile error for a `fieldErrors` key that is no field of the body, its message would show nowhere. */
+type WithKnownFields<TResult, TBody> = TResult extends {
+	fieldErrors: infer TErrors;
+}
+	? string extends keyof TErrors
+		? TResult
+		: TResult & {
+				fieldErrors: Record<
+					Exclude<keyof TErrors, FieldPath<BodySchemaOf<TBody>>>,
+					never
+				>;
+			}
+	: TResult;
+
+type FieldPath<TSchema> = TSchema extends AnySchema
+	?
+			| KeyOfEach<v.InferOutput<TSchema>>
+			| `${KeyOfEach<v.InferOutput<TSchema>>}[${string}`
+	: never;
+
+type KeyOfEach<T> = T extends unknown ? keyof T & string : never;
+
 type ActionInputs<TParams extends AnySyncSchema | undefined, TBody> = {
 	params?: TParams;
 	body?: TBody;
@@ -40,10 +62,24 @@ type DefinedAction<TBody, TResult> = (
 	undefined extends TBody ? TResult : TResult | { fieldErrors: FieldErrors }
 >;
 
+/** The body is read already when the handler runs, reading or copying the request again throws. */
+type BodylessRequest = Omit<
+	Request,
+	| "arrayBuffer"
+	| "blob"
+	| "body"
+	| "bytes"
+	| "clone"
+	| "formData"
+	| "json"
+	| "text"
+>;
+
 type DefinedActionArgs<TParams extends AnySyncSchema | undefined, TBody> = Omit<
 	ActionFunctionArgs,
-	"params"
+	"params" | "request"
 > & {
+	request: BodySchemaOf<TBody> extends AnySchema ? BodylessRequest : Request;
 	params: TParams extends AnySyncSchema
 		? v.InferOutput<TParams>
 		: Params<string>;
@@ -79,7 +115,9 @@ export function defineAction<
 	TParams extends AnySyncSchema | undefined = undefined,
 >(
 	inputs: ActionInputs<TParams, TBody>,
-	handler: (args: DefinedActionArgs<TParams, TBody>) => Promise<TResult>,
+	handler: (
+		args: DefinedActionArgs<TParams, TBody>,
+	) => Promise<TResult> & Promise<WithKnownFields<TResult, TBody>>,
 ): DefinedAction<TBody, TResult>;
 export function defineAction<TResult>(
 	handler: (args: DefinedActionArgs<undefined, undefined>) => Promise<TResult>,

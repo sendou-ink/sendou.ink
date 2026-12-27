@@ -887,11 +887,7 @@ function ArticleEmbed({
 					subtitle={
 						<>
 							{embed.authors.join(", ")} ·{" "}
-							<LocaleTime
-								date={new Date(embed.date)}
-								options={DATE_OPTIONS}
-								inline
-							/>
+							<LocaleTime date={embed.date} options={DATE_OPTIONS} inline />
 						</>
 					}
 				/>

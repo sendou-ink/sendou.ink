@@ -397,9 +397,7 @@ const damageReceiverAp: Partial<Record<DamageReceiver, JSX.Element>> = {
 	GreatBarrier_WeakPoint: (
 		<Ability ability="SPU" size="TINY" className={styles.ability} />
 	),
-	Wsb_Shield: (
-		<Ability ability="BRU" size="TINY" className="object-damage__ability" />
-	),
+	Wsb_Shield: <Ability ability="BRU" size="TINY" className={styles.ability} />,
 };
 
 function DamageReceiversGrid({

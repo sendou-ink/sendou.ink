@@ -34,11 +34,13 @@ export function SubNavLink({
 	controlled = false,
 	active = false,
 	prefetch = "intent",
+	preventScrollReset = controlled,
 	...props
 }: LinkProps & {
 	end?: boolean;
 	children: React.ReactNode;
 	secondary?: boolean;
+	/** Switches the view of the same page, so it keeps the scroll position too. */
 	controlled?: boolean;
 	active?: boolean;
 }) {
@@ -51,6 +53,7 @@ export function SubNavLink({
 			}
 			end={end}
 			prefetch={prefetch}
+			preventScrollReset={preventScrollReset}
 			{...props}
 		>
 			<div

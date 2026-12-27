@@ -290,7 +290,7 @@ export function PlusSuggestionComments({
 									</RelativeTime>
 								</span>
 								{entry.updatedAt ? (
-									<span className="plus__edited-indicator">
+									<span>
 										(
 										<RelativeTime
 											timestamp={databaseTimestampToDate(
@@ -304,7 +304,6 @@ export function PlusSuggestionComments({
 								) : null}
 								{deleteButtonArgs && hasPermission(entry, "EDIT", user) ? (
 									<SendouButton
-										className="plus__edit-button"
 										icon={<SquarePen />}
 										variant="minimal"
 										aria-label={t("common:actions.edit")}

@@ -221,7 +221,6 @@ function FriendsListSection() {
 							secondary
 							controlled
 							active={filter === value}
-							preventScrollReset
 						>
 							{viewLabels[value]}
 						</SubNavLink>

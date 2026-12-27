@@ -139,12 +139,11 @@ function DayHeader({ summary }: { summary: SeasonResultsDay["summary"] }) {
 	return (
 		<div className={styles.dayHeader}>
 			<LocaleTime
-				date={new Date(summary.date)}
+				date={summary.date}
 				options={{
 					weekday: "long",
 					month: "short",
 					day: "numeric",
-					timeZone: "UTC",
 				}}
 				className="text-sm font-semi-bold"
 			/>

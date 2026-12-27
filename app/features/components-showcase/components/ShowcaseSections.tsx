@@ -1450,10 +1450,13 @@ function ToastSection() {
 					<SendouButton
 						variant="success"
 						onClick={() =>
-							toastQueue.add({
-								message: "Operation completed successfully!",
-								variant: "success",
-							})
+							toastQueue.add(
+								{
+									message: "Operation completed successfully!",
+									variant: "success",
+								},
+								{ timeout: 5000 },
+							)
 						}
 					>
 						Show Success Toast
@@ -1477,10 +1480,13 @@ function ToastSection() {
 				<ComponentRow label="Info Toast">
 					<SendouButton
 						onClick={() =>
-							toastQueue.add({
-								message: "Here is some information for you.",
-								variant: "info",
-							})
+							toastQueue.add(
+								{
+									message: "Here is some information for you.",
+									variant: "info",
+								},
+								{ timeout: 5000 },
+							)
 						}
 					>
 						Show Info Toast
@@ -3099,10 +3105,13 @@ function ScheduleSection() {
 						<SendouButton
 							size="small"
 							onClick={() =>
-								toastQueue.add({
-									message: `Saved week with ${rangeCount} time ranges`,
-									variant: "success",
-								})
+								toastQueue.add(
+									{
+										message: `Saved week with ${rangeCount} time ranges`,
+										variant: "success",
+									},
+									{ timeout: 5000 },
+								)
 							}
 						>
 							Save week

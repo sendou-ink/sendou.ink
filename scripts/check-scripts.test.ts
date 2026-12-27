@@ -1,0 +1,148 @@
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+
+/** One file per snippet, a script that stops noticing its mistake fails here. */
+const SNIPPETS = {
+	"check-global-classes.ts": {
+		extension: "tsx",
+		flagged: [
+			`<div className="stakc" />;`,
+			`<div className={clsx("stack", { gone: isOpen })} />;`,
+			`<Tabs listClassName={isOpen ? "gone" : "stack"} />;`,
+		],
+		allowed: [
+			`<div className="stack md:stack" />;`,
+			`<div className={clsx(styles.gone, "stack")} />;`,
+			`<div className={kind === "gone" ? "stack" : undefined} />;`,
+		],
+	},
+	"check-css-rules.ts": {
+		extension: "module.css",
+		flagged: [
+			".a { position-try-fallbacks: flip-block; }",
+			".a { -webkit-line-break: anywhere; }",
+			".a { content-visibility: auto; }",
+			".a { bottom: var(--layout-nav-height); }",
+			".a { position: sticky; top: 55px; }",
+			".a { position: sticky; top: var(--layout-nav-height); }",
+			".a { &:hover { color: var(--color-success); } }",
+		],
+		allowed: [
+			".a { -webkit-line-clamp: 2; }",
+			".a { content-visibility: auto; min-block-size: 2rem; }",
+			".a { bottom: var(--mobile-nav-height); }",
+			".a { position: sticky; top: var(--layout-sticky-top); }",
+			".a { position: absolute; top: 55px; }",
+			".a { color: var(--color-fg-success); }",
+		],
+	},
+	"check-falsy-zero-ids.ts": {
+		extension: "ts",
+		flagged: [
+			weaponCode("if (weaponId) use(weaponId);"),
+			weaponCode("if (!row?.weaponId) use(null);"),
+			weaponCode("use(row?.weaponId ? 1 : 2);"),
+			weaponCode("use(row?.weaponId || null);"),
+			weaponCode("use(isOpen && Boolean(weaponId));"),
+		],
+		allowed: [
+			weaponCode("use(weaponId ?? null);"),
+			weaponCode(`if (typeof weaponId === "number") use(1);`),
+			weaponCode("if (row && isOpen && flag) use(1);"),
+		],
+	},
+};
+
+const BASE_FILES = {
+	"tsconfig.json": `{ "compilerOptions": { "strict": true }, "include": ["app"] }`,
+	"app/global.css": ".stack { display: flex; } .md\\:stack { display: flex; }",
+};
+
+const cases = (kind: "flagged" | "allowed") =>
+	Object.entries(SNIPPETS).flatMap(([script, snippets]) =>
+		snippets[kind].map((code, i) => ({
+			script,
+			code,
+			statement: code.split("\n").at(-1),
+			file: `app/${kind}-${i}.${snippets.extension}`,
+		})),
+	);
+
+describe("check scripts", () => {
+	const root = fs.mkdtempSync(path.join(os.tmpdir(), "check-scripts-"));
+	const outputs = new Map<string, string>();
+
+	beforeAll(() => {
+		for (const script of Object.keys(SNIPPETS)) {
+			const directory = path.join(root, script);
+			writeProject(
+				directory,
+				[...cases("flagged"), ...cases("allowed")].filter(
+					(snippet) => snippet.script === script,
+				),
+			);
+			const { status, stderr } = spawnSync(
+				process.execPath,
+				[path.join(import.meta.dirname, script), directory],
+				{ encoding: "utf8" },
+			);
+			outputs.set(script, `exit code ${status}\n${stderr}`);
+		}
+	});
+
+	afterAll(() => {
+		fs.rmSync(root, { recursive: true });
+	});
+
+	test.each(Object.keys(SNIPPETS))(
+		"%s fails over the flagged files",
+		(script) => {
+			expect(outputs.get(script)).toContain("exit code 1");
+		},
+	);
+
+	test.each(cases("flagged"))(
+		"$script flags $statement",
+		({ script, file }) => {
+			expect(outputs.get(script)).toContain(file);
+		},
+	);
+
+	test.each(cases("allowed"))(
+		"$script allows $statement",
+		({ script, file }) => {
+			expect(outputs.get(script)).not.toContain(file);
+		},
+	);
+});
+
+function weaponCode(statement: string) {
+	return [
+		// a module, the files would share their globals otherwise
+		"export {};",
+		"type WeaponId = 0 | 10 | 20;",
+		"declare const weaponId: WeaponId | null;",
+		"declare const row: { weaponId: WeaponId } | undefined;",
+		"declare const isOpen: boolean;",
+		"declare const flag: 0 | 1;",
+		"declare function use(value: unknown): void;",
+		statement,
+	].join("\n");
+}
+
+function writeProject(
+	directory: string,
+	snippets: Array<{ file: string; code: string }>,
+) {
+	fs.mkdirSync(path.join(directory, "app"), { recursive: true });
+	for (const [file, content] of [
+		...Object.entries(BASE_FILES),
+		...snippets.map((snippet) => [snippet.file, snippet.code]),
+	]) {
+		fs.writeFileSync(path.join(directory, file), `${content}\n`);
+	}
+	spawnSync("git", ["init", "--quiet"], { cwd: directory });
+}

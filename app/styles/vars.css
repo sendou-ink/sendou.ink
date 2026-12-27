@@ -98,8 +98,9 @@ Accent and secondary colors come in four kinds of token:
 consumed directly.
 
 Info, success, warning, error: --color-x-high for text on --color-x-low backgrounds, --color-x for
-borders and icons. Error, success and warning text on the page surfaces: --color-error,
+borders and fills. Error, success and warning text and icons on the page surfaces: --color-error,
 --color-fg-success and --color-fg-warning (the bright success and warning are unreadable on light).
+On surfaces dark in every theme: --color-success-on-dark.
 
 The checkbox icons are masks colored by the checkbox. The select and date/time icons are background
 images with a hardcoded color per mode, since those elements render no pseudo-element to mask and
@@ -269,6 +270,7 @@ html,
 	--color-text-inverse: var(--color-base-7);
 	--color-text-on-light: oklch(17% var(--_base-c-7) var(--_base-h));
 	--color-text-on-dark: oklch(100% var(--_base-c-0) var(--_base-h));
+	--color-success-on-dark: oklch(85% 0.22 135);
 
 	--color-bg: var(--color-base-7);
 	--color-bg-high: var(--color-base-6);

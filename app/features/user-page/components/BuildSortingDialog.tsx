@@ -230,7 +230,7 @@ function SortableRule({
 	return (
 		<li
 			ref={setNodeRef}
-			style={{ transform: CSS.Transform.toString(transform), transition }}
+			style={{ transform: CSS.Translate.toString(transform), transition }}
 			className={clsx(styles.rule, { [styles.isDragging]: isDragging })}
 			data-testid="sorting-rule"
 		>
