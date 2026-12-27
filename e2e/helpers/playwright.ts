@@ -18,7 +18,10 @@ import {
 	resetForTest,
 } from "./factories";
 import { startPolishProbes } from "./polish";
-import { postRetryingTransientFailures } from "./request";
+import {
+	postRetryingTransientFailures,
+	retryConnectionResets,
+} from "./request";
 
 try {
 	process.loadEnvFile();
@@ -270,6 +273,7 @@ async function prepareContext({
 	timezone: string;
 }) {
 	if (visitedPathnames) trackVisitedPathnames(context, visitedPathnames);
+	retryConnectionResets(context);
 
 	// as a returning browser has it: without it the first page of a logged-in
 	// test loads its data again right after hydration, in the browser's timezone

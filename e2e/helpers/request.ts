@@ -1,12 +1,20 @@
-import type { Page } from "@playwright/test";
+import type { BrowserContext, Page } from "@playwright/test";
 
 const MAX_ATTEMPTS = 3;
+const MAX_CONNECTION_RESET_RETRIES = 2;
 
-/**
- * Direct POST retrying transient failures. Only for idempotent endpoints. Besides "socket hang
- * up" under load, the request context reuses keep-alive sockets, and one the server closes for
- * idling just as a request goes out fails with ECONNRESET.
- */
+export function retryConnectionResets(context: BrowserContext) {
+	const request = context.request;
+	const fetch = request.fetch.bind(request);
+
+	// get, post and the rest all go through fetch
+	request.fetch = (urlOrRequest, options) =>
+		fetch(urlOrRequest, {
+			maxRetries: MAX_CONNECTION_RESET_RETRIES,
+			...options,
+		});
+}
+
 export async function postRetryingTransientFailures(
 	page: Page,
 	url: string,
