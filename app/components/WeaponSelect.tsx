@@ -188,8 +188,9 @@ export function WeaponSelect<Clearable extends boolean | undefined = undefined>(
 	);
 }
 
-const weaponNameToWeaponMapCache = new Map<
-	string,
+/** By i18n instance: the names follow the game language, `i18n.language` is only the site's. */
+const weaponNameToWeaponMapCache = new WeakMap<
+	object,
 	Map<string, { id: MainWeaponId; type: "MAIN" }>
 >();
 
@@ -197,12 +198,12 @@ function useWeaponFilter() {
 	const { t, i18n } = useTranslation(["weapons"]);
 
 	const weaponNameToWeaponMap = () => {
-		const cached = weaponNameToWeaponMapCache.get(i18n.language);
+		const cached = weaponNameToWeaponMapCache.get(i18n);
 		if (cached) return cached;
 
 		const map = buildWeaponNameToWeaponMap(t as TFunction<["weapons"]>);
 		if (i18n.hasLoadedNamespace("weapons")) {
-			weaponNameToWeaponMapCache.set(i18n.language, map);
+			weaponNameToWeaponMapCache.set(i18n, map);
 		}
 		return map;
 	};
@@ -281,8 +282,9 @@ function useWeaponItems(args: {
 	});
 }
 
-const allWeaponCategoriesCache = new Map<
-	string,
+/** By i18n instance for the same reason as {@link weaponNameToWeaponMapCache}. */
+const allWeaponCategoriesCache = new WeakMap<
+	object,
 	ReturnType<typeof buildAllWeaponCategories>
 >();
 
@@ -290,12 +292,12 @@ function useAllWeaponCategories() {
 	const { t, i18n } = useTranslation(["weapons"]);
 
 	return () => {
-		const cached = allWeaponCategoriesCache.get(i18n.language);
+		const cached = allWeaponCategoriesCache.get(i18n);
 		if (cached) return cached;
 
 		const categories = buildAllWeaponCategories(t as TFunction<["weapons"]>);
 		if (i18n.hasLoadedNamespace("weapons")) {
-			allWeaponCategoriesCache.set(i18n.language, categories);
+			allWeaponCategoriesCache.set(i18n, categories);
 		}
 		return categories;
 	};

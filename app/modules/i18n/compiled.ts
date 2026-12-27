@@ -20,6 +20,9 @@ export interface DevTranslations {
 
 type Options = Record<string, unknown> | undefined;
 
+/** Filled in by the build (`vite-i18n-plugin.ts`), once per site language. */
+declare const __TRANSLATION_languages__: string;
+
 const DEFAULT_NAMESPACE = "common";
 const GAME_NAMESPACES = new Set([
 	"game-badges",
@@ -234,7 +237,7 @@ function translations() {
 		Object.assign(gameMessages, dev.game);
 		state = { languages: dev.languages, catalog: dev.catalog };
 	} else {
-		state = { languages: JSON.parse("@I18N:languages@"), catalog: {} };
+		state = { languages: JSON.parse(__TRANSLATION_languages__), catalog: {} };
 	}
 
 	return translations();

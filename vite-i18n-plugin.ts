@@ -37,7 +37,12 @@ const BUILD_INFO_ID = "virtual:i18n-build";
 const BUILD_INFO_FILE = ".vite/i18n-build.json";
 const DATE_FNS_LOCALE_MODULE = /\/date-fns\/locale\/([\w-]+)\.[cm]?js$/;
 const RUNTIME_NAME = "__i18n";
-const PLACEHOLDER = /@I18N:([\w-]+)@/g;
+/**
+ * Stands for a text until the chunks are written per language. An undeclared global and not a string literal: the
+ * minifier runs in between and would compute with the literal (`"…".toLowerCase()`) instead of the text.
+ */
+const PLACEHOLDER = /\b__TRANSLATION_([a-z0-9]+)__(?![\w$])/g;
+const PLACEHOLDER_LEFTOVER = /__TRANSLATION_\w*/i;
 const DEFAULT_NAMESPACE = "common";
 const SITE_LANGUAGES: string[] = languages.map((language) => language.code);
 const SCOPE_TYPES = new Set([
@@ -296,6 +301,12 @@ export function compiledTranslations(): Plugin {
 						const code = fillPlaceholders(original, (id) =>
 							valueFor(id, language),
 						);
+						const leftover = code.match(PLACEHOLDER_LEFTOVER);
+						if (leftover) {
+							this.error(
+								`Translation placeholder left in ${chunk.fileName}: ${leftover[0]}`,
+							);
+						}
 						if (language === DEFAULT_LANGUAGE) {
 							chunk.code = code;
 							continue;
@@ -340,7 +351,7 @@ function compileModule(args: CompileModuleArgs) {
 	const placeholder = (descriptor: Descriptor) => {
 		const id = args.describe(descriptor);
 		descriptorIds.add(id);
-		return JSON.stringify(`@I18N:${id}@`);
+		return `__TRANSLATION_${id}__`;
 	};
 
 	const compileCall = (
@@ -939,7 +950,7 @@ function siteKeyIndex(
 function localizedChunkSet(chunks: Rollup.OutputChunk[]) {
 	const localized = new Set(
 		chunks
-			.filter((chunk) => chunk.code.includes("@I18N:"))
+			.filter((chunk) => PLACEHOLDER_LEFTOVER.test(chunk.code))
 			.map((chunk) => chunk.fileName),
 	);
 
@@ -964,7 +975,7 @@ function localizedChunkSet(chunks: Rollup.OutputChunk[]) {
 
 function fillPlaceholders(code: string, valueFor: (id: string) => string) {
 	return code.replace(PLACEHOLDER, (_match, id: string) =>
-		escapeForStringLiteral(valueFor(id)),
+		JSON.stringify(valueFor(id)),
 	);
 }
 
@@ -987,15 +998,6 @@ function pointAtLanguageCopies(
 					? `${quote}assets/${language}/${file}${quote}`
 					: match,
 		);
-}
-
-/** Text that is valid inside a string literal of any quote and inside a template literal. */
-function escapeForStringLiteral(value: string) {
-	return JSON.stringify(value)
-		.slice(1, -1)
-		.replace(/'/g, "\\'")
-		.replace(/`/g, "\\`")
-		.replace(/\$/g, "\\$");
 }
 
 function gameModuleAssets(resources: Catalogs.LocaleResources) {
@@ -1043,8 +1045,9 @@ function chainOf(language: string) {
 	return languageChain(language as GameLanguageCode);
 }
 
+/** Hex, as it is a part of {@link PLACEHOLDER} identifiers. */
 function shortHash(value: string) {
-	return createHash("sha256").update(value).digest("base64url").slice(0, 10);
+	return createHash("sha256").update(value).digest("hex").slice(0, 12);
 }
 
 function escapeRegExp(value: string) {
