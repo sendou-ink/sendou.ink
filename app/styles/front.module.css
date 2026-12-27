@@ -6,32 +6,6 @@
 	gap: var(--s-10);
 }
 
-.changeLogImg {
-	max-height: 300px;
-	border-radius: var(--radius-field);
-}
-
-.changeLogIconButton {
-	display: flex;
-	flex-direction: row;
-	gap: var(--s-1-5);
-	justify-content: center;
-	align-items: center;
-	font-weight: var(--weight-bold);
-	font-size: var(--font-xs);
-	border-radius: 100%;
-	color: var(--color-text-high);
-
-	&:hover {
-		color: var(--color-fg-accent);
-	}
-}
-
-.externalLinkIcon {
-	width: 18px;
-	stroke-width: 2px;
-}
-
 @property --l {
 	syntax: "<percentage>";
 	inherits: false;

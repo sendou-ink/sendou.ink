@@ -1,15 +1,10 @@
 import { defineFileRoute } from "@solidjs/router/fs";
-import type { JSX } from "@solidjs/web";
 import { subMonths } from "date-fns";
 import { createMemo, For, Show } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { Divider } from "~/components/Divider";
 import { Image } from "~/components/Image";
 import { ArrowRightIcon } from "~/components/icons/ArrowRight";
-import { BSKYLikeIcon } from "~/components/icons/BSKYLike";
-import { BSKYReplyIcon } from "~/components/icons/BSKYReply";
-import { BSKYRepostIcon } from "~/components/icons/BSKYRepost";
-import { ExternalIcon } from "~/components/icons/External";
 import { LocaleTimeRange } from "~/components/LocaleTimeRange";
 import { globalSearchSearchParams } from "~/components/layout/global-search-search-params";
 import { navItems } from "~/components/layout/nav-items";
@@ -20,7 +15,6 @@ import { useUser } from "~/features/auth/core/user";
 import { TournamentCard } from "~/features/calendar/components/TournamentCard";
 import { PWAInstallBanner } from "~/features/front-page/components/PWAInstallBanner";
 import { SplatoonRotations } from "~/features/front-page/components/SplatoonRotations";
-import type * as Changelog from "~/features/front-page/core/Changelog.server";
 import { leaderboardsPage } from "~/features/leaderboards/leaderboards-urls";
 import * as Seasons from "~/features/mmr/core/Seasons";
 import { useTranslation } from "~/modules/i18n/useTranslation";
@@ -43,7 +37,6 @@ export const route = defineFileRoute("/", {
 		void queries.showcaseTournaments();
 		void queries.splatoonRotations();
 		void queries.topLeaderboards();
-		void queries.latestChangelog();
 		void queries.ownWeaponPool();
 	},
 });
@@ -61,7 +54,6 @@ export default function FrontPage() {
 			<TournamentShowcase />
 			<ResultHighlights />
 			<DiscoverFeatures />
-			<ChangelogList />
 		</Main>
 	);
 }
@@ -389,109 +381,5 @@ function DiscoverFeatures() {
 			<WelcomeBanner />
 			<PWAInstallBanner />
 		</div>
-	);
-}
-
-function ChangelogList() {
-	const { t } = useTranslation(["front"]);
-	const changelog = createMemo(() => queries.latestChangelog());
-
-	return (
-		<Show when={changelog().length > 0}>
-			<div class="stack md">
-				<Divider smallText class="text-uppercase text-xs font-bold">
-					{t("front:updates.header")}
-				</Divider>
-				<For each={changelog()} keyed={(item) => item.id}>
-					{(item) => (
-						<>
-							<ChangelogItem item={item()} />
-							<br />
-						</>
-					)}
-				</For>
-				<a
-					href="https://bsky.app/hashtag/sendouink?author=sendou.ink"
-					target="_blank"
-					rel="noopener noreferrer"
-					class="stack horizontal sm mx-auto text-xs font-bold"
-				>
-					{t("front:updates.viewPast")}{" "}
-					<ExternalIcon class={styles.externalLinkIcon} />
-				</a>
-			</div>
-		</Show>
-	);
-}
-
-const ADMIN_PFP_URL =
-	"https://cdn.discordapp.com/avatars/79237403620945920/6fc41a44b069a0d2152ac06d1e496c6c.webp?size=80";
-
-function ChangelogItem(props: { item: Changelog.ChangelogItem }) {
-	return (
-		<div class="stack sm horizontal">
-			<Avatar size="sm" url={ADMIN_PFP_URL} />
-			<div class="whitespace-pre-wrap">
-				<div class="font-bold">
-					Sendou{" "}
-					<span class="text-xs text-lighter">
-						{props.item.createdAtRelative}
-					</span>
-				</div>
-				{props.item.text}
-				{props.item.images.length > 0 ? (
-					<div class="mt-4 stack horizontal sm flex-wrap">
-						<For each={props.item.images} keyed={(image) => image.thumb}>
-							{(image) => (
-								<img
-									src={image().thumb}
-									alt=""
-									class={styles.changeLogImg}
-									loading="lazy"
-								/>
-							)}
-						</For>
-					</div>
-				) : null}
-				<div class="mt-4 stack xxl horizontal">
-					<BSKYIconLink
-						count={props.item.stats.replies}
-						postUrl={props.item.postUrl}
-					>
-						<BSKYReplyIcon />
-					</BSKYIconLink>
-					<BSKYIconLink
-						count={props.item.stats.reposts}
-						postUrl={props.item.postUrl}
-					>
-						<BSKYRepostIcon />
-					</BSKYIconLink>
-					<BSKYIconLink
-						count={props.item.stats.likes}
-						postUrl={props.item.postUrl}
-					>
-						<BSKYLikeIcon />
-					</BSKYIconLink>
-				</div>
-			</div>
-		</div>
-	);
-}
-
-function BSKYIconLink(props: {
-	children: JSX.Element;
-	count: number;
-	postUrl: string;
-}) {
-	return (
-		<a
-			href={props.postUrl}
-			target="_blank"
-			rel="noopener noreferrer"
-			class={styles.changeLogIconButton}
-		>
-			{props.children}
-			<span class={props.count === 0 ? "invisible" : ""}>{props.count}</span>
-		</a>
 	);
 }

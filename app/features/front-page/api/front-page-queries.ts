@@ -1,11 +1,8 @@
-import cachified from "@epic-web/cachified";
 import { query } from "@solidjs/router";
 import { respond } from "@solidjs/web";
-import { hoursToMilliseconds } from "date-fns";
 import type { Tables } from "~/db/tables";
 import { getUser } from "~/features/auth/core/user.server";
 import * as calendarQueries from "~/features/calendar/api/calendar-queries";
-import * as Changelog from "~/features/front-page/core/Changelog.server";
 import {
 	cachedFullUserLeaderboard,
 	cachedTeamLeaderboard,
@@ -13,7 +10,6 @@ import {
 import * as MatchProfileRepository from "~/features/match-profile/MatchProfileRepository.server";
 import * as Seasons from "~/features/mmr/core/Seasons";
 import * as SplatoonRotationRepository from "~/features/splatoon-rotations/SplatoonRotationRepository.server";
-import { cache, ttl } from "~/utils/cache.server";
 import { databaseTimestampNow } from "~/utils/dates";
 import type { NoArgsQueryData } from "~/utils/types";
 import { avatarUrl, teamPage, userPage } from "~/utils/urls";
@@ -35,25 +31,6 @@ export const TEAM_COUNT_KEYS = [
 	calendarQueries.calendarWeek.key,
 	showcaseTournaments.key,
 ];
-
-/** The latest sendou.ink updates posted on Bluesky. */
-export const latestChangelog = query(async () => {
-	"use server";
-
-	const items = await cachified({
-		key: "front-changelog",
-		cache,
-		ttl: ttl(hoursToMilliseconds(1)),
-		staleWhileRevalidate: ttl(hoursToMilliseconds(2)),
-		async getFreshValue() {
-			return Changelog.get();
-		},
-	});
-
-	return respond(items, {
-		headers: { "Cache-Control": FRONT_PAGE_CACHE_CONTROL },
-	});
-}, "latestChangelog");
 
 /** The top players and teams of the current (or last) SendouQ season's leaderboards. */
 export const topLeaderboards = query(async () => {
