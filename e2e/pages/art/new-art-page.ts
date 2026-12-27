@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import type { Tables } from "~/db/tables";
 import { artFormSchema } from "~/features/art/art-schemas";
 import { newArtPage } from "~/features/art/art-urls";
@@ -38,6 +38,8 @@ export class NewArtPage {
 		image: string | { name: string; mimeType: string; buffer: Buffer },
 	) {
 		await this.locators.fileInput.setInputFiles(image);
+		// the form holds the image only once the browser has compressed it
+		await expect(this.locators.preview).toBeVisible();
 	}
 
 	/** Adds the user to the users the art is of, the first empty slot taking them. */
