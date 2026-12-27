@@ -20,6 +20,7 @@ import {
 	_action,
 	id,
 	preprocess,
+	revalidateRoot,
 	superRefine,
 	themeInputSchema,
 } from "~/utils/schema";
@@ -37,12 +38,15 @@ export const resetInviteLinkSchema = v.object({
 export const teamProfilePageActionSchema = v.union([
 	v.object({
 		_action: _action("LEAVE_TEAM"),
+		revalidateRoot,
 	}),
 	v.object({
 		_action: _action("MAKE_MAIN_TEAM"),
+		revalidateRoot,
 	}),
 	v.object({
 		_action: _action("DELETE_TEAM"),
+		revalidateRoot,
 	}),
 	v.object({
 		_action: _action("TRANSFER_OWNERSHIP"),

@@ -256,7 +256,10 @@ function LogoHeader() {
 									dialogHeading={t("org:leave.confirm", {
 										organizationName: data.organization.name,
 									})}
-									fields={[["_action", "LEAVE_ORGANIZATION"]]}
+									fields={[
+										["_action", "LEAVE_ORGANIZATION"],
+										["revalidateRoot", "true"],
+									]}
 									submitButtonText={t("org:leave.action")}
 								>
 									<SendouButton
@@ -415,7 +418,10 @@ function AdminControls() {
 			)}
 			<FormWithConfirm
 				dialogHeading={`Delete organization "${data.organization.name}"?`}
-				fields={[["_action", "DELETE_ORGANIZATION"]]}
+				fields={[
+					["_action", "DELETE_ORGANIZATION"],
+					["revalidateRoot", "true"],
+				]}
 			>
 				<SendouButton variant="minimal-destructive">
 					Delete organization

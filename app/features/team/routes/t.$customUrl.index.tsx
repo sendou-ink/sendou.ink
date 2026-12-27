@@ -217,7 +217,7 @@ function TeamActionsMenu({ team }: { team: TeamLoaderData["team"] }) {
 	const submitAction = (
 		actionToSubmit: "LEAVE_TEAM" | "MAKE_MAIN_TEAM" | "DELETE_TEAM",
 	) => {
-		submit(actionToSubmit);
+		submit(actionToSubmit, { revalidateRoot: true });
 		setConfirming(null);
 	};
 
