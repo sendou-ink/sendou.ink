@@ -389,6 +389,37 @@ test("a losing-side pov flips the track position with the sides", () => {
 	});
 });
 
+test("a track count only one read saw is voided, plates stay up once drawn", () => {
+	const built = buildScannerMatches([
+		mapStart(0, { mode: "TC" }),
+		...[88, 88, 88, 88, 86, 84, 82, 78].map((count, i) =>
+			trackObjective(52 + i, {
+				position: 12 + i,
+				score: [count, i === 1 ? 1 : null],
+			}),
+		),
+		scoreboard(120, { mode: "TC", matchScores: [100, 0] }),
+	]);
+	assert.deepEqual(
+		built[0]!.match.objective!.samples.map((sample) => sample.score),
+		[88, 88, 88, 88, 86, 84, 82, 78].map((count) => [count, null]),
+	);
+});
+
+test("a track count first read as the footage ends is kept", () => {
+	const built = buildScannerMatches([
+		mapStart(0, { mode: "TC" }),
+		...[null, null, null, 95, null].map((count, i) =>
+			trackObjective(52 + i, { position: -i, score: [88, count] }),
+		),
+		scoreboard(120, { mode: "TC", matchScores: [100, 0] }),
+	]);
+	assert.deepEqual(
+		built[0]!.match.objective!.samples.map((sample) => sample.score[1]),
+		[null, null, null, 95, null],
+	);
+});
+
 test("casted track swaps flip the position with the sides", () => {
 	const built = buildScannerMatches([
 		minimap(0, { teamColors: [GREEN_INK, PURPLE_INK] }),

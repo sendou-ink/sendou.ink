@@ -16,7 +16,7 @@ import type {
 import { toAbilityWithUnknown } from "../../../scanner-types";
 import * as Decisions from "../../decisions";
 import * as FieldScores from "../../field-scores";
-import { connectedComponents, normalizeMinMax } from "../../filters";
+import { clearComponents, normalizeMinMax } from "../../filters";
 import {
 	type GlyphSet,
 	type RecognizedText,
@@ -551,25 +551,16 @@ export function createDeathDetector(
 	 * 2px above bottom), and an edge blob merged into a glyph corrupts the read.
 	 */
 	function clearBorderBlobs(band: Image, binThreshold: number): void {
-		const { count, labels, stats } = connectedComponents(
-			threshold(band, binThreshold),
-			4,
-		);
-		const touchesBorder = new Uint8Array(count);
-		for (let i = 1; i < count; i++) {
-			const { left, top, width, height } = stats[i]!;
-			touchesBorder[i] =
+		clearComponents(
+			band,
+			binThreshold,
+			({ left, top, width, height }) =>
 				left === 0 ||
 				top === 0 ||
 				left + width === band.cols ||
-				top + height === band.rows
-					? 1
-					: 0;
-		}
-		const out = band.data;
-		for (let i = 0; i < out.length; i++) {
-			if (touchesBorder[labels[i]!]!) out[i] = 0;
-		}
+				top + height === band.rows,
+			4,
+		);
 	}
 
 	/** Splash-tag name read on a band's ink: against the banner color, then refined against the text color estimated from that ink. */

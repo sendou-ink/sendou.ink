@@ -1,0 +1,11 @@
+{
+	"event": "Kill",
+	"data": {
+		"time": 255,
+		"names": [null, "Daddy"]
+	},
+	"options": {
+		"skipFields": ["names.0"],
+		"notes": "Frame shared with objective/tower-control-scene-under-digit-reads-88-as-8. names.0 is Σlil fih followed by a square bracket shape (コ or ⊐), not certain; the read is Elil fih⊃."
+	}
+}

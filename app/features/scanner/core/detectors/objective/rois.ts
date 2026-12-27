@@ -533,6 +533,14 @@ export const TRACK_PLATE_MIN_INK_SHARE = 0.4;
  * the center when a side's record is still ~100.
  */
 export const TRACK_PLATE_CENTER_SLACK = 30;
+/**
+ * A plate hangs at the point its count was pushed to, so 100 - count is its
+ * own track position: within 10 on every fixture (a checkpoint holds the tower
+ * while the count runs on), while a count short of a digit is mostly far off.
+ */
+export const TRACK_PLATE_MAX_COUNT_OFFSET = 15;
+/** Scene reaching into the digit band past its edge; digits are 32px+ tall and clear of both edges. */
+export const TRACK_PLATE_EDGE_BLOB_MAX_HEIGHT = 20;
 
 /**
  * Each team's ink off its own end of the track: the end marker's core (TC

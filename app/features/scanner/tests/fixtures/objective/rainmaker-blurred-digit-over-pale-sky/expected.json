@@ -1,0 +1,13 @@
+{
+	"event": "Objective",
+	"data": {
+		"mode": "RM",
+		"time": 259,
+		"score": [22, null],
+		"control": 0,
+		"position": 73
+	},
+	"options": {
+		"notes": "XHXYlzu4Zt8 VoD, about 1706.5 s. The plate shows 22, motion-blurred: the second '2' merged with the pale backdrop and read only 0.73, under the confidence floor, which left the count unread until the backdrop's bits reaching in over the band's edge were cleared. Purple has no plate yet."
+	}
+}

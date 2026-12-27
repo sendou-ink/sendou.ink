@@ -18,6 +18,7 @@
  *   into, which bounds the assignment. No label is read (localized).
  */
 import * as Decisions from "../../decisions";
+import { clearComponents } from "../../filters";
 import {
 	type GlyphSet,
 	type RecognizedChar,
@@ -66,7 +67,9 @@ import {
 	TRACK_PLATE_DIGIT_MIN_CANDIDATE,
 	TRACK_PLATE_DIGIT_MIN_CONF,
 	TRACK_PLATE_DIGIT_ROI,
+	TRACK_PLATE_EDGE_BLOB_MAX_HEIGHT,
 	TRACK_PLATE_INK_PAD_X,
+	TRACK_PLATE_MAX_COUNT_OFFSET,
 	TRACK_PLATE_MIN_INK_SHARE,
 	TRACK_SQUARE_SIZES,
 	TRACK_SQUARE_SPAN,
@@ -408,20 +411,23 @@ function markerMode(
 				fraction(classes.white, cap),
 		);
 	}
-	// a pedestal is the sharper proof (TC backdrops never scored one), so it wins a tie
-	const mode = Decisions.atLeast(
+	const hasPedestal = Decisions.atLeast(
 		"objective/track:TRACK_MARKER_MIN_SCORE#pedestal",
 		pedestal,
 		TRACK_MARKER_MIN_SCORE,
-	)
-		? "RM"
-		: Decisions.atLeast(
-					"objective/track:TRACK_MARKER_MIN_SCORE#square",
-					square,
-					TRACK_MARKER_MIN_SCORE,
-				)
-			? "TC"
-			: null;
+	);
+	const hasSquare = Decisions.atLeast(
+		"objective/track:TRACK_MARKER_MIN_SCORE#square",
+		square,
+		TRACK_MARKER_MIN_SCORE,
+	);
+	// an ink splash under a white sky passes for a pedestal (0.83), but not beside clear squares
+	const mode =
+		hasPedestal && !(hasSquare && square > pedestal)
+			? "RM"
+			: hasSquare
+				? "TC"
+				: null;
 	return { mode, square, pedestal };
 }
 
@@ -542,6 +548,7 @@ function* readPlates(
 	if (digitSets.length === 0) return { score, runs: [] };
 
 	const band = minChannel(frame, TRACK_PLATE_DIGIT_ROI);
+	clearEdgeBlobs(band);
 	const raws = yield* all(
 		digitSets.map((set) =>
 			recognizeTextSteps(
@@ -602,6 +609,18 @@ function* readPlates(
 	return { score, runs };
 }
 
+/**
+ * Zeroes the scene's short bright bits reaching in over the band's top or
+ * bottom edge: one sharing a digit's columns joins its segment and leaves the
+ * digit unread ("88" over a white beam read 8).
+ */
+function clearEdgeBlobs(band: Image): void {
+	clearComponents(band, TRACK_PLATE_BIN_THRESHOLD, ({ top, height }) => {
+		const onEdge = top === 0 || top + height === band.rows;
+		return onEdge && height < TRACK_PLATE_EDGE_BLOB_MAX_HEIGHT;
+	});
+}
+
 interface PlateDigit {
 	char: string;
 	score: number;
@@ -660,7 +679,8 @@ function digitGap(left: PlateDigit, right: PlateDigit, digitWidth: number) {
 /**
  * A run of digits as one plate's count, or null when it is no count, not on a
  * plate, or holds a digit under the confidence floor: a blurred digit leaves
- * the count unread rather than its neighbors reading as a shorter number.
+ * the count unread rather than its neighbors reading as a shorter number. A
+ * count that does not belong where it hangs on the track is a misread too.
  */
 function plateRun(
 	frame: Image,
@@ -687,14 +707,26 @@ function plateRun(
 		TRACK_PLATE_MIN_INK_SHARE,
 	);
 	if (!onPlate) return null;
+	const side = plateSide(x, ink.hue, teamHues);
+	if (side !== null && !countFitsPosition(value, x, side)) return null;
 	return {
 		value,
 		confidence: Math.min(...group.map((c) => c.score)),
 		digits: group.length,
 		x,
 		hue: ink.hue,
-		side: plateSide(x, ink.hue, teamHues),
+		side,
 	};
+}
+
+function countFitsPosition(count: number, x: number, side: 0 | 1): boolean {
+	const position = ((x - TRACK_CENTER_X) / TRACK_HALF_LENGTH) * MAX_COUNT;
+	const pushed = side === 0 ? position : -position;
+	return Decisions.atMost(
+		"objective/track:TRACK_PLATE_MAX_COUNT_OFFSET",
+		Math.abs(pushed - (MAX_COUNT - count)),
+		TRACK_PLATE_MAX_COUNT_OFFSET,
+	);
 }
 
 /**

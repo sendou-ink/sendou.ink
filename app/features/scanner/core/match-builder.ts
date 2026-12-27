@@ -158,6 +158,13 @@ const MIN_TEAM_HUE_SEPARATION = 30;
  */
 const KILL_ROW_LIFETIME_SECONDS = 5;
 
+/**
+ * A TC/RM plate stays up once its team pushed past the middle, so a lone count
+ * this many later reads never show again was no plate but a streak in the
+ * scene (on the tapes a real plate's last read has at most 2 reads after it).
+ */
+const STRAY_COUNT_MIN_READS_AFTER = 5;
+
 /** Name similarity (1 - edits / length) at which two stack reads show the same row. */
 const KILL_SAME_ROW_MIN_SIMILARITY = 0.7;
 
@@ -1343,7 +1350,9 @@ function buildProgress(
 
 	const clusterHues = seedClusterHues(live);
 	const swapFlags = readSwapFlags(live, clusterHues);
-	const oriented = withMonotonicScores(orientObjectives(live, swapFlags));
+	const oriented = withMonotonicScores(
+		withoutStrayTrackCounts(orientObjectives(live, swapFlags)),
+	);
 
 	const swap = board
 		? board.povIndex !== null
@@ -2218,6 +2227,29 @@ function onLiveClock<T extends { t: number; data: { time: number | null } }>(
 			? [read]
 			: [{ ...read, data: { ...read.data, time } }];
 	});
+}
+
+/** Voids a side's only count of a TC/RM game when the reads after it show no plate (STRAY_COUNT_MIN_READS_AFTER). */
+function withoutStrayTrackCounts(
+	oriented: readonly OrientedObjectiveRead[],
+): OrientedObjectiveRead[] {
+	const isStray = ([0, 1] as const).map((side) => {
+		const counted = oriented.filter((read) => read.score[side] !== null);
+		const only = counted.length === 1 ? counted[0]! : null;
+		return (
+			only !== null &&
+			only.position !== undefined &&
+			oriented.length - 1 - oriented.indexOf(only) >=
+				STRAY_COUNT_MIN_READS_AFTER
+		);
+	});
+	return oriented.map((read) => ({
+		...read,
+		score: [
+			isStray[0] ? null : read.score[0],
+			isStray[1] ? null : read.score[1],
+		],
+	}));
 }
 
 /**

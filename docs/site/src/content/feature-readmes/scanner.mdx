@@ -1298,7 +1298,8 @@ nothing but height are separate templates this way: 'p'/'P', 'c'/'C',
 - **What it replaced**: `names.ts` no longer measures baselines. Gone are the
   underscore, dot, ring, cap line, descender and 'P'/'p' resolvers and the
   raised-mark rule of the stroke merge. What is left there decides shapes at
-  one height ('b'/'h', 'D'/'O', 'r'/'T', 'u'/'Y', 'S'/'B', a blurred '!') and
+  one height ('b'/'h', 'A'/'O', 'D'/'O', 'r'/'T', 'u'/'Y', 'S'/'B', a blurred
+  '!') and
   detached marks a soft capture thins (accents, (han)dakuten: the cell's
   uncovered ink reads most of them, but a minimap name still loses its ぎ
   without the probe), and context ('I'/'l'/'1', 'O'/'0', '-'/'ー', a period
@@ -1568,8 +1569,16 @@ full-width advance, and its plain ink gap to a neighbor sat on the cut, so
 still holds its place, and its run goes unread: a blurred digit used to
 drop out and leave its neighbor as a confident shorter count ("98" read
 `9`). A run with little ink around it (under 0.4 of the pixels beside it,
-plates 0.59+) is a white streak in the scene, not a plate. The checkpoint markers
-tell the modes apart (TC black-framed squares, RM pedestals); when neither
+plates 0.59+) is a white streak in the scene, not a plate. Short bright bits
+of the scene reaching in over the band's edge are cleared first: a white beam
+right under the second digit left "88" reading `8`. A plate also hangs where
+its count was pushed to, so 100 - count is its own track position (within 10
+on every fixture); a count over 15 off is dropped as a misread. The match
+builder voids what still gets through: a side's only count of the game, when
+the reads after it show no plate (`withoutStrayTrackCounts`; a lone `1` made a
+knockout's loser show 99). The checkpoint markers
+tell the modes apart (TC black-framed squares, RM pedestals; the higher score
+when both clear the floor); when neither
 reads, the read's `mode` is null and the match's mode decides. `control` is
 the holder's side (`0 | 1 | null`) on every overlay — in SZ too, where a
 plate fills only while its team holds every zone. Samples add `position`,

@@ -26,6 +26,7 @@ import { closestBy } from "../../text";
 import { sameScoreboardMatch } from "../../timeline/same-scoreboard";
 import {
 	FULL_COUNT_TEAM_SCORE,
+	KO_LOSER_MATCH_SCORE,
 	KO_MATCH_SCORE,
 	MATCH_SCORE_MIN_CONF,
 } from "../scoreboard/banner";
@@ -491,10 +492,10 @@ export function createScoreboardBattleLogReplayDetector(
 					stage: header?.stage ?? null,
 					timestamp: header?.timestamp ?? null,
 					replayCode: code?.code ?? null,
-					matchScores: [
+					matchScores: withKnockoutLoserAtZero([
 						winner.matchScore?.value ?? null,
 						loser.matchScore?.value ?? null,
-					],
+					]),
 					players: [...winner.players, ...loser.players],
 					povIndex,
 				},
@@ -537,4 +538,14 @@ export function createScoreboardBattleLogReplayDetector(
 			runSync(parseSteps(frame, t, gateResult, false)),
 		parseSteps,
 	};
+}
+
+/** A 100 only comes from a knockout, whose loser has 0: any other number read beside it is a misread. */
+function withKnockoutLoserAtZero(
+	scores: [number | null, number | null],
+): [number | null, number | null] {
+	if (!scores.includes(KO_MATCH_SCORE)) return scores;
+	return scores.map((score) =>
+		score === null || score === KO_MATCH_SCORE ? score : KO_LOSER_MATCH_SCORE,
+	) as [number | null, number | null];
 }

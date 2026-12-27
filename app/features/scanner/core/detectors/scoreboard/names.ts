@@ -6,7 +6,7 @@ import {
 	type RecognizedText,
 	recognizeTextSteps,
 } from "../../glyphs";
-import type { Image } from "../../image";
+import { type Image, maxBrightness } from "../../image";
 import type { MatchSteps } from "../../match-steps";
 
 export interface ParsedName {
@@ -199,18 +199,6 @@ function resolveBhByBowlFloor(
 	};
 	if (!raw.chars.some(contested)) return raw;
 
-	const { cols, data } = gray;
-	const bandMean = (x0: number, x1: number, y0: number, y1: number) => {
-		let sum = 0;
-		let total = 0;
-		for (let y = y0; y < y1; y++) {
-			for (let x = x0; x < x1; x++) {
-				sum += data[y * cols + x]!;
-				total++;
-			}
-		}
-		return total > 0 ? sum / total : 0;
-	};
 	const chars = raw.chars.map((c) => {
 		if (!contested(c)) return c;
 		const w = c.x1 - c.x0;
@@ -218,12 +206,14 @@ function resolveBhByBowlFloor(
 		const cx0 = c.x0 + Math.round(w * 0.3);
 		const cx1 = c.x1 - Math.round(w * 0.3);
 		const floor = bandMean(
+			gray,
 			cx0,
 			cx1,
 			c.y1 - Math.max(2, Math.round(h * 0.18)),
 			c.y1,
 		);
 		const mid = bandMean(
+			gray,
 			cx0,
 			cx1,
 			c.y0 + Math.round(h * 0.45),
@@ -239,6 +229,85 @@ function resolveBhByBowlFloor(
 				? "b"
 				: "h",
 		};
+	});
+	return { ...raw, text: retext(raw.text, chars), chars };
+}
+
+function bandMean(
+	gray: Image,
+	x0: number,
+	x1: number,
+	y0: number,
+	y1: number,
+): number {
+	let sum = 0;
+	let total = 0;
+	for (let y = y0; y < y1; y++) {
+		for (let x = x0; x < x1; x++) {
+			sum += gray.data[y * gray.cols + x]!;
+			total++;
+		}
+	}
+	return total > 0 ? sum / total : 0;
+}
+
+/**
+ * BlitzMain's 'A' is an arch with a crossbar, which a soft capture ranks level
+ * with an 'O' (quick log "Anton.exe" read "Onton.exe" by 0.001). An 'O' is
+ * closed at the baseline where an 'A' stands open between its legs: measured
+ * across fixtures at 14-85px, the middle of the bottom rows is 0.84+ of the
+ * glyph's brightest pixel in an 'O' or '0' and 0.52 and under in an 'A'. Only
+ * near-ties are re-decided.
+ */
+const AO_SCORE_MARGIN = 0.05;
+const A_MAX_BOTTOM_LEVEL = 0.7;
+const A_BOTTOM_FRACTION = 0.15;
+
+function resolveAoByOpenBottom(
+	raw: RecognizedText,
+	gray: Image,
+): RecognizedText {
+	const twinOf = (c: RecognizedChar) =>
+		ROUND_CHARS.has(c.char)
+			? c.candidates?.find(
+					(k) =>
+						k.char === "A" &&
+						Decisions.atMost(
+							"scoreboard/names:AO_SCORE_MARGIN",
+							c.score - k.score,
+							AO_SCORE_MARGIN,
+						),
+				)
+			: undefined;
+	if (!raw.chars.some(twinOf)) return raw;
+
+	const chars = raw.chars.map((c) => {
+		const twin = twinOf(c);
+		if (!twin) return c;
+		const inset = Math.round((c.x1 - c.x0) * 0.35);
+		const bottomRows = Math.max(
+			2,
+			Math.round((c.y1 - c.y0) * A_BOTTOM_FRACTION),
+		);
+		const bottom = bandMean(
+			gray,
+			c.x0 + inset,
+			c.x1 - inset,
+			c.y1 - bottomRows,
+			c.y1,
+		);
+		const brightest = maxBrightness(gray, {
+			x: c.x0,
+			y: c.y0,
+			w: c.x1 - c.x0,
+			h: c.y1 - c.y0,
+		});
+		const isOpen = Decisions.below(
+			"scoreboard/names:A_MAX_BOTTOM_LEVEL",
+			bottom / Math.max(1, brightest),
+			A_MAX_BOTTOM_LEVEL,
+		);
+		return isOpen ? { ...c, char: twin.char, score: twin.score } : c;
 	});
 	return { ...raw, text: retext(raw.text, chars), chars };
 }
@@ -972,7 +1041,10 @@ export function* parseNameSteps(
 				resolveStemTwins(
 					resolveSbByLeftStem(
 						resolveDoByCorners(
-							resolveDotBetweenLatin(resolveExclamationByNotch(raw, gray)),
+							resolveAoByOpenBottom(
+								resolveDotBetweenLatin(resolveExclamationByNotch(raw, gray)),
+								gray,
+							),
 							gray,
 						),
 						gray,
