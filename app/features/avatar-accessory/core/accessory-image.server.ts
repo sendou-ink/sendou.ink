@@ -5,6 +5,7 @@ import {
 	downloadFromS3,
 	uploadImmutableToS3,
 } from "~/features/img-upload/s3.server";
+import { fetchWithTimeout } from "~/utils/fetch";
 import { shortNanoid } from "~/utils/id";
 import { invariant } from "~/utils/invariant";
 import { avatarAccessoryImageUrl, smallImageFileName } from "~/utils/urls";
@@ -109,7 +110,7 @@ function pngDataUrl(accessory: AvatarAccessory.AvatarAccessoryId) {
 }
 
 async function fetchAsPngDataUrl(url: string) {
-	const response = await fetch(url);
+	const response = await fetchWithTimeout(url);
 	if (!response.ok) {
 		throw new Error(`Fetching ${url} failed with ${response.status}`);
 	}

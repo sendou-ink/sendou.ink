@@ -56,7 +56,7 @@ async function syncTournamentVods() {
 				await TournamentMatchVodRepository.markVodSyncCompleted(tournament.id);
 			}
 		} catch (e) {
-			logger.warn(`Failed to sync VODs for tournament ${tournament.id}: ${e}`);
+			logger.warn(`Failed to sync VODs for tournament ${tournament.id}`, e);
 		}
 	}
 }
@@ -175,7 +175,7 @@ async function fetchArchivedStreams(streamAccounts: StreamAccount[]) {
 				await fetchAccountArchivedStreams(streamAccount, twitchUserByLogin),
 			);
 		} catch (e) {
-			logger.warn(`Failed to fetch VODs for ${streamAccount.account}: ${e}`);
+			logger.warn(`Failed to fetch VODs for ${streamAccount.account}`, e);
 			hadApiError = true;
 		}
 	}

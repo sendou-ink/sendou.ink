@@ -11,7 +11,7 @@
 	padding: 0;
 	border: none;
 	background: none;
-	color: var(--color-warning);
+	color: var(--color-fg-warning);
 	cursor: pointer;
 	vertical-align: middle;
 }

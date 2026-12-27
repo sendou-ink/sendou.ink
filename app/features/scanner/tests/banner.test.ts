@@ -39,18 +39,25 @@ test("a knockout reports the full count over anything read off the burst", () =>
 	);
 });
 
-test("a knockout's loser is the side that read", () => {
+test("a knockout's loser has 0, read or not", () => {
+	for (const [left, right] of [
+		[read(null), read(0)],
+		[read(0), read(null)],
+		[read(null), read(null)],
+		[read(null), read(99)],
+		[read(7), read(47)],
+	] as const) {
+		assert.deepEqual(
+			resolveMatchScores({ left, right, knockout: true }),
+			[100, 0],
+		);
+	}
+});
+
+test("a 100 without a knockout is a misread and reports nothing", () => {
 	assert.deepEqual(
-		resolveMatchScores({ left: read(null), right: read(0), knockout: true }),
-		[100, 0],
-	);
-	assert.deepEqual(
-		resolveMatchScores({ left: read(0), right: read(null), knockout: true }),
-		[100, 0],
-	);
-	assert.deepEqual(
-		resolveMatchScores({ left: read(null), right: read(null), knockout: true }),
-		[100, null],
+		resolveMatchScores({ left: read(100), right: read(99), knockout: false }),
+		[null, null],
 	);
 });
 

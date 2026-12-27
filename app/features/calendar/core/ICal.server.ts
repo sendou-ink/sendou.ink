@@ -48,7 +48,7 @@ export function feed({
 	});
 
 	if (error || !value) {
-		logger.error(`Error constructing ical feed: ${error ?? "no value"}`);
+		logger.error("Error constructing ical feed", error ?? "no value");
 		return null;
 	}
 

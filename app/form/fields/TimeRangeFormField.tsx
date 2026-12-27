@@ -88,7 +88,6 @@ export function TimeRangeFormField(props: TimeRangeFormFieldProps) {
 						onBlur={() => props.onBlur?.()}
 						disabled={props.disabled}
 						aria-invalid={ariaInvalid()}
-						class="size-extra-small"
 					/>
 				</FormFieldWrapper>
 				<FormFieldWrapper id={endId} label={translatedEndLabel()}>
@@ -101,7 +100,6 @@ export function TimeRangeFormField(props: TimeRangeFormFieldProps) {
 						onBlur={() => props.onBlur?.()}
 						disabled={props.disabled}
 						aria-invalid={ariaInvalid()}
-						class="size-extra-small"
 					/>
 				</FormFieldWrapper>
 			</div>

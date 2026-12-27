@@ -644,7 +644,8 @@ function requireValidBadgeReceivers({
 
 	if (error) {
 		logger.warn(
-			`validateBadgeOwners: Invalid badge receivers for tournament ${tournament.ctx.id}: ${error}`,
+			`validateBadgeOwners: Invalid badge receivers for tournament ${tournament.ctx.id}`,
+			error,
 		);
 		return false;
 	}
@@ -670,7 +671,8 @@ function requireValidTrophyReceiver({
 	});
 	if (error) {
 		logger.warn(
-			`validateTrophyReceiver: Invalid trophy receiver for tournament ${tournament.ctx.id}: ${error}`,
+			`validateTrophyReceiver: Invalid trophy receiver for tournament ${tournament.ctx.id}`,
+			error,
 		);
 		return false;
 	}

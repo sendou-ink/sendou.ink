@@ -51,6 +51,21 @@ const UNINDEXED_FOREIGN_KEYS: Record<string, string> = {
 		"skip-scan of the primary key, its leading canonicalWeaponSplId has only ~150 values",
 };
 
+/** Foreign keys without an `on delete`, so deleting the row they point to fails. Only ever remove from this. */
+const FOREIGN_KEYS_WITHOUT_ON_DELETE = [
+	"GroupMatch.cancelAcceptedByUserId",
+	"GroupMatch.cancelRequestedByUserId",
+	"GroupMatch.confirmedByUserId",
+	"GroupMatchMap.reportedByUserId",
+	"ScrimMap.reportedByUserId",
+	"TournamentAuditLog.actorUserId",
+	"TournamentAuditLog.subjectUserId",
+	"TournamentAuditLog.tournamentTeamHistoryId",
+	"TournamentMatchVod.matchId",
+	"TournamentMatchVod.userId",
+	"TournamentTeam.tournamentTeamHistoryId",
+];
+
 describe("database schema", () => {
 	test("every generated integer primary key uses AUTOINCREMENT so ids of deleted rows are never reused", async () => {
 		const offenders: string[] = [];
@@ -152,6 +167,18 @@ describe("database schema", () => {
 		}
 
 		expect(stale).toEqual([]);
+	});
+
+	test("every foreign key says what deleting its target does (`restrict` when it should fail)", async () => {
+		const withoutOnDelete = (await tables()).flatMap((table) =>
+			table.foreignKeys
+				.filter((fk) => fk.on_delete === "NO ACTION")
+				.map((fk) => `${table.name}.${fk.from}`),
+		);
+
+		expect(withoutOnDelete.sort((a, b) => a.localeCompare(b))).toEqual(
+			FOREIGN_KEYS_WITHOUT_ON_DELETE,
+		);
 	});
 
 	test("no foreign key sets a NOT NULL column to null on delete", async () => {

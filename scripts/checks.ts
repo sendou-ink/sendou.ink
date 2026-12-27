@@ -34,12 +34,14 @@ const CHECKS: Check[] = [
 	{ name: "knip", command: "pnpm run knip" },
 	{ name: "biome plugins", command: "node scripts/check-biome-plugins.ts" },
 	{
-		name: "translations & css vars",
+		name: "translations & css",
 		command: [
 			"pnpm run check-plural-collapse",
 			"pnpm run check-translation-sync",
 			"pnpm run check-unused-translations",
 			"pnpm run check-css-vars",
+			"pnpm run check-css-rules",
+			"pnpm run check-global-classes",
 		].join(" && "),
 	},
 ];
@@ -47,6 +49,12 @@ const CHECKS: Check[] = [
 const BROWSER_TESTS: Check = {
 	name: "browser tests",
 	command: "pnpm run test:browser",
+};
+
+/** Type checks the whole app a second time, too much next to the type check itself. */
+const FALSY_ZERO_IDS: Check = {
+	name: "falsy zero ids",
+	command: "pnpm run check-falsy-zero-ids",
 };
 
 const DOCS_SITE: Check = {
@@ -67,7 +75,7 @@ const MODES: Record<
 	push: {
 		steps: [],
 		hasTypecheck: false,
-		checks: [BROWSER_TESTS, DOCS_SITE],
+		checks: [BROWSER_TESTS, DOCS_SITE, FALSY_ZERO_IDS],
 	},
 	all: {
 		steps: WRITING_STEPS,
@@ -77,6 +85,7 @@ const MODES: Record<
 			{ name: "unit & browser tests", command: "pnpm run test:unit:browser" },
 			...CHECKS,
 			DOCS_SITE,
+			FALSY_ZERO_IDS,
 		],
 	},
 };

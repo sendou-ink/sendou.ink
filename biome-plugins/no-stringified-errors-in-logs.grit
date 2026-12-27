@@ -1,0 +1,12 @@
+language js
+
+// An error in a template literal is logged as its message only: the stack trace and the cause,
+// what tells where it came from, are lost.
+`logger.$level($...)` as $call where {
+	$level <: or {
+		`error`,
+		`warn`
+	},
+	$call <: r"[\s\S]*\$\{(?:e|err|error)(?:\s*\?\?[^}]*|\??\.message)?\}[\s\S]*",
+	register_diagnostic(span=$call, message="Pass the error as an argument of its own (`logger.error(\"Failed to x\", error)`): interpolated into the message it loses its stack trace.", severity="error")
+}

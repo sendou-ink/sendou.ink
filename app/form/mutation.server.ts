@@ -17,6 +17,26 @@ type FieldErrors = Record<string, string>;
 /** What `SendouForm` reads of a form mutation's answer: without field errors (or an error toast) the submit succeeded. */
 export type FormMutationAnswer = { fieldErrors?: FieldErrors } | undefined;
 
+/** Compile error for a `fieldErrors` key that is no field of the schema, its message would show nowhere. */
+type WithKnownFields<TResult, TSchema extends AnySchema> = TResult extends {
+	fieldErrors: infer TErrors;
+}
+	? string extends keyof TErrors
+		? TResult
+		: TResult & {
+				fieldErrors: Record<
+					Exclude<keyof TErrors, FieldPath<v.InferOutput<TSchema>>>,
+					never
+				>;
+			}
+	: TResult;
+
+type FieldPath<TValues> =
+	| KeyOfEach<TValues>
+	| `${KeyOfEach<TValues>}[${string}`;
+
+type KeyOfEach<T> = T extends unknown ? keyof T & string : never;
+
 interface MutationContext {
 	user: AuthenticatedUser;
 }
@@ -88,7 +108,7 @@ export function defineFormMutation<TSchema extends AnySchema, TResult>(
 	handler: (
 		values: v.InferOutput<TSchema>,
 		context: MutationContext,
-	) => Promise<TResult>,
+	) => Promise<TResult> & Promise<WithKnownFields<TResult, TSchema>>,
 ) {
 	const mutation = async (
 		values: MutationInput<TSchema>,
@@ -110,8 +130,8 @@ export function defineFormMutation<TSchema extends AnySchema, TResult>(
  * The field errors a form mutation answers with. The page stays as it was, unless an error tells that it is out of
  * date (an option gone meanwhile): `revalidate` names the queries to refresh then.
  */
-export function fieldErrors(
-	errors: FieldErrors,
+export function fieldErrors<TErrors extends FieldErrors>(
+	errors: TErrors,
 	{ revalidate = [] }: { revalidate?: string[] } = {},
 ) {
 	return respond({ fieldErrors: errors }, { revalidate });

@@ -39,7 +39,7 @@ async function refreshTournamentVods() {
 		try {
 			videos = await getVideosByIds(batch);
 		} catch (e) {
-			logger.warn(`Stopped checking Twitch VoDs: ${e}`);
+			logger.warn("Stopped checking Twitch VoDs", e);
 			break;
 		}
 

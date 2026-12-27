@@ -1,0 +1,25 @@
+language js
+
+// `toLocaleString()` and friends follow the browser's language (the server's while rendering
+// there, a hydration mismatch) and not the language, clock and time zone the user has picked.
+or {
+	`$value.$method($...)` as $call where {
+		$method <: or {
+			`toLocaleString`,
+			`toLocaleDateString`,
+			`toLocaleTimeString`
+		},
+		register_diagnostic(span=$call, message="Do not format with `toLocale*String`, it ignores the user's language selection and differs between server and browser. Dates: `<LocaleTime />`, `<LocaleTimeRange />` or `useDateTimeFormat`. Numbers: `new Intl.NumberFormat(i18n.language)`.", severity="error")
+	},
+	JsxAttribute() as $attribute where {
+		$attribute <: r"date=\{new Date\((?:[\s\S]*\.)?(?:\w*D|d)ate[!?]*\)\}",
+		register_diagnostic(span=$attribute, message="A calendar date (`2026-12-27`) made into a `Date` shows a day early west of UTC. Give the string itself: `<LocaleTime date={article.date} />`. Has to be the string, a number is read as a database timestamp (seconds).", severity="error")
+	},
+	`new Intl.$format($...)` as $formatter where {
+		$format <: or {
+			`DateTimeFormat`,
+			`RelativeTimeFormat`
+		},
+		register_diagnostic(span=$formatter, message="Do not build date formatters in a component: they ignore the user's time zone and clock preference and differ between server and browser. Use `<LocaleTime />`, `<LocaleTimeRange />` or a hook of `app/hooks/intl`. If the text is not for the page (link previews, exports), suppress with `// biome-ignore lint/plugin: <reason>`.", severity="error")
+	}
+}

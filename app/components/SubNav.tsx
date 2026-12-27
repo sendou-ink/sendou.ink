@@ -33,6 +33,7 @@ type SubNavLinkProps = Omit<
 	children: JSX.Element;
 	class?: string;
 	secondary?: boolean;
+	/** Switches the view of the same page, so it keeps the scroll position too. */
 	controlled?: boolean;
 	active?: boolean;
 	/** `"none"` opts the link out of preloading, other values are the default behavior. */
@@ -69,7 +70,7 @@ export function SubNavLink(props: SubNavLinkProps) {
 			href={href()}
 			aria-current={isRouteActive() ? "true" : undefined}
 			preload={props.prefetch === "none" ? "false" : undefined}
-			noscroll={props.preventScrollReset ? "" : undefined}
+			noscroll={(props.preventScrollReset ?? props.controlled) ? "" : undefined}
 			{...rest}
 		>
 			<div

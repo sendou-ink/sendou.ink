@@ -42,7 +42,7 @@ export function actorIdOrNullSafe(): number | null {
 	return userAsyncLocalStorage.getStore()?.user?.id ?? null;
 }
 
-export async function isImpersonating(request: Request) {
+export async function isImpersonating(request: Pick<Request, "headers">) {
 	const session = await authSessionStorage.getSession(
 		request.headers.get("Cookie"),
 	);

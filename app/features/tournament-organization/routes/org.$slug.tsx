@@ -686,7 +686,7 @@ function SeriesHeader(props: { series: OrganizationSeriesData }) {
 					</div>
 					<Show when={props.series.established}>
 						{(established) => (
-							<div class="text-lighter text-italic text-xs">
+							<div class="text-lighter text-xs">
 								{t("org:events.established.short")}{" "}
 								<LocaleTime
 									date={established()}

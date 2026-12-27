@@ -102,6 +102,7 @@ function RelativeStartTime(props: { startedAt: Date }) {
 		Math.floor((props.startedAt.getTime() - now().getTime()) / 1000 / 60),
 	);
 	const formatted = () => {
+		// biome-ignore lint/plugin: relative time in the site language, only rendered in the browser
 		const formatter = new Intl.RelativeTimeFormat(i18n.language, {
 			style: "short",
 		});

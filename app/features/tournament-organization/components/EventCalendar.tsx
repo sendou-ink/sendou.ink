@@ -1,8 +1,8 @@
 import { For } from "solid-js";
 import { LinkButton } from "~/components/elements/Button";
 import { LocaleTime } from "~/components/LocaleTime";
+import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useHydrated } from "~/hooks/useHydrated";
-import { useTranslation } from "~/modules/i18n/useTranslation";
 import { databaseTimestampToDate, nullPaddedDatesOfMonth } from "~/utils/dates";
 import { smallImageUrl } from "~/utils/urls";
 import type { OrganizationEventsData } from "../api/organization-queries";
@@ -21,15 +21,10 @@ export function EventCalendar(props: EventCalendarProps) {
 	const dates = () =>
 		nullPaddedDatesOfMonth({ month: props.month, year: props.year });
 	const isHydrated = useHydrated();
-	const { i18n } = useTranslation();
-
-	const dayHeaders = () =>
-		Array.from({ length: 7 }, (_, i) => {
-			const date = new Date(2024, 0, 1 + i);
-			return new Intl.DateTimeFormat(i18n.language, {
-				weekday: "short",
-			}).format(date);
-		});
+	const { formatter: weekdayFormatter } = useDateTimeFormat({
+		weekday: "short",
+		timeZone: "UTC",
+	});
 
 	const daysEvents = (date: Date | null) =>
 		props.events.filter((event) => {
@@ -42,6 +37,11 @@ export function EventCalendar(props: EventCalendarProps) {
 			);
 		});
 
+	const weekDates = Array.from(
+		{ length: 7 },
+		(_, i) => new Date(Date.UTC(2024, 0, 1 + i)),
+	);
+
 	return (
 		<div class={styles.calendarContainer}>
 			<MonthSelector
@@ -50,8 +50,12 @@ export function EventCalendar(props: EventCalendarProps) {
 				year={props.year}
 			/>
 			<div class={styles.calendar}>
-				<For each={dayHeaders()}>
-					{(day) => <div class={styles.calendarDayHeader}>{day}</div>}
+				<For each={weekDates}>
+					{(date) => (
+						<div class={styles.calendarDayHeader}>
+							{weekdayFormatter().format(date)}
+						</div>
+					)}
 				</For>
 				<For each={dates()} keyed={false}>
 					{(date) => (

@@ -107,7 +107,6 @@ export default function EventsPage() {
 									secondary
 									controlled
 									active={filter() === value}
-									preventScrollReset
 								>
 									{viewLabels()[value]}
 								</SubNavLink>

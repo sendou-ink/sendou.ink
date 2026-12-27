@@ -53,4 +53,17 @@ describe("translations", () => {
 			expect(mismatches).toEqual([]);
 		},
 	);
+
+	test("form errors interpolate nothing, they are shown without variables", () => {
+		const interpolating = Object.entries(
+			readNamespace(DEFAULT_LANGUAGE, "forms.json")!,
+		)
+			.filter(
+				([key, value]) =>
+					key.startsWith("errors.") && interpolatedVariables(value).length > 0,
+			)
+			.map(([key]) => key);
+
+		expect(interpolating).toEqual([]);
+	});
 });

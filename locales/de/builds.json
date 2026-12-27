@@ -3,5 +3,12 @@
 	"forms.gear.HEAD": "Ausrüstung (Kopf)",
 	"forms.gear.CLOTHES": "Ausrüstung (Kleidung)",
 	"forms.gear.SHOES": "Ausrüstung (Schuhe)",
-	"deleteConfirm": "Ausrüstung '{{title}}' löschen?"
+	"deleteConfirm": "Ausrüstung '{{title}}' löschen?",
+	"stats.all": "Alle",
+	"stats.public": "Öffentlich",
+	"stats.private": "Privat",
+	"filters.has": "Hat",
+	"filters.does.not.have": "Hat nicht",
+	"filters.atLeast": "Zumindest",
+	"filters.mode": "Modus"
 }

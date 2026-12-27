@@ -76,10 +76,6 @@
 		text-decoration: line-through;
 	}
 
-	.color-success {
-		color: var(--color-success);
-	}
-
 	.bg {
 		background-color: var(--color-bg);
 	}

@@ -2607,7 +2607,7 @@ describe("SendouForm", () => {
 				}),
 				range: dualSelectInError(),
 				mapPool: mapPoolOptional({ label: "labels.mapPool" }),
-				logo: image({ label: "labels.logo" }),
+				logo: image({ label: "labels.logo", autoValidate: false }),
 				team: teamSearchOptional({ label: "labels.regTeam" }),
 				tournament: tournamentSearchOptional({
 					label: "labels.regImportSourceTournament",

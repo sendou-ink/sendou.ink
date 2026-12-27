@@ -136,6 +136,17 @@
 				"useThrowOnlyError": "error",
 				"noNamespace": "error",
 				"noDefaultExport": "error",
+				"noRestrictedImports": {
+					"level": "error",
+					"options": {
+						"paths": {
+							"markdown-to-jsx/react": {
+								"allowImportNames": ["MarkdownToJSX"],
+								"message": "Render markdown with <Markdown> (~/components/Markdown), it handles malformed input."
+							}
+						}
+					}
+				},
 				"useFilenamingConvention": {
 					"level": "error",
 					"options": {
@@ -255,6 +266,7 @@
 			"linter": {
 				"rules": {
 					"suspicious": {
+						"noPlaywrightForceOption": "error",
 						"noPlaywrightPagePause": "error",
 						"noPlaywrightWaitForTimeout": "error",
 						"noPlaywrightWaitForNavigation": "error",
@@ -330,6 +342,9 @@
 			"includes": ["**/*.test.ts", "**/*.test.tsx"],
 			"linter": {
 				"rules": {
+					"suspicious": {
+						"noFocusedTests": "error"
+					},
 					"style": {
 						"useConsistentTestIt": {
 							"level": "error",
@@ -388,6 +403,34 @@
 				"!**/*.test.tsx"
 			],
 			"plugins": ["./biome-plugins/no-raw-web-storage.grit"]
+		},
+		{
+			"includes": ["app/**/*.tsx", "!**/*.test.tsx"],
+			"plugins": ["./biome-plugins/no-raw-date-formatting.grit"]
+		},
+		{
+			"includes": [
+				"app/**/*.server.ts",
+				"app/features/*/api/**",
+				"app/routines/**",
+				"!**/*.test.ts"
+			],
+			"plugins": [
+				"./biome-plugins/no-fetch-without-timeout.grit",
+				"./biome-plugins/no-raw-like.grit"
+			]
+		},
+		{
+			"includes": ["app/**"],
+			"plugins": [
+				"./biome-plugins/no-stringified-errors-in-logs.grit",
+				"./biome-plugins/no-localized-slugs.grit",
+				"./biome-plugins/no-array-truthiness.grit"
+			]
+		},
+		{
+			"includes": ["e2e/**"],
+			"plugins": ["./biome-plugins/no-unasserted-locator-state.grit"]
 		},
 		{
 			"includes": ["app/**", "!app/form/parse.server.ts"],

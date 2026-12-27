@@ -26,6 +26,12 @@ class ToastQueue {
 	private readonly listeners = new Set<() => void>();
 	private counter = 0;
 
+	/** An error stays until closed, anything else needs a `timeout` or it piles up on the screen. */
+	add(
+		content: SendouToast & { variant: "error" },
+		options?: { timeout?: number },
+	): string;
+	add(content: SendouToast, options: { timeout: number }): string;
 	add(content: SendouToast, options?: { timeout?: number }) {
 		const key = `toast-${++this.counter}`;
 		this.update(() => {
@@ -63,12 +69,12 @@ export const toastQueue = new ToastQueue();
 
 /** Shows a toast the server sent, an error one until it is closed. */
 export function showServerToast(toast: ServerToast) {
-	toastQueue.add(
-		toast,
-		toast.variant === "success"
-			? { timeout: SUCCESS_TOAST_DURATION_MS }
-			: undefined,
-	);
+	if (toast.variant === "error") {
+		toastQueue.add({ ...toast, variant: "error" });
+		return;
+	}
+
+	toastQueue.add(toast, { timeout: SUCCESS_TOAST_DURATION_MS });
 }
 
 const ALERT_VARIATION: Record<SendouToast["variant"], AlertVariation> = {

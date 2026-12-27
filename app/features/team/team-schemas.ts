@@ -83,8 +83,12 @@ export const editTeamFormSchema = v.object({
 		label: "labels.bio",
 		maxLength: TEAM.BIO_MAX_LENGTH,
 	}),
-	logo: image({ label: "labels.logo" }),
-	banner: image({ label: "labels.banner", dimensions: "thick-banner" }),
+	logo: image({ label: "labels.logo", autoValidate: false }),
+	banner: image({
+		label: "labels.banner",
+		dimensions: "thick-banner",
+		autoValidate: false,
+	}),
 });
 
 export const updateTeamCustomThemeSchema = v.object({

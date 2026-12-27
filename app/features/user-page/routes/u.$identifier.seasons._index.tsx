@@ -173,12 +173,11 @@ function DayHeader(props: { summary: SeasonResultsDay["summary"] }) {
 	return (
 		<div class={styles.dayHeader}>
 			<LocaleTime
-				date={new Date(props.summary.date)}
+				date={props.summary.date}
 				options={{
 					weekday: "long",
 					month: "short",
 					day: "numeric",
-					timeZone: "UTC",
 				}}
 				class="text-sm font-semi-bold"
 			/>

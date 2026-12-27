@@ -156,7 +156,7 @@
 .tabAlert {
 	margin-inline-start: var(--s-1);
 	margin-inline-end: 0 !important;
-	color: var(--color-warning);
+	color: var(--color-fg-warning);
 }
 
 /* only from 600px up, on phones the header slides away and would leave a gap */

@@ -1,0 +1,17 @@
+language js
+
+// Every array is truthy, an empty one too.
+$condition where {
+	$condition <: `$_.$method($...)`,
+	$method <: or {
+		`filter`,
+		`map`,
+		`flatMap`
+	},
+	$condition <: or {
+		within JsConditionalExpression(test=$condition),
+		within JsIfStatement(test=$condition),
+		within `!$condition`
+	},
+	register_diagnostic(span=$condition, message="An array is always truthy, even an empty one. Use `.some(...)` or check its `.length`.", severity="error")
+}

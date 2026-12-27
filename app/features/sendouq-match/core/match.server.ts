@@ -108,7 +108,8 @@ async function applyDefaultWeights(
 		defaultWeights = await getDefaultMapWeights();
 	} catch (err) {
 		logger.error(
-			`[calculateMapWeights] Failed to get default map weights: ${err}`,
+			"[calculateMapWeights] Failed to get default map weights",
+			err,
 		);
 		defaultWeights = new Map();
 	}

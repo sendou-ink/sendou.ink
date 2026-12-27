@@ -30,7 +30,7 @@ const TRANSLATORS: Array<{
 	language: LanguageCode;
 }> = [
 	{
-		translators: ["NoAim™bUrn", "Alice", "jgiefer"],
+		translators: ["NoAim™bUrn", "Alice", "jgiefer", "En4"],
 		language: "de",
 	},
 	{

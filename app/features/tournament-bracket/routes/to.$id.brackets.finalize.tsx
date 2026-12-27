@@ -295,7 +295,7 @@ function NewBadgeReceiversSelector(props: {
 					return (
 						<div class="stack md">
 							<h2 class="stack sm horizontal items-center text-sm">
-								<div class="finalize__badge-container">
+								<div>
 									<Badge badge={badge()} size={32} isAnimated />
 								</div>{" "}
 								{badge().displayName}

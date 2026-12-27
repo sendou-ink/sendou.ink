@@ -26,7 +26,7 @@ describe("ReplayCodes.isViewable", () => {
 		},
 		{
 			why: "uploaded before the current patch came out",
-			uploaded: "2026-11-17T12:00:00Z",
+			uploaded: "2026-11-16T12:00:00Z",
 			now: "2026-11-19T12:00:00Z",
 			expected: false,
 		},

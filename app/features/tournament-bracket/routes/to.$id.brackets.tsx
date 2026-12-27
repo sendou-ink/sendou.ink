@@ -546,7 +546,7 @@ function MapPreparer(props: { bracket: BracketType; bracketIdx: number }) {
 			<div class="stack sm horizontal items-center">
 				{hasPreparedMaps() ? (
 					<Check
-						class="color-success w-6"
+						class="text-success w-6"
 						data-testid="prepared-maps-check-icon"
 					/>
 				) : null}

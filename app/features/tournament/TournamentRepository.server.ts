@@ -40,6 +40,7 @@ import {
 	isLiveStreamOf,
 	jsonArrayFrom,
 	jsonObjectFrom,
+	startsWithIgnoringCase,
 	submittedImageUrl,
 	tournamentActiveTeamCount,
 	tournamentHasStarted,
@@ -761,7 +762,9 @@ export async function findLatestFinalizedLeagueParticipants(args: {
 	const league = await tournamentWithEventQuery()
 		.select(["Tournament.id", "Tournament.settings", "CalendarEvent.name"])
 		.where("CalendarEvent.organizationId", "=", args.organizationId)
-		.where("CalendarEvent.name", "like", `${args.namePrefix}%`)
+		.where((eb) =>
+			startsWithIgnoringCase(eb.ref("CalendarEvent.name"), args.namePrefix),
+		)
 		.where("Tournament.isFinalized", "=", 1)
 		.where(settingsFlag("isLeague"), "=", 1)
 		.orderBy("CalendarEventDate.startsAt", "desc")

@@ -16,7 +16,7 @@
 }
 
 .slotIcon {
-	color: var(--color-success);
+	color: var(--color-fg-success);
 	width: 16px;
 	height: 16px;
 }
@@ -73,7 +73,7 @@
 .mapButtonIcon {
 	position: absolute;
 	top: 2px;
-	color: var(--color-success);
+	color: var(--color-fg-success);
 	width: 48px;
 	height: 48px;
 	cursor: pointer;

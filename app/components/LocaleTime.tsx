@@ -2,8 +2,8 @@ import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { databaseTimestampToDate } from "~/utils/dates";
 
 interface LocaleTimeProps {
-	/** `Date` or database timestamp */
-	date: Date | number;
+	/** `Date`, database timestamp or a calendar date without a time (`2026-12-27`), the same day everywhere */
+	date: Date | number | string;
 	options: Intl.DateTimeFormatOptions;
 	class?: string;
 	inline?: boolean;
@@ -17,14 +17,21 @@ interface LocaleTimeProps {
  * the text is `invisible` but still reserves one line of height to avoid layout shift.
  */
 export function LocaleTime(props: LocaleTimeProps) {
-	const { formatter, isLoaded } = useDateTimeFormat(() => props.options, {
-		wallClock: () => props.wallClock,
-	});
+	const { formatter, isLoaded } = useDateTimeFormat(
+		() =>
+			typeof props.date === "string"
+				? { ...props.options, timeZone: "UTC" }
+				: props.options,
+		{ wallClock: () => props.wallClock },
+	);
 
-	const dateObject = () =>
-		typeof props.date === "number"
-			? databaseTimestampToDate(props.date)
-			: props.date;
+	const dateObject = () => {
+		if (typeof props.date === "number") {
+			return databaseTimestampToDate(props.date);
+		}
+
+		return typeof props.date === "string" ? new Date(props.date) : props.date;
+	};
 
 	return (
 		<time

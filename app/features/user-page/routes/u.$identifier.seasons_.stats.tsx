@@ -639,7 +639,7 @@ function StageWeaponUsageStats(props: {
 		<div
 			class={[
 				styles.seasonWeaponUsageContainer,
-				"items-center justify-center text-lighter p-2",
+				"items-center justify-center text-lighter",
 			]}
 		>
 			{text}

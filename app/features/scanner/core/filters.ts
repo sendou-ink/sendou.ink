@@ -3,7 +3,7 @@
  * OpenCV's output bit for bit: the 3x3 Laplacian, the 5x5 Gaussian blur,
  * dilation, min-max normalization and connected components.
  */
-import { createImage, type Image } from "./image";
+import { createImage, type Image, threshold } from "./image";
 import { roundHalfEven } from "./resize";
 
 /** A structuring element of odd size anchored at its center: per row, the half width of the run it covers there (null: none). */
@@ -137,7 +137,31 @@ export function normalizeMinMax(image: Image): void {
 	}
 }
 
-/** Connected components of the non-zero pixels, with their bounding boxes and areas. */
+/** Zeroes, in place, the components of the band's thresholded ink that `shouldClear` picks. */
+export function clearComponents(
+	band: Image,
+	binThreshold: number,
+	shouldClear: (component: ComponentStats) => boolean,
+	connectivity?: 4 | 8,
+): void {
+	const { count, labels, stats } = connectedComponents(
+		threshold(band, binThreshold),
+		connectivity,
+	);
+	const cleared = new Uint8Array(count);
+	for (let i = 1; i < count; i++) {
+		cleared[i] = shouldClear(stats[i]!) ? 1 : 0;
+	}
+	for (let i = 0; i < band.data.length; i++) {
+		if (cleared[labels[i]!]!) band.data[i] = 0;
+	}
+}
+
+/**
+ * Connected components of the non-zero pixels, with their bounding boxes and areas.
+ *
+ * @internal
+ */
 export function connectedComponents(
 	binary: Image,
 	connectivity: 4 | 8 = 8,

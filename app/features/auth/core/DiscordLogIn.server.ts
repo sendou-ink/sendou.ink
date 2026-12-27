@@ -9,6 +9,7 @@ import { ServerConfig } from "~/config.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { createCookie } from "~/utils/cookies.server";
 import { IS_E2E_TEST_RUN } from "~/utils/e2e";
+import { fetchWithTimeout } from "~/utils/fetch";
 import { logger } from "~/utils/logger";
 import { actuallyNonEmptyStringOrNull } from "~/utils/schema";
 import { LOG_IN_RETURN_TO_MAX_LENGTH } from "~/utils/urls";
@@ -30,6 +31,8 @@ const returnToCookie = createCookie("log_in_return_to", {
 	secure: ServerConfig.isProduction && !IS_E2E_TEST_RUN,
 	maxAge: 10 * 60,
 });
+
+const PROFILE_TIMEOUT_MS = 10_000;
 
 let discordApiCooldownUntil: number | null = null;
 
@@ -214,11 +217,15 @@ function fetchProfileViaDiscordApi(token: string) {
 	const authHeader: [string, string] = ["Authorization", `Bearer ${token}`];
 
 	return Promise.all([
-		fetch("https://discord.com/api/users/@me", {
-			headers: [authHeader],
-		}).then(jsonIfOk),
-		fetch("https://discord.com/api/users/@me/connections", {
-			headers: [authHeader],
-		}).then(jsonIfOk),
+		fetchWithTimeout(
+			"https://discord.com/api/users/@me",
+			{ headers: [authHeader] },
+			PROFILE_TIMEOUT_MS,
+		).then(jsonIfOk),
+		fetchWithTimeout(
+			"https://discord.com/api/users/@me/connections",
+			{ headers: [authHeader] },
+			PROFILE_TIMEOUT_MS,
+		).then(jsonIfOk),
 	]);
 }

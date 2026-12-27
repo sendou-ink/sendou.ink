@@ -1,0 +1,12 @@
+language js
+
+// SQLite's LIKE ignores the case of ASCII letters only ("é" does not match "É"), and `%` and `_`
+// typed by a user are wildcards.
+`$_($column, $operator, $pattern)` as $comparison where {
+	$operator <: or {
+		`"like"`,
+		`"not like"`
+	},
+	$pattern <: not r"^(?:[A-Za-z_]+\.)?[A-Z][A-Z0-9_]*$",
+	register_diagnostic(span=$comparison, message="`like` with a runtime pattern: use `containsIgnoringCase` / `startsWithIgnoringCase` from `~/utils/kysely.server`, which escape wildcards and ignore the case of every letter. A pattern from an UPPER_CASE constant is fine.", severity="error")
+}

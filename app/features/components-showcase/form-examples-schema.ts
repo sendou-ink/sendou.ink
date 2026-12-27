@@ -145,10 +145,12 @@ export const formFieldsShowcaseSchema = v.object({
 
 	logo: image({
 		label: "labels.logo",
+		autoValidate: false,
 	}),
 	banner: image({
 		label: "labels.banner",
 		dimensions: "thick-banner",
+		autoValidate: false,
 	}),
 
 	customValue: customField(

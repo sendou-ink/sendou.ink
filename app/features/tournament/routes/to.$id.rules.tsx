@@ -57,7 +57,7 @@ function TeamPickRules() {
 	return (
 		<Show when={tournament().teamPickSettings}>
 			{(teamPick) => (
-				<div class="text-sm text-lighter text-semi-bold stack xs">
+				<div class="text-sm text-lighter stack xs">
 					<div>
 						{t("tournament:rules.teamPick.picks", {
 							picks: teamPick()

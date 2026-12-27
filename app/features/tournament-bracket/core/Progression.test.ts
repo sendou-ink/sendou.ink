@@ -1473,6 +1473,19 @@ describe("changedFormatBracketIdxs", () => {
 			expected: [1],
 		},
 		{
+			why: "only tiebreaker order changed",
+			newProgression: [
+				D1,
+				{
+					...D2,
+					settings: {
+						tiebreakers: ["MAP_RECORD", "WINS_AGAINST_TIED"],
+					},
+				},
+			],
+			expected: [],
+		},
+		{
 			why: "type changed",
 			newProgression: [{ ...D1, type: "double_elimination" }, D2],
 			expected: [0],
@@ -1577,6 +1590,36 @@ describe("bracketIdxsForStandings", () => {
 				progressions.swissToTwoSingleEliminationsWithUnderground,
 			),
 		).toEqual([1, 2, 0]); // missing 3 because it's underground
+	});
+
+	test("omits the finals of an underground bracket unless starting from the underground bracket", () => {
+		const progression = [
+			parsedBracket("Main", "single_elimination"),
+			parsedBracket("Underground", "round_robin", [
+				{ bracketIdx: 0, placements: [-1] },
+			]),
+			parsedBracket("Underground finals", "single_elimination", [
+				{ bracketIdx: 1, placements: [1, 2] },
+			]),
+		];
+
+		expect(Progression.bracketIdxsForStandings(progression)).toEqual([0]);
+		expect(Progression.bracketIdxsForStandings(progression, 1)).toEqual([2, 1]);
+	});
+
+	test("keeps a bracket that gets teams from an underground bracket and from another one", () => {
+		const progression = [
+			parsedBracket("Main", "single_elimination"),
+			parsedBracket("Underground", "single_elimination", [
+				{ bracketIdx: 0, placements: [-1] },
+			]),
+			parsedBracket("Finals", "single_elimination", [
+				{ bracketIdx: 0, placements: [1] },
+				{ bracketIdx: 1, placements: [1] },
+			]),
+		];
+
+		expect(Progression.bracketIdxsForStandings(progression)).toEqual([2, 0]);
 	});
 
 	test("keeps a finals bracket sourced positively from a SE redemption bracket", () => {

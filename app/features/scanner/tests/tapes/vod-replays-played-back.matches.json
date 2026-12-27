@@ -1255,7 +1255,7 @@
 						{"t":410,"time":257,"score":[87,null],"penalty":[null,null],"control":0,"position":12},
 						{"t":411,"time":256,"score":[74,null],"penalty":[null,null],"control":0,"position":27},
 						{"t":412,"time":255,"score":[60,null],"penalty":[null,null],"control":0,"position":41},
-						{"t":425,"time":242,"score":[57,1],"penalty":[null,null],"control":null,"position":39},
+						{"t":425,"time":242,"score":[57,null],"penalty":[null,null],"control":null,"position":39},
 						{"t":437,"time":230,"score":[57,null],"penalty":[null,null],"control":null,"position":39},
 						{"t":438,"time":229,"score":[57,null],"penalty":[null,null],"control":null,"position":2},
 						{"t":440,"time":227,"score":[57,null],"penalty":[null,null],"control":null,"position":0},

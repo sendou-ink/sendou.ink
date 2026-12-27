@@ -57,7 +57,7 @@ export default function ResultHighlightsEditPage(
 					});
 				}}
 			>
-				<h2 class="text-start">{t("user:results.highlights.choose")}</h2>
+				<h2>{t("user:results.highlights.choose")}</h2>
 				<div class={styles.resultsTableWrapper}>
 					<fieldset class={styles.resultsTableHighlights}>
 						<legend>{t("user:results.highlights.explanation")}</legend>

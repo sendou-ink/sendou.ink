@@ -9,18 +9,21 @@
  */
 import * as Decisions from "../../decisions";
 import * as FieldScores from "../../field-scores";
-import { connectedComponents } from "../../filters";
+import { clearComponents } from "../../filters";
 import {
 	type GlyphSet,
 	type RecognizedChar,
 	type RecognizedText,
 	recognizeTextSteps,
 } from "../../glyphs";
-import { cropRoi, type Image, type Roi, threshold } from "../../image";
+import { cropRoi, type Image, type Roi } from "../../image";
 import { all, type MatchSteps } from "../../match-steps";
 
 /** The count a knockout wins at — the burst hides it, so it is never read. */
 export const KO_MATCH_SCORE = 100;
+
+/** A knockout's loser is always given 0, however far its own count got. */
+export const KO_LOSER_MATCH_SCORE = 0;
 
 /**
  * The team box prints count x5 ("440 p" for 88), so only a knockout reaches 500; separates a
@@ -136,24 +139,25 @@ export function* parseBannerScoreSteps(
 }
 
 /**
- * Winner-first score pair. A confirmed knockout dominates: winner = full count,
- * loser = the more confident read. Otherwise ranked scores never tie so the
- * higher value is the winner's; one unreadable side reports nothing.
+ * Winner-first score pair. A confirmed knockout is always 100-0, whatever the
+ * banner read. Otherwise ranked scores never tie so the higher value is the
+ * winner's; one unreadable side, or a 100 no knockout backs, reports nothing.
  */
 export function resolveMatchScores(sides: {
 	left: BannerScoreRead;
 	right: BannerScoreRead;
 	knockout: boolean;
 }): [number | null, number | null] {
+	if (sides.knockout) return [KO_MATCH_SCORE, KO_LOSER_MATCH_SCORE];
 	const [winner, loser] = winnerFirst(sides);
-	if (sides.knockout) return [KO_MATCH_SCORE, loser.value];
 	if (winner.value === null || loser.value === null) return [null, null];
+	if (winner.value === KO_MATCH_SCORE) return [null, null];
 	return [winner.value, loser.value];
 }
 
 /**
- * The scores of `resolveMatchScores`' pair: each side's own read, a
- * knockout's winner the team total that told it (`knockoutScore`).
+ * The scores of `resolveMatchScores`' pair: each side's own read, or for a
+ * knockout the team total that told it (`knockoutScore`).
  */
 export function matchScoreFieldScores(sides: {
 	left: BannerScoreRead;
@@ -164,43 +168,29 @@ export function matchScoreFieldScores(sides: {
 	const [winner, loser] = winnerFirst(sides);
 	return FieldScores.of({
 		"matchScores.0": sides.knockout ? sides.knockoutScore : winner.confidence,
-		"matchScores.1": loser.confidence,
+		"matchScores.1": sides.knockout ? sides.knockoutScore : loser.confidence,
 	});
 }
 
-/** The two reads winner first; a knockout's winner is hidden, so its loser is the read worth more. */
+/** The two reads winner first. */
 function winnerFirst({
 	left,
 	right,
-	knockout,
 }: {
 	left: BannerScoreRead;
 	right: BannerScoreRead;
-	knockout: boolean;
 }): [BannerScoreRead, BannerScoreRead] {
 	const bothRead = left.value !== null && right.value !== null;
-	if (knockout) {
-		const leftLoses = bothRead
-			? left.confidence >= right.confidence
-			: left.value !== null;
-		return leftLoses ? [right, left] : [left, right];
-	}
 	return bothRead && right.value! > left.value! ? [right, left] : [left, right];
 }
 
 /** Zero out ink components shorter than any digit (see MIN_COMPONENT_HEIGHT). */
 function clearShortBlobs(band: Image): void {
-	const { count, labels, stats } = connectedComponents(
-		threshold(band, BANNER_SCORE_BIN_THRESHOLD),
+	clearComponents(
+		band,
+		BANNER_SCORE_BIN_THRESHOLD,
+		({ height }) => height < MIN_COMPONENT_HEIGHT,
 	);
-	const short = new Uint8Array(count);
-	for (let i = 1; i < count; i++) {
-		short[i] = stats[i]!.height < MIN_COMPONENT_HEIGHT ? 1 : 0;
-	}
-	const out = band.data;
-	for (let i = 0; i < out.length; i++) {
-		if (short[labels[i]!]!) out[i] = 0;
-	}
 }
 
 /** A valid value beats none, a longer digit run beats a shorter one, confidence breaks ties. */

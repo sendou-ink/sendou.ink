@@ -18,7 +18,7 @@ const themeStorage = createCookieSessionStorage({
 	},
 });
 
-async function getThemeSession(request: Request) {
+async function getThemeSession(request: Pick<Request, "headers">) {
 	const session = await themeStorage.getSession(request.headers.get("Cookie"));
 	return {
 		getTheme: () => {

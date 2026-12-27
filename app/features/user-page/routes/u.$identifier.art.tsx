@@ -126,11 +126,11 @@ export default function UserArtPage(props: RouteProps<"/u/:identifier/art">) {
 			{layoutData().user.commissionsOpen || layoutData().user.commissionText ? (
 				<div class="whitespace-pre-wrap">
 					{layoutData().user.commissionsOpen ? (
-						<span class="art__comms-header">
+						<span>
 							{t("art:commissionsOpen")} {">>>"}
 						</span>
 					) : (
-						<span class="art__comms-header text-lighter">
+						<span class="text-lighter">
 							{t("art:commissionsClosed")} {">>>"}
 						</span>
 					)}{" "}

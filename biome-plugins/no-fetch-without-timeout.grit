@@ -1,0 +1,8 @@
+language js
+
+// `fetch` has no timeout of its own: a remote server that accepts the connection and never
+// answers hangs the request or routine waiting for it.
+`fetch($...)` as $call where {
+	$call <: not r"[\s\S]*[^\w]signal[^\w][\s\S]*",
+	register_diagnostic(span=$call, message="A `fetch` on the server needs a timeout, or a remote that never answers hangs its caller. Use `fetchWithTimeout` from `~/utils/fetch`, or pass a `signal`.", severity="error")
+}

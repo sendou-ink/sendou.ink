@@ -124,10 +124,7 @@ export function TournamentNav(props: {
 		<nav class={styles.nav} aria-label={t("tournament:nav.label")}>
 			<a
 				href={homeHref()}
-				class={[
-					styles.identity,
-					{ active: isNavLinkActive(location.pathname, homeHref()) },
-				]}
+				class={styles.identity}
 				aria-current={
 					isNavLinkActive(location.pathname, homeHref()) ? "true" : undefined
 				}

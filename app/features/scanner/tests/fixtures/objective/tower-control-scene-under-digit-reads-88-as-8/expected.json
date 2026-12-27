@@ -1,0 +1,16 @@
+{
+	"event": "Objective",
+	"data": {
+		"mode": "TC",
+		"time": 255,
+		"score": [
+			88,
+			null
+		],
+		"control": null,
+		"position": 0
+	},
+	"options": {
+		"notes": "The plate reads 88. The white beam behind the stage reaches into the digit band right under the second 8, so the two shared a segment, that 8 went unread and the first one read as a count of 8. mode once read RM: white sky above and below an ink splash passed for a pedestal, though the checkpoint squares are clear."
+	}
+}

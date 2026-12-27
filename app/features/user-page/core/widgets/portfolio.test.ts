@@ -1,5 +1,7 @@
+import * as v from "valibot";
 import { describe, expect, test } from "vitest";
 import {
+	ALL_WIDGETS,
 	DEFAULT_WIDGETS,
 	trophySettingsWithReplacedIds,
 	widgetsAvailableTo,
@@ -211,4 +213,21 @@ describe("trophySettingsWithReplacedIds", () => {
 			),
 		).toBe(null);
 	});
+});
+
+/** Nothing to save before the user has filled them in. */
+const WIDGETS_NEEDING_INPUT = ["links", "tier-list", "countdown", "markdown"];
+
+describe("defaultSettings", () => {
+	const widgetsWithSettings = Object.values(ALL_WIDGETS)
+		.flat()
+		.flatMap((widget) => ("defaultSettings" in widget ? [widget] : []))
+		.filter((widget) => !WIDGETS_NEEDING_INPUT.includes(widget.id));
+
+	test.each(widgetsWithSettings)(
+		"of $id pass its own schema",
+		({ schema, defaultSettings }) => {
+			expect(v.safeParse(schema, defaultSettings).issues).toBeUndefined();
+		},
+	);
 });

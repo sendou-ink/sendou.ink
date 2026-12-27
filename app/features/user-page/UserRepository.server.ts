@@ -375,11 +375,14 @@ export async function findWidgetsByUserId(
 }
 
 export function findByCustomUrl(customUrl: string) {
-	return db
-		.selectFrom("User")
-		.select(["User.id", "User.customUrl", "User.patronTier"])
-		.where("customUrl", "=", customUrl)
-		.executeTakeFirst();
+	return (
+		db
+			.selectFrom("User")
+			.select(["User.id", "User.customUrl", "User.patronTier"])
+			// custom URLs are saved lowercase
+			.where("customUrl", "=", customUrl.toLowerCase())
+			.executeTakeFirst()
+	);
 }
 
 export function findByFriendCode(friendCode: string) {

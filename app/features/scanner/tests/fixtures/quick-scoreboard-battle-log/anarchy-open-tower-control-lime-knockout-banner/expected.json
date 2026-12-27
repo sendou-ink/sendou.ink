@@ -1,0 +1,86 @@
+{
+	"event": "QuickScoreboardBattleLog",
+	"data": {
+		"lobby": "OPEN",
+		"mode": "TC",
+		"stage": 5,
+		"stageLabel": "Hammerhead Bridge",
+		"timestamp": "27/12/2026 2:23",
+		"matchScores": [
+			100,
+			0
+		],
+		"players": [
+			{
+				"name": "Anton.exe",
+				"weaponId": 3011,
+				"paint": 497,
+				"ka": 9,
+				"d": 2,
+				"s": 2
+			},
+			{
+				"weaponId": 4010,
+				"paint": 511,
+				"ka": 4,
+				"d": 2,
+				"s": 2
+			},
+			{
+				"name": "Joby",
+				"weaponId": 5011,
+				"paint": 631,
+				"ka": 7,
+				"d": 3,
+				"s": 3
+			},
+			{
+				"name": "☆Midnight☆",
+				"weaponId": 1001,
+				"paint": 353,
+				"ka": 6,
+				"d": 0,
+				"s": 2
+			},
+			{
+				"name": "Hermanator",
+				"weaponId": 61,
+				"paint": 518,
+				"ka": 2,
+				"d": 4,
+				"s": 1
+			},
+			{
+				"name": "SamMaxYaoi",
+				"weaponId": 230,
+				"paint": 310,
+				"ka": 3,
+				"d": 3,
+				"s": 1
+			},
+			{
+				"weaponId": 5002,
+				"paint": 362,
+				"ka": 3,
+				"d": 5,
+				"s": 1
+			},
+			{
+				"name": "Daddy",
+				"weaponId": 261,
+				"paint": 316,
+				"ka": 2,
+				"d": 4,
+				"s": 0
+			}
+		],
+		"povIndex": 0
+	},
+	"options": {
+		"skipFields": [
+			"players.1.name",
+			"players.6.name"
+		],
+		"notes": "1080p capture of the lobby's quick battle log while matchmaking, a knockout on a lime banner. The banner's 0 matches at 0.71, under the digit floor, and matchScores once read [100, null]. players.0.name once read Onton.exe: BlitzMain's arched A ties an O here. players.1.name is Yellow?ris with a capital I or an l, not told apart at this size; players.6.name's last glyph (a square bracket shape, コ or ⊐) is unsure. Both skipped. Weapons from the prefilled read, matching the icons."
+	}
+}

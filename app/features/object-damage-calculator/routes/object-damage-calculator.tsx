@@ -428,9 +428,7 @@ function damageReceiverAp(receiver: DamageReceiver) {
 		case "GreatBarrier_WeakPoint":
 			return <Ability ability="SPU" size="TINY" class={styles.ability} />;
 		case "Wsb_Shield":
-			return (
-				<Ability ability="BRU" size="TINY" class="object-damage__ability" />
-			);
+			return <Ability ability="BRU" size="TINY" class={styles.ability} />;
 		default:
 			return null;
 	}

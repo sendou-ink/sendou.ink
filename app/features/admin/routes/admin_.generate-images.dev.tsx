@@ -1,3 +1,4 @@
+/** biome-ignore-all lint/plugin: English images for social media, not pages for users */
 import type { JSX } from "@solidjs/web";
 import { Divider } from "~/components/Divider";
 import { Image } from "~/components/Image";

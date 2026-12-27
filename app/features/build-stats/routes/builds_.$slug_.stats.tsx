@@ -591,7 +591,7 @@ function WeaponComparison(props: {
 									}}
 								/>
 							</div>
-							<span class="font-bold text-right">{peer().apAverage}</span>
+							<span class="font-bold">{peer().apAverage}</span>
 						</li>
 					)}
 				</For>
