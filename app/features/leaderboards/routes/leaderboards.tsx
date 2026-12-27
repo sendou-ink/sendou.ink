@@ -161,13 +161,13 @@ export default function LeaderboardsPage() {
 				</SendouTabList>
 				<SendouTabPanel id="PLAYERS">
 					<div class="stack md">
-						<LeaderboardSeasonSelect />
+						<LeaderboardSeasonSelect defaultSeason={data().season} />
 						<WeaponCategoryFilter />
 					</div>
 				</SendouTabPanel>
 				<SendouTabPanel id="TEAMS">
 					<div class="stack md">
-						<LeaderboardSeasonSelect />
+						<LeaderboardSeasonSelect defaultSeason={data().season} />
 						<TeamScopeFilter />
 					</div>
 				</SendouTabPanel>
@@ -221,14 +221,19 @@ export default function LeaderboardsPage() {
 	);
 }
 
-function LeaderboardSeasonSelect() {
+/** `defaultSeason` is the one the server shows when none is picked, which the browser's clock may not agree with yet. */
+function LeaderboardSeasonSelect(props: { defaultSeason: number }) {
 	const { t } = useTranslation(["common"]);
 	const [params, setParams] = useSearchParamsTyped(leaderboardsSearchParams);
 
 	return (
 		<SeasonSelect
 			label={t("common:leaderboard.season")}
-			season={shownSeason(params().season)}
+			season={
+				params().season === null
+					? props.defaultSeason
+					: shownSeason(params().season)
+			}
 			onChange={(season) => setParams({ season })}
 		/>
 	);

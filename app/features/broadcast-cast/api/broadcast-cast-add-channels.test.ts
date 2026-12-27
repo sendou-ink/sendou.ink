@@ -3,7 +3,11 @@ import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as TournamentStaffFactory from "~/db/seed/factories/TournamentStaffFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
-import { callMutationAnswer, type TestUser } from "~/utils/Test";
+import {
+	assertResponseErrored,
+	callMutationAnswer,
+	type TestUser,
+} from "~/utils/Test";
 import * as mutations from "./broadcast-cast-mutations";
 
 /** Adds the cast channels as `user`, its redirect returned as the `Response` it is. */
@@ -47,6 +51,28 @@ describe("addCastChannels", () => {
 		expect(
 			tournament?.castAccounts?.map((castAccount) => castAccount.account),
 		).toEqual(["sendouink", "dappleproductions"]);
+	});
+
+	test("refuses channels that would take the tournament over its maximum", async () => {
+		const { id } = await TournamentFactory.create(
+			{ authorId: organizerId() },
+			{
+				castAccounts: ["one", "two", "three", "four"].map((account) => ({
+					platform: "TWITCH" as const,
+					account,
+					name: account,
+				})),
+			},
+		);
+
+		const response = await addChannel(
+			{ castAccounts: ["five", "six"] },
+			{ user: organizerId(), tournamentId: id },
+		);
+
+		assertResponseErrored(response, "at most 5 cast channels");
+		const tournament = await TournamentRepository.findById(id);
+		expect(tournament?.castAccounts).toHaveLength(4);
 	});
 
 	test("is for organizers only, not streamers", async () => {

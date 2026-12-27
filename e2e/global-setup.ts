@@ -8,6 +8,7 @@ import {
 	e2eServerLogPath,
 	e2eWorkerPort,
 } from "./helpers/playwright";
+import { WITH_DIAGNOSTICS } from "./helpers/solid-diagnostics";
 
 const DEBUG = process.env.E2E_DEBUG === "true";
 const SERVER_PROCESSES: ChildProcess[] = [];
@@ -175,7 +176,8 @@ function logTail(logPath: string) {
 /**
  * Reuses the last e2e build when no build input changed since its marker. Directory mtimes
  * catch deletes and renames; a build made outside the e2e flow (no marker, or output newer
- * than the marker) or a marker from another port setup forces a rebuild. E2E_FORCE_BUILD=true overrides.
+ * than the marker) or a marker from another port setup or of the other kind of build (with or without
+ * Solid's diagnostics) forces a rebuild. E2E_FORCE_BUILD=true overrides.
  */
 function isBuildFresh(): boolean {
 	if (process.env.E2E_FORCE_BUILD === "true") return false;
@@ -185,6 +187,7 @@ function isBuildFresh(): boolean {
 	try {
 		const marker = JSON.parse(fs.readFileSync(BUILD_MARKER_FILE, "utf8"));
 		if (marker.siteDomain !== `http://localhost:${E2E_BASE_PORT}`) return false;
+		if (Boolean(marker.withDiagnostics) !== WITH_DIAGNOSTICS) return false;
 	} catch {
 		return false;
 	}
@@ -219,7 +222,11 @@ async function globalSetup(config: FullConfig) {
 		);
 	} else {
 		// biome-ignore lint/suspicious/noConsole: CLI script output
-		console.log("Building the application...");
+		console.log(
+			WITH_DIAGNOSTICS
+				? "Building the application with Solid's diagnostics..."
+				: "Building the application...",
+		);
 		fs.rmSync(BUILD_MARKER_FILE, { force: true });
 		execSync("pnpm run build", {
 			stdio: "inherit",
@@ -227,12 +234,15 @@ async function globalSetup(config: FullConfig) {
 				...process.env,
 				VITE_E2E_TEST_RUN: "true",
 				VITE_SITE_DOMAIN: `http://localhost:${E2E_BASE_PORT}`,
+				// read by vite.config.ts
+				E2E_DIAGNOSTICS: String(WITH_DIAGNOSTICS),
 			},
 		});
 		fs.writeFileSync(
 			BUILD_MARKER_FILE,
 			JSON.stringify({
 				siteDomain: `http://localhost:${E2E_BASE_PORT}`,
+				withDiagnostics: WITH_DIAGNOSTICS,
 			}),
 		);
 	}

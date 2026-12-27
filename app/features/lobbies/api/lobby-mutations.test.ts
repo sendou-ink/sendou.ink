@@ -597,6 +597,23 @@ describe("lobby mutations", () => {
 		).toBe(true);
 	});
 
+	test("an outsider leaving a lobby limited to an association is taken to the lobbies page", async () => {
+		const association = await AssociationFactory.create({ userId: hostId() });
+		const lobby = await LobbyFactory.create(
+			{ hostUserId: hostId(), visibility: { forAssociation: association.id } },
+			{ signedUpUserIds: [visitorId()] },
+		);
+
+		const response = await actAs(visitorId(), () =>
+			mutations.leave(lobbyRef(lobby.id)),
+		);
+
+		expect(locationOf(response)).toBe(lobbiesPage());
+		expect(
+			await LobbyRepository.findProgressionStateById(lobby.id),
+		).toBeDefined();
+	});
+
 	test("the host edits the lobby's settings and is taken back to it", async () => {
 		const lobby = await LobbyFactory.create({ hostUserId: hostId() });
 
@@ -721,6 +738,24 @@ describe("lobby mutations", () => {
 		expect(result).toEqual({
 			fieldErrors: { notFoundVisibility: "forms:errors.dateAfterLobbyStart" },
 		});
+	});
+
+	test("refuses limiting a lobby to an association the host is not in", async () => {
+		const association = await AssociationFactory.create({
+			userId: visitorId(),
+		});
+		const lobby = await LobbyFactory.create({ hostUserId: hostId() });
+
+		await expect(
+			actAs(hostId(), () =>
+				mutations.editLobby(
+					editBody(lobby.id, { baseVisibility: association.id }),
+				),
+			),
+		).rejects.toBeTruthy();
+		expect(
+			await withUserId(users.id(3), () => LobbyRepository.findById(lobby.id)),
+		).toBeDefined();
 	});
 
 	test("the host edits a lobby whose staged audience came into effect over a day ago", async () => {

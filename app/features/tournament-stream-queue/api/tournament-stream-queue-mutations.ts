@@ -47,7 +47,7 @@ const STREAM_QUEUE_KEYS = [
 	queries.tournamentAdminStream.key,
 	queries.streamQueueBoard.key,
 	tournamentMatchQueries.tournamentMatchDetails.key,
-	...tournamentQueries.TOURNAMENT_LAYOUT_KEYS,
+	tournamentQueries.tournamentLayout.key,
 	broadcastCastQueries.broadcastDashboard.key,
 ];
 
@@ -301,8 +301,11 @@ export const updateCastAccounts = defineFormMutation(
 		return reload({
 			revalidate: [
 				queries.tournamentAdminStream.key,
+				tournamentQueries.tournamentLayout.key,
+				// a removed channel's pages, when gone back to
 				broadcastCastQueries.broadcastLanding.key,
-				...tournamentQueries.TOURNAMENT_LAYOUT_KEYS,
+				broadcastCastQueries.broadcastDashboard.key,
+				broadcastCastQueries.broadcastDesign.key,
 			],
 		});
 	},

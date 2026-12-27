@@ -46,6 +46,8 @@ export default defineConfig((config) => {
 			solid({
 				ssr: true,
 				env: false,
+				// Solid's development builds in a build too, for `pnpm run test:e2e:diagnostics`
+				dev: env.E2E_DIAGNOSTICS === "true" ? true : undefined,
 				start: {
 					app: "./app/App.tsx",
 					document: "./app/Document.tsx",

@@ -310,6 +310,17 @@ describe("migrateUser", () => {
 		expect(newUser?.id).toBe(users.id(1)); // took the old user's id
 	});
 
+	test("refuses migrating an account to itself", async () => {
+		const response = await callMutationAnswer(
+			() =>
+				mutations.migrateUser({ oldUser: users.id(1), newUser: users.id(1) }),
+			{ user: "admin" },
+		);
+
+		assertResponseErrored(response, "Old and new user are the same");
+		expect(await UserRepository.findIdByIdentifier("0")).toBeDefined();
+	});
+
 	test("two accounts with teams results in an error", async () => {
 		await TeamFactory.create({ memberUserIds: [users.id(1)] });
 		await TeamFactory.create({ memberUserIds: [users.id(2)] });

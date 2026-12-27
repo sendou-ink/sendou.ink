@@ -6,7 +6,8 @@ import {
 import { createMemo, type ParentProps } from "solid-js";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { renderRoutes } from "~/utils/test-render";
-import { loadForPage, sendPagePathWithServerFunctionCalls } from "./page-path";
+import { loadForPage } from "./navigation-target";
+import { sendPagePathWithServerFunctionCalls } from "./page-path";
 import { PAGE_PATH_HEADER } from "./page-path-header";
 
 const rootQueries = vi.hoisted(() => ({

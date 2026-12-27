@@ -46,6 +46,7 @@ export const migrateUser = defineFormMutation(
 	migrateUserSchema,
 	async ({ oldUser, newUser }) => {
 		requireRole("STAFF");
+		errorToastIfFalsy(oldUser !== newUser, "Old and new user are the same");
 
 		const mergedUser = await UserRepository.findLeanById(newUser);
 

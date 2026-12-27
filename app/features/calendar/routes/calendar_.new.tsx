@@ -1,6 +1,7 @@
 import { useIsRouting, useLocation, useNavigate } from "@solidjs/router";
 import { defineFileRoute } from "@solidjs/router/fs";
 import { addMilliseconds, roundToNearestHours } from "date-fns";
+import { isShallowEqual } from "remeda";
 import {
 	createEffect,
 	createMemo,
@@ -119,6 +120,19 @@ const TIMEZONE_OPTIONS: SelectOption[] = TIMEZONES.map((timezone) => ({
 	value: timezone,
 	label: timezone,
 }));
+
+/** The switches the review step lists when on, in the order of the form. */
+const REVIEWED_TOGGLES = [
+	"requireInGameNames",
+	"isInvitational",
+	"enableSubs",
+	"autonomousSubs",
+	"helpdeskEnabled",
+	"isRanked",
+	"isLeague",
+	"isTest",
+	"isDraft",
+] as const satisfies Array<keyof typeof calendarNewBaseSchema.entries>;
 
 export default function CalendarNewEventPage() {
 	const isCalendarEventAdder = useHasRole("CALENDAR_EVENT_ADDER");
@@ -493,18 +507,31 @@ function useOrganizationOptions() {
 
 type ReviewItem = string | { startTime: Date };
 
+type FieldName = keyof typeof calendarNewBaseSchema.entries;
+
 /** What the earlier steps were filled with, each with a way back to its step. */
 function TournamentReview() {
 	const { t } = useTranslation(["calendar", "forms", "common"]);
 	const data = useEventForm();
-	const form = useFormFieldContext();
 	const { steps, goToStep } = useFormSteps();
 	const wallClockZone = useFormWallClockZone();
 	const organizationOptions = useOrganizationOptions();
+	const name = useFormValue("name");
+	const startTime = useFormValue("startTime");
+	const organizationId = useFormValue("organizationId");
+	const isLan = useFormValue("isLan");
+	const venueName = useFormValue("venueName");
+	const minMembersPerTeam = useFormValue("minMembersPerTeam");
+	const isInvitational = useFormValue("isInvitational");
+	const toggles = REVIEWED_TOGGLES.map((fieldName) => ({
+		fieldName,
+		isEnabled: useFormValue(fieldName),
+	}));
+	const mapPickingStyle = useFormValue("mapPickingStyle");
+	const pool = useFormValue("pool");
+	const brackets = useFormValue("brackets");
 
-	const fieldLabel = (
-		fieldName: keyof typeof calendarNewBaseSchema.entries,
-	) => {
+	const fieldLabel = (fieldName: FieldName) => {
 		const metadata = getFormFieldMetadata(
 			calendarNewBaseSchema.entries[fieldName],
 		);
@@ -512,81 +539,59 @@ function TournamentReview() {
 		return label ? t(label as never) : fieldName;
 	};
 
-	const summaries = createMemo((): Record<string, ReviewItem[]> => {
-		const values = form.values();
-		const enabledToggleLabels = (
-			fieldNames: Array<keyof typeof calendarNewBaseSchema.entries | null>,
-		) =>
-			fieldNames
-				.filter(
-					(
-						fieldName,
-					): fieldName is keyof typeof calendarNewBaseSchema.entries =>
-						fieldName !== null && Boolean(values[fieldName]),
-				)
-				.map(fieldLabel);
+	// a memo per step reading only its own fields: the review is mounted while the other steps are typed in
+	const summaries: Record<string, () => ReviewItem[]> = {
+		basics: summaryMemo(() => {
+			const startsAt = startTime();
 
-		const isEditing = Boolean(data().eventToEdit);
-		const isInvitational = Boolean(values.isInvitational);
+			return [
+				(name() as string) || t("calendar:newTournament.review.noName"),
+				startsAt instanceof Date ? { startTime: startsAt } : null,
+				organizationOptions().find(
+					(option) => option.value === organizationId(),
+				)?.label ?? null,
+				isLan() ? (venueName() as string) || null : null,
+			];
+		}),
+		teams: summaryMemo(() => {
+			const playersCount = String(minMembersPerTeam());
+			// the two the form doesn't show then
+			const isLeftOut = (fieldName: FieldName) =>
+				fieldName === "enableSubs"
+					? Boolean(isInvitational())
+					: fieldName === "isTest" && Boolean(data().eventToEdit);
 
-		const brackets = values.brackets as BracketFormValue[];
-		const startTime =
-			values.startTime instanceof Date ? values.startTime : null;
-		const organizationName = organizationOptions().find(
-			(option) => option.value === values.organizationId,
-		)?.label;
-		const playersCount = String(values.minMembersPerTeam);
-
-		const summaryOf = (items: Array<ReviewItem | null>) =>
-			items.filter((item): item is ReviewItem => Boolean(item));
-
-		return {
-			basics: summaryOf([
-				(values.name as string) || t("calendar:newTournament.review.noName"),
-				startTime ? { startTime } : null,
-				organizationName ?? null,
-				values.isLan ? (values.venueName as string) || null : null,
-			]),
-			teams: summaryOf([
+			return [
 				`${playersCount}v${playersCount}`,
-				...enabledToggleLabels([
-					"requireInGameNames",
-					"isInvitational",
-					isInvitational ? null : "enableSubs",
-					"autonomousSubs",
-					"helpdeskEnabled",
-					"isRanked",
-					"isLeague",
-					isEditing ? null : "isTest",
-					"isDraft",
-				]),
-			]),
-			maps: summaryOf([
-				t(
-					`forms:options.mapPickingStyle.${values.mapPickingStyle as "TO" | "AUTO"}`,
-				),
-				values.mapPickingStyle === "TO"
-					? t("calendar:newTournament.review.mapCount", {
-							count: values.pool
-								? MapPool.toDbList(values.pool as string).length
-								: 0,
-						})
-					: null,
-			]),
-			format: summaryOf(
-				brackets.map(
-					(bracket) => bracket.name || t("calendar:builder.unnamed"),
-				),
+				...toggles
+					.filter(
+						(toggle) =>
+							!isLeftOut(toggle.fieldName) && Boolean(toggle.isEnabled()),
+					)
+					.map((toggle) => fieldLabel(toggle.fieldName)),
+			];
+		}),
+		maps: summaryMemo(() => [
+			t(`forms:options.mapPickingStyle.${mapPickingStyle() as "TO" | "AUTO"}`),
+			mapPickingStyle() === "TO"
+				? t("calendar:newTournament.review.mapCount", {
+						count: pool() ? MapPool.toDbList(pool() as string).length : 0,
+					})
+				: null,
+		]),
+		format: summaryMemo(() =>
+			(brackets() as BracketFormValue[]).map(
+				(bracket) => bracket.name || t("calendar:builder.unnamed"),
 			),
-		};
-	});
+		),
+	};
 
 	return (
 		<SendouSection gap="lg" title={t("calendar:newTournament.review")}>
 			<dl class={styles.review}>
 				<For each={steps()}>
 					{(step) => (
-						<Show when={summaries()[step.name]}>
+						<Show when={summaries[step.name]?.()}>
 							{(summary) => (
 								<div class={styles.reviewRow}>
 									<dt class={styles.reviewStep}>{t(`forms:${step.label}`)}</dt>
@@ -613,6 +618,13 @@ function TournamentReview() {
 				</For>
 			</dl>
 		</SendouSection>
+	);
+}
+
+function summaryMemo(items: () => Array<ReviewItem | null>) {
+	return createMemo(
+		() => items().filter((item): item is ReviewItem => Boolean(item)),
+		{ equals: isShallowEqual },
 	);
 }
 

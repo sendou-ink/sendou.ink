@@ -23,7 +23,10 @@ import * as MusicPlayback from "~/features/broadcast/core/MusicPlayback";
 import * as Producer from "~/features/broadcast/core/Producer";
 import * as LiveStream from "~/features/live-streams/core/LiveStream";
 import * as tournamentQueries from "~/features/tournament/api/tournament-queries";
-import { castAccountsFormSchema } from "~/features/tournament-admin/tournament-admin-staff-schemas";
+import {
+	CAST_ACCOUNTS_MAX,
+	castAccountsFormSchema,
+} from "~/features/tournament-admin/tournament-admin-staff-schemas";
 import { resolvedCastAccountsSchema } from "~/features/tournament-admin/tournament-admin-staff-schemas.server";
 import {
 	tournamentFromDB,
@@ -112,6 +115,11 @@ export const addCastChannels = defineFormMutation(
 		const castAccounts = R.uniqueBy(
 			[...(tournament.ctx.castAccounts ?? []), ...resolved.output.castAccounts],
 			LiveStream.key,
+		);
+		// the form caps only the channels being added
+		errorToastIfFalsy(
+			castAccounts.length <= CAST_ACCOUNTS_MAX,
+			`A tournament can have at most ${CAST_ACCOUNTS_MAX} cast channels`,
 		);
 		await updateCastAccounts({ tournament, castAccounts });
 
@@ -385,7 +393,7 @@ export const setMusicVolume = defineMutation(
 		const cast = await castChannelOf(input, user);
 		await cast.updateMusic((music) => ({ ...music, volume: input.volume }));
 
-		return cast.refreshedOverStream();
+		return cast.refreshed();
 	},
 );
 
@@ -398,7 +406,7 @@ export const setMusicVolumeUnderCasters = defineMutation(
 			volumeUnderCasters: input.volume,
 		}));
 
-		return cast.refreshedOverStream();
+		return cast.refreshed();
 	},
 );
 
@@ -665,7 +673,7 @@ export const setCasterVolume = defineMutation(
 			},
 		});
 
-		return cast.refreshedOverStream();
+		return cast.refreshed();
 	},
 );
 
@@ -684,7 +692,7 @@ export const setCastersMuted = defineMutation(
 
 /**
  * The cast channel a dashboard mutation acts on, for a producer of its tournament, with the changes the mutations
- * make of its broadcast. Each ends with `refreshed()` or `refreshedOverStream()`: the broadcast's overlays and dashboards get the new state.
+ * make of its broadcast. Each ends with `refreshed()`: the broadcast's overlays and dashboards get the new state.
  */
 async function castChannelOf(
 	input: { tournamentId: number; channel: string },
@@ -751,13 +759,8 @@ async function castChannelOf(
 		updateProducer((state) =>
 			Producer.editItem(CAST_PRODUCER_RULES, state, itemId, patch),
 		);
+	/** Names no query: the dashboards get the state over their streams, and the rest of `broadcastDashboard` is as it was. */
 	const refreshed = () => {
-		refresh();
-
-		return reload({ revalidate: [queries.broadcastDashboard.key] });
-	};
-	/** For a volume, saved many times as its fader moves: the dashboards get it over their streams, so none is built again. */
-	const refreshedOverStream = () => {
 		refresh();
 
 		return reload({ revalidate: [] });
@@ -769,7 +772,6 @@ async function castChannelOf(
 		hasMatch,
 		refresh,
 		refreshed,
-		refreshedOverStream,
 		staleToastIfFalsy,
 		updateProducer,
 		updateMusic,

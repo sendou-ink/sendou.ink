@@ -64,6 +64,7 @@
 		"scanner:remove-music": "vite-node scripts/scanner/remove-music.ts",
 		"test:e2e": "playwright test",
 		"test:e2e:flaky-detect": "playwright test --repeat-each=10 --max-failures=1",
+		"test:e2e:diagnostics": "cross-env E2E_DIAGNOSTICS=true playwright test",
 		"check-plural-collapse": "node scripts/collapse-single-plural-keys.ts --check",
 		"check-translation-sync": "node scripts/sync-translation-jsons.ts --check",
 		"check-unused-translations": "node scripts/generate-translation-usage.ts --check-unused",

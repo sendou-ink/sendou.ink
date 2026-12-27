@@ -9,7 +9,7 @@ Solid 2.0 is not React and it is not Solid 1.x, and code pattern-matched from ei
 
 ## Diagnostics
 
-Dev builds print reactivity defects and hydration problems to the console as `[CODE] message` (`STRICT_READ_UNTRACKED`, `UNSTABLE_LIST_IDENTITY`, `SERVER_WRITE`, "Hydration key miss"…). Each one is a bug: fix the cause, the code's section in `node_modules/solid-js/skills/reactivity-diagnostics/SKILL.md` explains it. Never silence one with `untrack`, the value still goes stale and the warning was the only sign of it. Browser tests fail on any diagnostic printed while they run (`app/browser-test-setup.ts`). Check the console of the pages you touched on the dev server too.
+Dev builds print reactivity defects and hydration problems to the console as `[CODE] message` (`STRICT_READ_UNTRACKED`, `UNSTABLE_LIST_IDENTITY`, `SERVER_WRITE`, "Hydration key miss"…). Each one is a bug: fix the cause, the code's section in `node_modules/solid-js/skills/reactivity-diagnostics/SKILL.md` explains it. Never silence one with `untrack`, the value still goes stale and the warning was the only sign of it. Browser tests fail on any diagnostic printed while they run (`app/browser-test-setup.ts`), and so do the e2e tests when run with `pnpm run test:e2e:diagnostics`, which builds the app with Solid's development builds (`e2e/helpers/solid-diagnostics.ts`): run the specs of the feature that way after changing how a page reads or writes state. Check the console of the pages you touched on the dev server too, as only it reports the performance heuristics (`UNSTABLE_MEMO_OUTPUT`, `SILENT_HOLD`…).
 
 ## Components
 

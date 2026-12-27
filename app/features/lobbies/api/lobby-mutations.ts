@@ -2,6 +2,7 @@
 
 import { redirect, reload, respond } from "@solidjs/web";
 import type * as v from "valibot";
+import * as AssociationRepository from "~/features/associations/AssociationRepository.server";
 import * as associationQueries from "~/features/associations/api/association-queries";
 import * as Visibility from "~/features/associations/core/Visibility";
 import type { AuthenticatedUser } from "~/features/auth/core/user.server";
@@ -70,6 +71,9 @@ const OWN_LOBBIES_LISTED_KEYS = [
 /** What a lobby the viewer is in being made, edited, joined, left or ended changes. */
 const OWN_LOBBY_KEYS = [...queries.LOBBY_PAGE_KEYS, ...OWN_LOBBIES_LISTED_KEYS];
 
+const AUDIENCE_NOT_OFFERED_MESSAGE =
+	"You can't limit the lobby to that audience anymore, pick another one";
+
 const CONFLICT_MESSAGES = {
 	SENDOUQ: "Leave SendouQ before checking in to a lobby",
 	TOURNAMENT: "You can't check in to a lobby while playing in a tournament",
@@ -82,6 +86,13 @@ export const createLobby = defineFormMutation(
 		requireRole("LOBBY_ADDER");
 
 		errorToastIfFalsy(user.friendCode, "Set your friend code first");
+		errorToastIfFalsy(
+			Visibility.isOffered(
+				values,
+				await AssociationRepository.findVisibilityOptionsByUserId(user.id),
+			),
+			AUDIENCE_NOT_OFFERED_MESSAGE,
+		);
 
 		const maps = await mapsFromForm(values);
 
@@ -139,7 +150,8 @@ export const signUp = defineMutation(lobbySchema, async (input, { user }) =>
 		}
 
 		await advanced(lobby.id, {
-			listingChanged: true,
+			// an application shows only to its applicant on the list
+			listingChanged: !lobby.isApplicationRequired,
 			affectedUserIds: [user.id],
 		});
 
@@ -287,10 +299,11 @@ export const leave = defineMutation(lobbySchema, async (input, { user }) =>
 			affectedUserIds: [user.id],
 		});
 
-		const isLobbyDeleted = !(await LobbyRepository.findProgressionStateById(
-			lobby.id,
-		));
-		if (isLobbyDeleted) {
+		// deleted with its last player, or one the viewer saw only as its player
+		const isGoneForViewer = !(await LobbyRepository.findById(lobby.id, {
+			shareKey: input.shareKey,
+		}));
+		if (isGoneForViewer) {
 			return redirect(lobbiesPage(), { revalidate: OWN_LOBBIES_LISTED_KEYS });
 		}
 
@@ -476,12 +489,27 @@ export const editLobby = defineFormMutation(
 					messages: LOBBY_VISIBILITY_ISSUE_MESSAGES,
 				});
 				if (issue) return fieldErrors({ [issue.path[0]]: issue.message });
+				errorToastIfFalsy(
+					Visibility.isOffered(
+						values,
+						// the audiences it has stay, also ones the host has left since
+						Visibility.withAudiencesOf(
+							await AssociationRepository.findVisibilityOptionsByUserId(
+								user.id,
+							),
+							await LobbyRepository.findVisibilityRowsById(lobby.id),
+						),
+					),
+					AUDIENCE_NOT_OFFERED_MESSAGE,
+				);
 
 				const maps = await mapsFromForm(values);
 
+				const name = values.name ?? `${lobby.hostUsername}'s lobby`;
+
 				await LobbyRepository.edit({
 					id: lobby.id,
-					name: values.name ?? `${lobby.hostUsername}'s lobby`,
+					name,
 					description: values.description,
 					label: values.label,
 					bestOf: Number(values.bestOf) as LobbyBestOf,
@@ -506,9 +534,17 @@ export const editLobby = defineFormMutation(
 					}
 				}
 
+				// the lobby's name is the title of its chat rooms
+				const renamedForUserIds =
+					name !== lobby.name
+						? [...lobby.participants, ...lobby.leftUsers].map(
+								(participant) => participant.id,
+							)
+						: [];
+
 				await advanced(lobby.id, {
 					listingChanged: true,
-					affectedUserIds: autoAcceptedUserIds,
+					affectedUserIds: [...autoAcceptedUserIds, ...renamedForUserIds],
 				});
 
 				return redirect(

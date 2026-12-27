@@ -194,6 +194,8 @@ function Filters(props: { isViewerTimezoneKnown: boolean }) {
 					onAdd: () => setParams({ type: "PLAYER_FOR_TEAM" }),
 					onRemove: () => setParams({ type: null }),
 					get popover() {
+						// the selects of the filters are made as their popover opens and changed only by the user from then
+						// on: bound to the URL, an earlier filter change landing would write its value over the pick
 						return (
 							<select
 								aria-label={t("lfg:filters.Type")}
@@ -207,7 +209,9 @@ function Filters(props: { isViewerTimezoneKnown: boolean }) {
 								{LFG.types.map((option) => (
 									<option
 										value={option}
-										selected={(params().type ?? "PLAYER_FOR_TEAM") === option}
+										defaultSelected={
+											(params().type ?? "PLAYER_FOR_TEAM") === option
+										}
 									>
 										{t(`lfg:types.${option}`)}
 									</option>
@@ -245,7 +249,9 @@ function Filters(props: { isViewerTimezoneKnown: boolean }) {
 								{languagesUnified.map((option) => (
 									<option
 										value={option.code}
-										selected={(params().language ?? "en") === option.code}
+										defaultSelected={
+											(params().language ?? "en") === option.code
+										}
 									>
 										{option.name}
 									</option>
@@ -279,13 +285,13 @@ function Filters(props: { isViewerTimezoneKnown: boolean }) {
 									setParams({ plusTier: Number(e.currentTarget.value) })
 								}
 							>
-								<option value="1" selected={selectedTier() === 1}>
+								<option value="1" defaultSelected={selectedTier() === 1}>
 									+1
 								</option>
-								<option value="2" selected={selectedTier() === 2}>
+								<option value="2" defaultSelected={selectedTier() === 2}>
 									+2 {t("lfg:filters.orAbove")}
 								</option>
-								<option value="3" selected={selectedTier() === 3}>
+								<option value="3" defaultSelected={selectedTier() === 3}>
 									+3 {t("lfg:filters.orAbove")}
 								</option>
 							</select>
@@ -432,7 +438,7 @@ function TierSelect(props: {
 			onChange={(e) => props.onChange(e.currentTarget.value as TierName)}
 		>
 			{TIERS.map((tier) => (
-				<option value={tier.name} selected={props.value === tier.name}>
+				<option value={tier.name} defaultSelected={props.value === tier.name}>
 					{R.capitalize(tier.name.toLowerCase())}
 				</option>
 			))}

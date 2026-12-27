@@ -1,5 +1,6 @@
 import { add, sub } from "date-fns";
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import * as AssociationFactory from "~/db/seed/factories/AssociationFactory";
 import * as ScrimPostFactory from "~/db/seed/factories/ScrimPostFactory";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
@@ -56,6 +57,19 @@ describe("createPost", () => {
 	beforeEach(async () => {
 		await UserFactory.createRegular();
 		await pickupMembers.create(3);
+	});
+
+	test("refuses limiting the post to an association the author is not in", async () => {
+		const association = await AssociationFactory.create({
+			userId: pickupMembers.id(1),
+		});
+
+		await expect(
+			callMutation(
+				() => mutations.createPost(newPost({ baseVisibility: association.id })),
+				{ user: "regular" },
+			),
+		).rejects.toBeTruthy();
 	});
 
 	test("refuses the map pool of someone else's draft tournament", async () => {

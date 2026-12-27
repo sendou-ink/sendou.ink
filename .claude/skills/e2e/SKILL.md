@@ -47,6 +47,12 @@ Batch multiple files into one invocation — every invocation pays global setup.
 pnpm run test:e2e:flaky-detect
 ```
 
+### With Solid's diagnostics (a build with Solid's development builds)
+```bash
+pnpm run test:e2e:diagnostics            # or with spec files after it
+```
+A Solid diagnostic (`[CODE] …`) or hydration warning on the browser's console fails the test it showed in, with the page it was on; so does one in the server's output, except the contained render errors (`SSR_RENDER_ERROR_CONTAINED`, `HEAD_TAG_INVALID`), which every redirect of a page causes and which are counted by source location into `test-results/solid-diagnostics/summary.md`. The repair of each code is in `node_modules/solid-js/skills/reactivity-diagnostics/SKILL.md`. The performance heuristics (`UNSTABLE_MEMO_OUTPUT`, `SILENT_HOLD`…) are not reported in this mode, they need the dev server's `/__solid/diagnostics` endpoint. Switching between this and a normal run rebuilds the app each way. See `e2e/helpers/solid-diagnostics.ts`.
+
 ### Force a rebuild of the app
 ```bash
 E2E_FORCE_BUILD=true pnpm run test:e2e
@@ -142,4 +148,5 @@ Key rules:
 | `E2E_WORKERS` | Number of parallel workers | min(8, max(4, cores − 2)) |
 | `E2E_DEBUG` | Show server stdout/stderr when "true" | unset |
 | `E2E_FORCE_BUILD` | Rebuild the app even when inputs look unchanged | unset |
+| `E2E_DIAGNOSTICS` | Build with Solid's development builds and fail tests on their diagnostics when "true" (`pnpm run test:e2e:diagnostics`) | unset |
 | `PORT` | Base port for dev server (e2e adds 500) | 5173 |

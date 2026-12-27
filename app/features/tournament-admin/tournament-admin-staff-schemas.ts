@@ -14,11 +14,13 @@ import {
 } from "~/form/fields";
 import { superRefine } from "~/utils/schema";
 
+export const CAST_ACCOUNTS_MAX = 5;
+
 export const adminStreamFormSchema = v.object({
 	castAccounts: array({
 		label: "labels.castAccounts",
 		bottomText: "bottomTexts.castAccounts",
-		max: 5,
+		max: CAST_ACCOUNTS_MAX,
 		field: textField({
 			maxLength: 200,
 			placeholder: "placeholders.castAccounts",

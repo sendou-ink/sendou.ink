@@ -23,6 +23,10 @@ import {
 	postRetryingTransientFailures,
 	retryConnectionResets,
 } from "./request";
+import {
+	type DiagnosticsRecorder,
+	recordDiagnostics,
+} from "./solid-diagnostics";
 
 try {
 	process.loadEnvFile();
@@ -104,6 +108,7 @@ type TestFixtures = {
 	 */
 	openContext: OpenContext;
 	visitedPathnames: Set<string> | null;
+	solidDiagnostics: DiagnosticsRecorder;
 };
 
 export type OpenContext = (
@@ -130,10 +135,30 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
 			});
 		}
 	},
-	context: async ({ context, visitedPathnames, timezoneId }, use, testInfo) => {
+	solidDiagnostics: async (
+		// biome-ignore lint/correctness/noEmptyPattern: Playwright requires object destructuring
+		{},
+		use,
+		testInfo,
+	) => {
+		const recorder = recordDiagnostics(
+			testInfo,
+			e2eServerLogPath(testInfo.parallelIndex),
+		);
+
+		await use(recorder);
+
+		recorder?.finish();
+	},
+	context: async (
+		{ context, visitedPathnames, solidDiagnostics, timezoneId },
+		use,
+		testInfo,
+	) => {
 		const assertNoHydrationErrors = await prepareContext({
 			context,
 			visitedPathnames,
+			solidDiagnostics,
 			timezone: timezoneId ?? MACHINE_TIMEZONE,
 		});
 
@@ -156,7 +181,7 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
 		assertNoHydrationErrors();
 	},
 	openContext: async (
-		{ browser, workerBaseURL, visitedPathnames, timezoneId },
+		{ browser, workerBaseURL, visitedPathnames, solidDiagnostics, timezoneId },
 		use,
 	) => {
 		const opened: Array<{
@@ -174,6 +199,7 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
 				assertNoHydrationErrors: await prepareContext({
 					context,
 					visitedPathnames,
+					solidDiagnostics,
 					timezone: options?.timezoneId ?? timezoneId ?? MACHINE_TIMEZONE,
 				}),
 			});
@@ -266,13 +292,16 @@ function fileSize(filePath: string) {
 async function prepareContext({
 	context,
 	visitedPathnames,
+	solidDiagnostics,
 	timezone,
 }: {
 	context: BrowserContext;
 	visitedPathnames: Set<string> | null;
+	solidDiagnostics: DiagnosticsRecorder;
 	timezone: string;
 }) {
 	if (visitedPathnames) trackVisitedPathnames(context, visitedPathnames);
+	solidDiagnostics?.watch(context);
 	retryConnectionResets(context);
 
 	// as a returning browser has it: without it the first page of a logged-in

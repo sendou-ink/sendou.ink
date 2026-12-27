@@ -86,7 +86,7 @@ import {
 } from "./modules/page-routes/matches";
 import { useDocumentNavigation } from "./modules/resource-routes/resource-navigation";
 import { useLocationSearchParams } from "./modules/search-params/hooks";
-import { loadForPage } from "./modules/server-functions/page-path";
+import { loadForPage } from "./modules/server-functions/navigation-target";
 import { IS_E2E_TEST_RUN } from "./utils/e2e";
 import { adoptInputBeforeHydration } from "./utils/hydration-replay";
 import {

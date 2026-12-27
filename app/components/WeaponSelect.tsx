@@ -73,8 +73,10 @@ export function WeaponSelect<Clearable extends boolean | undefined = undefined>(
 	const [lastUncontrolledKey, setLastUncontrolledKey] = createSeededSignal<
 		string | null
 	>(() => keyify(props.initialValue) ?? null);
-	const selectedKey = () =>
-		isControlled() ? (keyify(props.value) ?? null) : lastUncontrolledKey();
+	// a memo, as a form passes the value off an object that changes with every edit next to it
+	const selectedKey = createMemo(() =>
+		isControlled() ? (keyify(props.value) ?? null) : lastUncontrolledKey(),
+	);
 	const openedOnce = createOpenedOnce();
 	const [filterValue, setFilterValue] = createSignal("");
 	const shown = useWeaponItems({

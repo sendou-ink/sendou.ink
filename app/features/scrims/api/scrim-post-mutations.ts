@@ -3,6 +3,7 @@
 import { redirect, reload } from "@solidjs/web";
 import { add, sub } from "date-fns";
 import type * as v from "valibot";
+import * as AssociationRepository from "~/features/associations/AssociationRepository.server";
 import * as associationQueries from "~/features/associations/api/association-queries";
 import * as Visibility from "~/features/associations/core/Visibility";
 import { OWN_EVENTS_KEYS } from "~/features/availability/api/schedule-queries";
@@ -81,6 +82,14 @@ export const createPost = defineFormMutation(
 		if (post.mapsTournamentId) {
 			await requireVisibleTournament(post.mapsTournamentId);
 		}
+
+		errorToastIfFalsy(
+			Visibility.isOffered(
+				post,
+				await AssociationRepository.findVisibilityOptionsByUserId(user.id),
+			),
+			"You can't limit the post to that audience anymore, pick another one",
+		);
 
 		const rangeEndDate = post.rangeEnd
 			? resolveRangeEndToDate(post.at, post.rangeEnd)
