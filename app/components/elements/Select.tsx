@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { SendouButton } from "~/components/elements/Button";
 import { useIsomorphicLayoutEffect } from "~/hooks/useIsomorphicLayoutEffect";
 import { useLatestRef } from "~/hooks/useLatestRef";
+import { isComposing } from "~/utils/ime";
 import { type FocusMove, rovingFocusIndex } from "~/utils/roving-focus";
 import {
 	focusLeftTo,
@@ -328,6 +329,8 @@ export function SendouSelect<T extends object>({
 	};
 
 	const onPopoverKeyDown = (event: React.KeyboardEvent) => {
+		if (isComposing(event.nativeEvent)) return;
+
 		if (event.key === "Escape") {
 			event.preventDefault();
 			setOpen(false);

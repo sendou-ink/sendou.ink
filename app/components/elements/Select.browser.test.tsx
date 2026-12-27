@@ -123,6 +123,26 @@ describe("SendouSelect", () => {
 			.toHaveTextContent("Season 1");
 	});
 
+	test("keeps the search going on the Enter that confirms Japanese text", async () => {
+		const screen = await render(<GroupedSelect search={{}} />);
+
+		await screen.getByRole("button").click();
+		const searchInput = screen.getByRole("combobox");
+		await searchInput.fill("Season 1");
+		(await searchInput.element()).dispatchEvent(
+			new KeyboardEvent("keydown", {
+				key: "Enter",
+				isComposing: true,
+				bubbles: true,
+			}),
+		);
+
+		await expect.element(screen.getByRole("listbox")).toBeVisible();
+		await expect
+			.element(screen.getByRole("button", { name: /Season/ }))
+			.toHaveTextContent("Pick a season");
+	});
+
 	test("mounts only the selected option while closed", async () => {
 		const screen = await render(<GroupedSelect selectedKey={1} />);
 

@@ -4,6 +4,7 @@ import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { SendouButton } from "~/components/elements/Button";
 import { useLatestRef } from "~/hooks/useLatestRef";
+import { isComposing } from "~/utils/ime";
 import * as Hotkeys from "../canvas/Hotkeys";
 import * as LongPress from "../canvas/LongPress";
 import * as PlanChrome from "../core/PlanChrome";
@@ -16,7 +17,6 @@ import type { PlanEditor } from "../core/PlanEditor";
 import * as PlanHotkeys from "../core/PlanHotkeys";
 import * as PlanTabs from "../core/PlanTabs";
 import { useDerived } from "../hooks/useDerived";
-import { isComposing } from "../plans-utils";
 import styles from "./TabBar.module.css";
 
 /**
