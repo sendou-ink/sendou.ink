@@ -434,9 +434,9 @@ function tournamentStandingsForBracket(
 
 /**
  * Underground brackets are left out of the standings, but their teams are tied in the source bracket
- * (e.g. all quarterfinal losers), so the underground run orders each such tie; teams that skipped it
- * stay tied last. An underground bracket still in progress is ignored: its live teams have no
- * placement yet and would sort below the teams it already eliminated.
+ * (e.g. all quarterfinal losers), so the underground run, its follow-up brackets included, orders each
+ * such tie; teams that skipped it stay tied last. A bracket still in progress is ignored: its live teams
+ * have no placement yet and would sort below the teams it already eliminated.
  */
 function tiebrokenByUndergroundBrackets({
 	tournament,
@@ -447,19 +447,32 @@ function tiebrokenByUndergroundBrackets({
 	bracketIdx: number;
 	standings: Standing[];
 }): Standing[] {
+	const progression = tournament.ctx.settings.bracketProgression;
 	const undergroundPlacements = new Map<number, number>();
 
 	for (const undergroundIdx of Progression.undergroundBracketIdxs(
 		bracketIdx,
-		tournament.ctx.settings.bracketProgression,
+		progression,
 	)) {
-		const underground = tournament.bracketByIdx(undergroundIdx);
-		if (!underground?.everyMatchOver) continue;
+		let teamsAboveCount = 0;
 
-		for (const standing of underground.standings) {
-			if (undergroundPlacements.has(standing.team.id)) continue;
+		for (const idx of Progression.bracketIdxsForStandings(
+			progression,
+			undergroundIdx,
+		)) {
+			const bracket = tournament.bracketByIdx(idx);
+			if (!bracket?.everyMatchOver) continue;
 
-			undergroundPlacements.set(standing.team.id, standing.placement);
+			const newStandings = bracket.standings.filter(
+				(standing) => !undergroundPlacements.has(standing.team.id),
+			);
+			for (const standing of newStandings) {
+				undergroundPlacements.set(
+					standing.team.id,
+					teamsAboveCount + standing.placement,
+				);
+			}
+			teamsAboveCount += newStandings.length;
 		}
 	}
 

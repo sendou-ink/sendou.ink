@@ -951,8 +951,8 @@ export function changedStartingBrackets(
  * are in. Finals first; a bracket always comes after every bracket it advances teams to, so teams it
  * eliminated end up below those that advanced. Underground brackets are omitted as they only break
  * ties within their source bracket, see `tiebrokenByUndergroundBrackets`, and so are the brackets that
- * only get teams from them. Considers the brackets
- * reachable from `startingBracketIdx`, for tournaments with many starting brackets (divisions).
+ * only get teams from them. Considers the brackets reachable from `startingBracketIdx` (never omitted
+ * itself): a division's starting bracket, or an underground bracket to order the teams that went there.
  */
 export function bracketIdxsForStandings(
 	progression: ParsedBracket[],
@@ -968,6 +968,8 @@ export function bracketIdxsForStandings(
 	const omitted = new Set<number>();
 	// sources first, so a bracket after an underground bracket finds it already omitted
 	for (const bracketIdx of ordered.toReversed()) {
+		if (bracketIdx === startingBracketIdx) continue;
+
 		const sources = progression[bracketIdx].sources;
 
 		if (!sources || sources.length === 0) continue;

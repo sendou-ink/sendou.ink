@@ -194,6 +194,37 @@ describe("tournamentStandings", () => {
 		]);
 	});
 
+	test("breaks ties of a bracket with the finals of its underground bracket", () => {
+		const tournament = singleEliminationWithUndergroundFinalsTournament();
+
+		const result = tournamentStandings(tournament);
+
+		invariant(result.type === "single");
+		// teams 5 and 6 won their underground groups, but the finals were won by 8, then 7, 6, 5
+		expect(result.standings.map((s) => s.team.id)).toEqual([
+			1, 2, 3, 4, 8, 7, 6, 5,
+		]);
+		expect(result.standings.map((s) => s.placement)).toEqual([
+			1, 2, 3, 4, 5, 6, 7, 8,
+		]);
+	});
+
+	test("breaks ties with the underground groups while the underground finals are in progress", () => {
+		const tournament = singleEliminationWithUndergroundFinalsTournament({
+			finalsMatchesPlayed: 2,
+		});
+
+		const result = tournamentStandings(tournament);
+
+		invariant(result.type === "single");
+		const placementOf = (teamId: number) =>
+			result.standings.find((standing) => standing.team.id === teamId)
+				?.placement;
+
+		expect([1, 2, 3, 4].map(placementOf)).toEqual([1, 2, 3, 4]);
+		expect([5, 6, 7, 8].map(placementOf)).toEqual([5, 5, 7, 7]);
+	});
+
 	test("keeps quarterfinal losers 5th while the third place match is still pending", () => {
 		const result = tournamentStandings(
 			singleEliminationWithPendingThirdPlaceMatch(),
@@ -1030,6 +1061,72 @@ function singleEliminationWithUndergroundTournament({
 						requiresCheckIn: false,
 						settings: {},
 						sources: [{ bracketIdx: 0, placements: [-1] }],
+					},
+				],
+			},
+			teams: [1, 2, 3, 4, 5, 6, 7, 8].map((id) =>
+				tournamentCtxTeam(id, { startingBracketIdx: 0, seed: id }),
+			),
+		},
+		data,
+	});
+}
+
+/** Teams 5-8 play underground groups (lower id wins) and then underground finals (higher id wins). */
+function singleEliminationWithUndergroundFinalsTournament({
+	finalsMatchesPlayed,
+}: {
+	finalsMatchesPlayed?: number;
+} = {}) {
+	const data = mergeStages(
+		playOutLowerIdWins(
+			createResolved({
+				type: "single_elimination",
+				seeding: [1, 2, 3, 4, 5, 6, 7, 8],
+				settings: { consolationFinal: true },
+			}),
+		),
+		playOutLowerIdWins(
+			createResolved({
+				type: "round_robin",
+				seeding: [5, 6, 7, 8],
+				settings: { groupCount: 2 },
+			}),
+		),
+		playOut(
+			createResolved({
+				type: "single_elimination",
+				seeding: [5, 6, 7, 8],
+				settings: { consolationFinal: true },
+			}),
+			(one, two) => one > two,
+			finalsMatchesPlayed,
+		),
+	);
+
+	return testTournament({
+		ctx: {
+			settings: {
+				bracketProgression: [
+					{
+						type: "single_elimination",
+						name: "Main Bracket",
+						requiresCheckIn: false,
+						settings: {},
+					},
+					{
+						type: "round_robin",
+						name: "Underground",
+						requiresCheckIn: false,
+						settings: {},
+						sources: [{ bracketIdx: 0, placements: [-1] }],
+					},
+					{
+						type: "single_elimination",
+						name: "Underground Finals",
+						requiresCheckIn: false,
+						settings: {},
+						sources: [{ bracketIdx: 1, placements: [1, 2] }],
 					},
 				],
 			},

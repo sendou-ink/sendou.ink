@@ -1579,7 +1579,7 @@ describe("bracketIdxsForStandings", () => {
 		).toEqual([1, 2, 0]); // missing 3 because it's underground
 	});
 
-	test("omits the finals of an underground bracket", () => {
+	test("omits the finals of an underground bracket unless starting from the underground bracket", () => {
 		const progression = [
 			parsedBracket("Main", "single_elimination"),
 			parsedBracket("Underground", "round_robin", [
@@ -1591,6 +1591,7 @@ describe("bracketIdxsForStandings", () => {
 		];
 
 		expect(Progression.bracketIdxsForStandings(progression)).toEqual([0]);
+		expect(Progression.bracketIdxsForStandings(progression, 1)).toEqual([2, 1]);
 	});
 
 	test("keeps a bracket that gets teams from an underground bracket and from another one", () => {
