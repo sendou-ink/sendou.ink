@@ -58,7 +58,6 @@ export function TextareaFormField(props: TextareaFormFieldProps) {
 				onBlur={() => props.onBlur?.()}
 				disabled={props.disabled}
 				autocomplete="off"
-				// biome-ignore lint/a11y/noAutofocus: opt-in per call site, used for inline edit forms
 				autofocus={props.autoFocus}
 				aria-invalid={aria()["aria-invalid"]}
 				aria-describedby={aria()["aria-describedby"]}

@@ -46,6 +46,12 @@ const CHECKS: Check[] = [
 	},
 ];
 
+/** The whole lint at once: with some rules skipped Biome doesn't report suppressions that have no effect. */
+const FULL_LINT: Check = {
+	name: "biome (full)",
+	command: "pnpm run biome:check",
+};
+
 const BROWSER_TESTS: Check = {
 	name: "browser tests",
 	command: "pnpm run test:browser",
@@ -75,7 +81,7 @@ const MODES: Record<
 	push: {
 		steps: [],
 		hasTypecheck: false,
-		checks: [BROWSER_TESTS, DOCS_SITE, FALSY_ZERO_IDS],
+		checks: [FULL_LINT, BROWSER_TESTS, DOCS_SITE, FALSY_ZERO_IDS],
 	},
 	all: {
 		steps: WRITING_STEPS,
@@ -84,6 +90,7 @@ const MODES: Record<
 			// one Vitest run shares its workers between the projects, two would each start a full set
 			{ name: "unit & browser tests", command: "pnpm run test:unit:browser" },
 			...CHECKS,
+			FULL_LINT,
 			DOCS_SITE,
 			FALSY_ZERO_IDS,
 		],

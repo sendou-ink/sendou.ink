@@ -268,7 +268,6 @@ function TrimHandle(props: {
 	onKeyDown: (event: KeyboardEvent) => void;
 }) {
 	return (
-		// biome-ignore lint/a11y/useFocusableInteractive: tabindex is set, the rule reads only React's tabIndex
 		<span
 			role="slider"
 			tabindex={0}

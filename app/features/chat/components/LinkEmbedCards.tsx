@@ -1069,7 +1069,6 @@ function CoverImage(props: { to: string; src: string }) {
 
 	return (
 		<Show when={!failed()}>
-			{/* biome-ignore lint/a11y/noAriaHiddenOnFocusable: a duplicate of the card's links kept out of the tab order */}
 			{/* biome-ignore lint/a11y/useAnchorContent: the cover image is its content */}
 			<a
 				href={props.to}

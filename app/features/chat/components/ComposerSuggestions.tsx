@@ -42,7 +42,6 @@ export function ComposerSuggestions<T extends ComposerSuggestion>(props: {
 			<div id={props.id} role="listbox" aria-label={props["aria-label"]}>
 				<For each={props.suggestions} keyed={(suggestion) => suggestion.key}>
 					{(suggestion) => (
-						// biome-ignore lint/a11y/useFocusableInteractive: tabindex is set, the rule reads only React's tabIndex
 						<div
 							id={composerSuggestionId(props.id, suggestion().key)}
 							role="option"

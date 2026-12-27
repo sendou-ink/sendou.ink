@@ -620,7 +620,6 @@ export function SendouSelect<T extends object>(props: SendouSelectProps<T>) {
 				) : null}
 				{/* labelled only while open so a closed select exposes exactly one
 				element under its label (the trigger) to queries */}
-				{/* biome-ignore lint/a11y/useAriaActivedescendantWithTabindex: tabindex is set, the rule reads only React's tabIndex */}
 				<div
 					ref={listbox}
 					id={listboxId}
@@ -801,7 +800,6 @@ export function SendouSelectItem(props: SendouSelectItemProps) {
 
 	return (
 		<Show when={visible()}>
-			{/* biome-ignore lint/a11y/useFocusableInteractive: tabindex is set, the rule reads only React's tabIndex */}
 			<div
 				ref={(element) => select.elementEntries.set(element, entry)}
 				id={select.optionIdFor(props.id)}

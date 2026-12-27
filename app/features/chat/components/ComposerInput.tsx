@@ -93,8 +93,6 @@ export function ComposerInput(props: {
 
 	return (
 		<>
-			{/* biome-ignore lint/a11y/useAriaActivedescendantWithTabindex: tabindex is set, the rule reads only React's tabIndex */}
-			{/* biome-ignore lint/a11y/useFocusableInteractive: tabindex is set, the rule reads only React's tabIndex */}
 			<div
 				ref={root}
 				contenteditable={props.disabled ? "false" : "true"}

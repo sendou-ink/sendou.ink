@@ -83,7 +83,6 @@ export function InputFormField(props: InputFormFieldProps) {
 					maxlength={props.maxLength}
 					disabled={props.disabled}
 					autocomplete="off"
-					// biome-ignore lint/a11y/noAutofocus: opt-in per call site, used for inline edit forms
 					autofocus={props.autoFocus}
 					placeholder={translatedPlaceholder()}
 					aria-invalid={aria()["aria-invalid"]}

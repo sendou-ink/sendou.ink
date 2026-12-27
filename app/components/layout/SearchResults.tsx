@@ -150,7 +150,6 @@ export function SearchResultsItem(props: {
 					{content()}
 				</a>
 			) : (
-				// biome-ignore lint/a11y/useFocusableInteractive: focusable through `tabindex`, which the rule does not read in lowercase
 				<div
 					role="option"
 					tabindex={-1}
