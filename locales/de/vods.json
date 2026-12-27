@@ -3,10 +3,14 @@
 	"type.TOURNAMENT": "Turnier (PoV)",
 	"type.MATCHMAKING": "Anarchie/X Kampf/Revierkampf",
 	"type.CAST": "Turnier (Ausrichter)",
+	"type.SENDOUQ": "SendouQ",
 	"gameCount": "Spiel {{count}}",
 	"forms.title.type": "Typ",
 	"forms.title.pov": "Spieler (PoV)",
 	"forms.title.mode": "Modus",
 	"forms.title.stage": "Arena",
-	"forms.title.weapon": "Waffe"
+	"forms.title.weapon": "Waffe",
+	"copyTimestamps.stageFormat": "Arenen Format",
+	"copyTimestamps.format.short": "Kurz",
+	"copyTimestamps.format.long": "Lang"
 }
