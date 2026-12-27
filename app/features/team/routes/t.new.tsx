@@ -41,7 +41,11 @@ export default function NewTeamPage() {
 					supporters).
 				</Alert>
 			) : (
-				<SendouForm schema={createTeamSchema} title={t("team:newTeam.header")}>
+				<SendouForm
+					schema={createTeamSchema}
+					title={t("team:newTeam.header")}
+					revalidateRoot
+				>
 					{({ FormField }) => <FormField name="name" />}
 				</SendouForm>
 			)}

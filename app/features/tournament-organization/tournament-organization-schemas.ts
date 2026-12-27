@@ -19,7 +19,7 @@ import {
 	toggle,
 	userSearch,
 } from "~/form/fields";
-import { _action, id, superRefine } from "~/utils/schema";
+import { _action, id, revalidateRoot, superRefine } from "~/utils/schema";
 import { mySlugify } from "~/utils/urls";
 
 const orgNameField = textField({
@@ -165,6 +165,7 @@ export const updateIsEstablishedSchema = v.object({
 
 const deleteOrganizationActionSchema = v.object({
 	_action: _action("DELETE_ORGANIZATION"),
+	revalidateRoot,
 });
 
 const archiveOrganizationActionSchema = v.object({
@@ -177,6 +178,7 @@ const unarchiveOrganizationActionSchema = v.object({
 
 const leaveOrganizationActionSchema = v.object({
 	_action: _action("LEAVE_ORGANIZATION"),
+	revalidateRoot,
 });
 
 export const orgPageActionSchema = v.union([

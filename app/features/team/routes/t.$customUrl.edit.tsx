@@ -60,6 +60,7 @@ export default function EditTeamPage() {
 					}}
 					submitButtonText={t("common:actions.submit")}
 					submitButtonTestId="edit-team-submit-button"
+					revalidateRoot
 				>
 					{({ FormField }) => (
 						<>

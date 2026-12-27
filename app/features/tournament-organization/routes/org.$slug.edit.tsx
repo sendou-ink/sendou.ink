@@ -19,6 +19,7 @@ export default function TournamentOrganizationEditPage() {
 			<SendouForm
 				title={t("org:edit.form.title")}
 				schema={organizationEditFormSchema}
+				revalidateRoot
 				defaultValues={{
 					name: data.organization.name,
 					logo: existingImage(

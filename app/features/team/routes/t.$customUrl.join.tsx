@@ -29,6 +29,7 @@ export default function JoinTeamPage() {
 	return (
 		<Main>
 			<Form method="post" className={styles.inviteContainer}>
+				<input type="hidden" name="revalidateRoot" value="true" />
 				<div className="text-center">
 					{t(`team:validation.${validation}`, { teamName })}
 				</div>

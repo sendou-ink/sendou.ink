@@ -36,7 +36,11 @@ export default function NewOrganizationPage() {
 
 	return (
 		<Main halfWidth>
-			<SendouForm title={t("org:new.heading")} schema={newOrganizationSchema}>
+			<SendouForm
+				title={t("org:new.heading")}
+				schema={newOrganizationSchema}
+				revalidateRoot
+			>
 				{({ FormField }) => <FormField name="name" />}
 			</SendouForm>
 		</Main>
