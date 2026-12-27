@@ -14,6 +14,8 @@ export interface FormValues {
 	all: () => Values;
 	/** The value at a path (e.g. `"matches[2].mode"`), tracking only it. */
 	at: (path: string) => unknown;
+	/** All values without tracking, for event handlers and effects. */
+	latest: () => Values;
 	set: (values: Values) => void;
 }
 
@@ -46,6 +48,7 @@ export function create(initialValues: Values): FormValues {
 	return {
 		all: () => read(root) as Values,
 		at: (path) => read(nodeAt(path)),
+		latest: () => root.latest as Values,
 		set: (values) => write(root, values),
 	};
 }

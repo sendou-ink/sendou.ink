@@ -700,7 +700,7 @@ function createFormState(
 		clientErrors,
 		latest: {
 			get values() {
-				return values.all();
+				return values.latest();
 			},
 			clientErrors: initialClientErrors,
 			dirty: false,
