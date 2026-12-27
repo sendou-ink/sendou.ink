@@ -5,7 +5,7 @@ import { analyzerPage } from "~/features/build-analyzer/analyzer-urls";
 import { BUILD } from "~/features/builds/builds-constants";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { weaponSlug } from "~/utils/english-weapon-names";
-import { mySlugify } from "~/utils/urls";
+import { mySlugify } from "~/utils/slugify";
 import {
 	BuildGraphic,
 	type BuildGraphicBuild,

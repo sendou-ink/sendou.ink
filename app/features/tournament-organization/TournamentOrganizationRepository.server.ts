@@ -14,9 +14,9 @@ import {
 	tournamentRegisteredTeamCount,
 	tournamentStatus,
 } from "~/utils/kysely.server";
+import { mySlugify } from "~/utils/slugify";
 import { toDBBoolean } from "~/utils/sql";
 import { removeDiacritics } from "~/utils/strings";
-import { mySlugify } from "~/utils/urls";
 import * as OrganizationBan from "./core/OrganizationBan";
 import type * as Series from "./core/Series";
 import { TOURNAMENT_SERIES_EVENTS_PER_PAGE } from "./tournament-organization-constants";

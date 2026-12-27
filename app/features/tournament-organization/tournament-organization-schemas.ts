@@ -20,7 +20,7 @@ import {
 	userSearch,
 } from "~/form/fields";
 import { superRefine } from "~/utils/schema";
-import { mySlugify } from "~/utils/urls";
+import { mySlugify } from "~/utils/slugify";
 
 const orgNameField = textField({
 	label: "labels.name",

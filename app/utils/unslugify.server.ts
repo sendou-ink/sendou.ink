@@ -3,7 +3,7 @@ import type {
 	SubWeaponId,
 } from "~/modules/in-game-lists/types";
 import weaponTranslations from "../../locales/en/weapons.json";
-import { mySlugify } from "./urls";
+import { mySlugify } from "./slugify";
 
 function buildSlugToIdMap<T extends number>(prefix: string): Record<string, T> {
 	return Object.fromEntries(

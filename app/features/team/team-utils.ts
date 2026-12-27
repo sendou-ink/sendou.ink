@@ -5,7 +5,7 @@ import type {
 } from "~/features/team/team-constants";
 import { isSupporter } from "~/modules/permissions/utils";
 import { SHORT_NANOID_LENGTH } from "~/utils/id";
-import { mySlugify } from "~/utils/urls";
+import { mySlugify } from "~/utils/slugify";
 import type * as TeamRepository from "./TeamRepository.server";
 import { NON_PLAYER_TEAM_ROLES, TEAM } from "./team-constants";
 

@@ -1,6 +1,7 @@
 import type { JSX } from "@solidjs/web";
 import { createMemo, createUniqueId, For, Show } from "solid-js";
 import styles from "./WaveLogo.module.css";
+import * as WaveLogoShapes from "./WaveLogoShapes";
 import * as WaveLogoSinking from "./WaveLogoSinking";
 import type { WaveLogoGeometry } from "./wave-logo-types";
 
@@ -84,6 +85,8 @@ export function WaveLogo(props: {
 				: []),
 		];
 	};
+	const lineShapes = () => WaveLogoShapes.ofSegments(props.geometry.segments);
+	const shapeId = (index: number) => `${linesId}-${index}`;
 	const sinking = createMemo(() =>
 		props.isStatic ? null : WaveLogoSinking.motion(props.geometry),
 	);
@@ -173,6 +176,11 @@ export function WaveLogo(props: {
 						</clipPath>
 					)}
 				</Show>
+				<defs>
+					<For each={lineShapes().shapes}>
+						{(d, index) => <path id={shapeId(index())} d={d} />}
+					</For>
+				</defs>
 				<g
 					fill="none"
 					stroke-width={props.geometry.strokeWidth}
@@ -185,12 +193,13 @@ export function WaveLogo(props: {
 					<g data-sinking="rise">
 						<g data-sinking="drift">
 							<g id={linesId}>
-								<For each={props.geometry.segments}>
-									{(segment) => (
-										<path
-											class={INK_CLASS_NAMES[segment.ink]}
-											d={segment.d}
-											stroke-width={segment.strokeWidth}
+								<For each={lineShapes().lines}>
+									{(line) => (
+										<use
+											href={`#${shapeId(line.shapeIndex)}`}
+											y={line.y}
+											class={INK_CLASS_NAMES[line.segment.ink]}
+											stroke-width={line.segment.strokeWidth}
 										/>
 									)}
 								</For>

@@ -21,8 +21,8 @@ import {
 import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { logger } from "~/utils/logger";
 import { id } from "~/utils/schema";
+import { mySlugify } from "~/utils/slugify";
 import { errorToast, errorToastIfFalsy } from "~/utils/toasts.server";
-import { mySlugify } from "~/utils/urls";
 import * as OrganizationBan from "../core/OrganizationBan";
 import { refreshTentativeTiersCache } from "../core/tentativeTiers.server";
 import * as TournamentOrganizationRepository from "../TournamentOrganizationRepository.server";

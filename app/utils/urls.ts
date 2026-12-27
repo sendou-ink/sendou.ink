@@ -1,4 +1,3 @@
-import slugify from "slugify";
 import { Config } from "~/config";
 import type { Tables } from "~/db/tables";
 import type { Preference } from "~/db/tables-json";
@@ -535,13 +534,6 @@ export const stageMinimapImageUrlWithEnding = ({
 export function resolveBaseUrl(url: string) {
 	return new URL(url).host;
 }
-
-export const mySlugify = (name: string) => {
-	return slugify(name, {
-		lower: true,
-		strict: true,
-	});
-};
 
 export const isCustomUrl = (value: string) => {
 	return Number.isNaN(Number(value));

@@ -1,7 +1,7 @@
 import type { CastAccount } from "~/db/tables-json";
 import type { BroadcastChannel } from "~/features/broadcast/broadcast-types";
 import * as StreamQueue from "~/features/tournament-stream-queue/core/StreamQueue";
-import { mySlugify } from "~/utils/urls";
+import { mySlugify } from "~/utils/slugify";
 
 /** The tournament's broadcast channels, one per cast account, each with a slug no other channel of the tournament has. */
 export function list(castAccounts: CastAccount[] | null): BroadcastChannel[] {
