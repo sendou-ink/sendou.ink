@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { STAFF_TEST_ID } from "~/db/seed/constants";
+import { DEV_TEST_ID, STAFF_TEST_ID } from "~/db/seed/constants";
 import * as BuildFactory from "~/db/seed/factories/BuildFactory";
 import * as ChatCustomImageFactory from "~/db/seed/factories/ChatCustomImageFactory";
 import * as PlusVoteFactory from "~/db/seed/factories/PlusVoteFactory";
@@ -321,6 +321,54 @@ describe("migrateUser", () => {
 		expect(await UserRepository.findIdByIdentifier("0")).toBeDefined();
 	});
 
+	describe("of a privileged account", () => {
+		const migrateAsStaff = (args: { oldUser: number; newUser: number }) =>
+			callMutationAnswer(() => mutations.migrateUser(args), {
+				user: STAFF_TEST_ID,
+			});
+
+		beforeEach(async () => {
+			await UserFactory.createStaff();
+			await UserFactory.createDev();
+		});
+
+		test.each([
+			{ why: "the admin", privilegedId: ADMIN_ID },
+			{ why: "staff", privilegedId: STAFF_TEST_ID },
+			{ why: "a developer", privilegedId: DEV_TEST_ID },
+		])(
+			"rejects staff migrating $why as the old or the new user",
+			async ({ privilegedId }) => {
+				const otherId = users.id(2);
+
+				expect(
+					await migrateAsStaff({ oldUser: privilegedId, newUser: otherId }),
+				).toMatchObject({ status: 403 });
+				expect(
+					await migrateAsStaff({ oldUser: otherId, newUser: privilegedId }),
+				).toMatchObject({ status: 403 });
+
+				expect(await UserRepository.findLeanById(privilegedId)).toBeDefined();
+				expect(await UserRepository.findLeanById(otherId)).toBeDefined();
+			},
+		);
+
+		test("the admin migrates a staff account", async () => {
+			const answer = await callMutationAnswer(
+				() =>
+					mutations.migrateUser({
+						oldUser: STAFF_TEST_ID,
+						newUser: users.id(2),
+					}),
+				{ user: "admin" },
+			);
+
+			expect(answer).toMatchObject({ toast: { variant: "success" } });
+			expect(await UserRepository.findLeanById(users.id(2))).toBeUndefined();
+			expect(await UserRepository.findLeanById(STAFF_TEST_ID)).toBeDefined();
+		});
+	});
+
 	test("two accounts with teams results in an error", async () => {
 		await TeamFactory.create({ memberUserIds: [users.id(1)] });
 		await TeamFactory.create({ memberUserIds: [users.id(2)] });
@@ -507,11 +555,11 @@ const modLog = () =>
 		.execute();
 
 describe("staff actions about a user", () => {
-	const ban = (actor: TestUser | undefined) =>
+	const ban = (actor: TestUser | undefined, userId = targetId()) =>
 		callMutationAnswer(
 			() =>
 				mutations.banUser({
-					user: targetId(),
+					user: userId,
 					reason: "Griefing",
 					expiresAt: null,
 				}),
@@ -524,8 +572,10 @@ describe("staff actions about a user", () => {
 			{ user: actor },
 		);
 
-	const isTargetBanned = async () =>
-		(await AdminRepository.findAllBannedUsers()).has(targetId());
+	const isBanned = async (userId: number) =>
+		(await AdminRepository.findAllBannedUsers()).has(userId);
+
+	const isTargetBanned = () => isBanned(targetId());
 
 	const isTargetTournamentOrganizer = async () =>
 		Boolean(
@@ -580,6 +630,35 @@ describe("staff actions about a user", () => {
 
 		expect(await isTargetBanned()).toBe(false);
 		expect(await modLog()).toEqual([]);
+	});
+
+	test.each([
+		{ why: "the admin", userId: ADMIN_ID },
+		{ why: "staff", userId: STAFF_TEST_ID },
+		{ why: "a developer", userId: DEV_TEST_ID },
+	])("rejects staff banning $why", async ({ userId }) => {
+		await UserFactory.createDev();
+
+		expect(await ban(STAFF_TEST_ID, userId)).toMatchObject({ status: 403 });
+
+		expect(await isBanned(userId)).toBe(false);
+		expect(await modLog()).toEqual([]);
+	});
+
+	test("the admin bans a staff member", async () => {
+		const answer = await ban("admin", STAFF_TEST_ID);
+
+		expect(answer).toMatchObject({ toast: { variant: "success" } });
+		expect(await isBanned(STAFF_TEST_ID)).toBe(true);
+	});
+
+	test("the admin can't be banned, not even by themselves", async () => {
+		assertResponseErrored(
+			await ban("admin", ADMIN_ID),
+			"The admin can't be banned",
+		);
+
+		expect(await isBanned(ADMIN_ID)).toBe(false);
 	});
 
 	test("the admin gives a user tournament organizer permissions", async () => {

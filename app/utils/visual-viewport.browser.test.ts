@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import {
 	closeKeyboard,
 	openKeyboard,
@@ -6,6 +6,7 @@ import {
 } from "~/components/elements/tests/keyboard";
 import {
 	focusWithoutPanning,
+	focusWithoutScrolling,
 	keyboardIsOpen,
 	visibleViewportRect,
 } from "./visual-viewport";
@@ -113,6 +114,48 @@ describe("focusWithoutPanning", () => {
 		expect(touchEnd(element).defaultPrevented).toBe(false);
 	});
 });
+
+describe("focusWithoutScrolling", () => {
+	afterEach(() => {
+		vi.useRealTimers();
+		vi.restoreAllMocks();
+	});
+
+	test("on iOS hides a contenteditable only while it gets the focus", () => {
+		pretendIos();
+		const box = addElement("<div contenteditable></div>");
+
+		focusWithoutScrolling(box);
+
+		expect(document.activeElement).toBe(box);
+		expect(box.style.opacity).toBe("0");
+		vi.runAllTimers();
+		expect(box.style.opacity).toBe("");
+	});
+
+	test.each([
+		{
+			why: "an already focused contenteditable",
+			html: "<div contenteditable></div>",
+			focused: true,
+		},
+		{ why: "an input", html: "<input>", focused: false },
+	])("on iOS never hides $why", ({ html, focused }) => {
+		pretendIos();
+		const element = addElement(html);
+		if (focused) element.focus();
+
+		focusWithoutScrolling(element);
+
+		expect(document.activeElement).toBe(element);
+		expect(element.style.opacity).toBe("");
+	});
+});
+
+function pretendIos() {
+	vi.useFakeTimers();
+	vi.spyOn(CSS, "supports").mockReturnValue(true);
+}
 
 function fakeViewport(properties: { offsetTop: number; pageTop: number }) {
 	for (const [property, value] of Object.entries(properties)) {

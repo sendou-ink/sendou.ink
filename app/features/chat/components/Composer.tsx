@@ -379,6 +379,15 @@ export function Composer(props: {
 		input?.focus();
 	};
 
+	// left to iOS, a tap just beside the box focuses it too, but scrolls the page to it
+	const focusWhenTappedBeside = (event: TouchEvent) => {
+		const isBeside = event.target === form || event.target === composerRow;
+		if (!isBeside || sendingDisabled()) return;
+
+		event.preventDefault();
+		input?.focus();
+	};
+
 	return (
 		<>
 			{props.replyTo ? (
@@ -471,6 +480,7 @@ export function Composer(props: {
 					{ [styles.composerNoSeparator]: props.hideSeparator ?? false },
 				]}
 				onSubmit={handleSubmit}
+				onTouchEnd={focusWhenTappedBeside}
 			>
 				<div ref={composerRow} class={styles.composerRow}>
 					<ComposerInput

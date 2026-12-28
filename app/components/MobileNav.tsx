@@ -43,6 +43,7 @@ import { EventsList } from "./EventsList";
 import {
 	SendouBottomSheet,
 	SendouBottomSheetCloseButton,
+	SendouBottomSheetFrame,
 } from "./elements/BottomSheet";
 import { LinkButton } from "./elements/Button";
 import { isOwnToggle } from "./elements/Popover";
@@ -110,7 +111,6 @@ const PANEL_TYPES = ["menu", "friends", "tourneys", "chat", "you"] as const;
  */
 export function MobileNav(props: { sidebarData: SidebarData | undefined }) {
 	const [activePanel, setActivePanel] = createSignal<PanelType | null>(null);
-	const [skipAnimation, setSkipAnimation] = createSignal(false);
 	let rootElement: HTMLDivElement | undefined;
 	const user = useUser();
 	const { showUnseenDot } = useNotifications();
@@ -208,8 +208,6 @@ export function MobileNav(props: { sidebarData: SidebarData | undefined }) {
 				return;
 			}
 
-			// a panel taking another one's place appears in place instead of sliding up again
-			setSkipAnimation(activePanel() !== null);
 			setActivePanel(panel);
 			target.showPopover({ source: event.currentTarget });
 		};
@@ -225,7 +223,6 @@ export function MobileNav(props: { sidebarData: SidebarData | undefined }) {
 				id={panelIds.menu}
 				streams={props.sidebarData?.streams ?? []}
 				savedTournamentIds={props.sidebarData?.savedTournamentIds}
-				skipAnimation={skipAnimation()}
 				onToggle={onPanelToggle("menu")}
 				pendingKey={pendingNavigation.pendingKey()}
 				onItemClick={pendingNavigation.start}
@@ -235,26 +232,22 @@ export function MobileNav(props: { sidebarData: SidebarData | undefined }) {
 				<FriendsPanel
 					id={panelIds.friends}
 					friends={props.sidebarData?.friends ?? []}
-					skipAnimation={skipAnimation()}
 					onToggle={onPanelToggle("friends")}
 				/>
 				<TourneysPanel
 					id={panelIds.tourneys}
 					events={props.sidebarData?.events ?? []}
 					showScheduleNudge={props.sidebarData?.scheduleNudge ?? false}
-					skipAnimation={skipAnimation()}
 					onToggle={onPanelToggle("tourneys")}
 				/>
 				<ChatPanel
 					id={panelIds.chat}
 					isOpen={activePanel() === "chat"}
-					skipAnimation={skipAnimation()}
 					onToggle={onPanelToggle("chat")}
 				/>
 				<YouPanel
 					id={panelIds.you}
 					isOpen={activePanel() === "you"}
-					skipAnimation={skipAnimation()}
 					onToggle={onPanelToggle("you")}
 				/>
 			</Show>
@@ -395,7 +388,6 @@ function MenuPanel(props: {
 	id: string;
 	streams: SidebarData["streams"];
 	savedTournamentIds?: number[];
-	skipAnimation: boolean;
 	onToggle: PanelToggleHandler;
 	/** The item whose page is loading, it shows a spinner. */
 	pendingKey: string | null;
@@ -409,45 +401,40 @@ function MenuPanel(props: {
 		showsStaffOnlyNavItems(user()) ? [...navItems, ADMIN_NAV_ITEM] : navItems;
 
 	return (
-		<div
+		<SendouBottomSheetFrame
 			id={props.id}
-			popover="auto"
-			role="dialog"
 			aria-labelledby={titleId()}
-			class={[
-				styles.menuOverlay,
-				{ [styles.noAnimation]: props.skipAnimation },
-			]}
-			onToggle={(event) => props.onToggle(event)}
+			skipAnimation
+			onToggle={props.onToggle}
 		>
-			<div class={styles.panelDialog}>
-				<header class={styles.menuHeader}>
-					<div class={styles.panelIconContainer}>
-						<Menu size={18} />
-					</div>
-					<h2 id={titleId()} class={styles.panelTitle}>
-						{t("front:mobileNav.menu")}
-					</h2>
-					<div class={styles.menuHeaderActions}>
-						{!user()?.roles.includes("MINOR_SUPPORT") ? (
-							<LinkButton
-								to={SUPPORT_PAGE}
-								size="small"
-								icon={<Heart />}
-								variant="ghost"
-							>
-								{t("common:pages.support")}
-							</LinkButton>
-						) : null}
-						<ShareUrlButton
+			<header class={styles.menuHeader}>
+				<div class={styles.panelIconContainer}>
+					<Menu size={18} />
+				</div>
+				<h2 id={titleId()} class={styles.panelTitle}>
+					{t("front:mobileNav.menu")}
+				</h2>
+				<div class={styles.menuHeaderActions}>
+					{!user()?.roles.includes("MINOR_SUPPORT") ? (
+						<LinkButton
+							to={SUPPORT_PAGE}
+							size="small"
+							icon={<Heart />}
 							variant="ghost"
-							shape="square"
-							url={`${SENDOU_INK_BASE_URL}${location.pathname}${location.search}`}
-						/>
-						<SendouBottomSheetCloseButton sheetId={props.id} />
-					</div>
-				</header>
+						>
+							{t("common:pages.support")}
+						</LinkButton>
+					) : null}
+					<ShareUrlButton
+						variant="ghost"
+						shape="square"
+						url={`${SENDOU_INK_BASE_URL}${location.pathname}${location.search}`}
+					/>
+					<SendouBottomSheetCloseButton sheetId={props.id} />
+				</div>
+			</header>
 
+			<div class={styles.menuContent}>
 				<nav aria-label={t("front:mobileNav.menu")}>
 					<ul class={styles.navGrid}>
 						<For each={menuItems()}>
@@ -501,14 +488,13 @@ function MenuPanel(props: {
 					</ul>
 				</section>
 			</div>
-		</div>
+		</SendouBottomSheetFrame>
 	);
 }
 
 function FriendsPanel(props: {
 	id: string;
 	friends: SidebarData["friends"];
-	skipAnimation: boolean;
 	onToggle: PanelToggleHandler;
 }) {
 	const { t } = useTranslation(["front", "common"]);
@@ -529,7 +515,7 @@ function FriendsPanel(props: {
 					<ChevronRight size={14} />
 				</a>
 			}
-			skipAnimation={props.skipAnimation}
+			skipAnimation
 			onToggle={props.onToggle}
 		>
 			<For
@@ -557,7 +543,6 @@ function TourneysPanel(props: {
 	id: string;
 	events: SidebarData["events"];
 	showScheduleNudge: boolean;
-	skipAnimation: boolean;
 	onToggle: PanelToggleHandler;
 }) {
 	const { t } = useTranslation(["front", "common"]);
@@ -567,7 +552,7 @@ function TourneysPanel(props: {
 			id={props.id}
 			title={t("front:sideNav.myCalendar")}
 			icon={<Calendar size={18} />}
-			skipAnimation={props.skipAnimation}
+			skipAnimation
 			onToggle={props.onToggle}
 		>
 			{props.showScheduleNudge ? <ScheduleNudge panel /> : null}
@@ -583,7 +568,6 @@ function TourneysPanel(props: {
 function YouPanel(props: {
 	id: string;
 	isOpen: boolean;
-	skipAnimation: boolean;
 	onToggle: PanelToggleHandler;
 }) {
 	const { t } = useTranslation(["front", "common"]);
@@ -599,7 +583,7 @@ function YouPanel(props: {
 					id={props.id}
 					title={t("front:mobileNav.you")}
 					icon={<User size={18} />}
-					skipAnimation={props.skipAnimation}
+					skipAnimation
 					onToggle={props.onToggle}
 				>
 					<div class={styles.youPanelUserRow}>
@@ -674,31 +658,26 @@ function YouPanel(props: {
 function ChatPanel(props: {
 	id: string;
 	isOpen: boolean;
-	skipAnimation: boolean;
 	onToggle: PanelToggleHandler;
 }) {
 	const { t } = useTranslation(["front"]);
 	let panelElement: HTMLDivElement | undefined;
 
 	return (
-		<div
-			ref={panelElement}
+		<SendouBottomSheetFrame
+			ref={(element) => {
+				panelElement = element;
+			}}
 			id={props.id}
-			popover="auto"
-			role="dialog"
 			aria-label={t("front:mobileNav.chat")}
-			class={[
-				styles.menuOverlay,
-				{ [styles.noAnimation]: props.skipAnimation },
-			]}
-			onToggle={(event) => props.onToggle(event)}
+			class={styles.chatPanel}
+			skipAnimation
+			onToggle={props.onToggle}
 			onTouchEnd={focusWithoutPanning}
 		>
-			<div class={styles.panelDialog}>
-				{props.isOpen ? (
-					<ChatSidebar onClose={() => panelElement?.hidePopover()} />
-				) : null}
-			</div>
-		</div>
+			{props.isOpen ? (
+				<ChatSidebar onClose={() => panelElement?.hidePopover()} />
+			) : null}
+		</SendouBottomSheetFrame>
 	);
 }

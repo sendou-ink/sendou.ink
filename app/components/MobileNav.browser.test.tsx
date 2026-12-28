@@ -56,18 +56,58 @@ describe("MobileNav", () => {
 		expect(topmostElementAt(consentButton)).toBe(consentButton);
 	});
 
-	test("a panel keeps covering the whole page under an open keyboard, its content starting where the visible part does", async () => {
+	test("every panel is as tall as the others and leaves the top of the page visible", async () => {
+		await render(() => <MobileNav sidebarData={undefined} />, {
+			user: { id: 1, username: "Sendou", roles: [] } as unknown as LoggedInUser,
+		});
+
+		const heights: number[] = [];
+		for (const tab of ["Menu", "Friends", "Events", "Chat", "You"]) {
+			await page.getByRole("button", { name: tab, exact: true }).click();
+			await vi.waitFor(() => expect(openPanels()).toHaveLength(1));
+			const { top, height } =
+				openPanels()[0].lastElementChild!.getBoundingClientRect();
+			expect(top).toBeGreaterThan(0);
+			heights.push(height);
+		}
+
+		expect(new Set(heights).size).toBe(1);
+	});
+
+	test("a tap above a panel closes it without reaching the page under it", async () => {
+		const onPageClick = vi.fn();
+		const pageButton = document.createElement("button");
+		pageButton.style.cssText = "position: fixed; inset: 0 0 auto; height: 40px";
+		pageButton.addEventListener("click", onPageClick);
+		document.body.append(pageButton);
+		cleanupFns.push(() => pageButton.remove());
 		await render(() => <MobileNav sidebarData={undefined} />);
 
 		await page.getByRole("button", { name: "Menu" }).click();
-		const panel = page.getByRole("dialog", { name: "Menu" });
+		await expect
+			.element(page.getByRole("dialog", { name: "Menu" }))
+			.toBeVisible();
+		// a real press at the button's spot, which the panel covers
+		await userEvent.click(pageButton, { force: true });
+
+		await vi.waitFor(() => expect(openPanels()).toHaveLength(0));
+		expect(onPageClick).not.toHaveBeenCalled();
+	});
+
+	test("the chat panel covers the whole page under an open keyboard, its content starting where the visible part does", async () => {
+		await render(() => <MobileNav sidebarData={undefined} />, {
+			user: { id: 1, username: "Sendou", roles: [] } as unknown as LoggedInUser,
+		});
+
+		await page.getByRole("button", { name: "Chat" }).click();
+		const panel = page.getByRole("dialog", { name: "Chat" });
 		await expect.element(panel).toBeVisible();
 		simulateOpenKeyboard({ offsetTop: 200, height: 300 });
 
 		const panelRect = panel.element().getBoundingClientRect();
 		expect(panelRect.top).toBe(0);
 		expect(panelRect.bottom).toBe(window.innerHeight);
-		expect(panel.element().firstElementChild!.getBoundingClientRect().top).toBe(
+		expect(panel.element().lastElementChild!.getBoundingClientRect().top).toBe(
 			200,
 		);
 	});
@@ -356,6 +396,10 @@ function simulateOpenKeyboard({
 		root.style.removeProperty("--visual-viewport-offset-top");
 		root.style.removeProperty("--visual-viewport-height");
 	});
+}
+
+function openPanels() {
+	return mobileNav().querySelectorAll('[role="dialog"]:popover-open');
 }
 
 function mobileNav() {

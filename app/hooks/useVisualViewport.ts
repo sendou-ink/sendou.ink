@@ -1,5 +1,8 @@
 import { onSettled } from "solid-js";
-import { keyboardIsOpen } from "~/utils/visual-viewport";
+import {
+	keyboardIsOpen,
+	viewportHasKeyboardGap,
+} from "~/utils/visual-viewport";
 
 const HEIGHT_PROPERTY = "--visual-viewport-height";
 const OFFSET_TOP_PROPERTY = "--visual-viewport-offset-top";
@@ -13,34 +16,59 @@ export function useVisualViewport() {
 		const viewport = window.visualViewport;
 		if (!viewport) return;
 
+		const root = document.documentElement;
 		let lastHeight: number | null = null;
 		let lastOffsetTop: number | null = null;
+		let lastIsOpen = false;
 
 		const update = () => {
-			const { height, offsetTop } = viewport;
-			if (height === lastHeight && offsetTop === lastOffsetTop) return;
+			const isOpen = keyboardIsOpen();
+			// iOS reports the viewport only once the keyboard has slid away, leaving the space it took empty until then
+			const isClosing = !isOpen && viewportHasKeyboardGap();
+
+			const height = isClosing ? root.clientHeight : viewport.height;
+			const offsetTop = isClosing ? 0 : viewport.offsetTop;
+			if (
+				height === lastHeight &&
+				offsetTop === lastOffsetTop &&
+				isOpen === lastIsOpen
+			) {
+				return;
+			}
 
 			lastHeight = height;
 			lastOffsetTop = offsetTop;
+			lastIsOpen = isOpen;
 
-			const style = document.documentElement.style;
-			style.setProperty(HEIGHT_PROPERTY, `${height}px`);
-			style.setProperty(OFFSET_TOP_PROPERTY, `${offsetTop}px`);
-			document.documentElement.toggleAttribute(
-				KEYBOARD_OPEN_ATTRIBUTE,
-				keyboardIsOpen(),
-			);
+			root.style.setProperty(HEIGHT_PROPERTY, `${height}px`);
+			root.style.setProperty(OFFSET_TOP_PROPERTY, `${offsetTop}px`);
+			root.toggleAttribute(KEYBOARD_OPEN_ATTRIBUTE, isOpen);
+		};
+
+		// a keyboard brought back before it has slid away reports nothing either, so the focus is followed too
+		let focusFrame = 0;
+		const updateAfterFocusChange = () => {
+			if (!viewportHasKeyboardGap()) return;
+
+			cancelAnimationFrame(focusFrame);
+			// between two text fields nothing is focused for a moment
+			focusFrame = requestAnimationFrame(update);
 		};
 
 		viewport.addEventListener("resize", update);
 		viewport.addEventListener("scroll", update);
+		document.addEventListener("focusin", updateAfterFocusChange);
+		document.addEventListener("focusout", updateAfterFocusChange);
 
 		return () => {
 			viewport.removeEventListener("resize", update);
 			viewport.removeEventListener("scroll", update);
-			document.documentElement.style.removeProperty(HEIGHT_PROPERTY);
-			document.documentElement.style.removeProperty(OFFSET_TOP_PROPERTY);
-			document.documentElement.removeAttribute(KEYBOARD_OPEN_ATTRIBUTE);
+			document.removeEventListener("focusin", updateAfterFocusChange);
+			document.removeEventListener("focusout", updateAfterFocusChange);
+			cancelAnimationFrame(focusFrame);
+			root.style.removeProperty(HEIGHT_PROPERTY);
+			root.style.removeProperty(OFFSET_TOP_PROPERTY);
+			root.removeAttribute(KEYBOARD_OPEN_ATTRIBUTE);
 		};
 	});
 }

@@ -1,18 +1,20 @@
 .sheet {
 	--bottom-sheet-offset: 0px;
+	--bottom-sheet-height: 85%;
 
 	position: fixed;
-	inset: auto var(--scrollbar-width, 0px) var(--bottom-sheet-offset) 0;
+	inset: 0 var(--scrollbar-width, 0px) var(--bottom-sheet-offset) 0;
 	margin: 0;
 	padding: 0;
 	border: none;
 	width: 100%;
 	max-width: none;
 	max-height: none;
-	height: calc((100% - var(--bottom-sheet-offset)) * 0.85);
+	height: calc(100% - var(--bottom-sheet-offset));
 	background: none;
 	color: var(--color-text);
 	overflow: hidden;
+	overscroll-behavior: contain;
 	flex-direction: column;
 	outline: none;
 
@@ -76,11 +78,20 @@
 	}
 }
 
+.scrim {
+	flex: 1;
+	min-height: 0;
+	padding: 0;
+	background: none;
+	border: none;
+}
+
 .panelDialog {
 	outline: none;
 	display: flex;
 	flex-direction: column;
-	height: 100%;
+	flex-shrink: 0;
+	height: var(--bottom-sheet-height);
 }
 
 .header {

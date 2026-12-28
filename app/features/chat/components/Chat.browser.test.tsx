@@ -1414,6 +1414,28 @@ describe("Chat", () => {
 		});
 	});
 
+	test("focuses the message box itself on a tap just beside it, so iOS doesn't scroll the page to it", async () => {
+		const screen = await renderChat([createMessage()]);
+		const form = composerOf(screen).element().closest("form")!;
+		const touchEnd = new Event("touchend", { bubbles: true, cancelable: true });
+
+		form.dispatchEvent(touchEnd);
+
+		expect(touchEnd.defaultPrevented).toBe(true);
+		expect(document.activeElement).toBe(composerOf(screen).element());
+	});
+
+	test("leaves a tap on the send button to the browser", async () => {
+		const screen = await renderChat([createMessage()]);
+		await composerOf(screen).click();
+		await userEvent.keyboard("hello");
+		const touchEnd = new Event("touchend", { bubbles: true, cancelable: true });
+
+		screen.getByTestId("chat-submit-button").element().dispatchEvent(touchEnd);
+
+		expect(touchEnd.defaultPrevented).toBe(false);
+	});
+
 	describe("mentions", () => {
 		const BOB = { ...ALICE, id: 2, username: "Bob" };
 		const CAROL = { ...ALICE, id: 3, username: "Carol" };

@@ -16,6 +16,7 @@ import { clearXPLeaderboardCaches } from "~/features/user-page/core/widgets/util
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { defineFormMutation, defineMutation } from "~/form/mutation.server";
 import { requireRole } from "~/modules/permissions/guards.server";
+import { isAdmin, isDev, isStaff } from "~/modules/permissions/utils";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { notFoundIfNullish } from "~/utils/http-errors.server";
 import { id, normalizeFriendCode } from "~/utils/schema";
@@ -46,6 +47,7 @@ export const migrateUser = defineFormMutation(
 	migrateUserSchema,
 	async ({ oldUser, newUser }) => {
 		requireRole("STAFF");
+		requireAdminForPrivilegedUsers([oldUser, newUser]);
 		errorToastIfFalsy(oldUser !== newUser, "Old and new user are the same");
 
 		const mergedUser = await UserRepository.findLeanById(newUser);
@@ -287,6 +289,8 @@ export const banUser = defineFormMutation(
 	banUserSchema,
 	async ({ user: userId, expiresAt, reason }, { user }) => {
 		requireRole("STAFF");
+		requireAdminForPrivilegedUsers([userId]);
+		errorToastIfFalsy(!isAdmin({ id: userId }), "The admin can't be banned");
 
 		notFoundIfNullish(await UserRepository.findLeanById(userId));
 
@@ -397,3 +401,12 @@ export const removeChatCustomImage = defineMutation(
 		return successToast("Removed", { revalidate: REVALIDATE_ALL });
 	},
 );
+
+/** Staff can't take over or lock out the accounts of the admin, each other or developers. */
+function requireAdminForPrivilegedUsers(userIds: number[]) {
+	const isPrivileged = userIds
+		.map((userId) => ({ id: userId }))
+		.some((user) => isAdmin(user) || isStaff(user) || isDev(user));
+
+	if (isPrivileged) requireRole("ADMIN");
+}

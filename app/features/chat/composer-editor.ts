@@ -5,6 +5,7 @@
  * redo are applied to the draft and drawn again, so between edits the element holds only text nodes,
  * atoms and the `<br>` that makes a trailing line break show.
  */
+import { focusWithoutScrolling } from "~/utils/visual-viewport";
 import * as EditHistory from "./core/EditHistory";
 
 const TOKEN_ATTRIBUTE = "data-token";
@@ -241,7 +242,7 @@ export function attachComposerEditor(
 
 	return {
 		focus: () => {
-			root.focus();
+			focusWithoutScrolling(root);
 			if (!selectionOffsets(root)) placeCaret(root, draft.length);
 		},
 		replace,
