@@ -3,6 +3,7 @@ import {
 	array,
 	customField,
 	fieldset,
+	idConstant,
 	numberField,
 	textField,
 } from "~/form/fields";
@@ -71,6 +72,7 @@ const reportedTeamFieldset = fieldset({
 
 export const reportWinnersFormSchema = v.pipe(
 	v.object({
+		eventId: idConstant(),
 		participantCount: numberField({
 			label: "labels.participantCount",
 			maxLength: String(CALENDAR_EVENT_RESULT.MAX_PARTICIPANTS_COUNT).length,

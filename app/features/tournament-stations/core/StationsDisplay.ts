@@ -8,7 +8,6 @@ import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import type * as EtaSimulation from "./EtaSimulation";
 import * as StationsBoard from "./StationsBoard";
 
-/** A match as the display screen shows it. */
 export interface StationsDisplayMatch {
 	id: number;
 	/** E.g. "Winners Round 2.3", prefixed by the bracket name when the tournament has several brackets. */

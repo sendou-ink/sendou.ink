@@ -23,7 +23,6 @@ export interface LongPress {
 	didFire: () => boolean;
 }
 
-/** Calls `onLongPress` with where the finger went down once it was held there long enough. */
 export function create(onLongPress: (clientPoint: Point) => void): LongPress {
 	let timer: ReturnType<typeof setTimeout> | null = null;
 	let start: Point | null = null;

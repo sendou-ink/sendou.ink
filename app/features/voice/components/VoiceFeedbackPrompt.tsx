@@ -1,8 +1,7 @@
-import clsx from "clsx";
-import { Star } from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
+import { createSignal, Show } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
+import { Star } from "~/components/icons/lucide";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { voiceClient } from "../voice-client";
 import { VOICE_FEEDBACK_COMMENT_MAX_LENGTH } from "../voice-constants";
 import { useVoiceSnapshot } from "../voice-hooks";
@@ -12,59 +11,62 @@ const RATINGS = [1, 2, 3, 4, 5];
 
 /** Asks how the call the user just left went, in the header's voice panel. */
 export function VoiceFeedbackPrompt() {
-	const { pendingFeedback } = useVoiceSnapshot();
+	const snapshot = useVoiceSnapshot();
 
-	if (!pendingFeedback) return null;
-
-	return <FeedbackForm key={pendingFeedback.voiceSessionId} />;
+	return (
+		<Show when={snapshot().pendingFeedback?.voiceSessionId} keyed>
+			{(_voiceSessionId) => <FeedbackForm />}
+		</Show>
+	);
 }
 
 function FeedbackForm() {
 	const { t } = useTranslation(["common"]);
-	const [rating, setRating] = React.useState<number | null>(null);
-	const [comment, setComment] = React.useState("");
+	const [rating, setRating] = createSignal<number | null>(null);
+	const [comment, setComment] = createSignal("");
 
 	return (
-		<div className={styles.feedback}>
-			<span className="text-sm font-semi-bold">
+		<div class={styles.feedback}>
+			<span class="text-sm font-semi-bold">
 				{t("common:chat.voice.feedback.question")}
 			</span>
-			<div className={styles.stars}>
+			<div class={styles.stars}>
 				{RATINGS.map((value) => (
 					<button
-						key={value}
 						type="button"
-						className={clsx(
+						class={[
 							styles.star,
-							rating !== null && value <= rating && styles.starSelected,
-						)}
+							{
+								[styles.starSelected]: rating() !== null && value <= rating()!,
+							},
+						]}
 						aria-label={t("common:chat.voice.feedback.rating", {
 							rating: value,
 						})}
-						aria-pressed={rating === value}
+						aria-pressed={rating() === value ? "true" : "false"}
 						onClick={() => setRating(value)}
 					>
 						<Star size={18} />
 					</button>
 				))}
 			</div>
-			{rating !== null ? (
+			{rating() !== null ? (
 				<textarea
-					className={styles.comment}
-					value={comment}
-					maxLength={VOICE_FEEDBACK_COMMENT_MAX_LENGTH}
+					class={styles.comment}
+					value={comment()}
+					maxlength={VOICE_FEEDBACK_COMMENT_MAX_LENGTH}
 					placeholder={t("common:chat.voice.feedback.comment")}
-					onChange={(event) => setComment(event.target.value)}
+					onInput={(event) => setComment(event.currentTarget.value)}
 				/>
 			) : null}
-			<div className={styles.actions}>
-				{rating !== null ? (
+			<div class={styles.actions}>
+				{rating() !== null ? (
 					<SendouButton
 						size="small"
 						onClick={() =>
 							void voiceClient.submitFeedback({
-								rating,
-								comment: comment.trim() || null,
+								rating: rating()!,
+								comment: comment().trim() || null,
 							})
 						}
 					>

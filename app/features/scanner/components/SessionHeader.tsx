@@ -1,57 +1,47 @@
 /** The chrome above a session view: the way back (to the landing unless `back` says otherwise), the view's actions, then whatever the header shows. */
-import clsx from "clsx";
-import { ArrowLeft } from "lucide-react";
-import type * as React from "react";
-import { Link } from "react-router";
+import type { JSX } from "@solidjs/web";
+import { ArrowLeft } from "~/components/icons/lucide";
 import { SCANNER_PAGE } from "~/utils/urls";
 import { scannerSearchParams } from "../scanner-search-params";
 import styles from "./SessionHeader.module.css";
 
-export function SessionHeader({
-	back = {
-		to: scannerSearchParams.href(SCANNER_PAGE, {}),
-		label: "Back to the scanner",
-	},
-	actions,
-	children,
-}: {
+export function SessionHeader(props: {
 	back?: { to: string; label: string };
-	actions?: React.ReactNode;
-	children: React.ReactNode;
+	actions?: JSX.Element;
+	children: JSX.Element;
 }) {
+	const back = () =>
+		props.back ?? {
+			to: scannerSearchParams.href(SCANNER_PAGE, {}),
+			label: "Back to the scanner",
+		};
+
 	return (
-		<div className={styles.header}>
-			<div className={styles.topRow}>
-				<Link
-					to={back.to}
-					className={styles.back}
-					aria-label={back.label}
-					defaultShouldRevalidate={false}
-				>
-					<ArrowLeft className={styles.backIcon} />
-				</Link>
-				<div className={styles.actions}>{actions}</div>
+		<div class={styles.header}>
+			<div class={styles.topRow}>
+				<a href={back().to} class={styles.back} aria-label={back().label}>
+					<ArrowLeft class={styles.backIcon} />
+				</a>
+				<div class={styles.actions}>{props.actions}</div>
 			</div>
-			{children}
+			{props.children}
 		</div>
 	);
 }
 
 /** `Scanning` — the state word at the head of a status line; `success` for a finished one. */
-export function StatusPill({
-	tone = "info",
-	children,
-}: {
+export function StatusPill(props: {
 	tone?: "info" | "success";
-	children: React.ReactNode;
+	children: JSX.Element;
 }) {
 	return (
 		<span
-			className={clsx(styles.pill, {
-				[styles.pillSuccess]: tone === "success",
-			})}
+			class={[
+				styles.pill,
+				{ [styles.pillSuccess]: (props.tone ?? "info") === "success" },
+			]}
 		>
-			{children}
+			{props.children}
 		</span>
 	);
 }

@@ -143,7 +143,6 @@ for (const [key, lobby] of Object.entries(LOBBY_KEYS)) {
 		throw new Error(`USen lobby ${key} is "${value}", expected "${expected}"`);
 }
 
-/** English stage name (per the sendou.ink en locale) -> StageId. */
 const stageIdByEnglishName = new Map<string, StageId>(
 	stageIds.map((stageId) => [misc[`STAGE_${stageId}`]!, stageId]),
 );

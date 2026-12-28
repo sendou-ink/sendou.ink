@@ -28,7 +28,6 @@ const LOSS_CONFIRM_MIN_GAP_MS = 400;
 /** The group listed first on the action tab is alpha. */
 const WINNER_OPTIONS = { ALPHA: 1, BRAVO: 2 } as const;
 
-/** A SendouQ match: reporting and confirming its score, canceling it and queueing again after it. */
 export class SendouQMatchPage {
 	private readonly page: Page;
 	readonly locators;
@@ -119,7 +118,6 @@ export class SendouQMatchPage {
 		);
 	}
 
-	/** Reports the winner of every map of the set, `winner` winning all of them. */
 	async reportSweep(winner: Side) {
 		await this.actionTab.reportSweep(WINNER_OPTIONS[winner], MAPS_TO_WIN);
 	}
@@ -201,7 +199,6 @@ export class SendouQMatchPage {
 	/** Nominates a player, the first listed one unless named, and submits the cancel dialog. */
 	private async submitCancelDialog({ reason, nominateUserId }: CancelReport) {
 		const dialog = this.page.getByRole("dialog");
-		// each nomination checkbox carries its player's id as its value
 		await (nominateUserId
 			? dialog.locator(`input[type="checkbox"][value="${nominateUserId}"]`)
 			: dialog.getByRole("checkbox").first()
@@ -242,7 +239,6 @@ export class SendouQMatchPage {
 	}
 }
 
-/** Waits out the gap the loss confirm keeps between arming and accepting the second tap. */
 async function waitOutLossConfirmMinGap(page: Page) {
 	// biome-ignore lint/suspicious/noPlaywrightWaitForTimeout: the min gap after arming has no observable end
 	await page.waitForTimeout(LOSS_CONFIRM_MIN_GAP_MS);

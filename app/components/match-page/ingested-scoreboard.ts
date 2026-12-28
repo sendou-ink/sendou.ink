@@ -5,6 +5,7 @@ import {
 import type {
 	IngestedScoreboardData,
 	IngestedScoreboardPlayer,
+	IngestedScoreboardTimelines,
 } from "~/features/scanner-ingest/core/Scoreboards";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import type { ObjectiveTimelineEvent } from "../ObjectiveTimeline";
@@ -15,10 +16,15 @@ import type { WeaponPoolWeapon } from "./WeaponPool";
 /** Ingested scoreboard rows come winning team first, 4 players per side. */
 const SCOREBOARD_PLAYERS_PER_TEAM = 4;
 
-/** Maps a game's ingested scoreboard (stored winner-first) onto the alpha/bravo shape the timeline renders. */
+/**
+ * Maps a game's ingested scoreboard (stored winner-first) onto the alpha/bravo shape the timeline renders.
+ *
+ * @param loadTimelines reads the samples of a scoreboard sent without them, once its details are opened
+ */
 export function resolveTimelineScoreboard(
 	data: IngestedScoreboardData | undefined,
 	alphaIsWinner: boolean,
+	loadTimelines?: () => Promise<IngestedScoreboardTimelines>,
 ): TimelineMap["scoreboard"] {
 	if (!data) return undefined;
 
@@ -35,16 +41,25 @@ export function resolveTimelineScoreboard(
 
 	const winnerRows = data.players.slice(0, SCOREBOARD_PLAYERS_PER_TEAM);
 	const loserRows = data.players.slice(SCOREBOARD_PLAYERS_PER_TEAM);
-	const [winnerScore, loserScore] = data.scores;
+	const toAlphaFirst = ([winnerScore, loserScore]: [
+		number | null,
+		number | null,
+	]): [number | null, number | null] =>
+		alphaIsWinner ? [winnerScore, loserScore] : [loserScore, winnerScore];
+	const toTimelines = (timelines: IngestedScoreboardTimelines) => ({
+		objective: toTimelineObjective(timelines.objective, alphaIsWinner),
+		playerStatus: toTimelinePlayerStatus(timelines.playerStatus, alphaIsWinner),
+	});
 
 	return {
-		scores: alphaIsWinner
-			? ([winnerScore, loserScore] as [number | null, number | null])
-			: ([loserScore, winnerScore] as [number | null, number | null]),
+		scores: toAlphaFirst(data.scores),
+		objectiveScores: toAlphaFirst(data.objectiveScores),
 		alpha: toTimelinePlayers(alphaIsWinner ? winnerRows : loserRows),
 		bravo: toTimelinePlayers(alphaIsWinner ? loserRows : winnerRows),
-		objective: toTimelineObjective(data.objective, alphaIsWinner),
-		playerStatus: toTimelinePlayerStatus(data.playerStatus, alphaIsWinner),
+		timelines: data.hasTimelines
+			? () =>
+					loadTimelines ? loadTimelines().then(toTimelines) : toTimelines(data)
+			: undefined,
 		replays: data.replays,
 	};
 }

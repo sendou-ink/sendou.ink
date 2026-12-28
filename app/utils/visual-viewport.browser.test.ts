@@ -1,16 +1,52 @@
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import {
 	closeKeyboard,
 	openKeyboard,
 	shrinkViewport,
 } from "~/components/elements/tests/keyboard";
-import { focusWithoutPanning, keyboardIsOpen } from "./visual-viewport";
+import {
+	focusWithoutPanning,
+	focusWithoutScrolling,
+	keyboardIsOpen,
+	visibleViewportRect,
+} from "./visual-viewport";
 
 const FOCUSED_ELEMENT_ID = "test-focused-element";
 
 afterEach(() => {
 	document.getElementById(FOCUSED_ELEMENT_ID)?.remove();
 	closeKeyboard();
+});
+
+describe("visibleViewportRect", () => {
+	const PANNED = 108;
+
+	afterEach(() => {
+		document.body.style.height = "";
+		window.scrollTo(0, 0);
+		for (const property of ["offsetTop", "pageTop"]) {
+			Reflect.deleteProperty(window.visualViewport!, property);
+		}
+	});
+
+	test.each([
+		{
+			why: "where client rects are measured from the layout viewport",
+			pageTop: PANNED * 2,
+			expected: PANNED,
+		},
+		{
+			why: "where they are measured from the visual viewport already (iOS with the keyboard open)",
+			pageTop: PANNED,
+			expected: 0,
+		},
+	])("has the top of the visible area $why", ({ pageTop, expected }) => {
+		document.body.style.height = "5000px";
+		window.scrollTo(0, PANNED);
+		fakeViewport({ offsetTop: PANNED, pageTop });
+
+		expect(visibleViewportRect().top).toBe(expected);
+	});
 });
 
 describe("keyboardIsOpen", () => {
@@ -78,6 +114,57 @@ describe("focusWithoutPanning", () => {
 		expect(touchEnd(element).defaultPrevented).toBe(false);
 	});
 });
+
+describe("focusWithoutScrolling", () => {
+	afterEach(() => {
+		vi.useRealTimers();
+		vi.restoreAllMocks();
+	});
+
+	test("on iOS hides a contenteditable only while it gets the focus", () => {
+		pretendIos();
+		const box = addElement("<div contenteditable></div>");
+
+		focusWithoutScrolling(box);
+
+		expect(document.activeElement).toBe(box);
+		expect(box.style.opacity).toBe("0");
+		vi.runAllTimers();
+		expect(box.style.opacity).toBe("");
+	});
+
+	test.each([
+		{
+			why: "an already focused contenteditable",
+			html: "<div contenteditable></div>",
+			focused: true,
+		},
+		{ why: "an input", html: "<input>", focused: false },
+	])("on iOS never hides $why", ({ html, focused }) => {
+		pretendIos();
+		const element = addElement(html);
+		if (focused) element.focus();
+
+		focusWithoutScrolling(element);
+
+		expect(document.activeElement).toBe(element);
+		expect(element.style.opacity).toBe("");
+	});
+});
+
+function pretendIos() {
+	vi.useFakeTimers();
+	vi.spyOn(CSS, "supports").mockReturnValue(true);
+}
+
+function fakeViewport(properties: { offsetTop: number; pageTop: number }) {
+	for (const [property, value] of Object.entries(properties)) {
+		Object.defineProperty(window.visualViewport!, property, {
+			configurable: true,
+			value,
+		});
+	}
+}
 
 function addElement(html: string) {
 	const template = document.createElement("template");

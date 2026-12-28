@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { page } from "vitest/browser";
-import { type RenderResult, render } from "vitest-browser-react";
 import { invariant } from "~/utils/invariant";
+import { render } from "~/utils/test-render";
 import { SendouPopover } from "./Popover";
 import { SendouSelect, SendouSelectItem } from "./Select";
 import { closeKeyboard, KEYBOARD_HEIGHT, openKeyboard } from "./tests/keyboard";
@@ -28,7 +28,7 @@ function openPopover() {
 }
 
 /** The popover opens a frame after its trigger is clicked (`useShowPopoverOnOpen`). */
-async function openedDialog(screen: RenderResult) {
+async function openedDialog(screen: Awaited<ReturnType<typeof render>>) {
 	const dialog = screen.getByRole("dialog");
 	await expect.element(dialog).toBeVisible();
 	return dialog.element();
@@ -53,10 +53,8 @@ function ManySeasonsSelect() {
 			placeholder="Pick a season"
 			search={{ placeholder: "Search seasons..." }}
 		>
-			{({ id, name }: (typeof MANY_SEASONS)[number]) => (
-				<SendouSelectItem key={id} id={id}>
-					{name}
-				</SendouSelectItem>
+			{(season: (typeof MANY_SEASONS)[number]) => (
+				<SendouSelectItem id={season.id}>{season.name}</SendouSelectItem>
 			)}
 		</SendouSelect>
 	);
@@ -64,13 +62,13 @@ function ManySeasonsSelect() {
 
 describe("useFloatingLayer", () => {
 	test("centers the popover under its trigger", async () => {
-		const screen = await render(
+		const screen = await render(() => (
 			<div style={{ padding: "100px" }}>
 				<SendouPopover trigger={<button type="button">Filters</button>}>
 					Filter by season
 				</SendouPopover>
-			</div>,
-		);
+			</div>
+		));
 
 		const trigger = screen.getByRole("button", { name: "Filters" });
 		await trigger.click();
@@ -95,21 +93,19 @@ describe("useFloatingLayer", () => {
 	});
 
 	test("gives the select popover the width of its trigger", async () => {
-		const screen = await render(
+		const screen = await render(() => (
 			<div style={{ padding: "100px" }}>
 				<SendouSelect
 					label="Season"
 					items={SEASONS}
 					placeholder="Pick a season"
 				>
-					{({ id, name }: (typeof SEASONS)[number]) => (
-						<SendouSelectItem key={id} id={id}>
-							{name}
-						</SendouSelectItem>
+					{(season: (typeof SEASONS)[number]) => (
+						<SendouSelectItem id={season.id}>{season.name}</SendouSelectItem>
 					)}
 				</SendouSelect>
-			</div>,
-		);
+			</div>
+		));
 
 		const trigger = screen.getByRole("button", { name: /Pick a season/ });
 		await trigger.click();
@@ -126,11 +122,11 @@ describe("useFloatingLayer", () => {
 	});
 
 	test("opens a select upwards when its options do not fit below the trigger", async () => {
-		const screen = await render(
-			<div style={{ marginTop: "calc(100vh - 100px)" }}>
+		const screen = await render(() => (
+			<div style={{ "margin-top": "calc(100vh - 100px)" }}>
 				<ManySeasonsSelect />
-			</div>,
-		);
+			</div>
+		));
 
 		const trigger = screen.getByRole("button", { name: /Pick a season/ });
 		await trigger.click();
@@ -148,11 +144,11 @@ describe("useFloatingLayer", () => {
 	});
 
 	test("caps a long select to the space below its trigger", async () => {
-		const screen = await render(
+		const screen = await render(() => (
 			<div style={{ padding: "100px" }}>
 				<ManySeasonsSelect />
-			</div>,
-		);
+			</div>
+		));
 
 		const trigger = screen.getByRole("button", { name: /Pick a season/ });
 		await trigger.click();
@@ -179,11 +175,11 @@ describe("useFloatingLayer", () => {
 	});
 
 	test("keeps the select where it opened when searching shrinks the list", async () => {
-		const screen = await render(
-			<div style={{ marginTop: "calc(100vh - 100px)" }}>
+		const screen = await render(() => (
+			<div style={{ "margin-top": "calc(100vh - 100px)" }}>
 				<ManySeasonsSelect />
-			</div>,
-		);
+			</div>
+		));
 
 		const trigger = screen.getByRole("button", { name: /Pick a season/ });
 		await trigger.click();
@@ -202,13 +198,13 @@ describe("useFloatingLayer", () => {
 	});
 
 	test("follows its trigger when the page scrolls", async () => {
-		const screen = await render(
+		const screen = await render(() => (
 			<div style={{ padding: "100px", height: "300vh" }}>
 				<SendouPopover trigger={<button type="button">Filters</button>}>
 					Filter by season
 				</SendouPopover>
-			</div>,
-		);
+			</div>
+		));
 
 		const trigger = screen.getByRole("button", { name: "Filters" });
 		await trigger.click();
@@ -228,11 +224,11 @@ describe("useFloatingLayer", () => {
 	});
 
 	test("keeps a select out from under the keyboard taking the space below it", async () => {
-		const screen = await render(
+		const screen = await render(() => (
 			<div style={{ padding: "100px" }}>
 				<ManySeasonsSelect />
-			</div>,
-		);
+			</div>
+		));
 
 		const trigger = screen.getByRole("button", { name: /Pick a season/ });
 		await trigger.click();
@@ -256,11 +252,11 @@ describe("useFloatingLayer", () => {
 	});
 
 	test("flips over when scrolling leaves it more room on the other side", async () => {
-		const screen = await render(
-			<div style={{ marginTop: "calc(100vh - 100px)", height: "300vh" }}>
+		const screen = await render(() => (
+			<div style={{ "margin-top": "calc(100vh - 100px)", height: "300vh" }}>
 				<ManySeasonsSelect />
-			</div>,
-		);
+			</div>
+		));
 
 		const trigger = screen.getByRole("button", { name: /Pick a season/ });
 		await trigger.click();
@@ -293,11 +289,11 @@ describe("useFloatingLayer", () => {
 		root.style.setProperty("--popover-boundary-bottom", "55px");
 
 		try {
-			const screen = await render(
+			const screen = await render(() => (
 				<div style={{ padding: "100px" }}>
 					<ManySeasonsSelect />
-				</div>,
-			);
+				</div>
+			));
 			const trigger = screen.getByRole("button", { name: /Pick a season/ });
 			await trigger.click();
 			await expect
@@ -322,11 +318,13 @@ describe("useFloatingLayer", () => {
 		try {
 			// pixels rather than viewport units, so the trigger stays put when the
 			// viewport shrinks, and high enough up to stay in view once it has
-			const screen = await render(
-				<div style={{ marginTop: innerHeight - 200, height: "300vh" }}>
+			const screen = await render(() => (
+				<div
+					style={{ "margin-top": `${innerHeight - 200}px`, height: "300vh" }}
+				>
 					<ManySeasonsSelect />
-				</div>,
-			);
+				</div>
+			));
 			const trigger = screen.getByRole("button", { name: /Pick a season/ });
 			await trigger.click();
 			await expect
@@ -350,15 +348,15 @@ describe("useFloatingLayer", () => {
 	});
 
 	test("stays put under an anchor in a sticky header while the page scrolls", async () => {
-		const screen = await render(
+		const screen = await render(() => (
 			<div style={{ height: "300vh" }}>
-				<header style={{ position: "sticky", top: 0, padding: 20 }}>
+				<header style={{ position: "sticky", top: "0px", padding: "20px" }}>
 					<SendouPopover trigger={<button type="button">Filters</button>}>
 						Filter by season
 					</SendouPopover>
 				</header>
-			</div>,
-		);
+			</div>
+		));
 
 		const trigger = screen.getByRole("button", { name: "Filters" });
 		await trigger.click();
@@ -380,13 +378,13 @@ describe("useFloatingLayer", () => {
 	});
 
 	test("hides while its trigger is scrolled out of sight and shows again once it is back", async () => {
-		const screen = await render(
+		const screen = await render(() => (
 			<div style={{ padding: "100px", height: "300vh" }}>
 				<SendouPopover trigger={<button type="button">Filters</button>}>
 					Filter by season
 				</SendouPopover>
-			</div>,
-		);
+			</div>
+		));
 
 		await screen.getByRole("button", { name: "Filters" }).click();
 		const popover = await openedDialog(screen);
@@ -406,16 +404,16 @@ describe("useFloatingLayer", () => {
 	});
 
 	test("hides once a scrolling container clips its trigger", async () => {
-		const screen = await render(
-			<div data-testid="scroller" style={{ height: 200, overflow: "auto" }}>
+		const screen = await render(() => (
+			<div data-testid="scroller" style={{ height: "200px", overflow: "auto" }}>
 				<div style={{ padding: "20px 0" }}>
 					<SendouPopover trigger={<button type="button">Filters</button>}>
 						Filter by season
 					</SendouPopover>
 				</div>
-				<div style={{ height: 1000 }} />
-			</div>,
-		);
+				<div style={{ height: "1000px" }} />
+			</div>
+		));
 
 		await screen.getByRole("button", { name: "Filters" }).click();
 		const popover = await openedDialog(screen);

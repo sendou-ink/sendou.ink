@@ -513,6 +513,8 @@ describe("deriveScoreboardData", () => {
 				s: 2,
 				paint: 1000,
 			})),
+			objectiveScores: [null, null],
+			hasTimelines: false,
 		});
 	});
 
@@ -556,6 +558,26 @@ describe("deriveScoreboardData", () => {
 				},
 			],
 		});
+	});
+
+	test("derives the scores implied by the last counter reads, winner first", () => {
+		const data = derive([
+			{
+				data: sideSwapped(testMatch({ objective: testObjective() })),
+				povUserId: null,
+			},
+		]);
+
+		expect(data!.objectiveScores).toEqual([20, 0]);
+	});
+
+	test.each([
+		{ why: "counter samples", match: { objective: testObjective() } },
+		{ why: "status samples", match: { playerStatus: testPlayerStatus() } },
+	])("a scoreboard with only $why has timelines", ({ match }) => {
+		const data = derive([{ data: testMatch(match), povUserId: null }]);
+
+		expect(data!.hasTimelines).toBe(true);
 	});
 
 	test("derives counter samples winner-first", () => {

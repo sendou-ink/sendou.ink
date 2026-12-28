@@ -67,7 +67,6 @@ export class Store {
 		return this.matchesByRoundId.get(roundId)?.length ?? 0;
 	}
 
-	/** Records that a match row of this store was mutated. */
 	markMatchChanged(match: MatchData): void {
 		if (this.matchesById.get(match.id) !== match)
 			throw new Error("Match is not a row of this store.");
@@ -75,7 +74,6 @@ export class Store {
 		this.changedMatchIds.add(match.id);
 	}
 
-	/** Final version of every match row written during this operation. */
 	changedMatches(): MatchData[] {
 		return this.data.match.filter((match) =>
 			this.changedMatchIds.has(match.id),

@@ -1,5 +1,4 @@
-import * as React from "react";
-import { useLatestRef } from "~/hooks/useLatestRef";
+import { type Accessor, createEffect } from "solid-js";
 import { isScrollLocked } from "~/modules/scroll-lock/scroll-lock";
 import { keyboardIsOpen } from "~/utils/visual-viewport";
 import { floatingBounds } from "./useFloatingLayer";
@@ -8,18 +7,16 @@ const PADDING_PROPERTY = "--floating-viewport-padding";
 
 // Brings the anchor of an open popover back on screen if the mobile keyboard opens over it
 export function useScrollIntoView(
-	isOpen: boolean,
+	isOpen: Accessor<boolean>,
 	getAnchor: () => Element | null,
 ) {
-	const getAnchorRef = useLatestRef(getAnchor);
-
-	React.useEffect(() => {
+	createEffect(isOpen, (open) => {
 		const viewport = window.visualViewport;
-		if (!isOpen || !viewport) return;
+		if (!open || !viewport) return;
 
 		const onResize = () => {
 			if (!keyboardIsOpen()) return;
-			const anchor = getAnchorRef.current();
+			const anchor = getAnchor();
 			if (anchor) {
 				revealAboveKeyboard(anchor);
 			}
@@ -27,7 +24,7 @@ export function useScrollIntoView(
 
 		viewport.addEventListener("resize", onResize);
 		return () => viewport.removeEventListener("resize", onResize);
-	}, [isOpen]);
+	});
 }
 
 function revealAboveKeyboard(anchor: Element) {

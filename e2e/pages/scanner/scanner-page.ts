@@ -11,7 +11,6 @@ const SETTINGS_STORAGE_KEY = "scanner:settings";
 /** Loading the scanner assets and reading a video or a live screen outlast the default timeout. */
 export const SCAN_TIMEOUT = 45_000;
 
-/** `/scanner` */
 export class ScannerPage {
 	private readonly page: Page;
 	readonly locators;

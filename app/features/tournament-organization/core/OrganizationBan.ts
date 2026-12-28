@@ -5,7 +5,6 @@
 
 import { databaseTimestampToDate } from "~/utils/dates";
 
-/** Whether the ban still applies: it has no expiry or the expiry is in the future. */
 export function isActive(
 	{ expiresAt }: { expiresAt: number | null },
 	now = new Date(),

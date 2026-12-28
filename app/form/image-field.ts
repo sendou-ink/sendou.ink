@@ -49,7 +49,6 @@ const IMAGE_FIELD_DIMENSION_PRESETS = {
 	"thick-banner": { width: 1000, height: 500 },
 } as const;
 
-/** Resolves an `image` field's `dimensions` (preset name or explicit numbers) to a `{ width, height }`. */
 export function resolveImageFieldDimensions(
 	dimensions?: ImageFieldDimensions,
 ): {

@@ -53,12 +53,10 @@ export interface RangeCircle {
 	kind: "reach" | "blast";
 }
 
-/** The sub of a weapon's kit. */
 export function subOf(weaponId: MainWeaponId): SubWeaponId {
 	return mainWeaponParams(weaponId).subWeaponId;
 }
 
-/** The special of a weapon's kit. */
 export function specialOf(weaponId: MainWeaponId): SpecialWeaponId {
 	return mainWeaponParams(weaponId).specialWeaponId;
 }

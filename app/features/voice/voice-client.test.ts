@@ -73,7 +73,6 @@ function pendingJoins() {
 	};
 }
 
-/** Grants every join, each with a new voice session id starting from 10. */
 function joinsInTurn() {
 	let nextSessionId = 10;
 

@@ -13,37 +13,39 @@ type TeamSearchFormFieldProps = FormFieldProps<"team-search"> &
 		disabled?: boolean;
 	};
 
-export function TeamSearchFormField({
-	name,
-	label,
-	bottomText,
-	error,
-	required,
-	onChange,
-	onBlur,
-	onTeamSelected,
-	initialTeam,
-	disabled,
-}: TeamSearchFormFieldProps) {
+export function TeamSearchFormField(props: TeamSearchFormFieldProps) {
 	const { translatedLabel } = useTranslatedTexts({
-		label,
+		label: () => props.label,
 	});
+
+	const aria = () =>
+		ariaAttributes({
+			name: props.name,
+			error: props.error,
+			bottomText: props.bottomText,
+		});
 
 	return (
 		<SearchFormFieldWrapper>
 			<TeamSearch
-				initialTeam={initialTeam}
+				initialTeam={props.initialTeam}
 				onChange={(team) => {
-					onChange(team?.id ?? null);
-					onTeamSelected?.(team);
+					props.onChange(team?.id ?? null);
+					props.onTeamSelected?.(team);
 				}}
-				onBlur={() => onBlur?.()}
-				label={translatedLabel}
-				isRequired={required}
-				isDisabled={disabled}
-				{...ariaAttributes({ name, error, bottomText })}
+				onBlur={() => props.onBlur?.()}
+				label={translatedLabel()}
+				isRequired={props.required}
+				isDisabled={props.disabled}
+				aria-invalid={aria()["aria-invalid"]}
+				aria-describedby={aria()["aria-describedby"]}
+				aria-errormessage={aria()["aria-errormessage"]}
 			/>
-			<FormFieldMessages name={name} error={error} bottomText={bottomText} />
+			<FormFieldMessages
+				name={props.name}
+				error={props.error}
+				bottomText={props.bottomText}
+			/>
 		</SearchFormFieldWrapper>
 	);
 }

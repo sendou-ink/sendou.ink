@@ -28,7 +28,6 @@ export function abortSubscriptions() {
 	abortControllers.length = 0;
 }
 
-/** Lets queued EventBus deliveries drain. */
 export function flushEvents() {
 	return new Promise<void>((resolve) => setTimeout(resolve));
 }

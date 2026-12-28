@@ -4,13 +4,7 @@ import {
 	SendouSelectItem,
 } from "~/components/elements/Select";
 
-/** A select of the designer's controls, its options given as values with their labels. */
-export function Choice<Value extends SelectKey>({
-	label,
-	value,
-	options,
-	onChange,
-}: {
+export function Choice<Value extends SelectKey>(props: {
 	label: string;
 	value: Value;
 	options: Array<{ value: Value; label: string }>;
@@ -18,19 +12,17 @@ export function Choice<Value extends SelectKey>({
 }) {
 	return (
 		<SendouSelect
-			label={label}
-			items={options.map((option) => ({ id: option.value, ...option }))}
-			selectedKey={value}
+			label={props.label}
+			items={props.options.map((option) => ({ id: option.value, ...option }))}
+			selectedKey={props.value}
 			onSelectionChange={(key) => {
-				const option = options.find((candidate) => candidate.value === key);
-				if (option) onChange(option.value);
+				const option = props.options.find(
+					(candidate) => candidate.value === key,
+				);
+				if (option) props.onChange(option.value);
 			}}
 		>
-			{(item) => (
-				<SendouSelectItem key={item.id} id={item.id}>
-					{item.label}
-				</SendouSelectItem>
-			)}
+			{(item) => <SendouSelectItem id={item.id}>{item.label}</SendouSelectItem>}
 		</SendouSelect>
 	);
 }

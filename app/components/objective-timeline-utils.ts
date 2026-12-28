@@ -77,7 +77,6 @@ export function smoothPenalties(
 	return result;
 }
 
-/** One counter read: when it was made and the count displayed per team. */
 export interface ObjectiveScoreRead {
 	/** whole seconds into the source (video, stream or game) the read was made at */
 	t: number;

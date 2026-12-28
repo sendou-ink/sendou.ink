@@ -41,7 +41,6 @@ export class UserSeasonsPage {
 		return downloadPromise;
 	}
 
-	/** Follows the link to the season's stats page. */
 	async openStats() {
 		await this.page.getByRole("link", { name: "See all stats" }).click();
 	}

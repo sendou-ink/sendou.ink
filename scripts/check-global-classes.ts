@@ -1,6 +1,6 @@
 /** biome-ignore-all lint/suspicious/noConsole: CLI script output */
 
-// checks that every plain class name in a `className` ("stack md") is in one of the global stylesheets,
+// checks that every plain class name in a `class` ("stack md") is in one of the global stylesheets,
 // run by `pnpm run checks`. A class whose styles were removed or moved to a CSS module, or a utility
 // class that never existed, otherwise only shows as missing styles. Classes of CSS modules (`styles.x`)
 // are not looked at
@@ -47,7 +47,7 @@ for (const { file, source, program } of codeFiles) {
 	walk(program, (node) => {
 		if (
 			node.type === "JSXAttribute" &&
-			/^(className|\w+ClassName)$/.test(String((node.name as AstNode).name))
+			/^(class|\w+Class(Name)?)$/.test(String((node.name as AstNode).name))
 		) {
 			for (const literal of classLiterals(node.value as AstNode | null)) {
 				for (const name of literal.text.split(/\s+/).filter(Boolean)) {
@@ -71,7 +71,7 @@ if (problems.length > 0) {
 }
 console.log(`global classes ok (${checkedCount} uses)`);
 
-/** The string literals of a `className` value that end up in it, not those only compared against. */
+/** The string literals of a `class` value that end up in it, not those only compared against. */
 function classLiterals(
 	node: AstNode | null,
 ): Array<{ node: AstNode; text: string }> {

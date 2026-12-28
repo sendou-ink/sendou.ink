@@ -10,7 +10,6 @@ import {
 	LOG_IN_URL,
 	LOG_OUT_URL,
 	NOTIFICATIONS_DATA_ROUTE,
-	NOTIFICATIONS_MARK_AS_SEEN_ROUTE,
 	NOTIFICATIONS_SUBSCRIBE_ROUTE,
 	SUSPENDED_PAGE,
 } from "~/utils/urls";
@@ -27,7 +26,6 @@ const HELPDESK_OPEN_PATHS = [
 	CHAT_ROOMS_DATA_ROUTE,
 	"/sse",
 	NOTIFICATIONS_DATA_ROUTE,
-	NOTIFICATIONS_MARK_AS_SEEN_ROUTE,
 	NOTIFICATIONS_SUBSCRIBE_ROUTE,
 	LAYOUT_DATA_ROUTE,
 ];
@@ -39,7 +37,6 @@ const HELPDESK_OPEN_PATH_PREFIXES = [
 
 const SSE_TOPICS_PATH = /^\/sse\/[^/]+\/topics$/;
 
-/** Whether a banned user may open the path (React Router's normalized pathname, no `.data` suffix). */
 export function isOpenPath(
 	pathname: string,
 	{ isHelpdeskRevoked }: { isHelpdeskRevoked: boolean },

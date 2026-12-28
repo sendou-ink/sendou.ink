@@ -7,7 +7,6 @@ import { dateToDatabaseTimestamp } from "~/utils/dates";
 
 type ModAuditLogType = Tables["ModAuditLog"]["type"];
 
-/** Logs a text written by the acting user, in the caller's transaction. */
 export function insert(
 	{ type, text }: { type: ModAuditLogType; text: string },
 	trx: Transaction<DB>,

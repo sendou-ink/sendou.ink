@@ -2,7 +2,6 @@ import type { Page } from "@playwright/test";
 import { userPage } from "~/utils/urls";
 import { navigate, selectWeapon, submit } from "../../helpers/playwright";
 
-/** `/u/:identifier/edit-widgets` */
 export class UserEditWidgetsPage {
 	private readonly page: Page;
 	readonly locators;
@@ -37,17 +36,14 @@ export class UserEditWidgetsPage {
 		return this.page.getByTestId(`supporter-only-${widgetId}`);
 	}
 
-	/** Removes one of the selected widgets by its id. */
 	async removeWidget(widgetId: string) {
 		await this.page.getByTestId(`remove-widget-${widgetId}`).click();
 	}
 
-	/** Expands the settings of one of the selected widgets. */
 	async openWidgetSettings(widgetId: string) {
 		await this.page.getByTestId(`widget-settings-${widgetId}`).click();
 	}
 
-	/** Picks one favorite badge in the badges widget's settings. */
 	async selectFavoriteBadge(badgeId: number) {
 		await this.locators.badgesSelector.selectOption(String(badgeId));
 	}

@@ -1,5 +1,4 @@
 import { deleteAllRows } from "~/db/wipe";
-import * as FeedIndexer from "~/features/feed/core/FeedIndexer.server";
 import { clearAllTournamentDataCache } from "~/features/tournament-bracket/core/Tournament.server";
 import { withoutInfoLogs } from "~/utils/logger";
 import { resetFactories } from "./core/defineFactory";
@@ -58,7 +57,6 @@ export async function seed() {
 	);
 	await runModule(() => seedHelpdesk({ users, tournaments }));
 	await runModule(() => seedTestTournament(users));
-	await runModule(() => FeedIndexer.run());
 
 	clearAllTournamentDataCache();
 }

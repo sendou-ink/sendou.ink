@@ -1,3 +1,4 @@
+import { Show } from "solid-js";
 import { LocaleTime } from "~/components/LocaleTime";
 import { LocaleTimeRange } from "~/components/LocaleTimeRange";
 
@@ -17,28 +18,28 @@ interface MatchBannerStartedAtProps {
 	endTime?: Date | null;
 }
 
-export function MatchBannerStartedAt({
-	time,
-	endTime,
-}: MatchBannerStartedAtProps) {
-	if (endTime) {
-		return (
-			<LocaleTimeRange
-				from={time}
-				to={endTime}
-				options={FORMAT_OPTIONS}
-				className={CLASS_NAME}
-				inline
-			/>
-		);
-	}
-
+export function MatchBannerStartedAt(props: MatchBannerStartedAtProps) {
 	return (
-		<LocaleTime
-			date={time}
-			options={FORMAT_OPTIONS}
-			className={CLASS_NAME}
-			inline
-		/>
+		<Show
+			when={props.endTime}
+			fallback={
+				<LocaleTime
+					date={props.time}
+					options={FORMAT_OPTIONS}
+					class={CLASS_NAME}
+					inline
+				/>
+			}
+		>
+			{(endTime) => (
+				<LocaleTimeRange
+					from={props.time}
+					to={endTime()}
+					options={FORMAT_OPTIONS}
+					class={CLASS_NAME}
+					inline
+				/>
+			)}
+		</Show>
 	);
 }

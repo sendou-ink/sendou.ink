@@ -1,29 +1,55 @@
-import * as React from "react";
+import type { JSX } from "@solidjs/web";
+import { type Accessor, createContext, useContext } from "solid-js";
+import type { TournamentLayoutQueryData } from "~/features/tournament/api/tournament-queries";
 import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
 
 // outside the to.$id route module on purpose: HMR re-executing a route module gives a context
 // created there a new identity, leaving sibling route modules reading the stale one (null)
-const TournamentContext = React.createContext<Tournament | null>(null);
+const TournamentContext = createContext<Accessor<Tournament> | null>(null);
 
 /** Rendered by the tournament layout, and again by views loading their own bracket match data to override it. */
-export function TournamentProvider({
-	tournament,
-	children,
-}: {
+export function TournamentProvider(props: {
 	tournament: Tournament;
-	children: React.ReactNode;
+	children: JSX.Element;
 }) {
 	return (
-		<TournamentContext.Provider value={tournament}>
-			{children}
-		</TournamentContext.Provider>
+		<TournamentContext value={() => props.tournament}>
+			{props.children}
+		</TournamentContext>
 	);
 }
 
-export function useTournament() {
-	const tournament = React.useContext(TournamentContext);
+/** The tournament being viewed, rebuilt when the tournament layout's queries refresh. */
+export function useTournament(): Accessor<Tournament> {
+	const tournament = useContext(TournamentContext);
 	if (!tournament) {
 		throw new Error("useTournament must be used within TournamentProvider");
 	}
 	return tournament;
+}
+
+export interface TournamentLayoutContextValue {
+	bracketExpanded: Accessor<boolean>;
+	setBracketExpanded: (expanded: boolean) => void;
+	preparedMaps: Accessor<TournamentLayoutQueryData["preparedMaps"]>;
+	vods: Accessor<NonNullable<TournamentLayoutQueryData["vods"]>>;
+}
+
+export const TournamentLayoutContext =
+	createContext<TournamentLayoutContextValue>();
+
+export function useBracketExpanded() {
+	const { bracketExpanded, setBracketExpanded } = useContext(
+		TournamentLayoutContext,
+	);
+
+	return { bracketExpanded, setBracketExpanded };
+}
+
+export function useTournamentPreparedMaps() {
+	return useContext(TournamentLayoutContext).preparedMaps;
+}
+
+export function useTournamentVods() {
+	return useContext(TournamentLayoutContext).vods;
 }

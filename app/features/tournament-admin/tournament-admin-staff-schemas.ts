@@ -4,14 +4,23 @@ import {
 	TOURNAMENT_STAFF_ROLES,
 	type TournamentStaffRole,
 } from "~/features/tournament/tournament-constants";
-import { array, fieldset, select, textField, userSearch } from "~/form/fields";
+import {
+	array,
+	fieldset,
+	idConstant,
+	select,
+	textField,
+	userSearch,
+} from "~/form/fields";
 import { superRefine } from "~/utils/schema";
+
+export const CAST_ACCOUNTS_MAX = 5;
 
 export const adminStreamFormSchema = v.object({
 	castAccounts: array({
 		label: "labels.castAccounts",
 		bottomText: "bottomTexts.castAccounts",
-		max: 5,
+		max: CAST_ACCOUNTS_MAX,
 		field: textField({
 			maxLength: 200,
 			placeholder: "placeholders.castAccounts",
@@ -23,7 +32,13 @@ export const adminStreamFormSchema = v.object({
 	}),
 });
 
-const LAN_ONLY_STAFF_ROLES: ReadonlyArray<TournamentStaffRole> = [
+/** {@link adminStreamFormSchema} of the admin stream tab, saved by a mutation naming the tournament. */
+export const castAccountsFormSchema = v.object({
+	tournamentId: idConstant(),
+	...adminStreamFormSchema.entries,
+});
+
+export const LAN_ONLY_STAFF_ROLES: ReadonlyArray<TournamentStaffRole> = [
 	"POOL_CAPTAIN",
 ];
 
@@ -44,6 +59,11 @@ export function adminStaffFormSchema({ isLan }: { isLan: boolean }) {
 	return isLan ? lanStaffFormSchema : onlineStaffFormSchema;
 }
 
+/** What the staff mutation takes: the LAN form's values, every role allowed (`adminStaffRulesServer` checks it). */
+export const adminStaffMutationSchema = lanStaffFormSchema;
+
+export type AdminStaffFormValues = v.InferOutput<typeof lanStaffFormSchema>;
+
 function staffFormSchema({
 	roles,
 	bottomText,
@@ -53,6 +73,7 @@ function staffFormSchema({
 }) {
 	return v.pipe(
 		v.object({
+			tournamentId: idConstant(),
 			staff: array({
 				bottomText,
 				max: 50,

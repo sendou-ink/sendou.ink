@@ -33,7 +33,6 @@ const anyWeapon = codec(
 export const calculatorSearchParams = SearchParams.define({
 	weapon: SP.custom(SearchParams.nullableCodec(anyWeapon), {
 		default: null,
-		loader: false,
 	}),
 	category: weaponLandingSearchParams.shape.category,
 	ap: SP.param(
@@ -42,12 +41,10 @@ export const calculatorSearchParams = SearchParams.define({
 			v.integer(),
 			v.check((value) => possibleApValues().includes(value)),
 		),
-		{ default: 0, loader: false },
+		{ default: 0 },
 	),
-	dmg: SP.param(v.nullable(v.picklist(CALCULATOR_DAMAGE_TYPES)), {
-		loader: false,
-	}),
-	multi: SP.param(v.boolean(), { default: true, loader: false }),
+	dmg: SP.param(v.nullable(v.picklist(CALCULATOR_DAMAGE_TYPES))),
+	multi: SP.param(v.boolean(), { default: true }),
 });
 
 function decodeAnyWeapon(value: string): AnyWeapon | null {

@@ -1,12 +1,15 @@
-import * as React from "react";
-import { useNavigate } from "react-router";
+import { useNavigate } from "@solidjs/router";
+import { createEffect } from "solid-js";
 
-export function Redirect({ to }: { to: string }) {
+export function Redirect(props: { to: string }) {
 	const navigate = useNavigate();
 
-	React.useEffect(() => {
-		navigate(to);
-	}, [navigate, to]);
+	createEffect(
+		() => props.to,
+		(to) => {
+			navigate(to);
+		},
+	);
 
 	return null;
 }

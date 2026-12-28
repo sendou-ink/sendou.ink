@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import type { TierListState } from "~/features/tier-list-maker/tier-list-maker-schemas";
+import type { TierList } from "~/features/tier-list-maker/core/TierList";
 import { tierListMakerSearchParams } from "~/features/tier-list-maker/tier-list-maker-search-params";
 import { TIER_LIST_MAKER_URL } from "~/utils/urls";
 import {
@@ -54,7 +54,6 @@ export class TierListMakerPage {
 			pool: page.getByTestId("item-pool"),
 			poolPane: page.getByRole("region", { name: "Items" }),
 			tierRows,
-			/** The items placed in any tier. */
 			placedItems: tierRows.locator("[data-item-id]"),
 			itemTypeSelect: page.getByRole("button", { name: "Item type" }),
 			emptyTiersDragMode: page.getByText("Drop items here"),
@@ -74,7 +73,7 @@ export class TierListMakerPage {
 	}
 
 	/** Opens the link of a tier list, which carries the whole list in its `state` search param. */
-	async openLinkTo(state: TierListState) {
+	async openLinkTo(state: TierList) {
 		await navigate({
 			page: this.page,
 			url: tierListMakerSearchParams.href(TIER_LIST_MAKER_URL, { state }),
@@ -96,7 +95,6 @@ export class TierListMakerPage {
 		return this.tier(tierId).locator("[data-item-id]");
 	}
 
-	/** The label of the tier with the given name, showing its name and color. */
 	tierLabel(name: string) {
 		return this.locators.tierRows.getByRole("button", { name, exact: true });
 	}
@@ -115,7 +113,6 @@ export class TierListMakerPage {
 		);
 	}
 
-	/** Picks the type of items the pool offers. */
 	async showItemType(type: ItemType) {
 		await this.locators.itemTypeSelect.click();
 		await this.page
@@ -145,12 +142,10 @@ export class TierListMakerPage {
 			.click();
 	}
 
-	/** Types into the search of the pool, which narrows the items down by name. */
 	async searchPool(text: string) {
 		await this.locators.poolPane.getByRole("searchbox").fill(text);
 	}
 
-	/** Drags an item of the pool into the tier. */
 	async dragItemToTier(itemId: string, tierId: string) {
 		await dragAndDrop(this.page, {
 			from: this.poolItem(itemId),
@@ -233,30 +228,25 @@ export class TierListMakerPage {
 		await expect(this.locators.tierEditor).toBeVisible();
 	}
 
-	/** Opens the editor of the tier with the given name by clicking its label. */
 	async editTier(name: string) {
 		await this.tierLabel(name).click();
 		await expect(this.locators.tierEditor).toBeVisible();
 	}
 
-	/** In the open tier editor, types a new name for the tier. */
 	async renameTier(name: string) {
 		await this.locators.tierName.fill(name);
 	}
 
-	/** In the open tier editor, picks one of the preset colors. */
 	async pickTierColor(hex: string) {
 		await this.locators.tierEditor.getByRole("button", { name: hex }).click();
 	}
 
-	/** In the open tier editor, deletes the tier. */
 	async deleteTier() {
 		await this.locators.tierEditor
 			.getByRole("button", { name: "Delete" })
 			.click();
 	}
 
-	/** Resets the tier list, confirming it in the popover. */
 	async reset() {
 		await this.page.getByRole("button", { name: "Reset" }).click();
 		await this.page
@@ -270,7 +260,6 @@ export class TierListMakerPage {
 		await expect(this.locators.exportDialog).toBeVisible();
 	}
 
-	/** In the open export dialog, types the title shown on the image. */
 	async setExportTitle(title: string) {
 		await this.locators.exportDialog
 			.getByRole("textbox", { name: "Title" })

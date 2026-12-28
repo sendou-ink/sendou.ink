@@ -6,7 +6,6 @@ type EmojiEntry = Extract<Shortcodes.Entry, { kind: "emoji" }>;
 let loaded: EmojiEntry[] | null = null;
 let loading: Promise<EmojiEntry[]> | null = null;
 
-/** The emoji picker's entries if they have been loaded. */
 export function loadedEmojiEntries() {
 	return loaded;
 }

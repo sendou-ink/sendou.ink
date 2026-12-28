@@ -649,7 +649,6 @@ describe("round robin standings - dropped out teams", () => {
 			}).data;
 		};
 
-		// Team 1 beat everyone, team 2 beat 3 and 4, team 3 beat 4.
 		const winnerByMatchup: Record<string, number> = {
 			"1-2": 1,
 			"1-3": 1,

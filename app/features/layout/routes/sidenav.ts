@@ -1,16 +1,15 @@
-import { data, redirect } from "react-router";
 import * as v from "valibot";
 import { getSidenavSession } from "~/features/layout/core/sidenav-session.server";
-import { defineAction } from "~/form/define-action.server";
-import { safeReturnTo } from "~/utils/remix.server";
+import { defineHandler } from "~/modules/resource-routes/resource-route-handler.server";
+import { redirect, safeReturnTo } from "~/utils/http";
 
-const sidenavActionSchema = v.object({
+const sidenavSchema = v.object({
 	collapsed: v.optional(v.string()),
 	returnTo: v.optional(v.string()),
 });
 
-export const action = defineAction(
-	{ body: sidenavActionSchema },
+export const POST = defineHandler(
+	{ body: sidenavSchema },
 	async ({ request, body }) => {
 		const sidenavSession = await getSidenavSession(request);
 
@@ -24,6 +23,6 @@ export const action = defineAction(
 			return redirect(returnTo, { headers });
 		}
 
-		return data({ success: true }, { headers });
+		return Response.json({ success: true }, { headers });
 	},
 );

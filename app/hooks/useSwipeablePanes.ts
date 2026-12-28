@@ -1,7 +1,5 @@
-import * as React from "react";
 import * as R from "remeda";
-import { useIsomorphicLayoutEffect } from "./useIsomorphicLayoutEffect";
-import { useLatestRef } from "./useLatestRef";
+import { type Accessor, createEffect, onSettled } from "solid-js";
 import { usePrefersReducedMotion } from "./usePrefersReducedMotion";
 
 /** Marks a pane of the strip, its value is the pane's key. */
@@ -13,37 +11,33 @@ const PANE_ATTRIBUTE = "data-pane";
  *
  * Spread `stripProps` on the scroll container and mark every pane inside it with `data-pane="<key>"`. The strip's
  * layout (`overflow-x: auto`, `scroll-snap-type`, full-width panes) is the caller's CSS, so it can be mobile only.
- * `layoutRef` goes on the element holding both the tab list and the strip: landing on another pane while scrolled
- * past the tabs scrolls the page back up to it, as panes differ in height.
+ * `layoutRef` (a ref callback) goes on the element holding both the tab list and the strip: landing on another pane
+ * while scrolled past the tabs scrolls the page back up to it, as panes differ in height.
  *
  * The strip stays on the selected pane when the selection changes from elsewhere, panes come and go or the strip
  * is resized.
  */
-export function useSwipeablePanes({
-	selectedKey,
-	onSelectionChange,
-}: {
-	selectedKey: string | null;
+export function useSwipeablePanes(options: {
+	selectedKey: Accessor<string | null>;
 	onSelectionChange: (key: string) => void;
 }) {
-	const layoutRef = React.useRef<HTMLDivElement>(null);
-	const stripRef = React.useRef<HTMLDivElement>(null);
-	const clickedPaneRef = React.useRef<string | null>(null);
-	const settledPaneRef = React.useRef(selectedKey);
-	const isTouchingRef = React.useRef(false);
-	const knownSelectedKeyRef = React.useRef(selectedKey);
-	const paneKeysRef = React.useRef<string | null>(null);
+	let layout: HTMLDivElement | undefined;
+	let strip: HTMLDivElement | undefined;
+	let clickedPane: string | null = null;
+	let settledPane: string | null = null;
+	let isTouching = false;
+	let knownSelectedKey: string | null = null;
+	let paneKeys: string | null = null;
 	const prefersReducedMotion = usePrefersReducedMotion();
 
 	const select = (key: string) => {
-		knownSelectedKeyRef.current = key;
-		if (key !== selectedKey) onSelectionChange(key);
+		knownSelectedKey = key;
+		if (key !== options.selectedKey()) options.onSelectionChange(key);
 	};
 
 	const scrollToPane = (key: string) => {
 		select(key);
 
-		const strip = stripRef.current;
 		const pane = strip ? findPane(strip, key) : null;
 		if (!strip || !pane) return;
 
@@ -51,72 +45,84 @@ export function useSwipeablePanes({
 		const willScroll =
 			Math.abs(offset) >= 1 && strip.scrollWidth > strip.clientWidth;
 		// the panes passed on the way would otherwise each take the tab for a moment
-		clickedPaneRef.current = willScroll ? key : null;
+		clickedPane = willScroll ? key : null;
 
 		strip.scrollBy({
 			left: offset,
-			behavior: prefersReducedMotion ? "instant" : "smooth",
+			behavior: prefersReducedMotion() ? "instant" : "smooth",
 		});
 	};
 
-	const alignToSelectedPane = () => {
-		const strip = stripRef.current;
+	const alignToSelectedPane = (selectedKey: string | null) => {
 		if (!strip || !selectedKey) return;
-		if (isTouchingRef.current || clickedPaneRef.current) return;
+		if (isTouching || clickedPane) return;
 
 		const pane = findPane(strip, selectedKey);
 		if (!pane) return;
 
-		settledPaneRef.current = selectedKey;
+		settledPane = selectedKey;
 		const offset = offsetFromStripStart(strip, pane);
 		if (Math.abs(offset) < 1) return;
 
 		strip.scrollBy({ left: offset, behavior: "instant" });
 	};
 
-	useIsomorphicLayoutEffect(() => {
-		const strip = stripRef.current;
+	const alignIfChanged = (selectedKey: string | null) => {
 		if (!strip) return;
 
-		const paneKeys = panesOf(strip)
+		const currentPaneKeys = panesOf(strip)
 			.map((pane) => pane.getAttribute(PANE_ATTRIBUTE))
 			.join(",");
-		const havePanesChanged = paneKeys !== paneKeysRef.current;
-		const isSelectedFromElsewhere = selectedKey !== knownSelectedKeyRef.current;
-		paneKeysRef.current = paneKeys;
-		knownSelectedKeyRef.current = selectedKey;
+		const havePanesChanged = currentPaneKeys !== paneKeys;
+		const isSelectedFromElsewhere = selectedKey !== knownSelectedKey;
+		paneKeys = currentPaneKeys;
+		knownSelectedKey = selectedKey;
 
-		if (havePanesChanged || isSelectedFromElsewhere) alignToSelectedPane();
+		if (havePanesChanged || isSelectedFromElsewhere) {
+			alignToSelectedPane(selectedKey);
+		}
+	};
+
+	createEffect(options.selectedKey, alignIfChanged);
+
+	onSettled(() => {
+		const element = strip;
+		if (!element) return;
+
+		let width = element.clientWidth;
+		const resizeObserver = new ResizeObserver(() => {
+			if (element.clientWidth === width) return;
+
+			width = element.clientWidth;
+			// a resize cuts a tab click's scroll short, its scroll events may never come
+			clickedPane = null;
+			alignToSelectedPane(options.selectedKey());
+		});
+		resizeObserver.observe(element);
+
+		const mutationObserver = new MutationObserver(() =>
+			alignIfChanged(options.selectedKey()),
+		);
+		mutationObserver.observe(element, {
+			childList: true,
+			subtree: true,
+			attributeFilter: [PANE_ATTRIBUTE],
+		});
+
+		return () => {
+			resizeObserver.disconnect();
+			mutationObserver.disconnect();
+		};
 	});
 
-	const alignToSelectedPaneRef = useLatestRef(alignToSelectedPane);
-	React.useEffect(() => {
-		const strip = stripRef.current;
-		if (!strip) return;
-
-		let width = strip.clientWidth;
-		const observer = new ResizeObserver(() => {
-			if (strip.clientWidth === width) return;
-
-			width = strip.clientWidth;
-			// a resize cuts a tab click's scroll short, its scroll events may never come
-			clickedPaneRef.current = null;
-			alignToSelectedPaneRef.current();
-		});
-		observer.observe(strip);
-
-		return () => observer.disconnect();
-	}, []);
-
 	const selectPaneInView = () => {
-		const strip = stripRef.current;
 		if (!strip) return;
 
 		const paneInView = closestPane(strip)?.getAttribute(PANE_ATTRIBUTE);
 		if (!paneInView) return;
 
-		if (clickedPaneRef.current) {
-			if (paneInView === clickedPaneRef.current) clickedPaneRef.current = null;
+		if (clickedPane) {
+			if (paneInView === clickedPane) clickedPane = null;
 			return;
 		}
 
@@ -124,10 +130,7 @@ export function useSwipeablePanes({
 	};
 
 	const scrollUpToSettledPane = () => {
-		if (isTouchingRef.current) return;
-
-		const layout = layoutRef.current;
-		const strip = stripRef.current;
+		if (isTouching) return;
 		if (!layout?.isConnected || !strip) return;
 
 		const pane = closestPane(strip);
@@ -135,8 +138,8 @@ export function useSwipeablePanes({
 		if (!isAtRest) return;
 
 		const paneKey = pane.getAttribute(PANE_ATTRIBUTE);
-		if (paneKey === settledPaneRef.current) return;
-		settledPaneRef.current = paneKey;
+		if (paneKey === settledPane) return;
+		settledPane = paneKey;
 
 		const stickyHeaderHeight = Number.parseFloat(
 			getComputedStyle(document.documentElement).scrollPaddingTop,
@@ -150,26 +153,30 @@ export function useSwipeablePanes({
 		layout.scrollIntoView({
 			block: "start",
 			inline: "nearest",
-			behavior: prefersReducedMotion ? "instant" : "smooth",
+			behavior: prefersReducedMotion() ? "instant" : "smooth",
 		});
 	};
 
 	// selects right away as a swipe cancelling a tab click's scroll before it moved fires no scroll event
 	const releaseClickedPane = () => {
-		clickedPaneRef.current = null;
+		clickedPane = null;
 		selectPaneInView();
 	};
 
 	const endTouch = () => {
-		isTouchingRef.current = false;
+		isTouching = false;
 		scrollUpToSettledPane();
 	};
 
 	return {
-		layoutRef,
+		layoutRef: (element: HTMLDivElement) => {
+			layout = element;
+		},
 		scrollToPane,
 		stripProps: {
-			ref: stripRef,
+			ref: (element: HTMLDivElement) => {
+				strip = element;
+			},
 			onScroll: () => {
 				selectPaneInView();
 				scrollUpToSettledPane();
@@ -180,7 +187,7 @@ export function useSwipeablePanes({
 			},
 			onPointerDown: releaseClickedPane,
 			onTouchStart: () => {
-				isTouchingRef.current = true;
+				isTouching = true;
 				releaseClickedPane();
 			},
 			onTouchEnd: endTouch,

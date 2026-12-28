@@ -1,8 +1,8 @@
-import { FlipHorizontal2 } from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouDialog } from "~/components/elements/Dialog";
+import { FlipHorizontal2 } from "~/components/icons/lucide";
+import { createSeededSignal } from "~/hooks/seeded-signal";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { avatarAccessoryImageUrl, avatarUrl } from "~/utils/urls";
 import * as AvatarAccessory from "../core/AvatarAccessory";
 import styles from "./AvatarAccessoryEditor.module.css";
@@ -19,39 +19,38 @@ interface AvatarAccessoryEditorProps {
 }
 
 /** Dialog for placing an accessory on the avatar: drag it around, resize, rotate and flip it. */
-export function AvatarAccessoryEditor({
-	accessory,
-	avatar,
-	initialPlacement,
-	onSave,
-	onClose,
-}: AvatarAccessoryEditorProps) {
+export function AvatarAccessoryEditor(props: AvatarAccessoryEditorProps) {
 	const { t } = useTranslation(["common", "user"]);
-	const [placement, setPlacement] = React.useState(initialPlacement);
-	const dragRef = React.useRef<{
+	const [placement, setPlacement] = createSeededSignal(
+		() => props.initialPlacement,
+	);
+	let drag: {
 		pointerId: number;
 		startX: number;
 		startY: number;
 		from: AvatarAccessory.Placement;
-	} | null>(null);
+	} | null = null;
 
 	const update = (changes: Partial<AvatarAccessory.Placement>) =>
 		setPlacement((current) =>
 			AvatarAccessory.clampPlacement({ ...current, ...changes }),
 		);
 
-	const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+	const handlePointerDown = (
+		event: PointerEvent & { currentTarget: HTMLDivElement },
+	) => {
 		event.currentTarget.setPointerCapture(event.pointerId);
-		dragRef.current = {
+		drag = {
 			pointerId: event.pointerId,
 			startX: event.clientX,
 			startY: event.clientY,
-			from: placement,
+			from: placement(),
 		};
 	};
 
-	const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
-		const drag = dragRef.current;
+	const handlePointerMove = (
+		event: PointerEvent & { currentTarget: HTMLDivElement },
+	) => {
 		if (!drag || drag.pointerId !== event.pointerId) return;
 
 		const stage = event.currentTarget.getBoundingClientRect();
@@ -65,16 +64,17 @@ export function AvatarAccessoryEditor({
 	};
 
 	const handlePointerEnd = () => {
-		dragRef.current = null;
+		drag = null;
 	};
 
-	const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+	const handleKeyDown = (event: KeyboardEvent) => {
 		const step = event.shiftKey ? KEYBOARD_BIG_STEP : KEYBOARD_STEP;
+		const current = placement();
 		const moves: Record<string, Partial<AvatarAccessory.Placement>> = {
-			ArrowLeft: { x: placement.x - step },
-			ArrowRight: { x: placement.x + step },
-			ArrowUp: { y: placement.y - step },
-			ArrowDown: { y: placement.y + step },
+			ArrowLeft: { x: current.x - step },
+			ArrowRight: { x: current.x + step },
+			ArrowUp: { y: current.y - step },
+			ArrowDown: { y: current.y + step },
 		};
 		const move = moves[event.key];
 		if (!move) return;
@@ -85,14 +85,14 @@ export function AvatarAccessoryEditor({
 
 	return (
 		<SendouDialog
-			heading={t(`user:avatarAccessory.names.${accessory}`)}
-			onClose={onClose}
-			className={styles.dialog}
+			heading={t(`user:avatarAccessory.names.${props.accessory}`)}
+			onClose={props.onClose}
+			class={styles.dialog}
 		>
 			<div
-				className={styles.stage}
-				// biome-ignore lint/a11y/noNoninteractiveTabindex: arrow keys move the accessory
-				tabIndex={0}
+				class={styles.stage}
+				// biome-ignore lint/a11y/noNoninteractiveTabindex: the stage is moved with the arrow keys, an application region
+				tabindex={0}
 				role="application"
 				aria-label={t("user:avatarAccessory.stageLabel")}
 				onPointerDown={handlePointerDown}
@@ -103,37 +103,39 @@ export function AvatarAccessoryEditor({
 				data-testid="avatar-accessory-stage"
 			>
 				<img
-					src={avatarUrl(avatar, "lg")}
+					src={avatarUrl(props.avatar, "lg")}
 					alt=""
-					draggable={false}
-					className={styles.image}
+					draggable="false"
+					class={styles.image}
 				/>
-				<AccessoryLayer accessory={accessory} placement={placement} />
-				<div className={styles.frame} />
+				<AccessoryLayer accessory={props.accessory} placement={placement()} />
+				<div class={styles.frame} />
 			</div>
-			<p className={styles.hint}>{t("user:avatarAccessory.dragHint")}</p>
-			<div className={styles.controls}>
-				<label className={styles.slider}>
+			<p class={styles.hint}>{t("user:avatarAccessory.dragHint")}</p>
+			<div class={styles.controls}>
+				<label class={styles.slider}>
 					<span>{t("user:avatarAccessory.size")}</span>
 					<input
 						type="range"
 						min={AvatarAccessory.MIN_WIDTH}
 						max={AvatarAccessory.MAX_WIDTH}
 						step={0.01}
-						value={placement.width}
-						onChange={(event) => update({ width: Number(event.target.value) })}
+						value={placement().width}
+						onInput={(event) =>
+							update({ width: Number(event.currentTarget.value) })
+						}
 					/>
 				</label>
-				<label className={styles.slider}>
+				<label class={styles.slider}>
 					<span>{t("user:avatarAccessory.rotation")}</span>
 					<input
 						type="range"
 						min={-AvatarAccessory.MAX_ROTATION}
 						max={AvatarAccessory.MAX_ROTATION}
 						step={1}
-						value={placement.rotation}
-						onChange={(event) =>
-							update({ rotation: Number(event.target.value) })
+						value={placement().rotation}
+						onInput={(event) =>
+							update({ rotation: Number(event.currentTarget.value) })
 						}
 					/>
 				</label>
@@ -141,25 +143,25 @@ export function AvatarAccessoryEditor({
 					variant="outlined"
 					size="small"
 					icon={<FlipHorizontal2 />}
-					onClick={() => update({ flipped: !placement.flipped })}
+					onClick={() => update({ flipped: !placement().flipped })}
 				>
 					{t("user:avatarAccessory.flip")}
 				</SendouButton>
 			</div>
-			<div className={styles.footer}>
+			<div class={styles.footer}>
 				<SendouButton
 					variant="minimal"
 					onClick={() =>
-						setPlacement(AvatarAccessory.defaultPlacement(accessory))
+						setPlacement(AvatarAccessory.defaultPlacement(props.accessory))
 					}
 				>
 					{t("common:actions.reset")}
 				</SendouButton>
-				<div className="stack horizontal sm">
-					<SendouButton variant="outlined" onClick={onClose}>
+				<div class="stack horizontal sm">
+					<SendouButton variant="outlined" onClick={props.onClose}>
 						{t("common:actions.cancel")}
 					</SendouButton>
-					<SendouButton onClick={() => onSave(placement)}>
+					<SendouButton onClick={() => props.onSave(placement())}>
 						{t("common:actions.save")}
 					</SendouButton>
 				</div>
@@ -169,27 +171,24 @@ export function AvatarAccessoryEditor({
 }
 
 /** The accessory's picture at `placement`, laid over an avatar filling the same positioned box. */
-export function AccessoryLayer({
-	accessory,
-	placement,
-}: {
+export function AccessoryLayer(props: {
 	accessory: AvatarAccessory.AvatarAccessoryId;
 	placement: AvatarAccessory.Placement;
 }) {
-	const box = AvatarAccessory.layerBox(accessory, placement);
+	const box = () => AvatarAccessory.layerBox(props.accessory, props.placement);
 
 	return (
 		<img
-			src={avatarAccessoryImageUrl(accessory)}
+			src={avatarAccessoryImageUrl(props.accessory)}
 			alt=""
-			draggable={false}
-			className={styles.accessory}
+			draggable="false"
+			class={styles.accessory}
 			style={{
-				left: `${box.left * 100}%`,
-				top: `${box.top * 100}%`,
-				width: `${box.width * 100}%`,
-				height: `${box.height * 100}%`,
-				transform: `rotate(${box.rotation}deg) scaleX(${box.flipped ? -1 : 1})`,
+				left: `${box().left * 100}%`,
+				top: `${box().top * 100}%`,
+				width: `${box().width * 100}%`,
+				height: `${box().height * 100}%`,
+				transform: `rotate(${box().rotation}deg) scaleX(${box().flipped ? -1 : 1})`,
 			}}
 		/>
 	);

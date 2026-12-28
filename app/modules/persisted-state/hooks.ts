@@ -1,27 +1,24 @@
-import * as React from "react";
+import type { Accessor } from "solid-js";
+import { useExternalStore } from "~/hooks/useExternalStore";
 import type {
 	PersistedDefinition,
 	PersistedMapDefinition,
 } from "./persisted-state";
 import * as PersistedState from "./persisted-state";
 
-const SERVER_MAP_SNAPSHOT: Record<string, never> = {};
+const NO_ENTRIES = {};
 
-/** React state backed by a persisted definition, in sync across components and tabs. Setter takes a value or updater. */
+/** State backed by a persisted definition, in sync across components and tabs. Setter takes a value or updater. */
 export function usePersistedState<T>(
 	definition: PersistedDefinition<T>,
-): [T, (next: T | ((previous: T) => T)) => void] {
-	const subscribeToDefinition = React.useCallback(
-		(listener: () => void) => PersistedState.subscribe(definition, listener),
-		[definition],
-	);
-	const value = React.useSyncExternalStore(
-		subscribeToDefinition,
+): [Accessor<T>, (next: T | ((previous: T) => T)) => void] {
+	const value = useExternalStore(
+		(listener) => PersistedState.subscribe(definition, listener),
 		() => PersistedState.read(definition),
 		() => definition.default,
 	);
 
-	const setValue = (next: T | ((previous: T) => T)) => {
+	const write = (next: T | ((previous: T) => T)) => {
 		PersistedState.write(
 			definition,
 			typeof next === "function"
@@ -30,21 +27,16 @@ export function usePersistedState<T>(
 		);
 	};
 
-	return [value, setValue];
+	return [value, write];
 }
 
-/** Read-only React view of a persisted map definition; write entries via `PersistedState.writeMapEntry`. */
+/** Read-only view of a persisted map definition; write entries via `PersistedState.writeMapEntry`. */
 export function usePersistedMapState<T>(
 	definition: PersistedMapDefinition<T>,
-): Record<string, T> {
-	const subscribeToDefinition = React.useCallback(
-		(listener: () => void) => PersistedState.subscribeMap(definition, listener),
-		[definition],
-	);
-
-	return React.useSyncExternalStore(
-		subscribeToDefinition,
+): Accessor<Record<string, T>> {
+	return useExternalStore(
+		(listener) => PersistedState.subscribeMap(definition, listener),
 		() => PersistedState.readMap(definition),
-		() => SERVER_MAP_SNAPSHOT,
+		() => NO_ENTRIES,
 	);
 }

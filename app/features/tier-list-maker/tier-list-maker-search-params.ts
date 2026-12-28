@@ -3,51 +3,47 @@ import { rankedModesShort } from "~/modules/in-game-lists/modes";
 import * as SearchParams from "~/modules/search-params/search-params";
 import { codec, SP } from "~/modules/search-params/search-params";
 import { modeShort } from "~/utils/schema";
-import * as TierList from "./core/TierList";
+import { TierList } from "./core/TierList";
 import {
-	type TierListState,
 	tierListItemTypeSchema,
 	tierListStateSerializedSchema,
 } from "./tier-list-maker-schemas";
 
 const tierListState = codec(
-	v.custom<TierListState>(() => true),
+	v.custom<TierList>(() => true),
 	{
 		decode: (value) => {
 			const serialized = parseSerializedJson(value);
 			if (!serialized) return undefined;
 
-			return {
+			return new TierList({
 				tiers: serialized.tiers,
-				tierItems: new Map(serialized.tierItems),
-			};
+				tierItems: Object.fromEntries(serialized.tierItems),
+			});
 		},
-		encode: (state) =>
+		encode: (list) =>
 			JSON.stringify({
-				tiers: state.tiers,
-				tierItems: Array.from(state.tierItems.entries()),
+				tiers: list.tiers,
+				tierItems: Object.entries(list.tierItems),
 			}),
 	},
 );
 
 export const tierListMakerSearchParams = SearchParams.define({
 	state: SP.custom(tierListState, {
-		default: TierList.empty(),
-		loader: false,
+		default: new TierList(),
 		compress: true,
 	}),
 	type: SP.param(tierListItemTypeSchema, {
 		default: "main-weapon",
-		loader: false,
 	}),
-	title: SP.param(v.string(), { default: "", loader: false }),
-	showTierHeaders: SP.param(v.boolean(), { default: true, loader: false }),
-	hideAltKits: SP.param(v.boolean(), { default: false, loader: false }),
-	hideAltSkins: SP.param(v.boolean(), { default: false, loader: false }),
-	canAddDuplicates: SP.param(v.boolean(), { default: false, loader: false }),
+	title: SP.param(v.string(), { default: "" }),
+	showTierHeaders: SP.param(v.boolean(), { default: true }),
+	hideAltKits: SP.param(v.boolean(), { default: false }),
+	hideAltSkins: SP.param(v.boolean(), { default: false }),
+	canAddDuplicates: SP.param(v.boolean(), { default: false }),
 	modes: SP.param(v.array(modeShort), {
 		default: [...rankedModesShort],
-		loader: false,
 	}),
 });
 

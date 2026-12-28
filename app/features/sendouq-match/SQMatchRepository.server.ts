@@ -77,7 +77,6 @@ interface SeasonResultsArgs extends UserSeason {
 	source?: SeasonResultSource;
 }
 
-/** Whether a GroupMatch with the given id exists. */
 export async function exists(id: number) {
 	const row = await db
 		.selectFrom("GroupMatch")
@@ -97,6 +96,40 @@ export async function findChatRoomIdById(id: number) {
 		.executeTakeFirst();
 
 	return row?.chatRoomId ?? null;
+}
+
+/** The chat rooms of the match and of both its groups, each group's with its members' user ids. */
+export async function findChatRoomsById(id: number) {
+	return db
+		.selectFrom("GroupMatch")
+		.select((eb) => [
+			"GroupMatch.chatRoomId",
+			groupChatRoom(eb, "GroupMatch.alphaGroupId").as("groupAlpha"),
+			groupChatRoom(eb, "GroupMatch.bravoGroupId").as("groupBravo"),
+		])
+		.where("GroupMatch.id", "=", id)
+		.$narrowType<{ groupAlpha: NotNull; groupBravo: NotNull }>()
+		.executeTakeFirst();
+}
+
+function groupChatRoom(
+	eb: ExpressionBuilder<DB, "GroupMatch">,
+	groupIdRef: "GroupMatch.alphaGroupId" | "GroupMatch.bravoGroupId",
+) {
+	return jsonObjectFrom(
+		eb
+			.selectFrom("Group")
+			.select((groupEb) => [
+				"Group.chatRoomId",
+				jsonArrayFrom(
+					groupEb
+						.selectFrom("GroupMember")
+						.select("GroupMember.userId")
+						.whereRef("GroupMember.groupId", "=", "Group.id"),
+				).as("members"),
+			])
+			.where("Group.id", "=", eb.ref(groupIdRef)),
+	);
 }
 
 /** Matches owning the given chat rooms, with both groups' members' user ids. */
@@ -367,12 +400,9 @@ function groupWithTeamAndMembers(
 						)
 						.select((arrayEb) => [
 							...commonUserSelect(arrayEb),
-							"GroupMember.note",
 							"GroupMember.tierName",
 							"GroupMember.tierIsPlus",
 							"User.inGameName",
-							"User.vc",
-							"User.languages",
 							avoidsScreen().as("noScreen"),
 							matchProfileWeapons(arrayEb).as("weapons"),
 							"User.mapModePreferences",
@@ -1082,7 +1112,6 @@ export function insert({
 	});
 }
 
-/** Tiers of a starting match's two groups and of the members they are made of. */
 export interface MatchTiers {
 	groups: Array<{
 		id: number;
@@ -1506,7 +1535,6 @@ async function handleMatchConfirmation({
 	confirmingReportedAt?: number;
 	isStaffReport?: boolean;
 }): Promise<ReportMapWinnerResult> {
-	// Find the deciding map (last map with a winner)
 	const decidingMap = match.mapList.findLast((m) => m.winnerGroupId !== null);
 	invariant(decidingMap, "No deciding map found");
 
@@ -1537,7 +1565,6 @@ async function handleMatchConfirmation({
 			return { status: "STALE" };
 		}
 
-		// Other team reports a different winner for the deciding map
 		if (winnerId !== decidingMap.winnerGroupId) {
 			await SQGroupRepository.setAsInactive(groupToDeactivate);
 			return { status: "SCORE_DISAGREEMENT" };
@@ -1546,7 +1573,6 @@ async function handleMatchConfirmation({
 		return { status: "STALE" };
 	}
 
-	// Other team confirms the score — finalize
 	const finalized = await finalizeMatch({
 		match,
 		winnerGroupId: decisiveWinnerGroupId(match),

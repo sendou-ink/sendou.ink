@@ -572,7 +572,6 @@ function literalString(node: Node | null | undefined) {
 		: null;
 }
 
-/** The comment ending on the line above `line`, consecutive `//` lines joined. */
 function commentAbove(file: ParsedFile, line: number) {
 	const parts: string[] = [];
 	let expectedEndLine = line - 1;

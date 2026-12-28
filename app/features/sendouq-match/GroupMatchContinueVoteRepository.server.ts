@@ -4,7 +4,6 @@ import type { DB, TablesInsertable } from "~/db/tables";
 import { actorId } from "~/features/auth/core/user.server";
 import { toDBBoolean } from "~/utils/sql";
 
-/** Every continue vote cast in the given groups. */
 export async function findAllByGroupIds(
 	groupIds: number[],
 	trx?: Transaction<DB>,
@@ -53,7 +52,6 @@ export async function castOwnVote(
 	);
 }
 
-/** Records the same continue vote for each voter, replacing the one they had cast. */
 export async function upsertAll(
 	{
 		voters,

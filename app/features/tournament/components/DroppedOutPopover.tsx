@@ -1,7 +1,7 @@
-import { LogOut } from "lucide-react";
-import { useTranslation } from "react-i18next";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouPopover } from "~/components/elements/Popover";
+import { LogOut } from "~/components/icons/lucide";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import styles from "./DroppedOutPopover.module.css";
 
 export function DroppedOutPopover() {
@@ -13,16 +13,14 @@ export function DroppedOutPopover() {
 				<SendouButton
 					variant="minimal"
 					shape="circle"
-					className={styles.trigger}
+					class={styles.trigger}
 					icon={<LogOut />}
 					aria-label={t("tournament:team.droppedOut.header")}
 				/>
 			}
 		>
-			<div className={styles.content}>
-				<div className="font-bold">
-					{t("tournament:team.droppedOut.header")}
-				</div>
+			<div class={styles.content}>
+				<div class="font-bold">{t("tournament:team.droppedOut.header")}</div>
 				<div>{t("tournament:team.droppedOut.explanation")}</div>
 			</div>
 		</SendouPopover>

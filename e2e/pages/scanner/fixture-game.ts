@@ -75,7 +75,6 @@ export const FIXTURE_VOD = {
 	introTimestamp: /^0:0[3-8]$/,
 } as const;
 
-/** The frame's PNG on disk. */
 export function fixtureFramePath(frame: FixtureFrame) {
 	return path.join(SCANNER_FIXTURES_DIR, FRAMES[frame]);
 }

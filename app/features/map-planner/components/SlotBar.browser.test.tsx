@@ -1,7 +1,7 @@
-import * as React from "react";
+import { createSignal } from "solid-js";
 import { describe, expect, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import { render } from "vitest-browser-react";
+import { render } from "~/utils/test-render";
 import * as PlanDocument from "../core/PlanDocument";
 import * as PlanEditor from "../core/PlanEditor";
 import * as PlanSelection from "../core/PlanSelection";
@@ -15,16 +15,16 @@ async function renderSlotBar(
 	const selection = PlanSelection.create();
 	const onPlayerClick = vi.fn();
 	const onPlayerContextMenu = vi.fn();
-	const labelInputs = { current: new Map() };
+	const labelInputs = new Map<PlanDocument.SlotIndex, HTMLInputElement>();
 
 	function Harness() {
 		const [pickerSlot, setPickerSlot] =
-			React.useState<PlanDocument.SlotIndex | null>(null);
+			createSignal<PlanDocument.SlotIndex | null>(null);
 		return (
 			<SlotBar
 				editor={editor}
 				selection={selection}
-				pickerSlot={pickerSlot}
+				pickerSlot={pickerSlot()}
 				onPickerSlotChange={setPickerSlot}
 				onPlayerClick={onPlayerClick}
 				onPlayerContextMenu={onPlayerContextMenu}
@@ -34,7 +34,7 @@ async function renderSlotBar(
 		);
 	}
 
-	const screen = await render(<Harness />);
+	const screen = await render(() => <Harness />);
 	return { screen, editor, selection, onPlayerClick, onPlayerContextMenu };
 }
 

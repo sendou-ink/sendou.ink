@@ -19,7 +19,7 @@ describe("ScheduleWeek.memberRow", () => {
 	test("shows a member free on Saturday when their Friday night range runs into their Saturday morning range", () => {
 		const { fridayAt } = nextWeek();
 
-		// what SAVE_WEEK stores for Fri 20:00-06:00 + Sat 06:00-10:00
+		// what saveWeek stores for Fri 20:00-06:00 + Sat 06:00-10:00
 		const slots = Availability.normalize([
 			{ startsAt: fridayAt(20 * 60), endsAt: fridayAt(30 * 60) },
 			{ startsAt: fridayAt(30 * 60), endsAt: fridayAt(34 * 60) },

@@ -1,4 +1,4 @@
-import * as React from "react";
+import { createUniqueId, For } from "solid-js";
 import type * as v from "valibot";
 import { FormMessage } from "~/components/FormMessage";
 import { FormField } from "../FormField";
@@ -15,48 +15,48 @@ type FieldsetFormFieldProps<S extends v.ObjectEntries> = Omit<
 	disabled?: boolean;
 };
 
-export function FieldsetFormField<S extends v.ObjectEntries>({
-	label,
-	name,
-	bottomText,
-	error,
-	fields,
-	disabled,
-}: FieldsetFormFieldProps<S>) {
-	const labelId = React.useId();
-	const fieldNames = Object.keys(fields.entries);
+export function FieldsetFormField<S extends v.ObjectEntries>(
+	props: FieldsetFormFieldProps<S>,
+) {
+	const labelId = createUniqueId();
+	const fieldNames = () => Object.keys(props.fields.entries);
 	const { translatedLabel, translatedBottomText, translatedError } =
-		useTranslatedTexts({ label, bottomText, error });
+		useTranslatedTexts({
+			label: () => props.label,
+			bottomText: () => props.bottomText,
+			error: () => props.error,
+		});
 
 	return (
 		<FormFieldGroup
-			labelledBy={translatedLabel ? labelId : undefined}
-			name={name}
-			error={translatedError}
-			bottomText={translatedError ? undefined : translatedBottomText}
-			className="stack md"
+			labelledBy={translatedLabel() ? labelId : undefined}
+			name={props.name}
+			error={translatedError()}
+			bottomText={translatedError() ? undefined : translatedBottomText()}
+			class="stack md"
 		>
-			{translatedLabel ? (
-				<div id={labelId} className="text-xs font-semi-bold">
-					{translatedLabel}
+			{translatedLabel() ? (
+				<div id={labelId} class="text-xs font-semi-bold">
+					{translatedLabel()}
 				</div>
 			) : null}
-			{fieldNames.map((fieldName) => (
-				<FormField
-					key={fieldName}
-					name={`${name}.${fieldName}`}
-					field={fields.entries[fieldName]}
-					disabled={disabled}
-				/>
-			))}
-			{translatedError ? (
-				<FormMessage type="error" id={errorMessageId(name)}>
-					{translatedError}
+			<For each={fieldNames()}>
+				{(fieldName) => (
+					<FormField
+						name={`${props.name}.${fieldName}`}
+						field={props.fields.entries[fieldName]}
+						disabled={props.disabled}
+					/>
+				)}
+			</For>
+			{translatedError() ? (
+				<FormMessage type="error" id={errorMessageId(props.name)}>
+					{translatedError()}
 				</FormMessage>
 			) : null}
-			{translatedBottomText && !translatedError ? (
-				<FormMessage type="info" id={infoMessageId(name)}>
-					{translatedBottomText}
+			{translatedBottomText() && !translatedError() ? (
+				<FormMessage type="info" id={infoMessageId(props.name)}>
+					{translatedBottomText()}
 				</FormMessage>
 			) : null}
 		</FormFieldGroup>

@@ -1,9 +1,8 @@
-import clsx from "clsx";
-import { Plus, Trash2 } from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
+import { createEffect, For, onSettled } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
-import { useLatestRef } from "~/hooks/useLatestRef";
+import { Plus, Trash2 } from "~/components/icons/lucide";
+import { useExternalStore } from "~/hooks/useExternalStore";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import * as Hotkeys from "../canvas/Hotkeys";
 import * as LongPress from "../canvas/LongPress";
 import * as PlanChrome from "../core/PlanChrome";
@@ -23,72 +22,66 @@ import styles from "./TabBar.module.css";
  * The plan's tabs under the map: click one to show it, double click to rename it, right click
  * or long press for its menu, and buttons adding a copy of the tab shown and deleting it.
  */
-export function TabBar({
-	editor,
-	renamingTabId,
-	onRenamingTabIdChange,
-	onTabContextMenu,
-	className,
-}: {
+export function TabBar(props: {
 	editor: PlanEditor;
-	/** The tab whose name is being typed. */
 	renamingTabId: string | null;
 	onRenamingTabIdChange: (id: string | null) => void;
 	/** A tab was right clicked or long pressed at a point of the page. */
 	onTabContextMenu: (id: string, clientPoint: Point) => void;
-	className?: string;
+	class?: string;
 }) {
 	const { t } = useTranslation(["plans", "common"]);
-	const [isMac] = React.useState(Hotkeys.isMac);
+	const editor = props.editor;
+	const isMac = Hotkeys.isMac();
 	const tabs = useDerived(() => PlanChrome.tabs(editor));
-	const activeTabId = React.useSyncExternalStore(
+	const activeTabId = useExternalStore(
 		editor.subscribe,
 		editor.getActiveTabId,
+		editor.getActiveTabId,
 	);
-	const isFull = tabs.length >= MAX_TABS;
-	const addLabel = isFull
-		? t("plans:tabs.full", { max: MAX_TABS })
-		: `${t("plans:tabs.add")} (${PlanHotkeys.hint({ type: "addTab" }, { isMac })})`;
-	const deleteLabel = `${t("plans:tabs.delete")} (${PlanHotkeys.hint({ type: "removeTab" }, { isMac })})`;
+	const isFull = () => tabs().length >= MAX_TABS;
+	const addLabel = () =>
+		isFull()
+			? t("plans:tabs.full", { max: MAX_TABS })
+			: `${t("plans:tabs.add")} (${PlanHotkeys.hint({ type: "addTab" }, { isMac })})`;
+	const deleteLabel = () =>
+		`${t("plans:tabs.delete")} (${PlanHotkeys.hint({ type: "removeTab" }, { isMac })})`;
 
 	return (
-		<div
-			className={clsx(styles.tabBar, className)}
-			role="toolbar"
-			aria-label="Tabs"
-		>
-			<div className={styles.tabs}>
-				{tabs.map((tab, index) => (
-					<Tab
-						key={tab.id}
-						tab={tab}
-						number={index + 1}
-						isActive={tab.id === activeTabId}
-						isRenaming={tab.id === renamingTabId}
-						onSelect={() => editor.setActiveTab(tab.id)}
-						onRename={() => onRenamingTabIdChange(tab.id)}
-						onRenamed={(name) => {
-							onRenamingTabIdChange(null);
-							if (name === null) return;
-							editor.applyToPlan(
-								PlanTabs.renameTab(editor.getPlan(), tab.id, name),
-							);
-						}}
-						onContextMenu={(clientPoint) =>
-							onTabContextMenu(tab.id, clientPoint)
-						}
-					/>
-				))}
+		<div class={[styles.tabBar, props.class]} role="toolbar" aria-label="Tabs">
+			<div class={styles.tabs}>
+				<For each={tabs()} keyed={(tab) => tab.id}>
+					{(tab, index) => (
+						<Tab
+							tab={tab()}
+							number={index() + 1}
+							isActive={tab().id === activeTabId()}
+							isRenaming={tab().id === props.renamingTabId}
+							onSelect={() => editor.setActiveTab(tab().id)}
+							onRename={() => props.onRenamingTabIdChange(tab().id)}
+							onRenamed={(name) => {
+								props.onRenamingTabIdChange(null);
+								if (name === null) return;
+								editor.applyToPlan(
+									PlanTabs.renameTab(editor.getPlan(), tab().id, name),
+								);
+							}}
+							onContextMenu={(clientPoint) =>
+								props.onTabContextMenu(tab().id, clientPoint)
+							}
+						/>
+					)}
+				</For>
 			</div>
-			<div className={styles.actions}>
+			<div class={styles.actions}>
 				<SendouButton
 					variant="minimal"
 					shape="square"
 					size="small"
 					icon={<Plus />}
-					aria-label={addLabel}
-					title={addLabel}
-					isDisabled={isFull}
+					aria-label={addLabel()}
+					title={addLabel()}
+					isDisabled={isFull()}
 					onClick={() =>
 						editor.applyToPlan(
 							PlanTabs.addTab(editor.getPlan(), editor.getActiveTabId()),
@@ -101,9 +94,9 @@ export function TabBar({
 					shape="square"
 					size="small"
 					icon={<Trash2 />}
-					aria-label={deleteLabel}
-					title={deleteLabel}
-					isDisabled={tabs.length <= 1}
+					aria-label={deleteLabel()}
+					title={deleteLabel()}
+					isDisabled={tabs().length <= 1}
 					onClick={() =>
 						editor.applyToPlan(
 							PlanTabs.removeTab(editor.getPlan(), editor.getActiveTabId()),
@@ -116,16 +109,7 @@ export function TabBar({
 	);
 }
 
-function Tab({
-	tab,
-	number,
-	isActive,
-	isRenaming,
-	onSelect,
-	onRename,
-	onRenamed,
-	onContextMenu,
-}: {
+function Tab(props: {
 	tab: PlanChrome.TabShown;
 	/** Its place in the tab bar from 1, what an unnamed tab is known by. */
 	number: number;
@@ -138,81 +122,98 @@ function Tab({
 	onContextMenu: (clientPoint: Point) => void;
 }) {
 	const { t } = useTranslation(["plans", "common"]);
-	const onContextMenuRef = useLatestRef(onContextMenu);
-	const [longPress] = React.useState(() =>
-		LongPress.create((clientPoint) => onContextMenuRef.current(clientPoint)),
+	const longPress = LongPress.create((clientPoint) =>
+		props.onContextMenu(clientPoint),
 	);
-	const isCancelledRef = React.useRef(false);
-	const label = tab.name
-		? t("common:tabNamed", { number, name: tab.name })
-		: t("common:tabNumbered", { number });
+	let element!: HTMLDivElement;
+	const label = () =>
+		props.tab.name
+			? t("common:tabNamed", { number: props.number, name: props.tab.name })
+			: t("common:tabNumbered", { number: props.number });
+
+	// brings the tab shown into view when the tabs don't all fit, e.g. one shown by a hotkey
+	createEffect(
+		() => props.isActive,
+		(isActive) => {
+			if (isActive) {
+				element.scrollIntoView({ block: "nearest", inline: "nearest" });
+			}
+		},
+	);
 
 	return (
-		<div
-			className={styles.tab}
-			data-active={isActive}
-			ref={isActive ? scrollIntoView : undefined}
-		>
-			{isRenaming ? (
+		<div ref={element} class={styles.tab} data-active={String(props.isActive)}>
+			{props.isRenaming ? (
 				<>
-					<span className={styles.number}>{number}</span>
-					<input
-						className={styles.nameInput}
-						defaultValue={tab.name}
-						maxLength={TAB_NAME_MAX_LENGTH}
-						placeholder={t("plans:tabs.name")}
-						aria-label={t("plans:tabs.name")}
-						// biome-ignore lint/a11y/noAutofocus: opened by the user to type the name
-						autoFocus
-						onFocus={(event) => {
-							isCancelledRef.current = false;
-							event.currentTarget.select();
-						}}
-						onBlur={(event) =>
-							onRenamed(
-								isCancelledRef.current ? null : event.currentTarget.value,
-							)
-						}
-						onKeyDown={(event) => {
-							if (isComposing(event.nativeEvent)) return;
-							if (event.key !== "Enter" && event.key !== "Escape") return;
-
-							isCancelledRef.current = event.key === "Escape";
-							event.currentTarget.blur();
-						}}
-						data-testid="plan-tab-name-input"
-					/>
+					<span class={styles.number}>{props.number}</span>
+					<TabNameInput name={props.tab.name} onRenamed={props.onRenamed} />
 				</>
 			) : (
 				<button
 					type="button"
-					className={styles.tabButton}
-					aria-pressed={isActive}
-					aria-label={label}
-					title={label}
+					class={styles.tabButton}
+					aria-pressed={props.isActive ? "true" : "false"}
+					aria-label={label()}
+					title={label()}
 					onClick={() => {
-						if (!longPress.didFire()) onSelect();
+						if (!longPress.didFire()) props.onSelect();
 					}}
-					onDoubleClick={onRename}
+					onDblClick={() => props.onRename()}
 					onContextMenu={(event) => {
 						event.preventDefault();
-						onContextMenu([event.clientX, event.clientY]);
+						props.onContextMenu([event.clientX, event.clientY]);
 					}}
-					onPointerDown={(event) => longPress.pointerDown(event.nativeEvent)}
-					onPointerMove={(event) => longPress.pointerMove(event.nativeEvent)}
-					onPointerUp={longPress.cancel}
-					onPointerCancel={longPress.cancel}
-					data-testid={`plan-tab-${number}`}
+					onPointerDown={(event) => longPress.pointerDown(event)}
+					onPointerMove={(event) => longPress.pointerMove(event)}
+					onPointerUp={() => longPress.cancel()}
+					onPointerCancel={() => longPress.cancel()}
+					data-testid={`plan-tab-${props.number}`}
 				>
-					<span className={styles.number}>{number}</span>
-					{tab.name ? <span className={styles.name}>{tab.name}</span> : null}
+					<span class={styles.number}>{props.number}</span>
+					{props.tab.name ? (
+						<span class={styles.name}>{props.tab.name}</span>
+					) : null}
 				</button>
 			)}
 		</div>
 	);
 }
 
-/** Brings the tab shown into view when the tabs don't all fit, e.g. one shown by a hotkey. */
-function scrollIntoView(tab: HTMLElement | null) {
-	tab?.scrollIntoView({ block: "nearest", inline: "nearest" });
+function TabNameInput(props: {
+	name: string | undefined;
+	onRenamed: (name: string | null) => void;
+}) {
+	const { t } = useTranslation(["plans", "common"]);
+	let input!: HTMLInputElement;
+	let isCancelled = false;
+
+	onSettled(() => {
+		input.focus();
+	});
+
+	return (
+		<input
+			ref={input}
+			class={styles.nameInput}
+			defaultValue={props.name}
+			maxlength={TAB_NAME_MAX_LENGTH}
+			placeholder={t("plans:tabs.name")}
+			aria-label={t("plans:tabs.name")}
+			onFocus={(event) => {
+				isCancelled = false;
+				event.currentTarget.select();
+			}}
+			onBlur={(event) =>
+				props.onRenamed(isCancelled ? null : event.currentTarget.value)
+			}
+			onKeyDown={(event) => {
+				if (isComposing(event)) return;
+				if (event.key !== "Enter" && event.key !== "Escape") return;
+
+				isCancelled = event.key === "Escape";
+				event.currentTarget.blur();
+			}}
+			data-testid="plan-tab-name-input"
+		/>
+	);
 }

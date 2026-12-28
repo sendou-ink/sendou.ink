@@ -3,13 +3,11 @@ import { id } from "~/utils/schema";
 import { NOTIFICATIONS } from "./notifications-constants";
 import { isPushServiceEndpoint } from "./notifications-utils";
 
-export const markAsSeenActionSchema = v.object({
-	notificationIds: v.pipe(
-		v.array(id),
-		v.minLength(1),
-		v.maxLength(NOTIFICATIONS.MAX_SHOWN),
-	),
-});
+export const markAsSeenSchema = v.pipe(
+	v.array(id),
+	v.minLength(1),
+	v.maxLength(NOTIFICATIONS.MAX_SHOWN),
+);
 
 export const subscribeSchema = v.object({
 	endpoint: v.pipe(

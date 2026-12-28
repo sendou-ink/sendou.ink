@@ -9,14 +9,15 @@ const SNIPPETS = {
 	"check-global-classes.ts": {
 		extension: "tsx",
 		flagged: [
-			`<div className="stakc" />;`,
-			`<div className={clsx("stack", { gone: isOpen })} />;`,
-			`<Tabs listClassName={isOpen ? "gone" : "stack"} />;`,
+			`<div class="stakc" />;`,
+			`<div class={["stack", { gone: isOpen() }]} />;`,
+			`<div class={clsx("stack", { gone: isOpen })} />;`,
+			`<Tabs listClassName={isOpen() ? "gone" : "stack"} />;`,
 		],
 		allowed: [
-			`<div className="stack md:stack" />;`,
-			`<div className={clsx(styles.gone, "stack")} />;`,
-			`<div className={kind === "gone" ? "stack" : undefined} />;`,
+			`<div class="stack md:stack" />;`,
+			`<div class={[styles.gone, "stack"]} />;`,
+			`<div class={kind() === "gone" ? "stack" : undefined} />;`,
 		],
 	},
 	"check-css-rules.ts": {
@@ -40,24 +41,30 @@ const SNIPPETS = {
 		],
 	},
 	"check-falsy-zero-ids.ts": {
-		extension: "ts",
+		extension: "tsx",
 		flagged: [
 			weaponCode("if (weaponId) use(weaponId);"),
 			weaponCode("if (!row?.weaponId) use(null);"),
 			weaponCode("use(row?.weaponId ? 1 : 2);"),
 			weaponCode("use(row?.weaponId || null);"),
 			weaponCode("use(isOpen && Boolean(weaponId));"),
+			weaponCode("if (!selectedId()) use(null);"),
+			weaponCode("use(props.selectedId() ? 1 : 2);"),
+			weaponCode("use(<Show when={weaponId} />);"),
+			weaponCode("use(<Show when={isOpen && selectedId()} />);"),
 		],
 		allowed: [
 			weaponCode("use(weaponId ?? null);"),
 			weaponCode(`if (typeof weaponId === "number") use(1);`),
 			weaponCode("if (row && isOpen && flag) use(1);"),
+			weaponCode("if (isShown() && use(1)) use(2);"),
+			weaponCode(`use(<Show when={typeof selectedId() === "number"} />);`),
 		],
 	},
 };
 
 const BASE_FILES = {
-	"tsconfig.json": `{ "compilerOptions": { "strict": true }, "include": ["app"] }`,
+	"tsconfig.json": `{ "compilerOptions": { "strict": true, "jsx": "preserve" }, "include": ["app"] }`,
 	"app/global.css": ".stack { display: flex; } .md\\:stack { display: flex; }",
 };
 
@@ -126,8 +133,12 @@ function weaponCode(statement: string) {
 		"type WeaponId = 0 | 10 | 20;",
 		"declare const weaponId: WeaponId | null;",
 		"declare const row: { weaponId: WeaponId } | undefined;",
+		"declare const selectedId: () => WeaponId | null;",
+		"declare const props: { selectedId: () => WeaponId | null };",
 		"declare const isOpen: boolean;",
+		"declare const isShown: () => boolean;",
 		"declare const flag: 0 | 1;",
+		"declare function Show(props: { when: unknown }): null;",
 		"declare function use(value: unknown): void;",
 		statement,
 	].join("\n");

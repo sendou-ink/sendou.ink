@@ -1,6 +1,7 @@
 import { execSync } from "node:child_process";
 import fs from "node:fs";
 import type { FullConfig } from "@playwright/test";
+import { writeDiagnosticsSummary } from "./helpers/solid-diagnostics";
 
 const SEAWEEDFS_MARKER_FILE = ".e2e-seaweedfs-started";
 
@@ -53,6 +54,8 @@ async function globalTeardown(_config: FullConfig) {
 
 	// biome-ignore lint/suspicious/noConsole: CLI script output
 	console.log("All servers stopped.\n");
+
+	writeDiagnosticsSummary();
 }
 
 export default globalTeardown;

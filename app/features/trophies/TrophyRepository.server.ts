@@ -18,6 +18,7 @@ import {
 	jsonObjectFrom,
 	tournamentLogoWithDefault,
 	tournamentRegisteredTeamCount,
+	tournamentStatus,
 } from "~/utils/kysely.server";
 import { getTentativeTier } from "../tournament-organization/core/tentativeTiers.server";
 import { sortTrophiesByFavorites } from "../user-page/core/trophy-sorting.server";
@@ -177,6 +178,18 @@ export async function findByOrganizationId(organizationId: number) {
 		.execute();
 
 	return sortByEffectiveTier(rows.map(addEffectiveTier));
+}
+
+/** Whether the organization has trophies, sparing the read of their models. */
+export async function existsByOrganizationId(organizationId: number) {
+	const row = await db
+		.selectFrom("Trophy")
+		.select("id")
+		.where("organizationId", "=", organizationId)
+		.limit(1)
+		.executeTakeFirst();
+
+	return Boolean(row);
 }
 
 export async function findByOrganizationIds(organizationIds: number[]) {
@@ -357,6 +370,7 @@ export async function findTournamentsByTrophyId(trophyId: number) {
 			"Tournament.tier",
 			tournamentLogoWithDefault(eb).as("logoUrl"),
 			calendarEventStartTime(eb).as("startTime"),
+			tournamentStatus(eb).as("tournamentStatus"),
 			tournamentRegisteredTeamCount(eb).as("teamsCount"),
 		])
 		.where("CalendarEvent.trophyId", "=", trophyId)
@@ -387,6 +401,7 @@ export async function findWinsByOwner({
 			"CalendarEvent.name",
 			tournamentLogoWithDefault(eb).as("logoUrl"),
 			calendarEventStartTime(eb).as("startTime"),
+			tournamentStatus(eb).as("tournamentStatus"),
 			tournamentRegisteredTeamCount(eb).as("teamsCount"),
 		])
 		.where("TrophyOwner.trophyId", "=", trophyId)
@@ -603,7 +618,7 @@ export function findXpWeaponCountsById({
 export async function findAllForEditing() {
 	const rows = await db
 		.selectFrom("Trophy")
-		.select(["id", "name", "model", "organizationId", "managerId", "creatorId"])
+		.select(["id", "name", "organizationId", "managerId", "creatorId"])
 		.where("code", "is", null)
 		.execute();
 
@@ -1010,15 +1025,26 @@ export async function findPendingById(id: number) {
 	return row ?? null;
 }
 
-export async function allPending() {
+/** Submissions awaiting review or the ones already accepted or declined, newest first. Everyone's unless `submitterUserId` is given. */
+export async function findAllPending({
+	isReviewed,
+	submitterUserId,
+}: {
+	isReviewed: boolean;
+	submitterUserId?: number;
+}) {
 	return pendingBaseQuery()
-		.orderBy("PendingTrophy.createdAt", "desc")
-		.execute();
-}
+		.where((eb) => {
+			const isUnreviewed = eb.and([
+				eb("PendingTrophy.acceptedAt", "is", null),
+				eb("PendingTrophy.declinedAt", "is", null),
+			]);
 
-export async function pendingBySubmitter(submitterUserId: number) {
-	return pendingBaseQuery()
-		.where("PendingTrophy.submitterUserId", "=", submitterUserId)
+			return isReviewed ? eb.not(isUnreviewed) : isUnreviewed;
+		})
+		.$if(typeof submitterUserId === "number", (qb) =>
+			qb.where("PendingTrophy.submitterUserId", "=", submitterUserId!),
+		)
 		.orderBy("PendingTrophy.createdAt", "desc")
 		.execute();
 }

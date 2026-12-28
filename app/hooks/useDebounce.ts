@@ -1,19 +1,9 @@
-import * as React from "react";
-import { useLatestRef } from "~/hooks/useLatestRef";
+import { createEffect } from "solid-js";
 
-/**
- * Runs `fn` once `ms` has elapsed without `deps` changing. Uses a latest-ref instead of `useEffectEvent`,
- * which doesn't update past the first render inside `React.memo`/`forwardRef` components (React 19.2).
- */
-export function useDebounce(
-	fn: () => void,
-	ms = 0,
-	deps: React.DependencyList = [],
-) {
-	const callbackRef = useLatestRef(fn);
-
-	React.useEffect(() => {
-		const timeout = setTimeout(() => callbackRef.current(), ms);
+/** Runs `fn` once `ms` has elapsed without what `deps` reads changing. */
+export function useDebounce(fn: () => void, ms: number, deps: () => unknown) {
+	createEffect(deps, () => {
+		const timeout = setTimeout(fn, ms);
 		return () => clearTimeout(timeout);
-	}, [ms, ...deps]);
+	});
 }

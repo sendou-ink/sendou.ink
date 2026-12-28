@@ -2,7 +2,6 @@ import type { Page } from "@playwright/test";
 import { userResultsEditHighlightsPage } from "~/utils/urls";
 import { navigate, submit } from "../../helpers/playwright";
 
-/** `/u/:identifier/results/highlights` */
 export class UserResultsHighlightsPage {
 	private readonly page: Page;
 

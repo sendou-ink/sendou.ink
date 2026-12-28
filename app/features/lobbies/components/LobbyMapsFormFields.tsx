@@ -1,6 +1,7 @@
+import { Match, Switch } from "solid-js";
 import { useMapPoolQuickFill } from "~/components/MapPoolPicker";
 import { FormField } from "~/form/FormField";
-import { useFormFieldContext } from "~/form/SendouForm";
+import { useFormValue } from "~/form/SendouForm";
 
 /** The maps select, with the tournament search or the map pool picker when the maps come from one. */
 export function LobbyMapsFormFields() {
@@ -13,15 +14,17 @@ export function LobbyMapsFormFields() {
 }
 
 function MapsSourceFormField() {
-	const { values } = useFormFieldContext();
+	const maps = useFormValue("maps");
 	const quickFill = useMapPoolQuickFill();
 
-	if (values.maps === "TOURNAMENT") {
-		return <FormField name="mapsTournamentId" />;
-	}
-	if (values.maps === "CUSTOM") {
-		return <FormField name="mapPool" options={{ quickFill }} />;
-	}
-
-	return null;
+	return (
+		<Switch>
+			<Match when={maps() === "TOURNAMENT"}>
+				<FormField name="mapsTournamentId" />
+			</Match>
+			<Match when={maps() === "CUSTOM"}>
+				<FormField name="mapPool" options={{ quickFill: quickFill() }} />
+			</Match>
+		</Switch>
+	);
 }

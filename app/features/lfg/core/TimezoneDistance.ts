@@ -5,7 +5,7 @@
  * current offsets, so daylight saving time is accounted for.
  */
 
-import { TIMEZONES } from "../lfg-constants";
+import { TIMEZONES } from "~/utils/timezones";
 
 /** Largest distance, in hours either way, counted as {@link closeness} `NEAR` and `MIDDLE`. */
 const CLOSENESS_MAX_HOURS = { NEAR: 3, MIDDLE: 6 } as const;
@@ -28,7 +28,6 @@ export function hourDifference(timezone: string, otherTimezone: string) {
 	return ((((rawDifference + 12) % 24) + 24) % 24) - 12;
 }
 
-/** The timezones LFG posts can be in whose local clock is at most `maxHours` hours from `timezone`'s either way. */
 export function timezonesWithin(timezone: string, maxHours: number) {
 	return TIMEZONES.filter(
 		(otherTimezone) =>

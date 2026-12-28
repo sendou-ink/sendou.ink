@@ -1,23 +1,14 @@
-import * as React from "react";
-import { Trans, useTranslation } from "react-i18next";
-import { Link, type MetaFunction } from "react-router";
 import { Main } from "~/components/Main";
+import { useMetaTags } from "~/hooks/useMetaTags";
 import { type LanguageCode, languages } from "~/modules/i18n/config";
-import { metaTags } from "~/utils/remix";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import { useTranslation } from "~/modules/i18n/useTranslation";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import {
 	GITHUB_CONTRIBUTORS_URL,
 	RHODESMAS_FREESOUND_PROFILE_URL,
 	SPLATOON_3_INK,
 	TRANSLATE_PAGE,
 } from "~/utils/urls";
-
-export const meta: MetaFunction = (args) => {
-	return metaTags({
-		title: "Contributions",
-		location: args.location,
-	});
-};
 
 export const handle: SendouRouteHandle = {
 	i18n: "contributions",
@@ -80,16 +71,15 @@ const TRANSLATORS: Array<{
 ];
 
 export default function ContributionsPage() {
+	useMetaTags(() => ({
+		title: "Contributions",
+	}));
 	const { t } = useTranslation(["common", "contributions"]);
 
 	return (
 		<Main>
-			<p>
-				<Trans i18nKey={"contributions:project"} t={t}>
-					Sendou.ink is a project by Sendou with help from contributors:
-				</Trans>
-			</p>
-			<ul className="mt-2">
+			<p>{t("contributions:project")}</p>
+			<ul class="mt-2">
 				<li>
 					{PROGRAMMERS.join(", ")} -{" "}
 					<a href={GITHUB_CONTRIBUTORS_URL} target="_blank" rel="noreferrer">
@@ -113,12 +103,12 @@ export default function ContributionsPage() {
 					- {t("contributions:splatoon3ink")}
 				</li>
 				{TRANSLATORS.map(({ translators, language }) => (
-					<li key={language}>
+					<li>
 						{translators.map((element, i, arr) => (
-							<React.Fragment key={i}>
+							<>
 								{element}
 								{i !== arr.length - 1 ? ", " : null}
-							</React.Fragment>
+							</>
 						))}{" "}
 						- {t("contributions:translation")} (
 						{languages.find((lang) => lang.code === language)!.name})
@@ -135,10 +125,10 @@ export default function ContributionsPage() {
 					- {t("contributions:sounds")}
 				</li>
 			</ul>
-			<p className="mt-4">
-				<Link to={TRANSLATE_PAGE}>
+			<p class="mt-4">
+				<a href={TRANSLATE_PAGE}>
 					Want to see sendou.ink in your language? Help translate it!
-				</Link>
+				</a>
 			</p>
 		</Main>
 	);

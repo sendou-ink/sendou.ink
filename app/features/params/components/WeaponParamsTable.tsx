@@ -1,15 +1,5 @@
-import clsx from "clsx";
-import {
-	ChartColumnBig,
-	ChevronDown,
-	ChevronUp,
-	EyeOff,
-	X,
-} from "lucide-react";
-import { Fragment, useState } from "react";
-import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
 import * as R from "remeda";
+import { createMemo, createSignal, createStore, For, Show } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import {
 	SpecialWeaponImage,
@@ -17,8 +7,16 @@ import {
 	WeaponImage,
 } from "~/components/Image";
 import { InfoPopover } from "~/components/InfoPopover";
+import {
+	ChartColumnBig,
+	ChevronDown,
+	ChevronUp,
+	EyeOff,
+	X,
+} from "~/components/icons/lucide";
 import { translateDamageReceiver } from "~/features/object-damage-calculator/calculator-constants";
 import type { DamageReceiver } from "~/features/object-damage-calculator/calculator-types";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import type {
 	MainWeaponId,
 	SpecialWeaponId,
@@ -45,102 +43,109 @@ import styles from "./WeaponParamsTable.module.css";
 
 const DAMAGE_RATE_INFO_CATEGORY = "DamageRateInfo";
 
-export function WeaponParamImage({
-	kind,
-	id,
-	size,
-}: {
+export function WeaponParamImage(props: {
 	kind: WeaponParamKind;
 	id: number;
 	size: number;
 }) {
-	if (kind === "sub") {
-		return <SubWeaponImage subWeaponId={id as SubWeaponId} size={size} />;
-	}
-	if (kind === "special") {
-		return (
-			<SpecialWeaponImage specialWeaponId={id as SpecialWeaponId} size={size} />
-		);
-	}
 	return (
-		<WeaponImage weaponSplId={id as MainWeaponId} variant="badge" size={size} />
+		<>
+			{props.kind === "sub" ? (
+				<SubWeaponImage
+					subWeaponId={props.id as SubWeaponId}
+					size={props.size}
+				/>
+			) : props.kind === "special" ? (
+				<SpecialWeaponImage
+					specialWeaponId={props.id as SpecialWeaponId}
+					size={props.size}
+				/>
+			) : (
+				<WeaponImage
+					weaponSplId={props.id as MainWeaponId}
+					variant="badge"
+					size={props.size}
+				/>
+			)}
+		</>
 	);
 }
 
-function useWeaponParamNaming(kind: WeaponParamKind) {
+function useWeaponParamNaming(kind: () => WeaponParamKind) {
 	const { t } = useTranslation(["weapons"]);
 
 	const name = (id: number): string =>
-		t(weaponTranslationKey(kind, id) as never);
+		t(weaponTranslationKey(kind(), id) as never);
 
-	const slug = (id: number) => weaponSlug(weaponOfKind(kind, id));
+	const slug = (id: number) => weaponSlug(weaponOfKind(kind(), id));
 
 	return { name, slug };
 }
 
-export function WeaponParamsTable({
-	kind,
-	currentWeaponId,
-	categoryWeaponIds,
-	weaponParams,
-	specialPoints,
-	damageMultipliers,
-}: WeaponParamsTableProps) {
+export function WeaponParamsTable(props: WeaponParamsTableProps) {
 	const { t } = useTranslation(["weapons", "common", "analyzer", "params"]);
-	const naming = useWeaponParamNaming(kind);
-	const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
-	const [comparison, setComparison] = useState<{
+	const naming = useWeaponParamNaming(() => props.kind);
+	const [expandedRows, setExpandedRows] = createStore<Record<string, boolean>>(
+		{},
+	);
+	const [comparison, setComparison] = createSignal<{
 		label: string;
 		entries: ParamComparisonEntry[];
 	} | null>(null);
 
-	const paramDefinitions = WeaponParams.allParamKeys(weaponParams);
-
-	const paramsByCategory = R.groupBy(paramDefinitions, (def) => def.category);
+	const paramsByCategory = createMemo(() =>
+		Object.entries(
+			R.groupBy(
+				WeaponParams.allParamKeys(props.weaponParams),
+				(def) => def.category,
+			),
+		),
+	);
 
 	const toggleRow = (fullKey: string) => {
-		setExpandedRows((prev) => {
-			const next = new Set(prev);
-			if (next.has(fullKey)) {
-				next.delete(fullKey);
-			} else {
-				next.add(fullKey);
-			}
-			return next;
+		setExpandedRows((rows) => {
+			rows[fullKey] = !rows[fullKey];
 		});
 	};
 
-	const sortedWeaponIds = [
-		currentWeaponId,
-		...categoryWeaponIds.filter((id) => id !== currentWeaponId),
+	const sortedWeaponIds = () => [
+		props.currentWeaponId,
+		...props.categoryWeaponIds.filter((id) => id !== props.currentWeaponId),
 	];
 
 	const [hiddenParamIds, setHiddenWeaponIds] = useSearchParam(
 		weaponParamsSearchParams,
 		"hidden",
 	);
-	const hiddenWeaponIds = hiddenParamIds.filter(
-		(id) => id !== currentWeaponId && categoryWeaponIds.includes(id),
+	const hiddenWeaponIds = createMemo(() =>
+		hiddenParamIds().filter(
+			(id) =>
+				id !== props.currentWeaponId && props.categoryWeaponIds.includes(id),
+		),
 	);
 
-	const hiddenSet = new Set(hiddenWeaponIds);
-	const visibleWeaponIds = sortedWeaponIds.filter((id) => !hiddenSet.has(id));
+	const visibleWeaponIds = createMemo(() => {
+		const hiddenSet = new Set(hiddenWeaponIds());
+		return sortedWeaponIds().filter((id) => !hiddenSet.has(id));
+	});
 
 	const hideWeapon = (weaponId: number) =>
-		setHiddenWeaponIds([...hiddenWeaponIds, weaponId]);
+		setHiddenWeaponIds([...hiddenWeaponIds(), weaponId]);
 	const restoreWeapon = (weaponId: number) =>
-		setHiddenWeaponIds(hiddenWeaponIds.filter((id) => id !== weaponId));
+		setHiddenWeaponIds(hiddenWeaponIds().filter((id) => id !== weaponId));
 	const showAllWeapons = () => setHiddenWeaponIds([]);
 
 	const currentWeaponHasParam = (category: string, key: string) => {
 		return Boolean(
-			weaponParams[String(currentWeaponId)]?.categories[category]?.[key],
+			props.weaponParams[String(props.currentWeaponId)]?.categories[category]?.[
+				key
+			],
 		);
 	};
 
 	const rowHasHistory = (category: string, key: string) => {
-		return visibleWeaponIds.some((id) => {
-			const param = weaponParams[String(id)]?.categories[category]?.[key];
+		return visibleWeaponIds().some((id) => {
+			const param = props.weaponParams[String(id)]?.categories[category]?.[key];
 			return param && WeaponParams.hasHistory(param);
 		});
 	};
@@ -149,7 +154,7 @@ export function WeaponParamsTable({
 	const comparisonEntries = (
 		getValue: (weaponId: number) => number | string | undefined,
 	) =>
-		visibleWeaponIds
+		visibleWeaponIds()
 			.map((weaponId) => {
 				const value = getValue(weaponId);
 				return typeof value === "number"
@@ -163,153 +168,164 @@ export function WeaponParamsTable({
 
 	return (
 		<>
-			<div className={styles.container}>
-				{hiddenWeaponIds.length > 0 ? (
+			<div class={styles.container}>
+				{hiddenWeaponIds().length > 0 ? (
 					<HiddenWeaponsBar
-						kind={kind}
-						hiddenWeaponIds={hiddenWeaponIds}
+						kind={props.kind}
+						hiddenWeaponIds={hiddenWeaponIds()}
 						onRestore={restoreWeapon}
 						onShowAll={showAllWeapons}
 					/>
 				) : null}
-				<table className={styles.table}>
-					<thead className={styles.thead}>
+				<table class={styles.table}>
+					<thead class={styles.thead}>
 						<tr>
-							<th className={styles.paramHeader}>
-								{t("params:header.parameter")}
-							</th>
-							{visibleWeaponIds.map((weaponId) => {
-								const weaponName = naming.name(weaponId);
-								const slug = naming.slug(weaponId);
-
-								return (
-									<th key={weaponId} className={clsx(styles.weaponHeader, {})}>
-										<Link
-											to={weaponParamsPage(slug)}
-											className={styles.weaponHeaderContent}
+							<th class={styles.paramHeader}>{t("params:header.parameter")}</th>
+							<For each={visibleWeaponIds()}>
+								{(weaponId) => (
+									<th class={styles.weaponHeader}>
+										<a
+											href={weaponParamsPage(naming.slug(weaponId))}
+											class={styles.weaponHeaderContent}
 										>
-											<WeaponParamImage kind={kind} id={weaponId} size={32} />
-											<span className={clsx(styles.weaponName, "truncate")}>
-												{weaponName}
+											<WeaponParamImage
+												kind={props.kind}
+												id={weaponId}
+												size={32}
+											/>
+											<span class={[styles.weaponName, "truncate"]}>
+												{naming.name(weaponId)}
 											</span>
-										</Link>
-										{weaponId !== currentWeaponId ? (
+										</a>
+										{weaponId !== props.currentWeaponId ? (
 											<SendouButton
 												variant="minimal-destructive"
 												size="miniscule"
 												shape="square"
 												icon={<X />}
-												className={styles.hideButton}
+												class={styles.hideButton}
 												onClick={() => hideWeapon(weaponId)}
 												aria-label={t("common:actions.hide")}
 												testId={`hide-weapon-${weaponId}`}
 											/>
 										) : null}
 									</th>
-								);
-							})}
+								)}
+							</For>
 						</tr>
 					</thead>
 					<tbody>
-						{kind === "main" && specialPoints ? (
+						{props.kind === "main" && props.specialPoints ? (
 							<SpecialPointsRow
-								visibleWeaponIds={visibleWeaponIds}
-								specialPoints={specialPoints}
-								isExpanded={expandedRows.has(SPECIAL_POINTS_PARAM_KEY)}
+								visibleWeaponIds={visibleWeaponIds()}
+								specialPoints={props.specialPoints}
+								isExpanded={Boolean(expandedRows[SPECIAL_POINTS_PARAM_KEY])}
 								onToggle={() => toggleRow(SPECIAL_POINTS_PARAM_KEY)}
 							/>
 						) : null}
-						{Object.entries(paramsByCategory).map(([category, params]) => {
-							const filteredParams = params.filter(({ key }) =>
-								currentWeaponHasParam(category, key),
-							);
+						<For each={paramsByCategory()} keyed={([category]) => category}>
+							{(entry) => {
+								const category = () => entry()[0];
+								const filteredParams = createMemo(() =>
+									entry()[1].filter(({ key }) =>
+										currentWeaponHasParam(category(), key),
+									),
+								);
 
-							if (filteredParams.length === 0) {
-								return null;
-							}
-
-							return (
-								<Fragment key={category}>
-									<tr>
-										<td
-											colSpan={visibleWeaponIds.length + 1}
-											className={styles.categoryHeader}
-										>
-											{category}
-										</td>
-									</tr>
-									{filteredParams.map(({ key, fullKey }) => {
-										const isExpanded = expandedRows.has(fullKey);
-										const hasHistory = rowHasHistory(category, key);
-										const explanation = getParamExplanation(category, key);
-
-										return (
-											<tr
-												key={fullKey}
-												className={clsx({
-													[styles.expandableRow]: hasHistory,
-												})}
+								return (
+									<Show when={filteredParams().length > 0}>
+										<tr>
+											<td
+												colspan={visibleWeaponIds().length + 1}
+												class={styles.categoryHeader}
 											>
-												<td
-													className={styles.paramName}
-													onClick={
-														hasHistory ? () => toggleRow(fullKey) : undefined
-													}
-												>
-													<div className={styles.paramNameInner}>
-														<span className={styles.paramNameText}>{key}</span>
-														{hasHistory ? (
-															<span className={styles.historyIndicator}>
-																{isExpanded ? (
-																	<ChevronUp size={14} />
-																) : (
-																	<ChevronDown size={14} />
-																)}
-															</span>
-														) : null}
-														{explanation ? (
-															// biome-ignore lint/a11y/noStaticElementInteractions: stops the help popover click from toggling the history row
-															<span
-																className={styles.paramInfo}
-																onClick={(e) => e.stopPropagation()}
-															>
-																<InfoPopover tiny>{explanation}</InfoPopover>
-															</span>
-														) : null}
-														<ComparisonButton
-															label={key}
-															entries={comparisonEntries(
-																(weaponId) =>
-																	weaponParams[String(weaponId)]?.categories[
-																		category
-																	]?.[key]?.current,
+												{category()}
+											</td>
+										</tr>
+										<For
+											each={filteredParams()}
+											keyed={(param) => param.fullKey}
+										>
+											{(param) => {
+												const isExpanded = () =>
+													Boolean(expandedRows[param().fullKey]);
+												const hasHistory = () =>
+													rowHasHistory(category(), param().key);
+												const explanation = () =>
+													getParamExplanation(category(), param().key);
+
+												return (
+													<tr
+														class={{
+															[styles.expandableRow]: hasHistory(),
+														}}
+													>
+														<td
+															class={styles.paramName}
+															onClick={() => {
+																if (hasHistory()) toggleRow(param().fullKey);
+															}}
+														>
+															<div class={styles.paramNameInner}>
+																<span class={styles.paramNameText}>
+																	{param().key}
+																</span>
+																{hasHistory() ? (
+																	<span class={styles.historyIndicator}>
+																		{isExpanded() ? (
+																			<ChevronUp size={14} />
+																		) : (
+																			<ChevronDown size={14} />
+																		)}
+																	</span>
+																) : null}
+																{explanation() ? (
+																	// biome-ignore lint/a11y/noStaticElementInteractions: stops the help popover click from toggling the history row
+																	<span
+																		class={styles.paramInfo}
+																		onClick={(e) => e.stopPropagation()}
+																	>
+																		<InfoPopover tiny>
+																			{explanation()}
+																		</InfoPopover>
+																	</span>
+																) : null}
+																<ComparisonButton
+																	label={param().key}
+																	entries={comparisonEntries(
+																		(weaponId) =>
+																			props.weaponParams[String(weaponId)]
+																				?.categories[category()]?.[param().key]
+																				?.current,
+																	)}
+																	onCompare={openComparison}
+																/>
+															</div>
+														</td>
+														<For each={visibleWeaponIds()}>
+															{(weaponId) => (
+																<ParamCell
+																	param={
+																		props.weaponParams[String(weaponId)]
+																			?.categories[category()]?.[param().key]
+																	}
+																	isExpanded={isExpanded()}
+																/>
 															)}
-															onCompare={openComparison}
-														/>
-													</div>
-												</td>
-												{visibleWeaponIds.map((weaponId) => (
-													<ParamCell
-														key={weaponId}
-														param={
-															weaponParams[String(weaponId)]?.categories[
-																category
-															]?.[key]
-														}
-														isExpanded={isExpanded}
-													/>
-												))}
-											</tr>
-										);
-									})}
-								</Fragment>
-							);
-						})}
-						{damageMultipliers ? (
+														</For>
+													</tr>
+												);
+											}}
+										</For>
+									</Show>
+								);
+							}}
+						</For>
+						{props.damageMultipliers ? (
 							<DamageRateInfoSection
-								visibleWeaponIds={visibleWeaponIds}
-								currentWeaponId={currentWeaponId}
-								damageMultipliers={damageMultipliers}
+								visibleWeaponIds={visibleWeaponIds()}
+								currentWeaponId={props.currentWeaponId}
+								damageMultipliers={props.damageMultipliers}
 								expandedRows={expandedRows}
 								onToggle={toggleRow}
 								comparisonEntries={comparisonEntries}
@@ -320,47 +336,43 @@ export function WeaponParamsTable({
 				</table>
 			</div>
 			<ParamsLegend />
-			{comparison ? (
-				<ParamComparisonDialog
-					kind={kind}
-					label={comparison.label}
-					entries={comparison.entries}
-					currentWeaponId={currentWeaponId}
-					onClose={() => setComparison(null)}
-				/>
-			) : null}
+			<Show when={comparison()}>
+				{(shown) => (
+					<ParamComparisonDialog
+						kind={props.kind}
+						label={shown().label}
+						entries={shown().entries}
+						currentWeaponId={props.currentWeaponId}
+						onClose={() => setComparison(null)}
+					/>
+				)}
+			</Show>
 		</>
 	);
 }
 
-function ComparisonButton({
-	label,
-	entries,
-	onCompare,
-}: {
+function ComparisonButton(props: {
 	label: string;
 	entries: ParamComparisonEntry[];
 	onCompare: (label: string, entries: ParamComparisonEntry[]) => void;
 }) {
 	const { t } = useTranslation(["params"]);
 
-	if (entries.length < 2) {
-		return null;
-	}
-
 	return (
-		// biome-ignore lint/a11y/noStaticElementInteractions: stops the compare button click from toggling the history row
-		<span className={styles.paramInfo} onClick={(e) => e.stopPropagation()}>
-			<SendouButton
-				variant="minimal"
-				size="miniscule"
-				shape="square"
-				icon={<ChartColumnBig />}
-				onClick={() => onCompare(label, entries)}
-				aria-label={t("params:compare.action")}
-				testId="compare-param"
-			/>
-		</span>
+		<Show when={props.entries.length >= 2}>
+			{/* biome-ignore lint/a11y/noStaticElementInteractions: stops the compare button click from toggling the history row */}
+			<span class={styles.paramInfo} onClick={(e) => e.stopPropagation()}>
+				<SendouButton
+					variant="minimal"
+					size="miniscule"
+					shape="square"
+					icon={<ChartColumnBig />}
+					onClick={() => props.onCompare(props.label, props.entries)}
+					aria-label={t("params:compare.action")}
+					testId="compare-param"
+				/>
+			</span>
+		</Show>
 	);
 }
 
@@ -368,13 +380,13 @@ function ParamsLegend() {
 	const { t } = useTranslation(["params"]);
 
 	return (
-		<dl className={styles.legend}>
-			<dt className={styles.legendTitle}>{t("params:legend.title")}</dt>
-			<dd className={styles.legendItem}>{t("params:legend.damage")}</dd>
-			<dd className={styles.legendItem}>{t("params:legend.frames")}</dd>
-			<dd className={styles.legendItem}>{t("params:legend.powerUp")}</dd>
-			<dd className={styles.legendItem}>
-				<span className={styles.defaultValue}>{t("params:defaultValue")}</span>
+		<dl class={styles.legend}>
+			<dt class={styles.legendTitle}>{t("params:legend.title")}</dt>
+			<dd class={styles.legendItem}>{t("params:legend.damage")}</dd>
+			<dd class={styles.legendItem}>{t("params:legend.frames")}</dd>
+			<dd class={styles.legendItem}>{t("params:legend.powerUp")}</dd>
+			<dd class={styles.legendItem}>
+				<span class={styles.defaultValue}>{t("params:defaultValue")}</span>
 				{": "}
 				{t("params:legend.default")}
 			</dd>
@@ -382,19 +394,11 @@ function ParamsLegend() {
 	);
 }
 
-function DamageRateInfoSection({
-	visibleWeaponIds,
-	currentWeaponId,
-	damageMultipliers,
-	expandedRows,
-	onToggle,
-	comparisonEntries,
-	onCompare,
-}: {
+function DamageRateInfoSection(props: {
 	visibleWeaponIds: number[];
 	currentWeaponId: number;
 	damageMultipliers: Record<string, DamageMultiplierWithHistory[]>;
-	expandedRows: Set<string>;
+	expandedRows: Record<string, boolean>;
 	onToggle: (fullKey: string) => void;
 	comparisonEntries: (
 		getValue: (weaponId: number) => number | string | undefined,
@@ -403,122 +407,117 @@ function DamageRateInfoSection({
 }) {
 	const { t } = useTranslation(["weapons", "analyzer", "game-misc"]);
 
-	const targets = (damageMultipliers[String(currentWeaponId)] ?? []).map(
-		(multiplier) => multiplier.target,
+	const targets = createMemo(() =>
+		(props.damageMultipliers[String(props.currentWeaponId)] ?? []).map(
+			(multiplier) => multiplier.target,
+		),
 	);
 
-	if (targets.length === 0) {
-		return null;
-	}
-
 	const multiplierFor = (weaponId: number, target: string) =>
-		damageMultipliers[String(weaponId)]?.find((m) => m.target === target);
+		props.damageMultipliers[String(weaponId)]?.find((m) => m.target === target);
 
 	return (
-		<>
+		<Show when={targets().length > 0}>
 			<tr>
 				<td
-					colSpan={visibleWeaponIds.length + 1}
-					className={styles.categoryHeader}
+					colspan={props.visibleWeaponIds.length + 1}
+					class={styles.categoryHeader}
 				>
 					{DAMAGE_RATE_INFO_CATEGORY}
 				</td>
 			</tr>
-			{targets.map((target) => {
-				const fullKey = `${DAMAGE_RATE_INFO_CATEGORY}.${target}`;
-				const isExpanded = expandedRows.has(fullKey);
-				const hasHistory = visibleWeaponIds.some(
-					(id) => (multiplierFor(id, target)?.history.length ?? 0) > 0,
-				);
-				const targetLabel = translateDamageReceiver(
-					t,
-					target as DamageReceiver,
-				);
+			<For each={targets()}>
+				{(target) => {
+					const fullKey = `${DAMAGE_RATE_INFO_CATEGORY}.${target}`;
+					const isExpanded = () => Boolean(props.expandedRows[fullKey]);
+					const hasHistory = () =>
+						props.visibleWeaponIds.some(
+							(id) => (multiplierFor(id, target)?.history.length ?? 0) > 0,
+						);
+					const targetLabel = () =>
+						translateDamageReceiver(t, target as DamageReceiver);
 
-				return (
-					<tr
-						key={fullKey}
-						className={clsx({ [styles.expandableRow]: hasHistory })}
-					>
-						<td
-							className={styles.paramName}
-							onClick={hasHistory ? () => onToggle(fullKey) : undefined}
-						>
-							<div className={styles.paramNameInner}>
-								<span className={styles.paramNameText}>{targetLabel}</span>
-								<ComparisonButton
-									label={targetLabel}
-									entries={comparisonEntries(
-										(weaponId) => multiplierFor(weaponId, target)?.current,
-									)}
-									onCompare={onCompare}
-								/>
-								{hasHistory ? (
-									<span className={styles.historyIndicator}>
-										{isExpanded ? (
-											<ChevronUp size={14} />
-										) : (
-											<ChevronDown size={14} />
+					return (
+						<tr class={{ [styles.expandableRow]: hasHistory() }}>
+							<td
+								class={styles.paramName}
+								onClick={() => {
+									if (hasHistory()) props.onToggle(fullKey);
+								}}
+							>
+								<div class={styles.paramNameInner}>
+									<span class={styles.paramNameText}>{targetLabel()}</span>
+									<ComparisonButton
+										label={targetLabel()}
+										entries={props.comparisonEntries(
+											(weaponId) => multiplierFor(weaponId, target)?.current,
 										)}
-									</span>
-								) : null}
-							</div>
-						</td>
-						{visibleWeaponIds.map((weaponId) => (
-							<ParamCell
-								key={weaponId}
-								param={multiplierFor(weaponId, target)}
-								isExpanded={isExpanded}
-							/>
-						))}
-					</tr>
-				);
-			})}
-		</>
+										onCompare={props.onCompare}
+									/>
+									{hasHistory() ? (
+										<span class={styles.historyIndicator}>
+											{isExpanded() ? (
+												<ChevronUp size={14} />
+											) : (
+												<ChevronDown size={14} />
+											)}
+										</span>
+									) : null}
+								</div>
+							</td>
+							<For each={props.visibleWeaponIds}>
+								{(weaponId) => (
+									<ParamCell
+										param={multiplierFor(weaponId, target)}
+										isExpanded={isExpanded()}
+									/>
+								)}
+							</For>
+						</tr>
+					);
+				}}
+			</For>
+		</Show>
 	);
 }
 
-function HiddenWeaponsBar({
-	kind,
-	hiddenWeaponIds,
-	onRestore,
-	onShowAll,
-}: {
+function HiddenWeaponsBar(props: {
 	kind: WeaponParamKind;
 	hiddenWeaponIds: number[];
 	onRestore: (weaponId: number) => void;
 	onShowAll: () => void;
 }) {
 	const { t } = useTranslation(["weapons", "common"]);
-	const naming = useWeaponParamNaming(kind);
+	const naming = useWeaponParamNaming(() => props.kind);
 
 	return (
-		<div className={styles.hiddenBar}>
+		<div class={styles.hiddenBar}>
 			<EyeOff
 				size={16}
-				className={styles.hiddenBarLabel}
+				class={styles.hiddenBarLabel}
 				aria-label={t("common:actions.showAll")}
 			/>
-			{hiddenWeaponIds.map((weaponId) => (
-				<SendouButton
-					key={weaponId}
-					variant="minimal"
-					size="miniscule"
-					className={styles.hiddenBadge}
-					onClick={() => onRestore(weaponId)}
-					testId={`restore-weapon-${weaponId}`}
-				>
-					<WeaponParamImage kind={kind} id={weaponId} size={20} />
-					<span className={clsx(styles.hiddenBadgeName, "truncate")}>
-						{naming.name(weaponId)}
-					</span>
-					<X size={12} />
-				</SendouButton>
-			))}
+			<For each={props.hiddenWeaponIds}>
+				{(weaponId) => (
+					<SendouButton
+						variant="minimal"
+						size="miniscule"
+						class={styles.hiddenBadge}
+						onClick={() => props.onRestore(weaponId)}
+						testId={`restore-weapon-${weaponId}`}
+					>
+						<WeaponParamImage kind={props.kind} id={weaponId} size={20} />
+						<span class={[styles.hiddenBadgeName, "truncate"]}>
+							{naming.name(weaponId)}
+						</span>
+						<X size={12} />
+					</SendouButton>
+				)}
+			</For>
 			<SendouButton
 				variant="minimal"
 				size="miniscule"
-				onClick={onShowAll}
+				onClick={props.onShowAll}
 				testId="show-all-weapons"
 			>
 				{t("common:actions.showAll")}
@@ -527,12 +526,7 @@ function HiddenWeaponsBar({
 	);
 }
 
-function SpecialPointsRow({
-	visibleWeaponIds,
-	specialPoints,
-	isExpanded,
-	onToggle,
-}: {
+function SpecialPointsRow(props: {
 	visibleWeaponIds: number[];
 	specialPoints: Record<string, SpecialPointWithHistory[]>;
 	isExpanded: boolean;
@@ -540,151 +534,167 @@ function SpecialPointsRow({
 }) {
 	const { t } = useTranslation(["analyzer"]);
 
-	const hasHistory = visibleWeaponIds.some((id) =>
-		specialPoints[String(id)]?.some((kit) => kit.history.length > 0),
-	);
+	const hasHistory = () =>
+		props.visibleWeaponIds.some((id) =>
+			props.specialPoints[String(id)]?.some((kit) => kit.history.length > 0),
+		);
 
 	return (
-		<tr className={clsx({ [styles.expandableRow]: hasHistory })}>
+		<tr class={{ [styles.expandableRow]: hasHistory() }}>
 			<td
-				className={styles.paramName}
-				onClick={hasHistory ? onToggle : undefined}
+				class={styles.paramName}
+				onClick={() => {
+					if (hasHistory()) props.onToggle();
+				}}
 			>
-				<div className={styles.paramNameInner}>
-					<span className={styles.paramNameText}>
+				<div class={styles.paramNameInner}>
+					<span class={styles.paramNameText}>
 						{t("analyzer:stat.specialPoints")}
 					</span>
-					{hasHistory ? (
-						<span className={styles.historyIndicator}>
-							{isExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+					{hasHistory() ? (
+						<span class={styles.historyIndicator}>
+							{props.isExpanded ? (
+								<ChevronUp size={14} />
+							) : (
+								<ChevronDown size={14} />
+							)}
 						</span>
 					) : null}
 				</div>
 			</td>
-			{visibleWeaponIds.map((weaponId) => (
-				<SpecialPointCell
-					key={weaponId}
-					kits={specialPoints[String(weaponId)] ?? []}
-					isExpanded={isExpanded}
-				/>
-			))}
+			<For each={props.visibleWeaponIds}>
+				{(weaponId) => (
+					<SpecialPointCell
+						kits={props.specialPoints[String(weaponId)] ?? []}
+						isExpanded={props.isExpanded}
+					/>
+				)}
+			</For>
 		</tr>
 	);
 }
 
-function SpecialPointCell({
-	kits,
-	isExpanded,
-}: {
+function SpecialPointCell(props: {
 	kits: SpecialPointWithHistory[];
 	isExpanded: boolean;
 }) {
-	if (kits.length === 0) {
-		return (
-			<td className={styles.paramCell}>
-				<span className={styles.noValue}>—</span>
-			</td>
-		);
-	}
-
-	const kitsWithHistory = kits.filter((kit) => kit.history.length > 0);
-	const showHistory = isExpanded && kitsWithHistory.length > 0;
-	const multiKit = kits.length > 1;
+	const kitsWithHistory = () =>
+		props.kits.filter((kit) => kit.history.length > 0);
+	const showHistory = () => props.isExpanded && kitsWithHistory().length > 0;
+	const multiKit = () => props.kits.length > 1;
 
 	return (
-		<td className={styles.paramCell}>
-			<div className={styles.cellContent}>
-				<div className={styles.specialPointKits}>
-					{kits.map((kit) => (
-						<div key={kit.weaponId} className={styles.specialPointKit}>
-							{multiKit ? (
-								<WeaponImage
-									weaponSplId={kit.weaponId}
-									variant="badge"
-									size={18}
-								/>
-							) : null}
-							<span className={styles.currentValue}>{kit.current}</span>
-						</div>
-					))}
+		<Show
+			when={props.kits.length > 0}
+			fallback={
+				<td class={styles.paramCell}>
+					<span class={styles.noValue}>—</span>
+				</td>
+			}
+		>
+			<td class={styles.paramCell}>
+				<div class={styles.cellContent}>
+					<div class={styles.specialPointKits}>
+						<For each={props.kits}>
+							{(kit) => (
+								<div class={styles.specialPointKit}>
+									{multiKit() ? (
+										<WeaponImage
+											weaponSplId={kit.weaponId}
+											variant="badge"
+											size={18}
+										/>
+									) : null}
+									<span class={styles.currentValue}>{kit.current}</span>
+								</div>
+							)}
+						</For>
+					</div>
+					{kitsWithHistory().length > 0 && !props.isExpanded ? (
+						<span class={styles.historyBadge}>{kitsWithHistory().length}</span>
+					) : null}
 				</div>
-				{kitsWithHistory.length > 0 && !isExpanded ? (
-					<span className={styles.historyBadge}>{kitsWithHistory.length}</span>
-				) : null}
-			</div>
-			{showHistory ? (
-				<div className={styles.specialPointHistory}>
-					{kitsWithHistory.map((kit) => (
-						<div key={kit.weaponId} className={styles.specialPointHistoryKit}>
-							{multiKit ? (
-								<WeaponImage
-									weaponSplId={kit.weaponId}
-									variant="badge"
-									size={16}
-								/>
-							) : null}
-							<div className={styles.specialPointHistoryKitList}>
-								{kit.history.toReversed().map(({ version, value }) => (
-									<div key={version} className={styles.historyItem}>
-										<span className={styles.historyValue}>{value}</span>
-										<span className={styles.historyVersion}>{version}</span>
+				{showHistory() ? (
+					<div class={styles.specialPointHistory}>
+						<For each={kitsWithHistory()}>
+							{(kit) => (
+								<div class={styles.specialPointHistoryKit}>
+									{multiKit() ? (
+										<WeaponImage
+											weaponSplId={kit.weaponId}
+											variant="badge"
+											size={16}
+										/>
+									) : null}
+									<div class={styles.specialPointHistoryKitList}>
+										<For each={kit.history.toReversed()}>
+											{(entry) => (
+												<div class={styles.historyItem}>
+													<span class={styles.historyValue}>{entry.value}</span>
+													<span class={styles.historyVersion}>
+														{entry.version}
+													</span>
+												</div>
+											)}
+										</For>
 									</div>
-								))}
-							</div>
-						</div>
-					))}
-				</div>
-			) : null}
-		</td>
+								</div>
+							)}
+						</For>
+					</div>
+				) : null}
+			</td>
+		</Show>
 	);
 }
 
-function ParamCell({
-	param,
-	isExpanded,
-}: {
+function ParamCell(props: {
 	param: ParamValueWithHistory | undefined;
 	isExpanded: boolean;
 }) {
 	const { t } = useTranslation(["params"]);
 
-	if (!param) {
-		return (
-			<td className={styles.paramCell}>
-				<span className={styles.noValue}>—</span>
-			</td>
-		);
-	}
-
-	const showHistory = isExpanded && param.history.length > 0;
-
 	return (
-		<td className={styles.paramCell}>
-			<div className={styles.cellContent}>
-				<span
-					className={clsx(styles.currentValue, {
-						[styles.defaultValue]: param.isDefault,
-					})}
-					title={param.isDefault ? t("params:defaultValue") : undefined}
-				>
-					{WeaponParams.formatValue(param.current)}
-				</span>
-				{param.history.length > 0 && !isExpanded ? (
-					<span className={styles.historyBadge}>{param.history.length}</span>
-				) : null}
-			</div>
-			{showHistory ? (
-				<div className={styles.historyList}>
-					{param.history.toReversed().map(({ version, value }) => (
-						<div key={version} className={styles.historyItem}>
-							<span className={styles.historyValue}>
-								{WeaponParams.formatValue(value)}
-							</span>
-							<span className={styles.historyVersion}>{version}</span>
+		<Show
+			when={props.param}
+			fallback={
+				<td class={styles.paramCell}>
+					<span class={styles.noValue}>—</span>
+				</td>
+			}
+		>
+			{(param) => (
+				<td class={styles.paramCell}>
+					<div class={styles.cellContent}>
+						<span
+							class={[
+								styles.currentValue,
+								{ [styles.defaultValue]: param().isDefault },
+							]}
+							title={param().isDefault ? t("params:defaultValue") : undefined}
+						>
+							{WeaponParams.formatValue(param().current)}
+						</span>
+						{param().history.length > 0 && !props.isExpanded ? (
+							<span class={styles.historyBadge}>{param().history.length}</span>
+						) : null}
+					</div>
+					{props.isExpanded && param().history.length > 0 ? (
+						<div class={styles.historyList}>
+							<For each={param().history.toReversed()}>
+								{(entry) => (
+									<div class={styles.historyItem}>
+										<span class={styles.historyValue}>
+											{WeaponParams.formatValue(entry.value)}
+										</span>
+										<span class={styles.historyVersion}>{entry.version}</span>
+									</div>
+								)}
+							</For>
 						</div>
-					))}
-				</div>
-			) : null}
-		</td>
+					) : null}
+				</td>
+			)}
+		</Show>
 	);
 }

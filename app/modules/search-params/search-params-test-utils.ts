@@ -58,7 +58,6 @@ export function assertRoundTrips<Shape extends AnyShape>(
 	}
 }
 
-/** Asserts that each given raw URL value list decodes to the param's default. */
 export function assertDecodesToDefault<Shape extends AnyShape>(
 	definition: SearchParamsDefinition<Shape>,
 	key: keyof Shape & string,

@@ -1,7 +1,0 @@
-language js
-
-// dnd-kit's `CSS.Transform` also scales the dragged item to the size of the one it is over, which
-// squishes it whenever the items of a list differ in size. `CSS.Translate` only moves it.
-`CSS.Transform.toString($_)` as $transform where {
-	register_diagnostic(span=$transform, message="Use `CSS.Translate.toString`: `CSS.Transform` also scales the dragged item to the size of the item under it.", severity="error")
-}

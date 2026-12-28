@@ -265,7 +265,6 @@ export function subscribeMap<T>(
 	};
 }
 
-/** Moves `item` to the front of a most-recently-used list, deduplicating it and capping the list's length. */
 export function prependToRecentList<T>(
 	items: readonly T[],
 	item: T,

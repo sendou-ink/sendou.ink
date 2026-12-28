@@ -1,4 +1,5 @@
 /** The clip criteria's chip rows (min splats, then a length cap per splat count), shared by the montage and a scanned VoD. */
+import { For } from "solid-js";
 import {
 	SendouChipRadio,
 	SendouChipRadioGroup,
@@ -11,11 +12,7 @@ import {
 } from "../core/clips/criteria";
 import styles from "./ClipCriteriaFields.module.css";
 
-export function ClipCriteriaFields({
-	idPrefix,
-	criteria,
-	onChange,
-}: {
+export function ClipCriteriaFields(props: {
 	/** keeps the radio groups' names apart from other pickers on the page */
 	idPrefix: string;
 	criteria: ClipCriteria;
@@ -23,52 +20,54 @@ export function ClipCriteriaFields({
 }) {
 	return (
 		<>
-			<span className={styles.criterion}>
-				<span className={styles.criterionLabel}>Min splats</span>
+			<span class={styles.criterion}>
+				<span class={styles.criterionLabel}>Min splats</span>
 				<SendouChipRadioGroup>
 					{CLIP_CRITERIA_KILL_COUNTS.map((kills) => (
 						<SendouChipRadio
-							key={kills}
-							name={`${idPrefix}-min-kills`}
+							name={`${props.idPrefix}-min-kills`}
 							value={String(kills)}
-							checked={criteria.minKills === kills}
-							onChange={() => onChange({ minKills: kills })}
+							checked={props.criteria.minKills === kills}
+							onChange={() => props.onChange({ minKills: kills })}
 						>
 							{kills}
 						</SendouChipRadio>
 					))}
 				</SendouChipRadioGroup>
 			</span>
-			{CLIP_CRITERIA_KILL_COUNTS.filter(
-				(kills) => kills >= criteria.minKills,
-			).map((kills) => (
-				<span key={kills} className={styles.criterion}>
-					<span className={styles.criterionLabel}>
-						{kills === CLIP_CRITERIA_KILL_COUNTS.at(-1) ? `${kills}+` : kills}{" "}
-						splats, max
+			<For
+				each={CLIP_CRITERIA_KILL_COUNTS.filter(
+					(kills) => kills >= props.criteria.minKills,
+				)}
+			>
+				{(kills) => (
+					<span class={styles.criterion}>
+						<span class={styles.criterionLabel}>
+							{kills === CLIP_CRITERIA_KILL_COUNTS.at(-1) ? `${kills}+` : kills}{" "}
+							splats, max
+						</span>
+						<SendouChipRadioGroup>
+							{CLIP_CRITERIA_MAX_SECONDS_OPTIONS.map((seconds) => (
+								<SendouChipRadio
+									name={`${props.idPrefix}-max-seconds-${kills}`}
+									value={String(seconds)}
+									checked={maxSecondsFor(props.criteria, kills) === seconds}
+									onChange={() =>
+										props.onChange({
+											maxSecondsByKills: {
+												...props.criteria.maxSecondsByKills,
+												[kills]: seconds,
+											},
+										})
+									}
+								>
+									{seconds}s
+								</SendouChipRadio>
+							))}
+						</SendouChipRadioGroup>
 					</span>
-					<SendouChipRadioGroup>
-						{CLIP_CRITERIA_MAX_SECONDS_OPTIONS.map((seconds) => (
-							<SendouChipRadio
-								key={seconds}
-								name={`${idPrefix}-max-seconds-${kills}`}
-								value={String(seconds)}
-								checked={maxSecondsFor(criteria, kills) === seconds}
-								onChange={() =>
-									onChange({
-										maxSecondsByKills: {
-											...criteria.maxSecondsByKills,
-											[kills]: seconds,
-										},
-									})
-								}
-							>
-								{seconds}s
-							</SendouChipRadio>
-						))}
-					</SendouChipRadioGroup>
-				</span>
-			))}
+				)}
+			</For>
 		</>
 	);
 }

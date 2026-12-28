@@ -1,6 +1,8 @@
 import { describe, expect, test } from "vitest";
 import type { AnyWeapon } from "~/features/build-analyzer/analyzer-types";
+import englishWeaponNames from "../../locales/en/weapons.json";
 import { englishWeaponName, weaponSlug } from "./english-weapon-names";
+import { mySlugify } from "./slugify";
 
 describe("weaponSlug", () => {
 	test.each<{ weapon: AnyWeapon; expected: string }>([
@@ -9,6 +11,15 @@ describe("weaponSlug", () => {
 		{ weapon: { type: "SPECIAL", id: 1 }, expected: "trizooka" },
 	])("$weapon.type weapon", ({ weapon, expected }) => {
 		expect(weaponSlug(weapon)).toBe(expected);
+	});
+
+	test("is what mySlugify makes of every weapon's name", () => {
+		for (const [key, name] of Object.entries(englishWeaponNames)) {
+			const [type, id] = key.split("_");
+			const weapon = { type, id: Number(id) } as AnyWeapon;
+
+			expect(weaponSlug(weapon)).toBe(mySlugify(name));
+		}
 	});
 });
 

@@ -21,10 +21,9 @@ const PLUGINS_WITHOUT_SNIPPETS = [
 	"no-floating-query-builder",
 	"no-kysely-sqlite-helpers",
 	"no-promise-all-queries",
-	"no-raw-action-forms",
-	"no-raw-actions",
 	"no-raw-db-writes-in-dev-seed",
 	"no-raw-db-writes-in-tests",
+	"no-raw-handlers",
 	"no-raw-locators-in-specs",
 	"no-raw-search-params",
 	"no-raw-web-storage",
@@ -84,10 +83,6 @@ const SNIPPETS: Record<string, { flagged: string[]; allowed: string[] }> = {
 			`query.where("Trophy.code", "like", CODE_LIKE_PATTERN);`,
 			`query.where("Team.name", "=", name);`,
 		],
-	},
-	"no-dnd-scale-transform": {
-		flagged: ["style({ transform: CSS.Transform.toString(transform) });"],
-		allowed: ["style({ transform: CSS.Translate.toString(transform) });"],
 	},
 	"no-localized-slugs": {
 		flagged: [

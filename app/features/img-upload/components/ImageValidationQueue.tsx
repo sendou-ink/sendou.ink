@@ -1,9 +1,12 @@
-import { Check, Trash } from "lucide-react";
-import { ActionButton } from "~/components/ActionButton";
+import { For, Show } from "solid-js";
+import { SendouButton } from "~/components/elements/Button";
+import { FormWithConfirm } from "~/components/FormWithConfirm";
+import { Check, Trash } from "~/components/icons/lucide";
 import { UserLink } from "~/components/UserLink";
+import { useMutation } from "~/hooks/useMutation";
 import type { CommonUser } from "~/utils/kysely.server";
+import * as mutations from "../api/image-validation-mutations";
 import type { ImageUsage } from "../upload-constants";
-import { validateImageSchema } from "../upload-schemas";
 import styles from "./ImageValidationQueue.module.css";
 
 const USAGE_LABELS: Record<ImageUsage, string> = {
@@ -21,73 +24,78 @@ interface ImageToValidate {
 	submitter: CommonUser | null;
 }
 
-/** The next unvalidated images for staff to approve all at once or reject one by one. */
-export function ImageValidationQueue({
-	images,
-	unvalidatedCount,
-}: {
+export function ImageValidationQueue(props: {
 	images: ImageToValidate[];
 	unvalidatedCount: number;
 }) {
-	if (images.length === 0) {
-		return <p className="text-center text-lighter italic">All validated!</p>;
-	}
+	const validateImages = useMutation(mutations.validateImages);
+	const rejectImage = useMutation(mutations.rejectImage);
 
 	return (
-		<div className="stack lg">
-			<p className="text-lighter text-sm">
-				{unvalidatedCount} waiting, showing the oldest {images.length}
-			</p>
-			<div className={styles.grid}>
-				{images.map((image) => (
-					<div key={image.id} className={styles.card}>
-						<span className={styles.usage} data-testid="image-usage">
-							{USAGE_LABELS[image.usage]}
-						</span>
-						<a href={image.url} target="_blank" rel="noreferrer">
-							<img
-								src={image.url}
-								alt=""
-								className={styles.image}
-								data-testid="image-to-validate"
-							/>
-						</a>
-						<div className={styles.footer}>
-							{image.submitter ? (
-								<UserLink user={image.submitter} size="xxs" />
-							) : (
-								<span className="text-lighter text-sm">Deleted user</span>
-							)}
-							<ActionButton
-								schema={validateImageSchema}
-								action="REJECT_IMAGE"
-								fields={{ imageId: image.id }}
-								confirm={{
-									dialogHeading: `Reject image submitted by ${image.submitter?.username ?? "a deleted user"}?`,
-									submitButtonText: "Reject",
-									submitButtonVariant: "destructive",
-								}}
-								icon={<Trash />}
-								variant="minimal-destructive"
-								size="small"
-							>
-								Reject
-							</ActionButton>
-						</div>
-					</div>
-				))}
+		<Show
+			when={props.images.length > 0}
+			fallback={<p class="text-center text-lighter italic">All validated!</p>}
+		>
+			<div class="stack lg">
+				<p class="text-lighter text-sm">
+					{props.unvalidatedCount} waiting, showing the oldest{" "}
+					{props.images.length}
+				</p>
+				<div class={styles.grid}>
+					<For each={props.images} keyed={(image) => image.id}>
+						{(image) => (
+							<div class={styles.card}>
+								<span class={styles.usage} data-testid="image-usage">
+									{USAGE_LABELS[image().usage]}
+								</span>
+								<a href={image().url} target="_blank" rel="noreferrer">
+									<img
+										src={image().url}
+										alt=""
+										class={styles.image}
+										data-testid="image-to-validate"
+									/>
+								</a>
+								<div class={styles.footer}>
+									<Show
+										when={image().submitter}
+										fallback={
+											<span class="text-lighter text-sm">Deleted user</span>
+										}
+									>
+										{(submitter) => <UserLink user={submitter()} size="xxs" />}
+									</Show>
+									<FormWithConfirm
+										dialogHeading={`Reject image submitted by ${image().submitter?.username ?? "a deleted user"}?`}
+										submitButtonText="Reject"
+										onConfirm={() => void rejectImage(image().id)}
+									>
+										<SendouButton
+											icon={<Trash />}
+											variant="minimal-destructive"
+											size="small"
+										>
+											Reject
+										</SendouButton>
+									</FormWithConfirm>
+								</div>
+							</div>
+						)}
+					</For>
+				</div>
+				<SendouButton
+					icon={<Check />}
+					size="big"
+					class="mx-auto"
+					isPending={validateImages.pending()}
+					onClick={() => {
+						window.scrollTo({ top: 0 });
+						void validateImages(props.images.map((image) => image.id));
+					}}
+				>
+					All {props.images.length} above ok
+				</SendouButton>
 			</div>
-			<ActionButton
-				schema={validateImageSchema}
-				action="VALIDATE_IMAGES"
-				fields={{ imageIds: images.map((image) => image.id) }}
-				icon={<Check />}
-				size="big"
-				className="mx-auto"
-				onClick={() => window.scrollTo({ top: 0 })}
-			>
-				All {images.length} above ok
-			</ActionButton>
-		</div>
+		</Show>
 	);
 }

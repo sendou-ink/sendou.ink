@@ -5,7 +5,7 @@ import { sendouQMatchPage } from "~/utils/urls";
 import {
 	chatHistoryStatus,
 	fetchChatRooms,
-	fetchOwnCustomImageIds,
+	fetchSentCustomImageIds,
 	holdEventStream,
 	postChatMessageStatus,
 	slowMessageSends,
@@ -92,7 +92,7 @@ test.describe("Chat", () => {
 
 		const {
 			stickerIds: [stickerId],
-		} = await fetchOwnCustomImageIds(page);
+		} = await fetchSentCustomImageIds(page, match.chatRoomId!);
 		expect(
 			await postChatMessageStatus(other.page, {
 				roomId: match.chatRoomId!,
@@ -131,7 +131,7 @@ test.describe("Chat", () => {
 
 		const {
 			emoteIds: [emoteId],
-		} = await fetchOwnCustomImageIds(page);
+		} = await fetchSentCustomImageIds(page, match.chatRoomId!);
 		expect(
 			await postChatMessageStatus(other.page, {
 				roomId: match.chatRoomId!,
@@ -439,6 +439,60 @@ test.describe("Chat", () => {
 			participantChat.chat().message("start when ready"),
 		).toBeVisible();
 		await expect(participantChat.chat().authorLabel("TO")).toBeVisible();
+	});
+
+	test("The card of a tournament opponent writing in the match chat shows their friend code", async ({
+		page,
+		secondUser,
+		factories,
+	}) => {
+		const opponent = await factories.UserFactory.create({
+			friendCode: "1234-5678-9012",
+		});
+		const { tournament, matchId } = await createInProgressMatch(factories, {
+			name: "Chat Cup",
+			friendId: NZAP_TEST_ID,
+			opponentId: opponent.id,
+		});
+
+		const other = await secondUser(opponent.id);
+		await new TournamentMatchPage(other.page).goto({
+			tournamentId: tournament.id,
+			matchId,
+		});
+		await new ChatSidebar(other.page).chat().send("add me");
+
+		await impersonate(page, NZAP_TEST_ID);
+		await new TournamentMatchPage(page).goto({
+			tournamentId: tournament.id,
+			matchId,
+		});
+
+		const card = await new ChatSidebar(page).chat().openAuthorCard("add me");
+		await expect(card.friendCode("1234-5678-9012")).toBeVisible();
+	});
+
+	test("The card of a SendouQ opponent writing in the match chat shows their friend code", async ({
+		page,
+		secondUser,
+		factories,
+	}) => {
+		const opponent = await factories.UserFactory.create({
+			friendCode: "1234-5678-9012",
+		});
+		const { match, bravo } = await createSendouQMatch(factories, {
+			alpha: [opponent],
+		});
+
+		const other = await secondUser(opponent.id);
+		await new SendouQMatchPage(other.page).goto(match.id);
+		await new ChatSidebar(other.page).chat().send("add me");
+
+		await impersonate(page, bravo[0].id);
+		await new SendouQMatchPage(page).goto(match.id);
+
+		const card = await new ChatSidebar(page).chat().openAuthorCard("add me");
+		await expect(card.friendCode("1234-5678-9012")).toBeVisible();
 	});
 
 	test("An observer coming back to a match chat sees what was said while they were away", async ({

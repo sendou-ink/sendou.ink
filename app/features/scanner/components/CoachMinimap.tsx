@@ -4,21 +4,14 @@
  * it has, beside the video or swapped into the video's; clicking it swaps.
  * When given, a corner button opens the map in the map planner.
  */
-import clsx from "clsx";
+import { Show } from "solid-js";
 import { Image } from "~/components/Image";
 import { formatMinutesSeconds } from "~/utils/duration";
 import { navIconUrl } from "~/utils/urls";
 import styles from "./CoachMinimap.module.css";
 import type { VodMinimapUrl } from "./vod-data";
 
-export function CoachMinimap({
-	minimap,
-	currentTime,
-	isInGame,
-	isBesideVideo,
-	onSwap,
-	onOpenPlanner,
-}: {
+export function CoachMinimap(props: {
 	/** the latest of the game's minimaps up to the video's time */
 	minimap: VodMinimapUrl | undefined;
 	/** seconds into the video the player is at */
@@ -30,43 +23,50 @@ export function CoachMinimap({
 	onSwap: (() => void) | undefined;
 	onOpenPlanner?: () => void;
 }) {
-	const content = minimap ? (
-		<>
-			<img
-				className={styles.image}
-				src={minimap.url}
-				alt="The map when last opened"
-			/>
-			<span className={styles.ago}>
-				Map · {seenAgo(currentTime - minimap.t)}
-			</span>
-		</>
-	) : (
-		<span className={styles.empty}>
-			{isInGame ? "Map not opened yet this game" : "No game playing"}
-		</span>
+	const content = () => (
+		<Show
+			when={props.minimap}
+			fallback={
+				<span class={styles.empty}>
+					{props.isInGame ? "Map not opened yet this game" : "No game playing"}
+				</span>
+			}
+		>
+			{(minimap) => (
+				<>
+					<img
+						class={styles.image}
+						src={minimap().url}
+						alt="The map when last opened"
+					/>
+					<span class={styles.ago}>
+						Map · {seenAgo(props.currentTime - minimap().t)}
+					</span>
+				</>
+			)}
+		</Show>
 	);
 
 	return (
-		<div className={clsx(styles.minimap, isBesideVideo && styles.besideVideo)}>
-			{onSwap ? (
+		<div class={[styles.minimap, props.isBesideVideo && styles.besideVideo]}>
+			{props.onSwap ? (
 				<button
 					type="button"
-					className={styles.swap}
+					class={styles.swap}
 					title="Swap with the video"
-					onClick={onSwap}
+					onClick={() => props.onSwap?.()}
 				>
-					{content}
+					{content()}
 				</button>
 			) : (
-				content
+				content()
 			)}
-			{onOpenPlanner ? (
+			{props.onOpenPlanner ? (
 				<button
 					type="button"
-					className={styles.planner}
+					class={styles.planner}
 					title="Open this moment of the game in the map planner in a new tab"
-					onClick={onOpenPlanner}
+					onClick={() => props.onOpenPlanner?.()}
 				>
 					<Image path={navIconUrl("plans")} alt="" size={20} />
 					Planner

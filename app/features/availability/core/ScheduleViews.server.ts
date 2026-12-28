@@ -11,7 +11,7 @@ import {
 	databaseTimestampToDate,
 	dateToDatabaseTimestamp,
 } from "~/utils/dates";
-import type { SerializeFrom } from "~/utils/remix";
+import type { SerializeFrom } from "~/utils/types";
 import * as AvailabilityRepository from "../AvailabilityRepository.server";
 import { AVAILABILITY } from "../availability-constants";
 import type {
@@ -28,7 +28,6 @@ import * as TournamentDuration from "./TournamentDuration.server";
 
 const DAY_SECONDS = 24 * 60 * 60;
 
-/** The schedule editor's data as the events page loader hands it to the browser. */
 export type MyScheduleData = SerializeFrom<
 	Awaited<ReturnType<typeof myScheduleData>>
 >;
@@ -253,7 +252,6 @@ export async function registrationAvailability({
 	return { beyondHorizon: null, window, entries };
 }
 
-/** The roster members' weeks as a loader hands them to the browser. */
 export type RosterScheduleData = SerializeFrom<
 	Awaited<ReturnType<typeof rosterScheduleData>>
 >;

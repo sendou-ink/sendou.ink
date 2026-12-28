@@ -1,5 +1,5 @@
 import * as v from "valibot";
-import { mySlugify } from "~/utils/urls";
+import { mySlugify } from "~/utils/slugify";
 import * as TournamentOrganizationRepository from "./TournamentOrganizationRepository.server";
 import { newOrganizationSchema } from "./tournament-organization-schemas";
 

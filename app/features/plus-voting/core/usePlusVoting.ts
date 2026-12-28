@@ -1,6 +1,5 @@
-import * as React from "react";
+import { type Accessor, createSignal, onSettled } from "solid-js";
 import type * as PlusVotingRepository from "~/features/plus-voting/PlusVotingRepository.server";
-import { useHydrated } from "~/hooks/useHydrated";
 import * as PersistedState from "~/modules/persisted-state/persisted-state";
 import { invariant } from "~/utils/invariant";
 import { logger } from "~/utils/logger";
@@ -14,69 +13,77 @@ interface VotingState {
 	votes: PlusVoteFromFE[];
 }
 
+/**
+ * Votes of the ongoing plus voting, kept in local storage until submitted. Every value field is an accessor
+ * (`votes`, `currentUser`, `previous`, `isReady`, `progress`), `addVote` and `undoLast` are functions.
+ */
 export function usePlusVoting(
-	usersForVotingFromServer: PlusVotingRepository.UsersForVoting,
+	usersForVotingFromServer: Accessor<PlusVotingRepository.UsersForVoting>,
 ) {
-	const isHydrated = useHydrated();
-	const [state, setState] = React.useState<VotingState | null>(null);
+	const [state, setState] = createSignal<VotingState | null>(null);
 
-	if (isHydrated && state === null) {
-		setState(resolveInitialVotingState(usersForVotingFromServer));
-	}
+	onSettled(() => {
+		if (state() !== null) return;
 
-	const addVote = React.useCallback((type: "upvote" | "downvote") => {
-		setState((current) => {
-			if (!current) return current;
+		setState(resolveInitialVotingState(usersForVotingFromServer()));
+	});
 
-			const votedId = current.usersForVoting[current.votes.length]?.user.id;
-			if (!votedId) return current;
+	const addVote = (type: "upvote" | "downvote") => {
+		const current = state();
+		if (!current) return;
 
-			const newVotes = [
-				...current.votes,
-				{ votedId, score: type === "upvote" ? PLUS_UPVOTE : PLUS_DOWNVOTE },
-			];
+		const votedId = current.usersForVoting[current.votes.length]?.user.id;
+		if (!votedId) return;
 
-			votesToLocalStorage({
-				usersForVoting: current.usersForVoting,
-				votes: newVotes,
-			});
+		const newVotes = [
+			...current.votes,
+			{ votedId, score: type === "upvote" ? PLUS_UPVOTE : PLUS_DOWNVOTE },
+		];
 
-			return { ...current, votes: newVotes };
+		votesToLocalStorage({
+			usersForVoting: current.usersForVoting,
+			votes: newVotes,
 		});
-	}, []);
 
-	const undoLast = React.useCallback(() => {
-		setState((current) => {
-			if (!current) return current;
+		setState({ ...current, votes: newVotes });
+	};
 
-			const newVotes = current.votes.slice(0, -1);
+	const undoLast = () => {
+		const current = state();
+		if (!current) return;
 
-			votesToLocalStorage({
-				usersForVoting: current.usersForVoting,
-				votes: newVotes,
-			});
+		const newVotes = current.votes.slice(0, -1);
 
-			return { ...current, votes: newVotes };
+		votesToLocalStorage({
+			usersForVoting: current.usersForVoting,
+			votes: newVotes,
 		});
-	}, []);
+
+		setState({ ...current, votes: newVotes });
+	};
 
 	useVoteWithKeysEffect(addVote);
 
-	const usersForVoting = state?.usersForVoting;
-	const votes = state?.votes ?? [];
+	const usersForVoting = () => state()?.usersForVoting;
+	const votes = () => state()?.votes ?? [];
 
-	const currentUser = usersForVoting?.[votes.length];
+	const currentUser = () => usersForVoting()?.[votes().length];
 
-	const progress: [currentAmount: number, targetAmount: number] | undefined =
-		usersForVoting ? [votes.length, usersForVoting.length] : undefined;
+	const progress = ():
+		| [currentAmount: number, targetAmount: number]
+		| undefined => {
+		const users = usersForVoting();
+		return users ? [votes().length, users.length] : undefined;
+	};
 
 	return {
 		votes,
 		addVote,
 		undoLast,
 		currentUser,
-		previous: previousUser({ usersForVoting, votes }),
-		isReady: state !== null,
+		previous: () =>
+			previousUser({ usersForVoting: usersForVoting(), votes: votes() }),
+		isReady: () => state() !== null,
 		progress,
 	};
 }
@@ -125,7 +132,7 @@ function resolveInitialVotingState(
 }
 
 function useVoteWithKeysEffect(vote: (type: "upvote" | "downvote") => void) {
-	React.useEffect(() => {
+	onSettled(() => {
 		const handleKeyDown = (e: KeyboardEvent) => {
 			if (!isVoteHotkey(e)) return;
 
@@ -141,7 +148,7 @@ function useVoteWithKeysEffect(vote: (type: "upvote" | "downvote") => void) {
 		return () => {
 			window.removeEventListener("keydown", handleKeyDown);
 		};
-	}, [vote]);
+	});
 }
 
 /** A bare key press not meant for a shortcut, a text field or an open dialog. */

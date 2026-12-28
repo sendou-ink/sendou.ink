@@ -626,16 +626,6 @@
 			cursor: help;
 		}
 	}
-
-	.article {
-		& > p {
-			padding-block: var(--s-3);
-		}
-
-		& img {
-			height: auto;
-		}
-	}
 }
 
 #nprogress {

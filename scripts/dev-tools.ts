@@ -3,15 +3,15 @@
 
 import { parseArgs } from "node:util";
 import { mapValues } from "remeda";
-import type { DevRequestsLoaderData } from "~/features/dev-tools/routes/dev.requests";
-import type { DevRequestLoaderData } from "~/features/dev-tools/routes/dev.requests.$id";
+import type { DevRequestsResponse } from "~/features/dev-tools/routes/dev.requests";
+import type { DevRequestResponse } from "~/features/dev-tools/routes/dev.requests.$id";
 import type {
-	DevScenarioActionData,
-	DevScenariosLoaderData,
+	DevScenarioRunResponse,
+	DevScenariosResponse,
 } from "~/features/dev-tools/routes/dev.scenarios";
 import type {
-	DevServerActionData,
-	DevServerLoaderData,
+	DevServerChangeResponse,
+	DevServerResponse,
 } from "~/features/dev-tools/routes/dev.server";
 
 const HELP = `Usage: pnpm run dev:tools <command> [--url=http://localhost:5173]
@@ -24,7 +24,7 @@ Commands:
   request <id>                Every query of one request
   log-in-as <userId> [path]   Link that logs in as the user ("me" = stop impersonating)
   server                      Database, switches and routines of the dev server
-  switch <name> <on|off>      Flip a switch (seasonEnded, plusVotingActive, slowLoaders)
+  switch <name> <on|off>      Flip a switch (seasonEnded, plusVotingActive, slowLoaders, slowMutations)
   routine <name>              Run a routine now, web push off
   refresh-caches              Clear the server's in-process caches
 
@@ -51,7 +51,7 @@ const baseUrl = (
 
 switch (command) {
 	case "scenarios": {
-		const { scenarios } = await get<DevScenariosLoaderData>("/dev/scenarios");
+		const { scenarios } = await get<DevScenariosResponse>("/dev/scenarios");
 		for (const scenario of scenarios) {
 			log(`${scenario.id.padEnd(26)} ${scenario.title}`);
 			log(`${"".padEnd(26)} ${scenario.description}`);
@@ -71,7 +71,7 @@ switch (command) {
 		const [scenarioId] = rest;
 		if (!scenarioId) exitWithHelp();
 
-		const result = await post<DevScenarioActionData>("/dev/scenarios", {
+		const result = await post<DevScenarioRunResponse>("/dev/scenarios", {
 			scenarioId,
 			params: flags,
 		});
@@ -85,7 +85,7 @@ switch (command) {
 	}
 	case "requests": {
 		const count = Number(rest[0] ?? 20);
-		const { requests } = await get<DevRequestsLoaderData>("/dev/requests");
+		const { requests } = await get<DevRequestsResponse>("/dev/requests");
 		for (const request of requests.slice(0, count).reverse()) {
 			const repeated = request.mostRepeatedCount
 				? `  repeated ×${request.mostRepeatedCount}`
@@ -102,7 +102,7 @@ switch (command) {
 					`${request.queryCount} queries (${formatMs(request.queryDurationMs)})`.padEnd(
 						22,
 					),
-					`${request.path}${repeated}${errors}`,
+					`${request.path}${request.serverFunction ? `  ${request.serverFunction}` : ""}${repeated}${errors}`,
 				].join(" "),
 			);
 		}
@@ -112,7 +112,7 @@ switch (command) {
 		const [id] = rest;
 		if (!id) exitWithHelp();
 
-		const { request, repeatedQueries } = await get<DevRequestLoaderData>(
+		const { request, repeatedQueries } = await get<DevRequestResponse>(
 			`/dev/requests/${id}`,
 		);
 		log(
@@ -141,7 +141,7 @@ switch (command) {
 		break;
 	}
 	case "server": {
-		const server = await get<DevServerLoaderData>("/dev/server");
+		const server = await get<DevServerResponse>("/dev/server");
 		log(
 			`Database: ${server.database.file}${server.database.isReseedable ? "" : " (not reseedable)"}`,
 		);
@@ -158,7 +158,7 @@ switch (command) {
 		const [name, value] = rest;
 		if (!name || (value !== "on" && value !== "off")) exitWithHelp();
 
-		await post<DevServerActionData>("/dev/server", {
+		await post<DevServerChangeResponse>("/dev/server", {
 			_action: "SET_SWITCH",
 			switch: name,
 			value: value === "on",
@@ -170,7 +170,7 @@ switch (command) {
 		const [name] = rest;
 		if (!name) exitWithHelp();
 
-		const result = await post<DevServerActionData>("/dev/server", {
+		const result = await post<DevServerChangeResponse>("/dev/server", {
 			_action: "RUN_ROUTINE",
 			name,
 		});
@@ -182,7 +182,7 @@ switch (command) {
 		break;
 	}
 	case "refresh-caches": {
-		const result = await post<DevServerActionData>("/dev/server", {
+		const result = await post<DevServerChangeResponse>("/dev/server", {
 			_action: "REFRESH_CACHES",
 		});
 		log(`Caches refreshed in ${formatMs(result.durationMs)}`);

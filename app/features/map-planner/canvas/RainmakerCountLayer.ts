@@ -7,9 +7,9 @@
  * checkpoints, the count being another before a team has broken one. The
  * counts are read out of the map's count image (see `MapRainmaker`), loaded
  * when a count is first needed. It also tells the count at a single spot, for
- * a Rainmaker dropped on the map. Plain Konva and DOM, no React.
+ * a Rainmaker dropped on the map. Plain Konva and DOM, no Solid.
  */
-import Konva from "konva";
+
 import * as MapMarks from "../core/MapMarks";
 import type * as MapProjection from "../core/MapProjection";
 import * as MapRainmaker from "../core/MapRainmaker";
@@ -19,6 +19,7 @@ import * as PlanMap from "../core/PlanMap";
 import { plannerRainmakerCountsUrl } from "../plans-urls";
 import type { BoardView } from "./BoardView";
 import { TEXT_FONT_FAMILY, TEXT_FONT_WEIGHT } from "./DrawingLook";
+import * as Konva from "./Konva";
 
 /** The number is written on every pixel this many apart, in map pixels. */
 const LABEL_STEP = 48;
@@ -265,7 +266,6 @@ function hasBrokenCheckpoint(document: PlanDocument, team: TeamIndex) {
 	);
 }
 
-/** The pixels of the count image at the url, read off a canvas. */
 async function loadCountImage(url: string): Promise<CountImage> {
 	const image = new window.Image();
 	image.crossOrigin = "anonymous";

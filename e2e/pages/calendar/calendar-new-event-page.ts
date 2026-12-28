@@ -3,7 +3,6 @@ import { parse } from "date-fns";
 import { calendarNewBaseSchema } from "~/features/calendar/calendar-new-schemas";
 import { tournamentEditPage } from "~/features/calendar/calendar-urls";
 import type { MapPool } from "~/features/map-list-generator/core/map-pool";
-import { mapsPageWithMapPool } from "~/features/map-list-generator/map-list-generator-urls";
 import { CALENDAR_NEW_PAGE, TOURNAMENT_NEW_PAGE } from "~/utils/urls";
 import {
 	datetimeLocalValue,
@@ -89,7 +88,6 @@ export class CalendarNewEventPage {
 		await navigate({ page: this.page, url: tournamentEditPage(eventId) });
 	}
 
-	/** Fills the form in with the settings of a previous tournament of the user. */
 	async copyTournament(eventId: number) {
 		await this.locators.copyTournamentSelect.selectOption(String(eventId));
 		const formBeforeCopy =
@@ -100,14 +98,12 @@ export class CalendarNewEventPage {
 		await formBeforeCopy?.waitForElementState("hidden");
 	}
 
-	/** Searches the venue's address and picks the first result. */
 	async pickVenue(query: string) {
 		await this.page.getByLabel(/^Venue address/).click();
 		await this.page.getByTestId("address-search-input").fill(query);
 		await this.page.getByTestId("address-search-item").first().click();
 	}
 
-	/** Start time of the tournament as currently filled in. */
 	async tournamentStartTime() {
 		const value = await this.page
 			.getByLabel(/^Date *\*?$/)
@@ -144,7 +140,6 @@ export class CalendarNewEventPage {
 		return this.page.getByText(text);
 	}
 
-	/** Checks exactly the given modes for teams to pick maps in. */
 	async setTeamPickModes(modeNames: string[]) {
 		for (const modeName of ALL_MODE_NAMES) {
 			await this.teamPickModeCheckbox(modeName).setChecked(
@@ -175,7 +170,6 @@ export class CalendarNewEventPage {
 		return this.page.getByTestId(`form-step-button-${step}`);
 	}
 
-	/** Selects a bracket of the format builder for editing in its side panel. */
 	async selectBracket(nth: number) {
 		await this.goToStep("format");
 		await this.locators.bracketCards
@@ -258,7 +252,7 @@ export class CalendarNewEventPage {
 		await this.goToStep("format");
 		const count = await this.locators.bracketCards.count();
 		// last one first, each dropped right below the first card so the order is kept
-		// and the pointer stays clear of the viewport bottom where dnd-kit auto scrolls
+		// and the pointer stays clear of the viewport bottom where dragging auto scrolls
 		for (let nth = count - 1; nth >= 1; nth--) {
 			await dragAndDrop(this.page, {
 				from: this.locators.bracketCards.nth(nth),
@@ -285,12 +279,9 @@ export class CalendarNewEventPage {
 		await this.page.getByTestId("confirm-button").click();
 	}
 
-	/** Replaces the map pool by pasting a map pool link of it. */
 	async pasteMapPool(mapPool: MapPool) {
 		await this.locators.pasteMapPoolLinkButton.click();
-		await this.locators.mapPoolLinkInput.fill(
-			`https://sendou.ink${mapsPageWithMapPool(mapPool)}`,
-		);
+		await this.locators.mapPoolLinkInput.fill(mapPool.serialized);
 	}
 
 	/** Submits the form, from the last step when it is a tournament form of steps. */

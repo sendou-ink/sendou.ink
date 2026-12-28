@@ -35,12 +35,10 @@ const CANONICAL_MAIN_WEAPON_IDS = mainWeaponIds.filter(
 	(id) => canonicalWeaponSplId(id) === id,
 );
 
-/** `count` main weapons distinct down to their canonical id. */
 export function mainWeapons(count: number): MainWeaponId[] {
 	return faker.helpers.arrayElements(CANONICAL_MAIN_WEAPON_IDS, count);
 }
 
-/** The gear of a build: a head, clothes and shoes item. */
 export function gear() {
 	return {
 		headGearSplId: faker.helpers.arrayElement(headGearIds),

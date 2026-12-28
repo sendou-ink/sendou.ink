@@ -1,24 +1,19 @@
-import { useTranslation } from "react-i18next";
-import type { MetaFunction } from "react-router";
-import { useLoaderData } from "react-router";
+import { defineFileRoute } from "@solidjs/router/fs";
+import { createMemo, Show } from "solid-js";
 import { Alert } from "~/components/Alert";
 import { Main } from "~/components/Main";
 import { SendouForm } from "~/form";
-import { metaTags } from "~/utils/remix";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import { useMetaTags } from "~/hooks/useMetaTags";
+import { useTranslation } from "~/modules/i18n/useTranslation";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import { NEW_TEAM_PAGE, navIconUrl } from "~/utils/urls";
-import { action } from "../actions/t.new.server";
-import { loader } from "../loaders/t.new.server";
+import * as mutations from "../api/team-mutations";
+import * as queries from "../api/team-queries";
 import { createTeamSchema } from "../team-schemas";
 
-export { action, loader };
-
-export const meta: MetaFunction = (args) => {
-	return metaTags({
-		title: "New team",
-		location: args.location,
-	});
-};
+export const route = defineFileRoute("/t/new", {
+	preload: () => void queries.newTeam(),
+});
 
 export const handle: SendouRouteHandle = {
 	i18n: ["team", "forms"],
@@ -31,20 +26,29 @@ export const handle: SendouRouteHandle = {
 
 export default function NewTeamPage() {
 	const { t } = useTranslation(["team"]);
-	const data = useLoaderData<typeof loader>();
+	const data = createMemo(() => queries.newTeam());
+
+	useMetaTags(() => ({ title: "New team" }));
 
 	return (
-		<Main className="stack lg half-width">
-			{!data.canAddNewTeam ? (
-				<Alert variation="WARNING">
-					You can't add another team (max 2 for non-supporters and 5 for
-					supporters).
-				</Alert>
-			) : (
-				<SendouForm schema={createTeamSchema} title={t("team:newTeam.header")}>
+		<Main class="stack lg half-width">
+			<Show
+				when={data().canAddNewTeam}
+				fallback={
+					<Alert variation="WARNING">
+						You can't add another team (max 2 for non-supporters and 5 for
+						supporters).
+					</Alert>
+				}
+			>
+				<SendouForm
+					schema={createTeamSchema}
+					mutation={mutations.createTeam}
+					title={t("team:newTeam.header")}
+				>
 					{({ FormField }) => <FormField name="name" />}
 				</SendouForm>
-			)}
+			</Show>
 		</Main>
 	);
 }

@@ -5,11 +5,13 @@ import {
 	MESSAGE_MAX_LENGTH,
 } from "./chat-constants";
 import {
-	sendChatMessageSchema,
+	sendChatMessageSchemaOf,
 	sendHelpdeskChatMessageSchema,
 } from "./chat-schemas";
 
-describe("sendChatMessageSchema", () => {
+describe("sendChatMessageSchemaOf", () => {
+	const schema = sendChatMessageSchemaOf(MESSAGE_MAX_LENGTH);
+
 	test.each([
 		{
 			why: "emojis and emotes counting one character each",
@@ -33,8 +35,7 @@ describe("sendChatMessageSchema", () => {
 		},
 	])("$why", ({ contents, valid }) => {
 		expect(
-			v.safeParse(sendChatMessageSchema, { publicId: "abcdefghij", contents })
-				.success,
+			v.safeParse(schema, { publicId: "abcdefghij", contents }).success,
 		).toBe(valid);
 	});
 });

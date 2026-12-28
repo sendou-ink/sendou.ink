@@ -7,6 +7,7 @@ import {
 	isNotVisible,
 	navigate,
 	test,
+	waitForServerFunctionResponse,
 } from "./helpers/playwright";
 import { AdminActionsPage } from "./pages/admin/admin-actions-page";
 import { DiscordAuthorizeInterceptor } from "./pages/auth/discord-authorize";
@@ -17,6 +18,7 @@ import { SideNav } from "./pages/layout/side-nav";
 import { SettingsPage } from "./pages/settings/settings-page";
 
 const SESSION_COOKIE_NAME = "__session";
+const FLASH_TOAST_COOKIE_NAME = "flash_toast";
 const KEEPER = { defaultName: "KeeperUser" };
 const LEAVER = { defaultName: "LeaverUser" };
 
@@ -134,6 +136,29 @@ test.describe("Auth", () => {
 		);
 	});
 
+	test("shows the toast of a document redirect once", async ({ page }) => {
+		await impersonate(page);
+
+		const settings = new SettingsPage(page);
+		await settings.goto();
+		await settings.locators.refreshFromDiscordButton.click();
+
+		// toasts render hidden in e2e runs
+		await expect(
+			settings.locators.refreshWhileImpersonatingToast,
+		).toBeAttached();
+		const cookieNames = (await page.context().cookies()).map(
+			(cookie) => cookie.name,
+		);
+		expect(cookieNames).not.toContain(FLASH_TOAST_COOKIE_NAME);
+
+		await settings.goto();
+		await expect(settings.locators.pageHeading).toBeVisible();
+		await expect(settings.locators.refreshWhileImpersonatingToast).toHaveCount(
+			0,
+		);
+	});
+
 	test("logged-in responses are never publicly cacheable", async ({ page }) => {
 		await impersonate(page);
 
@@ -145,8 +170,14 @@ test.describe("Auth", () => {
 			"private, no-cache",
 		);
 
-		const loaderData = await page.request.get("/settings.data");
-		expect(loaderData.ok()).toBe(true);
-		expect(loaderData.headers()["cache-control"]).toBe("private, no-cache");
+		await new SettingsPage(page).goto();
+		const viewerDataResponse = waitForServerFunctionResponse(
+			page,
+			"ownWeaponPool",
+		);
+		await new SideNav(page).goHome();
+		const viewerData = await viewerDataResponse;
+		expect(viewerData.ok()).toBe(true);
+		expect(viewerData.headers()["cache-control"]).toBe("no-store");
 	});
 });

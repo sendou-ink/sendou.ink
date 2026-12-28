@@ -1,8 +1,9 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { redirect } from "react-router";
 import * as BannedAccess from "~/features/ban/core/BannedAccess";
 import * as Bans from "~/features/ban/core/Bans.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
+import { calledServerFunctionId } from "~/modules/server-functions/called-function";
+import { redirect } from "~/utils/http";
 import { SUSPENDED_PAGE } from "~/utils/urls";
 import {
 	authSessionStorage,
@@ -28,6 +29,19 @@ export function getUserContext(): UserContext {
 	return context;
 }
 
+/**
+ * Reads the logged in user of the request again: the user middleware read them once, at the request's start. Called
+ * before the queries refreshed into a mutation's response run, as they run in the same request and would read the user
+ * from before the mutation changed them (their preferences, say).
+ */
+export async function refreshUser() {
+	const context = userAsyncLocalStorage.getStore();
+	if (!context?.user) return;
+
+	context.user =
+		(await UserRepository.findLeanById(context.user.id)) ?? context.user;
+}
+
 /** `staleSessionCookie` is set when the session points at a user that no longer exists (e.g. merged away by an account migration) and clears it. */
 export async function getUserFromRequest(
 	request: Request,
@@ -49,7 +63,10 @@ export async function getUserFromRequest(
 		Bans.isBanned(userId) &&
 		!BannedAccess.isOpenPath(url.pathname, {
 			isHelpdeskRevoked: Bans.isHelpdeskRevoked(userId),
-		})
+		}) &&
+		!(await isCallOpenToBanned(request, url, {
+			isHelpdeskRevoked: Bans.isHelpdeskRevoked(userId),
+		}))
 	) {
 		throw redirect(SUSPENDED_PAGE);
 	}
@@ -69,4 +86,27 @@ export async function getUserFromRequest(
 		user: undefined,
 		staleSessionCookie: await authSessionStorage.destroySession(session),
 	};
+}
+
+/**
+ * Whether the request calls a server function a banned user may: the query of what `/suspended` shows and, unless
+ * staff revoked it, those the pages of the site helpdesk call. Imported here as their modules need the session.
+ */
+async function isCallOpenToBanned(
+	request: Request,
+	url: URL,
+	{ isHelpdeskRevoked }: { isHelpdeskRevoked: boolean },
+) {
+	const functionId = calledServerFunctionId(url);
+	if (!functionId) return false;
+
+	const { bannedAccessFunctionIds } = await import(
+		"~/features/ban/core/banned-access-functions.server"
+	);
+
+	return bannedAccessFunctionIds({
+		// a query is only called as a GET, a mutation as a POST
+		type: request.method === "GET" ? "QUERY" : "MUTATION",
+		isHelpdeskRevoked,
+	}).includes(functionId);
 }

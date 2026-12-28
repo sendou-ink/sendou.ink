@@ -1,5 +1,10 @@
 import clsx from "clsx";
 import type { TFunction } from "i18next";
+import { createSignal, For, Show } from "solid-js";
+import { Avatar } from "~/components/Avatar";
+import { SendouButton } from "~/components/elements/Button";
+import { Spinner } from "~/components/elements/Spinner";
+import { FormWithConfirm } from "~/components/FormWithConfirm";
 import {
 	HeadphoneOff,
 	Headphones,
@@ -11,19 +16,14 @@ import {
 	Settings,
 	Signal,
 	VolumeX,
-} from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
-import { Avatar } from "~/components/Avatar";
-import { SendouButton } from "~/components/elements/Button";
-import { Spinner } from "~/components/elements/Spinner";
-import { FormWithConfirm } from "~/components/FormWithConfirm";
+} from "~/components/icons/lucide";
 import { ActivityButton } from "~/components/layout/ActivityButton";
 import {
 	ActivityPanel,
 	ActivityPanelControls,
 	ActivityPanelHeader,
 } from "~/components/layout/ActivityPanel";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import {
 	useVoiceActivities,
 	type VoiceActivityParticipant,
@@ -40,70 +40,86 @@ import { VoiceSettingsPanel } from "./VoiceSettingsPanel";
 export function VoiceActivity() {
 	const { t } = useTranslation(["common"]);
 	const voices = useVoiceActivities();
-	const { pendingFeedback } = useVoiceSnapshot();
+	const snapshot = useVoiceSnapshot();
 
-	// feedback on a call can outlive its room, e.g. a match that ended
-	if (voices.length === 0 && !pendingFeedback) return null;
-
-	const call = callOf(voices);
-	const isConnected = call?.state.status === "CONNECTED";
-	const isDropped =
-		call?.state.status === "FAILED" || call?.state.status === "DISCONNECTED";
-	const isSilenced =
-		call &&
-		(call.state.deafened ||
-			(!call.state.micEnabled && call.state.inputMode === "OPEN_MIC"));
+	const call = () => callOf(voices());
+	const isConnected = () => call()?.state.status === "CONNECTED";
+	const isDropped = () =>
+		call()?.state.status === "FAILED" ||
+		call()?.state.status === "DISCONNECTED";
+	const isSilenced = () => {
+		const state = call()?.state;
+		return (
+			state &&
+			(state.deafened || (!state.micEnabled && state.inputMode === "OPEN_MIC"))
+		);
+	};
 
 	return (
-		<ActivityButton
-			label={t("common:chat.voice.title")}
-			icon={<VoiceStateIcon state={call?.state ?? null} />}
-			dot={!call && voices.some((voice) => voice.state.participants.length > 0)}
-			tone={
-				isDropped || (isConnected && isSilenced)
-					? "error"
-					: isConnected
-						? "success"
-						: undefined
-			}
-		>
-			<VoicePanel voices={voices} />
-		</ActivityButton>
+		// feedback on a call can outlive its room, e.g. a match that ended
+		<Show when={voices().length > 0 || snapshot().pendingFeedback}>
+			<ActivityButton
+				label={t("common:chat.voice.title")}
+				icon={<VoiceStateIcon state={call()?.state ?? null} />}
+				dot={
+					!call() &&
+					voices().some((voice) => voice.state.participants.length > 0)
+				}
+				tone={
+					isDropped() || (isConnected() && isSilenced())
+						? "error"
+						: isConnected()
+							? "success"
+							: undefined
+				}
+			>
+				<VoicePanel voices={voices()} />
+			</ActivityButton>
+		</Show>
 	);
 }
 
-function VoicePanel({ voices }: { voices: VoiceActivityValue[] }) {
-	const [view, setView] = React.useState<"main" | "settings">("main");
-	const { pendingFeedback } = useVoiceSnapshot();
-	const call = callOf(voices);
+function VoicePanel(props: { voices: VoiceActivityValue[] }) {
+	const [view, setView] = createSignal<"main" | "settings">("main");
+	const snapshot = useVoiceSnapshot();
+	const callRoomId = () => callOf(props.voices)?.state.roomId;
 	const openSettings = () => setView("settings");
 
-	if (view === "settings" && voices[0]) {
-		return (
+	return (
+		<Show
+			when={view() === "settings" && props.voices.length > 0}
+			fallback={
+				<ActivityPanel>
+					{snapshot().pendingFeedback ? (
+						<section class={styles.room}>
+							<VoiceFeedbackPrompt />
+						</section>
+					) : null}
+					<For each={props.voices} keyed={(voice) => voice.state.roomId}>
+						{(voice) => (
+							<section class={styles.room}>
+								{voice().state.roomId === callRoomId() ? (
+									<VoiceCallSection
+										voice={voice()}
+										onOpenSettings={openSettings}
+									/>
+								) : (
+									<JoinableVoiceSection
+										voice={voice()}
+										onOpenSettings={openSettings}
+									/>
+								)}
+							</section>
+						)}
+					</For>
+				</ActivityPanel>
+			}
+		>
 			<VoiceSettingsPanel
-				voice={call ?? voices[0]}
+				voice={callOf(props.voices) ?? props.voices[0]}
 				onBack={() => setView("main")}
 			/>
-		);
-	}
-
-	return (
-		<ActivityPanel>
-			{pendingFeedback ? (
-				<section className={styles.room}>
-					<VoiceFeedbackPrompt />
-				</section>
-			) : null}
-			{voices.map((voice) => (
-				<section key={voice.state.roomId} className={styles.room}>
-					{voice === call ? (
-						<VoiceCallSection voice={voice} onOpenSettings={openSettings} />
-					) : (
-						<JoinableVoiceSection voice={voice} onOpenSettings={openSettings} />
-					)}
-				</section>
-			))}
-		</ActivityPanel>
+		</Show>
 	);
 }
 
@@ -111,10 +127,7 @@ function callOf(voices: VoiceActivityValue[]) {
 	return voices[0]?.state.status === "AVAILABLE" ? null : (voices[0] ?? null);
 }
 
-function JoinableVoiceSection({
-	voice: { state, actions },
-	onOpenSettings,
-}: {
+function JoinableVoiceSection(props: {
 	voice: VoiceActivityValue;
 	onOpenSettings?: () => void;
 }) {
@@ -123,15 +136,19 @@ function JoinableVoiceSection({
 	return (
 		<>
 			<ActivityPanelHeader
-				icon={<StatusDot status={state.status} />}
-				title={state.roomTitle}
+				icon={<StatusDot status={props.voice.state.status} />}
+				title={props.voice.state.roomTitle}
 			/>
-			<ParticipantList voice={{ state, actions }} />
-			<div className={styles.joinRow}>
-				<SendouButton size="small" icon={<Phone />} onClick={actions.join}>
+			<ParticipantList voice={props.voice} />
+			<div class={styles.joinRow}>
+				<SendouButton
+					size="small"
+					icon={<Phone />}
+					onClick={() => props.voice.actions.join()}
+				>
 					{t("common:chat.voice.join")}
 				</SendouButton>
-				{onOpenSettings ? (
+				{props.onOpenSettings ? (
 					<SendouButton
 						size="small"
 						shape="square"
@@ -139,7 +156,7 @@ function JoinableVoiceSection({
 						icon={<Settings />}
 						aria-label={t("common:chat.voice.settings.title")}
 						title={t("common:chat.voice.settings.title")}
-						onClick={onOpenSettings}
+						onClick={() => props.onOpenSettings?.()}
 					/>
 				) : null}
 			</div>
@@ -147,62 +164,59 @@ function JoinableVoiceSection({
 	);
 }
 
-function VoiceCallSection({
-	voice: { state, actions },
-	onOpenSettings,
-}: {
+function VoiceCallSection(props: {
 	voice: VoiceActivityValue;
 	onOpenSettings: () => void;
 }) {
 	const { t } = useTranslation(["common"]);
+	const state = () => props.voice.state;
+	const actions = () => props.voice.actions;
 
 	return (
 		<>
 			<ActivityPanelHeader
-				icon={<StatusDot status={state.status} />}
-				title={callTitle(state, t)}
+				icon={<StatusDot status={state().status} />}
+				title={callTitle(state(), t)}
 				titleClassName={clsx({
-					"text-success": state.status === "CONNECTED",
+					"text-success": state().status === "CONNECTED",
 					"text-error":
-						state.status === "FAILED" || state.status === "DISCONNECTED",
+						state().status === "FAILED" || state().status === "DISCONNECTED",
 				})}
-				subtitle={state.roomTitle}
+				subtitle={state().roomTitle}
 				end={
-					state.status === "CONNECTED" && state.latencyMs !== null ? (
-						<span
-							className={styles.latency}
-							title={t("common:chat.voice.latency")}
-						>
+					state().status === "CONNECTED" && state().latencyMs !== null ? (
+						<span class={styles.latency} title={t("common:chat.voice.latency")}>
 							<Signal size={14} />
-							{state.latencyMs} ms
+							{state().latencyMs} ms
 						</span>
-					) : state.status === "JOINING" || state.status === "RECONNECTING" ? (
-						<Spinner className={styles.spinner} />
+					) : state().status === "JOINING" ||
+						state().status === "RECONNECTING" ? (
+						<Spinner class={styles.spinner} />
 					) : null
 				}
 			/>
-			{state.errorKind === "MIC_NOT_FOUND" ? (
-				<span className="text-warning text-xs">
+			{state().errorKind === "MIC_NOT_FOUND" ? (
+				<span class="text-warning text-xs">
 					{t("common:chat.voice.micNotFound")}
 				</span>
 			) : null}
-			<ParticipantList voice={{ state, actions }} />
+			<ParticipantList voice={props.voice} />
 			<ActivityPanelControls>
-				{state.status === "FAILED" || state.status === "DISCONNECTED" ? (
+				{state().status === "FAILED" || state().status === "DISCONNECTED" ? (
 					<SendouButton
 						size="small"
 						variant="minimal"
 						icon={<RotateCcw />}
-						onClick={actions.join}
+						onClick={() => actions().join()}
 					>
-						{state.status === "DISCONNECTED"
+						{state().status === "DISCONNECTED"
 							? t("common:chat.voice.rejoin")
 							: t("common:chat.voice.retry")}
 					</SendouButton>
 				) : (
-					<div className={styles.buttonGroup}>
-						<MicToggle voice={{ state, actions }} />
-						<DeafenToggle voice={{ state, actions }} />
+					<div class={styles.buttonGroup}>
+						<MicToggle voice={props.voice} />
+						<DeafenToggle voice={props.voice} />
 					</div>
 				)}
 				<SendouButton
@@ -212,8 +226,8 @@ function VoiceCallSection({
 					icon={<PhoneOff />}
 					aria-label={t("common:chat.voice.leave")}
 					title={t("common:chat.voice.leave")}
-					onClick={actions.leave}
-					className="ml-auto"
+					onClick={() => actions().leave()}
+					class="ml-auto"
 				/>
 				<SendouButton
 					size="small"
@@ -222,7 +236,7 @@ function VoiceCallSection({
 					icon={<Settings />}
 					aria-label={t("common:chat.voice.settings.title")}
 					title={t("common:chat.voice.settings.title")}
-					onClick={onOpenSettings}
+					onClick={() => props.onOpenSettings()}
 				/>
 			</ActivityPanelControls>
 		</>
@@ -261,138 +275,161 @@ function kickConfirmDescription(
 	}
 }
 
-function VoiceStateIcon({ state }: { state: VoiceActivityState | null }) {
-	if (state?.status === "CONNECTED" && state.deafened) {
-		return <HeadphoneOff className={styles.mirrored} />;
-	}
-	if (
-		state?.status === "CONNECTED" &&
-		!state.micEnabled &&
-		state.inputMode === "OPEN_MIC"
-	) {
-		return <MicOff className={styles.mirrored} />;
-	}
+function VoiceStateIcon(props: { state: VoiceActivityState | null }) {
+	const iconKind = () => {
+		if (props.state?.status === "CONNECTED" && props.state.deafened) {
+			return "DEAFENED";
+		}
+		if (
+			props.state?.status === "CONNECTED" &&
+			!props.state.micEnabled &&
+			props.state.inputMode === "OPEN_MIC"
+		) {
+			return "MUTED";
+		}
 
-	return <Headphones />;
+		return "LISTENING";
+	};
+
+	return (
+		<>
+			{iconKind() === "DEAFENED" ? (
+				<HeadphoneOff class={styles.mirrored} />
+			) : iconKind() === "MUTED" ? (
+				<MicOff class={styles.mirrored} />
+			) : (
+				<Headphones />
+			)}
+		</>
+	);
 }
 
-function StatusDot({ status }: { status: VoiceActivityState["status"] }) {
+function StatusDot(props: { status: VoiceActivityState["status"] }) {
 	return (
 		<span
-			className={clsx(styles.statusDot, {
-				[styles.statusDotConnected]: status === "CONNECTED",
-				[styles.statusDotFailed]:
-					status === "FAILED" || status === "DISCONNECTED",
-				[styles.statusDotAvailable]: status === "AVAILABLE",
-			})}
+			class={[
+				styles.statusDot,
+				{
+					[styles.statusDotConnected]: props.status === "CONNECTED",
+					[styles.statusDotFailed]:
+						props.status === "FAILED" || props.status === "DISCONNECTED",
+					[styles.statusDotAvailable]: props.status === "AVAILABLE",
+				},
+			]}
 		/>
 	);
 }
 
-function ParticipantList({ voice }: { voice: VoiceActivityValue }) {
-	const [expandedKey, setExpandedKey] = React.useState<string | null>(null);
-
-	if (voice.state.participants.length === 0) return null;
+function ParticipantList(props: { voice: VoiceActivityValue }) {
+	const [expandedKey, setExpandedKey] = createSignal<string | null>(null);
 
 	return (
-		<ul className={styles.participants}>
-			{voice.state.participants.map((participant) => (
-				<ParticipantRow
-					key={participant.key}
-					voice={voice}
-					participant={participant}
-					isExpanded={expandedKey === participant.key}
-					onToggle={() =>
-						setExpandedKey(
-							expandedKey === participant.key ? null : participant.key,
-						)
-					}
-				/>
-			))}
-		</ul>
+		<Show when={props.voice.state.participants.length > 0}>
+			<ul class={styles.participants}>
+				<For
+					each={props.voice.state.participants}
+					keyed={(participant) => participant.key}
+				>
+					{(participant) => (
+						<ParticipantRow
+							voice={props.voice}
+							participant={participant()}
+							isExpanded={expandedKey() === participant().key}
+							onToggle={() =>
+								setExpandedKey(
+									expandedKey() === participant().key
+										? null
+										: participant().key,
+								)
+							}
+						/>
+					)}
+				</For>
+			</ul>
+		</Show>
 	);
 }
 
-function ParticipantRow({
-	voice: { state, actions },
-	participant,
-	isExpanded,
-	onToggle,
-}: {
+function ParticipantRow(props: {
 	voice: VoiceActivityValue;
 	participant: VoiceActivityParticipant;
 	isExpanded: boolean;
 	onToggle: () => void;
 }) {
 	const { t } = useTranslation(["common"]);
-	const [isKickConfirmOpen, setIsKickConfirmOpen] = React.useState(false);
-	const username = participant.user?.username ?? "?";
-	const canAdjust = state.status !== "AVAILABLE" && !participant.isLocal;
+	const [isKickConfirmOpen, setIsKickConfirmOpen] = createSignal(false);
+	const username = () => props.participant.user?.username ?? "?";
+	const canAdjust = () =>
+		props.voice.state.status !== "AVAILABLE" && !props.participant.isLocal;
 
 	return (
 		<li>
 			<button
 				type="button"
-				className={styles.participant}
-				disabled={!canAdjust}
-				aria-expanded={canAdjust ? isExpanded : undefined}
-				onClick={onToggle}
+				class={styles.participant}
+				disabled={!canAdjust()}
+				aria-expanded={
+					canAdjust() ? (props.isExpanded ? "true" : "false") : undefined
+				}
+				onClick={() => props.onToggle()}
 			>
 				<Avatar
 					size="xxs"
-					user={participant.user}
+					user={props.participant.user}
 					identiconInput={
-						participant.user ? undefined : String(participant.userId)
+						props.participant.user
+							? undefined
+							: String(props.participant.userId)
 					}
-					alt={participant.user?.username ?? ""}
-					className={clsx(
+					alt={props.participant.user?.username ?? ""}
+					class={clsx(
 						styles.avatar,
-						participant.speaking && styles.speaking,
+						props.participant.speaking && styles.speaking,
 					)}
 				/>
-				<span className="truncate">{username}</span>
-				<span className={styles.participantIcons}>
-					{participant.volume === 0 ? (
+				<span class="truncate">{username()}</span>
+				<span class={styles.participantIcons}>
+					{props.participant.volume === 0 ? (
 						<VolumeX
 							size={14}
-							className="text-lighter"
+							class="text-lighter"
 							aria-label={t("common:chat.voice.unmuteUser")}
 						/>
 					) : null}
-					{participant.muted ? (
-						<MicOff size={14} className={clsx(styles.mirrored, "text-error")} />
+					{props.participant.muted ? (
+						<MicOff size={14} class={clsx(styles.mirrored, "text-error")} />
 					) : null}
-					{participant.deafened ? (
+					{props.participant.deafened ? (
 						<HeadphoneOff
 							size={14}
-							className={clsx(styles.mirrored, "text-error")}
+							class={clsx(styles.mirrored, "text-error")}
 						/>
 					) : null}
 				</span>
 			</button>
-			{isExpanded && canAdjust ? (
-				<div className={styles.userControls}>
-					<label className={styles.userVolume}>
-						<span className="text-xxs text-lighter">
+			{props.isExpanded && canAdjust() ? (
+				<div class={styles.userControls}>
+					<label class={styles.userVolume}>
+						<span class="text-xxs text-lighter">
 							{t("common:chat.voice.volume")}
 						</span>
 						<input
 							type="range"
 							min={0}
 							max={VOICE_MAX_PARTICIPANT_VOLUME * 100}
-							value={Math.round(participant.volume * 100)}
-							onChange={(event) =>
-								actions.setVolume(
-									participant.userId,
-									Number(event.target.value) / 100,
+							value={Math.round(props.participant.volume * 100)}
+							onInput={(event) =>
+								props.voice.actions.setVolume(
+									props.participant.userId,
+									Number(event.currentTarget.value) / 100,
 								)
 							}
 						/>
-						<span className={styles.sliderValue}>
-							{Math.round(participant.volume * 100)}%
+						<span class={styles.sliderValue}>
+							{Math.round(props.participant.volume * 100)}%
 						</span>
 					</label>
-					{state.canKick ? (
+					{props.voice.state.canKick ? (
 						<>
 							<SendouButton
 								size="small"
@@ -402,14 +439,19 @@ function ParticipantRow({
 								{t("common:chat.voice.kick")}
 							</SendouButton>
 							<FormWithConfirm
-								isOpen={isKickConfirmOpen}
+								isOpen={isKickConfirmOpen()}
 								onOpenChange={setIsKickConfirmOpen}
 								dialogHeading={t("common:chat.voice.kickConfirm.heading", {
-									user: username,
+									user: username(),
 								})}
-								description={kickConfirmDescription(state.roomType, t)}
+								description={kickConfirmDescription(
+									props.voice.state.roomType,
+									t,
+								)}
 								submitButtonText={t("common:chat.voice.kick")}
-								onConfirm={() => actions.kick(participant.userId)}
+								onConfirm={() =>
+									props.voice.actions.kick(props.participant.userId)
+								}
 							/>
 						</>
 					) : null}
@@ -419,88 +461,89 @@ function ParticipantRow({
 	);
 }
 
-function MicToggle({
-	voice: { state, actions },
-}: {
-	voice: VoiceActivityValue;
-}) {
+function MicToggle(props: { voice: VoiceActivityValue }) {
 	const { t } = useTranslation(["common"]);
-	const isDisabled = state.status !== "CONNECTED";
+	const state = () => props.voice.state;
+	const isDisabled = () => state().status !== "CONNECTED";
+	const setTalking = (talking: boolean) => {
+		if (state().micEnabled !== talking) {
+			props.voice.actions.setMicEnabled(talking);
+		}
+	};
+	const label = () =>
+		state().micEnabled
+			? t("common:chat.voice.mute")
+			: t("common:chat.voice.unmute");
 
-	if (state.inputMode === "PUSH_TO_TALK") {
-		const setTalking = (talking: boolean) => {
-			if (state.micEnabled !== talking) actions.setMicEnabled(talking);
-		};
-
-		return (
+	return (
+		<Show
+			when={state().inputMode === "PUSH_TO_TALK"}
+			fallback={
+				<SendouButton
+					size="small"
+					shape="square"
+					variant={
+						state().micEnabled ? "minimal-success" : "minimal-destructive"
+					}
+					icon={
+						state().micEnabled ? <Mic /> : <MicOff class={styles.mirrored} />
+					}
+					isDisabled={isDisabled()}
+					aria-label={label()}
+					aria-pressed={state().micEnabled ? "true" : "false"}
+					title={label()}
+					onClick={() => props.voice.actions.setMicEnabled(!state().micEnabled)}
+				/>
+			}
+		>
 			<SendouButton
 				size="small"
 				shape="square"
-				variant={state.micEnabled ? "minimal-success" : "minimal"}
+				variant={state().micEnabled ? "minimal-success" : "minimal"}
 				icon={<Mic />}
-				isDisabled={isDisabled}
+				isDisabled={isDisabled()}
 				aria-label={t("common:chat.voice.holdToTalk")}
 				title={t("common:chat.voice.holdToTalk")}
-				className={styles.pushToTalk}
+				class={styles.pushToTalk}
 				onPointerDown={() => setTalking(true)}
 				onPointerUp={() => setTalking(false)}
 				onPointerCancel={() => setTalking(false)}
 				onPointerLeave={() => setTalking(false)}
-				onKeyDown={(event) => {
+				onKeyDown={(event: KeyboardEvent) => {
 					if (event.key === " " || event.key === "Enter") setTalking(true);
 				}}
 				onKeyUp={() => setTalking(false)}
-				onContextMenu={(event) => event.preventDefault()}
+				onContextMenu={(event: MouseEvent) => event.preventDefault()}
 			/>
-		);
-	}
-
-	const label = state.micEnabled
-		? t("common:chat.voice.mute")
-		: t("common:chat.voice.unmute");
-
-	return (
-		<SendouButton
-			size="small"
-			shape="square"
-			variant={state.micEnabled ? "minimal-success" : "minimal-destructive"}
-			icon={state.micEnabled ? <Mic /> : <MicOff className={styles.mirrored} />}
-			isDisabled={isDisabled}
-			aria-label={label}
-			aria-pressed={state.micEnabled}
-			title={label}
-			onClick={() => actions.setMicEnabled(!state.micEnabled)}
-		/>
+		</Show>
 	);
 }
 
-function DeafenToggle({
-	voice: { state, actions },
-}: {
-	voice: VoiceActivityValue;
-}) {
+function DeafenToggle(props: { voice: VoiceActivityValue }) {
 	const { t } = useTranslation(["common"]);
-	const label = state.deafened
-		? t("common:chat.voice.undeafen")
-		: t("common:chat.voice.deafen");
+	const state = () => props.voice.state;
+	const label = () =>
+		state().deafened
+			? t("common:chat.voice.undeafen")
+			: t("common:chat.voice.deafen");
 
 	return (
 		<SendouButton
 			size="small"
 			shape="square"
-			variant={state.deafened ? "minimal-destructive" : "minimal-success"}
+			variant={state().deafened ? "minimal-destructive" : "minimal-success"}
 			icon={
-				state.deafened ? (
-					<HeadphoneOff className={styles.mirrored} />
+				state().deafened ? (
+					<HeadphoneOff class={styles.mirrored} />
 				) : (
 					<Headphones />
 				)
 			}
-			isDisabled={state.status !== "CONNECTED"}
-			aria-label={label}
-			aria-pressed={state.deafened}
-			title={label}
-			onClick={() => actions.setDeafened(!state.deafened)}
+			isDisabled={state().status !== "CONNECTED"}
+			aria-label={label()}
+			aria-pressed={state().deafened ? "true" : "false"}
+			title={label()}
+			onClick={() => props.voice.actions.setDeafened(!state().deafened)}
 		/>
 	);
 }

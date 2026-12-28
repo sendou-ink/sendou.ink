@@ -1,7 +1,8 @@
-import { Clock, Gamepad2, Hourglass } from "lucide-react";
-import { useTranslation } from "react-i18next";
+import { useNavigate } from "@solidjs/router";
+import { Show } from "solid-js";
 import { LinkButton } from "~/components/elements/Button";
 import { Image } from "~/components/Image";
+import { Clock, Gamepad2, Hourglass } from "~/components/icons/lucide";
 import {
 	ActivityBadge,
 	ActivityButton,
@@ -13,6 +14,7 @@ import {
 import type { BracketsPageState } from "~/features/tournament-bracket/routes/to.$id.brackets";
 import { useStartsInText } from "~/features/tournament-stations/tournament-stations-hooks";
 import { useFormatDistanceToNow } from "~/hooks/intl/useFormatDistanceToNow";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { navIconUrl, smallImageUrl } from "~/utils/urls";
 import { useGlobalStatus } from "../GlobalStatusProvider";
 import type { GlobalStatus, GlobalStatusState } from "../global-status-types";
@@ -53,55 +55,73 @@ const WAITING_STATES: GlobalStatusState[] = [
 	"LOBBY_WAITING",
 ];
 
-/** The user's ongoing SendouQ or tournament activity in the header. */
 export function StatusActivity() {
 	const { t } = useTranslation(["common"]);
 	const { status } = useGlobalStatus();
 
-	if (!status) return null;
-
 	return (
-		<ActivityButton
-			label={t(`common:globalStatus.${status.state}`)}
-			icon={<StatusIcon status={status} size={20} />}
-			corner={<StatusBadge status={status} />}
-		>
-			<StatusPanel status={status} />
-		</ActivityButton>
+		<Show when={status()}>
+			{(current) => (
+				<ActivityButton
+					label={t(`common:globalStatus.${current().state}`)}
+					icon={<StatusIcon status={current()} size={20} />}
+					corner={<StatusBadge status={current()} />}
+				>
+					<StatusPanel status={current()} />
+				</ActivityButton>
+			)}
+		</Show>
 	);
 }
 
-function StatusPanel({ status }: { status: GlobalStatus }) {
+function StatusPanel(props: { status: GlobalStatus }) {
 	const { t } = useTranslation(["common"]);
+	const navigate = useNavigate();
+
+	// the link carries the match to scroll to as navigation state, which `LinkButton` has no prop for
+	const navigateWithScrollTarget = (event: MouseEvent) => {
+		const scrollToMatchId = props.status.scrollToMatchId;
+		if (
+			!scrollToMatchId ||
+			event.defaultPrevented ||
+			event.button !== 0 ||
+			event.metaKey ||
+			event.ctrlKey ||
+			event.shiftKey ||
+			event.altKey
+		) {
+			return;
+		}
+
+		event.preventDefault();
+		navigate(props.status.url, {
+			state: { scrollToMatchId } satisfies BracketsPageState,
+			scroll: false,
+		});
+	};
 
 	return (
 		<ActivityPanel>
 			<ActivityPanelHeader
-				icon={<StatusIcon status={status} size={24} />}
-				title={t(`common:globalStatus.${status.state}`)}
-				subtitle={<StatusSubtitle status={status} />}
+				icon={<StatusIcon status={props.status} size={24} />}
+				title={t(`common:globalStatus.${props.status.state}`)}
+				subtitle={<StatusSubtitle status={props.status} />}
 				end={
-					<span className={styles.headerBadge}>
-						<StatusBadge status={status} />
+					<span class={styles.headerBadge}>
+						<StatusBadge status={props.status} />
 					</span>
 				}
 			/>
-			<StatusMatchStation status={status} />
+			<StatusMatchStation status={props.status} />
 			<LinkButton
-				to={status.url}
-				state={
-					status.scrollToMatchId
-						? ({
-								scrollToMatchId: status.scrollToMatchId,
-							} satisfies BracketsPageState)
-						: undefined
-				}
-				preventScrollReset={typeof status.scrollToMatchId === "number"}
+				to={props.status.url}
+				onClick={navigateWithScrollTarget}
+				preventScrollReset={typeof props.status.scrollToMatchId === "number"}
 				prefetch="intent"
 				size="small"
-				className="mt-2"
+				class="mt-2"
 			>
-				{status.state === "TO_CHECKIN"
+				{props.status.state === "TO_CHECKIN"
 					? t("common:globalStatus.goCheckIn")
 					: t("common:globalStatus.goToPage")}
 			</LinkButton>
@@ -109,164 +129,171 @@ function StatusPanel({ status }: { status: GlobalStatus }) {
 	);
 }
 
-/** Where (LAN station) and when (estimated start) the tournament match is played. */
-function StatusMatchStation({ status }: { status: GlobalStatus }) {
+function StatusMatchStation(props: { status: GlobalStatus }) {
 	const { t } = useTranslation(["common"]);
-	const startsIn = useStartsInText(status.eta);
-
-	if (!status.station && !startsIn) return null;
+	const startsIn = useStartsInText(() => props.status.eta);
 
 	return (
-		<div className={styles.matchStation} data-testid="status-match-station">
-			{status.station ? (
-				<div className={styles.matchStationRow}>
-					<Gamepad2 aria-hidden="true" />
-					<span>
-						<span className="font-bold">{status.station.name}</span>
-						{status.station.locationNote ? (
-							<span className="text-lighter">
-								{" "}
-								· {status.station.locationNote}
+		<Show when={props.status.station || startsIn()}>
+			<div class={styles.matchStation} data-testid="status-match-station">
+				<Show when={props.status.station}>
+					{(station) => (
+						<div class={styles.matchStationRow}>
+							<Gamepad2 aria-hidden="true" />
+							<span>
+								<span class="font-bold">{station().name}</span>
+								{station().locationNote ? (
+									<span class="text-lighter"> · {station().locationNote}</span>
+								) : null}
 							</span>
-						) : null}
-					</span>
-				</div>
-			) : null}
-			{startsIn ? (
-				<div className={styles.matchStationRow}>
-					<Clock aria-hidden="true" />
-					{t("common:globalStatus.startsIn", { time: startsIn })}
-				</div>
-			) : null}
-		</div>
+						</div>
+					)}
+				</Show>
+				{startsIn() ? (
+					<div class={styles.matchStationRow}>
+						<Clock aria-hidden="true" />
+						{t("common:globalStatus.startsIn", { time: startsIn() })}
+					</div>
+				) : null}
+			</div>
+		</Show>
 	);
 }
 
-function StatusSubtitle({ status }: { status: GlobalStatus }) {
+function StatusSubtitle(props: { status: GlobalStatus }) {
 	const { t } = useTranslation(["common"]);
 	const formatDistanceToNow = useFormatDistanceToNow();
 
-	const group = status.groupSize
-		? t("common:globalStatus.subtitle.group", status.groupSize)
-		: null;
+	const text = () => {
+		const status = props.status;
+		const group = status.groupSize
+			? t("common:globalStatus.subtitle.group", status.groupSize)
+			: null;
 
-	const parts: Array<string | null | undefined> = (() => {
-		switch (status.state) {
-			case "SQ_PREPARING":
-				return [group, t("common:globalStatus.subtitle.inviteTeammates")];
-			case "SQ_QUEUED":
-				return [
-					group,
-					status.count
-						? t("common:globalStatus.subtitle.likes", { count: status.count })
-						: null,
-				];
-			case "SQ_EXPIRED":
-				return [
-					t("common:globalStatus.subtitle.hidden"),
-					t("common:globalStatus.subtitle.refresh"),
-				];
-			case "SQ_READY_CHECK":
-				return [t("common:globalStatus.subtitle.confirmReady")];
-			case "SQ_MATCH":
-				return [
-					status.sqMatchId
-						? t("common:chat.room.match", { id: status.sqMatchId })
-						: null,
-					status.gameNumber
-						? t("common:globalStatus.subtitle.game", {
-								number: status.gameNumber,
-							})
-						: null,
-				];
-			case "TO_CHECKIN":
-				return [
-					status.tournamentName,
-					status.checkInClosesAt
-						? t("common:globalStatus.subtitle.checkInCloses", {
-								distance: formatDistanceToNow(
-									new Date(status.checkInClosesAt),
-									{ addSuffix: true },
-								),
-							})
-						: null,
-				];
-			case "TO_WAITING_FOR_CAST":
-				return [
-					status.tournamentName,
-					t("common:globalStatus.subtitle.heldForStream"),
-				];
-			case "TO_WAITING_FOR_BRACKET":
-				return [
-					status.tournamentName,
-					status.bracketName,
-					// past its start time it waits on the organizer starting it by hand
-					status.bracketStartsAt && status.bracketStartsAt > Date.now()
-						? t("common:globalStatus.subtitle.bracketStarts", {
-								distance: formatDistanceToNow(
-									new Date(status.bracketStartsAt),
-									{ addSuffix: true },
-								),
-							})
-						: null,
-				];
-			case "TO_MATCH":
-			case "TO_WAITING_FOR_MATCH":
-			case "TO_WAITING_FOR_STATION":
-				return [status.tournamentName, status.roundName];
-			case "LOBBY_WAITING":
-			case "LOBBY_READY_CHECK":
-			case "LOBBY_IN_ROOM":
-			case "LOBBY_MATCH":
-				return [];
-		}
-	})();
+		const parts: Array<string | null | undefined> = (() => {
+			switch (status.state) {
+				case "SQ_PREPARING":
+					return [group, t("common:globalStatus.subtitle.inviteTeammates")];
+				case "SQ_QUEUED":
+					return [
+						group,
+						status.count
+							? t("common:globalStatus.subtitle.likes", {
+									count: status.count,
+								})
+							: null,
+					];
+				case "SQ_EXPIRED":
+					return [
+						t("common:globalStatus.subtitle.hidden"),
+						t("common:globalStatus.subtitle.refresh"),
+					];
+				case "SQ_READY_CHECK":
+					return [t("common:globalStatus.subtitle.confirmReady")];
+				case "SQ_MATCH":
+					return [
+						status.sqMatchId
+							? t("common:chat.room.match", { id: status.sqMatchId })
+							: null,
+						status.gameNumber
+							? t("common:globalStatus.subtitle.game", {
+									number: status.gameNumber,
+								})
+							: null,
+					];
+				case "TO_CHECKIN":
+					return [
+						status.tournamentName,
+						status.checkInClosesAt
+							? t("common:globalStatus.subtitle.checkInCloses", {
+									distance: formatDistanceToNow(
+										new Date(status.checkInClosesAt),
+										{ addSuffix: true },
+									),
+								})
+							: null,
+					];
+				case "TO_WAITING_FOR_CAST":
+					return [
+						status.tournamentName,
+						t("common:globalStatus.subtitle.heldForStream"),
+					];
+				case "TO_WAITING_FOR_BRACKET":
+					return [
+						status.tournamentName,
+						status.bracketName,
+						// past its start time it waits on the organizer starting it by hand
+						status.bracketStartsAt && status.bracketStartsAt > Date.now()
+							? t("common:globalStatus.subtitle.bracketStarts", {
+									distance: formatDistanceToNow(
+										new Date(status.bracketStartsAt),
+										{ addSuffix: true },
+									),
+								})
+							: null,
+					];
+				case "TO_MATCH":
+				case "TO_WAITING_FOR_MATCH":
+				case "TO_WAITING_FOR_STATION":
+					return [status.tournamentName, status.roundName];
+				case "LOBBY_WAITING":
+				case "LOBBY_READY_CHECK":
+				case "LOBBY_IN_ROOM":
+				case "LOBBY_MATCH":
+					return [];
+			}
+		})();
 
-	const text = parts.filter(Boolean).join(" · ");
-	if (!text) return null;
+		return parts.filter(Boolean).join(" · ") || null;
+	};
 
-	return text;
+	return <>{text()}</>;
 }
 
-function StatusIcon({ status, size }: { status: GlobalStatus; size: number }) {
-	const icon = status.logoUrl ? (
-		<img
-			src={smallImageUrl(status.logoUrl)}
-			width={size}
-			height={size}
-			alt=""
-			className={styles.logo}
-		/>
-	) : (
-		<Image
-			path={navIconUrl(STATE_NAV_ICON[status.state])}
-			size={size}
-			alt=""
-			containerClassName={styles.iconContainer}
-		/>
-	);
-
-	if (!WAITING_STATES.includes(status.state)) return icon;
+function StatusIcon(props: { status: GlobalStatus; size: number }) {
+	const icon = () =>
+		props.status.logoUrl ? (
+			<img
+				src={smallImageUrl(props.status.logoUrl)}
+				width={props.size}
+				height={props.size}
+				alt=""
+				class={styles.logo}
+			/>
+		) : (
+			<Image
+				path={navIconUrl(STATE_NAV_ICON[props.status.state])}
+				size={props.size}
+				alt=""
+				containerClassName={styles.iconContainer}
+			/>
+		);
 
 	return (
-		<span className={styles.waiting}>
-			{icon}
-			<span className={styles.waitingMark}>
-				<Hourglass />
+		<Show when={WAITING_STATES.includes(props.status.state)} fallback={icon()}>
+			<span class={styles.waiting}>
+				{icon()}
+				<span class={styles.waitingMark}>
+					<Hourglass />
+				</span>
 			</span>
-		</span>
+		</Show>
 	);
 }
 
-function StatusBadge({ status }: { status: GlobalStatus }) {
-	if (ALERT_BADGE_STATES.includes(status.state)) {
-		return <ActivityBadge kind="alert" />;
-	}
-	if (!status.count) return null;
-
+function StatusBadge(props: { status: GlobalStatus }) {
 	return (
-		<ActivityBadge kind={status.countNeedsAction ? "countAction" : "count"}>
-			{status.count}
-		</ActivityBadge>
+		<Show
+			when={!ALERT_BADGE_STATES.includes(props.status.state)}
+			fallback={<ActivityBadge kind="alert" />}
+		>
+			<Show when={props.status.count}>
+				<ActivityBadge
+					kind={props.status.countNeedsAction ? "countAction" : "count"}
+				>
+					{props.status.count}
+				</ActivityBadge>
+			</Show>
+		</Show>
 	);
 }

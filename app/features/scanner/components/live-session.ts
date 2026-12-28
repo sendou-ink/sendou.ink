@@ -7,7 +7,8 @@
  * whenever a scored window closes — the same event → match → clip → upload
  * path a VoD scan runs, fed from a stream instead of a file.
  */
-import { useSyncExternalStore } from "react";
+import type { Accessor } from "solid-js";
+import { useExternalStore } from "~/hooks/useExternalStore";
 import * as PersistedState from "~/modules/persisted-state/persisted-state";
 import {
 	type AudioPassthrough,
@@ -202,8 +203,8 @@ interface LiveCut {
 	clipId: Promise<number | null>;
 }
 
-export function useLiveSession(): LiveSnapshot {
-	return useSyncExternalStore(
+export function useLiveSession(): Accessor<LiveSnapshot> {
+	return useExternalStore(
 		subscribe,
 		() => snapshot,
 		() => IDLE,

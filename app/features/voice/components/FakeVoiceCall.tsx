@@ -1,61 +1,61 @@
-import * as React from "react";
+import { createEffect, createMemo } from "solid-js";
 import { useUser } from "~/features/auth/core/user";
 import { eventsClient } from "~/features/events/events-client";
 import { voiceClient } from "../voice-client";
 import { useVoiceSnapshot } from "../voice-hooks";
 
 /** E2E stand-in for `VoiceCall`: connects at once without Daily, its participants the room's presence. */
-export function FakeVoiceCall({
-	roomId,
-	token,
-}: {
+export function FakeVoiceCall(props: {
 	roomId: number;
 	roomUrl: string;
 	token: string;
 }) {
 	const user = useUser();
-	const { roomsById } = useVoiceSnapshot();
-	const presentUserIds = roomsById.get(roomId)?.userIds ?? [];
-	const presentUserIdsKey = presentUserIds.join(",");
+	const snapshot = useVoiceSnapshot();
+	const token = createMemo(() => props.token);
+	const presentUserIdsKey = createMemo(() =>
+		(snapshot().roomsById.get(props.roomId)?.userIds ?? []).join(","),
+	);
 
-	React.useEffect(() => {
+	createEffect(token, (currentToken) => {
 		voiceClient.registerCallHandle({
 			setLocalAudio: () => {},
 			ensureMic: async () => true,
 			leave: async () => {},
 			resumeAudio: () => {},
 		});
-		voiceClient.markConnected(token);
+		voiceClient.markConnected(currentToken);
 
 		return () => voiceClient.registerCallHandle(null);
-	}, [token]);
+	});
 
-	React.useEffect(
-		() =>
-			eventsClient.addEventListener((event) => {
-				if (event.kind !== "voiceEjected" || event.token !== token) return;
-				void voiceClient.leave("EJECTED");
-			}),
-		[token],
+	createEffect(token, (currentToken) =>
+		eventsClient.addEventListener((event) => {
+			if (event.kind !== "voiceEjected" || event.token !== currentToken) return;
+			void voiceClient.leave("EJECTED");
+		}),
 	);
 
-	React.useEffect(() => {
-		if (!user) return;
+	createEffect(
+		() => ({ currentUser: user(), userIdsKey: presentUserIdsKey() }),
+		({ currentUser, userIdsKey }) => {
+			if (!currentUser) return;
 
-		const userIds = new Set([
-			user.id,
-			...presentUserIdsKey.split(",").filter(Boolean).map(Number),
-		]);
-		voiceClient.updateParticipants(
-			[...userIds].map((userId) => ({
-				userId,
-				sessionId: String(userId),
-				isLocal: userId === user.id,
-				audioEnabled: false,
-				deafened: false,
-			})),
-		);
-	}, [user, presentUserIdsKey]);
+			const userIds = new Set([
+				currentUser.id,
+				...userIdsKey.split(",").filter(Boolean).map(Number),
+			]);
+			voiceClient.updateParticipants(
+				[...userIds].map((userId) => ({
+					userId,
+					sessionId: String(userId),
+					isLocal: userId === currentUser.id,
+					audioEnabled: false,
+					deafened: false,
+				})),
+			);
+		},
+	);
 
 	return null;
 }

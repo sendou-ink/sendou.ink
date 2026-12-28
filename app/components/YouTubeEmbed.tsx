@@ -1,15 +1,9 @@
-import { useEffect, useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { createEffect, createSignal, Show } from "solid-js";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { toastQueue } from "./elements/Toast";
 import styles from "./YouTubeEmbed.module.css";
 
-export function YouTubeEmbed({
-	id,
-	start,
-	autoplay = false,
-	enableApi = false,
-	onPlayerReady,
-}: {
+export function YouTubeEmbed(props: {
 	id: string;
 	start?: number;
 	autoplay?: boolean;
@@ -17,13 +11,22 @@ export function YouTubeEmbed({
 	onPlayerReady?: (player: YT.Player) => void;
 }) {
 	const { t } = useTranslation(["vods"]);
-	const playerRef = useRef<YT.Player | null>(null);
-	const containerRef = useRef<HTMLDivElement>(null);
-	const [isApiReady, setIsApiReady] = useState(false);
-	const [hasError, setHasError] = useState(false);
+	const [isApiReady, setIsApiReady] = createSignal(false);
+	const [hasError, setHasError] = createSignal(false);
+	let container: HTMLDivElement | undefined;
 
-	useEffect(() => {
-		if (!enableApi || typeof window === "undefined") return;
+	const enableApi = () => props.enableApi ?? false;
+
+	const reportError = () => {
+		toastQueue.add({
+			message: t("vods:errors.youtubePreviewFailed"),
+			variant: "error",
+		});
+		setHasError(true);
+	};
+
+	createEffect(enableApi, (isEnabled) => {
+		if (!isEnabled) return;
 
 		if (window.YT?.Player) {
 			setIsApiReady(true);
@@ -34,13 +37,7 @@ export function YouTubeEmbed({
 		tag.src = "https://www.youtube.com/iframe_api";
 		const firstScriptTag = document.getElementsByTagName("script")[0];
 
-		tag.onerror = () => {
-			toastQueue.add({
-				message: t("vods:errors.youtubePreviewFailed"),
-				variant: "error",
-			});
-			setHasError(true);
-		};
+		tag.onerror = reportError;
 
 		firstScriptTag.parentNode?.insertBefore(tag, firstScriptTag);
 
@@ -49,89 +46,78 @@ export function YouTubeEmbed({
 		};
 
 		const timeout = setTimeout(() => {
-			if (!window.YT?.Player) {
-				toastQueue.add({
-					message: t("vods:errors.youtubePreviewFailed"),
-					variant: "error",
-				});
-				setHasError(true);
-			}
+			if (!window.YT?.Player) reportError();
 		}, 10000);
 
 		return () => clearTimeout(timeout);
-	}, [enableApi, t]);
+	});
 
-	useEffect(() => {
-		if (!enableApi || !isApiReady || !containerRef.current) return;
+	createEffect(
+		() => ({
+			isEnabled: enableApi() && isApiReady(),
+			id: props.id,
+			start: props.start,
+			autoplay: props.autoplay ?? false,
+		}),
+		({ isEnabled, id, start, autoplay }) => {
+			if (!isEnabled || !container) return;
 
-		const playerVars = {
-			autoplay: autoplay ? 1 : 0,
-			controls: 1,
-			rel: 0,
-			modestbranding: 1,
-			start: start ?? 0,
-		};
-
-		try {
-			const player = new window.YT.Player(containerRef.current, {
-				height: "281",
-				width: "500",
-				videoId: id,
-				playerVars,
-				events: {
-					onReady: () => {
-						playerRef.current = player;
-						onPlayerReady?.(player);
-					},
-					onError: () => {
-						toastQueue.add({
-							message: t("vods:errors.youtubePreviewFailed"),
-							variant: "error",
-						});
-						setHasError(true);
-					},
-				},
-			});
-
-			return () => {
-				player.destroy();
-				playerRef.current = null;
+			const playerVars = {
+				autoplay: autoplay ? 1 : 0,
+				controls: 1,
+				rel: 0,
+				modestbranding: 1,
+				start: start ?? 0,
 			};
-		} catch {
-			toastQueue.add({
-				message: t("vods:errors.youtubePreviewFailed"),
-				variant: "error",
-			});
-			setHasError(true);
-			return;
-		}
-	}, [enableApi, isApiReady, id, start, autoplay, onPlayerReady, t]);
 
-	if (enableApi) {
-		if (hasError) {
-			return null;
-		}
+			try {
+				const player = new window.YT.Player(container, {
+					height: "281",
+					width: "500",
+					videoId: id,
+					playerVars,
+					events: {
+						onReady: () => {
+							props.onPlayerReady?.(player);
+						},
+						onError: reportError,
+					},
+				});
 
-		return (
-			<div className={styles.containerApi}>
-				<div ref={containerRef} />
-			</div>
-		);
-	}
+				return () => {
+					player.destroy();
+				};
+			} catch {
+				reportError();
+				return;
+			}
+		},
+	);
 
 	return (
-		<div className={styles.container}>
-			<iframe
-				className={styles.iframe}
-				src={`https://www.youtube.com/embed/${id}?autoplay=${
-					autoplay ? "1" : "0"
-				}&controls=1&rel=0&modestbranding=1&start=${start ?? 0}`}
-				frameBorder="0"
-				sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"
-				allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-				allowFullScreen
-				title="Embedded youtube"
-			/>
-		</div>
+		<Show
+			when={enableApi()}
+			fallback={
+				<div class={styles.container}>
+					<iframe
+						class={styles.iframe}
+						src={`https://www.youtube.com/embed/${props.id}?autoplay=${
+							props.autoplay ? "1" : "0"
+						}&controls=1&rel=0&modestbranding=1&start=${props.start ?? 0}`}
+						frameborder="0"
+						sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"
+						allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+						allowfullscreen
+						title="Embedded youtube"
+					/>
+				</div>
+			}
+		>
+			<Show when={!hasError()}>
+				<div class={styles.containerApi}>
+					<div ref={container} />
+				</div>
+			</Show>
+		</Show>
 	);
 }

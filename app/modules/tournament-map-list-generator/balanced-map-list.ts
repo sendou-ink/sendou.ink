@@ -259,7 +259,6 @@ function generateWithInput(
 		return mapList.length === input.count - 1;
 	}
 
-	/** Mode fixed for the slot by the mode order, if any. */
 	function fixedModeOfSlot(index: number) {
 		if (!input.modeOrder || input.modeOrder.length === 0) return null;
 
@@ -317,7 +316,6 @@ function generateWithInput(
 	function isEarlyModeRepeat(stage: StageValidatorInput) {
 		if (tournamentIsOneModeOnly() || input.modeOrder) return false;
 
-		// all modes already appeared
 		if (mapList.length >= input.modesIncluded.length) return false;
 
 		return mapList.some(

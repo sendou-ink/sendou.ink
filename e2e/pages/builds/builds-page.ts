@@ -24,7 +24,6 @@ export class BuildsPage {
 		return this.page.getByTestId(`weapon-${weaponSplId}-link`);
 	}
 
-	/** Opens `/builds` and goes on to the weapon's builds from there. */
 	async openWeapon(weaponSplId: MainWeaponId) {
 		await this.goto();
 		await this.weaponLink(weaponSplId).click();

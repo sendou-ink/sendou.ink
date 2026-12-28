@@ -14,11 +14,9 @@ export type Selection =
 export interface PlanSelection {
 	get: () => Selection;
 	set: (selection: Selection) => void;
-	/** Calls `listener` after every change, returns the unsubscribe function. */
 	subscribe: (listener: () => void) => () => void;
 }
 
-/** A selection with nothing selected. */
 export function create(): PlanSelection {
 	let selection: Selection = null;
 	const listeners = new Set<() => void>();
@@ -40,12 +38,10 @@ export function create(): PlanSelection {
 	};
 }
 
-/** The slot whose player is selected, if a player is. */
 export function selectedSlot(selection: Selection) {
 	return selection?.type === "player" ? selection.slot : null;
 }
 
-/** Ids of the selected drawings, none when a player or nothing is selected. */
 export function selectedDrawingIds(selection: Selection): string[] {
 	return selection?.type === "drawings" ? selection.ids : [];
 }

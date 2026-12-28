@@ -1,5 +1,6 @@
+import { createSignal, flush } from "solid-js";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { render } from "vitest-browser-react";
+import { render } from "~/utils/test-render";
 import {
 	SENDOUQ_LOOKING_PAGE,
 	SENDOUQ_PREPARING_PAGE,
@@ -22,19 +23,32 @@ vi.mock("~/features/chat/core/Attention", () => ({
 	tracker: { isLastActiveTab: mocks.isLastActiveTab },
 }));
 
-function Sounds({ status }: { status: GlobalStatus | null }) {
-	useGlobalStatusSounds(status);
+function Sounds(props: { status: GlobalStatus | null }) {
+	useGlobalStatusSounds(() => props.status);
 
 	return null;
 }
+
+/** Renders the hook with the status, `rerender` handing it the next one as the provider does when a fresher one lands. */
+const renderSounds = async (initial: GlobalStatus | null) => {
+	const [status, setStatus] = createSignal(initial);
+	await render(() => <Sounds status={status()} />);
+
+	return {
+		rerender: (next: GlobalStatus | null) => {
+			setStatus(() => next);
+			flush();
+		},
+	};
+};
 
 /** Renders the first status, then the second, as the provider does when a fresher one lands. */
 const transitionTo = async (
 	from: GlobalStatus | null,
 	to: GlobalStatus | null,
 ) => {
-	const screen = await render(<Sounds status={from} />);
-	await screen.rerender(<Sounds status={to} />);
+	const screen = await renderSounds(from);
+	screen.rerender(to);
 };
 
 const tournamentMatchPage = "/to/1/matches/1";
@@ -65,9 +79,7 @@ describe("useGlobalStatusSounds", () => {
 	});
 
 	test("stays silent for a status that is already there on the first render", async () => {
-		await render(
-			<Sounds status={{ state: "SQ_MATCH", url: sendouQMatchPage(1) }} />,
-		);
+		await renderSounds({ state: "SQ_MATCH", url: sendouQMatchPage(1) });
 
 		expect(mocks.playSound).not.toHaveBeenCalled();
 	});
@@ -129,21 +141,21 @@ describe("useGlobalStatusSounds", () => {
 
 	test("stays silent for a moment another tab already announced", async () => {
 		const match: GlobalStatus = { state: "SQ_MATCH", url: sendouQMatchPage(1) };
-		const staleTab = await render(<Sounds status={queued()} />);
+		const staleTab = await renderSounds(queued());
 		await transitionTo(queued(), match);
 		mocks.playSound.mockClear();
 
-		await staleTab.rerender(<Sounds status={match} />);
+		staleTab.rerender(match);
 
 		expect(mocks.playSound).not.toHaveBeenCalled();
 	});
 
 	test("stays silent for a like another tab already announced", async () => {
-		const staleTab = await render(<Sounds status={queued({ count: 1 })} />);
+		const staleTab = await renderSounds(queued({ count: 1 }));
 		await transitionTo(queued({ count: 1 }), queued({ count: 2 }));
 		mocks.playSound.mockClear();
 
-		await staleTab.rerender(<Sounds status={queued({ count: 2 })} />);
+		staleTab.rerender(queued({ count: 2 }));
 
 		expect(mocks.playSound).not.toHaveBeenCalled();
 	});
@@ -153,12 +165,12 @@ describe("useGlobalStatusSounds", () => {
 			state: "SQ_READY_CHECK",
 			url: SENDOUQ_READY_PAGE,
 		};
-		const screen = await render(<Sounds status={queued()} />);
-		await screen.rerender(<Sounds status={readyCheck} />);
-		await screen.rerender(<Sounds status={queued()} />);
+		const screen = await renderSounds(queued());
+		screen.rerender(readyCheck);
+		screen.rerender(queued());
 		mocks.playSound.mockClear();
 
-		await screen.rerender(<Sounds status={{ ...readyCheck }} />);
+		screen.rerender({ ...readyCheck });
 
 		expect(mocks.playSound).toHaveBeenCalledWith("sq_ready-check");
 	});
@@ -176,12 +188,12 @@ describe("useGlobalStatusSounds", () => {
 
 	test("plays in the last active tab even when another tab got the status first", async () => {
 		const match: GlobalStatus = { state: "SQ_MATCH", url: sendouQMatchPage(1) };
-		const activeTab = await render(<Sounds status={queued()} />);
+		const activeTab = await renderSounds(queued());
 		mocks.isLastActiveTab.mockReturnValue(false);
 		await transitionTo(queued(), match);
 		mocks.isLastActiveTab.mockReturnValue(true);
 
-		await activeTab.rerender(<Sounds status={match} />);
+		activeTab.rerender(match);
 
 		expect(mocks.playSound).toHaveBeenCalledWith("sq_match");
 	});

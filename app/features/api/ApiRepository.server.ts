@@ -5,7 +5,6 @@ import { SUPPORTER_MIN_PATRON_TIER } from "~/modules/permissions/utils";
 
 const API_TOKEN_LENGTH = 20;
 
-/** Finds an API token for the given user ID and type. */
 export function findTokenByUserId(userId: number, type: ApiTokenType) {
 	return db
 		.selectFrom("ApiToken")
@@ -15,7 +14,6 @@ export function findTokenByUserId(userId: number, type: ApiTokenType) {
 		.executeTakeFirst();
 }
 
-/** Generates a new API token for the given user. Deletes any existing token of the same type before creating a new one. */
 export function generateToken(userId: number, type: ApiTokenType) {
 	const token = nanoid(API_TOKEN_LENGTH);
 

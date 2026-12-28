@@ -13,7 +13,6 @@ import * as PlanTabs from "./PlanTabs";
  */
 export const HISTORY_LIMIT = 200;
 
-/** What subscribers of an editor are told after every change. */
 export interface PlanChange {
 	/** The board of the tab shown. */
 	document: PlanDocument;
@@ -29,7 +28,6 @@ export interface PlanChange {
 export interface PlanEditor {
 	/** The board of the tab shown, which {@link PlanEditor.apply} edits. */
 	getDocument: () => PlanDocument;
-	/** The whole plan, every tab of it. */
 	getPlan: () => Plan;
 	getActiveTabId: () => string;
 	/** Shows another tab. View state: not an undo step, but it ends the open group. */

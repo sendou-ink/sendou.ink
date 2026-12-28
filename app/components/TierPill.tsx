@@ -1,6 +1,5 @@
-import clsx from "clsx";
-import { useTranslation } from "react-i18next";
 import { tierNumberToName } from "~/features/tournament/core/tiering";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import styles from "./TierPill.module.css";
 
 const TIER_STYLE_CLASS: Record<number, string> = {
@@ -17,34 +16,33 @@ const TIER_STYLE_CLASS: Record<number, string> = {
 
 const POLISHED_TIERS = [1, 2, 3];
 
-export function TierPill({
-	tier,
-	isTentative = false,
-	withoutAnimation = false,
-}: {
+export function TierPill(props: {
 	tier: number;
 	isTentative?: boolean;
 	withoutAnimation?: boolean;
 }) {
 	const { t } = useTranslation();
-	const tierName = tierNumberToName(tier);
-	const tierClass = TIER_STYLE_CLASS[tier] ?? "";
-	const displayName = isTentative ? `~${tierName}` : tierName;
+	const tierName = () => tierNumberToName(props.tier);
+	const displayName = () => (props.isTentative ? `~${tierName()}` : tierName());
 
 	return (
 		<div
-			className={clsx(styles.pill, tierClass, {
-				[styles.polished]: POLISHED_TIERS.includes(tier),
-				[styles.withoutAnimation]: withoutAnimation,
-			})}
-			data-testid={isTentative ? "tentative-tier" : "confirmed-tier"}
+			class={[
+				styles.pill,
+				TIER_STYLE_CLASS[props.tier],
+				{
+					[styles.polished]: POLISHED_TIERS.includes(props.tier),
+					[styles.withoutAnimation]: props.withoutAnimation,
+				},
+			]}
+			data-testid={props.isTentative ? "tentative-tier" : "confirmed-tier"}
 			title={
-				isTentative
-					? t("tier.tentative", { tierName })
-					: t("tier.confirmed", { tierName })
+				props.isTentative
+					? t("tier.tentative", { tierName: tierName() })
+					: t("tier.confirmed", { tierName: tierName() })
 			}
 		>
-			{displayName}
+			{displayName()}
 		</div>
 	);
 }

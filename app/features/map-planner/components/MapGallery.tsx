@@ -1,9 +1,9 @@
-import * as React from "react";
-import { useTranslation } from "react-i18next";
+import { createEffect, createMemo, createSignal, For } from "solid-js";
 import {
 	SendouChipRadio,
 	SendouChipRadioGroup,
 } from "~/components/elements/ChipRadio";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { modesShort } from "~/modules/in-game-lists/modes";
 import * as MapPicture from "../canvas/MapPicture";
 import type { TeamIndex } from "../core/PlanDocument";
@@ -24,157 +24,173 @@ const COUNT_TEAMS = [
 /** Every map the planner has, drawn by the planner's own canvas, to look over what a build wrote. */
 export function MapGallery() {
 	const { t } = useTranslation(["game-misc"]);
-	const [modeFilter, setModeFilter] = React.useState<ModeFilter>("ALL");
-	const [isInked, setIsInked] = React.useState(false);
+	const [modeFilter, setModeFilter] = createSignal<ModeFilter>("ALL");
+	const [isInked, setIsInked] = createSignal(false);
 	const [rainmakerCountTeam, setRainmakerCountTeam] =
-		React.useState<TeamIndex | null>(0);
-	const [areClamSpawnsShown, setAreClamSpawnsShown] = React.useState(false);
-	const [pictures, setPictures] = React.useState<Record<string, string>>({});
+		createSignal<TeamIndex | null>(0);
+	const [areClamSpawnsShown, setAreClamSpawnsShown] = createSignal(false);
+	const [pictures, setPictures] = createSignal<Record<string, string>>({});
 
-	const cards = cardsOf(modeFilter, rainmakerCountTeam);
+	const cards = createMemo(() => cardsOf(modeFilter(), rainmakerCountTeam()));
 
-	React.useEffect(() => {
-		let isCancelled = false;
-		const urls: string[] = [];
-		setPictures({});
+	createEffect(
+		() => ({
+			cards: cards(),
+			isInked: isInked(),
+			areClamSpawnsShown: areClamSpawnsShown(),
+		}),
+		(drawn) => {
+			let isCancelled = false;
+			const urls: string[] = [];
+			setPictures({});
 
-		const drawAll = async () => {
-			for (const { id, key, rainmakerCount } of cardsOf(
-				modeFilter,
-				rainmakerCountTeam,
-			)) {
-				const picture = await MapPicture.render(key, {
-					isInked,
-					rainmakerCount,
-					areClamSpawnsShown,
-				}).catch(() => null);
-				if (isCancelled) return;
-				if (!picture) continue;
+			const drawAll = async () => {
+				for (const { id, key, rainmakerCount } of drawn.cards) {
+					const picture = await MapPicture.render(key, {
+						isInked: drawn.isInked,
+						rainmakerCount,
+						areClamSpawnsShown: drawn.areClamSpawnsShown,
+					}).catch(() => null);
+					if (isCancelled) return;
+					if (!picture) continue;
 
-				const url = URL.createObjectURL(picture);
-				urls.push(url);
-				setPictures((drawn) => ({ ...drawn, [id]: url }));
-			}
-		};
-		void drawAll();
+					const url = URL.createObjectURL(picture);
+					urls.push(url);
+					setPictures((current) => ({ ...current, [id]: url }));
+				}
+			};
+			void drawAll();
 
-		return () => {
-			isCancelled = true;
-			for (const url of urls) URL.revokeObjectURL(url);
-		};
-	}, [modeFilter, isInked, rainmakerCountTeam, areClamSpawnsShown]);
+			return () => {
+				isCancelled = true;
+				for (const url of urls) URL.revokeObjectURL(url);
+			};
+		},
+	);
 
 	return (
-		<div className={styles.gallery}>
-			<div className={styles.bar}>
+		<div class={styles.gallery}>
+			<div class={styles.bar}>
 				<SendouChipRadioGroup aria-label="Mode">
 					{MODE_FILTERS.map((filter) => (
 						<SendouChipRadio
-							key={filter}
 							name="map-gallery-mode"
 							value={filter}
-							checked={filter === modeFilter}
+							checked={filter === modeFilter()}
 							onChange={() => setModeFilter(filter)}
 						>
 							{filter === "ALL" ? "All" : filter}
 						</SendouChipRadio>
 					))}
 				</SendouChipRadioGroup>
-				<label className={styles.option}>
+				<label class={styles.option}>
 					<input
 						type="checkbox"
-						checked={isInked}
-						onChange={(event) => setIsInked(event.target.checked)}
+						checked={isInked()}
+						onChange={(event) => setIsInked(event.currentTarget.checked)}
 					/>
 					Ink everything
 				</label>
-				<label className={styles.option}>
+				<label class={styles.option}>
 					<input
 						type="checkbox"
-						checked={areClamSpawnsShown}
-						onChange={(event) => setAreClamSpawnsShown(event.target.checked)}
+						checked={areClamSpawnsShown()}
+						onChange={(event) =>
+							setAreClamSpawnsShown(event.currentTarget.checked)
+						}
 					/>
 					Clam spawns
 				</label>
-				<label className={styles.option}>
+				<label class={styles.option}>
 					Rainmaker count
 					<select
-						value={rainmakerCountTeam ?? ""}
 						onChange={(event) =>
 							setRainmakerCountTeam(
-								event.target.value === ""
+								event.currentTarget.value === ""
 									? null
-									: (Number(event.target.value) as TeamIndex),
+									: (Number(event.currentTarget.value) as TeamIndex),
 							)
 						}
 					>
 						{COUNT_TEAMS.map(({ label, team }) => (
-							<option key={label} value={team ?? ""}>
+							<option
+								value={team ?? ""}
+								selected={team === rainmakerCountTeam()}
+							>
 								{label}
 							</option>
 						))}
 					</select>
 				</label>
-				<span className={styles.progress}>
-					{Object.keys(pictures).length} / {cards.length} drawn
+				<span class={styles.progress}>
+					{Object.keys(pictures()).length} / {cards().length} drawn
 				</span>
 			</div>
-			<div className={styles.maps}>
-				{cards.map(({ id, key, stageId, mode, variant, rainmakerCount }) => {
-					const bounds = PlanMap.boundsOf(key);
-					const plannerPath = planLinkPath(
-						PlanTabs.single({
-							...PlanDocument.empty({ stageId, mode }),
-							...(variant ? { variant } : {}),
-						}),
-					);
+			<div class={styles.maps}>
+				<For each={cards()} keyed={(card) => card.id}>
+					{(card) => {
+						const bounds = () => PlanMap.boundsOf(card().key);
+						const plannerPath = () =>
+							planLinkPath(
+								PlanTabs.single({
+									...PlanDocument.empty({
+										stageId: card().stageId,
+										mode: card().mode,
+									}),
+									...(card().variant ? { variant: card().variant } : {}),
+								}),
+							);
+						const picture = () => pictures()[card().id];
 
-					return (
-						<figure key={id} className={styles.map}>
-							<figcaption className={styles.caption}>
-								<span className={styles.name}>
-									{key} · {t(`game-misc:STAGE_${stageId}`)} {mode}
-									{variant ? ` (${variant})` : ""}
-									{rainmakerCount
-										? rainmakerCount.isCheckpointBroken
-											? ", checkpoint broken"
-											: ", checkpoint up"
-										: ""}
-								</span>
-								{plannerPath ? <a href={plannerPath}>Planner</a> : null}
-								<a
-									href={plannerCutoutUrl(key)}
-									target="_blank"
-									rel="noreferrer"
-								>
-									Image
-								</a>
-							</figcaption>
-							{pictures[id] ? (
-								<a href={pictures[id]} target="_blank" rel="noreferrer">
-									<img
-										className={styles.picture}
-										src={pictures[id]}
-										alt={id}
-										width={bounds.width}
-										height={bounds.height}
+						return (
+							<figure class={styles.map}>
+								<figcaption class={styles.caption}>
+									<span class={styles.name}>
+										{card().key} · {t(`game-misc:STAGE_${card().stageId}`)}{" "}
+										{card().mode}
+										{card().variant ? ` (${card().variant})` : ""}
+										{card().rainmakerCount
+											? card().rainmakerCount?.isCheckpointBroken
+												? ", checkpoint broken"
+												: ", checkpoint up"
+											: ""}
+									</span>
+									{plannerPath() ? <a href={plannerPath()!}>Planner</a> : null}
+									<a
+										href={plannerCutoutUrl(card().key)}
+										target="_blank"
+										rel="noreferrer"
+									>
+										Image
+									</a>
+								</figcaption>
+								{picture() ? (
+									<a href={picture()} target="_blank" rel="noreferrer">
+										<img
+											class={styles.picture}
+											src={picture()}
+											alt={card().id}
+											width={bounds().width}
+											height={bounds().height}
+										/>
+									</a>
+								) : (
+									<div
+										class={styles.picture}
+										style={{
+											"aspect-ratio": `${bounds().width} / ${bounds().height}`,
+										}}
 									/>
-								</a>
-							) : (
-								<div
-									className={styles.picture}
-									style={{ aspectRatio: `${bounds.width} / ${bounds.height}` }}
-								/>
-							)}
-						</figure>
-					);
-				})}
+								)}
+							</figure>
+						);
+					}}
+				</For>
 			</div>
 		</div>
 	);
 }
 
-/** A picture of the gallery. */
 type Card = NonNullable<ReturnType<typeof PlanMap.parseKey>> & {
 	/** Tells a map's pictures apart. */
 	id: string;

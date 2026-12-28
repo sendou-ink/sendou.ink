@@ -213,7 +213,6 @@ function validateNoDuplicateKeys({
 	}
 }
 
-// keys with their language-specific plural/context suffixes stripped
 function getKeysWithoutSuffix(
 	translations: Record<string, string>,
 	lang: string,

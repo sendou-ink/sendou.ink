@@ -10,7 +10,6 @@ import type { BroadcastMusic, BroadcastMusicTrack } from "../broadcast-types";
 /** Once the track playing has played this long "previous" starts it over, before that it goes to the track before. */
 const RESTART_AFTER_MS = 3_000;
 
-/** The track the playlist is at and how far into it. */
 interface MusicPosition {
 	/** Of the track in this time through the playlist's order. */
 	index: number;
@@ -19,7 +18,6 @@ interface MusicPosition {
 	isPaused: boolean;
 }
 
-/** The playlist starting from its first track at `now`, in order. */
 export function start({
 	tracks,
 	volume,
@@ -60,14 +58,12 @@ export function current(
 	};
 }
 
-/** Pauses where the playlist is at `now`, an already paused one staying as it is. */
 export function pause(music: BroadcastMusic, now: number): BroadcastMusic {
 	if (music.pausedAtMs !== null) return music;
 
 	return { ...music, pausedAtMs: now - music.startedAt };
 }
 
-/** Plays on from where the playlist was paused, a playing one staying as it is. */
 export function resume(music: BroadcastMusic, now: number): BroadcastMusic {
 	if (music.pausedAtMs === null) return music;
 
@@ -123,7 +119,6 @@ export function withShuffle(
 	);
 }
 
-/** Whether the playlist plays shuffled. */
 export function playsShuffled(music: BroadcastMusic) {
 	return typeof music.shuffleSeed === "number";
 }
@@ -157,7 +152,6 @@ function rearranged(
 	});
 }
 
-/** Which time through the playlist it is at `now`, the order of that time, its track playing and how far into it. */
 function placeOf(music: BroadcastMusic, now: number) {
 	const totalMs = totalMsOf(music.tracks);
 	if (totalMs <= 0) return null;

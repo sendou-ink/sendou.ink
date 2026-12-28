@@ -27,15 +27,6 @@
 	justify-content: center;
 }
 
-.createMapListLink {
-	display: flex;
-	width: max-content;
-	align-items: center;
-	margin: 0 auto;
-	font-size: var(--font-xs);
-	gap: var(--s-1-5);
-}
-
 .author {
 	display: flex;
 	align-items: center;

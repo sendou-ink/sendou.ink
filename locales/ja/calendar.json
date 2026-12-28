@@ -8,7 +8,6 @@
 	"participatedPlayerCount": "{{count}} 名のプレイヤーが参加しました",
 	"members": "メンバー",
 	"results": "結果",
-	"createMapList": "ステージリストを作成する",
 	"count.teams": "{{count}}チーム",
 	"count.players": "{{count}}名",
 	"forms.mapPool": "選択可能なステージ",

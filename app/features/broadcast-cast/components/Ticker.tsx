@@ -1,7 +1,7 @@
-import clsx from "clsx";
-import type * as React from "react";
-import { useTranslation } from "react-i18next";
+import type { JSX } from "@solidjs/web";
+import { For, Show } from "solid-js";
 import { combineStyles } from "~/features/broadcast/broadcast-utils";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import type {
 	BroadcastOtherMatch,
 	BroadcastOtherMatchTeam,
@@ -18,86 +18,94 @@ const part = scenePart("ticker");
  * "Elsewhere": the tournament's other matches scrolling by with their seeds and set scores, the finished ones tagged
  * final. Nothing without other matches. The `bar` variant has no surface or label of its own, for inside another bar.
  */
-export function Ticker({
-	matches,
-	variant,
-	className,
-}: {
+export function Ticker(props: {
 	matches: BroadcastOtherMatch[];
 	variant?: "bar";
-	className?: string;
+	class?: string;
 }) {
 	const { t } = useTranslation(["broadcast"]);
 
-	if (matches.length === 0) return null;
-
 	return (
-		<div
-			className={clsx(styles.ticker, className)}
-			data-variant={variant}
-			style={{ "--ticker-matches": matches.length } as React.CSSProperties}
-			{...part("ticker")}
-		>
-			{variant === "bar" ? null : (
-				<div className={styles.label} {...part("ticker-label")}>
-					{t("broadcast:overlay.elsewhere")}
-				</div>
-			)}
-			<div className={styles.viewport}>
-				<div className={styles.track}>
-					{/* twice in a row, scrolling by one copy loops seamlessly */}
-					{[false, true].map((isCopy) => (
-						<div
-							key={String(isCopy)}
-							className={styles.matches}
-							aria-hidden={isCopy || undefined}
-						>
-							{matches.map((match) => (
-								<TickerMatch key={match.id} match={match} />
-							))}
-						</div>
-					))}
+		<Show when={props.matches.length > 0}>
+			<div
+				class={[styles.ticker, props.class]}
+				data-variant={props.variant}
+				style={
+					{
+						"--ticker-matches": String(props.matches.length),
+					} as JSX.CSSProperties
+				}
+				{...part("ticker")}
+			>
+				{props.variant === "bar" ? null : (
+					<div class={styles.label} {...part("ticker-label")}>
+						{t("broadcast:overlay.elsewhere")}
+					</div>
+				)}
+				<div class={styles.viewport}>
+					<div class={styles.track}>
+						{/* twice in a row, scrolling by one copy loops seamlessly */}
+						{[false, true].map((isCopy) => (
+							<div
+								class={styles.matches}
+								aria-hidden={isCopy ? "true" : undefined}
+							>
+								<For each={props.matches} keyed={(match) => match.id}>
+									{(match) => <TickerMatch match={match()} />}
+								</For>
+							</div>
+						))}
+					</div>
 				</div>
 			</div>
-		</div>
+		</Show>
 	);
 }
 
-function TickerMatch({ match }: { match: BroadcastOtherMatch }) {
+function TickerMatch(props: { match: BroadcastOtherMatch }) {
 	const { t } = useTranslation(["broadcast"]);
-	const standing = (index: 0 | 1) => ({
-		"data-winner": match.winner === index || undefined,
-		"data-loser":
-			(match.winner !== null && match.winner !== index) || undefined,
-	});
+	const isWinner = (index: 0 | 1) =>
+		props.match.winner === index ? ("true" as const) : undefined;
+	const isLoser = (index: 0 | 1) =>
+		props.match.winner !== null && props.match.winner !== index
+			? ("true" as const)
+			: undefined;
 
 	return (
 		<div
-			className={styles.match}
-			data-status={match.winner === null ? "live" : "over"}
+			class={styles.match}
+			data-status={props.match.winner === null ? "live" : "over"}
 			{...part("ticker-match")}
 		>
-			{match.roundName ? (
-				<span className={styles.round} {...part("ticker-round")}>
-					{match.roundName}
+			{props.match.roundName ? (
+				<span class={styles.round} {...part("ticker-round")}>
+					{props.match.roundName}
 				</span>
 			) : null}
-			<TickerTeam team={match.teams[0]} {...standing(0)} />
-			<span className={styles.scores}>
+			<TickerTeam
+				team={props.match.teams[0]}
+				data-winner={isWinner(0)}
+				data-loser={isLoser(0)}
+			/>
+			<span class={styles.scores}>
 				{([0, 1] as const).map((index) => (
 					<span
-						key={index}
-						className={styles.score}
-						{...standing(index)}
+						class={styles.score}
+						data-winner={isWinner(index)}
+						data-loser={isLoser(index)}
 						{...part("ticker-team-score")}
 					>
-						{match.scores[index]}
+						{props.match.scores[index]}
 					</span>
 				))}
 			</span>
-			<TickerTeam team={match.teams[1]} {...standing(1)} />
-			{match.winner === null ? null : (
-				<span className={styles.final} {...part("ticker-final")}>
+			<TickerTeam
+				team={props.match.teams[1]}
+				data-winner={isWinner(1)}
+				data-loser={isLoser(1)}
+			/>
+			{props.match.winner === null ? null : (
+				<span class={styles.final} {...part("ticker-final")}>
 					{t("broadcast:overlay.final")}
 				</span>
 			)}
@@ -105,25 +113,27 @@ function TickerMatch({ match }: { match: BroadcastOtherMatch }) {
 	);
 }
 
-function TickerTeam({
-	team,
-	...standing
-}: {
+function TickerTeam(props: {
 	team: BroadcastOtherMatchTeam | null;
-	"data-winner"?: true;
-	"data-loser"?: true;
+	"data-winner"?: "true";
+	"data-loser"?: "true";
 }) {
 	const { t } = useTranslation(["broadcast"]);
 
 	return (
-		<span className={styles.team} {...standing} {...part("ticker-team")}>
-			{typeof team?.seed === "number" ? (
-				<span className={styles.seed} {...part("ticker-team-seed")}>
-					{team.seed}
+		<span
+			class={styles.team}
+			data-winner={props["data-winner"]}
+			data-loser={props["data-loser"]}
+			{...part("ticker-team")}
+		>
+			{typeof props.team?.seed === "number" ? (
+				<span class={styles.seed} {...part("ticker-team-seed")}>
+					{props.team.seed}
 				</span>
 			) : null}
-			<span className={styles.name} {...part("ticker-team-name")}>
-				{team?.name ?? t("broadcast:overlay.tbd")}
+			<span class={styles.name} {...part("ticker-team-name")}>
+				{props.team?.name ?? t("broadcast:overlay.tbd")}
 			</span>
 		</span>
 	);

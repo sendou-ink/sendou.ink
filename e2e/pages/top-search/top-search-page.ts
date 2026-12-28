@@ -24,7 +24,6 @@ const DIVISION_NAMES: Record<Tables["XRankPlacement"]["region"], string> = {
 	JPN: "Takoroka",
 };
 
-/** `/xsearch` */
 export class TopSearchPage {
 	private readonly page: Page;
 	readonly placements;

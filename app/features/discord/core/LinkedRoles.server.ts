@@ -12,7 +12,6 @@ import * as DiscordAPI from "./DiscordAPI.server";
 
 const REFRESH_MARGIN = { minutes: 5 };
 
-/** Stores the user's tokens from a finished linked role OAuth flow. */
 export function saveTokens(userId: number, tokens: DiscordAPI.DiscordTokens) {
 	return DiscordTokenRepository.upsert({
 		userId,

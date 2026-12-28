@@ -1,4 +1,3 @@
-import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import {
@@ -11,12 +10,12 @@ import * as PresenceStore from "~/features/presence/core/PresenceStore.server";
 import * as PresenceWatchers from "~/features/presence/core/PresenceWatchers.server";
 import { PRESENCE } from "~/features/presence/presence-constants";
 import type { PresenceChoice } from "~/features/presence/presence-types";
-import { action as watchAction } from "~/features/presence/routes/sse.$connectionId.presence";
+import { PUT as putPresence } from "~/features/presence/routes/sse.$connectionId.presence";
 import { withUserId } from "~/utils/Test";
 import * as EventBus from "../core/EventBus.server";
 import { HEARTBEAT_INTERVAL_MS, userChannel } from "../events-types";
-import { loader } from "./sse";
-import { action } from "./sse.$connectionId.topics";
+import { GET } from "./sse";
+import { PUT } from "./sse.$connectionId.topics";
 
 const openedStreams: Array<() => void> = [];
 
@@ -27,7 +26,7 @@ afterEach(() => {
 	openedStreams.length = 0;
 });
 
-describe("sse loader", () => {
+describe("sse stream", () => {
 	test("streams hello with the connection id as the first event", async () => {
 		const stream = openStream(11);
 
@@ -273,7 +272,7 @@ describe("sse heartbeat", () => {
 	});
 });
 
-describe("sse topics action", () => {
+describe("sse topics", () => {
 	test("subscribes the connection to the sent topics", async () => {
 		const stream = openStream(11);
 		const hello = await stream.ready();
@@ -341,28 +340,6 @@ describe("sse topics action", () => {
 			expect(await putTopicsStatus(11, hello.connectionId, [topic])).toBe(403);
 		},
 	);
-
-	test("405s non-PUT requests", async () => {
-		const request = new Request("http://app.com/sse/xxx/topics", {
-			method: "POST",
-			body: JSON.stringify({ topics: [] }),
-			headers: [["Content-Type", "application/json"]],
-		});
-
-		expect(
-			await statusOf(
-				withUserId(11, () =>
-					action({
-						request,
-						params: { connectionId: "xxx" },
-						context: {} as any,
-						pattern: "",
-						url: new URL(request.url),
-					} as ActionFunctionArgs),
-				),
-			),
-		).toBe(405);
-	});
 });
 
 function openStream(userId: number, presenceChoice: PresenceChoice = "ONLINE") {
@@ -372,13 +349,7 @@ function openStream(userId: number, presenceChoice: PresenceChoice = "ONLINE") {
 	});
 	const user = { id: userId, presenceChoice } as AuthenticatedUser;
 	const response = userAsyncLocalStorage.run({ user }, () =>
-		loader({
-			request,
-			params: {},
-			context: {} as any,
-			pattern: "",
-			url: new URL(request.url),
-		} as LoaderFunctionArgs),
+		GET({ request, params: {}, url: new URL(request.url) }),
 	) as Response;
 	openedStreams.push(() => controller.abort());
 
@@ -453,13 +424,7 @@ function putTopicsStatus(
 
 	return statusOf(
 		withUserId(userId, () =>
-			action({
-				request,
-				params: { connectionId },
-				context: {} as any,
-				pattern: "",
-				url: new URL(request.url),
-			} as ActionFunctionArgs),
+			PUT({ request, params: { connectionId }, url: new URL(request.url) }),
 		),
 	);
 }
@@ -477,13 +442,11 @@ async function putWatched(
 
 	try {
 		const body = await withUserId(userId, () =>
-			watchAction({
+			putPresence({
 				request,
 				params: { connectionId },
-				context: {} as any,
-				pattern: "",
 				url: new URL(request.url),
-			} as ActionFunctionArgs),
+			}),
 		);
 		return { status: 200, body };
 	} catch (thrown) {

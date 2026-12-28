@@ -31,12 +31,10 @@ export class HelpdeskInboxPage {
 		});
 	}
 
-	/** The card of a post in the list, by its requester's name. */
 	postCard(requesterName: string) {
 		return this.locators.postCards.filter({ hasText: requesterName });
 	}
 
-	/** Shows the requester's post in the detail pane beside the list. */
 	async openPost(requesterName: string) {
 		const card = this.postCard(requesterName);
 		await card.click();

@@ -1,26 +1,37 @@
-import * as React from "react";
-import {
-	useFetcher,
-	useFetchers,
-	useNavigation,
-	useRevalidator,
-} from "react-router";
+import { revalidate } from "@solidjs/router";
 import * as R from "remeda";
 import {
+	type Accessor,
+	createDeferred,
+	createEffect,
+	createMemo,
+	createSignal,
+	onSettled,
+} from "solid-js";
+import {
 	useEventStreamCatchUp,
-	useEventsTopic,
 	useServerEventListener,
 } from "~/features/events/events-hooks";
-import { useLatestRef } from "~/hooks/useLatestRef";
+import { useExternalStore } from "~/hooks/useExternalStore";
+import { pendingMutations } from "~/hooks/useMutation";
+import { useNavigationType } from "~/hooks/useNavigationType";
+import { logger } from "~/utils/logger";
 import { getSessionId } from "~/utils/session-id";
 import { useUser } from "../auth/core/user";
-import type { ClientChatMessage, CustomChatImage } from "./chat-types";
-import { CHAT_CUSTOM_IMAGES_API_URL } from "./chat-urls";
+import * as chatQueries from "./api/chat-queries";
+import type {
+	ClientChatMessage,
+	CustomChatImage,
+	RevalidateScope,
+} from "./chat-types";
 import * as Attention from "./core/Attention";
 import {
 	holdRevalidations,
+	liveQueryKeys,
+	mayHaveChanged,
 	revalidateWithScope,
 	scheduleBroadcastRevalidation,
+	trackLiveQueryKeys,
 } from "./revalidation-scope";
 
 // increasing this = scrolling happens even when scrolled more upwards
@@ -30,71 +41,76 @@ const USER_SCROLL_INTENT_MS = 150;
 // room left above the message the view is held at (the first unread, a jumped-to one)
 const ANCHOR_MARGIN = 8;
 
+// browser only: written once a chat box asks for them, so the server always renders none; cleared when the
+// last chat unmounts, from its cleanup
+const [ownCustomImages, setOwnCustomImages] = createSignal<{
+	userId: number;
+	images: { stickers: CustomChatImage[]; emotes: CustomChatImage[] };
+} | null>(null, { ownedWrite: true });
+let ownCustomImagesUsers = 0;
+
+/** Keeps a chat log scrolled to its end (or the given anchor) as messages arrive and rows are measured. `firstUnseenMessageId` is an accessor. */
 export function useChatAutoScroll(
-	messages: ClientChatMessage[],
-	ref: React.RefObject<HTMLElement | null>,
-	{
-		firstUnreadMessageId = null,
-		firstUnreadOffset = () => null,
-	}: {
-		firstUnreadMessageId?: number | null;
+	messages: Accessor<ClientChatMessage[]>,
+	ref: Accessor<HTMLElement | undefined>,
+	options: {
+		firstUnreadMessageId?: Accessor<number | null>;
 		firstUnreadOffset?: () => number | null;
 	} = {},
 ) {
 	const user = useUser();
 	/** The first message that arrived while the user was scrolled up, `null` once they reach the end. */
-	const [firstUnseenMessageId, setFirstUnseenMessageId] = React.useState<
+	const [firstUnseenMessageId, setFirstUnseenMessageId] = createSignal<
 		number | null
 	>(null);
-	const pinnedToBottomRef = React.useRef(true);
+	let pinnedToBottom = true;
 	/** Where the view is held (the first unread, a jumped-to message) until the user scrolls, while the virtualizer measures the rows above it. */
-	const anchorOffsetRef = React.useRef<(() => number | null) | null>(null);
-	const firstUnreadOffsetRef = useLatestRef(firstUnreadOffset);
-	const lastUserScrollIntentRef = React.useRef(Number.NEGATIVE_INFINITY);
-	const isPointerDownRef = React.useRef(false);
-	const lastStableScrollTopRef = React.useRef(0);
+	let anchorOffset: (() => number | null) | null = null;
+	let lastUserScrollIntent = Number.NEGATIVE_INFINITY;
+	let isPointerDown = false;
+	let lastStableScrollTop = 0;
 
-	const scrollToBottom = React.useCallback(() => {
-		const messagesContainer = ref.current;
+	const scrollToBottom = () => {
+		const messagesContainer = ref();
 		if (!messagesContainer) return;
 
-		pinnedToBottomRef.current = true;
-		anchorOffsetRef.current = null;
+		pinnedToBottom = true;
+		anchorOffset = null;
 		messagesContainer.scrollTop = messagesContainer.scrollHeight;
 		setFirstUnseenMessageId(null);
-	}, [ref]);
+	};
 
-	const scrollToAnchor = React.useCallback(() => {
-		const messagesContainer = ref.current;
-		const offset = anchorOffsetRef.current?.() ?? null;
+	const scrollToAnchor = () => scrollToAnchorAt(anchorOffset?.() ?? null);
+
+	const scrollToAnchorAt = (offset: number | null) => {
+		const messagesContainer = ref();
 		if (!messagesContainer || offset === null) return;
 
 		const bottom =
 			messagesContainer.scrollHeight - messagesContainer.clientHeight;
 		const top = R.clamp(offset - ANCHOR_MARGIN, { min: 0, max: bottom });
 
-		pinnedToBottomRef.current = top >= bottom;
+		pinnedToBottom = top >= bottom;
 		messagesContainer.scrollTop = top;
-	}, [ref]);
+	};
 
-	React.useEffect(() => {
-		const messagesContainer = ref.current!;
+	onSettled(() => {
+		const messagesContainer = ref()!;
 
 		function markUserScrollIntent() {
-			lastUserScrollIntentRef.current = performance.now();
+			lastUserScrollIntent = performance.now();
 		}
 		function handlePointerDown() {
-			isPointerDownRef.current = true;
+			isPointerDown = true;
 		}
 		function handlePointerUp() {
-			isPointerDownRef.current = false;
+			isPointerDown = false;
 		}
 
 		function handleScroll() {
 			const isUserScroll =
-				isPointerDownRef.current ||
-				performance.now() - lastUserScrollIntentRef.current <
-					USER_SCROLL_INTENT_MS;
+				isPointerDown ||
+				performance.now() - lastUserScrollIntent < USER_SCROLL_INTENT_MS;
 			const isScrolledToBottom =
 				messagesContainer.scrollTop + messagesContainer.clientHeight >=
 				messagesContainer.scrollHeight - THRESHOLD;
@@ -104,28 +120,28 @@ export function useChatAutoScroll(
 			// they neither unpin the auto scroll nor yank the user out of the
 			// history they were reading
 			if (isUserScroll) {
-				anchorOffsetRef.current = null;
+				anchorOffset = null;
 			} else {
-				if (anchorOffsetRef.current) {
+				if (anchorOffset) {
 					scrollToAnchor();
 					return;
 				}
-				if (pinnedToBottomRef.current && !isScrolledToBottom) {
+				if (pinnedToBottom && !isScrolledToBottom) {
 					messagesContainer.scrollTop = messagesContainer.scrollHeight;
 					return;
 				}
 				if (
-					!pinnedToBottomRef.current &&
+					!pinnedToBottom &&
 					messagesContainer.scrollTop === 0 &&
-					lastStableScrollTopRef.current > 0
+					lastStableScrollTop > 0
 				) {
-					messagesContainer.scrollTop = lastStableScrollTopRef.current;
+					messagesContainer.scrollTop = lastStableScrollTop;
 					return;
 				}
 			}
 
-			pinnedToBottomRef.current = isScrolledToBottom;
-			lastStableScrollTopRef.current = messagesContainer.scrollTop;
+			pinnedToBottom = isScrolledToBottom;
+			lastStableScrollTop = messagesContainer.scrollTop;
 			if (isScrolledToBottom) {
 				setFirstUnseenMessageId(null);
 			}
@@ -150,24 +166,24 @@ export function useChatAutoScroll(
 			window.removeEventListener("pointerup", handlePointerUp);
 			messagesContainer.removeEventListener("scroll", handleScroll);
 		};
-	}, [ref, scrollToAnchor]);
+	});
 
-	const hasMessages = messages.length > 0;
+	const hasMessages = createMemo(() => messages().length > 0);
 
 	// the virtualizer resizes the content asynchronously as it measures rows, and the log
 	// itself shrinks when a mobile keyboard opens, both without scroll events, so keep the
 	// view glued to where it is pinned
-	React.useEffect(() => {
-		if (!hasMessages) return;
+	createEffect(hasMessages, (has) => {
+		if (!has) return;
 
-		const messagesContainer = ref.current!;
-		const scrollContent = messagesContainer.firstElementChild;
-		if (!scrollContent) return;
+		const messagesContainer = ref();
+		const scrollContent = messagesContainer?.firstElementChild;
+		if (!messagesContainer || !scrollContent) return;
 
 		const observer = new ResizeObserver(() => {
-			if (anchorOffsetRef.current) {
+			if (anchorOffset) {
 				scrollToAnchor();
-			} else if (pinnedToBottomRef.current) {
+			} else if (pinnedToBottom) {
 				messagesContainer.scrollTop = messagesContainer.scrollHeight;
 			}
 		});
@@ -175,62 +191,78 @@ export function useChatAutoScroll(
 		observer.observe(messagesContainer);
 
 		return () => observer.disconnect();
-	}, [ref, hasMessages, scrollToAnchor]);
+	});
 
-	const latestMessage = messages.at(-1);
-	const latestMessagePublicId = latestMessage?.publicId;
-	const latestMessageId = latestMessage?.id;
-	const latestMessageIsOwn =
-		user !== undefined && latestMessage?.authorUserId === user.id;
+	const latestMessagePublicId = createMemo(() => messages().at(-1)?.publicId);
+	const latestMessageId = createMemo(() => messages().at(-1)?.id);
+	const latestMessageIsOwn = createMemo(() => {
+		const currentUser = user();
+		return (
+			currentUser !== undefined &&
+			messages().at(-1)?.authorUserId === currentUser.id
+		);
+	});
 
-	React.useEffect(() => {
-		if (!latestMessagePublicId) return;
+	createEffect(
+		() => ({
+			publicId: latestMessagePublicId(),
+			id: latestMessageId(),
+			isOwn: latestMessageIsOwn(),
+		}),
+		({ publicId, id, isOwn }) => {
+			if (!publicId) return;
 
-		const messagesContainer = ref.current;
-		const everyMessageFits =
-			messagesContainer !== null &&
-			messagesContainer.scrollHeight <= messagesContainer.clientHeight;
+			const messagesContainer = ref();
+			const everyMessageFits =
+				messagesContainer !== undefined &&
+				messagesContainer.scrollHeight <= messagesContainer.clientHeight;
 
-		if (latestMessageIsOwn || pinnedToBottomRef.current || everyMessageFits) {
-			scrollToBottom();
-		} else if (latestMessageId !== undefined) {
-			setFirstUnseenMessageId((previous) => previous ?? latestMessageId);
-		}
-	}, [
-		ref,
-		latestMessagePublicId,
-		latestMessageId,
-		latestMessageIsOwn,
-		scrollToBottom,
-	]);
-
-	const firstUnreadAnchor = React.useCallback(
-		() => firstUnreadOffsetRef.current(),
-		[firstUnreadOffsetRef],
-	);
-	React.useEffect(() => {
-		if (firstUnreadMessageId === null) {
-			if (anchorOffsetRef.current === firstUnreadAnchor) {
-				anchorOffsetRef.current = null;
+			if (isOwn || pinnedToBottom || everyMessageFits) {
+				scrollToBottom();
+			} else if (id !== undefined) {
+				setFirstUnseenMessageId((previous) => previous ?? id);
 			}
-			return;
-		}
-
-		anchorOffsetRef.current = firstUnreadAnchor;
-		scrollToAnchor();
-	}, [firstUnreadMessageId, firstUnreadAnchor, scrollToAnchor]);
-
-	const scrollToOffset = React.useCallback(
-		(getOffset: () => number | null) => {
-			anchorOffsetRef.current = getOffset;
-			scrollToAnchor();
 		},
-		[scrollToAnchor],
 	);
+
+	const firstUnreadMessageId = createMemo(
+		() => options.firstUnreadMessageId?.() ?? null,
+	);
+	const firstUnreadAnchor = () => options.firstUnreadOffset?.() ?? null;
+	// the offset is read here, not in the effect, but only a new unread message moves the view
+	let anchoredUnreadMessageId: number | null = null;
+	createEffect(
+		() => {
+			const messageId = firstUnreadMessageId();
+			return {
+				messageId,
+				offset: messageId === null ? null : firstUnreadAnchor(),
+			};
+		},
+		({ messageId, offset }) => {
+			if (messageId === anchoredUnreadMessageId) return;
+			anchoredUnreadMessageId = messageId;
+
+			if (messageId === null) {
+				if (anchorOffset === firstUnreadAnchor) {
+					anchorOffset = null;
+				}
+				return;
+			}
+
+			anchorOffset = firstUnreadAnchor;
+			scrollToAnchorAt(offset);
+		},
+	);
+
+	const scrollToOffset = (getOffset: () => number | null) => {
+		anchorOffset = getOffset;
+		scrollToAnchor();
+	};
 
 	/** Keeps the row starting at `rowStart()` where it is on screen while the rows above it change height. */
 	const holdRowInView = (rowStart: () => number | null) => {
-		const messagesContainer = ref.current;
+		const messagesContainer = ref();
 		const startNow = rowStart();
 		if (!messagesContainer || startNow === null) return;
 
@@ -251,38 +283,66 @@ export function useChatAutoScroll(
 }
 
 /**
- * Subscribes the page to a server event topic (a pure fan-out channel: no metadata, participants
- * or history) so `revalidate` broadcasts to it revalidate loaders. `connected=false` opts out,
- * e.g. once a tournament is finalized.
+ * Has broadcast revalidations refresh the queries of these keys (`queries.x.key`) while the calling component is
+ * mounted. They are also refetched when the event stream reconnects, and when a back/forward navigation comes back to them (the router
+ * serves those from its cache at any age), as broadcasts sent meanwhile are lost. The broadcasts still have to reach
+ * the page: through a topic (`useEventsTopic`) or its chat room.
  */
-export function useTopicRevalidation(topic: string, connected = true) {
-	useLiveRevalidation(connected);
-	useEventsTopic(topic, connected);
-}
+export function useLiveQueries(keys: string[]) {
+	const navigationType = useNavigationType();
 
-export function useLiveRevalidation(enabled = true) {
-	const user = useUser();
-	const { revalidate } = useRevalidator();
+	onSettled(() => {
+		const { missedKeys, release } = trackLiveQueryKeys(keys);
+		if (navigationType() === "POP" && missedKeys.length > 0) {
+			revalidate(missedKeys);
+		}
 
-	useEventStreamCatchUp({
-		// a logged out visitor has no event stream to miss broadcasts from in the first
-		// place, and revalidating for them would only add load
-		enabled: enabled && user !== undefined,
-		// the catch-up itself is already jittered, so it does not go through the
-		// broadcast scheduler on top of that
-		onCatchUp: () => revalidateWithScope(revalidate, undefined),
+		return release;
 	});
 }
 
-/** Handles SSE `revalidate` events: schedules a loader revalidation, skipping broadcasts this tab caused (its submission already reran the loaders). The user's other tabs and devices do revalidate. */
-export function useServerRevalidationEvents(userId: number) {
-	const { revalidate } = useRevalidator();
+/**
+ * Reads a query kept live. A refetch holds nothing on the page back, the data staying as it was until the answer
+ * lands, while a navigation changing the `args` waits for theirs.
+ *
+ * @example
+ * const scrim = createLiveData(queries.scrimMatch, () => [props.params.id]);
+ */
+export function createLiveData<TArgs extends unknown[], TData>(
+	load: (...args: TArgs) => Promise<TData>,
+	// left out only for a query without any
+	...[args]: [] extends TArgs ? [args?: Accessor<TArgs>] : [Accessor<TArgs>]
+): Accessor<TData> {
+	const currentArgs = createMemo(() => args?.() ?? ([] as unknown[] as TArgs), {
+		equals: R.isDeepEqual,
+	});
+	const current = createMemo(() => {
+		const loadedArgs = currentArgs();
+
+		return createDeferred(() => load(...loadedArgs));
+	});
+
+	return () => current()();
+}
+
+/**
+ * Keeps the live queries fresh, once for the whole app. Handles SSE `revalidate` events by scheduling a revalidation,
+ * skipping broadcasts this tab caused (its mutation already refreshed them; the user's other tabs and devices do
+ * revalidate), and refetches when some may have been missed, e.g. after the event stream reconnects.
+ */
+export function useServerRevalidationEvents(userId: Accessor<number>) {
+	useEventStreamCatchUp({
+		enabled: () => true,
+		// the catch-up itself is already jittered, so it does not go through the
+		// broadcast scheduler on top of that
+		onCatchUp: () => revalidateWithScope(revalidateLiveQueries, undefined),
+	});
 
 	useServerEventListener((event) => {
 		if (event.kind !== "revalidate") return;
 
 		if (
-			event.authorUserId === userId &&
+			event.authorUserId === userId() &&
 			event.authorSessionId === getSessionId()
 		) {
 			return;
@@ -290,58 +350,74 @@ export function useServerRevalidationEvents(userId: number) {
 
 		// jittered so a broadcast fanning out to a whole room does not make
 		// every subscribed client refetch in the same instant
-		scheduleBroadcastRevalidation(revalidate, event.scope);
+		scheduleBroadcastRevalidation(revalidateLiveQueries, event.scope);
 	});
 }
 
-/** Whether the user is paying attention to this tab right now, `false` on the server. */
-export function useIsAttending() {
-	return React.useSyncExternalStore(
+export function useHoldRevalidationsDuringSubmissions() {
+	const isSubmitting = createMemo(() => pendingMutations() > 0);
+
+	createEffect(isSubmitting, (submitting) => {
+		if (!submitting) return;
+
+		return holdRevalidations();
+	});
+}
+
+export function useIsAttending(): Accessor<boolean> {
+	return useExternalStore(
 		Attention.tracker.subscribe,
 		Attention.tracker.isAttending,
 		() => false,
 	);
 }
 
-/** Holds broadcast revalidations while any form submission is in flight, also covering those not going through `holdRevalidationsDuring` (e.g. a plain `<fetcher.Form>`). */
-export function useHoldRevalidationsDuringSubmissions() {
-	const navigation = useNavigation();
-	const fetchers = useFetchers();
-
-	const isSubmitting =
-		isMutationMethod(navigation.formMethod) ||
-		fetchers.some((fetcher) => isMutationMethod(fetcher.formMethod));
-
-	React.useEffect(() => {
-		if (!isSubmitting) return;
-
-		return holdRevalidations();
-	}, [isSubmitting]);
-}
-
-function isMutationMethod(formMethod: string | undefined) {
-	return formMethod !== undefined && formMethod.toUpperCase() !== "GET";
-}
-
 /**
- * The custom stickers and emotes the logged in user can send, `null` until `load` fetched them. One fetch
- * shared by every chat of the page, refreshed after actions like a loader (an upload in the settings).
+ * The custom stickers and emotes the logged in user can send, `null` until `load` first fetched them. Shared by
+ * every chat of the page, dropped once none of them is mounted. Calling `load` again refreshes them, the old
+ * ones staying until the answer. `stickers` and `emotes` are accessors.
  */
 export function useOwnCustomImages() {
-	const fetcher = useFetcher<{
-		stickers: CustomChatImage[];
-		emotes: CustomChatImage[];
-	}>({
-		key: "chat-own-custom-images",
+	const user = useUser();
+	onSettled(() => {
+		ownCustomImagesUsers++;
+
+		return () => {
+			ownCustomImagesUsers--;
+			if (ownCustomImagesUsers === 0) {
+				setOwnCustomImages(null);
+			}
+		};
 	});
 
-	return {
-		stickers: fetcher.data?.stickers ?? null,
-		emotes: fetcher.data?.emotes ?? null,
-		load: () => {
-			if (fetcher.data || fetcher.state !== "idle") return;
+	const images = () => {
+		const loaded = ownCustomImages();
+		return loaded && loaded.userId === user()?.id ? loaded.images : null;
+	};
 
-			fetcher.load(CHAT_CUSTOM_IMAGES_API_URL);
+	return {
+		stickers: () => images()?.stickers ?? null,
+		emotes: () => images()?.emotes ?? null,
+		load: () => {
+			const userId = user()?.id;
+			if (!userId) return;
+
+			void chatQueries.ownCustomChatImages().then(
+				(loaded) => {
+					if (ownCustomImagesUsers === 0) return;
+
+					setOwnCustomImages({ userId, images: loaded });
+				},
+				(error) => {
+					logger.warn("Loading own custom chat images failed", error);
+				},
+			);
 		},
 	};
+}
+
+/** Revalidates the queries of {@link useLiveQueries} a change of `scope` may have touched. */
+function revalidateLiveQueries(scope: RevalidateScope | undefined) {
+	const keys = liveQueryKeys().filter((key) => mayHaveChanged(key, scope));
+	if (keys.length > 0) revalidate(keys);
 }

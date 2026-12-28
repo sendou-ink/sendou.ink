@@ -1,10 +1,9 @@
-import { RouterContextProvider } from "react-router";
+import type { StartRequestEvent } from "@solidjs/vite-plugin";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as ApiTokenFactory from "~/db/seed/factories/ApiTokenFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import type { ApiTokenType } from "~/features/api/api-types";
 import * as Bans from "~/features/ban/core/Bans.server";
-import { invariant } from "~/utils/invariant";
 import { apiAuthMiddleware } from "./api-auth-middleware.server";
 import { refreshApiTokensCache } from "./api-public-utils.server";
 
@@ -23,19 +22,9 @@ const callMiddleware = async (
 		headers: { Authorization: `Bearer ${token}` },
 	});
 
-	const response = await apiAuthMiddleware(
-		{
-			request,
-			url: new URL(request.url),
-			params: {},
-			pattern: "/api/*",
-			context: new RouterContextProvider(),
-		},
-		async () => new Response(NEXT_RESPONSE_BODY),
-	);
-	invariant(response, "apiAuthMiddleware returned no response");
-
-	return response;
+	return apiAuthMiddleware({ request } as StartRequestEvent, async () => {
+		return new Response(NEXT_RESPONSE_BODY);
+	});
 };
 
 const tokenOf = async (userId: number, type: ApiTokenType = "write") => {

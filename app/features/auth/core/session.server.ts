@@ -1,5 +1,8 @@
-import { createCookieSessionStorage, type SessionStorage } from "react-router";
 import { ServerConfig } from "~/config.server";
+import {
+	createCookieSessionStorage,
+	type SessionStorage,
+} from "~/utils/cookies.server";
 import { IS_E2E_TEST_RUN } from "~/utils/e2e";
 
 export const SESSION_KEY = "user";
@@ -78,15 +81,12 @@ export function createAuthSession({
 		!hasCookie(cookieHeader, cookieName);
 
 	const storage: SessionStorage = {
-		getSession: async (cookieHeader, options) => {
+		getSession: async (cookieHeader) => {
 			if (!legacyStorage || !readsLegacyCookie(cookieHeader)) {
-				return hostOnlyStorage.getSession(cookieHeader, options);
+				return hostOnlyStorage.getSession(cookieHeader);
 			}
 
-			const legacySession = await legacyStorage.getSession(
-				cookieHeader,
-				options,
-			);
+			const legacySession = await legacyStorage.getSession(cookieHeader);
 			const session = await hostOnlyStorage.getSession();
 			for (const [key, value] of Object.entries(legacySession.data)) {
 				session.set(key, value);

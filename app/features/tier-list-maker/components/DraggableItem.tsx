@@ -1,19 +1,13 @@
+import { onSettled } from "solid-js";
 import {
-	type AnimateLayoutChanges,
-	defaultAnimateLayoutChanges,
-	useSortable,
-} from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
+	sortableAttributes,
+	transformToString,
+} from "~/components/DragAndDrop";
 import * as DragIds from "../core/DragIds";
+import { useTierListDnd } from "../tier-list-maker-dnd";
 import type { TierListItem } from "../tier-list-maker-schemas";
 import styles from "./DraggableItem.module.css";
 import { TierListItemImage } from "./TierListItemImage";
-
-/** An item entering or leaving the list mid-drag makes the others snap, otherwise the one it displaced slides over its placeholder. */
-const animateLayoutChanges: AnimateLayoutChanges = (args) =>
-	args.isSorting && args.previousItems !== args.items
-		? false
-		: defaultAnimateLayoutChanges(args);
 
 interface DraggableItemProps {
 	item: TierListItem;
@@ -21,37 +15,39 @@ interface DraggableItemProps {
 	isInPool?: boolean;
 }
 
-export function DraggableItem({ item, isInPool = false }: DraggableItemProps) {
-	const uniqueId = DragIds.itemId(item);
+export function DraggableItem(props: DraggableItemProps) {
+	const dnd = useTierListDnd();
+	const uniqueId = () => DragIds.itemId(props.item);
+	const isDragging = () => dnd.activeId() === uniqueId();
+	let node!: HTMLDivElement;
 
-	const {
-		attributes,
-		listeners,
-		setNodeRef,
-		transform,
-		transition,
-		isDragging,
-	} = useSortable({
-		id: uniqueId,
-		animateLayoutChanges,
-		disabled: { droppable: isInPool },
-	});
-
-	const style = {
-		transform: CSS.Translate.toString(transform),
-		transition,
-		opacity: isDragging ? 0.3 : 1,
-	};
+	onSettled(() =>
+		dnd.registerSortable(uniqueId(), node, {
+			isDroppable: !(props.isInPool ?? false),
+		}),
+	);
 
 	return (
-		<div ref={setNodeRef} className={styles.item} style={style}>
+		<div
+			ref={node}
+			class={styles.item}
+			style={{
+				transform: transformToString(dnd.transformOf(uniqueId()), {
+					scale: false,
+				}),
+				transition: dnd.transitionOf(uniqueId(), { isInPool: props.isInPool }),
+				opacity: isDragging() ? "0.3" : "1",
+			}}
+		>
+			{/* biome-ignore lint/a11y/noStaticElementInteractions: role comes from sortableAttributes */}
 			<div
-				data-item-id={uniqueId}
-				className={styles.hitArea}
-				{...listeners}
-				{...attributes}
+				data-item-id={uniqueId()}
+				class={styles.hitArea}
+				onPointerDown={(event) => dnd.startPointerDrag(event, uniqueId(), node)}
+				onKeyDown={(event) => dnd.handleKeyDown(event, uniqueId())}
+				{...sortableAttributes(dnd.describedById, isDragging)}
 			>
-				<TierListItemImage item={item} />
+				<TierListItemImage item={props.item} />
 			</div>
 		</div>
 	);

@@ -1,16 +1,21 @@
 {
-	"include": ["**/*.ts", "**/*.tsx", ".react-router/types/**/*"],
-	"exclude": ["docs/**/*"],
+	"include": [
+		"**/*.ts",
+		"**/*.tsx",
+		"node_modules/@solidjs/vite-plugin/virtual-modules.d.ts"
+	],
+	"exclude": ["docs/**/*", "dist/**/*"],
 	"compilerOptions": {
-		"types": ["node", "vite/client"],
-		"rootDirs": [".", "./.react-router/types"],
+		"types": ["vite/client", "node"],
 		"paths": {
 			"~/*": ["./app/*"]
 		},
 		"target": "ES2024",
-		"lib": ["DOM", "ES2024"],
+		"lib": ["DOM", "DOM.Iterable", "ES2024"],
 		"module": "preserve",
-		"jsx": "react-jsx",
+		"moduleResolution": "bundler",
+		"jsx": "preserve",
+		"jsxImportSource": "@solidjs/web",
 		"noEmit": true,
 		"allowImportingTsExtensions": true,
 		"verbatimModuleSyntax": true,
@@ -20,6 +25,7 @@
 		"noImplicitReturns": true,
 		"noImplicitOverride": true,
 		"noFallthroughCasesInSwitch": true,
+		"strict": true,
 		"skipLibCheck": true
 	}
 }

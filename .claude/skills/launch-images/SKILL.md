@@ -66,7 +66,7 @@ node .claude/skills/launch-images/scripts/build.mjs <scratchpad>/config.json
 Top level:
 
 - `slug`: output file prefix. `out`: output folder relative to the repo root, use `scripts/output/<slug>-launch` (gitignored)
-- `page`: the OG page / nav icon name. Colors come from its `PAGE_COLORS` entry in `app/features/admin/routes/og-images.tsx` (`accent` = ring, icon and picture shadows, `second` = NEW pill, timeline line, nodes and highlight). Override with `"colors": { "accent": "pink", "second": "cyan" }`; `navItem` overrides the icon
+- `page`: the OG page / nav icon name. Colors come from its `PAGE_COLORS` entry in `app/features/admin/routes/admin_.og-images.dev.tsx` (`accent` = ring, icon and picture shadows, `second` = NEW pill, timeline line, nodes and highlight). Override with `"colors": { "accent": "pink", "second": "cyan" }`; `navItem` overrides the icon
 - `images[]`: one entry per image, `template` plus that template's fields; `name` overrides the file name suffix (default: the template name), files are `<slug>-<name>.png`
 
 `changelog-card` fields: `kicker` (default `NEW`), `title`, `headline`, `bullets`, `compact` (smaller icon and text, for 10+ bullets: the map planner launch fit 13).

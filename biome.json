@@ -11,11 +11,11 @@
 			"!translation-usage.json",
 			"!app/db/seed/data/placements.json",
 			"!build/**/*",
+			"!dist/**/*",
 			"!app/features/scanner/tests/fixtures",
 			"!app/features/scanner/tests/tapes",
 			"!test-results/**/*",
 			"!playwright-report/**/*",
-			"!.react-router/**/*",
 			"!**/*.svg"
 		]
 	},
@@ -231,22 +231,18 @@
 	},
 	"overrides": [
 		{
-			"includes": ["app/components/Markdown.tsx"],
+			"includes": ["app/**/*.tsx", "app/**/*.ts"],
 			"linter": {
 				"rules": {
-					"style": {
-						"noRestrictedImports": "off"
+					"suspicious": {
+						"noUnknownAttribute": "off",
+						"noUnassignedVariables": "off"
 					}
 				}
 			}
 		},
 		{
-			"includes": [
-				"app/features/*/routes/**",
-				"app/modules/*/routes/**",
-				"app/features/*/loaders/**",
-				"app/features/*/actions/**"
-			],
+			"includes": ["app/features/*/routes/**", "app/modules/*/routes/**"],
 			"linter": {
 				"rules": {
 					"style": {
@@ -308,9 +304,10 @@
 			"includes": [
 				"app/features/*/routes/**",
 				"app/modules/*/routes/**",
-				"app/root.tsx",
-				"app/routes.ts",
-				"app/entry.server.tsx",
+				"app/App.tsx",
+				"app/Document.tsx",
+				"app/middleware.server.ts",
+				"app/server-render-setup.server.tsx",
 				"*.config.ts",
 				"docs/site/astro.config.ts",
 				"knip.ts",
@@ -340,10 +337,6 @@
 		{
 			"includes": ["app/**", "!app/modules/search-params/**"],
 			"plugins": ["./biome-plugins/no-raw-search-params.grit"]
-		},
-		{
-			"includes": ["app/**", "!app/hooks/useActionSubmit.ts"],
-			"plugins": ["./biome-plugins/no-raw-action-forms.grit"]
 		},
 		{
 			"includes": ["**/*.test.ts", "**/*.test.tsx"],
@@ -416,7 +409,12 @@
 			"plugins": ["./biome-plugins/no-raw-date-formatting.grit"]
 		},
 		{
-			"includes": ["app/**/*.server.ts", "app/routines/**", "!**/*.test.ts"],
+			"includes": [
+				"app/**/*.server.ts",
+				"app/features/*/api/**",
+				"app/routines/**",
+				"!**/*.test.ts"
+			],
 			"plugins": [
 				"./biome-plugins/no-fetch-without-timeout.grit",
 				"./biome-plugins/no-raw-like.grit"
@@ -426,7 +424,6 @@
 			"includes": ["app/**"],
 			"plugins": [
 				"./biome-plugins/no-stringified-errors-in-logs.grit",
-				"./biome-plugins/no-dnd-scale-transform.grit",
 				"./biome-plugins/no-localized-slugs.grit",
 				"./biome-plugins/no-array-truthiness.grit"
 			]
@@ -436,12 +433,8 @@
 			"plugins": ["./biome-plugins/no-unasserted-locator-state.grit"]
 		},
 		{
-			"includes": [
-				"app/**",
-				"!app/form/parse.server.ts",
-				"!app/form/define-action.server.ts"
-			],
-			"plugins": ["./biome-plugins/no-raw-actions.grit"]
+			"includes": ["app/**", "!app/form/parse.server.ts"],
+			"plugins": ["./biome-plugins/no-raw-handlers.grit"]
 		}
 	]
 }

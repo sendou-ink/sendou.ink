@@ -1,14 +1,12 @@
-import clsx from "clsx";
 /**
  * Clip history: the best clips across sessions, sorted by score, playable
  * in place, each downloadable and deletable. The lowest-scoring one is
  * replaced when the history is full — download anything worth keeping.
  */
-import { Download, Play, Scissors, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
-import { Link } from "react-router";
+import { type Accessor, createEffect, createSignal, For, Show } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { FormWithConfirm } from "~/components/FormWithConfirm";
+import { Download, Play, Scissors, Trash2 } from "~/components/icons/lucide";
 import { downloadBlob } from "~/utils/download";
 import { formatDuration } from "~/utils/duration";
 import { SCANNER_PAGE } from "~/utils/urls";
@@ -31,20 +29,20 @@ import { SessionHeader } from "./SessionHeader";
 
 export function ClipsView() {
 	const clips = useClips();
-	const history = clips.filter((clip) => clip.bucket === "history");
-	const usage = useStorageUsage(clips.length);
-	const [trimming, setTrimming] = useState<ScannerClip | null>(null);
+	const history = () => clips().filter((clip) => clip.bucket === "history");
+	const usage = useStorageUsage(() => clips().length);
+	const [trimming, setTrimming] = createSignal<ScannerClip | null>(null);
 
 	return (
-		<div className={styles.view}>
+		<div class={styles.view}>
 			<SessionHeader
 				actions={
-					history.length > 0 ? (
+					history().length > 0 ? (
 						<FormWithConfirm
 							dialogHeading={
-								history.length === 1
+								history().length === 1
 									? "Delete the only clip?"
-									: `Delete all ${history.length} clips?`
+									: `Delete all ${history().length} clips?`
 							}
 							description="Download anything you want to keep first."
 							submitButtonText="Delete all"
@@ -63,127 +61,125 @@ export function ClipsView() {
 					) : null
 				}
 			>
-				<div className={styles.title}>
+				<div class={styles.title}>
 					Clip history{" "}
-					<span className={styles.count}>
-						{history.length} / {MAX_HISTORY_CLIPS}
+					<span class={styles.count}>
+						{history().length} / {MAX_HISTORY_CLIPS}
 					</span>
 				</div>
-				<p className={styles.note}>
+				<p class={styles.note}>
 					The lowest-scoring clip is replaced when full. Download anything to
 					keep it.
 				</p>
 			</SessionHeader>
-			{history.length === 0 ? (
-				<p className={styles.note}>
+			{history().length === 0 ? (
+				<p class={styles.note}>
 					No clips yet — a streak of splats while the scanner runs makes one
 					(how many is in Settings).
 				</p>
 			) : (
-				<div className={styles.grid}>
-					{history.map((clip) => (
-						<ClipCard key={clip.id} clip={clip} onTrim={setTrimming} />
-					))}
+				<div class={styles.grid}>
+					<For each={history()} keyed={(clip) => clip.id}>
+						{(clip) => <ClipCard clip={clip()} onTrim={setTrimming} />}
+					</For>
 				</div>
 			)}
-			{usage !== null ? (
-				<p className={styles.storage}>~{formatBytes(usage)} used</p>
+			{usage() !== null ? (
+				<p class={styles.storage}>~{formatBytes(usage()!)} used</p>
 			) : null}
-			{trimming ? (
-				<ClipDialog
-					clip={trimming}
-					clips={history}
-					onPlay={setTrimming}
-					onClose={() => setTrimming(null)}
-					startTrimming
-				/>
-			) : null}
+			<Show when={trimming()}>
+				{(clip) => (
+					<ClipDialog
+						clip={clip()}
+						clips={history()}
+						onPlay={setTrimming}
+						onClose={() => setTrimming(null)}
+						startTrimming
+					/>
+				)}
+			</Show>
 		</div>
 	);
 }
 
-function ClipCard({
-	clip,
-	onTrim,
-}: {
+function ClipCard(props: {
 	clip: ScannerClip;
 	onTrim: (clip: ScannerClip) => void;
 }) {
-	const [url, setUrl] = useState<string | null>(null);
+	const [url, setUrl] = createSignal<string | null>(null);
 	const formatDate = useEventDateTimeFormatter();
-	const where = [modeLabel(clip.mode), stageLabel(clip.stage)]
-		.filter(Boolean)
-		.join(" · ");
+	const where = () =>
+		[modeLabel(props.clip.mode), stageLabel(props.clip.stage)]
+			.filter(Boolean)
+			.join(" · ");
 
 	// the blob is read only once the card is played; the URL is released with the card
-	useEffect(
-		() => () => {
-			if (url) URL.revokeObjectURL(url);
-		},
-		[url],
-	);
+	createEffect(url, (current) => () => {
+		if (current) URL.revokeObjectURL(current);
+	});
 
 	const play = async () => {
-		const blob = await loadClipBlob(clip.id);
+		const blob = await loadClipBlob(props.clip.id);
 		if (blob) setUrl(URL.createObjectURL(blob));
 	};
 
 	const download = async () => {
-		const blob = await loadClipBlob(clip.id);
-		if (blob) downloadBlob(clipFileName(clip), blob);
+		const blob = await loadClipBlob(props.clip.id);
+		if (blob) downloadBlob(clipFileName(props.clip), blob);
 	};
 
-	const sourceHref =
-		clip.source.kind === "live"
+	const sourceHref = () => {
+		const source = props.clip.source;
+		return source.kind === "live"
 			? scannerSearchParams.href(SCANNER_PAGE, {
 					view: "session",
-					id: clip.source.sessionKey,
+					id: source.sessionKey,
 				})
 			: scannerSearchParams.href(SCANNER_PAGE, {
 					view: "vod",
-					name: clip.source.name,
+					name: source.name,
 				});
+	};
 
 	return (
-		<div className={styles.card}>
-			{url ? (
-				<ClipVideo className={styles.video} src={url} />
-			) : (
-				<button
-					type="button"
-					className={styles.thumb}
-					style={
-						clip.thumbnail
-							? { backgroundImage: `url(${clip.thumbnail})` }
-							: undefined
-					}
-					onClick={() => void play()}
-					aria-label="Play clip"
-				>
-					<span className={styles.playBadge}>
-						<Play size={18} aria-hidden />
-					</span>
-				</button>
-			)}
-			<div className={styles.cardBody}>
-				<div className={styles.cardTitle}>
-					{clipTitle(clip)}
-					{where ? ` · ${where}` : null}
-				</div>
-				<div className={styles.cardMeta}>
-					<Link
-						to={sourceHref}
-						className={clsx(styles.sourceLink, "truncate")}
-						defaultShouldRevalidate={false}
+		<div class={styles.card}>
+			<Show
+				when={url()}
+				fallback={
+					<button
+						type="button"
+						class={styles.thumb}
+						style={
+							props.clip.thumbnail
+								? { "background-image": `url(${props.clip.thumbnail})` }
+								: undefined
+						}
+						onClick={() => void play()}
+						aria-label="Play clip"
 					>
-						{clip.source.kind === "vod"
-							? `${clip.source.name} · VoD`
-							: `${formatDate(clip.createdAt)} · Live`}
-					</Link>
-					<span className={styles.cardActions}>
-						<span className={styles.length}>
-							{formatDuration(clip.end - clip.start)}
-							{clip.hasAudio ? null : " · no audio"}
+						<span class={styles.playBadge}>
+							<Play size={18} aria-hidden="true" />
+						</span>
+					</button>
+				}
+			>
+				{(src) => <ClipVideo class={styles.video} src={src()} />}
+			</Show>
+			<div class={styles.cardBody}>
+				<div class={styles.cardTitle}>
+					{clipTitle(props.clip)}
+					{where() ? ` · ${where()}` : null}
+				</div>
+				<div class={styles.cardMeta}>
+					<a href={sourceHref()} class={[styles.sourceLink, "truncate"]}>
+						{props.clip.source.kind === "vod"
+							? `${props.clip.source.name} · VoD`
+							: `${formatDate(props.clip.createdAt)} · Live`}
+					</a>
+					<span class={styles.cardActions}>
+						<span class={styles.length}>
+							{formatDuration(props.clip.end - props.clip.start)}
+							{props.clip.hasAudio ? null : " · no audio"}
 						</span>
 						<SendouButton
 							variant="minimal"
@@ -199,12 +195,12 @@ function ClipCard({
 							shape="circle"
 							icon={<Scissors />}
 							aria-label="Trim and download clip"
-							onClick={() => onTrim(clip)}
+							onClick={() => props.onTrim(props.clip)}
 						/>
 						<FormWithConfirm
 							dialogHeading="Delete this clip?"
 							onConfirm={() => {
-								void deleteClip(clip.id).then(() => refreshClips());
+								void deleteClip(props.clip.id).then(() => refreshClips());
 							}}
 						>
 							<SendouButton
@@ -223,9 +219,9 @@ function ClipCard({
 }
 
 /** Bytes the origin uses, re-read when the clip count changes. */
-function useStorageUsage(clipCount: number): number | null {
-	const [usage, setUsage] = useState<number | null>(null);
-	useEffect(() => {
+function useStorageUsage(clipCount: Accessor<number>): Accessor<number | null> {
+	const [usage, setUsage] = createSignal<number | null>(null);
+	createEffect(clipCount, () => {
 		let stale = false;
 		void storageUsage().then((next) => {
 			if (!stale) setUsage(next);
@@ -233,7 +229,7 @@ function useStorageUsage(clipCount: number): number | null {
 		return () => {
 			stale = true;
 		};
-	}, [clipCount]);
+	});
 	return usage;
 }
 

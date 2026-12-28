@@ -47,7 +47,6 @@ interface Client {
 	role: BroadcastStreamRole;
 	/** Gets a serialized {@link BroadcastStreamMessage}. */
 	send: (message: string) => void;
-	/** Ends the client's connection. */
 	close: () => void;
 	/** Id of the user's OBS URL it connected through (or a scanner follows), `null` for a producer's own connection. */
 	programId: number | null;
@@ -271,7 +270,6 @@ export function reconnectProgram({
 	}
 }
 
-/** Tells the overlays connected through a user's OBS URL how it mutes the capture card now. */
 export function sendObsAudio({
 	programId,
 	obsAudio,
@@ -623,7 +621,6 @@ function retire(hub: Hub) {
 	}
 }
 
-/** Tells the clip senders who they can send clips to. */
 function publishPeers(hub: Hub) {
 	const peers: BroadcastPeer[] = [];
 	for (const client of hub.clients) {

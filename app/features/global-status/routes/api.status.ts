@@ -6,7 +6,7 @@ import { resolveGlobalStatus } from "../core/global-status.server";
  * whenever an event announces that the user's status changed, instead of being
  * polled with the rest of the app shell data.
  */
-export const loader = async () => {
+export const GET = async () => {
 	const user = requireUser();
 
 	return {

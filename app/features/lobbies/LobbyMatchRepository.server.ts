@@ -318,7 +318,6 @@ export function confirmDisputedSet(args: ShownSetArgs) {
 	return confirmShownResult(args, (set) => LobbySet.status(set) === "DISPUTED");
 }
 
-/** Marks the decided result disputed by the actor's side. */
 export function disputeSet({
 	setId,
 	shown,

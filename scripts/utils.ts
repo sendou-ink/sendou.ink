@@ -107,7 +107,6 @@ export function translationJsonFolderName(langCode: string) {
 	return langCode.slice(2);
 }
 
-/** Latest-version directory holding the per-weapon `GameParameterTable` dumps. */
 export function weaponParamsDir() {
 	return path.join(PARAMETER_DIR, "latest", "weapon");
 }

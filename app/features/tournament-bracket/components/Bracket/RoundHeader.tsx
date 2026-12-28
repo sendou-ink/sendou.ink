@@ -1,5 +1,5 @@
-import clsx from "clsx";
 import { differenceInMinutes } from "date-fns";
+import { type Accessor, createMemo } from "solid-js";
 import { LocaleTime } from "~/components/LocaleTime";
 import type { TournamentRoundMaps } from "~/db/tables-json";
 import { useTournament } from "~/features/tournament/tournament-context";
@@ -11,16 +11,7 @@ import * as Deadline from "../../core/Deadline";
 import type { TournamentData } from "../../core/Tournament.server";
 import styles from "./RoundHeader.module.css";
 
-export function RoundHeader({
-	roundId,
-	bracketIdx,
-	name,
-	bestOf,
-	showInfos,
-	maps,
-	roundStartedAt = null,
-	matches = [],
-}: {
+export function RoundHeader(props: {
 	roundId: number;
 	bracketIdx: number;
 	name: string;
@@ -31,55 +22,57 @@ export function RoundHeader({
 	matches?: Array<Unpacked<TournamentData["data"]["match"]>>;
 }) {
 	const tournament = useTournament();
-	const leagueRoundStartDate = useLeagueRoundStartDate(bracketIdx, roundId);
+	const leagueRoundStartDate = useLeagueRoundStartDate(
+		() => props.bracketIdx,
+		() => props.roundId,
+	);
 
-	const countPrefix = maps?.type === "PLAY_ALL" ? "Play all " : "Bo";
+	const matches = () => props.matches ?? [];
+	const countPrefix = () =>
+		props.maps?.type === "PLAY_ALL" ? "Play all " : "Bo";
 
-	const pickBanSuffix =
-		maps?.pickBan === "COUNTERPICK"
+	const pickBanSuffix = () =>
+		props.maps?.pickBan === "COUNTERPICK"
 			? " (C)"
-			: maps?.pickBan === "BAN_2"
+			: props.maps?.pickBan === "BAN_2"
 				? " (B)"
 				: "";
 
 	return (
-		<div className={styles.root}>
-			<div className={styles.elimRoundHeader}>{name}</div>
-			{showInfos && bestOf && !leagueRoundStartDate ? (
-				<div className={styles.elimRoundHeaderInfos}>
+		<div class={styles.root}>
+			<div class={styles.elimRoundHeader}>{props.name}</div>
+			{props.showInfos && props.bestOf && !leagueRoundStartDate() ? (
+				<div class={styles.elimRoundHeaderInfos}>
 					<div>
-						{countPrefix}
-						{bestOf}
-						{pickBanSuffix}
+						{countPrefix()}
+						{props.bestOf}
+						{pickBanSuffix()}
 					</div>
-					{roundStartedAt &&
-					matches &&
-					matches.length > 0 &&
-					!tournament.isLan ? (
+					{props.roundStartedAt &&
+					matches().length > 0 &&
+					!tournament().isLan ? (
 						<RoundTimer
-							startedAt={roundStartedAt}
-							bestOf={bestOf}
-							matches={matches}
+							startedAt={props.roundStartedAt}
+							bestOf={props.bestOf}
+							matches={matches()}
 						/>
 					) : null}
 				</div>
-			) : leagueRoundStartDate ? (
-				<LeagueRoundStartDate date={leagueRoundStartDate} />
+			) : leagueRoundStartDate() ? (
+				<LeagueRoundStartDate date={leagueRoundStartDate()!} />
 			) : (
-				<div className={clsx(styles.elimRoundHeaderInfos, "invisible")}>
-					Hidden
-				</div>
+				<div class={[styles.elimRoundHeaderInfos, "invisible"]}>Hidden</div>
 			)}
 		</div>
 	);
 }
 
-function LeagueRoundStartDate({ date }: { date: Date }) {
+function LeagueRoundStartDate(props: { date: Date }) {
 	return (
-		<div className={styles.elimRoundHeaderInfos}>
+		<div class={styles.elimRoundHeaderInfos}>
 			<div>
 				<LocaleTime
-					date={date}
+					date={props.date}
 					options={{
 						month: "numeric",
 						day: "numeric",
@@ -93,69 +86,74 @@ function LeagueRoundStartDate({ date }: { date: Date }) {
 	);
 }
 
-function RoundTimer({
-	startedAt,
-	bestOf,
-	matches,
-}: {
+function RoundTimer(props: {
 	startedAt: number;
 	bestOf: number;
 	matches: Array<Unpacked<TournamentData["data"]["match"]>>;
 }) {
-	const now = useAutoRerender("minute", {
-		alignTo: databaseTimestampToDate(startedAt),
-	});
+	const now = useAutoRerender("minute", () => ({
+		alignTo: databaseTimestampToDate(props.startedAt),
+	}));
 
-	const elapsedMinutes = differenceInMinutes(
-		now,
-		databaseTimestampToDate(startedAt),
-	);
+	const elapsedMinutes = () =>
+		differenceInMinutes(now(), databaseTimestampToDate(props.startedAt));
 
-	const matchStatuses = matches
-		.filter((match) => match.startedAt)
-		.map((match) => {
-			const matchElapsedMinutes = differenceInMinutes(
-				now,
-				databaseTimestampToDate(match.startedAt!),
-			);
-			const gamesCompleted =
-				(match.opponent1?.score ?? 0) + (match.opponent2?.score ?? 0);
+	const worstStatus = () => {
+		const matchStatuses = props.matches
+			.filter((match) => match.startedAt)
+			.map((match) => {
+				const matchElapsedMinutes = differenceInMinutes(
+					now(),
+					databaseTimestampToDate(match.startedAt!),
+				);
+				const gamesCompleted =
+					(match.opponent1?.score ?? 0) + (match.opponent2?.score ?? 0);
 
-			return Deadline.matchStatus({
-				elapsedMinutes: matchElapsedMinutes,
-				gamesCompleted,
-				maxGamesCount: bestOf,
+				return Deadline.matchStatus({
+					elapsedMinutes: matchElapsedMinutes,
+					gamesCompleted,
+					maxGamesCount: props.bestOf,
+				});
 			});
-		});
 
-	const worstStatus = matchStatuses.includes("error")
-		? "error"
-		: matchStatuses.includes("warning")
-			? "warning"
-			: "normal";
+		return matchStatuses.includes("error")
+			? "error"
+			: matchStatuses.includes("warning")
+				? "warning"
+				: "normal";
+	};
 
-	const displayText = elapsedMinutes >= 60 ? "1h+" : `${elapsedMinutes}m`;
+	const displayText = () =>
+		elapsedMinutes() >= 60 ? "1h+" : `${elapsedMinutes()}m`;
 
 	return (
 		<div
-			className={clsx(styles.roundTimer, {
-				[styles.roundTimerWarning]: worstStatus === "warning",
-				[styles.roundTimerError]: worstStatus === "error",
-			})}
+			class={[
+				styles.roundTimer,
+				{
+					[styles.roundTimerWarning]: worstStatus() === "warning",
+					[styles.roundTimerError]: worstStatus() === "error",
+				},
+			]}
 		>
-			{displayText}
+			{displayText()}
 		</div>
 	);
 }
 
-function useLeagueRoundStartDate(bracketIdx: number, roundId: number) {
+function useLeagueRoundStartDate(
+	bracketIdx: Accessor<number>,
+	roundId: Accessor<number>,
+) {
 	const tournament = useTournament();
 
-	if (!tournament.isLeague) return null;
+	return createMemo(() => {
+		if (!tournament().isLeague) return null;
 
-	return leagueRoundPlayableAt(
-		tournament,
-		tournament.bracketByIdx(bracketIdx) ?? undefined,
-		roundId,
-	);
+		return leagueRoundPlayableAt(
+			tournament(),
+			tournament().bracketByIdx(bracketIdx()) ?? undefined,
+			roundId(),
+		);
+	});
 }

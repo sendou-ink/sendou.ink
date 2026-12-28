@@ -1499,7 +1499,6 @@ function abDivisionsTournament() {
 	});
 }
 
-/** Plays every match of the bracket data, the lower team id always winning. */
 function mergeNamedStages(stagesByName: Record<string, BracketData>) {
 	const merged = mergeStages(...Object.values(stagesByName));
 	const names = Object.keys(stagesByName);

@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
-import { render } from "vitest-browser-react";
+import { render } from "~/utils/test-render";
 import { compressTrophyModel } from "../trophies-utils";
 import { Trophy, TrophyContextProvider } from "./Trophy";
 
@@ -13,7 +13,7 @@ vi.mock("picocad2-web", () => ({
 }));
 
 vi.mock("~/features/theme/core/provider", () => ({
-	useTheme: () => ({ userTheme: "auto", htmlThemeClass: "" }),
+	useTheme: () => ({ userTheme: () => "auto", htmlThemeClass: () => "" }),
 }));
 
 const MODEL = compressTrophyModel("{}");
@@ -22,12 +22,12 @@ const UNSUPPORTED_LABEL =
 
 describe("Trophy", () => {
 	test("shows a placeholder instead of crashing when the browser can't create a WebGL 2 context", async () => {
-		const screen = await render(
+		const screen = await render(() => (
 			<TrophyContextProvider>
 				<Trophy model={MODEL} tier={1} />
 				<Trophy model={MODEL} pill="1st" />
-			</TrophyContextProvider>,
-		);
+			</TrophyContextProvider>
+		));
 
 		await expect
 			.poll(() => screen.getByRole("img", { name: UNSUPPORTED_LABEL }).all())
@@ -40,13 +40,15 @@ describe("Trophy", () => {
 	});
 
 	test("spells out why under the placeholder with showUnsupportedText", async () => {
-		const screen = await render(<Trophy model={MODEL} showUnsupportedText />);
+		const screen = await render(() => (
+			<Trophy model={MODEL} showUnsupportedText />
+		));
 
 		await expect.element(screen.getByText(UNSUPPORTED_LABEL)).toBeVisible();
 	});
 
 	test("keeps the explanation in the tooltip only without showUnsupportedText", async () => {
-		const screen = await render(<Trophy model={MODEL} />);
+		const screen = await render(() => <Trophy model={MODEL} />);
 
 		await expect
 			.element(screen.getByRole("img", { name: UNSUPPORTED_LABEL }))
@@ -55,7 +57,7 @@ describe("Trophy", () => {
 	});
 
 	test("shows a placeholder outside a provider too", async () => {
-		const screen = await render(<Trophy model={MODEL} />);
+		const screen = await render(() => <Trophy model={MODEL} />);
 
 		await expect
 			.element(screen.getByRole("img", { name: UNSUPPORTED_LABEL }))

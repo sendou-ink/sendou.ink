@@ -1,5 +1,6 @@
-import * as React from "react";
+import type { JSX } from "@solidjs/web";
 import { isDeepEqual } from "remeda";
+import { createSignal, createUniqueId, For, onSettled } from "solid-js";
 import styles from "./TokenDocs.module.css";
 
 const ARROW_HEAD_SIZE = 8;
@@ -9,36 +10,29 @@ type AnchorSide = "right" | "top" | "bottom";
 export interface Note {
 	id: string;
 	tokens: string[];
-	text: React.ReactNode;
+	text: JSX.Element;
 	anchor?: AnchorSide;
 }
 
-export function DocSection({
-	title,
-	children,
-}: {
-	title: string;
-	children: React.ReactNode;
-}) {
+export function DocSection(props: { title: string; children: JSX.Element }) {
 	return (
-		<section className="stack md">
-			<h2 className={styles.sectionTitle}>{title}</h2>
-			{children}
+		<section class="stack md">
+			<h2 class={styles.sectionTitle}>{props.title}</h2>
+			{props.children}
 		</section>
 	);
 }
 
-/** A token's name, with a swatch of it when it is a color */
-export function TokenName({ token }: { token: string }) {
+export function TokenName(props: { token: string }) {
 	return (
-		<span className={styles.tokenName}>
-			{token.startsWith("--color-") ? (
+		<span class={styles.tokenName}>
+			{props.token.startsWith("--color-") ? (
 				<span
-					className={styles.swatch}
-					style={{ backgroundColor: `var(${token})` }}
+					class={styles.swatch}
+					style={{ "background-color": `var(${props.token})` }}
 				/>
 			) : null}
-			<code>{token}</code>
+			<code>{props.token}</code>
 		</span>
 	);
 }
@@ -68,31 +62,20 @@ interface AnnotationGeometry {
 }
 
 /** A mock (`children`) with numbered notes beside it, each pointing at its `data-note` element */
-export function Annotated({
-	notes,
-	stageNote,
-	children,
-}: {
+export function Annotated(props: {
 	notes: Note[];
 	/** note id pointing at the stage itself */
 	stageNote?: string;
-	children: React.ReactNode;
+	children: JSX.Element;
 }) {
-	const markerId = React.useId();
-	const containerRef = React.useRef<HTMLDivElement>(null);
-	const stageRef = React.useRef<HTMLDivElement>(null);
-	const labelsRef = React.useRef<HTMLOListElement>(null);
-	const [geometry, setGeometry] = React.useState<AnnotationGeometry | null>(
-		null,
-	);
-	const [activeNoteId, setActiveNoteId] = React.useState<string | null>(null);
+	const markerId = createUniqueId();
+	let container!: HTMLDivElement;
+	let stage!: HTMLDivElement;
+	let labels!: HTMLOListElement;
+	const [geometry, setGeometry] = createSignal<AnnotationGeometry | null>(null);
+	const [activeNoteId, setActiveNoteId] = createSignal<string | null>(null);
 
-	React.useLayoutEffect(() => {
-		const container = containerRef.current;
-		const stage = stageRef.current;
-		const labels = labelsRef.current;
-		if (!container || !stage || !labels) return;
-
+	onSettled(() => {
 		const measure = () => {
 			const next = measureAnnotations({ container, stage, labels });
 			setGeometry((previous) =>
@@ -107,61 +90,60 @@ export function Annotated({
 		}
 
 		return () => observer.disconnect();
-	}, []);
+	});
 
-	const activeTarget = geometry?.notes.find(
-		(note) => note.id === activeNoteId,
-	)?.target;
+	const activeTarget = () =>
+		geometry()?.notes.find((note) => note.id === activeNoteId())?.target;
 
 	return (
-		<div ref={containerRef} className={styles.annotated}>
-			<div className={styles.annotatedGrid}>
-				<div ref={stageRef} className={styles.stage} data-note={stageNote}>
-					{children}
+		<div ref={container} class={styles.annotated}>
+			<div class={styles.annotatedGrid}>
+				<div ref={stage} class={styles.stage} data-note={props.stageNote}>
+					{props.children}
 				</div>
-				<ol ref={labelsRef} className={styles.notes}>
-					{notes.map((note, index) => (
-						<li
-							key={note.id}
-							data-note-label={note.id}
-							data-note-anchor={note.anchor ?? "right"}
-							data-active={note.id === activeNoteId}
-							className={styles.note}
-							onMouseEnter={() => setActiveNoteId(note.id)}
-							onMouseLeave={() => setActiveNoteId(null)}
-						>
-							<span data-note-marker className={styles.marker}>
-								{index + 1}
-							</span>
-							<div className="stack xs">
-								{note.tokens.map((token) => (
-									<TokenName key={token} token={token} />
-								))}
-								<span className="text-xs text-lighter">{note.text}</span>
-							</div>
-						</li>
-					))}
+				<ol ref={labels} class={styles.notes}>
+					<For each={props.notes}>
+						{(note, index) => (
+							<li
+								data-note-label={note.id}
+								data-note-anchor={note.anchor ?? "right"}
+								data-active={String(note.id === activeNoteId())}
+								class={styles.note}
+								onMouseEnter={() => setActiveNoteId(note.id)}
+								onMouseLeave={() => setActiveNoteId(null)}
+							>
+								<span data-note-marker="true" class={styles.marker}>
+									{index() + 1}
+								</span>
+								<div class="stack xs">
+									<For each={note.tokens}>
+										{(token) => <TokenName token={token} />}
+									</For>
+									<span class="text-xs text-lighter">{note.text}</span>
+								</div>
+							</li>
+						)}
+					</For>
 				</ol>
 			</div>
 
-			{activeTarget ? (
+			{activeTarget() ? (
 				<div
-					className={styles.targetHighlight}
+					class={styles.targetHighlight}
 					style={{
-						left: activeTarget.x,
-						top: activeTarget.y,
-						width: activeTarget.width,
-						height: activeTarget.height,
+						left: `${activeTarget()!.x}px`,
+						top: `${activeTarget()!.y}px`,
+						width: `${activeTarget()!.width}px`,
+						height: `${activeTarget()!.height}px`,
 					}}
 				/>
 			) : null}
 
-			{geometry?.isSideLayout ? (
-				<svg className={styles.arrows} aria-hidden="true">
+			{geometry()?.isSideLayout ? (
+				<svg class={styles.arrows} aria-hidden="true">
 					<defs>
 						{(["idle", "active"] as const).map((state) => (
 							<marker
-								key={state}
 								id={`${markerId}-${state}`}
 								viewBox="0 0 8 8"
 								markerUnits="userSpaceOnUse"
@@ -173,37 +155,40 @@ export function Annotated({
 							>
 								<path
 									d="M0,0 L8,4 L0,8 z"
-									className={styles.arrowHead}
-									data-active={state === "active"}
+									class={styles.arrowHead}
+									data-active={String(state === "active")}
 								/>
 							</marker>
 						))}
 					</defs>
-					{geometry.notes.map((note) => {
-						const isActive = note.id === activeNoteId;
-
-						return (
+					<For each={geometry()?.notes} keyed={(note) => note.id}>
+						{(note) => (
 							<path
-								key={note.id}
-								d={arrowPath(note, geometry.gutterX)}
-								className={styles.arrow}
-								data-active={isActive}
-								markerEnd={`url(#${markerId}-${isActive ? "active" : "idle"})`}
+								d={arrowPath(note(), geometry()!.gutterX)}
+								class={styles.arrow}
+								data-active={String(note().id === activeNoteId())}
+								marker-end={`url(#${markerId}-${note().id === activeNoteId() ? "active" : "idle"})`}
 							/>
-						);
-					})}
+						)}
+					</For>
 				</svg>
 			) : (
-				geometry?.notes.map((note) => (
-					<span
-						key={note.id}
-						className={styles.pin}
-						style={{ left: note.anchor.x, top: note.anchor.y }}
-						aria-hidden="true"
-					>
-						{notes.findIndex((candidate) => candidate.id === note.id) + 1}
-					</span>
-				))
+				<For each={geometry()?.notes} keyed={(note) => note.id}>
+					{(note) => (
+						<span
+							class={styles.pin}
+							style={{
+								left: `${note().anchor.x}px`,
+								top: `${note().anchor.y}px`,
+							}}
+							aria-hidden="true"
+						>
+							{props.notes.findIndex(
+								(candidate) => candidate.id === note().id,
+							) + 1}
+						</span>
+					)}
+				</For>
 			)}
 		</div>
 	);

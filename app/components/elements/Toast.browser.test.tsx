@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { render } from "vitest-browser-react";
+import { render } from "~/utils/test-render";
 import { SendouToastRegion, toastQueue } from "./Toast";
 
 function Wrapper() {
@@ -8,7 +8,7 @@ function Wrapper() {
 
 describe("Toast", () => {
 	test("renders success toast", async () => {
-		const screen = await render(<Wrapper />);
+		const screen = await render(() => <Wrapper />);
 
 		toastQueue.add(
 			{ message: "Operation completed", variant: "success" },
@@ -19,7 +19,7 @@ describe("Toast", () => {
 	});
 
 	test("renders error toast", async () => {
-		const screen = await render(<Wrapper />);
+		const screen = await render(() => <Wrapper />);
 
 		toastQueue.add({ message: "Something went wrong", variant: "error" });
 
@@ -29,7 +29,7 @@ describe("Toast", () => {
 	});
 
 	test("dismisses toast when close button is clicked", async () => {
-		const screen = await render(<Wrapper />);
+		const screen = await render(() => <Wrapper />);
 
 		toastQueue.add({ message: "Dismiss me", variant: "info" }, { timeout: 0 });
 

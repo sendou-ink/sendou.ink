@@ -16,7 +16,6 @@ const MAIN_ONLY_TYPE_BY_ROW: AbilityType[] = [
 	"SHOES_MAIN_ONLY",
 ];
 
-/** Whether the ability is legal in the slot, ignoring what currently occupies it. */
 export function canPlaceAt(ability: Ability, slot: Slot) {
 	const type = abilityType(ability);
 
@@ -42,7 +41,6 @@ export function firstEmptyValidSlot(
 	return null;
 }
 
-/** Places the ability in the first empty slot it is legal in, unchanged if there is none. */
 export function add(
 	build: BuildAbilitiesTupleWithUnknown,
 	ability: Ability,
@@ -64,7 +62,6 @@ export function placeAt(
 	return withSlot(build, slot, ability);
 }
 
-/** Empties the slot. */
 export function remove(
 	build: BuildAbilitiesTupleWithUnknown,
 	slot: Slot,
@@ -72,7 +69,6 @@ export function remove(
 	return withSlot(build, slot, "UNKNOWN");
 }
 
-/** Whether the ability in `from` can be moved to `to`, swapping with whatever `to` holds. */
 export function canMove(
 	build: BuildAbilitiesTupleWithUnknown,
 	from: Slot,

@@ -10,29 +10,22 @@ import { videoMatchTypes } from "./vods-constants";
 export const vodsSearchParams = SearchParams.define({
 	page: SP.page(),
 	weapon: SP.param(v.nullable(numericEnum(mainWeaponIds)), {
-		loader: true,
 		resets: ["page"],
 	}),
 	mode: SP.param(v.nullable(modeShort), {
-		loader: true,
 		resets: ["page"],
 	}),
 	stageId: SP.param(v.nullable(numericEnum(stageIds)), {
-		loader: true,
 		resets: ["page"],
 	}),
 	type: SP.param(v.nullable(v.picklist(videoMatchTypes)), {
-		loader: true,
 		resets: ["page"],
 	}),
 });
 
 export const vodsNewSearchParams = SearchParams.define({
-	vod: SP.param(v.nullable(v.pipe(v.number(), v.integer(), v.gtValue(0))), {
-		loader: true,
-	}),
+	vod: SP.param(v.nullable(v.pipe(v.number(), v.integer(), v.gtValue(0)))),
 	ingest: SP.json(v.nullable(ingestVodPrefillSchema), {
-		loader: true,
 		compress: true,
 	}),
 });
@@ -40,7 +33,6 @@ export const vodsNewSearchParams = SearchParams.define({
 export const vodsVodSearchParams = SearchParams.define({
 	start: SP.param(v.pipe(v.number(), v.integer(), v.minValue(0)), {
 		default: 0,
-		loader: false,
 	}),
 });
 

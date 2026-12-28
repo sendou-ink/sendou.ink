@@ -315,3 +315,69 @@ describe("Visibility.formIssues", () => {
 		).toEqual([{ path: ["notFoundVisibility"], message: "after" }]);
 	});
 });
+
+describe("Visibility.isOffered", () => {
+	const associations = {
+		virtual: ["FRIENDS" as const, "+2" as const, "+3" as const],
+		actual: [{ id: 3 }],
+	};
+	const later = add(new Date(), { hours: 1 });
+
+	test.each([
+		{ why: "public", base: "PUBLIC", notFound: null, expected: true },
+		{ why: "link only", base: "LINK_ONLY", notFound: null, expected: true },
+		{ why: "own association", base: 3, notFound: null, expected: true },
+		{
+			why: "someone else's association",
+			base: 4,
+			notFound: null,
+			expected: false,
+		},
+		{ why: "own plus tier", base: "+2", notFound: null, expected: true },
+		{
+			why: "a plus tier above own",
+			base: "+1",
+			notFound: null,
+			expected: false,
+		},
+		{ why: "friends", base: "FRIENDS", notFound: null, expected: true },
+		{
+			why: "widening to own association",
+			base: "FRIENDS",
+			notFound: 3,
+			expected: true,
+		},
+		{
+			why: "widening to someone else's association",
+			base: "FRIENDS",
+			notFound: 4,
+			expected: false,
+		},
+		{ why: "widening to public", base: 3, notFound: "PUBLIC", expected: true },
+	] as const)("$why -> $expected", ({ base, notFound, expected }) => {
+		expect(
+			Visibility.isOffered(
+				{
+					baseVisibility: base,
+					notFoundVisibility:
+						notFound === null
+							? { at: null, forAssociation: "PUBLIC" }
+							: { at: later, forAssociation: notFound },
+				},
+				associations,
+			),
+		).toBe(expected);
+	});
+
+	test("ignores the audience of a widening without a time", () => {
+		expect(
+			Visibility.isOffered(
+				{
+					baseVisibility: 3,
+					notFoundVisibility: { at: null, forAssociation: 4 },
+				},
+				associations,
+			),
+		).toBe(true);
+	});
+});

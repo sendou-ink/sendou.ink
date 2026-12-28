@@ -1,20 +1,19 @@
-export function MainSlotIcon({
-	className,
-	size,
-}: {
-	className?: string;
-	size?: number;
-}) {
+import clsx from "clsx";
+import { useIconClass } from "./Icon";
+
+export function MainSlotIcon(props: { class?: string; size?: number }) {
+	const iconClass = useIconClass();
+
 	return (
 		<svg
 			xmlns="http://www.w3.org/2000/svg"
 			viewBox="0 0 24 24"
 			fill="none"
 			stroke="currentColor"
-			strokeWidth="2"
-			className={className}
-			width={size}
-			height={size}
+			stroke-width="2"
+			class={clsx(props.class, iconClass()) || undefined}
+			width={props.size}
+			height={props.size}
 		>
 			{/* Left column - filled */}
 			<path
@@ -25,8 +24,8 @@ export function MainSlotIcon({
 			{/* Right column - outlined */}
 			<path
 				d="M13 4h5a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-5"
-				strokeLinecap="round"
-				strokeLinejoin="round"
+				stroke-linecap="round"
+				stroke-linejoin="round"
 			/>
 		</svg>
 	);

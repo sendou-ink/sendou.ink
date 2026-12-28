@@ -7,6 +7,7 @@ import { resolveMatchMapList } from "~/features/tournament-match/core/mapList.se
 import { reportScore } from "~/features/tournament-match/core/reportScore.server";
 import * as TournamentMatchRepository from "~/features/tournament-match/TournamentMatchRepository.server";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { readQuery } from "~/utils/Test";
 import * as Engine from "./engine";
 import { RunningTournaments } from "./RunningTournaments.server";
 import {
@@ -15,6 +16,7 @@ import {
 	refreshTournamentCache,
 	serializeBracket,
 	tournamentFromDB,
+	tournamentFromParams,
 	tournamentPlayersCached,
 	tournamentSharedCached,
 	tournamentTeamsFullCached,
@@ -293,5 +295,62 @@ describe("clearTournamentDataCache", () => {
 			{ userId: users.id(2), matchIds: [final.id] },
 			{ userId: users.id(3), matchIds: [final.id] },
 		]);
+	});
+});
+
+describe("tournamentFromParams", () => {
+	beforeEach(async () => {
+		await users.create(1);
+	});
+
+	const readLoggedOut = (
+		tournamentId: number,
+		purpose: "organizer" | "organizerView" | "action",
+	) =>
+		readQuery(() =>
+			tournamentFromParams({ id: String(tournamentId) }, { for: purpose }),
+		);
+
+	test.each(["organizer", "organizerView", "action"] as const)(
+		"is not found for a logged out viewer of a draft (%s)",
+		async (purpose) => {
+			const { id } = await TournamentFactory.create({
+				authorId: users.id(1),
+				isDraft: true,
+			});
+
+			await expect(readLoggedOut(id, purpose)).rejects.toMatchObject({
+				status: 404,
+			});
+		},
+	);
+
+	test.each(["organizer", "organizerView", "action"] as const)(
+		"requires logging in for a visible tournament (%s)",
+		async (purpose) => {
+			const { id } = await TournamentFactory.create({
+				authorId: users.id(1),
+			});
+
+			await expect(readLoggedOut(id, purpose)).rejects.toMatchObject({
+				status: 401,
+			});
+		},
+	);
+
+	test("gives an organizer's queries the shared tournament and redirects others", async () => {
+		await users.create(2);
+		const { id } = await TournamentFactory.create({ authorId: users.id(1) });
+		const readAs = (user: number) =>
+			readQuery(
+				() =>
+					tournamentFromParams({ id: String(id) }, { for: "organizerView" }),
+				{ user },
+			);
+
+		const { tournament } = await readAs(users.id(1));
+
+		expect((await readAs(users.id(1))).tournament).toBe(tournament);
+		await expect(readAs(users.id(2))).rejects.toMatchObject({ status: 302 });
 	});
 });

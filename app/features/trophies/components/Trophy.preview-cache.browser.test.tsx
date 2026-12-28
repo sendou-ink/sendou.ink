@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { render } from "vitest-browser-react";
+import { render } from "~/utils/test-render";
 import { compressTrophyModel } from "../trophies-utils";
 import { clearTrophyPreviews } from "../trophy-preview-cache";
 import { Trophy, TrophyContextProvider } from "./Trophy";
@@ -44,7 +44,7 @@ vi.mock("picocad2-web", () => ({
 }));
 
 vi.mock("~/features/theme/core/provider", () => ({
-	useTheme: () => ({ userTheme: "dark", htmlThemeClass: "dark" }),
+	useTheme: () => ({ userTheme: () => "dark", htmlThemeClass: () => "dark" }),
 }));
 
 const MODEL = compressTrophyModel('{"test":"preview-cache"}');
@@ -53,11 +53,11 @@ const cachedImage = (container: HTMLElement) =>
 	container.querySelector<HTMLImageElement>('img[src^="blob:"]');
 
 async function drawOnce() {
-	const screen = await render(
+	const screen = await render(() => (
 		<TrophyContextProvider>
 			<Trophy model={MODEL} preview />
-		</TrophyContextProvider>,
-	);
+		</TrophyContextProvider>
+	));
 	await expect.poll(() => cachedImage(screen.container)).not.toBeNull();
 	await screen.unmount();
 }
@@ -73,11 +73,11 @@ describe("Trophy", () => {
 		await drawOnce();
 		expect(viewers.created).toBe(1);
 
-		const screen = await render(
+		const screen = await render(() => (
 			<TrophyContextProvider>
 				<Trophy model={MODEL} preview />
-			</TrophyContextProvider>,
-		);
+			</TrophyContextProvider>
+		));
 
 		await expect.poll(() => cachedImage(screen.container)).not.toBeNull();
 		expect(screen.container.querySelector("canvas")).toBeNull();
@@ -94,7 +94,7 @@ describe("Trophy", () => {
 			.toBe(1);
 		await clearTrophyPreviews({ keepPersisted: true });
 
-		const screen = await render(<Trophy model={MODEL} preview />);
+		const screen = await render(() => <Trophy model={MODEL} preview />);
 
 		await expect.poll(() => cachedImage(screen.container)).not.toBeNull();
 		expect(viewers.created).toBe(1);
@@ -103,7 +103,7 @@ describe("Trophy", () => {
 	test("draws a different color scheme on its own", async () => {
 		await drawOnce();
 
-		await render(<Trophy model={MODEL} preview colorScheme="light" />);
+		await render(() => <Trophy model={MODEL} preview colorScheme="light" />);
 
 		await expect.poll(() => viewers.created).toBe(2);
 	});
@@ -115,7 +115,7 @@ describe("Trophy", () => {
 			viewerReady = resolve;
 		});
 
-		const screen = await render(<Trophy model={MODEL} />);
+		const screen = await render(() => <Trophy model={MODEL} />);
 
 		await expect.poll(() => cachedImage(screen.container)).not.toBeNull();
 		await expect.poll(() => viewers.created).toBe(2);

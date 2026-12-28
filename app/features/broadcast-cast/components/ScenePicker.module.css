@@ -15,11 +15,6 @@
 	margin: 0;
 	border: none;
 	background: none;
-
-	/* a tile submitting its scene */
-	& > form {
-		display: contents;
-	}
 }
 
 .groupLabel {

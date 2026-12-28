@@ -16,7 +16,6 @@ export function planLinkPath(plan: Plan) {
 	return plansSearchParams.href(PLANNER_URL, { plan: param });
 }
 
-/** A map's cutout image. */
 export function plannerCutoutUrl(key: MapKey) {
 	return plannerImageUrl(`cutouts/${key}.avif`);
 }
@@ -36,7 +35,6 @@ export function plannerRainmakerCountsUrl(key: MapKey) {
 	return plannerImageUrl(`rainmaker-counts/${key}.webp`);
 }
 
-/** The Rainmaker weapon's picture. */
 export function plannerRainmakerUrl() {
 	return plannerImageUrl("rainmaker.avif");
 }

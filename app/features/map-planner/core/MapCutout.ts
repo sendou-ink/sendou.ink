@@ -12,7 +12,6 @@ import * as v from "valibot";
 /** A region told to be map (1) or backdrop (0), by a point inside it in render pixels. */
 export type Fix = [x: number, y: number, isMap: 0 | 1];
 
-/** How a map is cut out of its render. */
 export interface Settings {
 	/** Gradient (Sobel on the lightly blurred greyscale render) counted as a hard edge. The backdrop tops out near 10. */
 	edgeThreshold: number;
@@ -29,7 +28,6 @@ export interface Settings {
 	fixes: Fix[];
 }
 
-/** The settings of a map nothing is told about. */
 export const DEFAULT_SETTINGS: Settings = {
 	edgeThreshold: 40,
 	barrierRadius: 2,
@@ -105,7 +103,6 @@ const LEFTOVER_WIDTH = 2;
 /** Sigma 1 Gaussian. */
 const BLUR_KERNEL = [0.0545, 0.2442, 0.4026, 0.2442, 0.0545];
 
-/** The settings with what a map's entry in the settings file says. */
 export function settingsOf(stored: StoredSettings | undefined): Settings {
 	return { ...DEFAULT_SETTINGS, ...stored };
 }
@@ -136,7 +133,6 @@ export function storedOf(settings: Settings): StoredSettings | undefined {
 	return Object.keys(stored).length > 0 ? stored : undefined;
 }
 
-/** The map cut out of a render given as RGBA pixels. */
 export function cut(
 	rgba: Uint8ClampedArray | Uint8Array,
 	width: number,

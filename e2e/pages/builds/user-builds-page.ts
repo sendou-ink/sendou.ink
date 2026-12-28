@@ -31,7 +31,6 @@ export class UserBuildsPage {
 		};
 	}
 
-	/** Goes to the next page of builds. */
 	async nextPage() {
 		await this.locators.nextPageButton.click();
 	}
@@ -44,13 +43,11 @@ export class UserBuildsPage {
 		return new BuildCard(this.locators.buildCards.nth(nth));
 	}
 
-	/** Opens the nth build in the build form. */
 	async editBuild(nth: number) {
 		await this.locators.editBuildLinks.nth(nth).click();
 		return new BuildFormPage(this.page);
 	}
 
-	/** Replaces the default sorts with the single given sort via the sorting dialog. */
 	async changeSortingTo(sort: BuildSort) {
 		await this.locators.changeSortingButton.click();
 
@@ -63,7 +60,6 @@ export class UserBuildsPage {
 		await submit(this.page);
 	}
 
-	/** Deletes the nth build, confirming the dialog. */
 	async deleteBuild(nth: number) {
 		await this.locators.deleteBuildButtons.nth(nth).click();
 		await modalClickConfirmButton(this.page);

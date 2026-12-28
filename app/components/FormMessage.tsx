@@ -1,30 +1,26 @@
-import clsx from "clsx";
-import type * as React from "react";
+import type { JSX } from "@solidjs/web";
 import styles from "./FormMessage.module.css";
 
-export function FormMessage({
-	children,
-	type,
-	className,
-	spaced = true,
-	id,
-}: {
-	children: React.ReactNode;
+export function FormMessage(props: {
+	children: JSX.Element;
 	type: "error" | "info";
-	className?: string;
+	class?: string;
 	spaced?: boolean;
 	id?: string;
 }) {
 	return (
 		<div
-			id={id}
-			className={clsx(
-				{ [styles.info]: type === "info", [styles.error]: type === "error" },
-				{ [styles.noMargin]: !spaced },
-				className,
-			)}
+			id={props.id}
+			class={[
+				{
+					[styles.info]: props.type === "info",
+					[styles.error]: props.type === "error",
+					[styles.noMargin]: !(props.spaced ?? true),
+				},
+				props.class,
+			]}
 		>
-			{children}
+			{props.children}
 		</div>
 	);
 }

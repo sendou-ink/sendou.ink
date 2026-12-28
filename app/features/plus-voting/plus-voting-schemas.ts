@@ -1,6 +1,5 @@
 import * as v from "valibot";
 import type { PlusVoteFromFE } from "~/features/plus-voting/core";
-import { preprocess, safeJSONParse } from "~/utils/schema";
 import { assertType } from "~/utils/types";
 import { PLUS_DOWNVOTE, PLUS_UPVOTE } from "./plus-voting-constants";
 
@@ -14,6 +13,4 @@ const voteSchema = v.object({
 
 assertType<v.InferOutput<typeof voteSchema>, PlusVoteFromFE>();
 
-export const votingActionSchema = v.object({
-	votes: preprocess(safeJSONParse, v.array(voteSchema)),
-});
+export const votesSchema = v.array(voteSchema);

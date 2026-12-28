@@ -1,7 +1,8 @@
 import * as v from "valibot";
 import { ServerConfig } from "~/config.server";
 import * as ChatRoomResolver from "~/features/chat/ChatRoomResolver.server";
-import { defineAction } from "~/form/define-action.server";
+import { DEFAULT_MAX_BODY_BYTES, readBodyWithin } from "~/form/parse.server";
+import { defineHandler } from "~/modules/resource-routes/resource-route-handler.server";
 import { logger } from "~/utils/logger";
 import * as Daily from "../core/Daily.server";
 import * as VoicePresence from "../core/VoicePresence.server";
@@ -32,9 +33,10 @@ const eventSchema = v.variant("type", [
 	}),
 ]);
 
-export const action = defineAction(async ({ request }) => {
-	// biome-ignore lint/plugin: the signature covers the raw body bytes, which a parsed body can't reproduce
-	const rawBody = await request.text();
+export const POST = defineHandler(async ({ request }) => {
+	// the signature covers the raw body, which a parsed one can't reproduce
+	const body = await readBodyWithin(request, DEFAULT_MAX_BODY_BYTES);
+	const rawBody = await body.text();
 	const secret = ServerConfig.daily.webhookSecret;
 
 	// Daily checks a new webhook endpoint with `{"test":"test"}` and needs a 200

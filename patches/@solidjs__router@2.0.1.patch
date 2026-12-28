@@ -1,0 +1,15 @@
+diff --git a/dist/routers/scrollRestoration.js b/dist/routers/scrollRestoration.js
+index ee79ee7eff4a00269e66ce19b41afff6a0795452..ed096aa50d6cae146b6fc4db16ef1852229b656d 100644
+--- a/dist/routers/scrollRestoration.js
++++ b/dist/routers/scrollRestoration.js
+@@ -95,8 +95,9 @@ export function createScrollRestoration(hydrating) {
+             catch { }
+         }),
+         bindEvent(window, "pageshow", e => {
++            // WebKit restores a page from the back/forward cache only after this event, as after load
+             if (e.persisted)
+-                manual();
++                timer = setTimeout(manual);
+         }),
+         bindEvent(window, "load", () => deferred && (timer = setTimeout(claim))),
+         () => clearTimeout(timer)

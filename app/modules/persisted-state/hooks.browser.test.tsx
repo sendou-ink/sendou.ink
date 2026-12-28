@@ -1,6 +1,6 @@
 import * as v from "valibot";
 import { afterEach, describe, expect, test } from "vitest";
-import { render } from "vitest-browser-react";
+import { render } from "~/utils/test-render";
 import { usePersistedMapState, usePersistedState } from "./hooks";
 import * as PersistedState from "./persisted-state";
 
@@ -23,7 +23,7 @@ function RecentIds() {
 
 	return (
 		<div>
-			<div data-testid="ids">{ids.join(",")}</div>
+			<div data-testid="ids">{ids().join(",")}</div>
 			<button type="button" onClick={() => setIds([7])}>
 				set
 			</button>
@@ -46,7 +46,7 @@ function CountsMirror() {
 
 	return (
 		<div data-testid="counts">
-			{Object.entries(countsByKey)
+			{Object.entries(countsByKey())
 				.map(([key, count]) => `${key}=${count}`)
 				.sort()
 				.join(",")}
@@ -60,18 +60,18 @@ afterEach(() => {
 
 describe("usePersistedState", () => {
 	test("reads the default when nothing is stored", async () => {
-		const screen = await render(<RecentIds />);
+		const screen = await render(() => <RecentIds />);
 
 		await expect.element(screen.getByTestId("ids")).toHaveTextContent("");
 	});
 
 	test("writes persist and update every subscribed component", async () => {
-		const screen = await render(
+		const screen = await render(() => (
 			<div>
 				<RecentIds />
 				<RecentIds />
-			</div>,
-		);
+			</div>
+		));
 
 		await screen.getByRole("button", { name: "set" }).first().click();
 
@@ -83,7 +83,7 @@ describe("usePersistedState", () => {
 
 	test("updater form reads the current value", async () => {
 		window.localStorage.setItem("test-recent-ids", "[1,2,3]");
-		const screen = await render(<RecentIds />);
+		const screen = await render(() => <RecentIds />);
 
 		await screen.getByRole("button", { name: "prepend" }).click();
 
@@ -91,7 +91,7 @@ describe("usePersistedState", () => {
 	});
 
 	test("storage events from other tabs sync the value", async () => {
-		const screen = await render(<RecentIds />);
+		const screen = await render(() => <RecentIds />);
 
 		window.localStorage.setItem("test-recent-ids", "[4,5]");
 		window.dispatchEvent(
@@ -105,7 +105,7 @@ describe("usePersistedState", () => {
 describe("usePersistedMapState", () => {
 	test("reads all entries under the prefix and syncs entry writes", async () => {
 		window.localStorage.setItem("test-counts__a", "1");
-		const screen = await render(<CountsMirror />);
+		const screen = await render(() => <CountsMirror />);
 
 		await expect.element(screen.getByTestId("counts")).toHaveTextContent("a=1");
 

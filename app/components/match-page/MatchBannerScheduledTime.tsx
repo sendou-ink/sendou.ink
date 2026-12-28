@@ -4,12 +4,10 @@ interface MatchBannerScheduledTimeProps {
 	time: Date;
 }
 
-export function MatchBannerScheduledTime({
-	time,
-}: MatchBannerScheduledTimeProps) {
+export function MatchBannerScheduledTime(props: MatchBannerScheduledTimeProps) {
 	return (
 		<TimePopover
-			date={time}
+			date={props.time}
 			options={{
 				weekday: "short",
 				year: "numeric",
@@ -18,7 +16,7 @@ export function MatchBannerScheduledTime({
 				hour: "numeric",
 				minute: "numeric",
 			}}
-			className="font-semi-bold"
+			class="font-semi-bold"
 		/>
 	);
 }

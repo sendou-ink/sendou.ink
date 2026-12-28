@@ -1,4 +1,31 @@
-import clsx from "clsx";
+import { useLocation } from "@solidjs/router";
+import type { JSX } from "@solidjs/web";
+import * as R from "remeda";
+import {
+	type Accessor,
+	children,
+	createContext,
+	createEffect,
+	createSignal,
+	For,
+	Loading,
+	lazy,
+	Match,
+	onSettled,
+	Show,
+	Switch,
+	useContext,
+} from "solid-js";
+import { Avatar } from "~/components/Avatar";
+import { LinkButton, SendouButton } from "~/components/elements/Button";
+import {
+	SendouAnchoredPopover,
+	SendouPopover,
+} from "~/components/elements/Popover";
+import { toastQueue } from "~/components/elements/Toast";
+import { WithTriggerProps } from "~/components/elements/Trigger";
+import { FormWithConfirm } from "~/components/FormWithConfirm";
+import { Image, TierImage } from "~/components/Image";
 import {
 	BadgeCheck,
 	Flag,
@@ -10,52 +37,34 @@ import {
 	UserPlus,
 	UserRoundCheck,
 	VenetianMask,
-} from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
-import { Form, useFetcher, useLocation, useMatches } from "react-router";
-import * as R from "remeda";
-import { Avatar } from "~/components/Avatar";
-import { LinkButton, SendouButton } from "~/components/elements/Button";
-import {
-	SendouAnchoredPopover,
-	SendouPopover,
-} from "~/components/elements/Popover";
-import { toastQueue } from "~/components/elements/Toast";
-import { FormWithConfirm } from "~/components/FormWithConfirm";
-import { Image, TierImage } from "~/components/Image";
+} from "~/components/icons/lucide";
 import { LocaleTime } from "~/components/LocaleTime";
 import { Placement } from "~/components/Placement";
 import { useUser } from "~/features/auth/core/user";
-import {
-	acceptFriendRequestSchema,
-	sendFriendRequestBaseSchema,
-} from "~/features/friends/friends-schemas";
+import * as friendsMutations from "~/features/friends/api/friends-mutations";
 import { lfgSearchParams } from "~/features/lfg/lfg-search-params";
 import { StreamPlatformIcon } from "~/features/live-streams/components/StreamPlatformIcon";
 import type { XRankPlacementRegion } from "~/features/top-search/top-search-types";
 import { userCardEditPage } from "~/features/user-card/user-card-urls";
 import { MutualFriends } from "~/features/user-page/components/MutualFriends";
-import { useActionSubmit } from "~/hooks/useActionSubmit";
 import { useLayoutSize } from "~/hooks/useLayoutSize";
+import { useMutation } from "~/hooks/useMutation";
 import { useRomanizedName } from "~/hooks/useRomanizedName";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { BrandId } from "~/modules/in-game-lists/types";
+import { logger } from "~/utils/logger";
 import { assertUnreachable } from "~/utils/types";
 import {
 	brandImageUrl,
-	FRIENDS_PAGE,
 	impersonateUrl,
 	LFG_PAGE,
 	navIconUrl,
 	stageBannerImageUrl,
-	userCardFriendshipPage,
-	userCardNotePage,
-	userCardPage,
 	userPage,
 } from "~/utils/urls";
-import type { UserCardLoaderData } from "../routes/user-card.$id";
-import type { UserCardFriendshipLoaderData } from "../routes/user-card.$id.friendship";
-import { userCardFriendshipSearchParams } from "../user-card-search-params";
+import * as friendshipQueries from "../api/user-card-friendship-queries";
+import * as mutations from "../api/user-card-mutations";
+import { useUserCardsStore } from "../UserCardsProvider";
 import type {
 	UserCardData,
 	UserCardFriendship,
@@ -64,16 +73,13 @@ import type {
 } from "../user-card-types";
 import styles from "./UserCard.module.css";
 
-// lazy so the form stack (SendouForm, dnd-kit, search fields) stays out of every page that renders a user card
-const AddPrivateNoteDialog = React.lazy(() =>
-	import("./AddPrivateNoteDialog").then((module) => ({
-		default: module.AddPrivateNoteDialog,
-	})),
-);
-const ReportUserDialog = React.lazy(() =>
-	import("~/features/user-report/components/ReportUserDialog").then(
-		(module) => ({ default: module.ReportUserDialog }),
-	),
+// lazy so the form stack (SendouForm, drag and drop, search fields) stays out of every page that renders a user card
+const AddPrivateNoteDialog = lazy(() => import("./AddPrivateNoteDialog"), {
+	export: "AddPrivateNoteDialog",
+});
+const ReportUserDialog = lazy(
+	() => import("~/features/user-report/components/ReportUserDialog"),
+	{ export: "ReportUserDialog" },
 );
 
 const TENTATEK_BRAND_ID: BrandId = "B10";
@@ -86,294 +92,322 @@ const STAT_ORDER: Record<UserCardStat["type"], number> = {
 };
 
 /**
- * Popover trigger showing the user's card. Data is resolved from the route tree by `userId` (a
- * parent loader spread `{ userCards }`) or passed as `data`; without data `children` render plain,
- * unless `loadOnOpen` fetches it from `/user-card/:id` on the first press.
- * Friendship data is lazy-loaded from `/user-card/:id/friendship` on first open by a logged-in viewer.
+ * The cards of a page (a query spreads
+ * `UserCardRepository.findAllByUserIds` into its value): `UserCard`s below look theirs up here first.
  */
-export function UserCard({
-	userId,
-	data: dataProp,
-	withMutualFriends = false,
-	loadOnOpen = false,
-	className,
-	children,
-}: {
+export const UserCardsContext = createContext<
+	Accessor<UserCardsById | undefined>
+>(() => undefined);
+
+/**
+ * Popover trigger showing the user's card. Data is resolved by `userId` from the closest `UserCardsContext` or the
+ * tab's `UserCardsProvider`, or passed as `data`; without data `children` render plain, unless `loadOnOpen` loads it into the `UserCardsProvider` on the first press.
+ * Friendship data is lazy-loaded on first open by a logged-in viewer.
+ */
+export function UserCard(props: {
 	userId?: number;
+	// XXX: once every page has moved to lazy cards, take them only from the `UserCardsProvider`: drop `data`, and
+	// the `UserCardsContext` lookup of `useUserCardData` (friend codes come in with `useUserCardFriendCodes`)
 	data?: UserCardData;
 	/** Fetch and show the mutual friends row. Off by default. */
 	withMutualFriends?: boolean;
-	/** Fetch the card on the first press when no loader provides it, for data from API routes (the chat). */
+	/** Load the card on the first press when nothing provides it: for long lists, whose cards mostly stay closed, and data from API routes (the chat). */
 	loadOnOpen?: boolean;
 	/** Class of the trigger button. */
-	className?: string;
-	children: React.ReactNode;
+	class?: string;
+	children: JSX.Element;
 }) {
-	const lookedUpData = useUserCardData(userId);
-	const data = dataProp ?? lookedUpData;
-	const cardUserId = data?.id ?? (loadOnOpen ? userId : undefined);
-
-	if (cardUserId === undefined) return <>{children}</>;
+	const content = children(() => props.children);
+	const lookedUpData = useUserCardData(() => props.userId);
+	const data = () => props.data ?? lookedUpData();
+	const cardUserId = () =>
+		data()?.id ?? (props.loadOnOpen ? props.userId : undefined);
 
 	// keyed so friendship state doesn't carry over to another user e.g. when navigating between user pages
 	return (
-		<LazyUserCardPopover
-			key={cardUserId}
-			userId={cardUserId}
-			data={data}
-			withMutualFriends={withMutualFriends}
-			className={className}
-		>
-			{children}
-		</LazyUserCardPopover>
+		<Show when={cardUserId()} keyed fallback={content()}>
+			{(userId) => (
+				<LazyUserCardPopover
+					userId={userId}
+					data={data()}
+					withMutualFriends={props.withMutualFriends ?? false}
+					class={props.class}
+				>
+					{content()}
+				</LazyUserCardPopover>
+			)}
+		</Show>
 	);
 }
 
 // pages can render hundreds of closed cards, so the popover machinery mounts on the first press
-function LazyUserCardPopover({
-	userId,
-	data: dataProp,
-	withMutualFriends,
-	className,
-	children,
-}: {
+function LazyUserCardPopover(props: {
 	userId: number;
 	/** Without it the card is fetched on the first press. */
 	data: UserCardData | undefined;
 	withMutualFriends: boolean;
-	className: string | undefined;
-	children: React.ReactNode;
+	class: string | undefined;
+	children: JSX.Element;
 }) {
 	const user = useUser();
-	const [isActivated, setIsActivated] = React.useState(false);
-	const [isOpen, setIsOpen] = React.useState(false);
-	const fetcher = useFetcher<UserCardFriendshipLoaderData>();
-	const cardFetcher = useCardFetcher(userId);
-	const data = dataProp ?? cardFetcher.data?.card ?? undefined;
+	const [isActivated, setIsActivated] = createSignal(false);
+	const [isOpen, setIsOpen] = createSignal(false);
+	const friendship = useFriendship();
+	const cards = useUserCardsStore();
+	const data = () => props.data ?? cards.card(props.userId);
 
 	const activate = () => {
+		const wasActivated = isActivated();
 		setIsActivated(true);
-		setIsOpen(true);
 
-		if (!data && cardFetcher.state === "idle") {
-			cardFetcher.load(userCardPage(userId));
-		}
+		if (!data()) cards.request([props.userId]);
 
 		// friendship is fetched by the first press only, a later one just retries a card that came back empty
-		if (!user || user.id === userId || isActivated) return;
+		const viewer = user();
+		if (!viewer || viewer.id === props.userId || wasActivated) return;
 
-		fetcher.load(
-			userCardFriendshipSearchParams.href(userCardFriendshipPage(userId), {
-				mutuals: withMutualFriends,
-			}),
-		);
+		void friendship.load(props.userId, props.withMutualFriends);
 	};
 
-	if (!isActivated || !data) {
-		return (
-			<button
-				type="button"
-				className={clsx(styles.trigger, className)}
-				aria-haspopup="dialog"
-				aria-busy={cardFetcher.state === "loading" ? true : undefined}
-				onClick={activate}
-			>
-				{children}
-			</button>
-		);
-	}
-
-	const triggerClassName = clsx(styles.trigger, className);
-	const trigger = (
-		// replaces the pressed placeholder button, focused so closing the card returns focus here
-		// biome-ignore lint/a11y/noAutofocus: see above
-		<button type="button" className={triggerClassName} autoFocus>
-			{children}
-		</button>
-	);
+	// a card of the tab's store is not refreshed by the queries' revalidation
+	const refreshStoredCard = () => cards.refresh(props.userId);
 
 	return (
-		<UserCardPopover
-			data={data}
-			friendship={fetcher.data}
-			withMutualFriends={withMutualFriends}
-			isOpen={isOpen}
-			onOpenChange={setIsOpen}
-			anchor={{ trigger }}
-		/>
+		<Show
+			when={isActivated() ? data() : undefined}
+			fallback={
+				<button
+					type="button"
+					class={[styles.trigger, props.class]}
+					aria-haspopup="dialog"
+					aria-busy={cards.isLoading(props.userId) ? "true" : undefined}
+					onClick={(event) => {
+						// WebKit would press the trigger that takes this button's place too, closing the card again
+						event.preventDefault();
+						activate();
+					}}
+				>
+					{props.children}
+				</button>
+			}
+		>
+			{(cardData) => (
+				<UserCardPopover
+					data={cardData()}
+					friendship={friendship.data()}
+					onFriendshipChange={friendship.reload}
+					withMutualFriends={props.withMutualFriends}
+					isOpen={isOpen()}
+					onOpenChange={setIsOpen}
+					trigger={
+						<CardTrigger class={props.class} onMount={() => setIsOpen(true)}>
+							{props.children}
+						</CardTrigger>
+					}
+					onNoteChange={refreshStoredCard}
+				/>
+			)}
+		</Show>
+	);
+}
+
+/** The card's own trigger: replaces the pressed placeholder button, focused before the card opens so closing it returns focus here. */
+function CardTrigger(props: {
+	class: string | undefined;
+	onMount: () => void;
+	children: JSX.Element;
+}) {
+	let triggerButton: HTMLButtonElement | undefined;
+
+	onSettled(() => {
+		triggerButton?.focus();
+		props.onMount();
+	});
+
+	return (
+		<WithTriggerProps>
+			{(trigger) => (
+				<button
+					type="button"
+					class={[styles.trigger, props.class]}
+					{...trigger}
+					ref={(element) => {
+						trigger.ref?.(element);
+						triggerButton = element;
+					}}
+				>
+					{props.children}
+				</button>
+			)}
+		</WithTriggerProps>
 	);
 }
 
 /**
- * The user's card opened from code and placed at `triggerRef`, for a press that isn't the card's
- * own trigger (a menu item). Mount it on the first open and keep it mounted: the card (unless a
- * route loader provides it) and the friendship are fetched on mount, and the dialogs opened from
- * the card outlive it closing.
+ * The user's card opened from code and placed at the element `triggerRef` returns, for a press that
+ * isn't the card's own trigger (a menu item). Mount it on the first open and keep it mounted: the
+ * card (unless something provides it) and the friendship are fetched on mount, and the dialogs
+ * opened from the card outlive it closing.
  */
-export function AnchoredUserCard({
-	userId,
-	isOpen,
-	onOpenChange,
-	triggerRef,
-}: {
+export function AnchoredUserCard(props: {
 	userId: number;
 	isOpen: boolean;
 	onOpenChange: (isOpen: boolean) => void;
-	triggerRef: React.RefObject<HTMLElement | null>;
+	triggerRef: () => HTMLElement | null | undefined;
 }) {
 	const user = useUser();
-	const lookedUpData = useUserCardData(userId);
-	const cardFetcher = useCardFetcher(userId);
-	const friendshipFetcher = useFetcher<UserCardFriendshipLoaderData>();
-	const data = lookedUpData ?? cardFetcher.data?.card ?? undefined;
+	const data = useUserCardData(() => props.userId);
+	const cards = useUserCardsStore();
+	const friendship = useFriendship();
 
-	const needsCardFetch = !data && cardFetcher.state === "idle";
-	const needsFriendshipFetch = user?.id !== userId;
-	const fetchedRef = React.useRef(false);
-	React.useEffect(() => {
-		if (fetchedRef.current) return;
-		fetchedRef.current = true;
-
-		if (needsCardFetch) cardFetcher.load(userCardPage(userId));
-		if (needsFriendshipFetch) {
-			friendshipFetcher.load(
-				userCardFriendshipSearchParams.href(userCardFriendshipPage(userId), {
-					mutuals: false,
-				}),
-			);
+	onSettled(() => {
+		if (!data()) cards.request([props.userId]);
+		if (user()?.id !== props.userId) {
+			void friendship.load(props.userId, false);
 		}
-	}, [
-		needsCardFetch,
-		needsFriendshipFetch,
-		cardFetcher.load,
-		friendshipFetcher.load,
-		userId,
-	]);
+	});
 
-	if (!data) return null;
+	// a card of the tab's store is not refreshed by the queries' revalidation
+	const refreshStoredCard = () => cards.refresh(props.userId);
 
 	return (
-		<UserCardPopover
-			data={data}
-			friendship={friendshipFetcher.data}
-			withMutualFriends={false}
-			isOpen={isOpen}
-			onOpenChange={onOpenChange}
-			anchor={{ triggerRef }}
-		/>
+		<Show when={data()}>
+			{(cardData) => (
+				<UserCardPopover
+					data={cardData()}
+					friendship={friendship.data()}
+					onFriendshipChange={friendship.reload}
+					withMutualFriends={false}
+					isOpen={props.isOpen}
+					onOpenChange={props.onOpenChange}
+					triggerRef={props.triggerRef}
+					onNoteChange={refreshStoredCard}
+				/>
+			)}
+		</Show>
 	);
 }
 
-function UserCardPopover({
-	data,
-	friendship,
-	withMutualFriends,
-	isOpen,
-	onOpenChange,
-	anchor,
-}: {
+function UserCardPopover(props: {
 	data: UserCardData;
 	/** Lazy-loaded; `undefined` while the friendship fetch is in flight. */
 	friendship: UserCardFriendship | undefined;
+	/** Loads the friendship again after the viewer changed it. */
+	onFriendshipChange: () => void;
 	withMutualFriends: boolean;
 	isOpen: boolean;
 	onOpenChange: (isOpen: boolean) => void;
-	/** The card's own trigger, or the element it is placed at when opened from elsewhere. */
-	anchor:
-		| { trigger: React.ReactElement<Record<string, unknown>> }
-		| { triggerRef: React.RefObject<HTMLElement | null> };
+	trigger?: JSX.Element;
+	/** Returns the element the card is placed at when opened from elsewhere, instead of `trigger`. */
+	triggerRef?: () => HTMLElement | null | undefined;
+	onNoteChange: () => void;
 }) {
 	const { t } = useTranslation(["common", "q"]);
+	const cards = useUserCardsStore();
 
-	// on narrow viewports the card is placed vertically so React Aria can shift it to stay on-screen
-	const placement = useLayoutSize() === "mobile" ? "bottom" : "right";
+	// a card from the tab's store is fetched again when opened once it is no longer fresh
+	createEffect(
+		() =>
+			props.isOpen && cards.card(props.data.id) ? props.data.id : undefined,
+		(storedUserId) => {
+			if (storedUserId !== undefined) cards.request([storedUserId]);
+		},
+	);
+
+	// on narrow viewports the card is placed vertically so it can shift to stay on-screen
+	const layoutSize = useLayoutSize();
+	const placement = () => (layoutSize() === "mobile" ? "bottom" : "right");
 
 	const user = useUser();
-	const isOwnCard = user?.id === data.id;
+	const isOwnCard = () => user()?.id === props.data.id;
 
 	// outside the popover so the modals survive it closing when they take focus
-	const [isNoteDialogOpen, setIsNoteDialogOpen] = React.useState(false);
-	const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = React.useState(false);
-	const [isReportDialogOpen, setIsReportDialogOpen] = React.useState(false);
+	const [isNoteDialogOpen, setIsNoteDialogOpen] = createSignal(false);
+	const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = createSignal(false);
+	const [isReportDialogOpen, setIsReportDialogOpen] = createSignal(false);
+	const deleteNote = useMutation(mutations.deleteUserCardNote);
 
-	// close the popover so only the modal is shown
 	const openNoteDialog = () => {
-		onOpenChange(false);
+		props.onOpenChange(false);
 		setIsNoteDialogOpen(true);
 	};
 
 	const openDeleteConfirm = () => {
-		onOpenChange(false);
+		props.onOpenChange(false);
 		setIsDeleteConfirmOpen(true);
 	};
 
 	const openReportDialog = () => {
-		onOpenChange(false);
+		props.onOpenChange(false);
 		setIsReportDialogOpen(true);
 	};
 
-	const content = (
+	const content = () => (
 		<CardContent
-			data={data}
-			friendship={friendship}
-			isOwnCard={isOwnCard}
-			withMutualFriends={withMutualFriends}
+			data={props.data}
+			friendship={props.friendship}
+			onFriendshipChange={props.onFriendshipChange}
+			isOwnCard={isOwnCard()}
+			withMutualFriends={props.withMutualFriends}
 			onEditNote={openNoteDialog}
 			onDeleteNote={openDeleteConfirm}
-			onReport={user ? openReportDialog : undefined}
+			onReport={user() ? openReportDialog : undefined}
 		/>
 	);
 
 	return (
 		<>
-			{"triggerRef" in anchor ? (
+			{props.triggerRef ? (
 				<SendouAnchoredPopover
-					isOpen={isOpen}
-					onOpenChange={onOpenChange}
-					triggerRef={anchor.triggerRef}
-					placement={placement}
+					isOpen={props.isOpen}
+					onOpenChange={(isOpen) => props.onOpenChange(isOpen)}
+					triggerRef={props.triggerRef}
+					placement={placement()}
 					popoverClassName={styles.popover}
-					aria-label={data.username}
+					aria-label={props.data.username}
 				>
-					{content}
+					{content()}
 				</SendouAnchoredPopover>
 			) : (
 				<SendouPopover
-					isOpen={isOpen}
-					onOpenChange={onOpenChange}
-					placement={placement}
+					isOpen={props.isOpen}
+					onOpenChange={(isOpen) => props.onOpenChange(isOpen)}
+					placement={placement()}
 					popoverClassName={styles.popover}
-					trigger={anchor.trigger}
+					trigger={props.trigger}
 				>
-					{content}
+					{content()}
 				</SendouPopover>
 			)}
-			{isNoteDialogOpen ? (
-				<React.Suspense>
+			{isNoteDialogOpen() ? (
+				<Loading>
 					<AddPrivateNoteDialog
-						userId={data.id}
-						username={data.username}
-						note={data.privateNote}
+						userId={props.data.id}
+						username={props.data.username}
+						note={props.data.privateNote}
 						onClose={() => setIsNoteDialogOpen(false)}
+						onSaved={props.onNoteChange}
 					/>
-				</React.Suspense>
+				</Loading>
 			) : null}
-			{isReportDialogOpen ? (
-				<React.Suspense>
+			{isReportDialogOpen() ? (
+				<Loading>
 					<ReportUserDialog
-						userId={data.id}
-						username={data.username}
+						userId={props.data.id}
+						username={props.data.username}
 						onClose={() => setIsReportDialogOpen(false)}
 					/>
-				</React.Suspense>
+				</Loading>
 			) : null}
 			<FormWithConfirm
-				isOpen={isDeleteConfirmOpen}
+				isOpen={isDeleteConfirmOpen()}
 				onOpenChange={setIsDeleteConfirmOpen}
-				action={userCardNotePage(data.id)}
-				fields={[["_action", "DELETE"]]}
+				onConfirm={async () => {
+					await deleteNote(props.data.id);
+					props.onNoteChange();
+				}}
 				dialogHeading={t("q:privateNote.delete.header", {
-					name: data.username,
+					name: props.data.username,
 				})}
 				submitButtonText={t("common:actions.delete")}
 			/>
@@ -382,54 +416,28 @@ function UserCardPopover({
 }
 
 /**
- * Like {@link useUserCardData}, falling back to the card a `loadOnOpen` `UserCard` of the user
- * fetched, which is revalidated after actions (a private note edit) like a loader.
+ * `UserCardData` from the closest `UserCardsContext` or else the tab's `UserCardsProvider`, `undefined` when neither
+ * has it.
  */
-export function useLoadedUserCardData(
-	userId: number | undefined,
-): UserCardData | undefined {
-	const lookedUpData = useUserCardData(userId);
-	const cardFetcher = useCardFetcher(userId);
-
-	return lookedUpData ?? cardFetcher.data?.card ?? undefined;
-}
-
-// keyed so every trigger of one user (a chat avatar, name and pings) shares one fetch
-function useCardFetcher(userId: number | undefined) {
-	return useFetcher<UserCardLoaderData>({
-		key: userId === undefined ? undefined : `user-card-${userId}`,
-	});
-}
-
-/** `UserCardData` from any matched route loader that spread `{ userCards }`, or `undefined`. */
 export function useUserCardData(
-	userId: number | undefined,
-): UserCardData | undefined {
-	const matches = useMatches();
+	userId: Accessor<number | undefined>,
+): Accessor<UserCardData | undefined> {
+	const contextCards = useContext(UserCardsContext);
+	const storedCards = useUserCardsStore();
 
-	if (typeof userId !== "number") return undefined;
+	return () => {
+		const id = userId();
+		if (typeof id !== "number") return undefined;
 
-	for (const match of matches) {
-		const data = match.loaderData as { userCards?: UserCardsById } | undefined;
-		const card = data?.userCards?.[userId];
-		if (card) return card;
-	}
-
-	return undefined;
+		return contextCards()?.[id] ?? storedCards.card(id);
+	};
 }
 
-function CardContent({
-	data,
-	friendship,
-	isOwnCard,
-	withMutualFriends,
-	onEditNote,
-	onDeleteNote,
-	onReport,
-}: {
+function CardContent(props: {
 	data: UserCardData;
 	/** Lazy-loaded; `undefined` while the friendship fetch is in flight. */
 	friendship: UserCardFriendship | undefined;
+	onFriendshipChange: () => void;
 	isOwnCard: boolean;
 	withMutualFriends: boolean;
 	onEditNote: () => void;
@@ -439,81 +447,94 @@ function CardContent({
 }) {
 	const { t } = useTranslation(["common", "user"]);
 	const location = useLocation();
-	const isLoggedIn = Boolean(useUser());
+	const user = useUser();
+	const isLoggedIn = () => Boolean(user());
 
-	const [isNoteOpen, setIsNoteOpen] = React.useState(false);
+	const [isNoteOpen, setIsNoteOpen] = createSignal(false);
 
-	const stats = data.stats.toSorted(
-		(a, b) => STAT_ORDER[a.type] - STAT_ORDER[b.type],
-	);
+	const stats = () =>
+		props.data.stats.toSorted(
+			(a, b) => STAT_ORDER[a.type] - STAT_ORDER[b.type],
+		);
 
-	const romanizedUsername = useRomanizedName(data.username);
+	const romanizedUsername = useRomanizedName(() => props.data.username);
 
-	const editPageUrl = userCardEditPage({
-		returnTo: `${location.pathname}${location.search}`,
-	});
+	const editPageUrl = () =>
+		userCardEditPage({
+			returnTo: `${location.pathname}${location.search}`,
+		});
 
-	// an existing note shows in-place (toggled); with no note the button opens the add modal directly
-	const showNoteView = isNoteOpen && data.privateNote !== null;
+	const showNoteView = () => isNoteOpen() && props.data.privateNote !== null;
 	const onNoteButtonPress = () => {
-		if (data.privateNote === null) {
-			onEditNote();
+		if (props.data.privateNote === null) {
+			props.onEditNote();
 			return;
 		}
 		setIsNoteOpen((prev) => !prev);
 	};
+	const notePressShortcut = () =>
+		props.isOwnCard || !isLoggedIn() ? undefined : onNoteButtonPress;
 
 	return (
 		<div
-			className={styles.card}
-			style={customThemeStyle(data.customTheme)}
-			data-custom-theme={data.customTheme ? true : undefined}
+			class={styles.card}
+			style={customThemeStyle(props.data.customTheme)}
+			data-custom-theme={props.data.customTheme ? "true" : undefined}
 		>
-			<Banner banner={data.banner} />
-			{data.freeAgentPostId !== null ? (
+			<Banner banner={props.data.banner} />
+			{props.data.freeAgentPostId !== null ? (
 				<LinkButton
-					to={`${lfgSearchParams.href(LFG_PAGE, { post: data.freeAgentPostId })}#${data.freeAgentPostId}`}
+					to={`${lfgSearchParams.href(LFG_PAGE, { post: props.data.freeAgentPostId })}#${props.data.freeAgentPostId}`}
 					size="miniscule"
 					icon={<Megaphone />}
-					className={styles.freeAgentBadge}
+					class={styles.freeAgentBadge}
 				>
 					{t("user:card.freeAgent")}
 				</LinkButton>
 			) : null}
-			<div className={styles.iconButtons}>
-				{isOwnCard ? (
-					<LinkButton to={editPageUrl} size="miniscule" icon={<Pencil />}>
+			<div class={styles.iconButtons}>
+				{props.isOwnCard ? (
+					<LinkButton to={editPageUrl()} size="miniscule" icon={<Pencil />}>
 						{t("common:actions.edit")}
 					</LinkButton>
 				) : (
 					<>
 						{process.env.NODE_ENV === "development" ? (
-							<ImpersonateButton userId={data.id} />
+							<ImpersonateButton userId={props.data.id} />
 						) : null}
-						{friendship && !friendship.isFriend && !data.isPlaceholder ? (
+						{props.friendship &&
+						!props.friendship.isFriend &&
+						!props.data.isPlaceholder ? (
 							<FriendRequestButton
-								targetUserId={data.id}
-								sentFriendRequest={friendship.sentFriendRequest}
-								incomingFriendRequestId={friendship.incomingFriendRequestId}
+								targetUserId={props.data.id}
+								sentFriendRequest={props.friendship.sentFriendRequest}
+								incomingFriendRequestId={
+									props.friendship.incomingFriendRequestId
+								}
+								onFriendshipChange={props.onFriendshipChange}
 							/>
 						) : null}
-						{isLoggedIn ? (
+						{isLoggedIn() ? (
 							<SendouButton
 								size="miniscule"
 								shape="circle"
 								icon={
-									data.privateNote !== null ? <NotebookText /> : <NotebookPen />
+									props.data.privateNote !== null ? (
+										<NotebookText />
+									) : (
+										<NotebookPen />
+									)
 								}
 								onClick={onNoteButtonPress}
 								aria-label={t("user:card.editPrivateNote")}
 							/>
 						) : null}
-						{onReport ? (
+						{props.onReport ? (
 							<SendouButton
 								size="miniscule"
 								shape="circle"
 								icon={<Flag />}
-								onClick={onReport}
+								onClick={() => props.onReport?.()}
 								aria-label="Report user"
 								data-testid="report-user-button"
 							/>
@@ -521,73 +542,87 @@ function CardContent({
 					</>
 				)}
 			</div>
-			<div className={styles.identity}>
+			<div class={styles.identity}>
 				<Avatar
-					user={data}
+					user={props.data}
 					size="md"
-					className={styles.avatar}
-					sentiment={data.privateNote?.sentiment}
-					onPress={isOwnCard || !isLoggedIn ? undefined : onNoteButtonPress}
+					class={styles.avatar}
+					sentiment={props.data.privateNote?.sentiment}
+					onPress={notePressShortcut()}
 					withStatus
 				/>
-				<div className={styles.nameGroup}>
-					<h2 className={clsx(styles.username, "truncate")}>
-						{romanizedUsername ?? data.username}
+				<div class={styles.nameGroup}>
+					<h2 class={[styles.username, "truncate"]}>
+						{romanizedUsername() ?? props.data.username}
 					</h2>
-					{data.customUrl || data.pronouns ? (
-						<div className={styles.subtitle}>
-							{data.customUrl ? (
-								<span className="truncate">{data.customUrl}</span>
+					{props.data.customUrl || props.data.pronouns ? (
+						<div class={styles.subtitle}>
+							{props.data.customUrl ? (
+								<span class="truncate">{props.data.customUrl}</span>
 							) : null}
-							{data.customUrl && data.pronouns ? <span>·</span> : null}
-							{data.pronouns ? (
-								<span className={styles.pronouns}>
-									{data.pronouns.subject}/{data.pronouns.object}
+							{props.data.customUrl && props.data.pronouns ? (
+								<span>·</span>
+							) : null}
+							{props.data.pronouns ? (
+								<span class={styles.pronouns}>
+									{props.data.pronouns.subject}/{props.data.pronouns.object}
 								</span>
 							) : null}
 						</div>
 					) : null}
-					{data.friendCode ? (
-						<span className={styles.friendCode}>SW-{data.friendCode}</span>
+					{props.data.friendCode ? (
+						<span class={styles.friendCode}>SW-{props.data.friendCode}</span>
 					) : (
 						/** reserve space */
-						<span className={styles.friendCode}>{"\u200b"}</span>
+						<span class={styles.friendCode}>{"​"}</span>
 					)}
 				</div>
 			</div>
-			{showNoteView ? (
+			{showNoteView() ? (
 				<NoteView
-					note={data.privateNote}
-					onEdit={onEditNote}
-					onDelete={onDeleteNote}
+					note={props.data.privateNote}
+					onEdit={props.onEditNote}
+					onDelete={props.onDeleteNote}
 				/>
 			) : (
 				<>
-					{stats.length > 0 ? (
-						<div className={styles.stats}>
-							{stats.map((stat, i) => (
-								<React.Fragment key={stat.type}>
-									{i > 0 ? <span className={styles.statDivider} /> : null}
-									<Stat stat={stat} />
-								</React.Fragment>
-							))}
+					{stats().length > 0 ? (
+						<div class={styles.stats}>
+							<For each={stats()} keyed={(stat) => stat.type}>
+								{(stat, i) => (
+									<>
+										{i() > 0 ? <span class={styles.statDivider} /> : null}
+										<Stat stat={stat()} />
+									</>
+								)}
+							</For>
 						</div>
 					) : null}
-					{isOwnCard || !withMutualFriends || !isLoggedIn ? null : (
-						<CardMutualFriends friendship={friendship} />
+					{props.isOwnCard ||
+					!props.withMutualFriends ||
+					!isLoggedIn() ? null : (
+						<CardMutualFriends friendship={props.friendship} />
 					)}
-					{data.shortBio ? <p className={styles.bio}>{data.shortBio}</p> : null}
-					<div className={styles.links}>
-						<LinkButton to={userPage(data)} variant="outlined" size="small">
+					{props.data.shortBio ? (
+						<p class={styles.bio}>{props.data.shortBio}</p>
+					) : null}
+					<div class={styles.links}>
+						<LinkButton
+							to={userPage(props.data)}
+							variant="outlined"
+							size="small"
+						>
 							{t("user:card.viewUserPage")}
 						</LinkButton>
-						{data.stream ? (
+						{props.data.stream ? (
 							<LinkButton
-								to={data.stream.url}
+								to={props.data.stream.url}
 								isExternal
 								variant="outlined"
 								size="small"
-								icon={<StreamPlatformIcon platform={data.stream.platform} />}
+								icon={
+									<StreamPlatformIcon platform={props.data.stream.platform} />
+								}
 							>
 								{t("user:card.watchStream")}
 							</LinkButton>
@@ -599,11 +634,7 @@ function CardContent({
 	);
 }
 
-function NoteView({
-	note,
-	onEdit,
-	onDelete,
-}: {
+function NoteView(props: {
 	note: UserCardData["privateNote"];
 	onEdit: () => void;
 	onDelete: () => void;
@@ -611,25 +642,27 @@ function NoteView({
 	const { t } = useTranslation(["common", "user"]);
 
 	return (
-		<div className={styles.noteView}>
-			<div className={styles.noteHeaderGroup}>
-				<span className={styles.noteHeader}>{t("user:card.privateNote")}</span>
-				{note ? (
+		<div class={styles.noteView}>
+			<div class={styles.noteHeaderGroup}>
+				<span class={styles.noteHeader}>{t("user:card.privateNote")}</span>
+				{props.note ? (
 					<LocaleTime
-						date={note.updatedAt}
+						date={props.note.updatedAt}
 						options={{ day: "numeric", month: "numeric", year: "numeric" }}
-						className={styles.noteDate}
+						class={styles.noteDate}
 						inline
 					/>
 				) : null}
 			</div>
-			{note?.text ? <p className={styles.noteText}>{note.text}</p> : null}
-			<div className={styles.noteViewActions}>
+			{props.note?.text ? (
+				<p class={styles.noteText}>{props.note.text}</p>
+			) : null}
+			<div class={styles.noteViewActions}>
 				<SendouButton
 					variant="minimal"
 					size="miniscule"
 					icon={<Pencil />}
-					onClick={onEdit}
+					onClick={() => props.onEdit()}
 				>
 					{t("common:actions.edit")}
 				</SendouButton>
@@ -637,7 +670,7 @@ function NoteView({
 					variant="minimal-destructive"
 					size="miniscule"
 					icon={<Trash2 />}
-					onClick={onDelete}
+					onClick={() => props.onDelete()}
 				>
 					{t("common:actions.delete")}
 				</SendouButton>
@@ -647,103 +680,91 @@ function NoteView({
 }
 
 /** Sends a friend request, or accepts one the shown user already sent; cancelling happens on `/friends`. */
-function FriendRequestButton({
-	targetUserId,
-	sentFriendRequest,
-	incomingFriendRequestId,
-}: {
+function FriendRequestButton(props: {
 	targetUserId: number;
 	sentFriendRequest: boolean;
 	incomingFriendRequestId: number | null;
+	onFriendshipChange: () => void;
 }) {
 	const { t } = useTranslation(["user"]);
-	const fetcher = useFetcher();
-	const acceptRequest = useActionSubmit(acceptFriendRequestSchema, {
-		action: FRIENDS_PAGE,
-		fetcher,
-	});
-	const sendRequest = useActionSubmit(sendFriendRequestBaseSchema, {
-		action: FRIENDS_PAGE,
-		fetcher,
-	});
-	const previousStateRef = React.useRef(fetcher.state);
-	const acceptsIncomingRequest = incomingFriendRequestId !== null;
+	const sendRequest = useMutation(friendsMutations.sendFriendRequest);
+	const acceptRequest = useMutation(friendsMutations.acceptFriendRequest);
+	const [hasSentRequest, setHasSentRequest] = createSignal(false);
+	const acceptsIncomingRequest = () => props.incomingFriendRequestId !== null;
 
-	// the send toast waits for the round-trip (the action can still reject on the pending limit); the
-	// accept path unmounts this button on revalidation, so its toast fires from the press handler
-	React.useEffect(() => {
-		if (
-			!acceptsIncomingRequest &&
-			previousStateRef.current === "submitting" &&
-			fetcher.state !== "submitting" &&
-			fetcher.data === null
-		) {
-			toastQueue.add(
-				{ message: t("user:card.friendRequestSent"), variant: "success" },
-				{ timeout: 5000 },
-			);
-		}
-		previousStateRef.current = fetcher.state;
-	}, [fetcher.state, fetcher.data, acceptsIncomingRequest, t]);
+	// the send toast waits for the round-trip (it can still be rejected on the pending limit); accepting unmounts
+	// this button once the friendship reloads, so its toast shows on the press
+	const send = async () => {
+		const sent = await sendRequest(props.targetUserId);
+		if (!sent) return;
 
-	if (acceptsIncomingRequest) {
-		return (
-			<SendouButton
-				size="miniscule"
-				shape="circle"
-				icon={<UserPlus />}
-				isDisabled={fetcher.state !== "idle" || fetcher.data === null}
-				aria-label="Accept friend request"
-				onClick={() => {
-					if (incomingFriendRequestId === null) return;
-					toastQueue.add(
-						{
-							message: t("user:card.friendRequestAccepted"),
-							variant: "success",
-						},
-						{ timeout: 5000 },
-					);
-					acceptRequest.submit("ACCEPT_REQUEST", {
-						friendRequestId: incomingFriendRequestId,
-					});
-				}}
-			/>
+		setHasSentRequest(true);
+		props.onFriendshipChange();
+		toastQueue.add(
+			{ message: t("user:card.friendRequestSent"), variant: "success" },
+			{ timeout: 5000 },
 		);
-	}
+	};
 
-	const requestPending =
-		sentFriendRequest || fetcher.state !== "idle" || fetcher.data === null;
-
-	if (requestPending) {
-		return (
-			<SendouButton
-				size="miniscule"
-				shape="circle"
-				icon={<UserRoundCheck />}
-				isDisabled
-				aria-label={t("user:card.friendRequestPending")}
-			/>
+	const accept = async (friendRequestId: number) => {
+		toastQueue.add(
+			{
+				message: t("user:card.friendRequestAccepted"),
+				variant: "success",
+			},
+			{ timeout: 5000 },
 		);
-	}
+		await acceptRequest(friendRequestId);
+		props.onFriendshipChange();
+	};
+
+	const requestPending = () =>
+		props.sentFriendRequest || hasSentRequest() || sendRequest.pending();
 
 	return (
-		<SendouButton
-			size="miniscule"
-			shape="circle"
-			icon={<UserPlus />}
-			aria-label={t("user:card.sendFriendRequest")}
-			onClick={() =>
-				sendRequest.submit("SEND_REQUEST", { userId: targetUserId })
+		<Switch
+			fallback={
+				<SendouButton
+					size="miniscule"
+					shape="circle"
+					icon={<UserPlus />}
+					aria-label={t("user:card.sendFriendRequest")}
+					onClick={() => void send()}
+				/>
 			}
-		/>
+		>
+			<Match when={acceptsIncomingRequest()}>
+				<SendouButton
+					size="miniscule"
+					shape="circle"
+					icon={<UserPlus />}
+					isDisabled={acceptRequest.pending()}
+					aria-label="Accept friend request"
+					onClick={() => {
+						const friendRequestId = props.incomingFriendRequestId;
+						if (friendRequestId === null) return;
+						void accept(friendRequestId);
+					}}
+				/>
+			</Match>
+			<Match when={requestPending()}>
+				<SendouButton
+					size="miniscule"
+					shape="circle"
+					icon={<UserRoundCheck />}
+					isDisabled
+					aria-label={t("user:card.friendRequestPending")}
+				/>
+			</Match>
+		</Switch>
 	);
 }
 
-function ImpersonateButton({ userId }: { userId: number }) {
+function ImpersonateButton(props: { userId: number }) {
 	const location = useLocation();
 
 	return (
-		<Form method="post" action={impersonateUrl(userId)} reloadDocument>
+		<form method="post" action={impersonateUrl(props.userId)}>
 			<input
 				type="hidden"
 				name="returnTo"
@@ -756,28 +777,26 @@ function ImpersonateButton({ userId }: { userId: number }) {
 				icon={<VenetianMask />}
 				aria-label="Impersonate user"
 			/>
-		</Form>
+		</form>
 	);
 }
 
 /** Has reserved height so the card does not shift when the lazy friendship fetch resolves. */
-function CardMutualFriends({
-	friendship,
-}: {
+function CardMutualFriends(props: {
 	friendship: UserCardFriendship | undefined;
 }) {
 	const { t } = useTranslation(["user"]);
 
 	return (
-		<div className={styles.mutualFriends}>
-			{friendship === undefined ? null : friendship.mutualFriends.length ===
-				0 ? (
-				<span className={styles.noMutualFriends}>
+		<div class={styles.mutualFriends}>
+			{props.friendship === undefined ? null : props.friendship.mutualFriends
+					.length === 0 ? (
+				<span class={styles.noMutualFriends}>
 					{t("user:card.noMutualFriends")}
 				</span>
 			) : (
 				<MutualFriends
-					mutualFriends={friendship.mutualFriends}
+					mutualFriends={props.friendship.mutualFriends}
 					withoutPopover
 				/>
 			)}
@@ -785,125 +804,165 @@ function CardMutualFriends({
 	);
 }
 
-function Banner({ banner }: { banner: UserCardData["banner"] }) {
-	const style = (() => {
+function Banner(props: { banner: UserCardData["banner"] }) {
+	const style = (): JSX.CSSProperties => {
+		const banner = props.banner;
 		switch (banner.type) {
 			case "STAGE":
 				return {
-					backgroundImage: `url(${stageBannerImageUrl(banner.stageId)})`,
+					"background-image": `url(${stageBannerImageUrl(banner.stageId)})`,
 				};
 			case "URL":
-				return { backgroundImage: `url(${banner.url})` };
+				return { "background-image": `url(${banner.url})` };
 			case "COLOR":
-				return { backgroundColor: banner.hexCode };
+				return { "background-color": banner.hexCode };
 			default:
 				assertUnreachable(banner);
 		}
-	})();
+	};
 
 	return (
-		<div
-			className={styles.banner}
-			style={style}
-			data-testid="user-card-banner"
-		/>
+		<div class={styles.banner} style={style()} data-testid="user-card-banner" />
 	);
 }
 
-function Stat({ stat }: { stat: UserCardData["stats"][number] }) {
+function Stat(props: { stat: UserCardData["stats"][number] }) {
 	const { t } = useTranslation(["user"]);
 
-	switch (stat.type) {
-		case "XP": {
-			const unverified = stat.values.find((value) => !value.isVerified);
-			const verified = stat.values.find((value) => value.isVerified);
-			const primary = unverified ?? verified;
-			const secondary = unverified ? verified : undefined;
-
-			return (
-				<span className={clsx(styles.stat, styles.xpStat)}>
-					{primary ? (
-						<span className={styles.xpPrimary}>
-							<span className={styles.xpPrimaryIcons}>
-								{primary.isVerified ? (
-									<BadgeCheck
-										className={
-											primary.region === "WEST"
-												? styles.xpVerifiedIconSmall
-												: styles.xpVerifiedIconLarge
-										}
-									/>
-								) : null}
-								<DivImage region={primary.region} />
-							</span>
-							{primary.points}
-							{t("user:card.xp")}
-						</span>
-					) : null}
-					{secondary ? (
-						<span className={styles.xpVerified}>
-							<BadgeCheck className={styles.xpVerifiedIconSmall} />
-							<DivImage region={secondary.region} />
-							{secondary.points}
-							{t("user:card.xp")}
-						</span>
-					) : null}
-				</span>
-			);
-		}
-		case "DIV":
-			return <span className={styles.stat}>Div {stat.value}</span>;
-		case "PLUS":
-			return (
-				<span className={clsx(styles.stat, styles.plusStat)}>
-					<Image path={navIconUrl("plus")} alt="+" size={24} />
-					{stat.value}
-				</span>
-			);
-		case "SEASON":
-			return (
-				<span className={styles.seasonStat}>
-					<TierImage tier={stat.value} width={32} />
-					{typeof stat.top === "number" ? (
-						<span className={styles.seasonTop}>
-							<Placement
-								placement={stat.top}
-								size={14}
-								showAsSuperscript={false}
-								textOnly
-							/>
-						</span>
-					) : null}
-				</span>
-			);
-		default:
-			assertUnreachable(stat);
-	}
-}
-
-function DivImage({ region }: { region: XRankPlacementRegion }) {
-	const { t } = useTranslation(["common"]);
-
-	if (region !== "WEST") return null;
+	const xpStat = () => (props.stat.type === "XP" ? props.stat : null);
+	const divStat = () => (props.stat.type === "DIV" ? props.stat : null);
+	const plusStat = () => (props.stat.type === "PLUS" ? props.stat : null);
+	const seasonStat = () => (props.stat.type === "SEASON" ? props.stat : null);
 
 	return (
-		<Image
-			path={brandImageUrl(TENTATEK_BRAND_ID)}
-			alt={t("common:divisions.WEST")}
-			width={18}
-			height={18}
-		/>
+		<Switch>
+			<Match when={xpStat()}>
+				{(stat) => {
+					const unverified = () =>
+						stat().values.find((value) => !value.isVerified);
+					const verified = () =>
+						stat().values.find((value) => value.isVerified);
+					const primary = () => unverified() ?? verified();
+					const secondary = () => (unverified() ? verified() : undefined);
+
+					return (
+						<span class={[styles.stat, styles.xpStat]}>
+							<Show when={primary()}>
+								{(primaryValue) => (
+									<span class={styles.xpPrimary}>
+										<span class={styles.xpPrimaryIcons}>
+											{primaryValue().isVerified ? (
+												<BadgeCheck
+													class={
+														primaryValue().region === "WEST"
+															? styles.xpVerifiedIconSmall
+															: styles.xpVerifiedIconLarge
+													}
+												/>
+											) : null}
+											<DivImage region={primaryValue().region} />
+										</span>
+										{primaryValue().points}
+										{t("user:card.xp")}
+									</span>
+								)}
+							</Show>
+							<Show when={secondary()}>
+								{(secondaryValue) => (
+									<span class={styles.xpVerified}>
+										<BadgeCheck class={styles.xpVerifiedIconSmall} />
+										<DivImage region={secondaryValue().region} />
+										{secondaryValue().points}
+										{t("user:card.xp")}
+									</span>
+								)}
+							</Show>
+						</span>
+					);
+				}}
+			</Match>
+			<Match when={divStat()}>
+				{(stat) => <span class={styles.stat}>Div {stat().value}</span>}
+			</Match>
+			<Match when={plusStat()}>
+				{(stat) => (
+					<span class={[styles.stat, styles.plusStat]}>
+						<Image path={navIconUrl("plus")} alt="+" size={24} />
+						{stat().value}
+					</span>
+				)}
+			</Match>
+			<Match when={seasonStat()}>
+				{(stat) => (
+					<span class={styles.seasonStat}>
+						<TierImage tier={stat().value} width={32} />
+						{typeof stat().top === "number" ? (
+							<span class={styles.seasonTop}>
+								<Placement
+									placement={stat().top as number}
+									size={14}
+									showAsSuperscript={false}
+									textOnly
+								/>
+							</span>
+						) : null}
+					</span>
+				)}
+			</Match>
+		</Switch>
+	);
+}
+
+function DivImage(props: { region: XRankPlacementRegion }) {
+	const { t } = useTranslation(["common"]);
+
+	return (
+		<>
+			{props.region !== "WEST" ? null : (
+				<Image
+					path={brandImageUrl(TENTATEK_BRAND_ID)}
+					alt={t("common:divisions.WEST")}
+					width={18}
+					height={18}
+				/>
+			)}
+		</>
 	);
 }
 
 function customThemeStyle(
 	customTheme: UserCardData["customTheme"],
-): React.CSSProperties {
+): JSX.CSSProperties {
 	if (!customTheme) return {};
 
 	return R.pickBy(
 		customTheme,
 		(value, key) =>
 			value !== null && !key.includes("--_size") && !key.includes("--_border"),
-	) as React.CSSProperties;
+	) as JSX.CSSProperties;
+}
+
+/** The viewer's friendship with a card's user, `undefined` until `load` (or `reload`, after the viewer changed it) lands. */
+function useFriendship() {
+	const [data, setData] = createSignal<UserCardFriendship>();
+	let lastLoad: { userId: number; withMutualFriends: boolean } | undefined;
+
+	const load = async (userId: number, withMutualFriends: boolean) => {
+		lastLoad = { userId, withMutualFriends };
+		try {
+			const friendship = await friendshipQueries.userCardFriendship(
+				userId,
+				withMutualFriends,
+			);
+			setData(friendship);
+		} catch (error) {
+			logger.warn("Loading the user card friendship failed", error);
+		}
+	};
+
+	const reload = () => {
+		if (lastLoad) void load(lastLoad.userId, lastLoad.withMutualFriends);
+	};
+
+	return { data, load, reload };
 }

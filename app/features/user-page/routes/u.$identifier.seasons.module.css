@@ -28,7 +28,7 @@
 		background-color: var(--color-bg-higher);
 	}
 
-	&[aria-current="page"] {
+	&[aria-current="true"] {
 		background-color: var(--color-bg-higher);
 	}
 }

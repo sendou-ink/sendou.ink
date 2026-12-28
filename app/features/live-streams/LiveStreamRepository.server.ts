@@ -42,7 +42,6 @@ export function insertTournamentStreamViewerCounts(
 		.execute();
 }
 
-/** Ids of the users live right now on one of their connected accounts. */
 export async function findStreamingUserIds() {
 	const rows = await db
 		.selectFrom("LiveStream")

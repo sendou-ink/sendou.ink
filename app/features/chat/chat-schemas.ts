@@ -3,7 +3,6 @@ import { hidden, textField } from "~/form/fields";
 import { SHORT_NANOID_LENGTH } from "~/utils/id";
 import {
 	HELPDESK_MESSAGE_MAX_LENGTH,
-	MESSAGE_MAX_LENGTH,
 	messageMaxRawLength,
 } from "./chat-constants";
 import * as Emojis from "./core/Emojis";
@@ -43,9 +42,6 @@ export function sendChatMessageSchemaOf(maxLength: number) {
 		),
 	});
 }
-
-export const sendChatMessageSchema =
-	sendChatMessageSchemaOf(MESSAGE_MAX_LENGTH);
 
 /** A message of a helpdesk thread or notes room. */
 export const sendHelpdeskChatMessageSchema = sendChatMessageSchemaOf(

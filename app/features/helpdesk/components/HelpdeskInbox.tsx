@@ -1,4 +1,11 @@
-import clsx from "clsx";
+import { dynamic, type JSX } from "@solidjs/web";
+import { children, createSignal, For, onSettled } from "solid-js";
+import { Avatar } from "~/components/Avatar";
+import { EmptyState } from "~/components/EmptyState";
+import {
+	SendouChipRadio,
+	SendouChipRadioGroup,
+} from "~/components/elements/ChipRadio";
 import {
 	ArrowUpFromLine,
 	CircleCheck,
@@ -6,23 +13,15 @@ import {
 	Heart,
 	type LucideIcon,
 	UserCheck,
-} from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
-import { Avatar } from "~/components/Avatar";
-import { EmptyState } from "~/components/EmptyState";
-import {
-	SendouChipRadio,
-	SendouChipRadioGroup,
-} from "~/components/elements/ChipRadio";
+} from "~/components/icons/lucide";
 import { Label } from "~/components/Label";
 import * as NavigationProgress from "~/components/layout/navigation-progress";
 import { Pagination } from "~/components/Pagination";
-import { useTopicRevalidation } from "~/features/chat/chat-hooks";
 import { useFormatDistanceToNow } from "~/hooks/intl/useFormatDistanceToNow";
 import { useSearchParamPagination } from "~/hooks/useSearchParamPagination";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParamsTyped } from "~/modules/search-params/hooks";
+import type { SearchParamsValues } from "~/modules/search-params/search-params";
 import type * as HelpdeskInboxServer from "../HelpdeskInbox.server";
 import type {
 	HelpdeskCategory,
@@ -37,6 +36,9 @@ import { HelpdeskPostStatusBadge } from "./HelpdeskPostStatusBadge";
 
 type InboxData = Awaited<ReturnType<typeof HelpdeskInboxServer.load>>;
 type InboxPost = InboxData["posts"][number];
+type InboxParams = SearchParamsValues<
+	(typeof helpdeskInboxSearchParams)["shape"]
+>;
 
 const STATUS_CHIPS: Array<{ status: HelpdeskPostStatus; icon: LucideIcon }> = [
 	{ status: "OPEN", icon: Clock },
@@ -47,56 +49,51 @@ const STATUS_CHIPS: Array<{ status: HelpdeskPostStatus; icon: LucideIcon }> = [
 /**
  * A helpdesk's inbox for its handlers: the posts of a status tab beside the post the URL names, the
  * first one until another is picked. Where the detail doesn't fit beside the list, picking a post opens
- * its own page instead.
+ * its own page instead. The page keeps the inbox live, through its helpdesk's inbox channel.
  */
-export function HelpdeskInbox({
-	inbox,
-	categories,
-	channel,
-	pinned = [],
-}: {
+export function HelpdeskInbox(props: {
 	inbox: InboxData;
-	/** The helpdesk's categories, for the filter. */
 	categories: readonly HelpdeskCategory[];
-	/** Channel that broadcasts the inbox's changes. */
-	channel: string;
-	/** Cards listed above the open posts while no category is picked, counted as open, e.g. a tournament's TO requests. */
-	pinned?: Array<{ key: string; card: React.ReactNode }>;
+	/** List items shown above the open posts while no category is picked, counted as open, e.g. a tournament's TO requests. */
+	pinned?: JSX.Element;
+	pinnedCount?: number;
 }) {
 	const { t } = useTranslation(["helpdesk"]);
 	const [params, setParams] = useSearchParamsTyped(helpdeskInboxSearchParams);
-	const layoutRef = React.useRef<HTMLDivElement>(null);
-	const listRef = React.useRef<HTMLDivElement>(null);
-	const detailRef = React.useRef<HTMLDivElement>(null);
+	const pinned = children(() => props.pinned);
+	let layoutElement: HTMLDivElement | undefined;
+	let listElement: HTMLDivElement | undefined;
+	let detailElement: HTMLDivElement | undefined;
 	// out of sight until measured, so a hidden detail never reads its post's messages
-	const [isDetailShown, setIsDetailShown] = React.useState(false);
-
-	useTopicRevalidation(channel);
+	const [isDetailShown, setIsDetailShown] = createSignal(false);
 
 	const pagination = useSearchParamPagination({
 		definition: helpdeskInboxSearchParams,
-		currentPage: inbox.currentPage,
-		pagesCount: inbox.pagesCount,
-		scrollTargetRef: listRef,
+		currentPage: () => props.inbox.currentPage,
+		pagesCount: () => props.inbox.pagesCount,
+		scrollTarget: () => listElement,
 	});
 
-	const shownPinned = inbox.status === "OPEN" && !inbox.category ? pinned : [];
-	const isEmpty = inbox.posts.length === 0 && shownPinned.length === 0;
+	const pinnedCount = () => props.pinnedCount ?? 0;
+	const showsPinned = () =>
+		props.inbox.status === "OPEN" && !props.inbox.category && pinnedCount() > 0;
+	const isEmpty = () => props.inbox.posts.length === 0 && !showsPinned();
 	// the chips switch at once, the posts only when the new tab's data arrives
-	const isLoadingOtherPosts =
-		params.status !== inbox.status || params.category !== inbox.category;
+	const isLoadingOtherPosts = () =>
+		params().status !== props.inbox.status ||
+		params().category !== props.inbox.category;
 	// likewise the picked post is marked at once, its detail only replaced when its data arrives
-	const shownPostId = inbox.selectedPost?.post.id;
-	const pickedPostId = params.post ?? shownPostId;
+	const shownPostId = () => props.inbox.selectedPost?.post.id;
+	const pickedPostId = () => params().post ?? shownPostId();
 	// an empty detail (e.g. a post of another helpdesk picked by its id) has no load to wait for
-	const isLoadingOtherDetail =
-		shownPostId !== undefined &&
-		(isLoadingOtherPosts || pickedPostId !== shownPostId);
+	const isLoadingOtherDetail = () =>
+		shownPostId() !== undefined &&
+		(isLoadingOtherPosts() || pickedPostId() !== shownPostId());
 
 	// the detail hides by a container query, which only the DOM can tell
-	React.useEffect(() => {
-		const layout = layoutRef.current;
-		const detail = detailRef.current;
+	onSettled(() => {
+		const layout = layoutElement;
+		const detail = detailElement;
 		if (!layout || !detail) return;
 
 		const update = () =>
@@ -106,28 +103,30 @@ export function HelpdeskInbox({
 		observer.observe(layout);
 
 		return () => observer.disconnect();
-	}, []);
+	});
 
 	// the dimmed detail shows the load, the site-wide loading bar would only repeat it
 	const showOtherPosts = (
-		filter: Partial<Pick<typeof params, "status" | "category">>,
+		filter: Partial<Pick<InboxParams, "status" | "category">>,
 	) => {
-		if (isDetailShown && inbox.selectedPost) NavigationProgress.claim();
+		if (isDetailShown() && props.inbox.selectedPost) {
+			NavigationProgress.claim();
+		}
 		setParams(filter);
 	};
 
-	const selectPost = (event: React.MouseEvent, postId: number) => {
+	const selectPost = (event: MouseEvent, postId: number) => {
 		const opensInNewTab =
 			event.button !== 0 ||
 			event.metaKey ||
 			event.ctrlKey ||
 			event.shiftKey ||
 			event.altKey;
-		if (opensInNewTab || !isDetailShown) return;
+		if (opensInNewTab || !isDetailShown()) return;
 
 		event.preventDefault();
 		// no navigation to claim
-		if (postId === params.post) return;
+		if (postId === params().post) return;
 
 		// the marked card and the dimmed detail show the load, the site-wide loading bar would only repeat it
 		NavigationProgress.claim();
@@ -135,179 +134,203 @@ export function HelpdeskInbox({
 	};
 
 	return (
-		<div className={styles.inbox}>
-			<div ref={layoutRef} className={styles.layout}>
-				<div ref={listRef} className={styles.list}>
+		<div class={styles.inbox}>
+			<div ref={layoutElement} class={styles.layout}>
+				<div ref={listElement} class={styles.list}>
 					<SendouChipRadioGroup
 						wrap
 						aria-label={t("helpdesk:inbox.statusFilter")}
 					>
-						{STATUS_CHIPS.map(({ status, icon: Icon }) => (
-							<SendouChipRadio
-								key={status}
-								name="helpdeskInboxStatus"
-								value={status}
-								checked={params.status === status}
-								onChange={() => showOtherPosts({ status })}
-							>
-								<span className={styles.statusChip}>
-									<Icon size={14} aria-hidden />
-									{t(`helpdesk:inbox.status.${status}`)}
-									<span className={styles.statusCount}>
-										{inbox.counts[status] +
-											(status === "OPEN" ? pinned.length : 0)}
-									</span>
-								</span>
-							</SendouChipRadio>
-						))}
+						<For each={STATUS_CHIPS}>
+							{(chip) => {
+								const Icon = dynamic(() => chip.icon);
+
+								return (
+									<SendouChipRadio
+										name="helpdeskInboxStatus"
+										value={chip.status}
+										checked={params().status === chip.status}
+										onChange={() => showOtherPosts({ status: chip.status })}
+									>
+										<span class={styles.statusChip}>
+											<Icon size={14} aria-hidden="true" />
+											{t(`helpdesk:inbox.status.${chip.status}`)}
+											<span class={styles.statusCount}>
+												{props.inbox.counts[chip.status] +
+													(chip.status === "OPEN" ? pinnedCount() : 0)}
+											</span>
+										</span>
+									</SendouChipRadio>
+								);
+							}}
+						</For>
 					</SendouChipRadioGroup>
-					<div className={styles.filter}>
-						<Label htmlFor="helpdeskInboxCategory">
+					<div class={styles.filter}>
+						<Label for="helpdeskInboxCategory">
 							{t("helpdesk:inbox.category")}
 						</Label>
 						<select
 							id="helpdeskInboxCategory"
-							value={params.category ?? ""}
+							value={params().category ?? ""}
 							onChange={(event) =>
 								showOtherPosts({
-									category: event.target.value
-										? (event.target.value as HelpdeskCategory)
+									category: event.currentTarget.value
+										? (event.currentTarget.value as HelpdeskCategory)
 										: null,
 								})
 							}
 						>
-							<option value="">{t("helpdesk:inbox.allCategories")}</option>
-							{categories.map((category) => (
-								<option key={category} value={category}>
-									{t(`helpdesk:categories.${category}.name`)}
-								</option>
-							))}
+							<option value="" selected={!params().category}>
+								{t("helpdesk:inbox.allCategories")}
+							</option>
+							<For each={props.categories}>
+								{(category) => (
+									<option
+										value={category}
+										selected={params().category === category}
+									>
+										{t(`helpdesk:categories.${category}.name`)}
+									</option>
+								)}
+							</For>
 						</select>
 					</div>
-					{isEmpty && isLoadingOtherPosts ? null : isEmpty ? (
-						<EmptyState>{t(`helpdesk:inbox.empty.${inbox.status}`)}</EmptyState>
+					{isEmpty() && isLoadingOtherPosts() ? null : isEmpty() ? (
+						<EmptyState>
+							{t(`helpdesk:inbox.empty.${props.inbox.status}`)}
+						</EmptyState>
 					) : (
 						<ul
-							className={styles.cards}
-							aria-busy={isLoadingOtherPosts}
+							class={styles.cards}
+							aria-busy={isLoadingOtherPosts() ? "true" : "false"}
 							data-testid="helpdesk-inbox-posts"
 						>
-							{shownPinned.map(({ key, card }) => (
-								<li key={key}>{card}</li>
-							))}
-							{inbox.posts.map((post) => (
-								<li key={post.id}>
-									<PostCard
-										post={post}
-										isSelected={post.id === pickedPostId}
-										isDetailShown={isDetailShown}
-										onClick={(event) => selectPost(event, post.id)}
-									/>
-								</li>
-							))}
+							{showsPinned() ? pinned() : null}
+							<For each={props.inbox.posts} keyed={(post) => post.id}>
+								{(post) => (
+									<li>
+										<PostCard
+											post={post()}
+											isSelected={post().id === pickedPostId()}
+											isDetailShown={isDetailShown()}
+											onClick={(event) => selectPost(event, post().id)}
+										/>
+									</li>
+								)}
+							</For>
 						</ul>
 					)}
-					{inbox.pagesCount > 1 ? (
-						<div className={styles.pagination}>
-							<Pagination {...pagination} />
+					{props.inbox.pagesCount > 1 ? (
+						<div class={styles.pagination}>
+							<Pagination
+								currentPage={pagination.currentPage()}
+								pagesCount={pagination.pagesCount()}
+								nextPage={pagination.nextPage}
+								previousPage={pagination.previousPage}
+								setPage={pagination.setPage}
+							/>
 						</div>
 					) : null}
 				</div>
 				<div
-					ref={detailRef}
-					className={clsx(styles.detail, {
-						"loading-dimmed": isLoadingOtherDetail,
-					})}
-					aria-busy={isLoadingOtherDetail}
+					ref={detailElement}
+					class={[styles.detail, { "loading-dimmed": isLoadingOtherDetail() }]}
+					aria-busy={isLoadingOtherDetail() ? "true" : "false"}
 					data-testid="helpdesk-inbox-detail"
 				>
-					{inbox.selectedPost ? (
-						<HelpdeskPostDetail
-							key={inbox.selectedPost.post.id}
-							detail={inbox.selectedPost}
-							isOutOfSight={!isDetailShown}
-						/>
-					) : null}
+					<For
+						each={props.inbox.selectedPost ? [props.inbox.selectedPost] : []}
+						keyed={(detail) => detail.post.id}
+					>
+						{(detail) => (
+							<HelpdeskPostDetail
+								detail={detail()}
+								isOutOfSight={!isDetailShown()}
+							/>
+						)}
+					</For>
 				</div>
 			</div>
 		</div>
 	);
 }
 
-function PostCard({
-	post,
-	isSelected,
-	isDetailShown,
-	onClick,
-}: {
+function PostCard(props: {
 	post: InboxPost;
 	/** Marked as the post beside the list, hidden by the same container query as the detail so it shows from the server render on. */
 	isSelected: boolean;
 	isDetailShown: boolean;
-	onClick: (event: React.MouseEvent) => void;
+	onClick: (event: MouseEvent) => void;
 }) {
 	const { t } = useTranslation(["helpdesk"]);
 	const formatDistanceToNow = useFormatDistanceToNow();
-	const { status } = post;
 	// the selected post's messages are read as they are shown beside the list
-	const unreadCount =
-		(isSelected && isDetailShown) || status === "RESOLVED"
+	const unreadCount = () =>
+		(props.isSelected && props.isDetailShown) ||
+		props.post.status === "RESOLVED"
 			? 0
-			: post.unreadCount;
+			: props.post.unreadCount;
 
 	return (
-		<Link
-			to={helpdeskPostPageOf(post)}
-			onClick={onClick}
-			className={clsx(styles.card, { [styles.selected]: isSelected })}
-			aria-current={isSelected && isDetailShown ? "true" : undefined}
+		<a
+			href={helpdeskPostPageOf(props.post)}
+			onClick={(event) => props.onClick(event)}
+			class={[styles.card, { [styles.selected]: props.isSelected }]}
+			aria-current={
+				props.isSelected && props.isDetailShown ? "true" : undefined
+			}
 			data-testid="helpdesk-inbox-post"
 		>
-			<div className={styles.cardHeader}>
-				<HelpdeskCategoryIcon category={post.category} size="sm" />
-				<span className={styles.cardTitle}>
-					{t(`helpdesk:categories.${post.category}.name`)}
+			<div class={styles.cardHeader}>
+				<HelpdeskCategoryIcon category={props.post.category} size="sm" />
+				<span class={styles.cardTitle}>
+					{t(`helpdesk:categories.${props.post.category}.name`)}
 				</span>
-				<span className={styles.age}>
-					{formatDistanceToNow(post.createdAt, { addSuffix: true })}
+				<span class={styles.age}>
+					{formatDistanceToNow(props.post.createdAt, { addSuffix: true })}
 				</span>
 			</div>
-			<div className={styles.requester}>
-				<Avatar user={post.author} size="xxxs" />
-				<span className={styles.username}>{post.author.username}</span>
+			<div class={styles.requester}>
+				<Avatar user={props.post.author} size="xxxs" />
+				<span class={styles.username}>{props.post.author.username}</span>
 			</div>
-			{post.message ? <p className={styles.message}>{post.message}</p> : null}
-			<div className={styles.cardFooter}>
-				{status === "RESOLVED" ? (
-					<HelpdeskPostStatusBadge status={status} outcome={post.outcome} />
-				) : post.assignedUser ? (
-					<span className={styles.assignee}>
-						<Avatar user={post.assignedUser} size="xxxs" />
-						{post.assignedUser.username}
+			{props.post.message ? (
+				<p class={styles.message}>{props.post.message}</p>
+			) : null}
+			<div class={styles.cardFooter}>
+				{props.post.status === "RESOLVED" ? (
+					<HelpdeskPostStatusBadge
+						status={props.post.status}
+						outcome={props.post.outcome}
+					/>
+				) : props.post.assignedUser ? (
+					<span class={styles.assignee}>
+						<Avatar user={props.post.assignedUser} size="xxxs" />
+						{props.post.assignedUser.username}
 					</span>
 				) : (
-					<span className={styles.unassigned}>
+					<span class={styles.unassigned}>
 						{t("helpdesk:handler.unassigned")}
 					</span>
 				)}
-				{post.isBySupporter ? (
-					<span className={styles.supporter}>
-						<Heart size={12} fill="currentColor" aria-hidden />
+				{props.post.isBySupporter ? (
+					<span class={styles.supporter}>
+						<Heart size={12} fill="currentColor" aria-hidden="true" />
 						{t("helpdesk:post.supporter")}
 					</span>
 				) : null}
-				{post.isEscalated && status !== "RESOLVED" ? (
-					<span className={styles.escalated}>
-						<ArrowUpFromLine size={12} aria-hidden />
+				{props.post.isEscalated && props.post.status !== "RESOLVED" ? (
+					<span class={styles.escalated}>
+						<ArrowUpFromLine size={12} aria-hidden="true" />
 						{t("helpdesk:post.escalated")}
 					</span>
 				) : null}
-				{unreadCount > 0 ? (
-					<span className={styles.unread}>
-						{t("helpdesk:inbox.unread", { count: unreadCount })}
+				{unreadCount() > 0 ? (
+					<span class={styles.unread}>
+						{t("helpdesk:inbox.unread", { count: unreadCount() })}
 					</span>
 				) : null}
 			</div>
-		</Link>
+		</a>
 	);
 }

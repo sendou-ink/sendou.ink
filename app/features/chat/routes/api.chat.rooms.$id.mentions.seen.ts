@@ -1,9 +1,9 @@
 import { requireUser } from "~/features/auth/core/user.server";
 import { resolveNotifications } from "~/features/notifications/core/resolve.server";
-import { defineAction } from "~/form/define-action.server";
+import { defineHandler } from "~/modules/resource-routes/resource-route-handler.server";
 import { idObject } from "~/utils/schema";
 
-export const action = defineAction(
+export const POST = defineHandler(
 	{ params: idObject },
 	async ({ params: { id: roomId } }) => {
 		const user = requireUser();

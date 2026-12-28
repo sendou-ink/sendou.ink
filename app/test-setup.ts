@@ -20,9 +20,11 @@ afterEach(async () => {
 	markDatabaseUnqueried();
 }, 30_000);
 
-// the unit project shares the module cache across files, so a file's fake timers would outlive it
+// the unit project runs many files in one worker, so a file's fake timers and stubbed envs would outlive it
+// (`unstubEnvs` only resets them before the next test, which is after the next file's imports)
 afterAll(() => {
 	vi.useRealTimers();
+	vi.unstubAllEnvs();
 });
 
 // avoids a "Cannot find module '@aws-sdk/core/dist-es/submodules/client/index'" error, delete if tests pass without

@@ -29,6 +29,16 @@ export const lobbyShareLink = ({
 }) =>
 	`${SENDOU_INK_BASE_URL}${lobbySearchParams.href(lobbyPage(lobbyId), { key: shareKey })}`;
 
+/** The lobby's page as its viewers' address bar shows it: with its share key when it is seen only through its link. */
+export const lobbyPagePath = (lobby: {
+	id: number;
+	isLinkOnly: boolean;
+	shareKey: string | null;
+}) =>
+	lobby.isLinkOnly && lobby.shareKey !== null
+		? lobbySearchParams.href(lobbyPage(lobby.id), { key: lobby.shareKey })
+		: lobbyPage(lobby.id);
+
 /** The new lobby page with the lobby's settings filled in, saving them to it. */
 export const editLobbyPage = (lobbyId: number) =>
 	newLobbySearchParams.href(newLobbyPage(), { lobbyId });
@@ -69,7 +79,6 @@ export function modesOfMaps(maps: LobbyMaps): ModeShort[] | null {
 	}
 }
 
-/** Values of the lobby's maps fields: its option of the maps select and the tournament or custom map pool it has. */
 export function mapsFormValues(lobby: {
 	modes: ModeShort[];
 	mapPool: ModeWithStage[] | null;

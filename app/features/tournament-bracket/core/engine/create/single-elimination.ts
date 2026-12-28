@@ -25,7 +25,6 @@ export function createSingleElimination(creator: StageCreator): void {
 	}
 }
 
-/** Consolation final for the semi final losers. */
 function createConsolationFinal(
 	creator: StageCreator,
 	stageId: number,

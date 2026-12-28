@@ -1,4 +1,4 @@
-import clsx from "clsx";
+import { createMemo, Show } from "solid-js";
 import { useVenueTimeFormat } from "~/hooks/intl/useVenueTimeFormat";
 import { databaseTimestampToDate } from "~/utils/dates";
 import { LocaleTime } from "./LocaleTime";
@@ -10,75 +10,77 @@ import styles from "./VenueLocaleTime.module.css";
  * it in brackets when `inline`) when it reads differently. With `to` it's a range like `LocaleTimeRange`. An online
  * event (no `venueTimezone`) renders a plain `LocaleTime` / `LocaleTimeRange`.
  */
-export function VenueLocaleTime({
-	date,
-	to,
-	options,
-	venueTimezone,
-	className,
-	inline,
-}: {
+export function VenueLocaleTime(props: {
 	/** `Date` or database timestamp */
 	date: Date | number;
 	/** End of the range, `Date` or database timestamp */
 	to?: Date | number;
 	options: Intl.DateTimeFormatOptions;
 	venueTimezone: string | null | undefined;
-	className?: string;
+	class?: string;
 	inline?: boolean;
 }) {
 	const { format, formatRange, isLoaded } = useVenueTimeFormat(
-		options,
-		venueTimezone,
+		() => props.options,
+		() => props.venueTimezone,
 	);
 
-	if (!venueTimezone) {
-		return to === undefined ? (
-			<LocaleTime
-				date={date}
-				options={options}
-				className={className}
-				inline={inline}
-			/>
-		) : (
-			<LocaleTimeRange
-				from={date}
-				to={to}
-				options={options}
-				className={className}
-				inline={inline}
-			/>
-		);
-	}
+	const dateObject = () =>
+		typeof props.date === "number"
+			? databaseTimestampToDate(props.date)
+			: props.date;
+	const formatted = createMemo(
+		() => {
+			const to = props.to;
 
-	const dateObject =
-		typeof date === "number" ? databaseTimestampToDate(date) : date;
-	const { venue, viewer } =
-		to === undefined
-			? format(dateObject)
-			: formatRange(
-					dateObject,
-					typeof to === "number" ? databaseTimestampToDate(to) : to,
-				);
+			return to === undefined
+				? format(dateObject())
+				: formatRange(
+						dateObject(),
+						typeof to === "number" ? databaseTimestampToDate(to) : to,
+					);
+		},
+		{ lazy: true },
+	);
 
 	return (
-		<time
-			// see `LocaleTime`
-			suppressHydrationWarning
-			dateTime={dateObject.toISOString()}
-			className={clsx(
-				{ [styles.container]: !inline, invisible: !isLoaded },
-				className,
-			)}
-		>
-			<span>{venue}</span>
-			{viewer ? (
-				inline ? (
-					` (${viewer})`
+		<Show
+			when={props.venueTimezone}
+			fallback={
+				props.to === undefined ? (
+					<LocaleTime
+						date={props.date}
+						options={props.options}
+						class={props.class}
+						inline={props.inline}
+					/>
 				) : (
-					<span className={styles.viewerTime}>{viewer}</span>
+					<LocaleTimeRange
+						from={props.date}
+						to={props.to}
+						options={props.options}
+						class={props.class}
+						inline={props.inline}
+					/>
 				)
-			) : null}
-		</time>
+			}
+		>
+			<time
+				datetime={dateObject().toISOString()}
+				class={[
+					{ [styles.container]: !props.inline, invisible: !isLoaded() },
+					props.class,
+				]}
+			>
+				<span>{formatted().venue}</span>
+				{formatted().viewer ? (
+					props.inline ? (
+						` (${formatted().viewer})`
+					) : (
+						<span class={styles.viewerTime}>{formatted().viewer}</span>
+					)
+				) : null}
+			</time>
+		</Show>
 	);
 }

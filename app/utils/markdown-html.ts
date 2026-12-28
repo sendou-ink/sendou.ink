@@ -162,7 +162,7 @@ const NEW_TAB_LINK_REL = "noopener noreferrer";
 export interface SanitizedElement {
 	tag: string;
 	props: Record<string, unknown>;
-	/** Void elements must be created without children or React warns */
+	/** Void elements must be created without children */
 	isVoid: boolean;
 }
 

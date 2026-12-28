@@ -1,26 +1,21 @@
 import { add, sub } from "date-fns";
 import * as v from "valibot";
 import {
-	reportWeaponSchema,
-	undoWeaponReportSchema,
-} from "~/components/match-page/match-page-schemas";
-import {
 	datetime,
+	idConstant,
 	mapPoolOptional,
 	radioGroup,
 	select,
-	stringConstant,
 	textAreaOptional,
 	textFieldOptional,
 	toggle,
 	tournamentSearchOptional,
 } from "~/form/fields";
 import {
-	_action,
-	coerceNumber,
 	id,
 	superRefine,
 	type ValidationCtx,
+	weaponSplId,
 } from "~/utils/schema";
 import {
 	baseVisibilityWithLinkOnlyField,
@@ -171,10 +166,10 @@ export const newLobbySchema = v.pipe(
 	}),
 );
 
-/** The settings of {@link newLobbySchema} the host can change later, its visibility checked against the lobby's start by the action, see `Visibility.formIssues`. */
+/** The settings of {@link newLobbySchema} the host can change later, its visibility checked against the lobby's start by the mutation, see `Visibility.formIssues`. */
 export const editLobbySchema = v.pipe(
 	v.object({
-		_action: stringConstant("EDIT"),
+		lobbyId: idConstant(),
 		name: nameField,
 		description: descriptionField,
 		label: labelField,
@@ -188,43 +183,54 @@ export const editLobbySchema = v.pipe(
 	superRefine((values, ctx) => mapsIssues(values, ctx)),
 );
 
-const lobbySide = v.picklist(LOBBY_SIDES);
-const reportedCount = v.pipe(coerceNumber(), v.integer(), v.minValue(0));
-/** See `LobbySet.ShownResult` */
-const shownResult = {
-	reportedCount,
-	lastReportedAt: v.pipe(coerceNumber(), v.integer(), v.minValue(0)),
+const nonNegativeInteger = v.pipe(v.number(), v.integer(), v.minValue(0));
+
+/**
+ * The lobby a mutation acts in, with the share key of the page's address (`lobbySearchParams`' `key`) letting one
+ * who sees the lobby only through its link act in it.
+ */
+const lobbyFields = {
+	lobbyId: id,
+	shareKey: v.nullable(v.string()),
 };
 
-export const lobbyActionSchema = v.union([
-	v.object({ _action: _action("SIGN_UP") }),
-	v.object({ _action: _action("CHECK_IN") }),
-	v.object({ _action: _action("CONFIRM_READY") }),
-	v.object({ _action: _action("LEAVE") }),
-	v.object({ _action: _action("TOGGLE_DROP_AFTER_SET") }),
-	v.object({
-		_action: _action("REPORT_MAP"),
-		setId: id,
-		winnerSide: lobbySide,
-		reportedCount,
-	}),
-	v.object({
-		_action: _action("UNDO_MAP_REPORT"),
-		setId: id,
-		reportedCount,
-	}),
-	v.object({ _action: _action("CONFIRM_SET"), setId: id, ...shownResult }),
-	v.object({ _action: _action("DISPUTE_SET"), setId: id, ...shownResult }),
-	v.object({ _action: _action("HOST_CONFIRM_SET"), setId: id, ...shownResult }),
-	reportWeaponSchema,
-	undoWeaponReportSchema,
-	editLobbySchema,
-	v.object({ _action: _action("RESET_SHARE_KEY") }),
-	v.object({ _action: _action("WITHDRAW_APPLICATION") }),
-	v.object({ _action: _action("APPROVE_APPLICATION"), userId: id }),
-	v.object({ _action: _action("DENY_APPLICATION"), userId: id }),
-	v.object({ _action: _action("KICK"), userId: id }),
-	v.object({ _action: _action("TOGGLE_SIT_OUT"), userId: id }),
-	v.object({ _action: _action("MAKE_HOST"), userId: id }),
-	v.object({ _action: _action("END_LOBBY") }),
-]);
+export const lobbySchema = v.object(lobbyFields);
+
+export const lobbyUserSchema = v.object({ ...lobbyFields, userId: id });
+
+/** See `LobbySet.ShownResult` */
+const shownResult = {
+	reportedCount: nonNegativeInteger,
+	lastReportedAt: nonNegativeInteger,
+};
+
+export const reportMapSchema = v.object({
+	...lobbyFields,
+	setId: id,
+	winnerSide: v.picklist(LOBBY_SIDES),
+	reportedCount: nonNegativeInteger,
+});
+
+export const undoMapReportSchema = v.object({
+	...lobbyFields,
+	setId: id,
+	reportedCount: nonNegativeInteger,
+});
+
+/** The set's result as the viewer was shown it, confirmed or disputed only if it is still that. */
+export const shownSetResultSchema = v.object({
+	...lobbyFields,
+	setId: id,
+	...shownResult,
+});
+
+export const reportWeaponSchema = v.object({
+	...lobbyFields,
+	mapIndex: nonNegativeInteger,
+	weaponSplId,
+});
+
+export const undoWeaponReportSchema = v.object({
+	...lobbyFields,
+	mapIndex: nonNegativeInteger,
+});

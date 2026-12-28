@@ -3,16 +3,20 @@ import { describe, expect, test } from "vitest";
 import { backdate } from "~/db/seed/core/backdate";
 import * as SQReportedWeaponFactory from "~/db/seed/factories/SQReportedWeaponFactory";
 import { db } from "~/db/sql";
-import { loader as tournamentMatchesLoader } from "~/features/api-public/routes/tournament.$id.matches";
+import { GET as getTournamentMatches } from "~/features/api-public/routes/api.tournament.$id.matches";
 import type { GetTournamentMatchesResponse } from "~/features/api-public/schema";
+import * as lobbyQueries from "~/features/lobbies/api/lobby-queries";
 import type {
 	ScannerMatch,
+	ScannerMatchObjective,
 	ScannerMatchTeam,
 } from "~/features/scanner/core/scanner-match";
+import * as sendouqMatchQueries from "~/features/sendouq-match/api/q-match-queries";
 import * as SQMatchRepository from "~/features/sendouq-match/SQMatchRepository.server";
+import * as tournamentMatchQueries from "~/features/tournament-match/api/tournament-match-queries";
 import * as TournamentMatchRepository from "~/features/tournament-match/TournamentMatchRepository.server";
 import { databaseTimestampToJavascriptTimestamp } from "~/utils/dates";
-import { wrappedLoader } from "~/utils/Test";
+import { callHandler, readQuery } from "~/utils/Test";
 import { linkStoredMatches } from "../core/relink.server";
 import {
 	ALPHA_NAMES,
@@ -39,9 +43,18 @@ import {
 
 const HOUR_MS = 60 * 60 * 1000;
 
-const tournamentMatchesApiLoader = wrappedLoader<Response>({
-	loader: tournamentMatchesLoader,
-});
+const OBJECTIVE: ScannerMatchObjective = {
+	mode: "SZ",
+	samples: [
+		{
+			t: 100,
+			time: 290,
+			score: [100, 90],
+			penalty: [null, null],
+			control: 0,
+		},
+	],
+};
 
 describe("gating & request filtering", () => {
 	test("G2 other lobbies: anarchy and casual matches are skipped entirely", async () => {
@@ -221,7 +234,7 @@ describe("SendouQ flow", () => {
 		]);
 	});
 
-	test("Q16 timelines: stored compressed apart from the JSON, shown on the match page", async () => {
+	test("Q16 timelines: stored compressed apart from the JSON, read with the match page's timelines", async () => {
 		const w = await sendouqWorld();
 		await w.conclude();
 		const special: [boolean, boolean, boolean, boolean] = [
@@ -239,18 +252,7 @@ describe("SendouQ flow", () => {
 
 		await ingest(w.povUser, [
 			w.scanned(w.maps[0]!, {
-				objective: {
-					mode: "SZ",
-					samples: [
-						{
-							t: 100,
-							time: 290,
-							score: [100, 90],
-							penalty: [null, null],
-							control: 0,
-						},
-					],
-				},
+				objective: OBJECTIVE,
 				playerStatus: {
 					samples: [
 						{ t: 100, time: 290, special: [special, none], dead: [none, none] },
@@ -263,20 +265,18 @@ describe("SendouQ flow", () => {
 		expect(raw!.data).not.toHaveProperty("objective");
 		expect(raw!.data).not.toHaveProperty("playerStatus");
 		expect(raw!.timelines).not.toBeNull();
-		const scoreboard = (await qMatchPage(w.match.id)).ingestedScoreboards[0]!;
-		expect(scoreboard.data.objective).toEqual({
+		const page = await qMatchPage(w.match.id);
+		const timelines = await readQuery(() =>
+			sendouqMatchQueries.sqScannedTimelines(String(w.match.id)),
+		);
+		expect(page.ingestedScoreboards[0]!.data).not.toHaveProperty("objective");
+		expect(page.ingestedScoreboards[0]!.data.hasTimelines).toBe(true);
+		expect(timelines).toHaveLength(1);
+		expect(timelines[0]!.objective).toEqual({
 			mode: "SZ",
-			samples: [
-				{
-					t: 0,
-					time: 290,
-					score: [100, 90],
-					penalty: [null, null],
-					control: 0,
-				},
-			],
+			samples: [{ ...OBJECTIVE.samples[0], t: 0 }],
 		});
-		expect(scoreboard.data.playerStatus!.samples[0]!.special).toEqual([
+		expect(timelines[0]!.playerStatus!.samples[0]!.special).toEqual([
 			special,
 			none,
 		]);
@@ -654,6 +654,33 @@ describe("lobby flow", () => {
 		await linkStoredMatches({ type: "lobby", lobbySetId: w.setId });
 		expect(await fetchLinks()).toHaveLength(1);
 	});
+
+	test("L4 counter samples stay out of the lobby's scoreboards and come with its set's timelines", async () => {
+		const w = await lobbyWorld();
+		const [map] = await w.report();
+		await ingest(w.povUser, [w.scanned(map!, { objective: OBJECTIVE })]);
+		const lobbyId = String(w.lobbyId);
+
+		const { ingestedScoreboards } = await readQuery(() =>
+			lobbyQueries.lobbyWeapons(lobbyId, null),
+		);
+		const timelines = await readQuery(() =>
+			lobbyQueries.lobbyScannedTimelines(lobbyId, null, w.setId),
+		);
+
+		expect(ingestedScoreboards).toHaveLength(1);
+		expect(ingestedScoreboards[0]!.data).not.toHaveProperty("objective");
+		expect(ingestedScoreboards[0]!.data).toMatchObject({
+			objectiveScores: [0, 10],
+			hasTimelines: true,
+		});
+		expect(timelines).toEqual([
+			{
+				mapIndex: 0,
+				objective: { mode: "SZ", samples: [{ ...OBJECTIVE.samples[0], t: 0 }] },
+			},
+		]);
+	});
 });
 
 describe("tournament flow", () => {
@@ -736,6 +763,32 @@ describe("tournament flow", () => {
 		]);
 		const laterPage = await tournamentMatchPage(w.tournamentId, laterSet!.id);
 		expect(laterPage.ingestedScoreboards).toHaveLength(0);
+	});
+
+	test("T7 counter samples stay out of the set's scoreboards and come with its timelines", async () => {
+		const w = await tournamentWorld();
+		const [set] = w.matchesOfTeam(w.championTeamId);
+		const [game] = await w.games(set!.id);
+		await ingest(w.povUser, [
+			w.scanned(game!, { playedAt: game!.playedAt, objective: OBJECTIVE }),
+		]);
+
+		const page = await tournamentMatchPage(w.tournamentId, set!.id);
+		const timelines = await readQuery(() =>
+			tournamentMatchQueries.tournamentScannedTimelines(
+				String(w.tournamentId),
+				String(set!.id),
+			),
+		);
+
+		expect(page.ingestedScoreboards[0]!.data).not.toHaveProperty("objective");
+		expect(page.ingestedScoreboards[0]!.data.hasTimelines).toBe(true);
+		expect(timelines).toEqual([
+			{
+				mapIndex: 0,
+				objective: { mode: "SZ", samples: [{ ...OBJECTIVE.samples[0], t: 0 }] },
+			},
+		]);
 	});
 
 	test("T2 reads without a play time (VoD) are stored but never linked", async () => {
@@ -1073,7 +1126,7 @@ async function apiPlayedMapReplays(
 	tournamentId: number,
 	tournamentMatchId: number,
 ) {
-	const response = await tournamentMatchesApiLoader({
+	const response = await callHandler(getTournamentMatches, {
 		params: { id: String(tournamentId) },
 	});
 	const matches = (await response.json()) as GetTournamentMatchesResponse;

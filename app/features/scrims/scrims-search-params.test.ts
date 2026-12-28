@@ -3,7 +3,10 @@ import {
 	assertDecodesToDefault,
 	assertRoundTrips,
 } from "~/modules/search-params/search-params-test-utils";
-import { scrimsSearchParams } from "./scrims-search-params";
+import {
+	scrimsFiltersSearchParams,
+	scrimsSearchParams,
+} from "./scrims-search-params";
 
 describe("scrimsSearchParams", () => {
 	test("round-trips", () => {
@@ -56,5 +59,17 @@ describe("scrimsSearchParams", () => {
 			["-2"],
 			["1.5"],
 		]);
+	});
+});
+
+describe("scrimsFiltersSearchParams", () => {
+	test("round-trips", () => {
+		assertRoundTrips(scrimsFiltersSearchParams, {
+			weekdayTimes: [null, { start: "18:00", end: "22:30" }],
+			weekendTimes: [null, { start: "10:00", end: "23:59" }],
+			divs: [null, { min: "5", max: "1" }],
+			useDefaults: [true, false],
+			associationId: [null, 1, 42],
+		});
 	});
 });

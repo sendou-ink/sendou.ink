@@ -44,12 +44,10 @@ export class TournamentLookingPage {
 		return this.locators.groupCards.first();
 	}
 
-	/** The card of the group the user is in. */
 	groupOf(username: string) {
 		return this.locators.groupCards.filter({ hasText: username });
 	}
 
-	/** A weapon of the user's match profile, on their group's card. */
 	weaponOf(username: string, weaponName: string) {
 		return this.groupOf(username).getByRole("img", { name: weaponName });
 	}
@@ -59,7 +57,6 @@ export class TournamentLookingPage {
 		return this.groupOf(username).getByRole("button", { name: status });
 	}
 
-	/** A weapon of the player's own match profile, on the join form. */
 	matchProfileWeapon(weaponName: string) {
 		return this.locators.matchProfileSummary.getByRole("img", {
 			name: weaponName,
@@ -75,7 +72,6 @@ export class TournamentLookingPage {
 		return submit(this.page, this.locators.lookForMoreMembersButton);
 	}
 
-	/** Leaves the queue, confirming the dialog. */
 	async stopLooking() {
 		await this.locators.stopLookingButton.click();
 		await modalClickConfirmButton(this.page);
@@ -101,7 +97,6 @@ export class TournamentLookingPage {
 		return submit(this.page, this.inviteButtonOf(username));
 	}
 
-	/** Withdraws the invitation given to the user's group. */
 	undoInvitationOf(username: string) {
 		return submit(this.page, this.undoButtonOf(username));
 	}

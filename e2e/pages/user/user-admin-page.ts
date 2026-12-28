@@ -1,8 +1,9 @@
 import type { Page } from "@playwright/test";
+import { addModNoteSchema } from "~/features/user-page/user-page-schemas";
 import { userAdminPage } from "~/utils/urls";
 import { navigate } from "../../helpers/playwright";
+import { createFormHelpers } from "../../helpers/playwright-form";
 
-/** `/u/:identifier/admin` */
 export class UserAdminPage {
 	private readonly page: Page;
 	readonly locators;
@@ -30,6 +31,13 @@ export class UserAdminPage {
 
 	text(content: string) {
 		return this.page.getByText(content);
+	}
+
+	async addModNote(text: string) {
+		await this.page.getByRole("button", { name: "New note" }).click();
+		const form = createFormHelpers(this.page, addModNoteSchema);
+		await form.fill("value", text);
+		await form.submit();
 	}
 
 	async openFirstReport() {

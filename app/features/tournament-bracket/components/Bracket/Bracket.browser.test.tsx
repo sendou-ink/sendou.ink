@@ -1,10 +1,24 @@
-import * as React from "react";
-import { createMemoryRouter, RouterProvider } from "react-router";
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import type { JSX } from "@solidjs/web";
+import { createSignal } from "solid-js";
+import {
+	afterEach,
+	beforeEach,
+	describe,
+	expect,
+	onTestFinished,
+	test,
+	vi,
+} from "vitest";
 import { page } from "vitest/browser";
-import { render } from "vitest-browser-react";
+import { FUSE_STICKY_FOOTER_SELECTOR } from "~/components/fuse/Fuse";
+import {
+	TournamentLayoutContext,
+	TournamentProvider,
+} from "~/features/tournament/tournament-context";
 import type { BracketData } from "~/features/tournament-bracket/core/engine/types";
+import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import * as PersistedState from "~/modules/persisted-state/persisted-state";
+import { render, renderByNavigation } from "~/utils/test-render";
 import type { Bracket as BracketType } from "../../core/Bracket";
 import * as Tiebreakers from "../../core/Bracket/Tiebreakers";
 import { bracketScrollPositionPersisted } from "../../tournament-bracket-persisted";
@@ -116,23 +130,6 @@ const mockTournament = {
 		(_matchId: number): QueueEntryStub | undefined => undefined,
 	),
 };
-
-vi.mock("~/features/auth/core/user", () => ({
-	useUser: () => undefined,
-}));
-
-vi.mock("~/features/tournament/tournament-context", () => ({
-	useTournament: () => mockTournament,
-}));
-
-vi.mock("~/features/tournament/routes/to.$id", () => ({
-	useTournamentVods: () => [],
-	useBracketExpanded: () => ({
-		bracketExpanded: true,
-		setBracketExpanded: vi.fn(),
-	}),
-	useStreamingParticipants: () => [],
-}));
 
 function createSingleEliminationData(): BracketData {
 	return {
@@ -900,12 +897,26 @@ beforeEach(async () => {
 	await page.viewport(1280, 800);
 });
 
-function renderWithRouter(element: React.ReactNode) {
-	const router = createMemoryRouter([{ path: "/", element }], {
-		initialEntries: ["/"],
-	});
+function renderWithRouter(ui: () => JSX.Element) {
+	return render(ui, { wrapper: TournamentContexts });
+}
 
-	return render(<RouterProvider router={router} />);
+/** What the tournament layout provides: the tournament and its bracket expanded state. */
+function TournamentContexts(props: { children: JSX.Element }) {
+	return (
+		<TournamentProvider tournament={mockTournament as unknown as Tournament}>
+			<TournamentLayoutContext
+				value={{
+					bracketExpanded: () => true,
+					setBracketExpanded: vi.fn(),
+					preparedMaps: () => undefined,
+					vods: () => [],
+				}}
+			>
+				{props.children}
+			</TournamentLayoutContext>
+		</TournamentProvider>
+	);
 }
 
 describe("Single Elimination Bracket", () => {
@@ -913,9 +924,9 @@ describe("Single Elimination Bracket", () => {
 		const data = createSingleEliminationData();
 		const bracket = createMockBracket("single_elimination", data);
 
-		const screen = await renderWithRouter(
-			<EliminationBracketSide bracket={bracket} type="single" isExpanded />,
-		);
+		const screen = await renderWithRouter(() => (
+			<EliminationBracketSide bracket={bracket} type="single" isExpanded />
+		));
 
 		// 8-team bracket has Round 1, Semis, Finals
 		await expect.element(screen.getByText("Round 1")).toBeVisible();
@@ -927,9 +938,9 @@ describe("Single Elimination Bracket", () => {
 		const data = createSingleEliminationData();
 		const bracket = createMockBracket("single_elimination", data);
 
-		const screen = await renderWithRouter(
-			<EliminationBracketSide bracket={bracket} type="single" isExpanded />,
-		);
+		const screen = await renderWithRouter(() => (
+			<EliminationBracketSide bracket={bracket} type="single" isExpanded />
+		));
 
 		await expect.element(screen.getByText("Team Alpha").first()).toBeVisible();
 		await expect.element(screen.getByText("Team Beta").first()).toBeVisible();
@@ -941,9 +952,9 @@ describe("Single Elimination Bracket", () => {
 		const data = createSingleEliminationData();
 		const bracket = createMockBracket("single_elimination", data);
 
-		const screen = await renderWithRouter(
-			<EliminationBracketSide bracket={bracket} type="single" isExpanded />,
-		);
+		const screen = await renderWithRouter(() => (
+			<EliminationBracketSide bracket={bracket} type="single" isExpanded />
+		));
 
 		const scores = screen.container.querySelectorAll(
 			'[data-testid="match-score"]',
@@ -955,9 +966,9 @@ describe("Single Elimination Bracket", () => {
 		const data = createSingleEliminationData();
 		const bracket = createMockBracket("single_elimination", data);
 
-		const screen = await renderWithRouter(
-			<EliminationBracketSide bracket={bracket} type="single" isExpanded />,
-		);
+		const screen = await renderWithRouter(() => (
+			<EliminationBracketSide bracket={bracket} type="single" isExpanded />
+		));
 
 		await expect.element(screen.getByText("1.1")).toBeVisible();
 		await expect.element(screen.getByText("1.2")).toBeVisible();
@@ -967,13 +978,13 @@ describe("Single Elimination Bracket", () => {
 		const data = createLargeSingleEliminationData();
 		const bracket = createMockBracket("single_elimination", data);
 
-		const screen = await renderWithRouter(
+		const screen = await renderWithRouter(() => (
 			<EliminationBracketSide
 				bracket={bracket}
 				type="single"
 				isExpanded={false}
-			/>,
-		);
+			/>
+		));
 
 		// Round 1 and Round 2 should be hidden (completed, not in last 2)
 		const round1Elements = screen.container.querySelectorAll(
@@ -994,15 +1005,14 @@ describe("Single Elimination Bracket", () => {
 		const data = createLargeSingleEliminationData();
 		const bracket = createMockBracket("single_elimination", data);
 
-		const screen = await renderWithRouter(
+		const screen = await renderWithRouter(() => (
 			<EliminationBracketSide
 				bracket={bracket}
 				type="single"
 				isExpanded={false}
-			/>,
-		);
+			/>
+		));
 
-		// Should show exactly 2 round columns (Semifinals and Finals)
 		const roundColumns = screen.container.querySelectorAll(
 			'[data-testid="round-column"]',
 		);
@@ -1013,11 +1023,10 @@ describe("Single Elimination Bracket", () => {
 		const data = createLargeSingleEliminationData();
 		const bracket = createMockBracket("single_elimination", data);
 
-		const screen = await renderWithRouter(
-			<EliminationBracketSide bracket={bracket} type="single" isExpanded />,
-		);
+		const screen = await renderWithRouter(() => (
+			<EliminationBracketSide bracket={bracket} type="single" isExpanded />
+		));
 
-		// All 4 rounds should be visible
 		await expect.element(screen.getByText("Round 1")).toBeVisible();
 		await expect.element(screen.getByText("Round 2")).toBeVisible();
 		await expect.element(screen.getByText("Semis")).toBeVisible();
@@ -1028,9 +1037,9 @@ describe("Single Elimination Bracket", () => {
 		const data = createByeHeavySingleEliminationData();
 		const bracket = createMockBracket("single_elimination", data);
 
-		const screen = await renderWithRouter(
-			<EliminationBracketSide bracket={bracket} type="single" isExpanded />,
-		);
+		const screen = await renderWithRouter(() => (
+			<EliminationBracketSide bracket={bracket} type="single" isExpanded />
+		));
 
 		// one slot per round 2 match instead of one per potential round 1 match
 		const firstRoundMatchWrappers = screen.container.querySelectorAll(
@@ -1052,9 +1061,9 @@ describe("Single Elimination Bracket", () => {
 		const data = createSingleEliminationData();
 		const bracket = createMockBracket("single_elimination", data);
 
-		const screen = await renderWithRouter(
-			<EliminationBracketSide bracket={bracket} type="single" isExpanded />,
-		);
+		const screen = await renderWithRouter(() => (
+			<EliminationBracketSide bracket={bracket} type="single" isExpanded />
+		));
 
 		const firstRoundMatchWrappers = screen.container.querySelectorAll(
 			'[data-round-id="1"] :is([data-testid="match-wrapper"], [data-testid="match-bye"])',
@@ -1066,13 +1075,13 @@ describe("Single Elimination Bracket", () => {
 		const data = createLargeSingleEliminationData({ ongoingRoundIdx: 0 });
 		const bracket = createMockBracket("single_elimination", data);
 
-		const screen = await renderWithRouter(
+		const screen = await renderWithRouter(() => (
 			<EliminationBracketSide
 				bracket={bracket}
 				type="single"
 				isExpanded={false}
-			/>,
-		);
+			/>
+		));
 
 		// Round 1 should be visible because it has an ongoing match
 		await expect.element(screen.getByText("Round 1")).toBeVisible();
@@ -1085,14 +1094,14 @@ describe("Collapsed rounds", () => {
 		const bracket = createMockBracket("single_elimination", data);
 		const onExpand = vi.fn();
 
-		const screen = await renderWithRouter(
+		const screen = await renderWithRouter(() => (
 			<EliminationBracketSide
 				bracket={bracket}
 				type="single"
 				isExpanded={false}
 				onExpand={onExpand}
-			/>,
-		);
+			/>
+		));
 
 		await screen.getByTestId("collapsed-rounds").click();
 
@@ -1103,9 +1112,9 @@ describe("Collapsed rounds", () => {
 		const data = createLargeSingleEliminationData();
 		const bracket = createMockBracket("single_elimination", data);
 
-		const screen = await renderWithRouter(
-			<EliminationBracketSide bracket={bracket} type="single" isExpanded />,
-		);
+		const screen = await renderWithRouter(() => (
+			<EliminationBracketSide bracket={bracket} type="single" isExpanded />
+		));
 
 		expect(
 			screen.container.querySelector('[data-testid="collapsed-rounds"]'),
@@ -1133,11 +1142,42 @@ describe("Bracket canvas", () => {
 	afterEach(forgetView);
 
 	const renderCanvas = (bracket: BracketType) =>
-		renderWithRouter(
+		renderWithRouter(() => (
 			<MainLikeContainer>
 				<Bracket bracket={bracket} bracketIdx={0} />
-			</MainLikeContainer>,
+			</MainLikeContainer>
+		));
+
+	test("keeps clear of the sticky ad on a page reached by a link", async () => {
+		const ad = document.body.appendChild(createStickyAd());
+		// the breakout container is the tournament layout's, there before the page is
+		document.body.dataset.mainBreakout = "true";
+		onTestFinished(() => {
+			ad.remove();
+			delete document.body.dataset.mainBreakout;
+		});
+		const bracket = createMockBracket(
+			"single_elimination",
+			createSingleEliminationData(),
 		);
+
+		const screen = await renderByNavigation(
+			() => <Bracket bracket={bracket} bracketIdx={0} />,
+			{ wrapper: TournamentContexts },
+		);
+
+		await expect
+			.poll(() => {
+				const canvas = screen.container.querySelector<HTMLElement>(
+					'[style*="--sticky-footer-ad-height"]',
+				);
+
+				return Number.parseFloat(
+					canvas?.style.getPropertyValue("--sticky-footer-ad-height") ?? "0",
+				);
+			})
+			.toBeGreaterThanOrEqual(90);
+	});
 
 	test("shows no controls for a bracket that fits at 100%", async () => {
 		await page.viewport(1280, 800);
@@ -1276,11 +1316,11 @@ describe("Round pager", () => {
 		const data = createLargeSingleEliminationData({ ongoingRoundIdx: 1 });
 		const bracket = createMockBracket("single_elimination", data);
 
-		const screen = await renderWithRouter(
+		const screen = await renderWithRouter(() => (
 			<MainLikeContainer>
 				<EliminationBracketSide bracket={bracket} type="single" isExpanded />
-			</MainLikeContainer>,
-		);
+			</MainLikeContainer>
+		));
 
 		await expect
 			.poll(() => roundIdsBeforeFocus(screen.container))
@@ -1288,15 +1328,34 @@ describe("Round pager", () => {
 		expect(roundStrip(screen.container).scrollLeft).toBeGreaterThan(0);
 	});
 
+	test("opens at the round being played on a page reached by a link", async () => {
+		const data = createLargeSingleEliminationData({ ongoingRoundIdx: 1 });
+		const bracket = createMockBracket("single_elimination", data);
+
+		const screen = await renderByNavigation(
+			() => (
+				<MainLikeContainer>
+					<EliminationBracketSide bracket={bracket} type="single" isExpanded />
+				</MainLikeContainer>
+			),
+			{ wrapper: TournamentContexts },
+		);
+
+		await expect
+			.poll(() => roundStrip(screen.container).scrollLeft)
+			.toBeGreaterThan(0);
+		expect(roundIdsBeforeFocus(screen.container)).toEqual(["1"]);
+	});
+
 	test("goes back to the first round when the finished rounds are hidden and shown again", async () => {
 		const data = createLargeSingleEliminationData({ ongoingRoundIdx: 2 });
 		const bracket = createMockBracket("single_elimination", data);
 
-		const screen = await renderWithRouter(
+		const screen = await renderWithRouter(() => (
 			<MainLikeContainer>
 				<ExpandToggle bracket={bracket} />
-			</MainLikeContainer>,
-		);
+			</MainLikeContainer>
+		));
 		await expect
 			.poll(() => roundIdsBeforeFocus(screen.container))
 			.toEqual(["1", "2"]);
@@ -1314,11 +1373,11 @@ describe("Round pager", () => {
 		const data = createLargeSingleEliminationData({ ongoingRoundIdx: 1 });
 		const bracket = createMockBracket("single_elimination", data);
 
-		const screen = await renderWithRouter(
+		const screen = await renderWithRouter(() => (
 			<MainLikeContainer>
 				<EliminationBracketSide bracket={bracket} type="single" isExpanded />
-			</MainLikeContainer>,
-		);
+			</MainLikeContainer>
+		));
 		await expect
 			.poll(() => roundIdsBeforeFocus(screen.container))
 			.toEqual(["1"]);
@@ -1335,28 +1394,37 @@ describe("Round pager", () => {
 });
 
 /** Hides and shows the finished rounds like the Compactify button does. */
-function ExpandToggle({ bracket }: { bracket: BracketType }) {
-	const [isExpanded, setIsExpanded] = React.useState(true);
+function ExpandToggle(props: { bracket: BracketType }) {
+	const [isExpanded, setIsExpanded] = createSignal(true);
 
 	return (
 		<>
-			<button type="button" onClick={() => setIsExpanded(!isExpanded)}>
+			<button type="button" onClick={() => setIsExpanded(!isExpanded())}>
 				Toggle
 			</button>
 			<EliminationBracketSide
-				bracket={bracket}
+				bracket={props.bracket}
 				type="single"
-				isExpanded={isExpanded}
+				isExpanded={isExpanded()}
 			/>
 		</>
 	);
 }
 
+/** Stands in for the ad Fuse appends to `<body>`. */
+function createStickyAd() {
+	const ad = document.createElement("div");
+	ad.className = FUSE_STICKY_FOOTER_SELECTOR.slice(1);
+	ad.style.height = "90px";
+
+	return ad;
+}
+
 /** A query container as wide as the screen like `<main>`, which the strip's columns size against (`cqw`); the test root shrinks to fit its content. */
-function MainLikeContainer({ children }: { children: React.ReactNode }) {
+function MainLikeContainer(props: { children: JSX.Element }) {
 	return (
-		<div style={{ width: "100vw", containerType: "inline-size" }}>
-			{children}
+		<div style={{ width: "100vw", "container-type": "inline-size" }}>
+			{props.children}
 		</div>
 	);
 }
@@ -1382,9 +1450,9 @@ describe("Double Elimination Bracket", () => {
 		const data = createDoubleEliminationData();
 		const bracket = createMockBracket("double_elimination", data);
 
-		const screen = await renderWithRouter(
-			<EliminationBracketSide bracket={bracket} type="winners" isExpanded />,
-		);
+		const screen = await renderWithRouter(() => (
+			<EliminationBracketSide bracket={bracket} type="winners" isExpanded />
+		));
 
 		await expect.element(screen.getByText("Grand Finals")).toBeVisible();
 	});
@@ -1393,9 +1461,9 @@ describe("Double Elimination Bracket", () => {
 		const data = createDoubleEliminationData();
 		const bracket = createMockBracket("double_elimination", data);
 
-		const screen = await renderWithRouter(
-			<EliminationBracketSide bracket={bracket} type="losers" isExpanded />,
-		);
+		const screen = await renderWithRouter(() => (
+			<EliminationBracketSide bracket={bracket} type="losers" isExpanded />
+		));
 
 		// Small 4-team losers bracket has LB Semis and LB Finals
 		await expect.element(screen.getByText("LB Semis")).toBeVisible();
@@ -1405,9 +1473,9 @@ describe("Double Elimination Bracket", () => {
 		const data = createDoubleEliminationData();
 		const bracket = createMockBracket("double_elimination", data);
 
-		const screen = await renderWithRouter(
-			<EliminationBracketSide bracket={bracket} type="winners" isExpanded />,
-		);
+		const screen = await renderWithRouter(() => (
+			<EliminationBracketSide bracket={bracket} type="winners" isExpanded />
+		));
 
 		await expect.element(screen.getByText("Team Alpha").first()).toBeVisible();
 		await expect.element(screen.getByText("Team Beta").first()).toBeVisible();
@@ -1417,9 +1485,9 @@ describe("Double Elimination Bracket", () => {
 		const data = createDoubleEliminationData();
 		const bracket = createMockBracket("double_elimination", data);
 
-		const screen = await renderWithRouter(
-			<EliminationBracketSide bracket={bracket} type="winners" isExpanded />,
-		);
+		const screen = await renderWithRouter(() => (
+			<EliminationBracketSide bracket={bracket} type="winners" isExpanded />
+		));
 
 		const headerBoxTexts = Array.from(
 			screen.container.querySelectorAll('[data-testid="match-header-box"]'),
@@ -1434,9 +1502,9 @@ describe("Round Robin Bracket", () => {
 		const data = createRoundRobinData();
 		const bracket = createMockBracket("round_robin", data);
 
-		const screen = await renderWithRouter(
-			<RoundRobinBracket bracket={bracket} />,
-		);
+		const screen = await renderWithRouter(() => (
+			<RoundRobinBracket bracket={bracket} />
+		));
 
 		await expect.element(screen.getByText("Group A")).toBeVisible();
 		await expect.element(screen.getByText("Group B")).toBeVisible();
@@ -1446,9 +1514,9 @@ describe("Round Robin Bracket", () => {
 		const data = createRoundRobinData();
 		const bracket = createMockBracket("round_robin", data);
 
-		const screen = await renderWithRouter(
-			<RoundRobinBracket bracket={bracket} />,
-		);
+		const screen = await renderWithRouter(() => (
+			<RoundRobinBracket bracket={bracket} />
+		));
 
 		const round1Headers = screen.getByText("Round 1");
 		await expect.element(round1Headers.first()).toBeVisible();
@@ -1458,9 +1526,9 @@ describe("Round Robin Bracket", () => {
 		const data = createRoundRobinData();
 		const bracket = createMockBracket("round_robin", data);
 
-		const screen = await renderWithRouter(
-			<RoundRobinBracket bracket={bracket} />,
-		);
+		const screen = await renderWithRouter(() => (
+			<RoundRobinBracket bracket={bracket} />
+		));
 
 		await expect.element(screen.getByText("Team Alpha").first()).toBeVisible();
 		await expect.element(screen.getByText("Team Beta").first()).toBeVisible();
@@ -1471,9 +1539,9 @@ describe("Round Robin Bracket", () => {
 		const data = createRoundRobinData();
 		const bracket = createMockBracket("round_robin", data);
 
-		const screen = await renderWithRouter(
-			<RoundRobinBracket bracket={bracket} />,
-		);
+		const screen = await renderWithRouter(() => (
+			<RoundRobinBracket bracket={bracket} />
+		));
 
 		await expect.element(screen.getByText(/A1\.1/)).toBeVisible();
 		await expect.element(screen.getByText(/B1\.1/)).toBeVisible();
@@ -1483,9 +1551,9 @@ describe("Round Robin Bracket", () => {
 		const data = createRoundRobinData();
 		const bracket = createMockBracket("round_robin", data);
 
-		const screen = await renderWithRouter(
-			<RoundRobinBracket bracket={bracket} />,
-		);
+		const screen = await renderWithRouter(() => (
+			<RoundRobinBracket bracket={bracket} />
+		));
 
 		const tables = screen.container.querySelectorAll(
 			'[data-testid="rr-standings-table"]',
@@ -1497,11 +1565,11 @@ describe("Round Robin Bracket", () => {
 		await page.viewport(375, 800);
 		const bracket = createMockBracket("round_robin", createRoundRobinData());
 
-		const screen = await renderWithRouter(
+		const screen = await renderWithRouter(() => (
 			<MainLikeContainer>
 				<Bracket bracket={bracket} bracketIdx={0} />
-			</MainLikeContainer>,
-		);
+			</MainLikeContainer>
+		));
 
 		await expect.element(screen.getByText("Group A")).toBeVisible();
 		const strip = roundStrip(screen.container);
@@ -1517,9 +1585,9 @@ describe("Swiss Bracket", () => {
 		const data = createSwissData();
 		const bracket = createMockBracket("swiss", data);
 
-		const screen = await renderWithRouter(
-			<SwissBracket bracket={bracket} bracketIdx={0} />,
-		);
+		const screen = await renderWithRouter(() => (
+			<SwissBracket bracket={bracket} bracketIdx={0} />
+		));
 
 		await expect.element(screen.getByText("Round 1")).toBeVisible();
 		await expect.element(screen.getByText("Round 2")).toBeVisible();
@@ -1529,9 +1597,9 @@ describe("Swiss Bracket", () => {
 		const data = createSwissData();
 		const bracket = createMockBracket("swiss", data);
 
-		const screen = await renderWithRouter(
-			<SwissBracket bracket={bracket} bracketIdx={0} />,
-		);
+		const screen = await renderWithRouter(() => (
+			<SwissBracket bracket={bracket} bracketIdx={0} />
+		));
 
 		await expect.element(screen.getByText("Team Alpha").first()).toBeVisible();
 		await expect.element(screen.getByText("Team Beta").first()).toBeVisible();
@@ -1541,9 +1609,9 @@ describe("Swiss Bracket", () => {
 		const data = createSwissData();
 		const bracket = createMockBracket("swiss", data);
 
-		const screen = await renderWithRouter(
-			<SwissBracket bracket={bracket} bracketIdx={0} />,
-		);
+		const screen = await renderWithRouter(() => (
+			<SwissBracket bracket={bracket} bracketIdx={0} />
+		));
 
 		const scores = screen.container.querySelectorAll(
 			'[data-testid="match-score"]',
@@ -1555,9 +1623,9 @@ describe("Swiss Bracket", () => {
 		const data = createSwissData();
 		const bracket = createMockBracket("swiss", data);
 
-		const screen = await renderWithRouter(
-			<SwissBracket bracket={bracket} bracketIdx={0} />,
-		);
+		const screen = await renderWithRouter(() => (
+			<SwissBracket bracket={bracket} bracketIdx={0} />
+		));
 
 		const table = screen.container.querySelector(
 			'[data-testid="rr-standings-table"]',
@@ -1569,9 +1637,9 @@ describe("Swiss Bracket", () => {
 		const data = createSwissData();
 		const bracket = createMockBracket("swiss", data);
 
-		const screen = await renderWithRouter(
-			<SwissBracket bracket={bracket} bracketIdx={0} />,
-		);
+		const screen = await renderWithRouter(() => (
+			<SwissBracket bracket={bracket} bracketIdx={0} />
+		));
 
 		await expect.element(screen.getByText(/A1\.1/)).toBeVisible();
 	});
@@ -1595,7 +1663,7 @@ describe("Swiss Bracket", () => {
 			mockTournament.isOrganizer.mockReturnValue(isOrganizer);
 			const data = createSwissData();
 
-			return renderWithRouter(
+			return renderWithRouter(() => (
 				<SwissBracket
 					bracket={createMockBracket("swiss", {
 						...data,
@@ -1606,8 +1674,8 @@ describe("Swiss Bracket", () => {
 							),
 					})}
 					bracketIdx={0}
-				/>,
-			);
+				/>
+			));
 		};
 
 		test.each([
@@ -1657,9 +1725,9 @@ describe("Bracket container component", () => {
 		const data = createSingleEliminationData();
 		const bracket = createMockBracket("single_elimination", data);
 
-		const screen = await renderWithRouter(
-			<Bracket bracket={bracket} bracketIdx={0} />,
-		);
+		const screen = await renderWithRouter(() => (
+			<Bracket bracket={bracket} bracketIdx={0} />
+		));
 
 		await expect.element(screen.getByTestId("brackets-viewer")).toBeVisible();
 	});
@@ -1668,9 +1736,9 @@ describe("Bracket container component", () => {
 		const data = createDoubleEliminationData();
 		const bracket = createMockBracket("double_elimination", data);
 
-		const screen = await renderWithRouter(
-			<Bracket bracket={bracket} bracketIdx={0} />,
-		);
+		const screen = await renderWithRouter(() => (
+			<Bracket bracket={bracket} bracketIdx={0} />
+		));
 
 		await expect.element(screen.getByTestId("brackets-viewer")).toBeVisible();
 	});
@@ -1679,9 +1747,9 @@ describe("Bracket container component", () => {
 		const data = createRoundRobinData();
 		const bracket = createMockBracket("round_robin", data);
 
-		const screen = await renderWithRouter(
-			<Bracket bracket={bracket} bracketIdx={0} />,
-		);
+		const screen = await renderWithRouter(() => (
+			<Bracket bracket={bracket} bracketIdx={0} />
+		));
 
 		await expect.element(screen.getByTestId("brackets-viewer")).toBeVisible();
 	});
@@ -1690,9 +1758,9 @@ describe("Bracket container component", () => {
 		const data = createSwissData();
 		const bracket = createMockBracket("swiss", data);
 
-		const screen = await renderWithRouter(
-			<Bracket bracket={bracket} bracketIdx={0} />,
-		);
+		const screen = await renderWithRouter(() => (
+			<Bracket bracket={bracket} bracketIdx={0} />
+		));
 
 		await expect.element(screen.getByTestId("brackets-viewer")).toBeVisible();
 	});
@@ -1718,7 +1786,7 @@ describe("Cast badge", () => {
 		);
 		const data = createSingleEliminationData();
 
-		return renderWithRouter(
+		return renderWithRouter(() => (
 			<EliminationBracketSide
 				bracket={createMockBracket("single_elimination", {
 					...data,
@@ -1728,8 +1796,8 @@ describe("Cast badge", () => {
 				})}
 				type="single"
 				isExpanded
-			/>,
-		);
+			/>
+		));
 	};
 
 	test.each([

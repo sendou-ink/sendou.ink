@@ -2,24 +2,20 @@ import { parseISO } from "date-fns";
 import { LineChart } from "~/components/LineChart";
 
 /** Area chart of a user's SP over a season with the peak marked. Needs at least two points. */
-export function SeasonSpChart({
-	points,
-	interactive = false,
-	className,
-}: {
+export function SeasonSpChart(props: {
 	/** SP at the end of each day played, dates in "yyyy-MM-dd" format */
 	points: Array<{ date: string; sp: number }>;
 	/** Hovering shows the SP of the day closest to the pointer */
 	interactive?: boolean;
 	/** Sets the height, 170px by default */
-	className?: string;
+	class?: string;
 }) {
 	return (
 		<LineChart
 			series={[
 				{
 					label: "SP",
-					points: points.map((point) => ({
+					points: props.points.map((point) => ({
 						x: parseISO(point.date).getTime(),
 						y: point.sp,
 					})),
@@ -29,8 +25,8 @@ export function SeasonSpChart({
 			formatValue={(sp) => `${sp.toFixed(1)}SP`}
 			area
 			showPeak
-			interactive={interactive}
-			className={className}
+			interactive={props.interactive ?? false}
+			class={props.class}
 			ariaLabel="SP"
 		/>
 	);

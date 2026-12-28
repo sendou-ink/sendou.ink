@@ -1,8 +1,8 @@
-import Konva from "konva";
 import { afterEach, describe, expect, test } from "vitest";
 import * as PlanDocument from "../core/PlanDocument";
 import type { MapZone } from "../core/PlanMap";
 import type { BoardView } from "./BoardView";
+import * as Konva from "./Konva";
 import * as ZoneLayer from "./ZoneLayer";
 
 const ZONE: MapZone = {

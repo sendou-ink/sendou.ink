@@ -9,7 +9,6 @@ import type {
 	StageType,
 } from "../types";
 
-/** User-selected settings to internal stage settings, applying defaults (seed ordering, group counts etc.). */
 export function resolveStageSettings(input: CreateBracketInput): StageSettings {
 	const { type, settings, seeding } = input;
 
@@ -106,7 +105,6 @@ export function eliminationGroupCount(
 	);
 }
 
-/** Round robin group count from the user-selected teams per group and the participant count. */
 export function roundRobinGroupCount(
 	settings: TournamentStageSettings | null,
 	participantsCount: number,

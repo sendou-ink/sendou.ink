@@ -21,7 +21,6 @@ globalThis.__presenceWatchers ??= {
 const { userIdsByConnection, connectionIdsByUser } =
 	globalThis.__presenceWatchers;
 
-/** Replaces the users the connection watches wholesale. */
 export function replace(connectionId: string, userIds: number[]) {
 	remove(connectionId);
 	if (userIds.length === 0) return;
@@ -55,7 +54,6 @@ export function remove(connectionId: string) {
 	}
 }
 
-/** Ids of the connections watching the user. */
 export function connectionsWatching(userId: number): string[] {
 	return [...(connectionIdsByUser.get(userId) ?? [])];
 }

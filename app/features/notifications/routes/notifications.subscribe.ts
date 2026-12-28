@@ -1,10 +1,10 @@
 import { requireUser } from "~/features/auth/core/user.server";
-import { defineAction } from "~/form/define-action.server";
+import { defineHandler } from "~/modules/resource-routes/resource-route-handler.server";
 import * as NotificationRepository from "../NotificationRepository.server";
 import { subscribeSchema } from "../notifications-schemas";
 
-export const action = defineAction(
-	{ body: subscribeSchema, onInvalidBody: "badRequest" },
+export const POST = defineHandler(
+	{ body: subscribeSchema },
 	async ({ body }) => {
 		requireUser();
 

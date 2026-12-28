@@ -1,4 +1,4 @@
-import clsx from "clsx";
+import type { JSX } from "@solidjs/web";
 import { Avatar } from "~/components/Avatar";
 import { BackLink } from "~/components/BackLink";
 import { PageHeader } from "~/components/PageHeader";
@@ -6,31 +6,26 @@ import type { CommonUser } from "~/utils/kysely.server";
 import { userPage } from "~/utils/urls";
 import styles from "./SubPageHeader.module.css";
 
-export function SubPageHeader({
-	user,
-	title,
-	subtitle,
-	children,
-}: {
+export function SubPageHeader(props: {
 	user: CommonUser;
-	title: React.ReactNode;
-	subtitle?: React.ReactNode;
-	children?: React.ReactNode;
+	title: JSX.Element;
+	subtitle?: JSX.Element;
+	children?: JSX.Element;
 }) {
 	return (
 		<PageHeader
-			title={title}
-			subtitle={subtitle}
+			title={props.title}
+			subtitle={props.subtitle}
 			back={
-				<BackLink to={userPage(user)} aria-label="Back to profile">
-					<Avatar user={user} size="xxs" className={styles.avatar} />
-					<span className={clsx(styles.username, "truncate")}>
-						{user.username}
+				<BackLink to={userPage(props.user)} aria-label="Back to profile">
+					<Avatar user={props.user} size="xxs" class={styles.avatar} />
+					<span class={[styles.username, "truncate"]}>
+						{props.user.username}
 					</span>
 				</BackLink>
 			}
 		>
-			{children}
+			{props.children}
 		</PageHeader>
 	);
 }

@@ -1,7 +1,6 @@
-import clsx from "clsx";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
+import { createMemo, createSignal, For } from "solid-js";
 import { Ability } from "~/components/Ability";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import { SendouButton } from "../../../components/elements/Button";
 import { SendouPopover } from "../../../components/elements/Popover";
@@ -27,7 +26,7 @@ export function PerInkTankGrid(props: PerInkTankGridProps) {
 				</SendouButton>
 			}
 		>
-			<Grid {...props} />
+			<Grid weaponSplId={props.weaponSplId} />
 		</SendouPopover>
 	);
 }
@@ -39,15 +38,14 @@ const AP_VALUES_TO_SHOW = [
 	57,
 ];
 
-function Grid({ weaponSplId }: PerInkTankGridProps) {
+function Grid(props: PerInkTankGridProps) {
 	const { t } = useTranslation(["weapons", "analyzer"]);
-	const [subsUsed, setSubsUsed] = React.useState(1);
-	const [ismHovered, setIsmHovered] = React.useState<number>();
-	const [issHovered, setIssHovered] = React.useState<number>();
+	const [subsUsed, setSubsUsed] = createSignal(1);
+	const [ismHovered, setIsmHovered] = createSignal<number>();
+	const [issHovered, setIssHovered] = createSignal<number>();
 
-	const values = React.useMemo(
-		() => calculateGrid({ weaponSplId, subsUsed }),
-		[weaponSplId, subsUsed],
+	const values = createMemo(() =>
+		calculateGrid({ weaponSplId: props.weaponSplId, subsUsed: subsUsed() }),
 	);
 
 	const handleHover = ({ ismAP, issAP }: { ismAP: number; issAP: number }) => {
@@ -62,29 +60,26 @@ function Grid({ weaponSplId }: PerInkTankGridProps) {
 
 	return (
 		<div>
-			<h2 className="text-lg text-center">
+			<h2 class="text-lg text-center">
 				{t("analyzer:perInkTankGrid.header", {
-					weapon: t(`weapons:MAIN_${weaponSplId}`),
-					count: subsUsed,
+					weapon: t(`weapons:MAIN_${props.weaponSplId}`),
+					count: subsUsed(),
 				})}
 			</h2>
-			<div className="stack horizontal md justify-center my-2">
+			<div class="stack horizontal md justify-center my-2">
 				{[0, 1, 2].map((subsUsedOption) => {
 					const id = String(subsUsedOption);
 					return (
-						<div
-							key={subsUsedOption}
-							className="stack horizontal xs items-center"
-						>
+						<div class="stack horizontal xs items-center">
 							<input
 								type="radio"
 								id={id}
 								name="subsUsed"
 								value={subsUsedOption}
-								checked={subsUsedOption === subsUsed}
-								onChange={(e) => setSubsUsed(Number(e.target.value))}
+								checked={subsUsedOption === subsUsed()}
+								onChange={(e) => setSubsUsed(Number(e.currentTarget.value))}
 							/>
-							<label htmlFor={id} className="mb-0">
+							<label for={id} class="mb-0">
 								{subsUsedOption}
 							</label>
 						</div>
@@ -92,29 +87,28 @@ function Grid({ weaponSplId }: PerInkTankGridProps) {
 				})}
 			</div>
 			{/** biome-ignore lint/a11y/noStaticElementInteractions: Biome v2 migration */}
-			<div className="stack horizontal sm" onMouseLeave={handleMouseLeaveGrid}>
-				<div className={styles.inkGridHorizontalAbility}>
+			<div class="stack horizontal sm" onMouseLeave={handleMouseLeaveGrid}>
+				<div class={styles.inkGridHorizontalAbility}>
 					<Ability ability="ISS" size="SUBTINY" />
 				</div>
-				<div className={styles.inkGrid}>
-					<div className={styles.inkGridHorizontalAbility}>
+				<div class={styles.inkGrid}>
+					<div class={styles.inkGridHorizontalAbility}>
 						<Ability ability="ISM" size="SUBTINY" />
 					</div>
 					<div />
 					{AP_VALUES_TO_SHOW.map((ap) => (
 						<div
-							className={clsx(
+							class={[
 								styles.inkGridAp,
-								ismHovered === ap && styles.inkGridApFocused,
-							)}
-							key={ap}
+								{ [styles.inkGridApFocused]: ismHovered() === ap },
+							]}
 						>
 							{ap}
 						</div>
 					))}
 					<InkGridRows
-						values={values}
-						issHovered={issHovered}
+						values={values()}
+						issHovered={issHovered()}
 						onHover={handleHover}
 					/>
 				</div>
@@ -123,75 +117,75 @@ function Grid({ weaponSplId }: PerInkTankGridProps) {
 	);
 }
 
-function InkGridRows({
-	values,
-	issHovered,
-	onHover,
-}: {
+/** Rows are updated in place when `values` changes (another subs used count), not recreated. */
+function InkGridRows(props: {
 	values: ReturnType<typeof calculateGrid>;
 	issHovered: number | undefined;
 	onHover: (aps: { ismAP: number; issAP: number }) => void;
 }) {
-	return values.map((row, i) =>
-		[
-			<div
-				className={clsx(
-					styles.inkGridAp,
-					issHovered === AP_VALUES_TO_SHOW[i] && styles.inkGridApFocused,
-				)}
-				key={i}
-			>
-				{AP_VALUES_TO_SHOW[i]}
-			</div>,
-		].concat(
-			row.map((cell, j) => {
-				const key = `${i}-${j}`;
-
-				if (cell === "N/A") {
-					return <div className={styles.inkGridCell} key={key} />;
-				}
-
-				const title = `${cell.shots ?? "-"} (ISM: ${cell.ismAP}, ISS: ${
-					cell.issAP
-				})`;
-
-				if (typeof cell.shots !== "number") {
-					return (
-						// biome-ignore lint/a11y/noStaticElementInteractions: Biome v2 migration
-						<div
-							className={styles.inkGridCell}
-							key={key}
-							style={{ "--cell-color": "var(--color-bg-high)" }}
-							title={title}
-							onMouseEnter={() =>
-								onHover({ ismAP: cell.ismAP, issAP: cell.issAP })
-							}
-						>
-							-
-						</div>
-					);
-				}
-
-				return (
-					// biome-ignore lint/a11y/noStaticElementInteractions: Biome v2 migration
+	return (
+		<For each={props.values} keyed={false}>
+			{(row, i) => (
+				<>
 					<div
-						key={key}
-						className={styles.inkGridCell}
-						style={{ "--cell-color": cell.hex }}
-						title={title}
-						onMouseEnter={() =>
-							onHover({ ismAP: cell.ismAP, issAP: cell.issAP })
-						}
+						class={[
+							styles.inkGridAp,
+							{
+								[styles.inkGridApFocused]:
+									props.issHovered === AP_VALUES_TO_SHOW[i],
+							},
+						]}
 					>
-						{cell.shots}
+						{AP_VALUES_TO_SHOW[i]}
 					</div>
-				);
-			}),
-		),
+					<For each={row()} keyed={false}>
+						{(cell) => <InkGridCell cell={cell()} onHover={props.onHover} />}
+					</For>
+				</>
+			)}
+		</For>
+	);
+}
+
+function InkGridCell(props: {
+	cell: "N/A" | ShotCellWithColor;
+	onHover: (aps: { ismAP: number; issAP: number }) => void;
+}) {
+	return (
+		// biome-ignore lint/a11y/noStaticElementInteractions: Biome v2 migration
+		<div
+			class={styles.inkGridCell}
+			style={
+				props.cell === "N/A"
+					? undefined
+					: {
+							"--cell-color":
+								typeof props.cell.shots === "number"
+									? props.cell.hex
+									: "var(--color-bg-high)",
+						}
+			}
+			title={
+				props.cell === "N/A"
+					? undefined
+					: `${props.cell.shots ?? "-"} (ISM: ${props.cell.ismAP}, ISS: ${
+							props.cell.issAP
+						})`
+			}
+			onMouseEnter={() => {
+				const cell = props.cell;
+				if (cell !== "N/A") {
+					props.onHover({ ismAP: cell.ismAP, issAP: cell.issAP });
+				}
+			}}
+		>
+			{props.cell === "N/A" ? null : (props.cell.shots ?? "-")}
+		</div>
 	);
 }
 
 type ShotCellData = { shots: number | null; ismAP: number; issAP: number };
+type ShotCellWithColor = ShotCellData & { hex: string | undefined };
 
 // LDE boosts both ISM and ISS by max 18 AP each, but you need 10 AP to wear it.
 const MAX_LDE_AP = 18 * 2;
@@ -281,7 +275,9 @@ function optionsToPreferred(options: ReturnType<typeof fullInkTankOptions>) {
 	return options.filter((option) => PREFERRED_KEYS.includes(option.type));
 }
 
-function addGridColors(grid: ("N/A" | ShotCellData)[][]) {
+function addGridColors(
+	grid: ("N/A" | ShotCellData)[][],
+): ("N/A" | ShotCellWithColor)[][] {
 	const maxValue = grid
 		.flat()
 		.filter(

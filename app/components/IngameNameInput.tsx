@@ -1,6 +1,4 @@
-import { Languages } from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
+import { createSignal, flush } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import {
 	SendouTab,
@@ -8,19 +6,17 @@ import {
 	SendouTabPanel,
 	SendouTabs,
 } from "~/components/elements/Tabs";
+import { Languages } from "~/components/icons/lucide";
 import {
 	IN_GAME_NAME_CHARACTER_CATEGORIES,
 	IN_GAME_NAME_MAX_LENGTH,
 	inGameNameLength,
 	sanitizeInGameName,
 } from "~/features/user-page/in-game-name";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import styles from "./IngameNameInput.module.css";
 
-interface IngameNameInputProps
-	extends Pick<
-		React.AriaAttributes,
-		"aria-invalid" | "aria-describedby" | "aria-errormessage" | "aria-required"
-	> {
+interface IngameNameInputProps {
 	value: string;
 	onChange: (value: string) => void;
 	onBlur?: () => void;
@@ -28,65 +24,63 @@ interface IngameNameInputProps
 	name?: string;
 	disabled?: boolean;
 	placeholder?: string;
+	"aria-invalid"?: "true" | "false";
+	"aria-describedby"?: string;
+	"aria-errormessage"?: string;
+	"aria-required"?: "true" | "false";
 }
 
-export function IngameNameInput({
-	value,
-	onChange,
-	onBlur,
-	id,
-	name,
-	disabled,
-	placeholder,
-	...ariaProps
-}: IngameNameInputProps) {
+export function IngameNameInput(props: IngameNameInputProps) {
 	const { t } = useTranslation(["forms"]);
-	const [isPickerOpen, setIsPickerOpen] = React.useState(false);
+	const [isPickerOpen, setIsPickerOpen] = createSignal(false);
 
-	const inputRef = React.useRef<HTMLInputElement>(null);
-	const selectionRef = React.useRef({ start: value.length, end: value.length });
-	const pendingCaretRef = React.useRef<number | null>(null);
-
-	React.useEffect(() => {
-		if (pendingCaretRef.current === null) return;
-
-		const caret = pendingCaretRef.current;
-		pendingCaretRef.current = null;
-
-		const input = inputRef.current;
-		input?.focus();
-		input?.setSelectionRange(caret, caret);
-	});
+	let input: HTMLInputElement | undefined;
+	// where a picked character goes, the end of the value until the user moves the caret
+	let selection: { start: number; end: number } | undefined;
 
 	const rememberSelection = () => {
-		const input = inputRef.current;
 		if (!input) return;
 
-		selectionRef.current = {
-			start: input.selectionStart ?? value.length,
-			end: input.selectionEnd ?? value.length,
+		selection = {
+			start: input.selectionStart ?? props.value.length,
+			end: input.selectionEnd ?? props.value.length,
 		};
 	};
 
-	const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-		const raw = event.target.value;
+	const placeCaret = (caret: number) => {
+		input?.focus();
+		input?.setSelectionRange(caret, caret);
+	};
+
+	const handleInput = (
+		event: InputEvent & { currentTarget: HTMLInputElement },
+	) => {
+		const target = event.currentTarget;
+		const raw = target.value;
 		const cleaned = sanitizeInGameName(raw);
 
 		if (cleaned !== raw) {
-			const caret = event.target.selectionStart ?? cleaned.length;
-			pendingCaretRef.current = Math.max(
-				0,
-				Math.min(cleaned.length, caret - (raw.length - cleaned.length)),
+			const caret = target.selectionStart ?? cleaned.length;
+			target.value = cleaned;
+			placeCaret(
+				Math.max(
+					0,
+					Math.min(cleaned.length, caret - (raw.length - cleaned.length)),
+				),
 			);
 		}
 
-		onChange(cleaned);
+		props.onChange(cleaned);
+		rememberSelection();
 	};
 
 	const insertCharacter = (character: string) => {
-		const { start, end } = selectionRef.current;
-		const before = value.slice(0, start);
-		const after = value.slice(end);
+		const { start, end } = selection ?? {
+			start: props.value.length,
+			end: props.value.length,
+		};
+		const before = props.value.slice(0, start);
+		const after = props.value.slice(end);
 
 		if (
 			inGameNameLength(before + after) + inGameNameLength(character) >
@@ -96,58 +90,61 @@ export function IngameNameInput({
 		}
 
 		const caret = before.length + character.length;
-		pendingCaretRef.current = caret;
-		selectionRef.current = { start: caret, end: caret };
-		onChange(before + character + after);
+		selection = { start: caret, end: caret };
+		props.onChange(before + character + after);
+		flush();
+		placeCaret(caret);
 	};
 
 	return (
-		<div className={styles.root}>
-			<div className={styles.inputRow}>
+		<div class={styles.root}>
+			<div class={styles.inputRow}>
 				<input
-					ref={inputRef}
-					id={id}
-					name={name}
+					ref={input}
+					id={props.id}
+					name={props.name}
 					type="text"
-					value={value}
-					disabled={disabled}
-					placeholder={placeholder}
-					maxLength={IN_GAME_NAME_MAX_LENGTH}
-					autoComplete="off"
-					spellCheck={false}
-					onChange={handleChange}
-					onBlur={onBlur}
+					value={props.value}
+					disabled={props.disabled}
+					placeholder={props.placeholder}
+					maxlength={IN_GAME_NAME_MAX_LENGTH}
+					autocomplete="off"
+					spellcheck="false"
+					onInput={handleInput}
+					onBlur={() => props.onBlur?.()}
 					onSelect={rememberSelection}
-					{...ariaProps}
+					onKeyUp={rememberSelection}
+					onMouseUp={rememberSelection}
+					aria-invalid={props["aria-invalid"]}
+					aria-describedby={props["aria-describedby"]}
+					aria-errormessage={props["aria-errormessage"]}
+					aria-required={props["aria-required"]}
 				/>
 				<SendouButton
 					variant="minimal"
 					size="small"
 					shape="square"
 					icon={<Languages />}
-					isDisabled={disabled}
+					isDisabled={props.disabled}
 					aria-label={t("forms:inGameName.addCharacter")}
-					aria-expanded={isPickerOpen}
+					aria-expanded={isPickerOpen() ? "true" : "false"}
 					onClick={() => setIsPickerOpen((open) => !open)}
 				/>
 			</div>
-			{isPickerOpen ? (
-				<SendouTabs className={styles.picker}>
+			{isPickerOpen() ? (
+				<SendouTabs class={styles.picker}>
 					<SendouTabList>
 						{IN_GAME_NAME_CHARACTER_CATEGORIES.map((category) => (
-							<SendouTab key={category.id} id={category.id}>
-								{t(category.label)}
-							</SendouTab>
+							<SendouTab id={category.id}>{t(category.label)}</SendouTab>
 						))}
 					</SendouTabList>
 					{IN_GAME_NAME_CHARACTER_CATEGORIES.map((category) => (
-						<SendouTabPanel key={category.id} id={category.id}>
-							<div className={styles.grid}>
+						<SendouTabPanel id={category.id}>
+							<div class={styles.grid}>
 								{category.characters.map((character) => (
 									<button
-										key={character}
 										type="button"
-										className={styles.glyph}
+										class={styles.glyph}
 										onMouseDown={(event) => event.preventDefault()}
 										onClick={() => insertCharacter(character)}
 									>

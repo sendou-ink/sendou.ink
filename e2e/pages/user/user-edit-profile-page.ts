@@ -4,7 +4,6 @@ import { userEditProfilePage } from "~/utils/urls";
 import { expect, navigate, submit } from "../../helpers/playwright";
 import { createFormHelpers } from "../../helpers/playwright-form";
 
-/** `/u/:identifier/edit` */
 export class UserEditProfilePage {
 	private readonly page: Page;
 	readonly form;

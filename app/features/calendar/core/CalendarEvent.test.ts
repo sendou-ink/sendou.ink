@@ -22,6 +22,7 @@ function makeEvent(
 		organization: null,
 		authorId: 1,
 		type: "calendar",
+		tournamentId: null,
 		normalizedTeamCount: 0,
 		badges: [],
 		trophyId: null,

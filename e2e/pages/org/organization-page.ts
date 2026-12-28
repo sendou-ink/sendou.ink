@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import {
-	banUserActionSchema,
+	banUserFormSchema,
 	updateIsEstablishedSchema,
 } from "~/features/tournament-organization/tournament-organization-schemas";
 import { tournamentOrganizationPage } from "~/features/tournament-organization/tournament-organization-urls";
@@ -44,7 +44,6 @@ export class OrganizationPage {
 		});
 	}
 
-	/** The organization's name next to its logo. */
 	name(organizationName: string) {
 		return this.page
 			.getByRole("main")
@@ -114,7 +113,7 @@ class BanUserDialog {
 
 	constructor(page: Page) {
 		this.page = page;
-		this.form = createFormHelpers(page, banUserActionSchema);
+		this.form = createFormHelpers(page, banUserFormSchema);
 		this.locators = {
 			dialog: page.getByRole("dialog"),
 		};

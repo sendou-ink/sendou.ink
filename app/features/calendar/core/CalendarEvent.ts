@@ -32,7 +32,6 @@ const MEMBERS_PER_TEAM_BY_VERSUS_TAG = {
 
 type VersusTag = keyof typeof MEMBERS_PER_TEAM_BY_VERSUS_TAG;
 
-/** Every filter of the calendar, the keys of `CalendarFilters`. */
 export const FILTERS_KEYS = [
 	"preferredStartTime",
 	"tagsIncluded",
@@ -91,7 +90,6 @@ export function earliestDate() {
 	return new Date(Date.UTC(2015, 4, 28));
 }
 
-/** Latest date an event can be given: a year from now. */
 export function latestDate() {
 	const result = new Date();
 	result.setFullYear(result.getFullYear() + 1);
@@ -105,7 +103,6 @@ export function defaultFilters(): CalendarFilters {
 
 const defaultFiltersString = filtersToString(defaultFilters());
 
-/** Whether the filters equal the defaults. */
 export function isDefaultFilters(filters: CalendarFilters): boolean {
 	return filtersToString(filters) === defaultFiltersString;
 }

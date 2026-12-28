@@ -3,14 +3,9 @@ import * as ChatRoomFactory from "~/db/seed/factories/ChatRoomFactory";
 import * as SQMatchFactory from "~/db/seed/factories/SQMatchFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as VoiceSessionFactory from "~/db/seed/factories/VoiceSessionFactory";
-import { wrappedAction } from "~/utils/Test";
+import { callHandler } from "~/utils/Test";
 import * as VoicePresence from "../core/VoicePresence.server";
-import type { voiceRoomActionSchema } from "../voice-schemas";
-import { action } from "./api.voice.rooms.$id";
-
-const voiceRoomAction = wrappedAction<typeof voiceRoomActionSchema>({
-	action,
-});
+import { POST } from "./api.voice.rooms.$id";
 
 const users = UserFactory.pool();
 const playerId = () => users.id(1);
@@ -19,7 +14,7 @@ beforeEach(async () => {
 	await users.create(8);
 });
 
-describe("Voice room action", () => {
+describe("POST /api/voice/rooms/:id", () => {
 	test("CONNECTED with a session of another room is refused and adds no presence", async () => {
 		const matchRoomId = await createMatchRoom();
 		const otherRoom = await ChatRoomFactory.create();
@@ -39,10 +34,11 @@ describe("Voice room action", () => {
 			userId: playerId(),
 			roomId: matchRoomId,
 		});
-		await voiceRoomAction(
-			{ _action: "LEAVE", voiceSessionId: session.id, leaveReason: "LEFT" },
-			{ user: playerId(), params: { id: String(matchRoomId) } },
-		);
+		await postAction(matchRoomId, {
+			_action: "LEAVE",
+			voiceSessionId: session.id,
+			leaveReason: "LEFT",
+		});
 
 		await expect(connected(matchRoomId, session.id)).rejects.toThrow("403");
 
@@ -58,10 +54,11 @@ describe("Voice room action", () => {
 		});
 
 		await expect(
-			voiceRoomAction(
-				{ _action: "LEAVE", voiceSessionId: session.id, leaveReason: "LEFT" },
-				{ user: playerId(), params: { id: String(matchRoomId) } },
-			),
+			postAction(matchRoomId, {
+				_action: "LEAVE",
+				voiceSessionId: session.id,
+				leaveReason: "LEFT",
+			}),
 		).rejects.toThrow("403");
 	});
 });
@@ -75,11 +72,20 @@ async function createMatchRoom() {
 	return match.chatRoomId!;
 }
 
+function postAction(roomId: number, body: Record<string, unknown>) {
+	return callHandler(POST, {
+		user: playerId(),
+		params: { id: String(roomId) },
+		body,
+	});
+}
+
 function connected(roomId: number, voiceSessionId: number) {
-	return voiceRoomAction(
-		{ _action: "CONNECTED", voiceSessionId, dailySessionId: "daily-1" },
-		{ user: playerId(), params: { id: String(roomId) } },
-	);
+	return postAction(roomId, {
+		_action: "CONNECTED",
+		voiceSessionId,
+		dailySessionId: "daily-1",
+	});
 }
 
 function presentUserIds(roomId: number) {

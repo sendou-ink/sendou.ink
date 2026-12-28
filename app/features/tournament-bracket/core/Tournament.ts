@@ -9,6 +9,7 @@ import { MapPool } from "~/features/map-list-generator/core/map-pool";
 import * as TeamPick from "~/features/tournament/core/TeamPick";
 import type { TournamentTierNumber } from "~/features/tournament/core/tiering";
 import { TOURNAMENT } from "~/features/tournament/tournament-constants";
+import type { TournamentStatus } from "~/features/tournament/tournament-urls";
 import {
 	modesIncluded,
 	seedsByStartingBracket,
@@ -70,7 +71,7 @@ export type BracketMeta = BracketDerivedMeta & {
 	enoughTeams: boolean;
 };
 
-/** One bracket as a route loader ships it, ready to be revived by {@link Tournament.withBrackets}. */
+/** One bracket as a query ships it, ready to be revived by {@link Tournament.withBrackets}. */
 export type SerializedBracket = {
 	id: number;
 	idx: number;
@@ -113,9 +114,9 @@ type TournamentArgs = {
 	brackets?: SerializedBracket[];
 	/** User ids of everyone who played at least one map. */
 	participatedUsers?: number[];
-	/** Live streams of the tournament. Absent in the views whose loader does not ship them. */
+	/** Live streams of the tournament. Absent in the views whose query does not ship them. */
 	streams?: TournamentStream[];
-	/** Tier of each league division (starting bracket) that has one. Absent in the views whose loader does not ship them. */
+	/** Tier of each league division (starting bracket) that has one. Absent in the views whose query does not ship them. */
 	divisionTiers?: Array<{ bracketIdx: number; tier: TournamentTierNumber }>;
 };
 
@@ -402,7 +403,7 @@ export class Tournament {
 	private buildBracket(bracketIdx: number): Bracket {
 		invariant(
 			this.data,
-			`Bracket ${bracketIdx} has no match data loaded, use bracketsMeta or load the bracket in this view's loader`,
+			`Bracket ${bracketIdx} has no match data loaded, use bracketsMeta or load the bracket in this view's query`,
 		);
 		const data = this.data;
 
@@ -891,7 +892,6 @@ export class Tournament {
 		);
 	}
 
-	/** What Splatoon modes are played in this tournament */
 	get modesIncluded(): ModeShort[] {
 		return modesIncluded(
 			this.teamPickSettings ?? undefined,
@@ -976,7 +976,12 @@ export class Tournament {
 		return this.bracketsMeta.some((bracket) => !bracket.preview);
 	}
 
-	/** Is every bracket over (bracket is over when every match is over). */
+	get status(): TournamentStatus {
+		if (this.ctx.isFinalized) return "FINISHED";
+
+		return this.hasStarted ? "ONGOING" : "UPCOMING";
+	}
+
 	get everyBracketOver() {
 		if (this.ctx.isFinalized) return true;
 
@@ -1002,7 +1007,6 @@ export class Tournament {
 		);
 	}
 
-	/** Status of the given match, derived from the state of its bracket. */
 	matchStatusById(matchId: number) {
 		for (const bracket of this.brackets) {
 			// preview brackets have locally generated match ids that can collide with real ones
@@ -1143,7 +1147,6 @@ export class Tournament {
 		return this.lfgEnabled && !this.isInvitational;
 	}
 
-	/** Can a new sub post be made at this time? */
 	get canAddNewSubPost() {
 		if (!this.hasSubList) return false;
 		if (this.ctx.isFinalized) return false;
@@ -1228,7 +1231,6 @@ export class Tournament {
 		return this.ctx.settings.autonomousSubs ?? true;
 	}
 
-	/** Can players join a team by its invite link at this time? Before the start while registration is open, after it only with autonomous subs. */
 	get playersCanJoinTeams() {
 		return this.hasStarted ? this.autonomousSubs : this.registrationOpen;
 	}
@@ -1764,7 +1766,6 @@ export class Tournament {
 		return hasPermission(this.ctx, "EDIT_EVENT_INFO", user);
 	}
 
-	/** In-game names of the tournament's players. */
 	canEditTournamentNames(user: OptionalIdObject) {
 		return hasPermission(this.ctx, "EDIT_IN_GAME_NAMES", user);
 	}
@@ -1787,7 +1788,7 @@ export class Tournament {
 		return this.isOrganizerOrStreamer(user) || this.canReportAnyScore(user);
 	}
 
-	/** Live streams of the tournament, empty in the views whose loader did not ship them. */
+	/** Live streams of the tournament, empty in the views whose query did not ship them. */
 	get streams(): TournamentStream[] {
 		return this.args.streams ?? [];
 	}

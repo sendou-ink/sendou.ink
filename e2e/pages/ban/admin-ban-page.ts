@@ -53,7 +53,6 @@ export class AdminBanPage {
 		await this.save(form);
 	}
 
-	/** Lifts the user's ban. */
 	async unbanUser(userName: string) {
 		const form = this.locators.unbanForm;
 

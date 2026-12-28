@@ -19,7 +19,6 @@ export interface StationNotice {
 	previousStationId: number | null;
 }
 
-/** A notice waiting to be sent. */
 export interface ScheduledNotice extends StationNotice {
 	/** Timestamp it's sent at if the match stays on the station until then. */
 	dueAt: number;

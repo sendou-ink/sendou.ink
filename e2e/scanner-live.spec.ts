@@ -104,7 +104,6 @@ test.describe("Scanner live capture", () => {
 	});
 });
 
-/** Users with the given scoreboard names as their in-game names. */
 async function createPlayers(factories: Factories, names: readonly string[]) {
 	const users: Array<{ id: number }> = [];
 	for (const name of names) {

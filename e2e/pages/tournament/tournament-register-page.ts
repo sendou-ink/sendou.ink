@@ -73,24 +73,20 @@ export class TournamentRegisterPage {
 		return this.page.getByTestId(`checkmark-icon-num-${number}`);
 	}
 
-	/** The captain's button for removing a member from the roster. */
 	removeMemberButton(userId: number) {
 		return this.page.getByTestId(`remove-member-${userId}`);
 	}
 
-	/** Removes a member from the own team's roster, confirming the dialog. */
 	async removeMember(userId: number) {
 		await this.removeMemberButton(userId).click();
 		await modalClickConfirmButton(this.page);
 	}
 
-	/** Leaves the team the viewer is a member of, confirming the dialog. */
 	async leaveTeam() {
 		await this.locators.leaveTeamButton.click();
 		await modalClickConfirmButton(this.page);
 	}
 
-	/** Takes the own team out of the tournament, confirming the dialog. */
 	async unregister() {
 		await this.locators.unregisterButton.click();
 		await modalClickConfirmButton(this.page);

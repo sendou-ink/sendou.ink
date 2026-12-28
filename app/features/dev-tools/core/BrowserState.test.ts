@@ -8,9 +8,8 @@ import * as BrowserState from "./BrowserState";
 const definition = SearchParams.define({
 	page: SP.param(v.pipe(v.number(), v.integer(), v.minValue(1)), {
 		default: 1,
-		loader: true,
 	}),
-	tab: SP.param(v.picklist(["a", "b"]), { default: "a", loader: false }),
+	tab: SP.param(v.picklist(["a", "b"]), { default: "a" }),
 });
 
 const describe_ = (
@@ -24,7 +23,6 @@ const describe_ = (
 		search,
 		definitions: [{ definition, source, declaredAt: null, readers }],
 		isPageSource: () => false,
-		isRouteRevalidator: () => false,
 	});
 
 describe("BrowserState.describeSearchParams", () => {

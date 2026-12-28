@@ -258,7 +258,6 @@ export async function findAllVisible({
 	}));
 }
 
-/** Participants holding a spot in the lobby's room, the waitlist left out. */
 function playerCount(eb: ExpressionBuilder<DB, "Lobby">) {
 	return eb
 		.selectFrom("LobbyParticipant as Player")
@@ -770,7 +769,6 @@ export function findAllUpcomingOfFriendsByUserId(viewerId: number) {
 	});
 }
 
-/** Ids of unended lobbies starting in at most the check-in lead time or started, i.e. that may have something due. */
 export async function findAllUnendedIdsNearStart() {
 	const now = databaseTimestampNow();
 
@@ -872,7 +870,6 @@ export async function insertApplication({ lobbyId, userId }: LobbyUser) {
 		.execute();
 }
 
-/** Withdraws the user's pending application to the lobby. */
 export async function deletePendingApplication({ lobbyId, userId }: LobbyUser) {
 	await db
 		.deleteFrom("LobbyApplication")
@@ -893,7 +890,6 @@ export async function denyApplication({ lobbyId, userId }: LobbyUser) {
 		.execute();
 }
 
-/** Updates a participant's own columns. */
 export async function updateParticipant(
 	{
 		lobbyId,
@@ -924,7 +920,6 @@ export async function updateParticipant(
 		.execute();
 }
 
-/** Sets the participants' status. */
 export async function updateParticipantsStatus({
 	lobbyId,
 	userIds,
@@ -1104,7 +1099,6 @@ export function findVisibilityRowsById(id: number) {
 		.execute();
 }
 
-/** Updates the lobby's own bookkeeping columns. */
 export async function update(
 	{
 		id,

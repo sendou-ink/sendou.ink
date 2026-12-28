@@ -7,23 +7,19 @@ import { BROADCAST_STREAM_ROLES, BROADCAST_VIEWS } from "./broadcast-constants";
 export const broadcastOverlaySearchParams = SearchParams.define({
 	view: SP.param(v.picklist(BROADCAST_VIEWS), {
 		default: "live",
-		loader: false,
 	}),
 	/** Shown in the dashboard instead of OBS, not counted as an OBS source */
-	preview: SP.param(v.boolean(), { default: false, loader: false }),
+	preview: SP.param(v.boolean(), { default: false }),
 });
 
 export const broadcastStreamSearchParams = SearchParams.define({
 	role: SP.param(v.picklist(BROADCAST_STREAM_ROLES), {
 		default: "source",
-		loader: true,
 	}),
 });
 
 /** A user's OBS URL and its stream, see `findProgram`. */
 export const broadcastProgramSearchParams = SearchParams.define({
 	/** Secret identifying the URL, OBS has no session. */
-	key: SP.param(v.nullable(v.pipe(v.string(), v.maxLength(100))), {
-		loader: true,
-	}),
+	key: SP.param(v.nullable(v.pipe(v.string(), v.maxLength(100)))),
 });

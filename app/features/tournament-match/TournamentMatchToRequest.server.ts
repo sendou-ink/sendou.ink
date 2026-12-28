@@ -34,7 +34,7 @@ export async function afterMessage(
 	);
 	if (!cleared) return;
 
-	// a chat send reruns no loaders, so the writer's own match page refetches too
+	// a chat send refreshes no queries, so the writer's own match page refetches too
 	ChatSystemMessage.send([
 		{ channel: tournamentMatchChannel(match.id), authorUserId: null },
 	]);

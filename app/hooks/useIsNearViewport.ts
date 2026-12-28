@@ -1,4 +1,4 @@
-import * as React from "react";
+import { type Accessor, createEffect, createSignal } from "solid-js";
 
 const NEAR_VIEWPORT_MARGIN = "300px";
 
@@ -6,24 +6,27 @@ const onChangeByElement = new Map<Element, (isNear: boolean) => void>();
 let sharedObserver: IntersectionObserver | null = null;
 
 /**
- * Whether the element is on screen or within a few hundred pixels of it, `false` until first measured and
- * for hidden elements. One observer is shared by every caller, so it is cheap to use on long lists.
+ * Whether the element `element()` returns is on screen or within a few hundred pixels of it, `false` until
+ * first measured, for hidden elements and on the server. One observer is shared by every caller, so it is
+ * cheap to use on long lists.
  */
-export function useIsNearViewport(element: Element | null) {
-	const [isNear, setIsNear] = React.useState(false);
+export function useIsNearViewport(
+	element: Accessor<Element | null | undefined>,
+): Accessor<boolean> {
+	const [isNear, setIsNear] = createSignal(false);
 
-	React.useEffect(() => {
-		if (!element) return;
+	createEffect(element, (observed) => {
+		if (!observed) return;
 
 		const observer = getSharedObserver();
-		onChangeByElement.set(element, setIsNear);
-		observer.observe(element);
+		onChangeByElement.set(observed, setIsNear);
+		observer.observe(observed);
 
 		return () => {
-			onChangeByElement.delete(element);
-			observer.unobserve(element);
+			onChangeByElement.delete(observed);
+			observer.unobserve(observed);
 		};
-	}, [element]);
+	});
 
 	return isNear;
 }

@@ -20,7 +20,6 @@ export async function findAllUserIds() {
 	return rows.map((row) => row.userId);
 }
 
-/** Stores the user's tokens, replacing the ones they had before. */
 export function upsert(args: TablesInsertable["UserDiscordToken"]) {
 	return db
 		.insertInto("UserDiscordToken")

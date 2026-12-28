@@ -287,7 +287,6 @@ type ReachShape =
 			kind: "reach" | "blast";
 	  };
 
-/** A shape and the colour of the team it belongs to. */
 export type TeamShape = ReachShape & { color: string };
 
 /**

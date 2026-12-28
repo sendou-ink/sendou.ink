@@ -21,7 +21,7 @@ three idioms behind.
 ## Product shape
 
 Anyone can capture, scan files and get clips locally; only uploading needs a
-login (`components/upload.ts` mirrors the root loader's user for the
+login (`components/upload.ts` mirrors the logged-in user for the
 controllers). The landing (`components/LandingView.tsx`) is a title with the user
 guide's link (`docs/site/src/content/docs/guides/scanner.mdx`: requirements,
 what's read, uploads, clips, coach mode, privacy — keep it in sync with the
@@ -47,7 +47,7 @@ opens it, for anyone, through the same handoff Inspect uses.
   keeps a session-storage marker (`captureInProgressPersisted`) from which the
   landing tells a capture that ended without Stop (reload, discarded tab,
   crash).
-  Views subscribe through `useSyncExternalStore` hooks, as they do to the
+  Views subscribe through `useExternalStore` hooks, as they do to the
   event feed (`components/events-feed.ts`, sessions built once per refresh),
   the clip list (`clips-feed.ts`), the VoD list (`vods-feed.ts`) and the
   localStorage settings (`settings.ts`: source, upload toggle, clip toggle).
@@ -559,7 +559,7 @@ scripts/scanner/<script>.ts` for the ones without a package script).
   latter only resolves after the fact, so a live scan may already have sent
   the game).
 - The route (`routes/scanner.tsx`) is SSR-guarded: the client tree loads via
-  `React.lazy` after `useHydrated`; nothing from `core/worker/capture/store`
+  `lazy` after `useHydrated`; nothing from `core/worker/capture/store`
   may be imported at route-module top level. There is no feature flag: the
   page and `/ingest` are open to everyone (ingest still requires a login).
 - Fourteen detectors: `scoreboard` (results screen),
@@ -1218,7 +1218,7 @@ to start with any (its games would upload unread — an unread lobby passes
   `img/**`, atlases at `scanner/**` (base URL rides the worker init
   message; the DO Space needs CORS for GET from sendou.ink + localhost).
   Local dev against fresh regens:
-  `npx serve /Users/kalle/Developer/assets/assets -l 9100 --cors` and
+  `npx serve ../assets/assets -l 9100 --cors` and
   `VITE_STATIC_ASSETS_URL=http://localhost:9100` in `.env`.
 - Node (tests/scripts): both sets from the sibling `../assets` checkout,
   never the CDN. AVIF decodes through `sharp` (`node/image-io.ts`) —

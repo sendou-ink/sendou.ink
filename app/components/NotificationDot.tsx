@@ -1,17 +1,10 @@
-import clsx from "clsx";
 import styles from "./NotificationDot.module.css";
 
-export function NotificationDot({
-	className,
-	testId,
-}: {
-	className?: string;
-	testId?: string;
-}) {
+export function NotificationDot(props: { class?: string; testId?: string }) {
 	return (
-		<span className={clsx(styles.dotWrapper, className)} data-testid={testId}>
-			<span className={styles.pulse} />
-			<span className={styles.dot} />
+		<span class={[styles.dotWrapper, props.class]} data-testid={props.testId}>
+			<span class={styles.pulse} />
+			<span class={styles.dot} />
 		</span>
 	);
 }

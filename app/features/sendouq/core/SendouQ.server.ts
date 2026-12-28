@@ -1,4 +1,3 @@
-import { redirect } from "react-router";
 import * as R from "remeda";
 import type { DBBoolean } from "~/db/tables";
 import type { AuthenticatedUser } from "~/features/auth/core/user.server";
@@ -14,7 +13,8 @@ import type * as SkillDifference from "~/features/sendouq-match/core/SkillDiffer
 import type * as SQMatchRepository from "~/features/sendouq-match/SQMatchRepository.server";
 import { modesShort } from "~/modules/in-game-lists/modes";
 import type { ModeShort } from "~/modules/in-game-lists/types";
-import type { SerializeFrom } from "~/utils/remix";
+import { redirect } from "~/utils/http";
+import type { SerializeFrom } from "~/utils/types";
 import {
 	SENDOUQ_LOOKING_PAGE,
 	SENDOUQ_PAGE,
@@ -143,12 +143,11 @@ class SendouQClass {
 		return this.groups.find((group) => group.id === groupId);
 	}
 
-	/** A group by its invite code. */
 	findGroupByInviteCode(inviteCode: string) {
 		return this.groups.find((group) => group.inviteCode === inviteCode);
 	}
 
-	/** Maps a database match for the viewer: private notes for team members, sensitive data censored for non-participants. */
+	/** Maps a database match for the viewer: sensitive data censored for non-participants, voters only on the map being played. */
 	mapMatch(match: DBMatch, user?: AuthenticatedUser) {
 		const viewerSide = SendouQMatch.resolveGroupMemberOf({
 			groupAlpha: match.groupAlpha,
@@ -171,13 +170,14 @@ class SendouQClass {
 		) => {
 			return {
 				...R.omit(group, ["tierName", "tierIsPlus"]),
+				team: group.team ? R.omit(group.team, ["mapModePreferences"]) : null,
 				chatRoomId: isTeamMember ? group.chatRoomId : undefined,
 				tier: SendouQMatch.groupTier(group),
 				skillDifference: match.skillDifferences.groups[group.id],
 				matchmade: Boolean(group.matchmade),
 				members: group.members.map((member) => {
 					return {
-						...R.omit(member, ["tierName", "tierIsPlus"]),
+						...R.omit(member, ["tierName", "tierIsPlus", "mapModePreferences"]),
 						tier: SendouQMatch.memberTier(member),
 						skillDifference: match.skillDifferences.users[member.id],
 						noScreen: undefined,
@@ -200,27 +200,27 @@ class SendouQClass {
 			isTeamBravoMember,
 		);
 
-		const reportedMapsCount = match.mapList.filter(
-			(map) => map.winnerGroupId,
-		).length;
-		const currentMapRaw = match.mapList.at(reportedMapsCount);
-		const currentMap = currentMapRaw
-			? {
-					...currentMapRaw,
-					voters: this.#currentMapVoters({
-						currentMap: currentMapRaw,
-						groupAlpha: alphaCensored,
-						groupBravo: bravoCensored,
-						preferences: matchMapPreferences(match),
-					}),
-				}
-			: undefined;
+		const currentMap = match.isLocked
+			? undefined
+			: SendouQMatch.currentMap(match);
+		const mapList = match.mapList.map((map) => ({
+			...map,
+			voters:
+				map === currentMap
+					? this.#mapVoters({
+							map,
+							groupAlpha: alphaCensored,
+							groupBravo: bravoCensored,
+							preferences: matchMapPreferences(match),
+						})
+					: [],
+		}));
 
 		return {
-			...match,
+			...R.omit(match, ["skillDifferences"]),
 			chatRoomId: isMatchInsider ? match.chatRoomId : undefined,
 			noScreen: Boolean(match.noScreen),
-			currentMap,
+			mapList,
 			groupAlpha: alphaCensored,
 			groupBravo: bravoCensored,
 		};
@@ -458,13 +458,13 @@ class SendouQClass {
 		return group.members.length === FULL_GROUP_SIZE;
 	}
 
-	#currentMapVoters({
-		currentMap,
+	#mapVoters({
+		map,
 		groupAlpha,
 		groupBravo,
 		preferences,
 	}: {
-		currentMap: DBMatch["mapList"][number];
+		map: DBMatch["mapList"][number];
 		groupAlpha: {
 			id: number;
 			members: Array<{
@@ -484,7 +484,7 @@ class SendouQClass {
 		preferences: ReturnType<typeof matchMapPreferences>;
 	}) {
 		const pickerGroups = [groupAlpha, groupBravo].filter(
-			(g) => currentMap.source === "BOTH" || String(g.id) === currentMap.source,
+			(g) => map.source === "BOTH" || String(g.id) === map.source,
 		);
 		if (pickerGroups.length === 0) return [];
 
@@ -492,7 +492,7 @@ class SendouQClass {
 			preferences.flatMap((player) => {
 				const member = pickerGroup.members.find((m) => m.id === player.userId);
 				if (!member) return [];
-				if (!MapVotes.votesFor(player.preferences, currentMap)) return [];
+				if (!MapVotes.votesFor(player.preferences, map)) return [];
 				return [
 					{
 						id: member.id,

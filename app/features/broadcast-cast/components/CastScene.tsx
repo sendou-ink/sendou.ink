@@ -1,3 +1,4 @@
+import { Match, Switch } from "solid-js";
 import type { BroadcastView } from "~/features/broadcast/broadcast-types";
 import { viewState } from "~/features/broadcast/broadcast-utils";
 import type {
@@ -21,7 +22,6 @@ import { RostersScene } from "./RostersScene";
 import { Stinger } from "./Stinger";
 import { TeamScene } from "./TeamScene";
 
-/** The cast overlay's scenes as they register into `BroadcastOverlay`. */
 export const CAST_SCENE_SET: BroadcastSceneSet<CastBroadcastState> = {
 	Scene: CastScene,
 	Stinger,
@@ -33,21 +33,21 @@ export const CAST_SCENE_SET: BroadcastSceneSet<CastBroadcastState> = {
  * Under every scene: the casters' cameras (heard on every scene, seen on Casters), the music player, and the capture
  * card muted off the Game scene.
  */
-function CastUnderlay({
-	state,
-	view,
-	layers,
-}: {
+function CastUnderlay(props: {
 	state: CastBroadcastState;
 	view: BroadcastView;
 	layers: BroadcastSceneLayer<CastBroadcastState>[];
 }) {
-	useObsCaptureMute(layers[0].state[view].scene === "game");
+	useObsCaptureMute(() => props.layers[0].state[props.view].scene === "game");
 
 	return (
 		<>
-			<CasterCameras state={state} view={view} layers={layers} />
-			<MusicPlayer state={state} view={view} />
+			<CasterCameras
+				state={props.state}
+				view={props.view}
+				layers={props.layers}
+			/>
+			<MusicPlayer state={props.state} view={props.view} />
 		</>
 	);
 }
@@ -58,43 +58,58 @@ function CastUnderlay({
  * next" shows the featured match whatever is on air. A scene this code doesn't know, e.g. added by a deploy the page
  * predates, shows nothing.
  */
-function CastScene({
-	state: featuredState,
-	view,
-}: {
-	state: CastBroadcastState;
-	view: BroadcastView;
-}) {
-	const state = viewState(featuredState, view);
-	const { scene, teamPick } = state[view];
+function CastScene(props: { state: CastBroadcastState; view: BroadcastView }) {
+	const state = () => viewState(props.state, props.view);
+	const scene = () => state()[props.view].scene;
 
-	if (!state.match && needsFeaturedMatch(scene, teamPick)) {
-		return <HoldScene scene="break" state={featuredState} view={view} />;
-	}
-
-	switch (scene) {
-		case "game":
-			return <GameScene state={state} view={view} />;
-		case "rosters":
-			return <RostersScene state={state} view={view} />;
-		case "maps":
-			return <MapsScene state={state} view={view} />;
-		case "casters":
-			return <CastersScene state={state} view={view} />;
-		case "results":
-			return <ResultsScene state={state} view={view} />;
-		case "replays":
-			return <ReplaysScene state={state} view={view} />;
-		case "bracket":
-			return <BracketScene state={state} view={view} />;
-		case "team":
-			return <TeamScene state={state} view={view} />;
-		case "starting":
-		case "break":
-		case "technical":
-		case "ending":
-			return <HoldScene scene={scene} state={featuredState} view={view} />;
-		default:
-			return null;
-	}
+	return (
+		<Switch>
+			<Match
+				when={
+					!state().match &&
+					needsFeaturedMatch(scene(), state()[props.view].teamPick)
+				}
+			>
+				<HoldScene scene="break" state={props.state} view={props.view} />
+			</Match>
+			<Match when={scene() === "game"}>
+				<GameScene state={state()} view={props.view} />
+			</Match>
+			<Match when={scene() === "rosters"}>
+				<RostersScene state={state()} view={props.view} />
+			</Match>
+			<Match when={scene() === "maps"}>
+				<MapsScene state={state()} view={props.view} />
+			</Match>
+			<Match when={scene() === "casters"}>
+				<CastersScene state={state()} view={props.view} />
+			</Match>
+			<Match when={scene() === "results"}>
+				<ResultsScene state={state()} view={props.view} />
+			</Match>
+			<Match when={scene() === "replays"}>
+				<ReplaysScene state={state()} view={props.view} />
+			</Match>
+			<Match when={scene() === "bracket"}>
+				<BracketScene state={state()} view={props.view} />
+			</Match>
+			<Match when={scene() === "team"}>
+				<TeamScene state={state()} view={props.view} />
+			</Match>
+			<Match
+				when={
+					scene() === "starting" ||
+					scene() === "break" ||
+					scene() === "technical" ||
+					scene() === "ending"
+				}
+			>
+				<HoldScene
+					scene={scene() as "starting" | "break" | "technical" | "ending"}
+					state={props.state}
+					view={props.view}
+				/>
+			</Match>
+		</Switch>
+	);
 }

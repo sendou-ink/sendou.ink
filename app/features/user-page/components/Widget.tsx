@@ -1,13 +1,5 @@
-import clsx from "clsx";
-import {
-	Check,
-	Clipboard,
-	Link2 as LinkIcon,
-	SquareArrowOutUpRight,
-} from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
+import type { JSX } from "@solidjs/web";
+import { For, Loading, lazy } from "solid-js";
 import { BuildCard } from "~/components/BuildCard";
 import { Divider } from "~/components/Divider";
 import { SendouButton } from "~/components/elements/Button";
@@ -22,6 +14,12 @@ import {
 } from "~/components/Image";
 import { BskyIcon } from "~/components/icons/Bsky";
 import { DiscordIcon } from "~/components/icons/Discord";
+import {
+	Check,
+	Clipboard,
+	Link2 as LinkIcon,
+	SquareArrowOutUpRight,
+} from "~/components/icons/lucide";
 import { TwitchIcon } from "~/components/icons/Twitch";
 import { YouTubeIcon } from "~/components/icons/YouTube";
 import { LocaleTime } from "~/components/LocaleTime";
@@ -46,13 +44,12 @@ import { useAutoRerender } from "~/hooks/useAutoRerender";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { useMainContentWidth } from "~/hooks/useMainContentWidth";
 import { usePagination } from "~/hooks/usePagination";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import type {
 	MainWeaponId,
 	ModeShort,
 	StageId,
 } from "~/modules/in-game-lists/types";
-import { logger } from "~/utils/logger";
-import type { SerializeFrom } from "~/utils/remix";
 import { rawSensToString } from "~/utils/strings";
 import { assertUnreachable } from "~/utils/types";
 import {
@@ -74,24 +71,18 @@ import * as Countdown from "../core/widgets/countdown";
 import type { LoadedWidget } from "../core/widgets/types";
 import styles from "./Widget.module.css";
 
-// lazy so the markdown parser and WebGL trophy renderer only load for the few profiles showing them
-const Markdown = React.lazy(() =>
-	import("~/components/Markdown").then((module) => ({
-		default: module.Markdown,
-	})),
-);
-const TrophyDisplay = React.lazy(() =>
-	import("~/features/trophies/components/TrophyDisplay").then((module) => ({
-		default: module.TrophyDisplay,
-	})),
+// lazy so the markdown parser and WebGL trophy renderer only load for the few profiles showing them; a plain
+// import thunk with `export` lets hydration preload the module the server rendered
+const Markdown = lazy(() => import("~/components/Markdown"), {
+	export: "Markdown",
+});
+const TrophyDisplay = lazy(
+	() => import("~/features/trophies/components/TrophyDisplay"),
+	{ export: "TrophyDisplay" },
 );
 
-export function Widget({
-	widget,
-	user,
-	gameBadgeNames,
-}: {
-	widget: SerializeFrom<() => LoadedWidget>;
+export function Widget(props: {
+	widget: LoadedWidget;
 	user: Pick<Tables["User"], "id" | "customUrl">;
 	/** Keyed by badge id */
 	gameBadgeNames: Record<string, string>;
@@ -103,50 +94,36 @@ export function Widget({
 		year: "numeric",
 	});
 
-	const content = () => {
+	const content = (widget: LoadedWidget): JSX.Element => {
 		switch (widget.id) {
 			case "bio":
-				return widget.data.bio ? <article>{widget.data.bio}</article> : null;
+				return <article>{widget.data.bio}</article>;
 			case "bio-md":
-				return widget.data.bio ? (
-					<article className={styles.markdown}>
-						<React.Suspense fallback={null}>
-							<Markdown>{widget.data.bio}</Markdown>
-						</React.Suspense>
+				return (
+					<article class={styles.markdown}>
+						<Loading fallback={null}>
+							<Markdown>{widget.data.bio ?? ""}</Markdown>
+						</Loading>
 					</article>
-				) : null;
+				);
 			case "trophies-owned":
-				return widget.data.length === 0 ? null : (
-					<React.Suspense fallback={null}>
-						<TrophyDisplay trophies={widget.data} ownerUserId={user.id} />
-					</React.Suspense>
+				return (
+					<Loading fallback={null}>
+						<TrophyDisplay trophies={widget.data} ownerUserId={props.user.id} />
+					</Loading>
 				);
 			case "trophies-authored":
-				return widget.data.length === 0 ? null : (
-					<React.Suspense fallback={null}>
+				return (
+					<Loading fallback={null}>
 						<TrophyDisplay trophies={widget.data} />
-					</React.Suspense>
+					</Loading>
 				);
 			case "badges-owned":
-				return widget.data.length === 0 ? null : (
-					<BadgeDisplay badges={widget.data} key={`badges-owned-${user.id}`} />
-				);
 			case "badges-authored":
-				return widget.data.length === 0 ? null : (
-					<BadgeDisplay
-						badges={widget.data}
-						key={`badges-authored-${user.id}`}
-					/>
-				);
 			case "badges-managed":
-				return widget.data.length === 0 ? null : (
-					<BadgeDisplay
-						badges={widget.data}
-						key={`badges-managed-${user.id}`}
-					/>
-				);
+				return <BadgeDisplay badges={widget.data} />;
 			case "teams":
-				return widget.data.length === 0 ? null : (
+				return (
 					<Memberships
 						memberships={widget.data.map((team) => ({
 							id: team.id,
@@ -160,7 +137,7 @@ export function Widget({
 					/>
 				);
 			case "organizations":
-				return widget.data.length === 0 ? null : (
+				return (
 					<Memberships
 						memberships={widget.data.map((org) => ({
 							id: org.id,
@@ -189,7 +166,7 @@ export function Widget({
 				return (
 					<BigValue
 						value={widget.data.times}
-						footer={widget.data.seasons
+						footer={[...widget.data.seasons]
 							.sort((a, b) => a - b)
 							.map((s) => `S${s}`)
 							.join(" ")}
@@ -224,9 +201,7 @@ export function Widget({
 					/>
 				);
 			case "highlighted-results":
-				return widget.data.length === 0 ? null : (
-					<HighlightedResults results={widget.data} />
-				);
+				return <HighlightedResults results={widget.data} />;
 			case "placement-results":
 				if (!widget.data) return null;
 				return (
@@ -255,13 +230,15 @@ export function Widget({
 						}
 					/>
 				);
-			case "patron-since":
-				if (!widget.data) return null;
+			case "patron-since": {
+				const patronSince = widget.data;
+				if (!patronSince) return null;
 				return (
 					<BigValue
-						value={patronStartedAtFormatter.format(widget.data) ?? ""}
+						value={patronStartedAtFormatter().format(patronSince) ?? ""}
 					/>
 				);
+			}
 			case "join-date":
 				if (!widget.data) return null;
 				return (
@@ -275,13 +252,9 @@ export function Widget({
 			case "favorite-stage":
 				return <FavoriteStageWidget stageId={widget.data.stageId as StageId} />;
 			case "videos":
-				return widget.data.length === 0 ? null : (
-					<Videos videos={widget.data} />
-				);
+				return <Videos videos={widget.data} />;
 			case "lfg-posts":
-				return widget.data.length === 0 ? null : (
-					<LFGPosts posts={widget.data} />
-				);
+				return <LFGPosts posts={widget.data} />;
 			case "top-500-weapons":
 				if (!widget.data) return null;
 				return <Top500Weapons weaponIds={widget.data} />;
@@ -307,49 +280,36 @@ export function Widget({
 				);
 			}
 			case "x-rank-peaks":
-				return widget.data.length === 0 ? null : (
-					<XRankPeaks peaks={widget.data} />
-				);
+				return <XRankPeaks peaks={widget.data} />;
 			case "builds":
-				return widget.data.length === 0 ? null : (
-					<Builds builds={widget.data} />
-				);
+				return <Builds builds={widget.data} />;
 			case "weapon-pool":
-				return widget.data.length === 0 ? null : (
-					<WeaponPool weapons={widget.data} />
-				);
+				return <WeaponPool weapons={widget.data} />;
 			case "custom-kits":
-				return widget.data.length === 0 ? null : (
-					<CustomKits kits={widget.data} />
-				);
+				return <CustomKits kits={widget.data} />;
 			case "sens":
-				return typeof widget.data.motionSens !== "number" &&
-					typeof widget.data.stickSens !== "number" ? null : (
-					<SensWidget data={widget.data} />
-				);
+				return <SensWidget data={widget.data} />;
 			case "art":
-				return widget.data.length === 0 ? null : (
-					<ArtWidget arts={widget.data} />
-				);
+				return <ArtWidget arts={widget.data} />;
 			case "commissions":
+				if (!widget.data) return null;
 				return <CommissionsWidget data={widget.data} />;
 			case "social-links":
 				return <SocialLinksWidget data={widget.data} />;
 			case "links":
-				return widget.data.length === 0 ? null : (
-					<LinksWidget links={widget.data} />
-				);
+				return <LinksWidget links={widget.data} />;
 			case "tier-list":
 				return <TierListWidget searchParams={widget.data.searchParams} />;
 			case "game-badges":
 			case "game-badges-small":
-				return widget.data.length === 0 ? null : (
-					<GameBadgesDisplay badgeIds={widget.data} names={gameBadgeNames} />
+				return (
+					<GameBadgesDisplay
+						badgeIds={widget.data}
+						names={props.gameBadgeNames}
+					/>
 				);
 			case "friends":
-				return widget.data.length === 0 ? null : (
-					<FriendsWidget friends={widget.data} />
-				);
+				return <FriendsWidget friends={widget.data} />;
 			case "luti-div":
 				if (!widget.data) return null;
 				return (
@@ -365,9 +325,7 @@ export function Widget({
 					/>
 				);
 			case "map-mode-preferences":
-				return widget.data.length === 0 ? null : (
-					<MapModePreferencesWidget rows={widget.data} />
-				);
+				return <MapModePreferencesWidget rows={widget.data} />;
 			case "live-stream":
 				if (!widget.data) return null;
 				return <LiveStreamWidget streamer={widget.data} />;
@@ -376,84 +334,129 @@ export function Widget({
 					<CountdownWidget title={widget.data.title} date={widget.data.date} />
 				);
 			case "markdown":
-				return widget.data.content ? (
-					<article className={styles.markdown}>
-						<React.Suspense fallback={null}>
+				return (
+					<article class={styles.markdown}>
+						<Loading fallback={null}>
 							<Markdown>{widget.data.content}</Markdown>
-						</React.Suspense>
+						</Loading>
 					</article>
-				) : null;
+				);
 			default:
 				assertUnreachable(widget);
 		}
 	};
 
-	const widgetLink = (() => {
+	const widgetLink = () => {
+		const widget = props.widget;
 		switch (widget.id) {
 			case "videos":
-				return userVodsPage(user);
+				return userVodsPage(props.user);
 			case "x-rank-peaks":
 				return widget.data.length > 0
 					? topSearchPlayerPage(widget.data[0].playerId)
 					: null;
 			case "highlighted-results":
-				return userResultsPage(user);
+				return userResultsPage(props.user);
 			case "placement-results":
-				return userResultsPage(user);
+				return userResultsPage(props.user);
 			case "builds":
-				return userBuildsPage(user);
+				return userBuildsPage(props.user);
 			case "peak-xp-weapon":
 				return widget.data
 					? `${LEADERBOARDS_PAGE}?type=XP-WEAPON-${widget.data.weaponSplId}`
 					: null;
 			case "art":
-				return widget.data.length > 0 ? userArtPage(user) : null;
+				return widget.data.length > 0 ? userArtPage(props.user) : null;
 			default:
 				return null;
 		}
-	})();
-
-	const renderedContent = content();
-
-	if (!renderedContent) return null;
+	};
 
 	return (
-		<div className={styles.widget} data-testid={`widget-${widget.id}`}>
-			<div className={styles.header}>
-				<h2 className={styles.headerText}>{t(`user:widget.${widget.id}`)}</h2>
-				{widgetLink ? (
-					<Link to={widgetLink} className={styles.headerLink}>
-						{t("user:widget.link.all")}
-					</Link>
-				) : null}
-			</div>
-			<div className={styles.content}>{renderedContent}</div>
-		</div>
+		<>
+			{isWidgetEmpty(props.widget) ? null : (
+				<div class={styles.widget} data-testid={`widget-${props.widget.id}`}>
+					<div class={styles.header}>
+						<h2 class={styles.headerText}>
+							{t(`user:widget.${props.widget.id}`)}
+						</h2>
+						{widgetLink() ? (
+							<a href={widgetLink()!} class={styles.headerLink}>
+								{t("user:widget.link.all")}
+							</a>
+						) : null}
+					</div>
+					<div class={styles.content}>{content(props.widget)}</div>
+				</div>
+			)}
+		</>
 	);
 }
 
-function BigValue({
-	value,
-	unit,
-	footer,
-}: {
+/** Whether the widget renders nothing (the whole widget is then left out). */
+function isWidgetEmpty(widget: LoadedWidget) {
+	switch (widget.id) {
+		case "bio":
+		case "bio-md":
+			return !widget.data.bio;
+		case "markdown":
+			return !widget.data.content;
+		case "trophies-owned":
+		case "trophies-authored":
+		case "badges-owned":
+		case "badges-authored":
+		case "badges-managed":
+		case "teams":
+		case "organizations":
+		case "highlighted-results":
+		case "videos":
+		case "lfg-posts":
+		case "x-rank-peaks":
+		case "builds":
+		case "weapon-pool":
+		case "custom-kits":
+		case "art":
+		case "links":
+		case "game-badges":
+		case "game-badges-small":
+		case "friends":
+		case "map-mode-preferences":
+		case "social-links":
+			return widget.data.length === 0;
+		case "sens":
+			return (
+				typeof widget.data.motionSens !== "number" &&
+				typeof widget.data.stickSens !== "number"
+			);
+		case "peak-xp-unverified":
+		case "timezone":
+		case "favorite-stage":
+		case "tier-list":
+		case "countdown":
+			return false;
+		default:
+			return !widget.data;
+	}
+}
+
+function BigValue(props: {
 	value: number | string;
 	unit?: string;
 	footer?: string;
 }) {
 	return (
-		<div className={styles.peakValue}>
-			<div className={styles.widgetValueMain}>
-				{value} {unit ? unit : null}
+		<div class={styles.peakValue}>
+			<div class={styles.widgetValueMain}>
+				{props.value} {props.unit ? props.unit : null}
 			</div>
-			{footer ? <div className={styles.widgetValueFooter}>{footer}</div> : null}
+			{props.footer ? (
+				<div class={styles.widgetValueFooter}>{props.footer}</div>
+			) : null}
 		</div>
 	);
 }
 
-function Memberships({
-	memberships,
-}: {
+function Memberships(props: {
 	memberships: Array<{
 		id: number;
 		url: string;
@@ -463,285 +466,269 @@ function Memberships({
 	}>;
 }) {
 	return (
-		<div className={styles.memberships}>
-			{memberships.map((membership) => (
-				<Link
-					key={membership.id}
-					to={membership.url}
-					className={styles.membership}
-				>
-					{membership.logoUrl ? (
-						<img
-							alt=""
-							src={smallImageUrl(membership.logoUrl)}
-							width={42}
-							height={42}
-							className="rounded-full"
-						/>
-					) : null}
-					<div className={styles.membershipInfo}>
-						<div className={styles.membershipName}>{membership.name}</div>
-						{membership.roleDisplayName ? (
-							<div className={styles.membershipRole}>
-								{membership.roleDisplayName}
-							</div>
+		<div class={styles.memberships}>
+			<For each={props.memberships} keyed={(membership) => membership.id}>
+				{(membership) => (
+					<a href={membership().url} class={styles.membership}>
+						{membership().logoUrl ? (
+							<img
+								alt=""
+								src={smallImageUrl(membership().logoUrl!)}
+								width={42}
+								height={42}
+								class="rounded-full"
+							/>
 						) : null}
-					</div>
-				</Link>
-			))}
-		</div>
-	);
-}
-
-function HighlightedResults({
-	results,
-}: {
-	results: Extract<LoadedWidget, { id: "highlighted-results" }>["data"];
-}) {
-	return (
-		<div className={styles.highlightedResults}>
-			{results.map((result, i) => (
-				<div key={i} className={styles.result}>
-					<div className={styles.resultPlacement}>
-						<Placement placement={result.placement} size={28} />
-					</div>
-					<div className={styles.resultInfo}>
-						<div className={styles.resultName}>
-							{result.eventId ? (
-								<Link
-									to={calendarEventPage(result.eventId)}
-									className="text-main-forced"
-								>
-									{result.eventName}
-								</Link>
-							) : null}
-							{result.tournamentId ? (
-								<div className={styles.tournamentName}>
-									{result.logoUrl ? (
-										<img
-											src={smallImageUrl(result.logoUrl)}
-											alt=""
-											width={18}
-											height={18}
-											className="rounded-full"
-										/>
-									) : null}
-									<Link
-										to={tournamentBracketsPage({
-											tournamentId: result.tournamentId,
-										})}
-										className="text-main-forced"
-									>
-										{result.eventName}
-									</Link>
+						<div class={styles.membershipInfo}>
+							<div class={styles.membershipName}>{membership().name}</div>
+							{membership().roleDisplayName ? (
+								<div class={styles.membershipRole}>
+									{membership().roleDisplayName}
 								</div>
 							) : null}
 						</div>
-						<LocaleTime
-							date={result.startsAt}
-							options={{
-								day: "numeric",
-								month: "numeric",
-								year: "numeric",
-							}}
-							className={styles.resultDate}
-						/>
-					</div>
-				</div>
-			))}
+					</a>
+				)}
+			</For>
 		</div>
 	);
 }
 
-function Videos({
-	videos,
-}: {
+function HighlightedResults(props: {
+	results: Extract<LoadedWidget, { id: "highlighted-results" }>["data"];
+}) {
+	return (
+		<div class={styles.highlightedResults}>
+			<For each={props.results}>
+				{(result) => (
+					<div class={styles.result}>
+						<div class={styles.resultPlacement}>
+							<Placement placement={result.placement} size={28} />
+						</div>
+						<div class={styles.resultInfo}>
+							<div class={styles.resultName}>
+								{result.eventId ? (
+									<a
+										href={calendarEventPage(result.eventId)}
+										class="text-main-forced"
+									>
+										{result.eventName}
+									</a>
+								) : null}
+								{result.tournamentId ? (
+									<div class={styles.tournamentName}>
+										{result.logoUrl ? (
+											<img
+												src={smallImageUrl(result.logoUrl)}
+												alt=""
+												width={18}
+												height={18}
+												class="rounded-full"
+											/>
+										) : null}
+										<a
+											href={tournamentBracketsPage({
+												tournamentId: result.tournamentId,
+											})}
+											class="text-main-forced"
+										>
+											{result.eventName}
+										</a>
+									</div>
+								) : null}
+							</div>
+							<LocaleTime
+								date={result.startsAt}
+								options={{
+									day: "numeric",
+									month: "numeric",
+									year: "numeric",
+								}}
+								class={styles.resultDate}
+							/>
+						</div>
+					</div>
+				)}
+			</For>
+		</div>
+	);
+}
+
+function Videos(props: {
 	videos: Extract<LoadedWidget, { id: "videos" }>["data"];
 }) {
 	return (
-		<div className={styles.videos}>
-			{videos.map((video) => (
-				<VodListing key={video.id} vod={video} showUser={false} />
-			))}
+		<div class={styles.videos}>
+			<For each={props.videos}>
+				{(video) => <VodListing vod={video} showUser={false} />}
+			</For>
 		</div>
 	);
 }
 
-function Top500Weapons({
-	weaponIds,
-	count,
-	total,
-}: {
+function Top500Weapons(props: {
 	weaponIds: MainWeaponId[];
 	count?: number;
 	total?: number;
 }) {
-	const isComplete =
-		typeof count === "number" && typeof total === "number" && count === total;
+	const isComplete = () =>
+		typeof props.count === "number" &&
+		typeof props.total === "number" &&
+		props.count === props.total;
 
 	return (
 		<div>
-			<div className={styles.weaponGrid}>
-				{weaponIds.map((weaponId) => (
-					<WeaponImage key={weaponId} weaponSplId={weaponId} variant="badge" />
-				))}
+			<div class={styles.weaponGrid}>
+				<For each={props.weaponIds}>
+					{(weaponId) => <WeaponImage weaponSplId={weaponId} variant="badge" />}
+				</For>
 			</div>
-			{typeof count === "number" && typeof total === "number" ? (
+			{typeof props.count === "number" && typeof props.total === "number" ? (
 				<div
-					className={clsx(styles.weaponCount, {
-						[styles.weaponCountComplete]: isComplete,
-					})}
+					class={[
+						styles.weaponCount,
+						{ [styles.weaponCountComplete]: isComplete() },
+					]}
 				>
-					{count} / {total}
+					{props.count} / {props.total}
 				</div>
 			) : null}
 		</div>
 	);
 }
 
-function LFGPosts({
-	posts,
-}: {
+function LFGPosts(props: {
 	posts: Extract<LoadedWidget, { id: "lfg-posts" }>["data"];
 }) {
 	const { t } = useTranslation(["lfg"]);
 
 	return (
-		<div className={styles.lfgPosts}>
-			{posts.map((post) => (
-				<Link
-					key={post.id}
-					to={`${lfgSearchParams.href(LFG_PAGE, { post: post.id })}#${post.id}`}
-					className={styles.lfgPost}
-				>
-					{t(`lfg:types.${post.type}`)}
-				</Link>
-			))}
+		<div class={styles.lfgPosts}>
+			<For each={props.posts}>
+				{(post) => (
+					<a
+						href={`${lfgSearchParams.href(LFG_PAGE, { post: post.id })}#${post.id}`}
+						class={styles.lfgPost}
+					>
+						{t(`lfg:types.${post.type}`)}
+					</a>
+				)}
+			</For>
 		</div>
 	);
 }
 
-function XRankPeaks({
-	peaks,
-}: {
+function XRankPeaks(props: {
 	peaks: Extract<LoadedWidget, { id: "x-rank-peaks" }>["data"];
 }) {
 	return (
-		<div className={styles.xRankPeaks}>
-			{peaks.map((peak) => (
-				<div key={peak.mode} className={styles.xRankPeakMode}>
-					<div className={styles.xRankPeakModeIconWrapper}>
-						<Image
-							path={modeImageUrl(peak.mode as ModeShort)}
-							alt=""
-							width={24}
-							height={24}
-						/>
-						<div className={styles.xRankPeakDivision}>
-							<DivisionImage
-								region={peak.region}
-								alt={peak.region === "WEST" ? "Tentatek" : "Takoroka"}
-								size={12}
+		<div class={styles.xRankPeaks}>
+			<For each={props.peaks}>
+				{(peak) => (
+					<div class={styles.xRankPeakMode}>
+						<div class={styles.xRankPeakModeIconWrapper}>
+							<Image
+								path={modeImageUrl(peak.mode as ModeShort)}
+								alt=""
+								width={24}
+								height={24}
 							/>
+							<div class={styles.xRankPeakDivision}>
+								<DivisionImage
+									region={peak.region}
+									alt={peak.region === "WEST" ? "Tentatek" : "Takoroka"}
+									size={12}
+								/>
+							</div>
+						</div>
+						<div>
+							{peak.rank} / {peak.power.toFixed(1)}
 						</div>
 					</div>
-					<div>
-						{peak.rank} / {peak.power.toFixed(1)}
-					</div>
-				</div>
-			))}
+				)}
+			</For>
 		</div>
 	);
 }
 
-function TimezoneWidget({ timezone }: { timezone: string }) {
+function TimezoneWidget(props: { timezone: string }) {
 	const currentTime = useAutoRerender("second");
 
-	try {
-		return (
-			<div className="stack sm items-center">
-				<LocaleTime
-					date={currentTime}
-					options={{
-						timeZone: timezone,
-						hour: "numeric",
-						minute: "2-digit",
-						second: "2-digit",
-					}}
-					className={styles.widgetValueMain}
-				/>
-				<LocaleTime
-					date={currentTime}
-					options={{
-						timeZone: timezone,
-						weekday: "short",
-						day: "numeric",
-						month: "numeric",
-					}}
-					className={styles.widgetValueFooter}
-				/>
-			</div>
-		);
-	} catch {
-		logger.warn(`Failed to parse timezone: ${timezone}`);
-		return null;
-	}
+	return (
+		<div class="stack sm items-center">
+			<LocaleTime
+				date={currentTime()}
+				options={{
+					timeZone: props.timezone,
+					hour: "numeric",
+					minute: "2-digit",
+					second: "2-digit",
+				}}
+				class={styles.widgetValueMain}
+			/>
+			<LocaleTime
+				date={currentTime()}
+				options={{
+					timeZone: props.timezone,
+					weekday: "short",
+					day: "numeric",
+					month: "numeric",
+				}}
+				class={styles.widgetValueFooter}
+			/>
+		</div>
+	);
 }
 
-function FavoriteStageWidget({ stageId }: { stageId: StageId }) {
+function FavoriteStageWidget(props: { stageId: StageId }) {
 	const { t } = useTranslation(["game-misc"]);
 
 	return (
-		<div className="stack sm items-center">
-			<StageImage stageId={stageId} width={225} className="rounded" />
-			<div className={styles.widgetValueFooter}>
-				{t(`game-misc:STAGE_${stageId}`)}
+		<div class="stack sm items-center">
+			<StageImage stageId={props.stageId} width={225} class="rounded" />
+			<div class={styles.widgetValueFooter}>
+				{t(`game-misc:STAGE_${props.stageId}`)}
 			</div>
 		</div>
 	);
 }
 
-function PlacementResults({
-	placements,
-	footer,
-}: {
+function PlacementResults(props: {
 	placements: Array<{ placement: number; count: number }>;
 	footer?: string;
 }) {
 	return (
-		<div className={styles.placementResultsContainer}>
-			<div className={styles.placementResults}>
-				{placements.map(({ placement, count }) => {
-					return (
-						<div key={placement} className={styles.placementResult}>
-							<Placement placement={placement} />
-							<span>×{count}</span>
+		<div class={styles.placementResultsContainer}>
+			<div class={styles.placementResults}>
+				<For each={props.placements}>
+					{(placement) => (
+						<div class={styles.placementResult}>
+							<Placement placement={placement.placement} />
+							<span>×{placement.count}</span>
 						</div>
-					);
-				})}
+					)}
+				</For>
 			</div>
-			{footer ? <div className={styles.widgetValueFooter}>{footer}</div> : null}
+			{props.footer ? (
+				<div class={styles.widgetValueFooter}>{props.footer}</div>
+			) : null}
 		</div>
 	);
 }
 
-function Builds({
-	builds,
-}: {
+function Builds(props: {
 	builds: Extract<LoadedWidget, { id: "builds" }>["data"];
 }) {
 	return (
-		<div className={styles.builds}>
-			{builds.map((build) => (
-				<BuildCard key={build.id} build={build} canEdit={false} />
-			))}
+		<div class={styles.builds}>
+			<For each={props.builds}>
+				{(build) => <BuildCard build={build} canEdit={false} />}
+			</For>
 		</div>
 	);
 }
 
-function WeaponPool({
-	weapons,
-}: {
+function WeaponPool(props: {
 	weapons: Array<{
 		weaponSplId: MainWeaponId;
 		isFavorite: number;
@@ -749,112 +736,110 @@ function WeaponPool({
 	}>;
 }) {
 	return (
-		<div className="stack horizontal sm justify-center flex-wrap">
-			{weapons.map((weapon, i) => {
-				return (
-					<div key={weapon.weaponSplId} className={styles.weapon}>
+		<div class="stack horizontal sm justify-center flex-wrap">
+			<For each={props.weapons}>
+				{(weapon, i) => (
+					<div class={styles.weapon}>
 						<WeaponImage
-							testId={`${weapon.weaponSplId}-${i + 1}`}
+							testId={`${weapon.weaponSplId}-${i() + 1}`}
 							weapon={weapon}
 							width={38}
 							height={38}
 						/>
 					</div>
-				);
-			})}
+				)}
+			</For>
 		</div>
 	);
 }
 
-function CustomKits({
-	kits,
-}: {
+function CustomKits(props: {
 	kits: Extract<LoadedWidget, { id: "custom-kits" }>["data"];
 }) {
 	const { t } = useTranslation(["weapons"]);
 
 	return (
-		<div className={styles.customKits}>
-			{kits.map((kit, i) => (
-				<div key={i} className={styles.customKit}>
-					<div className={styles.customKitWeapon}>
-						<WeaponImage
-							weaponSplId={kit.weaponSplId}
-							variant="build"
-							size={28}
-						/>
-					</div>
-					<div className={styles.customKitName}>
-						{t(`weapons:MAIN_${kit.weaponSplId}`)}
-					</div>
-					<div className={styles.customKitParts}>
-						<div className={styles.customKitPart}>
-							<SubWeaponImage subWeaponId={kit.subWeaponId} size={20} />
-						</div>
-						<div className={styles.customKitPart}>
-							<SpecialWeaponImage
-								specialWeaponId={kit.specialWeaponId}
-								size={20}
+		<div class={styles.customKits}>
+			<For each={props.kits}>
+				{(kit) => (
+					<div class={styles.customKit}>
+						<div class={styles.customKitWeapon}>
+							<WeaponImage
+								weaponSplId={kit.weaponSplId}
+								variant="build"
+								size={28}
 							/>
 						</div>
+						<div class={styles.customKitName}>
+							{t(`weapons:MAIN_${kit.weaponSplId}`)}
+						</div>
+						<div class={styles.customKitParts}>
+							<div class={styles.customKitPart}>
+								<SubWeaponImage subWeaponId={kit.subWeaponId} size={20} />
+							</div>
+							<div class={styles.customKitPart}>
+								<SpecialWeaponImage
+									specialWeaponId={kit.specialWeaponId}
+									size={20}
+								/>
+							</div>
+						</div>
 					</div>
-				</div>
-			))}
+				)}
+			</For>
 		</div>
 	);
 }
 
-function PeakXpWeapon({
-	weaponSplId,
-	peakXp,
-	leaderboardPosition,
-}: {
+function PeakXpWeapon(props: {
 	weaponSplId: MainWeaponId;
 	peakXp: number;
 	leaderboardPosition: number | null;
 }) {
 	return (
-		<div className={styles.peakValue}>
-			<div className="stack horizontal sm items-center justify-center mb-2">
-				<WeaponImage weaponSplId={weaponSplId} variant="badge" size={48} />
+		<div class={styles.peakValue}>
+			<div class="stack horizontal sm items-center justify-center mb-2">
+				<WeaponImage
+					weaponSplId={props.weaponSplId}
+					variant="badge"
+					size={48}
+				/>
 			</div>
-			<div className={styles.widgetValueMain}>{peakXp} XP</div>
-			{leaderboardPosition ? (
-				<div className={styles.widgetValueFooter}>#{leaderboardPosition}</div>
+			<div class={styles.widgetValueMain}>{props.peakXp} XP</div>
+			{props.leaderboardPosition ? (
+				<div class={styles.widgetValueFooter}>#{props.leaderboardPosition}</div>
 			) : null}
 		</div>
 	);
 }
 
-function SensWidget({
-	data,
-}: {
+function SensWidget(props: {
 	data: Extract<LoadedWidget, { id: "sens" }>["data"];
 }) {
 	const { t } = useTranslation(["user"]);
 
 	return (
-		<div className="stack md items-center">
+		<div class="stack md items-center">
 			<img
-				src={controllerImageUrl(data.controller)}
-				alt={t(`user:controllers.${data.controller}`)}
+				src={controllerImageUrl(props.data.controller)}
+				alt={t(`user:controllers.${props.data.controller}`)}
 				height={50}
 			/>
-			<div className="stack xs items-center">
-				<div className="stack horizontal md">
-					<div className="stack xs items-center">
-						<div className="text-xs text-lighter">{t("user:motionSens")}</div>
-						<div className={styles.widgetValueMain}>
-							{typeof data.motionSens === "number"
-								? rawSensToString(data.motionSens)
+			<div class="stack xs items-center">
+				<div class="stack horizontal md">
+					<div class="stack xs items-center">
+						<div class="text-xs text-lighter">{t("user:motionSens")}</div>
+						<div class={styles.widgetValueMain}>
+							{typeof props.data.motionSens === "number"
+								? rawSensToString(props.data.motionSens)
 								: "-"}
 						</div>
 					</div>
-					<div className="stack xs items-center">
-						<div className="text-xs text-lighter">{t("user:stickSens")}</div>
-						<div className={styles.widgetValueMain}>
-							{typeof data.stickSens === "number"
-								? rawSensToString(data.stickSens)
+					<div class="stack xs items-center">
+						<div class="text-xs text-lighter">{t("user:stickSens")}</div>
+						<div class={styles.widgetValueMain}>
+							{typeof props.data.stickSens === "number"
+								? rawSensToString(props.data.stickSens)
 								: "-"}
 						</div>
 					</div>
@@ -864,44 +849,39 @@ function SensWidget({
 	);
 }
 
-function ArtWidget({
-	arts,
-}: {
+function ArtWidget(props: {
 	arts: Extract<LoadedWidget, { id: "art" }>["data"];
 }) {
 	return (
-		<div className={styles.artGrid}>
-			{arts.map((art) => (
-				<img
-					key={art.id}
-					alt=""
-					src={smallImageFileName(art.url)}
-					loading="lazy"
-					className={styles.artThumbnail}
-				/>
-			))}
+		<div class={styles.artGrid}>
+			<For each={props.arts}>
+				{(art) => (
+					<img
+						alt=""
+						src={smallImageFileName(art.url)}
+						loading="lazy"
+						class={styles.artThumbnail}
+					/>
+				)}
+			</For>
 		</div>
 	);
 }
 
-function CommissionsWidget({
-	data,
-}: {
-	data: Extract<LoadedWidget, { id: "commissions" }>["data"];
+function CommissionsWidget(props: {
+	data: NonNullable<Extract<LoadedWidget, { id: "commissions" }>["data"]>;
 }) {
 	const { t } = useTranslation(["user"]);
 
-	if (!data) return null;
-
-	const isOpen = data.commissionsOpen === 1;
+	const isOpen = () => props.data.commissionsOpen === 1;
 
 	return (
-		<div className="stack sm items-center">
-			<div className={styles.widgetValueMain}>
-				{isOpen ? t("user:commissions.open") : t("user:commissions.closed")}
+		<div class="stack sm items-center">
+			<div class={styles.widgetValueMain}>
+				{isOpen() ? t("user:commissions.open") : t("user:commissions.closed")}
 			</div>
-			{data.commissionText ? (
-				<div className={styles.commissionText}>{data.commissionText}</div>
+			{props.data.commissionText ? (
+				<div class={styles.commissionText}>{props.data.commissionText}</div>
 			) : null}
 		</div>
 	);
@@ -920,19 +900,23 @@ const urlToLinkType = (url: string) => {
 	return null;
 };
 
-const urlToIcon = (url: string) => {
-	const type = urlToLinkType(url);
-	if (type === "twitch") {
-		return <TwitchIcon />;
-	}
-	if (type === "youtube") {
-		return <YouTubeIcon />;
-	}
-	if (type === "bsky") {
-		return <BskyIcon />;
-	}
-	return <LinkIcon />;
-};
+function UrlIcon(props: { url: string }) {
+	const type = () => urlToLinkType(props.url);
+
+	return (
+		<>
+			{type() === "twitch" ? (
+				<TwitchIcon />
+			) : type() === "youtube" ? (
+				<YouTubeIcon />
+			) : type() === "bsky" ? (
+				<BskyIcon />
+			) : (
+				<LinkIcon />
+			)}
+		</>
+	);
+}
 
 const SOCIAL_PLATFORM_FALLBACK_NAMES = {
 	twitch: "Twitch",
@@ -941,150 +925,145 @@ const SOCIAL_PLATFORM_FALLBACK_NAMES = {
 	discord: "Discord",
 } as const;
 
-const platformToIcon = (
-	platform: "twitch" | "youtube" | "bsky" | "discord",
-) => {
-	switch (platform) {
-		case "twitch":
-			return <TwitchIcon />;
-		case "youtube":
-			return <YouTubeIcon />;
-		case "bsky":
-			return <BskyIcon />;
-		case "discord":
-			return <DiscordIcon />;
-	}
-};
+type SocialPlatform = keyof typeof SOCIAL_PLATFORM_FALLBACK_NAMES;
 
-function SocialLinksWidget({
-	data,
-}: {
+function PlatformIcon(props: { platform: SocialPlatform }) {
+	return (
+		<>
+			{props.platform === "twitch" ? (
+				<TwitchIcon />
+			) : props.platform === "youtube" ? (
+				<YouTubeIcon />
+			) : props.platform === "bsky" ? (
+				<BskyIcon />
+			) : (
+				<DiscordIcon />
+			)}
+		</>
+	);
+}
+
+function SocialLinksWidget(props: {
 	data: Extract<LoadedWidget, { id: "social-links" }>["data"];
 }) {
-	if (data.length === 0) return null;
-
 	return (
-		<div className={styles.socialLinksList}>
-			{data.map((link) => {
-				const content = (
+		<div class={styles.socialLinksList}>
+			<For each={props.data}>
+				{(link) => (
 					<>
-						<div
-							className={clsx(
-								styles.socialLinkIconContainer,
-								styles.socialLinkIconCircle,
-								styles[link.platform],
-							)}
-						>
-							{platformToIcon(link.platform)}
-						</div>
-						<span className={styles.socialLinkName}>
-							{link.name ?? SOCIAL_PLATFORM_FALLBACK_NAMES[link.platform]}
-						</span>
+						{link.type === "text" ? (
+							<CopySocialLinkButton value={link.name}>
+								<SocialLinkContent platform={link.platform} name={link.name} />
+							</CopySocialLinkButton>
+						) : (
+							<a
+								href={link.url}
+								target="_blank"
+								rel="noreferrer"
+								class={styles.linkRow}
+							>
+								<SocialLinkContent platform={link.platform} name={link.name} />
+								<SquareArrowOutUpRight class={styles.socialLinkActionIcon} />
+							</a>
+						)}
 					</>
-				);
-
-				if (link.type === "text") {
-					return (
-						<CopySocialLinkButton key={link.platform} value={link.name}>
-							{content}
-						</CopySocialLinkButton>
-					);
-				}
-
-				return (
-					<a
-						key={link.platform}
-						href={link.url}
-						target="_blank"
-						rel="noreferrer"
-						className={styles.linkRow}
-					>
-						{content}
-						<SquareArrowOutUpRight className={styles.socialLinkActionIcon} />
-					</a>
-				);
-			})}
+				)}
+			</For>
 		</div>
 	);
 }
 
-function CopySocialLinkButton({
-	value,
-	children,
-}: {
-	value: string;
-	children: React.ReactNode;
+function SocialLinkContent(props: {
+	platform: SocialPlatform;
+	name: string | null;
 }) {
+	return (
+		<>
+			<div
+				class={[
+					styles.socialLinkIconContainer,
+					styles.socialLinkIconCircle,
+					styles[props.platform],
+				]}
+			>
+				<PlatformIcon platform={props.platform} />
+			</div>
+			<span class={styles.socialLinkName}>
+				{props.name ?? SOCIAL_PLATFORM_FALLBACK_NAMES[props.platform]}
+			</span>
+		</>
+	);
+}
+
+function CopySocialLinkButton(props: { value: string; children: JSX.Element }) {
 	const { t } = useTranslation(["common"]);
 	const { copyToClipboard, copySuccess } = useCopyToClipboard();
 
 	return (
 		<button
 			type="button"
-			className={styles.linkRow}
-			onClick={() => copyToClipboard(value)}
+			class={styles.linkRow}
+			onClick={() => copyToClipboard(props.value)}
 			title={t("common:actions.copyToClipboard")}
 		>
-			{children}
-			{copySuccess ? (
+			{props.children}
+			{copySuccess() ? (
 				<Check
-					className={clsx(
-						styles.socialLinkActionIcon,
-						styles.socialLinkActionIconSuccess,
-					)}
+					class={`${styles.socialLinkActionIcon} ${styles.socialLinkActionIconSuccess}`}
 				/>
 			) : (
-				<Clipboard className={styles.socialLinkActionIcon} />
+				<Clipboard class={styles.socialLinkActionIcon} />
 			)}
 		</button>
 	);
 }
 
-function LinksWidget({ links }: { links: string[] }) {
+function LinksWidget(props: { links: string[] }) {
 	return (
-		<div className={styles.socialLinks}>
-			{links.map((url, i) => {
-				const type = urlToLinkType(url);
-				return (
+		<div class={styles.socialLinks}>
+			<For each={props.links}>
+				{(url) => (
 					<a
-						key={i}
 						href={url}
 						target="_blank"
 						rel="noreferrer"
-						className={styles.socialLink}
+						class={styles.socialLink}
 					>
 						<div
-							className={clsx(styles.socialLinkIconContainer, {
-								[styles.twitch]: type === "twitch",
-								[styles.youtube]: type === "youtube",
-								[styles.bsky]: type === "bsky",
-							})}
+							class={[
+								styles.socialLinkIconContainer,
+								{
+									[styles.twitch]: urlToLinkType(url) === "twitch",
+									[styles.youtube]: urlToLinkType(url) === "youtube",
+									[styles.bsky]: urlToLinkType(url) === "bsky",
+								},
+							]}
 						>
-							{urlToIcon(url)}
+							<UrlIcon url={url} />
 						</div>
 						{url}
 					</a>
-				);
-			})}
+				)}
+			</For>
 		</div>
 	);
 }
 
-function TierListWidget({ searchParams }: { searchParams: string }) {
-	const fullUrl = `/tier-list-maker?${searchParams}`;
-	const { title } = tierListMakerSearchParams.parse(
-		new URL(fullUrl, "https://sendou.ink"),
-	);
+function TierListWidget(props: { searchParams: string }) {
 	const { t } = useTranslation(["user"]);
+	const fullUrl = () => `/tier-list-maker?${props.searchParams}`;
+	const title = () =>
+		tierListMakerSearchParams.parse(new URL(fullUrl(), "https://sendou.ink"))
+			.title;
 
 	return (
-		<div className={styles.socialLinks}>
-			<Link to={fullUrl} className={styles.socialLink}>
-				<div className={styles.socialLinkIconContainer}>
+		<div class={styles.socialLinks}>
+			<a href={fullUrl()} class={styles.socialLink}>
+				<div class={styles.socialLinkIconContainer}>
 					<Image path={navIconUrl("tier-list-maker")} alt="" width={24} />
 				</div>
-				{title ? title : t("user:widget.tier-list.untitled")}
-			</Link>
+				{title() ? title() : t("user:widget.tier-list.untitled")}
+			</a>
 		</div>
 	);
 }
@@ -1092,47 +1071,39 @@ function TierListWidget({ searchParams }: { searchParams: string }) {
 const FRIENDS_PER_PAGE = 6;
 const FRIENDS_PER_PAGE_MOBILE = 3;
 
-function FriendsWidget({
-	friends,
-}: {
+function FriendsWidget(props: {
 	friends: Extract<LoadedWidget, { id: "friends" }>["data"];
 }) {
 	const mainContentWidth = useMainContentWidth();
-	const pageSize =
-		mainContentWidth > 0 && mainContentWidth < 720
+	const pageSize = () =>
+		mainContentWidth() > 0 && mainContentWidth() < 720
 			? FRIENDS_PER_PAGE_MOBILE
 			: FRIENDS_PER_PAGE;
 
-	const {
-		itemsToDisplay,
-		currentPage,
-		pagesCount,
-		nextPage,
-		previousPage,
-		setPage,
-		everythingVisible,
-	} = usePagination({
-		items: friends,
+	const pagination = usePagination({
+		items: () => props.friends,
 		pageSize,
 		scrollToTop: false,
 	});
 
 	return (
-		<div className={styles.friendsList}>
-			{itemsToDisplay.map((friend) => (
-				<UserLink key={friend.id} user={friend} className={styles.linkRow}>
-					<span className="truncate">{friend.username}</span>
-				</UserLink>
-			))}
-			{!everythingVisible ? (
-				<div className="mt-4">
+		<div class={styles.friendsList}>
+			<For each={pagination.itemsToDisplay()}>
+				{(friend) => (
+					<UserLink user={friend} class={styles.linkRow}>
+						<span class="truncate">{friend.username}</span>
+					</UserLink>
+				)}
+			</For>
+			{!pagination.everythingVisible() ? (
+				<div class="mt-4">
 					<Pagination
 						compact
-						currentPage={currentPage}
-						pagesCount={pagesCount}
-						nextPage={nextPage}
-						previousPage={previousPage}
-						setPage={setPage}
+						currentPage={pagination.currentPage()}
+						pagesCount={pagination.pagesCount()}
+						nextPage={pagination.nextPage}
+						previousPage={pagination.previousPage}
+						setPage={pagination.setPage}
 					/>
 				</div>
 			) : null}
@@ -1140,113 +1111,106 @@ function FriendsWidget({
 	);
 }
 
-function GameBadgesDisplay({
-	badgeIds,
-	names,
-}: {
+function GameBadgesDisplay(props: {
 	badgeIds: string[];
 	names: Record<string, string>;
 }) {
 	return (
-		<div className={styles.gameBadgeGrid}>
-			{badgeIds.map((id) => (
-				<SendouPopover
-					key={id}
-					trigger={
-						<SendouButton variant="minimal" className={styles.gameBadgeButton}>
-							<img
-								src={gameBadgeUrl(id)}
-								alt={names[id]}
-								className={styles.gameBadgeImage}
-								loading="lazy"
-							/>
-						</SendouButton>
-					}
-				>
-					{names[id]}
-				</SendouPopover>
-			))}
+		<div class={styles.gameBadgeGrid}>
+			<For each={props.badgeIds}>
+				{(id) => (
+					<SendouPopover
+						trigger={
+							<SendouButton variant="minimal" class={styles.gameBadgeButton}>
+								<img
+									src={gameBadgeUrl(id)}
+									alt={props.names[id]}
+									class={styles.gameBadgeImage}
+									loading="lazy"
+								/>
+							</SendouButton>
+						}
+					>
+						{props.names[id]}
+					</SendouPopover>
+				)}
+			</For>
 		</div>
 	);
 }
 
-function MapModePreferencesWidget({
-	rows,
-}: {
+function MapModePreferencesWidget(props: {
 	rows: Extract<LoadedWidget, { id: "map-mode-preferences" }>["data"];
 }) {
 	return (
-		<div className={styles.mapModePreferences}>
-			{rows.map((row) => (
-				<div key={row.mode} className="stack sm">
-					<Divider>
-						<ModeImage mode={row.mode} size={32} />
-					</Divider>
-					<div className={styles.mapModePreferenceStages}>
-						{row.stages.map((stageId) => (
-							<StageImage
-								key={stageId}
-								stageId={stageId}
-								width={80}
-								className="rounded-sm"
-							/>
-						))}
+		<div class={styles.mapModePreferences}>
+			<For each={props.rows}>
+				{(row) => (
+					<div class="stack sm">
+						<Divider>
+							<ModeImage mode={row.mode} size={32} />
+						</Divider>
+						<div class={styles.mapModePreferenceStages}>
+							<For each={row.stages}>
+								{(stageId) => (
+									<StageImage stageId={stageId} width={80} class="rounded-sm" />
+								)}
+							</For>
+						</div>
 					</div>
-				</div>
-			))}
+				)}
+			</For>
 		</div>
 	);
 }
 
-function LiveStreamWidget({
-	streamer,
-}: {
+function LiveStreamWidget(props: {
 	streamer: NonNullable<Extract<LoadedWidget, { id: "live-stream" }>["data"]>;
 }) {
 	const { t } = useTranslation(["user"]);
-	const mostViewed = streamer.streams[0];
+	const mostViewed = () => props.streamer.streams[0];
 
 	return (
-		<div className={styles.liveStream}>
+		<div class={styles.liveStream}>
 			<a
-				href={LiveStream.url(mostViewed)}
+				href={LiveStream.url(mostViewed())}
 				target="_blank"
 				rel="noreferrer"
-				className={styles.liveStreamThumbnailLink}
+				class={styles.liveStreamThumbnailLink}
 			>
 				<img
-					src={LiveStream.thumbnailSrc(mostViewed)}
+					src={LiveStream.thumbnailSrc(mostViewed())}
 					alt=""
-					className={styles.liveStreamThumbnail}
+					class={styles.liveStreamThumbnail}
 					loading="lazy"
 				/>
 			</a>
-			<div className={styles.liveStreamInfo}>
-				<span className={styles.liveBadge}>
+			<div class={styles.liveStreamInfo}>
+				<span class={styles.liveBadge}>
 					{t("user:widget.live-stream.live")}
 				</span>
 				<span>
 					{t("user:widget.live-stream.viewers", {
-						count: streamer.viewerCount,
+						count: props.streamer.viewerCount,
 					})}
 				</span>
-				{streamer.streams.length > 1 ? (
+				{props.streamer.streams.length > 1 ? (
 					<StreamWatchLinks
-						streams={streamer.streams}
-						className={styles.liveStreamLinks}
+						streams={props.streamer.streams}
+						class={styles.liveStreamLinks}
 					/>
 				) : (
 					<a
-						href={LiveStream.url(mostViewed)}
+						href={LiveStream.url(mostViewed())}
 						target="_blank"
 						rel="noreferrer"
-						className={clsx(styles.liveStreamName, "truncate")}
+						class={[styles.liveStreamName, "truncate"]}
 					>
 						<StreamPlatformIcon
-							platform={mostViewed.platform}
-							className={styles.liveStreamPlatformIcon}
+							platform={mostViewed().platform}
+							class={styles.liveStreamPlatformIcon}
 						/>
-						{mostViewed.account}
+						{mostViewed().account}
 					</a>
 				)}
 			</div>
@@ -1258,40 +1222,39 @@ const COUNTDOWN_UNITS_FAR = ["days", "hours", "minutes"] as const;
 const COUNTDOWN_UNITS_NEAR = ["hours", "minutes", "seconds"] as const;
 
 /** Comes out of the JSON column as an ISO string even though the settings type says `Date`. */
-function CountdownWidget({
-	title,
-	date,
-}: {
-	title: string;
-	date: Date | string;
-}) {
+function CountdownWidget(props: { title: string; date: Date | string }) {
 	const { t } = useTranslation(["user"]);
 	const now = useAutoRerender("second");
-	const target = new Date(date);
-	const remaining = Countdown.remainingUntil(now, target);
+	const target = () => new Date(props.date);
+	const remaining = () => Countdown.remainingUntil(now(), target());
 
 	return (
-		<div className="stack sm items-center">
-			{title ? <div className={styles.countdownTitle}>{title}</div> : null}
-			{remaining ? (
-				<div className={styles.countdown}>
-					{(remaining.days > 0
-						? COUNTDOWN_UNITS_FAR
-						: COUNTDOWN_UNITS_NEAR
-					).map((unit) => (
-						<div key={unit} className={styles.countdownPart}>
-							<div className={styles.widgetValueMain}>{remaining[unit]}</div>
-							<div className={styles.widgetValueFooter}>
-								{t(`user:widget.countdown.${unit}` as const)}
+		<div class="stack sm items-center">
+			{props.title ? (
+				<div class={styles.countdownTitle}>{props.title}</div>
+			) : null}
+			{remaining() ? (
+				<div class={styles.countdown}>
+					<For
+						each={
+							remaining()!.days > 0 ? COUNTDOWN_UNITS_FAR : COUNTDOWN_UNITS_NEAR
+						}
+					>
+						{(unit) => (
+							<div class={styles.countdownPart}>
+								<div class={styles.widgetValueMain}>{remaining()?.[unit]}</div>
+								<div class={styles.widgetValueFooter}>
+									{t(`user:widget.countdown.${unit}` as const)}
+								</div>
 							</div>
-						</div>
-					))}
+						)}
+					</For>
 				</div>
 			) : (
 				<LocaleTime
-					date={target}
+					date={target()}
 					options={{ day: "numeric", month: "numeric", year: "numeric" }}
-					className={styles.widgetValueMain}
+					class={styles.widgetValueMain}
 				/>
 			)}
 		</div>

@@ -64,7 +64,6 @@ export class StageCreator {
 		return id;
 	}
 
-	/** As many rounds as needed for each participant to play every other once. */
 	createRoundRobinGroup(
 		stageId: number,
 		number: number,

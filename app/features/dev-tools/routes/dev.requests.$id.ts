@@ -1,12 +1,12 @@
-import type { LoaderFunctionArgs } from "react-router";
-import { notFoundIfNullish, parseParams } from "~/utils/remix.server";
+import type { HandlerArgs } from "~/modules/resource-routes/resource-route-handler.server";
+import { notFoundIfNullish, parseParams } from "~/utils/http-errors.server";
 import { idObject } from "~/utils/schema";
 import * as RequestLog from "../core/RequestLog.server";
 import { requireDevTools } from "../dev-tools-utils.server";
 
-export type DevRequestLoaderData = ReturnType<typeof loader>;
+export type DevRequestResponse = ReturnType<typeof GET>;
 
-export const loader = ({ request, params }: LoaderFunctionArgs) => {
+export const GET = ({ request, params }: HandlerArgs) => {
 	requireDevTools(request);
 
 	const { id } = parseParams({ params, schema: idObject });

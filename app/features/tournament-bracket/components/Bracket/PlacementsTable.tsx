@@ -1,36 +1,34 @@
-import clsx from "clsx";
-import { Check, SquarePen, X } from "lucide-react";
-import * as React from "react";
-import { Link } from "react-router";
+import { createMemo, createSignal, For, Show } from "solid-js";
+import { Check, SquarePen, X } from "~/components/icons/lucide";
 import { DroppedOutPopover } from "~/features/tournament/components/DroppedOutPopover";
 import { tournamentBracketsPage } from "~/features/tournament-bracket/tournament-bracket-urls";
-import { useActionSubmit } from "~/hooks/useActionSubmit";
+import { createSeededSignal } from "~/hooks/seeded-signal";
+import { useMutation } from "~/hooks/useMutation";
 import { invariant } from "~/utils/invariant";
 import { SendouButton } from "../../../../components/elements/Button";
 import { logger } from "../../../../utils/logger";
 import { tournamentTeamPage } from "../../../../utils/urls";
 import { useUser } from "../../../auth/core/user";
+import * as mutations from "../../api/tournament-bracket-mutations";
 import type { Bracket, Standing } from "../../core/Bracket";
 import * as Swiss from "../../core/engine/swiss/team-status";
 import * as Progression from "../../core/Progression";
 import type { BracketMeta } from "../../core/Tournament";
-import { bracketSchema } from "../../tournament-bracket-schemas";
 import styles from "./PlacementsTable.module.css";
 
-export function PlacementsTable({
-	groupId,
-	bracket,
-	allMatchesFinished,
-}: {
+export function PlacementsTable(props: {
 	groupId: number;
 	bracket: Bracket;
 	allMatchesFinished: boolean;
 }) {
 	const user = useUser();
 
-	const standings = bracket.liveStandings.filter((s) => s.groupId === groupId);
+	const standings = createMemo(() =>
+		props.bracket.liveStandings.filter((s) => s.groupId === props.groupId),
+	);
 
 	const destinationBracket = (standing: Standing, placement: number) => {
+		const bracket = props.bracket;
 		if (bracket.type === "swiss" && bracket.settings?.advanceThreshold) {
 			const stats = standing.stats;
 			invariant(stats);
@@ -60,82 +58,58 @@ export function PlacementsTable({
 		);
 	};
 
-	const possibleDestinationBrackets = Progression.destinationsFromBracketIdx(
-		bracket.idx,
-		bracket.tournament.ctx.settings.bracketProgression,
-	).map((idx) => bracket.tournament.bracketsMeta[idx]);
-	const canEditDestination = (() => {
-		if (possibleDestinationBrackets.length === 0) return false;
+	const possibleDestinationBrackets = createMemo(() =>
+		Progression.destinationsFromBracketIdx(
+			props.bracket.idx,
+			props.bracket.tournament.ctx.settings.bracketProgression,
+		).map((idx) => props.bracket.tournament.bracketsMeta[idx]),
+	);
+	const canEditDestination = () => {
+		if (possibleDestinationBrackets().length === 0) return false;
 
-		const allDestinationsPreview = possibleDestinationBrackets.every(
+		const allDestinationsPreview = possibleDestinationBrackets().every(
 			(b) => b.preview,
 		);
 
 		return (
-			bracket.tournament.isOrganizer(user) &&
+			props.bracket.tournament.isOrganizer(user()) &&
 			allDestinationsPreview &&
-			allMatchesFinished
+			props.allMatchesFinished
 		);
-	})();
+	};
 
-	if (bracket.settings?.hasAbDivisions) {
-		const aStandings = standings.filter((s) => s.team.abDivision === 0);
-		const bStandings = standings.filter((s) => s.team.abDivision === 1);
+	const standingsTable = (tableStandings: () => Standing[]) => (
+		<StandingsTable
+			bracket={props.bracket}
+			standings={tableStandings()}
+			destinationBracket={destinationBracket}
+			possibleDestinationBrackets={possibleDestinationBrackets()}
+			canEditDestination={canEditDestination()}
+			allMatchesFinished={props.allMatchesFinished}
+		/>
+	);
 
-		if (aStandings.length === 0 && bStandings.length === 0) {
-			return null;
-		}
-
-		return (
-			<div className="stack lg">
-				{aStandings.length > 0 ? (
-					<StandingsTable
-						bracket={bracket}
-						standings={aStandings}
-						destinationBracket={destinationBracket}
-						possibleDestinationBrackets={possibleDestinationBrackets}
-						canEditDestination={canEditDestination}
-						allMatchesFinished={allMatchesFinished}
-					/>
-				) : null}
-				{bStandings.length > 0 ? (
-					<StandingsTable
-						bracket={bracket}
-						standings={bStandings}
-						destinationBracket={destinationBracket}
-						possibleDestinationBrackets={possibleDestinationBrackets}
-						canEditDestination={canEditDestination}
-						allMatchesFinished={allMatchesFinished}
-					/>
-				) : null}
-			</div>
-		);
-	}
-
-	if (standings.length === 0) {
-		return null;
-	}
+	const aStandings = () => standings().filter((s) => s.team.abDivision === 0);
+	const bStandings = () => standings().filter((s) => s.team.abDivision === 1);
 
 	return (
-		<StandingsTable
-			bracket={bracket}
-			standings={standings}
-			destinationBracket={destinationBracket}
-			possibleDestinationBrackets={possibleDestinationBrackets}
-			canEditDestination={canEditDestination}
-			allMatchesFinished={allMatchesFinished}
-		/>
+		<Show
+			when={props.bracket.settings?.hasAbDivisions}
+			fallback={
+				<Show when={standings().length > 0}>{standingsTable(standings)}</Show>
+			}
+		>
+			<Show when={aStandings().length > 0 || bStandings().length > 0}>
+				<div class="stack lg">
+					{aStandings().length > 0 ? standingsTable(aStandings) : null}
+					{bStandings().length > 0 ? standingsTable(bStandings) : null}
+				</div>
+			</Show>
+		</Show>
 	);
 }
 
-function StandingsTable({
-	bracket,
-	standings,
-	destinationBracket,
-	possibleDestinationBrackets,
-	canEditDestination,
-	allMatchesFinished,
-}: {
+function StandingsTable(props: {
 	bracket: Bracket;
 	standings: Standing[];
 	destinationBracket: (
@@ -146,168 +120,196 @@ function StandingsTable({
 	canEditDestination: boolean;
 	allMatchesFinished: boolean;
 }) {
-	const advanceThreshold = bracket.settings?.advanceThreshold;
-	const qualifiedDividerIdx = advanceThreshold
-		? standings.findIndex((s) => s.stats && s.stats.setWins < advanceThreshold)
-		: -1;
-	const eliminationThreshold = advanceThreshold
-		? Swiss.eliminationThreshold({
-				roundCount: bracket.swissRoundCount,
-				advanceThreshold,
-			})
-		: null;
-	const eliminatedDividerIdx = advanceThreshold
-		? standings.findIndex(
-				(s) =>
-					s.stats &&
-					Swiss.calculateTeamStatus({
-						advanceThreshold,
-						losses: s.stats.setLosses,
-						wins: s.stats.setWins,
-						roundCount: bracket.swissRoundCount,
-					}) === "eliminated",
-			)
-		: -1;
+	const advanceThreshold = () => props.bracket.settings?.advanceThreshold;
+	const qualifiedDividerIdx = createMemo(() => {
+		const threshold = advanceThreshold();
+
+		return threshold
+			? props.standings.findIndex((s) => s.stats && s.stats.setWins < threshold)
+			: -1;
+	});
+	const eliminationThreshold = () => {
+		const threshold = advanceThreshold();
+
+		return threshold
+			? Swiss.eliminationThreshold({
+					roundCount: props.bracket.swissRoundCount,
+					advanceThreshold: threshold,
+				})
+			: null;
+	};
+	const eliminatedDividerIdx = createMemo(() => {
+		const threshold = advanceThreshold();
+
+		return threshold
+			? props.standings.findIndex(
+					(s) =>
+						s.stats &&
+						Swiss.calculateTeamStatus({
+							advanceThreshold: threshold,
+							losses: s.stats.setLosses,
+							wins: s.stats.setWins,
+							roundCount: props.bracket.swissRoundCount,
+						}) === "eliminated",
+				)
+			: -1;
+	});
 	const teamSeedAndDestinationColumnCount = 3;
-	const columnCount =
-		bracket.tiebreakers.length +
+	const columnCount = () =>
+		props.bracket.tiebreakers.length +
 		teamSeedAndDestinationColumnCount +
-		(canEditDestination ? 1 : 0);
+		(props.canEditDestination ? 1 : 0);
 
 	return (
 		<table
-			className={styles.rrPlacementsTable}
-			cellSpacing={0}
+			class={styles.rrPlacementsTable}
+			{...{ cellspacing: "0" }}
 			data-testid="rr-standings-table"
 		>
 			<thead>
 				<tr>
 					<th>Team</th>
-					{bracket.tiebreakers.map((tiebreaker) => (
-						<th key={tiebreaker.label}>
-							<abbr title={tiebreaker.description}>{tiebreaker.label}</abbr>
-						</th>
-					))}
+					<For
+						each={props.bracket.tiebreakers}
+						keyed={(tiebreaker) => tiebreaker.label}
+					>
+						{(tiebreaker) => (
+							<th>
+								<abbr title={tiebreaker().description}>
+									{tiebreaker().label}
+								</abbr>
+							</th>
+						)}
+					</For>
 					<th>Seed</th>
 					<th />
-					{canEditDestination ? <th /> : null}
+					{props.canEditDestination ? <th /> : null}
 				</tr>
 			</thead>
 			<tbody>
-				{standings.map((s, i) => {
-					const stats = s.stats!;
-					if (!stats) {
-						logger.error("No stats for team", s.team);
-						return null;
-					}
+				<For each={props.standings} keyed={(s) => s.team.id}>
+					{(s, i) => (
+						<Show when={s().stats} fallback={missingStats(s().team)}>
+							{(stats) => {
+								const team = () =>
+									props.bracket.tournament.teamById(s().team.id);
 
-					const team = bracket.tournament.teamById(s.team.id);
+								const dest = () => props.destinationBracket(s(), i() + 1);
 
-					const dest = destinationBracket(s, i + 1);
+								const overridenDestinationBracket = () => {
+									const overridenDestination =
+										props.bracket.tournament.ctx.bracketProgressionOverrides.find(
+											(override) =>
+												override.sourceBracketIdx === props.bracket.idx &&
+												override.tournamentTeamId === s().team.id,
+										);
 
-					const overridenDestination =
-						bracket.tournament.ctx.bracketProgressionOverrides.find(
-							(override) =>
-								override.sourceBracketIdx === bracket.idx &&
-								override.tournamentTeamId === s.team.id,
-						);
-					const overridenDestinationBracket = overridenDestination
-						? bracket.tournament.bracketMetaByIdx(
-								overridenDestination.destinationBracketIdx,
-							)
-						: undefined;
+									return overridenDestination
+										? props.bracket.tournament.bracketMetaByIdx(
+												overridenDestination.destinationBracketIdx,
+											)
+										: undefined;
+								};
 
-					const key = () => {
-						if (overridenDestinationBracket === null) {
-							return `${s.team.id}-null`;
-						}
+								const key = () => {
+									const overriden = overridenDestinationBracket();
+									if (overriden === null) {
+										return `${s().team.id}-null`;
+									}
 
-						return `${s.team.id}-${overridenDestinationBracket?.idx}`;
-					};
+									return `${s().team.id}-${overriden?.idx}`;
+								};
 
-					const renderQualifiedRow = i === qualifiedDividerIdx;
-					const renderEliminatedRow = i === eliminatedDividerIdx;
+								const renderQualifiedRow = () => i() === qualifiedDividerIdx();
+								const renderEliminatedRow = () =>
+									i() === eliminatedDividerIdx();
 
-					return (
-						<React.Fragment key={s.team.id}>
-							{renderQualifiedRow ? (
-								<SwissDividerRow
-									key="qualified"
-									type="qualified"
-									threshold={bracket.settings!.advanceThreshold!}
-									columnCount={columnCount}
-								/>
-							) : null}
-							{renderEliminatedRow && eliminationThreshold ? (
-								<SwissDividerRow
-									key="eliminated"
-									type="eliminated"
-									threshold={eliminationThreshold}
-									columnCount={columnCount}
-								/>
-							) : null}
-							<tr>
-								<td>
-									<div className={styles.teamNameCell}>
-										<Link
-											to={tournamentTeamPage({
-												tournamentId: bracket.tournament.ctx.id,
-												tournamentTeamId: s.team.id,
-											})}
-											className={styles.teamNameLink}
-											title={s.team.name}
-										>
-											{s.team.name}
-										</Link>
-										{s.team.droppedOut ? <DroppedOutPopover /> : null}
-									</div>
-								</td>
-								{bracket.tiebreakers.map((tiebreaker) => (
-									<td key={tiebreaker.label}>
-										<span>{tiebreaker.format(stats)}</span>
-									</td>
-								))}
-								<td>{team?.seed}</td>
-								<EditableDestination
-									key={key()}
-									source={bracket}
-									destination={dest}
-									overridenDestination={overridenDestinationBracket}
-									possibleDestinations={possibleDestinationBrackets}
-									allMatchesFinished={allMatchesFinished}
-									canEditDestination={canEditDestination}
-									tournamentTeamId={s.team.id}
-									droppedOut={Boolean(s.team.droppedOut)}
-								/>
-							</tr>
-							{eliminatedDividerIdx === -1 &&
-							i === standings.length - 1 &&
-							eliminationThreshold ? (
-								<SwissDividerRow
-									key="eliminated"
-									type="eliminated"
-									threshold={eliminationThreshold}
-									columnCount={columnCount}
-								/>
-							) : null}
-						</React.Fragment>
-					);
-				})}
+								return (
+									<>
+										{renderQualifiedRow() ? (
+											<SwissDividerRow
+												type="qualified"
+												threshold={props.bracket.settings!.advanceThreshold!}
+												columnCount={columnCount()}
+											/>
+										) : null}
+										{renderEliminatedRow() && eliminationThreshold() ? (
+											<SwissDividerRow
+												type="eliminated"
+												threshold={eliminationThreshold()!}
+												columnCount={columnCount()}
+											/>
+										) : null}
+										<tr>
+											<td>
+												<div class={styles.teamNameCell}>
+													<a
+														href={tournamentTeamPage({
+															tournamentId: props.bracket.tournament.ctx.id,
+															tournamentTeamId: s().team.id,
+														})}
+														class={styles.teamNameLink}
+														title={s().team.name}
+													>
+														{s().team.name}
+													</a>
+													{s().team.droppedOut ? <DroppedOutPopover /> : null}
+												</div>
+											</td>
+											<For
+												each={props.bracket.tiebreakers}
+												keyed={(tiebreaker) => tiebreaker.label}
+											>
+												{(tiebreaker) => (
+													<td>
+														<span>{tiebreaker().format(stats())}</span>
+													</td>
+												)}
+											</For>
+											<td>{team()?.seed}</td>
+											<Show when={key()} keyed>
+												{(_key) => (
+													<EditableDestination
+														source={props.bracket}
+														destination={dest()}
+														overridenDestination={overridenDestinationBracket()}
+														possibleDestinations={
+															props.possibleDestinationBrackets
+														}
+														allMatchesFinished={props.allMatchesFinished}
+														canEditDestination={props.canEditDestination}
+														tournamentTeamId={s().team.id}
+														droppedOut={Boolean(s().team.droppedOut)}
+													/>
+												)}
+											</Show>
+										</tr>
+										{eliminatedDividerIdx() === -1 &&
+										i() === props.standings.length - 1 &&
+										eliminationThreshold() ? (
+											<SwissDividerRow
+												type="eliminated"
+												threshold={eliminationThreshold()!}
+												columnCount={columnCount()}
+											/>
+										) : null}
+									</>
+								);
+							}}
+						</Show>
+					)}
+				</For>
 			</tbody>
 		</table>
 	);
 }
 
-function EditableDestination({
-	source,
-	destination,
-	overridenDestination,
-	possibleDestinations: _possibleDestinations,
-	allMatchesFinished,
-	canEditDestination,
-	tournamentTeamId,
-	droppedOut,
-}: {
+function missingStats(team: Standing["team"]) {
+	logger.error("No stats for team", team);
+	return null;
+}
+
+function EditableDestination(props: {
 	source: Bracket;
 	destination?: BracketMeta;
 	overridenDestination?: BracketMeta | null;
@@ -317,145 +319,156 @@ function EditableDestination({
 	tournamentTeamId: number;
 	droppedOut: boolean;
 }) {
-	const overrideProgression = useActionSubmit(bracketSchema, {
-		encType: "application/json",
-	});
-	const [editingDestination, setEditingDestination] = React.useState(false);
-	const [newDestinationIdx, setNewDestinationIdx] = React.useState<
+	const overrideProgression = useMutation(mutations.overrideBracketProgression);
+	const [editingDestination, setEditingDestination] = createSignal(false);
+	const [newDestinationIdx, setNewDestinationIdx] = createSeededSignal<
 		number | null
-	>(overridenDestination?.idx ?? destination?.idx ?? -1);
+	>(() => props.overridenDestination?.idx ?? props.destination?.idx ?? -1);
 
 	const handleSubmit = () => {
-		if (newDestinationIdx === null) return;
-		overrideProgression.submit("OVERRIDE_BRACKET_PROGRESSION", {
-			tournamentTeamId,
-			sourceBracketIdx: source.idx,
-			destinationBracketIdx: newDestinationIdx,
+		const destinationBracketIdx = newDestinationIdx();
+		if (destinationBracketIdx === null) return;
+		void overrideProgression({
+			tournamentId: props.source.tournament.ctx.id,
+			tournamentTeamId: props.tournamentTeamId,
+			sourceBracketIdx: props.source.idx,
+			destinationBracketIdx,
 		});
 	};
 
-	const possibleDestinations = [
-		"ELIMINATED",
-		..._possibleDestinations,
-	] as const;
-
-	if (editingDestination) {
-		return (
-			<>
-				<td>
-					<select
-						value={String(newDestinationIdx)}
-						onChange={(e) => setNewDestinationIdx(Number(e.target.value))}
-					>
-						{possibleDestinations.map((b) => (
-							<option
-								key={b === "ELIMINATED" ? "ELIMINATED" : b.id}
-								value={b === "ELIMINATED" ? -1 : b.idx}
-							>
-								{b === "ELIMINATED" ? "Eliminated" : b.name}
-							</option>
-						))}
-					</select>
-				</td>
-				<td>
-					<div className="stack horizontal xs">
-						<SendouButton
-							variant="minimal"
-							icon={<Check />}
-							size="small"
-							onClick={handleSubmit}
-						/>
-						<SendouButton
-							variant="minimal-destructive"
-							size="small"
-							icon={<X />}
-							onClick={() => setEditingDestination(false)}
-						/>
-					</div>
-				</td>
-			</>
-		);
-	}
+	const possibleDestinations = () =>
+		["ELIMINATED", ...props.possibleDestinations] as const;
 
 	return (
-		<>
-			{droppedOut ? (
-				<td />
-			) : allMatchesFinished &&
-				overridenDestination &&
-				overridenDestination.idx !== destination?.idx ? (
-				<td className="text-theme font-bold">
-					<Link
-						to={tournamentBracketsPage({
-							tournamentId: source.tournament.ctx.id,
-							bracketIdx: overridenDestination.idx,
-						})}
-						className={styles.destinationLink}
-					>
-						→ {overridenDestination.name}
-					</Link>
-				</td>
-			) : destination && overridenDestination !== null ? (
-				<td
-					className={clsx({
-						"italic text-lighter": !allMatchesFinished,
-					})}
+		<Show
+			when={editingDestination()}
+			fallback={
+				<>
+					{props.droppedOut ? (
+						<td />
+					) : props.allMatchesFinished &&
+						props.overridenDestination &&
+						props.overridenDestination.idx !== props.destination?.idx ? (
+						<td class="text-theme font-bold">
+							<a
+								href={tournamentBracketsPage({
+									tournamentId: props.source.tournament.ctx.id,
+									bracketIdx: props.overridenDestination.idx,
+								})}
+								class={styles.destinationLink}
+							>
+								→ {props.overridenDestination.name}
+							</a>
+						</td>
+					) : props.destination && props.overridenDestination !== null ? (
+						<td class={{ "italic text-lighter": !props.allMatchesFinished }}>
+							<a
+								href={tournamentBracketsPage({
+									tournamentId: props.source.tournament.ctx.id,
+									bracketIdx: props.destination.idx,
+								})}
+								class={styles.destinationLink}
+							>
+								→ {props.destination.name}
+							</a>
+						</td>
+					) : (
+						<td />
+					)}
+					{props.canEditDestination && !props.droppedOut ? (
+						<td>
+							<SendouButton
+								variant="minimal"
+								icon={<SquarePen />}
+								size="small"
+								onClick={() => setEditingDestination(true)}
+							/>
+						</td>
+					) : props.canEditDestination ? (
+						<td />
+					) : null}
+				</>
+			}
+		>
+			<td>
+				<select
+					value={String(newDestinationIdx())}
+					onChange={(e) => setNewDestinationIdx(Number(e.currentTarget.value))}
 				>
-					<Link
-						to={tournamentBracketsPage({
-							tournamentId: source.tournament.ctx.id,
-							bracketIdx: destination.idx,
-						})}
-						className={styles.destinationLink}
+					<For
+						each={possibleDestinations()}
+						keyed={(b) => (b === "ELIMINATED" ? "ELIMINATED" : b.id)}
 					>
-						→ {destination.name}
-					</Link>
-				</td>
-			) : (
-				<td />
-			)}
-			{canEditDestination && !droppedOut ? (
-				<td>
+						{(b) => {
+							const value = () => {
+								const destination = b();
+								return destination === "ELIMINATED" ? -1 : destination.idx;
+							};
+
+							return (
+								<option
+									value={value()}
+									selected={value() === newDestinationIdx()}
+								>
+									{(() => {
+										const destination = b();
+										return destination === "ELIMINATED"
+											? "Eliminated"
+											: destination.name;
+									})()}
+								</option>
+							);
+						}}
+					</For>
+				</select>
+			</td>
+			<td>
+				<div class="stack horizontal xs">
 					<SendouButton
 						variant="minimal"
-						icon={<SquarePen />}
+						icon={<Check />}
 						size="small"
-						onClick={() => setEditingDestination(true)}
+						isPending={overrideProgression.pending()}
+						onClick={handleSubmit}
 					/>
-				</td>
-			) : canEditDestination ? (
-				<td />
-			) : null}
-		</>
+					<SendouButton
+						variant="minimal-destructive"
+						size="small"
+						icon={<X />}
+						onClick={() => setEditingDestination(false)}
+					/>
+				</div>
+			</td>
+		</Show>
 	);
 }
 
-function SwissDividerRow({
-	type,
-	threshold,
-	columnCount,
-}: {
+function SwissDividerRow(props: {
 	type: "qualified" | "eliminated";
 	threshold: number;
 	columnCount: number;
 }) {
-	const isQualified = type === "qualified";
-	const message = isQualified
-		? `Qualified (@ ${threshold} wins)`
-		: `Eliminated (@ ${threshold} losses)`;
+	const isQualified = () => props.type === "qualified";
+	const message = () =>
+		isQualified()
+			? `Qualified (@ ${props.threshold} wins)`
+			: `Eliminated (@ ${props.threshold} losses)`;
 
 	return (
-		<tr className={styles.standingsDividerRow}>
-			<td colSpan={columnCount} className={styles.standingsDivider}>
+		<tr class={styles.standingsDividerRow}>
+			<td colspan={props.columnCount} class={styles.standingsDivider}>
 				<div
-					className={clsx(styles.standingsDividerContent, {
-						[styles.standingsDividerQualified]: isQualified,
-						[styles.standingsDividerEliminated]: !isQualified,
-					})}
+					class={[
+						styles.standingsDividerContent,
+						{
+							[styles.standingsDividerQualified]: isQualified(),
+							[styles.standingsDividerEliminated]: !isQualified(),
+						},
+					]}
 				>
-					<div className={styles.standingsDividerLine} />
-					<span className={styles.standingsDividerText}>{message}</span>
-					<div className={styles.standingsDividerLine} />
+					<div class={styles.standingsDividerLine} />
+					<span class={styles.standingsDividerText}>{message()}</span>
+					<div class={styles.standingsDividerLine} />
 				</div>
 			</td>
 		</tr>

@@ -1,4 +1,4 @@
-import * as React from "react";
+import { onSettled } from "solid-js";
 
 const DRAG_ACTIVATION_DISTANCE_PX = 10;
 const MOMENTUM_DECAY_PER_FRAME = 0.95;
@@ -7,19 +7,19 @@ const MOMENTUM_FRAME_MS = 1000 / 60;
 const VELOCITY_IDLE_TIMEOUT_MS = 100;
 const SNAP_RESTORE_SMOOTH_TIMEOUT_MS = 750;
 
-/** Mouse drag-to-scroll; returns the ref to attach to the scrollable element. */
-export function useDragToScroll<
-	T extends HTMLElement,
->(): React.RefObject<T | null> {
-	const ref = React.useRef<T>(null);
+/** Mouse drag-to-scroll; returns the ref callback to attach to the scrollable element. */
+export function useDragToScroll<T extends HTMLElement>(): (element: T) => void {
+	let element: T | undefined;
 
-	React.useEffect(() => {
-		if (!ref.current) return;
+	onSettled(() => {
+		if (!element) return;
 
-		return dragToScroll(ref.current);
-	}, []);
+		return dragToScroll(element);
+	});
 
-	return ref;
+	return (el) => {
+		element = el;
+	};
 }
 
 /** Drag-to-scroll with release momentum, suppressing clicks that conclude a drag. Framework-agnostic (usable as a Svelte attachment). */

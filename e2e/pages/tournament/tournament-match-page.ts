@@ -9,6 +9,7 @@ import {
 	waitForPOSTResponse,
 } from "../../helpers/playwright";
 import { MatchActionTab } from "../match/match-action-tab";
+import { UserCard } from "../user/user-card";
 import { TournamentBracketsPage } from "./tournament-brackets-page";
 import { TournamentNav } from "./tournament-nav";
 
@@ -84,7 +85,6 @@ export class TournamentMatchPage {
 			proposeTimesButton: page.getByTestId("propose-times-button"),
 			setByOrganizerText: page.getByText("Set by the organizer"),
 			requestToButton: page.getByTestId("request-to-button"),
-			/** The open TO request on the admin tab. */
 			toRequest: page.getByTestId("to-request"),
 		};
 	}
@@ -100,7 +100,6 @@ export class TournamentMatchPage {
 		await submit(this.page, "propose-times-button");
 	}
 
-	/** Picks the `nth` candidate of the other team. */
 	async pickCandidate(nth = 0) {
 		await this.locators.pickCandidateButtons.nth(nth).click();
 		await submit(this.page, "confirm-button");
@@ -138,7 +137,6 @@ export class TournamentMatchPage {
 		return this.page.getByRole("tab", { name: TAB_LABELS[tab] });
 	}
 
-	/** Opens a tab and waits for it to be the selected one. */
 	async openTab(tab: Tab) {
 		await this.tab(tab).click();
 		await expect(this.tab(tab)).toHaveAttribute("aria-selected", "true");
@@ -196,7 +194,6 @@ export class TournamentMatchPage {
 		}
 	}
 
-	/** Selects a pick/ban option and submits it. */
 	async pickBan(option: "first" | "last" = "first") {
 		const choice = this.locators.pickBanButtons[option]();
 		await choice.click();
@@ -276,7 +273,15 @@ export class TournamentMatchPage {
 		return submit(this.page, `save-result-${nth}-button`);
 	}
 
-	/** Adds the match to the stream queue of a Twitch channel via the admin tab. */
+	openUserCard(username: string) {
+		return UserCard.open(
+			this.page,
+			this.page
+				.getByRole("tabpanel", { name: TAB_LABELS.rosters })
+				.getByRole("button", { name: username }),
+		);
+	}
+
 	addToStreamQueue(twitchAccount: string) {
 		return submit(this.page, `add-to-queue-${twitchAccount}-button`);
 	}
@@ -298,7 +303,6 @@ export class TournamentMatchPage {
 		return submit(this.page, "clear-to-request-button");
 	}
 
-	/** Lets the teams of the held match play it via the admin tab. */
 	releaseMatch() {
 		return submit(this.page, "release-match-button");
 	}

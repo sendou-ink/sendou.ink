@@ -1,8 +1,8 @@
-import clsx from "clsx";
 import { eachDayOfInterval, format, startOfDay, startOfWeek } from "date-fns";
-import { useTranslation } from "react-i18next";
 import * as R from "remeda";
+import { createMemo, For } from "solid-js";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import styles from "./SeasonActivityCalendar.module.css";
 
 const CALENDAR_WEEK_LENGTH = 7;
@@ -18,80 +18,84 @@ export type SeasonActivity = "sq" | "tournament" | "both";
  * Days after `today` are marked as upcoming. Cell size follows the `--calendar-cell-size` variable (18px by default),
  * and `--calendar-weeks` is set to the number of week columns for sizing cells to the available width.
  */
-export function SeasonActivityCalendar({
-	seasonDateRange,
-	activeDays,
-	today,
-	monthNames = "long",
-	className,
-}: {
+export function SeasonActivityCalendar(props: {
 	seasonDateRange: { starts: Date; ends: Date };
 	/** Days with at least one set played, dates in "yyyy-MM-dd" format */
 	activeDays: Array<{ date: string; activity: SeasonActivity }>;
 	today?: Date;
 	monthNames?: "long" | "short";
-	className?: string;
+	class?: string;
 }) {
 	const { formatter } = useDateTimeFormat(
-		{ month: monthNames },
+		() => ({ month: props.monthNames ?? "long" }),
 		{ wallClock: true },
 	);
 
-	const activityByDay = new Map(
-		activeDays.map((day) => [day.date, day.activity]),
+	const activityByDay = createMemo(
+		() => new Map(props.activeDays.map((day) => [day.date, day.activity])),
 	);
-	const seasonFirstDay = startOfDay(seasonDateRange.starts);
-	const weeks = seasonWeeks({
-		seasonFirstDay,
-		seasonLastDay: seasonDateRange.ends,
-	});
-	const months = calendarMonths(weeks);
+	const seasonFirstDay = () => startOfDay(props.seasonDateRange.starts);
+	const weeks = createMemo(() =>
+		seasonWeeks({
+			seasonFirstDay: seasonFirstDay(),
+			seasonLastDay: props.seasonDateRange.ends,
+		}),
+	);
+	const months = () => calendarMonths(weeks());
 	const isUpcoming = (day: Date) =>
-		today ? day.getTime() > today.getTime() : false;
+		props.today ? day.getTime() > props.today.getTime() : false;
 
 	return (
 		<div
-			className={clsx(styles.container, className)}
-			style={{ "--calendar-weeks": weeks.length }}
+			class={[styles.container, props.class]}
+			style={{ "--calendar-weeks": String(weeks().length) }}
 		>
-			<div className={styles.calendar}>
-				<CalendarWeekdays firstWeek={weeks[0]} />
-				<div className={styles.calendarMonths}>
-					{months.map((month) => (
-						<div key={month.key} className={styles.calendarMonth}>
-							<div className={clsx(styles.label, styles.calendarMonthName)}>
-								{formatter.format(month.month)}
-							</div>
-							<div className={styles.calendarWeeks}>
-								{month.weeks.map((week) => (
-									<div
-										key={format(week[0], "yyyy-MM-dd")}
-										className={styles.calendarWeek}
+			<div class={styles.calendar}>
+				<CalendarWeekdays firstWeek={weeks()[0]} />
+				<div class={styles.calendarMonths}>
+					<For each={months()} keyed={(month) => month.key}>
+						{(month) => (
+							<div class={styles.calendarMonth}>
+								<div class={[styles.label, styles.calendarMonthName]}>
+									{formatter().format(month().month)}
+								</div>
+								<div class={styles.calendarWeeks}>
+									<For
+										each={month().weeks}
+										keyed={(week) => format(week[0], "yyyy-MM-dd")}
 									>
-										{week.map((day) => {
-											const key = format(day, "yyyy-MM-dd");
-											const beforeSeason =
-												day.getTime() < seasonFirstDay.getTime();
-
-											return (
-												<div
-													key={key}
-													className={clsx(
-														styles.calendarCell,
-														activityClass(activityByDay.get(key)),
-														{
-															[styles.calendarCellHidden]: beforeSeason,
-															[styles.calendarUpcoming]: isUpcoming(day),
-														},
+										{(week) => (
+											<div class={styles.calendarWeek}>
+												<For
+													each={week()}
+													keyed={(day) => format(day, "yyyy-MM-dd")}
+												>
+													{(day) => (
+														<div
+															class={[
+																styles.calendarCell,
+																activityClass(
+																	activityByDay().get(
+																		format(day(), "yyyy-MM-dd"),
+																	),
+																),
+																{
+																	[styles.calendarCellHidden]:
+																		day().getTime() <
+																		seasonFirstDay().getTime(),
+																	[styles.calendarUpcoming]: isUpcoming(day()),
+																},
+															]}
+														/>
 													)}
-												/>
-											);
-										})}
-									</div>
-								))}
+												</For>
+											</div>
+										)}
+									</For>
+								</div>
 							</div>
-						</div>
-					))}
+						)}
+					</For>
 				</div>
 			</div>
 			<ActivityLegend />
@@ -99,21 +103,23 @@ export function SeasonActivityCalendar({
 	);
 }
 
-function CalendarWeekdays({ firstWeek }: { firstWeek: Date[] }) {
+function CalendarWeekdays(props: { firstWeek: Date[] }) {
 	const { formatter } = useDateTimeFormat(
 		{ weekday: "short" },
 		{ wallClock: true },
 	);
 
 	return (
-		<div className={clsx(styles.label, styles.calendarWeekdays)}>
-			{firstWeek.map((day, dayIndex) => (
-				<div key={format(day, "yyyy-MM-dd")} className={styles.calendarWeekday}>
-					{CALENDAR_NAMED_WEEKDAY_INDICES.includes(dayIndex)
-						? formatter.format(day)
-						: null}
-				</div>
-			))}
+		<div class={[styles.label, styles.calendarWeekdays]}>
+			<For each={props.firstWeek} keyed={(day) => format(day, "yyyy-MM-dd")}>
+				{(day, dayIndex) => (
+					<div class={styles.calendarWeekday}>
+						{CALENDAR_NAMED_WEEKDAY_INDICES.includes(dayIndex())
+							? formatter().format(day())
+							: null}
+					</div>
+				)}
+			</For>
 		</div>
 	);
 }
@@ -166,17 +172,17 @@ function ActivityLegend() {
 	const { t } = useTranslation(["user"]);
 
 	return (
-		<div className={clsx(styles.label, styles.calendarLegend)}>
-			<div className={styles.calendarLegendItem}>
-				<div className={clsx(styles.calendarCell, styles.calendarSq)} />
+		<div class={[styles.label, styles.calendarLegend]}>
+			<div class={styles.calendarLegendItem}>
+				<div class={[styles.calendarCell, styles.calendarSq]} />
 				SendouQ
 			</div>
-			<div className={styles.calendarLegendItem}>
-				<div className={clsx(styles.calendarCell, styles.calendarTournament)} />
+			<div class={styles.calendarLegendItem}>
+				<div class={[styles.calendarCell, styles.calendarTournament]} />
 				{t("user:seasons.summary.activity.tournament")}
 			</div>
-			<div className={styles.calendarLegendItem}>
-				<div className={clsx(styles.calendarCell, styles.calendarBoth)} />
+			<div class={styles.calendarLegendItem}>
+				<div class={[styles.calendarCell, styles.calendarBoth]} />
 				{t("user:seasons.summary.activity.both")}
 			</div>
 		</div>

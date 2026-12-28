@@ -85,17 +85,14 @@ export class UserPage {
 		return this.page.getByText(content, { exact: true });
 	}
 
-	/** The title of a profile widget. */
 	widgetHeading(name: string) {
 		return this.page.getByRole("heading", { name, exact: true });
 	}
 
-	/** A profile widget by its id. */
 	widget(widgetId: string) {
 		return this.page.getByTestId(`widget-${widgetId}`);
 	}
 
-	/** Text a markdown widget renders in bold. */
 	widgetBoldText(widgetId: string) {
 		return this.widget(widgetId).locator("strong");
 	}
@@ -109,7 +106,6 @@ export class UserPage {
 		return this.page.getByRole("heading", { name: username });
 	}
 
-	/** Opens the user card from the username heading. */
 	openUserCard(username: string) {
 		return UserCard.open(
 			this.page,
@@ -133,7 +129,6 @@ export class UserPage {
 		return new TopSearchPlayerPage(this.page);
 	}
 
-	/** Returns to the profile from a sub page via its header back button. */
 	async backToProfile() {
 		await this.page.getByRole("link", { name: "Back to profile" }).click();
 	}

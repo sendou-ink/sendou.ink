@@ -1,147 +1,99 @@
-import * as React from "react";
-import { createPortal } from "react-dom";
-import { useTranslation } from "react-i18next";
-import { type FetcherWithComponents, useFetcher } from "react-router";
+import type { JSX } from "@solidjs/web";
+import { children, createEffect, createSignal, onFlush } from "solid-js";
 import {
 	SendouButton,
 	type SendouButtonProps,
 } from "~/components/elements/Button";
 import { SendouDialog } from "~/components/elements/Dialog";
-import { useHydrated } from "~/hooks/useHydrated";
-import { invariant } from "~/utils/invariant";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { FormMessage } from "./FormMessage";
-import { SubmitButton } from "./SubmitButton";
 
-interface ChildProps {
-	onClick?: () => void;
-	type?: "button";
-}
-
-export function FormWithConfirm({
-	fields,
-	children,
-	dialogHeading,
-	description,
-	submitButtonText,
-	action,
-	submitButtonTestId = "submit-button",
-	submitButtonVariant = "destructive",
-	isSubmitDisabled,
-	fetcher: _fetcher,
-	isOpen,
-	onOpenChange,
-	onConfirm,
-}: {
-	fields?: (
-		| [name: string, value: string | number]
-		| readonly [name: string, value: string | number]
-	)[];
-	children?: React.ReactElement<ChildProps>;
+/**
+ * Opens a confirm dialog when its child (the trigger, e.g. a `<SendouButton>`) is clicked and calls
+ * `onConfirm` when confirmed. The trigger is wired up after hydration: it gets `type="button"` and a
+ * click listener opening the dialog.
+ */
+export function FormWithConfirm(props: {
+	children?: JSX.Element;
 	dialogHeading: string;
-	/** shown below the heading in the confirm dialog */
-	description?: React.ReactNode;
+	description?: JSX.Element;
 	submitButtonText?: string;
-	action?: string;
 	submitButtonTestId?: string;
 	submitButtonVariant?: SendouButtonProps["variant"];
 	/** the dialog opens but can't be confirmed, `description` telling why */
 	isSubmitDisabled?: boolean;
-	fetcher?: FetcherWithComponents<any>;
 	/** controlled open state, no child trigger needed */
 	isOpen?: boolean;
 	onOpenChange?: (isOpen: boolean) => void;
-	/** runs instead of submitting a form (client only action) */
-	onConfirm?: () => void;
+	onConfirm: () => void;
 }) {
-	const componentsFetcher = useFetcher();
-	const fetcher = _fetcher ?? componentsFetcher;
-
-	const isHydrated = useHydrated();
 	const { t } = useTranslation(["common"]);
-	const [internalOpen, setInternalOpen] = React.useState(false);
-	const formRef = React.useRef<HTMLFormElement>(null);
-	const id = React.useId();
+	const [internalOpen, setInternalOpen] = createSignal(false);
+	const trigger = children(() => props.children);
+	const description = children(() => props.description);
 
-	const isControlled = isOpen !== undefined;
-	const dialogOpen = isControlled ? isOpen : internalOpen;
+	const dialogOpen = () =>
+		props.isOpen !== undefined ? props.isOpen : internalOpen();
+	const submitButtonTestId = () => props.submitButtonTestId ?? "submit-button";
 
 	const openDialog = () => {
-		onOpenChange?.(true);
+		props.onOpenChange?.(true);
 		setInternalOpen(true);
 	};
 	const closeDialog = () => {
-		onOpenChange?.(false);
+		props.onOpenChange?.(false);
 		setInternalOpen(false);
 	};
 
-	invariant(!children || React.isValidElement(children));
+	createEffect(
+		() => trigger.toArray(),
+		(elements) => {
+			const cleanups: Array<() => void> = [];
+			for (const element of elements) {
+				if (!(element instanceof HTMLElement)) continue;
+
+				element.setAttribute("type", "button");
+				const onClick = () => openDialog();
+				element.addEventListener("click", onClick);
+				cleanups.push(() => element.removeEventListener("click", onClick));
+			}
+
+			return () => {
+				for (const cleanup of cleanups) cleanup();
+			};
+		},
+	);
 
 	return (
 		<>
-			{isHydrated && !onConfirm
-				? // using portal here makes nesting this component in another form work
-					createPortal(
-						<fetcher.Form
-							id={id}
-							className="hidden"
-							ref={formRef}
-							method="post"
-							action={action}
-							onSubmit={closeDialog}
-						>
-							{fields?.map(([name, value]) => (
-								<input type="hidden" key={name} name={name} value={value} />
-							))}
-						</fetcher.Form>,
-						document.body,
-					)
-				: null}
 			<SendouDialog
-				heading={dialogHeading}
-				isOpen={dialogOpen}
+				heading={props.dialogHeading}
+				isOpen={dialogOpen()}
 				onClose={closeDialog}
 				onOpenChange={closeDialog}
 				isDismissable
 			>
-				<div className="stack md">
-					{description ? (
-						<FormMessage type="info">{description}</FormMessage>
+				<div class="stack md">
+					{description() ? (
+						<FormMessage type="info">{description()}</FormMessage>
 					) : null}
-					<div className="stack horizontal md justify-center mt-2">
-						{onConfirm ? (
-							<SendouButton
-								variant={submitButtonVariant}
-								isDisabled={isSubmitDisabled}
-								testId={dialogOpen ? "confirm-button" : submitButtonTestId}
-								onClick={() => {
-									closeDialog();
-									onConfirm();
-								}}
-							>
-								{submitButtonText ?? t("common:actions.delete")}
-							</SendouButton>
-						) : (
-							<SubmitButton
-								form={id}
-								variant={submitButtonVariant}
-								isDisabled={isSubmitDisabled}
-								testId={dialogOpen ? "confirm-button" : submitButtonTestId}
-							>
-								{submitButtonText ?? t("common:actions.delete")}
-							</SubmitButton>
-						)}
+					<div class="stack horizontal md justify-center mt-2">
+						<SendouButton
+							variant={props.submitButtonVariant ?? "destructive"}
+							isDisabled={props.isSubmitDisabled}
+							testId={dialogOpen() ? "confirm-button" : submitButtonTestId()}
+							onClick={() => {
+								// closes now, not once a mutation `onConfirm` calls has landed
+								onFlush(() => closeDialog());
+								props.onConfirm();
+							}}
+						>
+							{props.submitButtonText ?? t("common:actions.delete")}
+						</SendouButton>
 					</div>
 				</div>
 			</SendouDialog>
-			{children
-				? React.cloneElement(children, {
-						onClick: () => {
-							children.props.onClick?.();
-							openDialog();
-						},
-						type: "button",
-					})
-				: null}
+			{trigger()}
 		</>
 	);
 }

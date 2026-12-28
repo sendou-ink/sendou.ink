@@ -43,24 +43,9 @@ export function entriesSince(since: string): ChangelogGraphicEntry[] {
 	return fileNames.map(parseEntryFile);
 }
 
-/** Every changelog entry ever committed with the day it was added (`YYYY-MM-DD`), oldest first. */
-export function allEntries(): Array<
-	ChangelogGraphicEntry & { addedOn: string }
-> {
+/** Every changelog entry ever committed, oldest first. */
+export function allEntries(): ChangelogGraphicEntry[] {
 	return allFileNames().map(parseEntryFile);
-}
-
-/** The `count` newest feature entries, newest first. Only parses the files it goes through. */
-export function newestFeatures(count: number) {
-	const result: ReturnType<typeof parseEntryFile>[] = [];
-	for (const fileName of allFileNames().reverse()) {
-		if (result.length === count) break;
-
-		const entry = parseEntryFile(fileName);
-		if (entry.type === "feature") result.push(entry);
-	}
-
-	return result;
 }
 
 /** Sha the entries are read from, so a caller can check the server runs the same checkout. */
@@ -74,9 +59,7 @@ function allFileNames() {
 	return fs.globSync("*.md", { cwd: RESOLVED_CHANGELOG_DIR }).sort();
 }
 
-function parseEntryFile(
-	fileName: string,
-): ChangelogGraphicEntry & { addedOn: string } {
+function parseEntryFile(fileName: string): ChangelogGraphicEntry {
 	const rawMarkdown = fs.readFileSync(
 		path.join(RESOLVED_CHANGELOG_DIR, fileName),
 		"utf8",
@@ -98,7 +81,6 @@ function parseEntryFile(
 	const { headline, bullets } = parseBody(content, fileName);
 
 	return {
-		addedOn: fileName.slice(0, "YYYY-MM-DD".length),
 		navItems: navItemsOf(frontmatter.navItem),
 		type: frontmatter.type,
 		headline,

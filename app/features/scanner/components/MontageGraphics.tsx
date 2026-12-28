@@ -8,12 +8,21 @@
  * the cards as they are (`MontageCardPreview`) to tweak them by.
  */
 
-import { Link2, User, Users } from "lucide-react";
-import * as React from "react";
-import { createPortal } from "react-dom";
+import { type JSX, Portal } from "@solidjs/web";
+import {
+	createEffect,
+	createMemo,
+	createSignal,
+	For,
+	Match,
+	onSettled,
+	Show,
+	Switch,
+} from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { Flag } from "~/components/Flag";
 import { SpecialWeaponImage, WeaponImage } from "~/components/Image";
+import { Link2, User, Users } from "~/components/icons/lucide";
 import { TierPill } from "~/components/TierPill";
 import { weaponKits } from "~/features/build-analyzer/data/weapon-kits";
 import {
@@ -88,19 +97,16 @@ interface CaptureRequest {
 	reject: (error: unknown) => void;
 }
 
-export function MontageGraphicStage({
-	manifest,
-	comps,
-}: {
+export function MontageGraphicStage(props: {
 	manifest: MontageManifest;
 	/** by team id */
 	comps: ReadonlyMap<number, MainWeaponId[]>;
 }) {
-	const [request, setRequest] = React.useState<CaptureRequest | null>(null);
-	const graphicRef = React.useRef<HTMLDivElement>(null);
+	const [request, setRequest] = createSignal<CaptureRequest | null>(null);
+	let graphicElement: HTMLDivElement | undefined;
 
-	// the renderer runs outside React and asks for its graphics one at a time
-	React.useEffect(() => {
+	// the renderer runs outside the view and asks for its graphics one at a time
+	onSettled(() => {
 		setMontageGraphicCapture(
 			(graphic) =>
 				new Promise((resolve, reject) =>
@@ -108,53 +114,90 @@ export function MontageGraphicStage({
 				),
 		);
 		return () => setMontageGraphicCapture(null);
-	}, []);
+	});
 
-	// capture once the requested graphic has committed to the DOM
-	React.useEffect(() => {
-		if (!request || !graphicRef.current) return;
-		const { graphic } = request;
+	// capture once the requested graphic is in the DOM
+	createEffect(request, (current) => {
+		if (!current || !graphicElement) return;
+		const { graphic } = current;
 		const scale =
 			graphic.kind === "ribbon"
 				? RIBBON_SCALE
 				: graphic.kind === "results"
 					? RESULTS_SCALE
 					: FRAME_SCALE[graphic.kind];
-		const rects = revealRects(graphicRef.current);
-		captureImage(graphicRef.current, scale)
+		const rects = revealRects(graphicElement);
+		captureImage(graphicElement, scale)
 			.then(
-				(image) => request.resolve({ image, revealRects: rects }),
-				request.reject,
+				(image) => current.resolve({ image, revealRects: rects }),
+				current.reject,
 			)
 			// the next request can arrive before this settles: only this one is dropped
 			.finally(() =>
-				setRequest((current) => (current === request ? null : current)),
+				setRequest((latest) => (latest === current ? null : latest)),
 			);
-	}, [request]);
+	});
 
-	if (!request) return null;
+	return (
+		<Show when={request()}>
+			{(current) => (
+				<Portal mount={document.body}>
+					<div class={styles.stage} data-theme="dark" aria-hidden="true">
+						<div
+							ref={(element) => {
+								graphicElement = element;
+							}}
+							class={styles.graphic}
+						>
+							<StageGraphic
+								graphic={current().graphic}
+								manifest={props.manifest}
+								comps={props.comps}
+							/>
+						</div>
+					</div>
+				</Portal>
+			)}
+		</Show>
+	);
+}
 
-	return createPortal(
-		<div className={styles.stage} data-theme="dark" aria-hidden>
-			<div ref={graphicRef} className={styles.graphic}>
-				{request.graphic.kind === "results" ? (
-					<ResultsCard manifest={manifest} comps={comps} />
-				) : request.graphic.kind === "ribbon" ? (
+function StageGraphic(props: {
+	graphic: MontageGraphic;
+	manifest: MontageManifest;
+	comps: ReadonlyMap<number, MainWeaponId[]>;
+}) {
+	const ribbon = () =>
+		props.graphic.kind === "ribbon" ? props.graphic : undefined;
+	const card = () =>
+		props.graphic.kind === "intro" || props.graphic.kind === "team"
+			? props.graphic
+			: undefined;
+
+	return (
+		<Switch>
+			<Match when={props.graphic.kind === "results"}>
+				<ResultsCard manifest={props.manifest} comps={props.comps} />
+			</Match>
+			<Match when={ribbon()}>
+				{(shownRibbon) => (
 					<RibbonGraphic
-						vod={request.graphic.vod}
-						weaponId={request.graphic.weaponId}
-						playerName={request.graphic.playerName}
-					/>
-				) : (
-					<CardGraphic
-						card={request.graphic}
-						manifest={manifest}
-						comps={comps}
+						vod={shownRibbon().vod}
+						weaponId={shownRibbon().weaponId}
+						playerName={shownRibbon().playerName}
 					/>
 				)}
-			</div>
-		</div>,
-		document.body,
+			</Match>
+			<Match when={card()}>
+				{(shownCard) => (
+					<CardGraphic
+						card={shownCard()}
+						manifest={props.manifest}
+						comps={props.comps}
+					/>
+				)}
+			</Match>
+		</Switch>
 	);
 }
 
@@ -165,8 +208,13 @@ export function MontageCardPreview(props: {
 	comps: ReadonlyMap<number, MainWeaponId[]>;
 }) {
 	return (
-		<div className={styles.preview} data-theme="dark">
-			<CardGraphic {...props} isPreview />
+		<div class={styles.preview} data-theme="dark">
+			<CardGraphic
+				card={props.card}
+				manifest={props.manifest}
+				comps={props.comps}
+				isPreview
+			/>
 			<CardWave />
 		</div>
 	);
@@ -177,12 +225,7 @@ export function MontageCardPreview(props: {
  * CSS here (`backdrop-filter`), drawn per frame by the renderer
  * (`RIBBON_GLASS`), and the rise and fade loop.
  */
-export function MontageRibbonPreview({
-	vod,
-	weaponId,
-	playerName,
-	background,
-}: {
+export function MontageRibbonPreview(props: {
 	vod: MontageManifestVod;
 	weaponId: MainWeaponId | null;
 	playerName: string | null;
@@ -190,30 +233,32 @@ export function MontageRibbonPreview({
 	background: string | null;
 }) {
 	return (
-		<div className={styles.preview} data-theme="dark">
+		<div class={styles.preview} data-theme="dark">
 			<div
-				className={styles.ribbonPreviewFrame}
+				class={styles.ribbonPreviewFrame}
 				style={{
-					width: MONTAGE_WIDTH / RIBBON_PREVIEW_SCALE,
-					height: MONTAGE_HEIGHT / RIBBON_PREVIEW_SCALE,
-					backgroundImage: background ? `url(${background})` : undefined,
+					width: `${MONTAGE_WIDTH / RIBBON_PREVIEW_SCALE}px`,
+					height: `${MONTAGE_HEIGHT / RIBBON_PREVIEW_SCALE}px`,
+					"background-image": props.background
+						? `url(${props.background})`
+						: undefined,
 				}}
 			>
 				<div
-					className={styles.ribbonPreviewGlass}
+					class={styles.ribbonPreviewGlass}
 					style={{
 						zoom: RIBBON_SCALE / RIBBON_PREVIEW_SCALE,
-						bottom: RIBBON_MARGIN_PX / RIBBON_SCALE,
-						backdropFilter: `blur(${RIBBON_GLASS.blur / RIBBON_SCALE}px)`,
-						backgroundColor: RIBBON_GLASS.tint,
+						bottom: `${RIBBON_MARGIN_PX / RIBBON_SCALE}px`,
+						"backdrop-filter": `blur(${RIBBON_GLASS.blur / RIBBON_SCALE}px)`,
+						"background-color": RIBBON_GLASS.tint,
 						border: `${RIBBON_GLASS.borderWidth / RIBBON_SCALE}px solid ${RIBBON_GLASS.border}`,
-						borderRadius: RIBBON_GLASS.radius / RIBBON_SCALE,
+						"border-radius": `${RIBBON_GLASS.radius / RIBBON_SCALE}px`,
 					}}
 				>
 					<RibbonGraphic
-						vod={vod}
-						weaponId={weaponId}
-						playerName={playerName}
+						vod={props.vod}
+						weaponId={props.weaponId}
+						playerName={props.playerName}
 					/>
 				</div>
 			</div>
@@ -223,11 +268,11 @@ export function MontageRibbonPreview({
 
 /** The wave as the renderer draws it over the card, played back in real time. */
 function CardWave() {
-	const canvasRef = React.useRef<HTMLCanvasElement>(null);
+	let canvas!: HTMLCanvasElement;
 
 	// drawn per animation frame, like the renderer draws it per video frame
-	React.useEffect(() => {
-		const ctx = canvasRef.current?.getContext("2d");
+	onSettled(() => {
+		const ctx = canvas.getContext("2d");
 		if (!ctx) return;
 		let frame = 0;
 		const startedAt = performance.now();
@@ -238,69 +283,68 @@ function CardWave() {
 		};
 		frame = requestAnimationFrame(draw);
 		return () => cancelAnimationFrame(frame);
-	}, []);
+	});
 
 	return (
+		// biome-ignore lint/a11y/noAriaHiddenOnFocusable: a canvas is not focusable, the rule misreads Solid's attribute
 		<canvas
-			ref={canvasRef}
-			className={styles.previewWave}
+			ref={canvas}
+			class={styles.previewWave}
 			width={MONTAGE_WIDTH}
 			height={CARD_WAVE_HEIGHT}
-			aria-hidden
+			aria-hidden="true"
 		/>
 	);
 }
 
-function CardGraphic({
-	card,
-	manifest,
-	comps,
-	isPreview = false,
-}: {
+function CardGraphic(props: {
 	card: MontageCard;
 	manifest: MontageManifest;
 	comps: ReadonlyMap<number, MainWeaponId[]>;
 	isPreview?: boolean;
 }) {
-	const team =
-		card.kind === "team"
-			? manifest.topTeams.find((candidate) => candidate.id === card.teamId)
+	const team = () => {
+		const card = props.card;
+		return card.kind === "team"
+			? props.manifest.topTeams.find(
+					(candidate) => candidate.id === card.teamId,
+				)
 			: undefined;
-	const reveal: RevealState = isPreview
-		? "playing"
-		: card.hideRevealed
-			? "hidden"
-			: "shown";
+	};
+	const reveal = (): RevealState =>
+		props.isPreview ? "playing" : props.card.hideRevealed ? "hidden" : "shown";
 
 	return (
-		<Frame scale={FRAME_SCALE[card.kind]}>
-			{team ? (
-				<TeamGraphic
-					manifest={manifest}
-					team={team}
-					weapons={comps.get(team.id) ?? []}
-					reveal={reveal}
-				/>
-			) : (
-				<IntroGraphic manifest={manifest} reveal={reveal} />
-			)}
+		<Frame scale={FRAME_SCALE[props.card.kind]}>
+			<Show
+				when={team()}
+				fallback={<IntroGraphic manifest={props.manifest} reveal={reveal()} />}
+			>
+				{(shownTeam) => (
+					<TeamGraphic
+						manifest={props.manifest}
+						team={shownTeam()}
+						weapons={props.comps.get(shownTeam().id) ?? []}
+						reveal={reveal()}
+					/>
+				)}
+			</Show>
 		</Frame>
 	);
 }
 
 /** The tournament and every team that played, their avatars popping in. */
-function IntroGraphic({
-	manifest,
-	reveal,
-}: {
+function IntroGraphic(props: {
 	manifest: MontageManifest;
 	reveal: RevealState;
 }) {
-	const wall = teamWallLayout(manifest.teams.length);
-	const orders = revealOrder(
-		"pop",
-		manifest.teams.map((_, i) =>
-			wallCell(i, wall.perRow, manifest.teams.length),
+	const wall = createMemo(() => teamWallLayout(props.manifest.teams.length));
+	const orders = createMemo(() =>
+		revealOrder(
+			"pop",
+			props.manifest.teams.map((_, i) =>
+				wallCell(i, wall().perRow, props.manifest.teams.length),
+			),
 		),
 	);
 
@@ -309,164 +353,173 @@ function IntroGraphic({
 			<GraphicHeader
 				leading={
 					<Avatar
-						url={montageImageUrl(manifest.logo)}
-						identiconInput={manifest.name}
+						url={montageImageUrl(props.manifest.logo)}
+						identiconInput={props.manifest.name}
 						size="md"
 						loading="eager"
 					/>
 				}
 				titleRow={
 					<GraphicTitle>
-						{manifest.name}
-						{typeof manifest.tier === "number" ? (
-							<span className={styles.introTier}>
-								<TierPill tier={manifest.tier} withoutAnimation />
+						{props.manifest.name}
+						{typeof props.manifest.tier === "number" ? (
+							<span class={styles.introTier}>
+								<TierPill tier={props.manifest.tier} withoutAnimation />
 							</span>
 						) : null}
 					</GraphicTitle>
 				}
 				subtitle={
-					<div className={styles.introSubtitle}>
-						<GraphicDateSubtitle date={new Date(manifest.startsAt)} />
-						{manifest.organization ? (
-							<>
-								<span>·</span>
-								<Avatar
-									url={montageImageUrl(manifest.organization.logo)}
-									identiconInput={manifest.organization.name}
-									size="xxxsm"
-									loading="eager"
-								/>
-								<span>{manifest.organization.name}</span>
-							</>
-						) : null}
+					<div class={styles.introSubtitle}>
+						<GraphicDateSubtitle date={new Date(props.manifest.startsAt)} />
+						<Show when={props.manifest.organization}>
+							{(organization) => (
+								<>
+									<span>·</span>
+									<Avatar
+										url={montageImageUrl(organization().logo)}
+										identiconInput={organization().name}
+										size="xxxsm"
+										loading="eager"
+									/>
+									<span>{organization().name}</span>
+								</>
+							)}
+						</Show>
 					</div>
 				}
 				trailing={
 					<>
-						<div className={styles.introPill}>
-							<span className={styles.introPillItem}>
-								<Link2 aria-hidden />
-								<GraphicSiteUrl path={tournamentPage(manifest.tournamentId)} />
+						<div class={styles.introPill}>
+							<span class={styles.introPillItem}>
+								<Link2 aria-hidden="true" />
+								<GraphicSiteUrl
+									path={tournamentPage(props.manifest.tournamentId)}
+								/>
 							</span>
 						</div>
-						<div className={styles.introPill}>
-							<span className={styles.introPillItem}>
+						<div class={styles.introPill}>
+							<span class={styles.introPillItem}>
 								<Users aria-label="Teams" />
-								{manifest.teamsCount}
+								{props.manifest.teamsCount}
 							</span>
-							<span className={styles.introPillItem}>
+							<span class={styles.introPillItem}>
 								<User aria-label="Players" />
-								{manifest.playersCount}
+								{props.manifest.playersCount}
 							</span>
 						</div>
 					</>
 				}
 			/>
 			<div
-				className={styles.teamWall}
-				data-reveal-state={reveal}
-				style={
-					{
-						"--team-wall-avatar": `${wall.avatarSize}px`,
-						"--team-wall-gap": `${TEAM_WALL_GAP}px`,
-						maxHeight: TEAM_WALL_HEIGHT,
-					} as React.CSSProperties
-				}
+				class={styles.teamWall}
+				data-reveal-state={props.reveal}
+				style={{
+					"--team-wall-avatar": `${wall().avatarSize}px`,
+					"--team-wall-gap": `${TEAM_WALL_GAP}px`,
+					"max-height": `${TEAM_WALL_HEIGHT}px`,
+				}}
 			>
-				{manifest.teams.map((team, i) => (
-					<span
-						key={team.id}
-						className={styles.teamWallItem}
-						data-reveal="pop"
-						style={revealItemStyle("pop", orders[i]!, FRAME_SCALE.intro)}
-					>
-						<Avatar
-							url={montageImageUrl(team.logo)}
-							identiconInput={team.name}
-							size="xs"
-							loading="eager"
-						/>
-					</span>
-				))}
+				<For each={props.manifest.teams}>
+					{(team, i) => (
+						<span
+							class={styles.teamWallItem}
+							data-reveal="pop"
+							style={revealItemStyle("pop", orders()[i()]!, FRAME_SCALE.intro)}
+						>
+							<Avatar
+								url={montageImageUrl(team.logo)}
+								identiconInput={team.name}
+								size="xs"
+								loading="eager"
+							/>
+						</span>
+					)}
+				</For>
 			</div>
 		</GraphicContainer>
 	);
 }
 
 /** A top team's introduction: placement, roster and the comp the scans saw. */
-function TeamGraphic({
-	manifest,
-	team,
-	weapons,
-	reveal,
-}: {
+function TeamGraphic(props: {
 	manifest: MontageManifest;
 	team: MontageManifestTopTeam;
 	weapons: MainWeaponId[];
 	/** the roster's, rising in */
 	reveal: RevealState;
 }) {
-	const orders = riseOrder(team.players.length);
+	const orders = createMemo(() => riseOrder(props.team.players.length));
 
 	return (
 		<GraphicContainer width={720}>
 			<GraphicHeader
 				leading={
-					<div className={styles.teamLeading}>
-						<GraphicPlacementCell placement={team.placement} />
+					<div class={styles.teamLeading}>
+						<GraphicPlacementCell placement={props.team.placement} />
 						<Avatar
-							url={montageImageUrl(team.logo)}
-							identiconInput={team.name}
+							url={montageImageUrl(props.team.logo)}
+							identiconInput={props.team.name}
 							size="xsm"
 							loading="eager"
 						/>
 					</div>
 				}
-				titleRow={<GraphicTitle>{team.name}</GraphicTitle>}
-				subtitle={<div className={styles.teamSubtitle}>{manifest.name}</div>}
+				titleRow={<GraphicTitle>{props.team.name}</GraphicTitle>}
+				subtitle={<div class={styles.teamSubtitle}>{props.manifest.name}</div>}
 			/>
-			<div className={styles.teamSection}>
+			<div class={styles.teamSection}>
 				<div
-					className={styles.teamRoster}
-					data-reveal-state={reveal}
+					class={styles.teamRoster}
+					data-reveal-state={props.reveal}
 					style={{
-						gridTemplateColumns: `repeat(${team.players.length > 4 ? 3 : 2}, minmax(0, 1fr))`,
+						"grid-template-columns": `repeat(${props.team.players.length > 4 ? 3 : 2}, minmax(0, 1fr))`,
 					}}
 				>
-					{team.players.map((player, i) => (
-						<div
-							key={player.name}
-							className={styles.teamPlayer}
-							data-reveal="rise"
-							style={revealItemStyle("rise", orders[i]!, FRAME_SCALE.team)}
-						>
-							<Avatar
-								url={montageImageUrl(player.avatar)}
-								identiconInput={player.name}
-								size="xs"
-								loading="eager"
-							/>
-							<span className={styles.teamPlayerName}>{player.name}</span>
-							{player.countryCode ? (
-								<Flag countryCode={player.countryCode} tiny />
-							) : null}
-						</div>
-					))}
+					<For each={props.team.players}>
+						{(player, i) => (
+							<div
+								class={styles.teamPlayer}
+								data-reveal="rise"
+								style={revealItemStyle(
+									"rise",
+									orders()[i()]!,
+									FRAME_SCALE.team,
+								)}
+							>
+								<Avatar
+									url={montageImageUrl(player.avatar)}
+									identiconInput={player.name}
+									size="xs"
+									loading="eager"
+								/>
+								<span class={styles.teamPlayerName}>{player.name}</span>
+								{player.countryCode ? (
+									<Flag countryCode={player.countryCode} tiny />
+								) : null}
+							</div>
+						)}
+					</For>
 				</div>
 			</div>
-			{weapons.length > 0 ? (
-				<div className={styles.teamSection}>
-					<div className={styles.teamWeapons}>
-						{weapons.map((weaponId, i) => (
-							<div key={`${weaponId}-${i}`} className={styles.teamWeaponKit}>
-								<WeaponImage weaponSplId={weaponId} variant="badge" size={56} />
-								<SpecialWeaponImage
-									specialWeaponId={weaponKits[weaponId].specialWeaponId}
-									size={32}
-								/>
-							</div>
-						))}
+			{props.weapons.length > 0 ? (
+				<div class={styles.teamSection}>
+					<div class={styles.teamWeapons}>
+						<For each={props.weapons}>
+							{(weaponId) => (
+								<div class={styles.teamWeaponKit}>
+									<WeaponImage
+										weaponSplId={weaponId}
+										variant="badge"
+										size={56}
+									/>
+									<SpecialWeaponImage
+										specialWeaponId={weaponKits[weaponId].specialWeaponId}
+										size={32}
+									/>
+								</div>
+							)}
+						</For>
 					</div>
 				</div>
 			) : null}
@@ -475,39 +528,38 @@ function TeamGraphic({
 }
 
 /** The results image export's layout: every top team with its roster and comp. */
-function ResultsCard({
-	manifest,
-	comps,
-}: {
+function ResultsCard(props: {
 	manifest: MontageManifest;
 	comps: ReadonlyMap<number, MainWeaponId[]>;
 }) {
 	return (
 		<GraphicContainer>
-			<Header manifest={manifest} />
+			<Header manifest={props.manifest} />
 			<GraphicTeamsList>
-				{manifest.topTeams.map((team) => (
-					<GraphicTeamRow
-						key={team.id}
-						team={{
-							name: team.name,
-							logoUrl: montageImageUrl(team.logo),
-							players: team.players.map((player) => ({
-								name: player.name,
-								countryCode: player.countryCode ?? undefined,
-							})),
-							weapons: comps.get(team.id) ?? [],
-						}}
-						highlighted={team.placement === 1}
-						leading={<GraphicPlacementCell placement={team.placement} />}
-					/>
-				))}
+				<For each={props.manifest.topTeams}>
+					{(team) => (
+						<GraphicTeamRow
+							team={{
+								name: team.name,
+								logoUrl: montageImageUrl(team.logo),
+								players: team.players.map((player) => ({
+									name: player.name,
+									countryCode: player.countryCode ?? undefined,
+								})),
+								weapons: props.comps.get(team.id) ?? [],
+							}}
+							highlighted={team.placement === 1}
+							leading={<GraphicPlacementCell placement={team.placement} />}
+						/>
+					)}
+				</For>
 			</GraphicTeamsList>
 			<GraphicFooter>
 				<div>
-					{manifest.teamsCount} teams · {manifest.playersCount} players
+					{props.manifest.teamsCount} teams · {props.manifest.playersCount}{" "}
+					players
 				</div>
-				<GraphicSiteUrl path={tournamentPage(manifest.tournamentId)} />
+				<GraphicSiteUrl path={tournamentPage(props.manifest.tournamentId)} />
 			</GraphicFooter>
 		</GraphicContainer>
 	);
@@ -517,58 +569,64 @@ function ResultsCard({
  * The clip's match, both sides and whose POV it is; transparent, as the
  * renderer puts it on frosted glass (`drawRibbon`).
  */
-function RibbonGraphic({
-	vod,
-	weaponId,
-	playerName,
-}: {
+function RibbonGraphic(props: {
 	vod: MontageManifestVod;
 	weaponId: MainWeaponId | null;
 	/** a cast's specced player, named in place of the channel */
 	playerName: string | null;
 }) {
 	return (
-		<div className={styles.ribbon}>
-			<div className={styles.ribbonRound}>
-				<div className={styles.ribbonLabel}>{vod.bracketName ?? "Match"}</div>
-				<div className={styles.ribbonRoundName}>
-					{vod.roundName ?? `Match ${vod.matchId}`}
+		<div class={styles.ribbon}>
+			<div class={styles.ribbonRound}>
+				<div class={styles.ribbonLabel}>{props.vod.bracketName ?? "Match"}</div>
+				<div class={styles.ribbonRoundName}>
+					{props.vod.roundName ?? `Match ${props.vod.matchId}`}
 				</div>
 			</div>
-			<div className={styles.ribbonTeams}>
-				{povTeamFirst(vod).map((team, i) => (
-					<React.Fragment key={team.id}>
-						{i > 0 ? <span className={styles.ribbonVersus}>vs</span> : null}
-						<span className={styles.ribbonTeam}>
-							<Avatar
-								url={montageImageUrl(team.logo)}
-								identiconInput={team.name}
-								size="xs"
-								loading="eager"
-							/>
-							<span className={styles.ribbonTeamName}>{team.name}</span>
-						</span>
-					</React.Fragment>
-				))}
+			<div class={styles.ribbonTeams}>
+				<For each={povTeamFirst(props.vod)}>
+					{(team, i) => (
+						<>
+							{i() > 0 ? <span class={styles.ribbonVersus}>vs</span> : null}
+							<span class={styles.ribbonTeam}>
+								<Avatar
+									url={montageImageUrl(team.logo)}
+									identiconInput={team.name}
+									size="xs"
+									loading="eager"
+								/>
+								<span class={styles.ribbonTeamName}>{team.name}</span>
+							</span>
+						</>
+					)}
+				</For>
 			</div>
-			<div className={styles.ribbonPov}>
-				<div className={styles.ribbonPovText}>
-					<div className={styles.ribbonLabel}>{vod.pov ? "POV" : "Cast"}</div>
-					<div className={styles.ribbonPovName}>
-						{vod.pov?.name ?? playerName ?? `twitch.tv/${vod.account}`}
+			<div class={styles.ribbonPov}>
+				<div class={styles.ribbonPovText}>
+					<div class={styles.ribbonLabel}>{props.vod.pov ? "POV" : "Cast"}</div>
+					<div class={styles.ribbonPovName}>
+						{props.vod.pov?.name ??
+							props.playerName ??
+							`twitch.tv/${props.vod.account}`}
 					</div>
 				</div>
-				{vod.pov ? (
-					<Avatar
-						url={montageImageUrl(vod.pov.avatar)}
-						identiconInput={vod.pov.name}
-						size="sm"
-						loading="eager"
-					/>
-				) : null}
-				{weaponId === null ? null : (
-					<div className={styles.ribbonWeapon}>
-						<WeaponImage weaponSplId={weaponId} variant="badge" size={54} />
+				<Show when={props.vod.pov}>
+					{(pov) => (
+						<Avatar
+							url={montageImageUrl(pov().avatar)}
+							identiconInput={pov().name}
+							size="sm"
+							loading="eager"
+						/>
+					)}
+				</Show>
+				{props.weaponId === null ? null : (
+					<div class={styles.ribbonWeapon}>
+						<WeaponImage
+							weaponSplId={props.weaponId}
+							variant="badge"
+							size={54}
+						/>
 					</div>
 				)}
 			</div>
@@ -583,18 +641,18 @@ function povTeamFirst(vod: MontageManifestVod) {
 	);
 }
 
-function Header({ manifest }: { manifest: MontageManifest }) {
+function Header(props: { manifest: MontageManifest }) {
 	return (
 		<TournamentGraphicHeader
-			tournamentName={manifest.name}
-			startTime={new Date(manifest.startsAt)}
-			logoUrl={montageImageUrl(manifest.logo)}
-			tier={manifest.tier ?? undefined}
+			tournamentName={props.manifest.name}
+			startTime={new Date(props.manifest.startsAt)}
+			logoUrl={montageImageUrl(props.manifest.logo)}
+			tier={props.manifest.tier ?? undefined}
 			organization={
-				manifest.organization
+				props.manifest.organization
 					? {
-							name: manifest.organization.name,
-							avatarUrl: montageImageUrl(manifest.organization.logo),
+							name: props.manifest.organization.name,
+							avatarUrl: montageImageUrl(props.manifest.organization.logo),
 						}
 					: undefined
 			}
@@ -603,23 +661,17 @@ function Header({ manifest }: { manifest: MontageManifest }) {
 }
 
 /** A 1920×1080 frame at `scale`, the graphic centered above the band the renderer draws its wave in. */
-function Frame({
-	scale,
-	children,
-}: {
-	scale: number;
-	children: React.ReactNode;
-}) {
+function Frame(props: { scale: number; children: JSX.Element }) {
 	return (
 		<div
-			className={styles.frame}
+			class={styles.frame}
 			style={{
-				width: 1920 / scale,
-				height: 1080 / scale,
-				paddingBottom: (1080 / scale) * FRAME_WAVE_CLEARANCE,
+				width: `${1920 / props.scale}px`,
+				height: `${1080 / props.scale}px`,
+				"padding-bottom": `${(1080 / props.scale) * FRAME_WAVE_CLEARANCE}px`,
 			}}
 		>
-			{children}
+			{props.children}
 		</div>
 	);
 }
@@ -658,13 +710,13 @@ function revealItemStyle(
 	style: RevealStyle,
 	order: number,
 	scale: number,
-): React.CSSProperties {
+): JSX.CSSProperties {
 	const timing = REVEAL_TIMINGS[style];
 	return {
 		"--reveal-delay": `${timing.start + order * timing.spread}s`,
 		"--reveal-duration": `${timing.item}s`,
 		"--reveal-rise": `${REVEAL_RISE_PX / scale}px`,
-	} as React.CSSProperties;
+	};
 }
 
 /** Where the graphic's revealed items are, in fractions of its size, in DOM order. */

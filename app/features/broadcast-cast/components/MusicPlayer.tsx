@@ -1,4 +1,10 @@
-import * as React from "react";
+import {
+	createEffect,
+	createMemo,
+	onSettled,
+	Show,
+	useContext,
+} from "solid-js";
 import { BroadcastClipsContext } from "~/features/broadcast/broadcast-clips-context";
 import type { BroadcastView } from "~/features/broadcast/broadcast-types";
 import * as MusicPlayback from "~/features/broadcast/core/MusicPlayback";
@@ -22,48 +28,28 @@ const MAX_DRIFT_MS = 2_000;
  * showing the now playing line is on air: faded out as a Take goes to another scene or the music is paused, faded in
  * as it comes back. Fades between its two volumes as the casters are muted and unmuted. The previews and the designer play nothing.
  */
-export function MusicPlayer({
-	state,
-	view,
-}: {
+export function MusicPlayer(props: {
 	state: CastBroadcastState;
 	view: BroadcastView;
 }) {
-	const { isMuted } = React.useContext(BroadcastClipsContext);
+	const clips = useContext(BroadcastClipsContext);
 
-	if (isMuted) return null;
-
-	return <MusicAudio state={state} view={view} />;
+	return (
+		<Show when={!clips.isMuted}>
+			<MusicAudio state={props.state} view={props.view} />
+		</Show>
+	);
 }
 
-function MusicAudio({
-	state,
-	view,
-}: {
-	state: CastBroadcastState;
-	view: BroadcastView;
-}) {
-	const { files, clockOffsetMs } = React.useContext(BroadcastClipsContext);
-	const audioRef = React.useRef<HTMLAudioElement>(null);
-	const current = {
-		music: state.music,
-		urls: files.music,
-		clockOffsetMs,
-		isOnMusicScene: BROADCAST_MUSIC_SCENES.includes(state[view].scene),
-		areCastersHeard:
-			!state.settings.areCastersMuted &&
-			castersOnFeed(state.casters).length > 0,
-	};
-	const latest = React.useRef(current);
-	React.useLayoutEffect(() => {
-		latest.current = current;
-	});
-	useKeptMusicOnly(state.music?.tracks.map((track) => track.id) ?? null);
+function MusicAudio(props: { state: CastBroadcastState; view: BroadcastView }) {
+	const clips = useContext(BroadcastClipsContext);
+	let audio!: HTMLAudioElement;
 
-	React.useEffect(() => {
-		const audio = audioRef.current;
-		if (!audio) return;
+	useKeptMusicOnly(
+		() => props.state.music?.tracks.map((track) => track.id) ?? null,
+	);
 
+	onSettled(() => {
 		let gain = 0;
 		/** Where between `volume` (0) and `volumeUnderCasters` (1) the music is. */
 		let castersMix = 0;
@@ -71,18 +57,21 @@ function MusicAudio({
 		const fadeStep = TICK_MS / BROADCAST_MUSIC_FADE_MS;
 
 		const tick = () => {
-			const { music, urls, isOnMusicScene, areCastersHeard } = latest.current;
+			const music = props.state.music;
 			const playing = MusicPlayback.current(
 				music,
-				Date.now() + latest.current.clockOffsetMs,
+				Date.now() + clips.clockOffsetMs,
 			);
-			const url = playing ? urls.get(playing.track.id) : undefined;
+			const url = playing ? clips.files.music.get(playing.track.id) : undefined;
 			if (!music || !playing || !url) {
 				gain = 0;
 				audio.pause();
 				return;
 			}
 
+			const areCastersHeard =
+				!props.state.settings.areCastersMuted &&
+				castersOnFeed(props.state.casters).length > 0;
 			if (gain === 0) {
 				castersMix = areCastersHeard ? 1 : 0;
 			} else {
@@ -91,7 +80,9 @@ function MusicAudio({
 					: Math.max(0, castersMix - fadeStep);
 			}
 
-			const isHeard = !playing.isPaused && isOnMusicScene;
+			const isHeard =
+				!playing.isPaused &&
+				BROADCAST_MUSIC_SCENES.includes(props.state[props.view].scene);
 			gain = isHeard
 				? Math.min(1, gain + fadeStep)
 				: Math.max(0, gain - fadeStep);
@@ -133,21 +124,21 @@ function MusicAudio({
 			clearInterval(interval);
 			audio.pause();
 		};
-	}, []);
+	});
 
 	// biome-ignore lint/a11y/useMediaCaption: background music, nothing is said
-	return <audio ref={audioRef} preload="auto" />;
+	return <audio ref={audio} preload="auto" />;
 }
 
 /** Drops the music kept over page loads of tracks no longer in the playlist, while one plays. */
-function useKeptMusicOnly(trackIds: string[] | null) {
-	const key = trackIds?.join(",") ?? null;
+function useKeptMusicOnly(trackIds: () => string[] | null) {
+	const key = createMemo(() => trackIds()?.join(",") ?? null);
 
-	React.useEffect(() => {
-		if (!key) return;
+	createEffect(key, (currentKey) => {
+		if (!currentKey) return;
 
-		keepOnly(new Set(key.split(","))).catch((error) =>
+		keepOnly(new Set(currentKey.split(","))).catch((error) =>
 			logger.error("Dropping music no longer played failed", error),
 		);
-	}, [key]);
+	});
 }

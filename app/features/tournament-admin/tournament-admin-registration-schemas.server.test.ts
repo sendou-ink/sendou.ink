@@ -38,7 +38,7 @@ const memberIssues = async ({
 	const result = await v.safeParseAsync(
 		adminRegistrationFormSchemaServer({ tournament }),
 		{
-			_action: "UPSERT_REGISTRATION",
+			tournamentId,
 			tournamentTeamId,
 			linkedTeam: false,
 			pickUpName: "Team Olive",

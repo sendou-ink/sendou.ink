@@ -2,7 +2,6 @@ import type { Page } from "@playwright/test";
 import { tournamentAdminPage } from "~/utils/urls";
 import { navigate } from "../../helpers/playwright";
 
-/** `/to/:id/admin/audit` */
 export class TournamentAdminAuditPage {
 	private readonly page: Page;
 

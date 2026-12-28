@@ -79,7 +79,6 @@ export class BroadcastProgramPage {
 		};
 	}
 
-	/** Opens the OBS URL of the program key. */
 	async goto(programKey: string) {
 		await trackStreams(this.page);
 		await navigate({ page: this.page, url: broadcastProgramPage(programKey) });
@@ -90,7 +89,6 @@ export class BroadcastProgramPage {
 		return cutStreams(this.page, isProgramStream);
 	}
 
-	/** The scene drawn on the canvas. */
 	scene(scene: CastScene) {
 		return this.locators.canvas.locator(`[data-scene="${scene}"]`);
 	}

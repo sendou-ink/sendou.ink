@@ -12,7 +12,7 @@ const RELOAD_RETRY_MAX_MS = 60_000;
  * ES5, so it also runs in the old browsers it checks for:
  * - a browser older than the overlay needs (OBS 30 and older) gets the "update OBS" card instead of a frozen scene
  * - a page not up within {@link WATCHDOG_MS} (a script, stylesheet or translation that failed to load, a failed
- *   loader) loads again, but only once its URL answers 200 with the app's page: until then it stays as it is, retrying
+ *   query) loads again, but only once its URL answers 200 with the app's page: until then it stays as it is, retrying
  *   with backoff, so a gateway's error page never replaces it
  */
 export const onAirGuardScript = `(function () {

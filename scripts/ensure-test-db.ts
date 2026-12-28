@@ -55,7 +55,6 @@ export function ensureMigratedDb(dbPath: string) {
 	}
 }
 
-/** Fingerprint of every migration's name and contents. */
 function migrationContentsHash() {
 	const hash = createHash("sha256");
 	for (const file of fs.readdirSync(MIGRATIONS_DIR).sort()) {

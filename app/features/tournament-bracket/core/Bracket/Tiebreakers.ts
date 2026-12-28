@@ -154,7 +154,6 @@ export function isValidOrder(
 	);
 }
 
-/** Compares two teams' stats by each tiebreaker in order, the first one that separates them decides. */
 export function compare(
 	tiebreakers: Tiebreaker[],
 	a: TiebreakerStats,

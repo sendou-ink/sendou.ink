@@ -11,12 +11,14 @@ Popovers, menus, selects, and dialogs are native top layer elements, meaning the
 
 ```tsx
 useFloatingLayer({
-	isOpen,
-	floatingRef: popoverRef,
-	getAnchor: () => triggerRef.current,
-	placement: "bottom start",
+	isOpen: open,
+	floating: () => popover,
+	getAnchor: () => triggerContainer?.firstElementChild ?? null,
+	placement: () => props.placement,
 });
 ```
+
+`isOpen` and `placement` are accessors, `floating` and `getAnchor` return the elements (refs assigned to plain `let`s).
 
 Placements are `"top"`, `"bottom"`, `"right"`, `"bottom start"` and `"bottom end"`. The side is only a preference. When the content does not fit on one side and the opposite side has more room, the popover flips.
 
@@ -54,7 +56,7 @@ The settings for the hook are global CSS properties in `vars.css`:
 - **The visible viewport is the boundary**, not the entire viewport, so it respects the mobile keyboard as well as the top nav and mobile nav.
 - **Positioning modes.** `position: absolute` in most cases, `position: fixed` if the anchor is inside or is itself a fixed or sticky element.
 - **Hidden when detached.** The popover is hidden when the anchor leaves the viewport, this includes being covered by the top nav and mobile nav.
-- **Nothing opens before hydration.** A trigger gets its `popovertarget` only once hydrated so the browser can't open the popover with no logic to place it. A click does nothing until the floating layer is loaded.
+- **Nothing opens before hydration.** A trigger gets its `popovertarget` only once hydrated (`usePopoverTriggerPropsOnceHydrated`) so the browser can't open the popover with no logic to place it. A click does nothing until the floating layer is loaded.
 - **The far edge stutters while scrolling.** When scrolling the popover resizing can sometimes look a bit laggy/stuttery. This is acceptable, no possible workaround (all UI libs have this).
 
 The calculations live in `floating-layer.ts` as pure functions.
@@ -74,13 +76,29 @@ The browser hides a closed popover with its own `display: none`, and any `displa
 }
 ```
 
+## Triggers
+
+An overlay (popover, menu, dialog) adds attributes to its trigger element: `popovertarget`, `commandfor`/`command`, `aria-haspopup`, `aria-expanded` and a click handler. The overlay can't edit a child element, so it provides them through `TriggerContext` (`app/components/elements/Trigger.tsx`) around its `trigger`, and the trigger's root element spreads them. `SendouButton` and `LinkButton` do so themselves. Any other element used as a trigger reads them through `WithTriggerProps`:
+
+```tsx
+<SendouPopover
+	trigger={
+		<WithTriggerProps>
+			{(trigger) => <button type="button" {...trigger}>?</button>}
+		</WithTriggerProps>
+	}
+>
+```
+
+The context is reset to `null` inside the trigger and the overlay's content, so a button inside a popover doesn't take its parent's trigger attributes. A trigger that reads none still gets them on the client (not in the server HTML) through the overlay's fallback.
+
 ## Context menu
 
 `SendouContextMenu` opens a menu at a point of the page (a right click, a long press) instead of next to a trigger: the parent renders it to open it and stops on `onClose`. Its anchor is a 1px fixed element at the point. It is a `manual` popover that closes itself on a press outside, Escape, focus leaving and window blur, because the browser's light dismiss would close an `auto` popover opened by a right click when the button is released.
 
 ## Scroll lock
 
-`lockScroll()` keeps the page from scrolling until the release is called. Locks can be nested. `useScrollLock(locked)` wraps it for state-driven logic. `useScrollLockWhileOpen(ref)` follows a native dialog's or popover's open state through its toggle events (this works before hydration). Dialogs, the mobile nav panels and the mobile side nav lock.
+`lockScroll()` keeps the page from scrolling until the release is called. Locks can be nested. `useScrollLock(locked)` wraps it for state-driven logic (`locked` is an accessor). `useScrollLockWhileOpen(() => element)` follows a native dialog's or popover's open state through its toggle events (this works before hydration). Dialogs, the mobile nav panels and the mobile side nav lock.
 
 The lock goes on `body` and not `html`. Because we use `body { overflow-x: hidden }` in the global styles, a hidden `html` would stop the body's overflow from propagating which turns the body into a scroll container, which breaks the sticky header (and other sticky elements). The width that the scrollbar took is added as padding to the body, because of some quirk with Chromium's `scrollbar-gutter`. A fixed element like the toast or the mobile nav bar should use `--scrollbar-width` as right side padding.
 
@@ -95,6 +113,7 @@ On iOS a hidden overflow page still scrolls under a touch drag while the keyboar
 iOS doesn't shrink the page for the keyboard. It moves the visible part down to reveal the focused field instead, using where the field was before the keyboard opened. A full screen fixed panel that makes room for the keyboard itself (the mobile chat panel) therefore gets moved out of view and shows the page behind it. Such a panel:
 
 - keeps covering the whole page while the keyboard is open, and fits only its content to `--visual-viewport-height`, starting at `--visual-viewport-offset-top` (both written by `useVisualViewport`, along with `html[data-keyboard-open]`). The keyboard is translucent and starts a little below the visible part iOS reports, so anything not covered shows through
-- passes `focusWithoutPanning` as its `onTouchEnd`: a tap on a text field that isn't focused yet focuses it with `preventScroll`, so iOS doesn't move the page
+- gets the space of the keyboard back as the text field loses focus: iOS reports the new size only once the keyboard has slid away, and nothing at all if the keyboard is brought back before that, so `useVisualViewport` follows the focus too
+- passes `focusWithoutPanning` as its `onTouchEnd`: a tap on a text field that isn't focused yet focuses it with `focusWithoutScrolling`, so iOS doesn't move the page. An `input` or `textarea` only needs `preventScroll`, but a `contenteditable` (the chat box) is more work: iOS 27 scrolls to it anyway unless it is invisible as it gets the focus, so `focusWithoutScrolling` hides it for a moment and all code focusing one uses it, and iOS focuses it by itself on a tap just beside it, so those taps need a handler too
 - sets `overscroll-behavior: contain` on itself and on every scroll container shown on it, popovers too (they chain to the page, not to the panel): with the keyboard open the page's `overflow: hidden` doesn't hold, so a scroll reaching their end would move the page
 - has no `animation` of its own (the global search on phones): once a dialog has run its opening animation, iOS hands a drag on a scroll container inside it to the page while the keyboard is open, so the list doesn't scroll and the page does

@@ -8,7 +8,6 @@ export const HELPDESK_MESSAGE_MAX_LENGTH = 500;
  */
 const RAW_LENGTH_PER_COUNTED_CHARACTER = 10;
 
-/** Most characters a message may count in a room of the type. */
 export function messageMaxLength(roomType: ChatRoomType) {
 	return roomType === "HELPDESK_POST" || roomType === "HELPDESK_NOTES"
 		? HELPDESK_MESSAGE_MAX_LENGTH

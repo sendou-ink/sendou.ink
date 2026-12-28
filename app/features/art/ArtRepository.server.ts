@@ -24,7 +24,6 @@ import { seededRandom } from "~/utils/random";
 import { toDBBoolean } from "~/utils/sql";
 import type { ListedArt } from "./art-types";
 
-/** Removes the acting user from the users tagged in the art. */
 export function unlinkOwnFromArt(artId: number) {
 	return db
 		.deleteFrom("ArtUserMetadata")
@@ -78,7 +77,6 @@ export async function findShowcaseArtsByTag(
 	return R.uniqueBy(arts, (row) => row.userId).map(mapListedArt);
 }
 
-/** The 100 most recently uploaded art pieces, latest first. */
 export async function findRecentlyUploadedArts(): Promise<ListedArt[]> {
 	const arts = await listedArtsQuery()
 		.orderBy("Art.createdAt", "desc")
@@ -88,12 +86,10 @@ export async function findRecentlyUploadedArts(): Promise<ListedArt[]> {
 	return arts.map(mapListedArt);
 }
 
-/** Every tag any artist has created. */
 export async function findAllTags() {
 	return db.selectFrom("ArtTag").select(["id", "name"]).execute();
 }
 
-/** Deletes the tags no art has anymore, returning how many were deleted. */
 export async function deleteOrphanTags() {
 	const result = await db
 		.deleteFrom("ArtTag")
@@ -103,7 +99,6 @@ export async function deleteOrphanTags() {
 	return Number(result.numDeletedRows);
 }
 
-/** Art by its id, with the ids of the users tagged in it. */
 export async function findById(id: Tables["Art"]["id"]) {
 	const row = await db
 		.selectFrom("Art")

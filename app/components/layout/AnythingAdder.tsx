@@ -1,7 +1,8 @@
 import clsx from "clsx";
-import { Plus } from "lucide-react";
-import { useTranslation } from "react-i18next";
+import { For, Show } from "solid-js";
+import { Plus } from "~/components/icons/lucide";
 import { newArtPage } from "~/features/art/art-urls";
+import type { LoggedInUser } from "~/features/auth/core/user";
 import { useUser } from "~/features/auth/core/user";
 import { useGlobalStatus } from "~/features/global-status/GlobalStatusProvider";
 import { helpdeskNewPage } from "~/features/helpdesk/helpdesk-urls";
@@ -9,6 +10,7 @@ import { lfgNewPostPage } from "~/features/lfg/lfg-urls";
 import { plusSuggestionsNewPage } from "~/features/plus-suggestions/plus-suggestions-urls";
 import { userNewBuildPage } from "~/features/user-page/user-page-urls";
 import { newVodPage } from "~/features/vods/vods-urls";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import {
 	CALENDAR_NEW_PAGE,
 	NEW_TEAM_PAGE,
@@ -31,13 +33,9 @@ import styles from "./AnythingAdder.module.css";
 export function AnythingAdder() {
 	const { t } = useTranslation(["common"]);
 	const user = useUser();
-	const { status: globalStatus } = useGlobalStatus();
+	const globalStatus = useGlobalStatus();
 
-	if (!user) {
-		return null;
-	}
-
-	const items: Array<SendouMenuItemProps> = [
+	const items = (loggedInUser: LoggedInUser): Array<SendouMenuItemProps> => [
 		{
 			id: "tournament",
 			children: t("header.adder.tournament"),
@@ -60,7 +58,7 @@ export function AnythingAdder() {
 			id: "builds",
 			children: t("header.adder.build"),
 			imagePath: navIconUrl("builds"),
-			href: userNewBuildPage(user),
+			href: userNewBuildPage(loggedInUser),
 		},
 		{
 			id: "team",
@@ -125,30 +123,35 @@ export function AnythingAdder() {
 	];
 
 	return (
-		<SendouMenu
-			placement="bottom right"
-			trigger={
-				<SendouButton
-					size="small"
-					icon={<Plus />}
-					className={clsx(
-						styles.button,
-						globalStatus ? styles.withStatus : null,
-					)}
-					aria-label={t("common:actions.addNew")}
-					data-testid="anything-adder-menu-button"
+		<Show when={user()}>
+			{(loggedInUser) => (
+				<SendouMenu
+					placement="bottom right"
+					trigger={
+						<SendouButton
+							size="small"
+							icon={<Plus />}
+							class={clsx(
+								styles.button,
+								globalStatus.status() ? styles.withStatus : null,
+							)}
+							aria-label={t("common:actions.addNew")}
+							data-testid="anything-adder-menu-button"
+						>
+							<span class={styles.label}>{t("common:actions.addNew")}</span>
+						</SendouButton>
+					}
 				>
-					<span className={styles.label}>{t("common:actions.addNew")}</span>
-				</SendouButton>
-			}
-		>
-			{items.map((item) => (
-				<SendouMenuItem
-					key={item.id}
-					data-testid={`menu-item-${item.id}`}
-					{...item}
-				/>
-			))}
-		</SendouMenu>
+					<For each={items(loggedInUser())} keyed={(item) => item.id}>
+						{(item) => (
+							<SendouMenuItem
+								data-testid={`menu-item-${item().id}`}
+								{...item()}
+							/>
+						)}
+					</For>
+				</SendouMenu>
+			)}
+		</Show>
 	);
 }

@@ -57,7 +57,7 @@ type SidebarFriend = {
 	/** Mutual friend rather than a team member shown alongside them. */
 	isFriend: boolean;
 	isPinned: boolean;
-	/** Status when the loader ran, the client orders by the live one once it knows it. */
+	/** Status when the query ran, the client orders by the live one once it knows it. */
 	presence: PresenceStatus;
 };
 
@@ -72,20 +72,22 @@ const MAX_EVENTS_VISIBLE = 5;
 const MAX_STREAMS_VISIBLE = 5;
 const UPCOMING_TOURNAMENT_WINDOW_DAYS = 3;
 
+export const EMPTY_SIDEBAR_DATA = {
+	events: [] as UserEvents.SidebarEvent[],
+	friends: [] as SidebarFriend[],
+	streams: [] as SidebarStream[],
+	savedTournamentIds: [] as number[],
+	incomingFriendRequestIds: [] as number[],
+	scheduleNudge: false,
+	teams: [] as SidebarMembership[],
+	organizations: [] as SidebarMembership[],
+};
+
 export async function resolveSidebarData(user: AuthenticatedUser | undefined) {
 	const userId = user?.id ?? null;
 
 	if (!userId) {
-		return {
-			events: [] as UserEvents.SidebarEvent[],
-			friends: [] as SidebarFriend[],
-			streams: await combinedStreamsCached(),
-			savedTournamentIds: [] as number[],
-			incomingFriendRequestIds: [] as number[],
-			scheduleNudge: false,
-			teams: [] as SidebarMembership[],
-			organizations: [] as SidebarMembership[],
-		};
+		return { ...EMPTY_SIDEBAR_DATA, streams: await combinedStreamsCached() };
 	}
 
 	const ownEvents = await UserEvents.own(userId);

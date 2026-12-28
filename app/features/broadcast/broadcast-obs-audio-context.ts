@@ -1,6 +1,7 @@
-import * as React from "react";
+import { type Accessor, createContext } from "solid-js";
 import type { BroadcastObsAudio } from "./broadcast-types";
 
 /** How the overlay page opened from a user's OBS URL mutes the capture card, `null` everywhere else. */
-export const BroadcastObsAudioContext =
-	React.createContext<BroadcastObsAudio | null>(null);
+export const BroadcastObsAudioContext = createContext<
+	Accessor<BroadcastObsAudio | null>
+>(() => null);

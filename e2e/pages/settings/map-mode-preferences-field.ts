@@ -34,7 +34,6 @@ export class MapModePreferencesField {
 		return this.page.getByTestId(`map-pool-${mode}-${stageId}`);
 	}
 
-	/** The map cards of a mode in the order they are shown. */
 	mapCards(mode: ModeShort) {
 		return this.page.locator(`[data-testid^="map-pool-${mode}-"]`);
 	}

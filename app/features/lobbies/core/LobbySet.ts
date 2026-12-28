@@ -31,7 +31,6 @@ export type SetStatus =
 	| "CONFIRMED"
 	| "FORFEITED";
 
-/** Maps won by each side and how many it takes to win the set. */
 export function score(set: Pick<SetLike, "bestOf" | "games">) {
 	const alpha = set.games.filter((game) => game.winnerSide === "ALPHA").length;
 	const bravo = set.games.filter((game) => game.winnerSide === "BRAVO").length;
@@ -78,7 +77,6 @@ export function currentGameIndex(set: SetLike) {
 	return index === -1 ? null : index;
 }
 
-/** How many maps have been reported. */
 export function reportedCount(set: Pick<SetLike, "games">) {
 	return set.games.filter((game) => game.winnerSide !== null).length;
 }
@@ -106,14 +104,12 @@ export function sideOf(set: Pick<SetLike, "participants">, userId: number) {
 	);
 }
 
-/** User ids of the side's players. */
 export function playersOf(set: Pick<SetLike, "participants">, side: LobbySide) {
 	return set.participants
 		.filter((participant) => participant.side === side)
 		.map((participant) => participant.userId);
 }
 
-/** Whether the user may report the winner of the current map. */
 export function canReport(set: SetLike, userId: number) {
 	return status(set) === "REPORTING" && sideOf(set, userId) !== null;
 }
@@ -154,12 +150,10 @@ export function canConfirm(set: SetLike, userId: number) {
 	return side !== null && side !== reporterSide(set);
 }
 
-/** Whether the user may say the decided result is wrong. */
 export function canDispute(set: SetLike, userId: number) {
 	return status(set) === "AWAITING_CONFIRMATION" && canConfirm(set, userId);
 }
 
-/** The opposing side. */
 export function otherSide(side: LobbySide): LobbySide {
 	return side === "ALPHA" ? "BRAVO" : "ALPHA";
 }

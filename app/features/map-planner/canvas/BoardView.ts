@@ -8,7 +8,7 @@
  * Then, in place, the tokens change to their new state (dead,
  * in special, another weapon…), which the token layer lands on them by {@link BoardView.landing}.
  * A step with nothing to show is left out. A view concern only: the editor and the chrome are on
- * the new tab at once. Plain DOM, no Konva or React.
+ * the new tab at once. Plain DOM, no Konva or Solid.
  */
 import * as R from "remeda";
 import type { PlanDocument, PlanPlayer, Point } from "../core/PlanDocument";
@@ -27,7 +27,6 @@ const TOKEN_STATE_KEYS = [
 	"specialActive",
 ] as const satisfies Array<keyof PlanPlayer>;
 
-/** What subscribers of a view are told on every change of what to draw. */
 interface BoardViewChange {
 	document: PlanDocument;
 	previous: PlanDocument;

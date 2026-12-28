@@ -24,14 +24,12 @@ export type HelpdeskPostFact =
 	| { label: string; type: "OPTION"; labelKey: string }
 	| { label: string; type: "USER"; userId: number };
 
-/** The request form of a category. */
 export function schemaOf<T extends HelpdeskCategory>(
 	category: T,
 ): (typeof HELPDESK_REQUEST_SCHEMAS)[T] {
 	return HELPDESK_REQUEST_SCHEMAS[category];
 }
 
-/** Splits a submitted request form into what is stored in a post's own columns, its category specific fields and its images' data URLs. */
 export function splitRequest(request: NewPost): {
 	category: HelpdeskCategory;
 	message: string | null;

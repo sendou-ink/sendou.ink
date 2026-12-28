@@ -1,58 +1,55 @@
-import clsx from "clsx";
-import * as React from "react";
+import { onSettled } from "solid-js";
 import { usePrefersReducedMotion } from "~/hooks/usePrefersReducedMotion";
 import { useIsAttending } from "../chat-hooks";
 import styles from "./StickerImage.module.css";
 
 /** A sticker drawn within a `size` square, a GIF held on its first frame while the page isn't attended or motion is reduced. */
-export function StickerImage({
-	src,
-	size,
-	alt = "",
-	className,
-	"data-testid": testId,
-}: {
+export function StickerImage(props: {
 	src: string;
 	size: number;
 	alt?: string;
-	className?: string;
+	class?: string;
 	"data-testid"?: string;
 }) {
 	const attending = useIsAttending();
 	const prefersReducedMotion = usePrefersReducedMotion();
-	const canvasRef = React.useRef<HTMLCanvasElement>(null);
+	let canvas: HTMLCanvasElement | undefined;
+	let image: HTMLImageElement | undefined;
 
-	const paused = !attending || prefersReducedMotion;
+	const paused = () => !attending() || prefersReducedMotion();
+	const alt = () => props.alt ?? "";
 
-	const drawFirstFrame = (image: HTMLImageElement) => {
-		const canvas = canvasRef.current;
-		if (!canvas || !image.naturalWidth) return;
+	const drawFirstFrame = (loaded: HTMLImageElement) => {
+		if (!canvas || !loaded.naturalWidth) return;
 
-		canvas.width = image.naturalWidth;
-		canvas.height = image.naturalHeight;
-		canvas.getContext("2d")?.drawImage(image, 0, 0);
+		canvas.width = loaded.naturalWidth;
+		canvas.height = loaded.naturalHeight;
+		canvas.getContext("2d")?.drawImage(loaded, 0, 0);
 	};
+
+	onSettled(() => {
+		if (image?.complete) drawFirstFrame(image);
+	});
 
 	return (
 		<span
-			className={clsx(styles.sticker, className)}
-			style={{ width: size, height: size }}
-			data-paused={paused ? "true" : undefined}
-			data-testid={testId}
+			class={[styles.sticker, props.class]}
+			style={{ width: `${props.size}px`, height: `${props.size}px` }}
+			data-paused={paused() ? "true" : undefined}
+			data-testid={props["data-testid"]}
 		>
 			<img
-				ref={(image) => {
-					if (image?.complete) drawFirstFrame(image);
-				}}
-				src={src}
-				alt={alt}
-				title={alt || undefined}
-				width={size}
-				height={size}
-				className={styles.animated}
+				ref={image}
+				src={props.src}
+				alt={alt()}
+				title={alt() || undefined}
+				width={props.size}
+				height={props.size}
+				class={styles.animated}
 				onLoad={(event) => drawFirstFrame(event.currentTarget)}
 			/>
-			<canvas ref={canvasRef} className={styles.still} aria-hidden />
+			{/* biome-ignore lint/a11y/noAriaHiddenOnFocusable: a canvas is not focusable, the rule misreads Solid's attribute */}
+			<canvas ref={canvas} class={styles.still} aria-hidden="true" />
 		</span>
 	);
 }

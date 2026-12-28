@@ -51,7 +51,6 @@ export function insertMany(placements: XRankPlacementInsertArgs[]) {
 	});
 }
 
-/** Removes every placement of the given month. */
 export function deleteAllByMonthYear(
 	args: Pick<Tables["XRankPlacement"], "month" | "year">,
 ) {
@@ -181,7 +180,6 @@ export async function findPlacementsByUserId(
 	return query.execute();
 }
 
-/** Every month with placements, newest first. */
 export async function findAllMonthYears() {
 	return await db
 		.selectFrom("XRankPlacement")

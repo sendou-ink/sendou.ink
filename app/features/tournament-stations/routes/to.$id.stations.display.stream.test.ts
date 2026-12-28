@@ -1,4 +1,3 @@
-import type { LoaderFunctionArgs } from "react-router";
 import * as R from "remeda";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
@@ -11,7 +10,7 @@ import {
 	createStartedLanTournament,
 } from "../tests/fixtures";
 import { tournamentStationsChannel } from "../tournament-stations-utils";
-import { loader } from "./to.$id.stations.display.stream";
+import { GET } from "./to.$id.stations.display.stream";
 
 const users = UserFactory.pool();
 const openedStreams: Array<() => void> = [];
@@ -99,13 +98,11 @@ async function openStream(tournamentId: number) {
 	const url = `http://app.com/to/${tournamentId}/stations/display/stream`;
 	const request = new Request(url, { signal: controller.signal });
 	const response = (await withNoUser(() =>
-		loader({
+		GET({
 			request,
 			params: { id: String(tournamentId) },
-			context: {} as any,
-			pattern: "",
-			url: new URL(url),
-		} as LoaderFunctionArgs),
+			url: new URL(request.url),
+		}),
 	)) as Response;
 	openedStreams.push(() => controller.abort());
 

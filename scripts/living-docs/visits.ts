@@ -18,7 +18,6 @@ export function readVisits(): Visits {
 	return JSON.parse(fs.readFileSync(file, "utf8"));
 }
 
-/** Repo relative path of the screenshot of a page divider. */
 export function screenshotFile(spec: string, line: number) {
 	return `${SCREENSHOTS_DIR}/${screenshotName(spec, line)}`;
 }
@@ -34,7 +33,6 @@ export function testMatches(written: string[], reported: string[]) {
 	return new RegExp(`^${pattern}$`).test(reported.join(" › "));
 }
 
-/** Pathnames a test visited in the last capture. */
 export function visitsOfTest(
 	visits: Visits,
 	spec: string,

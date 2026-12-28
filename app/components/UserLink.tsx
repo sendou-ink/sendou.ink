@@ -1,6 +1,5 @@
-import clsx from "clsx";
-import type * as React from "react";
-import { Link } from "react-router";
+import type { JSX } from "@solidjs/web";
+import { type ComponentProps, children } from "solid-js";
 import type { Tables } from "~/db/tables";
 import type { CommonUser } from "~/utils/kysely.server";
 import { userPage } from "~/utils/urls";
@@ -16,36 +15,32 @@ type UnlinkedPlayer = { name: string | null } & {
 };
 
 /** Avatar + username link; result players without an account render just their name. */
-export function UserLink({
-	user,
-	size = "xxs",
-	className,
-	to,
-	children,
-}: {
+export function UserLink(props: {
 	user: UserLinkUser | UnlinkedPlayer;
-	size?: React.ComponentProps<typeof Avatar>["size"];
-	className?: string;
-	/** Defaults to the user's page */
+	size?: ComponentProps<typeof Avatar>["size"];
+	class?: string;
 	to?: string;
 	/** Replaces the plain username text (avatar is always rendered) */
-	children?: React.ReactNode;
+	children?: JSX.Element;
 }) {
-	if (user.username === null) {
-		return <>{(user as UnlinkedPlayer).name}</>;
-	}
-
-	const linkedUser = user as UserLinkUser;
+	const content = children(() => props.children);
+	const linkedUser = () => props.user as UserLinkUser;
 
 	return (
-		<Link
-			to={to ?? userPage(linkedUser)}
-			className={clsx(styles.userLink, className)}
-		>
-			<Avatar user={linkedUser} size={size} />
-			{children ?? (
-				<span className={styles.username}>{linkedUser.username}</span>
+		<>
+			{props.user.username === null ? (
+				(props.user as UnlinkedPlayer).name
+			) : (
+				<a
+					href={props.to ?? userPage(linkedUser())}
+					class={[styles.userLink, props.class]}
+				>
+					<Avatar user={linkedUser()} size={props.size ?? "xxs"} />
+					{content() ?? (
+						<span class={styles.username}>{linkedUser().username}</span>
+					)}
+				</a>
 			)}
-		</Link>
+		</>
 	);
 }

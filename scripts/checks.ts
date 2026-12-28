@@ -22,12 +22,6 @@ const WRITING_STEPS: Check[] = [
 	},
 ];
 
-/** Writes only its own gitignored folder, so it runs next to the writing steps in every mode. */
-const ROUTE_TYPES: Check = {
-	name: "route types",
-	command: "react-router typegen",
-};
-
 const UNIT_TESTS: Check = {
 	name: "unit tests",
 	command: "pnpm run test:unit",
@@ -51,6 +45,12 @@ const CHECKS: Check[] = [
 		].join(" && "),
 	},
 ];
+
+/** The whole lint at once: with some rules skipped Biome doesn't report suppressions that have no effect. */
+const FULL_LINT: Check = {
+	name: "biome (full)",
+	command: "pnpm run biome:check",
+};
 
 const BROWSER_TESTS: Check = {
 	name: "browser tests",
@@ -81,7 +81,7 @@ const MODES: Record<
 	push: {
 		steps: [],
 		hasTypecheck: false,
-		checks: [BROWSER_TESTS, DOCS_SITE, FALSY_ZERO_IDS],
+		checks: [FULL_LINT, BROWSER_TESTS, DOCS_SITE, FALSY_ZERO_IDS],
 	},
 	all: {
 		steps: WRITING_STEPS,
@@ -90,6 +90,7 @@ const MODES: Record<
 			// one Vitest run shares its workers between the projects, two would each start a full set
 			{ name: "unit & browser tests", command: "pnpm run test:unit:browser" },
 			...CHECKS,
+			FULL_LINT,
 			DOCS_SITE,
 			FALSY_ZERO_IDS,
 		],
@@ -116,10 +117,7 @@ const running = new Set<ChildProcess>();
 const startedAt = performance.now();
 const { steps, hasTypecheck, checks } = MODES[modeFromArgs()];
 
-const routeTypes = run(ROUTE_TYPES);
-const earlyTypecheck = hasTypecheck
-	? routeTypes.then((result) => (result.ok ? execute(TYPECHECK) : null))
-	: null;
+const earlyTypecheck = hasTypecheck ? execute(TYPECHECK) : null;
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
 	process.on(signal, () => {
@@ -129,7 +127,7 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
 }
 
 const written = await runInOrder(steps);
-const prepared = [await routeTypes, ...written];
+const prepared = written;
 const failedStep = prepared.find((result) => !result.ok);
 if (failedStep) {
 	printFailure(failedStep);
@@ -178,7 +176,6 @@ async function typecheckResult() {
 	return !early.ok && hasFixedFiles ? run(TYPECHECK) : logged(early);
 }
 
-/** Stops at the first one that fails. */
 async function runInOrder(writingSteps: Check[]) {
 	const stepResults: CheckResult[] = [];
 	for (const step of writingSteps) {

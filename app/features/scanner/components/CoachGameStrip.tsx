@@ -5,7 +5,9 @@
  * a zigzag. Each game's bar is colored by its result and fills as the video
  * plays through it; picking a game jumps the video to its start.
  */
+import type { JSX } from "@solidjs/web";
 import clsx from "clsx";
+import { createEffect, createMemo, For, Show } from "solid-js";
 import { ModeImage } from "~/components/Image";
 import { StageBannerBox } from "~/components/StageBannerBox";
 import { shortStageName } from "~/modules/in-game-lists/stage-ids";
@@ -24,48 +26,54 @@ export interface CoachGame {
 	result: "win" | "loss" | null;
 }
 
-export function CoachGameStrip({
-	games,
-	isShown,
-	currentTime,
-	onSelect,
-}: {
+type StripItem =
+	| { type: "GAME"; game: CoachGame }
+	| { type: "CUTOFF"; key: string };
+
+export function CoachGameStrip(props: {
 	games: readonly CoachGame[];
 	isShown: (game: CoachGame) => boolean;
 	/** seconds into the video the player is at */
 	currentTime: number;
 	onSelect: (game: CoachGame) => void;
 }) {
-	const items = stripItems(games, isShown);
-	const shownGames = games.filter(isShown);
-	const totalDuration = shownGames.reduce(
-		(sum, game) => sum + durationOf(game.match),
-		0,
+	const items = createMemo(() => stripItems(props.games, props.isShown));
+	const shownGames = createMemo(() => props.games.filter(props.isShown));
+	const totalDuration = createMemo(() =>
+		shownGames().reduce((sum, game) => sum + durationOf(game.match), 0),
 	);
 
 	return (
-		<nav className={styles.strip} aria-label="Games">
-			{items.map((item) => {
-				if (item.type === "CUTOFF") {
-					return <GameCutoff key={item.key} />;
+		<nav class={styles.strip} aria-label="Games">
+			<For
+				each={items()}
+				keyed={(item) =>
+					item.type === "CUTOFF" ? item.key : `game-${item.game.number}`
 				}
-
-				const { game } = item;
-				const share =
-					totalDuration > 0
-						? durationOf(game.match) / totalDuration
-						: 1 / shownGames.length;
-
-				return (
-					<GameButton
-						key={game.number}
-						game={game}
-						share={share}
-						currentTime={currentTime}
-						onSelect={onSelect}
-					/>
-				);
-			})}
+			>
+				{(item) => {
+					const game = () => {
+						const current = item();
+						return current.type === "GAME" ? current.game : undefined;
+					};
+					return (
+						<Show when={game()} fallback={<GameCutoff />}>
+							{(shownGame) => (
+								<GameButton
+									game={shownGame()}
+									share={shareOf(
+										shownGame(),
+										totalDuration(),
+										shownGames().length,
+									)}
+									currentTime={props.currentTime}
+									onSelect={props.onSelect}
+								/>
+							)}
+						</Show>
+					);
+				}}
+			</For>
 		</nav>
 	);
 }
@@ -78,79 +86,95 @@ export function gameAt<G extends CoachGame>(
 	return games.find((game) => covers(game.match, t));
 }
 
-function GameButton({
-	game,
-	share,
-	currentTime,
-	onSelect,
-}: {
+function shareOf(game: CoachGame, totalDuration: number, shownCount: number) {
+	return totalDuration > 0
+		? durationOf(game.match) / totalDuration
+		: 1 / shownCount;
+}
+
+function GameButton(props: {
 	game: CoachGame;
 	share: number;
 	currentTime: number;
 	onSelect: (game: CoachGame) => void;
 }) {
-	const { match, result } = game;
-	const mode: ModeShort | null = match.mode ?? match.objective?.mode ?? null;
-	const stage = stageLabel(match.stage);
-	const isCurrent = covers(match, currentTime);
+	let button!: HTMLButtonElement;
+	const match = () => props.game.match;
+	const mode = (): ModeShort | null =>
+		match().mode ?? match().objective?.mode ?? null;
+	const stage = () => stageLabel(match().stage);
+	const isCurrent = createMemo(() => covers(match(), props.currentTime));
 
-	const tileClassName = clsx(styles.game, {
-		[styles.current]: isCurrent,
-		[styles.win]: result === "win",
-		[styles.loss]: result === "loss",
+	createEffect(isCurrent, (current) => {
+		if (current) revealInStrip(button);
 	});
-	const tileStyle = {
-		"--share": share,
-		"--duration": durationOf(match),
-		"--progress": progressOf(match, currentTime),
-	};
-	const content = (
+
+	const tileClassName = () =>
+		clsx(styles.game, {
+			[styles.current]: isCurrent(),
+			[styles.win]: props.game.result === "win",
+			[styles.loss]: props.game.result === "loss",
+		});
+	const tileStyle = (): JSX.CSSProperties => ({
+		"--share": props.share,
+		"--duration": durationOf(match()),
+		"--progress": progressOf(match(), props.currentTime),
+	});
+	const content = () => (
 		<>
 			<button
+				ref={button}
 				type="button"
-				className={styles.gameButton}
-				aria-current={isCurrent ? "true" : undefined}
-				ref={isCurrent ? revealInStrip : undefined}
-				disabled={match.startsAt === null}
+				class={styles.gameButton}
+				aria-current={isCurrent() ? "true" : undefined}
+				disabled={match().startsAt === null}
 				title={[
-					`Game ${game.number}`,
-					modeLabel(mode),
-					stage,
-					result === "win" ? "Win" : result === "loss" ? "Loss" : null,
+					`Game ${props.game.number}`,
+					modeLabel(mode()),
+					stage(),
+					props.game.result === "win"
+						? "Win"
+						: props.game.result === "loss"
+							? "Loss"
+							: null,
 				]
 					.filter(Boolean)
 					.join(" · ")}
-				onClick={() => onSelect(game)}
+				onClick={() => props.onSelect(props.game)}
 			>
-				<span className={styles.gameTop}>
-					<span className={styles.gameNumber}>{game.number}</span>
-					{mode ? <ModeImage mode={mode} size={18} /> : null}
+				<span class={styles.gameTop}>
+					<span class={styles.gameNumber}>{props.game.number}</span>
+					{mode() ? <ModeImage mode={mode()!} size={18} /> : null}
 				</span>
-				<span className={styles.stage}>
-					{stage ? shortStageName(stage) : "?"}
+				<span class={styles.stage}>
+					{stage() ? shortStageName(stage()!) : "?"}
 				</span>
 			</button>
-			<span className={styles.progress} />
+			<span class={styles.progress} />
 		</>
 	);
 
-	return match.stage !== null ? (
-		<StageBannerBox
-			stageId={match.stage}
-			className={tileClassName}
-			style={tileStyle}
-		>
-			{content}
-		</StageBannerBox>
-	) : (
-		<div className={tileClassName} style={tileStyle}>
-			{content}
-		</div>
+	return (
+		<>
+			{match().stage !== null ? (
+				<StageBannerBox
+					stageId={match().stage!}
+					class={tileClassName()}
+					style={tileStyle()}
+				>
+					{content()}
+				</StageBannerBox>
+			) : (
+				<div class={tileClassName()} style={tileStyle()}>
+					{content()}
+				</div>
+			)}
+		</>
 	);
 }
 
 /** Scrolls the strip (never the page) to a tile out of its view. */
-function revealInStrip(button: HTMLButtonElement | null) {
+function revealInStrip(button: HTMLButtonElement | undefined) {
 	const strip = button?.closest("nav");
 	if (!button || !strip) return;
 
@@ -167,18 +191,18 @@ function revealInStrip(button: HTMLButtonElement | null) {
 function GameCutoff() {
 	return (
 		<svg
-			className={styles.cutoff}
+			class={styles.cutoff}
 			viewBox="0 0 12 64"
 			preserveAspectRatio="none"
-			aria-hidden
+			aria-hidden="true"
 		>
 			<path
 				d="M6 0 Q 11 4 6 8 T 6 16 T 6 24 T 6 32 T 6 40 T 6 48 T 6 56 T 6 64"
 				fill="none"
 				stroke="currentColor"
-				strokeWidth={2}
-				strokeLinecap="round"
-				vectorEffect="non-scaling-stroke"
+				stroke-width={2}
+				stroke-linecap="round"
+				vector-effect="non-scaling-stroke"
 			/>
 		</svg>
 	);
@@ -189,9 +213,7 @@ function stripItems(
 	games: readonly CoachGame[],
 	isShown: (game: CoachGame) => boolean,
 ) {
-	const items: Array<
-		{ type: "GAME"; game: CoachGame } | { type: "CUTOFF"; key: string }
-	> = [];
+	const items: StripItem[] = [];
 
 	for (const game of games) {
 		if (isShown(game)) {

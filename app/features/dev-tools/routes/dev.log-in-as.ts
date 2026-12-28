@@ -1,15 +1,15 @@
-import { type LoaderFunctionArgs, redirect } from "react-router";
 import {
 	authSessionStorage,
 	IMPERSONATED_SESSION_KEY,
 	SESSION_KEY,
 } from "~/features/auth/core/session.server";
-import { safeReturnTo } from "~/utils/remix.server";
+import type { HandlerArgs } from "~/modules/resource-routes/resource-route-handler.server";
+import { redirect, safeReturnTo } from "~/utils/http";
 import { logInAsSearchParams } from "../dev-tools-search-params";
 import { requireDevTools } from "../dev-tools-utils.server";
 
 // a GET so that the link a scenario run prints can be opened straight from a terminal
-export const loader = async ({ request }: LoaderFunctionArgs) => {
+export const GET = async ({ request }: HandlerArgs) => {
 	requireDevTools(request);
 
 	const { userId, returnTo } = logInAsSearchParams.parse(request);

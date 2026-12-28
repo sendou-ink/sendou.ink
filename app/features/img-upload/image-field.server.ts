@@ -2,7 +2,7 @@ import type { AuthenticatedUser } from "~/features/auth/core/user.server";
 import type { ImageFieldValue } from "~/form/image-field";
 import { databaseTimestampNow } from "~/utils/dates";
 import { shortNanoid } from "~/utils/id";
-import { errorToastIfFalsy } from "~/utils/remix.server";
+import { errorToastIfFalsy } from "~/utils/toasts.server";
 import { smallImageFileName } from "~/utils/urls";
 import * as ImageUpload from "./core/ImageUpload.server";
 import * as ImageRepository from "./ImageRepository.server";

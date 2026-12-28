@@ -1,47 +1,45 @@
-import { Check, Link, RefreshCw } from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
-import { useFetcher } from "react-router";
-import { ActionButton } from "~/components/ActionButton";
+import { createSignal } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouDialog } from "~/components/elements/Dialog";
 import { toastQueue } from "~/components/elements/Toast";
+import { Check, Link, RefreshCw } from "~/components/icons/lucide";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
-import { lobbyActionSchema } from "../lobbies-schemas";
+import { useMutation } from "~/hooks/useMutation";
+import { useTranslation } from "~/modules/i18n/useTranslation";
+import { useSearchParam } from "~/modules/search-params/hooks";
+import * as mutations from "../api/lobby-mutations";
+import { useLobbyView } from "../lobbies-hooks";
+import { lobbySearchParams } from "../lobbies-search-params";
 
-/** The lobby's invite link to copy, for the host in a dialog that also resets it. */
-export function LobbyInviteLink({
-	link,
-	isHost,
-}: {
-	link: string;
-	isHost: boolean;
-}) {
-	if (!isHost) return <CopyInviteLinkButton link={link} />;
-
-	return <HostInviteLinkDialog link={link} />;
+export function LobbyInviteLink(props: { link: string; isHost: boolean }) {
+	return (
+		<>
+			{props.isHost ? (
+				<HostInviteLinkDialog link={props.link} />
+			) : (
+				<CopyInviteLinkButton link={props.link} />
+			)}
+		</>
+	);
 }
 
-function HostInviteLinkDialog({ link }: { link: string }) {
+function HostInviteLinkDialog(props: { link: string }) {
 	const { t } = useTranslation(["lobbies", "common"]);
-	const [isOpen, setIsOpen] = React.useState(false);
-	const resetFetcher = useFetcher();
-	const previousResetStateRef = React.useRef(resetFetcher.state);
-
-	// a rejected reset redirects with an error toast instead, leaving its data unset
-	React.useEffect(() => {
-		if (
-			previousResetStateRef.current !== "idle" &&
-			resetFetcher.state === "idle" &&
-			resetFetcher.data === null
-		) {
+	const [isOpen, setIsOpen] = createSignal(false);
+	const { lobbyRef } = useLobbyView();
+	const [, setShareKey] = useSearchParam(lobbySearchParams, "key");
+	const resetShareKey = useMutation(mutations.resetShareKey, {
+		onResult: (result) => {
 			toastQueue.add(
 				{ message: t("lobbies:shareLink.resetSuccess"), variant: "success" },
 				{ timeout: 5000 },
 			);
-		}
-		previousResetStateRef.current = resetFetcher.state;
-	}, [resetFetcher.state, resetFetcher.data, t]);
+			// a link-only lobby's address carries its share key, the old one no longer opening it
+			if (result.linkOnlyShareKey) {
+				setShareKey(result.linkOnlyShareKey, { replace: true });
+			}
+		},
+	});
 
 	return (
 		<>
@@ -54,28 +52,27 @@ function HostInviteLinkDialog({ link }: { link: string }) {
 			>
 				{t("common:inviteLink")}
 			</SendouButton>
-			{isOpen ? (
+			{isOpen() ? (
 				<SendouDialog
 					heading={t("common:inviteLink")}
 					onClose={() => setIsOpen(false)}
 				>
-					<div className="stack md items-start">
-						<p className="text-lighter text-sm">
+					<div class="stack md items-start">
+						<p class="text-lighter text-sm">
 							{t("lobbies:shareLink.explanation")}
 						</p>
-						<div className="stack horizontal sm">
-							<CopyInviteLinkButton link={link} />
-							<ActionButton
-								schema={lobbyActionSchema}
-								action="RESET_SHARE_KEY"
-								fetcher={resetFetcher}
+						<div class="stack horizontal sm">
+							<CopyInviteLinkButton link={props.link} />
+							<SendouButton
 								variant="outlined"
 								size="small"
 								icon={<RefreshCw />}
+								isPending={resetShareKey.pending()}
+								onClick={() => resetShareKey(lobbyRef())}
 								testId="lobby-reset-share-link-button"
 							>
 								{t("lobbies:shareLink.reset")}
-							</ActionButton>
+							</SendouButton>
 						</div>
 					</div>
 				</SendouDialog>
@@ -84,16 +81,16 @@ function HostInviteLinkDialog({ link }: { link: string }) {
 	);
 }
 
-function CopyInviteLinkButton({ link }: { link: string }) {
+function CopyInviteLinkButton(props: { link: string }) {
 	const { t } = useTranslation(["lobbies"]);
 	const { copyToClipboard, copySuccess } = useCopyToClipboard();
 
 	return (
 		<SendouButton
-			variant={copySuccess ? "outlined-success" : "outlined"}
+			variant={copySuccess() ? "outlined-success" : "outlined"}
 			size="small"
-			icon={copySuccess ? <Check /> : <Link />}
-			onClick={() => copyToClipboard(link)}
+			icon={copySuccess() ? <Check /> : <Link />}
+			onClick={() => copyToClipboard(props.link)}
 			testId="lobby-copy-share-link-button"
 		>
 			{t("lobbies:shareLink.copy")}

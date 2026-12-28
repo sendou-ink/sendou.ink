@@ -1,29 +1,17 @@
-import type { ComponentProps } from "react";
-import { createMemoryRouter, RouterProvider } from "react-router";
 import { describe, expect, test, vi } from "vitest";
-import { render } from "vitest-browser-react";
 import type { CustomPickBanFlow } from "~/db/tables-json";
+import { render } from "~/utils/test-render";
 import { CustomFlowBuilder } from "./CustomFlowBuilder";
 
-const defaultProps: ComponentProps<typeof CustomFlowBuilder> = {
+type CustomFlowBuilderProps = Parameters<typeof CustomFlowBuilder>[0];
+
+const defaultProps: CustomFlowBuilderProps = {
 	value: null,
 	onChange: vi.fn(),
 };
 
-function renderComponent(
-	props: Partial<ComponentProps<typeof CustomFlowBuilder>> = {},
-) {
-	const router = createMemoryRouter(
-		[
-			{
-				path: "/",
-				element: <CustomFlowBuilder {...defaultProps} {...props} />,
-			},
-		],
-		{ initialEntries: ["/"] },
-	);
-
-	return render(<RouterProvider router={router} />);
+function renderComponent(props: Partial<CustomFlowBuilderProps> = {}) {
+	return render(() => <CustomFlowBuilder {...defaultProps} {...props} />);
 }
 
 describe("CustomFlowBuilder", () => {

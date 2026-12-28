@@ -1,11 +1,20 @@
-import clsx from "clsx";
-import { RotateCcw } from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
+import type { JSX } from "@solidjs/web";
 import * as R from "remeda";
+import {
+	createSignal,
+	createUniqueId,
+	For,
+	Match,
+	type Setter,
+	Show,
+	Switch,
+} from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouDialog } from "~/components/elements/Dialog";
 import { FormMessage } from "~/components/FormMessage";
+import { RotateCcw } from "~/components/icons/lucide";
+import { createSeededSignal } from "~/hooks/seeded-signal";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import {
 	BROADCAST_CSS_MAX_LENGTH,
 	BROADCAST_WEAPON_IMAGES,
@@ -17,13 +26,11 @@ import * as ThemeSettings from "../core/ThemeSettings";
 import { Choice } from "./Choice";
 import styles from "./ThemeEditor.module.css";
 
-/** A theme as the designer saves it: the settings set in its form and the custom CSS. */
 export interface Theme {
 	css: string;
 	variables: ThemeSettings.ThemeVariables;
 }
 
-/** A ready-made theme the editor loads in place of what is being edited. */
 export interface ThemePreset extends Theme {
 	key: string;
 	label: string;
@@ -51,15 +58,20 @@ export interface ThemeDraft {
 	variables: ThemeSettings.ThemeVariables;
 }
 
-/** The editor's draft of the theme starting from the saved one, and whether it has changed or can't be saved. */
-export function useThemeDraft(saved: Theme) {
-	const [draft, setDraft] = React.useState(() => draftOf(saved));
-	const isChanged =
-		draft.text !== saved.css ||
-		!R.isDeepEqual(draft.variables, saved.variables);
-	const hasErrors =
-		draft.error !== null ||
-		Object.values(draft.variables).some(
+/**
+ * The editor's draft of the theme starting from the saved one, and whether it has changed or can't be saved. `saved`
+ * is an accessor (the draft starts from its first value), so are `draft`, `isChanged` and `hasErrors`.
+ */
+export function useThemeDraft(saved: () => Theme) {
+	const [draft, setDraft] = createSeededSignal<ThemeDraft>(() =>
+		draftOf(saved()),
+	);
+	const isChanged = () =>
+		draft().text !== saved().css ||
+		!R.isDeepEqual(draft().variables, saved().variables);
+	const hasErrors = () =>
+		draft().error !== null ||
+		Object.values(draft().variables).some(
 			(value) => !ThemeSettings.isValidValue(value),
 		);
 
@@ -71,22 +83,10 @@ export function useThemeDraft(saved: Theme) {
  * inputs, the ones of every scene and the ones of the scene previewed) and under "Advanced" the custom CSS, with the
  * default CSS of the scene previewed to copy from. A preset picked replaces the settings and custom CSS with its own.
  */
-export function ThemeEditor({
-	presets,
-	draft,
-	setDraft,
-	weaponImages,
-	setWeaponImages,
-	everywhereSettings,
-	sceneLabel,
-	sceneSettings,
-	sceneDefaultCss,
-	fonts,
-	isTooLong,
-}: {
+export function ThemeEditor(props: {
 	presets: ThemePreset[];
 	draft: ThemeDraft;
-	setDraft: React.Dispatch<React.SetStateAction<ThemeDraft>>;
+	setDraft: Setter<ThemeDraft>;
 	weaponImages: BroadcastWeaponImages;
 	setWeaponImages: (weaponImages: BroadcastWeaponImages) => void;
 	/** Settings of parts showing over every scene besides the shared ones, e.g. the stinger's. */
@@ -103,41 +103,42 @@ export function ThemeEditor({
 	const { t } = useTranslation(["broadcast", "common", "forms"]);
 	/** The preset picked over a theme of one's own, loaded once confirmed. */
 	const [presetToConfirm, setPresetToConfirm] =
-		React.useState<ThemePreset | null>(null);
-	const [isAdvancedOpen, setIsAdvancedOpen] = React.useState(
-		() => draft.text !== "",
+		createSignal<ThemePreset | null>(null);
+	const [isAdvancedOpen, setIsAdvancedOpen] = createSeededSignal(
+		() => props.draft.text !== "",
 	);
-	const fontListId = React.useId();
+	const fontListId = createUniqueId();
 
-	const presetOptions: ThemePreset[] = [
+	const presetOptions = (): ThemePreset[] => [
 		{
 			key: DEFAULT_PRESET_KEY,
 			label: t("broadcast:design.preset.default"),
 			css: "",
 			variables: {},
 		},
-		...presets,
+		...props.presets,
 	];
 	// custom CSS that doesn't parse is being worked on, whatever its last text that did is
-	const loadedPreset =
-		draft.error || draft.text !== draft.css
+	const loadedPreset = () =>
+		props.draft.error || props.draft.text !== props.draft.css
 			? undefined
-			: presetOptions.find(
+			: presetOptions().find(
 					(preset) =>
-						preset.css === draft.css &&
-						R.isDeepEqual(preset.variables, draft.variables),
+						preset.css === props.draft.css &&
+						R.isDeepEqual(preset.variables, props.draft.variables),
 				);
 
 	const loadPreset = (preset: ThemePreset) => {
-		setDraft(draftOf(preset));
+		props.setDraft(draftOf(preset));
 		setPresetToConfirm(null);
 	};
 
 	const pickPreset = (key: string) => {
-		const preset = presetOptions.find((candidate) => candidate.key === key);
-		if (!preset || preset === loadedPreset) return;
+		const loaded = loadedPreset();
+		const preset = presetOptions().find((candidate) => candidate.key === key);
+		if (!preset || preset.key === loaded?.key) return;
 
-		if (loadedPreset) {
+		if (loaded) {
 			loadPreset(preset);
 		} else {
 			setPresetToConfirm(preset);
@@ -145,7 +146,7 @@ export function ThemeEditor({
 	};
 
 	const setVariable = (name: string, value: string | null) =>
-		setDraft((current) => ({
+		props.setDraft((current) => ({
 			...current,
 			variables:
 				value === null
@@ -154,7 +155,7 @@ export function ThemeEditor({
 		}));
 
 	const editCss = (text: string) =>
-		setDraft((current) => {
+		props.setDraft((current) => {
 			const error = ThemeCss.syntaxError(text);
 
 			return { ...current, text, error, css: error ? current.css : text };
@@ -162,30 +163,30 @@ export function ThemeEditor({
 
 	const fieldOf = (setting: ThemeSettings.ThemeSetting, label: string) => (
 		<SettingField
-			key={setting.name}
 			setting={setting}
 			label={label}
-			value={draft.variables[setting.name]}
+			value={props.draft.variables[setting.name]}
 			onChange={(value) => setVariable(setting.name, value)}
 			fontListId={fontListId}
 		/>
 	);
 
-	const savedCss = [draft.css, ThemeSettings.block(draft.variables)]
-		.filter(Boolean)
-		.join("\n\n");
+	const savedCss = () =>
+		[props.draft.css, ThemeSettings.block(props.draft.variables)]
+			.filter(Boolean)
+			.join("\n\n");
 
 	return (
-		<section className={clsx("stack md-plus", styles.editor)}>
+		<section class={["stack md-plus", styles.editor]}>
 			<Choice
 				label={t("broadcast:design.preset")}
-				value={loadedPreset?.key ?? OWN_PRESET_KEY}
+				value={loadedPreset()?.key ?? OWN_PRESET_KEY}
 				options={[
-					...presetOptions.map((preset) => ({
+					...presetOptions().map((preset) => ({
 						value: preset.key,
 						label: preset.label,
 					})),
-					...(loadedPreset
+					...(loadedPreset()
 						? []
 						: [
 								{
@@ -197,17 +198,17 @@ export function ThemeEditor({
 				onChange={pickPreset}
 			/>
 			<SendouDialog
-				isOpen={presetToConfirm !== null}
+				isOpen={presetToConfirm() !== null}
 				heading={t("broadcast:design.presetConfirm.heading")}
 				onClose={() => setPresetToConfirm(null)}
 			>
-				<div className="stack md">
-					<p className="text-sm text-lighter">
+				<div class="stack md">
+					<p class="text-sm text-lighter">
 						{t("broadcast:design.presetConfirm.description", {
-							preset: presetToConfirm?.label,
+							preset: presetToConfirm()?.label,
 						})}
 					</p>
-					<div className="stack horizontal sm justify-end">
+					<div class="stack horizontal sm justify-end">
 						<SendouButton
 							variant="outlined"
 							onClick={() => setPresetToConfirm(null)}
@@ -217,7 +218,8 @@ export function ThemeEditor({
 						<SendouButton
 							variant="destructive"
 							onClick={() => {
-								if (presetToConfirm) loadPreset(presetToConfirm);
+								const preset = presetToConfirm();
+								if (preset) loadPreset(preset);
 							}}
 							testId="broadcast-design-preset-confirm"
 						>
@@ -228,27 +230,24 @@ export function ThemeEditor({
 			</SendouDialog>
 
 			<datalist id={fontListId}>
-				{fonts.map((font) => (
-					<option key={font} value={font} />
-				))}
+				<For each={props.fonts}>{(font) => <option value={font} />}</For>
 			</datalist>
 
-			<section className="stack md">
-				<h2 className={styles.heading}>
+			<section class="stack md">
+				<h2 class={styles.heading}>
 					{t("broadcast:design.settings.everywhere")}
 				</h2>
 				<Choice
 					label={t("forms:labels.broadcastWeaponImages")}
-					value={weaponImages}
+					value={props.weaponImages}
 					options={BROADCAST_WEAPON_IMAGES.map((option) => ({
 						value: option,
 						label: t(`forms:options.broadcastWeaponImages.${option}`),
 					}))}
-					onChange={setWeaponImages}
+					onChange={(weaponImages) => props.setWeaponImages(weaponImages)}
 				/>
 				{BROADCAST_SHARED_SETTINGS.map(({ group, settings }) => (
 					<SettingsGroup
-						key={group}
 						title={t(`broadcast:design.settings.group.${group}`)}
 						defaultOpen={group === OPEN_SHARED_GROUP}
 					>
@@ -257,99 +256,115 @@ export function ThemeEditor({
 						)}
 					</SettingsGroup>
 				))}
-				{everywhereSettings.map(({ stylesheet, settings }) => (
-					<SettingsGroup key={stylesheet} title={humanize(stylesheet)}>
-						{settings.map((setting) =>
-							fieldOf(setting, labelOf(setting, settings)),
-						)}
-					</SettingsGroup>
-				))}
+				<For
+					each={props.everywhereSettings}
+					keyed={(group) => group.stylesheet}
+				>
+					{(group) => (
+						<SettingsGroup title={humanize(group().stylesheet)}>
+							<For each={group().settings} keyed={(setting) => setting.name}>
+								{(setting) => (
+									<>
+										{fieldOf(setting(), labelOf(setting(), group().settings))}
+									</>
+								)}
+							</For>
+						</SettingsGroup>
+					)}
+				</For>
 			</section>
 
-			<section className="stack md">
-				<h2 className={styles.heading}>
-					{t("broadcast:design.settings.scene", { scene: sceneLabel })}
+			<section class="stack md">
+				<h2 class={styles.heading}>
+					{t("broadcast:design.settings.scene", { scene: props.sceneLabel })}
 				</h2>
-				{sceneSettings.length === 0 ? (
-					<p className="text-sm text-lighter">
+				{props.sceneSettings.length === 0 ? (
+					<p class="text-sm text-lighter">
 						{t("broadcast:design.settings.sceneNone")}
 					</p>
 				) : null}
-				{sceneSettings.map(({ stylesheet, settings }, i) => (
-					<SettingsGroup
-						key={stylesheet}
-						title={humanize(stylesheet)}
-						defaultOpen={i === 0}
-					>
-						{settings.map((setting) =>
-							fieldOf(setting, labelOf(setting, settings)),
-						)}
-					</SettingsGroup>
-				))}
+				<For each={props.sceneSettings} keyed={(group) => group.stylesheet}>
+					{(group, i) => (
+						<SettingsGroup
+							title={humanize(group().stylesheet)}
+							defaultOpen={i() === 0}
+						>
+							<For each={group().settings} keyed={(setting) => setting.name}>
+								{(setting) => (
+									<>
+										{fieldOf(setting(), labelOf(setting(), group().settings))}
+									</>
+								)}
+							</For>
+						</SettingsGroup>
+					)}
+				</For>
 			</section>
 
 			<details
-				className={styles.advanced}
-				open={isAdvancedOpen}
+				class={styles.advanced}
+				open={isAdvancedOpen()}
 				onToggle={(event) => setIsAdvancedOpen(event.currentTarget.open)}
 			>
-				<summary className={styles.heading}>
+				<summary class={styles.heading}>
 					{t("broadcast:design.advanced")}
 				</summary>
-				<div className="stack md mt-3">
+				<div class="stack md mt-3">
 					<FormMessage type="info" spaced={false}>
 						{t("broadcast:design.customHint")}
 					</FormMessage>
-					<div className="stack xs">
+					<div class="stack xs">
 						<textarea
-							className={styles.code}
-							value={draft.text}
-							onChange={(event) => editCss(event.currentTarget.value)}
+							class={styles.code}
+							value={props.draft.text}
+							onInput={(event) => editCss(event.currentTarget.value)}
 							onKeyDown={insertTabOnTab}
-							spellCheck={false}
-							autoCapitalize="off"
-							autoComplete="off"
+							spellcheck="false"
+							autocapitalize="off"
+							autocomplete="off"
 							aria-label={t("broadcast:design.custom")}
 							data-testid="broadcast-design-editor"
 						/>
-						{draft.error ? (
-							<p className="text-xs text-error" role="alert">
-								{t("broadcast:design.syntaxError", {
-									line: draft.error.line,
-									reason: draft.error.reason,
-								})}
-							</p>
-						) : null}
+						<Show when={props.draft.error}>
+							{(error) => (
+								<p class="text-xs text-error" role="alert">
+									{t("broadcast:design.syntaxError", {
+										line: error().line,
+										reason: error().reason,
+									})}
+								</p>
+							)}
+						</Show>
 					</div>
-					<details className={styles.result}>
-						<summary className="text-sm font-semi-bold">
-							{t("broadcast:design.defaultCss", { scene: sceneLabel })}
+					<details class={styles.result}>
+						<summary class="text-sm font-semi-bold">
+							{t("broadcast:design.defaultCss", { scene: props.sceneLabel })}
 						</summary>
 						<textarea
-							className={clsx(styles.code, styles.readOnly)}
-							value={sceneDefaultCss}
-							readOnly
-							spellCheck={false}
+							class={[styles.code, styles.readOnly]}
+							value={props.sceneDefaultCss}
+							readonly
+							spellcheck="false"
 							aria-label={t("broadcast:design.defaultCss", {
-								scene: sceneLabel,
+								scene: props.sceneLabel,
 							})}
 						/>
 					</details>
-					<details className={styles.result}>
-						<summary className="text-sm font-semi-bold">
+					<details class={styles.result}>
+						<summary class="text-sm font-semi-bold">
 							{t("broadcast:design.result", {
-								length: draft.css.length,
+								length: props.draft.css.length,
 								max: BROADCAST_CSS_MAX_LENGTH,
 							})}
 						</summary>
-						<pre className={styles.code}>
-							{savedCss || t("broadcast:design.noChanges")}
+						<pre class={styles.code}>
+							{savedCss() || t("broadcast:design.noChanges")}
 						</pre>
 					</details>
 				</div>
 			</details>
-			{isTooLong ? (
-				<p className="text-xs text-error" role="alert">
+			{props.isTooLong ? (
+				<p class="text-xs text-error" role="alert">
 					{t("broadcast:design.tooLong", { max: BROADCAST_CSS_MAX_LENGTH })}
 				</p>
 			) : null}
@@ -357,25 +372,23 @@ export function ThemeEditor({
 	);
 }
 
-function SettingsGroup({
-	title,
-	defaultOpen = false,
-	children,
-}: {
+function SettingsGroup(props: {
 	title: string;
 	defaultOpen?: boolean;
-	children: React.ReactNode;
+	children: JSX.Element;
 }) {
-	const [isOpen, setIsOpen] = React.useState(defaultOpen);
+	const [isOpen, setIsOpen] = createSeededSignal(
+		() => props.defaultOpen ?? false,
+	);
 
 	return (
 		<details
-			className={styles.group}
-			open={isOpen}
+			class={styles.group}
+			open={isOpen()}
 			onToggle={(event) => setIsOpen(event.currentTarget.open)}
 		>
-			<summary className="text-sm font-semi-bold">{title}</summary>
-			<div className={styles.fields}>{children}</div>
+			<summary class="text-sm font-semi-bold">{props.title}</summary>
+			<div class={styles.fields}>{props.children}</div>
 		</details>
 	);
 }
@@ -384,13 +397,7 @@ function SettingsGroup({
  * A setting's input, empty while it isn't set (showing its default) and with a button resetting it. A value the
  * input can't show as its kind (a color picker can't show a gradient, say) is shown as text.
  */
-function SettingField({
-	setting,
-	label,
-	value,
-	onChange,
-	fontListId,
-}: {
+function SettingField(props: {
 	setting: ThemeSettings.ThemeSetting;
 	label: string;
 	value: string | undefined;
@@ -398,138 +405,144 @@ function SettingField({
 	fontListId: string;
 }) {
 	const { t } = useTranslation(["broadcast"]);
-	const id = React.useId();
-	const isInvalid = value !== undefined && !ThemeSettings.isValidValue(value);
-	const shown = value ?? setting.defaultValue;
-
-	const onText = (text: string) => onChange(text.trim() ? text : null);
-
-	const input = () => {
-		const textInput = (
-			<input
-				id={id}
-				className="in-container"
-				value={value ?? ""}
-				placeholder={setting.defaultValue}
-				onChange={(event) => onText(event.currentTarget.value)}
-				list={setting.kind === "font" ? fontListId : undefined}
-				spellCheck={false}
-				aria-invalid={isInvalid || undefined}
-			/>
-		);
-
-		switch (setting.kind) {
-			case "color": {
-				return (
-					<>
-						<span
-							className={styles.swatch}
-							style={{ background: isInvalid ? undefined : shown }}
-						>
-							<input
-								type="color"
-								value={hexOf(shown) ?? "#000000"}
-								onChange={(event) => onChange(event.currentTarget.value)}
-								aria-label={t("broadcast:design.settings.pickColor", {
-									name: label,
-								})}
-								tabIndex={-1}
-							/>
-						</span>
-						{textInput}
-					</>
-				);
-			}
-			case "number": {
-				const number =
-					value === undefined
-						? null
-						: ThemeSettings.numberOf(value, setting.unit);
-				if (value !== undefined && number === null) return textInput;
-
-				return (
-					<>
-						<input
-							id={id}
-							className="in-container"
-							type="number"
-							value={number ?? ""}
-							placeholder={String(
-								ThemeSettings.numberOf(setting.defaultValue, setting.unit) ??
-									setting.defaultValue,
-							)}
-							step={stepOf(setting)}
-							onChange={(event) => {
-								const typed = event.currentTarget.value;
-								onChange(
-									typed === ""
-										? null
-										: ThemeSettings.numberValue(Number(typed), setting.unit),
-								);
-							}}
-						/>
-						{setting.unit ? (
-							<span className={styles.unit}>{setting.unit}</span>
-						) : null}
-					</>
-				);
-			}
-			case "image": {
-				const url = value === undefined ? "" : ThemeSettings.imageUrlOf(value);
-				if (url === null) return textInput;
-
-				return (
-					<input
-						id={id}
-						className="in-container"
-						type="url"
-						value={url}
-						placeholder={t("broadcast:design.settings.imageUrl")}
-						onChange={(event) => {
-							const typed = event.currentTarget.value.trim();
-							onChange(typed ? ThemeSettings.imageValue(typed) : null);
-						}}
-					/>
-				);
-			}
+	const id = createUniqueId();
+	const isInvalid = () =>
+		props.value !== undefined && !ThemeSettings.isValidValue(props.value);
+	const shown = () => props.value ?? props.setting.defaultValue;
+	const number = () =>
+		props.value === undefined
+			? null
+			: ThemeSettings.numberOf(props.value, props.setting.unit);
+	const imageUrl = () =>
+		props.value === undefined ? "" : ThemeSettings.imageUrlOf(props.value);
+	/** The input the setting shows its value in: text when its kind's can't show it. */
+	const inputKind = () => {
+		switch (props.setting.kind) {
+			case "color":
+				return "color";
+			case "number":
+				return props.value !== undefined && number() === null
+					? "text"
+					: "number";
+			case "image":
+				return imageUrl() === null ? "text" : "image";
 			default:
-				return textInput;
+				return "text";
 		}
 	};
 
+	const onText = (text: string) => props.onChange(text.trim() ? text : null);
+
+	const textInput = () => (
+		<input
+			id={id}
+			class="in-container"
+			value={props.value ?? ""}
+			placeholder={props.setting.defaultValue}
+			onInput={(event) => onText(event.currentTarget.value)}
+			list={props.setting.kind === "font" ? props.fontListId : undefined}
+			spellcheck="false"
+			aria-invalid={isInvalid() ? "true" : undefined}
+		/>
+	);
+
 	return (
 		<div
-			className={styles.field}
-			data-testid={`broadcast-setting-${setting.name}`}
+			class={styles.field}
+			data-testid={`broadcast-setting-${props.setting.name}`}
 		>
-			<label htmlFor={id} className={styles.label} title={setting.name}>
-				{label}
-				{setting.hint ? (
-					<span className="text-xxs text-lighter">{setting.hint}</span>
+			<label for={id} class={styles.label} title={props.setting.name}>
+				{props.label}
+				{props.setting.hint ? (
+					<span class="text-xxs text-lighter">{props.setting.hint}</span>
 				) : null}
 			</label>
-			<div className={styles.control}>
+			<div class={styles.control}>
 				<div
-					className={clsx("input-container", styles.input, {
-						[styles.invalid]: isInvalid,
-					})}
+					class={[
+						"input-container",
+						styles.input,
+						{ [styles.invalid]: isInvalid() },
+					]}
 				>
-					{input()}
+					<Switch fallback={textInput()}>
+						<Match when={inputKind() === "color"}>
+							<span
+								class={styles.swatch}
+								style={isInvalid() ? undefined : { background: shown() }}
+							>
+								<input
+									type="color"
+									value={hexOf(shown()) ?? "#000000"}
+									onInput={(event) => props.onChange(event.currentTarget.value)}
+									aria-label={t("broadcast:design.settings.pickColor", {
+										name: props.label,
+									})}
+									tabindex={-1}
+								/>
+							</span>
+							{textInput()}
+						</Match>
+						<Match when={inputKind() === "number"}>
+							<input
+								id={id}
+								class="in-container"
+								type="number"
+								value={number() ?? ""}
+								placeholder={String(
+									ThemeSettings.numberOf(
+										props.setting.defaultValue,
+										props.setting.unit,
+									) ?? props.setting.defaultValue,
+								)}
+								step={stepOf(props.setting)}
+								onInput={(event) => {
+									const typed = event.currentTarget.value;
+									props.onChange(
+										typed === ""
+											? null
+											: ThemeSettings.numberValue(
+													Number(typed),
+													props.setting.unit,
+												),
+									);
+								}}
+							/>
+							{props.setting.unit ? (
+								<span class={styles.unit}>{props.setting.unit}</span>
+							) : null}
+						</Match>
+						<Match when={inputKind() === "image"}>
+							<input
+								id={id}
+								class="in-container"
+								type="url"
+								value={imageUrl() ?? ""}
+								placeholder={t("broadcast:design.settings.imageUrl")}
+								onInput={(event) => {
+									const typed = event.currentTarget.value.trim();
+									props.onChange(
+										typed ? ThemeSettings.imageValue(typed) : null,
+									);
+								}}
+							/>
+						</Match>
+					</Switch>
 				</div>
 				<SendouButton
 					size="small"
 					variant="minimal"
 					shape="square"
 					icon={<RotateCcw />}
-					className={clsx({ [styles.unset]: value === undefined })}
-					onClick={() => onChange(null)}
+					class={props.value === undefined ? styles.unset : undefined}
+					onClick={() => props.onChange(null)}
 					aria-label={t("broadcast:design.settings.reset", {
-						name: label,
-						value: setting.defaultValue,
+						name: props.label,
+						value: props.setting.defaultValue,
 					})}
 					title={t("broadcast:design.settings.reset", {
-						name: label,
-						value: setting.defaultValue,
+						name: props.label,
+						value: props.setting.defaultValue,
 					})}
 				/>
 			</div>
@@ -538,7 +551,7 @@ function SettingField({
 }
 
 /** Tab indents instead of moving focus, `insertText` keeping it undoable. */
-function insertTabOnTab(event: React.KeyboardEvent<HTMLTextAreaElement>) {
+function insertTabOnTab(event: KeyboardEvent) {
 	if (
 		event.key !== "Tab" ||
 		event.shiftKey ||

@@ -38,7 +38,6 @@ export function queryToUserIdentifier(
 // snowflake logic from https://github.dev/vegeta897/snow-stamp/blob/main/src/util.js
 const DISCORD_EPOCH = 1420070400000;
 
-/** Converts a Discord snowflake ID into the Date it was created at */
 export function convertSnowflakeToDate(snowflake: string) {
 	// https://discord.com/developers/docs/reference#snowflakes
 	const milliseconds = BigInt(snowflake) >> 22n;

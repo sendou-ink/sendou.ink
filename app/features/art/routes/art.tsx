@@ -1,9 +1,5 @@
-import clsx from "clsx";
-import { X } from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
-import type { MetaFunction } from "react-router";
-import { useFetcher, useLoaderData } from "react-router";
+import { defineFileRoute } from "@solidjs/router/fs";
+import { createMemo, createSignal, createUniqueId, For } from "solid-js";
 import { EmptyState } from "~/components/EmptyState";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouSwitch } from "~/components/elements/Switch";
@@ -13,27 +9,32 @@ import {
 	SendouTabPanel,
 	SendouTabs,
 } from "~/components/elements/Tabs";
+import { X } from "~/components/icons/lucide";
 import { Label } from "~/components/Label";
 import { Main } from "~/components/Main";
-import { artPage, artTagsPage } from "~/features/art/art-urls";
+import { artPage } from "~/features/art/art-urls";
+import { useMetaTags } from "~/hooks/useMetaTags";
 import { useSearchParamPagination } from "~/hooks/useSearchParamPagination";
-import { useSearchParamsTyped } from "~/modules/search-params/hooks";
-import type { SendouRouteHandle } from "~/utils/remix.server";
-import { navIconUrl } from "~/utils/urls";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import {
-	metaTags,
-	ogPageImage,
-	type SerializeFrom,
-} from "../../../utils/remix";
+	useLocationSearchParams,
+	useSearchParamsTyped,
+} from "~/modules/search-params/hooks";
+import { logger } from "~/utils/logger";
+import type { SendouRouteHandle } from "~/utils/route-handle";
+import { navIconUrl } from "~/utils/urls";
+import { ogPageImage } from "../../../utils/meta-tags";
+import * as queries from "../api/art-queries";
 import { ART_TABS, artSearchParams } from "../art-search-params";
 import { ArtGridPage } from "../components/ArtGrid";
 import { TagSelect } from "../components/TagSelect";
-import { loader } from "../loaders/art.server";
-import type { ArtTagsLoaderData } from "./art.tags";
 
-export { loader };
-
-export const shouldRevalidate = artSearchParams.shouldRevalidate;
+export const route = defineFileRoute("/art", {
+	preload: ({ location }) =>
+		void queries.artListing(
+			artSearchParams.parse(new URLSearchParams(location.search)),
+		),
+});
 
 export const handle: SendouRouteHandle = {
 	i18n: ["art"],
@@ -44,85 +45,88 @@ export const handle: SendouRouteHandle = {
 	}),
 };
 
-export const meta: MetaFunction = (args) => {
-	const data = args.loaderData as SerializeFrom<typeof loader> | null;
+export default function ArtPage() {
+	const { t } = useTranslation(["art", "common", "forms"]);
+	const searchParams = useLocationSearchParams(artSearchParams);
+	const data = createMemo(() => queries.artListing(searchParams()));
+	const [params, setParams] = useSearchParamsTyped(artSearchParams);
+	const switchId = createUniqueId();
+	const { tags, loadTags } = useArtTags();
+	const pagination = useSearchParamPagination({
+		definition: artSearchParams,
+		currentPage: () => data().currentPage,
+		pagesCount: () => data().pagesCount,
+	});
 
-	if (!data) return [];
+	const selectedTab = () => params().tab;
+	const filteredTag = () => params().tag;
+	const showOpenCommissions = () => params().open;
 
-	return metaTags({
+	useMetaTags(() => ({
 		title: "Art",
 		ogTitle: "Splatoon art showcase",
 		description:
 			"Splatoon art filterable by various tags. Find artist to commission for your own custom art. Includes various styles such as traditional, digital, 3D and SFM.",
 		image: ogPageImage("art"),
-		location: args.location,
-	});
-};
+	}));
 
-export default function ArtPage() {
-	const { t } = useTranslation(["art", "common", "forms"]);
-	const data = useLoaderData<typeof loader>();
-	const [
-		{ tab: selectedTab, tag: filteredTag, open: showOpenCommissions },
-		setParams,
-	] = useSearchParamsTyped(artSearchParams);
-	const switchId = React.useId();
-	const tagsFetcher = useFetcher<ArtTagsLoaderData>();
-	const pagination = useSearchParamPagination({
-		definition: artSearchParams,
-		currentPage: data.currentPage,
-		pagesCount: data.pagesCount,
-	});
-
-	const loadTags = () => {
-		if (tagsFetcher.data || tagsFetcher.state !== "idle") return;
-		tagsFetcher.load(artTagsPage());
-	};
-
-	const artGrid = (
+	const artGrid = () => (
 		<ArtGridPage
-			arts={data.arts}
-			showUploadDate={selectedTab === ART_TABS.RECENTLY_UPLOADED}
-			pagination={data.pagesCount > 1 ? pagination : null}
+			arts={data().arts}
+			showUploadDate={selectedTab() === ART_TABS.RECENTLY_UPLOADED}
+			pagination={
+				data().pagesCount > 1
+					? {
+							currentPage: pagination.currentPage(),
+							pagesCount: pagination.pagesCount(),
+							nextPage: pagination.nextPage,
+							previousPage: pagination.previousPage,
+							setPage: pagination.setPage,
+						}
+					: null
+			}
 		/>
 	);
 
 	return (
-		<Main className="stack lg">
-			<div className="stack horizontal md justify-between items-center flex-wrap">
-				<div className="stack horizontal sm text-sm font-semi-bold">
+		<Main class="stack lg">
+			<div class="stack horizontal md justify-between items-center flex-wrap">
+				<div class="stack horizontal sm text-sm font-semi-bold">
 					<SendouSwitch
-						isSelected={showOpenCommissions}
-						onChange={() => setParams({ open: !showOpenCommissions })}
+						isSelected={showOpenCommissions()}
+						onChange={() => setParams({ open: !showOpenCommissions() })}
 						id={switchId}
 					/>
-					<Label htmlFor={switchId} className="m-auto-0">
+					<Label for={switchId} class="m-auto-0">
 						{t("forms:labels.profileCommissionsOpen")}
 					</Label>
 				</div>
-				{/* biome-ignore lint/a11y/noStaticElementInteractions: only warms the tag list ahead of the select opening, the select inside is what is interacted with */}
 				<div
-					className={clsx({
-						invisible: selectedTab !== ART_TABS.SHOWCASE,
-					})}
-					onPointerEnter={loadTags}
-					onFocus={loadTags}
+					class={{
+						invisible: selectedTab() !== ART_TABS.SHOWCASE,
+					}}
+					onPointerEnter={() => void loadTags()}
+					onFocusIn={() => void loadTags()}
 				>
-					<TagSelect
-						key={filteredTag}
-						tags={tagsFetcher.data?.tags ?? []}
-						onOpenChange={(isOpen) => {
-							if (isOpen) loadTags();
-						}}
-						onSelectionChange={(tagName) => {
-							setParams({ tag: tagName as string });
-						}}
-					/>
+					{/* recreated when the filter changes to empty the select */}
+					<For each={[filteredTag()]}>
+						{() => (
+							<TagSelect
+								tags={tags()}
+								onOpenChange={(isOpen) => {
+									if (isOpen) void loadTags();
+								}}
+								onSelectionChange={(tagName) => {
+									setParams({ tag: tagName as string });
+								}}
+							/>
+						)}
+					</For>
 				</div>
 			</div>
-			{filteredTag && selectedTab === ART_TABS.SHOWCASE ? (
-				<div className="text-xs text-lighter stack md horizontal items-center">
-					<p>{t("art:filteringByTag", { tag: filteredTag })}</p>
+			{filteredTag() && selectedTab() === ART_TABS.SHOWCASE ? (
+				<div class="text-xs text-lighter stack md horizontal items-center">
+					<p>{t("art:filteringByTag", { tag: filteredTag() })}</p>
 					<SendouButton
 						size="small"
 						variant="minimal-destructive"
@@ -137,7 +141,7 @@ export default function ArtPage() {
 				</div>
 			) : null}
 			<SendouTabs
-				selectedKey={selectedTab}
+				selectedKey={selectedTab()}
 				onSelectionChange={(key) => {
 					const tab = key as (typeof ART_TABS)[keyof typeof ART_TABS];
 					setParams(
@@ -152,18 +156,35 @@ export default function ArtPage() {
 					<SendouTab id={ART_TABS.SHOWCASE}>{t("art:tabs.showcase")}</SendouTab>
 				</SendouTabList>
 				<SendouTabPanel id={ART_TABS.RECENTLY_UPLOADED}>
-					{artGrid}
+					{artGrid()}
 				</SendouTabPanel>
 				<SendouTabPanel id={ART_TABS.SHOWCASE}>
-					{filteredTag && data.arts.length === 0 ? (
+					{filteredTag() && data().arts.length === 0 ? (
 						<EmptyState navItem="art">
-							{t("art:noArtForTag", { tag: filteredTag })}
+							{t("art:noArtForTag", { tag: filteredTag() })}
 						</EmptyState>
 					) : (
-						artGrid
+						artGrid()
 					)}
 				</SendouTabPanel>
 			</SendouTabs>
 		</Main>
 	);
+}
+
+/** The tags of the filter, empty until `loadTags`, called once the viewer reaches for it, has read them. */
+function useArtTags() {
+	const [tags, setTags] = createSignal<queries.ArtTags>([]);
+
+	const loadTags = async () => {
+		if (tags().length > 0) return;
+
+		try {
+			setTags(await queries.artTags());
+		} catch (error) {
+			logger.warn("Loading the art tags failed", error);
+		}
+	};
+
+	return { tags, loadTags };
 }

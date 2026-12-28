@@ -100,7 +100,7 @@ describe("reading rows", () => {
 			.where("User.id", "=", member.id)
 			.executeTakeFirstOrThrow();
 
-		// rendered as a bare JSX child on public pages; an object here would crash React for every viewer
+		// rendered as a bare JSX child on public pages; an object here would break the page for every viewer
 		expect(row.username).toBe(JSON_SHAPED_TEXT);
 	});
 

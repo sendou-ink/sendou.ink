@@ -1,18 +1,27 @@
-import { createBrowserRouter, RouterProvider } from "react-router";
+import type { ComponentProps } from "solid-js";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { render } from "vitest-browser-react";
 import { toastQueue } from "~/components/elements/Toast";
-import { UserProvider } from "~/features/auth/core/user";
+import type { LoggedInUser } from "~/features/auth/core/user";
 import type { MapNoteTabDraft } from "~/features/map-notes/core/MapNote";
-import { MAP_NOTES_URL } from "~/features/map-notes/map-notes-urls";
 import * as PersistedState from "~/modules/persisted-state/persisted-state";
+import { render } from "~/utils/test-render";
 import * as PlanDocument from "../core/PlanDocument";
 import * as PlanEncoding from "../core/PlanEncoding";
 import { autosavedPlanPersisted } from "../plans-persisted";
 import { planLinkPath } from "../plans-urls";
 import { planOf, typicalPlan } from "../tests/fixtures";
 import { MapPlanner } from "./MapPlanner";
+
+/** What the planner sent to be saved as notes, standing in for the mutation. */
+const savedNotes = vi.hoisted(() => [] as unknown[]);
+
+vi.mock("~/features/map-notes/api/map-notes-mutations", () => ({
+	saveMapNote: async (note: unknown) => {
+		savedNotes.push(note);
+		return { noteId: 1 };
+	},
+}));
 
 afterEach(() => {
 	vi.restoreAllMocks();
@@ -22,14 +31,10 @@ afterEach(() => {
 
 async function renderPlanner(search = "") {
 	window.history.replaceState(null, "", `${window.location.pathname}${search}`);
-	const router = createBrowserRouter([
-		{ path: "*", element: <MapPlanner noteTeams={[]} /> },
-	]);
 
-	return render(<RouterProvider router={router} />);
+	return render(() => <MapPlanner noteTeams={[]} />, { history: "browser" });
 }
 
-/** The tabs of the autosaved plan. */
 function autosavedTabs() {
 	const saved = PersistedState.read(autosavedPlanPersisted);
 	if (!saved) return null;
@@ -38,7 +43,6 @@ function autosavedTabs() {
 	return decoded.ok ? decoded.plan.tabs : null;
 }
 
-/** The board of the first tab of the autosaved plan. */
 function autosavedPlan() {
 	return autosavedTabs()?.[0].board ?? null;
 }
@@ -665,37 +669,19 @@ describe("MapPlanner note saving", () => {
 	/** The planner as a logged in user sees it, with what gets sent to be saved. */
 	async function renderLoggedIn(
 		boards: PlanDocument.PlanDocument[],
-		noteTeams: React.ComponentProps<typeof MapPlanner>["noteTeams"] = [],
+		noteTeams: ComponentProps<typeof MapPlanner>["noteTeams"] = [],
 	) {
 		PersistedState.write(
 			autosavedPlanPersisted,
 			PlanEncoding.encode(planOf(...boards)),
 		);
-		const saved: unknown[] = [];
-		const router = createBrowserRouter([
-			{ path: "*", element: <MapPlanner noteTeams={noteTeams} /> },
-			{
-				path: MAP_NOTES_URL,
-				action: async ({ request }) => {
-					// biome-ignore lint/plugin: stub action standing in for the route's, recording what is sent
-					saved.push(await request.json());
-					return { noteId: 1 };
-				},
-			},
-		]);
-		const screen = await render(
-			<UserProvider
-				user={
-					{ id: 1, roles: [] } as unknown as React.ComponentProps<
-						typeof UserProvider
-					>["user"]
-				}
-			>
-				<RouterProvider router={router} />
-			</UserProvider>,
-		);
+		savedNotes.length = 0;
+		const screen = await render(() => <MapPlanner noteTeams={noteTeams} />, {
+			history: "browser",
+			user: { id: 1, roles: [] } as unknown as LoggedInUser,
+		});
 
-		return { screen, saved };
+		return { screen, saved: savedNotes };
 	}
 
 	test("is not offered to a logged out user", async () => {
@@ -724,12 +710,10 @@ describe("MapPlanner note saving", () => {
 			.element(screen.getByTestId("map-note-panel"))
 			.not.toBeInTheDocument();
 		expect(saved).toHaveLength(1);
-		const { _action, tabs, visibility } = saved[0] as {
-			_action: string;
+		const { tabs, visibility } = saved[0] as {
 			tabs: MapNoteTabDraft[];
 			visibility: unknown;
 		};
-		expect(_action).toBe("SAVE_NOTE");
 		expect(visibility).toEqual({ type: "PRIVATE" });
 		expect(tabs.map((tab) => tab.text)).toEqual([null, "Push right first"]);
 		expect(tabs.map((tab) => planStageId(tab.plan))).toEqual([

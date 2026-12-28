@@ -1,5 +1,7 @@
 import type { Page } from "@playwright/test";
+import type { IngestVodPrefill } from "~/features/scanner-ingest/scanner-ingest-vod-schemas";
 import { vodFormBaseSchema } from "~/features/vods/vods-schemas";
+import { vodsNewSearchParams } from "~/features/vods/vods-search-params";
 import { newVodPage } from "~/features/vods/vods-urls";
 import {
 	navigate,
@@ -30,6 +32,14 @@ export class NewVodPage {
 
 	async goto() {
 		await navigate({ page: this.page, url: newVodPage() });
+	}
+
+	/** Opens the form as the scanner's "Add to VoDs" does, filled in with the matches it detected. */
+	async gotoPrefilled(ingest: IngestVodPrefill) {
+		await navigate({
+			page: this.page,
+			url: vodsNewSearchParams.href(newVodPage(), { ingest }),
+		});
 	}
 
 	async selectPov(userName: string) {

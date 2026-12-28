@@ -240,7 +240,6 @@ export function deleteSubscriptionById(id: number) {
 		.execute();
 }
 
-/** Whether the notification's meta matches every key/value. */
 function hasMeta(meta: Record<string, number | string> = {}) {
 	return (eb: ExpressionBuilder<DB, "Notification">) =>
 		eb.and(

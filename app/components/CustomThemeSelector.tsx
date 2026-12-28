@@ -1,10 +1,11 @@
-import { Check, Clipboard, PencilLine } from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
+import { For } from "solid-js";
+import { Check, Clipboard, PencilLine } from "~/components/icons/lucide";
 import type { CustomTheme } from "~/db/tables-json";
 import * as ThemePalette from "~/features/theme/core/ThemePalette";
 import { CUSTOM_THEME_VARS } from "~/features/theme/theme-constants";
+import { createSeededSignal } from "~/hooks/seeded-signal";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { THEME_INPUT_LIMITS } from "~/utils/schema";
 import styles from "./CustomThemeSelector.module.css";
 import { Divider } from "./Divider";
@@ -132,6 +133,21 @@ type ThemeInputKey =
 	| (typeof SIZE_SLIDERS)[number]["inputKey"]
 	| "chatHue";
 
+type SliderDefinition = {
+	id: string;
+	inputKey: Exclude<ThemeInputKey, "chatHue">;
+	min: number;
+	max: number;
+	step: number;
+	labelKey: (
+		| typeof COLOR_SLIDERS
+		| typeof RADIUS_SLIDERS
+		| typeof BORDER_SLIDERS
+		| typeof SIZE_SLIDERS
+	)[number]["labelKey"];
+	isHue?: boolean;
+};
+
 function applyThemeInput(input: ThemePalette.ThemeInput) {
 	const theme = ThemePalette.build(input);
 
@@ -140,17 +156,7 @@ function applyThemeInput(input: ThemePalette.ThemeInput) {
 	}
 }
 
-function ThemeSlider({
-	id,
-	inputKey,
-	min,
-	max,
-	step,
-	label,
-	isHue,
-	value,
-	onChange,
-}: {
+function ThemeSlider(props: {
 	id: string;
 	inputKey: ThemeInputKey;
 	min: number;
@@ -162,67 +168,62 @@ function ThemeSlider({
 	onChange: (inputKey: ThemeInputKey, value: number) => void;
 }) {
 	return (
-		<div className={styles.themeSliderRow}>
-			<Label htmlFor={id}>{label}</Label>
+		<div class={styles.themeSliderRow}>
+			<Label for={props.id}>{props.label}</Label>
 			<input
-				id={id}
+				id={props.id}
 				type="range"
-				min={min}
-				max={max}
-				step={step}
-				value={value}
-				onChange={(e) => onChange(inputKey, Number(e.target.value))}
-				className={isHue ? styles.hueSlider : undefined}
+				min={props.min}
+				max={props.max}
+				step={props.step}
+				value={props.value}
+				onInput={(e) =>
+					props.onChange(props.inputKey, Number(e.currentTarget.value))
+				}
+				class={props.isHue ? styles.hueSlider : undefined}
 			/>
 		</div>
 	);
 }
 
-export function CustomThemeSelector({
-	initialTheme,
-	isSupporter,
-	isPersonalTheme,
-	onSave,
-	onReset,
-	hidePatreonInfo,
-	fetcherState,
-}: {
+export function CustomThemeSelector(props: {
 	initialTheme: CustomTheme | null | undefined;
 	isSupporter: boolean;
 	isPersonalTheme: boolean;
 	onSave: (themeInput: ThemePalette.ThemeInput) => void;
 	onReset: () => void;
 	hidePatreonInfo?: boolean;
-	fetcherState?: "idle" | "submitting" | "loading";
+	isPending?: boolean;
 }) {
 	const { t } = useTranslation(["common"]);
 
-	const initialThemeInput = initialTheme
-		? ThemePalette.toThemeInput(initialTheme)
-		: ThemePalette.DEFAULT_THEME_INPUT;
-
 	const [themeInput, setThemeInput] =
-		React.useState<ThemePalette.ThemeInput>(initialThemeInput);
+		createSeededSignal<ThemePalette.ThemeInput>(() =>
+			props.initialTheme
+				? ThemePalette.toThemeInput(props.initialTheme)
+				: ThemePalette.DEFAULT_THEME_INPUT,
+		);
 
-	const handleSliderChange = (inputKey: ThemeInputKey, value: number) => {
-		const updatedInput = { ...themeInput, [inputKey]: value };
+	const updateThemeInput = (updatedInput: ThemePalette.ThemeInput) => {
 		setThemeInput(updatedInput);
 		applyThemeInput(updatedInput);
 	};
 
-	const chatHueEnabled = themeInput.chatHue !== null;
+	const handleSliderChange = (inputKey: ThemeInputKey, value: number) => {
+		updateThemeInput({ ...themeInput(), [inputKey]: value });
+	};
+
+	const chatHueEnabled = () => themeInput().chatHue !== null;
 
 	const handleChatHueToggle = (isSelected: boolean) => {
-		const updatedInput = {
-			...themeInput,
+		updateThemeInput({
+			...themeInput(),
 			chatHue: isSelected ? 0 : null,
-		};
-		setThemeInput(updatedInput);
-		applyThemeInput(updatedInput);
+		});
 	};
 
 	const handleSave = () => {
-		onSave(themeInput);
+		props.onSave(themeInput());
 	};
 
 	const handleReset = () => {
@@ -230,20 +231,40 @@ export function CustomThemeSelector({
 		for (const varDef of CUSTOM_THEME_VARS) {
 			document.documentElement.style.removeProperty(varDef);
 		}
-		onReset();
+		props.onReset();
 	};
 
+	const isSaveDisabled = () => !props.isSupporter || (props.isPending ?? false);
+
+	const sliders = (definitions: ReadonlyArray<SliderDefinition>) => (
+		<For each={definitions}>
+			{(slider) => (
+				<ThemeSlider
+					id={slider.id}
+					inputKey={slider.inputKey}
+					min={slider.min}
+					max={slider.max}
+					step={slider.step}
+					label={t(`common:settings.customTheme.${slider.labelKey}`)}
+					isHue={slider.isHue}
+					value={themeInput()[slider.inputKey]}
+					onChange={handleSliderChange}
+				/>
+			)}
+		</For>
+	);
+
 	return (
-		<div className={styles.customThemeSelector}>
-			{hidePatreonInfo ? null : (
+		<div class={styles.customThemeSelector}>
+			{props.hidePatreonInfo ? null : (
 				<div
-					className={
-						isSupporter
+					class={
+						props.isSupporter
 							? styles.customThemeSelectorSupporter
 							: styles.customThemeSelectorNoSupporter
 					}
 				>
-					<div className={styles.customThemeSelectorInfo}>
+					<div class={styles.customThemeSelectorInfo}>
 						<p>{t("common:settings.customTheme.patreonText")}</p>
 						<LinkButton
 							to="https://www.patreon.com/sendou"
@@ -256,33 +277,20 @@ export function CustomThemeSelector({
 				</div>
 			)}
 			<Divider smallText>{t("common:settings.customTheme.colors")}</Divider>
-			<div className={styles.themeSliders}>
-				{COLOR_SLIDERS.map((slider) => (
-					<ThemeSlider
-						key={slider.id}
-						id={slider.id}
-						inputKey={slider.inputKey}
-						min={slider.min}
-						max={slider.max}
-						step={slider.step}
-						label={t(`common:settings.customTheme.${slider.labelKey}`)}
-						isHue={slider.isHue}
-						value={themeInput[slider.inputKey]}
-						onChange={handleSliderChange}
-					/>
-				))}
-				{isPersonalTheme ? (
-					<div className="mt-2">
+			<div class={styles.themeSliders}>
+				{sliders(COLOR_SLIDERS)}
+				{props.isPersonalTheme ? (
+					<div class="mt-2">
 						<SendouSwitch
-							isSelected={chatHueEnabled}
+							isSelected={chatHueEnabled()}
 							onChange={handleChatHueToggle}
 						>
 							{t("common:settings.customTheme.chatHueToggle")}
 						</SendouSwitch>
 					</div>
 				) : null}
-				{chatHueEnabled && isPersonalTheme ? (
-					<div className={styles.chatColorPreview}>
+				{chatHueEnabled() && props.isPersonalTheme ? (
+					<div class={styles.chatColorPreview}>
 						<ThemeSlider
 							id="chat-hue"
 							inputKey="chatHue"
@@ -291,89 +299,32 @@ export function CustomThemeSelector({
 							step={1}
 							label={t("common:settings.customTheme.chatHue")}
 							isHue
-							value={themeInput.chatHue ?? 0}
+							value={themeInput().chatHue ?? 0}
 							onChange={handleSliderChange}
 						/>
 					</div>
 				) : null}
 			</div>
 			<Divider smallText>{t("common:settings.customTheme.radius")}</Divider>
-			<div className={styles.themeSliders}>
-				{RADIUS_SLIDERS.map((slider) => (
-					<ThemeSlider
-						key={slider.id}
-						id={slider.id}
-						inputKey={slider.inputKey}
-						min={slider.min}
-						max={slider.max}
-						step={slider.step}
-						label={t(`common:settings.customTheme.${slider.labelKey}`)}
-						value={themeInput[slider.inputKey]}
-						onChange={handleSliderChange}
-					/>
-				))}
-			</div>
-			{isPersonalTheme ? (
+			<div class={styles.themeSliders}>{sliders(RADIUS_SLIDERS)}</div>
+			{props.isPersonalTheme ? (
 				<>
 					<Divider smallText>{t("common:settings.customTheme.sizes")}</Divider>
-					<div className={styles.themeSliders}>
-						{SIZE_SLIDERS.map((slider) => (
-							<ThemeSlider
-								key={slider.id}
-								id={slider.id}
-								inputKey={slider.inputKey}
-								min={slider.min}
-								max={slider.max}
-								step={slider.step}
-								label={t(`common:settings.customTheme.${slider.labelKey}`)}
-								value={themeInput[slider.inputKey]}
-								onChange={handleSliderChange}
-							/>
-						))}
-					</div>
+					<div class={styles.themeSliders}>{sliders(SIZE_SLIDERS)}</div>
 					<Divider smallText>
 						{t("common:settings.customTheme.borders")}
 					</Divider>
-					<div className={styles.themeSliders}>
-						{BORDER_SLIDERS.map((slider) => (
-							<ThemeSlider
-								key={slider.id}
-								id={slider.id}
-								inputKey={slider.inputKey}
-								min={slider.min}
-								max={slider.max}
-								step={slider.step}
-								label={t(`common:settings.customTheme.${slider.labelKey}`)}
-								value={themeInput[slider.inputKey]}
-								onChange={handleSliderChange}
-							/>
-						))}
-					</div>
+					<div class={styles.themeSliders}>{sliders(BORDER_SLIDERS)}</div>
 				</>
 			) : null}
 			<Divider />
-			<ThemeShareInput
-				themeInput={themeInput}
-				onImport={(imported) => {
-					setThemeInput(imported);
-					applyThemeInput(imported);
-				}}
-			/>
-			<div className={styles.customThemeSelectorActions}>
-				<SendouButton
-					isDisabled={
-						!isSupporter ||
-						(fetcherState !== undefined && fetcherState !== "idle")
-					}
-					onClick={handleSave}
-				>
+			<ThemeShareInput themeInput={themeInput()} onImport={updateThemeInput} />
+			<div class={styles.customThemeSelectorActions}>
+				<SendouButton isDisabled={isSaveDisabled()} onClick={handleSave}>
 					{t("common:actions.save")}
 				</SendouButton>
 				<SendouButton
-					isDisabled={
-						!isSupporter ||
-						(fetcherState !== undefined && fetcherState !== "idle")
-					}
+					isDisabled={isSaveDisabled()}
 					variant="destructive"
 					onClick={handleReset}
 				>
@@ -384,36 +335,33 @@ export function CustomThemeSelector({
 	);
 }
 
-function ThemeShareInput({
-	themeInput,
-	onImport,
-}: {
+function ThemeShareInput(props: {
 	themeInput: ThemePalette.ThemeInput;
 	onImport: (input: ThemePalette.ThemeInput) => void;
 }) {
 	const { t } = useTranslation(["common"]);
 	const { copyToClipboard, copySuccess } = useCopyToClipboard();
 
-	const themeString = ThemePalette.toShareCode(themeInput);
+	const themeString = () => ThemePalette.toShareCode(props.themeInput);
 
 	const handlePaste = async () => {
 		const text = await navigator.clipboard.readText();
 		const parsed = ThemePalette.fromShareCode(text);
-		if (parsed) onImport(parsed);
+		if (parsed) props.onImport(parsed);
 	};
 
 	return (
-		<div className={styles.themeShare}>
-			<Label htmlFor="theme-input">
+		<div class={styles.themeShare}>
+			<Label for="theme-input">
 				{t("common:settings.customTheme.shareCode")}
 			</Label>
-			<div className={styles.themeShareActions}>
-				<input id="theme-input" type="text" value={themeString} readOnly />
+			<div class={styles.themeShareActions}>
+				<input id="theme-input" type="text" value={themeString()} readonly />
 				<SendouButton
 					shape="square"
 					variant="outlined"
-					icon={copySuccess ? <Check /> : <Clipboard />}
-					onClick={() => copyToClipboard(themeString)}
+					icon={copySuccess() ? <Check /> : <Clipboard />}
+					onClick={() => copyToClipboard(themeString())}
 					aria-label={t("common:settings.customTheme.copy")}
 				/>
 				<SendouButton

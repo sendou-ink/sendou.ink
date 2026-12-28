@@ -109,5 +109,6 @@ async function assignFreeStations(tournament: Tournament) {
 	notifyStationsChanged({
 		tournament,
 		matchIds: assignments.map((assignment) => assignment.matchId),
+		revalidateScope: "MATCH_RESULTS",
 	});
 }

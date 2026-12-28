@@ -126,7 +126,6 @@ export function byRound<T>(values: Map<number, T>, data: BracketData) {
 	return result;
 }
 
-/** The team that lost the decided match. */
 export function loserOf(match: MatchData) {
 	const loser =
 		match.winnerSide === "opponent1" ? match.opponent2 : match.opponent1;

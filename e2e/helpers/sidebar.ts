@@ -51,7 +51,6 @@ export async function befriend(
 	}
 }
 
-/** Asserts the rows are rendered in the order given, top to bottom. */
 export async function expectTopToBottom(rows: Locator[]) {
 	const tops: number[] = [];
 

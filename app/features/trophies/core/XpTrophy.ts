@@ -180,7 +180,6 @@ export interface Variant {
 	milestone: Milestone;
 }
 
-// Every possible variant
 export const VARIANTS: ReadonlyArray<Variant & { code: string; name: string }> =
 	weaponCategories.flatMap(({ name }) =>
 		MILESTONES.map(({ value }) => {
@@ -193,7 +192,6 @@ export function code({ category, milestone }: Variant) {
 	return `${CODE_PREFIX}${category}-${milestone}`;
 }
 
-// This is just for SQL "like" queries
 export const CODE_LIKE_PATTERN = `${CODE_PREFIX}%`;
 
 export function parseCode(trophyCode: string | null | undefined) {

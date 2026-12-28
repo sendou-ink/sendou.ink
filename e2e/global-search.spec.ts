@@ -154,16 +154,20 @@ test.describe("Global search", () => {
 	});
 });
 
-/** Holds back loader requests, the search's own included, until the returned function is called. */
+/** Holds back query requests, the search's own included, until the returned function is called. */
 async function holdPageData(page: Page) {
 	let release = () => {};
 	const released = new Promise<void>((resolve) => {
 		release = resolve;
 	});
-	await page.route(/\.data(\?|$)/, async (route) => {
-		await released;
-		await route.continue();
-	});
+	// the queries' server function reads
+	await page.route(
+		(url) => url.pathname.startsWith("/_server/data/"),
+		async (route) => {
+			await released;
+			await route.continue();
+		},
+	);
 
 	return release;
 }

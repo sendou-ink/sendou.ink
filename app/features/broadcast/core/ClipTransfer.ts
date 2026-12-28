@@ -79,7 +79,6 @@ export interface ClipSource {
 	load: () => Promise<Blob>;
 }
 
-/** How sending the clips to one overlay is going. */
 export interface ClipPeerStatus {
 	peer: BroadcastPeer;
 	connectionState: RTCPeerConnectionState;
@@ -297,7 +296,6 @@ export function createSender({
 		}
 	};
 
-	/** Tells the overlay which clips to keep and sends the ones it lacks. */
 	const sync = (connection: SenderConnection) => {
 		const { channel, has } = connection;
 		if (!has || channel.readyState !== "open") return;

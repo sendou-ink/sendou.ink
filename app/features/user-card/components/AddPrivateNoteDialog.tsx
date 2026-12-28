@@ -1,43 +1,40 @@
-import { useTranslation } from "react-i18next";
 import { SendouDialog } from "~/components/elements/Dialog";
 import type { Tables } from "~/db/tables";
 import { SendouForm } from "~/form/SendouForm";
-import { userCardNotePage } from "~/utils/urls";
+import { useTranslation } from "~/modules/i18n/useTranslation";
+import * as mutations from "../api/user-card-mutations";
 import { userCardNoteSaveSchema } from "../user-card-schemas";
 
 type PrivateNote = Pick<Tables["PrivateUserNote"], "text" | "sentiment">;
 
-/**
- * Posts to the `/user-card/:id/note` resource route and closes on success. Saving empty text with
- * a neutral sentiment deletes the note (handled by the route).
- */
-export function AddPrivateNoteDialog({
-	userId,
-	username,
-	note,
-	onClose,
-}: {
+/** Saves the viewer's private note on the user and closes on success. Saving empty text with a neutral sentiment deletes the note. */
+export function AddPrivateNoteDialog(props: {
 	userId: number;
 	username: string;
 	note: PrivateNote | null;
 	onClose: () => void;
+	onSaved: () => void;
 }) {
 	const { t } = useTranslation(["q", "common"]);
 
 	return (
 		<SendouDialog
-			heading={t("q:privateNote.header", { name: username })}
-			onClose={onClose}
+			heading={t("q:privateNote.header", { name: props.username })}
+			onClose={props.onClose}
 		>
 			<SendouForm
 				schema={userCardNoteSaveSchema}
-				action={userCardNotePage(userId)}
+				mutation={mutations.saveUserCardNote}
 				defaultValues={{
-					comment: note?.text ?? "",
-					sentiment: note?.sentiment ?? "NEUTRAL",
+					targetUserId: props.userId,
+					comment: props.note?.text ?? "",
+					sentiment: props.note?.sentiment ?? "NEUTRAL",
 				}}
 				submitButtonText={t("common:actions.save")}
-				onSuccess={onClose}
+				onSuccess={() => {
+					props.onSaved();
+					props.onClose();
+				}}
 			>
 				{({ FormField }) => (
 					<>

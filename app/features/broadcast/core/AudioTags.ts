@@ -119,7 +119,6 @@ function readFlac(bytes: Uint8Array, tags: AudioTags) {
 	}
 }
 
-/** The comment header of an Ogg file's first stream, Vorbis or Opus. */
 function readOgg(bytes: Uint8Array, tags: AudioTags) {
 	const header = oggPacket(bytes, 1);
 	if (!header) return;
@@ -131,7 +130,6 @@ function readOgg(bytes: Uint8Array, tags: AudioTags) {
 	}
 }
 
-/** The packet of the given index of the first stream, put together from the pages it spans. */
 function oggPacket(bytes: Uint8Array, packetIndex: number) {
 	let offset = 0;
 	let serial: number | null = null;

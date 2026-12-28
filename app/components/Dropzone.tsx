@@ -1,26 +1,25 @@
-import clsx from "clsx";
-import * as React from "react";
+import type { JSX } from "@solidjs/web";
+import { createSignal } from "solid-js";
 import styles from "./Dropzone.module.css";
 
-type DropzoneProps = Pick<
-	React.AriaAttributes,
-	"aria-describedby" | "aria-invalid" | "aria-errormessage"
-> & {
-	/** Id of the file input, for an outside `<label htmlFor>`. */
+type DropzoneProps = {
+	"aria-describedby"?: string;
+	"aria-invalid"?: "true" | "false";
+	"aria-errormessage"?: string;
+	/** Id of the file input, for an outside `<label for>`. */
 	id?: string;
 	accept: string;
 	disabled?: boolean;
 	/** The prompt, typically wrapping its "choose a file" part in {@link DropzoneAction}. */
-	children: React.ReactNode;
+	children: JSX.Element;
 } & (
-		| { multiple?: false; onFile: (file: File) => void }
-		| { multiple: true; onFiles: (files: File[]) => void }
-	);
+	| { multiple?: false; onFile: (file: File) => void }
+	| { multiple: true; onFiles: (files: File[]) => void }
+);
 
 /** Drop target for one file (or several) that also opens the file picker when clicked; the file input inside is the accessible path. */
 export function Dropzone(props: DropzoneProps) {
-	const { id, accept, disabled, children } = props;
-	const [isDraggingOver, setIsDraggingOver] = React.useState(false);
+	const [isDraggingOver, setIsDraggingOver] = createSignal(false);
 
 	const pick = (fileList: FileList | null | undefined) => {
 		const files = Array.from(fileList ?? []);
@@ -33,41 +32,45 @@ export function Dropzone(props: DropzoneProps) {
 
 	return (
 		<label
-			className={clsx(styles.dropzone, {
-				[styles.over]: isDraggingOver,
-				[styles.disabled]: disabled,
-			})}
+			class={[
+				styles.dropzone,
+				{
+					[styles.over]: isDraggingOver(),
+					[styles.disabled]: props.disabled,
+				},
+			]}
 			onDragOver={(event) => {
-				if (disabled) return;
+				if (props.disabled) return;
 				event.preventDefault();
 				setIsDraggingOver(true);
 			}}
 			onDragLeave={(event) => {
-				if (event.currentTarget.contains(event.relatedTarget as Node)) return;
+				if (event.currentTarget.contains(event.relatedTarget as Node | null)) {
+					return;
+				}
 				setIsDraggingOver(false);
 			}}
 			onDrop={(event) => {
-				if (disabled) return;
+				if (props.disabled) return;
 				event.preventDefault();
 				setIsDraggingOver(false);
-				pick(event.dataTransfer.files);
+				pick(event.dataTransfer?.files);
 			}}
 		>
-			{children}
+			{props.children}
 			<input
-				id={id}
+				id={props.id}
 				type="file"
-				accept={accept}
+				accept={props.accept}
 				multiple={props.multiple}
-				className={styles.input}
-				disabled={disabled}
+				class={styles.input}
+				disabled={props.disabled}
 				aria-describedby={props["aria-describedby"]}
 				aria-invalid={props["aria-invalid"]}
 				aria-errormessage={props["aria-errormessage"]}
 				onChange={(event) => {
-					const files = event.target.files;
-					pick(files);
-					event.target.value = "";
+					pick(event.currentTarget.files);
+					event.currentTarget.value = "";
 				}}
 			/>
 		</label>
@@ -75,6 +78,6 @@ export function Dropzone(props: DropzoneProps) {
 }
 
 /** The "choose a file" part of a {@link Dropzone} prompt. */
-export function DropzoneAction({ children }: { children?: React.ReactNode }) {
-	return <span className={styles.action}>{children}</span>;
+export function DropzoneAction(props: { children?: JSX.Element }) {
+	return <span class={styles.action}>{props.children}</span>;
 }

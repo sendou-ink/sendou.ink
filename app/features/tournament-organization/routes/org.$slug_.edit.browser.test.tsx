@@ -1,0 +1,92 @@
+import { beforeEach, describe, expect, test, vi } from "vitest";
+import { SendouForm } from "~/form/SendouForm";
+import { render } from "~/utils/test-render";
+import type { TournamentOrganizationRole } from "../tournament-organization-constants";
+import { organizationEditFormSchema } from "../tournament-organization-schemas";
+
+const submitMutation = vi.fn(async () => undefined);
+
+interface Member {
+	userId: number;
+	role: TournamentOrganizationRole;
+	roleDisplayName: string;
+}
+
+function renderEditForm(members: Member[]) {
+	return render(() => (
+		<SendouForm
+			schema={organizationEditFormSchema}
+			mutation={submitMutation as never}
+			defaultValues={{
+				organizationSlug: "test-organization",
+				name: "Test Organization",
+				logo: null,
+				description: "",
+				members,
+				socials: [],
+				series: [],
+				badges: [],
+			}}
+		>
+			{({ FormField }) => (
+				<>
+					<FormField name="name" />
+					<FormField name="members" />
+				</>
+			)}
+		</SendouForm>
+	));
+}
+
+describe("organization edit form members", () => {
+	beforeEach(() => {
+		submitMutation.mockClear();
+	});
+
+	test("submits when every member is a different user", async () => {
+		const screen = await renderEditForm([
+			{ userId: 1, role: "ADMIN", roleDisplayName: "" },
+			{ userId: 2, role: "ORGANIZER", roleDisplayName: "" },
+		]);
+
+		await screen.getByRole("button", { name: "Submit" }).click();
+
+		await vi.waitFor(() => expect(submitMutation).toHaveBeenCalledTimes(1));
+	});
+
+	test("does not submit when the same user is listed twice", async () => {
+		const screen = await renderEditForm([
+			{ userId: 1, role: "ADMIN", roleDisplayName: "" },
+			{ userId: 2, role: "ORGANIZER", roleDisplayName: "" },
+			{ userId: 1, role: "STREAMER", roleDisplayName: "" },
+		]);
+
+		await screen.getByRole("button", { name: "Submit" }).click();
+
+		await expect
+			.element(screen.getByText("This user is already listed as a member"))
+			.toBeVisible();
+		expect(submitMutation).not.toHaveBeenCalled();
+	});
+
+	test("shows the error on the duplicate member row only", async () => {
+		const screen = await renderEditForm([
+			{ userId: 1, role: "ADMIN", roleDisplayName: "" },
+			{ userId: 2, role: "ORGANIZER", roleDisplayName: "" },
+			{ userId: 1, role: "STREAMER", roleDisplayName: "" },
+		]);
+
+		await screen.getByRole("button", { name: "Submit" }).click();
+
+		await vi.waitFor(() =>
+			expect(
+				screen.container.querySelector('[id="members[2].userId-error"]')
+					?.textContent,
+			).toBe("This user is already listed as a member"),
+		);
+		expect(
+			screen.container.querySelector('[id="members[0].userId-error"]')
+				?.textContent,
+		).toBeFalsy();
+	});
+});

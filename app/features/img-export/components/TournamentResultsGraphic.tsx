@@ -1,7 +1,7 @@
-import clsx from "clsx";
-import { useTranslation } from "react-i18next";
+import { For } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { TierPill } from "~/components/TierPill";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { tournamentPage } from "~/utils/urls";
 import {
 	GraphicContainer,
@@ -21,17 +21,7 @@ export interface TournamentResultsGraphicTeam extends GraphicTeam {
 	placement: number;
 }
 
-export function TournamentResultsGraphic({
-	tournamentId,
-	tournamentName,
-	startTime,
-	logoUrl,
-	tier,
-	organization,
-	teams,
-	teamsCount,
-	playersCount,
-}: {
+export function TournamentResultsGraphic(props: {
 	tournamentId: number;
 	tournamentName: string;
 	startTime: Date;
@@ -45,38 +35,33 @@ export function TournamentResultsGraphic({
 	return (
 		<GraphicContainer>
 			<TournamentGraphicHeader
-				tournamentName={tournamentName}
-				startTime={startTime}
-				logoUrl={logoUrl}
-				tier={tier}
-				organization={organization}
+				tournamentName={props.tournamentName}
+				startTime={props.startTime}
+				logoUrl={props.logoUrl}
+				tier={props.tier}
+				organization={props.organization}
 			/>
 			<GraphicTeamsList>
-				{teams.map((team) => (
-					<GraphicTeamRow
-						key={`${team.placement}-${team.name}`}
-						team={team}
-						highlighted={team.placement === 1}
-						leading={<GraphicPlacementCell placement={team.placement} />}
-					/>
-				))}
+				<For each={props.teams}>
+					{(team) => (
+						<GraphicTeamRow
+							team={team}
+							highlighted={team.placement === 1}
+							leading={<GraphicPlacementCell placement={team.placement} />}
+						/>
+					)}
+				</For>
 			</GraphicTeamsList>
 			<TournamentGraphicFooter
-				teamsCount={teamsCount}
-				playersCount={playersCount}
-				path={tournamentPage(tournamentId)}
+				teamsCount={props.teamsCount}
+				playersCount={props.playersCount}
+				path={tournamentPage(props.tournamentId)}
 			/>
 		</GraphicContainer>
 	);
 }
 
-export function TournamentGraphicHeader({
-	tournamentName,
-	startTime,
-	logoUrl,
-	tier,
-	organization,
-}: {
+export function TournamentGraphicHeader(props: {
 	tournamentName: string;
 	startTime: Date;
 	logoUrl?: string;
@@ -85,28 +70,28 @@ export function TournamentGraphicHeader({
 }) {
 	return (
 		<GraphicHeader
-			avatarUrl={logoUrl}
-			identiconInput={tournamentName}
+			avatarUrl={props.logoUrl}
+			identiconInput={props.tournamentName}
 			titleRow={
 				<GraphicTitle>
-					{tournamentName}
-					{typeof tier === "number" ? (
-						<span className={styles.tierPillContainer}>
-							<TierPill tier={tier} withoutAnimation />
+					{props.tournamentName}
+					{typeof props.tier === "number" ? (
+						<span class={styles.tierPillContainer}>
+							<TierPill tier={props.tier} withoutAnimation />
 						</span>
 					) : null}
 				</GraphicTitle>
 			}
-			subtitle={<GraphicDateSubtitle date={startTime} />}
+			subtitle={<GraphicDateSubtitle date={props.startTime} />}
 			trailing={
-				organization ? (
+				props.organization ? (
 					<>
-						<span className={clsx(styles.organizationName, "truncate")}>
-							{organization.name}
+						<span class={[styles.organizationName, "truncate"]}>
+							{props.organization.name}
 						</span>
 						<Avatar
-							url={organization.avatarUrl}
-							identiconInput={organization.name}
+							url={props.organization.avatarUrl}
+							identiconInput={props.organization.name}
 							size="xs"
 							alt=""
 						/>
@@ -117,11 +102,7 @@ export function TournamentGraphicHeader({
 	);
 }
 
-export function TournamentGraphicFooter({
-	teamsCount,
-	playersCount,
-	path,
-}: {
+export function TournamentGraphicFooter(props: {
 	teamsCount: number;
 	playersCount: number;
 	path: string;
@@ -131,10 +112,10 @@ export function TournamentGraphicFooter({
 	return (
 		<GraphicFooter>
 			<div>
-				{t("calendar:count.teams", { count: teamsCount })} ·{" "}
-				{t("calendar:count.players", { count: playersCount })}
+				{t("calendar:count.teams", { count: props.teamsCount })} ·{" "}
+				{t("calendar:count.players", { count: props.playersCount })}
 			</div>
-			<GraphicSiteUrl path={path} />
+			<GraphicSiteUrl path={props.path} />
 		</GraphicFooter>
 	);
 }
