@@ -2,6 +2,10 @@
 	"nav.play": "Spielen",
 	"nav.tools": "Werkzeuge",
 	"nav.community": "Gemeinschaft",
+	"nav.compete": "Konkurrieren",
+	"nav.learn": "Lernen",
+	"nav.create": "Schaffen",
+	"nav.explore": "Entdecken",
 	"welcomeBanner": "Neu im kompetitiven Splatoon? Starte hier!",
 	"sq.season": "Saison {{nth}}",
 	"sq.prepare": "Bereite dich jetzt vor!",
@@ -42,5 +46,11 @@
 	"install.button": "Installiere App",
 	"install.header": "Installiere sendou.ink",
 	"install.banner.title": "Hol dir die sendou.ink app",
-	"install.banner.description": "Füge sendou.ink zu deinem Startbildschirm für schnellen Zugriff hinzu"
+	"install.banner.description": "Füge sendou.ink zu deinem Startbildschirm für schnellen Zugriff hinzu",
+	"install.ios.step1": "Tippe in deinem Browser auf die Teilen-Schaltfläche",
+	"install.ios.step2": "Wähle „Zum Home-Bildschirm\" aus",
+	"install.ios.step3": "Tippe auf „Hinzufügen\"",
+	"install.safari.step1": "Klicke in der Symbolleiste von Safari auf die Teilen-Schaltfläche",
+	"install.safari.step2": "Wähle „Zum Dock hinzufügen\" aus",
+	"install.safari.step3": "Klicke „Hinzufügen\""
 }

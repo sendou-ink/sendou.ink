@@ -1,7 +1,18 @@
 {
 	"q1": "Was ist der Plus Server?",
+	"a1": "Der Plus Server ist ein Discord-Server für Spieler auf hohem Niveau, auf dem sie Mitspieler und Gegner finden könnne. Er wurde im September 2017 gegründet und ist in drei Ränge unterteilt, wobei +1 der höchste Rang ist. Zugang erhälst du, wenn dich ein Mitglied des Servers vorschlägt und du die monatliche Abstimmung bestehst oder dich weit genug oben in der SendouQ-Bestenliste platzierst.\n\nBei der Abstimmung erhälst du einen Prozentwert, der auf deinem Ergebnis basiert. 0% würde bedeuten, dass alle Teilnehmende gegen dich gestimmt haben, während 100% das Gegenteil wäre. Um die Abstimmung zu passieren, sind 60% der Stimmen erforderlich. Erreicht ein Mitglied weniger als 60%, wird es einen Rang degradiert oder im Fall von +3 vom Server entfernt.\n\nAuf der Bestenliste-Seite siehst du anhand von kleinen Markierungen, wer aktuell auf dem Weg ist, auf diesem Weg Zugang zu erhalten. Insgesamt erhalten jede Saison 30 Personen Zugang - 5 für +1, 10 für +2 und 15 für +3.",
 	"q2": "Ich habe auf Patreon abonniert, sehe aber keine Änderung auf der Webseite?",
 	"a2": "Stelle sicher, dass dein Discord auf Patreon.com verknüpft ist. Danach kann es bis zu 2 Stunden dauern, bis der Status auf der Webseite aktualisiert wird. Sende bei Problemen eine DM an Sendou, um Hilfe zu erhalten.",
 	"q3": "Gibt es eine sendou.ink App?",
-	"a3": "Nein, aber sendou.ink kann als 'Progressive Web App' installiert werden. Dies bietet viele der Vorteile einer App, wie Vollbildmodus, Icon auf dem Homebildschirm oder separater Browser-Prozess. Google nach 'wie pwa auf *deinem browser* installieren' für eine Anleitung."
+	"a3": "Nein, aber sendou.ink kann als 'Progressive Web App' installiert werden. Dies bietet viele der Vorteile einer App, wie Vollbildmodus, Icon auf dem Homebildschirm oder separater Browser-Prozess. Google nach 'wie pwa auf *deinem browser* installieren' für eine Anleitung.",
+	"q4": "Wie kann ich Videos hinzufügen?",
+	"a4": "Beantrage im <helpdeskLink>Helpdesk</helpdeskLink> die Rolle „Video adder\". Füge außerdem einen Link zu einem Beispielvideo hinzu, das du posten möchtest.",
+	"q5": "Wie kann ich X-Kampf Resultate auf meinem Profil anzeigen?",
+	"a5": "Suche deine Spielerseite auf der Seite „Top-Suche\" und füge den Link dorthin in eine Anfrage vom Typ  „X-Rang Resultate verknüpfen\" im <helpdeskLink>Helpdesk</helpdeskLink> ein. Beachte, dass eine Verknüpfung nicht möglich ist, wenn du noch keine Saison in den Top 500 abgeschlossen hast.",
+	"q6": "Wie kann ich Kunstwerke hochladen, die ich in Auftrag gegeben habe?",
+	"a6": "Du kannst nur Kunstwerke hochladen, die du selbst erstellt hast. Außerdem müssen sie einen Bezug zu Splatoon haben. Bei Auftragsarbeiten bitte den Künstler, sie selbst auf der Seite hochzuladen. Der Künstler kann dabei dein Nutzerprofil verlinken, wodurch das Werk auch auf deinem Profil angezeigt wird.",
+	"q7": "Was sind etablierte Turnierorganisationen?",
+	"a7": "Das sind Organisationen, die die Berechtigung haben, Turniere auf sendou.ink auszurichten. Um eine etablierte Organisation zu werden, benötigst du über einen Zeitraum von 6 Monaten hinweg 150 monatlich aktiv Nutzer in deinen Turnieren (dies wird im Juni und Dezember überprüft). Dies kann entweder auf sendou.ink oder auf einer anderen Plattform geschehen. Zusätzlich verfügen Patrons (ab der Stufe  „Supporter\") ebenfalls über die Berechtigung zum Ausrichten von Turnieren.",
+	"q8": "Warum kann ich von Spanien aus nicht auf sendou.ink zugreifen?",
+	"a8": "sendou.ink wird über Cloudflare bereitgestellt. Während der Fußballspiele der LaLiga sind spanische Internetanbieter angewiesen, IP-Adressen von Cloudflare zu blockieren, um illegale Streams zu unterbinden, wodurch auch sendou.ink gesperrt wird. Um das zu umgehen, installiere die kostenlose <warpLink>1.1.1.1-App</warpLink> und aktiviere - alternativ funktioniert auch eine direkte DNS-Verbindung zu 1.1.1.1 ."
 }
