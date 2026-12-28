@@ -1,3 +1,4 @@
+import { For } from "solid-js";
 import {
 	SendouSelect,
 	SendouSelectItem,
@@ -9,40 +10,40 @@ import * as Seasons from "~/features/mmr/core/Seasons";
  * Select of the started seasons, grouped by start year. `label` is the localized word for
  * "season", used as the label and as each season name's prefix; `isSeasonDisabled` blocks the seasons it returns `true` for.
  */
-export function SeasonSelect({
-	label,
-	season,
-	onChange,
-	isSeasonDisabled,
-}: {
+export function SeasonSelect(props: {
 	label: string;
 	season: number;
 	onChange: (season: number) => void;
 	isSeasonDisabled?: (season: number) => boolean;
 }) {
+	const items = seasonsByYear();
+
 	return (
 		<SendouSelect
-			label={label}
-			selectedKey={season}
-			onSelectionChange={(seasonNth) => onChange(Number(seasonNth))}
-			items={seasonsByYear()}
+			label={props.label}
+			selectedKey={props.season}
+			onSelectionChange={(seasonNth) => props.onChange(Number(seasonNth))}
+			items={items}
 		>
-			{({ year, seasons, key }) => (
-				<SendouSelectItemSection heading={year} key={key}>
-					{seasons.map((seasonNth) => (
-						<SendouSelectItem
-							key={seasonNth}
-							id={seasonNth}
-							isDisabled={isSeasonDisabled?.(seasonNth)}
-						>
-							{`${label} ${seasonNth}`}
-						</SendouSelectItem>
-					))}
+			{(group: SeasonsOfYear) => (
+				<SendouSelectItemSection heading={group.year}>
+					<For each={group.seasons}>
+						{(seasonNth) => (
+							<SendouSelectItem
+								id={seasonNth}
+								isDisabled={props.isSeasonDisabled?.(seasonNth)}
+							>
+								{`${props.label} ${seasonNth}`}
+							</SendouSelectItem>
+						)}
+					</For>
 				</SendouSelectItemSection>
 			)}
 		</SendouSelect>
 	);
 }
+
+type SeasonsOfYear = ReturnType<typeof seasonsByYear>[number];
 
 function seasonsByYear() {
 	const grouped = Object.groupBy(Seasons.allStarted(), (seasonNth) =>

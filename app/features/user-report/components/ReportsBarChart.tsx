@@ -1,7 +1,6 @@
-import clsx from "clsx";
 import { format } from "date-fns";
-import * as React from "react";
 import * as R from "remeda";
+import { createMemo, createSignal, For } from "solid-js";
 import { useElementSize } from "~/hooks/useElementSize";
 import { useHydrated } from "~/hooks/useHydrated";
 import { niceStep } from "~/utils/number";
@@ -20,9 +19,7 @@ const BAR_RADIUS_PX = 3;
 const TOOLTIP_CLAMP = 40;
 
 /** One bar per calendar month, count axis starting at zero. */
-export function ReportsBarChart({
-	monthlyCounts,
-}: {
+export function ReportsBarChart(props: {
 	monthlyCounts: Array<{
 		/** Start of the calendar month as a JavaScript timestamp */
 		month: number;
@@ -30,141 +27,187 @@ export function ReportsBarChart({
 	}>;
 }) {
 	const isHydrated = useHydrated();
-	const { ref: measureRef, size } = useElementSize<HTMLDivElement>();
-	const [hoveredIndex, setHoveredIndex] = React.useState<number | null>(null);
 
 	// month labels depend on the viewer's time zone, so they are only rendered on the client
-	if (!isHydrated || monthlyCounts.length === 0) {
-		return <div className={styles.container} />;
-	}
+	return (
+		<>
+			{!isHydrated() || props.monthlyCounts.length === 0 ? (
+				<div class={styles.container} />
+			) : (
+				<Chart monthlyCounts={props.monthlyCounts} />
+			)}
+		</>
+	);
+}
 
-	const { width, height } = size ?? {
-		width: DEFAULT_WIDTH,
-		height: DEFAULT_HEIGHT,
-	};
-	const plotTop = MARGIN.top;
-	const plotBottom = height - MARGIN.bottom;
-	const countTicks = countTickValues({
-		maxCount: Math.max(...monthlyCounts.map(({ count }) => count)),
-		maxTickCount: Math.max(
-			2,
-			Math.floor((plotBottom - plotTop) / PX_PER_COUNT_TICK),
-		),
+function Chart(props: {
+	monthlyCounts: Array<{ month: number; count: number }>;
+}) {
+	const { ref: measureRef, size } = useElementSize<HTMLDivElement>();
+	const [hoveredIndex, setHoveredIndex] = createSignal<number | null>(null);
+
+	const layout = createMemo(() => {
+		const { width, height } = size() ?? {
+			width: DEFAULT_WIDTH,
+			height: DEFAULT_HEIGHT,
+		};
+		const plotTop = MARGIN.top;
+		const plotBottom = height - MARGIN.bottom;
+		const countTicks = countTickValues({
+			maxCount: Math.max(...props.monthlyCounts.map(({ count }) => count)),
+			maxTickCount: Math.max(
+				2,
+				Math.floor((plotBottom - plotTop) / PX_PER_COUNT_TICK),
+			),
+		});
+		const topCount = countTicks[countTicks.length - 1]!;
+		const plotLeft =
+			String(topCount).length * Y_LABEL_CHAR_WIDTH_PX + Y_LABEL_GAP_PX;
+		const plotRight = width - MARGIN.right;
+		const bandWidth = (plotRight - plotLeft) / props.monthlyCounts.length;
+
+		return {
+			width,
+			height,
+			plotTop,
+			plotBottom,
+			countTicks,
+			topCount,
+			plotLeft,
+			plotRight,
+			bandWidth,
+			barWidth: Math.min(bandWidth * BAR_WIDTH_RATIO, MAX_BAR_WIDTH_PX),
+			monthLabelEvery: Math.ceil(PX_PER_MONTH_LABEL / bandWidth),
+		};
 	});
-	const topCount = countTicks[countTicks.length - 1]!;
+
 	const yAt = (count: number) =>
-		plotBottom - (count / topCount) * (plotBottom - plotTop);
-
-	const plotLeft =
-		String(topCount).length * Y_LABEL_CHAR_WIDTH_PX + Y_LABEL_GAP_PX;
-	const plotRight = width - MARGIN.right;
-	const bandWidth = (plotRight - plotLeft) / monthlyCounts.length;
-	const barWidth = Math.min(bandWidth * BAR_WIDTH_RATIO, MAX_BAR_WIDTH_PX);
+		layout().plotBottom -
+		(count / layout().topCount) * (layout().plotBottom - layout().plotTop);
 	const bandCenterX = (index: number) =>
-		plotLeft + bandWidth * index + bandWidth / 2;
-	const monthLabelEvery = Math.ceil(PX_PER_MONTH_LABEL / bandWidth);
+		layout().plotLeft + layout().bandWidth * index + layout().bandWidth / 2;
 
-	const handlePointerMove = (event: React.PointerEvent<SVGSVGElement>) => {
+	const handlePointerMove = (
+		event: PointerEvent & { currentTarget: SVGSVGElement },
+	) => {
 		const rect = event.currentTarget.getBoundingClientRect();
-		const pointerX = ((event.clientX - rect.left) / rect.width) * width;
+		const pointerX =
+			((event.clientX - rect.left) / rect.width) * layout().width;
 
 		setHoveredIndex(
-			R.clamp(Math.floor((pointerX - plotLeft) / bandWidth), {
+			R.clamp(Math.floor((pointerX - layout().plotLeft) / layout().bandWidth), {
 				min: 0,
-				max: monthlyCounts.length - 1,
+				max: props.monthlyCounts.length - 1,
 			}),
 		);
 	};
 
-	const hovered =
-		typeof hoveredIndex === "number" ? monthlyCounts[hoveredIndex] : undefined;
+	const hovered = () => {
+		const index = hoveredIndex();
+		return typeof index === "number" ? props.monthlyCounts[index] : undefined;
+	};
 
 	return (
-		<div className={styles.container}>
-			<div ref={measureRef} className={styles.plot}>
+		<div class={styles.container}>
+			<div ref={measureRef} class={styles.plot}>
 				<svg
-					className={styles.chart}
-					viewBox={`0 0 ${width} ${height}`}
+					class={styles.chart}
+					viewBox={`0 0 ${layout().width} ${layout().height}`}
 					role="img"
 					aria-label="Reports per month"
 					onPointerMove={handlePointerMove}
 					onPointerDown={handlePointerMove}
 					onPointerLeave={() => setHoveredIndex(null)}
 				>
-					{countTicks.map((tick) => (
-						<g key={tick}>
-							<line
-								className={clsx(styles.gridLine, {
-									[styles.gridLineDashed]: tick !== 0,
-								})}
-								x1={plotLeft}
-								y1={yAt(tick)}
-								x2={plotRight}
-								y2={yAt(tick)}
-							/>
-							<text
-								className={styles.label}
-								x={plotLeft - Y_LABEL_GAP_PX}
-								y={yAt(tick)}
-								textAnchor="end"
-								dominantBaseline="middle"
-							>
-								{tick}
-							</text>
-						</g>
-					))}
-					{typeof hoveredIndex === "number" ? (
+					<For each={layout().countTicks}>
+						{(tick) => (
+							<g>
+								<line
+									class={[
+										styles.gridLine,
+										{ [styles.gridLineDashed]: tick !== 0 },
+									]}
+									x1={layout().plotLeft}
+									y1={yAt(tick)}
+									x2={layout().plotRight}
+									y2={yAt(tick)}
+								/>
+								<text
+									class={styles.label}
+									x={layout().plotLeft - Y_LABEL_GAP_PX}
+									y={yAt(tick)}
+									text-anchor="end"
+									dominant-baseline="middle"
+								>
+									{tick}
+								</text>
+							</g>
+						)}
+					</For>
+					{typeof hoveredIndex() === "number" ? (
 						<rect
-							className={styles.hoverBand}
-							x={plotLeft + bandWidth * hoveredIndex}
-							y={plotTop}
-							width={bandWidth}
-							height={plotBottom - plotTop}
+							class={styles.hoverBand}
+							x={layout().plotLeft + layout().bandWidth * hoveredIndex()!}
+							y={layout().plotTop}
+							width={layout().bandWidth}
+							height={layout().plotBottom - layout().plotTop}
 						/>
 					) : null}
-					{monthlyCounts.map(({ month, count }, index) =>
-						count > 0 ? (
-							<path
-								key={month}
-								className={styles.bar}
-								d={roundedTopBarPath({
-									x: bandCenterX(index) - barWidth / 2,
-									y: yAt(count),
-									width: barWidth,
-									height: yAt(0) - yAt(count),
-								})}
-							/>
-						) : null,
-					)}
-					{monthlyCounts.map(({ month }, index) =>
-						index % monthLabelEvery === 0 ? (
-							<text
-								key={month}
-								className={styles.label}
-								x={bandCenterX(index)}
-								y={height - 6}
-								textAnchor="middle"
-							>
-								{monthLabel(month)}
-							</text>
-						) : null,
-					)}
+					<For
+						each={props.monthlyCounts}
+						keyed={(monthlyCount) => monthlyCount.month}
+					>
+						{(monthlyCount, index) => (
+							<>
+								{monthlyCount().count > 0 ? (
+									<path
+										class={styles.bar}
+										d={roundedTopBarPath({
+											x: bandCenterX(index()) - layout().barWidth / 2,
+											y: yAt(monthlyCount().count),
+											width: layout().barWidth,
+											height: yAt(0) - yAt(monthlyCount().count),
+										})}
+									/>
+								) : null}
+							</>
+						)}
+					</For>
+					<For
+						each={props.monthlyCounts}
+						keyed={(monthlyCount) => monthlyCount.month}
+					>
+						{(monthlyCount, index) => (
+							<>
+								{index() % layout().monthLabelEvery === 0 ? (
+									<text
+										class={styles.label}
+										x={bandCenterX(index())}
+										y={layout().height - 6}
+										text-anchor="middle"
+									>
+										{monthLabel(monthlyCount().month)}
+									</text>
+								) : null}
+							</>
+						)}
+					</For>
 				</svg>
-				{hovered && typeof hoveredIndex === "number" ? (
+				{hovered() && typeof hoveredIndex() === "number" ? (
 					<div
-						className={styles.tooltip}
+						class={styles.tooltip}
 						style={{
-							left: R.clamp(bandCenterX(hoveredIndex), {
+							left: `${R.clamp(bandCenterX(hoveredIndex()!), {
 								min: TOOLTIP_CLAMP,
-								max: width - TOOLTIP_CLAMP,
-							}),
-							top: yAt(hovered.count),
+								max: layout().width - TOOLTIP_CLAMP,
+							})}px`,
+							top: `${yAt(hovered()!.count)}px`,
 						}}
 					>
-						<div className={styles.tooltipMonth}>
-							{monthLabel(hovered.month)}
+						<div class={styles.tooltipMonth}>
+							{monthLabel(hovered()!.month)}
 						</div>
-						<div className={styles.tooltipCount}>{hovered.count}</div>
+						<div class={styles.tooltipCount}>{hovered()!.count}</div>
 					</div>
 				) : null}
 			</div>
@@ -177,34 +220,24 @@ function monthLabel(month: number) {
 }
 
 /** Integer ticks from zero with a round step, the last one at or above `maxCount`. */
-function countTickValues({
-	maxCount,
-	maxTickCount,
-}: {
-	maxCount: number;
-	maxTickCount: number;
-}) {
+function countTickValues(args: { maxCount: number; maxTickCount: number }) {
 	const step = Math.max(
 		1,
-		niceStep(Math.max(maxCount, 1) / (maxTickCount - 1)),
+		niceStep(Math.max(args.maxCount, 1) / (args.maxTickCount - 1)),
 	);
-	const tickCount = Math.max(1, Math.ceil(maxCount / step));
+	const tickCount = Math.max(1, Math.ceil(args.maxCount / step));
 
 	return R.range(0, tickCount + 1).map((multiple) => multiple * step);
 }
 
-function roundedTopBarPath({
-	x,
-	y,
-	width,
-	height,
-}: {
+function roundedTopBarPath(args: {
 	x: number;
 	y: number;
 	width: number;
 	height: number;
 }) {
-	const radius = Math.min(BAR_RADIUS_PX, width / 2, height);
+	const radius = Math.min(BAR_RADIUS_PX, args.width / 2, args.height);
+	const { x, y, width, height } = args;
 
 	return [
 		`M${x} ${y + height}`,

@@ -19,7 +19,6 @@ const authorId = () => users.id(1);
 const otherUserId = () => users.id(2);
 const teammateId = () => users.id(3);
 
-/** The texts of the tabs of each note the user sees on the map's stage. */
 const ownTexts = (userId: number, map: typeof MAP | typeof OTHER_MAP = MAP) =>
 	withUserId(userId, async () =>
 		(await MapNoteRepository.findAllVisibleByStageId(map.stageId)).map((note) =>

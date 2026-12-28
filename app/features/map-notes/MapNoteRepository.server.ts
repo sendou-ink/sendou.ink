@@ -115,7 +115,6 @@ export function insertOwn(
 	});
 }
 
-/** Deletes the note with its tabs if it is the logged in user's. */
 export function deleteOwnById(id: number) {
 	return db
 		.deleteFrom("MapNote")

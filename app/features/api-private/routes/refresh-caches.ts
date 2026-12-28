@@ -5,16 +5,16 @@ import { DANGEROUS_setVotingActiveOverride } from "~/features/plus-voting/core/v
 import * as PresenceStore from "~/features/presence/core/PresenceStore.server";
 import { clearStationNotifications } from "~/features/tournament-stations/core/stationNotifications.server";
 import * as VoicePresence from "~/features/voice/core/VoicePresence.server";
-import { defineAction } from "~/form/define-action.server";
-import { badRequest } from "~/utils/remix.server";
+import { defineHandler } from "~/modules/resource-routes/resource-route-handler.server";
+import { badRequest } from "~/utils/http-errors.server";
 import { refreshCaches } from "../core/refresh-caches.server";
 
 const refreshCachesSchema = v.object({
 	resetDevOverrides: v.optional(v.string()),
 });
 
-export const action = defineAction(
-	{ body: refreshCachesSchema, onInvalidBody: "badRequest" },
+export const POST = defineHandler(
+	{ body: refreshCachesSchema },
 	async ({ body }) => {
 		if (!DANGEROUS_CAN_ACCESS_DEV_CONTROLS) {
 			badRequest();

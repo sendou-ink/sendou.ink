@@ -1,13 +1,5 @@
-import clsx from "clsx";
-import {
-	Calendar,
-	FlaskConical,
-	Map as MapIcon,
-	RotateCcw,
-	X,
-} from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
+import type { JSX } from "@solidjs/web";
+import { createUniqueId, For, Show } from "solid-js";
 import {
 	AbilityPalette,
 	AbilityPaletteButton,
@@ -18,10 +10,18 @@ import {
 	type FilterLayoutFilter,
 } from "~/components/filter-layout/FilterLayout";
 import { Image } from "~/components/Image";
+import {
+	Calendar,
+	FlaskConical,
+	Map as MapIcon,
+	RotateCcw,
+	X,
+} from "~/components/icons/lucide";
 import { Pagination } from "~/components/Pagination";
 import { possibleApValues } from "~/features/build-analyzer/analyzer-constants";
 import { isStackableAbility } from "~/features/build-analyzer/core/ability-points";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { abilities } from "~/modules/in-game-lists/abilities";
 import { modesShort, rankedModesShort } from "~/modules/in-game-lists/modes";
 import type {
@@ -42,16 +42,16 @@ interface BuildFilterValues {
 	date: string | null;
 }
 
-/** Build filters (mode, abilities & date, plus any `leadingFilters`) around the build results. */
-export function BuildFiltersLayout({
-	values: { abilities: abilityFilters, mode, date },
-	onChange: setParams,
-	onClearAll,
-	leadingFilters = [],
-	filteredBuildsCount,
-	pagination,
-	children,
-}: {
+/** Props of `<Pagination />`. */
+interface BuildFiltersPagination {
+	currentPage: number;
+	pagesCount: number;
+	nextPage: () => void;
+	previousPage: () => void;
+	setPage: (page: number) => void;
+}
+
+export function BuildFiltersLayout(props: {
 	values: BuildFilterValues;
 	onChange: (newValues: Partial<BuildFilterValues>) => void;
 	/** Resets every filter, including `leadingFilters`. */
@@ -60,85 +60,120 @@ export function BuildFiltersLayout({
 	/** How many builds match the active filters, null if unknown. */
 	filteredBuildsCount: number | null;
 	/** Shown below the results when there is more than one page. */
-	pagination: React.ComponentProps<typeof Pagination>;
-	children: React.ReactNode;
+	pagination: BuildFiltersPagination;
+	children: JSX.Element;
 }) {
 	const { t } = useTranslation(["builds", "game-misc"]);
+
+	// icons are getters so each panel rendering a filter gets its own element
+	const modeFilter: FilterLayoutFilter = {
+		key: "mode",
+		get name() {
+			return t("builds:filters.mode");
+		},
+		get icon() {
+			return <MapIcon />;
+		},
+		get formattedValue() {
+			const mode = props.values.mode;
+			return mode !== null ? t(`game-misc:MODE_LONG_${mode}`) : null;
+		},
+		testId: "mode-filter",
+		content: () => (
+			<ModeFilter
+				mode={props.values.mode}
+				onChange={(newMode) => props.onChange({ mode: newMode })}
+			/>
+		),
+	};
+
+	const abilitiesFilter: FilterLayoutFilter = {
+		key: "abilities",
+		get name() {
+			return t("builds:filters.abilities");
+		},
+		get icon() {
+			return <FlaskConical />;
+		},
+		get formattedValue() {
+			const abilityFilters = props.values.abilities;
+			return abilityFilters.length > 0
+				? `${abilityFilters.length} / ${MAX_BUILD_FILTERS}`
+				: null;
+		},
+		get activeLabels() {
+			return props.values.abilities.map((filter) =>
+				abilityFilterLabel(filter, t(`game-misc:ABILITY_${filter.ability}`)),
+			);
+		},
+		testId: "ability-filter",
+		content: () => (
+			<AbilitiesFilter
+				filters={props.values.abilities}
+				onChange={(newFilters) => props.onChange({ abilities: newFilters })}
+			/>
+		),
+	};
+
+	const dateFilter: FilterLayoutFilter = {
+		key: "date",
+		get name() {
+			return t("builds:filters.updatedSince");
+		},
+		get icon() {
+			return <Calendar />;
+		},
+		get formattedValue() {
+			const date = props.values.date;
+			return date !== null ? formatFilterDate(date) : null;
+		},
+		get activeLabels() {
+			const date = props.values.date;
+			return date !== null
+				? [`${t("builds:filters.date.since")} ${formatFilterDate(date)}`]
+				: [];
+		},
+		testId: "date-filter",
+		content: () => (
+			<BuildDateFilter
+				date={props.values.date}
+				onChange={(newDate) => props.onChange({ date: newDate })}
+			/>
+		),
+	};
 
 	return (
 		<FilterLayout
 			filters={[
-				...leadingFilters,
-				{
-					key: "mode",
-					name: t("builds:filters.mode"),
-					icon: <MapIcon />,
-					formattedValue:
-						mode !== null ? t(`game-misc:MODE_LONG_${mode}`) : null,
-					testId: "mode-filter",
-					content: (
-						<ModeFilter
-							mode={mode}
-							onChange={(newMode) => setParams({ mode: newMode })}
-						/>
-					),
-				},
-				{
-					key: "abilities",
-					name: t("builds:filters.abilities"),
-					icon: <FlaskConical />,
-					formattedValue:
-						abilityFilters.length > 0
-							? `${abilityFilters.length} / ${MAX_BUILD_FILTERS}`
-							: null,
-					activeLabels: abilityFilters.map((filter) =>
-						abilityFilterLabel(
-							filter,
-							t(`game-misc:ABILITY_${filter.ability}`),
-						),
-					),
-					testId: "ability-filter",
-					content: (
-						<AbilitiesFilter
-							filters={abilityFilters}
-							onChange={(newFilters) => setParams({ abilities: newFilters })}
-						/>
-					),
-				},
-				{
-					key: "date",
-					name: t("builds:filters.updatedSince"),
-					icon: <Calendar />,
-					formattedValue: date !== null ? formatFilterDate(date) : null,
-					activeLabels:
-						date !== null
-							? [`${t("builds:filters.date.since")} ${formatFilterDate(date)}`]
-							: [],
-					testId: "date-filter",
-					content: (
-						<BuildDateFilter
-							date={date}
-							onChange={(newDate) => setParams({ date: newDate })}
-						/>
-					),
-				},
+				...(props.leadingFilters ?? []),
+				modeFilter,
+				abilitiesFilter,
+				dateFilter,
 			]}
-			onClearAll={onClearAll}
+			onClearAll={props.onClearAll}
 			showResultsText={t("builds:filters.showBuilds")}
 			filteredResultsText={
-				filteredBuildsCount
-					? t("builds:weaponBuildCount", { count: filteredBuildsCount })
+				props.filteredBuildsCount
+					? t("builds:weaponBuildCount", { count: props.filteredBuildsCount })
 					: undefined
 			}
 		>
-			{children}
-			{pagination.pagesCount > 1 ? <Pagination {...pagination} /> : null}
+			{props.children}
+			<Show when={props.pagination.pagesCount > 1}>
+				<Pagination
+					currentPage={props.pagination.currentPage}
+					pagesCount={props.pagination.pagesCount}
+					nextPage={props.pagination.nextPage}
+					previousPage={props.pagination.previousPage}
+					setPage={props.pagination.setPage}
+				/>
+			</Show>
 		</FilterLayout>
 	);
 }
 
 /** For the empty state of filtered results, so the filters can be reset without opening them. */
-export function ClearFiltersButton({ onClick }: { onClick: () => void }) {
+export function ClearFiltersButton(props: { onClick: () => void }) {
 	const { t } = useTranslation(["common"]);
 
 	return (
@@ -146,7 +181,7 @@ export function ClearFiltersButton({ onClick }: { onClick: () => void }) {
 			variant="outlined"
 			size="small"
 			icon={<RotateCcw />}
-			onClick={onClick}
+			onClick={() => props.onClick()}
 			data-testid="empty-state-clear-filters"
 		>
 			{t("common:filterLayout.clearFilters")}
@@ -154,36 +189,32 @@ export function ClearFiltersButton({ onClick }: { onClick: () => void }) {
 	);
 }
 
-function ModeFilter({
-	mode,
-	onChange,
-}: {
+function ModeFilter(props: {
 	mode: ModeShort | null;
 	onChange: (mode: ModeShort | null) => void;
 }) {
 	const { t } = useTranslation(["builds", "game-misc"]);
-	const name = React.useId();
+	const name = createUniqueId();
 
 	return (
 		<div
-			className={styles.modeOptions}
+			class={styles.modeOptions}
 			role="radiogroup"
 			aria-label={t("builds:filters.mode")}
 		>
 			<BuildFilterRadioOption
 				name={name}
-				checked={mode === null}
-				onChange={() => onChange(null)}
+				checked={props.mode === null}
+				onChange={() => props.onChange(null)}
 				icon={<AnyModeIcon />}
 			>
 				{t("builds:filters.mode.any")}
 			</BuildFilterRadioOption>
 			{modesShort.map((option) => (
 				<BuildFilterRadioOption
-					key={option}
 					name={name}
-					checked={mode === option}
-					onChange={() => onChange(option)}
+					checked={props.mode === option}
+					onChange={() => props.onChange(option)}
 					icon={<Image path={modeImageUrl(option)} size={20} alt="" />}
 				>
 					{t(`game-misc:MODE_LONG_${option}`)}
@@ -195,172 +226,181 @@ function ModeFilter({
 
 function AnyModeIcon() {
 	return (
-		<div className={styles.anyModeIcon}>
+		<div class={styles.anyModeIcon}>
 			{rankedModesShort.map((mode) => (
-				<Image key={mode} path={modeImageUrl(mode)} size={10} alt="" />
+				<Image path={modeImageUrl(mode)} size={10} alt="" />
 			))}
 		</div>
 	);
 }
 
-function AbilitiesFilter({
-	filters,
-	onChange,
-}: {
+function AbilitiesFilter(props: {
 	filters: AbilityFilter[];
 	onChange: (filters: AbilityFilter[]) => void;
 }) {
-	const isFull = filters.length >= MAX_BUILD_FILTERS;
+	const isFull = () => props.filters.length >= MAX_BUILD_FILTERS;
 	// a gear piece has only one main slot
 	const mainOnlyTypeTakenBy = (ability: AbilityType) =>
-		filters.some(
+		props.filters.some(
 			(filter) =>
 				filter.type === "HAS" &&
 				filter.ability !== ability &&
 				!isStackableAbility(ability) &&
 				abilityType(filter.ability) === abilityType(ability),
 		);
+	const isSelected = (ability: AbilityType) =>
+		props.filters.some((filter) => filter.ability === ability);
 
 	const toggleAbility = (ability: AbilityType) =>
-		onChange(
-			filters.some((filter) => filter.ability === ability)
-				? filters.filter((filter) => filter.ability !== ability)
-				: [...filters, { type: "HAS", ability }],
+		props.onChange(
+			isSelected(ability)
+				? props.filters.filter((filter) => filter.ability !== ability)
+				: [...props.filters, { type: "HAS", ability }],
 		);
 
 	return (
-		<div className={styles.abilitiesFilter}>
+		<div class={styles.abilitiesFilter}>
 			<AbilityPalette
-				renderAbility={(ability) => {
-					const isSelected = filters.some(
-						(filter) => filter.ability === ability,
-					);
-					const isDisabled =
-						!isSelected && (isFull || mainOnlyTypeTakenBy(ability));
-
-					return (
-						<AbilityPaletteButton
-							key={ability}
-							ability={ability}
-							aria-pressed={isSelected}
-							aria-disabled={isDisabled || undefined}
-							onClick={() => toggleAbility(ability)}
-						/>
-					);
-				}}
+				renderAbility={(ability) => (
+					<AbilityPaletteButton
+						ability={ability}
+						aria-pressed={isSelected(ability) ? "true" : "false"}
+						aria-disabled={
+							!isSelected(ability) && (isFull() || mainOnlyTypeTakenBy(ability))
+								? "true"
+								: undefined
+						}
+						onClick={() => toggleAbility(ability)}
+					/>
+				)}
 			/>
-			{filters.length > 0 ? (
-				<ul className={styles.abilityFilterRows}>
-					{filters.map((filter) => (
-						<AbilityFilterRow
-							key={filter.ability}
-							filter={filter}
-							isHasDisabled={mainOnlyTypeTakenBy(filter.ability)}
-							onChange={(newFilter) =>
-								onChange(
-									filters.map((existing) =>
-										existing.ability === filter.ability ? newFilter : existing,
-									),
-								)
-							}
-							onRemove={() => toggleAbility(filter.ability)}
-						/>
-					))}
+			<Show when={props.filters.length > 0}>
+				<ul class={styles.abilityFilterRows}>
+					<For each={props.filters} keyed={(filter) => filter.ability}>
+						{(filter) => (
+							<AbilityFilterRow
+								filter={filter()}
+								isHasDisabled={mainOnlyTypeTakenBy(filter().ability)}
+								onChange={(newFilter) =>
+									props.onChange(
+										props.filters.map((existing) =>
+											existing.ability === filter().ability
+												? newFilter
+												: existing,
+										),
+									)
+								}
+								onRemove={() => toggleAbility(filter().ability)}
+							/>
+						)}
+					</For>
 				</ul>
-			) : null}
+			</Show>
 		</div>
 	);
 }
 
-function AbilityFilterRow({
-	filter,
-	isHasDisabled,
-	onChange,
-	onRemove,
-}: {
+function AbilityFilterRow(props: {
 	filter: AbilityFilter;
 	isHasDisabled: boolean;
 	onChange: (filter: AbilityFilter) => void;
 	onRemove: () => void;
 }) {
 	const { t } = useTranslation(["builds", "analyzer", "game-misc"]);
-	const abilityName = t(`game-misc:ABILITY_${filter.ability}`);
+	const abilityName = () => t(`game-misc:ABILITY_${props.filter.ability}`);
+	const apFilter = () =>
+		props.filter.type === "AT_LEAST" || props.filter.type === "AT_MOST"
+			? props.filter
+			: null;
 
 	const changeType = (type: AbilityFilter["type"]) =>
-		onChange(
+		props.onChange(
 			type === "AT_LEAST" || type === "AT_MOST"
 				? {
 						type,
-						ability: filter.ability,
-						ap: "ap" in filter ? filter.ap : DEFAULT_FILTER_AP,
+						ability: props.filter.ability,
+						ap: "ap" in props.filter ? props.filter.ap : DEFAULT_FILTER_AP,
 					}
-				: { type, ability: filter.ability },
+				: { type, ability: props.filter.ability },
 		);
 
 	return (
-		<li className={styles.abilityFilterRow} data-testid="ability-filter-row">
-			<Image alt="" path={abilityImageUrl(filter.ability)} size={24} />
-			<span className={styles.abilityFilterName}>{abilityName}</span>
+		<li class={styles.abilityFilterRow} data-testid="ability-filter-row">
+			<Image alt="" path={abilityImageUrl(props.filter.ability)} size={24} />
+			<span class={styles.abilityFilterName}>{abilityName()}</span>
 			<SendouButton
 				icon={<X />}
 				size="miniscule"
 				variant="minimal-destructive"
-				onClick={onRemove}
-				aria-label={`Remove ${abilityName} filter`}
+				onClick={() => props.onRemove()}
+				aria-label={`Remove ${abilityName()} filter`}
 			/>
-			<div className={styles.abilityFilterCondition}>
+			<div class={styles.abilityFilterCondition}>
 				<select
-					value={filter.type}
-					onChange={(e) => changeType(e.target.value as AbilityFilter["type"])}
-					aria-label={`${abilityName} condition`}
+					onChange={(e) =>
+						changeType(e.currentTarget.value as AbilityFilter["type"])
+					}
+					aria-label={`${abilityName()} condition`}
 					data-testid="ability-filter-type-select"
 				>
-					<option value="HAS" disabled={isHasDisabled}>
+					<option
+						value="HAS"
+						disabled={props.isHasDisabled}
+						selected={props.filter.type === "HAS"}
+					>
 						{t("builds:filters.has")}
 					</option>
-					<option value="HAS_NOT">{t("builds:filters.does.not.have")}</option>
-					{isStackableAbility(filter.ability) ? (
-						<>
-							<option value="AT_LEAST">{t("builds:filters.atLeast")}</option>
-							<option value="AT_MOST">{t("builds:filters.atMost")}</option>
-						</>
-					) : null}
-				</select>
-				{filter.type === "AT_LEAST" || filter.type === "AT_MOST" ? (
-					<>
-						<select
-							className={styles.abilityFilterApSelect}
-							value={filter.ap}
-							onChange={(e) =>
-								onChange({ ...filter, ap: Number(e.target.value) })
-							}
-							aria-label={`${abilityName} ability points`}
-							data-testid="ability-filter-ap-select"
+					<option value="HAS_NOT" selected={props.filter.type === "HAS_NOT"}>
+						{t("builds:filters.does.not.have")}
+					</option>
+					<Show when={isStackableAbility(props.filter.ability)}>
+						<option
+							value="AT_LEAST"
+							selected={props.filter.type === "AT_LEAST"}
 						>
-							{FILTER_AP_VALUES.map((ap) => (
-								<option key={ap} value={ap}>
-									{ap}
-								</option>
-							))}
-						</select>
-						<span className="text-xs">{t("analyzer:abilityPoints.short")}</span>
-					</>
-				) : null}
+							{t("builds:filters.atLeast")}
+						</option>
+						<option value="AT_MOST" selected={props.filter.type === "AT_MOST"}>
+							{t("builds:filters.atMost")}
+						</option>
+					</Show>
+				</select>
+				<Show when={apFilter()}>
+					{(filter) => (
+						<>
+							<select
+								class={styles.abilityFilterApSelect}
+								onChange={(e) =>
+									props.onChange({
+										...filter(),
+										ap: Number(e.currentTarget.value),
+									})
+								}
+								aria-label={`${abilityName()} ability points`}
+								data-testid="ability-filter-ap-select"
+							>
+								{FILTER_AP_VALUES.map((ap) => (
+									<option value={ap} selected={filter().ap === ap}>
+										{ap}
+									</option>
+								))}
+							</select>
+							<span class="text-xs">{t("analyzer:abilityPoints.short")}</span>
+						</>
+					)}
+				</Show>
 			</div>
 		</li>
 	);
 }
 
 /** Radio list of the recent patches to filter builds updated since one, null for any time. */
-export function BuildDateFilter({
-	date,
-	onChange,
-}: {
+export function BuildDateFilter(props: {
 	date: string | null;
 	onChange: (date: string | null) => void;
 }) {
 	const { t } = useTranslation(["builds"]);
-	const name = React.useId();
+	const name = createUniqueId();
 	const { formatter } = useDateTimeFormat({
 		day: "numeric",
 		month: "numeric",
@@ -372,18 +412,17 @@ export function BuildDateFilter({
 		<BuildFilterRadioGroup label={t("builds:filters.updatedSince")}>
 			<BuildFilterRadioOption
 				name={name}
-				checked={date === null}
-				onChange={() => onChange(null)}
+				checked={props.date === null}
+				onChange={() => props.onChange(null)}
 			>
 				{t("builds:filters.date.anyTime")}
 			</BuildFilterRadioOption>
 			{RECENT_PATCHES.map((patch) => (
 				<BuildFilterRadioOption
-					key={patch.patch}
 					name={name}
-					checked={date === patch.date}
-					onChange={() => onChange(patch.date)}
-					sub={formatter.format(new Date(patch.date))}
+					checked={props.date === patch.date}
+					onChange={() => props.onChange(patch.date)}
+					sub={formatter().format(new Date(patch.date))}
 				>
 					{t("builds:filters.date.patch", { patch: patch.patch })}
 				</BuildFilterRadioOption>
@@ -392,43 +431,38 @@ export function BuildDateFilter({
 	);
 }
 
-/** Vertical list of `BuildFilterRadioOption`s. */
-export function BuildFilterRadioGroup({
-	label,
-	children,
-}: {
+export function BuildFilterRadioGroup(props: {
 	label: string;
-	children: React.ReactNode;
+	children: JSX.Element;
 }) {
 	return (
-		<div className={styles.optionList} role="radiogroup" aria-label={label}>
-			{children}
+		<div class={styles.optionList} role="radiogroup" aria-label={props.label}>
+			{props.children}
 		</div>
 	);
 }
 
-/** Radio styled like the other build filter options. */
-export function BuildFilterRadioOption({
-	name,
-	checked,
-	onChange,
-	icon,
-	sub,
-	children,
-}: {
+export function BuildFilterRadioOption(props: {
 	name: string;
 	checked: boolean;
 	onChange: () => void;
-	icon?: React.ReactNode;
+	icon?: JSX.Element;
 	sub?: string;
-	children: React.ReactNode;
+	children: JSX.Element;
 }) {
 	return (
-		<label className={clsx(styles.option, { [styles.optionChecked]: checked })}>
-			<input type="radio" name={name} checked={checked} onChange={onChange} />
-			{icon}
-			<span>{children}</span>
-			{sub ? <span className={styles.optionSub}>{sub}</span> : null}
+		<label class={[styles.option, { [styles.optionChecked]: props.checked }]}>
+			<input
+				type="radio"
+				// Firefox would restore every option unchecked after a reload
+				autocomplete="off"
+				name={props.name}
+				checked={props.checked}
+				onChange={() => props.onChange()}
+			/>
+			{props.icon}
+			<span>{props.children}</span>
+			{props.sub ? <span class={styles.optionSub}>{props.sub}</span> : null}
 		</label>
 	);
 }

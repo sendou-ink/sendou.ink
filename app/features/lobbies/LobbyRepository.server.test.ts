@@ -398,7 +398,6 @@ describe("LobbyRepository.findAllJoinableStartingBefore", () => {
 	});
 });
 
-/** A lobby of the host limited to an association the member is in. */
 async function associationLobby() {
 	const association = await AssociationFactory.create(
 		{ userId: hostId() },

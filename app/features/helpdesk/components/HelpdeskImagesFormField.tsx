@@ -1,13 +1,13 @@
 import Compressor from "compressorjs";
-import { X } from "lucide-react";
-import * as React from "react";
-import { Trans, useTranslation } from "react-i18next";
 import * as R from "remeda";
+import { createSignal, createUniqueId, For } from "solid-js";
 import { Dropzone, DropzoneAction } from "~/components/Dropzone";
 import { SendouButton } from "~/components/elements/Button";
+import { X } from "~/components/icons/lucide";
 import type { CustomFieldRenderProps } from "~/form";
 import { FormFieldWrapper } from "~/form/fields/FormFieldWrapper";
 import { ariaAttributes } from "~/form/utils";
+import { Trans, useTranslation } from "~/modules/i18n/useTranslation";
 import { logger } from "~/utils/logger";
 import { HELPDESK_POST } from "../helpdesk-constants";
 import { HELPDESK_IMAGE_MAX_DATA_URL_LENGTH } from "../helpdesk-schemas";
@@ -16,21 +16,17 @@ import styles from "./HelpdeskImagesFormField.module.css";
 const IMAGE_QUALITY = 0.8;
 
 /** Picks the images of a request, each downscaled and re-encoded in the browser to a data URL. */
-export function HelpdeskImagesFormField({
-	name,
-	value,
-	onChange,
-	error,
-	disabled,
-	maxCount = HELPDESK_POST.IMAGES_MAX_COUNT,
-}: CustomFieldRenderProps<string[]> & {
-	/** How many may be picked, fewer than the request's maximum when it has images already. */
-	maxCount?: number;
-}) {
-	const id = React.useId();
+export function HelpdeskImagesFormField(
+	props: CustomFieldRenderProps<string[]> & {
+		/** How many may be picked, fewer than the request's maximum when it has images already. */
+		maxCount?: number;
+	},
+) {
+	const id = createUniqueId();
+	const maxCount = () => props.maxCount ?? HELPDESK_POST.IMAGES_MAX_COUNT;
 	const { t } = useTranslation(["helpdesk", "forms"]);
-	const [pickError, setPickError] = React.useState<string>();
-	const [isProcessing, setIsProcessing] = React.useState(false);
+	const [pickError, setPickError] = createSignal<string>();
+	const [isProcessing, setIsProcessing] = createSignal(false);
 
 	const addFiles = async (files: File[]) => {
 		setPickError(undefined);
@@ -38,7 +34,7 @@ export function HelpdeskImagesFormField({
 
 		try {
 			const dataUrls = await Promise.all(
-				files.slice(0, maxCount - value.length).map(compressToDataUrl),
+				files.slice(0, maxCount() - props.value.length).map(compressToDataUrl),
 			);
 
 			if (
@@ -50,7 +46,7 @@ export function HelpdeskImagesFormField({
 				return;
 			}
 
-			onChange(R.unique([...value, ...dataUrls]));
+			props.onChange(R.unique([...props.value, ...dataUrls]));
 		} catch (err) {
 			logger.error(err);
 			setPickError("forms:errors.imageProcessingFailed");
@@ -59,62 +55,69 @@ export function HelpdeskImagesFormField({
 		}
 	};
 
-	const displayedError = pickError ?? error;
-	const bottomText =
-		maxCount === HELPDESK_POST.IMAGES_MAX_COUNT
-			? t("forms:bottomTexts.helpdeskImages", { count: maxCount })
+	const displayedError = () => pickError() ?? props.error;
+	const bottomText = () =>
+		maxCount() === HELPDESK_POST.IMAGES_MAX_COUNT
+			? t("forms:bottomTexts.helpdeskImages", { count: maxCount() })
 			: t("forms:bottomTexts.helpdeskMoreImages");
-	const fieldAria = ariaAttributes({
-		name,
-		error: displayedError,
-		bottomText,
-	});
+	const fieldAria = () =>
+		ariaAttributes({
+			name: props.name,
+			error: displayedError(),
+			bottomText: bottomText(),
+		});
 
 	return (
 		<FormFieldWrapper
 			id={id}
-			name={name}
+			name={props.name}
 			label="forms:labels.helpdeskImages"
-			error={displayedError}
-			bottomText={bottomText}
-			valueLimits={{ current: value.length, max: maxCount }}
+			error={displayedError()}
+			bottomText={bottomText()}
+			valueLimits={{ current: props.value.length, max: maxCount() }}
 		>
-			{value.length > 0 ? (
-				<ul className={styles.previews}>
-					{value.map((dataUrl, index) => (
-						<li key={dataUrl} className={styles.preview}>
-							<img src={dataUrl} alt="" />
-							<SendouButton
-								variant="primary"
-								size="miniscule"
-								shape="circle"
-								icon={<X />}
-								className={styles.remove}
-								isDisabled={disabled}
-								onClick={() => onChange(value.filter((_, i) => i !== index))}
-								aria-label={t("helpdesk:form.removeImage", {
-									number: index + 1,
-								})}
-							/>
-						</li>
-					))}
+			{props.value.length > 0 ? (
+				<ul class={styles.previews}>
+					<For each={props.value}>
+						{(dataUrl, index) => (
+							<li class={styles.preview}>
+								<img src={dataUrl} alt="" />
+								<SendouButton
+									variant="primary"
+									size="miniscule"
+									shape="circle"
+									icon={<X />}
+									class={styles.remove}
+									isDisabled={props.disabled}
+									onClick={() =>
+										props.onChange(props.value.filter((_, i) => i !== index()))
+									}
+									aria-label={t("helpdesk:form.removeImage", {
+										number: index() + 1,
+									})}
+								/>
+							</li>
+						)}
+					</For>
 				</ul>
 			) : null}
-			{value.length < maxCount ? (
+			{props.value.length < maxCount() ? (
 				<Dropzone
 					id={id}
 					multiple
 					accept="image/png, image/jpeg, image/webp"
 					onFiles={addFiles}
-					disabled={disabled || isProcessing}
-					aria-describedby={fieldAria["aria-describedby"]}
-					aria-invalid={fieldAria["aria-invalid"]}
-					aria-errormessage={fieldAria["aria-errormessage"]}
+					disabled={props.disabled || isProcessing()}
+					aria-describedby={fieldAria()["aria-describedby"]}
+					aria-invalid={fieldAria()["aria-invalid"]}
+					aria-errormessage={fieldAria()["aria-errormessage"]}
 				>
 					<Trans
-						t={t}
+						t={t as (key: string) => string}
 						i18nKey="forms:imageDropzone"
-						components={{ action: <DropzoneAction /> }}
+						components={{
+							action: (text) => <DropzoneAction>{text}</DropzoneAction>,
+						}}
 					/>
 				</Dropzone>
 			) : null}

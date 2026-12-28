@@ -3,6 +3,7 @@ import { describe, expect, test } from "vitest";
 import { adminStaffFormSchema } from "./tournament-admin-staff-schemas";
 
 const POOL_CAPTAIN_STAFF = {
+	tournamentId: 1,
 	staff: [{ userId: 1, role: "POOL_CAPTAIN" as const }],
 };
 

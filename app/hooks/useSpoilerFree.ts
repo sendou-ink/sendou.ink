@@ -11,16 +11,17 @@ export const revealedTournamentsPersisted = PersistedState.define({
 	default: [],
 });
 
+/** Spoiler free mode of the user: `isEnabled` is an accessor, `isCensored` reads reactively when called in JSX or a memo. */
 export function useSpoilerFree() {
 	const user = useUser();
 	const [revealedIds, setRevealedIds] = usePersistedState(
 		revealedTournamentsPersisted,
 	);
 
-	const isEnabled = Boolean(user?.preferences.spoilerFreeMode);
+	const isEnabled = () => Boolean(user()?.preferences.spoilerFreeMode);
 
 	const isCensored = (tournamentId: number) =>
-		isEnabled && !revealedIds.includes(tournamentId);
+		isEnabled() && !revealedIds().includes(tournamentId);
 
 	const reveal = (tournamentId: number) => {
 		setRevealedIds((previous) => [...previous, tournamentId]);

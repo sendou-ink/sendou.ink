@@ -10,7 +10,6 @@ const SOURCE_LABELS: Record<ArtSource, string> = {
 	"MADE-OF": "Art made for",
 };
 
-/** `/u/:id/art` */
 export class UserArtPage {
 	private readonly page: Page;
 	readonly locators;
@@ -28,7 +27,6 @@ export class UserArtPage {
 		};
 	}
 
-	/** Given a source, opens the page showing only the art of it. */
 	async goto(userId: number, source?: ArtSource) {
 		await navigate({
 			page: this.page,
@@ -61,7 +59,6 @@ export class UserArtPage {
 			.check();
 	}
 
-	/** Narrows the art down to the art having the tag. */
 	async filterByTag(tag: string) {
 		await this.locators.tagFilter.selectOption({ value: tag });
 	}

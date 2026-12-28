@@ -3,7 +3,6 @@
  * of each tab and the post shown beside the list, plus the live channel that keeps it fresh.
  */
 
-import { redirect } from "react-router";
 import * as R from "remeda";
 import * as Bans from "~/features/ban/core/Bans.server";
 import * as ChatRepository from "~/features/chat/ChatRepository.server";
@@ -14,7 +13,8 @@ import type { Role } from "~/modules/permissions/types";
 import { isAdmin, isSupporter } from "~/modules/permissions/utils";
 import type { SearchParamsValues } from "~/modules/search-params/search-params";
 import * as SearchParams from "~/modules/search-params/search-params";
-import { isDocumentRequest, paginate } from "~/utils/remix.server";
+import { redirect } from "~/utils/http";
+import { paginate } from "~/utils/pagination.server";
 import * as HelpdeskPost from "./core/HelpdeskPost";
 import * as HelpdeskPostDetail from "./HelpdeskPostDetail.server";
 import * as HelpdeskRepository from "./HelpdeskRepository.server";
@@ -32,27 +32,24 @@ import { helpdeskInboxSearchParams } from "./helpdesk-search-params";
  * The URL always names the post shown beside the list, so it can be shared as it is: without one it
  * redirects to the first listed post. A link opened afresh whose post isn't in its list any more (another
  * status, category or Resolved page) redirects to the list the post is in now, while the inbox is open a
- * post leaving the list stays shown beside it. Neither redirect happens while `isShown` is `false`.
+ * post leaving the list stays shown beside it.
  */
 export async function load({
 	request,
 	url,
 	user,
 	tournamentId,
-	isShown = true,
 }: {
 	request: Request;
-	/** The loader's `url`, without the `.data` suffix of a client-side navigation's request. */
+	/** The URL of the page showing the inbox. */
 	url: URL;
 	user: { id: number; roles: Role[] };
 	tournamentId: number | null;
-	/** Whether the page shows the inbox, `false` on another tab of a page loading it for its counts. */
-	isShown?: boolean;
 }) {
 	const params = helpdeskInboxSearchParams.parse(url);
 	const { status, category, page, post: selectedPostId } = params;
 
-	if (isShown && selectedPostId !== null && isDocumentRequest(request)) {
+	if (selectedPostId !== null && isDocumentRequest(request)) {
 		await redirectToListOfPost({
 			url,
 			params,
@@ -68,10 +65,10 @@ export async function load({
 	const pagination =
 		status === "RESOLVED"
 			? paginate({
-					url,
 					page,
 					pageSize: HelpdeskRepository.INBOX_RESOLVED_PAGE_SIZE,
 					totalCount: counts.RESOLVED,
+					pageHref: (lastPage) => inboxHref(url, { ...params, page: lastPage }),
 				})
 			: { currentPage: 1, pagesCount: 1 };
 
@@ -110,21 +107,17 @@ export async function load({
 		roomId === null ? 0 : (unreadCountByRoomId.get(roomId) ?? 0);
 
 	const firstPost = posts.at(0);
-	if (isShown && selectedPostId === null && firstPost) {
+	if (selectedPostId === null && firstPost) {
 		throw redirect(inboxHref(url, { ...params, post: firstPost.id }));
 	}
 
 	const selected = selectedPostId
-		? await HelpdeskPostDetail.load(selectedPostId, user)
+		? await loadPostOfInbox({ postId: selectedPostId, user, tournamentId })
 		: null;
-	// a post of another helpdesk picked by its id isn't this inbox's to show
-	const selectedOfInbox =
-		selected?.detail.post.tournamentId === tournamentId ? selected : null;
 
 	return {
 		/** The status tab the posts are of, behind the search params while a new tab loads. */
 		status,
-		/** The category the posts are filtered by. */
 		category,
 		posts: posts.map(
 			({ chatRoomId, internalChatRoomId, authorPatronTier, ...post }) => ({
@@ -140,21 +133,32 @@ export async function load({
 		),
 		counts,
 		...pagination,
-		/** Every open post, whatever the category filter. */
-		openCount: category
-			? (
-					await HelpdeskRepository.countAllForInboxByStatus({
-						tournamentId,
-						category: null,
-					})
-				).OPEN
-			: counts.OPEN,
-		selectedPost: selectedOfInbox?.detail ?? null,
-		chatRooms: await RouteChatRooms.resolve(
-			user,
-			selectedOfInbox?.chatRoomInputs ?? [],
-		),
+		selectedPost: selected?.detail ?? null,
 	};
+}
+
+/** The chat rooms of the post shown beside the inbox, none when the post isn't the inbox's or the handler's to see. */
+export async function chatRoomsOf({
+	postId,
+	user,
+	tournamentId,
+}: {
+	postId: number;
+	user: { id: number; roles: Role[] };
+	tournamentId: number | null;
+}) {
+	const selected = await loadPostOfInbox({ postId, user, tournamentId });
+
+	return RouteChatRooms.resolve(user, selected?.chatRoomInputs ?? []);
+}
+
+export async function openCountOfSite() {
+	const counts = await HelpdeskRepository.countAllForInboxByStatus({
+		tournamentId: null,
+		category: null,
+	});
+
+	return counts.OPEN;
 }
 
 /**
@@ -183,6 +187,21 @@ export async function waitingCountOfTournament(tournament: {
 /** Has the inbox of the post's helpdesk refetched for the handlers who have it open. */
 export function notifyChanged(post: { tournamentId: number | null }) {
 	ChatSystemMessage.send({ channel: inboxChannelOf(post.tournamentId) });
+}
+
+/** The post with its rooms, `null` for one of another helpdesk picked by its id: it isn't this inbox's to show. */
+async function loadPostOfInbox({
+	postId,
+	user,
+	tournamentId,
+}: {
+	postId: number;
+	user: { id: number; roles: Role[] };
+	tournamentId: number | null;
+}) {
+	const loaded = await HelpdeskPostDetail.load(postId, user);
+
+	return loaded?.detail.post.tournamentId === tournamentId ? loaded : null;
 }
 
 type InboxParams = SearchParamsValues<
@@ -223,7 +242,6 @@ async function redirectToListOfPost({
 	throw redirect(inboxHref(url, { status, category, page, post: postId }));
 }
 
-/** The URL with the inbox's search params replaced by `values`, the other params kept. */
 function inboxHref(url: URL, values: InboxParams) {
 	const otherSearch = SearchParams.omitFromSearch(
 		helpdeskInboxSearchParams.keys,
@@ -241,4 +259,13 @@ function inboxChannelOf(tournamentId: number | null) {
 	return tournamentId === null
 		? SITE_HELPDESK_INBOX_CHANNEL
 		: tournamentHelpdeskInboxChannel(tournamentId);
+}
+
+/**
+ * Whether the request loads a whole page: a link opened from outside, a reload or a typed URL. A
+ * client-side navigation's or revalidation's data request is not one. Browsers lacking the
+ * `Sec-Fetch-Dest` header count as not.
+ */
+function isDocumentRequest(request: Request) {
+	return request.headers.get("Sec-Fetch-Dest") === "document";
 }

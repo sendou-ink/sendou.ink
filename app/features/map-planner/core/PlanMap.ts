@@ -224,7 +224,6 @@ interface MapOf {
 	variant?: MapVariant;
 }
 
-/** The map a stage, mode and layout variant make. */
 export function keyOf({ stageId, mode, variant }: MapOf): MapKey {
 	return variant
 		? `${stageId}-${mode}-${VARIANT_KEY_SUFFIXES[variant]}`

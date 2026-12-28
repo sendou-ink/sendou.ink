@@ -95,7 +95,6 @@ export interface CastBroadcastState
 	team: Record<BroadcastView, BroadcastTeamSpotlight | null>;
 	/** The tournament's other matches being played, what the "elsewhere" ticker shows. */
 	otherMatches: BroadcastOtherMatch[];
-	/** The channel's stream queue as the dashboard shows it next to the featured match. */
 	streamQueue: BroadcastStreamQueue;
 }
 
@@ -265,7 +264,6 @@ export interface BroadcastBracketMatch {
 	isFed: boolean;
 }
 
-/** One team's tournament so far, what the team scene shows. */
 export interface BroadcastTeamSpotlight {
 	team: BroadcastTeam;
 	/** Over the sets played, as far as the view shows the featured match. */

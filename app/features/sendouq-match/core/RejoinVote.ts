@@ -90,7 +90,6 @@ export function extractOwnGroupVotesFromSendouqMatch(
 	);
 }
 
-/** Group member ids minus anyone who voted against continuing. */
 export function currentUserIds(
 	votes: RejoinVote[],
 	groupMemberIds: number[],

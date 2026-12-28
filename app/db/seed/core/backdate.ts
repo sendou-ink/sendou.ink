@@ -3,7 +3,6 @@ import { db } from "~/db/sql";
 import type { Tables } from "~/db/tables";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
 
-/** Tables `backdate` can address: those with an `id` for it to key the update on. */
 type BackdatableTable = {
 	[T in keyof Tables]: "id" extends keyof Tables[T] ? T : never;
 }[keyof Tables];

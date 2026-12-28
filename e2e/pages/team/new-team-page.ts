@@ -16,4 +16,12 @@ export class NewTeamPage {
 	async goto() {
 		await navigate({ page: this.page, url: NEW_TEAM_PAGE });
 	}
+
+	async gotoWithoutHydrating() {
+		await this.page.goto(NEW_TEAM_PAGE, { waitUntil: "commit" });
+	}
+
+	get nameInput() {
+		return this.page.getByLabel(/^Name *\*?$/);
+	}
 }

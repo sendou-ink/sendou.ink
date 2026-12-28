@@ -16,7 +16,6 @@ const SECTION_RANK: Record<RoundSection, number> = {
 	finals: 2,
 };
 
-/** Where a match stands in the play order. */
 export interface PlayOrderPosition {
 	/** Longest chain of matches before it, the depth of its feeding brackets included. */
 	depth: number;

@@ -7,9 +7,9 @@
  * the basket it has as open without its barrier. During a tab switch a mark
  * that looks otherwise on the tab shown fades into its new look. What each looks like is
  * `MapMarks`'s to say; the spawner's picture is `../spawner.png`, made from
- * the game's model. Plain Konva and DOM, no React.
+ * the game's model. Plain Konva and DOM, no Solid.
  */
-import Konva from "konva";
+
 import * as R from "remeda";
 import * as MapMarks from "../core/MapMarks";
 import type { Projection } from "../core/MapProjection";
@@ -22,6 +22,7 @@ import {
 import type * as PlanMap from "../core/PlanMap";
 import spawnerUrl from "../spawner.png";
 import type { BoardView } from "./BoardView";
+import * as Konva from "./Konva";
 
 /** Neighbouring pieces of a solid are drawn this much over each other, in map pixels, so no seam shows between them. */
 const SEAM_OVERLAP = 0.4;
@@ -98,7 +99,6 @@ export function create({
 		drawn.set(objective, marks);
 		return marks;
 	};
-	/** The mark of a kind whose ring a map point is in. */
 	const reachedMark = (kind: PlanMap.MapMark["kind"], [x, y]: Point) =>
 		map?.marks.findIndex((mark) => {
 			if (mark.kind !== kind || hiddenKinds.has(kind)) return false;

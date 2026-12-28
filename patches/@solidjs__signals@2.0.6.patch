@@ -1,0 +1,13 @@
+diff --git a/dist/prod/store/store.js b/dist/prod/store/store.js
+index 46e7a65e9d530f3a64dd6614eb81bca2a1bca4d4..f912a50a312c8b29d10e2d221b17fa56b7b32216 100644
+--- a/dist/prod/store/store.js
++++ b/dist/prod/store/store.js
+@@ -57,7 +57,7 @@ installStoreHooks(() => {}, () => {
+         if (e.ue !== NOT_PENDING || e.l & (CONFIG_OVERRIDE | CONFIG_HELD | CONFIG_GUESS)) return void (staged ??= new Set).add(e);
+     // One a lane carried may come back while anything is still out (a
+     // revert's kept guess, #4336): released once everything settled (S7).
+-        if (e.T !== null && !n) return void (laneCarried ??= new Set).add(e);
++        if (e.T !== null && !n && guess !== null) return void (laneCarried ??= new Set).add(e);
+     const t = e.O;
+     const r = e.Xe;
+     if (r === $TRACK) {

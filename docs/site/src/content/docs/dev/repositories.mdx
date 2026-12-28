@@ -49,7 +49,7 @@ export async function addInitialSkill(args: AddInitialSkillArgs, trx?: Transacti
 
 ## Transactions
 
-The repository owns the transaction — actions never open one (if it can be avoided).
+The repository owns the transaction — mutations never open one (if it can be avoided).
 
 - A function that writes to more than one table wraps itself in `db.transaction().execute(...)`.
 - A function callers may need to compose into a bigger transaction takes an optional `trx`:
@@ -108,8 +108,8 @@ Any user id the caller picks is an explicit parameter — `findAllByUserId(userI
 ## What belongs in a repository
 
 - Queries, row mapping, and DB-shape conversion. Nothing else.
-- Throw domain errors (`LimitReachedError`, `DuplicateEntryError`, `ConcurrentModificationError` from `~/utils/errors`), never an HTTP `Response`. Mapping to a status code is the action's job.
-- Importing core logic is fine when the transformation must be identical everywhere the data is read (e.g. `sortBadgesByFavorites`, `Progression`). Decisions that vary per caller belong in the loader/action.
+- Throw domain errors (`LimitReachedError`, `DuplicateEntryError`, `ConcurrentModificationError` from `~/utils/errors`), never an HTTP `Response`. Mapping to a status code is the mutation's job.
+- Importing core logic is fine when the transformation must be identical everywhere the data is read (e.g. `sortBadgesByFavorites`, `Progression`). Decisions that vary per caller belong in the query or mutation.
 - Repositories may import other repositories, but no cycles.
 
 ## Query style
@@ -139,7 +139,7 @@ Writes block the whole server (see [architecture.md](/dev/architecture/)), and o
 - Every list read is bounded — a `limit` parameter or a key that limits the result set.
 - Check `EXPLAIN QUERY PLAN` for new queries: no unexpected full table scans, indexes actually used.
 - Read functions on hot paths get a case in `scripts/benchmark-db/cases.ts` (run with `pnpm run bench:db`).
-- A select that runs on every request (the user middleware, the root loader) is built with `precompileSelect` (`~/db/precompiled-select`): Kysely builds and compiles it once, each call only swaps in the values, as building a query with subqueries can cost more than SQLite takes to run it. Its SQL can't depend on the values, so no variable length `in` list (pass the list as one JSON parameter to `json_each`), no conditional `where` and no "now" read while building: every value is a parameter. It throws on import when a value isn't bound as a parameter.
+- A select that runs on every request (the user middleware, the root queries) is built with `precompileSelect` (`~/db/precompiled-select`): Kysely builds and compiles it once, each call only swaps in the values, as building a query with subqueries can cost more than SQLite takes to run it. Its SQL can't depend on the values, so no variable length `in` list (pass the list as one JSON parameter to `json_each`), no conditional `where` and no "now" read while building: every value is a parameter. It throws on import when a value isn't bound as a parameter.
 
 ```ts
 const findLeanByIdQuery = precompileSelect(({ id }: { id: number }) =>
@@ -170,13 +170,11 @@ return Pagination.findPage({
 - **Two phases.** `query` is sorted and sliced into one page's ids, the total riding along as a window count; `rowsByIds` then selects the expensive fields (JSON subqueries, aggregates) for those ids only. The rows come back in phase one's order whatever order `rowsByIds` returns them in.
 - **Filters must be SQL.** Filtering fetched rows in JS gives short pages; a filter SQL can't express (e.g. one over cached skill tiers) is resolved to an id list first and passed in as a filter.
 - **The order is total.** `id` is appended as the last sort key so equal keys never swap between pages.
-- Pair it with `paginate()` (`~/utils/remix.server`) in the loader, which redirects a page past the end to the last one.
+- Pair it with `paginate()` (`~/utils/pagination.server`) in the query, which redirects a page past the end to the last one.
 
 ## Documentation
 
-Repositories are modules, so exported functions get a JSDoc one-liner saying what they return, plus any scoping that isn't visible from the name ("excludes private builds", "latest row per season"). Non-obvious SQL gets a comment explaining *why* it's written that way — especially when the obvious form was rejected for performance reasons.
-
-Private helpers can skip the JSDoc or keep it to a line.
+A function gets a JSDoc one-liner for what isn't visible from its name and types, most often scoping ("excludes private builds", "latest row per season"). `deleteById` needs none. Non-obvious SQL gets a comment explaining *why* it's written that way — especially when the obvious form was rejected for performance reasons.
 
 The JSDoc is shown on the feature's Repositories page of the docs site (see [living-docs.md](/dev/living-docs/)), next to the tables each function reads and writes.
 

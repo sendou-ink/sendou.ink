@@ -191,7 +191,6 @@ export function topWeaponUsages(
 		}));
 }
 
-/** Whether the season has ended. */
 export function isSeasonFinished(season: number, date = new Date()) {
 	return Seasons.allFinished(date).some((nth) => nth === season);
 }

@@ -188,7 +188,6 @@ function loadEnv() {
 	}
 }
 
-/** Sibling directories of this checkout that are also sendou.ink checkouts. */
 function discoverCheckouts() {
 	const parent = path.join(REPO_ROOT, "..");
 

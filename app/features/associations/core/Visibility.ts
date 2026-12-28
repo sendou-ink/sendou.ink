@@ -183,6 +183,31 @@ export function formIssues(
 	return issues;
 }
 
+/** Whether every audience the visibility form fields name is one of `associations`, the ones their form offers. */
+export function isOffered(
+	values: Parameters<typeof formIssues>[0],
+	associations: {
+		virtual: AssociationVirtualIdentifier[];
+		actual: Array<{ id: number }>;
+	},
+) {
+	const isOfferedIdentifier = (
+		identifier: FormAssociationIdentifier | "LINK_ONLY",
+	) => {
+		if (identifier === "PUBLIC" || identifier === "LINK_ONLY") return true;
+
+		return typeof identifier === "number"
+			? associations.actual.some((association) => association.id === identifier)
+			: associations.virtual.includes(identifier);
+	};
+
+	return (
+		isOfferedIdentifier(values.baseVisibility) &&
+		(!values.notFoundVisibility.at ||
+			isOfferedIdentifier(values.notFoundVisibility.forAssociation))
+	);
+}
+
 /**
  * The associations the user can limit content to plus the ones its rows already limit it to, so a form editing
  * them shows the current audience even if the user isn't (anymore) a member of it.

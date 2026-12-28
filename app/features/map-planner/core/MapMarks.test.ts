@@ -51,7 +51,6 @@ const shapesOfType = <TType extends MapMarks.MarkShape["type"]>(
 			shape.type === type,
 	);
 
-/** The corners of every polygon of the shapes. */
 const cornersOf = (shapes: MapMarks.MarkShape[]) =>
 	shapesOfType(shapes, "polygon").flatMap((shape) => shape.points);
 

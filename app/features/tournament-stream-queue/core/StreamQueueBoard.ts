@@ -33,7 +33,6 @@ const SHOWN_GAP_MINUTES = 10;
 /** Shown gaps are rounded to multiples of this. */
 const GAP_MINUTES_STEP = 5;
 
-/** A match as shown on the stream page. */
 export interface StreamQueueMatch {
 	/** `null` for a match not created yet, known only by its pair. */
 	id: number | null;

@@ -1,12 +1,6 @@
-import clsx from "clsx";
+import type { JSX } from "@solidjs/web";
 import styles from "./MatchPage.module.css";
 
-export function MatchPage({
-	children,
-	className,
-}: {
-	children?: React.ReactNode;
-	className?: string;
-}) {
-	return <div className={clsx(styles.root, className)}>{children}</div>;
+export function MatchPage(props: { children?: JSX.Element; class?: string }) {
+	return <div class={[styles.root, props.class]}>{props.children}</div>;
 }

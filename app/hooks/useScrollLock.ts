@@ -1,23 +1,23 @@
-import * as React from "react";
+import { type Accessor, createEffect, onSettled } from "solid-js";
 import { lockScroll } from "~/modules/scroll-lock/scroll-lock";
 
-export function useScrollLock(locked: boolean) {
-	React.useEffect(() => {
-		if (!locked) return;
+export function useScrollLock(locked: Accessor<boolean>) {
+	createEffect(locked, (isLocked) => {
+		if (!isLocked) return;
 		return lockScroll();
-	}, [locked]);
+	});
 }
 
 // Same as `useScrollLock` but specifically for native elements like dialor or popover
 export function useScrollLockWhileOpen(
-	ref: React.RefObject<HTMLElement | null>,
+	getElement: () => HTMLElement | undefined,
 ) {
-	React.useEffect(() => {
-		const element = ref.current;
+	onSettled(() => {
+		const element = getElement();
 		if (!element) return;
 
 		return lockScrollWhileOpen(element);
-	}, [ref]);
+	});
 }
 
 function lockScrollWhileOpen(element: HTMLElement) {

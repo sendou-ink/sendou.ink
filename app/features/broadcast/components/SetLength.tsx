@@ -1,15 +1,17 @@
-import { useTranslation } from "react-i18next";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { BroadcastMatch } from "../broadcast-types";
 
 /** "Bo5" or "Play all 3". */
-export function SetLength({
-	match,
-}: {
+export function SetLength(props: {
 	match: Pick<BroadcastMatch, "countType" | "count">;
 }) {
 	const { t } = useTranslation(["broadcast"]);
 
-	return match.countType === "BEST_OF"
-		? t("broadcast:overlay.bestOf", { count: match.count })
-		: t("broadcast:overlay.playAll", { count: match.count });
+	return (
+		<>
+			{props.match.countType === "BEST_OF"
+				? t("broadcast:overlay.bestOf", { count: props.match.count })
+				: t("broadcast:overlay.playAll", { count: props.match.count })}
+		</>
+	);
 }

@@ -24,37 +24,33 @@ const CATEGORIZATION_TYPES = [
 export const compAnalyzerSearchParams = SearchParams.define({
 	categorization: SP.param(v.picklist(CATEGORIZATION_TYPES), {
 		default: "category",
-		loader: false,
 	}),
 	weapons: SP.param(
 		v.pipe(v.array(numericEnum(mainWeaponIds)), v.maxLength(MAX_WEAPONS)),
 		{
 			default: [],
-			loader: false,
 		},
 	),
-	singleCombos: SP.param(v.boolean(), { default: false, loader: false }),
+	singleCombos: SP.param(v.boolean(), { default: false }),
 	rangeVariants: SP.param(
 		v.array(v.pipe(v.string(), v.regex(RANGE_VARIANT_ENTRY_REGEX))),
-		{ default: [], loader: false },
+		{ default: [] },
 	),
-	specialRanges: SP.param(v.boolean(), { default: false, loader: false }),
+	specialRanges: SP.param(v.boolean(), { default: false }),
 	hiddenRanges: SP.param(
 		v.pipe(v.array(numericEnum(mainWeaponIds)), v.maxLength(MAX_WEAPONS)),
-		{ default: [], loader: false },
+		{ default: [] },
 	),
 	subDef: SP.param(
 		v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(MAX_AP)),
 		{
 			default: 0,
-			loader: false,
 		},
 	),
 	res: SP.param(
 		v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(MAX_AP)),
 		{
 			default: 0,
-			loader: false,
 		},
 	),
 });

@@ -4,15 +4,16 @@
  * anchor icon (`../zone-anchor.png`, the game's). A neutral zone is hatched
  * in the game's neutral colour, a zone a team controls in the team's colour
  * with its anchor shaded in it. During a tab switch a zone changing hands
- * fades from one look to the other. Plain Konva and DOM, no React.
+ * fades from one look to the other. Plain Konva and DOM, no Solid.
  */
-import Konva from "konva";
+
 import type { PlanDocument, Point } from "../core/PlanDocument";
 import * as PlanGeometry from "../core/PlanGeometry";
 import type * as PlanMap from "../core/PlanMap";
 import { plannerZoneHatchingUrl } from "../plans-urls";
 import anchorUrl from "../zone-anchor.png";
 import type { BoardView } from "./BoardView";
+import * as Konva from "./Konva";
 
 /** The hatching of a zone nobody controls: the neutral colour of the game's captures. */
 const NEUTRAL_COLOR = "#c44abe";
@@ -198,7 +199,6 @@ export function create({
 	};
 }
 
-/** Loads the image, settling once it has loaded (after `onLoad`) or failed to. */
 function loaded(image: HTMLImageElement, url: string, onLoad: () => void) {
 	return new Promise<void>((resolve) => {
 		image.onload = () => {

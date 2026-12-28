@@ -77,7 +77,6 @@ export function plusTierVisibility({
 	return Math.max(requested, authorPlusTier);
 }
 
-/** Whether the author should be reminded to bump the post: from a week before it expires on, an expired post included. */
 export function needsBump(updatedAt: Date, now = new Date()) {
 	const expiresAt = add(updatedAt, { days: LFG.POST_FRESHNESS_DAYS });
 

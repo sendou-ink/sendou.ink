@@ -1,10 +1,10 @@
 # Polish reviewer brief
 
-Fill the `{{…}}` slots and hand this to each reviewing subagent. One reviewer per area, areas must not overlap.
+Fill the `{{…}}` slots (`{{REPO_DIR}}` is the absolute path of this checkout) and hand this to each reviewing subagent. One reviewer per area, areas must not overlap.
 
 ---
 
-You are reviewing the visual polish of sendou.ink (repo: `/Users/kalle/Developer/sendou.ink`) for one area of the site. A mechanical sweep already ran; you give every finding it made in your area a verdict, then look for what only eyes catch. Your output is a JSON file of findings a maintainer will review one by one, each with a screenshot or GIF, and a verdict file the next run starts from. **Read-only job: do not edit code, do not write to the database, do not restart the server.**
+You are reviewing the visual polish of sendou.ink (repo: `{{REPO_DIR}}`) for one area of the site. A mechanical sweep already ran; you give every finding it made in your area a verdict, then look for what only eyes catch. Your output is a JSON file of findings a maintainer will review one by one, each with a screenshot or GIF, and a verdict file the next run starts from. **Read-only job: do not edit code, do not write to the database, do not restart the server.**
 
 ## Your area
 
@@ -39,7 +39,7 @@ The site runs at `{{BASE_URL}}` (a production build on a seeded database, shared
   - **`--inspect=<selector>`** prints the numbers of the matching elements: box, text box, font, padding, margin, gap, overflow. **A finding that claims pixels ("4px off", "13px instead of 14") quotes them from here**, not from looking at a picture.
   - **`--read-only`** lets no write out of the page, so with it you may click anything: a button that would save, delete or send is cut off at the network. Use it to open what the sweep's steps open, and to get at validation messages (submit an empty form).
 - **One component across pages**: `node .claude/skills/polish/scripts/montage.mjs --selector=<selector> --out=<png> <url> <url>...` (or `--module=<its CSS module file>` for the pages the sweep saw it on) puts its crops into one picture with their sizes. The way to see whether a header, a card or a table is the same everywhere.
-- For anything the CLI can't express, write a short `.mjs` next to the scripts' `lib.mjs` conventions in your scratch folder `{{RUN_DIR}}/scratch-{{REVIEWER}}/` importing `/Users/kalle/Developer/sendou.ink/.claude/skills/polish/scripts/lib.mjs` (`launchBrowser`, `openSession`, `visit`, `settle`, `shootMarked`, `makeFlickerGif`).
+- For anything the CLI can't express, write a short `.mjs` next to the scripts' `lib.mjs` conventions in your scratch folder `{{RUN_DIR}}/scratch-{{REVIEWER}}/` importing `{{REPO_DIR}}/.claude/skills/polish/scripts/lib.mjs` (`launchBrowser`, `openSession`, `visit`, `settle`, `shootMarked`, `makeFlickerGif`).
 - **Finding the source**: class names in the build read `_name_hash` (e.g. `_ownerLink_1d649_201` is `.ownerLink` of a `*.module.css`). `grep -rn "\.ownerLink" app --include="*.module.css"` leads to the file; the component next to it uses `styles.ownerLink`. Shared components live in `app/components/`, feature ones in `app/features/<feature>/`.
 
 ## How to work

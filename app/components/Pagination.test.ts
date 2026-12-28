@@ -1,14 +1,12 @@
 import { describe, expect, test } from "vitest";
 import { getPageNumbers } from "./Pagination";
 
-/** What is rendered on a narrow (mobile) viewport — `desktopOnly` items are hidden. */
 function mobileView(currentPage: number, pagesCount: number) {
 	return getPageNumbers(currentPage, pagesCount)
 		.filter((item) => !item.desktopOnly)
 		.map((item) => item.value);
 }
 
-/** What is rendered on a wide (desktop) viewport — `mobileOnly` items are hidden. */
 function desktopView(currentPage: number, pagesCount: number) {
 	return getPageNumbers(currentPage, pagesCount)
 		.filter((item) => !item.mobileOnly)

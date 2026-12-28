@@ -13,7 +13,6 @@ type BroadcastThemeSource<Stylesheet extends string = string> =
 	| Stylesheet
 	| `${Stylesheet}.layout`;
 
-/** Source of each stylesheet's look and layout modules. */
 type StylesheetSources<Stylesheet extends string> = Record<
 	Stylesheet,
 	{ look: string; layout: string }
@@ -62,7 +61,6 @@ const SHARED_SETTING_NAMES = {
 	],
 } as const;
 
-/** A shared setting's variable name, `--bc-` left out. */
 type BroadcastSharedSettingKey =
 	(typeof SHARED_SETTING_NAMES)[keyof typeof SHARED_SETTING_NAMES][number] extends `--bc-${infer Key}`
 		? Key

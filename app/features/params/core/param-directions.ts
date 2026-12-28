@@ -20,7 +20,6 @@ const PARAM_DIRECTION_RULES: Array<{
 	// overrides the broader "InkConsume" rule below
 	{ match: "SpeedInkConsume", betterWhenHigher: true },
 
-	// lower is better
 	{ match: "InkConsume", betterWhenHigher: false },
 	{ match: "InkRecoverStop", betterWhenHigher: false },
 	{ match: "DegSwerve", betterWhenHigher: false },
@@ -33,7 +32,6 @@ const PARAM_DIRECTION_RULES: Array<{
 	{ match: "NakedFrame", betterWhenHigher: false },
 	{ match: "Dash_ChargeCancelableFrame", betterWhenHigher: false },
 
-	// higher is better
 	{ match: "Damage", betterWhenHigher: true },
 	{ match: "CanopyHP", betterWhenHigher: true },
 	{ match: "ArmorHP", betterWhenHigher: true },

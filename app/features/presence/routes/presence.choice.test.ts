@@ -1,24 +1,25 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
-import { wrappedAction } from "~/utils/Test";
+import { callHandler } from "~/utils/Test";
 import * as PresenceStore from "../core/PresenceStore.server";
-import type { presenceChoiceSchema } from "../presence-schemas";
-import { action } from "./presence.choice";
-
-const choiceAction = wrappedAction<typeof presenceChoiceSchema>({ action });
+import type { PresenceChoice } from "../presence-types";
+import { POST } from "./presence.choice";
 
 const users = UserFactory.pool();
 const userId = () => users.id(1);
+
+const choose = (choice: PresenceChoice) =>
+	callHandler(POST, { user: userId(), body: { choice } });
 
 beforeEach(async () => {
 	await users.create(1);
 	PresenceStore.clear();
 });
 
-describe("Presence choice action", () => {
+describe("POST /presence/choice", () => {
 	test("saves the choice, so the next connection starts with it", async () => {
-		await choiceAction({ choice: "FREE_TO_PLAY" }, { user: userId() });
+		await choose("FREE_TO_PLAY");
 
 		const user = await UserRepository.findLeanById(userId());
 		expect(user?.presenceChoice).toBe("FREE_TO_PLAY");
@@ -32,15 +33,13 @@ describe("Presence choice action", () => {
 		async ({ from, choice }) => {
 			PresenceStore.connect(userId(), from);
 
-			await choiceAction({ choice }, { user: userId() });
+			await choose(choice);
 
 			expect(PresenceStore.statusOf(userId())).toBe(choice);
 		},
 	);
 
 	test("refuses a choice that can't be picked", async () => {
-		await expect(
-			choiceAction({ choice: "INVISIBLE" } as never, { user: userId() }),
-		).rejects.toThrow("400");
+		await expect(choose("INVISIBLE" as never)).rejects.toThrow("400");
 	});
 });

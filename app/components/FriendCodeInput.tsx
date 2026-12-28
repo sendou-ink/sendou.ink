@@ -1,50 +1,52 @@
-import { useTranslation } from "react-i18next";
+import { Show } from "solid-js";
 import { Image } from "~/components/Image";
 import { InfoPopover } from "~/components/InfoPopover";
+import * as sendouqMutations from "~/features/sendouq/api/q-mutations";
 import { addFriendCodeSchema } from "~/features/sendouq/q-schemas";
 import { SendouForm } from "~/form/SendouForm";
-import { navIconUrl, SENDOUQ_PAGE } from "~/utils/urls";
+import { useTranslation } from "~/modules/i18n/useTranslation";
+import { navIconUrl } from "~/utils/urls";
 
 const FC_INFO_IMAGE_URL = navIconUrl("fc-info");
 
-export function FriendCodeInput({
-	friendCode,
-}: {
-	friendCode?: string | null;
-}) {
+export function FriendCodeInput(props: { friendCode?: string | null }) {
 	const { t } = useTranslation(["common"]);
 
-	if (friendCode) {
-		return <div className="font-bold text-center">SW-{friendCode}</div>;
-	}
-
 	return (
-		<SendouForm
-			schema={addFriendCodeSchema}
-			action={SENDOUQ_PAGE}
-			revalidateRoot
-			submitButtonText={t("common:actions.save")}
-		>
-			{({ FormField }) => (
-				<div className="stack sm">
-					<FormField name="friendCode" />
-					<div className="stack horizontal sm items-center text-lighter text-xs">
-						{t("common:fc.onceSetStaffOnly")}
-						<InfoPopover tiny>
-							<div className="stack sm">
-								<div className="text-xs font-bold">
-									{t("common:fc.whereToFind")}
-								</div>
-								<Image
-									path={FC_INFO_IMAGE_URL}
-									alt={t("common:fc.whereToFind")}
-									width={320}
-								/>
+		<Show
+			when={props.friendCode}
+			fallback={
+				<SendouForm
+					schema={addFriendCodeSchema}
+					mutation={sendouqMutations.addFriendCode}
+					submitButtonText={t("common:actions.save")}
+				>
+					{({ FormField }) => (
+						<div class="stack sm">
+							<FormField name="friendCode" />
+							<div class="stack horizontal sm items-center text-lighter text-xs">
+								{t("common:fc.onceSetStaffOnly")}
+								<InfoPopover tiny>
+									<div class="stack sm">
+										<div class="text-xs font-bold">
+											{t("common:fc.whereToFind")}
+										</div>
+										<Image
+											path={FC_INFO_IMAGE_URL}
+											alt={t("common:fc.whereToFind")}
+											width={320}
+										/>
+									</div>
+								</InfoPopover>
 							</div>
-						</InfoPopover>
-					</div>
-				</div>
+						</div>
+					)}
+				</SendouForm>
+			}
+		>
+			{(friendCode) => (
+				<div class="font-bold text-center">SW-{friendCode()}</div>
 			)}
-		</SendouForm>
+		</Show>
 	);
 }

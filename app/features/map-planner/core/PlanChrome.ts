@@ -18,13 +18,11 @@ import type { PlanEditor } from "./PlanEditor";
 import type { PlanSelection } from "./PlanSelection";
 import * as PlanTools from "./PlanTools";
 
-/** A player as their slot shows them: everything but where on the map their token is. */
 export type SlotPlayer = Omit<PlanPlayer, "position"> & {
 	/** Whether the token is on the map, i.e. placed and not hidden. */
 	isOnMap: boolean;
 };
 
-/** What the slot bar shows. */
 export interface SlotsShown {
 	players: Array<SlotPlayer | null>;
 	teamColors: [string, string];
@@ -33,7 +31,6 @@ export interface SlotsShown {
 	towerRiders: SlotIndex[];
 }
 
-/** The map of the tab shown. */
 export interface MapShown {
 	/** `null` for a blank map. */
 	stageId: StageId | null;
@@ -41,7 +38,6 @@ export interface MapShown {
 	variant?: MapVariant;
 }
 
-/** A tab as the tab bar shows it. */
 export interface TabShown {
 	id: string;
 	name: string;
@@ -50,7 +46,6 @@ export interface TabShown {
 	mode: ModeShort;
 }
 
-/** The players of the tab shown, its team colours, who carries the Rainmaker and who plays the tower. */
 export function slots(editor: PlanEditor): Derived.Derived<SlotsShown> {
 	return Derived.create({
 		sources: [editor],
@@ -72,7 +67,6 @@ export function slots(editor: PlanEditor): Derived.Derived<SlotsShown> {
 	});
 }
 
-/** The stage, mode and layout of the tab shown. */
 export function map(editor: PlanEditor): Derived.Derived<MapShown> {
 	return Derived.create({
 		sources: [editor],
@@ -84,7 +78,6 @@ export function map(editor: PlanEditor): Derived.Derived<MapShown> {
 	});
 }
 
-/** The tabs of the plan, in order. */
 export function tabs(editor: PlanEditor): Derived.Derived<TabShown[]> {
 	return Derived.create({
 		sources: [editor],

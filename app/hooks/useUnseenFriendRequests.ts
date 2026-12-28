@@ -1,4 +1,5 @@
 import * as R from "remeda";
+import type { Accessor } from "solid-js";
 import * as v from "valibot";
 import { usePersistedState } from "~/modules/persisted-state/hooks";
 import * as PersistedState from "~/modules/persisted-state/persisted-state";
@@ -14,12 +15,16 @@ export const seenFriendRequestsPersisted = PersistedState.define({
 });
 
 /** Incoming requests not yet seen; "seen" is tracked per device in local storage via {@link markFriendRequestsSeen}. */
-export function useUnseenFriendRequests(incomingRequestIds: number[]): number {
+export function useUnseenFriendRequests(
+	incomingRequestIds: Accessor<number[]>,
+): Accessor<number> {
 	const [seenIdsList] = usePersistedState(seenFriendRequestsPersisted);
 
-	const seenIds = new Set(seenIdsList);
+	return () => {
+		const seenIds = new Set(seenIdsList());
 
-	return incomingRequestIds.filter((id) => !seenIds.has(id)).length;
+		return incomingRequestIds().filter((id) => !seenIds.has(id)).length;
+	};
 }
 
 /**

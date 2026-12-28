@@ -12,7 +12,6 @@ export const TAB_SHOWN_MS = 3500;
 
 /** What a playback shows now. A new object on every change. */
 interface PlanPlaybackState {
-	/** The tab shown, from 0. */
 	tabIndex: number;
 	/** `false` while a tab is held. */
 	isPlaying: boolean;
@@ -23,7 +22,6 @@ interface PlanPlaybackState {
 /** See {@link create}. */
 export interface PlanPlayback {
 	getState: () => PlanPlaybackState;
-	/** Calls `listener` after every change, returns the unsubscribe function. */
 	subscribe: (listener: () => void) => () => void;
 	/** Shows the tab and stays on it. */
 	hold: (tabIndex: number) => void;
@@ -33,7 +31,6 @@ export interface PlanPlayback {
 	setOnScreen: (isOnScreen: boolean) => void;
 }
 
-/** A playback of a plan of `tabCount` tabs, playing from the first one. A plan of one tab has nothing to play. */
 export function create({ tabCount }: { tabCount: number }): PlanPlayback {
 	let state: PlanPlaybackState = {
 		tabIndex: 0,

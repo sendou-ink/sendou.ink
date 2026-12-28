@@ -30,15 +30,13 @@ const specialEffectTypes = SPECIAL_EFFECTS.map((effect) => effect.type) as [
 ];
 
 export const analyzerSearchParams = SearchParams.define({
-	weapon: SP.param(v.nullable(numericEnum(mainWeaponIds)), { loader: false }),
+	weapon: SP.param(v.nullable(numericEnum(mainWeaponIds))),
 	category: weaponLandingSearchParams.shape.category,
 	build: SP.custom(serializedBuildCodec, {
 		default: EMPTY_BUILD,
-		loader: false,
 	}),
 	build2: SP.custom(serializedBuildCodec, {
 		default: EMPTY_BUILD,
-		loader: false,
 	}),
 	lde: SP.param(
 		v.pipe(
@@ -49,12 +47,10 @@ export const analyzerSearchParams = SearchParams.define({
 		),
 		{
 			default: 0,
-			loader: false,
 		},
 	),
 	effect: SP.param(v.array(v.picklist(specialEffectTypes)), {
 		default: [],
-		loader: false,
 	}),
-	focused: SP.param(v.picklist([1, 2, 3]), { default: 1, loader: false }),
+	focused: SP.param(v.picklist([1, 2, 3]), { default: 1 }),
 });

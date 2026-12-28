@@ -136,7 +136,6 @@ export class ScannerCoachPage {
 			.reduce((seconds, part) => seconds * 60 + Number(part), 0);
 	}
 
-	/** A team chip of a cast game's coaching picker. */
 	castTeam({ game, team }: { game: number; team: "Alpha" | "Bravo" }) {
 		const side = team === "Alpha" ? 0 : 1;
 		return this.page.locator(

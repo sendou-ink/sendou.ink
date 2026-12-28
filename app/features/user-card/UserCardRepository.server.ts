@@ -35,7 +35,7 @@ import { isValidUnverifiedXp } from "./user-card-utils";
 /**
  * `UserCardData` for many users, keyed by user id. One batched query ({@link userCardDataJsonObject})
  * merged with the in-memory SEASON cache (`userSkills`); `privateNote` is scoped to the acting user.
- * Spread the result into a route loader so `UserCard` can find it.
+ * Spread the result into a query's value so `UserCard` can find it.
  */
 export async function findAllByUserIds({
 	userIds,
@@ -43,7 +43,6 @@ export async function findAllByUserIds({
 	includeHiddenStats = false,
 }: {
 	userIds: Array<number>;
-	/** Opt-in fields skipped from the query by default. */
 	include?: { friendCode?: boolean };
 	/** Keep hidden stats in `stats`; only the edit page opts in, so hidden values never reach a viewer. */
 	includeHiddenStats?: boolean;
@@ -79,7 +78,6 @@ export async function findAllByUserIdsCached({
 	include,
 }: {
 	userIds: Array<number>;
-	/** Opt-in fields skipped from the query by default. */
 	include?: { friendCode?: boolean };
 }): Promise<{ userCards: UserCardsById }> {
 	if (ServerConfig.disableCache) return findAllByUserIds({ userIds, include });
@@ -127,7 +125,28 @@ export async function findAllByUserIdsCached({
 	return { userCards };
 }
 
-/** Drops every cached card. */
+/**
+ * What a roster shows of its players' cards before one is opened, for a page whose cards are loaded on the press
+ * (`loadOnOpen`): the sentiment of the acting user's private note, and the friend code where opted into.
+ */
+export async function findRosterFieldsByUserIds({
+	userIds,
+	include,
+}: {
+	userIds: Array<number>;
+	include?: { friendCode?: boolean };
+}) {
+	const privateNotes = await findPrivateNotesByTargetIds(userIds);
+	const friendCodes = include?.friendCode
+		? await findFriendCodesByUserIds(userIds)
+		: new Map<number, string>();
+
+	return (userId: number) => ({
+		noteSentiment: privateNotes.get(userId)?.sentiment ?? null,
+		friendCode: friendCodes.get(userId) ?? null,
+	});
+}
+
 export function clearUserCardCache() {
 	cardCache.clear();
 }

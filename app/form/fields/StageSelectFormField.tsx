@@ -11,33 +11,35 @@ type StageSelectFormFieldProps = FormFieldProps<"stage-select"> & {
 	disabled?: boolean;
 };
 
-export function StageSelectFormField({
-	name,
-	label,
-	bottomText,
-	error,
-	required,
-	value,
-	onChange,
-	onBlur,
-	disabled,
-}: StageSelectFormFieldProps) {
-	const { translatedLabel } = useTranslatedTexts({ label });
+export function StageSelectFormField(props: StageSelectFormFieldProps) {
+	const { translatedLabel } = useTranslatedTexts({ label: () => props.label });
+	const aria = () =>
+		ariaAttributes({
+			name: props.name,
+			error: props.error,
+			bottomText: props.bottomText,
+		});
 
 	return (
-		<div className={styles.root}>
+		<div class={styles.root}>
 			<StageSelect
-				label={translatedLabel}
-				value={value}
+				label={translatedLabel()}
+				value={props.value}
 				onChange={(id) => {
-					onChange(id);
-					onBlur?.(id);
+					props.onChange(id);
+					props.onBlur?.(id);
 				}}
-				isRequired={required}
-				isDisabled={disabled}
-				{...ariaAttributes({ name, error, bottomText })}
+				isRequired={props.required}
+				isDisabled={props.disabled}
+				aria-invalid={aria()["aria-invalid"]}
+				aria-describedby={aria()["aria-describedby"]}
+				aria-errormessage={aria()["aria-errormessage"]}
 			/>
-			<FormFieldMessages name={name} error={error} bottomText={bottomText} />
+			<FormFieldMessages
+				name={props.name}
+				error={props.error}
+				bottomText={props.bottomText}
+			/>
 		</div>
 	);
 }

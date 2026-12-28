@@ -51,7 +51,6 @@ export class TournamentAdminBoardPage {
 	}
 
 	/** The symbol of an auto-assigned match, opens its explanation. */
-	/** The marker of a match in a lane showing it is on stream. */
 	onStreamMarker(stationId: number | null, matchId: number) {
 		return this.matchInLane(stationId, matchId).getByTestId(
 			"board-match-on-stream",
@@ -87,7 +86,6 @@ export class TournamentAdminBoardPage {
 		});
 	}
 
-	/** Drags the match by its handle into the lane of the station. */
 	dragMatch(matchId: number, stationId: number) {
 		return waitForPOSTResponse(this.page, () =>
 			dragAndDrop(this.page, {

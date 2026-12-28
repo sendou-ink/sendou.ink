@@ -15,7 +15,6 @@ export const SKIPPABLE_ROUNDS = {
 	],
 } as const satisfies Record<EliminationType, SkippableRound[]>;
 
-/** Every round that can be skipped in some bracket type. */
 export const ALL_SKIPPABLE_ROUNDS = [
 	...SKIPPABLE_ROUNDS.single_elimination,
 	...SKIPPABLE_ROUNDS.double_elimination,
@@ -40,7 +39,6 @@ export function prerequisitesOf(round: SkippableRound): SkippableRound[] {
 	);
 }
 
-/** Skipped rounds after skipping `round`, which also skips every round depending on it. */
 export function withSkipped(
 	type: EliminationType,
 	skipped: SkippableRound[],
@@ -49,7 +47,6 @@ export function withSkipped(
 	return inPlayOrder(type, [...skipped, round, ...DEPENDENTS[round]]);
 }
 
-/** Skipped rounds after playing `round`, which also plays every round it depends on. */
 export function withPlayed(
 	type: EliminationType,
 	skipped: SkippableRound[],
@@ -63,7 +60,6 @@ export function withPlayed(
 	);
 }
 
-/** Whether every round of the bracket type can be skipped and every round depending on a skipped one is skipped too. */
 export function isValid(
 	type: EliminationType,
 	skipped: SkippableRound[],

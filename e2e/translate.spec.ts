@@ -36,7 +36,7 @@ test.describe("Translate", () => {
 		expect(common["actions.save"]).toBeTruthy();
 
 		await translate.locators.previewButton.click();
-		await expect(page).toHaveURL((url) => url.pathname === "/");
+		await expect(page).toHaveURL(/:\d+\/\?lng=de$/);
 
 		await expect(translate.locators.previewBanner).toBeVisible();
 		await expect(translate.previewedText(DRAFT)).toBeVisible();

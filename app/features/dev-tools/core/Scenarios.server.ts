@@ -46,6 +46,7 @@ import { runWithoutWebPush } from "~/features/notifications/core/push-suppressio
 import { refreshSendouQInstance } from "~/features/sendouq/core/SendouQ.server";
 import { FULL_GROUP_SIZE } from "~/features/sendouq/q-constants";
 import * as SQMatchRepository from "~/features/sendouq-match/SQMatchRepository.server";
+import { tournamentLandingPage } from "~/features/tournament/tournament-urls";
 import { tournamentFromDB } from "~/features/tournament-bracket/core/Tournament.server";
 import { tournamentBracketsPage } from "~/features/tournament-bracket/tournament-bracket-urls";
 import { databaseTimestampNow, dateToDatabaseTimestamp } from "~/utils/dates";
@@ -63,7 +64,6 @@ import {
 	teamPage,
 	tournamentAdminPage,
 	tournamentMatchPage,
-	tournamentPage,
 	tournamentRegisterPage,
 	tournamentStationsDisplayPage,
 	tournamentSubsPage,
@@ -369,7 +369,18 @@ const SCENARIOS: Scenario[] = [
 				});
 			}
 
-			return { userId: organizerId, path: tournamentPage(tournament.id) };
+			return {
+				userId: organizerId,
+				path: tournamentLandingPage({
+					tournamentId: tournament.id,
+					status:
+						progress === "registration"
+							? "UPCOMING"
+							: progress === "finished"
+								? "FINISHED"
+								: "ONGOING",
+				}),
+			};
 		},
 	}),
 	defineScenario({
@@ -1520,7 +1531,6 @@ function selectParam<const Value extends string>(
 	return { kind: "select", label, options, default: defaultValue };
 }
 
-/** The parameter values, or a message saying which one is wrong. */
 function resolveParams(
 	specs: Record<string, ParamSpec>,
 	rawParams: Record<string, unknown>,
@@ -1609,7 +1619,6 @@ async function registerTeams(
 	return teams;
 }
 
-/** Full rosters of fresh users, one per team. */
 async function freshTeamRosters(count: number) {
 	const rosters: number[][] = [];
 	for (let teamNth = 1; teamNth <= count; teamNth++) {

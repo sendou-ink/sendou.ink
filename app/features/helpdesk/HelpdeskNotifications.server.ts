@@ -104,7 +104,6 @@ export async function notifyResolved({
 	});
 }
 
-/** Tells the user a handler added them to the post's thread. */
 export async function notifyAdded({
 	postId,
 	userId,

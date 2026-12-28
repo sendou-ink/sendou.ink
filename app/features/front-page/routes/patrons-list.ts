@@ -4,11 +4,11 @@ import * as UserRepository from "~/features/user-page/UserRepository.server";
 
 const MAX_CACHE_SECONDS = 60 * 60 * 4;
 
-export type PatronsListLoaderData = {
+export type PatronsListResponse = {
 	patrons: Awaited<ReturnType<typeof UserRepository.findAllPatronsForFooter>>;
 };
 
-export const loader = async () => {
+export const GET = async () => {
 	return Response.json(
 		{
 			patrons: await UserRepository.findAllPatronsForFooter(),

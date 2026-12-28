@@ -2,7 +2,6 @@ import type { Page } from "@playwright/test";
 import { userVodsPage } from "~/utils/urls";
 import { navigate } from "../../helpers/playwright";
 
-/** `/u/:identifier/vods` */
 export class UserVodsPage {
 	private readonly page: Page;
 

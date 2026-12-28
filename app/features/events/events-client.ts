@@ -36,7 +36,7 @@ export interface EventsClient {
 	disconnect: () => void;
 	/** Snapshot of the connection state; CONNECTED means the server's hello has arrived. */
 	getReadyState: () => EventsReadyState;
-	/** Subscribes to ready state changes, for `useSyncExternalStore`. Returns an unsubscribe function. */
+	/** Subscribes to ready state changes, for `useExternalStore`. Returns an unsubscribe function. */
 	subscribeToReadyState: (listener: () => void) => () => void;
 	/** Registers a listener for all incoming server events. Returns an unsubscribe function. */
 	addEventListener: (listener: (event: ServerEvent) => void) => () => void;

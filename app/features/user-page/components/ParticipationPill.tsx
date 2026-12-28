@@ -1,32 +1,32 @@
-import clsx from "clsx";
+import { For, Show } from "solid-js";
 import styles from "./ParticipationPill.module.css";
 import type { UserResultsTableProps } from "./UserResultsTable";
 
-export function ParticipationPill({
-	setResults,
-}: {
+export function ParticipationPill(props: {
 	setResults: UserResultsTableProps["results"][number]["setResults"];
 }) {
-	if (!setResults) {
-		return null;
-	}
-
-	const playedCount = setResults.filter(Boolean).length;
-	const playedPercentage = Math.round((playedCount / setResults.length) * 100);
+	const playedPercentage = (setResults: NonNullable<typeof props.setResults>) =>
+		Math.round((setResults.filter(Boolean).length / setResults.length) * 100);
 
 	return (
-		<div className={styles.container}>
-			<div className={styles.text}>{playedPercentage}%</div>
-			<div className={styles.pill}>
-				{setResults.map((result, i) => (
-					<div
-						key={i}
-						className={clsx(styles.pillLine, {
-							[styles.participating]: result,
-						})}
-					/>
-				))}
-			</div>
-		</div>
+		<Show when={props.setResults}>
+			{(setResults) => (
+				<div class={styles.container}>
+					<div class={styles.text}>{playedPercentage(setResults())}%</div>
+					<div class={styles.pill}>
+						<For each={setResults()} keyed={false}>
+							{(result) => (
+								<div
+									class={[
+										styles.pillLine,
+										{ [styles.participating]: Boolean(result()) },
+									]}
+								/>
+							)}
+						</For>
+					</div>
+				</div>
+			)}
+		</Show>
 	);
 }

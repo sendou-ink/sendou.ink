@@ -63,12 +63,10 @@ type MessagePart =
 	| { type: "emote"; emote: SiteEmote }
 	| { type: "customEmote"; id: number };
 
-/** The token a site emote is sent as. */
 export function token(emote: SiteEmote) {
 	return `<emote-${emoteId(emote)}>`;
 }
 
-/** The token a custom emote is sent as. */
 export function customToken(id: number) {
 	return `<emote-${id}>`;
 }
@@ -117,7 +115,6 @@ export function collapseTokens(contents: string) {
 	return contents.replace(EMOTE_TOKEN_REGEX, "e");
 }
 
-/** The ids of the message's custom emotes, each once. */
 export function customEmoteIds(contents: string) {
 	const ids = Array.from(contents.matchAll(EMOTE_TOKEN_REGEX), (match) =>
 		customId(match[1]),
@@ -136,7 +133,6 @@ export function hasValid(contents: string) {
 	);
 }
 
-/** The URL of a site emote's image. */
 export function imageUrl(emote: SiteEmote) {
 	switch (emote.type) {
 		case "weapon":

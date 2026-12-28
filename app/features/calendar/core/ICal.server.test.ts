@@ -32,10 +32,14 @@ describe("ICal.feed", () => {
 	test("links the event's page with an absolute URL", () => {
 		const ical = ICal.feed({
 			productId: "test",
-			events: [ICal.fromSidebarEvent(makeSidebarEvent({ url: "/to/5" }))],
+			events: [
+				ICal.fromSidebarEvent(
+					makeSidebarEvent({ type: "scrim", url: "/scrims/5" }),
+				),
+			],
 		});
 
-		expect(ical).toMatch(/^URL:https?:\/\/.+\/to\/5\r?$/m);
+		expect(ical).toMatch(/^URL:https?:\/\/.+\/scrims\/5\r?$/m);
 	});
 });
 
@@ -67,6 +71,14 @@ describe("ICal.fromSidebarEvent", () => {
 		);
 
 		expect(event.title).toBe("Scrim vs. Team Olive");
+	});
+
+	test("links a tournament's page that is right whatever its status", () => {
+		const event = ICal.fromSidebarEvent(
+			makeSidebarEvent({ type: "tournament", id: 5, url: "/to/5/info" }),
+		);
+
+		expect(event.url).toBe("/to/5");
 	});
 
 	test("events of different types with the same id get different UIDs", () => {
@@ -139,6 +151,7 @@ function makeCalendarEvent(
 		organization: null,
 		authorId: 1,
 		type: "calendar",
+		tournamentId: null,
 		normalizedTeamCount: 0,
 		badges: [],
 		trophyId: null,

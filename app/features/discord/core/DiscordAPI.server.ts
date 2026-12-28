@@ -37,7 +37,6 @@ export function exchangeLinkedRoleCode(request: Request) {
 const userSchema = v.object({ id: v.string() });
 const rateLimitSchema = v.object({ retry_after: v.number() });
 
-/** Discord id of the user the access token belongs to. */
 export async function fetchUserId(accessToken: string) {
 	const response = await fetchWithTimeout(
 		`${API_URL}/users/@me`,

@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import type { Tables } from "~/db/tables";
 import { artFormSchema } from "~/features/art/art-schemas";
 import { newArtPage } from "~/features/art/art-urls";
@@ -6,7 +6,6 @@ import { navigate, selectUser, setSwitch } from "../../helpers/playwright";
 import { createFormHelpers } from "../../helpers/playwright-form";
 import { UserArtPage } from "./user-art-page";
 
-/** `/art/new` */
 export class NewArtPage {
 	private readonly page: Page;
 	readonly locators;
@@ -35,8 +34,12 @@ export class NewArtPage {
 		await navigate({ page: this.page, url: newArtPage(artId) });
 	}
 
-	async selectImage(filePath: string) {
-		await this.locators.fileInput.setInputFiles(filePath);
+	async selectImage(
+		image: string | { name: string; mimeType: string; buffer: Buffer },
+	) {
+		await this.locators.fileInput.setInputFiles(image);
+		// the form holds the image only once the browser has compressed it
+		await expect(this.locators.preview).toBeVisible();
 	}
 
 	/** Adds the user to the users the art is of, the first empty slot taking them. */

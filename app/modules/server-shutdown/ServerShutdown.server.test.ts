@@ -80,7 +80,6 @@ async function openStream(url: string) {
 	};
 }
 
-/** Closes the server the way `react-router-serve` does on SIGTERM, resolving to how long it took. */
 function closeServer() {
 	const startedAt = Date.now();
 

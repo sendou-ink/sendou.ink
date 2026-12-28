@@ -155,7 +155,7 @@ function shotCssWidth(shot) {
 /** Accent and second accent of the page's OG image, the colors of its nav icon. */
 function pageColors(ogPage) {
 	const source = fs.readFileSync(
-		path.join(REPO_ROOT, "app/features/admin/routes/og-images.tsx"),
+		path.join(REPO_ROOT, "app/features/admin/routes/admin_.og-images.dev.tsx"),
 		"utf8",
 	);
 	const match = source.match(

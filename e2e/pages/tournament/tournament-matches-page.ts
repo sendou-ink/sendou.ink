@@ -27,7 +27,6 @@ export class TournamentMatchesPage {
 		return this.locators.scheduledSets.getByTestId(`set-row-${matchId}`);
 	}
 
-	/** The row of a played set, on the past tab. */
 	pastSet(matchId: number) {
 		return this.locators.pastSets.getByTestId(`set-row-${matchId}`);
 	}

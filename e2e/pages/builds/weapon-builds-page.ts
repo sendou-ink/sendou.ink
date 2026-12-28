@@ -32,12 +32,10 @@ export class WeaponBuildsPage {
 		return new BuildCard(this.locators.buildCards.nth(nth));
 	}
 
-	/** Expands the first author's stack to show all of their builds. */
 	async expandStack() {
 		await this.locators.expandStackButtons.first().click();
 	}
 
-	/** Folds the first expanded author's builds back into a stack. */
 	async collapseStack() {
 		await this.locators.collapseStackButtons.first().click();
 	}
@@ -53,12 +51,10 @@ export class WeaponBuildsPage {
 		}
 	}
 
-	/** Switches to the weapon's ability stats tab. */
 	async openAbilityStats() {
 		await this.locators.abilityStatsTab.click();
 	}
 
-	/** Switches to the weapon's popular builds tab. */
 	async openPopularBuilds() {
 		await this.locators.popularBuildsTab.click();
 		return new PopularBuildsPage(this.page);

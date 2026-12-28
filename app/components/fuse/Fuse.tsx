@@ -1,10 +1,9 @@
-import clsx from "clsx";
-import { useEffect } from "react";
-import { useLocation } from "react-router";
+import { useLocation } from "@solidjs/router";
+import { type Accessor, createEffect, Show } from "solid-js";
 import { Config } from "~/config";
+import { useUser } from "~/features/auth/core/user";
 import { simulateAdsPersisted } from "~/features/dev-tools/dev-tools-persisted";
 import { usePersistedState } from "~/modules/persisted-state/hooks";
-import type { RootLoaderData } from "~/root";
 import styles from "./Fuse.module.css";
 
 declare global {
@@ -22,12 +21,15 @@ export const FUSE_STICKY_FOOTER_SELECTOR =
 	".publift-widget-sticky_footer-container";
 
 /** Whether the page lays out ad slots: Fuse is enabled or the dev tools simulate ads, and the viewer isn't a supporter. */
-export function useAdsShown(user: RootLoaderData["user"] | undefined) {
+export function useAdsShown(): Accessor<boolean> {
+	const user = useUser();
 	const isSimulating = useIsSimulatingAds();
 
-	if (user?.roles.includes("MINOR_SUPPORT")) return false;
+	return () => {
+		if (user()?.roles.includes("MINOR_SUPPORT")) return false;
 
-	return Config.fuseEnabled || isSimulating;
+		return Config.fuseEnabled || isSimulating();
+	};
 }
 
 function callPageInit() {
@@ -38,37 +40,42 @@ function callPageInit() {
 }
 
 export function FusePageInit() {
-	const { pathname } = useLocation();
+	const location = useLocation();
 
-	useEffect(() => {
-		callPageInit();
-	}, [pathname]);
+	createEffect(
+		() => location.pathname,
+		() => {
+			callPageInit();
+		},
+	);
 
 	return null;
 }
 
-export function FuseZone({
-	id,
-	fuseSlot,
-	className,
-}: {
+export function FuseZone(props: {
 	id: string;
 	fuseSlot: string;
-	className?: string;
+	class?: string;
 }) {
 	const isSimulating = useIsSimulatingAds();
 
-	useEffect(() => {
-		window.fusetag = window.fusetag || { que: [] };
-		window.fusetag.que.push(() => {
-			window.fusetag.registerZone?.(id);
-		});
-	}, [id]);
+	createEffect(
+		() => props.id,
+		(id) => {
+			window.fusetag = window.fusetag || { que: [] };
+			window.fusetag.que.push(() => {
+				window.fusetag.registerZone?.(id);
+			});
+		},
+	);
 
 	return (
-		<div id={id} data-fuse={fuseSlot} className={className}>
-			{isSimulating ? (
-				<SimulatedAd className={styles.simulatedLeaderboard} label={fuseSlot} />
+		<div id={props.id} data-fuse={props.fuseSlot} class={props.class}>
+			{isSimulating() ? (
+				<SimulatedAd
+					class={styles.simulatedLeaderboard}
+					label={props.fuseSlot}
+				/>
 			) : null}
 		</div>
 	);
@@ -78,38 +85,32 @@ export function FuseZone({
 export function SimulatedStickyFooterAd() {
 	const isSimulating = useIsSimulatingAds();
 
-	if (!isSimulating) return null;
-
 	return (
-		<div
-			className={clsx(
-				FUSE_STICKY_FOOTER_SELECTOR.slice(1),
-				styles.simulatedStickyFooter,
-			)}
-		>
-			<SimulatedAd
-				className={styles.simulatedStickyFooterAd}
-				label="sticky_footer"
-			/>
-		</div>
+		<Show when={isSimulating()}>
+			<div
+				class={[
+					FUSE_STICKY_FOOTER_SELECTOR.slice(1),
+					styles.simulatedStickyFooter,
+				]}
+			>
+				<SimulatedAd
+					class={styles.simulatedStickyFooterAd}
+					label="sticky_footer"
+				/>
+			</div>
+		</Show>
 	);
 }
 
-const useIsSimulatingAds =
+const useIsSimulatingAds: () => Accessor<boolean> =
 	import.meta.env.DEV && !Config.fuseEnabled
 		? () => usePersistedState(simulateAdsPersisted)[0]
-		: () => false;
+		: () => () => false;
 
-function SimulatedAd({
-	className,
-	label,
-}: {
-	className: string;
-	label: string;
-}) {
+function SimulatedAd(props: { class: string; label: string }) {
 	return (
-		<div className={clsx(styles.simulatedAd, className)} aria-hidden>
-			Ad · {label}
+		<div class={[styles.simulatedAd, props.class]} aria-hidden="true">
+			Ad · {props.label}
 		</div>
 	);
 }

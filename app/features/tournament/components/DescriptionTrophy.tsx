@@ -1,33 +1,27 @@
-import { lazy, Suspense } from "react";
+import { Loading, lazy } from "solid-js";
 import styles from "./DescriptionTrophy.module.css";
 
 // lazy so the WebGL renderer only loads for descriptions that show the trophy
-const Trophy = lazy(() =>
-	import("~/features/trophies/components/Trophy").then((module) => ({
-		default: module.Trophy,
-	})),
-);
+const Trophy = lazy(() => import("~/features/trophies/components/Trophy"), {
+	export: "Trophy",
+});
 
 /** The tournament's trophy prize, shown where the description has the `<trophy />` macro. */
-export function DescriptionTrophy({
-	model,
-	tier,
-	tentativeTier,
-}: {
+export function DescriptionTrophy(props: {
 	model: string;
 	tier: number | null;
 	tentativeTier: number | null;
 }) {
 	return (
-		<div className={styles.slot}>
-			<Suspense fallback={null}>
+		<div class={styles.slot}>
+			<Loading fallback={null}>
 				<Trophy
-					model={model}
-					tier={tier}
-					tentativeTier={tentativeTier}
+					model={props.model}
+					tier={props.tier}
+					tentativeTier={props.tentativeTier}
 					staticOnSoftwareRendering
 				/>
-			</Suspense>
+			</Loading>
 		</div>
 	);
 }

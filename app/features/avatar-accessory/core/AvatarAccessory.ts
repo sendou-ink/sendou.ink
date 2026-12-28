@@ -57,7 +57,6 @@ const ACCESSORIES: Record<
 /** Side of the coordinate space {@link layerSvg} draws in. */
 const LAYER_SIZE = 1000;
 
-/** Accessories that can be worn at `date`. */
 export function availableAt(date: Date): AvatarAccessoryId[] {
 	return AVATAR_ACCESSORY_IDS.filter((id) =>
 		isWithinWindow(ACCESSORIES[id].window, date),

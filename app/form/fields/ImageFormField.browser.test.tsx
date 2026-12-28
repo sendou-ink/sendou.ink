@@ -1,8 +1,7 @@
-import * as React from "react";
-import { createMemoryRouter, RouterProvider } from "react-router";
+import { createSignal } from "solid-js";
 import { describe, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { render } from "vitest-browser-react";
+import { render } from "~/utils/test-render";
 import type { ImageFieldDimensions, ImageFieldValue } from "../image-field";
 import { ImageFormField } from "./ImageFormField";
 
@@ -128,7 +127,7 @@ async function renderWithExistingImage({
 	};
 
 	function Harness() {
-		const [value, setValue] = React.useState<ImageFieldValue>(result.value);
+		const [value, setValue] = createSignal<ImageFieldValue>(result.value);
 		return (
 			<ImageFormField
 				name="image"
@@ -136,7 +135,7 @@ async function renderWithExistingImage({
 				dimensions="logo"
 				disabled={disabled}
 				readOnly={readOnly}
-				value={value}
+				value={value()}
 				onChange={(newValue) => {
 					result.value = newValue;
 					setValue(newValue);
@@ -145,8 +144,7 @@ async function renderWithExistingImage({
 		);
 	}
 
-	const router = createMemoryRouter([{ path: "*", element: <Harness /> }]);
-	await render(<RouterProvider router={router} />);
+	await render(() => <Harness />);
 
 	return result;
 }
@@ -165,13 +163,13 @@ async function pickImage({
 	const result: { value: ImageFieldValue } = { value: null };
 
 	function Harness() {
-		const [value, setValue] = React.useState<ImageFieldValue>(null);
+		const [value, setValue] = createSignal<ImageFieldValue>(null);
 		return (
 			<ImageFormField
 				name="image"
 				label="Image"
 				dimensions={dimensions}
-				value={value}
+				value={value()}
 				onChange={(newValue) => {
 					result.value = newValue;
 					setValue(newValue);
@@ -180,8 +178,7 @@ async function pickImage({
 		);
 	}
 
-	const router = createMemoryRouter([{ path: "*", element: <Harness /> }]);
-	await render(<RouterProvider router={router} />);
+	await render(() => <Harness />);
 
 	const file = await stripedImageFile(stripes, stripeSize);
 	if (via === "drop") {

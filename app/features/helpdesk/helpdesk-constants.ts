@@ -58,7 +58,6 @@ export const TOURNAMENT_TEAM_CATEGORIES: TournamentHelpdeskCategory[] = [
 	"CHECK_IN_PROBLEM",
 ];
 
-/** Every category of every helpdesk. */
 export const HELPDESK_CATEGORIES = [
 	...SITE_HELPDESK_CATEGORIES,
 	...TOURNAMENT_HELPDESK_CATEGORIES.filter((category) => category !== "OTHER"),
@@ -68,7 +67,6 @@ export type HelpdeskCategory =
 	| (typeof SITE_HELPDESK_CATEGORIES)[number]
 	| TournamentHelpdeskCategory;
 
-/** How a resolved post ended. */
 const HELPDESK_OUTCOMES = ["RESOLVED", "CANCELED"] as const;
 
 export type HelpdeskOutcome = (typeof HELPDESK_OUTCOMES)[number];
@@ -110,7 +108,7 @@ export type HelpdeskOneClickAction =
 /** Channel of the site helpdesk's inbox: it refetches on new posts, messages and status changes. Site staff only. */
 export const SITE_HELPDESK_INBOX_CHANNEL = "helpdesk-inbox";
 
-/** Channel of a tournament helpdesk's inbox, like {@link SITE_HELPDESK_INBOX_CHANNEL}. A tournament topic, so anyone may subscribe: it only makes the page refetch through its loader. */
+/** Channel of a tournament helpdesk's inbox, like {@link SITE_HELPDESK_INBOX_CHANNEL}. A tournament topic, so anyone may subscribe: it only makes the page refetch its queries. */
 export const tournamentHelpdeskInboxChannel = (tournamentId: number) =>
 	`${CHANNEL_PREFIX.tournament}${tournamentId}__helpdesk`;
 

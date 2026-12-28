@@ -6,7 +6,7 @@ type NewPageValues = Parameters<typeof helpdeskNewSearchParams.href>[1];
 export const helpdeskNewPage = (values: NewPageValues = {}) =>
 	helpdeskNewSearchParams.href(`${HELPDESK_PAGE}/new`, values);
 
-/** The site page of a post, which also takes every post's actions. A tournament post's page redirects to {@link helpdeskPostPageOf}. */
+/** The site page of a post. A tournament post's page redirects to {@link helpdeskPostPageOf}. */
 export const helpdeskPostPage = (postId: number) =>
 	`${HELPDESK_PAGE}/${postId}`;
 

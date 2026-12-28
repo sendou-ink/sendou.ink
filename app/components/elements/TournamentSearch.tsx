@@ -1,7 +1,5 @@
-import { sub } from "date-fns";
-import type * as React from "react";
-import type { TournamentSearchLoaderData } from "~/features/tournament/routes/to.search";
-import { tournamentSearchSearchParams } from "~/features/tournament/tournament-search-params";
+import { omit } from "solid-js";
+import * as tournamentSearchQueries from "~/features/tournament/api/tournament-search-queries";
 import { LocaleTime } from "../LocaleTime";
 import {
 	SearchSelect,
@@ -12,41 +10,40 @@ import {
 } from "./SearchSelect";
 import { useEntitySearch } from "./useEntitySearch";
 
-export type TournamentSearchItem = NonNullable<
-	Extract<TournamentSearchLoaderData, { tournaments: unknown }>
->["tournaments"][number];
+type TournamentSearchData = Awaited<
+	ReturnType<typeof tournamentSearchQueries.tournamentSearch>
+>;
+
+export type TournamentSearchItem =
+	NonNullable<TournamentSearchData>["tournaments"][number];
 
 interface TournamentSearchProps extends SearchSelectFieldProps {
 	initialTournamentId?: number;
 	/** Only tournaments that have already started, instead of the default recent + upcoming window. */
 	pastOnly?: boolean;
 	onChange?: (tournament: TournamentSearchItem | null) => void;
-	ref?: React.Ref<HTMLButtonElement>;
+	ref?: (element: HTMLButtonElement) => void;
 }
 
-export function TournamentSearch({
-	initialTournamentId,
-	pastOnly,
-	onChange,
-	ref,
-	...rest
-}: TournamentSearchProps) {
-	const search = useEntitySearch<TournamentSearchItem>({
-		buildUrl: (query) =>
-			pastOnly
-				? tournamentSearchSearchParams.href("/to/search", {
-						q: query,
-						limit: 6,
-						maxStartTime: new Date(),
-					})
-				: tournamentSearchSearchParams.href("/to/search", {
-						q: query,
-						limit: 6,
-						minStartTime: sub(new Date(), { days: 7 }),
-					}),
+export function TournamentSearch(props: TournamentSearchProps) {
+	const rest = omit(
+		props,
+		"initialTournamentId",
+		"pastOnly",
+		"onChange",
+		"ref",
+	);
+
+	const search = useEntitySearch({
+		load: (query) =>
+			tournamentSearchQueries.tournamentSearch({
+				query,
+				limit: 6,
+				window: props.pastOnly ? "PAST" : "RECENT",
+			}),
 		parseResults: parseTournamentResults,
-		initialSelectedId: initialTournamentId,
-		onChange,
+		initialSelectedId: () => props.initialTournamentId,
+		onChange: (tournament) => props.onChange?.(tournament),
 	});
 
 	return (
@@ -56,35 +53,32 @@ export function TournamentSearch({
 			inputTestId="tournament-search-input"
 			i18nKey="tournamentSearch"
 			search={search}
-			buttonRef={ref}
+			buttonRef={props.ref}
 			renderItem={(item) => <TournamentItem item={item} />}
 		/>
 	);
 }
 
 function parseTournamentResults(
-	data: unknown,
+	searchData: TournamentSearchData | undefined,
 	query: string,
 ): TournamentSearchItem[] | null {
-	const searchData = data as TournamentSearchLoaderData;
-	if (!searchData || Array.isArray(searchData) || searchData.query !== query) {
-		return null;
-	}
+	if (!searchData || searchData.query !== query) return null;
 	return searchData.tournaments;
 }
 
-function TournamentItem({ item }: { item: TournamentSearchItem }) {
+function TournamentItem(props: { item: TournamentSearchItem }) {
 	return (
 		<SearchSelectItem
-			id={item.id}
-			textValue={item.name}
+			id={props.item.id}
+			textValue={props.item.name}
 			testId="tournament-search-item"
-			leading={<SearchSelectItemLogo src={item.logoUrl} />}
+			leading={<SearchSelectItemLogo src={props.item.logoUrl} />}
 		>
-			<span>{item.name}</span>
+			<span>{props.item.name}</span>
 			<SearchSelectItemAdditionalText>
 				<LocaleTime
-					date={item.startsAt}
+					date={props.item.startsAt}
 					options={{
 						day: "numeric",
 						month: "numeric",

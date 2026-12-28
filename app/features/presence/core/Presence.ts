@@ -47,7 +47,6 @@ export function isPresent(state: PresenceState, now: number): boolean {
 	return state.offlineAt !== null && now < state.offlineAt;
 }
 
-/** When a user whose last connection closed at `closedAt` goes offline. */
 export function offlineAtAfterClose(closedAt: number): number {
 	return closedAt + PRESENCE.OFFLINE_GRACE_MS;
 }

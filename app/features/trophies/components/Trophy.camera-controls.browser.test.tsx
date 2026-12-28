@@ -1,6 +1,7 @@
+import { createSignal, flush } from "solid-js";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import { render } from "vitest-browser-react";
+import { render } from "~/utils/test-render";
 import { compressTrophyModel } from "../trophies-utils";
 import { clearTrophyPreviews } from "../trophy-preview-cache";
 import { Trophy } from "./Trophy";
@@ -48,7 +49,7 @@ vi.mock("picocad2-web", () => ({
 }));
 
 vi.mock("~/features/theme/core/provider", () => ({
-	useTheme: () => ({ userTheme: "auto", htmlThemeClass: "" }),
+	useTheme: () => ({ userTheme: () => "auto", htmlThemeClass: () => "" }),
 }));
 
 const MODEL = compressTrophyModel("{}");
@@ -77,7 +78,7 @@ afterEach(() => {
 
 describe("Trophy", () => {
 	test("enables camera controls without a rotate button on a mouse", async () => {
-		const screen = await render(<Trophy model={MODEL} />);
+		const screen = await render(() => <Trophy model={MODEL} />);
 
 		await expect.poll(() => liveViewer()?.enableCameraControls).toBeCalled();
 		await expect
@@ -87,7 +88,7 @@ describe("Trophy", () => {
 
 	test("leaves camera controls off on a touch screen until the rotate button is pressed", async () => {
 		isCoarsePointer = true;
-		const screen = await render(<Trophy model={MODEL} />);
+		const screen = await render(() => <Trophy model={MODEL} />);
 		const button = screen.getByRole("button", { name: ROTATE_LABEL });
 
 		await expect.element(button).toHaveAttribute("aria-pressed", "false");
@@ -104,13 +105,19 @@ describe("Trophy", () => {
 
 	test("keeps the rotate toggle on when the viewer is rebuilt", async () => {
 		isCoarsePointer = true;
-		const screen = await render(<Trophy model={MODEL} colorScheme="dark" />);
+		const [colorScheme, setColorScheme] = createSignal<"dark" | "light">(
+			"dark",
+		);
+		const screen = await render(() => (
+			<Trophy model={MODEL} colorScheme={colorScheme()} />
+		));
 		const button = screen.getByRole("button", { name: ROTATE_LABEL });
 		await button.click();
 		await expect.element(button).toHaveAttribute("aria-pressed", "true");
 		const firstViewer = liveViewer();
 
-		await screen.rerender(<Trophy model={MODEL} colorScheme="light" />);
+		setColorScheme("light");
+		flush();
 
 		await expect
 			.poll(() => liveViewer())
@@ -125,7 +132,7 @@ describe("Trophy", () => {
 		"shows no rotate button on a touch screen with $why",
 		async ({ props }) => {
 			isCoarsePointer = true;
-			const screen = await render(<Trophy model={MODEL} {...props} />);
+			const screen = await render(() => <Trophy model={MODEL} {...props} />);
 
 			await expect.poll(() => viewers.length).toBeGreaterThan(0);
 			await expect
@@ -139,12 +146,12 @@ describe("Trophy", () => {
 
 	test("with liveOnInteract on a mouse, stays a preview until hovered", async () => {
 		// keeps the trophy away from where an earlier test left the pointer
-		const screen = await render(
+		const screen = await render(() => (
 			<>
-				<div style={{ height: 400 }} />
+				<div style={{ height: "400px" }} />
 				<Trophy model={MODEL} liveOnInteract />
-			</>,
-		);
+			</>
+		));
 
 		await expect.poll(() => viewers.length).toBeGreaterThan(0);
 		await expect
@@ -159,7 +166,7 @@ describe("Trophy", () => {
 
 	test("with liveOnInteract on a touch screen, stays a preview until the rotate button is pressed", async () => {
 		isCoarsePointer = true;
-		const screen = await render(<Trophy model={MODEL} liveOnInteract />);
+		const screen = await render(() => <Trophy model={MODEL} liveOnInteract />);
 		const button = screen.getByRole("button", { name: ROTATE_LABEL });
 
 		await expect.element(button).toHaveAttribute("aria-pressed", "false");

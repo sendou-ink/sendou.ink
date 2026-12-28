@@ -1,7 +1,7 @@
 import * as Bans from "~/features/ban/core/Bans.server";
 import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
-import { errorToast } from "~/utils/remix.server";
+import { errorToast } from "~/utils/toasts.server";
 import { assertUnreachable } from "~/utils/types";
 import { isBannedByOrganization } from "../tournament-utils.server";
 

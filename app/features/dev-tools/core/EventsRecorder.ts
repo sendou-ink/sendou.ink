@@ -15,7 +15,6 @@ let nextId = 1;
 let isInstalled = false;
 const listeners = new Set<() => void>();
 
-/** Starts recording the server events the page's SSE connection receives and its connection state changes. Idempotent. */
 export function install() {
 	if (isInstalled) return;
 	isInstalled = true;
@@ -31,7 +30,6 @@ export function getSnapshot() {
 	return entries;
 }
 
-/** For `useSyncExternalStore`. Returns an unsubscribe function. */
 export function subscribe(listener: () => void) {
 	listeners.add(listener);
 	return () => {
@@ -39,7 +37,6 @@ export function subscribe(listener: () => void) {
 	};
 }
 
-/** Forgets every recorded entry. */
 export function clear() {
 	entries = [];
 	emit();

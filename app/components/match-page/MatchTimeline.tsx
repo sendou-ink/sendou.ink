@@ -1,4 +1,13 @@
-import clsx from "clsx";
+import type { JSX } from "@solidjs/web";
+import {
+	createMemo,
+	createSignal,
+	For,
+	Loading,
+	Match,
+	Show,
+	Switch,
+} from "solid-js";
 import {
 	ArrowRight,
 	ChevronDown,
@@ -9,14 +18,13 @@ import {
 	TrendingUp,
 	Users,
 	X,
-} from "lucide-react";
-import { useState } from "react";
-import { useTranslation } from "react-i18next";
+} from "~/components/icons/lucide";
 import { LocaleTime } from "~/components/LocaleTime";
 import type {
 	GroupSkillDifference,
 	UserSkillDifference,
 } from "~/features/sendouq-match/core/SkillDifference";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { abilities } from "~/modules/in-game-lists/abilities";
 import { shortStageName } from "~/modules/in-game-lists/stage-ids";
 import type {
@@ -34,7 +42,6 @@ import { SendouPopover } from "../elements/Popover";
 import { GameTimeline } from "../GameTimeline";
 import { Image, ModeImage, StageImage, WeaponImage } from "../Image";
 import type { ObjectiveTimelineEvent } from "../ObjectiveTimeline";
-import { matchScoresFromObjective } from "../objective-timeline-utils";
 import type { PlayerStatusTimelineSample } from "../PlayerStatusTimeline";
 import { SpDelta } from "../SpDelta";
 import styles from "./MatchTimeline.module.css";
@@ -75,6 +82,14 @@ interface TimelineReplay {
 	playerName: string | null;
 }
 
+/** [alpha, bravo] samples charted above a scoreboard's stats tables. */
+interface TimelineScoreboardTimelines {
+	/** objective-counter reads */
+	objective?: ObjectiveTimelineEvent[];
+	/** per-player splat/special bands */
+	playerStatus?: PlayerStatusTimelineSample[];
+}
+
 export interface TimelineMap {
 	stageId: StageId;
 	mode: ModeShort;
@@ -96,12 +111,14 @@ export interface TimelineMap {
 	scoreboard?: {
 		/** [alpha, bravo] on the ingested 0-100 scale (100 = knockout) */
 		scores: [number | null, number | null];
+		/** [alpha, bravo] scores implied by the last objective-counter reads */
+		objectiveScores: [number | null, number | null];
 		alpha: TimelineScoreboardPlayer[];
 		bravo: TimelineScoreboardPlayer[];
-		/** [alpha, bravo] objective-counter reads charted above the stats tables */
-		objective?: ObjectiveTimelineEvent[];
-		/** [alpha, bravo] per-player splat/special bands charted above the objective chart */
-		playerStatus?: PlayerStatusTimelineSample[];
+		/** Read once the section is expanded. Undefined if the game has none. */
+		timelines?: () =>
+			| TimelineScoreboardTimelines
+			| Promise<TimelineScoreboardTimelines>;
 		/** replays of the game players uploaded that can still be watched */
 		replays?: TimelineReplay[];
 	};
@@ -147,185 +164,186 @@ export interface MatchTimelineProps {
 	pickBanRowsBySlot?: TimelinePickBanEvent[][];
 }
 
-export function MatchTimeline({
-	teams,
-	score,
-	maps,
-	spChanges,
-	compact = false,
-	isOngoing = false,
-	pickBanRowsBySlot,
-}: MatchTimelineProps) {
+export function MatchTimeline(props: MatchTimelineProps) {
 	return (
-		<div className={styles.root}>
+		<div class={styles.root}>
 			<TimelineHeader
-				teams={teams}
-				score={score}
-				maps={maps}
-				isOngoing={isOngoing}
+				teams={props.teams}
+				score={props.score}
+				maps={props.maps}
+				isOngoing={props.isOngoing ?? false}
 			/>
-			{compact
-				? null
-				: maps.map((map, i) => {
-						const previousMap = maps[i - 1];
-						const substitutions = previousMap
-							? inferSubstitutions(previousMap.rosters, map.rosters)
-							: [];
-						const pickBanRows = pickBanRowsBySlot?.[i] ?? [];
-
-						return (
-							<div key={i} className="contents">
-								{pickBanRows.map((event, j) => (
-									<TimelinePickBanRow key={`pb-${j}`} event={event} />
-								))}
-								{substitutions.map((sub, j) => (
-									<TimelineSubstitutionRow key={j} substitution={sub} />
-								))}
-								<TimelineMapRow map={map} teams={teams} />
-							</div>
-						);
-					})}
-			{!compact && pickBanRowsBySlot
-				? (pickBanRowsBySlot[maps.length] ?? []).map((event, j) => (
-						<TimelinePickBanRow key={`pb-trailing-${j}`} event={event} />
-					))
-				: null}
-			{!compact && spChanges ? (
-				<TimelineSpSection spChanges={spChanges} />
-			) : null}
+			{props.compact ? null : (
+				<For each={props.maps} keyed={false}>
+					{(map, i) => (
+						<div class="contents">
+							<For each={props.pickBanRowsBySlot?.[i] ?? []} keyed={false}>
+								{(event) => <TimelinePickBanRow event={event()} />}
+							</For>
+							<For
+								each={
+									i > 0
+										? inferSubstitutions(
+												props.maps[i - 1].rosters,
+												map().rosters,
+											)
+										: []
+								}
+								keyed={false}
+							>
+								{(sub) => <TimelineSubstitutionRow substitution={sub()} />}
+							</For>
+							<TimelineMapRow map={map()} teams={props.teams} />
+						</div>
+					)}
+				</For>
+			)}
+			<Show when={!props.compact ? props.pickBanRowsBySlot : undefined}>
+				{(pickBanRowsBySlot) => (
+					<For
+						each={pickBanRowsBySlot()[props.maps.length] ?? []}
+						keyed={false}
+					>
+						{(event) => <TimelinePickBanRow event={event()} />}
+					</For>
+				)}
+			</Show>
+			<Show when={!props.compact ? props.spChanges : undefined}>
+				{(spChanges) => <TimelineSpSection spChanges={spChanges()} />}
+			</Show>
 		</div>
 	);
 }
 
-function TimelineHeader({
-	teams,
-	score,
-	maps,
-	isOngoing,
-}: Pick<MatchTimelineProps, "teams" | "score" | "maps" | "isOngoing">) {
+function TimelineHeader(
+	props: Pick<MatchTimelineProps, "teams" | "score" | "maps" | "isOngoing">,
+) {
 	const { t } = useTranslation(["q"]);
-	const initialRosters = maps[0]?.rosters;
+	const initialRosters = () => props.maps[0]?.rosters;
 
 	return (
-		<div className={styles.header}>
-			<div className={styles.headerTeam}>
+		<div class={styles.header}>
+			<div class={styles.headerTeam}>
 				<div
-					className={clsx(styles.headerTeamName, {
-						[styles.headerTeamNameLong]:
-							teams.alpha.name.length > LONG_TEAM_NAME_THRESHOLD,
-					})}
+					class={[
+						styles.headerTeamName,
+						{
+							[styles.headerTeamNameLong]:
+								props.teams.alpha.name.length > LONG_TEAM_NAME_THRESHOLD,
+						},
+					]}
 				>
-					{teams.alpha.name}
+					{props.teams.alpha.name}
 				</div>
-				{initialRosters ? (
-					<div className={styles.headerAvatars}>
-						{initialRosters.alpha.map((user) => (
-							<Avatar key={user.id} user={user} size="xxs" />
-						))}
-					</div>
-				) : null}
+				<Show when={initialRosters()}>
+					{(rosters) => (
+						<div class={styles.headerAvatars}>
+							<For each={rosters().alpha} keyed={(user) => user.id}>
+								{(user) => <Avatar user={user()} size="xxs" />}
+							</For>
+						</div>
+					)}
+				</Show>
 			</div>
-			<div className={styles.headerScore}>
-				{score ? (
-					<span className={styles.headerScoreValue}>
-						{score.alpha}-{score.bravo}
-					</span>
-				) : null}
-				{isOngoing ? (
-					<span className={styles.headerScoreLive}>
+			<div class={styles.headerScore}>
+				<Show when={props.score}>
+					{(score) => (
+						<span class={styles.headerScoreValue}>
+							{score().alpha}-{score().bravo}
+						</span>
+					)}
+				</Show>
+				{props.isOngoing ? (
+					<span class={styles.headerScoreLive}>
 						{t("q:match.timeline.ongoing")}
 					</span>
 				) : null}
 			</div>
-			<div className={clsx(styles.headerTeam, styles.headerTeamBravo)}>
+			<div class={[styles.headerTeam, styles.headerTeamBravo]}>
 				<div
-					className={clsx(styles.headerTeamName, {
-						[styles.headerTeamNameLong]:
-							teams.bravo.name.length > LONG_TEAM_NAME_THRESHOLD,
-					})}
+					class={[
+						styles.headerTeamName,
+						{
+							[styles.headerTeamNameLong]:
+								props.teams.bravo.name.length > LONG_TEAM_NAME_THRESHOLD,
+						},
+					]}
 				>
-					{teams.bravo.name}
+					{props.teams.bravo.name}
 				</div>
-				{initialRosters ? (
-					<div className={styles.headerAvatars}>
-						{initialRosters.bravo.map((user) => (
-							<Avatar key={user.id} user={user} size="xxs" />
-						))}
-					</div>
-				) : null}
+				<Show when={initialRosters()}>
+					{(rosters) => (
+						<div class={styles.headerAvatars}>
+							<For each={rosters().bravo} keyed={(user) => user.id}>
+								{(user) => <Avatar user={user()} size="xxs" />}
+							</For>
+						</div>
+					)}
+				</Show>
 			</div>
 		</div>
 	);
 }
 
-function TimelineMapRow({
-	map,
-	teams,
-}: {
+function TimelineMapRow(props: {
 	map: TimelineMap;
 	teams: MatchTimelineProps["teams"];
 }) {
 	const { t } = useTranslation(["game-misc"]);
-	const objectiveScores = matchScoresFromObjective(
-		(map.scoreboard?.objective ?? []).map((event) => ({
-			t: event.t,
-			score: event.data.score,
-		})),
-	);
 
 	return (
-		<div className={styles.mapEvent}>
-			<div className={styles.mapSide}>
+		<div class={styles.mapEvent}>
+			<div class={styles.mapSide}>
 				<SideResult
-					result={map.winner === "ALPHA" ? "WIN" : "LOSS"}
-					isKo={map.ko && map.winner === "ALPHA"}
-					scoreboardScore={map.scoreboard?.scores[0]}
-					objectiveScore={objectiveScores[0]}
-					weapons={map.weapons?.alpha}
-					isPicked={map.pickedBy === "ALPHA"}
+					result={props.map.winner === "ALPHA" ? "WIN" : "LOSS"}
+					isKo={props.map.ko && props.map.winner === "ALPHA"}
+					scoreboardScore={props.map.scoreboard?.scores[0]}
+					objectiveScore={props.map.scoreboard?.objectiveScores[0]}
+					weapons={props.map.weapons?.alpha}
+					isPicked={props.map.pickedBy === "ALPHA"}
 				/>
 			</div>
-			<div className={styles.mapCenter}>
+			<div class={styles.mapCenter}>
 				<LocaleTime
-					date={new Date(map.timestamp)}
+					date={new Date(props.map.timestamp)}
 					options={{ hour: "numeric", minute: "numeric" }}
-					className={styles.mapTimestamp}
+					class={styles.mapTimestamp}
 				/>
 				<StageImage
-					stageId={map.stageId}
+					stageId={props.map.stageId}
 					width={80}
-					className={styles.mapStageImage}
+					class={styles.mapStageImage}
 				/>
-				<div className={styles.mapLabel}>
-					<ModeImage mode={map.mode} size={14} />
-					<span>{shortStageName(t(`game-misc:STAGE_${map.stageId}`))}</span>
+				<div class={styles.mapLabel}>
+					<ModeImage mode={props.map.mode} size={14} />
+					<span>
+						{shortStageName(t(`game-misc:STAGE_${props.map.stageId}`))}
+					</span>
 				</div>
 			</div>
-			<div className={clsx(styles.mapSide, styles.mapSideBravo)}>
+			<div class={[styles.mapSide, styles.mapSideBravo]}>
 				<SideResult
-					result={map.winner === "BRAVO" ? "WIN" : "LOSS"}
-					isKo={map.ko && map.winner === "BRAVO"}
-					scoreboardScore={map.scoreboard?.scores[1]}
-					objectiveScore={objectiveScores[1]}
-					weapons={map.weapons?.bravo}
-					isPicked={map.pickedBy === "BRAVO"}
+					result={props.map.winner === "BRAVO" ? "WIN" : "LOSS"}
+					isKo={props.map.ko && props.map.winner === "BRAVO"}
+					scoreboardScore={props.map.scoreboard?.scores[1]}
+					objectiveScore={props.map.scoreboard?.objectiveScores[1]}
+					weapons={props.map.weapons?.bravo}
+					isPicked={props.map.pickedBy === "BRAVO"}
 				/>
 			</div>
-			{map.scoreboard ? (
-				<TimelineScoreboardSection scoreboard={map.scoreboard} teams={teams} />
-			) : null}
+			<Show when={props.map.scoreboard}>
+				{(scoreboard) => (
+					<TimelineScoreboardSection
+						scoreboard={scoreboard()}
+						teams={props.teams}
+					/>
+				)}
+			</Show>
 		</div>
 	);
 }
 
-function SideResult({
-	result,
-	isKo,
-	scoreboardScore,
-	objectiveScore,
-	weapons,
-	isPicked,
-}: {
+function SideResult(props: {
 	result: "WIN" | "LOSS";
 	isKo?: boolean;
 	/** ingested 0-100 team score (100 = knockout) */
@@ -336,42 +354,45 @@ function SideResult({
 	isPicked?: boolean;
 }) {
 	const { t } = useTranslation(["q"]);
-	const score = resolveSideScore(scoreboardScore, objectiveScore);
+	const score = () =>
+		resolveSideScore(props.scoreboardScore, props.objectiveScore);
 
 	return (
-		<div className={styles.sideResult}>
-			<div className={styles.resultHeaderGroup}>
-				<div className={styles.resultHeader}>
-					{isPicked ? (
+		<div class={styles.sideResult}>
+			<div class={styles.resultHeaderGroup}>
+				<div class={styles.resultHeader}>
+					{props.isPicked ? (
 						<ExplainerIcon
 							icon={
 								<MousePointerClick
 									size={14}
-									className={result === "WIN" ? "text-success" : "text-error"}
+									class={props.result === "WIN" ? "text-success" : "text-error"}
 								/>
 							}
 							description={t("q:match.timeline.explainer.picked")}
 						/>
 					) : null}
 					<span
-						className={clsx(
+						class={[
 							styles.resultLabel,
-							result === "WIN" ? "text-success" : "text-error",
-						)}
+							props.result === "WIN" ? "text-success" : "text-error",
+						]}
 					>
-						{result === "WIN"
+						{props.result === "WIN"
 							? t("q:match.timeline.win")
 							: t("q:match.timeline.loss")}
 					</span>
-					{isKo && score === null ? (
-						<span className={styles.resultPoints}>
-							{t("q:match.action.ko")}
-						</span>
+					{props.isKo && score() === null ? (
+						<span class={styles.resultPoints}>{t("q:match.action.ko")}</span>
 					) : null}
 				</div>
-				{score ? <ResultPoints score={score} /> : null}
+				<Show when={score()}>
+					{(sideScore) => <ResultPoints score={sideScore()} />}
+				</Show>
 			</div>
-			{weapons ? <WeaponPool weapons={weapons} /> : null}
+			<Show when={props.weapons}>
+				{(weapons) => <WeaponPool weapons={weapons()} />}
+			</Show>
 		</div>
 	);
 }
@@ -401,78 +422,71 @@ function resolveSideScore(
 	return null;
 }
 
-function ResultPoints({ score }: { score: SideScore }) {
+function ResultPoints(props: { score: SideScore }) {
 	const { t } = useTranslation(["q"]);
 
-	if (score.value === SCOREBOARD_KO_SCORE) {
-		return (
-			<span className={styles.resultPoints}>{t("q:match.action.ko")}</span>
-		);
-	}
-
 	return (
-		<span className={styles.resultPoints}>
-			{score.fromObjective
-				? `(${score.value})`
-				: t("q:match.timeline.points", { points: score.value })}
+		<span class={styles.resultPoints}>
+			{props.score.value === SCOREBOARD_KO_SCORE
+				? t("q:match.action.ko")
+				: props.score.fromObjective
+					? `(${props.score.value})`
+					: t("q:match.timeline.points", { points: props.score.value })}
 		</span>
 	);
 }
 
-function TimelineScoreboardSection({
-	scoreboard,
-	teams,
-}: {
+function TimelineScoreboardSection(props: {
 	scoreboard: NonNullable<TimelineMap["scoreboard"]>;
 	teams: MatchTimelineProps["teams"];
 }) {
 	const { t } = useTranslation(["q"]);
-	const [isExpanded, setIsExpanded] = useState(false);
-	const replays = scoreboard.replays ?? [];
+	const [isExpanded, setIsExpanded] = createSignal(false);
+	const replays = () => props.scoreboard.replays ?? [];
 
 	return (
-		<div className={styles.scoreboard}>
+		<div class={styles.scoreboard}>
 			<button
 				type="button"
-				className={styles.scoreboardToggle}
-				onClick={() => setIsExpanded(!isExpanded)}
-				aria-expanded={isExpanded}
+				class={styles.scoreboardToggle}
+				onClick={() => setIsExpanded(!isExpanded())}
+				aria-expanded={isExpanded() ? "true" : "false"}
 			>
-				{replays.length > 0
+				{replays().length > 0
 					? t("q:match.timeline.detailsAndReplays")
 					: t("q:match.timeline.details")}
 				<ChevronDown
 					size={14}
-					className={clsx(styles.scoreboardChevron, {
-						[styles.scoreboardChevronOpen]: isExpanded,
-					})}
+					class={
+						isExpanded()
+							? `${styles.scoreboardChevron} ${styles.scoreboardChevronOpen}`
+							: styles.scoreboardChevron
+					}
 				/>
 			</button>
-			{isExpanded ? (
-				<div className={styles.scoreboardPanel}>
-					{replays.length > 0 ? <ScoreboardReplays replays={replays} /> : null}
-					<GameTimeline
-						objectiveEvents={scoreboard.objective}
-						playerStatusSamples={scoreboard.playerStatus}
-						teams={[
-							{
-								label: teams.alpha.name,
-								weapons: scoreboard.alpha.map((player) => player.weaponSplId),
-							},
-							{
-								label: teams.bravo.name,
-								weapons: scoreboard.bravo.map((player) => player.weaponSplId),
-							},
-						]}
-					/>
-					<div className={styles.scoreboardTables}>
+			{isExpanded() ? (
+				<div class={styles.scoreboardPanel}>
+					{replays().length > 0 ? (
+						<ScoreboardReplays replays={replays()} />
+					) : null}
+					<Show when={props.scoreboard.timelines}>
+						<Loading
+							fallback={<div class={styles.scoreboardTimelinesLoading} />}
+						>
+							<ScoreboardTimelines
+								scoreboard={props.scoreboard}
+								teams={props.teams}
+							/>
+						</Loading>
+					</Show>
+					<div class={styles.scoreboardTables}>
 						<ScoreboardTable
-							name={teams.alpha.name}
-							players={scoreboard.alpha}
+							name={props.teams.alpha.name}
+							players={props.scoreboard.alpha}
 						/>
 						<ScoreboardTable
-							name={teams.bravo.name}
-							players={scoreboard.bravo}
+							name={props.teams.bravo.name}
+							players={props.scoreboard.bravo}
 						/>
 					</div>
 				</div>
@@ -481,120 +495,142 @@ function TimelineScoreboardSection({
 	);
 }
 
-function ScoreboardTable({
-	name,
-	players,
-}: {
+function ScoreboardTimelines(props: {
+	scoreboard: NonNullable<TimelineMap["scoreboard"]>;
+	teams: MatchTimelineProps["teams"];
+}) {
+	const timelines = createMemo(() => props.scoreboard.timelines?.());
+
+	return (
+		<GameTimeline
+			objectiveEvents={timelines()?.objective}
+			playerStatusSamples={timelines()?.playerStatus}
+			teams={[
+				{
+					label: props.teams.alpha.name,
+					weapons: props.scoreboard.alpha.map((player) => player.weaponSplId),
+				},
+				{
+					label: props.teams.bravo.name,
+					weapons: props.scoreboard.bravo.map((player) => player.weaponSplId),
+				},
+			]}
+		/>
+	);
+}
+
+function ScoreboardTable(props: {
 	name: string;
 	players: TimelineScoreboardPlayer[];
 }) {
 	const { t } = useTranslation(["q"]);
 
 	return (
-		<table className={styles.scoreboardTable}>
+		<table class={styles.scoreboardTable}>
 			<thead>
-				<tr className={styles.scoreboardHeaderRow}>
-					<th className={styles.scoreboardWeaponColumn} />
-					<th
-						scope="col"
-						className={clsx(styles.scoreboardTeamName, "truncate")}
-					>
-						{name}
+				<tr class={styles.scoreboardHeaderRow}>
+					<th class={styles.scoreboardWeaponColumn} />
+					<th scope="col" class={[styles.scoreboardTeamName, "truncate"]}>
+						{props.name}
 					</th>
-					<th scope="col" className={styles.scoreboardStatHeader}>
+					<th scope="col" class={styles.scoreboardStatHeader}>
 						{t("q:match.timeline.stats.paint")}
 					</th>
-					<th scope="col" className={styles.scoreboardStatHeader}>
+					<th scope="col" class={styles.scoreboardStatHeader}>
 						{t("q:match.timeline.stats.kills")}
 					</th>
-					<th scope="col" className={styles.scoreboardStatHeader}>
+					<th scope="col" class={styles.scoreboardStatHeader}>
 						{t("q:match.timeline.stats.deaths")}
 					</th>
-					<th scope="col" className={styles.scoreboardStatHeader}>
+					<th scope="col" class={styles.scoreboardStatHeader}>
 						{t("q:match.timeline.stats.specials")}
 					</th>
-					<th className={styles.scoreboardBuildColumn} />
+					<th class={styles.scoreboardBuildColumn} />
 				</tr>
 			</thead>
 			<tbody>
-				{players.map((player, i) => (
-					<tr key={i} className={styles.scoreboardPlayerRow}>
-						<td className={styles.scoreboardWeaponCell}>
-							{player.weaponSplId !== null ? (
-								<WeaponImage
-									weaponSplId={player.weaponSplId}
-									variant="badge"
-									size={28}
-								/>
-							) : (
-								<Image
-									path={abilityImageUrl("UNKNOWN")}
-									alt="?"
-									size={28}
-									className={styles.scoreboardUnknownWeapon}
-								/>
-							)}
-						</td>
-						<th
-							scope="row"
-							className={clsx(styles.scoreboardPlayerName, "truncate")}
-						>
-							{player.name}
-						</th>
-						<td className={styles.scoreboardStat}>
-							{player.paint !== null
-								? t("q:match.timeline.points", { points: player.paint })
-								: "–"}
-						</td>
-						<td className={styles.scoreboardStat}>{player.ka ?? "–"}</td>
-						<td className={styles.scoreboardStat}>{player.d ?? "–"}</td>
-						<td className={styles.scoreboardStat}>{player.s ?? "–"}</td>
-						<td className={styles.scoreboardBuildCell}>
-							{player.abilities && player.abilities.length > 0 ? (
-								<ScoreboardBuildPopover abilities={player.abilities} />
-							) : null}
-						</td>
-					</tr>
-				))}
+				<For each={props.players} keyed={false}>
+					{(player) => (
+						<tr class={styles.scoreboardPlayerRow}>
+							<td class={styles.scoreboardWeaponCell}>
+								{player().weaponSplId !== null ? (
+									<WeaponImage
+										weaponSplId={player().weaponSplId!}
+										variant="badge"
+										size={28}
+									/>
+								) : (
+									<Image
+										path={abilityImageUrl("UNKNOWN")}
+										alt="?"
+										size={28}
+										class={styles.scoreboardUnknownWeapon}
+									/>
+								)}
+							</td>
+							<th scope="row" class={[styles.scoreboardPlayerName, "truncate"]}>
+								{player().name}
+							</th>
+							<td class={styles.scoreboardStat}>
+								{player().paint !== null
+									? t("q:match.timeline.points", { points: player().paint })
+									: "–"}
+							</td>
+							<td class={styles.scoreboardStat}>{player().ka ?? "–"}</td>
+							<td class={styles.scoreboardStat}>{player().d ?? "–"}</td>
+							<td class={styles.scoreboardStat}>{player().s ?? "–"}</td>
+							<td class={styles.scoreboardBuildCell}>
+								<Show
+									when={
+										player().abilities && player().abilities!.length > 0
+											? player().abilities
+											: undefined
+									}
+								>
+									{(buildAbilities) => (
+										<ScoreboardBuildPopover abilities={buildAbilities()} />
+									)}
+								</Show>
+							</td>
+						</tr>
+					)}
+				</For>
 			</tbody>
 		</table>
 	);
 }
 
-function ScoreboardReplays({ replays }: { replays: TimelineReplay[] }) {
+function ScoreboardReplays(props: { replays: TimelineReplay[] }) {
 	const { t } = useTranslation(["q"]);
 
 	return (
-		<div className={styles.scoreboardReplays}>
-			<span className={styles.scoreboardReplaysLabel}>
+		<div class={styles.scoreboardReplays}>
+			<span class={styles.scoreboardReplaysLabel}>
 				{t("q:match.timeline.replays")}
 			</span>
-			{replays.map((replay) => (
-				<a
-					key={replay.code}
-					href={nintendoReplayUrl(replay.code)}
-					target="_blank"
-					rel="noopener noreferrer"
-					className={styles.scoreboardReplay}
-				>
-					<span className={styles.scoreboardReplayCode}>{replay.code}</span>
-					{replay.playerName ? (
-						<span className={styles.scoreboardReplayPlayer}>
-							{replay.playerName}
-						</span>
-					) : null}
-					<ExternalLink size={14} />
-				</a>
-			))}
+			<For each={props.replays} keyed={(replay) => replay.code}>
+				{(replay) => (
+					<a
+						href={nintendoReplayUrl(replay().code)}
+						target="_blank"
+						rel="noopener noreferrer"
+						class={styles.scoreboardReplay}
+					>
+						<span class={styles.scoreboardReplayCode}>{replay().code}</span>
+						{replay().playerName ? (
+							<span class={styles.scoreboardReplayPlayer}>
+								{replay().playerName}
+							</span>
+						) : null}
+						<ExternalLink size={14} />
+					</a>
+				)}
+			</For>
 		</div>
 	);
 }
 
-function ScoreboardBuildPopover({
-	abilities: buildAbilities,
-}: {
-	abilities: string[][];
-}) {
+function ScoreboardBuildPopover(props: { abilities: string[][] }) {
 	const { t } = useTranslation(["common"]);
 
 	return (
@@ -609,18 +645,21 @@ function ScoreboardBuildPopover({
 				</SendouButton>
 			}
 		>
-			<div className={styles.scoreboardAbilities}>
-				{buildAbilities.map((row, i) => (
-					<div key={i} className={styles.scoreboardAbilityRow}>
-						{row.map((ability, j) => (
-							<Ability
-								key={j}
-								ability={toAbility(ability)}
-								size={j === 0 ? "MAIN" : "SUB"}
-							/>
-						))}
-					</div>
-				))}
+			<div class={styles.scoreboardAbilities}>
+				<For each={props.abilities} keyed={false}>
+					{(row) => (
+						<div class={styles.scoreboardAbilityRow}>
+							<For each={row()} keyed={false}>
+								{(ability, j) => (
+									<Ability
+										ability={toAbility(ability())}
+										size={j === 0 ? "MAIN" : "SUB"}
+									/>
+								)}
+							</For>
+						</div>
+					)}
+				</For>
 			</div>
 		</SendouPopover>
 	);
@@ -630,127 +669,119 @@ function toAbility(value: string): AbilityWithUnknown {
 	return ABILITY_NAMES.has(value) ? (value as AbilityWithUnknown) : "UNKNOWN";
 }
 
-function TimelineEventRow({
-	icon,
-	alphaContent,
-	bravoContent,
-}: {
-	icon: React.ReactNode;
-	alphaContent: React.ReactNode;
-	bravoContent: React.ReactNode;
+function TimelineEventRow(props: {
+	icon: JSX.Element;
+	alphaContent: JSX.Element;
+	bravoContent: JSX.Element;
 }) {
 	return (
-		<div className={styles.eventRow}>
-			<div className={styles.eventAlpha}>{alphaContent}</div>
-			<div className={styles.subCenter}>{icon}</div>
-			<div>{bravoContent}</div>
+		<div class={styles.eventRow}>
+			<div class={styles.eventAlpha}>{props.alphaContent}</div>
+			<div class={styles.subCenter}>{props.icon}</div>
+			<div>{props.bravoContent}</div>
 		</div>
 	);
 }
 
-function ExplainerIcon({
-	icon,
-	description,
-}: {
-	icon: React.ReactNode;
-	description: string;
-}) {
+function ExplainerIcon(props: { icon: JSX.Element; description: string }) {
 	return (
 		<SendouPopover
 			trigger={
 				<SendouButton
 					variant="minimal"
-					className={styles.explainerTrigger}
-					aria-label={description}
+					class={styles.explainerTrigger}
+					aria-label={props.description}
 				>
-					{icon}
+					{props.icon}
 				</SendouButton>
 			}
 		>
-			{description}
+			{props.description}
 		</SendouPopover>
 	);
 }
 
-function TimelinePickBanRow({ event }: { event: TimelinePickBanEvent }) {
+function TimelinePickBanRow(props: { event: TimelinePickBanEvent }) {
 	const { t } = useTranslation(["q"]);
-	const isPick = event.kind === "PICK";
-	const icon = isPick ? (
-		<MousePointerClick
-			size={32}
-			className={clsx(styles.eventIcon, styles.pickIcon)}
-		/>
-	) : (
-		<X size={32} className={clsx(styles.eventIcon, styles.banIcon)} />
-	);
-	const description = isPick
-		? t("q:match.timeline.explainer.pick")
-		: t("q:match.timeline.explainer.ban");
+	const isPick = () => props.event.kind === "PICK";
 
 	return (
 		<TimelineEventRow
-			icon={<ExplainerIcon icon={icon} description={description} />}
+			icon={
+				<ExplainerIcon
+					icon={
+						isPick() ? (
+							<MousePointerClick
+								size={32}
+								class={`${styles.eventIcon} ${styles.pickIcon}`}
+							/>
+						) : (
+							<X size={32} class={`${styles.eventIcon} ${styles.banIcon}`} />
+						)
+					}
+					description={
+						isPick()
+							? t("q:match.timeline.explainer.pick")
+							: t("q:match.timeline.explainer.ban")
+					}
+				/>
+			}
 			alphaContent={
-				event.alphaEntries.length > 0 ? (
-					<PickBanGroup entries={event.alphaEntries} side="ALPHA" />
+				props.event.alphaEntries.length > 0 ? (
+					<PickBanGroup entries={props.event.alphaEntries} side="ALPHA" />
 				) : null
 			}
 			bravoContent={
-				event.bravoEntries.length > 0 ? (
-					<PickBanGroup entries={event.bravoEntries} side="BRAVO" />
+				props.event.bravoEntries.length > 0 ? (
+					<PickBanGroup entries={props.event.bravoEntries} side="BRAVO" />
 				) : null
 			}
 		/>
 	);
 }
 
-function PickBanGroup({
-	entries,
-	side,
-}: {
+function PickBanGroup(props: {
 	entries: Array<{ stageId?: StageId; mode?: ModeShort }>;
 	side: MatchSide;
 }) {
 	return (
 		<div
-			className={clsx(styles.pickBanGroup, {
-				[styles.pickBanGroupBravo]: side === "BRAVO",
-			})}
+			class={[
+				styles.pickBanGroup,
+				{ [styles.pickBanGroupBravo]: props.side === "BRAVO" },
+			]}
 		>
-			{entries.map((entry, i) => (
-				<PickBanEntry key={i} entry={entry} />
-			))}
+			<For each={props.entries} keyed={false}>
+				{(entry) => <PickBanEntry entry={entry()} />}
+			</For>
 		</div>
 	);
 }
 
-function PickBanEntry({
-	entry,
-}: {
+function PickBanEntry(props: {
 	entry: { stageId?: StageId; mode?: ModeShort };
 }) {
-	if (entry.stageId !== undefined) {
-		return (
-			<StageImage
-				stageId={entry.stageId}
-				width={56}
-				className={styles.pickBanStageImage}
-			/>
-		);
-	}
-	if (entry.mode !== undefined) {
-		return (
-			<div className={styles.pickBanModeTile}>
-				<ModeImage mode={entry.mode} size={24} />
-			</div>
-		);
-	}
-	return null;
+	return (
+		<Switch>
+			<Match when={props.entry.stageId !== undefined}>
+				<StageImage
+					stageId={props.entry.stageId!}
+					width={56}
+					class={styles.pickBanStageImage}
+				/>
+			</Match>
+			<Match when={props.entry.mode}>
+				{(mode) => (
+					<div class={styles.pickBanModeTile}>
+						<ModeImage mode={mode()} size={24} />
+					</div>
+				)}
+			</Match>
+		</Switch>
+	);
 }
 
-function TimelineSubstitutionRow({
-	substitution,
-}: {
+function TimelineSubstitutionRow(props: {
 	substitution: InferredSubstitution;
 }) {
 	const { t } = useTranslation(["q"]);
@@ -758,223 +789,223 @@ function TimelineSubstitutionRow({
 		<TimelineEventRow
 			icon={
 				<ExplainerIcon
-					icon={<RefreshCcw size={32} className={styles.eventIcon} />}
+					icon={<RefreshCcw size={32} class={styles.eventIcon} />}
 					description={t("q:match.timeline.explainer.substitution")}
 				/>
 			}
 			alphaContent={
-				substitution.side === "ALPHA" ? (
-					<SubstitutionDetail substitution={substitution} />
+				props.substitution.side === "ALPHA" ? (
+					<SubstitutionDetail substitution={props.substitution} />
 				) : null
 			}
 			bravoContent={
-				substitution.side === "BRAVO" ? (
-					<SubstitutionDetail substitution={substitution} />
+				props.substitution.side === "BRAVO" ? (
+					<SubstitutionDetail substitution={props.substitution} />
 				) : null
 			}
 		/>
 	);
 }
 
-function SubstitutionDetail({
-	substitution,
-}: {
-	substitution: InferredSubstitution;
-}) {
+function SubstitutionDetail(props: { substitution: InferredSubstitution }) {
 	const { t } = useTranslation(["q"]);
 
 	return (
-		<div className={styles.subDetail}>
-			<span className={styles.subLabelOut}>{t("q:match.timeline.out")}</span>
-			<div className="stack horizontal items-center sm">
-				<Avatar user={substitution.playerOut} size="xxxs" />
-				<span className={styles.subPlayerName}>
-					{substitution.playerOut.username}
+		<div class={styles.subDetail}>
+			<span class={styles.subLabelOut}>{t("q:match.timeline.out")}</span>
+			<div class="stack horizontal items-center sm">
+				<Avatar user={props.substitution.playerOut} size="xxxs" />
+				<span class={styles.subPlayerName}>
+					{props.substitution.playerOut.username}
 				</span>
 			</div>
-			<span className={styles.subLabelIn}>{t("q:match.timeline.in")}</span>
-			<div className="stack horizontal items-center sm">
-				<Avatar user={substitution.playerIn} size="xxxs" />
-				<span className={styles.subPlayerName}>
-					{substitution.playerIn.username}
+			<span class={styles.subLabelIn}>{t("q:match.timeline.in")}</span>
+			<div class="stack horizontal items-center sm">
+				<Avatar user={props.substitution.playerIn} size="xxxs" />
+				<span class={styles.subPlayerName}>
+					{props.substitution.playerIn.username}
 				</span>
 			</div>
 		</div>
 	);
 }
 
-function TimelineSpSection({ spChanges }: { spChanges: TimelineSpChanges }) {
+function TimelineSpSection(props: { spChanges: TimelineSpChanges }) {
 	const { t } = useTranslation(["q"]);
-	const alphaMembersWithDiff = spChanges.alpha.members.filter(
-		(m) => !m.skillDifference.calculated || m.skillDifference.spDiff !== 0,
-	);
-	const bravoMembersWithDiff = spChanges.bravo.members.filter(
-		(m) => !m.skillDifference.calculated || m.skillDifference.spDiff !== 0,
-	);
+	const alphaMembersWithDiff = () =>
+		props.spChanges.alpha.members.filter(
+			(m) => !m.skillDifference.calculated || m.skillDifference.spDiff !== 0,
+		);
+	const bravoMembersWithDiff = () =>
+		props.spChanges.bravo.members.filter(
+			(m) => !m.skillDifference.calculated || m.skillDifference.spDiff !== 0,
+		);
 
-	const maxMemberRows = Math.max(
-		alphaMembersWithDiff.length,
-		bravoMembersWithDiff.length,
-	);
-
-	if (
-		maxMemberRows === 0 &&
-		!spChanges.alpha.skillDifference &&
-		!spChanges.bravo.skillDifference
-	) {
-		return null;
-	}
+	const hasContent = () =>
+		Math.max(alphaMembersWithDiff().length, bravoMembersWithDiff().length) >
+			0 ||
+		Boolean(props.spChanges.alpha.skillDifference) ||
+		Boolean(props.spChanges.bravo.skillDifference);
 
 	return (
-		<div className={styles.spSection}>
-			<div className={styles.spColumn}>
-				{alphaMembersWithDiff.map((m) => (
-					<SpMemberDetail key={m.user.id} member={m} />
-				))}
-				{spChanges.alpha.skillDifference ? (
-					<SpTeamDetail skillDifference={spChanges.alpha.skillDifference} />
-				) : null}
+		<Show when={hasContent()}>
+			<div class={styles.spSection}>
+				<div class={styles.spColumn}>
+					<For each={alphaMembersWithDiff()} keyed={(m) => m.user.id}>
+						{(m) => <SpMemberDetail member={m()} />}
+					</For>
+					<Show when={props.spChanges.alpha.skillDifference}>
+						{(skillDifference) => (
+							<SpTeamDetail skillDifference={skillDifference()} />
+						)}
+					</Show>
+				</div>
+				<div class={styles.spIcon}>
+					<ExplainerIcon
+						icon={<TrendingUp size={32} class={styles.eventIcon} />}
+						description={t("q:match.timeline.explainer.spChange")}
+					/>
+				</div>
+				<div class={styles.spColumn}>
+					<For each={bravoMembersWithDiff()} keyed={(m) => m.user.id}>
+						{(m) => <SpMemberDetail member={m()} />}
+					</For>
+					<Show when={props.spChanges.bravo.skillDifference}>
+						{(skillDifference) => (
+							<SpTeamDetail skillDifference={skillDifference()} />
+						)}
+					</Show>
+				</div>
 			</div>
-			<div className={styles.spIcon}>
-				<ExplainerIcon
-					icon={<TrendingUp size={32} className={styles.eventIcon} />}
-					description={t("q:match.timeline.explainer.spChange")}
-				/>
-			</div>
-			<div className={styles.spColumn}>
-				{bravoMembersWithDiff.map((m) => (
-					<SpMemberDetail key={m.user.id} member={m} />
-				))}
-				{spChanges.bravo.skillDifference ? (
-					<SpTeamDetail skillDifference={spChanges.bravo.skillDifference} />
-				) : null}
-			</div>
-		</div>
+		</Show>
 	);
 }
 
-function SpMemberDetail({ member }: { member: TimelineSpMember }) {
-	if (member.skillDifference.calculated) {
-		const { spDiff, oldSp, newSp } = member.skillDifference;
-
-		return (
-			<div className={styles.spDetail}>
-				<Avatar user={member.user} size="xxs" />
-				<SpDeltaTrigger diff={spDiff} oldSp={oldSp} newSp={newSp} />
-			</div>
-		);
-	}
-
-	if (
-		member.skillDifference.matchesCount ===
-		member.skillDifference.matchesCountNeeded
-	) {
-		return (
-			<div className={styles.spDetail}>
-				<Avatar user={member.user} size="xxs" />
-				<div className={styles.spDetailContent}>
-					<Gauge size={18} />
-					<span>
-						{member.skillDifference.newSp ? (
-							<>{member.skillDifference.newSp}SP</>
-						) : null}
-					</span>
-				</div>
-			</div>
-		);
-	}
+function SpMemberDetail(props: { member: TimelineSpMember }) {
+	const calculated = () =>
+		props.member.skillDifference.calculated
+			? props.member.skillDifference
+			: undefined;
+	const calculating = () =>
+		!props.member.skillDifference.calculated
+			? props.member.skillDifference
+			: undefined;
 
 	return (
-		<div className={styles.spDetail}>
-			<Avatar user={member.user} size="xxs" />
-			<div className={styles.spDetailContent}>
-				<Gauge size={18} />
-				<span>
-					{member.skillDifference.matchesCount}/
-					{member.skillDifference.matchesCountNeeded}
-				</span>
-			</div>
-		</div>
+		<Switch>
+			<Match when={calculated()}>
+				{(skillDifference) => (
+					<div class={styles.spDetail}>
+						<Avatar user={props.member.user} size="xxs" />
+						<SpDeltaTrigger
+							diff={skillDifference().spDiff}
+							oldSp={skillDifference().oldSp}
+							newSp={skillDifference().newSp}
+						/>
+					</div>
+				)}
+			</Match>
+			<Match when={calculating()}>
+				{(skillDifference) => (
+					<div class={styles.spDetail}>
+						<Avatar user={props.member.user} size="xxs" />
+						<div class={styles.spDetailContent}>
+							<Gauge size={18} />
+							{skillDifference().matchesCount ===
+							skillDifference().matchesCountNeeded ? (
+								<span>
+									{skillDifference().newSp ? (
+										<>{skillDifference().newSp}SP</>
+									) : null}
+								</span>
+							) : (
+								<span>
+									{skillDifference().matchesCount}/
+									{skillDifference().matchesCountNeeded}
+								</span>
+							)}
+						</div>
+					</div>
+				)}
+			</Match>
+		</Switch>
 	);
 }
 
-function SpTeamDetail({
-	skillDifference,
-}: {
-	skillDifference: GroupSkillDifference;
-}) {
-	if (skillDifference.calculated) {
-		const { oldSp, newSp } = skillDifference;
-
-		return (
-			<div className={styles.spDetail}>
-				<div className={styles.spTeamIcon}>
-					<Users size={16} />
-				</div>
-				<SpDeltaTrigger diff={newSp - oldSp} oldSp={oldSp} newSp={newSp} />
-			</div>
-		);
-	}
-
-	if (skillDifference.newSp) {
-		return (
-			<div className={styles.spDetail}>
-				<div className={styles.spTeamIcon}>
-					<Users size={16} />
-				</div>
-				<div className={styles.spDetailContent}>
-					<Gauge size={18} />
-					<span>{skillDifference.newSp}SP</span>
-				</div>
-			</div>
-		);
-	}
+function SpTeamDetail(props: { skillDifference: GroupSkillDifference }) {
+	const calculated = () =>
+		props.skillDifference.calculated ? props.skillDifference : undefined;
+	const calculating = () =>
+		!props.skillDifference.calculated ? props.skillDifference : undefined;
 
 	return (
-		<div className={styles.spDetail}>
-			<div className={styles.spTeamIcon}>
+		<div class={styles.spDetail}>
+			<div class={styles.spTeamIcon}>
 				<Users size={16} />
 			</div>
-			<div className={styles.spDetailContent}>
-				<Gauge size={18} />
-				<span>
-					{skillDifference.matchesCount}/{skillDifference.matchesCountNeeded}
-				</span>
-			</div>
+			<Switch>
+				<Match when={calculated()}>
+					{(skillDifference) => (
+						<SpDeltaTrigger
+							diff={skillDifference().newSp - skillDifference().oldSp}
+							oldSp={skillDifference().oldSp}
+							newSp={skillDifference().newSp}
+						/>
+					)}
+				</Match>
+				<Match when={calculating()}>
+					{(skillDifference) => (
+						<div class={styles.spDetailContent}>
+							<Gauge size={18} />
+							{skillDifference().newSp ? (
+								<span>{skillDifference().newSp}SP</span>
+							) : (
+								<span>
+									{skillDifference().matchesCount}/
+									{skillDifference().matchesCountNeeded}
+								</span>
+							)}
+						</div>
+					)}
+				</Match>
+			</Switch>
 		</div>
 	);
 }
 
-function SpDeltaTrigger({
-	diff,
-	oldSp,
-	newSp,
-}: {
+function SpDeltaTrigger(props: {
 	diff: number;
 	oldSp?: number;
 	newSp?: number;
 }) {
-	if (oldSp === undefined || newSp === undefined) {
-		return (
-			<div className={styles.spDetailContent}>
-				<SpDelta diff={diff} />
-			</div>
-		);
-	}
-
 	return (
-		<SendouPopover
-			trigger={
-				<SendouButton variant="minimal" className={styles.spDeltaTrigger}>
-					<SpDelta diff={diff} />
-				</SendouButton>
+		<Show
+			when={
+				props.oldSp !== undefined && props.newSp !== undefined
+					? { oldSp: props.oldSp, newSp: props.newSp }
+					: undefined
+			}
+			fallback={
+				<div class={styles.spDetailContent}>
+					<SpDelta diff={props.diff} />
+				</div>
 			}
 		>
-			<div className={styles.spRawPopover}>
-				<span>{oldSp}SP</span>
-				<ArrowRight size={16} />
-				<span>{newSp}SP</span>
-			</div>
-		</SendouPopover>
+			{(sp) => (
+				<SendouPopover
+					trigger={
+						<SendouButton variant="minimal" class={styles.spDeltaTrigger}>
+							<SpDelta diff={props.diff} />
+						</SendouButton>
+					}
+				>
+					<div class={styles.spRawPopover}>
+						<span>{sp().oldSp}SP</span>
+						<ArrowRight size={16} />
+						<span>{sp().newSp}SP</span>
+					</div>
+				</SendouPopover>
+			)}
+		</Show>
 	);
 }

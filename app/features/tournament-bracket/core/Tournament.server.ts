@@ -1,5 +1,4 @@
 import { isAfter, minutesToMilliseconds, sub, subDays } from "date-fns";
-import { type Params, redirect } from "react-router";
 import { ServerConfig } from "~/config.server";
 import {
 	type AuthenticatedUser,
@@ -10,6 +9,7 @@ import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import { clearCombinedStreamsCache } from "~/features/core/streams/streams.server";
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
 import { TOURNAMENT } from "~/features/tournament/tournament-constants";
+import { tournamentLandingPage } from "~/features/tournament/tournament-urls";
 import * as BracketRepository from "~/features/tournament-bracket/BracketRepository.server";
 import * as TournamentMatchRepository from "~/features/tournament-match/TournamentMatchRepository.server";
 import { getTentativeTier } from "~/features/tournament-organization/core/tentativeTiers.server";
@@ -20,15 +20,15 @@ import {
 	databaseTimestampToDate,
 	dateToDatabaseTimestamp,
 } from "~/utils/dates";
+import { type Params, redirect } from "~/utils/http";
 import {
-	errorToastIfFalsy,
 	notFound,
 	notFoundIfNullish,
 	parseParams,
-} from "~/utils/remix.server";
+} from "~/utils/http-errors.server";
 import { idObject } from "~/utils/schema";
+import { errorToastIfFalsy } from "~/utils/toasts.server";
 import type { Unwrapped } from "~/utils/types";
-import { tournamentPage } from "~/utils/urls";
 import type { Bracket } from "./Bracket";
 import * as Engine from "./engine";
 import type { BracketData } from "./engine/types";
@@ -41,7 +41,6 @@ import {
 	type TournamentStream,
 } from "./Tournament";
 
-/** Everything a tournament is made of including brackets and streams. */
 export async function tournamentData(tournamentId: number) {
 	const ctx = await TournamentRepository.findById(tournamentId);
 	if (!ctx) return null;
@@ -189,15 +188,14 @@ export type TournamentDataTeam = Omit<
 	logoUrl: string | null;
 };
 
-/** The parts of a tournament that decide whether it may be seen at all. */
 type TournamentVisibilityCtx = Pick<
 	TournamentData["ctx"],
 	"permissions" | "settings"
 >;
 
 /**
- * Every loader under the tournament layout must run this (normally via {@link tournamentFromParams}):
- * single fetch reaches each without the layout loader's check.
+ * Every query under the tournament layout must run this (normally via {@link tournamentFromParams}):
+ * each can be called without the layout query's check.
  *
  * @throws {Response} 404 if the tournament is a draft the user is not an organizer of
  */
@@ -291,15 +289,16 @@ export function requireTournamentAdmin(
 }
 
 type TournamentFromParamsOptions = {
-	for: "view" | "action" | "organizer" | "admin";
+	for: "view" | "action" | "organizer" | "organizerView" | "admin";
 };
 
 /**
- * Preamble of `to.$id.*` loaders and actions: parses the id (404 on invalid), loads and guards.
+ * Preamble of `to.$id.*` queries and mutations: parses the id (404 on invalid), loads and guards.
  *
  * - `view`: anyone the tournament is visible to; shared cached instance, amortizing bracket building.
- * - `action`: any logged-in user; fresh read for actions doing their own per `_action` authorization.
+ * - `action`: any logged-in user; fresh read for mutations doing their own authorization.
  * - `organizer` / `admin`: like `action` but others are redirected to the tournament front page.
+ * - `organizerView`: like `organizer` on the shared cached instance, for queries.
  */
 export async function tournamentFromParams(
 	params: Params<string>,
@@ -311,7 +310,7 @@ export async function tournamentFromParams(
 }>;
 export async function tournamentFromParams(
 	params: Params<string>,
-	opts: { for: "action" | "organizer" | "admin" },
+	opts: { for: "action" | "organizer" | "organizerView" | "admin" },
 ): Promise<{
 	tournament: Tournament;
 	tournamentId: number;
@@ -329,17 +328,23 @@ export async function tournamentFromParams(
 		return { tournament, tournamentId, user: getUser() };
 	}
 
+	// a missing or hidden tournament is a 404 before a logged out viewer's 401, as for its pages' layout
+	const tournament =
+		opts.for === "organizerView"
+			? await tournamentSharedCached(tournamentId)
+			: await tournamentFromDB(tournamentId);
+	requireTournamentVisible({ ctx: tournament.ctx, user: getUser() });
 	const user = requireUser();
-	const tournament = await tournamentFromDB(tournamentId);
-	requireTournamentVisible({ ctx: tournament.ctx, user });
 
 	const isAuthorized =
 		opts.for === "action" ||
-		(opts.for === "organizer"
-			? tournament.isOrganizer(user)
-			: tournament.isAdmin(user));
+		(opts.for === "admin"
+			? tournament.isAdmin(user)
+			: tournament.isOrganizer(user));
 	if (!isAuthorized) {
-		throw redirect(tournamentPage(tournamentId));
+		throw redirect(
+			tournamentLandingPage({ tournamentId, status: tournament.status }),
+		);
 	}
 
 	return { tournament, tournamentId, user };
@@ -357,7 +362,7 @@ export async function tournamentFromDB(tournamentId: number) {
 /**
  * Prompts the users' clients to refetch their header status after a change to the tournament.
  * Fills the (just cleared) cache and syncs the registry from that one rebuild so the refetch
- * reads post-change state and the revalidation that follows the action finds a warm cache.
+ * reads post-change state and the revalidation that follows the mutation finds a warm cache.
  */
 export async function notifyTournamentStatusChanged(
 	tournamentId: number,
@@ -371,7 +376,7 @@ export async function notifyTournamentStatusChanged(
 
 /**
  * Rebuilds the tournament after a write into the (just cleared) cache and syncs the registry from it,
- * so the revalidation that follows the action finds a warm cache instead of building it again.
+ * so the revalidation that follows the mutation finds a warm cache instead of building it again.
  */
 export async function refreshTournamentCache(tournamentId: number) {
 	const tournament = await tournamentSharedCached(tournamentId);
@@ -494,7 +499,6 @@ function tournamentDataCacheEntry(tournamentId: number) {
 	return entry;
 }
 
-/** Team with its full roster. */
 export type TournamentTeamFull = Unwrapped<typeof tournamentTeamsFullCached>;
 
 type TournamentTeamsCacheEntry = {
@@ -518,12 +522,14 @@ export async function tournamentTeamsFullCached({
 	const ctx = await tournamentDataCached(tournamentId);
 
 	const revealInfo = isTournamentTeamInfoRevealed({ tournament: ctx, user });
+	const isOrganizer = hasPermission(ctx.ctx, "ORGANIZE", user);
 
 	if (ServerConfig.disableCache) {
 		return censoredTeams({
 			teams:
 				await TournamentRepository.findTeamsFullByTournamentId(tournamentId),
 			revealInfo,
+			isOrganizer,
 			user,
 		});
 	}
@@ -531,10 +537,14 @@ export async function tournamentTeamsFullCached({
 	const entry = tournamentTeamsCacheEntry(tournamentId);
 	const teams = await entry.teams;
 
-	if (user) return censoredTeams({ teams, revealInfo, user });
+	if (user) return censoredTeams({ teams, revealInfo, isOrganizer, user });
 
 	if (!entry.anonymousCensored) {
-		entry.anonymousCensored = censoredTeams({ teams, revealInfo });
+		entry.anonymousCensored = censoredTeams({
+			teams,
+			revealInfo,
+			isOrganizer,
+		});
 	}
 
 	return entry.anonymousCensored;
@@ -584,10 +594,12 @@ function tournamentTeamsCacheEntry(tournamentId: number) {
 function censoredTeams({
 	teams,
 	revealInfo,
+	isOrganizer,
 	user,
 }: {
 	teams: TournamentRepository.TeamFull[];
 	revealInfo: boolean;
+	isOrganizer: boolean;
 	user?: { id: number };
 }) {
 	return teams.map((team) => {
@@ -597,6 +609,9 @@ function censoredTeams({
 
 		return {
 			...team,
+			members: isOrganizer
+				? team.members
+				: team.members.map((member) => ({ ...member, isFreshAccount: false })),
 			mapPool: revealInfo || isOwnTeam ? team.mapPool : null,
 			pickupAvatarUrl,
 			logoUrl: team.team?.logoUrl ?? pickupAvatarUrl,

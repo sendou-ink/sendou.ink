@@ -1,4 +1,3 @@
-import clsx from "clsx";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { databaseTimestampToDate } from "~/utils/dates";
 
@@ -8,8 +7,7 @@ interface LocaleTimeRangeProps {
 	/** `Date` or database timestamp */
 	to: Date | number;
 	options: Intl.DateTimeFormatOptions;
-	className?: string;
-	/** defaults to block */
+	class?: string;
 	inline?: boolean;
 	/** The date is built from local date parts, see `useDateTimeFormat` */
 	wallClock?: boolean;
@@ -21,33 +19,30 @@ interface LocaleTimeRangeProps {
  * collapsed). Before the locale preference has loaded (SSR) the text is `invisible` but still
  * reserves one line of height to avoid layout shift.
  */
-export function LocaleTimeRange({
-	from,
-	to,
-	options,
-	className,
-	inline,
-	wallClock,
-	"data-testid": testId,
-}: LocaleTimeRangeProps) {
-	const { formatter, isLoaded } = useDateTimeFormat(options, { wallClock });
+export function LocaleTimeRange(props: LocaleTimeRangeProps) {
+	const { formatter, isLoaded } = useDateTimeFormat(() => props.options, {
+		wallClock: () => props.wallClock,
+	});
 
-	const fromDate =
-		typeof from === "number" ? databaseTimestampToDate(from) : from;
-	const toDate = typeof to === "number" ? databaseTimestampToDate(to) : to;
+	const fromDate = () =>
+		typeof props.from === "number"
+			? databaseTimestampToDate(props.from)
+			: props.from;
+	const toDate = () =>
+		typeof props.to === "number" ? databaseTimestampToDate(props.to) : props.to;
 
 	return (
 		<span
-			data-testid={testId}
-			className={clsx(
-				{
-					block: !inline,
-					invisible: !isLoaded,
-				},
-				className,
-			)}
+			data-testid={props["data-testid"]}
+			class={[
+				props.inline ? null : "block",
+				isLoaded() ? null : "invisible",
+				props.class,
+			]
+				.filter(Boolean)
+				.join(" ")}
 		>
-			{formatter.formatRange(fromDate, toDate)}
+			{formatter().formatRange(fromDate(), toDate())}
 		</span>
 	);
 }

@@ -1,9 +1,9 @@
-import { useTranslation } from "react-i18next";
-import type { MetaFunction } from "react-router";
+import { For, Show } from "solid-js";
 import { Main } from "~/components/Main";
 import { PagePill } from "~/components/PagePill";
-import { metaTags } from "~/utils/remix";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import { useMetaTags } from "~/hooks/useMetaTags";
+import { useTranslation } from "~/modules/i18n/useTranslation";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import {
 	ANALYZER_URL,
 	BUILDS_PAGE,
@@ -100,75 +100,69 @@ const PAGE_PILLS: Record<
 	},
 };
 
-export const meta: MetaFunction = (args) => {
-	return metaTags({
-		title: "Welcome",
-		description: "Guide to competitive Splatoon for new players",
-		location: args.location,
-	});
-};
-
 export const handle: SendouRouteHandle = {
 	i18n: "welcome",
 };
 
 export default function WelcomePage() {
+	useMetaTags(() => ({
+		title: "Welcome",
+		description: "Guide to competitive Splatoon for new players",
+	}));
 	const { t } = useTranslation(["welcome"]);
 
 	return (
-		<Main className="stack lg">
-			<figure className={styles.heroFigure}>
-				<div className={styles.heroContainer}>
+		<Main class="stack lg">
+			<figure class={styles.heroFigure}>
+				<div class={styles.heroContainer}>
 					<img
 						src={WELCOME_HERO_IMAGE_PATH}
 						alt=""
-						className={styles.heroImg}
+						class={styles.heroImg}
 						width={3200}
 						height={4000}
 					/>
 				</div>
-				<figcaption className="text-xs text-lighter">
+				<figcaption class="text-xs text-lighter">
 					{t("welcome:photoCredit")}
 				</figcaption>
 			</figure>
-			<h1 className="text-xl">{t("welcome:title")}</h1>
+			<h1 class="text-xl">{t("welcome:title")}</h1>
 			{SECTION_KEYS.map((sectionKey) => (
-				<section key={sectionKey} className="stack sm">
-					<h2 className="text-lg">{t(`welcome:${sectionKey}.header`)}</h2>
-					{(t(`welcome:${sectionKey}.body`) as string)
-						.split("\n\n")
-						.map((paragraph) => (
-							<ParagraphWithPagePills key={paragraph} text={paragraph} />
-						))}
+				<section class="stack sm">
+					<h2 class="text-lg">{t(`welcome:${sectionKey}.header`)}</h2>
+					<For each={(t(`welcome:${sectionKey}.body`) as string).split("\n\n")}>
+						{(paragraph) => <ParagraphWithPagePills text={paragraph} />}
+					</For>
 				</section>
 			))}
 		</Main>
 	);
 }
 
-function ParagraphWithPagePills({ text }: { text: string }) {
-	const parts = text.split(/>>([a-z-]+)<</);
-
+function ParagraphWithPagePills(props: { text: string }) {
 	return (
-		<p className={styles.paragraph}>
-			{parts.map((part, i) => {
-				if (i % 2 === 0) return part;
-
-				return <WelcomePagePill key={part} slug={part} />;
-			})}
+		<p class={styles.paragraph}>
+			{props.text
+				.split(/>>([a-z-]+)<</)
+				.map((part, i) =>
+					i % 2 === 0 ? part : <WelcomePagePill slug={part} />,
+				)}
 		</p>
 	);
 }
 
-function WelcomePagePill({ slug }: { slug: string }) {
+function WelcomePagePill(props: { slug: string }) {
 	const { t } = useTranslation(["welcome", "common"]);
-	const pill = PAGE_PILLS[slug];
-
-	if (!pill) return <>{slug}</>;
+	const pill = () => PAGE_PILLS[props.slug];
 
 	return (
-		<PagePill to={pill.to} navItem={pill.navItem}>
-			{t(pill.labelKey as any)}
-		</PagePill>
+		<Show when={pill()} fallback={props.slug}>
+			{(shownPill) => (
+				<PagePill to={shownPill().to} navItem={shownPill().navItem}>
+					{t(shownPill().labelKey as any)}
+				</PagePill>
+			)}
+		</Show>
 	);
 }

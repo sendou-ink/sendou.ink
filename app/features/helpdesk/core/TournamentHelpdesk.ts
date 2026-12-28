@@ -325,7 +325,6 @@ export function checkInChecks({
 	];
 }
 
-/** Whether none of the checks keeps the action from running. */
 export function passes(checks: OneClickCheck[]) {
 	return checks.every((check) => check.status !== "BLOCKER");
 }

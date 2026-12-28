@@ -44,7 +44,7 @@ export function shutdown() {
 
 /**
  * Shuts down on SIGTERM and SIGINT, then exits once the requests in flight had a moment to finish. Called once per
- * process, the server's own handler closing the HTTP server alongside.
+ * process.
  */
 export function exitOnSignals() {
 	if (globalThis.__serverExitsOnSignals) return;

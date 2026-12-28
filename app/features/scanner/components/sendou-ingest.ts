@@ -1,7 +1,7 @@
 /**
  * Browser client for sendou.ink's /ingest. The scanner runs inside sendou.ink,
  * so requests are same-origin: the session cookie rides along and the
- * logged-in user comes from the root loader (useUser); the server resolves
+ * logged-in user comes from `useUser()`; the server resolves
  * the tournament/match. The unit of accounting is one ScannerMatch
  * (core/match-builder.ts) — every live source event's IndexedDB record tracks
  * its outcome (the `send` status the match cards display) — while

@@ -21,9 +21,7 @@ const { refs } = Astro.props;
 			</div>
 			{ref.doc ? (
 				<div class="tooltip-doc" set:html={markdown(ref.doc)} />
-			) : (
-				<div class="tooltip-doc muted">No JSDoc</div>
-			)}
+			) : null}
 			{ref.code ? <pre class="code" set:html={highlight(ref.code)} /> : null}
 		</template>
 	))

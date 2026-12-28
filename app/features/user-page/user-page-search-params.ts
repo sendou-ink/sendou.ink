@@ -2,7 +2,10 @@ import * as v from "valibot";
 import { ART_SOURCES } from "~/features/art/art-types";
 import { serializedBuildCodec } from "~/features/build-analyzer/analyzer-search-params";
 import { EMPTY_BUILD } from "~/features/builds/builds-constants";
-import { buildListParams } from "~/features/builds/builds-search-params";
+import {
+	buildListParams,
+	buildListSearchParamsSchema,
+} from "~/features/builds/builds-search-params";
 import * as Seasons from "~/features/mmr/core/Seasons";
 import {
 	BEST_TIER_NUMBER,
@@ -38,56 +41,45 @@ export const userResultsSearchParams = SearchParams.define({
 	/** Only applies to users who have highlighted results. */
 	highlightsOnly: SP.param(v.boolean(), {
 		default: true,
-		loader: true,
 		resets: ["page"],
 	}),
 	page: SP.page(),
 	tournament: SP.param(resultsFilterName, {
-		loader: true,
 		resets: ["page"],
 	}),
 	team: SP.param(resultsFilterName, {
-		loader: true,
 		resets: ["page"],
 	}),
 	mate: SP.param(v.nullable(v.pipe(v.number(), v.integer(), v.gtValue(0))), {
-		loader: true,
 		resets: ["page"],
 	}),
 	minTier: SP.param(numericEnum(TIER_NUMBERS), {
 		default: BEST_TIER_NUMBER,
-		loader: true,
 		resets: ["page"],
 	}),
 	maxTier: SP.param(numericEnum(TIER_NUMBERS), {
 		default: WORST_TIER_NUMBER,
-		loader: true,
 		resets: ["page"],
 	}),
 	maxPlacement: SP.param(v.nullable(numericEnum(RESULT_PLACEMENT_FILTERS)), {
-		loader: true,
 		resets: ["page"],
 	}),
 	fromYear: SP.param(v.nullable(resultYear), {
-		loader: true,
 		resets: ["page"],
 		timeDependent: true,
 	}),
 	toYear: SP.param(v.nullable(resultYear), {
-		loader: true,
 		resets: ["page"],
 		timeDependent: true,
 	}),
 	source: SP.param(v.picklist(RESULT_SOURCES), {
 		default: "ALL",
-		loader: true,
 		resets: ["page"],
 	}),
 	minParticipantCount: SP.param(
 		v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(9999)),
 		{
 			default: 0,
-			loader: true,
 			resets: ["page"],
 		},
 	),
@@ -100,22 +92,18 @@ const startedSeason = v.pipe(
 );
 
 const startedSeasonParam = SP.param(v.nullable(startedSeason), {
-	loader: true,
 	timeDependent: true,
 });
 
 export const userSeasonsSearchParams = SearchParams.define({
 	season: startedSeasonParam,
-	staffDialog: SP.param(v.nullable(v.picklist(SEASONS_STAFF_DIALOGS)), {
-		loader: true,
-	}),
+	staffDialog: SP.param(v.nullable(v.picklist(SEASONS_STAFF_DIALOGS))),
 });
 
 export const userSeasonResultsSearchParams = SearchParams.define({
 	page: SP.page(),
 	source: SP.param(v.picklist(SEASON_RESULT_SOURCES), {
 		default: "ALL",
-		loader: true,
 		resets: ["page"],
 	}),
 	season: startedSeasonParam,
@@ -124,40 +112,42 @@ export const userSeasonResultsSearchParams = SearchParams.define({
 export const userSeasonsStatsSearchParams = SearchParams.define({
 	tab: SP.param(v.picklist(SEASON_STATS_TABS), {
 		default: "overview",
-		loader: true,
 	}),
 	season: startedSeasonParam,
 });
 
-export const userSeasonSummaryGraphicSearchParams = SearchParams.define({
-	season: startedSeasonParam,
+/** The decoded values of {@link userBuildsListSearchParams}, for the query taking them. */
+export const userBuildsListSearchParamsSchema = v.object({
+	...buildListSearchParamsSchema.entries,
+	weapon: v.nullable(numericEnum(mainWeaponIds)),
+	visibility: v.nullable(v.picklist(BUILD_VISIBILITIES)),
+});
+
+/** The filters and page of a user's builds page, what its builds query is called with. */
+export const userBuildsListSearchParams = SearchParams.define({
+	...buildListParams,
+	weapon: SP.param(userBuildsListSearchParamsSchema.entries.weapon, {
+		resets: ["page"],
+	}),
+	visibility: SP.param(userBuildsListSearchParamsSchema.entries.visibility, {
+		resets: ["page"],
+	}),
 });
 
 export const userBuildsSearchParams = SearchParams.define({
-	...buildListParams,
-	weapon: SP.param(v.nullable(numericEnum(mainWeaponIds)), {
-		resets: ["page"],
-		loader: true,
-	}),
-	visibility: SP.param(v.nullable(v.picklist(BUILD_VISIBILITIES)), {
-		resets: ["page"],
-		loader: true,
-	}),
-	sorting: SP.param(v.boolean(), { default: false, loader: false }),
+	...userBuildsListSearchParams.shape,
+	sorting: SP.param(v.boolean(), { default: false }),
 });
 
 export const userArtSearchParams = SearchParams.define({
-	source: SP.param(v.picklist(ART_SOURCES), { default: "ALL", loader: false }),
-	tag: SP.param(v.nullable(v.string()), { loader: false }),
+	source: SP.param(v.picklist(ART_SOURCES), { default: "ALL" }),
+	tag: SP.param(v.nullable(v.string())),
 });
 
 export const userBuildsNewSearchParams = SearchParams.define({
-	buildId: SP.param(v.nullable(v.pipe(v.number(), v.integer(), v.gtValue(0))), {
-		loader: true,
-	}),
-	weapon: SP.param(v.nullable(numericEnum(mainWeaponIds)), { loader: true }),
+	buildId: SP.param(v.nullable(v.pipe(v.number(), v.integer(), v.gtValue(0)))),
+	weapon: SP.param(v.nullable(numericEnum(mainWeaponIds))),
 	build: SP.custom(serializedBuildCodec, {
 		default: EMPTY_BUILD,
-		loader: true,
 	}),
 });

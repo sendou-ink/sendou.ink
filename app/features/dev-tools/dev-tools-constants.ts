@@ -16,7 +16,7 @@ export const QUICK_LOG_IN_USERS = [
 	{ id: DEV_TEST_ID, label: "Dev" },
 ] as const;
 
-/** What the dev tools' error page throws: a loader response of that status, or an error while rendering. */
+/** What the dev tools' error page throws: a query response of that status, or an error while rendering. */
 export const DEV_ERROR_KINDS = ["404", "401", "403", "500", "render"] as const;
 
 /** The only database file the dev tools may reseed, the rest (sandbox, snapshot...) hold data a reseed would destroy. */

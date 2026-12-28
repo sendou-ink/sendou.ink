@@ -1,15 +1,15 @@
 import * as v from "valibot";
 import { DANGEROUS_CAN_ACCESS_DEV_CONTROLS } from "~/features/admin/core/dev-controls";
 import { DANGEROUS_setVotingActiveOverride } from "~/features/plus-voting/core/voting-time";
-import { defineAction } from "~/form/define-action.server";
-import { badRequest } from "~/utils/remix.server";
+import { defineHandler } from "~/modules/resource-routes/resource-route-handler.server";
+import { badRequest } from "~/utils/http-errors.server";
 
 const setPlusVotingActiveSchema = v.object({
 	active: v.optional(v.string()),
 });
 
-export const action = defineAction(
-	{ body: setPlusVotingActiveSchema, onInvalidBody: "badRequest" },
+export const POST = defineHandler(
+	{ body: setPlusVotingActiveSchema },
 	async ({ body }) => {
 		if (!DANGEROUS_CAN_ACCESS_DEV_CONTROLS) {
 			badRequest();

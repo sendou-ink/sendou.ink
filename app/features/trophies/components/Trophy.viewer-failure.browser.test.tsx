@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
-import { render } from "vitest-browser-react";
+import { render } from "~/utils/test-render";
 import { compressTrophyModel } from "../trophies-utils";
 import { Trophy, TrophyContextProvider } from "./Trophy";
 
@@ -16,7 +16,7 @@ vi.mock("picocad2-web", () => ({
 }));
 
 vi.mock("~/features/theme/core/provider", () => ({
-	useTheme: () => ({ userTheme: "auto", htmlThemeClass: "" }),
+	useTheme: () => ({ userTheme: () => "auto", htmlThemeClass: () => "" }),
 }));
 
 const MODEL = compressTrophyModel("{}");
@@ -25,11 +25,11 @@ const UNSUPPORTED_LABEL =
 
 describe("Trophy", () => {
 	test("shows a placeholder instead of crashing when creating the viewer fails", async () => {
-		const screen = await render(
+		const screen = await render(() => (
 			<TrophyContextProvider>
 				<Trophy model={MODEL} />
-			</TrophyContextProvider>,
-		);
+			</TrophyContextProvider>
+		));
 
 		await expect
 			.element(screen.getByRole("img", { name: UNSUPPORTED_LABEL }))

@@ -1,168 +1,185 @@
-import React, { type JSX } from "react";
+import { dynamic, type JSX } from "@solidjs/web";
+import { isDeepEqual } from "remeda";
+import {
+	children,
+	createEffect,
+	createMemo,
+	createSignal,
+	For,
+	merge,
+} from "solid-js";
+import { whenAttached } from "~/utils/when-attached";
 
 interface MasonryProps {
-	children: React.ReactNode | React.ReactNode[];
+	children: JSX.Element;
 	columnsCount?: number;
 	gutter?: string;
-	className?: string;
-	style?: React.CSSProperties;
-	containerTag?: keyof JSX.IntrinsicElements;
-	itemTag?: keyof JSX.IntrinsicElements;
-	itemStyle?: React.CSSProperties;
+	class?: string;
+	style?: JSX.CSSProperties;
+	containerTag?: string;
+	itemTag?: string;
+	itemStyle?: JSX.CSSProperties;
 	sequential?: boolean;
 }
 
-interface MasonryState {
-	columns: React.ReactNode[][];
-	childRefs: React.RefObject<HTMLDivElement | null>[];
-	hasDistributed: boolean;
-	children?: React.ReactNode | React.ReactNode[];
+interface Distribution {
+	items: JSX.Element[];
+	columnsCount: number;
+	columns: number[][];
 }
 
-export class Masonry extends React.Component<MasonryProps, MasonryState> {
-	static defaultProps: Partial<MasonryProps> = {
-		columnsCount: 3,
-		gutter: "0",
-		className: undefined,
-		style: {},
-		containerTag: "div",
-		itemTag: "div",
-		itemStyle: {},
-		sequential: false,
+/**
+ * Lays its children out in `columnsCount` columns: first round robin, then (unless `sequential`) once they are
+ * measured after a change, each to the shortest column so far. Stays round robin when images are still loading at that point.
+ */
+export function Masonry(props: MasonryProps) {
+	const merged = merge(
+		{
+			columnsCount: 3,
+			gutter: "0",
+			containerTag: "div",
+			itemTag: "div",
+			sequential: false,
+		},
+		props,
+	);
+	const resolved = children(() => props.children);
+	const items = createMemo(() =>
+		resolved.toArray().filter((child) => Boolean(child)),
+	);
+	const Container = dynamic(() => merged.containerTag);
+	const Item = dynamic(() => merged.itemTag);
+	const itemElements = new Map<number, HTMLDivElement>();
+	const [distribution, setDistribution] = createSignal<Distribution | null>(
+		null,
+	);
+
+	const columns = () => {
+		const current = distribution();
+		if (
+			current &&
+			current.items === items() &&
+			current.columnsCount === merged.columnsCount
+		) {
+			return current.columns;
+		}
+
+		return equalCountColumns(items().length, merged.columnsCount);
 	};
 
-	constructor(props: MasonryProps) {
-		super(props);
-		this.state = { columns: [], childRefs: [], hasDistributed: false };
-	}
+	// measured after the round robin layout of the change is on screen
+	createEffect(
+		() => ({
+			items: items(),
+			columnsCount: merged.columnsCount,
+			sequential: merged.sequential,
+		}),
+		({ items: currentItems, columnsCount, sequential }) => {
+			if (sequential || currentItems.length === 0) return;
 
-	override componentDidUpdate() {
-		if (!this.state.hasDistributed && !this.props.sequential) {
-			this.distributeChildren();
-		}
-	}
+			return whenAttached(
+				() => itemElements.get(0),
+				() => {
+					const elements = currentItems.map((_, index) =>
+						itemElements.get(index),
+					);
+					// an image has no height before it has loaded
+					if (!elements.every(hasLoadedImages)) return;
 
-	static getDerivedStateFromProps(props: MasonryProps, state: MasonryState) {
-		const { children, columnsCount } = props;
-		const hasColumnsChanged = columnsCount !== state.columns.length;
-		if (state && children === state.children && !hasColumnsChanged) return null;
-		return {
-			...Masonry.getEqualCountColumns(children, columnsCount!),
-			children,
-			hasDistributed: false,
-		};
-	}
+					const heights = elements.map(
+						(element) => element?.getBoundingClientRect().height,
+					);
+					if (!heights.every(Boolean)) return;
 
-	override shouldComponentUpdate(nextProps: MasonryProps) {
-		return (
-			nextProps.children !== this.state.children ||
-			nextProps.columnsCount !== this.props.columnsCount
-		);
-	}
+					const columnHeights = Array<number>(columnsCount).fill(0);
+					const distributed: number[][] = Array.from(
+						{ length: columnsCount },
+						() => [],
+					);
+					for (const [index, height] of heights.entries()) {
+						const minHeightColumnIndex = columnHeights.indexOf(
+							Math.min(...columnHeights),
+						);
+						columnHeights[minHeightColumnIndex] += height!;
+						distributed[minHeightColumnIndex].push(index);
+					}
 
-	distributeChildren() {
-		const { children, columnsCount } = this.props;
-		const columnHeights = Array(columnsCount!).fill(0);
+					// already laid out so, e.g. one column
+					if (
+						isDeepEqual(
+							distributed,
+							equalCountColumns(currentItems.length, columnsCount),
+						)
+					) {
+						return;
+					}
 
-		const isReady = this.state.childRefs.every(
-			(ref) => ref.current?.getBoundingClientRect().height,
-		);
+					setDistribution({
+						items: currentItems,
+						columnsCount,
+						columns: distributed,
+					});
+				},
+			);
+		},
+	);
 
-		if (!isReady) return;
-
-		const columns: React.ReactNode[][] = Array.from(
-			{ length: columnsCount! },
-			() => [],
-		);
-		let validIndex = 0;
-		React.Children.forEach(children, (child) => {
-			if (child && React.isValidElement(child)) {
-				const childHeight =
-					this.state.childRefs[validIndex].current!.getBoundingClientRect()
-						.height;
-				const minHeightColumnIndex = columnHeights.indexOf(
-					Math.min(...columnHeights),
-				);
-				columnHeights[minHeightColumnIndex] += childHeight;
-				columns[minHeightColumnIndex].push(child);
-				validIndex++;
-			}
-		});
-
-		this.setState((p) => ({ ...p, columns, hasDistributed: true }));
-	}
-
-	static getEqualCountColumns(
-		children: React.ReactNode | React.ReactNode[],
-		columnsCount: number,
-	) {
-		const columns: React.ReactNode[][] = Array.from(
-			{ length: columnsCount },
-			() => [],
-		);
-		let validIndex = 0;
-		const childRefs: React.RefObject<HTMLDivElement | null>[] = [];
-		React.Children.forEach(children, (child) => {
-			if (child && React.isValidElement(child)) {
-				const ref = React.createRef<HTMLDivElement>();
-				childRefs.push(ref);
-				columns[validIndex % columnsCount].push(
-					<div
-						style={{ display: "flex", justifyContent: "stretch" }}
-						key={validIndex}
-						ref={ref}
+	return (
+		<Container
+			style={{
+				display: "flex",
+				"flex-direction": "row",
+				"justify-content": "center",
+				"align-content": "stretch",
+				"box-sizing": "border-box",
+				width: "100%",
+				gap: merged.gutter,
+				...props.style,
+			}}
+			class={props.class}
+		>
+			<For each={columns()}>
+				{(column) => (
+					<Item
+						style={{
+							display: "flex",
+							"flex-direction": "column",
+							"justify-content": "flex-start",
+							"align-content": "stretch",
+							flex: "1",
+							width: "0",
+							gap: merged.gutter,
+							...props.itemStyle,
+						}}
 					>
-						{child}
-					</div>,
-				);
-				validIndex++;
-			}
-		});
-		return { columns, childRefs };
+						<For each={column}>
+							{(index) => (
+								<div
+									style={{ display: "flex", "justify-content": "stretch" }}
+									ref={(element) => itemElements.set(index, element)}
+								>
+									{items()[index]}
+								</div>
+							)}
+						</For>
+					</Item>
+				)}
+			</For>
+		</Container>
+	);
+}
+
+function hasLoadedImages(element: HTMLElement | undefined) {
+	return [...(element?.querySelectorAll("img") ?? [])].every(
+		(image) => image.complete,
+	);
+}
+
+function equalCountColumns(itemCount: number, columnsCount: number) {
+	const columns: number[][] = Array.from({ length: columnsCount }, () => []);
+	for (let index = 0; index < itemCount; index++) {
+		columns[index % columnsCount].push(index);
 	}
 
-	renderColumns() {
-		const { gutter, itemTag, itemStyle } = this.props;
-		return this.state.columns.map((column, i) =>
-			React.createElement(
-				itemTag!,
-				{
-					key: i,
-					style: {
-						display: "flex",
-						flexDirection: "column",
-						justifyContent: "flex-start",
-						alignContent: "stretch",
-						flex: 1,
-						width: 0,
-						gap: gutter,
-						...itemStyle,
-					},
-				},
-				column.map((item) => item),
-			),
-		);
-	}
-
-	override render() {
-		const { gutter, className, style, containerTag } = this.props;
-
-		return React.createElement(
-			containerTag!,
-			{
-				style: {
-					display: "flex",
-					flexDirection: "row",
-					justifyContent: "center",
-					alignContent: "stretch",
-					boxSizing: "border-box",
-					width: "100%",
-					gap: gutter,
-					...style,
-				},
-				className,
-			},
-			this.renderColumns(),
-		);
-	}
+	return columns;
 }

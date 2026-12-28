@@ -54,6 +54,22 @@ test.describe("Ban", () => {
 			});
 		});
 
+		test("a user banned while browsing is sent to the suspended page by the next link", async ({
+			page,
+			factories,
+		}) => {
+			await impersonate(page, NZAP_TEST_ID);
+			await navigate({ page, url: "/builds" });
+
+			await banNZap(factories, { banned: 1 });
+			// has the server read the ban, the open page stays as it was
+			await impersonate(page, NZAP_TEST_ID);
+			await new BuildsPage(page).weaponLink(SPLATTERSHOT_ID).click();
+
+			await expect(page).toHaveURL(SUSPENDED_PAGE);
+			await expect(new SuspendedPage(page).locators.heading).toBeVisible();
+		});
+
 		test("a ban that has ended no longer suspends the user", async ({
 			page,
 			factories,

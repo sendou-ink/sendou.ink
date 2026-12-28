@@ -13,13 +13,10 @@ import { SHORT_NANOID_LENGTH } from "./id";
 import type { Unpacked } from "./types";
 import { assertType } from "./types";
 
-/** Any synchronous valibot schema. */
 export type AnySyncSchema = v.GenericSchema<any, any>;
 
-/** Any valibot schema, sync or async. */
 export type AnySchema = AnySyncSchema | v.GenericSchemaAsync<any, any>;
 
-/** Runs `fn` on the raw input before validating it with `schema`. */
 export function preprocess<TSchema extends AnySyncSchema>(
 	fn: (value: unknown) => unknown,
 	schema: TSchema,
@@ -118,7 +115,6 @@ function toIssuePath(
 	return items as unknown as [v.IssuePathItem, ...v.IssuePathItem[]];
 }
 
-/** Coerces the input with `Number()` before validating. */
 export function coerceNumber(message?: string) {
 	return v.pipe(v.unknown(), v.transform(Number), v.number(message));
 }
@@ -336,7 +332,6 @@ export const stackableAbility = v.pipe(
 	),
 );
 
-/** Whether the value is a friend code, ignoring dashes and spaces wherever they are and an optional "SW" prefix. */
 export const isValidFriendCode = (value: string) =>
 	/^(SW)?\d{12}$/i.test(value.replace(/[-\s]/g, ""));
 
@@ -504,18 +499,13 @@ export function falsyToNull(value: unknown): unknown {
 	return null;
 }
 
-export function nullLiteraltoNull(value: unknown): unknown {
-	if (value === "null") return null;
-
-	return value;
-}
-
 function undefinedToNull(value: unknown): unknown {
 	if (value === undefined) return null;
 
 	return value;
 }
 
+/** @internal */
 export function actualNumber(value: unknown) {
 	// Number(null) is 0, a real id for weapons and stages
 	if (value === "" || value === null) return undefined;
@@ -553,37 +543,6 @@ export function removeDuplicates(value: unknown) {
 
 export function emptyArrayToNull(value: unknown) {
 	if (Array.isArray(value) && value.length === 0) return null;
-
-	return value;
-}
-
-export function checkboxValueToBoolean(value: unknown) {
-	if (!value) return false;
-
-	if (typeof value !== "string") {
-		throw new Error("Expected string checkbox value");
-	}
-
-	return value === "on";
-}
-
-export const _action = <T extends string>(value: T) =>
-	preprocess(deduplicate, v.literal(value));
-
-/** Marker field asking the root loader to revalidate too (see `shouldRevalidate` in root.tsx), `true` in a JSON body and `"true"` in form data. */
-export const revalidateRoot = v.optional(
-	v.nullable(v.union([v.literal(true), v.literal("true")])),
-);
-
-/** Works around a bug at least in Safari 15 where a SubmitButton value might get sent twice */
-export function deduplicate(value: unknown) {
-	if (Array.isArray(value)) {
-		const [one, two, ...rest] = value;
-		if (rest.length > 0) return value;
-		if (one !== two) return value;
-
-		return one;
-	}
 
 	return value;
 }

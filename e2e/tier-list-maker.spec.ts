@@ -1,5 +1,5 @@
 import * as DragIds from "~/features/tier-list-maker/core/DragIds";
-import * as TierList from "~/features/tier-list-maker/core/TierList";
+import { TierList } from "~/features/tier-list-maker/core/TierList";
 import { mainWeaponIds } from "~/modules/in-game-lists/weapon-ids";
 import { expect, impersonate, isNotVisible, test } from "./helpers/playwright";
 import { TierListMakerPage } from "./pages/tier-list-maker/tier-list-maker-page";
@@ -349,10 +349,12 @@ test.describe("Tier list maker", () => {
 			page,
 		}) => {
 			const tierList = new TierListMakerPage(page);
-			await tierList.openLinkTo({
-				tiers: [{ id: "tier-great", name: "Great", color: "#4169e1" }],
-				tierItems: new Map([["tier-great", [item(SPLATTERSHOT)]]]),
-			});
+			await tierList.openLinkTo(
+				new TierList({
+					tiers: [{ id: "tier-great", name: "Great", color: "#4169e1" }],
+					tierItems: { "tier-great": [item(SPLATTERSHOT)] },
+				}),
+			);
 
 			await tierList.reset();
 
@@ -379,14 +381,14 @@ test.describe("Tier list maker", () => {
 
 /** The default tiers with the given items (drag ids like `main-weapon:40`) placed in them. */
 function withItems(tierItems: Record<string, string[]>) {
-	let state = TierList.empty();
+	const list = new TierList();
 	for (const [tierId, itemIds] of Object.entries(tierItems)) {
 		for (const itemId of itemIds) {
-			state = TierList.addItem(state, tierId, item(itemId));
+			list.addItem(tierId, item(itemId));
 		}
 	}
 
-	return state;
+	return list;
 }
 
 function item(itemId: string) {

@@ -1,108 +1,99 @@
-import { LifeBuoy } from "lucide-react";
-import { useTranslation } from "react-i18next";
-import { ActionButton } from "~/components/ActionButton";
+import { Show } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
+import { LifeBuoy } from "~/components/icons/lucide";
 import { useUser } from "~/features/auth/core/user";
 import * as TournamentHelpdesk from "~/features/helpdesk/core/TournamentHelpdesk";
 import { useTournament } from "~/features/tournament/tournament-context";
-import { matchSchema } from "~/features/tournament-bracket/tournament-bracket-schemas";
 import { useFormatDistanceToNow } from "~/hooks/intl/useFormatDistanceToNow";
-import { useActionSubmit } from "~/hooks/useActionSubmit";
 import { useAutoRerender } from "~/hooks/useAutoRerender";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import * as ToRequest from "../core/ToRequest";
-import type { TournamentMatchLoaderData } from "../loaders/to.$id.matches.$mid.server";
-import { useMatch } from "../match-page-context";
+import { type TournamentMatchData, useMatch } from "../match-page-context";
 import styles from "./TournamentMatchToRequest.module.css";
 
 /** The match's open TO request on the admin tab, where an organizer takes it ("I'm on it"). */
-export function TournamentMatchToRequest({
-	data,
-}: {
-	data: TournamentMatchLoaderData;
-}) {
+export function TournamentMatchToRequest(props: { data: TournamentMatchData }) {
 	const { t } = useTranslation(["tournament"]);
 	const tournament = useTournament();
 	const user = useUser();
-
-	const request = data.toRequest;
-	if (!request) return null;
+	const match = useMatch();
 
 	return (
-		<div className={styles.request} data-testid="to-request">
-			<LifeBuoy className={styles.icon} />
-			<RequestedText request={request} />
-			{tournament.isOrganizer(user) ? (
-				<ActionButton
-					schema={matchSchema}
-					action="CLEAR_TO_REQUEST"
-					size="small"
-					variant="outlined-warning"
-					testId="clear-to-request-button"
-				>
-					{t("tournament:match.toRequest.onIt")}
-				</ActionButton>
-			) : null}
-		</div>
+		<Show when={props.data.toRequest}>
+			{(request) => (
+				<div class={styles.request} data-testid="to-request">
+					<LifeBuoy class={styles.icon} />
+					<RequestedText request={request()} />
+					{tournament().isOrganizer(user()) ? (
+						<SendouButton
+							size="small"
+							variant="outlined-warning"
+							isPending={match.mutations.clearToRequest.pending()}
+							onClick={() => void match.mutations.clearToRequest(match.ref())}
+							testId="clear-to-request-button"
+						>
+							{t("tournament:match.toRequest.onIt")}
+						</SendouButton>
+					) : null}
+				</div>
+			)}
+		</Show>
 	);
 }
 
 /** "Request TO" among the action tab's buttons for the teams, disabled as "TO requested" until an organizer takes it. */
-export function RequestToButton({ data }: { data: TournamentMatchLoaderData }) {
+export function RequestToButton(props: { data: TournamentMatchData }) {
 	const { t } = useTranslation(["tournament"]);
 	const tournament = useTournament();
-	const { ownTeamId } = useMatch();
-	const requestTo = useActionSubmit(matchSchema);
+	const match = useMatch();
 
-	if (
-		!ToRequest.canRequest({
-			helpdeskEnabled: TournamentHelpdesk.settingsOf(tournament.ctx.settings)
+	const canRequest = () =>
+		ToRequest.canRequest({
+			helpdeskEnabled: TournamentHelpdesk.settingsOf(tournament().ctx.settings)
 				.enabled,
-			isFinalized: Boolean(tournament.ctx.isFinalized),
-			matchStatus: data.match.status,
-			viewerTeamId: ownTeamId,
-		})
-	) {
-		return null;
-	}
-
-	const isRequested = Boolean(data.toRequest);
+			isFinalized: Boolean(tournament().ctx.isFinalized),
+			matchStatus: props.data.match.status,
+			viewerTeamId: match.ownTeamId(),
+		});
+	const isRequested = () => Boolean(props.data.toRequest);
 
 	return (
-		<SendouButton
-			variant="minimal"
-			size="miniscule"
-			icon={<LifeBuoy size={16} />}
-			isPending={requestTo.state !== "idle"}
-			isDisabled={isRequested}
-			onClick={() => requestTo.submit("REQUEST_TO", {})}
-			testId="request-to-button"
-		>
-			{isRequested
-				? t("tournament:match.toRequest.buttonRequested")
-				: t("tournament:match.toRequest.button")}
-		</SendouButton>
+		<Show when={canRequest()}>
+			<SendouButton
+				variant="minimal"
+				size="miniscule"
+				icon={<LifeBuoy size={16} />}
+				isPending={match.mutations.requestTo.pending()}
+				isDisabled={isRequested()}
+				onClick={() => void match.mutations.requestTo(match.ref())}
+				testId="request-to-button"
+			>
+				{isRequested()
+					? t("tournament:match.toRequest.buttonRequested")
+					: t("tournament:match.toRequest.button")}
+			</SendouButton>
+		</Show>
 	);
 }
 
-function RequestedText({
-	request,
-}: {
-	request: NonNullable<TournamentMatchLoaderData["toRequest"]>;
+function RequestedText(props: {
+	request: NonNullable<TournamentMatchData["toRequest"]>;
 }) {
 	const { t } = useTranslation(["tournament"]);
 	const tournament = useTournament();
 	const formatDistanceToNow = useFormatDistanceToNow();
-	useAutoRerender("ten seconds");
+	const tick = useAutoRerender("ten seconds");
+
+	const requestedAgo = () => {
+		tick();
+		return formatDistanceToNow(props.request.createdAt, { addSuffix: true });
+	};
 
 	return (
-		<span
-			className={styles.text}
-			// the clock has moved on since the server rendered
-			suppressHydrationWarning
-		>
+		<span class={styles.text}>
 			{t("tournament:match.toRequest.requested", {
-				team: tournament.teamById(request.tournamentTeamId)?.name ?? "",
-				time: formatDistanceToNow(request.createdAt, { addSuffix: true }),
+				team: tournament().teamById(props.request.tournamentTeamId)?.name ?? "",
+				time: requestedAgo(),
 			})}
 		</span>
 	);

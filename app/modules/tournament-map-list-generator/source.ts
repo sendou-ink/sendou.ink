@@ -5,14 +5,12 @@ import type {
 	TournamentMaplistSource,
 } from "./types";
 
-/** Converts a map's source into the form stored in the `source` columns of the database. */
 export function serializeMaplistSource(
 	source: TournamentMaplistSource,
 ): DBTournamentMaplistSource {
 	return typeof source === "number" ? String(source) : source;
 }
 
-/** Converts a `source` column value back into a map's source, resolving team ids back to numbers. */
 export function parseMaplistSource(
 	source: DBTournamentMaplistSource,
 ): TournamentMaplistSource {

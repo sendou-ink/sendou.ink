@@ -1,56 +1,58 @@
-import * as React from "react";
-import { createMemoryRouter, RouterProvider } from "react-router";
+import type { JSX } from "@solidjs/web";
+import { createSignal, For, Show } from "solid-js";
 import { describe, expect, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import { render } from "vitest-browser-react";
+import { render } from "~/utils/test-render";
 import { LookingColumns } from "./LookingColumns";
 
 const NARROW_WIDTH = 400;
 const WIDE_WIDTH = 1000;
 
-async function renderColumns(width: number) {
-	return renderInRouter(
-		<div style={{ containerType: "inline-size", width }}>
+async function renderColumns(
+	width: number,
+	received: JSX.Element | null = <div>Received group</div>,
+) {
+	return render(() => (
+		<div style={{ "container-type": "inline-size", width: `${width}px` }}>
 			<LookingColumns
 				flipKey={null}
 				own={{ memberCount: 1, content: <div>Own group</div> }}
 				invited={<div>Invited group</div>}
-				available={<div style={{ height: 600 }}>Available group</div>}
+				available={<div style={{ height: "600px" }}>Available group</div>}
 				availableCount={1}
-				received={<div>Received group</div>}
+				received={received}
 				receivedCount={1}
 			/>
-		</div>,
-	);
-}
-
-function renderInRouter(element: React.ReactNode) {
-	const router = createMemoryRouter([{ path: "*", element }], {
-		initialEntries: ["/"],
-	});
-	return render(<RouterProvider router={router} />);
+		</div>
+	));
 }
 
 function ColumnsWithRemovableReceivedCard() {
-	const [receivedIds, setReceivedIds] = React.useState([1, 2]);
+	const [receivedIds, setReceivedIds] = createSignal([1, 2]);
 
 	return (
-		<div style={{ containerType: "inline-size", width: NARROW_WIDTH }}>
+		<div
+			style={{ "container-type": "inline-size", width: `${NARROW_WIDTH}px` }}
+		>
 			<button type="button" onClick={() => setReceivedIds([1])}>
 				Remove
 			</button>
 			<LookingColumns
-				flipKey={receivedIds}
+				flipKey={receivedIds()}
 				own={null}
 				invited={null}
 				available={<div>Available group</div>}
 				availableCount={1}
-				received={receivedIds.map((id) => (
-					<div key={id} data-flip-id={id} style={{ height: 50 }}>
-						Received group {id}
-					</div>
-				))}
-				receivedCount={receivedIds.length}
+				received={
+					<For each={receivedIds()}>
+						{(id) => (
+							<div data-flip-id={id} style={{ height: "50px" }}>
+								Received group {id}
+							</div>
+						)}
+					</For>
+				}
+				receivedCount={receivedIds().length}
 			/>
 		</div>
 	);
@@ -92,6 +94,16 @@ describe("LookingColumns", () => {
 		expect(available.left).toBeGreaterThan(own.right);
 	});
 
+	test("leaves the received column out for a visitor who can't be invited", async () => {
+		const screen = await renderColumns(
+			WIDE_WIDTH,
+			<Show when={false}>Received group</Show>,
+		);
+
+		await expect.element(screen.getByText("Available group")).toBeVisible();
+		expect(pane("received")).toBeNull();
+	});
+
 	test("selects the tab of the pane scrolled into view", async () => {
 		const screen = await renderColumns(NARROW_WIDTH);
 
@@ -114,7 +126,7 @@ describe("LookingColumns", () => {
 	});
 
 	test("keeps a card fading out of a pane out of view from widening the page", async () => {
-		const screen = await renderInRouter(<ColumnsWithRemovableReceivedCard />);
+		const screen = await render(() => <ColumnsWithRemovableReceivedCard />);
 		const pageWidth = document.documentElement.scrollWidth;
 
 		await userEvent.click(screen.getByRole("button", { name: "Remove" }));

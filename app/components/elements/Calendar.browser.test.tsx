@@ -1,19 +1,10 @@
-import type * as React from "react";
-import { createMemoryRouter, RouterProvider } from "react-router";
 import { describe, expect, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import { render } from "vitest-browser-react";
+import { render } from "~/utils/test-render";
 import { SendouCalendar } from "./Calendar";
 
 // February 2024: 29 days, starting on a Thursday
 const FEBRUARY_15 = new Date(2024, 1, 15);
-
-function renderCalendar(element: React.ReactElement) {
-	const router = createMemoryRouter([{ path: "*", element }], {
-		initialEntries: ["/"],
-	});
-	return render(<RouterProvider router={router} />);
-}
 
 async function focusDay(
 	screen: Awaited<ReturnType<typeof render>>,
@@ -29,13 +20,13 @@ describe("SendouCalendar", () => {
 	] as const)(
 		"lays out February 2024 with the week starting on $firstDayOfWeek",
 		async ({ firstDayOfWeek, leadingBlanks, weeks }) => {
-			const screen = await renderCalendar(
+			const screen = await render(() => (
 				<SendouCalendar
 					value={FEBRUARY_15}
 					onChange={() => {}}
 					firstDayOfWeek={firstDayOfWeek}
-				/>,
-			);
+				/>
+			));
 
 			const rows = screen.container.querySelectorAll("tbody tr");
 			expect(rows.length).toBe(weeks);
@@ -50,9 +41,9 @@ describe("SendouCalendar", () => {
 	);
 
 	test("only the selected day is in the tab order and marked selected", async () => {
-		const screen = await renderCalendar(
-			<SendouCalendar value={FEBRUARY_15} onChange={() => {}} />,
-		);
+		const screen = await render(() => (
+			<SendouCalendar value={FEBRUARY_15} onChange={() => {}} />
+		));
 
 		const tabbable = screen.container.querySelectorAll('button[tabindex="0"]');
 		expect(tabbable.length).toBe(1);
@@ -63,9 +54,9 @@ describe("SendouCalendar", () => {
 	});
 
 	test("arrow keys move focus by a day and a week", async () => {
-		const screen = await renderCalendar(
-			<SendouCalendar value={FEBRUARY_15} onChange={() => {}} />,
-		);
+		const screen = await render(() => (
+			<SendouCalendar value={FEBRUARY_15} onChange={() => {}} />
+		));
 
 		await focusDay(screen, /February 15/);
 		await userEvent.keyboard("{ArrowRight}");
@@ -86,13 +77,13 @@ describe("SendouCalendar", () => {
 	});
 
 	test("Home and End move to the ends of the week", async () => {
-		const screen = await renderCalendar(
+		const screen = await render(() => (
 			<SendouCalendar
 				value={FEBRUARY_15}
 				onChange={() => {}}
 				firstDayOfWeek="mon"
-			/>,
-		);
+			/>
+		));
 
 		await focusDay(screen, /February 15/);
 		await userEvent.keyboard("{Home}");
@@ -107,9 +98,9 @@ describe("SendouCalendar", () => {
 	});
 
 	test("moving past the month's edge flips the view and keeps focus", async () => {
-		const screen = await renderCalendar(
-			<SendouCalendar value={FEBRUARY_15} onChange={() => {}} />,
-		);
+		const screen = await render(() => (
+			<SendouCalendar value={FEBRUARY_15} onChange={() => {}} />
+		));
 
 		await focusDay(screen, /February 1,/);
 		await userEvent.keyboard("{ArrowLeft}");
@@ -133,9 +124,9 @@ describe("SendouCalendar", () => {
 
 	test("clicking a day reports it at local midnight", async () => {
 		const onChange = vi.fn();
-		const screen = await renderCalendar(
-			<SendouCalendar value={FEBRUARY_15} onChange={onChange} />,
-		);
+		const screen = await render(() => (
+			<SendouCalendar value={FEBRUARY_15} onChange={onChange} />
+		));
 
 		await screen.getByRole("button", { name: /February 20/ }).click();
 

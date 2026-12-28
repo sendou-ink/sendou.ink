@@ -1,15 +1,42 @@
-import { createMemoryRouter, RouterProvider } from "react-router";
-import { describe, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import { render } from "vitest-browser-react";
+import type { LoggedInUser } from "~/features/auth/core/user";
 import type { UserCardData } from "~/features/user-card/user-card-types";
+import { render } from "~/utils/test-render";
 import { FriendMenu } from "./FriendMenu";
 
-vi.mock("~/features/auth/core/user", () => ({
-	useUser: () => ({ id: 1, username: "Sendou", roles: [] }),
+const VIEWER = {
+	id: 1,
+	username: "Sendou",
+	roles: [],
+} as unknown as LoggedInUser;
+const FRIEND = { id: 2, username: "Alice" };
+
+// stands in for the server function the tab's user card store loads cards with
+const userCardsServer = vi.hoisted(() => ({
+	onLoad: undefined as (() => void) | undefined,
 }));
 
-const FRIEND = { id: 2, username: "Alice" };
+vi.mock("~/features/user-card/api/user-card-queries", () => ({
+	userCards: async (userIds: number[]) => {
+		userCardsServer.onLoad?.();
+
+		return userIds.includes(FRIEND.id) ? { [FRIEND.id]: userCardData() } : {};
+	},
+}));
+
+vi.mock("~/features/user-card/api/user-card-friendship-queries", () => ({
+	userCardFriendship: async () => ({
+		isFriend: true,
+		sentFriendRequest: false,
+		incomingFriendRequestId: null,
+		mutualFriends: [],
+	}),
+}));
+
+afterEach(() => {
+	vi.restoreAllMocks();
+});
 
 describe("FriendMenu", () => {
 	test("the user card item opens the friend's card, fetched once", async () => {
@@ -66,48 +93,27 @@ function renderFriendMenu(
 	onUserCardLoad?: () => void,
 	{ showPinBadge = false }: { showPinBadge?: boolean } = {},
 ) {
-	const router = createMemoryRouter(
-		[
-			{
-				path: "/",
-				element: (
-					<FriendMenu
-						id={FRIEND.id}
-						avatar={null}
-						name={FRIEND.username}
-						subtitle={null}
-						badge={null}
-						url="/u/alice"
-						activityType={null}
-						matchId={null}
-						tournamentId={null}
-						lobbyId={null}
-						stream={null}
-						showPinBadge={showPinBadge}
-					/>
-				),
-			},
-			{
-				path: "/user-card/:id",
-				loader: () => {
-					onUserCardLoad?.();
-					return { card: userCardData() };
-				},
-			},
-			{
-				path: "/user-card/:id/friendship",
-				loader: () => ({
-					isFriend: true,
-					sentFriendRequest: false,
-					incomingFriendRequestId: null,
-					mutualFriends: [],
-				}),
-			},
-		],
-		{ initialEntries: ["/"] },
-	);
+	userCardsServer.onLoad = onUserCardLoad;
 
-	return render(<RouterProvider router={router} />);
+	return render(
+		() => (
+			<FriendMenu
+				id={FRIEND.id}
+				avatar={null}
+				name={FRIEND.username}
+				subtitle={null}
+				badge={null}
+				url="/u/alice"
+				activityType={null}
+				matchId={null}
+				tournamentId={null}
+				lobbyId={null}
+				stream={null}
+				showPinBadge={showPinBadge}
+			/>
+		),
+		{ user: VIEWER },
+	);
 }
 
 function userCardData(): UserCardData {

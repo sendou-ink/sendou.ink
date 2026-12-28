@@ -1,38 +1,34 @@
-import { clsx } from "clsx";
+import { Repeat } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import styles from "./DotPagination.module.css";
 
-export function DotPagination({
-	pagesCount,
-	currentPage,
-	setPage,
-	ariaLabelPrefix,
-	"data-testid": testId,
-	className,
-}: {
+export function DotPagination(props: {
 	pagesCount: number;
 	currentPage: number;
 	setPage: (page: number) => void;
 	ariaLabelPrefix: string;
 	"data-testid"?: string;
-	className?: string;
+	class?: string;
 }) {
 	return (
-		<div className={clsx(styles.pagination, className)}>
-			{Array.from({ length: pagesCount }, (_, i) => (
-				<SendouButton
-					key={i}
-					variant="minimal"
-					aria-label={`${ariaLabelPrefix} page ${i + 1}`}
-					onClick={() => setPage(i + 1)}
-					className={clsx(styles.button, {
-						[styles.buttonActive]: currentPage === i + 1,
-					})}
-					data-testid={testId}
-				>
-					{i + 1}
-				</SendouButton>
-			))}
+		<div class={[styles.pagination, props.class]}>
+			<Repeat count={props.pagesCount}>
+				{(i) => (
+					<SendouButton
+						variant="minimal"
+						aria-label={`${props.ariaLabelPrefix} page ${i + 1}`}
+						onClick={() => props.setPage(i + 1)}
+						class={
+							props.currentPage === i + 1
+								? `${styles.button} ${styles.buttonActive}`
+								: styles.button
+						}
+						data-testid={props["data-testid"]}
+					>
+						{i + 1}
+					</SendouButton>
+				)}
+			</Repeat>
 		</div>
 	);
 }

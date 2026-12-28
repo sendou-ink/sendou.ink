@@ -19,7 +19,7 @@ import {
 } from "~/features/tournament-bracket/tournament-bracket-utils";
 import { tournamentLFGChannel } from "~/features/tournament-lfg/tournament-lfg-utils";
 import { invariant } from "~/utils/invariant";
-import { errorToast, errorToastIfFalsy } from "~/utils/remix.server";
+import { errorToast, errorToastIfFalsy } from "~/utils/toasts.server";
 import { assertUnreachable } from "~/utils/types";
 
 type TournamentTeam = NonNullable<ReturnType<Tournament["teamById"]>>;

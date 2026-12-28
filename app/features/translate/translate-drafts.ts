@@ -1,3 +1,4 @@
+import type { Accessor } from "solid-js";
 import { usePersistedMapState } from "~/modules/persisted-state/hooks";
 import * as PersistedState from "~/modules/persisted-state/persisted-state";
 import type * as TranslationUnits from "./core/TranslationUnits";
@@ -8,8 +9,12 @@ import { draftsPersisted } from "./translate-persisted";
 const EMPTY_LANGUAGE: TranslationUnits.TranslationDrafts = {};
 
 /** The language's drafts saved in this browser, empty during server rendering and hydration */
-export function useTranslationDrafts(language: string) {
-	return usePersistedMapState(draftsPersisted)[language] ?? EMPTY_LANGUAGE;
+export function useTranslationDrafts(
+	language: Accessor<string>,
+): Accessor<TranslationUnits.TranslationDrafts> {
+	const drafts = usePersistedMapState(draftsPersisted);
+
+	return () => drafts()[language()] ?? EMPTY_LANGUAGE;
 }
 
 /** Saves the drafts of the namespace, `null` deletes the key's draft. False if the browser didn't allow storing them. */

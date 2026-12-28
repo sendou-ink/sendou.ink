@@ -25,7 +25,6 @@ export function githubUrl(file: string, line: number) {
 	return `${GITHUB_BLOB_URL}/${encodeURI(file)}#L${line}`;
 }
 
-/** Id of an e2e test's element on its feature page. */
 export function testAnchor(
 	specPath: string,
 	groupName: string | null,
@@ -48,22 +47,18 @@ export function exportAnchor(
 	return anchor(moduleName, exported.name, isType ? "type" : "");
 }
 
-/** Id of a `describe`'s heading on its feature page. */
 export function groupAnchor(specPath: string, groupName: string | null) {
 	return anchor(path.basename(specPath, ".spec.ts"), groupName ?? "");
 }
 
-/** Id of a route's element on its feature page. */
 export function routeAnchor(route: { file: string; isLayout: boolean }) {
 	return anchor(route.file, route.isLayout ? "layout" : "");
 }
 
-/** Id of a public API endpoint's heading. */
 export function apiEndpointAnchor(endpoint: { method: string; path: string }) {
 	return anchor(endpoint.method, endpoint.path);
 }
 
-/** Id of a public API type's heading. */
 export function apiTypeAnchor(name: string) {
 	return anchor("type", name);
 }

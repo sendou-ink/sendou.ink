@@ -6,25 +6,23 @@ import {
 	BROADCAST_MUSIC_TITLE_MAX_LENGTH,
 	BROADCAST_TRANSITIONS,
 } from "~/features/broadcast/broadcast-constants";
-import { broadcastThemeSchema } from "~/features/broadcast/broadcast-schemas";
+import {
+	broadcastParamsSchema,
+	broadcastThemeSchema,
+} from "~/features/broadcast/broadcast-schemas";
 import { CLIP_MOMENTS } from "~/features/scanner/core/clips/moments";
 import {
 	array,
 	fieldset,
+	hidden,
+	idConstant,
 	numberField,
 	selectDynamicOptional,
-	stringConstant,
 	textFieldOptional,
 	toggle,
 	userSearch,
 } from "~/form/fields";
-import {
-	_action,
-	coerceNumber,
-	id,
-	preprocess,
-	safeJSONParse,
-} from "~/utils/schema";
+import { coerceNumber, id, preprocess, safeJSONParse } from "~/utils/schema";
 import {
 	BROADCAST_CLIP_MAX_DURATION_MS,
 	BROADCAST_HEADLINE_MAX_LENGTH,
@@ -68,10 +66,6 @@ const durationMs = v.pipe(
 		),
 	),
 );
-const booleanString = v.pipe(
-	v.picklist(["true", "false"]),
-	v.transform((value) => value === "true"),
-);
 const volume = v.pipe(
 	coerceNumber(),
 	v.integer(),
@@ -102,8 +96,23 @@ const musicTracks = preprocess(
 	),
 );
 
+/** The cast channel a dashboard mutation acts on, by its tournament and slug. */
+const castChannelInput = <TEntries extends v.ObjectEntries>(
+	entries: TEntries,
+) =>
+	v.object({
+		tournamentId: id,
+		channel: broadcastParamsSchema.entries.channel,
+		...entries,
+	});
+
+const castChannelFields = () => ({
+	tournamentId: idConstant(),
+	channel: hidden(broadcastParamsSchema.entries.channel),
+});
+
 export const broadcastHeadlineFormSchema = v.object({
-	_action: stringConstant("UPDATE_HEADLINE"),
+	...castChannelFields(),
 	headline: textFieldOptional({
 		label: "labels.broadcastHeadline",
 		maxLength: BROADCAST_HEADLINE_MAX_LENGTH,
@@ -111,7 +120,7 @@ export const broadcastHeadlineFormSchema = v.object({
 });
 
 export const broadcastNowPlayingFormSchema = v.object({
-	_action: stringConstant("UPDATE_NOW_PLAYING"),
+	...castChannelFields(),
 	nowPlaying: textFieldOptional({
 		label: "labels.broadcastNowPlaying",
 		placeholder: "placeholders.broadcastNowPlaying",
@@ -120,7 +129,7 @@ export const broadcastNowPlayingFormSchema = v.object({
 });
 
 export const broadcastCastersFormSchema = v.object({
-	_action: stringConstant("UPDATE_CASTERS"),
+	...castChannelFields(),
 	casters: array({
 		label: "labels.broadcastCasters",
 		max: BROADCAST_MAX_CASTERS,
@@ -145,7 +154,7 @@ export const broadcastCastersFormSchema = v.object({
 });
 
 export const broadcastObsAudioFormSchema = v.object({
-	_action: stringConstant("UPDATE_OBS_AUDIO"),
+	...castChannelFields(),
 	port: numberField({
 		label: "labels.broadcastObsPort",
 		bottomText: "bottomTexts.broadcastObsPort",
@@ -172,111 +181,83 @@ export const broadcastObsInputNameSelectField = selectDynamicOptional({
 	bottomText: "bottomTexts.broadcastObsInputNameSelect",
 });
 
-export const broadcastActionSchema = v.union([
-	v.object({ _action: _action("SET_SCENE"), itemId: id, scene }),
-	v.object({ _action: _action("SET_TRANSITION"), itemId: id, transition }),
-	v.object({
-		_action: _action("SET_INK"),
+export const broadcastMutationSchemas = {
+	setScene: castChannelInput({ itemId: id, scene }),
+	setTransition: castChannelInput({ itemId: id, transition }),
+	setInk: castChannelInput({
 		/** `undefined` goes back to the theme's team colors. */
 		key: v.optional(v.picklist(BROADCAST_INK_COLORS.map((color) => color.key))),
 		/** The featured match and how many of its results are on air, identifying the game on air. */
 		matchId: id,
 		resultCount: nonNegativeInteger,
 	}),
-	v.object({
-		_action: _action("SET_SWAP_SIDES"),
-		swapSides: booleanString,
+	setSwapSides: castChannelInput({
+		swapSides: v.boolean(),
 		/** The featured match, the sides being swapped for it only. */
 		matchId: id,
 	}),
-	v.object({
-		_action: _action("SET_BRACKET"),
+	setBracket: castChannelInput({
 		itemId: id,
 		/** `undefined` follows the featured match's bracket. */
 		bracketIdx: v.optional(nonNegativeInteger),
 	}),
-	v.object({
-		_action: _action("SET_BRACKET_SIDE"),
+	setBracketSide: castChannelInput({
 		itemId: id,
 		side: v.picklist(["winners", "losers"]),
 		/** See `BroadcastBracketSideFocus`. */
 		focus: v.union([v.picklist(["hidden", "remaining"]), nonNegativeInteger]),
 	}),
-	v.object({
-		_action: _action("SET_TEAM"),
+	setTeam: castChannelInput({
 		itemId: id,
 		teamPick: v.union([v.picklist(["left", "right"]), id]),
 	}),
-	v.object({
-		_action: _action("SET_TEAM_SHOWCASE"),
+	setTeamShowcase: castChannelInput({
 		itemId: id,
 		teamShowcase: v.picklist(BROADCAST_TEAM_SHOWCASES),
 	}),
-	v.object({
-		_action: _action("SET_CLIP"),
+	setClip: castChannelInput({
 		itemId: id,
 		/** `undefined` leaves the replays footage to OBS. */
 		clip: v.optional(clip),
 	}),
-	v.object({
-		_action: _action("SET_DURATION"),
+	setDuration: castChannelInput({
 		itemId: id,
 		/** `undefined` stays on air until a Take. */
 		durationMs: v.optional(durationMs),
 	}),
-	v.object({
-		_action: _action("SET_ADVANCE"),
+	setAdvance: castChannelInput({
 		itemId: id,
 		advance: v.picklist(BROADCAST_ADVANCES),
 	}),
-	v.object({ _action: _action("SET_CASTER_VOLUME"), userId: id, volume }),
-	v.object({
-		_action: _action("SET_CASTERS_MUTED"),
-		areCastersMuted: booleanString,
-	}),
+	setCasterVolume: castChannelInput({ userId: id, volume }),
+	setCastersMuted: castChannelInput({ areCastersMuted: v.boolean() }),
 	/** Plays the tracks: from the start, or on from where the music was paused. */
-	v.object({ _action: _action("PLAY_MUSIC"), tracks: musicTracks }),
+	playMusic: castChannelInput({ tracks: musicTracks }),
 	/** Changes the tracks of the music playing (or paused), the track playing playing on. */
-	v.object({ _action: _action("SET_MUSIC_TRACKS"), tracks: musicTracks }),
-	v.object({ _action: _action("PAUSE_MUSIC") }),
-	v.object({ _action: _action("STOP_MUSIC") }),
-	v.object({
-		_action: _action("SKIP_MUSIC"),
+	setMusicTracks: castChannelInput({ tracks: musicTracks }),
+	channel: castChannelInput({}),
+	skipMusic: castChannelInput({
 		direction: v.picklist(["next", "previous"]),
 		/** The track the skip was pressed on, a skip pressed on another one changes nothing. */
 		trackId: musicTrackId,
 	}),
-	v.object({ _action: _action("SET_MUSIC_VOLUME"), volume }),
-	v.object({ _action: _action("SET_MUSIC_VOLUME_UNDER_CASTERS"), volume }),
-	v.object({
-		_action: _action("SET_MUSIC_SHUFFLE"),
-		isShuffled: booleanString,
-	}),
-	v.object({ _action: _action("ADD_TO_QUEUE") }),
-	v.object({ _action: _action("POINT_PROGRAM") }),
-	v.object({ _action: _action("REGENERATE_PROGRAM_KEY") }),
-	v.object({ _action: _action("REMOVE_FROM_QUEUE"), itemId: id }),
-	v.object({
-		_action: _action("MOVE_IN_QUEUE"),
+	setMusicVolume: castChannelInput({ volume }),
+	setMusicShuffle: castChannelInput({ isShuffled: v.boolean() }),
+	removeFromQueue: castChannelInput({ itemId: id }),
+	moveInQueue: castChannelInput({
 		itemId: id,
 		/** Where among the staged items it goes, `0` being next. */
 		toIndex: nonNegativeInteger,
 	}),
-	v.object({
-		_action: _action("TAKE"),
+	take: castChannelInput({
 		takeId: nonNegativeInteger,
 		/** The featured match and how many of its results next showed, `undefined` without a match. */
 		matchId: v.optional(id),
 		resultCount: v.optional(nonNegativeInteger),
 	}),
-	v.object({
-		_action: _action("SHOW_RESULTS"),
+	showResults: castChannelInput({
 		matchId: id,
 		resultCount: nonNegativeInteger,
 	}),
-	broadcastThemeSchema,
-	broadcastHeadlineFormSchema,
-	broadcastNowPlayingFormSchema,
-	broadcastCastersFormSchema,
-	broadcastObsAudioFormSchema,
-]);
+	updateTheme: castChannelInput(broadcastThemeSchema.entries),
+};

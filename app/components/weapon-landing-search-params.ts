@@ -12,6 +12,5 @@ export const weaponLandingSearchParams = SearchParams.define({
 				"SPECIALS",
 			]),
 		),
-		{ loader: false },
 	),
 });

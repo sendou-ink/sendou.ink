@@ -1,9 +1,9 @@
-import Konva from "konva";
 import { afterEach, describe, expect, test } from "vitest";
 import * as PlanDocument from "../core/PlanDocument";
 import * as PlanEditor from "../core/PlanEditor";
 import * as BoardView from "./BoardView";
 import * as InkLayer from "./InkLayer";
+import * as Konva from "./Konva";
 
 /** The map: a box of the stage, all of it under team A's ink. */
 const MAP = { x: 20, y: 20, width: 360, height: 260 };

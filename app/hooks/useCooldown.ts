@@ -1,9 +1,13 @@
-import * as React from "react";
+import {
+	type Accessor,
+	createEffect,
+	createMemo,
+	createSignal,
+} from "solid-js";
 
 interface CooldownStore {
 	subscribe: (listener: () => void) => () => void;
 	getSnapshot: () => number;
-	getServerSnapshot: () => number;
 }
 
 const cooldownStores = new Map<number, CooldownStore>();
@@ -16,8 +20,7 @@ function getCooldownStore(until: number): CooldownStore {
 	const existing = cooldownStores.get(until);
 	if (existing) return existing;
 
-	const initialSecondsLeft = secondsLeftAt(until, Date.now());
-	let secondsLeft = initialSecondsLeft;
+	let secondsLeft = secondsLeftAt(until, Date.now());
 	const listeners = new Set<() => void>();
 	let timeout: ReturnType<typeof setTimeout> | undefined;
 
@@ -51,24 +54,30 @@ function getCooldownStore(until: number): CooldownStore {
 			};
 		},
 		getSnapshot: () => secondsLeft,
-		getServerSnapshot: () => initialSecondsLeft,
 	};
 	cooldownStores.set(until, store);
 	return store;
 }
 
-const noopStore: CooldownStore = {
-	subscribe: () => () => {},
-	getSnapshot: () => 0,
-	getServerSnapshot: () => 0,
-};
+/** Seconds left until `until` (ms timestamp), ticking down once a second; 0 for `null`. */
+export function useCooldown(until: Accessor<number | null>): Accessor<number> {
+	const currentUntil = createMemo(until);
+	const [secondsLeft, setSecondsLeft] = createSignal(() => {
+		const value = currentUntil();
 
-export function useCooldown(until: number | null): number {
-	const store = until === null ? noopStore : getCooldownStore(until);
+		return value === null ? 0 : secondsLeftAt(value, Date.now());
+	});
 
-	return React.useSyncExternalStore(
-		store.subscribe,
-		store.getSnapshot,
-		store.getServerSnapshot,
-	);
+	createEffect(currentUntil, (value) => {
+		if (value === null) return;
+
+		const store = getCooldownStore(value);
+		const sync = () => setSecondsLeft(store.getSnapshot());
+		const unsubscribe = store.subscribe(sync);
+		sync();
+
+		return unsubscribe;
+	});
+
+	return secondsLeft;
 }

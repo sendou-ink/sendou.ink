@@ -7,7 +7,6 @@
 	"participatedCount": "{{count}} teilnehmende Teams",
 	"members": "Mitglieder",
 	"results": "Resultate",
-	"createMapList": "Arenen-Liste erstellen",
 	"count.teams_one": "{{count}} Team",
 	"count.teams_other": "{{count}} Teams",
 	"count.players_one": "{{count}} Spieler",

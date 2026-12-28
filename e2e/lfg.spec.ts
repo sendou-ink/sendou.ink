@@ -8,6 +8,8 @@ import type { UnifiedLanguageCode } from "~/modules/i18n/config";
 import type { Factories } from "./helpers/factories";
 import {
 	expect,
+	expectIsHydrated,
+	holdScripts,
 	impersonate,
 	navigate,
 	setTimezoneCookie,
@@ -53,6 +55,50 @@ test.describe("LFG", () => {
 					"JA / KO",
 					"looking for Japanese/Korean team",
 				),
+			).toBeVisible();
+		});
+
+		/** Chrome reports some time zones by a name older than the one listed, here Asia/Calcutta. */
+		for (const timezoneId of ["America/New_York", "Asia/Kolkata"]) {
+			test(`preselects the time zone of a browser in ${timezoneId} on a device's first visit`, async ({
+				openContext,
+			}) => {
+				const context = await openContext({ timezoneId });
+				const page = await context.newPage();
+				await impersonate(page, NZAP_TEST_ID);
+				// the server doesn't know the viewer's time zone yet
+				await context.clearCookies({ name: "timezone" });
+
+				const newPost = new NewLFGPostPage(page);
+				await newPost.goto();
+
+				await expect(newPost.locators.timezoneSelect).toHaveValue(timezoneId);
+			});
+		}
+
+		test("choices made before the page has hydrated are saved", async ({
+			page,
+		}) => {
+			await impersonate(page, NZAP_TEST_ID);
+
+			const releaseScripts = await holdScripts(page);
+			const newPost = new NewLFGPostPage(page);
+			await newPost.gotoWithoutHydrating();
+			await newPost.form.select("type", "Looking for a personal coach");
+			await newPost.checkLanguage("日本語");
+			await newPost.checkLanguage("한국어");
+			await newPost.form.fill("postText", "picked while loading");
+
+			releaseScripts();
+			await expectIsHydrated(page);
+			await newPost.save();
+
+			const lfg = new LFGPage(page);
+			await expect(
+				lfg.languagePill("JA / KO", "picked while loading"),
+			).toBeVisible();
+			await expect(
+				lfg.typeHeading("Looking for a personal coach"),
 			).toBeVisible();
 		});
 
@@ -165,6 +211,27 @@ test.describe("LFG", () => {
 
 			await expect(newPost.locators.noMorePostsText).toBeVisible();
 		});
+	});
+
+	test("a post's image export opened before the page has hydrated stays open", async ({
+		page,
+		factories,
+	}) => {
+		await createPost(factories, {
+			authorId: NZAP_TEST_ID,
+			text: "looking for a team",
+		});
+		await impersonate(page, NZAP_TEST_ID);
+
+		const releaseScripts = await holdScripts(page);
+		const lfg = new LFGPage(page);
+		await lfg.gotoWithoutHydrating();
+		await lfg.openImageExport("looking for a team");
+		await expect(lfg.locators.imageExportDialog).toBeVisible();
+
+		releaseScripts();
+		await expectIsHydrated(page);
+		await expect(lfg.locators.downloadImageButton).toBeVisible();
 	});
 
 	test.describe("Editing", () => {

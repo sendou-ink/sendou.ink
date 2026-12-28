@@ -68,10 +68,6 @@ export const navItems = [
 		url: "xsearch",
 	},
 	{
-		name: "articles",
-		url: "a",
-	},
-	{
 		name: "vods",
 		url: "vods",
 	},
@@ -87,14 +83,6 @@ export const navItems = [
 		name: "tier-list-maker",
 		url: "tier-list-maker",
 	},
-	{
-		name: "links",
-		url: "links",
-	},
-	{
-		name: "maps",
-		url: "maps",
-	},
 ].filter((item) => item !== null);
 
 /** Listed in the nav menus only when `showsStaffOnlyNavItems` */
@@ -104,7 +92,6 @@ export const ADMIN_NAV_ITEM = {
 	icon: "settings",
 } as const;
 
-/** Whether the nav menus list the staff only pages: to staff, and to everyone in development */
 export function showsStaffOnlyNavItems(
 	user: { roles: readonly string[] } | undefined,
 ) {

@@ -1,8 +1,7 @@
-import { Trans, useTranslation } from "react-i18next";
-import { Link } from "react-router";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouPopover } from "~/components/elements/Popover";
 import { helpdeskNewPage } from "~/features/helpdesk/helpdesk-urls";
+import { Trans, useTranslation } from "~/modules/i18n/useTranslation";
 import styles from "./HowToLinkPopover.module.css";
 
 export function HowToLinkPopover() {
@@ -11,17 +10,15 @@ export function HowToLinkPopover() {
 	return (
 		<SendouPopover
 			trigger={
-				<SendouButton variant="minimal" size="small" className="self-start">
+				<SendouButton variant="minimal" size="small" class="self-start">
 					{t("common:xsearch.link.trigger")}
 				</SendouButton>
 			}
 		>
-			<div className={styles.content}>
+			<div class={styles.content}>
 				<div>
-					<div className="font-bold">
-						{t("common:xsearch.link.about.title")}
-					</div>
-					<ul className={styles.list}>
+					<div class="font-bold">{t("common:xsearch.link.about.title")}</div>
+					<ul class={styles.list}>
 						<li>{t("common:xsearch.link.about.endPower")}</li>
 						<li>{t("common:xsearch.link.about.notPeak")}</li>
 						<li>{t("common:xsearch.link.about.wait")}</li>
@@ -29,11 +26,13 @@ export function HowToLinkPopover() {
 				</div>
 				<div>
 					<Trans
-						t={t}
+						t={t as (key: string) => string}
 						i18nKey="common:xsearch.link.helpdesk"
 						components={{
-							helpdeskLink: (
-								<Link to={helpdeskNewPage({ category: "LINK_X_RANK" })} />
+							helpdeskLink: (text) => (
+								<a href={helpdeskNewPage({ category: "LINK_X_RANK" })}>
+									{text}
+								</a>
 							),
 						}}
 					/>

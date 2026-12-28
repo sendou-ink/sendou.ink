@@ -1,5 +1,5 @@
-import clsx from "clsx";
-import type * as React from "react";
+import type { JSX } from "@solidjs/web";
+import { Show } from "solid-js";
 import type { BroadcastTeam } from "../broadcast-types";
 import { combineStyles } from "../broadcast-utils";
 import layout from "./Logo.layout.module.css";
@@ -11,38 +11,43 @@ const styles = combineStyles(look, layout);
  * The logo of a team (or e.g. a tournament), or without one its initial on the color of its side, or off a side on a
  * color of its own picked from its name. Themed as the `TeamLogo` stylesheet, the name custom themes know it by.
  */
-export function Logo({
-	of,
-	className,
-	"data-part": dataPart,
-}: {
+export function Logo(props: {
 	of: Pick<BroadcastTeam, "name" | "logoUrl"> | null;
-	className?: string;
+	class?: string;
 	"data-part"?: string;
 }) {
-	if (of?.logoUrl) {
-		return (
-			<img
-				className={clsx(styles.logo, className)}
-				src={of.logoUrl}
-				alt=""
-				data-part={dataPart}
-			/>
-		);
-	}
-
 	return (
-		<div
-			className={clsx(styles.logo, styles.monogram, className)}
-			style={
-				of
-					? ({ "--monogram-hue": hueOf(of.name) } as React.CSSProperties)
-					: undefined
+		<Show
+			when={props.of?.logoUrl}
+			fallback={
+				<div
+					class={[styles.logo, styles.monogram, props.class]}
+					style={
+						props.of
+							? ({
+									"--monogram-hue": hueOf(props.of.name),
+								} as JSX.CSSProperties)
+							: undefined
+					}
+					data-part={props["data-part"]}
+				>
+					<span>
+						{props.of
+							? Array.from(props.of.name.trim())[0]?.toUpperCase()
+							: "?"}
+					</span>
+				</div>
 			}
-			data-part={dataPart}
 		>
-			<span>{of ? Array.from(of.name.trim())[0]?.toUpperCase() : "?"}</span>
-		</div>
+			{(logoUrl) => (
+				<img
+					class={[styles.logo, props.class]}
+					src={logoUrl()}
+					alt=""
+					data-part={props["data-part"]}
+				/>
+			)}
+		</Show>
 	);
 }
 

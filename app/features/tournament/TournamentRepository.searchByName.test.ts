@@ -88,4 +88,42 @@ describe("TournamentRepository.searchByName", () => {
 			`${QUERY} Last Week`,
 		]);
 	});
+
+	test("tells whether a tournament is upcoming, ongoing or finished", async () => {
+		await users.create(8);
+		const startsAt = dateToDatabaseTimestamp(new Date());
+		const played = {
+			authorId: users.id(1),
+			startTimes: [startsAt],
+		};
+		const teamRosters = [
+			[1, 2, 3, 4].map((n) => users.id(n)),
+			[5, 6, 7, 8].map((n) => users.id(n)),
+		];
+		await createTournament(`${QUERY} Upcoming`, new Date());
+		const ongoing = await TournamentFactory.createPlayed(
+			{ ...played, name: `${QUERY} Ongoing` },
+			{ teamRosters },
+		);
+		const finished = await TournamentFactory.createPlayed(
+			{ ...played, name: `${QUERY} Finished` },
+			{ teamRosters, playedOut: "all" },
+		);
+
+		const statuses = (
+			await TournamentRepository.searchByName({ query: QUERY, limit: 10 })
+		).map(({ id, tournamentStatus }) => ({ id, tournamentStatus }));
+
+		expect(statuses).toContainEqual({
+			id: ongoing.id,
+			tournamentStatus: "ONGOING",
+		});
+		expect(statuses).toContainEqual({
+			id: finished.id,
+			tournamentStatus: "FINISHED",
+		});
+		expect(
+			statuses.filter((row) => row.tournamentStatus === "UPCOMING"),
+		).toHaveLength(1);
+	});
 });

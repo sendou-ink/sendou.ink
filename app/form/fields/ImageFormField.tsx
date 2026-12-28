@@ -1,8 +1,7 @@
-import clsx from "clsx";
-import * as React from "react";
-import { Trans, useTranslation } from "react-i18next";
+import { createMemo, createSignal, createUniqueId, Show } from "solid-js";
 import { Dropzone, DropzoneAction } from "~/components/Dropzone";
 import { SendouButton } from "~/components/elements/Button";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { logger } from "~/utils/logger";
 import * as ImageCrop from "../image-crop/ImageCrop";
 import { ImageCropDialog } from "../image-crop/ImageCropDialog";
@@ -20,6 +19,7 @@ import {
 import styles from "./ImageFormField.module.css";
 
 const IMAGE_QUALITY = 0.8;
+const DROPZONE_ACTION_TAG_REGEX = /<action>(.*?)<\/action>/;
 
 type ImageFormFieldProps = Omit<FormFieldProps<"image">, "onBlur"> & {
 	value: ImageFieldValue;
@@ -29,45 +29,42 @@ type ImageFormFieldProps = Omit<FormFieldProps<"image">, "onBlur"> & {
 	readOnly?: boolean;
 };
 
-export function ImageFormField({
-	name,
-	label,
-	bottomText,
-	dimensions,
-	autoValidate,
-	error,
-	value,
-	onChange,
-	disabled,
-	readOnly,
-}: ImageFormFieldProps) {
-	const id = React.useId();
-	const [processingError, setProcessingError] = React.useState<string>();
-	const [pickedImage, setPickedImage] = React.useState<{
-		url: string;
-		image: HTMLImageElement;
-	} | null>(null);
+interface PickedImage {
+	url: string;
+	image: HTMLImageElement;
+}
+
+export function ImageFormField(props: ImageFormFieldProps) {
+	const id = createUniqueId();
+	const [processingError, setProcessingError] = createSignal<string>();
+	const [pickedImage, setPickedImage] = createSignal<PickedImage | null>(null);
 	const { t } = useTranslation(["common", "forms"]);
-	const resolvedDimensions = resolveImageFieldDimensions(dimensions);
+	const resolvedDimensions = createMemo(() =>
+		resolveImageFieldDimensions(props.dimensions),
+	);
 
 	const { translatedBottomText } = useTranslatedTexts({
-		bottomText:
-			bottomText ??
-			(autoValidate ? undefined : "forms:bottomTexts.imageModeration"),
+		bottomText: () =>
+			props.bottomText ??
+			(props.autoValidate ? undefined : "forms:bottomTexts.imageModeration"),
 	});
-	const bottomTexts = [
-		t("forms:bottomTexts.imageDimensions", {
-			width: resolvedDimensions.width,
-			height: resolvedDimensions.height,
-		}),
-		translatedBottomText,
-	].filter(Boolean);
+	const bottomTextsJoined = createMemo(() =>
+		[
+			t("forms:bottomTexts.imageDimensions", {
+				width: resolvedDimensions().width,
+				height: resolvedDimensions().height,
+			}),
+			translatedBottomText(),
+		]
+			.filter(Boolean)
+			.join(" "),
+	);
 
-	const previewUrl =
-		value?.type === "EXISTING"
-			? value.url
-			: value?.type === "NEW"
-				? value.dataUrl
+	const previewUrl = () =>
+		props.value?.type === "EXISTING"
+			? props.value.url
+			: props.value?.type === "NEW"
+				? props.value.dataUrl
 				: null;
 
 	const handleFile = async (file: File) => {
@@ -82,20 +79,22 @@ export function ImageFormField({
 	};
 
 	const closeCropDialog = () => {
-		if (pickedImage) URL.revokeObjectURL(pickedImage.url);
+		const picked = pickedImage();
+		if (picked) URL.revokeObjectURL(picked.url);
 		setPickedImage(null);
 	};
 
 	const handleCropApply = async (crop: ImageCrop.Crop) => {
-		if (!pickedImage) return;
+		const picked = pickedImage();
+		if (!picked) return;
 
 		try {
 			const dataUrl = await cropToDataUrl(
-				pickedImage.image,
+				picked.image,
 				crop,
-				resolvedDimensions,
+				resolvedDimensions(),
 			);
-			onChange({ type: "NEW", dataUrl });
+			props.onChange({ type: "NEW", dataUrl });
 		} catch (err) {
 			logger.error(err);
 			setProcessingError("forms:errors.imageProcessingFailed");
@@ -103,83 +102,100 @@ export function ImageFormField({
 		closeCropDialog();
 	};
 
-	const displayedError = processingError ?? error;
-	const bottomTextsJoined = bottomTexts.join(" ");
-	const fieldAria = ariaAttributes({
-		name,
-		error: displayedError,
-		bottomText: bottomTextsJoined,
-	});
+	const displayedError = () => processingError() ?? props.error;
+	const fieldAria = () =>
+		ariaAttributes({
+			name: props.name,
+			error: displayedError(),
+			bottomText: bottomTextsJoined(),
+		});
 
-	const isBanner =
-		dimensions === "thick-banner" ||
-		(typeof dimensions === "object" && dimensions.width > dimensions.height);
+	const isBanner = () =>
+		props.dimensions === "thick-banner" ||
+		(typeof props.dimensions === "object" &&
+			props.dimensions.width > props.dimensions.height);
+
+	const dropzonePrompt = createMemo(() => {
+		const text = t("forms:imageDropzone");
+		const match = DROPZONE_ACTION_TAG_REGEX.exec(text);
+		if (!match) return { before: text, action: null, after: "" };
+
+		return {
+			before: text.slice(0, match.index),
+			action: match[1],
+			after: text.slice(match.index + match[0].length),
+		};
+	});
 
 	return (
 		<FormFieldWrapper
 			id={id}
-			name={name}
-			label={label}
-			error={displayedError}
-			bottomText={bottomTextsJoined}
-			isGroup={Boolean(value)}
+			name={props.name}
+			label={props.label}
+			error={displayedError()}
+			bottomText={bottomTextsJoined()}
+			isGroup={Boolean(props.value)}
 		>
-			{value ? (
+			{props.value ? (
 				<FormFieldGroup
-					labelledBy={label ? labelId(id) : undefined}
-					name={name}
-					error={displayedError}
-					bottomText={bottomTextsJoined}
-					className="stack sm items-start"
+					labelledBy={props.label ? labelId(id) : undefined}
+					name={props.name}
+					error={displayedError()}
+					bottomText={bottomTextsJoined()}
+					class="stack sm items-start"
 				>
-					{previewUrl ? (
+					{previewUrl() ? (
 						<img
-							src={previewUrl}
+							src={previewUrl() ?? undefined}
 							alt=""
-							className={clsx(styles.preview, { [styles.banner]: isBanner })}
+							class={[styles.preview, { [styles.banner]: isBanner() }]}
 						/>
 					) : null}
 					<SendouButton
 						variant="minimal-destructive"
 						size="small"
-						onClick={() => onChange(null)}
-						isDisabled={readOnly}
+						onClick={() => props.onChange(null)}
+						isDisabled={props.readOnly}
 					>
 						{t("common:actions.remove")}
 					</SendouButton>
 				</FormFieldGroup>
 			) : (
-				<div className="stack sm items-start">
+				<div class="stack sm items-start">
 					<Dropzone
 						id={id}
 						accept="image/png, image/jpeg, image/webp"
 						onFile={handleFile}
-						disabled={disabled}
-						aria-describedby={fieldAria["aria-describedby"]}
-						aria-invalid={fieldAria["aria-invalid"]}
-						aria-errormessage={fieldAria["aria-errormessage"]}
+						disabled={props.disabled}
+						aria-describedby={fieldAria()["aria-describedby"]}
+						aria-invalid={fieldAria()["aria-invalid"]}
+						aria-errormessage={fieldAria()["aria-errormessage"]}
 					>
-						<Trans
-							t={t}
-							i18nKey="forms:imageDropzone"
-							components={{ action: <DropzoneAction /> }}
-						/>
+						{dropzonePrompt().before}
+						{dropzonePrompt().action !== null ? (
+							<DropzoneAction>{dropzonePrompt().action}</DropzoneAction>
+						) : null}
+						{dropzonePrompt().after || null}
 					</Dropzone>
 				</div>
 			)}
-			{pickedImage ? (
-				<ImageCropDialog
-					imageUrl={pickedImage.url}
-					imageSize={{
-						width: pickedImage.image.naturalWidth,
-						height: pickedImage.image.naturalHeight,
-					}}
-					aspectRatio={resolvedDimensions.width / resolvedDimensions.height}
-					shape={isBanner ? "rounded" : "circle"}
-					onApply={handleCropApply}
-					onClose={closeCropDialog}
-				/>
-			) : null}
+			<Show when={pickedImage()}>
+				{(picked) => (
+					<ImageCropDialog
+						imageUrl={picked().url}
+						imageSize={{
+							width: picked().image.naturalWidth,
+							height: picked().image.naturalHeight,
+						}}
+						aspectRatio={
+							resolvedDimensions().width / resolvedDimensions().height
+						}
+						shape={isBanner() ? "rounded" : "circle"}
+						onApply={handleCropApply}
+						onClose={closeCropDialog}
+					/>
+				)}
+			</Show>
 		</FormFieldWrapper>
 	);
 }

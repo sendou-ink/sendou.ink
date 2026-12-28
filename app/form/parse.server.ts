@@ -1,15 +1,11 @@
 import type * as v from "valibot";
 import { requireUser } from "~/features/auth/core/user.server";
 import { imageFieldValueToImgId } from "~/features/img-upload/image-field.server";
-import { badRequest, formDataToObject } from "~/utils/remix.server";
+import { badRequest } from "~/utils/http-errors.server";
 import type { AnySchema } from "~/utils/schema";
 import { formRegistry } from "./fields";
 import type { ImageFieldValue } from "./image-field";
-import {
-	buildFieldPath,
-	issuePathKeys,
-	RENDERS_FIELD_ERRORS_KEY,
-} from "./utils";
+import { buildFieldPath, issuePathKeys } from "./utils";
 
 /** Fits a couple of `image()` fields (~3M base64 chars each) plus the rest; forms needing more (e.g. art) pass `maxBodyBytes`. */
 export const DEFAULT_MAX_BODY_BYTES = 8 * 1024 * 1024;
@@ -37,7 +33,7 @@ export type ResolvedImages<T> = T extends unknown
 /**
  * Every `image()` field of the parsed `data` resolved to the image id for the FK column via
  * {@link imageFieldValueToImgId} (uploading new, keeping unchanged, clearing removed). The schema may be an
- * object or a union of objects (e.g. `_action` discriminated).
+ * object or a union of objects.
  *
  * A kept (`EXISTING`) image must be the user's own upload unless `isCurrentImgId` says the edited
  * entity already holds it; forms that only ever keep the user's own images can leave it out.
@@ -69,7 +65,6 @@ export async function resolveImageFields<T extends AnySchema>({
 	return resolved as ResolvedImages<v.InferOutput<T>>;
 }
 
-/** Every `image()` field across an object or union/variant of objects, with its upload flags. */
 function imageFields(
 	schema: AnySchema,
 ): Array<{ key: string; autoValidate: boolean; withSmallCopy: boolean }> {
@@ -102,38 +97,24 @@ function imageFields(
 }
 
 /**
- * Body → plain object, refusing over `maxBytes`. `Content-Length` is checked up front to reject before reading.
- * Form data by `Content-Type`, anything else is read as JSON (`fetch` sends a string body as `text/plain`) and
- * an empty body as an empty object. The {@link RENDERS_FIELD_ERRORS_KEY} marker is split off from the data.
+ * Body → plain object, refusing over `maxBytes` (see {@link readBodyWithin}). Form data by `Content-Type`, anything
+ * else is read as JSON (`fetch` sends a string body as `text/plain`) and an empty body as an empty object.
  */
 export async function requestBodyToObject(
 	request: Request,
 	maxBytes: number,
-): Promise<{ data: unknown; rendersFieldErrors: boolean }> {
-	if (Number(request.headers.get("Content-Length")) > maxBytes) {
-		throw payloadTooLarge();
+): Promise<unknown> {
+	const body = await readBodyWithin(request, maxBytes);
+
+	const contentType = request.headers.get("Content-Type");
+	if (contentType?.includes("form")) {
+		const buffered = new Response(body, {
+			headers: { "Content-Type": contentType },
+		});
+		return formDataToObject(await buffered.formData());
 	}
 
-	const body = await readBody(request, maxBytes);
-
-	if (!body || typeof body !== "object" || Array.isArray(body)) {
-		return { data: body, rendersFieldErrors: false };
-	}
-
-	const { [RENDERS_FIELD_ERRORS_KEY]: marker, ...data } = body as Record<
-		string,
-		unknown
-	>;
-
-	return { data, rendersFieldErrors: marker === true || marker === "true" };
-}
-
-async function readBody(request: Request, maxBytes: number): Promise<unknown> {
-	if (request.headers.get("Content-Type")?.includes("form")) {
-		return formDataToObject(await request.formData());
-	}
-
-	const text = await readBodyText(request, maxBytes);
+	const text = await body.text();
 	if (!text) return {};
 
 	try {
@@ -143,30 +124,46 @@ async function readBody(request: Request, maxBytes: number): Promise<unknown> {
 	}
 }
 
-/** Aborts the stream past `maxBytes`, enforcing the running total so a chunked body understating `Content-Length` can't be buffered. */
-async function readBodyText(request: Request, maxBytes: number) {
-	const reader = request.body?.getReader();
-	if (!reader) return "";
-
-	const decoder = new TextDecoder();
-	let bytesRead = 0;
-	let text = "";
-
-	let chunk = await reader.read();
-	while (!chunk.done) {
-		bytesRead += chunk.value.byteLength;
-		if (bytesRead > maxBytes) {
-			await reader.cancel();
-			throw payloadTooLarge();
-		}
-
-		text += decoder.decode(chunk.value, { stream: true });
-		chunk = await reader.read();
+/**
+ * The request's body, refused with a 413 over `maxBytes`: up front by its `Content-Length`, and by the running total
+ * for a chunked body, which names none.
+ */
+export async function readBodyWithin(request: Request, maxBytes: number) {
+	if (Number(request.headers.get("Content-Length")) > maxBytes) {
+		throw payloadTooLarge();
 	}
 
-	return text + decoder.decode();
+	const chunks: Uint8Array<ArrayBuffer>[] = [];
+	let bytesRead = 0;
+	for await (const chunk of request.body ?? []) {
+		bytesRead += chunk.byteLength;
+		if (bytesRead > maxBytes) throw payloadTooLarge();
+
+		chunks.push(chunk);
+	}
+
+	return new Blob(chunks);
 }
 
 function payloadTooLarge() {
 	return new Response(null, { status: 413 });
+}
+
+function formDataToObject(formData: FormData) {
+	const result: Record<string, string | string[]> = {};
+
+	for (const [key, value] of formData.entries()) {
+		const newValue = String(value);
+		const existingValue = result[key];
+
+		if (Array.isArray(existingValue)) {
+			existingValue.push(newValue);
+		} else if (typeof existingValue === "string") {
+			result[key] = [existingValue, newValue];
+		} else {
+			result[key] = newValue;
+		}
+	}
+
+	return result;
 }

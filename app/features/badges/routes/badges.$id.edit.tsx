@@ -1,107 +1,120 @@
-import { Trash } from "lucide-react";
-import * as React from "react";
-import { useMatches, useOutletContext } from "react-router";
+import type { RouteProps } from "@solidjs/router";
 import * as R from "remeda";
-import { ActionButton } from "~/components/ActionButton";
+import { createMemo, For, Show } from "solid-js";
 import { Divider } from "~/components/Divider";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouDialog } from "~/components/elements/Dialog";
 import { UserSearch } from "~/components/elements/UserSearch";
+import { Trash } from "~/components/icons/lucide";
+import { createSeededSignal } from "~/hooks/seeded-signal";
+import { useMutation } from "~/hooks/useMutation";
 import { useHasPermission, useHasRole } from "~/modules/permissions/hooks";
-import { action } from "../actions/badges.$id.edit.server";
-import { editBadgeActionSchema } from "../badges-schemas";
+import { badgePage } from "~/utils/urls";
+import * as mutations from "../api/badge-mutations";
+import * as queries from "../api/badge-queries";
 import * as BadgeOwners from "../core/BadgeOwners";
-import type { BadgeDetailsLoaderData } from "../loaders/badges.$id.server";
-import type { BadgeDetailsContext } from "./badges.$id";
 import styles from "./badges.$id.edit.module.css";
 
 const MAX_COPIES_PER_OWNER = 100;
 
-export { action };
-
-export default function EditBadgePage() {
+export default function EditBadgePage(props: RouteProps<"/badges/:id/edit">) {
 	const isStaff = useHasRole("STAFF");
-	const matches = useMatches();
-	const parentMatch = matches.at(-2)!;
-	const data = parentMatch.loaderData as BadgeDetailsLoaderData;
-	const { badge } = useOutletContext<BadgeDetailsContext>();
+	const badge = createMemo(() => queries.badgeDetails(props.params.id));
 	const canManageBadge = useHasPermission(badge, "MANAGE");
 
 	return (
 		<SendouDialog
-			heading={`Editing winners of ${badge.displayName}`}
-			onCloseTo={parentMatch.pathname}
+			heading={`Editing winners of ${badge().displayName}`}
+			onCloseTo={badgePage(badge().id)}
 		>
-			<div className="stack md">
-				{isStaff ? <Managers data={data} /> : null}
-				{isStaff && canManageBadge ? <Divider className="mt-2" /> : null}
-				{canManageBadge ? <Owners data={data} /> : null}
+			<div class="stack md">
+				{isStaff() ? <Managers badge={badge()} /> : null}
+				{isStaff() && canManageBadge() ? <Divider class="mt-2" /> : null}
+				{canManageBadge() ? <Owners badge={badge()} /> : null}
 			</div>
 		</SendouDialog>
 	);
 }
 
-function Managers({ data }: { data: BadgeDetailsLoaderData }) {
-	const [managers, setManagers] = React.useState(
-		data.badge.managers.map((m) => ({ id: m.id, name: m.username })),
+function Managers(props: { badge: queries.BadgeData }) {
+	const replaceManagers = useMutation(mutations.replaceManagers);
+	const [managers, setManagers] = createSeededSignal(() =>
+		props.badge.managers.map((m) => ({ id: m.id, name: m.username })),
 	);
 
-	const amountOfChanges = managers
-		.filter((m) => !data.badge.managers.some((om) => om.id === m.id))
-		// maps to id to keep typescript happy
-		.map((m) => m.id)
-		// needed so we can also list amount of removed managers
-		.concat(
-			data.badge.managers
-				.filter((om) => !managers.some((m) => m.id === om.id))
-				.map((m) => m.id),
-		).length;
+	const amountOfChanges = () =>
+		managers()
+			.filter((m) => !props.badge.managers.some((om) => om.id === m.id))
+			// maps to id to keep typescript happy
+			.map((m) => m.id)
+			// needed so we can also list amount of removed managers
+			.concat(
+				props.badge.managers
+					.filter((om) => !managers().some((m) => m.id === om.id))
+					.map((m) => m.id),
+			).length;
 
 	return (
-		<div className="stack md" data-testid="badge-managers-editor">
-			<div className="stack sm">
-				<h3 className={styles.editSmallHeader}>Managers</h3>
-				<UserSearch
-					key={managers.map((m) => m.id).join("-")}
-					label="Add new manager"
-					className="text-center"
-					name="new-manager"
-					onChange={(user) => {
-						if (!user) return;
-						if (managers.some((m) => m.id === user.id)) {
-							return;
-						}
-
-						setManagers([...managers, user]);
-					}}
-				/>
-				<ul className={styles.editUsersList}>
-					{managers.map((manager) => (
-						<li key={manager.id}>
-							{manager.name}
-							<SendouButton
-								shape="circle"
-								size="small"
-								icon={<Trash />}
-								variant="minimal-destructive"
-								aria-label="Delete badge manager"
-								onClick={() =>
-									setManagers(managers.filter((m) => m.id !== manager.id))
+		<div class="stack md" data-testid="badge-managers-editor">
+			<div class="stack sm">
+				<h3 class={styles.editSmallHeader}>Managers</h3>
+				<Show
+					when={
+						managers()
+							.map((m) => m.id)
+							.join("-") || "empty"
+					}
+					keyed
+				>
+					{(_key) => (
+						<UserSearch
+							label="Add new manager"
+							class="text-center"
+							name="new-manager"
+							onChange={(user) => {
+								if (!user) return;
+								if (managers().some((m) => m.id === user.id)) {
+									return;
 								}
-							/>
-						</li>
-					))}
+
+								setManagers([...managers(), user]);
+							}}
+						/>
+					)}
+				</Show>
+				<ul class={styles.editUsersList}>
+					<For each={managers()}>
+						{(manager) => (
+							<li>
+								{manager.name}
+								<SendouButton
+									shape="circle"
+									size="small"
+									icon={<Trash />}
+									variant="minimal-destructive"
+									aria-label="Delete badge manager"
+									onClick={() =>
+										setManagers(managers().filter((m) => m.id !== manager.id))
+									}
+								/>
+							</li>
+						)}
+					</For>
 				</ul>
 			</div>
 			<div>
-				<ActionButton
-					schema={editBadgeActionSchema}
-					action="MANAGERS"
-					fields={{ managerIds: managers.map((m) => m.id) }}
-					isDisabled={amountOfChanges === 0}
+				<SendouButton
+					onClick={() =>
+						void replaceManagers({
+							badgeId: props.badge.id,
+							managerIds: managers().map((m) => m.id),
+						})
+					}
+					isPending={replaceManagers.pending()}
+					isDisabled={amountOfChanges() === 0}
 				>
-					{submitButtonText(amountOfChanges)}
-				</ActionButton>
+					{submitButtonText(amountOfChanges())}
+				</SendouButton>
 			</div>
 		</div>
 	);
@@ -114,103 +127,123 @@ function submitButtonText(count: number) {
 	return `Submit ${count} changes`;
 }
 
-function Owners({ data }: { data: BadgeDetailsLoaderData }) {
-	const initialOwners = data.badge.owners.map((o) => ({
-		id: o.id,
-		name: o.username,
-		count: o.count,
-	}));
-	const [owners, setOwners] =
-		React.useState<Array<{ id: number; name: string; count: number }>>(
-			initialOwners,
-		);
-
-	const ownerDifferences = BadgeOwners.changes(
-		owners.map((o) => ({ ...o, username: o.name })),
-		data.badge.owners,
+function Owners(props: { badge: queries.BadgeData }) {
+	const replaceOwners = useMutation(mutations.replaceOwners);
+	const [owners, setOwners] = createSeededSignal<
+		Array<{ id: number; name: string; count: number }>
+	>(() =>
+		props.badge.owners.map((o) => ({
+			id: o.id,
+			name: o.username,
+			count: o.count,
+		})),
 	);
 
-	const userInputKey = owners.map((o) => `${o.id}-${o.count}`).join("-");
+	const ownerDifferences = createMemo(() =>
+		BadgeOwners.changes(
+			owners().map((o) => ({ ...o, username: o.name })),
+			props.badge.owners,
+		),
+	);
+
+	const userInputKey = () =>
+		owners()
+			.map((o) => `${o.id}-${o.count}`)
+			.join("-");
 
 	return (
-		<div className="stack md" data-testid="badge-owners-editor">
-			<div className="stack sm">
-				<h3 className={styles.editSmallHeader}>Owners</h3>
-				<UserSearch
-					label="Add new owner"
-					className="text-center"
-					name="new-owner"
-					key={userInputKey}
-					onChange={(user) => {
-						if (!user) return;
-						setOwners((previousOwners) => {
-							const existingOwner = previousOwners.find(
-								(o) => o.id === user.id,
-							);
-							if (existingOwner) {
-								return previousOwners.map((o) =>
-									o.id === user.id ? { ...o, count: o.count + 1 } : o,
-								);
-							}
-							return [...previousOwners, { count: 1, ...user }];
-						});
-					}}
-				/>
-			</div>
-			<ul className={styles.editUsersList}>
-				{owners.map((owner) => (
-					<li key={owner.id}>
-						{owner.name}
-						<input
-							className={styles.editNumberInput}
-							type="number"
-							aria-label={`Copies owned by ${owner.name}`}
-							value={owner.count}
-							min={0}
-							max={MAX_COPIES_PER_OWNER}
-							onChange={(e) =>
-								setOwners(
-									owners.map((o) =>
-										o.id === owner.id
-											? { ...o, count: copiesCount(e.target.value) }
-											: o,
-									),
-								)
-							}
+		<div class="stack md" data-testid="badge-owners-editor">
+			<div class="stack sm">
+				<h3 class={styles.editSmallHeader}>Owners</h3>
+				<Show when={userInputKey() || "empty"} keyed>
+					{(_key) => (
+						<UserSearch
+							label="Add new owner"
+							class="text-center"
+							name="new-owner"
+							onChange={(user) => {
+								if (!user) return;
+								setOwners((previousOwners) => {
+									const existingOwner = previousOwners.find(
+										(o) => o.id === user.id,
+									);
+									if (existingOwner) {
+										return previousOwners.map((o) =>
+											o.id === user.id ? { ...o, count: o.count + 1 } : o,
+										);
+									}
+									return [...previousOwners, { count: 1, ...user }];
+								});
+							}}
 						/>
-					</li>
-				))}
-			</ul>
-			{ownerDifferences.length > 0 ? (
-				<ul className={styles.editDifferences}>
-					{ownerDifferences.map((o) => (
-						<li key={o.id}>
-							{o.type === "added" ? (
-								<>
-									{o.difference}{" "}
-									<span className="text-success font-semi-bold">added</span> to{" "}
-									{o.username}
-								</>
-							) : (
-								<>
-									{o.difference}{" "}
-									<span className="text-error font-semi-bold">removed</span>{" "}
-									from {o.username}
-								</>
-							)}
+					)}
+				</Show>
+			</div>
+			<ul class={styles.editUsersList}>
+				<For each={owners()} keyed={(owner) => owner.id}>
+					{(owner) => (
+						<li>
+							{owner().name}
+							<input
+								class={styles.editNumberInput}
+								type="number"
+								aria-label={`Copies owned by ${owner().name}`}
+								value={String(owner().count)}
+								min={0}
+								max={MAX_COPIES_PER_OWNER}
+								onInput={(e) => {
+									const count = copiesCount(e.currentTarget.value);
+									// an edit landing on the same count leaves the signal unchanged
+									if (count === owner().count) {
+										e.currentTarget.value = String(count);
+									}
+									setOwners(
+										owners().map((o) =>
+											o.id === owner().id ? { ...o, count } : o,
+										),
+									);
+								}}
+							/>
 						</li>
-					))}
+					)}
+				</For>
+			</ul>
+			{ownerDifferences().length > 0 ? (
+				<ul class={styles.editDifferences}>
+					<For each={ownerDifferences()} keyed={(o) => o.id}>
+						{(o) => (
+							<li>
+								{o().type === "added" ? (
+									<>
+										{o().difference}{" "}
+										<span class="text-success font-semi-bold">added</span> to{" "}
+										{o().username}
+									</>
+								) : (
+									<>
+										{o().difference}{" "}
+										<span class="text-error font-semi-bold">removed</span> from{" "}
+										{o().username}
+									</>
+								)}
+							</li>
+						)}
+					</For>
 				</ul>
 			) : null}
 			<div>
-				<ActionButton
-					schema={editBadgeActionSchema}
-					action="OWNERS"
-					fields={{ ownerIds: BadgeOwners.toOwnerIds(owners) }}
-					isDisabled={ownerDifferences.length === 0}
+				<SendouButton
+					onClick={() =>
+						void replaceOwners({
+							badgeId: props.badge.id,
+							ownerIds: BadgeOwners.toOwnerIds(owners()),
+						})
+					}
+					isPending={replaceOwners.pending()}
+					isDisabled={ownerDifferences().length === 0}
 				>
 					Submit
-				</ActionButton>
+				</SendouButton>
 			</div>
 		</div>
 	);

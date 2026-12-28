@@ -132,7 +132,6 @@ export interface PackageScript {
 	runs: string[];
 }
 
-/** Every script of `package.json` with what it runs and a one-line description. */
 export function documentPackageScripts(): PackageScript[] {
 	const source = fs.readFileSync(path.join(ROOT, PACKAGE_FILE), "utf8");
 	const scripts = JSON.parse(source).scripts as Record<string, string>;

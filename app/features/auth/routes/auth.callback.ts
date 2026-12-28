@@ -1,1 +1,1 @@
-export { callbackLoader as loader } from "~/features/auth/core/routes.server";
+export { callbackHandler as GET } from "~/features/auth/core/routes.server";

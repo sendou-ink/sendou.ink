@@ -18,7 +18,12 @@ import { stageIds } from "~/modules/in-game-lists/stage-ids";
 import type { ModeWithStage } from "~/modules/in-game-lists/types";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
-import { lobbiesPage, tournamentRulesPage } from "~/utils/urls";
+import {
+	CHAT_ROOMS_DATA_ROUTE,
+	lobbiesPage,
+	lobbyPage as lobbyPageUrl,
+	tournamentRulesPage,
+} from "~/utils/urls";
 import { chatHistoryStatus } from "./helpers/chat";
 import type { Factories } from "./helpers/factories";
 import { progressLobby } from "./helpers/lobby";
@@ -26,7 +31,6 @@ import {
 	expect,
 	impersonate,
 	isNotVisible,
-	loaderDataJson,
 	runRoutine,
 	test,
 } from "./helpers/playwright";
@@ -1711,13 +1715,17 @@ test.describe("Lobbies", () => {
 			await test.step("The host switches to a custom pool", async () => {
 				await lobbyPage.changeMapPool(LOBBY_MAP_POOL);
 
-				await expect(lobbyPage.locators.mapPoolLink).toHaveText("3 maps");
+				await expect(lobbyPage.locators.mapPoolButton).toHaveText("3 maps");
+
+				await lobbyPage.locators.mapPoolButton.click();
+				await expect(lobbyPage.mapPoolStage("Eeltail Alley")).toBeVisible();
+				await page.keyboard.press("Escape");
 			});
 
 			await test.step("The host goes back to the players' preferences in ranked modes", async () => {
 				await lobbyPage.useRankedModes();
 
-				await isNotVisible(lobbyPage.locators.mapPoolLink);
+				await isNotVisible(lobbyPage.locators.mapPoolButton);
 			});
 		});
 
@@ -1813,7 +1821,7 @@ test.describe("Lobbies", () => {
 				await expect(chat.chat().message("left but still here")).toBeVisible();
 			});
 
-			const { lobbyRoomId } = await lobbyChatRoomIds(page);
+			const { lobbyRoomId } = await lobbyChatRoomIds(page, lobby.id);
 
 			await test.step("The host kicks the one who left", async () => {
 				await impersonate(page, host.id);
@@ -1981,7 +1989,10 @@ test.describe("Lobbies", () => {
 
 			await test.step("A player joins the lobby chat's call before the start", async () => {
 				await new LobbyPage(callerSession.page).goto(lobby.id);
-				({ lobbyRoomId } = await lobbyChatRoomIds(callerSession.page));
+				({ lobbyRoomId } = await lobbyChatRoomIds(
+					callerSession.page,
+					lobby.id,
+				));
 
 				await callerVoice.joinVoice(LOBBY_NAME);
 				await expect
@@ -2030,10 +2041,14 @@ test.describe("Lobbies", () => {
 				// the next set's chats are made after the first's
 				await expect
 					.poll(
-						async () => (await lobbyChatRoomIds(callerSession.page)).teamRoomId,
+						async () =>
+							(await lobbyChatRoomIds(callerSession.page, lobby.id)).teamRoomId,
 					)
 					.toBeGreaterThan(firstTeamRoomId);
-				const nextTeamRoomId = await teamChatRoomId(callerSession.page);
+				const nextTeamRoomId = await teamChatRoomId(
+					callerSession.page,
+					lobby.id,
+				);
 
 				await expect
 					.poll(() => voiceRoomUserIds(callerSession.page, nextTeamRoomId))
@@ -2074,16 +2089,16 @@ test.describe("Lobbies", () => {
 
 			await test.step("Coming back moves their call to the new team's chat", async () => {
 				await callerPage.goBack();
-				// the router keeps the previous page's data until the lobby's loader is done
+				// the router keeps the previous page's data until the lobby's query is done
 				await expect
 					.poll(async () => {
-						const roomIds = await lobbyChatRoomIds(callerPage).catch(
+						const roomIds = await lobbyChatRoomIds(callerPage, lobby.id).catch(
 							() => null,
 						);
 						return roomIds?.teamRoomId ?? 0;
 					})
 					.toBeGreaterThan(firstTeamRoomId);
-				const nextTeamRoomId = await teamChatRoomId(callerPage);
+				const nextTeamRoomId = await teamChatRoomId(callerPage, lobby.id);
 
 				await expect
 					.poll(() => voiceRoomUserIds(callerPage, nextTeamRoomId))
@@ -2113,7 +2128,10 @@ test.describe("Lobbies", () => {
 				await voice.joinVoice(LOBBY_NAME);
 
 				await new LobbyPage(stayerSession.page).goto(lobby.id);
-				({ lobbyRoomId } = await lobbyChatRoomIds(stayerSession.page));
+				({ lobbyRoomId } = await lobbyChatRoomIds(
+					stayerSession.page,
+					lobby.id,
+				));
 				await stayerVoice.joinVoice(LOBBY_NAME);
 
 				await expect
@@ -2440,7 +2458,7 @@ async function joinTeamCall(
 ) {
 	return test.step("A player joins their team chat's call", async () => {
 		await new LobbyPage(page).goto(lobbyId);
-		const teamRoomId = await teamChatRoomId(page);
+		const teamRoomId = await teamChatRoomId(page, lobbyId);
 
 		await new VoicePanel(page).joinVoice(TEAM_VOICE_TITLE);
 		await expect
@@ -2451,29 +2469,31 @@ async function joinTeamCall(
 	});
 }
 
-/** The lobby page's chat rooms: the lobby's own and, while the viewer plays a set, their team's. */
-async function lobbyChatRoomIds(page: Page) {
-	const loaderData = Object.values(
-		JSON.parse(await loaderDataJson(page)) as Record<string, unknown>,
+/** The lobby's chat rooms as the viewer's chat lists them: the lobby's own and, while they play a set, their team's. */
+async function lobbyChatRoomIds(page: Page, lobbyId: number) {
+	const response = await page.request.get(CHAT_ROOMS_DATA_ROUTE);
+	expect(response.ok()).toBe(true);
+	const { rooms } = (await response.json()) as {
+		rooms: Array<{ id: number; type: string; url: string; inactive: boolean }>;
+	};
+	const roomsOfLobby = rooms.filter(
+		(room) => room.url === lobbyPageUrl(lobbyId),
 	);
-	const lobbyData = loaderData.find(
-		(
-			data,
-		): data is {
-			lobby: { chatRoomId: number };
-			teamChatRoomId: number | null;
-		} => typeof data === "object" && data !== null && "teamChatRoomId" in data,
-	);
-	if (!lobbyData) throw new Error("Not on a lobby page");
+
+	const lobbyRoom = roomsOfLobby.find((room) => room.type === "LOBBY");
+	if (!lobbyRoom) throw new Error("No chat of the lobby");
+	const teamRoomIds = roomsOfLobby
+		.filter((room) => room.type === "LOBBY_TEAM" && !room.inactive)
+		.map((room) => room.id);
 
 	return {
-		lobbyRoomId: lobbyData.lobby.chatRoomId,
-		teamRoomId: lobbyData.teamChatRoomId,
+		lobbyRoomId: lobbyRoom.id,
+		teamRoomId: teamRoomIds.length > 0 ? Math.max(...teamRoomIds) : null,
 	};
 }
 
-async function teamChatRoomId(page: Page) {
-	const { teamRoomId } = await lobbyChatRoomIds(page);
+async function teamChatRoomId(page: Page, lobbyId: number) {
+	const { teamRoomId } = await lobbyChatRoomIds(page, lobbyId);
 	if (teamRoomId === null) throw new Error("Not playing a set");
 
 	return teamRoomId;

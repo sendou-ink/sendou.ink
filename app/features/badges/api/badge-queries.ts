@@ -1,0 +1,20 @@
+import { query } from "@solidjs/router";
+import { notFoundIfNullish, parseParams } from "~/utils/http-errors.server";
+import { idObject } from "~/utils/schema";
+import * as BadgeRepository from "../BadgeRepository.server";
+
+export type BadgeData = Awaited<ReturnType<typeof badgeDetails>>;
+
+export const badges = query(async () => {
+	"use server";
+
+	return BadgeRepository.findAll();
+}, "badges");
+
+export const badgeDetails = query(async (badgeId: string) => {
+	"use server";
+
+	const { id } = parseParams({ params: { id: badgeId }, schema: idObject });
+
+	return notFoundIfNullish(await BadgeRepository.findById(id));
+}, "badgeDetails");

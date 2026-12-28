@@ -3,7 +3,6 @@ import { tournamentResultsPage } from "~/utils/urls";
 import { navigate } from "../../helpers/playwright";
 import { UserCard } from "../user/user-card";
 
-/** `/to/:id/results` */
 export class TournamentResultsPage {
 	private readonly page: Page;
 	readonly locators;
@@ -26,12 +25,10 @@ export class TournamentResultsPage {
 		});
 	}
 
-	/** Expands a team's row so its members show. */
 	async expandTeam(nth: number) {
 		await this.locators.resultTeamNames.nth(nth).click();
 	}
 
-	/** Opens the user page of a member of the expanded team through their user card. */
 	async openMember(nth: number) {
 		const card = await UserCard.open(
 			this.page,

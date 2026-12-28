@@ -1,6 +1,5 @@
-import * as React from "react";
-import { useTranslation } from "react-i18next";
 import { SendouDialog } from "~/components/elements/Dialog";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import * as Hotkeys from "../canvas/Hotkeys";
 import * as PlanHotkeys from "../core/PlanHotkeys";
 import styles from "./HotkeySheet.module.css";
@@ -53,10 +52,9 @@ const SCOPE_LABEL_KEYS = {
 	drawings: "plans:hotkeys.withDrawings",
 } as const;
 
-/** The cheat sheet of every hotkey of the planner, by group, read from the hotkey table. */
-export function HotkeySheet({ onClose }: { onClose: () => void }) {
+export function HotkeySheet(props: { onClose: () => void }) {
 	const { t } = useTranslation(["plans", "common"]);
-	const [isMac] = React.useState(Hotkeys.isMac);
+	const isMac = Hotkeys.isMac();
 
 	const labelOf = (command: PlanHotkeys.HotkeyCommand) => {
 		switch (command.type) {
@@ -74,41 +72,39 @@ export function HotkeySheet({ onClose }: { onClose: () => void }) {
 	return (
 		<SendouDialog
 			heading={t("plans:hotkeys.title")}
-			onClose={onClose}
+			onClose={props.onClose}
 			isDismissable
-			className={styles.dialog}
+			class={styles.dialog}
 		>
-			<div className={styles.groups} data-testid="plan-hotkey-sheet">
+			<div class={styles.groups} data-testid="plan-hotkey-sheet">
 				{PlanHotkeys.HOTKEY_GROUPS.map((group) => (
-					<section key={group} className={styles.group}>
-						<h3 className={styles.groupHeading}>
+					<section class={styles.group}>
+						<h3 class={styles.groupHeading}>
 							{t(`plans:hotkeys.group.${group}`)}
 						</h3>
-						<div className={styles.rows}>
+						<div class={styles.rows}>
 							{rowsOf(group).map((row, index, rows) => (
-								<React.Fragment key={row.id}>
+								<>
 									{row.scope !== "always" &&
 									rows[index - 1]?.scope !== row.scope ? (
-										<p className={styles.scope}>
-											{t(SCOPE_LABEL_KEYS[row.scope])}
-										</p>
+										<p class={styles.scope}>{t(SCOPE_LABEL_KEYS[row.scope])}</p>
 									) : null}
-									<div className={styles.row}>
+									<div class={styles.row}>
 										<span>{labelOf(row.command)}</span>
-										<span className={styles.keys}>
+										<span class={styles.keys}>
 											{row.keys.map((keys, keysIndex) => (
-												<React.Fragment key={keys}>
+												<>
 													{keysIndex > 0 ? (
-														<span className={styles.separator}>
+														<span class={styles.separator}>
 															{row.isRange ? "–" : "/"}
 														</span>
 													) : null}
 													<Keycaps keys={keys} isMac={isMac} />
-												</React.Fragment>
+												</>
 											))}
 										</span>
 									</div>
-								</React.Fragment>
+								</>
 							))}
 						</div>
 					</section>
@@ -118,13 +114,11 @@ export function HotkeySheet({ onClose }: { onClose: () => void }) {
 	);
 }
 
-function Keycaps({ keys, isMac }: { keys: string; isMac: boolean }) {
+function Keycaps(props: { keys: string; isMac: boolean }) {
 	return (
-		<span className={styles.keycaps}>
-			{PlanHotkeys.keycaps(keys, { isMac }).map((keycap) => (
-				<kbd key={keycap} className={styles.keycap}>
-					{keycap}
-				</kbd>
+		<span class={styles.keycaps}>
+			{PlanHotkeys.keycaps(props.keys, { isMac: props.isMac }).map((keycap) => (
+				<kbd class={styles.keycap}>{keycap}</kbd>
 			))}
 		</span>
 	);

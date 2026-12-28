@@ -8,7 +8,6 @@
 	"participatedPlayerCount": "参赛玩家数量: {{count}}",
 	"members": "成员",
 	"results": "结果",
-	"createMapList": "创建场地列表",
 	"count.teams": "{{count}} 支队伍",
 	"count.players": "{{count}} 名玩家",
 	"forms.mapPool": "场地池",

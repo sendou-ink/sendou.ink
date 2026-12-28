@@ -1,73 +1,83 @@
-import clsx from "clsx";
-import * as React from "react";
-import { flushSync } from "react-dom";
+import type { JSX } from "@solidjs/web";
+import {
+	type Accessor,
+	createEffect,
+	createSignal,
+	createUniqueId,
+	flush,
+} from "solid-js";
 import { useHydrated } from "~/hooks/useHydrated";
-import { useIsomorphicLayoutEffect } from "~/hooks/useIsomorphicLayoutEffect";
-import { useLatestRef } from "~/hooks/useLatestRef";
 import styles from "./Popover.module.css";
+import {
+	createTrigger,
+	type TriggerAttributes,
+	TriggerContext,
+} from "./Trigger";
 import { type FloatingPlacement, useFloatingLayer } from "./useFloatingLayer";
 import { useScrollIntoView } from "./useScrollIntoView";
 
 export type PopoverPlacement = FloatingPlacement;
 
 /**
- * `toggle` does not bubble natively but React propagates it anyway, so an
- * overlay nested inside another (a select in a popover, a menu in a dialog)
- * would otherwise open and close its ancestor along with itself.
+ * `toggle` does not bubble natively, but an overlay nested inside another (a select in a popover,
+ * a menu in a dialog) must still never open and close its ancestor along with itself.
  */
-export function isOwnToggle(event: React.ToggleEvent<HTMLElement>) {
+export function isOwnToggle(event: Event) {
 	return event.target === event.currentTarget;
 }
 
 /**
- * Props making the trigger open the popover natively once hydrated. `form=""`
- * detaches the trigger from a surrounding form, as Safari before 18.2 ignores
+ * Attributes making the trigger open the popover natively once hydrated (getters, spread them).
+ * `form=""` detaches the trigger from a surrounding form, as Safari before 18.2 ignores
  * `popovertarget` on a button that has a form owner.
  */
-export function usePopoverTriggerPropsOnceHydrated(popoverId: string) {
-	return useHydrated() ? { popoverTarget: popoverId, form: "" } : {};
+export function usePopoverTriggerPropsOnceHydrated(
+	popoverId: string,
+): Pick<TriggerAttributes, "popovertarget" | "form"> {
+	const hydrated = useHydrated();
+
+	return {
+		get popovertarget() {
+			return hydrated() ? popoverId : undefined;
+		},
+		get form() {
+			return hydrated() ? "" : undefined;
+		},
+	};
 }
 
 /**
- * Shows a popover once React has committed `open`, so content mounted only
- * while open is in the popover's first painted frame instead of appearing a
- * frame after it. Returns the `beforetoggle` handler for the popover: the
- * browser's own open (the trigger's `popoverTarget`) is cancelled there and
- * redone through `onOpen` in the next frame, still before it paints, as a
- * popover cannot be shown from inside the show operation being cancelled.
- * Call it before `useFloatingLayer` so the popover is showing by the time
- * that measures it.
+ * Shows a popover once `open()` is committed, so content mounted only while open is in the popover's
+ * first painted frame instead of appearing a frame after it. Returns the `beforetoggle` handler for the
+ * popover: the browser's own open (the trigger's `popovertarget`) is cancelled there and redone
+ * through `onOpen` in the next frame, still before it paints, as a popover cannot be shown from inside
+ * the show operation being cancelled. Call it before `useFloatingLayer` so the popover is showing by
+ * the time that measures it.
  */
-export function useShowPopoverOnOpen({
-	popoverRef,
-	open,
-	onOpen,
-}: {
-	popoverRef: React.RefObject<HTMLElement | null>;
-	open: boolean;
+export function useShowPopoverOnOpen(options: {
+	popover: () => HTMLElement | undefined;
+	open: Accessor<boolean>;
 	onOpen: () => void;
 }) {
-	const showingRef = React.useRef(false);
-	const onOpenRef = useLatestRef(onOpen);
+	let showing = false;
 
-	useIsomorphicLayoutEffect(() => {
-		const popover = popoverRef.current;
+	createEffect(options.open, (open) => {
+		const popover = options.popover();
 		if (!open || !popover || popover.matches(":popover-open")) return;
-		showingRef.current = true;
+		showing = true;
 		popover.showPopover();
-		showingRef.current = false;
-	}, [open, popoverRef]);
+		showing = false;
+	});
 
-	return (event: React.ToggleEvent<HTMLElement>) => {
-		if (
-			!isOwnToggle(event) ||
-			event.newState !== "open" ||
-			showingRef.current
-		) {
+	return (event: ToggleEvent) => {
+		if (!isOwnToggle(event) || event.newState !== "open" || showing) {
 			return;
 		}
 		event.preventDefault();
-		requestAnimationFrame(() => flushSync(() => onOpenRef.current()));
+		requestAnimationFrame(() => {
+			options.onOpen();
+			flush();
+		});
 	};
 }
 
@@ -77,7 +87,7 @@ export function useShowPopoverOnOpen({
  * non-focusable spot) does not count: native light dismiss covers pointers.
  */
 export function focusLeftTo(
-	event: React.FocusEvent,
+	event: FocusEvent,
 	containers: Array<Element | null | undefined>,
 ) {
 	const next = event.relatedTarget;
@@ -94,17 +104,9 @@ export function focusLeftTo(
  * `keepContentMounted` renders the content while closed too, for a popover whose
  * `popoverClassName` shows its closed state (the top nav's hover preview).
  */
-export function SendouPopover({
-	children,
-	trigger,
-	popoverClassName,
-	placement,
-	onOpenChange,
-	isOpen,
-	keepContentMounted = false,
-}: {
-	children: React.ReactNode;
-	trigger: React.ReactElement<Record<string, unknown>>;
+export function SendouPopover(props: {
+	children: JSX.Element;
+	trigger: JSX.Element;
 	/** Lands on the `[popover]` element itself: set any `display` under `:popover-open` (see overlays.mdx) */
 	popoverClassName?: string;
 	placement?: PopoverPlacement;
@@ -112,167 +114,172 @@ export function SendouPopover({
 	isOpen?: boolean;
 	keepContentMounted?: boolean;
 }) {
-	const popoverId = `${React.useId()}-popover`;
-	const popoverTriggerProps = usePopoverTriggerPropsOnceHydrated(popoverId);
+	const popoverId = `${createUniqueId()}-popover`;
+	const hydratedTriggerAttributes =
+		usePopoverTriggerPropsOnceHydrated(popoverId);
 
-	const [isControlled] = React.useState(isOpen !== undefined);
-	const [uncontrolledOpen, setUncontrolledOpen] = React.useState(false);
-	const open = isControlled ? Boolean(isOpen) : uncontrolledOpen;
+	const isControlled = () => props.isOpen !== undefined;
+	const [uncontrolledOpen, setUncontrolledOpen] = createSignal(false);
+	const open = () =>
+		isControlled() ? Boolean(props.isOpen) : uncontrolledOpen();
 
-	const popoverRef = React.useRef<HTMLDivElement>(null);
-	const triggerContainerRef = React.useRef<HTMLSpanElement>(null);
+	let popover: HTMLDivElement | undefined;
+	let triggerContainer: HTMLSpanElement | undefined;
+	const anchor = () => triggerContainer?.firstElementChild ?? null;
+
+	const trigger = createTrigger({
+		attributes: {
+			get popovertarget() {
+				return hydratedTriggerAttributes.popovertarget;
+			},
+			get form() {
+				return hydratedTriggerAttributes.form;
+			},
+			"aria-haspopup": "dialog",
+		},
+		fallbackElement: anchor,
+	});
 
 	const setOpen = (next: boolean) => {
-		if (!isControlled) {
+		if (!isControlled()) {
 			setUncontrolledOpen(next);
 		}
-		onOpenChange?.(next);
+		props.onOpenChange?.(next);
 	};
 
-	React.useEffect(() => {
-		const popover = popoverRef.current;
-		if (!open && popover?.matches(":popover-open")) {
+	createEffect(open, (isOpen) => {
+		if (!isOpen && popover?.matches(":popover-open")) {
 			popover.hidePopover();
 		}
-	}, [open]);
+	});
 
 	const onBeforeToggle = useShowPopoverOnOpen({
-		popoverRef,
+		popover: () => popover,
 		open,
 		onOpen: () => setOpen(true),
 	});
-	useScrollIntoView(
-		open,
-		() => triggerContainerRef.current?.firstElementChild ?? null,
-	);
+	useScrollIntoView(open, anchor);
 	useFloatingLayer({
 		isOpen: open,
-		floatingRef: popoverRef,
-		getAnchor: () => triggerContainerRef.current?.firstElementChild ?? null,
-		placement,
+		floating: () => popover,
+		getAnchor: anchor,
+		placement: () => props.placement,
 	});
 
-	const onToggle = (event: React.ToggleEvent<HTMLDivElement>) => {
+	const onToggle = (event: ToggleEvent) => {
 		if (!isOwnToggle(event)) return;
 
 		const next = event.newState === "open";
-		if (next !== open) {
+		if (next !== open()) {
 			setOpen(next);
 		}
 		if (next) {
 			const autoFocusTarget =
-				popoverRef.current?.querySelector<HTMLElement>("[data-autofocus]");
-			(autoFocusTarget ?? popoverRef.current)?.focus();
+				popover?.querySelector<HTMLElement>("[data-autofocus]");
+			(autoFocusTarget ?? popover)?.focus();
 		}
 	};
 
-	const onBlur = (event: React.FocusEvent) => {
-		if (
-			open &&
-			focusLeftTo(event, [triggerContainerRef.current, popoverRef.current])
-		) {
-			popoverRef.current?.hidePopover();
+	const onBlur = (event: FocusEvent) => {
+		if (open() && focusLeftTo(event, [triggerContainer, popover])) {
+			popover?.hidePopover();
 		}
 	};
 
 	return (
 		<>
-			{/* biome-ignore lint/a11y/noStaticElementInteractions: only observes focus leaving the trigger */}
 			<span
-				ref={triggerContainerRef}
-				className={styles.triggerContainer}
-				onBlur={onBlur}
+				ref={triggerContainer}
+				class={styles.triggerContainer}
+				onFocusOut={onBlur}
 			>
-				{React.cloneElement(trigger, {
-					...popoverTriggerProps,
-					"aria-haspopup": "dialog",
-				})}
+				<TriggerContext value={trigger}>{props.trigger}</TriggerContext>
 			</span>
 			<div
-				ref={popoverRef}
+				ref={popover}
 				id={popoverId}
 				popover="auto"
-				className={clsx(styles.content, popoverClassName)}
+				class={[styles.content, props.popoverClassName]}
 				role="dialog"
-				tabIndex={-1}
+				tabindex={-1}
 				onBeforeToggle={onBeforeToggle}
 				onToggle={onToggle}
-				onBlur={onBlur}
+				onFocusOut={onBlur}
 			>
-				{open || keepContentMounted ? children : null}
+				<TriggerContext value={null}>
+					{open() || props.keepContentMounted ? props.children : null}
+				</TriggerContext>
 			</div>
 		</>
 	);
 }
 
-/** Controlled popover anchored to a trigger rendered outside of it. Prefer `SendouPopover` when the trigger can be passed in. */
-export function SendouAnchoredPopover({
-	children,
-	isOpen,
-	onOpenChange,
-	triggerRef,
-	placement,
-	popoverClassName,
-	"aria-label": ariaLabel,
-}: {
-	children: React.ReactNode;
+/**
+ * Controlled popover anchored to a trigger rendered outside of it. Prefer `SendouPopover` when the
+ * trigger can be passed in. `triggerRef` returns the trigger element.
+ */
+export function SendouAnchoredPopover(props: {
+	children: JSX.Element;
 	isOpen: boolean;
 	onOpenChange: (isOpen: boolean) => void;
-	triggerRef: React.RefObject<HTMLElement | null>;
+	triggerRef: () => HTMLElement | null | undefined;
 	placement?: PopoverPlacement;
 	/** Lands on the `[popover]` element itself, like `SendouPopover`'s */
 	popoverClassName?: string;
 	"aria-label"?: string;
 }) {
-	const popoverRef = React.useRef<HTMLDivElement>(null);
+	let popover: HTMLDivElement | undefined;
+	const isOpen = () => props.isOpen;
+	const anchor = () => props.triggerRef() ?? null;
 
 	// before the positioning effect, so the content is placed by its first paint
-	useIsomorphicLayoutEffect(() => {
-		const popover = popoverRef.current;
+	createEffect(isOpen, (open) => {
 		if (!popover) return;
 
-		if (isOpen) {
+		if (open) {
 			if (!popover.matches(":popover-open")) {
 				popover.showPopover();
 			}
 		} else if (popover.matches(":popover-open")) {
 			popover.hidePopover();
 		}
-	}, [isOpen]);
-
-	useScrollIntoView(isOpen, () => triggerRef.current);
-	useFloatingLayer({
-		isOpen,
-		floatingRef: popoverRef,
-		getAnchor: () => triggerRef.current,
-		placement,
 	});
 
-	const onToggle = (event: React.ToggleEvent<HTMLDivElement>) => {
+	useScrollIntoView(isOpen, anchor);
+	useFloatingLayer({
+		isOpen,
+		floating: () => popover,
+		getAnchor: anchor,
+		placement: () => props.placement,
+	});
+
+	const onToggle = (event: ToggleEvent) => {
 		if (!isOwnToggle(event)) return;
 
 		const next = event.newState === "open";
-		if (next !== isOpen) {
-			onOpenChange(next);
+		if (next !== props.isOpen) {
+			props.onOpenChange(next);
 		}
 		if (next) {
 			const autoFocusTarget =
-				popoverRef.current?.querySelector<HTMLElement>("[data-autofocus]");
-			(autoFocusTarget ?? popoverRef.current)?.focus();
+				popover?.querySelector<HTMLElement>("[data-autofocus]");
+			(autoFocusTarget ?? popover)?.focus();
 		}
 	};
 
 	return (
 		<div
-			ref={popoverRef}
+			ref={popover}
 			popover="auto"
-			className={clsx(styles.content, popoverClassName)}
+			class={[styles.content, props.popoverClassName]}
 			role="dialog"
-			tabIndex={-1}
-			aria-label={ariaLabel}
+			tabindex={-1}
+			aria-label={props["aria-label"]}
 			onToggle={onToggle}
 		>
-			{isOpen ? children : null}
+			<TriggerContext value={null}>
+				{props.isOpen ? props.children : null}
+			</TriggerContext>
 		</div>
 	);
 }

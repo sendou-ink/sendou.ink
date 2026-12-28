@@ -1,24 +1,33 @@
-import * as React from "react";
-import { createMemoryRouter, RouterProvider } from "react-router";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { render } from "vitest-browser-react";
+import { createSeededSignal } from "~/hooks/seeded-signal";
+import { render } from "~/utils/test-render";
 import { DEFAULT_CAST_BROADCAST_SETTINGS } from "../broadcast-cast-constants";
 import { broadcastDesignSearchParams } from "../broadcast-cast-search-params";
 import type { CastBroadcastState } from "../broadcast-cast-types";
 import * as DesignScenario from "../core/DesignScenario";
+import { CastChannelWrapper } from "../tests/CastChannelWrapper";
 import { TakeButton, useTakePress } from "./TakeButton";
+
+const posted = vi.hoisted(() => ({ takes: [] as Array<{ takeId: number }> }));
+
+vi.mock("../api/broadcast-cast-mutations", () => ({
+	take: async (input: { takeId: number }) => {
+		posted.takes.push(input);
+	},
+}));
 
 type StatePatch = Partial<
 	Pick<CastBroadcastState, "takenAt" | "takenBy" | "takeId">
 >;
 
-let takes: FormData[] = [];
+let takes = posted.takes;
 /** Pushes a new state to the rendered button, as the broadcast's stream does. */
 let pushState: (patch: StatePatch) => void = () => {};
 
 beforeEach(() => {
-	takes = [];
+	posted.takes.length = 0;
+	takes = posted.takes;
 });
 
 describe("TakeButton", () => {
@@ -53,7 +62,7 @@ describe("TakeButton", () => {
 		await takeButton().click();
 
 		await vi.waitFor(() => expect(takes).toHaveLength(1));
-		expect(takes[0]?.get("takeId")).toBe("4");
+		expect(takes[0]?.takeId).toBe(4);
 	});
 });
 
@@ -83,7 +92,7 @@ describe("TakeButton as Takes arrive", () => {
 		await takeButton().click();
 
 		await vi.waitFor(() => expect(takes).toHaveLength(2));
-		expect(takes[1]?.get("takeId")).toBe("5");
+		expect(takes[1]?.takeId).toBe(5);
 	});
 
 	test("ignores a press right after Next went on air by itself as its own press was refused", async () => {
@@ -108,29 +117,18 @@ function settle() {
 }
 
 async function renderButton(state: CastBroadcastState) {
-	const router = createMemoryRouter([
-		{
-			path: "/",
-			element: <Harness initialState={state} />,
-			action: async ({ request }) => {
-				// biome-ignore lint/plugin: stub action standing in for the dashboard's, recording the Takes posted
-				const formData = await request.formData();
-				if (formData.get("_action") === "TAKE") takes.push(formData);
-				return null;
-			},
-		},
-	]);
-
-	await render(<RouterProvider router={router} />);
+	await render(() => <Harness initialState={state} />, {
+		wrapper: CastChannelWrapper,
+	});
 }
 
-function Harness({ initialState }: { initialState: CastBroadcastState }) {
-	const [state, setState] = React.useState(initialState);
+function Harness(props: { initialState: CastBroadcastState }) {
+	const [state, setState] = createSeededSignal(() => props.initialState);
 	pushState = (patch) => setState((current) => ({ ...current, ...patch }));
 
-	const onPress = useTakePress({ state, clockOffsetMs: 0 });
+	const onPress = useTakePress({ state, clockOffsetMs: () => 0 });
 
-	return <TakeButton state={state} canTake onPress={onPress} />;
+	return <TakeButton state={state()} canTake onPress={onPress} />;
 }
 
 function stateOf(patch: StatePatch = {}): CastBroadcastState {

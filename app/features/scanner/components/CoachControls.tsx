@@ -7,7 +7,10 @@
  * seconds on the arrow keys, as in most video players. On a narrow bar the
  * game and life steps and the map swap give way, their hotkeys staying.
  */
-import clsx from "clsx";
+import { dynamic } from "@solidjs/web";
+import { onSettled } from "solid-js";
+import { SendouMenu, SendouMenuItem } from "~/components/elements/Menu";
+import { WithTriggerProps } from "~/components/elements/Trigger";
 import {
 	ChevronLeft,
 	ChevronRight,
@@ -21,9 +24,7 @@ import {
 	SkipForward,
 	StepBack,
 	StepForward,
-} from "lucide-react";
-import { useEffect, useEffectEvent } from "react";
-import { SendouMenu, SendouMenuItem } from "~/components/elements/Menu";
+} from "~/components/icons/lucide";
 import * as CoachPlayback from "../core/CoachPlayback";
 import styles from "./CoachControls.module.css";
 
@@ -100,16 +101,7 @@ export type CoachJumps = Record<
 	Record<CoachPlayback.Direction, (() => void) | null>
 >;
 
-export function CoachControls({
-	isPaused,
-	speed,
-	jumps,
-	onTogglePlay,
-	onSpeedChange,
-	onSpeedStep,
-	isMapBig,
-	onSwapMap,
-}: {
+export function CoachControls(props: {
 	isPaused: boolean;
 	speed: number;
 	isMapBig: boolean;
@@ -122,105 +114,111 @@ export function CoachControls({
 	onSwapMap: (() => void) | null;
 }) {
 	const hotkeyAction = (code: string) => {
-		if (PLAY_CODES.includes(code)) return onTogglePlay;
-		if (code === MAP_CODE) return onSwapMap;
+		if (PLAY_CODES.includes(code)) return props.onTogglePlay;
+		if (code === MAP_CODE) return props.onSwapMap;
 		if (code === SLOWER_CODE || code === FASTER_CODE) {
-			return () => onSpeedStep(code === FASTER_CODE ? "next" : "previous");
+			return () =>
+				props.onSpeedStep(code === FASTER_CODE ? "next" : "previous");
 		}
 		for (const { step, previous, next } of STEPS) {
-			if (code === previous.code) return jumps[step].previous;
-			if (code === next.code) return jumps[step].next;
+			if (code === previous.code) return props.jumps[step].previous;
+			if (code === next.code) return props.jumps[step].next;
 		}
 		return null;
 	};
 
-	const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
+	const onKeyDown = (event: KeyboardEvent) => {
 		if (!isHotkey(event)) return;
 
 		const action = hotkeyAction(event.code);
 		if (!action) return;
 		event.preventDefault();
 		action();
-	});
+	};
 
 	// hotkeys work wherever focus is on the page, the video in fullscreen too
-	useEffect(() => {
+	onSettled(() => {
 		document.addEventListener("keydown", onKeyDown);
 		return () => document.removeEventListener("keydown", onKeyDown);
-	}, []);
+	});
+
+	const mapLabel = () =>
+		props.isMapBig ? "Show the video big" : "Show the map big";
 
 	return (
-		<div className={styles.bar}>
-			<div className={styles.controls}>
-				<div className={clsx(styles.side, styles.previous)}>
+		<div class={styles.bar}>
+			<div class={styles.controls}>
+				<div class={[styles.side, styles.previous]}>
 					{STEPS.map(({ step, caption, previous }) => (
 						<StepButton
-							key={step}
 							step={step}
 							control={previous}
 							caption={caption}
-							onPress={jumps[step].previous}
+							onPress={props.jumps[step].previous}
 						/>
 					))}
 				</div>
-				<div className={styles.playColumn}>
+				<div class={styles.playColumn}>
 					<button
 						type="button"
-						className={styles.play}
-						aria-label={isPaused ? "Play" : "Pause"}
+						class={styles.play}
+						aria-label={props.isPaused ? "Play" : "Pause"}
 						aria-keyshortcuts="Space"
-						title={`${isPaused ? "Play" : "Pause"} (Space)`}
-						onClick={onTogglePlay}
+						title={`${props.isPaused ? "Play" : "Pause"} (Space)`}
+						onClick={() => props.onTogglePlay()}
 					>
-						{isPaused ? <Play /> : <Pause />}
+						{props.isPaused ? <Play /> : <Pause />}
 					</button>
 					<Keycaps keys={["Space"]} />
 				</div>
-				<div className={styles.side}>
+				<div class={styles.side}>
 					{STEPS.toReversed().map(({ step, caption, next }) => (
 						<StepButton
-							key={step}
 							step={step}
 							control={next}
 							caption={caption}
-							onPress={jumps[step].next}
+							onPress={props.jumps[step].next}
 						/>
 					))}
-					<div className={styles.extras}>
+					<div class={styles.extras}>
 						<button
 							type="button"
-							className={clsx(styles.control, styles.mapToggle)}
-							aria-label={isMapBig ? "Show the video big" : "Show the map big"}
-							aria-pressed={isMapBig}
+							class={[styles.control, styles.mapToggle]}
+							aria-label={mapLabel()}
+							aria-pressed={props.isMapBig ? "true" : "false"}
 							aria-keyshortcuts="M"
-							title={`${isMapBig ? "Show the video big" : "Show the map big"} (M)`}
-							disabled={!onSwapMap}
-							onClick={onSwapMap ?? undefined}
+							title={`${mapLabel()} (M)`}
+							disabled={!props.onSwapMap}
+							onClick={() => props.onSwapMap?.()}
 						>
 							<MapIcon />
-							<span className={styles.caption}>Map</span>
+							<span class={styles.caption}>Map</span>
 							<Keycaps keys={["M"]} />
 						</button>
 						<SendouMenu
 							trigger={
-								<button
-									type="button"
-									className={clsx(styles.control, styles.speed)}
-									aria-label={`Playback speed ${speed}×`}
-									title="Playback speed (S slower, W faster)"
-								>
-									<span className={styles.speedValue}>{speed}×</span>
-									<span className={styles.caption}>Speed</span>
-									<Keycaps keys={["S", "W"]} />
-								</button>
+								<WithTriggerProps>
+									{(triggerProps) => (
+										<button
+											type="button"
+											class={[styles.control, styles.speed]}
+											aria-label={`Playback speed ${props.speed}×`}
+											title="Playback speed (S slower, W faster)"
+											{...triggerProps}
+										>
+											<span class={styles.speedValue}>{props.speed}×</span>
+											<span class={styles.caption}>Speed</span>
+											<Keycaps keys={["S", "W"]} />
+										</button>
+									)}
+								</WithTriggerProps>
 							}
 							placement="bottom end"
 						>
 							{CoachPlayback.SPEEDS.map((option) => (
 								<SendouMenuItem
-									key={option}
-									isActive={option === speed}
-									onAction={() => onSpeedChange(option)}
+									isActive={option === props.speed}
+									onAction={() => props.onSpeedChange(option)}
 								>
 									{option}×
 								</SendouMenuItem>
@@ -233,45 +231,39 @@ export function CoachControls({
 	);
 }
 
-function StepButton({
-	step,
-	control,
-	caption,
-	onPress,
-}: {
+function StepButton(props: {
 	step: CoachStep;
 	control: StepControl;
 	caption: string;
 	onPress: (() => void) | null;
 }) {
-	const Icon = control.icon;
-	const key = KEY_LABELS[control.code] ?? control.code.replace("Key", "");
+	const key = () =>
+		KEY_LABELS[props.control.code] ?? props.control.code.replace("Key", "");
+	const Icon = dynamic(() => props.control.icon);
 
 	return (
 		<button
 			type="button"
-			className={styles.control}
-			data-step={step}
-			aria-label={control.label}
-			aria-keyshortcuts={control.code.replace("Key", "")}
-			title={`${control.label} (${key})`}
-			disabled={!onPress}
-			onClick={onPress ?? undefined}
+			class={styles.control}
+			data-step={props.step}
+			aria-label={props.control.label}
+			aria-keyshortcuts={props.control.code.replace("Key", "")}
+			title={`${props.control.label} (${key()})`}
+			disabled={!props.onPress}
+			onClick={() => props.onPress?.()}
 		>
 			<Icon />
-			<span className={styles.caption}>{caption}</span>
-			<Keycaps keys={[key]} />
+			<span class={styles.caption}>{props.caption}</span>
+			<Keycaps keys={[key()]} />
 		</button>
 	);
 }
 
-function Keycaps({ keys }: { keys: readonly string[] }) {
+function Keycaps(props: { keys: readonly string[] }) {
 	return (
-		<span className={styles.keycaps} aria-hidden>
-			{keys.map((key) => (
-				<kbd key={key} className={styles.keycap}>
-					{key}
-				</kbd>
+		<span class={styles.keycaps} aria-hidden="true">
+			{props.keys.map((key) => (
+				<kbd class={styles.keycap}>{key}</kbd>
 			))}
 		</span>
 	);

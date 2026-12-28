@@ -15,7 +15,6 @@ import type { ModeShort, StageId } from "~/modules/in-game-lists/types";
 import { MAP_NOTE } from "../map-notes-constants";
 import type { MapNoteVisibilityType, MapNoteWeapons } from "../map-notes-types";
 
-/** Who besides its author sees a note, a `"TEAM"` one shared with the team of `teamId`. */
 export type Visibility =
 	| { type: Exclude<MapNoteVisibilityType, "TEAM"> }
 	| { type: "TEAM"; teamId: number };
@@ -36,7 +35,6 @@ export interface MapNoteTabContent extends MapNoteTabDraft {
 	title: string | null;
 }
 
-/** The tabs of the note the plan is saved as, in tab order, each with the text written for it (by tab id). */
 export function draftsOf(
 	plan: Plan,
 	texts: Record<string, string>,
@@ -47,7 +45,6 @@ export function draftsOf(
 	}));
 }
 
-/** Whether the draft is small enough to be saved. */
 export function fits(draft: MapNoteTabDraft) {
 	return (
 		draft.plan.length <= MAP_NOTE.PLAN_MAX_LENGTH &&

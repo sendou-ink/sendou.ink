@@ -7,7 +7,7 @@ import { groupNumberToLetters } from "~/features/tournament-bracket/tournament-b
 import type { ModeShort, StageId } from "~/modules/in-game-lists/types";
 import type { TournamentMaplistSource } from "~/modules/tournament-map-list-generator/types";
 import { logger } from "~/utils/logger";
-import type { TournamentMatchLoaderData } from "./loaders/to.$id.matches.$mid.server";
+import type { TournamentMatchQueryData } from "./api/tournament-match-queries";
 
 export const tournamentMatchChannel = (matchId: number) =>
 	`${CHANNEL_PREFIX.tournamentMatch}${matchId}`;
@@ -36,7 +36,7 @@ export function resolveJoinInfo({
 	tournament: Tournament;
 	teams: [TournamentDataTeam, TournamentDataTeam];
 	bracketContext: Pick<
-		TournamentMatchLoaderData["bracketContext"],
+		TournamentMatchQueryData["bracketContext"],
 		"bracketIdx" | "bracketType" | "groupNumber" | "hasRoundRobin"
 	>;
 }) {

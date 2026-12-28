@@ -10,7 +10,6 @@ import type {
 /** How often the server writes a heartbeat to an open SSE connection, so the client can tell a silently dead one apart. */
 export const HEARTBEAT_INTERVAL_MS = 25_000;
 
-/** Prefix of each entity scoped channel, joined to the entity's id by the channel's builder. */
 export const CHANNEL_PREFIX = {
 	user: "user__",
 	connection: "connection__",
@@ -21,17 +20,14 @@ export const CHANNEL_PREFIX = {
 	lobby: "lobby__",
 } as const;
 
-/** Channel delivering events addressed to the user across all of their connections. */
 export function userChannel(userId: number): string {
 	return `${CHANNEL_PREFIX.user}${userId}`;
 }
 
-/** Channel delivering events addressed to one SSE connection only. */
 export function connectionChannel(connectionId: string): string {
 	return `${CHANNEL_PREFIX.connection}${connectionId}`;
 }
 
-/** Channel delivering a chat room's events to its viewers. */
 export function chatRoomChannel(roomId: number): string {
 	return `${CHANNEL_PREFIX.chatRoom}${roomId}`;
 }

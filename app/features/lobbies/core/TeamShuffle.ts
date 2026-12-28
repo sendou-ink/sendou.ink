@@ -92,12 +92,10 @@ export interface ShufflePlayer {
 	/** Lobby-local rating, see {@link ratings} */
 	rating: Rating;
 	roles: PlayerRole[];
-	/** How many sets of this lobby the player has sat out */
 	sitOutCount: number;
 	satOutPreviousSet: boolean;
 }
 
-/** Who has been whose teammate in this lobby. */
 export interface TeammateHistory {
 	/** Sets played together on the same team, keyed by {@link pairKey} */
 	setsTogether: Map<string, number>;
@@ -384,7 +382,6 @@ function allSplits(players: ShufflePlayer[]): Split[] {
 	return result;
 }
 
-/** Predicted probability (0-1) of the alpha team beating the bravo team. */
 function winProbability(alpha: Rating[], bravo: Rating[]) {
 	return predictWin([alpha, bravo])[0];
 }

@@ -3,6 +3,7 @@
  * and the event cards mark each type with the same icon.
  */
 
+import { dynamic } from "@solidjs/web";
 import {
 	CircleHelp,
 	Crosshair,
@@ -20,7 +21,7 @@ import {
 	TrendingUp,
 	Trophy,
 	User,
-} from "lucide-react";
+} from "~/components/icons/lucide";
 import { DEATH_EVENT_TYPE } from "../core/detectors/death/index";
 import { JUDD_FLAG_EVENT_TYPE } from "../core/detectors/judd/index";
 import { KILL_EVENT_TYPE } from "../core/detectors/kill/index";
@@ -53,13 +54,7 @@ const EVENT_TYPE_ICONS: Record<string, LucideIcon> = {
 	[X_RANK_POSITION_EVENT_TYPE]: Hash,
 };
 
-export function EventTypeIcon({
-	type,
-	size = 12,
-}: {
-	type: string;
-	size?: number;
-}) {
-	const Icon = EVENT_TYPE_ICONS[type] ?? CircleHelp;
-	return <Icon size={size} aria-hidden />;
+export function EventTypeIcon(props: { type: string; size?: number }) {
+	const Icon = dynamic(() => EVENT_TYPE_ICONS[props.type] ?? CircleHelp);
+	return <Icon size={props.size ?? 12} aria-hidden="true" />;
 }

@@ -27,7 +27,6 @@ export function initial(): Crop {
 	return { zoom: 1, center: { x: 0.5, y: 0.5 }, rotation: 0 };
 }
 
-/** Size of the image once `rotation` is applied. */
 export function orientedSize(imageSize: Size, rotation: Rotation): Size {
 	return rotation % 180 === 0
 		? imageSize

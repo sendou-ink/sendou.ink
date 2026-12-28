@@ -16,7 +16,8 @@
  * `setMontageGraphicCapture`. An optional music file replaces the game
  * sound for the whole video.
  */
-import { useSyncExternalStore } from "react";
+import type { Accessor } from "solid-js";
+import { useExternalStore } from "~/hooks/useExternalStore";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import * as PersistedState from "~/modules/persisted-state/persisted-state";
 import { downloadBlob } from "~/utils/download";
@@ -162,8 +163,8 @@ const thumbnails = new Map<string, Promise<string | null>>();
 let thumbnailQueue: Promise<unknown> = Promise.resolve();
 
 /** The montage; the latest one is restored from the store on first use. */
-export function useMontage(): MontageSnapshot {
-	return useSyncExternalStore(subscribe, getSnapshot, () => EMPTY);
+export function useMontage(): Accessor<MontageSnapshot> {
+	return useExternalStore(subscribe, getSnapshot, () => EMPTY);
 }
 
 /** Candidates not picked yet. */

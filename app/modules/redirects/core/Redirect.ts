@@ -97,7 +97,7 @@ function seasonBracketsSearch(
 		isDivisionBracketIdx
 			? { idx: groupStageBracketIdx + idx, group }
 			: { division: groupStageBracketIdx },
-	).next;
+	);
 }
 
 function withSearch(target: string, search?: string) {

@@ -178,7 +178,6 @@ describe("Follow-up bracket progression", () => {
 		const rrStandings = tournamentPP255.brackets[0].standings;
 		const topCut = tournamentPP255.brackets[1];
 
-		// group winners keep the best seeds
 		const groupWinnerIds = rrStandings
 			.filter((standing) => standing.placement === 1)
 			.map((standing) => standing.team.id);

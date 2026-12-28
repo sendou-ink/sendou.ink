@@ -1,27 +1,25 @@
-import { useDroppable } from "@dnd-kit/core";
-import clsx from "clsx";
-import {
-	ChevronDown,
-	ChevronUp,
-	Hand,
-	MousePointerClick,
-	Search,
-} from "lucide-react";
-import { type RefObject, useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { createMemo, createSignal, For, onSettled } from "solid-js";
 import {
 	SendouChipRadio,
 	SendouChipRadioGroup,
 } from "~/components/elements/ChipRadio";
 import { SendouSelect, SendouSelectItem } from "~/components/elements/Select";
 import { Input } from "~/components/Input";
-import { useIsomorphicLayoutEffect } from "~/hooks/useIsomorphicLayoutEffect";
+import {
+	ChevronDown,
+	ChevronUp,
+	Hand,
+	MousePointerClick,
+	Search,
+} from "~/components/icons/lucide";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { modesShort } from "~/modules/in-game-lists/modes";
 import type { ModeShort, StageId } from "~/modules/in-game-lists/types";
 import { useTierListState } from "../contexts/TierListContext";
 import * as DragIds from "../core/DragIds";
 import * as ItemPoolRules from "../core/ItemPool";
 import type { TierListPlacementMode } from "../hooks/useTierList";
+import { useTierListDnd } from "../tier-list-maker-dnd";
 import type { TierListItem } from "../tier-list-maker-schemas";
 import { FilterChip } from "./FilterChip";
 import { ItemPool } from "./ItemPool";
@@ -62,100 +60,110 @@ const PLACEMENT_MODES = [
 export function PoolPane() {
 	const { t } = useTranslation(["tier-list-maker", "common"]);
 	const {
-		itemType,
-		setItemType,
+		params,
+		setParams,
 		availableItems,
 		placementMode,
 		setPlacementMode,
 		isPlacingFromPool,
 		isReorderingTiers,
 	} = useTierListState();
-	const { setNodeRef, isOver } = useDroppable({ id: DragIds.POOL_ID });
-	const paneRef = useRef<HTMLElement | null>(null);
-	useTopInViewportVariable(paneRef);
-	const [searchText, setSearchText] = useState("");
-	const [isCollapsed, setIsCollapsed] = useState(false);
+	const dnd = useTierListDnd();
+	const [searchText, setSearchText] = createSignal("");
+	const [isCollapsed, setIsCollapsed] = createSignal(false);
 	const itemName = useItemName();
+	let pane!: HTMLElement;
 
-	const isSearching = searchText.trim() !== "";
-	const items = isSearching
-		? availableItems.filter((item) =>
-				ItemPoolRules.matchesSearch({
-					item,
-					name: itemName(item),
-					searchText,
-				}),
-			)
-		: availableItems;
+	onSettled(() => dnd.registerDroppable(DragIds.POOL_ID, pane));
+	onSettled(() => trackTopInViewport(pane));
+
+	const isSearching = () => searchText().trim() !== "";
+	const items = createMemo(() =>
+		isSearching()
+			? availableItems().filter((item) =>
+					ItemPoolRules.matchesSearch({
+						item,
+						name: itemName(item),
+						searchText: searchText(),
+					}),
+				)
+			: availableItems(),
+	);
 
 	return (
 		<section
-			ref={(node) => {
-				setNodeRef(node);
-				paneRef.current = node;
-			}}
-			className={clsx(styles.pane, {
-				[styles.collapsed]: isCollapsed,
-				[styles.outOfTheWay]: isPlacingFromPool || isReorderingTiers,
-			})}
+			ref={pane}
+			class={[
+				styles.pane,
+				{
+					[styles.collapsed]: isCollapsed(),
+					[styles.outOfTheWay]: isPlacingFromPool() || isReorderingTiers(),
+				},
+			]}
 			aria-label={t("tier-list-maker:pool")}
-			data-drag-over={isOver}
+			data-drag-over={String(dnd.overId() === DragIds.POOL_ID)}
 		>
-			<div className={styles.header}>
-				<div className={styles.headerRow}>
+			<div class={styles.header}>
+				<div class={styles.headerRow}>
 					<SendouSelect
-						className={styles.typeSelect}
+						class={styles.typeSelect}
 						aria-label={t("tier-list-maker:itemType")}
-						selectedKey={itemType}
+						selectedKey={params.type}
 						onSelectionChange={(key) =>
-							setItemType(key as TierListItem["type"])
+							setParams((draft) => {
+								draft.type = key as TierListItem["type"];
+							})
 						}
 						items={ITEM_TYPES}
 					>
-						{({ type, translationKey }) => (
-							<SendouSelectItem key={type} id={type}>
-								{t(`tier-list-maker:${translationKey}`)}
+						{(itemTypeOption) => (
+							<SendouSelectItem id={itemTypeOption.type}>
+								{t(`tier-list-maker:${itemTypeOption.translationKey}`)}
 							</SendouSelectItem>
 						)}
 					</SendouSelect>
 					<SendouChipRadioGroup aria-label={t("tier-list-maker:placementMode")}>
-						{PLACEMENT_MODES.map(({ mode, translationKey, Icon }) => (
+						{PLACEMENT_MODES.map((placementModeOption) => (
 							<SendouChipRadio
-								key={mode}
 								name="tier-list-placement-mode"
-								value={mode}
-								checked={placementMode === mode}
+								value={placementModeOption.mode}
+								checked={placementMode() === placementModeOption.mode}
 								onChange={(value) =>
 									setPlacementMode(value as TierListPlacementMode)
 								}
-								title={t(`tier-list-maker:${translationKey}`)}
+								title={t(
+									`tier-list-maker:${placementModeOption.translationKey}`,
+								)}
 							>
-								<Icon className={styles.placementIcon} aria-hidden />
-								<span className={styles.placementText}>
-									{t(`tier-list-maker:${translationKey}`)}
+								<placementModeOption.Icon
+									class={styles.placementIcon}
+									aria-hidden="true"
+								/>
+								<span class={styles.placementText}>
+									{t(`tier-list-maker:${placementModeOption.translationKey}`)}
 								</span>
 							</SendouChipRadio>
 						))}
 					</SendouChipRadioGroup>
 					<button
 						type="button"
-						className={styles.collapseButton}
-						aria-expanded={!isCollapsed}
+						class={styles.collapseButton}
+						aria-expanded={!isCollapsed() ? "true" : "false"}
 						aria-label={t(
-							isCollapsed
+							isCollapsed()
 								? "tier-list-maker:showPool"
 								: "tier-list-maker:hidePool",
 						)}
-						onClick={() => setIsCollapsed(!isCollapsed)}
+						onClick={() => setIsCollapsed(!isCollapsed())}
 					>
-						{isCollapsed ? <ChevronUp /> : <ChevronDown />}
+						{isCollapsed() ? <ChevronUp /> : <ChevronDown />}
 					</button>
 				</div>
-				<div className={styles.collapsible}>
+				<div class={styles.collapsible}>
 					<Input
 						type="search"
-						value={searchText}
-						onChange={(event) => setSearchText(event.target.value)}
+						value={searchText()}
+						onChange={(event) => setSearchText(event.currentTarget.value)}
 						placeholder={t("common:search.placeholder")}
 						aria-label={t("common:search")}
 						icon={<Search />}
@@ -163,10 +171,10 @@ export function PoolPane() {
 					<PoolFilters />
 				</div>
 			</div>
-			<div className={clsx(styles.items, styles.collapsible)}>
+			<div class={[styles.items, styles.collapsible]}>
 				<ItemPool
-					items={items}
-					emptyText={isSearching ? t("common:search.noResults") : undefined}
+					items={items()}
+					emptyText={isSearching() ? t("common:search.noResults") : undefined}
 				/>
 			</div>
 		</section>
@@ -175,57 +183,69 @@ export function PoolPane() {
 
 function PoolFilters() {
 	const { t } = useTranslation(["tier-list-maker", "common", "game-misc"]);
-	const {
-		itemType,
-		hideAltKits,
-		setHideAltKits,
-		hideAltSkins,
-		setHideAltSkins,
-		canAddDuplicates,
-		setCanAddDuplicates,
-		selectedModes,
-		setSelectedModes,
-	} = useTierListState();
+	const { params, setParams } = useTierListState();
 
 	const toggleMode = (mode: ModeShort, isSelected: boolean) =>
-		setSelectedModes(
-			isSelected
-				? [...selectedModes, mode]
-				: selectedModes.filter((selectedMode) => selectedMode !== mode),
-		);
+		setParams((draft) => {
+			draft.modes = isSelected
+				? [...draft.modes, mode]
+				: draft.modes.filter((selectedMode) => selectedMode !== mode);
+		});
 
 	return (
-		<div className={styles.filters}>
-			<FilterChip isSelected={canAddDuplicates} onChange={setCanAddDuplicates}>
+		<div class={styles.filters}>
+			<FilterChip
+				isSelected={params.canAddDuplicates}
+				onChange={(isSelected) =>
+					setParams((draft) => {
+						draft.canAddDuplicates = isSelected;
+					})
+				}
+			>
 				{t("tier-list-maker:allowDuplicates")}
 			</FilterChip>
-			{itemType === "main-weapon" ? (
+			{params.type === "main-weapon" ? (
 				<>
-					<FilterChip isSelected={hideAltKits} onChange={setHideAltKits}>
+					<FilterChip
+						isSelected={params.hideAltKits}
+						onChange={(isSelected) =>
+							setParams((draft) => {
+								draft.hideAltKits = isSelected;
+							})
+						}
+					>
 						{t("tier-list-maker:hideAltKits")}
 					</FilterChip>
-					<FilterChip isSelected={hideAltSkins} onChange={setHideAltSkins}>
+					<FilterChip
+						isSelected={params.hideAltSkins}
+						onChange={(isSelected) =>
+							setParams((draft) => {
+								draft.hideAltSkins = isSelected;
+							})
+						}
+					>
 						{t("tier-list-maker:hideAltSkins")}
 					</FilterChip>
 				</>
 			) : null}
-			{itemType === "stage-mode" ? (
+			{params.type === "stage-mode" ? (
 				// biome-ignore lint/a11y/useSemanticElements: a fieldset would bring its own box into the chip row
 				<div
-					className={styles.modeFilters}
+					class={styles.modeFilters}
 					role="group"
 					aria-label={t("tier-list-maker:modes")}
 				>
-					{modesShort.map((mode) => (
-						<FilterChip
-							key={mode}
-							isSelected={selectedModes.includes(mode)}
-							onChange={(isSelected) => toggleMode(mode, isSelected)}
-							title={t(`game-misc:MODE_LONG_${mode}`)}
-						>
-							{t(`common:modes.short.${mode}`)}
-						</FilterChip>
-					))}
+					<For each={modesShort}>
+						{(mode) => (
+							<FilterChip
+								isSelected={params.modes.includes(mode)}
+								onChange={(isSelected) => toggleMode(mode, isSelected)}
+								title={t(`game-misc:MODE_LONG_${mode}`)}
+							>
+								{t(`common:modes.short.${mode}`)}
+							</FilterChip>
+						)}
+					</For>
 				</div>
 			) : null}
 		</div>
@@ -257,32 +277,27 @@ function useItemName() {
 	};
 }
 
-/** Keeps `--pool-pane-top` at the pane's distance from the top of the viewport, so the side panel can reach down to the bottom ad from wherever it starts before it sticks. */
-function useTopInViewportVariable(paneRef: RefObject<HTMLElement | null>) {
-	useIsomorphicLayoutEffect(() => {
-		const pane = paneRef.current;
-		if (!pane) return;
+/** Keeps `--pool-pane-top` at the pane's distance from the top of the viewport, so the side panel can reach down to the bottom ad from wherever it starts before it sticks. Returns the cleanup. */
+function trackTopInViewport(pane: HTMLElement) {
+	let top: number | null = null;
+	const update = () => {
+		const nextTop = Math.round(pane.getBoundingClientRect().top);
+		if (nextTop === top) return;
 
-		let top: number | null = null;
-		const update = () => {
-			const nextTop = Math.round(pane.getBoundingClientRect().top);
-			if (nextTop === top) return;
+		top = nextTop;
+		pane.style.setProperty("--pool-pane-top", `${top}px`);
+	};
 
-			top = nextTop;
-			pane.style.setProperty("--pool-pane-top", `${top}px`);
-		};
+	update();
+	window.addEventListener("scroll", update, { passive: true });
+	window.addEventListener("resize", update);
+	// an ad loading in above the workspace moves the pane without a scroll
+	const resizeObserver = new ResizeObserver(update);
+	resizeObserver.observe(document.body);
 
-		update();
-		window.addEventListener("scroll", update, { passive: true });
-		window.addEventListener("resize", update);
-		// an ad loading in above the workspace moves the pane without a scroll
-		const resizeObserver = new ResizeObserver(update);
-		resizeObserver.observe(document.body);
-
-		return () => {
-			window.removeEventListener("scroll", update);
-			window.removeEventListener("resize", update);
-			resizeObserver.disconnect();
-		};
-	}, [paneRef]);
+	return () => {
+		window.removeEventListener("scroll", update);
+		window.removeEventListener("resize", update);
+		resizeObserver.disconnect();
+	};
 }

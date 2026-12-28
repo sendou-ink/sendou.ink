@@ -64,7 +64,6 @@ export class SideNav {
 			.getByRole("link", { name: /Manage/ });
 	}
 
-	/** Text shown in place of a section's rows when it has none. */
 	emptyText(text: string) {
 		return this.page.locator("[class*='sideNavEmpty']:visible", {
 			hasText: text,
@@ -125,7 +124,6 @@ export class SideNav {
 	}
 }
 
-/** One friend of the friends list, and the menu opening from it. */
 export class FriendRow {
 	private readonly page: Page;
 	readonly trigger: Locator;

@@ -1,47 +1,48 @@
-import { Lock, LogOut } from "lucide-react";
-import type React from "react";
-import { useTranslation } from "react-i18next";
-import { ActionButton } from "~/components/ActionButton";
+import type { JSX } from "@solidjs/web";
+import { For } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { ExpandableText } from "~/components/ExpandableText";
-import { LinkButton } from "~/components/elements/Button";
+import { LinkButton, SendouButton } from "~/components/elements/Button";
+import { FormWithConfirm } from "~/components/FormWithConfirm";
 import { ModeImage } from "~/components/Image";
+import { Lock, LogOut } from "~/components/icons/lucide";
 import { LocaleTime } from "~/components/LocaleTime";
 import { useUser } from "~/features/auth/core/user";
-import type { SerializeFrom } from "~/utils/remix";
+import { useMutation } from "~/hooks/useMutation";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { lobbyPage } from "~/utils/urls";
-import type { loader } from "../loaders/lobbies.server";
-import { lobbyActionSchema } from "../lobbies-schemas";
+import * as mutations from "../api/lobby-mutations";
+import type { LobbiesData } from "../api/lobby-queries";
 import styles from "./LobbyCard.module.css";
 
-type LobbyListItem = SerializeFrom<typeof loader>["running"][number];
+type LobbyListItem = LobbiesData["running"][number];
 
-export function LobbyCard({ lobby }: { lobby: LobbyListItem }) {
+export function LobbyCard(props: { lobby: LobbyListItem }) {
 	const { t } = useTranslation(["lobbies"]);
 
 	return (
-		<div className={styles.card} data-testid="lobby-card">
-			<div className={styles.header}>
+		<div class={styles.card} data-testid="lobby-card">
+			<div class={styles.header}>
 				<Avatar
 					size="xs"
-					user={{ id: lobby.hostId, avatar: lobby.hostAvatar }}
-					alt={lobby.hostUsername}
+					user={{ id: props.lobby.hostId, avatar: props.lobby.hostAvatar }}
+					alt={props.lobby.hostUsername}
 				/>
-				<h3 className={styles.name}>{lobby.name}</h3>
-				<div className={styles.headerRight}>
-					{lobby.isPrivate ? (
+				<h3 class={styles.name}>{props.lobby.name}</h3>
+				<div class={styles.headerRight}>
+					{props.lobby.isPrivate ? (
 						<Lock size={16} aria-label="Limited visibility" />
 					) : null}
-					<span className={styles.label} data-label={lobby.label}>
-						{t(`lobbies:label.${lobby.label}`)}
+					<span class={styles.label} data-label={props.lobby.label}>
+						{t(`lobbies:label.${props.lobby.label}`)}
 					</span>
 				</div>
 			</div>
-			<div className={styles.infoRow}>
+			<div class={styles.infoRow}>
 				<LobbyInfoItem label={t("lobbies:card.start")}>
 					<LocaleTime
 						inline
-						date={lobby.startsAt}
+						date={props.lobby.startsAt}
 						options={{
 							weekday: "short",
 							month: "short",
@@ -52,140 +53,137 @@ export function LobbyCard({ lobby }: { lobby: LobbyListItem }) {
 					/>
 				</LobbyInfoItem>
 				<LobbyInfoItem label={t("lobbies:details.modes")}>
-					{lobby.modes.map((mode) => (
-						<ModeImage key={mode} mode={mode} size={18} />
-					))}
+					<For each={props.lobby.modes}>
+						{(mode) => <ModeImage mode={mode} size={18} />}
+					</For>
 				</LobbyInfoItem>
-				{lobby.mapPool ? (
+				{props.lobby.mapPool ? (
 					<LobbyInfoItem label={t("lobbies:details.mapPool")}>
-						{lobby.mapsTournamentName ??
+						{props.lobby.mapsTournamentName ??
 							t("lobbies:details.mapPoolCount", {
-								count: lobby.mapPool.length,
+								count: props.lobby.mapPool.length,
 							})}
 					</LobbyInfoItem>
 				) : null}
-				{lobby.endedAt === null ? (
+				{props.lobby.endedAt === null ? (
 					<LobbyInfoItem label={t("lobbies:card.players")}>
-						{lobby.playerCount}/{lobby.roomSize}
+						{props.lobby.playerCount}/{props.lobby.roomSize}
 					</LobbyInfoItem>
 				) : null}
 				<LobbyInfoItem label={t("lobbies:card.host")}>
-					<span className="truncate">{lobby.hostUsername}</span>
+					<span class="truncate">{props.lobby.hostUsername}</span>
 				</LobbyInfoItem>
-				{lobby.weaponRandomizer !== "OFF" ? (
+				{props.lobby.weaponRandomizer !== "OFF" ? (
 					<LobbyInfoItem label={t("lobbies:details.weaponRandomizer")}>
 						<span data-testid="lobby-weapon-randomizer">
-							{t(`lobbies:weaponRandomizer.${lobby.weaponRandomizer}`)}
+							{t(`lobbies:weaponRandomizer.${props.lobby.weaponRandomizer}`)}
 						</span>
 					</LobbyInfoItem>
 				) : null}
-				{lobby.isApplicationRequired ? (
+				{props.lobby.isApplicationRequired ? (
 					<LobbyInfoItem label={t("lobbies:details.joining")}>
 						<span data-testid="lobby-application-required">
 							{t("lobbies:details.joining.application")}
 						</span>
 					</LobbyInfoItem>
 				) : null}
-				{lobby.viewerStatus && lobby.endedAt === null ? (
+				{props.lobby.viewerStatus && props.lobby.endedAt === null ? (
 					<LobbyInfoItem label={t("lobbies:card.status")}>
-						<span className={styles.viewerStatus}>
-							{t(`lobbies:viewerStatus.${lobby.viewerStatus}`)}
+						<span class={styles.viewerStatus}>
+							{t(`lobbies:viewerStatus.${props.lobby.viewerStatus}`)}
 						</span>
 					</LobbyInfoItem>
-				) : lobby.hasViewerApplied && lobby.endedAt === null ? (
+				) : props.lobby.hasViewerApplied && props.lobby.endedAt === null ? (
 					<LobbyInfoItem label={t("lobbies:card.status")}>
-						<span className={styles.viewerStatus}>
+						<span class={styles.viewerStatus}>
 							{t("lobbies:viewerStatus.APPLIED")}
 						</span>
 					</LobbyInfoItem>
 				) : null}
 			</div>
-			{lobby.description ? (
+			{props.lobby.description ? (
 				<ExpandableText
-					text={lobby.description}
-					className={styles.description}
+					text={props.lobby.description}
+					class={styles.description}
 				/>
 			) : null}
-			<div className={styles.footer}>
-				<LobbyCardActions lobby={lobby} />
+			<div class={styles.footer}>
+				<LobbyCardActions lobby={props.lobby} />
 			</div>
 		</div>
 	);
 }
 
-function LobbyInfoItem({
-	label,
-	children,
-}: {
-	label: string;
-	children: React.ReactNode;
-}) {
+function LobbyInfoItem(props: { label: string; children: JSX.Element }) {
 	return (
-		<div className={styles.infoItem}>
-			<div className={styles.infoLabel}>{label}</div>
-			<div className={styles.infoValue}>{children}</div>
+		<div class={styles.infoItem}>
+			<div class={styles.infoLabel}>{props.label}</div>
+			<div class={styles.infoValue}>{props.children}</div>
 		</div>
 	);
 }
 
-function LobbyCardActions({ lobby }: { lobby: LobbyListItem }) {
+function LobbyCardActions(props: { lobby: LobbyListItem }) {
 	const { t } = useTranslation(["lobbies", "common"]);
 	const user = useUser();
+	const signUp = useMutation(mutations.signUp);
+	const leave = useMutation(mutations.leave);
+	// the list shows only lobbies the viewer sees without their link
+	const lobbyRef = () => ({ lobbyId: props.lobby.id, shareKey: null });
 
-	const isOpen = lobby.endedAt === null;
-	const canJoin =
-		isOpen &&
-		Boolean(user?.friendCode) &&
-		!lobby.viewerStatus &&
-		!lobby.hasViewerApplied &&
-		!lobby.isViewerBarred;
+	const isOpen = () => props.lobby.endedAt === null;
+	const canJoin = () =>
+		isOpen() &&
+		Boolean(user()?.friendCode) &&
+		!props.lobby.viewerStatus &&
+		!props.lobby.hasViewerApplied &&
+		!props.lobby.isViewerBarred;
 	// in the room leaving might forfeit a set, done from the lobby page instead
-	const canLeave =
-		isOpen &&
-		lobby.viewerStatus !== null &&
-		lobby.viewerStatus !== "IN_ROOM" &&
-		lobby.viewerStatus !== "SPECTATING";
+	const canLeave = () =>
+		isOpen() &&
+		props.lobby.viewerStatus !== null &&
+		props.lobby.viewerStatus !== "IN_ROOM" &&
+		props.lobby.viewerStatus !== "SPECTATING";
 
 	return (
 		<>
 			<LinkButton
-				to={lobbyPage(lobby.id)}
+				to={lobbyPage(props.lobby.id)}
 				size="small"
-				variant={canJoin ? "outlined" : undefined}
+				variant={canJoin() ? "outlined" : undefined}
 				testId="lobby-view-button"
 			>
 				{t("common:actions.view")}
 			</LinkButton>
-			{canJoin ? (
-				<ActionButton
-					schema={lobbyActionSchema}
-					action="SIGN_UP"
-					formAction={lobbyPage(lobby.id)}
+			{canJoin() ? (
+				<SendouButton
 					size="small"
+					isPending={signUp.pending()}
+					onClick={() => signUp(lobbyRef())}
 					testId="lobby-join-button"
 				>
-					{lobby.isApplicationRequired
+					{props.lobby.isApplicationRequired
 						? t("common:actions.apply")
 						: t("common:actions.join")}
-				</ActionButton>
+				</SendouButton>
 			) : null}
-			{canLeave ? (
-				<ActionButton
-					schema={lobbyActionSchema}
-					action="LEAVE"
-					formAction={lobbyPage(lobby.id)}
-					size="small"
-					variant="outlined-destructive"
-					icon={<LogOut />}
-					testId="lobby-leave-button"
-					confirm={{
-						dialogHeading: t("lobbies:leave.heading"),
-						submitButtonText: t("lobbies:actions.leave"),
-						submitButtonVariant: "destructive",
-					}}
+			{canLeave() ? (
+				<FormWithConfirm
+					dialogHeading={t("lobbies:leave.heading")}
+					submitButtonText={t("lobbies:actions.leave")}
+					submitButtonVariant="destructive"
+					onConfirm={() => void leave(lobbyRef())}
 				>
-					{t("lobbies:actions.leave")}
-				</ActionButton>
+					<SendouButton
+						size="small"
+						variant="outlined-destructive"
+						icon={<LogOut />}
+						isPending={leave.pending()}
+						testId="lobby-leave-button"
+					>
+						{t("lobbies:actions.leave")}
+					</SendouButton>
+				</FormWithConfirm>
 			) : null}
 		</>
 	);

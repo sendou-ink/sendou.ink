@@ -1,10 +1,15 @@
-export function DiscordIcon({ className }: { className?: string }) {
+import clsx from "clsx";
+import { useIconClass } from "./Icon";
+
+export function DiscordIcon(props: { class?: string }) {
+	const iconClass = useIconClass();
+
 	return (
 		<svg
-			className={className}
+			class={clsx(props.class, iconClass()) || undefined}
 			stroke="currentColor"
 			fill="currentColor"
-			strokeWidth="0"
+			stroke-width="0"
 			viewBox="0 0 640 512"
 			xmlns="http://www.w3.org/2000/svg"
 		>

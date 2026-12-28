@@ -1,7 +1,7 @@
 import { MapPool } from "~/features/map-list-generator/core/map-pool";
 import { requireVisibleTournament } from "~/features/tournament-bracket/core/Tournament.server";
 import type { ModeWithStage } from "~/modules/in-game-lists/types";
-import { errorToastIfFalsy } from "~/utils/remix.server";
+import { errorToastIfFalsy } from "~/utils/toasts.server";
 import type { LobbyMaps } from "./lobbies-constants";
 import { modesOfMaps } from "./lobbies-utils";
 

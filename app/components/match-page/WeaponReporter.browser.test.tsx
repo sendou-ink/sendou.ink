@@ -1,15 +1,10 @@
-import * as React from "react";
-import { createMemoryRouter, RouterProvider } from "react-router";
+import { createSignal } from "solid-js";
 import { describe, expect, test, vi } from "vitest";
 import { page } from "vitest/browser";
-import { render } from "vitest-browser-react";
 import { stagesObj } from "~/modules/in-game-lists/stage-ids";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
+import { render } from "~/utils/test-render";
 import { WeaponReporter, type WeaponReporterMap } from "./WeaponReporter";
-
-vi.mock("~/features/auth/core/user", () => ({
-	useUser: () => undefined,
-}));
 
 const SPLATTERSHOT = 40 as MainWeaponId;
 const SPLAT_ROLLER = 1010 as MainWeaponId;
@@ -23,14 +18,14 @@ function renderReporter({ weaponPoolIds }: { weaponPoolIds?: MainWeaponId[] }) {
 	const onSubmit = vi.fn<(weaponSplId: MainWeaponId) => void>();
 
 	function Harness() {
-		const [pastReported, setPastReported] = React.useState<MainWeaponId[]>([]);
+		const [pastReported, setPastReported] = createSignal<MainWeaponId[]>([]);
 
 		return (
-			<div style={{ width: 600 }}>
+			<div style={{ width: "600px" }}>
 				<WeaponReporter
 					maps={MAPS}
-					pastReported={pastReported}
-					nextMapIndex={pastReported.length}
+					pastReported={pastReported()}
+					nextMapIndex={pastReported().length}
 					weaponPoolIds={weaponPoolIds}
 					onSubmit={(weaponSplId) => {
 						onSubmit(weaponSplId);
@@ -43,11 +38,7 @@ function renderReporter({ weaponPoolIds }: { weaponPoolIds?: MainWeaponId[] }) {
 		);
 	}
 
-	const router = createMemoryRouter([{ path: "*", element: <Harness /> }], {
-		initialEntries: ["/"],
-	});
-
-	return { onSubmit, rendered: render(<RouterProvider router={router} />) };
+	return { onSubmit, rendered: render(() => <Harness />) };
 }
 
 const poolWeaponButton = (name: string) =>

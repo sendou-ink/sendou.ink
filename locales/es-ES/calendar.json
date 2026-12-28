@@ -8,7 +8,6 @@
 	"participatedPlayerCount": "{{count}} jugadores participaron",
 	"members": "Miembros",
 	"results": "Resultados",
-	"createMapList": "Crear lista de mapas",
 	"count.teams_one": "{{count}} equipo",
 	"count.teams_many": "{{count}} equipos",
 	"count.teams_other": "{{count}} equipos",

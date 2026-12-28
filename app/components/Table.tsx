@@ -1,19 +1,11 @@
-import clsx from "clsx";
+import type { JSX } from "@solidjs/web";
 import styles from "./Table.module.css";
 
-export function Table({
-	children,
-	noRowHover,
-}: {
-	children: React.ReactNode;
-	noRowHover?: boolean;
-}) {
+export function Table(props: { children: JSX.Element; noRowHover?: boolean }) {
 	return (
-		<div className={styles.container}>
-			<table
-				className={clsx(styles.table, { [styles.noRowHover]: noRowHover })}
-			>
-				{children}
+		<div class={styles.container}>
+			<table class={[styles.table, { [styles.noRowHover]: props.noRowHover }]}>
+				{props.children}
 			</table>
 		</div>
 	);

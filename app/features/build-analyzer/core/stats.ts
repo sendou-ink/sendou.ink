@@ -729,7 +729,6 @@ function specialWeaponDamages(
 		}
 	}
 
-	// Artifically combined damages
 	if (args.mainWeaponParams.specialWeaponId === ZIPCASTER_ID) {
 		result.unshift({
 			id: nanoid(),
@@ -836,7 +835,6 @@ function subWeaponDefenseDamages(
 						});
 					}
 
-					// Flatten many values into one
 					if (id === FIZZY_BOMB_ID || id === CURLING_BOMB_ID) {
 						const allArrayValues = arrayValues.sort(
 							(a, b) => a.baseValue - b.baseValue,

@@ -1,3 +1,4 @@
+import type { StartRequestEvent } from "@solidjs/vite-plugin";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { userAsyncLocalStorage } from "~/features/auth/core/user-context.server";
@@ -116,13 +117,7 @@ async function runMiddleware({
 		? await UserRepository.findLeanById(viewerId())
 		: undefined;
 
-	return userAsyncLocalStorage.run({ user }, async () => {
-		const response = await pageViewMiddleware(
-			{ request, pattern: PATTERN } as Parameters<typeof pageViewMiddleware>[0],
-			next,
-		);
-		if (!response) throw new Error("Middleware returned no response");
-
-		return response;
-	});
+	return userAsyncLocalStorage.run({ user }, async () =>
+		pageViewMiddleware({ request } as StartRequestEvent, next),
+	);
 }

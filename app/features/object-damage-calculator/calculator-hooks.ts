@@ -1,3 +1,4 @@
+import { type Accessor, createMemo } from "solid-js";
 import { exampleMainWeaponIdWithSpecialWeaponId } from "~/modules/in-game-lists/weapon-ids";
 import { useSearchParamsTyped } from "~/modules/search-params/hooks";
 import { assertType } from "~/utils/types";
@@ -16,32 +17,41 @@ import {
 	resolveCombinedDamage,
 } from "./core/objectDamage";
 
-export function useObjectDamage(anyWeapon: AnyWeapon) {
+/**
+ * Damage of `anyWeapon` to every object, following the calculator's search params.
+ * Every returned field except `handleChange` is an accessor.
+ */
+export function useObjectDamage(anyWeapon: Accessor<AnyWeapon>) {
 	const [params, setParams] = useSearchParamsTyped(calculatorSearchParams);
 
-	const abilityPoints = params.ap;
-	const isMultiShot = params.multi;
-	const analyzed = buildStats({
-		weaponSplId:
-			anyWeapon.type === "MAIN"
-				? anyWeapon.id
-				: anyWeapon.type === "SPECIAL"
-					? exampleMainWeaponIdWithSpecialWeaponId(anyWeapon.id)
-					: 0,
-		hasTacticooler: false,
+	const abilityPoints = () => params().ap;
+	const isMultiShot = () => params().multi;
+	const analyzed = createMemo(() => {
+		const weapon = anyWeapon();
+		return buildStats({
+			weaponSplId:
+				weapon.type === "MAIN"
+					? weapon.id
+					: weapon.type === "SPECIAL"
+						? exampleMainWeaponIdWithSpecialWeaponId(weapon.id)
+						: 0,
+			hasTacticooler: false,
+		});
 	});
 
-	const combinedDamage = resolveCombinedDamage(anyWeapon);
-	const damageType = validatedDamageType({
-		dmg: params.dmg,
-		analyzed,
-		anyWeapon,
-	});
+	const combinedDamage = createMemo(() => resolveCombinedDamage(anyWeapon()));
+	const damageType = createMemo(() =>
+		validatedDamageType({
+			dmg: params().dmg,
+			analyzed: analyzed(),
+			anyWeapon: anyWeapon(),
+		}),
+	);
 
 	const handleChange = ({
-		newAbilityPoints = abilityPoints,
-		newDamageType = damageType,
-		newIsMultiShot = isMultiShot,
+		newAbilityPoints = abilityPoints(),
+		newDamageType = damageType(),
+		newIsMultiShot = isMultiShot(),
 	}: {
 		newAbilityPoints?: number;
 		newDamageType?: CalculatorDamageType;
@@ -55,31 +65,39 @@ export function useObjectDamage(anyWeapon: AnyWeapon) {
 	};
 
 	return {
-		weapon: anyWeapon,
 		isMultiShot,
-		multiShotCount: analyzed.stats.damages.find(
-			(d) =>
-				d.type ===
-				(damageType === COMBINED_DAMAGE_TYPE
-					? combinedDamage?.direct
-					: damageType),
-		)?.multiShots,
+		multiShotCount: () =>
+			analyzed().stats.damages.find(
+				(d) =>
+					d.type ===
+					(damageType() === COMBINED_DAMAGE_TYPE
+						? combinedDamage()?.direct
+						: damageType()),
+			)?.multiShots,
 		handleChange,
-		damagesToReceivers: damageType
-			? calculateDamage({
-					abilityPoints: new Map([
-						["BRU", abilityPoints],
-						["SPU", abilityPoints],
-					]),
-					analyzed,
-					anyWeapon,
-					damageType,
-					isMultiShot,
-				})
-			: null,
-		abilityPoints: String(abilityPoints),
+		damagesToReceivers: createMemo(() => {
+			const type = damageType();
+			return type
+				? calculateDamage({
+						abilityPoints: new Map([
+							["BRU", abilityPoints()],
+							["SPU", abilityPoints()],
+						]),
+						analyzed: analyzed(),
+						anyWeapon: anyWeapon(),
+						damageType: type,
+						isMultiShot: isMultiShot(),
+					})
+				: null;
+		}),
+		abilityPoints: () => String(abilityPoints()),
 		damageType,
-		allDamageTypes: resolveAllUniqueDamageTypes({ analyzed, anyWeapon }),
+		allDamageTypes: createMemo(() =>
+			resolveAllUniqueDamageTypes({
+				analyzed: analyzed(),
+				anyWeapon: anyWeapon(),
+			}),
+		),
 		combinedDamage,
 	};
 }

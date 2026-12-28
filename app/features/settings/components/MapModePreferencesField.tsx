@@ -1,12 +1,10 @@
-import clsx from "clsx";
-import { Check, ChevronRight } from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
+import { createSignal, For, Show } from "solid-js";
 import {
 	SendouChipRadio,
 	SendouChipRadioGroup,
 } from "~/components/elements/ChipRadio";
 import { ModeImage } from "~/components/Image";
+import { Check, ChevronRight } from "~/components/icons/lucide";
 import type { Preference, UserMapModePreferences } from "~/db/tables-json";
 import {
 	BANNED_MAPS,
@@ -14,6 +12,7 @@ import {
 } from "~/features/match-profile/banned-maps";
 import * as MapWinRates from "~/features/match-profile/core/MapWinRates";
 import { AMOUNT_OF_MAPS_IN_POOL_PER_MODE } from "~/features/match-profile/match-profile-constants";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { modesShort } from "~/modules/in-game-lists/modes";
 import type { ModeShort, StageId } from "~/modules/in-game-lists/types";
 import { stageImageUrl } from "~/utils/urls";
@@ -30,17 +29,13 @@ const SORT_ORDERS: MapWinRates.SortOrder[] = ["DEFAULT", "BEST", "WORST"];
 type PreferenceOption = (typeof PREFERENCE_OPTIONS)[number];
 
 /** Mode preferences and the map pool of each mode. With `mapResults` the win rate of every mode and map is shown alongside. */
-export function MapModePreferencesField({
-	value,
-	onChange,
-	mapResults,
-}: {
+export function MapModePreferencesField(props: {
 	value: UserMapModePreferences;
 	onChange: (value: UserMapModePreferences) => void;
 	mapResults?: MapWinRates.MapResult[];
 }) {
 	const { t } = useTranslation(["common", "settings"]);
-	const [selectedMode, setSelectedMode] = React.useState<ModeShort>(
+	const [selectedMode, setSelectedMode] = createSignal<ModeShort>(
 		modesShort[0],
 	);
 
@@ -48,114 +43,110 @@ export function MapModePreferencesField({
 		mode: ModeShort,
 		preference: PreferenceOption,
 	) => {
-		const newModePreferences = value.modes.filter((mp) => mp.mode !== mode);
+		const newModePreferences = props.value.modes.filter(
+			(mp) => mp.mode !== mode,
+		);
 		if (preference !== "NEUTRAL") {
 			newModePreferences.push({ mode, preference });
 		}
-		onChange({ modes: newModePreferences, pool: value.pool });
+		props.onChange({ modes: newModePreferences, pool: props.value.pool });
 	};
 
 	const handlePoolChange = (mode: ModeShort, stages: StageId[]) => {
-		const filtered = value.pool.filter((p) => p.mode !== mode);
+		const filtered = props.value.pool.filter((p) => p.mode !== mode);
 		filtered.push({ mode, stages });
-		onChange({ ...value, pool: filtered });
+		props.onChange({ ...props.value, pool: filtered });
 	};
 
 	const modePreference = (mode: ModeShort): Preference | undefined =>
-		value.modes.find((mp) => mp.mode === mode)?.preference;
+		props.value.modes.find((mp) => mp.mode === mode)?.preference;
 	const poolOf = (mode: ModeShort) =>
-		value.pool.find((p) => p.mode === mode)?.stages ?? [];
+		props.value.pool.find((p) => p.mode === mode)?.stages ?? [];
 
-	const pickableModes = modesShort.filter(
-		(mode) => modePreference(mode) !== "AVOID",
-	);
-	const activeMode = pickableModes.includes(selectedMode)
-		? selectedMode
-		: pickableModes[0];
+	const pickableModes = () =>
+		modesShort.filter((mode) => modePreference(mode) !== "AVOID");
+	const activeMode = () =>
+		pickableModes().includes(selectedMode())
+			? selectedMode()
+			: pickableModes()[0];
 
 	return (
-		<div className="stack md">
-			{mapResults ? (
-				<p className="text-xs text-lighter">
+		<div class="stack md">
+			{props.mapResults ? (
+				<p class="text-xs text-lighter">
 					{t("settings:matchProfile.maps.winRatesExplanation")}
 				</p>
 			) : null}
-			<section className={styles.section}>
-				<h3 className={styles.heading}>
-					{t("settings:matchProfile.maps.modes")}
-				</h3>
+			<section class={styles.section}>
+				<h3 class={styles.heading}>{t("settings:matchProfile.maps.modes")}</h3>
 				{modesShort.map((mode) => (
 					<ModePreferenceRow
-						key={mode}
 						mode={mode}
 						preference={modePreference(mode) ?? "NEUTRAL"}
 						onPreferenceChange={(preference) =>
 							handleModePreferenceChange(mode, preference)
 						}
-						mapResults={mapResults}
+						mapResults={props.mapResults}
 					/>
 				))}
 			</section>
-			{activeMode ? (
-				<MapPoolSection
-					mode={activeMode}
-					modeTabs={pickableModes}
-					onModeChange={setSelectedMode}
-					poolOf={poolOf}
-					onPoolChange={(stages) => handlePoolChange(activeMode, stages)}
-					mapResults={mapResults}
-				/>
-			) : null}
+			<Show when={activeMode()}>
+				{(mode) => (
+					<MapPoolSection
+						mode={mode()}
+						modeTabs={pickableModes()}
+						onModeChange={setSelectedMode}
+						poolOf={poolOf}
+						onPoolChange={(stages) => handlePoolChange(mode(), stages)}
+						mapResults={props.mapResults}
+					/>
+				)}
+			</Show>
 		</div>
 	);
 }
 
-function ModePreferenceRow({
-	mode,
-	preference,
-	onPreferenceChange,
-	mapResults,
-}: {
+function ModePreferenceRow(props: {
 	mode: ModeShort;
 	preference: PreferenceOption;
 	onPreferenceChange: (preference: PreferenceOption) => void;
 	mapResults?: MapWinRates.MapResult[];
 }) {
 	const { t } = useTranslation(["settings", "game-misc"]);
-	const modeRecord = mapResults
-		? MapWinRates.record(mapResults, { mode })
-		: null;
+	const modeRecord = () =>
+		props.mapResults
+			? MapWinRates.record(props.mapResults, { mode: props.mode })
+			: null;
 
 	return (
 		<div
-			className={clsx(styles.modeRow, {
-				[styles.modeRowWithoutStats]: !modeRecord,
-			})}
-			data-testid={`mode-preference-row-${mode}`}
+			class={[styles.modeRow, { [styles.modeRowWithoutStats]: !modeRecord() }]}
+			data-testid={`mode-preference-row-${props.mode}`}
 		>
-			<ModeImage mode={mode} size={32} />
-			<div className={styles.modeName}>
-				<span>{t(`game-misc:MODE_LONG_${mode}`)}</span>
-				{modeRecord ? (
-					<span className={styles.record}>
-						{modeRecord.wins}–{modeRecord.losses}
-					</span>
-				) : null}
+			<ModeImage mode={props.mode} size={32} />
+			<div class={styles.modeName}>
+				<span>{t(`game-misc:MODE_LONG_${props.mode}`)}</span>
+				<Show when={modeRecord()}>
+					{(record) => (
+						<span class={styles.record}>
+							{record().wins}–{record().losses}
+						</span>
+					)}
+				</Show>
 			</div>
-			{modeRecord ? (
-				<WinRate winLoss={modeRecord} className={styles.modeWinRate} />
-			) : null}
+			<Show when={modeRecord()}>
+				{(record) => <WinRate winLoss={record()} class={styles.modeWinRate} />}
+			</Show>
 			<SendouChipRadioGroup
-				aria-label={`Select preference towards ${mode}`}
-				className={styles.preferenceChips}
+				aria-label={`Select preference towards ${props.mode}`}
+				class={styles.preferenceChips}
 			>
 				{PREFERENCE_OPTIONS.map((option) => (
 					<SendouChipRadio
-						key={option}
-						name={`mode-preference-${mode}`}
+						name={`mode-preference-${props.mode}`}
 						value={option}
-						checked={preference === option}
-						onChange={() => onPreferenceChange(option)}
+						checked={props.preference === option}
+						onChange={() => props.onPreferenceChange(option)}
 					>
 						{t(PREFERENCE_LABEL_KEYS[option])}
 					</SendouChipRadio>
@@ -165,14 +156,7 @@ function ModePreferenceRow({
 	);
 }
 
-function MapPoolSection({
-	mode,
-	modeTabs,
-	onModeChange,
-	poolOf,
-	onPoolChange,
-	mapResults,
-}: {
+function MapPoolSection(props: {
 	mode: ModeShort;
 	modeTabs: ModeShort[];
 	onModeChange: (mode: ModeShort) => void;
@@ -182,42 +166,43 @@ function MapPoolSection({
 }) {
 	const { t } = useTranslation(["common", "settings", "game-misc"]);
 	const [sortOrder, setSortOrder] =
-		React.useState<MapWinRates.SortOrder>("DEFAULT");
-	const [wigglingStageId, setWigglingStageId] = React.useState<StageId | null>(
+		createSignal<MapWinRates.SortOrder>("DEFAULT");
+	const [wigglingStageId, setWigglingStageId] = createSignal<StageId | null>(
 		null,
 	);
 
-	const pool = poolOf(mode);
-	const poolIsFull = pool.length >= AMOUNT_OF_MAPS_IN_POOL_PER_MODE;
-	const allowedStages = SENDOUQ_MAP_POOL.parsed[mode];
-	const sortedStages = MapWinRates.sortStages({
-		stageIds: allowedStages,
-		results: mapResults ?? [],
-		mode,
-		order: mapResults ? sortOrder : "DEFAULT",
-	});
+	const pool = () => props.poolOf(props.mode);
+	const poolIsFull = () => pool().length >= AMOUNT_OF_MAPS_IN_POOL_PER_MODE;
+	const sortedStages = () =>
+		MapWinRates.sortStages({
+			stageIds: SENDOUQ_MAP_POOL.parsed[props.mode],
+			results: props.mapResults ?? [],
+			mode: props.mode,
+			order: props.mapResults ? sortOrder() : "DEFAULT",
+		});
+	const bannedMaps = () => BANNED_MAPS[props.mode];
 
 	const handleStageClick = (stageId: StageId) => {
-		if (pool.includes(stageId)) {
-			onPoolChange(pool.filter((s) => s !== stageId));
+		if (pool().includes(stageId)) {
+			props.onPoolChange(pool().filter((s) => s !== stageId));
 			return;
 		}
 
-		if (poolIsFull) {
+		if (poolIsFull()) {
 			setWigglingStageId(stageId);
 			return;
 		}
 
-		onPoolChange([...pool, stageId].sort((a, b) => a - b));
+		props.onPoolChange([...pool(), stageId].sort((a, b) => a - b));
 	};
 
 	return (
-		<section className={styles.section}>
-			<div className={styles.poolHeader}>
-				<h3 className={styles.heading}>{t("common:maps.mapPool")}</h3>
-				{mapResults ? (
-					<div className={styles.sort}>
-						<span className="text-xs text-lighter" aria-hidden>
+		<section class={styles.section}>
+			<div class={styles.poolHeader}>
+				<h3 class={styles.heading}>{t("common:maps.mapPool")}</h3>
+				{props.mapResults ? (
+					<div class={styles.sort}>
+						<span class="text-xs text-lighter" aria-hidden="true">
 							{t("settings:matchProfile.maps.sort")}
 						</span>
 						<SendouChipRadioGroup
@@ -225,10 +210,9 @@ function MapPoolSection({
 						>
 							{SORT_ORDERS.map((order) => (
 								<SendouChipRadio
-									key={order}
 									name="map-pool-sort"
 									value={order}
-									checked={sortOrder === order}
+									checked={sortOrder() === order}
 									onChange={() => setSortOrder(order)}
 								>
 									{t(`settings:matchProfile.maps.sortOrder.${order}`)}
@@ -239,102 +223,102 @@ function MapPoolSection({
 				) : null}
 			</div>
 
-			<div className={styles.modeTabs}>
-				{modeTabs.map((tabMode) => {
-					const active = tabMode === mode;
-
-					return (
+			<div class={styles.modeTabs}>
+				<For each={props.modeTabs}>
+					{(tabMode) => (
 						<button
-							key={tabMode}
 							type="button"
-							className={clsx(styles.modeTab, {
-								[styles.modeTabActive]: active,
-							})}
-							onClick={() => onModeChange(tabMode)}
-							aria-pressed={active}
+							class={[
+								styles.modeTab,
+								{ [styles.modeTabActive]: tabMode === props.mode },
+							]}
+							onClick={() => props.onModeChange(tabMode)}
+							aria-pressed={tabMode === props.mode ? "true" : "false"}
 							data-testid={`map-pool-mode-tab-${tabMode}`}
 						>
 							<ModeImage mode={tabMode} size={24} />
-							<span className={styles.modeTabCount}>
-								{poolOf(tabMode).length}/{AMOUNT_OF_MAPS_IN_POOL_PER_MODE}
+							<span class={styles.modeTabCount}>
+								{props.poolOf(tabMode).length}/{AMOUNT_OF_MAPS_IN_POOL_PER_MODE}
 							</span>
 						</button>
-					);
-				})}
+					)}
+				</For>
 			</div>
 
-			<div className={styles.slots}>
-				<div className={styles.slotList}>
+			<div class={styles.slots}>
+				<div class={styles.slotList}>
 					{Array.from(
 						{ length: AMOUNT_OF_MAPS_IN_POOL_PER_MODE },
 						(_, index) => {
-							const stageId = pool.at(index);
-
-							if (stageId === undefined) {
-								return (
-									<span key={index} className={styles.emptySlot}>
-										{index + 1}
-									</span>
-								);
-							}
+							const stageId = () => pool().at(index);
 
 							return (
-								<button
-									key={index}
-									type="button"
-									className={styles.filledSlot}
-									onClick={() => handleStageClick(stageId)}
-									aria-label={`Remove ${t(`game-misc:STAGE_${stageId}`)}`}
-								>
-									<img src={`${stageImageUrl(stageId)}.avif`} alt="" />
-								</button>
+								<>
+									{stageId() === undefined ? (
+										<span class={styles.emptySlot}>{index + 1}</span>
+									) : (
+										<button
+											type="button"
+											class={styles.filledSlot}
+											onClick={() => handleStageClick(stageId()!)}
+											aria-label={`Remove ${t(`game-misc:STAGE_${stageId()!}`)}`}
+										>
+											<img src={`${stageImageUrl(stageId()!)}.avif`} alt="" />
+										</button>
+									)}
+								</>
 							);
 						},
 					)}
 				</div>
-				<span className="text-xs text-lighter">
-					{poolIsFull
+				<span class="text-xs text-lighter">
+					{poolIsFull()
 						? t("settings:matchProfile.maps.poolFull")
 						: t("settings:matchProfile.maps.pickUpTo", {
-								count: AMOUNT_OF_MAPS_IN_POOL_PER_MODE - pool.length,
+								count: AMOUNT_OF_MAPS_IN_POOL_PER_MODE - pool().length,
 							})}
 				</span>
 			</div>
 
-			<div className={styles.mapGrid}>
-				{sortedStages.map((stageId, index) => (
-					<MapCard
-						key={stageId}
-						mode={mode}
-						stageId={stageId}
-						rank={mapResults && sortOrder !== "DEFAULT" ? index + 1 : undefined}
-						picked={pool.includes(stageId)}
-						locked={poolIsFull && !pool.includes(stageId)}
-						wiggle={wigglingStageId === stageId}
-						onWiggleEnd={() => setWigglingStageId(null)}
-						onClick={() => handleStageClick(stageId)}
-						mapResults={mapResults}
-					/>
-				))}
+			<div class={styles.mapGrid}>
+				<For each={sortedStages()}>
+					{(stageId, index) => (
+						<MapCard
+							mode={props.mode}
+							stageId={stageId}
+							rank={
+								props.mapResults && sortOrder() !== "DEFAULT"
+									? index() + 1
+									: undefined
+							}
+							picked={pool().includes(stageId)}
+							locked={poolIsFull() && !pool().includes(stageId)}
+							wiggle={wigglingStageId() === stageId}
+							onWiggleEnd={() => setWigglingStageId(null)}
+							onClick={() => handleStageClick(stageId)}
+							mapResults={props.mapResults}
+						/>
+					)}
+				</For>
 			</div>
 
-			{BANNED_MAPS[mode].length > 0 ? (
-				<details className={styles.banned}>
+			{bannedMaps().length > 0 ? (
+				<details class={styles.banned}>
 					<summary>
-						<ChevronRight className={styles.bannedChevron} />
+						<ChevronRight class={styles.bannedChevron} />
 						{t("settings:matchProfile.maps.bannedCount", {
-							count: BANNED_MAPS[mode].length,
+							count: bannedMaps().length,
 						})}
 					</summary>
-					<div className={styles.bannedList}>
-						{BANNED_MAPS[mode]
-							.toSorted((a, b) => a - b)
-							.map((stageId) => (
-								<span key={stageId} className={styles.bannedMap}>
+					<div class={styles.bannedList}>
+						<For each={bannedMaps().toSorted((a, b) => a - b)}>
+							{(stageId) => (
+								<span class={styles.bannedMap}>
 									<img src={`${stageImageUrl(stageId)}.avif`} alt="" />
 									{t(`game-misc:STAGE_${stageId}`)}
 								</span>
-							))}
+							)}
+						</For>
 					</div>
 				</details>
 			) : null}
@@ -342,17 +326,7 @@ function MapPoolSection({
 	);
 }
 
-function MapCard({
-	mode,
-	stageId,
-	rank,
-	picked,
-	locked,
-	wiggle,
-	onWiggleEnd,
-	onClick,
-	mapResults,
-}: {
+function MapCard(props: {
 	mode: ModeShort;
 	stageId: StageId;
 	rank?: number;
@@ -364,108 +338,134 @@ function MapCard({
 	mapResults?: MapWinRates.MapResult[];
 }) {
 	const { t } = useTranslation(["settings", "game-misc"]);
-	const stageRecord = mapResults
-		? MapWinRates.record(mapResults, { mode, stageId })
-		: null;
-	const hasMaps = stageRecord ? MapWinRates.rate(stageRecord) !== null : false;
+	const stageRecord = () =>
+		props.mapResults
+			? MapWinRates.record(props.mapResults, {
+					mode: props.mode,
+					stageId: props.stageId,
+				})
+			: null;
+	const hasMaps = () => {
+		const record = stageRecord();
+		return record ? MapWinRates.rate(record) !== null : false;
+	};
 
 	return (
 		<button
 			type="button"
-			className={clsx(styles.mapCard, {
-				[styles.mapCardPicked]: picked,
-				[styles.mapCardLocked]: locked,
-				[styles.mapCardWiggle]: wiggle,
-			})}
-			onClick={onClick}
-			onAnimationEnd={wiggle ? onWiggleEnd : undefined}
-			aria-pressed={picked}
-			data-testid={`map-pool-${mode}-${stageId}`}
+			class={[
+				styles.mapCard,
+				{
+					[styles.mapCardPicked]: props.picked,
+					[styles.mapCardLocked]: props.locked,
+					[styles.mapCardWiggle]: props.wiggle,
+				},
+			]}
+			onClick={() => props.onClick()}
+			onAnimationEnd={() => {
+				if (props.wiggle) props.onWiggleEnd();
+			}}
+			aria-pressed={props.picked ? "true" : "false"}
+			data-testid={`map-pool-${props.mode}-${props.stageId}`}
 		>
-			<span className={styles.mapCardImage}>
-				<img src={`${stageImageUrl(stageId)}.avif`} alt="" loading="lazy" />
-				{picked ? (
-					<span className={styles.mapCardCheck}>
+			<span class={styles.mapCardImage}>
+				<img
+					src={`${stageImageUrl(props.stageId)}.avif`}
+					alt=""
+					loading="lazy"
+				/>
+				{props.picked ? (
+					<span class={styles.mapCardCheck}>
 						<Check />
 					</span>
 				) : null}
-				{rank && hasMaps ? (
-					<span className={styles.mapCardRank}>#{rank}</span>
+				{props.rank && hasMaps() ? (
+					<span class={styles.mapCardRank}>#{props.rank}</span>
 				) : null}
 			</span>
-			<span className={styles.mapCardBody}>
-				<span className={styles.mapCardName}>
-					{t(`game-misc:STAGE_${stageId}`)}
+			<span class={styles.mapCardBody}>
+				<span class={styles.mapCardName}>
+					{t(`game-misc:STAGE_${props.stageId}`)}
 				</span>
-				{stageRecord ? (
-					<>
-						<span className={styles.mapCardRecord}>
-							<WinRatePercentage winLoss={stageRecord} />
-							<span className={styles.record}>
-								{hasMaps
-									? `${stageRecord.wins}–${stageRecord.losses}`
-									: t("settings:matchProfile.maps.noMaps")}
+				<Show when={stageRecord()}>
+					{(record) => (
+						<>
+							<span class={styles.mapCardRecord}>
+								<WinRatePercentage winLoss={record()} />
+								<span class={styles.record}>
+									{hasMaps()
+										? `${record().wins}–${record().losses}`
+										: t("settings:matchProfile.maps.noMaps")}
+								</span>
 							</span>
-						</span>
-						<WinRateBar winLoss={stageRecord} />
-					</>
-				) : null}
+							<WinRateBar winLoss={record()} />
+						</>
+					)}
+				</Show>
 			</span>
 		</button>
 	);
 }
 
-function WinRate({
-	winLoss,
-	className,
-}: {
-	winLoss: MapWinRates.WinLoss;
-	className?: string;
-}) {
+function WinRate(props: { winLoss: MapWinRates.WinLoss; class?: string }) {
 	return (
-		<span className={clsx(styles.winRate, className)}>
-			<WinRatePercentage winLoss={winLoss} />
-			<WinRateBar winLoss={winLoss} />
+		<span class={[styles.winRate, props.class]}>
+			<WinRatePercentage winLoss={props.winLoss} />
+			<WinRateBar winLoss={props.winLoss} />
 		</span>
 	);
 }
 
-function WinRatePercentage({ winLoss }: { winLoss: MapWinRates.WinLoss }) {
-	const winRate = MapWinRates.rate(winLoss);
-	const percentage = winRate === null ? null : Math.round(winRate * 100);
-	const colored = percentage !== null && !MapWinRates.isLowSample(winLoss);
+function WinRatePercentage(props: { winLoss: MapWinRates.WinLoss }) {
+	const percentage = () => {
+		const winRate = MapWinRates.rate(props.winLoss);
+		return winRate === null ? null : Math.round(winRate * 100);
+	};
+	const colored = () =>
+		percentage() !== null && !MapWinRates.isLowSample(props.winLoss);
 
 	return (
 		<span
-			className={clsx(styles.percentage, {
-				[styles.percentageWinning]: colored && percentage > 50,
-				[styles.percentageEven]: colored && percentage === 50,
-				[styles.percentageLosing]: colored && percentage < 50,
-			})}
+			class={[
+				styles.percentage,
+				{
+					[styles.percentageWinning]: colored() && percentage()! > 50,
+					[styles.percentageEven]: colored() && percentage() === 50,
+					[styles.percentageLosing]: colored() && percentage()! < 50,
+				},
+			]}
 		>
-			{percentage === null ? "—" : `${percentage}%`}
+			{percentage() === null ? "—" : `${percentage()}%`}
 		</span>
 	);
 }
 
-function WinRateBar({ winLoss }: { winLoss: MapWinRates.WinLoss }) {
-	const winRate = MapWinRates.rate(winLoss);
-	const segment = winRate === null ? null : MapWinRates.barSegment(winRate);
+function WinRateBar(props: { winLoss: MapWinRates.WinLoss }) {
+	const winRate = () => MapWinRates.rate(props.winLoss);
+	const segment = () => {
+		const rate = winRate();
+		return rate === null ? null : MapWinRates.barSegment(rate);
+	};
 
 	return (
-		<span className={styles.bar} aria-hidden>
-			{segment ? (
-				<span
-					className={clsx(styles.barFill, {
-						[styles.barFillLosing]: winRate !== null && winRate < 0.5,
-					})}
-					style={{
-						left: `${segment.startPercent}%`,
-						width: `${segment.widthPercent}%`,
-					}}
-				/>
-			) : null}
-			<span className={styles.barCenter} />
+		<span class={styles.bar} aria-hidden="true">
+			<Show when={segment()}>
+				{(barSegment) => (
+					<span
+						class={[
+							styles.barFill,
+							{
+								[styles.barFillLosing]: winRate() !== null && winRate()! < 0.5,
+							},
+						]}
+						style={{
+							left: `${barSegment().startPercent}%`,
+							width: `${barSegment().widthPercent}%`,
+						}}
+					/>
+				)}
+			</Show>
+			<span class={styles.barCenter} />
 		</span>
 	);
 }

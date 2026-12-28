@@ -62,12 +62,10 @@ export class TournamentAdminStreamPage {
 		return this.queue(twitchAccount).getByTestId("stream-station-note");
 	}
 
-	/** The channel's on-stream match, absent while nothing is on stream. */
 	onStreamEntry(twitchAccount: string) {
 		return this.queue(twitchAccount).getByTestId("on-stream-entry");
 	}
 
-	/** The actions menu button of the channel's on-stream match. */
 	onStreamActionsButton(twitchAccount: string) {
 		return this.onStreamEntry(twitchAccount).getByTestId(
 			"on-stream-actions-button",
@@ -84,7 +82,6 @@ export class TournamentAdminStreamPage {
 		return this.entries(twitchAccount).nth(nth).getByTestId("held-button");
 	}
 
-	/** The held markers of every queued match. */
 	heldButtons(twitchAccount: string) {
 		return this.entries(twitchAccount).getByTestId("held-button");
 	}
@@ -105,7 +102,6 @@ export class TournamentAdminStreamPage {
 		);
 	}
 
-	/** Puts the nth queued match on stream from its menu. */
 	async putOnStream(twitchAccount: string, nth: number) {
 		await this.entries(twitchAccount)
 			.nth(nth)
@@ -132,7 +128,6 @@ export class TournamentAdminStreamPage {
 		await this.page.getByTestId(`next-match-${twitchAccount}-button`).click();
 	}
 
-	/** Shows only the upcoming rounds of this name. */
 	async filterRound(name: string) {
 		await this.locators.roundSelect.click();
 		await this.page.getByRole("option", { name, exact: true }).click();

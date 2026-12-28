@@ -1,6 +1,5 @@
-import { createMemoryRouter, RouterProvider } from "react-router";
 import { describe, expect, test } from "vitest";
-import { render } from "vitest-browser-react";
+import { render } from "~/utils/test-render";
 import { RelativeTime } from "./RelativeTime";
 
 const FORMAT_OPTIONS: Intl.DateTimeFormatOptions = {
@@ -12,17 +11,9 @@ const FORMAT_OPTIONS: Intl.DateTimeFormatOptions = {
 };
 
 function renderRelativeTime(timestamp: number) {
-	const router = createMemoryRouter(
-		[
-			{
-				path: "/",
-				element: <RelativeTime timestamp={timestamp}>3 days ago</RelativeTime>,
-			},
-		],
-		{ initialEntries: ["/"] },
-	);
-
-	return render(<RouterProvider router={router} />);
+	return render(() => (
+		<RelativeTime timestamp={timestamp}>3 days ago</RelativeTime>
+	));
 }
 
 function expectedTitle(timestamp: number) {

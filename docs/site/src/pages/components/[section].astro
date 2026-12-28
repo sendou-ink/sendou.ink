@@ -30,7 +30,7 @@ type Props = InferGetStaticPropsType<typeof getStaticPaths>;
 
 const { section } = Astro.props;
 const showcase = (await getEntry("showcase", section.id))?.data;
-// the examples render inside the React island, which can't use `<Code>` itself
+// the examples render inside the Solid island, which can't use `<Code>` itself
 const container = await AstroContainer.create();
 const codeBlockAssets = new Set<string>();
 const examples = Object.fromEntries(
@@ -77,7 +77,7 @@ const components = (showcase?.components ?? []).map((component) => {
 	<Fragment set:html={[...codeBlockAssets].join("")} />
 	<div class="app-root not-content">
 		<ShowcaseRoot
-			client:only="react"
+			client:only="solid-js"
 			sectionId={section.id}
 			examples={examples}
 		/>

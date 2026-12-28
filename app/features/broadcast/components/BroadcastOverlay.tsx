@@ -1,5 +1,5 @@
-import type * as React from "react";
-import { useState } from "react";
+import { dynamic } from "@solidjs/web";
+import { type Component, createMemo, createSignal, For, Show } from "solid-js";
 import { useHydrated } from "~/hooks/useHydrated";
 import {
 	type BroadcastThemeClasses,
@@ -20,14 +20,13 @@ const styles = combineStyles(look, layout);
 
 /** What a scene set registers into the overlay: how it draws its scenes and the stinger over them, and its theme stylesheets. */
 export interface BroadcastSceneSet<State extends BroadcastState> {
-	/** Draws the scene of the view, `state[view].scene`. */
-	Scene: React.ComponentType<{ state: State; view: BroadcastView }>;
+	Scene: Component<{ state: State; view: BroadcastView }>;
 	/**
 	 * Covers the screen as a stinger Take plays, the scene underneath changing once it calls `onCovered`. Calls
 	 * `onDone` once it has revealed the new scene. Picks what it shows by `fromScene`, the scene it covers, unless
 	 * given its `variant`.
 	 */
-	Stinger: React.ComponentType<{
+	Stinger: Component<{
 		state: State;
 		view: BroadcastView;
 		fromScene: State[BroadcastView]["scene"];
@@ -39,7 +38,7 @@ export interface BroadcastSceneSet<State extends BroadcastState> {
 	 * Stays mounted under the scene layers whatever is on air, e.g. so a connection lives on from scene to scene.
 	 * `layers` are the scene layers on screen, the one coming in first.
 	 */
-	Underlay?: React.ComponentType<{
+	Underlay?: Component<{
 		state: State;
 		view: BroadcastView;
 		layers: BroadcastSceneLayer<State>[];
@@ -83,13 +82,7 @@ interface Stage<State extends BroadcastState> {
  * applied on top. A Take plays the transition it was made with: a cut, a crossfade or the scene set's stinger that
  * covers the screen and changes the scene underneath while covered.
  */
-export function BroadcastOverlay<State extends BroadcastState>({
-	sceneSet,
-	state,
-	view,
-	rehearsals = 0,
-	stinger,
-}: {
+export function BroadcastOverlay<State extends BroadcastState>(props: {
 	sceneSet: BroadcastSceneSet<State>;
 	state: State;
 	/** What is on air or what is staged for the next Take. */
@@ -99,107 +92,155 @@ export function BroadcastOverlay<State extends BroadcastState>({
 	/** The stinger to play whatever the scenes, otherwise the scene set's Stinger picks it. */
 	stinger?: BroadcastStingerVariant;
 }) {
-	const producer = state[view];
-	const cue = view === "live" ? String(state.takeId) : producer.scene;
-	const [stage, setStage] = useState<Stage<State>>({
-		cue,
-		rehearsals,
-		seen: state,
-		layerId: 0,
-		entrance: null,
-		frozen: null,
-		leaving: null,
-		stingerId: null,
-		stingerFromScene: producer.scene,
-	});
+	const [stage, setStage] = createSignal<Stage<State>>(
+		(previous: Stage<State> | undefined) => {
+			const state = props.state;
+			const view = props.view;
+			const rehearsals = props.rehearsals ?? 0;
+			const producer = state[view];
+			const cue = view === "live" ? String(state.takeId) : producer.scene;
 
-	if (stage.cue !== cue || stage.rehearsals !== rehearsals) {
-		// on next only a rehearsal plays the staged transition, a scene picked is just crossfaded to
-		const transition =
-			view === "live" || stage.rehearsals !== rehearsals
-				? producer.transition
-				: "fade";
-		setStage(nextStage({ stage, state, view, cue, rehearsals, transition }));
-	} else if (stage.seen !== state) {
-		setStage({ ...stage, seen: state });
-	}
+			if (!previous) {
+				return {
+					cue,
+					rehearsals,
+					seen: state,
+					layerId: 0,
+					entrance: null,
+					frozen: null,
+					leaving: null,
+					stingerId: null,
+					stingerFromScene: producer.scene,
+				};
+			}
 
-	const shown = stage.frozen ?? state;
-	const stingerId = stage.stingerId;
-	const { Scene, Stinger, Underlay } = sceneSet;
-	const layers: BroadcastSceneLayer<State>[] = [
-		{ state: shown, transition: stage.leaving ? "in" : undefined },
-		...(stage.leaving
-			? [{ state: stage.leaving.state, transition: "out" as const }]
+			if (previous.cue !== cue || previous.rehearsals !== rehearsals) {
+				// on next only a rehearsal plays the staged transition, a scene picked is just crossfaded to
+				const transition =
+					view === "live" || previous.rehearsals !== rehearsals
+						? producer.transition
+						: "fade";
+				return nextStage({
+					stage: previous,
+					state,
+					view,
+					cue,
+					rehearsals,
+					transition,
+				});
+			}
+			if (previous.seen !== state) return { ...previous, seen: state };
+
+			return previous;
+		},
+	);
+
+	const Underlay = dynamic(() => props.sceneSet.Underlay);
+	const Stinger = dynamic(() => props.sceneSet.Stinger);
+	const shown = () => stage().frozen ?? props.state;
+	const layers = (): BroadcastSceneLayer<State>[] => [
+		{ state: shown(), transition: stage().leaving ? "in" : undefined },
+		...(stage().leaving
+			? [{ state: stage().leaving!.state, transition: "out" as const }]
 			: []),
 	];
+	// the scene layer on screen fading out stays the same element, so its animations don't play again
+	const sceneLayers = () => {
+		const current = stage();
+		const leaving = current.leaving;
+
+		return [
+			...(leaving
+				? [
+						{
+							layerId: leaving.layerId,
+							state: leaving.state,
+							transition: "out" as const,
+							entrance: leaving.entrance,
+						},
+					]
+				: []),
+			{
+				layerId: current.layerId,
+				state: shown(),
+				transition: leaving ? ("in" as const) : undefined,
+				entrance: current.entrance,
+			},
+		];
+	};
+	const stingerKey = () => {
+		const stingerId = stage().stingerId;
+
+		return stingerId !== null ? String(stingerId) : undefined;
+	};
 
 	return (
 		<>
 			<div
-				className={styles.canvas}
+				class={styles.canvas}
 				// sendou.ink's own components in the scenes follow its dark theme, as the overlay's tokens do
 				data-theme="dark"
-				data-broadcast
+				data-broadcast="true"
 			>
-				{Underlay ? (
-					<Underlay state={state} view={view} layers={layers} />
+				{props.sceneSet.Underlay ? (
+					<Underlay state={props.state} view={props.view} layers={layers()} />
 				) : null}
-				{stage.leaving ? (
-					<SceneLayer
-						key={stage.leaving.layerId}
-						Scene={Scene}
-						state={stage.leaving.state}
-						view={view}
-						transition="out"
-						entrance={stage.leaving.entrance}
-						onTransitionDone={() =>
-							setStage((current) => ({ ...current, leaving: null }))
-						}
-					/>
-				) : null}
-				<SceneLayer
-					key={stage.layerId}
-					Scene={Scene}
-					state={shown}
-					view={view}
-					transition={stage.leaving ? "in" : undefined}
-					entrance={stage.entrance}
-				/>
-				{stingerId !== null ? (
-					<Stinger
-						key={`stinger-${stingerId}`}
-						state={state}
-						view={view}
-						fromScene={stage.stingerFromScene}
-						variant={stinger}
-						onCovered={() =>
-							setStage((current) =>
-								current.stingerId === stingerId && current.layerId !== stingerId
-									? {
-											...current,
-											frozen: null,
-											leaving: null,
-											layerId: stingerId,
-											entrance: "stinger",
-										}
-									: current,
-							)
-						}
-						onDone={() =>
-							setStage((current) =>
-								current.stingerId === stingerId
-									? { ...current, stingerId: null }
-									: current,
-							)
-						}
-					/>
-				) : null}
+				<For each={sceneLayers()} keyed={(layer) => layer.layerId}>
+					{(layer) => (
+						<SceneLayer
+							Scene={props.sceneSet.Scene}
+							state={layer().state}
+							view={props.view}
+							transition={layer().transition}
+							entrance={layer().entrance}
+							onTransitionDone={() => {
+								if (layer().transition !== "out") return;
+
+								setStage((current) => ({ ...current, leaving: null }));
+							}}
+						/>
+					)}
+				</For>
+				<Show when={stingerKey()} keyed>
+					{(key) => {
+						const stingerId = Number(key);
+
+						return (
+							<Stinger
+								state={props.state}
+								view={props.view}
+								fromScene={stage().stingerFromScene}
+								variant={props.stinger}
+								onCovered={() =>
+									setStage((current) =>
+										current.stingerId === stingerId &&
+										current.layerId !== stingerId
+											? {
+													...current,
+													frozen: null,
+													leaving: null,
+													layerId: stingerId,
+													entrance: "stinger",
+												}
+											: current,
+									)
+								}
+								onDone={() =>
+									setStage((current) =>
+										current.stingerId === stingerId
+											? { ...current, stingerId: null }
+											: current,
+									)
+								}
+							/>
+						);
+					}}
+				</Show>
 			</div>
 			<ThemeStyles
-				css={state.settings.css}
-				variables={state.settings.variables}
-				classes={sceneSet.themeClasses}
+				css={props.state.settings.css}
+				variables={props.state.settings.variables}
+				classes={props.sceneSet.themeClasses}
 			/>
 		</>
 	);
@@ -210,26 +251,30 @@ export function BroadcastOverlay<State extends BroadcastState>({
  * the theme settings so a value set in the designer's form wins over the custom CSS. The `@import`s (web fonts) load
  * once hydrated: as the page loads, a slow font host would hold up the scripts.
  */
-function ThemeStyles({
-	css,
-	variables,
-	classes,
-}: {
+function ThemeStyles(props: {
 	css: string;
 	variables: ThemeSettings.ThemeVariables;
 	classes: BroadcastThemeClasses;
 }) {
 	const isHydrated = useHydrated();
-	const { imports, rest } = splitLeadingImports(css);
-	const settings = ThemeSettings.block(variables);
+	// a `<style>` is written again whenever what it reads runs: these change with the theme only, not with every state
+	const css = createMemo(() => props.css);
+	const split = createMemo(() => splitLeadingImports(css()));
+	const settings = createMemo(() => ThemeSettings.block(props.variables));
 
 	return (
 		<>
-			{imports && isHydrated ? <style>{escapeStyleText(imports)}</style> : null}
-			{rest ? (
-				<style>{escapeStyleText(resolveThemeClasses(rest, classes))}</style>
+			{split().imports && isHydrated() ? (
+				<style innerHTML={escapeStyleText(split().imports)} />
 			) : null}
-			{settings ? <style>{escapeStyleText(settings)}</style> : null}
+			{split().rest ? (
+				<style
+					innerHTML={escapeStyleText(
+						resolveThemeClasses(split().rest, props.classes),
+					)}
+				/>
+			) : null}
+			{settings() ? <style innerHTML={escapeStyleText(settings())} /> : null}
 		</>
 	);
 }
@@ -292,14 +337,7 @@ function nextStage<State extends BroadcastState>({
 	}
 }
 
-function SceneLayer<State extends BroadcastState>({
-	Scene,
-	state,
-	view,
-	transition,
-	entrance,
-	onTransitionDone,
-}: {
+function SceneLayer<State extends BroadcastState>(props: {
 	Scene: BroadcastSceneSet<State>["Scene"];
 	state: State;
 	view: BroadcastView;
@@ -307,19 +345,19 @@ function SceneLayer<State extends BroadcastState>({
 	entrance?: BroadcastTransition | null;
 	onTransitionDone?: () => void;
 }) {
-	const scene = state[view].scene;
+	const Scene = dynamic(() => props.Scene);
 
 	return (
 		<div
-			className={styles.scene}
-			data-scene={scene}
-			data-transition={transition}
-			data-entrance={entrance ?? undefined}
+			class={styles.scene}
+			data-scene={props.state[props.view].scene}
+			data-transition={props.transition}
+			data-entrance={props.entrance ?? undefined}
 			onAnimationEnd={(event) => {
-				if (event.target === event.currentTarget) onTransitionDone?.();
+				if (event.target === event.currentTarget) props.onTransitionDone?.();
 			}}
 		>
-			<Scene state={state} view={view} />
+			<Scene state={props.state} view={props.view} />
 		</div>
 	);
 }

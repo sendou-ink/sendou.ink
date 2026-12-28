@@ -3,13 +3,14 @@
  * out: range circles around a living player's token when their radius is
  * shown, around a thrown sub along with its owner's, dotted lines to where a
  * special is thrown or aimed and what a special does there.
- * Plain Konva, no React.
+ * Plain Konva, no Solid.
  */
-import Konva from "konva";
+
 import type { Point } from "../core/PlanDocument";
 import * as PlanReach from "../core/PlanReach";
 import type { BoardView } from "./BoardView";
 import * as Color from "./Color";
+import * as Konva from "./Konva";
 
 const FILL_ALPHA = { reach: 0.16, blast: 0.08 };
 const STROKE_ALPHA = 0.85;
@@ -28,7 +29,6 @@ export interface RadiusLayer {
 	destroy: () => void;
 }
 
-/** Adds the range shapes to `parent`, following the view's board. */
 export function create({
 	parent,
 	view,

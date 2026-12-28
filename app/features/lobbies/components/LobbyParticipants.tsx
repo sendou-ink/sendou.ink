@@ -1,14 +1,14 @@
-import { useTranslation } from "react-i18next";
+import { Show } from "solid-js";
 import { WeaponPool } from "~/components/match-page/WeaponPool";
+import { useTranslation } from "~/modules/i18n/useTranslation";
+import type { LobbyData } from "../api/lobby-queries";
 import * as LobbyState from "../core/LobbyState";
 import type { LobbyParticipantStatus } from "../lobbies-constants";
 import { useLobbyView } from "../lobbies-hooks";
 import styles from "./LobbyParticipants.module.css";
 import { LobbyPlayerTable } from "./LobbyPlayerTable";
 
-type Participant = ReturnType<
-	typeof useLobbyView
->["data"]["lobby"]["participants"][number];
+type Participant = LobbyData["lobby"]["participants"][number];
 
 /** Everyone in the lobby before the room forms: who checked in, who signed up and the waitlist. */
 export function LobbyParticipants() {
@@ -16,18 +16,16 @@ export function LobbyParticipants() {
 	const { data } = useLobbyView();
 
 	const withStatus = (status: LobbyParticipantStatus) =>
-		data.lobby.participants.filter(
+		data().lobby.participants.filter(
 			(participant) => participant.status === status,
 		);
 
-	const spotsTaken = LobbyState.signedUpCount(data.lobby.participants);
-
 	return (
-		<div className={styles.root}>
-			<div className={styles.summary}>
+		<div class={styles.root}>
+			<div class={styles.summary}>
 				{t("lobbies:participants.count", {
-					count: spotsTaken,
-					cap: data.lobby.roomSize,
+					count: LobbyState.signedUpCount(data().lobby.participants),
+					cap: data().lobby.roomSize,
 				})}
 			</div>
 			<LobbyParticipantTable
@@ -47,12 +45,7 @@ export function LobbyParticipants() {
 	);
 }
 
-/** Participants of the lobby a row each, with their weapon pool. */
-export function LobbyParticipantTable({
-	title,
-	participants,
-	isNumbered,
-}: {
+export function LobbyParticipantTable(props: {
 	title: string;
 	participants: Participant[];
 	isNumbered?: boolean;
@@ -61,17 +54,18 @@ export function LobbyParticipantTable({
 
 	return (
 		<LobbyPlayerTable
-			title={title}
-			rows={participants.map((participant) => ({ user: participant }))}
-			isNumbered={isNumbered}
+			title={props.title}
+			rows={props.participants.map((participant) => ({ user: participant }))}
+			isNumbered={props.isNumbered}
 			rowTestId="lobby-participant"
 			columns={[
 				{
 					header: t("lobbies:leaderboard.weapons"),
-					cell: ({ user }) =>
-						user.weaponPool.length > 0 ? (
-							<WeaponPool weapons={user.weaponPool} size={24} />
-						) : null,
+					cell: (row) => (
+						<Show when={row().user.weaponPool.length > 0}>
+							<WeaponPool weapons={row().user.weaponPool} size={24} />
+						</Show>
+					),
 				},
 			]}
 		/>

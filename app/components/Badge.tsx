@@ -8,31 +8,32 @@ export interface BadgeProps {
 	size: number;
 }
 
-export function Badge({ badge, onClick, isAnimated, size }: BadgeProps) {
-	const commonProps = {
-		title: badge.displayName,
-		onClick,
-		width: size,
-		height: size,
-		style: badge.hue ? { filter: `hue-rotate(${badge.hue}deg)` } : undefined,
-	};
+export function Badge(props: BadgeProps) {
+	const style = () =>
+		props.badge.hue
+			? { filter: `hue-rotate(${props.badge.hue}deg)` }
+			: undefined;
 
-	if (isAnimated) {
-		return (
-			<img
-				src={badgeUrl({ code: badge.code, extension: "gif" })}
-				alt={badge.displayName}
-				{...commonProps}
-			/>
-		);
-	}
-
-	return (
+	return props.isAnimated ? (
+		<img
+			src={badgeUrl({ code: props.badge.code, extension: "gif" })}
+			alt={props.badge.displayName}
+			title={props.badge.displayName}
+			onClick={() => props.onClick?.()}
+			width={props.size}
+			height={props.size}
+			style={style()}
+		/>
+	) : (
 		<Image
-			path={badgeUrl({ code: badge.code })}
-			alt={badge.displayName}
+			path={badgeUrl({ code: props.badge.code })}
+			alt={props.badge.displayName}
 			loading="lazy"
-			{...commonProps}
+			title={props.badge.displayName}
+			onClick={props.onClick}
+			width={props.size}
+			height={props.size}
+			style={style()}
 		/>
 	);
 }

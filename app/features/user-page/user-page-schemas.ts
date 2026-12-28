@@ -8,11 +8,11 @@ import {
 	checkboxGroup,
 	customField,
 	dualSelectOptional,
+	idConstant,
 	idConstantOptional,
 	image,
 	inGameName,
 	selectDynamicOptional,
-	stringConstant,
 	textArea,
 	textAreaOptional,
 	textField,
@@ -25,13 +25,14 @@ import {
 	headGearIds,
 	shoesGearIds,
 } from "~/modules/in-game-lists/gear-ids";
+import { stageIds } from "~/modules/in-game-lists/stage-ids";
 import {
-	_action,
-	actualNumber,
 	clothesMainSlotAbility,
 	emptyArrayToNull,
 	headMainSlotAbility,
 	id,
+	modeShort,
+	numericEnum,
 	preprocess,
 	processMany,
 	removeDuplicates,
@@ -131,23 +132,13 @@ export const editHighlightsActionSchema = v.object({
 });
 
 export const addModNoteSchema = v.object({
-	_action: stringConstant("ADD_MOD_NOTE"),
+	userId: idConstant(),
 	value: textArea({
 		label: "labels.text",
 		bottomText: "bottomTexts.modNote",
 		maxLength: USER.MOD_NOTE_MAX_LENGTH,
 	}),
 });
-
-const deleteModNoteSchema = v.object({
-	_action: _action("DELETE_MOD_NOTE"),
-	noteId: id,
-});
-
-export const adminTabActionSchema = v.union([
-	addModNoteSchema,
-	deleteModNoteSchema,
-]);
 
 const widgetSettingsSchemas = allWidgetsFlat().map((widget) => {
 	if ("schema" in widget && widget.schema) {
@@ -314,17 +305,15 @@ export const newBuildSchema = v.pipe(
 	}),
 );
 
-export const buildsActionSchema = v.union([
-	v.object({
-		_action: _action("DELETE_BUILD"),
-		buildToDeleteId: preprocess(actualNumber, id),
-	}),
+/** The order of a user's builds, `null` for the default order. */
+export const buildSortingSchema = preprocess(
+	processMany(removeDuplicates, emptyArrayToNull),
+	v.nullable(v.array(v.picklist(BUILD_SORT_IDENTIFIERS))),
+);
 
-	v.object({
-		_action: _action("UPDATE_SORTING"),
-		buildSorting: preprocess(
-			processMany(safeJSONParse, removeDuplicates, emptyArrayToNull),
-			v.nullable(v.array(v.picklist(BUILD_SORT_IDENTIFIERS))),
-		),
-	}),
-]);
+export const weaponUsageQuerySchema = v.object({
+	userId: v.pipe(v.number(), v.integer(), v.minValue(1)),
+	season: v.pipe(v.number(), v.integer(), v.minValue(0)),
+	mode: modeShort,
+	stageId: numericEnum(stageIds),
+});

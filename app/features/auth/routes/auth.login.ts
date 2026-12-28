@@ -1,1 +1,1 @@
-export { logInViaLinkLoader as loader } from "~/features/auth/core/routes.server";
+export { logInViaLinkHandler as GET } from "~/features/auth/core/routes.server";

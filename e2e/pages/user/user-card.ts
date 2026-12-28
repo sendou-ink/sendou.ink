@@ -24,7 +24,6 @@ export class UserCard {
 		};
 	}
 
-	/** Opens the card popover through its trigger. */
 	static async open(page: Page, trigger: Locator) {
 		const card = new UserCard(page);
 		await trigger.click();
@@ -34,6 +33,10 @@ export class UserCard {
 
 	bio(text: string) {
 		return this.page.getByText(text);
+	}
+
+	friendCode(code: string) {
+		return this.page.getByText(`SW-${code}`);
 	}
 
 	xp(points: number) {

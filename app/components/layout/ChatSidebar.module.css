@@ -26,8 +26,8 @@
 }
 
 @media screen and (display-mode: standalone) and (max-width: 599px) {
-	.sidebarHeader,
-	.chatHeader {
+	/* the mobile panel reaches the top of the screen only then */
+	:global(html[data-keyboard-open]) :is(.sidebarHeader, .chatHeader) {
 		padding-block-start: env(safe-area-inset-top);
 	}
 }

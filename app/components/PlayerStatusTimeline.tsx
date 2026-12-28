@@ -7,8 +7,8 @@
  * ticks, and the splatted bands those kills opened stand out on the victims' rows.
  */
 
-import clsx from "clsx";
-import { useTranslation } from "react-i18next";
+import { createMemo, For } from "solid-js";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import { formatDuration } from "~/utils/duration";
 import { abilityImageUrl } from "~/utils/urls";
@@ -65,12 +65,7 @@ export interface PlayerStatusTimelineKill {
 	victimSlot: number | null;
 }
 
-export function PlayerStatusTimeline({
-	samples,
-	teams,
-	domain,
-	killers = [],
-}: {
+export function PlayerStatusTimeline(props: {
 	samples: readonly PlayerStatusTimelineSample[];
 	teams: readonly [PlayerStatusTimelineTeam, PlayerStatusTimelineTeam];
 	/** x-axis range, shared with the objective chart */
@@ -78,149 +73,164 @@ export function PlayerStatusTimeline({
 	killers?: readonly PlayerStatusTimelineKiller[];
 }) {
 	const { t } = useTranslation(["common"]);
-	const sorted = samples.toSorted((a, b) => a.t - b.t);
-	if (sorted.length === 0) return null;
+	const sorted = createMemo(() => props.samples.toSorted((a, b) => a.t - b.t));
+	const killers = () => props.killers ?? [];
 
-	const min = Math.min(domain[0], sorted[0]!.t);
-	const max = Math.max(
-		domain[1],
-		sorted[sorted.length - 1]!.t + PLAYER_STATUS_TAIL_SECONDS,
-	);
-	const range = Math.max(1, max - min);
-	const leftOf = (at: number) => `${((at - min) / range) * 100}%`;
+	const min = () => Math.min(props.domain[0], sorted()[0]!.t);
+	const range = () => {
+		const max = Math.max(
+			props.domain[1],
+			sorted()[sorted().length - 1]!.t + PLAYER_STATUS_TAIL_SECONDS,
+		);
+		return Math.max(1, max - min());
+	};
+	const leftOf = (at: number) => `${((at - min()) / range()) * 100}%`;
 	const widthOf = (span: StatusSpan) =>
-		`${((span.end - span.start) / range) * 100}%`;
+		`${((span.end - span.start) / range()) * 100}%`;
 	const titleOf = (label: string, span: StatusSpan) =>
 		`${label} · ${formatDuration(span.start)}–${formatDuration(span.end)}`;
 	const killerAt = (side: 0 | 1, slot: number) =>
-		killers.find((killer) => killer.side === side && killer.slot === slot);
+		killers().find((killer) => killer.side === side && killer.slot === slot);
 	const killsOfVictim = (side: 0 | 1, slot: number) =>
-		killers
+		killers()
 			.filter((killer) => killer.side !== side)
 			.flatMap((killer) => killer.kills)
 			.filter((kill) => kill.victimSlot === slot);
-	const allKills = killers.flatMap((killer) => killer.kills);
+	const allKills = () => killers().flatMap((killer) => killer.kills);
+
+	const playerRow = (side: 0 | 1, slot: number) => {
+		const deadSpans = createMemo(() =>
+			statusSpans(sorted(), (sample) => sample.dead[side][slot]!),
+		);
+		const specialSpans = createMemo(() =>
+			statusSpans(sorted(), (sample) => sample.special[side][slot]!),
+		);
+		const splattedByPov = createMemo(() =>
+			spansOpenedByKills(deadSpans(), killsOfVictim(side, slot)),
+		);
+
+		return (
+			<div class={styles.row}>
+				<div class={styles.slotLabel}>
+					<SlotWeapon weaponSplId={props.teams[side].weapons[slot] ?? null} />
+				</div>
+				<div class={styles.trackArea}>
+					<div
+						class={[
+							styles.track,
+							{ [styles.trackPov]: killerAt(side, slot)?.pov },
+						]}
+					>
+						<For each={deadSpans()} keyed={false}>
+							{(span, i) => (
+								<div
+									class={[
+										styles.spanDead,
+										{ [styles.spanSplattedByPov]: splattedByPov().has(i) },
+									]}
+									style={{
+										left: leftOf(span().start),
+										width: widthOf(span()),
+									}}
+									title={titleOf(
+										splattedByPov().has(i)
+											? t("common:playerStatusTimeline.splattedByPov")
+											: t("common:playerStatusTimeline.splatted"),
+										span(),
+									)}
+								/>
+							)}
+						</For>
+						<For each={specialSpans()} keyed={false}>
+							{(span) => (
+								<div
+									class={styles.spanSpecial}
+									style={{
+										left: leftOf(span().start),
+										width: widthOf(span()),
+									}}
+									title={titleOf(
+										t("common:playerStatusTimeline.specialReady"),
+										span(),
+									)}
+								/>
+							)}
+						</For>
+					</div>
+					<For each={killerAt(side, slot)?.kills ?? []} keyed={false}>
+						{(kill) => (
+							<div
+								class={styles.killTick}
+								style={{ left: leftOf(kill().t) }}
+								title={`${t("common:playerStatusTimeline.kill")} · ${kill().name ?? "?"} · ${formatDuration(kill().t)}`}
+							/>
+						)}
+					</For>
+				</div>
+			</div>
+		);
+	};
 
 	return (
-		<div
-			className={styles.container}
-			style={
-				{
-					"--plot-gutter": `${TIMELINE_PLOT_GUTTER_PX}px`,
-				} as React.CSSProperties
-			}
-		>
-			<div className={styles.legend}>
-				<span className={styles.legendItem}>
-					<span className={styles.legendSwatchDead} />
-					{t("common:playerStatusTimeline.splatted")}
-				</span>
-				<span className={styles.legendItem}>
-					<span className={styles.legendSwatchSpecial} />
-					{t("common:playerStatusTimeline.specialReady")}
-				</span>
-				{allKills.length > 0 ? (
-					<span className={styles.legendItem}>
-						<span className={styles.legendSwatchKill} />
-						{t("common:playerStatusTimeline.kill")}
-					</span>
-				) : null}
-				{allKills.some((kill) => kill.victimSlot !== null) ? (
-					<span className={styles.legendItem}>
-						<span className={styles.legendSwatchSplattedByPov} />
-						{t("common:playerStatusTimeline.splattedByPov")}
-					</span>
-				) : null}
-			</div>
-			{([0, 1] as const).map((side) => (
-				<div key={side} className={styles.team}>
-					<div className={styles.teamLabel}>{teams[side].label}</div>
-					{PLAYER_SLOTS.map((slot) => {
-						const deadSpans = statusSpans(
-							sorted,
-							(sample) => sample.dead[side][slot]!,
-						);
-						const splattedByPov = spansOpenedByKills(
-							deadSpans,
-							killsOfVictim(side, slot),
-						);
-						return (
-							<div key={slot} className={styles.row}>
-								<div className={styles.slotLabel}>
-									<SlotWeapon weaponSplId={teams[side].weapons[slot] ?? null} />
-								</div>
-								<div className={styles.trackArea}>
-									<div
-										className={clsx(styles.track, {
-											[styles.trackPov]: killerAt(side, slot)?.pov,
-										})}
-									>
-										{deadSpans.map((span, i) => (
-											<div
-												key={`d${i}`}
-												className={clsx(styles.spanDead, {
-													[styles.spanSplattedByPov]: splattedByPov.has(i),
-												})}
-												style={{
-													left: leftOf(span.start),
-													width: widthOf(span),
-												}}
-												title={titleOf(
-													splattedByPov.has(i)
-														? t("common:playerStatusTimeline.splattedByPov")
-														: t("common:playerStatusTimeline.splatted"),
-													span,
-												)}
-											/>
-										))}
-										{statusSpans(
-											sorted,
-											(sample) => sample.special[side][slot]!,
-										).map((span, i) => (
-											<div
-												key={`s${i}`}
-												className={styles.spanSpecial}
-												style={{
-													left: leftOf(span.start),
-													width: widthOf(span),
-												}}
-												title={titleOf(
-													t("common:playerStatusTimeline.specialReady"),
-													span,
-												)}
-											/>
-										))}
-									</div>
-									{(killerAt(side, slot)?.kills ?? []).map((kill, i) => (
-										<div
-											key={i}
-											className={styles.killTick}
-											style={{ left: leftOf(kill.t) }}
-											title={`${t("common:playerStatusTimeline.kill")} · ${kill.name ?? "?"} · ${formatDuration(kill.t)}`}
-										/>
-									))}
-								</div>
-							</div>
-						);
-					})}
+		<>
+			{sorted().length === 0 ? null : (
+				<div
+					class={styles.container}
+					style={{ "--plot-gutter": `${TIMELINE_PLOT_GUTTER_PX}px` }}
+				>
+					<div class={styles.legend}>
+						<span class={styles.legendItem}>
+							<span class={styles.legendSwatchDead} />
+							{t("common:playerStatusTimeline.splatted")}
+						</span>
+						<span class={styles.legendItem}>
+							<span class={styles.legendSwatchSpecial} />
+							{t("common:playerStatusTimeline.specialReady")}
+						</span>
+						{allKills().length > 0 ? (
+							<span class={styles.legendItem}>
+								<span class={styles.legendSwatchKill} />
+								{t("common:playerStatusTimeline.kill")}
+							</span>
+						) : null}
+						{allKills().some((kill) => kill.victimSlot !== null) ? (
+							<span class={styles.legendItem}>
+								<span class={styles.legendSwatchSplattedByPov} />
+								{t("common:playerStatusTimeline.splattedByPov")}
+							</span>
+						) : null}
+					</div>
+					{([0, 1] as const).map((side) => (
+						<div class={styles.team}>
+							<div class={styles.teamLabel}>{props.teams[side].label}</div>
+							{PLAYER_SLOTS.map((slot) => playerRow(side, slot))}
+						</div>
+					))}
 				</div>
-			))}
-		</div>
+			)}
+		</>
 	);
 }
 
-function SlotWeapon({ weaponSplId }: { weaponSplId: MainWeaponId | null }) {
-	if (weaponSplId === null) {
-		return (
-			<Image
-				path={abilityImageUrl("UNKNOWN")}
-				alt="?"
-				size={22}
-				className={styles.unknownWeapon}
-			/>
-		);
-	}
-	return <WeaponImage weaponSplId={weaponSplId} variant="badge" size={22} />;
+function SlotWeapon(props: { weaponSplId: MainWeaponId | null }) {
+	return (
+		<>
+			{props.weaponSplId === null ? (
+				<Image
+					path={abilityImageUrl("UNKNOWN")}
+					alt="?"
+					size={22}
+					class={styles.unknownWeapon}
+				/>
+			) : (
+				<WeaponImage
+					weaponSplId={props.weaponSplId}
+					variant="badge"
+					size={22}
+				/>
+			)}
+		</>
+	);
 }
 
 interface StatusSpan {

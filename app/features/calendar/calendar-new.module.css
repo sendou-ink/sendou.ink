@@ -86,4 +86,5 @@
 .trophyPreview {
 	width: 32rem;
 	max-width: 100%;
+	aspect-ratio: 1 / 1;
 }

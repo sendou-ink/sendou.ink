@@ -1,60 +1,61 @@
-import clsx from "clsx";
-import { Link } from "lucide-react";
+import { For, Match, Switch } from "solid-js";
 import { BskyIcon } from "~/components/icons/Bsky";
+import { Link } from "~/components/icons/lucide";
 import { TwitchIcon } from "~/components/icons/Twitch";
 import { YouTubeIcon } from "~/components/icons/YouTube";
 import styles from "./SocialLinksList.module.css";
 
-export function SocialLinksList({ links }: { links: string[] }) {
+export function SocialLinksList(props: { links: string[] }) {
 	return (
-		<div className="stack sm text-sm">
-			{links.map((url, i) => {
-				return <SocialLink key={i} url={url} />;
-			})}
+		<div class="stack sm text-sm">
+			<For each={props.links}>{(url) => <SocialLink url={url} />}</For>
 		</div>
 	);
 }
 
-function SocialLink({ url }: { url: string }) {
-	const type = urlToLinkType(url);
+function SocialLink(props: { url: string }) {
+	const type = () => urlToLinkType(props.url);
 
 	return (
 		<a
-			href={url}
+			href={props.url}
 			target="_blank"
 			rel="noreferrer"
-			className={styles.socialLink}
+			class={styles.socialLink}
 		>
 			<div
-				className={clsx(styles.socialLinkIconContainer, {
-					[styles.socialLinkYoutube]: type === "youtube",
-					[styles.socialLinkTwitch]: type === "twitch",
-					[styles.socialLinkBsky]: type === "bsky",
-				})}
+				class={[
+					styles.socialLinkIconContainer,
+					{
+						[styles.socialLinkYoutube]: type() === "youtube",
+						[styles.socialLinkTwitch]: type() === "twitch",
+						[styles.socialLinkBsky]: type() === "bsky",
+					},
+				]}
 			>
-				<SocialLinkIcon url={url} />
+				<SocialLinkIcon url={props.url} />
 			</div>
-			<span className="truncate">{url}</span>
+			<span class="truncate">{props.url}</span>
 		</a>
 	);
 }
 
-function SocialLinkIcon({ url }: { url: string }) {
-	const type = urlToLinkType(url);
+function SocialLinkIcon(props: { url: string }) {
+	const type = () => urlToLinkType(props.url);
 
-	if (type === "twitch") {
-		return <TwitchIcon />;
-	}
-
-	if (type === "youtube") {
-		return <YouTubeIcon />;
-	}
-
-	if (type === "bsky") {
-		return <BskyIcon />;
-	}
-
-	return <Link />;
+	return (
+		<Switch fallback={<Link />}>
+			<Match when={type() === "twitch"}>
+				<TwitchIcon />
+			</Match>
+			<Match when={type() === "youtube"}>
+				<YouTubeIcon />
+			</Match>
+			<Match when={type() === "bsky"}>
+				<BskyIcon />
+			</Match>
+		</Switch>
+	);
 }
 
 const urlToLinkType = (url: string) => {

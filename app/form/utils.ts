@@ -9,9 +9,6 @@ import type { AnySyncSchema } from "~/utils/schema";
 import { getFormFieldMetadata } from "./fields";
 import type { FormField, FormObjectSchema, FormTimeZone } from "./types";
 
-/** Body key a submitter sets when it renders `fieldErrors`; without it an invalid body fails with an error toast. */
-export const RENDERS_FIELD_ERRORS_KEY = "_rendersFieldErrors";
-
 export function infoMessageId(fieldId: string) {
 	return `${fieldId}-info`;
 }
@@ -44,20 +41,20 @@ export function getNestedValue(
 	obj: Record<string, unknown>,
 	path: string,
 ): unknown {
-	const parts = parsePath(path);
 	let current: unknown = obj;
-	for (const part of parts) {
-		if (current === null || current === undefined) return undefined;
-		if (typeof part === "number") {
-			current = (current as unknown[])[part];
-		} else {
-			current = (current as Record<string, unknown>)[part];
-		}
+	for (const key of parsePath(path)) {
+		current = childValue(current, key);
 	}
 	return current;
 }
 
-function parsePath(path: string): (string | number)[] {
+export function childValue(parent: unknown, key: string | number): unknown {
+	return parent === null || parent === undefined
+		? undefined
+		: (parent as Record<string | number, unknown>)[key];
+}
+
+export function parsePath(path: string): (string | number)[] {
 	const parts: (string | number)[] = [];
 	const regex = /([^.[[\]]+)|\[(\d+)\]/g;
 	const matches = path.matchAll(regex);
@@ -76,39 +73,27 @@ export function setNestedValue(
 	path: string,
 	value: unknown,
 ): Record<string, unknown> {
-	const parts = parsePath(path);
-	if (parts.length === 0) return obj;
-	if (parts.length === 1) {
-		const key = parts[0]!;
-		if (typeof key === "number") {
-			const arr = Array.isArray(obj) ? [...obj] : [];
-			arr[key] = value;
-			return arr as unknown as Record<string, unknown>;
-		}
-		return { ...obj, [key]: value };
+	return withValueAt(obj, parsePath(path), value) as Record<string, unknown>;
+}
+
+function withValueAt(
+	parent: unknown,
+	[key, ...rest]: (string | number)[],
+	value: unknown,
+): unknown {
+	if (key === undefined) return parent;
+
+	const newChild =
+		rest.length === 0
+			? value
+			: withValueAt(childValue(parent, key) ?? {}, rest, value);
+	if (typeof key === "number") {
+		const copy = Array.isArray(parent) ? [...parent] : [];
+		copy[key] = newChild;
+		return copy;
 	}
 
-	const [head, ...tail] = parts;
-	const tailPath = tail
-		.map((p) => (typeof p === "number" ? `[${p}]` : p))
-		.join(".")
-		.replace(/\.\[/g, "[");
-
-	if (typeof head === "number") {
-		const arr = Array.isArray(obj) ? [...obj] : [];
-		arr[head] = setNestedValue(
-			(arr[head] as Record<string, unknown>) ?? {},
-			tailPath,
-			value,
-		);
-		return arr as unknown as Record<string, unknown>;
-	}
-
-	const nested = (obj[head] as Record<string, unknown>) ?? {};
-	return {
-		...obj,
-		[head]: setNestedValue(nested, tailPath, value),
-	};
+	return { ...(parent as Record<string, unknown>), [key]: newChild };
 }
 
 /** Default value of a `fieldset` field built from its sub-fields' `initialValue`s. `{}` for non-fieldset fields. */

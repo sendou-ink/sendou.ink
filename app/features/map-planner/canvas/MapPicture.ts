@@ -1,7 +1,7 @@
 /**
  * A map as the planner draws it for an untouched plan, as an image: for the
  * page that shows every map a build wrote. Mounts a planner canvas off screen
- * just long enough to export it. Plain DOM, no React.
+ * just long enough to export it. Plain DOM, no Solid.
  */
 import * as PlanDocument from "../core/PlanDocument";
 import * as PlanEditor from "../core/PlanEditor";
@@ -10,7 +10,6 @@ import * as PlanSelection from "../core/PlanSelection";
 import * as PlanTools from "../core/PlanTools";
 import * as PlanCanvas from "./PlanCanvas";
 
-/** What is shown on top of the map and its marks. */
 export interface MapPictureOverlays {
 	/** Team A's ink all over the map, which shows what ink sticks to. */
 	isInked: boolean;
@@ -19,7 +18,6 @@ export interface MapPictureOverlays {
 		team: PlanDocument.TeamIndex;
 		isCheckpointBroken: boolean;
 	} | null;
-	/** Where clams appear, on a Clam Blitz map. */
 	areClamSpawnsShown: boolean;
 }
 

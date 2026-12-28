@@ -16,43 +16,45 @@ type DualSelectFormFieldProps<V extends string> = Omit<
 	disabled?: boolean;
 };
 
-export function DualSelectFormField<V extends string>({
-	name,
-	bottomText,
-	error,
-	onBlur,
-	value,
-	onChange,
-	fields,
-	disabled,
-}: DualSelectFormFieldProps<V>) {
-	const aria = ariaAttributes({ name, error, bottomText });
+export function DualSelectFormField<V extends string>(
+	props: DualSelectFormFieldProps<V>,
+) {
+	const aria = () =>
+		ariaAttributes({
+			name: props.name,
+			error: props.error,
+			bottomText: props.bottomText,
+		});
 
 	return (
-		<div className="stack xs">
-			<div className="stack horizontal md">
+		<div class="stack xs">
+			<div class="stack horizontal md">
 				<SelectFormField
-					label={fields[0].label}
-					items={fields[0].items}
-					value={value[0]}
-					onChange={(newValue) => onChange([newValue, value[1]])}
-					onBlur={onBlur}
+					label={props.fields[0].label}
+					items={props.fields[0].items}
+					value={props.value[0]}
+					onChange={(newValue) => props.onChange([newValue, props.value[1]])}
+					onBlur={props.onBlur}
 					clearable
-					disabled={disabled}
-					aria={aria}
+					disabled={props.disabled}
+					aria={aria()}
 				/>
 				<SelectFormField
-					label={fields[1].label}
-					items={fields[1].items}
-					value={value[1]}
-					onChange={(newValue) => onChange([value[0], newValue])}
-					onBlur={onBlur}
+					label={props.fields[1].label}
+					items={props.fields[1].items}
+					value={props.value[1]}
+					onChange={(newValue) => props.onChange([props.value[0], newValue])}
+					onBlur={props.onBlur}
 					clearable
-					disabled={disabled}
-					aria={aria}
+					disabled={props.disabled}
+					aria={aria()}
 				/>
 			</div>
-			<FormFieldMessages name={name} error={error} bottomText={bottomText} />
+			<FormFieldMessages
+				name={props.name}
+				error={props.error}
+				bottomText={props.bottomText}
+			/>
 		</div>
 	);
 }

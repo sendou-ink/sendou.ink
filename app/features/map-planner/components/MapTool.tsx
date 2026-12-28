@@ -1,24 +1,23 @@
-import clsx from "clsx";
-import { ChevronLeft, ChevronRight } from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
-import { useLoaderData } from "react-router";
+import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import {
 	SendouChipRadio,
 	SendouChipRadioGroup,
 } from "~/components/elements/ChipRadio";
-import { useActionSubmit } from "~/hooks/useActionSubmit";
+import { ChevronLeft, ChevronRight } from "~/components/icons/lucide";
+import { createSeededSignal } from "~/hooks/seeded-signal";
+import { useMutation } from "~/hooks/useMutation";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { modesShort } from "~/modules/in-game-lists/modes";
 import { stageIds } from "~/modules/in-game-lists/stage-ids";
 import { useSearchParamsTyped } from "~/modules/search-params/hooks";
 import { stageMinimapImageUrlWithEnding } from "~/utils/urls";
+import * as mutations from "../api/map-tool-mutations";
+import * as queries from "../api/plans-queries";
 import * as MapCutout from "../core/MapCutout";
 import type * as PlanCallouts from "../core/PlanCallouts";
 import { MAP_SIZE } from "../core/PlanDocument";
 import * as PlanMap from "../core/PlanMap";
-import type { loader } from "../loaders/plans.map-tool.server";
-import { mapToolActionSchema } from "../plans-schemas";
 import { mapToolSearchParams } from "../plans-search-params";
 import styles from "./MapTool.module.css";
 import { CalloutOverlay, CalloutRail } from "./MapToolCallouts";
@@ -83,19 +82,19 @@ interface Render {
  */
 export function MapTool() {
 	const { t } = useTranslation(["game-misc"]);
-	const data = useLoaderData<typeof loader>();
-	const [{ map: mapKey, layer }, setParams] =
-		useSearchParamsTyped(mapToolSearchParams);
-	const { stageId, mode, variant } = PlanMap.parseKey(mapKey)!;
+	const files = createMemo(() => queries.mapToolFiles());
+	const [params, setParams] = useSearchParamsTyped(mapToolSearchParams);
+	const mapKey = () => params().map;
+	const parsed = () => PlanMap.parseKey(mapKey())!;
 	const keys = PlanMap.allKeys();
 	const step = (by: number) =>
 		setParams({
-			map: keys[(keys.indexOf(mapKey) + by + keys.length) % keys.length],
+			map: keys[(keys.indexOf(mapKey()) + by + keys.length) % keys.length],
 		});
 	const pick = (
 		next: Partial<NonNullable<ReturnType<typeof PlanMap.parseKey>>>,
 	) => {
-		const picked = { stageId, mode, variant, ...next };
+		const picked = { ...parsed(), ...next };
 		setParams({
 			map: PlanMap.keyOf({
 				...picked,
@@ -111,8 +110,8 @@ export function MapTool() {
 	};
 
 	return (
-		<div className={styles.tool}>
-			<div className={styles.bar}>
+		<div class={styles.tool}>
+			<div class={styles.bar}>
 				<SendouButton
 					variant="outlined"
 					size="small"
@@ -123,13 +122,16 @@ export function MapTool() {
 				/>
 				<select
 					aria-label="Stage"
-					value={stageId}
 					onChange={(event) =>
-						pick({ stageId: Number(event.target.value) as typeof stageId })
+						pick({
+							stageId: Number(
+								event.currentTarget.value,
+							) as (typeof stageIds)[number],
+						})
 					}
 				>
 					{stageIds.map((id) => (
-						<option key={id} value={id}>
+						<option value={id} selected={id === parsed().stageId}>
 							{id} · {t(`game-misc:STAGE_${id}`)}
 						</option>
 					))}
@@ -137,32 +139,39 @@ export function MapTool() {
 				<SendouChipRadioGroup aria-label="Mode">
 					{modesShort.map((modeShort) => (
 						<SendouChipRadio
-							key={modeShort}
 							name="map-tool-mode"
 							value={modeShort}
-							checked={modeShort === mode}
+							checked={modeShort === parsed().mode}
 							onChange={() => pick({ mode: modeShort })}
 						>
 							{modeShort}
 						</SendouChipRadio>
 					))}
 				</SendouChipRadioGroup>
-				{PlanMap.variantsOf(stageId, mode).length > 0 ? (
+				{PlanMap.variantsOf(parsed().stageId, parsed().mode).length > 0 ? (
 					<select
 						aria-label="Layout"
-						value={variant ?? ""}
 						onChange={(event) =>
 							pick({
-								variant: (event.target.value || undefined) as typeof variant,
+								variant: (event.currentTarget.value || undefined) as ReturnType<
+									typeof parsed
+								>["variant"],
 							})
 						}
 					>
-						<option value="">Standard</option>
-						{PlanMap.variantsOf(stageId, mode).map((mapVariant) => (
-							<option key={mapVariant} value={mapVariant}>
-								{mapVariant}
-							</option>
-						))}
+						<option value="" selected={!parsed().variant}>
+							Standard
+						</option>
+						<For each={PlanMap.variantsOf(parsed().stageId, parsed().mode)}>
+							{(mapVariant) => (
+								<option
+									value={mapVariant}
+									selected={mapVariant === parsed().variant}
+								>
+									{mapVariant}
+								</option>
+							)}
+						</For>
 					</select>
 				) : null}
 				<SendouButton
@@ -173,12 +182,11 @@ export function MapTool() {
 					aria-label="Next map"
 					onClick={() => step(1)}
 				/>
-				<div className={styles.segments}>
+				<div class={styles.segments}>
 					{(["cutout", "callouts"] as const).map((value) => (
 						<button
-							key={value}
 							type="button"
-							aria-pressed={layer === value}
+							aria-pressed={params().layer === value ? "true" : "false"}
 							onClick={() => setParams({ layer: value })}
 						>
 							{value === "cutout" ? "Cutout" : "Callouts"}
@@ -186,13 +194,17 @@ export function MapTool() {
 					))}
 				</div>
 			</div>
-			<StageEditor
-				key={stageId}
-				mapKey={mapKey}
-				layer={layer}
-				storedSettings={data.cutoutSettings[mapKey]}
-				storedCallouts={data.callouts[stageId] ?? []}
-			/>
+			{/* keyed: another stage gets a fresh editor */}
+			<Show when={String(parsed().stageId)} keyed>
+				{(stageKey) => (
+					<StageEditor
+						mapKey={mapKey()}
+						layer={params().layer}
+						storedSettings={files().cutoutSettings[mapKey()]}
+						storedCallouts={files().callouts[Number(stageKey)] ?? []}
+					/>
+				)}
+			</Show>
 		</div>
 	);
 }
@@ -206,105 +218,115 @@ interface EditorProps {
 
 /** What is edited per stage and kept while its modes are flipped through: the callouts and the zoom. Remounted for another stage. */
 function StageEditor(props: EditorProps) {
-	const [callouts, setCallouts] = React.useState(props.storedCallouts);
-	const [selectedCallout, setSelectedCallout] = React.useState<number | null>(
+	const [callouts, setCallouts] = createSeededSignal<PlanCallouts.Callout[]>(
+		() => props.storedCallouts,
+	);
+	const [selectedCallout, setSelectedCallout] = createSignal<number | null>(
 		null,
 	);
-	const [zoom, setZoom] = React.useState<Zoom>("fit");
+	const [zoom, setZoom] = createSignal<Zoom>("fit");
 
 	return (
-		<MapEditor
-			key={props.mapKey}
-			{...props}
-			callouts={callouts}
-			setCallouts={setCallouts}
-			selectedCallout={selectedCallout}
-			setSelectedCallout={setSelectedCallout}
-			zoom={zoom}
-			setZoom={setZoom}
-		/>
+		<Show when={props.mapKey} keyed>
+			{(mapKey) => (
+				<MapEditor
+					mapKey={mapKey}
+					layer={props.layer}
+					storedSettings={props.storedSettings}
+					storedCallouts={props.storedCallouts}
+					callouts={callouts()}
+					setCallouts={setCallouts}
+					selectedCallout={selectedCallout()}
+					setSelectedCallout={setSelectedCallout}
+					zoom={zoom()}
+					setZoom={setZoom}
+				/>
+			)}
+		</Show>
 	);
 }
 
 /** One map's cutout being edited, with its stage's callouts. Remounted for another map. */
-function MapEditor({
-	mapKey,
-	layer,
-	storedSettings,
-	storedCallouts,
-	callouts,
-	setCallouts,
-	selectedCallout,
-	setSelectedCallout,
-	zoom,
-	setZoom,
-}: EditorProps & {
-	callouts: PlanCallouts.Callout[];
-	setCallouts: (callouts: PlanCallouts.Callout[]) => void;
-	selectedCallout: number | null;
-	setSelectedCallout: (index: number | null) => void;
-	zoom: Zoom;
-	setZoom: (zoom: Zoom) => void;
-}) {
-	const { stageId, mode, variant } = PlanMap.parseKey(mapKey)!;
-	const [settings, setSettings] = React.useState(() =>
-		MapCutout.settingsOf(storedSettings),
+function MapEditor(
+	props: EditorProps & {
+		callouts: PlanCallouts.Callout[];
+		setCallouts: (callouts: PlanCallouts.Callout[]) => void;
+		selectedCallout: number | null;
+		setSelectedCallout: (index: number | null) => void;
+		zoom: Zoom;
+		setZoom: (zoom: Zoom) => void;
+	},
+) {
+	const parsed = () => PlanMap.parseKey(props.mapKey)!;
+	const [settings, setSettings] = createSeededSignal<MapCutout.Settings>(() =>
+		MapCutout.settingsOf(props.storedSettings),
 	);
-	const drawnSettings = React.useDeferredValue(settings);
-	const [view, setView] = React.useState<View>("cutout");
-	const [backdrop, setBackdrop] = React.useState<Backdrop>("dark");
-	const [alsoOtherModes, setAlsoOtherModes] = React.useState(false);
-	const [render, setRender] = React.useState<Render | "failed" | null>(null);
-	const [stats, setStats] = React.useState<{
+	const [view, setView] = createSignal<View>("cutout");
+	const [backdrop, setBackdrop] = createSignal<Backdrop>("dark");
+	const [alsoOtherModes, setAlsoOtherModes] = createSignal(false);
+	const [render, setRender] = createSignal<Render | "failed" | null>(null);
+	const [stats, setStats] = createSignal<{
 		box: MapCutout.Cutout["box"];
 		gapsRemoved: number;
 	} | null>(null);
-	const canvasRef = React.useRef<HTMLCanvasElement>(null);
-	const cutterRef = React.useRef<ReturnType<typeof createCutter> | null>(null);
-	const { submit, state } = useActionSubmit(mapToolActionSchema, {
-		encType: "application/json",
-	});
+	let canvas: HTMLCanvasElement | undefined;
+	let cutter: ReturnType<typeof createCutter> | null = null;
+	const saveCutout = useMutation(mutations.saveCutout);
+	const saveCallouts = useMutation(mutations.saveCallouts);
 
-	React.useEffect(() => {
-		let isCancelled = false;
-		loadRender(
-			stageMinimapImageUrlWithEnding({
+	createEffect(
+		() => {
+			const { stageId, mode, variant } = parsed();
+			return stageMinimapImageUrlWithEnding({
 				stageId,
 				mode,
 				style: "MINI",
 				waterLevel: variant === "lowTide" ? "down" : "up",
-			}),
-		).then(
-			(loaded) => {
-				if (isCancelled) return;
-				cutterRef.current = createCutter(loaded);
-				setRender(loaded);
-			},
-			() => {
-				if (!isCancelled) setRender("failed");
-			},
-		);
+			});
+		},
+		(url) => {
+			let isCancelled = false;
+			loadRender(url).then(
+				(loaded) => {
+					if (isCancelled) return;
+					cutter = createCutter(loaded);
+					setRender(loaded);
+				},
+				() => {
+					if (!isCancelled) setRender("failed");
+				},
+			);
 
-		return () => {
-			isCancelled = true;
-		};
-	}, [stageId, mode, variant]);
+			return () => {
+				isCancelled = true;
+			};
+		},
+	);
 
 	// the cutout view is what the callouts are placed over
-	const shownView = layer === "callouts" ? "cutout" : view;
-	React.useEffect(() => {
-		const canvas = canvasRef.current;
-		const cutter = cutterRef.current;
-		if (!canvas || !cutter || !render || render === "failed") return;
+	const shownView = () => (props.layer === "callouts" ? "cutout" : view());
+	createEffect(
+		() => ({ loaded: render(), drawn: settings(), shown: shownView() }),
+		({ loaded, drawn, shown }) => {
+			const target = canvas;
+			const currentCutter = cutter;
+			if (!target || !currentCutter || !loaded || loaded === "failed") return;
 
-		const { segmentation, cutout } = cutter.cut(drawnSettings);
-		draw(canvas, render, cutout, shownView);
-		setStats({ box: cutout.box, gapsRemoved: segmentation.gapsRemoved });
-	}, [render, drawnSettings, shownView]);
+			// deferred: the slider updates first and a fast drag cuts only its latest settings
+			const timeout = setTimeout(() => {
+				const { segmentation, cutout } = currentCutter.cut(drawn);
+				draw(target, loaded, cutout, shown);
+				setStats({ box: cutout.box, gapsRemoved: segmentation.gapsRemoved });
+			});
 
-	const toggleRegionAt = (event: React.MouseEvent<HTMLCanvasElement>) => {
-		const cutter = cutterRef.current;
-		if (!cutter || layer !== "cutout" || view === "render") return;
+			return () => clearTimeout(timeout);
+		},
+	);
+
+	const toggleRegionAt = (
+		event: MouseEvent & { currentTarget: HTMLCanvasElement },
+	) => {
+		if (!cutter || props.layer !== "cutout" || view() === "render") return;
 
 		const bounds = event.currentTarget.getBoundingClientRect();
 		const x = Math.floor(
@@ -313,79 +335,84 @@ function MapEditor({
 		const y = Math.floor(
 			((event.clientY - bounds.top) / bounds.height) * MAP_SIZE.height,
 		);
-		const fixes = cutter.toggled(settings, x, y);
-		if (fixes) setSettings({ ...settings, fixes });
+		const fixes = cutter.toggled(settings(), x, y);
+		if (fixes) setSettings({ ...settings(), fixes });
 	};
 
-	const isUnsaved =
-		JSON.stringify(MapCutout.storedOf(settings) ?? {}) !==
-		JSON.stringify(storedSettings);
-	const save = () =>
-		submit("SAVE_CUTOUT", {
-			keys: alsoOtherModes
+	const isUnsaved = () =>
+		JSON.stringify(MapCutout.storedOf(settings()) ?? {}) !==
+		JSON.stringify(props.storedSettings);
+	const save = () => {
+		const { stageId, variant } = parsed();
+		void saveCutout({
+			keys: alsoOtherModes()
 				? modesShort.map((modeShort) =>
 						PlanMap.keyOf({ stageId, mode: modeShort, variant }),
 					)
-				: [mapKey],
-			settings,
+				: [props.mapKey],
+			settings: settings(),
 		});
+	};
 
 	return (
-		<div className={styles.editor}>
-			<div className={styles.rail}>
-				{layer === "cutout" ? (
+		<div class={styles.editor}>
+			<div class={styles.rail}>
+				{props.layer === "cutout" ? (
 					<>
 						{SLIDERS.map((slider) => (
-							<label key={slider.setting} className={styles.control}>
-								<span className={styles.controlLabel}>
+							<label class={styles.control}>
+								<span class={styles.controlLabel}>
 									{slider.label}
-									<output>{settings[slider.setting]}</output>
+									<output>{settings()[slider.setting]}</output>
 								</span>
 								<input
 									type="range"
 									min={slider.min}
 									max={slider.max}
 									step={1}
-									value={settings[slider.setting]}
-									onChange={(event) =>
+									value={settings()[slider.setting]}
+									onInput={(event) =>
 										setSettings({
-											...settings,
-											[slider.setting]: Number(event.target.value),
+											...settings(),
+											[slider.setting]: Number(event.currentTarget.value),
 										})
 									}
 								/>
 								{"hint" in slider ? (
-									<span className={styles.hint}>{slider.hint}</span>
+									<span class={styles.hint}>{slider.hint}</span>
 								) : null}
 							</label>
 						))}
-						<label className={styles.check}>
+						<label class={styles.check}>
 							<input
 								type="checkbox"
-								checked={settings.removeGaps}
+								checked={settings().removeGaps}
 								onChange={(event) =>
-									setSettings({ ...settings, removeGaps: event.target.checked })
+									setSettings({
+										...settings(),
+										removeGaps: event.currentTarget.checked,
+									})
 								}
 							/>
 							Cut out see-through gaps
 						</label>
-						<div className={styles.control}>
-							<span className={styles.controlLabel}>
+						<div class={styles.control}>
+							<span class={styles.controlLabel}>
 								Region fixes
-								<output>{settings.fixes.length}</output>
+								<output>{settings().fixes.length}</output>
 							</span>
-							<span className={styles.hint}>
+							<span class={styles.hint}>
 								Click a region of the map to cut it out or bring it back.
 							</span>
-							<div className={styles.row}>
+							<div class={styles.row}>
 								<SendouButton
 									variant="outlined"
 									size="small"
-									isDisabled={settings.fixes.length === 0}
+									isDisabled={settings().fixes.length === 0}
 									onClick={() =>
 										setSettings({
-											...settings,
-											fixes: settings.fixes.slice(0, -1),
+											...settings(),
+											fixes: settings().fixes.slice(0, -1),
 										})
 									}
 								>
@@ -394,8 +421,8 @@ function MapEditor({
 								<SendouButton
 									variant="outlined"
 									size="small"
-									isDisabled={settings.fixes.length === 0}
-									onClick={() => setSettings({ ...settings, fixes: [] })}
+									isDisabled={settings().fixes.length === 0}
+									onClick={() => setSettings({ ...settings(), fixes: [] })}
 								>
 									Clear
 								</SendouButton>
@@ -408,71 +435,79 @@ function MapEditor({
 								</SendouButton>
 							</div>
 						</div>
-						<div className={styles.control}>
-							<span className={styles.controlLabel}>View</span>
-							<Segments values={VIEWS} value={view} onChange={setView} />
+						<div class={styles.control}>
+							<span class={styles.controlLabel}>View</span>
+							<Segments values={VIEWS} value={view()} onChange={setView} />
 							<Segments
 								values={BACKDROPS}
-								value={backdrop}
+								value={backdrop()}
 								onChange={setBackdrop}
 							/>
 						</div>
 					</>
 				) : null}
-				<div className={styles.control}>
-					<span className={styles.controlLabel}>Zoom</span>
+				<div class={styles.control}>
+					<span class={styles.controlLabel}>Zoom</span>
 					<Segments
 						values={ZOOMS}
-						value={zoom}
-						onChange={setZoom}
+						value={props.zoom}
+						onChange={props.setZoom}
 						labelOf={(value) => (value === "fit" ? "fit" : `${value}×`)}
 					/>
 				</div>
-				{layer === "callouts" ? (
+				{props.layer === "callouts" ? (
 					<CalloutRail
-						callouts={callouts}
-						selected={selectedCallout}
-						onChange={setCallouts}
-						onSelect={setSelectedCallout}
+						callouts={props.callouts}
+						selected={props.selectedCallout}
+						onChange={props.setCallouts}
+						onSelect={props.setSelectedCallout}
 						newCalloutAt={
-							stats?.box
+							stats()?.box
 								? [
-										Math.round(stats.box.x + stats.box.width / 2),
-										Math.round(stats.box.y + stats.box.height / 2),
+										Math.round(stats()!.box!.x + stats()!.box!.width / 2),
+										Math.round(stats()!.box!.y + stats()!.box!.height / 2),
 									]
 								: [MAP_SIZE.width / 2, MAP_SIZE.height / 2]
 						}
-						onSave={() => submit("SAVE_CALLOUTS", { stageId, callouts })}
-						isSaving={state !== "idle"}
+						onSave={() =>
+							void saveCallouts({
+								stageId: parsed().stageId,
+								callouts: props.callouts,
+							})
+						}
+						isSaving={saveCallouts.pending()}
 						isUnsaved={
-							JSON.stringify(callouts) !== JSON.stringify(storedCallouts)
+							JSON.stringify(props.callouts) !==
+							JSON.stringify(props.storedCallouts)
 						}
 					/>
 				) : null}
-				{layer === "cutout" ? (
+				{props.layer === "cutout" ? (
 					<>
-						<label className={styles.check}>
+						<label class={styles.check}>
 							<input
 								type="checkbox"
-								checked={alsoOtherModes}
-								onChange={(event) => setAlsoOtherModes(event.target.checked)}
+								checked={alsoOtherModes()}
+								onChange={(event) =>
+									setAlsoOtherModes(event.currentTarget.checked)
+								}
 							/>
 							Save for the stage's other modes too
 						</label>
 						<SendouButton
 							onClick={save}
-							isPending={state !== "idle"}
-							isDisabled={render === null || render === "failed"}
+							isPending={saveCutout.pending()}
+							isDisabled={render() === null || render() === "failed"}
 							testId="map-tool-save-cutout"
 						>
-							{isUnsaved ? "Save cutout" : "Save cutout again"}
+							{isUnsaved() ? "Save cutout" : "Save cutout again"}
 						</SendouButton>
-						<span className={styles.hint}>
-							{stats?.box
-								? `${stats.box.width} × ${stats.box.height} at ${stats.box.x}, ${stats.box.y} · ${stats.gapsRemoved} gaps cut${isUnsaved ? " · unsaved changes" : ""}`
+						<span class={styles.hint}>
+							{stats()?.box
+								? `${stats()!.box!.width} × ${stats()!.box!.height} at ${stats()!.box!.x}, ${stats()!.box!.y} · ${stats()!.gapsRemoved} gaps cut${isUnsaved() ? " · unsaved changes" : ""}`
 								: "Nothing left of the render"}
 						</span>
-						<span className={styles.hint}>
+						<span class={styles.hint}>
 							Saving writes the settings, the cutout image, its box and the
 							map's outline into the checkout.
 						</span>
@@ -480,31 +515,37 @@ function MapEditor({
 				) : null}
 			</div>
 			<div
-				className={clsx(styles.viewer, BACKDROP_CLASSES[backdrop])}
-				data-zoom={zoom}
+				class={[styles.viewer, BACKDROP_CLASSES[backdrop()]]}
+				data-zoom={String(props.zoom)}
 			>
-				{render === "failed" ? (
-					<p className={styles.message}>The render didn't load.</p>
+				{render() === "failed" ? (
+					<p class={styles.message}>The render didn't load.</p>
 				) : null}
 				<div
-					className={styles.stage}
-					style={zoom === "fit" ? undefined : { width: MAP_SIZE.width * zoom }}
+					class={styles.stage}
+					style={
+						props.zoom === "fit"
+							? undefined
+							: { width: `${MAP_SIZE.width * props.zoom}px` }
+					}
 				>
 					<canvas
-						ref={canvasRef}
+						ref={(element) => {
+							canvas = element;
+						}}
 						width={MAP_SIZE.width}
 						height={MAP_SIZE.height}
-						className={styles.canvas}
+						class={styles.canvas}
 						onClick={toggleRegionAt}
 						data-testid="map-tool-canvas"
 					/>
-					{layer === "callouts" ? (
+					{props.layer === "callouts" ? (
 						<CalloutOverlay
-							callouts={callouts}
-							selected={selectedCallout}
-							onChange={setCallouts}
-							onSelect={setSelectedCallout}
-							mode={mode}
+							callouts={props.callouts}
+							selected={props.selectedCallout}
+							onChange={props.setCallouts}
+							onSelect={props.setSelectedCallout}
+							mode={parsed().mode}
 						/>
 					) : null}
 				</div>
@@ -513,27 +554,21 @@ function MapEditor({
 	);
 }
 
-function Segments<T extends string | number>({
-	values,
-	value,
-	onChange,
-	labelOf = String,
-}: {
+function Segments<T extends string | number>(props: {
 	values: readonly T[];
 	value: T;
 	onChange: (value: T) => void;
 	labelOf?: (value: T) => string;
 }) {
 	return (
-		<div className={styles.segments}>
-			{values.map((option) => (
+		<div class={styles.segments}>
+			{props.values.map((option) => (
 				<button
-					key={option}
 					type="button"
-					aria-pressed={option === value}
-					onClick={() => onChange(option)}
+					aria-pressed={option === props.value ? "true" : "false"}
+					onClick={() => props.onChange(option)}
 				>
-					{labelOf(option)}
+					{(props.labelOf ?? String)(option)}
 				</button>
 			))}
 		</div>

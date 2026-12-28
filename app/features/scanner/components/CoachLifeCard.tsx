@@ -4,13 +4,14 @@
  * how the objective moved. Tied to the video's time, so stepping life to life
  * while paused flips through the cards.
  */
-import { Crosshair, Flag, Zap } from "lucide-react";
-import type { ReactNode } from "react";
+import type { JSX } from "@solidjs/web";
+import { createMemo, For, Show } from "solid-js";
 import {
 	OutlinedImage,
 	SpecialWeaponImage,
 	WeaponImage,
 } from "~/components/Image";
+import { Crosshair, Flag, Zap } from "~/components/icons/lucide";
 import { formatMinutesSeconds } from "~/utils/duration";
 import { abilityImageUrl } from "~/utils/urls";
 import * as CoachEvents from "../core/CoachEvents";
@@ -24,108 +25,146 @@ const SHOWN_S = 5;
 const MOUNTED_S = SHOWN_S + 1;
 const ICON_SIZE = 24;
 
-export function CoachLifeCard({
-	lives,
-	match,
-	currentTime,
-}: {
+export function CoachLifeCard(props: {
 	lives: readonly CoachEvents.CoachLife[];
 	match: ScannerMatch;
 	currentTime: number;
 }) {
-	const index = lives.findLastIndex(
-		(candidate) => candidate.start <= currentTime,
+	const index = createMemo(() =>
+		props.lives.findLastIndex(
+			(candidate) => candidate.start <= props.currentTime,
+		),
 	);
-	const life = lives[index];
-	if (!life?.summary) return null;
-	const elapsed = currentTime - life.start;
-	if (elapsed >= MOUNTED_S) return null;
+	const life = () => props.lives[index()];
+	/** the shown life's start, the card's key: a new life mounts a new card */
+	const shownStart = createMemo(() => {
+		const current = life();
+		if (!current?.summary) return null;
+		if (props.currentTime - current.start >= MOUNTED_S) return null;
+		return current.start;
+	});
 
-	const { summary } = life;
-	const povTeam = CoachEvents.povTeamOf(match) ?? 0;
-	const enemies = match.teams[povTeam === 0 ? 1 : 0].players;
-	const povWeaponId = match.pov
-		? (match.teams[povTeam].players[match.pov.index]?.weaponId ?? null)
-		: null;
-	const specialWeaponId =
-		povWeaponId === null
+	return (
+		<For each={shownStart() === null ? [] : [shownStart()!]}>
+			{(start) => (
+				<Show when={life()?.summary}>
+					{(summary) => (
+						<LifeCard
+							summary={summary()}
+							index={index()}
+							count={props.lives.length}
+							match={props.match}
+							isFading={props.currentTime - start >= SHOWN_S}
+						/>
+					)}
+				</Show>
+			)}
+		</For>
+	);
+}
+
+function LifeCard(props: {
+	summary: NonNullable<CoachEvents.CoachLife["summary"]>;
+	index: number;
+	count: number;
+	match: ScannerMatch;
+	isFading: boolean;
+}) {
+	const povTeam = () => CoachEvents.povTeamOf(props.match) ?? 0;
+	const enemies = () => props.match.teams[povTeam() === 0 ? 1 : 0].players;
+	const specialWeaponId = () => {
+		const pov = props.match.pov;
+		const povWeaponId = pov
+			? (props.match.teams[povTeam()].players[pov.index]?.weaponId ?? null)
+			: null;
+		return povWeaponId === null
 			? null
 			: (WEAPON_KITS.get(String(povWeaponId))?.special ?? null);
+	};
 
 	return (
 		<div
-			key={life.start}
-			className={styles.card}
-			data-fading={elapsed >= SHOWN_S}
-			aria-hidden
+			class={styles.card}
+			data-fading={String(props.isFading)}
+			aria-hidden="true"
 		>
-			<div className={styles.header}>
-				<span className={styles.life}>
-					Life {index + 1}/{lives.length}
+			<div class={styles.header}>
+				<span class={styles.life}>
+					Life {props.index + 1}/{props.count}
 				</span>
-				<span className={styles.duration}>
-					{formatMinutesSeconds(summary.duration)}
+				<span class={styles.duration}>
+					{formatMinutesSeconds(props.summary.duration)}
 				</span>
 			</div>
-			{summary.kills ? (
-				<Row icon={<Crosshair />}>
-					{summary.kills.length === 0
+			<Show when={props.summary.kills}>
+				{(kills) => (
+					<Row icon={<Crosshair />}>
+						{kills().length === 0 ? (
+							"—"
+						) : (
+							<For each={kills()}>
+								{(kill) => {
+									const weaponId = () => {
+										const slot = victimSlot(kill.name, enemies());
+										return slot === null
+											? null
+											: (enemies()[slot]?.weaponId ?? null);
+									};
+									return (
+										<Show when={weaponId() !== null} fallback={<UnknownIcon />}>
+											<WeaponImage
+												weaponSplId={weaponId()!}
+												variant="badge"
+												size={ICON_SIZE}
+											/>
+										</Show>
+									);
+								}}
+							</For>
+						)}
+					</Row>
+				)}
+			</Show>
+			{props.summary.specialsUsed !== null ? (
+				<Row icon={<Zap />}>
+					{props.summary.specialsUsed === 0
 						? "—"
-						: summary.kills.map((kill, killIndex) => {
-								const slot = victimSlot(kill.name, enemies);
-								const weaponId =
-									slot === null ? null : (enemies[slot]?.weaponId ?? null);
-								return weaponId === null ? (
-									<UnknownIcon key={killIndex} />
+						: Array.from({ length: props.summary.specialsUsed ?? 0 }, () => {
+								const special = specialWeaponId();
+								return special === null ? (
+									<UnknownIcon />
 								) : (
-									<WeaponImage
-										key={killIndex}
-										weaponSplId={weaponId}
-										variant="badge"
+									<SpecialWeaponImage
+										specialWeaponId={special}
 										size={ICON_SIZE}
 									/>
 								);
 							})}
 				</Row>
 			) : null}
-			{summary.specialsUsed !== null ? (
-				<Row icon={<Zap />}>
-					{summary.specialsUsed === 0
-						? "—"
-						: Array.from({ length: summary.specialsUsed }, (_, useIndex) =>
-								specialWeaponId === null ? (
-									<UnknownIcon key={useIndex} />
-								) : (
-									<SpecialWeaponImage
-										key={useIndex}
-										specialWeaponId={specialWeaponId}
-										size={ICON_SIZE}
-									/>
-								),
-							)}
-				</Row>
-			) : null}
-			{summary.control ? (
-				<Row
-					icon={
-						<Flag
-							className={styles.controlFlag}
-							data-outcome={controlOutcome(summary.control)}
-						/>
-					}
-				>
-					{controlText(summary.control)}
-				</Row>
-			) : null}
+			<Show when={props.summary.control}>
+				{(control) => (
+					<Row
+						icon={
+							<Flag
+								class={styles.controlFlag}
+								data-outcome={controlOutcome(control())}
+							/>
+						}
+					>
+						{controlText(control())}
+					</Row>
+				)}
+			</Show>
 		</div>
 	);
 }
 
-function Row({ icon, children }: { icon: ReactNode; children: ReactNode }) {
+function Row(props: { icon: JSX.Element; children: JSX.Element }) {
 	return (
-		<div className={styles.row}>
-			<span className={styles.rowIcon}>{icon}</span>
-			<span className={styles.rowContent}>{children}</span>
+		<div class={styles.row}>
+			<span class={styles.rowIcon}>{props.icon}</span>
+			<span class={styles.rowContent}>{props.children}</span>
 		</div>
 	);
 }

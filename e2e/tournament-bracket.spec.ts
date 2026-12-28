@@ -55,6 +55,29 @@ test.describe("Tournament bracket", () => {
 		await expect(matchPage.tab("action")).toBeVisible();
 	});
 
+	test("shows an opponent's friend code on their card in the rosters", async ({
+		page,
+		factories,
+	}) => {
+		const opponent = await factories.UserFactory.create({
+			defaultName: "Opposing Olive",
+			friendCode: "1234-5678-9012",
+		});
+		const { tournament, matchId } = await createInProgressMatch(factories, {
+			name: "Card Cup",
+			friendId: NZAP_TEST_ID,
+			opponentId: opponent.id,
+		});
+
+		await impersonate(page, NZAP_TEST_ID);
+		const matchPage = new TournamentMatchPage(page);
+		await matchPage.goto({ tournamentId: tournament.id, matchId });
+		await matchPage.openTab("rosters");
+
+		const card = await matchPage.openUserCard("Opposing Olive");
+		await expect(card.friendCode("1234-5678-9012")).toBeVisible();
+	});
+
 	test("only asks for weapons of the maps played", async ({
 		page,
 		factories,
@@ -198,6 +221,33 @@ test.describe("Tournament bracket", () => {
 		await match.endSetWithRandomWinner();
 
 		await expect(match.locators.finalBanner).toBeVisible();
+	});
+
+	test("shows the undone score when going straight back to the bracket", async ({
+		page,
+		factories,
+	}) => {
+		const { tournament, matchId } = await createInProgressMatch(factories, {
+			name: "Corrected Cup",
+			friendId: NZAP_TEST_ID,
+		});
+		await factories.TournamentFactory.playMatches(tournament.id, {
+			matchIds: [matchId],
+			mapCount: 1,
+		});
+		await impersonate(page);
+		const matchPage = new TournamentMatchPage(page);
+		await matchPage.goto({ tournamentId: tournament.id, matchId });
+		const brackets = await matchPage.backToBracket();
+		await expect(brackets.matchScores(matchId)).toHaveText(["1", "0"]);
+
+		// quick enough for the router to still have the bracket in its cache
+		await brackets.openMatch(matchId);
+		await matchPage.openTab("action");
+		await matchPage.undoLastReport();
+		await matchPage.backToBracket();
+
+		await expect(brackets.matchScores(matchId)).toHaveText(["0", "0"]);
 	});
 
 	test("shows a result reported while the app was suspended", async ({

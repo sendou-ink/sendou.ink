@@ -116,7 +116,6 @@ console.log(
 matcher.destroy();
 process.exit(failures.length === 0 ? 0 : 1);
 
-/** Fixture frames grouped by detector folder, in a stable order. */
 function fixtureGroups(): string[][] {
 	return readdirSync(FIXTURES_DIR)
 		.filter((dir) => statSync(join(FIXTURES_DIR, dir)).isDirectory())

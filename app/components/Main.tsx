@@ -1,40 +1,28 @@
-import clsx from "clsx";
-import type * as React from "react";
+import type { JSX } from "@solidjs/web";
 import styles from "./Main.module.css";
 
-export function Main({
-	children,
-	className,
-	halfWidth,
-	bigger,
-	breakoutContainer,
-	style,
-	testId,
-}: {
-	children: React.ReactNode;
-	className?: string;
+export function Main(props: {
+	children: JSX.Element;
+	class?: string;
 	halfWidth?: boolean;
 	bigger?: boolean;
 	breakoutContainer?: boolean;
-	style?: React.CSSProperties;
+	style?: JSX.CSSProperties;
 	testId?: string;
 }) {
 	return (
 		<main
-			className={clsx(
+			class={[
 				styles.main,
 				styles.normal,
-				{
-					[styles.narrow]: halfWidth,
-					[styles.wide]: bigger,
-				},
-				className,
-			)}
-			data-main-breakout={breakoutContainer || undefined}
-			data-testid={testId}
-			style={style}
+				{ [styles.narrow]: props.halfWidth, [styles.wide]: props.bigger },
+				props.class,
+			]}
+			data-main-breakout={props.breakoutContainer ? "true" : undefined}
+			data-testid={props.testId}
+			style={props.style}
 		>
-			{children}
+			{props.children}
 		</main>
 	);
 }

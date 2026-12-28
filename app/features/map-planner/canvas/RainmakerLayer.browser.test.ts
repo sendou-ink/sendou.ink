@@ -1,4 +1,3 @@
-import Konva from "konva";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import type { Projection } from "../core/MapProjection";
 import * as PlanDocument from "../core/PlanDocument";
@@ -6,6 +5,7 @@ import * as PlanEditor from "../core/PlanEditor";
 import * as PlanMap from "../core/PlanMap";
 import { planOf } from "../tests/fixtures";
 import * as BoardView from "./BoardView";
+import * as Konva from "./Konva";
 import * as RainmakerLayer from "./RainmakerLayer";
 
 /** Straight from above, ten map pixels a world unit. */
@@ -111,7 +111,6 @@ function setUp({
 		container.remove();
 	};
 
-	/** Presses the mouse at the first point of the stage, moves it through the others and lets go at the last. */
 	const drag = (points: PlanDocument.Point[]) => {
 		const rect = container.getBoundingClientRect();
 		const init = ([x, y]: PlanDocument.Point, buttons = 1) => ({

@@ -87,7 +87,6 @@ const ON_AIR_PATH =
 	/^\/(broadcast\/program|to\/\d+\/broadcast\/[^/]+\/program)\/?$/;
 const DESIGN_CANVAS_PATH = /^\/to\/\d+\/broadcast\/[^/]+\/design\/canvas\/?$/;
 
-/** Whether the path is of a page OBS shows: a user's OBS URL or a broadcast's own program page. */
 export const isOnAirPath = (pathname: string) => ON_AIR_PATH.test(pathname);
 
 /**

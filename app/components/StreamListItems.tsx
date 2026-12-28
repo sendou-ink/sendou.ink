@@ -1,23 +1,25 @@
-import { Bookmark, BookmarkCheck } from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
-import { useFetcher } from "react-router";
+import type { JSX } from "@solidjs/web";
+import { startOfMinute } from "date-fns";
+import { createMemo, For } from "solid-js";
+import { Bookmark, BookmarkCheck } from "~/components/icons/lucide";
 import type { SidebarStream } from "~/features/core/streams/streams.server";
+import * as tournamentMutations from "~/features/tournament/api/tournament-mutations";
 import { useFormatDistanceToNow } from "~/hooks/intl/useFormatDistanceToNow";
 import { useRelativeDayFormat } from "~/hooks/intl/useRelativeDayFormat";
+import { useAutoRerender } from "~/hooks/useAutoRerender";
 import { useHydrated } from "~/hooks/useHydrated";
+import { useMutation } from "~/hooks/useMutation";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { databaseTimestampToDate } from "~/utils/dates";
-import { navIconUrl, tournamentInfoPage } from "~/utils/urls";
+import { navIconUrl } from "~/utils/urls";
 import { Image } from "./Image";
 import { ListLink } from "./ListItem";
 import styles from "./StreamListItems.module.css";
 import { TierPill } from "./TierPill";
 
-export function StreamListItems({
-	streams,
-	isLoggedIn,
-	savedTournamentIds,
-}: {
+const WHOLE_MINUTES = { alignTo: new Date(0) };
+
+export function StreamListItems(props: {
 	streams: SidebarStream[];
 	isLoggedIn?: boolean;
 	savedTournamentIds?: number[];
@@ -27,126 +29,129 @@ export function StreamListItems({
 	const { formatRelativeDate, isLoaded: isRelativeDateLoaded } =
 		useRelativeDayFormat();
 	const isHydrated = useHydrated();
+	const now = useAutoRerender("minute", WHOLE_MINUTES);
+	// to the minute, as a live stream's start can be the moment it was read
+	const hasStarted = (stream: SidebarStream) =>
+		startOfMinute(databaseTimestampToDate(stream.startsAt)) <= now();
 
 	return (
-		<>
-			{streams.map((stream, i) => {
-				const startsAtDate = databaseTimestampToDate(stream.startsAt);
-				const isUpcoming = startsAtDate.getTime() > Date.now();
-				const prevStream = streams.at(i - 1);
-				const prevIsLive =
-					prevStream &&
-					databaseTimestampToDate(prevStream.startsAt).getTime() <= Date.now();
-				const showUpcomingDivider = isUpcoming && prevIsLive;
-				const tournamentId = stream.id.startsWith("upcoming-")
-					? Number(stream.id.replace("upcoming-", ""))
-					: null;
+		<For each={props.streams} keyed={(stream) => stream.id}>
+			{(stream, i) => {
+				const startsAtDate = () => databaseTimestampToDate(stream().startsAt);
+				const isUpcoming = createMemo(() => !hasStarted(stream()));
+				const showUpcomingDivider = () => {
+					const prevStream = props.streams.at(i() - 1);
+
+					return isUpcoming() && prevStream && hasStarted(prevStream);
+				};
+				const tournamentId = () =>
+					stream().id.startsWith("upcoming-")
+						? Number(stream().id.replace("upcoming-", ""))
+						: null;
 
 				return (
-					<React.Fragment key={stream.id}>
-						{showUpcomingDivider ? (
-							<div className={styles.upcomingDivider}>
+					<>
+						{showUpcomingDivider() ? (
+							<div class={styles.upcomingDivider}>
 								{t("front:sideNav.streams.upcoming")}
 							</div>
 						) : null}
 						<ListLink
-							to={stream.url}
-							imageUrl={stream.imageUrl}
-							overlayIconUrl={stream.overlayIconUrl}
+							to={stream().url}
+							imageUrl={stream().imageUrl}
+							overlayIconUrl={stream().overlayIconUrl}
 							subtitle={
-								stream.peakXp ? (
-									<span className={styles.xpSubtitle}>
+								stream().peakXp ? (
+									<span class={styles.xpSubtitle}>
 										<Image
 											path={navIconUrl("xsearch")}
 											alt=""
-											className={styles.xpIcon}
+											class={styles.xpIcon}
 										/>
-										{stream.peakXp}
+										{stream().peakXp}
 									</span>
-								) : stream.subtitle ? (
-									stream.subtitle
-								) : isUpcoming && isRelativeDateLoaded ? (
-									formatRelativeDate(stream.startsAt)
-								) : isUpcoming || !isHydrated ? (
-									<span className="invisible">Placeholder</span>
+								) : stream().subtitle ? (
+									stream().subtitle
+								) : isUpcoming() && isRelativeDateLoaded() ? (
+									formatRelativeDate(stream().startsAt)
+								) : isUpcoming() || !isHydrated() ? (
+									<span class="invisible">Placeholder</span>
 								) : (
-									formatDistanceToNow(startsAtDate, {
+									formatDistanceToNow(startsAtDate(), {
 										addSuffix: true,
 									})
 								)
 							}
 							badge={
-								!isUpcoming ? (
+								!isUpcoming() ? (
 									"LIVE"
 								) : (
-									<div className={styles.badgeRow}>
-										{isLoggedIn && tournamentId !== null ? (
+									<div class={styles.badgeRow}>
+										{props.isLoggedIn && tournamentId() !== null ? (
 											<SaveTournamentStreamButton
-												tournamentId={tournamentId}
+												tournamentId={tournamentId()!}
 												isSaved={
-													savedTournamentIds?.includes(tournamentId) ?? false
+													props.savedTournamentIds?.includes(tournamentId()!) ??
+													false
 												}
 											/>
 										) : null}
-										{streamTierBadge(stream)}
+										{streamTierBadge(stream())}
 									</div>
 								)
 							}
-							badgeVariant={!isUpcoming ? "warning" : undefined}
+							badgeVariant={!isUpcoming() ? "warning" : undefined}
 						>
-							{stream.name}
+							{stream().name}
 						</ListLink>
-					</React.Fragment>
+					</>
 				);
-			})}
-		</>
+			}}
+		</For>
 	);
 }
 
-function SaveTournamentStreamButton({
-	tournamentId,
-	isSaved,
-}: {
+function SaveTournamentStreamButton(props: {
 	tournamentId: number;
 	isSaved: boolean;
 }) {
-	const fetcher = useFetcher();
+	const save = useMutation(tournamentMutations.saveTournament);
+	const unsave = useMutation(tournamentMutations.unsaveTournament);
 
-	const optimisticSaved =
-		fetcher.formData?.get("_action") === "SAVE_TOURNAMENT"
-			? true
-			: fetcher.formData?.get("_action") === "UNSAVE_TOURNAMENT"
-				? false
-				: isSaved;
+	const displayedSaved = () =>
+		save.pending() ? true : unsave.pending() ? false : props.isSaved;
 
-	const Icon = optimisticSaved ? BookmarkCheck : Bookmark;
+	const toggle = () => {
+		if (save.pending() || unsave.pending()) return;
+
+		void (displayedSaved() ? unsave : save)(props.tournamentId);
+	};
 
 	return (
-		<fetcher.Form
-			method="post"
-			action={tournamentInfoPage(tournamentId)}
-			onClick={(e) => e.stopPropagation()}
+		<button
+			type="button"
+			class={styles.saveIconButton}
+			title="Save"
+			// natively, so the click doesn't reach the router's link handling of the surrounding link
+			ref={(button) =>
+				button.addEventListener("click", (event) => {
+					event.preventDefault();
+					event.stopPropagation();
+					toggle();
+				})
+			}
 		>
-			<input
-				type="hidden"
-				// biome-ignore lint/plugin: bare icon button that also posts revalidateRoot for the root loader
-				name="_action"
-				value={optimisticSaved ? "UNSAVE_TOURNAMENT" : "SAVE_TOURNAMENT"}
-			/>
-			<input type="hidden" name="revalidateRoot" value="true" />
-			<button type="submit" className={styles.saveIconButton} title="Save">
-				<Icon size={14} />
-			</button>
-		</fetcher.Form>
+			{displayedSaved() ? <BookmarkCheck size={14} /> : <Bookmark size={14} />}
+		</button>
 	);
 }
 
-function streamTierBadge(stream: SidebarStream): React.ReactNode {
+function streamTierBadge(stream: SidebarStream): JSX.Element {
 	const tier = stream.tier ?? stream.tentativeTier;
 	if (!tier) return undefined;
 
 	return (
-		<div className={styles.tierBadge}>
+		<div class={styles.tierBadge}>
 			<TierPill
 				tier={tier}
 				isTentative={!stream.tier && !!stream.tentativeTier}

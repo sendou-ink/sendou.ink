@@ -33,8 +33,6 @@ export interface SearchParamDoc {
 	schemaHtml: string | null;
 	/** Source of the default, `null` for nullable params declaring none. */
 	default: string;
-	/** Source of the `loader` option. */
-	loader: string | null;
 	resets: string[];
 	compress: boolean;
 	timeDependent: boolean;
@@ -259,7 +257,6 @@ function searchParamsOf(file: ParsedFile, shape: ObjectExpression) {
 					: null
 				: highlight(textOf(file, value)),
 			default: options.get("default") ?? (helper === "page" ? "1" : "null"),
-			loader: options.get("loader") ?? (helper === "page" ? "true" : null),
 			resets: stringItems(options.get("resets")),
 			compress: options.get("compress") === "true",
 			timeDependent: options.get("timeDependent") === "true",

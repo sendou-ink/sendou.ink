@@ -1,30 +1,44 @@
+import { tz } from "@date-fns/tz";
+import { defineFileRoute } from "@solidjs/router/fs";
 import { format } from "date-fns";
-import { Check, Download, Funnel, Megaphone, Star } from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
-import type { MetaFunction } from "react-router";
-import { useLoaderData } from "react-router";
 import * as R from "remeda";
+import { createMemo, createSignal, For, latest, Show } from "solid-js";
 import * as v from "valibot";
 import { EmptyState } from "~/components/EmptyState";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
 import { SendouSelect, SendouSelectItem } from "~/components/elements/Select";
-import { FilterBar } from "~/components/filter-bar/FilterBar";
+import {
+	FilterBar,
+	type FilterBarPill,
+} from "~/components/filter-bar/FilterBar";
+import {
+	Check,
+	Download,
+	Funnel,
+	Megaphone,
+	Star,
+} from "~/components/icons/lucide";
 import { LocaleTime } from "~/components/LocaleTime";
 import { associationsPage } from "~/features/associations/associations-urls";
 import { useUser } from "~/features/auth/core/user";
-import { useTopicRevalidation } from "~/features/chat/chat-hooks";
+import { createLiveData, useLiveQueries } from "~/features/chat/chat-hooks";
+import { useEventsTopic } from "~/features/events/events-hooks";
+import { UserCardsContext } from "~/features/user-card/components/UserCard";
 import { DualSelectFormField } from "~/form/fields/DualSelectFormField";
 import { TimeRangeFormField } from "~/form/fields/TimeRangeFormField";
-import { useActionSubmit } from "~/hooks/useActionSubmit";
-import { useHydrated } from "~/hooks/useHydrated";
+import { useUserIntlPreference } from "~/hooks/intl/useUserIntlPreference";
+import { createSeededSignal } from "~/hooks/seeded-signal";
+import { useMetaTags } from "~/hooks/useMetaTags";
+import { useMutation } from "~/hooks/useMutation";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import {
+	useLocationSearchParams,
 	useSearchParam,
 	useSearchParamsTyped,
 } from "~/modules/search-params/hooks";
-import { databaseTimestampToDate } from "~/utils/dates";
-import { metaTags, ogPageImage } from "~/utils/remix";
-import type { SendouRouteHandle } from "~/utils/remix.server";
+import { databaseTimestampToDate, localTimeZone } from "~/utils/dates";
+import { ogPageImage } from "~/utils/meta-tags";
+import type { SendouRouteHandle } from "~/utils/route-handle";
 import { timeString } from "~/utils/schema";
 import { navIconUrl, scrimsPage } from "~/utils/urls";
 import {
@@ -34,19 +48,28 @@ import {
 	SendouTabs,
 } from "../../../components/elements/Tabs";
 import { Main } from "../../../components/Main";
-import { action } from "../actions/scrims.server";
+import * as mutations from "../api/scrim-post-mutations";
+import * as queries from "../api/scrim-post-queries";
 import { ScrimPostCard, ScrimRequestCard } from "../components/ScrimCard";
 import * as Scrim from "../core/Scrim";
-import { loader } from "../loaders/scrims.server";
 import { LUTI_DIVS, SCRIMS_CHANNEL } from "../scrims-constants";
-import { type newRequestSchema, scrimsActionSchema } from "../scrims-schemas";
-import { scrimsSearchParams } from "../scrims-search-params";
+import { ScrimPostsContext, useScrimPosts } from "../scrims-hooks";
+import {
+	scrimsFiltersSearchParams,
+	scrimsSearchParams,
+} from "../scrims-search-params";
 import type { LutiDiv, ScrimFilters, ScrimPost } from "../scrims-types";
 import styles from "./scrims.module.css";
 
-export { action, loader };
-
-export type NewRequestFormFields = v.InferOutput<typeof newRequestSchema>;
+export const route = defineFileRoute("/scrims", {
+	preload: ({ location }) => {
+		const filters = scrimsFiltersSearchParams.parse(
+			new URLSearchParams(location.search),
+		);
+		void queries.scrimPosts(filters.associationId);
+		void queries.scrimFilters(filters);
+	},
+});
 
 export const handle: SendouRouteHandle = {
 	i18n: ["calendar", "schedule", "scrims", "user", "q"],
@@ -57,239 +80,301 @@ export const handle: SendouRouteHandle = {
 	}),
 };
 
-export const meta: MetaFunction<typeof loader> = (args) => {
-	return metaTags({
-		title: "Scrims",
-		ogTitle: "Splatoon scrim finder",
-		description:
-			"Schedule scrims against competitive teams. Make your own post or browse available scrims.",
-		image: ogPageImage("scrims"),
-		location: args.location,
-	});
-};
+type ScrimFiltersData = Awaited<ReturnType<typeof queries.scrimFilters>>;
+
+const DIV_ITEMS = LUTI_DIVS.map((div) => ({ label: div, value: div }));
 
 export default function ScrimsPage() {
 	const user = useUser();
 	const { t } = useTranslation(["calendar", "scrims"]);
-	const data = useLoaderData<typeof loader>();
-	const isHydrated = useHydrated();
-	useTopicRevalidation(SCRIMS_CHANNEL);
+	const { timeZone, isLoaded } = useUserIntlPreference();
+	const filtersParams = useLocationSearchParams(scrimsFiltersSearchParams);
+	const posts = createLiveData(queries.scrimPosts, () => [
+		filtersParams().associationId,
+	]);
+	const filters = createMemo(() => queries.scrimFilters(filtersParams()));
+	useEventsTopic(() => SCRIMS_CHANNEL);
+	useLiveQueries([queries.scrimPosts.key]);
 	const [autoScrollToPostId] = useSearchParam(
 		scrimsSearchParams,
 		"pendingRequestPostId",
 	);
 
-	// kept in state because the search param is cleared after the auto scroll
-	const [pendingRequestPostId, setPendingRequestPostId] =
-		React.useState(autoScrollToPostId);
-	if (
-		autoScrollToPostId !== null &&
-		autoScrollToPostId !== pendingRequestPostId
-	) {
-		setPendingRequestPostId(autoScrollToPostId);
-	}
+	// kept apart from the search param because the search param is cleared after the auto scroll
+	const pendingRequestPostId = createMemo<number | null>(
+		(previous) => autoScrollToPostId() ?? previous ?? null,
+	);
 
-	if (!isHydrated)
-		return (
-			<Main>
-				<div className={styles.placeholder} />
-			</Main>
-		);
+	useMetaTags(() => ({
+		title: "Scrims",
+		ogTitle: "Splatoon scrim finder",
+		description:
+			"Schedule scrims against competitive teams. Make your own post or browse available scrims.",
+		image: ogPageImage("scrims"),
+	}));
 
 	return (
-		<Main className="stack lg">
-			<div className="stack horizontal sm items-center flex-wrap">
-				{user ? (
-					<LinkButton size="small" to={associationsPage()} variant="outlined">
-						{t("scrims:associations.title")}
-					</LinkButton>
-				) : null}
-				<Filters />
-			</div>
-			<SendouTabs
-				key={pendingRequestPostId}
-				defaultSelectedKey={
-					pendingRequestPostId !== null
-						? "available"
-						: data.posts.owned.length > 0
-							? "owned"
-							: data.posts.booked.length > 0
-								? "booked"
-								: "available"
-				}
-			>
-				{user ? (
-					<SendouTabList sticky>
-						<SendouTab
-							id="available"
-							icon={<Megaphone />}
-							number={data.posts.neutral.length}
-							data-testid="available-scrims-tab"
-						>
-							{t("scrims:tabs.available")}
-						</SendouTab>
-						<SendouTab
-							id="owned"
-							isDisabled={!user}
-							icon={<Download />}
-							number={data.posts.owned.length}
-						>
-							{t("scrims:tabs.owned")}
-						</SendouTab>
-						<SendouTab
-							id="booked"
-							isDisabled={!user}
-							icon={<Check />}
-							number={data.posts.booked.length}
-							data-testid="booked-scrims-tab"
-						>
-							{t("scrims:tabs.booked")}
-						</SendouTab>
-					</SendouTabList>
-				) : null}
-				<SendouTabPanel id="available">
-					{data.posts.neutral.length > 0 ? (
-						<ScrimsDaySeparatedCards
-							posts={data.posts.neutral}
-							filters={data.filters}
-							pendingRequestPostId={pendingRequestPostId}
-							autoScrollToPostId={autoScrollToPostId}
-						/>
-					) : (
-						<EmptyState navItem="scrims">
-							{t("scrims:noneAvailable")}
-						</EmptyState>
-					)}
-				</SendouTabPanel>
-				<SendouTabPanel id="owned">
-					{data.posts.owned.length > 0 ? (
-						<ScrimsDaySeparatedOwnedCards posts={data.posts.owned} />
-					) : (
-						<EmptyState navItem="scrims">{t("scrims:noOwnedPosts")}</EmptyState>
-					)}
-				</SendouTabPanel>
-				<SendouTabPanel id="booked">
-					{data.posts.booked.length > 0 ? (
-						<ScrimsDaySeparatedBookedCards posts={data.posts.booked} />
-					) : (
-						<EmptyState navItem="scrims">
-							{t("scrims:noBookedScrims")}
-						</EmptyState>
-					)}
-				</SendouTabPanel>
-			</SendouTabs>
-			<div className="mt-6 text-xs text-center text-lighter">
-				{t("calendar:inYourTimeZone")}{" "}
-				{Intl.DateTimeFormat().resolvedOptions().timeZone}
-			</div>
-		</Main>
+		<Show
+			when={isLoaded()}
+			fallback={
+				<Main>
+					<div class={styles.placeholder} />
+				</Main>
+			}
+		>
+			<ScrimPostsContext value={posts}>
+				<UserCardsContext value={() => posts().userCards}>
+					<Main class="stack lg">
+						<div class="stack horizontal sm items-center flex-wrap">
+							{user() ? (
+								<LinkButton
+									size="small"
+									to={associationsPage()}
+									variant="outlined"
+								>
+									{t("scrims:associations.title")}
+								</LinkButton>
+							) : null}
+							<Filters data={filters()} />
+						</div>
+						<Show when={String(pendingRequestPostId())} keyed>
+							{(_pendingRequestPostIdKey) => (
+								<ScrimsTabs
+									filters={filters().filters}
+									pendingRequestPostId={pendingRequestPostId()}
+									autoScrollToPostId={autoScrollToPostId()}
+								/>
+							)}
+						</Show>
+						<div class="mt-6 text-xs text-center text-lighter">
+							{t("calendar:inYourTimeZone")} {timeZone() ?? localTimeZone()}
+						</div>
+					</Main>
+				</UserCardsContext>
+			</ScrimPostsContext>
+		</Show>
 	);
 }
 
-function Filters() {
-	const { t } = useTranslation(["scrims", "forms", "common"]);
-	const data = useLoaderData<typeof loader>();
-	const [params, setParams] = useSearchParamsTyped(scrimsSearchParams);
-	const persistFilters = useActionSubmit(scrimsActionSchema, {
-		encType: "application/json",
-	});
+function ScrimsTabs(props: {
+	filters: ScrimFilters;
+	pendingRequestPostId: number | null;
+	autoScrollToPostId: number | null;
+}) {
+	const user = useUser();
+	const { t } = useTranslation(["scrims"]);
+	const data = useScrimPosts();
 
-	// once edited the URL is the whole truth, and it is ahead of the loader data while a change loads
-	const filters = params.useDefaults
-		? data.filters
-		: R.pick(params, ["weekdayTimes", "weekendTimes", "divs"]);
+	// the tab shown on mount only, posts changing later (e.g. deleting the last owned one) keep the selected tab
+	const defaultSelectedKey = createMemo<string>(
+		(previous) =>
+			previous ??
+			(props.pendingRequestPostId !== null
+				? "available"
+				: data().posts.owned.length > 0
+					? "owned"
+					: data().posts.booked.length > 0
+						? "booked"
+						: "available"),
+	);
+
+	return (
+		<SendouTabs defaultSelectedKey={defaultSelectedKey()}>
+			{user() ? (
+				<SendouTabList sticky>
+					<SendouTab
+						id="available"
+						icon={<Megaphone />}
+						number={data().posts.neutral.length}
+						data-testid="available-scrims-tab"
+					>
+						{t("scrims:tabs.available")}
+					</SendouTab>
+					<SendouTab
+						id="owned"
+						isDisabled={!user()}
+						icon={<Download />}
+						number={data().posts.owned.length}
+					>
+						{t("scrims:tabs.owned")}
+					</SendouTab>
+					<SendouTab
+						id="booked"
+						isDisabled={!user()}
+						icon={<Check />}
+						number={data().posts.booked.length}
+						data-testid="booked-scrims-tab"
+					>
+						{t("scrims:tabs.booked")}
+					</SendouTab>
+				</SendouTabList>
+			) : null}
+			<SendouTabPanel id="available">
+				<Show
+					when={data().posts.neutral.length > 0}
+					fallback={
+						<EmptyState navItem="scrims">
+							{t("scrims:noneAvailable")}
+						</EmptyState>
+					}
+				>
+					<ScrimsDaySeparatedCards
+						posts={data().posts.neutral}
+						filters={props.filters}
+						pendingRequestPostId={props.pendingRequestPostId}
+						autoScrollToPostId={props.autoScrollToPostId}
+					/>
+				</Show>
+			</SendouTabPanel>
+			<SendouTabPanel id="owned">
+				<Show
+					when={data().posts.owned.length > 0}
+					fallback={
+						<EmptyState navItem="scrims">{t("scrims:noOwnedPosts")}</EmptyState>
+					}
+				>
+					<ScrimsDaySeparatedOwnedCards posts={data().posts.owned} />
+				</Show>
+			</SendouTabPanel>
+			<SendouTabPanel id="booked">
+				<Show
+					when={data().posts.booked.length > 0}
+					fallback={
+						<EmptyState navItem="scrims">
+							{t("scrims:noBookedScrims")}
+						</EmptyState>
+					}
+				>
+					<ScrimsDaySeparatedBookedCards posts={data().posts.booked} />
+				</Show>
+			</SendouTabPanel>
+		</SendouTabs>
+	);
+}
+
+function Filters(props: { data: ScrimFiltersData }) {
+	const { t } = useTranslation(["scrims", "forms", "common"]);
+	const [params, setParams] = useSearchParamsTyped(scrimsSearchParams);
+	const saveFiltersAsDefault = useMutation(mutations.saveFiltersAsDefault);
+
+	// once edited the URL is the whole truth, and it is ahead of the query while a change loads;
+	// equal filters from a revalidation keep the popovers' half typed drafts
+	const filters = createMemo(
+		() =>
+			params().useDefaults
+				? props.data.filters
+				: R.pick(params(), ["weekdayTimes", "weekendTimes", "divs"]),
+		{ equals: R.isDeepEqual },
+	);
 
 	const writeFilters = (partial: Partial<ScrimFilters>) => {
-		setParams({ ...filters, ...partial, useDefaults: false });
+		setParams({ ...filters(), ...partial, useDefaults: false });
 	};
 
-	const associationPill =
-		data.associationOptions.length > 0
-			? [
-					{
-						key: "association",
-						name: t("scrims:filters.association"),
-						formattedValue: data.associationFilter?.name ?? null,
-						onRemove: () => setParams({ associationId: null }),
-						testId: "association-filter",
-						popover: (
-							<SendouSelect
-								aria-label={t("scrims:filters.association")}
-								items={data.associationOptions}
-								selectedKey={data.associationFilter?.id ?? null}
-								onSelectionChange={(key) =>
-									setParams({ associationId: key as number | null })
-								}
-							>
-								{({ id, name }) => (
-									<SendouSelectItem key={id} id={id}>
-										{name}
-									</SendouSelectItem>
-								)}
-							</SendouSelect>
-						),
-					},
-				]
-			: [];
+	const timePills: FilterBarPill[] = [
+		{
+			key: "weekdayTimes",
+			get name() {
+				return t("scrims:filters.weekdayTimes");
+			},
+			get formattedValue() {
+				const range = filters().weekdayTimes;
+				return range ? `${range.start}–${range.end}` : null;
+			},
+			onRemove: () => writeFilters({ weekdayTimes: null }),
+			testId: "weekday-times-filter",
+			get popover() {
+				return (
+					<TimeRangePopover
+						name="weekdayTimes"
+						value={filters().weekdayTimes}
+						onChange={(timeRange) => writeFilters({ weekdayTimes: timeRange })}
+					/>
+				);
+			},
+		},
+		{
+			key: "weekendTimes",
+			get name() {
+				return t("scrims:filters.weekendTimes");
+			},
+			get formattedValue() {
+				const range = filters().weekendTimes;
+				return range ? `${range.start}–${range.end}` : null;
+			},
+			onRemove: () => writeFilters({ weekendTimes: null }),
+			testId: "weekend-times-filter",
+			get popover() {
+				return (
+					<TimeRangePopover
+						name="weekendTimes"
+						value={filters().weekendTimes}
+						onChange={(timeRange) => writeFilters({ weekendTimes: timeRange })}
+					/>
+				);
+			},
+		},
+		{
+			key: "divs",
+			get name() {
+				return t("scrims:filters.divs");
+			},
+			get formattedValue() {
+				const divs = filters().divs;
+				return divs ? `${divs.max}–${divs.min}` : null;
+			},
+			onRemove: () => writeFilters({ divs: null }),
+			testId: "divs-filter",
+			get popover() {
+				return (
+					<DivsPopover
+						value={filters().divs}
+						onChange={(divs) => writeFilters({ divs })}
+					/>
+				);
+			},
+		},
+	];
+
+	const associationPill: FilterBarPill = {
+		key: "association",
+		get name() {
+			return t("scrims:filters.association");
+		},
+		get formattedValue() {
+			return props.data.associationFilter?.name ?? null;
+		},
+		onRemove: () => setParams({ associationId: null }),
+		testId: "association-filter",
+		get popover() {
+			return (
+				<SendouSelect
+					aria-label={t("scrims:filters.association")}
+					items={props.data.associationOptions}
+					selectedKey={props.data.associationFilter?.id ?? null}
+					onSelectionChange={(key) =>
+						setParams({ associationId: key as number | null })
+					}
+				>
+					{(association: { id: number; name: string }) => (
+						<SendouSelectItem id={association.id}>
+							{association.name}
+						</SendouSelectItem>
+					)}
+				</SendouSelect>
+			);
+		},
+	};
 
 	return (
 		<FilterBar
-			pills={[
-				{
-					key: "weekdayTimes",
-					name: t("scrims:filters.weekdayTimes"),
-					formattedValue: filters.weekdayTimes
-						? `${filters.weekdayTimes.start}–${filters.weekdayTimes.end}`
-						: null,
-					onRemove: () => writeFilters({ weekdayTimes: null }),
-					testId: "weekday-times-filter",
-					popover: (
-						<TimeRangePopover
-							name="weekdayTimes"
-							value={filters.weekdayTimes}
-							onChange={(timeRange) =>
-								writeFilters({ weekdayTimes: timeRange })
-							}
-						/>
-					),
-				},
-				{
-					key: "weekendTimes",
-					name: t("scrims:filters.weekendTimes"),
-					formattedValue: filters.weekendTimes
-						? `${filters.weekendTimes.start}–${filters.weekendTimes.end}`
-						: null,
-					onRemove: () => writeFilters({ weekendTimes: null }),
-					testId: "weekend-times-filter",
-					popover: (
-						<TimeRangePopover
-							name="weekendTimes"
-							value={filters.weekendTimes}
-							onChange={(timeRange) =>
-								writeFilters({ weekendTimes: timeRange })
-							}
-						/>
-					),
-				},
-				{
-					key: "divs",
-					name: t("scrims:filters.divs"),
-					formattedValue: filters.divs
-						? `${filters.divs.max}–${filters.divs.min}`
-						: null,
-					onRemove: () => writeFilters({ divs: null }),
-					testId: "divs-filter",
-					popover: (
-						<DivsPopover
-							value={filters.divs}
-							onChange={(divs) => writeFilters({ divs })}
-						/>
-					),
-				},
-				...associationPill,
-			]}
+			pills={
+				props.data.associationOptions.length > 0
+					? [...timePills, associationPill]
+					: timePills
+			}
 			onReset={
-				!Scrim.filtersAreDefault(filters) || data.associationFilter
+				!Scrim.filtersAreDefault(filters()) || props.data.associationFilter
 					? () =>
 							setParams({
 								weekdayTimes: null,
@@ -301,13 +386,11 @@ function Filters() {
 					: undefined
 			}
 			actions={
-				data.canSaveAsDefault ? (
+				props.data.canSaveAsDefault ? (
 					<SendouButton
 						icon={<Star />}
-						isDisabled={persistFilters.state !== "idle"}
-						onClick={() =>
-							persistFilters.submit("PERSIST_SCRIM_FILTERS", { filters })
-						}
+						isDisabled={saveFiltersAsDefault.pending()}
+						onClick={() => void saveFiltersAsDefault(filters())}
 						data-testid="save-filters-as-default-button"
 					>
 						{t("common:filterBar.saveAsDefault")}
@@ -318,23 +401,19 @@ function Filters() {
 	);
 }
 
-function TimeRangePopover({
-	name,
-	value,
-	onChange,
-}: {
+function TimeRangePopover(props: {
 	name: string;
 	value: ScrimFilters["weekdayTimes"];
 	onChange: (value: ScrimFilters["weekdayTimes"]) => void;
 }) {
 	const { t } = useTranslation(["forms"]);
-	const [draft, setDraft] = React.useState(value);
+	const [draft, setDraft] = createSeededSignal(() => props.value);
 
 	const handleChange = (timeRange: { start: string; end: string } | null) => {
 		setDraft(timeRange);
 
 		if (timeRange === null) {
-			onChange(null);
+			props.onChange(null);
 			return;
 		}
 
@@ -342,14 +421,14 @@ function TimeRangePopover({
 			v.safeParse(timeString, timeRange.start).success &&
 			v.safeParse(timeString, timeRange.end).success
 		) {
-			onChange(timeRange);
+			props.onChange(timeRange);
 		}
 	};
 
 	return (
 		<TimeRangeFormField
-			name={name}
-			value={draft}
+			name={props.name}
+			value={latest(draft)}
 			onChange={handleChange}
 			startLabel={t("forms:labels.start")}
 			endLabel={t("forms:labels.end")}
@@ -357,29 +436,26 @@ function TimeRangePopover({
 	);
 }
 
-function DivsPopover({
-	value,
-	onChange,
-}: {
+function DivsPopover(props: {
 	value: ScrimFilters["divs"];
 	onChange: (value: ScrimFilters["divs"]) => void;
 }) {
 	const { t } = useTranslation(["forms"]);
-	const [draft, setDraft] = React.useState<[LutiDiv | null, LutiDiv | null]>([
-		value?.max ?? null,
-		value?.min ?? null,
-	]);
-
-	const divItems = LUTI_DIVS.map((div) => ({ label: div, value: div }));
+	const [draft, setDraft] = createSeededSignal(
+		(): [LutiDiv | null, LutiDiv | null] => [
+			props.value?.max ?? null,
+			props.value?.min ?? null,
+		],
+	);
 
 	const handleChange = (newValue: [LutiDiv | null, LutiDiv | null]) => {
 		setDraft(newValue);
 
 		const [max, min] = newValue;
 		if (max !== null && min !== null) {
-			onChange({ max, min });
+			props.onChange({ max, min });
 		} else if (max === null && min === null) {
-			onChange(null);
+			props.onChange(null);
 		}
 	};
 
@@ -387,81 +463,84 @@ function DivsPopover({
 		<DualSelectFormField
 			name="divs"
 			fields={[
-				{ label: t("forms:labels.scrimMaxDiv"), items: divItems },
-				{ label: t("forms:labels.scrimMinDiv"), items: divItems },
+				{ label: t("forms:labels.scrimMaxDiv"), items: DIV_ITEMS },
+				{ label: t("forms:labels.scrimMinDiv"), items: DIV_ITEMS },
 			]}
-			value={draft}
+			value={latest(draft)}
 			onChange={handleChange}
 			onBlur={() => {}}
 		/>
 	);
 }
 
-function ScrimsDaySeparatedCards({
-	posts,
-	filters,
-	pendingRequestPostId,
-	autoScrollToPostId,
-}: {
+function ScrimsDaySeparatedCards(props: {
 	posts: ScrimPost[];
 	filters: ScrimFilters;
 	pendingRequestPostId: number | null;
 	autoScrollToPostId: number | null;
 }) {
-	const postsByDay = R.groupBy(posts, (post) =>
-		format(databaseTimestampToDate(post.startsAt), "yyyy-MM-dd"),
-	);
+	const { timeZone } = useUserIntlPreference();
 
 	return (
-		<div className="stack lg">
-			{Object.entries(postsByDay)
-				.sort(([a], [b]) => a.localeCompare(b))
-				.map(([day, dayPosts]) => (
+		<div class="stack lg">
+			<For each={postsByDay(props.posts, timeZone())} keyed={([day]) => day}>
+				{(dayEntry) => (
 					<ScrimsDaySection
-						key={day}
-						posts={dayPosts!}
-						filters={filters}
-						pendingRequestPostId={pendingRequestPostId}
-						autoScrollToPostId={autoScrollToPostId}
+						posts={dayEntry()[1]}
+						filters={props.filters}
+						pendingRequestPostId={props.pendingRequestPostId}
+						autoScrollToPostId={props.autoScrollToPostId}
 					/>
-				))}
+				)}
+			</For>
 		</div>
 	);
 }
 
-function ScrimsDaySection({
-	posts,
-	filters,
-	pendingRequestPostId,
-	autoScrollToPostId,
-}: {
+function ScrimsDaySection(props: {
 	posts: ScrimPost[];
 	filters: ScrimFilters;
 	pendingRequestPostId: number | null;
 	autoScrollToPostId: number | null;
 }) {
+	const { timeZone } = useUserIntlPreference();
 	const user = useUser();
-	const [showFiltered, setShowFiltered] = React.useState(false);
-	const [showRequestPending, setShowRequestPending] = React.useState(
-		pendingRequestPostId !== null,
+	const [showFiltered, setShowFiltered] = createSignal(false);
+	const [showRequestPending, setShowRequestPending] = createSeededSignal(
+		() => props.pendingRequestPostId !== null,
 	);
 
-	const filteredPosts = posts.filter((post) =>
-		Scrim.applyFilters(post, filters),
-	);
-
-	const pendingRequestsCount = filteredPosts.filter((post) =>
+	const hasRequested = (post: ScrimPost) =>
 		post.requests.some((request) =>
-			request.users.some((rUser) => user?.id === rUser.id),
-		),
-	).length;
+			request.users.some((rUser) => user()?.id === rUser.id),
+		);
+
+	const filteredPosts = () =>
+		props.posts.filter((post) =>
+			Scrim.applyFilters(post, props.filters, timeZone()),
+		);
+
+	const pendingRequestsCount = () =>
+		filteredPosts().filter(hasRequested).length;
+
+	const shownPosts = () =>
+		(showFiltered() ? props.posts : filteredPosts()).filter(
+			(post) => showRequestPending() || !hasRequested(post),
+		);
+
+	const actionOf = (post: ScrimPost) => {
+		if (!user()) return undefined;
+		if (hasRequested(post)) return "VIEW_REQUEST";
+		if (post.requests.length === 0) return "REQUEST";
+		return undefined;
+	};
 
 	return (
-		<div className="stack md">
-			<div className="stack xxs">
-				<h2 className="text-sm">
+		<div class="stack md">
+			<div class="stack xxs">
+				<h2 class="text-sm">
 					<LocaleTime
-						date={posts[0].startsAt}
+						date={props.posts[0].startsAt}
 						options={{
 							day: "numeric",
 							month: "numeric",
@@ -469,60 +548,37 @@ function ScrimsDaySection({
 						}}
 					/>
 				</h2>
-				{user ? (
+				{user() ? (
 					<AvailableScrimsFilterButtons
-						showFiltered={showFiltered}
+						showFiltered={showFiltered()}
 						setShowFiltered={setShowFiltered}
-						showRequestPending={showRequestPending}
+						showRequestPending={showRequestPending()}
 						setShowRequestPending={setShowRequestPending}
-						pendingRequestsCount={pendingRequestsCount}
-						filteredCount={posts.length - filteredPosts.length}
+						pendingRequestsCount={pendingRequestsCount()}
+						filteredCount={props.posts.length - filteredPosts().length}
 					/>
 				) : null}
 			</div>
-			<div className={styles.cardsGrid}>
-				{(showFiltered ? posts : filteredPosts).map((post) => {
-					const hasRequested = post.requests.some((request) =>
-						request.users.some((rUser) => user?.id === rUser.id),
-					);
-
-					if (hasRequested && !showRequestPending) {
-						return null;
-					}
-
-					const getAction = () => {
-						if (!user) return undefined;
-						if (hasRequested) return "VIEW_REQUEST";
-						if (post.requests.length === 0) return "REQUEST";
-						return undefined;
-					};
-
-					const isFilteredOut =
-						showFiltered && !Scrim.applyFilters(post, filters);
-
-					return (
+			<div class={styles.cardsGrid}>
+				<For each={shownPosts()} keyed={(post) => post.id}>
+					{(post) => (
 						<ScrimPostCard
-							key={post.id}
-							post={post}
-							action={getAction()}
-							isFilteredOut={isFilteredOut}
-							autoScrollIntoView={post.id === autoScrollToPostId}
+							post={post()}
+							action={actionOf(post())}
+							isFilteredOut={
+								showFiltered() &&
+								!Scrim.applyFilters(post(), props.filters, timeZone())
+							}
+							autoScrollIntoView={post().id === props.autoScrollToPostId}
 						/>
-					);
-				})}
+					)}
+				</For>
 			</div>
 		</div>
 	);
 }
 
-function AvailableScrimsFilterButtons({
-	showFiltered,
-	setShowFiltered,
-	showRequestPending,
-	setShowRequestPending,
-	pendingRequestsCount,
-	filteredCount,
-}: {
+function AvailableScrimsFilterButtons(props: {
 	showFiltered: boolean;
 	setShowFiltered: (value: boolean) => void;
 	showRequestPending: boolean;
@@ -532,166 +588,180 @@ function AvailableScrimsFilterButtons({
 }) {
 	const { t } = useTranslation(["scrims"]);
 
-	if (filteredCount === 0 && pendingRequestsCount === 0) {
-		return null;
-	}
-
 	return (
-		<div className={styles.filterButtons}>
-			{filteredCount > 0 ? (
-				<SendouButton
-					variant="minimal"
-					size="miniscule"
-					onClick={() => setShowFiltered(!showFiltered)}
-					icon={<Funnel />}
-					className={showFiltered ? styles.active : undefined}
-				>
-					{showFiltered
-						? t("scrims:filters.hideFiltered", { count: filteredCount })
-						: t("scrims:filters.showFiltered", { count: filteredCount })}
-				</SendouButton>
-			) : null}
-			{pendingRequestsCount > 0 ? (
-				<SendouButton
-					variant="minimal"
-					size="miniscule"
-					onClick={() => setShowRequestPending(!showRequestPending)}
-					icon={<Download />}
-					className={showRequestPending ? styles.active : undefined}
-					data-testid="toggle-pending-requests-button"
-				>
-					{showRequestPending
-						? t("scrims:filters.hidePendingRequests", {
-								count: pendingRequestsCount,
-							})
-						: t("scrims:filters.showPendingRequests", {
-								count: pendingRequestsCount,
-							})}
-				</SendouButton>
-			) : null}
-		</div>
+		<Show when={props.filteredCount !== 0 || props.pendingRequestsCount !== 0}>
+			<div class={styles.filterButtons}>
+				{props.filteredCount > 0 ? (
+					<SendouButton
+						variant="minimal"
+						size="miniscule"
+						onClick={() => props.setShowFiltered(!props.showFiltered)}
+						icon={<Funnel />}
+						class={props.showFiltered ? styles.active : undefined}
+					>
+						{props.showFiltered
+							? t("scrims:filters.hideFiltered", { count: props.filteredCount })
+							: t("scrims:filters.showFiltered", {
+									count: props.filteredCount,
+								})}
+					</SendouButton>
+				) : null}
+				{props.pendingRequestsCount > 0 ? (
+					<SendouButton
+						variant="minimal"
+						size="miniscule"
+						onClick={() =>
+							props.setShowRequestPending(!props.showRequestPending)
+						}
+						icon={<Download />}
+						class={props.showRequestPending ? styles.active : undefined}
+						data-testid="toggle-pending-requests-button"
+					>
+						{props.showRequestPending
+							? t("scrims:filters.hidePendingRequests", {
+									count: props.pendingRequestsCount,
+								})
+							: t("scrims:filters.showPendingRequests", {
+									count: props.pendingRequestsCount,
+								})}
+					</SendouButton>
+				) : null}
+			</div>
+		</Show>
 	);
 }
 
-function ScrimsDaySeparatedOwnedCards({ posts }: { posts: ScrimPost[] }) {
+function ScrimsDaySeparatedOwnedCards(props: { posts: ScrimPost[] }) {
+	const { timeZone } = useUserIntlPreference();
 	const { t } = useTranslation(["scrims"]);
 	const user = useUser();
 
-	const postsByDay = R.groupBy(posts, (post) =>
-		format(databaseTimestampToDate(post.startsAt), "yyyy-MM-dd"),
-	);
+	const canDelete = (post: ScrimPost) => {
+		const viewer = user();
+		const isAccepted = post.requests.some((request) => request.isAccepted);
+
+		return Boolean(
+			viewer && post.permissions.DELETE_POST.includes(viewer.id) && !isAccepted,
+		);
+	};
+	const canAccept = (post: ScrimPost) => {
+		const viewer = user();
+
+		return Boolean(
+			viewer && post.permissions.MANAGE_REQUESTS.includes(viewer.id),
+		);
+	};
 
 	return (
-		<div className="stack lg">
-			{Object.entries(postsByDay)
-				.sort(([a], [b]) => a.localeCompare(b))
-				.map(([day, dayPosts]) => {
-					return (
-						<div key={day} className="stack md">
-							<h2 className="text-sm">
-								<LocaleTime
-									date={dayPosts![0].startsAt}
-									options={{
-										day: "numeric",
-										month: "numeric",
-										weekday: "long",
-									}}
-								/>
-							</h2>
-							<div className="stack lg">
-								{dayPosts!.map((post) => {
-									const isAccepted = post.requests.some(
-										(request) => request.isAccepted,
-									);
-									const canDelete =
-										user &&
-										post.permissions.DELETE_POST.includes(user.id) &&
-										!isAccepted;
-
-									return (
-										<div key={post.id} className="stack sm">
-											<ScrimPostCard
-												post={post}
-												action={canDelete ? "DELETE" : undefined}
-											/>
-											{post.requests.length > 0 ? (
-												<div className="stack sm">
-													{post.requests.map((request) => (
-														<ScrimRequestCard
-															key={request.id}
-															request={request}
-															postStartTime={post.startsAt}
-															canAccept={Boolean(
-																user &&
-																	post.permissions.MANAGE_REQUESTS.includes(
-																		user.id,
-																	),
-															)}
-														/>
-													))}
-												</div>
-											) : (
-												<div className="text-lighter text-lg font-bold mt-2 text-center">
+		<div class="stack lg">
+			<For each={postsByDay(props.posts, timeZone())} keyed={([day]) => day}>
+				{(dayEntry) => (
+					<div class="stack md">
+						<h2 class="text-sm">
+							<DayHeading posts={dayEntry()[1]} />
+						</h2>
+						<div class="stack lg">
+							<For each={dayEntry()[1]} keyed={(post) => post.id}>
+								{(post) => (
+									<div class="stack sm">
+										<ScrimPostCard
+											post={post()}
+											action={canDelete(post()) ? "DELETE" : undefined}
+										/>
+										<Show
+											when={post().requests.length > 0}
+											fallback={
+												<div class="text-lighter text-lg font-bold mt-2 text-center">
 													{t("scrims:noRequestsYet")}
 												</div>
-											)}
-										</div>
-									);
-								})}
-							</div>
+											}
+										>
+											<div class="stack sm">
+												<For
+													each={post().requests}
+													keyed={(request) => request.id}
+												>
+													{(request) => (
+														<ScrimRequestCard
+															request={request()}
+															postStartTime={post().startsAt}
+															canAccept={canAccept(post())}
+														/>
+													)}
+												</For>
+											</div>
+										</Show>
+									</div>
+								)}
+							</For>
 						</div>
-					);
-				})}
+					</div>
+				)}
+			</For>
 		</div>
 	);
 }
 
-function ScrimsDaySeparatedBookedCards({ posts }: { posts: ScrimPost[] }) {
-	const postsByDay = R.groupBy(posts, (post) =>
-		format(databaseTimestampToDate(post.startsAt), "yyyy-MM-dd"),
-	);
+function ScrimsDaySeparatedBookedCards(props: { posts: ScrimPost[] }) {
+	const { timeZone } = useUserIntlPreference();
 
 	return (
-		<div className="stack lg">
-			{Object.entries(postsByDay)
-				.sort(([a], [b]) => a.localeCompare(b))
-				.map(([day, dayPosts]) => {
-					return (
-						<div key={day} className="stack md">
-							<h2 className="text-sm">
-								<LocaleTime
-									date={dayPosts![0].startsAt}
-									options={{
-										day: "numeric",
-										month: "numeric",
-										weekday: "long",
-									}}
-								/>
-							</h2>
-							<div className="stack lg">
-								{dayPosts!.map((post) => {
-									const acceptedRequest = post.requests.find(
-										(request) => request.isAccepted,
-									);
-
-									return (
-										<div key={post.id} className="stack sm">
-											<ScrimPostCard post={post} action="CONTACT" />
-											{acceptedRequest ? (
+		<div class="stack lg">
+			<For each={postsByDay(props.posts, timeZone())} keyed={([day]) => day}>
+				{(dayEntry) => (
+					<div class="stack md">
+						<h2 class="text-sm">
+							<DayHeading posts={dayEntry()[1]} />
+						</h2>
+						<div class="stack lg">
+							<For each={dayEntry()[1]} keyed={(post) => post.id}>
+								{(post) => (
+									<div class="stack sm">
+										<ScrimPostCard post={post()} action="CONTACT" />
+										<Show
+											when={post().requests.find(
+												(request) => request.isAccepted,
+											)}
+										>
+											{(acceptedRequest) => (
 												<ScrimRequestCard
-													request={acceptedRequest}
-													postStartTime={post.startsAt}
+													request={acceptedRequest()}
+													postStartTime={post().startsAt}
 													canAccept={false}
 													showFooter={false}
 												/>
-											) : null}
-										</div>
-									);
-								})}
-							</div>
+											)}
+										</Show>
+									</div>
+								)}
+							</For>
 						</div>
-					);
-				})}
+					</div>
+				)}
+			</For>
 		</div>
 	);
+}
+
+function DayHeading(props: { posts: ScrimPost[] }) {
+	return (
+		<LocaleTime
+			date={props.posts[0].startsAt}
+			options={{
+				day: "numeric",
+				month: "numeric",
+				weekday: "long",
+			}}
+		/>
+	);
+}
+
+function postsByDay(posts: ScrimPost[], timeZone: string | undefined) {
+	const grouped = R.groupBy(posts, (post) =>
+		format(databaseTimestampToDate(post.startsAt), "yyyy-MM-dd", {
+			in: timeZone ? tz(timeZone) : undefined,
+		}),
+	);
+
+	return Object.entries(grouped).sort(([a], [b]) => a.localeCompare(b));
 }

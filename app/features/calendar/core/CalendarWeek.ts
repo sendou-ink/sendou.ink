@@ -11,7 +11,6 @@ import {
 import type { DayMonthYear } from "~/utils/schema";
 import { DAYS_SHOWN_AT_A_TIME } from "../calendar-constants";
 
-/** The days of the week `date` falls in (`shown`) and of the weeks before and after it, with `date` itself as `current`. */
 export function around(date: DayMonthYear) {
 	const anchor = dayMonthYearToLocalDate(date);
 	const weekStart = startOfWeek(anchor, { weekStartsOn: 1 });

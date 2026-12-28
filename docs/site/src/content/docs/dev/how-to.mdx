@@ -67,11 +67,26 @@ Notes:
 3) Update the typings in `app/db/tables.ts`
 4) Run `pnpm run migrate up` to apply your migration (the unit test database `db-test.sqlite3` is created and migrated automatically when unit tests run)
 
+## Add a new page route
+
+1) Write the route file `app/features/<feature>/routes/<name>.tsx`, its name being the URL (`vods_.$id.tsx` is `/vods/:id`, see [Route files](/dev/architecture/#route-files)): the page component as its default export (rendering `props.children` where child routes go), plus `handle` (translation namespaces, breadcrumb) as needed. Its title and preview tags are set with `useMetaTags` in the page.
+2) If the page loads or changes data, write its queries (`api/<name>-queries.ts`) and mutations (`api/<name>-mutations.ts`), see [solid.md](/dev/solid/#data-and-mutations).
+3) Export its `route`, the `preload` starting the queries the page reads: `export const route = defineFileRoute("/vods/:id", { preload: ({ params }) => void queries.vodDetails(params.id) })`.
+4) If the page needs middleware of its own, export it: `export const middleware = [xMiddleware]`. It also runs for the pages below.
+
+## Add a new resource route
+
+A resource route answers requests with the handlers its module exports and renders no page: the public API, `/sse`, auth callbacks, image endpoints.
+
+1) Write the route file `app/features/<feature>/routes/<name>.ts`, its name being the URL (see [Route files](/dev/architecture/#route-files)), exporting a handler per HTTP method it answers: `export const GET = async ({ request, url, params }: HandlerArgs) => …`, and `POST`, `PUT`, `PATCH` or `DELETE` defined with `defineHandler` (both from `~/modules/resource-routes/resource-route-handler.server`), which parses the params (404 on failure) and the body (400). A returned or thrown `Response` is the answer, anything else is sent as JSON.
+2) If it needs middleware, export it: `export const middleware = [xMiddleware]` (a public API route exports `publicApiMiddleware`).
+3) Test it by calling its handler with `callHandler(GET, { user, params, url, body })` (`~/utils/Test`).
+
 ## Update the OG images
 
 OG images are the preview images shown when a page is shared on Discord, Bluesky etc. Every page listed in `OG_IMAGE_PAGES` (`app/utils/urls.ts`) has one of its own, the rest fall back to `default.png`.
 
-1) Preview and tweak them on the `/admin/og-images` page (dev only). They are regular React components rendered at the real 1200x630 size.
+1) Preview and tweak them on the `/admin/og-images` page (dev only). They are regular components rendered at the real 1200x630 size.
 2) With the dev server running, `pnpm run og:generate` screenshots each of them into the [assets repo](https://github.com/sendou-ink/assets) at `assets/img/og/`, expected to be a sibling folder of this one (pass a folder as an argument to write elsewhere).
 3) Commit and push the images in the assets repo. They are live once its deploy workflow has run.
 
@@ -102,6 +117,8 @@ The image posted on social media on update day is built from the entry files in 
 
 ```tsx
 // CoolComponent.tsx
+import { useTranslation } from "~/modules/i18n/useTranslation";
+
 export function CoolComponent() {
   const { t } = useTranslation(["common"]);
 

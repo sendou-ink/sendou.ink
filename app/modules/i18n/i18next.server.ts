@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import type { StartMiddleware } from "@solidjs/vite-plugin";
 import {
 	createInstance,
 	type DefaultNamespace,
@@ -7,13 +8,9 @@ import {
 	type Namespace,
 	type TFunction,
 } from "i18next";
-import { type FallbackNs, initReactI18next } from "react-i18next";
-import {
-	createContext,
-	createCookie,
-	type MiddlewareFunction,
-	type RouterContextProvider,
-} from "react-router";
+import { pageUrlOf } from "~/modules/server-functions/page-url.server";
+import { createCookie } from "~/utils/cookies.server";
+import type { PageMiddleware } from "~/utils/http";
 import { invariant } from "~/utils/invariant";
 import {
 	config,
@@ -26,6 +23,12 @@ import {
 import { languageSearchParams } from "./i18n-search-params";
 import * as LanguageDetection from "./LanguageDetection";
 import { resources, resourcesWithGameLanguage } from "./resources.server";
+
+type FallbackNs<N> = N extends undefined
+	? DefaultNamespace
+	: N extends Namespace
+		? N
+		: DefaultNamespace;
 
 const TEN_YEARS_IN_SECONDS = 31_536_000 * 10;
 
@@ -41,8 +44,6 @@ const gameLanguageCookie = createCookie("i18n-game", COOKIE_OPTIONS);
 const languageCodes = languages.map((lang) => lang.code);
 const gameLanguageCodes = gameLanguages.map((lang) => lang.code);
 
-const i18nextContext = createContext<i18n>();
-
 interface I18nStore {
 	locale: LanguageCode;
 	gameLanguage: GameLanguageCode;
@@ -53,16 +54,14 @@ const i18nAsyncLocalStorage = new AsyncLocalStorage<I18nStore>();
 
 /**
  * Detects the site's language and the language of in-game names, then sets up the request-scoped i18next
- * instance behind {@link getLocale} and {@link getServerTFunction}. A language picked via search param is
+ * instance behind {@link getLocale}. A language picked via search param (of the page, for a root query read by it) is
  * remembered in a cookie. Without an explicit pick in-game names follow the site's language preferences, which
  * can have a game language even when the site has no translation for it.
  */
-export const i18nMiddleware: MiddlewareFunction<Response> = async (
-	{ request, context },
-	next,
-) => {
+export const i18nMiddleware: StartMiddleware = async (event, next) => {
+	const { request } = event;
 	const cookieHeader = request.headers.get("Cookie");
-	const { lng, gameLng } = languageSearchParams.parse(request);
+	const { lng, gameLng } = languageSearchParams.parse(await pageUrlOf(request));
 
 	const preferences = [
 		lng,
@@ -83,7 +82,7 @@ export const i18nMiddleware: MiddlewareFunction<Response> = async (
 		DEFAULT_LANGUAGE;
 
 	const instance = requestInstance(locale, gameLanguage);
-	context.set(i18nextContext, instance);
+	event.locals.i18n = instance;
 
 	const response = await i18nAsyncLocalStorage.run(
 		{ locale, gameLanguage, instance },
@@ -106,13 +105,13 @@ export const i18nMiddleware: MiddlewareFunction<Response> = async (
 	return response;
 };
 
-/** Route middleware rendering the whole request (the root loader included) in one language whatever the visitor's preferences, after {@link i18nMiddleware} ran. */
+/** Route middleware rendering the whole request (the root queries included) in one language whatever the visitor's preferences, after {@link i18nMiddleware} ran. */
 export function fixedLanguageMiddleware(
 	language: LanguageCode & GameLanguageCode,
-): MiddlewareFunction<Response> {
-	return ({ context }, next) => {
+): PageMiddleware {
+	return (event, next) => {
 		const instance = requestInstance(language, language);
-		context.set(i18nextContext, instance);
+		event.locals.i18n = instance;
 
 		return i18nAsyncLocalStorage.run(
 			{ locale: language, gameLanguage: language, instance },
@@ -144,21 +143,6 @@ export function getServerTFunction<
 	) as unknown as TFunction<FallbackNs<N>>;
 }
 
-/**
- * Request-scoped i18next instance for SSR, read from the router context so `entry.server` can call it.
- * Falls back to a shared default-language instance when an error boundary renders for a request whose
- * middleware threw before {@link i18nMiddleware} ran, so a second error doesn't mask the original.
- */
-export function getI18nInstance(
-	context: Readonly<RouterContextProvider>,
-): i18n {
-	try {
-		return context.get(i18nextContext);
-	} catch {
-		return fallbackI18nInstance();
-	}
-}
-
 /** `TFunction` bound to a fixed language, for outside a request (e.g. notifications) or a required language. */
 export async function getFixedTForLanguage<
 	N extends
@@ -182,7 +166,6 @@ function requestInstance(
 	let instance = requestInstances.get(key);
 	if (!instance) {
 		instance = createInstance();
-		instance.use(initReactI18next);
 		instance.init({
 			...config,
 			resources: resourcesWithGameLanguage(gameLanguage),
@@ -215,11 +198,14 @@ function fixedLanguageInstance(language: string): i18n {
 
 let sharedFallbackInstance: i18n | undefined;
 
-function fallbackI18nInstance(): i18n {
+/**
+ * Shared default-language instance for when an error boundary renders for a request whose middleware threw
+ * before {@link i18nMiddleware} ran, so a second error doesn't mask the original.
+ */
+export function fallbackI18nInstance(): i18n {
 	if (!sharedFallbackInstance) {
 		const instance = createInstance();
-		instance.use(initReactI18next);
-		// initAsync: false is safe with in-memory resources and lets the sync getI18nInstance call this
+		// initAsync: false is safe with in-memory resources and keeps this sync
 		instance.init({
 			...config,
 			resources,

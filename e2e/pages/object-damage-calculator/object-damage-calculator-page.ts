@@ -36,7 +36,6 @@ export class ObjectDamageCalculatorPage {
 		await expectIsHydrated(this.page);
 	}
 
-	/** The page's heading, which names the weapon the damages are of. */
 	weaponHeading(name: string) {
 		return this.page.getByRole("heading", { name, exact: true, level: 1 });
 	}
@@ -58,7 +57,6 @@ export class ObjectDamageCalculatorPage {
 		return this.page.getByTestId(`htd-${receiver}`);
 	}
 
-	/** Picks a weapon from the landing shown when no weapon is selected yet */
 	async pickWeapon(name: string) {
 		const { weaponLanding } = this.locators;
 		await weaponLanding.getByRole("searchbox").fill(name);

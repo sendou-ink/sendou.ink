@@ -315,7 +315,6 @@ describe("Tournament map list generator", () => {
 
 		expect(maplist.length).toBe(7);
 
-		// no consecutive stage replays
 		for (let i = 0; i < maplist.length - 1; i++) {
 			expect(maplist[i].stageId).not.toBe(maplist[i + 1].stageId);
 		}

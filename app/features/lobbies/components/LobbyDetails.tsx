@@ -1,28 +1,39 @@
-import type React from "react";
-import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
+import type { JSX } from "@solidjs/web";
+import { For, Show } from "solid-js";
+import { SendouButton } from "~/components/elements/Button";
+import { SendouPopover } from "~/components/elements/Popover";
 import { ModeImage } from "~/components/Image";
 import { LocaleTime } from "~/components/LocaleTime";
+import { MapPoolStages } from "~/components/MapPoolStages";
 import { MapPool } from "~/features/map-list-generator/core/map-pool";
-import { mapsPageWithMapPool } from "~/features/map-list-generator/map-list-generator-urls";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { ModeWithStage } from "~/modules/in-game-lists/types";
 import { tournamentRulesPage } from "~/utils/urls";
 import { useLobbyView } from "../lobbies-hooks";
 import styles from "./LobbyDetails.module.css";
 
-/** The lobby's settings and the host's description of it. */
 export function LobbyDetails() {
 	const { t } = useTranslation(["lobbies"]);
 	const { data } = useLobbyView();
-	const { lobby } = data;
+
+	const mapsTournament = () => {
+		const { mapsTournamentId: id, mapsTournamentName: name } = data().lobby;
+
+		return id && name ? { id, name } : null;
+	};
+	const weaponRandomizer = () => {
+		const randomizer = data().lobby.weaponRandomizer;
+
+		return randomizer === "OFF" ? null : randomizer;
+	};
 
 	return (
-		<div className={styles.root} data-testid="lobby-details">
-			<div className={styles.infoRow}>
+		<div class={styles.root} data-testid="lobby-details">
+			<div class={styles.infoRow}>
 				<DetailsItem label={t("lobbies:card.start")}>
 					<LocaleTime
 						inline
-						date={lobby.startsAt}
+						date={data().lobby.startsAt}
 						options={{
 							weekday: "short",
 							month: "short",
@@ -33,39 +44,33 @@ export function LobbyDetails() {
 					/>
 				</DetailsItem>
 				<DetailsItem label={t("lobbies:details.bestOf")}>
-					Bo{lobby.bestOf}
+					Bo{data().lobby.bestOf}
 				</DetailsItem>
 				<DetailsItem label={t("lobbies:details.modes")}>
-					{lobby.modes.map((mode) => (
-						<ModeImage key={mode} mode={mode} size={20} />
-					))}
+					<For each={data().lobby.modes}>
+						{(mode) => <ModeImage mode={mode} size={20} />}
+					</For>
 				</DetailsItem>
-				{lobby.mapPool ? (
-					<DetailsItem label={t("lobbies:details.mapPool")}>
-						<MapPoolLink
-							mapPool={lobby.mapPool}
-							tournament={
-								lobby.mapsTournamentId && lobby.mapsTournamentName
-									? {
-											id: lobby.mapsTournamentId,
-											name: lobby.mapsTournamentName,
-										}
-									: null
-							}
-						/>
-					</DetailsItem>
-				) : null}
+				<Show when={data().lobby.mapPool}>
+					{(mapPool) => (
+						<DetailsItem label={t("lobbies:details.mapPool")}>
+							<LobbyMapPool mapPool={mapPool()} tournament={mapsTournament()} />
+						</DetailsItem>
+					)}
+				</Show>
 				<DetailsItem label={t("lobbies:details.roomSize")}>
-					{lobby.roomSize}
+					{data().lobby.roomSize}
 				</DetailsItem>
-				{lobby.weaponRandomizer !== "OFF" ? (
-					<DetailsItem label={t("lobbies:details.weaponRandomizer")}>
-						<span data-testid="lobby-weapon-randomizer">
-							{t(`lobbies:weaponRandomizer.${lobby.weaponRandomizer}`)}
-						</span>
-					</DetailsItem>
-				) : null}
-				{lobby.isApplicationRequired ? (
+				<Show when={weaponRandomizer()}>
+					{(randomizer) => (
+						<DetailsItem label={t("lobbies:details.weaponRandomizer")}>
+							<span data-testid="lobby-weapon-randomizer">
+								{t(`lobbies:weaponRandomizer.${randomizer()}`)}
+							</span>
+						</DetailsItem>
+					)}
+				</Show>
+				{data().lobby.isApplicationRequired ? (
 					<DetailsItem label={t("lobbies:details.joining")}>
 						<span data-testid="lobby-application-required">
 							{t("lobbies:details.joining.application")}
@@ -73,51 +78,62 @@ export function LobbyDetails() {
 					</DetailsItem>
 				) : null}
 			</div>
-			{lobby.description ? (
-				<p className={styles.description} data-testid="lobby-description">
-					{lobby.description}
+			{data().lobby.description ? (
+				<p class={styles.description} data-testid="lobby-description">
+					{data().lobby.description}
 				</p>
 			) : null}
 		</div>
 	);
 }
 
-/** The tournament's rules page, where its map pool shows, or the map list generator with the custom pool. */
-function MapPoolLink({
-	mapPool,
-	tournament,
-}: {
+/** A link to the tournament's rules page, where its map pool shows, or a popover with the custom pool. */
+function LobbyMapPool(props: {
 	mapPool: ModeWithStage[];
 	tournament: { id: number; name: string } | null;
 }) {
 	const { t } = useTranslation(["lobbies"]);
 
 	return (
-		<Link
-			to={
-				tournament
-					? tournamentRulesPage(tournament.id)
-					: mapsPageWithMapPool(new MapPool(mapPool))
+		<Show
+			when={props.tournament}
+			fallback={
+				<SendouPopover
+					popoverClassName={styles.mapPoolPopover}
+					trigger={
+						<SendouButton
+							variant="minimal"
+							size="small"
+							class="h-max"
+							data-testid="lobby-map-pool-button"
+						>
+							{t("lobbies:details.mapPoolCount", {
+								count: props.mapPool.length,
+							})}
+						</SendouButton>
+					}
+				>
+					<MapPoolStages mapPool={new MapPool(props.mapPool)} />
+				</SendouPopover>
 			}
-			data-testid="lobby-map-pool-link"
 		>
-			{tournament?.name ??
-				t("lobbies:details.mapPoolCount", { count: mapPool.length })}
-		</Link>
+			{(tournament) => (
+				<a
+					href={tournamentRulesPage(tournament().id)}
+					data-testid="lobby-map-pool-link"
+				>
+					{tournament().name}
+				</a>
+			)}
+		</Show>
 	);
 }
 
-function DetailsItem({
-	label,
-	children,
-}: {
-	label: string;
-	children: React.ReactNode;
-}) {
+function DetailsItem(props: { label: string; children: JSX.Element }) {
 	return (
-		<div className={styles.infoItem}>
-			<div className={styles.infoLabel}>{label}</div>
-			<div className={styles.infoValue}>{children}</div>
+		<div class={styles.infoItem}>
+			<div class={styles.infoLabel}>{props.label}</div>
+			<div class={styles.infoValue}>{props.children}</div>
 		</div>
 	);
 }

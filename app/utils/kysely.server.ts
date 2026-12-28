@@ -23,6 +23,7 @@ import type { DB, DBBoolean, Tables } from "~/db/tables";
 import type { CustomTheme } from "~/db/tables-json";
 import * as AvatarAccessory from "~/features/avatar-accessory/core/AvatarAccessory";
 import * as Seasons from "~/features/mmr/core/Seasons";
+import type { TournamentStatus } from "~/features/tournament/tournament-urls";
 import { SUPPORTER_MIN_PATRON_TIER } from "~/modules/permissions/utils";
 import { dateToDatabaseTimestamp, utcOffsetPeriods } from "./dates";
 import { safeNumberParse } from "./number";
@@ -250,12 +251,10 @@ export type CommonUser = Pick<
 	avatar: string | null;
 };
 
-/** Represents User joined with PlusTier table */
 export type UserWithPlusTier = Tables["User"] & {
 	plusTier: Tables["PlusTier"]["tier"] | null;
 };
 
-/** Whether the joined `User` is a supporter now. */
 export const userIsSupporter = sql<SqlBool>`COALESCE("User"."patronTier", 0) >= ${sql.lit(SUPPORTER_MIN_PATRON_TIER)}`;
 
 /** The user's custom theme, null unless they are a supporter (lapsed supporters lose theirs). */
@@ -335,6 +334,40 @@ export function tournamentLogoWithDefault(
 }
 
 /**
+ * Subquery for the status of the event's tournament, as `Tournament#status` has it (`null` for an event that isn't
+ * one), for linking to its landing page. Correlates on `"CalendarEvent"."tournamentId"`.
+ */
+export function tournamentStatus(
+	eb: ExpressionBuilder<Tables, "CalendarEvent">,
+) {
+	return eb
+		.selectFrom("Tournament as StatusTournament")
+		.select((tournamentEb) =>
+			tournamentEb
+				.case()
+				.when("StatusTournament.isFinalized", "=", 1)
+				.then(sql.lit<TournamentStatus>("FINISHED"))
+				.when(
+					tournamentEb.exists(
+						tournamentEb
+							.selectFrom("TournamentStage")
+							.select("TournamentStage.id")
+							.whereRef(
+								"TournamentStage.tournamentId",
+								"=",
+								"StatusTournament.id",
+							),
+					),
+				)
+				.then(sql.lit<TournamentStatus>("ONGOING"))
+				.else(sql.lit<TournamentStatus>("UPCOMING"))
+				.end()
+				.as("status"),
+		)
+		.whereRef("StatusTournament.id", "=", "CalendarEvent.tournamentId");
+}
+
+/**
  * Subquery for the event's earliest `CalendarEventDate` start time (`null` without dates).
  * Correlates on `"CalendarEvent"."id"`; alias when selecting, usable in `orderBy` as is.
  */
@@ -368,14 +401,12 @@ export function isStartingDivisionTier(
 	]);
 }
 
-/** Whether the `Group` is one of the two sides of the `GroupMatch`. */
 export function isGroupOfMatch(
 	eb: ExpressionBuilder<DB, "GroupMatch" | "Group">,
 ) {
 	return isSideOfMatch(eb, eb.ref("Group.id"));
 }
 
-/** Whether the `GroupMember` is in one of the two sides of the `GroupMatch`. */
 export function isMemberOfMatch(
 	eb: ExpressionBuilder<DB, "GroupMatch" | "GroupMember">,
 ) {
@@ -386,7 +417,6 @@ export function isMemberOfMatch(
 export const opponentOneId = sql<number>`"TournamentMatch"."opponentOne" ->> '$.id'`;
 export const opponentTwoId = sql<number>`"TournamentMatch"."opponentTwo" ->> '$.id'`;
 
-/** Whether the team is one of the `TournamentMatch`'s opponents. */
 export function isOpponentOfMatch(
 	eb: ExpressionBuilder<DB, "TournamentMatch">,
 	tournamentTeamId: number | Expression<number>,
@@ -579,12 +609,9 @@ export function tournamentMembersCount(
 export function latestSkillPerSeason<By extends "userId" | "identifier">({
 	season,
 	by,
-	before,
 }: {
 	season: number;
 	by: By;
-	/** Only rows created at or before this database timestamp, for the standings at a past moment */
-	before?: number;
 }) {
 	// Relies on SQLite's bare column rule: with `max()` the other columns come from the max row.
 	// A self-join against a `max(id)` subquery took ~12s when the planner misjudged a fresh
@@ -600,9 +627,6 @@ export function latestSkillPerSeason<By extends "userId" | "identifier">({
 		])
 		.where("Skill.season", "=", season)
 		.where(`Skill.${by}`, "is not", null)
-		.$if(before !== undefined, (qb) =>
-			qb.where("Skill.createdAt", "<=", before!),
-		)
 		.groupBy(`Skill.${by}`);
 }
 
@@ -742,25 +766,6 @@ export function visibleTo({
 	)`;
 }
 
-/** Whether the entity's visibility schedule reaches the viewer at `now` through an association they are a member of. */
-export function visibleThroughAssociationTo({
-	entity,
-	viewerId,
-	now,
-}: {
-	entity: VisibilityEntity;
-	viewerId: number;
-	now: number;
-}) {
-	return sql<SqlBool>`exists (
-		select 1 from ${visibilityRowsOf(entity, now)}
-		and "ContentVisibility"."associationId" in (
-			select "AssociationMember"."associationId" from "AssociationMember"
-			where "AssociationMember"."userId" = ${viewerId}
-		)
-	)`;
-}
-
 /** Whether the entity is visible to everyone at `now`. Select it negated as `isPrivate` for cards. */
 export function isPublicNow({
 	entity,
@@ -841,7 +846,6 @@ export function avoidsScreen(alias = "User") {
 	)} = 1)`;
 }
 
-/** Whether the `LiveStream` row is on one of the user's connected Twitch/YouTube accounts. */
 export function isLiveStreamOf(alias = "User") {
 	return sql<boolean>`(("LiveStream"."platform" = 'TWITCH' and "LiveStream"."account" = ${sql.ref(
 		`${alias}.twitch`,
@@ -850,7 +854,6 @@ export function isLiveStreamOf(alias = "User") {
 	)}))`;
 }
 
-/** Whether the `LiveStream` row is on one of the accounts of a `Tournament.castAccounts` value. */
 export function isCastLiveStreamOf(castAccounts: Expression<unknown>) {
 	return sql<boolean>`exists (
 		select 1 from json_each(${castAccounts}) as "castAccount"

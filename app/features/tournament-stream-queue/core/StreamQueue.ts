@@ -11,7 +11,6 @@ import * as LiveStream from "~/features/live-streams/core/LiveStream";
 import type { StreamAccount } from "~/features/live-streams/live-streams-constants";
 import type { MatchStatus } from "~/features/tournament-bracket/core/engine/status";
 
-/** A stored entry of a channel's stream queue. */
 export interface StreamQueueEntry extends StreamAccount {
 	id: number;
 	/** `null` for a pair not resolved to a match yet, or whose match was deleted. */
@@ -119,7 +118,6 @@ export function pairOf(
 	return { bracketIdx, roundNumber, teamOneId, teamTwoId };
 }
 
-/** Key of the pair (bracket, round and teams), the same for its teams in either order. */
 export function pairKey(pair: StreamQueuePair) {
 	const [lower, higher] = [pair.teamOneId, pair.teamTwoId].toSorted(
 		(a, b) => a - b,
@@ -128,7 +126,6 @@ export function pairKey(pair: StreamQueuePair) {
 	return `${pair.bracketIdx}:${pair.roundNumber}:${lower}-${higher}`;
 }
 
-/** Whether the two teams are the pair's, in either order. */
 export function isSamePair(
 	pair: Pick<StreamQueuePair, "teamOneId" | "teamTwoId">,
 	teamIds: [number | null, number | null],

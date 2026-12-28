@@ -1,9 +1,9 @@
 /**
  * Which links to this site a chat message embeds as a card under the message: users (their
  * season or results page included), tournaments (a team, a match or a bracket of one included),
- * teams, organizations, SendouQ matches, scrims, lobbies, articles, VODs, badges, trophies and
+ * teams, organizations, SendouQ matches, scrims, lobbies, VODs, badges, trophies and
  * builds (analyzer links). A link's path is parsed into a target here, the same way on the client
- * (picking the cards) and on the server (resolving their data from `/link-embed/*`).
+ * (picking the cards) and on the server (resolving their data, `linkEmbed` of the chat queries).
  */
 import { analyzerSearchParams } from "~/features/build-analyzer/analyzer-search-params";
 import { lobbySearchParams } from "~/features/lobbies/lobbies-search-params";
@@ -17,7 +17,6 @@ import * as MessageLinks from "./MessageLinks";
 /** How many cards a message gets at most, the first of its links to this site. */
 export const MAX_EMBEDS_PER_MESSAGE = 2;
 const ID_PATTERN = /^[1-9]\d{0,15}$/;
-const RESOURCE_ROUTE_PREFIX = "/link-embed";
 
 export type Target =
 	| { type: "user"; identifier: string }
@@ -38,7 +37,6 @@ export type Target =
 	| { type: "scrim"; scrimId: number }
 	/** `shareKey` of a link-only lobby's share link, which lets those not in it see it. */
 	| { type: "lobby"; lobbyId: number; shareKey: string | null }
-	| { type: "article"; slug: string }
 	| { type: "vod"; vodId: number }
 	| { type: "badge"; badgeId: number }
 	| { type: "trophy"; trophyId: number }
@@ -54,7 +52,6 @@ type LocalTarget = Extract<Target, { type: "build" }>;
 /** A target whose card data comes from the server. */
 export type RemoteTarget = Exclude<Target, LocalTarget>;
 
-/** One card of a message. */
 export interface MessageEmbed {
 	target: Target;
 	/** The site path the link pointed to, where the card leads. */
@@ -80,7 +77,7 @@ export function countForText(text: string, siteDomain: string) {
  * The embed target of a site path (as in a `site` link's `path`), `null` for a page that gets no
  * card. `/u/:identifier/…` (`…/seasons`, `…/results` for those pages), `/to/:id/…` (`…/teams/:tid`,
  * `…/matches/:mid`, `…/brackets?idx=…`), `/t/:customUrl/…`, `/org/:slug/…`, `/q/match/:id`,
- * `/scrims/:id`, `/lobbies/:id`, `/a/:slug`, `/vods/:id`, `/badges/:id`, `/trophies/:id` and
+ * `/scrims/:id`, `/lobbies/:id`, `/vods/:id`, `/badges/:id`, `/trophies/:id` and
  * `/analyzer?weapon=…&build=…`.
  */
 export function targetOf(path: string): Target | null {
@@ -106,10 +103,6 @@ export function targetOf(path: string): Target | null {
 			return first ? { type: "team", customUrl: first } : null;
 		case "org":
 			return first ? { type: "organization", slug: first } : null;
-		case "a":
-			return first && segments.length === 2
-				? { type: "article", slug: first }
-				: null;
 		case "q": {
 			const matchId = idOf(second);
 			return first === "match" && matchId !== null
@@ -169,14 +162,8 @@ export function targetOf(path: string): Target | null {
 	}
 }
 
-/** Whether a target's card needs data from the server. */
 export function isRemote(target: Target): target is RemoteTarget {
 	return target.type !== "build";
-}
-
-/** Where a remote target's card data is loaded from: the resource route plus its canonical path. */
-export function resourceUrl(target: RemoteTarget) {
-	return `${RESOURCE_ROUTE_PREFIX}${canonicalPath(target)}`;
 }
 
 function everyEmbedOf(text: string, siteDomain: string) {
@@ -221,7 +208,8 @@ function idOf(segment: string | undefined) {
 }
 
 // the shortest path of the page a target is about, e.g. `/to/1/matches/2`
-function canonicalPath(target: Target): string {
+/** The one path of a target, what its card data is loaded with: the same for every link to it (`/to/1` for `/to/1/teams`). */
+export function canonicalPath(target: Target): string {
 	switch (target.type) {
 		case "user":
 			return `/u/${encodeURIComponent(target.identifier)}`;
@@ -233,8 +221,6 @@ function canonicalPath(target: Target): string {
 			return `/t/${encodeURIComponent(target.customUrl)}`;
 		case "organization":
 			return `/org/${encodeURIComponent(target.slug)}`;
-		case "article":
-			return `/a/${encodeURIComponent(target.slug)}`;
 		case "sendouqMatch":
 			return `/q/match/${target.matchId}`;
 		case "scrim":

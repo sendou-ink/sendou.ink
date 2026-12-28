@@ -1,40 +1,54 @@
-import type { ShouldRevalidateFunctionArgs } from "react-router";
 import { IS_E2E_TEST_RUN } from "~/utils/e2e";
-import { isRevalidation } from "~/utils/remix";
 import type { RevalidateScope } from "./chat-types";
 import * as RevalidateScopes from "./core/RevalidateScopes";
 
 const BROADCAST_REVALIDATE_MAX_JITTER_MS = IS_E2E_TEST_RUN ? 250 : 1_500;
-// past this a revalidation still counted as in flight is taken to be orphaned, not slow
-const PENDING_REVALIDATION_STALE_MS = 30 * 1000;
 
-let activeScope: RevalidateScope | null = null;
-let pendingRevalidations = 0;
-let oldestPendingStartedAt: number | null = null;
-let revalidationGeneration = 0;
-let scheduledBroadcast: { scope: RevalidateScope | null } | null = null;
+/**
+ * By query key, the scope whose changes can't touch the query's data: revalidations of a broadcast within it
+ * skip the query.
+ */
+const UNCHANGED_WITHIN_SCOPE: Record<string, RevalidateScope> = {
+	// everything but the brackets' state. A set ending or reopening changes the statuses of its stream queue, which
+	// the pages showing them read from their own queries
+	tournamentLayout: "BRACKET_PROGRESS",
+	// the brackets' state, which only match results leave as it was
+	tournamentBracketsState: "MATCH_RESULTS",
+	// the rooms change as a set's teams become known or the tournament ends, not with its own results
+	tournamentMatchChatRooms: "MATCH_RESULTS",
+	// the reported weapons are a query of their own
+	tournamentMatchDetails: "REPORTED_WEAPONS",
+	// the rooms change as the match ends or a group requeues, not with its maps' results
+	sqMatchChatRooms: "MATCH_RESULTS",
+	// the reported weapons are a query of their own
+	sqMatchDetails: "REPORTED_WEAPONS",
+	lobbyView: "REPORTED_WEAPONS",
+	lobbyChatRooms: "REPORTED_WEAPONS",
+	// what the scanner read doesn't depend on the reported weapons
+	tournamentScannedTimelines: "REPORTED_WEAPONS",
+	lobbyScannedTimelines: "REPORTED_WEAPONS",
+	sqScannedTimelines: "REPORTED_WEAPONS",
+};
+
+/** The query keys of `useLiveQueries`, by how many mounted components named each. Browser only. */
+const liveQueryKeyCounts = new Map<string, number>();
+/** Live query keys no page listens to anymore, whose cached results may have missed broadcasts since. */
+const leftLiveQueryKeys = new Set<string>();
+
+/** Refetches what a change of `scope` may have touched, anything when there is none. */
+type Revalidate = (scope: RevalidateScope | undefined) => void;
+
+let scheduledBroadcast: { scope: RevalidateScope | undefined } | null = null;
 let heldSubmissions = 0;
 let deferredRevalidation: {
-	revalidate: () => Promise<void>;
-	scope: RevalidateScope | null;
+	revalidate: Revalidate;
+	scope: RevalidateScope | undefined;
 } | null = null;
 
 /**
- * Runs a fetcher submission, holding broadcast revalidations back until it has settled (its
- * redirect followed). React Router drops a fetcher's redirect when a navigation started after
- * the submission, and a revalidation is one: a broadcast landing mid-flight would leave the
- * user on the page with nothing happening. The held revalidation runs once, afterwards.
+ * Holds broadcast revalidations back until the returned release is called, for while a mutation is in flight: its
+ * answer refreshes the page itself. The held revalidation runs once, afterwards.
  */
-export async function holdRevalidationsDuring(submission: () => Promise<void>) {
-	const release = holdRevalidations();
-	try {
-		await submission();
-	} finally {
-		release();
-	}
-}
-
-/** Holds broadcast revalidations back like {@link holdRevalidationsDuring} until the returned release is called. */
 export function holdRevalidations() {
 	heldSubmissions++;
 
@@ -47,49 +61,28 @@ export function holdRevalidations() {
 		if (heldSubmissions === 0 && deferredRevalidation) {
 			const { revalidate, scope } = deferredRevalidation;
 			deferredRevalidation = null;
-			revalidateWithScope(revalidate, scope ?? undefined);
+			revalidate(scope);
 		}
 	};
 }
 
-/** Runs a broadcast triggered revalidation, remembering its scope while in flight so `shouldRevalidate` can skip loaders the broadcast cannot have changed. */
+/** Runs a broadcast triggered revalidation, once the mutations in flight are over (see {@link holdRevalidations}). */
 export function revalidateWithScope(
-	revalidate: () => Promise<void>,
+	revalidate: Revalidate,
 	scope: RevalidateScope | undefined,
 ) {
-	if (heldSubmissions > 0) {
-		// like an absorbed broadcast, a deferred revalidation widens to cover both scopes
-		deferredRevalidation = {
-			revalidate,
-			scope: deferredRevalidation
-				? widerScope(deferredRevalidation.scope, scope)
-				: (scope ?? null),
-		};
+	if (heldSubmissions === 0) {
+		revalidate(scope);
 		return;
 	}
 
-	forgetStalePendingRevalidations();
-
-	// never narrow the scope of a revalidation already in flight
-	activeScope =
-		pendingRevalidations === 0
-			? (scope ?? null)
-			: widerScope(activeScope, scope);
-
-	const generation = revalidationGeneration;
-	if (pendingRevalidations === 0) {
-		oldestPendingStartedAt = Date.now();
-	}
-	pendingRevalidations++;
-	void revalidate().finally(() => {
-		if (generation !== revalidationGeneration) return;
-
-		pendingRevalidations--;
-		if (pendingRevalidations === 0) {
-			activeScope = null;
-			oldestPendingStartedAt = null;
-		}
-	});
+	// like an absorbed broadcast, a deferred revalidation widens to cover both scopes
+	deferredRevalidation = {
+		revalidate,
+		scope: deferredRevalidation
+			? RevalidateScopes.wider(deferredRevalidation.scope, scope)
+			: scope,
+	};
 }
 
 /**
@@ -98,83 +91,67 @@ export function revalidateWithScope(
  * arriving while one is scheduled is absorbed into it, widening its scope as needed.
  */
 export function scheduleBroadcastRevalidation(
-	revalidate: () => Promise<void>,
+	revalidate: Revalidate,
 	scope: RevalidateScope | undefined,
 ) {
 	if (scheduledBroadcast) {
-		scheduledBroadcast.scope = widerScope(scheduledBroadcast.scope, scope);
+		scheduledBroadcast.scope = RevalidateScopes.wider(
+			scheduledBroadcast.scope,
+			scope,
+		);
 		return;
 	}
 
-	const pending: { scope: RevalidateScope | null } = { scope: scope ?? null };
+	const pending = { scope };
 	scheduledBroadcast = pending;
 	setTimeout(() => {
 		scheduledBroadcast = null;
-		revalidateWithScope(revalidate, pending.scope ?? undefined);
+		revalidateWithScope(revalidate, pending.scope);
 	}, Math.random() * BROADCAST_REVALIDATE_MAX_JITTER_MS);
 }
 
 /**
- * Whether the pending revalidation was triggered by a broadcast whose scope lies within `scope`, see
- * `RevalidateScopes`. A loader the scope's changes can't touch returns `false` from `shouldRevalidate`
- * for these, e.g. the tournament layout for match results, the most frequent broadcast of a live tournament.
+ * Counts the query keys as live (refreshed by broadcast revalidations) until the returned
+ * `release` is called. `missedKeys` are the ones live before that no page listened to since, whose cached
+ * results may have missed broadcasts.
  */
-export function isRevalidationWithinScope(
-	args: ShouldRevalidateFunctionArgs,
-	scope: RevalidateScope,
-) {
-	return (
-		isRevalidation(args) &&
-		RevalidateScopes.isWithin(activeScope ?? undefined, scope)
-	);
+export function trackLiveQueryKeys(keys: string[]) {
+	const missedKeys = keys.filter((key) => leftLiveQueryKeys.has(key));
+	for (const key of keys) {
+		liveQueryKeyCounts.set(key, (liveQueryKeyCounts.get(key) ?? 0) + 1);
+		leftLiveQueryKeys.delete(key);
+	}
+
+	const release = () => {
+		for (const key of keys) {
+			const count = (liveQueryKeyCounts.get(key) ?? 1) - 1;
+			if (count > 0) {
+				liveQueryKeyCounts.set(key, count);
+			} else {
+				liveQueryKeyCounts.delete(key);
+				leftLiveQueryKeys.add(key);
+			}
+		}
+	};
+
+	return { missedKeys, release };
 }
 
-/** The submitter's counterpart of {@link isRevalidationWithinScope}: whether the action answered with a `revalidateScope` within `scope`. */
-export function isSubmissionWithinScope(
-	args: ShouldRevalidateFunctionArgs,
-	scope: RevalidateScope,
-) {
-	const actionResult = args.actionResult as
-		| { revalidateScope?: RevalidateScope }
-		| null
-		| undefined;
-
-	return RevalidateScopes.isWithin(actionResult?.revalidateScope, scope);
+/** The query keys some mounted page keeps live, see {@link trackLiveQueryKeys}. */
+export function liveQueryKeys() {
+	return [...liveQueryKeyCounts.keys()];
 }
 
 /**
- * Whether the pending revalidation was triggered by a broadcast or an event stream catch-up,
- * whatever its scope. The app shell's data (sidebar, header status, chat room list) is kept fresh
- * by its own events and polling, so the root loader skips these instead of being rebuilt for
- * every viewer of the channel.
+ * Whether a change of `scope` may have touched the query's data. Not when it lies within the scope that can't
+ * (see {@link UNCHANGED_WITHIN_SCOPE}), e.g. the tournament's data for match results, the most frequent broadcast of
+ * a live tournament.
  */
-export function isBroadcastRevalidation(args: ShouldRevalidateFunctionArgs) {
-	if (!isRevalidation(args)) return false;
-
-	forgetStalePendingRevalidations();
-	return pendingRevalidations > 0;
-}
-
-/**
- * Forgets revalidations counted as in flight for implausibly long: a `revalidate()` interrupted
- * by a navigation never settles and would leave `activeScope` stuck for the life of the tab.
- * Only the stuck case is forgotten, so a genuine in-flight one keeps its scope.
- */
-function forgetStalePendingRevalidations() {
-	const isStale =
-		oldestPendingStartedAt !== null &&
-		Date.now() - oldestPendingStartedAt >= PENDING_REVALIDATION_STALE_MS;
-	if (!isStale) return;
-
-	pendingRevalidations = 0;
-	oldestPendingStartedAt = null;
-	activeScope = null;
-	revalidationGeneration++;
-}
-
-function widerScope(
-	a: RevalidateScope | null,
-	b: RevalidateScope | null | undefined,
+export function mayHaveChanged(
+	queryKey: string,
+	scope: RevalidateScope | undefined,
 ) {
-	return RevalidateScopes.wider(a ?? undefined, b ?? undefined) ?? null;
+	const unchangedWithin = UNCHANGED_WITHIN_SCOPE[queryKey];
+
+	return !unchangedWithin || !RevalidateScopes.isWithin(scope, unchangedWithin);
 }

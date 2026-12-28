@@ -8,26 +8,26 @@ import {
 } from "~/modules/in-game-lists/weapon-ids";
 import { mainWeaponParams } from "./utils";
 
-/** Loader data for `<WeaponLanding />`: every weapon (alt skins excluded) with its kit, plus the logged in user's weapon pool. */
-export async function weaponLandingData() {
-	const user = getUser();
-
-	const weaponPool = user
-		? await MatchProfileRepository.findWeaponPoolByUserId(user.id)
-		: [];
-
-	const weapons = mainWeaponIds
+/** Every weapon `<WeaponLanding />` lists (alt skins excluded) with its kit, the same for everyone. */
+export function landingWeapons() {
+	return mainWeaponIds
 		.filter((weaponId) => weaponIdToType(weaponId) !== "ALT_SKIN")
 		.map((weaponId) => {
 			const { subWeaponId, specialWeaponId } = mainWeaponParams(weaponId);
 
 			return { id: weaponId, subWeaponId, specialWeaponId };
 		});
+}
 
-	return {
-		weapons,
-		weaponPoolIds: R.unique(
-			weaponPool.map((weapon) => canonicalWeaponSplId(weapon.weaponSplId)),
-		),
-	};
+export async function viewerWeaponPoolIds() {
+	const user = getUser();
+	if (!user) return [];
+
+	const weaponPool = await MatchProfileRepository.findWeaponPoolByUserId(
+		user.id,
+	);
+
+	return R.unique(
+		weaponPool.map((weapon) => canonicalWeaponSplId(weapon.weaponSplId)),
+	);
 }

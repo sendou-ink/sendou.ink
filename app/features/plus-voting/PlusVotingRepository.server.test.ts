@@ -70,7 +70,7 @@ describe("PlusVotingRepository.findAllUsersForVoting", () => {
 		expect(bio).toBeNull();
 	});
 
-	// the voting page renders the bio as a React child; an object there would error the page
+	// the voting page renders the bio as a JSX child; an object there would error the page
 	test("keeps a JSON-object-shaped bio a string", async () => {
 		const bio = await bioOf([
 			{ id: "bio", settings: { bio: '{"note":"gg"}' } },

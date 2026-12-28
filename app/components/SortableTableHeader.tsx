@@ -1,5 +1,4 @@
-import clsx from "clsx";
-import { ArrowDown, ArrowUp, ChevronsUpDown } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronsUpDown } from "~/components/icons/lucide";
 import styles from "./SortableTableHeader.module.css";
 
 type SortDirection = "asc" | "desc";
@@ -9,37 +8,32 @@ export type SortState<Key extends string = string> = {
 	dir: SortDirection;
 } | null;
 
-export function SortableTableHeader<Key extends string>({
-	label,
-	sortKey,
-	sort,
-	onChange,
-}: {
+export function SortableTableHeader<Key extends string>(props: {
 	label: string;
 	sortKey: Key;
 	sort: SortState<Key>;
 	onChange: (next: SortState<Key>) => void;
 }) {
-	const active = sort?.key === sortKey;
+	const active = () => props.sort?.key === props.sortKey;
 
 	return (
 		<th>
 			<button
 				type="button"
-				className={styles.sortHeader}
-				onClick={() => onChange(nextSortState(sort, sortKey))}
+				class={styles.sortHeader}
+				onClick={() => props.onChange(nextSortState(props.sort, props.sortKey))}
 			>
-				{label}
-				{active ? (
-					sort.dir === "asc" ? (
-						<ArrowUp className={styles.sortIcon} />
+				{props.label}
+				{active() ? (
+					props.sort?.dir === "asc" ? (
+						<ArrowUp class={styles.sortIcon} />
 					) : (
-						<ArrowDown className={styles.sortIcon} />
+						<ArrowDown class={styles.sortIcon} />
 					)
 				) : (
 					<ChevronsUpDown
-						className={clsx(styles.sortIcon, styles.sortIconInactive)}
-						aria-hidden
+						class={`${styles.sortIcon} ${styles.sortIconInactive}`}
+						aria-hidden="true"
 					/>
 				)}
 			</button>

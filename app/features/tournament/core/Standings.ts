@@ -22,7 +22,6 @@ export type TournamentStandingsResult =
 	| { type: "multi"; standings: DivisionStandings[] }
 	| { type: "groups"; standings: DivisionStandings[] };
 
-/** Converts tournament standings from single or multi-division format into a flat array */
 export function flattenStandings(
 	standingsResult: TournamentStandingsResult,
 ): Standing[] {

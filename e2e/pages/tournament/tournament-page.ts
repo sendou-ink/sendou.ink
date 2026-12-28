@@ -38,7 +38,6 @@ export class TournamentPage {
 		return this.page.getByRole("heading", { level: 1, name });
 	}
 
-	/** The organization's link in the tournament header. */
 	organizerLink(organizationName: string) {
 		return this.page
 			.getByRole("main")

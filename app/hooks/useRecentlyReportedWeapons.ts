@@ -1,3 +1,4 @@
+import type { Accessor } from "solid-js";
 import * as v from "valibot";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import { mainWeaponIds } from "~/modules/in-game-lists/weapon-ids";
@@ -15,8 +16,11 @@ export const recentlyReportedWeaponsPersisted = PersistedState.define({
 	default: [],
 });
 
-/** Local storage list of recently reported weapons; adding moves to the front and caps the length. */
-export function useRecentlyReportedWeapons() {
+/** Local storage list of recently reported weapons; adding moves to the front and caps the length. `recentlyReportedWeapons` is an accessor. */
+export function useRecentlyReportedWeapons(): {
+	recentlyReportedWeapons: Accessor<MainWeaponId[]>;
+	addRecentlyReportedWeapon: (weapon: MainWeaponId) => void;
+} {
 	const [recentlyReportedWeapons, setRecentlyReportedWeapons] =
 		usePersistedState(recentlyReportedWeaponsPersisted);
 

@@ -3,8 +3,8 @@
  * from the top right corner. The drawing is the frame's only, so it is meant
  * to be keyed by it and dropped once playback continues.
  */
-import { Eraser } from "lucide-react";
-import { type PointerEvent, useState } from "react";
+import { createSignal, For } from "solid-js";
+import { Eraser } from "~/components/icons/lucide";
 import styles from "./CoachDrawing.module.css";
 
 const COLORS = [
@@ -22,19 +22,23 @@ interface Stroke {
 }
 
 export function CoachDrawing() {
-	const [color, setColor] = useState<Color>(COLORS[0].value);
-	const [strokes, setStrokes] = useState<Stroke[]>([]);
-	const [isDrawing, setIsDrawing] = useState(false);
+	const [color, setColor] = createSignal<Color>(COLORS[0].value);
+	const [strokes, setStrokes] = createSignal<Stroke[]>([]);
+	const [isDrawing, setIsDrawing] = createSignal(false);
 
-	const startStroke = (event: PointerEvent<SVGSVGElement>) => {
+	const startStroke = (
+		event: PointerEvent & { currentTarget: SVGSVGElement },
+	) => {
 		if (event.button !== 0) return;
 		event.currentTarget.setPointerCapture(event.pointerId);
 		setIsDrawing(true);
-		setStrokes([...strokes, { color, points: [pointOf(event)] }]);
+		setStrokes([...strokes(), { color: color(), points: [pointOf(event)] }]);
 	};
 
-	const continueStroke = (event: PointerEvent<SVGSVGElement>) => {
-		if (!isDrawing) return;
+	const continueStroke = (
+		event: PointerEvent & { currentTarget: SVGSVGElement },
+	) => {
+		if (!isDrawing()) return;
 		const point = pointOf(event);
 		setStrokes((current) => {
 			const last = current.at(-1);
@@ -47,43 +51,45 @@ export function CoachDrawing() {
 	};
 
 	return (
-		<div className={styles.drawing}>
+		<div class={styles.drawing}>
 			<svg
-				className={styles.canvas}
+				class={styles.canvas}
 				viewBox="0 0 1 1"
 				preserveAspectRatio="none"
-				aria-hidden
+				aria-hidden="true"
 				onPointerDown={startStroke}
 				onPointerMove={continueStroke}
 				onPointerUp={() => setIsDrawing(false)}
 				onPointerCancel={() => setIsDrawing(false)}
 			>
-				{strokes.map((stroke, index) => (
-					<polyline
-						key={index}
-						points={stroke.points.map((point) => point.join(",")).join(" ")}
-						stroke={stroke.color}
-						className={styles.stroke}
-					/>
-				))}
+				<For each={strokes()} keyed={false}>
+					{(stroke) => (
+						<polyline
+							points={stroke()
+								.points.map((point) => point.join(","))
+								.join(" ")}
+							stroke={stroke().color}
+							class={styles.stroke}
+						/>
+					)}
+				</For>
 			</svg>
-			<div className={styles.tools}>
+			<div class={styles.tools}>
 				{COLORS.map((option) => (
 					<button
-						key={option.value}
 						type="button"
-						className={styles.color}
-						style={{ backgroundColor: option.value }}
+						class={styles.color}
+						style={{ "background-color": option.value }}
 						aria-label={`Draw in ${option.label.toLowerCase()}`}
-						aria-pressed={color === option.value}
+						aria-pressed={color() === option.value ? "true" : "false"}
 						title={`Draw in ${option.label.toLowerCase()}`}
 						onClick={() => setColor(option.value)}
 					/>
 				))}
-				{strokes.length > 0 ? (
+				{strokes().length > 0 ? (
 					<button
 						type="button"
-						className={styles.clear}
+						class={styles.clear}
 						aria-label="Clear the drawing"
 						title="Clear the drawing"
 						onClick={() => setStrokes([])}
@@ -96,7 +102,9 @@ export function CoachDrawing() {
 	);
 }
 
-function pointOf(event: PointerEvent<SVGSVGElement>): [number, number] {
+function pointOf(
+	event: PointerEvent & { currentTarget: SVGSVGElement },
+): [number, number] {
 	const rect = event.currentTarget.getBoundingClientRect();
 	return [
 		(event.clientX - rect.left) / rect.width,

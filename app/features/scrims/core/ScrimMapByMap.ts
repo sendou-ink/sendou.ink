@@ -18,7 +18,6 @@ type ScrimMapRow = Pick<
 	"index" | "mode" | "stageId" | "winnerSide" | "reportedAt"
 >;
 
-/** Merges the submitted map lists into one deduplicated MapPool. */
 export function unionPool(lists: ResolvedMapListRow[]): MapPool {
 	const buckets: Record<ModeShort, Set<StageId>> = {
 		TW: new Set(),

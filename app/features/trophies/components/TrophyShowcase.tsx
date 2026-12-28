@@ -1,62 +1,52 @@
-import clsx from "clsx";
-import type * as React from "react";
-import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
+import type { JSX } from "@solidjs/web";
 import { SendouDialog } from "~/components/elements/Dialog";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { trophyPage } from "~/utils/urls";
 import { Trophy } from "./Trophy";
 import styles from "./TrophyShowcase.module.css";
 
-export function TrophyShowcase({
-	model,
-	code,
-	children,
-	className,
-	detailsClassName,
-}: {
+export function TrophyShowcase(props: {
 	model: string;
 	code?: string | null;
-	children: React.ReactNode;
-	className?: string;
+	children: JSX.Element;
+	class?: string;
 	detailsClassName?: string;
 }) {
 	return (
-		<div className={styles.wrapper}>
-			<div className={clsx(styles.content, className)}>
-				<Trophy model={model} code={code} showUnsupportedText />
-				<div className={clsx(styles.details, detailsClassName)}>{children}</div>
+		<div class={styles.wrapper}>
+			<div class={[styles.content, props.class]}>
+				<Trophy model={props.model} code={props.code} showUnsupportedText />
+				<div class={[styles.details, props.detailsClassName]}>
+					{props.children}
+				</div>
 			</div>
 		</div>
 	);
 }
 
-export function TrophyShowcaseModal({
-	trophy,
-	onClose,
-	children,
-}: {
+export function TrophyShowcaseModal(props: {
 	trophy: { id: number; name: string; model: string; code?: string | null };
 	onClose: () => void;
-	children?: React.ReactNode;
+	children?: JSX.Element;
 }) {
 	const { t } = useTranslation(["trophies"]);
 
 	return (
 		<SendouDialog
 			isOpen
-			onClose={onClose}
+			onClose={props.onClose}
 			showHeading={false}
 			isDismissable
-			className={styles.modal}
+			class={styles.modal}
 		>
-			<TrophyShowcase model={trophy.model} code={trophy.code}>
-				<div className="stack xxs">
-					<p className={styles.trophyName}>{trophy.name}</p>
-					<Link to={trophyPage(trophy.id)} className={styles.trophyPageLink}>
+			<TrophyShowcase model={props.trophy.model} code={props.trophy.code}>
+				<div class="stack xxs">
+					<p class={styles.trophyName}>{props.trophy.name}</p>
+					<a href={trophyPage(props.trophy.id)} class={styles.trophyPageLink}>
 						{t("trophies:display.viewTrophyPage")}
-					</Link>
+					</a>
 				</div>
-				{children}
+				{props.children}
 			</TrophyShowcase>
 		</SendouDialog>
 	);

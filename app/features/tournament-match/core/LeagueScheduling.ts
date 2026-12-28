@@ -73,7 +73,6 @@ export function phase({
 	return "UNSCHEDULED";
 }
 
-/** Which point of the scheduling flow the set `match` is at right now. */
 export function phaseOfMatch({
 	match,
 	hasScheduling,
@@ -105,7 +104,6 @@ export function blocksPlay(currentPhase: Phase) {
 	return currentPhase !== "CLOSED" && currentPhase !== "SCHEDULED";
 }
 
-/** Whether candidate times can be put up and accepted in `currentPhase`. */
 export function isBoardOpen(currentPhase: Phase) {
 	return currentPhase !== "CLOSED" && currentPhase !== "NOT_OPEN";
 }
@@ -246,7 +244,6 @@ export function liveWindow(scheduledAt: number): TimeRange {
 	};
 }
 
-/** Whether the set is inside its live window and still undecided. */
 export function isLive({
 	scheduledAt,
 	hasWinner,

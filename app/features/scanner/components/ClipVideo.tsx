@@ -1,20 +1,11 @@
-import type { Ref } from "react";
 import * as PersistedState from "~/modules/persisted-state/persisted-state";
 import { clipVolumePersisted } from "./clip-volume";
 
 /** Autoplaying clip player that starts at, and remembers, the last volume and mute state used. */
-export function ClipVideo({
-	src,
-	className,
-	ref,
-	controls = true,
-	autoPlay = true,
-	startAt,
-	onDurationChange,
-}: {
+export function ClipVideo(props: {
 	src: string;
-	className?: string;
-	ref?: Ref<HTMLVideoElement>;
+	class?: string;
+	ref?: (video: HTMLVideoElement) => void;
 	controls?: boolean;
 	autoPlay?: boolean;
 	/** seconds a newly loaded source starts at */
@@ -26,16 +17,17 @@ export function ClipVideo({
 		<video
 			ref={(video) => {
 				applySavedVolume(video);
-				if (typeof ref === "function") ref(video);
-				else if (ref) ref.current = video;
+				props.ref?.(video);
 			}}
-			className={className}
-			src={src}
-			controls={controls}
-			autoPlay={autoPlay}
-			playsInline
+			class={props.class}
+			src={props.src}
+			controls={props.controls ?? true}
+			autoplay={props.autoPlay ?? true}
+			playsinline
 			onLoadedMetadata={(event) => {
-				if (startAt !== undefined) event.currentTarget.currentTime = startAt;
+				if (props.startAt !== undefined) {
+					event.currentTarget.currentTime = props.startAt;
+				}
 			}}
 			onVolumeChange={(event) =>
 				PersistedState.write(clipVolumePersisted, {
@@ -45,15 +37,13 @@ export function ClipVideo({
 			}
 			onDurationChange={(event) => {
 				const { duration } = event.currentTarget;
-				if (Number.isFinite(duration)) onDurationChange?.(duration);
+				if (Number.isFinite(duration)) props.onDurationChange?.(duration);
 			}}
 		/>
 	);
 }
 
-function applySavedVolume(video: HTMLVideoElement | null) {
-	if (!video) return;
-
+function applySavedVolume(video: HTMLVideoElement) {
 	const { volume, muted } = PersistedState.read(clipVolumePersisted);
 	video.volume = volume;
 	video.muted = muted;

@@ -5,10 +5,18 @@
  * skips the hidden games and the footage between games. Only the scan is
  * saved, so a file not opened this visit has to be picked again.
  */
-import { FolderOpen } from "lucide-react";
-import { type ComponentProps, useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+
 import * as R from "remeda";
+import {
+	createEffect,
+	createMemo,
+	createSignal,
+	For,
+	Match,
+	onCleanup,
+	Show,
+	Switch,
+} from "solid-js";
 import {
 	SendouChipRadio,
 	SendouChipRadioGroup,
@@ -17,7 +25,9 @@ import { SendouSelect, SendouSelectItem } from "~/components/elements/Select";
 import { toastQueue } from "~/components/elements/Toast";
 import { GameTimeline } from "~/components/GameTimeline";
 import { WeaponImage } from "~/components/Image";
+import { FolderOpen } from "~/components/icons/lucide";
 import { planLinkPath } from "~/features/map-planner/plans-urls";
+import { createSeededSignal } from "~/hooks/seeded-signal";
 import { useSearchParam } from "~/modules/search-params/hooks";
 import { formatDuration, formatMinutesSeconds } from "~/utils/duration";
 import { logger } from "~/utils/logger";
@@ -78,7 +88,7 @@ interface CoachSessionGame extends CoachGame {
 	timeline: {
 		/** seconds into the video the charts' 0 is at */
 		origin: number;
-		props: ComponentProps<typeof GameTimeline>;
+		props: ReturnType<typeof gameTimelineProps>;
 	} | null;
 }
 
@@ -95,127 +105,168 @@ interface CastPick {
 export function CoachView() {
 	const [name] = useSearchParam(scannerSearchParams, "name");
 	const scan = useVodScan();
-	if (name === null) return <NotFound>No file was picked.</NotFound>;
-	if (scan.name === name) {
-		return <CoachSession key={name} name={name} events={scan.events} />;
-	}
-	return <StoredCoachSession key={name} name={name} />;
+
+	return (
+		<Show
+			when={name() !== null}
+			fallback={<NotFound>No file was picked.</NotFound>}
+		>
+			{/* a one-item list keyed by the name: another file mounts anew */}
+			<For each={[name()!]}>
+				{(picked) => (
+					<Show
+						when={scan().name === picked}
+						fallback={<StoredCoachSession name={picked} />}
+					>
+						<CoachSession name={picked} events={scan().events} />
+					</Show>
+				)}
+			</For>
+		</Show>
+	);
 }
 
 /** A scan saved in an earlier visit. */
-function StoredCoachSession({ name }: { name: string }) {
-	const stored = useStoredVod(name);
-	if (stored.state === "loading") return null;
-	if (stored.state === "missing") {
-		return <NotFound>This VoD is no longer saved.</NotFound>;
-	}
-	return <CoachSession name={name} events={stored.events} />;
+function StoredCoachSession(props: { name: string }) {
+	const stored = useStoredVod(() => props.name);
+	const readyEvents = () => {
+		const current = stored();
+		return current.state === "ready" ? current.events : null;
+	};
+
+	return (
+		<Switch>
+			<Match when={stored().state === "missing"}>
+				<NotFound>This VoD is no longer saved.</NotFound>
+			</Match>
+			<Match when={readyEvents()}>
+				{(events) => <CoachSession name={props.name} events={events()} />}
+			</Match>
+		</Switch>
+	);
 }
 
-function CoachSession({
-	name,
-	events,
-}: {
+function CoachSession(props: {
 	/** the scanned file's name */
 	name: string;
 	events: readonly ScanEvent[];
 }) {
-	const videoRef = useRef<HTMLVideoElement>(null);
+	let video: HTMLVideoElement | undefined;
 	const [startAt] = useSearchParam(scannerSearchParams, "t");
-	const [file, setFile] = useState(() => visitVodFile(name));
-	const url = useFileUrl(file);
-	const games = coachData(cachedBuild(events));
-	const isCastsOnly =
-		games.length > 0 && games.every((game) => game.match.cast);
-	const [initialCategory] = useState(() =>
-		isCastsOnly ? firstCategoryOf(games) : DEFAULT_CATEGORY,
+	const [file, setFile] = createSeededSignal<File | null>(() =>
+		visitVodFile(props.name),
 	);
-	const [category, setCategory] =
-		useState<CoachEvents.CoachEventCategory>(initialCategory);
-	const [type, setType] = useState<CoachEvents.CoachEventType | typeof ALL>(
-		ALL,
-	);
-	const [selectedKey, setSelectedKey] = useState<string | null>(null);
-	const [gameFilters, setGameFilters] = useState(CoachFilters.DEFAULT_FILTERS);
-	const [castPickState, setCastPicks] = useState<CastPick[]>([]);
-	const [currentTime, setCurrentTime] = useState(startAt ?? 0);
-	const [isPaused, setIsPaused] = useState(true);
-	const [speed, setSpeed] = useState(1);
-	const minimaps = useVodMinimaps(name);
-	const [isMapBig, setIsMapBig] = useState(false);
-	/** the video lives here, outside React's tree, so swapping places moves it instead of remounting it */
-	const [videoHost] = useState(() => {
-		const host = document.createElement("div");
-		host.className = styles.videoHost;
-		return host;
-	});
-
-	const castPicks = castPickState.flatMap(
-		({ gameNumber, team }): CoachEvents.CastPick[] => {
-			const game = games.find((candidate) => candidate.number === gameNumber);
-			return game ? [{ match: game.match, team }] : [];
+	const url = createMemo(() => fileUrl(file()));
+	const games = createMemo(() => coachData(cachedBuild(props.events)));
+	/** the category opened with: the first one with events when the file is all casts, never following later events */
+	const initialCategory = createMemo<CoachEvents.CoachEventCategory>(
+		(opened) => {
+			if (opened) return opened;
+			const isCastsOnly =
+				games().length > 0 && games().every((game) => game.match.cast);
+			return isCastsOnly ? firstCategoryOf(games()) : DEFAULT_CATEGORY;
 		},
 	);
+	const [category, setCategory] =
+		createSeededSignal<CoachEvents.CoachEventCategory>(() => initialCategory());
+	const [type, setType] = createSignal<CoachEvents.CoachEventType | typeof ALL>(
+		ALL,
+	);
+	const [selectedKey, setSelectedKey] = createSignal<string | null>(null);
+	const [gameFilters, setGameFilters] = createSignal<CoachFilters.Filters>(
+		CoachFilters.DEFAULT_FILTERS,
+	);
+	const [castPickState, setCastPicks] = createSignal<CastPick[]>([]);
+	const [currentTime, setCurrentTime] = createSeededSignal<number>(
+		() => startAt() ?? 0,
+	);
+	const [isPaused, setIsPaused] = createSignal(true);
+	const [speed, setSpeed] = createSignal(1);
+	const minimaps = useVodMinimaps(() => props.name);
+	const [isMapBig, setIsMapBig] = createSignal(false);
+
+	const castPicks = createMemo(() =>
+		castPickState().flatMap(({ gameNumber, team }): CoachEvents.CastPick[] => {
+			const game = games().find((candidate) => candidate.number === gameNumber);
+			return game ? [{ match: game.match, team }] : [];
+		}),
+	);
 	const teamOf = (game: CoachGame) =>
-		CoachEvents.coachedTeam(game.match, castPicks) ?? 0;
+		CoachEvents.coachedTeam(game.match, castPicks()) ?? 0;
 	const resultOf = (game: CoachGame) =>
 		game.match.cast ? castResult(game.match, teamOf(game)) : game.result;
-	const stripGames = games.map((game) => ({
-		...game,
-		result: resultOf(game),
-	}));
-	const options = CoachFilters.options(
-		games.map((game) => game.match),
-		castPicks,
+	const stripGames = createMemo(() =>
+		games().map((game) => ({
+			...game,
+			result: resultOf(game),
+		})),
+	);
+	const options = createMemo(() =>
+		CoachFilters.options(
+			games().map((game) => game.match),
+			castPicks(),
+		),
 	);
 	const isShown = (game: CoachGame) =>
-		CoachFilters.passes(game.match, gameFilters, castPicks);
-	const shownGames = games.filter(isShown);
-	const hasEntries = games.some((game) =>
-		game.events.some((side) => side.length > 0),
-	);
+		CoachFilters.passes(game.match, gameFilters(), castPicks());
+	const shownGames = createMemo(() => games().filter(isShown));
+	const hasEntries = () =>
+		games().some((game) => game.events.some((side) => side.length > 0));
 	const entriesOf = (
 		eventsOf: (game: CoachSessionGame) => CoachEvents.CoachEvent[],
 	) =>
-		shownGames.flatMap((game) =>
+		shownGames().flatMap((game) =>
 			eventsOf(game).map((event): CoachEntry => ({ ...event, game })),
 		);
-	const entries = entriesOf((game) => game.events[teamOf(game)]);
-	const momentEntries = entriesOf((game) =>
-		CoachEvents.highestTiers(game.events[teamOf(game)]),
+	const entries = createMemo(() =>
+		entriesOf((game) => game.events[teamOf(game)]),
 	);
-	const counts = new Map<CoachEvents.CoachEventType, number>();
-	for (const entry of entries) {
-		counts.set(entry.type, (counts.get(entry.type) ?? 0) + 1);
-	}
-	const categoryCounts = R.countBy(momentEntries, (entry) =>
-		CoachEvents.category(entry.type),
+	const momentEntries = createMemo(() =>
+		entriesOf((game) => CoachEvents.highestTiers(game.events[teamOf(game)])),
 	);
-	const shown =
-		type === ALL
-			? momentEntries.filter(
-					(entry) => CoachEvents.category(entry.type) === category,
+	const counts = createMemo(() => {
+		const result = new Map<CoachEvents.CoachEventType, number>();
+		for (const entry of entries()) {
+			result.set(entry.type, (result.get(entry.type) ?? 0) + 1);
+		}
+		return result;
+	});
+	const categoryCounts = createMemo(() =>
+		R.countBy(momentEntries(), (entry) => CoachEvents.category(entry.type)),
+	);
+	const shown = createMemo(() =>
+		type() === ALL
+			? momentEntries().filter(
+					(entry) => CoachEvents.category(entry.type) === category(),
 				)
-			: entries.filter((entry) => entry.type === type);
-	const currentGame = gameAt(games, currentTime);
-	const minimap = currentGame
-		? minimaps.findLast(
-				(candidate) =>
-					candidate.t <= currentTime &&
-					candidate.t >= currentGame.match.startsAt!,
-			)
-		: undefined;
-	const timelineGame =
-		shownGames.findLast(
-			(game) =>
-				game.match.startsAt !== null && game.match.startsAt <= currentTime,
-		) ?? shownGames[0];
-	const timeline = timelineGame?.timeline;
-	const castGame = timelineGame?.match.cast ? timelineGame : undefined;
-	const isCategoryCastless =
-		shownGames.length > 0 &&
-		shownGames.every((game) => game.match.cast) &&
-		CoachEvents.followsPovPlayer(category);
+			: entries().filter((entry) => entry.type === type()),
+	);
+	const currentGame = createMemo(() => gameAt(games(), currentTime()));
+	const minimap = createMemo(() => {
+		const game = currentGame();
+		return game
+			? minimaps().findLast(
+					(candidate) =>
+						candidate.t <= currentTime() && candidate.t >= game.match.startsAt!,
+				)
+			: undefined;
+	});
+	const timelineGame = createMemo(
+		() =>
+			shownGames().findLast(
+				(game) =>
+					game.match.startsAt !== null && game.match.startsAt <= currentTime(),
+			) ?? shownGames()[0],
+	);
+	const timeline = () => timelineGame()?.timeline;
+	const castGame = () => {
+		const game = timelineGame();
+		return game?.match.cast ? game : undefined;
+	};
+	const isCategoryCastless = () =>
+		shownGames().length > 0 &&
+		shownGames().every((game) => game.match.cast) &&
+		CoachEvents.followsPovPlayer(category());
 
 	const pickCastTeam = (game: CoachGame, team: CoachEvents.Team) =>
 		setCastPicks((picks) => [
@@ -225,7 +276,6 @@ function CoachSession({
 
 	/** Picking from the lists starts the video; the bar's steps keep it paused or playing. */
 	const seek = (t: number, { play }: { play: boolean }) => {
-		const video = videoRef.current;
 		if (!video) return;
 		video.currentTime = t;
 		setCurrentTime(t);
@@ -242,182 +292,207 @@ function CoachSession({
 	};
 
 	const togglePlay = () => {
-		const video = videoRef.current;
 		if (!video) return;
 		if (video.paused) void video.play().catch(() => {});
 		else video.pause();
 	};
 
 	const seekBy = (seconds: number) => {
-		const video = videoRef.current;
 		if (!video) return;
 		seek(Math.max(0, video.currentTime + seconds), { play: false });
 	};
 
 	const changeSpeed = (newSpeed: number) => {
-		const video = videoRef.current;
 		if (!video) return;
 		video.defaultPlaybackRate = newSpeed;
 		video.playbackRate = newSpeed;
 	};
 
 	const stepSpeed = (direction: CoachPlayback.Direction) => {
-		const video = videoRef.current;
 		if (!video) return;
 		changeSpeed(CoachPlayback.speedStep(video.playbackRate, direction));
 	};
 
-	const jumps: CoachJumps = {
-		GAME: stepsAlong(
-			shownGames.filter((game) => game.match.startsAt !== null),
-			(game) => game.match.startsAt!,
-			currentTime,
-			(game) => selectGame(game, { play: false }),
-		),
-		LIFE: stepsAlong(
-			shownGames.flatMap((game) => game.lives.map((life) => life.start)),
-			(start) => start,
-			currentTime,
-			(start) => seek(start, { play: false }),
-		),
-		EVENT: stepsAlong(
-			shown,
-			(entry) => entry.start,
-			currentTime,
-			(entry) => jumpTo(entry, { play: false }),
-		),
-		SECONDS: {
-			previous: () => seekBy(-CoachPlayback.SECONDS_STEP_S),
-			next: () => seekBy(CoachPlayback.SECONDS_STEP_S),
-		},
-	};
+	const jumps = createMemo(
+		(): CoachJumps => ({
+			GAME: stepsAlong(
+				shownGames().filter((game) => game.match.startsAt !== null),
+				(game) => game.match.startsAt!,
+				currentTime(),
+				(game) => selectGame(game, { play: false }),
+			),
+			LIFE: stepsAlong(
+				shownGames().flatMap((game) => game.lives.map((life) => life.start)),
+				(start) => start,
+				currentTime(),
+				(start) => seek(start, { play: false }),
+			),
+			EVENT: stepsAlong(
+				shown(),
+				(entry) => entry.start,
+				currentTime(),
+				(entry) => jumpTo(entry, { play: false }),
+			),
+			SECONDS: {
+				previous: () => seekBy(-CoachPlayback.SECONDS_STEP_S),
+				next: () => seekBy(CoachPlayback.SECONDS_STEP_S),
+			},
+		}),
+	);
 
-	const followPlayback = (video: HTMLVideoElement) => {
-		setCurrentTime(video.currentTime);
-		if (video.paused || video.seeking || !CoachFilters.isActive(gameFilters)) {
+	const followPlayback = (playing: HTMLVideoElement) => {
+		setCurrentTime(playing.currentTime);
+		if (
+			playing.paused ||
+			playing.seeking ||
+			!CoachFilters.isActive(gameFilters())
+		) {
 			return;
 		}
 
-		const game = gameAt(games, video.currentTime);
+		const game = gameAt(games(), playing.currentTime);
 		if (game && isShown(game)) return;
 
-		const nextShown = games.find(
+		const nextShown = games().find(
 			(candidate) =>
 				candidate.match.startsAt !== null &&
-				candidate.match.startsAt > video.currentTime &&
+				candidate.match.startsAt > playing.currentTime &&
 				isShown(candidate),
 		);
 		if (nextShown) {
-			video.currentTime = nextShown.match.startsAt!;
+			playing.currentTime = nextShown.match.startsAt!;
 		} else {
-			video.pause();
+			playing.pause();
 		}
 	};
 
-	const swapMapAndVideo =
-		url && (minimap || isMapBig) ? () => setIsMapBig(!isMapBig) : undefined;
-	const openPlanner =
-		isPaused && currentGame && currentGame.match.stage !== null
-			? () => openInPlanner(currentGame.match, teamOf(currentGame), currentTime)
+	const swapMapAndVideo = () =>
+		url() && (minimap() || isMapBig())
+			? () => setIsMapBig(!isMapBig())
 			: undefined;
-	const minimapView = (
+	const openPlanner = () => {
+		const game = currentGame();
+		return isPaused() && game && game.match.stage !== null
+			? () => openInPlanner(game.match, teamOf(game), currentTime())
+			: undefined;
+	};
+	const minimapView = () => (
 		<CoachMinimap
-			minimap={minimap}
-			currentTime={currentTime}
-			isInGame={currentGame !== undefined}
-			isBesideVideo={!url || !isMapBig}
-			onSwap={swapMapAndVideo}
-			onOpenPlanner={openPlanner}
+			minimap={minimap()}
+			currentTime={currentTime()}
+			isInGame={currentGame() !== undefined}
+			isBesideVideo={!url() || !isMapBig()}
+			onSwap={swapMapAndVideo()}
+			onOpenPlanner={openPlanner()}
 		/>
 	);
-	const videoSlot = <NodeSlot node={videoHost} />;
+	/** the video lives here, outside the view's tree, so swapping places moves it instead of remounting it */
+	const videoHost = (
+		<div class={styles.videoHost}>
+			<Show when={url()}>
+				{(src) => (
+					<>
+						{/* biome-ignore lint/a11y/useMediaCaption: game footage has no captions */}
+						<video
+							ref={(element) => {
+								video = element;
+							}}
+							class={styles.video}
+							src={src()}
+							playsinline
+							onClick={(e) => {
+								// with controls shown from the context menu, the video toggles itself
+								if (!e.currentTarget.controls) togglePlay();
+							}}
+							onLoadedMetadata={(e) => {
+								const t = startAt();
+								if (t !== null) e.currentTarget.currentTime = t;
+							}}
+							onTimeUpdate={(e) => followPlayback(e.currentTarget)}
+							onSeeked={(e) => setCurrentTime(e.currentTarget.currentTime)}
+							onPlay={() => setIsPaused(false)}
+							onPause={() => setIsPaused(true)}
+							onRateChange={(e) => setSpeed(e.currentTarget.playbackRate)}
+						/>
+						<Show when={isMapBig() ? undefined : currentGame()}>
+							{(game) => (
+								<CoachLifeCard
+									lives={game().lives}
+									match={game().match}
+									currentTime={currentTime()}
+								/>
+							)}
+						</Show>
+					</>
+				)}
+			</Show>
+		</div>
+	) as HTMLDivElement;
+	/** Holds the video's host for as long as it is rendered. Made in the page's document: a template clone belongs to an inert one, and adopting the video there resets it. */
+	const videoSlot = () => {
+		const slot = document.createElement("div");
+		slot.className = styles.slot;
+		slot.appendChild(videoHost);
+		return slot;
+	};
 
 	return (
-		<div className={styles.view}>
-			{url
-				? createPortal(
-						<>
-							{/* biome-ignore lint/a11y/useMediaCaption: game footage has no captions */}
-							<video
-								ref={videoRef}
-								className={styles.video}
-								src={url}
-								playsInline
-								onClick={(e) => {
-									// with controls shown from the context menu, the video toggles itself
-									if (!e.currentTarget.controls) togglePlay();
-								}}
-								onLoadedMetadata={(e) => {
-									if (startAt !== null) e.currentTarget.currentTime = startAt;
-								}}
-								onTimeUpdate={(e) => followPlayback(e.currentTarget)}
-								onSeeked={(e) => setCurrentTime(e.currentTarget.currentTime)}
-								onPlay={() => setIsPaused(false)}
-								onPause={() => setIsPaused(true)}
-								onRateChange={(e) => setSpeed(e.currentTarget.playbackRate)}
-							/>
-							{currentGame && !isMapBig ? (
-								<CoachLifeCard
-									lives={currentGame.lives}
-									match={currentGame.match}
-									currentTime={currentTime}
-								/>
-							) : null}
-						</>,
-						videoHost,
-					)
-				: null}
+		<div class={styles.view}>
 			<SessionHeader
 				back={{
-					to: scannerSearchParams.href(SCANNER_PAGE, { view: "vod", name }),
+					to: scannerSearchParams.href(SCANNER_PAGE, {
+						view: "vod",
+						name: props.name,
+					}),
 					label: "Back to the file's games",
 				}}
 			>
-				<div className={styles.title}>Coach mode</div>
-				<div className={styles.fileName}>{name}</div>
+				<div class={styles.title}>Coach mode</div>
+				<div class={styles.fileName}>{props.name}</div>
 			</SessionHeader>
-			<div className={styles.games}>
+			<div class={styles.games}>
 				<CoachFilterBar
-					filters={gameFilters}
-					options={options}
+					filters={gameFilters()}
+					options={options()}
 					onChange={setGameFilters}
 					summary={
-						<span className={styles.gamesSummary}>
-							{shownGames.length} of {games.length} games
+						<span class={styles.gamesSummary}>
+							{shownGames().length} of {games().length} games
 						</span>
 					}
 				/>
 				<CoachGameStrip
-					games={stripGames}
+					games={stripGames()}
 					isShown={isShown}
-					currentTime={currentTime}
+					currentTime={currentTime()}
 					onSelect={(game) => selectGame(game, { play: true })}
 				/>
 			</div>
-			<div className={styles.layout}>
-				<div className={styles.player}>
-					{url ? (
-						<div className={styles.stage}>
-							{isMapBig ? minimapView : videoSlot}
-							{isPaused ? (
-								<CoachDrawing key={`${isMapBig}-${currentTime}`} />
-							) : null}
+			<div class={styles.layout}>
+				<div class={styles.player}>
+					{url() ? (
+						<div class={styles.stage}>
+							{isMapBig() ? minimapView() : videoSlot()}
+							{/* a one-item list keyed by the paused frame: another frame drops the drawing */}
+							<For each={isPaused() ? [`${isMapBig()}-${currentTime()}`] : []}>
+								{() => <CoachDrawing />}
+							</For>
 						</div>
 					) : (
-						<div className={styles.openFile}>
+						<div class={styles.openFile}>
 							<p>
-								Open <b>{name}</b> again to watch it here: only its scan was
-								saved.
+								Open <b>{props.name}</b> again to watch it here: only its scan
+								was saved.
 							</p>
-							<label className={styles.fileButton}>
+							<label class={styles.fileButton}>
 								<FolderOpen size={16} />
 								Open file
 								<input
 									type="file"
 									accept={VOD_FILE_ACCEPT}
 									onChange={(e) => {
-										const picked = e.target.files?.[0];
-										e.target.value = "";
+										const picked = e.currentTarget.files?.[0];
+										e.currentTarget.value = "";
 										if (!picked) return;
 										rememberVisitVodFile(picked);
 										setFile(picked);
@@ -426,89 +501,78 @@ function CoachSession({
 							</label>
 						</div>
 					)}
-					{url ? (
+					{url() ? (
 						<CoachControls
-							isPaused={isPaused}
-							speed={speed}
-							jumps={jumps}
+							isPaused={isPaused()}
+							speed={speed()}
+							jumps={jumps()}
 							onTogglePlay={togglePlay}
 							onSpeedChange={changeSpeed}
 							onSpeedStep={stepSpeed}
-							isMapBig={isMapBig}
-							onSwapMap={swapMapAndVideo ?? null}
+							isMapBig={isMapBig()}
+							onSwapMap={swapMapAndVideo() ?? null}
 						/>
 					) : null}
 				</div>
-				{url && timeline ? (
-					<div className={styles.timeline}>
-						<GameTimeline
-							{...timeline.props}
-							playhead={currentTime - timeline.origin}
-							onSeek={(t) =>
-								seek(Math.max(0, timeline.origin + t), { play: false })
-							}
-						/>
-					</div>
-				) : null}
-				<div className={styles.events}>
-					{url && isMapBig ? videoSlot : minimapView}
-					{castGame ? (
-						<CoachCastSide
-							game={castGame}
-							team={teamOf(castGame)}
-							onPick={(team) => pickCastTeam(castGame, team)}
-						/>
-					) : null}
+				<Show when={url() ? timeline() : null}>
+					{(shownTimeline) => (
+						<div class={styles.timeline}>
+							<GameTimeline
+								{...shownTimeline().props}
+								playhead={currentTime() - shownTimeline().origin}
+								onSeek={(t) =>
+									seek(Math.max(0, shownTimeline().origin + t), {
+										play: false,
+									})
+								}
+							/>
+						</div>
+					)}
+				</Show>
+				<div class={styles.events}>
+					{url() && isMapBig() ? videoSlot() : minimapView()}
+					<Show when={castGame()}>
+						{(game) => (
+							<CoachCastSide
+								game={game()}
+								team={teamOf(game())}
+								onPick={(team) => pickCastTeam(game(), team)}
+							/>
+						)}
+					</Show>
 					<CoachEventFilter
-						counts={counts}
-						categoryCounts={categoryCounts}
-						category={category}
-						pinnedCategory={initialCategory}
-						type={type}
+						counts={counts()}
+						categoryCounts={categoryCounts()}
+						category={category()}
+						pinnedCategory={initialCategory()}
+						type={type()}
 						onCategoryChange={(picked) => {
 							setCategory(picked);
 							setType(ALL);
 						}}
 						onTypeChange={setType}
 					/>
-					{shown.length === 0 ? (
-						<p className={styles.empty}>
-							{isCategoryCastless
+					{shown().length === 0 ? (
+						<p class={styles.empty}>
+							{isCategoryCastless()
 								? "Casts follow no single player, so they have none of these events."
-								: !hasEntries
+								: !hasEntries()
 									? "No events were found in this file."
 									: "No events in the games shown."}
 						</p>
 					) : (
-						<ol className={styles.list} aria-label="Events">
-							{shown.map((entry) => (
-								<li key={entryKey(entry)}>
-									<button
-										type="button"
-										className={styles.entry}
-										aria-current={entryKey(entry) === selectedKey}
-										ref={
-											entryKey(entry) === selectedKey ? revealInList : undefined
-										}
-										onClick={() => jumpTo(entry, { play: true })}
-									>
-										<span className={styles.entryType}>
-											{CoachEvents.label(entry.type)}
-										</span>
-										<span className={styles.entryTime}>
-											{entry.time !== null
-												? formatMinutesSeconds(entry.time)
-												: null}
-										</span>
-										<span className={styles.entryWhere}>
-											{gameLabel(entry)}
-										</span>
-										<span className={styles.entryPosition}>
-											{formatDuration(entry.start)}
-										</span>
-									</button>
-								</li>
-							))}
+						<ol class={styles.list} aria-label="Events">
+							<For each={shown()} keyed={entryKey}>
+								{(entry) => (
+									<li>
+										<EntryButton
+											entry={entry()}
+											isSelected={entryKey(entry()) === selectedKey()}
+											onClick={() => jumpTo(entry(), { play: true })}
+										/>
+									</li>
+								)}
+							</For>
 						</ol>
 					)}
 				</div>
@@ -517,51 +581,83 @@ function CoachSession({
 	);
 }
 
+function EntryButton(props: {
+	entry: CoachEntry;
+	isSelected: boolean;
+	onClick: () => void;
+}) {
+	let button!: HTMLButtonElement;
+	const isSelected = createMemo(() => props.isSelected);
+
+	createEffect(isSelected, (selected) => {
+		if (selected) revealInList(button);
+	});
+
+	return (
+		<button
+			ref={button}
+			type="button"
+			class={styles.entry}
+			aria-current={props.isSelected ? "true" : "false"}
+			onClick={() => props.onClick()}
+		>
+			<span class={styles.entryType}>
+				{CoachEvents.label(props.entry.type)}
+			</span>
+			<span class={styles.entryTime}>
+				{props.entry.time !== null
+					? formatMinutesSeconds(props.entry.time)
+					: null}
+			</span>
+			<span class={styles.entryWhere}>{gameLabel(props.entry)}</span>
+			<span class={styles.entryPosition}>
+				{formatDuration(props.entry.start)}
+			</span>
+		</button>
+	);
+}
+
 /**
  * Which team a cast game is coached from, each told by its weapons. Its
  * player-following events (special uses, deaths, kills) and life summaries
  * are left out: the camera hops between players.
  */
-function CoachCastSide({
-	game,
-	team,
-	onPick,
-}: {
+function CoachCastSide(props: {
 	game: CoachGame;
 	team: CoachEvents.Team;
 	onPick: (team: CoachEvents.Team) => void;
 }) {
 	return (
-		<div className={styles.castSide}>
-			<div className={styles.castSideHeader}>
-				<span className={styles.castSideTitle}>Cast · coaching</span>
+		<div class={styles.castSide}>
+			<div class={styles.castSideHeader}>
+				<span class={styles.castSideTitle}>Cast · coaching</span>
 				<SendouChipRadioGroup>
 					{([0, 1] as const).map((side) => (
 						<SendouChipRadio
-							key={side}
-							name={`coach-cast-team-${game.number}`}
+							name={`coach-cast-team-${props.game.number}`}
 							value={String(side)}
-							checked={team === side}
-							onChange={() => onPick(side)}
+							checked={props.team === side}
+							onChange={() => props.onPick(side)}
 						>
-							<span className={styles.castTeam}>
+							<span class={styles.castTeam}>
 								{TEAM_LABELS[side]}
-								{game.match.teams[side].players.map((player, slot) =>
-									player.weaponId === null ? null : (
-										<WeaponImage
-											key={slot}
-											weaponSplId={player.weaponId}
-											variant="badge"
-											size={18}
-										/>
-									),
-								)}
+								<For each={props.game.match.teams[side].players}>
+									{(player) =>
+										player.weaponId === null ? null : (
+											<WeaponImage
+												weaponSplId={player.weaponId}
+												variant="badge"
+												size={18}
+											/>
+										)
+									}
+								</For>
 							</span>
 						</SendouChipRadio>
 					))}
 				</SendouChipRadioGroup>
 			</div>
-			<p className={styles.castSideNote}>
+			<p class={styles.castSideNote}>
 				Casts follow no single player: special uses, deaths, kills and lives are
 				left out.
 			</p>
@@ -570,15 +666,7 @@ function CoachCastSide({
 }
 
 /** The events shown: a category in the select, then a type of it as chips when it has more than one. */
-function CoachEventFilter({
-	counts,
-	categoryCounts,
-	category,
-	pinnedCategory,
-	type,
-	onCategoryChange,
-	onTypeChange,
-}: {
+function CoachEventFilter(props: {
 	counts: Map<CoachEvents.CoachEventType, number>;
 	/** a moment reaching several tiers counts once */
 	categoryCounts: Partial<Record<CoachEvents.CoachEventCategory, number>>;
@@ -590,62 +678,66 @@ function CoachEventFilter({
 	onTypeChange: (type: CoachEvents.CoachEventType | typeof ALL) => void;
 }) {
 	const countOf = (candidate: CoachEvents.CoachEventCategory) =>
-		categoryCounts[candidate] ?? 0;
-	const categoryItems = CATEGORIES.filter(
-		(candidate) =>
-			candidate === category ||
-			candidate === pinnedCategory ||
-			countOf(candidate) > 0,
-	).map((candidate) => ({
-		id: candidate,
-		label: candidate,
-		count: countOf(candidate),
-	}));
-	const variants = CoachEvents.DEFINITIONS.filter(
-		(definition) =>
-			definition.category === category &&
-			(definition.type === type || counts.has(definition.type)),
+		props.categoryCounts[candidate] ?? 0;
+	const categoryItems = () =>
+		CATEGORIES.filter(
+			(candidate) =>
+				candidate === props.category ||
+				candidate === props.pinnedCategory ||
+				countOf(candidate) > 0,
+		).map((candidate) => ({
+			id: candidate,
+			label: candidate,
+			count: countOf(candidate),
+		}));
+	const variants = createMemo(() =>
+		CoachEvents.DEFINITIONS.filter(
+			(definition) =>
+				definition.category === props.category &&
+				(definition.type === props.type || props.counts.has(definition.type)),
+		),
 	);
 
 	return (
 		<>
 			<SendouSelect
 				aria-label="Event category"
-				items={categoryItems}
-				selectedKey={category}
+				items={categoryItems()}
+				selectedKey={props.category}
 				onSelectionChange={(key) => {
 					if (key !== null) {
-						onCategoryChange(key as CoachEvents.CoachEventCategory);
+						props.onCategoryChange(key as CoachEvents.CoachEventCategory);
 					}
 				}}
 			>
-				{({ id, label, count }) => (
-					<SendouSelectItem key={id} id={id}>
-						{`${label} (${count})`}
+				{(item) => (
+					<SendouSelectItem id={item.id}>
+						{`${item.label} (${item.count})`}
 					</SendouSelectItem>
 				)}
 			</SendouSelect>
-			{variants.length > 1 ? (
+			{variants().length > 1 ? (
 				<SendouChipRadioGroup wrap>
 					<SendouChipRadio
 						name="coach-type"
 						value={ALL}
-						checked={type === ALL}
-						onChange={() => onTypeChange(ALL)}
+						checked={props.type === ALL}
+						onChange={() => props.onTypeChange(ALL)}
 					>
-						All ({countOf(category)})
+						All ({countOf(props.category)})
 					</SendouChipRadio>
-					{variants.map((definition) => (
-						<SendouChipRadio
-							key={definition.type}
-							name="coach-type"
-							value={definition.type}
-							checked={type === definition.type}
-							onChange={() => onTypeChange(definition.type)}
-						>
-							{definition.variant} ({counts.get(definition.type) ?? 0})
-						</SendouChipRadio>
-					))}
+					<For each={variants()}>
+						{(definition) => (
+							<SendouChipRadio
+								name="coach-type"
+								value={definition.type}
+								checked={props.type === definition.type}
+								onChange={() => props.onTypeChange(definition.type)}
+							>
+								{definition.variant} ({props.counts.get(definition.type) ?? 0})
+							</SendouChipRadio>
+						)}
+					</For>
 				</SendouChipRadioGroup>
 			) : null}
 		</>
@@ -758,7 +850,7 @@ function entryKey(entry: CoachEntry): string {
 }
 
 /** Scrolls the list (never the page) to an entry out of its view. */
-function revealInList(button: HTMLButtonElement | null) {
+function revealInList(button: HTMLButtonElement | undefined) {
 	const list = button?.closest("ol");
 	if (!button || !list) return;
 
@@ -780,32 +872,10 @@ function gameLabel(entry: CoachEntry): string {
 		.join(" · ");
 }
 
-/** Holds `node`, a DOM node React doesn't own, for as long as it is rendered. */
-function NodeSlot({ node }: { node: HTMLElement }) {
-	return (
-		<div
-			className={styles.slot}
-			ref={(slot) => {
-				if (slot && node.parentElement !== slot) slot.appendChild(node);
-			}}
-		/>
-	);
-}
-
 /** The file as an object URL, released when it changes or the view goes away. */
-function useFileUrl(file: File | null): string | null {
-	const [url, setUrl] = useState<string | null>(null);
-
-	// object URLs are a resource outside React: create and revoke with the file
-	useEffect(() => {
-		if (!file) return;
-		const objectUrl = URL.createObjectURL(file);
-		setUrl(objectUrl);
-		return () => {
-			URL.revokeObjectURL(objectUrl);
-			setUrl(null);
-		};
-	}, [file]);
-
-	return url;
+function fileUrl(file: File | null): string | null {
+	if (!file) return null;
+	const objectUrl = URL.createObjectURL(file);
+	onCleanup(() => URL.revokeObjectURL(objectUrl));
+	return objectUrl;
 }

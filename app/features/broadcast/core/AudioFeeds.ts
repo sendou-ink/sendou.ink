@@ -13,7 +13,7 @@ export type Store = ReturnType<typeof createStore>;
 /**
  * Keeps the audio feeds the overlays report to the dashboard, by feed id: connected when any overlay reporting it
  * hears it connected, as loud as the loudest of them. A feed no overlay reports (anymore) is left out. Read with
- * `useSyncExternalStore`, so only what shows the feeds re-renders as they come in several times a second.
+ * `useExternalStore`, so only what shows the feeds re-renders as they come in several times a second.
  */
 export function createStore() {
 	const reports = new Map<string, Report>();

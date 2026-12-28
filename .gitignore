@@ -2,9 +2,7 @@ node_modules
 package-lock.json
 
 /.cache*
-/build
-/public/build
-.react-router/
+/dist
 .env
 translation-progress.md
 translation-usage.json

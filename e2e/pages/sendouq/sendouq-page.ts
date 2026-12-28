@@ -43,7 +43,6 @@ export class SendouQPage {
 		return new SendouQLookingPage(this.page);
 	}
 
-	/** Accepts the invite of the group the join link was made by. */
 	async joinInvitedGroup() {
 		await this.locators.joinGroupButton.click();
 		return new SendouQPreparingPage(this.page);

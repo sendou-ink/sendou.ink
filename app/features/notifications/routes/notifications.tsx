@@ -1,55 +1,50 @@
-import { Bell } from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
-import { Link, type MetaFunction, useLoaderData } from "react-router";
+import { defineFileRoute } from "@solidjs/router/fs";
+import { createMemo } from "solid-js";
+import { Bell } from "~/components/icons/lucide";
 import { Main } from "~/components/Main";
-import { metaTags } from "../../../utils/remix";
-import { SETTINGS_PAGE } from "../../../utils/urls";
+import { useMetaTags } from "~/hooks/useMetaTags";
+import { useTranslation } from "~/modules/i18n/useTranslation";
+import { SETTINGS_PAGE } from "~/utils/urls";
+import * as queries from "../api/notification-queries";
 import { NotificationsList } from "../components/NotificationList";
-import { loader } from "../loaders/notifications.server";
 import {
 	useMarkNotificationsAsSeen,
 	useStickyUnseenIds,
 } from "../notifications-hooks";
 import styles from "./notifications.module.css";
 
-export { loader };
-
-export const meta: MetaFunction = (args) => {
-	return metaTags({
-		title: "Notifications",
-		location: args.location,
-	});
-};
+export const route = defineFileRoute("/notifications", {
+	preload: () => void queries.notifications(),
+});
 
 export default function NotificationsPage() {
 	const { t } = useTranslation(["common"]);
-	const data = useLoaderData<typeof loader>();
-	const unseenIds = useStickyUnseenIds(data.notifications, true);
+	const notifications = createMemo(() => queries.notifications());
+	const unseenIds = useStickyUnseenIds(notifications, () => true);
 
-	const unSeenIdsArr = React.useMemo(() => Array.from(unseenIds), [unseenIds]);
+	useMetaTags(() => ({ title: "Notifications" }));
 
-	useMarkNotificationsAsSeen(unSeenIdsArr);
+	useMarkNotificationsAsSeen(() => Array.from(unseenIds()));
 
 	return (
-		<Main className="stack md">
-			<div className="stack horizontal justify-between items-center flex-wrap">
-				<h2 className={styles.header}>
+		<Main class="stack md">
+			<div class="stack horizontal justify-between items-center flex-wrap">
+				<h2 class={styles.header}>
 					<Bell /> {t("common:notifications.title")}
 				</h2>
-				<Link className="text-xs" to={SETTINGS_PAGE}>
+				<a class="text-xs" href={SETTINGS_PAGE}>
 					{t("common:notifications.managePush")}
-				</Link>
+				</a>
 			</div>
-			{data.notifications.length === 0 ? (
+			{notifications().length === 0 ? (
 				<div>{t("common:notifications.empty")}</div>
 			) : (
 				<NotificationsList
-					notifications={data.notifications}
-					unseenIds={unseenIds}
+					notifications={notifications()}
+					unseenIds={unseenIds()}
 				/>
 			)}
-			<div className="text-xs text-lighter mt-6">
+			<div class="text-xs text-lighter mt-6">
 				{t("common:notifications.fullList.explanation")}
 			</div>
 		</Main>

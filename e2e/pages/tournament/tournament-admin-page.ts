@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Page, Request } from "@playwright/test";
 import { addSubForUserFormSchema } from "~/features/tournament-lfg/tournament-lfg-schemas";
 import { tournamentAdminPage } from "~/utils/urls";
 import {
@@ -10,6 +10,7 @@ import {
 } from "../../helpers/playwright";
 import { createFormHelpers } from "../../helpers/playwright-form";
 import { CalendarNewEventPage } from "../calendar/calendar-new-event-page";
+import { TournamentAdminRegistrationPage } from "./tournament-admin-registration-page";
 import { TournamentAdminStaffPage } from "./tournament-admin-staff-page";
 import { TournamentAdminStationsPage } from "./tournament-admin-stations-page";
 import { TournamentAdminStreamPage } from "./tournament-admin-stream-page";
@@ -37,6 +38,8 @@ export class TournamentAdminPage {
 			addSubDialogHeading: page.getByRole("heading", {
 				name: "Add sub post on behalf of a user",
 			}),
+			addSubMessageInput: page.getByLabel(this.addSubForm.getLabel("message")),
+			alreadyOnTeamToast: page.getByText("User is already on a team"),
 			exportDialogHeading: page.getByRole("heading", {
 				name: "Export participants",
 			}),
@@ -77,6 +80,11 @@ export class TournamentAdminPage {
 	async openStream() {
 		await this.adminTab("Stream").click();
 		return new TournamentAdminStreamPage(this.page);
+	}
+
+	async openAddTeam() {
+		await this.page.getByRole("link", { name: "Add new team" }).click();
+		return new TournamentAdminRegistrationPage(this.page);
 	}
 
 	/** Adds fake teams through the "Add new team" popover of a test tournament. */
@@ -127,7 +135,6 @@ export class TournamentAdminPage {
 		);
 	}
 
-	/** Checks a team in to a bracket that requires its own check-in. */
 	async checkTeamInToBracket(tournamentTeamId: number, bracketName: string) {
 		await this.openTeamActions(tournamentTeamId);
 		await waitForPOSTResponse(this.page, async () => {
@@ -140,7 +147,6 @@ export class TournamentAdminPage {
 		await this.adminTab("Brackets").click();
 	}
 
-	/** Drags a bracket of the Brackets tab's bracket order list onto another one's spot. */
 	async dragBracket({ from, to }: { from: string; to: string }) {
 		const handle = (name: string) =>
 			this.page.getByRole("button", { name: `${name} (drag to reorder)` });
@@ -160,7 +166,24 @@ export class TournamentAdminPage {
 		await submit(this.page);
 	}
 
-	/** Resets a bracket from the admin Brackets tab, typing out its name to confirm. */
+	async saveProgressionWithDoubleClick() {
+		let requestCount = 0;
+		const countRequest = (request: Request) => {
+			const { pathname } = new URL(request.url());
+			if (request.method() === "POST" && pathname.startsWith("/_server/")) {
+				requestCount++;
+			}
+		};
+
+		this.page.on("request", countRequest);
+		await waitForPOSTResponse(this.page, () =>
+			this.page.getByTestId("submit-button").dblclick(),
+		);
+		this.page.off("request", countRequest);
+
+		return requestCount;
+	}
+
 	async resetBracket(bracketName: string) {
 		await this.adminTab("Brackets").click();
 		await this.page

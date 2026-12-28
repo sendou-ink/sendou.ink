@@ -4,6 +4,7 @@ import { maxDataUrlLength } from "~/features/img-upload/image-signature";
 import { friendCodeField } from "~/features/sendouq/q-schemas";
 import {
 	customField,
+	idConstant,
 	radioGroup,
 	selectDynamic,
 	stringConstant,
@@ -13,7 +14,7 @@ import {
 	textFieldOptional,
 	userSearch,
 } from "~/form/fields";
-import { _action, id } from "~/utils/schema";
+import { id } from "~/utils/schema";
 import { HELPDESK_POST, type HelpdeskCategory } from "./helpdesk-constants";
 
 const X_RANK_PLAYER_PAGE_URL = "https://sendou.ink/xsearch/player/";
@@ -46,9 +47,8 @@ const imagesArray = v.pipe(
 /** Images attached to a request as data URLs, offered on every category's form. */
 const images = customField({ initialValue: [] }, imagesArray);
 
-/** Images added to an already filed post, see the post action's `ADD_IMAGES`. */
 export const addPostImagesSchema = v.object({
-	_action: stringConstant("ADD_IMAGES"),
+	postId: idConstant(),
 	images: customField(
 		{ initialValue: [] },
 		v.pipe(imagesArray, v.minLength(1)),
@@ -200,7 +200,6 @@ const rulesQuestionSchema = v.object({
 	images,
 });
 
-/** Each category's request form, by category. */
 export const HELPDESK_REQUEST_SCHEMAS = {
 	REQUEST_ROLE: requestRoleSchema,
 	CHANGE_FRIEND_CODE: changeFriendCodeSchema,
@@ -220,7 +219,6 @@ export const HELPDESK_REQUEST_SCHEMAS = {
 	v.ObjectSchema<v.ObjectEntries, undefined>
 >;
 
-/** A request filed on the site helpdesk: one of its categories' forms. */
 // variant over union: it picks the form by `category`, so a failing field still comes back as that field's error
 export const newSitePostSchema = v.variant("category", [
 	requestRoleSchema,
@@ -233,7 +231,6 @@ export const newSitePostSchema = v.variant("category", [
 	banAppealSchema,
 ]);
 
-/** A request filed on a tournament's helpdesk: one of its categories' forms. */
 export const newTournamentPostSchema = v.variant("category", [
 	addPlayerSchema,
 	removePlayerSchema,
@@ -247,36 +244,43 @@ export type NewPost =
 	| v.InferOutput<typeof newSitePostSchema>
 	| v.InferOutput<typeof newTournamentPostSchema>;
 
-/** A handler adding a user to the post's thread. */
-export const addParticipantActionSchema = v.object({
-	_action: stringConstant("ADD_PARTICIPANT"),
+/** {@link newTournamentPostSchema} with the tournament the request is filed on. */
+export const createTournamentPostSchema = v.variant("category", [
+	withTournamentId(addPlayerSchema),
+	withTournamentId(removePlayerSchema),
+	withTournamentId(changeCaptainSchema),
+	withTournamentId(checkInProblemSchema),
+	withTournamentId(rulesQuestionSchema),
+	withTournamentId(otherSchema),
+]);
+
+export const addParticipantSchema = v.object({
+	postId: idConstant(),
 	userId: userSearch({
 		label: "labels.helpdeskParticipant",
 		bottomText: "bottomTexts.helpdeskParticipant",
 	}),
 });
 
-export const helpdeskPostActionSchema = v.union([
-	v.object({ _action: _action("CANCEL") }),
-	v.object({ _action: _action("ASSIGN_TO_ME") }),
-	v.object({ _action: _action("UNASSIGN") }),
-	v.object({ _action: _action("RESOLVE") }),
-	v.object({ _action: _action("RESOLVE_AND_REVOKE_HELPDESK") }),
-	v.object({ _action: _action("REVOKE_HELPDESK") }),
-	v.object({ _action: _action("REOPEN") }),
-	v.object({ _action: _action("ESCALATE") }),
-	v.object({ _action: _action("DEESCALATE") }),
-	v.object({ _action: _action("RUN_ONE_CLICK") }),
-	addParticipantActionSchema,
-	v.object({ _action: _action("REMOVE_PARTICIPANT"), userId: id }),
-	addPostImagesSchema,
-	v.object({
-		_action: _action("ADD_FIRST_NOTE"),
-		...sendHelpdeskChatMessageSchema.entries,
-	}),
-]);
+export const removeParticipantSchema = v.object({ postId: id, userId: id });
 
-/** Reduces a pasted link of a player page to the player's id, keeping anything else as typed. */
+/** The first of a post's internal notes, which creates their room. */
+export const addFirstNoteSchema = v.object({
+	postId: id,
+	...sendHelpdeskChatMessageSchema.entries,
+});
+
+export const setPostEscalatedSchema = v.object({
+	postId: id,
+	isEscalated: v.boolean(),
+});
+
+export function withTournamentId<TEntries extends v.ObjectEntries>(schema: {
+	readonly entries: TEntries;
+}) {
+	return v.object({ ...schema.entries, tournamentId: idConstant() });
+}
+
 function pastedXRankPlayerUrlToId(value: string) {
 	return value.match(/\/xsearch\/player\/(\d+)/)?.[1] ?? value.trim();
 }

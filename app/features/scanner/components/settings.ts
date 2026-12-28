@@ -2,11 +2,10 @@
  * The scanner's settings, kept in localStorage: the capture source, what
  * clips hear, whether that audio also plays on the page, whether results
  * upload to sendou.ink, whether live clips are saved and whether matching
- * runs on the GPU. Read through a store so the controllers (outside React) and
+ * runs on the GPU. Read through a store so the controllers (outside Solid) and
  * the views see one value.
  */
 import * as v from "valibot";
-import { usePersistedState } from "~/modules/persisted-state/hooks";
 import * as PersistedState from "~/modules/persisted-state/persisted-state";
 
 export interface ScannerSettings {
@@ -55,10 +54,7 @@ const DEFAULT_SETTINGS: ScannerSettings = {
 	webgpu: true,
 };
 
-/**
- * An unreadable setting falls back to its default on its own
- * @internal
- */
+/** An unreadable setting falls back to its default on its own */
 export const scannerSettingsPersisted = PersistedState.define({
 	key: "scanner:settings",
 	storage: "local",
@@ -110,10 +106,6 @@ export function updateSettings(patch: Partial<ScannerSettings>): void {
 /** Calls `listener` whenever the settings change, in this tab or another. */
 export function subscribeSettings(listener: () => void): () => void {
 	return PersistedState.subscribe(scannerSettingsPersisted, listener);
-}
-
-export function useScannerSettings(): ScannerSettings {
-	return usePersistedState(scannerSettingsPersisted)[0];
 }
 
 /** The `deviceId` a `device:<id>` audio source names; null for the other kinds. */

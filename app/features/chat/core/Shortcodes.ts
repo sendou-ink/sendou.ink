@@ -34,7 +34,6 @@ export function isValidCustomName(name: string) {
 	return CUSTOM_NAME_REGEX.test(name);
 }
 
-/** Entries by each of their shortcodes, an earlier entry keeping a shortcode a later one shares. */
 export function index(entries: Entry[]) {
 	const entryByShortcode = new Map<string, Entry>();
 	for (const entry of entries) {
@@ -65,7 +64,6 @@ export function encode(
 	});
 }
 
-/** What an entry is written as in a message: an emoji's glyph, an emote's token. */
 export function draftText(entry: Entry) {
 	switch (entry.kind) {
 		case "emoji":
@@ -77,7 +75,6 @@ export function draftText(entry: Entry) {
 	}
 }
 
-/** A supporter's custom emote as an entry, its name being its shortcode. */
 export function customEmoteEntry(emote: CustomChatImage): Entry {
 	return { kind: "customEmote", emote, shortcodes: [emote.name] };
 }
@@ -149,7 +146,6 @@ export function suggestions(entries: Entry[], query: string) {
 		.map((match) => match.entry);
 }
 
-/** The shortcode an entry is shown with for a query: the first one starting with it, else containing it, else its first. */
 export function shortcodeFor(entry: Entry, query: string) {
 	const normalizedQuery = query.toLowerCase();
 

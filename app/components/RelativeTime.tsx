@@ -1,11 +1,8 @@
-import type * as React from "react";
+import type { JSX } from "@solidjs/web";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 
-export function RelativeTime({
-	children,
-	timestamp,
-}: {
-	children: React.ReactNode;
+export function RelativeTime(props: {
+	children: JSX.Element;
 	timestamp: number;
 }) {
 	const { formatter } = useDateTimeFormat({
@@ -17,8 +14,8 @@ export function RelativeTime({
 	});
 
 	return (
-		<abbr title={formatter.format(new Date(timestamp)) ?? undefined}>
-			{children}
+		<abbr title={formatter().format(new Date(props.timestamp)) ?? undefined}>
+			{props.children}
 		</abbr>
 	);
 }

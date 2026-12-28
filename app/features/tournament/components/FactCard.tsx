@@ -1,30 +1,31 @@
-import type * as React from "react";
+import type { JSX } from "@solidjs/web";
+import { For } from "solid-js";
 import styles from "./FactCard.module.css";
 
 export interface FactCardItem {
 	label: string;
-	value: React.ReactNode;
+	value: JSX.Element;
 }
 
-export function FactCardGrid({ facts }: { facts: FactCardItem[] }) {
-	const leftFacts = facts.filter((_, i) => i % 2 === 0);
-	const rightFacts = facts.filter((_, i) => i % 2 === 1);
+export function FactCardGrid(props: { facts: FactCardItem[] }) {
+	const leftFacts = () => props.facts.filter((_, i) => i % 2 === 0);
+	const rightFacts = () => props.facts.filter((_, i) => i % 2 === 1);
 
 	return (
-		<div className={styles.container}>
-			<div className={styles.wrapper}>
-				<div className={styles.column}>
-					{leftFacts.map((fact) => (
-						<Card key={fact.label} {...fact} />
-					))}
+		<div class={styles.container}>
+			<div class={styles.wrapper}>
+				<div class={styles.column}>
+					<For each={leftFacts()} keyed={(fact) => fact.label}>
+						{(fact) => <Card label={fact().label} value={fact().value} />}
+					</For>
 				</div>
-				{rightFacts.length > 0 ? (
+				{rightFacts().length > 0 ? (
 					<>
-						<div className={styles.divider} aria-hidden="true" />
-						<div className={styles.column}>
-							{rightFacts.map((fact) => (
-								<Card key={fact.label} {...fact} />
-							))}
+						<div class={styles.divider} aria-hidden="true" />
+						<div class={styles.column}>
+							<For each={rightFacts()} keyed={(fact) => fact.label}>
+								{(fact) => <Card label={fact().label} value={fact().value} />}
+							</For>
 						</div>
 					</>
 				) : null}
@@ -33,11 +34,11 @@ export function FactCardGrid({ facts }: { facts: FactCardItem[] }) {
 	);
 }
 
-function Card({ label, value }: FactCardItem) {
+function Card(props: FactCardItem) {
 	return (
-		<div className={styles.card}>
-			<div className={styles.label}>{label}</div>
-			<div className={styles.value}>{value}</div>
+		<div class={styles.card}>
+			<div class={styles.label}>{props.label}</div>
+			<div class={styles.value}>{props.value}</div>
 		</div>
 	);
 }

@@ -40,7 +40,6 @@ export class TeamSchedulePage {
 		});
 	}
 
-	/** Switches from the heatmap to the grid of each member's days. */
 	async openGridView() {
 		await this.locators.gridViewTab.click();
 		await expect(this.locators.grid).toBeVisible();
@@ -68,23 +67,19 @@ export class TeamSchedulePage {
 		await this.memberChip(userId).click();
 	}
 
-	/** Opens the dialog for adding a team event. */
 	async startAddingEvent() {
 		await this.locators.addEventButton.click();
 	}
 
-	/** Opens the edit dialog of the (only) team event. */
 	async startEditingEvent() {
 		await this.page.getByTestId(/edit-team-event/).click();
 	}
 
-	/** Deletes the (only) team event, confirming the dialog. */
 	async deleteEvent() {
 		await this.locators.deleteEventButtons.click();
 		await modalClickConfirmButton(this.page);
 	}
 
-	/** Picks a member as a participant in the team event form's participant list. */
 	async pickParticipant(username: string) {
 		await this.page.getByLabel(username, { exact: true }).click();
 	}

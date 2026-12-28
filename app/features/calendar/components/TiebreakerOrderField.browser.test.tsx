@@ -1,9 +1,8 @@
-import * as React from "react";
-import { createMemoryRouter, RouterProvider } from "react-router";
+import { createSignal, untrack } from "solid-js";
 import { describe, expect, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import { render } from "vitest-browser-react";
 import type { TournamentTiebreaker } from "~/db/tables-json";
+import { render } from "~/utils/test-render";
 import { TiebreakerOrderSettingField } from "./BracketProgressionFormFields";
 
 const ROUND_ROBIN_DEFAULT_ORDER: TournamentTiebreaker[] = [
@@ -34,43 +33,27 @@ async function renderField({
 	order?: TournamentTiebreaker[];
 	onChange?: (order: TournamentTiebreaker[]) => void;
 } = {}) {
-	const router = createMemoryRouter(
-		[
-			{
-				path: "/",
-				element: (
-					<OrderSettingHarness
-						type={type}
-						initialOrder={order}
-						onChange={onChange}
-					/>
-				),
-			},
-		],
-		{ initialEntries: ["/"] },
-	);
+	const screen = await render(() => (
+		<OrderSettingHarness type={type} initialOrder={order} onChange={onChange} />
+	));
 
-	return { screen: await render(<RouterProvider router={router} />), onChange };
+	return { screen, onChange };
 }
 
-function OrderSettingHarness({
-	type,
-	initialOrder,
-	onChange,
-}: {
+function OrderSettingHarness(props: {
 	type: "round_robin" | "swiss";
 	initialOrder: TournamentTiebreaker[];
 	onChange: (order: TournamentTiebreaker[]) => void;
 }) {
-	const [order, setOrder] = React.useState(initialOrder);
+	const [order, setOrder] = createSignal(untrack(() => props.initialOrder));
 
 	return (
 		<TiebreakerOrderSettingField
 			name="tiebreakers"
-			type={type}
-			value={order}
+			type={props.type}
+			value={order()}
 			onChange={(nextOrder) => {
-				onChange(nextOrder);
+				props.onChange(nextOrder);
 				setOrder(nextOrder);
 			}}
 		/>

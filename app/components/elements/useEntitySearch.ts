@@ -1,7 +1,7 @@
-import * as React from "react";
-import { useFetcher } from "react-router";
+import { type Accessor, createMemo, createSignal } from "solid-js";
 import { SEARCH_DEBOUNCE_MS } from "~/features/search/search-constants";
 import { useDebounce } from "~/hooks/useDebounce";
+import { logger } from "~/utils/logger";
 
 /** Sentinel items rendered in place of real results while loading, when empty or when the search failed. */
 type EntitySearchPlaceholder =
@@ -11,85 +11,89 @@ type EntitySearchPlaceholder =
 
 type EntitySearchItem<TItem> = TItem | EntitySearchPlaceholder;
 
-interface UseEntitySearchArgs<TItem extends { id: number }> {
-	/** Builds the loader URL queried (debounced) as the user types. */
-	buildUrl: (query: string) => string;
-	/** Return `null` when the data does not (yet) correspond to the query, showing a placeholder, or `"UNAVAILABLE"` when the search failed. */
+interface UseEntitySearchArgs<TItem extends { id: number }, TData> {
+	/** Searches (debounced) as the user types, e.g. with a search query. */
+	load: (query: string) => Promise<TData>;
+	/** Return `null` when the data does not (yet) correspond to the query (`undefined` before the first load or after a failed one), showing a placeholder, or `"UNAVAILABLE"` when the search failed. */
 	parseResults: (
-		data: unknown,
+		data: TData | undefined,
 		query: string,
 	) => TItem[] | null | "UNAVAILABLE";
 	/** renders the selection before it is picked from the results (e.g. when editing) */
-	initialItem?: TItem;
+	initialItem?: Accessor<TItem | undefined>;
 	/** preselected on mount even before its item is resolved */
-	initialSelectedId?: number;
+	initialSelectedId?: Accessor<number | undefined>;
 	onChange?: (item: TItem | null) => void;
 }
 
 export interface EntitySearch<TItem extends { id: number }> {
-	filterText: string;
+	filterText: Accessor<string>;
 	setFilterText: (text: string) => void;
-	items: EntitySearchItem<TItem>[];
-	selectedKey: number | null;
+	items: Accessor<EntitySearchItem<TItem>[]>;
+	selectedKey: Accessor<number | null>;
 	onSelectionChange: (key: number) => void;
 	onOpenChange: (isOpen: boolean) => void;
 }
 
 /** State + data fetching for the entity search selects (`UserSearch` etc.); pass the result as `SearchSelect`'s `search` prop. */
-export function useEntitySearch<TItem extends { id: number }>({
-	buildUrl,
-	parseResults,
-	initialItem,
-	initialSelectedId,
-	onChange,
-}: UseEntitySearchArgs<TItem>): EntitySearch<TItem> {
-	const [filterText, setFilterText] = React.useState("");
-	const [selectedKey, setSelectedKey] = React.useState<number | null>(
-		initialSelectedId ?? null,
-	);
-	const [pickedItem, setPickedItem] = React.useState<TItem | null>(null);
-	const [isOpen, setIsOpen] = React.useState(false);
+export function useEntitySearch<TItem extends { id: number }, TData>(
+	args: UseEntitySearchArgs<TItem, TData>,
+): EntitySearch<TItem> {
+	const [filterText, setFilterText] = createSignal("");
+	// a memo, so that the initial item refetched with the same id keeps the user's pick
+	const initialSelectedId = createMemo(() => args.initialSelectedId?.());
+	const [selectedKey, setSelectedKey] = createSignal<number | null>((prev) => {
+		const id = initialSelectedId();
+		return typeof id === "number" ? id : (prev ?? null);
+	});
+	const [pickedItem, setPickedItem] = createSignal<TItem | null>(null);
+	const [isOpen, setIsOpen] = createSignal(false);
 
-	const queryFetcher = useFetcher<unknown>();
+	const [queryData, setQueryData] = createSignal<TData | undefined>(undefined);
 
-	const query = filterText.trim();
+	const query = createMemo(() => filterText().trim());
 
 	useDebounce(
 		() => {
-			if (!query) return;
-			queryFetcher.load(buildUrl(query));
+			const currentQuery = query();
+			if (!currentQuery) return;
+			void args.load(currentQuery).then(
+				(data) => setQueryData(() => data),
+				(error) => logger.warn("Search failed", error),
+			);
 		},
 		SEARCH_DEBOUNCE_MS,
-		[query],
+		query,
 	);
 
-	const [prevInitialSelectedId, setPrevInitialSelectedId] =
-		React.useState(initialSelectedId);
-	if (initialSelectedId !== prevInitialSelectedId) {
-		setPrevInitialSelectedId(initialSelectedId);
-		if (typeof initialSelectedId === "number") {
-			setSelectedKey(initialSelectedId);
-		}
-	}
+	// loads are not aborted when the query changes, so a slower stale response is ignored
+	const latestMatchingData = createMemo<TData | undefined>((prev) => {
+		const data = queryData();
+		return args.parseResults(data, query()) === null ? prev : data;
+	});
 
-	const selectedItem = [pickedItem, initialItem].find(
-		(item) => item && item.id === selectedKey,
+	const selectedItem = createMemo(() =>
+		[pickedItem(), args.initialItem?.()].find(
+			(item) => item && item.id === selectedKey(),
+		),
 	);
 
 	// the closed select renders the selection from its item, the open list shows only results
-	const items: EntitySearchItem<TItem>[] =
-		!isOpen && selectedItem
-			? [selectedItem]
-			: toEntitySearchItems(parseResults(queryFetcher.data, query));
+	const items = createMemo<EntitySearchItem<TItem>[]>(() => {
+		const selected = selectedItem();
+		return !isOpen() && selected
+			? [selected]
+			: toEntitySearchItems(args.parseResults(latestMatchingData(), query()));
+	});
 
 	const onSelectionChange = (key: number) => {
-		const item = items.find(
+		const item = items().find(
 			(candidate): candidate is TItem => candidate.id === key,
 		);
 		setSelectedKey(key);
 		if (item) {
-			setPickedItem(item);
-			onChange?.(item);
+			setPickedItem(() => item);
+			args.onChange?.(item);
 		}
 	};
 

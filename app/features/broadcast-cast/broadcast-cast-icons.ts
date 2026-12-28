@@ -15,7 +15,7 @@ import {
 	TriangleAlert,
 	Trophy,
 	Users,
-} from "lucide-react";
+} from "~/components/icons/lucide";
 import type { BroadcastAdvance } from "~/features/broadcast/broadcast-types";
 import type { CastScene } from "./broadcast-cast-types";
 

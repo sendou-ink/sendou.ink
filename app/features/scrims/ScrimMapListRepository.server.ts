@@ -41,7 +41,6 @@ export async function submitMapListAndGenerateIfNeeded(
 	});
 }
 
-/** Deletes a side's map list, if one exists. */
 export async function deleteMapList(
 	scrimPostId: number,
 	side: ScrimSide,

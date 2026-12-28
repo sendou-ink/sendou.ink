@@ -1,19 +1,28 @@
-import { Link } from "react-router";
+import { Match, Switch } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { userVodsPage } from "~/utils/urls";
 import type { Vod } from "../vods-types";
 
-export function PovUser({ pov }: { pov: Vod["pov"] }) {
-	if (!pov) return null;
-
-	if (typeof pov === "string") {
-		return <div className="text-sm truncate">{pov}</div>;
-	}
-
+export function PovUser(props: { pov: Vod["pov"] }) {
 	return (
-		<Link to={userVodsPage(pov)} className="stack horizontal xs min-w-0">
-			<Avatar user={pov} size="xxs" />
-			<span className="text-sm font-semi-bold truncate">{pov.username}</span>
-		</Link>
+		<Switch>
+			<Match when={typeof props.pov === "string" ? props.pov : undefined}>
+				{(name) => <div class="text-sm truncate">{name()}</div>}
+			</Match>
+			<Match
+				when={
+					props.pov && typeof props.pov !== "string" ? props.pov : undefined
+				}
+			>
+				{(user) => (
+					<a href={userVodsPage(user())} class="stack horizontal xs min-w-0">
+						<Avatar user={user()} size="xxs" />
+						<span class="text-sm font-semi-bold truncate">
+							{user().username}
+						</span>
+					</a>
+				)}
+			</Match>
+		</Switch>
 	);
 }

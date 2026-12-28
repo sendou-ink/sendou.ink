@@ -37,7 +37,6 @@ export class AssociationsPage {
 		await navigate({ page: this.page, url: associationsPage() });
 	}
 
-	/** Opens the association's invite link. */
 	async openInviteLink(inviteCode: string) {
 		await navigate({ page: this.page, url: associationsPage(inviteCode) });
 	}
@@ -46,7 +45,6 @@ export class AssociationsPage {
 		return this.page.getByRole("heading").filter({ hasText: name });
 	}
 
-	/** The "Admin: …" line under the association's name. */
 	adminLine(username: string) {
 		return this.page.getByText(`Admin: ${username}`);
 	}
@@ -68,7 +66,7 @@ export class AssociationsPage {
 	}
 
 	async join() {
-		await submit(this.page);
+		await submit(this.page, this.locators.joinButton);
 	}
 
 	async deleteFirst() {
@@ -89,7 +87,6 @@ export class AssociationsPage {
 		);
 	}
 
-	/** A member's name in an association's member list. */
 	member(username: string) {
 		return this.page
 			.getByRole("main")

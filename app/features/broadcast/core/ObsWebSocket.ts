@@ -15,7 +15,6 @@ const OP = {
 /** OBS closes the connection with this code when the password is wrong, trying again won't help. */
 const AUTHENTICATION_FAILED_CLOSE_CODE = 4009;
 
-/** How long `listCaptureCardSources` waits for OBS to answer before calling it unreachable. */
 const LIST_SOURCES_TIMEOUT_MS = 5_000;
 
 /**

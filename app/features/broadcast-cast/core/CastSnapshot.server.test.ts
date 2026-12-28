@@ -31,7 +31,6 @@ const CAST_ACCOUNT = {
 
 const AVATAR_HASH = "a1b2c3d4";
 
-/** Slug of the channel the stream queue fixtures' tournaments are cast on. */
 const streamQueueFixtureSlug = () =>
 	CastChannel.list([
 		{

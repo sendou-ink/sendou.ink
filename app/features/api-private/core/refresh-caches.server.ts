@@ -1,6 +1,5 @@
 import { refreshApiTokensCache } from "~/features/api-public/api-public-utils.server";
 import * as Bans from "~/features/ban/core/Bans.server";
-import * as FeedCache from "~/features/feed/core/FeedCache.server";
 import { clearParticipationInfoMap } from "~/features/front-page/core/ShowcaseTournaments.server";
 import * as LobbyActivity from "~/features/lobbies/core/LobbyActivity.server";
 import * as PresenceEvents from "~/features/presence/core/PresenceEvents.server";
@@ -29,7 +28,6 @@ export async function refreshCaches() {
 	UserRepository.clearFriendCodesCache();
 	clearXPLeaderboardCaches();
 	cache.clear();
-	FeedCache.clear();
 	await Bans.refresh();
 	await refreshSendouQInstance();
 	await refreshTentativeTiersCache();

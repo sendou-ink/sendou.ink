@@ -1,10 +1,16 @@
-import { createMemoryRouter, RouterProvider } from "react-router";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { page } from "vitest/browser";
-import { render } from "vitest-browser-react";
 import * as AudioFeeds from "~/features/broadcast/core/AudioFeeds";
+import { render } from "~/utils/test-render";
+import { setCasterVolume } from "../api/broadcast-cast-mutations";
 import type { BroadcastCaster } from "../broadcast-cast-types";
+import { CastChannelWrapper } from "../tests/CastChannelWrapper";
 import { CasterFeedsHealth, CasterMixer } from "./CasterMixer";
+
+vi.mock("../api/broadcast-cast-mutations", () => ({
+	setCasterVolume: vi.fn(),
+	setCastersMuted: vi.fn(),
+}));
 
 const CASTERS: BroadcastCaster[] = [
 	caster({ userId: 1, name: "Alpha" }),
@@ -73,6 +79,20 @@ describe("CasterMixer", () => {
 			.toHaveValue("80");
 	});
 
+	test("shows the volume a fader is moved to while it is being saved", async () => {
+		vi.mocked(setCasterVolume).mockReturnValue(new Promise(() => {}));
+		await renderMixer(AudioFeeds.createStore());
+		const fader = page.getByTestId("broadcast-caster-volume-1");
+		const strip = page.getByTestId("broadcast-caster-strip-1");
+
+		await fader.fill("60");
+		await expect.element(strip).toHaveTextContent("60%");
+
+		await fader.fill("40");
+		await expect.element(strip).toHaveTextContent("40%");
+		expect(setCasterVolume).toHaveBeenCalled();
+	});
+
 	test("tells no OBS hears the casters while none reports them", async () => {
 		await renderMixer(AudioFeeds.createStore());
 
@@ -91,11 +111,14 @@ describe("CasterFeedsHealth", () => {
 		]);
 
 		await render(
-			<CasterFeedsHealth
-				casters={CASTERS}
-				feedStore={feedStore}
-				onClick={() => {}}
-			/>,
+			() => (
+				<CasterFeedsHealth
+					casters={CASTERS}
+					feedStore={feedStore}
+					onClick={() => {}}
+				/>
+			),
+			{ wrapper: CastChannelWrapper },
 		);
 
 		await expect
@@ -107,11 +130,14 @@ describe("CasterFeedsHealth", () => {
 		const feedStore = AudioFeeds.createStore();
 		feedStore.report("obs", [{ id: 2, isConnected: false, loudness: 0 }]);
 		await render(
-			<CasterFeedsHealth
-				casters={CASTERS}
-				feedStore={feedStore}
-				onClick={() => {}}
-			/>,
+			() => (
+				<CasterFeedsHealth
+					casters={CASTERS}
+					feedStore={feedStore}
+					onClick={() => {}}
+				/>
+			),
+			{ wrapper: CastChannelWrapper },
 		);
 		await expect
 			.element(page.getByTestId("broadcast-casters-disconnected"))
@@ -129,23 +155,16 @@ function renderMixer(
 	feedStore: AudioFeeds.Store,
 	{ areCastersMuted = false } = {},
 ) {
-	const router = createMemoryRouter(
-		[
-			{
-				path: "*",
-				element: (
-					<CasterMixer
-						casters={CASTERS}
-						areCastersMuted={areCastersMuted}
-						feedStore={feedStore}
-					/>
-				),
-			},
-		],
-		{ initialEntries: ["/"] },
+	return render(
+		() => (
+			<CasterMixer
+				casters={CASTERS}
+				areCastersMuted={areCastersMuted}
+				feedStore={feedStore}
+			/>
+		),
+		{ wrapper: CastChannelWrapper },
 	);
-
-	return render(<RouterProvider router={router} />);
 }
 
 function meterLevel(userId: number) {

@@ -1,10 +1,9 @@
-import * as React from "react";
-import { createMemoryRouter, RouterProvider } from "react-router";
+import { createSignal } from "solid-js";
 import { describe, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { render } from "vitest-browser-react";
 import { MapPool } from "~/features/map-list-generator/core/map-pool";
 import { stagesObj } from "~/modules/in-game-lists/stage-ids";
+import { render } from "~/utils/test-render";
 import { MapPoolPicker } from "./MapPoolPicker";
 
 const LEGAL_PAIR = {
@@ -17,11 +16,11 @@ function renderPicker(initialMapPool: MapPool) {
 	const onChange = vi.fn<(mapPool: MapPool) => void>();
 
 	function Harness() {
-		const [mapPool, setMapPool] = React.useState(initialMapPool);
+		const [mapPool, setMapPool] = createSignal(initialMapPool);
 
 		return (
 			<MapPoolPicker
-				mapPool={mapPool}
+				mapPool={mapPool()}
 				onChange={(newMapPool) => {
 					onChange(newMapPool);
 					setMapPool(newMapPool);
@@ -32,11 +31,7 @@ function renderPicker(initialMapPool: MapPool) {
 		);
 	}
 
-	const router = createMemoryRouter([{ path: "*", element: <Harness /> }], {
-		initialEntries: ["/"],
-	});
-
-	return { onChange, rendered: render(<RouterProvider router={router} />) };
+	return { onChange, rendered: render(() => <Harness />) };
 }
 
 const SENDOUQ_SWITCH_LABEL = "Show only SendouQ legal stages";

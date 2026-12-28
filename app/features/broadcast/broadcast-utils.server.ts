@@ -2,7 +2,7 @@ import { addDays, max, subDays } from "date-fns";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import { tournamentFromDB } from "~/features/tournament-bracket/core/Tournament.server";
-import { notFound } from "~/utils/remix.server";
+import { notFound } from "~/utils/http-errors.server";
 import * as BroadcastRepository from "./BroadcastRepository.server";
 import {
 	BROADCAST_CHAT_ROOM_LIFESPAN_DAYS,

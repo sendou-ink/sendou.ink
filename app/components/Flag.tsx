@@ -1,5 +1,4 @@
-import clsx from "clsx";
-import { useTranslation } from "react-i18next";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { countryCodeToTranslatedName } from "~/utils/i18n";
 import styles from "./Flag.module.css";
 
@@ -16,22 +15,18 @@ const SUBDIVISION_CODE_POINTS: Record<string, string> = {
 	"GB-NIR": "1f1ec-1f1e7",
 };
 
-export function Flag({
-	countryCode,
-	tiny = false,
-}: {
-	countryCode: string;
-	tiny?: boolean;
-}) {
+export function Flag(props: { countryCode: string; tiny?: boolean }) {
 	const { i18n } = useTranslation();
 
 	return (
 		<span
-			className={clsx(styles.flag, { [styles.tiny]: tiny })}
-			style={{ backgroundImage: `url("${flagImageUrl(countryCode)}")` }}
-			data-testid={`flag-${countryCode}`}
+			class={[styles.flag, { [styles.tiny]: props.tiny }]}
+			style={{
+				"background-image": `url("${flagImageUrl(props.countryCode)}")`,
+			}}
+			data-testid={`flag-${props.countryCode}`}
 			title={countryCodeToTranslatedName({
-				countryCode,
+				countryCode: props.countryCode,
 				language: i18n.language,
 			})}
 		/>

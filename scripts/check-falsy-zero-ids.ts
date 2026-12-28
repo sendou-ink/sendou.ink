@@ -1,14 +1,19 @@
 /** biome-ignore-all lint/suspicious/noConsole: CLI script output */
 
 // checks that no id that can be 0 (Sploosh-o-matic, Scorch Gorge, ...) is tested by truthiness
-// (`weaponId ? a : b`, `if (!stageId)`, `stageId && ...`, `weaponId || other`), which treats that one
+// (`weaponId ? a : b`, `if (!stageId())`, `stageId && ...`, `<Show when={weaponId()}>`), which treats that one
 // weapon or stage as missing, run by `pnpm run checks`. Goes by type: any union of number literals
 // with 0 and something above 1 in it, so a new id type is covered on its own and `0 | 1` flags are not
 
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { API, type Type } from "typescript/unstable/sync";
+import {
+	API,
+	type Checker,
+	SignatureKind,
+	type Type,
+} from "typescript/unstable/sync";
 import { parseSync } from "vite";
 
 /** Another directory is only given by the test of this script. */
@@ -49,7 +54,10 @@ async function findProblems() {
 				candidates.map((candidate) => candidate.position),
 			);
 			for (const [i, candidate] of candidates.entries()) {
-				if (!isZeroableId(types[i])) continue;
+				const type = candidate.isCall
+					? returnType(project.checker, types[i])
+					: types[i];
+				if (!isZeroableId(type)) continue;
 				result.push(`${file}:${candidate.line} ${candidate.text}`);
 			}
 		}
@@ -58,6 +66,14 @@ async function findProblems() {
 	}
 
 	return result;
+}
+
+function returnType(checker: Checker, type: Type | undefined) {
+	const signature = type
+		? checker.getSignaturesOfType(type, SignatureKind.Call)[0]
+		: undefined;
+
+	return signature ? checker.getReturnTypeOfSignature(signature) : undefined;
 }
 
 function isZeroableId(type: Type | undefined) {
@@ -70,12 +86,17 @@ function isZeroableId(type: Type | undefined) {
 	return numbers.includes(0) && numbers.some((value) => value > 1);
 }
 
-/** Every plain variable or property whose truthiness the code of a file branches on. */
+/** Every plain variable, property or call of one without arguments (an accessor) whose truthiness the code of a file branches on. */
 function truthinessTests(file: string) {
 	const source = fs.readFileSync(path.join(ROOT_DIR, file), "utf8");
-	const result: Array<{ position: number; line: number; text: string }> = [];
+	const result: Array<{
+		position: number;
+		line: number;
+		text: string;
+		isCall: boolean;
+	}> = [];
 
-	const add = (value: unknown) => {
+	const add = (value: unknown, call?: AstNode) => {
 		const node = value as AstNode | null;
 		if (!node) return;
 
@@ -87,13 +108,20 @@ function truthinessTests(file: string) {
 			// the left side is added when the walk gets to the expression itself
 			add(node.right);
 		} else if (node.type === "Identifier" || isPropertyAccess(node)) {
+			const tested = call ?? node;
 			result.push({
+				isCall: Boolean(call),
 				position: isPropertyAccess(node)
 					? (node.property as AstNode).start
 					: node.start,
-				line: source.slice(0, node.start).split("\n").length,
-				text: source.slice(node.start, node.end as number),
+				line: source.slice(0, tested.start).split("\n").length,
+				text: source.slice(tested.start, tested.end as number),
 			});
+		} else if (
+			node.type === "CallExpression" &&
+			(node.arguments as AstNode[]).length === 0
+		) {
+			add(node.callee, node);
 		}
 	};
 
@@ -112,6 +140,11 @@ function truthinessTests(file: string) {
 			case "UnaryExpression":
 				if (node.operator === "!") add(node.argument);
 				break;
+			case "JSXOpeningElement":
+				if (/^(Show|Match)$/.test(String((node.name as AstNode).name))) {
+					add(whenCondition(node));
+				}
+				break;
 			case "CallExpression":
 				if ((node.callee as AstNode).name === "Boolean") {
 					add((node.arguments as AstNode[])[0]);
@@ -121,6 +154,16 @@ function truthinessTests(file: string) {
 	});
 
 	return result;
+}
+
+/** The condition of a `<Show when={…}>` or `<Match when={…}>`. */
+function whenCondition(element: AstNode) {
+	const attribute = (element.attributes as AstNode[]).find(
+		({ type, name }) =>
+			type === "JSXAttribute" && (name as AstNode).name === "when",
+	);
+
+	return (attribute?.value as AstNode | undefined)?.expression;
 }
 
 function isPropertyAccess(node: AstNode) {

@@ -20,13 +20,10 @@ export interface RepositoryExportDoc extends ExportDoc {
 
 export interface RepositoryDoc extends Omit<ModuleDoc, "values"> {
 	values: RepositoryExportDoc[];
-	/** Every table its functions query. */
 	tables: TableAccess[];
-	/** Other repositories its functions call. */
 	calledRepositories: string[];
 }
 
-/** The `*Repository.server.ts` files of a feature folder. */
 export function featureRepositoryPaths(featureDir: string) {
 	if (!fs.existsSync(path.join(ROOT, featureDir))) return [];
 

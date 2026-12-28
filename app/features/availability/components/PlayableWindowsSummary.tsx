@@ -1,69 +1,64 @@
-import clsx from "clsx";
-import { useTranslation } from "react-i18next";
+import { For, Show } from "solid-js";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { PlayableWindowTier, TimeRange } from "../availability-types";
 import styles from "./PlayableWindowsSummary.module.css";
 
 type SummaryWindow = TimeRange & { tier: PlayableWindowTier };
 
 /** The playable-window tier as a dot: filled for `FULL`, outlined for one short. */
-export function TierDot({
-	full,
-	className,
-	testId,
-}: {
+export function TierDot(props: {
 	full: boolean;
-	className?: string;
+	class?: string;
 	testId?: string;
 }) {
 	return (
 		<span
-			className={clsx(styles.tierDot, className, {
-				[styles.tierDotFull]: full,
-			})}
-			data-testid={testId}
+			class={[
+				styles.tierDot,
+				props.class,
+				{ [styles.tierDotFull]: props.full },
+			]}
+			data-testid={props.testId}
 		/>
 	);
 }
 
 /** The week's playable windows as one line per tier, shared by the schedule views. */
-export function PlayableWindowsSummary({
-	windows,
-	minPlayers,
-}: {
+export function PlayableWindowsSummary(props: {
 	windows: Array<SummaryWindow>;
 	minPlayers: number;
 }) {
 	const { t } = useTranslation(["schedule"]);
 
-	const fullWindows = windows.filter((window) => window.tier === "FULL");
-	const oneShortWindows = windows.filter(
-		(window) => window.tier === "ONE_SHORT",
-	);
+	const fullWindows = () =>
+		props.windows.filter((window) => window.tier === "FULL");
+	const oneShortWindows = () =>
+		props.windows.filter((window) => window.tier === "ONE_SHORT");
 
 	return (
-		<div className={styles.summary} data-testid="schedule-summary">
-			<div className={styles.summaryRow}>
+		<div class={styles.summary} data-testid="schedule-summary">
+			<div class={styles.summaryRow}>
 				<TierDot full />
-				<span className={styles.summaryLabel}>
-					{t("schedule:team.canPlay", { players: minPlayers })}
+				<span class={styles.summaryLabel}>
+					{t("schedule:team.canPlay", { players: props.minPlayers })}
 				</span>
-				<WindowList windows={fullWindows} />
+				<WindowList windows={fullWindows()} />
 			</div>
-			{minPlayers > 1 && oneShortWindows.length > 0 ? (
-				<div className={styles.summaryRow}>
+			{props.minPlayers > 1 && oneShortWindows().length > 0 ? (
+				<div class={styles.summaryRow}>
 					<TierDot full={false} />
-					<span className={styles.summaryLabel}>
-						{t("schedule:team.withSub", { players: minPlayers - 1 })}
+					<span class={styles.summaryLabel}>
+						{t("schedule:team.withSub", { players: props.minPlayers - 1 })}
 					</span>
-					<WindowList windows={oneShortWindows} />
+					<WindowList windows={oneShortWindows()} />
 				</div>
 			) : null}
 		</div>
 	);
 }
 
-function WindowList({ windows }: { windows: Array<SummaryWindow> }) {
+function WindowList(props: { windows: Array<SummaryWindow> }) {
 	const { t } = useTranslation(["schedule"]);
 	const { formatter: windowFormatter } = useDateTimeFormat({
 		weekday: "short",
@@ -71,21 +66,25 @@ function WindowList({ windows }: { windows: Array<SummaryWindow> }) {
 		minute: "2-digit",
 	});
 
-	if (windows.length === 0) {
-		return <span className="text-lighter">{t("schedule:team.noWindows")}</span>;
-	}
-
 	return (
-		<span className={styles.windowList}>
-			{windows.map((window) => (
-				<span
-					key={window.startsAt}
-					className={styles.window}
-					data-testid="schedule-window"
-				>
-					{windowFormatter.formatRange(window.startsAt, window.endsAt)}
-				</span>
-			))}
-		</span>
+		<Show
+			when={props.windows.length > 0}
+			fallback={
+				<span class="text-lighter">{t("schedule:team.noWindows")}</span>
+			}
+		>
+			<span class={styles.windowList}>
+				<For each={props.windows} keyed={(window) => window.startsAt}>
+					{(window) => (
+						<span class={styles.window} data-testid="schedule-window">
+							{windowFormatter().formatRange(
+								window().startsAt,
+								window().endsAt,
+							)}
+						</span>
+					)}
+				</For>
+			</span>
+		</Show>
 	);
 }

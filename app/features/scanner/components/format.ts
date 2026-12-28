@@ -6,5 +6,5 @@ export function useEventDateTimeFormatter(): (ms: number) => string {
 		dateStyle: "medium",
 		timeStyle: "medium",
 	});
-	return (ms: number) => formatter.format(new Date(ms));
+	return (ms: number) => formatter().format(new Date(ms));
 }

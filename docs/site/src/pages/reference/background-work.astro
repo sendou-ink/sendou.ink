@@ -71,7 +71,7 @@ function notificationAnchor(type: string) {
 }
 
 function dataSummary(trace: RouteDataTrace) {
-	const tables = routeTables({ loader: trace, action: null });
+	const tables = routeTables({ reads: [trace], writes: [] });
 	const writtenCount = tables.filter((access) => access.writes).length;
 
 	return [
@@ -123,9 +123,9 @@ function callSiteLabel(site: CallSite) {
 	<p>
 		What the server does without a user clicking anything, and what it is called by apart from
 		the browser. Generated from the cron schedules of{" "}
-		<a href={githubUrl("app/entry.server.tsx", 1)}><code>app/entry.server.tsx</code></a>, the
+		<a href={githubUrl("app/server-setup.server.ts", 1)}><code>app/server-setup.server.ts</code></a>, the
 		routines of <a href={githubUrl("app/routines/list.server.ts", 1)}><code>app/routines/</code></a>,
-		the routes of <code>app/routes.ts</code> and the <code>Notification</code> type.
+		the route files (<code>app/features/*/routes/</code>) and the <code>Notification</code> type.
 	</p>
 
 	<h2 id="scheduled-routines">Scheduled routines</h2>
@@ -150,7 +150,7 @@ function callSiteLabel(site: CallSite) {
 						"in the server's time zone"
 					)}
 					, runs <code>{schedule.list}</code>{" "}
-					<FileLink file="app/entry.server.tsx" line={schedule.line} label="entry.server.tsx" />
+					<FileLink file="app/server-setup.server.ts" line={schedule.line} label="server-setup.server.ts" />
 				</p>
 				{schedule.comment ? <Fragment set:html={markdown(schedule.comment)} /> : null}
 				<div class="living routes">
@@ -190,7 +190,7 @@ function callSiteLabel(site: CallSite) {
 	<h2 id="endpoints">Endpoints for machines</h2>
 	<p>
 		Routes with no page that other services or the dev tools call: found by their path containing{" "}
-		<code>webhook</code>, or by their loader (<code>GET</code>) or action (<code>POST</code>)
+		<code>webhook</code>, or by a handler
 		checking the caller with <code>canAccessLohiEndpoint</code> or guarding on{" "}
 		<code>DANGEROUS_CAN_ACCESS_DEV_CONTROLS</code>.
 	</p>
@@ -233,7 +233,7 @@ function callSiteLabel(site: CallSite) {
 								{endpoint.handlers.map((handler) => (
 									<details class="route-data">
 										<summary>
-											{handler.method === "GET" ? "Loader" : "Action"}:{" "}
+											<code>{handler.method}</code>:{" "}
 											{dataSummary(handler.data)}
 										</summary>
 										<DataTrace trace={handler.data} />

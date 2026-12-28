@@ -1,37 +1,36 @@
-import clsx from "clsx";
-import { useTranslation } from "react-i18next";
+import { omit } from "solid-js";
 import {
 	SendouSelect,
 	SendouSelectItem,
 	type SendouSelectProps,
 } from "~/components/elements/Select";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import styles from "./TagSelect.module.css";
 
-interface TagSelectProps<T extends object>
-	extends Omit<SendouSelectProps<T>, "items" | "children"> {
-	tags: Array<{ id: number; name: string }>;
+type Tag = { id: number; name: string };
+
+interface TagSelectProps
+	extends Omit<SendouSelectProps<Tag>, "items" | "children"> {
+	tags: Array<Tag>;
 }
 
-export function TagSelect<T extends object>({
-	tags,
-	popoverClassName,
-	...rest
-}: TagSelectProps<T>) {
+export function TagSelect(props: TagSelectProps) {
 	const { t } = useTranslation(["art"]);
+	const rest = omit(props, "tags", "popoverClassName");
 
 	return (
 		<SendouSelect
-			items={tags}
+			items={props.tags}
 			placeholder={t("art:forms.tags.placeholder")}
 			search={{ placeholder: t("art:forms.tags.search.placeholder") }}
 			aria-label={t("art:forms.tags.placeholder")}
-			popoverClassName={clsx(styles.popover, popoverClassName)}
+			popoverClassName={[styles.popover, props.popoverClassName]
+				.filter(Boolean)
+				.join(" ")}
 			{...rest}
 		>
-			{({ id, name, ...item }) => (
-				<SendouSelectItem key={id} id={name} {...item}>
-					{name}
-				</SendouSelectItem>
+			{(tag: Tag) => (
+				<SendouSelectItem id={tag.name}>{tag.name}</SendouSelectItem>
 			)}
 		</SendouSelect>
 	);

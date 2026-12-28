@@ -1,6 +1,6 @@
 /** biome-ignore-all lint/suspicious/noConsole: CLI script output */
 // Finds the pages to sweep: follows the links of the server rendered HTML from the front page (as
-// the admin, who is linked to the most), groups what it finds by route of app/routes.ts and keeps a
+// the admin, who is linked to the most), groups what it finds by page route and keeps a
 // couple of URLs per route, the content stress pages of targets.json first. Writes manifest.json and
 // says which routes no link led to.
 //

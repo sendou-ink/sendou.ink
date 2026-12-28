@@ -63,7 +63,6 @@ const findGroupStatus = async (groupId: number) => {
 const findMatch = () =>
 	db.selectFrom("GroupMatch").selectAll().executeTakeFirst();
 
-/** Channels every system message sent so far was broadcast to, in order. */
 const broadcastedChannels = () =>
 	vi
 		.mocked(ChatSystemMessage.send)

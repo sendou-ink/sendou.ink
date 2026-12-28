@@ -51,18 +51,6 @@ describe("RequestLog.track", () => {
 
 		expect(RequestLog.recent()).toHaveLength(0);
 	});
-
-	test("strips the single fetch suffix and routes param from the path", async () => {
-		await RequestLog.track(
-			new Request("http://localhost/q/looking.data?_routes=root&tab=a"),
-			async () => new Response(null),
-		);
-
-		expect(RequestLog.recent()[0]).toMatchObject({
-			path: "/q/looking?tab=a",
-			kind: "data",
-		});
-	});
 });
 
 describe("RequestLog.repeatedQueries", () => {

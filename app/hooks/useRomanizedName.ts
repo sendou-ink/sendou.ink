@@ -1,11 +1,16 @@
-import { useTranslation } from "react-i18next";
+import type { Accessor } from "solid-js";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import * as Romaji from "~/modules/romaji/Romaji";
 
 /** The romaji reading of a name written in Japanese kana, null when the site is in Japanese or the name has none. */
-export function useRomanizedName(name: string) {
+export function useRomanizedName(
+	name: Accessor<string>,
+): Accessor<string | null> {
 	const { i18n } = useTranslation();
 
-	if (i18n.language === "ja") return null;
+	return () => {
+		if (i18n.language === "ja") return null;
 
-	return Romaji.romanizedName(name);
+		return Romaji.romanizedName(name());
+	};
 }

@@ -237,7 +237,6 @@ function vorbisComments(comments: string[]) {
 	);
 }
 
-/** The packet laid out over pages of at most `segmentsPerPage` segments. */
 function oggPages(packet: Uint8Array, segmentsPerPage: number) {
 	const segments: Uint8Array[] = [];
 	for (let offset = 0; offset <= packet.length; offset += 255) {

@@ -38,7 +38,6 @@ export class TournamentSubsPage {
 			.filter({ visible: true });
 	}
 
-	/** A weapon of a sub post's player, from their match profile. */
 	weaponImage(weaponName: string) {
 		return this.page
 			.getByRole("main")
@@ -50,7 +49,6 @@ export class TournamentSubsPage {
 		return this.locators.addPostButton.click();
 	}
 
-	/** Deletes the only sub post offering a delete button, confirming the dialog. */
 	async deleteOwnPost() {
 		await this.page.getByRole("button", { name: "Delete" }).click();
 		await modalClickConfirmButton(this.page);

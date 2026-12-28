@@ -2,15 +2,16 @@
  * The plan's map control ink in the team colours, as smooth blobs clipped to
  * the map's outline and kept off the floor ink doesn't stick to, and the
  * brush's outline under the pointer while the ink tool is in hand. During a tab switch the view hands it the ink on its way
- * from one tab's to the other's. Plain Konva, no React.
+ * from one tab's to the other's. Plain Konva, no Solid.
  */
-import Konva from "konva";
+
 import type { InkCell, PlanDocument, Point } from "../core/PlanDocument";
 import type { PlanEditor } from "../core/PlanEditor";
 import type * as PlanGeometry from "../core/PlanGeometry";
 import * as PlanInk from "../core/PlanInk";
 import type { BoardView } from "./BoardView";
 import * as Color from "./Color";
+import * as Konva from "./Konva";
 
 const FILL_ALPHA = 0.5;
 const EDGE_ALPHA = 0.9;
@@ -35,12 +36,10 @@ export interface InkLayer {
 	) => void;
 	/** Where ink can be painted, `null` until the map's outline is set. */
 	mask: () => PlanInk.InkMask | null;
-	/** Shows the brush at a map point, painting `value`, or hides it. */
 	showBrush: (center: Point | null, value?: InkCell) => void;
 	destroy: () => void;
 }
 
-/** Adds the ink to `parent` and the brush to `overlay`, following the view's board. */
 export function create({
 	parent,
 	overlay,
@@ -48,7 +47,7 @@ export function create({
 	view,
 }: {
 	parent: Konva.Layer;
-	overlay: Konva.Layer;
+	overlay: Konva.Container;
 	editor: PlanEditor;
 	view: BoardView;
 }): InkLayer {
@@ -58,7 +57,6 @@ export function create({
 		ink: PlanDocument["ink"];
 		outlines: [Point[][], Point[][]];
 	} | null = null;
-	/** Traced again only when the ink or the mask changed. */
 	const outlinesOf = (ink: PlanDocument["ink"]) => {
 		if (traced?.ink !== ink) {
 			traced = { ink, outlines: PlanInk.outlinesOf(ink, mask) };
@@ -199,10 +197,7 @@ export function create({
 		mask: () => mask,
 		showBrush: (center, value = 0) => {
 			if (!center) {
-				if (brush.visible()) {
-					brush.visible(false);
-					overlay.batchDraw();
-				}
+				brush.visible(false);
 				return;
 			}
 
@@ -215,7 +210,6 @@ export function create({
 				fill: color ? Color.withAlpha(color, BRUSH_FILL_ALPHA) : undefined,
 				dash: color ? undefined : [6, 4],
 			});
-			overlay.batchDraw();
 		},
 		destroy: () => {
 			unsubscribe();

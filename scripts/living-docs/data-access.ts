@@ -137,7 +137,6 @@ export function traceDeclaration(
 
 const reachableTablesCache = createCache<string, TableAccess[]>();
 
-/** Every table a declaration ends up querying, through repositories included. */
 export function reachableTables(ref: DeclarationRef) {
 	const key = refKey(ref);
 	const cached = reachableTablesCache.get(key);
@@ -385,7 +384,6 @@ function stringsOf(node: Node | undefined): string[] {
 	return [];
 }
 
-/** Accesses of the same table merged into one. */
 export function mergeTableAccesses(accesses: TableAccess[]): TableAccess[] {
 	const merged = new Map<string, TableAccess>();
 	for (const access of accesses) {

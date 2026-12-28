@@ -221,12 +221,6 @@ describe("MessageLinks.sitePage", () => {
 			rest: "voting",
 		},
 		{
-			path: "/a/some-article",
-			navItem: "articles",
-			labelKey: "common:pages.articles",
-			rest: "some-article",
-		},
-		{
 			path: "/to/12/brackets",
 			navItem: "medal",
 			labelKey: "common:chat.link.tournament",

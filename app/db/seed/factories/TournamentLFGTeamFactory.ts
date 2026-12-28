@@ -2,7 +2,6 @@ import * as TournamentLFGRepository from "~/features/tournament-lfg/TournamentLF
 import { defineFactory } from "../core/defineFactory";
 
 type Options = {
-	/** Teams this team has liked in the LFG matchmaking view. */
 	likedTeamIds?: number[];
 };
 

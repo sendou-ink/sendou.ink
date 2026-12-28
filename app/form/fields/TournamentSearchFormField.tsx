@@ -18,39 +18,42 @@ type TournamentSearchFormFieldProps = FormFieldProps<"tournament-search"> & {
 	disabled?: boolean;
 };
 
-export function TournamentSearchFormField({
-	name,
-	label,
-	bottomText,
-	error,
-	required,
-	value,
-	onChange,
-	onTournamentSelected,
-	onBlur,
-	pastOnly,
-	disabled,
-}: TournamentSearchFormFieldProps) {
+export function TournamentSearchFormField(
+	props: TournamentSearchFormFieldProps,
+) {
 	const { translatedLabel } = useTranslatedTexts({
-		label,
+		label: () => props.label,
 	});
+
+	const aria = () =>
+		ariaAttributes({
+			name: props.name,
+			error: props.error,
+			bottomText: props.bottomText,
+		});
 
 	return (
 		<SearchFormFieldWrapper>
 			<TournamentSearch
-				initialTournamentId={value ?? undefined}
-				pastOnly={pastOnly}
+				initialTournamentId={props.value ?? undefined}
+				pastOnly={props.pastOnly}
 				onChange={(tournament) => {
-					onChange(tournament?.id ?? null);
-					onTournamentSelected?.(tournament);
+					props.onChange(tournament?.id ?? null);
+					props.onTournamentSelected?.(tournament);
 				}}
-				onBlur={() => onBlur?.()}
-				label={translatedLabel}
-				isRequired={required}
-				isDisabled={disabled}
-				{...ariaAttributes({ name, error, bottomText })}
+				onBlur={() => props.onBlur?.()}
+				label={translatedLabel()}
+				isRequired={props.required}
+				isDisabled={props.disabled}
+				aria-invalid={aria()["aria-invalid"]}
+				aria-describedby={aria()["aria-describedby"]}
+				aria-errormessage={aria()["aria-errormessage"]}
 			/>
-			<FormFieldMessages name={name} error={error} bottomText={bottomText} />
+			<FormFieldMessages
+				name={props.name}
+				error={props.error}
+				bottomText={props.bottomText}
+			/>
 		</SearchFormFieldWrapper>
 	);
 }

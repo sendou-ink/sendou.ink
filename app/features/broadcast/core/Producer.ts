@@ -105,7 +105,6 @@ export function withDefaults<Item extends ProducerState>(
 	};
 }
 
-/** Whether the match's sides are swapped: only when the producer swapped them for it. */
 export function swapSidesOf(
 	state: Pick<BroadcastStoredState, "swapSides" | "swapSidesMatchId">,
 	matchId: number | null,
@@ -584,7 +583,6 @@ function isNothingRead(summary: BroadcastGameSummary) {
 	);
 }
 
-/** The staged items in the order they go on air: `next` then the queue. */
 export function stagedItems<Item extends ProducerState>(
 	state: BroadcastStoredState<Item>,
 ) {

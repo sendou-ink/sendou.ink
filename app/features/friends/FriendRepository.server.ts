@@ -364,22 +364,6 @@ export async function findFriendsByUserId(userId: number) {
 		.execute();
 }
 
-export async function findFriendIds(userId: number): Promise<number[]> {
-	const rows = await db
-		.selectFrom("Friendship")
-		.select((eb) =>
-			otherUserIdOf(
-				userId,
-				eb.ref("Friendship.userOneId"),
-				eb.ref("Friendship.userTwoId"),
-			).as("friendId"),
-		)
-		.where(isPartOfFriendship(userId))
-		.execute();
-
-	return rows.map((row) => row.friendId);
-}
-
 export async function findFriendship({
 	userOneId,
 	userTwoId,
@@ -426,7 +410,6 @@ function isPartOfFriendship(userId: number) {
 		]);
 }
 
-/** The friend's id in a friendship the user is part of. */
 function otherUserIdOf(
 	userId: number,
 	userOneId: Expression<number>,

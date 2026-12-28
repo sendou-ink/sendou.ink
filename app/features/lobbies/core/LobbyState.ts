@@ -150,7 +150,6 @@ export function isAutoCloseDue({
 	return false;
 }
 
-/** Who becomes the host when the current one leaves: the participant who signed up the earliest. */
 export function nextHost<T extends { userId: number; joinedAt: number }>(
 	participants: T[],
 ): number | null {
@@ -173,7 +172,7 @@ export interface ViewerActions {
 }
 
 /**
- * The lobby's status and what the viewer may do in it right now, the one place the lobby page and its action decide
+ * The lobby's status and what the viewer may do in it right now, the one place the lobby page and its mutations decide
  * the viewer's gates from. `side` is the viewer's side of the set being played while in the room.
  */
 export function viewerState({
@@ -189,7 +188,6 @@ export function viewerState({
 		checkInOpenedAt: number | null;
 		roomSize: number;
 		participants: Array<{ status: LobbyParticipantStatus }>;
-		/** The host kicked the viewer out of the lobby */
 		isViewerKicked: boolean;
 		/** The viewer's application to the lobby, while it requires applying */
 		viewerApplication: LobbyApplicationState | null;
@@ -258,7 +256,6 @@ export function viewerActions({
 	viewer: { status: LobbyParticipantStatus } | null;
 	isPlayingUnfinishedSet: boolean;
 	hasFriendCode: boolean;
-	/** The host kicked the viewer out of the lobby */
 	isKicked: boolean;
 	/** The viewer's application to the lobby, while it requires applying */
 	application: LobbyApplicationState | null;
@@ -305,7 +302,6 @@ export function viewerActions({
 	};
 }
 
-/** Participants present: checked in or in the room. */
 export function activeCount(
 	participants: Array<{ status: LobbyParticipantStatus }>,
 ) {
@@ -314,7 +310,6 @@ export function activeCount(
 	).length;
 }
 
-/** Participants holding a spot, i.e. everyone but the waitlisted. */
 export function signedUpCount(
 	participants: Array<{ status: LobbyParticipantStatus }>,
 ) {

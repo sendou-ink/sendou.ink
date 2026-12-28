@@ -477,7 +477,6 @@ function isFinals(data: BracketData, roundId: number) {
 	return data.round.find((round) => round.id === roundId)?.section === "finals";
 }
 
-/** [team id, placement] of the best placed teams. */
 function top(bracket: ReturnType<typeof mainBracket>, count: number) {
 	return bracket.standings
 		.slice(0, count)

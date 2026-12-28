@@ -4,7 +4,7 @@
  * erase whole drawings, span arrows, lines and shapes, place a text, paint
  * ink. An arrow started or ended on a token or marker is attached to it. New
  * drawings are only previewed until the pointer goes up, then added as one
- * operation. Plain Konva and DOM, no React.
+ * operation. Plain Konva and DOM, no Solid.
  */
 import * as PlanArrows from "../core/PlanArrows";
 import * as PlanCommands from "../core/PlanCommands";
@@ -42,7 +42,6 @@ export interface Gesture {
 	cancel: () => void;
 }
 
-/** What the tools need of the canvas. */
 export interface ToolContext {
 	editor: PlanEditor;
 	selection: PlanSelection.PlanSelection;
@@ -65,7 +64,6 @@ export interface ToolContext {
 	zoom: () => number;
 }
 
-/** Follows a press of the tool in hand at a point of the stage's container. */
 export function startGesture(
 	context: ToolContext,
 	containerPoint: Point,

@@ -1,6 +1,5 @@
-import { createMemoryRouter, RouterProvider } from "react-router";
 import { describe, expect, test } from "vitest";
-import { render } from "vitest-browser-react";
+import { render } from "~/utils/test-render";
 import { VenueLocaleTime } from "./VenueLocaleTime";
 
 const OPTIONS: Intl.DateTimeFormatOptions = {
@@ -17,25 +16,15 @@ function renderTime(
 	venueTimezone: string | null,
 	{ to, inline }: { to?: Date; inline?: boolean } = {},
 ) {
-	const router = createMemoryRouter(
-		[
-			{
-				path: "/",
-				element: (
-					<VenueLocaleTime
-						date={DATE}
-						to={to}
-						options={OPTIONS}
-						venueTimezone={venueTimezone}
-						inline={inline}
-					/>
-				),
-			},
-		],
-		{ initialEntries: ["/"] },
-	);
-
-	return render(<RouterProvider router={router} />);
+	return render(() => (
+		<VenueLocaleTime
+			date={DATE}
+			to={to}
+			options={OPTIONS}
+			venueTimezone={venueTimezone}
+			inline={inline}
+		/>
+	));
 }
 
 const DATE_TO = new Date("2026-11-21T17:00:00.000Z");

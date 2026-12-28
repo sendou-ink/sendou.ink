@@ -83,7 +83,6 @@ export async function findByMatchId(matchId: number) {
 	return rows.length > 0 ? rows : null;
 }
 
-/** Reports the actor's weapon for a map of a lobby set, replacing an earlier report. */
 export async function upsertOwnLobby({
 	lobbySetId,
 	mapIndex,
@@ -386,7 +385,6 @@ export async function findAllWeaponUsageStats({
 	return result.sort((a, b) => b.count - a.count);
 }
 
-/** Deletes the actor's weapon for a map of a SendouQ match, lobby set or tournament match. */
 function deleteOwn(
 	{
 		matchColumn,

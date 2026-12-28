@@ -1,12 +1,14 @@
-import { ClipboardList, DoorOpen, Users } from "lucide-react";
-import { useTranslation } from "react-i18next";
-import { Form, useLoaderData } from "react-router";
+import { defineFileRoute } from "@solidjs/router/fs";
+import { createMemo, Show } from "solid-js";
 import { Alert } from "~/components/Alert";
-import { LinkButton } from "~/components/elements/Button";
+import { LinkButton, SendouButton } from "~/components/elements/Button";
 import { FriendCodeInput } from "~/components/FriendCodeInput";
-import { SubmitButton } from "~/components/SubmitButton";
+import { ClipboardList, DoorOpen, Users } from "~/components/icons/lucide";
 import { useUser } from "~/features/auth/core/user";
 import { useTournament } from "~/features/tournament/tournament-context";
+import { useMutation } from "~/hooks/useMutation";
+import { useTranslation } from "~/modules/i18n/useTranslation";
+import { useLocationSearchParams } from "~/modules/search-params/hooks";
 import { invariant } from "~/utils/invariant";
 import { assertUnreachable } from "~/utils/types";
 import {
@@ -14,141 +16,181 @@ import {
 	tournamentTeamPage,
 	userEditProfilePage,
 } from "~/utils/urls";
-import { action } from "../actions/to.$id.join.server";
-import { loader } from "../loaders/to.$id.join.server";
+import * as mutations from "../api/tournament-mutations";
+import * as queries from "../api/tournament-queries";
+import { tournamentJoinSearchParams } from "../tournament-search-params";
 import { validateCanJoinTeam } from "../tournament-utils";
 import styles from "./to.$id.join.module.css";
 
-export { action, loader };
+export const route = defineFileRoute("/to/:id/join", {
+	preload: ({ location }) => {
+		void queries.tournamentJoinTeam(
+			tournamentJoinSearchParams.parse(new URLSearchParams(location.search))
+				.code,
+		);
+	},
+});
 
 export default function JoinTeamPage() {
 	const { t } = useTranslation(["tournament", "common"]);
 	const user = useUser();
 	const tournament = useTournament();
-	const data = useLoaderData<typeof loader>();
+	const searchParams = useLocationSearchParams(tournamentJoinSearchParams);
+	const data = createMemo(() =>
+		queries.tournamentJoinTeam(searchParams().code),
+	);
+	const joinTeam = useMutation(mutations.joinTeam);
 
-	const teamToJoin = data.teamId ? tournament.teamById(data.teamId) : undefined;
-	const teamMemberOf = tournament.teamMemberOfByUser(user);
-	const validationStatus = validateCanJoinTeam({
-		inviteCode: data.inviteCode,
-		teamToJoin,
-		userId: user?.id,
-		maxTeamSize: tournament.maxMembersPerTeam,
-	});
+	const teamToJoin = () => {
+		const teamId = data().teamId;
+		return teamId ? tournament().teamById(teamId) : undefined;
+	};
+	const teamMemberOf = () => tournament().teamMemberOfByUser(user());
+	const validationStatus = () =>
+		validateCanJoinTeam({
+			inviteCode: searchParams().code,
+			teamToJoin: teamToJoin(),
+			userId: user()?.id,
+			maxTeamSize: tournament().maxMembersPerTeam,
+		});
 
-	const isAlreadyInAnotherTeam =
-		validationStatus === "VALID" && Boolean(teamMemberOf);
-	const isJoiningClosed =
-		validationStatus === "VALID" &&
-		!isAlreadyInAnotherTeam &&
-		!tournament.playersCanJoinTeams;
-	const canJoin =
-		validationStatus === "VALID" && !isAlreadyInAnotherTeam && !isJoiningClosed;
+	const isAlreadyInAnotherTeam = () =>
+		validationStatus() === "VALID" && Boolean(teamMemberOf());
+	const isJoiningClosed = () =>
+		validationStatus() === "VALID" &&
+		!isAlreadyInAnotherTeam() &&
+		!tournament().playersCanJoinTeams;
+	const canJoin = () =>
+		validationStatus() === "VALID" &&
+		!isAlreadyInAnotherTeam() &&
+		!isJoiningClosed();
 
 	const textPrompt = () => {
-		switch (validationStatus) {
+		const status = validationStatus();
+		switch (status) {
 			case "MISSING_CODE":
 			case "SHORT_CODE":
 			case "NO_TEAM_MATCHING_CODE":
 			case "TEAM_FULL":
 			case "ALREADY_JOINED":
 			case "NOT_LOGGED_IN":
-				return t(`tournament:join.error.${validationStatus}`);
+				return t(`tournament:join.error.${status}`);
 			case "VALID": {
-				invariant(teamToJoin);
+				const team = teamToJoin();
+				invariant(team);
 
 				return t("tournament:join.VALID", {
-					teamName: teamToJoin.name,
-					eventName: tournament.ctx.name,
+					teamName: team.name,
+					eventName: tournament().ctx.name,
 				});
 			}
 			default: {
-				assertUnreachable(validationStatus);
+				assertUnreachable(status);
 			}
 		}
 	};
 
-	if (tournament.ctx.settings.requireInGameNames && user && !user.inGameName) {
-		return (
-			<Alert
-				variation="WARNING"
-				alertClassName={styles.joinAlert}
-				action={
-					<LinkButton to={userEditProfilePage(user)} size="small">
-						{t("tournament:ign.editProfile")}
-					</LinkButton>
-				}
-			>
-				{t("tournament:ign.required")}
-			</Alert>
-		);
-	}
-
 	return (
-		<div className="stack md items-center">
-			{isAlreadyInAnotherTeam ||
-			isJoiningClosed ||
-			validationStatus === "TEAM_FULL" ? (
-				<Alert variation="WARNING" alertClassName={styles.joinAlert}>
-					{isAlreadyInAnotherTeam
-						? t("tournament:join.alreadyInTeam")
-						: isJoiningClosed
-							? t("tournament:join.closed")
-							: textPrompt()}
+		<Show
+			when={
+				!(
+					tournament().ctx.settings.requireInGameNames &&
+					user() &&
+					!user()!.inGameName
+				)
+			}
+			fallback={
+				<Alert
+					variation="WARNING"
+					alertClassName={styles.joinAlert}
+					action={
+						<LinkButton to={userEditProfilePage(user()!)} size="small">
+							{t("tournament:ign.editProfile")}
+						</LinkButton>
+					}
+				>
+					{t("tournament:ign.required")}
 				</Alert>
-			) : (
-				<div className="text-center font-semi-bold">{textPrompt()}</div>
-			)}
-			{isAlreadyInAnotherTeam ? (
-				<LinkButton
-					to={tournamentRegisterPage(tournament.ctx.id)}
-					size="small"
-					variant="outlined"
-					icon={<ClipboardList />}
-				>
-					{t("tournament:join.viewRegistration")}
-				</LinkButton>
-			) : teamMemberOf ? (
-				<LinkButton
-					to={tournamentTeamPage({
-						tournamentId: tournament.ctx.id,
-						tournamentTeamId: teamMemberOf.id,
-					})}
-					size="small"
-					variant="outlined"
-					icon={<Users />}
-				>
-					{t("tournament:join.viewTeam")}
-				</LinkButton>
-			) : null}
-			{canJoin ? (
-				<div className="text-lighter text-center font-semi-bold text-sm">
-					<FriendCodeInput friendCode={user?.friendCode} />
-					{user?.inGameName ? (
-						<div className="font-bold">
-							{t("tournament:join.ign", { inGameName: user.inGameName })}
+			}
+		>
+			<div class="stack md items-center">
+				{isAlreadyInAnotherTeam() ||
+				isJoiningClosed() ||
+				validationStatus() === "TEAM_FULL" ? (
+					<Alert variation="WARNING" alertClassName={styles.joinAlert}>
+						{isAlreadyInAnotherTeam()
+							? t("tournament:join.alreadyInTeam")
+							: isJoiningClosed()
+								? t("tournament:join.closed")
+								: textPrompt()}
+					</Alert>
+				) : (
+					<div class="text-center font-semi-bold">{textPrompt()}</div>
+				)}
+				{isAlreadyInAnotherTeam() ? (
+					<LinkButton
+						to={tournamentRegisterPage(tournament().ctx.id)}
+						size="small"
+						variant="outlined"
+						icon={<ClipboardList />}
+					>
+						{t("tournament:join.viewRegistration")}
+					</LinkButton>
+				) : teamMemberOf() ? (
+					<LinkButton
+						to={tournamentTeamPage({
+							tournamentId: tournament().ctx.id,
+							tournamentTeamId: teamMemberOf()!.id,
+						})}
+						size="small"
+						variant="outlined"
+						icon={<Users />}
+					>
+						{t("tournament:join.viewTeam")}
+					</LinkButton>
+				) : null}
+				{canJoin() ? (
+					<div class="text-lighter text-center font-semi-bold text-sm">
+						<FriendCodeInput friendCode={user()?.friendCode} />
+						{user()?.inGameName ? (
+							<div class="font-bold">
+								{t("tournament:join.ign", {
+									inGameName: user()!.inGameName!,
+								})}
+							</div>
+						) : null}
+					</div>
+				) : null}
+				<div class={styles.inviteContainer}>
+					{canJoin() ? (
+						<div class="stack md items-center">
+							<SendouButton
+								isDisabled={!user()?.friendCode}
+								icon={<DoorOpen />}
+								isPending={joinTeam.pending()}
+								testId="join-team-button"
+								onClick={() =>
+									void joinTeam({
+										tournamentId: tournament().ctx.id,
+										inviteCode: searchParams().code!,
+									})
+								}
+							>
+								{t("common:actions.join")}
+							</SendouButton>
+							{!user()?.friendCode ? (
+								<div class="text-warning">
+									{t("tournament:join.noFriendCode")}
+								</div>
+							) : (
+								<div class="text-lighter text-xs text-center">
+									{t("tournament:join.friendSuggestion")}
+								</div>
+							)}
 						</div>
 					) : null}
 				</div>
-			) : null}
-			<Form method="post" className={styles.inviteContainer}>
-				{canJoin ? (
-					<div className="stack md items-center">
-						<SubmitButton isDisabled={!user?.friendCode} icon={<DoorOpen />}>
-							{t("common:actions.join")}
-						</SubmitButton>
-						{!user?.friendCode ? (
-							<div className="text-warning">
-								{t("tournament:join.noFriendCode")}
-							</div>
-						) : (
-							<div className="text-lighter text-xs text-center">
-								{t("tournament:join.friendSuggestion")}
-							</div>
-						)}
-					</div>
-				) : null}
-			</Form>
-		</div>
+			</div>
+		</Show>
 	);
 }

@@ -3,14 +3,22 @@ import { logger } from "~/utils/logger";
 
 const COOKIE_NAME = "timezone";
 const TEN_YEARS_IN_MS = 315_360_000_000;
+const MAX_KNOWN_TIMEZONES = 1000;
+
+/** Names that passed the check, which creates a formatter and runs on every request. */
+const knownTimezones = new Set<string>();
 
 /** A timezone name (e.g. `Europe/Helsinki`) the runtime knows. */
 export const ianaTimezone = v.pipe(
 	v.string(),
 	v.maxLength(100),
 	v.check((value) => {
+		if (knownTimezones.has(value)) return true;
+
 		try {
 			Intl.DateTimeFormat("en-US", { timeZone: value });
+			// names are case-insensitive: a client could send new spellings forever
+			if (knownTimezones.size < MAX_KNOWN_TIMEZONES) knownTimezones.add(value);
 			return true;
 		} catch {
 			return false;

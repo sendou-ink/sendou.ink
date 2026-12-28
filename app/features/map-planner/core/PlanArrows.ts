@@ -23,7 +23,6 @@ const ATTACHED_END_GAP = 6;
 /** Segments of the polyline a bent arrow is drawn as. */
 const CURVE_SEGMENTS = 32;
 
-/** One of an arrow's ends. */
 export type ArrowEnd = "from" | "to";
 
 /**
@@ -114,7 +113,6 @@ export function pieceOnMap(
 	);
 }
 
-/** Whether two references are to the same piece. */
 export function isSamePiece(a: PieceRef | undefined, b: PieceRef | undefined) {
 	if (!a || !b) return false;
 	if (a.type === "player" && b.type === "player") return a.slot === b.slot;

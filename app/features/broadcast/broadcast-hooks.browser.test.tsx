@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { render } from "vitest-browser-react";
 import { CAST_PRODUCER_RULES } from "~/features/broadcast-cast/broadcast-cast-constants";
+import { render } from "~/utils/test-render";
 import {
 	BROADCAST_HEARTBEAT_INTERVAL_MS,
 	BROADCAST_STATE_VERSION,
@@ -208,26 +208,29 @@ describe("useBroadcastStream", () => {
 
 function Harness() {
 	const { state, connection, isOutdated } = useBroadcastStream({
-		url: URL,
-		initialState: stateWith(0),
+		url: () => URL,
+		initialState: () => stateWith(0),
 	});
 
 	return (
 		<div>
 			<span data-testid="status">
-				{connection.status}
-				{connection.status === "lost" && connection.isRestarting
-					? " restarting"
-					: ""}
-				{isOutdated ? " outdated" : ""}
+				{connection().status}
+				{(() => {
+					const current = connection();
+					return current.status === "lost" && current.isRestarting
+						? " restarting"
+						: "";
+				})()}
+				{isOutdated() ? " outdated" : ""}
 			</span>
-			<span data-testid="take-id">{state.takeId}</span>
+			<span data-testid="take-id">{state().takeId}</span>
 		</div>
 	);
 }
 
 async function mount() {
-	const screen = await render(<Harness />);
+	const screen = await render(() => <Harness />);
 	await advance(0);
 	expect(FakeEventSource.instances).toHaveLength(1);
 
@@ -250,7 +253,7 @@ function shown(screen: Awaited<ReturnType<typeof render>>) {
 	};
 }
 
-/** Advances the timers and lets React render what they changed. */
+/** Advances the timers and lets Solid render what they changed. */
 async function advance(ms: number) {
 	await vi.advanceTimersByTimeAsync(ms);
 	await new Promise<void>((resolve) => {
@@ -294,7 +297,7 @@ type CameraTarget = {
 };
 
 async function renderCamera(target: CameraTarget) {
-	const screen = await render(<CameraFrame target={target} />);
+	const screen = await render(() => <CameraFrame target={target} />);
 
 	return {
 		frame: screen.getByTestId("frame").element().getBoundingClientRect(),
@@ -311,9 +314,9 @@ function centerY(rect: DOMRect) {
 }
 
 /** A 2000x1000 element under a header in a 1000x500 frame, shown zoomed in on the target. */
-function CameraFrame({ target }: { target: CameraTarget }) {
+function CameraFrame(props: { target: CameraTarget }) {
 	const ref = useCamera<HTMLDivElement>({
-		content: null,
+		content: () => null,
 		zoomTarget: "[data-target]",
 		zoomedOut: "header",
 	});
@@ -323,10 +326,10 @@ function CameraFrame({ target }: { target: CameraTarget }) {
 			data-testid="frame"
 			style={{
 				position: "relative",
-				width: 1000,
-				height: 500,
-				padding: CAMERA_PADDING,
-				boxSizing: "border-box",
+				width: "1000px",
+				height: "500px",
+				padding: `${CAMERA_PADDING}px`,
+				"box-sizing": "border-box",
 				overflow: "hidden",
 			}}
 		>
@@ -334,19 +337,25 @@ function CameraFrame({ target }: { target: CameraTarget }) {
 				ref={ref}
 				style={{
 					position: "absolute",
-					top: 0,
-					left: 0,
-					width: 2000,
-					height: 1000,
+					top: "0px",
+					left: "0px",
+					width: "2000px",
+					height: "1000px",
 					transform: "var(--camera-zoom)",
-					transformOrigin: "0 0",
+					"transform-origin": "0 0",
 				}}
 			>
-				<header style={{ height: 100 }} />
+				<header style={{ height: "100px" }} />
 				<div
 					data-testid="target"
 					data-target
-					style={{ position: "absolute", ...target }}
+					style={{
+						position: "absolute",
+						left: `${props.target.left}px`,
+						top: `${props.target.top}px`,
+						width: `${props.target.width}px`,
+						height: `${props.target.height}px`,
+					}}
 				/>
 			</div>
 		</div>

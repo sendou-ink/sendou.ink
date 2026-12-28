@@ -18,16 +18,16 @@ const MAX_CONST_LINES = 12;
 
 const USAGE_KINDS = [
 	{
-		id: "loader",
-		label: "Loaders",
-		singular: "loader",
-		test: (p: string) => p.includes("/loaders/"),
+		id: "query",
+		label: "Queries",
+		singular: "query",
+		test: (p: string) => p.endsWith("-queries.ts"),
 	},
 	{
-		id: "action",
-		label: "Actions",
-		singular: "action",
-		test: (p: string) => p.includes("/actions/"),
+		id: "mutation",
+		label: "Mutations",
+		singular: "mutation",
+		test: (p: string) => p.endsWith("-mutations.ts"),
 	},
 	{
 		id: "route",
@@ -83,7 +83,7 @@ export interface UsageGroup {
 	items: Array<{
 		file: string;
 		line: number;
-		/** Paths of the routes the file serves, as their module, loader or action. */
+		/** Paths of the routes the file serves, as their module, queries or mutations. */
 		routes: string[];
 	}>;
 }
@@ -128,7 +128,6 @@ export function featureModulePaths(featureDir: string) {
 		.map((name) => `${coreDir}/${name}`);
 }
 
-/** Documentation of a Module.ts file: its overview, exports with their JSDoc and where they are used. */
 export function documentModule(
 	modulePath: string,
 	sourceFiles: string[],

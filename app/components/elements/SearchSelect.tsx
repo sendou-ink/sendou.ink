@@ -1,6 +1,5 @@
-import clsx from "clsx";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
+import type { JSX } from "@solidjs/web";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { smallImageUrl } from "~/utils/urls";
 import styles from "./SearchSelect.module.css";
 import {
@@ -34,13 +33,15 @@ const PLACEHOLDER_TEXTS = {
 	},
 } as const;
 
+type PlaceholderId = "PLACEHOLDER" | "NO_RESULTS" | "UNAVAILABLE";
+
 /** Field props the entity search components (`UserSearch`, `TeamSearch`, ...) pass straight through. */
 export interface SearchSelectFieldProps extends SelectFieldAriaProps {
 	name?: string;
 	label?: string;
 	isRequired?: boolean;
 	isDisabled?: boolean;
-	className?: string;
+	class?: string;
 	onBlur?: () => void;
 	"data-testid"?: string;
 }
@@ -52,144 +53,129 @@ interface SearchSelectProps<TItem extends { id: number; name: string }>
 	inputClassName?: string;
 	i18nKey: keyof typeof PLACEHOLDER_TEXTS;
 	search: EntitySearch<TItem>;
-	buttonRef?: React.Ref<HTMLButtonElement>;
-	renderItem: (item: TItem) => React.ReactElement;
+	buttonRef?: (element: HTMLButtonElement) => void;
+	renderItem: (item: TItem) => JSX.Element;
 }
 
 /** Presentational autocomplete select for the entity searches (`UserSearch` etc.); `search` comes from `useEntitySearch`. */
-export function SearchSelect<TItem extends { id: number; name: string }>({
-	name,
-	label,
-	ariaLabel,
-	inputTestId,
-	inputClassName,
-	i18nKey,
-	search,
-	buttonRef,
-	renderItem,
-	isRequired,
-	isDisabled,
-	className,
-	onBlur,
-	"data-testid": testId,
-	...ariaProps
-}: SearchSelectProps<TItem>) {
+export function SearchSelect<TItem extends { id: number; name: string }>(
+	props: SearchSelectProps<TItem>,
+) {
 	return (
 		<SendouSelect
-			name={name}
-			label={label}
-			labelRequired={isRequired}
-			isRequired={isRequired}
-			isDisabled={isDisabled}
-			className={className}
-			onBlur={onBlur}
-			data-testid={testId}
-			selectedKey={search.selectedKey}
+			name={props.name}
+			label={props.label}
+			labelRequired={props.isRequired}
+			isRequired={props.isRequired}
+			isDisabled={props.isDisabled}
+			class={props.class}
+			onBlur={props.onBlur}
+			data-testid={props["data-testid"]}
+			selectedKey={props.search.selectedKey()}
 			onSelectionChange={(key) => {
 				if (key !== null) {
-					search.onSelectionChange(Number(key));
+					props.search.onSelectionChange(Number(key));
 				}
 			}}
-			onOpenChange={search.onOpenChange}
-			aria-label={ariaLabel}
-			{...ariaProps}
-			searchInputValue={search.filterText}
-			onSearchInputChange={search.setFilterText}
-			search={{ testId: inputTestId, inputClassName: inputClassName ?? "" }}
-			triggerRef={buttonRef}
+			onOpenChange={props.search.onOpenChange}
+			aria-label={props.ariaLabel}
+			aria-labelledby={props["aria-labelledby"]}
+			aria-describedby={props["aria-describedby"]}
+			aria-invalid={props["aria-invalid"]}
+			aria-errormessage={props["aria-errormessage"]}
+			searchInputValue={props.search.filterText()}
+			onSearchInputChange={props.search.setFilterText}
+			search={{
+				testId: props.inputTestId,
+				inputClassName: props.inputClassName ?? "",
+			}}
+			triggerRef={props.buttonRef}
 			popoverClassName={styles.popover}
+			items={props.search.items()}
 		>
-			{search.items.map((item) =>
+			{(item: ReturnType<EntitySearch<TItem>["items"]>[number]) =>
 				typeof item.id === "string" ? (
-					<PlaceholderItem key={item.id} id={item.id} i18nKey={i18nKey} />
+					<PlaceholderItem id={item.id} i18nKey={props.i18nKey} />
 				) : (
-					React.cloneElement(renderItem(item as TItem), { key: item.id })
-				),
-			)}
+					props.renderItem(item as TItem)
+				)
+			}
 		</SendouSelect>
 	);
 }
 
-function PlaceholderItem({
-	id,
-	i18nKey,
-}: {
-	id: "PLACEHOLDER" | "NO_RESULTS" | "UNAVAILABLE";
+function PlaceholderItem(props: {
+	id: PlaceholderId;
 	i18nKey: keyof typeof PLACEHOLDER_TEXTS;
 }) {
 	const { t } = useTranslation(["common"]);
-	const texts = PLACEHOLDER_TEXTS[i18nKey];
+
+	const text = () => {
+		const texts = PLACEHOLDER_TEXTS[props.i18nKey];
+		if (props.id === "PLACEHOLDER") return t(texts.placeholder);
+		if (props.id === "UNAVAILABLE" && "unavailable" in texts) {
+			return t(texts.unavailable);
+		}
+		return t(texts.noResults);
+	};
 
 	return (
 		<SendouSelectItem
-			id={id}
+			id={props.id}
 			textValue="PLACEHOLDER"
 			isDisabled
-			className={styles.placeholder}
+			class={styles.placeholder}
 		>
-			{id === "PLACEHOLDER"
-				? t(texts.placeholder)
-				: id === "UNAVAILABLE" && "unavailable" in texts
-					? t(texts.unavailable)
-					: t(texts.noResults)}
+			{text()}
 		</SendouSelectItem>
 	);
 }
 
 /** One `SearchSelect` result; `SearchSelectItemAdditionalText` is the muted second line, hidden in the trigger. */
-export function SearchSelectItem({
-	id,
-	textValue,
-	testId,
-	leading,
-	isWide,
-	triggerText,
-	children,
-}: {
+export function SearchSelectItem(props: {
 	id: number;
 	textValue: string;
 	testId: string;
-	leading?: React.ReactNode;
+	leading?: JSX.Element;
 	/** The text takes the item's full width instead of a name's, e.g. for an address. */
 	isWide?: boolean;
 	/** Shown instead of the item's texts once it is the selection, e.g. an address over the place's name. */
 	triggerText?: string;
-	children: React.ReactNode;
+	children: JSX.Element;
 }) {
 	return (
 		<SendouSelectItem
-			id={id}
-			textValue={textValue}
-			className={clsx(styles.item, "truncate")}
-			data-testid={testId}
+			id={props.id}
+			textValue={props.textValue}
+			class={`${styles.item} truncate`}
+			data-testid={props.testId}
 		>
-			{leading}
+			{props.leading}
 			<div
-				className={clsx(styles.itemTextsContainer, {
-					[styles.itemTextsContainerWide]: isWide,
-				})}
+				class={[
+					styles.itemTextsContainer,
+					{ [styles.itemTextsContainerWide]: !!props.isWide },
+				]}
 			>
-				{triggerText ? (
+				{props.triggerText ? (
 					<>
-						<span className={styles.triggerText}>{triggerText}</span>
-						<div className={styles.listTexts}>{children}</div>
+						<span class={styles.triggerText}>{props.triggerText}</span>
+						<div class={styles.listTexts}>{props.children}</div>
 					</>
 				) : (
-					children
+					props.children
 				)}
 			</div>
 		</SendouSelectItem>
 	);
 }
 
-export function SearchSelectItemLogo({ src }: { src: string }) {
-	return <img src={smallImageUrl(src)} alt="" className={styles.logo} />;
+export function SearchSelectItemLogo(props: { src: string }) {
+	return <img src={smallImageUrl(props.src)} alt="" class={styles.logo} />;
 }
 
-export function SearchSelectItemAdditionalText({
-	children,
-}: {
-	children: React.ReactNode;
+export function SearchSelectItemAdditionalText(props: {
+	children: JSX.Element;
 }) {
-	return <div className={styles.itemAdditionalText}>{children}</div>;
+	return <div class={styles.itemAdditionalText}>{props.children}</div>;
 }

@@ -27,7 +27,7 @@ const requestTo = (path: string, method = "GET") =>
 	new Request(`http://localhost:5173${path}`, { method });
 
 describe("SlowLoaders.delay", () => {
-	test("delays a loader request while on", async () => {
+	test("delays a GET request while on", async () => {
 		SlowLoaders.setEnabled(true);
 
 		expect(await isStillWaitingAfter(requestTo("/to/1"), 2000)).toBe(true);
@@ -35,7 +35,7 @@ describe("SlowLoaders.delay", () => {
 
 	test.each([
 		{ why: "switch off", path: "/to/1", method: "GET", enabled: false },
-		{ why: "action", path: "/to/1", method: "POST", enabled: true },
+		{ why: "mutation", path: "/to/1", method: "POST", enabled: true },
 		{ why: "dev tools", path: "/dev/server", method: "GET", enabled: true },
 	])("doesn't delay ($why)", async ({ path, method, enabled }) => {
 		SlowLoaders.setEnabled(enabled);

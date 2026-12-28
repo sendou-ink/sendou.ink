@@ -26,7 +26,7 @@ const listeners = new Set<() => void>();
 
 /**
  * Starts recording console errors & warnings and uncaught errors for the dev toolbar. Installed from
- * `entry.client.tsx` before hydration, so that hydration mismatches are caught too. Idempotent.
+ * `client-setup.ts` before hydration, so that hydration mismatches are caught too. Idempotent.
  */
 export function install() {
 	if (isInstalled || typeof window === "undefined") return;
@@ -71,7 +71,6 @@ export function getSnapshot() {
 	return entries;
 }
 
-/** For `useSyncExternalStore`. Returns an unsubscribe function. */
 export function subscribe(listener: () => void) {
 	listeners.add(listener);
 	return () => {
@@ -79,13 +78,11 @@ export function subscribe(listener: () => void) {
 	};
 }
 
-/** Forgets every recorded entry. */
 export function clear() {
 	entries = [];
 	emit();
 }
 
-/** Whether the message is React telling the server and client render disagreed. */
 export function isHydrationMessage(message: string) {
 	return /hydrat/i.test(message);
 }

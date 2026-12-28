@@ -3,10 +3,7 @@ import {
 	assertDecodesToDefault,
 	assertRoundTrips,
 } from "~/modules/search-params/search-params-test-utils";
-import {
-	userCardEditSearchParams,
-	userCardFriendshipSearchParams,
-} from "./user-card-search-params";
+import { userCardEditSearchParams } from "./user-card-search-params";
 
 describe("userCardEditSearchParams", () => {
 	test("round-trips", () => {
@@ -24,21 +21,6 @@ describe("userCardEditSearchParams", () => {
 			["/\r/evil.example"],
 			["/\n/evil.example"],
 			["evil"],
-		]);
-	});
-});
-
-describe("userCardFriendshipSearchParams", () => {
-	test("round-trips", () => {
-		assertRoundTrips(userCardFriendshipSearchParams, {
-			mutuals: [true, false],
-		});
-	});
-
-	test("garbage decodes to default", () => {
-		assertDecodesToDefault(userCardFriendshipSearchParams, "mutuals", [
-			["1"],
-			["yes"],
 		]);
 	});
 });

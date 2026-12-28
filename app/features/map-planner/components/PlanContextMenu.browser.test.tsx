@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
-import { render } from "vitest-browser-react";
+import { render } from "~/utils/test-render";
 import * as PlanDocument from "../core/PlanDocument";
 import * as PlanEditor from "../core/PlanEditor";
 import { planOf, typicalPlan } from "../tests/fixtures";
@@ -15,7 +15,7 @@ async function renderMenu(
 	const onRenameTab = vi.fn();
 	const towerPoint = (): PlanDocument.Point => [900, 600];
 
-	const screen = await render(
+	const screen = await render(() => (
 		<PlanContextMenu
 			editor={editor}
 			target={target}
@@ -24,8 +24,8 @@ async function renderMenu(
 			onSwitchWeapon={onSwitchWeapon}
 			onRenameTab={onRenameTab}
 			towerPoint={towerPoint}
-		/>,
-	);
+		/>
+	));
 	await expect.element(screen.getByTestId("plan-context-menu")).toBeVisible();
 	return { screen, editor, onClose, onSwitchWeapon, onRenameTab };
 }
