@@ -80,5 +80,8 @@
 	"steps.tournament.format": "Format",
 	"labels.mapPool": "Arenen Pool",
 	"mapPool.quickFill.sendouQ": "SendouQ Pool",
-	"mapPool.pasteLinkLabel": "Arenen Pool Link"
+	"mapPool.pasteLinkLabel": "Arenen Pool Link",
+	"labels.lobbySpectators": "Zuschauer",
+	"labels.broadcastWeaponImages": "Waffen Bilder",
+	"labels.broadcastCasterAudioOnly": "Keine Kamera"
 }

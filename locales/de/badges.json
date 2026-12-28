@@ -1,10 +1,13 @@
 {
 	"patreon": "Supporter von sendou.ink auf Patreon",
 	"patreon+": "Supporter+ von sendou.ink auf Patreon",
+	"xp": "Verliehen für das Erreichen von {{xpText}}",
 	"tournament_one": "Verliehen für den Sieg von {{tournament}}",
 	"tournament_other": "Verliehen für den Sieg von {{tournament}} (×{{count}})",
 	"forYourEvent": "Abzeichen für dein Event?",
 	"managedBy": "Verwaltet durch <0></0>",
 	"madeBy": "Gemacht von <0></0>",
-	"other.divider": "Andere Abzeichen"
+	"own.divider": "Verwaltete Abzeichen",
+	"other.divider": "Andere Abzeichen",
+	"noBadgesFound": "Keine Abzeichen für deine Suche gefunden"
 }
