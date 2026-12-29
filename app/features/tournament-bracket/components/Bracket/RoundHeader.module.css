@@ -1,4 +1,5 @@
-/* in the bracket canvas the round names stay in view while scrolling down the rounds */
+/* in the bracket canvas the round names stay in view while scrolling down the rounds, reaching left of the matches
+   to also cover their timers (see `.matchTimer`) */
 .root {
 	@media screen and (min-width: 600px) {
 		:global([data-bracket-scroller]) & {
@@ -7,6 +8,8 @@
 			z-index: 2;
 			padding-block: var(--s-4) var(--s-1);
 			margin-block-start: calc(-1 * var(--s-4));
+			padding-inline-start: var(--line-width);
+			margin-inline-start: calc(-1 * var(--line-width));
 			background-color: var(--color-bg);
 		}
 	}
