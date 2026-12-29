@@ -15,9 +15,9 @@ import { useMetaTags } from "~/hooks/useMetaTags";
 import { Trans, useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
 import { useLocationSearchParams } from "~/modules/search-params/hooks";
+import type { RouteBreadcrumb } from "~/utils/breadcrumb";
 import { databaseTimestampToDate } from "~/utils/dates";
 import { ogPageImage } from "~/utils/meta-tags";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import { lobbiesPage, navIconUrl, SUPPORT_PAGE } from "~/utils/urls";
 import * as mutations from "../api/lobby-mutations";
 import type { LobbyFormData } from "../api/lobby-queries";
@@ -34,14 +34,11 @@ export const route = defineFileRoute("/lobbies/new", {
 	},
 });
 
-export const handle: SendouRouteHandle = {
-	i18n: ["lobbies", "scrims"],
-	breadcrumb: () => ({
-		imgPath: navIconUrl("lobbies"),
-		href: lobbiesPage(),
-		type: "IMAGE",
-	}),
-};
+export const breadcrumb: RouteBreadcrumb = () => ({
+	imgPath: navIconUrl("lobbies"),
+	href: lobbiesPage(),
+	type: "IMAGE",
+});
 
 export default function NewLobbyPage() {
 	const { t } = useTranslation(["lobbies"]);

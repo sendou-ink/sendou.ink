@@ -6,7 +6,6 @@ import { Main } from "~/components/Main";
 import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useLocationSearchParams } from "~/modules/search-params/hooks";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import * as mutations from "../api/team-mutations";
 import * as queries from "../api/team-queries";
 import { teamJoinSearchParams } from "../team-search-params";
@@ -19,10 +18,6 @@ export const route = defineFileRoute("/t/:customUrl/join", {
 			teamJoinSearchParams.parse(new URLSearchParams(location.search)).code,
 		),
 });
-
-export const handle: SendouRouteHandle = {
-	i18n: ["team"],
-};
 
 export default function JoinTeamPage(props: RouteProps<"/t/:customUrl/join">) {
 	const { t } = useTranslation(["team", "common"]);

@@ -67,10 +67,10 @@ import {
 	useSearchParam,
 	useSearchParamsTyped,
 } from "~/modules/search-params/hooks";
+import type { RouteBreadcrumb } from "~/utils/breadcrumb";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import { logger } from "~/utils/logger";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import {
 	ANALYZER_URL,
 	mainWeaponImageUrl,
@@ -120,14 +120,11 @@ export const route = defineFileRoute("/analyzer", {
 	},
 });
 
-export const handle: SendouRouteHandle = {
-	i18n: ["weapons", "analyzer", "builds"],
-	breadcrumb: () => ({
-		imgPath: navIconUrl("analyzer"),
-		href: ANALYZER_URL,
-		type: "IMAGE",
-	}),
-};
+export const breadcrumb: RouteBreadcrumb = () => ({
+	imgPath: navIconUrl("analyzer"),
+	href: ANALYZER_URL,
+	type: "IMAGE",
+});
 
 export default function BuildAnalyzerShell() {
 	const isHydrated = useHydrated();

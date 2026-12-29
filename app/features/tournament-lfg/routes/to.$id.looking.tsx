@@ -33,7 +33,6 @@ import { privateNoteSentimentScore } from "~/features/user-card/user-card-utils"
 import { SendouForm } from "~/form/SendouForm";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasPermission } from "~/modules/permissions/hooks";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import { userEditProfilePage } from "~/utils/urls";
 import * as mutations from "../api/tournament-lfg-mutations";
 import type {
@@ -64,10 +63,6 @@ export const route = defineFileRoute("/to/:id/looking", {
 
 type GroupsData = Extract<TournamentLfgData, { mode: "looking" }>;
 type SubsData = Extract<TournamentLfgData, { mode: "subs" }>;
-
-export const handle: SendouRouteHandle = {
-	i18n: ["q", "tournament", "forms", "common", "user"],
-};
 
 export default function TournamentLFGPage(
 	props: RouteProps<"/to/:id/looking">,

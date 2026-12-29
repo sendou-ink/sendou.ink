@@ -18,7 +18,6 @@ import { SendouForm } from "~/form/SendouForm";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import * as mutations from "../api/team-mutations";
 import * as queries from "../api/team-queries";
 import {
@@ -30,10 +29,6 @@ import styles from "./t.$customUrl.edit.module.css";
 export const route = defineFileRoute("/t/:customUrl/edit", {
 	preload: ({ params }) => void queries.teamEditForm(params.customUrl),
 });
-
-export const handle: SendouRouteHandle = {
-	i18n: ["settings"],
-};
 
 type EditData = Awaited<ReturnType<typeof queries.teamEditForm>>;
 

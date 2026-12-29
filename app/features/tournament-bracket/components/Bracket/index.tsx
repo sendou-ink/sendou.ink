@@ -510,7 +510,7 @@ function scrollToFocus(
 }
 
 /**
- * Inside a breakout container (see `mainBreakout`) publishes the height of the sticky footer ad as
+ * Inside a breakout container (see `breakoutContainer` of `<Main>`) publishes the height of the sticky footer ad as
  * `--sticky-footer-ad-height`, which CSS keeps clear of when capping the bracket's height to the screen.
  */
 function usePublishStickyFooterAdHeight(

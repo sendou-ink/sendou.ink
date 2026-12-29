@@ -24,7 +24,6 @@ import { UserCard } from "~/features/user-card/components/UserCard";
 import { useUnsavedChangesChecker } from "~/form/UnsavedChangesGuard";
 import { createSeededSignal } from "~/hooks/seeded-signal";
 import { type Mutation, useMutation } from "~/hooks/useMutation";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import { ordinalToRoundedSp } from "../../mmr/mmr-utils";
 import * as mutations from "../api/tournament-admin-mutations";
 import * as queries from "../api/tournament-admin-queries";
@@ -33,10 +32,6 @@ import styles from "./to.$id.admin.seeds.module.css";
 export const route = defineFileRoute("/to/:id/admin/seeds", {
 	preload: ({ params }) => void queries.tournamentAdminSeeds(params.id),
 });
-
-export const handle: SendouRouteHandle = {
-	i18n: ["user", "q"],
-};
 
 const AB_DIVISION_RADIO_OPTIONS = [
 	{ value: "unassigned", label: "Unassigned" },

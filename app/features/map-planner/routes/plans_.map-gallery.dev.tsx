@@ -1,11 +1,6 @@
 import { Loading, lazy, Show } from "solid-js";
 import { Placeholder } from "~/components/Placeholder";
 import { useHydrated } from "~/hooks/useHydrated";
-import type { SendouRouteHandle } from "~/utils/route-handle";
-
-export const handle: SendouRouteHandle = {
-	i18n: ["game-misc"],
-};
 
 const MapGallery = lazy(
 	() => import("~/features/map-planner/components/MapGallery"),

@@ -52,13 +52,14 @@ export const route = defineFileRoute("/scrims/:id", {
 
 `app/modules/page-routes/file-routes.ts` turns the files into Solid router routes: the lazily loaded route module as the component, and a `preload` the router calls on a document request, a navigation and a hovered link, starting the queries the page reads (`queries` is `import * as` of [api/scrim-match-queries.ts](https://github.com/sendou-ink/sendou.ink/blob/main/app/features/scrims/api/scrim-match-queries.ts)). `chatRooms` names the chat room the page surfaces, which also matters for [revalidation](#8-revalidation).
 
-The same file declares the translation namespaces the page needs in `handle` and default exports the page component, which reads the query the preload started and hands it to the components below:
+The same file exports the `breadcrumb` of the page and default exports the page component, which reads the query the preload started and hands it to the components below:
 
 ```tsx
-export const handle: SendouRouteHandle = {
-	i18n: ["scrims", "q", "user"],
-	// ...
-};
+export const breadcrumb: RouteBreadcrumb = () => ({
+	imgPath: navIconUrl("scrims"),
+	href: scrimsPage(),
+	type: "IMAGE",
+});
 
 export default function ScrimPage(props: RouteProps<"/scrims/:id">) {
 	const scrim = createLiveData(queries.scrimMatch, () => [props.params.id]);
@@ -114,7 +115,7 @@ App wide request logic belongs here and not in the root queries, which resource 
 
 `pageViewMiddleware` is the one that can end a request early: on every path change the browser sends a `GET` of the new path with a `Sendou-Page-View` header, which is counted under the pattern of the page route the path matches (`page-views:/u/:identifier/builds` and `page-users:…` for distinct logged in users in the `DailyCounter` table, bots left out) and answered with an empty 204 before anything renders. The page's own requests can't be counted instead: a client side navigation whose data is already cached sends none, while every revalidation sends one. A feature used without visiting its page can send the same report for that page (`reportPageView`): starting the scanner from the header counts as a view of `/scanner`.
 
-A document request then runs `server-render-setup.server.tsx` (the request's i18next instance, the matched route modules loaded so their `handle` is at hand) and renders the app. The render waits for every route's data before sending anything, so a query's 404, 401 or redirect sets the response's real status.
+A document request then runs `server-render-setup.server.tsx` (the request's i18next instance, the matched route modules loaded so their `breadcrumb` is at hand) and renders the app. The render waits for every route's data before sending anything, so a query's 404, 401 or redirect sets the response's real status.
 
 ## 3. Query
 

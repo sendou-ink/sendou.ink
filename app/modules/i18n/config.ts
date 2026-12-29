@@ -149,22 +149,25 @@ export const languagesUnified = [
 
 export type LanguageCode = (typeof languages)[number]["code"];
 export type GameLanguageCode = (typeof gameLanguages)[number]["code"];
+export type GameNamespace = (typeof GAME_NAMESPACES)[number];
+/** In-game names only preloaded on the pages asking for them */
+export type PagePreloadedGameNamespace = Exclude<
+	GameNamespace,
+	(typeof ALWAYS_PRELOADED_GAME_NAMESPACES)[number]
+>;
 export type UnifiedLanguageCode = (typeof languagesUnified)[number]["code"];
-
-export const ALWAYS_LOADED_NAMESPACES = [
-	"common",
-	"forms",
-	"game-misc",
-	"weapons",
-	"front",
-	"friends",
-] as const;
 
 /** Namespaces of in-game names, shown in the game language instead of the site's language */
 export const GAME_NAMESPACES = [
 	"game-badges",
 	"game-misc",
 	"gear",
+	"weapons",
+] as const;
+
+/** In-game names used all over the site, preloaded on every page */
+export const ALWAYS_PRELOADED_GAME_NAMESPACES = [
+	"game-misc",
 	"weapons",
 ] as const;
 

@@ -17,7 +17,6 @@ import { useTournament } from "~/features/tournament/tournament-context";
 import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import { removeMarkdown } from "~/utils/strings";
 import { tournamentPage } from "~/utils/urls";
 import * as queries from "../api/tournament-queries";
@@ -41,10 +40,6 @@ const DESCRIPTION_OVERRIDES = { trophy: { component: TrophyMacroTrophy } };
 
 const InfoContext =
 	createContext<Accessor<Awaited<ReturnType<typeof queries.tournamentInfo>>>>();
-
-export const handle: SendouRouteHandle = {
-	i18n: ["tournament"],
-};
 
 export default function TournamentInfoPage(props: RouteProps<"/to/:id/info">) {
 	const tournament = useTournament();

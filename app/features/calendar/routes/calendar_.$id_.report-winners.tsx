@@ -14,7 +14,6 @@ import { errorMessageId } from "~/form/utils";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { ogPageImage } from "~/utils/meta-tags";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import type { Unpacked } from "~/utils/types";
 import * as mutations from "../api/calendar-event-mutations";
 import type { EventResultsFormData } from "../api/calendar-event-queries";
@@ -31,10 +30,6 @@ export const route = defineFileRoute("/calendar/:id/report-winners", {
 		void queries.eventResultsForm(params.id);
 	},
 });
-
-export const handle: SendouRouteHandle = {
-	i18n: "calendar",
-};
 
 export default function ReportWinnersPage(
 	props: RouteProps<"/calendar/:id/report-winners">,

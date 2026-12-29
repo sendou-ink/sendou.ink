@@ -6,7 +6,7 @@ import { useUser } from "~/features/auth/core/user";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
-import type { SendouRouteHandle } from "~/utils/route-handle";
+import type { RouteBreadcrumb } from "~/utils/breadcrumb";
 import { avatarUrl, userPage } from "~/utils/urls";
 import * as queries from "../api/user-page-queries";
 import {
@@ -31,33 +31,30 @@ export const route = defineFileRoute("/u/:identifier", {
 	},
 });
 
-export const handle: SendouRouteHandle = {
-	i18n: ["user", "badges"],
-	breadcrumb: async ({ match }) => {
-		// the page shows the query's error (a missing user), the breadcrumb just leaves it out
-		const data = await queries
-			.userPageLayout(match.params.identifier as string)
-			.catch(() => null);
-		if (!data) return;
+export const breadcrumb: RouteBreadcrumb = async (params) => {
+	// the page shows the query's error (a missing user), the breadcrumb just leaves it out
+	const data = await queries
+		.userPageLayout(params.identifier)
+		.catch(() => null);
+	if (!data) return;
 
-		const imgPath = data.user.avatar ? avatarUrl(data.user.avatar, "sm") : null;
+	const imgPath = data.user.avatar ? avatarUrl(data.user.avatar, "sm") : null;
 
-		if (!imgPath) {
-			return {
-				text: data.user.username,
-				href: userPage(data.user),
-				type: "TEXT" as const,
-			};
-		}
-
+	if (!imgPath) {
 		return {
-			imgPath,
-			href: userPage(data.user),
-			type: "IMAGE" as const,
 			text: data.user.username,
-			identiconInput: String(data.user.id),
+			href: userPage(data.user),
+			type: "TEXT" as const,
 		};
-	},
+	}
+
+	return {
+		imgPath,
+		href: userPage(data.user),
+		type: "IMAGE" as const,
+		text: data.user.username,
+		identiconInput: String(data.user.id),
+	};
 };
 
 const WIDE_LAYOUT_SUB_PAGES = ["results", "edit-widgets", "seasons"];

@@ -6,7 +6,6 @@ import { ArtGrid } from "~/features/art/components/ArtGrid";
 import * as ArtListing from "~/features/art/core/ArtListing";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParam } from "~/modules/search-params/hooks";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import * as queries from "../api/user-page-queries";
 import { SubPageHeader } from "../components/SubPageHeader";
 import { useUserPageLayoutData } from "../user-page-hooks";
@@ -17,10 +16,6 @@ export const route = defineFileRoute("/u/:identifier/art", {
 		void queries.userArt(params.identifier);
 	},
 });
-
-export const handle: SendouRouteHandle = {
-	i18n: ["art"],
-};
 
 const ALL_TAGS_KEY = "ALL";
 export default function UserArtPage(props: RouteProps<"/u/:identifier/art">) {

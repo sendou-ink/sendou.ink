@@ -15,8 +15,8 @@ import { useEventsTopic } from "~/features/events/events-hooks";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParam } from "~/modules/search-params/hooks";
+import type { RouteBreadcrumb } from "~/utils/breadcrumb";
 import { ogPageImage } from "~/utils/meta-tags";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import { lobbiesPage, navIconUrl } from "~/utils/urls";
 import * as queries from "../api/lobby-queries";
 import { LobbyCard } from "../components/LobbyCard";
@@ -40,14 +40,11 @@ const TAB_ICONS: Record<LobbyIndexTab, () => JSX.Element> = {
 	ended: () => <History />,
 };
 
-export const handle: SendouRouteHandle = {
-	i18n: ["lobbies"],
-	breadcrumb: () => ({
-		imgPath: navIconUrl("lobbies"),
-		href: lobbiesPage(),
-		type: "IMAGE",
-	}),
-};
+export const breadcrumb: RouteBreadcrumb = () => ({
+	imgPath: navIconUrl("lobbies"),
+	href: lobbiesPage(),
+	type: "IMAGE",
+});
 
 export default function LobbiesPage() {
 	const { t } = useTranslation(["lobbies"]);

@@ -24,9 +24,9 @@ import { useTranslation } from "~/modules/i18n/useTranslation";
 import { shortStageName } from "~/modules/in-game-lists/stage-ids";
 import { useHasPermission } from "~/modules/permissions/hooks";
 import { useSearchParam } from "~/modules/search-params/hooks";
+import type { RouteBreadcrumb } from "~/utils/breadcrumb";
 import { formatDuration } from "~/utils/duration";
 import { ogPageImage } from "~/utils/meta-tags";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import type { Unpacked } from "~/utils/types";
 import {
 	modeImageUrl,
@@ -47,28 +47,23 @@ export const route = defineFileRoute("/vods/:id", {
 	preload: ({ params }) => void queries.vodDetails(params.id),
 });
 
-export const handle: SendouRouteHandle = {
-	i18n: ["vods"],
-	breadcrumb: async ({ match }) => {
-		// the page shows the query's error (a missing VoD), the breadcrumbs just leave it out
-		const vod = await queries
-			.vodDetails(match.params.id as string)
-			.catch(() => null);
-		if (!vod) return [];
+export const breadcrumb: RouteBreadcrumb = async (params) => {
+	// the page shows the query's error (a missing VoD), the breadcrumbs just leave it out
+	const vod = await queries.vodDetails(params.id).catch(() => null);
+	if (!vod) return [];
 
-		return [
-			{
-				imgPath: navIconUrl("vods"),
-				href: VODS_PAGE,
-				type: "IMAGE",
-			},
-			{
-				text: vod.title,
-				href: vodVideoPage(vod.id),
-				type: "TEXT",
-			},
-		];
-	},
+	return [
+		{
+			imgPath: navIconUrl("vods"),
+			href: VODS_PAGE,
+			type: "IMAGE",
+		},
+		{
+			text: vod.title,
+			href: vodVideoPage(vod.id),
+			type: "TEXT",
+		},
+	];
 };
 
 export default function VodPage(props: RouteProps<"/vods/:id">) {

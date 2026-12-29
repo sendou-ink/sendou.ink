@@ -11,9 +11,9 @@ import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import { useLocationSearchParams } from "~/modules/search-params/hooks";
+import type { RouteBreadcrumb } from "~/utils/breadcrumb";
 import { weaponNameSlugToId, weaponSlug } from "~/utils/english-weapon-names";
 import { ogPageImage } from "~/utils/meta-tags";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import {
 	BUILDS_PAGE,
 	navIconUrl,
@@ -37,28 +37,25 @@ export const route = defineFileRoute("/builds/:slug/popular", {
 	},
 });
 
-export const handle: SendouRouteHandle = {
-	i18n: ["weapons", "builds"],
-	breadcrumb: ({ match }) => {
-		const weaponId = weaponNameSlugToId(match.params.slug);
+export const breadcrumb: RouteBreadcrumb = (params) => {
+	const weaponId = weaponNameSlugToId(params.slug);
 
-		return [
-			{
-				imgPath: navIconUrl("builds"),
-				href: BUILDS_PAGE,
-				type: "IMAGE",
-			},
-			...(weaponId === null
-				? []
-				: [
-						{
-							imgPath: outlinedMainWeaponImageUrl(weaponId),
-							href: weaponBuildPage(match.params.slug!),
-							type: "IMAGE" as const,
-						},
-					]),
-		];
-	},
+	return [
+		{
+			imgPath: navIconUrl("builds"),
+			href: BUILDS_PAGE,
+			type: "IMAGE",
+		},
+		...(weaponId === null
+			? []
+			: [
+					{
+						imgPath: outlinedMainWeaponImageUrl(weaponId),
+						href: weaponBuildPage(params.slug),
+						type: "IMAGE" as const,
+					},
+				]),
+	];
 };
 
 type PopularData = Awaited<

@@ -7,7 +7,6 @@ import { createLiveData, useLiveQueries } from "~/features/chat/chat-hooks";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasPermission } from "~/modules/permissions/hooks";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import { ADMIN_PAGE, HELPDESK_PAGE } from "~/utils/urls";
 import * as queries from "../api/helpdesk-queries";
 import { HelpdeskPostDetail } from "../components/HelpdeskPostDetail";
@@ -16,10 +15,6 @@ export const route = defineFileRoute("/helpdesk/:id", {
 	preload: ({ params }) => void queries.helpdeskPostDetails(params.id),
 	info: { chatRooms: (params) => queries.helpdeskPostChatRooms(params.id) },
 });
-
-export const handle: SendouRouteHandle = {
-	i18n: ["helpdesk"],
-};
 
 export default function HelpdeskPostPage(props: RouteProps<"/helpdesk/:id">) {
 	useMetaTags(() => ({ title: "Helpdesk request" }));

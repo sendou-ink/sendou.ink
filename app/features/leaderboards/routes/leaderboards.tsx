@@ -50,8 +50,8 @@ import {
 	useLocationSearchParams,
 	useSearchParamsTyped,
 } from "~/modules/search-params/hooks";
+import type { RouteBreadcrumb } from "~/utils/breadcrumb";
 import { ogPageImage } from "~/utils/meta-tags";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import {
 	LEADERBOARDS_PAGE,
 	navIconUrl,
@@ -80,14 +80,11 @@ export const route = defineFileRoute("/leaderboards", {
 	},
 });
 
-export const handle: SendouRouteHandle = {
-	i18n: ["vods"],
-	breadcrumb: () => ({
-		imgPath: navIconUrl("leaderboards"),
-		href: LEADERBOARDS_PAGE,
-		type: "IMAGE",
-	}),
-};
+export const breadcrumb: RouteBreadcrumb = () => ({
+	imgPath: navIconUrl("leaderboards"),
+	href: LEADERBOARDS_PAGE,
+	type: "IMAGE",
+});
 
 type UserLeaderboardEntry = NonNullable<
 	queries.LeaderboardData["userLeaderboard"]

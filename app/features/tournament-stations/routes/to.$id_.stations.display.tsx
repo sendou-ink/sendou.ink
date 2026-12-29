@@ -17,7 +17,6 @@ import { useAutoRerender } from "~/hooks/useAutoRerender";
 import { useHydrated } from "~/hooks/useHydrated";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { metaTitle } from "~/utils/meta-tags";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import { tournamentStationsDisplayPage } from "~/utils/urls";
 import * as tournamentStationsQueries from "../api/tournament-stations-queries";
 import {
@@ -41,10 +40,6 @@ export const route = defineFileRoute("/to/:id/stations/display", {
 
 /** A connection that went this long without a heartbeat is dead without having errored, so it's opened again. */
 const STREAM_SILENCE_LIMIT_MS = HEARTBEAT_INTERVAL_MS * 2.5;
-
-export const handle: SendouRouteHandle = {
-	i18n: ["tournament"],
-};
 
 export default function TournamentStationsDisplayPage(
 	props: RouteProps<"/to/:id/stations/display">,

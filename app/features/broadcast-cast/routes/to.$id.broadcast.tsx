@@ -7,18 +7,13 @@ import { useTournament } from "~/features/tournament/tournament-context";
 import { castAccountsFormSchema } from "~/features/tournament-admin/tournament-admin-staff-schemas";
 import { SendouForm } from "~/form/SendouForm";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import * as mutations from "../api/broadcast-cast-mutations";
 import * as queries from "../api/broadcast-cast-queries";
 
 export const route = defineFileRoute("/to/:id/broadcast", {
 	preload: ({ params }) => void queries.broadcastLanding(params.id),
+	info: { showScanner: true },
 });
-
-export const handle: SendouRouteHandle = {
-	i18n: ["broadcast"],
-	showScanner: true,
-};
 
 /** Shown only while the tournament has no cast channels, otherwise its query redirects to a channel's dashboard. */
 export default function TournamentBroadcastPage(

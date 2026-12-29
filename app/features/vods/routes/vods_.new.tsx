@@ -40,7 +40,6 @@ import { useHasRole } from "~/modules/permissions/hooks";
 import { useLocationSearchParams } from "~/modules/search-params/hooks";
 import { formatDuration } from "~/utils/duration";
 import { ogPageImage } from "~/utils/meta-tags";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import { navIconUrl, SCANNER_PAGE } from "~/utils/urls";
 import { Alert } from "../../../components/Alert";
 import * as mutations from "../api/vod-mutations";
@@ -58,10 +57,6 @@ export const route = defineFileRoute("/vods/new", {
 		void queries.vodToEdit(vod);
 	},
 });
-
-export const handle: SendouRouteHandle = {
-	i18n: ["vods", "calendar"],
-};
 
 export default function NewVodPage() {
 	const isVideoAdder = useHasRole("VIDEO_ADDER");

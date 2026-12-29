@@ -13,9 +13,9 @@ import { useVoiceFollow } from "~/features/voice/voice-hooks";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useLocationSearchParams } from "~/modules/search-params/hooks";
+import type { RouteBreadcrumb } from "~/utils/breadcrumb";
 import { databaseTimestampToDate } from "~/utils/dates";
 import { ogPageImage } from "~/utils/meta-tags";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import { lobbiesPage, navIconUrl } from "~/utils/urls";
 import type { LobbyData } from "../api/lobby-queries";
 import * as queries from "../api/lobby-queries";
@@ -49,14 +49,11 @@ export const route = defineFileRoute("/lobbies/:id", {
 // what `queries.lobbyView` answers for a link-only lobby opened without its link
 const LINK_ONLY_STATUS = 403;
 
-export const handle: SendouRouteHandle = {
-	i18n: ["lobbies", "q", "scrims", "user"],
-	breadcrumb: () => ({
-		imgPath: navIconUrl("lobbies"),
-		href: lobbiesPage(),
-		type: "IMAGE",
-	}),
-};
+export const breadcrumb: RouteBreadcrumb = () => ({
+	imgPath: navIconUrl("lobbies"),
+	href: lobbiesPage(),
+	type: "IMAGE",
+});
 
 export default function LobbyPage(props: RouteProps<"/lobbies/:id">) {
 	const searchParams = useLocationSearchParams(lobbySearchParams);

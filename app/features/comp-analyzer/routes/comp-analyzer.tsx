@@ -15,7 +15,7 @@ import { useHydrated } from "~/hooks/useHydrated";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
-import type { SendouRouteHandle } from "~/utils/route-handle";
+import type { RouteBreadcrumb } from "~/utils/breadcrumb";
 import { COMP_ANALYZER_URL, navIconUrl } from "~/utils/urls";
 import { ogPageImage } from "../../../utils/meta-tags";
 import { MAX_WEAPONS } from "../comp-analyzer-constants";
@@ -36,14 +36,11 @@ import { WeaponGrid } from "../components/WeaponGrid";
 import * as DamageCombos from "../core/DamageCombos";
 import styles from "./comp-analyzer.module.css";
 
-export const handle: SendouRouteHandle = {
-	i18n: ["weapons", "analyzer"],
-	breadcrumb: () => ({
-		imgPath: navIconUrl("comp-analyzer"),
-		href: COMP_ANALYZER_URL,
-		type: "IMAGE",
-	}),
-};
+export const breadcrumb: RouteBreadcrumb = () => ({
+	imgPath: navIconUrl("comp-analyzer"),
+	href: COMP_ANALYZER_URL,
+	type: "IMAGE",
+});
 
 export default function CompAnalyzerShell() {
 	useMetaTags(() => ({

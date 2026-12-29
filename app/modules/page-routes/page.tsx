@@ -1,7 +1,8 @@
 /**
  * The app's pages as Solid router definitions: `page()` makes one of a route file, carrying along what the layout
- * and the server need to know of the matched pages outside the router (`handle`, chat rooms, custom theme, the full
- * pattern), read through `useMatches()` of `matches.tsx`. A page declares it in the `info` of its `route` export.
+ * and the server need to know of the matched pages outside the router (chat rooms, custom theme, the full pattern),
+ * read through `useMatches()` of `matches.tsx`. A page declares it in the `info` of its `route` export, or if it needs
+ * the page's code in an export of its own (`breadcrumb`).
  */
 import type {
 	Location,
@@ -12,6 +13,8 @@ import type {
 import type { Component } from "solid-js";
 import type { CustomTheme } from "~/db/tables-json";
 import type { RouteChatRoom } from "~/features/chat/chat-types";
+import type { PagePreloadedGameNamespace } from "~/modules/i18n/config";
+import type { RouteBreadcrumb } from "~/utils/breadcrumb";
 import { RenderErrorBoundary } from "./matches";
 
 /** A page: given the router's route props, its `params` typed by its own pattern (`RouteProps<"/vods/:id">`). */
@@ -19,7 +22,7 @@ type PageComponent = Component<RouteSectionProps<unknown, any>>;
 
 export type RouteModule = {
 	default: PageComponent;
-	handle?: unknown;
+	breadcrumb?: RouteBreadcrumb;
 	/** Renders in place of the route when it or a page below it threw. */
 	ErrorBoundary?: Component<{ error: unknown }>;
 };
@@ -51,10 +54,13 @@ interface PageDeclaration {
 	customTheme?: (
 		params: Record<string, string>,
 	) => Promise<CustomTheme | null | undefined>;
+	/** The header offers the scanner's capture on this page even if this browser never captured before. */
+	showScanner?: boolean;
+	/** In-game names the page shows, preloaded with the document. Weapons and `game-misc` always are. */
+	preloadGameNames?: PagePreloadedGameNamespace[];
 }
 
-export interface PageRouteInfo
-	extends Pick<PageDeclaration, "bare" | "chatRooms" | "customTheme"> {
+export interface PageRouteInfo extends Omit<PageDeclaration, "standalone"> {
 	id: string;
 	/** The full path pattern of the route, parents included. */
 	pattern: string;
@@ -89,6 +95,8 @@ export function page(options: PageOptions): RouteDefinition {
 		bare: options.bare,
 		chatRooms: options.chatRooms,
 		customTheme: options.customTheme,
+		showScanner: options.showScanner,
+		preloadGameNames: options.preloadGameNames,
 	};
 
 	return {

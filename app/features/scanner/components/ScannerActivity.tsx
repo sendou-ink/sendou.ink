@@ -36,7 +36,7 @@ export function ScannerActivity() {
 	const capturedBefore = useCapturedBefore();
 	const matches = useMatches();
 	const isScannerRoute = () =>
-		matches().some((match) => match.handle?.showScanner);
+		matches().some((match) => match.info?.showScanner);
 
 	const status = () =>
 		overridden() === undefined

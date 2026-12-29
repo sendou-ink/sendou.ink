@@ -18,10 +18,10 @@ import { useAutoRerender } from "~/hooks/useAutoRerender";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import type { RouteBreadcrumb } from "~/utils/breadcrumb";
 import { databaseTimestampToDate } from "~/utils/dates";
 import { formatMinutesSeconds } from "~/utils/duration";
 import { ogPageImage } from "~/utils/meta-tags";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import { inGameNameWithoutDiscriminator } from "~/utils/strings";
 import { navIconUrl, SENDOUQ_READY_PAGE } from "~/utils/urls";
 import * as mutations from "../api/q-mutations";
@@ -42,14 +42,11 @@ const READY_CHECK_SECONDS = SENDOUQ.READY_CHECK_MINUTES * 60;
 const COUNTDOWN_RING_RADIUS = 54;
 const COUNTDOWN_RING_CIRCUMFERENCE = 2 * Math.PI * COUNTDOWN_RING_RADIUS;
 
-export const handle: SendouRouteHandle = {
-	i18n: ["q", "user"],
-	breadcrumb: () => ({
-		imgPath: navIconUrl("sendouq"),
-		href: SENDOUQ_READY_PAGE,
-		type: "IMAGE",
-	}),
-};
+export const breadcrumb: RouteBreadcrumb = () => ({
+	imgPath: navIconUrl("sendouq"),
+	href: SENDOUQ_READY_PAGE,
+	type: "IMAGE",
+});
 
 export default function QReadyPage() {
 	const { t } = useTranslation(["q"]);

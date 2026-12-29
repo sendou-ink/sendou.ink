@@ -11,7 +11,6 @@ import { userVodsSearchParams } from "~/features/vods/vods-search-params";
 import { useSearchParamPagination } from "~/hooks/useSearchParamPagination";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useLocationSearchParams } from "~/modules/search-params/hooks";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import * as queries from "../api/user-page-queries";
 import { SubPageHeader } from "../components/SubPageHeader";
 import { useUserPageLayoutData } from "../user-page-hooks";
@@ -24,10 +23,6 @@ export const route = defineFileRoute("/u/:identifier/vods", {
 		);
 	},
 });
-
-export const handle: SendouRouteHandle = {
-	i18n: ["vods"],
-};
 
 export default function UserVodsPage(props: RouteProps<"/u/:identifier/vods">) {
 	const searchParams = useLocationSearchParams(userVodsSearchParams);

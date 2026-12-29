@@ -1,6 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import {
+	analyzeModule,
+	getExportName,
+	HTTP_METHODS,
 	type ModuleRef,
 	type RouteManifestEntry,
 	stripRouteGroups,
@@ -8,6 +11,16 @@ import {
 import { describe, expect, test } from "vitest";
 import { patternBelow } from "~/utils/route-patterns";
 import { FeatureFileRouter } from "./vite-file-routes";
+
+/** What the app reads of a route file. */
+const ROUTE_EXPORTS = new Set<string>([
+	...HTTP_METHODS,
+	"default",
+	"route",
+	"breadcrumb",
+	"ErrorBoundary",
+	"middleware",
+]);
 
 const ROUTE_FILES = fs
 	.globSync("app/features/*/routes/*.{ts,tsx}")
@@ -63,6 +76,19 @@ describe("FeatureFileRouter", () => {
 					route.$handlers ||
 					route.$middleware ||
 					route.$component?.pick.includes("middleware"),
+			),
+		).toEqual([]);
+	});
+
+	test("no route file has an export the app doesn't read, shared components aside", () => {
+		const isComponent = (name: string) => /^[A-Z].*[a-z]/.test(name);
+
+		expect(
+			ROUTE_FILES.flatMap((file) =>
+				analyzeModule(file)
+					.map(getExportName)
+					.filter((name) => !ROUTE_EXPORTS.has(name) && !isComponent(name))
+					.map((name) => `${file}: ${name}`),
 			),
 		).toEqual([]);
 	});

@@ -16,7 +16,6 @@ import {
 import { useRomanizedName } from "~/hooks/useRomanizedName";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { countryCodeToTranslatedName } from "~/utils/i18n";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import * as queries from "../api/user-page-queries";
 import { MutualFriends } from "../components/MutualFriends";
 import { UserPageIconNav } from "../components/UserPageIconNav";
@@ -28,22 +27,8 @@ export const route = defineFileRoute("/u/:identifier", {
 	preload: ({ params }) => {
 		void queries.userWidgets(params.identifier);
 	},
+	info: { preloadGameNames: ["gear"] },
 });
-
-export const handle: SendouRouteHandle = {
-	i18n: [
-		"badges",
-		"team",
-		"org",
-		"vods",
-		"lfg",
-		"builds",
-		"weapons",
-		"gear",
-		"analyzer",
-		"trophies",
-	],
-};
 
 export default function UserInfoPage(props: RouteProps<"/u/:identifier">) {
 	const { t, i18n } = useTranslation(["user"]);

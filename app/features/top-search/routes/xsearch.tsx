@@ -22,8 +22,8 @@ import {
 	useLocationSearchParams,
 	useSearchParamsTyped,
 } from "~/modules/search-params/hooks";
+import type { RouteBreadcrumb } from "~/utils/breadcrumb";
 import { ogPageImage } from "~/utils/meta-tags";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import { navIconUrl } from "~/utils/urls";
 import * as queries from "../api/top-search-queries";
 import { DivisionImage } from "../components/DivisionImage";
@@ -42,13 +42,11 @@ export const route = defineFileRoute("/xsearch", {
 
 const DIVISIONS = ["WEST", "JPN"] as const;
 
-export const handle: SendouRouteHandle = {
-	breadcrumb: () => ({
-		imgPath: navIconUrl("xsearch"),
-		href: topSearchPage(),
-		type: "IMAGE",
-	}),
-};
+export const breadcrumb: RouteBreadcrumb = () => ({
+	imgPath: navIconUrl("xsearch"),
+	href: topSearchPage(),
+	type: "IMAGE",
+});
 
 export default function XSearchPage() {
 	const searchParams = useLocationSearchParams(topSearchSearchParams);

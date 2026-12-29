@@ -16,7 +16,6 @@ import {
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { ogPageImage } from "~/utils/meta-tags";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import { Main } from "../../../components/Main";
 import * as mutations from "../api/scrim-post-mutations";
 import type { ScrimPostFormData } from "../api/scrim-post-queries";
@@ -32,10 +31,6 @@ export const route = defineFileRoute("/scrims/new", {
 		void queries.scrimPostForm();
 	},
 });
-
-export const handle: SendouRouteHandle = {
-	i18n: ["scrims", "schedule"],
-};
 
 type FormFields = v.InferOutput<typeof scrimsNewFormSchema>;
 

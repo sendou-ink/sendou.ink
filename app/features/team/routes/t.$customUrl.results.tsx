@@ -10,10 +10,6 @@ export const route = defineFileRoute("/t/:customUrl/results", {
 	preload: ({ params }) => void queries.teamResults(params.customUrl),
 });
 
-export const handle = {
-	i18n: ["user"],
-};
-
 export default function TeamResultsPage(
 	props: RouteProps<"/t/:customUrl/results">,
 ) {

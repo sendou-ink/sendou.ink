@@ -19,8 +19,8 @@ import { useMetaTags } from "~/hooks/useMetaTags";
 import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasPermission } from "~/modules/permissions/hooks";
+import type { RouteBreadcrumb } from "~/utils/breadcrumb";
 import { ogPageImage } from "~/utils/meta-tags";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import {
 	CALENDAR_PAGE,
 	calendarEventPage,
@@ -40,31 +40,26 @@ export const route = defineFileRoute("/calendar/:id", {
 	},
 });
 
-export const handle: SendouRouteHandle = {
-	i18n: ["badges", "calendar", "game-misc"],
-	breadcrumb: async ({ match }) => {
-		const calendarCrumb = {
-			imgPath: navIconUrl("calendar"),
-			href: CALENDAR_PAGE,
-			type: "IMAGE" as const,
-		};
+export const breadcrumb: RouteBreadcrumb = async (params) => {
+	const calendarCrumb = {
+		imgPath: navIconUrl("calendar"),
+		href: CALENDAR_PAGE,
+		type: "IMAGE" as const,
+	};
 
-		// the page shows the query's error (a missing event), the breadcrumbs just leave the name out
-		const data = await queries
-			.calendarEvent(match.params.id as string)
-			.catch(() => null);
-		// a tournament's event redirects
-		if (!data) return [calendarCrumb];
+	// the page shows the query's error (a missing event), the breadcrumbs just leave the name out
+	const data = await queries.calendarEvent(params.id).catch(() => null);
+	// a tournament's event redirects
+	if (!data) return [calendarCrumb];
 
-		return [
-			calendarCrumb,
-			{
-				text: data.event.name,
-				href: calendarEventPage(data.event.eventId),
-				type: "TEXT",
-			},
-		];
-	},
+	return [
+		calendarCrumb,
+		{
+			text: data.event.name,
+			href: calendarEventPage(data.event.eventId),
+			type: "TEXT",
+		},
+	];
 };
 
 export default function CalendarEventPage(props: RouteProps<"/calendar/:id">) {

@@ -6,6 +6,7 @@ export function Main(props: {
 	class?: string;
 	halfWidth?: boolean;
 	bigger?: boolean;
+	/** Fills the whole content area (content stays centered at normal width) so a descendant like the bracket can grow wider than the page. */
 	breakoutContainer?: boolean;
 	style?: JSX.CSSProperties;
 	testId?: string;

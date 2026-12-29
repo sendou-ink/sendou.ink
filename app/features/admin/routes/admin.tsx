@@ -45,7 +45,6 @@ import {
 	useLocationSearchParams,
 	useSearchParam,
 } from "~/modules/search-params/hooks";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import { normalizeFriendCode } from "~/utils/schema";
 import type { NoArgsQueryData } from "~/utils/types";
 import { impersonateUrl, STOP_IMPERSONATING_URL } from "~/utils/urls";
@@ -86,10 +85,6 @@ export const route = defineFileRoute("/admin", {
 		},
 	},
 });
-
-export const handle: SendouRouteHandle = {
-	i18n: ["helpdesk"],
-};
 
 type AdminPageData = NoArgsQueryData<typeof queries.adminPage>;
 

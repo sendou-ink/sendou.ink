@@ -43,7 +43,6 @@ import {
 	useLocationSearchParams,
 	useSearchParamsTyped,
 } from "~/modules/search-params/hooks";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import {
 	avatarUrl,
 	sendouQMatchPage,
@@ -67,10 +66,6 @@ export const route = defineFileRoute("/u/:identifier/seasons", {
 		);
 	},
 });
-
-export const handle: SendouRouteHandle = {
-	i18n: ["user", "calendar"],
-};
 
 export default function UserSeasonsPage(
 	props: RouteProps<"/u/:identifier/seasons"> & { children?: JSX.Element },

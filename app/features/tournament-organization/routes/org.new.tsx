@@ -5,13 +5,8 @@ import { SendouForm } from "~/form/SendouForm";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import * as mutations from "../api/organization-mutations";
 import { newOrganizationSchema } from "../tournament-organization-schemas";
-
-export const handle: SendouRouteHandle = {
-	i18n: ["org"],
-};
 
 export default function NewOrganizationPage() {
 	const isTournamentAdder = useHasRole("TOURNAMENT_ADDER");

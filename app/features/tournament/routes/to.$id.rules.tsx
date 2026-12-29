@@ -7,17 +7,12 @@ import { MapPoolStages } from "~/components/MapPoolStages";
 import { MapPool } from "~/features/map-list-generator/core/map-pool";
 import { useTournament } from "~/features/tournament/tournament-context";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import * as queries from "../api/tournament-queries";
 import { MarkdownSection } from "../components/MarkdownSection";
 
 export const route = defineFileRoute("/to/:id/rules", {
 	preload: ({ params }) => void queries.tournamentRules(params.id),
 });
-
-export const handle: SendouRouteHandle = {
-	i18n: ["tournament", "calendar", "game-misc"],
-};
 
 export default function TournamentRulesPage(
 	props: RouteProps<"/to/:id/rules">,

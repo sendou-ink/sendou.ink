@@ -5,17 +5,12 @@ import { PageHeader } from "~/components/PageHeader";
 import { createLiveData, useLiveQueries } from "~/features/chat/chat-hooks";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import * as queries from "../api/helpdesk-queries";
 import { HelpdeskPostList } from "../components/HelpdeskPostList";
 
 export const route = defineFileRoute("/helpdesk", {
 	preload: () => void queries.helpdeskPosts(),
 });
-
-export const handle: SendouRouteHandle = {
-	i18n: ["helpdesk"],
-};
 
 export default function HelpdeskPage() {
 	useMetaTags(() => ({ title: "Helpdesk" }));

@@ -7,7 +7,6 @@ import { Main } from "~/components/Main";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import type { OrganizationStatsData } from "../api/organization-queries";
 import * as queries from "../api/organization-queries";
 import {
@@ -19,10 +18,6 @@ import styles from "./org.$slug_.stats.module.css";
 export const route = defineFileRoute("/org/:slug/stats", {
 	preload: ({ params }) => void queries.organizationStats(params.slug),
 });
-
-export const handle: SendouRouteHandle = {
-	i18n: ["org"],
-};
 
 export default function OrganizationStatsPage(
 	props: RouteProps<"/org/:slug/stats">,

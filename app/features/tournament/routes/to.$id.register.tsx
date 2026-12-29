@@ -68,7 +68,6 @@ import { useAutoRerender } from "~/hooks/useAutoRerender";
 import { useHydrated } from "~/hooks/useHydrated";
 import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import { SENDOU_INK_BASE_URL, userEditProfilePage } from "~/utils/urls";
 import * as mutations from "../api/tournament-mutations";
 import type { TournamentRegistrationData } from "../api/tournament-queries";
@@ -118,10 +117,6 @@ interface RegistrationContextValue {
 const RegistrationContext = createContext<RegistrationContextValue>();
 
 const useRegistration = () => useContext(RegistrationContext)!;
-
-export const handle: SendouRouteHandle = {
-	i18n: ["schedule"],
-};
 
 export default function TournamentRegisterPage(
 	props: RouteProps<"/to/:id/register">,

@@ -21,7 +21,6 @@ import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParam } from "~/modules/search-params/hooks";
 import { ogPageImage } from "~/utils/meta-tags";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import { CALENDAR_PAGE, EVENTS_PAGE } from "~/utils/urls";
 import * as mutations from "../api/events-mutations";
 import * as queries from "../api/events-queries";
@@ -40,10 +39,6 @@ export const route = defineFileRoute("/events", {
 		void scheduleQueries.mySchedule();
 	},
 });
-
-export const handle: SendouRouteHandle = {
-	i18n: ["calendar", "schedule"],
-};
 
 export default function EventsPage() {
 	const { t } = useTranslation(["calendar"]);

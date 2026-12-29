@@ -13,8 +13,8 @@ import {
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import type { RouteBreadcrumb } from "~/utils/breadcrumb";
 import { ogPageImage } from "~/utils/meta-tags";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import { navIconUrl, userPage } from "~/utils/urls";
 import * as mutations from "../api/top-search-mutations";
 import * as queries from "../api/top-search-queries";
@@ -25,27 +25,23 @@ export const route = defineFileRoute("/xsearch/player/:id", {
 	preload: ({ params }) => void queries.topSearchPlayer(params.id),
 });
 
-export const handle: SendouRouteHandle = {
-	breadcrumb: async ({ match }) => {
-		// the page shows the query's error (a missing player), the breadcrumbs just leave it out
-		const player = await queries
-			.topSearchPlayer(match.params.id as string)
-			.catch(() => null);
-		if (!player) return [];
+export const breadcrumb: RouteBreadcrumb = async (params) => {
+	// the page shows the query's error (a missing player), the breadcrumbs just leave it out
+	const player = await queries.topSearchPlayer(params.id).catch(() => null);
+	if (!player) return [];
 
-		return [
-			{
-				imgPath: navIconUrl("xsearch"),
-				href: topSearchPage(),
-				type: "IMAGE",
-			},
-			{
-				text: player.names.primary,
-				type: "TEXT",
-				href: topSearchPlayerPage(player.placements[0].playerId),
-			},
-		];
-	},
+	return [
+		{
+			imgPath: navIconUrl("xsearch"),
+			href: topSearchPage(),
+			type: "IMAGE",
+		},
+		{
+			text: player.names.primary,
+			type: "TEXT",
+			href: topSearchPlayerPage(player.placements[0].playerId),
+		},
+	];
 };
 
 export default function XSearchPlayerPage(

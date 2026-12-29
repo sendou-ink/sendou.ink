@@ -26,7 +26,6 @@ import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
 import { arrayMove } from "~/utils/arrays";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import { SUPPORT_PAGE } from "~/utils/urls";
 import * as mutations from "../api/user-page-mutations";
 import * as queries from "../api/user-page-queries";
@@ -40,11 +39,8 @@ export const route = defineFileRoute("/u/:identifier/edit-widgets", {
 	preload: () => {
 		void queries.widgetsForm();
 	},
+	info: { preloadGameNames: ["game-badges"] },
 });
-
-export const handle: SendouRouteHandle = {
-	i18n: ["game-badges"],
-};
 
 type MaxWidgets = ReturnType<typeof maxWidgetsPerSlot>;
 type StoredWidget = Tables["UserWidget"]["widget"];

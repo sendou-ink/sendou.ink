@@ -6,8 +6,8 @@ import { useEventsTopic } from "~/features/events/events-hooks";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import type { RouteBreadcrumb } from "~/utils/breadcrumb";
 import { ogPageImage } from "~/utils/meta-tags";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import { navIconUrl, SENDOUQ_PREPARING_PAGE } from "~/utils/urls";
 import * as mutations from "../api/q-mutations";
 import * as queries from "../api/q-queries";
@@ -23,14 +23,11 @@ export const route = defineFileRoute("/q/preparing", {
 	},
 });
 
-export const handle: SendouRouteHandle = {
-	i18n: ["q", "user"],
-	breadcrumb: () => ({
-		imgPath: navIconUrl("sendouq"),
-		href: SENDOUQ_PREPARING_PAGE,
-		type: "IMAGE",
-	}),
-};
+export const breadcrumb: RouteBreadcrumb = () => ({
+	imgPath: navIconUrl("sendouq"),
+	href: SENDOUQ_PREPARING_PAGE,
+	type: "IMAGE",
+});
 
 export default function QPreparingPage() {
 	const { t } = useTranslation(["q"]);

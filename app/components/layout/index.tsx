@@ -40,8 +40,8 @@ import { useVisualViewport } from "~/hooks/useVisualViewport";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useMatches } from "~/modules/page-routes/matches";
 import { useSearchParam } from "~/modules/search-params/hooks";
+import type { Breadcrumb } from "~/utils/breadcrumb";
 import { generateIdenticon } from "~/utils/identicon";
-import type { Breadcrumb, SendouRouteHandle } from "~/utils/route-handle";
 import {
 	EVENTS_PAGE,
 	FRIENDS_PAGE,
@@ -91,19 +91,13 @@ const AuthErrorDialog = lazy(() => import("./AuthErrorDialog"), {
 export const NPROGRESS_ANCHOR_ID = "nprogress-anchor";
 
 function useBreadcrumbData() {
-	const { t } = useTranslation();
 	const matches = useMatches();
 
 	// async only while a route's breadcrumb reads a query, deferred as that may be one kept live
 	const breadcrumbs = createDeferred(() => {
-		const resolved = [...matches()].reverse().map((match) => {
-			const handle = match.handle as SendouRouteHandle | undefined;
-
-			return handle?.breadcrumb?.({
-				match: match as never,
-				t: t as never,
-			});
-		});
+		const resolved = [...matches()]
+			.reverse()
+			.map((match) => match.breadcrumb?.(match.params));
 
 		return resolved.some((result) => result instanceof Promise)
 			? Promise.all(resolved).then(flattenBreadcrumbs)

@@ -5,7 +5,7 @@ import { Main } from "~/components/Main";
 import { SendouForm } from "~/form";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import type { SendouRouteHandle } from "~/utils/route-handle";
+import type { RouteBreadcrumb } from "~/utils/breadcrumb";
 import { NEW_TEAM_PAGE, navIconUrl } from "~/utils/urls";
 import * as mutations from "../api/team-mutations";
 import * as queries from "../api/team-queries";
@@ -15,14 +15,11 @@ export const route = defineFileRoute("/t/new", {
 	preload: () => void queries.newTeam(),
 });
 
-export const handle: SendouRouteHandle = {
-	i18n: ["team", "forms"],
-	breadcrumb: () => ({
-		imgPath: navIconUrl("t"),
-		href: NEW_TEAM_PAGE,
-		type: "IMAGE",
-	}),
-};
+export const breadcrumb: RouteBreadcrumb = () => ({
+	imgPath: navIconUrl("t"),
+	href: NEW_TEAM_PAGE,
+	type: "IMAGE",
+});
 
 export default function NewTeamPage() {
 	const { t } = useTranslation(["team"]);

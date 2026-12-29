@@ -42,7 +42,7 @@ import { useDebounce } from "~/hooks/useDebounce";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useKeyedMutation } from "~/hooks/useMutation";
 import { Trans, useTranslation } from "~/modules/i18n/useTranslation";
-import type { SendouRouteHandle } from "~/utils/route-handle";
+import type { RouteBreadcrumb } from "~/utils/breadcrumb";
 import {
 	navIconUrl,
 	PICOCAD2_WEB_VIEWER_URL,
@@ -94,14 +94,11 @@ type EditableTrophy = queries.ManageableTrophies["editableTrophies"][number];
 
 type TranslateFn = (key: string, options?: Record<string, unknown>) => string;
 
-export const handle: SendouRouteHandle = {
-	i18n: "trophies",
-	breadcrumb: () => ({
-		imgPath: navIconUrl("trophies"),
-		href: TROPHIES_PAGE,
-		type: "IMAGE",
-	}),
-};
+export const breadcrumb: RouteBreadcrumb = () => ({
+	imgPath: navIconUrl("trophies"),
+	href: TROPHIES_PAGE,
+	type: "IMAGE",
+});
 
 export default function NewTrophyPage() {
 	const { t } = useTranslation(["trophies"]);

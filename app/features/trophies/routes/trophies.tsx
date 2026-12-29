@@ -9,7 +9,7 @@ import { CalendarClock, Search } from "~/components/icons/lucide";
 import { Main } from "~/components/Main";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import type { SendouRouteHandle } from "~/utils/route-handle";
+import type { RouteBreadcrumb } from "~/utils/breadcrumb";
 import {
 	BADGES_PAGE,
 	navIconUrl,
@@ -38,14 +38,11 @@ export const route = defineFileRoute("/trophies", {
 	info: { standalone: true },
 });
 
-export const handle: SendouRouteHandle = {
-	i18n: "trophies",
-	breadcrumb: () => ({
-		imgPath: navIconUrl("trophies"),
-		href: TROPHIES_PAGE,
-		type: "IMAGE",
-	}),
-};
+export const breadcrumb: RouteBreadcrumb = () => ({
+	imgPath: navIconUrl("trophies"),
+	href: TROPHIES_PAGE,
+	type: "IMAGE",
+});
 
 export default function TrophiesPage(props: { children?: JSX.Element }) {
 	const { t } = useTranslation(["trophies", "common"]);

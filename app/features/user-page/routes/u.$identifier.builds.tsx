@@ -42,7 +42,6 @@ import {
 	useLocationSearchParams,
 	useSearchParamsTyped,
 } from "~/modules/search-params/hooks";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import { weaponCategoryUrl } from "~/utils/urls";
 import * as mutations from "../api/user-build-mutations";
 import * as queries from "../api/user-build-queries";
@@ -61,6 +60,7 @@ export const route = defineFileRoute("/u/:identifier/builds", {
 			userBuildsListSearchParams.parse(new URLSearchParams(location.search)),
 		);
 	},
+	info: { preloadGameNames: ["gear"] },
 });
 
 const WEAPON_FILTER_COLLAPSED_COUNT = 8;
@@ -69,10 +69,6 @@ const BuildSortingDialog = lazy(
 	() => import("../components/BuildSortingDialog"),
 	{ export: "BuildSortingDialog" },
 );
-
-export const handle: SendouRouteHandle = {
-	i18n: ["weapons", "builds", "gear", "analyzer"],
-};
 
 type UserBuilds = Awaited<ReturnType<typeof queries.userBuilds>>;
 

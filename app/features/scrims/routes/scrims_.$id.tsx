@@ -5,8 +5,8 @@ import { MatchPage } from "~/components/match-page/MatchPage";
 import { createLiveData, useLiveQueries } from "~/features/chat/chat-hooks";
 import { UserCardsContext } from "~/features/user-card/components/UserCard";
 import { useMetaTags } from "~/hooks/useMetaTags";
+import type { RouteBreadcrumb } from "~/utils/breadcrumb";
 import { ogPageImage } from "~/utils/meta-tags";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import { navIconUrl, scrimsPage } from "../../../utils/urls";
 import * as queries from "../api/scrim-match-queries";
 import { ScrimMatchBanner } from "../components/ScrimMatchBanner";
@@ -22,14 +22,11 @@ export const route = defineFileRoute("/scrims/:id", {
 	info: { chatRooms: (params) => queries.scrimChatRooms(params.id) },
 });
 
-export const handle: SendouRouteHandle = {
-	i18n: ["scrims", "q", "user"],
-	breadcrumb: () => ({
-		imgPath: navIconUrl("scrims"),
-		href: scrimsPage(),
-		type: "IMAGE",
-	}),
-};
+export const breadcrumb: RouteBreadcrumb = () => ({
+	imgPath: navIconUrl("scrims"),
+	href: scrimsPage(),
+	type: "IMAGE",
+});
 
 export default function ScrimPage(props: RouteProps<"/scrims/:id">) {
 	const scrim = createLiveData(queries.scrimMatch, () => [props.params.id]);

@@ -15,17 +15,12 @@ import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { databaseTimestampToDate } from "~/utils/dates";
 import { ogPageImage } from "~/utils/meta-tags";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import { sendouQMatchPage } from "~/utils/urls";
 import styles from "./q_.streams.module.css";
 
 export const route = defineFileRoute("/q/streams", {
 	preload: () => void queries.sqStreams(),
 });
-
-export const handle: SendouRouteHandle = {
-	i18n: ["q"],
-};
 
 export default function SendouQStreamsPage() {
 	const { t } = useTranslation(["q"]);

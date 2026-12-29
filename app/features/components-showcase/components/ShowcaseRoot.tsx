@@ -61,7 +61,7 @@ export function ShowcaseRoot(props: {
 						{
 							id: "root",
 							params: {},
-							handle: undefined,
+							breadcrumb: undefined,
 							info: undefined,
 						},
 					]}

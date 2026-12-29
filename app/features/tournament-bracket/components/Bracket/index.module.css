@@ -12,8 +12,8 @@
 
 /* Holds the scroller and its controls floating over its bottom right corner (see `BracketCanvasControls`). While
    they show, the scroller gets room past the bracket's end as big as they are, so a match under them can always be
-   scrolled out from under. In a breakout wrapper (see `mainBreakout`) as wide as needed between the normal page
-   width and the content area, centered. */
+   scrolled out from under. In a breakout wrapper (see `breakoutContainer` of `<Main>`) as wide as needed
+   between the normal page width and the content area, centered. */
 .canvas {
 	position: relative;
 

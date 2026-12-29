@@ -52,8 +52,8 @@ import {
 	useSearchParam,
 	useSearchParamsTyped,
 } from "~/modules/search-params/hooks";
+import type { RouteBreadcrumb } from "~/utils/breadcrumb";
 import { ogPageImage } from "~/utils/meta-tags";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import {
 	mainWeaponImageUrl,
 	mainWeaponVariantImageUrl,
@@ -79,14 +79,11 @@ export const route = defineFileRoute("/object-damage-calculator", {
 	},
 });
 
-export const handle: SendouRouteHandle = {
-	i18n: ["weapons", "analyzer", "builds", "game-misc"],
-	breadcrumb: () => ({
-		imgPath: navIconUrl("object-damage-calculator"),
-		href: OBJECT_DAMAGE_CALCULATOR_URL,
-		type: "IMAGE",
-	}),
-};
+export const breadcrumb: RouteBreadcrumb = () => ({
+	imgPath: navIconUrl("object-damage-calculator"),
+	href: OBJECT_DAMAGE_CALCULATOR_URL,
+	type: "IMAGE",
+});
 
 export default function ObjectDamageCalculatorShell() {
 	const [weapon] = useSearchParam(calculatorSearchParams, "weapon");

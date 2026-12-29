@@ -7,8 +7,8 @@ import { PageHeader } from "~/components/PageHeader";
 import { useHydrated } from "~/hooks/useHydrated";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import type { RouteBreadcrumb } from "~/utils/breadcrumb";
 import { ogPageImage } from "~/utils/meta-tags";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import { CALENDAR_PAGE, LAN_MAP_PAGE, navIconUrl } from "~/utils/urls";
 import * as queries from "../api/calendar-queries";
 import styles from "./calendar_.lan-map.module.css";
@@ -19,21 +19,18 @@ export const route = defineFileRoute("/calendar/lan-map", {
 	},
 });
 
-export const handle: SendouRouteHandle = {
-	i18n: ["calendar"],
-	breadcrumb: () => [
-		{
-			imgPath: navIconUrl("calendar"),
-			href: CALENDAR_PAGE,
-			type: "IMAGE",
-		},
-		{
-			text: "LAN map",
-			href: LAN_MAP_PAGE,
-			type: "TEXT",
-		},
-	],
-};
+export const breadcrumb: RouteBreadcrumb = () => [
+	{
+		imgPath: navIconUrl("calendar"),
+		href: CALENDAR_PAGE,
+		type: "IMAGE",
+	},
+	{
+		text: "LAN map",
+		href: LAN_MAP_PAGE,
+		type: "TEXT",
+	},
+];
 
 const LanMap = lazy(() => import("../components/LanMap"), {
 	export: "LanMap",

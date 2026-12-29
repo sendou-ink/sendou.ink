@@ -8,7 +8,6 @@ import { SendouForm } from "~/form/SendouForm";
 import { useCountryOptions } from "~/hooks/useCountryOptions";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import * as mutations from "../api/user-page-mutations";
 import * as queries from "../api/user-page-queries";
 import { DiscordSyncCard } from "../components/DiscordSyncCard";
@@ -21,10 +20,6 @@ export const route = defineFileRoute("/u/:identifier/edit", {
 		void queries.userProfileForm(params.identifier);
 	},
 });
-
-export const handle: SendouRouteHandle = {
-	i18n: ["common", "user"],
-};
 
 export default function UserEditPage(props: RouteProps<"/u/:identifier/edit">) {
 	const { t } = useTranslation(["common", "user"]);

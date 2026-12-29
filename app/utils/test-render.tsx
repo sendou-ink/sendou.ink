@@ -64,7 +64,7 @@ export function renderRoutes(
 	options: Pick<RenderOptions, "path" | "history" | "user"> = {},
 ) {
 	return mount(routes, options, (props) => (
-		<RouteMatchesProvider rootHandle={{}}>
+		<RouteMatchesProvider>
 			<Loading>{props.children}</Loading>
 		</RouteMatchesProvider>
 	));
@@ -167,5 +167,5 @@ async function mount(
 }
 
 function staticMatch(id: string): Match {
-	return { id, params: {}, handle: undefined, info: undefined };
+	return { id, params: {}, breadcrumb: undefined, info: undefined };
 }

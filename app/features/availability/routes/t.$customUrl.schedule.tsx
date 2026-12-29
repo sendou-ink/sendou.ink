@@ -38,7 +38,6 @@ import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasPermission } from "~/modules/permissions/hooks";
 import { useSearchParamsTyped } from "~/modules/search-params/hooks";
 import { databaseTimestampToDate } from "~/utils/dates";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import { EVENTS_PAGE } from "~/utils/urls";
 import * as mutations from "../api/schedule-mutations";
 import type { TeamScheduleData } from "../api/schedule-queries";
@@ -60,10 +59,6 @@ import styles from "./t.$customUrl.schedule.module.css";
 export const route = defineFileRoute("/t/:customUrl/schedule", {
 	preload: ({ params }) => void queries.teamSchedule(params.customUrl),
 });
-
-export const handle: SendouRouteHandle = {
-	i18n: ["schedule"],
-};
 
 type WeekData = NonNullable<TeamScheduleData["weeks"]>[number];
 type TeamEventData = WeekData["teamEvents"][number];

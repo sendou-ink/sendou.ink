@@ -10,7 +10,7 @@ import { Main } from "~/components/Main";
 import { useUser } from "~/features/auth/core/user";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import type { SendouRouteHandle } from "~/utils/route-handle";
+import type { RouteBreadcrumb } from "~/utils/breadcrumb";
 import {
 	BADGES_DOC_LINK,
 	BADGES_PAGE,
@@ -26,14 +26,11 @@ export const route = defineFileRoute("/badges", {
 	info: { standalone: true },
 });
 
-export const handle: SendouRouteHandle = {
-	i18n: "badges",
-	breadcrumb: () => ({
-		imgPath: navIconUrl("badges"),
-		href: BADGES_PAGE,
-		type: "IMAGE",
-	}),
-};
+export const breadcrumb: RouteBreadcrumb = () => ({
+	imgPath: navIconUrl("badges"),
+	href: BADGES_PAGE,
+	type: "IMAGE",
+});
 
 export default function BadgesPageLayout(props: { children?: JSX.Element }) {
 	const { t } = useTranslation(["badges", "common"]);

@@ -32,9 +32,9 @@ import {
 	useLocationSearchParams,
 	useSearchParamsTyped,
 } from "~/modules/search-params/hooks";
+import type { RouteBreadcrumb } from "~/utils/breadcrumb";
 import { localDateToDayMonthYear } from "~/utils/dates";
 import { ogPageImage } from "~/utils/meta-tags";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import type { DayMonthYear } from "~/utils/schema";
 import { CALENDAR_PAGE, LAN_MAP_PAGE, navIconUrl } from "~/utils/urls";
 import { whenAttached } from "~/utils/when-attached";
@@ -53,14 +53,11 @@ export const route = defineFileRoute("/calendar", {
 	},
 });
 
-export const handle: SendouRouteHandle = {
-	i18n: ["calendar", "front"],
-	breadcrumb: () => ({
-		imgPath: navIconUrl("calendar"),
-		href: CALENDAR_PAGE,
-		type: "IMAGE",
-	}),
-};
+export const breadcrumb: RouteBreadcrumb = () => ({
+	imgPath: navIconUrl("calendar"),
+	href: CALENDAR_PAGE,
+	type: "IMAGE",
+});
 
 export default function CalendarPage() {
 	const { t } = useTranslation(["calendar", "common"]);

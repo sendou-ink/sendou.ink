@@ -35,7 +35,6 @@ import { createSeededSignal } from "~/hooks/seeded-signal";
 import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParamsTyped } from "~/modules/search-params/hooks";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import { BROADCAST_OVERLAYS_DOC_LINK } from "~/utils/urls";
 import * as mutations from "../api/broadcast-cast-mutations";
 import * as queries from "../api/broadcast-cast-queries";
@@ -73,10 +72,6 @@ export const route = defineFileRoute("/to/:id/broadcast/:channel/design", {
 	preload: ({ params }) =>
 		void queries.broadcastDesign(params.id, params.channel),
 });
-
-export const handle: SendouRouteHandle = {
-	i18n: ["broadcast", "contributions"],
-};
 
 type Stylesheet = (typeof BROADCAST_THEME_STYLESHEETS)[number];
 

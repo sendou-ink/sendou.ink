@@ -21,7 +21,6 @@ import { useKeyedMutation, useMutation } from "~/hooks/useMutation";
 import { markFriendRequestsSeen } from "~/hooks/useUnseenFriendRequests";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParam } from "~/modules/search-params/hooks";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import { FRIENDS_PAGE } from "~/utils/urls";
 import * as mutations from "../api/friends-mutations";
 import type { FriendsPageData } from "../api/friends-queries";
@@ -42,10 +41,6 @@ export const route = defineFileRoute("/friends", {
 });
 
 const FriendsPageContext = createContext<Accessor<FriendsPageData>>();
-
-export const handle: SendouRouteHandle = {
-	i18n: ["friends", "schedule"],
-};
 
 export default function FriendsPage() {
 	const data = createMemo(() => queries.friendsPage());

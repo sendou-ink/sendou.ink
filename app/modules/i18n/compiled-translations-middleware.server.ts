@@ -15,6 +15,7 @@ import {
 	DEFAULT_LANGUAGE,
 	GAME_NAMESPACES,
 	type GameLanguageCode,
+	type GameNamespace,
 	isGameNamespace,
 	languageChain,
 } from "./config";
@@ -65,7 +66,7 @@ export const compiledTranslationsMiddleware: StartMiddleware = async (
 			? modulePreloads(
 					language,
 					gameLanguage,
-					event.locals.i18nNamespaces ?? [],
+					event.locals.preloadedGameNamespaces ?? [],
 				)
 			: devTranslationsScript(language, gameLanguage);
 		// at the end of the head, where the server render adds the client entry: hydration walks the nodes before it
@@ -205,7 +206,7 @@ function pointAtLanguageCopies(html: string, language: string) {
 function modulePreloads(
 	language: string,
 	gameLanguage: GameLanguageCode,
-	namespaces: string[],
+	gameNamespaces: GameNamespace[],
 ) {
 	const gameModuleUrls =
 		buildInfo.gameModuleUrls[gameLanguage] ??
@@ -213,9 +214,7 @@ function modulePreloads(
 	const dateFnsLocale = DATE_FNS_LOCALES[language];
 
 	return [
-		...namespaces
-			.filter(isGameNamespace)
-			.map((namespace) => gameModuleUrls[namespace]),
+		...gameNamespaces.map((namespace) => gameModuleUrls[namespace]),
 		dateFnsLocale ? buildInfo.dateFnsLocaleUrls[dateFnsLocale] : undefined,
 	]
 		.filter((url) => url !== undefined)

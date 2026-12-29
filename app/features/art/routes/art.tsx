@@ -20,8 +20,8 @@ import {
 	useLocationSearchParams,
 	useSearchParamsTyped,
 } from "~/modules/search-params/hooks";
+import type { RouteBreadcrumb } from "~/utils/breadcrumb";
 import { logger } from "~/utils/logger";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import { navIconUrl } from "~/utils/urls";
 import { ogPageImage } from "../../../utils/meta-tags";
 import * as queries from "../api/art-queries";
@@ -36,14 +36,11 @@ export const route = defineFileRoute("/art", {
 		),
 });
 
-export const handle: SendouRouteHandle = {
-	i18n: ["art"],
-	breadcrumb: () => ({
-		imgPath: navIconUrl("art"),
-		href: artPage(),
-		type: "IMAGE",
-	}),
-};
+export const breadcrumb: RouteBreadcrumb = () => ({
+	imgPath: navIconUrl("art"),
+	href: artPage(),
+	type: "IMAGE",
+});
 
 export default function ArtPage() {
 	const { t } = useTranslation(["art", "common", "forms"]);

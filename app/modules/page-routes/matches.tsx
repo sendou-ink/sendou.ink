@@ -1,5 +1,5 @@
 /**
- * The matched pages, root to leaf: route id, params, pathname and the route module's `handle`. Created once by the
+ * The matched pages, root to leaf: route id, params, pathname and the route module's `breadcrumb`. Created once by the
  * root layout ({@link RouteMatchesProvider}), whose parts read what the page declares of itself (breadcrumbs, nav item,
  * chat rooms, custom theme). Also the error boundaries of the root and of the pages having one.
  */
@@ -16,7 +16,7 @@ import {
 	Show,
 	useContext,
 } from "solid-js";
-import type { SendouRouteHandle } from "~/utils/route-handle";
+import type { RouteBreadcrumb } from "~/utils/breadcrumb";
 import { patternParams } from "~/utils/route-patterns";
 import type { PageRouteInfo, RouteModule } from "./page";
 
@@ -24,7 +24,7 @@ export interface Match {
 	id: string;
 	/** The params of the route's own pattern (its parents' included), not of the pages below it. */
 	params: Record<string, string>;
-	handle: SendouRouteHandle | undefined;
+	breadcrumb: RouteBreadcrumb | undefined;
 	/** `undefined` for the root. */
 	info: PageRouteInfo | undefined;
 }
@@ -32,10 +32,7 @@ export interface Match {
 const MatchesContext = createContext<Accessor<Match[]>>();
 
 /** Provides the matched routes to the app, the root route first. */
-export function RouteMatchesProvider(props: {
-	rootHandle: SendouRouteHandle;
-	children: JSX.Element;
-}) {
+export function RouteMatchesProvider(props: { children: JSX.Element }) {
 	const routeMatches = useRouteMatches();
 	// plain objects: `useParams()` lazily creates a router-owned memo per key, shifting hydration ids
 	const params = () => routeMatches().at(-1)?.params ?? {};
@@ -67,8 +64,8 @@ export function RouteMatchesProvider(props: {
 			get params() {
 				return ownParams();
 			},
-			get handle() {
-				return module()?.handle as SendouRouteHandle | undefined;
+			get breadcrumb() {
+				return module()?.breadcrumb;
 			},
 			info,
 		};
@@ -77,7 +74,7 @@ export function RouteMatchesProvider(props: {
 	const rootMatch: Match = {
 		id: "root",
 		params: {},
-		handle: props.rootHandle,
+		breadcrumb: undefined,
 		info: undefined,
 	};
 

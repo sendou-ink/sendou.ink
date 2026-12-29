@@ -44,7 +44,6 @@ import {
 	useSearchParam,
 } from "~/modules/search-params/hooks";
 import { cutToNDecimalPlaces, winPercentage } from "~/utils/number";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import type { UserSeasonStatsData } from "../api/user-season-queries";
 import * as queries from "../api/user-season-queries";
 import { SeasonPlayersTable } from "../components/SeasonPlayersTable";
@@ -62,10 +61,6 @@ export const route = defineFileRoute("/u/:identifier/seasons/stats", {
 		);
 	},
 });
-
-export const handle: SendouRouteHandle = {
-	i18n: ["user", "weapons", "game-misc"],
-};
 
 const TAB_LABEL_KEYS = {
 	overview: "overview",

@@ -64,7 +64,6 @@ import {
 	localTimeZone,
 	zonesReadSameClock,
 } from "~/utils/dates";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import { TIMEZONES } from "~/utils/timezones";
 import {
 	CALENDAR_NEW_PAGE,
@@ -111,10 +110,6 @@ export const route = defineFileRoute("/calendar/new", {
 const Trophy = lazy(() => import("~/features/trophies/components/Trophy"), {
 	export: "Trophy",
 });
-
-export const handle: SendouRouteHandle = {
-	i18n: ["calendar", "game-misc", "tournament"],
-};
 
 const TIMEZONE_OPTIONS: SelectOption[] = TIMEZONES.map((timezone) => ({
 	value: timezone,

@@ -113,7 +113,7 @@ async function renderPost(options: { isOutOfSight?: boolean } = {}) {
 						{
 							id: "helpdesk-post",
 							params: {},
-							handle: undefined,
+							breadcrumb: undefined,
 							info: { chatRooms } as never,
 						},
 					]}

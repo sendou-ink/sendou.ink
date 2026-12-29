@@ -7,7 +7,7 @@ import type {
 	SpecialWeaponId,
 	SubWeaponId,
 } from "~/modules/in-game-lists/types";
-import type { SendouRouteHandle } from "~/utils/route-handle";
+import type { RouteBreadcrumb } from "~/utils/breadcrumb";
 import {
 	outlinedMainWeaponImageUrl,
 	specialWeaponImageUrl,
@@ -22,23 +22,18 @@ export const route = defineFileRoute("/params/:slug", {
 	preload: ({ params }) => void queries.weaponParams(params.slug),
 });
 
-export const handle: SendouRouteHandle = {
-	i18n: ["weapons", "common", "analyzer", "params"],
-	breadcrumb: async ({ match }) => {
-		// the page shows the query's error (a missing weapon), the breadcrumbs just leave it out
-		const data = await queries
-			.weaponParams(match.params.slug as string)
-			.catch(() => null);
-		if (!data) return [];
+export const breadcrumb: RouteBreadcrumb = async (params) => {
+	// the page shows the query's error (a missing weapon), the breadcrumbs just leave it out
+	const data = await queries.weaponParams(params.slug).catch(() => null);
+	if (!data) return [];
 
-		return [
-			{
-				imgPath: weaponImageUrl(data.kind, data.weaponId),
-				href: weaponParamsPage(data.slug),
-				type: "IMAGE",
-			},
-		];
-	},
+	return [
+		{
+			imgPath: weaponImageUrl(data.kind, data.weaponId),
+			href: weaponParamsPage(data.slug),
+			type: "IMAGE",
+		},
+	];
 };
 
 export default function WeaponParamsPage(props: RouteProps<"/params/:slug">) {

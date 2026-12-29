@@ -9,7 +9,6 @@ import { SendouForm, useFormValue } from "~/form/SendouForm";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParam } from "~/modules/search-params/hooks";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import type { NoArgsQueryData } from "~/utils/types";
 import { PRESET_COLORS } from "../../tier-list-maker/tier-list-maker-constants";
 import * as queries from "../api/user-card-edit-queries";
@@ -23,10 +22,6 @@ import styles from "./user-card.edit.module.css";
 export const route = defineFileRoute("/user-card/edit", {
 	preload: () => void queries.userCardEditForm(),
 });
-
-export const handle: SendouRouteHandle = {
-	i18n: ["user"],
-};
 
 type UserCardEditFormData = NoArgsQueryData<typeof queries.userCardEditForm>;
 

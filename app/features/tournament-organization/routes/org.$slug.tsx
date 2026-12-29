@@ -57,8 +57,8 @@ import { useSearchParamPagination } from "~/hooks/useSearchParamPagination";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasPermission, useHasRole } from "~/modules/permissions/hooks";
 import { useLocationSearchParams } from "~/modules/search-params/hooks";
+import type { RouteBreadcrumb } from "~/utils/breadcrumb";
 import { databaseTimestampToDate } from "~/utils/dates";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import {
 	BLANK_IMAGE_URL,
 	calendarEventPage,
@@ -105,34 +105,29 @@ const OrgTrophyGrid = lazy(() => import("../components/OrgTrophyGrid"), {
 	export: "OrgTrophyGrid",
 });
 
-export const handle: SendouRouteHandle = {
-	i18n: ["badges", "org", "trophies"],
-	breadcrumb: async ({ match }) => {
-		// the page shows the query's error (a missing organization), the breadcrumb just leaves it out
-		const data = await queries
-			.organizationDetails(match.params.slug as string)
-			.catch(() => null);
-		if (!data) return [];
+export const breadcrumb: RouteBreadcrumb = async (params) => {
+	// the page shows the query's error (a missing organization), the breadcrumb just leaves it out
+	const data = await queries.organizationDetails(params.slug).catch(() => null);
+	if (!data) return [];
 
-		return [
-			data.organization.avatarUrl
-				? {
-						imgPath: data.organization.avatarUrl,
-						href: tournamentOrganizationPage({
-							organizationSlug: data.organization.slug,
-						}),
-						type: "IMAGE",
-						text: data.organization.name,
-					}
-				: {
-						type: "TEXT",
-						href: tournamentOrganizationPage({
-							organizationSlug: data.organization.slug,
-						}),
-						text: data.organization.name,
-					},
-		];
-	},
+	return [
+		data.organization.avatarUrl
+			? {
+					imgPath: data.organization.avatarUrl,
+					href: tournamentOrganizationPage({
+						organizationSlug: data.organization.slug,
+					}),
+					type: "IMAGE",
+					text: data.organization.name,
+				}
+			: {
+					type: "TEXT",
+					href: tournamentOrganizationPage({
+						organizationSlug: data.organization.slug,
+					}),
+					text: data.organization.name,
+				},
+	];
 };
 
 interface OrganizationPageValue {

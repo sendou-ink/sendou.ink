@@ -22,9 +22,9 @@ import {
 	useLocationSearchParams,
 	useSearchParamsTyped,
 } from "~/modules/search-params/hooks";
+import type { RouteBreadcrumb } from "~/utils/breadcrumb";
 import { databaseTimestampToDate } from "~/utils/dates";
 import { ogPageImage } from "~/utils/meta-tags";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import type { Unpacked } from "~/utils/types";
 import { LFG_PAGE, navIconUrl } from "~/utils/urls";
 import * as mutations from "../api/lfg-mutations";
@@ -42,14 +42,11 @@ export const route = defineFileRoute("/lfg", {
 		),
 });
 
-export const handle: SendouRouteHandle = {
-	i18n: ["lfg", "user", "q"],
-	breadcrumb: () => ({
-		imgPath: navIconUrl("lfg"),
-		href: LFG_PAGE,
-		type: "IMAGE",
-	}),
-};
+export const breadcrumb: RouteBreadcrumb = () => ({
+	imgPath: navIconUrl("lfg"),
+	href: LFG_PAGE,
+	type: "IMAGE",
+});
 
 type TierName = (typeof TIERS)[number]["name"];
 

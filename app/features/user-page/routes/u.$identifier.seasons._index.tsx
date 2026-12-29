@@ -25,7 +25,6 @@ import {
 	useLocationSearchParams,
 	useSearchParam,
 } from "~/modules/search-params/hooks";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import {
 	navIconUrl,
 	sendouQMatchPage,
@@ -50,10 +49,6 @@ export const route = defineFileRoute("/u/:identifier/seasons", {
 		);
 	},
 });
-
-export const handle: SendouRouteHandle = {
-	i18n: ["user"],
-};
 
 export default function UserSeasonResultsPage(
 	props: RouteProps<"/u/:identifier/seasons">,

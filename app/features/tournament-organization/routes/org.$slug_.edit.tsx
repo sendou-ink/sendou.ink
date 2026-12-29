@@ -8,14 +8,14 @@ import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import * as mutations from "../api/organization-mutations";
 import * as queries from "../api/organization-queries";
-import { handle } from "../routes/org.$slug";
+import { breadcrumb } from "../routes/org.$slug";
 import { organizationEditFormSchema } from "../tournament-organization-schemas";
 
 export const route = defineFileRoute("/org/:slug/edit", {
 	preload: ({ params }) => void queries.organizationEditForm(params.slug),
 });
 
-export { handle };
+export { breadcrumb };
 
 export default function TournamentOrganizationEditPage(
 	props: RouteProps<"/org/:slug/edit">,

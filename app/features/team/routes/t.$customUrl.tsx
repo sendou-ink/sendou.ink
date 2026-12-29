@@ -8,7 +8,7 @@ import { BskyIcon } from "~/components/icons/Bsky";
 import { containerClassName, Main } from "~/components/Main";
 import { UserCardsContext } from "~/features/user-card/components/UserCard";
 import { useMetaTags } from "~/hooks/useMetaTags";
-import type { SendouRouteHandle } from "~/utils/route-handle";
+import type { RouteBreadcrumb } from "~/utils/breadcrumb";
 import { bskyUrl, navIconUrl, TEAM_SEARCH_PAGE, teamPage } from "~/utils/urls";
 import * as queries from "../api/team-queries";
 import { TeamContext, useTeamData } from "../team-hooks";
@@ -22,28 +22,23 @@ export const route = defineFileRoute("/t/:customUrl", {
 	},
 });
 
-export const handle: SendouRouteHandle = {
-	i18n: ["team"],
-	breadcrumb: async ({ match }) => {
-		// the page shows the query's error (a missing team), the breadcrumb just leaves it out
-		const data = await queries
-			.teamLayout(match.params.customUrl as string)
-			.catch(() => null);
-		if (!data) return [];
+export const breadcrumb: RouteBreadcrumb = async (params) => {
+	// the page shows the query's error (a missing team), the breadcrumb just leaves it out
+	const data = await queries.teamLayout(params.customUrl).catch(() => null);
+	if (!data) return [];
 
-		return [
-			{
-				imgPath: navIconUrl("t"),
-				href: TEAM_SEARCH_PAGE,
-				type: "IMAGE" as const,
-			},
-			{
-				text: data.team.name,
-				href: teamPage(data.team.customUrl),
-				type: "TEXT" as const,
-			},
-		];
-	},
+	return [
+		{
+			imgPath: navIconUrl("t"),
+			href: TEAM_SEARCH_PAGE,
+			type: "IMAGE" as const,
+		},
+		{
+			text: data.team.name,
+			href: teamPage(data.team.customUrl),
+			type: "TEXT" as const,
+		},
+	];
 };
 
 export default function TeamPage(

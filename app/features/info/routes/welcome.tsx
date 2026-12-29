@@ -3,7 +3,6 @@ import { Main } from "~/components/Main";
 import { PagePill } from "~/components/PagePill";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import {
 	ANALYZER_URL,
 	BUILDS_PAGE,
@@ -98,10 +97,6 @@ const PAGE_PILLS: Record<
 		to: FAQ_PAGE,
 		labelKey: "common:pages.faq",
 	},
-};
-
-export const handle: SendouRouteHandle = {
-	i18n: "welcome",
 };
 
 export default function WelcomePage() {

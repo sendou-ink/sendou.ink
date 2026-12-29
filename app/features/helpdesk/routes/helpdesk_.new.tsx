@@ -2,7 +2,6 @@ import { defineFileRoute } from "@solidjs/router/fs";
 import { Main } from "~/components/Main";
 import { createLiveData, useLiveQueries } from "~/features/chat/chat-hooks";
 import { useMetaTags } from "~/hooks/useMetaTags";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import { HELPDESK_PAGE } from "~/utils/urls";
 import { createPost } from "../api/helpdesk-mutations";
 import * as queries from "../api/helpdesk-queries";
@@ -14,10 +13,6 @@ import { helpdeskNewPage } from "../helpdesk-urls";
 export const route = defineFileRoute("/helpdesk/new", {
 	preload: () => void queries.helpdeskNewPost(),
 });
-
-export const handle: SendouRouteHandle = {
-	i18n: ["helpdesk", "user"],
-};
 
 const NOT_BANNED_CATEGORIES = SITE_HELPDESK_CATEGORIES.filter(
 	(category) => category !== "BAN_APPEAL",

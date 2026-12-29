@@ -5,7 +5,6 @@ import { BroadcastProgram } from "~/features/broadcast/components/BroadcastProgr
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { fixedLanguageMiddleware } from "~/modules/i18n/i18next.server";
 import { useLocationSearchParams } from "~/modules/search-params/hooks";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import * as queries from "../api/broadcast-cast-queries";
 import { CAST_SCENE_SET } from "../components/CastScene";
 
@@ -19,10 +18,6 @@ export const route = defineFileRoute("/broadcast/program", {
 		),
 	info: { bare: true },
 });
-
-export const handle: SendouRouteHandle = {
-	i18n: ["broadcast"],
-};
 
 /** A user's OBS URL, showing the broadcast it is pointed at. */
 export default function BroadcastProgramPage() {

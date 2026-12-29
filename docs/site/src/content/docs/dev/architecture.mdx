@@ -114,8 +114,8 @@ Routing is file based: every file in a feature's `routes/` folder is a route, it
 A page route file exports:
 
 - `default`: the page component, rendering `props.children` if it is a layout
-- `route`: what the router needs before the page's code is loaded, `defineFileRoute("/vods/:id", { preload, info })` of `@solidjs/router/fs`. The pattern types `params` and is checked by a test to be the file's own. `preload` starts the queries the page reads, `info` takes `chatRooms`, `customTheme`, `standalone` and `bare` (`~/modules/page-routes/page`). Left out when there is neither
-- `handle`: translation namespaces, breadcrumb
+- `route`: what the router needs before the page's code is loaded, `defineFileRoute("/vods/:id", { preload, info })` of `@solidjs/router/fs`. The pattern types `params` and is checked by a test to be the file's own. `preload` starts the queries the page reads, `info` takes `chatRooms`, `customTheme`, `standalone`, `bare`, `showScanner` and `preloadGameNames` (`~/modules/page-routes/page`). Left out when there is neither
+- `breadcrumb`: the page's part of the breadcrumbs in the header, given its params
 - `ErrorBoundary`: shows what the page or one below it throws
 - `middleware`: runs around the server render of the page and of those below it
 

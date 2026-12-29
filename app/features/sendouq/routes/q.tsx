@@ -22,8 +22,8 @@ import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
 import { useLocationSearchParams } from "~/modules/search-params/hooks";
+import type { RouteBreadcrumb } from "~/utils/breadcrumb";
 import { ogPageImage } from "~/utils/meta-tags";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import {
 	LEADERBOARDS_PAGE,
 	MATCH_PROFILE_PAGE,
@@ -47,14 +47,11 @@ export const route = defineFileRoute("/q", {
 	},
 });
 
-export const handle: SendouRouteHandle = {
-	i18n: ["q"],
-	breadcrumb: () => ({
-		imgPath: navIconUrl("sendouq"),
-		href: SENDOUQ_PAGE,
-		type: "IMAGE",
-	}),
-};
+export const breadcrumb: RouteBreadcrumb = () => ({
+	imgPath: navIconUrl("sendouq"),
+	href: SENDOUQ_PAGE,
+	type: "IMAGE",
+});
 
 type SeasonData = NonNullable<queries.SendouQFrontPageData["season"]>;
 

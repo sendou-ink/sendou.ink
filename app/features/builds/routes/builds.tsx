@@ -6,9 +6,9 @@ import { weaponLandingSearchParams } from "~/components/weapon-landing-search-pa
 import * as weaponLandingQueries from "~/features/build-analyzer/api/weapon-landing-queries";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import type { RouteBreadcrumb } from "~/utils/breadcrumb";
 import { weaponSlug } from "~/utils/english-weapon-names";
 import { ogPageImage } from "~/utils/meta-tags";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import { BUILDS_PAGE, navIconUrl, weaponBuildPage } from "~/utils/urls";
 import * as queries from "../api/build-queries";
 
@@ -19,14 +19,11 @@ export const route = defineFileRoute("/builds", {
 	},
 });
 
-export const handle: SendouRouteHandle = {
-	i18n: ["weapons", "builds"],
-	breadcrumb: () => ({
-		imgPath: navIconUrl("builds"),
-		href: BUILDS_PAGE,
-		type: "IMAGE",
-	}),
-};
+export const breadcrumb: RouteBreadcrumb = () => ({
+	imgPath: navIconUrl("builds"),
+	href: BUILDS_PAGE,
+	type: "IMAGE",
+});
 
 export default function BuildsPage() {
 	const { t } = useTranslation(["common", "weapons", "builds"]);

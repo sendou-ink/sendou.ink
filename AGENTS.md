@@ -76,7 +76,7 @@
 ## Routing
 
 - routing is file based: a file in `app/features/<feature>/routes/` is a route and its name the URL, see "Route files" in [architecture.mdx](./docs/site/src/content/docs/dev/architecture.mdx). `.` separates segments, `$id` is a param, `($id)` an optional one, `_index` the page a layout shows at its own URL, a leading `_` a layout without a segment, `[.]` a dot. `x.$id.tsx` renders inside `x.tsx`; when `x.tsx` is not a layout name it `x_.$id.tsx`. A name ending with `.dev` or starting with `dev.` is left out of production
-- a page's file default exports the page (rendering `props.children` where child routes go) and may export `route` (`defineFileRoute("/x/:id", { preload, info })` of `@solidjs/router/fs`, `info` taking `chatRooms`, `customTheme`, `standalone` and `bare`), `handle`, `ErrorBoundary` and `middleware` (server only, also runs for the pages below). What `route` uses is loaded on every page: only queries and search params, never a component
+- a page's file default exports the page (rendering `props.children` where child routes go) and may export `route` (`defineFileRoute("/x/:id", { preload, info })` of `@solidjs/router/fs`, `info` taking `chatRooms`, `customTheme`, `standalone`, `bare`, `showScanner` and `preloadGameNames`), `breadcrumb`, `ErrorBoundary` and `middleware` (server only, also runs for the pages below). What `route` uses is loaded on every page: only queries and search params, never a component
 - a page reads its data through `query()` functions of the feature's `api/x-queries.ts`: the `preload` of its `route` export starts them and the component reads them with `createMemo(() => queries.x(props.params.id))`. Writes are the mutations of `api/x-mutations.ts`, each naming the queries it changed in `reload({ revalidate })` or `redirect(url, { revalidate })`
 - anyone can call a query or mutation with anything: it checks its arguments and authorizes itself, whatever the page calling it did
 - title and preview tags are set with `useMetaTags(() => ({ … }))` (`~/hooks/useMetaTags`) in the page
@@ -140,7 +140,7 @@
 - some a11y labels or text that should not normally be encountered by user (example given, error message by server) can be english
 - before adding a new translation, check that one doesn't already exist you can reuse (particularly in the common.json)
 - add only English translation, other languages fall back to English until translated (never add empty strings); run `pnpm run i18n:sync` after removing or renaming keys
-- when using namespace e.g. `const { t } = useTranslation(["settings"]);` it needs to be defined in the `handle` for that route e.g. `export const handle: SendouRouteHandle = { i18n: ["settings"], ... }`. Certain namespaces are always included and you don't have to worry about those: "common", "forms", "game-misc", "weapons", "front", "friends"
+- a namespace only needs naming where it is used e.g. `const { t } = useTranslation(["settings"]);`, its texts are compiled into the page. The exception is the in-game names of "gear" and "game-badges": a page showing them has them preloaded with `info: { preloadGameNames: ["gear"] }` in its `route` export ("weapons" and "game-misc" are always preloaded)
 - if changing translation key names make sure to port over any already translated values for non-english languages if the english language is unchanged
 
 ## Changelog

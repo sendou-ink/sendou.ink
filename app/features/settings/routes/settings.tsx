@@ -22,8 +22,8 @@ import { useUser } from "~/features/auth/core/user";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParam } from "~/modules/search-params/hooks";
+import type { RouteBreadcrumb } from "~/utils/breadcrumb";
 import { ogPageImage } from "~/utils/meta-tags";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import { DISCORD_REFRESH_URL, navIconUrl, SETTINGS_PAGE } from "~/utils/urls";
 import * as queries from "../api/settings-queries";
 import { ChatTab } from "../components/ChatTab";
@@ -44,14 +44,11 @@ export const route = defineFileRoute("/settings", {
 	},
 });
 
-export const handle: SendouRouteHandle = {
-	i18n: ["settings", "user"],
-	breadcrumb: () => ({
-		imgPath: navIconUrl("settings"),
-		href: SETTINGS_PAGE,
-		type: "IMAGE",
-	}),
-};
+export const breadcrumb: RouteBreadcrumb = () => ({
+	imgPath: navIconUrl("settings"),
+	href: SETTINGS_PAGE,
+	type: "IMAGE",
+});
 
 export default function SettingsPage() {
 	const user = useUser();

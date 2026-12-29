@@ -12,7 +12,7 @@ import {
 } from "~/features/tournament/tournament-context";
 import { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import { useMetaTags } from "~/hooks/useMetaTags";
-import type { SendouRouteHandle } from "~/utils/route-handle";
+import type { RouteBreadcrumb } from "~/utils/breadcrumb";
 import { tournamentPage } from "~/utils/urls";
 import * as queries from "../api/tournament-queries";
 import { TournamentNav } from "../components/TournamentNav";
@@ -29,29 +29,26 @@ export const route = defineFileRoute("/to/:id", {
 	},
 });
 
-export const handle: SendouRouteHandle = {
-	i18n: ["tournament", "calendar"],
-	breadcrumb: async ({ match }) => {
-		// the page shows the query's error (a missing or hidden tournament), the breadcrumb just leaves it out
-		const id = match.params.id as string;
-		const [layout, bracketsMeta] = await Promise.all([
-			queries.tournamentLayout(id).catch(() => null),
-			queries.tournamentBracketsState(id).catch(() => null),
-		]);
-		if (!layout || !bracketsMeta) return;
+export const breadcrumb: RouteBreadcrumb = async (params) => {
+	// the page shows the query's error (a missing or hidden tournament), the breadcrumb just leaves it out
+	const id = params.id;
+	const [layout, bracketsMeta] = await Promise.all([
+		queries.tournamentLayout(id).catch(() => null),
+		queries.tournamentBracketsState(id).catch(() => null),
+	]);
+	if (!layout || !bracketsMeta) return;
 
-		const { ctx, status } = new Tournament({
-			ctx: layout.tournament.ctx,
-			bracketsMeta,
-		});
+	const { ctx, status } = new Tournament({
+		ctx: layout.tournament.ctx,
+		bracketsMeta,
+	});
 
-		return {
-			imgPath: ctx.logoUrl,
-			href: tournamentLandingPage({ tournamentId: ctx.id, status }),
-			type: "IMAGE" as const,
-			text: ctx.name,
-		};
-	},
+	return {
+		imgPath: ctx.logoUrl,
+		href: tournamentLandingPage({ tournamentId: ctx.id, status }),
+		type: "IMAGE" as const,
+		text: ctx.name,
+	};
 };
 
 export default function TournamentLayout(

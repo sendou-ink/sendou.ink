@@ -69,7 +69,7 @@ Notes:
 
 ## Add a new page route
 
-1) Write the route file `app/features/<feature>/routes/<name>.tsx`, its name being the URL (`vods_.$id.tsx` is `/vods/:id`, see [Route files](/dev/architecture/#route-files)): the page component as its default export (rendering `props.children` where child routes go), plus `handle` (translation namespaces, breadcrumb) as needed. Its title and preview tags are set with `useMetaTags` in the page.
+1) Write the route file `app/features/<feature>/routes/<name>.tsx`, its name being the URL (`vods_.$id.tsx` is `/vods/:id`, see [Route files](/dev/architecture/#route-files)): the page component as its default export (rendering `props.children` where child routes go), plus `breadcrumb` as needed. Its title and preview tags are set with `useMetaTags` in the page.
 2) If the page loads or changes data, write its queries (`api/<name>-queries.ts`) and mutations (`api/<name>-mutations.ts`), see [solid.md](/dev/solid/#data-and-mutations).
 3) Export its `route`, the `preload` starting the queries the page reads: `export const route = defineFileRoute("/vods/:id", { preload: ({ params }) => void queries.vodDetails(params.id) })`.
 4) If the page needs middleware of its own, export it: `export const middleware = [xMiddleware]`. It also runs for the pages below.
@@ -127,8 +127,6 @@ export function CoolComponent() {
   )
 }
 ```
-
-When utilizing feature specific translations ensure the json is loaded. This is handled via the route's `handle` export (`export const handle: SendouRouteHandle = { i18n: ["builds"] }`).
 
 ### Sync
 

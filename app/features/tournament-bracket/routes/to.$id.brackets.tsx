@@ -54,7 +54,6 @@ import {
 	useLocationSearchParams,
 	useSearchParam,
 } from "~/modules/search-params/hooks";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import { whenAttached } from "~/utils/when-attached";
 import type { TournamentBracketData } from "../api/tournament-bracket-queries";
 import * as queries from "../api/tournament-bracket-queries";
@@ -94,10 +93,6 @@ const BracketMapListDialog = lazy(
 	() => import("../components/BracketMapListDialog"),
 	{ export: "BracketMapListDialog" },
 );
-
-export const handle: SendouRouteHandle = {
-	mainBreakout: true,
-};
 
 export default function TournamentBracketsPage(
 	props: RouteProps<"/to/:id/brackets"> & { children?: JSX.Element },

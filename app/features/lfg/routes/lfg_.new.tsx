@@ -18,9 +18,9 @@ import type { UnifiedLanguageCode } from "~/modules/i18n/config";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
 import { useLocationSearchParams } from "~/modules/search-params/hooks";
+import type { RouteBreadcrumb } from "~/utils/breadcrumb";
 import { localTimeZone } from "~/utils/dates";
 import { ogPageImage } from "~/utils/meta-tags";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import { selectableTimezone, TIMEZONES } from "~/utils/timezones";
 import { LFG_PAGE, navIconUrl } from "~/utils/urls";
 import * as mutations from "../api/lfg-mutations";
@@ -36,14 +36,11 @@ export const route = defineFileRoute("/lfg/new", {
 		),
 });
 
-export const handle: SendouRouteHandle = {
-	i18n: ["lfg", "team"],
-	breadcrumb: () => ({
-		imgPath: navIconUrl("lfg"),
-		href: LFG_PAGE,
-		type: "IMAGE",
-	}),
-};
+export const breadcrumb: RouteBreadcrumb = () => ({
+	imgPath: navIconUrl("lfg"),
+	href: LFG_PAGE,
+	type: "IMAGE",
+});
 
 export default function LFGNewPostPage() {
 	const isPlusServerMember = useHasRole("PLUS_SERVER_MEMBER");

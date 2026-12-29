@@ -18,7 +18,6 @@ import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasPermission } from "~/modules/permissions/hooks";
 import { useLocationSearchParams } from "~/modules/search-params/hooks";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import { SENDOU_INK_BASE_URL } from "~/utils/urls";
 import * as mutations from "../api/association-mutations";
 import * as queries from "../api/association-queries";
@@ -34,10 +33,6 @@ export const route = defineFileRoute("/associations", {
 	},
 	info: { standalone: true },
 });
-
-export const handle: SendouRouteHandle = {
-	i18n: "scrims",
-};
 
 export default function AssociationsPage(props: { children?: JSX.Element }) {
 	const associations = createMemo(() => queries.ownAssociations());

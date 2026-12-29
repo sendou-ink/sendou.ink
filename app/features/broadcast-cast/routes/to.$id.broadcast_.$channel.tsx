@@ -126,7 +126,6 @@ import { useSearchParam } from "~/modules/search-params/hooks";
 import { StreamDeckKeys } from "~/modules/stream-deck/components/StreamDeckKeys";
 import { StreamDeckSetup } from "~/modules/stream-deck/components/StreamDeckSetup";
 import type * as StreamDeck from "~/modules/stream-deck/stream-deck";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import {
 	BROADCAST_OVERLAYS_DOC_LINK,
 	SCANNER_PAGE,
@@ -195,15 +194,11 @@ export const route = defineFileRoute("/to/:id/broadcast/:channel", {
 	info: {
 		chatRooms: (params) =>
 			queries.broadcastChatRooms(params.id, params.channel),
+		showScanner: true,
 	},
 });
 
 const QUEUE_DRAG_DISTANCE_PX = 5;
-export const handle: SendouRouteHandle = {
-	i18n: ["broadcast", "q"],
-	showScanner: true,
-};
-
 type DashboardTab = (typeof BROADCAST_DASHBOARD_TABS)[number];
 
 const TAB_ICONS: Record<DashboardTab, LucideIcon> = {

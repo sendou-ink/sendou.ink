@@ -2,8 +2,8 @@ import { defineFileRoute } from "@solidjs/router/fs";
 import { clientOnly } from "@solidjs/web";
 import { createMemo } from "solid-js";
 import { useMetaTags } from "~/hooks/useMetaTags";
+import type { RouteBreadcrumb } from "~/utils/breadcrumb";
 import { ogPageImage } from "~/utils/meta-tags";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import { navIconUrl, PLANNER_URL } from "~/utils/urls";
 import * as queries from "../api/plans-queries";
 import { PlannerFrame } from "../components/PlannerFrame";
@@ -12,14 +12,11 @@ export const route = defineFileRoute("/plans", {
 	preload: () => void queries.mapNoteTeams(),
 });
 
-export const handle: SendouRouteHandle = {
-	i18n: ["plans"],
-	breadcrumb: () => ({
-		imgPath: navIconUrl("plans"),
-		href: PLANNER_URL,
-		type: "IMAGE",
-	}),
-};
+export const breadcrumb: RouteBreadcrumb = () => ({
+	imgPath: navIconUrl("plans"),
+	href: PLANNER_URL,
+	type: "IMAGE",
+});
 
 const MapPlanner = clientOnly(
 	() => import("~/features/map-planner/components/MapPlanner"),

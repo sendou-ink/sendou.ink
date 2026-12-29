@@ -31,7 +31,6 @@ import {
 import { BroadcastOnAirGuard } from "~/features/broadcast/components/BroadcastOnAirGuard";
 import { useDebounce } from "~/hooks/useDebounce";
 import { useMatchedCustomThemes } from "~/hooks/useMatchedCustomThemes";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import { takeFlashToast } from "~/utils/server-toast";
 import { Catcher } from "./components/Catcher";
 import {
@@ -72,7 +71,6 @@ import { useMetaTags } from "./hooks/useMetaTags";
 import { pendingMutations } from "./hooks/useMutation";
 import { useReloadOnStaleBuild } from "./hooks/useReloadOnNewDeploy";
 import { useReloadOnSameUrlLink } from "./hooks/useReloadOnSameUrlLink";
-import { ALWAYS_LOADED_NAMESPACES } from "./modules/i18n/config";
 import { languageSearchParams } from "./modules/i18n/i18n-search-params";
 import "./modules/i18n/request-locals";
 import { useChangeLanguage } from "./modules/i18n/useChangeLanguage";
@@ -107,10 +105,6 @@ const DevToolbar = import.meta.env.DEV
 			export: "DevToolbar",
 		})
 	: null;
-
-const ROOT_HANDLE: SendouRouteHandle = {
-	i18n: [...ALWAYS_LOADED_NAMESPACES],
-};
 
 // anchors the loading bar to the header (between the sidebars)
 NProgress.configure({ parent: `#${NPROGRESS_ANCHOR_ID}` });
@@ -155,7 +149,7 @@ function Root(props: { children: JSX.Element }) {
 	};
 
 	return (
-		<RouteMatchesProvider rootHandle={ROOT_HANDLE}>
+		<RouteMatchesProvider>
 			<UserProvider user={viewer().user} customTheme={viewer().customTheme}>
 				<ThemeProvider
 					specifiedTheme={specifiedTheme()}

@@ -4,7 +4,6 @@ import { createMemo } from "solid-js";
 import { BroadcastProgram } from "~/features/broadcast/components/BroadcastProgram";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { fixedLanguageMiddleware } from "~/modules/i18n/i18next.server";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import * as queries from "../api/broadcast-cast-queries";
 import { CAST_SCENE_SET } from "../components/CastScene";
 
@@ -15,10 +14,6 @@ export const route = defineFileRoute("/to/:id/broadcast/:channel/program", {
 		void queries.broadcastChannelProgram(params.id, params.channel),
 	info: { bare: true },
 });
-
-export const handle: SendouRouteHandle = {
-	i18n: ["broadcast"],
-};
 
 export default function BroadcastOverlayPage(
 	props: RouteProps<"/to/:id/broadcast/:channel/program">,

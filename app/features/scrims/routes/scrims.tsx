@@ -36,9 +36,9 @@ import {
 	useSearchParam,
 	useSearchParamsTyped,
 } from "~/modules/search-params/hooks";
+import type { RouteBreadcrumb } from "~/utils/breadcrumb";
 import { databaseTimestampToDate, localTimeZone } from "~/utils/dates";
 import { ogPageImage } from "~/utils/meta-tags";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import { timeString } from "~/utils/schema";
 import { navIconUrl, scrimsPage } from "~/utils/urls";
 import {
@@ -71,14 +71,11 @@ export const route = defineFileRoute("/scrims", {
 	},
 });
 
-export const handle: SendouRouteHandle = {
-	i18n: ["calendar", "schedule", "scrims", "user", "q"],
-	breadcrumb: () => ({
-		imgPath: navIconUrl("scrims"),
-		href: scrimsPage(),
-		type: "IMAGE",
-	}),
-};
+export const breadcrumb: RouteBreadcrumb = () => ({
+	imgPath: navIconUrl("scrims"),
+	href: scrimsPage(),
+	type: "IMAGE",
+});
 
 type ScrimFiltersData = Awaited<ReturnType<typeof queries.scrimFilters>>;
 

@@ -10,8 +10,8 @@ import { ImageExportDialog } from "~/features/img-export/components/ImageExportD
 import { useHydrated } from "~/hooks/useHydrated";
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import type { RouteBreadcrumb } from "~/utils/breadcrumb";
 import { ogPageImage } from "~/utils/meta-tags";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import { navIconUrl, TIER_LIST_MAKER_URL } from "~/utils/urls";
 import { ItemDragPreview } from "../components/ItemDragPreview";
 import { PoolPane } from "../components/PoolPane";
@@ -26,14 +26,11 @@ import { TierListDndProvider, useTierListDnd } from "../tier-list-maker-dnd";
 import { tierListMakerSearchParams } from "../tier-list-maker-search-params";
 import styles from "./tier-list-maker.module.css";
 
-export const handle: SendouRouteHandle = {
-	i18n: "tier-list-maker",
-	breadcrumb: () => ({
-		imgPath: navIconUrl("tier-list-maker"),
-		href: TIER_LIST_MAKER_URL,
-		type: "IMAGE",
-	}),
-};
+export const breadcrumb: RouteBreadcrumb = () => ({
+	imgPath: navIconUrl("tier-list-maker"),
+	href: TIER_LIST_MAKER_URL,
+	type: "IMAGE",
+});
 
 export default function TierListMakerPage() {
 	useMetaTags(() => ({

@@ -29,8 +29,8 @@ import {
 	useLocationSearchParams,
 	useSearchParam,
 } from "~/modules/search-params/hooks";
+import type { RouteBreadcrumb } from "~/utils/breadcrumb";
 import { ogPageImage } from "~/utils/meta-tags";
-import type { SendouRouteHandle } from "~/utils/route-handle";
 import {
 	MATCH_PROFILE_PAGE,
 	navIconUrl,
@@ -70,14 +70,11 @@ export const route = defineFileRoute("/q/looking", {
 	info: { chatRooms: () => queries.sqLookingChatRooms() },
 });
 
-export const handle: SendouRouteHandle = {
-	i18n: ["user", "q"],
-	breadcrumb: () => ({
-		imgPath: navIconUrl("sendouq"),
-		href: SENDOUQ_LOOKING_PAGE,
-		type: "IMAGE",
-	}),
-};
+export const breadcrumb: RouteBreadcrumb = () => ({
+	imgPath: navIconUrl("sendouq"),
+	href: SENDOUQ_LOOKING_PAGE,
+	type: "IMAGE",
+});
 
 type LookingData = queries.SendouQLookingData;
 
