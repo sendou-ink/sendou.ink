@@ -51,12 +51,14 @@
 	}
 }
 
-.noAnimation {
-	animation: none;
-
-	& > .panelDialog,
-	&::backdrop {
+.noSlide {
+	& > .panelDialog {
 		animation: none;
+	}
+
+	/* as long as the backdrop of a dialog */
+	&::backdrop {
+		animation-duration: 300ms;
 	}
 }
 

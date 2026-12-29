@@ -23,8 +23,8 @@ export function SendouBottomSheet(props: {
 	headerActions?: JSX.Element;
 	/** Pinned under the scrolling content. */
 	footer?: JSX.Element;
-	/** Appear in place instead of sliding up. */
-	skipAnimation?: boolean;
+	/** Appear in place instead of sliding up, only the backdrop fades in. */
+	skipSlide?: boolean;
 	onToggle?: SheetToggleHandler;
 	children: JSX.Element;
 }) {
@@ -42,7 +42,7 @@ export function SendouBottomSheet(props: {
 			}}
 			id={props.id}
 			aria-labelledby={titleId()}
-			skipAnimation={props.skipAnimation}
+			skipSlide={props.skipSlide}
 			onBeforeToggle={(event) => {
 				if (isOwnToggle(event) && event.newState === "open") {
 					setHasOpened(true);
@@ -72,7 +72,7 @@ export function SendouBottomSheetFrame(props: {
 	"aria-label"?: string;
 	"aria-labelledby"?: string;
 	class?: string;
-	skipAnimation?: boolean;
+	skipSlide?: boolean;
 	onBeforeToggle?: SheetToggleHandler;
 	onToggle?: SheetToggleHandler;
 	onTouchEnd?: (event: TouchEvent) => void;
@@ -86,11 +86,7 @@ export function SendouBottomSheetFrame(props: {
 			role="dialog"
 			aria-label={props["aria-label"]}
 			aria-labelledby={props["aria-labelledby"]}
-			class={[
-				styles.sheet,
-				{ [styles.noAnimation]: props.skipAnimation },
-				props.class,
-			]}
+			class={[styles.sheet, { [styles.noSlide]: props.skipSlide }, props.class]}
 			onBeforeToggle={(event) => props.onBeforeToggle?.(event)}
 			onToggle={(event) => props.onToggle?.(event)}
 			onTouchEnd={(event) => props.onTouchEnd?.(event)}

@@ -111,6 +111,7 @@ const PANEL_TYPES = ["menu", "friends", "tourneys", "chat", "you"] as const;
  */
 export function MobileNav(props: { sidebarData: SidebarData | undefined }) {
 	const [activePanel, setActivePanel] = createSignal<PanelType | null>(null);
+	const [isSwitchingPanels, setIsSwitchingPanels] = createSignal(false);
 	let rootElement: HTMLDivElement | undefined;
 	const user = useUser();
 	const { showUnseenDot } = useNotifications();
@@ -119,6 +120,16 @@ export function MobileNav(props: { sidebarData: SidebarData | undefined }) {
 	const panelIds = Object.fromEntries(
 		PANEL_TYPES.map((panel) => [panel, `${uid}-${panel}`]),
 	) as PanelIds;
+
+	const showPanel = (panel: PanelType, source?: HTMLElement) => {
+		const target = document.getElementById(panelIds[panel]);
+		if (!target || target.matches(":popover-open")) return;
+
+		// not read from the DOM, where a navigation may have closed the previous panel in this same frame
+		setIsSwitchingPanels(activePanel() !== null);
+		setActivePanel(panel);
+		target.showPopover({ source });
+	};
 
 	useScrollLock(() => activePanel() !== null);
 	useClosePopoversOnNavigation(() => rootElement);
@@ -162,12 +173,7 @@ export function MobileNav(props: { sidebarData: SidebarData | undefined }) {
 			if (!isMobileLayout) return;
 
 			// after the navigation the request came with has closed the open popovers
-			onFlush(() => {
-				const chatPanel = document.getElementById(panelIds.chat);
-				if (chatPanel && !chatPanel.matches(":popover-open")) {
-					chatPanel.showPopover();
-				}
-			});
+			onFlush(() => showPanel("chat"));
 		},
 	);
 
@@ -208,8 +214,7 @@ export function MobileNav(props: { sidebarData: SidebarData | undefined }) {
 				return;
 			}
 
-			setActivePanel(panel);
-			target.showPopover({ source: event.currentTarget });
+			showPanel(panel, event.currentTarget);
 		};
 
 	return (
@@ -218,6 +223,7 @@ export function MobileNav(props: { sidebarData: SidebarData | undefined }) {
 			class={styles.mobileNav}
 			ref={rootElement}
 			popover="manual"
+			data-switching-panels={isSwitchingPanels() ? "" : undefined}
 		>
 			<MenuPanel
 				id={panelIds.menu}
@@ -404,7 +410,7 @@ function MenuPanel(props: {
 		<SendouBottomSheetFrame
 			id={props.id}
 			aria-labelledby={titleId()}
-			skipAnimation
+			skipSlide
 			onToggle={props.onToggle}
 		>
 			<header class={styles.menuHeader}>
@@ -515,7 +521,7 @@ function FriendsPanel(props: {
 					<ChevronRight size={14} />
 				</a>
 			}
-			skipAnimation
+			skipSlide
 			onToggle={props.onToggle}
 		>
 			<For
@@ -552,7 +558,7 @@ function TourneysPanel(props: {
 			id={props.id}
 			title={t("front:sideNav.myCalendar")}
 			icon={<Calendar size={18} />}
-			skipAnimation
+			skipSlide
 			onToggle={props.onToggle}
 		>
 			{props.showScheduleNudge ? <ScheduleNudge panel /> : null}
@@ -583,7 +589,7 @@ function YouPanel(props: {
 					id={props.id}
 					title={t("front:mobileNav.you")}
 					icon={<User size={18} />}
-					skipAnimation
+					skipSlide
 					onToggle={props.onToggle}
 				>
 					<div class={styles.youPanelUserRow}>
@@ -671,7 +677,7 @@ function ChatPanel(props: {
 			id={props.id}
 			aria-label={t("front:mobileNav.chat")}
 			class={styles.chatPanel}
-			skipAnimation
+			skipSlide
 			onToggle={props.onToggle}
 			onTouchEnd={focusWithoutPanning}
 		>

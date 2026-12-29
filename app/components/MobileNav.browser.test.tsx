@@ -74,6 +74,36 @@ describe("MobileNav", () => {
 		expect(new Set(heights).size).toBe(1);
 	});
 
+	test("the page behind fades into its blur when a panel opens, but not when switching to another panel", async () => {
+		await render(() => <MobileNav sidebarData={undefined} />, {
+			user: { id: 1, username: "Sendou", roles: [] } as unknown as LoggedInUser,
+		});
+		const openTab = async (name: string) => {
+			await page.getByRole("button", { name, exact: true }).click();
+			await expect
+				.element(page.getByRole("dialog", { name, exact: true }))
+				.toBeVisible();
+			await vi.waitFor(() => expect(openPanels()).toHaveLength(1));
+		};
+
+		await openTab("Menu");
+		expect(openPanelAnimations()).toEqual({
+			backdrop: "300ms",
+			panel: "none",
+		});
+
+		await openTab("Friends");
+		expect(openPanelAnimations()).toEqual({ backdrop: "none", panel: "none" });
+
+		await page.getByRole("button", { name: "Friends", exact: true }).click();
+		await vi.waitFor(() => expect(openPanels()).toHaveLength(0));
+		await openTab("Friends");
+		expect(openPanelAnimations()).toEqual({
+			backdrop: "300ms",
+			panel: "none",
+		});
+	});
+
 	test("a tap above a panel closes it without reaching the page under it", async () => {
 		const onPageClick = vi.fn();
 		const pageButton = document.createElement("button");
@@ -246,20 +276,29 @@ describe("MobileNav", () => {
 			why: "a document load",
 			isClientNavigation: false,
 			isListed: true,
+			isYouPanelOpen: false,
 		},
 		{
 			why: "a link in the app",
 			isClientNavigation: true,
 			isListed: true,
+			isYouPanelOpen: false,
+		},
+		{
+			why: "a link in the You panel, the page behind staying blurred",
+			isClientNavigation: true,
+			isListed: true,
+			isYouPanelOpen: true,
 		},
 		{
 			why: "a link in the app to a room only its page surfaces",
 			isClientNavigation: true,
 			isListed: false,
+			isYouPanelOpen: false,
 		},
 	])(
 		"opens the chat room of the URL after $why",
-		async ({ isClientNavigation, isListed }) => {
+		async ({ isClientNavigation, isListed, isYouPanelOpen }) => {
 			mockChatRequests();
 			const initialUrl = window.location.href;
 			cleanupFns.push(() => window.history.replaceState(null, "", initialUrl));
@@ -302,8 +341,17 @@ describe("MobileNav", () => {
 				],
 				{ history: "browser", user: MENTIONED_USER },
 			);
+			if (isYouPanelOpen) {
+				await page.getByRole("button", { name: "You", exact: true }).click();
+				await expect
+					.element(page.getByRole("dialog", { name: "You" }))
+					.toBeVisible();
+			}
 			if (isClientNavigation) {
-				await page.getByRole("link", { name: "Mention" }).click();
+				// a scripted click, as an open panel covers the link
+				document
+					.querySelector<HTMLAnchorElement>(`a[href="${MENTION_URL}"]`)!
+					.click();
 			}
 
 			await expect.element(page.getByText("Match page")).toBeVisible();
@@ -314,6 +362,9 @@ describe("MobileNav", () => {
 				.element(page.getByRole("dialog", { name: "Chat" }))
 				.toBeVisible();
 			await expect.element(page.getByRole("log")).toBeInTheDocument();
+			expect(openPanelAnimations().backdrop).toBe(
+				isYouPanelOpen ? "none" : "300ms",
+			);
 		},
 	);
 
@@ -400,6 +451,22 @@ function simulateOpenKeyboard({
 
 function openPanels() {
 	return mobileNav().querySelectorAll('[role="dialog"]:popover-open');
+}
+
+function openPanelAnimations() {
+	const panel = openPanels()[0];
+	const animationOf = ({
+		animationName,
+		animationDuration,
+	}: CSSStyleDeclaration) =>
+		animationName === "none"
+			? "none"
+			: `${Number.parseFloat(animationDuration) * 1000}ms`;
+
+	return {
+		backdrop: animationOf(getComputedStyle(panel, "::backdrop")),
+		panel: animationOf(getComputedStyle(panel.lastElementChild!)),
+	};
 }
 
 function mobileNav() {

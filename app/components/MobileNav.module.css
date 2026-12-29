@@ -11,6 +11,11 @@
 	background: none;
 	color: inherit;
 	z-index: 19;
+
+	/* the page behind stays blurred from one panel to the next */
+	&[data-switching-panels] > [popover]::backdrop {
+		animation: none;
+	}
 }
 
 @media screen and (min-width: 600px) {
