@@ -40,6 +40,10 @@ export function RankTableRank(props: { children: JSX.Element }) {
 	return <div class={styles.rank}>{props.children}</div>;
 }
 
+export function RankTableName(props: { children: JSX.Element }) {
+	return <div class={styles.name}>{props.children}</div>;
+}
+
 export function RankTableWeaponImage(props: { weaponSplId: MainWeaponId }) {
 	return (
 		<WeaponImage

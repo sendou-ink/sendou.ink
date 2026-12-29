@@ -28,6 +28,9 @@ import {
 } from "~/utils/urls";
 import styles from "./Image.module.css";
 
+/** Wider images scale down to fit their container, icons up to this never shrink. */
+const MAX_ICON_WIDTH_PX = 64;
+
 interface ImageProps {
 	path: string;
 	alt: string;
@@ -47,6 +50,9 @@ interface ImageProps {
 }
 
 export function Image(props: ImageProps) {
+	const width = () => props.size ?? props.width;
+	const isScaledToFit = () => (width() ?? 0) > MAX_ICON_WIDTH_PX;
+
 	return (
 		// biome-ignore lint/a11y/noStaticElementInteractions: Biome v2 migration
 		<div
@@ -57,8 +63,8 @@ export function Image(props: ImageProps) {
 		>
 			<img
 				alt={props.alt}
-				class={props.class}
-				width={props.size ?? props.width}
+				class={[props.class, { [styles.scaledToFit]: isScaledToFit() }]}
+				width={width()}
 				height={props.size ?? props.height}
 				style={props.style}
 				draggable="false"

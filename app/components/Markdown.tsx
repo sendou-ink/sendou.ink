@@ -1,5 +1,6 @@
 import { dynamic, type JSX } from "@solidjs/web";
 import { NoHydration, Show } from "solid-js";
+import styles from "./Markdown.module.css";
 import * as MarkdownTree from "./markdown-tree";
 
 export type { MarkdownOverrides } from "./markdown-tree";
@@ -19,7 +20,7 @@ export function Markdown(props: {
 		// keyed: nothing tracks the elements `NoHydration` left in place, so another text gets a new element
 		<Show when={props.children} keyed>
 			{(markdown) => (
-				<div class={props.class}>
+				<div class={[styles.markdown, props.class]}>
 					<Show
 						when={props.overrides}
 						keyed

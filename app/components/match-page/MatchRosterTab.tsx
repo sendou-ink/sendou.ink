@@ -311,7 +311,7 @@ function TeamHeader(props: { team: RosterTabTeam; side: "alpha" | "bravo" }) {
 		>
 			{(team) => (
 				<div class="stack horizontal sm items-center">
-					<a href={team().url} class="stack horizontal sm">
+					<a href={team().url} class="stack horizontal sm min-w-0">
 						<Avatar
 							url={team().avatar}
 							identiconInput={team().name}

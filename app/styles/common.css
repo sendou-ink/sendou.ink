@@ -66,6 +66,15 @@
 		max-width: 100%;
 	}
 
+	img {
+		object-fit: contain;
+
+		/* a percentage max-width makes the min-content width 0, so flex rows and tables would crush the image's wrapper */
+		&[width] {
+			max-width: none;
+		}
+	}
+
 	input,
 	button,
 	textarea,

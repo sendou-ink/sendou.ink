@@ -2,6 +2,7 @@ import { createSignal, flush } from "solid-js";
 import { describe, expect, test } from "vitest";
 import { render } from "~/utils/test-render";
 import { Markdown } from "./Markdown";
+import styles from "./Markdown.module.css";
 
 async function renderHtml(
 	markdown: string,
@@ -185,8 +186,25 @@ describe("Markdown", () => {
 		flush();
 
 		expect(screen.getByTestId("markdown").element().innerHTML).toBe(
-			`<div class="text">second</div>`,
+			`<div class="${styles.markdown} text">second</div>`,
 		);
+	});
+
+	test("scales an image stating a larger size down in proportion", async () => {
+		const screen = await render(() => (
+			<div style={{ width: "100px" }}>
+				<Markdown>
+					{`<img src="/test.png" alt="Test" width="800" height="400">`}
+				</Markdown>
+			</div>
+		));
+
+		const { width, height } = screen
+			.getByAltText("Test")
+			.element()
+			.getBoundingClientRect();
+
+		expect({ width, height }).toEqual({ width: 100, height: 50 });
 	});
 
 	test("does not render a tag without an override", async () => {

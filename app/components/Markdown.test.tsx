@@ -1,6 +1,7 @@
 import { renderToString } from "@solidjs/web";
 import { describe, expect, test } from "vitest";
 import { Markdown } from "./Markdown";
+import styles from "./Markdown.module.css";
 
 const MARKDOWN = "# Hi\n\nsome **bold** [link](/a)";
 
@@ -11,7 +12,7 @@ describe("Markdown", () => {
 		));
 
 		expect(html).toBe(
-			`<div class="text"><h1 id="hi">Hi</h1><p>some <strong>bold</strong> <a href="/a">link</a></p></div>`,
+			`<div class="${styles.markdown} text"><h1 id="hi">Hi</h1><p>some <strong>bold</strong> <a href="/a">link</a></p></div>`,
 		);
 	});
 

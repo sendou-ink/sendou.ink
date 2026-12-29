@@ -1,4 +1,5 @@
 .table {
+	container-type: inline-size;
 	display: flex;
 	flex-direction: column;
 	gap: var(--s-0-5);
@@ -21,6 +22,11 @@
 	color: var(--color-text);
 	transition: 0.1s ease-in-out background-color;
 	border-radius: 0;
+
+	@container (width < 20rem) {
+		gap: var(--s-2);
+		padding-inline: var(--s-2);
+	}
 
 	&:first-of-type {
 		border-radius: var(--radius-box) var(--radius-box) 0 0;
@@ -68,4 +74,13 @@ a.row:hover {
 	align-items: center;
 	gap: var(--s-3);
 	width: 100%;
+
+	@container (width < 20rem) {
+		gap: var(--s-2);
+	}
+}
+
+.name {
+	min-width: 0;
+	overflow-wrap: anywhere;
 }

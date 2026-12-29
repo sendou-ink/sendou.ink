@@ -4,6 +4,7 @@ import { LocaleTimeRange } from "~/components/LocaleTimeRange";
 import {
 	RankTable,
 	RankTableInnerRow,
+	RankTableName,
 	RankTableRank,
 	RankTableRow,
 	RankTableWeaponImage,
@@ -33,7 +34,7 @@ export function LeaderboardPlacementsTable(props: {
 						<RankTableInnerRow>
 							<RankTableRank>{placement().rank}</RankTableRank>
 							<RankTableWeaponImage weaponSplId={placement().weaponSplId} />
-							<div>{placement().name}</div>
+							<RankTableName>{placement().name}</RankTableName>
 						</RankTableInnerRow>
 						<PlacementPower power={placement().power} />
 					</RankTableRow>

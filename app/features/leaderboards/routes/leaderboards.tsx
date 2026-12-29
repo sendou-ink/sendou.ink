@@ -28,6 +28,7 @@ import {
 	RankTable,
 	RankTableDividerRow,
 	RankTableInnerRow,
+	RankTableName,
 	RankTableRank,
 	RankTableRow,
 	RankTableWeaponImage,
@@ -611,7 +612,7 @@ function XPTable(props: { entries: XPLeaderboardItem[] }) {
 								<div class={leaderboardsStyles.avatarPlaceholder} />
 							)}
 							<RankTableWeaponImage weaponSplId={entry().weaponSplId} />
-							<div>{entry().name}</div>
+							<RankTableName>{entry().name}</RankTableName>
 							<div class={leaderboardsStyles.tablePower}>
 								{entry().power.toFixed(1)}
 							</div>

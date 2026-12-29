@@ -600,25 +600,12 @@ function headerWeaponImage(weapon: AnyWeapon) {
 					width={24}
 					height={24}
 					variant="build"
-					class={styles.weaponImage}
 				/>
 			);
 		case "SUB":
-			return (
-				<SubWeaponImage
-					subWeaponId={weapon.id}
-					size={24}
-					class={styles.weaponImage}
-				/>
-			);
+			return <SubWeaponImage subWeaponId={weapon.id} size={24} />;
 		case "SPECIAL":
-			return (
-				<SpecialWeaponImage
-					specialWeaponId={weapon.id}
-					size={24}
-					class={styles.weaponImage}
-				/>
-			);
+			return <SpecialWeaponImage specialWeaponId={weapon.id} size={24} />;
 	}
 }
 

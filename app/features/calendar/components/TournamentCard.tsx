@@ -403,7 +403,6 @@ function PrizesPill(props: {
 								: navIconUrl("badges")
 						}
 						alt="Badge prizes"
-						class={styles.badgeNavIcon}
 					/>
 				</SendouButton>
 			}

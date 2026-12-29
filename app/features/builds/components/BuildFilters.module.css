@@ -1,6 +1,6 @@
 .modeOptions {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+	grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
 	gap: var(--s-0-5) var(--s-2);
 }
 

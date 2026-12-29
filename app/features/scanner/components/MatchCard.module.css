@@ -367,13 +367,8 @@ button.expand {
 	}
 }
 
-/* global img max-width: 100% would let the table shrink the badge to nothing */
 .weaponCell {
 	width: 48px;
-
-	& > * {
-		min-width: 36px;
-	}
 }
 
 /* zero max-width + full width: the name takes only the leftover space and truncates */

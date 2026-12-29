@@ -205,10 +205,6 @@
 	}
 }
 
-.badgeNavIcon {
-	min-width: 16px;
-}
-
 .vodIndicator {
 	font-size: var(--font-2xs);
 	font-weight: var(--weight-bold);
